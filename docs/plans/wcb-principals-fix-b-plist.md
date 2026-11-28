@@ -2,6 +2,7 @@
 
 **Status:** spec, 2026-11-28 — parent `docs/bugs/2026-11-28-wcb-capture-browser-login-principal-mismatch.md`
 **Intent approved:** pending
+**Review:** Fable (approve B unchanged) + Neon (key-set assert, mutant wording) folded 2026-11-28
 **Repo / branch:** k3d-manager, `k3d-manager-v1.47.0`
 
 Read the parent first: Causes 2, Fix B, What NOT to do, Acceptance (P-M4, P-N3, P-E2). Inlined: macOS sshd under
@@ -25,7 +26,10 @@ auth lines.
 
 Render `{root}` with a tmp path (as `rootd.py:282-283` does: `str.replace('{root}', root)`), parse with `plistlib.loads`,
 assert ProgramArguments == the exact five-item list, StandardErrorPath == `<root>/sshd.log`, Label and RunAtLoad
-unchanged. Red on the pre-fix template. Run `python3 -m pytest scripts/tests/bin/test_wcb_capture_plist.py -q` and
+unchanged, and `set(parsed) == {'Label', 'ProgramArguments', 'RunAtLoad', 'StandardErrorPath'}`. The
+ProgramArguments assertion is red on the pre-fix template (P-M4); P-N3 is shown red by mutants (add `-E`, an extra
+argument, or a `StandardOutPath` key) which Claude runs at verification. Add a comment naming the real capture the
+expected list comes from: `docs/captures/2026-11-19-web-console/c17a-before.txt:11` (m4-air, 2026-11-19). Run `python3 -m pytest scripts/tests/bin/test_wcb_capture_plist.py -q` and
 `ruff check` on it.
 
 ## What NOT to do
