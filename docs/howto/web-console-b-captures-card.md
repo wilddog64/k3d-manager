@@ -14,11 +14,23 @@ In the Cloudflare dashboard:
    one; not mTLS or SAML), and `Cloudflare Tunnel` — the counter shows 4. No DNS needed. Keep the default 7-day
    expiry (it covers all sittings; deleted at the end). The summary must show four lines, all `Read`. Create, and
    keep the page open: the token is shown once.
-2. **App:** Zero Trust → Access → Applications → Add → Self-hosted. Name **exactly `wcb-capture`**, domain
-   `capture.<your-domain>`, browser-rendered SSH, session 6 h, GitHub only, one Allow rule for your GitHub email,
-   short-lived certificate CA on.
-3. **Tunnel:** Zero Trust → Networks → Tunnels → Add → Cloudflare managed. Name **exactly `k3dm-capture-tunnel`**,
-   public hostname `capture.<your-domain>`, service `ssh://127.0.0.1:42723`. Keep the page open on the token.
+0. **Once per account:** if Zero Trust shows "Welcome … Get started", activate **Zero Trust Free** ($0; it asks
+   for a card on file and an authorization for usage above the free limits). A random team name is created for you.
+   Add **GitHub** as a login method: Zero Trust → Integrations → Identity providers → Add → GitHub (needs a GitHub
+   OAuth app: Settings → Developer settings → OAuth Apps; callback URL shown by Cloudflare). Done 2026-11-28 except
+   GitHub.
+2. **App:** Zero Trust → **Access controls** (click to expand) → **Applications** → Add → **Self-hosted**.
+   Destinations: subdomain `capture`, domain **`3ai-talk.org`** (not `k3dm.workers.dev`: a tunnel cannot publish under
+   workers.dev), no path. Browser-based sessions **On**, protocol **SSH**. Access policies → Create new policy: name
+   `wcb-capture-allow`, Allow, 6 hours, Include → Emails → your GitHub email (press Enter so it becomes a chip).
+   Authentication: turn off "Accept all", choose **GitHub only**. **Details** (bottom): Name **`wcb-capture`**
+   (replace the auto-filled `capture`), session 6 hours. Create. Done 2026-11-28 (login method still the built-in one
+   until GitHub is added).
+3. **Tunnel:** **Networking → Tunnels** → Create → Cloudflared → name **`k3dm-capture-tunnel`** → Save. On the
+   install page **run nothing** (never `cloudflared service install`); Continue stays grey until a connector runs, so
+   leave the page. Open the tunnel → Routes → **Add route** → Published application: subdomain `capture`, domain
+   `3ai-talk.org`, no path, Service URL **`ssh://localhost:42723`** (port required; 22 is your real sshd). This
+   creates the DNS CNAME. Done 2026-11-28.
 
 In Terminal:
 
