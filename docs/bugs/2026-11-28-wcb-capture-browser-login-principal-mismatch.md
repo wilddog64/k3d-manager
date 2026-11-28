@@ -5,7 +5,7 @@
 **Introduced by:** `7d51ca09` (capture kit a1, root side) via the parent plan's §4 profile table
 **Should have been caught by:** spec (the plan assumed the certificate principal equals the login; Cloudflare documents the email prefix)
 **Introducing change reviewed:** yes (both)
-**Waiting on:** investigation — since 2026-11-28 (spec review)
+**Waiting on:** operator decision — since 2026-11-28 (Fable review: fix A withdrawn)
 **Prior art:** `make find-similar-docs` (n/a: vector store unavailable, exact-slug glob none) — none above threshold
 **Approval:** operator 2026-11-28: "go ahead to file a P1 then have Fable and Neon review it. after dispatch between Flash and Terra if that works; otherwise, just deploy to flash"
 
@@ -16,7 +16,19 @@ Windows 1–3 up (rootd `install-ca ok`, `up c5`; connector 4 registered connect
 shows `origin connection established` to `ssh://localhost:42723` at 20:48:00Z; the unified log shows `sshd-auth`
 `Retrieve User by Name` at 12:48:01; `(2)/sshd.log` is 0 bytes.
 
-## Causes
+## Correction — 2026-11-28 (Fable blind review, verified by Claude)
+
+**Cause 1 below is wrong; fix A and child `docs/plans/wcb-principals-fix-a-rootd.md` are withdrawn.** m4-air unified
+log (`log show --info --debug`, 12:47:30–12:50:30 PST, OpenSSH_10.2p1; usernames reduced by Claude): connection 1
+`Invalid user <U> from 127.0.0.1 port 52965` where `<U>` is 9 characters and not the login (the email prefix), then
+`Received disconnect … [preauth]` and `srclimit_penalise … connections without attempting authentication`; connection
+2 `Connection closed by authenticating user <login> … [preauth]` (the operator's manual key prompt). No certificate
+was ever offered. Cloudflare's browser terminal logs in **as the email prefix**, matching the doc sentence quoted
+below ("the user's email address prefix needs to matches their Unix username"); a principals command cannot change
+the username. Fix B (`-e`) stands (Fable: approve unchanged). The replacement is an operator decision: an Access
+identity whose prefix equals the login, re-scoping, or a scratch local account.
+
+## Causes (original; 1 superseded)
 
 1. **Principal mismatch.** Every browser profile except `c4-login1` runs with no `AuthorizedPrincipalsCommand`
    (`scripts/lib/wcb_capture/rootd.py:167-179`, read-back `:200-205`), so sshd accepts a certificate only if a principal
