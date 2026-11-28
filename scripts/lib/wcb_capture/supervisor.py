@@ -66,20 +66,6 @@ class Supervisor:
         return None, None
 
     def profile(self, name):
-        if name.startswith('c15-'):
-            served, expected = self.fingerprint()
-            valid = served == expected and (name != 'c15-b' or (self.hash_a is not None and served != self.hash_a))
-            self.output('c15 fingerprint ' + ('matched' if valid else 'void'))
-            if not valid:
-                self.results.append((name, 'void'))
-                self._write_result(name, 'void')
-                return True
-            if name == 'c15-a': self.hash_a = served
-            browser = self.scratch / 'browser'
-            isolation.check_write(browser); browser.mkdir(mode=0o700, exist_ok=True)
-            comparison = browser / (name + '-comparison')
-            isolation.check_write(comparison)
-            comparison.write_text('algorithm ed25519\ncomparison matched\n', encoding='utf-8')
         while True:
             previous_abandoned = {path.name for path in (self.scratch / 'browser').glob('abandoned-' + name + '-*')}
             self._abandoned_before = previous_abandoned
@@ -89,6 +75,25 @@ class Supervisor:
                 self.results.append((name, 'not run')); self._write_result(name, 'not run')
                 self.stopped = True
                 return False
+            if name.startswith('c15-'):
+                served, expected = self.fingerprint()
+                valid = served == expected and (name != 'c15-b' or (self.hash_a is not None and served != self.hash_a))
+                self.output('c15 fingerprint ' + ('matched' if valid else 'void'))
+                if not valid:
+                    self.results.append((name, 'void'))
+                    self._write_result(name, 'void')
+                    down_offset = self.steps.stat().st_size if self.steps.exists() else 0
+                    requests.submit('down')
+                    self.wait_for(lambda: self._event_since(self.steps, down_offset, 'down'))
+                    if not isolation.port_free(42723):
+                        raise isolation.Refused('port remains busy after down')
+                    return True
+                if name == 'c15-a': self.hash_a = served
+                browser = self.scratch / 'browser'
+                isolation.check_write(browser); browser.mkdir(mode=0o700, exist_ok=True)
+                comparison = browser / (name + '-comparison')
+                isolation.check_write(comparison)
+                comparison.write_text('algorithm ed25519\ncomparison matched\n', encoding='utf-8')
             before = self.sshd.stat().st_size if self.sshd.exists() else 0
             self.output('log in now: ' + name)
             outcome, command_value = self._watch_profile(name)

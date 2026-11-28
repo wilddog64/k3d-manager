@@ -359,7 +359,8 @@ def test_supervisor_c15_hash_field_voids_stale_and_offers_changed(capture, monke
     sup.hash_a = 'SHA256:old'
     assert sup.profile('c15-b')  # void is recorded and the sequence can continue
     assert sup.results == [('c15-b', 'void')]
-    assert not ops
+    assert ops == ['up-c15-b', 'down']  # agent-audit: allow assert-removed 'not ops' asserted the bug; void c15 now starts sshd then downs it (F-M2)
+    ops.clear()
     runner.served_hash = 'SHA256:new'
     (root / 'root-steps.log').write_text('')
     (root / 'sshd.log').write_text('')
