@@ -5,7 +5,7 @@
 **Introduced by:** `7d51ca09` (capture kit a1, root side) via the parent plan's §4 profile table
 **Should have been caught by:** spec (the plan assumed the certificate principal equals the login; Cloudflare documents the email prefix)
 **Introducing change reviewed:** yes (both)
-**Waiting on:** operator decision — since 2026-11-28 (Fable review: fix A withdrawn)
+**Waiting on:** live check — since 2026-11-28 (operator setting up the cliang@3ai-talk.org identity)
 **Prior art:** `make find-similar-docs` (n/a: vector store unavailable, exact-slug glob none) — none above threshold
 **Approval:** operator 2026-11-28: "go ahead to file a P1 then have Fable and Neon review it. after dispatch between Flash and Terra if that works; otherwise, just deploy to flash"
 
@@ -27,6 +27,13 @@ was ever offered. Cloudflare's browser terminal logs in **as the email prefix**,
 below ("the user's email address prefix needs to matches their Unix username"); a principals command cannot change
 the username. Fix B (`-e`) stands (Fable: approve unchanged). The replacement is an operator decision: an Access
 identity whose prefix equals the login, re-scoping, or a scratch local account.
+
+**Operator decision 2026-11-28:** "cliang@3ai-talk.org (Recommended)" — Cloudflare Email Routing forwards
+`cliang@3ai-talk.org` to the operator's mailbox (domain had no MX records, `dig +short MX` empty 2026-11-28), One-time
+PIN login method added, that address added to `wcb-capture-allow`; the iPad logs in with it, so the SSH username is
+`cliang`. No kit code change for the login. Dispatch: Flash for B only (Terra child withdrawn; operator: "otherwise,
+just deploy to flash"). Rerun procedure (Fable finding 3): no `down`; `stop` in the supervisor, Ctrl-C window 1,
+`git pull`, `stage` (reuses the token), window 1 with the new line, `browser-up`.
 
 ## Causes (original; 1 superseded)
 
