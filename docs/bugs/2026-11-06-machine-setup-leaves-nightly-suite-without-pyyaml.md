@@ -54,3 +54,18 @@ interface:
   - "bin/k3dm-machine-setup, mode check and mode setup, ensure_python_tools"
   - "make install-test-metrics with K3DM_AGENT_LOAD=0"
 ```
+
+## Recurrence — 2026-11-28 (Slack-triggered `make test-all` on m5)
+
+Read-only, Claude, m5-air 2026-11-28. Slack job `0f383153` (`make test-all`, started 2026-11-27 18:28): Python 3007
+passed; `[k3dm-test-metrics] 7001 cases, 92 failed`; `make: *** [test-all] Error 2`. Previous hub test-all job
+`16aadbe5` also failed (rc 124) with the same messages. 55 of 92 BATS failures print `no python3 with PyYAML found
+(tried: /opt/homebrew/bin/python3, … /usr/bin/python3); set K3DM_TEST_PYTHON3` (e.g.
+`scripts/tests/lib/ci_workflow_no_stage2.bats:34`). The venvs now have it (`~/.local/share/k3d-manager/venv` and
+`pytest-venv`: PyYAML 6.0.3), but the webhook job's PATH does not include them, so the BATS helper only tries the
+Homebrew 3.15.2 and system 3.9.6 interpreters, neither of which has `yaml`. So this fix covered the launchd
+test-metrics agent, not the webhook `make test-all` path. Remaining 37 failures (17 `hub snapshot:` cases 1700–1732,
+371, 2152–2153, 24 and others) not yet read; they may be the same environment or real. The m5 working checkout is
+`k3d-manager-v1.46.0` at `d5c16fb08` (behind origin by 282); which tree the webhook job ran is not confirmed.
+**Waiting on:** operator decision (export `K3DM_TEST_PYTHON3` to the venv python in the webhook job env, or put the
+venv first on its PATH; then rerun and read the 37).
