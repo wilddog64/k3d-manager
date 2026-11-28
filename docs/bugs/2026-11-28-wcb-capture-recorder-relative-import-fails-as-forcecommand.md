@@ -5,7 +5,7 @@
 **Introduced by:** `7d51ca09` (capture kit a1)
 **Should have been caught by:** offline test (tests import `wcb_capture.recorder` as a package; none runs the file as a script the way sshd does)
 **Introducing change reviewed:** yes (both)
-**Waiting on:** dispatch — since 2026-11-28
+**Waiting on:** fix running — since 2026-11-28
 **Prior art:** `ls docs/bugs/*recorder*` none; find-similar-docs not run (vector store unavailable)
 **Approval:** operator 2026-11-28 (P1; dispatch to Flash per "otherwise, just deploy to flash"); intents pending
 
@@ -84,4 +84,4 @@ interface:
 | `scripts/lib/wcb_capture/recorder.py` | import fallback only |
 | `scripts/tests/bin/test_wcb_capture_browser.py` | add R-E1 test |
 
-**Intent approved:** pending
+**Intent approved:** operator, 2026-11-28

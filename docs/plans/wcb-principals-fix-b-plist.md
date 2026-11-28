@@ -1,7 +1,7 @@
 # wcb-capture principals fix — child B: sshd logs to sshd.log (Flash)
 
 **Status:** spec, 2026-11-28 — parent `docs/bugs/2026-11-28-wcb-capture-browser-login-principal-mismatch.md`
-**Intent approved:** pending
+**Intent approved:** operator, 2026-11-28
 **Review:** Fable (approve B unchanged) + Neon (key-set assert, mutant wording) folded 2026-11-28
 **Repo / branch:** k3d-manager, `k3d-manager-v1.47.0`
 
