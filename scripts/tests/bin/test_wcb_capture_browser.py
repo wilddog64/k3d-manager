@@ -3,6 +3,8 @@ import io
 import os
 from pathlib import Path
 import pty
+import shutil
+import subprocess
 import sys
 import termios
 import threading
@@ -369,3 +371,18 @@ def test_supervisor_c15_hash_field_voids_stale_and_offers_changed(capture, monke
 
 def test_browser_subprocess_controls_are_statically_named():
     assert supervisor.SEQUENCE == ('c5', 'c5-exit', 'c5-notty', 'c4-login1', 'c4-login2', 'c15-a', 'c15-b')
+
+
+def test_recorder_subprocess_isolated_script_refuses_unknown_profile(tmp_path):
+    src_dir = Path(__file__).resolve().parents[2] / 'lib' / 'wcb_capture'
+    shutil.copy(src_dir / 'recorder.py', tmp_path / 'recorder.py')
+    shutil.copy(src_dir / 'isolation.py', tmp_path / 'isolation.py')
+    clt = Path('/Library/Developer/CommandLineTools/usr/bin/python3')
+    py = [str(clt), '-IS'] if clt.exists() else [sys.executable, '-I', '-S']
+    env = {'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'HOME': str(tmp_path), 'TMPDIR': str(tmp_path)}
+    proc = subprocess.run(py + [str(tmp_path / 'recorder.py'), 'zz'],
+                          capture_output=True, text=True, env=env)
+    assert proc.returncode == 2
+    assert 'recorder refused: unknown profile' in proc.stderr
+    assert 'ImportError' not in proc.stderr
+    assert list(tmp_path.glob('k3dm-captures-*')) == []

@@ -11,7 +11,17 @@ import termios
 import time
 import tty
 
-from . import isolation
+if __package__:
+    from . import isolation
+else:
+    import importlib.util
+    _isolation_path = Path(__file__).resolve().parent / 'isolation.py'
+    _spec = importlib.util.spec_from_file_location('isolation', _isolation_path)
+    if _spec is None or _spec.loader is None:
+        raise ImportError('cannot load isolation from ' + str(_isolation_path))
+    isolation = importlib.util.module_from_spec(_spec)
+    sys.modules['isolation'] = isolation
+    _spec.loader.exec_module(isolation)
 
 PROFILES = ('c5', 'c5-exit', 'c5-notty', 'c4-login1', 'c4-login2', 'c15-a', 'c15-b', 'c8', 'c9-hold', 'c7', 'c13-ca1', 'c13-ca2')
 PREVIOUS = ('error page', 'reconnected by itself', 'blank', 'other')
