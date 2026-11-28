@@ -1,0 +1,37 @@
+# wcb-capture api: resolution falls back on real Cloudflare responses (filtered list query; organization is an object)
+
+**Status:** OPEN — captured 2026-11-28
+**Priority:** P3 (proposed; the per-value fallback prompts work, so sitting 1 is not blocked; Argon classifies)
+**Introduced by:** `6b479708` (capture kit child c)
+**Should have been caught by:** live check (S-E4, the first sitting); the offline stubs encoded the assumed shapes
+**Introducing change reviewed:** yes (both)
+**Waiting on:** operator decision
+**Prior art:** not run
+
+## What happened (operator, m4-air, 2026-11-28 ~12:07)
+
+`bin/k3dm-wcb-capture api` asked for the app ID, tunnel ID, hostname and team after the account ID, i.e. every lookup
+fell back. The same run then captured `apps`, `app`, `policies`, `identity-providers` and `organization` through the
+unfiltered endpoint loop before stopping at the app CA (no SSH CA generated yet; a setup step, not this bug).
+
+Shape check of the captured raw responses by Claude (keys and booleans only, no values printed):
+- `apps`: `success=true`, `result` array of length 1, `result_info.total_pages=1`; the one item has
+  `name == "wcb-capture"`, an `id` matching the id shape, a string `domain`. Client-side matching on this unfiltered
+  list would have resolved app and hostname.
+- `organization`: `result` is an **object** (keys include `auth_domain`), not an array.
+
+## Causes
+
+1. Team: `_resolve` requires `result` to be a list (`scripts/lib/wcb_capture/api.py:95-97`); the organizations
+   endpoint returns one object, so team always falls back with `unexpected shape`. The offline stub used a list.
+2. App (and likely tunnel): the resolution calls use filtered queries (`?name=wcb-capture&exact=true`,
+   `?name=k3dm-capture-tunnel&is_deleted=false`) while the unfiltered list succeeds. Exact reason unconfirmed
+   (the run's `not resolved (<reason>)` lines were not captured); the likeliest is the filter query being refused
+   or returning a different shape.
+
+## Fix (small)
+
+- Resolve app from `GET /accounts/{a}/access/apps` (no query) and tunnel from
+  `GET /accounts/{a}/cfd_tunnel?is_deleted=false`, keeping client-side exact-name matching, `total_pages`, `success`.
+- Accept an object `result` for the organization lookup.
+- Tests: stubs built from the shapes above (real capture 2026-11-28, m4-air), including the object organization.
