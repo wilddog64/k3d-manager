@@ -41,7 +41,7 @@ evidence:
     proves: [F-M1, F-M2, F-N1, F-N2]
     kind: offline
     intent: "Shows the two host-key rounds check the fingerprint only after sshd has started, so they can actually run instead of being written off."
-    how: "tests in scripts/tests/bin/test_wcb_capture_browser.py with a fake runner whose ssh-keyscan returns a key only after 'up-c15-a' was submitted (red on pre-fix code); request-order assertion for c5 unchanged"
+    how: "new file scripts/tests/bin/test_wcb_capture_c15.py (reuse the capture fixture pattern from test_wcb_capture_browser.py without editing that file) with a fake runner whose ssh-keyscan returns a key only after 'up-c15-a' was submitted (red on pre-fix code); request-order assertion for c5 unchanged"
   - id: F-E2
     proves: [F-M1]
     kind: live
@@ -56,6 +56,6 @@ interface:
 | File | Change |
 |---|---|
 | `scripts/lib/wcb_capture/supervisor.py` | `profile()` only |
-| `scripts/tests/bin/test_wcb_capture_browser.py` | F-E1 tests |
+| `scripts/tests/bin/test_wcb_capture_c15.py` | new: F-E1 tests (do not edit test_wcb_capture_browser.py; child C owns it) |
 
 **Intent approved:** pending
