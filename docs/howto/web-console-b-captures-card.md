@@ -8,17 +8,17 @@ Never paste a token into chat or a command line; the kit asks for it hidden.
 
 In the Cloudflare dashboard:
 
+0. **Once per account:** if Zero Trust shows "Welcome … Get started", activate **Zero Trust Free** ($0; it asks
+   for a card on file and an authorization for usage above the free limits). A random team name is created for you.
+   Add **GitHub** as a login method: Zero Trust → Integrations → Identity providers → Add → GitHub (needs a GitHub
+   OAuth app: Settings → Developer settings → OAuth Apps; callback URL shown by Cloudflare). Done 2026-11-28 except
+   GitHub.
 1. **Token:** profile icon → My Profile → API Tokens → Create Token → **Start from scratch**. Account: yours.
    Under **Cloudflare One / Zero Trust** tick **Read** only on: `Access: Apps and Policies`,
    `Access: Organizations, Identity Providers, and Groups`, `Access: SSH Auditing` (the SSH certificate authorities
    one; not mTLS or SAML), and `Cloudflare Tunnel` — the counter shows 4. No DNS needed. Keep the default 7-day
    expiry (it covers all sittings; deleted at the end). The summary must show four lines, all `Read`. Create, and
    keep the page open: the token is shown once.
-0. **Once per account:** if Zero Trust shows "Welcome … Get started", activate **Zero Trust Free** ($0; it asks
-   for a card on file and an authorization for usage above the free limits). A random team name is created for you.
-   Add **GitHub** as a login method: Zero Trust → Integrations → Identity providers → Add → GitHub (needs a GitHub
-   OAuth app: Settings → Developer settings → OAuth Apps; callback URL shown by Cloudflare). Done 2026-11-28 except
-   GitHub.
 2. **App:** Zero Trust → **Access controls** (click to expand) → **Applications** → Add → **Self-hosted**.
    Destinations: subdomain `capture`, domain **`3ai-talk.org`** (not `k3dm.workers.dev`: a tunnel cannot publish under
    workers.dev), no path. Browser-based sessions **On**, protocol **SSH**. Access policies → Create new policy: name
