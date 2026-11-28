@@ -1,4 +1,4 @@
-# wcb-capture api: resolution falls back on real Cloudflare responses (filtered list query; organization is an object)
+# wcb-capture api: team resolution always falls back (organization result is an object, not a list)
 
 **Status:** OPEN — captured 2026-11-28
 **Priority:** P3 (proposed; the per-value fallback prompts work, so sitting 1 is not blocked; Argon classifies)
@@ -35,3 +35,13 @@ Shape check of the captured raw responses by Claude (keys and booleans only, no 
   `GET /accounts/{a}/cfd_tunnel?is_deleted=false`, keeping client-side exact-name matching, `total_pages`, `success`.
 - Accept an object `result` for the organization lookup.
 - Tests: stubs built from the shapes above (real capture 2026-11-28, m4-air), including the object organization.
+
+## Update — 2026-11-28 ~12:30 (operator rerun after generating the app SSH CA)
+
+Operator output (m4-air): `app id: resolved`, `hostname: resolved`, `tunnel: resolved`,
+`team: not resolved (unexpected shape)`, then `CA algorithm ecdsa-sha2-nistp256; body length 140` (all 8 endpoints
+captured, twice). So the filtered app and tunnel queries **work**; cause 2 above is refuted. The earlier all-fallback
+run is unexplained (its screenshot showed the a3-era prompt order); not reproduced. **Scope narrowed to cause 1
+(team).** Fix: accept an object `result` in the organizations lookup; test stub from the real shape (object with
+`auth_domain`).
+
