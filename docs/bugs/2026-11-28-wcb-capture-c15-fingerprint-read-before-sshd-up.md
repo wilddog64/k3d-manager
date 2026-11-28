@@ -5,9 +5,9 @@
 **Introduced by:** capture kit a2 (`7ddd5b52`, supervisor)
 **Should have been caught by:** offline test (the fingerprint stub answers regardless of whether `up` ran)
 **Introducing change reviewed:** yes (both)
-**Waiting on:** operator decision — intents
+**Waiting on:** fix running — since 2026-11-28
 **Prior art:** none (exact slug); found by Neon (blind review of the principals spec, unrelated finding), confirmed by Claude
-**Approval:** pending
+**Approval:** operator 2026-11-28: "approved" (dispatch to Luna: logic change)
 
 ## Cause
 
@@ -58,4 +58,4 @@ interface:
 | `scripts/lib/wcb_capture/supervisor.py` | `profile()` only |
 | `scripts/tests/bin/test_wcb_capture_c15.py` | new: F-E1 tests (do not edit test_wcb_capture_browser.py; child C owns it) |
 
-**Intent approved:** pending
+**Intent approved:** operator, 2026-11-28
