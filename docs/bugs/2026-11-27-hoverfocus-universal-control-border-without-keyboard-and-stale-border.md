@@ -155,3 +155,33 @@ cannot receive the keyboard until the user clicks, i.e. the border promises some
 m4 suspends on (cursor hidden AND pointer on the outer edge) per run 2; m2 needs its own signal for "pointer arrived via
 Universal Control, keyboard still on the other Mac". Next capture: the probe **on m2** during an m4 → m2 → m4 crossing,
 to see what m2 reports for an arriving remote pointer.
+
+## Capture 2, run 3 — probe on m2 (operator, m2, macOS 26.5.1, 2026-11-29 ~15:25 PST; display 3440x1440; HoverFocus running)
+
+Key samples (full output pasted in session):
+
+```text
+uc-probe v1 macOS 26.5.1 displays=1 2:3440x1440@0,0
+0      1851.58  579.79  ...  2  false  0.00   true   com.googlecode.iterm2   <- local movement on m2
+2081   57.16    620.48  ...  2  false  0.01   true   com.googlecode.iterm2
+2185   0.00     602.87  ...  2  true   0.01   false  com.googlecode.iterm2   <- left for m4 (left edge)
+12189  0.00     602.87  ...  2  true   10.02  false  com.googlecode.iterm2
+14271  0.00     519.00  ...  2  true   0.01   true   com.googlecode.iterm2   <- re-entry flicker at the edge
+14390  0.00     540.78  ...  2  true   0.06   false  com.googlecode.iterm2
+14798  389.23   488.39  ...  2  false  0.00   true   com.googlecode.iterm2   <- back on m2, driven from m4's trackpad
+19356  134.62   922.57  ...  2  false  0.01   true   com.googlecode.iterm2
+19459  0.00     896.73  ...  2  true   0.03   false  com.googlecode.iterm2   <- left again at 19.5 s
+```
+
+**Reading (Claude):**
+- **The away signature is symmetric:** m2 leaving to m4 looks exactly like m4 leaving to m2 (pinned on the outer edge,
+  cursor hidden, idle rising). One rule covers both Macs.
+- **A pointer driven from the other Mac's trackpad is indistinguishable** in these fields from local input (14.8–19.4 s:
+  visible, idle ≈ 0.01, in-screen, m2's own frontmost app). The probe has no signal for "remote pointer, keyboard elsewhere".
+- **Re-entry flickers** at the edge (one visible sample, then hidden again) before the pointer moves in; a state machine
+  must require visible **and** off the edge to count as "returned".
+- **Fix direction that needs no new signal** (from capture 1: the keyboard follows clicks, not the pointer): on
+  away → returned, HoverFocus stays **suspended until the first click on this Mac** (no border, no dwell, no focus calls),
+  then resumes normal hover focus. Cost: after a round trip where the keyboard never left, one click is needed to resume.
+  Alternative to evaluate in the spec: read the event-source pid of mouse events in the existing listen-only tap to tell
+  Universal Control-injected events apart (unproven; needs its own probe).
