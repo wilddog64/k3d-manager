@@ -41,3 +41,32 @@ Full prior text (verbatim, incl. 2026-11-22..25 log): `memory-bank/archive/activ
 - Never ask for or accept secrets in chat.
 - Known agent failure modes: report suites they did not run; tests that cannot fail; workers bend production code to pass a wrong test; tests pass on leftover machine state; OOB workers cannot read the parent spec (inline the contract).
 
+
+
+<!-- appended 2026-11-29 20:55 PST -->
+
+## Handoff — 2026-11-29 06:25 PST — operator restarting session to unlock Keychain; resume from Log top — START HERE
+
+Prior sections verbatim: `memory-bank/archive/activeContext-2026-11-29.md` (older: `-2026-11-28.md`, `-2026-11-27.md`, `-2026-11-25.md`).
+
+- **Operator:** rebooting the M4 (work hub) now to clear ~21 GB kernel-wired memory (`docs/issues/2026-11-28-m4-kernel-wired-memory-pressure.md`). Capture scratch already copied to `~/.local/share/k3d-manager/captures-backup/k3dm-captures-2026-11-28` (verified identical); after the reboot, restore it to `/private/tmp/k3dm-captures-2026-11-28` before the next capture sitting. OrbStack left stopped on purpose (`orbctl start` if needed). Today: Sunday `/release-groom`. Only the operator: approve intents, live checks, promote, merges.
+
+1. **Release-branch CI lint red (P2, Claude-caused).** Two unused `import rootd` in `scripts/tests/bin/test_wcb_capture_root.py` from wcb land `5b1f731e`; CI `lint` red since `de5e8d08`. Bug `docs/bugs/2026-11-28-ci-lint-unused-rootd-import-wcb-root-tests.md`, spec `docs/plans/v1.47.0-fix-wcb-root-test-unused-import.md` (intent L-E1 APPROVED 11-29; Luna DISPATCHED). Next: verify `make lint-python` red→green, land, push. Rule now: `make lint-python` before every Python land (the land fast gate does not run it).
+2. **v1.47.0 plan 2 — Slack agent dispatch.** Spec rev 2 `docs/plans/v1.47.0-slack-agent-dispatch-first-slice.md` (intents approved). Child 0 one-per-file LANDED `c1f630f3` (start refuses a build dispatch sharing a declared file with an open one; `--allow-overlap '<reason>'` for P0/P1). Next: operator live proofs P1–P5 (table in the spec), then Claude writes child specs A hub (Luna), B M4 runner (Luna), C docs (Flash) with intents; order A → B → C.
+3. **wcb capture kit (carried v1.45.0 plan 4 part B, enabling work).** Fixes LANDED: Luna `5b1f731e` (rootd/c7/c5-exit), Flash `adc7bafa` (c14 + card); bugs c7-kills-rootd, c5-exit, papercuts all `Waiting on: live check`. Next sitting (operator present): K-E4 + card live checks, c8 no-JWT probe (`docs/plans/wcb-fix-c8-no-token-probe.md`, live first), rebuild app/tunnel/route, c8 a/c, c9, collect, down; then delete capture API token, Keychain item, Email Routing rules. How-to `docs/howto/web-console-b-captures.md`.
+4. **Groom 2026-11-29 agenda** (add to the archived agenda list): v1.43.10 cost-by-reference; deny rules (ideas row 159); central user/permission management via LDAP (ideas); dispatch concurrency findings as a rules proposal (no evidence WIP>3 helps; overlap drops first-try land 43%→13% plans, 38%→29% bugs; child specs 57% vs 33% at 3–5 files); reviewer eval from escaped bugs (ideas); trip planner rows (route-only form; links only, no prices/logos; stored picks OK with care); web console B slot vs plan 2; P3 captures of 11-27; 11-28 bugs triage.
+5. **Hub follow-ups (unchanged, see archive "Open items"):** hub test failures / PyYAML on webhook PATH; T-E2 `seconds=` lines + Grafana; e2e 429 fix spec awaiting operator confirm; v1.46.0 post-merge live checks W2/W3/W4 + Tailscale L-E2; HoverFocus P-E2 probe output owed. Check `make hub-promote-status` before any live ask.
+
+- **Dispatches:** 0 open of WIP 3 (`bin/k3dm-codex-dispatch open` empty 11-29). All finished review rows closed 11-28.
+- **Owed / decisions:** lint-fix intent (1); plan 2 live proofs (2); Claude API $100 credit before 2026-12-08 UTC (key expires ~12-13); M4 wired-memory watch after reboot (if it climbs several GB/day, test the Tailscale extension hypothesis; possible Hermes host-memory sensor idea, not filed).
+- **Carried small items:** revoke zshenv GitHub token; locked-Keychain WARNs in hub-deploy; m2 `~/.ssh/config` is a copy (ask first); clipboard bridge port 7366; Lydia's LinkedIn needs her email; `/create-pr` step 7 enforce_admins note; retro routing (`docs/retro/2026-11-27-v1.46.0-retrospective.md`); tax-returns OOB `plan/local-llm-tax-app`.
+
+**Standing facts:**
+- Handoff guard: `.claude/hooks/handoff-on-clear.sh` reports STALE if commits land after this header; bump the time on edit.
+- Source of truth for open work: `docs/bugs/` Waiting-on lines, `bin/k3dm-codex-dispatch open`, plan Status lines.
+- CI green = every check-run on the exact SHA, CodeQL included; hub-promote refuses a SHA with non-green runs. Each push restarts CI; push once per batch; no pushes while a promote is pending.
+- Land: `--test` takes a command; commit worker changes in the worktree first (`git -C`); never commit to the branch while a land runs; push only on land rc 0; run `make lint-python` for Python. Verify under hub PATH `/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin`.
+- Cloud requests from m4: `bin/k3dm-cloud-request <action> --wait-final`; never two `--wait` helpers at once. m2/m5 reachable as `m2-air.local` / `m5-air.local`.
+- Never ask for or accept secrets in chat.
+- Known agent failure modes: report suites they did not run; tests that cannot fail; thin must_not tests until resumed with an exact list; workers bend production code to pass a wrong test; tests pass on leftover machine state; OOB workers cannot read the parent spec (inline the contract); test imports that only work from one cwd.
+
