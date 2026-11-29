@@ -295,6 +295,7 @@ FAKE
   _run_command() { printf '%s\n' "$*" >> "$calls"; }
   _e2e_write_summary() { :; }
   _e2e_write_result_event() { :; }
+  _E2E_RUN_ID="test-run"
   _E2E_SUMMARY_WRITTEN=1
   invoke_trap() { false; _e2e_sandbox_exit_trap; }
   run invoke_trap
