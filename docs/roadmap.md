@@ -702,12 +702,15 @@ against `agy models`) through the same worktree, ledger and land flow as Codex. 
 makes the task unlandable, and side-by-side runs of one spec land only one. `gemini.sh` reads its
 models from `agy models` instead of a stale hardcoded list.
 
-Plan 5 (operator, 2026-10-24: "try each agent as a primar coorindator"): [`coordinator-rotation-trial`](plans/v1.47.0-coordinator-rotation-trial.md).
-Claude, Codex and agy each take the coordinator role for a period. `bin/k3dm-coord` records each
-activity (bug sweep, spec writing, review, land, live check) with the agent's 5-hour and weekly used
-percent at its start and end. A **Coordinator** row shows quota used per activity kind per agent,
-alongside the outcomes: specs landed, bugs closed, rework rounds and defects found later. Live checks
-stay with the operator or Claude, even in the agy period. Depends on plans 3 and 4.
+Plan 5 (operator, 2026-11-29 `/release-groom`: "Go as you suggested"): **web console part B**,
+[`v1.45.0-web-console-b-captures`](plans/v1.45.0-web-console-b-captures.md) — Cloudflare Access and the per-machine tunnel,
+capture plan then outline (6 captures done, 5 partial, 6 not started; the rest need the Cloudflare Access dashboard, walked
+through with `/wizard`). It displaces the coordinator rotation trial, which moved to v1.48.0 plan 5.
+
+**Groom 2026-11-29 (Fable blind reviews of plans 3-5, all NEEDS FIXES):** plan 3 is mostly built by v1.45.0 plan-quotas and
+is rewritten as a delta; plan 4 is about 80% landed by v1.43.6 and is rewritten as two children (a: `gemini.sh` reads
+`agy models`, fixing the recurrence in `docs/bugs/v1.23.0-bugfix-gemini-sh-agy-model-drift.md`, P2; b: dashboard `agent`
+filter). Their "Depends on" lines become one-dispatch-per-file serialisation (shared exporter and dashboard files).
 **v1.47.0 is now at its five-plan cap.**
 
 **Carried enabling work, outside the cap ([rule](process/rules.md#enabling-work), operator 2026-11-28):** the [web console part B capture kit](plans/web-console-b-capture-kit.md), a child of carried v1.45.0 plan 4 part B: children a1 (Terra) + b (Flash), then a3, then a2 (Luna); delivers `bin/k3dm-wcb-capture`. Briefly slotted as plan 2 on 2026-11-28 and reclassified the same day; it never blocks the v1.47.0 release.
@@ -766,7 +769,12 @@ go in:
   how it starts, which instruction file it follows, and how it hands live checks to the operator.
   Write the spec before Codex's period starts.
 
-Plan 5 (`tailscale-break-glass-access`) moved to v1.46.0 as plan 7 (operator, 2026-11-22); [`v1.46.0-tailscale-break-glass-access`](plans/v1.46.0-tailscale-break-glass-access.md). **v1.48.0 has one open plan slot.**
+Plan 5 (`tailscale-break-glass-access`) moved to v1.46.0 as plan 7 (operator, 2026-11-22); [`v1.46.0-tailscale-break-glass-access`](plans/v1.46.0-tailscale-break-glass-access.md).
+
+Plan 5 (moved from v1.47.0 at the 2026-11-29 groom, operator "Go as you suggested"): [`coordinator-rotation-trial`](plans/v1.47.0-coordinator-rotation-trial.md).
+Fable's 2026-11-29 review: coordinator handoff and attribution already landed; the remainder is the activity ledger
+(`bin/k3dm-coord`, F1–F4); F5–F7 (pool reservations, fencing, ownership epochs) move to an ideas row. Rewrite before
+intents; plans 3 and 4 above depend on its data. **v1.48.0 is at its five-plan cap.**
 
 ### Candidate milestone — v1.49.0
 
