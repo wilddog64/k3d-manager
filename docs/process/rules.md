@@ -125,7 +125,7 @@ Promote can also use an approval from the root promote authority (`bin/k3dm-prom
 <a id="environment-constraints"></a>
 ### Context management
 
-- **Context Management:** Sessions ran in a 200K context window until 2026-11-21, with auto-compaction at about 167K. From 2026-11-21 the window is 1M and `autoCompactWindow` is 400000 as a trial (see `docs/metrics/context-window-experiment.md`); the expected compaction point (~330K) is unconfirmed until the Observed compaction point panel shows it. The 2026-10-22 trial of `autoCompactWindow: 400000` never applied, because the setting cannot exceed the window; it was set back to 200000 on 2026-11-01. Run a manual `/compact` at a natural break (between tasks, never mid-step) before that point, so it never lands mid-step. The threshold is under measurement: `docs/plans/v1.43.6-claude-context-compaction-metrics.md`.
+- **Context Management:** Sessions ran in a 200K context window until 2026-11-21, with auto-compaction at about 167K. From 2026-11-21 the window is 1M and `autoCompactWindow` is 400000 as a trial (see `docs/metrics/context-window-experiment.md`); auto-compaction was observed at about 368K on 2026-11-29 (`preTokens` 368544 and 368292, session `d38be8b6`), so the 400K setting applies. The 2026-10-22 trial of `autoCompactWindow: 400000` never applied, because the setting cannot exceed the window; it was set back to 200000 on 2026-11-01. Run a manual `/compact` at a natural break (between tasks, never mid-step) before that point, so it never lands mid-step. The threshold is under measurement: `docs/plans/v1.43.6-claude-context-compaction-metrics.md`.
 
 ## Docs Conventions
 
@@ -293,7 +293,9 @@ Full text (moved from the shared block 2026-11-14; the agent files carry a summa
   cheap workaround gets the workaround, with `**Fixed upstream in:** <component> <version>` in its bug doc. An upstream
   bug with no workaround, or several fixed-upstream bugs piling up, calls for an upgrade release. Absent any of those,
   review the pinned stack versions once a quarter and plan an upgrade when one is more than about two minor versions
-  behind.
+  behind. The first `/release-groom` of each calendar quarter (January, April, July, October) lists every pinned chart
+  and image with its upstream latest version and flags any more than about two minor versions behind; the first one is
+  due at the first groom of January 2027.
 
 **Existing protections — do not remove or weaken:**
 - `_run_command` handles sudo probing and escalation safely.
