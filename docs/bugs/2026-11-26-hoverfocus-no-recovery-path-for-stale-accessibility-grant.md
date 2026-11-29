@@ -49,3 +49,10 @@ Becomes the hoverfocus **v0.0.4 permission onboarding** spec (operator: "somethi
 Control capture 2 session: does `open "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"`
 land on the Accessibility list? If not, which URL does (e.g. the macOS 13+ `com.apple.settings.PrivacySecurity.extension`
 form)?
+
+## Settings-URL probe result (operator, m2, macOS 26.5.1, 2026-11-29 ~15:40 PST)
+
+`open "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"` opens System Settings
+**directly on Privacy & Security → Accessibility** ("Allow the applications below to control your computer", the app list
+with HoverFocus in it; operator screenshot). The legacy URL still works on macOS 26.5.1, so the onboarding window's
+Open System Settings button can use it. Proven on m2 only; m4 (26.5.2) assumed the same, check at the live test.

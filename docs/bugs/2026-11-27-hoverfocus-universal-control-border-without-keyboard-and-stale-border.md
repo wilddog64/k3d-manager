@@ -185,3 +185,10 @@ uc-probe v1 macOS 26.5.1 displays=1 2:3440x1440@0,0
   then resumes normal hover focus. Cost: after a round trip where the keyboard never left, one click is needed to resume.
   Alternative to evaluate in the spec: read the event-source pid of mouse events in the existing listen-only tap to tell
   Universal Control-injected events apart (unproven; needs its own probe).
+
+## Other input tools (operator screenshot of m2's Accessibility list, 2026-11-29)
+
+Granted Accessibility on m2: BetterMouse, BetterSnapTool, BetterTouchTool, Hammerspoon, SteerMouse (and its manager),
+Show Desktop, KeyboardCleanTool, Parallels, iTerm, Claude, HoverFocus. Several are pointer/event tools that can install
+event taps; whether they are running during the captures is not recorded. None changes the probe readings (the probe reads
+macOS state, not other taps), but the fix spec should be tested with them running.

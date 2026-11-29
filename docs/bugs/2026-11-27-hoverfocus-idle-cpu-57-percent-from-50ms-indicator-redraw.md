@@ -1,11 +1,12 @@
 # Bug: HoverFocus uses ~55% CPU while idle — the menu-bar icon's appearance observer and its redraw feed each other
 
-**Status:** LANDED — hoverfocus `6bd845c` (C1, Claude-verified offline); live idle budget PASS on m4 2026-11-27 (C-E2), C-E3 PASS except the light/dark icon check (07:30 PST)
+**Status:** LIVE-VERIFIED — hoverfocus `6bd845c` (C1, Claude-verified offline); live idle budget PASS on m4 2026-11-27 (C-E2); C-E3 PASS, light/dark icon check PASS 2026-11-29 (operator: icon clearly visible in Light and in Dark)
+**Fix commit:** 6bd845c (wilddog64/hoverfocus, branch v0.0.3)
+**Live evidence:** 2026-11-29 · run operator-c-e3-icon · env m4-air-macos-26.5.2 · scenario light-dark-icon-switch · commit 6bd845c · proves fix
 **Priority:** P1 (proposed after control; reviews Fable + Neon: release blocker — degraded battery/heat; no workaround except quitting HoverFocus — `focusIndicator` off and a relaunch do not help)
 **Introduced by:** hoverfocus `87322d6` (M1b app shell, 2026-11-22: `effectiveAppearance` observer → `updateIcon`), shipped in v0.0.1 and v0.0.2; secondary cost from the M1a 50 ms tick `4cbd377`
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown
-**Waiting on:** live check (light/dark icon switch at 07:30 PST only) — since 2026-11-27
 **Prior art:** exact-slug glob: none; `make find-similar-docs` not run
 **Filed:** 2026-11-27, Claude, from operator report (macOS battery menu lists HoverFocus under "Using Significant Energy")
 **Component:** `hoverfocus` `Sources/HoverFocusPlatform/Controller.swift` `onTick` (:100), `FocusIndicatorPanel.swift`
@@ -105,3 +106,7 @@ continuously.
 - Not a C1 regression: after crossing m4→m2 with Universal Control, the border stays on the m4 window and keys stay on m2
   until a click (operator: "blue line on m4 chrome still on" while typing on m2) — m4's frontmost window is unchanged by
   UC; tracked in `2026-11-27-hoverfocus-universal-control-border-without-keyboard-and-stale-border.md` (P3).
+
+## C-E3 light/dark icon (operator, 2026-11-29 ~15:40 PST)
+
+System Settings → Appearance → Light: HoverFocus menu-bar icon clearly visible; → Dark: clearly visible. C-E3 complete.
