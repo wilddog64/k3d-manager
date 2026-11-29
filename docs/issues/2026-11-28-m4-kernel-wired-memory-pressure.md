@@ -58,3 +58,9 @@ in a network or filesystem path (Tailscale's extension is the only third-party c
 
 A Hermes sensor for host memory on the M4 and M5 (wired, free, swap used) with a status-channel notice, so this shows
 up before the operator notices sluggishness.
+
+## Post-reboot baseline
+
+- 2026-11-29 04:27 PST (uptime 5 min): wired 1.6 GB (`vm_stat`, wired down × page size). Capture scratch restored to
+  `/private/tmp/k3dm-captures-2026-11-28` from the backup (`diff -rq` identical).
+- Next readings: once a day; compare the growth rate against ~1 GB/day (21.4 GB over 22 days before the reboot).

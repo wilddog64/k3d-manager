@@ -1,4 +1,4 @@
-## Handoff — 2026-11-29 07:30 PST — pre-reboot; child 0 landed; groom today — START HERE
+## Handoff — 2026-11-29 04:35 PST — post-reboot resumed; child 0 landed; groom today — START HERE
 
 Prior sections verbatim: `memory-bank/archive/activeContext-2026-11-29.md` (older: `-2026-11-28.md`, `-2026-11-27.md`, `-2026-11-25.md`).
 
@@ -34,6 +34,7 @@ Prior sections verbatim: `memory-bank/archive/activeContext-2026-11-29.md` (olde
 On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confirm worker exited; (2) run focused tests + regressions, lint, `git diff --check`, `_agent_audit`; (3) commit reviewed uncommitted changes on the task branch; (4) `bin/k3dm-codex-dispatch land --slug <slug> --test '<gates>'` (`--allow-out-of-scope` only if explicitly allowed); (5) push release branch; (6) set bug + memory-bank to `VERIFIED` with SHA and real test results; (7) stop short of `LIVE-VERIFIED` until operator evidence; give the exact safe live check. If a local-server suite fails only because the sandbox cannot bind localhost, report that and rerun with approved permission. Never infer live success from offline tests.
 
 ## Log
+- 2026-11-29 04:30 — resumed after M4 reboot: wired 1.6 GB (baseline in the issue note); capture scratch restored and identical; 0 open dispatches; CI on `4e721db2` in progress (lint expected red until item 1 lands).
 - 2026-11-28: memory-bank compressed (operator ask); previous file archived to `memory-bank/archive/activeContext-2026-11-28.md`.
 - 2026-11-28: Article published (dev.to + LinkedIn, tech-articles PRs #4-#7). Capture kit a1/a2/a3/b/c all landed; cliang@3ai-talk.org identity works; sitting 1 (`api` PASS 12:30, app SSH CA per-app) and sitting 2 c5..c15 done as above.
 
