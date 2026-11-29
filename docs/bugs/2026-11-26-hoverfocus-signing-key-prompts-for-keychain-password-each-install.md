@@ -1,11 +1,12 @@
 # Bug: HoverFocus local signing key prompts for the login Keychain password on keyboard installs until Always Allow is chosen
 
-**Status:** LANDED — hoverfocus `dc9bff0` (F3, Luna; Claude-verified offline 2026-11-29: install_test.sh cases 1–14b PASS; red controls: old Makefile stops at 13a, hint line alone stops at 14a)
+**Status:** LIVE-VERIFIED — hoverfocus `dc9bff0` (F3, Luna; Claude-verified offline 2026-11-29: install_test.sh cases 1–14b PASS; red controls: old Makefile stops at 13a, hint line alone stops at 14a)
+**Live evidence:** 2026-11-29 · run operator-m4-f3-el1-ssh-install · env m4-air · scenario ssh-reinstall-signs-after-partition-list · commit dc9bff0 · proves fix
+**Fix commit:** dc9bff0 (wilddog64/hoverfocus, branch v0.0.3)
 **Priority:** P3
 **Introduced by:** HoverFocus v0.0.3 F2 (`7b42f63`, unreleased; `packaging/signing-identity.sh`)
 **Should have been caught by:** live check
 **Introducing change reviewed:** yes (Argon)
-**Waiting on:** live check — since 2026-11-29 (SSH install fails errSecInternalComponent even unlocked; partition-list proof pending)
 **Classified:** Fable blind classification from this doc alone, 2026-11-29 (stand-in for Argon: agy signed out)
 **Triage:** P3 → hoverfocus v0.0.3 (operator 2026-11-29), option 2 (README + make install output explain the codesign key prompt and Always Allow); spec `docs/plans/hoverfocus-v0.0.3-f3-install-polish.md`. Option 3 (readable key label) → v0.0.4 after a live probe that the label changes (external behaviour unproven); option 1 (partition list) only after a live probe, low gain
 **Branch:** hoverfocus v0.0.3
@@ -44,3 +45,9 @@ list cause above. Next proof (operator, one time): `security set-key-partition-l
 -l id -t private` on the login keychain (password at the hidden prompt, never `-k`), then `make install` over SSH.
 Gap noted: the failure message offers only "at the keyboard" or ad-hoc (which drops the Accessibility grant); it should
 also name the unlock + partition-list path.
+
+## Live verification (2026-11-29)
+
+F3-EL1 PASS (m4, 2026-11-29 14:07, HoverFocus v0.0.3 `dc9bff0`, operator SSH install + Claude read-only checks): output "restarted the running agent from this session (launchctl kickstart); no sudo needed.", no sudo text; launchctl print: state running, runs 3, new pid 37335 started 14:07:00 (install time); codesign Authority=HoverFocus Local Signing (not ad-hoc); operator menu screenshot: Running, Enabled.
+
+**Cause proven over SSH (same session):** unlocked keychain + earlier GUI Always Allow still failed with `errSecInternalComponent`; after `security set-key-partition-list -S apple-tool:,apple:,codesign: -s -l "Imported Private Key" -t private` on the login keychain, `make install` signed. **Correction:** the private key's label is "Imported Private Key" (macOS default for a p12 import), not "id"; two private keys in the m4 login keychain share that label (second likely an older HoverFocus key). The documented workaround (README Always Allow) covers keyboard installs only. **Follow-up for v0.0.4 (operator to schedule):** give the key a unique label and set its partition list at identity creation (password prompted at the keyboard, never stored); add the unlock + partition-list path to the failure message.
