@@ -1,11 +1,12 @@
 # wcb-capture: operator-path papercuts found in sitting 2/3 (P3 batch)
 
-**Status:** OPEN
+**Status:** LANDED — Luna items `5b1f731e`, Flash items `adc7bafa` (2026-11-28); live check at the next sitting
 **Priority:** P3
 **Introduced by:** `7d51ca09` (capture kit a1)
 **Should have been caught by:** review
 **Introducing change reviewed:** yes (both)
-**Waiting on:** fix running — since 2026-11-28 (Luna items landed `5b1f731e`; Flash child `wcb-fix-flash-c14-and-card` lands next)
+**Waiting on:** live check — since 2026-11-28
+**Fix commit:** adc7bafa
 **Prior art:** `make find-similar-docs` (n/a: vector store unavailable; exact-slug glob none) — none above threshold
 
 1. **Silent skip** — `supervisor.py:184-188` skips any round with a `result-*`/`done-*` file without printing; two
