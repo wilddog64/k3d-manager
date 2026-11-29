@@ -1,13 +1,15 @@
 # Bug: HoverFocus offers no working recovery when its Accessibility grant goes stale
 
-**Status:** OPEN — captured, not triaged
+**Status:** OPEN — triaged 2026-11-29
 **Priority:** P3
 **Introduced by:** pre-existing (M1b app shell, "Grant Accessibility…" item)
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-11-26
-**Classified:** pending (Argon, from this doc alone)
-**Prior art:** none (exact-slug glob: no `docs/bugs/*hoverfocus*`; `make find-similar-docs` retrieval unavailable)
+**Waiting on:** scheduled run — since 2026-11-29 (hoverfocus v0.0.4)
+**Classified:** Fable blind classification from this doc alone, 2026-11-29 (stand-in for Argon: agy signed out)
+**Triage:** P3 → hoverfocus v0.0.4 (operator 2026-11-29). Fable classified P2 from the doc alone, with "P3 once the signature-churn bug is fixed"; that fix `a4244b6` is live-verified, so P3. Fix options 1+2 (clickable red line → Accessibility pane + remove/re-add hint); option 3 (`tccutil reset`) only after a dated probe; probe option 2's settings URL on macOS 26.5.1 first
+**Branch:** hoverfocus v0.0.4
+**Prior art:** `2026-11-26-hoverfocus-bundle-ignores-codesign-failure.md` (cited in the body) — related, different cause: its signing fix (`a4244b6`, live-verified) removes the usual trigger, the signature changing on every reinstall
 **Severity:** low — the menu shows a red "Needs Accessibility permission" but the only action is a one-time system prompt, which does nothing when a stale entry exists; recovery needs `tccutil` from a terminal (README:69)
 **Filed:** 2026-11-26, operator: "is it possible to allow user to prompt the red highlight and bring system preference to grant the permission?"
 **Component:** HoverFocus `Sources/hoverfocus/AppDelegate.swift` (`grantAccessibility`, line 267; status line), `MenuModel.swift:70`

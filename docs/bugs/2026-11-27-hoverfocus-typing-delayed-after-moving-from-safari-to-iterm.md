@@ -1,11 +1,14 @@
 # Bug: after hovering from Safari to iTerm, the first keystrokes are delayed or go to Safari
 
-**Status:** OPEN — captured, not triaged
-**Priority:** P3 (proposed; Argon classifies)
+**Status:** OPEN — triaged 2026-11-29
+**Priority:** P3 (Fable P3 provisional; operator-approved triage 2026-11-29)
 **Introduced by:** unknown
 **Should have been caught by:** unknown
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-11-27
+**Waiting on:** investigation — since 2026-11-29 (log-stream capture alongside Universal Control capture 2)
+**Classified:** Fable blind classification from this doc alone, 2026-11-29 (stand-in for Argon: agy signed out)
+**Triage:** P3, needs evidence (operator 2026-11-29): capture whether keys are late or misrouted, pause length, and dwellMs 0; re-triage on the capture (P2 if keys misroute or stall after the dwell)
+**Branch:** none yet
 **Prior art:** exact-slug glob: none; `make find-similar-docs` not run
 **Filed:** 2026-11-27, Claude, from operator report (HoverFocus v0.0.3 branch `a4244b6`)
 **Component:** `hoverfocus` `Sources/HoverFocusCore/Engine.swift` (dwell :78), `Controller.swift` `applyDecision` :322

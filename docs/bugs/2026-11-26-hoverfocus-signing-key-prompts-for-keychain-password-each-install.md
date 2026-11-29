@@ -1,12 +1,14 @@
-# Bug: HoverFocus local signing key prompts for the login Keychain password on each keyboard install
+# Bug: HoverFocus local signing key prompts for the login Keychain password on keyboard installs until Always Allow is chosen
 
-**Status:** OPEN — captured, not triaged
+**Status:** OPEN — triaged 2026-11-29
 **Priority:** P3
 **Introduced by:** HoverFocus v0.0.3 F2 (`7b42f63`, unreleased; `packaging/signing-identity.sh`)
 **Should have been caught by:** live check
 **Introducing change reviewed:** yes (Argon)
-**Waiting on:** operator decision — since 2026-11-26
-**Classified:** pending (Argon, from this doc alone; batched at grooming 2026-11-29)
+**Waiting on:** dispatch — since 2026-11-29 (hoverfocus F3, Luna; option 2)
+**Classified:** Fable blind classification from this doc alone, 2026-11-29 (stand-in for Argon: agy signed out)
+**Triage:** P3 → hoverfocus v0.0.3 (operator 2026-11-29), option 2 (README + make install output explain the codesign key prompt and Always Allow); spec `docs/plans/hoverfocus-v0.0.3-f3-install-polish.md`. Option 3 (readable key label) → v0.0.4 after a live probe that the label changes (external behaviour unproven); option 1 (partition list) only after a live probe, low gain
+**Branch:** hoverfocus v0.0.3
 **Prior art:** none (exact-slug glob: no `docs/bugs/*hoverfocus*keychain*`; related, different cause: `2026-11-26-hoverfocus-bundle-ignores-codesign-failure.md`, the SSH locked-Keychain case; `make find-similar-docs` not run)
 **Severity:** low — install works after the password; "Always Allow" stops it, but a new user meets a password dialog naming a key "id" with no explanation
 **Filed:** 2026-11-26, Claude, during F2b live B-EL2 on m2 (operator: "the installation should handle application smoothly", same day)

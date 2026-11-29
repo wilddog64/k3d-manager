@@ -1,12 +1,14 @@
 # Bug: HoverFocus `make install` from an SSH session does not restart the agent and asks for sudo instead
 
-**Status:** OPEN — captured, not triaged
+**Status:** OPEN — triaged 2026-11-29
 **Priority:** P3
 **Introduced by:** HoverFocus v0.0.2 F1 (install target)
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-11-26
-**Classified:** pending (Argon, from this doc alone)
+**Waiting on:** dispatch — since 2026-11-29 (hoverfocus F3, Luna)
+**Classified:** Fable blind classification from this doc alone, 2026-11-29 (stand-in for Argon: agy signed out)
+**Triage:** P3 → hoverfocus v0.0.3 (operator 2026-11-29), fix option 1 (kickstart -k when already loaded in gui/$UID; option 2 message kept when not loaded); spec `docs/plans/hoverfocus-v0.0.3-f3-install-polish.md`
+**Branch:** hoverfocus v0.0.3
 **Prior art:** none (exact-slug glob: no `docs/bugs/*hoverfocus*`; `make find-similar-docs` retrieval unavailable)
 **Severity:** low — files are installed but the old binary keeps running until the operator runs two `sudo launchctl asuser` commands
 **Filed:** 2026-11-26, operator: "I consider these are bugs" (U2 E2 setup on m2)
