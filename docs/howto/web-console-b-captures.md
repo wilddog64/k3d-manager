@@ -36,13 +36,14 @@ Sitting 2 may be split at any profile boundary: `browser-up` resumes at the firs
 ### 1. Dashboard setup checklist
 
 1. **Create read-only capture token:**
-   In Cloudflare Dashboard (`My Profile > API Tokens > Create Token > Custom token`), create a read-only token with exactly the permissions from the plan:
+   In Cloudflare Dashboard (`My Profile > API Tokens > Create Token > Custom token` / `Start from scratch`):
+   Under **Cloudflare One / Zero Trust**, tick **Read** only on:
    - Account | Access: Apps and Policies | Read
-   - Account | Access: Certificates | Read
-   - Account | Cloudflare Tunnel | Read
    - Account | Access: Organizations, Identity Providers, and Groups | Read
-   - Zone | DNS | Read (for the zone of `<your-domain>`)
-   TTL: 24 hours.
+   - Account | Access: SSH Auditing | Read (the SSH certificate authorities one; not mTLS or SAML)
+   - Account | Cloudflare Tunnel | Read
+   The counter shows 4. No DNS needed. Keep the default 7-day expiry (it covers all sittings; deleted at the end).
+   The summary must show four lines, all `Read`.
 
 2. **Store capture token in Keychain:**
    Store the token in the macOS login Keychain without displaying or echoing it:
@@ -54,19 +55,22 @@ Sitting 2 may be split at any profile boundary: `browser-up` resumes at the firs
    security find-generic-password -s k3dm-cloudflare-access-capture-token >/dev/null && echo "Token present"
    ```
 
-3. **Create throwaway Access SSH application:**
-   In Zero Trust Dashboard (`Access > Applications > Add an application > Self-Hosted`):
-   - Application Name: e.g. `wcb-capture`
-   - Application Domain / Public Hostname: e.g. `capture.<your-domain>`
-   - Application Type: SSH (browser-rendered terminal)
-   - Session Duration: `6 hours`
-   - Identity Providers: pin GitHub (uncheck others)
-   - Policy: exactly one rule: Action `Allow`, rule type `Include`, Selector `Emails` or `Login Methods` matching the operator's GitHub login
-   - Additional Settings: Short-lived Certificate CA enabled for this app
+3. **Configure One-time PIN, Email Routing, and create throwaway Access SSH application:**
+   In Cloudflare Dashboard:
+   - Configure Email Routing (Email → Email Routing): create a custom address `<login>@<your-domain>` forwarding to your personal mailbox (the prefix before `@` must equal your m4 login name).
+   - In Zero Trust (Integrations → Identity providers → Add), add **One-time PIN** as a login method.
+   - In Zero Trust Dashboard (`Access > Applications > Add an application > Self-Hosted`):
+     - Application Name: `wcb-capture`
+     - Application Domain / Public Hostname: `capture.<your-domain>`
+     - Application Type: SSH (browser-based terminal on, protocol SSH)
+     - Session Duration: `6 hours`
+     - Identity Providers: turn off "Accept all", choose **One-time PIN only** (never choose GitHub: terminal logs in as email prefix, which must match m4 login)
+     - Policy: name `wcb-capture-allow`, Action `Allow`, `6 hours`, rule type `Include`, Selector `Emails`: `<login>@<your-domain>` (press Enter so it becomes a chip)
+     - Additional Settings: Short-lived Certificate CA enabled for this app
 
 4. **Create remotely managed throwaway tunnel:**
    In Zero Trust Dashboard (`Networks > Tunnels > Add a tunnel > Cloudflare managed`):
-   - Tunnel Name: e.g. `k3dm-capture-tunnel`
+   - Tunnel Name: `k3dm-capture-tunnel`
    - Public Hostname: `capture.<your-domain>`
    - Service Type: `SSH`
    - Service URL: `ssh://127.0.0.1:42723`
@@ -140,20 +144,35 @@ Sitting 2 requires three plain Terminal windows open on `m4`.
   > [!NOTE]
   > While the throwaway connector runs, part A's `make web-console-sshd-check` or `bin/k3dm-web-console-sshd check` may report its tunnel item as indeterminate because `ps` sees a running `cloudflared` process. This is expected and harmless during Sitting 2.
 
+> [!NOTE]
+> **Restart / stop / redo:**
+> - **Restart** (never `down`, which deletes the scratch directory with connector token and terms): Ctrl-C all three windows, `git pull`, `stage` (reuses the token), start window 1 with the new line it prints, `browser-up`, start window 3 with the line it prints.
+> - **Stopping:** close all three windows; a window left open burns rounds by the 1 h timeout.
+> - **Redo a burned round:** move `<scratch>/browser/result-<round>` (and `sshd-<round>.txt`) aside, then `browser-up`.
+
 ### 2. Browser logins on the iPad
 
-Open Safari on the iPad connected to home Wi-Fi and navigate to:
+Always open a **Private Safari tab** on the iPad connected to home Wi-Fi and navigate to:
 `https://capture.<your-domain>`
 
+Log in choosing **One-time PIN**, enter `<login>@<your-domain>` (the email prefix must equal your m4 login name), and enter the OTP from your forwarded email.
+Never choose GitHub (the browser terminal logs in as the Access identity's email prefix; GitHub would log in with the GitHub email prefix, causing SSH to be refused by m4). Never enter a key or password at a fallback prompt.
+
 Follow the recorder prompts displayed in the browser terminal:
-- **Attended start:** Press Return within 120 seconds to begin each profile ("press Return to start <profile>").
+- **Attended start:** Only `c5` requires pressing Return within 120 seconds to begin. Subsequent local logins and steps start automatically.
 - **Previous-session question:** For all profiles after `c5`, the recorder asks what Safari showed when the previous session ended (error page, reconnected automatically, blank, or other). Select the corresponding option.
-- **`c5`:** Follow terminal checks: Ctrl-C, Ctrl-Z, Ctrl-\, 60-second unprompted window (switch tabs and back), terminal attribute query replies, and a 3-minute idle hold.
-- **`c5-exit`:** Verifies non-zero exit code (exits 3).
+- **`c5`:** Follow terminal checks: Ctrl-C, Ctrl-Z, Ctrl-\, 60-second unprompted window (switch tabs and back), terminal attribute query replies, and an idle hold.
+- **`c5-exit`:** Finishes by itself (verifies non-zero exit code 3).
 - **`c5-notty`:** Verifies behaviour with `PermitTTY no`.
 - **`c4-login1`:** Certificate inspection via `AuthorizedPrincipalsCommand` and `$SSH_USER_AUTH`.
 - **`c4-login2`:** Default certificate mapping without principals command.
 - **`c15-a` & `c15-b`:** Host-key verification and rekey comparison (answers whether Safari displayed fingerprint, warning, or nothing).
+
+**Window 2 behaviour and typing rule:**
+Window 2 prints `skipping <round> (<word>)`, `recorded <round> = <word>`, and ignores a `result` typed before a login reaches sshd unless typed as `result <round> <word>`.
+Type a command in window 2 only when the card says so:
+- `c5-notty` (Cloudflare shows "unable to open channel, ensure PermitTTY") → `result other`
+- `c4-login2` refused → `result refused`
 
 Between logins, nothing is changed by hand on m4; the supervisor and root driver manage transitions.
 
@@ -171,26 +190,35 @@ bin/k3dm-wcb-capture c8
    - **(d):** Request with valid JWT issued for a different app audience:
      In Cloudflare Dashboard, create a second throwaway Access app (e.g. `capture-other.<your-domain>`). The exact method (log in to the second app under the scratch `HOME` `<(1)>/cfhome`, then send that app's token to `capture.<your-domain>`) is settled once request (b) has shown the token layout under the scratch `HOME`; if the client cannot send another app's token, (d) is recorded `not run`.
 
+> [!NOTE]
+> For c8 "Access required", configure the tunnel route's **Protect with Access** setting (Networking → Tunnels → tunnel → Routes → edit → Additional application settings → Access): team name is prefilled, paste the AUD tag from the Access app (press Enter to make a chip, Save).
+> Note: requests (a) and (c) wait for the c8 probe fix.
+
 ### 4. C2 dashboard half
 
-In Cloudflare Dashboard, check whether the self-hosted Access app has a disable switch. Try disabling the app, then run:
+A self-hosted app has no disable switch; the only switch is "Allow access through browser-based RDP, SSH, or VNC sessions" under application settings.
+Toggle browser-based sessions off, run:
 ```sh
 bin/k3dm-wcb-capture api --after-disable
 ```
+Then turn it back on, selecting protocol **SSH** (turning it back on defaults or requires selecting protocol SSH).
 
 ### 5. C9 end-to-end and revoke ordering
+
+> [!WARNING]
+> c9 deletes the app and tunnel hostname as timed steps — never delete them by hand before c9!
 
 Run:
 ```sh
 bin/k3dm-wcb-capture c9
 ```
 Follow the timestamped steps:
-1. Confirm initial login with operator's GitHub account on iPad works (`c9-hold` profile).
+1. Confirm initial login with `<login>@<your-domain>` via One-time PIN on iPad works (`c9-hold` profile).
 2. **K2 (d) dummy-email test:**
    - In Cloudflare Dashboard, temporarily edit the throwaway Access app's allow rule: change the allowed email to dummy email `nobody@example.invalid`.
    - On the iPad, open a **private Safari tab** to `https://capture.<your-domain>` and attempt login.
    - Confirm and record Access denial.
-   - **Restore:** Change the allow rule back to the operator's real GitHub email immediately.
+   - **Restore:** Change the allow rule back to `<login>@<your-domain>` immediately.
 3. In Cloudflare Dashboard, click **Revoke existing sessions**. Record whether the open session survives and whether a fresh login requires re-authentication.
 4. Stop driver (`c9-stop` boots out label). Record session fate and verify port 42723 is free.
 5. Re-run `up-c9-hold`. Delete the throwaway application in Cloudflare Dashboard. Record open session fate and fresh attempt refusal.
@@ -200,7 +228,7 @@ Follow the timestamped steps:
 
 ## Step-by-step: Sitting 3
 
-Sitting 3 runs local checks on `m4` in a plain Terminal:
+Sitting 3 runs local checks on `m4` in a plain Terminal. Sitting 3 needs window 1 (rootd) running; window 3 and the iPad are not needed.
 
 ```sh
 bin/k3dm-wcb-capture root-checks
@@ -208,10 +236,12 @@ bin/k3dm-wcb-capture c14-plain
 ```
 
 - **`root-checks`:**
+  - Local logins (c13, c7) need no Return; root-checks accepts the first host key itself.
+  - Rootd survives a refused request (one `refused` line) but still stops on safety failures.
   - **C13(c):** Generates two throwaway user key pairs as you in `(1)/ca/`; the root driver creates two scratch CA keys in `(2)/c13/` (they never leave it), signs each user key, and puts CA-1 in `TrustedUserCAKeys`. It swaps the file to CA-2 without restarting sshd (the sshd PID is logged before and after), checks that cert 2 succeeds and cert 1 fails, swaps back and checks both again. The local `ssh` client runs as you, never under `sudo`.
   - **C7:** Runs profile `c7` with local `ssh` client and throwaway key to observe Keychain access from an SSH session and verify that root-only scratch directory `/private/var/db/k3dm-capture-<date>/denied` is denied.
 - **`c14-plain`:**
-  - Verifies `/dev/tty` availability inside `sudo` in a plain terminal (outside tmux/screen).
+  - Verifies `/dev/tty` availability inside `sudo` in a plain terminal (outside tmux/screen). Asks the operator whether "ok" appeared on the terminal before printing the exit code, rather than checking captured stdout.
 
 ---
 
@@ -240,6 +270,8 @@ Complete the following cleanup steps in Cloudflare Zero Trust:
 - [ ] Delete secondary throwaway Access app if created for C8 (d) (`capture-other.<your-domain>`).
 - [ ] Delete throwaway Cloudflare Tunnel (`k3dm-capture-tunnel`).
 - [ ] Delete or revoke the read-only capture API token.
+- [ ] Delete Email Routing custom address / rule `<login>@<your-domain>`.
+- [ ] Delete One-time PIN policy entry and identity provider configuration.
 - [ ] Delete Keychain item on `m4`:
   ```sh
   security delete-generic-password -s k3dm-cloudflare-access-capture-token

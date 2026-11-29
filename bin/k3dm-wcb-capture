@@ -68,13 +68,20 @@ def _status(runner=subprocess.run):
     return 0
 
 
-def _c14_plain(runner=subprocess.run):
+def _c14_plain(runner=subprocess.run, input_fn=input):
     isolation.refuse_multiplexer(os.environ, _ancestors())
     result = runner(['/usr/bin/sudo', '/Library/Developer/CommandLineTools/usr/bin/python3', '-IS',
                      '-c', 'open("/dev/tty","w").write("ok\\n")'],
                     capture_output=True, text=True, check=False)
+    import builtins
+    ask = builtins.input if input_fn is _c14_plain.__defaults__[1] else input_fn
+    try:
+        ans = ask('Did "ok" appear above? [y/n] ')
+        seen = ans.strip().lower() in ('y', 'yes')
+    except (EOFError, OSError):
+        seen = False
+    print('ok seen by operator: ' + ('yes' if seen else 'no'))
     print('exit code: ' + str(result.returncode))
-    print('ok appeared: ' + ('yes' if 'ok' in result.stdout else 'no'))
     return 0
 
 

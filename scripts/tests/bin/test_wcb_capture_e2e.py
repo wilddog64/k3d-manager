@@ -214,6 +214,7 @@ def _assert_scoped(path, operator, root, repo):
 
 
 def test_all_cli_subcommands_use_recording_stubs_and_stay_in_scratch(campaign, monkeypatch):
+    monkeypatch.setattr('builtins.input', lambda _prompt='': 'y')
     cli = _cli()
     monkeypatch.setattr(cli, '_ancestors', lambda: [])
     commands = ('stage', 'api', 'browser-up', 'c8', 'c9', 'root-checks', 'status', 'c14-plain', 'collect', 'down')
@@ -242,3 +243,65 @@ def test_all_cli_subcommands_use_recording_stubs_and_stay_in_scratch(campaign, m
     assert not campaign.root.exists()
 
 
+@pytest.mark.parametrize('answer,expected_seen', [
+    ('y', 'yes'),
+    ('yes', 'yes'),
+    ('Y', 'yes'),
+    ('YES', 'yes'),
+    ('  Yes  ', 'yes'),
+    ('n', 'no'),
+    ('no', 'no'),
+    ('other', 'no'),
+    ('', 'no'),
+])
+def test_c14_plain_answers(capsys, monkeypatch, answer, expected_seen):
+    cli = _cli()
+    monkeypatch.setattr(cli, '_ancestors', lambda: [])
+    prompts = []
+
+    def fake_runner(argv, **kwargs):
+        assert argv[0] == '/usr/bin/sudo'
+        return SimpleNamespace(returncode=0, stdout='', stderr='')
+
+    def fake_input(prompt):
+        prompts.append(prompt)
+        captured = capsys.readouterr()
+        assert 'exit code:' not in captured.out
+        return answer
+
+    rc = cli._c14_plain(runner=fake_runner, input_fn=fake_input)
+    assert rc == 0
+    assert prompts == ['Did "ok" appear above? [y/n] ']
+    captured = capsys.readouterr()
+    lines = [line.strip() for line in captured.out.strip().splitlines()]
+    assert lines == [f'ok seen by operator: {expected_seen}', 'exit code: 0']
+
+
+@pytest.mark.parametrize('exc', [EOFError, OSError])
+def test_c14_plain_exceptions(capsys, monkeypatch, exc):
+    cli = _cli()
+    monkeypatch.setattr(cli, '_ancestors', lambda: [])
+
+    def fake_runner(argv, **kwargs):
+        return SimpleNamespace(returncode=42, stdout='', stderr='')
+
+    def fake_input(prompt):
+        raise exc('stream ended')
+
+    rc = cli._c14_plain(runner=fake_runner, input_fn=fake_input)
+    assert rc == 0
+    captured = capsys.readouterr()
+    lines = [line.strip() for line in captured.out.strip().splitlines()]
+    assert lines == ['ok seen by operator: no', 'exit code: 42']
+
+
+def test_c14_plain_via_main_uses_builtins_input(capsys, monkeypatch):
+    cli = _cli()
+    monkeypatch.setattr(cli, '_ancestors', lambda: [])
+    monkeypatch.setattr('builtins.input', lambda prompt: 'yes')
+    fake_runner = lambda argv, **kw: SimpleNamespace(returncode=0, stdout='', stderr='')
+    rc = cli.main(['c14-plain'], runner=fake_runner)
+    assert rc == 0
+    captured = capsys.readouterr()
+    assert 'ok seen by operator: yes' in captured.out
+    assert 'exit code: 0' in captured.out
