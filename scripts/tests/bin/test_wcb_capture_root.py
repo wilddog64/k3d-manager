@@ -15,9 +15,14 @@ spec.loader.exec_module(capture_requests)
 
 @pytest.fixture
 def capture(tmp_path, monkeypatch):
+    import wcb_capture.isolation as package_isolation
+
     assert tmp_path.is_absolute()
     monkeypatch.setattr(isolation, 'OPERATOR_BASE', tmp_path / 'operator')
     monkeypatch.setattr(isolation, 'ROOT_BASE', tmp_path / 'root')
+    monkeypatch.setattr(package_isolation, 'OPERATOR_BASE', tmp_path / 'operator')
+    monkeypatch.setattr(package_isolation, 'ROOT_BASE', tmp_path / 'root')
+    assert package_isolation.ROOT_BASE.is_relative_to(tmp_path)
     isolation.OPERATOR_BASE.mkdir()
     isolation.ROOT_BASE.mkdir()
     first, second = isolation.scratch_dirs(create=True)
@@ -266,7 +271,6 @@ def test_K_N6_rootchecks_keygen_twice_uses_devnull(capture, monkeypatch):
     scratch, _root = capture
     ca = scratch / 'ca'
     ca.mkdir(mode=0o700, exist_ok=True)
-    monkeypatch.setattr(rootchecks.isolation, 'OPERATOR_BASE', scratch.parent)
     target = rootchecks.RootChecks.__new__(rootchecks.RootChecks)
     target.ca = ca
     calls = []
