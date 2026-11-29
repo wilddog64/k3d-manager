@@ -5,7 +5,8 @@
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-11-29
+**Waiting on:** dispatch — since 2026-11-29 (after plan 1 child a lands: same file `e2e.sh`, one-per-file)
+**Intent approved:** operator, 2026-11-29
 **Prior art:** `docs/bugs/2026-09-21-rotate-ghcr-pat-targets-wrong-cluster-and-leaks-pat-in-argv.md` (manual grep) — same leak fixed for `bin/rotate-ghcr-pat` and `shopping_cart.sh` (Defect 4, `3d33d687`: PAT applied via a stdin manifest); this is a Recurrence at three more sites, so the fix reuses that pattern and adds a guard
 
 ## What happened
@@ -54,4 +55,20 @@ must:
 must_not:
   - id: GP-N1
     text: "A stubbed kubectl records the PAT in its argv (red on pre-fix)."
+evidence:
+  - id: GP-E1
+    proves: [GP-M1, GP-M2, GP-N1]
+    kind: offline
+    intent: "Shows the GHCR PAT never appears on a command line at any of the three places that create the pull secret, so no process list, trace, error message or log we manage can contain it, and a test stops the pattern from coming back."
+    text: "BATS with kubectl stubbed to record argv and stdin for e2e.sh (both sites) and argocd.sh: PAT absent from every recorded argv, present only in the stdin manifest with the right type/server/username; guard test greps scripts/ for --docker-password; pre-fix red pasted."
+interface:
+  - "scripts/plugins/e2e.sh ghcr-pull-secret creation (2 sites); scripts/plugins/argocd.sh ghcr-pull-secret creation"
 ```
+
+## Files
+
+| File | Change |
+|---|---|
+| `scripts/plugins/e2e.sh` | stdin manifest at `:371`, `:730` |
+| `scripts/plugins/argocd.sh` | stdin manifest at `:1177` |
+| `scripts/tests/plugins/ghcr_pull_secret_no_argv.bats` (new) | argv/stdin capture + guard |
