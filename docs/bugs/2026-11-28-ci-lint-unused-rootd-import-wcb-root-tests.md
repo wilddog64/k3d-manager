@@ -1,11 +1,11 @@
 # Release-branch CI lint red: unused `import rootd` in wcb capture root tests
 
-**Status:** OPEN
+**Status:** LANDED — `1e6d7428` + `496a72cc` 2026-11-29 (lint-python red 2× F401 pre-fix → clean; 197 capture tests pass on M4)
 **Priority:** P2 (release-branch CI lint job red; no runtime impact; blocks a green release PR)
 **Introduced by:** `5b1f731e` (wcb Luna fix, landed by Claude 2026-11-28)
 **Should have been caught by:** deploy step
 **Introducing change reviewed:** no
-**Waiting on:** fix running — since 2026-11-29 (Luna dispatch `v1470-fix-wcb-root-unused-import`)
+**Waiting on:** live check — since 2026-11-29 (release-branch CI `lint` and pytest green on the pushed SHA)
 **Prior art:** exact-slug glob none; `make find-similar-docs` not run (M4 under memory pressure)
 
 ## What happened

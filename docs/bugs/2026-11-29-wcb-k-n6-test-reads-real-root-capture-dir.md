@@ -1,11 +1,11 @@
 # wcb capture test K_N6 reads the real `/private/var/db` capture dir (two `isolation` module copies)
 
-**Status:** OPEN
+**Status:** LANDED — `496a72cc` 2026-11-29 (K_N6 red pre-fix on M4 with real /private/var/db capture dir → 197 pass post-fix)
 **Priority:** P3 (test-only; fails on a machine that holds a live root capture dir, passes elsewhere)
 **Introduced by:** `5b1f731e` (wcb Luna fix, landed by Claude 2026-11-28)
 **Should have been caught by:** review
 **Introducing change reviewed:** no
-**Waiting on:** fix running — since 2026-11-29 (folded into Luna `v1470-fix-wcb-root-unused-import`, resume 2)
+**Waiting on:** live check — since 2026-11-29 (release-branch CI `lint` and pytest green on the pushed SHA)
 **Prior art:** exact-slug glob none; manual grep for "multiple capture dates" none; `make find-similar-docs` unavailable (embeddings key in locked Keychain)
 
 ## What happened
