@@ -34,6 +34,12 @@ the PAT into `make.log` and `~/.k3dm/e2e/*.log`. A third site exists: `scripts/p
 argv visible in `ps`). Presence check on m4-air 2026-11-29: no log under `~/.k3dm` holds a real PAT value (10 matches,
 all repo source/docs in a Hermes checkout, 0 with a value of 20+ chars). The hub was not checked.
 
+**Correction 2 (2026-11-29, Fable review of lib-foundation PR #97):** k3d-manager overrides
+`_run_command_handle_failure` (`scripts/lib/system_overrides.sh:90-116`) and that override **does** consult
+`_args_have_sensitive_flag`: on a match it prints `[redacted command containing secrets]` and forces quiet. So once
+lib-foundation v0.5.13 (which adds `--docker-password` to that list) is subtree-pulled, a failed pull-secret `kubectl`
+in k3d-manager no longer prints the PAT. The argv/`ps` exposure remains until the stdin fix below.
+
 ## Fix (revised)
 
 1. **k3d-manager (the fix that removes the PAT everywhere):** at `e2e.sh:371`, `e2e.sh:730` and `argocd.sh:1177`,
