@@ -84,3 +84,32 @@ Agreed findings:
 - Captures to add: keys land where (visible prompt on both Macs), both directions, with TextEdit as well as iTerm2;
   `lsappinfo front` on each Mac during the excursion; the physical keyboard used; macOS versions; whether
   BetterTouchTool or other taps run; border duration over 1 s.
+
+## Capture 2, run 1 (operator, m4-air, macOS 26.5.2, 2026-11-29 ~14:50 PST; `tools/uc-probe.swift --seconds 30`, HoverFocus v0.0.3 running)
+
+```text
+uc-probe v1 macOS 26.5.2 displays=1 2:1920x1080@0,0
+0      970.05   280.99   970.05   799.01   2  false  18.62  false  com.googlecode.iterm2
+5012   970.05   280.99   970.05   799.01   2  false  23.59  false  com.googlecode.iterm2
+10024  970.05   280.99   970.05   799.01   2  false  28.60  false  com.googlecode.iterm2
+15032  970.05   280.99   970.05   799.01   2  false  33.61  false  com.googlecode.iterm2
+20034  970.05   280.99   970.05   799.01   2  false  38.61  false  com.googlecode.iterm2
+25134  970.05   280.99   970.05   799.01   2  false  43.71  false  com.googlecode.iterm2
+28160  1691.92  406.14   1691.92  673.86   2  false  0.01   true   com.googlecode.iterm2
+28264  1691.07  402.90   1691.07  677.10   2  false  0.06   true   com.googlecode.iterm2
+...    (8 more samples 28.4–29.3 s, pointer moving locally, cursor_visible true, idle ≤ 0.10)
+```
+
+**Reading (Claude):**
+- The pointer was already on m2 when the probe started (idle 18.6 s at t=0, cursor hidden), so this run caught the
+  **return** at t≈28.2 s but not the departure.
+- **While the pointer is on the other Mac, m4 reports a frozen, in-screen position** (970, 281; `outer_edge=false`,
+  not at the screen edge it left through) with `cursor_visible=false` and `idle_sec` rising. A HoverFocus on m4 polling
+  the pointer therefore still sees it over whatever window sits at that point. That explains the **stale border on
+  m4**, and a dwell could fire on that window during the excursion.
+- On return the position jumps (to 1691, 406, also not an edge), the cursor becomes visible and idle resets.
+- Candidate "away" signal: cursor hidden **and** no mouse movement. Caveat: macOS also hides the cursor while typing
+  (hide-until-mouse-moves), with the same two values, so a fix cannot use them alone without hiding the border while the
+  user types. Needs the departure moment to look for a distinguishing jump.
+- Still needed: run 2 starting with the pointer on m4 (to capture departure); capture 1 (HoverFocus quit on both Macs:
+  where do keys land without a click); where keys landed during the excursion; BetterTouchTool running or not.
