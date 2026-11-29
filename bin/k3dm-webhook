@@ -362,6 +362,7 @@ _RESOURCE_NAME_RE = re.compile(r"^[a-z0-9]([-.a-z0-9]*[a-z0-9])?$")
 _CVE_COOLDOWN_DIR = Path.home() / ".k3dm" / "cooldowns" / "cve-remediate"
 _CVE_COOLDOWN_SECS = 24 * 60 * 60
 _MAKE_JOB_LOCK = threading.Lock()
+_JOB_OVERLAP_LOCK = threading.Lock()
 
 
 def _request_source_command(headers):
@@ -640,16 +641,58 @@ def _running_cluster_job():
         for entry in sorted(JOB_DIR.iterdir(), key=lambda p: p.stat().st_mtime, reverse=True):
             status_file = entry / "status"
             meta_file = entry / "action"
-            if status_file.exists() and status_file.read_text().strip() == "running":
+            if status_file.exists() and status_file.read_text().strip() in ("queued", "running"):
                 age = now - entry.stat().st_mtime
                 if age > _MAX_JOB_AGE_SECS:
                     status_file.write_text("failed")
                     continue
                 if meta_file.exists():
-                    return (entry.name, meta_file.read_text().strip())
+                    action = meta_file.read_text().strip()
+                    if action in ("up", "down", "resume"):
+                        return (entry.name, action)
     except Exception:
         pass
     return None
+
+
+def _active_tier2_job():
+    """Return the newest active Tier 2 make job, including its via label."""
+    now = datetime.datetime.now(datetime.timezone.utc).timestamp()
+    try:
+        for entry in sorted(JOB_DIR.iterdir(), key=lambda p: p.stat().st_mtime, reverse=True):
+            target_file, status_file = entry / "target", entry / "status"
+            if not target_file.is_file() or not status_file.is_file():
+                continue
+            if target_file.read_text().strip() not in ("e2e-sandbox", "e2e-sandbox-provision"):
+                continue
+            if status_file.read_text().strip() not in ("queued", "running"):
+                continue
+            if now - entry.stat().st_mtime <= _MAX_JOB_AGE_SECS:
+                via = "webhook"
+                try:
+                    via = (entry / "via").read_text().strip() or via
+                except OSError:
+                    pass
+                return entry.name, via
+    except OSError:
+        pass
+    return None
+
+
+def _sandbox_lock_dir():
+    base = os.environ.get("E2E_REPORT_DIR") or str(Path.home() / ".k3dm" / "e2e")
+    lock_dir = os.environ.get("E2E_SANDBOX_LOCK") or str(Path(base) / "sandbox.lock")
+    return Path(lock_dir)
+
+
+def _sandbox_lock_via(lock_dir):
+    try:
+        match = re.search(r"(?:^|\s)via=([^\s]+)", (lock_dir / "meta").read_text())
+        if match:
+            return match.group(1)
+    except OSError:
+        pass
+    return "unknown"
 
 
 def _record_acg_state(provider):
@@ -906,14 +949,16 @@ def _handle_thread_command(job_id, command, role="admin", channel_id="", user_id
         if not _role_allows(role, MAKE_TARGETS[target].get("min_role", "reader")):
             _notify_job(job_id, f"⛔ `k3dm {target}` requires role *{MAKE_TARGETS[target].get('min_role', 'reader')}* — you have *{_normalize_actor_role(role)}*.")
             return
-        if not _MAKE_JOB_LOCK.acquire(blocking=False):
-            _notify_job(job_id, "⚠️ A `/k3dm` job is already running")
-            return
-        new_job_id = str(uuid.uuid4())[:8]
-        new_job_dir = JOB_DIR / new_job_id
-        new_job_dir.mkdir(parents=True, exist_ok=True)
-        (new_job_dir / "status").write_text("queued")
-        (new_job_dir / "target").write_text(target)
+        with _JOB_OVERLAP_LOCK:
+            if not _MAKE_JOB_LOCK.acquire(blocking=False):
+                _notify_job(job_id, "⚠️ A `/k3dm` job is already running")
+                return
+            new_job_id = str(uuid.uuid4())[:8]
+            new_job_dir = JOB_DIR / new_job_id
+            new_job_dir.mkdir(parents=True, exist_ok=True)
+            (new_job_dir / "status").write_text("queued")
+            (new_job_dir / "target").write_text(target)
+            (new_job_dir / "via").write_text("slack")
         thread_ts = _thread_ts_for_job(job_id)
         if thread_ts:
             (new_job_dir / "thread_ts").write_text(thread_ts)
@@ -923,6 +968,7 @@ def _handle_thread_command(job_id, command, role="admin", channel_id="", user_id
         threading.Thread(
             target=_run_make_target,
             args=(new_job_id, argv_tail, MAKE_TARGETS[target].get("timeout", MAKE_JOB_TIMEOUT_DEFAULT), actor),
+            kwargs={"via": "slack"},
             daemon=True,
         ).start()
 
@@ -2698,19 +2744,27 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             if action not in ("up", "down"):
                 self._json(400, {"error": "action (up|down|kill) required"})
                 return
-            running = _running_cluster_job()
-            if running:
-                self._json(409, {"error": f"cluster job already running: {running[0]} ({running[1]})"})
-                return
-            provider = body.get("provider", "aws")
-            if provider not in ("aws", "gcp", "az", "hostinger"):
-                provider = "aws"
-            response_url = body.get("response_url", "")
-            channel_id = routed_channel_id or body.get("channel_id", "")
-            job_id = str(uuid.uuid4())[:8]
-            (JOB_DIR / job_id).mkdir(parents=True, exist_ok=True)
-            (JOB_DIR / job_id / "status").write_text("running")
-            (JOB_DIR / job_id / "action").write_text(action)
+            with _JOB_OVERLAP_LOCK:
+                if request_role == "cloud-runner":
+                    tier2 = _active_tier2_job()
+                    lock_dir = _sandbox_lock_dir()
+                    if tier2 or lock_dir.exists():
+                        detail = f"Tier 2 job {tier2[0]}" if tier2 else f"a Tier 2 run (via={_sandbox_lock_via(lock_dir)})"
+                        self._json(409, {"error": f"{detail} is active"})
+                        return
+                running = _running_cluster_job()
+                if running:
+                    self._json(409, {"error": f"cluster job already running: {running[0]} ({running[1]})"})
+                    return
+                provider = body.get("provider", "aws")
+                if provider not in ("aws", "gcp", "az", "hostinger"):
+                    provider = "aws"
+                response_url = body.get("response_url", "")
+                channel_id = routed_channel_id or body.get("channel_id", "")
+                job_id = str(uuid.uuid4())[:8]
+                (JOB_DIR / job_id).mkdir(parents=True, exist_ok=True)
+                (JOB_DIR / job_id / "status").write_text("running")
+                (JOB_DIR / job_id / "action").write_text(action)
             _persist_notification_context(
                 job_id, channel_id=channel_id,
                 thread_ts=body.get("thread_ts", ""), response_url=response_url,
@@ -2808,20 +2862,21 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             return
 
         if route["handler"] == "cluster_resume":
-            running = _running_cluster_job()
-            if running:
-                self._json(409, {"error": f"cluster job already running: {running[0]} ({running[1]})"})
-                return
-            provider = body.get("provider", "aws")
-            if provider not in ("aws", "gcp", "az"):
-                provider = "aws"
-            response_url = body.get("response_url", "")
-            channel_id = body.get("channel_id", "")
-            thread_ts = body.get("thread_ts", "")
-            job_id = str(uuid.uuid4())[:8]
-            (JOB_DIR / job_id).mkdir(parents=True, exist_ok=True)
-            (JOB_DIR / job_id / "status").write_text("running")
-            (JOB_DIR / job_id / "action").write_text("resume")
+            with _JOB_OVERLAP_LOCK:
+                running = _running_cluster_job()
+                if running:
+                    self._json(409, {"error": f"cluster job already running: {running[0]} ({running[1]})"})
+                    return
+                provider = body.get("provider", "aws")
+                if provider not in ("aws", "gcp", "az"):
+                    provider = "aws"
+                response_url = body.get("response_url", "")
+                channel_id = body.get("channel_id", "")
+                thread_ts = body.get("thread_ts", "")
+                job_id = str(uuid.uuid4())[:8]
+                (JOB_DIR / job_id).mkdir(parents=True, exist_ok=True)
+                (JOB_DIR / job_id / "status").write_text("running")
+                (JOB_DIR / job_id / "action").write_text("resume")
             _persist_notification_context(job_id, channel_id=channel_id,
                                          thread_ts=thread_ts, response_url=response_url)
             threading.Thread(
@@ -2870,23 +2925,31 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                 if route_error:
                     self._json(400, {"error": route_error})
                     return
-            if not _MAKE_JOB_LOCK.acquire(blocking=False):
-                self._json(409, {"error": "a /k3dm job is already running"})
-                return
-            response_url = body.get("response_url", "")
-            thread_ts = str(body.get("thread_ts", "")).strip()
-            channel_id = routed_channel_id or str(body.get("channel_id", "")).strip()
+            with _JOB_OVERLAP_LOCK:
+                if request_role == "cloud-runner" and target == "e2e-sandbox":
+                    running = _running_cluster_job()
+                    if running and running[1] in ("up", "down", "resume"):
+                        self._json(409, {"error": f"cluster job {running[0]} ({running[1]}) is active"})
+                        return
+                if not _MAKE_JOB_LOCK.acquire(blocking=False):
+                    self._json(409, {"error": "a /k3dm job is already running"})
+                    return
+                response_url = body.get("response_url", "")
+                thread_ts = str(body.get("thread_ts", "")).strip()
+                channel_id = routed_channel_id or str(body.get("channel_id", "")).strip()
+                job_id = str(uuid.uuid4())[:8]
+                (JOB_DIR / job_id).mkdir(parents=True, exist_ok=True)
+                (JOB_DIR / job_id / "status").write_text("queued")
+                (JOB_DIR / job_id / "target").write_text(target)
+                via = "bridge" if request_role == "cloud-runner" else "slack" if request_actor.startswith("slack") else "webhook"
+                (JOB_DIR / job_id / "via").write_text(via)
             thread_source = ""
-            job_id = str(uuid.uuid4())[:8]
             if not thread_ts and channel_id and SLACK_BOT_TOKEN:
                 thread_ts = _start_bot_thread(
                     f"🛠️ *make {target}* queued — job `{job_id}`", channel_id=channel_id
                 )
                 if thread_ts:
                     thread_source = "bot"
-            (JOB_DIR / job_id).mkdir(parents=True, exist_ok=True)
-            (JOB_DIR / job_id / "status").write_text("queued")
-            (JOB_DIR / job_id / "target").write_text(target)
             if response_url:
                 (JOB_DIR / job_id / "response_url").write_text(response_url)
             if thread_ts:
@@ -2900,6 +2963,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             threading.Thread(
                 target=_run_make_target,
                 args=(job_id, argv_tail, MAKE_TARGETS[target].get("timeout", MAKE_JOB_TIMEOUT_DEFAULT), request_actor),
+                kwargs={"via": via},
                 daemon=True,
             ).start()
             self._json(202, {"job_id": job_id, "status": "queued"})

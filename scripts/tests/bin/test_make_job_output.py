@@ -153,3 +153,18 @@ def test_make_job_progress_post_is_sanitized(job, monkeypatch):
     assert "***REDACTED***" in posted
     assert "/Users/k3dm-fake-home" not in posted
     assert "hunter2" not in posted
+
+
+@pytest.mark.parametrize("via", ["bridge", "slack", "webhook"])
+def test_make_job_exports_unattended_via_environment(job, monkeypatch, via):
+    seen = {}
+
+    def fake_spawn(_cmd, _output_path, **kwargs):
+        seen.update(kwargs["env"])
+        return 4343
+
+    monkeypatch.setattr(lifecycle, "_spawn_job", fake_spawn)
+    monkeypatch.setattr(lifecycle.os, "waitpid", lambda *_a: (4343, 0))
+    lifecycle._run_make_target(job.name, ["fix-list"], 60, "actor", via=via)
+    assert seen["K3DM_NONINTERACTIVE"] == "1"
+    assert seen["K3DM_E2E_VIA"] == via

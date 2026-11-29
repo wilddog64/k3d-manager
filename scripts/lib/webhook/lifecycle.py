@@ -160,7 +160,7 @@ def _run_cleanup(job_id, provider):
         _notify_job(job_id, f"✅ *Cleanup complete* ({provider}) — stale connections removed")
     except Exception as exc:
         _notify_job(job_id, f"⚠️ *Cleanup error* ({provider}): {exc}")
-def _run_make_target(job_id, argv_tail, timeout, actor):
+def _run_make_target(job_id, argv_tail, timeout, actor, via="webhook"):
     """Run one allowlisted /k3dm make target and post the tail of its output."""
     label = " ".join(argv_tail)
     job_dir = JOB_DIR / job_id
@@ -196,7 +196,8 @@ def _run_make_target(job_id, argv_tail, timeout, actor):
         log_file.touch()
         _notify_job(job_id, f"🛠️ *make {label}* started by {actor} — job `{job_id}`")
         cmd = ["make", "--no-print-directory", *_make_target_argv(argv_tail)]
-        env = {**os.environ, "K3DM_JUNIT_XML": str(job_dir / "junit.xml")}
+        env = {**os.environ, "K3DM_JUNIT_XML": str(job_dir / "junit.xml"),
+               "K3DM_NONINTERACTIVE": "1", "K3DM_E2E_VIA": via}
         _LOG.debug("make job %s argv=%r", job_id, cmd)
         progress_timer = threading.Timer(120, _post_progress)
         progress_timer.daemon = True

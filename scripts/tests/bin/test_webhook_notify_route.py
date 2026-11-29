@@ -39,7 +39,7 @@ _P_SLACK_CHANNEL_NOT_FOUND = {"error": "channel_not_found", "ok": False}
 _GOLDEN_UNROUTED_MAKE = {
     "status": 202,
     "response": {"job_id": "11111111", "status": "queued"},
-    "job_files": {"status": "queued", "target": "test-all"},
+    "job_files": {"status": "queued", "target": "test-all", "via": "webhook"},
     "post_http_calls": [],
     "notify_payload": {"channel": _DEFAULT_CHANNEL, "text": "unrouted make notice"},
     "delivery_route": "bot_fallback",
@@ -80,7 +80,13 @@ class _ThreadStub:
 def _setup_webhook(monkeypatch, tmp_path, *, routes=None, routes_status="ok",
                    post_message_replies=None, fixed_job_id=None):
     """Isolate webhook state under tmp_path and stub Slack HTTP + route loading."""
+    run_dir = tmp_path / "run"
+    monkeypatch.setenv("K3DM_JOB_DIR", str(tmp_path))
+    monkeypatch.setenv("K3DM_RUN_DIR", str(run_dir))
+    assert Path(os.environ["K3DM_JOB_DIR"]) == tmp_path
+    assert Path(os.environ["K3DM_RUN_DIR"]) == run_dir
     monkeypatch.setattr(wh, "JOB_DIR", tmp_path)
+    monkeypatch.setattr(wh, "RUN_DIR", run_dir)
     monkeypatch.setattr(lifecycle, "JOB_DIR", tmp_path)
     assert wh.JOB_DIR == tmp_path
     assert lifecycle.JOB_DIR == tmp_path
@@ -147,11 +153,11 @@ def _setup_webhook(monkeypatch, tmp_path, *, routes=None, routes_status="ok",
     }
 
 
-def _post(path, body, *, role="admin"):
+def _post(path, body, *, role="admin", actor=""):
     encoded = json.dumps(body).encode("utf-8")
     handler = object.__new__(wh._Handler)
     handler.path = path
-    handler.headers = {"Content-Length": str(len(encoded))}
+    handler.headers = {"Content-Length": str(len(encoded)), **({"X-K3DM-Actor": actor} if actor else {})}
     handler.rfile = io.BytesIO(encoded)
     responses = []
     handler._auth = lambda: True
@@ -608,3 +614,139 @@ def test_unrouted_make_output_remains_raw(monkeypatch, tmp_path):
 
     final = posted[-1][1]
     assert final == f"✅ *make find-similar-docs Q=ignored* succeeded — job `{job_id}`\n```{source}```"
+
+
+def test_cloud_runner_tier2_make_refuses_active_cluster_and_keeps_make_lock_free(monkeypatch, tmp_path):
+    _setup_webhook(monkeypatch, tmp_path)
+    _enable_cloud_runner_overlap_role(monkeypatch)
+    monkeypatch.setattr(wh, "_running_cluster_job", lambda: ("cluster123", "down"))
+    status, payload = _post("/api/v1/make", {"target": "e2e-sandbox"}, role="cloud-runner")
+    assert (status, payload) == (409, {"error": "cluster job cluster123 (down) is active"})
+    assert not wh._MAKE_JOB_LOCK.locked()
+
+
+@pytest.mark.parametrize("target", ["e2e-sandbox", "e2e-sandbox-provision"])
+@pytest.mark.parametrize("status_value", ["queued", "running"])
+def test_cloud_runner_cluster_refuses_active_tier2_job(monkeypatch, tmp_path, target, status_value):
+    _setup_webhook(monkeypatch, tmp_path)
+    _enable_cloud_runner_overlap_role(monkeypatch)
+    tier2 = tmp_path / "tier2-job"
+    tier2.mkdir()
+    (tier2 / "target").write_text(target)
+    (tier2 / "status").write_text(status_value)
+    (tier2 / "via").write_text("bridge")
+    status, payload = _post("/api/v1/cluster", {"action": "down"}, role="cloud-runner")
+    assert status == 409
+    assert "tier2-job" in payload["error"]
+    assert not wh._MAKE_JOB_LOCK.locked()
+
+
+@pytest.mark.parametrize("action", ["up", "down", "resume"])
+@pytest.mark.parametrize("status_value", ["queued", "running"])
+def test_running_cluster_job_finds_queued_and_running_actions(monkeypatch, tmp_path, action, status_value):
+    monkeypatch.setattr(wh, "JOB_DIR", tmp_path)
+    cluster = tmp_path / "cluster-job"
+    cluster.mkdir()
+    (cluster / "action").write_text(action)
+    (cluster / "status").write_text(status_value)
+    assert wh._running_cluster_job() == ("cluster-job", action)
+
+
+def test_admin_cluster_request_is_not_refused_by_tier2_check(monkeypatch, tmp_path):
+    role = "admin"
+    ctx = _setup_webhook(monkeypatch, tmp_path)
+    tier2 = tmp_path / "tier2-job"
+    tier2.mkdir()
+    (tier2 / "target").write_text("e2e-sandbox")
+    (tier2 / "status").write_text("running")
+    status, payload = _post("/api/v1/cluster", {"action": "down"}, role=role)
+    assert status == 202
+    assert payload["job_id"]
+    assert ctx["threads"]
+
+
+@pytest.mark.parametrize("role", ["operator", "admin"])
+def test_operator_make_request_is_not_refused_by_cluster_check(monkeypatch, tmp_path, role):
+    ctx = _setup_webhook(monkeypatch, tmp_path)
+    cluster = tmp_path / "cluster-job"
+    cluster.mkdir()
+    (cluster / "action").write_text("down")
+    (cluster / "status").write_text("running")
+    status, payload = _post("/api/v1/make", {"target": "e2e-sandbox"}, role=role)
+    assert status == 202
+    assert payload["job_id"]
+    assert ctx["threads"]
+
+
+def test_cloud_runner_sandbox_lock_refuses_cluster_with_via(monkeypatch, tmp_path):
+    _setup_webhook(monkeypatch, tmp_path)
+    _enable_cloud_runner_overlap_role(monkeypatch)
+    lock = tmp_path / "sandbox.lock"
+    lock.mkdir()
+    (lock / "meta").write_text("owner=test via=bridge token=synthetic\n")
+    monkeypatch.setenv("E2E_SANDBOX_LOCK", str(lock))
+    status, payload = _post("/api/v1/cluster", {"action": "up"}, role="cloud-runner")
+    assert status == 409
+    assert payload == {"error": "a Tier 2 run (via=bridge) is active"}
+
+
+def test_empty_sandbox_lock_override_uses_scratch_report_dir(monkeypatch, tmp_path):
+    _setup_webhook(monkeypatch, tmp_path)
+    monkeypatch.setattr(wh, "_policy_allows", lambda _role, _policy: True)
+    monkeypatch.setattr(wh, "_role_allows", lambda _role, _required: True)
+    reports = tmp_path / "reports"
+    reports.mkdir()
+    monkeypatch.setenv("E2E_REPORT_DIR", str(reports))
+    monkeypatch.setenv("E2E_SANDBOX_LOCK", "")
+    status, _payload = _post("/api/v1/cluster", {"action": "down"}, role="cloud-runner")
+    assert status == 202
+
+
+def test_make_via_is_server_selected_and_ignores_request_fields(monkeypatch, tmp_path):
+    ctx = _setup_webhook(monkeypatch, tmp_path)
+    _enable_cloud_runner_overlap_role(monkeypatch)
+    status, payload = _post(
+        "/api/v1/make",
+        {"target": "e2e-sandbox", "via": "webhook", "K3DM_E2E_VIA": "fake"},
+        role="cloud-runner",
+    )
+    assert status == 202
+    assert (tmp_path / payload["job_id"] / "via").read_text() == "bridge"
+    assert ctx["threads"][-1]["kwargs"]["via"] == "bridge"
+
+
+@pytest.mark.parametrize("actor, expected", [("slack:U123", "slack"), ("direct-token", "webhook")])
+def test_make_via_labels_slack_and_other_callers(monkeypatch, tmp_path, actor, expected):
+    ctx = _setup_webhook(monkeypatch, tmp_path)
+    status, payload = _post("/api/v1/make", {"target": "test-all"}, actor=actor)
+    assert status == 202
+    assert (tmp_path / payload["job_id"] / "via").read_text() == expected
+    assert ctx["threads"][-1]["kwargs"]["via"] == expected
+
+
+def test_concurrent_cloud_runner_down_and_tier2_make_cannot_both_be_accepted(monkeypatch, tmp_path):
+    _setup_webhook(monkeypatch, tmp_path)
+    _enable_cloud_runner_overlap_role(monkeypatch)
+    outcomes = []
+    barrier = threading.Barrier(2)
+
+    def request(path, body):
+        barrier.wait()
+        outcomes.append(_post(path, body, role="cloud-runner"))
+
+    workers = [
+        threading.Thread(target=request, args=("/api/v1/cluster", {"action": "down"})),
+        threading.Thread(target=request, args=("/api/v1/make", {"target": "e2e-sandbox"})),
+    ]
+    for worker in workers:
+        worker.start()
+    for worker in workers:
+        worker.join()
+    assert sorted(status for status, _payload in outcomes) == [202, 409]
+
+
+def _enable_cloud_runner_overlap_role(monkeypatch):
+    original = wh._policy_allows
+    monkeypatch.setattr(wh, "_policy_allows", lambda role, policy: role == "cloud-runner" or original(role, policy))
+    original_role_allows = wh._role_allows
+    monkeypatch.setattr(wh, "_role_allows", lambda role, required: role == "cloud-runner" or original_role_allows(role, required))

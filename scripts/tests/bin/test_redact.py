@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "scripts" / "lib"))
 
 from webhook import redact, status
+from webhook import job_output, lifecycle
 
 
 def test_tildify_home_replaces_home_prefix(monkeypatch):
@@ -81,6 +82,33 @@ def test_credential_shapes_are_scrubbed(line, expected):
 ])
 def test_non_credentials_are_unchanged(line):
     assert redact.scrub_credentials(line) == line
+
+
+@pytest.mark.parametrize("secret", [
+    "rk_live_ABCDEFGHIJKLMNOP", "rk_test_ABCDEFGHIJKLMNOP", "whsec_ABCDEFGHIJKLMNOP",
+    "hvs.a-b", "gho_ABCDEFGHIJKLMNOP", "AKIA1234567890ABCDEF",
+    "ASIA1234567890ABCDEF", "aws_secret_access_key=abc123", "aws_session_token=abc123",
+    "client-key-data: abc123", "client-certificate-data: abc123",
+    "-----BEGIN RSA PRIVATE KEY-----\nabc123\n-----END RSA PRIVATE KEY-----",
+])
+def test_tier2_secrets_are_redacted_across_output_surfaces(tmp_path, secret):
+    job_dir = tmp_path / "job"
+    job_dir.mkdir()
+    (job_dir / "target").write_text("e2e-sandbox")
+    (job_dir / "make.log").write_text(secret)
+    (job_dir / "status").write_text("success")
+
+    external = job_output.read_job_output(job_dir)
+    slack_tail = lifecycle._sanitize_cluster_output(secret, lambda value: value)
+    from hermes.e2e_triage import redact as triage_redact
+
+    assert secret not in external
+    assert secret not in slack_tail
+    assert secret not in triage_redact(secret)
+    assert "password is required" == redact.scrub_credentials("password is required")
+    assert lifecycle._sanitize_cluster_output("password is required", lambda value: value) == "password is required"
+    assert triage_redact("password is required") == "password is required"
+    assert (job_dir / "make.log").read_text() == secret
 
 
 def test_sensitive_key_vocabulary_tracks_shell_sensitive_flags():

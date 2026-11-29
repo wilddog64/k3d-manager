@@ -2,6 +2,8 @@
 
 import re
 
+from webhook.redact import scrub_credentials
+
 _UNREACHABLE = re.compile(r"ECONNREFUSED|ENOTFOUND|EAI_AGAIN|connect ETIMEDOUT")
 _TIMEOUT = re.compile(r"Timeout \d+ms exceeded")
 _CONTRACT = re.compile(r"Received: undefined|Cannot read properties of undefined|must have a length property|received value must be a number|toHaveProperty|Expected: \"number\".*Received: \"string\"", re.S)
@@ -12,9 +14,6 @@ _AUTH = re.compile(
 )
 _PORT = re.compile(r":(8000|8080|8081|8082|8083|8084)(?:\D|$)")
 _ANY_PORT = re.compile(r":(\d+)(?:\D|$)")
-_BEARER = re.compile(r"Bearer\s+\S+")
-_JWT = re.compile(r"eyJ[\w-]+\.[\w-]+\.[\w-]+")
-_SECRET = re.compile(r"(?i)(password|secret|token|api[_-]?key)[\"'=:\s]+\S+")
 _PORTS = {
     "8000": "product-catalog",
     "8080": "order",
@@ -68,10 +67,8 @@ def repo_for(service):
 
 def redact(value):
     """Return a log-safe string before it is written or posted."""
-    text = str(value or "")
-    for pattern in (_BEARER, _JWT, _SECRET):
-        text = pattern.sub("<redacted>", text)
-    return text
+    text = scrub_credentials(str(value or ""))
+    return re.sub(re.escape("***REDACTED***"), "<redacted>", text)
 
 
 def spec_slug(failure):
