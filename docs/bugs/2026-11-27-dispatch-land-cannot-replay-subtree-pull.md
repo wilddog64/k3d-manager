@@ -2,6 +2,7 @@
 
 **Status:** OPEN — capture
 **Priority:** P3
+**Classified:** P2 by gemini-4-argon-medium, 2026-11-29 — Subtree-pull branches fail to land via the dispatch tool and lose landing metrics, though manual branch rebuilding and fast-forwarding work around the block.
 **Introduced by:** pre-existing
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown

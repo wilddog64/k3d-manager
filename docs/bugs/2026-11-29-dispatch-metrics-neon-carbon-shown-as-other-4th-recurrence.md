@@ -2,6 +2,7 @@
 
 **Status:** OPEN
 **Priority:** P3 (dashboard attribution only; the runs are recorded, but by model `other`)
+**Classified:** P3 by gemini-4-argon-medium, 2026-11-29 — Dispatch runs and metric collection still work; only dashboard model label attribution falls back to `other` due to a stale allowlist.
 **Introduced by:** pre-existing (the allowlist design; Neon used for reviews since 2026-11-25, Carbon released 2026-11-29)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown

@@ -2,6 +2,7 @@
 
 **Status:** OPEN — capture
 **Priority:** P3
+**Classified:** P3 by gemini-4-argon-medium, 2026-11-29 — Test-only hygiene gap where upstream BATS tests lack a bare-negation lint check and contain two ineffective test assertions.
 **Introduced by:** pre-existing
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown

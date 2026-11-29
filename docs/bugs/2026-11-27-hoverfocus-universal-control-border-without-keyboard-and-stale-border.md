@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured, not triaged
 **Priority:** P3 (operator approved 2026-11-28: "P3 approved", after Fable P3 / Neon P2-then-P3; rises to P2 if, with HoverFocus quit on both Macs, typing follows the pointer without a click)
+**Classified:** P3 by gemini-4-argon-medium, 2026-11-29 — Universal Control natively requires a click to transfer keyboard focus across Macs; the misleading focus border and lingering stale border are cosmetic indicator issues.
 **Introduced by:** pre-existing (cross-Mac use never designed for)
 **Should have been caught by:** none
 **Introducing change reviewed:** unknown

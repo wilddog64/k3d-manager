@@ -2,6 +2,7 @@
 
 **Status:** OPEN — capture
 **Priority:** P3
+**Classified:** P3 by gemini-4-argon-medium, 2026-11-29 — Cosmetic and hygiene issue in release tracking dashboard metrics; child specs overcount plans and plan dependencies are unparsed, with no runtime or functional impact.
 **Introduced by:** pre-existing (child-spec header conventions drifted from what the parser reads)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown

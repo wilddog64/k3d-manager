@@ -6,7 +6,7 @@
 **Should have been caught by:** spec
 **Introducing change reviewed:** yes (both)
 **Waiting on:** operator decision — since 2026-11-26
-**Classified:** pending (Argon, from this doc alone; batched at grooming 2026-11-29)
+**Classified:** P3 by gemini-4-argon-medium, 2026-11-29 — Hygiene issue: leftover launchd plist points to a removed binary and cannot run, causing no functional impact beyond a dead launchd job.
 **Prior art:** none (exact-slug glob: no `docs/bugs/*tailscale*` or `docs/issues/*tailscale*`; `make find-similar-docs` retrieval unavailable, cluster context missing)
 **Severity:** low — the leftover cannot run (its binary is gone) and is not a second network extension; it fails at every login and leaves a confusing loaded launchd job
 **Filed:** 2026-11-26, operator: "file P3 for _install_tailscale_app" (after the leftover was found on m2 during plan 7 L-E1)

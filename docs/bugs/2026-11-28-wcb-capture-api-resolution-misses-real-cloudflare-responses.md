@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured 2026-11-28
 **Priority:** P3 (proposed; the per-value fallback prompts work, so sitting 1 is not blocked; Argon classifies)
+**Classified:** P2 by gemini-4-argon-medium, 2026-11-29 — Automatic team resolution in `wcb-capture api` fails due to expecting a list instead of an object, degrading functionality with a manual prompt workaround.
 **Introduced by:** `6b479708` (capture kit child c)
 **Should have been caught by:** live check (S-E4, the first sitting); the offline stubs encoded the assumed shapes
 **Introducing change reviewed:** yes (both)

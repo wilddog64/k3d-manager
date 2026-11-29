@@ -6,7 +6,7 @@
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
 **Waiting on:** operator decision — since 2026-11-26
-**Classified:** pending (Argon, from this doc alone; batched at grooming 2026-11-29)
+**Classified:** P2 by gemini-4-argon-medium, 2026-11-29 — Degrades failure signaling by exiting zero on exhausted push retries, though callers work around it via stdout grepping and staleness alerts.
 **Prior art:** exact-slug glob: none; `docs/bugs/2026-10-05-nightly-test-metrics-push-failure-is-silent.md` read — FIXED by a staleness alert, not by a failure signal from the exporter (related, different fix layer); `make find-similar-docs` not run
 **Severity:** low — the staleness alerts still fire after hours; but no caller can tell "published" from "push failed" except by grepping stdout
 **Filed:** 2026-11-26, found in the blind reviews of v1.46.0 plan 3 (Fable subagent; Neon dispatch `v1460-plan3-review-neon`), Claude confirmed in code; operator: "File as bugs (Recommended)"

@@ -2,6 +2,7 @@
 
 **Status:** OPEN — filed 2026-11-22
 **Priority:** P2 (a promoted fix silently does not take effect; workaround `make restart-webhook`)
+**Classified:** P2 by gemini-4-argon-medium, 2026-11-29 — `hub-deploy` leaves long-running agents running stale code when only code paths change, degrading deployments, though `make restart-webhook` provides a manual workaround.
 **Triage:** carry → v1.46.0 — grooming 2026-11-22, operator
 **Re-triage:** 2026-11-27 — fix in v1.46.0 (operator 2026-11-27: "Go for your suggestions")
 **Branch:** `k3d-manager-v1.46.0`

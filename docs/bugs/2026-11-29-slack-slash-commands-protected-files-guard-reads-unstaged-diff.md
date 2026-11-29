@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured, not triaged
 **Priority:** P3 (proposed; Argon classifies) — test-only; misleads workers into weakening the guard
+**Classified:** P3 by gemini-4-argon-medium, 2026-11-29 — Test-only BATS guard checks unstaged `git diff` on webhook files, failing on local uncommitted edits without affecting runtime functionality.
 **Introduced by:** unknown
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown

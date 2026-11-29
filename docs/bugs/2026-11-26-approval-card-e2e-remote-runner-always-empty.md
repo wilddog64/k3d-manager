@@ -6,7 +6,7 @@
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
 **Waiting on:** operator decision — since 2026-11-26
-**Classified:** pending (Argon, from this doc alone)
+**Classified:** P2 by gemini-4-argon-medium, 2026-11-29 — Degrades approval UI by omitting the target runner name from the card, forcing blind approval decisions while the action itself still executes.
 **Prior art:** exact-slug glob: none; related captures on approval card wording (2026-11-25, "with none", "Run Run") are different strings; `make find-similar-docs` not run
 **Severity:** medium — a gated action's card hides its one variable argument; the deny/approve decision is made blind on that point
 **Filed:** 2026-11-26, found by Neon in the blind review of v1.46.0 plan 2 (`v1460-plan2-review-neon`); Claude confirmed in code

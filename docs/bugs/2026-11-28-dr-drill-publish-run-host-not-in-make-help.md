@@ -2,6 +2,7 @@
 
 **Status:** OPEN — capture
 **Priority:** P3
+**Classified:** P3 by gemini-4-argon-medium, 2026-11-29 — Missing `make help` entries and host guidance for `dr-drill` targets are cosmetic documentation and CLI usability hygiene issues; functional targets work as designed.
 **Introduced by:** `82c1d9c8` (v1.43.14, `bin/dr-drill-publish` with the `m2jump` default)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown

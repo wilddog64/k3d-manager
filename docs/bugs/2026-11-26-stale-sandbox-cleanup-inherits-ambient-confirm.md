@@ -6,7 +6,7 @@
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
 **Waiting on:** operator decision — since 2026-11-26
-**Classified:** pending (Argon, from this doc alone)
+**Classified:** P2 by gemini-4-argon-medium, 2026-11-29 — Preview unexpectedly executes destructive local cleanup when webhook starts with ambient CONFIRM=1; workaround is running via standard LaunchAgent or unsetting CONFIRM.
 **Prior art:** exact-slug glob: none; `docs/bugs/2026-09-25-deploy-app-cluster-confirm-bats-mutates-live-cluster.md` read — same class (ambient confirm reaching a live action), different command; `make find-similar-docs` not run
 **Severity:** medium if reached, low exposure: the webhook LaunchAgent template does not set `CONFIRM` (no match in `scripts/etc/launchd/com.k3d-manager.webhook.plist.tmpl`), so it takes a webhook started by hand or by a test harness with `CONFIRM=1` in its environment. The cleanup boots out three LaunchAgents, removes their plists and deletes a kube context (`bin/cleanup-stale-sandbox:35-57`); it does not touch AWS
 **Filed:** 2026-11-26, found in the blind reviews of v1.46.0 plan 3 (Fable subagent; Neon dispatch `v1460-plan3-review-neon`), Claude confirmed in code; operator: "File as bugs (Recommended)"

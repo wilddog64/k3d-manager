@@ -6,7 +6,7 @@
 **Should have been caught by:** review
 **Introducing change reviewed:** yes (Neon combine review, 2026-11-26, verdict FAIL; safety items fixed in p3d)
 **Waiting on:** operator decision — since 2026-11-27
-**Classified:** pending (Argon, from this doc alone; batched at grooming 2026-11-29)
+**Classified:** P3 by gemini-4-argon-medium, 2026-11-29 — Test-only and hygiene findings in the operator acceptance test harness (weak oracles, test tool discovery, test guard rules, and cosmetic report output).
 **Prior art:** exact-slug glob: none; `make find-similar-docs` not run
 **Severity:** low — scenarios that pass or stay known_failing for the wrong reason; no isolation or secret exposure
 **Filed:** 2026-11-27, Claude (operator: "Safety now, rest P3 (Recommended)")

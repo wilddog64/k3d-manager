@@ -2,6 +2,7 @@
 
 **Status:** OPEN — capture
 **Priority:** P3
+**Classified:** P3 by gemini-4-argon-medium, 2026-11-29 — Test-only gap in local fast-gate test selection for sed-extracted functions; full CI test suites still catch regressions after push.
 **Introduced by:** pre-existing
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown

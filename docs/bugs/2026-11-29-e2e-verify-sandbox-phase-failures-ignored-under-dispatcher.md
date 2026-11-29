@@ -2,6 +2,7 @@
 
 **Status:** OPEN — spec written, reviews pending
 **Priority:** P1 — release-branch CI red since `217c09fb` (blocks the v1.47.0 promote and release PR); and a Tier 2 run on the hub continues past a failed preflight
+**Classified:** P1 by gemini-4-argon-medium, 2026-11-29 — Failed sandbox phases are ignored under the dispatcher's `||` invocation, causing runs to provision and execute against broken states and failing CI without a workaround.
 **Introduced by:** pre-existing — `e2e_verify_sandbox` phase calls were unchecked since Tier 2 shipped (`925c43e7`, v1.37.0 era; v1.36.0 release); exposed by v1.47.0 plan 1 child a `217c09fb`, which added `e2e_sandbox_lock.bats` test 3
 **Should have been caught by:** offline test (no test called the function the way the dispatcher does, inside `||`)
 **Introducing change reviewed:** unknown

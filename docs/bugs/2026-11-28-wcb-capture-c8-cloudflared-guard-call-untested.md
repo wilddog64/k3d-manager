@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured 2026-11-28
 **Priority:** P3 (test-only gap; proposed, Argon classifies)
+**Classified:** P3 by gemini-4-argon-medium, 2026-11-29 — Test coverage gap for an existing `isolation.check_cloudflared` call in `c8`; production code already calls the guard.
 **Introduced by:** `7ddd5b52` (capture kit child a2)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** no

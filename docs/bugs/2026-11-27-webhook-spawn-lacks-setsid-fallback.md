@@ -2,6 +2,7 @@
 
 **Status:** OPEN — capture
 **Priority:** P3
+**Classified:** P3 by gemini-4-argon-medium, 2026-11-29 — Defensive portability hygiene; the hub's Python supports `POSIX_SPAWN_SETSID` so it does not fail today, only on builds lacking `setsid` support.
 **Introduced by:** pre-existing (fallback added only to `scripts/lib/webhook/proc.py` in `5625527b`)
 **Should have been caught by:** review
 **Introducing change reviewed:** yes (Argon)

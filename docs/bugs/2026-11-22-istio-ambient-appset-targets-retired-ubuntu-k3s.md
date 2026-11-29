@@ -2,6 +2,7 @@
 
 **Status:** OPEN — filed 2026-11-22
 **Priority:** P3 (operator 2026-11-22: "not hurting anything but annoy"; must be scheduled, not left in the pile)
+**Classified:** P2 by gemini-4-argon-medium, 2026-11-29 — Stale sandbox ApplicationSet overrides Hostinger Istio reconciliation (self-heal/drift degraded) and leaves permanent UI error, though running mesh pods remain functional.
 **Introduced by:** unknown (ApplicationSet created 2026-10-30 14:18, the hub rebuild; `scripts/etc/argocd/vars.sh:68` defaults `ARGOCD_APP_CLUSTER_NAME` to `ubuntu-k3s`)
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown

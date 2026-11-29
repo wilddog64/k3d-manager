@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured, not triaged
 **Priority:** P3 (proposed; Argon classifies)
+**Classified:** P3 by gemini-4-argon-medium, 2026-11-29 — Cosmetic formatting issue where URLs in Slack code-block output are plain text instead of clickable links; URLs remain visible and copy-pasteable.
 **Introduced by:** pre-existing
 **Should have been caught by:** none
 **Introducing change reviewed:** unknown

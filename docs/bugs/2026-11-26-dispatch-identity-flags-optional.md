@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured, not triaged
 **Priority:** P3
+**Classified:** P2 by gemini-4-argon-medium, 2026-11-29 — Dashboard attribution telemetry is degraded when optional flags are omitted; workaround exists by passing `--landing-actor`, `--landing-model`, and `--primary-coordinator` explicitly.
 **Introduced by:** pre-existing (flags added optional in v1.43.7 / v1.43.9)
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown

@@ -2,6 +2,7 @@
 
 **Status:** OPEN
 **Priority:** P3 (test-only; CI and the hub run bash 5, where both pass)
+**Classified:** P2 by gemini-4-argon-medium, 2026-11-29 — Two acg-up BATS tests fail under macOS bash 3.2 (indicating potential bash 3.2 incompatibility), with putting Homebrew bash 5 first in PATH as a workaround.
 **Introduced by:** unknown
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown

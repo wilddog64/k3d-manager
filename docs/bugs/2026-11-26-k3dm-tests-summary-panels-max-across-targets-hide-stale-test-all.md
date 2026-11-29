@@ -6,7 +6,7 @@
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
 **Waiting on:** operator decision — since 2026-11-26
-**Classified:** pending (Argon, from this doc alone; batched at grooming 2026-11-29)
+**Classified:** P3 by gemini-4-argon-medium, 2026-11-29 — Test-only observability cosmetic bug where dashboard panels aggregate across test targets and a test staleness alert renders an empty target label.
 **Prior art:** exact-slug glob: none; `docs/bugs/2026-10-06-k3dm-tests-dashboard-no-data.md` (different symptom); `make find-similar-docs` not run
 **Severity:** low — the panels can look current while the nightly `test-all` is days old; the OfflineSuiteStale alert annotation prints an empty target
 **Filed:** 2026-11-26, found in the blind reviews of v1.46.0 plan 3 (Fable subagent; Neon dispatch `v1460-plan3-review-neon`), Claude confirmed in code; operator: "File as bugs (Recommended)"
