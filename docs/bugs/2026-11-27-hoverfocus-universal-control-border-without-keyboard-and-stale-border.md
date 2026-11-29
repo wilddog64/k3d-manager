@@ -142,3 +142,16 @@ uc-probe v1 macOS 26.5.2 displays=1 2:1920x1080@0,0
   border on the last window. Consistent with the report.
 - Still needed: capture 1 (HoverFocus quit on both Macs; where keys land without a click), where keys landed during this
   excursion, BetterTouchTool running or not.
+
+## Capture 1 (operator, 2026-11-29 ~15:15 PST)
+
+HoverFocus quit on both Macs; click into iTerm2 on m4, move the pointer to m2 without clicking, type: **the characters
+show in m4's iTerm2** (operator: "the characters will show on m4 iTerm").
+
+**Reading (Claude):** macOS does not move the keyboard to the other Mac when the pointer crosses; it stays with the last
+click. So the doubtful P2 condition in the Priority line ("typing follows the pointer without a click") is **not met:
+P3 stands**. The reported "border on m2 but keys don't follow" is HoverFocus on m2 drawing a border for a window that
+cannot receive the keyboard until the user clicks, i.e. the border promises something macOS will not do. Fix direction:
+m4 suspends on (cursor hidden AND pointer on the outer edge) per run 2; m2 needs its own signal for "pointer arrived via
+Universal Control, keyboard still on the other Mac". Next capture: the probe **on m2** during an m4 → m2 → m4 crossing,
+to see what m2 reports for an arriving remote pointer.
