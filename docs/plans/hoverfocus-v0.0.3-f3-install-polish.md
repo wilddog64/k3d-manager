@@ -1,6 +1,6 @@
 # hoverfocus v0.0.3 F3 — install polish: restart a loaded agent from SSH without sudo; explain the Keychain key prompt
 
-**Status:** SPEC WRITTEN — intents pending operator approval
+**Status:** DISPATCHED — Luna `hf003-f3`, 2026-11-29
 **Tracked:** hoverfocus (OOB repo), not a k3d-manager release.
 **Parent:** [`hoverfocus-v0.0.3-plan.md`](hoverfocus-v0.0.3-plan.md); fixes
 [`2026-11-26-hoverfocus-install-background-session-needs-sudo.md`](../bugs/2026-11-26-hoverfocus-install-background-session-needs-sudo.md) (option 1) and
@@ -10,6 +10,7 @@
 **Risk:** low (install path and messages; no Swift source, no Keychain writes)
 **Implementer:** Luna (codex, `gpt-6-luna`). **Verifier:** Claude, from `## Acceptance` only.
 **Filed:** 2026-11-29
+**Intent approved:** operator, 2026-11-29
 
 ## Problem (self-contained; the worker cannot read the bug docs)
 

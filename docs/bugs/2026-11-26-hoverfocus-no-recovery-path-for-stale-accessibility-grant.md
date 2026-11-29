@@ -30,3 +30,22 @@ true)`, which macOS shows once per app identity, so nothing happened.
 
 Selftest rows for the menu-model text and action routing. Less needed once the signing bug
 (`2026-11-26-hoverfocus-bundle-ignores-codesign-failure.md`) is fixed, but a first install and ad-hoc builds still hit it.
+
+## Scope widened (operator, 2026-11-29)
+
+Becomes the hoverfocus **v0.0.4 permission onboarding** spec (operator: "something like BTT and other apps will do";
+"also an option on menu bar to allow restart app"; "as you recommended"):
+
+1. First run or untrusted: an onboarding window (why the permission is needed, **Open System Settings** button that lands
+   on Privacy & Security → Accessibility, the remove/re-add hint for a stale entry); the red status line and
+   "Grant Accessibility…" open the same window.
+2. The existing v0.0.2 trust watch closes the window and enables HoverFocus once granted (no relaunch).
+3. Menu item **Restart HoverFocus**: `launchctl kickstart -k gui/<uid>/com.wilddog64.hoverfocus` when launched by launchd;
+   relaunch-the-bundle-then-quit fallback otherwise; never exit non-zero to get a KeepAlive restart. Offered also from the
+   onboarding window when the grant does not take effect live.
+4. Optional "Reset permission…" (`tccutil reset`) only after a dated probe.
+
+**Probe before the spec (operator approved, 2026-11-29):** on m2 (macOS 26.5.1) at the keyboard, during the Universal
+Control capture 2 session: does `open "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"`
+land on the Accessibility list? If not, which URL does (e.g. the macOS 13+ `com.apple.settings.PrivacySecurity.extension`
+form)?
