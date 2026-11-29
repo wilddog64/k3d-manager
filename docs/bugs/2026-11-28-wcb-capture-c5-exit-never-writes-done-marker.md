@@ -1,11 +1,12 @@
 # wcb-capture: c5-exit exits 3 before writing done-c5-exit, so browser-up waits the full hour
 
-**Status:** OPEN
+**Status:** LANDED — fix `5b1f731e` (plan `docs/plans/wcb-fix-luna-kit-flow.md`, 2026-11-28); live check at the next sitting (K-E4)
 **Priority:** P2 (workaround: operator types `result accepted` in window 2 after `exit 3`)
 **Introduced by:** `7d51ca09` (capture kit a1)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** yes (both)
-**Waiting on:** operator decision — since 2026-11-28
+**Waiting on:** live check — since 2026-11-28
+**Fix commit:** 5b1f731e
 **Prior art:** `make find-similar-docs` (n/a: vector store unavailable; exact-slug glob none) — none above threshold
 
 ## What happened (operator, sitting 2, 2026-11-28)

@@ -5,7 +5,7 @@
 **Introduced by:** `7d51ca09` (capture kit a1)
 **Should have been caught by:** review
 **Introducing change reviewed:** yes (both)
-**Waiting on:** operator decision — since 2026-11-28
+**Waiting on:** fix running — since 2026-11-28 (Luna items landed `5b1f731e`; Flash child `wcb-fix-flash-c14-and-card` lands next)
 **Prior art:** `make find-similar-docs` (n/a: vector store unavailable; exact-slug glob none) — none above threshold
 
 1. **Silent skip** — `supervisor.py:184-188` skips any round with a `result-*`/`done-*` file without printing; two
