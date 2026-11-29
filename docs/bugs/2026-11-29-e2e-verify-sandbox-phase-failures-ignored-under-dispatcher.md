@@ -1,15 +1,16 @@
 # e2e_verify_sandbox ignores a failed phase when called by the dispatcher (relies on set -e, which `||` disables)
 
-**Status:** OPEN — spec rev 2 (Fable, Neon and Carbon blind reviews applied); intents pending
+**Status:** OPEN — spec rev 2; intents approved; fix dispatched to Luna
 **Priority:** P1 — release-branch CI red since `217c09fb` (blocks the v1.47.0 promote and release PR); and a Tier 2 run on the hub continues past a failed preflight
 **Classified:** P1 by gemini-4-argon-medium, 2026-11-29 — Failed sandbox phases are ignored under the dispatcher's `||` invocation, causing runs to provision and execute against broken states and failing CI without a workaround.
 **Introduced by:** pre-existing — `e2e_verify_sandbox` phase calls were unchecked since Tier 2 shipped (`925c43e7`, v1.37.0 era; v1.36.0 release); exposed by v1.47.0 plan 1 child a `217c09fb`, which added `e2e_sandbox_lock.bats` test 3
 **Should have been caught by:** offline test (no test called the function the way the dispatcher does, inside `||`)
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-11-29
+**Waiting on:** fix running — since 2026-11-29
 **Prior art:** exact-slug pass: none; `make find-similar-docs` not run (embeddings credential unavailable: login keychain locked to this session)
 **Approval:** operator 2026-11-29 — "please write P1 and have Fable, Neon, and Carbon review it. after that send intents for me to review"
-**Intent approved:** pending
+**Intent approved:** operator, 2026-11-29
+**Intent approval words:** "Approve P1 intents" (grooming question set, P1 rev 2 intents P1-E1, P1-E2, P1-EL1 as shown)
 **Branch:** `k3d-manager-v1.47.0` · **Worker:** Luna (codex `gpt-6-luna`) · **Verifier:** Claude, from `## Acceptance` only
 
 ## What happens
