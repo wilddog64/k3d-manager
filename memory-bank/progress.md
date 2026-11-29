@@ -1,5 +1,7 @@
 # Progress — v1.47.0 in progress (older entries: `memory-bank/archive/progress-2026-11-28.md` (full text of this file before compression), then `-2026-11-22.md`, `-2026-11-21.md`, `-2026-11-20.md`; open work lives in `docs/bugs/` Waiting-on lines and the dispatch ledger)
 
+- 2026-11-29 07:30 PST: pre-reboot session handoff written; prior activeContext sections archived to `memory-bank/archive/activeContext-2026-11-29.md`. Child 0 one-per-file LANDED `c1f630f3`; CI lint fix awaiting intent approval.
+
 ## Current (2026-11-28)
 - v1.46.0 SHIPPED 2026-11-27: PR #166 squash `f2a5f7a3`, tag + latest release v1.46.0, enforce_admins restored, retro `docs/retro/2026-11-27-v1.46.0-retrospective.md`. Next branch `k3d-manager-v1.47.0`.
 - 2026-11-28 wcb capture kit (carried v1.45.0 plan 4 part B, enabling work): a1 `7d51ca09` (Terra), a2 `7ddd5b52`, a3 `45814dde`, b (Flash, how-to), c `6b479708` (simplify) all LANDED + verified; fixes B `caadee91`, C `a2873bcc`, D `69a88458` LANDED (177 wcb tests). Sitting 1 (`api` PASS, stage) done; sitting 2 browser rounds done 16:23 (c5 P-E3/R-E3 PASS, F-E2 PASS). [ ] c8, `api --after-disable`, c9, then root-checks/c14-plain/collect/down. [ ] file follow-ups (c5-exit done-* P2, skip-line, control-key window, supervisor accepts result early). Detail: activeContext.
