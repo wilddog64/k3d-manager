@@ -7,6 +7,7 @@
 **Introducing change reviewed:** unknown
 **Waiting on:** dispatch — since 2026-11-29 (after plan 1 child a lands: same file `e2e.sh`, one-per-file)
 **Intent approved:** operator, 2026-11-29
+**Intent re-approval:** operator re-approved GP-E1 after the GP-M3 scope addition (override delegates to the base list; Correction 3) — 2026-11-29 ~12:45 PST
 **Prior art:** `docs/bugs/2026-09-21-rotate-ghcr-pat-targets-wrong-cluster-and-leaks-pat-in-argv.md` (manual grep) — same leak fixed for `bin/rotate-ghcr-pat` and `shopping_cart.sh` (Defect 4, `3d33d687`: PAT applied via a stdin manifest); this is a Recurrence at three more sites, so the fix reuses that pattern and adds a guard
 
 ## What happened
@@ -40,15 +41,29 @@ all repo source/docs in a Hermes checkout, 0 with a value of 20+ chars). The hub
 lib-foundation v0.5.13 (which adds `--docker-password` to that list) is subtree-pulled, a failed pull-secret `kubectl`
 in k3d-manager no longer prints the PAT. The argv/`ps` exposure remains until the stdin fix below.
 
+**Correction 3 (2026-11-29, after the v0.5.13 subtree pull `e7d3709b`) — Correction 2 is wrong.** k3d-manager also
+overrides `_args_have_sensitive_flag` (`scripts/lib/system_overrides.sh:65-86`) with its own hard-coded list
+(`--password|--token|--username`, `=` forms, `*VAULT_TOKEN=*`), which lacks `--docker-password`. The override replaces
+both lib-foundation functions, so neither v0.5.13 change reaches k3d-manager. Proven on m4-air with a fake value after the
+pull: `_run_command -- false --docker-password=FAKE…` printed the value in full on stderr and in the `_err` message
+(soft and hard). The override's stderr line also prints raw `"$@"` (`:106`) rather than `cmd_str`; that is only safe because
+a sensitive match forces quiet.
+
 ## Fix (revised)
 
 1. **k3d-manager (the fix that removes the PAT everywhere):** at `e2e.sh:371`, `e2e.sh:730` and `argocd.sh:1177`,
    build the `.dockerconfigjson` in the shell and pipe a Secret manifest to `kubectl apply -f -` on stdin, the pattern
    of `3d33d687`. No argv then carries the PAT, so `ps`, traces and `_run_command`'s failure message cannot show it.
    Add a guard test that fails if `--docker-password` appears anywhere under `scripts/` (stops a third recurrence).
-2. **lib-foundation (defence in depth, optional rider on `release/v0.5.13`):** `_run_command_handle_failure` masks the
-   value after `--password`, `--token`, `--docker-password` (and `=` forms) before printing; add `--docker-password` to
-   `_args_have_sensitive_flag`.
+2. **lib-foundation (defence in depth):** shipped in v0.5.13 (`8737e56`, pulled `e7d3709b`), but inert in k3d-manager
+   until item 3.
+3. **k3d-manager override (scope addition, Correction 3):** the `_args_have_sensitive_flag` override in
+   `scripts/lib/system_overrides.sh` first returns success when `__k3dm_base_args_have_sensitive_flag "$@"` does, then
+   checks its own extras (`*VAULT_TOKEN=*`), so upstream additions (`--docker-password`, later `--from-literal=`) take effect
+   without editing a second list. The override's stderr line prints `cmd_str`, not raw `"$@"`. Test in
+   `scripts/tests/lib/system_overrides_redaction.bats`: a failing `_run_command` with `--docker-password=` and
+   `--docker-password <v>` prints neither value (red on pre-fix), and a failing command with only ordinary arguments still prints them (positive
+   control; `--username` stays in the redaction list as today).
 
 ## Acceptance
 
@@ -58,12 +73,14 @@ must:
     text: "Creating the ghcr pull secret at all three sites runs no process whose argv contains the PAT; the resulting secret has the same shape (type kubernetes.io/dockerconfigjson, server ghcr.io, same username)."
   - id: GP-M2
     text: "A guard test fails if --docker-password appears under scripts/ (red on pre-fix: three hits)."
+  - id: GP-M3
+    text: "With the k3d-manager overrides loaded, a failing _run_command given --docker-password=V or --docker-password V prints V neither on stderr nor in the _err message (red on pre-fix, proven 2026-11-29); ordinary-argument failures still print their arguments; the override's list follows lib-foundation's (delegates to __k3dm_base_args_have_sensitive_flag)."
 must_not:
   - id: GP-N1
     text: "A stubbed kubectl records the PAT in its argv (red on pre-fix)."
 evidence:
   - id: GP-E1
-    proves: [GP-M1, GP-M2, GP-N1]
+    proves: [GP-M1, GP-M2, GP-M3, GP-N1]
     kind: offline
     intent: "Shows the GHCR PAT never appears on a command line at any of the three places that create the pull secret, so no process list, trace, error message or log we manage can contain it, and a test stops the pattern from coming back."
     text: "BATS with kubectl stubbed to record argv and stdin for e2e.sh (both sites) and argocd.sh: PAT absent from every recorded argv, present only in the stdin manifest with the right type/server/username; guard test greps scripts/ for --docker-password; pre-fix red pasted."
@@ -77,4 +94,6 @@ interface:
 |---|---|
 | `scripts/plugins/e2e.sh` | stdin manifest at `:371`, `:730` |
 | `scripts/plugins/argocd.sh` | stdin manifest at `:1177` |
+| `scripts/lib/system_overrides.sh` | `_args_have_sensitive_flag` delegates to the base list first; stderr line prints `cmd_str` (Correction 3) |
+| `scripts/tests/lib/system_overrides_redaction.bats` | `--docker-password` redaction + positive control |
 | `scripts/tests/plugins/ghcr_pull_secret_no_argv.bats` (new) | argv/stdin capture + guard |
