@@ -1,11 +1,12 @@
 # wcb-capture: recorder.py crashes as sshd ForceCommand (relative import under `python3 -IS`)
 
-**Status:** LANDED `a2873bcc` 2026-11-28 (Flash; Claude verified R-E1 red pre-fix/green, R-E2 172 wcb tests, CLT compile; R-N1 by code review: no sys.path change, loads only the sibling isolation.py); R-E3 live pending
+**Status:** LIVE-VERIFIED 2026-11-28 — `a2873bcc` (Flash); R-E3 live: recorder ran as ForceCommand through every sitting-2 round (c5 to done, c4-login1/2, c15-a/b, c13)
+**Fix commit:** a2873bcc
+**Live evidence:** 2026-11-28 · run sitting2-c5-to-c15b-1548-1623PST · env m4-air+iPad-Safari · scenario recorder-as-forcecommand · commit de37f116 · proves fix
 **Priority:** P1 (every browser round runs the recorder; sitting 2 cannot proceed; no workaround — the root copy is hash-checked)
 **Introduced by:** `7d51ca09` (capture kit a1)
 **Should have been caught by:** offline test (tests import `wcb_capture.recorder` as a package; none runs the file as a script the way sshd does)
 **Introducing change reviewed:** yes (both)
-**Waiting on:** live check — since 2026-11-28
 **Prior art:** `ls docs/bugs/*recorder*` none; find-similar-docs not run (vector store unavailable)
 **Approval:** operator 2026-11-28 (P1; dispatch to Flash per "otherwise, just deploy to flash"); intents pending
 

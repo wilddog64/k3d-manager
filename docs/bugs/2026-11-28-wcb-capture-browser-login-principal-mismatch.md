@@ -1,11 +1,12 @@
 # wcb-capture: browser logins refused (certificate principal is the email prefix, not the login); sshd.log empty
 
-**Status:** OPEN — fix B LANDED `caadee91` 2026-11-28 (Flash; Claude verified P-E2 red pre-fix, mutants -E and StandardOutPath caught); cause 1 resolved by operator identity cliang@3ai-talk.org (login reached the recorder 13:34); P-E3 live pending
+**Status:** LIVE-VERIFIED 2026-11-28 — fix B `caadee91` (Flash); P-E3 live: operator sitting 2 c5 15:48 PST via One-time PIN cliang@3ai-talk.org, sshd.log 2 'Accepted certificate' lines (Claude counted, principal not read); c4-login1 showed the Cloudflare cert carries 5 principals, one equal to the login
+**Fix commit:** caadee91
+**Live evidence:** 2026-11-28 · run sitting2-c5-1548PST · env m4-air+iPad-Safari · scenario browser-ssh-otp-login · commit de37f116 · proves fix
 **Priority:** P1 (sitting 2 cannot proceed; no workaround: rootd's read-back refuses any hand edit of the sshd config)
 **Introduced by:** `7d51ca09` (capture kit a1, root side) via the parent plan's §4 profile table
 **Should have been caught by:** spec (the plan assumed the certificate principal equals the login; Cloudflare documents the email prefix)
 **Introducing change reviewed:** yes (both)
-**Waiting on:** live check — since 2026-11-28
 **Prior art:** `make find-similar-docs` (n/a: vector store unavailable, exact-slug glob none) — none above threshold
 **Approval:** operator 2026-11-28: "go ahead to file a P1 then have Fable and Neon review it. after dispatch between Flash and Terra if that works; otherwise, just deploy to flash"
 

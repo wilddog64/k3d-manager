@@ -1,11 +1,12 @@
 # wcb-capture: c15 rounds void before they run (host-key fingerprint read before sshd is up)
 
-**Status:** LANDED `69a88458` 2026-11-28 (Luna; Claude verified F-E1: 3 red on pre-fix, c5 control green, mutant no-down-on-void caught as a hang to timeout, 177 wcb tests; stale browser assertion updated by Claude, out of scope, marked); F-E2 live pending
+**Status:** LIVE-VERIFIED 2026-11-28 — `69a88458` (Luna); F-E2 live: after rekey, c15-b comparison read after sshd up, 'comparison matched', round offered and done 16:15 PST
+**Fix commit:** 69a88458
+**Live evidence:** 2026-11-28 · run sitting2-c15b-1612-1615PST · env m4-air+iPad-Safari · scenario rekey-then-c15b-compare · commit de37f116 · proves fix
 **Priority:** P1 (both C15 captures void silently and are then skipped on every rerun; sitting 2 is under way)
 **Introduced by:** capture kit a2 (`7ddd5b52`, supervisor)
 **Should have been caught by:** offline test (the fingerprint stub answers regardless of whether `up` ran)
 **Introducing change reviewed:** yes (both)
-**Waiting on:** live check — since 2026-11-28
 **Prior art:** none (exact slug); found by Neon (blind review of the principals spec, unrelated finding), confirmed by Claude
 **Approval:** operator 2026-11-28: "approved" (dispatch to Luna: logic change)
 
