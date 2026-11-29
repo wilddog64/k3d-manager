@@ -1,6 +1,6 @@
 # hoverfocus v0.0.3 F4 — release-review fixes: no silent ad-hoc downgrade; tick idles when the border is off
 
-**Status:** SPEC — intents pending operator approval
+**Status:** SPEC — intents approved; Fable spec review pending
 **Tracked:** hoverfocus (OOB repo), not a k3d-manager release.
 **Parent:** [`hoverfocus-v0.0.3-plan.md`](hoverfocus-v0.0.3-plan.md); fixes findings 1 and 2 of
 [`2026-11-29-hoverfocus-v0.0.3-pr3-blind-review.md`](../issues/2026-11-29-hoverfocus-v0.0.3-pr3-blind-review.md)
@@ -10,6 +10,8 @@
 **Risk:** low-medium (install signing decision; one Swift line moved behind a pure helper)
 **Implementer:** Luna (codex, `gpt-6-luna`). **Verifier:** Claude, from `## Acceptance` only.
 **Filed:** 2026-11-29
+**Intent approved:** operator, 2026-11-29
+**Intent approval words:** "approved" (reply to F4-E1, F4-E2, F4-EL1 shown verbatim)
 
 ## Problem (self-contained; the worker cannot read the review doc)
 
