@@ -6,7 +6,7 @@
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
 **Waiting on:** operator decision — since 2026-11-29
-**Prior art:** exact-slug glob none; manual grep for `docker-password` in docs/bugs none; `make find-similar-docs` unavailable (embeddings key in locked Keychain)
+**Prior art:** `docs/bugs/2026-09-21-rotate-ghcr-pat-targets-wrong-cluster-and-leaks-pat-in-argv.md` (manual grep) — same leak fixed for `bin/rotate-ghcr-pat` and `shopping_cart.sh` (Defect 4, `3d33d687`: PAT applied via a stdin manifest); this is a Recurrence at three more sites, so the fix reuses that pattern and adds a guard
 
 ## What happened
 
@@ -24,22 +24,33 @@ their `=` forms), so `--docker-password=` is not suppressed. This breaks the rep
 With v1.47.0 plan 1 these runs also start unattended from the webhook, so the window is no longer only the operator's
 own terminal.
 
-## Fix
+## Correction (2026-11-29, after reading `system.sh`)
 
-1. Upstream in lib-foundation (rides with plan 1 child 0's `release/v0.5.13` if the operator agrees): add
-   `--docker-password` / `--docker-password=*` to `_args_have_sensitive_flag`, with a test; subtree-pull.
-2. In `e2e.sh`, stop passing the PAT in argv: render the dockerconfigjson from stdin (for example build the
-   `.dockerconfigjson` JSON in the shell and `kubectl create secret generic --type=kubernetes.io/dockerconfigjson
-   --from-file=.dockerconfigjson=/dev/stdin`), so no process argv carries it. Both call sites (`:371`, `:730`).
+`_args_have_sensitive_flag` is used only by `_load_plugin_function` (`system.sh:1433`) to pause `set -x` for the
+dispatcher's own arguments; `_run_command` never consults it. The bigger leak is `_run_command_handle_failure`, which on
+any failure prints the full argv (`printf '%q ' "$@"`) to stderr and into `_err`, so a failed pull-secret `kubectl` writes
+the PAT into `make.log` and `~/.k3dm/e2e/*.log`. A third site exists: `scripts/plugins/argocd.sh:1177` (plain `kubectl`,
+argv visible in `ps`). Presence check on m4-air 2026-11-29: no log under `~/.k3dm` holds a real PAT value (10 matches,
+all repo source/docs in a Hermes checkout, 0 with a value of 20+ chars). The hub was not checked.
+
+## Fix (revised)
+
+1. **k3d-manager (the fix that removes the PAT everywhere):** at `e2e.sh:371`, `e2e.sh:730` and `argocd.sh:1177`,
+   build the `.dockerconfigjson` in the shell and pipe a Secret manifest to `kubectl apply -f -` on stdin, the pattern
+   of `3d33d687`. No argv then carries the PAT, so `ps`, traces and `_run_command`'s failure message cannot show it.
+   Add a guard test that fails if `--docker-password` appears anywhere under `scripts/` (stops a third recurrence).
+2. **lib-foundation (defence in depth, optional rider on `release/v0.5.13`):** `_run_command_handle_failure` masks the
+   value after `--password`, `--token`, `--docker-password` (and `=` forms) before printing; add `--docker-password` to
+   `_args_have_sensitive_flag`.
 
 ## Acceptance
 
 ```yaml
 must:
   - id: GP-M1
-    text: "Creating the ghcr pull secret runs no process whose argv contains the PAT; the resulting secret is byte-identical in shape (type kubernetes.io/dockerconfigjson, server ghcr.io, same username)."
+    text: "Creating the ghcr pull secret at all three sites runs no process whose argv contains the PAT; the resulting secret has the same shape (type kubernetes.io/dockerconfigjson, server ghcr.io, same username)."
   - id: GP-M2
-    text: "_args_have_sensitive_flag returns true for --docker-password and --docker-password=x."
+    text: "A guard test fails if --docker-password appears under scripts/ (red on pre-fix: three hits)."
 must_not:
   - id: GP-N1
     text: "A stubbed kubectl records the PAT in its argv (red on pre-fix)."
