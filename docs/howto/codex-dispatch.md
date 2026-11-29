@@ -4,6 +4,11 @@ For component relationships, trust boundaries, task lifecycle, and Mermaid diagr
 
 `bin/k3dm-codex-dispatch` gives each spec a separate worktree and task branch. Run it from a clean, pushed release branch:
 
+Build starts check declared paths against open build dispatches in the same project or repository pool. A conflict
+refuses the start before creating a branch, worktree, run directory, or ledger row. P0/P1 work can override this with
+`--allow-overlap '<reason>'` (1–200 printable characters); the reason and affected dispatches are recorded in the
+ledger. Review and verify children are exempt.
+
 For a session acting as the primary coordinator, export `K3DM_COORDINATOR=vendor/model` before
 starting or resuming (for example, `openai/gpt-6.1-sol`). An explicit
 `--coordinator VENDOR/MODEL` overrides the environment variable. If neither is set, dispatch continues with an

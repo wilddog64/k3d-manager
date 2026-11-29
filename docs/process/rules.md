@@ -73,6 +73,11 @@ moved and are not copied here.
   it is dispatched in a batch with other P3s on the same files when there is room. Precedent: four concurrent dispatches on `bin/k3dm-dispatch-metrics`
   on 2026-11-07.
 
+`codex-dispatch start` enforces the one-open-dispatch-per-file rule for build dispatches by comparing `## Files`
+declarations for open build tasks in the same project or repository pool. P0/P1 work may proceed with
+`--allow-overlap '<reason>'` (1–200 printable characters); the reason and affected dispatches are recorded in the
+start ledger event. Review and verify children are exempt.
+
 <a id="verify-before-trust"></a>
 ### Verify before trust
 
