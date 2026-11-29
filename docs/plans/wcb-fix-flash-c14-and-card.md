@@ -2,7 +2,8 @@
 
 **Status:** spec rev 2, 2026-11-28 — parent `docs/bugs/2026-11-28-wcb-capture-operator-path-papercuts.md` (items 4, 6)
 plus the operator-path lessons of sitting 2/3
-**Intent approved:** pending
+**Intent approved:** operator, 2026-11-28
+**Intent approval words:** "intents approved"
 **Review:** rev 1 Fable + Neon blind (both NEEDS FIXES; folded, see Dispositions)
 **Repo / branch:** k3d-manager, `k3d-manager-v1.47.0`
 **Agent:** Flash (`agy gemini-3.8-flash-medium`)

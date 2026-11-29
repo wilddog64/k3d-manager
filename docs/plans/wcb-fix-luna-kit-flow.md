@@ -3,7 +3,8 @@
 **Status:** spec rev 2, 2026-11-28 — parents `docs/bugs/2026-11-28-wcb-capture-root-checks-c7-up-without-down-kills-rootd.md`,
 `docs/bugs/2026-11-28-wcb-capture-c5-exit-never-writes-done-marker.md`, `docs/bugs/2026-11-28-wcb-capture-operator-path-papercuts.md`
 (items 1, 2, 3, 5, 7)
-**Intent approved:** pending
+**Intent approved:** operator, 2026-11-28
+**Intent approval words:** "intents approved"
 **Review:** rev 1 Fable + Neon blind (both NEEDS FIXES; all findings folded, see Dispositions)
 **Repo / branch:** k3d-manager, `k3d-manager-v1.47.0`
 **Agent:** Luna (`codex gpt-6-luna`)
