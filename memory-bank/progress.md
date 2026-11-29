@@ -32,6 +32,7 @@
 - Tokens: classic PAT `k3dm-app-cve-scan` expires 2027-02-20; fine-grained git-writer PAT (k3d-manager only) expires 2027-02-23.
 
 ## Log
+- 2026-11-29 13:55: e2e 429 A LANDED `c0c046af`, B LANDED `d80582d` (e2e-tests branch pushed); live checks wait on promote.
 - 2026-11-29 13:40: handoff — child c, plan 4a, e2e 429 A, B exited successfully (verify next); plan 3 running; operator re-signing agy.
 - 2026-11-29 12:59: e2e 429 A + B dispatched to Flash (agy); WIP 5 (operator-approved).
 - 2026-11-29 12:22: child b LANDED `ab26dfd7`; 5 intents approved; Luna dispatches started: plan1 child c, plan 4a, plan 3.
