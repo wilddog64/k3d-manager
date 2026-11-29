@@ -1,11 +1,11 @@
 # Bug: HoverFocus local signing key prompts for the login Keychain password on keyboard installs until Always Allow is chosen
 
-**Status:** OPEN — triaged 2026-11-29
+**Status:** LANDED — hoverfocus `dc9bff0` (F3, Luna; Claude-verified offline 2026-11-29: install_test.sh cases 1–14b PASS; red controls: old Makefile stops at 13a, hint line alone stops at 14a)
 **Priority:** P3
 **Introduced by:** HoverFocus v0.0.3 F2 (`7b42f63`, unreleased; `packaging/signing-identity.sh`)
 **Should have been caught by:** live check
 **Introducing change reviewed:** yes (Argon)
-**Waiting on:** dispatch — since 2026-11-29 (hoverfocus F3, Luna; option 2)
+**Waiting on:** live check — since 2026-11-29 (F3 landed hoverfocus `dc9bff0`; option 2 only; label/partition → v0.0.4)
 **Classified:** Fable blind classification from this doc alone, 2026-11-29 (stand-in for Argon: agy signed out)
 **Triage:** P3 → hoverfocus v0.0.3 (operator 2026-11-29), option 2 (README + make install output explain the codesign key prompt and Always Allow); spec `docs/plans/hoverfocus-v0.0.3-f3-install-polish.md`. Option 3 (readable key label) → v0.0.4 after a live probe that the label changes (external behaviour unproven); option 1 (partition list) only after a live probe, low gain
 **Branch:** hoverfocus v0.0.3
