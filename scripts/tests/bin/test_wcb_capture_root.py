@@ -186,7 +186,6 @@ def test_rootd_c13_switch_and_pid(rootd_fixture, monkeypatch):
 
 
 def test_K_N1_poll_refusal_keeps_daemon_and_processes_next_request(rootd_fixture, monkeypatch, capsys):
-    import rootd
     driver, _calls = rootd_fixture
     driver.open_scratch()
     monkeypatch.setattr(driver, 'verify', lambda: None)
@@ -212,7 +211,6 @@ def test_K_N1_poll_refusal_keeps_daemon_and_processes_next_request(rootd_fixture
 
 
 def test_K_M12_run_keeps_fatal_errors_fatal(rootd_fixture, monkeypatch):
-    import rootd
     driver, _calls = rootd_fixture
     driver.open_scratch()
     monkeypatch.setattr(driver, 'verify', lambda: None)
