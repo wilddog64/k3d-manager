@@ -1,5 +1,6 @@
 # Progress — v1.47.0 in progress (older entries: `memory-bank/archive/progress-2026-11-28.md` (full text of this file before compression), then `-2026-11-22.md`, `-2026-11-21.md`, `-2026-11-20.md`; open work lives in `docs/bugs/` Waiting-on lines and the dispatch ledger)
 
+- 2026-11-29 04:45 PST: CI lint fix intent approved; Luna dispatched (`v1470-fix-wcb-root-unused-import`).
 - 2026-11-29 04:30 PST: M4 rebooted; wired 1.6 GB baseline recorded in `docs/issues/2026-11-28-m4-kernel-wired-memory-pressure.md`; capture scratch restored.
 - 2026-11-29 07:30 PST: pre-reboot session handoff written; prior activeContext sections archived to `memory-bank/archive/activeContext-2026-11-29.md`. Child 0 one-per-file LANDED `c1f630f3`; CI lint fix awaiting intent approval.
 
