@@ -1,6 +1,6 @@
 # hoverfocus v0.0.3 F4 — release-review fixes: no silent ad-hoc downgrade; tick idles when the border is off
 
-**Status:** SPEC rev 2 — Fable spec review applied; intents approved
+**Status:** LANDED `03608a7` on hoverfocus `v0.0.3` (2026-11-29; Claude verified: selftest 152, install_test all PASS, pre-fix run 1 red at T1 and run 2 red at T5, tracksForTick mutant red); PR #4 open; F4-EL1 live pending
 **Tracked:** hoverfocus (OOB repo), not a k3d-manager release.
 **Parent:** [`hoverfocus-v0.0.3-plan.md`](hoverfocus-v0.0.3-plan.md); fixes findings 1 and 2 of
 [`2026-11-29-hoverfocus-v0.0.3-pr3-blind-review.md`](../issues/2026-11-29-hoverfocus-v0.0.3-pr3-blind-review.md)
