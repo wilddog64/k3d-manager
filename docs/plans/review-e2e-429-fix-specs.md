@@ -1,6 +1,8 @@
 # Review: e2e 429 fix specs A and B (blind spec review, read-only)
 
 **Status:** REVIEW BRIEF — 2026-11-29 · reviewers: Fable, Neon, Carbon (independent, blind)
+**Intent approved:** operator, 2026-11-29
+**Intent approval words:** "Yes, approve and start" (answer to: add Intent approved and start both reviews now?)
 **Role:** review — change no files; your last message is the review.
 
 ## What to review
