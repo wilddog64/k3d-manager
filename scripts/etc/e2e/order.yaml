@@ -58,6 +58,10 @@ spec:
           value: "false"
         - name: VAULT_ENABLED
           value: "false"
+        - name: RATE_LIMIT_PER_SECOND
+          value: "1000"
+        - name: RATE_LIMIT_BURST
+          value: "1000"
         readinessProbe:
           httpGet:
             path: /actuator/health/readiness
