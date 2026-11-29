@@ -38,3 +38,5 @@
 - Operator chose to match m2: m4 set to `0` on 2026-11-29 (takes effect after iTerm2 restart). Retest the typing delay
   on m4 after the restart; two activators reacting to the same pointer entry is a candidate cause.
 - v0.0.4 candidate: README "known conflicts" note for apps with their own focus-follows-mouse.
+- 2026-11-29 live result (operator, m4 after iTerm2 restart): iTerm2 behind Chrome no longer raises on pointer entry.
+  Raise symptom resolved by the setting; typing-delay retest on m4 still open.
