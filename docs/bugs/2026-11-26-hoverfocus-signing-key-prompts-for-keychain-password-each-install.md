@@ -5,7 +5,7 @@
 **Introduced by:** HoverFocus v0.0.3 F2 (`7b42f63`, unreleased; `packaging/signing-identity.sh`)
 **Should have been caught by:** live check
 **Introducing change reviewed:** yes (Argon)
-**Waiting on:** live check — since 2026-11-29 (F3 landed hoverfocus `dc9bff0`; option 2 only; label/partition → v0.0.4)
+**Waiting on:** live check — since 2026-11-29 (SSH install fails errSecInternalComponent even unlocked; partition-list proof pending)
 **Classified:** Fable blind classification from this doc alone, 2026-11-29 (stand-in for Argon: agy signed out)
 **Triage:** P3 → hoverfocus v0.0.3 (operator 2026-11-29), option 2 (README + make install output explain the codesign key prompt and Always Allow); spec `docs/plans/hoverfocus-v0.0.3-f3-install-polish.md`. Option 3 (readable key label) → v0.0.4 after a live probe that the label changes (external behaviour unproven); option 1 (partition list) only after a live probe, low gain
 **Branch:** hoverfocus v0.0.3
@@ -34,3 +34,13 @@ also checks for `codesign`. The key's label is "id" (from the temporary `id.p12`
 3. Give the key a readable label ("HoverFocus Local Signing key").
 
 Live proof on the deployed macOS before dispatch (Prove external behaviour rule).
+
+## Live result over SSH (operator screenshots, 2026-11-29 ~14:20)
+
+F3-EL1 attempt: `make install` over SSH on HoverFocus v0.0.3 `dc9bff0` failed closed with `errSecInternalComponent`
+(the F2b guard printed its message). Repeated after `security unlock-keychain` on the login keychain: same error. So an
+unlocked keychain plus the earlier GUI "Always Allow" is not enough for a non-GUI session, which supports the partition
+list cause above. Next proof (operator, one time): `security set-key-partition-list -S apple-tool:,apple:,codesign: -s
+-l id -t private` on the login keychain (password at the hidden prompt, never `-k`), then `make install` over SSH.
+Gap noted: the failure message offers only "at the keyboard" or ad-hoc (which drops the Accessibility grant); it should
+also name the unlock + partition-list path.
