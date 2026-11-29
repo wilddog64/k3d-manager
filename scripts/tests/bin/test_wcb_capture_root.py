@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lib' / 'wcb_capture'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lib'))
 import isolation  # noqa: E402
 spec = importlib.util.spec_from_file_location('capture_requests', Path(isolation.__file__).with_name('requests.py'))
 capture_requests = importlib.util.module_from_spec(spec)
@@ -145,6 +146,7 @@ def test_rootd_readback_rejects_missing_required(rootd_fixture):
 
 
 def test_rootd_c13_switch_and_pid(rootd_fixture, monkeypatch):
+    import rootd
     driver, calls = rootd_fixture
     (driver.root / 'c13').mkdir()
     (driver.root / 'c13/ca1.pub').write_text('ca1')
@@ -164,7 +166,7 @@ def test_rootd_c13_switch_and_pid(rootd_fixture, monkeypatch):
         return original(*args, **kwargs)
 
     monkeypatch.setattr(driver, 'command', command)
-    with pytest.raises(ValueError):
+    with pytest.raises(rootd.RequestRefused):
         driver.up('c13-ca2')
     driver.up('c13-ca1')
     assert (driver.root / 'c13_ca.pub').read_text() == 'ca1'
@@ -176,11 +178,110 @@ def test_rootd_c13_switch_and_pid(rootd_fixture, monkeypatch):
     assert state['bootstraps'] == 1 and state['pid'] == 42
     assert 'c13 pid before 42 after 42' in (driver.root / 'root-steps.log').read_text()
     driver.profile = 'c5'
-    with pytest.raises(ValueError):
+    with pytest.raises(rootd.RequestRefused):
         driver.up('c13-ca1')
-    with pytest.raises(ValueError):
+    with pytest.raises(rootd.RequestRefused):
         driver.up('c13-ca2')
     assert any('bootstrap' in call for call in calls)
+
+
+def test_K_N1_poll_refusal_keeps_daemon_and_processes_next_request(rootd_fixture, monkeypatch, capsys):
+    import rootd
+    driver, _calls = rootd_fixture
+    driver.open_scratch()
+    monkeypatch.setattr(driver, 'verify', lambda: None)
+    monkeypatch.setattr(driver, 'acquire', lambda: None)
+    monkeypatch.setattr(driver, 'open_scratch', lambda: None)
+    monkeypatch.setattr(driver, 'pid', lambda: 42)
+    driver.profile = 'c5'
+    down_calls = []
+    monkeypatch.setattr(driver, 'down', lambda: down_calls.append('down'))
+    req = driver.scratch / 'req'
+    (req / '0001-up-c13-ca1').touch()
+    (req / '0002-quit').touch()
+
+    driver.run()
+
+    log = (driver.root / 'root-steps.log').read_text()
+    refusal = 'up-c13-ca1 refused c13 daemon not running'
+    assert refusal in log
+    assert refusal in capsys.readouterr().err
+    assert driver.stop == 'quit'
+    assert driver.profile == 'c5'
+    assert down_calls == ['down']  # only run()'s final cleanup, not the refusal handler
+
+
+def test_K_M12_run_keeps_fatal_errors_fatal(rootd_fixture, monkeypatch):
+    import rootd
+    driver, _calls = rootd_fixture
+    driver.open_scratch()
+    monkeypatch.setattr(driver, 'verify', lambda: None)
+    monkeypatch.setattr(driver, 'acquire', lambda: None)
+    monkeypatch.setattr(driver, 'open_scratch', lambda: None)
+    down_calls = []
+    monkeypatch.setattr(driver, 'down', lambda: down_calls.append('down'))
+    def fatal_only_for_first_request(verb):
+        if verb == 'up-c5': raise OSError('fatal stub failure')
+        if verb == 'quit': driver.stop = 'quit'
+    monkeypatch.setattr(driver, 'act', fatal_only_for_first_request)
+    req = driver.scratch / 'req'
+    (req / '0001-up-c5').touch()
+    (req / '0002-quit').touch()
+
+    with pytest.raises(OSError, match='fatal stub failure'):
+        driver.run()
+    assert down_calls == ['down']
+    assert driver.stop is None
+    assert '[root ' in (driver.root / 'root-steps.log').read_text()
+    assert 'exit error' in (driver.root / 'root-steps.log').read_text()
+
+
+def test_K_N2_rootchecks_request_files_put_down_before_up_c7_and_finally(rootd_fixture, monkeypatch, tmp_path):
+    from wcb_capture import rootchecks
+    driver, _calls = rootd_fixture
+    scratch, root = driver.scratch, driver.root
+    ca = scratch / 'ca'
+    ca.mkdir(exist_ok=True)
+    (scratch / 'req').mkdir(exist_ok=True)
+    target = rootchecks.RootChecks.__new__(rootchecks.RootChecks)
+    target.scratch, target.root, target.ca = scratch, root, ca
+    target.runner, target.output = lambda *_a, **_k: None, lambda _line: None
+    monkeypatch.setattr(rootchecks, '_wait', lambda *_a, **_k: True)
+    monkeypatch.setattr(target, 'generate_user', lambda name: ca / name)
+    monkeypatch.setattr(target, 'local_c13', lambda *_args: 0)
+    monkeypatch.setattr(target, 'c7', lambda _login: 0)
+
+    def submit(verb):
+        request_dir = scratch / 'req'
+        sequence = len(list(request_dir.iterdir())) + 1
+        (request_dir / ('%04d-%s' % (sequence, verb))).touch()
+        return sequence
+    monkeypatch.setattr(rootchecks.requests, 'submit', submit)
+
+    target.run('tester')
+    requests = [path.name[5:] for path in sorted((scratch / 'req').iterdir())]
+    assert requests == ['up-c13-ca1', 'up-c13-ca2', 'up-c13-ca1', 'down', 'up-c7', 'down']
+
+
+def test_K_N6_rootchecks_keygen_twice_uses_devnull(capture, monkeypatch):
+    from wcb_capture import rootchecks
+    scratch, _root = capture
+    ca = scratch / 'ca'
+    ca.mkdir(mode=0o700, exist_ok=True)
+    monkeypatch.setattr(rootchecks.isolation, 'OPERATOR_BASE', scratch.parent)
+    target = rootchecks.RootChecks.__new__(rootchecks.RootChecks)
+    target.ca = ca
+    calls = []
+    original_run = rootchecks.subprocess.run
+
+    def runner(argv, **kwargs):
+        calls.append(kwargs.get('stdin'))
+        return original_run(argv, **kwargs)
+
+    target.runner, target.output = runner, lambda _line: None
+    assert target.generate_user('repeat-key') == ca / 'repeat-key'
+    assert target.generate_user('repeat-key') == ca / 'repeat-key'
+    assert calls == [rootchecks.subprocess.DEVNULL, rootchecks.subprocess.DEVNULL]
 
 
 def test_rootd_teardown_lock(rootd_fixture):

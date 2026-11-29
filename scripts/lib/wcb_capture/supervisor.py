@@ -6,6 +6,7 @@ import subprocess
 import sys
 import time
 import stat
+import termios
 
 from . import isolation, requests
 
@@ -22,6 +23,7 @@ class Supervisor:
         self.results, self.hash_a = [], None
         self.stopped = False
         self.command_reader = command_reader or self._read_command
+        self._before = 0
         marker = self.scratch / 'browser' / 'c15-a-hash'
         if marker.is_file(): self.hash_a = marker.read_text(encoding='utf-8').strip()
 
@@ -61,17 +63,31 @@ class Supervisor:
             if command:
                 if command == 'skip' or command == 'stop': return command, command
                 match = re.fullmatch(r'result\s+(accepted|refused|other)', command)
-                if match: return 'command', match.group(1)
+                if match:
+                    data = self._slice_bytes(self.sshd, self._before)
+                    if b'Connection from' in data: return 'command', match.group(1)
+                    self.output("no login has reached sshd for %s; type 'result %s <word>' to record anyway" % (name, name))
+                    continue
+                match = re.fullmatch(r'result\s+(\S+)\s+(accepted|refused|other)', command)
+                if match and match.group(1) == name:
+                    return 'command', match.group(2) + ' (no connection)'
             self.sleep(.25)
         return None, None
 
     def profile(self, name):
         while True:
+            self._skip_finished()
             previous_abandoned = {path.name for path in (self.scratch / 'browser').glob('abandoned-' + name + '-*')}
             self._abandoned_before = previous_abandoned
             root_offset = self.steps.stat().st_size if self.steps.exists() else 0
             requests.submit('up-' + name)
-            if not self.wait_for(lambda: self._event_since(self.steps, root_offset, 'up ' + name)):
+            event = 'up ' + name
+            seen = self.wait_for(lambda: ('refused' if ('up-' + name + ' refused').encode() in self._slice_bytes(self.steps, root_offset)
+                                           else 'up' if self._event_since(self.steps, root_offset, event) else None))
+            if seen == 'refused':
+                self._write_result(name, 'not run'); self.results.append((name, 'not run')); self.stopped = True
+                return False
+            if seen != 'up':
                 self.results.append((name, 'not run')); self._write_result(name, 'not run')
                 self.stopped = True
                 return False
@@ -95,6 +111,8 @@ class Supervisor:
                 isolation.check_write(comparison)
                 comparison.write_text('algorithm ed25519\ncomparison matched\n', encoding='utf-8')
             before = self.sshd.stat().st_size if self.sshd.exists() else 0
+            self._before = before
+            self._drain_stdin()
             self.output('log in now: ' + name)
             outcome, command_value = self._watch_profile(name)
             if outcome == 'abandoned':
@@ -115,10 +133,17 @@ class Supervisor:
                 status = 'void' if name == 'c4-login1' and command_value == 'refused' else command_value
                 self.results.append((name, status))
                 self._write_result(name, status)
+                self.output('recorded %s = %s' % (name, status))
             else:
                 status = 'done' if outcome == 'done' else 'not run'
                 self.results.append((name, status))
                 if outcome != 'done': self._write_result(name, status)
+            if outcome == 'done':
+                end = self.clock() + 2
+                initial = len(self._slice_bytes(self.sshd, before))
+                while self.clock() < end:
+                    if len(self._slice_bytes(self.sshd, before)) > initial: break
+                    self.sleep(.05)
             self._slice(name, before)
             down_offset = self.steps.stat().st_size if self.steps.exists() else 0
             requests.submit('down')
@@ -141,6 +166,36 @@ class Supervisor:
                 return event.encode() in stream.read()
         except OSError:
             return False
+
+    @staticmethod
+    def _slice_bytes(path, offset):
+        try:
+            with path.open('rb') as stream:
+                stream.seek(offset); return stream.read()
+        except OSError:
+            return b''
+
+    def _drain_stdin(self):
+        try:
+            if sys.stdin.isatty():
+                termios.tcflush(sys.stdin.fileno(), termios.TCIFLUSH)
+            else:
+                ready, _, _ = select.select([sys.stdin], [], [], 0)
+                while ready:
+                    if not sys.stdin.readline(): break
+                    ready, _, _ = select.select([sys.stdin], [], [], 0)
+        except (OSError, ValueError):
+            pass
+
+    def _skip_finished(self):
+        browser = self.scratch / 'browser'
+        for name in SEQUENCE:
+            done = browser / ('done-' + name)
+            result = browser / ('result-' + name)
+            if done.exists(): self.output('skipping %s (done)' % name)
+            elif result.exists():
+                word = result.read_text(encoding='utf-8').strip()
+                self.output('skipping %s (%s)' % (name, word))
 
     def _write_result(self, name, result):
         browser = self.scratch / 'browser'

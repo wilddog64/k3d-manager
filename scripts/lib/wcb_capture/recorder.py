@@ -79,7 +79,7 @@ class Recorder:
             value = 'other'
         return value
 
-    def raw_window(self, prompt, duration, send=None):
+    def raw_window(self, prompt, duration, send=None, byte_count=0):
         old = termios.tcgetattr(self.input_fd)
         try:
             tty.setraw(self.input_fd)
@@ -90,12 +90,19 @@ class Recorder:
             self.output.write(prompt + '\n'); self.output.flush()
             if send:
                 os.write(1, send)
-            ready, _, _ = select.select([self.input_fd], [], [], duration)
-            if not ready:
-                result = 'no bytes'
+            deadline = self.clock() + duration
+            data = bytearray()
+            if byte_count:
+                while len(data) < byte_count and self.clock() < deadline:
+                    ready, _, _ = select.select([self.input_fd], [], [], max(0, deadline - self.clock()))
+                    if not ready: break
+                    chunk = os.read(self.input_fd, byte_count - len(data))
+                    if not chunk: break
+                    data.extend(chunk)
             else:
-                data = os.read(self.input_fd, 4096)
-                result = 'EOF' if not data else 'bytes ' + data.hex()
+                ready, _, _ = select.select([self.input_fd], [], [], duration)
+                if ready: data.extend(os.read(self.input_fd, 4096))
+            result = 'no bytes' if not data else 'bytes ' + data.hex()
             self.write(result)
             return result
         finally:
@@ -138,6 +145,25 @@ class Recorder:
                 principal_list = False
 
     def run(self):
+        if self.profile in ('c7', 'c13-ca1', 'c13-ca2'):
+            if self.profile.startswith('c13-'):
+                self.write('accepted'); self.stream.close(); return 0
+            root = Path(__file__).resolve().parent
+            commands = [['/usr/bin/security', 'find-generic-password', '-s', 'k3dm-cloudflare-api-token'],
+                        ['/usr/bin/security', 'show-keychain-info', str(Path(self.env['HOME']) / 'Library/Keychains/login.keychain-db')],
+                        ['/bin/ls', '-ld', str(root / 'denied')], ['/bin/ls', str(root / 'denied')],
+                        ['/bin/launchctl', 'print', 'gui/' + str(os.getuid())]]
+            for argv in commands:
+                result = self.command_runner(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+                self.write('exit %d' % result.returncode)
+            self.write('accepted'); self.stream.close(); return 0
+        if self.profile == 'c5-exit':
+            self.write('exit 3'); self.stream.close()
+            done = self.directory / 'done-c5-exit'
+            isolation.check_write(done)
+            done_fd = os.open(str(done), os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, 'O_NOFOLLOW', 0), 0o600)
+            os.close(done_fd)
+            return 3
         steps = {'c5': 5, 'c5-exit': 1, 'c5-notty': 1, 'c4-login1': 1, 'c4-login2': 1, 'c15-a': 1,
                  'c15-b': 1, 'c8': 1, 'c9-hold': 1, 'c7': 1, 'c13-ca1': 1, 'c13-ca2': 1}
         self.output.write('press Return to start %s (step 1/%d)\n' % (self.profile, steps[self.profile])); self.output.flush()
@@ -153,12 +179,18 @@ class Recorder:
         if self.profile != 'c5':
             previous = self.line('Previous session: ' + ', '.join(PREVIOUS), PREVIOUS)
             if previous:
-                order = ('c5', 'c5-exit', 'c5-notty', 'c4-login1', 'c4-login2', 'c15-a', 'c15-b')
-                index = order.index(self.profile) if self.profile in order else -1
-                previous_profile = order[index - 1] if index > 0 else 'previous'
+                names = {'c5', 'c5-exit', 'c5-notty', 'c4-login1', 'c4-login2', 'c15-a', 'c15-b', 'c8', 'c9-hold'}
+                candidates = []
+                for path in list(self.directory.glob('done-*')) + list(self.directory.glob('result-*')):
+                    name = path.name.split('-', 1)[1]
+                    try:
+                        word = path.read_text(encoding='utf-8').strip()
+                        if name != self.profile and name in names and word in ('accepted', 'refused', 'other'):
+                            candidates.append((path.stat().st_mtime_ns, path.name, name))
+                    except OSError:
+                        pass
+                previous_profile = max(candidates)[2] if candidates else 'previous'
                 self.write('prev ' + previous_profile + ' ' + previous)
-        if self.profile in ('c5-exit',):
-            self.write('exit 3'); self.stream.close(); return 3
         if self.profile == 'c5-notty':
             self.write('pty=' + ('yes' if os.isatty(self.input_fd) else 'no'))
         elif self.profile == 'c4-login1':
@@ -180,7 +212,7 @@ class Recorder:
             self.write('pty=' + str(os.isatty(self.input_fd)).lower())
             self.write('TERM=' + self.env.get('TERM', ''))
             self.write('env=' + ','.join(sorted(self.env)))
-            self.raw_window('Control keys: press Ctrl-C, Ctrl-Z, Ctrl-\\', 10)
+            self.raw_window('Press Ctrl-C, Ctrl-Z, Ctrl-\\ now (30 s)', 30, byte_count=3)
             self.raw_window('Unprompted bytes; switch tab', self.idle_timeout)
             self.raw_window('Terminal reply ESC[6n', self.reply_timeout, b'\x1b[6n')
             self.raw_window('Terminal reply ESC[c', self.reply_timeout, b'\x1b[c')
@@ -188,8 +220,6 @@ class Recorder:
             self.sleep(self.hold_seconds)
             self.raw_window('Idle-hold terminal reply ESC[c', self.reply_timeout, b'\x1b[c')
             self.write('idle-hold pid=' + str(os.getpid()))
-        elif self.profile == 'c5-exit':
-            pass
         if self.profile in ('c4-login2',): self.write('login accepted')
         self.write('done ' + self.profile)
         done = self.directory / ('done-' + self.profile)

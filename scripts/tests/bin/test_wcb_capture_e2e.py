@@ -45,7 +45,7 @@ def campaign(tmp_path, monkeypatch):
         calls.append((name, list(argv)))
 
     class Runner:
-        def __init__(self): self.hash_count = 0
+        def __init__(self): self.hash_count = 0; self.ssh_count = 0
         def __call__(self, argv, **kwargs):
             name = Path(argv[0]).name if argv else 'empty'
             if argv and argv[0] == 'cloudflared': name = 'cloudflared'
@@ -98,7 +98,11 @@ def campaign(tmp_path, monkeypatch):
             if name == 'cloudflared':
                 with (operator / 'connector.log').open('a') as stream:
                     stream.write('request arrived at connector\n')
-            return SimpleNamespace(returncode=0, stdout=stdout, stderr='stub error' if name == 'cloudflared' else '')
+            returncode = 0
+            if name == 'ssh':
+                self.ssh_count += 1
+                returncode = (0, 255, 0, 255, 0, 255, 0)[self.ssh_count - 1]
+            return SimpleNamespace(returncode=returncode, stdout=stdout, stderr='stub error' if name == 'cloudflared' else '')
 
     runner = Runner()
     monkeypatch.setattr(isolation, 'check_port', lambda port: (None if port == 42723 else (_ for _ in ()).throw(AssertionError(port))))

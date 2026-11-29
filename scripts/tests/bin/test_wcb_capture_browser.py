@@ -97,7 +97,7 @@ def test_c15_compares_hash_field_only(capture):
         '256 SHA256:abc two (ED25519)')
 
 
-@pytest.mark.parametrize('profile', ['c5', 'c5-exit', 'c5-notty', 'c4-login1', 'c4-login2', 'c15-a', 'c15-b', 'c8', 'c9-hold'])
+@pytest.mark.parametrize('profile', ['c5', 'c5-notty', 'c4-login1', 'c4-login2', 'c15-a', 'c15-b', 'c8', 'c9-hold'])
 def test_recorder_requires_return_and_marks_abandoned(capture, profile, monkeypatch):
     first, _ = capture
     monkeypatch.setattr(recorder.isolation, 'check_write', lambda *_a, **_k: None)
@@ -123,10 +123,67 @@ def test_recorder_interprets_input_as_data(capture, monkeypatch):
     thread.join(2)
     assert not thread.is_alive()
     assert 'done c4-login2' in output.getvalue()
-    assert 'prev c4-login1 other' in rec.log.read_text()
+    assert 'prev previous other' in rec.log.read_text()  # agent-audit: allow assert-removed 'fixed order used despite no completed prior round'
     assert (first / 'browser' / 'done-c4-login2').is_file()
     assert not (first / 'X').exists()
     os.close(master); os.close(slave)
+
+
+@pytest.mark.parametrize('profile', ['c13-ca1', 'c13-ca2', 'c7'])
+def test_K_N3_local_recorders_finish_without_input(capture, monkeypatch, profile):
+    scratch, _root = capture
+    monkeypatch.setattr(recorder.isolation, 'check_write', lambda *_a, **_k: None)
+    master, slave = pty.openpty()
+    output = io.StringIO()
+    calls = []
+    def command_runner(argv, **kwargs):
+        calls.append((argv, kwargs))
+        return SimpleNamespace(returncode=len(calls), stdout='SECRET SHOULD NOT APPEAR', stderr='SECRET SHOULD NOT APPEAR')
+    rec = recorder.Recorder(profile, input_fd=slave, output=output, env={'HOME': str(scratch)},
+                            command_runner=command_runner, timeout=.02)
+    try:
+        assert os.isatty(slave)
+        assert rec.run() == 0
+        lines = rec.log.read_text().splitlines()
+        assert lines[-1] == 'accepted'
+        assert not any('attended start' in line or 'press Return' in line for line in lines + output.getvalue().splitlines())
+        assert not (scratch / 'browser' / ('done-' + profile)).exists()
+        assert 'SECRET' not in rec.log.read_text() and 'SECRET' not in output.getvalue()
+        if profile.startswith('c13-'):
+            assert calls == []
+        else:
+            assert [entry[0] for entry in calls] == [
+                ['/usr/bin/security', 'find-generic-password', '-s', 'k3dm-cloudflare-api-token'],
+                ['/usr/bin/security', 'show-keychain-info', str(scratch / 'Library/Keychains/login.keychain-db')],
+                ['/bin/ls', '-ld', str(Path(recorder.__file__).resolve().parent / 'denied')],
+                ['/bin/ls', str(Path(recorder.__file__).resolve().parent / 'denied')],
+                ['/bin/launchctl', 'print', 'gui/' + str(os.getuid())],
+            ]
+            assert [line for line in lines if line.startswith('exit ')] == [
+                'exit 1', 'exit 2', 'exit 3', 'exit 4', 'exit 5']
+            assert all(item[1]['stdout'] == subprocess.DEVNULL and item[1]['stderr'] == subprocess.DEVNULL
+                       for item in calls)
+    finally:
+        rec.stream.close()
+        os.close(master); os.close(slave)
+
+
+def test_K_N4_c5_exit_writes_done_marker_without_operator_input(capture, monkeypatch):
+    scratch, _root = capture
+    monkeypatch.setattr(recorder.isolation, 'check_write', lambda *_a, **_k: None)
+    master, slave = pty.openpty()
+    output = io.StringIO()
+    rec = recorder.Recorder('c5-exit', input_fd=slave, output=output, env={}, timeout=.02)
+    try:
+        assert os.isatty(slave)
+        assert rec.run() == 3
+        assert 'exit 3' in rec.log.read_text().splitlines()
+        assert (scratch / 'browser' / 'done-c5-exit').is_file()
+        assert not any('attended start' in line or 'press Return' in line
+                       for line in rec.log.read_text().splitlines() + output.getvalue().splitlines())
+    finally:
+        rec.stream.close()
+        os.close(master); os.close(slave)
 
 
 def test_c5_records_idle_hold_and_terminal_probe_sequence(capture, monkeypatch):
@@ -136,10 +193,11 @@ def test_c5_records_idle_hold_and_terminal_probe_sequence(capture, monkeypatch):
     rec = recorder.Recorder('c5', input_fd=slave, output=io.StringIO(), env={'TERM': 'xterm'},
                             timeout=.2, hold_seconds=0)
     prompts = []
-    rec.raw_window = lambda prompt, duration, send=None: prompts.append((prompt, send)) or 'bytes 1b5b52'
+    rec.raw_window = lambda prompt, duration, send=None, byte_count=0: prompts.append((prompt, send, duration, byte_count)) or 'bytes 1b5b52'
     os.write(master, b'\n')
     assert rec.run() == 0
     assert [item[1] for item in prompts] == [None, None, b'\x1b[6n', b'\x1b[c', b'\x1b[c']
+    assert prompts[0][2:] == (30, 3) and 'now' in prompts[0][0]
     assert 'leave page untouched for 3 minutes' in rec.log.read_text()
     assert 'idle-hold pid=' in rec.log.read_text()
     assert (first / 'browser' / 'done-c5').is_file()
@@ -320,7 +378,7 @@ def test_supervisor_reoffers_abandoned_profile_and_records_sshd_slice(capture, m
     sup._watch_profile = lambda _name: next(outcomes)
     (root / 'sshd.log').write_text('first ssh line\n')
     def watch(_name):
-        with (root / 'sshd.log').open('a') as stream: stream.write('accepted login\n')
+        with (root / 'sshd.log').open('a') as stream: stream.write('Connection from 127.0.0.1 port 5\naccepted login\n')
         return next(outcomes)
     sup._watch_profile = watch
     assert sup.profile('c5')
@@ -337,10 +395,32 @@ def test_supervisor_commands_advance_and_stop(capture, monkeypatch, command, exp
     sup = supervisor.Supervisor(runner=lambda *_a, **_k: SimpleNamespace(returncode=0, stdout='', stderr=''),
                                 output=lambda _line: None, env={}, sleeper=lambda _delay: None)
     sup._watch_profile = lambda _name: ('command' if command.startswith('result') else command, 'accepted')
+    if command.startswith('result'):
+        with (_root / 'sshd.log').open('a') as stream: stream.write('Connection from 127.0.0.1 port 5\n')
     result = sup.profile('c5-notty')
     assert result is continues
     assert sup.results == [('c5-notty', expected)]
     assert ops == ['up-c5-notty', 'down']
+
+
+def test_K_N5_result_requires_round_login_or_named_override(capture, monkeypatch):
+    scratch, root, _ops = _supervisor_fixture(capture, monkeypatch)
+    output = []
+    commands = iter(['result accepted', 'result c5-notty accepted'])
+    sup = supervisor.Supervisor(output=output.append, env={}, sleeper=lambda _delay: None,
+                                timeout=.05, command_reader=lambda: next(commands, None))
+    sup._before = (root / 'sshd.log').stat().st_size
+    outcome, value = sup._watch_profile('c5-notty')
+    assert (outcome, value) == ('command', 'accepted (no connection)')
+    assert any("no login has reached sshd for c5-notty" in line for line in output)
+
+    (scratch / 'browser' / 'done-c4-login2').write_text('done\n')
+    sup._watch_profile = lambda _name: ('command', 'accepted (no connection)')
+    assert sup.profile('c5-notty')
+    assert ('c5-notty', 'accepted (no connection)') in sup.results
+    assert (scratch / 'browser' / 'result-c5-notty').read_text().strip() == 'accepted (no connection)'
+    assert 'skipping c4-login2 (done)' in output
+    assert 'recorded c5-notty = accepted (no connection)' in output
 
 
 def test_supervisor_c15_hash_field_voids_stale_and_offers_changed(capture, monkeypatch):

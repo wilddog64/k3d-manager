@@ -25,6 +25,18 @@ NAME = re.compile(r'^(\d{4})-([a-z0-9-]+)$')
 KEY = re.compile(r'^(?:ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(?:256|384|521)) [A-Za-z0-9+/]+={0,2}$')
 
 
+class RequestRefused(Exception):
+    """A request rejected before changing daemon state."""
+
+    REASONS = frozenset(('daemon already running', 'c13 daemon not running', 'unknown profile'))
+
+    def __init__(self, reason):
+        if reason not in self.REASONS:
+            raise ValueError('invalid refusal reason')
+        self.reason = reason
+        super().__init__(reason)
+
+
 def _run_command(argv, **kwargs):
     return subprocess.run(argv, capture_output=True, text=True, **kwargs)
 
@@ -245,7 +257,7 @@ class RootDriver:
     def _c13_switch(self, profile):
         before = self.pid()
         if before is None or not self.profile or not self.profile.startswith('c13-'):
-            raise ValueError('c13 daemon not running')
+            raise RequestRefused('c13 daemon not running')
         number = profile[-1]
         (self.root / 'c13_ca.pub').write_bytes((self.root / 'c13' / ('ca%s.pub' % number)).read_bytes())
         after = self.pid()
@@ -256,17 +268,17 @@ class RootDriver:
 
     def up(self, profile):
         if profile not in PROFILES:
-            raise ValueError('unknown profile')
+            raise RequestRefused('unknown profile')
         if profile.startswith('c13-'):
             if self.pid() is not None:
                 self._c13_switch(profile)
                 return
             if profile == 'c13-ca2' or self.profile is not None:
-                raise ValueError('c13 daemon not running')
+                raise RequestRefused('c13 daemon not running')
             self._c13_init()
             (self.root / 'c13_ca.pub').write_bytes((self.root / 'c13' / 'ca1.pub').read_bytes())
         elif self.pid() is not None:
-            raise ValueError('daemon already running')
+            raise RequestRefused('daemon already running')
         self._generate_key()
         if profile == 'c7':
             (self.root / 'denied').mkdir(mode=0o700, exist_ok=True)
@@ -338,7 +350,12 @@ class RootDriver:
                 continue
             self.sequence = seq
             self._save_sequence()
-            self.act(verb)
+            try:
+                self.act(verb)
+            except RequestRefused as exc:
+                event = '%s refused %s' % (verb, exc.reason)
+                self._log(event)
+                print(event, file=sys.stderr)
         return ignored
 
     def run(self):
