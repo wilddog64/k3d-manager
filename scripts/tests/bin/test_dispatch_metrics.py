@@ -38,6 +38,11 @@ def _isolate_state_dirs(monkeypatch, tmp_path):
     monkeypatch.setenv("K3DM_WORKTREE_ROOT", str(tmp_path / "worktrees"))
     monkeypatch.setenv("K3DM_AGENT_LEDGER_DIR", str(tmp_path / "agent-sessions"))
     monkeypatch.setenv("K3DM_AGY_BRAIN_DIR", str(tmp_path / "agy-brain"))
+    guard_home = tmp_path / "guard-home"
+    guard_home.mkdir()
+    monkeypatch.setenv("HOME", str(guard_home))
+    monkeypatch.setenv("STATUSLINE_CACHE_DIR", str(guard_home / "claude"))
+    monkeypatch.setenv("CODEX_HOME", str(guard_home / ".codex"))
 
 
 def load_dashboard(path, key):
@@ -2461,7 +2466,9 @@ def test_agy_ledger_fallback_preserves_existing_metrics(monkeypatch, tmp_path):
                                   "duration_s": 9, "usage": {"input_tokens": 11}}) + "\n")
     output = dispatch_metrics.render([], 0, now, repo_root=repo)
     assert 'k3dm_agy_source_present{host="' in output and 'source="ledger"} 1' in output
+    assert 'k3dm_quota_source_present{agent="agy"} 0' in output
     assert 'k3dm_agy_sessions{window="1d",mode="print",repo="repo-a"} 1' in output
+    assert 'k3dm_agy_tokens{window="1d",mode="print",kind="input_tokens"} 11' in output
     assert 'k3dm_agy_active_seconds{window="1d",mode="print"} 9' in output
     assert 'k3dm_agy_tokens{window="1d",mode="print",kind="input_tokens"} 11' in output
 
@@ -5184,3 +5191,137 @@ def test_bug_2026_11_20_E1_case_g_codex_then_newer_no_limit_id_with_null_limits(
     assert 'k3dm_codex_quota_used_ratio{limit="secondary",window_minutes="10080"} 1.0' in output
     expected_stamp = dispatch_metrics._timestamp(codex_ts)
     assert f"k3dm_codex_quota_sample_timestamp_seconds {expected_stamp}" in output
+
+
+def test_quota_source_home_defaults_are_isolated(tmp_path, monkeypatch):
+    guard_home = tmp_path / "guard-home"
+    assert Path.home() == guard_home
+    assert Path(os.environ["STATUSLINE_CACHE_DIR"]).is_relative_to(guard_home)
+    assert Path(os.environ["CODEX_HOME"]).is_relative_to(guard_home)
+    captured = {}
+    original_render = dispatch_metrics.render
+    def capture_render(*args, **kwargs):
+        captured["cache"] = kwargs.get("claude_usage_cache")
+        return original_render(*args, **kwargs)
+    monkeypatch.setattr(dispatch_metrics, "render", capture_render)
+    assert dispatch_metrics.main(["--dry-run", "--prices", str(tmp_path / "prices.json")]) == 0
+    assert Path(captured["cache"]).is_relative_to(guard_home)
+
+
+def test_quota_source_presence_and_missing_values(tmp_path, monkeypatch):
+    # Shape captured m4-air 2026-11-29, codex-cli 0.172.0; values are synthetic.
+    scratch_home = tmp_path / "home"
+    empty_codex = tmp_path / "empty-codex"
+    ledger_dir = tmp_path / "ledger"
+    monkeypatch.setenv("HOME", str(scratch_home))
+    monkeypatch.setenv("K3DM_AGENT_LEDGER_DIR", str(ledger_dir))
+    assert Path.home() == scratch_home
+    assert Path(os.environ["K3DM_AGENT_LEDGER_DIR"]) == ledger_dir
+    assert empty_codex.parent == tmp_path
+    cache = tmp_path / "statusline-usage-cache.json"
+    cache.write_text(json.dumps({"five_hour": {"utilization": 42.0}}))
+    os.utime(cache, (time.time() - 60, time.time() - 60))
+    now = time.time()
+    fresh = dispatch_metrics.render([], 0, now=now, codex_home=empty_codex, claude_usage_cache=cache)
+    assert 'k3dm_quota_source_present{agent="claude"} 1' in fresh
+    assert 'k3dm_quota_source_present{agent="codex"} 0' in fresh
+    assert 'k3dm_quota_source_present{agent="agy"} 0' in fresh
+    assert "k3dm_quota_sample_age_seconds" not in fresh
+
+    stale = tmp_path / "stale.json"
+    stale.write_text(cache.read_text())
+    old_mtime = now - 3 * 3600
+    os.utime(stale, (old_mtime, old_mtime))
+    rendered = dispatch_metrics.render([], 0, now=now, codex_home=empty_codex, claude_usage_cache=stale)
+    assert 'k3dm_quota_source_present{agent="claude"} 1' in rendered
+    assert f"k3dm_claude_quota_sample_timestamp_seconds {old_mtime}" in rendered
+    assert 'k3dm_claude_quota_used_ratio{limit="five_hour",window_minutes="300"} 0.42' in rendered
+
+    for value in (None, "42", [], {"five_hour": {"utilization": None}}, {"five_hour": {"utilization": "42"}}):
+        bad = tmp_path / "bad.json"
+        bad.write_text(json.dumps(value))
+        output = dispatch_metrics.render([], 0, now=now, codex_home=empty_codex, claude_usage_cache=bad)
+        assert 'k3dm_quota_source_present{agent="claude"} 0' in output
+
+    invalid = tmp_path / "invalid.json"
+    invalid.write_text("not json")
+    missing = tmp_path / "missing.json"
+    for bad in (invalid, missing):
+        output = dispatch_metrics.render([], 0, now=now, codex_home=empty_codex, claude_usage_cache=bad)
+        assert 'k3dm_quota_source_present{agent="claude"} 0' in output
+
+    unreadable = tmp_path / "unreadable.json"
+    unreadable.write_text('{"five_hour":{"utilization":42}}')
+    read_text = Path.read_text
+    def deny_cache_read(path, *args, **kwargs):
+        if path == unreadable:
+            raise PermissionError("synthetic unreadable cache")
+        return read_text(path, *args, **kwargs)
+    monkeypatch.setattr(Path, "read_text", deny_cache_read)
+    output = dispatch_metrics.render([], 0, now=now, codex_home=empty_codex, claude_usage_cache=unreadable)
+    assert unreadable.parent == tmp_path
+    assert 'k3dm_quota_source_present{agent="claude"} 0' in output
+    assert dispatch_metrics.main(["--dry-run", "--claude-usage-cache", str(unreadable),
+                                  "--codex-home", str(tmp_path / "empty-codex"),
+                                  "--prices", str(tmp_path / "prices.json")]) == 0
+
+
+def test_quota_source_codex_primary_and_secondary_only(tmp_path):
+    # Shape captured m4-air 2026-11-29, codex-cli 0.172.0; values are synthetic.
+    lines = []
+    primary = ("2026-11-29T00:00:00Z", {"primary": {"used_percent": 18.5}})
+    dispatch_metrics._quota_source_metrics(lines, None, primary)
+    assert 'k3dm_quota_source_present{agent="codex"} 1' in lines
+    lines = []
+    secondary = ("2026-11-29T00:00:00Z", {"primary": None, "secondary": {"used_percent": 90}})
+    dispatch_metrics._quota_source_metrics(lines, None, secondary)
+    assert 'k3dm_quota_source_present{agent="codex"} 0' in lines
+    lines = []
+    dispatch_metrics._quota_source_metrics(lines, None, None)
+    assert 'k3dm_quota_source_present{agent="codex"} 0' in lines
+
+
+def test_quota_source_codex_rollout_and_30_day_cutoff(tmp_path):
+    from datetime import datetime, timezone
+
+    now = time.time()
+    home = tmp_path / "codex-home"
+    day = datetime.fromtimestamp(now, timezone.utc).strftime("%Y/%m/%d")
+    session_file = home / "sessions" / day / "rollout-quota-source.jsonl"
+    session_file.parent.mkdir(parents=True)
+    meta = {"type": "session_meta", "payload": {"id": "quota-source", "timestamp": datetime.fromtimestamp(now - 30, timezone.utc).isoformat(), "cwd": "/repo/shop", "originator": "codex_exec"}}
+    limits = {"limit_id": "codex", "primary": {"used_percent": 18.5, "window_minutes": 300, "resets_at": now + 300}, "secondary": None}
+    event_row = {"type": "event_msg", "timestamp": datetime.fromtimestamp(now - 20, timezone.utc).isoformat(), "payload": {"type": "token_count", "rate_limits": limits}}
+    session_file.write_text(json.dumps(meta) + "\n" + json.dumps(event_row) + "\n")
+    assert session_file.is_file() and session_file.is_relative_to(home)
+    output = dispatch_metrics.render([], 0, now=now, prices={}, codex_home=home)
+    assert 'k3dm_quota_source_present{agent="codex"} 1' in output
+    assert "k3dm_codex_quota_sample_timestamp_seconds" in output
+
+    limits["primary"] = None
+    limits["secondary"] = {"used_percent": 95, "window_minutes": 10080, "resets_at": now + 10080}
+    event_row["payload"]["rate_limits"] = limits
+    session_file.write_text(json.dumps(meta) + "\n" + json.dumps(event_row) + "\n")
+    secondary_only = dispatch_metrics.render([], 0, now=now, prices={}, codex_home=home)
+    assert 'k3dm_quota_source_present{agent="codex"} 0' in secondary_only
+    assert "k3dm_codex_quota_sample_timestamp_seconds" in secondary_only
+
+    old = now - 31 * 86400
+    os.utime(session_file, (old, old))
+    expired = dispatch_metrics.render([], 0, now=now, prices={}, codex_home=home)
+    assert 'k3dm_quota_source_present{agent="codex"} 0' in expired
+
+
+def test_quota_source_collector_does_not_spawn_processes(tmp_path, monkeypatch):
+    cache = tmp_path / "cache.json"
+    cache.write_text('{"five_hour":{"utilization":1}}')
+    def forbidden(*args, **kwargs):
+        raise AssertionError("quota source collector spawned a subprocess")
+    monkeypatch.setattr(subprocess, "run", forbidden)
+    monkeypatch.setattr(subprocess, "Popen", forbidden)
+    monkeypatch.setattr(subprocess, "call", forbidden)
+    monkeypatch.setattr(subprocess, "check_call", forbidden)
+    monkeypatch.setattr(subprocess, "check_output", forbidden)
+    lines = []
+    dispatch_metrics._quota_source_metrics(lines, cache, None)
+    assert 'k3dm_quota_source_present{agent="claude"} 1' in lines

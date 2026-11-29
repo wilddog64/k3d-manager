@@ -2242,6 +2242,30 @@ def _claude_quota(lines, cache_path):
                 lines.append(f"k3dm_claude_quota_resets_at_seconds{{{label}}} {resets_at}")
 
 
+def _quota_source_metrics(lines, claude_usage_cache, newest_quota):
+    claude_present = 0
+    if claude_usage_cache:
+        try:
+            data = json.loads(Path(claude_usage_cache).read_text(encoding="utf-8"))
+            five_hour = data.get("five_hour") if isinstance(data, dict) else None
+            utilization = five_hour.get("utilization") if isinstance(five_hour, dict) else None
+            if isinstance(utilization, (int, float)) and not isinstance(utilization, bool):
+                claude_present = 1
+        except (OSError, ValueError, TypeError):
+            pass
+
+    codex_present = 0
+    if newest_quota and isinstance(newest_quota, (tuple, list)) and len(newest_quota) > 1:
+        limits = newest_quota[1]
+        primary = limits.get("primary") if isinstance(limits, dict) else None
+        used = primary.get("used_percent") if isinstance(primary, dict) else None
+        if isinstance(used, (int, float)) and not isinstance(used, bool):
+            codex_present = 1
+
+    for agent, present in (("claude", claude_present), ("codex", codex_present), ("agy", 0)):
+        lines.append(f'k3dm_quota_source_present{{agent="{agent}"}} {present}')
+
+
 def _quota_efficiency(lines, events, quota, now):
     observation_file = _root() / "codex-quota-observations.jsonl"
     observations = []
@@ -3168,6 +3192,7 @@ def render(events, bad_lines, now=None, prices=None, subscriptions=None, checked
                                    "rates": claude_prices or {}}
                 _render_claude_context(lines, now, release_context, repo_root,
                                        metric_windows={release: 10**12}, legacy=False)
+    newest_quota = None
     if coverage is not None:
         _activity_metrics(lines, events, coverage, now, prices)
         newest_quota = max((r.get("quota") for r in coverage if r.get("quota") and _timestamp(r["quota"][0])), key=lambda q: _timestamp(q[0]), default=None)
@@ -3175,6 +3200,7 @@ def render(events, bad_lines, now=None, prices=None, subscriptions=None, checked
     else:
         _quota_efficiency(lines, events, None, now)
     _claude_quota(lines, claude_usage_cache)
+    _quota_source_metrics(lines, claude_usage_cache, newest_quota)
     _agy_metrics(lines, os.environ.get("K3DM_AGENT_LEDGER_DIR", str(Path.home() / ".local/share/k3d-manager/agent-sessions")) + "/agy.jsonl", now, events=events, agy_repo_cache=agy_repo_cache)
     _render_dispatch_gates(lines, events)
     lines.append(f"k3dm_dispatch_ledger_timestamp_seconds {now}")
