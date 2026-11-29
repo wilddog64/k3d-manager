@@ -647,6 +647,10 @@ iPad SSH and tailscale (plans 6 and 7 below). Remote-promote 3a/3b went to the o
 
 ### Candidate milestone — v1.46.1 (patch)
 
+**Folded into v1.47.1 (groom 2026-11-29, operator: "Retarget to v1.47.1"):** v1.46.1 was never cut. Its 18 bugs now read
+`**Triage:** patch → v1.47.1` and `**Branch:** k3d-manager-v1.47.1`; v1.47.1 is cut from `main` after v1.47.0 merges, with the
+batches below unchanged.
+
 **Bug-fix release from the 2026-11-25 triage** (operator, 2026-11-25: "go with patch release v1.46.1"). Branch
 `k3d-manager-v1.46.1`, cut from `main` after v1.46.0 merges. Bug fixes only; batched by file, one dispatch per batch
 (Luna implements, Flash takes docs-only parts). Argon classified each doc blind; Claude verified.
@@ -765,9 +769,14 @@ go in:
 - **Coordinator activity analysis.** Use at least one week of the trial's per-activity data to test
   the 2026-10-24 impression that a Claude bug sweep uses the weekly quota slowly. Fill any
   instrumentation gaps the first week shows. Write the spec after Claude's coordinator week.
-- **Codex as coordinator.** The rules and session setup for an interactive Codex coordinator period:
-  how it starts, which instruction file it follows, and how it hands live checks to the operator.
-  Write the spec before Codex's period starts.
+- ~~**Codex as coordinator.**~~ Swapped out at the 2026-11-29 groom (operator: "Accept, swap into v1.48.0"): no spec
+  and it depends on trial data that does not exist yet; now ordered backlog item 19.
+
+Plan 4 (swapped in at the 2026-11-29 groom, operator "Accept, swap into v1.48.0"; Fable rank 1): **operator "waiting on
+you" queue**, with the 2026-11-17 "needs you" idea merged in. One read-only list of everything waiting on the operator
+(pending intents, `**Waiting on:** live check` / `operator decision`, PRs awaiting merge, exited-not-landed dispatches,
+a red CI head), shown in tmux and as a push notification; first slice is the CI-red hook. Additive and opt-in only: it
+never edits the operator's tmux configuration. Spec to write (`docs/plans/v1.48.0-operator-waiting-queue.md`).
 
 Plan 5 (`tailscale-break-glass-access`) moved to v1.46.0 as plan 7 (operator, 2026-11-22); [`v1.46.0-tailscale-break-glass-access`](plans/v1.46.0-tailscale-break-glass-access.md).
 
@@ -1672,7 +1681,7 @@ when a release has room; a new idea may be groomed in ahead of them, displacing 
 
 1. [`remote-promote-3a-cloud-request-card`](plans/remote-promote-3a-cloud-request-card.md) (DRAFT, not reviewed; grooming 2026-11-22, operator: drafts at the top of the backlog, no swap into v1.46.0): a cloud session asks for a promote through a request card. Q1 (where the early policy check lives) blocks dispatch.
 2. [`remote-promote-3b-relay-totp-signed-approval`](plans/remote-promote-3b-relay-totp-signed-approval.md) (DRAFT, not reviewed; grooming 2026-11-22, operator): the relay accepts a TOTP-signed approval. 11 open questions (key hex-decode, id regex keeps `d`, skew window).
-3. [`v1.45.0-web-console-b-captures`](plans/v1.45.0-web-console-b-captures.md) part B, carried out of v1.45.0 (operator, 2026-11-22; grooming 2026-11-22, operator): captures C1–C10 (agent-only C2, C6, C8, C10 done), then its spec; part C E10–E11 stay live-owed until B exists.
+3. ~~[`v1.45.0-web-console-b-captures`](plans/v1.45.0-web-console-b-captures.md) part B~~ — now v1.47.0 plan 5 (groom 2026-11-29); carried out of v1.45.0 (operator, 2026-11-22; grooming 2026-11-22, operator): captures C1–C10 (agent-only C2, C6, C8, C10 done), then its spec; part C E10–E11 stay live-owed until B exists.
 4. [`v1.45.0-make-up-app-none`](plans/v1.45.0-make-up-app-none.md), carried out of v1.45.0 (grooming 2026-11-22, operator).
 5. [`v1.45.0-multi-project-records`](plans/v1.45.0-multi-project-records.md) parts M3 and M4, carried out of v1.45.0 (M1, M2 landed; grooming 2026-11-22, operator).
 6. [`v1.45.0-dispatch-stall-recovery`](plans/v1.45.0-dispatch-stall-recovery.md) parts 1, 3 and 5, carried out of v1.45.0 (grooming 2026-11-22, operator).
@@ -1692,6 +1701,7 @@ when a release has room; a new idea may be groomed in ahead of them, displacing 
    4. [`gcp-lifecycle-and-dead-code`](plans/gcp-lifecycle-and-dead-code.md): status, refresh, restart and teardown handle GCP, and the dead GCP code is deleted.
 17. [`bounded-index-metrics-diagnostics`](plans/bounded-index-metrics-diagnostics.md), was v1.46.0 (moved out 2026-11-22 grooming, operator; v1.46.0 over cap): one read-only bridge action explaining a gap in the vector-store index-age panel. Re-rank at the 2026-11-29 grooming.
 18. [`bug-lifecycle-metrics`](plans/bug-lifecycle-metrics.md), was v1.46.0 (moved out 2026-11-22 grooming, operator; v1.46.0 over cap): bug age, reopen rate and fix verification (`**Filed:**`, `**Recurred:**`, `**Verified by:**`, `make bug-close`). `incident-severity-records` (v1.58.0) depends on it. Re-rank at the 2026-11-29 grooming.
+19. **Codex as coordinator** (spec not written), swapped out of v1.48.0 plan 4 at the 2026-11-29 groom (operator): rules and session setup for an interactive Codex coordinator period; groom it in after the coordinator rotation trial (v1.48.0 plan 5) has produced a week of data.
 
 
 These are the vision items still unshipped. No version numbers committed — a theme becomes a
