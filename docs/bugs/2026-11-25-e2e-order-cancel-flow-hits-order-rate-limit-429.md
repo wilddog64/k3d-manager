@@ -8,7 +8,7 @@
 **Introduced by:** unknown
 **Should have been caught by:** unknown
 **Introducing change reviewed:** unknown
-**Waiting on:** investigation — since 2026-11-28 (read m5 `~/.k3dm/e2e/*.json` after the dr-drill; then fix spec)
+**Waiting on:** investigation — since 2026-11-28 (m5 result read 2026-11-29; next: fix spec)
 **Prior art:** `make find-similar-docs` not run (vector store unavailable); grep for `RATE_LIMIT_EXCEEDED`/429 in `docs/bugs` and `docs/issues` found no e2e or order-service match
 **Filed:** 2026-11-25
 **Detected by:** Claude, reading the final result of e2e job `853b827f` (the approved request in v1.46.0 plan 1 E-P1-live)
@@ -83,3 +83,18 @@ the 2026-11-29 groom's shopping-cart retirement question could change how much t
 - Is this deterministic (the suite exceeds the order service's per-client limit at this point) or a flake? Check the
   previous runs' summaries in `~/.k3dm/e2e/` for the same test.
 - Should the e2e tier raise the limit for the test client, or should the flow test back off on 429?
+
+## Recurrence / evidence 2026-11-29 (Claude, read-only on m5-air `~/.k3dm/e2e`)
+
+- Operator received `E2EVerificationFailing` (cluster hub, product-catalog, api+flows, runner `local-m4`) on 2026-11-29.
+- Source is the m5 hub's own run `1795657602-1952` (2026-11-26T01:54Z, `make-e2e-20261126T014642Z.log`): result fail,
+  85 passed, 1 failed — `flows/order-management.spec.ts` "should not cancel completed order", `HTTP 429 ... RATE_LIMIT_EXCEEDED`
+  from `order.shopping-cart-apps.svc:8080`. Same test and error as the original capture. No m5 run since.
+- The run is labelled `runner=local-m4` although it ran on the m5: `scripts/plugins/e2e.sh:977,995,1120,1184` default
+  `E2E_RUNNER` to `local-m4`. Because `E2EVerificationFailing` groups by `runner`
+  (`scripts/etc/argocd/platform-ops/prometheusrule.yaml:175`), that series stays at 0 until someone reruns e2e on the m5,
+  while the scheduled m2 runs (`publish-audit.log`: 11-10 … 11-28, all pass) are green. Same class as the fixed
+  `2026-10-11-e2e-stale-alert-fires-for-an-idle-runner` (Stale alert), not yet applied to Failing. Not caused by the
+  2026-11-29 GHCR change (`cfdaf4dc` landed after this run and is not on the hub).
+- Clears when: a green e2e run under the same labels on the m5, or the alert/runner-label fix. Triage candidate for the
+  alert part: a separate P3 (runner label default + Failing grouped by runner).
