@@ -32,5 +32,6 @@
 - Tokens: classic PAT `k3dm-app-cve-scan` expires 2027-02-20; fine-grained git-writer PAT (k3d-manager only) expires 2027-02-23.
 
 ## Log
+- 2026-11-29 10:35: session handoff written; prior sections archived to `memory-bank/archive/activeContext-2026-11-29.md`. e2e 429 specs rev 3 `d8f57cb1`.
 - 2026-11-29: e2e 429 Neon/Carbon reviews started; stale plan1 review rows abandoned.
 - 2026-11-28: memory-bank compressed (operator ask); full prior file archived to `memory-bank/archive/progress-2026-11-28.md`.

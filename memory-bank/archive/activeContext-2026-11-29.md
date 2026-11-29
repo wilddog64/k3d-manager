@@ -70,3 +70,33 @@ Prior sections verbatim: `memory-bank/archive/activeContext-2026-11-29.md` (olde
 - Never ask for or accept secrets in chat.
 - Known agent failure modes: report suites they did not run; tests that cannot fail; thin must_not tests until resumed with an exact list; workers bend production code to pass a wrong test; tests pass on leftover machine state; OOB workers cannot read the parent spec (inline the contract); test imports that only work from one cwd.
 
+
+
+<!-- archived 2026-11-29 10:32 PST -->
+## Handoff — 2026-11-29 21:05 PST — agy signed in; e2e 429 reviews next — START HERE
+
+Prior sections verbatim: `memory-bank/archive/activeContext-2026-11-29.md` (two handoffs appended today; older: `-2026-11-28.md`, `-2026-11-27.md`).
+
+- **Operator:** home this evening; `agy` re-signed in 20:50 (Neon, Carbon, Flash listed). agy logins made over SSH expire within hours (Keychain locked in the SSH security session): dispatch agy work soon, or the operator starts Claude in a tmux created from the M4 GUI Terminal (prefix moved to C-a to free Ctrl+B for Claude). Operator often presses Ctrl+B to background a command: wait for its notification before dependent steps. Only the operator: intents, live checks, promote, merges, scope/instruction-file land exceptions.
+
+0. **First: agy expiry reminder (operator 2026-11-29: "remind agy session expire 30 min ahead of time and make every ready before I exit session").** agy logs `keyringAuth: loaded token, expiry=<time>` in `~/.gemini/antigravity-cli/log/cli-*.log` (no secret in the line; the 10:02 login showed a ~1 h token that did not refresh over SSH). The 20:50 sign-in wrote no log line, so capture what a fresh sign-in logs first. Build: a check script (newest expiry line, else probe `agy models` and record last good sign-in time) + a Claude Code hook (SessionStart and UserPromptSubmit, via the update-config skill; claude-settings branch + PR) warning at <30 min; on the warning Claude settles, commits, pushes, writes the handoff and tells the operator to re-sign. Ask whether to add a macOS/Slack notification for idle periods. Start Neon/Carbon reviews right after (agy may expire).
+1. **e2e 429 fix (P2 carried, alert `E2EVerificationFailing` hub/local-m4 firing since m5 run 1795657602-1952 of 11-26).** Specs rev 2 (Fable NEEDS FIXES applied): A `docs/plans/v1.47.0-e2e-429-a-order-rate-limit-e2e-only.md` (k3d-manager), B `docs/plans/v1.47.0-e2e-429-b-cancel-tests-assert-business-error.md` (repo shopping-cart-e2e-tests, branch `fix/cancel-tests-assert-invalid-state`; merge only after A is promoted; live check pins `E2E_IMAGE_TAG`). Operator asked: Fable + Neon + Carbon review, then dispatch to Flash. Next (Claude): start Neon `gemini-4-neon-high` and Carbon `gemini-4-carbon-high` reviews on brief `docs/plans/review-e2e-429-fix-specs.md` (`start --parent <slug> --role review`, agent agy); apply findings; show intents; on approval dispatch A and B to Flash `gemini-3.8-flash-medium` (B with `--repo ~/src/gitrepo/personal/shopping-carts/shopping-cart-e2e-tests --branch fix/cancel-tests-assert-invalid-state`). To clear the alert sooner: operator `make e2e` on the m5 (likely green; m2 runs 11-10..11-28 all pass).
+2. **/release-groom today (operator):** promote web console part B (`docs/plans/v1.45.0-web-console-b-captures.md`; 6 done / 5 partial / 6 not started, all remaining need the Cloudflare Access dashboard) into v1.47.0 by displacing a not-started plan (plans 2-5). Capture three P3s: sibling e2e rate limits (payment/catalog/basket), cross-service empty-cart test passes on any outcome, runner label default `local-m4` + `E2EVerificationFailing` grouped by runner. Plus the archived 11-29 agenda (ideas rows: obsolete-code sweep, skill hygiene, rule-usage audit; bash-3.2 cluster-up P3; HoverFocus items).
+3. **v1.47.0 plan 1 (cloud-bridge e2e sandbox).** Children 0/0b/0c/a LANDED; GHCR PAT argv fix LANDED `cfdaf4dc` (bug VERIFIED, waiting on live check: next e2e run creates ghcr-pull-secret). Next: child b (serialised with plan 2 child A), c, d (Flash) — specs intents approved.
+4. **Landed today, no action:** rule-audit docs `9ccf5ef1` (compaction ~368K observed; quarterly pin trigger). Lint fix `1e6d7428`+`496a72cc` waiting on release-branch CI (run on `ecb80311` in progress) → then VERIFIED.
+5. **HoverFocus.** m4 iTerm2 `AggressiveFocusFollowsMouse` set 0 (matches m2): raise fixed (operator live). Typing-delay retest on m4 owed (`docs/bugs/2026-11-27-hoverfocus-typing-delayed-after-moving-from-safari-to-iterm.md`). Next: F3-EL1 proposal, v0.0.3 release PR, v0.0.4 spec (onboarding + Restart + UC suspend-until-click + iTerm known-conflicts note).
+
+- **Dispatches:** 0 open build tasks (WIP 0/3). Exited review rows `v1470-plan1-review-neon`, `v1470-plan1-review-carbon` still listed by `open`: close them.
+- **Owed:** claude-settings PR adding the quarterly pin step to `~/.claude/skills/release-groom/SKILL.md`; verify-dispatch skill rules (mutants in scratch copy only; bash-3.2 `declare -A` failure is environmental — confirm on an existing test); lib-foundation README/contrib `/handoff` path → `~/.claude/skills/handoff/SKILL.md`; Claude API $100 credit before 2026-12-08 UTC.
+- **Carried small items:** revoke zshenv GitHub token; locked-Keychain WARNs in hub-deploy; m2 `~/.ssh/config` is a copy (ask first); clipboard bridge port 7366; `/create-pr` step 7 enforce_admins note; tax-returns OOB `plan/local-llm-tax-app` (shadow-preparer, mid-Feb goal).
+
+**Standing facts:**
+- Handoff guard: `.claude/hooks/handoff-on-clear.sh` reports STALE if commits land after this header; bump the time on edit.
+- Source of truth for open work: `docs/bugs/` Waiting-on lines, `bin/k3dm-codex-dispatch open`, plan Status lines.
+- Skills live in `~/.claude/skills/<name>/SKILL.md` (claude-settings PR #2 merged `e4baa9f`); `verify-dispatch` and `build-skill` are new.
+- CI green = every check-run on the exact SHA; each push restarts CI; push once per batch; no pushes while a promote is pending.
+- Land: commit worker changes in the worktree first; never commit to the branch while a land runs; out-of-scope and instruction-file flags need the operator's words. Run bats under bash 5 and 3.2; mutate only in a scratch worktree.
+- Hub is m5 (`m5-air.local`); m2 `m2-air.local`; hub e2e reports in m5 `~/.k3dm/e2e`. Hub Prometheus needs auth: do not hunt credentials.
+- Never ask for or accept secrets in chat.
+- Known agent failure modes: report gates they did not run (Luna's `_agent_audit` pass was false today); tests that cannot fail; workers bend production code to pass a wrong test; OOB workers cannot read the parent spec (inline the contract).
+
