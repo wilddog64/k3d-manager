@@ -687,7 +687,7 @@ this depends on its submitter authentication): **agents in Slack threads, first 
 `@codex dispatch <spec>` and `@gemini review <task>` from the operator's Slack identity run through
 the relay, the webhook allowlist and `make codex-dispatch`, and each agent replies in the thread when
 its step finishes. Design and limits: [agents working together in Slack
-threads](#candidate-theme--v2x-agents-working-together-in-slack-threads). Spec to be written.
+threads](#candidate-theme--v2x-agents-working-together-in-slack-threads). Spec: [`slack-agent-dispatch-first-slice`](plans/v1.47.0-slack-agent-dispatch-first-slice.md) (rev 1, 2026-11-28; blind review, then intents).
 
 Plan 3 (operator, 2026-10-24: "we should also track each agent's 5-hour session comsuption in agent
 dispatch dashboard in a proper rlease"): [`dispatch-agent-five-hour-window-usage`](plans/v1.47.0-dispatch-agent-five-hour-window-usage.md).
