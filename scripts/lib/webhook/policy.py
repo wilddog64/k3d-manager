@@ -31,7 +31,7 @@ _ROLE_LEVELS = {"reader": 1, "operator": 2, "admin": 3}
 _ROLE_DEFAULT = "admin"
 # Capability roles are deliberately unranked: each is allowed exactly the policy names in its set,
 # never a tier, so one cannot transitively grant every lower-ranked target.
-CLOUD_RUNNER_TARGETS = {"e2e-remote", "e2e"}
+CLOUD_RUNNER_TARGETS = {"e2e-remote", "e2e", "e2e-sandbox"}
 CLOUD_RUNNER_LIFECYCLE = {"cluster-up@aws", "cluster-down@aws"}
 _ROLE_CAPABILITIES: dict = {"cloud-runner": CLOUD_RUNNER_TARGETS | CLOUD_RUNNER_LIFECYCLE}
 
