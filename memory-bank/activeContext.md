@@ -52,3 +52,5 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 ## Log
 - 2026-11-28: memory-bank compressed (operator ask); previous file archived to `memory-bank/archive/activeContext-2026-11-28.md`.
 - 2026-11-28: Article published (dev.to + LinkedIn, tech-articles PRs #4-#7). Capture kit a1/a2/a3/b/c all landed; cliang@3ai-talk.org identity works; sitting 1 (`api` PASS 12:30, app SSH CA per-app) and sitting 2 c5..c15 done as above.
+
+- 2026-11-28 ~19:50 — v1.47.0 plan 2 spec rev 1 `docs/plans/v1.47.0-slack-agent-dispatch-first-slice.md` + brief `review-v1470-slack-agent-dispatch.md` pushed (`b516d22d`). Fable blind: NEEDS FIXES (4 blockers: SHA binding at card time, hub-drains `s` approvals, threaded card poster + live proof, Slack linkifies `.md` paths → capture event text). Neon review dispatch `v1470-plan2-review-neon` running. Operator approved intents 2026-11-28; changed intents (S-N1 split, S-E4 additions, new live-proof item) to be re-shown after fold. Ledger analysis given: no evidence WIP>3 helps; child specs 45% vs 34% first-try land.
