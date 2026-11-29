@@ -1,4 +1,5 @@
 #!/usr/bin/env bats
+bats_require_minimum_version 1.5.0
 
 setup() {
   _command_exist() { return 0; }
@@ -89,7 +90,7 @@ setup() {
   run _agy_prompt x
   [ "$(type -t agy)" = function ]; [ "$status" -ne 0 ]; [[ "$output" == *'All agy models exhausted'* ]]
   [ "$(awk '/^model / {print $2}' "$AGY_RECORD" | tr '\n' ' ' | sed 's/ $//')" = "gemini-4-argon-medium gemini-4-argon-low gemini-3.8-flash-medium" ]
-  ! grep -E '^model (gemini-4-neon-high|gemini-4-argon-high|claude-)' "$AGY_RECORD"
+  run ! grep -E '^model (gemini-4-neon-high|gemini-4-argon-high|claude-)' "$AGY_RECORD"
 }
 
 @test "flash models sort numerically for either input order and two digit majors" {
@@ -121,7 +122,7 @@ setup() {
   [ "$(type -t agy)" = function ]
   run _agy_prompt x
   [ "$(type -t agy)" = function ]; [ "$status" -ne 0 ]; [[ "$output" == *'no usable agy model'* ]]
-  ! grep -q '^model ' "$AGY_RECORD"
+  run ! grep -q '^model ' "$AGY_RECORD"
 }
 
 @test "agy models preamble without usable IDs fails" {
@@ -131,7 +132,7 @@ setup() {
   [ "$(type -t agy)" = function ]
   run _agy_prompt x
   [ "$(type -t agy)" = function ]; [ "$status" -ne 0 ]; [[ "$output" == *'no usable agy model'* ]]
-  ! grep -q '^model ' "$AGY_RECORD"
+  run ! grep -q '^model ' "$AGY_RECORD"
 }
 
 @test "agy models are loaded once per shell" {
