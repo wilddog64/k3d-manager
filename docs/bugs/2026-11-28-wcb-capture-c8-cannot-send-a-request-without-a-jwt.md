@@ -6,7 +6,9 @@
 **Introduced by:** `7d51ca09` (capture kit a1, c8 design)
 **Should have been caught by:** spec (external behaviour not proved before dispatch)
 **Introducing change reviewed:** yes (both)
-**Waiting on:** operator decision — since 2026-11-28
+**Waiting on:** dispatch — since 2026-11-29
+**Branch:** `k3d-manager-v1.47.0`
+**Triage:** enabling work → v1.47.0 plan 5 child (web console part B; no slot) — operator, grooming 2026-11-29
 **Prior art:** `make find-similar-docs` (n/a: vector store unavailable; exact-slug glob none) — none above threshold
 
 ## What happened (operator, sitting 2, 2026-11-28 16:35–16:58 PST)

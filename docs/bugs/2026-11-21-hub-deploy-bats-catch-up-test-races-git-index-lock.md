@@ -2,8 +2,8 @@
 
 **Status:** OPEN — captured 2026-11-21
 **Priority:** P3 — test-only; production is serialized by the repo-sync lock
-**Triage:** patch → v1.46.1 (operator, 2026-11-25: "go with patch release v1.46.1"); Argon blind classification, Claude verified
-**Branch:** `k3d-manager-v1.46.1` (not cut yet)
+**Triage:** patch → v1.47.1 (retargeted from v1.46.1, never cut — operator, grooming 2026-11-29) (operator, 2026-11-25: "go with patch release v1.46.1"); Argon blind classification, Claude verified
+**Branch:** `k3d-manager-v1.47.1`
 **Introduced by:** 3b541f3b (test 36 added with the checkout catch-up)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown

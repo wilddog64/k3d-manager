@@ -1,12 +1,12 @@
 # Bug: find-similar-docs results in Slack show document URLs as plain text, not links
 
-**Status:** OPEN — captured, not triaged
+**Status:** CLOSED — won't-fix at grooming 2026-11-29 (operator); a recurrence reopens it
 **Priority:** P3 (proposed; Argon classifies)
 **Classified:** P3 by gemini-4-argon-medium, 2026-11-29 — Cosmetic formatting issue where URLs in Slack code-block output are plain text instead of clickable links; URLs remain visible and copy-pasteable.
 **Introduced by:** pre-existing
 **Should have been caught by:** none
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-11-27
+**Triage:** close (won't-fix; doc kept, a recurrence reopens it) — operator, grooming 2026-11-29
 **Prior art:** exact-slug glob: none; `make find-similar-docs` not run
 **Filed:** 2026-11-27, Claude, from operator report ("hyperlink seems to be turn off" / "but ask-docs can show hyperlinks")
 **Component:** webhook make-job final notice (`escape_code_block` output tail) for `make find-similar-docs`;

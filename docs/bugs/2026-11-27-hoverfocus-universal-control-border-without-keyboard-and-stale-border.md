@@ -6,7 +6,8 @@
 **Introduced by:** pre-existing (cross-Mac use never designed for)
 **Should have been caught by:** none
 **Introducing change reviewed:** unknown
-**Waiting on:** investigation — since 2026-11-28 (Fable + Neon blind review; then intents for operator approval)
+**Waiting on:** dispatch — since 2026-11-29
+**Triage:** → hoverfocus v0.0.4 — operator, grooming 2026-11-29
 **Prior art:** exact-slug glob: none; `make find-similar-docs` not run
 **Filed:** 2026-11-27, Claude, from operator report (HoverFocus v0.0.3 branch `a4244b6`, installed on m4 and m2)
 **Component:** `hoverfocus` `Sources/HoverFocusPlatform/Controller.swift` (`handle` :141, `applyDecision` :322, indicator)

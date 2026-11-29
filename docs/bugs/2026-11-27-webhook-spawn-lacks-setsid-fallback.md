@@ -1,12 +1,12 @@
 # Bug: the webhook's own posix_spawn calls lack the setsid fallback the helper got
 
-**Status:** OPEN — capture
+**Status:** CLOSED — won't-fix at grooming 2026-11-29 (operator); a recurrence reopens it
 **Priority:** P3
 **Classified:** P3 by gemini-4-argon-medium, 2026-11-29 — Defensive portability hygiene; the hub's Python supports `POSIX_SPAWN_SETSID` so it does not fail today, only on builds lacking `setsid` support.
 **Introduced by:** pre-existing (fallback added only to `scripts/lib/webhook/proc.py` in `5625527b`)
 **Should have been caught by:** review
 **Introducing change reviewed:** yes (Argon)
-**Waiting on:** operator decision — since 2026-11-27
+**Triage:** close (won't-fix; doc kept, a recurrence reopens it) — operator, grooming 2026-11-29
 **Prior art:** `docs/bugs/2026-11-25-cloud-request-helper-dies-where-posix-spawn-setsid-unsupported.md` (exact topic) — read, same class, different caller
 **Filed:** 2026-11-27, Claude, from Argon review of PR #166 (finding A1)
 

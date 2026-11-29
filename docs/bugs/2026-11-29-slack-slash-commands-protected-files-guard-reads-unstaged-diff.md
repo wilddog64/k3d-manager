@@ -6,7 +6,9 @@
 **Introduced by:** unknown
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-11-29
+**Waiting on:** dispatch — since 2026-11-29
+**Branch:** `k3d-manager-v1.48.0`
+**Triage:** carry → v1.48.0 — operator, grooming 2026-11-29
 **Prior art:** exact-slug pass: none; `make find-similar-docs` not run (embeddings credential unavailable)
 
 ## What happened

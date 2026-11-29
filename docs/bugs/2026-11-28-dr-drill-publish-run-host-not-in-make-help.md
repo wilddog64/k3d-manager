@@ -6,11 +6,12 @@
 **Introduced by:** `82c1d9c8` (v1.43.14, `bin/dr-drill-publish` with the `m2jump` default)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision
+**Waiting on:** dispatch — since 2026-11-29
+**Triage:** carry → v1.48.0 — operator, grooming 2026-11-29
 **Prior art:** `docs/bugs/2026-11-04-dr-drill-publish-opaque-m2-ssh-auth-failure.md` (exact-slug glob; `make find-similar-docs` unavailable: vector store context `k3d-k3d-cluster` missing) — read, different root cause (stale key on the peer, not the wrong host)
 **Filed:** 2026-11-28
 **Detected by:** operator, running `make dr-drill-publish` on m2 right after `make dr-drill` passed there
-**Branch:** `k3d-manager-v1.47.0`
+**Branch:** `k3d-manager-v1.48.0`
 
 ## Evidence
 

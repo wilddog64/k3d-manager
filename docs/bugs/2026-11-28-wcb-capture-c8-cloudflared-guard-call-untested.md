@@ -6,7 +6,9 @@
 **Introduced by:** `7ddd5b52` (capture kit child a2)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** no
-**Waiting on:** operator decision
+**Waiting on:** dispatch — since 2026-11-29
+**Branch:** `k3d-manager-v1.47.0`
+**Triage:** enabling work → v1.47.0 plan 5 child (web console part B; no slot) — operator, grooming 2026-11-29
 **Prior art:** not run
 
 ## What

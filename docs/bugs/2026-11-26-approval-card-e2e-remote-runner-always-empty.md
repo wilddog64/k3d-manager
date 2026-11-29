@@ -5,7 +5,9 @@
 **Introduced by:** v1.46.0 plan 1 part A (`358f10b9`, `scripts/lib/webhook/cloud_approval.py`)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-11-26
+**Waiting on:** dispatch — since 2026-11-29
+**Branch:** `k3d-manager-v1.47.0`
+**Triage:** carry → v1.47.0 — operator, grooming 2026-11-29
 **Classified:** P2 by gemini-4-argon-medium, 2026-11-29 — Degrades approval UI by omitting the target runner name from the card, forcing blind approval decisions while the action itself still executes.
 **Prior art:** exact-slug glob: none; related captures on approval card wording (2026-11-25, "with none", "Run Run") are different strings; `make find-similar-docs` not run
 **Severity:** medium — a gated action's card hides its one variable argument; the deny/approve decision is made blind on that point

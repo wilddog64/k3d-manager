@@ -6,7 +6,9 @@
 **Introduced by:** `6b479708` (capture kit child c)
 **Should have been caught by:** live check (S-E4, the first sitting); the offline stubs encoded the assumed shapes
 **Introducing change reviewed:** yes (both)
-**Waiting on:** operator decision
+**Waiting on:** dispatch — since 2026-11-29
+**Branch:** `k3d-manager-v1.47.0`
+**Triage:** enabling work → v1.47.0 plan 5 child (web console part B; no slot) — operator, grooming 2026-11-29
 **Prior art:** not run
 
 ## What happened (operator, m4-air, 2026-11-28 ~12:07)

@@ -5,7 +5,9 @@
 **Introduced by:** `d48e465f` (2026-08-19, `bin/cleanup-stale-sandbox` reads `CONFIRM`) meeting `scripts/lib/webhook/proc.py:23` (child env defaults to the parent's)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-11-26
+**Waiting on:** dispatch — since 2026-11-29
+**Branch:** `k3d-manager-v1.47.0`
+**Triage:** carry → v1.47.0 — operator, grooming 2026-11-29
 **Classified:** P2 by gemini-4-argon-medium, 2026-11-29 — Preview unexpectedly executes destructive local cleanup when webhook starts with ambient CONFIRM=1; workaround is running via standard LaunchAgent or unsetting CONFIRM.
 **Prior art:** exact-slug glob: none; `docs/bugs/2026-09-25-deploy-app-cluster-confirm-bats-mutates-live-cluster.md` read — same class (ambient confirm reaching a live action), different command; `make find-similar-docs` not run
 **Severity:** medium if reached, low exposure: the webhook LaunchAgent template does not set `CONFIRM` (no match in `scripts/etc/launchd/com.k3d-manager.webhook.plist.tmpl`), so it takes a webhook started by hand or by a test harness with `CONFIRM=1` in its environment. The cleanup boots out three LaunchAgents, removes their plists and deletes a kube context (`bin/cleanup-stale-sandbox:35-57`); it does not touch AWS

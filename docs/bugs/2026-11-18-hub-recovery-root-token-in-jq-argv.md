@@ -2,8 +2,8 @@
 
 **Status:** OPEN — captured 2026-11-18 from Fable's blind diff review of PR #163 (v1.44.2), verified by Claude
 **Priority:** P3 — security rule violation (A02), local host only, short-lived process
-**Triage:** patch → v1.46.1 (operator, 2026-11-25: "go with patch release v1.46.1"); Argon blind classification, Claude verified
-**Branch:** `k3d-manager-v1.46.1` (not cut yet)
+**Triage:** patch → v1.47.1 (retargeted from v1.46.1, never cut — operator, grooming 2026-11-29) (operator, 2026-11-25: "go with patch release v1.46.1"); Argon blind classification, Claude verified
+**Branch:** `k3d-manager-v1.47.1`
 **Introduced by:** pre-existing (`scripts/plugins/hub_recovery.sh:75` on `main`)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
