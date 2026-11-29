@@ -41,7 +41,9 @@ KUST="${BATS_TEST_DIRNAME}/../../etc/argocd/image-updater/kustomization.yaml"
 }
 
 @test "image-updater pull-secret: secret created in ARGOCD_NAMESPACE" {
-  run grep -F -- 'create secret docker-registry ghcr-pull-secret' "${SRC}"
+  run grep -F -- 'namespace: %s' "${SRC}"
+  [ "${status}" -eq 0 ]
+  run grep -F -- 'kubectl apply -n "$ARGOCD_NAMESPACE" -f -' "${SRC}"
   [ "${status}" -eq 0 ]
 }
 

@@ -66,23 +66,13 @@ if declare -f _args_have_sensitive_flag >/dev/null 2>&1 && ! declare -f __k3dm_b
   eval "$(declare -f _args_have_sensitive_flag | sed '1s/_args_have_sensitive_flag/__k3dm_base_args_have_sensitive_flag/')"
 
   _args_have_sensitive_flag() {
+    __k3dm_base_args_have_sensitive_flag "$@" && return 0
     local arg
-    local expect_secret=0
-
     for arg in "$@"; do
-      if (( expect_secret )); then
-        return 0
-      fi
       case "$arg" in
-        --password|--token|--username)
-          expect_secret=1
-          ;;
-        --password=*|--token=*|--username=*|*VAULT_TOKEN=*)
-          return 0
-          ;;
+        *VAULT_TOKEN=*) return 0 ;;
       esac
     done
-
     return 1
   }
 fi
@@ -103,7 +93,7 @@ if declare -f _run_command_handle_failure >/dev/null 2>&1 && ! declare -f __k3dm
 
     if (( quiet == 0 )); then
       printf '%s command failed (%d): ' "$prog" "$rc" >&2
-      printf '%q ' "$@" >&2
+      printf '%s' "$cmd_str" >&2
       printf '\n' >&2
     fi
 

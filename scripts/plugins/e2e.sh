@@ -353,6 +353,8 @@ function _e2e_sandbox_wait_job() {
 
 function _e2e_sandbox_provision_secrets() {
   local _github_user="" _ghcr_pat="" stripe_secret_key=""
+  local restore_xtrace=0
+  case "$-" in *x*) restore_xtrace=1; set +x ;; esac
   shopping_cart_resolve_ghcr_pat
   stripe_secret_key="${E2E_STRIPE_SECRET_KEY:-}"
   if [[ -z "$stripe_secret_key" ]]; then
@@ -360,23 +362,33 @@ function _e2e_sandbox_provision_secrets() {
   fi
   if [[ -z "$stripe_secret_key" ]]; then
     _warn "[e2e] Keychain item k3dm-stripe-sk-test is missing"
+    if (( restore_xtrace )); then set -x; fi
     return 1
   fi
 
   _e2e_sandbox_kc create namespace "$E2E_NAMESPACE" \
     --dry-run=client -o yaml | _e2e_sandbox_kc apply -f -
-  _e2e_sandbox_kc create secret docker-registry ghcr-pull-secret \
-    --docker-server=ghcr.io \
-    --docker-username="${_github_user}" \
-    --docker-password="${_ghcr_pat}" \
-    -n "$E2E_NAMESPACE" \
-    --dry-run=client -o yaml | _e2e_sandbox_kc apply -f -
+  local ghcr_auth ghcr_dockerconfig ghcr_dockerconfig_b64
+  ghcr_auth="$(printf '%s:%s' "$_github_user" "$_ghcr_pat" | base64 | tr -d '\n')"
+  ghcr_dockerconfig="{\"auths\":{\"ghcr.io\":{\"auth\":\"${ghcr_auth}\"}}}"
+  ghcr_dockerconfig_b64="$(printf '%s' "$ghcr_dockerconfig" | base64 | tr -d '\n')"
+  _e2e_sandbox_kc apply -f - <<EOF
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ghcr-pull-secret
+  namespace: ${E2E_NAMESPACE}
+type: kubernetes.io/dockerconfigjson
+data:
+  .dockerconfigjson: ${ghcr_dockerconfig_b64}
+EOF
   _e2e_sandbox_kc -n "$E2E_NAMESPACE" patch serviceaccount default \
     -p '{"imagePullSecrets": [{"name": "ghcr-pull-secret"}]}'
   printf '%s' "$stripe_secret_key" | _e2e_sandbox_kc create secret generic stripe-e2e \
     --from-file=sk_test=/dev/stdin \
     -n "$E2E_NAMESPACE" \
     --dry-run=client -o yaml | _e2e_sandbox_kc apply -f -
+  if (( restore_xtrace )); then set -x; fi
 }
 
 function _e2e_sandbox_provision_keycloak_credentials() {
@@ -765,6 +777,8 @@ function _e2e_deploy_substrate() {
 function _e2e_provision_pull_secret() {
   local kubeconfig="${1:-}"
   local _github_user="" _ghcr_pat=""
+  local restore_xtrace=0
+  case "$-" in *x*) restore_xtrace=1; set +x ;; esac
   shopping_cart_resolve_ghcr_pat
 
   _e2e_kc "$kubeconfig" create namespace "$E2E_NAMESPACE" \
@@ -772,15 +786,24 @@ function _e2e_provision_pull_secret() {
 
   _e2e_provision_datastore_secret "$kubeconfig"
 
-  _e2e_kc "$kubeconfig" create secret docker-registry ghcr-pull-secret \
-    --docker-server=ghcr.io \
-    --docker-username="${_github_user}" \
-    --docker-password="${_ghcr_pat}" \
-    -n "$E2E_NAMESPACE" \
-    --dry-run=client -o yaml | _e2e_kc "$kubeconfig" apply -f -
+  local ghcr_auth ghcr_dockerconfig ghcr_dockerconfig_b64
+  ghcr_auth="$(printf '%s:%s' "$_github_user" "$_ghcr_pat" | base64 | tr -d '\n')"
+  ghcr_dockerconfig="{\"auths\":{\"ghcr.io\":{\"auth\":\"${ghcr_auth}\"}}}"
+  ghcr_dockerconfig_b64="$(printf '%s' "$ghcr_dockerconfig" | base64 | tr -d '\n')"
+  _e2e_kc "$kubeconfig" apply -f - <<EOF
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ghcr-pull-secret
+  namespace: ${E2E_NAMESPACE}
+type: kubernetes.io/dockerconfigjson
+data:
+  .dockerconfigjson: ${ghcr_dockerconfig_b64}
+EOF
 
   _e2e_kc "$kubeconfig" -n "$E2E_NAMESPACE" patch serviceaccount default \
     -p '{"imagePullSecrets": [{"name": "ghcr-pull-secret"}]}'
+  if (( restore_xtrace )); then set -x; fi
 }
 
 function _e2e_provision_datastore_secret() {

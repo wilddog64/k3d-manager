@@ -1130,6 +1130,8 @@ function _argocd_deploy_appproject() {
 function _argocd_ensure_ghcr_pull_secret() {
    local user="${GITHUB_USERNAME:-wilddog64}"
    local pat="" http netrc
+   local restore_xtrace=0
+   case "$-" in *x*) restore_xtrace=1; set +x ;; esac
 
    _ghcr_pat_valid() {
       [[ -z "$1" ]] && return 1
@@ -1168,20 +1170,22 @@ function _argocd_ensure_ghcr_pull_secret() {
 
    if [[ -z "$pat" ]]; then
       _warn "[argocd] No valid GHCR PAT (env/Vault/gh) — skipping ghcr-pull-secret; Image Updater auth will fail until it exists. Set GHCR_PAT or run: gh auth login"
+      (( restore_xtrace == 0 )) || set -x
       return 0
    fi
 
-   if kubectl create secret docker-registry ghcr-pull-secret \
-      --docker-server=ghcr.io \
-      --docker-username="$user" \
-      --docker-password="$pat" \
-      -n "$ARGOCD_NAMESPACE" \
-      --dry-run=client -o yaml \
-      | kubectl apply -n "$ARGOCD_NAMESPACE" -f - >/dev/null 2>&1; then
+   local ghcr_auth ghcr_dockerconfig ghcr_dockerconfig_b64
+   ghcr_auth="$(printf '%s:%s' "$user" "$pat" | base64 | tr -d '\n')"
+   ghcr_dockerconfig="{\"auths\":{\"ghcr.io\":{\"auth\":\"${ghcr_auth}\"}}}"
+   ghcr_dockerconfig_b64="$(printf '%s' "$ghcr_dockerconfig" | base64 | tr -d '\n')"
+   if printf 'apiVersion: v1\nkind: Secret\nmetadata:\n  name: ghcr-pull-secret\n  namespace: %s\ntype: kubernetes.io/dockerconfigjson\ndata:\n  .dockerconfigjson: %s\n' \
+      "$ARGOCD_NAMESPACE" "$ghcr_dockerconfig_b64" \
+      | _run_command -- kubectl apply -n "$ARGOCD_NAMESPACE" -f - >/dev/null 2>&1; then
       _info "[argocd] ghcr-pull-secret ensured in namespace $ARGOCD_NAMESPACE"
    else
       _warn "[argocd] failed to apply ghcr-pull-secret in $ARGOCD_NAMESPACE"
    fi
+   (( restore_xtrace == 0 )) || set -x
 }
 
 function _argocd_deploy_image_updater() {
