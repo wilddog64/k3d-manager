@@ -1,9 +1,9 @@
 # wcb-capture c8 — a request without an Access token (proof first, then spec)
 
-**Status:** design note rev 1, 2026-11-28 — parent `docs/bugs/2026-11-28-wcb-capture-c8-cannot-send-a-request-without-a-jwt.md`.
+**Status:** design note rev 2, 2026-11-28 — parent `docs/bugs/2026-11-28-wcb-capture-c8-cannot-send-a-request-without-a-jwt.md`.
 Not dispatchable: no Acceptance until the live proof below exists (rule: prove external behaviour before dispatch).
 **Intent approved:** n/a (no evidence items yet)
-**Review:** pending (Fable + Neon blind, design questions only)
+**Review:** rev 1 Fable + Neon blind (folded below)
 **Repo / branch:** k3d-manager, `k3d-manager-v1.47.0`
 
 ## Problem
@@ -38,3 +38,26 @@ from outside; if so, C8's answer is "edge-enforced; origin check is defence in d
    origin control), short of a Bypass policy — and should the kit try?
 3. Should c8 delete `cfhome/.cloudflared/*-token` before (a)/(c) and refuse to run (c) until the connector log shows
    the new config?
+
+## Review fold (rev 1 → rev 2, Fable + Neon blind, 2026-11-28; both NEEDS FIXES, agree)
+
+- **Probe hardening:** `/usr/bin/curl -q --http1.1 --proto =https --max-time 10 -sS -o /dev/null`, URL via `-K -`
+  (as `api.py`), `PATH=/usr/bin:/bin`, never `-L`, no cookie jar. Headers go to a 0600 file under `(1)/raw`; the shown and
+  kept result is status, header names and the `Location` host class only — the Access redirect carries the team domain,
+  the AUD (`kid=`, not in `terms`), an `eyJ…` value and `Set-Cookie`.
+- **Probe 3:** a self-made junk JWT only (tests invalid-JWT rejection, not wrong-AUD (d)); never an operator token.
+- **Reaching the connector without the edge check** (both reviewers; already sanctioned by the captures plan C8 (a)):
+  a second temporary public hostname on the same throwaway tunnel and service with **no Access app**. Protect with
+  Access ON → tokenless Upgrade probe (expect connector refusal, no `Connection from`); OFF → positive control (expect
+  the SSH banner / `Connection from`). The OFF window exposes the capture sshd publicly (CA-only, publickey,
+  ForceCommand): a timed step with explicit operator approval, route deleted right after. Without it C8 is `void`, not
+  "edge-enforced" (the earlier conclusion contradicted the captures plan; withdrawn).
+- **Token and config gate:** delete `cfhome/.cloudflared/*-token` (check_write, no symlink follow, print nothing) right
+  after (b) and before (a)/(c); gate (a)/(c) on a new config-update line in `connector.log` after the operator's
+  Return (exact text taken from the 2026-11-28 log), else `void`.
+- **Kit defects to fix in the c8 spec:** `candidate-pass` needs a recorded HTTP status; client runner timeout; two
+  back-to-back prompts swallowed buffered Returns ((c) ran before the toggle); the `c8` recorder profile demands a
+  Return no client sends (`abandoned-c8-…`); `c8c9.py:95,151-157` stale `up c8` match and `:197-199` no waits (from the
+  Luna review's contract readers).
+- **Next step:** at the next sitting's rebuild, run probes 1–3 and the app-less route live (operator-approved), then
+  write the dispatchable c8 spec with Acceptance.
