@@ -100,7 +100,7 @@ uc-probe v1 macOS 26.5.2 displays=1 2:1920x1080@0,0
 ...    (8 more samples 28.4–29.3 s, pointer moving locally, cursor_visible true, idle ≤ 0.10)
 ```
 
-**Reading (Claude):**
+**Reading (Claude) — CORRECTED after run 2, see below: run 1 most likely never crossed. The pointer sat hidden-while-typing at (970, 281) and moved locally at 28 s; the claims below about a frozen in-screen position while away are withdrawn.**
 - The pointer was already on m2 when the probe started (idle 18.6 s at t=0, cursor hidden), so this run caught the
   **return** at t≈28.2 s but not the departure.
 - **While the pointer is on the other Mac, m4 reports a frozen, in-screen position** (970, 281; `outer_edge=false`,
@@ -113,3 +113,32 @@ uc-probe v1 macOS 26.5.2 displays=1 2:1920x1080@0,0
   user types. Needs the departure moment to look for a distinguishing jump.
 - Still needed: run 2 starting with the pointer on m4 (to capture departure); capture 1 (HoverFocus quit on both Macs:
   where do keys land without a click); where keys landed during the excursion; BetterTouchTool running or not.
+
+## Capture 2, run 2 (operator, m4-air, macOS 26.5.2, 2026-11-29 ~15:05 PST; same command, pointer started on m4, HoverFocus running)
+
+Key samples (full output pasted in session; 77 samples):
+
+```text
+uc-probe v1 macOS 26.5.2 displays=1 2:1920x1080@0,0
+0      812.57   478.96   812.57   601.04   2  false  3.70   false  com.googlecode.iterm2   <- hidden while typing, in-screen
+3144   815.86   478.76   815.86   601.24   2  false  0.01   true   com.googlecode.iterm2   <- mouse moves, cursor shown
+4083   1648.46  224.99   1648.46  855.01   2  false  0.00   true   com.googlecode.iterm2
+4188   1919.98  0.00     1919.98  1080.00  2  true   0.03   false  com.googlecode.iterm2   <- crossed to m2
+9203   1919.98  0.00     1919.98  1080.00  2  true   4.97   false  com.googlecode.iterm2
+19389  1919.98  0.00     1919.98  1080.00  2  true   15.16  false  com.googlecode.iterm2
+21363  1647.36  278.88   1647.36  801.12   2  false  0.00   true   com.googlecode.iterm2   <- back on m4
+```
+
+**Reading (Claude):**
+- **Departure signature:** the pointer runs to the top-right corner and m4 then holds it **pinned at the outer edge**
+  (1919.98, 0.00; `outer_edge=true`) with the cursor **hidden** and `idle_sec` rising, for the whole excursion
+  (4.2 s → 19.4 s). Return: position jumps back into the screen, cursor visible, idle resets.
+- **Hidden-while-typing signature** (run 2 t=0, and all of run 1 before 28 s): cursor hidden, idle rising, but the
+  position is **inside** the screen (`outer_edge=false`).
+- So **cursor hidden AND pointer on the outer edge** separates "pointer is on the other Mac" from "cursor hidden because
+  the user is typing". A fix can enter a suspended state on that pair (hide the border, no dwell, no focus calls) and
+  leave it on the next visible pointer movement.
+- Stale border: while away, m4's pointer is parked at y=0 (menu bar row), over no app window, and HoverFocus keeps the
+  border on the last window. Consistent with the report.
+- Still needed: capture 1 (HoverFocus quit on both Macs; where keys land without a click), where keys landed during this
+  excursion, BetterTouchTool running or not.
