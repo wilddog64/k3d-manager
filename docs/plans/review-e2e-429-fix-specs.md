@@ -16,6 +16,17 @@ Parent bug (context only): `docs/bugs/2026-11-25-e2e-order-cancel-flow-hits-orde
 Repo rules: `docs/process/rules.md` (Acceptance block, Contract readers, Test controls, Prove external behaviour) and
 `CLAUDE.md`.
 
+## Files
+
+| File | Change |
+|---|---|
+| `docs/plans/v1.47.0-e2e-429-a-order-rate-limit-e2e-only.md` | read only (spec A) |
+| `docs/plans/v1.47.0-e2e-429-b-cancel-tests-assert-business-error.md` | read only (spec B) |
+| `docs/bugs/2026-11-25-e2e-order-cancel-flow-hits-order-rate-limit-429.md` | read only (context) |
+| `scripts/etc/e2e/order.yaml` | read only |
+| `scripts/etc/e2e/kustomization.yaml` | read only |
+| `scripts/plugins/e2e.sh` | read only |
+
 ## Check, by reading the actual files (do not trust the specs' claims)
 
 - k3d-manager: `scripts/etc/e2e/order.yaml`, `scripts/etc/e2e/kustomization.yaml`, `scripts/plugins/e2e.sh`
