@@ -5,7 +5,7 @@
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-11-29 (after plan 1 child a lands: same file `e2e.sh`, one-per-file)
+**Waiting on:** fix running — since 2026-11-29 (Luna `ghcr-pat-stdin`)
 **Intent approved:** operator, 2026-11-29
 **Intent re-approval:** operator re-approved GP-E1 after the GP-M3 scope addition (override delegates to the base list; Correction 3) — 2026-11-29 ~12:45 PST
 **Prior art:** `docs/bugs/2026-09-21-rotate-ghcr-pat-targets-wrong-cluster-and-leaks-pat-in-argv.md` (manual grep) — same leak fixed for `bin/rotate-ghcr-pat` and `shopping_cart.sh` (Defect 4, `3d33d687`: PAT applied via a stdin manifest); this is a Recurrence at three more sites, so the fix reuses that pattern and adds a guard
