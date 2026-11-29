@@ -5,7 +5,7 @@
 **Introduced by:** `5b1f731e` (wcb Luna fix, landed by Claude 2026-11-28)
 **Should have been caught by:** review
 **Introducing change reviewed:** no
-**Waiting on:** operator decision — since 2026-11-29
+**Waiting on:** fix running — since 2026-11-29 (folded into Luna `v1470-fix-wcb-root-unused-import`, resume 2)
 **Prior art:** exact-slug glob none; manual grep for "multiple capture dates" none; `make find-similar-docs` unavailable (embeddings key in locked Keychain)
 
 ## What happened
