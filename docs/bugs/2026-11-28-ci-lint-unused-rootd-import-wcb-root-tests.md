@@ -5,7 +5,7 @@
 **Introduced by:** `5b1f731e` (wcb Luna fix, landed by Claude 2026-11-28)
 **Should have been caught by:** deploy step
 **Introducing change reviewed:** no
-**Waiting on:** operator decision — since 2026-11-28 (spec ready; one intent to approve)
+**Waiting on:** fix running — since 2026-11-29 (Luna dispatch `v1470-fix-wcb-root-unused-import`)
 **Prior art:** exact-slug glob none; `make find-similar-docs` not run (M4 under memory pressure)
 
 ## What happened
