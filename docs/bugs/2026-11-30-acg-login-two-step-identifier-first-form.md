@@ -1,11 +1,11 @@
 # Bug: ACG auto-login cannot follow Pluralsight's two-step (email, then password) sign-in and clicks the wrong button
 
-**Status:** OPEN — fix spec rev 3 2026-11-30 (Fable and Neon reviews applied; intents approved); waiting on dispatch
+**Status:** LANDED — lib-foundation `release/v0.5.14` `43ee50c` (2026-11-30, Luna, verified by Claude); subtree pull into k3d-manager, promote and E3 live check pending
 **Priority:** P1 — child of the P1 in `docs/bugs/2026-11-11-acg-auto-login-fails-without-recording-which-page-it-saw.md`; blocks the v1.47.0 release PR (operator, 2026-11-29)
 **Introduced by:** pre-existing (Pluralsight changed its sign-in page by 2026-11-29; the code assumed one screen)
 **Should have been caught by:** live check
 **Introducing change reviewed:** no
-**Waiting on:** dispatch — since 2026-11-30
+**Waiting on:** live check — since 2026-11-30 (after lib-foundation v0.5.14 release and subtree pull)
 **Severity:** high — unattended `make up CLUSTER_PROVIDER=k3s-aws`, `make e2e-sandbox-provision` and Slack `/cluster-up aws` cannot sign in
 **Parent:** `docs/bugs/2026-11-11-acg-auto-login-fails-without-recording-which-page-it-saw.md` (captures: section "Capture — 2026-11-30")
 **Prior art:** `docs/bugs/2026-11-11-acg-auto-login-fails-without-recording-which-page-it-saw.md` (slug glob) — parent, read; `docs/bugs/v1.14.0-bugfix-acg-pluralsight-autologin.md` — read, older single-screen form; `make find-similar-docs` not run (embeddings Keychain item locked over SSH, 2026-11-30)
@@ -13,6 +13,7 @@
 **Approval:** operator, 2026-11-30: "1. I use sign in by my account 2. first email, next page password" (manual flow = email → Continue → password)
 **Intent approved:** operator, 2026-11-30
 **Intent approval words:** "intents approved" (E1, E2, E3 of rev 3)
+**Scope approval:** operator, 2026-11-30: "Allow out-of-scope (Recommended)" — `land --allow-out-of-scope` for the lib-foundation mirror doc only; it is in Files but shares this spec's repo-relative path, which `bin/k3dm-codex-dispatch:878` always refuses (spec defect: mirror filename)
 
 ## What the page does now (proven 2026-11-30)
 
@@ -205,4 +206,20 @@ interface:
   fixtures never leave `/id`. Should-fix: race the startup waits; M3 also in E2; N4 asserts every arm. Nit: URL guards
   `:191/:215`; `sandbox.js:140` has the same page-wide "Sign in" trap (out of scope; separate bug capture offered).
   Claims checked by Claude (`types.d.ts:14515`, test call sites, `sandbox.js:140`). All applied in rev 3.
+
+## Verification — 2026-11-30 (Claude, m4, outside the worker sandbox)
+
+| Check | Result |
+|---|---|
+| Diff vs spec | matches Fix 1-6 and Files; helpers private; `isVisible` gone from `pluralsight_login.js`; mirror doc repointed from the ephemeral `.run/spec.md` to this spec by Claude before land |
+| `npm run check` | exit 0 |
+| `npm test` (E1) | 8 suites, 81/81 |
+| `npm run test:e2e` (E2) | 13/13 (7 existing + 6 new); worker sandbox could not launch Chromium (MachPortRendezvous permission denied) |
+| Scratch state dir | pre-fix screenshot written under `/tmp/acg-login-e2e-*`, not `~/.local/state` |
+| Red on pre-fix (`8737e56` code + new tests) | E2 6/6 red: N2 two-step `login_form_unavailable email_matches=0`; N1 one-step `login_failed` (banner pressed, no submit). E1 6 red: N3, the two submit tests, 7-arm assert, and 2 render-race tests (new mock drops `isVisible`, so the old code throws: guards the `waitFor` rule) |
+| Mutant N3 `screenshotAllowed=true` | killed: 2 jest + E2 M3 |
+| Mutant N4 drop `input[name="email" i]` | killed: 2 jest |
+| Extra mutant: drop the formless banner/SSO filter | killed: E2 M5 |
+| Extra mutant: disable form scoping (always page-wide filtered fallback) | **survived** (E2 M1/M2 green): the filter alone finds the right button on every fixture, so no test needs form scoping. N1 still guarded. Gap: a fixture with an unrelated non-banner submit before the form would cover it |
+| Land gate | `npm run check && jest && playwright test` via `land --test`, passed; pushed `8737e56..43ee50c` |
 
