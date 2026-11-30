@@ -147,3 +147,4 @@ Repo `wilddog64/tw-stock-demo` (private) created; registered in `scripts/etc/pro
 ## c8 probe verification (2026-11-30)
 
 Luna `v1470-wcb-c8probe` exited; Claude verification FAILED, not landed: spec flow tests missing; mutants c,d,g,j,k,l survived (a,i killed); defects: b2 verdict never reported, unprotected state starts after reload not at OFF prompt, warning omits H2 name, final loop rewrites slice offsets. Correction round 1 resumed (prompt in session scratchpad). Re-verify on exit; operator re-runs `stage` after land.
+Round 1 re-verified: gate 3263 passed/2 skipped, lint clean; mutants 11/12 killed (g was a stale-.pyc false survivor; rerun with -B). BLOCKER found: probe evaluated before capture() takes start offsets, so every probe slice is empty and the happy path prints all void / 'not shown'. Correction round 2 resumed. Lesson: run mutants with `python -B` (same-size edits reuse stale bytecode).
