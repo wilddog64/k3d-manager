@@ -1,11 +1,11 @@
 # Bug: ACG auto-login cannot follow Pluralsight's two-step (email, then password) sign-in and clicks the wrong button
 
-**Status:** OPEN — fix spec rev 2 2026-11-30 (Fable review NEEDS FIXES applied); waiting on Neon review and intent approval
+**Status:** OPEN — fix spec rev 3 2026-11-30 (Fable and Neon reviews applied); waiting on intent approval
 **Priority:** P1 — child of the P1 in `docs/bugs/2026-11-11-acg-auto-login-fails-without-recording-which-page-it-saw.md`; blocks the v1.47.0 release PR (operator, 2026-11-29)
 **Introduced by:** pre-existing (Pluralsight changed its sign-in page by 2026-11-29; the code assumed one screen)
 **Should have been caught by:** live check
 **Introducing change reviewed:** no
-**Waiting on:** operator decision — since 2026-11-30 (intent approval after Fable + Neon reviews)
+**Waiting on:** operator decision — since 2026-11-30 (intent approval)
 **Severity:** high — unattended `make up CLUSTER_PROVIDER=k3s-aws`, `make e2e-sandbox-provision` and Slack `/cluster-up aws` cannot sign in
 **Parent:** `docs/bugs/2026-11-11-acg-auto-login-fails-without-recording-which-page-it-saw.md` (captures: section "Capture — 2026-11-30")
 **Prior art:** `docs/bugs/2026-11-11-acg-auto-login-fails-without-recording-which-page-it-saw.md` (slug glob) — parent, read; `docs/bugs/v1.14.0-bugfix-acg-pluralsight-autologin.md` — read, older single-screen form; `make find-similar-docs` not run (embeddings Keychain item locked over SSH, 2026-11-30)
@@ -53,30 +53,38 @@ Two defects in lib-foundation `scripts/lib/acg/playwright/lib/pluralsight_login.
    `button[type="submit"], input[type="submit"]`, first match. If the field has no ancestor form, fall back to
    `SUBMIT_SELECTOR` but skip any button whose text matches `/a cloud guru|\bsso\b/i` (covered by M5). Submit stays
    `_robustClick`.
-3. `loginWithPage` flow. Start: if the email field is absent but `PASSWORD_SELECTOR` is visible (a profile that
-   remembers the email opens on screen 2), skip the email step and go to the password step. After the email is filled:
-   - if `PASSWORD_SELECTOR` is visible within 1500 ms (single-screen form): fill it, submit once (today's behaviour);
+3. `loginWithPage` flow. **Waiting rule:** every "is it there" check in the new flow uses
+   `locator.waitFor({ state: 'visible', timeout })`, never `isVisible({ timeout })` — Playwright ignores that timeout
+   (`node_modules/playwright-core/types/types.d.ts:14515`, "@deprecated This option is ignored"), so it returns at once.
+   **Start:** the body is empty at `domcontentloaded`, so race `EMAIL_SELECTOR` and `PASSWORD_SELECTOR` visibility under
+   one `FIELD_TIMEOUT_MS` budget (not two sequential waits); if the email field is visible, take the email step (a
+   one-screen form never skips its email); if only the password is visible (a profile that remembers the email opens on
+   screen 2), go straight to the password step; if neither, `login_form_unavailable` as today. After the email is filled:
+   - if `PASSWORD_SELECTOR` becomes visible within 1500 ms (`waitFor`; single-screen form): fill it, submit once;
    - else submit the email form, then wait up to `FIELD_TIMEOUT_MS` for `PASSWORD_SELECTOR`; fill it; submit the
      password field's form.
    - If the password never appears after Continue: print `ACG_LOGIN_FIELDS_MISSING: email=filled password=missing`,
      a DIAG line with `reason=password_step_unavailable` and **no** screenshot (a field was filled), return
      `{ ok: false, reason: 'password_step_unavailable' }`.
-   - After the password submit, wait up to `FIELD_TIMEOUT_MS` for either the main-frame URL to leave
-     `https://app.pluralsight.com/id` (`urlLooksSignedOut` false) or an `MFA_SELECTORS` match, before the MFA check
-     and the `goto(SANDBOX_URL)`. This replaces the fixed `domcontentloaded` + 2 s wait (`:205-206`), which returns at
+   - After the password submit, race `page.waitForURL(u => !urlLooksSignedOut(u.toString()), { timeout: FIELD_TIMEOUT_MS })`
+     against `waitFor` on the `MFA_SELECTORS`, before the MFA check and the `goto(SANDBOX_URL)`; a timeout of both falls
+     through to today's checks (no throw). This replaces the fixed `domcontentloaded` + 2 s wait (`:205-206`), which returns at
      once on the SPA and could abort the sign-in request. A real password submit is not captured offline (no real
      account in probes); E3 proves it live.
    - MFA check, sandbox navigation and success/failure detection after that wait stay as today.
 4. `ACG_LOGIN_DIAG` gains ` step=<email|password|submitted>` after `reason=`: `login_form_unavailable` → `email`,
    `password_step_unavailable` → `password`, `login_failed` → `submitted`. Every other field and its order is unchanged.
-5. Export the new constant(s) if tests need them; do not rename existing exports.
+5. The two "already logged in" URL guards (`:191`, `:215`) use `!urlLooksSignedOut(page.url())` instead of
+   `!page.url().includes('/id/signin')`, so the `/id` URL is treated as signed out without relying on
+   `pageLooksLoggedIn`'s recheck.
+6. Export the new constant(s) if tests need them; do not rename existing exports.
 
 ## Files
 
 All in lib-foundation (`release/v0.5.14`):
 
 - `scripts/lib/acg/playwright/lib/pluralsight_login.js`
-- `scripts/lib/acg/tests/providers/pluralsight_login.test.js` (mocked-page unit tests). `makeLocator` (`:31-44`) has no `.locator()`, and locators are keyed by selector string; add a scoped-submit child locator and re-point these existing tests at it so none goes vacuous: `:115` area (`a field that never becomes visible`, assertion at `:123`), `:263-270` (`submit is dispatched, not clicked`), `:272-280` (`submit wait carries an explicit timeout`). Tests at `:200` and `:282` use `passwordVisible:false` and now reach the `password_step_unavailable` path: update their expected reason and keep their no-screenshot / no-credential assertions. Banner/SSO proofs live only in the fixture spec.
+- `scripts/lib/acg/tests/providers/pluralsight_login.test.js` (mocked-page unit tests). `makeLocator` (`:31-44`) has no `.locator()`, and locators are keyed by selector string; add a scoped-submit child locator and re-point these existing tests at it so none goes vacuous: `:115` area (`a field that never becomes visible`, assertion at `:123`), `:263-270` (`submit is dispatched, not clicked`), `:272-280` (`submit wait carries an explicit timeout`). Tests at `:200` and `:282` use `passwordVisible:false` and now reach the `password_step_unavailable` path: update their expected reason and keep their no-screenshot / no-credential assertions. The seven `makePage({ emailVisible: false ... })` calls at `:85, :116, :140, :150, :164, :227, :244` leave `passwordVisible` at its default `true` and would enter the password-only start (M6): add `passwordVisible: false` to each so they keep testing `login_form_unavailable`; `{ emailVisible: false, passwordVisible: true }` is reserved for M6. `makeLocator` gains `.locator()`, `.filter()`, `.count()`; `makePage` gains `waitForURL` (resolving or rejecting per test) so the post-submit wait cannot spin until Jest's timeout. Add assertions that `EMAIL_SELECTOR` contains each of its 7 arms (4 existing, including `input[type="email"]` and `input[id="username" i]`, plus 3 new). Banner/SSO proofs live only in the fixture spec.
 - `scripts/lib/acg/tests/pluralsight-login.spec.js` (new; `@playwright/test`, run by `npm run test:e2e`; `tests/acg-restart.spec.js` is the precedent for fixtures, but this spec serves them through `page.route` because `loginWithPage` navigates to absolute Pluralsight URLs)
 - `scripts/lib/acg/tests/fixtures/pluralsight-signin-two-step.html` (new; screen 1 → screen 2 built from the capture's structure: banner first and outside the form, `input#email-address` with no type, Continue, then `input#password`, Sign In)
 - `scripts/lib/acg/tests/fixtures/pluralsight-signin-one-step.html` (new; banner first, then one form with `input[type="email"]`, `input[type="password"]`, submit — the regression control)
@@ -87,6 +95,10 @@ All in lib-foundation (`release/v0.5.14`):
 
 Fixture rules:
 - Serve `https://app.pluralsight.com/**` from the fixtures with `page.route`; abort every other request (no network).
+- `beforeEach` points `process.env.XDG_STATE_HOME` at a fresh `mkdtemp` dir and asserts it starts with `os.tmpdir()`
+  before any `loginWithPage` call; `afterEach` restores it and removes the dir (the `login_form_unavailable` path writes
+  screenshots; without this, pre-fix runs write into the operator's real `~/.local/state/k3d-manager/acg-diag/`, the
+  2026-11-14 test-leak bug again).
 - **Record clicks and submits outside the document**, because `loginWithPage` navigates to `SANDBOX_URL` before it
   returns and a page variable would be lost (red-on-pre-fix depends on this): banner/SSO clicks and each form submit
   call a binding from `page.exposeBinding` (or fetch a beacon URL the route counts). The test reads the Node-side record.
@@ -94,7 +106,9 @@ Fixture rules:
   that would put field values in the URL).
 - The two-step fixture calls `history.replaceState` to `/id` on load (as the real page does), then swaps screen 1 for
   screen 2 on Continue; the password submit sets the route state so `SANDBOX_URL` serves a page with
-  `[data-testid="user-menu"]`; before that, `SANDBOX_URL` serves the screen-1 page.
+  `[data-testid="user-menu"]`; before that, `SANDBOX_URL` serves the screen-1 page. After a correct password submit
+  the fixture navigates off `/id` after a short async delay (e.g. `location.assign('/library/')`), so the post-submit
+  `waitForURL` resolves instead of stalling `FIELD_TIMEOUT_MS`.
 - Each fixture test calls `test.setTimeout(60000)` (the config's 15 s equals `FIELD_TIMEOUT_MS`, so a pre-fix failure
   would be a timeout, not an assertion).
 - `npm run test:e2e` is not in lib-foundation CI (`.github/copilot-instructions.md:83`): E2 runs by the worker and by
@@ -116,7 +130,7 @@ Exports and markers of `pluralsight_login.js` (found with `git grep -n -E "EMAIL
 
 - Click, or locate submit through, the "A Cloud Guru credentials" banner or "Sign in with SSO".
 - Screenshot or print page text after a field was filled; print no credential value or length (parent spec N1/N2 still hold).
-- Touch the CDP browser lifecycle, `LOGGED_IN_SELECTORS`, `SIGNED_OUT_SELECTORS`, `MFA_SELECTORS` or `acg_session_check.js`.
+- Touch `playwright/lib/sandbox.js` (its own banner trap at `:140` is a separate bug), the CDP browser lifecycle, `LOGGED_IN_SELECTORS`, `SIGNED_OUT_SELECTORS`, `MFA_SELECTORS` or `acg_session_check.js`.
 - Use the network in tests; edit `scripts/lib/foundation/` in k3d-manager.
 
 ## Acceptance
@@ -150,7 +164,7 @@ evidence:
     kind: offline
     intent: "lib-foundation's unit tests drive the login code against fake pages: a missing password step is reported with where it stopped, no username, password or picture; an MFA screen is still refused; the email lookup keeps every old match"
   - id: E2
-    proves: [M1, M2, M5, M6, N1, N2]
+    proves: [M1, M2, M3, M5, M6, N1, N2]
     kind: offline
     intent: "a real headless Chrome signs in to local copies of the Pluralsight page (the new email-then-password page, the old one-screen page, a page without a form, and one that opens on the password screen), offline, and never presses the A Cloud Guru or SSO buttons"
   - id: E3
@@ -175,5 +189,11 @@ interface:
   SPA post-submit timing, password-only start, README/CHANGE readers; nits (preventDefault, test timeout,
   replaceState, `page.route` vs `file://`, `:123`, E2 not in CI, E3 cannot prove N1, `step=` per reason). All applied
   in rev 2. Claims checked by Claude against `pluralsight_login.js:205-212`, `README.md:61`, `CHANGE.md:45`.
-- Neon: waiting on operator OK for the review dispatch.
+- Neon (`v1470-acglogin-review-neon`, agy gemini-4-neon-high, reviewed rev 2; not fully blind — its brief named
+  Fable's verdict and this section was present): NEEDS FIXES — blockers: fixture spec lacks scratch `XDG_STATE_HOME`
+  (real-HOME screenshot leak); seven `emailVisible:false` unit tests flip into the password-only path (Neon said six;
+  Claude counted seven, `:150` included); `isVisible({ timeout })` ignores its timeout and the mocks lack `waitForURL`,
+  fixtures never leave `/id`. Should-fix: race the startup waits; M3 also in E2; N4 asserts every arm. Nit: URL guards
+  `:191/:215`; `sandbox.js:140` has the same page-wide "Sign in" trap (out of scope; separate bug capture offered).
+  Claims checked by Claude (`types.d.ts:14515`, test call sites, `sandbox.js:140`). All applied in rev 3.
 
