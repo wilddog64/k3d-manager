@@ -27,7 +27,9 @@
 
 ### dirused (2026-11-30 08:17)
 - Layer 2 VM rehearsal PASS (`docs/dirused/evidence/2026-11-30-m10b-vm-rehearsal.md`); VM still has dutest auto-logon (undo list in evidence).
-- P2 stale size: spec `docs/plans/dirused-scan-direct-size-for-largest-and-exact.md` (branch `m10b-scheduled-purge`, ships in v0.0.28); Neon review `dirused-sz-review-neon` (parent slug `dirused-scan-direct-size`) → operator intents → Flash dispatch.
+- P2 stale size: LANDED `febd749` (verified on VM); Windows CI pending; ships in v0.0.28 with M10b; E-SZ-live owed.
+- Plan 5 kit-fix child d: `docs/plans/web-console-b-capture-kit-d-c8-probe.md`; Fable review in (subagent), Neon `v1470-wcb-c8probe-review-neon` running → adjudicate → intents to operator.
+- Hub: HubVmMemoryLow false alarm from ACG series, P3 `docs/bugs/2026-11-30-hub-vm-memory-low-fires-on-acg-sandbox-nodes.md`.
 - Jump box on 0.0.27: E-B3L1/E-B3L2 wait for v0.0.28 (PR m10b-scheduled-purge → main not opened).
 
 ## Standing rules (current)

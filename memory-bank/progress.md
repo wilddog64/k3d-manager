@@ -1,4 +1,7 @@
 # Progress — v1.47.0 in progress (older entries: `memory-bank/archive/progress-2026-11-28.md` (full text of this file before compression), then `-2026-11-22.md`, `-2026-11-21.md`, `-2026-11-20.md`; open work lives in `docs/bugs/` Waiting-on lines and the dispatch ledger)
+- 2026-11-30 09:00 PST: dirused stale-size fix LANDED `febd749` on m10b-scheduled-purge (Flash; Claude verified on VM: red 5/6, green, mutants a-f killed); Windows CI pending; live check after v0.0.28.
+- 2026-11-30 09:00 PST: HubVmMemoryLow email (resolved) diagnosed read-only on m5: false alarm — rule min() includes ACG `cluster=ubuntu-k3s` node-exporter series (3.75 GiB nodes); hub VM had ~11.7 GiB free. P3 captured `45f90d56`.
+- 2026-11-30 09:00 PST: Fable review of wcb c8 probe spec in (2 blockers: isolation allowlist refuses `access token`; e2e `__defaults__` break) — adjudication waits for Neon.
 - 2026-11-30 08:52 PST: plan 5 kit-fix child spec `docs/plans/web-console-b-capture-kit-d-c8-probe.md` written (cloudflared 2026.11.2 source proofs; no-login probe on uncovered H2); Fable (subagent) + Neon (`v1470-wcb-c8probe-review-neon`) blind reviews running; then intents to operator.
 - 2026-11-30 08:45 PST: operator approved stale-size intents; Flash dispatch `dirused-scan-direct-size` started on `m10b-scheduled-purge` (WIP 1/3).
 - 2026-11-30 08:27 PST: Neon review of stale-size spec: 2 blockers (no folder-total test, no failed-query test) + 8 should-fix, all verified and accepted → rev 2 `aa286c73`; intents to operator. Review row closed.
