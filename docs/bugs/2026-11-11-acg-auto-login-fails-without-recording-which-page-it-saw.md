@@ -4,7 +4,7 @@
 **Priority:** P2 — `/cluster-up aws` from Slack fails at step 1 whenever the Pluralsight session lapses; workaround: sign in by hand on the M5's CDP Chrome (:9222) and rerun
 **Classified:** P2 by gemini-4-argon-medium, 2026-11-12 (Unattended ACG auto-login fails without diagnostic logging when the session expires, but operators can work around it by signing in manually on the host's CDP Chrome); Claude proposed P2. Agreed.
 **Triage:** carry → v1.44.0 (own dispatch) — grooming 2026-11-12, operator.
-**Waiting on:** operator decision — since 2026-11-29 (recurrence: DIAG line works, screenshot failed, login form selectors match nothing; needs a selector-fix decision)
+**Waiting on:** operator decision — since 2026-11-29 (recurrence: Pluralsight changed its login method (operator); login flow needs a rewrite; re-triage, Claude proposes P1)
 **Introduced by:** unknown
 **Should have been caught by:** live check
 **Severity:** medium — unattended cluster-up depends on a human at the M5's screen every few days; each recurrence of this flow is diagnosed by guessing
@@ -184,3 +184,13 @@ What this shows:
 
 Workaround unchanged: sign in by hand on the m5's CDP Chrome (:9222), then rerun. Next step for triage: a selector fix
 in lib-foundation from a capture of the current sign-in DOM (and fix the screenshot so the next recurrence carries it).
+
+**Operator confirmation, 2026-11-29 ~20:00 PST:** "it is hard to login to acg. they change login method" — Pluralsight
+changed its sign-in method, so the email/password selectors find nothing (cause confirmed; not a lapsed credential).
+Manual sign-in is also harder than before, which weakens the documented workaround. Also seen: the CDP browser on
+m5 :9222 is Playwright "Google Chrome for Testing" (chromium-1223, profile `pw-profile`, pid 44504) running for 28 days
+with ~10 leaked `about:blank` tabs; the login code reuses it at any age. A restart is hygiene, not the fix.
+
+Consequence: unattended ACG login, so `make up CLUSTER_PROVIDER=k3s-aws`, `make e2e-sandbox-provision` and Slack
+`/cluster-up aws`, cannot complete until the login flow is rewritten for the new method. The v1.47.0 P1-EL1 healthy
+path is blocked on this. Proposed for re-triage: P1 (Claude), since the workaround now barely works; the operator decides.
