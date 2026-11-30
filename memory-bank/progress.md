@@ -1,4 +1,5 @@
 # Progress — v1.47.0 in progress (older entries: `memory-bank/archive/progress-2026-11-28.md` (full text of this file before compression), then `-2026-11-22.md`, `-2026-11-21.md`, `-2026-11-20.md`; open work lives in `docs/bugs/` Waiting-on lines and the dispatch ledger)
+- 2026-11-30 09:05 PST: wcb c8 probe child spec rev 2 `43b67d20` (Fable 2 blockers + Neon 6 blockers, all accepted: allowlist, positive control b2, scrub AUD/hosts, reload gates, finally-down); P3 filters JWT signature captured; dirused CI green febd749. Intents to operator.
 - 2026-11-30 09:00 PST: dirused stale-size fix LANDED `febd749` on m10b-scheduled-purge (Flash; Claude verified on VM: red 5/6, green, mutants a-f killed); Windows CI pending; live check after v0.0.28.
 - 2026-11-30 09:00 PST: HubVmMemoryLow email (resolved) diagnosed read-only on m5: false alarm — rule min() includes ACG `cluster=ubuntu-k3s` node-exporter series (3.75 GiB nodes); hub VM had ~11.7 GiB free. P3 captured `45f90d56`.
 - 2026-11-30 09:00 PST: Fable review of wcb c8 probe spec in (2 blockers: isolation allowlist refuses `access token`; e2e `__defaults__` break) — adjudication waits for Neon.
