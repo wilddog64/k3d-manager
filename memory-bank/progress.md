@@ -1,4 +1,5 @@
 # Progress — v1.47.0 in progress (older entries: `memory-bank/archive/progress-2026-11-28.md` (full text of this file before compression), then `-2026-11-22.md`, `-2026-11-21.md`, `-2026-11-20.md`; open work lives in `docs/bugs/` Waiting-on lines and the dispatch ledger)
+- 2026-11-30 07:20 PST: ACG review fixes landed in lib-foundation `d5bf2b4` (verified outside sandbox); Argon delta re-review running.
 - 2026-11-30 07:00 PST: ACG review-fixes child dispatched (`v1470-acglogin-review-fixes`, Luna) after operator "Approved".
 - 2026-11-30 06:55 PST: Argon review of lib-foundation PR #98 NEEDS FIXES (verified); child fix spec `docs/bugs/2026-11-30-acg-login-two-step-review-fixes.md` written, waiting on intents.
 - 2026-11-30 06:40 PST: lib-foundation v0.5.14 release PR #98 opened; blind Argon diff review dispatched (Copilot capped until 2026-12-01).
