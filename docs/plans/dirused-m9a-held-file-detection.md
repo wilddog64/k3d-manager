@@ -14,7 +14,7 @@ check stricter (scan-row identity, §6).
 ## Why
 
 `/purge /confirm` opens each file with share mode 0 (`RealPurgeFileSystem.Open`, `src/Dirused.Common/Purge.cs:264`). The
-procrun Tomcat service on us03p02ffm01 keeps its redirect logs open (proof 1), so those files fail with
+procrun Tomcat service on fileserver01 keeps its redirect logs open (proof 1), so those files fail with
 `ERROR_SHARING_VIOLATION` (32) and are reported `failed: <message>` (`ProcessFile`, `Purge.cs:137`). M9b will stop
 Tomcat to free them. M9a is the read-only half. It finds held files, works out which service holds them, and reports
 that in the dry run, the confirm run and the saved list. It also writes `docs/purge.md`. Its live check measures the
@@ -231,7 +231,7 @@ evidence:
   - id: E2
     proves: [M1, M2, M3, M5, M6]
     kind: live
-    command: "operator, jump box, any time (read-only): dirused \\\\us03p02ffm01\\d$\\tomcat /largest /purge shows 'would delete after stopping tomcat85' for tomcat85-stderr.2026-11-04.log (117G) and tomcat85-stdout.2026-11-04.log whatever their time, and for tomcat85-stderr.2026-11-03.log; no 'id mismatch' on them; the summary names tomcat85, us03p02ffm01, root D:\\Tomcat\\Tomcat; then /savelist + /fromlist dry run shows the same rows"
+    command: "operator, jump box, any time (read-only): dirused \\\\fileserver01\\d$\\tomcat /largest /purge shows 'would delete after stopping tomcat85' for tomcat85-stderr.2026-11-04.log (117G) and tomcat85-stdout.2026-11-04.log whatever their time, and for tomcat85-stderr.2026-11-03.log; no 'id mismatch' on them; the summary names tomcat85, fileserver01, root D:\\Tomcat\\Tomcat; then /savelist + /fromlist dry run shows the same rows"
     intent: Run it against ffm01 at any time of day. Nothing is stopped or deleted, and it should name tomcat85 and the three big logs. That proves dirused sees what M9b will act on.
 interface:
   - "would delete after stopping <service>"
@@ -248,9 +248,9 @@ interface:
 
 **E2, operator, office jump box, 2026-11-20 ~16:09Z, dirused v0.0.23 (list header `# tool version=0.0.23`), read-only, no /confirm.**
 
-- `dirused \\us03p02ffm01\d$\tomcat /largest /purge`: `tomcat85-stderr.2026-11-04.log` 117G and `tomcat85-stdout.2026-11-04.log` 7.2G
+- `dirused \\fileserver01\d$\tomcat /largest /purge`: `tomcat85-stderr.2026-11-04.log` 117G and `tomcat85-stdout.2026-11-04.log` 7.2G
   `[would delete after stopping Tomcat85]`; `tomcat85-stderr.2026-11-03.log` 9.8G `[would delete]`; no `id mismatch`;
-  `held files: 2 (Tomcat: Tomcat85 on us03p02ffm01, root D:\Tomcat\Tomcat: 2 file(s), 123.9 GB; other: 0)`. (M1, M2)
+  `held files: 2 (Tomcat: Tomcat85 on fileserver01, root D:\Tomcat\Tomcat: 2 file(s), 123.9 GB; other: 0)`. (M1, M2)
 - Same with `/savelist m9a.txt`: 3 rows saved (volume serial 945305AB, file IDs ...44, ...3D, ...43), 156.1 GB. (M6)
 - `dirused /fromlist m9a.txt /purge`: the same 3 rows and statuses, held files 2, `0 skipped`. (M5)
 - Different from what E2 expected, and correct: the spec expected the 11-03 stderr log to be held. Tomcat holds only the current

@@ -166,7 +166,7 @@ evidence:
   - id: E-SZ-live
     proves: [SZ-M1]
     kind: live
-    command: "operator, jump box, after v0.0.28: dirused \\\\us03p02ffm01\\d$ /largest *.log run twice back to back shows the same tomcat85-stderr size and today's date both times, and the size matches Explorer's Properties"
+    command: "operator, jump box, after v0.0.28: dirused \\\\fileserver01\\d$ /largest *.log run twice back to back shows the same tomcat85-stderr size and today's date both times, and the size matches Explorer's Properties"
     intent: "On the real server, the first scan already shows the true size of Tomcat's active log."
 interface:
   - "Scanner.DirectQueries"

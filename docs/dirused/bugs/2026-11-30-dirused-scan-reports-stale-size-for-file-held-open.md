@@ -13,11 +13,11 @@
 
 ## What happened
 
-1. ~08:06 `dirused /top 3 /warn 30 /crit 45 /html /largest /purge \\us03p02ffm01\d$`:
+1. ~08:06 `dirused /top 3 /warn 30 /crit 45 /html /largest /purge \\fileserver01\d$`:
    `d$` used 67G; top folders `$RECYCLE.BIN 12G`, `tomcat 2.5G`, `Java 899M`;
-   `2.0G 2026-11-25 \\us03p02ffm01\d$\tomcat\tomcat\logs\tomcat85-stderr.2026-11-24.log [would delete after stopping Tomcat85]`;
+   `2.0G 2026-11-25 \\fileserver01\d$\tomcat\tomcat\logs\tomcat85-stderr.2026-11-24.log [would delete after stopping Tomcat85]`;
    `held files: 1 (Tomcat: … 1 file(s), 2.0 GB)`.
-2. ~08:08 `dirused \\us03p02ffm01\d$\Tomcat /largest *.log /purge 3 /minsize 100MB /savelist m10b.txt`:
+2. ~08:08 `dirused \\fileserver01\d$\Tomcat /largest *.log /purge 3 /minsize 100MB /savelist m10b.txt`:
    `d$` used 67G (unchanged); `\Tomcat\tomcat 51G`;
    `50G 2026-11-30 …\tomcat85-stderr.2026-11-24.log`, `126M 2026-11-25 …\tomcat85-stdout.2026-11-24.log`;
    `held files: 2 (… 50.5 GB)`.
@@ -54,7 +54,7 @@ Bin; emptying it frees 11 GB.
 
 ## Live verification (E-SZ-live, 2026-11-30 ~11:00 PST, operator screenshot)
 
-`dirused \\us03p02ffm01\d$ /largest /top 3` on 0.0.28 (win-x64), first run: `d$` used 68G; top folders `tomcat 54G`,
+`dirused \\fileserver01\d$ /largest /top 3` on 0.0.28 (win-x64), first run: `d$` used 68G; top folders `tomcat 54G`,
 `$RECYCLE.BIN 12G`, `Java 899M` (≈67G of 68G accounted); `51G 2026-11-30 …\tomcat85-stderr.2026-11-24.log`,
 `3.1G 2026-11-30 …\tomcat85-stdout.2026-11-24.log`. Before the fix the first run showed 2.0G / 11-25 and `tomcat 2.5G`.
 The stderr log grew 50G → 51G between 08:08 and ~11:00 (volume 67G → 68G).

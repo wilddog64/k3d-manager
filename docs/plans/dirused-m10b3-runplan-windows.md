@@ -74,7 +74,7 @@ evidence:
     intent: "While you watch, a scheduled run deletes a few test files from a list you reviewed, and a cancelled plan deletes nothing."
   - id: E-B3L2
     kind: live
-    command: "operator, jump box, disconnected: dirused \\\\us03p02ffm01\\d$\\Tomcat /largest *.log /purge /savelist m10b.txt; review; /schedule <evening time> PT /confirm, y; disconnect RDP (do not sign out); next morning: /schedule /list shows done; report.txt lists deleted rotated logs and the held tomcat85-stderr/stdout rows as 'skipped: held by Tomcat85 — scheduled runs do not stop services'; sc \\\\us03p02ffm01 query tomcat85 shows RUNNING with an unchanged start time; free space on d$ rose by the reported amount"
+    command: "operator, jump box, disconnected: dirused \\\\fileserver01\\d$\\Tomcat /largest *.log /purge /savelist m10b.txt; review; /schedule <evening time> PT /confirm, y; disconnect RDP (do not sign out); next morning: /schedule /list shows done; report.txt lists deleted rotated logs and the held tomcat85-stderr/stdout rows as 'skipped: held by Tomcat85 — scheduled runs do not stop services'; sc \\\\fileserver01 query tomcat85 shows RUNNING with an unchanged start time; free space on d$ rose by the reported amount"
     intent: "You schedule tonight's purge, disconnect, and in the morning see the old logs gone, the logs Tomcat holds left alone, and Tomcat never restarted."
 ```
 

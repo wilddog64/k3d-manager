@@ -15,8 +15,8 @@
 ## Symptom
 
 Operator, 2026-11-19, dirused 0.0.19, `dirused /top 3 /warn 30 /crit 45 /html /file server-list.txt /largest /purge`
-(screenshot). On us03p02ffm01, 3 of 20 rows are `[would delete]` (117G, 9.8G, 7.2G). The other 17 are
-`[skipped: smaller than 1.0 GB]`, down to a 1.4K `localhost.*.log`. On us03p02app01 all 20 are skipped ("would free 0B").
+(screenshot). On fileserver01, 3 of 20 rows are `[would delete]` (117G, 9.8G, 7.2G). The other 17 are
+`[skipped: smaller than 1.0 GB]`, down to a 1.4K `localhost.*.log`. On appserver001 all 20 are skipped ("would free 0B").
 
 Operator: "if we give /largest and /purge, the list should give only largest files instead of every file as this make it hard
 to tell what to delete".
@@ -50,8 +50,8 @@ Unchanged:
 
 ## Recurrence (2026-11-19, operator live check of v0.0.20)
 
-us03p02ffm01 PASSED: `Largest candidate files (3 of 32 matches, 134G, 17 smaller than 1.0 GB not shown, would free 134G)` with
-only the three tomcat logs. us03p02app01 FAILED the M8c E2 promise: `15 of 96 matches, 627M, 5 smaller than 1.0 GB not shown,
+fileserver01 PASSED: `Largest candidate files (3 of 32 matches, 134G, 17 smaller than 1.0 GB not shown, would free 134G)` with
+only the three tomcat logs. appserver001 FAILED the M8c E2 promise: `15 of 96 matches, 627M, 5 smaller than 1.0 GB not shown,
 would free 0B`. All 96 matches total 627M, so all 15 shown rows are below 1 GB. `Purge.cs:82-84` assigns the first matching
 skip reason, and `modification time unknown` / `modified within N day(s)` come before `smaller than`, so small recent files keep
 an age label that M8c does not hide. Spec gap (Claude, M8c spec): the hide rule assumed every small file is labelled

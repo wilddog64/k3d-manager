@@ -13,7 +13,7 @@ Intent note: operator read the proposed change in Claude's reply and the bug doc
 ## Problem
 
 With `/purge`, every `/largest` row is printed, including rows marked `[skipped: smaller than 1.0 GB]`. Operator's run on
-us03p02ffm01 showed 3 deletable rows among 20; the other 17 were too small to ever be deleted.
+fileserver01 showed 3 deletable rows among 20; the other 17 were too small to ever be deleted.
 
 ## Change
 

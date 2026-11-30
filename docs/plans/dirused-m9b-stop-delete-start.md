@@ -6,10 +6,10 @@
 table rows marked "M9b", and the M9b outline at the end). M9a (`docs/plans/dirused-m9a-held-file-detection.md`) is LIVE-VERIFIED.
 **Repo / branch:** wilddog64/dirused / task branch from main c91e9b7 (v0.0.25)
 **Version:** v0.0.26
-**Risk:** medium: it stops and starts a production service (Tomcat85 on us03p02ffm01). Off-hours only under `/yes`; every path
+**Risk:** medium: it stops and starts a production service (Tomcat85 on fileserver01). Off-hours only under `/yes`; every path
 after a stop the service may have taken must start it again. Review: Fable + Astra blind, Claude adjudicates.
 **Implementer:** Flash (operator 2026-11-20: "write spec M9b and dispatch to Flash"). **Verifier:** Claude (Sonnet verifier from
-Acceptance). Live check: operator, after 19:00 Pacific, on us03p02ffm01.
+Acceptance). Live check: operator, after 19:00 Pacific, on fileserver01.
 **Filed:** 2026-11-20
 **Intent approved:** operator, 2026-11-20
 **Approval:** operator 2026-11-20 ("go ahead to write spec M9b and dispatch to Flash")
@@ -24,7 +24,7 @@ Acceptance). Live check: operator, after 19:00 Pacific, on us03p02ffm01.
 ## Why
 
 Operator goal (2026-11-20): find big files easily and cut unnecessary disk alerts; the app is old and its source is out of
-reach. On us03p02ffm01 procrun keeps `tomcat85-stderr.2026-11-04.log` (138G, growing about 8.6G/day from one repeating line) and
+reach. On fileserver01 procrun keeps `tomcat85-stderr.2026-11-04.log` (138G, growing about 8.6G/day from one repeating line) and
 `tomcat85-stdout.2026-11-04.log` (8.5G) open. M9a reports them `would delete after stopping Tomcat85` in a dry run and
 `failed: in use by Tomcat85 (stop not available yet)` under `/confirm` (`Purge.cs:381`). Only a stop frees them. The team already
 restarts Tomcat after 19:00.
@@ -124,7 +124,7 @@ message (`ArgParser.cs:116-125`), add it to usage and help. `Options` gains `boo
 
 At the start of every `/purge` run (dry run or confirm), for each host mapped from the targets, from M9a `ListProcrun`: a procrun
 service that is not Running and whose install root is equal to, under, or above a target (component-wise, case-insensitive, after
-mapping to the host-local path; e.g. target `\\us03p02ffm01\d$\tomcat` → `D:\tomcat`, root `D:\Tomcat\Tomcat`) → stderr
+mapping to the host-local path; e.g. target `\\fileserver01\d$\tomcat` → `D:\tomcat`, root `D:\Tomcat\Tomcat`) → stderr
 `warning: <key> on <host> is not running; start it with: sc \\<host> start <key>`. For a local target (host `.`):
 `warning: <key> is not running; start it with: sc start <key>` (same for the §2.10 error). The run continues.
 
@@ -217,7 +217,7 @@ must:
   - id: M9
     text: "/fromlist ... /purge /confirm /yes applies the same flow with list-row statuses"
   - id: M10
-    text: "target \\\\us03p02ffm01\\d$\\tomcat with procrun root D:\\Tomcat\\Tomcat not Running prints 'warning: tomcat85 on us03p02ffm01 is not running; start it with: sc \\\\us03p02ffm01 start tomcat85' and continues; a Running service prints nothing"
+    text: "target \\\\fileserver01\\d$\\tomcat with procrun root D:\\Tomcat\\Tomcat not Running prints 'warning: tomcat85 on fileserver01 is not running; start it with: sc \\\\fileserver01 start tomcat85' and continues; a Running service prints nothing"
   - id: M11
     text: "/yes without /purge /confirm is the usage error '/yes needs /purge /confirm'; /yes is in usage, help and the /fromlist whitelist message"
   - id: M12
@@ -254,7 +254,7 @@ evidence:
   - id: E2
     proves: [M1]
     kind: live
-    command: "operator, after 19:00 Pacific, jump box: dirused \\\\us03p02ffm01\\d$\\tomcat /largest *.log /purge shows 'would delete after stopping Tomcat85' for the held stderr/stdout; then dirused \\\\us03p02ffm01\\d$\\tomcat /largest *.log /purge /confirm, answer y; dirused stops tomcat85, deletes them, starts it, reports it running; free space on d$ rises; sc \\\\us03p02ffm01 query tomcat85 shows RUNNING; the operator confirms the app responds"
+    command: "operator, after 19:00 Pacific, jump box: dirused \\\\fileserver01\\d$\\tomcat /largest *.log /purge shows 'would delete after stopping Tomcat85' for the held stderr/stdout; then dirused \\\\fileserver01\\d$\\tomcat /largest *.log /purge /confirm, answer y; dirused stops tomcat85, deletes them, starts it, reports it running; free space on d$ rises; sc \\\\fileserver01 query tomcat85 shows RUNNING; the operator confirms the app responds"
     intent: "In a window you choose, you will watch Tomcat stop, the two big redirect logs go, and Tomcat come back running, and the disk free space jump."
 interface:
   - "/yes"
@@ -306,8 +306,8 @@ interface:
 
 ## Live check 2026-11-23 (operator)
 
-On the office jump box against us03p02ffm01 (dirused v0.0.26), the operator ran `dirused /purge /fromlist m9a2.txt /confirm` and
-answered N at `Stop service Tomcat85 on us03p02ffm01 to delete 2 held file(s), 175.2 GB? ... [y/N]`. Result: both held Tomcat
+On the office jump box against fileserver01 (dirused v0.0.26), the operator ran `dirused /purge /fromlist m9a2.txt /confirm` and
+answered N at `Stop service Tomcat85 on fileserver01 to delete 2 held file(s), 175.2 GB? ... [y/N]`. Result: both held Tomcat
 redirect logs `skipped: in use, not confirmed`; the unheld 9.8 GB log `deleted`; `Purge: deleted 1 file(s), 9.8 GB freed;
 2 skipped; 0 failed`. Disk went from 94.1% CRIT to 89.2% WARN. A dry run afterwards listed the 2 held files (176.2 GB; the stderr
 log had grown 165G → 166G).

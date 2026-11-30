@@ -76,7 +76,7 @@
 
 ## Acceptance
 
-Fixture: `Now` = Mon 2026-11-23 21:00:00.1234567 -08:00, Pacific local, list of 12 rows under `\\us03p02ffm01` totalling 176.2 GB typed
+Fixture: `Now` = Mon 2026-11-23 21:00:00.1234567 -08:00, Pacific local, list of 12 rows under `\\fileserver01` totalling 176.2 GB typed
 as `C:\Users\op\m10b.txt` (full path the same), `/fromlist ... /purge /schedule 22:30`, `PlanRoot` `C:\Users\op\AppData\Local\dirused\plans`,
 `ExePath` `C:\Program Files\dirused\dirused.exe`, `UserSid` `S-1-5-21-1-2-3-1104`, `IdSuffix` → 0xa1b2, `ToolVersion` `0.0.28`, trust
 fakes = b2c's `StockSystemDrive` (no trust needed).
@@ -87,7 +87,7 @@ D-M1 expected stdout (lines joined by "\n", final "\n"):
 Scheduled purge preview (nothing is scheduled yet)
   Run:      Mon 2026-11-23 22:30 PST (06:30 UTC Tue), in 1 h 30 min
   Expires:  Tue 2026-11-24 21:00 PST (05:00 UTC Wed)
-  Host:     us03p02ffm01
+  Host:     fileserver01
   List:     C:\Users\op\m10b.txt
             12 file(s), 176.2 GB in the list
             sha256 <sha12>

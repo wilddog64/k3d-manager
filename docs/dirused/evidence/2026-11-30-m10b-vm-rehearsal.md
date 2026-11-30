@@ -8,7 +8,7 @@
 Users added to the WinRM root SDDL on this VM only).
 **Run by:** Claude, 2026-11-30 07:20–07:57 PST. Scripts and raw output: session scratchpad (not kept).
 **Not covered (needs the jump box):** domain accounts and the profile-root grants (trust refusal naming the sysadmin and the
-unresolved SID), a UNC target on `\\us03p02ffm01\d$`, rights under a night-time disconnected token (P3), a file held by a
+unresolved SID), a UNC target on `\\fileserver01\d$`, rights under a night-time disconnected token (P3), a file held by a
 **service** (Tomcat85 "skipped: held by … scheduled runs do not stop services"), and an overnight disconnect.
 
 ## Results

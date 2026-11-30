@@ -74,7 +74,7 @@ public static class SchedulePlans
 ```yaml
 must:
   - id: L-M1
-    text: "List over nine fixture plans, one per state 1-9, prints each with its exact state text; two-condition fixtures (claim cancel + not intact; claim run + report + live pid; no claim + past run+15 + task missing) show the earlier state; rows match the literal format, e.g. '20261123-2230-a1b2  Mon 2026-11-23 22:30 PST  us03p02ffm01  scheduled  12 file(s) 176.2 GB  m10b.txt'; states 1-2 rows are '<id>  -  -  <state>'; order newest run first, unreadable last; a dir named 'notes' is ignored; missing plan root → 'No scheduled purges.'"
+    text: "List over nine fixture plans, one per state 1-9, prints each with its exact state text; two-condition fixtures (claim cancel + not intact; claim run + report + live pid; no claim + past run+15 + task missing) show the earlier state; rows match the literal format, e.g. '20261123-2230-a1b2  Mon 2026-11-23 22:30 PST  fileserver01  scheduled  12 file(s) 176.2 GB  m10b.txt'; states 1-2 rows are '<id>  -  -  <state>'; order newest run first, unreadable last; a dir named 'notes' is ignored; missing plan root → 'No scheduled purges.'"
   - id: L-M2
     text: "running vs interrupted: claim 'run ... pid 42' with ProcessImagePath(42) = '<plan dir>\\\\dirused.exe' → running; = 'C:\\\\Windows\\\\notepad.exe' or null → interrupted (started Mon 22:30 PST, no report) — ...; done report → 'done (deleted 3 file(s), 52.1 GB freed; 1 skipped; 0 failed, exit 0)' for '# result: deleted 3 file(s), 52.1 GB freed; 1 skipped; 0 failed' '# exit: 0'; '# outcome: expired' → 'expired'; '# outcome: refused: plan folder contains a link' → that text; the state-2 fixture is an intact plan whose plan.txt lacks '# host:'"
   - id: L-M3

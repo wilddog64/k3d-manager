@@ -45,7 +45,7 @@ second kind of schedule beside it.
 ## Rule-instead-of-list safety model (to be specified)
 
 A rule is reviewed once and holds:
-- **Host** and an **exact folder** (e.g. `\\us03p02ffm01\d$\Tomcat\Tomcat\logs`). Wildcards in the folder are refused; no recursion
+- **Host** and an **exact folder** (e.g. `\\fileserver01\d$\Tomcat\Tomcat\logs`). Wildcards in the folder are refused; no recursion
   into subfolders.
 - A **filename pattern** that names the file kind (e.g. `tomcat85-stderr.*.log`). Broad patterns are refused: `*`, `*.*`, `*.log`
   alone, or any pattern without a literal name part (exact refusal rule to be written in the spec).
@@ -68,11 +68,11 @@ task are renewed and cancelled; caps per run vs per day.
 An alternative for held Tomcat redirect logs: truncate the file to zero without stopping Tomcat. It is designed only after the
 probe below answers; until then it is not in scope.
 
-**P-T1 (operator approved 2026-11-23, read-only, operator runs it on us03p02ffm01):** can the held `tomcat85-stderr`/`-stdout` log
+**P-T1 (operator approved 2026-11-23, read-only, operator runs it on fileserver01):** can the held `tomcat85-stderr`/`-stdout` log
 be truncated while Tomcat runs, and would writes continue at the new end of file?
 
 1. Share mode of the holding handle. Truncating needs a write open, which works only if every open handle shares write
-   (`FILE_SHARE_WRITE`). On us03p02ffm01, elevated, if Sysinternals Handle is already there:
+   (`FILE_SHARE_WRITE`). On fileserver01, elevated, if Sysinternals Handle is already there:
    `handle64.exe -accepteula -nobanner -p Tomcat85.exe tomcat85-std` — record each line; the `(RWD)`-style field is the handle's
    share flags (R = read, W = write, D = delete shared). If Handle is not on the server, copying it there is a change to an
    outward-facing system: the operator decides; otherwise use step 2 only.

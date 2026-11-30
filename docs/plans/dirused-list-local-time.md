@@ -1,7 +1,7 @@
 # dirused: the delete list shows modification times in local time, readable at a glance
 
 **Status:** LIVE-VERIFIED 2026-11-20 — E2 PASS 2026-11-20 (operator, jump box): v2 list m9a2.txt with Pacific -08:00 times; /fromlist m9a2.txt /purge on v0.0.25 same 3 rows, 0 skipped. Earlier: LANDED dirused@aa41dc0 (Flash), PR #37 merged 2e62aed, tag v0.0.24; Sonnet verifier from Acceptance: M1–M4, N1–N3 pass, mutants a–g red, 169/169 (also TZ Tokyo, Los Angeles); Windows CI green; Argon blind review clean. Claude moved the CHANGELOG entry under [Unreleased].
-**Live evidence:** 2026-11-20 · operator jump box us03p02ffm01 · dirused v0.0.24/0.0.25 · commit 2e62aed · proves E2
+**Live evidence:** 2026-11-20 · operator jump box fileserver01 · dirused v0.0.24/0.0.25 · commit 2e62aed · proves E2
 **Tracked:** dirused (OOB repo), not a k3d-manager release; no `docs/ideas.md` row (operator 2026-11-20).
 **Repo / branch:** wilddog64/dirused / task branch from main 2ca49a2 (v0.0.23)
 **Version:** v0.0.24
@@ -112,7 +112,7 @@ evidence:
   - id: E2
     proves: [M1, M2, M4]
     kind: live
-    command: "operator, jump box, read-only: dirused \\\\us03p02ffm01\\d$\\tomcat /largest /purge /savelist m9a2.txt; type m9a2.txt shows v2 and Pacific times; dirused /fromlist m9a2.txt /purge shows the same rows and statuses as the scan, 0 skipped; the v0.0.23 m9a.txt still reads"
+    command: "operator, jump box, read-only: dirused \\\\fileserver01\\d$\\tomcat /largest /purge /savelist m9a2.txt; type m9a2.txt shows v2 and Pacific times; dirused /fromlist m9a2.txt /purge shows the same rows and statuses as the scan, 0 skipped; the v0.0.23 m9a.txt still reads"
     intent: "On the jump box you will see the saved list show local Pacific times, and replaying it shows the same files with nothing skipped."
 ```
 
