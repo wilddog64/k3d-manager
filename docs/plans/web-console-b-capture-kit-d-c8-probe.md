@@ -1,6 +1,6 @@
 # Web Console B capture kit — child d: c8 sends real no-JWT requests (no-login probe, uncovered second hostname)
 
-**Status:** DISPATCHED rev 2 — Luna `v1470-wcb-c8probe`; Fable and Neon reviews adjudicated (see `## Review log`)
+**Status:** LANDED — bca42756 (auto: land 2026-11-30; verify pending); Luna `v1470-wcb-c8probe`; Fable and Neon reviews adjudicated (see `## Review log`)
 **Parent:** [`web-console-b-capture-kit.md`](web-console-b-capture-kit.md) §8 (enabling work of v1.47.0 plan 5, [`v1.45.0-web-console-b-captures.md`](v1.45.0-web-console-b-captures.md) C8; no release slot)
 **Bug:** [`docs/bugs/2026-11-28-wcb-capture-c8-cannot-send-a-request-without-a-jwt.md`](../bugs/2026-11-28-wcb-capture-c8-cannot-send-a-request-without-a-jwt.md) (P2; Argon classified P1)
 **Branch:** task branch from `k3d-manager-v1.47.0`
