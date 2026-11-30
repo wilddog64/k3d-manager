@@ -19,6 +19,8 @@
 
 **Live checks 19:30:** P3-E3 PASS on values (Claude/Codex fresh, agy no source; ages 11.1/30.4 min) — colour defect captured `docs/bugs/2026-11-29-agent-cost-quota-source-tiles-colour-inverted.md` (P3, Fable). A4b-E3 recorded; Per run evidence screenshot under agy still owed. Agent Dispatch stall section "No data" is expected (no hangs in window; series only emitted per version with stall events).
 
+**Live checks 19:40:** plan 4b LIVE-VERIFIED (A4b-E3 done). make e2e on m5 PASS but A-E3 inconclusive (no streamed job log) → rerun with a second m5 pane streaming. P1-EL1 failure path PASS (stopped at preflight-cluster: ubuntu-k3s context absent, sandbox not provisioned); healthy path needs sandbox provision (operator). Approval-card runner check is opportunistic (next cloud make-e2e-remote card). F5-EL1 last.
+
 **HoverFocus F5 LANDED** `ddd0fab` on hoverfocus v0.0.4 (pushed); F5-EL1 live check owed on m2.
 
 **HoverFocus (OOB, not k3d-manager):** F5 spec `docs/plans/hoverfocus-v0.0.4-f5-install-quits-stray-copy.md` rev 2, intents approved 2026-11-29; after the promote: push, `git -C ~/src/gitrepo/personal/hoverfocus push origin f6f4092:refs/heads/v0.0.4`, then `start --project hoverfocus --branch v0.0.4 --version v0.0.4 --slug hf004-f5 --agent codex --model gpt-6-luna`. Records live in `docs/hoverfocus/` (moved 2026-11-29). Owed live check: U2 focus border on m2.

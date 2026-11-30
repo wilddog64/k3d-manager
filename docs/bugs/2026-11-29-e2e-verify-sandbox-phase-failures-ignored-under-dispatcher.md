@@ -7,6 +7,7 @@
 **Should have been caught by:** offline test (no test called the function the way the dispatcher does, inside `||`)
 **Introducing change reviewed:** unknown
 **Waiting on:** live check — since 2026-11-29
+**Live P1-EL1 (partial, 2026-11-29 19:30 PST, m5, operator ran make e2e-sandbox; Claude read summary `~/.k3dm/e2e/1796009400-26117.json`):** failure path PASS — preflight found kubecontext `ubuntu-k3s` absent (ACG sandbox not provisioned), the run stopped there with exit 1, summary `phase: preflight-cluster`, `result: fail`; no later phase ran. Healthy path NOT yet shown (needs the sandbox provisioned: `make e2e-sandbox-provision` or `make up` with k3s-aws, operator). Noise: the cleanup trap still runs `kubectl --context ubuntu-k3s ... delete externalsecret` and prints a context error.
 **Prior art:** exact-slug pass: none; `make find-similar-docs` not run (embeddings credential unavailable: login keychain locked to this session)
 **Approval:** operator 2026-11-29 — "please write P1 and have Fable, Neon, and Carbon review it. after that send intents for me to review"
 **Intent approved:** operator, 2026-11-29

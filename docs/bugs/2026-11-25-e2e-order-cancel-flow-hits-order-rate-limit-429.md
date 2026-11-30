@@ -9,6 +9,7 @@
 **Should have been caught by:** unknown
 **Introducing change reviewed:** unknown
 **Waiting on:** live check — since 2026-11-29 (A-E3: make e2e on m5 after promote; then the e2e-tests PR for B)
+**Live A-E3 (inconclusive, 2026-11-29 19:25 PST, m5):** `make e2e` passed (summary `1796009098-16539.json` exit_code 0, result pass), but the per-attempt evidence was not captured: Claude did not stream `job/e2e-run-<id>` during running-playwright, and the recorded make log (`make-e2e-20261130T032458Z.log`, 75 lines) has no Playwright output (RATE_LIMIT_EXCEEDED 0 there proves nothing). Needs one more `make e2e` with the job log streamed from a second m5 pane.
 **Fix commit:** c0c046af (k3d-manager), d80582d (shopping-cart-e2e-tests)
 **Prior art:** `make find-similar-docs` not run (vector store unavailable); grep for `RATE_LIMIT_EXCEEDED`/429 in `docs/bugs` and `docs/issues` found no e2e or order-service match
 **Filed:** 2026-11-25
