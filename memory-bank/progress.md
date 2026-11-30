@@ -1,4 +1,5 @@
 # Progress — v1.47.0 in progress (older entries: `memory-bank/archive/progress-2026-11-28.md` (full text of this file before compression), then `-2026-11-22.md`, `-2026-11-21.md`, `-2026-11-20.md`; open work lives in `docs/bugs/` Waiting-on lines and the dispatch ledger)
+- 2026-11-30 06:50 PST: ACG login P1 fix dispatched (`v1470-acglogin-two-step`, Luna, lib-foundation release/v0.5.14) after Fable + Neon reviews and operator intent approval; sibling P2 bug captured (`sandbox.js:140`).
 - 2026-11-30 04:50 PST: ACG login P1 fix spec written (`docs/bugs/2026-11-30-acg-login-two-step-identifier-first-form.md`): two-step email/password flow + form-scoped submit (banner trap). Next reviews + intents.
 - 2026-11-30 04:25 PST: ACG login P1 — screen 1 of the new Pluralsight sign-in captured read-only on m4; cause proven (identifier-first form, `input#email-address` misses `EMAIL_SELECTOR`, password on a later screen). Waiting on operator for screen 2.
 - 2026-11-30 00:15 PST: session handoff written (ACG login P1 blocks v1.47.0 release PR; HoverFocus F5-EL1 owed); prior sections archived to `memory-bank/archive/activeContext-2026-11-30.md`.
