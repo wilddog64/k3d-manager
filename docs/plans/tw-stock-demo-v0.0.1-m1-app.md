@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.1 M1 — loader, live poller, schema, manifests and Grafana dashboard (offline-tested, no hub change)
 
-**Status:** DISPATCHED — Luna `tsd-m1-app` (2026-11-30)
+**Status:** LANDED — tw-stock-demo@1ab8f653 (auto: land 2026-11-30; verify pending); Luna `tsd-m1-app` (2026-11-30)
 **Tracked:** tw-stock-demo (OOB repo), not a k3d-manager release.
 **Approval:** operator 2026-11-30 — "I would like to write a demo Stock Analysis app, maybe quick k8s little app that show
 stock k-line and other on grafana dashboard"; "I would treat this as an out of band project. it's a quick demo"; choices
