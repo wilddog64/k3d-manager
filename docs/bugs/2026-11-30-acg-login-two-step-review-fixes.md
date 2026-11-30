@@ -5,7 +5,9 @@
 **Introduced by:** lib-foundation `43ee50c` (release/v0.5.14)
 **Should have been caught by:** review
 **Introducing change reviewed:** yes (Argon, PR #98 diff review `v1470-libf-v0514-review-argon`; spec had Fable + Neon)
-**Waiting on:** operator decision — since 2026-11-30 (intents)
+**Waiting on:** dispatch — since 2026-11-30
+**Intent approved:** operator, 2026-11-30
+**Intent approval words:** "Approved" (E1, E2; also: no extra Fable/Neon spec round, Argon re-reviews the fix diff)
 **Severity:** medium — today's page works (both submits carry `type="submit"`, capture `~/.local/share/k3d-manager/acg-captures/2026-11-30-signin-m4/`); a small page change would hang 15 s and throw without a diagnostic
 **Detected by:** Argon blind diff review of PR #98 (findings 1, 2, 3, 5) and Claude's verification mutants (form scoping untested)
 **Prior art:** parent spec above (same code, same session); `make find-similar-docs` not run (embeddings Keychain item locked over SSH)
