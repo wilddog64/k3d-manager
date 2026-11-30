@@ -36,6 +36,12 @@ dashboard. Tests are offline against captured fixtures in `tests/fixtures/`.
    ConfigMap mount with `PYTHONPATH=/app`; will `psql` find `/app/schema.sql`?
 6. Tests: which rule above has no test that would fail if it were broken? Can any test reach the network?
 
+## Round 2 (2026-11-30)
+
+Re-review after `0410fa5`, which addresses round-1 findings 1–7 (spec
+`docs/tw-stock-demo/bugs/2026-11-30-tw-stock-demo-pr1-argon-review-fixes.md`). Check each earlier finding is fixed and
+look for anything the fixes broke. The Grafana Prometheus queries keep `"$code"` on purpose (codes are now alphanumeric).
+
 ## Output
 
 A verdict (APPROVE / NEEDS FIXES / REJECT), then numbered findings with severity (blocker / should / nit), file:line,
