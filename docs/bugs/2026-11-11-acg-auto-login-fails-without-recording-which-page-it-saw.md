@@ -4,7 +4,7 @@
 **Priority:** P2 — `/cluster-up aws` from Slack fails at step 1 whenever the Pluralsight session lapses; workaround: sign in by hand on the M5's CDP Chrome (:9222) and rerun
 **Classified:** P2 by gemini-4-argon-medium, 2026-11-12 (Unattended ACG auto-login fails without diagnostic logging when the session expires, but operators can work around it by signing in manually on the host's CDP Chrome); Claude proposed P2. Agreed.
 **Triage:** carry → v1.44.0 (own dispatch) — grooming 2026-11-12, operator.
-**Waiting on:** live check — since 2026-11-14 (next lapsed Pluralsight session, after the subtree pull)
+**Waiting on:** operator decision — since 2026-11-29 (recurrence: DIAG line works, screenshot failed, login form selectors match nothing; needs a selector-fix decision)
 **Introduced by:** unknown
 **Should have been caught by:** live check
 **Severity:** medium — unattended cluster-up depends on a human at the M5's screen every few days; each recurrence of this flow is diagnosed by guessing
@@ -161,3 +161,26 @@ Evidence:
 - **E2 (live): pending.** It needs the lib-foundation v0.5.6 release, the subtree pull here, and the next lapsed
   Pluralsight session on the M5.
 
+
+## Recurrence — 2026-11-29 (m5, `make e2e-sandbox-provision`, run `1796010286-26748`)
+
+Operator ran `make e2e-sandbox-provision` on the hub (login Keychain unlocked in that SSH session). Step 1/12 of
+`make up CLUSTER_PROVIDER=k3s-aws`, ~19:55 PST, captured by Claude from tmux (secrets filtered):
+
+    ACG_CREDENTIALS: username=present [password present]
+    INFO: Session not authenticated — attempting headless Pluralsight login...
+    ACG_LOGIN_FIELDS_MISSING: email=missing ...
+    ACG_LOGIN_DIAG: reason=login_form_unavailable url=https://app.pluralsight.com/id title="Sign-in - Pluralsight" challenge=no email_matches=0 password_matches=0 signed_out=yes logged_in=no screenshot=failed
+    ERROR: Pluralsight login timeout
+    ERROR: [e2e] sandbox provisioning: make up CLUSTER_PROVIDER=k3s-aws failed; see its output above
+
+What this shows:
+- The diagnostic fix (`c7384ff`, lib-foundation v0.5.6) works as far as the `ACG_LOGIN_DIAG` line: page, URL, title and
+  no challenge are recorded. Its screenshot did not (`screenshot=failed`).
+- The login itself still fails: on the real sign-in page, neither the email nor the password selector matches
+  (`email_matches=0 password_matches=0`) and there is no challenge, which points to a changed Pluralsight sign-in form
+  (or a form rendered where the lookup does not see it, e.g. an iframe or delayed render), not to a lapsed credential.
+- The e2e run stopped at that step with exit 1 and named it (v1.47.0 P1 behaviour, P1-EL1 failure path).
+
+Workaround unchanged: sign in by hand on the m5's CDP Chrome (:9222), then rerun. Next step for triage: a selector fix
+in lib-foundation from a capture of the current sign-in DOM (and fix the screenshot so the next recurrence carries it).

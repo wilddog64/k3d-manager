@@ -27,6 +27,8 @@
 
 **19:48:** PR #13 merged `5e686a05` (operator, admin bypass; Claude turned enforce_admins off for the merge and back on after, verified true); e2e-tests checkout back on main. Order 429 bug LIVE-VERIFIED. e2e-sandbox-provision rerun in progress (watcher running).
 
+**19:58:** e2e-sandbox-provision failed at step 1 (Pluralsight headless login: login_form_unavailable, email/password selectors 0 matches, no challenge) → Recurrence appended to `docs/bugs/2026-11-11-acg-auto-login-fails-without-recording-which-page-it-saw.md`. Workaround: operator signs in on m5 CDP Chrome :9222, rerun. P1-EL1 healthy path still owed.
+
 **HoverFocus F5 LANDED** `ddd0fab` on hoverfocus v0.0.4 (pushed); F5-EL1 live check owed on m2.
 
 **HoverFocus (OOB, not k3d-manager):** F5 spec `docs/plans/hoverfocus-v0.0.4-f5-install-quits-stray-copy.md` rev 2, intents approved 2026-11-29; after the promote: push, `git -C ~/src/gitrepo/personal/hoverfocus push origin f6f4092:refs/heads/v0.0.4`, then `start --project hoverfocus --branch v0.0.4 --version v0.0.4 --slug hf004-f5 --agent codex --model gpt-6-luna`. Records live in `docs/hoverfocus/` (moved 2026-11-29). Owed live check: U2 focus border on m2.
