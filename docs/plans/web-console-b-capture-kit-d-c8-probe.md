@@ -1,6 +1,6 @@
 # Web Console B capture kit — child d: c8 sends real no-JWT requests (no-login probe, uncovered second hostname)
 
-**Status:** DRAFT rev 2 — Fable and Neon blind reviews adjudicated (all findings accepted, see `## Review log`); awaiting intent approval
+**Status:** DISPATCHED rev 2 — Luna `v1470-wcb-c8probe`; Fable and Neon reviews adjudicated (see `## Review log`)
 **Parent:** [`web-console-b-capture-kit.md`](web-console-b-capture-kit.md) §8 (enabling work of v1.47.0 plan 5, [`v1.45.0-web-console-b-captures.md`](v1.45.0-web-console-b-captures.md) C8; no release slot)
 **Bug:** [`docs/bugs/2026-11-28-wcb-capture-c8-cannot-send-a-request-without-a-jwt.md`](../bugs/2026-11-28-wcb-capture-c8-cannot-send-a-request-without-a-jwt.md) (P2; Argon classified P1)
 **Branch:** task branch from `k3d-manager-v1.47.0`
@@ -8,7 +8,8 @@
 **Implementer:** Luna (codex, `gpt-6-luna`), proposed
 **Verifier:** Claude, from `## Acceptance` only; the live run is the redo of C8 in a sitting, by the operator
 **Filed:** 2026-11-30
-**Intent approved:** pending
+**Intent approved:** operator, 2026-11-30
+**Intent approval words:** "approved"
 **Approval:** operator, 2026-11-30: "yes, please start plan 5's kit-fix child spec, and have Fable/Neon review. send intents back to me for review and approval"
 
 ## Why
