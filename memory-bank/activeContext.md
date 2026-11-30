@@ -1,4 +1,4 @@
-## Handoff — 2026-11-29 18:50 PST — P1 fix and 4b exited, verify first — START HERE
+## Handoff — 2026-11-29 20:05 PST — P1 fix and 4b exited, verify first — START HERE
 
 - **Operator:** home this evening. Only they can: promote (`make hub-deploy REF=<sha>` after CI is green on the head), live checks, plan 5's last capture sitting, plan 2 intents, release merge. Merges are theirs (v1.46.0 was merged by the operator with `!` in a Claude session, transcript `6cff379b`).
 
@@ -8,6 +8,8 @@
 4. **After promote (operator), live checks Claude reads:** plan 3 P3-E3, 4a A4a-E3, e2e 429 A (`make e2e` on m5; then open the shopping-cart-e2e-tests PR for B, branch `fix/cancel-tests-assert-invalid-state`, merge after A is live; switch that checkout back to `main`), P1-EL1, approval-card runner. v1.46.0 leftover: cloud-session setsid check (`docs/bugs/2026-11-25-cloud-request-helper-dies-where-posix-spawn-setsid-unsupported.md`, needs a claude.ai/code session).
 5. **v1.47.0 remaining:** plan 2 (`docs/plans/v1.47.0-slack-agent-dispatch-first-slice.md`, live proofs + intents; candidate to move to v1.48.0 if the operator wants a sooner release); plan 5 (`docs/plans/v1.45.0-web-console-b-captures.md`: sittings 1+2 done; c8 kit fix child first, then one sitting for c8, `api --after-disable`, c9); 23 carried bugs (P2 first: stale-sandbox ambient CONFIRM, hub-promote tag push, promote-mover trusts any ref).
 6. **Groom 2026-11-29 done** (`docs/grooming/2026-11-29.md`): triage applied, v1.46.1 folded into v1.47.1 (18 bugs), waiting-on-you queue = v1.48.0 plan 4 (spec to write), Codex-as-coordinator backlog 19.
+
+**HoverFocus (OOB, not k3d-manager):** F5 spec `docs/plans/hoverfocus-v0.0.4-f5-install-quits-stray-copy.md` rev 2, intents approved 2026-11-29; after the promote: push, `git -C ~/src/gitrepo/personal/hoverfocus push origin f6f4092:refs/heads/v0.0.4`, then `start --project hoverfocus --branch v0.0.4 --version v0.0.4 --slug hf004-f5 --agent codex --model gpt-6-luna`. Records live in `docs/hoverfocus/` (moved 2026-11-29). Owed live check: U2 focus border on m2.
 
 **Dispatches:** 3 count toward WIP (P1, 4b exited-not-landed; child d running). Exited review rows to close (operator OK needed): `v1470-e2e429-review-neon/-carbon`, `v1470-p1-review-neon/-carbon`.
 

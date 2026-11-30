@@ -1,6 +1,6 @@
 # hoverfocus v0.0.4 F5 — `make install` quits a HoverFocus that launchd did not start
 
-**Status:** SPEC rev 2 — Fable + Neon blind reviews of rev 1 applied (2026-11-29); intents await operator
+**Status:** SPEC rev 2 — Fable + Neon blind reviews of rev 1 applied (2026-11-29); intents approved; dispatch to Luna
 **Review:** rev 1 — Fable (Agent, model fable) NEEDS FIXES (1 blocker, 6 should-fix); Neon (`gemini-4-neon-high`,
 dispatch `hf004-f5-review-neon`) NEEDS FIXES (2 blockers, 4 should-fix). Shared: stub logs break the snapshot asserts;
 fixture pids could be real; SSH fallthrough; exact pid parse; kill stub must refuse the agent pid; live check needs an SSH
@@ -13,6 +13,8 @@ rev 2 takes Fable's (a stale build beats no HoverFocus when recovery needs sudo)
 **Risk:** low-medium (install path only; it signals a user process, so the pid selection must be exact)
 **Implementer:** Luna (codex, `gpt-6-luna`). **Verifier:** Claude, from `## Acceptance` only.
 **Filed:** 2026-11-29
+**Intent approved:** operator, 2026-11-29
+**Intent approval words:** "Approve, dispatch to Luna" (F5-E1 and F5-EL1 as shown, rev 2)
 
 ## Problem (self-contained; the worker cannot read the bug doc)
 
