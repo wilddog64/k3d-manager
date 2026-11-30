@@ -153,3 +153,4 @@ LANDED bca42756 (+38355aab) 2026-11-30: round 2 verified — land gate (make tes
 ## dirused v0.0.28 (2026-11-30)
 
 PR #41 `m10b-scheduled-purge` → main opened (M10b + febd749). Blind Argon review `dirused-pr41-review-argon` running (brief `docs/plans/review-dirused-v0.0.28-pr41.md`). Then operator merges → tag v0.0.28 → jump box `/update` → E-B3L1, E-B3L2, E-SZ-live → VM cleanup. tw-stock-demo M1 dispatched to Luna `tsd-m1-app` (intents approved operator 2026-11-30 "approved").
+PR #41 MERGED 748a01d (operator, 2026-11-30 18:46Z, before the Argon review was read). Argon NEEDS FIXES, no blocker; 4 should + 2 nits captured P3 `docs/dirused/bugs/2026-11-30-dirused-schedule-hardening-from-pr41-argon-review.md` (target v0.0.29). Tag v0.0.28 pushed; release run 46488194417. Next: operator `dirused /update` on jump box → E-B3L1, E-B3L2, E-SZ-live → VM cleanup.
