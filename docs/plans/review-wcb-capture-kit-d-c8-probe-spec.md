@@ -29,4 +29,4 @@ Rank findings blocker / should-fix / nit, each with file:line and a concrete fai
 
 ## Files
 
-Read only: the files named above.
+Read only: `docs/plans/web-console-b-capture-kit-d-c8-probe.md`, `scripts/lib/wcb_capture/c8c9.py`, `scripts/tests/bin/test_wcb_capture_browser.py`, `scripts/tests/bin/test_wcb_capture_e2e.py`, `docs/plans/web-console-b-capture-kit.md`, and the other files named above.
