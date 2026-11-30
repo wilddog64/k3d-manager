@@ -194,9 +194,11 @@ make e2e-sandbox-provision                 # admin-authorized: provision if ubun
 ./scripts/k3d-manager e2e_verify_sandbox  # equivalent, direct dispatch
 ```
 
-`make e2e-sandbox` is the Tier 2 counterpart to `make e2e`. Run it from your own
-terminal: the preflight's one-time interactive ACG login needs a real TTY, so it
-cannot run unattended; the full output is recorded at
+`make e2e-sandbox` is the Tier 2 counterpart to `make e2e`. From a terminal (tmux) it
+prompts for the ACG login when needed. Unattended runs from Slack or the cloud bridge
+(`make-e2e-sandbox`, approval-gated; see `docs/howto/cloud-session-requests.md`) log in
+headlessly from Keychain and fail closed with `ACG_SESSION_EXPIRED` or
+`ACG_LOGIN_MFA_REQUIRED` instead of waiting for a TTY. The full output is recorded at
 `~/.k3dm/e2e/make-e2e-<UTC timestamp>.log` (or `make-e2e-sandbox-<UTC timestamp>.log`).
 
 **Prerequisite: a live `ubuntu-k3s` kubecontext.** Tier 2 does not provision the

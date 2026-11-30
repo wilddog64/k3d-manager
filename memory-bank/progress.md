@@ -1,4 +1,5 @@
 # Progress — v1.47.0 in progress (older entries: `memory-bank/archive/progress-2026-11-28.md` (full text of this file before compression), then `-2026-11-22.md`, `-2026-11-21.md`, `-2026-11-20.md`; open work lives in `docs/bugs/` Waiting-on lines and the dispatch ledger)
+- 2026-11-29 18:50 PST: plan 1 child d LANDED `6ba72cb0` (Flash; Claude verified); D-M2 gap in vcluster-e2e-harness.md fixed by Claude (operator OK). P1 CI on 0d00c074 cancelled by the 4b push; one push of the final head for CI. agy probe OK (no re-sign).
 - 2026-11-29 18:20 PST: plan 4b LANDED `414d32ca` (Luna; Claude verified, mutants proven applied); A4b-E3 live after promote; 4th-recurrence neon/carbon bug now unblocked (same files).
 - 2026-11-29 17:50 PST: P1 sandbox errexit LANDED `53f29468` (Luna; Claude verified: both shells, pre-fix red per case, 3 mutants, bats 1.11 Docker); pushed for CI; P1-EL1 live after promote.
 - 2026-11-29 17:05 PST: session handoff written; prior sections appended to `memory-bank/archive/activeContext-2026-11-29.md`.
