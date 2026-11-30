@@ -1,12 +1,13 @@
 # e2e_verify_sandbox ignores a failed phase when called by the dispatcher (relies on set -e, which `||` disables)
 
-**Status:** LANDED — `53f29468` (Luna, verified by Claude 2026-11-29: 136/136 bash 5 + 3.2; every T-A/T-B case, :535/:538, T-D, T-E red on pre-fix; 3 mutants caught; bats/bats:1.11.0 lock suite 12/12, test 3 red on pre-fix); P1-E2 CI and P1-EL1 live pending
+**Status:** LIVE-VERIFIED 2026-11-29 — P1-EL1 both paths on the hub (m5, deploy/hub `1818646e`): failure path twice (preflight-cluster with ubuntu-k3s absent; ACG login step during provisioning), each stopped at the failing step with exit 1 and named it; healthy path run `1796011956-23937` (make e2e-sandbox-provision after a manual Pluralsight sign-in): provisioned k3s-aws, switched to Stripe, Tier 2 passed, summary exit_code 0 result pass phase recording-result. Previously: LANDED — `53f29468` (Luna, verified by Claude 2026-11-29: 136/136 bash 5 + 3.2; every T-A/T-B case, :535/:538, T-D, T-E red on pre-fix; 3 mutants caught; bats/bats:1.11.0 lock suite 12/12, test 3 red on pre-fix); P1-E2 CI and P1-EL1 live pending
+**Live evidence:** 2026-11-29 · run 1796011956-23937 · env hub-m5-acg-sandbox · scenario make-e2e-sandbox-provision · commit 1818646e · proves fix
+**Fix commit:** 53f29468
 **Priority:** P1 — release-branch CI red since `217c09fb` (blocks the v1.47.0 promote and release PR); and a Tier 2 run on the hub continues past a failed preflight
 **Classified:** P1 by gemini-4-argon-medium, 2026-11-29 — Failed sandbox phases are ignored under the dispatcher's `||` invocation, causing runs to provision and execute against broken states and failing CI without a workaround.
 **Introduced by:** pre-existing — `e2e_verify_sandbox` phase calls were unchecked since Tier 2 shipped (`925c43e7`, v1.37.0 era; v1.36.0 release); exposed by v1.47.0 plan 1 child a `217c09fb`, which added `e2e_sandbox_lock.bats` test 3
 **Should have been caught by:** offline test (no test called the function the way the dispatcher does, inside `||`)
 **Introducing change reviewed:** unknown
-**Waiting on:** live check — since 2026-11-29
 **Live P1-EL1 (partial, 2026-11-29 19:30 PST, m5, operator ran make e2e-sandbox; Claude read summary `~/.k3dm/e2e/1796009400-26117.json`):** failure path PASS — preflight found kubecontext `ubuntu-k3s` absent (ACG sandbox not provisioned), the run stopped there with exit 1, summary `phase: preflight-cluster`, `result: fail`; no later phase ran. Healthy path NOT yet shown (needs the sandbox provisioned: `make e2e-sandbox-provision` or `make up` with k3s-aws, operator). Noise: the cleanup trap still runs `kubectl --context ubuntu-k3s ... delete externalsecret` and prints a context error.
 **Prior art:** exact-slug pass: none; `make find-similar-docs` not run (embeddings credential unavailable: login keychain locked to this session)
 **Approval:** operator 2026-11-29 — "please write P1 and have Fable, Neon, and Carbon review it. after that send intents for me to review"
