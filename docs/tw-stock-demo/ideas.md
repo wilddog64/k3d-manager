@@ -7,3 +7,4 @@ never in `docs/ideas.md` or `docs/bugs/`, and its work never enters a k3d-manage
 
 | Date | Idea | Source | Status |
 |---|---|---|---|
+| 2026-11-30 | `export daily` fetches the full TPEx payload (~5 MB) once per OTC ticker; fetch once and parse all OTC codes (Argon round-2 nit on PR #1; harmless with one OTC ticker) | Argon review | new |
