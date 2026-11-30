@@ -17,6 +17,7 @@ placeholders of the same length (`fileserver01`, `fileserver02`) in test data, `
 | File | Change |
 |---|---|
 | everything in the diff | read only |
+| `docs/purge.md`, `tools/m10b3-probes.ps1`, `tests/Dirused.Tests.Portable/` | read only |
 
 ## Questions
 
