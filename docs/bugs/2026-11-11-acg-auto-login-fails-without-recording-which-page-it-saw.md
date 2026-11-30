@@ -1,10 +1,10 @@
 # Bug: ACG unattended login fails with `ACG_LOGIN_FIELDS_MISSING` and records nothing about the page it saw
 
-**Status:** LANDED — lib-foundation `c7384ff` on `release/v0.5.6`, 2026-11-14; reaches k3d-manager after the lib-foundation v0.5.6 release and subtree pull
-**Priority:** P2 — `/cluster-up aws` from Slack fails at step 1 whenever the Pluralsight session lapses; workaround: sign in by hand on the M5's CDP Chrome (:9222) and rerun
+**Status:** OPEN — recurrence 2026-11-29: Pluralsight changed its login method, so unattended ACG login cannot sign in; the login flow needs a rewrite (the 2026-11-14 diagnostics from lib-foundation `c7384ff` are in place and recorded the failure)
+**Priority:** P1 (operator, 2026-11-29: "go with P1") — unattended ACG login is broken for `make up` k3s-aws, `make e2e-sandbox-provision` and Slack `/cluster-up aws`; the manual sign-in workaround is hard on the new login method. Previously P2.
 **Classified:** P2 by gemini-4-argon-medium, 2026-11-12 (Unattended ACG auto-login fails without diagnostic logging when the session expires, but operators can work around it by signing in manually on the host's CDP Chrome); Claude proposed P2. Agreed.
-**Triage:** carry → v1.44.0 (own dispatch) — grooming 2026-11-12, operator.
-**Waiting on:** operator decision — since 2026-11-29 (recurrence: Pluralsight changed its login method (operator); login flow needs a rewrite; re-triage, Claude proposes P1)
+**Triage:** P1 → blocks the v1.47.0 release PR (operator, 2026-11-29). Earlier: carry → v1.44.0 (grooming 2026-11-12).
+**Waiting on:** operator decision — since 2026-11-29 (P1 fix spec: capture the new Pluralsight sign-in flow read-only first, per "prove external behaviour before dispatch")
 **Introduced by:** unknown
 **Should have been caught by:** live check
 **Severity:** medium — unattended cluster-up depends on a human at the M5's screen every few days; each recurrence of this flow is diagnosed by guessing
@@ -15,7 +15,7 @@
 **Filed:** 2026-11-11
 **Detected by:** Claude, reviewing operator Slack job `eebeb490` on the M5
 **Affected:** lib-foundation `scripts/lib/acg/playwright/lib/pluralsight_login.js` (`loginWithPage`, `:108-143`), `scripts/lib/acg/acg_session_check.js` (`_main`, `:53-107`)
-**Branch:** `k3d-manager-v1.43.15` (spec); fix lands upstream in lib-foundation first, then subtree pull
+**Branch:** fix upstream in lib-foundation first (new release, then subtree pull into `k3d-manager-v1.47.0`); earlier spec branch `k3d-manager-v1.43.15`
 **Release:** carried to v1.44.0 unless it lands in v1.43.15 — operator 2026-11-11: "sounds good" (to keeping P2 and carrying it). Workaround: sign in by hand on the M5's CDP Chrome; M5 job history shows one lapse in 9 days between uses (`7bd85dcc` 2026-11-01 OK, `eebeb490` 2026-11-10 expired), and auto-login has never succeeded on the M5
 
 ## Observed (M5, 2026-11-11, job output `~/.local/share/k3d-manager/webhook-jobs/eebeb490/output`)
