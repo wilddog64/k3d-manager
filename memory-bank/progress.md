@@ -79,3 +79,4 @@
 - 2026-11-30: dirused PR #41 merged; v0.0.28 tagged; Argon findings filed P3.
 - 2026-11-30: dirused v0.0.28 on jump box; E-SZ-live PASS (stderr 51G first run). Next E-B3L1, E-B3L2.
 - 2026-11-30: dirused E-B3L1 PASS on jump box (trust refusal then trust, run done 3 deleted, cancel ok). E-B3L2 tonight. k3d-manager CI green on 92998499 (includes c8 bca42756).
+- 2026-11-30: dirused E-B3L2 CANCELLED at security team's request (ec8a cancelled, `\dirused-probe` task folder deleted). E-B3L2 owed; needs detection record + allowlist first.
