@@ -29,7 +29,7 @@
 - M5 is the hub; M4 is the dev node and this session's host (its kube context is dead: query M5 over ssh). Operator works from M2 via SSH into M4.
 - Every fix: Claude reviews the diff, independent verifier from the Acceptance block only (mutants per must_not, pre-fix red), Claude reproduces at least the top gap, land alone, then record. Record verify only from evidence captured now.
 - Luna's sandbox has no network: put upstream facts in the spec with citation. Worker cannot run swift/localhost-bind suites: Claude reruns outside the sandbox.
-- Fresh shells need `export SSH_AUTH_SOCK=/var/run/com.apple.launchd.uw3bpQR945/Listeners` to push; `cd` is broken by smartcd (use `git -C`, absolute paths).
+- To push, use the session's own `SSH_AUTH_SOCK` (check `ssh-add -l`; the old `uw3bpQR945` socket refused publickey 2026-11-30; find the live one with `ls -d /var/run/com.apple.launchd.*/Listeners`); `cd` is broken by smartcd (use `git -C`, absolute paths).
 - Rule "enabling work rides with its parent": `docs/process/rules.md#enabling-work` (`0c07aeab`).
 
 ## Dispatcher task closeout (standing workflow)
