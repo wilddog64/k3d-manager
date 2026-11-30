@@ -1,11 +1,11 @@
 # Bug: ACG two-step login (v0.5.14) — form submit needs an explicit type, every sign-in waits 3 s for MFA, untested branches
 
-**Status:** OPEN — child fix spec, 2026-11-30
+**Status:** LANDED — lib-foundation `release/v0.5.14` `d5bf2b4` (2026-11-30, Luna, verified by Claude); Argon re-review of the delta running
 **Priority:** P1 — rides with its parent `docs/bugs/2026-11-30-acg-login-two-step-identifier-first-form.md` (lib-foundation PR #98, blocks the v1.47.0 release PR)
 **Introduced by:** lib-foundation `43ee50c` (release/v0.5.14)
 **Should have been caught by:** review
 **Introducing change reviewed:** yes (Argon, PR #98 diff review `v1470-libf-v0514-review-argon`; spec had Fable + Neon)
-**Waiting on:** dispatch — since 2026-11-30
+**Waiting on:** investigation — since 2026-11-30 (Argon delta re-review)
 **Intent approved:** operator, 2026-11-30
 **Intent approval words:** "Approved" (E1, E2; also: no extra Fable/Neon spec round, Argon re-reviews the fix diff)
 **Severity:** medium — today's page works (both submits carry `type="submit"`, capture `~/.local/share/k3d-manager/acg-captures/2026-11-30-signin-m4/`); a small page change would hang 15 s and throw without a diagnostic
@@ -115,3 +115,16 @@ never `npm install`; the link shows as untracked (the `.gitignore` rule does not
    if the sandbox cannot launch Chromium.
 2. For each `must_not` mutant: apply, show the test red, restore, show green.
 3. Commit on the task branch only; list every choice the spec did not decide.
+
+## Verification — 2026-11-30 (Claude, m4, outside the worker sandbox)
+
+| Check | Result |
+|---|---|
+| Diff vs spec | matches Fix A-E and Files; no out-of-scope file |
+| `npm run check` / jest / `test:e2e` | exit 0 / 85/85 / 14/14 (worker sandbox could not launch Chromium) |
+| New tests on `43ee50c` code | 2 jest red; E2 untyped-submit red (16.6 s timeout throw), other 6 green (N2 green by design) |
+| Mutant N2 skip form branch | killed: E2 one-step (search form submitted) + 2 jest |
+| Mutant N3 vanished branch off | killed: 2 jest |
+| Mutant N4 always 3 s MFA probe | killed: 1 jest |
+| Land gate | `npm run check && jest && playwright test`, passed; pushed `43ee50c..d5bf2b4` |
+
