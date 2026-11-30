@@ -246,12 +246,12 @@ function _e2e_sandbox_wait_gateway() {
 
 function _e2e_sandbox_enable_stripe() {
   _E2E_PROFILE_SET=1
-  _e2e_sandbox_set_profile stripe
-  _e2e_sandbox_wait_gateway stripe
-  _e2e_sandbox_kc -n shopping-cart-apps rollout restart deployment/order-service
-  _e2e_sandbox_kc -n shopping-cart-payment rollout restart deployment/payment-service
-  _e2e_sandbox_kc -n shopping-cart-apps rollout status deployment/order-service --timeout="${E2E_ROLLOUT_TIMEOUT}s"
-  _e2e_sandbox_kc -n shopping-cart-payment rollout status deployment/payment-service --timeout="${E2E_ROLLOUT_TIMEOUT}s"
+  _e2e_sandbox_set_profile stripe || return "$?"
+  _e2e_sandbox_wait_gateway stripe || return "$?"
+  _e2e_sandbox_kc -n shopping-cart-apps rollout restart deployment/order-service || return "$?"
+  _e2e_sandbox_kc -n shopping-cart-payment rollout restart deployment/payment-service || return "$?"
+  _e2e_sandbox_kc -n shopping-cart-apps rollout status deployment/order-service --timeout="${E2E_ROLLOUT_TIMEOUT}s" || return "$?"
+  _e2e_sandbox_kc -n shopping-cart-payment rollout status deployment/payment-service --timeout="${E2E_ROLLOUT_TIMEOUT}s" || return "$?"
 }
 
 function _e2e_sandbox_clear_profile() {
@@ -499,7 +499,7 @@ function e2e_sandbox_preview() {
 }
 
 function e2e_verify_sandbox() {
-  local run_id candidate_digest="${1:-}" job_name image manifest_file rc=1 via token lock_meta lock_owner lock_pid age now lock_state
+  local run_id candidate_digest="${1:-}" job_name image manifest_file rc=1 phase_rc via token lock_meta lock_owner lock_pid age now lock_state
   E2E_SANDBOX_LOCK="${E2E_SANDBOX_LOCK:-${E2E_REPORT_DIR}/sandbox.lock}"
   via="${K3DM_E2E_VIA:-tmux}"
   case "$via" in slack|bridge|tmux) ;; *) via=tmux ;; esac
@@ -533,9 +533,11 @@ function e2e_verify_sandbox() {
   trap 'exit 129' HUP
   local old_tier="${E2E_TIER}" old_project="${E2E_PROJECT}"
   _e2e_load_deps
+  phase_rc=$?; [[ "$phase_rc" -eq 0 ]] || exit "$phase_rc"
   if ! declare -f acg_extend_playwright >/dev/null 2>&1 && [[ -r "${PLUGINS_DIR}/acg.sh" ]]; then
     # shellcheck source=/dev/null
     source "${PLUGINS_DIR}/acg.sh"
+    phase_rc=$?; [[ "$phase_rc" -eq 0 ]] || exit "$phase_rc"
   fi
   export E2E_TIER=sandbox E2E_PROJECT=stripe
   run_id="$(date +%s)-${RANDOM}"
@@ -548,17 +550,23 @@ function e2e_verify_sandbox() {
   _E2E_SUMMARY_WRITTEN=0
   _E2E_PROFILE_SET=0
   mkdir -p "$E2E_REPORT_DIR"
+  phase_rc=$?; [[ "$phase_rc" -eq 0 ]] || exit "$phase_rc"
   _e2e_sandbox_preflight_auth
+  phase_rc=$?; [[ "$phase_rc" -eq 0 ]] || exit "$phase_rc"
   if [[ "${E2E_SANDBOX_PROVISION:-0}" == "1" ]] && ! _e2e_sandbox_cluster_ready; then
     _E2E_ACTIVE_PHASE="preflight-hub"
     _e2e_sandbox_preflight_hub
+    phase_rc=$?; [[ "$phase_rc" -eq 0 ]] || exit "$phase_rc"
     _E2E_ACTIVE_PHASE="provisioning-sandbox"
     _e2e_sandbox_provision_cluster
+    phase_rc=$?; [[ "$phase_rc" -eq 0 ]] || exit "$phase_rc"
   fi
   _E2E_ACTIVE_PHASE="preflight-cluster"
   _e2e_sandbox_preflight_cluster
+  phase_rc=$?; [[ "$phase_rc" -eq 0 ]] || exit "$phase_rc"
   _E2E_ACTIVE_PHASE="preflight-hub"
   _e2e_sandbox_preflight_hub
+  phase_rc=$?; [[ "$phase_rc" -eq 0 ]] || exit "$phase_rc"
   _E2E_ACTIVE_PHASE="extending-sandbox"
   if [[ "$via" == slack || "$via" == bridge ]]; then
     export K3DM_NONINTERACTIVE=1 K3DM_ACG_NO_GHOST_RECOVERY=1
@@ -567,23 +575,32 @@ function e2e_verify_sandbox() {
   fi
   _E2E_ACTIVE_PHASE="extending-sandbox"
   acg_extend_playwright "${_ACG_SANDBOX_URL:-}"
+  phase_rc=$?; [[ "$phase_rc" -eq 0 ]] || exit "$phase_rc"
   _E2E_ACTIVE_PHASE="checking-nodes"
   _e2e_sandbox_kc get nodes -o wide
+  phase_rc=$?; [[ "$phase_rc" -eq 0 ]] || exit "$phase_rc"
   _E2E_ACTIVE_PHASE="checking-hub-apps"
   _e2e_sandbox_hub_apps_ready
+  phase_rc=$?; [[ "$phase_rc" -eq 0 ]] || exit "$phase_rc"
 
   _E2E_ACTIVE_PHASE="provisioning-secrets"
   _e2e_sandbox_provision_secrets
+  phase_rc=$?; [[ "$phase_rc" -eq 0 ]] || exit "$phase_rc"
   _E2E_ACTIVE_PHASE="provisioning-keycloak-credentials"
   _e2e_sandbox_provision_keycloak_credentials
+  phase_rc=$?; [[ "$phase_rc" -eq 0 ]] || exit "$phase_rc"
 
   _E2E_ACTIVE_PHASE="enabling-stripe"
   _e2e_sandbox_enable_stripe
+  phase_rc=$?; [[ "$phase_rc" -eq 0 ]] || exit "$phase_rc"
 
   _E2E_ACTIVE_PHASE="running-playwright"
   manifest_file="$(mktemp -t e2e-sandbox-job.XXXXXX)"
+  phase_rc=$?; [[ "$phase_rc" -eq 0 ]] || exit "$phase_rc"
   _e2e_sandbox_job_manifest "$job_name" "$image" > "$manifest_file"
+  phase_rc=$?; [[ "$phase_rc" -eq 0 ]] || exit "$phase_rc"
   _e2e_sandbox_kc apply -f "$manifest_file"
+  phase_rc=$?; [[ "$phase_rc" -eq 0 ]] || exit "$phase_rc"
   _run_command -- rm -f "$manifest_file"
   rc=0
   _e2e_sandbox_wait_job "$job_name" || rc=$?
