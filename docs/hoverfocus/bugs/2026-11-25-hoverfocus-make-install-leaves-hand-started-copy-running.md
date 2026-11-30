@@ -1,11 +1,11 @@
 # Bug: `make install` leaves a hand-started HoverFocus running the old build
 
-**Status:** OPEN — triaged 2026-11-29; fix spec `docs/plans/hoverfocus-v0.0.4-f5-install-quits-stray-copy.md` rev 2 (Fable + Neon applied), intents await operator
+**Status:** LANDED `ddd0fab` on hoverfocus v0.0.4 (2026-11-29) — fix spec `docs/plans/hoverfocus-v0.0.4-f5-install-quits-stray-copy.md`; Claude verified (pre-fix red, 7 mutants red)
 **Priority:** P2 — degraded with a workaround: after `make install` the old build keeps running, and once it is quit no HoverFocus runs until the next login or a manual `launchctl kickstart -k` (mechanism below)
 **Introduced by:** pre-existing (`make install` manages only the LaunchAgent since v0.0.1)
 **Should have been caught by:** none
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-11-29 (spec intents, after Fable + Neon review)
+**Waiting on:** live check — since 2026-11-29 (F5-EL1)
 **Triage:** P2 → hoverfocus v0.0.4 (Claude, delegated by operator 2026-11-29: "you can triage make install bug then have Fable and Neon review"). Claude's earlier P3 withdrawn: the source shows the stale build is not test-only (mechanism below).
 **Classified:** P2 — Argon (`gemini-4-argon-medium`, blind), 2026-11-25: `make install` silently leaves the old binary running until quit and kickstarted.
 **Prior art:** exact-slug glob over `docs/hoverfocus/bugs/` (no match); `make find-similar-docs` not run

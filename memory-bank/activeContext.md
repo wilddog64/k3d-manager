@@ -1,4 +1,4 @@
-## Handoff — 2026-11-29 20:40 PST — P1 fix and 4b exited, verify first — START HERE
+## Handoff — 2026-11-29 21:05 PST — P1 fix and 4b exited, verify first — START HERE
 
 - **Operator:** home this evening. Only they can: promote (`make hub-deploy REF=<sha>` after CI is green on the head), live checks, plan 5's last capture sitting, plan 2 intents, release merge. Merges are theirs (v1.46.0 was merged by the operator with `!` in a Claude session, transcript `6cff379b`).
 
@@ -10,6 +10,10 @@
 6. **Groom 2026-11-29 done** (`docs/grooming/2026-11-29.md`): triage applied, v1.46.1 folded into v1.47.1 (18 bugs), waiting-on-you queue = v1.48.0 plan 4 (spec to write), Codex-as-coordinator backlog 19.
 
 **New bug 2026-11-29 (P2, Fable-classified, waits for triage):** `docs/bugs/2026-11-29-bugs-dashboard-stale-release-default-blanks-panels.md` — Bug Tracking dashboard saved release default v1.43.6 aged out → 21 panels blank even in Auto; workaround select All.
+
+**Hub promote 1818646e PARTIAL (2026-11-29 18:5x PST):** deploy/hub moved to 1818646e, but the hub-promote tag push failed: the pre-push fast-gate on m5 failed 4 suites (test_cloud_bridge ×2 asserting the pre-8f789b2c cloud-runner policy, makefile_install_pytest_venv Y-N3, provider_contract, codex_dispatch_metrics). All 4 pass on m4 at the same code; the failing test `test_cloud_runner_cannot_reach_sandbox` exists only at the old promote d5c16fb0, so the gate read a tree that moved under it (old tests, new policy.py). Rest of hub-deploy (appsets, platform-ops, exporter) did NOT run → operator reruns `make hub-deploy REF=1818646e`.
+
+**HoverFocus F5 LANDED** `ddd0fab` on hoverfocus v0.0.4 (pushed); F5-EL1 live check owed on m2.
 
 **HoverFocus (OOB, not k3d-manager):** F5 spec `docs/plans/hoverfocus-v0.0.4-f5-install-quits-stray-copy.md` rev 2, intents approved 2026-11-29; after the promote: push, `git -C ~/src/gitrepo/personal/hoverfocus push origin f6f4092:refs/heads/v0.0.4`, then `start --project hoverfocus --branch v0.0.4 --version v0.0.4 --slug hf004-f5 --agent codex --model gpt-6-luna`. Records live in `docs/hoverfocus/` (moved 2026-11-29). Owed live check: U2 focus border on m2.
 
