@@ -1,6 +1,6 @@
 # hoverfocus v0.0.3 F4 — release-review fixes: no silent ad-hoc downgrade; tick idles when the border is off
 
-**Status:** LANDED `03608a7` on hoverfocus `v0.0.3` (2026-11-29; Claude verified: selftest 152, install_test all PASS, pre-fix run 1 red at T1 and run 2 red at T5, tracksForTick mutant red); PR #4 open; F4-EL1 live pending
+**Status:** LIVE-VERIFIED — LANDED `03608a7`, merged in hoverfocus PR #4 (`f6f4092`); F4-EL1 passed on m4 2026-11-29 16:13 PST
 **Tracked:** hoverfocus (OOB repo), not a k3d-manager release.
 **Parent:** [`hoverfocus-v0.0.3-plan.md`](hoverfocus-v0.0.3-plan.md); fixes findings 1 and 2 of
 [`2026-11-29-hoverfocus-v0.0.3-pr3-blind-review.md`](../issues/2026-11-29-hoverfocus-v0.0.3-pr3-blind-review.md)
@@ -175,3 +175,12 @@ interface: "Makefile bundle: implicit identity + not found + installed app Autho
 - Change only the files in the table. Report each command, its rc and the proving lines; list every error seen; show the
   pre-fix red run for T1/T5 and the mutant's failing selftest line, with `git diff --stat` after restoring. Commit
   nothing; Claude lands.
+
+## Live evidence
+
+- **F4-EL1, 2026-11-29 16:13 PST, m4-air, operator ran / Claude checked read-only:** `make install` from `main` at
+  `f6f4092` printed `signing with "HoverFocus Local Signing"` (no refusal) and `restarted the running agent from this
+  session (launchctl kickstart); no sudo needed`. `codesign -dvv ~/Applications/HoverFocus.app`:
+  `Authority=HoverFocus Local Signing`, `Signed Time=Nov 29, 2026 at 16:13:18`; `launchctl print` shows the agent
+  `running`. Note: the install message still says the key is named "id"; the real label is "Imported Private Key"
+  (already in the v0.0.4 follow-up on the signing-key bug).
