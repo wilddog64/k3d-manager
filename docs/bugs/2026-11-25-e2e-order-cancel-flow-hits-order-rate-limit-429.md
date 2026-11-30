@@ -1,6 +1,6 @@
 # Bug: e2e "should not cancel completed order" fails with HTTP 429 from the order service rate limiter
 
-**Status:** OPEN — capture
+**Status:** LANDED — fixed by e2e 429 A `c0c046af` (e2e-only order rate limit 1000/1000) and B shopping-cart-e2e-tests `d80582d` (cancel tests assert HTTP 400 INVALID_STATE), 2026-11-29; Claude verified offline
 **Priority:** P2 (Fable + Neon blind reviews 2026-11-28 and Argon agree; Claude's P3 proposal withdrawn; operator to confirm) — one e2e test fails on the order service's own rate limit; 85 of 86 run tests passed
 **Classified:** P2 by gemini-4-argon-medium, 2026-11-25 — The e2e suite fails on the order cancellation flow by tripping the order service's HTTP 429 rate limiter
 **Triage:** carry → v1.47.0 — triage 2026-11-25, operator ("go with your recommendation")
@@ -8,7 +8,8 @@
 **Introduced by:** unknown
 **Should have been caught by:** unknown
 **Introducing change reviewed:** unknown
-**Waiting on:** investigation — since 2026-11-28 (m5 result read 2026-11-29; next: fix spec)
+**Waiting on:** live check — since 2026-11-29 (A-E3: make e2e on m5 after promote; then the e2e-tests PR for B)
+**Fix commit:** c0c046af (k3d-manager), d80582d (shopping-cart-e2e-tests)
 **Prior art:** `make find-similar-docs` not run (vector store unavailable); grep for `RATE_LIMIT_EXCEEDED`/429 in `docs/bugs` and `docs/issues` found no e2e or order-service match
 **Filed:** 2026-11-25
 **Detected by:** Claude, reading the final result of e2e job `853b827f` (the approved request in v1.46.0 plan 1 E-P1-live)
