@@ -1,11 +1,11 @@
 # Bug: dirused scan reports a stale size and date for a log held open and still growing (50 GB shown as 2.0 GB)
 
-**Status:** OPEN — captured 2026-11-30, not triaged
+**Status:** LANDED — dirused@febd749 (spec `docs/plans/dirused-scan-direct-size-for-largest-and-exact.md`); live check on the jump box after v0.0.28
 **Priority:** P2 (proposed by Claude) — the largest disk consumer on a server can show as small, defeating "hunt down big files"; workaround: run the scan twice, or scan the folder with `/largest`
 **Introduced by:** pre-existing (scanner reads sizes from directory enumeration since M1)
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown
-**Waiting on:** investigation — since 2026-11-30 (confirm the NTFS directory-entry hypothesis)
+**Waiting on:** live check — since 2026-11-30
 **Severity:** high for the tool's goal (fewer disk alerts, less hunting)
 **Filed:** 2026-11-30
 **Detected by:** operator screenshots on the jump box, 2026-11-30 ~08:06 and ~08:08 PST, read by Claude
@@ -26,7 +26,7 @@
 The same file went from 2.0 GB / 11-25 to 50 GB / 11-30 in two minutes while volume usage stayed 67 GB, so run 1 was
 stale, not run 2. Run 1's top folders account for ~15 GB of 67 GB used.
 
-## Hypothesis (unproven)
+## Cause (proven on the VM 2026-11-30; see the spec's proof table)
 
 NTFS keeps a copy of size and timestamps in the parent directory's index entry and updates it lazily; for a file held
 open and appended to (Tomcat's procrun stderr redirect), the index copy can lag until a handle on the file is closed.

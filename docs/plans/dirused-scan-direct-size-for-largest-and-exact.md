@@ -1,6 +1,6 @@
 # dirused: read size and last-write from the file itself for `/largest` matches and `/exact`
 
-**Status:** LANDED — dirused@febd7498 (auto: land 2026-11-30; verify pending); Neon review adjudicated; Flash `dirused-scan-direct-size`
+**Status:** LANDED — dirused@febd749 2026-11-30 (Flash; verified by Claude on dirused-dev: E-SZ-red 5/6 red on pre-fix (plain-scan control green, as designed), E-SZ-green all 6 new tests pass as dutest and as vagrant, mutants (a)-(f) killed, portable 399/399); Windows CI pending; E-SZ-live owed (jump box, v0.0.28)
 **Tracked:** separately from k3d-manager releases (OOB repo). This file sits in k3d-manager only so `codex-dispatch start` can read it.
 **Bug:** [`docs/dirused/bugs/2026-11-30-dirused-scan-reports-stale-size-for-file-held-open.md`](../dirused/bugs/2026-11-30-dirused-scan-reports-stale-size-for-file-held-open.md) (P2)
 **Repo / branch:** wilddog64/dirused / `m10b-scheduled-purge` (base `eaa51be`), so it ships in v0.0.28 with M10b
@@ -184,3 +184,12 @@ interface:
   - "Scanner.DirectQueries"
   - "LargestCollector.Wants(string)"
 ```
+
+## Verification (Claude, 2026-11-30, `dirused-dev`, Windows 11 ARM64)
+
+| Check | Result |
+|---|---|
+| Diff vs spec | 8 files as listed; `TryDirect` instance method, `uint` struct, one query per wanted file, offer gated on `wants`; 0 removed lines in tests |
+| E-SZ-red (pre-fix `Scanner.cs`/`Kernel32.cs` + stub `DirectQueries`, as dutest) | 5 new tests fail: Largest_match (collection empty: stale size 0 never offered), Exact (expected 8388608, actual 0), Fallback, Non_match, Failed_query (DirectQueries 0); Plain_scan passes (invariant) |
+| E-SZ-green | post-fix as dutest: all 6 new tests pass; 7 failures are admin-only tests that fail identically on pre-fix as dutest (service control, admin share, UNC, remote). Post-fix as vagrant (admin): 118/120, the 2 known deny-ACL tests only. Portable 399/399 (land gate, m4) |
+| Mutants (as dutest) | (a) query every file, (b) query in plain scan, (c) TryDirect throws, (d) only inside depth check, (e) no query in fallback (`exact && !wants`; `if (false)` does not compile: CS0162 as error), (f) skip length 0: all KILLED; Scanner.cs restored (hash equal) |
