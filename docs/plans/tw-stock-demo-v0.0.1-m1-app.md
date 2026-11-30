@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.1 M1 — loader, live poller, schema, manifests and Grafana dashboard (offline-tested, no hub change)
 
-**Status:** DRAFT — intents pending operator approval
+**Status:** DISPATCHED — Luna `tsd-m1-app` (2026-11-30)
 **Tracked:** tw-stock-demo (OOB repo), not a k3d-manager release.
 **Approval:** operator 2026-11-30 — "I would like to write a demo Stock Analysis app, maybe quick k8s little app that show
 stock k-line and other on grafana dashboard"; "I would treat this as an out of band project. it's a quick demo"; choices
@@ -9,6 +9,8 @@ stock k-line and other on grafana dashboard"; "I would treat this as an out of b
 **Risk:** low (new repo, no hub change in M1; M2 wires it into the hub and is a separate, operator-approved spec)
 **Implementer:** Luna (codex, `gpt-6-luna`). **Verifier:** Claude, from `## Acceptance` only.
 **Filed:** 2026-11-30
+**Intent approved:** operator, 2026-11-30
+**Intent approval words:** "approved" (TSD-E1 and TSD-E2 as shown)
 
 ## Goal
 
