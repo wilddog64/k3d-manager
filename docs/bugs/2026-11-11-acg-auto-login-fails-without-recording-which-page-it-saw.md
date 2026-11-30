@@ -4,7 +4,7 @@
 **Priority:** P1 (operator, 2026-11-29: "go with P1") — unattended ACG login is broken for `make up` k3s-aws, `make e2e-sandbox-provision` and Slack `/cluster-up aws`; the manual sign-in workaround is hard on the new login method. Previously P2.
 **Classified:** P2 by gemini-4-argon-medium, 2026-11-12 (Unattended ACG auto-login fails without diagnostic logging when the session expires, but operators can work around it by signing in manually on the host's CDP Chrome); Claude proposed P2. Agreed.
 **Triage:** P1 → blocks the v1.47.0 release PR (operator, 2026-11-29). Earlier: carry → v1.44.0 (grooming 2026-11-12).
-**Waiting on:** operator decision — since 2026-11-29 (P1 fix spec: capture the new Pluralsight sign-in flow read-only first, per "prove external behaviour before dispatch")
+**Waiting on:** investigation — since 2026-11-29 (P1 fix spec: capture the new Pluralsight sign-in flow read-only first, per "prove external behaviour before dispatch")
 **Introduced by:** unknown
 **Should have been caught by:** live check
 **Severity:** medium — unattended cluster-up depends on a human at the M5's screen every few days; each recurrence of this flow is diagnosed by guessing
