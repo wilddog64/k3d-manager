@@ -11,7 +11,7 @@
 
 **New bug 2026-11-29 (P2, Fable-classified, waits for triage):** `docs/bugs/2026-11-29-bugs-dashboard-stale-release-default-blanks-panels.md` — Bug Tracking dashboard saved release default v1.43.6 aged out → 21 panels blank even in Auto; workaround select All.
 
-**Hub promote 1818646e PARTIAL (2026-11-29 18:5x PST):** deploy/hub moved to 1818646e, but the hub-promote tag push failed: the pre-push fast-gate on m5 failed 4 suites (test_cloud_bridge ×2 asserting the pre-8f789b2c cloud-runner policy, makefile_install_pytest_venv Y-N3, provider_contract, codex_dispatch_metrics). All 4 pass on m4 at the same code; the failing test `test_cloud_runner_cannot_reach_sandbox` exists only at the old promote d5c16fb0, so the gate read a tree that moved under it (old tests, new policy.py). Rest of hub-deploy (appsets, platform-ops, exporter) did NOT run → operator reruns `make hub-deploy REF=1818646e`.
+**Hub promote 1818646e DONE (2026-11-29 18:58 PST, second run):** first run failed at the tag push (pre-push fast-gate on m5 read a tree that moved under it: old tests vs new policy.py); rerun completed appsets-check, platform-ops, exporter rollout, webhook + cloud-bridge restart. No hub-promote/20261130* tag on origin (rerun saw deploy/hub already at 1818646e). Keychain locked on m5 → DR secret re-sync skipped (WARN only). Live checks now unblocked: P1-EL1, A4b-E3, P3-E3, A4a-E3, e2e 429 A, approval-card runner.
 
 **HoverFocus F5 LANDED** `ddd0fab` on hoverfocus v0.0.4 (pushed); F5-EL1 live check owed on m2.
 
