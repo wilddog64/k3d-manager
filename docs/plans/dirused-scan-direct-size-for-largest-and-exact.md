@@ -1,6 +1,6 @@
 # dirused: read size and last-write from the file itself for `/largest` matches and `/exact`
 
-**Status:** LANDED — dirused@febd749 2026-11-30 (Flash; verified by Claude on dirused-dev: E-SZ-red 5/6 red on pre-fix (plain-scan control green, as designed), E-SZ-green all 6 new tests pass as dutest and as vagrant, mutants (a)-(f) killed, portable 399/399); Windows CI pending; E-SZ-live owed (jump box, v0.0.28)
+**Status:** LANDED — dirused@febd749 2026-11-30 (Flash; verified by Claude on dirused-dev: E-SZ-red 5/6 red on pre-fix (plain-scan control green, as designed), E-SZ-green all 6 new tests pass as dutest and as vagrant, mutants (a)-(f) killed, portable 399/399); CI green on febd749 (portable, windows); E-SZ-live owed (jump box, v0.0.28)
 **Tracked:** separately from k3d-manager releases (OOB repo). This file sits in k3d-manager only so `codex-dispatch start` can read it.
 **Bug:** [`docs/dirused/bugs/2026-11-30-dirused-scan-reports-stale-size-for-file-held-open.md`](../dirused/bugs/2026-11-30-dirused-scan-reports-stale-size-for-file-held-open.md) (P2)
 **Repo / branch:** wilddog64/dirused / `m10b-scheduled-purge` (base `eaa51be`), so it ships in v0.0.28 with M10b
