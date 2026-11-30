@@ -92,3 +92,4 @@
 - 2026-11-30: tsd-pr1-fixes dispatched to Luna (intents approved operator "Approved").
 - 2026-11-30: tsd-pr1-fixes LANDED tw-stock-demo 0410fa5, pushed: 19 passed + T15 (passes for real in the pinned postgres image with python), lint clean, E2 daily→backfill×2 names kept & 105 bars, mutants a/b/TPEx KILLED offline, c KILLED by T15 in container. Argon re-review `tsd-pr1-review2-argon` running.
 - 2026-11-30: tw-stock-demo PR #1 Argon round 2 APPROVE (1 nit → ideas); review/argon set on 0410fa5; merge state CLEAN, awaiting operator merge. Next: M2 (hub ArgoCD app, ESO password, Grafana datasource) needs operator approval.
+- 2026-11-30: tw-stock-demo PR #1 MERGED (operator). Docs written by Claude on v0.0.2 (README, architecture, data-sources, data-model, operations, development, CHANGELOG); PR #2 opened; Argon review `tsd-pr2-review-argon` running.
