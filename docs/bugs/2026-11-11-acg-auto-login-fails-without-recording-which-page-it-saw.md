@@ -195,10 +195,12 @@ Consequence: unattended ACG login, so `make up CLUSTER_PROVIDER=k3s-aws`, `make 
 `/cluster-up aws`, cannot complete until the login flow is rewritten for the new method. The v1.47.0 P1-EL1 healthy
 path is blocked on this. Proposed for re-triage: P1 (Claude), since the workaround now barely works; the operator decides.
 
-**Operator probe on m4, 2026-11-29 ~20:10 PST (`make creds`):** Safari reaches the right sign-in URL; the automation's
+**Operator probe on m5, 2026-11-29 ~20:10 PST (`make creds`):** Safari reaches the right sign-in URL; the automation's
 Chrome "failed" to get there; when the operator copied the URL into Chrome by hand, the ACG sign-in **succeeded**. So the
 browser is not refused by Pluralsight; the automation's navigation to the new sign-in page is what breaks (wrong URL,
 an unfollowed redirect, or a field lookup before the new page renders). Confirmed (operator): the manual sign-in used the
 same Chrome for Testing instance `make creds` launched, so Pluralsight serves that browser normally; the fix is in the
 login script's navigation and field lookup, not a browser swap. Still to capture: the URL the automation opened vs the one
 pasted, and each screen of the new sign-in flow.
+
+**Rest of the flow still works (m5, 20:10 PST):** after the manual URL paste, `make creds` reported `ACG_SESSION_OK path=existing-session`, read the cloud-sandboxes page and rewrote `~/.aws/credentials` at 20:10:42 (Claude, mtime check only, no value read). So only the unattended sign-in navigation is broken; the sandbox and credential steps work on the new site. Workaround for tonight: sign in once by hand in the automation Chrome, then run `make e2e-sandbox-provision`.
