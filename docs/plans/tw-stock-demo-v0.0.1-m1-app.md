@@ -4,7 +4,8 @@
 **Tracked:** tw-stock-demo (OOB repo), not a k3d-manager release.
 **Approval:** operator 2026-11-30 — "I would like to write a demo Stock Analysis app, maybe quick k8s little app that show
 stock k-line and other on grafana dashboard"; "I would treat this as an out of band project. it's a quick demo"; choices
-(AskUserQuestion): repo `tw-stock-demo` private, run on the hub in its own namespace, scope "Daily + live ticker".
+(AskUserQuestion): repo `tw-stock-demo` private, run on the hub in its own namespace, scope "Daily + live ticker". Layout change after verification (operator 2026-11-30, "Go with A"): the kustomization moves
+to the repo root so the code exists once (no `deploy/app/` copy).
 **Repo / branch:** `wilddog64/tw-stock-demo` (private), task branch from `v0.0.1` (head `06f3184`, fixtures only)
 **Risk:** low (new repo, no hub change in M1; M2 wires it into the hub and is a separate, operator-approved spec)
 **Implementer:** Luna (codex, `gpt-6-luna`). **Verifier:** Claude, from `## Acceptance` only.
@@ -55,7 +56,8 @@ stockdemo/live.py       # MIS poller + /metrics HTTP server (http.server)
 stockdemo/config.py     # ticker list and market from env STOCKDEMO_TICKERS (default "2330:tse,2317:tse,2454:tse,0050:tse,6488:otc")
 sql/schema.sql          # CREATE TABLE IF NOT EXISTS ...
 sql/load.sql            # \copy CSVs into temp staging tables, INSERT ... ON CONFLICT DO UPDATE
-deploy/                 # kustomize base (namespace stock-demo)
+kustomization.yaml      # kustomize root: resources deploy/*.yaml, configMapGenerator from stockdemo/ and sql/
+deploy/                 # manifests only (namespace stock-demo)
 dashboards/tw-stock-demo.json
 tests/                  # pytest, offline only
 Makefile, README.md
@@ -107,11 +109,13 @@ Parsing rules (all in `parse.py`, one function per source):
 - A failed poll increments the error counter, keeps the old values, and the next cycle backs off (double the interval,
   cap 120 s, reset on success).
 
-### Manifests (`deploy/`, kustomize, not applied in M1)
+### Manifests (root `kustomization.yaml` + `deploy/*.yaml`, not applied in M1)
 
 Namespace `stock-demo`; Postgres StatefulSet (1 replica, PVC 2Gi, the pinned `postgres:17-alpine`), Service; CronJob,
 backfill Job, live Deployment + Service + `ServiceMonitor` (label `release: kube-prometheus-stack`); `configMapGenerator`
-from `stockdemo/*.py` and `sql/*.sql`. The Postgres password comes from Secret `stock-demo-pg` key `password` that M1
+in the root `kustomization.yaml`, reading `stockdemo/*.py` and `sql/*.sql` directly (kustomize only reads files under
+the kustomization's folder, so the kustomization lives at the repo root; never copy the code). The Postgres pod sets
+`fsGroup: 70` so it can write its volume. The Postgres password comes from Secret `stock-demo-pg` key `password` that M1
 **does not create** (M2 adds an ExternalSecret). Every container: `runAsNonRoot: true` (Postgres uid 70),
 `allowPrivilegeEscalation: false`, requests and limits set. No ClusterRole, no ServiceAccount token mount.
 
@@ -142,11 +146,12 @@ raises, and each test that needs data loads a file from `tests/fixtures/` throug
 | T10 | Backoff: 10 → 20 → 40 → … cap 120, reset to 10 after a success |
 | T11 | `export daily` with stubbed sources writes the four CSVs with the documented headers; with `T86` stub raising, `flows.csv` has the header only and exit code is 0; with `STOCK_DAY_ALL` raising, exit 2 |
 | T12 | `export backfill` sleeps ≥ 3 s between TWSE calls (sleep stub records calls) and falls back to FinMind for an `otc` ticker |
-| T13 | `kustomize build deploy` (or `kubectl kustomize deploy`, skipped with a reason if neither is installed) renders; a pure-Python check parses every YAML in `deploy/` and asserts: namespace `stock-demo` on every namespaced object, every image has `@sha256:`, every container has `runAsNonRoot` and limits, no `Secret` object, no `ClusterRole` |
+| T13 | `kustomize build .` (or `kubectl kustomize .`, skipped with a reason if neither is installed) renders; the rendered YAML is parsed (PyYAML through `pytest.importorskip("yaml")`, skipped with a reason if absent) and asserts: namespace `stock-demo` on every namespaced object, every image has `@sha256:`, every container has `runAsNonRoot` and limits, no `Secret` object, no `ClusterRole`; the ConfigMap keys equal the bytes of `stockdemo/*.py` and `sql/*.sql`; no `deploy/app/` directory exists |
 | T14 | Dashboard JSON loads; uses only datasource uids `tw-stock-pg` and `prometheus`; has a `candlestick` panel and a `code` variable |
 
 SQL (`schema.sql`, `load.sql`) is checked in T15 only if `psql`/`pg_ctl` exist locally (skip with a reason otherwise):
-start a throwaway cluster in a temp dir, load fixtures' CSVs twice, assert row counts unchanged on the second load.
+start a throwaway cluster in a temp dir, load fixtures' CSVs twice, assert row counts unchanged on the second load. The
+test must exist in `tests/test_sql.py` and skip with that reason when the tools are absent.
 
 ## Files
 
@@ -154,7 +159,7 @@ start a throwaway cluster in a temp dir, load fixtures' CSVs twice, assert row c
 |---|---|
 | `stockdemo/{__init__,config,parse,fetch,export,live}.py` | new |
 | `sql/schema.sql`, `sql/load.sql` | new |
-| `deploy/kustomization.yaml`, `deploy/*.yaml` | new |
+| `kustomization.yaml` (repo root), `deploy/*.yaml` | new (no `deploy/kustomization.yaml`, no `deploy/app/`) |
 | `dashboards/tw-stock-demo.json` | new |
 | `tests/conftest.py`, `tests/test_*.py` | new |
 | `Makefile` (`test`, `lint` = `python3 -m pyflakes stockdemo tests` if available, else `python3 -m py_compile`) | new |
