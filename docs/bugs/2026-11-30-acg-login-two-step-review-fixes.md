@@ -1,11 +1,11 @@
 # Bug: ACG two-step login (v0.5.14) — form submit needs an explicit type, every sign-in waits 3 s for MFA, untested branches
 
-**Status:** LANDED — lib-foundation `release/v0.5.14` `d5bf2b4` (2026-11-30, Luna, verified by Claude); Argon re-review of the delta running
+**Status:** LANDED — lib-foundation `release/v0.5.14` `d5bf2b4` (2026-11-30, Luna, verified by Claude); Argon delta re-review done (remaining items captured as P3)
 **Priority:** P1 — rides with its parent `docs/bugs/2026-11-30-acg-login-two-step-identifier-first-form.md` (lib-foundation PR #98, blocks the v1.47.0 release PR)
 **Introduced by:** lib-foundation `43ee50c` (release/v0.5.14)
 **Should have been caught by:** review
 **Introducing change reviewed:** yes (Argon, PR #98 diff review `v1470-libf-v0514-review-argon`; spec had Fable + Neon)
-**Waiting on:** investigation — since 2026-11-30 (Argon delta re-review)
+**Waiting on:** live check — since 2026-11-30 (Argon delta re-review: earlier F1/F2/F3/F5 Fixed, F4 nit still applies; 3 new test gaps + 1 hypothetical page shape captured as P3 `docs/bugs/2026-11-30-acg-login-submit-fallback-and-mfa-branch-test-gaps.md`; operator: "Merge now, P3 the rest")
 **Intent approved:** operator, 2026-11-30
 **Intent approval words:** "Approved" (E1, E2; also: no extra Fable/Neon spec round, Argon re-reviews the fix diff)
 **Severity:** medium — today's page works (both submits carry `type="submit"`, capture `~/.local/share/k3d-manager/acg-captures/2026-11-30-signin-m4/`); a small page change would hang 15 s and throw without a diagnostic
