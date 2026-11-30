@@ -143,3 +143,7 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 ## tw-stock-demo (OOB, 2026-11-30)
 
 Repo `wilddog64/tw-stock-demo` (private) created; registered in `scripts/etc/projects.list` (`341a78e7`); docs in `docs/tw-stock-demo/`. Branch `v0.0.1` @ `06f3184` holds real-response fixtures. Spec `docs/plans/tw-stock-demo-v0.0.1-m1-app.md` (M1: stdlib loader + MIS poller + schema + kustomize + dashboard, offline only) DRAFT, intents sent to operator. M2 (hub ArgoCD app, ESO password, Grafana Postgres datasource) later, operator-approved. agy expiry hook unregistered from ~/.claude/settings.json (operator).
+
+## c8 probe verification (2026-11-30)
+
+Luna `v1470-wcb-c8probe` exited; Claude verification FAILED, not landed: spec flow tests missing; mutants c,d,g,j,k,l survived (a,i killed); defects: b2 verdict never reported, unprotected state starts after reload not at OFF prompt, warning omits H2 name, final loop rewrites slice offsets. Correction round 1 resumed (prompt in session scratchpad). Re-verify on exit; operator re-runs `stage` after land.

@@ -72,3 +72,4 @@
 - 2026-11-29: e2e 429 Neon/Carbon reviews started; stale plan1 review rows abandoned.
 - 2026-11-28: memory-bank compressed (operator ask); full prior file archived to `memory-bank/archive/progress-2026-11-28.md`.
 - 2026-11-30: tw-stock-demo OOB project registered; M1 spec drafted, intents pending.
+- 2026-11-30: c8 probe dispatch verification failed (tests missing, 6 mutants survive, 2 defects); Luna correction round 1 running.
