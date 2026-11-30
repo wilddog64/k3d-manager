@@ -5,7 +5,7 @@
 **Introduced by:** tw-stock-demo M1 (`tsd-m1-app`)
 **Should have been caught by:** spec
 **Introducing change reviewed:** no
-**Waiting on:** operator decision — since 2026-11-30
+**Waiting on:** dispatch — since 2026-11-30 (folded into `2026-11-30-tw-stock-demo-pr1-argon-review-fixes.md`)
 **Prior art:** not run (new OOB project, no earlier bug docs)
 
 ## Symptom
