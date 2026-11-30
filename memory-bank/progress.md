@@ -1,4 +1,5 @@
 # Progress — v1.47.0 in progress (older entries: `memory-bank/archive/progress-2026-11-28.md` (full text of this file before compression), then `-2026-11-22.md`, `-2026-11-21.md`, `-2026-11-20.md`; open work lives in `docs/bugs/` Waiting-on lines and the dispatch ledger)
+- 2026-11-30 06:55 PST: Argon review of lib-foundation PR #98 NEEDS FIXES (verified); child fix spec `docs/bugs/2026-11-30-acg-login-two-step-review-fixes.md` written, waiting on intents.
 - 2026-11-30 06:40 PST: lib-foundation v0.5.14 release PR #98 opened; blind Argon diff review dispatched (Copilot capped until 2026-12-01).
 - 2026-11-30 06:20 PST: ACG login P1 fix LANDED in lib-foundation `release/v0.5.14` `43ee50c` (Luna; Claude verified outside sandbox, results in the spec's Verification section). Next: lib-foundation v0.5.14 release, subtree pull into k3d-manager-v1.47.0, promote, E3 live on m5.
 - 2026-11-30 06:50 PST: ACG login P1 fix dispatched (`v1470-acglogin-two-step`, Luna, lib-foundation release/v0.5.14) after Fable + Neon reviews and operator intent approval; sibling P2 bug captured (`sandbox.js:140`).
