@@ -34,6 +34,15 @@ commands are in [`../howto/codex-dispatch.md`](../howto/codex-dispatch.md).
 - **Reviewers are blind to each other and to Claude.** A reviewer handed a conclusion tends to confirm it. Each finding
   needs a file:line or a command, and Claude verifies every finding against the code before acting; a finding is
   rejected only when the code proves it wrong.
+  - **What a review brief may carry (2026-11-30, from AWS AI-DLC's reviewer protocol):** the artifacts (spec, code
+    paths, captures) and the questions. Never another reviewer's verdict or findings, the worker's reasoning or notes,
+    or Claude's conclusion — not in the brief's Status line either. Each reviewer starts in a fresh context.
+  - **The spec holds no review results until every blind review of that revision is in.** Record Review lines and
+    `## Review` sections after the last reviewer returns. Exception, re-review only: a reviewer checking a revision
+    against its own earlier findings may get that list as "mark each Fixed / Still applies"; a reviewer's first
+    pass on a spec never sees anyone's findings.
+  - Slip that prompted this: the ACG login rev 2 Neon brief named Fable's NEEDS FIXES and the spec already carried
+    Fable's `## Review` section (2026-11-30); that Neon review is recorded as not fully blind.
 - **Live evidence is never Gemini's.** It is recorded by the operator or by Claude, on the real system, with host, date,
   commit and scenario.
 

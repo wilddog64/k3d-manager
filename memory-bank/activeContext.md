@@ -1,4 +1,4 @@
-## Handoff — 2026-11-30 05:45 PST — ACG login P1 blocks release — START HERE
+## Handoff — 2026-11-30 06:05 PST — ACG login P1 blocks release — START HERE
 
 - **Operator:** only they can promote (`make hub-deploy REF=<sha>` after CI is green on the head), run live checks on m5/m2, approve evidence intents, merge the release PR. Re-sign agy first (hook: sign-in expired 2026-11-29 20:05; over SSH it may not refresh): probe `agy models` before any Neon/Argon review.
 
@@ -36,6 +36,7 @@
 On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confirm worker exited; (2) run focused tests + regressions, lint, `git diff --check`, `_agent_audit`; (3) commit reviewed uncommitted changes on the task branch; (4) `bin/k3dm-codex-dispatch land --slug <slug> --test '<gates>'` (`--allow-out-of-scope` only if explicitly allowed); (5) push release branch; (6) set bug + memory-bank to `VERIFIED` with SHA and real test results; (7) stop short of `LIVE-VERIFIED` until operator evidence; give the exact safe live check. If a local-server suite fails only because the sandbox cannot bind localhost, report that and rerun with approved permission. Never infer live success from offline tests.
 
 ## Log
+- 2026-11-30 06:05 — AI-DLC review done (operator "yes"): 3 ideas rows (hook-recorded approvals, Acceptance-digest-bound approval, required reviews skip approval); blind-review brief rule tightened in `docs/process/verification-and-review.md` (no verdicts in briefs, no Review sections in spec until all blind reviews in). Running Neon review of ACG rev 2 is recorded as not fully blind (brief named Fable verdict).
 - 2026-11-30 05:45 — Operator "go ahead": Neon review DISPATCHED `v1470-acglogin-review-neon` (agy gemini-4-neon-high, brief `docs/plans/review-acg-login-two-step.md` with approval words). Operator asked for a review of AWS AI-DLC (awslabs/aidlc-workflows, MIT-0); Explore agent comparing it with our process.
 - 2026-11-30 05:30 — ACG P1 spec rev 2: Fable NEEDS FIXES (blocker N1 page-variable lost at goto SANDBOX_URL) — all findings applied, claims checked. Neon review still waits on operator OK. AWS OSS newsletter #218 read for operator: Keycloak still on frozen `bitnamilegacy` images (offered bug capture).
 - 2026-11-30 05:05 — ACG P1 review brief `docs/plans/review-acg-login-two-step.md` (`f0d4a637`); Fable blind review RUNNING (Agent). Neon review dispatch waits on operator OK (brief `**Intent approved:** pending`; dispatch gate). agy signed in 04:50.
