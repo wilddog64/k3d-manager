@@ -1,7 +1,8 @@
 # e2e flows hit the basket service rate limit (HTTP 429 on /api/v1/cart/items); tests pass only on retry
 
 **Status:** OPEN — captured, not triaged
-**Priority:** P2 (proposed; Argon classifies) — 2 tests flaky per run; they pass on Playwright retry, so the run stays green
+**Priority:** P2 (Claude proposed P2; Fable P3, higher stands until the operator decides) — 2 tests flaky per run; they pass on Playwright retry, so the run stays green
+**Classified:** P3 by Fable (blind, doc only), 2026-11-29 — test-only: two e2e tests flaky on basket 429s, pass on retry, no production impact.
 **Introduced by:** pre-existing (exposed once the order limit was lifted for e2e by `c0c046af`)
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
