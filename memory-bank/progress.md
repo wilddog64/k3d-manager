@@ -90,3 +90,4 @@
 - 2026-11-30: tsd-m1-app LANDED on tw-stock-demo v0.0.1 (1ab8f65; out-of-scope approved by operator "Go ahead for out of scope"); pushed; PR #1 v0.0.1→main opened; Argon review `tsd-pr1-review-argon` running.
 - 2026-11-30: tw-stock-demo PR #1 Argon NEEDS FIXES: blocker backfill omits valuation/flows CSVs (load.sql fails); foreign_net misses r[7]; TPEx trades 0; hardening. Confirmed; fix spec docs/tw-stock-demo/bugs/2026-11-30-tw-stock-demo-pr1-argon-review-fixes.md (P1, ticker-name P3 folded in). Waiting on operator intent approval.
 - 2026-11-30: tsd-pr1-fixes dispatched to Luna (intents approved operator "Approved").
+- 2026-11-30: tsd-pr1-fixes LANDED tw-stock-demo 0410fa5, pushed: 19 passed + T15 (passes for real in the pinned postgres image with python), lint clean, E2 daily→backfill×2 names kept & 105 bars, mutants a/b/TPEx KILLED offline, c KILLED by T15 in container. Argon re-review `tsd-pr1-review2-argon` running.

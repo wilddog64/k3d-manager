@@ -1,11 +1,11 @@
 # tw-stock-demo: ticker table stores the stock code as its name
 
-**Status:** OPEN
+**Status:** LANDED — tw-stock-demo `0410fa5` (v0.0.1), 2026-11-30
 **Priority:** P3
 **Introduced by:** tw-stock-demo M1 (`tsd-m1-app`)
 **Should have been caught by:** spec
 **Introducing change reviewed:** no
-**Waiting on:** dispatch — since 2026-11-30 (folded into `2026-11-30-tw-stock-demo-pr1-argon-review-fixes.md`)
+**Waiting on:** live check — since 2026-11-30 (M2 deploy)
 **Prior art:** not run (new OOB project, no earlier bug docs)
 
 ## Symptom

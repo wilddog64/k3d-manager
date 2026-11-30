@@ -1,6 +1,6 @@
 # tw-stock-demo: fixes from the PR #1 Argon review (backfill load fails, flows, TPEx trades, hardening)
 
-**Status:** OPEN
+**Status:** LANDED — tw-stock-demo `0410fa5` (v0.0.1), 2026-11-30
 **Priority:** P1 (blocks PR #1: the backfill Job cannot load)
 **Introduced by:** tw-stock-demo M1 (`tsd-m1-app`, `1ab8f65`)
 **Should have been caught by:** offline test
