@@ -1,17 +1,18 @@
 # Bug: ACG auto-login cannot follow Pluralsight's two-step (email, then password) sign-in and clicks the wrong button
 
-**Status:** OPEN — fix spec rev 3 2026-11-30 (Fable and Neon reviews applied); waiting on intent approval
+**Status:** OPEN — fix spec rev 3 2026-11-30 (Fable and Neon reviews applied; intents approved); waiting on dispatch
 **Priority:** P1 — child of the P1 in `docs/bugs/2026-11-11-acg-auto-login-fails-without-recording-which-page-it-saw.md`; blocks the v1.47.0 release PR (operator, 2026-11-29)
 **Introduced by:** pre-existing (Pluralsight changed its sign-in page by 2026-11-29; the code assumed one screen)
 **Should have been caught by:** live check
 **Introducing change reviewed:** no
-**Waiting on:** operator decision — since 2026-11-30 (intent approval)
+**Waiting on:** dispatch — since 2026-11-30
 **Severity:** high — unattended `make up CLUSTER_PROVIDER=k3s-aws`, `make e2e-sandbox-provision` and Slack `/cluster-up aws` cannot sign in
 **Parent:** `docs/bugs/2026-11-11-acg-auto-login-fails-without-recording-which-page-it-saw.md` (captures: section "Capture — 2026-11-30")
 **Prior art:** `docs/bugs/2026-11-11-acg-auto-login-fails-without-recording-which-page-it-saw.md` (slug glob) — parent, read; `docs/bugs/v1.14.0-bugfix-acg-pluralsight-autologin.md` — read, older single-screen form; `make find-similar-docs` not run (embeddings Keychain item locked over SSH, 2026-11-30)
 **Branch:** lib-foundation `release/v0.5.14` cut from `main` (after v0.5.13, PR #97 merged); then subtree pull into k3d-manager `k3d-manager-v1.47.0`
 **Approval:** operator, 2026-11-30: "1. I use sign in by my account 2. first email, next page password" (manual flow = email → Continue → password)
-**Intent approved:** pending
+**Intent approved:** operator, 2026-11-30
+**Intent approval words:** "intents approved" (E1, E2, E3 of rev 3)
 
 ## What the page does now (proven 2026-11-30)
 
@@ -174,6 +175,14 @@ evidence:
 interface:
   - "lib-foundation scripts/lib/acg: npm test (jest, mocked pages) and npm run test:e2e (@playwright/test, file fixtures served via page.route for https://app.pluralsight.com/**); loginWithPage(page, username, password); stderr markers ACG_LOGIN_FIELDS_MISSING, ACG_LOGIN_DIAG"
 ```
+
+## Worker environment
+
+- Repo: lib-foundation, branch `release/v0.5.14` (cut from `main` at `8737e56`, v0.5.13). No network in the sandbox.
+- `scripts/lib/acg/node_modules/` is git-ignored and absent in a fresh worktree. Link the installed copy (jest 29,
+  playwright 1.60, @playwright/test; chromium-1223 is in `~/Library/Caches/ms-playwright`):
+  `ln -s /Users/cliang/src/gitrepo/personal/lib-foundation/scripts/lib/acg/node_modules scripts/lib/acg/node_modules`.
+  Never run `npm install`; never commit the link (it is ignored by `.gitignore:2`).
 
 ## Definition of done (worker)
 
