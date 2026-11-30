@@ -1,0 +1,39 @@
+# Bug: HubVmMemoryLow fires on ACG sandbox nodes (rule does not filter out the `ubuntu-k3s` cluster)
+
+**Status:** OPEN — captured 2026-11-30, not triaged
+**Priority:** P3 — false warning email; the hub VM had ~11.7 GiB available throughout; workaround: check the `cluster` label before acting
+**Introduced by:** unknown (rule `scripts/etc/argocd/platform-ops/prometheusrule.yaml:12-21` predates or ignores the ACG series that carry `cluster="ubuntu-k3s"` in the hub Prometheus)
+**Should have been caught by:** review
+**Introducing change reviewed:** unknown
+**Waiting on:** operator decision — since 2026-11-30 (triage)
+**Severity:** low
+**Filed:** 2026-11-30
+**Detected by:** operator (Alertmanager email "1 alert for alertname=HubVmMemoryLow cluster=hub", Resolved), diagnosed by Claude read-only on m5 2026-11-30 ~09:00 PST
+**Prior art:** `ls docs/bugs/*hub*memory*`, `*cluster-label*` — none; `make find-similar-docs` not run
+**Affected:** `scripts/etc/argocd/platform-ops/prometheusrule.yaml:13`
+
+## What happened
+
+`min(node_memory_MemAvailable_bytes{job="node-exporter"})` (5-min steps, hub Prometheus):
+10.2 GiB at 2026-11-29 20:20 → 1.12 at 20:30 → ~0.6 until 2026-11-30 04:15 → 11.53 at 04:20. Firing samples 02:54–04:14
+in the last-6h window; resolved 04:20.
+
+Every `node_memory_MemAvailable_bytes{job="node-exporter"}` series at 2026-11-30 03:00:
+
+| Series | Available | Total |
+|---|---|---|
+| hub k3d nodes `192.168.97.2-5:9100` (no `cluster` label) | 11.70–11.84 GiB | 23.5 GiB |
+| ACG `cluster="ubuntu-k3s"`, `prometheus="monitoring/acg-kube-prometheus-stack-prometheus"`, `10.0.1.136`, `10.0.1.55` | 2.12, 2.03 GiB | 3.75 GiB |
+| ACG `10.0.1.205:9100` | **0.62 GiB** | 3.75 GiB |
+
+At 08:00 only the four hub series exist (sandbox gone). Over the window `min(node_memory_AnonPages_bytes)` fell
+11.3 → 1.0 GiB, the opposite of a filling hub VM; `node_vmstat_oom_kill` increase was 0. The alert labels
+`cluster: hub` come from the rule itself, so the email said "hub" for an ACG node.
+
+## Fix direction (for triage, not a spec)
+
+Select hub series only: `min(node_memory_MemAvailable_bytes{job="node-exporter", cluster=""})` (hub series have no
+`cluster` label), with an offline rule test (promtool test rules) holding one hub series above 3 GiB and one
+`cluster="ubuntu-k3s"` series below: no alert; and a positive control with the hub series below. Audit other hub-scoped
+rules in the same file for the same gap. Separately: ACG node `10.0.1.205` had 0.62 of 3.75 GiB available overnight;
+whether the sandbox needs its own memory alert is a question for the ACG alert rules, not this one.
