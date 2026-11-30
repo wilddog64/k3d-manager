@@ -1,7 +1,8 @@
 # Review: P1 fix spec — ACG auto-login two-step sign-in and form-scoped submit (blind spec review, read-only)
 
-**Status:** REVIEW BRIEF — 2026-11-30 · reviewers: Fable, Neon (independent, blind)
-**Intent approved:** pending
+**Status:** REVIEW BRIEF — 2026-11-30 · reviewers: Fable (done, NEEDS FIXES, applied in rev 2), Neon (independent, blind; review rev 2)
+**Intent approved:** operator, 2026-11-30
+**Intent approval words:** "go ahead" (reply to "approve Neon review" ask, after Fable review; spec is now rev 2)
 **Role:** review — change no files; your last message is the review.
 
 ## What to review
