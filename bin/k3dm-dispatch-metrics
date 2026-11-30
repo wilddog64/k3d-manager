@@ -490,7 +490,7 @@ def _claude_cost(record, prices):
 
 
 def _render_claude(lines, window, records, rates, landed, now, cutoff=None, tasks=None,
-                   all_tasks=None, time_scope=False, shown_keys=None):
+                   all_tasks=None, time_scope=False, shown_keys=None, agent_by_key=None):
     task_scoped = not time_scope
     selected_tasks = tasks or []
     overlap_tasks = all_tasks or selected_tasks
@@ -566,7 +566,8 @@ def _render_claude(lines, window, records, rates, landed, now, cutoff=None, task
             repo = task[4] if len(task) > 4 and isinstance(task[4], str) else "k3d-manager"
             if not re.fullmatch(r"[A-Za-z0-9._-]{1,64}", repo):
                 repo = "k3d-manager"
-            lines.append(f'k3dm_dispatch_task_claude_api_cost_usd{{window="{window}",version="{version}",slug="{slug}",repo="{repo}"}} {amount}')
+            agent = (agent_by_key or {}).get((version, slug), "codex")
+            lines.append(f'k3dm_dispatch_task_claude_api_cost_usd{{window="{window}",version="{version}",slug="{slug}",repo="{repo}",agent="{agent}"}} {amount}')
 
 
 def _session_records(events):
@@ -1102,6 +1103,11 @@ def _dispatch_state(task_events):
     return "running" if any(e.get("event") in {"start", "resume"} for _, e in ordered) else "unknown"
 
 
+def _agent_label(start):
+    agent = start.get("agent")
+    return agent if agent in {"codex", "agy"} else ("codex" if "agent" not in start else "other")
+
+
 def _task_metrics(task_events, land_event, prices=None):
     ordered = sorted(enumerate(task_events), key=lambda item: (item[1]["ts"], item[0]))
     exits = [event for _, event in ordered if event.get("event") in {"codex_exit", "agent_exit"}]
@@ -1209,7 +1215,7 @@ def _task_metrics(task_events, land_event, prices=None):
         "runs": len(exits),
         "api_cost_usd": sum(session_costs) if session_costs and all(x is not None for x in session_costs) else None,
         "spec": latest_start.get("spec"),
-        "agent": latest_start.get("agent") if latest_start.get("agent") in {"codex", "agy"} else ("codex" if "agent" not in latest_start else "other"),
+        "agent": _agent_label(latest_start),
         "worker_identity": worker_identity,
         "worker_runtime_identities": valid_identities,
         "coordinator_identity": coordinator_identity,
@@ -1439,7 +1445,9 @@ def _run_outcome_metrics(events, repo_root, cutoff=None, release=None, now=None)
         repo = next((item.get("repo") for item in task_events if item.get("event") == "start"), "k3d-manager")
         if not isinstance(repo, str) or not re.fullmatch(r"[A-Za-z0-9._-]{1,64}", repo):
             repo = "k3d-manager"
-        rows.append((version, slug, repo, task_rows))
+        starts = [item for item in task_events if item.get("event") == "start"]
+        latest_start = max(enumerate(starts), key=lambda item: (item[1].get("ts", 0), item[0]))[1] if starts else {}
+        rows.append((version, slug, repo, _agent_label(latest_start), task_rows))
     bug_cost, bug_first_pass = _direct_bug_costs(states, repo_root, release, cutoff)
     run_total = sum(outcomes.values())
     return {
@@ -1717,14 +1725,14 @@ def _render_scope(lines, window, metrics, events=None, prices=None, coverage=Non
     for result, count in run_metrics["bug_first_pass"].items():
         lines.append(f'k3dm_dispatch_live_verified_bug_first_pass{{window="{window}",result="{result}"}} {count}')
     run_rows = []
-    for version, slug, repo, rows in run_metrics["rows"]:
+    for version, slug, repo, agent, rows in run_metrics["rows"]:
         if isinstance(version, str) and VERSION_RE.fullmatch(version) and isinstance(slug, str) and SLUG_RE.fullmatch(slug):
-            run_rows.extend((version, slug, repo, row) for row in rows)
+            run_rows.extend((version, slug, repo, agent, row) for row in rows)
     skipped_runs = max(0, len(run_rows) - TASK_CAP * RUN_CAP)
-    for version, slug, repo, row in run_rows[:TASK_CAP * RUN_CAP]:
+    for version, slug, repo, agent, row in run_rows[:TASK_CAP * RUN_CAP]:
         if type(row["run"]) is not int or row["run"] < 1 or row["run"] > RUN_CAP:
             continue
-        labels = f'window="{window}",version="{version}",slug="{slug}",run="{row["run"]}",repo="{repo}"'
+        labels = f'window="{window}",version="{version}",slug="{slug}",run="{row["run"]}",repo="{repo}",agent="{agent}"'
         evidence_summary = _label_value(row.get("evidence_summary", "unknown"))
         evidence_path = _label_value(row.get("evidence_path", ""), limit=512)
         loki_url = row.get("loki_url")
@@ -1792,10 +1800,15 @@ def _render_scope(lines, window, metrics, events=None, prices=None, coverage=Non
     measured_changes = []
     shown_complexity = []
     shown_task_keys = {(task[1], task[2]) for task in sorted(metrics["tasks"], key=lambda item: item[0], reverse=True)[:TASK_CAP]}
+    agent_by_key = {}
+    for task in metrics["tasks"]:
+        agent_by_key[(task[1], task[2])] = task[9]
+        agent_by_key[(_normalize_version(task[1]) or task[1], task[2])] = task[9]
     for (version, slug), (spec_stats, change) in sorted(complexity.items(), key=lambda item: item[0], reverse=True):
         repo = next((event.get("repo") for event in scoped if event.get("slug") == slug and event.get("version") == version and event.get("event") == "land"), "k3d-manager")
         repo = repo if isinstance(repo, str) and re.fullmatch(r"[A-Za-z0-9._-]{1,64}", repo) else "k3d-manager"
-        labels = f'window="{window}",version="{version}",slug="{slug}",repo="{repo}"'
+        agent = agent_by_key.get((version, slug), "codex")
+        labels = f'window="{window}",version="{version}",slug="{slug}",repo="{repo}",agent="{agent}"'
         if isinstance(spec_stats, dict):
             files, must, must_not = spec_stats.get("files"), spec_stats.get("must"), spec_stats.get("must_not")
             if type(files) is int and files >= 0:
@@ -1924,7 +1937,7 @@ def _render_scope(lines, window, metrics, events=None, prices=None, coverage=Non
         if elapsed_seconds is not None:
             lines.append(f"k3dm_dispatch_task_elapsed_seconds{{{labels}}} {elapsed_seconds}")
         if post_exit_land is not None:
-            gap_labels = f'window="{window}",version="{version}",slug="{slug}",repo="{repo}"'
+            gap_labels = f'window="{window}",version="{version}",slug="{slug}",repo="{repo}",agent="{agent}"'
             lines.append(f"k3dm_dispatch_task_post_exit_land_seconds{{{gap_labels}}} {post_exit_land}")
         if agent == "codex" and runs:
             lines.append(f"k3dm_dispatch_task_runs{{{labels}}} {runs}")
@@ -1992,7 +2005,7 @@ def _render_scope(lines, window, metrics, events=None, prices=None, coverage=Non
             shown_keys.add((_normalize_version(task[1]) or task[1], task[2]))
         _render_claude(lines, window, claude_records, claude_prices or {}, metrics["landed"], now,
                        cutoff=cutoff, tasks=scoped_tasks, all_tasks=all_tasks,
-                       time_scope=time_scope, shown_keys=shown_keys)
+                       time_scope=time_scope, shown_keys=shown_keys, agent_by_key=agent_by_key)
 
 
 def _timestamp(value):
