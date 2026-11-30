@@ -8,7 +8,8 @@
 **Implementer:** Flash (`--agent agy --model gemini-3.8-flash-medium`), operator's choice
 **Verifier:** Claude, offline (VM `dirused-dev` for the Windows suite) and live on the jump box
 **Filed:** 2026-11-30
-**Intent approved:** operator, 2026-11-30 ("approved")
+**Intent approved:** operator, 2026-11-30
+**Intent approval words:** "approved"
 
 ## Proof of the external behaviour (read-only probes, VM `dirused-dev`, Windows 11 ARM64, NTFS, 2026-11-30, dirused `eaa51be`)
 
