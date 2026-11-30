@@ -8,7 +8,7 @@
 **Introduced by:** unknown
 **Should have been caught by:** unknown
 **Introducing change reviewed:** unknown
-**Waiting on:** live check — since 2026-11-29 (A-E3 done; B: open and merge the shopping-cart-e2e-tests PR, branch `fix/cancel-tests-assert-invalid-state`)
+**Waiting on:** live check — since 2026-11-29 (A-E3 done; B: shopping-cart-e2e-tests PR #13 open, Argon NO FINDINGS, awaiting merge)
 **Live A-E3 (PASS for order, 2026-11-29 19:36 PST, m5, run 1796009699-15077):** order deploy env RATE_LIMIT_PER_SECOND=1000, RATE_LIMIT_BURST=1000 (read in the run vCluster); job log streamed in full (`~/.k3dm/e2e/a-e3-1796009699-15077.log`, 4386 lines); result 97 passed, 2 flaky, 3 skipped, 0 failed. Zero order 429s. The literal "zero RATE_LIMIT_EXCEEDED" was not met: all 8 matches are from **basket** (`/api/v1/cart/items`, 2 tests, passed on retry) → sibling bug `docs/bugs/2026-11-29-e2e-basket-cart-items-rate-limit-429.md`. (First run 19:25 inconclusive: no stream.)
 **Fix commit:** c0c046af (k3d-manager), d80582d (shopping-cart-e2e-tests)
 **Prior art:** `make find-similar-docs` not run (vector store unavailable); grep for `RATE_LIMIT_EXCEEDED`/429 in `docs/bugs` and `docs/issues` found no e2e or order-service match
