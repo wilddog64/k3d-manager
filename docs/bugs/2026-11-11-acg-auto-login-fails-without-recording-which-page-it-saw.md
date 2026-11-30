@@ -198,6 +198,7 @@ path is blocked on this. Proposed for re-triage: P1 (Claude), since the workarou
 **Operator probe on m4, 2026-11-29 ~20:10 PST (`make creds`):** Safari reaches the right sign-in URL; the automation's
 Chrome "failed" to get there; when the operator copied the URL into Chrome by hand, the ACG sign-in **succeeded**. So the
 browser is not refused by Pluralsight; the automation's navigation to the new sign-in page is what breaks (wrong URL,
-an unfollowed redirect, or a field lookup before the new page renders). Not yet confirmed: which Chrome the manual
-sign-in used (Chrome for Testing `pw-profile` vs the operator's own Chrome), and the exact URL the automation opened vs
-the one pasted. Both go into the read-only capture before the fix spec.
+an unfollowed redirect, or a field lookup before the new page renders). Confirmed (operator): the manual sign-in used the
+same Chrome for Testing instance `make creds` launched, so Pluralsight serves that browser normally; the fix is in the
+login script's navigation and field lookup, not a browser swap. Still to capture: the URL the automation opened vs the one
+pasted, and each screen of the new sign-in flow.
