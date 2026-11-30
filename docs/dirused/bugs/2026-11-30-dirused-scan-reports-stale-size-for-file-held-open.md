@@ -1,11 +1,10 @@
 # Bug: dirused scan reports a stale size and date for a log held open and still growing (50 GB shown as 2.0 GB)
 
-**Status:** LANDED — dirused@febd749 (spec `docs/plans/dirused-scan-direct-size-for-largest-and-exact.md`); live check on the jump box after v0.0.28
+**Status:** LIVE-VERIFIED — dirused v0.0.28 (`febd749`), jump box 2026-11-30 ~11:00 PST: first run shows the held stderr log at 51G dated 11-30
 **Priority:** P2 (proposed by Claude) — the largest disk consumer on a server can show as small, defeating "hunt down big files"; workaround: run the scan twice, or scan the folder with `/largest`
 **Introduced by:** pre-existing (scanner reads sizes from directory enumeration since M1)
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown
-**Waiting on:** live check — since 2026-11-30
 **Severity:** high for the tool's goal (fewer disk alerts, less hunting)
 **Filed:** 2026-11-30
 **Detected by:** operator screenshots on the jump box, 2026-11-30 ~08:06 and ~08:08 PST, read by Claude
@@ -52,3 +51,10 @@ so a gap this large is visible.
 The 50 GB log is the active Tomcat stderr; only a Tomcat stop frees it (M9b attended `/confirm`, or M10d unattended,
 draft). The 11 GB `$RECYCLE.BIN\S-1-5-21-…-8290\$RAZQ9R0.log` (11-24) is a teammate's Explorer delete in the Recycle
 Bin; emptying it frees 11 GB.
+
+## Live verification (E-SZ-live, 2026-11-30 ~11:00 PST, operator screenshot)
+
+`dirused \\us03p02ffm01\d$ /largest /top 3` on 0.0.28 (win-x64), first run: `d$` used 68G; top folders `tomcat 54G`,
+`$RECYCLE.BIN 12G`, `Java 899M` (≈67G of 68G accounted); `51G 2026-11-30 …\tomcat85-stderr.2026-11-24.log`,
+`3.1G 2026-11-30 …\tomcat85-stdout.2026-11-24.log`. Before the fix the first run showed 2.0G / 11-25 and `tomcat 2.5G`.
+The stderr log grew 50G → 51G between 08:08 and ~11:00 (volume 67G → 68G).
