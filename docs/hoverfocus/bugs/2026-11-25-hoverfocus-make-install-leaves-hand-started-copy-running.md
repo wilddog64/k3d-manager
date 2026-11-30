@@ -1,6 +1,6 @@
 # Bug: `make install` leaves a hand-started HoverFocus running the old build
 
-**Status:** OPEN — triaged 2026-11-29; fix spec `docs/plans/hoverfocus-v0.0.4-f5-install-quits-stray-copy.md` in review
+**Status:** OPEN — triaged 2026-11-29; fix spec `docs/plans/hoverfocus-v0.0.4-f5-install-quits-stray-copy.md` rev 2 (Fable + Neon applied), intents await operator
 **Priority:** P2 — degraded with a workaround: after `make install` the old build keeps running, and once it is quit no HoverFocus runs until the next login or a manual `launchctl kickstart -k` (mechanism below)
 **Introduced by:** pre-existing (`make install` manages only the LaunchAgent since v0.0.1)
 **Should have been caught by:** none
