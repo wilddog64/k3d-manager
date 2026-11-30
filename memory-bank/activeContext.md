@@ -1,4 +1,4 @@
-## Handoff — 2026-11-30 05:30 PST — ACG login P1 blocks release — START HERE
+## Handoff — 2026-11-30 05:45 PST — ACG login P1 blocks release — START HERE
 
 - **Operator:** only they can promote (`make hub-deploy REF=<sha>` after CI is green on the head), run live checks on m5/m2, approve evidence intents, merge the release PR. Re-sign agy first (hook: sign-in expired 2026-11-29 20:05; over SSH it may not refresh): probe `agy models` before any Neon/Argon review.
 
@@ -6,7 +6,7 @@
 2. **v1.47.0 state** (deploy/hub = `1818646e`, branch head `35dcf0a7` pushed, clean): LIVE-VERIFIED — P1 e2e-sandbox phase failures (run 1796011956-23937), plans 4a and 4b, order 429 A+B (PR #13 merged `5e686a05`). Plan 3 P3-E3 passes on values; colour bug P3 queued. Remaining in release: plan 2 (`docs/plans/v1.47.0-slack-agent-dispatch-first-slice.md`, candidate to move to v1.48.0), plan 5 (`docs/plans/v1.45.0-web-console-b-captures.md`, c8 kit fix child then one sitting). Opportunistic: approval-card runner check on the next cloud make-e2e-remote card; v1.46.0 cloud setsid check (`docs/bugs/2026-11-25-cloud-request-helper-dies-where-posix-spawn-setsid-unsupported.md`).
 3. **HoverFocus (OOB)** — F5 LANDED `ddd0fab` on v0.0.4 (pushed); F5-EL1 live check owed on m2 (`docs/plans/hoverfocus-v0.0.4-f5-install-quits-stray-copy.md`); U2 focus-border check also owed. Records in `docs/hoverfocus/`.
 
-**Dispatches:** 0 running toward WIP 3. Exited review rows to close (operator OK): `v1470-e2e429-review-neon/-carbon`, `v1470-p1-review-neon/-carbon`, `hf004-f5-review-neon`.
+**Dispatches:** 1 review running (`v1470-acglogin-review-neon`, does not count toward WIP 3). Exited review rows to close (operator OK): `v1470-e2e429-review-neon/-carbon`, `v1470-p1-review-neon/-carbon`, `hf004-f5-review-neon`.
 
 **New bugs 2026-11-29 waiting for triage:** `docs/bugs/2026-11-29-bugs-dashboard-stale-release-default-blanks-panels.md` (P2), `docs/bugs/2026-11-29-hub-deploy-reports-ok-when-keychain-locked-skips-secret-sync.md` (P2, operator asked for a promote-time lock warning), `docs/bugs/2026-11-29-agent-cost-quota-source-tiles-colour-inverted.md` (P3), `docs/bugs/2026-11-29-e2e-basket-cart-items-rate-limit-429.md` (P2). Ideas added: `make e2e-sandbox` provisions in one step; 4 ortus rows.
 
@@ -36,6 +36,7 @@
 On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confirm worker exited; (2) run focused tests + regressions, lint, `git diff --check`, `_agent_audit`; (3) commit reviewed uncommitted changes on the task branch; (4) `bin/k3dm-codex-dispatch land --slug <slug> --test '<gates>'` (`--allow-out-of-scope` only if explicitly allowed); (5) push release branch; (6) set bug + memory-bank to `VERIFIED` with SHA and real test results; (7) stop short of `LIVE-VERIFIED` until operator evidence; give the exact safe live check. If a local-server suite fails only because the sandbox cannot bind localhost, report that and rerun with approved permission. Never infer live success from offline tests.
 
 ## Log
+- 2026-11-30 05:45 — Operator "go ahead": Neon review DISPATCHED `v1470-acglogin-review-neon` (agy gemini-4-neon-high, brief `docs/plans/review-acg-login-two-step.md` with approval words). Operator asked for a review of AWS AI-DLC (awslabs/aidlc-workflows, MIT-0); Explore agent comparing it with our process.
 - 2026-11-30 05:30 — ACG P1 spec rev 2: Fable NEEDS FIXES (blocker N1 page-variable lost at goto SANDBOX_URL) — all findings applied, claims checked. Neon review still waits on operator OK. AWS OSS newsletter #218 read for operator: Keycloak still on frozen `bitnamilegacy` images (offered bug capture).
 - 2026-11-30 05:05 — ACG P1 review brief `docs/plans/review-acg-login-two-step.md` (`f0d4a637`); Fable blind review RUNNING (Agent). Neon review dispatch waits on operator OK (brief `**Intent approved:** pending`; dispatch gate). agy signed in 04:50.
 - 2026-11-30 04:50 — ACG P1: operator confirmed email→Continue→password. Screen 2 captured (example.com placeholder); probes prove SUBMIT_SELECTOR.first() = ACG banner on both screens and `_robustClick` on the form submit advances. Fix spec written `docs/bugs/2026-11-30-acg-login-two-step-identifier-first-form.md`.
