@@ -4,7 +4,7 @@
 **Priority:** P1 (operator, 2026-11-29: "go with P1") — unattended ACG login is broken for `make up` k3s-aws, `make e2e-sandbox-provision` and Slack `/cluster-up aws`; the manual sign-in workaround is hard on the new login method. Previously P2.
 **Classified:** P2 by gemini-4-argon-medium, 2026-11-12 (Unattended ACG auto-login fails without diagnostic logging when the session expires, but operators can work around it by signing in manually on the host's CDP Chrome); Claude proposed P2. Agreed.
 **Triage:** P1 → blocks the v1.47.0 release PR (operator, 2026-11-29). Earlier: carry → v1.44.0 (grooming 2026-11-12).
-**Waiting on:** investigation — since 2026-11-29 (P1 fix spec: capture the new Pluralsight sign-in flow read-only first, per "prove external behaviour before dispatch")
+**Waiting on:** investigation — since 2026-11-29 (screen 1 captured 2026-11-30, cause proven; screen 2 after "Continue" still to capture with the operator, then the lib-foundation fix spec)
 **Introduced by:** unknown
 **Should have been caught by:** live check
 **Severity:** medium — unattended cluster-up depends on a human at the M5's screen every few days; each recurrence of this flow is diagnosed by guessing
@@ -204,3 +204,32 @@ login script's navigation and field lookup, not a browser swap. Still to capture
 pasted, and each screen of the new sign-in flow.
 
 **Rest of the flow still works (m5, 20:10 PST):** after the manual URL paste, `make creds` reported `ACG_SESSION_OK path=existing-session`, read the cloud-sandboxes page and rewrote `~/.aws/credentials` at 20:10:42 (Claude, mtime check only, no value read). So only the unattended sign-in navigation is broken; the sandbox and credential steps work on the new site. Workaround for tonight: sign in once by hand in the automation Chrome, then run `make e2e-sandbox-provision`.
+
+## Capture — 2026-11-30 (m4, Claude, read-only)
+
+Fresh signed-out headless Chromium (Playwright 1.60.0, chromium-1223 = Chrome for Testing 148.0.7778.96, the same build
+as the m5 CDP browser), host `m4-air.local`, 2026-11-30 12:18Z. No credentials entered, nothing submitted. Script and
+output (JSON per stage, screenshots): `~/.local/share/k3d-manager/acg-captures/2026-11-30-signin-m4/`.
+
+- `goto https://app.pluralsight.com/id/signin` returns HTTP 200 with no HTTP redirect; about 1 s later the page's own
+  JavaScript moves the main frame to `https://app.pluralsight.com/id` (client-side navigation). At `domcontentloaded`
+  the body is empty and has no form, so any lookup at that moment finds nothing.
+- After render (networkidle and +10 s, the same result), title `Sign-in - Pluralsight`, one form, no iframe or shadow
+  root holding the fields. This is an **identifier-first** form: **email only**, no password field on this screen:
+  - `input#email-address[name="email-address"][autocomplete="email"]` with **no `type` attribute** (so `type=text`)
+  - `button[type="submit"]` "Continue"
+  - `button` "Sign in using your A Cloud Guru credentials instead" (separate path, banner above the form)
+  - `button` "Sign in with SSO"
+
+**Root cause (screen 1, proven):** `EMAIL_SELECTOR` (`pluralsight_login.js:12`) is
+`input[type="email"], input[name="username" i], input[name="email" i], input[id="username" i]`. The new input has no
+`type`, and `name`/`id` are `email-address`, so every arm misses (`email_matches=0`, as `ACG_LOGIN_DIAG` reported on
+m5). `PASSWORD_SELECTOR` cannot match because the password is no longer on the first screen
+(`password_matches=0`). `loginWithPage` (`:195-204`) fills email and password together and then clicks submit, so it
+cannot follow a two-step flow even with a fixed email selector.
+
+**Still unknown (needs the operator, real account):** what screen 2 is after "Continue" (password on `/id`, a redirect
+to another host, an emailed code or magic link, or MFA), and whether the operator's manual sign-in on 2026-11-29 went
+through "Continue" or through "Sign in using your A Cloud Guru credentials instead". Claude does not submit the real
+account's email from a probe. The fix spec waits on that answer.
+
