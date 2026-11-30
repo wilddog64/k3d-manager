@@ -1,4 +1,4 @@
-## Handoff — 2026-11-30 04:50 PST — ACG login P1 blocks release — START HERE
+## Handoff — 2026-11-30 05:05 PST — ACG login P1 blocks release — START HERE
 
 - **Operator:** only they can promote (`make hub-deploy REF=<sha>` after CI is green on the head), run live checks on m5/m2, approve evidence intents, merge the release PR. Re-sign agy first (hook: sign-in expired 2026-11-29 20:05; over SSH it may not refresh): probe `agy models` before any Neon/Argon review.
 
@@ -36,6 +36,7 @@
 On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confirm worker exited; (2) run focused tests + regressions, lint, `git diff --check`, `_agent_audit`; (3) commit reviewed uncommitted changes on the task branch; (4) `bin/k3dm-codex-dispatch land --slug <slug> --test '<gates>'` (`--allow-out-of-scope` only if explicitly allowed); (5) push release branch; (6) set bug + memory-bank to `VERIFIED` with SHA and real test results; (7) stop short of `LIVE-VERIFIED` until operator evidence; give the exact safe live check. If a local-server suite fails only because the sandbox cannot bind localhost, report that and rerun with approved permission. Never infer live success from offline tests.
 
 ## Log
+- 2026-11-30 05:05 — ACG P1 review brief `docs/plans/review-acg-login-two-step.md` (`f0d4a637`); Fable blind review RUNNING (Agent). Neon review dispatch waits on operator OK (brief `**Intent approved:** pending`; dispatch gate). agy signed in 04:50.
 - 2026-11-30 04:50 — ACG P1: operator confirmed email→Continue→password. Screen 2 captured (example.com placeholder); probes prove SUBMIT_SELECTOR.first() = ACG banner on both screens and `_robustClick` on the form submit advances. Fix spec written `docs/bugs/2026-11-30-acg-login-two-step-identifier-first-form.md`.
 - 2026-11-30 04:25 — ACG P1 step (a) screen 1: read-only signed-out headless capture on m4 (chromium-1223, no credentials) proves cause: new identifier-first sign-in, `input#email-address` without type misses `EMAIL_SELECTOR`; password on a later screen; `loginWithPage` fills both at once. Recorded in bug doc; capture in `~/.local/share/k3d-manager/acg-captures/2026-11-30-signin-m4/`. Waiting on operator for screen 2.
 - 2026-11-29 16:45 — Child d dispatched (Flash, agy `gemini-3.8-flash-medium`, `v1470-plan1-child-d-docs`; spec heading renamed `## Change`→`## Files` for the gate). Approval-card runner + e2e 429 bugs → LANDED `15adddb9`. Web console B capture progress corrected: sittings 1+2 done 11-28; remaining c8 (kit fix first), api --after-disable, c9. agy token auto-refreshed again 16:26 (3rd time today).
