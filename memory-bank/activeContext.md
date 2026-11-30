@@ -25,6 +25,8 @@
 
 **19:50:** e2e 429 part B PR shopping-cart-e2e-tests #13 opened (not draft); blind Argon review NO FINDINGS (comment posted); GitGuardian pass; awaiting operator merge. e2e-sandbox-provision failed at ACG preflight: credentials unreadable — Keychain locked in that SSH pane (unlock is per session); operator to unlock + rerun.
 
+**19:48:** PR #13 merged `5e686a05` (operator, admin bypass; Claude turned enforce_admins off for the merge and back on after, verified true); e2e-tests checkout back on main. Order 429 bug LIVE-VERIFIED. e2e-sandbox-provision rerun in progress (watcher running).
+
 **HoverFocus F5 LANDED** `ddd0fab` on hoverfocus v0.0.4 (pushed); F5-EL1 live check owed on m2.
 
 **HoverFocus (OOB, not k3d-manager):** F5 spec `docs/plans/hoverfocus-v0.0.4-f5-install-quits-stray-copy.md` rev 2, intents approved 2026-11-29; after the promote: push, `git -C ~/src/gitrepo/personal/hoverfocus push origin f6f4092:refs/heads/v0.0.4`, then `start --project hoverfocus --branch v0.0.4 --version v0.0.4 --slug hf004-f5 --agent codex --model gpt-6-luna`. Records live in `docs/hoverfocus/` (moved 2026-11-29). Owed live check: U2 focus border on m2.

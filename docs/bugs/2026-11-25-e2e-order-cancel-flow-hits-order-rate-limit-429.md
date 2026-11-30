@@ -1,6 +1,7 @@
 # Bug: e2e "should not cancel completed order" fails with HTTP 429 from the order service rate limiter
 
-**Status:** LANDED — fixed by e2e 429 A `c0c046af` (e2e-only order rate limit 1000/1000) and B shopping-cart-e2e-tests `d80582d` (cancel tests assert HTTP 400 INVALID_STATE), 2026-11-29; Claude verified offline
+**Status:** LIVE-VERIFIED 2026-11-29 — A `c0c046af` live (A-E3, run 1796009699-15077: order env 1000/1000, 0 order 429s, 97 pass / 2 flaky / 0 fail); B merged as shopping-cart-e2e-tests PR #13 `5e686a05` (blind Argon NO FINDINGS; operator admin merge, enforce_admins restored). Sibling: basket 429 `docs/bugs/2026-11-29-e2e-basket-cart-items-rate-limit-429.md`.
+**Live evidence:** 2026-11-29 · run 1796009699-15077 · env hub-m5-vcluster · scenario make-e2e-order-cancel · commit 1818646e · proves fix
 **Priority:** P2 (Fable + Neon blind reviews 2026-11-28 and Argon agree; Claude's P3 proposal withdrawn; operator to confirm) — one e2e test fails on the order service's own rate limit; 85 of 86 run tests passed
 **Classified:** P2 by gemini-4-argon-medium, 2026-11-25 — The e2e suite fails on the order cancellation flow by tripping the order service's HTTP 429 rate limiter
 **Triage:** carry → v1.47.0 — triage 2026-11-25, operator ("go with your recommendation")
@@ -8,7 +9,6 @@
 **Introduced by:** unknown
 **Should have been caught by:** unknown
 **Introducing change reviewed:** unknown
-**Waiting on:** live check — since 2026-11-29 (A-E3 done; B: shopping-cart-e2e-tests PR #13 open, Argon NO FINDINGS, awaiting merge)
 **Live A-E3 (PASS for order, 2026-11-29 19:36 PST, m5, run 1796009699-15077):** order deploy env RATE_LIMIT_PER_SECOND=1000, RATE_LIMIT_BURST=1000 (read in the run vCluster); job log streamed in full (`~/.k3dm/e2e/a-e3-1796009699-15077.log`, 4386 lines); result 97 passed, 2 flaky, 3 skipped, 0 failed. Zero order 429s. The literal "zero RATE_LIMIT_EXCEEDED" was not met: all 8 matches are from **basket** (`/api/v1/cart/items`, 2 tests, passed on retry) → sibling bug `docs/bugs/2026-11-29-e2e-basket-cart-items-rate-limit-429.md`. (First run 19:25 inconclusive: no stream.)
 **Fix commit:** c0c046af (k3d-manager), d80582d (shopping-cart-e2e-tests)
 **Prior art:** `make find-similar-docs` not run (vector store unavailable); grep for `RATE_LIMIT_EXCEEDED`/429 in `docs/bugs` and `docs/issues` found no e2e or order-service match
