@@ -1,4 +1,5 @@
 # Progress — v1.47.0 in progress (older entries: `memory-bank/archive/progress-2026-11-28.md` (full text of this file before compression), then `-2026-11-22.md`, `-2026-11-21.md`, `-2026-11-20.md`; open work lives in `docs/bugs/` Waiting-on lines and the dispatch ledger)
+- 2026-11-29 17:05 PST: session handoff written; prior sections appended to `memory-bank/archive/activeContext-2026-11-29.md`.
 - 2026-11-29 17:30 PST: groom 2nd pass recorded (`docs/grooming/2026-11-29.md`); child c LANDED `8f789b2c`; P1 fix dispatched; v1.46.1 folded into v1.47.1.
 - 2026-11-29 16:10 PST: plan 3 LANDED `dc1b9172`; F4 LANDED hoverfocus `03608a7` (PR #4); child c land refused out-of-scope (operator); P1 spec reviews: Fable, Neon NEEDS FIXES.
 - 2026-11-29 20:55 PST: session handoff written; prior handoff appended to `memory-bank/archive/activeContext-2026-11-29.md`.
