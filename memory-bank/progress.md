@@ -1,4 +1,5 @@
 # Progress — v1.47.0 in progress (older entries: `memory-bank/archive/progress-2026-11-28.md` (full text of this file before compression), then `-2026-11-22.md`, `-2026-11-21.md`, `-2026-11-20.md`; open work lives in `docs/bugs/` Waiting-on lines and the dispatch ledger)
+- 2026-11-30 08:40 PST: dirused M10b VM rehearsal (Layer 2) PASS `0b45d6b9`; jump-box scans exposed stale size for a held growing log (50 GB shown 2.0 GB) — P2 `0f5fbcb2`, cause proven on VM; fix spec `docs/plans/dirused-scan-direct-size-for-largest-and-exact.md`; Neon blind review `dirused-sz-review-neon` running; then intents to operator, then Flash dispatch (operator ask).
 - 2026-11-30 06:55 PST: Argon re-review of PR #98 delta: earlier findings fixed; remaining test gaps captured as P3; operator "Merge now, P3 the rest" — PR #98 ready to merge (CI green).
 - 2026-11-30 06:43 PST: ACG review fixes landed in lib-foundation `d5bf2b4` (verified outside sandbox); Argon delta re-review running.
 - 2026-11-30 06:35 PST: ACG review-fixes child dispatched (`v1470-acglogin-review-fixes`, Luna) after operator "Approved".

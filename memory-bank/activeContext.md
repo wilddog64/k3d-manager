@@ -25,6 +25,11 @@
 - On m5 `grep` is aliased to rg (use `command grep`); zsh does not word-split `$VAR` lists (use `bash -c`).
 - Known agent failure modes: false gates; tests that cannot fail; workers bend tests to pass; OOB workers cannot read the parent spec; agy workers must not commit.
 
+### dirused (2026-11-30 08:40)
+- Layer 2 VM rehearsal PASS (`docs/dirused/evidence/2026-11-30-m10b-vm-rehearsal.md`); VM still has dutest auto-logon (undo list in evidence).
+- P2 stale size: spec `docs/plans/dirused-scan-direct-size-for-largest-and-exact.md` (branch `m10b-scheduled-purge`, ships in v0.0.28); Neon review `dirused-sz-review-neon` (parent slug `dirused-scan-direct-size`) → operator intents → Flash dispatch.
+- Jump box on 0.0.27: E-B3L1/E-B3L2 wait for v0.0.28 (PR m10b-scheduled-purge → main not opened).
+
 ## Standing rules (current)
 - M5 is the hub; M4 is the dev node and this session's host (its kube context is dead: query M5 over ssh). Operator works from M2 via SSH into M4.
 - Every fix: Claude reviews the diff, independent verifier from the Acceptance block only (mutants per must_not, pre-fix red), Claude reproduces at least the top gap, land alone, then record. Record verify only from evidence captured now.
