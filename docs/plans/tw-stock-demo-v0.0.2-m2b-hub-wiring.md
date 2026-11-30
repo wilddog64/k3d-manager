@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.2 M2b — wire tw-stock-demo into the hub (ApplicationSet, Vault password, Grafana datasource)
 
-**Status:** DRAFT
+**Status:** READY — intents approved 2026-11-30; Argon/Neon spec review findings to apply before dispatch
 **Tracked:** k3d-manager `k3d-manager-v1.47.0` as OOB hub wiring for tw-stock-demo (no release-plan slot; operator to confirm)
 **Parent:** M2 (hub deploy); sibling [`tw-stock-demo-v0.0.2-m2a-hub-ready.md`](tw-stock-demo-v0.0.2-m2a-hub-ready.md) (lands and is tagged `v0.0.2` first)
 **Approval:** operator 2026-11-30 — "let's first focus on stock demo"; earlier choice "Hub, own namespace (Recommended)"; repo made public ("Make it public (Recommended)")
@@ -8,8 +8,8 @@
 **Risk:** medium (adds an Application, an AppProject destination and a Vault secret on the live hub; nothing existing changes)
 **Implementer:** Luna (codex, `gpt-6-luna`). **Verifier:** Claude, from `## Acceptance` only; live check by Claude (read-only) after the operator's promote.
 **Filed:** 2026-11-30
-**Intent approved:** pending
-**Intent approval words:** pending
+**Intent approved:** operator, 2026-11-30
+**Intent approval words:** "approved" (M2a E1–E2, M2b E1–E3 as shown; re-ask if a review changes the wording)
 
 ## Hub facts (read-only, operator's hub pane, 2026-11-30 15:26–15:31 PST)
 

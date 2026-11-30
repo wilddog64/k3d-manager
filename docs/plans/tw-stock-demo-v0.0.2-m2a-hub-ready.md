@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.2 M2a — make the app hub-ready (read-only Grafana role, dashboard ConfigMap, sync order)
 
-**Status:** DRAFT
+**Status:** READY — intents approved 2026-11-30; Argon/Neon spec review findings to apply before dispatch
 **Tracked:** tw-stock-demo (OOB repo), not a k3d-manager release.
 **Parent:** M2 (hub deploy); sibling [`tw-stock-demo-v0.0.2-m2b-hub-wiring.md`](tw-stock-demo-v0.0.2-m2b-hub-wiring.md) (k3d-manager side)
 **Approval:** operator 2026-11-30 — "let's first focus on stock demo"; repo made public for ArgoCD ("Make it public (Recommended)")
@@ -8,8 +8,8 @@
 **Risk:** low (no cluster change; M2b and the operator's promote apply it)
 **Implementer:** Luna (codex, `gpt-6-luna`). **Verifier:** Claude, from `## Acceptance` only.
 **Filed:** 2026-11-30
-**Intent approved:** pending
-**Intent approval words:** pending
+**Intent approved:** operator, 2026-11-30
+**Intent approval words:** "approved" (M2a E1–E2, M2b E1–E3 as shown; re-ask if a review changes the wording)
 
 ## Goal
 
