@@ -1,6 +1,6 @@
 # dirused: read size and last-write from the file itself for `/largest` matches and `/exact`
 
-**Status:** DRAFT rev 2 — Neon review adjudicated (all findings accepted); awaiting intent approval
+**Status:** DISPATCHED rev 2 — Neon review adjudicated; Flash `dirused-scan-direct-size`
 **Tracked:** separately from k3d-manager releases (OOB repo). This file sits in k3d-manager only so `codex-dispatch start` can read it.
 **Bug:** [`docs/dirused/bugs/2026-11-30-dirused-scan-reports-stale-size-for-file-held-open.md`](../dirused/bugs/2026-11-30-dirused-scan-reports-stale-size-for-file-held-open.md) (P2)
 **Repo / branch:** wilddog64/dirused / `m10b-scheduled-purge` (base `eaa51be`), so it ships in v0.0.28 with M10b
@@ -8,7 +8,7 @@
 **Implementer:** Flash (`--agent agy --model gemini-3.8-flash-medium`), operator's choice
 **Verifier:** Claude, offline (VM `dirused-dev` for the Windows suite) and live on the jump box
 **Filed:** 2026-11-30
-**Intent approved:** pending
+**Intent approved:** operator, 2026-11-30 ("approved")
 
 ## Proof of the external behaviour (read-only probes, VM `dirused-dev`, Windows 11 ARM64, NTFS, 2026-11-30, dirused `eaa51be`)
 
