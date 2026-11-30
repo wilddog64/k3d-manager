@@ -55,7 +55,7 @@ A repeating 50 ms timer (`Controller.swift:85`) runs `onTick` whether or not the
    edge panels: about 80 WindowServer re-frame/re-order/redraw operations per second even when nothing changed.
 
 Because the border stays up for as long as the focused window is tracked
-([stale-border bug](../bugs/2026-11-27-hoverfocus-universal-control-border-without-keyboard-and-stale-border.md)), step 3 runs
+([stale-border bug](../hoverfocus/bugs/2026-11-27-hoverfocus-universal-control-border-without-keyboard-and-stale-border.md)), step 3 runs
 continuously.
 
 ## Directions (for triage)

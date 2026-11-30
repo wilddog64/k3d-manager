@@ -7,7 +7,7 @@
 **Intent approval words:** "can you have Fable/Neon review docs/bugs/2026-11-28-universal-control-keyboard-does-not-follow-hover.md then provide intents to me for approval"
 **Reviewer role:** blind, read-only; do not read other reviewers' output
 
-## The bug (inlined from k3d-manager `docs/bugs/2026-11-27-hoverfocus-universal-control-border-without-keyboard-and-stale-border.md`; you cannot read that repo)
+## The bug (inlined from k3d-manager `docs/hoverfocus/bugs/2026-11-27-hoverfocus-universal-control-border-without-keyboard-and-stale-border.md`; you cannot read that repo)
 
 ### Bug: HoverFocus under Universal Control draws the focus border on the second Mac but keys do not follow, and the border stays after the cursor leaves
 
