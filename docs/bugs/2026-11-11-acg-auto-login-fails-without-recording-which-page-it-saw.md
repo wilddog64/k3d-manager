@@ -4,7 +4,7 @@
 **Priority:** P1 (operator, 2026-11-29: "go with P1") — unattended ACG login is broken for `make up` k3s-aws, `make e2e-sandbox-provision` and Slack `/cluster-up aws`; the manual sign-in workaround is hard on the new login method. Previously P2.
 **Classified:** P2 by gemini-4-argon-medium, 2026-11-12 (Unattended ACG auto-login fails without diagnostic logging when the session expires, but operators can work around it by signing in manually on the host's CDP Chrome); Claude proposed P2. Agreed.
 **Triage:** P1 → blocks the v1.47.0 release PR (operator, 2026-11-29). Earlier: carry → v1.44.0 (grooming 2026-11-12).
-**Waiting on:** investigation — since 2026-11-29 (screen 1 captured 2026-11-30, cause proven; screen 2 after "Continue" still to capture with the operator, then the lib-foundation fix spec)
+**Waiting on:** operator decision — since 2026-11-30 (fix spec `docs/bugs/2026-11-30-acg-login-two-step-identifier-first-form.md`: screens 1 and 2 captured, cause proven; reviews then intent approval)
 **Introduced by:** unknown
 **Should have been caught by:** live check
 **Severity:** medium — unattended cluster-up depends on a human at the M5's screen every few days; each recurrence of this flow is diagnosed by guessing
@@ -233,3 +233,4 @@ to another host, an emailed code or magic link, or MFA), and whether the operato
 through "Continue" or through "Sign in using your A Cloud Guru credentials instead". Claude does not submit the real
 account's email from a probe. The fix spec waits on that answer.
 
+**Screen 2 and fix spec, 2026-11-30:** operator confirmed the manual flow is email → Continue → password on their own account (not the A Cloud Guru banner). Screen 2 captured with a reserved `example.com` placeholder; a second defect found: the page-wide `SUBMIT_SELECTOR.first()` resolves to the A Cloud Guru banner button. Fix spec: `docs/bugs/2026-11-30-acg-login-two-step-identifier-first-form.md`.

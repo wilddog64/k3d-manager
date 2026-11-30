@@ -1,0 +1,143 @@
+# Bug: ACG auto-login cannot follow Pluralsight's two-step (email, then password) sign-in and clicks the wrong button
+
+**Status:** OPEN — fix spec written 2026-11-30; waiting on reviews and intent approval
+**Priority:** P1 — child of the P1 in `docs/bugs/2026-11-11-acg-auto-login-fails-without-recording-which-page-it-saw.md`; blocks the v1.47.0 release PR (operator, 2026-11-29)
+**Introduced by:** pre-existing (Pluralsight changed its sign-in page by 2026-11-29; the code assumed one screen)
+**Should have been caught by:** live check
+**Introducing change reviewed:** no
+**Waiting on:** operator decision — since 2026-11-30 (intent approval after Fable + Neon reviews)
+**Severity:** high — unattended `make up CLUSTER_PROVIDER=k3s-aws`, `make e2e-sandbox-provision` and Slack `/cluster-up aws` cannot sign in
+**Parent:** `docs/bugs/2026-11-11-acg-auto-login-fails-without-recording-which-page-it-saw.md` (captures: section "Capture — 2026-11-30")
+**Prior art:** `docs/bugs/2026-11-11-acg-auto-login-fails-without-recording-which-page-it-saw.md` (slug glob) — parent, read; `docs/bugs/v1.14.0-bugfix-acg-pluralsight-autologin.md` — read, older single-screen form; `make find-similar-docs` not run (embeddings Keychain item locked over SSH, 2026-11-30)
+**Branch:** lib-foundation `release/v0.5.14` cut from `main` (after v0.5.13, PR #97 merged); then subtree pull into k3d-manager `k3d-manager-v1.47.0`
+**Approval:** operator, 2026-11-30: "1. I use sign in by my account 2. first email, next page password" (manual flow = email → Continue → password)
+**Intent approved:** pending
+
+## What the page does now (proven 2026-11-30)
+
+Read-only captures on `m4-air.local`, Playwright 1.60.0, chromium-1223 = Chrome for Testing 148.0.7778.96 (the m5
+automation browser's build). Screen 1 signed out with no input; screen 2 reached with the reserved placeholder
+`probe-k3dm@example.com`, no real account. Files: `~/.local/share/k3d-manager/acg-captures/2026-11-30-signin-m4/`.
+
+1. `goto https://app.pluralsight.com/id/signin` → HTTP 200, no redirect; the SPA then moves the main frame to
+   `https://app.pluralsight.com/id`. At `domcontentloaded` the body is empty.
+2. **Screen 1** (title `Sign-in - Pluralsight`, one `<form>`, no iframe, no shadow root), in DOM order:
+   - `button` "Sign in using your A Cloud Guru credentials instead" (banner, **outside** the form, first in the DOM)
+   - `form` → `input#email-address[name="email-address"][autocomplete="email"]` (**no `type` attribute**),
+     `button[type="submit"]` "Continue"
+   - `button` "Sign in with SSO" (outside the form)
+3. **Screen 2** after Continue (URL back to `/id/signin`, same tab, no navigation to another host): the email shows as
+   text with a "Change" control; `form` → `input#password[type="password"][name="password"][autocomplete="current-password"]`,
+   `button[type="button"][aria-label="Show the password"]`, `button[type="submit"]` "Sign In". Banner and SSO buttons
+   still present outside the form.
+4. Operator's real account (2026-11-29, manual): email → Continue → password → signed in; no MFA screen.
+5. Probe with the current module's selectors (`probe_submit.js`): screen 1 `EMAIL_SELECTOR` count **0**;
+   `page.locator(SUBMIT_SELECTOR).first()` is **the banner** "Sign in using your A Cloud Guru credentials instead" on
+   both screens (3 matches; CSS union returns DOM order). Screen 2 `PASSWORD_SELECTOR` count 1.
+6. Probe `probe_robustclick.js`: `_robustClick` (dispatched DOM click) on the form's own `button[type="submit"]` on
+   screen 1 advances to screen 2 (password visible). So the dispatched-click submit still works on the new page.
+
+## Root cause
+
+Two defects in lib-foundation `scripts/lib/acg/playwright/lib/pluralsight_login.js`:
+1. `EMAIL_SELECTOR` (`:12`) has no arm for `email-address`/`autocomplete="email"`, and `loginWithPage` (`:195-204`)
+   expects email and password on one screen, then submits once.
+2. Submit is `page.locator(SUBMIT_SELECTOR).first()` (`:204`), page-wide, so the `button:has-text("Sign in")` arm
+   picks the first "Sign in…" button in the DOM, which is now the ACG banner, not the form's submit.
+
+## Fix (lib-foundation)
+
+1. `EMAIL_SELECTOR` gains `input[name="email-address" i]`, `input[id="email-address" i]`, `input[autocomplete="email" i]`.
+   Keep every existing arm and the ` i` flag on every name/id arm (existing tests `:319-343`).
+2. Submit is scoped to the form that holds the field just filled: the field's nearest ancestor `form`, then its
+   `button[type="submit"], input[type="submit"]`, first match. If the field has no ancestor form, fall back to
+   `SUBMIT_SELECTOR` but never a button whose text matches `/a cloud guru|sso/i`. Submit stays `_robustClick`.
+3. `loginWithPage` flow after the email is filled:
+   - if `PASSWORD_SELECTOR` is visible within 1500 ms (single-screen form): fill it, submit once (today's behaviour);
+   - else submit the email form, then wait up to `FIELD_TIMEOUT_MS` for `PASSWORD_SELECTOR`; fill it; submit the
+     password field's form.
+   - If the password never appears after Continue: print `ACG_LOGIN_FIELDS_MISSING: email=filled password=missing`,
+     a DIAG line with `reason=password_step_unavailable` and **no** screenshot (a field was filled), return
+     `{ ok: false, reason: 'password_step_unavailable' }`.
+   - MFA check, sandbox navigation and success/failure detection after the password submit stay as today.
+4. `ACG_LOGIN_DIAG` gains ` step=<email|password|submitted>` (where the flow stopped) after `reason=`; every other
+   field and its order is unchanged.
+5. Export the new constant(s) if tests need them; do not rename existing exports.
+
+## Files
+
+All in lib-foundation (`release/v0.5.14`):
+
+- `scripts/lib/acg/playwright/lib/pluralsight_login.js`
+- `scripts/lib/acg/tests/providers/pluralsight_login.test.js` (mocked-page unit tests; the mock keys locators by exact selector string, so update `makePage` for the form-scoped submit)
+- `scripts/lib/acg/tests/pluralsight-login.spec.js` (new; `@playwright/test`, run by `npm run test:e2e`, same pattern as `tests/acg-restart.spec.js`)
+- `scripts/lib/acg/tests/fixtures/pluralsight-signin-two-step.html` (new; screen 1 → screen 2 built from the capture's structure: banner first and outside the form, `input#email-address` with no type, Continue, then `input#password`, Sign In)
+- `scripts/lib/acg/tests/fixtures/pluralsight-signin-one-step.html` (new; banner first, then one form with `input[type="email"]`, `input[type="password"]`, submit — the regression control)
+- `docs/bugs/2026-11-30-acg-login-two-step-identifier-first-form.md` (short mirror pointing here)
+
+The fixture specs serve `https://app.pluralsight.com/**` from the fixtures with `page.route` (no network); the
+banner and SSO buttons record a click in a page variable the test reads; a correct password submit makes the route
+for `SANDBOX_URL` serve a page with `[data-testid="user-menu"]`.
+
+## Contract readers
+
+Exports and markers of `pluralsight_login.js` (found with `git grep -n -E "EMAIL_SELECTOR|SUBMIT_SELECTOR|PASSWORD_SELECTOR|loginWithPage|SIGNIN_URL|ACG_LOGIN_DIAG|ACG_LOGIN_FIELDS_MISSING|login_form_unavailable"` in lib-foundation `main`, and `git grep` of the markers in k3d-manager outside the subtree):
+- `pluralsight_login.js:12,14,195-204` — **writer**. Changes: new email arms, form-scoped submit, two-step flow, new reason `password_step_unavailable`, DIAG `step=`.
+- `scripts/lib/acg/acg_session_check.js:46` — reads `loginWithPage` result; prints `reason=${loginResult.reason}` on `ACG_SESSION_EXPIRED` (`:109`). Gains one possible reason value; no parsing of the value. Unchanged code.
+- `scripts/lib/acg/acg_session_check.js:114,122` — interactive fallback, `goto(SIGNIN_URL)` then waits for `!url.includes('/signin') && pageLooksLoggedIn`. The new page settles at `/id`; `pageLooksSignedOut` treats `/id` as signed out (`urlLooksSignedOut`, `:72`), so no false "logged in". Unchanged.
+- `scripts/lib/acg/playwright/acg_pluralsight_login.js:31` — calls `loginWithPage`, branches on `ok`/`mfa_required`. Unchanged.
+- `scripts/lib/acg/playwright/lib/sandbox.js:4` — imports `urlLooksSignedOut` only. Unchanged.
+- `tests/providers/pluralsight_login.test.js`, `tests/providers/acg_session_check.test.js` — read exports and markers; the first is in Files.
+- k3d-manager: no reader of `ACG_LOGIN_DIAG`, `ACG_LOGIN_FIELDS_MISSING` or `login_form_unavailable` outside the subtree and docs (git grep, 2026-11-30).
+
+## Do not
+
+- Click, or locate submit through, the "A Cloud Guru credentials" banner or "Sign in with SSO".
+- Screenshot or print page text after a field was filled; print no credential value or length (parent spec N1/N2 still hold).
+- Touch the CDP browser lifecycle, `LOGGED_IN_SELECTORS`, `SIGNED_OUT_SELECTORS`, `MFA_SELECTORS` or `acg_session_check.js`.
+- Use the network in tests; edit `scripts/lib/foundation/` in k3d-manager.
+
+## Acceptance
+
+```yaml
+must:
+  - id: M1
+    text: "two-step fixture: loginWithPage fills input#email-address, submits screen 1 with the form's own submit, waits for the password, fills it, submits with the password form's own submit, and returns { ok: true, reason: 'authenticated' }"
+  - id: M2
+    text: "one-step fixture (email and password on one screen, banner first in the DOM): loginWithPage submits once with the form's submit and returns { ok: true, reason: 'authenticated' } (regression control)"
+  - id: M3
+    text: "two-step fixture where screen 2 never shows a password: result reason=password_step_unavailable, stderr has ACG_LOGIN_FIELDS_MISSING email=filled password=missing and one ACG_LOGIN_DIAG with reason=password_step_unavailable step=password and no screenshot="
+  - id: M4
+    text: "a one-time-code input after the password submit still returns { ok: false, reason: 'mfa_required' }"
+must_not:
+  - id: N1
+    text: "loginWithPage clicks the 'Sign in using your A Cloud Guru credentials instead' banner or 'Sign in with SSO' on either fixture (pre-fix red on the one-step fixture: SUBMIT_SELECTOR.first() is the banner)"
+  - id: N2
+    text: "the two-step fixture ends in reason=login_form_unavailable or prints ACG_LOGIN_FIELDS_MISSING email=missing (pre-fix red: EMAIL_SELECTOR matches 0)"
+  - id: N3
+    text: "on the password_step_unavailable path stderr contains the username, the password, or screenshot= (pre-fix red: the path and its DIAG line do not exist)"
+  - id: N4
+    text: "EMAIL_SELECTOR loses an existing arm or a name/id arm without the ' i' flag (existing tests :319-343 stay green)"
+evidence:
+  - id: E1
+    proves: [M3, M4, N3, N4]
+    kind: offline
+    intent: "lib-foundation's unit tests drive the login code against fake pages: a missing password step is reported with where it stopped, no username, password or picture; an MFA screen is still refused; the email lookup keeps every old match"
+  - id: E2
+    proves: [M1, M2, N1, N2]
+    kind: offline
+    intent: "a real headless Chrome signs in to two local copies of the Pluralsight page (the new email-then-password page and the old one-screen page), offline, and never presses the A Cloud Guru or SSO buttons"
+  - id: E3
+    proves: [M1, N1]
+    kind: live
+    intent: "on the m5, with the Pluralsight session signed out in the automation Chrome, make e2e-sandbox-provision signs in by itself (ACG_SESSION_OK path=auto-login) with nobody at the screen"
+interface:
+  - "lib-foundation scripts/lib/acg: npm test (jest, mocked pages) and npm run test:e2e (@playwright/test, file fixtures served via page.route for https://app.pluralsight.com/**); loginWithPage(page, username, password); stderr markers ACG_LOGIN_FIELDS_MISSING, ACG_LOGIN_DIAG"
+```
+
+## Definition of done (worker)
+
+1. In `scripts/lib/acg/`: `npm run check`, `npm test`, `npm run test:e2e` — command, exit code, every error line. If the sandbox cannot launch Chromium, say so; Claude reruns E2 outside the sandbox.
+2. For each `must_not`: break the guard, show its test red, restore, show green. List any that stayed green.
+3. Do not commit (agy) / commit on the task branch only (codex), per the dispatch brief.
+4. List every choice the spec did not decide.
