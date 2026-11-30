@@ -5,13 +5,13 @@
 **Introduced by:** tw-stock-demo M1 (`tsd-m1-app`, `1ab8f65`)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** yes (Argon)
-**Waiting on:** operator decision — since 2026-11-30 (intents)
+**Waiting on:** fix running — since 2026-11-30
 **Prior art:** `docs/tw-stock-demo/bugs/2026-11-30-tw-stock-demo-ticker-name-is-the-code.md` (n/a) — folded in here
 **Detected by:** blind Argon review `tsd-pr1-review-argon` (brief `docs/plans/review-tw-stock-demo-v0.0.1-pr1.md`), NEEDS FIXES; findings 1–3 confirmed by Claude against the code and fixtures
 **Repo / branch:** `wilddog64/tw-stock-demo`, task branch from `v0.0.1` (head `1ab8f65`)
 **Implementer:** Luna (codex). **Verifier:** Claude, from `## Acceptance` only.
-**Intent approved:** pending
-**Intent approval words:** pending
+**Intent approved:** operator, 2026-11-30
+**Intent approval words:** "Approved" (TSD-F-E1..E3 as shown)
 
 ## Problems (all confirmed)
 
