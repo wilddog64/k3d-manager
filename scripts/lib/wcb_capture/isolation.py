@@ -107,6 +107,10 @@ def check_cloudflared(argv, env):
         raise Refused('forbidden cloudflared invocation')
     if words == ['--version'] or words[:2] == ['access', 'ssh']:
         return
+    if len(words) == 3 and words[:2] == ['access', 'token']:
+        host = words[2][len('--app=https://'):] if words[2].startswith('--app=https://') else ''
+        if re.fullmatch(r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+', host):
+            return
     if words[:1] == ['tunnel']:
         index = 1
         while index < len(words) and words[index] in ('--config', '--loglevel', '--logfile', '--no-autoupdate'):

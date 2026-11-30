@@ -92,7 +92,7 @@ Sitting 2 may be split at any profile boundary: `browser-up` resumes at the firs
 - **Port:** only 127.0.0.1:42723. Port single owner: before any bootstrap the kit reads
   `/usr/sbin/netstat -anv -p tcp` and refuses if a `127.0.0.1.42723` LISTEN row exists.
 - **cloudflared argv:** the kit builds only `cloudflared --version`, `cloudflared tunnel ... ingress validate|rule`
-  (plan C8 offline half, already done), `cloudflared access ssh ...` (C8 requests), and the connector line it prints but
+  (plan C8 offline half, already done), `cloudflared access ssh ...` (C8 (b)) and `cloudflared access token --app=https://<host>` (C8 (b2)/(d)), and the connector line it prints but
   never runs (`cloudflared tunnel --no-autoupdate --loglevel debug --logfile ... run --token-file ...`). `isolation.check_cloudflared`
   parses argv structurally and refuses a `create` or `login` subcommand anywhere after flags, `--token`/`--token=*`, and
   a `TUNNEL_TOKEN` environment variable.
@@ -321,23 +321,14 @@ profiles. Every operator-side process that writes a request (`browser-up`, `c8`,
 
 ### 8. `c8` and `c9` (end of sitting 2)
 
-**`c8`** requests the `c8` profile and first tells the operator to close every iPad tab on the throwaway hostname (an
-open session would put a connection in the (a) slice and give a false `fail`); then it prompts the plan's requests (a)–(d), each preceded by the dashboard state to set
-(Access required on or off; the second throwaway app for (d)). Client commands run with `HOME=<(1)>/cfhome`. For each
-request it records the client exit code and error text, the connector log slice and the sshd log slice by byte offsets,
-and computes:
-
-- `fail` when the sshd slice for (a) or (d) shows a connection (the control was bypassed: plan C8 says item 3 is then
-  withdrawn);
-- `candidate-pass` when the sshd slice shows nothing **and** (b) and (c) reached sshd in the same session;
-- `void` otherwise (including (c) not reaching sshd).
-
-A `candidate-pass` becomes `pass` only after Claude reads the filtered connector slice and confirms the request arrived
-at the connector; the shape of a "request arrived" line has never been captured, so the kit does not guess it (it
-highlights lines that also appear in the (b) and (c) slices as hints). If every attempt is `void`, the summary says
-"origin JWT validation not shown" (plan C8). Request (d) (a valid JWT for a different app's audience) has no exact
-command in the plan; the how-to gives the method once (b) has shown the token layout under the scratch `HOME`, and if
-the client cannot send another app's token, (d) is recorded `not run`.
+**`c8`** closes tabs, uses H1 (covered by the throwaway Access app) and creates H2 only at (a), with Protect with Access
+ON and H1's AUD. It waits for a post-prompt connector reload before each dashboard-dependent request. Requests (a),
+(c), and (d) use the no-login HTTPS websocket probe on uncovered H2; (b) uses `access ssh` on H1; (b2) obtains H1's
+cached token and probes H2 as its positive control. At (d), H3 is created with its own Access app and an
+`http_status:404` route; the operator logs into H3 from a second plain Terminal window and the kit probes H2 with that
+token. The kit classifies from status, connector refusal lines and sshd slices; verify errors and edge redirects are
+void. If H2 remains unprotected, `finally` submits `down`, deletes scratch tokens and prints the warning. After the
+sitting, delete H2/H3 routes and the H3 app. Re-run `stage` and restart the root driver after installing this change.
 
 **`c9`** (needs the connector, the `c9-hold` profile and the iPad): steps in this order, each timestamped, with the
 heartbeat log showing when an open session ends:

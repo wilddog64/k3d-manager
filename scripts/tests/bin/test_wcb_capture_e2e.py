@@ -168,9 +168,18 @@ def campaign(tmp_path, monkeypatch):
         original_api_init(instance, *args, **kwargs)
     monkeypatch.setattr(api.Api, '__init__', api_init)
 
-    monkeypatch.setattr(c8c9, 'input', lambda prompt='': (
-        'n' if 'other app' in prompt else 'capture.example.net' if 'hostname' in prompt.lower() else ''), raising=False)
+    def c8_input(prompt=''):
+        if 'Run request (d)' in prompt: return 'n'
+        if 'H1' in prompt: return 'capture.example.net'
+        if 'H2' in prompt: return 'capture2.example.net'
+        return ''
+    monkeypatch.setattr(c8c9, 'input', c8_input, raising=False)
     monkeypatch.setattr(c8c9, '_wait_line', lambda *_args, **_kwargs: True)
+    monkeypatch.setattr(c8c9, '_wait_reload', lambda *_args, **_kwargs: True)
+    monkeypatch.setattr(c8c9, '_settle', lambda paths, _sleeper: tuple(
+        Path(path).stat().st_size if Path(path).exists() else 0 for path in paths))
+    monkeypatch.setattr(c8c9.c8probe, 'probe', lambda *_args, **_kwargs: {
+        'status': 403, 'access_login_redirect': False, 'cf_ray_present': False})
     monkeypatch.setattr(supervisor, 'input', lambda _prompt='': '', raising=False)
     monkeypatch.setattr(supervisor, 'Supervisor', _inject_supervisor(supervisor.Supervisor, runner, operator, root))
     monkeypatch.setattr(rootchecks.main, '__defaults__', (None, runner, print))
@@ -230,7 +239,10 @@ def test_all_cli_subcommands_use_recording_stubs_and_stay_in_scratch(campaign, m
         assert '42722' not in argv
         assert not any(arg in ('create', 'login', '--token') or arg.startswith('--token=') for arg in argv)
         if name == 'sshd': assert '42723' in argv
-        if name == 'cloudflared': assert argv[:3] == ['cloudflared', 'access', 'ssh']
+        if name == 'cloudflared':
+            assert argv[:3] in (['cloudflared', 'access', 'ssh'], ['cloudflared', 'access', 'token'])
+            from wcb_capture import isolation
+            isolation.check_cloudflared(argv, {'HOME': str(campaign.operator / 'cfhome')})
         if name == 'sudo': assert argv[0] == '/usr/bin/sudo'
         labels = [arg for arg in argv if arg.startswith('com.k3d-manager.')]
         assert all(label == 'com.k3d-manager.capture-sshd' for label in labels)

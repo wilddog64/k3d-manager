@@ -752,6 +752,7 @@ def test_isolation_refuse_multiplexer(env, ancestors):
 
 def test_isolation_cloudflared_allowlist():
     valid = [
+        ['cloudflared', 'access', 'token', '--app=https://h.example.com'],
         ['cloudflared', 'tunnel', '--config', 'x', 'ingress', 'validate'],
         ['cloudflared', 'tunnel', '--config', 'x', 'ingress', 'rule', 'https://example.test'],
         ['cloudflared', 'tunnel', '--no-autoupdate', '--loglevel', 'debug', '--logfile', 'x',
@@ -760,10 +761,17 @@ def test_isolation_cloudflared_allowlist():
     for argv in valid:
         isolation.check_cloudflared(argv, {})
     for argv in (['cloudflared', 'tunnel', '--config', 'x', 'login'],
+                 ['cloudflared', 'access', 'login', 'https://h.example.com'],
+                 ['cloudflared', 'access', 'token', '--app=https://h.example.com/path'],
+                 ['cloudflared', 'access', 'token', '-app=https://h.example.com'],
+                 ['cloudflared', 'access', 'token', '--app=https://h.example.com', 'extra'],
                  ['cloudflared', 'tunnel', 'run', '--token', 'secret'],
                  ['cloudflared', 'tunnel', 'run', '--token=secret']):
         with pytest.raises(isolation.Refused):
             isolation.check_cloudflared(argv, {})
+    with pytest.raises(isolation.Refused):
+        isolation.check_cloudflared(['cloudflared', 'access', 'token', '--app=https://h.example.com'],
+                                    {'TUNNEL_TOKEN': 'x'})
 
 
 def test_rootd_principals_only_for_login(monkeypatch, capsys):

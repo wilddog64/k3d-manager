@@ -28,67 +28,29 @@ def capture(tmp_path, monkeypatch):
     return first, second
 
 
-def test_c8_red_control_and_candidate_pass(capture):
-    result = c8c9.classify_c8({'a': b'Connection from 127.0.0.1'}, {'a'})
-    assert result['a'] == 'fail'
-    result = c8c9.classify_c8({'a': b'', 'b': b'Connection from x', 'c': b'Connection from y'}, {'b', 'c'})
-    assert result['a'] == 'candidate-pass'
-    assert result['summary'] != 'origin JWT validation not shown'
+# agent-audit: allow assert-removed old classify_c8 tests replaced by classify_c8_v2 tests per spec web-console-b-capture-kit-d-c8-probe.md (Files: replace the c8 tests)
+def test_c8_classifier_requires_connector_refusal_and_positive_controls(capture):
+    filt = c8c9.FILTERED + 'no access token in request'
+    results = {key: {'status': 101} for key in ('b2', 'c')}
+    results['a'] = {'status': 403}
+    ssh = {'b': b'Connection from x', 'b2': b'Connection from y', 'c': b'Connection from z'}
+    connector = {'a': filt}
+    result = c8c9.classify_c8_v2(results, ssh, connector, {})
+    assert result['a'] == 'pass'
+    assert c8c9.classify_c8_v2(results, ssh, {}, {})['a'] == 'void'
+    results['a'] = {'status': 302, 'access_login_redirect': True}
+    assert c8c9.classify_c8_v2(results, ssh, {}, {})['a'] == 'void: edge'
+    results['a'] = {'status': 403}
+    assert c8c9.classify_c8_v2(results, {'a': b'Connection from x', **ssh}, {'a': filt}, {})['a'] == 'fail'
+    assert c8c9.classify_c8_v2(results, ssh, {'a': filt}, {'b2': 'not run: no token'})['a'] == 'void'
 
 
-def test_c8_void_when_control_c_fails(capture):
-    result = c8c9.classify_c8({'a': b'', 'b': b'Connection from x', 'c': b''}, {'b'})
-    assert result['a'] == 'void'
-    assert result['c'] == 'void'
-    assert c8c9.classify_c8({}, set())['summary'] == 'origin JWT validation not shown'
-
-
-def test_c8_main_runs_clients_and_slices_logs_by_offsets(capture, monkeypatch):
-    scratch, root = capture
-    browser = scratch / 'browser'; browser.mkdir()
-    sshd = root / 'sshd.log'; sshd.write_bytes(b'old sshd line\n')
-    connector = scratch / 'connector.log'; connector.write_bytes(b'old connector line\n')
-    root_steps = root / 'root-steps.log'; root_steps.write_text('[root 00:00:00] up c8\n')
-    requests = []
-    monkeypatch.setattr(c8c9.requests, 'submit', lambda verb: requests.append(verb) or len(requests))
-    monkeypatch.setattr(isolation, 'check_port', lambda _port: None)
-    monkeypatch.setattr(isolation, 'port_free', lambda _port=42723: True)
-    monkeypatch.setattr(c8c9, '_write_safe', lambda path, text, kind='recorder': path.write_text(text) or True)
-    seen = []
-    def runner(argv, **kwargs):
-        seen.append((argv, kwargs))
-        assert argv == ['cloudflared', 'access', 'ssh', '--hostname', 'capture.example.net']
-        assert kwargs['env']['HOME'] == str(scratch / 'cfhome')
-        key = 'a' if len(seen) == 1 else 'b' if len(seen) == 2 else 'c'
-        connector.write_text(connector.read_text() + 'request-' + key + '\n')
-        if key == 'a':
-            sshd.write_text(sshd.read_text() + 'Connection from 127.0.0.1 port 5\n')
-        else:
-            sshd.write_text(sshd.read_text() + 'Connection from 127.0.0.1 port 6\n')
-        return SimpleNamespace(returncode=255, stderr='probe ' + key, stdout='')
-    answers = iter(['', 'capture.example.net', '', '', '', '', '', '', 'n'])
-    result = c8c9.main_c8([], runner=runner, input_fn=lambda _prompt: next(answers), output=print,
-                          wait_for=lambda *_args: True)
-    assert result == 0
-    assert requests == ['up-c8', 'down']
-    assert len(seen) == 3
-    assert 'Connection from' in (browser / 'c8-a-sshd.txt').read_text()
-    assert 'byte_offsets=' in (browser / 'c8-a-sshd.txt').read_text()
-    assert 'byte_offsets=' in (browser / 'c8-a-connector.txt').read_text()
-    assert 'exit=255' in (browser / 'c8-a-client.txt').read_text()
-    assert 'error=probe a' in (browser / 'c8-a-client.txt').read_text()
-    assert 'result=not run' in (browser / 'c8-d-result.txt').read_text()
-
-
-def test_c8_candidate_pass_and_all_void_summary():
-    clean = c8c9.classify_c8({'a': b'', 'b': b'Accepted publickey', 'c': b'Connection from 127.0.0.1'}, {'b', 'c'})
-    assert clean['a'] == 'candidate-pass'
-    assert clean['b'] == 'reached' and clean['c'] == 'reached'
-    assert clean['summary'] == 'review connector slices'
-    invalid = c8c9.classify_c8({'a': b'', 'b': b'', 'c': b'', 'd': b''}, set(), {'d': 'not run'})
-    assert [invalid[key] for key in 'abcd'] == ['void', 'void', 'void', 'not run']
-    assert invalid['summary'] == 'origin JWT validation not shown'
-    assert c8c9.classify_c8({'d': b'Connection from 127.0.0.1'}, {'b', 'c'})['d'] == 'fail'
+def test_c8_classifier_wrong_audience_and_verify_error():
+    results = {'b2': {'status': 101}, 'c': {'status': 101}, 'd': {'status': 403}}
+    ssh = {'b2': b'Accepted publickey', 'c': b'Connection from x'}
+    assert c8c9.classify_c8_v2(results, ssh, {'d': c8c9.FILTERED + 'Invalid token in jwt: [aud]'}, {})['d'] == 'pass'
+    assert c8c9.classify_c8_v2(results, ssh, {'d': c8c9.VERIFY_ERR}, {})['d'] == 'void: token not verified'
+    assert c8c9.classify_c8_v2(results, ssh, {'d': c8c9.FILTERED + 'Invalid token in jwt'}, {})['summary'] == 'origin JWT validation not shown'
 
 
 def test_c15_compares_hash_field_only(capture):

@@ -1,6 +1,7 @@
 # wcb-capture: c8 requests (a) and (c) cannot run "without a JWT" — cloudflared access ssh always logs in or reuses a token
 
 **Status:** OPEN
+**Fix:** `docs/plans/web-console-b-capture-kit-d-c8-probe.md`
 **Priority:** P2 (c8 a/c invalid; b valid; workaround: none in the kit)
 **Classified:** P1 by gemini-4-argon-medium, 2026-11-29 — Capture kit c8 unauthenticated probes never send no-JWT requests (`cloudflared access ssh` prompts for login or reuses cached tokens), producing false verdicts without a workaround.
 **Introduced by:** `7d51ca09` (capture kit a1, c8 design)

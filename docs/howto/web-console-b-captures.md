@@ -183,16 +183,15 @@ After the browser profiles complete, run:
 bin/k3dm-wcb-capture c8
 ```
 1. Close all open iPad tabs pointing to `capture.<your-domain>`.
-2. Follow prompts for requests (a)–(d):
-   - **(a):** Access required `true`, request without an Access JWT (the kit prints the exact client command).
+2. Re-run `bin/k3dm-wcb-capture stage` and restart the root driver window so it uses the updated allowlist. H1 is the existing Access app hostname. Follow prompts in order: (a) creates H2, an uncovered hostname, with `ssh://127.0.0.1:42723` and Protect with Access ON using H1 AUD; the kit waits for the post-change reload. (b2) is the H1 token positive control on H2. For (c), turn protection OFF only when prompted; the kit waits for reload before probing, then asks you to turn it back ON and waits again. For (d), create H3 with a second Access app and a route whose service is `http_status:404`; in a second plain Terminal window run `HOME=<cfhome> cloudflared access login https://H3`, then return to the kit. The kit probes H2 with the H3 token. Requests (a), (c), and (d) use the no-login probe; they do not open a browser. Follow the request prompts:
+   - **(a):** H2 has Access required ON; request without a JWT.
    - **(b):** Access required `true`, valid JWT for the app.
-   - **(c):** Access required `false` (toggled in dashboard), request without JWT.
-   - **(d):** Request with valid JWT issued for a different app audience:
-     In Cloudflare Dashboard, create a second throwaway Access app (e.g. `capture-other.<your-domain>`). The exact method (log in to the second app under the scratch `HOME` `<(1)>/cfhome`, then send that app's token to `capture.<your-domain>`) is settled once request (b) has shown the token layout under the scratch `HOME`; if the client cannot send another app's token, (d) is recorded `not run`.
+   - **(c):** H2 protection OFF, request without JWT, then turn protection back ON when prompted.
+   - **(d):** The kit asks whether to run it. If yes, create H3 with its own Access app and `http_status:404` route, log in from a second plain Terminal using `HOME=<cfhome> cloudflared access login https://H3`, then return to the kit.
 
 > [!NOTE]
 > For c8 "Access required", configure the tunnel route's **Protect with Access** setting (Networking → Tunnels → tunnel → Routes → edit → Additional application settings → Access): team name is prefilled, paste the AUD tag from the Access app (press Enter to make a chip, Save).
-> Note: requests (a) and (c) wait for the c8 probe fix.
+> The kit waits for each connector reload before sending the related request. If protection cannot be confirmed back ON, follow the on-screen warning immediately; the kit also submits `down`.
 
 ### 4. C2 dashboard half
 
@@ -267,7 +266,7 @@ This boots out `com.k3d-manager.capture-sshd`, confirms port 42723 is free and r
 
 Complete the following cleanup steps in Cloudflare Zero Trust:
 - [ ] Delete primary throwaway Access app (`capture.<your-domain>`).
-- [ ] Delete secondary throwaway Access app if created for C8 (d) (`capture-other.<your-domain>`).
+- [ ] Delete the H2 and H3 routes, and the H3 Access app if created for C8 (d).
 - [ ] Delete throwaway Cloudflare Tunnel (`k3dm-capture-tunnel`).
 - [ ] Delete or revoke the read-only capture API token.
 - [ ] Delete Email Routing custom address / rule `<login>@<your-domain>`.
