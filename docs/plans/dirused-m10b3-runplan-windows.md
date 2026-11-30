@@ -1,7 +1,7 @@
 # dirused M10b3: `/runplan`, the real Windows seam classes, Program wiring — split into b3a–b3d
 
 **Status:** OPEN — SPEC rev 4, 2026-11-24; rev 3 reviewed blind by Fable and Argon (both READY WITH FIXES, both: too big, split). Split
-**VM rehearsal:** PASS 2026-11-30 on `dirused-dev` at `eaa51be` (schedule, disconnected run, cancel, P10, P12, held file, P2 missed) — `docs/dirused/evidence/2026-11-30-m10b-vm-rehearsal.md`; E-B3L1/E-B3L2 still need the jump box
+**VM rehearsal:** PASS 2026-11-30 on `dirused-dev` at `eaa51be` (schedule, disconnected run, cancel, P10, P12, held file, P2 missed) — `docs/dirused/evidence/2026-11-30-m10b-vm-rehearsal.md`; **E-B3L1 PASS 2026-11-30 on the jump box** (`docs/dirused/evidence/2026-11-30-e-b3l1-jumpbox.md`); E-B3L2 still needs the jump box
 into four children; fixes applied in them (table below). The children are what get dispatched; this file holds the gates and the
 adjudication.
 **Tracked:** separately from k3d-manager releases (OOB repo). This file sits in k3d-manager only so `codex-dispatch start` can read it.
