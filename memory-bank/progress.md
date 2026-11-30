@@ -74,3 +74,4 @@
 - 2026-11-30: tw-stock-demo OOB project registered; M1 spec drafted, intents pending.
 - 2026-11-30: c8 probe dispatch verification failed (tests missing, 6 mutants survive, 2 defects); Luna correction round 1 running.
 - 2026-11-30: c8 round 1 verified except blocker (empty probe slices -> always 'not shown'); Luna correction round 2 running.
+- 2026-11-30: c8 probe LANDED bca42756 after 2 correction rounds; C8 redo sitting (after stage) owed by operator.
