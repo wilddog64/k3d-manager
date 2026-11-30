@@ -13,6 +13,8 @@
 
 **Hub promote 1818646e DONE (2026-11-29 18:58 PST, second run):** first run failed at the tag push (pre-push fast-gate on m5 read a tree that moved under it: old tests vs new policy.py); rerun completed appsets-check, platform-ops, exporter rollout, webhook + cloud-bridge restart. No hub-promote/20261130* tag on origin (rerun saw deploy/hub already at 1818646e). Keychain locked on m5 → DR secret re-sync skipped (WARN only). Live checks now unblocked: P1-EL1, A4b-E3, P3-E3, A4a-E3, e2e 429 A, approval-card runner.
 
+**New bug 2026-11-29 (P2, Fable; Claude P3):** `docs/bugs/2026-11-29-hub-deploy-reports-ok-when-keychain-locked-skips-secret-sync.md` — waits for triage. Operator unlocked m5 Keychain and ran `make platform-ops`: secrets synced unchanged.
+
 **HoverFocus F5 LANDED** `ddd0fab` on hoverfocus v0.0.4 (pushed); F5-EL1 live check owed on m2.
 
 **HoverFocus (OOB, not k3d-manager):** F5 spec `docs/plans/hoverfocus-v0.0.4-f5-install-quits-stray-copy.md` rev 2, intents approved 2026-11-29; after the promote: push, `git -C ~/src/gitrepo/personal/hoverfocus push origin f6f4092:refs/heads/v0.0.4`, then `start --project hoverfocus --branch v0.0.4 --version v0.0.4 --slug hf004-f5 --agent codex --model gpt-6-luna`. Records live in `docs/hoverfocus/` (moved 2026-11-29). Owed live check: U2 focus border on m2.
