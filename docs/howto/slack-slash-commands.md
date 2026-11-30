@@ -425,11 +425,18 @@ Examples:
 - `/k3dm smoke SMOKE_ONLY=offline`
 - `/k3dm smoke ARGOCD_APP_PREFIX=ubuntu-hostinger-`
 
-`e2e-sandbox` runs unattended, so it can only use an **already valid** ACG session: its
-preflight refuses `K3DM_ACG_SKIP_SESSION_CHECK=1` and the interactive login path needs a
-TTY, which Slack jobs do not have. If the stored session has expired the job fails closed
-with `ACG_SESSION_EXPIRED` — sign in once from a real terminal (or run `make e2e-sandbox`
-there) and retry.
+`e2e-sandbox` runs unattended. For Slack and cloud bridge runs, it performs automated headless
+login using the stored ACG credentials from Keychain (`k3dm-acg-pluralsight`) without needing a
+TTY. If session renewal fails (for example if MFA is required or credentials are expired), the
+job fails closed promptly with `ACG_SESSION_EXPIRED` or `ACG_LOGIN_MFA_REQUIRED`. In unattended
+mode, sandbox extension will never delete the sandbox (`ACG_EXTEND_NO_GHOST_RECOVERY`). Terminal
+(tmux) runs retain standard interactive login prompts when needed.
+
+Concurrent Tier 2 runs are guarded by an exclusive sandbox lock (`sandbox.lock`). If another run
+is already active (via Slack, bridge, or tmux), the job is queued by the webhook but ends `failed` with:
+`[e2e] sandbox busy (lock: <path>; via=<via> age=<age>s; <state>); not running`
+A stale lock (e.g. from an ungraceful host crash or reboot) is never cleared by code; the error message prints
+the exact `rm -rf` command to clear it manually (or remotely via [`docs/howto/tailscale-break-glass.md`](tailscale-break-glass.md)).
 
 Use `e2e-sandbox-provision` without `confirm` to preview whether the disposable ACG sandbox would
 be reused or provisioned, and whether the ACG login and hub are ready. Add `confirm` when the

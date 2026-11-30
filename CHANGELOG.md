@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Cloud bridge Tier 2 e2e verification (`make-e2e-sandbox`).** Cloud sessions can now request Tier 2 e2e verification against the live ACG sandbox (`k3s-aws`) and Stripe project via the scoped `cloud-runner` token, gated by human operator approval via an interactive Slack card. Unattended runs authenticate headlessly from the Keychain without requiring a TTY, and ACG extend runs fail closed without deleting the sandbox (`ACG_EXTEND_NO_GHOST_RECOVERY`). Concurrent execution is guarded by the single make-job lock (HTTP 409) and the exclusive sandbox lock. See [`docs/howto/cloud-session-requests.md`](docs/howto/cloud-session-requests.md) and [`docs/architecture/cloud-bridge.md`](docs/architecture/cloud-bridge.md).
+
 ## [1.46.0] - 2026-11-27
 
 ### Added

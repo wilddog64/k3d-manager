@@ -265,15 +265,15 @@ The targets with `confirm: True` are:
 Every relayed slash command is capped at the Slack caller's mapped role. The relay's stamped
 role cannot elevate the caller: `_effective_make_role` applies the caller mapping before the
 selected target's role floor, and the corresponding thread-command and route policies remain
-in force. The unranked `cloud-runner` role is capability-bound to `e2e-remote`, `e2e`, and
-provider-bound cluster lifecycle actions; it is not a general lower tier.
+in force. The unranked `cloud-runner` role is capability-bound to `e2e-remote`, `e2e`, `e2e-sandbox`,
+and provider-bound cluster lifecycle actions; it is not a general lower tier.
 
 Validated arguments reach Make as an argv list, not an interpolated shell command. The
 authoritative target list is `MAKE_TARGETS`; `/k3dm help` renders the role-filtered list.
 
 ---
 
-## Slack threading and cloud-runner
+## Slack threading, cloud-runner, and job concurrency
 
 Top-level jobs, cleanup, status, diagnostics, and agent replies preserve the source Slack
 thread and channel when one is supplied. The renderer records thread timestamps in the job
@@ -283,9 +283,15 @@ one: its first update is a bot post to the channel, and the returned `ts` become
 `thread_ts`. Relayed slash commands are still subject to
 the mapped caller role, including commands stamped by the Worker.
 
-The `cloud-runner` credential is a capability set for remote e2e and the AWS-bound cluster
-lifecycle actions, rather than a ranked role. The surrounding request, credential, and
+The `cloud-runner` credential is a capability set for remote and sandbox e2e (`e2e-remote`, `e2e`,
+`e2e-sandbox`) and the AWS-bound cluster lifecycle actions, rather than a ranked role. The surrounding request, credential, and
 allowlist boundary is documented in [`docs/architecture/cloud-bridge.md`](cloud-bridge.md).
+
+Conflicting operations are prevented by `_JOB_OVERLAP_LOCK` and `_MAKE_JOB_LOCK`. A `cloud-runner`
+request for `e2e-sandbox` is answered with an immediate HTTP 409 if a cluster lifecycle job
+(`up`, `down`, `resume`) is active. Conversely, cluster lifecycle requests receive an immediate
+HTTP 409 if a Tier 2 job is active or if the sandbox lock directory exists. Furthermore, concurrent
+`/k3dm` make requests receive an immediate HTTP 409 while another make job holds `_MAKE_JOB_LOCK`.
 
 ---
 
