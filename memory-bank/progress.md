@@ -83,3 +83,4 @@
 - 2026-11-30: work hostnames redacted to neutral names (fileserver01/02, appserver001): k3d-manager 3b465a6c (23 files), dirused PR #42 (6 files, portable 399/399). History still holds old names; making dirused private is the operator's call.
 - 2026-11-30: dirused made PRIVATE (operator). Protection kept (windows, portable, review/argon). Anonymous releases API now 404, so jump-box `/update` cannot reach releases until an auth or alternate source exists. PR #42 Argon review `dirused-pr42-review-argon` running (operator: "Don't skip review"). History rewrite not pushed (layer 1: no agent force-push); sanitized mirrors in scratch.
 - 2026-11-30: operator decision: k3d-manager stays PUBLIC, history NOT rewritten (current files clean; 45 old commits keep the hostname). Sanitized mirrors in scratch can be discarded.
+- 2026-11-30: dirused PR #42 Argon APPROVE (no findings), CI green, review/argon set; ready for operator merge.
