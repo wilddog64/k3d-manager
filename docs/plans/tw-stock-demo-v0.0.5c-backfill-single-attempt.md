@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.5c — backfill Job makes one attempt: a failure no longer re-fetches the whole history inside the Job
 
-**Status:** LANDED — tw-stock-demo `585ca91` on `v0.0.5` (2026-12-01, dispatch `tsd-v005c-backfill-single-attempt`, Luna); offline-verified by Claude (clean-env make test 30 passed/4 skipped (promtool, psql), test_hub_ready_assets ran, lint ok, red on 5103ff4, 5/5 mutants killed, jobs.yaml one-line diff); live V5C-E3 after the v0.0.5 PR merge and hub-deploy
+**Status:** LIVE-VERIFIED — tw-stock-demo v0.0.5 (`de51e5c`) on the hub via deploy/hub `52e7254a` (hub-promote/20261201T231530Z): live Job stock-demo-backfill has backoffLimit 0 and completed on its single attempt (Claude, read-only, 2026-12-01; evidence ~/.local/share/k3d-manager/evidence/v0.0.5/tsd-v005-live.txt); was: LANDED — tw-stock-demo `585ca91` on `v0.0.5` (2026-12-01, dispatch `tsd-v005c-backfill-single-attempt`, Luna); offline-verified by Claude (clean-env make test 30 passed/4 skipped (promtool, psql), test_hub_ready_assets ran, lint ok, red on 5103ff4, 5/5 mutants killed, jobs.yaml one-line diff); live V5C-E3 after the v0.0.5 PR merge and hub-deploy
 **Fixes:** P3 [`docs/tw-stock-demo/bugs/2026-12-01-tw-stock-demo-backfill-retries-amplify-upstream-requests.md`](../tw-stock-demo/bugs/2026-12-01-tw-stock-demo-backfill-retries-amplify-upstream-requests.md)
 (triage: carry → tw-stock-demo v0.0.5, operator 2026-12-01 "agree"; after 0.0.5b lands, same file).
 Everything the worker needs is in this file.
