@@ -4,7 +4,17 @@
 **PR:** https://github.com/wilddog64/tw-stock-demo/pull/5 (v0.0.4 → main, head `fb09c12`)
 **Reviewer:** Fable (blind; Gemini quota out, operator: "use Fable alone")
 **Verdict:** CHANGES NEEDED — 1 blocker, 4 should-fix, 4 nits
-**Claude verification:** pending — findings are claims until reproduced (blocker repro needs a throwaway `grafana/grafana:12.4.15` container)
+**Claude verification (blocker):** REPRODUCED 2026-11-30 ~19:45 PST, m4, `grafana/grafana:12.4.15` container, file provider
+(updateIntervalSeconds 5), dashboards `origin/main` (no uid) → `origin/v0.0.4` (uid `tw-stock-demo`):
+- same-path swap on a running Grafana: search returns 2 dashboards with one internal id; GET by either uid → **500**;
+- restart with a fresh DB after the broken swap: 1 dashboard, GET 200, later file edit applies (the hub only recovers this
+  way if its Grafana DB is not persisted; which Grafana serves the dashboard on the hub was not confirmed — m5 unreachable
+  by name from this session);
+- option A, old file removed then new name added: 1 dashboard, 200, edit applies;
+- option A, new name added **before** the old file is removed (worst order): 2 briefly (both GET 200), 1 after removal,
+  edit applies.
+Hub wiring: ConfigMap `tw-stock-demo-dashboard` (key `tw-stock-demo.json`, `disableNameSuffixHash`) from `kustomization.yaml`;
+ApplicationSet `automated: {prune: true}`, so renaming the ConfigMap prunes the old one.
 **Merge:** blocked until the blocker is resolved
 
 ## Blocker
