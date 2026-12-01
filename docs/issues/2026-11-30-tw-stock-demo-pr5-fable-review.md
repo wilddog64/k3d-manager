@@ -1,0 +1,51 @@
+# tw-stock-demo PR #5 (v0.0.4) — Fable blind PR review findings
+
+**Date:** 2026-11-30 (review finished ~19:40 PST)
+**PR:** https://github.com/wilddog64/tw-stock-demo/pull/5 (v0.0.4 → main, head `fb09c12`)
+**Reviewer:** Fable (blind; Gemini quota out, operator: "use Fable alone")
+**Verdict:** CHANGES NEEDED — 1 blocker, 4 should-fix, 4 nits
+**Claude verification:** pending — findings are claims until reproduced (blocker repro needs a throwaway `grafana/grafana:12.4.15` container)
+**Merge:** blocked until the blocker is resolved
+
+## Blocker
+
+1. **Adding `uid` to the already-provisioned file duplicates the dashboard on Grafana 12.4.15.** File provisioning
+   reuses the old internal id for the same path (`pkg/services/provisioning/dashboards/file_reader.go:288,348-350`);
+   `saveProvisionedDashboardThroughK8s` updates by name (= uid), gets NotFound, creates a second object. Reviewer's
+   repro (two throwaway containers): search shows two dashboards with one internal id; legacy GET by either uid → 500
+   "found more than one provisioned dashboard"; later file edits and deletes fail ("found: 2. desired: 1"). Rollback
+   likely does not recover. Fresh container with the old file removed and the new file under a different path gave
+   one dashboard and working edits.
+   **Options (operator decision):** A — rename the ConfigMap key/name so the old file is removed and the new one is a
+   new path (update ConfigMap assertions in `tests/test_assets.py`); B — operator step: delete the ConfigMap, confirm
+   the dashboard is gone, then apply; C — drop `uid` from this release.
+   Not verified by reviewer: whether the kiwigrid sidecar deletes the old file on a key rename; whether the hub
+   Grafana DB is persistent.
+
+## Should-fix
+
+2. Last price tile auto-decimals round to ~3 significant digits (98.85 → 98.9): add `decimals: 2` to panel 4.
+3. `tests/test_assets.py` passes on wrong dashboards: the "no volume" check is a substring main also matches; a copy
+   with volume re-added, `colorStrategy: close-close`, `textMode: name`, `graphMode: area`, panel 5 decimals 0 and
+   annotation disabled still passed. Assert `"volume" not in sql`, colorStrategy, colors.flat, the panel 4–6 options,
+   panel 5 colorMode/decimals, annotation `enable is True`.
+4. MA20/MA60 windows verified nowhere (`19`/`59 PRECEDING` → `2`/`3` passes all tests): assert the window sizes, or
+   ≥61 rows in the SQL test with ma20/ma60 checked after the window slides.
+5. `docs/operations.md`: the new 3-day row misstates behaviour (a running poller keeps exporting while closed; blank
+   needs a restart during the closure plus no sample within 3 days); the existing "outside trading hours" cause is no
+   longer true. (The inaccuracy came from spec 4c's fact list — spec defect.)
+
+## Nits
+
+6. `[3d:1m]` subquery: a tile can show the old pod's value for up to a minute after a rollout (`[3d:15s]` fixes it).
+7. `tests/test_promql.py`: `--run` exits 0 when nothing matches, and the negative control accepts any non-zero exit —
+   assert group names / `SUCCESS` and the mutant's `got: … 1E+02`.
+8. `tests/test_sql.py` housekeeping: third copy of the temp-cluster setup, inline `__import__`, fixture lows above
+   closes.
+9. Paren-balance check has no own control; K-line and Volume have different y-axis widths (set equal `axisWidth`,
+   `unit: short` on Volume).
+
+## Next
+
+Claude reproduces the blocker in a throwaway Grafana 12.4.15 container, then writes child spec 4d (blocker per the
+operator's option, should-fix 2–5, nits 6–7) for Luna; re-review before merge.
