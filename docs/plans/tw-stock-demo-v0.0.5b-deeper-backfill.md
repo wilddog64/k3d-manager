@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.5b — deeper backfill: the 6-month view starts with full history and a full MA60
 
-**Status:** SPEC WRITTEN — rev 2 (Claude, 2026-12-01; Fable blind review of rev 1 adopted in full, see Review dispositions); not dispatched; intents pending
+**Status:** SPEC WRITTEN — rev 2 (Claude, 2026-12-01; Fable blind review of rev 1 adopted); intents approved 2026-12-01; dispatching
 **Parent:** [`tw-stock-demo-v0.0.5-dashboard-polish.md`](tw-stock-demo-v0.0.5-dashboard-polish.md) (enabling work of the
 same release, child spec). Everything you need is in this file.
 **Approval:** operator 2026-12-01 — extras for v0.0.5: "Hide MA until full window, Neutral unchanged colour, Deeper backfill"
@@ -16,7 +16,7 @@ requests: 44 TWSE instead of 24, and 11 FinMind instead of 6.
 **Worker:** Luna
 **Implementer:** Luna (codex, `gpt-6-luna`). **Verifier:** Claude, from `## Acceptance` only.
 **Dispatch condition:** V5B-E2 (the live backfill probe) recorded green before dispatch. Done 2026-12-01, see Why.
-**Intent approved:** pending
+**Intent approved:** operator, 2026-12-01 — V5B-E1..E4 ("Approve and dispatch both"); operator decisions: 1800 s deadline kept and rerun-on-every-sync accepted for v0.0.5 ("Accept both (Recommended)")
 **Filed:** 2026-12-01
 
 ## Why

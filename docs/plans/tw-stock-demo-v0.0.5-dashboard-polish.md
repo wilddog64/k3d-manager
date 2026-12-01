@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.5 — dashboard polish: Valuation renders, Taipei-time label, thousands separators, MA warm-up, neutral unchanged
 
-**Status:** SPEC WRITTEN — rev 4 (Claude, 2026-12-01): rev 3 (operator extras: Change 6 MA warm-up, Change 7 neutral unchanged colour) with Fable's rev 3 review adopted; not dispatched; intents E5-E7 pending
+**Status:** SPEC WRITTEN — rev 4 (Claude, 2026-12-01; Fable reviews of rev 1 and rev 3 adopted); all intents approved 2026-12-01; dispatching
 **Fixes:** P2 [`docs/tw-stock-demo/bugs/2026-12-01-tw-stock-demo-valuation-panel-errors-once-data-arrives.md`](../tw-stock-demo/bugs/2026-12-01-tw-stock-demo-valuation-panel-errors-once-data-arrives.md) (its "Scope notes for the v0.0.5 patch" list the operator's items)
 **Approval:** operator 2026-12-01 — "go ahead to write spec, and have Fable to review. send me intents after that"; extras 2026-12-01 — "Hide MA until full window, Neutral unchanged colour, Deeper backfill" (deeper backfill is child spec [`tw-stock-demo-v0.0.5b-deeper-backfill.md`](tw-stock-demo-v0.0.5b-deeper-backfill.md)); weekend gaps — "Keep calendar axis (Recommended)"
 **Project / version:** OOB `tw-stock-demo`, `v0.0.5` (patch: bug fix plus display polish the operator asked for)
@@ -8,7 +8,7 @@
 **Risk:** low (dashboard JSON, tests, docs; no loader, SQL schema or manifest change)
 **Worker:** Luna
 **Implementer:** Luna (codex, `gpt-6-luna`). **Verifier:** Claude, from `## Acceptance` only.
-**Intent approved:** operator, 2026-12-01 — E1-E4 (rev 2). E5-E7 (rev 3 additions) pending operator approval
+**Intent approved:** operator, 2026-12-01 — E1-E4 (rev 2, "Approve and dispatch"); E5-E7 (rev 4, "Approve and dispatch both")
 **Intent approval words:** "Approve and dispatch" (E1-E4)
 **Filed:** 2026-12-01
 
