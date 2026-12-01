@@ -1,14 +1,15 @@
-# tw-stock-demo v0.0.5 — dashboard polish: Valuation renders, Taipei-time label, thousands separators
+# tw-stock-demo v0.0.5 — dashboard polish: Valuation renders, Taipei-time label, thousands separators, MA warm-up, neutral unchanged
 
-**Status:** SPEC WRITTEN — rev 2 (Claude, 2026-12-01; Fable blind review of rev 1 adopted in full, see Review dispositions), not dispatched; intents to the operator next
+**Status:** SPEC WRITTEN — rev 3 (Claude, 2026-12-01): rev 2 (Fable review adopted) plus the operator's extras (Change 6 MA warm-up, Change 7 neutral unchanged colour); not dispatched; new intents E5-E7 pending
 **Fixes:** P2 [`docs/tw-stock-demo/bugs/2026-12-01-tw-stock-demo-valuation-panel-errors-once-data-arrives.md`](../tw-stock-demo/bugs/2026-12-01-tw-stock-demo-valuation-panel-errors-once-data-arrives.md) (its "Scope notes for the v0.0.5 patch" list the operator's items)
-**Approval:** operator 2026-12-01 — "go ahead to write spec, and have Fable to review. send me intents after that"
+**Approval:** operator 2026-12-01 — "go ahead to write spec, and have Fable to review. send me intents after that"; extras 2026-12-01 — "Hide MA until full window, Neutral unchanged colour, Deeper backfill" (deeper backfill is child spec [`tw-stock-demo-v0.0.5b-deeper-backfill.md`](tw-stock-demo-v0.0.5b-deeper-backfill.md)); weekend gaps — "Keep calendar axis (Recommended)"
 **Project / version:** OOB `tw-stock-demo`, `v0.0.5` (patch: bug fix plus display polish the operator asked for)
 **Repo / branch:** `wilddog64/tw-stock-demo`, branch `v0.0.5` cut from `main` at `9c3d5255` (PR #5 merge, tag `v0.0.4`)
 **Risk:** low (dashboard JSON, tests, docs; no loader, SQL schema or manifest change)
 **Worker:** Luna
 **Implementer:** Luna (codex, `gpt-6-luna`). **Verifier:** Claude, from `## Acceptance` only.
-**Intent approved:** pending
+**Intent approved:** operator, 2026-12-01 — E1-E4 (rev 2). E5-E7 (rev 3 additions) pending operator approval
+**Intent approval words:** "Approve and dispatch" (E1-E4)
 **Filed:** 2026-12-01
 
 ## Why
@@ -40,6 +41,30 @@
    locale**). Node 26.13.1 on m4-air: `(45000000).toLocaleString()` → `45,000,000` for `en-US`, `zh-TW` and the
    default locale; `-3100000` → `-3,100,000`. A `de-DE` browser would show `45.000.000`.
 
+4. **Moving averages start too early** (operator extra, 2026-12-01: "Hide MA until full window"). The K-line SQL
+   (`dashboards/tw-stock-demo.json`, panel 1) uses `avg(close) OVER (ORDER BY trade_date ROWS BETWEEN N-1 PRECEDING AND
+   CURRENT ROW)`. Over the first N-1 bars of history the window is short, so "MA60" there averages 1..59 bars and hugs
+   the price. Proven in throwaway `grafana/grafana:12.4.15` + `postgres:17-alpine`, m4-air, 2026-12-01, 90 weekday bars
+   for 2330 from 2026-07-01, `POST /api/ds/query` with panel 1's target:
+   - v0.0.4: the first non-null bar is 1 for ma5, ma10, ma20 and ma60;
+   - rev 3 SQL (Change 6): the first non-null bar is 5, 10, 20 and 60; the columns are the same 9
+     (`time, open, high, low, close, ma5, ma10, ma20, ma60`); ma60 at bar 60 is `1030.5` in both, so full-window values
+     are unchanged.
+   Headless Chrome render of `/d-solo/…?panelId=1` (Playwright 1.58.2, Chrome channel): v0.0.4 draws all four lines
+   from 07/01; rev 3 draws the candles from 07/01, ma5/ma10/ma20 from their 5th/10th/20th bar and ma60 from about
+   09/22 (bar 60). The candlestick panel renders with the leading nulls; there is no error and no gap inside a line.
+5. **Unchanged shows red** (operator extra: "Neutral unchanged colour"; Taiwan convention: up red, down green,
+   unchanged neutral). Panel 5 "Change percent" thresholds are green below 0 and red from 0 (`steps: [{green, null},
+   {red, 0}]`), so exactly 0 is red. In Grafana 12.4.15 a value mapping's colour wins over thresholds:
+   `packages/grafana-data/src/field/displayProcessor.ts:105-113` applies `mappingResult.color`, and the threshold colour
+   is used only `if (color == null)` (`:170-172`). A ValueToText mapping is looked up as `vm.options[value]`
+   (`packages/grafana-data/src/utils/valueMappings.ts:16-24`), so the key `"0"` matches the number 0. The live
+   exporter computes `(last - prev) / prev * 100` with `Decimal` (`stockdemo/parse.py:115`) or the same formula
+   (`stockdemo/live.py:30-33`), so an unchanged price yields exactly 0. Same containers, a test dashboard with three
+   copies of panel 5 on the built-in TestData datasource (values 0, 0.85, -1.2), headless Chrome, dark theme:
+   - v0.0.4 config: `0.00%` red, `0.85%` red, `-1.20%` green;
+   - with the Change 7 mapping: `0.00%` in the neutral text colour (light gray on dark), `0.85%` red, `-1.20%` green.
+
 **Proof the fixed dashboard loads cleanly** (same containers, 2026-12-01): the candidate JSON from Changes 1-3 was written over
 the provisioned file in place (same path, same uid). It reloaded within one poll:
 - `GET /api/dashboards/uid/tw-stock-demo` returns the new description;
@@ -49,10 +74,11 @@ the provisioned file in place (same path, same uid). It reloaded within one poll
 The duplicate-dashboard bug from v0.0.4 needs a uid *added* to an already-provisioned file. Here the uid is unchanged,
 so editing the same file is safe.
 
-## Out of scope: removing weekend gaps (operator question 1)
+## Out of scope: removing weekend gaps (operator decision 2026-12-01: "Keep calendar axis (Recommended)")
 
-The operator asked to remove Saturday/Sunday from the charts. **No mechanism in Grafana 12.4.15 does this for the
-candlestick panel**, so it is not in the worker's scope:
+The operator asked to remove Saturday/Sunday from the charts; after the findings below they chose to keep the calendar
+axis, so there is no weekend change in v0.0.5. **No mechanism in Grafana 12.4.15 does this for the candlestick
+panel**:
 - **The data has no weekends.** The K-line and Volume frames contain weekdays only (container query 2026-12-01: 20
   rows, Mon-Fri, first field type `time`). The gaps come from the time axis spacing calendar days.
 - **No candlestick option.** At `v12.4.15` (`public/app/plugins/panel/candlestick/panelcfg.cue`) the options are
@@ -134,13 +160,61 @@ Existing tests stay as they are (`test_dashboard_v004a_features` still asserts t
   v0.0.5 — every Postgres target declares it and `tests/test_assets.py` checks."
 - **`CHANGELOG.md`:** change `## v0.0.4 (unreleased)` to `## v0.0.4 (2026-12-01)`. Above it, add
   `## v0.0.5 (unreleased)` with: "Valuation panel renders (table query format); Taipei-time note; thousands separators
-  on volume and institutional flows."
+  on volume and institutional flows; each moving average starts once its window is full; unchanged price shows in a
+  neutral colour; deeper backfill so the default 6-month view starts with full history (0.0.5b)."
+
+## Change 6 — hide each MA until its window is full (`dashboards/tw-stock-demo.json`, `tests/test_assets.py`, `tests/test_sql.py`)
+
+Panel 1 (K-line) `rawSql`. Keep the `bars` CTE text exactly as it is, including the four `avg(close) OVER (ORDER BY
+trade_date ROWS BETWEEN … PRECEDING AND CURRENT ROW) AS maN` expressions (the v0.0.4 window-size assertion at
+`tests/test_assets.py:172-173` reads them). Make two edits only:
+- in the CTE, replace `AS ma60 FROM daily_bar` with `AS ma60, row_number() OVER (ORDER BY trade_date) AS n FROM daily_bar`;
+- replace the final `SELECT * FROM bars ORDER BY time` with
+  `SELECT time, open, high, low, close, CASE WHEN n >= 5 THEN ma5 END AS ma5, CASE WHEN n >= 10 THEN ma10 END AS ma10, CASE WHEN n >= 20 THEN ma20 END AS ma20, CASE WHEN n >= 60 THEN ma60 END AS ma60 FROM bars ORDER BY time`.
+The full result must be exactly:
+
+```
+WITH bars AS (SELECT trade_date AS time, open, high, low, close, avg(close) OVER (ORDER BY trade_date ROWS BETWEEN 4 PRECEDING AND CURRENT ROW) AS ma5, avg(close) OVER (ORDER BY trade_date ROWS BETWEEN 9 PRECEDING AND CURRENT ROW) AS ma10, avg(close) OVER (ORDER BY trade_date ROWS BETWEEN 19 PRECEDING AND CURRENT ROW) AS ma20, avg(close) OVER (ORDER BY trade_date ROWS BETWEEN 59 PRECEDING AND CURRENT ROW) AS ma60, row_number() OVER (ORDER BY trade_date) AS n FROM daily_bar WHERE code = ${code:sqlstring}) SELECT time, open, high, low, close, CASE WHEN n >= 5 THEN ma5 END AS ma5, CASE WHEN n >= 10 THEN ma10 END AS ma10, CASE WHEN n >= 20 THEN ma20 END AS ma20, CASE WHEN n >= 60 THEN ma60 END AS ma60 FROM bars ORDER BY time
+```
+
+`n` must not be selected by the outer query: the candlestick has `includeAllFields: true` and would draw it as a line.
+`n` counts bars over the code's whole history (not the visible range), so a line starts at the code's Nth stored bar,
+the same rule as "window full".
+
+Tests:
+- `tests/test_assets.py`, new test `test_dashboard_v005_ma_and_unchanged`: panel 1 `rawSql` equals the exact string
+  above (module constant).
+- `tests/test_sql.py` `test_dashboard_sql_against_postgres` (fixture rows at `:165-177`: 2026-10-20 then 12 November
+  weekdays, so 13 bars for 2330). Keep every existing assertion and add, on the `kline` rows ordered by time:
+  - `ma5` (column 5) is empty (`""` in `psql -At` output) for the first 4 rows and equals
+    `(100 + closes[0] + closes[1] + closes[2] + closes[3]) / 5` on row 5 (`dates[3]`);
+  - `ma10` (column 6) is empty for the first 9 rows and non-empty from row 10;
+  - `ma20` (column 7) and `ma60` (column 8) are empty on all 13 rows.
+  The existing `:190-193` checks (`dates[4]`, `dates[5]`, `dates[9]`, `dates[10]`) stay true, because those are rows
+  6, 7, 11 and 12 of the history.
+
+## Change 7 — neutral colour for unchanged (`dashboards/tw-stock-demo.json`, `tests/test_assets.py`)
+
+Panel 5 (Change percent) `fieldConfig.defaults`: add, after `thresholds`,
+`"mappings": [{"type": "value", "options": {"0": {"color": "text", "index": 0}}}]`. Do not change `thresholds`
+(`test_dashboard_v004a_features` asserts them), `colorMode: value`, `unit` or `decimals`. `text` is Grafana's
+theme text colour: light gray on dark, near-black on light.
+
+Test, in `test_dashboard_v005_ma_and_unchanged`: panel 5 `fieldConfig.defaults.mappings` equals exactly that list.
+
+Docs for Changes 6-7 (`docs/data-model.md`):
+- K-line row (`:54`): append "; each MA line starts once its window is full (MA60 from the 60th stored bar)";
+- Change percent row (`:60`): replace "green below 0, red at or above 0" with "green below 0, red above 0, neutral text
+  colour at exactly 0 (unchanged)".
 
 ## What NOT to Do
 
 - Touch only the files in `## Files`.
-- Do not change `timezone`, `uid`, `version`, any title, any `rawSql`, `gridPos`, the candlestick options,
-  `kustomization.yaml`, `stockdemo/`, `sql/`, `deploy/`, `tests/test_sql.py`, `tests/test_promql.py`.
+- Do not change `timezone`, `uid`, `version`, any title, any `rawSql` except panel 1's (Change 6), `gridPos`, the
+  candlestick options, panel 5 `thresholds`, `kustomization.yaml`, `stockdemo/`, `sql/`, `deploy/`, `tests/test_promql.py`.
+- In `tests/test_sql.py`, only add the Change 6 assertions; do not change its fixture rows or existing assertions.
+- Do not touch `deploy/jobs.yaml`, `tests/test_export.py`, `docs/architecture.md`, `docs/data-sources.md` (child spec
+  0.0.5b edits them in parallel).
 - Do not attempt the weekend-gap removal (no plugin, no fake dates, no Trend panel swap).
 - Do not reformat or re-serialize the dashboard JSON (see "How to edit the JSON").
 - Do not hard-code panel ids in the "every Postgres target" loop; read the panels from the JSON. No network.
@@ -149,9 +223,10 @@ Existing tests stay as they are (`test_dashboard_v004a_features` still asserts t
 
 | File | Change |
 |---|---|
-| `dashboards/tw-stock-demo.json` | edit (Changes 1-3: panels 1, 2, 3, 7 and top-level `description`) |
-| `tests/test_assets.py` | edit (Change 4: new `test_dashboard_v005_polish`). Existing `test_dashboard`, `test_hub_ready_assets` and `test_dashboard_v004a_features` are unchanged and must still pass; `test_hub_ready_assets` compares the ConfigMap bytes to the JSON file, so it follows the edit. |
-| `docs/data-model.md` | edit (Change 5: `:47`, `:55`, `:57`) |
+| `dashboards/tw-stock-demo.json` | edit (Changes 1-3: panels 1, 2, 3, 7 and top-level `description`; Change 6: panel 1 `rawSql`; Change 7: panel 5 `mappings`) |
+| `tests/test_assets.py` | edit (Change 4: new `test_dashboard_v005_polish`; Changes 6-7: new `test_dashboard_v005_ma_and_unchanged`). Existing `test_dashboard`, `test_hub_ready_assets` and `test_dashboard_v004a_features` are unchanged and must still pass; `test_hub_ready_assets` compares the ConfigMap bytes to the JSON file, so it follows the edit. |
+| `tests/test_sql.py` | edit (Change 6: added MA-null assertions in `test_dashboard_sql_against_postgres` only) |
+| `docs/data-model.md` | edit (Change 5: `:47`, `:55`, `:57`; Changes 6-7: `:54`, `:60`) |
 | `docs/operations.md` | edit (Change 5: new row after `:67`) |
 | `CHANGELOG.md` | edit (Change 5) |
 
@@ -197,6 +272,10 @@ must:
     text: docs/data-model.md, docs/operations.md and CHANGELOG.md describe the change, including that separators follow the viewer's browser locale
   - id: V5-M5
     text: uid tw-stock-demo resolves to exactly one dashboard after the dashboard file is updated in place
+  - id: V5-M6
+    text: each K-line MA (ma5, ma10, ma20, ma60) is null until the code has N stored bars and equals the v0.0.4 window average from bar N on; the query still returns exactly the 9 columns time, open, high, low, close, ma5, ma10, ma20, ma60, and the candlestick still renders
+  - id: V5-M7
+    text: Change percent shows exactly 0 in the neutral theme text colour, above 0 in red and below 0 in green
 must_not:
   - id: V5-N1
     text: a dashboard where any tw-stock-pg target (panels or the Low annotation) lacks rawQuery true or format table passes the tests (red on the v0.0.4 dashboard - panels 2 and 3)
@@ -206,6 +285,10 @@ must_not:
     text: a dashboard whose panel 1, 7 or 2 description, or dashboard description, is missing or differs from the exact sentence passes the tests (red on v0.0.4)
   - id: V5-N4
     text: the Valuation panel query, run in Grafana 12.4.15 against a valuation table with 3 rows, returns an error (red on v0.0.4 - HTTP 500 "db has no time column")
+  - id: V5-N5
+    text: a K-line query that returns a moving average over fewer than N bars (the v0.0.4 behaviour), selects the helper column n, or changes a window size passes the tests (red on v0.0.4 - exact-string test and the test_sql null checks)
+  - id: V5-N6
+    text: a dashboard where Change percent 0 renders red (no exact-0 mapping, or a mapping key other than "0", or a colour other than text) passes the tests (red on v0.0.4)
 evidence:
   - id: V5-E1
     proves: [V5-M1, V5-M2, V5-M3, V5-N1, V5-N2, V5-N3]
@@ -263,6 +346,44 @@ evidence:
     intent: >-
       The docs explain what CST means on this dashboard, that separators follow the browser language, and how to
       recognise the Valuation error if it ever returns.
+  - id: V5-E5
+    proves: [V5-M6, V5-M7, V5-N5, V5-N6]
+    kind: offline
+    command: >-
+      make test, make test-sql (postgres:17-alpine container, REQUIRE_PSQL=1) and make lint (Claude on m4).
+      test_dashboard_v005_ma_and_unchanged and the new test_sql assertions are red against the v0.0.4 dashboard.
+      Mutants on the fixed file, each making a v0.0.5 test fail: outer SELECT back to SELECT * (n leaks, test_sql
+      column count 9); CASE WHEN n >= 60 changed to n >= 59; CASE removed from ma20; window 59 PRECEDING changed to 58
+      (also caught by test_dashboard_v004a_features); panel 5 mapping removed; mapping key "0" changed to "0.00";
+      mapping colour changed to red
+    intent: >-
+      Pending operator approval. The tests now fail if a moving-average line starts before it has enough days of data,
+      or if an unchanged price stops showing in the neutral colour.
+  - id: V5-E6
+    proves: [V5-M6, V5-M7]
+    kind: offline
+    command: >-
+      Claude repeats the rev 3 container proof (Why items 4-5) with the built v0.0.5 dashboard: grafana/grafana:12.4.15
+      + postgres:17-alpine with 90 weekday bars for 2330 from 2026-07-01 plus a TestData datasource; POST /api/ds/query
+      with panel 1's target gives the first non-null bar 5/10/20/60 for ma5/ma10/ma20/ma60 and 9 columns; headless
+      Chrome screenshots of the K-line (candles from bar 1, MA lines starting at their bars, no error) and of three
+      copies of panel 5 on TestData values 0, 0.85, -1.2 (neutral, red, green); same render of the v0.0.4 config shows
+      0 in red
+    intent: >-
+      Pending operator approval. In a real copy of the hub's Grafana, each moving-average line begins only once it
+      has a full window of days and the candles still draw; an unchanged price shows in gray-white instead of red.
+  - id: V5-E7
+    proves: [V5-M6, V5-M7]
+    kind: live
+    command: >-
+      Same hub deploy as V5-E3. Operator screenshot of /d/tw-stock-demo on the default 6-month range: on a code with
+      fewer than 60 stored bars before the range start, MA60 starts part-way through the chart instead of on the first
+      candle (after 0.0.5b's deeper backfill lands, every line runs the full range instead). Change percent: an
+      unchanged code (live tile 0.00 %) shows in the neutral colour — if no code is unchanged at check time, Claude
+      records the E6 render as the proof and notes it
+    intent: >-
+      Pending operator approval. On the hub, the moving averages no longer start with misleading values, and a stock
+      that has not moved since yesterday shows in a neutral colour, Taiwan style.
 interface:
   - dashboards/tw-stock-demo.json (uid tw-stock-demo, timezone Asia/Taipei, ConfigMap tw-stock-demo-dashboard-v2 key tw-stock-demo-v2.json unchanged)
 ```
@@ -339,6 +460,13 @@ stronger, and v0.0.4 has no `description` key anywhere, so N3 stays red.
 
 N4: panel 3 as shipped → HTTP 500 `db has no time column…` (above).
 
+Rev 3 additions (same day, containers above):
+- **N5:** v0.0.4 panel 1 returns non-null ma5/ma10/ma20/ma60 from bar 1. That is red for the test_sql null checks;
+  the exact-string test is red because the v0.0.4 SQL ends `SELECT * FROM bars ORDER BY time`.
+- **N6:** v0.0.4 panel 5 has no `mappings` key and renders `0.00%` red in 12.4.15 (screenshot).
+- **Positive controls:** with Changes 6-7, panel 1's first non-null bars are 5/10/20/60 with 9 columns, and panel 5
+  renders 0 neutral.
+
 ## Review dispositions (Fable, rev 1 → rev 2, 2026-12-01)
 
 Fable blind review, verdict NEEDS FIXES, no blocker. Fable confirmed the cites, the Grafana source claims, the
@@ -373,22 +501,26 @@ weekend-gap claim and the in-place update safety. All 12 findings adopted; Claud
     public repo (GitHub API 422, 2026-12-01): a security release built from a non-public branch. Why now gives the
     image digest, the build string, and the public tag commit used for the source cites.
 
+## Changes since rev 2 (operator extras, 2026-12-01)
+
+- **Added:** Change 6 (MA warm-up), Change 7 (neutral unchanged), V5-M6/M7, V5-N5/N6, V5-E5-E7 (intents pending),
+  `tests/test_sql.py` in Files, and the data-model rows `:54`, `:60`.
+- **Unchanged:** E1-E4 and their approved intents; E3 still covers the original items.
+- **Recorded:** the weekend decision. The open questions became Operator decisions.
+- **Split out:** deeper backfill moved to child spec 0.0.5b. The CHANGELOG line names it, so 0.0.5b does not touch
+  `CHANGELOG.md`.
+- **No review yet:** rev 3 has not had a Fable review.
+
 ## Worker definition of done
 
 `make test` green (report pass/skip counts and each skip reason; kustomize and promtool tests may skip in the sandbox),
-`make lint` clean. The worktree `.git` is read-only: do not commit; list the changed files in your last message.
+`make lint` clean; run `make test-sql` if docker is available (else say so; Claude runs it at verify). The worktree `.git` is read-only: do not commit; list the changed files in your last message.
 
-## Open questions for the operator
+## Operator decisions (2026-12-01)
 
-1. **Weekend gaps** (not in this patch):
-   - (a) keep the calendar axis. Recommended for v0.0.5: correct dates, no new dependency, and the gaps are least
-     visible on the default 6-month range.
-   - (b) a separate plan to install Business Charts 7.3.0 on the hub Grafana and redraw K-line and Volume on a category
-     axis. That means a new plugin, JavaScript in the dashboard, and re-checking hover sync with the other panels.
-   - (c) drop candles for a Trend panel with a trading-day axis. Not recommended: it loses the K-line.
-2. **Change percent 0.00 % in red** — show "unchanged" in a neutral colour (Taiwan convention)? Recommended yes, as a
-   small follow-up (a gray threshold step at 0 and red from just above it); not in this patch unless you say so.
-3. **Deeper backfill** so "Last 6 months" starts full (today history starts early July). Recommended as a separate
-   change: it touches the loader job and the number of TWSE requests.
-4. **Hide each MA line until its window is full** (MA60 averages fewer days before late September). Recommended yes:
-   a small SQL change plus a test; it can join this patch if you approve it now.
+1. **Weekend gaps:** "Keep calendar axis (Recommended)" — no weekend change in v0.0.5 (see the Out of scope section).
+2. **Neutral unchanged colour:** in v0.0.5 — Change 7.
+3. **Hide each MA until its window is full:** in v0.0.5 — Change 6.
+4. **Deeper backfill:** in v0.0.5 as child spec
+   [`tw-stock-demo-v0.0.5b-deeper-backfill.md`](tw-stock-demo-v0.0.5b-deeper-backfill.md) (separate files, runs in
+   parallel).
