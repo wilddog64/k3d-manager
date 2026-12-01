@@ -1,11 +1,10 @@
 # tw-stock-demo: live last price and change percent vanish between trades (MIS z = "-")
 
-**Status:** OPEN — fix spec written, dispatch pending
+**Status:** LIVE-VERIFIED — tw-stock-demo v0.0.3 (`880c079`, PR #4 merged `4f458f5`), hub 2026-11-30 18:35 PST
 **Priority:** P1 (live price panels of the just-deployed v0.0.2 show No data; no workaround)
 **Introduced by:** tw-stock-demo M1 (`tsd-m1-app`, `stockdemo/parse.py` `parse_mis`, `stockdemo/live.py` `poll_once`)
 **Should have been caught by:** offline test (the MIS fixture was captured after the close, when `z` always holds a price)
 **Introducing change reviewed:** yes (Argon, PR #1)
-**Waiting on:** dispatch — since 2026-11-30
 **Prior art:** not run (Pass 1 exact slug: no match; Pass 2 unavailable, embeddings credential not readable from this session)
 **Fix spec:** [`docs/plans/tw-stock-demo-v0.0.3-live-price-between-trades.md`](../../plans/tw-stock-demo-v0.0.3-live-price-between-trades.md)
 
@@ -26,3 +25,10 @@ Cause: MIS sets `z` only on the snapshot of a trade; between trades it is `"-"`.
 `last_price=None` (and so `change_percent=None`), `Poller.poll_once` replaces each stock's values wholesale, and
 `metrics()` skips `None` values, so both series are absent most of the session. The M1 fixture
 `tests/fixtures/twse_mis_20261130.json` was captured after the close, so the offline tests never saw `"-"`.
+
+## Verification
+
+Hub, 2026-11-30 18:35 PST (market open), app `hub-tw-stock-demo` Healthy on revision `880c079`: hub Prometheus
+returns 5 series each for `tw_stock_last_price` (0050 98.85, 2317 227.00, 2330 2315.00, 2454 4130.00, 6488 618.00) and
+`tw_stock_change_percent` (6488 +9.96%, near the daily limit); `tw_stock_poll_errors_total 0`. Offline: make test
+25 passed / 2 skipped, mutants killed (v0.0.3 a-d, v0.0.3a a-c).
