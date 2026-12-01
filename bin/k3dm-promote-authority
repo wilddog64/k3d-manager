@@ -31,6 +31,10 @@ case "$action" in
         "$repo/bin/k3dm-promote-client" status || rc=$?
         _run_command --soft -- /bin/launchctl print "system/$label" || true
         exit "$rc" ;;
+    cancel)
+        [[ $# == 1 && $1 =~ ^p[0-9]+-[0-9a-f]{8}$ ]] || die 'Expected one valid approval id'
+        priv "$py" -IS "$daemon" cancel "$1"
+        exit ;;
     enrol)
         [[ -z ${TMUX+x} && -z ${STY+x} && -t 0 ]] || die 'Use the physical console outside tmux or screen.'
         case "$*" in
@@ -53,7 +57,7 @@ case "$action" in
         exit ;;
     print-plan) plan=1 ;;
     install) ;;
-    *) die 'Expected install, enrol, status, uninstall, print-plan, probe-deploy-key or ruleset-verified' ;;
+    *) die 'Expected install, enrol, status, cancel, uninstall, print-plan, probe-deploy-key or ruleset-verified' ;;
 esac
 ids='' ref=''
 for arg in "$@"; do

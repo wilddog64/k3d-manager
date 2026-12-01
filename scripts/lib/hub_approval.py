@@ -98,7 +98,7 @@ def _valid_record(r, id):
             and _integer(r['expires']) and r['expires'] == r['created'] + 900
             and r['state'] in FINAL | {'pending','approved'} and (r['approver'] is None or _matches(USER, r['approver']))
             and nullable_int(r['approved_at']) and nullable_int(r['totp_step']) and _integer(r['failed_attempts'], 0, 5)
-            and (r['reason'] is None or r['reason'] in MOVERS | {'malformed_id','not_found','integrity','not_pending','not_approved','expired','clock_backwards','locked','nonce','approver','check','early_code','totp','too_many_codes','sha_mismatch','already_spent','state_lost','rate_limited','bad_input','signature','envelope_stale'})
+            and (r['reason'] is None or r['reason'] in MOVERS | {'cancelled','malformed_id','not_found','integrity','not_pending','not_approved','expired','clock_backwards','locked','nonce','approver','check','early_code','totp','too_many_codes','sha_mismatch','already_spent','state_lost','rate_limited','bad_input','signature','envelope_stale'})
             and _integer(r['refusals']) and nullable_int(r['push_at']) and nullable_sha(r['old']) and nullable_sha(r['new'])
             and (r['tag'] is None or _matches(TAG, r['tag'])) and nullable_int(r['consumed_at'])
             and (r['attempt'] is None or _valid_attempt(r['attempt'])))
@@ -230,6 +230,8 @@ class Engine:
                 bad()
         elif event == 'note_refusal' and (not isinstance(args['code'], str) or args['code'] not in MOVERS):
             bad()
+        elif event == 'close_final' and (not isinstance(args['code'], str) or args['code'] not in MOVERS | {'already_spent'}):
+            bad()
         try:
             fd = os.open(os.path.join(self.directory, '.lock'), os.O_CREAT | os.O_RDWR, 0o600)
             try:
@@ -254,6 +256,7 @@ class Engine:
         records = [n for n in os.listdir(self.directory) if _matches(ID + r'\.json', n)]
         defaults = {'serial.json': ('serial', {'next': 1}), 'totp-state.json': ('totp', {'last_step': 0, 'fail_count': 0, 'window_start': 0, 'locked_until': 0}), 'clock-hw.json': ('clock', {'hw': now})}
         states, missing, writes, record = {}, [], [], None
+        deletes = []
         record_step = False
         try:
             for name, (kind, default) in defaults.items():
@@ -278,7 +281,7 @@ class Engine:
                 record_step = True
                 record = self._read(id + '.json', 'record')
                 sha, channel = record['sha'], record['channel']
-            outcome = self._decide(event, id, record, states, records, now, args, requested_sha, channel, actor, writes)
+            outcome = self._decide(event, id, record, states, records, now, args, requested_sha, channel, actor, writes, deletes)
         except Refused as exc:
             outcome = exc
             if event == 'approve' and not record_step:
@@ -305,9 +308,25 @@ class Engine:
                 self._replace(name, value)
         if isinstance(outcome, Refused):
             raise outcome
+        deleted = False
+        for old_id in deletes:
+            try:
+                os.unlink(os.path.join(self.directory, old_id + '.json'))
+                deleted = True
+            except OSError:
+                pass
+        if deleted:
+            try:
+                fd = os.open(self.directory, os.O_RDONLY)
+                try:
+                    os.fsync(fd)
+                finally:
+                    os.close(fd)
+            except OSError:
+                pass
         return outcome
 
-    def _decide(self, event, id, r, states, records, now, args, sha, channel, actor, writes):
+    def _decide(self, event, id, r, states, records, now, args, sha, channel, actor, writes, deletes):
         def save(record):
             writes.append((record['id'] + '.json', record))
         def refuse(code, message=''):
@@ -327,8 +346,13 @@ class Engine:
             pending = next((x for x in all_records if x['state'] == 'pending'), None)
             if pending:
                 refuse('rate_limited', 'pending approval ' + pending['id'])
-            if any(x['state'] not in FINAL and x['sha'] == sha for x in all_records) or sum(x['created'] > now - 3600 for x in all_records) >= 3 or sum(x['state'] not in FINAL for x in all_records) >= 5:
+            if any(x['state'] not in FINAL and x['sha'] == sha for x in all_records) or sum(x['created'] > now - 3600 and x['reason'] != 'cancelled' and not (x['state'] == 'expired' and x['approver'] is None) for x in all_records) >= 3 or sum(x['state'] not in FINAL for x in all_records) >= 5:
                 refuse('rate_limited')
+            newest_serial = max((int(item['id'][1:].split('-', 1)[0]) for item in all_records), default=0)
+            for item in all_records:
+                item_serial = int(item['id'][1:].split('-', 1)[0])
+                if (item['state'] in FINAL and item['created'] < now - 30 * 86400 and item_serial != newest_serial and not (item['push_at'] is not None and item['state'] != 'consumed')):
+                    deletes.append(item['id'])
             serial = states['serial.json']
             id = 'p%d-%s' % (serial['next'], secrets.token_hex(4))
             nonce = secrets.token_hex(8)
@@ -393,6 +417,20 @@ class Engine:
             r['state'] = 'denied'
             save(r)
             return {'id': id, 'state': 'denied'}
+        if event == 'cancel':
+            expire(r)
+            if r['state'] not in ('pending', 'approved') or r['push_at'] is not None:
+                refuse('not_pending')
+            r.update(state='denied', reason='cancelled')
+            save(r)
+            return {'id': id, 'state': 'denied'}
+        if event == 'close_final':
+            if r['state'] != 'approved':
+                expire(r)
+                refuse('not_approved')
+            r.update(state='refused', reason=args['code'], refusals=r['refusals'] + 1)
+            save(r)
+            return {'id': id, 'state': 'refused'}
         if event == 'begin_promote':
             if r['state'] == 'consumed':
                 return {'mode': 'consumed', 'record': r.copy()}
@@ -451,6 +489,10 @@ class Engine:
         return self._call('approve', id=id, actor=approver, nonce=nonce, totp=totp, check=check, at=at, sig=sig)
     def deny(self, id, nonce, approver):
         return self._call('deny', id=id, actor=approver, nonce=nonce)
+    def cancel(self, id):
+        return self._call('cancel', id=id, actor='root')
+    def close_final(self, id, code):
+        return self._call('close_final', id=id, code=code)
     def begin_promote(self, id, sha):
         return self._call('begin_promote', id=id, sha=sha)
     def authorize_push(self, id, sha, attempt):

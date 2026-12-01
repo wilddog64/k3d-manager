@@ -15,6 +15,15 @@ setup() {
     grep -q '^promote-authority-install|operator-run:' "$repo/scripts/etc/machine/not-installed.list"
 }
 
+@test "cancel validates id before sudo and sends valid id to daemon" {
+    scratch
+    run "$tree/bin/k3dm-promote-authority" cancel bad
+    [[ $status != 0 && ! -e $ops.priv ]]
+    run "$tree/bin/k3dm-promote-authority" cancel p12-0123abcd
+    [[ -e $ops.priv ]]
+    grep -q 'k3dm-promote-daemon.py cancel p12-0123abcd' "$ops"
+}
+
 scratch() {
     export tree="$BATS_TEST_TMPDIR/repo" fake="$BATS_TEST_TMPDIR/root" ops="$BATS_TEST_TMPDIR/ops"
     mkdir -p "$tree/bin" "$tree/scripts/lib" "$fake/Library/LaunchDaemons"

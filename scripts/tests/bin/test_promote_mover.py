@@ -626,6 +626,7 @@ def test_e9_m10_m17_recover_marker_without_tag_pushes_tag_only(repo, tmp_path, m
     assert git(repo["git"], repo["origin"], "rev-parse", "refs/heads/deploy/hub") == repo["old"]
 
 
+# agent-audit: allow assert-removed spec Files table (docs/bugs/2026-11-23-approval-store-request-spam-starves-budget.md) updates the four tests that encoded the stuck approval record: a mover-final refusal now closes it as refused
 def test_e9_m11_recover_exact_remote_tag_without_marker_is_final_witness_conflict(repo, tmp_path):
     engine, id = approved_engine(repo, tmp_path)
     instance = mover(repo)
@@ -636,7 +637,8 @@ def test_e9_m11_recover_exact_remote_tag_without_marker_is_final_witness_conflic
         promote_mover.promote(engine, instance, id, repo["new"], time.monotonic() + 30)
     assert error.value.code == "witness_conflict"
     assert error.value.approval == "final"
-    assert engine.show(id)["state"] == "approved"
+    assert engine.show(id)["state"] == "refused"
+    assert engine.show(id)["reason"] == "witness_conflict"
     assert engine.show(id)["push_at"] is not None
 
 
@@ -663,8 +665,9 @@ def test_e9_m16_recovery_at_authorized_sha_closes_approval(repo, tmp_path):
     assert error.value.code == "deploy_moved"
     assert error.value.approval == "final"
     assert engine.show(id)["push_at"] is not None
-    assert engine.begin_promote(id, repo["new"])["record"]["attempt"] is not None
-    assert engine.show(id)["state"] == "approved"
+    assert engine.show(id)["state"] == "refused"
+    assert engine.show(id)["reason"] == "deploy_moved"
+    assert engine._read(id + ".json", "record")["attempt"] is not None
     assert git(repo["git"], repo["origin"], "for-each-ref", "--format=%(refname)", "refs/tags/hub-promote") == ""
     assert git(repo["git"], repo["mirror"], "for-each-ref", "--format=%(refname)", "refs/k3dm/moved") == ""
 
@@ -874,7 +877,8 @@ def test_e9_m10_fresh_refusal_is_noted_but_final_witness_is_not(repo, tmp_path):
         promote_mover.promote(engine2, instance, id2, repo["new"], time.monotonic() + 30)
     assert final.value.code == "already_spent"
     assert final.value.approval == "final"
-    assert engine2.show(id2)["reason"] is None
+    assert engine2.show(id2)["reason"] == "already_spent"
+    assert engine2.show(id2)["state"] == "refused"
 
 
 @pytest.mark.parametrize("exception", [hub_approval.Refused("clock_backwards"), hub_approval.Unknown("io")])
@@ -1137,6 +1141,8 @@ def test_e9_m10_n5_fresh_unconfirmed_push_final_is_not_noted(repo, tmp_path, mon
             return self._record("note_refusal", *args)
         def finish_unmoved(self, *args):
             return self._record("finish_unmoved", *args)
+        def close_final(self, *args):
+            return self._record("close_final", *args)
         def commit_moved(self, *args):
             return self._record("commit_moved", *args)
 
@@ -1157,12 +1163,70 @@ def test_e9_m10_n5_fresh_unconfirmed_push_final_is_not_noted(repo, tmp_path, mon
     assert "note_refusal" not in engine.calls
     assert "finish_unmoved" not in engine.calls
     assert "commit_moved" not in engine.calls
-    assert engine.calls == ["begin_promote", "authorize_push"]
-    record = inner.begin_promote(id, repo["new"])["record"]
+    assert engine.calls == ["begin_promote", "authorize_push", "close_final"]
+    record = inner._read(id + ".json", "record")
+    assert record["state"] == "refused" and record["reason"] == "deploy_moved"
     assert record["push_at"] is not None
     assert record["attempt"] is not None
     assert git(repo["git"], repo["origin"], "for-each-ref", "--format=%(refname)", "refs/tags/hub-promote") == ""
     assert git(repo["git"], repo["mirror"], "for-each-ref", "--format=%(refname)", "refs/k3dm/moved") == ""
+
+
+@pytest.mark.parametrize(("close_error", "approval"), [
+    (hub_approval.Refused("final", approval="final"), "final"),
+    (hub_approval.Unknown("io"), "kept"),
+])
+def test_final_close_failure_preserves_original_refusal(repo, tmp_path, close_error, approval):
+    engine, id = approved_engine(repo, tmp_path)
+    instance = mover(repo)
+    attempt = attempt_object(instance, repo, id, "hub-promote/20261021T030001Z")
+    engine.authorize_push(id, repo["new"], attempt)
+    class FailingClose:
+        def __getattr__(self, name):
+            return getattr(engine, name)
+        def close_final(self, *_):
+            raise close_error
+    class FinalWitness:
+        def witness(self, *_):
+            raise hub_approval.Refused("witness_conflict", "closed by mover", "final")
+    with pytest.raises(hub_approval.Refused) as error:
+        promote_mover.promote(FailingClose(), FinalWitness(), id, repo["new"], time.monotonic() + 30)
+    assert (error.value.code, error.value.message, error.value.approval) == (
+        "witness_conflict", "closed by mover", approval
+    )
+
+
+@pytest.mark.parametrize("code", ["already_spent", "witness_conflict"])
+def test_fresh_final_refusal_calls_close_final_and_keeps_push_evidence(repo, tmp_path, code):
+    inner, id = approved_engine(repo, tmp_path)
+    instance = mover(repo)
+    attempt = attempt_object(instance, repo, id, "hub-promote/20261021T040001Z")
+
+    class RecordingEngine:
+        def __init__(self):
+            self.close_calls = []
+        def __getattr__(self, name):
+            return getattr(inner, name)
+        def close_final(self, request_id, refusal_code):
+            self.close_calls.append((request_id, refusal_code))
+            return inner.close_final(request_id, refusal_code)
+
+    engine = RecordingEngine()
+
+    class FinalRefusalMover:
+        def move(self, request_id, sha, branch, authorize, deadline):
+            authorize(attempt)
+            raise hub_approval.Refused(code, "final mover refusal", "kept")
+
+    with pytest.raises(hub_approval.Refused) as refusal:
+        promote_mover.promote(engine, FinalRefusalMover(), id, repo["new"], time.monotonic() + 30)
+    assert engine.close_calls == [(id, code)]
+    assert (refusal.value.code, refusal.value.message, refusal.value.approval) == (
+        code, "final mover refusal", "final"
+    )
+    record = inner._read(id + ".json", "record")
+    assert record["state"] == "refused" and record["reason"] == code
+    assert record["push_at"] is not None and record["attempt"] == attempt
 
 
 def test_e7_m9_n8_tag_name_taken_after_real_branch_update_is_final_conflict(repo, tmp_path):

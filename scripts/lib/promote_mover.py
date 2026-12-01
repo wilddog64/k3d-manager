@@ -451,11 +451,20 @@ def promote(engine, mover, id, sha, deadline):
         mover.drop_pending(value["tag"])
         return value
 
+    def close_final(exc):
+        try:
+            engine.close_final(id, exc.code)
+        except hub_approval.Refused as close_error:
+            raise hub_approval.Refused(exc.code, exc.message, close_error.approval)
+        except hub_approval.Unknown:
+            raise hub_approval.Refused(exc.code, exc.message, "kept")
+        raise hub_approval.Refused(exc.code, exc.message, "final")
+
     if mode == "recover":
         try:
             witnessed = mover.witness(id, sha, record["branch"], record["attempt"], deadline)
         except hub_approval.Refused as exc:
-            raise hub_approval.Refused(exc.code, exc.message, "final")
+            close_final(exc)
         if witnessed:
             return commit(witnessed)
         finished = engine.finish_unmoved(id)
@@ -475,9 +484,9 @@ def promote(engine, mover, id, sha, deadline):
         if authorization_error[0] is exc:
             raise
         if exc.approval == "final":
-            raise
+            close_final(exc)
         if exc.code in ("already_spent", "witness_conflict"):
-            raise hub_approval.Refused(exc.code, exc.message, "final")
+            close_final(exc)
         if exc.code == "bad_input":
             raise
         try:
