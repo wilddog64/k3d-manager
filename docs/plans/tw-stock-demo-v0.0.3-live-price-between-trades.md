@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.3 — live price between trades (MIS z = "-")
 
-**Status:** READY — intents approved; rev 2 applies Fable blind review (NEEDS FIXES: 1 blocker, 5 should-fix, 2 nits, all taken)
+**Status:** LANDED — tw-stock-demo@69d94433 (auto: land 2026-11-30; verify pending); intents approved; rev 2 applies Fable blind review (NEEDS FIXES: 1 blocker, 5 should-fix, 2 nits, all taken)
 **Tracked:** tw-stock-demo (OOB repo), P1 bug fix; bug [`docs/tw-stock-demo/bugs/2026-11-30-tw-stock-demo-live-price-missing-between-trades.md`](../tw-stock-demo/bugs/2026-11-30-tw-stock-demo-live-price-missing-between-trades.md)
 **Approval:** operator 2026-11-30 — "can you fix the bug then release?"
 **Repo / branch:** `wilddog64/tw-stock-demo`, task branch from `v0.0.3` (cut from `main` `f4076e7`; head `3013428` carries the intraday fixture)
