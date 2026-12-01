@@ -1,6 +1,6 @@
 # Bug: hub-promote's tag push runs the fast gate and loses the SSH connection after deploy/hub already moved
 
-**Status:** OPEN — fix spec rev 1 (Claude, 2026-12-01); Fable review pending; intents pending
+**Status:** OPEN — fix spec rev 2 (Claude, 2026-12-01; Fable NEEDS FIXES applied); intents pending
 **Priority:** P2 — the promote stops half-done: `appsets-check`/`platform-ops` skipped and no audit tag, so `hub-rollback` loses this promotion; workaround is a re-run plus a hand-made tag
 **Introduced by:** unknown (the pre-push fast gate and the tag push both predate this; the 2026-11-25 `v1460-prepush` fix exempted only `cloud-requests`)
 **Should have been caught by:** offline test
@@ -11,7 +11,7 @@
 **Classified:** P2 — Argon (`gemini-4-argon-medium`, blind), 2026-11-25: deploy stops after moving `deploy/hub`; re-run completes it, tag can be pushed by hand.
 **Approval:** operator 2026-12-01 — "go ahead to put that into wave 2"; local `make hub-deploy` check-run gate alignment rides this fix (operator decision recorded in `docs/bugs/2026-11-23-promote-mover-trusts-any-pushed-ref.md:20`)
 **Intent approved:** pending
-**Review:** Fable blind review pending
+**Review:** Fable blind review rev 1, 2026-12-01: NEEDS FIXES (1 blocker, 4 should-fix, 5 nits), all applied in rev 2 — see Review dispositions
 **Prior art:** `docs/bugs/2026-11-08-hub-promote-no-op-promote-tags-and-breaks-rollback.md` (exact-slug glob; read, different root cause: no-op promotes tagging, push output hidden); `make find-similar-docs` unavailable (vector store context missing)
 **Filed:** 2026-11-25
 **Detected by:** operator, 2026-11-25 ~21:05 PST, `make hub-deploy REF=5d6807880d98916de5810a681c8f2642e3790efb` on m5
@@ -34,7 +34,7 @@ Read-only `make hub-promote-status` afterwards (Claude, m4): `deploy/hub` = `5d6
 - `.githooks/pre-push:9-36`: only `refs/heads/cloud-requests` skips the fast gate. Both pushes run it; the tag push has
   an all-zero remote SHA, so no base is collected and `scripts/ci/fast_gate.sh` runs with no base (line 36). The SSH
   connection to GitHub sits idle while the gate runs and is closed by the remote.
-- `bin/k3dm-hub-deploy:146`: a non-zero promote stops the run, so `appsets-check` and `platform-ops` (line 204) never run.
+- `bin/k3dm-hub-deploy:152`: a non-zero promote stops the run, so `appsets-check` and `platform-ops` (line 204) never run.
 
 ## Workaround
 
@@ -63,7 +63,7 @@ promote` (wall time 10m58s). Read-only check right after (Claude via the operato
 the old revisions (`880c079…`, `eddb9488…`) with the old `tw-stock-demo-dashboard` ConfigMap still present, i.e. the
 steps after promote (ApplicationSet apply) did not run. Workaround again: second `make hub-deploy` run.
 
-## Fix spec — rev 1 (Claude, 2026-12-01)
+## Fix spec — rev 2 (Claude, 2026-12-01)
 
 Everything the worker needs is in this section. Base: `k3d-manager-v1.47.0` at the commit this doc lands in.
 Risk: medium. It changes which pushes the local pre-push gate runs for, and tightens the local promote check-run gate.
@@ -94,23 +94,52 @@ Risk: medium. It changes which pushes the local pre-push gate runs for, and tigh
    `gh api`, m4-air, 2026-12-01, recorded in `docs/bugs/2026-11-23-promote-mover-trusts-any-pushed-ref.md` Proof 2). The
    daemon's mover now returns `none` for a set with no `success` (`scripts/lib/promote_mover.py:191-194`, landed
    `371975de`); the local gate still calls such a set green.
+4. **A local ref is passed verbatim and may contain spaces.** Same git, m4-air, 2026-12-01T19:06Z: in a scratch repo with
+   the current hook (bash 3.2 `/bin/bash`), a stub gate and a local bare remote, a commit with message
+   `a b refs/heads/deploy/hub c` pushed as `'HEAD^{/a b refs/heads/deploy/hub c}:refs/heads/main'` gives the stdin line
+   `HEAD^{/a b refs/heads/deploy/hub c} <sha> refs/heads/main 000…0`. The current left-to-right `read -r local_ref _
+   remote_ref remote_sha` (`.githooks/pre-push:9`) yields `remote_ref=refs/heads/deploy/hub`: the main guard did not
+   fire and the gate ran with base `c} <sha> refs/heads/main 000…0` (refused only because the stub gate exits 1).
+   The last two fields (remote ref, remote object name) cannot contain spaces, so they must be taken from the right.
 
 ### Change 1 — pre-push skips the fast gate for promote refs only (`.githooks/pre-push`)
 
+- **Parse from the right (blocker fix, rev 2).** Replace the left-to-right `read` at `:9` with a whole-line read and
+  right-anchored expansions, bash 3.2-safe:
+  ```bash
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    [[ -n "$line" ]] || continue
+    remote_sha=${line##* }; rest=${line% *}
+    remote_ref=${rest##* }; rest=${rest% *}
+    local_ref=${rest% *}
+  ```
+  This loop is shared, so **the main guard's parsing changes too** (its condition and messages do not). The
+  `|| [[ -n "$line" ]]` keeps a final line without LF, which would otherwise be dropped and read as "no other ref".
 - Classify each stdin line by `remote_ref` only. A **promote ref** is exactly `refs/heads/deploy/hub`, or a ref starting
   `refs/tags/hub-promote/` with at least one more character. Nothing else counts: not `refs/heads/deploy/hub-x`,
   `refs/heads/deploy/hubx`, `refs/heads/hub-promote/x`, `refs/tags/hub-promote-x/1`, `refs/tags/v1`.
-- The main guard (`:11-21`) runs first for every line, unchanged.
+- The main guard (`:11-21`) runs first for every line; its logic and messages are unchanged, only the parsed fields
+  now come from the right.
+- **Deletions.** A line whose local ref is `(delete)` is classified by its remote ref like any other:
+  `:refs/heads/deploy/hub` and `:refs/tags/hub-promote/<x>` are promote refs and skip (today's gate on a deletion tests
+  nothing relevant); a `(delete)` of any other ref sets the other-ref flag and the gate runs.
 - `refs/heads/cloud-requests` keeps its current handling and message (`:22-25`, `:31-32`).
 - A promote ref sets a flag and does **not** add a base, the same way cloud-requests does today.
 - Decision order after the loop:
   1. `K3DM_SKIP_FAST_GATE=1` — unchanged (`:29-30`).
   2. Only cloud-requests lines — unchanged message.
-  3. Only promote-ref lines, or promote refs plus cloud-requests and nothing else — print exactly
+  3. `saw_promote && !saw_other` (at least one promote ref, no other ref; cloud-requests lines allowed; empty stdin
+     falls through to 4) — print exactly
      `pre-push: fast gate skipped for deploy/hub and hub-promote tags (promote refs)`, then exit 0.
   4. Anything else (any other ref present, alone or mixed) — the gate runs as today, with today's bases. A mixed push
      with a new other ref and no base still runs `scripts/ci/fast_gate.sh` with no base (`:35-36`).
 - No new environment variable, no new bypass.
+- **Residual risk (open question 3).** The premise "already gated, green CI" holds only for pushes made by
+  `bin/k3dm-hub-promote`. After this change a hand push `git push origin <commit>:refs/heads/deploy/hub` (including a
+  force-push of an unreviewed commit) runs no local check; today it runs the gate with base = the old `deploy/hub`. The
+  server-side ruleset is not yet active (`docs/howto/promote-authority.md:29-37`: "Until activation other writers can
+  still move these refs"). The gate was never an authorisation control — it tests the working tree, not the pushed object
+  (`scripts/ci/fast_gate.sh:124-139`) — so the loss is small but real, on the ref the hub follows.
 
 ### Change 2 — the local promote gate needs at least one successful check run (`bin/k3dm-hub-promote`)
 
@@ -138,10 +167,22 @@ Risk: medium. It changes which pushes the local pre-push gate runs for, and tigh
     no skip line, neither remote ref moved.
   - P6 near-miss names (each alone): `refs/heads/deploy/hub-x`, `refs/heads/deploy/hubx`, `refs/heads/hub-promote/x`,
     `refs/tags/hub-promote-x/1`: gate runs and fails.
+  - P6 also (rev 2): a local promote-named ref pushed elsewhere — local branch `deploy/hub` pushed as
+    `deploy/hub:refs/heads/topic`, and `refs/tags/hub-promote/x:refs/heads/topic` — runs the gate and fails.
   - P7 main guard: `HEAD:refs/heads/main` alongside deploy/hub is refused with `refusing to push`; remote main absent.
+  - P8 spaced local ref (rev 2, Proof 4): commit message `a b refs/heads/deploy/hub c`;
+    `'HEAD^{/a b refs/heads/deploy/hub c}:refs/heads/topic'` runs the gate and fails (no skip line, topic absent); the same
+    expression to `refs/heads/main` is refused with `refusing to push` (remote main absent).
+  - P9 deletions (rev 2): with deploy/hub and a hub-promote tag present on the scratch remote, `:refs/heads/deploy/hub`
+    and `:refs/tags/hub-promote/<x>` are skipped (skip line, refs deleted); `:refs/heads/topic` pushed together with
+    `<sha>:refs/heads/deploy/hub` runs the gate and fails (neither ref changed).
   - Existing cloud-requests tests and the `K3DM_SKIP_FAST_GATE` test stay green unchanged.
+- **Hook path overridable (rev 2):** both suites take the hook from `${TEST_PRE_PUSH:-$REPO/.githooks/pre-push}` (mirroring
+  `TEST_HUB_PROMOTE` at `scripts/tests/bin/hub_promote.bats:36`), so the verifier can run P1-P9 and H1 against the pre-fix
+  hook and mutants without editing the tests. Where `fast_gate.bats` already copies the real hook, route that copy
+  through the variable.
 - **`scripts/tests/bin/hub_promote.bats`:**
-  - H1 end to end: copy the repo's real `.githooks/pre-push` into the scratch `$WORK`, set `core.hooksPath=.githooks`
+  - H1 end to end: copy the hook (`${TEST_PRE_PUSH:-…}`) into the scratch `$WORK`, set `core.hooksPath=.githooks`
     there, and add a stub `$WORK/scripts/ci/fast_gate.sh` that appends a line to a log under `$BATS_TEST_TMPDIR` and
     exits 1. Assert the hook path resolves inside `$WORK` first. Then `_run_promoter_tty promote success promote "$A_SHA" 1`
     (or the suite's equivalent) exits 0, `deploy/hub` is `$A_SHA`, a `hub-promote/*` tag exists on origin, and the gate
@@ -168,8 +209,8 @@ Risk: medium. It changes which pushes the local pre-push gate runs for, and tigh
 |---|---|
 | `.githooks/pre-push` | Change 1 |
 | `bin/k3dm-hub-promote` | `:116-134`, `:313-320` (Change 2) |
-| `scripts/tests/lib/fast_gate.bats` | P1-P7 (Change 3) |
-| `scripts/tests/bin/hub_promote.bats` | gh stub modes, H1, C1, C2 (Change 3) |
+| `scripts/tests/lib/fast_gate.bats` | P1-P9, `TEST_PRE_PUSH` override (Change 3) |
+| `scripts/tests/bin/hub_promote.bats` | gh stub modes, H1, C1, C2, `TEST_PRE_PUSH` override (Change 3) |
 | `docs/howto/fast-gate.md` | `:7` (Change 4) |
 | `docs/howto/hub-promote.md` | `:122-124` (Change 4) |
 
@@ -181,23 +222,32 @@ Contracts: which pushes the pre-push hook gates, and the meaning of a green loca
 
 - **writer:** `.githooks/pre-push:9-37` — edited.
 - **writers through the hook:** `bin/k3dm-hub-promote:183` (deploy/hub, lease) and `:193` (tag), reached by
-  `make hub-promote`, `make hub-deploy` (`bin/k3dm-hub-deploy:152`, no `--approval`) and `make hub-rollback`
-  (`Makefile:549-550`). Unchanged; they stop running the gate.
+  `make hub-promote`, `make promote` (`Makefile:557-560`, calls `hub-promote`), `make hub-deploy`
+  (`bin/k3dm-hub-deploy:152`, no `--approval`) and `make hub-rollback` (`Makefile:549-550`). Unchanged; they stop
+  running the gate. `git_push` (`bin/k3dm-hub-promote:20`) does not unset `K3DM_SKIP_FAST_GATE`.
+- **any hand push** to `deploy/hub` or a `hub-promote/*` tag: also stops running the gate (residual risk, open question 3).
+- **not a reader:** `scripts/hooks/pre-push` is a legacy main-guard copy, not installed (`core.hooksPath=.githooks`).
 - **not through the hook:** `scripts/lib/promote_mover.py:92` runs every git call with `core.hooksPath=/dev/null`
   (pushes `:354,365,410`), so the `--approval` path (`bin/k3dm-hub-deploy:140`) never ran the gate. Unchanged.
 - **separate bypass:** `bin/k3dm-codex-dispatch:1574` reads `K3DM_SKIP_FAST_GATE` for land. Unchanged.
 - **writer:** `bin/k3dm-hub-promote:116-124` — edited. **Readers:** `check_runs` `:126-134` and `is-green` `:313-320`
   (edited); `bin/k3dm-repo-sync:166-172` (exit 0 green, 3 next candidate, else unknown; unchanged, now also skips
-  no-success commits).
-- **tests:** `scripts/tests/lib/fast_gate.bats:179-320` (pre-push suites), `scripts/tests/bin/hub_promote.bats:196-208,
-  429-437,531+` — extended, existing cases unchanged.
-- **docs:** `docs/howto/fast-gate.md:3,7`, `docs/howto/hub-promote.md:122-124`, `docs/howto/makefile.md:231` (still true).
+  no-success commits). `scripts/tests/bin/repo_sync_promote_backlog.bats:43-51` runs the real `is-green` with a gh stub
+  emitting only success or in_progress, so it stays green unchanged.
+- **tests:** `scripts/tests/lib/fast_gate.bats:179-328` (pre-push suites) and `:447-449` (linked-worktree test, copies
+  the real hook), `scripts/tests/bin/hub_promote.bats:196-208,395-403,429-437,519-528,531+,603-618` (check-run modes and
+  pre-push) — extended, existing cases unchanged.
+- **docs:** `docs/howto/fast-gate.md:3,7`, `docs/howto/hub-promote.md:122-124`, `docs/howto/makefile.md:231` and
+  `docs/howto/hub-sync.md:27-28` (is-green exit codes; still true).
 
 ### What NOT to do
 
 - Do not add an environment variable or flag that skips the gate; do not change `K3DM_SKIP_FAST_GATE`.
-- Do not decide by `local_ref`; do not use a prefix like `refs/heads/deploy/` or a glob that matches `deploy/hub-x`.
-- Do not skip the gate for a mixed push; do not change the main guard or the cloud-requests handling.
+- Do not parse stdin fields from the left (`read -r local_ref _ remote_ref remote_sha`): a local ref can contain spaces
+  (Proof 4). Take remote object name and remote ref from the right.
+- Do not decide by `local_ref`, alone or OR-ed with `remote_ref`; do not use a prefix like `refs/heads/deploy/` or a glob that matches `deploy/hub-x`.
+- Do not skip the gate for a mixed push; do not change the main guard's condition or messages (only its field parsing)
+  or the cloud-requests handling.
 - Do not change `record_move`, the lease, the tag message, `--approval`, `SKIP_CHECK_RUNS`, `scripts/lib/promote_mover.py`
   or `bin/k3dm-hub-deploy`. A one-push branch-plus-tag change and a retry for a missing tag are out of scope (open
   question 1).
@@ -221,7 +271,7 @@ must_not:
   - id: TP-N2
     text: a push mixing a promote ref with any other ref, or a near-miss name (deploy/hub-x, deploy/hubx, heads/hub-promote/x, tags/hub-promote-x/1), skips the gate
   - id: TP-N3
-    text: a push to main alongside deploy/hub gets past the main guard
+    text: a push to main alongside deploy/hub, or a push whose local ref contains spaces and the text refs/heads/deploy/hub (to main or to another branch), gets past the main guard or skips the gate (red on pre-fix for the main case, proven in Proof 4)
   - id: TP-N4
     text: a commit whose check runs are all neutral, all skipped, or neutral+skipped is promoted by make hub-promote or reported green by is-green (red on pre-fix, proven)
 evidence:
@@ -230,11 +280,14 @@ evidence:
     kind: offline
     command: >-
       bats scripts/tests/lib/fast_gate.bats under bash 5 and bash 3.2 (clean env -i PATH), Claude on m4. P1-P4 red on the
-      pre-fix hook. Mutants, each killed: promote-ref match widened to refs/heads/deploy/*; match done on local_ref;
-      mixed push treated as skip (promote flag checked before the other-ref flag); main guard moved after the skip
+      pre-fix hook (TEST_PRE_PUSH pointing at the 438d0c4b hook); P8 main case red on pre-fix. Mutants, each killed:
+      promote-ref match widened to refs/heads/deploy/*; match done on local_ref; match on local_ref OR remote_ref;
+      fields parsed from the left; mixed push treated as skip (promote flag checked before the other-ref flag); main
+      guard moved after the skip; deletion of a non-promote ref not counted as other
     intent: >-
-      Pending operator approval. Pushing deploy/hub or a promote tag no longer runs the slow pre-push tests, while any
-      push that carries other work, a lookalike branch name, or a push to main is still checked as before.
+      Pending operator approval. Pushing deploy/hub or a promote tag (including deleting one) no longer runs the slow
+      pre-push tests. A push that also carries any other branch or tag, a lookalike name, a disguised name, or a push
+      to main is still checked as before. A hand push of only deploy/hub is not checked locally (open question 3).
   - id: TP-E2
     proves: [TP-M2, TP-N1]
     kind: offline
@@ -250,7 +303,8 @@ evidence:
     kind: offline
     command: >-
       same hub_promote.bats run: C1 three no-success modes refused (promote non-zero, deploy/hub unchanged, no tag,
-      is-green 3), C2 success+neutral+skipped green; C1 red on pre-fix. Mutant: the success count check removed → C1 fails
+      is-green 3), C2 success+neutral+skipped green; C1 red on pre-fix. Mutants: the success count check removed → C1
+      fails; is-green mapping `1|3)` without 4 (falls to `*) exit 2`, lookup failed) → C1 fails
     intent: >-
       Pending operator approval. A local promote refuses a commit whose checks were all skipped or neutral, the same rule
       the remote promote daemon already uses; a commit with at least one passing check still promotes.
@@ -265,7 +319,8 @@ evidence:
     proves: [TP-M2]
     kind: live
     command: >-
-      operator, next make hub-deploy REF=<sha> on m5 after promoting this fix: output shows the skip line for both
+      operator, next make hub-deploy REF=<sha> on m5 after the promote that delivers this fix (see Operator note):
+      output shows the skip line for both
       pushes and "[hub-promote] moved deploy/hub to … and recorded hub-promote/…"; Claude then runs read-only
       make hub-promote-status and git ls-remote origin 'refs/tags/hub-promote/*' through the operator's hub pane and
       confirms the new tag exists
@@ -285,12 +340,29 @@ interface:
   0 tags on the remote, gate log `FASTGATE_RAN base=<none>` (no base → the full gate, the 622 s case). Both red.
 - **TP-N4** — the current `classify_check_runs` expressions on `{"status":"completed","conclusion":"neutral"}` plus
   `{"status":"completed","conclusion":"skipped"}`: `count` 2, `pending` 0, `failed` 0 → returns 0 (green). Red.
+- **TP-N3 (spaced local ref, Proof 4)** — m4-air, 2026-12-01T19:06Z, git 2.56.1, `/bin/bash` 3.2, hook from `438d0c4b`,
+  local bare remote (scratchpad `tp-blocker/run.sh`, not committed): `'HEAD^{/a b refs/heads/deploy/hub c}:refs/heads/main'`
+  was not refused by the main guard; gate log `FASTGATE_RAN base=c} 3a6b9b80… refs/heads/main 0000…`; the push failed
+  only because the stub gate exits 1. Right-anchored parse of the same line gives `remote_ref=refs/heads/main`. Red.
+
+## Operator note — the promote that delivers this fix
+
+The hub checkout follows `deploy/hub`, so the promote that delivers this fix still runs the **old** hook and would lose
+its tag again. Run that one promote as `K3DM_SKIP_FAST_GATE=1 make hub-deploy REF=<sha>` (the existing operator-only
+bypass, `docs/howto/fast-gate.md:7`; `git_push` at `bin/k3dm-hub-promote:20` does not unset it). Otherwise expect the
+re-run workaround once. TP-E5 is the deploy after that.
 
 ## Worker definition of done
 
 `bats scripts/tests/lib/fast_gate.bats scripts/tests/bin/hub_promote.bats` green under bash 5 and bash 3.2 (report counts
 and every skip with its reason), `shellcheck -S warning .githooks/pre-push bin/k3dm-hub-promote` clean. No network: scratch
 bare remotes and the gh stub only. Do not commit; list changed files in the last message.
+
+## Operator decisions (2026-12-01, "Go with your recommendations")
+
+1. Keep the separate branch and tag pushes for this fix.
+2. Leave the two missing `hub-promote` tags (2026-11-25, 2026-12-01).
+3. Not decided (new in rev 2).
 
 ## Open questions for the operator
 
@@ -300,3 +372,27 @@ bare remotes and the gh stub only. Do not commit; list changed files in the last
 2. **The missing tags.** `hub-promote` tags for the 2026-11-25 (`5d680788`) and 2026-12-01 (`eddb9488`) promotes are
    absent, so `hub-rollback` skips those steps. Recommended: leave them (later promotes have tags; rollback goes to the
    previous recorded one). Creating them by hand is an operator action on GitHub refs.
+3. **Hand pushes to `deploy/hub` (new, rev 2).** After this fix a manual `git push origin <commit>:refs/heads/deploy/hub`
+   runs no local check (today it runs the fast gate). Options: **(a) accept** — recommended: the real controls are in
+   `bin/k3dm-hub-promote` (green CI, containment, typed confirmation) and the server-side ruleset; the gate never
+   inspected the pushed commit, only the working tree. **(b)** have the hook require each pushed `deploy/hub` SHA to be
+   contained in an `origin/*` remote-tracking branch (as `resolve_on_origin` does at `bin/k3dm-hub-promote:91-92`);
+   rollback targets would need checking, and it adds logic to the hook.
+
+## Review dispositions (Fable, rev 1 → rev 2, 2026-12-01)
+
+1. Blocker, stdin parsed from the left lets a spaced local ref be classified as a promote ref: **reproduced** (Proof 4,
+   TP-N3 red record); Change 1 now parses from the right in the shared loop (main guard parsing changes, stated); P8,
+   mutant "fields parsed from the left", What NOT to do line added.
+2. Hand push to deploy/hub loses the local gate: **residual-risk line and open question 3** added; TP-E1 intent corrected.
+3. Deletions unspecified: **specified** (classified by remote ref) and tested (P9).
+4. local-OR-remote mutant survived: **P6 extended** with local promote-named refs pushed elsewhere; mutant named in TP-E1.
+5. Delivering promote hits the bug once more: **Operator note** added (`K3DM_SKIP_FAST_GATE=1`, verified not unset by
+   `git_push`).
+6. Contract readers: **added** `Makefile:557-560`, `fast_gate.bats:447-449`, `hub_promote.bats` check-run/pre-push ranges,
+   `repo_sync_promote_backlog.bats:43-51`, `docs/howto/hub-sync.md:27-28`, legacy `scripts/hooks/pre-push` (not a reader);
+   range fixed to `:179-328`.
+7. Stale cite: **fixed** `bin/k3dm-hub-deploy:146` → `:152`.
+8. Decision 3 as a condition: **written** as `saw_promote && !saw_other`; `|| [[ -n "$line" ]]` added.
+9. Overridable hook path: **`TEST_PRE_PUSH`** added to both suites.
+10. is-green mapping mutant: **named** in TP-E3.
