@@ -1,12 +1,12 @@
 # tw-stock-demo Valuation panel shows an error ("No data" with a red warning) once the valuation table has rows
 
-**Status:** OPEN — captured, not triaged
+**Status:** LANDED — tw-stock-demo `5103ff4` on `v0.0.5` (2026-12-01, via tsd-v005-dashboard-polish); container check: v0.0.4 panel 3 HTTP 500 "db has no time column", v0.0.5 200 with 3 rows; live check after hub-deploy
 **Priority:** P2 (proposed; one of the dashboard's panels is broken for every viewer; the data is correct in Postgres)
 **Classified:** P2 by Fable (blind, doc only), 2026-12-01 — one table panel fails to render for every viewer with no in-dashboard workaround; data correct and queryable, every other panel works, nothing lost or exposed
 **Introduced by:** tw-stock-demo `1ab8f65` (M1 dashboard; the panel's target has no `format`)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-01
+**Waiting on:** live check — since 2026-12-01 (v0.0.5 PR merge, pin bump, operator hub-deploy)
 **Prior art:** `docs/tw-stock-demo/bugs/2026-11-30-tw-stock-demo-stat-panels-no-data-under-30-day-range.md` (exact list of docs/tw-stock-demo/bugs) — read, different panels and cause (Prometheus range alignment); none other
 
 ## What happened

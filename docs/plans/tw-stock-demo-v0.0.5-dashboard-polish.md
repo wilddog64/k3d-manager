@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.5 — dashboard polish: Valuation renders, Taipei-time label, thousands separators, MA warm-up, neutral unchanged
 
-**Status:** SPEC WRITTEN — rev 4 (Claude, 2026-12-01; Fable reviews of rev 1 and rev 3 adopted); all intents approved 2026-12-01; dispatching
+**Status:** LANDED — tw-stock-demo `5103ff4` on `v0.0.5` (2026-12-01, dispatch `tsd-v005-dashboard-polish`, Luna); offline-verified by Claude (make test/lint, make test-sql 3 passed 0 skipped, red on v0.0.4, 17/17 E1 + 7/7 E5 mutants killed, V5-E2 and V5-E6 Grafana 12.4.15 container checks pass); live V5-E3/E7 after the v0.0.5 PR merge and hub-deploy
 **Fixes:** P2 [`docs/tw-stock-demo/bugs/2026-12-01-tw-stock-demo-valuation-panel-errors-once-data-arrives.md`](../tw-stock-demo/bugs/2026-12-01-tw-stock-demo-valuation-panel-errors-once-data-arrives.md) (its "Scope notes for the v0.0.5 patch" list the operator's items)
 **Approval:** operator 2026-12-01 — "go ahead to write spec, and have Fable to review. send me intents after that"; extras 2026-12-01 — "Hide MA until full window, Neutral unchanged colour, Deeper backfill" (deeper backfill is child spec [`tw-stock-demo-v0.0.5b-deeper-backfill.md`](tw-stock-demo-v0.0.5b-deeper-backfill.md)); weekend gaps — "Keep calendar axis (Recommended)"
 **Project / version:** OOB `tw-stock-demo`, `v0.0.5` (patch: bug fix plus display polish the operator asked for)
