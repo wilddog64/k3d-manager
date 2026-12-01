@@ -1,13 +1,14 @@
 # tw-stock-demo v0.0.2 M2a.1 — PR #3 review fixes (backfill bounds, probe over TCP, roles.sql volume test, docs)
 
-**Status:** READY — intent approval pending
+**Status:** READY — intents approved 2026-11-30
 **Tracked:** tw-stock-demo (OOB repo); enabling work, child of [`tw-stock-demo-v0.0.2-m2a-hub-ready.md`](tw-stock-demo-v0.0.2-m2a-hub-ready.md) (no slot)
 **Approval:** operator 2026-11-30 — "so just use Fable alone" (Fable stands in for Argon on PR reviews)
 **Repo / branch:** `wilddog64/tw-stock-demo`, task branch from `v0.0.2` (head `9fe07ab`, PR #3 open to `main`)
 **Risk:** low (no cluster change)
 **Implementer:** Luna (codex, `gpt-6-luna`). **Verifier:** Claude, from `## Acceptance` only.
 **Filed:** 2026-11-30
-**Intent approved:** pending
+**Intent approved:** operator, 2026-11-30
+**Intent approval words:** "approved" (M2a1-E1, M2a1-E2 as shown)
 
 ## Why
 
