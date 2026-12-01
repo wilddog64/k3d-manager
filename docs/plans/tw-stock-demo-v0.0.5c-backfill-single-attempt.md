@@ -198,7 +198,13 @@ that manifest at verify time and pastes the failure into the evidence file (V5C-
 `make test` green (report pass/skip counts and each skip reason; say whether `test_hub_ready_assets` ran), `make lint`
 clean. No network. Do not commit; list the changed files in your last message.
 
-## Open questions for the operator
+## Operator decisions (2026-12-01, "Go with your recommendations")
+
+1. Keep the ApplicationSet `retry: {limit: 5}`.
+2. Keep `backfill` exiting 2 when no rows were fetched.
+3. CronJob retries captured as P3 [`docs/tw-stock-demo/bugs/2026-12-01-tw-stock-demo-daily-cronjob-default-retries.md`](../tw-stock-demo/bugs/2026-12-01-tw-stock-demo-daily-cronjob-default-retries.md); not in this spec.
+
+## Open questions for the operator (answered above)
 
 1. **ArgoCD retry for this app.** Keep `retry: {limit: 5}` on the tw-stock-demo ApplicationSet (recommended: it also
    covers manifest-apply hiccups, and the storm is bounded per revision), or lower it in a separate k3d-manager change?
