@@ -8,7 +8,7 @@
 **Introducing change reviewed:** unknown
 **Triage:** carry → v1.47.0 — operator 2026-12-01 ("let's do what you recommend": fold into the stale-sandbox ambient-CONFIRM dispatch, same file)
 **Branch:** `k3d-manager-v1.47.0`
-**Waiting on:** dispatch — since 2026-12-01 (rides `docs/bugs/2026-11-26-stale-sandbox-cleanup-inherits-ambient-confirm.md`)
+**Waiting on:** fix running — since 2026-12-01 (dispatch `v1470-bug-stale-cleanup-confirm`, Luna)
 **Prior art:** exact-slug glob: none; `make find-similar-docs` not run (vector store unavailable from this session)
 **Found by:** Claude, while proving the pre-fix behaviour for `docs/bugs/2026-11-26-stale-sandbox-cleanup-inherits-ambient-confirm.md` (2026-12-01)
 

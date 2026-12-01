@@ -8,7 +8,7 @@
 **Introduced by:** v1.45.0 plan 2d (deploy-ref mover)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-11-25
+**Waiting on:** fix running — since 2026-12-01 (dispatch `v1470-bug-promote-mover`, Luna)
 **Prior art:** exact-slug glob: none; `make find-similar-docs` not run (vector store unavailable: cluster context missing); grep of docs/bugs for the key terms found no match
 **Detected by:** v1.45.0 red-team gate, 2026-11-22, on `7dfb7238` — see [docs/issues/2026-11-23-v1.45.0-red-team.md](../issues/2026-11-23-v1.45.0-red-team.md)
 **Severity:** denial of service on promotion and audit gaps; no unapproved move of `deploy/hub` found.

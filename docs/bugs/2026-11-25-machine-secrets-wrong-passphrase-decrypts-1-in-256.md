@@ -13,7 +13,7 @@
 **Introduced by:** pre-existing (`bin/k3dm-machine-secrets` import, unauthenticated `openssl enc -aes-256-cbc`)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-11-25
+**Waiting on:** fix running — since 2026-12-01 (dispatch `v1470-bug-machine-secrets-v2`, Luna)
 **Prior art:** none above threshold (grep of docs/bugs for "wrong passphrase", "could not decrypt", "padding": no match on this symptom; vector store unreachable)
 
 ## Symptom
