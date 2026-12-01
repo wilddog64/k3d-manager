@@ -6,7 +6,9 @@
 **Introduced by:** f2a5f7a3 (v1.46.0 release; `candidate_sets` array added)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-01
+**Triage:** carry → v1.47.0 — operator 2026-12-01 ("let's do what you recommend": fold into the stale-sandbox ambient-CONFIRM dispatch, same file)
+**Branch:** `k3d-manager-v1.47.0`
+**Waiting on:** dispatch — since 2026-12-01 (rides `docs/bugs/2026-11-26-stale-sandbox-cleanup-inherits-ambient-confirm.md`)
 **Prior art:** exact-slug glob: none; `make find-similar-docs` not run (vector store unavailable from this session)
 **Found by:** Claude, while proving the pre-fix behaviour for `docs/bugs/2026-11-26-stale-sandbox-cleanup-inherits-ambient-confirm.md` (2026-12-01)
 

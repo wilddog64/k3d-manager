@@ -48,3 +48,14 @@ deploy/hub 5d6807880d98916de5810a681c8f2642e3790efb`. The promote tag is still m
 Skip the fast gate in pre-push for `refs/heads/deploy/hub` and `refs/tags/hub-promote/*` (the commit was already gated
 when it reached the release branch, and hub-promote requires green CI on it), or push the branch and tag in one
 `git push` so the hook runs once; make a failed tag push retryable without re-moving the ref.
+
+## Recurrence — 2026-12-01
+
+Operator, m5, ~03:53-04:04 PST: `make hub-deploy REF=eddb9488bfccdda6f44163b9d7e3ed858798465c` (tw-stock-demo v0.0.4 pin).
+`deploy/hub` moved `6e49dd315..eddb9488b`; the pre-push hook then ran the gate on the tag push for 622 s
+(`SLOWEST scripts/tests/bin/makefile_test_all.bats 250s`, `TOTAL 622s`), ended `error: failed to push some refs`, and
+`[hub-promote] ERROR: deploy/hub moved, but tag push failed (hub-promote/20261201T115326Z)`; `hub-deploy: stopped at
+promote` (wall time 10m58s). Read-only check right after (Claude via the operator's hub pane, 04:04 PST): origin
+`deploy/hub` = `eddb9488`, tag `hub-promote/20261201T115326Z` absent on origin; `hub-tw-stock-demo` OutOfSync/Healthy on
+the old revisions (`880c079…`, `eddb9488…`) with the old `tw-stock-demo-dashboard` ConfigMap still present, i.e. the
+steps after promote (ApplicationSet apply) did not run. Workaround again: second `make hub-deploy` run.
