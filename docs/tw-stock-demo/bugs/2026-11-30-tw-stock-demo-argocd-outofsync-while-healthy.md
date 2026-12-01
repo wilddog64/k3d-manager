@@ -1,11 +1,13 @@
 # tw-stock-demo: hub app stays OutOfSync while Healthy (StatefulSet and both ExternalSecrets)
 
-**Status:** OPEN — captured, not triaged
+**Status:** OPEN — triaged 2026-12-01
 **Priority:** P3 (proposed; Argon classifies)
 **Introduced by:** M2b (`d97fc544`, ApplicationSet without ignoreDifferences)
 **Should have been caught by:** live check
 **Introducing change reviewed:** yes (Fable)
-**Waiting on:** operator decision — since 2026-11-30
+**Waiting on:** investigation — since 2026-12-01
+**Triage:** carry → k3d-manager v1.47.0 carried-bug cleanup (scripts/etc/argocd/applicationsets/tw-stock-demo.yaml); first a read-only argocd app diff capture — operator, 2026-12-01 ("As proposed")
+**Branch:** k3d-manager `k3d-manager-v1.47.0`
 **Prior art:** not run (Pass 1 exact slug: no match)
 
 ## What happened

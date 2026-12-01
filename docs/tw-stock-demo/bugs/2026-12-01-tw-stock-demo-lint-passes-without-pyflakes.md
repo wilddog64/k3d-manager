@@ -1,11 +1,13 @@
 # tw-stock-demo `make lint` passes without pyflakes and hides two unused imports
 
-**Status:** OPEN — captured, not triaged
+**Status:** OPEN — triaged 2026-12-01
 **Priority:** P3 (proposed; Argon classifies)
 **Introduced by:** tw-stock-demo `1b0082b` (unused `import pytest`); `stockdemo/export.py:1` pre-existing
 **Should have been caught by:** offline test
 **Introducing change reviewed:** yes (Fable)
-**Waiting on:** operator decision — since 2026-12-01
+**Waiting on:** dispatch — since 2026-12-01
+**Triage:** patch → tw-stock-demo v0.0.6, dispatch B (test gates) — operator, 2026-12-01 ("As proposed")
+**Branch:** tw-stock-demo `v0.0.6`
 **Prior art:** none above threshold (ls of docs/tw-stock-demo/bugs/) — none
 
 ## What happened

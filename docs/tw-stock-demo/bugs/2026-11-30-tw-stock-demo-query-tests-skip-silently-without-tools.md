@@ -1,11 +1,13 @@
 # tw-stock-demo: dashboard query tests skip silently when promtool or Postgres tools are missing
 
-**Status:** OPEN — captured, not triaged
+**Status:** OPEN — triaged 2026-12-01
 **Priority:** P3 (proposed; Argon classifies) — test-only; a green `make test` can mean no dashboard SQL or PromQL ran
 **Introduced by:** tw-stock-demo v0.0.4b (`tests/test_promql.py`, `tests/test_sql.py` dashboard test)
 **Should have been caught by:** spec (4b asked for a skip without promtool and gave no `REQUIRE_` switch)
 **Introducing change reviewed:** yes (Fable)
-**Waiting on:** operator decision — since 2026-11-30
+**Waiting on:** dispatch — since 2026-12-01
+**Triage:** patch → tw-stock-demo v0.0.6, dispatch B (test gates) — operator, 2026-12-01 ("As proposed")
+**Branch:** tw-stock-demo `v0.0.6`
 **Prior art:** `docs/bugs/2026-11-09-promtool-tests-need-pinned-install-on-every-host.md` (exact-slug pass; semantic pass not run, keychain locked) — read, different repo (k3d-manager), same family
 
 ## What happens

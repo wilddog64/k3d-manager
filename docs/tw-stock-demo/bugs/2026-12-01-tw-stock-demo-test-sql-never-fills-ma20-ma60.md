@@ -1,11 +1,13 @@
 # tw-stock-demo `make test-sql` never makes MA20 or MA60 non-null, so a wrong window passes
 
-**Status:** OPEN — captured, not triaged
+**Status:** OPEN — triaged 2026-12-01
 **Priority:** P3 (proposed; Argon classifies)
 **Introduced by:** tw-stock-demo `5103ff4`
 **Should have been caught by:** review
 **Introducing change reviewed:** yes (Fable)
-**Waiting on:** operator decision — since 2026-12-01
+**Waiting on:** dispatch — since 2026-12-01
+**Triage:** patch → tw-stock-demo v0.0.6, dispatch B (test gates) — operator, 2026-12-01 ("As proposed")
+**Branch:** tw-stock-demo `v0.0.6`
 **Prior art:** none above threshold (ls of docs/tw-stock-demo/bugs/) — none
 
 ## What happened
