@@ -178,7 +178,7 @@ BATS
 
 @test "fast gate: pre-push rejects lint failure and preserves main guard" {
   mkdir -p "$fixture/.githooks"
-  cp "$root/.githooks/pre-push" "$fixture/.githooks/pre-push"
+  cp "${TEST_PRE_PUSH:-$root/.githooks/pre-push}" "$fixture/.githooks/pre-push"
   cp "$root/scripts/tests/lib/bats_negation_lint.bats" "$fixture/scripts/tests/lib/"
   printf '%s\n' scripts/tests/lib/bats_negation_lint.bats > "$fixture/scripts/etc/fast-gate/static.list"
   git -C "$fixture" add .
@@ -203,7 +203,7 @@ BATS
 _setup_pre_push_cloud_requests_fixture() {
   [ "$fixture" != "$root" ]
   mkdir -p "$fixture/.githooks"
-  cp "$root/.githooks/pre-push" "$fixture/.githooks/pre-push"
+  cp "${TEST_PRE_PUSH:-$root/.githooks/pre-push}" "$fixture/.githooks/pre-push"
   git -C "$fixture" checkout -qb topic
   printf '#!/usr/bin/env bats\n@test "unrelated" { false; }\n' > "$fixture/scripts/tests/lib/unrelated.bats"
   git -C "$fixture" add .githooks/pre-push scripts/tests/lib/unrelated.bats
@@ -215,6 +215,67 @@ _setup_pre_push_cloud_requests_fixture() {
   git -C "$fixture" config core.hooksPath .githooks
   printf '#!/usr/bin/env bats\n# thing.txt\n@test "one" { false; }\n' > "$fixture/scripts/tests/lib/one.bats"
   git -C "$fixture" commit -qam broken-one
+}
+
+@test "pre-push recognizes known deploy/hub and promote tags but gates mixed and unknown refs" {
+  _setup_pre_push_cloud_requests_fixture
+  [ "$(git -C "$fixture" remote get-url origin)" = "$BATS_TEST_TMPDIR/remote.git" ]
+  local sha tagsha
+  sha=$(git -C "$fixture" rev-parse HEAD)
+  git -C "$fixture" -c core.hooksPath=/dev/null push -q origin HEAD:refs/heads/rel
+  [[ "$(git -C "$fixture" for-each-ref --count=1 --contains HEAD refs/remotes/origin/)" == *refs/remotes/origin/rel* ]]
+
+  run git -C "$fixture" push origin "$sha:refs/heads/deploy/hub"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *'pre-push: fast gate skipped for deploy/hub and hub-promote tags (promote refs)'* ]]
+  [[ "$output" != *'TOTAL'* && "$output" != *'FAIL scripts/tests/'* ]]
+  [ "$(git -C "$BATS_TEST_TMPDIR/remote.git" rev-parse refs/heads/deploy/hub)" = "$sha" ]
+
+  printf 'next\n' >> "$fixture/thing.txt"
+  git -C "$fixture" commit -qam next
+  tagsha=$(git -C "$fixture" rev-parse HEAD)
+  git -C "$fixture" tag -a hub-promote/20261201T000000Z -m promote "$tagsha"
+  run git -C "$fixture" push origin "$tagsha:refs/heads/deploy/hub" refs/tags/hub-promote/20261201T000000Z
+  [ "$status" -eq 0 ]
+  [[ "$output" == *'fast gate skipped for deploy/hub and hub-promote tags (promote refs)'* ]]
+
+  printf 'combined\n' >> "$fixture/thing.txt"
+  git -C "$fixture" commit -qam combined
+  tagsha=$(git -C "$fixture" rev-parse HEAD)
+  git -C "$fixture" tag -a hub-promote/20261201T000002Z -m promote "$tagsha"
+  local request_sha
+  request_sha=$(_make_cloud_request_commit "" req-with-promote)
+  run git -C "$fixture" push origin "$tagsha:refs/heads/deploy/hub" refs/tags/hub-promote/20261201T000002Z "$request_sha:refs/heads/cloud-requests"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *'fast gate skipped for deploy/hub and hub-promote tags (promote refs)'* ]]
+
+  run git -C "$fixture" push origin HEAD:refs/heads/deploy/hub-x
+  [ "$status" -ne 0 ]
+  [[ "$output" == *'FAIL scripts/tests/lib/one.bats'* ]]
+
+  run git -C "$fixture" push origin "$sha:refs/heads/deploy/hub" HEAD:refs/heads/main
+  [ "$status" -ne 0 ]
+  [[ "$output" == *'refusing to push'* ]]
+  run git -C "$BATS_TEST_TMPDIR/remote.git" rev-parse --verify refs/heads/main
+  [ "$status" -ne 0 ]
+
+  run git -C "$fixture" push origin HEAD:refs/heads/deploy/hub HEAD:refs/heads/topic
+  [ "$status" -ne 0 ]
+  [[ "$output" == *'FAIL scripts/tests/lib/one.bats'* ]]
+  [[ "$output" != *'fast gate skipped for deploy/hub and hub-promote tags (promote refs)'* ]]
+
+  run git -C "$fixture" push origin :refs/heads/deploy/hub
+  [ "$status" -ne 0 ]
+  [[ "$output" == *'FAIL scripts/tests/lib/one.bats'* ]]
+
+  git -C "$fixture" commit --allow-empty -qm 'a b refs/heads/deploy/hub c'
+  run git -C "$fixture" push origin 'HEAD^{/a b refs/heads/deploy/hub c}:refs/heads/topic'
+  [ "$status" -ne 0 ]
+  [[ "$output" == *'FAIL scripts/tests/lib/one.bats'* ]]
+  [[ "$output" != *'fast gate skipped for deploy/hub and hub-promote tags (promote refs)'* ]]
+  run git -C "$fixture" push origin 'HEAD^{/a b refs/heads/deploy/hub c}:refs/heads/main'
+  [ "$status" -ne 0 ]
+  [[ "$output" == *'refusing to push'* ]]
 }
 
 _make_cloud_request_commit() {
@@ -236,6 +297,235 @@ _make_cloud_request_commit() {
   else
     git -C "$fixture" commit-tree "$tree" -m "cloud request $name"
   fi
+}
+
+_setup_known_pre_push_fixture() {
+  _setup_pre_push_cloud_requests_fixture
+  [ "$(git -C "$fixture" remote get-url origin)" = "$BATS_TEST_TMPDIR/remote.git" ]
+  git -C "$fixture" -c core.hooksPath=/dev/null push -q origin HEAD:refs/heads/rel
+  [[ "$(git -C "$fixture" for-each-ref --count=1 --contains HEAD refs/remotes/origin/)" == *refs/remotes/origin/rel* ]]
+}
+
+_assert_gate_failed() {
+  [[ "$output" == *'FAIL scripts/tests/lib/one.bats'* ]]
+  [[ "$output" != *'fast gate skipped for deploy/hub and hub-promote tags (promote refs)'* ]]
+}
+
+@test "P5: hub-promote tag mixed with refs/tags/v1 runs the gate" {
+  _setup_known_pre_push_fixture
+  local sha
+  sha=$(git -C "$fixture" rev-parse HEAD)
+  git -C "$fixture" tag -a hub-promote/20261202T000001Z -m promote "$sha"
+  git -C "$fixture" tag -a v1 -m version-one "$sha"
+  run git -C "$fixture" push origin refs/tags/hub-promote/20261202T000001Z refs/tags/v1
+  [ "$status" -ne 0 ]
+  _assert_gate_failed
+  [ -z "$(git -C "$BATS_TEST_TMPDIR/remote.git" ls-remote --tags origin 'refs/tags/hub-promote/*')" ]
+  [ -z "$(git -C "$BATS_TEST_TMPDIR/remote.git" ls-remote --tags origin refs/tags/v1)" ]
+}
+
+@test "P6: deploy/hubx is a near-miss and runs the gate" {
+  _setup_pre_push_cloud_requests_fixture
+  run git -C "$fixture" push origin HEAD:refs/heads/deploy/hubx
+  [ "$status" -ne 0 ]; _assert_gate_failed
+  [ -z "$(git -C "$BATS_TEST_TMPDIR/remote.git" rev-parse --verify refs/heads/deploy/hubx 2>/dev/null)" ]
+}
+
+@test "P6: heads/hub-promote/x is a near-miss and runs the gate" {
+  _setup_pre_push_cloud_requests_fixture
+  run git -C "$fixture" push origin HEAD:refs/heads/hub-promote/x
+  [ "$status" -ne 0 ]; _assert_gate_failed
+  [ -z "$(git -C "$BATS_TEST_TMPDIR/remote.git" rev-parse --verify refs/heads/hub-promote/x 2>/dev/null)" ]
+}
+
+@test "P6: tags/hub-promote-x/1 is a near-miss and runs the gate" {
+  _setup_pre_push_cloud_requests_fixture
+  git -C "$fixture" tag -a hub-promote-x/1 -m near-miss HEAD
+  run git -C "$fixture" push origin refs/tags/hub-promote-x/1
+  [ "$status" -ne 0 ]; _assert_gate_failed
+  [ -z "$(git -C "$BATS_TEST_TMPDIR/remote.git" ls-remote --tags origin refs/tags/hub-promote-x/1)" ]
+}
+
+@test "P6: local deploy/hub branch pushed to topic runs the gate" {
+  _setup_pre_push_cloud_requests_fixture
+  git -C "$fixture" branch deploy/hub HEAD
+  local topic_before
+  topic_before=$(git -C "$BATS_TEST_TMPDIR/remote.git" rev-parse refs/heads/topic)
+  run git -C "$fixture" push origin deploy/hub:refs/heads/topic
+  [ "$status" -ne 0 ]; _assert_gate_failed
+  [ "$(git -C "$BATS_TEST_TMPDIR/remote.git" rev-parse refs/heads/topic)" = "$topic_before" ]
+}
+
+@test "P6: local hub-promote tag pushed to topic runs the gate" {
+  _setup_pre_push_cloud_requests_fixture
+  git -C "$fixture" tag -a hub-promote/x -m promote HEAD
+  local topic_before
+  topic_before=$(git -C "$BATS_TEST_TMPDIR/remote.git" rev-parse refs/heads/topic)
+  run git -C "$fixture" push origin refs/tags/hub-promote/x:refs/heads/topic
+  [ "$status" -ne 0 ]; _assert_gate_failed
+  [ "$(git -C "$BATS_TEST_TMPDIR/remote.git" rev-parse refs/heads/topic)" = "$topic_before" ]
+}
+
+@test "P9: deleting a remote hub-promote tag skips the gate" {
+  _setup_known_pre_push_fixture
+  local sha tagref
+  sha=$(git -C "$fixture" rev-parse HEAD)
+  git -C "$fixture" -c core.hooksPath=/dev/null push -q origin "$sha:refs/heads/deploy/hub"
+  git -C "$fixture" tag -a hub-promote/delete-me -m promote "$sha"
+  git -C "$fixture" -c core.hooksPath=/dev/null push -q origin refs/tags/hub-promote/delete-me
+  tagref=$(git -C "$BATS_TEST_TMPDIR/remote.git" rev-parse refs/tags/hub-promote/delete-me)
+  run git -C "$fixture" push origin :refs/tags/hub-promote/delete-me
+  [ "$status" -eq 0 ]
+  [[ "$output" == *'pre-push: fast gate skipped for deploy/hub and hub-promote tags (promote refs)'* ]]
+  [ -z "$(git -C "$BATS_TEST_TMPDIR/remote.git" ls-remote --tags origin refs/tags/hub-promote/delete-me)" ]
+  [ -n "$tagref" ]
+}
+
+@test "P9: topic deletion mixed with a known deploy/hub move runs the gate" {
+  _setup_known_pre_push_fixture
+  local old topic_before sha
+  old=$(git -C "$fixture" rev-parse HEAD)
+  git -C "$fixture" -c core.hooksPath=/dev/null push -q origin "$old:refs/heads/deploy/hub"
+  git -C "$BATS_TEST_TMPDIR/remote.git" update-ref refs/heads/topic "$old"
+  git -C "$fixture" fetch -q origin
+  printf 'p9\n' >> "$fixture/thing.txt"
+  git -C "$fixture" commit -qam p9-known-move
+  sha=$(git -C "$fixture" rev-parse HEAD)
+  git -C "$fixture" -c core.hooksPath=/dev/null push -q origin "$sha:refs/heads/rel"
+  git -C "$fixture" fetch -q origin
+  topic_before=$(git -C "$BATS_TEST_TMPDIR/remote.git" rev-parse refs/heads/topic)
+  old=$(git -C "$BATS_TEST_TMPDIR/remote.git" rev-parse refs/heads/deploy/hub)
+  run git -C "$fixture" push origin :refs/heads/topic "$sha:refs/heads/deploy/hub"
+  [ "$status" -ne 0 ]; _assert_gate_failed
+  [ "$(git -C "$BATS_TEST_TMPDIR/remote.git" rev-parse refs/heads/topic)" = "$topic_before" ]
+  [ "$(git -C "$BATS_TEST_TMPDIR/remote.git" rev-parse refs/heads/deploy/hub)" = "$old" ]
+}
+
+@test "P10: local-only deploy/hub commits with other-remote refs fall back to the gate" {
+  _setup_pre_push_cloud_requests_fixture
+  local sha target existing
+  sha=$(git -C "$fixture" rev-parse HEAD)
+  git -C "$fixture" update-ref refs/remotes/fork/x "$sha"
+  git -C "$fixture" update-ref refs/remotes/origin-x/x "$sha"
+  [ "$(git -C "$fixture" rev-parse refs/remotes/fork/x)" = "$sha" ]
+  [ "$(git -C "$fixture" rev-parse refs/remotes/origin-x/x)" = "$sha" ]
+  [ -z "$(git -C "$fixture" for-each-ref --count=1 --contains "$sha" refs/remotes/origin/)" ]
+  [ -z "$(git -C "$fixture" for-each-ref --points-at "$sha" 'refs/tags/hub-promote/*')" ]
+
+  target=$(git -C "$BATS_TEST_TMPDIR/remote.git" rev-parse refs/heads/topic)
+  run git -C "$fixture" push origin HEAD:refs/heads/deploy/hub
+  [ "$status" -ne 0 ]; _assert_gate_failed
+  [ "$(git -C "$BATS_TEST_TMPDIR/remote.git" rev-parse refs/heads/topic)" = "$target" ]
+  [ -z "$(git -C "$BATS_TEST_TMPDIR/remote.git" rev-parse --verify refs/heads/deploy/hub 2>/dev/null)" ]
+
+  git -C "$fixture" -c core.hooksPath=/dev/null push -q origin "$target:refs/heads/deploy/hub"
+  existing=$(git -C "$BATS_TEST_TMPDIR/remote.git" rev-parse refs/heads/deploy/hub)
+  run git -C "$fixture" push origin HEAD:refs/heads/deploy/hub
+  [ "$status" -ne 0 ]; _assert_gate_failed
+  [ "$(git -C "$BATS_TEST_TMPDIR/remote.git" rev-parse refs/heads/deploy/hub)" = "$existing" ]
+}
+
+@test "P11: only a local hub-promote tag target is known when no origin branch contains it" {
+  _setup_pre_push_cloud_requests_fixture
+  local control_tree control_sha control_before skip_sha
+  control_tree=$(git -C "$fixture" mktree </dev/null)
+  control_sha=$(printf '%s\n' control | git -C "$fixture" commit-tree "$control_tree")
+  git -C "$fixture" tag v1 "$control_sha"
+  [ -z "$(git -C "$fixture" merge-base "$control_sha" HEAD 2>/dev/null)" ]
+  control_before=$(git -C "$BATS_TEST_TMPDIR/remote.git" rev-parse refs/heads/topic)
+  run git -C "$fixture" push origin "$control_sha:refs/heads/deploy/hub"
+  [ "$status" -ne 0 ]; _assert_gate_failed
+  [ "$(git -C "$BATS_TEST_TMPDIR/remote.git" rev-parse refs/heads/topic)" = "$control_before" ]
+  [ -z "$(git -C "$BATS_TEST_TMPDIR/remote.git" rev-parse --verify refs/heads/deploy/hub 2>/dev/null)" ]
+
+  skip_sha=$(git -C "$fixture" rev-parse HEAD)
+  git -C "$fixture" tag -a hub-promote/20261201T000000Z -m promote "$skip_sha"
+  run git -C "$fixture" push origin HEAD:refs/heads/deploy/hub
+  [ "$status" -eq 0 ]
+  [[ "$output" == *'pre-push: fast gate skipped for deploy/hub and hub-promote tags (promote refs)'* ]]
+  [ "$(git -C "$BATS_TEST_TMPDIR/remote.git" rev-parse refs/heads/deploy/hub)" = "$skip_sha" ]
+}
+
+@test "P12a: a commit on an unfetched origin branch is unknown until fetch" {
+  _setup_pre_push_cloud_requests_fixture
+  local sha remote_before
+  sha=$(git -C "$fixture" rev-parse HEAD)
+  git --git-dir="$BATS_TEST_TMPDIR/remote.git" fetch "$fixture" HEAD:refs/heads/other
+  [ -z "$(git -C "$fixture" rev-parse --verify refs/remotes/origin/other 2>/dev/null)" ]
+  remote_before=$(git -C "$BATS_TEST_TMPDIR/remote.git" rev-parse refs/heads/other)
+  run git -C "$fixture" push origin HEAD:refs/heads/deploy/hub
+  [ "$status" -ne 0 ]; _assert_gate_failed
+  [ -z "$(git -C "$fixture" rev-parse --verify refs/remotes/origin/other 2>/dev/null)" ]
+  [ -z "$(git -C "$BATS_TEST_TMPDIR/remote.git" rev-parse --verify refs/heads/deploy/hub 2>/dev/null)" ]
+  [ "$(git -C "$BATS_TEST_TMPDIR/remote.git" rev-parse refs/heads/other)" = "$remote_before" ]
+
+  git -C "$fixture" fetch -q origin
+  [[ "$(git -C "$fixture" for-each-ref --count=1 --contains "$sha" refs/remotes/origin/)" == *refs/remotes/origin/other* ]]
+  remote_before=$(git -C "$BATS_TEST_TMPDIR/remote.git" rev-parse --verify refs/heads/deploy/hub 2>/dev/null || true)
+  run git -C "$fixture" push origin HEAD:refs/heads/deploy/hub
+  [ "$status" -eq 0 ]
+  [[ "$output" == *'pre-push: fast gate skipped for deploy/hub and hub-promote tags (promote refs)'* ]]
+  [ -z "$remote_before" ]
+  [ "$(git -C "$BATS_TEST_TMPDIR/remote.git" rev-parse refs/heads/deploy/hub)" = "$sha" ]
+}
+
+@test "P12b: prune makes deleted tracking refs unknown, while stale refs remain permissive" {
+  _setup_pre_push_cloud_requests_fixture
+  local pruned_sha pruned_before stale_sha stale_before
+  printf 'pruned\n' >> "$fixture/thing.txt"
+  git -C "$fixture" commit -qam pruned-origin
+  pruned_sha=$(git -C "$fixture" rev-parse HEAD)
+  git -C "$fixture" -c core.hooksPath=/dev/null push -q origin "$pruned_sha:refs/heads/gone"
+  git -C "$fixture" fetch -q origin
+  [[ "$(git -C "$fixture" for-each-ref --count=1 --contains "$pruned_sha" refs/remotes/origin/)" == *refs/remotes/origin/gone* ]]
+  git --git-dir="$BATS_TEST_TMPDIR/remote.git" update-ref -d refs/heads/gone
+  git -C "$fixture" fetch --prune -q origin
+  [ -z "$(git -C "$fixture" rev-parse --verify refs/remotes/origin/gone 2>/dev/null)" ]
+  pruned_before=$(git -C "$BATS_TEST_TMPDIR/remote.git" rev-parse --verify refs/heads/deploy/hub 2>/dev/null || true)
+  run git -C "$fixture" push origin "$pruned_sha:refs/heads/deploy/hub"
+  [ "$status" -ne 0 ]; _assert_gate_failed
+  [ -z "$pruned_before" ]
+  [ -z "$(git -C "$BATS_TEST_TMPDIR/remote.git" rev-parse --verify refs/heads/deploy/hub 2>/dev/null)" ]
+
+  printf 'stale\n' >> "$fixture/thing.txt"
+  git -C "$fixture" commit -qam stale-origin
+  stale_sha=$(git -C "$fixture" rev-parse HEAD)
+  git -C "$fixture" -c core.hooksPath=/dev/null push -q origin "$stale_sha:refs/heads/gone2"
+  git -C "$fixture" fetch -q origin
+  git --git-dir="$BATS_TEST_TMPDIR/remote.git" update-ref -d refs/heads/gone2
+  [ -n "$(git -C "$fixture" rev-parse --verify refs/remotes/origin/gone2)" ]
+  stale_before=$(git -C "$BATS_TEST_TMPDIR/remote.git" rev-parse --verify refs/heads/deploy/hub 2>/dev/null || true)
+  run git -C "$fixture" push origin "$stale_sha:refs/heads/deploy/hub"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *'pre-push: fast gate skipped for deploy/hub and hub-promote tags (promote refs)'* ]]
+  [ -z "$stale_before" ]
+  [ "$(git -C "$BATS_TEST_TMPDIR/remote.git" rev-parse refs/heads/deploy/hub)" = "$stale_sha" ]
+}
+
+@test "P13: malformed and absent local object names fall through without exiting 129" {
+  _setup_pre_push_cloud_requests_fixture
+  local fixture_real hook absent_sha
+  fixture_real=$(cd "$fixture" && pwd -P)
+  [ "$fixture_real" != "$root" ]
+  hook="$fixture_real/.githooks/pre-push"
+  absent_sha=1111111111111111111111111111111111111111
+  cat > "$fixture_real/scripts/ci/fast_gate.sh" <<'GATE'
+#!/usr/bin/env bash
+printf 'FAST_GATE_RAN\n' >> "$FAST_GATE_LOG"
+exit 0
+GATE
+  chmod +x "$fixture_real/scripts/ci/fast_gate.sh"
+  export FAST_GATE_LOG="$BATS_TEST_TMPDIR/fast-gate-ran.log"
+  : > "$FAST_GATE_LOG"
+  [ "$(cd "$fixture_real" && pwd -P)" = "$fixture_real" ]
+  run bash -c 'cd "$1" && printf "%s\n" "refs/heads/x zzzz refs/heads/deploy/hub 0000000000000000000000000000000000000000" | "$2" origin "$3"' _ "$fixture_real" "$hook" "$BATS_TEST_TMPDIR/remote.git"
+  [ "$status" -ne 129 ]
+  [[ "$output" != *'fast gate skipped for deploy/hub and hub-promote tags (promote refs)'* ]]
+  [ "$(wc -l < "$FAST_GATE_LOG" | tr -d ' ')" -eq 1 ]
+  run bash -c 'cd "$1" && printf "%s\n" "refs/heads/x $2 refs/heads/deploy/hub 0000000000000000000000000000000000000000" | "$3" origin "$4"' _ "$fixture_real" "$absent_sha" "$hook" "$BATS_TEST_TMPDIR/remote.git"
+  [ "$status" -ne 129 ]
+  [[ "$output" != *'fast gate skipped for deploy/hub and hub-promote tags (promote refs)'* ]]
+  [ "$(wc -l < "$FAST_GATE_LOG" | tr -d ' ')" -eq 2 ]
 }
 
 @test "fast gate: pre-push skips fast gate for cloud-requests with unrelated remote tip" {
@@ -446,7 +736,7 @@ BATS
 
 @test "fast gate: linked worktree push isolates fixture git and guard detects repository changes" {
   mkdir -p "$fixture/.githooks"
-  cp "$root/.githooks/pre-push" "$fixture/.githooks/pre-push"
+  cp "${TEST_PRE_PUSH:-$root/.githooks/pre-push}" "$fixture/.githooks/pre-push"
   git init --bare -q "$BATS_TEST_TMPDIR/remote.git"
   git -C "$fixture" remote add origin "$BATS_TEST_TMPDIR/remote.git"
   git -C "$fixture" config core.bare false

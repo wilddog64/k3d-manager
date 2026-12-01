@@ -6,8 +6,13 @@ remote="$1"
 bases=()
 saw_cloud_requests=0
 saw_other_ref=0
-while IFS=' ' read -r local_ref _ remote_ref remote_sha; do
-  [[ -n "${remote_ref:-}" ]] || continue
+saw_promote=0
+while IFS= read -r line || [[ -n "$line" ]]; do
+  [[ -n "$line" ]] || continue
+  remote_sha=${line##* }; rest=${line% *}
+  remote_ref=${rest##* }; rest=${rest% *}
+  local_ref=${rest% *}
+  local_sha=${rest##* }
   if [[ "$remote_ref" == "refs/heads/main" ]] && \
      [[ "$local_ref" != "refs/heads/main" ]]; then
     if [[ "${ALLOW_MAIN_PUSH:-0}" == "1" ]]; then
@@ -23,13 +28,29 @@ while IFS=' ' read -r local_ref _ remote_ref remote_sha; do
     saw_cloud_requests=1
     continue
   fi
+  if [[ "$remote_ref" == refs/tags/hub-promote/?* ]]; then
+    saw_promote=1
+    continue
+  fi
+  if [[ "$remote_ref" == refs/heads/deploy/hub && "$local_sha" =~ ^[0-9a-f]{40,64}$ && ! "$local_sha" =~ ^0+$ ]]; then
+    known="$(git for-each-ref --count=1 --contains "$local_sha" --format='%(refname)' refs/remotes/origin/ 2>/dev/null || true)"
+    if [[ -z "$known" ]]; then
+      known="$(git for-each-ref --count=1 --points-at "$local_sha" --format='%(refname)' 'refs/tags/hub-promote/*' 2>/dev/null || true)"
+    fi
+    if [[ -n "$known" ]]; then
+      saw_promote=1
+      continue
+    fi
+  fi
   saw_other_ref=1
   if [[ "$local_ref" != "(delete)" && ! "$remote_sha" =~ ^0+$ ]]; then bases+=("$remote_sha"); fi
 done
 if [[ "${K3DM_SKIP_FAST_GATE:-0}" == 1 ]]; then
   echo "pre-push: fast gate skipped (K3DM_SKIP_FAST_GATE=1)"
-elif (( saw_cloud_requests && ! saw_other_ref )); then
+elif (( saw_cloud_requests && ! saw_other_ref && ! saw_promote )); then
   echo "pre-push: fast gate skipped for refs/heads/cloud-requests (data branch)"
+elif (( saw_promote && ! saw_other_ref )); then
+  echo "pre-push: fast gate skipped for deploy/hub and hub-promote tags (promote refs)"
 elif (( ${#bases[@]} )); then
   for base in "${bases[@]}"; do scripts/ci/fast_gate.sh "$base"; done
 else
