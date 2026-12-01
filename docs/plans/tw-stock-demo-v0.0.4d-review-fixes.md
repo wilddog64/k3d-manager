@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.4d — PR #5 review fixes: new dashboard path, Last price decimals, tighter tests, docs
 
-**Status:** DRAFT rev 2 — Fable blind review (2026-11-30, NEEDS FIXES: 1 blocker, 4 should-fix, 5 nits) folded; Claude re-checked each claim; intents pending
+**Status:** SPEC rev 2 — Fable blind review (2026-11-30, NEEDS FIXES: 1 blocker, 4 should-fix, 5 nits) folded; Claude re-checked each claim; intents approved; dispatching to Luna
 **Parent:** [`tw-stock-demo-v0.0.4-taiwan-dashboard.md`](tw-stock-demo-v0.0.4-taiwan-dashboard.md); children a, b, c have landed on `v0.0.4`. Everything you need is in this file.
 **Source:** [`docs/issues/2026-11-30-tw-stock-demo-pr5-fable-review.md`](../issues/2026-11-30-tw-stock-demo-pr5-fable-review.md) (blocker 1, should-fix 2–5, nits 6–7)
 **Approval:** operator 2026-11-30 — "go for A" (blocker fix option A: rename the dashboard ConfigMap)
@@ -8,6 +8,8 @@
 **Risk:** low (dashboard JSON, one manifest name, tests, docs)
 **Implementer:** Luna (codex, `gpt-6-luna`). **Verifier:** Claude, from `## Acceptance` only.
 **Filed:** 2026-11-30
+**Intent approved:** operator, 2026-11-30
+**Intent approval words:** "approved" (rev 2 intents E1–E4 as shown ~20:25 PST)
 
 ## Why
 
