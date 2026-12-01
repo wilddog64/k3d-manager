@@ -4,7 +4,7 @@
 **Fixes:** P3 [`docs/tw-stock-demo/bugs/2026-12-01-tw-stock-demo-backfill-retries-amplify-upstream-requests.md`](../tw-stock-demo/bugs/2026-12-01-tw-stock-demo-backfill-retries-amplify-upstream-requests.md)
 (triage: carry → tw-stock-demo v0.0.5, operator 2026-12-01 "agree"; after 0.0.5b lands, same file).
 Everything the worker needs is in this file.
-**Intent approved:** operator, 2026-12-01 ("Approve 0.0.5c.")
+**Intent approved:** operator, 2026-12-01
 **Approval:** operator 2026-12-01 — "Can you write Rey-storm spec and have fable review it then send me intents"
 **Project / version:** OOB `tw-stock-demo`, `v0.0.5`
 **Repo / branch:** `wilddog64/tw-stock-demo`, own task branch from `v0.0.5` at `5103ff4` (0.0.5b `1b0082b` and the
