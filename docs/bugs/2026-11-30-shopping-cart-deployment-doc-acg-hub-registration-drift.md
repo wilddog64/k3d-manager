@@ -6,6 +6,7 @@
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
 **Waiting on:** operator decision — since 2026-11-30
+**Classified:** P3 by Fable (standing in for Argon, quota out), 2026-11-30 — documentation-only drift, nothing broken at runtime; claim confirmed at shopping-cart-deployment.md:250,:255-256 vs e2e.sh:191-220
 **Prior art:** not run (Pass 1 exact slug: no match; Pass 2 `make find-similar-docs` unavailable, embeddings credential not readable from this session)
 
 ## What happened
