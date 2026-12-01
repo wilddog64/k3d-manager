@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.2 M2a — make the app hub-ready (read-only Grafana role, dashboard ConfigMap, sync order)
 
-**Status:** READY — rev 2 (Fable blind review findings applied 2026-11-30); intents approved 2026-11-30
+**Status:** READY — rev 3 (Fable review and re-review findings applied 2026-11-30); intents approved 2026-11-30
 **Tracked:** tw-stock-demo (OOB repo), not a k3d-manager release.
 **Parent:** M2 (hub deploy); sibling [`tw-stock-demo-v0.0.2-m2b-hub-wiring.md`](tw-stock-demo-v0.0.2-m2b-hub-wiring.md) (k3d-manager side)
 **Approval:** operator 2026-11-30 — "let's first focus on stock demo"; repo made public for ArgoCD ("Make it public (Recommended)")
@@ -48,6 +48,8 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO grafana_ro;
   (the loader `stockdemo` is the image's `POSTGRES_USER`, a superuser, so it may set it).
 - The database name comes from `current_database()`, so the same file works in the test database and in `stockdemo`.
 - The `ALTER DEFAULT PRIVILEGES` grant covers tables created later by `stockdemo`, the role that runs `schema.sql`.
+- `default_transaction_read_only` is defence in depth only (`grafana_ro` may `SET` it off); the privilege grants are
+  the boundary, and the tests check the grants with the default switched off.
 
 In both load containers (`deploy/jobs.yaml`, CronJob and backfill Job) the command becomes, in this order
 (**schema → roles → load**, so a failed TWSE load still leaves Grafana a login):
@@ -92,16 +94,21 @@ namespace `stock-demo`.)
   each sync (the load is an idempotent upsert), and a failed run is cleared by the next sync instead of leaving a
   Degraded Job behind. `kubectl apply -k .` outside ArgoCD ignores these annotations.
 
+- `deploy/postgres.yaml`: add a readinessProbe on the Postgres container,
+  `exec: {command: [pg_isready, -U, stockdemo, -d, stockdemo]}`, `periodSeconds: 5`, so wave 0 is healthy only once
+  Postgres accepts connections (otherwise the first hook pod can race initdb).
+
 ### 4. `Makefile` target `test-sql`
 
 ```make
 test-sql:
 	docker run --rm -v "$(CURDIR)":/src:ro postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73 \
-	  sh -c 'apk add --no-cache python3 py3-pytest >/dev/null && cp -r /src /work && chown -R postgres /work && cd /work && su postgres -c "python3 -m pytest -q -rs tests/test_sql.py"'
+	  sh -c 'apk add --no-cache python3 py3-pytest py3-yaml >/dev/null && cp -r /src /work && chown -R postgres /work && cd /work && su postgres -c "REQUIRE_PSQL=1 python3 -m pytest -q -rs tests/test_sql.py"'
 ```
 
 Same pinned digest as `deploy/`. `initdb` refuses to run as root, hence `su postgres`; the tree is copied so the
-container never writes to the checkout. Add `test-sql` to `.PHONY`. The worker sandbox has no container runtime:
+container never writes to the checkout. `REQUIRE_PSQL=1` makes the SQL tests **fail** instead of skip when psql,
+initdb or PyYAML is missing, so "must pass, not skip" is enforced. Add `test-sql` to `.PHONY`. The worker sandbox has no container runtime:
 the worker adds the target, **Claude runs it** outside the sandbox.
 
 ### 5. Docs
@@ -117,10 +124,10 @@ backfill Sync hook. `docs/data-model.md`: role `grafana_ro` (SELECT only, read-o
 | ID | Test |
 |---|---|
 | M2a-T1 | `test_assets`: rendered ConfigMap `tw-stock-demo-dashboard` exists in `stock-demo`, label `grafana_dashboard: "1"`, no name hash, its `tw-stock-demo.json` equals the bytes of `dashboards/tw-stock-demo.json` |
-| M2a-T2 | `test_assets`: both load containers have env `GRAFANA_RO_PASSWORD` from `stock-demo-pg`/`grafana_password` with `optional: true`; in each command the string `GRAFANA_RO_PASSWORD` occurs **exactly once**, inside `[ -n "$GRAFANA_RO_PASSWORD" ]`; no command contains `PASSWORD=`, `-v ro_password` or `-c`; the three `-f` files appear in the order `schema.sql`, `roles.sql`, `load.sql` |
-| M2a-T3 | `test_assets`: sync waves as listed; the backfill Job carries `hook: Sync` and `hook-delete-policy: BeforeHookCreation`, the CronJob carries neither; the app ConfigMap includes `roles.sql` equal to `sql/roles.sql` |
-| M2a-T4 | `test_sql.py` (when psql exists; `make test-sql` provides it): after schema + roles + load with `GRAFANA_RO_PASSWORD` set, and connecting **as `-U grafana_ro`**: SELECT from all four tables succeeds; INSERT into `daily_bar`, `CREATE TABLE` in `public` and `CREATE TEMP TABLE` each fail; a table the owner creates **after** `roles.sql` is SELECT-able but not INSERT-able; `pg_authid.rolpassword` for `grafana_ro` starts with `SCRAM-SHA-256$`; `rolconnlimit` = 5 and `rolconfig` holds `statement_timeout=30s` and `default_transaction_read_only=on`; running roles twice succeeds. Positive control: the owner can INSERT |
-| M2a-T5 | `test_sql.py`: the full load-container command from `deploy/jobs.yaml` (extracted from the rendered manifest, host/port rewritten to the test socket) with `GRAFANA_RO_PASSWORD` **unset** exits 0, loads the rows, and no role `grafana_ro` exists. Positive control: the same command with the variable set creates the role |
+| M2a-T2 | `test_assets`: both load containers have env `GRAFANA_RO_PASSWORD` from `stock-demo-pg`/`grafana_password` with `optional: true`; in each command the string `GRAFANA_RO_PASSWORD` occurs **exactly once**, inside `[ -n "$GRAFANA_RO_PASSWORD" ]`; the script string (the argument after `sh -c`) contains no `PASSWORD=`, no `-v ro_password` and no psql `-c`; the three `-f` files appear in the order `schema.sql`, `roles.sql`, `load.sql` |
+| M2a-T3 | `test_assets`: sync waves as listed; the backfill Job carries `hook: Sync` and `hook-delete-policy: BeforeHookCreation`, the CronJob carries neither; the Postgres container has a `pg_isready` readinessProbe; the app ConfigMap includes `roles.sql` equal to `sql/roles.sql` |
+| M2a-T4 | `test_sql.py` (when psql exists; `make test-sql` provides it): after schema + roles + load with `GRAFANA_RO_PASSWORD` set, and connecting **as `-U grafana_ro`**: SELECT from all four tables succeeds; with `PGOPTIONS='-c default_transaction_read_only=off'` (so the read-only default cannot mask a grant), INSERT into `daily_bar`, `CREATE TABLE` in `public` and `CREATE TEMP TABLE` each fail with an error containing `permission denied`; separately, a default `grafana_ro` session reports `SHOW transaction_read_only` = `on`; a table the owner creates **after** `roles.sql` is SELECT-able but not INSERT-able; `pg_authid.rolpassword` for `grafana_ro` starts with `SCRAM-SHA-256$`; `rolconnlimit` = 5 and `rolconfig` holds `statement_timeout=30s` and `default_transaction_read_only=on`; running roles twice succeeds. Positive control: the owner can INSERT |
+| M2a-T5 | `test_sql.py`, on its **own** `initdb` cluster (roles are cluster-wide): the fixture creates superuser `stockdemo` and database `stockdemo`; the CronJob's load-container command is read from `deploy/jobs.yaml` with PyYAML (no kustomize in the container), with only `-h stock-demo-pg` → the test socket plus `-p <port>`, `/app/` → the repo `sql/` directory and `/work` → the CSV temp dir rewritten. With `GRAFANA_RO_PASSWORD` **unset** it exits 0, loads the rows, and no role `grafana_ro` exists. Positive control: the same command with the variable set creates the role |
 | M2a-T6 | existing T1–T15 and F1–F6 still pass |
 
 ## What NOT to Do
@@ -129,7 +136,7 @@ backfill Sync hook. `docs/data-model.md`: role `grafana_ro` (SELECT only, read-o
 - Do not change table, metric or CSV names, or the Secret name `stock-demo-pg` / key `password`.
 - No ClusterRole; do not touch the parsers, exporter or poller logic.
 - Do not edit `tests/fixtures/`.
-- Do not weaken T4 to skip silently under `make test-sql`: there it must pass.
+- Do not weaken T4/T5 to skip under `make test-sql`: with `REQUIRE_PSQL=1` a missing tool is a failure.
 
 ## Files
 
@@ -185,7 +192,7 @@ evidence:
   - id: M2a-E2
     proves: [M2a-N1, M2a-N2, M2a-N3]
     kind: offline
-    command: Claude mutants (a) GRANT INSERT to grafana_ro, (b) pass the password with -v on the command line, (c) drop optional true, (d) remove the [ -n "$GRAFANA_RO_PASSWORD" ] guard, (e) drop the REVOKE TEMPORARY line
+    command: Claude mutants (a) GRANT INSERT to grafana_ro, (b) pass the password with -v on the command line, (c) drop optional true, (d) remove the [ -n "$GRAFANA_RO_PASSWORD" ] guard, (e) drop the REVOKE TEMPORARY line, (f) put load.sql before roles.sql
     intent: >-
       I break each rule on purpose and confirm a test catches it.
 interface:

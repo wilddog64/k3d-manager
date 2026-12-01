@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.2 M2b — wire tw-stock-demo into the hub (ApplicationSet, Vault password, Grafana datasource)
 
-**Status:** READY — rev 2 (Fable blind review findings applied 2026-11-30); intents approved 2026-11-30; dispatch after M2a lands (the pinned SHA below is filled from M2a's landed head)
+**Status:** READY — rev 3 (Fable review and re-review findings applied 2026-11-30); intents approved 2026-11-30; dispatch after M2a lands (the pinned SHA below is filled from M2a's landed head)
 **Tracked:** k3d-manager `k3d-manager-v1.47.0` as enabling work for the tw-stock-demo M2 parent — no release-plan slot (operator 2026-11-30: "OOB, no slot"). No other open dispatch touches `scripts/plugins/argocd.sh`.
 **Parent:** M2 (hub deploy); sibling [`tw-stock-demo-v0.0.2-m2a-hub-ready.md`](tw-stock-demo-v0.0.2-m2a-hub-ready.md) (lands first)
 **Approval:** operator 2026-11-30 — "let's first focus on stock demo"; earlier choice "Hub, own namespace (Recommended)"; repo made public ("Make it public (Recommended)"); promote-gate coupling "Accept coupling (Recommended)"
@@ -76,8 +76,9 @@ deletes the namespace, PVC or the monitoring Secret:
 
 `targetRevision` for tw-stock-demo is a **40-hex commit SHA** (the comment names the tag), never a branch, tag name,
 `main` or `HEAD`. Claude replaces `<M2A_LANDED_SHA>` in this spec with M2a's landed head on tw-stock-demo branch
-`v0.0.2` before dispatch (PRs there merge with merge commits, so the commit stays reachable from `main`; it is tagged
-`v0.0.2` after the PR merges). A new app version is a reviewed one-line SHA bump.
+`v0.0.2` before dispatch (PRs #1 and #2 there were merged with merge commits, so the commit stays reachable from
+`main`; it is tagged `v0.0.2` after the PR merges). The repo also allows squash and rebase merges: merge M2a's PR with
+a merge commit; if it is ever squashed, keep branch `v0.0.2` until the tag exists and bump the SHA to the tagged commit. A new app version is a reviewed one-line SHA bump.
 
 ### 2. Hub-only manifests `scripts/etc/argocd/tw-stock-demo/` (new)
 
@@ -98,11 +99,12 @@ deletes the namespace, PVC or the monitoring Secret:
             type: grafana-postgresql-datasource
             url: stock-demo-pg.stock-demo.svc:5432
             user: grafana_ro
-            jsonData: {database: stockdemo, sslmode: disable, postgresVersion: 1700}
+            jsonData: {database: stockdemo, sslmode: disable, postgresVersion: 1700, maxOpenConns: 4, maxIdleConns: 2}
             secureJsonData: {password: "{{ .grafana_password }}"}
 ```
 
-  The owner password never reaches the `monitoring` namespace or Grafana.
+  The owner password never reaches the `monitoring` namespace or Grafana. `maxOpenConns: 4` keeps Grafana under
+  `grafana_ro`'s `CONNECTION LIMIT 5` (M2a).
 
 ### 3. AppProject `scripts/etc/argocd/projects/platform.yaml.tmpl`
 
@@ -122,21 +124,25 @@ wave -1 never goes healthy and nothing deploys (fourth occurrence of
 `argocd.sh:611`, but **not** its probe order — that function probes before logging in):
 
 1. `_vault_login "$ns" "$release"` **first**.
-2. Probe without ever capturing a value: `err=$(_vault_exec_stream --no-exit --pod "$pod" "$ns" "$release" -- vault kv
-   get -mount=secret -field=password stock-demo/postgres 2>&1 >/dev/null)` (stdout to `/dev/null`, only stderr kept).
+2. Probe without ever capturing a value. `_vault_exec_stream` merges the pod's stderr into its stdout
+   (`__vault_exec_kubectl_run`, `scripts/plugins/vault.sh:47,50`) and prints it on failure too (`vault.sh:126`), so the
+   redirect must happen **inside the pod**: `err=$(_vault_exec_stream --no-exit --pod "$pod" "$ns" "$release" -- sh -c
+   'vault kv get -mount=secret -field=password stock-demo/postgres 2>&1 >/dev/null') || rc=$?`. The value goes to the
+   pod's `/dev/null`; only the error text comes back.
    - exit 0 → present; go to step 4.
    - stderr contains `No value found at` → absent; go to step 3.
    - anything else → `_err` and return non-zero, **no write**.
 3. Absent: one write, values generated inside the pod, check-and-set so it cannot overwrite:
    `sh -c 'P=$(LC_ALL=C tr -dc "A-Za-z0-9" < /dev/urandom | head -c 32); G=$(… same …); printf "{\"password\":\"%s\",\"grafana_password\":\"%s\"}" "$P" "$G" | vault kv put -cas=0 -mount=secret stock-demo/postgres -'`.
    Done.
-4. Present: probe `vault kv get -mount=secret -field=grafana_password stock-demo/postgres` the same way (stdout to
-   `/dev/null`). Exit 0 → nothing to do. stderr contains `not present in secret` → patch only that key via stdin:
+4. Present: probe `vault kv get -mount=secret -field=grafana_password stock-demo/postgres` the same way (inside
+   `sh -c '… 2>&1 >/dev/null'`). Exit 0 → nothing to do. stderr contains `not present in secret` → patch only that key via stdin:
    `sh -c 'G=$(…); printf "{\"grafana_password\":\"%s\"}" "$G" | vault kv patch -mount=secret stock-demo/postgres -'`.
    Anything else → `_err`, non-zero, no write.
 
-No `$(…)` around a `kv get` that keeps stdout; no `key=value` password argument; no secret in a local variable of the
-bash function, an argument or a log. Never rotate an existing value.
+Every `kv get` runs inside a `sh -c` string that ends `2>&1 >/dev/null`; no `key=value` password argument; no random
+generation (`urandom`, `openssl`, `RANDOM`) outside the single-quoted `sh -c` strings; never `_vault_exec_stream
+--stdin`; no secret in a local variable of the bash function, an argument or a log. Never rotate an existing value.
 
 **Bootstrap:** call the seed in `deploy_argocd_bootstrap` right after the vectordb seed (`argocd.sh:1084`), with the
 same warn-and-continue handling (`_argocd_seed_stock_demo_postgres || _warn …`).
@@ -146,14 +152,19 @@ order test `argocd_vectordb.bats:110`, which takes the *last* bare `_argocd_depl
 bootstrap call). Run as `./scripts/k3d-manager deploy_tw_stock_demo_prereqs --confirm` (the dispatcher's deploy guard,
 `scripts/k3d-manager:536-543`, exits 1 without `--confirm` or `--dry-run`). Steps:
 
-1. Source `scripts/etc/ldap/vars.sh`, then re-write the ESO reader policy with the hub-recovery arguments
+1. Source `scripts/etc/ldap/vars.sh`; fail with `_err` if the resolved `LDAP_VAULT_POLICY_PREFIX` (an exported value
+   overrides the default) does not contain `stock-demo`. Then re-write the ESO reader policy with the hub-recovery arguments
    (`hub_recovery.sh:85`): `_vault_configure_secret_reader_role "$ns" "$release" "$LDAP_ESO_SERVICE_ACCOUNT"
    "$LDAP_NAMESPACE" "$LDAP_VAULT_KV_MOUNT" "$LDAP_VAULT_POLICY_PREFIX" "$LDAP_ESO_ROLE"` (it merges the role's
-   existing policies, `vault.sh:2333`, so `eso-apps` stays).
+   existing policies, `vault.sh:2333`, so `eso-apps` stays). Besides the policy it also re-writes
+   `auth/kubernetes/config`, a ClusterRoleBinding and the role itself (`vault.sh:2303-2337`), exactly as `deploy_ldap`
+   and hub recovery do.
 2. `_argocd_seed_stock_demo_postgres`.
 3. `_argocd_deploy_appproject` (applies `platform` and `shopping-cart` from the checkout).
 
-With `--dry-run` (`DRY_RUN=1`, set by the guard): print the three steps, run none of them (no Vault write, no apply).
+Dry run: the dispatcher guard strips `--dry-run` and exports `DRY_RUN=1` (`scripts/k3d-manager:517-533`), so the
+function never sees the flag. It checks `_dry_run_active` (convention at `argocd.sh:1284`): print the three steps, run
+none of them (no Vault write, no apply).
 Any step failing returns non-zero.
 
 ### 6. Docs
@@ -161,21 +172,22 @@ Any step failing returns non-zero.
 New `docs/howto/tw-stock-demo-hub.md` (no hub app list exists; checked 2026-11-30): what runs, namespace,
 ApplicationSet, Vault key `secret/stock-demo/postgres`, the policy prefix, the prerequisite command, how to bump the
 pinned SHA (the backfill Job is a Sync hook, so a bump re-runs it), the rollback below, and the promote-gate coupling:
-a Degraded `hub-tw-stock-demo` stops `make hub-deploy` at `appsets-reapply` (`argocd.sh:1232`, `:2191`) — fix the demo
-or delete the failed Job, then re-run.
+a Degraded `hub-tw-stock-demo` (for example a failed CronJob run or Postgres down) stops `make hub-deploy` at
+`appsets-reapply` (`argocd.sh:1232`, `:2191`) — fix the demo, then re-run. A failed backfill hook fails the sync
+operation, not the app's health; the next sync re-creates it.
 
 ## Tests (`scripts/tests/plugins/argocd_tw_stock_demo.bats`, new; BATS, no cluster)
 
 | ID | Test |
 |---|---|
-| M2b-T1 | ApplicationSet: hub-scoped (no app-cluster selector), destination namespace `stock-demo`, project `platform`, rollout stage `hub`, `preserveResourcesOnDeletion: true` |
+| M2b-T1 | ApplicationSet: hub-scoped (no app-cluster selector), destination namespace `stock-demo`, project `platform`, rollout stage `hub`, `preserveResourcesOnDeletion: true` at `spec.syncPolicy` (before `template:`, as `data-git.yaml:20-21`), not under the template |
 | M2b-T2 | tw-stock-demo source `targetRevision` matches `^[0-9a-f]{40}$` (anchored on the value, comment stripped); k3d-manager source uses `${K3D_MANAGER_BRANCH}` |
 | M2b-T3 | `externalsecret-pg.yaml`: store `vault-backend`/ClusterSecretStore, key `stock-demo/postgres`, target `stock-demo-pg`, sync wave `-1`, namespace `stock-demo` |
-| M2b-T4 | datasource ExternalSecret: namespace `monitoring`, label `grafana_datasource: "1"`, uid `tw-stock-pg`, user `grafana_ro`; exactly one `data` entry, its `property: grafana_password`; no line matching `property: password$`; no `dataFrom`; no user `stockdemo` |
+| M2b-T4 | datasource ExternalSecret: namespace `monitoring`, label `grafana_datasource: "1"`, uid `tw-stock-pg`, user `grafana_ro`; exactly one `data` entry, its `property: grafana_password`; no line matching `property: password$`; no `dataFrom`; no user `stockdemo`; `jsonData` has `maxOpenConns: 4` |
 | M2b-T5 | `platform.yaml.tmpl` lists destination `stock-demo` on the in-cluster server; existing destinations unchanged (count + 1, `vectordb` still present) |
-| M2b-T6 | seed with stubbed `_vault_login` and `_vault_exec_stream` (recording argv, order and stdin-ness): (a) absent (`No value found at`) → login before the first probe, then exactly one `kv put` with `-cas=0`; (b) present with both keys → no write; (c) present without `grafana_password` (`not present in secret`) → exactly one `kv patch … -` with no `grafana_password=` in argv; (d) probe fails with another error (`Error reading … permission denied`) → no write, non-zero; in every case no 32-char literal in recorded argv |
-| M2b-T7 | static: the seed's function body has no `$(` around a `kv get` without `>/dev/null`; `_vault_login` appears before the first `kv get` |
-| M2b-T8 | `deploy_argocd_bootstrap` calls the stock-demo seed after the vectordb seed and before `_argocd_deploy_appproject`; `deploy_tw_stock_demo_prereqs` is defined above `deploy_argocd_bootstrap`; with stubs it calls the policy re-write, seed and AppProject in that order; `-h` and `--dry-run` call none of them |
+| M2b-T6 | seed with stubbed `_vault_login` and `_vault_exec_stream` (recording argv, order and stdin-ness; the stub prints Vault's messages on **stdout**, as the real helper does): (a) absent (`No value found at`) → login before the first probe, then exactly one `kv put` with `-cas=0`; (b) present with both keys → no write; (c) present without `grafana_password` (`not present in secret`) → exactly one `kv patch … -` with no `grafana_password=` in argv; (d) probe fails with another error (`Error reading … permission denied`) → no write, non-zero; in every case no 32-char literal in recorded argv and the stub is never called with `--stdin`. Plus one case through the **real** `_vault_exec_stream` with a stubbed `_kubectl` that writes `No value found at secret/data/stock-demo/postgres` to stderr and exits 2 → the seed takes the "absent" path |
+| M2b-T7 | static, on the seed's function body: every `kv get` sits inside a single-quoted `sh -c` string ending `2>&1 >/dev/null`; no `urandom`, `openssl` or `RANDOM` outside those strings; no `--stdin`; `_vault_login` appears before the first `kv get` |
+| M2b-T8 | `deploy_argocd_bootstrap` calls the stock-demo seed after the vectordb seed and before `_argocd_deploy_appproject`; `deploy_tw_stock_demo_prereqs` is defined above `deploy_argocd_bootstrap`; with stubs it calls the policy re-write, seed and AppProject in that order; `-h`, and `DRY_RUN=1` with no arguments, call none of them; positive control `DRY_RUN=0` calls all three; a prefix override without `stock-demo` fails before any call |
 | M2b-T9 | the ESO policy prefix in `scripts/etc/ldap/vars.sh` contains `stock-demo`, and both ExternalSecrets' `remoteRef` keys start with a listed prefix (pattern of `argocd_vectordb.bats:87`) |
 | M2b-T10 | no manifest under `scripts/etc/argocd/tw-stock-demo/` has a line matching `^kind: Secret$`, a literal password, or namespace `default` |
 
@@ -250,7 +262,7 @@ evidence:
   - id: M2b-E2
     proves: [M2b-N1, M2b-N2, M2b-N3, M2b-N4]
     kind: offline
-    command: Claude mutants (a) targetRevision main, (b) datasource uses property password, (c) seed always writes, (d) probe moved before _vault_login, (e) -cas=0 removed, (f) non-not-found probe error treated as absent, (g) patch passes grafana_password=<value> as an argument, (h) stock-demo dropped from the policy prefix
+    command: Claude mutants (a) targetRevision main, (b) datasource uses property password, (c) seed always writes, (d) probe moved before _vault_login, (e) -cas=0 removed, (f) non-not-found probe error treated as absent, (g) patch passes grafana_password=<value> as an argument, (h) stock-demo dropped from the policy prefix, (i) password generated in the bash function and piped with --stdin, (j) probe redirect moved outside the pod
     intent: >-
       I break each rule on purpose and confirm a test catches it.
   - id: M2b-E3
@@ -269,11 +281,12 @@ interface:
 2. `make hub-deploy REF=<head>`: promotes; the ApplicationSet directory changed, so the ApplicationSets are re-applied
    and Application `hub-tw-stock-demo` appears. It cannot sync yet (the project does not allow `stock-demo`); its health
    is Unknown, not Degraded, so the promote gate passes.
-3. On the hub, first review AppProject drift: `ARGOCD_NAMESPACE=cicd envsubst '$ARGOCD_NAMESPACE' < scripts/etc/argocd/projects/platform.yaml.tmpl | kubectl diff --server-side -f -`
+3. On the hub, confirm the checkout has the new command (`command grep -c '^function deploy_tw_stock_demo_prereqs'
+   scripts/plugins/argocd.sh` prints 1; the hub checkout can lag the promote), then review AppProject drift: `ARGOCD_NAMESPACE=cicd envsubst '$ARGOCD_NAMESPACE' < scripts/etc/argocd/projects/platform.yaml.tmpl | kubectl diff --server-side -f -`
    and the same for `shopping-cart.yaml.tmpl` (the render `_argocd_deploy_appproject` uses, `argocd.sh:1121-1122`)
    (expect only the `stock-demo` destination; stop if anything else differs). Then
-   `./scripts/k3d-manager deploy_tw_stock_demo_prereqs --confirm` (re-writes the ESO policy, seeds Vault, updates the
-   AppProject). The application controller refreshes the app when the AppProject changes and the automated sync starts;
+   `./scripts/k3d-manager deploy_tw_stock_demo_prereqs --confirm` (re-writes the ESO policy, Kubernetes auth config,
+   ClusterRoleBinding and role, seeds Vault, updates the AppProject). The application controller refreshes the app when the AppProject changes and the automated sync starts;
    `retry` covers a slow ESO sync (about 12 minutes of budget).
 4. If after the ExternalSecrets are Ready the datasource `tw-stock-pg` is absent in Grafana, restart Grafana:
    `kubectl -n monitoring rollout restart deploy/kube-prometheus-stack-grafana` (the sidecar's reload is unproven, see
