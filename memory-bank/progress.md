@@ -103,3 +103,4 @@
 - 2026-11-30: M2a LANDED tw-stock-demo 9fe07ab (PR #3 open); M2b dispatched tsd-m2b-hub-wiring; code-scanning #22 dismissed; Copilot back (PR #98 reviewed, 2 doc comments owed).
 - 2026-11-30: M2a.1 PR #3 review fixes dispatched (tsd-m2a1-pr3-fixes, Luna); open dispatches 2 (M2b, M2a.1).
 - 2026-11-30: M2a.1 LANDED tw-stock-demo ccab875; PR #3 ready for merge; M2b pin bumped.
+- 2026-11-30: M2b LANDED d97fc544 (tw-stock-demo hub wiring); M2 rollout waits on operator PR #3 merge + promote.
