@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.3a — use the nested last trade (`trade.z`) before the midpoint (PR #4 review fix)
 
-**Status:** READY — intents approved
+**Status:** LANDED — tw-stock-demo@880c079d (auto: land 2026-11-30; verify pending); intents approved
 **Tracked:** tw-stock-demo (OOB repo); child of [`tw-stock-demo-v0.0.3-live-price-between-trades.md`](tw-stock-demo-v0.0.3-live-price-between-trades.md) (no slot)
 **Approval:** operator 2026-11-30 — "can you fix the bug then release?" (Fable stands in for Argon on reviews)
 **Repo / branch:** `wilddog64/tw-stock-demo`, task branch from `v0.0.3` (head `69d9443`, PR #4 open to `main`)
