@@ -59,3 +59,15 @@ ApplicationSet `automated: {prune: true}`, so renaming the ConfigMap prunes the 
 
 Claude reproduces the blocker in a throwaway Grafana 12.4.15 container, then writes child spec 4d (blocker per the
 operator's option, should-fix 2–5, nits 6–7) for Luna; re-review before merge.
+
+## Re-review of the fix commit (2026-11-30 ~20:20 PST)
+
+Fix: spec 4d, tw-stock-demo@c4ce9b06 (Luna, verified by Claude: 15/15 mutants, new tests red on pre-fix).
+Fable blind re-review of `fb09c12..c4ce9b0`: **APPROVE**: no blocker, no should-fix. It replayed v0.0.3 (`880c079`) →
+c4ce9b0 on grafana 12.4.15 in both orders (never a 500; one dashboard after the old file goes), checked the kustomize
+build (only `tw-stock-demo-dashboard-v2` / `tw-stock-demo-v2.json`), and caught 7 of its own mutants. Nits, not holding
+the merge: (1) in the add-first order Grafana briefly blocks provider writes ("restricted database access"); an edit to
+*another* dashboard in that window is dropped until a later change. If anything looks stale after hub-deploy, restart the
+Grafana pod (E3 fallback). (2) `test_assets.py:104` should also check `binaryData` for the old key. (3) Move `import re`
+to module scope. Nits 2–3 go to a later patch.
+
