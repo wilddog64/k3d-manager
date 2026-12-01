@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.2 M2a.1 — PR #3 review fixes (backfill bounds, probe over TCP, roles.sql volume test, docs)
 
-**Status:** READY — intents approved 2026-11-30
+**Status:** LANDED — tw-stock-demo@ccab875a (auto: land 2026-11-30; verify pending); intents approved 2026-11-30
 **Tracked:** tw-stock-demo (OOB repo); enabling work, child of [`tw-stock-demo-v0.0.2-m2a-hub-ready.md`](tw-stock-demo-v0.0.2-m2a-hub-ready.md) (no slot)
 **Approval:** operator 2026-11-30 — "so just use Fable alone" (Fable stands in for Argon on PR reviews)
 **Repo / branch:** `wilddog64/tw-stock-demo`, task branch from `v0.0.2` (head `9fe07ab`, PR #3 open to `main`)
