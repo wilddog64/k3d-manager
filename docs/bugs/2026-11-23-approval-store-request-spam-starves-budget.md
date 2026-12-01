@@ -1,6 +1,6 @@
 # Bug: approval store: same-uid request spam holds the pending slot and hourly budget; records never pruned
 
-**Status:** OPEN — fix spec rev 2 (Claude, 2026-12-01; Fable NEEDS FIXES applied); intents pending
+**Status:** OPEN — fix spec rev 3 (Claude, 2026-12-01; operator OQ3 (b)); Fable re-review pending; intents pending
 **Priority:** P3
 **Classified:** P2 by gemini-4-argon-medium, 2026-11-25 — same-uid request spam can exhaust the approval rate limit and leave final records unpruned, with local process termination or store cleanup as workarounds
 **Triage:** carry → v1.47.0 — triage 2026-11-25, operator ("go with your recommendation"); was: next-minor → v1.47.0 candidate at the next /release-groom (operator, 2026-11-25); Argon blind classification, Claude verified
@@ -23,11 +23,12 @@ keeps the operator's request `rate_limited`. Final records are never pruned; the
 
 Approver-authenticated cancel of a pending record; prune final records by age; per-connection timeout.
 
-## Fix spec — rev 2 (Claude, 2026-12-01)
+## Fix spec — rev 3 (Claude, 2026-12-01)
 
 **Approval:** operator 2026-12-01 — wave 2 ("Star wave 2"); the stuck-record part was chosen at the wave 1 approval
 (2026-12-01, promote-mover open question 2: "Engine fix in wave 2 (Recommended)"); open questions 1-2 decided
-2026-12-01 ("Go with your recommendations"), see Operator decisions.
+2026-12-01 ("Go with your recommendations"); open question 3 decided 2026-12-01 ("(b)", confirmed "Both"), see
+Operator decisions.
 **Intent approved:** pending (the dispatch gate refuses until the operator approves the intents below)
 **Repo / branch:** k3d-manager, task branch from `k3d-manager-v1.47.0` (base includes `371975de`, the promote-mover fix).
 **Risk:** medium. It changes the root daemon's approval engine and adds one root-only action. No change to how a promote
@@ -46,7 +47,19 @@ cleared slot does not use up the hourly budget, closed records do not pile up, a
 engine record. A new socket operation would be reachable by the same spammer, so the cancel is **root-only**, never a
 socket op. Root-only is enforced, not just documented: the state directory is root-owned 0700 and `_safe` requires
 owner == euid (`hub_approval.py:110-116`), and the socket dispatches only names in `OPS` (`k3dm-promote-daemon.py:38`).
-Only a root cancel can write reason `cancelled`, so the spammer cannot use the budget skip.
+Only a root cancel can write reason `cancelled`, so the spammer cannot use the cancelled-budget skip.
+
+**Residual risk accepted with open question 3 (b).** A looping same-uid client that requests and never gets approved now
+never meets the hourly budget: each of its requests expires unapproved after 900 s and stops counting, so it can request
+every 15 minutes indefinitely (about 4 per hour instead of 3, then a wait). What still bounds it: only one `pending`
+record at a time (`hub_approval.py:327-328`), so it holds at most one slot and gets `rate_limited` while its own request
+is pending; no request does anything without an approver's TOTP and the Worker's signature; the same-sha and
+open-record cap of 5 (`:330`) are unchanged; and a root cancel frees the slot, after which the loop can re-request at
+once (it still has to be stopped, Change 5). For the operator the change is neutral to slightly better: before, such a
+loop held the slot for 45 minutes and then the budget blocked everyone for 15; now the slot is always the blocker and a
+cancel can always clear it. Threat model: `docs/howto/promote-authority.md` "Runtime limits" (`:88-100`) does not list
+the hourly budget as a control (grep `hour|budget|rate_limit` in `promote-authority.md` and `hub-promote.md`: no
+match), so nothing it claims is weakened; same-uid malware is already outside its protection (`:90`).
 
 Because the installers and wrappers source `scripts/lib/system.sh` from the working tree (`bin/k3dm-promote-authority:5`,
 `docs/howto/promote-authority.md:98-100`), and the cancel is used exactly when a same-uid process misbehaves, the cancel
@@ -74,7 +87,14 @@ A scratch copy of `scripts/lib/hub_approval.py` at `b557f382` with a fake clock 
 - **Expired spam still blocks.** Requests at t0, t0+901 s, t0+1802 s; at t0+2703 s all three are `expired`, there is no
   pending record, and a fourth request is refused with the bare message `rate_limited` (no id). At t0+3601 s it is
   granted. A looping client every 15 minutes therefore blocks for the last 15 minutes of each hour with nothing a
-  pending-only cancel can clear (Change 1 handles it; open question 3).
+  pending-only cancel can clear (open question 3, decided (b): Change 2 stops counting them).
+- **Rev 3 counting rule, before and after** (Claude, m4-air, Python 3.13.6, 2026-12-01T19:16Z, scratch copies of
+  `hub_approval.py` at `90b7183d` under the session scratchpad; repo untouched). Three requests at t0, t0+901, t0+1802,
+  fourth request at t0+2703:
+  - never approved, base: `refused rate_limited` (records `expired`, approver `None` ×3);
+  - never approved, with the rev 3 rule: `granted p4-…`;
+  - each approved 30 s after its request (TOTP + signature) and left to expire unpushed, base and rev 3 alike:
+    `refused rate_limited` (records `expired`, approver `U0123ABCD` ×3). An approved record keeps counting.
 
 ### Change 1 — engine: a root cancel (`scripts/lib/hub_approval.py`)
 
@@ -82,24 +102,31 @@ A scratch copy of `scripts/lib/hub_approval.py` at `b557f382` with a fake clock 
   id like the other id events (`_id`); no other arguments.
 - In `_decide`, event `cancel`: first run `expire(r)` (the normal expiry). Then it is allowed only when:
   - `state == 'pending'`; or
-  - `state == 'approved'` and `push_at is None`; or
-  - `state == 'expired'` and `approver is None` and `reason is None` (a request that expired without ever being
-    approved; `expire()` sets no reason, `hub_approval.py:315-320`). This clause closes the gap in the second proof.
+  - `state == 'approved'` and `push_at is None`.
   Otherwise refuse `not_pending` (the record is unchanged apart from an expiry write). On success set `state='denied'`,
   `reason='cancelled'`, leave every other field unchanged, `save(r)`, return `{'id': id, 'state': 'denied'}`. When
   `expire(r)` and the cancel both save, the later write in `writes` wins (same file).
-- A record with `push_at` set is the mover's (Change 3) and is never cancelled; an expired record that was approved
-  (`approver` set) or carries a reason is never cancelled.
+- A record with `push_at` set is the mover's (Change 3) and is never cancelled; a FINAL record (including any expired
+  record) is never cancelled. Expired never-approved records need no cancel: Change 2 stops counting them.
 - Add `'cancelled'` to the reason vocabulary in `_valid_record` (`hub_approval.py:101`), so the record re-validates.
 - The audit line is written as for every event, with `event: 'cancel'` and `actor: 'root'` (tested, AS-M9).
 
-### Change 2 — engine: a cancelled request does not use the hourly budget, and old closed records are pruned
+### Change 2 — engine: cancelled and expired-unapproved requests do not use the hourly budget; old closed records are pruned
 
 In `_decide`, `event == 'request'` (`hub_approval.py:321-339`):
 
-- The hourly count (`sum(x['created'] > now - 3600 ...) >= 3`, `:330`) skips records whose `reason == 'cancelled'`. The
-  pending check, the same-sha check and the cap of 5 open records are unchanged (a cancelled record is FINAL, so it is
-  not open).
+- The hourly count (`sum(x['created'] > now - 3600 for x in all_records) >= 3`, `hub_approval.py:330`) counts a record
+  created in the last hour **unless** it is one of:
+  - `reason == 'cancelled'` (a root cancel); or
+  - `state == 'expired'` and `approver is None` (a request that expired without ever being approved). `approver` is set
+    only by a successful `approve` (`:380`) and never cleared, so this is exactly "never approved"; `expire()` only
+    fires with `push_at is None` (`:315-320`).
+  Everything else still counts: `pending`, `approved`, `consumed`, `refused` (mover-final, Change 3, or an approve-time
+  refusal), `denied` by an approver (not cancelled), and any `expired` record that was approved (an unpushed approval
+  that lapsed, including via `finish_unmoved`, `:438-446`). Written as one predicate, e.g.
+  `x['created'] > now - 3600 and x['reason'] != 'cancelled' and not (x['state'] == 'expired' and x['approver'] is None)`.
+- The pending check (one `pending` record at a time, `:327-328`), the same-sha check and the cap of 5 open records
+  (`:330`) are unchanged (cancelled and expired records are FINAL, so not open).
 - **Prune candidates.** A record is deleted when **all** hold: it is in `FINAL`; `created < now - 30 * 86400`; it is not
   the record with the highest serial (the number after `p` in the id); and it is not a FINAL record with `push_at` set and
   `state != 'consumed'` (that is the only record tying an unwitnessed move to its approval, Change 3). Records not in
@@ -169,13 +196,14 @@ sha is refused `rate_limited` forever and the record counts toward the cap of 5:
 In "Runtime limits" (`:88-100`), a short paragraph:
 
 - A held slot is cleared with `/usr/local/libexec/k3dm/k3dm-verified-stage run <commit> k3dm-promote-authority cancel <id>`
-  (works over SSH; sudo is the gate). It clears a pending request, an approved request that has not started pushing, or
-  a request that expired without approval.
+  (works over SSH; sudo is the gate). It clears a pending request or an approved request that has not started pushing.
 - Where the id comes from: the `rate_limited` message when a request is pending (`pending approval <id>`), your own
   request's output, or a root listing of `/var/db/k3dm-promote/state` (`p*.json`). `status` does not show pending ids
   (it reports a count and hides them in the audit tail, `k3dm-promote-daemon.py:173,181-182`). A bare `rate_limited` with
-  no id means an expired or approved record is holding the budget: list the state directory.
-- A cancelled request does not count toward the 3-per-hour budget.
+  no id means an approved (or approved-then-expired), denied, refused or consumed record is holding the budget: list the
+  state directory.
+- A cancelled request, and a request that expired without being approved, do not count toward the 3-per-hour budget; a
+  client that keeps requesting without approval is therefore throttled only by the one-pending-at-a-time rule.
 - Closed records older than 30 days are pruned on the next granted request; the newest record, and closed records that
   carry push evidence and were never consumed, are kept. The audit log holds only recent history (two 1 MB files).
 - A looping client must still be stopped: a cancel does not stop it requesting again.
@@ -261,9 +289,9 @@ authority CLI. Grep of `scripts/`, `bin/`, `Makefile`, `docs/` for `hub_approval
 ```yaml
 must:
   - id: AS-M1
-    text: Engine.cancel(id) closes a pending record, an approved record with push_at null, or an expired record with approver null and reason null, as state denied with reason cancelled; the record re-validates on the next read
+    text: Engine.cancel(id) closes a pending record or an approved record with push_at null as state denied with reason cancelled; the record re-validates on the next read
   - id: AS-M2
-    text: after cancelling the pending record, or the expired never-approved records that fill the hourly budget, a new request for a different sha is granted (not rate_limited); a cancelled record is not counted in the 3-per-hour budget, an operator-denied or expired-not-cancelled record still is
+    text: after cancelling the pending record a new request for a different sha is granted (not rate_limited); with three requests in the last hour that expired without approval a fourth is granted; a cancelled record or an expired never-approved record is not counted in the 3-per-hour budget, while an approved-then-expired, operator-denied, refused, consumed or approved record still is
   - id: AS-M3
     text: a granted request deletes FINAL records created more than 30 days ago, never a non-FINAL record of any age, never a FINAL record 29 days old, never the record with the highest serial, and never a FINAL unconsumed record with push_at set; a refused request deletes nothing; an unlink that raises OSError does not fail the request (granted, new record saved) and the file is deleted by the next granted request
   - id: AS-M4
@@ -273,7 +301,7 @@ must:
   - id: AS-M6
     text: k3dm-promote-authority cancel <id> runs the daemon's cancel action under sudo and prints cancelled <id>; a malformed id is refused before sudo while a valid id reaches priv; the socket still answers an op "cancel" with bad_input
   - id: AS-M7
-    text: Engine.cancel refuses not_pending, record unchanged, for a record with push_at set, an expired record that was approved, and a FINAL record that is not a never-approved expiry
+    text: Engine.cancel refuses not_pending, record unchanged, for a record with push_at set and for every FINAL record (expired approved or not, denied, refused, consumed)
   - id: AS-M8
     text: docs/howto/promote-authority.md says how to clear a held slot through verified-stage, where the id comes from, that a cancel does not cost the hourly budget, which old records are pruned, the rollback hazard, and that a looping client must still be stopped
   - id: AS-M9
@@ -285,9 +313,11 @@ must_not:
     text: a FINAL record older than 30 days survives a granted request (red on the base commit)
   - id: AS-N3
     text: after an R8 refusal (deploy_moved, approval final, push_at set) the engine record stays approved and a new request for that sha is refused rate_limited (red on the base commit; pinned today by the four existing tests listed under Files)
+  - id: AS-N4
+    text: three requests created within the last hour that expired without approval keep a fourth request rate_limited (red on the base commit, proved above at t0+2703 s)
 evidence:
   - id: AS-E1
-    proves: [AS-M1, AS-M2, AS-M3, AS-M4, AS-M5, AS-M7, AS-M9, AS-N1, AS-N2, AS-N3]
+    proves: [AS-M1, AS-M2, AS-M3, AS-M4, AS-M5, AS-M7, AS-M9, AS-N1, AS-N2, AS-N3, AS-N4]
     kind: offline
     command: >-
       Claude on m4, clean env, PYTHONDONTWRITEBYTECODE=1: python3 -m pytest -q scripts/tests/bin/test_hub_approval.py
@@ -297,12 +327,13 @@ evidence:
       exemption on pruning removed; unlink OSError re-raised instead of swallowed; deletes executed on a refused request;
       pruning also run from a non-request event (deny); close_final keeps state approved; close_final clears push_at and
       attempt; each of the three close_final calls in promote() removed (three mutants); Refused close mapped to kept;
-      Unknown close mapped to final; cancel allowed when push_at is set; cancel of an expired never-approved record
-      removed; approver check on cancelling an expired record removed; cancel audit event renamed
+      Unknown close mapped to final; cancel allowed when push_at is set; cancel allowed on an expired record; expired
+      never-approved records counted again (budget skip removed); approver check dropped from the skip (every expired
+      record skipped, so the approved-then-expired case stops counting); cancel audit event renamed
     intent: >-
       Pending operator approval. The tests fail if a cancel stops working or can close an approval that is already
-      pushing, if a cancelled request still uses the hourly budget, if a looping program can still block you for the
-      last part of the hour, if cleanup deletes an open, recent, newest or push-evidence record or can make a request
+      pushing, if a cancelled request or one that expired without approval still uses the hourly budget, if an
+      approved request that lapsed stops counting, if cleanup deletes an open, recent, newest or push-evidence record or can make a request
       fail, or if a promote that ends "approval closed" leaves the record open and blocks the next request.
   - id: AS-E2
     proves: [AS-M6]
@@ -352,6 +383,8 @@ At the base (`k3d-manager-v1.47.0`, after `371975de`):
 - AS-N1: `Engine` has no `cancel` (the new test fails with `AttributeError`, the expected red); `deny` requires the
   request's nonce (`hub_approval.py:384-395`), which root does not hold.
 - AS-N2: `_decide` never deletes a record.
+- AS-N4: base counts every record created in the last hour (`hub_approval.py:330`); scratch proof above (`refused
+  rate_limited` at t0+2703 s with three never-approved expired records).
 - AS-N3: `test_e9_m10_n5_fresh_unconfirmed_push_final_is_not_noted` asserts the record keeps `push_at` while still
   readable through `begin_promote` (`test_promote_mover.py:1160-1163`), `test_e9_m11_…` asserts `approved` (`:639`),
   `test_e9_m16_recovery_at_authorized_sha_closes_approval` asserts `approved` (`:667`), and
@@ -373,7 +406,11 @@ message.
 2. 30-day retention: **yes**, closed records pruned after 30 days, with the exemption for unconsumed records carrying
    push evidence (Change 2).
 
-### Open questions for the operator
+3. Expired spam in the hourly budget: **(b)**, operator 2026-12-01 ("(b)", then "Both" when asked which open question):
+   expired never-approved records stop counting (Change 2); the cancel does not touch expired records (Change 1). Accepted
+   downside under Threat model, "Residual risk".
+
+### Open questions for the operator (answered above)
 
 3. **Expired spam still fills the hourly budget (new, rev 2).** A looping client requesting every 15 minutes leaves three
    expired, never-approved records that keep every new request `rate_limited` for the last 15 minutes of each hour, with
@@ -384,7 +421,7 @@ message.
      also lets a looping client request every 15 minutes without ever hitting the budget;
    - (c) no change; document the wait of up to 15 minutes.
    If (b) or (c) is chosen, Claude removes the third clause of Change 1, its mutants and the AS-M1/AS-M2 wording before
-   dispatch.
+   dispatch. (Done in rev 3.)
 
 ### Review dispositions (Fable, rev 1 → rev 2, 2026-12-01)
 
@@ -409,3 +446,12 @@ message.
 13. Bash wrapper: **no new shell variable** (What NOT to Do).
 14. Clock jump: **doc line**.
 15. Status line: `Intent approved: pending` kept; the gate refuses until approval.
+
+### Rev 2 → rev 3 (operator open question 3 (b), 2026-12-01)
+
+- Change 1: third clause (root cancel of an expired never-approved record) **removed**; FINAL records are never cancelled.
+- Change 2: hourly count skips expired never-approved records (`approver is None`) as well as cancelled ones; approved
+  records that lapse still count. Proved before and after in a scratch copy (Proofs).
+- Residual risk paragraph added under Threat model; Change 5 docs lines updated.
+- Acceptance: AS-M1, AS-M2, AS-M7 reworded; **AS-N4** added (red on base); mutants for the new skip replace the
+  cancel-expired mutants; AS-E1 intent updated.
