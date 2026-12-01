@@ -30,6 +30,7 @@
 - **Waves 3-5:** the remaining carried bugs with `**Waiting on:** dispatch` (`grep -l 'Triage:\*\* carry → v1.47.0' docs/bugs/*.md`), grouped by file at each wave's start.
 ## Standing rules (current)
 - 2026-12-01 — tw-stock-demo v0.0.5 + 5b dispatched (Luna, OOB, branch v0.0.5); wave 1 (3 k3d-manager bugs) still running. Next: verify-dispatch each exit.
+- 2026-12-01 — Time tracking: zshdotfiles PR #14 (timelog.zsh + timelog-report, awaiting merge; live checkout must return to main), claude-settings PR #5 (transcripts 365 d; also carries 2 verify-dispatch commits moved off local main); ideas row "Personal time-tracking dashboard" (`f41bacf3`).
 - M5 is the hub; M4 is the dev node and this session's host (its kube context is dead: query M5 over ssh). Operator works from M2 via SSH into M4.
 - Every fix: Claude reviews the diff, independent verifier from the Acceptance block only (mutants per must_not, pre-fix red), Claude reproduces at least the top gap, land alone, then record. Record verify only from evidence captured now.
 - Luna's sandbox has no network: put upstream facts in the spec with citation. Worker cannot run swift/localhost-bind suites: Claude reruns outside the sandbox.
