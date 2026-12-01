@@ -8,7 +8,8 @@
 **Risk:** low (dashboard JSON, tests, docs; no loader, SQL schema or manifest change)
 **Worker:** Luna
 **Implementer:** Luna (codex, `gpt-6-luna`). **Verifier:** Claude, from `## Acceptance` only.
-**Intent approved:** operator, 2026-12-01 — E1-E4 (rev 2, "Approve and dispatch"); E5-E7 (rev 4, "Approve and dispatch both")
+**Intent approved:** operator, 2026-12-01
+**Approval words:** E1-E4 (rev 2, "Approve and dispatch"); E5-E7 (rev 4, "Approve and dispatch both")
 **Intent approval words:** "Approve and dispatch" (E1-E4)
 **Filed:** 2026-12-01
 

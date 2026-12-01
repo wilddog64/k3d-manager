@@ -16,7 +16,8 @@ requests: 44 TWSE instead of 24, and 11 FinMind instead of 6.
 **Worker:** Luna
 **Implementer:** Luna (codex, `gpt-6-luna`). **Verifier:** Claude, from `## Acceptance` only.
 **Dispatch condition:** V5B-E2 (the live backfill probe) recorded green before dispatch. Done 2026-12-01, see Why.
-**Intent approved:** operator, 2026-12-01 — V5B-E1..E4 ("Approve and dispatch both"); operator decisions: 1800 s deadline kept and rerun-on-every-sync accepted for v0.0.5 ("Accept both (Recommended)")
+**Intent approved:** operator, 2026-12-01
+**Approval words:** V5B-E1..E4 ("Approve and dispatch both"); operator decisions: 1800 s deadline kept and rerun-on-every-sync accepted for v0.0.5 ("Accept both (Recommended)")
 **Filed:** 2026-12-01
 
 ## Why
