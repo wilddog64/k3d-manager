@@ -1,5 +1,8 @@
 import importlib.util
+import os
+import shutil
 import sys
+import pytest
 from importlib.machinery import SourceFileLoader
 from pathlib import Path
 
@@ -12,6 +15,101 @@ SPEC = importlib.util.spec_from_file_location(
 )
 webhook = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(webhook)
+
+
+@pytest.mark.parametrize("scrubbed", ["CONFIRM", "ACG_KUBE_CONTEXT", "ARGOCD_APP_CLUSTER_NAME"])
+def test_cleanup_spawn_has_explicit_preview_and_scrubbed_environment(monkeypatch, tmp_path, scrubbed):
+    captured = {}
+    monkeypatch.setenv(scrubbed, "ambient-value")
+    monkeypatch.setenv("PATH", "/test/path")
+    monkeypatch.setenv("HOME", "/test/home")
+    monkeypatch.setenv("KUBECONFIG", "/test/kubeconfig")
+    monkeypatch.setenv("CLUSTER_PROVIDER", "k3s-gcp")
+    monkeypatch.setattr(webhook, "JOB_DIR", tmp_path)
+    monkeypatch.setattr(webhook, "_notify_job", lambda *_args: None)
+    monkeypatch.setattr(webhook, "_redact_secrets", lambda value: value)
+
+    def spawn(cmd, env=None, timeout=None):
+        captured.update(cmd=cmd, env=env, timeout=timeout)
+        return 0, "preview", False
+
+    monkeypatch.setattr(webhook, "_spawn_capture_text", spawn)
+    webhook._run_stale_sandbox_cleanup("job", confirm=False)
+
+    assert captured["cmd"][-1:] == ["--dry-run"]
+    assert captured["env"] is not None
+    assert scrubbed not in captured["env"]
+    assert {key: captured["env"][key] for key in ("PATH", "HOME", "KUBECONFIG", "CLUSTER_PROVIDER")} == {
+        "PATH": "/test/path", "HOME": "/test/home", "KUBECONFIG": "/test/kubeconfig", "CLUSTER_PROVIDER": "k3s-gcp"
+    }
+
+
+def test_cleanup_confirm_spawn_uses_explicit_flag_and_scrubbed_environment(monkeypatch, tmp_path):
+    captured = {}
+    for key in ("CONFIRM", "ACG_KUBE_CONTEXT", "ARGOCD_APP_CLUSTER_NAME"):
+        monkeypatch.setenv(key, "ambient-value")
+    monkeypatch.setattr(webhook, "JOB_DIR", tmp_path)
+    monkeypatch.setattr(webhook, "_notify_job", lambda *_args: None)
+    monkeypatch.setattr(webhook, "_redact_secrets", lambda value: value)
+    monkeypatch.setattr(webhook, "_spawn_capture_text", lambda cmd, env=None, timeout=None: captured.update(cmd=cmd, env=env) or (0, "", False))
+    webhook._run_stale_sandbox_cleanup("job", confirm=True)
+    assert captured["cmd"][-1:] == ["--confirm"]
+    assert captured["env"] is not None
+    assert not {"CONFIRM", "ACG_KUBE_CONTEXT", "ARGOCD_APP_CLUSTER_NAME"}.intersection(captured["env"])
+
+
+def _install_cleanup_stubs(monkeypatch, tmp_path):
+    real_home = Path.home().resolve()
+    stubs = tmp_path / "stubs"
+    stubs.mkdir()
+    log = tmp_path / "stub.log"
+    launchctl = stubs / "launchctl"
+    launchctl.write_text('#!/bin/sh\nprintf "%s %s\\n" "$0" "$*" >> "$CLEANUP_STUB_LOG"\nexit 0\n')
+    kubectl = stubs / "kubectl"
+    kubectl.write_text('''#!/bin/sh
+printf "%s %s\\n" "$0" "$*" >> "$CLEANUP_STUB_LOG"
+# shape of kubectl config get-contexts -o name, m4-air 2026-12-01
+if [ "$*" = "config get-contexts -o name" ]; then printf 'ubuntu-k3s\\nk3d-k3d-cluster\\n'; exit 0; fi
+exit 0
+''')
+    for stub in (launchctl, kubectl):
+        stub.chmod(0o700)
+    monkeypatch.setenv("PATH", f"{stubs}:/opt/homebrew/bin:{os.environ.get('PATH', '/usr/bin:/bin')}")
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("CLEANUP_STUB_LOG", str(log))
+    (tmp_path / "home" / "Library" / "LaunchAgents").mkdir(parents=True)
+    assert shutil.which("launchctl") == str(launchctl)
+    assert shutil.which("kubectl") == str(kubectl)
+    assert Path(os.environ["HOME"]).resolve() != real_home
+    return log
+
+
+@pytest.mark.parametrize("ambient", ["CONFIRM"])
+def test_cleanup_webhook_preview_is_safe_with_real_script(monkeypatch, tmp_path, ambient):
+    log = _install_cleanup_stubs(monkeypatch, tmp_path)
+    monkeypatch.setenv(ambient, "1")
+    monkeypatch.setattr(webhook, "JOB_DIR", tmp_path / "jobs")
+    monkeypatch.setattr(webhook, "_notify_job", lambda *_args: None)
+    monkeypatch.setattr(webhook, "_redact_secrets", lambda value: value)
+    webhook._run_stale_sandbox_cleanup("job", confirm=False)
+    content = log.read_text() if log.exists() else ""
+    assert " bootout" not in content
+    assert "config delete-context" not in content
+
+
+def test_cleanup_webhook_confirm_uses_default_sandbox_context(monkeypatch, tmp_path):
+    log = _install_cleanup_stubs(monkeypatch, tmp_path)
+    monkeypatch.setenv("ACG_KUBE_CONTEXT", "k3d-k3d-cluster")
+    monkeypatch.setattr(webhook, "JOB_DIR", tmp_path / "jobs")
+    monkeypatch.setattr(webhook, "_notify_job", lambda *_args: None)
+    monkeypatch.setattr(webhook, "_redact_secrets", lambda value: value)
+    webhook._run_stale_sandbox_cleanup("job", confirm=True)
+    output = (tmp_path / "jobs" / "job" / "output").read_text()
+    content = log.read_text()
+    assert "context=ubuntu-k3s" in output
+    assert "config delete-context ubuntu-k3s" in content
+    assert "config delete-context k3d-k3d-cluster" not in content
+    assert content.count(" bootout ") == 3
 
 
 def _run(monkeypatch, tmp_path, rc, output, confirm=False, timed_out=False, channel_id=""):
@@ -261,7 +359,7 @@ def test_cleanup_thread_header_uses_confirm_label(monkeypatch, tmp_path):
     monkeypatch.setattr(webhook, "JOB_DIR", tmp_path)
     headers = []
     monkeypatch.setattr(webhook, "_start_bot_thread", lambda text, channel_id="": headers.append(text) or None)
-    monkeypatch.setattr(webhook, "_spawn_capture_text", lambda cmd, timeout=None: (0, "", False))
+    monkeypatch.setattr(webhook, "_spawn_capture_text", lambda cmd, env=None, timeout=None: (0, "", False))
     monkeypatch.setattr(webhook, "_notify_job", lambda *_args: None)
     webhook._run_stale_sandbox_cleanup("job1", confirm=True, channel_id="C123")
     assert headers == ["🧹 *cleanup-stale-sandbox* (confirm) queued"]

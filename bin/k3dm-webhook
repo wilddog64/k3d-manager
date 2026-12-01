@@ -536,6 +536,9 @@ def _patch_label(cluster_name, version):
 
 
 
+_STALE_SANDBOX_CLEANUP_SCRUB_ENV = ("CONFIRM", "ACG_KUBE_CONTEXT", "ARGOCD_APP_CLUSTER_NAME")
+
+
 def _run_stale_sandbox_cleanup(job_id, confirm=False, channel_id=""):
     """Stop expired ACG-only forwards and remove the stale ubuntu-k3s context."""
     job_dir = JOB_DIR / job_id
@@ -549,9 +552,11 @@ def _run_stale_sandbox_cleanup(job_id, confirm=False, channel_id=""):
             thread_ts_file.write_text(_thread_ts)
             (job_dir / "thread_source").write_text("bot")
     cmd = [str(Path(__file__).resolve().parent / "cleanup-stale-sandbox")]
-    if confirm:
-        cmd.append("--confirm")
-    rc, output, timed_out = _spawn_capture_text(cmd, timeout=30)
+    cmd.append("--confirm" if confirm else "--dry-run")
+    child_env = os.environ.copy()
+    for key in _STALE_SANDBOX_CLEANUP_SCRUB_ENV:
+        child_env.pop(key, None)
+    rc, output, timed_out = _spawn_capture_text(cmd, env=child_env, timeout=30)
     safe_output = _redact_secrets(output)[-64000:]
     (job_dir / "output").write_text(safe_output)
     if timed_out:

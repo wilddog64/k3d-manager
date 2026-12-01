@@ -2,7 +2,7 @@
 set -euo pipefail
 
 provider="${CLUSTER_PROVIDER:-k3s-aws}"
-confirm="${CONFIRM:-0}"
+confirm=0
 argo_confirm=0
 case "${1:-}" in
   --confirm|--apply) confirm=1; argo_confirm=1 ;;
@@ -71,7 +71,7 @@ else
     while IFS= read -r set_name; do
       [[ -n "${set_name}" ]] && candidate_sets+=("${set_name}")
     done < <(printf '%s' "${appsets_json}" | jq -r --arg name "${sandbox_name}" '.items[]? | select(.metadata.name | startswith("-") | not) | select(.spec.template.spec.destination.name == $name) | select((.spec.template.spec.destination.server // "") == "") | .metadata.name')
-    for set_name in "${candidate_sets[@]}"; do
+    for set_name in ${candidate_sets[@]+"${candidate_sets[@]}"}; do
       printf '  - ArgoCD ApplicationSet targeting %s: %s\n' "${sandbox_name}" "${set_name}"
       owned_elsewhere="$(printf '%s' "${apps_json}" | jq --arg set "${set_name}" --arg name "${sandbox_name}" '[.items[]? | select(any(.metadata.ownerReferences[]?; .kind == "ApplicationSet" and .name == $set)) | select((.spec.destination.name // "") != $name or ((.spec.destination.server // "") != ""))] | length')"
       if (( owned_elsewhere > 0 )); then
@@ -146,7 +146,7 @@ if [[ "${argo_refused}" != 1 ]]; then
     if [[ "${readyz_reachable}" == 1 ]]; then
       printf '  - sandbox API is reachable; not deleting ArgoCD objects\n'
     else
-      for set_name in "${delete_sets[@]}"; do
+      for set_name in ${delete_sets[@]+"${delete_sets[@]}"}; do
         if kubectl --context "${hub_ctx}" -n "${argocd_ns}" --request-timeout=5s delete applicationset.argoproj.io --wait=false -- "${set_name}"; then
           printf '  - deleted ArgoCD ApplicationSet: %s\n' "${set_name}"
         else report_failure "could not delete ArgoCD ApplicationSet: ${set_name}"; fi

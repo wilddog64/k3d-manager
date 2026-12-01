@@ -15,16 +15,15 @@ The offline harness executes nine registered acceptance scenarios covering the `
 | `panels-multi-target` | Verifies whether summary panels differentiate target series; currently takes `max()` across targets and hides stale test runs. | `known_failing` |
 | `job-output` | Webhook job output reader and status API report exit code 7, failed classification, retain failing assertions and tails, and scrub canary credentials. | `passed` |
 | `cleanup-preview` | Stale sandbox cleanup preview avoids destructive commands (`bootout`, `delete-context`) and leaves scratch state empty. | `passed` |
-| `cleanup-ambient-confirm` | Stale sandbox cleanup script inherits ambient `CONFIRM=1` environment variables unless scrubbed by an isolation guard. | `known_failing` |
+| `cleanup-ambient-confirm` | Stale sandbox cleanup ignores ambient `CONFIRM=1`; only explicit confirmation enables cleanup. | `passed` |
 | `cleanup-vocabulary` | Webhook thread command parser rejects `cleanup-stale-sandbox apply` while the Slack relay accepts it. | `known_failing` |
 
 ### Known failing scenarios
 
-Four scenarios are registered as `known_failing`. These represent captured product contract gaps that are tracked in dedicated bug documents rather than weakened in test assertions:
+Three scenarios are registered as `known_failing`. These represent captured product contract gaps that are tracked in dedicated bug documents rather than weakened in test assertions:
 
 - `metrics-publication-failure`: [`docs/bugs/2026-11-26-test-metrics-exporter-exits-zero-when-push-fails.md`](../bugs/2026-11-26-test-metrics-exporter-exits-zero-when-push-fails.md) — Exporter exits 0 when Pushgateway PUT fails.
 - `panels-multi-target`: [`docs/bugs/2026-11-26-k3dm-tests-summary-panels-max-across-targets-hide-stale-test-all.md`](../bugs/2026-11-26-k3dm-tests-summary-panels-max-across-targets-hide-stale-test-all.md) — Summary panels 1-2 aggregate `max()` across targets, hiding stale `test-all` runs behind fresh `test` runs.
-- `cleanup-ambient-confirm`: [`docs/bugs/2026-11-26-stale-sandbox-cleanup-inherits-ambient-confirm.md`](../bugs/2026-11-26-stale-sandbox-cleanup-inherits-ambient-confirm.md) — Cleanup script inherits ambient `CONFIRM` from parent shells (also serves as positive control for the isolation guard).
 - `cleanup-vocabulary`: [`docs/bugs/2026-11-26-cleanup-stale-sandbox-apply-accepted-by-slash-command-refused-in-thread.md`](../bugs/2026-11-26-cleanup-stale-sandbox-apply-accepted-by-slash-command-refused-in-thread.md) — Relay accepts `apply` but thread parser expects `cleanup-stale-sandbox confirm`.
 
 ## 2. Run it

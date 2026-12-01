@@ -98,9 +98,16 @@ EOF
   _write_argocd_fixtures
   run env CONFIRM=1 "${REPO_ROOT}/bin/cleanup-stale-sandbox" --dry-run
   [ "$status" -eq 0 ]
+  [[ "$output" == *"DRY RUN: no changes made"* ]]
+  run grep -q 'bootout' "${BATS_TEST_TMPDIR}/launchctl.log"
+  [ "$status" -ne 0 ]
+  run grep -q ' delete ' "${BATS_TEST_TMPDIR}/kubectl.log"
+  [ "$status" -ne 0 ]
   run env CONFIRM=1 "${REPO_ROOT}/bin/cleanup-stale-sandbox"
   [ "$status" -eq 0 ]
-  [[ "$output" == *"ArgoCD deletes need --confirm (CONFIRM env is not enough)"* ]]
+  [[ "$output" == *"DRY RUN: no changes made"* ]]
+  run grep -q 'bootout' "${BATS_TEST_TMPDIR}/launchctl.log"
+  [ "$status" -ne 0 ]
   run grep -q ' delete ' "${BATS_TEST_TMPDIR}/kubectl.log"
   [ "$status" -ne 0 ]
 }
@@ -221,4 +228,15 @@ EOF
   [ "${status}" -eq 1 ]
   [[ "${output}" == *"FAILED: could not inspect kube contexts"* ]]
   [[ "${output}" == *"Cleanup incomplete"* ]]
+}
+
+@test "ambient CONFIRM without a flag remains a local preview" {
+  _write_argocd_fixtures
+  run env CONFIRM=1 "${REPO_ROOT}/bin/cleanup-stale-sandbox"
+  [ "${status}" -eq 0 ]
+  [[ "${output}" == *"DRY RUN: no changes made"* ]]
+  run grep -q 'bootout' "${BATS_TEST_TMPDIR}/launchctl.log"
+  [ "${status}" -ne 0 ]
+  run grep -q ' delete ' "${BATS_TEST_TMPDIR}/kubectl.log"
+  [ "${status}" -ne 0 ]
 }
