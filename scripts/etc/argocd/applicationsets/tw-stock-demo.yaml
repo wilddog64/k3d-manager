@@ -27,7 +27,7 @@ spec:
         namespace: stock-demo
       sources:
         - repoURL: https://github.com/wilddog64/tw-stock-demo
-          targetRevision: ccab875a711eec2124ca1d5919419c82ca58ed91  # tw-stock-demo v0.0.2 (M2a + M2a.1 landed head)
+          targetRevision: 880c079dd6f727e189209bdc587a5778ea2211d1  # tw-stock-demo v0.0.3 (live price between trades + nested last trade)
           path: .
         - repoURL: https://github.com/wilddog64/k3d-manager
           targetRevision: '${K3D_MANAGER_BRANCH}'
