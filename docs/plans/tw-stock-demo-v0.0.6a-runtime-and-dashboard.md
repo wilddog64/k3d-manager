@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.6 A — daily Job makes one attempt; Valuation shows names and plain dates; prices in NT$
 
-**Status:** DRAFT rev 1 — awaiting Fable review and operator intent approval (Claude, 2026-12-01)
+**Status:** DRAFT rev 2 — Fable APPROVE WITH NITS applied (see Review dispositions); awaiting operator intent approval (Claude, 2026-12-01)
 **Waiting on:** operator decision — since 2026-12-01 (intents)
 **Fixes:** P3 [`docs/tw-stock-demo/bugs/2026-12-01-tw-stock-demo-daily-cronjob-default-retries.md`](../tw-stock-demo/bugs/2026-12-01-tw-stock-demo-daily-cronjob-default-retries.md),
 P3 [`docs/tw-stock-demo/bugs/2026-11-30-tw-stock-demo-unpruned-old-dashboard-blocks-sidecar-provider.md`](../tw-stock-demo/bugs/2026-11-30-tw-stock-demo-unpruned-old-dashboard-blocks-sidecar-provider.md),
@@ -58,7 +58,8 @@ axis read `NT$2,280.00`.
 
 ## Change 1 — the daily Job never retries a pod (`deploy/jobs.yaml`)
 
-Insert `backoffLimit: 0` as the first key of the CronJob's `spec.jobTemplate.spec` (before `template:`, `:12`). Nothing
+Insert a new line `backoffLimit: 0` between `:12` (`    spec:` under `jobTemplate:`) and `:13` (`template:`), at the
+same 6-space indent as `template:`, matching the backfill Job's `backoffLimit: 0`. Nothing
 else in the file changes (schedule, timeZone, concurrencyPolicy, containers, the backfill Job).
 
 ## Change 2 — dashboard (`dashboards/tw-stock-demo.json`)
@@ -86,13 +87,19 @@ else in the file changes (schedule, timeZone, concurrencyPolicy, containers, the
     `panels[1]["fieldConfig"]["defaults"] == {"unit": "currency:financial:NT$", "decimals": 2}`, and that panels 2 and 7
     still have unit `locale` (existing `:251-252`).
   - The description loop (`:253-254`) becomes panels (1, 7) == `PANEL_TAIPEI_DESCRIPTION` and panel 2 == a new constant
-    `PANEL_FLOWS_DESCRIPTION` with the exact Change 2 text.
+    `PANEL_FLOWS_DESCRIPTION`, defined with the other constants at `:4-9` as a full string literal (the exact Change 2
+    text, not built by concatenation).
+  - Assert `"unit" not in panels[6]["fieldConfig"]["defaults"]` and `"fieldConfig" not in panels[3]` (Market open and
+    Valuation get no unit); the existing `:225` already pins Change percent's `percent`.
 - **`tests/test_sql.py::test_dashboard_sql_against_postgres`** (`:125`): add `"valuation"` (panel 3's rawSql) to
   `sql_queries`; insert valuation rows `('2330','2026-11-27',22.0,1.0,8.0)`, `('2330','2026-11-28',23.2,0.96,8.45)`,
-  `('2317','2026-11-28',13.8,3.15,1.62)` (2317 has no `ticker` row in this fixture; 0050 has a ticker row and no
-  valuation). Assert `query_rows(sql_queries["valuation"]) == [["2317","2026-11-28","13.8","3.15","1.62"],["2330 台積電","2026-11-28","23.2","0.96","8.45"]]`
-  (adjust only the numeric text to what Postgres prints for the column type in `sql/schema.sql`; the code labels,
-  dates, row count and order are fixed). Do not change the existing assertions in that test.
+  `('2317','2026-11-28',13.8,3.15,1.62)`, `('0050','2026-11-28',NULL,3.5,NULL)` (2317 has no `ticker` row in this
+  fixture; 0050's ticker name equals its code, as the backfill stores names until the first daily run). Assert
+  `query_rows(sql_queries["valuation"]) == [["0050","2026-11-28","","3.5",""],["2317","2026-11-28","13.8","3.15","1.62"],["2330 台積電","2026-11-28","23.2","0.96","8.45"]]`
+  (verified by Fable on the pinned image for the 2317/2330 rows). Also assert
+  `query_rows("SELECT pg_typeof(trade_date) FROM (" + sql_queries["valuation"] + ") q") == [["text"],["text"],["text"]]`
+  — psql prints a `date` and a `YYYY-MM-DD` text identically, so only the type proves the date is pre-formatted.
+  Do not change the existing assertions in that test.
 - No network in tests.
 
 ## Change 4 — docs
@@ -108,7 +115,7 @@ else in the file changes (schedule, timeZone, concurrencyPolicy, containers, the
 - **`docs/data-model.md:58-59`:** Valuation row "Latest `valuation` row for every code, labelled `code name` from
   `ticker` (as the picker), date only, independent of the picker"; Last price row: append "; shown in NT$". Add a line
   under the panel table: "Institutional net flows start with the first daily run; the backfill loads prices only."
-- **`CHANGELOG.md`:** new top section `## v0.0.6 (unreleased)` with: "Daily Job makes one attempt; Valuation shows
+- **`CHANGELOG.md`:** change `## v0.0.5 (unreleased)` to `## v0.0.5 (2026-12-01)` (merged and deployed that day), and add a new top section `## v0.0.6 (unreleased)` with: "Daily Job makes one attempt; Valuation shows
   `code name` and plain dates; Last price and the K-line axis in NT$; flows panel says when its data starts; upgrade note:
   deleting the old dashboard ConfigMap is required."
 
@@ -118,7 +125,8 @@ else in the file changes (schedule, timeZone, concurrencyPolicy, containers, the
 - Do not change `stockdemo/`, `sql/`, the backfill Job, the hook annotations, `activeDeadlineSeconds`, the live poller, or
   any PromQL.
 - Do not use unit `prefix:NT$` or `currency:NT$` (Proof A: no separators / scaled).
-- Do not change Volume (panel 7) or net flows (panel 2) units; do not add a unit to Change percent or Market open.
+- Do not change Volume (panel 7) or net flows (panel 2) units (`fullCurrency` also prints negatives as `NT$-5.00`);
+  do not change Change percent's `percent`; do not add a unit to Market open or Valuation.
 - Do not rename the dashboard, ConfigMap, key or uid; do not reformat the JSON file.
 - Do not fix the MA20/MA60 test gap, lint or promtool gating here (spec B).
 - k3d-manager files are out of scope. No network in tests. Do not commit; Claude commits and lands.
@@ -144,11 +152,11 @@ Grep of tw-stock-demo at `de51e5c` for `backoffLimit`, `stock-demo-daily`, `PANE
 
 - **CronJob retry (writer `deploy/jobs.yaml:11-12`):** reader the Kubernetes Job controller; tests `tests/test_assets.py:116-131`
   (edited), `tests/test_sql.py:83-123` reads the CronJob's containers/env only (unchanged); docs
-  `docs/operations.md:54,66`, `docs/architecture.md:52` (edited / still true). k3d-manager: none.
+  `docs/operations.md:56,66`, `docs/architecture.md:52` (edited / still true). k3d-manager: none.
 - **Panel 3 SQL / panel 1, 2, 4 fieldConfig and descriptions (writer `dashboards/tw-stock-demo.json`):** readers Grafana
   (sidecar-provisioned ConfigMap `tw-stock-demo-dashboard-v2`, generated by `kustomization.yaml`); tests
   `tests/test_assets.py:8,109,161-263` (edited), `tests/test_sql.py:125-…` (edited), `tests/test_promql.py` (reads panel
-  exprs only, unchanged); docs `docs/data-model.md:58-59` (edited). k3d-manager: the ApplicationSet syncs the ConfigMap;
+  exprs only, unchanged); docs `docs/data-model.md:58-59` (edited), `docs/development.md:16-17` (still true). k3d-manager: the ApplicationSet syncs the ConfigMap;
   `scripts/etc/argocd/applicationsets/tw-stock-demo.yaml:30` pin is bumped by Claude after merge. No other reader.
 - **`ticker` table:** read-only use (already read by the picker query); writer `sql/load.sql`, unchanged.
 
@@ -170,7 +178,7 @@ must_not:
   - id: V6A-N1
     text: a CronJob with no backoffLimit (Kubernetes default 6), or a non-int 0 (false, 0.0, "0"), or 1, passes the tests (red on de51e5c)
   - id: V6A-N2
-    text: a Valuation query that shows a bare code for a stock with a ticker name, shows a time-of-day on trade_date, drops a code with no ticker row, or returns an older row for a code, passes the tests (red on de51e5c for the first two)
+    text: a Valuation query that shows a bare code for a stock with a ticker name, repeats the code when the name equals it, returns trade_date as a date rather than YYYY-MM-DD text, drops a code with no ticker row, or returns an older row for a code, passes the tests (red on de51e5c for the bare code and the date type)
   - id: V6A-N3
     text: a Last price or K-line unit other than currency:financial:NT$ (missing, prefix:NT$, currency:NT$), or a changed Volume/net flows unit, passes the tests (red on de51e5c for the missing unit)
 evidence:
@@ -192,8 +200,9 @@ evidence:
     command: >-
       make test-sql (docker, REQUIRE_PSQL=1) runs the deployed panel 3 SQL against Postgres with the Change 3 fixture
       and asserts the two rows exactly. Mutants, each making it fail: CASE dropped (bare code); to_char removed (raw
-      date/timestamp text); LEFT JOIN → JOIN (2317 disappears); ORDER BY v.trade_date ASC (older 2330 row). Red on
-      de51e5c: the same assertion against the de51e5c panel 3 SQL fails (bare 2330)
+      date: pg_typeof assertion fails); `AND t.name <> v.code` dropped (0050 shows "0050 0050"); LEFT JOIN → JOIN (2317
+      disappears); ORDER BY v.trade_date ASC (older 2330 row). Red on de51e5c: the row assertion fails (bare 2330) and
+      the pg_typeof assertion fails (date)
     intent: >-
       The tests run the real Valuation query against a real Postgres and fail unless each stock shows its Chinese name
       next to the code, a plain date, its latest numbers, and stocks without a name still appear.
@@ -211,7 +220,9 @@ evidence:
       After the operator merges the v0.0.6 PR, Claude bumps the pin, the operator runs make hub-deploy. Claude,
       read-only through the operator's hub pane: kubectl -n stock-demo get cronjob stock-demo-daily -o
       jsonpath='{.spec.jobTemplate.spec.backoffLimit}' prints 0; panel 3 SQL from ConfigMap tw-stock-demo-dashboard-v2
-      run in stock-demo-pg-0 returns rows for 2317, 2330 and 2454, each labelled with its name from the hub's ticker table, with YYYY-MM-DD dates. Operator
+      (kubectl -n stock-demo get cm tw-stock-demo-dashboard-v2 -o json | jq -r '.data["tw-stock-demo-v2.json"] |
+      fromjson | .panels[] | select(.id==3) | .targets[0].rawSql', piped to kubectl exec -i stock-demo-pg-0 -- psql -At)
+      returns exactly three rows (0050 and 6488 have no TWSE valuation): rows for 2317, 2330 and 2454, each labelled with its name from the hub's ticker table, with YYYY-MM-DD dates. Operator
       screenshot of https://grafana.3ai-talk.org/d/tw-stock-demo: Valuation with names and plain dates, Last price
       NT$… with separators, K-line axis in NT$, flows panel info text
     intent: >-
@@ -227,3 +238,19 @@ interface:
 `make test` green (report pass/skip counts and each skip reason), `make lint` clean, and `make test-sql` if docker is
 available in your sandbox (say if it is not). No network in tests. Do not commit; list the changed files in your last
 message.
+
+## Review dispositions (Fable blind review, rev 1 → rev 2, 2026-12-01)
+
+Verdict APPROVE WITH NITS; Valuation SQL run on the pinned postgres:17-alpine (17.12) returns the expected rows exactly.
+1. to_char mutant not killed (psql prints date and text alike): **added the pg_typeof assertion**; N2/E2 reworded.
+2. `t.name <> v.code` untested: **added a 0050 valuation row** (NULL pe/pb) and the mutant.
+3. Change percent already has a unit: **reworded** What NOT to Do; asserts for Market open and Valuation added.
+4. Insertion point: **exact lines and indent** given.
+5. operations.md reader line **corrected** to `:56`.
+6. `PANEL_FLOWS_DESCRIPTION` **a literal with the constants at `:4-9`**.
+7. Two unreleased sections: **v0.0.5 dated 2026-12-01**.
+8. **Added** reader `docs/development.md:16-17`.
+9. E4 SQL step **given as a jq pipeline**; three rows is the pass condition. Names depend on the hub's daily run, which
+   has run (picker showed `2330 台積電`, 2026-12-01).
+10. Intent line pending operator approval.
+11. Negatives note **added** to What NOT to Do. Candlestick axis unit is proven by the E4 screenshot.
