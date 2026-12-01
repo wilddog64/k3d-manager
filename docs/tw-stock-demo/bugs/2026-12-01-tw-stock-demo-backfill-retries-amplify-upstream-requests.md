@@ -1,12 +1,14 @@
 # tw-stock-demo backfill: a failure anywhere in the Job re-fetches the whole history from TWSE/FinMind, multiplied by the Job and ArgoCD retry layers
 
-**Status:** OPEN — captured, not triaged
+**Status:** OPEN — triaged
 **Priority:** P3 (proposed; no harm observed — a politeness and IP-block risk against public exchange APIs, only when the backfill fails)
 **Classified:** P3 by Fable (blind, doc only), 2026-12-01 — no incident or harm observed: a latent retry-amplification (politeness/IP-block) risk against public APIs in a demo, reached only when the backfill Job fails
 **Introduced by:** tw-stock-demo `1ab8f65` (M1: Sync-hook backfill Job with `backoffLimit: 1`, re-fetch in an initContainer) together with k3d-manager's tw-stock-demo ApplicationSet `retry: {limit: 5}`; widened by v0.0.5b (6 → 11 months, 30 → 55 requests per run)
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-01
+**Triage:** carry → tw-stock-demo v0.0.5 — operator 2026-12-01 ("agree": follow-up after `tsd-v005b-deeper-backfill` lands, same file `deploy/jobs.yaml`)
+**Branch:** tw-stock-demo `v0.0.5`
+**Waiting on:** dispatch — since 2026-12-01 (after 5b lands)
 **Prior art:** exact list of `docs/tw-stock-demo/bugs/` — none on retries or backfill; `make find-similar-docs` not run (vector store unavailable from this session)
 **Found by:** Claude, 2026-12-01, while comparing the stack with Uber's "How Uber Protects Against Retry Storms" (2026-09-17) at the operator's request
 
