@@ -8,6 +8,7 @@
 **Introducing change reviewed:** unknown
 **Triage:** carry → tw-stock-demo v0.0.5 — operator 2026-12-01 ("agree": follow-up after `tsd-v005b-deeper-backfill` lands, same file `deploy/jobs.yaml`)
 **Branch:** tw-stock-demo `v0.0.5`
+**Fix spec:** [`docs/plans/tw-stock-demo-v0.0.5c-backfill-single-attempt.md`](../../plans/tw-stock-demo-v0.0.5c-backfill-single-attempt.md) (rev 2, intents pending)
 **Waiting on:** dispatch — since 2026-12-01 (after 5b lands)
 **Prior art:** exact list of `docs/tw-stock-demo/bugs/` — none on retries or backfill; `make find-similar-docs` not run (vector store unavailable from this session)
 **Found by:** Claude, 2026-12-01, while comparing the stack with Uber's "How Uber Protects Against Retry Storms" (2026-09-17) at the operator's request
@@ -20,10 +21,10 @@ No incident. Reading the three retry layers at tw-stock-demo `9c3d5255` and k3d-
 |---|---|---|
 | Loader | `stockdemo/fetch.py:7-18` | `get_json(..., retries=1)`: 2 attempts per URL, 1 s apart, 20 s timeout each |
 | Loader fallback | `stockdemo/export.py:66-80` | a failed TWSE month falls back to FinMind (2 more attempts); a failure is printed and skipped; `backfill()` exits 2 only when **no** rows at all were fetched (`:81`) |
-| Job | `deploy/jobs.yaml:58-62` | Sync hook, `BeforeHookCreation`, `backoffLimit: 1`, `activeDeadlineSeconds: 1800`, `restartPolicy: Never`; the fetch runs in the `export` initContainer (`:33`) and the Postgres load in the `load` container (`:41`, `ON_ERROR_STOP=1`) |
+| Job | `deploy/jobs.yaml:58-62` | Sync hook, `BeforeHookCreation`, `backoffLimit: 1`, `activeDeadlineSeconds: 1800`, `restartPolicy: Never`; the fetch runs in the `export` initContainer (`:84` at `5103ff4`) and the Postgres load in the `load` container (`:92`, `ON_ERROR_STOP=1`) |
 | ArgoCD | k3d-manager `scripts/etc/argocd/applicationsets/tw-stock-demo.yaml:36-39` | `automated: {prune: true, selfHeal: true}`, `retry: {limit: 5, backoff: 30s ×2, max 5m}` |
 
-**The realistic trigger is downstream, not upstream.** The fetch layer already absorbs a single upstream's failure (TWSE down → FinMind). But if the **load** step fails — Postgres not ready yet during the same sync, a restart, a schema or role error — the pod fails after a *successful* fetch. The Job's `backoffLimit: 1` then starts a new pod, whose initContainer re-fetches the whole history; and if the Job fails, the Sync hook fails the sync, and (pending proof, below) ArgoCD's retry re-runs the hook up to 5 more times. Worst case **2 pods × 6 syncs = 12 full backfills ≈ 660 requests** (12 × 55 with v0.0.5b) to TWSE and FinMind for an error neither caused. That is Uber's retry-storm pattern: retries at every layer, triggered by an error the retried dependency does not own.
+**The realistic trigger is downstream, not upstream.** The fetch layer already absorbs a single upstream's failure (TWSE down → FinMind). But if the **load** step fails — a Postgres restart mid-load, a schema or role error, a wrong password ("not ready yet" is largely ruled out: Postgres is sync wave 0 with a `pg_isready` probe, `deploy/postgres.yaml:41-43`) — the pod fails after a *successful* fetch. The Job's `backoffLimit: 1` then starts a new pod, whose initContainer re-fetches the whole history; and if the Job fails, the Sync hook fails the sync, and (pending proof, below) ArgoCD's retry re-runs the hook up to 5 more times. Worst case **2 pods × 6 syncs = 12 full backfills ≈ 660 requests** (12 × 55 with v0.0.5b) to TWSE and FinMind for an error neither caused. That is Uber's retry-storm pattern: retries at every layer, triggered by an error the retried dependency does not own.
 
 The upstream-outage case is smaller but also amplified: with both TWSE and FinMind failing, each month costs 4 attempts and the run exits 2, so the same Job × ArgoCD multiplication applies (bounded per run by the 1800 s deadline when requests time out rather than fail fast).
 

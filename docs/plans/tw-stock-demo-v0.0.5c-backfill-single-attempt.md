@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.5c — backfill Job makes one attempt: a failure no longer re-fetches the whole history inside the Job
 
-**Status:** SPEC WRITTEN — rev 1 (Claude, 2026-12-01); Fable blind review pending; intents pending
+**Status:** SPEC WRITTEN — rev 2 (Claude, 2026-12-01; Fable blind review rev 1 NEEDS FIXES, all applied — see Review dispositions); intents pending
 **Fixes:** P3 [`docs/tw-stock-demo/bugs/2026-12-01-tw-stock-demo-backfill-retries-amplify-upstream-requests.md`](../tw-stock-demo/bugs/2026-12-01-tw-stock-demo-backfill-retries-amplify-upstream-requests.md)
 (triage: carry → tw-stock-demo v0.0.5, operator 2026-12-01 "agree"; after 0.0.5b lands, same file).
 Everything the worker needs is in this file.
@@ -41,16 +41,38 @@ is 300 requests/hour, and when TWSE is down every month falls back to FinMind (`
 
 ### After this change
 
-Per revision: 6 sync runs × 1 pod = at most **6 full backfills ≈ 330 requests**, and only when the failure persists through
-every retry. A one-off failure costs one backfill, then ArgoCD's next attempt.
+Per automated sync of a revision: 6 sync runs × 1 pod = at most **6 full backfills ≈ 330 requests** (counting runs whose
+fetch succeeded; under upstream failure each URL costs 2 attempts, `stockdemo/fetch.py:7-17`), and only when the failure
+persists through every retry. A one-off failure costs one backfill, then ArgoCD's next attempt. A manual sync starts a
+new budget.
 
 ### Residual risk (accepted unless the operator chooses otherwise; open questions)
 
-- ArgoCD's sync retry still re-runs the hook up to 5 times per revision. With TWSE fully down, 6 runs × 55 FinMind
-  fallbacks could pass FinMind's 300/hour. Closing that needs either a per-app retry change in k3d-manager or making an
-  all-upstreams-down backfill exit 0 (open questions 1-2). Neither is in this spec.
-- The daily CronJob (`deploy/jobs.yaml:1-50`) keeps its own Job defaults; it fetches one day (a handful of requests) and
-  is not a hook, so ArgoCD does not retry it. Out of scope.
+ArgoCD's sync retry still re-runs the hook up to 5 times per automated sync of a revision. TWSE down alone does **not**
+trigger it: FinMind supplies the rows, `backfill()` returns 0 (`stockdemo/export.py:81`) and the Job succeeds after one run
+of 55 FinMind requests. Six runs need the Job to fail:
+
+- **(a) Load-side failure** (Postgres restart mid-load, schema or role error, wrong password): 6 × 55 = 330 requests, of
+  which 66 go to FinMind (330 if TWSE is also down).
+- **(b) Both upstreams failing:** 2 attempts per URL, so up to 88 TWSE + 110 FinMind attempts per run and about 660 FinMind
+  attempts per revision against a service that is already failing; each run is bounded by the 1800 s deadline when requests
+  time out. Open question 2 addresses (b) only.
+
+Closing (a) without touching k3d-manager needs a preflight (see Considered alternatives); closing both needs a per-app
+retry change in k3d-manager (open question 1).
+
+**Daily CronJob** (`deploy/jobs.yaml:1-50`): its `jobTemplate` has no `backoffLimit` (`:11-12`), so by Proof 1 it allows 6
+retries — up to 7 pods per scheduled run, each re-running `export daily`, which exits 2 whenever `STOCK_DAY_ALL` is
+unreachable or empty (`stockdemo/export.py:57`; holidays and TWSE maintenance, `docs/operations.md:66`). About 7 × 4 URLs ×
+2 attempts = 56 requests per failing day; not ArgoCD-multiplied. Out of scope for this spec; open question 3.
+
+### Considered alternatives (not in scope)
+
+- **Preflight initContainer** before `export` (same pinned postgres image, `pg_isready -h stock-demo-pg` plus
+  `psql -c 'select 1'`): a Postgres-unreachable or bad-credential failure would then cost zero upstream requests on all 6
+  ArgoCD runs. Small benefit given Proof 3 (Postgres readiness is gated), needs the securityContext and limits that
+  `tests/test_assets.py:79-82` enforce, and is a second container. Declined unless the operator wants it.
+- **Wait loop in the load container:** little benefit for the same reason. Declined.
 
 ## Change 1 — the backfill Job never retries a pod (`deploy/jobs.yaml:61`)
 
@@ -60,22 +82,25 @@ delete-policy annotations, the sync wave, both containers, the CronJob.
 ## Change 2 — tests (`tests/test_assets.py`)
 
 - The **existing** assertion `assert job["spec"]["backoffLimit"] == 1` (`tests/test_assets.py:129`) becomes
-  `assert "backoffLimit" in job["spec"] and job["spec"]["backoffLimit"] == 0`. The key check is required: an absent field
-  defaults to 6 (Proof 1). Keep every other assertion in that test unchanged.
+  `assert type(job["spec"].get("backoffLimit")) is int and job["spec"]["backoffLimit"] == 0`. The type check matters:
+  YAML `false` and `0.0` both compare `== 0` in Python, and an absent key (default 6, Proof 1) gives `None`. Keep every
+  other assertion in that test unchanged.
 - No new test file. No network.
 
 ## Change 3 — docs
 
-- **`docs/architecture.md:42`:** after "an ArgoCD Sync hook that runs on every sync" add "; a failed run is not retried by
-  the Job (`backoffLimit: 0`), and ArgoCD retries a failed sync at most 5 times per revision".
-- **`docs/data-sources.md:37`:** append " A failed backfill is not retried inside the Job; at most 6 runs per revision
-  (one per ArgoCD sync attempt)."
+- **`docs/architecture.md`** "Failure behaviour" table (`:50-56`): add a row "The backfill Job fails (load error, or no
+  rows fetched) | the Job makes one attempt (`backoffLimit: 0`), so the fetch is not repeated inside the Job; the Sync hook
+  fails the sync. On the hub, ArgoCD's automated sync retries up to 5 times per revision (k3d-manager ApplicationSet);
+  with `kubectl apply -k` there is no retry". Leave `:42` as is.
+- **`docs/data-sources.md:37`:** append " A failed backfill is not retried inside the Job; on the hub, at most 6 runs per
+  automated sync of a revision (ArgoCD's retry; a manual sync starts another)."
 - **`docs/operations.md`** troubleshooting table (`:66` area): add a row — "Backfill Job failed (sync failed) | The Job
-  makes one attempt (`backoffLimit: 0`). Check the `export` and `load` container logs; ArgoCD retries the sync up to 5
-  times, then stops for that revision. Fix the cause, then sync again (or wait for the next daily run to fill the newest
-  day)."
+  makes one attempt (`backoffLimit: 0`). Check the `export` and `load` container logs. On the hub, ArgoCD retries the
+  sync up to 5 times, then stops for that revision. Fix the cause, then sync again; the daily run fills only the newest
+  day, so history still needs a successful backfill."
 - **`CHANGELOG.md`** v0.0.5 line: append "; the backfill Job no longer retries a failed pod, so a failure does not
-  re-fetch the whole history inside the Job (0.0.5c)".
+  re-fetch the whole history inside the Job (0.0.5c)". Leave the older "one retry" entry (history).
 
 ## What NOT to Do
 
@@ -93,7 +118,7 @@ delete-policy annotations, the sync wave, both containers, the CronJob.
 |---|---|
 | `deploy/jobs.yaml` | `:61` `backoffLimit: 0` (Change 1) |
 | `tests/test_assets.py` | `:129` existing assertion → key present and 0 (Change 2) |
-| `docs/architecture.md` | `:42` (Change 3) |
+| `docs/architecture.md` | Failure behaviour table row (Change 3) |
 | `docs/data-sources.md` | `:37` (Change 3) |
 | `docs/operations.md` | troubleshooting row (Change 3) |
 | `CHANGELOG.md` | v0.0.5 line (Change 3) |
@@ -105,10 +130,12 @@ The backfill Job's retry behaviour (`spec.backoffLimit`). Grep of tw-stock-demo 
 
 - **writer:** `deploy/jobs.yaml:61` — edited.
 - **reader:** Kubernetes Job controller (Proof 1).
-- **tests:** `tests/test_assets.py:129` — edited; `tests/test_sql.py` rewrites the load command only, unchanged.
-- **docs:** `docs/architecture.md:42`, `docs/data-sources.md:37`, `docs/operations.md` — updated; `docs/operations.md:57`
-  (re-running the Job by hand) still true.
-- **k3d-manager:** the ApplicationSet syncs the manifest; no reader of `backoffLimit` (grep: none). Pin bump after merge
+- **tests:** `tests/test_assets.py:129` — edited; `tests/test_export.py:54` reads the backfill Job's export command (the
+  11-month argument), unchanged; `tests/test_sql.py:96-97` reads the CronJob document, not the backfill Job, unchanged.
+- **docs:** `docs/architecture.md` (Failure behaviour table), `docs/data-sources.md:37`, `docs/operations.md` — updated;
+  `docs/architecture.md:42` and `docs/operations.md:57` (re-running the Job by hand) still true.
+- **k3d-manager:** the ApplicationSet syncs the manifest; no reader of `backoffLimit` or `stock-demo-backfill` in
+  `scripts/`, `bin/` or the `Makefile` (grep: none; confirmed by the Fable review). Pin bump after merge
   is Claude's, as for the rest of v0.0.5.
 
 ## Acceptance
@@ -118,43 +145,34 @@ must:
   - id: V5C-M1
     text: the stock-demo-backfill Job declares backoffLimit 0 (key present); activeDeadlineSeconds 1800, the Sync hook and BeforeHookCreation annotations, the sync wave and both containers are unchanged; the daily CronJob is unchanged
   - id: V5C-M2
-    text: docs/architecture.md, docs/data-sources.md, docs/operations.md and CHANGELOG.md say the backfill makes one attempt per sync and ArgoCD retries at most 5 times per revision
+    text: docs/architecture.md, docs/data-sources.md, docs/operations.md and CHANGELOG.md say the backfill makes one attempt per sync and, on the hub, ArgoCD's automated sync retries at most 5 times per revision
 must_not:
   - id: V5C-N1
     text: a backfill Job with backoffLimit 1 (the 5103ff4 manifest) passes the tests (red on 5103ff4)
   - id: V5C-N2
-    text: a backfill Job with no backoffLimit key (Kubernetes default 6) passes the tests
+    text: a backfill Job with no backoffLimit key (Kubernetes default 6), or a non-int 0 (false, 0.0, "0"), passes the tests (mutant guard; the key is present on pre-fix code)
 evidence:
   - id: V5C-E1
     proves: [V5C-M1, V5C-N1, V5C-N2]
     kind: offline
     command: >-
-      make test and make lint (Claude on m4, PYTHONDONTWRITEBYTECODE=1). The changed test is red on the 5103ff4
-      manifest. Mutants, each making it fail: backoffLimit 0 → 1; backoffLimit removed; backoffLimit 0 → "0" (string);
-      activeDeadlineSeconds 1800 → 900 (existing assertion, positive control)
+      make test and make lint (Claude on m4, PYTHONDONTWRITEBYTECODE=1), with test_hub_ready_assets shown as run, not
+      skipped (it skips without kustomize/kubectl or PyYAML, tests/test_assets.py:101-105). The changed assertion is
+      run against the 5103ff4 manifest and its failure pasted (red on pre-fix). Mutants, each making it fail:
+      backoffLimit 0 → 1; backoffLimit removed; 0 → "0"; 0 → false; 0 → 0.0. git diff 5103ff4 -- deploy/jobs.yaml
+      shows exactly one changed line (:61), so the containers, annotations and CronJob are unchanged
     intent: >-
       Pending operator approval. The tests now fail if the backfill job is allowed to retry itself, including by
-      leaving the setting out (Kubernetes would then retry up to 6 times).
+      leaving the setting out (Kubernetes would then retry up to 6 times), and the change touches nothing else in
+      the job.
   - id: V5C-E2
-    proves: [V5C-M1]
-    kind: offline
-    command: >-
-      Claude, before land, on m4 with OrbStack Kubernetes in a throwaway namespace: apply a copy of the backfill Job
-      whose export initContainer is replaced by `sh -c 'echo fetched; exit 0'` and whose load container is replaced by
-      `sh -c 'exit 1'`, same backoffLimit and restartPolicy; wait for the Job to finish; kubectl get pods shows exactly
-      1 pod and the Job condition Failed/BackoffLimitExceeded. Same with backoffLimit 1 shows 2 pods (positive control).
-      Delete the namespace
-    intent: >-
-      Pending operator approval. On a real Kubernetes, a backfill that fails at the database step runs the download
-      once, not twice.
-  - id: V5C-E3
     proves: [V5C-M2]
     kind: offline
     command: Claude reads the docs and CHANGELOG diff against Change 3
     intent: >-
       Pending operator approval. The docs tell an operator that a failed backfill is not retried inside the Job and
       what to do when it fails.
-  - id: V5C-E4
+  - id: V5C-E3
     proves: [V5C-M1]
     kind: live
     command: >-
@@ -166,20 +184,48 @@ interface:
   - deploy/jobs.yaml Job stock-demo-backfill spec.backoffLimit 0 (int)
 ```
 
+No cluster test of the Job behaviour: m4 has no local Kubernetes context (only `ubuntu-hostinger` and `ubuntu-k3s`,
+2026-12-01), and creating test Jobs on either would change an outward-facing cluster. Proof 1 (controller source at the
+hub's version) covers the behaviour.
+
 ## Pre-fix red record (Claude, m4-air, 2026-12-01)
 
-At `5103ff4`, `deploy/jobs.yaml:61` is `backoffLimit: 1` and `tests/test_assets.py:129` asserts `== 1`, so the changed
-assertion (`== 0`, key present) is red on the current manifest by construction.
+At `5103ff4`, `deploy/jobs.yaml:61` is `backoffLimit: 1`, so the changed assertion fails on it. Claude runs it against
+that manifest at verify time and pastes the failure into the evidence file (V5C-E1).
 
 ## Worker definition of done
 
-`make test` green (report pass/skip counts and each skip reason), `make lint` clean. No network. Do not commit; list the
-changed files in your last message.
+`make test` green (report pass/skip counts and each skip reason; say whether `test_hub_ready_assets` ran), `make lint`
+clean. No network. Do not commit; list the changed files in your last message.
 
 ## Open questions for the operator
 
 1. **ArgoCD retry for this app.** Keep `retry: {limit: 5}` on the tw-stock-demo ApplicationSet (recommended: it also
    covers manifest-apply hiccups, and the storm is bounded per revision), or lower it in a separate k3d-manager change?
-2. **Total upstream outage.** Keep `backfill` exiting 2 when no rows were fetched (recommended: the failure stays visible
-   and ArgoCD stops after 6 runs), or exit 0 with a warning so an outage never fails the sync (hides the failure; the
-   daily job would refill)?
+   Removing `retry` does not disable it: automated sync defaults to limit 5 (Argo CD v3.5.5
+   `controller/appcontroller.go:2475-2479`), so lowering needs an explicit `limit`. The app is multi-source, so a
+   hub-promote of `deploy/hub` while it is failing grants a fresh 6-run budget (not verified whether the app stays
+   OutOfSync after a hook failure).
+2. **Total upstream outage (case b).** Keep `backfill` exiting 2 when no rows were fetched (recommended: the failure stays
+   visible and ArgoCD stops after 6 runs), or exit 0 with a warning so an outage never fails the sync (hides the failure;
+   the daily job would refill only the newest day)?
+3. **Daily CronJob retries.** Its Job allows 6 retries by default (up to 7 pods, about 56 requests on a failing day).
+   Recommended: capture it as its own P3 bug for a later patch (keep this spec one line). Alternative: add
+   `backoffLimit: 0` to the CronJob `jobTemplate` in this same change (same file, one more line and test).
+
+## Review dispositions (Fable, rev 1 → rev 2, 2026-12-01)
+
+1. Blocker, E2 would hit Hostinger (no local context): **dropped the cluster check**; Proof 1 covers the behaviour.
+2. E2 stub Job could not fail as expected: moot (E2 dropped).
+3. Residual risk misdescribed: **rewritten** as cases (a) and (b); open question 2 limited to (b).
+4. CronJob understated: **stated the numbers**, added open question 3.
+5. Bug doc's leading trigger contradicted by Proof 3: **fixed in the bug doc**, plus its line cites.
+6. Contract readers: **added** `tests/test_export.py:54`, corrected `tests/test_sql.py:96-97`.
+7. M1 unchanged clauses unproven, possible skip: **E1 now requires** the one-line `git diff` and that
+   `test_hub_ready_assets` ran.
+8. Assertion type hole and wording: **`type(...) is int`**, `false`/`0.0` mutants added, N2 labelled a mutant guard,
+   red-on-pre-fix to be pasted at verify time.
+9. Docs wording: **attributed** the 5 retries to the hub's ApplicationSet; "per automated sync"; history still needs a
+   backfill; row moved to the architecture Failure behaviour table.
+10. Open question 1: **added** the default-limit and multi-source facts.
+11. Preflight initContainer: **listed** under Considered alternatives, declined.
