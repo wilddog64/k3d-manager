@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.4c — docs for the Taiwan dashboard
 
-**Status:** READY — rev 2 (Fable review applied); intents re-shown before dispatch
+**Status:** LANDED — tw-stock-demo@6c2fe442 (auto: land 2026-11-30; verify pending); rev 2 (Fable review applied); intents re-shown before dispatch
 **Parent:** [`tw-stock-demo-v0.0.4-taiwan-dashboard.md`](tw-stock-demo-v0.0.4-taiwan-dashboard.md); runs in parallel with sibling a (dashboard JSON). Everything you need is in this file; do not read or edit the dashboard JSON.
 **Approval:** operator 2026-11-30 — "split plan up and dispatch across Luna and Flash" (Flash unavailable; Luna)
 **Repo / branch:** `wilddog64/tw-stock-demo`, task branch from `v0.0.4`
