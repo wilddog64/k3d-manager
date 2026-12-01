@@ -1,127 +1,74 @@
 # tw-stock-demo v0.0.4 — Taiwan K-line dashboard, readable live tiles, Chinese names in the picker
 
-**Status:** DRAFT — awaiting Fable blind review and intent approval
+**Status:** DRAFT — rev 2 applies Fable blind review (NEEDS FIXES: 1 blocker, 6 should-fix, 6 nits, all taken); split into children a/b/c; reworded intents await re-approval
 **Tracked:** tw-stock-demo (OOB repo); ideas row 2026-11-30 "tw-stock-demo v0.0.4 dashboard" (`docs/ideas.md:187`); folds in P2 bug [`docs/tw-stock-demo/bugs/2026-11-30-tw-stock-demo-stat-panels-no-data-under-30-day-range.md`](../tw-stock-demo/bugs/2026-11-30-tw-stock-demo-stat-panels-no-data-under-30-day-range.md)
-**Approval:** operator 2026-11-30 — "can you write 0.0.4 spec, and have fable to review it"
-**Repo / branch:** `wilddog64/tw-stock-demo`, task branch from `v0.0.4` (Claude cuts `v0.0.4` from `main` at `4f458f5` before dispatch)
+**Approval:** operator 2026-11-30 — "can you write 0.0.4 spec, and have fable to review it"; split: "can you split plan up and dispatch across Luna and Flash" (Flash unavailable: agy auth expired 2026-11-30 19:10 PST, all children to Luna)
+**Repo / branch:** `wilddog64/tw-stock-demo`, task branches from `v0.0.4` (Claude cuts `v0.0.4` from `main` at `4f458f5` before dispatch)
 **Risk:** low (one dashboard JSON file, its tests and docs; no poller, SQL schema, manifest or cluster change)
-**Implementer:** Luna (codex, `gpt-6-luna`). **Verifier:** Claude, from `## Acceptance` only.
+**Implementer:** Luna (codex, `gpt-6-luna`), three children. **Verifier:** Claude, from each child's `## Acceptance` and this parent's.
 **Filed:** 2026-11-30
+**Intent approval:** pending — rev 1 intents approved by operator 2026-11-30 ("intents approve"); rev 2 reworded, re-shown 2026-11-30 19:35 PST
+**Review:** Fable blind review 2026-11-30 19:15 PST; blocker reproduced by Claude with promtool 3.1.0 on m4 (spec expression returned 100/+2 where 95/−3 was right)
+
+## Children (no file shared between children; each spec is self-contained)
+
+| Child | Spec | Files | Order |
+|---|---|---|---|
+| a | [`tw-stock-demo-v0.0.4a-dashboard.md`](tw-stock-demo-v0.0.4a-dashboard.md) | `dashboards/tw-stock-demo.json`, `tests/test_assets.py` | first |
+| c | [`tw-stock-demo-v0.0.4c-docs.md`](tw-stock-demo-v0.0.4c-docs.md) | `docs/data-model.md`, `docs/development.md`, `docs/operations.md`, `README.md`, `CHANGELOG.md` | parallel with a |
+| b | [`tw-stock-demo-v0.0.4b-query-tests.md`](tw-stock-demo-v0.0.4b-query-tests.md) | `tests/test_sql.py`, `tests/test_promql.py` (new) | after a lands (runs a's queries) |
 
 ## Why
 
-1. The friend who asked for the demo reads charts the Taiwan way: red candle = up, green = down. Grafana's candlestick
-   default is the reverse (`colors.up` default `"green"`, `colors.down` default `"red"`).
-2. The SQL already computes MA5/MA20/MA60 but the panel does not draw them: `includeAllFields` defaults to `false`.
-   MA10 is missing.
-3. Live tiles (P2 bug above): on the 30-day range the stat panels show No data for up to one query step after a poller
-   restart, and on a short range they show one series per pod with every label as a title (operator screenshots,
-   2026-11-30 18:40 and 18:50 PST).
-4. The code picker shows bare codes (`2330`); the friend wants `2330 台積電`.
-5. The dashboard has no `uid`, so the share link is not stable across reprovisioning.
-6. The dashboard has no default `time`, so it opens on Grafana's default (6 hours), where every daily panel is empty.
+1. Taiwan convention is red candle = up, green = down; Grafana's candlestick default is the reverse.
+2. The SQL computes MA5/MA20/MA60 but the panel does not draw them (`includeAllFields` defaults to `false`). MA10 is missing.
+3. Live tiles (P2 bug): No data on the 30-day range for up to one step after a poller restart; one series per pod with
+   every label as a title on short ranges (operator screenshots 2026-11-30 18:40 and 18:50 PST).
+4. The picker shows bare codes; the friend wants `2330 台積電`.
+5. No `uid` (unstable share link), no default `time` (opens on 6 hours, daily panels empty), stat colors are Grafana
+   defaults (green base, red at 80: 0050 at 98.85 renders red regardless of direction).
 
 ### Proof of external behaviour (Grafana 12.4.15, hub image `grafana/grafana:12.4.15@sha256:2894082f…`, read 2026-11-30 from m4)
 
-- `public/app/plugins/panel/candlestick/panelcfg.cue` at tag `v12.4.15`: `mode: "candles+volume" | "candles" |
-  "volume"` (default `candles+volume`); `colorStrategy: "open-close" | "close-close"` (default `open-close`);
-  `colors: { up: string | *"green", down: string | *"red", flat: string | *"gray" }`; `includeAllFields?: bool | *false`
-  ("When enabled, all fields will be sent to the graph"); `fields: { open?, high?, low?, close?, volume? }` (field names).
-- `docs/sources/datasources/postgres/template-variables/index.md` at `v12.4.15`: "you can use the legacy approach:
-  return columns named `__text` and `__value` in your query"; "the values in the text column should be unique".
-- Grafana range queries align the end down to the step (hub Prometheus `query_range`, 2026-11-30 18:42 PST: aligned end
-  → 0 points for `tw_stock_last_price{code="0050"}`, unaligned → 1). Instant queries evaluate at now.
+- `public/app/plugins/panel/candlestick/panelcfg.cue` at `v12.4.15`: `mode: "candles+volume" | "candles" | "volume"`;
+  `colorStrategy: "open-close" | "close-close"`; `colors: { up: *"green", down: *"red", flat: *"gray" }`;
+  `includeAllFields?: bool | *false`; `fields: { open?, high?, low?, close?, volume? }`. `fields.ts:231-235` sends all
+  non-time fields when `includeAllFields` is true; field config is `GraphFieldConfig` (`custom.lineWidth` valid).
+- `docs/sources/datasources/postgres/template-variables/index.md` at `v12.4.15`: legacy `__text` / `__value` columns
+  supported (`grafana-sql/src/ResponseParser.ts`); text values should be unique.
+- SQL annotation `target` with `rawSql` accepted (`grafana-sql/src/utils/migration.ts`); time + string columns map to
+  time and text (`standardAnnotationSupport.ts:103-124`); filter `{exclude, ids}`. The marker is a vertical line with
+  hover text, not a price label.
+- `$__timeFilter(col)` expands to `col BETWEEN '<RFC3339Nano>' AND '<RFC3339Nano>'`
+  (`grafana-postgresql-datasource/macros.go:203`); child b proves a `date` column accepts it in real Postgres.
+- Prometheus `instant: true, range: false` runs only the instant query (`promlib/models/query.go:264`), evaluated at the
+  range's `to`, unaligned (`promlib/client/client.go:58-64`); for `now`-relative ranges that is now. Range queries align
+  the end to the step (hub `query_range` 2026-11-30 18:42 PST: aligned end → 0 points for the new series).
+- PromQL selection: `max by (code)(last_over_time(M[3d]))` returns the highest value across pods, not the newest
+  (promtool 3.1.0 on m4: old pod 100/+2 stale, new pod 95/−3 → 100/+2). The newest-sample expression below returned
+  95/−3, and 95 for two dead pods with no live one.
+- Dashboard `uid` added to a provisioned file that had none: not proven; E4 (operator search screenshot) checks for exactly one dashboard and E5 for no
+  provisioning error after promote (rollback: `make hub-rollback`).
 
-## Change (only `dashboards/tw-stock-demo.json` among runtime files)
+## Contract (shared by the children)
 
-1. **Dashboard top level:** add `"uid": "tw-stock-demo"` and `"time": {"from": "now-6M", "to": "now"}` (backfill depth
-   is 6 months, `stockdemo/export.py:60`). Bump `"version"` to 2. Keep `title`, `refresh`, `schemaVersion`.
-2. **Variable `code`:** query becomes
-   `SELECT code || CASE WHEN name <> code THEN ' ' || name ELSE '' END AS __text, code AS __value FROM ticker ORDER BY code`
-   (until the daily job writes names, `name = code`, and the picker shows just the code). Keep `current` 2330.
-3. **Panel 1 "K-line" (candlestick):**
-   - `options`: `mode: "candles"`, `candleStyle: "candles"`, `colorStrategy: "open-close"`,
-     `colors: {"up": "red", "down": "green", "flat": "gray"}`, `includeAllFields: true`,
-     `fields: {"open": "open", "high": "high", "low": "low", "close": "close"}` (no `volume`; volume moves to panel 7).
-   - SQL: add `ma10` (`ROWS BETWEEN 9 PRECEDING AND CURRENT ROW`) next to ma5/ma20/ma60; select
-     `time, open, high, low, close, ma5, ma10, ma20, ma60` (drop `volume` from this query). Window averages stay
-     computed over all rows for the code, so the first bar in the range already has a full MA.
-   - Field overrides by name: `ma5`, `ma10`, `ma20`, `ma60` each get a fixed color (distinct from red/green, e.g.
-     `#f2cc0c`, `#8ab8ff`, `#ca95e5`, `#ff9830`) and `custom.lineWidth: 1`.
-   - Title "K-line" (volume is no longer in it). `gridPos` h 9 (was 12).
-4. **New panel 7 "Volume":** type `timeseries`, Postgres uid `tw-stock-pg`, `gridPos` `{h:4,w:16,x:0,y:9}` directly under
-   the K-line, SQL
-   `SELECT trade_date AS time, CASE WHEN close >= open THEN volume END AS up_volume, CASE WHEN close < open THEN volume END AS down_volume FROM daily_bar WHERE code = ${code:sqlstring} ORDER BY trade_date`;
-   `custom.drawStyle: "bars"`, `custom.fillOpacity: 80`, overrides `up_volume` fixed color `red`,
-   `down_volume` fixed color `green`. Same direction rule as the candles (`open-close`; flat days count as up).
-5. **Low-point annotation:** add to `annotations.list`:
-   `{"name": "Low", "enable": true, "iconColor": "blue", "datasource": {"type": "grafana-postgresql-datasource", "uid": "tw-stock-pg"}, "target": {"rawQuery": true, "format": "table", "rawSql": "SELECT trade_date AS time, 'Low ' || low::text AS text FROM daily_bar WHERE code = ${code:sqlstring} AND $__timeFilter(trade_date) ORDER BY low, trade_date LIMIT 1"}, "filter": {"exclude": false, "ids": [1]}}`.
-   One marker: the lowest low in the visible range (earliest day on a tie), on the K-line only.
-6. **Live tiles (panels 4, 5, 6):** each target gets `"instant": true, "range": false` and:
-   - 4 "Last price": `max by (code) (last_over_time(tw_stock_last_price{code="$code"}[3d]))`, `legendFormat: "{{code}}"`;
-   - 5 "Change percent": `max by (code) (last_over_time(tw_stock_change_percent{code="$code"}[3d]))`,
-     `legendFormat: "{{code}}"`, `fieldConfig.defaults.unit: "percent"`, `decimals: 2`;
-   - 6 "Market open": `max(tw_stock_market_open)`.
-   Panels 4–6 set `options.graphMode: "none"` and `options.textMode: "value"` so one number fills the tile.
-   `[3d]` matches hub Prometheus retention (3 days) and covers the Thursday close to Sunday open.
-7. **Layout:** panels 2, 3 keep their sizes; move y so nothing overlaps (K-line y0 h9, Volume y9 h4, row of
-   Valuation / Last price / Change percent / Market open at y13; Institutional flows stays x16 y0 h8, Market open may
-   move into the y13 row). No panel may overlap another (`gridPos` rectangles disjoint).
-8. **Tests (`tests/test_assets.py`, new test functions; keep `test_dashboard` passing):**
-   - `uid == "tw-stock-demo"`, `time.from == "now-6M"`;
-   - candlestick `options.colors.up == "red"`, `colors.down == "green"`, `includeAllFields is True`, `mode == "candles"`,
-     its SQL contains `ma5`, `ma10`, `ma20`, `ma60` and does not select `volume`;
-   - a `timeseries` panel titled "Volume" whose SQL has `up_volume` and `down_volume`, with overrides red/green;
-   - annotation "Low" uses `tw-stock-pg`, `${code:sqlstring}`, `$__timeFilter(trade_date)`, `LIMIT 1`, filter ids `[1]`;
-   - every Prometheus target has `instant is True`; the two `$code` targets contain `max by (code)` and
-     `last_over_time(` and `[3d]`; Market open contains `max(`. Positive control: a copy of the dashboard with one
-     target's `instant` removed fails the helper the test uses (call the helper on the mutated copy in the same test);
-   - variable query contains `AS __text` and `AS __value`;
-   - `gridPos` rectangles of all panels are pairwise disjoint;
-   - panel ids are unique.
-9. **SQL test (`tests/test_sql.py`, runs under `make test-sql`, real Postgres):** load a few `daily_bar` rows for one
-   code (including one down day and one flat day) and `ticker` rows (one with a Chinese name, one with `name = code`),
-   then run the dashboard's own SQL strings read from the JSON with `${code:sqlstring}` replaced by a quoted literal and
-   `$__timeFilter(trade_date)` replaced by `trade_date BETWEEN '<first>' AND '<last>'`. Assert: K-line rows have
-   non-null `ma5`; `ma10` on the 10th row equals the mean of the first ten closes; Volume puts the down day only in
-   `down_volume` and the flat day in `up_volume`; annotation returns exactly one row, the lowest low; variable query
-   returns `2330 台積電` / `2330` and the code as `__value`. Skip like the existing SQL tests when `psql`/`pg_ctl`/`initdb` are missing (and fail under `REQUIRE_PSQL=1`, `tests/test_sql.py:11-15`); reuse the existing temp-cluster setup in that file rather than a second copy.
-10. **Docs:** `docs/data-model.md` "Dashboard" section: the new variable query, panel table (K-line with MA5/10/20/60
-    and Taiwan colors, Volume by direction, Low annotation, live tiles as instant `last_over_time` over 3 days), uid and
-    default range. `README.md:10`: "MA5/MA10/MA20/MA60", red up / green down, volume pane. `CHANGELOG.md`: add a
-    `## v0.0.4 (unreleased)` entry above v0.0.3, one line.
+**Live-tile expression**, with `M` = `tw_stock_last_price` (panel 4) or `tw_stock_change_percent` (panel 5):
 
-## What NOT to Do
+```
+max by (code) (last_over_time(M{code="$code"}[3d]) and (max_over_time(timestamp(M{code="$code"})[3d:1m]) == on (code) group_left () max by (code) (max_over_time(timestamp(M{code="$code"})[3d:1m]))))
+```
 
-- Do not change `stockdemo/`, `sql/`, `deploy/`, `kustomization.yaml`, metric names or the poller.
-- Do not reference any datasource uid other than `tw-stock-pg` and `prometheus`.
-- Do not quote `$code` in SQL as `'$code'` (the existing test forbids it); use `${code:sqlstring}`.
-- Do not add a `volume` field mapping to the candlestick, and no third-party panel plugins.
-- No network calls in tests.
+Market open (panel 6): `max(tw_stock_market_open)`. All three targets `"instant": true, "range": false`.
 
-## Files
+**Panel layout (`gridPos` x,y w×h):** K-line 0,0 16×9; Volume 0,9 16×4; Institutional net flows 16,0 8×13;
+Valuation 0,13 8×8; Last price 8,13 6×5; Change percent 14,13 6×5; Market open 20,13 4×5.
 
-| File | Change |
-|---|---|
-| `dashboards/tw-stock-demo.json` | edit |
-| `tests/test_assets.py` | edit (new tests; `test_dashboard` and `test_hub_ready_assets` must still pass unchanged) |
-| `tests/test_sql.py` | edit (new test) |
-| `docs/data-model.md` | edit |
-| `README.md` | edit |
-| `CHANGELOG.md` | edit |
+**Query locations in the JSON** (child b reads them from here): K-line = panel with `type == "candlestick"`,
+`targets[0].rawSql`; Volume = panel titled `"Volume"`, `targets[0].rawSql`; annotation =
+`annotations.list[name == "Low"].target.rawSql`; variable = `templating.list[name == "code"].query`; live tiles =
+panels titled `"Last price"`, `"Change percent"`, `"Market open"`, `targets[0].expr`.
 
-## Contract readers
-
-- `dashboards/tw-stock-demo.json` is read by `kustomization.yaml:20-23` (ConfigMap `tw-stock-demo-dashboard`, label
-  `grafana_dashboard: "1"`) and `tests/test_assets.py:6,64` (byte-equality with the ConfigMap). Grafana's dashboard
-  sidecar on the hub loads it; the new `uid` changes the dashboard URL once (old bookmarks break; the operator re-shares).
-- Metric names read: `tw_stock_last_price`, `tw_stock_change_percent`, `tw_stock_market_open` (writer
-  `stockdemo/live.py` `metrics()`), unchanged.
-- Tables read: `daily_bar`, `ticker` (writer `sql/load.sql`), unchanged.
-- k3d-manager pins the tw-stock-demo commit in `scripts/etc/argocd/applicationsets/tw-stock-demo.yaml:30`; Claude bumps
-  it after merge (separate commit, then promote).
-
-## Acceptance
+## Acceptance (integration, whole feature)
 
 ```yaml
 must:
@@ -130,13 +77,13 @@ must:
   - id: V4-M2
     text: volume has its own pane under the K-line, red bars on up days and green on down days
   - id: V4-M3
-    text: the lowest low in the visible range carries one annotation on the K-line
+    text: the lowest low in the visible range carries one annotation line on the K-line
   - id: V4-M4
-    text: Last price, Change percent and Market open each show one readable number on any dashboard range, including right after a poller rollout
+    text: Last price, Change percent and Market open each show one readable number on any now-relative range, including right after a poller rollout and after a restart while the market is closed
   - id: V4-M5
-    text: the code picker shows code plus Chinese name once names are loaded, and filters panels by code
+    text: the code picker shows code plus Chinese name once names are loaded; the K-line, Volume, flows, annotation and live tiles follow it (Valuation keeps listing every code)
   - id: V4-M6
-    text: the dashboard has a fixed uid and opens on the last 6 months
+    text: the dashboard has a fixed uid, opens on the last 6 months, and shows dates in Asia/Taipei
 must_not:
   - id: V4-N1
     text: a live tile shows No data on the 30-day range while Prometheus has a value for that code within 3 days
@@ -144,40 +91,46 @@ must_not:
     text: a live tile shows more than one value when two poller pods' series are in range
   - id: V4-N3
     text: the candlestick uses Grafana's default green-up / red-down colors
+  - id: V4-N4
+    text: a live tile shows an older pod's value when a newer sample exists
 evidence:
   - id: V4-E1
     proves: [V4-M1, V4-M2, V4-M3, V4-M4, V4-M5, V4-M6, V4-N1, V4-N2, V4-N3]
     kind: offline
-    command: make test && make lint (worker and Claude, outside the sandbox); every new assertion red on the pre-fix dashboard (Claude runs the new tests against main's dashboard JSON)
+    command: child a — make test && make lint; every new assertion red on main's dashboard JSON (Claude)
     intent: >-
       Checks of the dashboard file prove the Taiwan colors, all four moving averages, the separate volume pane, the
-      low-point marker, the fixed link, the 6-month default, and that every live tile asks for one current value
-      merged across poller restarts. These same checks fail on today's dashboard.
+      low-point marker, the fixed link, the 6-month default, and that every live tile asks for one current value.
+      These same checks fail on today's dashboard.
   - id: V4-E2
-    proves: [V4-M1, V4-M2, V4-M3, V4-M5]
+    proves: [V4-M1, V4-M2, V4-M3, V4-M5, V4-N4]
     kind: offline
-    command: make test-sql (Claude, docker on m4); the dashboard's own SQL against real Postgres
+    command: child b — make test-sql (docker, Claude on m4) and pytest tests/test_promql.py with promtool 3.1.0 (Claude on m4)
     intent: >-
-      The dashboard's actual queries run on a real database: moving averages are correct, a down day's volume lands
-      in the green series, the marker picks the lowest day, and the picker shows "2330 台積電".
+      The dashboard's actual queries run on a real database and a real Prometheus evaluator: moving averages are
+      correct, a down day's volume lands in the green series, the marker picks the lowest day in range, the picker
+      shows "2330 台積電", and after a pod rollout the price tile shows the newest price, not the higher one.
   - id: V4-E3
-    proves: [V4-N1, V4-N2]
+    proves: [V4-M1, V4-M3, V4-N1, V4-N2, V4-N3, V4-N4]
     kind: offline
-    command: Claude mutants (a) drop instant on Last price, (b) drop max by (code), (c) colors back to default, (d) remove ma10, (e) drop the annotation LIMIT 1; each must fail make test or make test-sql
+    command: Claude mutants (a) drop instant on Last price, (b) replace the newest-sample filter with plain max by (code), (c) colors back to default, (d) remove ma10, (e) drop the annotation LIMIT 1; each must fail make test, make test-sql or tests/test_promql.py
     intent: >-
       I break each rule on purpose and confirm a test catches it.
   - id: V4-E4
-    proves: [V4-M1, V4-M2, V4-M3, V4-M4, V4-M5, V4-M6]
+    proves: [V4-M1, V4-M2, V4-M3, V4-M4, V4-M5, V4-M6, V4-N1, V4-N2, V4-N3]
     kind: live
-    command: after merge, pin bump and hub promote, operator opens the dashboard by its fixed link on Last 30 days and Last 1 hour and sends screenshots; Claude reads them (the Grafana viewer token is 401, so no API check)
+    command: after merge, pin bump and promote, operator opens the dashboard by its fixed link on Last 30 days and Last 1 hour, at least once within an hour of a stock-demo-live rollout, plus the Dashboards search for "Taiwan", and sends screenshots; Claude reads them
     intent: >-
-      You open the new link and see red-up candles with four MA lines, a volume pane, the low marker, the Chinese
-      names in the picker, and one clear number in each live tile on both a 30-day and a 1-hour range.
+      You open the new link and see red-up candles with four MA lines, a volume pane, a vertical marker line on the
+      lowest day (hover shows "Low …"), Chinese names in the picker, and one clear number in each live tile on both a
+      30-day and a 1-hour range, including right after a restart; searching "Taiwan" lists the dashboard once.
+  - id: V4-E5
+    proves: [V4-M4, V4-N2, V4-N4]
+    kind: live
+    command: Claude, read-only on the hub after promote — instant query of the exact panel 4/5 expressions (code 0050) returns one sample equal to the live pod's /metrics value while count(last_over_time(tw_stock_last_price{code="0050"}[3d])) >= 2 (positive control; if only one series remains, operator runs a rollout restart of stock-demo-live first); the Grafana container log since the promote has no provisioning error for tw-stock-demo.json (the viewer token is 401, so no API search)
+    intent: >-
+      On the hub itself I confirm each tile's query returns exactly one number, the live pod's current price, even
+      while an older pod's series is still stored, and that Grafana loaded the new dashboard without errors.
 interface:
   - dashboards/tw-stock-demo.json
 ```
-
-## Worker definition of done
-
-`make test` green (report pass/skip counts and each skip reason), `make lint` clean, the dashboard JSON parses with
-`python3 -m json.tool`. The worktree `.git` is read-only: do not commit; list the changed files in your last message.

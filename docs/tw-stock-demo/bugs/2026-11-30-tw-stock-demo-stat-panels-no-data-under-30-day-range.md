@@ -5,7 +5,8 @@
 **Introduced by:** tw-stock-demo M1 (`dashboards/tw-stock-demo.json`, stat panels "Last price" and "Change percent" with range queries and no `timeFrom`)
 **Should have been caught by:** live check (v0.0.3 was LIVE-VERIFIED from Prometheus queries only, never from the Grafana panel)
 **Introducing change reviewed:** yes (Argon, PR #1)
-**Waiting on:** operator decision
+**Waiting on:** dispatch
+**Fix spec:** [`docs/plans/tw-stock-demo-v0.0.4-taiwan-dashboard.md`](../../plans/tw-stock-demo-v0.0.4-taiwan-dashboard.md)
 **Prior art:** `docs/bugs/2026-11-13-agent-cost-turns-panel-mostly-blank-under-30-day-range.md` (Pass 1 manual, same family: 30-day range vs short-lived series; fixed there by `timeFrom`) — read, different panel, same mechanism
 
 ## What happened
@@ -47,10 +48,11 @@ so one dashboard range cannot serve both the daily panels and the live tiles.
 
 ## Fix (proposed, for the v0.0.4 dashboard spec)
 
-1. "Last price" and "Change percent" targets: `instant: true`,
-   `max by (code) (last_over_time(tw_stock_last_price{code="$code"}[3d]))` (and the change-percent equivalent),
-   `legendFormat: "{{code}}"`. The `max by (code)` merges series across pod rollouts. Hub Prometheus keeps 3 days,
-   enough for the Thursday 21:35 PT close to Sunday 17:00 PT open; long holidays still blank.
+1. "Last price" and "Change percent" targets: `instant: true`, `range: false`, and the newest-sample expression
+   `max by (code) (last_over_time(M{code="$code"}[3d]) and (max_over_time(timestamp(M{code="$code"})[3d:1m]) == on (code) group_left () max by (code) (max_over_time(timestamp(M{code="$code"})[3d:1m]))))`.
+   Rev 1 proposed `max by (code)(last_over_time(...))`; Fable's review showed it returns the highest value across pods,
+   not the newest (promtool 3.1.0 on m4: 100/+2 instead of 95/−3). Hub Prometheus keeps 3 days, enough for the
+   Thursday 21:35 PT close to Sunday 17:00 PT open; long holidays still blank.
 2. "Market open": `instant: true`, `max(tw_stock_market_open)`, so all three tiles read "now" as one value.
 3. Dashboard range stays daily-sized (30d or more) for the K-line, flows and valuation; the live tiles no longer depend
    on it.
