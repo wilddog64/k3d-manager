@@ -22,6 +22,12 @@
 - Mutants with `PYTHONDONTWRITEBYTECODE=1 python -B` (stale .pyc masked one); CI green = every check-run on the exact SHA.
 - Known agent failure modes: false gates; tests that cannot fail; workers bend tests; OOB workers cannot read the parent spec; agy workers must not commit.
 
+
+## v1.47.0 carried-bug cleanup waves (recorded 2026-12-01; ≤3 dispatches each, one per file)
+
+- **Wave 1 (running):** `v1470-bug-promote-mover`, `v1470-bug-stale-cleanup-confirm` (+ bash 3.2 empty-array fix), `v1470-bug-machine-secrets-v2`.
+- **Wave 2 (next, after wave 1 lands):** `docs/bugs/2026-11-23-approval-store-request-spam-starves-budget.md` (incl. the stuck-approval-record engine fix decided at wave 1 approval) and `docs/bugs/2026-11-25-hub-promote-tag-push-drops-connection-after-ref-moved.md` (P2, recurred 2026-12-01; skip the pre-push fast gate for `refs/heads/deploy/hub` and `refs/tags/hub-promote/*`; operator: "go ahead to put that into wave 2"). Third slot open.
+- **Waves 3-5:** the remaining carried bugs with `**Waiting on:** dispatch` (`grep -l 'Triage:\*\* carry → v1.47.0' docs/bugs/*.md`), grouped by file at each wave's start.
 ## Standing rules (current)
 - 2026-12-01 — tw-stock-demo v0.0.5 + 5b dispatched (Luna, OOB, branch v0.0.5); wave 1 (3 k3d-manager bugs) still running. Next: verify-dispatch each exit.
 - M5 is the hub; M4 is the dev node and this session's host (its kube context is dead: query M5 over ssh). Operator works from M2 via SSH into M4.
