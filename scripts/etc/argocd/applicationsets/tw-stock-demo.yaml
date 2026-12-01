@@ -1,0 +1,39 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: tw-stock-demo
+  namespace: ${ARGOCD_NAMESPACE}
+  labels:
+    managed-by: k3d-manager
+    app-type: platform
+    k3dm.k3d.io/rollout-stage: hub
+spec:
+  generators:
+    - list:
+        elements:
+          - name: hub
+  goTemplate: true
+  syncPolicy:
+    preserveResourcesOnDeletion: true
+  template:
+    metadata:
+      name: '{{.name}}-tw-stock-demo'
+      labels:
+        app-type: platform
+    spec:
+      project: platform
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: stock-demo
+      sources:
+        - repoURL: https://github.com/wilddog64/tw-stock-demo
+          targetRevision: ccab875a711eec2124ca1d5919419c82ca58ed91  # tw-stock-demo v0.0.2 (M2a + M2a.1 landed head)
+          path: .
+        - repoURL: https://github.com/wilddog64/k3d-manager
+          targetRevision: '${K3D_MANAGER_BRANCH}'
+          path: scripts/etc/argocd/tw-stock-demo
+          directory: {}
+      syncPolicy:
+        automated: {prune: true, selfHeal: true}
+        syncOptions: [CreateNamespace=true, ServerSideApply=true]
+        retry: {limit: 5, backoff: {duration: 30s, factor: 2, maxDuration: 5m}}

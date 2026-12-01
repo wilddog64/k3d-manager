@@ -635,6 +635,76 @@ function _argocd_seed_vectordb_postgres() {
    _info "[argocd] vectordb Postgres credentials seeded"
 }
 
+function _argocd_seed_stock_demo_postgres() {
+   local ns="${VAULT_NS_DEFAULT:-vault}"
+   local release="${VAULT_RELEASE_DEFAULT:-vault}"
+   local pod="${release}-0"
+   local err rc=0
+
+   _vault_login "$ns" "$release" || return $?
+
+   err=$(_vault_exec_stream --no-exit --pod "$pod" "$ns" "$release" -- \
+      sh -c 'vault kv get -mount=secret -field=password stock-demo/postgres 2>&1 >/dev/null') || rc=$?
+   if (( rc == 0 )); then
+      :
+   elif [[ "$err" == *"No value found at"* ]]; then
+      _vault_exec_stream --no-exit --pod "$pod" "$ns" "$release" -- \
+         sh -c 'P=$(LC_ALL=C tr -dc "A-Za-z0-9" < /dev/urandom | head -c 32); G=$(LC_ALL=C tr -dc "A-Za-z0-9" < /dev/urandom | head -c 32); printf "{\"password\":\"%s\",\"grafana_password\":\"%s\"}" "$P" "$G" | vault kv put -cas=0 -mount=secret stock-demo/postgres -' || return $?
+      return 0
+   else
+      _err "[argocd] Could not determine whether secret/stock-demo/postgres exists: ${err}"
+      return "${rc:-1}"
+   fi
+
+   rc=0
+   err=$(_vault_exec_stream --no-exit --pod "$pod" "$ns" "$release" -- \
+      sh -c 'vault kv get -mount=secret -field=grafana_password stock-demo/postgres 2>&1 >/dev/null') || rc=$?
+   if (( rc == 0 )); then
+      _info "[argocd] stock-demo Vault credentials already present, not rotating"
+      return 0
+   elif [[ "$err" == *"not present in secret"* ]]; then
+      _vault_exec_stream --no-exit --pod "$pod" "$ns" "$release" -- \
+         sh -c 'G=$(LC_ALL=C tr -dc "A-Za-z0-9" < /dev/urandom | head -c 32); printf "{\"grafana_password\":\"%s\"}" "$G" | vault kv patch -mount=secret stock-demo/postgres -' || return $?
+      return 0
+   fi
+
+   _err "[argocd] Could not read grafana_password from secret/stock-demo/postgres: ${err}"
+   return "${rc:-1}"
+}
+
+function deploy_tw_stock_demo_prereqs() {
+   if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+      cat <<'EOF'
+Usage: deploy_tw_stock_demo_prereqs --confirm
+
+Configure the ESO Vault reader policy, seed the tw-stock-demo Postgres passwords,
+and apply the platform AppProject destination.
+EOF
+      return 0
+   fi
+
+   if _dry_run_active; then
+      _info "[argocd] DRY_RUN: configure ESO reader role for stock-demo"
+      _info "[argocd] DRY_RUN: seed missing stock-demo Vault credentials"
+      _info "[argocd] DRY_RUN: deploy platform AppProject"
+      return 0
+   fi
+
+   # Re-read the environment-aware defaults for this explicit recovery command.
+   # shellcheck disable=SC1090
+   source "$SCRIPT_DIR/etc/ldap/vars.sh"
+   if [[ ",${LDAP_VAULT_POLICY_PREFIX}," != *,stock-demo,* ]]; then
+      _err "[argocd] LDAP_VAULT_POLICY_PREFIX must contain stock-demo"
+      return 1
+   fi
+
+   local ns="${VAULT_NS_DEFAULT:-vault}"
+   local release="${VAULT_RELEASE_DEFAULT:-vault}"
+   _vault_configure_secret_reader_role "$ns" "$release" "$LDAP_ESO_SERVICE_ACCOUNT" "$LDAP_NAMESPACE" "$LDAP_VAULT_KV_MOUNT" "$LDAP_VAULT_POLICY_PREFIX" "$LDAP_ESO_ROLE" || return 1
+   _argocd_seed_stock_demo_postgres || return 1
+   _argocd_deploy_appproject || return 1
+}
+
 function _argocd_setup_vault_policies() {
    local ns="${VAULT_NS_DEFAULT:-vault}"
    local release="${VAULT_RELEASE_DEFAULT:-vault}"
@@ -1082,6 +1152,9 @@ EOF
    # Seed the vectordb Postgres credential before the ApplicationSets create its
    # ExternalSecret, so a rebuilt hub does not need a manual Vault write.
    _argocd_seed_vectordb_postgres || _warn "[argocd] vectordb credential seeding reported a problem — the vectordb ExternalSecret may stay SecretSyncedError"
+
+   # Seed stock-demo credentials before its ApplicationSet creates ExternalSecrets.
+   _argocd_seed_stock_demo_postgres || _warn "[argocd] stock-demo credential seeding reported a problem — its ExternalSecrets may stay SecretSyncedError"
 
    # Deploy AppProject
    if (( ! skip_appproject )); then
