@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.2 M2a — make the app hub-ready (read-only Grafana role, dashboard ConfigMap, sync order)
 
-**Status:** READY — rev 3 (Fable review and re-review findings applied 2026-11-30); intents approved 2026-11-30
+**Status:** LANDED — tw-stock-demo@9fe07abe (auto: land 2026-11-30; verify pending); rev 3 (Fable review and re-review findings applied 2026-11-30); intents approved 2026-11-30
 **Tracked:** tw-stock-demo (OOB repo), not a k3d-manager release.
 **Parent:** M2 (hub deploy); sibling [`tw-stock-demo-v0.0.2-m2b-hub-wiring.md`](tw-stock-demo-v0.0.2-m2b-hub-wiring.md) (k3d-manager side)
 **Approval:** operator 2026-11-30 — "let's first focus on stock demo"; repo made public for ArgoCD ("Make it public (Recommended)")
