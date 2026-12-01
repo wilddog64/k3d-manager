@@ -1,7 +1,7 @@
 # tw-stock-demo: Last price and Change percent stat panels show No data under the 30-day range
 
 **Status:** OPEN — captured 2026-11-30 18:45 PST
-**Priority:** P2 (panels blank or, with two pods in range, unreadable; for up to one query step after any poller restart, and all night after a restart outside market hours; workaround: pick "Last 1 hour" or "Last 6 hours")
+**Priority:** P2 (panels blank or, with two pods in range, unreadable; for up to one query step after any poller restart, and all night after a restart outside market hours; workaround: wait until the new pod is older than one step on the 30-day view; a short range shows values but one tile per pod)
 **Introduced by:** tw-stock-demo M1 (`dashboards/tw-stock-demo.json`, stat panels "Last price" and "Change percent" with range queries and no `timeFrom`)
 **Should have been caught by:** live check (v0.0.3 was LIVE-VERIFIED from Prometheus queries only, never from the Grafana panel)
 **Introducing change reviewed:** yes (Argon, PR #1)
