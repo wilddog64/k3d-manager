@@ -1,11 +1,10 @@
 # Bug: webhook stale-sandbox cleanup inherits an ambient `CONFIRM=1`, so a preview can apply
 
-**Status:** OPEN — fix spec rev 2 (2026-12-01; Fable blind review NEEDS FIXES folded, see Review dispositions), not dispatched; Neon review then intents
+**Status:** LANDED — `e5247ef5` on `k3d-manager-v1.47.0` (2026-12-01, dispatch `v1470-bug-stale-cleanup-confirm`, Luna); offline-verified by Claude (both shells, must_not red on pre-fix, 7/7 named mutants killed); no live check by design (spec: destructive path)
 **Priority:** P2 — a "preview" could run the destructive local cleanup; exposure today is limited (see Severity); set at the 2026-11-29 grooming carry
 **Introduced by:** `d48e465f` (2026-08-19, `bin/cleanup-stale-sandbox` reads `CONFIRM`) meeting `scripts/lib/webhook/proc.py:23` (child env defaults to the parent's)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
-**Waiting on:** fix running — since 2026-12-01 (dispatch `v1470-bug-stale-cleanup-confirm`, Luna)
 **Intent approved:** operator, 2026-12-01
 **Intent approval words:** "Approve, Fable only (Recommended)" (answer to: approve wave 1 intents and dispatch all three to Luna with Fable's blind review only, Neon skipped because this session's Keychain is locked)
 **Review:** Fable blind (NEEDS FIXES, folded in rev 2); Neon skipped by operator 2026-12-01 (Keychain locked in Claude's session; review later)

@@ -1,6 +1,6 @@
 # cleanup-stale-sandbox aborts with "unbound variable" under bash 3.2 when no ApplicationSet matches
 
-**Status:** OPEN — captured, not triaged
+**Status:** LANDED — `e5247ef5` on `k3d-manager-v1.47.0` (2026-12-01, dispatch `v1470-bug-stale-cleanup-confirm`, Luna); offline-verified by Claude (both shells, must_not red on pre-fix, 7/7 named mutants killed); no live check by design (spec: destructive path)
 **Priority:** P3 (proposed; the webhook and make run it with Homebrew bash 5, so today it shows only as 5 failing bats tests under bash 3.2)
 **Classified:** P3 by Fable (blind, doc only), 2026-12-01 — the abort happens only under bash 3.2; the webhook and make paths use Homebrew bash 5, so today it shows as 5 failing bats tests plus a manual run avoided by putting bash 5 first on PATH
 **Introduced by:** f2a5f7a3 (v1.46.0 release; `candidate_sets` array added)
@@ -8,7 +8,6 @@
 **Introducing change reviewed:** unknown
 **Triage:** carry → v1.47.0 — operator 2026-12-01 ("let's do what you recommend": fold into the stale-sandbox ambient-CONFIRM dispatch, same file)
 **Branch:** `k3d-manager-v1.47.0`
-**Waiting on:** fix running — since 2026-12-01 (dispatch `v1470-bug-stale-cleanup-confirm`, Luna)
 **Prior art:** exact-slug glob: none; `make find-similar-docs` not run (vector store unavailable from this session)
 **Found by:** Claude, while proving the pre-fix behaviour for `docs/bugs/2026-11-26-stale-sandbox-cleanup-inherits-ambient-confirm.md` (2026-12-01)
 
