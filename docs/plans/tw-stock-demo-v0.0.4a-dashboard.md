@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.4a — dashboard JSON: Taiwan K-line, volume pane, low marker, readable live tiles
 
-**Status:** LANDED — tw-stock-demo@bedb777c (auto: land 2026-11-30; verify pending); rev 2 (Fable review applied); intents re-shown before dispatch
+**Status:** LIVE-VERIFIED 2026-12-01 — `bedb777c` live on the hub via PR #5 merge `9c3d5255`, pin `eddb9488`; ladder marks deployed + live_verified (evidence ~/.local/share/k3d-manager/evidence/v0.0.4/tsd-v004-live-20261201.txt); operator screenshots: candles, Low marker, tiles, Chinese dropdown, Grafana search shows one dashboard. Valuation panel error captured separately (P2, panel unchanged since M1). Was: LANDED — tw-stock-demo@bedb777c (auto: land 2026-11-30; verify pending); rev 2 (Fable review applied); intents re-shown before dispatch
 **Parent:** [`tw-stock-demo-v0.0.4-taiwan-dashboard.md`](tw-stock-demo-v0.0.4-taiwan-dashboard.md); siblings c (docs, parallel) and b (query tests, after this lands). Everything you need is in this file.
 **Approval:** operator 2026-11-30 — "can you write 0.0.4 spec … split plan up and dispatch"
 **Repo / branch:** `wilddog64/tw-stock-demo`, task branch from `v0.0.4`

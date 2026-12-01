@@ -1,11 +1,11 @@
 # tw-stock-demo: Last price and Change percent stat panels show No data under the 30-day range
 
-**Status:** OPEN — captured 2026-11-30 18:45 PST; fix in tw-stock-demo PR #5 (not merged)
+**Status:** LIVE-VERIFIED 2026-12-01 — tw-stock-demo v0.0.4 merge `9c3d5255` live on the hub; Last price 2280.00 and Change percent 0.00 % render in Grafana (operator screenshot) and both tile queries return all 5 codes. Was: OPEN — captured 2026-11-30 18:45 PST; fix in tw-stock-demo PR #5 (not merged)
 **Priority:** P2 (panels blank or, with two pods in range, unreadable; for up to one query step after any poller restart, and all night after a restart outside market hours; workaround: wait until the new pod is older than one step on the 30-day view; a short range shows values but one tile per pod)
 **Introduced by:** tw-stock-demo M1 (`dashboards/tw-stock-demo.json`, stat panels "Last price" and "Change percent" with range queries and no `timeFrom`)
 **Should have been caught by:** live check (v0.0.3 was LIVE-VERIFIED from Prometheus queries only, never from the Grafana panel)
 **Introducing change reviewed:** yes (Argon, PR #1)
-**Waiting on:** live check — fix landed on tw-stock-demo v0.0.4 `bedb777` (PR #5); needs merge, pin bump, promote
+**Live evidence:** 2026-12-01 · run hub-deploy-eddb9488 · env hub · scenario grafana-tw-stock-demo-tiles · commit 9c3d5255c3b33a8ddee169077f4de83a7ed01e74 · proves E4 E5
 **Fix spec:** [`docs/plans/tw-stock-demo-v0.0.4-taiwan-dashboard.md`](../../plans/tw-stock-demo-v0.0.4-taiwan-dashboard.md)
 **Prior art:** `docs/bugs/2026-11-13-agent-cost-turns-panel-mostly-blank-under-30-day-range.md` (Pass 1 manual, same family: 30-day range vs short-lived series; fixed there by `timeFrom`) — read, different panel, same mechanism
 
