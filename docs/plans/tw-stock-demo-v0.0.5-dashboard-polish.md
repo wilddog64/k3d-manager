@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.5 — dashboard polish: Valuation renders, Taipei-time label, thousands separators, MA warm-up, neutral unchanged
 
-**Status:** SPEC WRITTEN — rev 3 (Claude, 2026-12-01): rev 2 (Fable review adopted) plus the operator's extras (Change 6 MA warm-up, Change 7 neutral unchanged colour); not dispatched; new intents E5-E7 pending
+**Status:** SPEC WRITTEN — rev 4 (Claude, 2026-12-01): rev 3 (operator extras: Change 6 MA warm-up, Change 7 neutral unchanged colour) with Fable's rev 3 review adopted; not dispatched; intents E5-E7 pending
 **Fixes:** P2 [`docs/tw-stock-demo/bugs/2026-12-01-tw-stock-demo-valuation-panel-errors-once-data-arrives.md`](../tw-stock-demo/bugs/2026-12-01-tw-stock-demo-valuation-panel-errors-once-data-arrives.md) (its "Scope notes for the v0.0.5 patch" list the operator's items)
 **Approval:** operator 2026-12-01 — "go ahead to write spec, and have Fable to review. send me intents after that"; extras 2026-12-01 — "Hide MA until full window, Neutral unchanged colour, Deeper backfill" (deeper backfill is child spec [`tw-stock-demo-v0.0.5b-deeper-backfill.md`](tw-stock-demo-v0.0.5b-deeper-backfill.md)); weekend gaps — "Keep calendar axis (Recommended)"
 **Project / version:** OOB `tw-stock-demo`, `v0.0.5` (patch: bug fix plus display polish the operator asked for)
@@ -97,7 +97,7 @@ panel**:
   add a plugin to the hub Grafana (k3d-manager observability values) and JavaScript to the dashboard. No plugin is
   installed today (grep of `scripts/etc` for `plugins:`/`GF_INSTALL_PLUGINS`: none). That would be a separate plan.
 
-## How to edit the JSON (applies to Changes 1-3)
+## How to edit the JSON (applies to Changes 1-3, 6-7)
 
 - Hand-edit `dashboards/tw-stock-demo.json`, or use a tool that reproduces the file byte-for-byte except for the
   changed keys.
@@ -213,7 +213,8 @@ Docs for Changes 6-7 (`docs/data-model.md`):
 - Do not change `timezone`, `uid`, `version`, any title, any `rawSql` except panel 1's (Change 6), `gridPos`, the
   candlestick options, panel 5 `thresholds`, `kustomization.yaml`, `stockdemo/`, `sql/`, `deploy/`, `tests/test_promql.py`.
 - In `tests/test_sql.py`, only add the Change 6 assertions; do not change its fixture rows or existing assertions.
-- Do not touch `deploy/jobs.yaml`, `tests/test_export.py`, `docs/architecture.md`, `docs/data-sources.md` (child spec
+- Do not touch `deploy/jobs.yaml`, `tests/test_export.py`, `docs/architecture.md`, `docs/data-sources.md`,
+  `docs/development.md` (child spec
   0.0.5b edits them in parallel).
 - Do not attempt the weekend-gap removal (no plugin, no fake dates, no Trend panel swap).
 - Do not reformat or re-serialize the dashboard JSON (see "How to edit the JSON").
@@ -244,12 +245,19 @@ Grep of tw-stock-demo at `9c3d5255` for `tw-stock-demo.json`, `Asia/Taipei`, `Va
 
 **Panel titles and types are a contract.** Tests select panels by them; all are unchanged here:
 - `tests/test_promql.py:19-21` selects `Last price` and `Change percent` by title;
-- `tests/test_sql.py:138-139` selects the candlestick by type and `Volume` by title, and reads their `rawSql` (unchanged);
+- `tests/test_sql.py:138-139` selects the candlestick by type and `Volume` by title and runs their `rawSql`. Volume's is
+  unchanged; the candlestick's changes (Change 6), so this test is a reader of panel 1 SQL and gets the Change 6
+  assertions;
+- `tests/test_assets.py:169-174` reads panel 1 `rawSql`: no `volume`, the window sizes, and the `SELECT trade_date AS
+  time, open, high, low, close,` prefix. All three still hold for the Change 6 string (container-checked);
+- panel 5 readers: `tests/test_assets.py:198` (`live_tile_problems`, which checks targets only, not `mappings`),
+  `:213-219` (options, decimals, unit, thresholds; unchanged) and `tests/test_promql.py:19-21` (selects it by title and
+  reads `expr`; unchanged);
 - `tests/test_assets.py:161,182` asserts the K-line and Volume titles.
 No test reads panel 2 or panel 3 SQL before this patch (`tests/test_sql.py:137-142`). The new test pins both.
 
 **Docs**
-- `docs/data-model.md:47,55,57` — updated.
+- `docs/data-model.md:47,54,55,57,60` — updated.
 - `README.md:6,11` describes the panels generally — no change.
 
 **Hub**
@@ -355,7 +363,9 @@ evidence:
       Mutants on the fixed file, each making a v0.0.5 test fail: outer SELECT back to SELECT * (n leaks, test_sql
       column count 9); CASE WHEN n >= 60 changed to n >= 59; CASE removed from ma20; window 59 PRECEDING changed to 58
       (also caught by test_dashboard_v004a_features); panel 5 mapping removed; mapping key "0" changed to "0.00";
-      mapping colour changed to red
+      mapping colour changed to red. make test-sql must report 0 skipped (REQUIRE_PSQL=1 makes a skip a failure).
+      The 13-bar test_sql fixture pins the ma5/ma10 boundaries behaviourally; the ma20/ma60 boundaries (n >= 20,
+      n >= 60) are pinned only by the exact-string test_assets assertion, and V5-E6 is their behavioural proof
     intent: >-
       Pending operator approval. The tests now fail if a moving-average line starts before it has enough days of data,
       or if an unchanged price stops showing in the neutral colour.
@@ -368,7 +378,9 @@ evidence:
       with panel 1's target gives the first non-null bar 5/10/20/60 for ma5/ma10/ma20/ma60 and 9 columns; headless
       Chrome screenshots of the K-line (candles from bar 1, MA lines starting at their bars, no error) and of three
       copies of panel 5 on TestData values 0, 0.85, -1.2 (neutral, red, green); same render of the v0.0.4 config shows
-      0 in red
+      0 in red. The live exporter emits an unchanged price as exactly 0: stockdemo/parse.py:115 computes the change
+      with Decimal and stockdemo/live.py:50-52 writes str(value), which is "0" for a zero Decimal change (checked
+      on m4: (2280.00-2280.00)/2280.00*100 → '0'), so the mapping key "0" matches the hub's values
     intent: >-
       Pending operator approval. In a real copy of the hub's Grafana, each moving-average line begins only once it
       has a full window of days and the candles still draw; an unchanged price shows in gray-white instead of red.
@@ -376,11 +388,12 @@ evidence:
     proves: [V5-M6, V5-M7]
     kind: live
     command: >-
-      Same hub deploy as V5-E3. Operator screenshot of /d/tw-stock-demo on the default 6-month range: on a code with
-      fewer than 60 stored bars before the range start, MA60 starts part-way through the chart instead of on the first
-      candle (after 0.0.5b's deeper backfill lands, every line runs the full range instead). Change percent: an
-      unchanged code (live tile 0.00 %) shows in the neutral colour — if no code is unchanged at check time, Claude
-      records the E6 render as the proof and notes it
+      Same hub deploy as V5-E3. Claude, read-only through the operator's hub pane, runs panel 1's deployed rawSql
+      (taken from ConfigMap tw-stock-demo-dashboard-v2) in stock-demo-pg-0 with ${code:sqlstring} replaced by '2330'
+      and LIMIT 60 appended: ma5 is empty on rows 1-4 and set from row 5, and ma60 is empty on rows 1-59 and set on
+      row 60. This holds however deep the history is, so it proves V5-M6 on the hub even after 0.0.5b makes the lines
+      span the chart. Change percent: an unchanged code (live tile 0.00 %) shows in the neutral colour. If no code is
+      unchanged at check time, Claude records the V5-E6 render as the proof and says so
     intent: >-
       Pending operator approval. On the hub, the moving averages no longer start with misleading values, and a stock
       that has not moved since yesterday shows in a neutral colour, Taiwan style.
@@ -500,6 +513,24 @@ weekend-gap claim and the in-place update safety. All 12 findings adopted; Claud
     `9689e9f4` "Release: 12.4.15", not to the image's reported commit `22e86c4f`. `22e86c4f` is absent from the
     public repo (GitHub API 422, 2026-12-01): a security release built from a non-public branch. Why now gives the
     image digest, the build string, and the public tag commit used for the source cites.
+
+## Review dispositions (Fable, rev 3 → rev 4, 2026-12-01)
+
+Fable blind review of the rev 3 additions: NEEDS FIXES. Fable confirmed the SQL, mapping, tests and arithmetic. All
+six findings adopted; Claude re-checked the cited lines at `9c3d5255`.
+
+1. **E7 could not prove M6 on the hub — adopted.** With 0.0.5b's history the lines span the chart either way. E7 now
+   runs panel 1's deployed SQL for 2330 with LIMIT 60 in `stock-demo-pg-0`: ma5 empty on rows 1-4, ma60 empty on rows
+   1-59 and set on row 60.
+2. **Stale contract readers — adopted.** `tests/test_sql.py:138-139` is now listed as a reader of the changed panel 1
+   SQL. Added the panel 1 SQL readers `tests/test_assets.py:169-174` and the panel 5 readers `:198`, `:213-219` and
+   `tests/test_promql.py:19-21`. The data-model lines are `:47,54,55,57,60`.
+3. **Edit rules scope — adopted.** "How to edit the JSON" now applies to Changes 1-3 and 6-7.
+4. **ma20/ma60 pinned only by string (nit) — adopted.** E5 says those boundaries are pinned by the exact-string test
+   only; E6 is their behavioural proof.
+5. **Skipped SQL tests (nit) — adopted.** E5 requires `make test-sql` with 0 skipped.
+6. **Mapping proven only on TestData (nit) — adopted.** E6 adds that the exporter emits exactly `0` for an unchanged
+   price (`stockdemo/parse.py:115`, `stockdemo/live.py:50-52`).
 
 ## Changes since rev 2 (operator extras, 2026-12-01)
 
