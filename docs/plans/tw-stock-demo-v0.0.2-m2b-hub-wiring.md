@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.2 M2b — wire tw-stock-demo into the hub (ApplicationSet, Vault password, Grafana datasource)
 
-**Status:** READY — rev 3 (Fable review and re-review findings applied 2026-11-30); intents approved 2026-11-30; dispatch after M2a lands (the pinned SHA below is filled from M2a's landed head)
+**Status:** LANDED — d97fc544 (auto: land 2026-11-30; verify pending); rev 3 (Fable review and re-review findings applied 2026-11-30); intents approved 2026-11-30; dispatch after M2a lands (the pinned SHA below is filled from M2a's landed head)
 **Tracked:** k3d-manager `k3d-manager-v1.47.0` as enabling work for the tw-stock-demo M2 parent — no release-plan slot (operator 2026-11-30: "OOB, no slot"). No other open dispatch touches `scripts/plugins/argocd.sh`.
 **Parent:** M2 (hub deploy); sibling [`tw-stock-demo-v0.0.2-m2a-hub-ready.md`](tw-stock-demo-v0.0.2-m2a-hub-ready.md) (lands first)
 **Approval:** operator 2026-11-30 — "let's first focus on stock demo"; earlier choice "Hub, own namespace (Recommended)"; repo made public ("Make it public (Recommended)"); promote-gate coupling "Accept coupling (Recommended)"
