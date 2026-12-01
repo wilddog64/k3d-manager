@@ -1,9 +1,10 @@
 # tw-stock-demo v0.0.5c — backfill Job makes one attempt: a failure no longer re-fetches the whole history inside the Job
 
-**Status:** SPEC WRITTEN — rev 2 (Claude, 2026-12-01; Fable blind review rev 1 NEEDS FIXES, all applied — see Review dispositions); intents pending
+**Status:** SPEC WRITTEN — rev 2 (Claude, 2026-12-01; Fable blind review rev 1 NEEDS FIXES, all applied — see Review dispositions); intents approved; dispatched `tsd-v005c-backfill-single-attempt` (Luna)
 **Fixes:** P3 [`docs/tw-stock-demo/bugs/2026-12-01-tw-stock-demo-backfill-retries-amplify-upstream-requests.md`](../tw-stock-demo/bugs/2026-12-01-tw-stock-demo-backfill-retries-amplify-upstream-requests.md)
 (triage: carry → tw-stock-demo v0.0.5, operator 2026-12-01 "agree"; after 0.0.5b lands, same file).
 Everything the worker needs is in this file.
+**Intent approved:** operator, 2026-12-01 ("Approve 0.0.5c.")
 **Approval:** operator 2026-12-01 — "Can you write Rey-storm spec and have fable review it then send me intents"
 **Project / version:** OOB `tw-stock-demo`, `v0.0.5`
 **Repo / branch:** `wilddog64/tw-stock-demo`, own task branch from `v0.0.5` at `5103ff4` (0.0.5b `1b0082b` and the
@@ -162,7 +163,7 @@ evidence:
       backoffLimit 0 → 1; backoffLimit removed; 0 → "0"; 0 → false; 0 → 0.0. git diff 5103ff4 -- deploy/jobs.yaml
       shows exactly one changed line (:61), so the containers, annotations and CronJob are unchanged
     intent: >-
-      Pending operator approval. The tests now fail if the backfill job is allowed to retry itself, including by
+      The tests now fail if the backfill job is allowed to retry itself, including by
       leaving the setting out (Kubernetes would then retry up to 6 times), and the change touches nothing else in
       the job.
   - id: V5C-E2
@@ -170,7 +171,7 @@ evidence:
     kind: offline
     command: Claude reads the docs and CHANGELOG diff against Change 3
     intent: >-
-      Pending operator approval. The docs tell an operator that a failed backfill is not retried inside the Job and
+      The docs tell an operator that a failed backfill is not retried inside the Job and
       what to do when it fails.
   - id: V5C-E3
     proves: [V5C-M1]
@@ -179,7 +180,7 @@ evidence:
       With the rest of v0.0.5 after the PR merge, pin bump and operator make hub-deploy: Claude, read-only through the
       operator's hub pane, kubectl -n stock-demo get job stock-demo-backfill -o jsonpath='{.spec.backoffLimit}' prints 0
     intent: >-
-      Pending operator approval. On the hub, the backfill job that ArgoCD runs has retries turned off.
+      On the hub, the backfill job that ArgoCD runs has retries turned off.
 interface:
   - deploy/jobs.yaml Job stock-demo-backfill spec.backoffLimit 0 (int)
 ```
