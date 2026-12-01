@@ -1,13 +1,14 @@
 # tw-stock-demo v0.0.4a — dashboard JSON: Taiwan K-line, volume pane, low marker, readable live tiles
 
-**Status:** DRAFT — rev 2 (Fable review applied); intents re-shown before dispatch
+**Status:** READY — rev 2 (Fable review applied); intents re-shown before dispatch
 **Parent:** [`tw-stock-demo-v0.0.4-taiwan-dashboard.md`](tw-stock-demo-v0.0.4-taiwan-dashboard.md); siblings c (docs, parallel) and b (query tests, after this lands). Everything you need is in this file.
 **Approval:** operator 2026-11-30 — "can you write 0.0.4 spec … split plan up and dispatch"
 **Repo / branch:** `wilddog64/tw-stock-demo`, task branch from `v0.0.4`
 **Risk:** low (one JSON file and its offline tests)
 **Implementer:** Luna (codex, `gpt-6-luna`). **Verifier:** Claude, from `## Acceptance` only.
 **Filed:** 2026-11-30
-**Intent approval:** pending — rev 1 intents approved by operator 2026-11-30 ("intents approve"); rev 2 reworded, re-shown 2026-11-30 19:35 PST
+**Intent approved:** operator, 2026-11-30
+**Intent approval words:** "approved" (rev 2 intents as shown 19:35 PST; rev 1 "intents approve")
 
 ## Why
 

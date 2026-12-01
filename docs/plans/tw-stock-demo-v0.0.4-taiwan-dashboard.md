@@ -1,13 +1,14 @@
 # tw-stock-demo v0.0.4 — Taiwan K-line dashboard, readable live tiles, Chinese names in the picker
 
-**Status:** DRAFT — rev 2 applies Fable blind review (NEEDS FIXES: 1 blocker, 6 should-fix, 6 nits, all taken); split into children a/b/c; reworded intents await re-approval
+**Status:** READY — rev 2 applies Fable blind review (NEEDS FIXES: 1 blocker, 6 should-fix, 6 nits, all taken); split into children a/b/c; reworded intents await re-approval
 **Tracked:** tw-stock-demo (OOB repo); ideas row 2026-11-30 "tw-stock-demo v0.0.4 dashboard" (`docs/ideas.md:187`); folds in P2 bug [`docs/tw-stock-demo/bugs/2026-11-30-tw-stock-demo-stat-panels-no-data-under-30-day-range.md`](../tw-stock-demo/bugs/2026-11-30-tw-stock-demo-stat-panels-no-data-under-30-day-range.md)
 **Approval:** operator 2026-11-30 — "can you write 0.0.4 spec, and have fable to review it"; split: "can you split plan up and dispatch across Luna and Flash" (Flash unavailable: agy auth expired 2026-11-30 19:10 PST, all children to Luna)
 **Repo / branch:** `wilddog64/tw-stock-demo`, task branches from `v0.0.4` (Claude cuts `v0.0.4` from `main` at `4f458f5` before dispatch)
 **Risk:** low (one dashboard JSON file, its tests and docs; no poller, SQL schema, manifest or cluster change)
 **Implementer:** Luna (codex, `gpt-6-luna`), three children. **Verifier:** Claude, from each child's `## Acceptance` and this parent's.
 **Filed:** 2026-11-30
-**Intent approval:** pending — rev 1 intents approved by operator 2026-11-30 ("intents approve"); rev 2 reworded, re-shown 2026-11-30 19:35 PST
+**Intent approved:** operator, 2026-11-30
+**Intent approval words:** "approved" (rev 2 intents as shown 19:35 PST; rev 1 "intents approve")
 **Review:** Fable blind review 2026-11-30 19:15 PST; blocker reproduced by Claude with promtool 3.1.0 on m4 (spec expression returned 100/+2 where 95/−3 was right)
 
 ## Children (no file shared between children; each spec is self-contained)
