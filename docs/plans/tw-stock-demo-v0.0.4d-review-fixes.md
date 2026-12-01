@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.4d — PR #5 review fixes: new dashboard path, Last price decimals, tighter tests, docs
 
-**Status:** SPEC rev 2 — Fable blind review (2026-11-30, NEEDS FIXES: 1 blocker, 4 should-fix, 5 nits) folded; Claude re-checked each claim; intents approved; dispatching to Luna
+**Status:** LANDED — tw-stock-demo@c4ce9b06 (Luna, 2 runs: correction made the promtool group check read the written file and moved a misplaced ops sentence). Claude verified outside the sandbox: 27 passed / 3 Postgres skips (test_sql untouched); both new tests red on pre-fix; 15/15 mutants caught (E1 12, E2 3); ladder mark offline_tested recorded; evidence `~/.local/share/k3d-manager/evidence/v0.0.4/tsd-v004d-offline-20261130T2000-run2.txt`. E3 live pending (merge PR #5, pin bump, hub-deploy).
 **Parent:** [`tw-stock-demo-v0.0.4-taiwan-dashboard.md`](tw-stock-demo-v0.0.4-taiwan-dashboard.md); children a, b, c have landed on `v0.0.4`. Everything you need is in this file.
 **Source:** [`docs/issues/2026-11-30-tw-stock-demo-pr5-fable-review.md`](../issues/2026-11-30-tw-stock-demo-pr5-fable-review.md) (blocker 1, should-fix 2–5, nits 6–7)
 **Approval:** operator 2026-11-30 — "go for A" (blocker fix option A: rename the dashboard ConfigMap)
