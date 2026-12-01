@@ -27,7 +27,7 @@ spec:
         namespace: stock-demo
       sources:
         - repoURL: https://github.com/wilddog64/tw-stock-demo
-          targetRevision: 9c3d5255c3b33a8ddee169077f4de83a7ed01e74  # tw-stock-demo v0.0.4 (PR #5 merge: dashboard v2 ConfigMap, candles, Low marker, stat tiles)
+          targetRevision: de51e5c415beb25228b706eb25441613b96130bd  # tw-stock-demo v0.0.5 (PR #6 merge: Valuation format table, Taipei note, separators, full-window MAs, neutral unchanged, 11-month backfill, backoffLimit 0)
           path: .
         - repoURL: https://github.com/wilddog64/k3d-manager
           targetRevision: '${K3D_MANAGER_BRANCH}'

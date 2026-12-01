@@ -28,4 +28,4 @@ string, `backoffLimit: 0`, hooks, pins, securityContext unchanged); ConfigMap na
 
 ## Disposition
 
-Pending operator decision (fix 1–2 before merge, or capture as P3 for v0.0.6 as PR #5's should-fixes were).
+Operator merged PR #6 (`de51e5c`, 2026-12-01) without fixes; findings 1–2 captured as P3: `docs/tw-stock-demo/bugs/2026-12-01-tw-stock-demo-lint-passes-without-pyflakes.md`, `docs/tw-stock-demo/bugs/2026-12-01-tw-stock-demo-test-sql-never-fills-ma20-ma60.md`. Nits 3–5 left for v0.0.6 grooming.
