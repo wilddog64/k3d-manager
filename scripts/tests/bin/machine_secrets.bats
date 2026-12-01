@@ -129,6 +129,16 @@ SH
   chmod +x "$TMP/bin/ssh"
 }
 
+encrypt_v2() {
+  local out="$1" records digest
+  records="$(cat)"
+  if [[ -n "$records" ]]; then digest="$(printf '%s\n' "$records" | "$REAL_OPENSSL" dgst -sha256)"
+  else digest="$(printf '%s' '' | "$REAL_OPENSSL" dgst -sha256)"; fi
+  digest="${digest##* }"
+  { printf '# k3dm-machine-secrets v2\n'; [[ -z "$records" ]] || printf '%s\n' "$records"; printf '# sha256 %s\n' "$digest"; } |
+    "$REAL_OPENSSL" enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass "file:$K3DM_SECRETS_PASSPHRASE_FILE" -out "$out"
+}
+
 @test "M6/N6: pull streams records through ssh into the import with no secret in any argv" {
   make_fake_ssh
   printf 'k3dm-cloudflare-api-token\tk3dm\t746f6b656e\n' > "$FIXTURE"
@@ -282,7 +292,7 @@ SH
 @test "machine secrets: import writes secret command only to security stdin" {
   : > "$FIXTURE"
   encrypted="$TMP/import.enc"
-  printf 'svc\tacct\t74657374\n' | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass "file:$K3DM_SECRETS_PASSPHRASE_FILE" -out "$encrypted"
+  printf 'svc\tacct\t74657374\n' | encrypt_v2 "$encrypted"
   run "$SCRIPT" import --in "$encrypted"
   [ "$status" -eq 0 ] || { printf 'import status=%s output=%s\n' "$status" "$output"; return 1; }
   [ ! -e "$encrypted" ]
@@ -293,15 +303,15 @@ SH
 @test "M2: present records skip by default and force writes each record once" {
   printf 'svc\tpresent\t1111\n' > "$FIXTURE"
   encrypted="$TMP/m2.enc"
-  printf 'svc\tpresent\t2222\nsvc\tnew\t3333\n' | "$REAL_OPENSSL" enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass "file:$K3DM_SECRETS_PASSPHRASE_FILE" -out "$encrypted"
+  printf 'svc\tpresent\t2222\nsvc\tnew\t3333\n' | encrypt_v2 "$encrypted"
   run "$SCRIPT" import --in "$encrypted"
-  [ "$status" -eq 0 ]
+  [ "$status" -eq 0 ] || { printf 'status=%s output=%s\n' "$status" "$output"; return 1; }
   [[ "$output" == *'skipped (present) svc present'* ]]
   [[ "$output" == *'copied svc new'* ]]
   [ "$(grep -c '^add-generic-password' "$SECURITY_LOG.stdin")" -eq 1 ]
   : > "$SECURITY_LOG.stdin"
   encrypted="$TMP/m2-force.enc"
-  printf 'svc\tpresent\t2222\n' | "$REAL_OPENSSL" enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass "file:$K3DM_SECRETS_PASSPHRASE_FILE" -out "$encrypted"
+  printf 'svc\tpresent\t2222\n' | encrypt_v2 "$encrypted"
   run "$SCRIPT" import --in "$encrypted" --force
   [ "$status" -eq 0 ]
   [[ "$output" == *'copied svc present'* ]]
@@ -310,7 +320,7 @@ SH
 
 @test "machine secrets: wrong passphrase does not modify keychain or delete file" {
   encrypted="$TMP/wrong.enc"
-  printf 'svc\tacct\t74657374\n' | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass "file:$K3DM_SECRETS_PASSPHRASE_FILE" -out "$encrypted"
+  printf 'svc\tacct\t74657374\n' | encrypt_v2 "$encrypted"
   printf 'wrong passphrase\n' > "$TMP/wrong-pass"
   export K3DM_SECRETS_PASSPHRASE_FILE="$TMP/wrong-pass"
   run "$SCRIPT" import --in "$encrypted"
@@ -321,20 +331,26 @@ SH
 }
 
 @test "N1: secret and hex are absent from child argv" {
+  printf 'k3dm-cloudflare-api-token\tk3dm\t74657374\n' > "$FIXTURE"
+  exported="$TMP/n1-export.enc"
+  run "$SCRIPT" export --role hub --out "$exported"
+  [ "$status" -eq 0 ]
+  run ! grep -F '74657374' "$SECURITY_LOG" "$OPENSSL_LOG"
+  run ! grep -F 'test passphrase' "$SECURITY_LOG" "$OPENSSL_LOG"
   : > "$FIXTURE"
   encrypted="$TMP/n1.enc"
-  printf 'svc\tacct\t74657374\n' | "$REAL_OPENSSL" enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass "file:$K3DM_SECRETS_PASSPHRASE_FILE" -out "$encrypted"
+  printf 'svc\tacct\t74657374\n' | encrypt_v2 "$encrypted"
   run "$SCRIPT" import --in "$encrypted" --force
   [ "$status" -eq 0 ]
-  run ! grep -F '74657374' "$SECURITY_LOG"
-  run ! grep -F '74657374' "$OPENSSL_LOG"
-  run ! grep -F 'test' "$SECURITY_LOG"
+  run ! grep -F '74657374' "$SECURITY_LOG" "$OPENSSL_LOG"
+  run ! grep -F 'test passphrase' "$SECURITY_LOG" "$OPENSSL_LOG"
+  run ! grep -E '[0-9a-f]{64}' "$SECURITY_LOG" "$OPENSSL_LOG"
 }
 
 @test "N2: secret and hex are absent from command output and side files" {
   : > "$FIXTURE"
   encrypted="$TMP/n2.enc"
-  printf 'svc\tacct\t74657374\n' | "$REAL_OPENSSL" enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass "file:$K3DM_SECRETS_PASSPHRASE_FILE" -out "$encrypted"
+  printf 'svc\tacct\t74657374\n' | encrypt_v2 "$encrypted"
   run "$SCRIPT" import --in "$encrypted" --force
   [ "$status" -eq 0 ]
   [[ "$output" != *'74657374'* && "$output" != *'test'* ]]
@@ -344,7 +360,7 @@ SH
 @test "N3: empty and unsafe records never reach security stdin" {
   : > "$FIXTURE"
   encrypted="$TMP/n3.enc"
-  printf 'svc\tacct\t\nunsafe name\tacct\t74657374\nsvc\tacct\t\n' | "$REAL_OPENSSL" enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass "file:$K3DM_SECRETS_PASSPHRASE_FILE" -out "$encrypted"
+  printf 'svc\tacct\t\nunsafe name\tacct\t74657374\nsvc\tacct\t\n' | encrypt_v2 "$encrypted"
   run "$SCRIPT" import --in "$encrypted" --force
   [ "$status" -ne 0 ]
   [[ "$output" == *'rejected (bad name)'* ]]
@@ -386,9 +402,146 @@ SH
 }
 
 @test "machine secrets: import of a file with no records fails and keeps the file" {
-  printf '' | "$REAL_OPENSSL" enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -out "$TMP/empty.enc" -pass "file:$K3DM_SECRETS_PASSPHRASE_FILE"
+  printf '' | encrypt_v2 "$TMP/empty.enc"
   run "$SCRIPT" import --in "$TMP/empty.enc"
   [ "$status" -ne 0 ]
   [ -e "$TMP/empty.enc" ]
   [ ! -e "$SECURITY_LOG.stdin" ]
+}
+
+@test "M1/M2: v2 export round trips three records and frames their digest" {
+  printf 'k3dm-webhook-token\tk3dm\t1111\nk3dm-cloudflare-api-token\tk3dm\t2222\nk3dm-hermes-audit-token\tk3dm\t3333\n' > "$FIXTURE"
+  encrypted="$TMP/v2-roundtrip.enc"
+  run "$SCRIPT" export --role hub --out "$encrypted"
+  [ "$status" -eq 0 ] || { printf 'status=%s output=%s\n' "$status" "$output"; return 1; }
+  printf '# openssl: %s\n' "$("$REAL_OPENSSL" version)" >&3
+  plaintext="$TMP/plaintext"
+  "$REAL_OPENSSL" enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in "$encrypted" -pass "file:$K3DM_SECRETS_PASSPHRASE_FILE" -out "$plaintext"
+  IFS= read -r first < "$plaintext"
+  [ "$first" = '# k3dm-machine-secrets v2' ]
+  digest="$(printf 'k3dm-webhook-token\tk3dm\t1111\nk3dm-cloudflare-api-token\tk3dm\t2222\nk3dm-hermes-audit-token\tk3dm\t3333\n' | "$REAL_OPENSSL" dgst -sha256)"
+  digest="${digest##* }"
+  grep -Fqx "# sha256 $digest" <(tail -n 1 "$plaintext")
+  : > "$FIXTURE"
+  run "$SCRIPT" import --in "$encrypted" --force
+  [ "$status" -eq 0 ]
+  [ "$(grep -c '^add-generic-password' "$SECURITY_LOG.stdin")" -eq 3 ]
+  [ ! -e "$encrypted" ]
+}
+
+@test "M4: v2 zero-record transfer is refused" {
+  printf '' | encrypt_v2 "$TMP/zero.enc"
+  run "$SCRIPT" import --in "$TMP/zero.enc"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *'the transfer file holds no records; it was kept'* ]]
+  [ ! -e "$SECURITY_LOG.stdin" ]
+}
+
+@test "N1: embedded wrong-key fixture is refused before record parsing" {
+  : > "$FIXTURE"
+  encrypted="$TMP/wrong-key.enc"
+  printf '%s' 'U2FsdGVkX1/Dr7IMjcv7NhmULhHhmETF0kKZNYrpIM+Rhki0MPGkUSj9mZDhfshS' | "$REAL_OPENSSL" base64 -d -A > "$encrypted"
+  printf 'wrong passphrase\n' > "$TMP/wrong-pass"
+  export K3DM_SECRETS_PASSPHRASE_FILE="$TMP/wrong-pass"
+  if ! "$REAL_OPENSSL" enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in "$encrypted" -pass "file:$K3DM_SECRETS_PASSPHRASE_FILE" >/dev/null 2>&1; then return 1; fi
+  run "$SCRIPT" import --in "$encrypted"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *'could not decrypt'* ]]
+  [[ "$output" != *'rejected'* ]]
+  [ -e "$encrypted" ]
+  [ ! -e "$SECURITY_LOG.stdin" ]
+}
+
+@test "N3: headerless records are refused before Keychain access" {
+  : > "$FIXTURE"
+  records=$'svc\tacct\t74657374\n'
+  digest="$(printf '%s' "$records" | "$REAL_OPENSSL" dgst -sha256)"; digest="${digest##* }"
+  printf '%s# sha256 %s\n' "$records" "$digest" | "$REAL_OPENSSL" enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass "file:$K3DM_SECRETS_PASSPHRASE_FILE" -out "$TMP/headerless.enc"
+  run "$SCRIPT" import --in "$TMP/headerless.enc"
+  [ ! -e "$SECURITY_LOG.stdin" ]
+  [ "$status" -ne 0 ]
+  [[ "$output" == *'could not decrypt'* ]]
+}
+
+@test "N6: valid records and digest with a v1 header are refused" {
+  : > "$FIXTURE"
+  records=$'svc\tacct\t74657374\n'
+  digest="$(printf '%s' "$records" | "$REAL_OPENSSL" dgst -sha256)"; digest="${digest##* }"
+  printf '# k3dm-machine-secrets v1\n%s# sha256 %s\n' "$records" "$digest" | "$REAL_OPENSSL" enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass "file:$K3DM_SECRETS_PASSPHRASE_FILE" -out "$TMP/v1-header.enc"
+  run "$SCRIPT" import --in "$TMP/v1-header.enc"
+  [ ! -e "$SECURITY_LOG.stdin" ]
+  [ "$status" -ne 0 ]
+  [[ "$output" == *'could not decrypt'* ]]
+}
+
+@test "N4a: a missing trailer is refused before Keychain access" {
+  : > "$FIXTURE"
+  records=$'svc\tacct\t74657374\n'
+  printf '# k3dm-machine-secrets v2\n%s' "$records" | "$REAL_OPENSSL" enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass "file:$K3DM_SECRETS_PASSPHRASE_FILE" -out "$TMP/no-trailer.enc"
+  run "$SCRIPT" import --in "$TMP/no-trailer.enc"
+  [ ! -e "$SECURITY_LOG.stdin" ]
+  [ "$status" -ne 0 ]
+  [[ "$output" == *'could not decrypt'* ]]
+}
+
+@test "N4a (b): a trailer without the '# sha256 ' prefix is refused before Keychain access" {
+  : > "$FIXTURE"
+  records=$'svc\tacct\t74657374\n'
+  digest="$(printf '%s' "$records" | "$REAL_OPENSSL" dgst -sha256)"
+  digest="${digest##* }"
+  printf '# k3dm-machine-secrets v2\n%s%s\n' "$records" "$digest" |
+    "$REAL_OPENSSL" enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass "file:$K3DM_SECRETS_PASSPHRASE_FILE" -out "$TMP/unprefixed-trailer.enc"
+  run "$SCRIPT" import --in "$TMP/unprefixed-trailer.enc"
+  [ ! -s "$SECURITY_LOG.stdin" ]
+  [ "$status" -ne 0 ]
+  [[ "$output" == *'could not decrypt'* ]]
+  [ -e "$TMP/unprefixed-trailer.enc" ]
+}
+
+@test "N4b: a well-formed wrong digest is refused before Keychain access" {
+  : > "$FIXTURE"
+  records=$'svc\tacct\t74657374\n'
+  printf '# k3dm-machine-secrets v2\n%s# sha256 %064d\n' "$records" 0 | "$REAL_OPENSSL" enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass "file:$K3DM_SECRETS_PASSPHRASE_FILE" -out "$TMP/wrong-digest.enc"
+  run "$SCRIPT" import --in "$TMP/wrong-digest.enc"
+  [ ! -e "$SECURITY_LOG.stdin" ]
+  [ "$status" -ne 0 ]
+  [[ "$output" == *'could not decrypt'* ]]
+}
+
+@test "N2: ciphertext tampering fails the digest check after a valid positive control" {
+  : > "$FIXTURE"
+  tamper_records=$'svc\tacct\t74657374\nsvc\tacct2\t74657374\n'
+  printf '%s' "$tamper_records" | encrypt_v2 "$TMP/tamper.enc"
+  cp "$TMP/tamper.enc" "$TMP/untampered.enc"
+  cp "$TMP/tamper.enc" "$TMP/tamper.original"
+  python3 -c 'import sys; p=sys.argv[1]; b=bytearray(open(p,"rb").read()); b[48]^=1; open(p,"wb").write(b)' "$TMP/tamper.enc"
+  run ! cmp -s "$TMP/tamper.enc" "$TMP/tamper.original"
+  "$REAL_OPENSSL" enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in "$TMP/tamper.enc" -pass "file:$K3DM_SECRETS_PASSPHRASE_FILE" -out "$TMP/tampered-plain"
+  IFS= read -r first < "$TMP/tampered-plain"
+  [ "$first" = '# k3dm-machine-secrets v2' ]
+  trailer="$(tail -n 1 "$TMP/tampered-plain")"
+  [[ "$trailer" =~ ^#\ sha256\ [0-9a-f]{64}$ ]]
+  expected="$(sed '$d' "$TMP/tampered-plain" | sed '1d' | "$REAL_OPENSSL" dgst -sha256)"; expected="${expected##* }"
+  [[ "$trailer" != "# sha256 $expected" ]]
+  run "$SCRIPT" import --in "$TMP/tamper.enc"
+  [ ! -s "$SECURITY_LOG.stdin" ]
+  [ "$status" -ne 0 ]
+  [[ "$output" == *'could not decrypt'* ]]
+  run "$SCRIPT" import --in "$TMP/untampered.enc" --force
+  [ "$status" -eq 0 ]
+  [ "$(grep -c '^add-generic-password' "$SECURITY_LOG.stdin")" -eq 2 ]
+}
+
+@test "N7: export refuses an unavailable digest and creates no output file" {
+  cat > "$TMP/bin/openssl" <<'SH'
+#!/usr/bin/env bash
+if [[ "$1" == dgst ]]; then exit 1; fi
+exec "$REAL_OPENSSL" "$@"
+SH
+  chmod +x "$TMP/bin/openssl"
+  printf 'k3dm-cloudflare-api-token\tk3dm\t74657374\n' > "$FIXTURE"
+  run "$SCRIPT" export --role hub --out "$TMP/no-digest.enc"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *'could not encrypt'* ]]
+  [ ! -e "$TMP/no-digest.enc" ]
 }

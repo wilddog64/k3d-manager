@@ -75,6 +75,8 @@ The preferred M5 workflow is `make machine-setup ROLE=hub FROM=m4-air.local`. It
 
 If SSH is unavailable, an item needs GUI approval, or you prefer a file, run `make machine-secrets-export ROLE=hub` on the old Mac in a local terminal with the login Keychain unlocked. Enter and confirm a strong passphrase. Transfer the encrypted `.enc` file to the new Mac with AirDrop or `scp`, then run `make machine-secrets-import FILE=<path>` there and enter the passphrase. A successful import deletes the encrypted transfer file; if an item fails, the file is kept for another attempt. Add `FORCE=1` only when intentionally replacing an existing item.
 
+An import refuses a transfer file exported by an older k3d-manager; update the old Mac's checkout and export again.
+
 iCloud does not sync these credentials: `security add-generic-password` writes to each Mac's local file-based login Keychain. When setup later prompts to create missing secrets, answer **N** for secrets being copied; the transfer command copies existing values without rotating tokens or changing their live consumers.
 
 The script checks Keychain **presence only**; it never reads values. It reports `keychain:login` as missing when the login Keychain is locked in the current session (for example over SSH), because later reads would fail; run setup from a local Terminal. Missing credentials are re-entered or rotated on the new Mac, never copied from another Mac. Without a TTY, prompts are skipped and the report remains missing. Sign in to Claude (`/login`), Codex (`codex login`), agy (Gemini is an optional fallback), and GitHub (`gh auth login`) at the terminal.
