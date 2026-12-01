@@ -1,6 +1,6 @@
 # Bug: approval store: same-uid request spam holds the pending slot and hourly budget; records never pruned
 
-**Status:** OPEN — fix spec rev 4 (Claude, 2026-12-01; Fable re-review APPROVE WITH NITS applied); intents approved; dispatched `v1470-bug-approval-store` (Luna)
+**Status:** LANDED — `02adf89c` on `k3d-manager-v1.47.0` (2026-12-01, dispatch `v1470-bug-approval-store`, Luna, 1 correction); offline-verified by Claude (pytest 324 passed, promote_authority.bats bash 5 16/16, lint-python clean; 13 tests red on base; 23/23 named mutants killed); live AS-E4 after hub-deploy and a daemon reinstall through verified-stage
 **Priority:** P3
 **Classified:** P2 by gemini-4-argon-medium, 2026-11-25 — same-uid request spam can exhaust the approval rate limit and leave final records unpruned, with local process termination or store cleanup as workarounds
 **Triage:** carry → v1.47.0 — triage 2026-11-25, operator ("go with your recommendation"); was: next-minor → v1.47.0 candidate at the next /release-groom (operator, 2026-11-25); Argon blind classification, Claude verified
@@ -8,7 +8,7 @@
 **Introduced by:** v1.45.0 plan 2a (approval store)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** fix running — since 2026-12-01
+**Waiting on:** live check — since 2026-12-01 (hub-deploy, then the root daemon copy reinstalled via k3dm-verified-stage, then AS-E4)
 **Prior art:** exact-slug glob: none; `make find-similar-docs` not run (vector store unavailable: cluster context missing); grep of docs/bugs for the key terms found no match
 **Detected by:** v1.45.0 red-team gate, 2026-11-22, on `7dfb7238` — see [docs/issues/2026-11-23-v1.45.0-red-team.md](../issues/2026-11-23-v1.45.0-red-team.md)
 **Severity:** denial of service on remote promotion; unbounded record growth.
