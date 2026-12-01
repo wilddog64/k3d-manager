@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.6 B — test gates that cannot pass silently: lint needs pyflakes, promtool can be required, MA20/MA60 are tested
 
-**Status:** DRAFT rev 1 — awaiting Fable review and operator intent approval (Claude, 2026-12-01)
+**Status:** DRAFT rev 2 — Fable NEEDS FIXES applied (see Review dispositions); awaiting operator intent approval (Claude, 2026-12-01)
 **Waiting on:** operator decision — since 2026-12-01 (intents)
 **Fixes:** P3 [`docs/tw-stock-demo/bugs/2026-12-01-tw-stock-demo-lint-passes-without-pyflakes.md`](../tw-stock-demo/bugs/2026-12-01-tw-stock-demo-lint-passes-without-pyflakes.md),
 P3 [`docs/tw-stock-demo/bugs/2026-11-30-tw-stock-demo-query-tests-skip-silently-without-tools.md`](../tw-stock-demo/bugs/2026-11-30-tw-stock-demo-query-tests-skip-silently-without-tools.md),
@@ -42,17 +42,23 @@ fallback.
 
 - `tests/test_promql.py` (`:11-13`): when `promtool` is not on PATH and `os.environ.get("REQUIRE_PROMTOOL") == "1"`,
   `pytest.fail("REQUIRE_PROMTOOL=1 but promtool not installed")`; otherwise skip as today.
-- `Makefile`: add `test-all` (and to `.PHONY`): runs `REQUIRE_PROMTOOL=1 python3 -m pytest -q -rs tests`, then
-  `$(MAKE) lint`, then `$(MAKE) test-sql`, stopping at the first failure.
+- `Makefile`: add `test-all` (and to `.PHONY`): runs
+  first `$(MAKE) lint` (cheapest), then `REQUIRE_PROMTOOL=1 python3 -m pytest -q -rs tests`, then `$(MAKE) test-sql`,
+  one recipe line each, stopping at the first failure.
 
 ## Change 4 — MA20/MA60 tested on real windows (`tests/test_sql.py`)
 
 In `test_dashboard_sql_against_postgres`, keep every existing assertion and add a long-history case:
-- Insert 65 `daily_bar` rows for code `2454` on consecutive weekdays from `2026-06-01`, with closes that are not
-  arithmetic (e.g. `close_i = 100 + (i * 7) % 13 + i / 4`), so a wrong window size gives a different average.
-- Run panel 1's original rawSql (from the dashboard, before the `'2330'` substitution) with `${code:sqlstring}` replaced
-  by `'2454'` (no `$__timeFilter` in that query).
-- Assert, with `Decimal` exact comparison against an independent average computed in Python from the inserted closes:
+- Insert 65 `daily_bar` rows for code `2454` on consecutive weekdays from `2026-06-01` with exactly
+  `closes = [100 + (i * 7) % 13 + i // 4 for i in range(65)]` (integers), open = close, high = close + 2,
+  low = close - 1, volume/value/trades any positive integers, source `twse`.
+- Take the K-line SQL from the dashboard, not from `sql_queries` (the loop at `:143-150` has already replaced it with the
+  `'2330'` text): `next(p for p in panels if p.get("type") == "candlestick")["targets"][0]["rawSql"].replace("${code:sqlstring}", "'2454'")`,
+  then `assert "$" not in` it (it has no `$__timeFilter`). Do not derive it by replacing `'2330'`.
+- Compare each MA cell with an independent average computed in Python from `closes` using a tolerance:
+  `abs(Decimal(cell) - expected) < Decimal("0.000001")`. Exact equality is wrong here: Postgres `avg(numeric)` prints 16
+  decimal places (row 60 ma60 = `112.8666666666666667`) while `Decimal` division gives 28 digits (Fable, measured in the
+  pinned image). The smallest mutant difference is about 0.1, so the tolerance loses nothing. Assert:
   ma20 is empty on rows 1-19, equals avg(closes[0:20]) on row 20 and avg(closes[1:21]) on row 21; ma60 is empty on
   rows 1-59, equals avg(closes[0:60]) on row 60 and avg(closes[1:61]) on row 61; ma10 on row 20 equals avg(closes[10:20])
   and ma5 on row 20 equals avg(closes[15:20]). Row count 65.
@@ -60,12 +66,13 @@ In `test_dashboard_sql_against_postgres`, keep every existing assertion and add 
 
 ## Change 5 — docs
 
-- `docs/development.md:5-6`: `make lint     # pyflakes (required; fails if not installed)` and add
+- `docs/development.md:6`: replace with `make lint     # pyflakes (required; fails if not installed)` and add after it
   `make test-all # tests with REQUIRE_PROMTOOL=1, lint, then make test-sql (docker)`.
 - `docs/development.md` table: the `test_promql.py` row appends "; `REQUIRE_PROMTOOL=1` makes a missing promtool a
   failure"; the `test_sql.py` row appends "; MA windows checked on 65 rows".
-- `CHANGELOG.md` `## v0.0.6 (unreleased)` (created by spec A): append "; `make lint` requires pyflakes, `make test-all`
-  runs every gate with promtool and Postgres required, MA20/MA60 tested on full windows".
+- `CHANGELOG.md` `## v0.0.6 (unreleased)` (created by spec A): add a second bullet "`make lint` requires pyflakes;
+  `make test-all` runs every gate with promtool and Postgres required; MA20/MA60 tested on full windows."
+- `README.md` is out of scope (it mentions `make test` only).
 
 ## What NOT to Do
 
@@ -96,6 +103,7 @@ k3d-manager `scripts/`, `bin/`, `Makefile` for `tw-stock-demo` make targets, 202
 - **`make lint` (writer `Makefile:4-5`):** readers `docs/development.md:6` (edited); Claude's land gate. k3d-manager: none.
 - **`REQUIRE_PROMTOOL` (new env var):** reader `tests/test_promql.py` (edited); writer `Makefile` `test-all` (new). No
   existing reader.
+- **`make test-sql`:** also read by `docs/operations.md:50` (unchanged, still true).
 - **`REQUIRE_PSQL`:** unchanged (readers `tests/test_sql.py:15,88,91,130`; writer `Makefile:9`).
 - **K-line SQL:** read-only in the test; writer `dashboards/tw-stock-demo.json` unchanged.
 
@@ -110,22 +118,23 @@ must:
   - id: V6B-M3
     text: with REQUIRE_PROMTOOL=1 and no promtool on PATH, test_promql fails; without the variable it still skips; make test-all runs tests with REQUIRE_PROMTOOL=1, lint and test-sql
   - id: V6B-M4
-    text: make test-sql checks ma20 and ma60 null-then-exact on a 65-row history (rows 19/20/21 and 59/60/61) plus ma10/ma5 on row 20, against independent averages; all existing assertions unchanged
+    text: make test-sql checks ma20 and ma60 null-then-correct (within 0.000001 of an independent average) on a 65-row history (rows 19/20/21 and 59/60/61) plus ma10/ma5 on row 20, against independent averages; all existing assertions unchanged
 must_not:
   - id: V6B-N1
-    text: make lint exits 0 on a machine without pyflakes (red on de51e5c on m4)
+    text: make lint exits 0 on a machine without pyflakes (red on the pre-B base — de51e5c plus spec A, which touches neither Makefile nor test_promql.py — on m4)
   - id: V6B-N2
-    text: REQUIRE_PROMTOOL=1 with promtool absent passes (red on de51e5c — it skips)
+    text: REQUIRE_PROMTOOL=1 with promtool absent passes (red on the pre-B base — it skips)
   - id: V6B-N3
-    text: a K-line SQL with a wrong long window (n >= 61, 58 PRECEDING on ma60, 18 PRECEDING on ma20, n >= 19, CASE WHEN n >= 20 THEN ma10) passes make test-sql (invariant guard; the de51e5c SQL is correct, so this is shown by mutants, not by red on pre-fix)
+    text: a K-line SQL with a wrong long window (n >= 61, 58 or 60 PRECEDING on ma60, 18 or 20 PRECEDING on ma20, n >= 19, CASE WHEN n >= 20 THEN ma10) passes make test-sql (invariant guard; the de51e5c SQL is correct, so this is shown by mutants, not by red on pre-fix)
 evidence:
   - id: V6B-E1
     proves: [V6B-M1, V6B-M2, V6B-N1]
     kind: offline
     command: >-
-      Claude on m4: make lint without pyflakes installed exits non-zero with the hint (and exits 0 on de51e5c — red on
-      pre-fix); then in a throwaway venv with pyflakes==3.2.0, make lint exits 0 on the change and exits 1 on de51e5c
-      naming both imports. make test green
+      Claude on m4: make lint without pyflakes installed exits non-zero with the hint (and exits 0 on the pre-B base —
+      red on pre-fix); then in a throwaway venv (python3 -m venv; pip install pyflakes==3.2.0 pytest pyyaml; activated so
+      python3 resolves to it), make lint exits 0 on the change and exits 1 on the pre-B base naming both imports. make
+      test green. The lint fail path is checked by hand, not by an automated test (low risk, accepted)
     intent: >-
       Lint can no longer report clean when its checker is missing, and the two unused imports it would have found are
       removed.
@@ -133,9 +142,11 @@ evidence:
     proves: [V6B-M3, V6B-N2]
     kind: offline
     command: >-
-      Claude on m4 with promtool removed from PATH: REQUIRE_PROMTOOL=1 python3 -m pytest -q tests/test_promql.py fails
-      with the message (skips on de51e5c — red on pre-fix); without the variable it skips; with promtool on PATH it
-      passes. make test-all runs all three stages (tests show test_promql run, not skipped)
+      Claude on m4 with promtool removed from PATH (env PATH="$(printf %s "$PATH" | tr ':' '\n' | grep -vx
+      "$HOME/.local/bin" | paste -sd: -)" REQUIRE_PROMTOOL=1 python3 -m pytest -q tests/test_promql.py): fails with the
+      message (skips on the pre-B base — red on pre-fix); without the variable it skips; with promtool on PATH it passes
+      (python3 -m pytest -v tests/test_promql.py shows PASSED). In the E1 venv, make test-all runs all three stages and
+      the -rs list has no promtool skip line. The REQUIRE_PROMTOOL fail path is checked by hand (accepted)
     intent: >-
       There is one command that runs every test gate and fails if the PromQL checker is missing, instead of quietly
       skipping those tests.
@@ -143,8 +154,9 @@ evidence:
     proves: [V6B-M4, V6B-N3]
     kind: offline
     command: >-
-      make test-sql (docker, REQUIRE_PSQL=1) green. Mutants on panel 1's SQL in a scratch copy of the dashboard, each
-      making make test-sql fail: n >= 61 for ma60; 58 PRECEDING for ma60; 18 PRECEDING for ma20; n >= 19 for ma20;
+      make test-sql (docker, REQUIRE_PSQL=1) green. Mutants on panel 1's SQL in a scratch copy of the repo (the test
+      reads root/dashboards/tw-stock-demo.json and make test-sql mounts $(CURDIR)), each making make test-sql fail:
+      n >= 61 for ma60; 58 and 60 PRECEDING for ma60; 18 and 20 PRECEDING for ma20; n >= 19 for ma20;
       CASE WHEN n >= 20 THEN ma10 END AS ma20. The existing 2330 assertions still pass unchanged
     intent: >-
       The Postgres test now catches a wrong 20-day or 60-day moving average, not only a wrong 5- or 10-day one.
@@ -154,8 +166,29 @@ interface:
 
 No live evidence: nothing deployed changes.
 
+## Land gate (Claude, m4)
+
+The E1 venv (pyflakes==3.2.0, pytest, pyyaml) is used for the land gate: `make test-all` inside it. m4's global Python
+gets no pyflakes install.
+
 ## Worker definition of done
 
 `make test` green (report pass/skip counts and each skip reason), `make lint` result (say whether pyflakes is
 installed in your sandbox), `make test-sql` if docker is available (say if it is not). No network in tests. Do not
 commit; list the changed files in your last message.
+
+## Review dispositions (Fable blind review, rev 1 → rev 2, 2026-12-01)
+
+1. Blocker, exact Decimal equality on ma60 fails against correct SQL (16 vs 28 digits, measured in the pinned image):
+   **tolerance 0.000001** in Change 4, M4, E3.
+2. Fixture formula ambiguous (float `i / 4`, start index): **exact integer list** and the other columns stated.
+3. Mutant coverage OK; **added** 60 PRECEDING and 20 PRECEDING to N3/E3.
+4. Original K-line SQL no longer in `sql_queries`: **take it from `panels`**, exact expression given.
+5. `test-all` cannot go green on m4 without pyflakes: **venv contents stated** in E1/E2 and a Land gate section; lint
+   first in `test-all`.
+6. Makefile otherwise fine; **E2 says** "no promtool skip line" plus a `-v` run.
+7. PATH command **given** in E2.
+8. Redness **restated** against the pre-B base; scratch copy of the **repo**, not the dashboard.
+9. CHANGELOG **second bullet**; branch `v0.0.6` is created by Claude before A (already in the header).
+10. `docs/development.md:6`; **added** reader `docs/operations.md:50`; README out of scope.
+11. Intent line pending operator approval; fail paths by hand, **stated** as accepted.
