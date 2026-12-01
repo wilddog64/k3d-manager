@@ -1,7 +1,7 @@
 # tw-stock-demo: Last price and Change percent stat panels show No data under the 30-day range
 
 **Status:** OPEN — captured 2026-11-30 18:45 PST
-**Priority:** P2 (panels blank for up to one query step after any poller restart, and all night after a restart outside market hours; workaround: pick "Last 1 hour" or "Last 6 hours")
+**Priority:** P2 (panels blank or, with two pods in range, unreadable; for up to one query step after any poller restart, and all night after a restart outside market hours; workaround: pick "Last 1 hour" or "Last 6 hours")
 **Introduced by:** tw-stock-demo M1 (`dashboards/tw-stock-demo.json`, stat panels "Last price" and "Change percent" with range queries and no `timeFrom`)
 **Should have been caught by:** live check (v0.0.3 was LIVE-VERIFIED from Prometheus queries only, never from the Grafana panel)
 **Introducing change reviewed:** yes (Argon, PR #1)
@@ -36,13 +36,25 @@ younger than that has no point and the stat shows No data. `tw_stock_last_price`
 It recurs after every poller restart. After a restart outside market hours it lasts until the next session, because
 `Poller.poll_once` does nothing while the market is closed and the fresh process has no values to export.
 
+## Second symptom: one tile per pod, unreadable (operator screenshot, 18:50 PST, range "Last 1 hour")
+
+Switching to "Last 1 hour" brings the values back, but each of Last price, Change percent and Market open shows two
+series: old pod `stock-demo-live-8459df9749-gp4kk` (v0.0.2, which exported a price only on a trade tick) and new pod
+`stock-demo-live-6d8d5656cb-z7xg5`. The `pod`/`instance` labels differ, there is no aggregation and no
+`legendFormat`, so the stat prints every full label set as a title and shrinks the numbers. It recurs for every
+rollout while both pods' series fall inside the range. The K-line (daily bars) then shows "Data outside time range",
+so one dashboard range cannot serve both the daily panels and the live tiles.
+
 ## Fix (proposed, for the v0.0.4 dashboard spec)
 
-1. "Last price" and "Change percent" targets: `instant: true` and
-   `last_over_time(tw_stock_last_price{code="$code"}[3d])` (and the change-percent equivalent). Hub Prometheus keeps
-   3 days, enough for the Thursday 21:35 PT close to Sunday 17:00 PT open; long holidays still blank.
-2. Same for "Market open" (`instant: true`), so all three tiles read "now".
-3. Live check for any dashboard change looks at the Grafana panel (screenshot or `/api/ds/query`), not only Prometheus.
+1. "Last price" and "Change percent" targets: `instant: true`,
+   `max by (code) (last_over_time(tw_stock_last_price{code="$code"}[3d]))` (and the change-percent equivalent),
+   `legendFormat: "{{code}}"`. The `max by (code)` merges series across pod rollouts. Hub Prometheus keeps 3 days,
+   enough for the Thursday 21:35 PT close to Sunday 17:00 PT open; long holidays still blank.
+2. "Market open": `instant: true`, `max(tw_stock_market_open)`, so all three tiles read "now" as one value.
+3. Dashboard range stays daily-sized (30d or more) for the K-line, flows and valuation; the live tiles no longer depend
+   on it.
+4. Live check for any dashboard change looks at the Grafana panel (screenshot or `/api/ds/query`), not only Prometheus.
    Note: Keychain `k3dm-grafana-viewer-token` returned 401 on 2026-11-30, so the `/api/ds/query` route needs a token renewal first.
 
 ## Expected self-heal tonight
