@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.2 M2a — make the app hub-ready (read-only Grafana role, dashboard ConfigMap, sync order)
 
-**Status:** READY — intents approved 2026-11-30; Argon/Neon spec review findings to apply before dispatch
+**Status:** READY — rev 2 (Fable blind review findings applied 2026-11-30); intents approved 2026-11-30
 **Tracked:** tw-stock-demo (OOB repo), not a k3d-manager release.
 **Parent:** M2 (hub deploy); sibling [`tw-stock-demo-v0.0.2-m2b-hub-wiring.md`](tw-stock-demo-v0.0.2-m2b-hub-wiring.md) (k3d-manager side)
 **Approval:** operator 2026-11-30 — "let's first focus on stock demo"; repo made public for ArgoCD ("Make it public (Recommended)")
@@ -26,26 +26,42 @@ Three changes so the hub can run the app as an ArgoCD application without manual
 
 ```sql
 \getenv ro_password GRAFANA_RO_PASSWORD
+BEGIN;
+SET LOCAL log_min_error_statement = 'panic';
 SELECT format('CREATE ROLE grafana_ro LOGIN PASSWORD %L', :'ro_password')
   WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'grafana_ro') \gexec
 ALTER ROLE grafana_ro PASSWORD :'ro_password';
-GRANT CONNECT ON DATABASE stockdemo TO grafana_ro;
+COMMIT;
+ALTER ROLE grafana_ro CONNECTION LIMIT 5;
+ALTER ROLE grafana_ro SET statement_timeout = '30s';
+ALTER ROLE grafana_ro SET default_transaction_read_only = on;
+SELECT format('REVOKE TEMPORARY ON DATABASE %I FROM PUBLIC', current_database()) \gexec
+SELECT format('GRANT CONNECT ON DATABASE %I TO grafana_ro', current_database()) \gexec
 GRANT USAGE ON SCHEMA public TO grafana_ro;
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO grafana_ro;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO grafana_ro;
 ```
 
-`\getenv` (psql 15+; the pinned image is psql 17) reads the password from the environment, so it never appears in a
-command line. In both load containers (`deploy/jobs.yaml`, CronJob and backfill Job) the command becomes:
+- `\getenv` (psql 15+; the pinned image is psql 17) reads the password from the environment, so it never appears in a
+  command line. `\gexec` on zero rows runs nothing (idempotent create).
+- `SET LOCAL log_min_error_statement = 'panic'` keeps a failing password statement's text out of the Postgres log
+  (the loader `stockdemo` is the image's `POSTGRES_USER`, a superuser, so it may set it).
+- The database name comes from `current_database()`, so the same file works in the test database and in `stockdemo`.
+- The `ALTER DEFAULT PRIVILEGES` grant covers tables created later by `stockdemo`, the role that runs `schema.sql`.
+
+In both load containers (`deploy/jobs.yaml`, CronJob and backfill Job) the command becomes, in this order
+(**schema → roles → load**, so a failed TWSE load still leaves Grafana a login):
 
 ```sh
-cd /work && psql -h stock-demo-pg -U stockdemo -d stockdemo -v ON_ERROR_STOP=1 -f /app/schema.sql -f /app/load.sql \
-  && if [ -n "$GRAFANA_RO_PASSWORD" ]; then psql -h stock-demo-pg -U stockdemo -d stockdemo -v ON_ERROR_STOP=1 -f /app/roles.sql; fi
+cd /work && psql -h stock-demo-pg -U stockdemo -d stockdemo -v ON_ERROR_STOP=1 -f /app/schema.sql \
+  && if [ -n "$GRAFANA_RO_PASSWORD" ]; then psql -h stock-demo-pg -U stockdemo -d stockdemo -v ON_ERROR_STOP=1 -f /app/roles.sql; fi \
+  && psql -h stock-demo-pg -U stockdemo -d stockdemo -v ON_ERROR_STOP=1 -f /app/load.sql
 ```
 
 with env `GRAFANA_RO_PASSWORD` from Secret `stock-demo-pg` key `grafana_password`, `optional: true` (a cluster without
-the key still loads data; Grafana then has no reader). Add `roles.sql` to the root `configMapGenerator` and to the
-CronJob and Job volume `items` (`path: roles.sql`).
+the key still loads data; Grafana then has no reader). `GRAFANA_RO_PASSWORD` appears in each command exactly once, inside
+the `[ -n "$GRAFANA_RO_PASSWORD" ]` test; never pass it with `-v`, `-c` or `PASSWORD=`. Add `roles.sql` to the root
+`configMapGenerator` and to the CronJob and Job volume `items` (`path: roles.sql`).
 
 ### 2. Dashboard ConfigMap
 
@@ -61,29 +77,51 @@ In the root `kustomization.yaml`, a second `configMapGenerator` entry:
         grafana_dashboard: "1"
 ```
 
-### 3. Sync order
+(Rendered and checked with kustomize v5.8.1 on a scratch copy at `7ce22a6`, 2026-11-30: label present, no hash,
+namespace `stock-demo`.)
 
-Annotation `argocd.argoproj.io/sync-wave` on: StatefulSet and Service `stock-demo-pg` → `"0"`; CronJob, Job, Deployment,
-Service and ServiceMonitor `stock-demo-live` → `"1"`. M2b's ExternalSecret for the password uses `"-1"`; it reaches the
-same ArgoCD Application as a second source, so the waves order across both (waves only order within one Application).
-The annotations are inert outside ArgoCD.
+### 3. Sync order and the backfill Job
 
-### 4. Docs
+- Annotation `argocd.argoproj.io/sync-wave` on: StatefulSet and Service `stock-demo-pg` → `"0"`; CronJob, Job,
+  Deployment, Service and ServiceMonitor `stock-demo-live` → `"1"`. M2b's ExternalSecret for the password uses `"-1"`;
+  it reaches the same ArgoCD Application as a second source, so the waves order across both (waves only order within
+  one Application). The annotations are inert outside ArgoCD.
+- The backfill **Job** also gets `argocd.argoproj.io/hook: Sync` and `argocd.argoproj.io/hook-delete-policy:
+  BeforeHookCreation`. Reason: its volume names the hash-suffixed app ConfigMap, a Job's `spec.template` is immutable,
+  so without the hook the first version bump that changes Python or SQL fails to sync. As a hook it is re-created on
+  each sync (the load is an idempotent upsert), and a failed run is cleared by the next sync instead of leaving a
+  Degraded Job behind. `kubectl apply -k .` outside ArgoCD ignores these annotations.
+
+### 4. `Makefile` target `test-sql`
+
+```make
+test-sql:
+	docker run --rm -v "$(CURDIR)":/src:ro postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73 \
+	  sh -c 'apk add --no-cache python3 py3-pytest >/dev/null && cp -r /src /work && chown -R postgres /work && cd /work && su postgres -c "python3 -m pytest -q -rs tests/test_sql.py"'
+```
+
+Same pinned digest as `deploy/`. `initdb` refuses to run as root, hence `su postgres`; the tree is copied so the
+container never writes to the checkout. Add `test-sql` to `.PHONY`. The worker sandbox has no container runtime:
+the worker adds the target, **Claude runs it** outside the sandbox.
+
+### 5. Docs
 
 `docs/operations.md` "Deploy on a cluster": the Secret has keys `password` and optional `grafana_password`; the
 dashboard ConfigMap is created by `kubectl apply -k .` (no manual import when the cluster's Grafana sidecar watches all
-namespaces). `docs/architecture.md`: add `roles.sql`, the dashboard ConfigMap and the sync waves. `docs/data-model.md`:
-role `grafana_ro` (SELECT only). `CHANGELOG.md` v0.0.2 entry.
+namespaces); `make test-sql`. `docs/architecture.md`: add `roles.sql`, the dashboard ConfigMap, the sync waves and the
+backfill Sync hook. `docs/data-model.md`: role `grafana_ro` (SELECT only, read-only default, 30 s statement timeout,
+5 connections). `CHANGELOG.md` v0.0.2 entry.
 
 ## Tests
 
 | ID | Test |
 |---|---|
 | M2a-T1 | `test_assets`: rendered ConfigMap `tw-stock-demo-dashboard` exists in `stock-demo`, label `grafana_dashboard: "1"`, no name hash, its `tw-stock-demo.json` equals the bytes of `dashboards/tw-stock-demo.json` |
-| M2a-T2 | `test_assets`: both load containers have env `GRAFANA_RO_PASSWORD` from `stock-demo-pg`/`grafana_password` with `optional: true`; no container command contains the substring `PASSWORD=` or `-v ro_password` (password never in argv) |
-| M2a-T3 | `test_assets`: sync waves as listed; the app ConfigMap now includes `roles.sql` equal to `sql/roles.sql` |
-| M2a-T4 | `test_sql.py` (when psql exists): after schema + load + roles with `GRAFANA_RO_PASSWORD` set, `grafana_ro` can `SELECT` from all four tables and **cannot** `INSERT` into `daily_bar` (permission denied); running roles twice succeeds; positive control: the owner can insert |
-| M2a-T5 | existing T1–T15 and F1–F6 still pass |
+| M2a-T2 | `test_assets`: both load containers have env `GRAFANA_RO_PASSWORD` from `stock-demo-pg`/`grafana_password` with `optional: true`; in each command the string `GRAFANA_RO_PASSWORD` occurs **exactly once**, inside `[ -n "$GRAFANA_RO_PASSWORD" ]`; no command contains `PASSWORD=`, `-v ro_password` or `-c`; the three `-f` files appear in the order `schema.sql`, `roles.sql`, `load.sql` |
+| M2a-T3 | `test_assets`: sync waves as listed; the backfill Job carries `hook: Sync` and `hook-delete-policy: BeforeHookCreation`, the CronJob carries neither; the app ConfigMap includes `roles.sql` equal to `sql/roles.sql` |
+| M2a-T4 | `test_sql.py` (when psql exists; `make test-sql` provides it): after schema + roles + load with `GRAFANA_RO_PASSWORD` set, and connecting **as `-U grafana_ro`**: SELECT from all four tables succeeds; INSERT into `daily_bar`, `CREATE TABLE` in `public` and `CREATE TEMP TABLE` each fail; a table the owner creates **after** `roles.sql` is SELECT-able but not INSERT-able; `pg_authid.rolpassword` for `grafana_ro` starts with `SCRAM-SHA-256$`; `rolconnlimit` = 5 and `rolconfig` holds `statement_timeout=30s` and `default_transaction_read_only=on`; running roles twice succeeds. Positive control: the owner can INSERT |
+| M2a-T5 | `test_sql.py`: the full load-container command from `deploy/jobs.yaml` (extracted from the rendered manifest, host/port rewritten to the test socket) with `GRAFANA_RO_PASSWORD` **unset** exits 0, loads the rows, and no role `grafana_ro` exists. Positive control: the same command with the variable set creates the role |
+| M2a-T6 | existing T1–T15 and F1–F6 still pass |
 
 ## What NOT to Do
 
@@ -91,6 +129,7 @@ role `grafana_ro` (SELECT only). `CHANGELOG.md` v0.0.2 entry.
 - Do not change table, metric or CSV names, or the Secret name `stock-demo-pg` / key `password`.
 - No ClusterRole; do not touch the parsers, exporter or poller logic.
 - Do not edit `tests/fixtures/`.
+- Do not weaken T4 to skip silently under `make test-sql`: there it must pass.
 
 ## Files
 
@@ -101,6 +140,7 @@ role `grafana_ro` (SELECT only). `CHANGELOG.md` v0.0.2 entry.
 | `deploy/jobs.yaml` | edit |
 | `deploy/postgres.yaml` | edit |
 | `deploy/live.yaml` | edit |
+| `Makefile` | edit |
 | `tests/test_assets.py` | edit |
 | `tests/test_sql.py` | edit |
 | `docs/operations.md` | edit |
@@ -112,9 +152,12 @@ role `grafana_ro` (SELECT only). `CHANGELOG.md` v0.0.2 entry.
 
 Creates, read by M2b: Secret `stock-demo-pg` key `grafana_password` (optional); role `grafana_ro` (the Grafana
 datasource user); ConfigMap `tw-stock-demo-dashboard` (read by the hub Grafana dashboard sidecar, `NAMESPACE=ALL`).
+Backfill Job becomes an ArgoCD Sync hook (read by M2b's "how to bump the tag" doc).
 Unchanged: Service `stock-demo-pg:5432`, database `stockdemo`, metric names, ServiceMonitor label.
 
 ## Acceptance
+
+`must_not` items are red on pre-fix code only because the files do not exist yet; the E2 mutants carry the proof.
 
 ```yaml
 must:
@@ -123,10 +166,10 @@ must:
   - id: M2a-M2
     text: the dashboard renders as ConfigMap tw-stock-demo-dashboard with label grafana_dashboard "1" and the dashboard JSON byte for byte
   - id: M2a-M3
-    text: sync waves order Postgres before Jobs and the poller
+    text: sync waves order Postgres before Jobs and the poller, and the backfill Job is a Sync hook re-created on each sync
 must_not:
   - id: M2a-N1
-    text: grafana_ro able to write
+    text: grafana_ro able to write (insert, create a table, create a temp table)
   - id: M2a-N2
     text: the Grafana password on a container command line
   - id: M2a-N3
@@ -135,21 +178,23 @@ evidence:
   - id: M2a-E1
     proves: [M2a-M1, M2a-M2, M2a-M3, M2a-N1, M2a-N2, M2a-N3]
     kind: offline
-    command: make test && make lint, plus tests/test_sql.py run in the pinned postgres:17-alpine image
+    command: make test && make lint (worker and Claude), then make test-sql (Claude, outside the sandbox; T4 and T5 must pass, not skip)
     intent: >-
       Grafana gets its own read-only database login that cannot change any data, the dashboard is packaged so the hub's
       Grafana picks it up by itself, and the data load still works where no Grafana password is set.
   - id: M2a-E2
     proves: [M2a-N1, M2a-N2, M2a-N3]
     kind: offline
-    command: Claude mutants (a) GRANT INSERT to grafana_ro, (b) pass the password with -v on the command line, (c) drop optional true
+    command: Claude mutants (a) GRANT INSERT to grafana_ro, (b) pass the password with -v on the command line, (c) drop optional true, (d) remove the [ -n "$GRAFANA_RO_PASSWORD" ] guard, (e) drop the REVOKE TEMPORARY line
     intent: >-
       I break each rule on purpose and confirm a test catches it.
 interface:
   - kubectl kustomize .
+  - make test-sql
 ```
 
 ## Worker definition of done
 
-`make test` green (report pass/skip counts and each skip reason), `make lint` clean. The worktree `.git` is read-only:
-do not commit; list the changed files in your last message.
+`make test` green (report pass/skip counts and each skip reason; T4/T5 may skip in the sandbox only for "psql not
+installed"), `make lint` clean. The worktree `.git` is read-only: do not commit; list the changed files in your last
+message.
