@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.4b — run the dashboard's own queries: SQL in real Postgres, PromQL in promtool
 
-**Status:** READY — rev 2 (Fable review applied); dispatch after child a lands; intents re-shown before dispatch
+**Status:** LANDED — tw-stock-demo@fb09c12d (auto: land 2026-11-30; verify pending); rev 2 (Fable review applied); dispatch after child a lands; intents re-shown before dispatch
 **Parent:** [`tw-stock-demo-v0.0.4-taiwan-dashboard.md`](tw-stock-demo-v0.0.4-taiwan-dashboard.md); sibling a (dashboard JSON) has landed on `v0.0.4` before this starts. Everything you need is in this file.
 **Approval:** operator 2026-11-30 — "split plan up and dispatch"
 **Repo / branch:** `wilddog64/tw-stock-demo`, task branch from `v0.0.4` (after a lands)
