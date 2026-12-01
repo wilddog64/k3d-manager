@@ -181,24 +181,109 @@ def test_e4_m4_n2_witness_tag_blocks_second_attempt(repo):
     assert error.value.code == "already_spent"
 
 
-def test_e4_m4_one_foreign_witness_blocks_even_when_deploy_is_old(repo):
+def test_e4_m4_one_foreign_witness_does_not_block(repo):
     instance = mover(repo)
     attempt = attempt_object(instance, repo, "p1-1234abcd", "hub-promote/20261021T010001Z")
     instance._git(["push", "--porcelain", str(repo["origin"]), "{}:refs/tags/{}".format(attempt["object"], attempt["tag"])])
     assert git(repo["git"], repo["origin"], "rev-parse", "refs/heads/deploy/hub") == repo["old"]
-    with pytest.raises(hub_approval.Refused) as error:
-        instance.move("p1-1234abcd", repo["new"], "k3d-manager-v1.45.0", lambda attempt: pytest.fail("authorized"), time.monotonic() + 30)
-    assert error.value.code == "already_spent"
+    result = instance.move("p1-1234abcd", repo["new"], "k3d-manager-v1.45.0",
+                           lambda authorized: None, time.monotonic() + 30)
+    assert result["outcome"] == "moved"
 
 
 def test_e4_m4_two_annotated_witnesses_are_conflict(repo):
     instance = mover(repo)
     for stamp in ("20261021T010002Z", "20261021T010003Z"):
         attempt = attempt_object(instance, repo, "p1-1234abcd", "hub-promote/{}".format(stamp))
+        instance._git(["update-ref", "refs/k3dm/moved/{}".format(stamp), attempt["object"]])
         instance._git(["push", "--porcelain", str(repo["origin"]), "{}:refs/tags/{}".format(attempt["object"], attempt["tag"])])
     with pytest.raises(hub_approval.Refused) as error:
         instance.move("p1-1234abcd", repo["new"], "k3d-manager-v1.45.0", lambda attempt: pytest.fail("authorized"), time.monotonic() + 30)
     assert error.value.code == "witness_conflict"
+
+
+def test_e4_m4_foreign_witness_pair_and_own_plus_foreign_filter_before_count(repo):
+    instance = mover(repo)
+    foreign = []
+    for stamp in ("20261021T010004Z", "20261021T010005Z"):
+        attempt = attempt_object(instance, repo, "p1-1234abcd", "hub-promote/{}".format(stamp))
+        foreign.append(attempt)
+        instance._git(["push", "--porcelain", str(repo["origin"]), "{}:refs/tags/{}".format(attempt["object"], attempt["tag"])])
+    result = instance.move("p1-1234abcd", repo["new"], "k3d-manager-v1.45.0", lambda attempt: None, time.monotonic() + 30)
+    assert result["outcome"] == "moved"
+
+    repo2 = dict(repo)
+    repo2["mirror"] = repo["mirror"].parent / "second-mirror.git"
+    instance2 = mover(repo2)
+    own = attempt_object(instance2, repo2, "p2-1234abcd", "hub-promote/20261021T010006Z")
+    instance2._git(["update-ref", "refs/k3dm/moved/20261021T010006Z", own["object"]])
+    instance2._git(["push", "--porcelain", str(repo["origin"]), "{}:refs/tags/{}".format(own["object"], own["tag"])])
+    other = attempt_object(instance2, repo2, "p2-1234abcd", "hub-promote/20261021T010007Z")
+    instance2._git(["push", "--porcelain", str(repo["origin"]), "{}:refs/tags/{}".format(other["object"], other["tag"])])
+    matches = instance2._witnesses("p2-1234abcd")
+    assert len(matches) == 1
+    assert matches[0]["object"] == repo["new"]
+
+
+def test_e1_m1_prime_prunes_non_allowlisted_names_even_if_preexisting(repo):
+    instance = mover(repo)
+    instance.prime()
+    instance._git(["update-ref", "refs/k3dm/remote/heads/feature/x", repo["new"]])
+    instance._git(["update-ref", "refs/k3dm/remote/heads/deploy/hub-ruleset-probe", repo["new"]])
+    instance._git(["update-ref", "refs/k3dm/remote/heads/mainline", repo["new"]])
+    git(repo["git"], repo["work"], "push", "-q", str(repo["origin"]), "HEAD:refs/heads/feature/x")
+    git(repo["git"], repo["work"], "push", "-q", str(repo["origin"]), "HEAD:refs/heads/deploy/hub-ruleset-probe")
+    git(repo["git"], repo["work"], "push", "-q", str(repo["origin"]), "HEAD:refs/heads/mainline")
+    instance.prime()
+    refs = git(repo["git"], repo["mirror"], "for-each-ref", "--format=%(refname)", "refs/k3dm/remote/heads").splitlines()
+    assert "refs/k3dm/remote/heads/feature/x" not in refs
+    assert "refs/k3dm/remote/heads/deploy/hub-ruleset-probe" not in refs
+    assert "refs/k3dm/remote/heads/mainline" not in refs
+    assert "refs/k3dm/remote/heads/deploy/hub" in refs
+    assert "refs/k3dm/remote/heads/k3d-manager-v1.45.0" in refs
+
+
+def test_e1_m1_prime_without_main_and_deploy_refuses_bootstrap(repo):
+    git(repo["git"], repo["work"], "push", "--delete", str(repo["origin"]), "deploy/hub")
+    instance = mover(repo)
+    instance.prime()
+    with pytest.raises(hub_approval.Refused) as error:
+        instance.move("p1-1234abcd", repo["new"], "k3d-manager-v1.45.0", lambda attempt: pytest.fail("authorized"), time.monotonic() + 30)
+    assert error.value.code == "deploy_moved"
+    assert "manual bootstrap" in error.value.message
+
+
+def test_e4_m4_n6_non_utf8_own_witness_is_a_normal_refusal(repo):
+    stamp = "20261021T010008Z"
+    tag = "hub-promote/{}".format(stamp)
+    raw_tag = (
+        b"object " + repo["new"].encode("ascii") + b"\ntype commit\ntag " + tag.encode("ascii") +
+        b"\ntagger k3dm-promote <k3dm-promote@localhost> 1790000000 +0000\n\n" +
+        b"action: promote\napproval: p1-1234abcd\n" + b"\xff\xfe\n"
+    )
+    made = subprocess.run([repo["git"], "-c", "core.hooksPath=/dev/null", "mktag"], cwd=repo["work"],
+                          input=raw_tag, capture_output=True, check=True)
+    object_id = made.stdout.decode("ascii").strip()
+    git(repo["git"], repo["work"], "push", "-q", str(repo["origin"]),
+        "{}:refs/tags/{}".format(object_id, tag))
+    instance = mover(repo)
+    instance.prime()
+    instance._git(["update-ref", "refs/k3dm/moved/{}".format(stamp), object_id])
+    with pytest.raises(hub_approval.Refused) as error:
+        instance.move("p1-1234abcd", repo["new"], "k3d-manager-v1.45.0",
+                      lambda authorized: pytest.fail("authorized"), time.monotonic() + 30)
+    assert error.value.code == "already_spent"
+
+
+def test_e10_n6b_git_text_decode_replaces_invalid_bytes(repo, tmp_path):
+    stub = tmp_path / "git-bytes"
+    stub.write_bytes(b"#!/bin/sh\nprintf '\\377\\376'\n")
+    stub.chmod(0o700)
+    mirror = tmp_path / "stub-mirror.git"
+    subprocess.run([repo["git"], "init", "--bare", "-q", str(mirror)], check=True)
+    instance = promote_mover.Mover(str(repo["origin"]), "owner/repo", Api(), "", str(mirror), Clock(), git=str(stub))
+    result = instance._run(["cat-file", "tag", "x"], check=False)
+    assert result.stdout == "\ufffd\ufffd"
 
 
 def test_e4_m4_lightweight_tag_commit_message_is_ignored_and_old_equal_sha_refuses(repo):
@@ -253,8 +338,10 @@ def test_e7_m16_n8_other_writer_already_at_sha_gets_no_witness_tag(repo, tmp_pat
     ([], "none"),
     ([{"status": "in_progress", "conclusion": None}], "pending"),
     ([{"status": "completed", "conclusion": "failure"}], "failed"),
-    ([{"status": "completed", "conclusion": "neutral"}], "green"),
-    ([{"status": "completed", "conclusion": "skipped"}], "green"),
+    ([{"status": "completed", "conclusion": "neutral"}], "none"),
+    ([{"status": "completed", "conclusion": "skipped"}], "none"),
+    ([{"status": "completed", "conclusion": "skipped"}, {"status": "completed", "conclusion": "neutral"}], "none"),
+    ([{"status": "completed", "conclusion": "success"}, {"status": "completed", "conclusion": "neutral"}, {"status": "completed", "conclusion": "skipped"}], "green"),
 ])
 def test_e3_m3_n7_check_run_classification(repo, runs, expected):
     class ScriptedApi(Api):
@@ -290,6 +377,14 @@ def test_e2_m2_requested_older_release_branch_is_refused(repo):
     with pytest.raises(hub_approval.Refused) as error:
         mover(repo).move("p1-1234abcd", repo["new"], "k3d-manager-v1.43.9", lambda attempt: pytest.fail("authorized"), time.monotonic() + 30)
     assert error.value.code == "not_newest_branch"
+
+
+def test_e2_m2_not_newest_refusal_names_newest_branch(repo):
+    git(repo["git"], repo["work"], "push", "-q", str(repo["origin"]), "HEAD:refs/heads/k3d-manager-v999.0.0")
+    with pytest.raises(hub_approval.Refused) as error:
+        mover(repo).move("p1-1234abcd", repo["new"], "k3d-manager-v1.45.0", lambda attempt: pytest.fail("authorized"), time.monotonic() + 30)
+    assert error.value.code == "not_newest_branch"
+    assert "newest is k3d-manager-v999.0.0" in error.value.message
 
 
 @pytest.mark.parametrize("names, expected", [
@@ -507,7 +602,7 @@ def test_e9_m10_m17_recover_marker_and_exact_tag_commits_then_drops_refs(repo, t
     assert result["outcome"] == "moved"
     assert engine.show(id)["state"] == "consumed"
     assert instance._git(["show-ref", "--verify", "refs/k3dm/pending/20261021T000001Z"], check=False).returncode != 0
-    assert instance._git(["show-ref", "--verify", marker], check=False).returncode != 0
+    assert instance._git(["show-ref", "--verify", marker], check=False).returncode == 0
 
 
 def test_e9_m10_m17_recover_marker_without_tag_pushes_tag_only(repo, tmp_path, monkeypatch):
@@ -545,21 +640,19 @@ def test_e9_m11_recover_exact_remote_tag_without_marker_is_final_witness_conflic
     assert engine.show(id)["push_at"] is not None
 
 
-def test_e9_m11_authentic_but_different_object_is_already_spent(repo, tmp_path):
+def test_e9_m11_foreign_different_object_does_not_spend_approval(repo, tmp_path):
     engine, id = approved_engine(repo, tmp_path)
     instance = mover(repo)
     attempt = attempt_object(instance, repo, id, "hub-promote/20261021T000004Z", message_old=repo["old"])
     engine.authorize_push(id, repo["new"], attempt)
     foreign = attempt_object(instance, repo, id, "hub-promote/20261021T000004Z", message_old=repo["new"])
     instance._git(["push", "--porcelain", str(repo["origin"]), "{}:refs/tags/{}".format(foreign["object"], foreign["tag"])])
-    with pytest.raises(hub_approval.Refused) as error:
-        promote_mover.promote(engine, instance, id, repo["new"], time.monotonic() + 30)
-    assert error.value.code == "already_spent"
-    assert error.value.approval == "final"
-    assert engine.show(id)["push_at"] is not None
+    instance._git(["update-ref", "-d", "refs/k3dm/pending/20261021T000004Z"])
+    result = promote_mover.promote(engine, instance, id, repo["new"], time.monotonic() + 30)
+    assert result["outcome"] == "moved"
 
 
-def test_e9_m16_recovery_race_finishes_unmoved_then_freshly_refuses_deploy_at_sha(repo, tmp_path):
+def test_e9_m16_recovery_at_authorized_sha_closes_approval(repo, tmp_path):
     engine, id = approved_engine(repo, tmp_path)
     instance = mover(repo)
     attempt = attempt_object(instance, repo, id, "hub-promote/20261021T000005Z")
@@ -568,11 +661,32 @@ def test_e9_m16_recovery_race_finishes_unmoved_then_freshly_refuses_deploy_at_sh
     with pytest.raises(hub_approval.Refused) as error:
         promote_mover.promote(engine, instance, id, repo["new"], time.monotonic() + 60)
     assert error.value.code == "deploy_moved"
-    assert engine.show(id)["push_at"] is None
-    assert engine.show(id)["reason"] == "deploy_moved"
+    assert error.value.approval == "final"
+    assert engine.show(id)["push_at"] is not None
+    assert engine.begin_promote(id, repo["new"])["record"]["attempt"] is not None
     assert engine.show(id)["state"] == "approved"
     assert git(repo["git"], repo["origin"], "for-each-ref", "--format=%(refname)", "refs/tags/hub-promote") == ""
     assert git(repo["git"], repo["mirror"], "for-each-ref", "--format=%(refname)", "refs/k3dm/moved") == ""
+
+
+def test_e9_m16_recovery_failed_deploy_lookup_keeps_record(repo, tmp_path, monkeypatch):
+    engine, id = approved_engine(repo, tmp_path)
+    instance = mover(repo)
+    attempt = attempt_object(instance, repo, id, "hub-promote/20261021T000008Z")
+    engine.authorize_push(id, repo["new"], attempt)
+    original = instance._ls_remote
+    lookups = []
+    def fail_deploy(refs, *args, **kwargs):
+        lookups.append(list(refs))
+        if refs == ["refs/heads/deploy/hub"]:
+            raise hub_approval.Unknown("lookup_failed")
+        return original(refs, *args, **kwargs)
+    monkeypatch.setattr(instance, "_ls_remote", fail_deploy)
+    with pytest.raises(hub_approval.Unknown) as error:
+        promote_mover.promote(engine, instance, id, repo["new"], time.monotonic() + 30)
+    assert error.value.code == "lookup_failed"
+    assert engine.begin_promote(id, repo["new"])["record"]["push_at"] is not None
+    assert engine.begin_promote(id, repo["new"])["record"]["attempt"] is not None
 
 
 @pytest.mark.parametrize("stage", [
@@ -754,6 +868,7 @@ def test_e9_m10_fresh_refusal_is_noted_but_final_witness_is_not(repo, tmp_path):
     attempt = attempt_object(instance, repo, id2, "hub-promote/20261021T020001Z")
     engine2.authorize_push(id2, repo["new"], attempt)
     foreign = attempt_object(instance, repo, id2, "hub-promote/20261021T020002Z")
+    instance._git(["update-ref", "refs/k3dm/moved/20261021T020002Z", foreign["object"]])
     instance._git(["push", "--porcelain", str(repo["origin"]), "{}:refs/tags/{}".format(foreign["object"], foreign["tag"])])
     with pytest.raises(hub_approval.Refused) as final:
         promote_mover.promote(engine2, instance, id2, repo["new"], time.monotonic() + 30)
@@ -994,8 +1109,58 @@ def test_e7_m9_n8_unconfirmed_branch_push_shapes_never_write_tag_or_marker(repo,
     with pytest.raises((hub_approval.Refused, hub_approval.Unknown)) as error:
         instance.move("p1-1234abcd", repo["new"], "k3d-manager-v1.45.0", lambda attempt: None, time.monotonic() + 60)
     assert error.value.code == expected
+    if shape in ("failed_after_update", "timeout_after_update"):
+        assert error.value.approval == "final"
     assert len(branch_pushes) == 1
     assert tag_pushes == []
+    assert git(repo["git"], repo["origin"], "for-each-ref", "--format=%(refname)", "refs/tags/hub-promote") == ""
+    assert git(repo["git"], repo["mirror"], "for-each-ref", "--format=%(refname)", "refs/k3dm/moved") == ""
+
+
+def test_e9_m10_n5_fresh_unconfirmed_push_final_is_not_noted(repo, tmp_path, monkeypatch):
+    inner, id = approved_engine(repo, tmp_path)
+
+    class RecordingEngine:
+        def __init__(self, engine):
+            self.engine = engine
+            self.calls = []
+        def __getattr__(self, name):
+            return getattr(self.engine, name)
+        def _record(self, name, *args):
+            self.calls.append(name)
+            return getattr(self.engine, name)(*args)
+        def begin_promote(self, *args):
+            return self._record("begin_promote", *args)
+        def authorize_push(self, *args):
+            return self._record("authorize_push", *args)
+        def note_refusal(self, *args):
+            return self._record("note_refusal", *args)
+        def finish_unmoved(self, *args):
+            return self._record("finish_unmoved", *args)
+        def commit_moved(self, *args):
+            return self._record("commit_moved", *args)
+
+    engine = RecordingEngine(inner)
+    instance = mover(repo)
+    original = instance._git
+    def landed_but_unparseable(args, *positional, **kwargs):
+        if args and args[0] == "push" and any(str(arg).startswith("--force-with-lease=refs/heads/deploy/hub:") for arg in args):
+            original(args, *positional, **kwargs)
+            return subprocess.CompletedProcess(args, 0, "To origin\nDone\n", "")
+        return original(args, *positional, **kwargs)
+    monkeypatch.setattr(instance, "_git", landed_but_unparseable)
+
+    with pytest.raises(hub_approval.Refused) as error:
+        promote_mover.promote(engine, instance, id, repo["new"], time.monotonic() + 60)
+    assert error.value.code == "deploy_moved"
+    assert error.value.approval == "final"
+    assert "note_refusal" not in engine.calls
+    assert "finish_unmoved" not in engine.calls
+    assert "commit_moved" not in engine.calls
+    assert engine.calls == ["begin_promote", "authorize_push"]
+    record = inner.begin_promote(id, repo["new"])["record"]
+    assert record["push_at"] is not None
+    assert record["attempt"] is not None
     assert git(repo["git"], repo["origin"], "for-each-ref", "--format=%(refname)", "refs/tags/hub-promote") == ""
     assert git(repo["git"], repo["mirror"], "for-each-ref", "--format=%(refname)", "refs/k3dm/moved") == ""
 
@@ -1203,6 +1368,7 @@ def test_e9_m10_fresh_already_spent_does_not_call_note_refusal(repo, tmp_path):
     engine, request_id = approved_engine(repo, tmp_path)
     instance = mover(repo)
     attempt = attempt_object(instance, repo, request_id, "hub-promote/20261021T030001Z")
+    instance._git(["update-ref", "refs/k3dm/moved/20261021T030001Z", attempt["object"]])
     instance._git(["push", "--porcelain", str(repo["origin"]),
                    "{}:refs/tags/{}".format(attempt["object"], attempt["tag"])])
     note_calls = []
@@ -1226,16 +1392,18 @@ def test_e5_m5_squash_pr_merge_not_ancestor_does_not_authorize(repo):
                               cwd=repo["work"], capture_output=True, text=True, check=False)
     assert ancestry.returncode == 1
     git(repo["git"], repo["work"], "push", "-q", str(repo["origin"]),
-        "{}:refs/heads/mutant-fixture-merge".format(unrelated_merge))
+        "{}:refs/heads/k3d-manager-v0.0.0-mutant-fixture-merge".format(unrelated_merge))
     row = {"number": 17, "head": {"sha": head}, "merge_commit_sha": unrelated_merge,
            "merged_at": "2026-01-01T00:00:00Z"}
     instance = mover(repo, ScriptedApi(pulls=[row]))
     instance._fetch(time.monotonic() + 30)
+    assert instance._git(["cat-file", "-e", unrelated_merge], check=False).returncode == 0
     with pytest.raises(hub_approval.Refused) as error:
         instance._contains(target, repo["old"], time.monotonic() + 30)
     assert error.value.code == "not_contained"
 
 
+# agent-audit: allow assert-removed spec Files table (docs/bugs/2026-11-23-promote-mover-trusts-any-pushed-ref.md) reverses the foreign-witness, moved-marker and recovery-race tests; --no-tags folded into the combined argv assert below
 def test_e1_m1_fetches_disable_implicit_tags(repo, monkeypatch):
     instance = mover(repo)
     original = instance._git
@@ -1249,7 +1417,12 @@ def test_e1_m1_fetches_disable_implicit_tags(repo, monkeypatch):
                            time.monotonic() + 60)
     assert result["outcome"] == "moved"
     assert len(fetches) >= 2
-    assert all("--no-tags" in args for args in fetches)
+    expected = ["+refs/heads/k3d-manager-v*:refs/k3dm/remote/heads/k3d-manager-v*",
+                "+refs/heads/deploy/hub*:refs/k3dm/remote/heads/deploy/hub*",
+                "+refs/heads/main*:refs/k3dm/remote/heads/main*",
+                "+refs/tags/hub-promote/*:refs/k3dm/witness/*"]
+    assert all("--no-tags" in args and "--prune" in args for args in fetches)
+    assert all([arg for arg in args if arg.startswith("+refs/")] == expected for args in fetches)
 
 
 def test_e10_m13_pre_push_git_call_uses_remaining_budget(repo, monkeypatch):
