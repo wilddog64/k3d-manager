@@ -1,6 +1,6 @@
 # Bug: approval store: same-uid request spam holds the pending slot and hourly budget; records never pruned
 
-**Status:** OPEN — fix spec rev 4 (Claude, 2026-12-01; Fable re-review APPROVE WITH NITS applied); intents pending
+**Status:** OPEN — fix spec rev 4 (Claude, 2026-12-01; Fable re-review APPROVE WITH NITS applied); intents approved; dispatched `v1470-bug-approval-store` (Luna)
 **Priority:** P3
 **Classified:** P2 by gemini-4-argon-medium, 2026-11-25 — same-uid request spam can exhaust the approval rate limit and leave final records unpruned, with local process termination or store cleanup as workarounds
 **Triage:** carry → v1.47.0 — triage 2026-11-25, operator ("go with your recommendation"); was: next-minor → v1.47.0 candidate at the next /release-groom (operator, 2026-11-25); Argon blind classification, Claude verified
@@ -8,7 +8,7 @@
 **Introduced by:** v1.45.0 plan 2a (approval store)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-01 (intents)
+**Waiting on:** fix running — since 2026-12-01
 **Prior art:** exact-slug glob: none; `make find-similar-docs` not run (vector store unavailable: cluster context missing); grep of docs/bugs for the key terms found no match
 **Detected by:** v1.45.0 red-team gate, 2026-11-22, on `7dfb7238` — see [docs/issues/2026-11-23-v1.45.0-red-team.md](../issues/2026-11-23-v1.45.0-red-team.md)
 **Severity:** denial of service on remote promotion; unbounded record growth.
@@ -29,7 +29,7 @@ Approver-authenticated cancel of a pending record; prune final records by age; p
 (2026-12-01, promote-mover open question 2: "Engine fix in wave 2 (Recommended)"); open questions 1-2 decided
 2026-12-01 ("Go with your recommendations"); open question 3 decided 2026-12-01 ("(b)", confirmed "Both"), see
 Operator decisions.
-**Intent approved:** pending (the dispatch gate refuses until the operator approves the intents below)
+**Intent approved:** operator, 2026-12-01
 **Repo / branch:** k3d-manager, task branch from `k3d-manager-v1.47.0` (base includes `371975de`, the promote-mover fix).
 **Risk:** medium. It changes the root daemon's approval engine and adds one root-only action. No change to how a promote
 moves `deploy/hub`, to TOTP, to the socket protocol or to the client.
@@ -339,7 +339,7 @@ evidence:
       with approver None skipped, so denied records stop counting; already killed by test_request_rate_limits,
       test_hub_approval.py:608-621); cancel audit event renamed
     intent: >-
-      Pending operator approval. The tests fail if a cancel stops working or can close an approval that is already
+      The tests fail if a cancel stops working or can close an approval that is already
       pushing, if a cancelled request or one that expired without approval still uses the hourly budget, if an
       approved request that lapsed stops counting, if cleanup deletes an open, recent, newest or push-evidence record or can make a request
       fail, or if a promote that ends "approval closed" leaves the record open and blocks the next request.
@@ -353,14 +353,14 @@ evidence:
       bash 3.2 shows a malformed id refused with no sudo call (priv stub records nothing) and a valid id reaching the priv
       recorder; mutant id regex removed must fail
     intent: >-
-      Pending operator approval. Only root, through the verified-stage runner at the console or over SSH, can cancel;
+      Only root, through the verified-stage runner at the console or over SSH, can cancel;
       the client socket that any program running as you can reach still cannot.
   - id: AS-E3
     proves: [AS-M8]
     kind: offline
     command: Claude reads the docs diff against Change 5
     intent: >-
-      Pending operator approval. The docs say how to clear a stuck request and find its id, that a cancelled request or
+      The docs say how to clear a stuck request and find its id, that a cancelled request or
       one that expired without approval does not cost the hourly budget (so a looping program is limited only by one
       pending request at a time), which old records are cleaned up, what a rollback needs, and that a looping program still has to
       be stopped.
@@ -376,7 +376,7 @@ evidence:
       same way. Claude reads the output read-only. No promote is run. The two cancelled records stay (see the rollback
       line in Change 5)
     intent: >-
-      Pending operator approval. On the hub, you can clear a pending promote request with one sudo command through the
+      On the hub, you can clear a pending promote request with one sudo command through the
       verified runner and immediately make a new one.
 interface:
   - hub_approval.Engine.cancel(id) -> {'id', 'state': 'denied'}

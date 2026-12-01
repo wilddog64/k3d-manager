@@ -1,16 +1,16 @@
 # Bug: hub-promote's tag push runs the fast gate and loses the SSH connection after deploy/hub already moved
 
-**Status:** OPEN — fix spec rev 4 (Claude, 2026-12-01; Fable re-review applied); intents pending
+**Status:** OPEN — fix spec rev 4 (Claude, 2026-12-01; Fable re-review applied); intents approved; dispatched `v1470-bug-tag-push` (Luna)
 **Priority:** P2 — the promote stops half-done: `appsets-check`/`platform-ops` skipped and no audit tag, so `hub-rollback` loses this promotion; workaround is a re-run plus a hand-made tag
 **Introduced by:** unknown (the pre-push fast gate and the tag push both predate this; the 2026-11-25 `v1460-prepush` fix exempted only `cloud-requests`)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-11-29 (scheduled for cleanup wave 2, operator 2026-12-01: "go ahead to put that into wave 2")
+**Waiting on:** fix running — since 2026-12-01
 **Branch:** `k3d-manager-v1.47.0`
 **Triage:** carry → v1.47.0 — operator, grooming 2026-11-29
 **Classified:** P2 — Argon (`gemini-4-argon-medium`, blind), 2026-11-25: deploy stops after moving `deploy/hub`; re-run completes it, tag can be pushed by hand.
 **Approval:** operator 2026-12-01 — "go ahead to put that into wave 2"; local `make hub-deploy` check-run gate alignment rides this fix (operator decision recorded in `docs/bugs/2026-11-23-promote-mover-trusts-any-pushed-ref.md:20`)
-**Intent approved:** pending
+**Intent approved:** operator, 2026-12-01
 **Review:** Fable blind review rev 1, 2026-12-01: NEEDS FIXES (1 blocker, 4 should-fix, 5 nits), all applied in rev 2 — see Review dispositions. Rev 3 (2026-12-01): operator chose OQ3 (b), containment check for deploy/hub pushes — see Rev 3 changes
 **Prior art:** `docs/bugs/2026-11-08-hub-promote-no-op-promote-tags-and-breaks-rollback.md` (exact-slug glob; read, different root cause: no-op promotes tagging, push output hidden); `make find-similar-docs` unavailable (vector store context missing)
 **Filed:** 2026-11-25
@@ -396,7 +396,7 @@ evidence:
       only with the guard — named so the verifier checks both). Not distinguished, by design: the tag clause using
       --contains instead of --points-at (wider but harmless, Proof 5)
     intent: >-
-      Pending operator approval. Pushing or deleting a promote tag, or pushing deploy/hub to a commit that is on a
+      Pushing or deleting a promote tag, or pushing deploy/hub to a commit that is on a
       GitHub branch this machine has fetched (even if since deleted there) or recorded by an earlier promote, no longer
       runs the slow pre-push tests. Pushing deploy/hub to a commit that exists only on this machine, deleting
       deploy/hub, a push that also carries any other branch or tag, a lookalike or disguised name, and a push to main
@@ -410,7 +410,7 @@ evidence:
       and a failing stub gate leave the gate log empty and create the tag; its positive control fails a topic push. H1
       red on the pre-fix hook (the H1 rollback target is on a scratch origin branch, so it is known)
     intent: >-
-      Pending operator approval. A local promote or rollback with the repo's real hook moves deploy/hub and records the
+      A local promote or rollback with the repo's real hook moves deploy/hub and records the
       rollback tag in one go, instead of stopping half-done after a long test run.
   - id: TP-E3
     proves: [TP-M3, TP-N4]
@@ -420,14 +420,14 @@ evidence:
       is-green 3), C2 success+neutral+skipped green; C1 red on pre-fix. Mutants: the success count check removed → C1
       fails; is-green mapping `1|3)` without 4 (falls to `*) exit 2`, lookup failed) → C1 fails
     intent: >-
-      Pending operator approval. A local promote refuses a commit whose checks were all skipped or neutral, the same rule
+      A local promote refuses a commit whose checks were all skipped or neutral, the same rule
       the remote promote daemon already uses; a commit with at least one passing check still promotes.
   - id: TP-E4
     proves: [TP-M4]
     kind: offline
     command: Claude reads the two docs diffs against Change 4; make test-pytest doc-link checks green
     intent: >-
-      Pending operator approval. The guides say which pushes skip the pre-push tests and what "green checks" means for a
+      The guides say which pushes skip the pre-push tests and what "green checks" means for a
       local promote.
   - id: TP-E5
     proves: [TP-M2]
@@ -439,7 +439,7 @@ evidence:
       make hub-promote-status and git ls-remote origin 'refs/tags/hub-promote/*' through the operator's hub pane and
       confirms the new tag exists
     intent: >-
-      Pending operator approval. On the hub, the next real deploy finishes in one run and leaves its rollback tag.
+      On the hub, the next real deploy finishes in one run and leaves its rollback tag.
 interface:
   - .githooks/pre-push promote-ref skip line "pre-push: fast gate skipped for deploy/hub and hub-promote tags (promote refs)"
   - .githooks/pre-push known-commit rule for refs/heads/deploy/hub (refs/remotes/origin/* containment or local refs/tags/hub-promote/* target; local refs only; unknown or deletion → gate)
