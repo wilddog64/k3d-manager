@@ -1,15 +1,15 @@
 # tw-stock-demo v0.0.4 — Taiwan K-line dashboard, readable live tiles, Chinese names in the picker
 
-**Status:** READY — rev 2 applies Fable blind review (NEEDS FIXES: 1 blocker, 6 should-fix, 6 nits, all taken); split into children a/b/c; reworded intents await re-approval
+**Status:** LANDED — children 4c `6c2fe44`, 4a `bedb777` (after 1 correction: unbalanced PromQL), 4b `fb09c12` on tw-stock-demo `v0.0.4`; PR #5 open (Fable blind PR review running); live E4/E5 after merge, pin bump and promote; rev 2 applied Fable blind spec review (1 blocker, 6 should-fix, 6 nits)
 **Tracked:** tw-stock-demo (OOB repo); ideas row 2026-11-30 "tw-stock-demo v0.0.4 dashboard" (`docs/ideas.md:187`); folds in P2 bug [`docs/tw-stock-demo/bugs/2026-11-30-tw-stock-demo-stat-panels-no-data-under-30-day-range.md`](../tw-stock-demo/bugs/2026-11-30-tw-stock-demo-stat-panels-no-data-under-30-day-range.md)
-**Approval:** operator 2026-11-30 — "can you write 0.0.4 spec, and have fable to review it"; split: "can you split plan up and dispatch across Luna and Flash" (Flash unavailable: agy auth expired 2026-11-30 19:10 PST, all children to Luna)
+**Approval:** operator 2026-11-30 — "can you write 0.0.4 spec, and have fable to review it"; split: "can you split plan up and dispatch across Luna and Flash" (Flash unavailable: agy auth failed 2026-11-30 ~18:55 PST, all children to Luna)
 **Repo / branch:** `wilddog64/tw-stock-demo`, task branches from `v0.0.4` (Claude cuts `v0.0.4` from `main` at `4f458f5` before dispatch)
 **Risk:** low (one dashboard JSON file, its tests and docs; no poller, SQL schema, manifest or cluster change)
 **Implementer:** Luna (codex, `gpt-6-luna`), three children. **Verifier:** Claude, from each child's `## Acceptance` and this parent's.
 **Filed:** 2026-11-30
 **Intent approved:** operator, 2026-11-30
-**Intent approval words:** "approved" (rev 2 intents as shown 19:35 PST; rev 1 "intents approve")
-**Review:** Fable blind review 2026-11-30 19:15 PST; blocker reproduced by Claude with promtool 3.1.0 on m4 (spec expression returned 100/+2 where 95/−3 was right)
+**Intent approval words:** "approved" (rev 2 intents as shown 18:57 PST; rev 1 "intents approve")
+**Review:** Fable blind review 2026-11-30 ~18:56 PST; blocker reproduced by Claude with promtool 3.1.0 on m4 (spec expression returned 100/+2 where 95/−3 was right)
 
 ## Children (no file shared between children; each spec is self-contained)
 
@@ -24,7 +24,7 @@
 1. Taiwan convention is red candle = up, green = down; Grafana's candlestick default is the reverse.
 2. The SQL computes MA5/MA20/MA60 but the panel does not draw them (`includeAllFields` defaults to `false`). MA10 is missing.
 3. Live tiles (P2 bug): No data on the 30-day range for up to one step after a poller restart; one series per pod with
-   every label as a title on short ranges (operator screenshots 2026-11-30 18:40 and 18:50 PST).
+   every label as a title on short ranges (operator screenshots 2026-11-30 18:40 and ~18:45 PST).
 4. The picker shows bare codes; the friend wants `2330 台積電`.
 5. No `uid` (unstable share link), no default `time` (opens on 6 hours, daily panels empty), stat colors are Grafana
    defaults (green base, red at 80: 0050 at 98.85 renders red regardless of direction).

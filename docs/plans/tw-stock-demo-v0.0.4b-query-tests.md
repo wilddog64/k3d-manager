@@ -8,7 +8,7 @@
 **Implementer:** Luna (codex, `gpt-6-luna`). **Verifier:** Claude, from `## Acceptance` only.
 **Filed:** 2026-11-30
 **Intent approved:** operator, 2026-11-30
-**Intent approval words:** "approved" (rev 2 intents as shown 19:35 PST; rev 1 "intents approve")
+**Intent approval words:** "approved" (rev 2 intents as shown 18:57 PST; rev 1 "intents approve")
 
 ## Why
 
