@@ -1,4 +1,5 @@
 ## Handoff — 2026-11-30 19:45 PST — tw-stock-demo v0.0.4 landed on branch, PR #5 open — START HERE
+- 2026-12-01 — tw-stock-demo v0.0.5 + 5b dispatched (Luna, OOB, branch v0.0.5); wave 1 (3 k3d-manager bugs) still running. Next: verify-dispatch each exit.
 
 - **Operator:** to bed about 20:30 PT tonight; back tomorrow (2026-12-01). Only they can merge PRs, promote (`make hub-deploy REF=<sha>`), run live checks, approve intents. Employer bans unapproved AI from 2026-12-31: no work identifiers in chats or repos. Gemini (Argon, Neon) quota OUT until about 2026-12-03 04:25 PST; operator: "so just use Fable alone" for spec and PR reviews until then.
 
@@ -22,6 +23,7 @@
 - Known agent failure modes: false gates; tests that cannot fail; workers bend tests; OOB workers cannot read the parent spec; agy workers must not commit.
 
 ## Standing rules (current)
+- 2026-12-01 — tw-stock-demo v0.0.5 + 5b dispatched (Luna, OOB, branch v0.0.5); wave 1 (3 k3d-manager bugs) still running. Next: verify-dispatch each exit.
 - M5 is the hub; M4 is the dev node and this session's host (its kube context is dead: query M5 over ssh). Operator works from M2 via SSH into M4.
 - Every fix: Claude reviews the diff, independent verifier from the Acceptance block only (mutants per must_not, pre-fix red), Claude reproduces at least the top gap, land alone, then record. Record verify only from evidence captured now.
 - Luna's sandbox has no network: put upstream facts in the spec with citation. Worker cannot run swift/localhost-bind suites: Claude reruns outside the sandbox.
