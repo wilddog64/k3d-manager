@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!-- Standalone copy of the claude.ai artifact https://claude.ai/artifact/17na5quj1c6ZDEtA9vBU47 (this file is the source of truth; publish the artifact from it). -->
+</head>
+<body>
+<title>k3d-manager Agent Line</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: technical explainer for the operator, friends and interviewers
+   IDEA a metro map: each workflow is one line through fixed stations, with loops where a check sends work back
+   PICTURE the active line, full width, stations clickable, a rider that plays a run
+   COLOUR white ground, black ink, line colours red, blue, amber, green; roles named per line
+   TYPE Figtree 800 + Figtree
+   LAYOUT laptop: tabs, title row, full-width line, detail panel; phone: line turns vertical */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#111,#eef0f3);--soft:light-dark(#5b6270,#9aa3b2);--rule:light-dark(#e3e5ea,#262b35);--panel:light-dark(#f6f7f9,#151a22);--red:#e6261f;--blue:#0a5cff;--amber:#e0a000;--green:#00a05a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;margin:0;overflow-x:clip}
+.band{padding-block:clamp(24px,3.5vw,52px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(32px,4.6vw,50px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px}
+h2{font-weight:800;font-size:clamp(22px,2.6vw,30px);line-height:1.1;letter-spacing:-.01em;margin:0 0 14px}
+.lede{color:var(--soft);max-width:68ch;margin:0}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px}
+.tabs a{font-weight:600;text-decoration:none;color:var(--ink);border:1px solid var(--rule);border-radius:999px;padding:9px 16px;min-height:44px;display:inline-flex;align-items:center}
+.tabs a[aria-current=page]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.top{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:28px;align-items:end}
+.legend{display:flex;flex-wrap:wrap;gap:10px 18px;font-size:14px}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.legend i{width:22px;height:6px;border-radius:3px;display:inline-block;flex:none}
+.fig{position:relative;height:300px;margin-top:18px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.st{cursor:pointer}
+.st:focus{outline:none}
+.st:focus-visible circle.ring{stroke:var(--ink);stroke-width:3}
+.panel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:22px;margin-top:8px}
+.panel h3{margin:0 0 6px;font-size:24px;font-weight:800;letter-spacing:-.01em}
+.who{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:14px;margin-bottom:10px}
+.who i{width:12px;height:12px;border-radius:50%}
+.panel ul{margin:0;padding-left:18px}
+.panel li{margin-bottom:6px}
+.nav{display:flex;gap:10px;margin-top:14px}
+button{font:600 15px Figtree,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--ink)}
+.fail{border-left:4px solid var(--red);padding:8px 12px;background:color-mix(in srgb,var(--red) 7%,transparent);border-radius:0 6px 6px 0;font-size:15px;margin-top:12px}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;margin-top:22px}
+.ctl button.go{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#cap{margin:0;font-weight:600;min-height:1.55em}
+#cap b{color:var(--soft);font-weight:600;margin-right:8px;font-variant-numeric:tabular-nums}
+.run{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:32px}
+.tl{list-style:none;margin:0;padding:0;border-left:3px solid var(--rule)}
+.tl li{position:relative;padding:0 0 18px 20px}
+.tl li::before{content:"";position:absolute;left:-8px;top:6px;width:13px;height:13px;border-radius:50%;background:var(--bg);border:3px solid var(--c,var(--soft))}
+.tl b{display:block}
+.tl small{color:var(--soft);font-size:14px}
+.mut{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:12px 0}
+.mut div{border:1px solid var(--rule);border-radius:6px;padding:8px;font-size:13px;text-align:center}
+.mut div.k{background:color-mix(in srgb,var(--green) 12%,transparent)}
+.mut div.s{background:color-mix(in srgb,var(--red) 14%,transparent);border-color:var(--red)}
+.rules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.rules div{border-top:3px solid var(--ink);padding-top:10px}
+.rules b{display:block;margin-bottom:4px}
+.rules p{margin:0;color:var(--soft);font-size:15px}
+.gap{margin-top:22px;color:var(--soft);font-size:15px;max-width:80ch}
+.foot{color:var(--soft);font-size:14px;border-top:1px solid var(--rule)}
+@media(max-width:860px){.top,.panel,.run{grid-template-columns:minmax(0,1fr)}.rules{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.fig{height:auto;min-height:920px}.mut{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.tok{display:none}}
+</style>
+
+<section class="band"><div class="wrap">
+  <nav class="tabs" aria-label="Workflows">
+    <a href="#agents" data-f="agents">Agent pipeline</a>
+    <a href="#dispatch" data-f="dispatch">Dispatch up close</a>
+    <a href="#cve" data-f="cve">CVE auto-patch</a>
+    <a href="#cloud" data-f="cloud">Cloud requests</a>
+    <a href="#shop" data-f="shop">Shopping cart + e2e</a>
+    <a href="#security" data-f="security">Security layers</a>
+    <a href="#vendors" data-f="vendors">Multi-vendor</a>
+  </nav>
+  <div class="top">
+    <div>
+      <h1 id="h1"></h1>
+      <p class="lede" id="lede"></p>
+    </div>
+    <div class="legend" id="legend" aria-label="Who does what"></div>
+  </div>
+  <div class="ctl"><button class="go" id="play"></button><p id="cap" aria-live="polite"></p></div>
+  <div class="fig" id="map" role="group" aria-label="Workflow map; select a station"></div>
+  <div class="panel" id="panel" aria-live="polite"></div>
+</div></section>
+
+<section class="band" id="runband" style="background:var(--panel)"><div class="wrap run">
+  <div>
+    <h2>A real run: one mutant caught a test that could not fail</h2>
+    <p class="lede">The hub wiring for a stock-market demo app (spec "M2b"), from first draft to landed on 2026-11-30. Two review rounds changed the design before any code existed; the verifier's mutants then found one test that could never fail.</p>
+    <div class="mut" id="mut" aria-label="Mutant results"></div>
+    <p class="lede" style="font-size:14px">Green: a deliberately broken copy made a test fail, as it should. Red: the break went unnoticed. Mutant (f) treats any Vault read error as "no password yet" and writes new passwords over the old ones.</p>
+  </div>
+  <ol class="tl" id="tl"></ol>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2 id="rh"></h2>
+  <div class="rules" id="rules"></div>
+  <p class="gap" id="gap"></p>
+</div></section>
+
+<section class="band foot"><div class="wrap">Built from the k3d-manager source and docs as of 2026-11-30. The agent run is real; the agent and dispatch runs are real; the security-layer and multi-vendor events are real (2026-11-30); the CVE, cloud-request and shopping-cart plays are typical runs drawn from the code paths, not one logged night. Secrets, hostnames and personal details are left out.</div></section>
+
+<script>
+{
+const COL={g:'var(--green)',r:'var(--red)',b:'var(--blue)',a:'var(--amber)'};
+const F={
+agents:{h:"How a change travels through k3d-manager's agents",lede:"Every fix or feature rides the same line. AI agents write, review and test; nothing reaches the cluster until a person merges and promotes it, and every agent claim is checked by someone else first.",
+ roles:{g:'Operator (a person)',r:'Claude: specs, verifies, lands',b:'Workers: Luna, Flash',a:'Blind reviewers: Fable, Argon, Neon, Astra, Copilot'},
+ S:[
+ {n:'Idea',w:'g',t:'An idea or a bug report',d:['New ideas go into one inbox file, ranked at a weekly grooming.','Bugs get a short doc first, triaged later; urgent ones are fixed at once.','A release holds at most five plans.']},
+ {n:'Spec',w:'r',t:'Claude writes the spec',d:['Goal, exact change, files allowed, and what must not be done.','An Acceptance block: "must" and "must not" rules, each with the evidence that proves it.',"External behaviour is proven first, e.g. from the real tool's source at the deployed version."]},
+ {n:'Blind review',w:'a',t:"Reviewers who never saw Claude's opinion",d:['Medium or high risk specs get two independent reviews; low risk gets one.','The brief holds no verdicts, so reviewers are not anchored.','Claude checks every finding in the code before accepting it.'],f:'M2b: first review found 3 blockers, the re-review 2 more. Both rounds fixed before dispatch.'},
+ {n:'Approve',w:'g',t:'The operator approves the intents',d:['Each evidence item carries one plain sentence of what it shows.',"Dispatch refuses to start without the operator's recorded approval.",'If a review changes the wording, approval is asked again.']},
+ {n:'Dispatch',w:'b',t:'A worker implements it',d:['Luna (code) or Flash (docs) works in an isolated worktree with no network.','It may only touch the files the spec lists, and cannot commit.','At most three dispatches run at once, one per file.']},
+ {n:'Verify',w:'r',t:'Claude verifies from the Acceptance block only',d:['Reads the diff against the spec, then reruns tests outside the sandbox.','Shell code runs under bash 5 and macOS bash 3.2.','Each "must not" gets a mutant, a deliberately broken copy; a test must go red.'],f:'A survivor sends the work back to the worker as a correction round, then verify runs again.'},
+ {n:'Land',w:'r',t:'Land onto the release branch',d:['A gate refuses files outside the spec, unless the operator approves.','The exact test command runs once more on the merged result.','Status and the memory log are updated at once.']},
+ {n:'PR review',w:'a',t:'Release PR, reviewed again',d:['A normal PR with every check run on its exact commit.','Copilot on release PRs; other repos get a blind agent review.','Every comment is fixed or answered, and its thread resolved.']},
+ {n:'Merge',w:'g',t:'The operator merges',d:['Only a person merges to main.','Nothing is force-pushed; hooks are never skipped.']},
+ {n:'Promote',w:'g',t:'Promote to the live cluster',d:['The cluster follows a deploy branch, not the release branch.','The operator moves it with one command, and can roll it back with another.']},
+ {n:'Live check',w:'r',t:'Read-only check on the real system',d:['Claude checks what the spec promised, without changing anything.','Only then is the work marked live-verified.']}],
+ loops:[[2,1,'review rounds'],[5,4,'correction round']],
+ br:{at:6,n:'Red team (release gate)',w:'a',t:'Red-team gate before a release with new trust boundaries',d:["Fable attacks the code; Astra does a blind second pass without seeing Fable's report.",'Claude adjudicates; a finding needs a proof of concept to count.','v1.45.0: 20 findings, none P0 or P1, before its release PR.']},
+ start:5,play:'Play the M2b run',hint:'Press play to watch one real change ride the line, loops included.',
+ seq:[[0,'An idea: run the stock demo on the hub'],[1,'Claude writes spec rev 1'],[2,'Blind review: 3 blockers found'],[1,'Back to the spec: rev 2'],[2,'Re-review: 2 more blockers'],[1,'Rev 3 fixes them'],[3,'Operator approves the intents'],[4,'Luna implements it, no network'],[5,'Verify: mutant (f) survives'],[4,'Correction round: tests fixed'],[5,'Re-verify: 10 of 10 mutants caught'],[6,'Landed on the release branch'],[7,'PR review'],[8,'Next: the operator merges'],[9,'Next: the operator promotes'],[10,'Next: Claude checks the live system']],
+ rh:'Three rules hold the line together',
+ rules:[['Verify before trust',"A worker's \"done\", its test counts and its commit IDs are claims. Claude reruns everything outside the worker's sandbox and reads git itself."],['Tests must be able to fail','Each "must not" rule gets a deliberately broken copy of the code. If no test goes red, the test is the bug, not the code.'],['People own the outward steps','Approving what "done" means, merging, promoting to the cluster and live checks belong to the operator. No agent merges its own work.']],
+ gap:"Model names are the agents in use on 2026-11-30 (Fable stood in for Argon while Argon's quota was out)."},
+dispatch:{h:'Inside one dispatch: from approved spec to landed commit',lede:'The dispatcher is one script that runs the worker in a locked-down copy of the repo and refuses to land anything it cannot account for. This zooms in on the Dispatch, Verify and Land stations of the agent pipeline.',
+ roles:{r:'Claude (coordinator and verifier)',a:'Dispatcher script: gates, worktree, ledger',b:'Worker: Luna via Codex, or Flash via agy',g:'Operator decisions'},
+ S:[
+ {n:'Spec',w:'r',t:'An approved spec goes in',d:['The spec names the change, the files allowed, the must and must-not rules and their evidence.','Every evidence item carries an operator-approved intent.']},
+ {n:'Start gates',w:'a',t:'start refuses before anything runs',d:['A checker refuses a spec without recorded intent approval.','A file already in another open dispatch is refused unless a reason is given.','Never against main; out-of-repo projects must match a registry.'],f:'Rule on top: at most three open dispatches, one per file. Blind reviews run as child dispatches and do not count.'},
+ {n:'Worktree',w:'a',t:'A private copy and a frozen spec',d:['A task branch and git worktree are cut from the release branch head.','The spec and prompt are frozen in a run directory; later edits to the repo spec do not reach the worker.','A start event goes to the ledger.']},
+ {n:'Worker',w:'b',t:'The worker edits files, nothing more',d:['Codex runs with a workspace-write sandbox: it can write the worktree, nothing else.','No network access, and .git is read-only, so it cannot commit or push.','It runs detached; its last message is saved as a claim to check.']},
+ {n:'Exit',w:'a',t:'The exit is recorded',d:['An exit marker records the exit code.','If the worker managed to commit anyway, the run is flagged VIOLATION and can never land.']},
+ {n:'Verify',w:'r',t:'Claude checks every claim',d:['Diff against the spec, tests rerun outside the sandbox under bash 5 and bash 3.2.','One deliberately broken copy per must-not; a test has to go red.'],f:'A gap sends the worker a correction prompt in the same session.'},
+ {n:'Commit',w:'r',t:'Claude commits, the worker never does',d:['The worker never gets git write access, so the first record in history is a commit made after verification.']},
+ {n:'Land gates',w:'a',t:'land refuses what it cannot account for',d:['Worker exited, no violation, clean tree, commits ahead, spec not already landed.','Scope verdict: every changed file must be in the spec Files table.','A lock allows one land at a time; the target must match origin.']},
+ {n:'Merge + test',w:'a',t:'Merge, then test the merged result',d:['The exact --test command runs on the merged release branch.','The plan Status is set to LANDED with the commit.']},
+ {n:'Record',w:'r',t:'Push and record',d:['Claude pushes and updates the memory-bank log.','Ledger events (start, exit, land, refusals) feed the Agent Dispatch Grafana dashboard.']}],
+ loops:[[5,3,'resume: correction round']],
+ br:{at:7,n:'Refused',w:'g',t:'A refusal stops for a person',d:['Out of scope: only the operator can allow it, re-dispatch from a fixed spec, or ask for rework.','Branch behind origin or another land running: fix the cause, then run land again.','Every refusal is written to the ledger with its reason.']},
+ start:7,play:'Play the real M2b dispatch',hint:'Press play to watch the M2b dispatch, including one correction round and one land refusal.',
+ seq:[[0,'M2b spec in, intents approved'],[1,'Gates pass: intents recorded, no file overlap'],[2,'Worktree cut from the release branch, spec frozen'],[3,'Luna works offline; .git read-only'],[4,'Exit 0, no worker commits'],[5,'Verify: mutant (f) survives'],[3,'resume: same session, correction prompt'],[4,'Exit 0 again'],[5,'Re-verify: 10 of 10 caught'],[6,'Claude commits in the worktree'],[7,'Land gates: scope in-scope'],[10,'Refused: local release branch differs from origin'],[7,'Pushed, land run again'],[8,'Merged; 3 test suites and shellcheck pass; LANDED'],[9,'Pushed; events on the Grafana dashboard']],
+ rh:'Three rules make a dispatch trustworthy',
+ rules:[['The worker cannot commit','It writes files in a sandbox with no network and a read-only .git. A commit by the worker is a permanent violation, not a shortcut.'],['Scope is checked by machine','Land compares every changed file with the spec. Anything extra is refused until the operator decides.'],['Everything leaves a trail','Frozen spec, saved last message, exit marker and a ledger event for each start, exit, land and refusal.']],
+ gap:'The same dispatcher runs other workers too (Flash through agy) and other repos (tw-stock-demo, lib-foundation) through a project registry, with the same gates.'},
+cve:{h:'How a vulnerable image patches itself overnight',lede:'A nightly job on the hub cluster finds app images with HIGH or CRITICAL CVEs and swaps in a newer image only when that image scans clean and carries our signature. If no clean image exists yet, it orders a rebuild and tries again the next night.',
+ roles:{b:'Scanners (Trivy)',r:'Hub jobs (nightly scan, 15-minute verifier)',g:'GitHub: registry, Actions, pin branch',a:'ArgoCD and the app cluster'},
+ S:[
+ {n:'Trivy Operator',w:'b',t:'The app cluster scans what is running',d:['Trivy Operator writes a VulnerabilityReport for every running image.','These reports are only the trigger; the decision uses a fresh scan.']},
+ {n:'Nightly check',w:'r',t:'01:00: does the deployed image have HIGH or CRITICAL CVEs?',d:['A CronJob on the hub reads the reports from the app cluster.','Zero findings: nothing to do for that service.','Zero reports matched at all is fatal: the job refuses to report a silent pass.']},
+ {n:'Find candidate',w:'g',t:'Pick the newest immutable image',d:['Lists sha-* tags in GHCR, never a moving tag like latest.','Resolves the tag to a digest, so what is scanned is exactly what ships.']},
+ {n:'Scan candidate',w:'b',t:'Scan the candidate with Trivy',d:['Counts HIGH and CRITICAL findings that have a fix.','A failed scan means "unknown", which blocks both promotion and rebuild.'],f:'Still vulnerable? No promotion: the job orders a rebuild instead.'},
+ {n:'Signature gate',w:'r',t:'Signed, attested, or refused',d:['cosign verifies the digest was signed by our key.','A signed vulnerability attestation must also be present.','Either check failing means no promotion and a warning.']},
+ {n:'Pin commit',w:'g',t:'Promote by committing the digest',d:['The new digest is written to a pin branch in git, not patched into the cluster.','A promotion event is recorded for the verifier and Grafana.']},
+ {n:'ArgoCD sync',w:'a',t:'GitOps rolls it out',d:['ArgoCD sees the pin change and updates the Deployment on the app cluster.','Rollback is a git revert of the pin.']},
+ {n:'Verify',w:'r',t:'Every 15 minutes: did it really land?',d:['Checks the app is synced and healthy and the Deployment runs the promoted digest.','Pass: the event becomes "applied". Mismatch or timeout: "failed" or "manual review".']}],
+ loops:[[3,2,'still vulnerable: rebuild, retry next night']],
+ br:{at:3,n:'Rebuild',w:'g',t:'Order a rebuild on the latest base',d:['Triggers the service\'s GitHub Actions build, which produces a new signed sha-* image.','A cooldown stops the same rebuild being ordered every night.','The next nightly run picks the new image up as its candidate.']},
+ start:3,play:'Play a typical night',hint:'Press play: night one finds no clean image and orders a rebuild; night two promotes it.',
+ seq:[[0,'Trivy Operator reports HIGH CVEs on a running image'],[1,'01:00: the nightly job sees them'],[2,'Newest sha-* image found'],[3,'Candidate still has the same CVEs'],[8,'Rebuild ordered on the latest base'],[2,'Next night: a newer sha-* image'],[3,'Candidate scans clean'],[4,'Signature and attestation verified'],[5,'Digest committed to the pin branch'],[6,'ArgoCD rolls it out'],[7,'Verifier: synced, healthy, digest matches. Applied.']],
+ rh:'Three rules keep auto-patching safe',
+ rules:[['Never promote a dirty image','A candidate is promoted only after its own scan comes back clean. A scan that fails counts as unknown, not as clean.'],['Signed or nothing','The digest must carry our cosign signature and a signed vulnerability attestation. An unsigned image never ships, even if it scans clean.'],['Change goes through git','Promotion is a commit that ArgoCD applies, and a verifier confirms the digest actually runs. Every patch is reviewable and revertible.']],
+ gap:'Known gap (on the ideas list): the scan ignores CVEs that have no fix yet, so unpatchable risk is not reported. ArgoCD itself has a sibling line at 01:30 that walks chart upgrades through clusters in stages and holds major versions for a person.'},
+cloud:{h:'How a cloud agent asks for cluster state without a network path',lede:'A Claude session running in the cloud cannot reach the home cluster and never holds a credential. It leaves a request on a git branch; a bridge on the operator\'s Mac validates it, runs only allowlisted actions, and commits the answer back.',
+ roles:{b:'Cloud agent (no network, no token)',g:'GitHub cloud-requests branch',r:"Bridge on the operator's Mac",a:'Operator approval (Slack)'},
+ S:[
+ {n:'Cloud agent',w:'b',t:'The agent files a request',d:['Commits requests/<id>.json naming one action, like cluster-status.','It has no URL, tunnel or token to reach the cluster, by design.']},
+ {n:'Branch',w:'g',t:'A git branch is the mailbox',d:['Nothing inbound reaches the Mac; both sides only talk to GitHub.','A response is data, never permission to run a second action.']},
+ {n:'Poll',w:'r',t:'The bridge polls the branch',d:['Every 5 seconds while active, every 60 seconds after 10 idle minutes.','Fetches into its own bare clone and reads a size-capped blob.']},
+ {n:'Validate',w:'r',t:'Validate, then allowlist',d:['Exact fields, schema, size, expiry, and a request id never used before.','The action must be on a fixed allowlist; unknown actions or extra args are rejected.','No arbitrary command, URL or Make target can get through.'],f:'Anything invalid gets a rejected response and nothing runs.'},
+ {n:'Approval',w:'a',t:'State-changing actions wait for a person',d:['Sandbox up/down and e2e runs post a Slack card with Approve and Deny.','The agent sees a pending notice; first decision wins.','Read-only actions like health or cluster-status skip this stop.']},
+ {n:'Keychain',w:'r',t:'The credential stays on the Mac',d:['Read-only actions use a reader token; approved runs use a narrow cloud-runner token.','Both live in the macOS Keychain; the agent never sees either.']},
+ {n:'Webhook',w:'r',t:'One fixed call over loopback',d:['The bridge calls the webhook on 127.0.0.1 only.','The webhook enforces its own auth and route policy again.']},
+ {n:'Response',w:'g',t:'The answer is committed back',d:['responses/<id>.json lands on the branch, with a ledger entry.','Long jobs are watched each tick until they finish, then a .final.json is written.']},
+ {n:'Agent reads',w:'b',t:'The agent fetches its answer',d:['bin/k3dm-cloud-request --wait files and polls in one step.','First proven 2026-09-26: cluster-status and job-status answered this way.']}],
+ loops:[[7,6,'job watched until done']],
+ br:{at:3,n:'Rejected',w:'r',t:'Rejected without running',d:['Bad schema, expired, reused id, unknown action, or a denied approval.','The bridge still commits a response so the agent knows why.']},
+ start:3,play:'Play a gated request',hint:'Press play to follow a request that needs approval: a sandbox start that runs as a job.',
+ seq:[[0,'Agent files sandbox-up'],[1,'Request commit lands on the branch'],[2,'Bridge fetches it within 5 seconds'],[3,'Valid and allowlisted'],[4,'Gated: Slack card posted, pending notice committed'],[4,'Operator taps Approve'],[5,'Cloud-runner token read from the Keychain'],[6,'Webhook queues the job'],[7,'Response: job queued, id recorded for watching'],[6,'Each tick: job-status until terminal'],[7,'Final response with status and output'],[8,'Agent reads the result']],
+ rh:'Three rules make the mailbox safe',
+ rules:[['The branch is data, not a shell','Only a fixed list of actions can run, each mapped to one route. The agent cannot choose a command, URL or target.'],['No credential leaves the Mac','Tokens stay in the Keychain and the webhook listens on loopback only. The cloud side holds nothing worth stealing.'],['A person approves changes','Anything that starts, stops or tests infrastructure waits for the operator in Slack. Read-only status flows freely.']],
+ gap:"A separate break-glass path (SSH and screen sharing over a private tailnet) exists for the operator's own devices only; agents never get it."},
+shop:{h:'How the shopping cart ships and gets tested end to end',lede:'Five microservices (basket, order, payment, product catalog, frontend) go from a git push to a running cluster with no hand-applied manifests. Two tiers of browser tests check them: a throwaway virtual cluster, then a real disposable cloud sandbox with Stripe in test mode.',
+ roles:{g:'GitHub: service repos, CI, image registry',a:'Hub cluster: ArgoCD, Vault, ESO',b:'App cluster (ACG sandbox or public VPS)',r:'e2e harness (Playwright)'},
+ S:[
+ {n:'Push',w:'g',t:'A developer pushes to a service repo',d:['Each service has its own repo with source code and CI only.','No repo holds deploy credentials.']},
+ {n:'CI',w:'g',t:'GitHub Actions: lint, test, vuln scan, build',d:['Builds and pushes ghcr.io/<owner>/<service>:<sha>.','CI never deploys anything; it only produces an image.']},
+ {n:'Image',w:'g',t:'An immutable image in GHCR',d:['Tagged by commit sha, signed, with a vulnerability attestation.','The same digest is what gets tested and what ships.']},
+ {n:'Tier 1 e2e',w:'r',t:'Throwaway virtual cluster test',d:['Creates a vCluster, applies the full substrate (Postgres, Redis, RabbitMQ, Keycloak, all services) and can swap in a candidate digest.','Seeds data, then runs the Playwright suite as a Job inside the cluster.','An exit trap tears the vCluster down even when a step fails. Can also run on a second machine (remote runner).']},
+ {n:'Pin',w:'g',t:'The running image is pinned in git',d:['Deployment manifests live in the k3d-manager repo under services/.','A kustomize image pin (or the CVE promoter) selects the digest.']},
+ {n:'Hub ArgoCD',w:'a',t:'ApplicationSets fan out to every app cluster',d:['Matrix generators: each manifest source times each registered app cluster.','The same manifests deploy to whichever substrate is active.','Per-app patches cap replicas for small nodes and inject the image pull secret.']},
+ {n:'Secrets',w:'a',t:'Vault is the root of trust',d:['Database credentials are issued dynamically (1 hour TTL) and refreshed by ESO before expiry.','Payment and Redis secrets come from Vault KV; nothing secret lives in git.','Keycloak, federated with OpenLDAP, is the identity provider.']},
+ {n:'App cluster',w:'b',t:'The app cluster rolls out',d:['ACG sandbox: a disposable AWS k3s cluster, about 4 hours plus a 4 hour extension.','Hostinger VPS: the persistent public cluster behind a Cloudflare tunnel.']},
+ {n:'Tier 2 e2e',w:'r',t:'Real sandbox, real payment path, test money',d:['Takes a lock so only one sandbox run happens at a time, then checks ACG credentials.','Waits until the hub shows every sandbox Application Synced and Healthy.','Switches payments to Stripe test mode, runs Playwright through checkout, and resets the profile on exit.']},
+ {n:'Results',w:'r',t:'Results land in Grafana',d:['Each run publishes a result event to the hub; an exporter turns it into e2e gauges.','Old events are pruned per service, tier and runner.']}],
+ loops:[[8,5,'wait for hub Applications to converge']],
+ br:{at:8,n:'Provision sandbox',w:'b',t:'No sandbox? Build one first',d:['make e2e-sandbox-provision runs make up CLUSTER_PROVIDER=k3s-aws when the sandbox is absent or not answering.','A preview target shows what it would do without changing anything.','A cloud session can also ask for an e2e run through the request bridge, with operator approval.']},
+ start:8,play:'Play a change to production',hint:'Press play to follow one service change from push through both test tiers.',
+ seq:[[0,'A developer pushes to the payment service'],[1,'CI: lint, test, vuln scan, build'],[2,'Signed image pushed to GHCR'],[3,'Tier 1: throwaway vCluster runs Playwright, then is torn down'],[4,'Digest pinned in the k3d-manager repo'],[5,'Hub ArgoCD fans out to the app clusters'],[6,'Vault and ESO hand the pods their credentials'],[7,'ACG sandbox rolls out'],[8,'Tier 2 starts: lock taken, ACG credentials checked'],[10,'Sandbox absent: make up builds it'],[8,'Sandbox answering'],[5,'Hub Applications Synced and Healthy'],[8,'Stripe test mode on, Playwright checks out a cart'],[9,'Result published to Grafana, payment profile reset']],
+ rh:'Three rules keep deploys and tests honest',
+ rules:[['Git is the only deployer','CI builds images but cannot deploy. ArgoCD pulls from git, so every running change has a commit behind it and a revert path.'],['Throwaway before real','Tier 1 runs in a virtual cluster that is destroyed on exit, pass or fail. Only then does a real sandbox get time and Stripe calls.'],['Test money, one run at a time','Tier 2 uses Stripe test mode, holds a lock so runs never collide, and always resets the payment profile when it exits.']],
+ gap:'The ACG sandbox is disposable by design: when it expires, make up rebuilds it and the hub re-syncs every app onto it. The persistent public copy runs on a Hostinger VPS.'},
+security:{h:'Security layers: what stops a bad change before it leaves the machine',lede:"An agent's workspace is disposable; what it sends out is not: a pushed commit, a merged change, an email. Each layer below catches a different kind of failure, and every layer on this line fired for real on 2026-11-30.",
+ roles:{g:'Operator (a person)',r:'Claude: specs and verification',b:'Independent checks: blind reviewers, real evaluators',a:'Machine guards: auto mode, hooks, GitHub'},
+ S:[
+ {n:'Request',w:'g',t:'A request has many possible results',d:['"Move login to the new API" can end with the old one still running, only new logins moved, or everyone logged out. All of them look finished.','Only one is what the person meant, so the next station writes it down.']},
+ {n:'Spec rules',w:'r',t:'Every wrong result becomes a written rule',d:['"Must" and "must not" rules, each with evidence that proves it.','Each must-not has a test that fails on the old code, so the rule is real.','Every caller of a shared contract is listed by file and line.']},
+ {n:'Blind review',w:'b',t:'Reviewers find the results nobody listed',d:["The reviewer sees the spec and the code, never Claude's opinion.",'Claude checks each finding before accepting it.'],f:"2026-11-30: the spec review found the live-price query picked the highest price across restarts, not the newest; the PR review then found that giving the dashboard a fixed id would leave Grafana with two copies it could not update. Both were reproduced before anything shipped."},
+ {n:'Approve',w:'g',t:'A person approves what "done" means',d:['Each check carries one plain sentence of what it proves.','Dispatch refuses to start without the recorded approval; reworded checks are asked again.']},
+ {n:'Auto mode',w:'a',t:'Every command is screened as it runs',d:["Anthropic's August 2026 study: people caught 14% of planted dangerous commands; auto mode blocked 89%.",'It has stopped Claude itself from skipping a failing test and from waiving a scope gate meant for the operator.']},
+ {n:'Command guards',w:'a',t:'Hard rules on what cannot be undone',d:['A hook reads every command and refuses a force push wherever the flag sits.','Reading .env files is denied outright.'],f:'Found 2026-11-30: the old deny rule matched only the start of a command, so a force push with the flag later in the line slipped past. Replaced by a hook that parses the whole command; its first version also missed a forced push on a second line and blocked harmless text, both fixed the same evening and covered by 27 test cases.'},
+ {n:'Verify',w:'r',t:'Claude checks the work with real tools',d:['Tests rerun outside the worker sandbox; one deliberately broken copy per must-not.','Queries run in a real database and a real Prometheus evaluator, not just string checks.'],f:"2026-11-30: a worker's query was missing a closing parenthesis and its own test expected the same broken text. Prometheus's parser rejected it; a correction round fixed both."},
+ {n:'Commit hooks',w:'a',t:'Checks run on every commit',d:['Status rules, doc links and spec rules run before a commit is accepted.','A spec marked approved cannot stay in draft.']},
+ {n:'Push guards',w:'a',t:'GitHub refuses what should never land',d:['Secret scanning with push protection rejects a push that contains a credential.','The main branch refuses force pushes and deletes, admins included.'],f:'2026-11-30: push protection was off on one public repo; turned on the same evening.'},
+ {n:'Merge',w:'g',t:'Only a person merges',d:['Every check passes on the exact commit first.','No agent merges its own work.']},
+ {n:'Live check',w:'g',t:'Look at the real thing',d:['Read-only checks on the live system, plus the operator looking at what users see.','A live finding becomes a bug doc and a new spec, back at the start of the line.']}],
+ loops:[[2,1,'review rounds'],[10,1,'live finding: new spec']],
+ br:{at:5,n:'Ask first',w:'g',t:'Outbound messages wait for a person',d:['Sending or forwarding email and sharing a file ask the operator every time.',"A sent message cannot be recalled, so it never goes out on an agent's word alone."]},
+ start:5,play:"Play the night's catches",hint:'Press play to follow one real evening: every layer caught something.',
+ seq:[[0,'Request: a dashboard change for a friend'],[1,'Spec lists four must-not rules'],[2,'Blind review: the query picks the highest price, not the newest'],[1,'Rev 2: newest-sample query, proven in a real evaluator'],[3,'Operator approves the checks'],[4,'Auto mode screens every command'],[5,'Hook blocks a test force push in the form the old rule missed'],[11,'Email and file sharing now ask first'],[6,'Verify: missing parenthesis caught by the real parser'],[6,'Correction round: 15 deliberately broken copies, all caught'],[7,'Commit hook refuses an approved spec still marked draft'],[8,'Push protection switched on for the public repo'],[2,'PR review: the new dashboard id would duplicate it in Grafana'],[9,'Next: fix, then the operator merges'],[10,'Next: screenshots and a read-only live check']],
+ rh:'Three rules for guarding what leaves the machine',
+ rules:[['Guard what cannot be undone','A workspace can be thrown away; a pushed secret must be rotated and a sent email cannot be recalled. The hardest checks sit on push, merge and send.'],['Each layer catches a different failure','Auto mode stops dangerous actions, reviews stop wrong designs, real evaluators stop wrong code, and a person stops the wrong intent. No single layer catches all four.'],['A guard that never fires is not a guard','Every new rule is tested firing before it counts. A hooks path pointing at a missing folder looks like protection and runs nothing.']],
+ gap:'Open on 2026-11-30: no local secret scanner yet, and a global hooks setting that silently skips hooks in repos without their own hooks folder; GitHub push protection covers both repos at push time meanwhile.'},
+vendors:{h:'One coordinator, many vendors: who does each job',lede:"One coordinator turns a batch of work into one isolated session per task, the same shape shown in a recent Anthropic talk. The difference: each role can be filled by a different vendor's model, so reviewers do not share the writer's blind spots and an outage at one vendor slows the line instead of stopping it.",
+ roles:{r:'Anthropic: Claude (coordinator), Fable, Astra',b:'OpenAI: Luna via the Codex CLI',a:'Google: Flash, Argon, Neon via agy',g:'Operator and GitHub (Copilot, CI)'},
+ S:[
+ {n:'Batch',w:'g',t:'The operator hands over a batch of work',d:['Ideas and bugs arrive as one-line entries; a weekly grooming orders them.','A large plan is split into child specs, one per worker, no file shared.']},
+ {n:'Spec',w:'r',t:'Claude writes the spec and picks the models',d:['Writes the must and must-not rules and the evidence for each.','Chooses reviewers by risk: two independent reviews for medium or high, one for low.','Chooses a worker per child: code to Luna, docs and audits to Flash.']},
+ {n:'Review: Google',w:'a',t:'A reviewer from a different vendor',d:['Neon or Argon reviews blind: the spec and the code, never Claude\'s opinion.','A different vendor\'s model is less likely to share the writer\'s blind spots.']},
+ {n:'Review: Anthropic',w:'r',t:'A second blind reviewer',d:['Fable (or Astra) reviews independently of the first reviewer.','Claude checks every finding against the code before accepting it.'],f:'2026-11-30: Fable found the live-price query picked the highest price across poller restarts, not the newest. Reproduced in Prometheus\'s own test tool before any code existed.'},
+ {n:'Approve',w:'g',t:'The operator approves what "done" means',d:['One plain sentence per check.','Reworded checks after a review are asked again.']},
+ {n:'Dispatch',w:'r',t:'One dispatcher for every vendor',d:['Each task gets its own worktree and frozen spec, whichever model runs it.','At most three open dispatches, one per file.','Every start, exit and land is written to a ledger with the model and vendor.']},
+ {n:'Worker: OpenAI',w:'b',t:'Luna implements code',d:['Runs in the Codex CLI sandbox: workspace write only, no network, read-only .git.','Cannot commit; its "done" is a claim.']},
+ {n:'Worker: Google',w:'a',t:'Flash takes docs and audits',d:['Runs through agy with the same rules: no commits, listed files only.','Its record as a code implementer was weak, so it gets docs, audits and triage.']},
+ {n:'Verify',w:'r',t:'Claude verifies, whoever did the work',d:['Tests rerun outside the worker sandbox; one deliberately broken copy per must-not.','Real evaluators where they exist: a real database, the real query parser.'],f:"2026-11-30: Luna's query was missing a closing parenthesis and its own test expected the same text. Prometheus's parser rejected it; a correction round fixed both."},
+ {n:'PR review',w:'g',t:'The PR gets one more independent read',d:['Copilot (GitHub) on k3d-manager and library release PRs.','A blind agent review on the other repos.'],f:'2026-11-30: a blind review of the dashboard PR found that the new fixed id would leave Grafana with two copies it could not update, reproduced in real Grafana containers.'},
+ {n:'Merge',w:'g',t:'Only a person merges',d:['Every check passes on the exact commit first.','No model merges its own work, from any vendor.']}],
+ loops:[[3,1,'review rounds'],[8,6,'correction round']],
+ br:{at:2,n:'Vendor out',w:'r',t:'A quota or login fails: another vendor covers',d:["2026-11-30: Google's weekly quota ran out until about Dec 3, so Fable took every spec and PR review.",'The same evening agy lost a newly required permission, so the docs child went to Luna instead of Flash.','The stand-in runs the same Acceptance block through the same gates, so nothing else changes.']},
+ start:2,play:"Play tonight's run",hint:'Press play to follow one real evening, including two vendor fallbacks.',
+ seq:[[0,'Request: a dashboard change, three children'],[1,'Claude writes the spec'],[2,'Google reviewers: weekly quota out'],[11,'Fallback: Fable covers the review'],[3,'Fable finds the highest-not-newest bug'],[1,'Rev 2, split into three children'],[4,'Operator approves the checks'],[5,'Dispatch: same gates for every child'],[7,'Flash: login lacks a new permission'],[11,'Fallback: the docs child goes to Luna'],[6,'Luna implements all three children'],[8,'Verify: parse error caught'],[6,'Correction round'],[8,'Re-verify: 15 broken copies, all caught'],[9,'PR review: duplicate-dashboard blocker'],[10,'Next: fix, then the operator merges']],
+ rh:'Three rules for working across vendors',
+ rules:[['Independence beats strength at review','A reviewer from another vendor is less likely to share the writer\'s blind spots. Two different models disagreeing is the signal worth paying for.'],['Every role has a second vendor','Reviews, code and docs each have a stand-in from another vendor, so an outage at one vendor slows the work instead of stopping it.'],['Same gates for every vendor','Whatever model does the work, it runs in the same kind of sandbox, against the same Acceptance block, and lands through the same scope check.']],
+ gap:"Honest gap on 2026-11-30: with Google's quota out, the coordinator and every reviewer were Anthropic models, so the cross-vendor check was missing until about Dec 3. Each vendor also brings its own quota, login and sandbox to keep working; a single-vendor setup has neither that cost nor this safety net."}
+};
+let K='agents',D=F.agents,ALL=[],cur=0,P=[],playing=false,raf=0,timer=0;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $=id=>document.getElementById(id),map=$('map'),panel=$('panel');
+function stop(){playing=false;cancelAnimationFrame(raf);clearTimeout(timer);$('play').textContent=D.play;}
+function show(i){cur=i;const s=ALL[i];
+ panel.innerHTML=`<div><div class="who"><i style="background:${COL[s.w]}"></i>${D.roles[s.w]}</div><h3>${s.t}</h3>${s.f?`<div class="fail">${s.f}</div>`:''}<div class="nav"><button id="pv">Previous</button><button id="nx">Next</button></div></div><ul>${s.d.map(x=>`<li>${x.replace(/</g,'&lt;')}</li>`).join('')}</ul>`;
+ $('pv').onclick=()=>{stop();show((cur+ALL.length-1)%ALL.length);};
+ $('nx').onclick=()=>{stop();show((cur+1)%ALL.length);};
+ draw();}
+function draw(){const W=map.clientWidth,H=map.clientHeight,v=W<600,S=D.S,n=S.length,br=D.br;
+ const pts=S.map((s,i)=>v?{x:W*0.22,y:30+i*(H-90)/(n-1)}:{x:30+i*(W-60)/(n-1),y:H*0.42});
+ const bp=v?{x:W*0.66,y:pts[br.at].y+34}:{x:pts[br.at].x,y:H*0.86};
+ P=[...pts,bp];
+ let g='';
+ for(let i=0;i<n-1;i++){const a=pts[i],b=pts[i+1];g+=`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${COL[S[i+1].w]}" stroke-width="10" stroke-linecap="round"/>`;}
+ D.loops.forEach(([f,t,l])=>{const a=pts[t],b=pts[f];
+  g+=v?`<path d="M${b.x} ${b.y} C ${b.x-70} ${b.y}, ${a.x-70} ${a.y}, ${a.x} ${a.y}" fill="none" stroke="var(--red)" stroke-width="4" stroke-dasharray="6 6"/>`
+   :`<path d="M${b.x} ${b.y} C ${b.x} ${b.y-90}, ${a.x} ${a.y-90}, ${a.x} ${a.y}" fill="none" stroke="var(--red)" stroke-width="4" stroke-dasharray="6 6"/><text x="${(a.x+b.x)/2}" y="${a.y-74}" text-anchor="middle" font-size="13" fill="var(--red)">${l}</text>`;});
+ const pa=pts[br.at];
+ g+=`<path d="M${pa.x} ${pa.y} ${v?`H ${bp.x} V ${bp.y}`:`V ${bp.y}`}" fill="none" stroke="${COL[br.w]}" stroke-width="6" stroke-dasharray="2 10" stroke-linecap="round"/>`;
+ const node=(p,s,i,lbl)=>{const on=i===cur;return `<g class="st" tabindex="0" role="button" aria-label="${s.n}" data-i="${i}"><circle class="ring" cx="${p.x}" cy="${p.y}" r="${on?15:11}" fill="var(--bg)" stroke="${COL[s.w]}" stroke-width="${on?6:5}"/>${on?`<circle cx="${p.x}" cy="${p.y}" r="5" fill="${COL[s.w]}"/>`:''}${lbl}</g>`;};
+ pts.forEach((p,i)=>{const s=S[i];const lbl=v?`<text x="${p.x+24}" y="${p.y+5}" font-size="15" font-weight="${i===cur?800:600}" fill="var(--ink)">${s.n}</text>`
+   :`<text x="${p.x}" y="${p.y+(i%2?40:-26)}" text-anchor="middle" font-size="${W<900?13:14}" font-weight="${i===cur?800:600}" fill="var(--ink)">${s.n}</text>`;g+=node(p,s,i,lbl);});
+ g+=node(bp,br,n,`<text x="${v?bp.x:bp.x+22}" y="${v?bp.y+34:bp.y+5}" ${v?'text-anchor="middle"':''} font-size="14" font-weight="${cur===n?800:600}" fill="var(--ink)">${br.n}</text>`);
+ const t=P[cur];
+ g+=`<circle class="tok" cx="${t.x}" cy="${t.y}" r="22" fill="none" stroke="${COL[ALL[cur].w]}" stroke-opacity=".35" stroke-width="2"><animate attributeName="r" values="16;26;16" dur="2s" repeatCount="indefinite"/></circle>`;
+ map.innerHTML=`<svg viewBox="0 0 ${W} ${H}" style="font-family:Figtree,system-ui,sans-serif">${g}<circle id="rider" cx="${t.x}" cy="${t.y}" r="8" fill="var(--ink)" stroke="var(--bg)" stroke-width="3"/></svg>`;
+ map.querySelectorAll('.st').forEach(e=>{const go=()=>{stop();show(+e.dataset.i);};e.onclick=go;e.onkeydown=k=>{if(k.key==='Enter'||k.key===' '){k.preventDefault();go();}};});}
+map.addEventListener('keydown',k=>{if(k.key==='ArrowRight'||k.key==='ArrowDown'){stop();show((cur+1)%ALL.length);}if(k.key==='ArrowLeft'||k.key==='ArrowUp'){stop();show((cur+ALL.length-1)%ALL.length);}});
+const cap=j=>{$('cap').innerHTML='<b>'+(j+1)+'/'+D.seq.length+'</b>'+D.seq[j][1];};
+function tween(a,b,ms,done){const A=P[a],B=P[b],t0=performance.now();const f=t=>{if(!playing)return;const k=Math.min(1,(t-t0)/ms),e=k<.5?2*k*k:1-((-2*k+2)**2)/2;const r=$('rider');if(r&&A&&B){r.setAttribute('cx',A.x+(B.x-A.x)*e);r.setAttribute('cy',A.y+(B.y-A.y)*e);}if(k<1)raf=requestAnimationFrame(f);else done();};raf=requestAnimationFrame(f);}
+function play(){if(playing){stop();return;}playing=true;$('play').textContent='Pause';let j=0;const Q=D.seq;show(Q[0][0]);cap(0);
+ const step=()=>{if(!playing)return;if(j>=Q.length-1){stop();$('play').textContent='Replay';return;}const a=Q[j][0],b=Q[j+1][0];j++;
+  timer=setTimeout(()=>{if(!playing)return;const arrive=()=>{show(b);cap(j);step();};if(reduce||a===b)arrive();else tween(a,b,Math.max(700,Math.hypot(P[b].x-P[a].x,P[b].y-P[a].y)*2.2),arrive);},1700);};
+ step();}
+$('play').onclick=play;
+function load(k){if(!F[k])k='agents';stop();K=k;D=F[k];ALL=[...D.S,D.br];
+ document.querySelectorAll('.tabs a').forEach(a=>{if(a.dataset.f===k)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
+ $('h1').textContent=D.h;$('lede').textContent=D.lede;$('play').textContent=D.play;$('cap').textContent=D.hint;
+ $('legend').innerHTML=Object.entries(D.roles).map(([c,l])=>`<span><i style="background:${COL[c]}"></i>${l}</span>`).join('');
+ $('rh').textContent=D.rh;$('rules').innerHTML=D.rules.map(r=>`<div><b>${r[0]}</b><p>${r[1]}</p></div>`).join('');$('gap').textContent=D.gap;
+ $('runband').hidden=k!=='agents';show(D.start);}
+addEventListener('hashchange',()=>load(location.hash.slice(1)));
+const ro=new ResizeObserver(()=>draw());
+const M=[['a','tracks main branch',1],['b','owner password to Grafana',1],['c','seed always writes',1],['d','probe before login',1],['e','overwrite guard removed',1],['f','read error = "absent"',0],['g','password as argument',1],['h','policy prefix dropped',1],['i','password made outside Vault',1],['j','error text thrown away',1]];
+$('mut').innerHTML=M.map(m=>`<div class="${m[2]?'k':'s'}"><b>(${m[0]})</b> ${m[1]}<br>${m[2]?'caught':'missed'}</div>`).join('');
+const T=[
+ ['Spec rev 1 written','r','Hub app, Vault-generated passwords, Grafana read-only datasource.'],
+ ['Blind review: needs fixes','a','3 blockers, e.g. the secret store would refuse to sync (missing policy prefix) and a re-run could rotate live passwords.'],
+ ['Rev 2, then re-review: 2 new blockers','a','The Vault helper merges error output into normal output, so the planned check would always read empty.'],
+ ['Rev 3 approved and dispatched','b','Operator approved the intents; Luna implemented it with no network access.'],
+ ['Verify: 9 of 10 mutants caught','r','Mutant (f) survived: a test stub mistook the password write for a read, so the test could never fail.'],
+ ['Correction round','b','Tests only: fixed stub, a case through the real Vault helper, stricter checks.'],
+ ['Re-verify: 10 of 10 caught, landed','r','78 tests pass; the code itself never changed after review.'],
+ ['Next: merge, promote, live check','g','A person merges and promotes; Claude checks the live system read-only.']];
+$('tl').innerHTML=T.map(x=>`<li style="--c:${COL[x[1]]}"><b>${x[0]}</b><small>${x[2]}</small></li>`).join('');
+load(location.hash.slice(1));ro.observe(map);
+}
+</script>
+</body>
+</html>
