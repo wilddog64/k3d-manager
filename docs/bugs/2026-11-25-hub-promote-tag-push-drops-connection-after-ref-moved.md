@@ -1,11 +1,11 @@
 # Bug: hub-promote's tag push runs the fast gate and loses the SSH connection after deploy/hub already moved
 
-**Status:** OPEN — fix spec rev 4 (Claude, 2026-12-01; Fable re-review applied); intents approved; dispatched `v1470-bug-tag-push` (Luna)
+**Status:** LANDED — `73abe74e` on `k3d-manager-v1.47.0` (2026-12-01, dispatch `v1470-bug-tag-push`, Luna, 1 correction); offline-verified by Claude (fast_gate + hub_promote bats bash 5 115/115, fast_gate bash 3.2; red on pre-fix; 18/19 mutants killed, sha-regex survivor expected by the spec); live TP-E5 at the next hub-deploy
 **Priority:** P2 — the promote stops half-done: `appsets-check`/`platform-ops` skipped and no audit tag, so `hub-rollback` loses this promotion; workaround is a re-run plus a hand-made tag
 **Introduced by:** unknown (the pre-push fast gate and the tag push both predate this; the 2026-11-25 `v1460-prepush` fix exempted only `cloud-requests`)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
-**Waiting on:** fix running — since 2026-12-01
+**Waiting on:** live check — since 2026-12-01 (the delivering promote runs the old hook: `K3DM_SKIP_FAST_GATE=1 make hub-deploy`; TP-E5 is the deploy after that)
 **Branch:** `k3d-manager-v1.47.0`
 **Triage:** carry → v1.47.0 — operator, grooming 2026-11-29
 **Classified:** P2 — Argon (`gemini-4-argon-medium`, blind), 2026-11-25: deploy stops after moving `deploy/hub`; re-run completes it, tag can be pushed by hand.
