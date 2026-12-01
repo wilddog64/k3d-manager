@@ -40,4 +40,5 @@ test (`tests/test_assets.py`) so every PostgreSQL target must declare `format`. 
 
 - Label the dashboard time zone plainly as Taipei time (UTC+8): the `Asia/Taipei` zone shows as "CST" in Grafana's time picker, which the operator found confusing ("That's confusing"). Keep the zone itself (daily bars must fall on Taipei trading dates).
 - Remove Saturday/Sunday from the charts: no data on market-closed days (operator relaying a friend's request: "we should remove Sat/Sun as there are no data (market closed)").
+- Thousands separators on large numbers (operator 2026-12-01: "can we add , to make number easy to read?", on Institutional net flows, axis shows 45000000): set the panels' unit to Grafana's `locale` (renders 45,000,000 in the viewer's locale) for Institutional net flows and Volume.
 - Optional, operator to confirm: Change percent shows 0.00 % in red; Taiwan convention shows unchanged in a neutral colour.
