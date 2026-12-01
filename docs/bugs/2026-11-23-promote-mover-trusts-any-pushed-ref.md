@@ -82,7 +82,7 @@ therefore needs no migration.
    from an unrelated mirror. `_witnesses` accepts both. A tagger check is not authentication, so "own" means an object this mirror
    pushed and recorded locally.
 
-### Change (`scripts/lib/promote_mover.py` only)
+## Change (`scripts/lib/promote_mover.py` only)
 
 1. **Fetch only what the mover reads (R5).** `_fetch` and `prime` share one refspec list, used by both:
    `+refs/heads/k3d-manager-v*:refs/k3dm/remote/heads/k3d-manager-v*`, `+refs/heads/deploy/hub*:refs/k3dm/remote/heads/deploy/hub*`,
@@ -151,7 +151,7 @@ unapproved move. The ruleset on `refs/tags/hub-promote/*` (follow-up) closes the
   `promote_mover.py` at `:116`), then `bin/k3dm-promote-authority` (installs it at `:14,177,188,195`). The daemon runs the root-owned
   copy, so the merged change is inert on the hub until then.
 
-### Files
+## Files
 
 - `scripts/lib/promote_mover.py`: changes 1-6.
 - `scripts/tests/bin/test_promote_mover.py`: new tests for M1-M7 and N1-N7. The existing tests below change, each named here so the
@@ -187,7 +187,7 @@ unapproved move. The ruleset on `refs/tags/hub-promote/*` (follow-up) closes the
   together (181 passed, m4-air, 2026-12-01). It seeds `refs/k3dm/remote/heads/deploy/hub` directly at `:693` and `:1221`, so the
   enrol and probe paths keep their mirror ref.
 
-### Contract readers
+## Contract readers
 
 From `git grep -n "promote_mover"`, `git grep -n "refs/k3dm/"`, `git grep -n "neutral\|skipped"` and `git grep -n "hub-promote/"`,
 outside docs and memory-bank (2026-12-01):
@@ -216,7 +216,7 @@ outside docs and memory-bank (2026-12-01):
   id, so change 4 does not affect them.
 - `scripts/tests/bin/test_promote_daemon.py:693,1221`: seed the mirror's `deploy/hub` ref directly. Unchanged.
 
-### What NOT to do
+## What NOT to do
 
 - Do not touch `bin/k3dm-hub-promote`, `scripts/lib/hub_approval.py`, `scripts/libexec/k3dm-promote-daemon.py`, the installers, or
   any plist or ruleset.
@@ -297,7 +297,7 @@ Scratch test files imported the real fixtures from `test_promote_mover.py` and r
   (`witness_conflict`, not `already_spent`); N5 fresh (approval `kept`); N5b (`push_at` None); N6b (`UnicodeDecodeError` at byte 0).
 - **Baseline before any change:** `test_promote_mover.py` + `test_promote_daemon.py`, 181 passed.
 
-### Worker environment and definition of done
+## Worker environment and definition of done
 
 - Repo k3d-manager, branch `k3d-manager-v1.47.0`. No network needed. Git is the system git (tests resolve it with `shutil.which`).
 - Run `python3 -m pytest -q scripts/tests/bin/test_promote_mover.py scripts/tests/bin/test_promote_daemon.py` and `make lint-python`.
