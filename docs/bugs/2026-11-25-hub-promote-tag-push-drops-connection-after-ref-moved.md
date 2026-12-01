@@ -295,7 +295,7 @@ on origin or recorded by a promote tag), and tightens the local promote check-ru
 - `docs/howto/hub-promote.md:122-124` (the `BREAK_GLASS` paragraph): after "Green checks" add "(every run completed,
   none failed, at least one succeeded)".
 
-### Files
+## Files
 
 | File | Change |
 |---|---|
@@ -306,7 +306,7 @@ on origin or recorded by a promote tag), and tightens the local promote check-ru
 | `docs/howto/fast-gate.md` | `:7` (Change 4) |
 | `docs/howto/hub-promote.md` | `:122-124` (Change 4) |
 
-### Contract readers
+## Contract readers
 
 Contracts: which pushes the pre-push hook gates, and the meaning of a green local check-run gate. From
 `git grep -n "pre-push\|K3DM_SKIP_FAST_GATE\|is-green\|classify_check_runs\|deploy/hub" -- bin scripts .githooks Makefile`,
@@ -337,7 +337,7 @@ Contracts: which pushes the pre-push hook gates, and the meaning of a green loca
 - **docs:** `docs/howto/fast-gate.md:3,7`, `docs/howto/hub-promote.md:122-124`, `docs/howto/makefile.md:231` and
   `docs/howto/hub-sync.md:27-28` (is-green exit codes; still true).
 
-### What NOT to do
+## What NOT to do
 
 - Do not add an environment variable or flag that skips the gate; do not change `K3DM_SKIP_FAST_GATE`.
 - Do not fetch, call `ls-remote` or touch the network from the hook (rev 3); read local refs only.

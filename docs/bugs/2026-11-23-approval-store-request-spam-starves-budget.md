@@ -219,7 +219,7 @@ In "Runtime limits" (`:88-100`), a short paragraph:
   `k3dm-promote-authority enrol --reset-state` (through verified-stage).
 - A forward jump of the system clock prunes every eligible record at once (like expiry, it trusts the clock).
 
-### What NOT to Do
+## What NOT to Do
 
 - Touch only the files in the Files table. In particular do not edit `docs/howto/hub-promote.md` (the tag-push dispatch
   owns it) or `bin/k3dm-verified-stage`.
@@ -233,7 +233,7 @@ In "Runtime limits" (`:88-100`), a short paragraph:
 - Do not edit the hub, the state directory or any installed file. No network in tests. Do not commit; Claude commits and
   lands.
 
-### Files
+## Files
 
 | File | Change |
 |---|---|
@@ -268,7 +268,7 @@ also pre-fix-red evidence for AS-N3 once edited):
 engine and needs no change. The engine doubles at `:756` (used with `move()` only) and `:843` (authorize-error path) need
 no `close_final`.
 
-### Contract readers
+## Contract readers
 
 The approval record (`<state>/<id>.json`: `state`, `reason`, presence of the file), the engine method set and the
 authority CLI. Grep of `scripts/`, `bin/`, `Makefile`, `docs/` for `hub_approval`, `reason`, record reads, `begin_promote`,
@@ -290,7 +290,7 @@ authority CLI. Grep of `scripts/`, `bin/`, `Makefile`, `docs/` for `hub_approval
   `test_authority_installed_paths_and_plist` `:329` stays green: no new shell variable), `promote_authority.bats`.
   `verified_stage.bats` mentions `hub_approval` only as an installed path — unchanged.
 
-### Acceptance
+## Acceptance
 
 ```yaml
 must:
@@ -385,7 +385,7 @@ interface:
   - k3dm-promote-daemon.py cancel <id>; k3dm-promote-authority cancel <id> (run through k3dm-verified-stage run)
 ```
 
-### Pre-fix red record (Claude, m4-air, 2026-12-01)
+## Pre-fix red record (Claude, m4-air, 2026-12-01)
 
 At the base (`k3d-manager-v1.47.0`, after `371975de`):
 
@@ -402,7 +402,7 @@ At the base (`k3d-manager-v1.47.0`, after `371975de`):
 - Fable's prototype of rev 1 (scratch, 2026-12-01): baseline 309 passed; with Changes 1-3, exactly those four existing
   tests failed. Claude runs each new and edited test against the base at verify time and pastes the failures.
 
-### Worker definition of done
+## Worker definition of done
 
 The three pytest files green (report pass/skip counts and each skip reason), `bats scripts/tests/bin/promote_authority.bats`
 green, `make lint-python` and `shellcheck -S warning bin/k3dm-promote-authority` clean. For AS-N1..N3 show each new or
