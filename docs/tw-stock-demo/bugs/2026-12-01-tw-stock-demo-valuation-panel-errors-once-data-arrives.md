@@ -35,3 +35,9 @@ inspector) before writing the fix spec.
 
 Add `"rawQuery": true, "format": "table"` to panel 3's target (and to panel 2 for consistency), and extend the asset
 test (`tests/test_assets.py`) so every PostgreSQL target must declare `format`. Live check: the panel shows the 5 codes.
+
+## Scope notes for the v0.0.5 patch (operator, 2026-12-01)
+
+- Label the dashboard time zone plainly as Taipei time (UTC+8): the `Asia/Taipei` zone shows as "CST" in Grafana's time picker, which the operator found confusing ("That's confusing"). Keep the zone itself (daily bars must fall on Taipei trading dates).
+- Remove Saturday/Sunday from the charts: no data on market-closed days (operator relaying a friend's request: "we should remove Sat/Sun as there are no data (market closed)").
+- Optional, operator to confirm: Change percent shows 0.00 % in red; Taiwan convention shows unchanged in a neutral colour.

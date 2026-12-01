@@ -14,7 +14,10 @@
 **Severity:** denial of service on promotion and audit gaps; no unapproved move of `deploy/hub` found.
 **Findings:** Astra 4, Astra 6, Fable 4, Fable 5, Fable 6. Claude: 4 and 6 confirmed, 5 plausible, P3.
 **Approval:** operator, 2026-12-01: "go with your suggestion" (wave 1 of the 16 carried v1.47.0 bugs; Fable + Neon spec review)
-**Intent approved:** pending
+**Intent approved:** operator, 2026-12-01
+**Intent approval words:** "Approve, Fable only (Recommended)" (answer to: approve wave 1 intents and dispatch all three to Luna with Fable's blind review only, Neon skipped because this session's Keychain is locked)
+**Review:** Fable blind (NEEDS FIXES, folded in rev 2); Neon skipped by operator 2026-12-01 (Keychain locked in Claude's session; review later)
+**Operator decisions:** 2026-12-01 — foreign tags: "Ignore foreign tags (Recommended)" (change 4 reverses part 2d's fail-closed rule); stuck R8/witness_conflict records: "Engine fix in wave 2 (Recommended)" (final-state transition rides wave 2's approval-store dispatch on `hub_approval.py`; manual cleanup documented meanwhile); local `make hub-deploy` gate alignment rides wave 2's tag-push fix; neutral/skipped-only branches wait for one success (accepted as specified)
 **Worker:** Luna
 **Component:** `scripts/lib/promote_mover.py` (root promote daemon's mover; installed as a root-owned copy by `bin/k3dm-promote-authority`)
 

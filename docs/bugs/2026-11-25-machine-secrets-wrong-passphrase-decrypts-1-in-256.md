@@ -2,7 +2,10 @@
 
 **Status:** OPEN — captured 2026-11-25; fix spec rev 2 2026-12-01 (Claude; Fable blind review NEEDS FIXES folded), Neon review then intents
 **Worker:** Luna
-**Intent approved:** pending
+**Intent approved:** operator, 2026-12-01
+**Intent approval words:** "Approve, Fable only (Recommended)" (answer to: approve wave 1 intents and dispatch all three to Luna with Fable's blind review only, Neon skipped because this session's Keychain is locked)
+**Review:** Fable blind (NEEDS FIXES, folded in rev 2); Neon skipped by operator 2026-12-01 (Keychain locked in Claude's session; review later)
+**Operator decisions:** 2026-12-01 — "Accept both as you suggested": header-less (older) transfer files are refused with the export-again hint; the in-file SHA-256 digest is accepted (no keyed MAC)
 **Priority:** P3 (test-only flake about 0.4% per run; the import still fails safe)
 **Classified:** P2 by gemini-4-argon-medium, 2026-11-25 — Unauthenticated CBC decryption causes 1-in-256 flaky test failures and relies on payload format rejection rather than cryptographic integrity to catch wrong keys or tampering
 **Triage:** carry → v1.47.0 — triage 2026-11-25, operator ("go with your recommendation")

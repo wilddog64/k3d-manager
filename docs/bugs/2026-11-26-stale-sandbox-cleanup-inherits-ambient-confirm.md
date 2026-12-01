@@ -6,7 +6,10 @@
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
 **Waiting on:** dispatch — since 2026-11-29
-**Intent approved:** pending
+**Intent approved:** operator, 2026-12-01
+**Intent approval words:** "Approve, Fable only (Recommended)" (answer to: approve wave 1 intents and dispatch all three to Luna with Fable's blind review only, Neon skipped because this session's Keychain is locked)
+**Review:** Fable blind (NEEDS FIXES, folded in rev 2); Neon skipped by operator 2026-12-01 (Keychain locked in Claude's session; review later)
+**Operator decisions:** 2026-12-01 — accepted as specified: hub-side keys kept (accepted risk), manual `CONFIRM=1` without a flag only previews, unreachable branch `:143-144` left in place; bash 3.2 empty-array fix folded in ("let's do what you recommend")
 **Worker:** Luna
 **Release:** v1.47.0 (carried bug; does not count toward the five-plan cap); wave 1 of the carried-bug distribution (operator 2026-12-01: "go with your suggestion")
 **Branch:** `k3d-manager-v1.47.0`
