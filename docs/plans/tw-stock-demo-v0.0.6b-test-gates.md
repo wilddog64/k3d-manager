@@ -1,11 +1,12 @@
 # tw-stock-demo v0.0.6 B — test gates that cannot pass silently: lint needs pyflakes, promtool can be required, MA20/MA60 are tested
 
-**Status:** DRAFT rev 2 — Fable NEEDS FIXES applied (see Review dispositions); awaiting operator intent approval (Claude, 2026-12-01)
-**Waiting on:** operator decision — since 2026-12-01 (intents)
+**Status:** READY — rev 2, Fable NEEDS FIXES applied (see Review dispositions); intents approved; dispatch after spec A lands (Claude, 2026-12-01)
+**Waiting on:** dispatch — since 2026-12-01
 **Fixes:** P3 [`docs/tw-stock-demo/bugs/2026-12-01-tw-stock-demo-lint-passes-without-pyflakes.md`](../tw-stock-demo/bugs/2026-12-01-tw-stock-demo-lint-passes-without-pyflakes.md),
 P3 [`docs/tw-stock-demo/bugs/2026-11-30-tw-stock-demo-query-tests-skip-silently-without-tools.md`](../tw-stock-demo/bugs/2026-11-30-tw-stock-demo-query-tests-skip-silently-without-tools.md),
 P3 [`docs/tw-stock-demo/bugs/2026-12-01-tw-stock-demo-test-sql-never-fills-ma20-ma60.md`](../tw-stock-demo/bugs/2026-12-01-tw-stock-demo-test-sql-never-fills-ma20-ma60.md).
 Triage: operator 2026-12-01 "As proposed" (v0.0.6 dispatch B).
+**Intent approved:** operator, 2026-12-01
 **Approval:** operator 2026-12-01 — "go ahead to start and complete review and intents".
 Everything the worker needs is in this file.
 **Project / version:** OOB `tw-stock-demo`, `v0.0.6`

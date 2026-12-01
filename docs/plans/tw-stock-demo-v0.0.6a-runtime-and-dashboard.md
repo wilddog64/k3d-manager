@@ -1,11 +1,12 @@
 # tw-stock-demo v0.0.6 A — daily Job makes one attempt; Valuation shows names and plain dates; prices in NT$
 
-**Status:** DRAFT rev 2 — Fable APPROVE WITH NITS applied (see Review dispositions); awaiting operator intent approval (Claude, 2026-12-01)
-**Waiting on:** operator decision — since 2026-12-01 (intents)
+**Status:** IN PROGRESS — rev 2, Fable APPROVE WITH NITS applied (see Review dispositions); intents approved; dispatching (Claude, 2026-12-01)
+**Waiting on:** fix running — since 2026-12-01
 **Fixes:** P3 [`docs/tw-stock-demo/bugs/2026-12-01-tw-stock-demo-daily-cronjob-default-retries.md`](../tw-stock-demo/bugs/2026-12-01-tw-stock-demo-daily-cronjob-default-retries.md),
 P3 [`docs/tw-stock-demo/bugs/2026-11-30-tw-stock-demo-unpruned-old-dashboard-blocks-sidecar-provider.md`](../tw-stock-demo/bugs/2026-11-30-tw-stock-demo-unpruned-old-dashboard-blocks-sidecar-provider.md),
 P3 [`docs/tw-stock-demo/bugs/2026-12-01-tw-stock-demo-net-flows-empty-before-daily-job-start.md`](../tw-stock-demo/bugs/2026-12-01-tw-stock-demo-net-flows-empty-before-daily-job-start.md)
 (note only; the T86 backfill is v0.1.0). Triage: operator 2026-12-01 "As proposed".
+**Intent approved:** operator, 2026-12-01
 **Approval:** operator 2026-12-01 — dashboard requests from the live dashboard ("can we add stock name to code?", "this
 should be twd?"), choices: one column `2330 台積電`, `NT$` with separators on Last price and the K-line axis, date-only
 trade_date; "go ahead to start and complete review and intents".
