@@ -1,6 +1,6 @@
 # Bug: approval store: same-uid request spam holds the pending slot and hourly budget; records never pruned
 
-**Status:** OPEN — fix spec rev 3 (Claude, 2026-12-01; operator OQ3 (b)); Fable re-review pending; intents pending
+**Status:** OPEN — fix spec rev 4 (Claude, 2026-12-01; Fable re-review APPROVE WITH NITS applied); intents pending
 **Priority:** P3
 **Classified:** P2 by gemini-4-argon-medium, 2026-11-25 — same-uid request spam can exhaust the approval rate limit and leave final records unpruned, with local process termination or store cleanup as workarounds
 **Triage:** carry → v1.47.0 — triage 2026-11-25, operator ("go with your recommendation"); was: next-minor → v1.47.0 candidate at the next /release-groom (operator, 2026-11-25); Argon blind classification, Claude verified
@@ -59,7 +59,11 @@ once (it still has to be stopped, Change 5). For the operator the change is neut
 loop held the slot for 45 minutes and then the budget blocked everyone for 15; now the slot is always the blocker and a
 cancel can always clear it. Threat model: `docs/howto/promote-authority.md` "Runtime limits" (`:88-100`) does not list
 the hourly budget as a control (grep `hour|budget|rate_limit` in `promote-authority.md` and `hub-promote.md`: no
-match), so nothing it claims is weakened; same-uid malware is already outside its protection (`:90`).
+match), so nothing it claims is weakened; same-uid malware is already outside its protection (`:90`). One draft design does
+rely on the hourly budget: `docs/plans/remote-promote-3a-cloud-request-card.md` item 14 (`:177`, "Budgets are the
+engine's") and Q3 (`:418-422`) make the engine's 3-per-hour the only cap on cloud-session approval cards. 3a is DRAFT
+and not landed; after this change a cloud session's unapproved requests are capped only by one pending (about 4 per
+hour), so Q3 is re-decided when 3a is reviewed.
 
 Because the installers and wrappers source `scripts/lib/system.sh` from the working tree (`bin/k3dm-promote-authority:5`,
 `docs/howto/promote-authority.md:98-100`), and the cancel is used exactly when a same-uid process misbehaves, the cancel
@@ -120,7 +124,8 @@ In `_decide`, `event == 'request'` (`hub_approval.py:321-339`):
   - `reason == 'cancelled'` (a root cancel); or
   - `state == 'expired'` and `approver is None` (a request that expired without ever being approved). `approver` is set
     only by a successful `approve` (`:380`) and never cleared, so this is exactly "never approved"; `expire()` only
-    fires with `push_at is None` (`:315-320`).
+    fires with `push_at is None` (`:315-320`). A never-approved record with 1-4 failed signed codes
+    (`failed_attempts` > 0, `:373`) that then expires is skipped too: do **not** add a `failed_attempts == 0` condition.
   Everything else still counts: `pending`, `approved`, `consumed`, `refused` (mover-final, Change 3, or an approve-time
   refusal), `denied` by an approver (not cancelled), and any `expired` record that was approved (an unpushed approval
   that lapsed, including via `finish_unmoved`, `:438-446`). Written as one predicate, e.g.
@@ -200,8 +205,9 @@ In "Runtime limits" (`:88-100`), a short paragraph:
 - Where the id comes from: the `rate_limited` message when a request is pending (`pending approval <id>`), your own
   request's output, or a root listing of `/var/db/k3dm-promote/state` (`p*.json`). `status` does not show pending ids
   (it reports a count and hides them in the audit tail, `k3dm-promote-daemon.py:173,181-182`). A bare `rate_limited` with
-  no id means an approved (or approved-then-expired), denied, refused or consumed record is holding the budget: list the
-  state directory.
+  no id means the budget is held by an approved (or approved-then-expired), denied, refused or consumed record, or that
+  an open record for the same sha or five open records exist (`hub_approval.py:330`, no message): list the state
+  directory.
 - A cancelled request, and a request that expired without being approved, do not count toward the 3-per-hour budget; a
   client that keeps requesting without approval is therefore throttled only by the one-pending-at-a-time rule.
 - Closed records older than 30 days are pruned on the next granted request; the newest record, and closed records that
@@ -291,7 +297,7 @@ must:
   - id: AS-M1
     text: Engine.cancel(id) closes a pending record or an approved record with push_at null as state denied with reason cancelled; the record re-validates on the next read
   - id: AS-M2
-    text: after cancelling the pending record a new request for a different sha is granted (not rate_limited); with three requests in the last hour that expired without approval a fourth is granted; a cancelled record or an expired never-approved record is not counted in the 3-per-hour budget, while an approved-then-expired, operator-denied, refused, consumed or approved record still is
+    text: after cancelling the pending record a new request for a different sha is granted (not rate_limited); with three requests in the last hour that expired without approval (including one with 1-4 failed signed codes) a fourth is granted; a cancelled record or an expired never-approved record is not counted in the 3-per-hour budget, while an approved-then-expired, operator-denied, refused, consumed or approved record still is
   - id: AS-M3
     text: a granted request deletes FINAL records created more than 30 days ago, never a non-FINAL record of any age, never a FINAL record 29 days old, never the record with the highest serial, and never a FINAL unconsumed record with push_at set; a refused request deletes nothing; an unlink that raises OSError does not fail the request (granted, new record saved) and the file is deleted by the next granted request
   - id: AS-M4
@@ -303,7 +309,7 @@ must:
   - id: AS-M7
     text: Engine.cancel refuses not_pending, record unchanged, for a record with push_at set and for every FINAL record (expired approved or not, denied, refused, consumed)
   - id: AS-M8
-    text: docs/howto/promote-authority.md says how to clear a held slot through verified-stage, where the id comes from, that a cancel does not cost the hourly budget, which old records are pruned, the rollback hazard, and that a looping client must still be stopped
+    text: docs/howto/promote-authority.md says how to clear a held slot through verified-stage, where the id comes from, that a cancelled request and one that expired unapproved do not count toward the hourly budget (so a looping client is limited only by one pending at a time), which old records are pruned, the rollback hazard, and that a looping client must still be stopped
   - id: AS-M9
     text: a cancel writes one audit line with event cancel and actor root
 must_not:
@@ -329,7 +335,9 @@ evidence:
       attempt; each of the three close_final calls in promote() removed (three mutants); Refused close mapped to kept;
       Unknown close mapped to final; cancel allowed when push_at is set; cancel allowed on an expired record; expired
       never-approved records counted again (budget skip removed); approver check dropped from the skip (every expired
-      record skipped, so the approved-then-expired case stops counting); cancel audit event renamed
+      record skipped, so the approved-then-expired case stops counting); state check dropped from the skip (any record
+      with approver None skipped, so denied records stop counting; already killed by test_request_rate_limits,
+      test_hub_approval.py:608-621); cancel audit event renamed
     intent: >-
       Pending operator approval. The tests fail if a cancel stops working or can close an approval that is already
       pushing, if a cancelled request or one that expired without approval still uses the hourly budget, if an
@@ -352,8 +360,9 @@ evidence:
     kind: offline
     command: Claude reads the docs diff against Change 5
     intent: >-
-      Pending operator approval. The docs say how to clear a stuck request and find its id, that it does not cost the
-      hourly budget, which old records are cleaned up, what a rollback needs, and that a looping program still has to
+      Pending operator approval. The docs say how to clear a stuck request and find its id, that a cancelled request or
+      one that expired without approval does not cost the hourly budget (so a looping program is limited only by one
+      pending request at a time), which old records are cleaned up, what a rollback needs, and that a looping program still has to
       be stopped.
   - id: AS-E4
     proves: [AS-M1, AS-M2, AS-M6]
@@ -429,7 +438,8 @@ message.
    `RecordingEngine` gets an explicit `close_final`; pre-fix record corrected.
 2. Blocker, prune failure after writes: **reproduced** (Proofs); pruning is best-effort (OSError swallowed per unlink,
    retried next request), directory fsync, no deletes on a refused request; AS-M3 and two mutants.
-3. Expired spam still exhausts the budget: **reproduced**; Change 1 third clause as default; open question 3.
+3. Expired spam still exhausts the budget: **reproduced**; Change 1 third clause as default; open question 3
+   (superseded in rev 3).
 4. Pending id not in `status`: **Change 5** says where the id comes from.
 5. Cancel run from the checkout under sudo: **verified-stage form** in Change 5 and AS-E4; threat model says why;
    verified-stage and Makefile listed as unchanged readers.
@@ -455,3 +465,14 @@ message.
 - Residual risk paragraph added under Threat model; Change 5 docs lines updated.
 - Acceptance: AS-M1, AS-M2, AS-M7 reworded; **AS-N4** added (red on base); mutants for the new skip replace the
   cancel-expired mutants; AS-E1 intent updated.
+
+### Fable re-review, rev 3 → rev 4 (APPROVE WITH NITS, 2026-12-01)
+
+1. AS-M8 and the AS-E3 intent did not cover the new doc line: **both now say** cancelled and expired-unapproved
+   requests do not count and a looping client is limited only by one pending at a time.
+2. Residual risk omitted the 3a draft that relies on the budget: **sentence added** (3a item 14 `:177`, Q3 `:418-422`,
+   verified).
+3. Bare `rate_limited` sources incomplete: **Change 5 adds** the same-sha and five-open-records cases.
+4. Stale rev 1 → rev 2 disposition: **marked superseded**.
+5. Failed-code case: **named in Change 2** (no `failed_attempts == 0` condition) and in AS-M2's test.
+6. "State check dropped" mutant: **listed** in AS-E1 (already killed by `test_request_rate_limits`).
