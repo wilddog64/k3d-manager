@@ -1,6 +1,6 @@
 # Bug: promote mover: any pushed branch or tag can block promotes; all-skipped checks count as green
 
-**Status:** OPEN — fix spec rev 2 (2026-12-01, below): Fable blind review of rev 1 folded (NEEDS FIXES, no unapproved-move path); Neon review and intents pending
+**Status:** LANDED — `371975de` on `k3d-manager-v1.47.0` (2026-12-01, dispatch `v1470-bug-promote-mover`, Luna + 1 correction resume for 4 test gaps); offline-verified by Claude (191 passed, must_not red on pre-fix: 17 tests, 14/14 named mutants killed); E3 live pending
 **Priority:** P3
 **Classified:** P2 by gemini-4-argon-medium, 2026-11-25 — Any collaborator with push access can DoS promotions via high-version branches or spoofed witness tags, and all-skipped check runs are treated as green
 **Triage:** carry → v1.47.0 — triage 2026-11-25, operator ("go with your recommendation"); was: next-minor → v1.47.0 candidate at the next /release-groom (operator, 2026-11-25); Argon blind classification, Claude verified
@@ -8,7 +8,7 @@
 **Introduced by:** v1.45.0 plan 2d (deploy-ref mover)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** fix running — since 2026-12-01 (dispatch `v1470-bug-promote-mover`, Luna)
+**Waiting on:** live check — since 2026-12-01 (operator: promote, then `bin/k3dm-verified-stage` + `bin/k3dm-promote-authority` reinstall; then Claude checks the daemon mirror read-only, E3)
 **Prior art:** exact-slug glob: none; `make find-similar-docs` not run (vector store unavailable: cluster context missing); grep of docs/bugs for the key terms found no match
 **Detected by:** v1.45.0 red-team gate, 2026-11-22, on `7dfb7238` — see [docs/issues/2026-11-23-v1.45.0-red-team.md](../issues/2026-11-23-v1.45.0-red-team.md)
 **Severity:** denial of service on promotion and audit gaps; no unapproved move of `deploy/hub` found.
