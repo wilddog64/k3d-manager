@@ -1,6 +1,6 @@
 # Bug: the monthly Prometheus password rotation never posts its Slack notice
 
-**Status:** LANDED `a54d9489` 2026-10-24. E1 green (bats 25/25, shellcheck clean); the new tests fail on the pre-fix code (the function was missing, exit 127). Review note: test 3's `curl` stub calls `fail`, which the code's `|| true` would hide, so it doesn't fully prove curl is skipped (minor). E2 live pending: next run 2026-11-01 00:00 PDT or an operator run. Was OPEN, filed 2026-10-24.
+**Status:** LANDED `a54d9489` 2026-10-24. E2 observed 2026-12-01: the scheduled 00:00 run posted "🔐 Monthly service password rotation completed: Prometheus. Password values are not included." to k3dm-notices (operator screenshot). LIVE-VERIFIED once the CronJob run id is read from the hub for the Live evidence line. E1 green (bats 25/25, shellcheck clean); the new tests fail on the pre-fix code (the function was missing, exit 127).
 **Priority:** P3
 **Severity:** low — the rotation itself works; only its notice is missing
 **Release:** v1.43.5 (bug; does not count toward the five-plan cap)
