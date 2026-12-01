@@ -1,4 +1,5 @@
 # Progress — v1.47.0 in progress (older entries: `memory-bank/archive/progress-2026-11-28.md` (full text of this file before compression), then `-2026-11-22.md`, `-2026-11-21.md`, `-2026-11-20.md`; open work lives in `docs/bugs/` Waiting-on lines and the dispatch ledger)
+- 2026-11-30 18:45 PST — session handoff written (tw-stock-demo v0.0.3 live; v0.0.4 next); prior sections archived to memory-bank/archive/activeContext-2026-11-30.md
 - 2026-11-30 15:47 PST: session handoff (/handoff); prior activeContext sections archived to memory-bank/archive/activeContext-2026-11-30.md.
 - 2026-11-30 09:10 PST: c8 probe child intents approved; Luna dispatch `v1470-wcb-c8probe` started. Codex quota source 'stale' investigated: not a fault (no Codex session 06:38-09:09; exporter pushed 09:06); note added to the quota-source colour P3.
 - 2026-11-30 09:05 PST: wcb c8 probe child spec rev 2 `43b67d20` (Fable 2 blockers + Neon 6 blockers, all accepted: allowlist, positive control b2, scrub AUD/hosts, reload gates, finally-down); P3 filters JWT signature captured; dirused CI green febd749. Intents to operator.
