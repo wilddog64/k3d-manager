@@ -1,6 +1,6 @@
 # machine-secrets: a wrong passphrase "decrypts" about 1 time in 256 (flaky BATS test 18)
 
-**Status:** OPEN — captured 2026-11-25; fix spec rev 2 2026-12-01 (Claude; Fable blind review NEEDS FIXES folded), Neon review then intents
+**Status:** LANDED — `69405606` on `k3d-manager-v1.47.0` (2026-12-01, dispatch `v1470-bug-machine-secrets-v2`, Luna + 2 correction resumes: stream-mode last-record regression, bare-digest trailer test); offline-verified by Claude (bats 35/35 bash 5 and 3.2, must_not red on pre-fix, 7/7 named mutants killed, E2 LibreSSL<->OpenSSL interop and E3 real throwaway keychains pass)
 **Worker:** Luna
 **Intent approved:** operator, 2026-12-01
 **Intent approval words:** "Approve, Fable only (Recommended)" (answer to: approve wave 1 intents and dispatch all three to Luna with Fable's blind review only, Neon skipped because this session's Keychain is locked)
@@ -13,7 +13,6 @@
 **Introduced by:** pre-existing (`bin/k3dm-machine-secrets` import, unauthenticated `openssl enc -aes-256-cbc`)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** fix running — since 2026-12-01 (dispatch `v1470-bug-machine-secrets-v2`, Luna)
 **Prior art:** none above threshold (grep of docs/bugs for "wrong passphrase", "could not decrypt", "padding": no match on this symptom; vector store unreachable)
 
 ## Symptom

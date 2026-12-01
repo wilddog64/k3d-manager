@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.5b — deeper backfill: the 6-month view starts with full history and a full MA60
 
-**Status:** SPEC WRITTEN — rev 2 (Claude, 2026-12-01; Fable blind review of rev 1 adopted); intents approved 2026-12-01; dispatching
+**Status:** LANDED — tw-stock-demo `1b0082b` on `v0.0.5` (2026-12-01, dispatch `tsd-v005b-deeper-backfill`, Luna); offline-verified by Claude (make test 29 passed/3 skipped, new tests 0 skipped, red on the 9c3d5255 manifest, 5/5 mutants killed); live V5B-E3 after the v0.0.5 PR merge and hub-deploy
 **Parent:** [`tw-stock-demo-v0.0.5-dashboard-polish.md`](tw-stock-demo-v0.0.5-dashboard-polish.md) (enabling work of the
 same release, child spec). Everything you need is in this file.
 **Approval:** operator 2026-12-01 — extras for v0.0.5: "Hide MA until full window, Neutral unchanged colour, Deeper backfill"
