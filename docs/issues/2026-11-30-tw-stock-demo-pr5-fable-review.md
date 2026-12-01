@@ -71,3 +71,17 @@ the merge: (1) in the add-first order Grafana briefly blocks provider writes ("r
 Grafana pod (E3 fallback). (2) `test_assets.py:104` should also check `binaryData` for the old key. (3) Move `import re`
 to module scope. Nits 2–3 go to a later patch.
 
+## Second-eye whole-PR review (operator request, 2026-11-30 ~21:00 PST)
+
+Fresh Fable instance, blind to the earlier reviews, `main..c4ce9b0`: **APPROVE**, no blocker. Ran `make test` (27 passed /
+3 SQL skips), `make test-sql` (3 passed), kustomize diff (only change vs v0.0.3: the ConfigMap rename), Grafana 12.4.15 +
+Postgres 17 queries through `/api/ds/query` (right frame types), the v0.0.3 → v0.0.4 file swap (converges to one dashboard).
+Should-fix, after merge (Claude confirmed by reading the code): duplicate-title window blocks the whole provider if the old
+ConfigMap is not pruned → `docs/tw-stock-demo/bugs/2026-11-30-tw-stock-demo-unpruned-old-dashboard-blocks-sidecar-provider.md`;
+query tests skip silently without tools → `docs/tw-stock-demo/bugs/2026-11-30-tw-stock-demo-query-tests-skip-silently-without-tools.md`.
+Nits: structure tests pin JSON to itself; `$__timeFilter` hand-substituted (real macro confirmed); flat days gray candle vs
+red volume/0%; promtool lacks >3d-empty and tie cases; K-line/Volume read full history (needed for MA warm-up); CHANGELOG
+still "unreleased" (date it at merge). Before rollout: pin bump + promote needed; `/d/tw-stock-demo` replaces the generated
+uid, so old bookmarks break; after sync check old ConfigMap gone, one "Taiwan Stock Demo" in search, no duplicate-title log
+lines; eyeball candle colours, Low marker, three tiles.
+
