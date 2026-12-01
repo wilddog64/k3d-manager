@@ -101,3 +101,4 @@
 - 2026-11-30: tw-stock-demo M2a/M2b specs rev 2 `a89b594e` (Fable findings applied; promote-gate coupling accepted; M2b OOB enabling, no slot); Fable re-review running; Fable alone replaces Argon/Neon until Gemini quota resets ~2026-12-03 04:25 PST.
 - 2026-11-30: M2 specs rev 3 `1e73f98a`; M2a dispatched `tsd-m2a-hub-ready` (Luna); Copilot re-test requested on lib-foundation PR #98.
 - 2026-11-30: M2a LANDED tw-stock-demo 9fe07ab (PR #3 open); M2b dispatched tsd-m2b-hub-wiring; code-scanning #22 dismissed; Copilot back (PR #98 reviewed, 2 doc comments owed).
+- 2026-11-30: M2a.1 PR #3 review fixes dispatched (tsd-m2a1-pr3-fixes, Luna); open dispatches 2 (M2b, M2a.1).
