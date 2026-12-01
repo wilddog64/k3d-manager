@@ -62,7 +62,7 @@ deletes the namespace, PVC or the monitoring Secret:
     spec:
       sources:
         - repoURL: https://github.com/wilddog64/tw-stock-demo
-          targetRevision: 9fe07abeae8a580a0a7a9903710513ca28f2705e  # tw-stock-demo v0.0.2 (M2a landed head)
+          targetRevision: ccab875a711eec2124ca1d5919419c82ca58ed91  # tw-stock-demo v0.0.2 (M2a + M2a.1 landed head)
           path: .
         - repoURL: https://github.com/wilddog64/k3d-manager
           targetRevision: '${K3D_MANAGER_BRANCH}'
@@ -75,7 +75,7 @@ deletes the namespace, PVC or the monitoring Secret:
 ```
 
 `targetRevision` for tw-stock-demo is a **40-hex commit SHA** (the comment names the tag), never a branch, tag name,
-`main` or `HEAD`. Claude filled in M2a's landed head (`9fe07ab`, landed 2026-11-30, PR wilddog64/tw-stock-demo#3) on tw-stock-demo branch
+`main` or `HEAD`. Claude filled in the landed head after M2a and its PR #3 review fixes M2a.1 (`ccab875`, 2026-11-30, PR wilddog64/tw-stock-demo#3; the running M2b dispatch was started with `9fe07ab` and Claude bumps it at verification) on tw-stock-demo branch
 `v0.0.2` before dispatch (PRs #1 and #2 there were merged with merge commits, so the commit stays reachable from
 `main`; it is tagged `v0.0.2` after the PR merges). The repo also allows squash and rebase merges: merge M2a's PR with
 a merge commit; if it is ever squashed, keep branch `v0.0.2` until the tag exists and bump the SHA to the tagged commit. A new app version is a reviewed one-line SHA bump.
