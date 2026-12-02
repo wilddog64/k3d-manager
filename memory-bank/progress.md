@@ -72,3 +72,4 @@
 - [x] v1.47.0 released 2026-12-02. [ ] v1.48.0: hub-deploy for tw-stock-demo v0.0.8 pin; V8-E2; v0.0.9 dispatch; plan 2 Neon findings verify → child specs.
 - [x] Plan 2 placed v1.48.0 plan 6 (cap exception). [ ] P2/P4 probes; verify Neon rev 3 findings; child specs A/B/C.
 - [ ] V8-E2 finish after 12-03 07:30Z daily run → mark live_verified. [ ] Dispatch tw-stock-demo v0.0.9.
+- [x] v0.0.9 MA20 landed + offline_tested. [ ] Parser spec rev 2: operator approves E1/E2 → dispatch Luna. [ ] V8-E2 finish after 12-03 07:30Z.

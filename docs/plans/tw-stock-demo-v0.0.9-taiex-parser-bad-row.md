@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.9 — TAIEX parsers keep a month's good rows when one row is unreadable
 
-**Status:** DRAFT rev 1 — awaiting Fable and Neon blind reviews, then operator intent approval; not dispatched
+**Status:** DRAFT rev 2 — Fable (APPROVE WITH NITS) and Neon (NEEDS FIXES) blind reviews applied; E1 intent reworded, awaiting operator intent approval; not dispatched
 **Source:** [`docs/tw-stock-demo/bugs/2026-12-01-tw-stock-demo-taiex-parser-drops-month-on-bad-row.md`](../tw-stock-demo/bugs/2026-12-01-tw-stock-demo-taiex-parser-drops-month-on-bad-row.md) (Neon PR #9 review finding 4)
 **Approval:** operator, 2026-12-01 — "so we do (b) and fix P3 at v0.0.9?"; 2026-12-02 — "write spec for second. Be sure to have fable and neon review"
 **Project / version:** OOB `tw-stock-demo`, `v0.0.9` (second change of the release, beside `tw-stock-demo-v0.0.9-ma20-trend.md`)
@@ -41,13 +41,15 @@ Three inputs raise instead of returning the month's good rows:
 
 1. `{"stat": "OK", "data": null}`: `data.get("data", [])` is `None`, the loop raises `TypeError`.
 2. A row whose first cell is not a ROC date (a summary or `--` row): `roc_date` raises `ValueError`.
-3. A row that is not a list (`null`, a number, an object): `len(r)` raises `TypeError`.
+3. A row that is `null` or a number: `len(r)` raises `TypeError`. (An empty object `{}` has length 0 and is skipped
+   today; an object with 5 or more keys raises `KeyError`.)
 
 The only caller, `_index_month` (`stockdemo/export.py:30-40`), catches any exception, prints `TAIEX <yyyy-mm>: <error>`
 or `FMTQIK <yyyy-mm>: <error>` to stderr and uses `[]` / `{}` for that month, so one bad row loses every good row of the
 month. None of these shapes has been seen from TWSE (live probes, 2026-12-01); the daily run re-reads the month, so a
-one-day glitch heals the next day. The fix keeps good rows and still reports a month that cannot be read at all, so a real
-TWSE format change stays visible in the backfill log.
+one-day glitch heals the next day. The fix keeps good rows and still reports a month in which no row has a readable date, so a
+change to TWSE's date column or row shape stays visible in the backfill log. A month whose dates read but whose numbers
+are all blank is still dropped silently, as today (see My fill-ins 7).
 
 ## Change 1 — parsers (`stockdemo/parse.py`)
 
@@ -57,10 +59,11 @@ are too short, or whose numbers are blank/`--`, are skipped silently, as today).
 1. **Missing data list.** `data["data"]` absent or `None` → return `[]` / `{}` (same as today's `{"stat": "OK"}` with no
    `data` key). `data["data"]` present but not a `list` → raise `ValueError("TAIEX data is not a list")` /
    `ValueError("FMTQIK data is not a list")`.
-2. **Unreadable row.** A row is *unreadable* if it is not a `list`/`tuple`, or if `roc_date(row[0])` raises `ValueError`
-   (an empty list counts as unreadable). Skip it and count it. Check the date before the length and number rules, so a
+2. **Unreadable row.** A row is *unreadable* if it is not a `list`, or if it is an empty list, or if `roc_date(row[0])`
+   raises `ValueError`. Skip it and count it. Check the date before the length and number rules, so a
    short row with a bad date counts as unreadable.
-3. **Whole month unreadable.** If `data["data"]` has at least one row and every row is unreadable, raise
+3. **Whole month unreadable.** If `data["data"]` has at least one row (an empty list returns `[]` / `{}`) and every row
+   is unreadable, raise
    `ValueError(f"TAIEX: all {n} rows unreadable")` / `ValueError(f"FMTQIK: all {n} rows unreadable")`. `_index_month`
    then logs it exactly as today. If at least one row is readable (even if it is later skipped for short length or blank
    numbers), return the rows that pass, with no exception.
@@ -74,20 +77,31 @@ Extend `test_taiex_hist_and_fmtqik` (or add `test_taiex_parsers_bad_rows` beside
 `taiex_mi_5mins_hist_202611.json` and `twse_fmtqik_202611.json` (3 good rows each). Keep every existing assertion. Cases,
 each for both parsers:
 
-| Input (built from the fixture) | Expected |
-|---|---|
-| `data` = `None` | `[]` / `{}` |
-| `data` = `"oops"` (not a list) | `ValueError` |
-| fixture rows + a copy of the first fixture row with only its first cell replaced by `"合計"` | the 3 good rows, no exception |
-| fixture rows + a copy of the first fixture row with only its first cell replaced by `"--"` | the 3 good rows |
-| fixture rows + `None` + `42` + `{}` + `[]` | the 3 good rows |
-| fixture rows + a short row with a bad date (`["x"]`) | the 3 good rows |
-| only unreadable rows (`[["合計", "1", "2", "3", "4"], None]`) | `ValueError` whose message contains `all 2 rows unreadable` |
-| one readable row whose numbers are `--` plus one unreadable row | `[]` / `{}`, no exception (one readable row exists) |
+Below, `fx` is the fixture dict, `good` is `fx["data"]`, `row0` is `good[0]`, `d0` is `row0[0]` (its date cell) and
+`blank` is `row0` with every cell after the date replaced by `"--"`. "Pre-fix" is what `c3c07968` does (checked by
+Claude, Fable and Neon).
+
+| # | Input | Expected | Pre-fix |
+|---|---|---|---|
+| 1 | `dict(fx, data=None)` | `[]` / `{}` | raises `TypeError` |
+| 2 | `dict(fx, data="oops")` | `ValueError` whose message contains `not a list` | returns empty |
+| 3 | `dict(fx, data=123)` | `ValueError` whose message contains `not a list` | raises `TypeError` |
+| 4 | `dict(fx, data=[])` | `[]` / `{}`, no exception | same (positive control) |
+| 5 | `good + [["合計"] + row0[1:]]` | the 3 good rows | raises `ValueError` |
+| 6 | `good + [["--"] + row0[1:]]` | the 3 good rows | raises `ValueError` |
+| 7 | `good + [None]`, and separately `good + [42]` | the 3 good rows | raises `TypeError` |
+| 8 | `good + [{}, [], ["x"]]` | the 3 good rows | same (positive control) |
+| 9 | `[["合計"] + row0[1:], None]` | `ValueError` whose message contains `all 2 rows unreadable` | raises `invalid ROC date` |
+| 10 | `[["x"], []]` | `ValueError` whose message contains `all 2 rows unreadable` | returns empty |
+| 11 | `[["合計"] + blank[1:]]` | `ValueError` whose message contains `all 1 rows unreadable` | returns empty |
+| 12 | `[[d0]]` (short row, readable date) | `[]` / `{}`, no exception | same |
+| 13 | `[blank, None]` | `[]` / `{}`, no exception (one readable row) | raises `TypeError` |
+
+Cases 10 and 11 pin "date before length and numbers"; case 12 pins that a short row with a readable date is readable
+(skipped, not counted). Match messages with `pytest.raises(ValueError, match=...)`.
 
 Assert the good rows by equality with the result of parsing the unmodified fixture (same dates and values), not only by
-count. The bad-date rows must keep the good row's numbers: today's code checks length and numbers before the date, so a
-bad-date row with blank numbers would be skipped by the old code too and the case would not fail before the fix.
+count. Keep the existing assertions in `test_taiex_hist_and_fmtqik` untouched.
 
 ## What NOT to do
 
@@ -126,6 +140,11 @@ bad-date row with blank numbers would be skipped by the old code too and the cas
    a failure there already falls back to FinMind per stock, and the triaged bug is TAIEX only.
 4. **No `CHANGELOG.md` edit by the worker**: the file is declared by the open MA20 dispatch (one build dispatch per file).
 5. **Priority stays as captured** (P3 proposed, P2 by Neon) until the operator decides; it does not change this spec.
+6. **Behaviour change:** a month made only of empty or short bad-date rows now raises (and is logged) instead of returning
+   empty silently (Fable review finding 3).
+7. **Accepted limits** (silent before and after this change; a skipped-row count needs an `export.py` or return-shape
+   change, a separate spec): a month whose dates all read but whose numbers are all blank returns empty with no log line;
+   a month that loses some but not all rows (for example 19 of 20 unreadable) logs nothing.
 
 ## Acceptance
 
@@ -138,7 +157,7 @@ must:
   - id: M3
     text: "a month whose rows are all unreadable raises ValueError naming the count, so _index_month logs it as before"
   - id: M4
-    text: "existing behaviour is unchanged: short rows and blank or -- numbers are skipped silently; stat not OK returns empty; the existing test assertions pass unmodified"
+    text: "existing behaviour is unchanged where a row has a readable date: short rows and blank or -- numbers are skipped silently; stat not OK and data null or [] return empty; the existing test assertions pass unmodified"
 must_not:
   - id: N1
     text: "a month with one row whose first cell is not a ROC date loses its good rows"
@@ -147,21 +166,21 @@ must_not:
     text: "data null raises"
     red_on_prefix: "c3c07968: iterating None raises TypeError, the new case expecting [] / {} fails"
   - id: N3
-    text: "a non-list row (None, 42, {}) raises"
-    red_on_prefix: "c3c07968: len(None) raises TypeError, the new case fails"
+    text: "a None or number row (None, 42) raises"
+    red_on_prefix: "c3c07968: len(None) and len(42) raise TypeError, case 7 fails (each input separately)"
   - id: N4
     text: "a month where every row is unreadable returns empty with no exception (silent loss of a TWSE format change)"
-    red_on_prefix: "invariant on c3c07968 (it raises today); pinned by the new case — mutant that skips unreadable rows without the all-unreadable raise passes every pre-fix test and fails only the new case"
+    red_on_prefix: "case 9 is an invariant on c3c07968 (it raises invalid ROC date today); cases 10 and 11 are red on c3c07968 (it returns empty); a mutant that skips unreadable rows without the all-unreadable raise fails cases 9-11"
 evidence:
   - id: E1
     proves: [M1, M2, M3, M4, N1, N2, N3, N4]
     kind: offline
-    command: "make test-all in the task worktree under the pinned toolchain; the new cases red on c3c07968 parse.py for N1-N3; N4 mutant red; existing test_taiex_hist_and_fmtqik assertions unmodified (git diff shows additions only in that test)"
-    intent: "With saved copies of a TWSE month that contain one unreadable row or an empty answer, the TAIEX chart and turnover bars keep every other day of that month instead of losing the whole month, and a month where no row can be read is still reported in the backfill log, so a real TWSE format change cannot go unnoticed."
+    command: "make test-all in the task worktree under the pinned toolchain; cases 1-3, 5-7, 10, 11, 13 red on c3c07968 parse.py; N4 mutant red; mutants for length-before-date and short-good-date-counted-unreadable each fail a case; existing assertions in test_taiex_hist_and_fmtqik untouched"
+    intent: "With saved copies of a TWSE month that contain one unreadable row or an empty answer, the TAIEX chart and turnover bars keep every other day of that month instead of losing the whole month, and a month in which no row has a readable date is still reported in the backfill log. A month whose dates read but whose numbers are all blank is still dropped without a log line, as today."
   - id: E2
     proves: [M4]
     kind: live
-    command: "After the v0.0.9 hub-deploy, Claude read-only over ssh m5-air.local: psql in stock-demo-pg-0 — index_bar TAIEX row count and month count are not lower than before the deploy (200 rows / 11 months on 2026-12-02) and max(trade_date) equals daily_bar's; the backfill export log has no TAIEX or FMTQIK lines"
+    command: "After the v0.0.9 hub-deploy, Claude read-only over ssh m5-air.local: psql in stock-demo-pg-0 — index_bar TAIEX row count and month count are not lower than before the deploy (200 rows / 11 months on 2026-12-02) and max(trade_date) equals daily_bar's; the backfill hook's export log (`kubectl -n stock-demo logs job/stock-demo-backfill -c export`) and the first daily CronJob pod log after the deploy have no line starting `TAIEX ` or `FMTQIK `"
     intent: "On the hub after the v0.0.9 deploy, the TAIEX chart keeps its full history and the backfill log shows no new TAIEX or turnover errors."
 interface:
   - "stockdemo/parse.py parse_taiex_hist(data) -> list[dict], parse_fmtqik(data) -> dict[date, dict]; ValueError on non-list data or an all-unreadable month"
@@ -175,5 +194,26 @@ interface:
 
 ## Worker definition of done
 
-- Change 1 and Change 2 only, in the two files listed; `make test` green (and `make test-sql` if docker is available).
+- Change 1 and Change 2 only, in the two files listed; `make lint` and `make test` green (and `make test-sql` if docker is
+  available).
 - Last message: the diff summary, the exact test commands and their pass/fail counts, and anything you could not run.
+
+## Review dispositions (rev 1 → rev 2, 2026-12-02)
+
+Fable (blind, `claude-fable-5-2`, APPROVE WITH NITS) and Neon (blind, `gemini-4-neon-medium` via `--role review`,
+NEEDS FIXES). Claude re-ran the key pre-fix claims against `c3c07968` before applying (all confirmed).
+
+| Finding | Disposition |
+|---|---|
+| Fable 1, Neon 2: date-before-length not pinned | **Applied**: cases 10, 11 (red pre-fix) and 12 |
+| Fable 2, Neon 1: `data=None` ambiguous; `"oops"` passes via the all-unreadable path | **Applied**: cases 1-3 written as `dict(fx, data=...)`, `not a list` message matched, `123` added |
+| Fable 3: M4/N4 overstate; months of only short rows change behaviour | **Applied**: M4, N4 reworded; fill-in 6 |
+| Fable 4: `{}` row does not raise pre-fix | **Applied**: N3 and Why item 3 corrected; case 7 split; case 8 is a positive control |
+| Fable 5: intent wider than the design | **Applied**: E1 intent narrowed (needs re-approval); fill-in 7 records the silent limits |
+| Fable 6: worker gate lacks lint | **Applied**: definition of done |
+| Fable 7: list vs tuple | **Applied**: `list` only |
+| Fable 8: case 8 order unspecified | **Applied**: case 13 |
+| Fable 9: E2 log unnamed | **Applied**: backfill hook export log and first daily pod log, `TAIEX ` / `FMTQIK ` prefix |
+| Fable 10: no Intent approved line | **Open**: added after the operator approves rev 2 intents |
+| Neon 3: `data=[]` uncovered | **Applied**: case 4 |
+| Neon 4: tuple wording; E1 "additions only" | **Applied** (list only; "existing assertions untouched") |
