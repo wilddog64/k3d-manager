@@ -27,7 +27,7 @@ spec:
         namespace: stock-demo
       sources:
         - repoURL: https://github.com/wilddog64/tw-stock-demo
-          targetRevision: c3c07968e19c0326b30c1622921d8bc403755dfe  # tw-stock-demo v0.0.8 (PR #9 merge: TAIEX index K-line and turnover panels, 10 default tickers)
+          targetRevision: 2a50ef50b38e2ad382a303990736144036256b8e  # tw-stock-demo v0.0.9 (PR #10 merge: MA20 trend table and tile, TAIEX parser keeps good rows)
           path: .
         - repoURL: https://github.com/wilddog64/k3d-manager
           targetRevision: '${K3D_MANAGER_BRANCH}'
