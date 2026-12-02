@@ -6,6 +6,8 @@ set -euo pipefail
 
 work="$(mktemp -d "${TMPDIR:-/tmp}/k3dm-launchd-probe.XXXXXX")"
 uid="$(id -u)"
+py="/opt/homebrew/opt/python@3.14/bin/python3.14"
+[[ -x "${py}" ]] || py="/usr/bin/python3"
 trap 'launchctl bootout "gui/${uid}/com.k3dm.probe.setsid" 2>/dev/null || true; launchctl bootout "gui/${uid}/com.k3dm.probe.nosetsid" 2>/dev/null || true; rm -rf -- "${work:?}"' EXIT
 
 cat > "${work}/parent.py" <<'PY'
@@ -17,13 +19,13 @@ time.sleep(600)
 PY
 
 _probe() {
-  local mode="$1" label="com.k3dm.probe.$1" pidfile="${work}/$1.pid" child before after
+  local mode="$1" label="com.k3dm.probe.$1" pidfile="${work}/$1.pid" child before after later
   cat > "${work}/${label}.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>Label</key><string>${label}</string>
-  <key>ProgramArguments</key><array><string>/usr/bin/python3</string><string>${work}/parent.py</string><string>${mode}</string><string>${pidfile}</string></array>
+  <key>ProgramArguments</key><array><string>${py}</string><string>${work}/parent.py</string><string>${mode}</string><string>${pidfile}</string></array>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
   <key>ProcessType</key><string>Interactive</string>
@@ -34,14 +36,19 @@ EOF
   [[ -s "${pidfile}" ]] || { echo "${mode}: probe agent did not start" >&2; return 1; }
   child="$(cat "${pidfile}")"
   before="no"; kill -0 "${child}" 2>/dev/null && before="yes"
-  launchctl bootout "gui/${uid}/${label}"
+  if ! launchctl bootout "gui/${uid}/${label}"; then
+    echo "${mode}: launchctl bootout failed" >&2
+    return 1
+  fi
   sleep 4
   after="no"; kill -0 "${child}" 2>/dev/null && after="yes"
-  kill "${child}" 2>/dev/null || true
-  printf '%s: child alive before bootout: %s, after bootout: %s\n' "${mode}" "${before}" "${after}"
+  sleep 25
+  later="no"; kill -0 "${child}" 2>/dev/null && later="yes"
+  [[ "${later}" == yes ]] && kill "${child}" 2>/dev/null || true
+  printf '%s: child alive before bootout: %s, 4s after: %s, 29s after: %s\n' "${mode}" "${before}" "${after}" "${later}"
 }
 
-printf 'host %s, macOS %s, %s\n' "$(hostname -s)" "$(sw_vers -productVersion)" "$(date -u +%FT%TZ)"
+printf 'host %s, macOS %s, %s, python %s\n' "$(hostname -s)" "$(sw_vers -productVersion)" "$(date -u +%FT%TZ)" "${py}"
 _probe setsid
 _probe nosetsid
-echo "expected: setsid after=yes (job survives a webhook restart), nosetsid after=no (control)"
+echo "expected: setsid alive at 4s and 29s (job survives a webhook restart); nosetsid not alive (control)"
