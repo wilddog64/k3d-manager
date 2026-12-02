@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.9 — MA20 trend signal (均線趨勢): table for all stocks and TAIEX, tile for the selected stock
 
-**Status:** READY — rev 2; intents V9-E1, V9-E2 approved by the operator 2026-12-01; Fable re-review of rev 2 APPROVE WITH NITS (applied); dispatch gates met 2026-12-02 (v0.0.8 merged `c3c07968`; Change 3 date filled; branch `v0.0.9` created at the merge)
+**Status:** LANDED — tw-stock-demo@fe7eadcd (auto: land 2026-12-02; verify pending); rev 2; intents V9-E1, V9-E2 approved by the operator 2026-12-01; Fable re-review of rev 2 APPROVE WITH NITS (applied); dispatch gates met 2026-12-02 (v0.0.8 merged `c3c07968`; Change 3 date filled; branch `v0.0.9` created at the merge)
 **Intent approved:** operator, 2026-12-01
 **Approval:** operator 2026-12-01 — shared a Taiwan explainer of the moving-average rule ("均線就像是一條小路": price above a
 rising MA → 股票可能會漲; price below a falling MA → 股票可能會跌) and asked "do you think we can achieve these two"; answered
