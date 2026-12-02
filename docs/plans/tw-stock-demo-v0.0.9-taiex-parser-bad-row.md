@@ -230,3 +230,19 @@ NEEDS FIXES). Claude re-ran the key pre-fix claims against `c3c07968` before app
 | Fable 10: no Intent approved line | **Applied**: operator approved rev 2 intents 2026-12-02 |
 | Neon 3: `data=[]` uncovered | **Applied**: case 4 |
 | Neon 4: tuple wording; E1 "additions only" | **Applied** (list only; "existing assertions untouched") |
+
+## Live check (Claude, 2026-12-02 ~23:45Z, read-only over ssh m5-air.local)
+
+Hub on `deploy/hub` `b1f95032` (tw-stock-demo pin `3866f608`, v0.0.9b, includes v0.0.9); ArgoCD `hub-tw-stock-demo`
+sync Succeeded after the `stock-demo-backfill` hook (succeeded 1).
+
+- `index_bar` TAIEX: 200 rows, 11 months, max(trade_date) 2026-12-02 = `daily_bar` max (not lower than pre-deploy 200/11).
+- Backfill hook export log: 11 lines, 0 starting `TAIEX ` or `FMTQIK `. The first daily CronJob pod log after the
+  deploy is still to read (next run 2026-12-03 07:30Z).
+- TREND_SQL: 11 rows (TAIEX 加權指數 first + 10 stocks), all dated 2026-12-02, no 資料不足. Signals: 偏多 2454;
+  偏空 2303, 2317, 2881; 整理 the rest. Run as the pod's `POSTGRES_USER`, not `grafana_ro` (the spec's wording); the
+  query is read-only either way.
+- Deployed ConfigMap: panel 10 `table` "均線趨勢 (MA20)" at {x 0, y 33, w 24, h 13} with the signal override; panel 11
+  `stat` "均線趨勢 ${code:text}" at {x 8, y 30, w 16, h 3}.
+- Still open: the operator's look at the table and tile colours in Grafana; 5 codes show no name (2303, 2308, 2412, 2881,
+  3711): that is the v0.0.8 names check (V8-E2), waiting on the 2026-12-03 07:30Z run.
