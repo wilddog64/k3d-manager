@@ -2,7 +2,8 @@
 
 **Status:** OPEN — captured, not triaged
 **Priority:** P3 (proposed; cosmetic, data is correct)
-**Introduced by:** tw-stock-demo v0.0.4 (K-line candlestick panel on a time axis)
+**Classified:** P3 by Fable (claude-fable, blind; agy unusable: login keychain locked), 2026-12-01
+**Introduced by:** tw-stock-demo v0.0.1 (`1ab8f65`, first dashboard commit; candlestick panel on a time axis — corrected from v0.0.4 by Fable, verified by Claude)
 **Should have been caught by:** unknown
 **Introducing change reviewed:** unknown
 **Waiting on:** operator decision — since 2026-12-01
