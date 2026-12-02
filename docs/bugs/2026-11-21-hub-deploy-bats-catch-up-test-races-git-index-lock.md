@@ -38,3 +38,11 @@ the test skips that lock, so the race exists only in the test.
 Make the test's background mover behave like repo-sync: take `$HOME/.local/share/k3d-manager/repo-sync/lock`
 (mkdir, retrying until free) around the checkout. Do not change hub-deploy for this. Positive control: the test still fails if hub-deploy stops waiting
 (`K3DM_HUB_DEPLOY_CHECKOUT_WAIT=0`).
+
+## Recurrence
+
+- 2026-12-02, land of `v148-cloud-bridge-diagnostics` (fast gate after rebase onto `k3d-manager-v1.48.0`):
+  `FAIL scripts/tests/bin/hub_deploy.bats 88s`; the fast-gate log records only the file, not the test number. Claude
+  reran the file alone right after on the task head (`dd150113`) and on the release head (`75d6d4c1`): 67/67 both. The
+  task touches no hub-deploy file. The fast gate does not keep per-test output, so the next recurrence cannot be pinned
+  to test 36 either; worth keeping bats TAP output in `land-fast-gate.log`.
