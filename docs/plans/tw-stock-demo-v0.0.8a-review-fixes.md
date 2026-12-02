@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.8a — PR #9 review fixes: run the TAIEX panel SQL, pin COALESCE and panel 9 colours
 
-**Status:** DRAFT rev 2 — Neon review APPROVE WITH NITS (3 nits applied); awaiting intent approval
+**Status:** READY rev 2 — Neon review APPROVE WITH NITS (3 nits applied)
 **Parent:** [`tw-stock-demo-v0.0.8-taiex-kline.md`](tw-stock-demo-v0.0.8-taiex-kline.md) (landed `17e9243` on `v0.0.8`). Everything you need is in this file.
 **Source:** [`docs/issues/2026-12-01-tw-stock-demo-pr9-neon-review.md`](../issues/2026-12-01-tw-stock-demo-pr9-neon-review.md) findings 1, 2, 3, 7, 8
 **Approval:** operator, 2026-12-01 — "so we do (b) and fix P3 at v0.0.9?" (test fixes before the PR #9 merge; finding 4 goes to v0.0.9)
@@ -8,6 +8,8 @@
 **Risk:** low (tests only; no production file changes)
 **Implementer:** Luna (codex, `gpt-6-luna`). **Verifier:** Claude, from `## Acceptance` only.
 **Filed:** 2026-12-01
+**Intent approved:** operator, 2026-12-01
+**Intent approval words:** "approved" (rev 2 intent E1 as shown ~20:45 PST)
 
 ## Changes (tests only)
 
