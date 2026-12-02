@@ -35,3 +35,10 @@ threshold at the 6-month default range, so each MA line shows a point per tradin
 Reporter's screenshot (operator relayed): every MA line (ma5 yellow, ma10 blue, ma20 purple, ma60 orange) carries a
 marker on each trading day, between the candles — Grafana's `showPoints: auto` behaviour, as hypothesised. Reporter:
 "均線上有一點一點, 可能要改預設值" (the MA lines have dots; the default probably needs changing). Fix option 1 stands.
+
+## Live check (Claude, 2026-12-02 23:26Z, read-only via the operator's m5 pane)
+
+After the operator's `make hub-deploy REF=b1f95032` (deploy/hub `015413c..b1f9503`), ArgoCD `hub-tw-stock-demo` revisions
+are `3866f608` (tw-stock-demo v0.0.9b) and `b1f95032`. The deployed ConfigMap `stock-demo/tw-stock-demo-dashboard-v2`
+contains 8 `custom.showPoints` → `never` overrides (ma5/ma10/ma20/ma60 in panels 1 and 8), as v0.0.9b specifies. Still
+to see: a zoomed screenshot from the operator or the friend showing solid TAIEX MA lines.
