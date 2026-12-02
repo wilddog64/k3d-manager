@@ -53,7 +53,7 @@ Make the test's background mover behave like repo-sync: take `$HOME/.local/share
 **Implementer:** Luna (codex). **Verifier:** Claude, from `## Acceptance` only.
 **Review:** Neon blind, rev 1 NEEDS FIXES — all six findings verified against the code and applied (table at the end).
 
-### Root cause, corrected (rev 2)
+## Root cause, corrected (rev 2)
 
 The catch-up test (`scripts/tests/bin/hub_deploy.bats:1025-1036`) starts `$WORK` on `original` at `$BASE_SHA`, an
 ancestor of `$CHANGED_SHA`. On its first poll hub-deploy fast-forwards the checkout itself
@@ -63,7 +63,7 @@ The mover's `git checkout -q changed` at t≈1 s collides with that unlocked `gi
 its name says: with `K3DM_HUB_DEPLOY_CHECKOUT_WAIT=0` it still passes (the previous test, `:999-1006`, is the same setup
 at wait 0 and passes).
 
-### Intent lines (Claude's draft — operator: correct or approve)
+## Intent lines (Claude's draft — operator: correct or approve)
 
 1. **For:** the operator and Claude landing v1.48.0 work, whose fast gate fails in `hub_deploy.bats` for a reason
    that does not reproduce outside the gate and cannot be seen in the gate's log.
@@ -72,7 +72,7 @@ at wait 0 and passes).
 3. **Done when:** the catch-up test really waits for the checkout to move and cannot collide with hub-deploy on git's
    `index.lock`, and a failing bats suite in the fast gate shows which tests failed and why.
 
-### Change 1 — catch-up test starts on a diverged commit; mover behaves like repo-sync
+## Change 1 — catch-up test starts on a diverged commit; mover behaves like repo-sync
 
 `scripts/tests/bin/hub_deploy.bats:1025-1036`:
 
@@ -96,7 +96,7 @@ exit or signal too), and creates a sentinel so later calls pass straight through
 
 No change to `bin/k3dm-hub-deploy`.
 
-### Change 2 — the fast gate keeps the failing tests, not the last 20 lines
+## Change 2 — the fast gate keeps the failing tests, not the last 20 lines
 
 `scripts/ci/fast_gate.sh:83-84` (`tail -n 20 "$work/output.$index"` after `FAIL`), for **bats** suites, using `awk`
 (bash 3.2, BSD tools, `set -euo pipefail` safe):
@@ -110,7 +110,7 @@ No change to `bin/k3dm-hub-deploy`.
 
 **pytest** keeps `tail -n 20`. The first line `FAIL <file> <n>s` is unchanged.
 
-### Files
+## Files
 
 | File | Change |
 |---|---|
@@ -119,20 +119,20 @@ No change to `bin/k3dm-hub-deploy`.
 | `scripts/tests/lib/fast_gate.bats` | fixtures for Change 2 |
 | `bin/k3dm-hub-deploy` | read only |
 
-### Contract readers
+## Contract readers
 
 - **`repo-sync/lock` directory** — writers `bin/k3dm-repo-sync`, `bin/k3dm-hub-deploy:123-142` (unchanged), and now the
   test mover (fixture `K3DM_REPO_SYNC_STATE_DIR` only); readers the same.
 - **Fast gate result lines** — writer `scripts/ci/fast_gate.sh` worker; readers `bin/k3dm-codex-dispatch:1578`
   (land log, exit code only) and the operator. The first line format is unchanged.
 
-### What NOT to do
+## What NOT to do
 
 - No change to `bin/k3dm-hub-deploy`, `bin/k3dm-repo-sync` or `bin/k3dm-codex-dispatch`.
 - No retry, skip or `--deselect` of the catch-up test; no longer deadline to hide the race.
 - Tests never touch the real `~/.local/share/k3d-manager`: the fixture `HOME` and `K3DM_REPO_SYNC_STATE_DIR` are used.
 
-### Acceptance
+## Acceptance
 
 ```yaml
 must:
@@ -165,7 +165,7 @@ interface:
   - "fast_gate.sh FAIL record body for bats suites; hub_deploy.bats test names unchanged"
 ```
 
-### Neon rev 1 findings (2026-12-02)
+## Neon rev 1 findings (2026-12-02)
 
 | Finding | Disposition |
 |---|---|
@@ -176,7 +176,7 @@ interface:
 | 5 should: TAP boundaries undefined | **Applied**: anchored `^not ok `, `#` lines only, banner stripped |
 | 6 nit: timeout line dropped | **Applied** |
 
-### Worker definition of done
+## Worker definition of done
 
 Changes 1-2 in the listed files; `bats scripts/tests/bin/hub_deploy.bats scripts/tests/lib/fast_gate.bats` green;
 `shellcheck -S warning scripts/ci/fast_gate.sh` clean. Last message: diff summary, exact commands and counts.
