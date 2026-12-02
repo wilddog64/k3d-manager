@@ -1,11 +1,10 @@
 # tw-stock-demo: TAIEX K-line moving averages look dotted; 0050's do not
 
-**Status:** OPEN — triaged into tw-stock-demo v0.0.9b
+**Status:** LIVE-VERIFIED — fixed by tw-stock-demo v0.0.9b (`3866f608`), on the hub since 2026-12-02 (deploy/hub `b1f95032`); operator screenshot shows solid TAIEX MA lines
 **Priority:** P3 (proposed; cosmetic, data is correct)
 **Introduced by:** tw-stock-demo v0.0.8 (`c3c07968`, TAIEX K-line panel 8)
 **Should have been caught by:** unknown
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-12-02 (cause confirmed; v0.0.10)
 **Triage:** v0.0.9b → `docs/plans/tw-stock-demo-v0.0.9b-ma-lines-no-points.md` (operator, 2026-12-02: "Go for 0.0.10", then "Can we do this at 0.0.9?")
 **Branch:** v0.0.9 (follow-up PR to main before the v0.0.9 promote)
 **Prior art:** docs/tw-stock-demo/bugs/2026-12-01-tw-stock-demo-kline-weekend-gaps.md (not scored) — read, different root cause
@@ -47,3 +46,5 @@ to see: a zoomed screenshot from the operator or the friend showing solid TAIEX 
 rows with Signal cells coloured as specified (偏多 red: 2454; 偏空 green: 2303, 2317, 2881; 整理 gray), values matching
 Claude's TREND_SQL run; the 均線趨勢 0050 tile shows 整理 on gray. The stock K-line panel's ma5/ma10/ma20/ma60 are drawn as
 solid lines without per-day points. The TAIEX panel (panel 8) is not in this screenshot.
+
+**Operator screenshot 2 (2026-12-02):** the TAIEX 加權指數 panel's ma5/ma10/ma20/ma60 are solid lines with no per-day points over the last 6 months. Closed.
