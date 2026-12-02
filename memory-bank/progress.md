@@ -1,4 +1,5 @@
 # Progress — v1.47.0 in progress (older entries: `memory-bank/archive/progress-2026-12-01.md` (full text before the 2026-12-01 trim), then `memory-bank/archive/progress-2026-11-28.md` (full text of this file before compression), then `-2026-11-22.md`, `-2026-11-21.md`, `-2026-11-20.md`; open work lives in `docs/bugs/` Waiting-on lines and the dispatch ledger)
+- 2026-12-01 PST — agy sign-in verified (operator signed in; Neon listed, orchestrator-argon answers); `gemini-4-argon-medium` not recognized — re-probe after quota reset ~12-03 04:25.
 - 2026-12-01 17:45 PST — Session handoff: tw-stock-demo v0.0.5–v0.0.7 live-verified, nothing in flight; agy logged out. Prior handoff appended to `memory-bank/archive/activeContext-2026-12-01.md`.
 - 2026-12-01 17:35 PST — tw-stock-demo v0.0.7 LIVE-VERIFIED (promote 89b2571c, tag hub-promote/20261202T012801Z; fieldConfig == spec; screenshot). Captured P3 valuation-pb-column-cut-off (spec OQ1).
 - 2026-12-01 — tw-stock-demo PR #8 merged (990497f2); pin bumped 89b2571c; awaiting CI then promote.
