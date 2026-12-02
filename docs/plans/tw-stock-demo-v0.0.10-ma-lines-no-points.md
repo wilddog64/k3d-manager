@@ -14,7 +14,7 @@ panel 8 is wider (w=24 vs 16).
 
 ## Gate before the spec
 
-Confirm the cause from the reporter's screenshot (requested 2026-12-02). If it shows something else, re-investigate.
+**Met 2026-12-02 08:55:** the reporter's screenshot shows a marker on every trading day on all four MA lines (bug doc, "Cause confirmed").
 
 ## Scope (to be specified)
 

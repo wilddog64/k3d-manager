@@ -5,7 +5,7 @@
 **Introduced by:** tw-stock-demo v0.0.8 (`c3c07968`, TAIEX K-line panel 8)
 **Should have been caught by:** unknown
 **Introducing change reviewed:** unknown
-**Waiting on:** investigation — since 2026-12-02 (screenshot from the reporter)
+**Waiting on:** dispatch — since 2026-12-02 (cause confirmed; v0.0.10)
 **Triage:** v0.0.10 → `docs/plans/tw-stock-demo-v0.0.10-ma-lines-no-points.md` (operator, 2026-12-02: "Go for 0.0.10")
 **Branch:** v0.0.10 (not yet cut)
 **Prior art:** docs/tw-stock-demo/bugs/2026-12-01-tw-stock-demo-kline-weekend-gaps.md (not scored) — read, different root cause
@@ -29,3 +29,9 @@ threshold at the 6-month default range, so each MA line shows a point per tradin
 
 1. Set `custom.showPoints: "never"` on the ma5/ma10/ma20/ma60 overrides in panels 1 and 8 (confirm the cause from the
    reporter's screenshot first).
+
+## Cause confirmed (2026-12-02 08:55)
+
+Reporter's screenshot (operator relayed): every MA line (ma5 yellow, ma10 blue, ma20 purple, ma60 orange) carries a
+marker on each trading day, between the candles — Grafana's `showPoints: auto` behaviour, as hypothesised. Reporter:
+"均線上有一點一點, 可能要改預設值" (the MA lines have dots; the default probably needs changing). Fix option 1 stands.
