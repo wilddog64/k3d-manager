@@ -1,7 +1,7 @@
 # tw-stock-demo v0.0.7 — Valuation table: readable headers and dividend yield in %
 
-**Status:** LANDED — tw-stock-demo@7746042c (auto: land 2026-12-01; verify pending); rev 2, Fable APPROVE WITH NITS applied (see Review dispositions); intents approved; dispatching (Claude, 2026-12-01)
-**Waiting on:** fix running — since 2026-12-01
+**Status:** LANDED — tw-stock-demo@7746042 (land 2026-12-01; offline verified by Claude: make test-all green in the pyflakes venv, red on 1e06eaa, 10/10 mutants killed, SQL and other panels byte-identical; ladder mark offline_tested); PR #8 open; live check V7-E2 after merge and promote
+**Waiting on:** live check
 **Intent approved:** operator, 2026-12-01
 **Approval:** operator 2026-12-01 — live dashboard review of v0.0.6 ("dividend_yild does not have $NT … can you remove _?");
 choice "Readable + % (Recommended)": headers `Code | Date | P/E | Dividend yield | P/B`, dividend yield shown as `3.15%`
