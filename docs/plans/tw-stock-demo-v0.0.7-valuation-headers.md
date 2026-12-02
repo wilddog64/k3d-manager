@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.7 — Valuation table: readable headers and dividend yield in %
 
-**Status:** DRAFT — rev 1 (Claude, 2026-12-01); review and intents pending
+**Status:** DRAFT — rev 2, Fable APPROVE WITH NITS applied (see Review dispositions); intents pending (Claude, 2026-12-01)
 **Intent approved:** pending
 **Approval:** operator 2026-12-01 — live dashboard review of v0.0.6 ("dividend_yild does not have $NT … can you remove _?");
 choice "Readable + % (Recommended)": headers `Code | Date | P/E | Dividend yield | P/B`, dividend yield shown as `3.15%`
@@ -26,13 +26,18 @@ so it gets a `%` suffix, not `NT$`. P/E and P/B are ratios and stay unitless.
   `packages/grafana-data/src/valueFormats/arithmeticFormatters.ts:5-10` — `toPercent(size, decimals)` returns
   `{ text: toFixed(size, decimals), suffix: '%' }` (value printed as is). By contrast `percentunit` (`:12-17`) multiplies by
   100 first, which would turn `3.15` into `315.00%`. So unit `percent` with `decimals: 2` renders `3.15%`, `0.96%`.
-- **Proof B (header rename).** Same tag, `packages/grafana-data/src/field/fieldState.ts:127-130` — the display name uses
-  `field.config.displayName` when it is set, so a field override `matcher {id: byName, options: <column>}` with property
-  `displayName` renames the table header without changing the query or the data frame.
+- **Proof B (header rename).** Same tag: the table header is `getDisplayName` = `field.state?.displayName ?? field.name`
+  (`public/app/plugins/panel/table/table-new/TableNG/utils.ts:887`, per Fable); `TablePanel.tsx:35` calls
+  `cacheFieldDisplayNames`, which fills `field.state.displayName` from `field.config.displayName`
+  (`packages/grafana-data/src/field/fieldState.ts:127-132`); `applyFieldOverrides` clears the cache after applying
+  overrides (`fieldOverrides.ts:170`). So a field override `matcher {id: byName, options: <column>}` with property
+  `displayName` renames the table header without changing the query or the data frame. `decimals` is honoured
+  (`displayProcessor.ts:161`), and Postgres `numeric` arrives as a number field (`sqleng/sql_engine.go:656`).
 
 ### After this change
 
-Valuation reads `Code | Date | P/E | Dividend yield | P/B`, e.g. `2317 鴻海 | 2026-11-30 | 13.8 | 3.15% | 1.62`. The SQL,
+Valuation reads `Code | Date | P/E | Dividend yield | P/B`, e.g. `2317 鴻海 | 2026-11-30 | 13.8 | 3.15% | 1.62`. With 2 fixed decimals a whole-ish value is padded (`3.5` →
+`3.50%`), and a null yield stays blank. The SQL,
 row order, names, dates and every other panel are unchanged.
 
 ### Residual risk / open questions
@@ -44,7 +49,8 @@ row order, names, dates and every other panel are unchanged.
 ## Change 1 — Valuation overrides (`dashboards/tw-stock-demo.json`, panel id 3)
 
 Add a `"fieldConfig"` key to panel 3, placed after its `"targets"` array and before `"gridPos"`, in the file's existing
-2-space JSON style (same shape as panel 4's `fieldConfig`). Its value is exactly:
+2-space JSON style. Panel 2 (`dashboards/tw-stock-demo.json:230-238`) is the model for the position: its `fieldConfig`
+sits between `targets` and `gridPos` (panel 4's comes after `gridPos`; do not copy that position). Its value is exactly:
 
 ```json
 {
@@ -68,6 +74,8 @@ Add a `"fieldConfig"` key to panel 3, placed after its `"targets"` array and bef
   `assert panels[3]["fieldConfig"] == VALUATION_FIELD_CONFIG`, where `VALUATION_FIELD_CONFIG` is a new module constant
   defined with the other constants at the top of the file (`:4-10`), written as the Change 1 dict literal (not built in a
   loop).
+- Add `assert "transformations" not in panels[3] and "options" not in panels[3]` next to it (headers come from the
+  overrides only, not an organize/rename transformation).
 - Keep `assert panels[3]["targets"][0]["rawSql"] == PANEL_3_SQL` (`:251`) and every other assertion unchanged.
 - `tests/test_sql.py` is not changed (it runs panel 3's `rawSql`, which does not change).
 
@@ -75,7 +83,7 @@ Add a `"fieldConfig"` key to panel 3, placed after its `"targets"` array and bef
 
 - **`docs/data-model.md:58`** (Valuation row): append "; headers Code, Date, P/E, Dividend yield (shown in %), P/B".
 - **`CHANGELOG.md`:** change `## v0.0.6 (unreleased)` to `## v0.0.6 (2026-12-01)` and add a new top section
-  `## v0.0.7 (unreleased)` with: "Valuation headers read Code, Date, P/E, Dividend yield, P/B; dividend yield shown in %."
+  `## v0.0.7 (unreleased)` above `## v0.0.6`, with one `- ` bullet in the existing style: "Valuation headers read Code, Date, P/E, Dividend yield, P/B; dividend yield shown in %."
 
 ## What NOT to Do
 
@@ -101,9 +109,9 @@ Add a `"fieldConfig"` key to panel 3, placed after its `"targets"` array and bef
 Grep of tw-stock-demo at `1e06eaa` for `Valuation`, `panels[3]`, `dividend_yield`, `"id": 3`, and of k3d-manager
 `scripts/`, `bin/` for Valuation/panel references, 2026-12-01:
 
-- **Panel 3 `fieldConfig` (writer `dashboards/tw-stock-demo.json:247-266`):** reader Grafana (sidecar-provisioned
+- **Panel 3 `fieldConfig` (writer `dashboards/tw-stock-demo.json:246-267`):** reader Grafana (sidecar-provisioned
   ConfigMap `tw-stock-demo-dashboard-v2` from `kustomization.yaml`); tests `tests/test_assets.py:251,258,263` (`:258`
-  edited, the others unchanged and still true), `tests/test_assets.py:109` byte-compares the ConfigMap with the file
+  edited, the others unchanged and still true), `tests/test_assets.py:110` byte-compares the ConfigMap with the file
   (still true: the ConfigMap is generated from it). `tests/test_sql.py:143` reads panel 3's `rawSql` only (unchanged).
 - **Column names `code, trade_date, pe, dividend_yield, pb`:** writers the panel 3 SQL aliases (unchanged); the override
   matchers read them by name. `docs/data-model.md:10,25` and `tests/test_export.py:17,34,36`, `tests/test_sql.py:34,108,182`
@@ -160,5 +168,20 @@ interface:
 ## Worker definition of done
 
 `make test` green (report pass/skip counts and each skip reason), `make lint` result (say whether pyflakes is installed in
-your sandbox), `make test-sql` if docker is available (say if it is not). No network in tests. Do not commit; list the
+your sandbox; a lint failure only because pyflakes is missing is not a stop condition, and do not try to install it), `make test-sql` if docker is available (say if it is not). No network in tests. Do not commit; list the
 changed files in your last message.
+
+## Review dispositions (Fable blind review, rev 1 → rev 2, 2026-12-01)
+
+Verdict APPROVE WITH NITS. Fable applied Changes 1-2 at `1e06eaa`: 31 passed / 3 skipped, `make test-sql` 3 passed, the
+`:110` byte-compare still passes, new assertion red on `1e06eaa` (`KeyError: 'fieldConfig'`), all E1 mutants red (plus
+`defaults.unit` added); JSON key order does not matter, list order does (strict, harmless).
+1. Proof B cited only the generic function: **added** the table's `TablePanel.tsx:35` / `TableNG/utils.ts:887` path.
+2. "Same shape as panel 4" conflicted with the placement: **panel 2 is the model**; panel 4's position called out.
+3. Line numbers: **corrected** to `:110` and `:246-267`.
+4. Exact equality pins `fieldConfig` only: **added** `transformations` / `options` absent assertion.
+5. `decimals: 2.0` passes and renders the same: **not a mutant** (noted).
+6. Padding: **added** `3.5` → `3.50%` and blank-null note to After this change.
+7. Lint without pyflakes: **not a stop condition**, do not install (Worker DoD).
+8. CHANGELOG placement: **one `- ` bullet above `## v0.0.6`**.
+
