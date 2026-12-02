@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.7 — Valuation table: readable headers and dividend yield in %
 
-**Status:** IN PROGRESS — rev 2, Fable APPROVE WITH NITS applied (see Review dispositions); intents approved; dispatching (Claude, 2026-12-01)
+**Status:** LANDED — tw-stock-demo@7746042c (auto: land 2026-12-01; verify pending); rev 2, Fable APPROVE WITH NITS applied (see Review dispositions); intents approved; dispatching (Claude, 2026-12-01)
 **Waiting on:** fix running — since 2026-12-01
 **Intent approved:** operator, 2026-12-01
 **Approval:** operator 2026-12-01 — live dashboard review of v0.0.6 ("dividend_yild does not have $NT … can you remove _?");
