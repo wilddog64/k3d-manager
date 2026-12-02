@@ -1,7 +1,8 @@
 # hub_deploy.bats "checkout catches up by the short deadline" races its own background checkout for git's index.lock
 
 **Status:** OPEN — fix spec rev 2 (Neon review applied); intents approved 2026-12-02; dispatching
-**Intent approved:** operator, 2026-12-02 — "approved" (rev 2 intent lines 1-3 and evidence intents E1, E2 as shown)
+**Intent approved:** operator, 2026-12-02
+**Intent approval words:** "approved" (rev 2 intent lines 1-3 and evidence intents E1, E2 as shown)
 **Priority:** P3 — test-only; production is serialized by the repo-sync lock
 **Triage:** pulled into v1.48.0 (operator 2026-12-02: "let's take 2" — fix this test before landing v1.48.0 plan 1, whose fast gate failed twice in `hub_deploy.bats`); previously patch → v1.47.1 (retargeted from v1.46.1, never cut — operator, grooming 2026-11-29) (operator, 2026-11-25: "go with patch release v1.46.1"); Argon blind classification, Claude verified
 **Branch:** `k3d-manager-v1.48.0`
