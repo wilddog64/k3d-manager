@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.6 B — test gates that cannot pass silently: lint needs pyflakes, promtool can be required, MA20/MA60 are tested
 
-**Status:** IN PROGRESS — rev 2, Fable NEEDS FIXES applied (see Review dispositions); intents approved; dispatched from v0.0.6 at bc2ba712 after A landed (Claude, 2026-12-01)
+**Status:** LANDED — tw-stock-demo@760f1813 (auto: land 2026-12-01; verify pending); rev 2, Fable NEEDS FIXES applied (see Review dispositions); intents approved; dispatched from v0.0.6 at bc2ba712 after A landed (Claude, 2026-12-01)
 **Waiting on:** fix running — since 2026-12-01
 **Fixes:** P3 [`docs/tw-stock-demo/bugs/2026-12-01-tw-stock-demo-lint-passes-without-pyflakes.md`](../tw-stock-demo/bugs/2026-12-01-tw-stock-demo-lint-passes-without-pyflakes.md),
 P3 [`docs/tw-stock-demo/bugs/2026-11-30-tw-stock-demo-query-tests-skip-silently-without-tools.md`](../tw-stock-demo/bugs/2026-11-30-tw-stock-demo-query-tests-skip-silently-without-tools.md),
