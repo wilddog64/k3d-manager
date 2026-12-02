@@ -139,3 +139,4 @@
 - 2026-12-01 — tw-stock-demo v0.0.6 A LANDED bc2ba712 on v0.0.6 (pushed), offline verified (red on de51e5c, 17/17 mutants, test/lint/test-sql), mark offline_tested; plan Waiting on: live check (V6A-E4 after PR merge + promote).
 - 2026-12-01 — dispatched tw-stock-demo v0.0.6 B tsd-v006b-test-gates (Luna) from v0.0.6 bc2ba712; plan IN PROGRESS.
 - 2026-12-01 — tw-stock-demo v0.0.6 B LANDED 760f1813 on v0.0.6 (pushed), VERIFIED offline (lint/promtool red on pre-B, 7/7 MA mutants, make test-all green in pyflakes venv); mark offline_tested. Both v0.0.6 plans landed; next PR v0.0.6 → main.
+- 2026-12-01 — opened tw-stock-demo PR #7 (v0.0.6 → main); Fable blind review started.
