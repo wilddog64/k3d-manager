@@ -1,7 +1,7 @@
 # tw-stock-demo v0.0.9 — MA20 trend signal (均線趨勢): table for all stocks and TAIEX, tile for the selected stock
 
-**Status:** DRAFT — rev 2 (Fable NEEDS FIXES applied), awaiting operator intent approval
-**Intent approved:** pending
+**Status:** READY — rev 2; intents V9-E1, V9-E2 approved by the operator 2026-12-01; dispatch gated on a Fable re-review of rev 2 and on the v0.0.8 merge
+**Intent approved:** operator, 2026-12-01
 **Approval:** operator 2026-12-01 — shared a Taiwan explainer of the moving-average rule ("均線就像是一條小路": price above a
 rising MA → 股票可能會漲; price below a falling MA → 股票可能會跌) and asked "do you think we can achieve these two"; answered
 "yes, please" to Claude's proposal: MA20 (月線) as the road, a trend table for all stocks plus TAIEX and a tile for the
