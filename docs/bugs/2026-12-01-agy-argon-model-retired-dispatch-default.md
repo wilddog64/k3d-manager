@@ -63,7 +63,7 @@ Flash is gone too. The full list is: `gemini-4-neon-{high,xhigh,medium,low}`, `g
 
 Option 1 (keep a default, move it to Neon). Neon ids are proven by the capture above.
 
-### Changes
+## Changes
 
 1. `bin/k3dm-codex-dispatch:1034`: default `model=gemini-4-neon-medium` (was `gemini-4-argon-medium`). Nothing else in
    the model check changes.
@@ -149,7 +149,7 @@ Option 1 (keep a default, move it to Neon). Neon ids are proven by the capture a
      `docs/roadmap.md:704` is a past plan summary: unchanged.
    - Skill text `~/.claude/skills/bugfix/SKILL.md` is outside the repo: Claude updates it, not the worker.
 
-### Files
+## Files
 
 | File | Change |
 |---|---|
@@ -163,7 +163,7 @@ Option 1 (keep a default, move it to Neon). Neon ids are proven by the capture a
 | `scripts/tests/fixtures/agy-models-1.5.20.txt` | unchanged (read by the new Argon-exclusion case) |
 | `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `docs/process/rules.md`, `docs/process/verification-and-review.md`, `docs/howto/codex-dispatch.md` | wording |
 
-### Contract readers
+## Contract readers
 
 The default agy model id (writer `bin/k3dm-codex-dispatch:1034`) and the model identity allowlist (writers
 `bin/k3dm-dispatch-metrics:45-51`, `bin/k3dm-dispatch-stall-diagnose:27-33`). Readers, by
@@ -186,7 +186,7 @@ The default agy model id (writer `bin/k3dm-codex-dispatch:1034`) and the model i
 - `scripts/etc/agent/codex-model-prices.json:13` prices `gemini-4-argon` by family; no Neon/Carbon price is proven, so
   it is NOT changed (cost for Neon runs stays unpriced). Not a reader of the default.
 
-### What NOT to do
+## What NOT to do
 
 - Do not remove Argon or Flash ids from the allowlists or the prices file; do not invent Neon/Carbon prices.
 - Do not change `scripts/tests/fixtures/remote-promote-*` copies (frozen doc snapshots for the promote tests).
