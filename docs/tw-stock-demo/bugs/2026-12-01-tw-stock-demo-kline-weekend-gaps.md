@@ -35,3 +35,9 @@ Prove first, on the deployed Grafana version, whether a panel can draw a trading
 2026-12-02 08:04, same reporter: "六日問題還沒解決?" (is the Saturday/Sunday problem still unsolved?). Operator relayed it;
 Claude proposed the category-axis plugin route (prove on the deployed Grafana first) for v0.0.10, pending the operator's
 decision.
+
+## Reporter again (2026-12-02 15:39, relayed by the operator)
+
+"X軸應該取資料裡的日期才對, 不只是六日, 國定假日也沒資料" — the axis should use the dates present in the data: not
+only weekends, national holidays have no data either. So the fix must be a trading-day (category) axis built from the
+data's dates, not a weekend skip. Covered by `docs/plans/tw-stock-demo-v0.0.10-kline-trading-day-axis.md`.
