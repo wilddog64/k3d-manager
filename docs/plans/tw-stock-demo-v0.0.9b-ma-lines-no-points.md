@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.9b — K-line moving averages drawn as lines, without a dot on every day
 
-**Status:** READY rev 2 — intent approved by the operator 2026-12-02; Neon blind spec review NEEDS FIXES (all applied)
+**Status:** LANDED — tw-stock-demo@ba9dca2e (auto: land 2026-12-02; verify pending); intent approved by the operator 2026-12-02; Neon blind spec review NEEDS FIXES (all applied)
 **Intent approved:** operator, 2026-12-02
 **Intent approval words:** "Approved" (intent lines 1-3, E1, E2 and fill-ins as shown)
 **Approval:** operator, 2026-12-02 — "Go for 0.0.10", then "Can we do this at 0.0.9?" (moved from the v0.0.10 stub; ships with the v0.0.9 promote)
