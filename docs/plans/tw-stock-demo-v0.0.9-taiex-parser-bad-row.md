@@ -1,6 +1,8 @@
 # tw-stock-demo v0.0.9 — TAIEX parsers keep a month's good rows when one row is unreadable
 
-**Status:** DRAFT rev 2 — Fable (APPROVE WITH NITS) and Neon (NEEDS FIXES) blind reviews applied; E1 intent reworded, awaiting operator intent approval; not dispatched
+**Status:** READY rev 2 — Fable (APPROVE WITH NITS) and Neon (NEEDS FIXES) blind reviews applied; intents E1 (reworded) and E2 approved by the operator 2026-12-02
+**Intent approved:** operator, 2026-12-02
+**Intent approval words:** "Approved" (rev 2 E1 and E2 as shown, after the intent lines were agreed)
 **Source:** [`docs/tw-stock-demo/bugs/2026-12-01-tw-stock-demo-taiex-parser-drops-month-on-bad-row.md`](../tw-stock-demo/bugs/2026-12-01-tw-stock-demo-taiex-parser-drops-month-on-bad-row.md) (Neon PR #9 review finding 4)
 **Approval:** operator, 2026-12-01 — "so we do (b) and fix P3 at v0.0.9?"; 2026-12-02 — "write spec for second. Be sure to have fable and neon review"
 **Project / version:** OOB `tw-stock-demo`, `v0.0.9` (second change of the release, beside `tw-stock-demo-v0.0.9-ma20-trend.md`)
@@ -225,6 +227,6 @@ NEEDS FIXES). Claude re-ran the key pre-fix claims against `c3c07968` before app
 | Fable 7: list vs tuple | **Applied**: `list` only |
 | Fable 8: case 8 order unspecified | **Applied**: case 13 |
 | Fable 9: E2 log unnamed | **Applied**: backfill hook export log and first daily pod log, `TAIEX ` / `FMTQIK ` prefix |
-| Fable 10: no Intent approved line | **Open**: added after the operator approves rev 2 intents |
+| Fable 10: no Intent approved line | **Applied**: operator approved rev 2 intents 2026-12-02 |
 | Neon 3: `data=[]` uncovered | **Applied**: case 4 |
 | Neon 4: tuple wording; E1 "additions only" | **Applied** (list only; "existing assertions untouched") |
