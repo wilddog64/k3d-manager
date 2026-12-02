@@ -48,3 +48,7 @@ application … Please allow up to 5 seconds…" interstitial (screenshot
 `~/.local/share/k3d-manager/acg-extend-failure-1796183918473-missing_extend_button.png`); the extend reloaded and gave up:
 `Visible buttons at failure: []`, `ERROR: Extend button not found or not visible after multiple attempts (including recovery)`.
 So the fallback browser is not a working path even when the profile is free: it does not wait out the bot check.
+
+Control, 2026-12-01 20:11 PST: after `acg_get_credentials` relaunched the automation Chrome on 9222, the same
+`make e2e-sandbox-provision` passed (run `1796184582-5544`, result pass, 4 passed / 0 failed, commit `7b65a382`) with
+`INFO: Connected via CDP to existing browser session.` — the extend works whenever the CDP connect succeeds.
