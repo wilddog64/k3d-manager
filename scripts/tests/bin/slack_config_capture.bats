@@ -1,6 +1,6 @@
 #!/usr/bin/env bats
-# Fixture shape follows Slack's apps.manifest.export response (ok + manifest.settings); synthetic values.
-# Replace with a redacted real capture after the first live `events` run (plan v1.47.0 slack-agent-dispatch P3).
+# Fixture fields match a real read-only capture (m5-air, 2026-12-02, `events` mode): event_subscriptions with
+# bot_events only, interactivity, no socket_mode_enabled key. Hostnames and the query/fragment are stand-ins.
 
 setup() {
   STUB="$BATS_TEST_TMPDIR/bin"; mkdir -p "$STUB"
@@ -31,11 +31,13 @@ STUBEOF
   run bin/k3dm-slack-config-capture events
   [ "$status" -eq 0 ]
   line="$(printf '%s\n' "$output" | sed -n 's/^event settings: //p')"
-  [ "$(jq -r '.event_request_url' <<<"$line")" = "https://relay.example.test/slack/events" ]
+  [ "$(jq -r '.event_request_url' <<<"$line")" = "https://webhook.example.test/slack/events" ]
   [ "$(jq -r '.interactivity_url' <<<"$line")" = "https://relay.example.test/slack/interactivity" ]
-  [ "$(jq -c '.bot_events' <<<"$line")" = '["app_mention","message.channels"]' ]
+  [ "$(jq -c '.bot_events' <<<"$line")" = '["message.channels","message.groups"]' ]
   [ "$(jq -c 'keys' <<<"$line")" = '["bot_events","error","event_request_url","interactivity_enabled","interactivity_url","ok","socket_mode","user_events"]' ]
   [[ "$output" != *STUBQUERY* && "$output" != *stub-app* && "$output" != *chat:write* ]]
+  [ "$(jq -r '.socket_mode' <<<"$line")" = null ]
+  [ "$(jq -c '.user_events' <<<"$line")" = "[]" ]
 }
 
 @test "events never shows a token, never writes the Keychain, never rotates" {
