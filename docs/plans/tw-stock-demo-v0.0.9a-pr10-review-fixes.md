@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.9a — PR #10 review fixes: keep index and stock data apart in the trend table, close three test gaps
 
-**Status:** READY rev 2 — intent E1 approved by the operator 2026-12-02; Neon blind spec review APPROVE WITH NITS (applied)
+**Status:** LANDED — tw-stock-demo@3c564efc (auto: land 2026-12-02; verify pending); intent E1 approved by the operator 2026-12-02; Neon blind spec review APPROVE WITH NITS (applied)
 **Intent approved:** operator, 2026-12-02
 **Intent approval words:** "Approved" (E1 as shown, before the Neon review; re-asked if the review changes it)
 **Parent:** [`tw-stock-demo-v0.0.9-ma20-trend.md`](tw-stock-demo-v0.0.9-ma20-trend.md) (landed `fe7eadc`) and [`tw-stock-demo-v0.0.9-taiex-parser-bad-row.md`](tw-stock-demo-v0.0.9-taiex-parser-bad-row.md) (landed `6195957`). Everything you need is in this file.
