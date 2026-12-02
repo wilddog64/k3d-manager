@@ -1,4 +1,5 @@
 # Progress — v1.47.0 in progress (older entries: `memory-bank/archive/progress-2026-12-01.md` (full text before the 2026-12-01 trim), then `memory-bank/archive/progress-2026-11-28.md` (full text of this file before compression), then `-2026-11-22.md`, `-2026-11-21.md`, `-2026-11-20.md`; open work lives in `docs/bugs/` Waiting-on lines and the dispatch ledger)
+- 2026-12-01 — tw-stock-demo PR #7 Fable review APPROVE WITH NITS; finding 1 ("next run catches up" is false: daily fetches only the newest day) and 2 fixed in cfd9a83; poller restart expected on promote (app ConfigMap hash changes). Ready for operator merge.
 - 2026-12-01 — opened tw-stock-demo PR #7 (v0.0.6 → main); Fable blind review started.
 - 2026-12-01 — tw-stock-demo v0.0.6 B LANDED 760f1813 on v0.0.6 (pushed), VERIFIED offline (lint/promtool red on pre-B, 7/7 MA mutants, make test-all green in pyflakes venv); mark offline_tested. Both v0.0.6 plans landed; next PR v0.0.6 → main.
 - 2026-12-01 — dispatched tw-stock-demo v0.0.6 B tsd-v006b-test-gates (Luna) from v0.0.6 bc2ba712; plan IN PROGRESS.
