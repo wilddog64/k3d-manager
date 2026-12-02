@@ -673,6 +673,8 @@ closed 6 P3s passed over at two groomings. The 27 backlog bugs keep their backlo
 
 ### Candidate milestone — v1.47.0
 
+**Cut 2026-12-02** (operator: "move plan 2 and 5 to Sunday gromming. cut the v1.47.0 release") with plans 1 (cloud-bridge Tier 2), 3 (agy dispatch agent) and 4 (five-hour window usage) plus the carried bugs that landed. Plan 2 (Slack agent dispatch, first slice; P3 and P5 proven) and plan 5 (coordinator rotation trial) are carried to the 2026-12-06 groom.
+
 **Bugs carried here (2026-11-25 evening triage, not counted toward the 5-plan cap):** 14 docs with
 `**Triage:** carry → v1.47.0`, including `docs/bugs/2026-11-23-promote-mover-trusts-any-pushed-ref.md` (Argon P2:
 all-skipped check runs count as green, a gate bypass; first in line at the v1.47.0 groom).

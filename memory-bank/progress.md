@@ -64,3 +64,5 @@
 - New entries go at the top of this file, under the title line.
 - [x] tw-stock-demo v0.0.8a review fixes landed `e1770a1` (2026-12-02), offline_tested. Next: operator merges PR #9 → pin bump → hub-deploy → V8-E2 live.
 - [ ] agy-argon-retirement: verified, awaiting operator `--allow-instruction-files` to land on v1.47.0; then E2 live + bugfix skill Argon→Neon.
+- [x] agy-argon-retirement landed `26644b7a` (2026-12-02); [ ] E2 live (agy dispatch without --model → ledger gemini-4-neon-medium).
+- [ ] v1.47.0 release PR: CI, Copilot, Claude hub smoke, scope check, then operator merge; plans 2 and 5 → 2026-12-06 groom.
