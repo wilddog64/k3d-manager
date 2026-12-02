@@ -288,3 +288,8 @@ sync Succeeded after the `stock-demo-backfill` hook (succeeded 1).
   `stat` "均線趨勢 ${code:text}" at {x 8, y 30, w 16, h 3}.
 - Still open: the operator's look at the table and tile colours in Grafana; 5 codes show no name (2303, 2308, 2412, 2881,
   3711): that is the v0.0.8 names check (V8-E2), waiting on the 2026-12-03 07:30Z run.
+
+**Operator screenshot (2026-12-02, Grafana on the hub, code 0050, last 6 months):** the 均線趨勢 (MA20) table shows 11
+rows with Signal cells coloured as specified (偏多 red: 2454; 偏空 green: 2303, 2317, 2881; 整理 gray), values matching
+Claude's TREND_SQL run; the 均線趨勢 0050 tile shows 整理 on gray. The stock K-line panel's ma5/ma10/ma20/ma60 are drawn as
+solid lines without per-day points. The TAIEX panel (panel 8) is not in this screenshot.

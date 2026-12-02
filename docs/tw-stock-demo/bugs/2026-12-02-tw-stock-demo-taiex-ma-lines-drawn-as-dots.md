@@ -42,3 +42,8 @@ After the operator's `make hub-deploy REF=b1f95032` (deploy/hub `015413c..b1f950
 are `3866f608` (tw-stock-demo v0.0.9b) and `b1f95032`. The deployed ConfigMap `stock-demo/tw-stock-demo-dashboard-v2`
 contains 8 `custom.showPoints` → `never` overrides (ma5/ma10/ma20/ma60 in panels 1 and 8), as v0.0.9b specifies. Still
 to see: a zoomed screenshot from the operator or the friend showing solid TAIEX MA lines.
+
+**Operator screenshot (2026-12-02, Grafana on the hub, code 0050, last 6 months):** the 均線趨勢 (MA20) table shows 11
+rows with Signal cells coloured as specified (偏多 red: 2454; 偏空 green: 2303, 2317, 2881; 整理 gray), values matching
+Claude's TREND_SQL run; the 均線趨勢 0050 tile shows 整理 on gray. The stock K-line panel's ma5/ma10/ma20/ma60 are drawn as
+solid lines without per-day points. The TAIEX panel (panel 8) is not in this screenshot.
