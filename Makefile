@@ -2300,7 +2300,7 @@ test-all:
 	_rc=$${PIPESTATUS[0]}; \
 	_dur=$$(( $$(date -u +%s) - _start )); \
 	if [ -z "$${K3DM_MAKEFILE_TEST_ALL_NESTED:-}" ]; then \
-	  ./bin/k3dm-test-metrics "$${_log}" --target test-all --exit-code "$${_rc}" --run-duration "$${_dur}" \
+	  ./bin/k3dm-test-metrics "$${_log}" --target test-all --exit-code "$${_rc}" --run-duration "$${_dur}" --record \
 	    --expected-stages test,test-bin,test-python || true; \
 	fi; \
 	echo "[test-all] metrics log: $${_log}"; \

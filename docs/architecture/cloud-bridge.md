@@ -41,7 +41,8 @@ Slack context fields (`channel_id`, `thread_ts`, or `response_url`). The
 reader token is resolved from Keychain item `k3dm-webhook-token-reader`; the scoped cloud-runner
 token is resolved from `k3dm-webhook-token-cloud-runner` and is used only for `make-e2e-remote`,
 `make-e2e`, `make-e2e-sandbox`, `sandbox-up` and `sandbox-down`; the latter two are fixed to provider `aws`. The bridge
-does not accept a token from the branch. Terminal `job-status` responses
+does not accept a token from the branch. Every response body has credentials and home paths
+scrubbed before commit. Terminal `job-status` responses
 may add `artifacts/` paths for the structured summary and scrubbed `junit.xml`; raw `output.log`
 is not implemented.
 

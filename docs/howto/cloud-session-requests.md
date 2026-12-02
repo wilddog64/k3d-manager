@@ -70,6 +70,7 @@ is rejected by the bridge without being executed.
 | `sandbox-up` | none | bring up the disposable ACG sandbox only |
 | `sandbox-down` | none | tear down the disposable ACG sandbox while keeping the hub |
 | `job-status` | `job_id` | status and the last 2000 bytes of output for one webhook job |
+| `test-run-diagnostics` | none | latest local `test-all` result, counts, missing stages and bounded failures |
 | `make-fix-list` | none | the list of fix targets |
 | `make-fix-status` | `NS` | node + pod status for a namespace |
 | `make-status-public` | none | probe results for the public Cloudflare hostnames |
@@ -380,9 +381,18 @@ including the browser login probes, so it is the slowest action by a wide margin
 can legitimately take minutes; `job-status` and the two `-status` actions return promptly. If you
 are polling `health` with a short `--timeout`, raise it rather than assuming the bridge is stuck.
 
+### What the last test run said
+
+Use `test-run-diagnostics` to read the latest locally recorded `test-all` run. The response reports
+`record_status` (`ok`, `no_record` or `corrupt_record`), and for an available record its classification,
+run completeness, case and suite counts, expected/completed/missing stages, up to 20 failures, and
+`age_seconds`. BATS failures include cleaned reasons; pytest and unittest failures are reported per suite.
+A run killed before metrics recording leaves the prior record in place, and runs from before this feature
+return `no_record`.
+
 It needs no credential and no environment variables beyond the git access the session already
 has. That is the practical payoff of the pull design. The accepted actions and their arguments
-are the thirty listed in the table above; the helper derives its choices and validation from the
+are the thirty-one listed in the table above; the helper derives its choices and validation from the
 same shared table as the bridge.
 
 A cloud session still needs permission to *run* it. `.claude/settings.json` is committed and

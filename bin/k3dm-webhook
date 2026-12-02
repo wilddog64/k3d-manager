@@ -47,6 +47,7 @@ from webhook.render import (  # noqa: E402
     _start_bot_thread,
     _redact_thread_question,
 )
+from test_runs import load_latest as _load_test_run, response_payload as _test_run_response  # noqa: E402
 from webhook.proc import _spawn_capture_text  # noqa: E402
 from webhook.log import get_logger  # noqa: E402
 from webhook.job_output import read_job_output  # noqa: E402
@@ -2448,8 +2449,15 @@ _POST_ROUTES = {
 }
 _GET_ROUTES = {
     "/api/v1/health": {"handler": "health", "min_role": "reader", "action_name": "health"},
+    "/api/v1/test-runs/latest": {"handler": "test_runs", "min_role": "reader", "action_name": "test-runs"},
     "/api/v1/status/": {"handler": "status", "min_role": "reader", "action_name": "status"},
 }
+
+
+def _test_runs_directory():
+    return Path(os.environ.get(
+        "K3DM_TEST_RUNS_DIR", Path.home() / ".local/share/k3d-manager/test-runs"
+    ))
 
 
 class _Handler(http.server.BaseHTTPRequestHandler):
@@ -3057,6 +3065,19 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             result = [{"name": n, "ok": ok, "detail": d} for n, ok, d in services]
             self._json(200, {"services": result,
                              "all_ok": all(r["ok"] is not False for r in result)})
+            return
+        if self.path == "/api/v1/test-runs/latest":
+            loaded = _load_test_run()
+            payload = _test_run_response(loaded)
+            if loaded is None:
+                record_path = _test_runs_directory() / "latest.json"
+                try:
+                    record_path.lstat()
+                except FileNotFoundError:
+                    payload["record_status"] = "no_record"
+                else:
+                    payload["record_status"] = "corrupt_record"
+            self._json(200, payload)
             return
         if self.path.startswith("/api/v1/health?"):
             parsed = urllib.parse.urlsplit(self.path)

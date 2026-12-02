@@ -450,3 +450,30 @@ def test_partial_log_cut_off_publishes_completed_stage_durations():
     payload = METRICS.build_payload(parsed, "test-all", 124)
     assert 'k3dm_test_stage_duration_seconds{stage="test"} 517' in payload
     assert 'k3dm_test_stage_duration_seconds{stage="test-bin"}' not in payload
+
+
+def test_record_is_written_without_pushgateway_and_without_record_does_not_write(tmp_path, monkeypatch):
+    import json
+    log = tmp_path / "run.log"
+    log.write_text("# file: sample.bats\nnot ok 1 failure\n# token=secret /Users/alice/private\n"
+                   "[test-all] stage-complete test seconds=1\n")
+    store = tmp_path / "test-runs"
+    assert store.is_relative_to(tmp_path)
+    monkeypatch.setenv("HOME", "/Users/alice")
+    import sys
+    sys.path.insert(0, str(ROOT / "scripts/lib"))
+    import test_runs
+    monkeypatch.setattr(test_runs, "TEST_RUNS_DIR", store)
+    from types import SimpleNamespace
+    fake_environment = dict(os.environ)
+    fake_environment.pop("K3DM_PUSHGATEWAY_URL", None)
+    monkeypatch.setattr(METRICS, "os", SimpleNamespace(environ=fake_environment))
+    assert METRICS.main([str(log), "--target", "test-all"]) == 0
+    assert not store.exists()
+    assert METRICS.main([str(log), "--target", "test-all", "--record", "--exit-code", "2",
+                         "--expected-stages", "test,test-bin,test-python"]) == 0
+    record = json.loads((store / "latest.json").read_text())
+    assert record["classification"] == "failed"
+    assert record["missing_stages"] == ["test-bin", "test-python"]
+    assert "secret" not in record["failures"][0]["reason"]
+    assert "/Users/alice" not in record["failures"][0]["reason"]
