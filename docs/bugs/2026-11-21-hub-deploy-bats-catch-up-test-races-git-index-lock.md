@@ -47,7 +47,9 @@ Make the test's background mover behave like repo-sync: take `$HOME/.local/share
   `FAIL scripts/tests/bin/hub_deploy.bats 88s`; the fast-gate log records only the file, not the test number. Claude
   reran the file alone right after on the task head (`dd150113`) and on the release head (`75d6d4c1`): 67/67 both. The
   task touches no hub-deploy file. The fast gate does not keep per-test output, so the next recurrence cannot be pinned
-  to test 36 either; worth keeping bats TAP output in `la## Fix spec (2026-12-02, rev 2)
+  to test 36 either; worth keeping bats TAP output in `land-fast-gate.log`.
+
+## Fix spec (2026-12-02, rev 2)
 
 **Risk:** low — test file and CI gate output only; no production code.
 **Implementer:** Luna (codex). **Verifier:** Claude, from `## Acceptance` only.
