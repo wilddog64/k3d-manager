@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.9 — MA20 trend signal (均線趨勢): table for all stocks and TAIEX, tile for the selected stock
 
-**Status:** READY — rev 2; intents V9-E1, V9-E2 approved by the operator 2026-12-01; Fable re-review of rev 2 APPROVE WITH NITS (applied); dispatch gated on the v0.0.8 merge and on Claude replacing `<DATE>` in Change 3 with that merge date
+**Status:** READY — rev 2; intents V9-E1, V9-E2 approved by the operator 2026-12-01; Fable re-review of rev 2 APPROVE WITH NITS (applied); dispatch gates met 2026-12-02 (v0.0.8 merged `c3c07968`; Change 3 date filled; branch `v0.0.9` created at the merge)
 **Intent approved:** operator, 2026-12-01
 **Approval:** operator 2026-12-01 — shared a Taiwan explainer of the moving-average rule ("均線就像是一條小路": price above a
 rising MA → 股票可能會漲; price below a falling MA → 股票可能會跌) and asked "do you think we can achieve these two"; answered
@@ -151,7 +151,7 @@ No other panel, the annotation, templating, uid or title changes.
 - `docs/data-model.md`: dashboard rows for `均線趨勢 (MA20)` (all stocks plus TAIEX; the rule, 25-bar minimum; the comparison
   uses the unrounded MA20; a code removed from `STOCKDEMO_TICKERS` keeps a stale row) and the tile.
 - `README.md:10` feature list: add "MA20 trend signal (均線趨勢) table and tile".
-- `CHANGELOG.md`: date `## v0.0.8 (unreleased)` as `## v0.0.8 (<DATE>)`, where Claude writes the literal v0.0.8 merge date
+- `CHANGELOG.md`: date `## v0.0.8 (unreleased)` as `## v0.0.8 (2026-12-02)` (the v0.0.8 merge date, PR #9 `c3c07968`)
   into this line of the spec at dispatch (the worker has no network); new top `## v0.0.9 (unreleased)`, one bullet: "MA20
   trend signal (均線趨勢): price above a rising MA20 = 偏多, below a falling MA20 = 偏空; a table for all stocks and TAIEX,
   and a tile for the selected stock."
