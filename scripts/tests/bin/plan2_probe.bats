@@ -26,12 +26,18 @@ S
   cat > "$STUB/launchctl" <<'S'
 #!/usr/bin/env bash
 echo "launchctl $*" >> "$CALLS"
-if [[ "$1" == bootstrap ]]; then r="$(/usr/bin/plutil -extract ProgramArguments.1 raw -o - "$3")"; /bin/bash "$r"; fi
+if [[ "$1" == bootstrap ]]; then r="$(jq -r '.ProgramArguments[1]' "$3")"; /bin/bash "$r"; fi
 exit 0
+S
+  cat > "$STUB/plutil" <<'S'
+#!/usr/bin/env bash
+echo "plutil $*" >> "$CALLS"
+[[ "$1 $2 $3" == "-convert xml1 -o" && "$5" == - ]] || exit 9
+cat > "$4"
 S
   for t in agy codex; do printf '#!/usr/bin/env bash\necho "%s $*" >> "$CALLS"; exit 0\n' "$t" > "$STUB/$t"; done
   chmod +x "$STUB"/*
-  export PATH="$STUB:$PATH"
+  export PATH="$STUB:$PATH" K3DM_PLUTIL="$STUB/plutil"
   [ "$(command -v curl)" = "$STUB/curl" ]; [ "$(command -v launchctl)" = "$STUB/launchctl" ]
 }
 
@@ -64,19 +70,19 @@ S
 }
 
 @test "p4 reports exit codes from the launchd run and removes its agent" {
-  [[ "$(uname -s)" == Darwin ]] || skip "p4 needs launchd and /usr/bin/plutil (macOS only)"
   git init -q "$BATS_TEST_TMPDIR/repo"
   K3DM_PROBE_PATH="$STUB:/usr/bin:/bin" K3DM_PROBE_REPO="$BATS_TEST_TMPDIR/repo" K3DM_PROBE_WAIT=5 run bin/k3dm-plan2-probe p4
   [ "$status" -eq 0 ]
   [[ "$output" == *agy_models_rc=0* && "$output" == *codex_version_rc=0* && "$output" == *git_ls_remote_origin_rc=* ]]
   grep -q 'agy models' "$CALLS"; grep -q 'codex --version' "$CALLS"
   grep -q '^launchctl bootout' "$CALLS"
+  grep -q '^plutil -convert xml1 -o .*com.k3d-manager.plan2-probe.plist -$' "$CALLS"
+  grep -q '^launchctl bootstrap gui/[0-9]* .*com.k3d-manager.plan2-probe.plist$' "$CALLS"
   [ ! -e "$HOME/Library/LaunchAgents/com.k3d-manager.plan2-probe.plist" ]
   [ ! -e "$HOME/.local/state/k3dm/plan2-probe/run.sh" ]
 }
 
 @test "positive control: p4 reports a failing tool as a non-zero code" {
-  [[ "$(uname -s)" == Darwin ]] || skip "p4 needs launchd and /usr/bin/plutil (macOS only)"
   printf '#!/usr/bin/env bash\nexit 7\n' > "$STUB/agy"
   git init -q "$BATS_TEST_TMPDIR/repo"
   K3DM_PROBE_PATH="$STUB:/usr/bin:/bin" K3DM_PROBE_REPO="$BATS_TEST_TMPDIR/repo" K3DM_PROBE_WAIT=5 run bin/k3dm-plan2-probe p4

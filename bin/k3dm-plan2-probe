@@ -14,6 +14,7 @@ API="${K3DM_SLACK_API:-https://slack.com/api}"
 UA="k3dm-plan2-probe/1"
 TOKEN_SERVICE="k3d-manager-slack-bot-token-bot"
 WEBHOOK_PLIST="${K3DM_WEBHOOK_PLIST:-$HOME/Library/LaunchAgents/com.k3d-manager.webhook.plist}"
+PLUTIL="${K3DM_PLUTIL:-/usr/bin/plutil}"
 
 trap 'unset tok' EXIT
 
@@ -25,7 +26,7 @@ slack_token() {
 slack_channel() {
   if [[ -n "${SLACK_CHANNEL_ID:-}" ]]; then printf '%s' "$SLACK_CHANNEL_ID"; return; fi
   [[ -f "$WEBHOOK_PLIST" ]] || { echo "no SLACK_CHANNEL_ID and no $WEBHOOK_PLIST" >&2; exit 1; }
-  /usr/bin/plutil -extract EnvironmentVariables.SLACK_CHANNEL_ID raw -o - "$WEBHOOK_PLIST" 2>/dev/null \
+  "$PLUTIL" -extract EnvironmentVariables.SLACK_CHANNEL_ID raw -o - "$WEBHOOK_PLIST" 2>/dev/null \
     || { echo "SLACK_CHANNEL_ID not set in $WEBHOOK_PLIST" >&2; exit 1; }
 }
 
@@ -96,7 +97,7 @@ mv "$out.tmp" "$out"
 RUNNER
   chmod 700 "$runner"
   jq -n --arg l "$label" --arg r "$runner" '{Label: $l, ProgramArguments: ["/bin/bash", $r], RunAtLoad: true}' \
-    | /usr/bin/plutil -convert xml1 -o "$plist" -
+    | "$PLUTIL" -convert xml1 -o "$plist" -
   launchctl bootout "gui/$(id -u)/$label" >/dev/null 2>&1 || true
   launchctl bootstrap "gui/$(id -u)" "$plist"
   local i
