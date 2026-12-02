@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.8 — TAIEX index K-line and turnover (加權指數), 10 stocks, code-labelled stock K-line
 
-**Status:** READY — rev 3; intents V8-E1, V8-E2 approved by the operator 2026-12-01
+**Status:** LANDED — tw-stock-demo@17e92438 (auto: land 2026-12-01; verify pending); rev 3; intents V8-E1, V8-E2 approved by the operator 2026-12-01
 **Intent approved:** operator, 2026-12-01
 **Approval:** operator 2026-12-01 — "please write the TAIEX index spec" after a Taiwan market user read the stock K-line's
 Y axis as wrong ("應該是三四萬點", should be 30-40 thousand points): the user expected the TAIEX index, which the demo does
