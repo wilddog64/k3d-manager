@@ -34,16 +34,14 @@
      `-At` output.
 2. **`tests/test_sql.py::test_sql_upserts_are_idempotent`** (finding 2). At `:59-60`, select
    `(SELECT count(*) FROM index_bar),close,volume,value,trades` for `2026-11-27` and assert `"2,40150,200,2000000000,20"`.
-3. **`tests/test_assets.py::test_dashboard_v008_taiex`** (finding 3). Add:
-   `assert _overrides_by_name(panels[9]) == {"up_value": {"mode": "fixed", "fixedColor": "red"}, "down_value": {"mode": "fixed", "fixedColor": "green"}}`
-   — if `_overrides_by_name` returns a different shape, assert the equivalent with it (read it at `:44` first); do not
-   change the helper.
+3. **`tests/test_assets.py::test_dashboard_v008_taiex`** (finding 3). Add (`_overrides_by_name`, `:44`, maps each
+   matcher name to its `properties` list; do not change the helper):
+   `assert _overrides_by_name(panels[9]) == {"up_value": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "red"}}], "down_value": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "green"}}]}`
 4. **`tests/test_export.py::test_daily_taiex_month_merge_and_failure`** (finding 7). Add a case where every
    `MI_5MINS_HIST` URL raises `OSError("offline")` (FMTQIK answers the 202611 fixture): `ex.daily(tmp_path, sleeper=…)`
    returns 0, `index.csv` is header-only, and `bars.csv` still has its data rows.
-5. **`tests/test_parse.py::test_taiex_hist_and_fmtqik`** (finding 8). Remove the two local `from datetime import date` /
-   `from decimal import Decimal` lines only if both names are already imported at module level (check lines 1-10);
-   otherwise leave them.
+5. **`tests/test_parse.py::test_taiex_hist_and_fmtqik`** (finding 8). Remove its two local imports
+   (`from datetime import date`, `from decimal import Decimal`); both are imported at module level (`tests/test_parse.py:1-2`).
 
 ## Files
 
@@ -52,7 +50,7 @@
 | `tests/test_sql.py` | two dashboard queries + `index_bar` seed + assertions; reload assertion widened |
 | `tests/test_assets.py` | panel 9 overrides assertion |
 | `tests/test_export.py` | MI_5MINS_HIST-fails case |
-| `tests/test_parse.py` | drop duplicate local imports (if module-level ones exist) |
+| `tests/test_parse.py` | drop two duplicate local imports |
 
 ## What NOT to do
 
