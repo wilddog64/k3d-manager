@@ -22,6 +22,7 @@
 - Known agent failure modes: false gates; tests that cannot fail (psql prints date and text alike → assert `pg_typeof`); workers bend tests; OOB workers cannot read the parent spec; specs can mandate false doc text (v0.0.6 "next run catches up").
 
 ## Standing rules (current)
+- 2026-12-02: v1.48.0 specs: plan 1 rev 2 (0260b649), plan 3 rev 2 (fb6e98d4), plan 4 rev 2, plan 6 rev 4 (8a232f54) — all from Neon + Fable (plans 3/4), Neon (1), Neon-verified (6) reviews; intents batch sent to operator. Plan 2: both reviewers say motivating bugs fixed; operator decision cut vs demote pending (Claude recommends demote).
 - 2026-12-02: tw-stock-demo PR #11 merged (3866f608); hub pin bumped to it (v0.0.9 + v0.0.9b). Promote at ~15:30 by operator, then live checks V9-E2, parser E2, v0.0.9b E2.
 - 2026-12-02: tw-stock-demo v0.0.9b (MA lines showPoints never, panels 1+8) landed `ba9dca2` on v0.0.9, offline_tested (gate green, 8 mutants red); PR #11 v0.0.9→main open for operator merge; then re-pin hub and promote at ~15:30 with v0.0.9.
 - 2026-12-02: tw-stock-demo v0.0.10 scoped (operator "Go for 0.0.10"): 3 plans — CI (`tw-stock-demo-v0.0.10-ci.md`), MA lines without points (gated on reporter screenshot), trading-day K-line axis (proof first: plugin on Grafana 12.4.15, hub has no plugins). Bugs triaged with Triage/Branch lines. Commits local (4a75b18c, 5cc7bb4e) until the v0.0.9 promote ref is used.
