@@ -1,4 +1,5 @@
 # Progress — v1.47.0 in progress (older entries: `memory-bank/archive/progress-2026-11-28.md` (full text of this file before compression), then `-2026-11-22.md`, `-2026-11-21.md`, `-2026-11-20.md`; open work lives in `docs/bugs/` Waiting-on lines and the dispatch ledger)
+- 2026-12-01 17:35 PST — Handoff refreshed: v0.0.6 A dispatch exited 0, awaiting /verify-dispatch. Archive `memory-bank/archive/activeContext-2026-12-01.md`.
 - 2026-12-01 17:20 PST — Session handoff: v0.0.5 LIVE-VERIFIED, v1.47.0 waves 1+2 promoted, v0.0.6 A dispatched (B READY). Prior activeContext sections archived to `memory-bank/archive/activeContext-2026-12-01.md`.
 - 2026-11-30 21:05 PST — Fable whole-PR #5 review (second eye): APPROVE, no blocker. Claude confirmed the two should-fix claims by reading code; captured as P3 bugs (query tests skip silently; unpruned old ConfigMap blocks sidecar provider). PR #5 is clear for the operator to post review/argon and merge in the morning.
 - 2026-11-30 20:55 PST — Operator to bed; waiting on Fable whole-PR #5 review (second eye). review/argon status must be posted by operator (auto-mode refused Claude). Handoff updated for morning.
