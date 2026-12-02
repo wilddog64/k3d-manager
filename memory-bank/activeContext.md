@@ -22,6 +22,7 @@
 - Known agent failure modes: false gates; tests that cannot fail (psql prints date and text alike → assert `pg_typeof`); workers bend tests; OOB workers cannot read the parent spec; specs can mandate false doc text (v0.0.6 "next run catches up").
 
 ## Standing rules (current)
+- 2026-12-02: tw-stock-demo v0.0.9a (PR #10 Neon review fixes) landed `3c564efc` on v0.0.9 and pushed; Claude verified: make test-all green, mutants lag5→6 / name join / ORDER BY / each filter half / TAIEX print (lint-clean) all red; marked offline_tested. PR #10 head now 3c564efc; next: operator merges PR #10, then pin bump + hub-deploy + live checks (V9-E2, parser E2). V8-E2 still waits on the 12-03 07:30Z daily run.
 - 2026-12-01 — tw-stock-demo v0.0.5 + 5b dispatched (Luna, OOB, branch v0.0.5); wave 1 (3 k3d-manager bugs) still running. Next: verify-dispatch each exit.
 - 2026-12-01 17:00 — tw-stock-demo v0.0.6 specs A + B rev 2 (Fable: A APPROVE WITH NITS, B NEEDS FIXES — MA tolerance blocker; all applied); intents V6A-E1..E4, V6B-E1..E3 APPROVED by operator. Branch v0.0.6 from main de51e5c. Dispatching A (tsd-v006a-runtime-and-dashboard); B after A lands (shared tests/test_sql.py, CHANGELOG.md). B land gate uses a venv with pyflakes==3.2.0 pytest pyyaml.
 - 2026-12-01 16:20 — Operator dashboard requests folded into v0.0.6 A (stub docs/plans/tw-stock-demo-v0.0.6a-runtime-and-dashboard.md): Valuation one column "2330 台積電" (ticker LEFT JOIN, same label as code var); NT$ prefix with separators on Last price + K-line price axis; Valuation trade_date date-only.
