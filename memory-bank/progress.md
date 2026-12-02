@@ -1,4 +1,5 @@
 # Progress — v1.47.0 in progress (older entries: `memory-bank/archive/progress-2026-12-01.md` (full text before the 2026-12-01 trim), then `memory-bank/archive/progress-2026-11-28.md` (full text of this file before compression), then `-2026-11-22.md`, `-2026-11-21.md`, `-2026-11-20.md`; open work lives in `docs/bugs/` Waiting-on lines and the dispatch ledger)
+- 2026-12-01 PST — dispatched tsd-v008a-review-fixes (PR #9 test fixes) and agy-argon-retirement (Neon default, gemini.sh picker, allowlists, docs) to Luna; webhook Flash-default P2 captured.
 - 2026-12-01 PST — ACG auto-login P1 LIVE-VERIFIED (E3 path=auto-login, m5, v0.5.14); PR #9 Neon review NEEDS FIXES; bugs captured: acg_extend CDP fallback (P2), TAIEX parser (v0.0.9).
 - 2026-12-01 PST — lib-foundation v0.5.14 tagged + subtree pull 7b65a382 (ACG two-step login); tw-stock-demo v0.0.8 landed 17e92438, offline_tested, PR #9 open.
 - 2026-12-01 PST — Operator approved V8 + V9 intents. DISPATCHED tsd-v008-taiex-kline (Luna). v0.0.9 READY, Fable re-review running. Pushed k3d-manager-v1.47.0 to 7bd50696.
