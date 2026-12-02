@@ -64,6 +64,7 @@ S
 }
 
 @test "p4 reports exit codes from the launchd run and removes its agent" {
+  [[ "$(uname -s)" == Darwin ]] || skip "p4 needs launchd and /usr/bin/plutil (macOS only)"
   git init -q "$BATS_TEST_TMPDIR/repo"
   K3DM_PROBE_PATH="$STUB:/usr/bin:/bin" K3DM_PROBE_REPO="$BATS_TEST_TMPDIR/repo" K3DM_PROBE_WAIT=5 run bin/k3dm-plan2-probe p4
   [ "$status" -eq 0 ]
@@ -75,6 +76,7 @@ S
 }
 
 @test "positive control: p4 reports a failing tool as a non-zero code" {
+  [[ "$(uname -s)" == Darwin ]] || skip "p4 needs launchd and /usr/bin/plutil (macOS only)"
   printf '#!/usr/bin/env bash\nexit 7\n' > "$STUB/agy"
   git init -q "$BATS_TEST_TMPDIR/repo"
   K3DM_PROBE_PATH="$STUB:/usr/bin:/bin" K3DM_PROBE_REPO="$BATS_TEST_TMPDIR/repo" K3DM_PROBE_WAIT=5 run bin/k3dm-plan2-probe p4
