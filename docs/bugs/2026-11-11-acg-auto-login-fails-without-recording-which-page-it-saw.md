@@ -1,10 +1,11 @@
 # Bug: ACG unattended login fails with `ACG_LOGIN_FIELDS_MISSING` and records nothing about the page it saw
 
-**Status:** OPEN — recurrence 2026-11-29: Pluralsight changed its login method, so unattended ACG login cannot sign in; the login flow needs a rewrite (the 2026-11-14 diagnostics from lib-foundation `c7384ff` are in place and recorded the failure)
+**Status:** LIVE-VERIFIED 2026-12-01 — unattended login works again on the two-step Pluralsight page: child fix `docs/bugs/2026-11-30-acg-login-two-step-identifier-first-form.md` E3 PASS (`ACG_SESSION_OK path=auto-login`, m5, deploy/hub `7b65a382`)
+**Live evidence:** 2026-12-01 · run acg_get_credentials-m5-20261201T2005 · env m5-hub · scenario signed-out-automation-chrome · commit 7b65a382049ecfde3c401ad38ded9c759e027318 · proves E3
+**Fix commit:** 7b65a382049ecfde3c401ad38ded9c759e027318 (k3d-manager subtree pull of lib-foundation v0.5.14, child fix docs/bugs/2026-11-30-acg-login-two-step-identifier-first-form.md)
 **Priority:** P1 (operator, 2026-11-29: "go with P1") — unattended ACG login is broken for `make up` k3s-aws, `make e2e-sandbox-provision` and Slack `/cluster-up aws`; the manual sign-in workaround is hard on the new login method. Previously P2.
 **Classified:** P2 by gemini-4-argon-medium, 2026-11-12 (Unattended ACG auto-login fails without diagnostic logging when the session expires, but operators can work around it by signing in manually on the host's CDP Chrome); Claude proposed P2. Agreed.
 **Triage:** P1 → blocks the v1.47.0 release PR (operator, 2026-11-29). Earlier: carry → v1.44.0 (grooming 2026-11-12).
-**Waiting on:** operator decision — since 2026-11-30 (fix spec `docs/bugs/2026-11-30-acg-login-two-step-identifier-first-form.md`: screens 1 and 2 captured, cause proven; reviews then intent approval)
 **Introduced by:** unknown
 **Should have been caught by:** live check
 **Severity:** medium — unattended cluster-up depends on a human at the M5's screen every few days; each recurrence of this flow is diagnosed by guessing
@@ -234,3 +235,7 @@ through "Continue" or through "Sign in using your A Cloud Guru credentials inste
 account's email from a probe. The fix spec waits on that answer.
 
 **Screen 2 and fix spec, 2026-11-30:** operator confirmed the manual flow is email → Continue → password on their own account (not the A Cloud Guru banner). Screen 2 captured with a reserved `example.com` placeholder; a second defect found: the page-wide `SUBMIT_SELECTOR.first()` resolves to the A Cloud Guru banner button. Fix spec: `docs/bugs/2026-11-30-acg-login-two-step-identifier-first-form.md`.
+
+## Live verification — 2026-12-01
+
+m5, 2026-12-01 ~20:05 PST, operator: the 102-tab automation Chrome was killed (Pluralsight session gone with it); `./scripts/k3d-manager acg_get_credentials` on `deploy/hub` `7b65a382` (lib-foundation v0.5.14) printed `ACG_SESSION_OK path=auto-login`, then `Credentials written to ~/.aws/credentials` — signed in by itself, nobody at the screen.

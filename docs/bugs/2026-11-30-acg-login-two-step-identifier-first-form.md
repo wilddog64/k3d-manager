@@ -1,11 +1,12 @@
 # Bug: ACG auto-login cannot follow Pluralsight's two-step (email, then password) sign-in and clicks the wrong button
 
-**Status:** LANDED — lib-foundation `release/v0.5.14` `43ee50c` (2026-11-30, Luna, verified by Claude); subtree pull into k3d-manager, promote and E3 live check pending
+**Status:** LIVE-VERIFIED 2026-12-01 — E3 PASS on m5 (`ACG_SESSION_OK path=auto-login`, deploy/hub `7b65a382`, lib-foundation v0.5.14 tag `a094ce5`); subtree pull `7b65a382`
+**Live evidence:** 2026-12-01 · run acg_get_credentials-m5-20261201T2005 · env m5-hub · scenario signed-out-automation-chrome · commit 7b65a382049ecfde3c401ad38ded9c759e027318 · proves E3
+**Fix commit:** 7b65a382049ecfde3c401ad38ded9c759e027318 (k3d-manager subtree pull of lib-foundation v0.5.14; upstream fix `43ee50c`, merge `a094ce5`)
 **Priority:** P1 — child of the P1 in `docs/bugs/2026-11-11-acg-auto-login-fails-without-recording-which-page-it-saw.md`; blocks the v1.47.0 release PR (operator, 2026-11-29)
 **Introduced by:** pre-existing (Pluralsight changed its sign-in page by 2026-11-29; the code assumed one screen)
 **Should have been caught by:** live check
 **Introducing change reviewed:** no
-**Waiting on:** live check — since 2026-11-30 (after lib-foundation v0.5.14 release and subtree pull)
 **Severity:** high — unattended `make up CLUSTER_PROVIDER=k3s-aws`, `make e2e-sandbox-provision` and Slack `/cluster-up aws` cannot sign in
 **Parent:** `docs/bugs/2026-11-11-acg-auto-login-fails-without-recording-which-page-it-saw.md` (captures: section "Capture — 2026-11-30")
 **Prior art:** `docs/bugs/2026-11-11-acg-auto-login-fails-without-recording-which-page-it-saw.md` (slug glob) — parent, read; `docs/bugs/v1.14.0-bugfix-acg-pluralsight-autologin.md` — read, older single-screen form; `make find-similar-docs` not run (embeddings Keychain item locked over SSH, 2026-11-30)
@@ -223,3 +224,7 @@ interface:
 | Extra mutant: disable form scoping (always page-wide filtered fallback) | **survived** (E2 M1/M2 green): the filter alone finds the right button on every fixture, so no test needs form scoping. N1 still guarded. Gap: a fixture with an unrelated non-banner submit before the form would cover it |
 | Land gate | `npm run check && jest && playwright test` via `land --test`, passed; pushed `8737e56..43ee50c` |
 
+
+## E3 live evidence — 2026-12-01
+
+m5, 2026-12-01 ~20:05 PST, operator: the 102-tab automation Chrome was killed (Pluralsight session gone with it); `./scripts/k3d-manager acg_get_credentials` on `deploy/hub` `7b65a382` (lib-foundation v0.5.14) printed `ACG_SESSION_OK path=auto-login`, then `Credentials written to ~/.aws/credentials` — signed in by itself, nobody at the screen. E3 run via `acg_get_credentials` rather than `make e2e-sandbox-provision`: with a sandbox already up, the terminal e2e path skips the session check and goes straight to the extend (`scripts/plugins/e2e.sh:570-577`); both call `_cdp_ensure_acg_session`.
