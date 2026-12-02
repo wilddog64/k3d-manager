@@ -84,3 +84,4 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 - 2026-12-02 ~23:45Z — tw-stock-demo v0.0.9 live (read-only): TAIEX 200 rows/11 months, max date = daily_bar; trend SQL 11 rows, no 資料不足; backfill log no TAIEX/FMTQIK lines; panels 10/11 deployed. Open: operator visual check; first daily pod log 12-03 07:30Z; V8-E2 names.
 - 2026-12-02 — operator screenshot: v0.0.9 trend table/tile colours correct; stock panel MA lines solid (TAIEX panel not shown).
 - 2026-12-02 — TAIEX MA-dots bug LIVE-VERIFIED (operator screenshot); v0.0.9b plan LIVE-VERIFIED.
+- 2026-12-02 — friend wants TAIEX only + MA5 signal; operator chose option A (TAIEX-only dashboard, external share) over a dedicated guest Grafana. Spec `docs/plans/tw-stock-demo-v0.0.10-taiex-share-dashboard.md` rev 1 DRAFT (child A: persist hub Grafana DB — emptyDir today, share would be lost on restart). Neon review running.
