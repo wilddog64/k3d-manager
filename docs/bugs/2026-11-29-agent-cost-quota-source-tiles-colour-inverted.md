@@ -34,3 +34,11 @@ the last `rate_limits` line in m4's rollouts (`~/.codex/sessions/2026/11/30/roll
 review-fixes run); no Codex session ran between 06:38 and 09:09. Codex writes a rate-limit sample only while a session
 runs, so "stale" here means "Codex idle for 2 h", and red reads as an alarm. When this bug is triaged, consider wording
 such as `idle (no Codex run in 2 h)` in a neutral colour, keeping red only for "no source".
+
+## Recurrence
+
+2026-12-02 ~12:10 UTC, operator screenshot of k3dm Agent Cost on the hub (asked "why codex quota is stale and agy quota
+has no source"): Claude **fresh** in red, Codex **stale (over 2 h)** in red, agy **no source** in green. Still the
+shared green-base / red-from-1 thresholds with `colorMode: value`. The texts were right: no Codex run had written a
+rollout for about 8 h (newest `~/.codex/sessions` rollout 2026-12-01 20:27 PST), and agy has no quota feed by design.
+Ships in v1.47.0 unless fixed before the merge.

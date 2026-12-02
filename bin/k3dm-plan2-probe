@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+# Live proofs P1, P2 and P4 for docs/plans/v1.47.0-slack-agent-dispatch-first-slice.md.
+# Token values stay in shell variables and stdin; only ok/error codes, timestamps, test ids and exit codes are printed.
+# Modes:
+#   p1  (m5) post a test card with Approve/Deny buttons in a new thread; the operator presses Deny
+#   p2  (m5) print the text field of recent channel messages and thread replies that contain "codex dispatch"
+#   p4  (m4) run agy, codex and git under a one-shot LaunchAgent and print exit codes; the agent is removed after
+set -euo pipefail
+
+MODE="${1:-}"
+case "$MODE" in p1|p2|p4) ;; *) echo "usage: k3dm-plan2-probe p1|p2|p4" >&2; exit 2 ;; esac
+
+API="${K3DM_SLACK_API:-https://slack.com/api}"
+UA="k3dm-plan2-probe/1"
+TOKEN_SERVICE="k3d-manager-slack-bot-token-bot"
+WEBHOOK_PLIST="${K3DM_WEBHOOK_PLIST:-$HOME/Library/LaunchAgents/com.k3d-manager.webhook.plist}"
+
+trap 'unset tok' EXIT
+
+slack_token() {
+  tok="$(security find-generic-password -s "$TOKEN_SERVICE" -w 2>/dev/null || true)"
+  [[ -n "$tok" ]] || { echo "missing Keychain item $TOKEN_SERVICE (locked? run: security unlock-keychain)" >&2; exit 1; }
+}
+
+slack_channel() {
+  if [[ -n "${SLACK_CHANNEL_ID:-}" ]]; then printf '%s' "$SLACK_CHANNEL_ID"; return; fi
+  [[ -f "$WEBHOOK_PLIST" ]] || { echo "no SLACK_CHANNEL_ID and no $WEBHOOK_PLIST" >&2; exit 1; }
+  /usr/bin/plutil -extract EnvironmentVariables.SLACK_CHANNEL_ID raw -o - "$WEBHOOK_PLIST" 2>/dev/null \
+    || { echo "SLACK_CHANNEL_ID not set in $WEBHOOK_PLIST" >&2; exit 1; }
+}
+
+slack_post() {
+  printf 'Authorization: Bearer %s\n' "$tok" \
+    | curl -s -m 15 -A "$UA" -H @- -H 'Content-Type: application/json; charset=utf-8' --data-binary "$2" "$API/$1"
+}
+
+slack_get() {
+  printf 'Authorization: Bearer %s\n' "$tok" | curl -s -m 15 -A "$UA" -H @- -G "$API/$1" "${@:2}"
+}
+
+probe_p1() {
+  local channel id nonce parent ts card
+  slack_token; channel="$(slack_channel)"
+  id="c9$(date +%s | tail -c 7)-$(openssl rand -hex 4)"
+  nonce="$(openssl rand -hex 8)"
+  parent="$(slack_post chat.postMessage "$(jq -nc --arg c "$channel" --arg id "$id" \
+    '{channel: $c, text: ("plan 2 probe P1 — test only, safe to ignore (" + $id + ")")}')")"
+  echo -n "parent: "; jq -c '{ok, error}' <<<"$parent"
+  ts="$(jq -r '.ts // empty' <<<"$parent")"
+  [[ -n "$ts" ]] || { echo "parent post failed; no card sent"; exit 1; }
+  card="$(slack_post chat.postMessage "$(jq -nc --arg c "$channel" --arg ts "$ts" --arg id "$id" --arg v "$id|$nonce" '{
+    channel: $c, thread_ts: $ts, text: ("P1 test card " + $id),
+    blocks: [
+      {type: "section", text: {type: "mrkdwn", text: ("*P1 test card* `" + $id + "` — press *Deny*. Nothing runs.")}},
+      {type: "actions", elements: [
+        {type: "button", action_id: "hermes_approve", text: {type: "plain_text", text: "Approve"}, value: $v},
+        {type: "button", action_id: "hermes_deny", style: "danger", text: {type: "plain_text", text: "Deny"}, value: $v}]}]}')")"
+  echo -n "card in thread: "; jq -c '{ok, error, threaded: (.message.thread_ts != null)}' <<<"$card"
+  echo "test id: $id   thread ts: $ts"
+  echo "next: run /hermes-auth in Slack, then press Deny on the card in the thread."
+  echo "pass: the card is replaced by '$id denied by <you> — it will not run'."
+}
+
+probe_p2() {
+  local channel hist parents
+  slack_token; channel="$(slack_channel)"
+  hist="$(slack_get conversations.history --data-urlencode "channel=$channel" --data-urlencode limit=20)"
+  echo -n "history: "; jq -c '{ok, error}' <<<"$hist"
+  jq -c '.messages[]? | select((.text // "") | ascii_downcase | contains("codex dispatch")) | {where: "top-level", ts, text}' <<<"$hist"
+  parents="$(jq -r '.messages[]? | select((.reply_count // 0) > 0) | .ts' <<<"$hist")"
+  local p rep
+  for p in $parents; do
+    rep="$(slack_get conversations.replies --data-urlencode "channel=$channel" --data-urlencode "ts=$p" --data-urlencode limit=50)"
+    jq -c --arg p "$p" '.messages[]? | select(.ts != $p) | select((.text // "") | ascii_downcase | contains("codex dispatch")) | {where: "thread", thread_ts: $p, ts, text}' <<<"$rep"
+  done
+}
+
+probe_p4() {
+  local label="com.k3d-manager.plan2-probe" dir="$HOME/.local/state/k3dm/plan2-probe" repo
+  repo="${K3DM_PROBE_REPO:-$(cd "$(dirname "$0")/.." && pwd -P)}"
+  local plist="$HOME/Library/LaunchAgents/$label.plist" out="$dir/out.txt" runner="$dir/run.sh"
+  mkdir -p "$dir" "$HOME/Library/LaunchAgents"; rm -f "$out"
+  cat > "$runner" <<RUNNER
+#!/bin/bash
+export PATH="${K3DM_PROBE_PATH:-/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:$HOME/.local/bin}"
+export GIT_SSH_COMMAND="ssh -o BatchMode=yes -o UseKeychain=yes"
+{
+  echo "agy_path=\$(command -v agy || echo none)"
+  agy models >/dev/null 2>&1; echo "agy_models_rc=\$?"
+  echo "codex_path=\$(command -v codex || echo none)"
+  codex --version >/dev/null 2>&1; echo "codex_version_rc=\$?"
+  git -C "$repo" ls-remote origin HEAD >/dev/null 2>&1; echo "git_ls_remote_origin_rc=\$?"
+  echo done
+} > "$out.tmp" 2>/dev/null
+mv "$out.tmp" "$out"
+RUNNER
+  chmod 700 "$runner"
+  jq -n --arg l "$label" --arg r "$runner" '{Label: $l, ProgramArguments: ["/bin/bash", $r], RunAtLoad: true}' \
+    | /usr/bin/plutil -convert xml1 -o "$plist" -
+  launchctl bootout "gui/$(id -u)/$label" >/dev/null 2>&1 || true
+  launchctl bootstrap "gui/$(id -u)" "$plist"
+  local i
+  for ((i = 0; i < ${K3DM_PROBE_WAIT:-120}; i++)); do [[ -s "$out" ]] && break; sleep 1; done
+  launchctl bootout "gui/$(id -u)/$label" >/dev/null 2>&1 || true
+  rm -f "$plist" "$runner"
+  echo "run under launchd on $(hostname -s), $(date -u +%Y-%m-%dT%H:%M:%SZ):"
+  if [[ -s "$out" ]]; then cat "$out"; else echo "no result within ${K3DM_PROBE_WAIT:-120}s"; exit 1; fi
+}
+
+"probe_$MODE"
