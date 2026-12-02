@@ -22,6 +22,7 @@
 - Known agent failure modes: false gates; tests that cannot fail (psql prints date and text alike → assert `pg_typeof`); workers bend tests; OOB workers cannot read the parent spec; specs can mandate false doc text (v0.0.6 "next run catches up").
 
 ## Standing rules (current)
+- 2026-12-02: Copilot reviewed tw-stock-demo PR #10 on 3c564efc: "Approval recommended", no open issues, 0 inline comments. PR #10 ready for operator merge (admin; review/argon check blocks).
 - 2026-12-02: Copilot review requested on tw-stock-demo PR #10 at operator's request ("I request copilot review"; "That's fine. More eye is better") — one-off exception to the Copilot budget (tw-stock-demo not on the list); waiting on the review.
 - 2026-12-02: tw-stock-demo v0.0.9a (PR #10 Neon review fixes) landed `3c564efc` on v0.0.9 and pushed; Claude verified: make test-all green, mutants lag5→6 / name join / ORDER BY / each filter half / TAIEX print (lint-clean) all red; marked offline_tested. PR #10 head now 3c564efc; next: operator merges PR #10, then pin bump + hub-deploy + live checks (V9-E2, parser E2). V8-E2 still waits on the 12-03 07:30Z daily run.
 - 2026-12-01 — tw-stock-demo v0.0.5 + 5b dispatched (Luna, OOB, branch v0.0.5); wave 1 (3 k3d-manager bugs) still running. Next: verify-dispatch each exit.
