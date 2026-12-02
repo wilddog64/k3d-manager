@@ -36,6 +36,7 @@
 - 2026-12-01 morning — tw-stock-demo pin bumped to PR #5 merge `9c3d5255` (`eddb9488`, pushed; 16/16 bats bash 5; bash 3.2 fails in setup at vault.sh `declare -A`, same on pre-bump). Promote carries only that file (other 27 commits docs). Waiting: CI on eddb9488, then operator `make hub-deploy REF=eddb9488…`, E3 screenshot + read-only check. Prometheus monthly rotation notice posted 00:00 (E2 of P3 rotator-notice bug observed; LIVE-VERIFIED needs the CronJob run id). Local commit only: branch frozen until promote. Full bats rerun with TAP capture running (evidence/v1.47.0/offline-bats-*).
 
 ## Current (2026-11-28)
+- [x] tw-stock-demo v0.0.9b MA lines without points — landed `ba9dca2`, offline_tested (2026-12-02); PR #11
 - [ ] tw-stock-demo v0.0.10: CI; MA lines no points (await screenshot); trading-day axis (plugin proof) — stubs filed 2026-12-02
 - [x] tw-stock-demo v0.0.9a PR #10 review fixes — landed `3c564efc`, offline_tested (2026-12-02); PR #10 ready for operator merge
 - v1.46.0 SHIPPED 2026-11-27: PR #166 squash `f2a5f7a3`, tag + latest release v1.46.0, enforce_admins restored, retro `docs/retro/2026-11-27-v1.46.0-retrospective.md`. Next branch `k3d-manager-v1.47.0`.

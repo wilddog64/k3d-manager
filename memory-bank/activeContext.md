@@ -22,6 +22,7 @@
 - Known agent failure modes: false gates; tests that cannot fail (psql prints date and text alike → assert `pg_typeof`); workers bend tests; OOB workers cannot read the parent spec; specs can mandate false doc text (v0.0.6 "next run catches up").
 
 ## Standing rules (current)
+- 2026-12-02: tw-stock-demo v0.0.9b (MA lines showPoints never, panels 1+8) landed `ba9dca2` on v0.0.9, offline_tested (gate green, 8 mutants red); PR #11 v0.0.9→main open for operator merge; then re-pin hub and promote at ~15:30 with v0.0.9.
 - 2026-12-02: tw-stock-demo v0.0.10 scoped (operator "Go for 0.0.10"): 3 plans — CI (`tw-stock-demo-v0.0.10-ci.md`), MA lines without points (gated on reporter screenshot), trading-day K-line axis (proof first: plugin on Grafana 12.4.15, hub has no plugins). Bugs triaged with Triage/Branch lines. Commits local (4a75b18c, 5cc7bb4e) until the v0.0.9 promote ref is used.
 - 2026-12-02: tw-stock-demo PR #10 merged (2a50ef50, 15:58Z); hub pin bumped (3011840a). Promote waits for the operator to be home (~15:30 PST): `make hub-deploy REF=edc940cd` (or newer head), then live checks V9-E2 + parser E2. CI for tw-stock-demo filed as v0.0.10 plan stub (OOB projects skip ideas rows).
 - 2026-12-02: Copilot reviewed tw-stock-demo PR #10 on 3c564efc: "Approval recommended", no open issues, 0 inline comments. PR #10 ready for operator merge (admin; review/argon check blocks).
