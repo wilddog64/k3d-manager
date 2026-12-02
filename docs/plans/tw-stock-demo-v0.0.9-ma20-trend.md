@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.9 — MA20 trend signal (均線趨勢): table for all stocks and TAIEX, tile for the selected stock
 
-**Status:** DRAFT — rev 1, in Fable blind review
+**Status:** DRAFT — rev 2 (Fable NEEDS FIXES applied), awaiting operator intent approval
 **Intent approved:** pending
 **Approval:** operator 2026-12-01 — shared a Taiwan explainer of the moving-average rule ("均線就像是一條小路": price above a
 rising MA → 股票可能會漲; price below a falling MA → 股票可能會跌) and asked "do you think we can achieve these two"; answered
@@ -52,7 +52,9 @@ in the MA's direction.
 
 - **均線趨勢 (MA20)** table, full width under the existing panels: one row per stock plus TAIEX first, columns Code, Date,
   Close, MA20, Price vs MA20 (均線上 / 均線下 / 貼近均線), MA20 direction (往上 / 往下 / 持平), Signal (偏多 red, 偏空 green,
-  整理 gray, 資料不足 default text colour, as a coloured cell). Sortable by any column (Grafana default).
+  整理 gray, 資料不足 no colour, as a coloured cell). Price vs MA20 compares the close with the unrounded MA20, so a row can
+  read Close 100.00 / MA20 100.00 with 均線上 (documented). A code dropped from `STOCKDEMO_TICKERS` keeps its stored bars and
+  still shows a (stale) row; its Date gives it away. Sortable by any column (Grafana default).
 - **均線趨勢 ${code:text}** tile next to the Valuation table: the selected stock's signal, background coloured the same way.
 - The descriptions say the rule, the 25-bar minimum and "Demo, not investment advice".
 
@@ -85,10 +87,15 @@ current last panel (9):
   ```
 
   where `SIGNAL_MAPPINGS` is exactly
-  `[{"type": "value", "options": {"偏多": {"color": "red", "index": 0}, "偏空": {"color": "green", "index": 1}, "整理": {"color": "gray", "index": 2}, "資料不足": {"color": "text", "index": 3}}}]`
-  (Taiwan convention: red = up, green = down, as the K-line). No unit on any column (Close mixes NT$ stocks and TAIEX
+  `[{"type": "value", "options": {"偏多": {"color": "red", "index": 0}, "偏空": {"color": "green", "index": 1}, "整理": {"color": "gray", "index": 2}, "資料不足": {"color": "transparent", "index": 3}}}]`
+  (Taiwan convention: red = up, green = down, as the K-line). `transparent`, not `text`: with `color-background` the
+  mapping colour is the cell or tile background, and `text` resolves to the theme text colour (a bright block in the dark
+  theme; Grafana v12.4.15 `packages/grafana-data/src/themes/createVisualizationColors.ts:108-110`), while a colour with
+  alpha < 0.3 gives no background and normal text (`packages/grafana-ui/src/utils/colors.ts:121-128`). Keep the entry: an
+  unmapped string would fall back to the base threshold colour. No unit on any column (Close mixes NT$ stocks and TAIEX
   points).
-- `"gridPos": {"x": 0, "y": 33, "w": 24, "h": 11}` (below Valuation, which ends at y 33 after v0.0.8).
+- `"gridPos": {"x": 0, "y": 33, "w": 24, "h": 13}` (below Valuation, which ends at y 33 after v0.0.8; 13 rows fit a header
+  plus 11 rows without scrolling).
 
 **Panel 11 — tile**
 
@@ -113,25 +120,36 @@ No other panel, the annotation, templating, uid or title changes.
     {"defaults": {"mappings": SIGNAL_MAPPINGS}, "overrides": []}`, `options` exact (in particular `reduceOptions.fields ==
     "/^signal$/"`), gridPos, title and description exact; panels 10 and 11 are the last two elements of `d["panels"]`;
     both descriptions contain `not investment advice`; `"unit"` appears nowhere in panels 10/11 `fieldConfig`.
+  - v0.0.8's assertion in `test_dashboard_v008_taiex` that panels 8 and 9 are the last two elements of `d["panels"]`
+    becomes `[p["id"] for p in d["panels"]][-4:] == [8, 9, 10, 11]` (the only v0.0.8 test edit allowed).
   - `expected_grid` gets `10` and `11`; `_disjoint` still asserted. The postgres-panel id set gains 10 and 11. The title
     map gains `10: "均線趨勢 (MA20)"`, `11: "均線趨勢 ${code:text}"`.
 - **`tests/test_sql.py`** `test_dashboard_sql_against_postgres`: add `"trend"` (panel 10, by id) and `"trend_tile"`
-  (panel 11, by id, `${code:sqlstring}` replaced like the others). In a fresh section of the same database (new codes so
-  the existing assertions are untouched), insert into `daily_bar` the Proof A series `UP` (30 rising), `DN1` (30 falling),
-  `MIX` (29 rising then a close of 50), `NEW` (24 rising), `B25` (25 rising), `FLAT` (30 bars all 100: equal close and
-  flat MA → `貼近均線`, `持平`, `整理`), and 30 rising `TAIEX` rows into `index_bar`. Assert, on the rows for those codes:
+  (panel 11, by id; taken from the raw panel SQL and substituted per code with `.replace("${code:sqlstring}", "'<CODE>'")`,
+  as `long_kline_sql` does, NOT through the existing loop that substitutes `'2330'`). A new section that runs AFTER every
+  existing assertion of the test, on dates `2026-12-01` + i (i = 1..30, later than every existing row), inserts into
+  `daily_bar`: `UP` (30 rising, 101..130), `DN1` (30 falling), `MIX` (29 rising then a close of 50: below a rising MA),
+  `MIXUP` (29 falling 129..101 then a close of 150: above a falling MA), `NEW` (24 rising), `B25` (25 rising, 101..125),
+  `FLAT` (30 bars all 100), `EQ` (10 bars of 50 then 20 of 100: close equals a rising MA), `EQD` (10 bars of 150 then 20
+  of 100: close equals a falling MA); and 30 strictly rising `TAIEX` rows into `index_bar` on the same dates (after
+  v0.0.8's TAIEX rows, so they are the latest). Assert, on the rows for those codes:
   - TAIEX is the first row of the whole result and its code text is `TAIEX 加權指數`;
-  - signals `UP 偏多`, `DN1 偏空`, `MIX 整理` (position `均線下`, direction `往上`), `NEW 資料不足` with empty ma20,
-    position and direction, `B25 偏多`, `FLAT 整理` with `貼近均線` and `持平`;
+  - signals `UP 偏多`, `DN1 偏空`, `MIX 整理` (`均線下`, `往上`), `MIXUP 整理` (`均線上`, `往下`, ma20 `112.00`), `NEW
+    資料不足` with empty ma20, position and direction, `B25 偏多` with ma20 `115.50`, `均線上`, `往上`, `FLAT 整理` with
+    `貼近均線` and `持平`, `EQ 整理` (`貼近均線`, `往上`), `EQD 整理` (`貼近均線`, `往下`); TAIEX `偏多` with Date
+    `2026-12-31`;
   - each Date is that code's latest date; `UP`'s ma20 equals the mean of its last 20 closes;
-  - `trend_tile` for `UP` returns exactly one row `偏多`, for `DN1` `偏空`, for `NEW` `資料不足`, for an unknown code no rows.
+  - `trend_tile` returns exactly one row: `UP 偏多`, `DN1 偏空`, `NEW 資料不足`, `B25 偏多`, `MIX 整理`, `MIXUP 整理`,
+    `EQ 整理`, `EQD 整理`; an unknown code returns no rows.
   Existing assertions for the K-line, Volume, Valuation, picker and TAIEX queries stay unchanged.
 
 ## Change 3 — docs
 
-- `docs/data-model.md`: dashboard rows for `均線趨勢 (MA20)` (all stocks plus TAIEX; the rule, 25-bar minimum) and the tile.
+- `docs/data-model.md`: dashboard rows for `均線趨勢 (MA20)` (all stocks plus TAIEX; the rule, 25-bar minimum; the comparison
+  uses the unrounded MA20; a code removed from `STOCKDEMO_TICKERS` keeps a stale row) and the tile.
 - `README.md:10` feature list: add "MA20 trend signal (均線趨勢) table and tile".
-- `CHANGELOG.md`: date `## v0.0.8 (unreleased)` with its merge date; new top `## v0.0.9 (unreleased)`, one bullet: "MA20
+- `CHANGELOG.md`: date `## v0.0.8 (unreleased)` as `## v0.0.8 (<DATE>)`, where Claude writes the literal v0.0.8 merge date
+  into this line of the spec at dispatch (the worker has no network); new top `## v0.0.9 (unreleased)`, one bullet: "MA20
   trend signal (均線趨勢): price above a rising MA20 = 偏多, below a falling MA20 = 偏空; a table for all stocks and TAIEX,
   and a tile for the selected stock."
 
@@ -157,7 +175,8 @@ Grep of tw-stock-demo at the v0.0.8 merge for `postgres_panels`, `expected_grid`
 "stat"`, and of k3d-manager for dashboard references:
 
 - **Panels array (writer the dashboard file):** `tests/test_assets.py` postgres-panel id set, `expected_grid`,
-  `_disjoint`, title map (all updated); `tests/test_sql.py` looks panels up by id (v0.0.8) or by title (`Volume`,
+  `_disjoint`, title map (all updated), and v0.0.8's "panels 8 and 9 are last" assertion in `test_dashboard_v008_taiex`
+  (→ last four are 8, 9, 10, 11); `tests/test_sql.py` looks panels up by id (v0.0.8) or by title (`Volume`,
   `Valuation`; unchanged titles); `tests/test_promql.py` reads Prometheus panels 4-6 only (unchanged); `live_tile_problems`
   in `tests/test_assets.py` checks Prometheus panels only (panel 11 is Postgres).
 - **Tables read:** `daily_bar`, `index_bar`, `ticker` (read only; `grafana_ro` already has SELECT).
@@ -193,9 +212,11 @@ evidence:
     kind: offline
     command: >-
       Claude on m4 in the pyflakes 3.2.0 venv, PYTHONDONTWRITEBYTECODE=1: make test-all green. Red on the v0.0.8 merge (no
-      panels 10/11). Mutants, each making a named test fail: n >= 25 → n >= 20 and → n >= 26 (N1); lag 5 → lag 1 (N3);
-      ROWS 19 → 9 (N3); `close > ma20` → `close >= ma20` (N2, FLAT); the `AND ma20 > ma20_prev` dropped (N2, MIX); the
-      index_bar UNION removed (N4); ORDER BY (code <> 'TAIEX') removed (N4); red/green swapped in SIGNAL_MAPPINGS (N5);
+      panels 10/11). Mutants, each making a named test fail: in TREND_SQL the signal `n < 25` → `n < 20` (NEW) and → `n <
+      26` (B25), the ma20 column `n >= 25` → `n >= 26` (B25 ma20); the tile `n < 25` → `n < 26` (B25 tile) (N1); lag 5 →
+      lag 1 (N3, MIX); ROWS 19 → 9 (N3, UP ma20); signal `close > ma20` → `close >= ma20` (N2, EQ) and `close < ma20` →
+      `close <= ma20` (N2, EQD), position `close > ma20` → `>=` (FLAT); signal `AND ma20 > ma20_prev` dropped (N2, MIXUP),
+      `AND ma20 < ma20_prev` dropped (N2, MIX); the same two drops in the tile (MIXUP, MIX tile); the index_bar UNION removed (N4); ORDER BY (code <> 'TAIEX') removed (N4); red/green swapped in SIGNAL_MAPPINGS (N5);
       reduceOptions.fields removed (N5); git diff of stockdemo/, sql/, deploy/ empty and panels 1-9 byte-identical (M4)
     intent: >-
       The tests fail if the trend signal fires without enough history or withholds it with enough, calls a mixed
@@ -223,3 +244,20 @@ interface:
 your sandbox; a lint failure only because pyflakes is missing is not a stop condition, and do not try to install it),
 `make test-sql` if docker is available (say if it is not). No network in tests. Do not commit; list the changed files in
 your last message.
+
+## Review dispositions (Fable blind review, rev 1 → rev 2, 2026-12-01)
+
+Verdict NEEDS FIXES; TREND_SQL and TREND_TILE_SQL re-run verbatim on the pinned image matched Proof A row for row; layout
+free and disjoint; Proofs B/C hold.
+1. Blocker, v0.0.8 asserts panels 8/9 are last: **replaced** by "last four are 8, 9, 10, 11", listed in Contract readers.
+2. `AND ma20 > ma20_prev` drop not killed by MIX: **added `MIXUP`** (above a falling MA; verified 整理, mutant 偏多).
+3. `>=` signal mutant survived FLAT: **added `EQ` and `EQD`**; each mutant names its occurrence.
+4. Tile boundary/mixed untested: **tile asserted** for B25, MIX, MIXUP, EQ, EQD.
+5. `text` colour = bright background: **`transparent`** (verified by Claude at v12.4.15 `createVisualizationColors.ts:108-110`, `colors.ts:121-128`).
+6. TAIEX rows collide with v0.0.8's: **dates fixed after every existing row, section runs last, TAIEX signal and Date asserted**.
+7. Tile substitution: **per-code from the raw SQL**, as `long_kline_sql`.
+8. Ambiguous `n >= 26`: **each threshold occurrence named**; B25 ma20/position/direction asserted.
+9. Unrounded comparison: **accepted and documented**.
+10. Stale dropped codes / ticker-only codes: **documented**.
+11. CHANGELOG date: **Claude writes the literal date at dispatch**.
+12. Panel 10 height: **13**.
