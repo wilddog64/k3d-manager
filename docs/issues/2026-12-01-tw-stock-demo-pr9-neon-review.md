@@ -9,7 +9,7 @@ log (`tsd-v008-pr9-review.run/agy.log`), untrusted model output, every claim che
 
 | # | Finding (Neon) | Severity | Disposition |
 |---|---|---|---|
-| 1 | `test_dashboard_sql_against_postgres` never runs the panel 8 / panel 9 SQL | should | fix in `docs/plans/tw-stock-demo-v0.0.8a-review-fixes.md` (to be written) |
+| 1 | `test_dashboard_sql_against_postgres` never runs the panel 8 / panel 9 SQL | should | fix in [`tw-stock-demo-v0.0.8a-review-fixes.md`](../plans/tw-stock-demo-v0.0.8a-review-fixes.md) |
 | 2 | Reload test selects only `close, value`: dropping COALESCE on `volume` or `trades` alone passes (`tests/test_sql.py:59-60`) | should | fix in v0.0.8a |
 | 3 | Panel 9 `up_value` red / `down_value` green overrides never asserted (`tests/test_assets.py:284-301`) | should | fix in v0.0.8a |
 | 4 | `{"stat":"OK","data":null}` or one non-date row makes `parse_taiex_hist` / `parse_fmtqik` raise; `_index_month` logs and drops the whole month | should | P3 [`docs/tw-stock-demo/bugs/2026-12-01-tw-stock-demo-taiex-parser-drops-month-on-bad-row.md`](../tw-stock-demo/bugs/2026-12-01-tw-stock-demo-taiex-parser-drops-month-on-bad-row.md), triaged to v0.0.9 |
