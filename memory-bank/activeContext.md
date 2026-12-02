@@ -54,3 +54,4 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 
 ## Log
 - Older entries (through 2026-11-30): `memory-bank/archive/activeContext-log-thru-2026-11-30.md`.
+- 2026-12-02 ~00:30 UTC: **tsd-v008a-review-fixes LANDED** tw-stock-demo `v0.0.8` `e1770a1` (pushed; PR #9 head), marked offline_tested — gate make test-all green (lint, 37 unit, 3 postgres), 5 mutants old-green/new-red. **agy-argon-retirement** verified (52/52 bats bash 5 + 3.2, 261 pytest, red-on-prefix N1-N3, mutants) and committed `384940e3` in worktree; land refused pending operator `--allow-instruction-files` (CLAUDE/AGENTS/GEMINI shared-block Argon→Neon). v1.48.0 drafts: claude-api-blind-reviewer (SDK, credit dashboard row) + prior-art-claude-judge (`13d21542`).

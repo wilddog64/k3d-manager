@@ -62,3 +62,5 @@
 
 ## Log
 - New entries go at the top of this file, under the title line.
+- [x] tw-stock-demo v0.0.8a review fixes landed `e1770a1` (2026-12-02), offline_tested. Next: operator merges PR #9 → pin bump → hub-deploy → V8-E2 live.
+- [ ] agy-argon-retirement: verified, awaiting operator `--allow-instruction-files` to land on v1.47.0; then E2 live + bugfix skill Argon→Neon.
