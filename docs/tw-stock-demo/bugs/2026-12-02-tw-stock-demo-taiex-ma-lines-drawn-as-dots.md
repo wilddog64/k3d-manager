@@ -1,0 +1,29 @@
+# tw-stock-demo: TAIEX K-line moving averages look dotted; 0050's do not
+
+**Status:** OPEN — captured, not triaged
+**Priority:** P3 (proposed; cosmetic, data is correct)
+**Introduced by:** tw-stock-demo v0.0.8 (`c3c07968`, TAIEX K-line panel 8)
+**Should have been caught by:** unknown
+**Introducing change reviewed:** unknown
+**Waiting on:** investigation — since 2026-12-02 (screenshot from the reporter requested)
+**Prior art:** docs/tw-stock-demo/bugs/2026-12-01-tw-stock-demo-kline-weekend-gaps.md (not scored) — read, different root cause
+
+## What happened
+
+The operator's friend (Taiwan market user), 2026-12-02 08:04: "加權的圖均線為何會一點一點的, 元大50的就不會" (why are the
+TAIEX chart's moving averages dot by dot, when 0050's are not).
+
+Hub DB, read-only, 2026-12-02 (`stock-demo-pg-0` via m5-air.local), panel 8's exact query: 200 rows 2026-02-02 to
+2026-12-02, 0 weekend rows, ma5 196 / ma20 181 / ma60 141 non-null (nulls only in the first n-1 rows, by design). TAIEX
+and 0050 daily moves agree (2026-11-16 −6.03% vs −5.90%; daily stddev 2.23% vs 2.34%); 0 TAIEX rows with inconsistent
+OHLC. So the data is complete.
+
+Panels 1 (0050) and 8 (TAIEX) on `main` (`2a50ef50`) differ only in description, unit, and `gridPos` (TAIEX w=24, h=8;
+0050 w=16, h=9). Neither sets `custom.showPoints`, so Grafana uses `auto`, which draws points when data is sparse for
+the width. Hypothesis (unconfirmed, Claude cannot render the hub Grafana): the wider TAIEX panel crosses the auto
+threshold at the 6-month default range, so each MA line shows a point per trading day.
+
+## Fix options (for triage)
+
+1. Set `custom.showPoints: "never"` on the ma5/ma10/ma20/ma60 overrides in panels 1 and 8 (confirm the cause from the
+   reporter's screenshot first).

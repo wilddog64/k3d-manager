@@ -27,3 +27,9 @@ Prove first, on the deployed Grafana version, whether a panel can draw a trading
 1. A panel with a category x-axis (an ECharts-based panel plugin), with the date as the label; needs a plugin install
    on the hub Grafana.
 2. Keep the built-in panels and accept the gaps; add a description line.
+
+## Recurrence
+
+2026-12-02 08:04, same reporter: "六日問題還沒解決?" (is the Saturday/Sunday problem still unsolved?). Operator relayed it;
+Claude proposed the category-axis plugin route (prove on the deployed Grafana first) for v0.0.10, pending the operator's
+decision.
