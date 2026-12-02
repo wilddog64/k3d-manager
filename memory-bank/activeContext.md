@@ -75,3 +75,4 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 - 2026-12-02: parser spec rev 2 intents E1/E2 APPROVED by operator ("Approved"); intent lines recorded; dispatching Luna as `tsd-v009-taiex-parser`.
 
 - 2026-12-02 11:2x — plan 2 rev 4 (`b812f047`): Slack slash `/cluster-refresh` and thread cluster-up/down/refresh/resume must name the cluster (operator "Yes, please"); Change 4, M5, N6, E4; Neon review `v148-p2-rev4-neon-review` running; intents re-approval pending. Plan 1 worker exited; pre-land verification running.
+- 2026-12-02 — plan 2 rev 5 (`c5c19016`): Neon rev 4 NEEDS FIXES, 8/8 confirmed and applied (thread `refresh` alias, webhook.bats:429, slack bats :74, N5 control, check before running-job, trust-vault-ca exempt, relay auto-deploys on main, help text). Intents unchanged from rev 4; awaiting operator approval. Plan 1 verify: N3 vacuous + N5 unpinned + unlisted bats edit → resumed worker (run 2, reason correction).
