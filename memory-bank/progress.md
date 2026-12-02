@@ -70,3 +70,4 @@
 - [x] Argon retirement LIVE-VERIFIED 2026-12-02. [x] PR #168 scope + hub smoke. [ ] PR #168 CI green on final head → operator merge.
 - [ ] Operator: approve + merge PR #168. Then cut v1.48.0 (first commit: releases-table row + held bug doc 6ed4933b + Neon plan 2 review issues doc).
 - [x] v1.47.0 released 2026-12-02. [ ] v1.48.0: hub-deploy for tw-stock-demo v0.0.8 pin; V8-E2; v0.0.9 dispatch; plan 2 Neon findings verify → child specs.
+- [x] Plan 2 placed v1.48.0 plan 6 (cap exception). [ ] P2/P4 probes; verify Neon rev 3 findings; child specs A/B/C.
