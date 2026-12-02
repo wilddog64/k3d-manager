@@ -10,6 +10,17 @@
 **Filed:** 2026-12-02
 Everything the worker needs is in this file.
 
+## Intent lines (operator, 2026-12-02)
+
+Drafted by Claude, corrected by the operator: line 1 after the operator asked "Users have to login Grafana to view
+dashboard right?" (confirmed live: `/d/tw-stock-demo` → 302 to `/login`, API 401 without credentials); lines 2 and 3:
+"I have no issues with 2 and 3".
+
+1. **For:** the operator and the people given a hub Grafana login, plus anyone shown screenshots.
+2. **Must never:** silently lose a whole month of the index because of one odd TWSE row, or hide that TWSE changed its
+   format entirely.
+3. **Done when:** a glitchy month still shows its other days, and a fully unreadable month shows up in the log.
+
 ## Why
 
 `stockdemo/parse.py` at `c3c07968`:
