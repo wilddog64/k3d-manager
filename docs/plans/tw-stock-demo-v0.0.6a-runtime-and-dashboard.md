@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.6 A — daily Job makes one attempt; Valuation shows names and plain dates; prices in NT$
 
-**Status:** IN PROGRESS — rev 2, Fable APPROVE WITH NITS applied (see Review dispositions); intents approved; dispatching (Claude, 2026-12-01)
+**Status:** LANDED — tw-stock-demo@bc2ba712 (auto: land 2026-12-01; verify pending); rev 2, Fable APPROVE WITH NITS applied (see Review dispositions); intents approved; dispatching (Claude, 2026-12-01)
 **Waiting on:** fix running — since 2026-12-01
 **Fixes:** P3 [`docs/tw-stock-demo/bugs/2026-12-01-tw-stock-demo-daily-cronjob-default-retries.md`](../tw-stock-demo/bugs/2026-12-01-tw-stock-demo-daily-cronjob-default-retries.md),
 P3 [`docs/tw-stock-demo/bugs/2026-11-30-tw-stock-demo-unpruned-old-dashboard-blocks-sidecar-provider.md`](../tw-stock-demo/bugs/2026-11-30-tw-stock-demo-unpruned-old-dashboard-blocks-sidecar-provider.md),
