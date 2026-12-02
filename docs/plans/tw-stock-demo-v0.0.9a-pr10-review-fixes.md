@@ -1,6 +1,8 @@
 # tw-stock-demo v0.0.9a — PR #10 review fixes: keep index and stock data apart in the trend table, close three test gaps
 
-**Status:** DRAFT rev 1 — awaiting Neon blind review and operator intent approval; not dispatched
+**Status:** READY rev 1 — intent E1 approved by the operator 2026-12-02; dispatch waits on the Neon blind spec review
+**Intent approved:** operator, 2026-12-02
+**Intent approval words:** "Approved" (E1 as shown, before the Neon review; re-asked if the review changes it)
 **Parent:** [`tw-stock-demo-v0.0.9-ma20-trend.md`](tw-stock-demo-v0.0.9-ma20-trend.md) (landed `fe7eadc`) and [`tw-stock-demo-v0.0.9-taiex-parser-bad-row.md`](tw-stock-demo-v0.0.9-taiex-parser-bad-row.md) (landed `6195957`). Everything you need is in this file.
 **Source:** Neon blind review of PR #10, 2026-12-02 (`tsd-v009-pr10-review`): findings 1, 2, 3, 4, 5. Claude confirmed findings 3 and 5 by mutants on the PR head `cb0e274` (each mutant passes every current test).
 **Approval:** operator, 2026-12-02 — "Let's do 0.0.9a first" (fix before the PR #10 merge, as v0.0.8a did for PR #9)

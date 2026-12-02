@@ -17,7 +17,7 @@ from line 286), `tests/test_export.py` (`test_daily_taiex_month_merge_and_failur
 
 | File | Change |
 |---|---|
-| everything named above | read only |
+| `dashboards/tw-stock-demo.json`, `tests/test_assets.py`, `tests/test_sql.py`, `tests/test_export.py`, `stockdemo/export.py`, `sql/schema.sql` | read only |
 
 ## Questions
 
