@@ -1,12 +1,13 @@
 # agy no longer offers gemini-4-argon-medium; the dispatch default and the Argon review role still name it
 
-**Status:** LANDED — `26644b7a` on `k3d-manager-v1.47.0` (Luna; verified by Claude 2026-12-02: bats 52/52 bash 5 + 3.2, pytest 261, red on pre-fix N1–N3, mutants); E2 live check pending
+**Status:** LIVE-VERIFIED — `26644b7a` on `k3d-manager-v1.47.0`; E2 passed 2026-12-02 (agy dispatch without `--model` started on `gemini-4-neon-medium`, `model_source: default`)
+**Live evidence:** 2026-12-02 · run v1470-plan2-rev3-neon-e2 · env m4-air · scenario agy-dispatch-no-model · commit 26644b7ac18d7272558cb18022dd2b1bd9b91b7c · proves E2
+**Fix commit:** 26644b7ac18d7272558cb18022dd2b1bd9b91b7c
 **Priority:** P2 (proposed; Neon classifies)
 **Classified:** P2 (high end; P1 only if a release PR review is blocked and nobody passes `--model`) by Fable (claude-fable, blind; agy unusable: login keychain locked), 2026-12-01
 **Introduced by:** pre-existing (default set in `61256041`, 2026-10-25; the model was withdrawn upstream about 2026-12-01)
 **Should have been caught by:** none
 **Introducing change reviewed:** unknown
-**Waiting on:** live check — since 2026-12-02
 **Intent approved:** operator, 2026-12-01
 **Intent approval words:** "approved" (rev 2 intents E1, E2, E3 as shown ~20:45 PST; Hydrogen medium as third gemini.sh choice accepted)
 **Triage:** patch → k3d-manager v1.47.0 (operator, 2026-12-01: "please dispatch Argo-retrement P2 to luna")
