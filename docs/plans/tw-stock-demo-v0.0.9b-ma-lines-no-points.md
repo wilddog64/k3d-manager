@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.9b — K-line moving averages drawn as lines, without a dot on every day
 
-**Status:** READY rev 1 — intent approved by the operator 2026-12-02; dispatch waits on the Neon blind spec review
+**Status:** READY rev 2 — intent approved by the operator 2026-12-02; Neon blind spec review NEEDS FIXES (all applied)
 **Intent approved:** operator, 2026-12-02
 **Intent approval words:** "Approved" (intent lines 1-3, E1, E2 and fill-ins as shown)
 **Approval:** operator, 2026-12-02 — "Go for 0.0.10", then "Can we do this at 0.0.9?" (moved from the v0.0.10 stub; ships with the v0.0.9 promote)
@@ -33,15 +33,21 @@ In panel 1 ("K-line ${code:text}") and panel 8 ("TAIEX 加權指數"), each of t
 {"id": "custom.showPoints", "value": "never"}
 ```
 
-Eight overrides in all. Keep the file's existing formatting (2-space JSON as written by the repo today); nothing else
-changes: no SQL, no other panel, no `defaults`, no layout.
+Eight overrides in all. **Edit the eight override blocks in place, matching each panel's local indentation** (panels
+8-11 are indented two spaces less than panels 1-6, and some arrays are on one line); **do not re-serialize the file**
+— `json.dumps(..., indent=2)` rewrites 488 lines. Nothing else changes: no SQL, no other panel, no `defaults`, no
+layout.
 
 ## Change 2 — `tests/test_assets.py`
 
-Add `test_dashboard_v009b_ma_lines_no_points`: for panels 1 and 8 and each of `ma5`, `ma10`, `ma20`, `ma60`, the
-override's properties contain `{"id": "custom.showPoints", "value": "never"}`, and its `color` and `custom.lineWidth`
-properties are unchanged (`lineWidth` 1; colors `#f2cc0c`, `#8ab8ff`, `#ca95e5`, `#ff9830`). The existing assertion that
-panel 8's overrides equal panel 1's (line 301) stays.
+Add `test_dashboard_v009b_ma_lines_no_points`, asserting **exact equality** of `panels[pid]["fieldConfig"]["overrides"]`
+for panels 1 and 8 with one expected list: exactly four overrides, in order, each
+`{"matcher": {"id": "byName", "options": <name>}, "properties": [{"id": "color", "value": {"mode": "fixed",
+"fixedColor": <color>}}, {"id": "custom.lineWidth", "value": 1}, {"id": "custom.showPoints", "value": "never"}]}` for
+`ma5` `#f2cc0c`, `ma10` `#8ab8ff`, `ma20` `#ca95e5`, `ma60` `#ff9830`. Exact equality (not membership, and not via
+`_overrides_by_name`, which drops `matcher.id` and duplicates) also catches a later conflicting `showPoints`, a changed
+matcher, or an extra override. The existing assertion that panel 8's overrides equal panel 1's (line 301) and the
+exact `defaults` checks (`:272` panel 1, `:298` panel 8) stay.
 
 ## Change 3 — `CHANGELOG.md`
 
@@ -82,18 +88,18 @@ must:
 must_not:
   - id: N1
     text: "an MA line on either K-line panel falls back to Grafana's auto points"
-    red_on_prefix: "2a50ef5 has no showPoints on any override: the new test fails on all eight"
+    red_on_prefix: "3c564ef has no showPoints on any override (all eight lack it): the new test fails"
   - id: N2
     text: "the fix lands on one panel only"
     red_on_prefix: "mutant removing showPoints from panel 8 only: the new test and the :301 equality fail"
   - id: N3
     text: "the fix is applied through defaults, touching the candles"
-    red_on_prefix: "invariant on 2a50ef5 (defaults carry no showPoints); pinned by M2 — mutant adding showPoints to panel 1 defaults fails the new test"
+    red_on_prefix: "invariant on 3c564ef (defaults carry no showPoints); pinned by the existing exact defaults checks — mutant adding custom.showPoints to panel 1 defaults fails test_dashboard_v005_polish (:272), to panel 8 defaults fails test_dashboard_v008_taiex (:298)"
 evidence:
   - id: E1
     proves: [M1, M2, N1, N2, N3]
     kind: offline
-    command: "Claude on m4, pyflakes 3.2.0 venv: make test-all green; new test red on 2a50ef5; mutants N2, N3 and showPoints=auto each red; git diff limited to the eight overrides, the new test and one CHANGELOG line"
+    command: "Claude on m4, pyflakes 3.2.0 venv: make test-all green; new test red on 3c564ef; mutants each red: N2, N3 (panel 1 and panel 8 defaults), showPoints=auto, a trailing conflicting showPoints=auto, matcher byName→byType, an extra byRegexp ma.* override; git diff limited to the eight overrides, the new test and one CHANGELOG line"
     intent: "The tests fail if any moving-average line on either K-line chart can show a dot on every trading day again, and the candles, prices and averages are untouched."
   - id: E2
     proves: [M1]
@@ -113,3 +119,18 @@ docker and may be unavailable: say so, and Claude runs it.
 
 Changes 1-3 only; `make lint` and `make test` green. Last message: the diff summary, exact commands and counts, and
 anything you could not run.
+
+## Review dispositions (rev 1 → rev 2, 2026-12-02)
+
+Neon (blind, `gemini-4-neon-medium` via `--role review`): NEEDS FIXES. It confirms `custom.showPoints: never` is the
+right Grafana 12.x override for the candlestick's extra line fields and leaves candles, tooltips and legend alone.
+Claude checked findings 1 and 3 against the code (defaults pinned at `:272`/`:298`; re-serializing changes 488 lines).
+
+| Finding | Disposition |
+|---|---|
+| 1: N3 cited the new test; defaults are pinned by existing tests | **Applied** (N3 cites `:272`, `:298`) |
+| 2: membership test passes with conflicting / mis-matched / extra overrides | **Applied**: exact equality of both override lists (Change 2); three mutants added to E1 |
+| 3: re-serializing the dashboard rewrites 488 lines | **Applied**: edit in place, never re-serialize (Change 1) |
+| 4: base SHA and N1 wording | **Applied** (`3c564ef`, same tree as `2a50ef5`) |
+
+Intent unchanged.
