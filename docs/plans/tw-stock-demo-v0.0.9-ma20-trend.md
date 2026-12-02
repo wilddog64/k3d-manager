@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.9 — MA20 trend signal (均線趨勢): table for all stocks and TAIEX, tile for the selected stock
 
-**Status:** READY — rev 2; intents V9-E1, V9-E2 approved by the operator 2026-12-01; dispatch gated on a Fable re-review of rev 2 and on the v0.0.8 merge
+**Status:** READY — rev 2; intents V9-E1, V9-E2 approved by the operator 2026-12-01; Fable re-review of rev 2 APPROVE WITH NITS (applied); dispatch gated on the v0.0.8 merge and on Claude replacing `<DATE>` in Change 3 with that merge date
 **Intent approved:** operator, 2026-12-01
 **Approval:** operator 2026-12-01 — shared a Taiwan explainer of the moving-average rule ("均線就像是一條小路": price above a
 rising MA → 股票可能會漲; price below a falling MA → 股票可能會跌) and asked "do you think we can achieve these two"; answered
@@ -40,6 +40,9 @@ in the MA's direction.
   `B25 | 2026-01-26 | 125 | 115.50 | 均線上 | 往上 | 偏多`;
   `MIX | 2026-01-31 | 50 | 116.50 | 均線下 | 往上 | 整理`;
   `NEW | 2026-01-25 | 124 | | | | 資料不足`; `UP | 2026-01-31 | 130 | 120.50 | 均線上 | 往上 | 偏多`.
+  Rev 2 series re-run by Fable on the same image, 2026-12-01, with v0.0.8's test rows present: `MIXUP 150 | 112.00 |
+  均線上 | 往下 | 整理`; `EQ` and `EQD` `貼近均線 | 整理` (往上 / 往下); `TAIEX 加權指數 2026-12-31 偏多` (first row); every named
+  mutant changes the named row.
 - **Proof B (coloured table cell).** Grafana `v12.4.15`, read 2026-12-01 by Claude via the GitHub API:
   `packages/grafana-schema/src/common/common.gen.ts:732-738` `TableCellDisplayMode.ColorBackground = 'color-background'`;
   `:1057-1059` `TableFieldOptions.cellOptions: TableCellOptions`. So a field override property
@@ -121,7 +124,7 @@ No other panel, the annotation, templating, uid or title changes.
     "/^signal$/"`), gridPos, title and description exact; panels 10 and 11 are the last two elements of `d["panels"]`;
     both descriptions contain `not investment advice`; `"unit"` appears nowhere in panels 10/11 `fieldConfig`.
   - v0.0.8's assertion in `test_dashboard_v008_taiex` that panels 8 and 9 are the last two elements of `d["panels"]`
-    becomes `[p["id"] for p in d["panels"]][-4:] == [8, 9, 10, 11]` (the only v0.0.8 test edit allowed).
+    becomes `[p["id"] for p in d["panels"]][-4:] == [8, 9, 10, 11]` (the only edit inside `test_dashboard_v008_taiex`).
   - `expected_grid` gets `10` and `11`; `_disjoint` still asserted. The postgres-panel id set gains 10 and 11. The title
     map gains `10: "均線趨勢 (MA20)"`, `11: "均線趨勢 ${code:text}"`.
 - **`tests/test_sql.py`** `test_dashboard_sql_against_postgres`: add `"trend"` (panel 10, by id) and `"trend_tile"`
@@ -261,3 +264,11 @@ free and disjoint; Proofs B/C hold.
 10. Stale dropped codes / ticker-only codes: **documented**.
 11. CHANGELOG date: **Claude writes the literal date at dispatch**.
 12. Panel 10 height: **13**.
+
+## Review dispositions (Fable re-review, rev 2 → rev 3, 2026-12-01)
+
+Verdict APPROVE WITH NITS; all 12 rev 1 findings confirmed fixed; every named mutant (plus the unlisted tile `>=`/`<=`)
+killed by its named series on the pinned image.
+- N1 `<DATE>` placeholder: **dispatch gate in Status** (Claude fills the v0.0.8 merge date first).
+- N2 "only v0.0.8 test edit": **reworded** to "the only edit inside `test_dashboard_v008_taiex`".
+- N3 Proof A predates the rev 2 series: **rev 2 re-run line added**.
