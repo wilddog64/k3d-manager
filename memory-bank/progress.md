@@ -1,4 +1,5 @@
 # Progress — v1.47.0 in progress (older entries: `memory-bank/archive/progress-2026-12-01.md` (full text before the 2026-12-01 trim), then `memory-bank/archive/progress-2026-11-28.md` (full text of this file before compression), then `-2026-11-22.md`, `-2026-11-21.md`, `-2026-11-20.md`; open work lives in `docs/bugs/` Waiting-on lines and the dispatch ledger)
+- 2026-12-01 PST — lib-foundation v0.5.14 tagged + subtree pull 7b65a382 (ACG two-step login); tw-stock-demo v0.0.8 landed 17e92438, offline_tested, PR #9 open.
 - 2026-12-01 PST — Operator approved V8 + V9 intents. DISPATCHED tsd-v008-taiex-kline (Luna). v0.0.9 READY, Fable re-review running. Pushed k3d-manager-v1.47.0 to 7bd50696.
 - 2026-12-01 PST — v0.0.8 rev 3 (Fable APPROVE WITH NITS applied; dedupe, index stage last, backfill risk in E2); intents sent to operator. v0.0.9 MA20 trend spec rev 1 (table + tile; operator "yes, please"), Fable review.
 - 2026-12-01 PST — v0.0.8 spec rev 2: Fable rev 1 NEEDS FIXES (14 findings) applied; operator: panel top, FMTQIK turnover in, 10 stocks (mixed sectors). FMTQIK + MIS-10 proven live. Fable re-review.
