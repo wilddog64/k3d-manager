@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.8 — TAIEX index K-line and turnover (加權指數), 10 stocks, code-labelled stock K-line
 
-**Status:** DRAFT — rev 2 (Fable NEEDS FIXES applied; scope grown by operator: TAIEX turnover, 10 stocks), in Fable re-review
+**Status:** DRAFT — rev 3 (Fable rev 2 APPROVE WITH NITS, all 9 applied); awaiting operator intent approval
 **Intent approved:** pending
 **Approval:** operator 2026-12-01 — "please write the TAIEX index spec" after a Taiwan market user read the stock K-line's
 Y axis as wrong ("應該是三四萬點", should be 30-40 thousand points): the user expected the TAIEX index, which the demo does
@@ -71,6 +71,13 @@ All probes from m4, read-only, `curl -A "tw-stock-demo/0.0.1 (educational demo)"
 - The daily CronJob runs at 15:30 Taipei (`deploy/jobs.yaml:8-9`). Same-day publication of the TAIEX rows by then is not
   proven (the probes ran at 10:30). A day missed inside a month is filled by the next daily run (it re-reads the month).
   The previous-month request during days 1-7 covers the month boundary. V8-E2 checks `max(trade_date)` after a daily run.
+  If FMTQIK is not yet published at 15:30, that day shows on panel 8 with no panel 9 bar until the next daily run
+  (COALESCE keeps it safe).
+- The backfill grows from 44 proven TWSE requests to 121 (about 6 minutes of sync time on every ArgoCD sync). Worst case if
+  TWSE stops answering: `fetch.get_json` waits up to 41 s per failing request (20 s timeout, one retry, 1 s pause), so
+  121 × 41 s ≈ 83 min, past the Job's `activeDeadlineSeconds: 1800`: the Job is killed with nothing loaded and the Sync
+  hook fails. A TWSE refusal is also hidden for stocks (they fall back to FinMind). V8-E2 checks the sources and the
+  backfill log.
 
 ## Change 1 — parsers (`stockdemo/parse.py`)
 
@@ -112,11 +119,15 @@ def parse_fmtqik(data):
 - `daily(out, sleeper=time.sleep)`: initialise `index_rows=[]` next to `vals=[]; flows=[]`. Inside the existing `if latest:`
   block, after the T86 `try`: if `latest.day <= 7`, first `_index_month` for the previous month, then `_index_month` for
   `latest`'s month; `pace` calls `sleeper(3)` (every request here follows the T86 request, so each is paced). Rows for
-  the same date from both calls cannot occur (different months). Always write `out/"index.csv"` with `INDEX_FIELDS`. The
-  return value is unchanged (bars decide). `main()` keeps calling `daily(a.out)`.
+  Before `_write`, dedupe `index_rows` by `trade_date`, last wins (an upstream response for the wrong month would
+  otherwise put the same `(code, trade_date)` twice in `index.csv`, and Postgres rejects that upsert, failing the whole
+  load). Always write `out/"index.csv"` with `INDEX_FIELDS`. The return value is unchanged (bars decide). `main()` keeps
+  calling `daily(a.out)`; note: the `sleeper=time.sleep` default is bound at definition time, so patching `time.sleep`
+  does not affect it (pass a sleeper in tests).
 - `backfill()`: after the per-ticker loop, `for year,month in reversed(months_list)`: `_index_month(year, month, pace)`
   where `pace` does `if twse_calls: sleeper(3)` then `twse_calls += 1` (same counter as STOCK_DAY; use `nonlocal` or a
-  one-element list). Always write `out/"index.csv"`. The return value is unchanged (`0 if rows else 2`, stock rows only).
+  one-element list). Dedupe `index_rows` by `trade_date` (last wins) before `_write`, as in `daily()`. Always write
+  `out/"index.csv"`. The return value is unchanged (`0 if rows else 2`, stock rows only).
   No FinMind fallback for TAIEX.
 
 ## Change 3 — SQL (`sql/schema.sql`, `sql/load.sql`)
@@ -124,7 +135,8 @@ def parse_fmtqik(data):
 - `schema.sql`, new last line:
   `CREATE TABLE IF NOT EXISTS index_bar (code text NOT NULL, trade_date date NOT NULL, open numeric NOT NULL, high numeric NOT NULL, low numeric NOT NULL, close numeric NOT NULL, volume bigint, value bigint, trades bigint, source text NOT NULL, PRIMARY KEY(code, trade_date));`
   (turnover columns nullable: FMTQIK can fail while MI_5MINS_HIST succeeds).
-- `load.sql`, after the `inst_flow` upsert and before the ticker stage, in the file's style:
+- `load.sql`, appended at the END of the file, after the ticker upsert (so stock data and names never depend on the index
+  stage), in the file's style:
   `CREATE TEMP TABLE stage_index (code text, trade_date date, open numeric, high numeric, low numeric, close numeric, volume bigint, value bigint, trades bigint, source text);`,
   `\copy stage_index FROM 'index.csv' CSV HEADER`,
   `INSERT INTO index_bar SELECT * FROM stage_index ON CONFLICT(code,trade_date) DO UPDATE SET open=EXCLUDED.open,high=EXCLUDED.high,low=EXCLUDED.low,close=EXCLUDED.close,volume=COALESCE(EXCLUDED.volume,index_bar.volume),value=COALESCE(EXCLUDED.value,index_bar.value),trades=COALESCE(EXCLUDED.trades,index_bar.trades),source=EXCLUDED.source;`
@@ -178,24 +190,29 @@ literally (`加權指數`, `億元`), never as `\u` escapes; keep the 2-space st
     body, `None`, and the fixture with `stat "FAIL"`; a row with `"--"` turnover and a 3-element row are dropped.
 - **`tests/test_export.py`**:
   - `test_daily_headers_and_degrade`: add `"MI_5MINS_HIST"` and `"FMTQIK"` fixtures to `data`; call `daily(tmp_path,
-    sleeper=lambda s: None)`; `index.csv` in the exists list with header `code,trade_date,open,high,low,close,volume,value,trades,source`;
+    sleeper=lambda s: None)` here and in the `daily()` calls at `:20` and `:45` (else each sleeps about 6 s); `index.csv` in the exists list with header `code,trade_date,open,high,low,close,volume,value,trades,source`;
     with only the two TAIEX URLs raising, `daily()` still returns 0 and `index.csv` is header-only; the all-offline case
     still returns 2.
   - New `test_daily_taiex_latest_month_and_turnover`: STOCK_DAY_ALL fixture (latest 2026-11-27, day > 7) → exactly one
     MI_5MINS_HIST and one FMTQIK request, both `date=20261101` and `response=json`; `index.csv` has the 3 dates with
     OHLC and turnover (2026-11-02 value `799687507911`); sleeps are `[3, 3]`; `bars.csv` and `tickers.csv` contain no
-    `TAIEX`. With FMTQIK raising, `index.csv` keeps the 3 OHLC rows with empty volume/value/trades.
-  - New `test_daily_taiex_previous_month_early_in_month`: a STOCK_DAY_ALL fake whose rows are dated `1151203` (latest
-    2026-12-03) → TAIEX/FMTQIK requests for `20261101` then `20261201`, in that order; sleeps `[3, 3, 3, 3]`.
+    `TAIEX`. With FMTQIK raising, `index.csv` keeps the 3 OHLC rows with empty volume/value/trades. Merge by date: with an
+    FMTQIK body lacking 2026-11-03 and carrying an extra 2026-11-05, `index.csv` has 3 rows, 2026-11-03 with empty
+    turnover, the other two with their own values, and no 2026-11-05 row.
+  - New `test_daily_taiex_previous_month_early_in_month`: a STOCK_DAY_ALL fake whose rows are dated `1151207` (latest
+    2026-12-07, the boundary) → TAIEX/FMTQIK requests for `20261101` then `20261201`, in that order; sleeps `[3, 3, 3, 3]`.
+    The same fake dated `1151208` → one month only (`20261201`), sleeps `[3, 3]`. When both months return the same 202611
+    fixtures, `index.csv` has exactly 3 data rows (dedupe).
   - `test_daily_ticker_names`: add the two TAIEX fixtures to its `data` (its fake would otherwise raise `StopIteration`).
   - `test_backfill_throttle_and_otc_fallback`: `index.csv` exists with the header (the fake raises for TAIEX).
-  - New `test_backfill_exit_code_ignores_taiex`: STOCK_DAY returns `twse_stock_day_2330_202611.json`, TAIEX/FMTQIK raise →
+  - New `test_backfill_exit_code_ignores_taiex` (`monkeypatch.setenv("STOCKDEMO_TICKERS","2330:tse")`, `months=1`,
+    `sleeper=lambda s: None`): STOCK_DAY returns `twse_stock_day_2330_202611.json`, TAIEX/FMTQIK raise →
     `backfill()` returns 0 and `index.csv` is header-only; converse: STOCK_DAY returns `{"data":[]}`, TAIEX/FMTQIK return
     the fixtures → returns 2 and `index.csv` has rows.
   - `test_backfill_eleven_months_are_consecutive_and_paced`: collect MI_5MINS_HIST and FMTQIK `date` params; each equals
     the 11 expected `YYYYMM01` in order; `sleeps == [3]*32` (was `[3]*10`: 11 STOCK_DAY + 11 + 11 TWSE requests, the first
     unpaced).
-  - New `test_default_tickers_are_ten` (in `tests/test_live.py` next to `:76`, env unset): `tickers()` equals the 10 pairs
+  - New `test_default_tickers_are_ten` (in `tests/test_live.py` next to `:76`, `monkeypatch.delenv("STOCKDEMO_TICKERS", raising=False)`): `tickers()` equals the 10 pairs
     of Change 4 in order.
 - **`tests/test_sql.py`**:
   - `test_sql_upserts_are_idempotent` and `test_cronjob_load_without_optional_reader_password` also write `index.csv`
@@ -223,7 +240,8 @@ literally (`加權指數`, `億元`), never as `\u` escapes; keep the 2-space st
     panel 9 `rawSql == TURNOVER_SQL` (new constant, the literal from Change 5); `"${code"` in neither; panel 8
     `fieldConfig.defaults == {"unit": "locale", "decimals": 2}`; no `NT$` in `panels[8]["fieldConfig"]` or
     `panels[9]["fieldConfig"]` (the description mentions NT$ on purpose); panel 8 `options` and overrides equal panel 1's;
-    panel 9 overrides map `up_value` → red, `down_value` → green; both descriptions exact; panels 8 and 9 are the last two
+    panel 9 type `timeseries` and `fieldConfig.defaults == {"custom": {"drawStyle": "bars", "fillOpacity": 80}, "unit":
+    "locale", "decimals": 0}`; panel 9 overrides map `up_value` → red, `down_value` → green; both descriptions exact; panels 8 and 9 are the last two
     elements of `d["panels"]` in that order; the `Low` filter is still `{"exclude": false, "ids": [1]}`; panel 1 `rawSql`
     still `KLINE_V005_SQL`.
 
@@ -233,7 +251,8 @@ literally (`加權指數`, `億元`), never as `\u` escapes; keep the 2-space st
   month per request, website JSON); `:3` says fixtures were captured 2026-11-30 and 2026-12-02; `:37` becomes 121 TWSE
   requests (99 STOCK_DAY for 9 listed stocks + 11 MI_5MINS_HIST + 11 FMTQIK, about 6 minutes) and 11 FinMind.
 - `docs/data-model.md`: `index_bar` row; `index.csv` in the CSV section; dashboard rows for `TAIEX 加權指數` and `TAIEX
-  turnover (億元)`; the K-line row notes the title shows the selected code.
+  turnover (億元)`; the K-line row notes the title shows the selected code; the turnover bar can lag the index bar by one
+  daily run (Known limit).
 - `docs/architecture.md:38-44`: daily also reads MI_5MINS_HIST and FMTQIK (and the previous month during days 1-7) and
   writes `index.csv`; backfill also reads both per month.
 - `docs/operations.md:30` and `README.md:23`: the new 10-code default. `README.md:10`: the feature list adds the TAIEX
@@ -272,7 +291,8 @@ Grep of tw-stock-demo at `7746042` for `load.sql`, `index.csv`, `\copy`, `candle
 tw-stock-demo panel/table references, 2026-12-01:
 
 - **CSV set read by `sql/load.sql` (writers `stockdemo/export.py` daily + backfill):** both Jobs' load container
-  (`deploy/jobs.yaml:43,93`; a missing `index.csv` fails `\copy` and the run, hence "always write it");
+  (`deploy/jobs.yaml:43,93`; a missing `index.csv` or a duplicate `(code, trade_date)` in it fails the load, hence
+  "always write it" and the dedupe; the index stage runs last so the other upserts are already done);
   `tests/test_sql.py:13` and `:84` write their own CSVs (add `index.csv`).
 - **Tables (writer `sql/schema.sql`):** `index_bar` new; reader Grafana via `grafana_ro` (Proof E); `tests/test_sql.py`.
 - **`daily()` signature:** `stockdemo/export.py` `main()` (unchanged call); `tests/test_export.py:15,20,22,45` (pass a
@@ -308,7 +328,7 @@ must:
     text: the default ticker list is the 10 codes of Change 4, existing five first
 must_not:
   - id: V8-N1
-    text: a TAIEX or FMTQIK failure changes the exit code of daily or backfill, or leaves index.csv missing (red on 7746042, which writes no index.csv)
+    text: a TAIEX or FMTQIK failure changes the exit code of daily or backfill, leaves index.csv missing, or writes a duplicate date into it (red on 7746042, which writes no index.csv)
   - id: V8-N2
     text: a TAIEX panel follows the code picker, reads daily_bar, or has a NT$ unit (red on 7746042, which has no panels 8/9)
   - id: V8-N3
@@ -332,7 +352,8 @@ evidence:
       second load PK violation); DO NOTHING instead of DO UPDATE (N3, changed close not applied); COALESCE removed (N3,
       turnover erased); index rows appended to bars in daily (N3); stat check removed (N4); len guard removed (N4);
       None filter removed in either parser (N4); TAIEX pace removed in backfill or daily (N5); months not reversed (N5);
-      previous-month request removed (N5); one new code dropped from the default (N6); the test_sql id lookup reverted
+      previous-month request removed (N5); boundary `latest.day <= 7` changed to `< 7` or `<= 3` (N5); dedupe removed
+      (N1); positional instead of by-date merge (M1); one new code dropped from the default (N6); the test_sql id lookup reverted
       with panel 8 moved first (stock K-line test reads TAIEX)
     intent: >-
       The tests fail if a TAIEX outage can break the daily or backfill run or wipe stored turnover, if the index charts
@@ -345,7 +366,9 @@ evidence:
       After the operator merges the v0.0.8 PR, Claude bumps the pin and the operator runs make hub-deploy (the sync runs
       the backfill hook). Claude, read-only over ssh m5-air.local, psql in stock-demo-pg-0: index_bar TAIEX has about 11
       months of rows, closes in the tens of thousands, value non-null on most rows, 0 weekend rows; 0 TAIEX rows in
-      daily_bar and ticker; daily_bar has 10 codes; the dashboard ConfigMap panels 8/9 match Change 5. After the next
+      daily_bar and ticker; daily_bar has 10 codes; SELECT code, source, count(*) FROM daily_bar GROUP BY 1,2 shows
+      every tse code with source twse only and about 11 months of rows (no silent FinMind fallback); the backfill
+      export log has no `TWSE <code>`, `TAIEX` or `FMTQIK` error lines; the dashboard ConfigMap panels 8/9 match Change 5. After the next
       weekday 15:30 Taipei daily run: max(trade_date) in index_bar equals max(trade_date) in daily_bar, and the five new
       codes have names in ticker. Operator screenshot of https://grafana.3ai-talk.org/d/tw-stock-demo: TAIEX 加權指數 and
       TAIEX turnover at the top (around 40,000 points, about 10,000 億), the stock K-line titled "K-line 2330 台積電", and 10
@@ -383,3 +406,20 @@ Verdict NEEDS FIXES. Fable applied rev 1 in a scratch copy: 34 passed / 3 skippe
 13. OQs: **resolved** in the Approval line (top placement; turnover in).
 14. Daily pacing: **3 s between daily TWSE requests** (now up to 5), via `daily(out, sleeper)`.
 Scope added by the operator after rev 1: FMTQIK turnover (panel 9, Change 1-3) and 10 stocks (Change 4).
+
+## Review dispositions (Fable re-review, rev 2 → rev 3, 2026-12-01)
+
+Verdict APPROVE WITH NITS; all 14 rev 1 findings confirmed fixed. Fable checked Changes 1, 2 and 4 in a scratch copy
+(config alone 31 passed / 3 skipped; daily sleeps `[3, 3]` and `[3, 3, 3, 3]`; backfill 32 sleeps; every listed mutant
+traced to a killing test).
+1. Duplicate date in `index.csv` fails the load (`ON CONFLICT DO UPDATE command cannot affect row a second time`):
+   **dedupe by date in daily and backfill**, tested; **index stage moved to the end of `load.sql`**.
+2. `test_backfill_exit_code_ignores_taiex` would sleep minutes and hit FinMind: **tickers, months, sleeper stated**;
+   sleepers for the `:20` and `:45` daily calls.
+3. 121-request backfill unproven, throttle hidden, 83-min timeout worst case: **Known limit + V8-E2 source/log checks**.
+4. Panel 9 shape: **type and `fieldConfig.defaults` asserted**.
+5. Merge by date: **missing/extra FMTQIK date case**.
+6. Boundary: **day 7 and day 8 cases**.
+7. **`delenv`** in the default-tickers test.
+8. **Note** on the definition-time `sleeper` default.
+9. Turnover lag: **Known limit + data-model note**.
