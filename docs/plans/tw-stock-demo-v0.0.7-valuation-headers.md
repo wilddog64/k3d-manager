@@ -1,7 +1,6 @@
 # tw-stock-demo v0.0.7 — Valuation table: readable headers and dividend yield in %
 
-**Status:** LANDED — tw-stock-demo@7746042 (land 2026-12-01; offline verified by Claude: make test-all green in the pyflakes venv, red on 1e06eaa, 10/10 mutants killed, SQL and other panels byte-identical; ladder mark offline_tested); PR #8 open; live check V7-E2 after merge and promote
-**Waiting on:** live check
+**Status:** LIVE-VERIFIED — tw-stock-demo v0.0.7 merge 990497f2 (landed 7746042), hub promote hub-promote/20261202T012801Z; V7-E2 pass (deployed panel 3 fieldConfig equals Change 1; operator screenshot: Code | Date | P/E | Dividend yield, 3.15% / 0.96% / 1.34%); ladder mark live_verified (Claude, 2026-12-01). OQ1 confirmed live: P/B cut off, captured as docs/tw-stock-demo/bugs/2026-12-01-tw-stock-demo-valuation-pb-column-cut-off.md
 **Intent approved:** operator, 2026-12-01
 **Approval:** operator 2026-12-01 — live dashboard review of v0.0.6 ("dividend_yild does not have $NT … can you remove _?");
 choice "Readable + % (Recommended)": headers `Code | Date | P/E | Dividend yield | P/B`, dividend yield shown as `3.15%`
