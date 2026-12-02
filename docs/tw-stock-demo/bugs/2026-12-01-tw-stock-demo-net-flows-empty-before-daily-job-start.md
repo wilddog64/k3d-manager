@@ -2,6 +2,7 @@
 
 **Status:** OPEN — the v0.0.6 panel note is live (flows panel description, hub 2026-12-01); the real fix (T86 backfill) is carried to tw-stock-demo v0.1.0
 **Priority:** P3 (proposed; Argon classifies)
+**Classified:** P3 (note: Waiting on `dispatch` applies only to the v0.1.0 backfill) by Fable (claude-fable, blind; agy unusable: login keychain locked), 2026-12-01
 **Introduced by:** tw-stock-demo v0.0.1 (`backfill()` writes an empty flows.csv by design); made visible by v0.0.5b (`1b0082b`, 11-month bar backfill fills the other panels across the range)
 **Should have been caught by:** spec
 **Introducing change reviewed:** yes (Fable)

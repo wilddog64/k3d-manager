@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured, not triaged
 **Priority:** P3 (proposed; Argon classifies)
+**Classified:** P3 by Fable (claude-fable, blind; agy unusable: login keychain locked), 2026-12-01
 **Introduced by:** unknown (the `_run_command --soft -- git diff --quiet` lines in `bin/k3dm-hub-deploy` arrived by v1.44.0, `46ec5b36`)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
@@ -19,8 +20,9 @@ Operator `make hub-deploy REF=52e7254a` on m5-air, 2026-12-01 ~23:15Z (deploy/hu
 `bin/k3dm-hub-deploy:200` and `:315` run `git diff --quiet` through `_run_command --soft`, whose failure message
 (lib-foundation `_run_command`) is printed for any non-zero exit. For `git diff --quiet`, exit 1 means "the trees
 differ" — the expected answer on any release that touches those paths — so every such deploy prints a false failure
-right before the step it gates (appset reapply, webhook restart). A real error (exit 128) takes the same "differs"
-branch and prints the same text, so the two cannot be told apart from the output.
+right before the step it gates (appset reapply, webhook restart). Correction (Fable classification, verified by Claude 2026-12-01): a real error is NOT confused with "differs": `bin/k3dm-hub-deploy:203`
+and `:317` stop the deploy on any exit other than 1, and the message carries the real code (`(128)`, not `(1)`). Only
+the exit-1 line is noise.
 
 ## Fix options (for triage)
 

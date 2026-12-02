@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured, not triaged
 **Priority:** P2 (proposed; Neon classifies)
+**Classified:** P2 (high end; P1 only if a release PR review is blocked and nobody passes `--model`) by Fable (claude-fable, blind; agy unusable: login keychain locked), 2026-12-01
 **Introduced by:** pre-existing (default set in `61256041`, 2026-10-25; the model was withdrawn upstream about 2026-12-01)
 **Should have been caught by:** none
 **Introducing change reviewed:** unknown
@@ -24,7 +25,7 @@ Effects:
   right after it fails, so every default agy dispatch (including `--role review`) is refused. Workaround: pass `--model`.
 - `scripts/plugins/gemini.sh:44-62` picks only `gemini-4-argon-{medium,low}` or a `*-flash-medium` model; with Argon
   gone, it falls back to Flash if one is listed, otherwise fails with "no usable agy model".
-- `MODEL_IDENTITY_ALLOWLIST` (`bin/k3dm-dispatch-metrics:45-51`, and the copy in `bin/k3dm-dispatch-stall-diagnose:30`)
+- `MODEL_IDENTITY_ALLOWLIST` (`bin/k3dm-dispatch-metrics:45-51`, and the copy in `bin/k3dm-dispatch-stall-diagnose:27-33`)
   has no `gemini-4-neon-*` or `gemini-4-carbon-*`, so Neon/Carbon runs record their model as unknown. The Argon
   entries should stay for historical rows.
 - Process text names Argon (`gemini-4-argon-medium`) as the bug classifier and release-PR reviewer: CLAUDE.md, AGENTS.md

@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured 2026-12-01
 **Priority:** P3 (proposed; cosmetic, the value is reachable by scrolling or widening the browser)
+**Classified:** P3 by Fable (claude-fable, blind; agy unusable: login keychain locked), 2026-12-01
 **Introduced by:** pre-existing (panel 3 `gridPos.w: 8` since v0.0.4; v0.0.7 shortened the headers but kept the width)
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown
