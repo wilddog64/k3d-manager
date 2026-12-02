@@ -1,6 +1,6 @@
 # agy no longer offers gemini-4-argon-medium; the dispatch default and the Argon review role still name it
 
-**Status:** OPEN — triaged; fix spec below (DRAFT, awaiting review and intent approval)
+**Status:** OPEN — triaged; fix spec below (DRAFT rev 2: blind Neon + Fable reviews, both NEEDS FIXES, all findings verified and applied; awaiting intent approval)
 **Priority:** P2 (proposed; Neon classifies)
 **Classified:** P2 (high end; P1 only if a release PR review is blocked and nobody passes `--model`) by Fable (claude-fable, blind; agy unusable: login keychain locked), 2026-12-01
 **Introduced by:** pre-existing (default set in `61256041`, 2026-10-25; the model was withdrawn upstream about 2026-12-01)
@@ -65,10 +65,11 @@ Option 1 (keep a default, move it to Neon). Neon ids are proven by the capture a
 
 1. `bin/k3dm-codex-dispatch:1034`: default `model=gemini-4-neon-medium` (was `gemini-4-argon-medium`). Nothing else in
    the model check changes.
-2. `scripts/plugins/gemini.sh` `_gemini_models` (`:30-77`): accept and order `gemini-4-neon-medium`, `gemini-4-neon-low`,
-   `gemini-4-hydrogen-medium` (in that order, each only if listed), then the existing numerically sorted `*-flash-medium`
-   models. Drop the Argon arms. Never pick any other id (no `-high`/`-xhigh`, no Carbon, no orchestrator, no `claude-*`).
-   Header comment unchanged apart from model names, if any.
+2. `scripts/plugins/gemini.sh` `_gemini_models` (`:30-78`): replace the Argon arms and the `argon_medium`/`argon_low`
+   flags with a fixed priority list — `gemini-4-neon-medium`, `gemini-4-neon-low`, `gemini-4-hydrogen-medium` — each
+   added to `_GEMINI_MODELS` only if `agy models` lists it, then the existing numerically sorted `*-flash-medium`
+   models. `available_models` may be removed. Never pick any other id (no `-high`/`-xhigh`, no Carbon, no orchestrator,
+   no `claude-*`, no Argon). Keep the single `agy models` call and the once-per-shell cache.
 3. `bin/k3dm-dispatch-metrics:45-51` and the literal copy in `bin/k3dm-dispatch-stall-diagnose:27-33` (kept identical;
    `test_dispatch_stall_diagnose.py:34` asserts it): add `gemini-4-neon-low`, `gemini-4-neon-medium`, `gemini-4-neon-high`,
    `gemini-4-neon-xhigh`, `gemini-4-carbon-low`, `gemini-4-carbon-medium`, `gemini-4-carbon-high`. Keep every Argon and
@@ -100,31 +101,50 @@ Option 1 (keep a default, move it to Neon). Neon ids are proven by the capture a
    claude-sonnet-5-5-high	Claude Sonnet 5.5 (High)
    ```
 
-   Keep `agy-models-1.5.20.txt` (the Flash sort tests still use it).
+   Keep `agy-models-1.5.20.txt` as the historical capture; after the `AGY_FIXTURE` switch its only reader is the new
+   Argon-exclusion test below.
 5. Tests:
    - `scripts/tests/bin/codex_dispatch_helpers.bash:81-87` agy stub: list the 1.5.21 Neon/Carbon/Hydrogen ids plus the
      existing `gemini-test` line; no Argon line.
    - `scripts/tests/bin/codex_dispatch_agy.bats:10,14,15`: expect `gemini-4-neon-medium` (`agy:default:gemini-4-neon-medium`,
-     `google:gemini-4-neon-medium:selected:unknown`). `:46-47` (prefix id refused) uses `gemini-4-neon` instead of
-     `gemini-4-argon`. New test: `start --agent agy --model gemini-4-argon-medium` exits 2 with `unknown agy model`.
-   - `scripts/tests/lib/antigravity.bats`: `AGY_FIXTURE` (`:12`) → `agy-models-1.5.21.txt` for the selection tests;
-     `:39-56` stubs succeed/429 on `gemini-4-neon-medium` → next `gemini-4-neon-low`; `:85-94` expected order
-     `gemini-4-neon-medium gemini-4-neon-low gemini-4-hydrogen-medium` and `run ! grep -E '^model (gemini-4-neon-high|gemini-4-neon-xhigh|gemini-4-carbon-|gemini-pro-orchestrator|gemini-4-hydrogen-(low|high|xhigh)|claude-)'`.
-     The Flash sort test (`:96-117`) keeps its own 1.5.20-based input, and one new case proves a Flash model listed
-     with the Neon ids sorts after `gemini-4-hydrogen-medium`. `:128-136` ("preamble without usable IDs fails") keeps passing.
-   - `scripts/tests/bin/test_dispatch_metrics.py`: new test — a `start` with `worker_identity` model `gemini-4-neon-medium`
-     exports `model="gemini-4-neon-medium"` in `k3dm_dispatch_model_identity` (not `unknown`); and the same for an
-     existing `gemini-4-argon-medium` row (positive control, stays known). Leave `:411` as is.
+     `google:gemini-4-neon-medium:selected:unknown`). `:43-44` (display name refused) passes `'Gemini 4 Neon (Medium)'`
+     and expects `unknown agy model: Gemini 4 Neon (Medium)`; the stub must emit `gemini-4-neon-medium<TAB>Gemini 4 Neon (Medium)`.
+     `:46-47` (prefix id refused) uses `gemini-4-neon` instead of `gemini-4-argon`. New test: `start --agent agy --model
+     gemini-4-argon-medium` exits 2 with `unknown agy model` — a control on the stub list only; it does not pin line 1034.
+   - `scripts/tests/lib/antigravity.bats`:
+     - `AGY_FIXTURE` (`:12`) → `agy-models-1.5.21.txt`; `:39-56` stubs succeed/429 on `gemini-4-neon-medium` → next
+       `gemini-4-neon-low`.
+     - `:85-94` expected order exactly `gemini-4-neon-medium gemini-4-neon-low gemini-4-hydrogen-medium` (keep the
+       `run ! grep` with `^model (gemini-4-neon-high|gemini-4-neon-xhigh|gemini-4-carbon-|gemini-pro-orchestrator|gemini-4-hydrogen-(low|high|xhigh)|claude-)`).
+     - New "Flash sorts after Hydrogen" case: stub `agy models` prints the 1.5.21 fixture plus one line
+       `gemini-3.8-flash-medium<TAB>x`; every model call fails with `ModelNotFoundError`; the recorded order is exactly
+       `gemini-4-neon-medium gemini-4-neon-low gemini-4-hydrogen-medium gemini-3.8-flash-medium`.
+     - New "Argon is never picked" case: stub prints `agy-models-1.5.20.txt` (Argon + Flash ids); recorded models are
+       exactly `gemini-3.8-flash-medium` (the only accepted id in that capture), and no `gemini-4-argon-` line.
+     - The existing Flash sort test (`:96-117`, inline `printf` input) and `:128-136` keep passing unchanged.
+   - `scripts/tests/bin/test_dispatch_metrics.py`: new test — `start` events whose `worker_identity` model is each of the
+     seven Neon/Carbon ids, plus `gemini-4-argon-medium` and `gemini-3.8-flash-medium` as positive controls; each exports
+     `model="<that id>"` in its `k3dm_dispatch_model_identity` line (a model outside the allowlist exports
+     `model="other"`, `bin/k3dm-dispatch-metrics:1891-1892`; pre-fix the Neon/Carbon lines say `other`). Leave `:411` as is.
 6. Docs (current rules only; history lines stay):
    - `CLAUDE.md:23`, `AGENTS.md:40`, `GEMINI.md:52` (shared block, identical in all three; `bin/k3dm-check-agent-docs`):
      "classified by Argon (`gemini-4-argon-medium`)" → "classified by Neon (`gemini-4-neon-medium`)". `CLAUDE.md:16`
      "a blind Argon review" → "a blind Neon review". `:57`/`:44`/`:56` vocabulary `yes (Argon|Fable|both)` →
      `yes (Neon|Argon|Fable|both)` (Argon stays valid for old docs).
-   - `docs/process/rules.md:20` current-rule sentences: "a blind Argon diff review" / "a blind Argon review" → Neon
-     (keep "First used on PR #161 … Argon reviewed" as history); `:91` "Gemini 4.0 Argon (`gemini-4-argon-medium`, cross-vendor)"
-     → "Gemini 4 Neon (`gemini-4-neon-medium`, cross-vendor; Argon until 2026-12-01)".
-   - `docs/process/verification-and-review.md:13,18,54`: Argon → Neon in the role tables; add "Carbon optional second
-     reviewer for medium/high risk" to row 2. Lines 58-98 (trial history) unchanged.
+   - `docs/process/rules.md`: `:20` current-rule sentences "a blind Argon diff review" / "a blind Argon review" → Neon
+     (keep "First used on PR #161 … Argon reviewed" as history); `:91` "Gemini 4.0 Argon (`gemini-4-argon-medium`,
+     cross-vendor)" → "Gemini 4 Neon (`gemini-4-neon-medium`, cross-vendor; Argon until 2026-12-01)"; `:145`
+     `yes (Argon|Fable|both)` → `yes (Neon|Argon|Fable|both)`; `:156` "goes to Argon only. Diff review after the verifier
+     passes goes to Argon" → "goes to Neon only. Diff review after the verifier passes goes to Neon", and add after the
+     `:151-155` sentence: "Carbon (`gemini-4-carbon-medium`) is an optional extra blind reviewer for medium/high risk
+     (operator, 2026-12-01)." Keep `:153-155` ("Argon and Fable until 2026-11-18 …") as history.
+   - `docs/process/verification-and-review.md`, exact cells:
+     - `:13` column 3 → `Neon (low risk); Fable **and** Astra blind (medium/high risk; Carbon optional extra; Argon + Fable until 2026-11-18)`.
+     - `:18` column 3 → `Neon by default; Fable too for hub, security or shared-contract changes`.
+     - `:54` → `| Spec and diff review | Neon (`gemini-4-neon-medium` via agy, read-only; Argon until 2026-12-01) | Fable, for high-risk land calls or a blocker Claude and Neon disagree on |`.
+     - Lines 58-98 (trial history) unchanged.
+   - `docs/howto/codex-dispatch.md:282-284`: heading "agy (Gemini 4 Neon)"; "The default model is `gemini-4-neon-medium`".
+     `docs/roadmap.md:704` is a past plan summary: unchanged.
    - Skill text `~/.claude/skills/bugfix/SKILL.md` is outside the repo: Claude updates it, not the worker.
 
 ### Files
@@ -138,7 +158,8 @@ Option 1 (keep a default, move it to Neon). Neon ids are proven by the capture a
 | `scripts/tests/bin/codex_dispatch_helpers.bash`, `scripts/tests/bin/codex_dispatch_agy.bats` | stub list, expectations, one new test |
 | `scripts/tests/lib/antigravity.bats` | fixture, stubs, order, one new case |
 | `scripts/tests/bin/test_dispatch_metrics.py` | one new test |
-| `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `docs/process/rules.md`, `docs/process/verification-and-review.md` | wording |
+| `scripts/tests/fixtures/agy-models-1.5.20.txt` | unchanged (read by the new Argon-exclusion case) |
+| `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `docs/process/rules.md`, `docs/process/verification-and-review.md`, `docs/howto/codex-dispatch.md` | wording |
 
 ### Contract readers
 
@@ -150,6 +171,14 @@ The default agy model id (writer `bin/k3dm-codex-dispatch:1034`) and the model i
 - Ledger `start` rows (`model`, `model_source`, `worker_identity`) — new rows say Neon; old rows untouched.
 - `bin/k3dm-dispatch-metrics` identity export and `bin/k3dm-dispatch-stall-diagnose` — read the allowlist.
 - `scripts/tests/bin/test_dispatch_stall_diagnose.py:34` — asserts the two allowlists are equal.
+- `bin/k3dm-dispatch-stall-diagnose:289-291` validates `K3DM_STALL_DIAGNOSE_MODEL` against the allowlist; Neon/Carbon
+  become accepted there (Gemini ids already were).
+- `scripts/tests/bin/codex_dispatch_ledger.bats:505` runs a default `--agent agy` start (status 0) on the shared stub.
+- `docs/howto/codex-dispatch.md:282-284` states the default (changed above).
+- NOT changed here: `scripts/lib/webhook/agent.py:36,110` defaults the webhook AI analysis to `gemini-3.8-flash-medium`
+  (also `docs/guides/ai-analysis-fallback.md:25,68`, `scripts/tests/bin/test_webhook_ai_fallback.py:29,109`) — Flash is
+  withdrawn, captured separately as `docs/bugs/2026-12-01-webhook-ai-analysis-defaults-to-withdrawn-flash-model.md`.
+- `docs/guides/grafana-dashboards/k3dm-agent-cost.md:159` mentions Argon rates changing 2026-12-01: unchanged (Claude notes it).
 - `scripts/plugins/gemini.sh:85` `_agy_prompt` → `_GEMINI_MODELS`; callers `:139`, `:194`, `:213`; sourced by
   `scripts/lib/providers/k3s-aws.sh:12` (sourcing has no side effect; `antigravity.bats:148`).
 - `scripts/etc/agent/codex-model-prices.json:13` prices `gemini-4-argon` by family; no Neon/Carbon price is proven, so
@@ -170,29 +199,28 @@ must:
   - id: M1
     text: "bin/k3dm-codex-dispatch start --agent agy without --model starts with model gemini-4-neon-medium, model_source default"
   - id: M2
-    text: "_agy_prompt tries gemini-4-neon-medium, gemini-4-neon-low, gemini-4-hydrogen-medium in that order, then any listed *-flash-medium models, and no other id"
+    text: "_agy_prompt tries gemini-4-neon-medium, gemini-4-neon-low, gemini-4-hydrogen-medium in that order, then any listed *-flash-medium models, and no other id (never Argon)"
   - id: M3
-    text: "both MODEL_IDENTITY_ALLOWLIST copies contain the seven Neon/Carbon ids and still contain every Argon and Flash id, and stay identical"
+    text: "both MODEL_IDENTITY_ALLOWLIST copies contain the seven Neon/Carbon ids, still contain every Argon and Flash id, and stay identical"
   - id: M4
-    text: "CLAUDE.md, AGENTS.md, GEMINI.md, rules.md and verification-and-review.md name Neon for bug classification, the blind PR review and low-risk spec review; bin/k3dm-check-agent-docs passes"
+    text: "CLAUDE.md, AGENTS.md, GEMINI.md, rules.md, verification-and-review.md and codex-dispatch.md name Neon for bug classification, the blind PR review, low-risk spec review and the agy default; bin/k3dm-check-agent-docs passes"
+  - id: M5
+    text: "existing gemini-4-argon-medium and gemini-3.8-flash-medium ledger rows keep their model identity (positive control for N3)"
 must_not:
   - id: N1
     text: "a default agy dispatch fails with 'unknown agy model' against the agy 1.5.21 model list"
     red_on_prefix: "codex_dispatch_agy.bats default test with the 1.5.21 stub list: pre-fix default gemini-4-argon-medium is not listed → exit 2"
   - id: N2
-    text: "_agy_prompt fails with 'no usable agy model' against the agy 1.5.21 model list"
-    red_on_prefix: "antigravity.bats selection test with agy-models-1.5.21.txt: pre-fix picker accepts only Argon/Flash → 'no usable agy model'"
+    text: "_agy_prompt fails with 'no usable agy model' against the agy 1.5.21 model list, or picks an Argon id when one is listed"
+    red_on_prefix: "antigravity.bats selection test with agy-models-1.5.21.txt: pre-fix picker accepts only Argon/Flash → 'no usable agy model'; Argon-exclusion case with 1.5.20: pre-fix records gemini-4-argon-medium first"
   - id: N3
-    text: "a gemini-4-neon-medium worker is exported as an unknown model identity"
-    red_on_prefix: "new test_dispatch_metrics.py test: pre-fix allowlist lacks Neon → not exported as gemini-4-neon-medium"
-  - id: N4
-    text: "an existing gemini-4-argon-medium ledger row loses its model identity"
-    red_on_prefix: "invariant (green on pre-fix and post-fix): positive control for N3"
+    text: "a Neon or Carbon worker is exported with model=\"other\" instead of its own id"
+    red_on_prefix: "new test_dispatch_metrics.py test: pre-fix allowlist lacks Neon/Carbon → model=\"other\""
 evidence:
   - id: E1
-    proves: [M1, M2, M3, N1, N2, N3, N4]
+    proves: [M1, M2, M3, M5, N1, N2, N3]
     kind: offline
-    intent: "with a stand-in agy that lists today's models, a dispatch with no --model starts on Neon, the Gemini helper picks Neon then Hydrogen and never an expensive or Claude model, and dashboards name Neon runs instead of 'unknown' while old Argon runs keep their names"
+    intent: "with a stand-in agy that lists today's models, a dispatch with no --model starts on Neon, the Gemini helper picks Neon, then Neon low, then Hydrogen, and never an expensive, Claude or retired Argon model; dashboards show Neon and Carbon runs by name instead of 'other', while old Argon and Flash runs keep their names"
   - id: E2
     proves: [M1]
     kind: live
@@ -200,7 +228,7 @@ evidence:
   - id: E3
     proves: [M4]
     kind: offline
-    intent: "the three agent instruction files still match each other and name Neon as the bug classifier and PR reviewer (make test-pytest runs the drift check)"
+    intent: "the agent instruction files still match each other, and a text check finds Neon named as the bug classifier, PR reviewer and agy default in every listed doc, with no current-rule sentence left sending work to Argon"
 interface:
   - "bin/k3dm-codex-dispatch start --agent agy [--model ID]; ledger start row fields model, model_source, worker_identity"
   - "scripts/plugins/gemini.sh _agy_prompt PROMPT [--dangerously-skip-permissions]; K3DM_AGY_BIN stub"
@@ -210,6 +238,9 @@ interface:
 ## Worker environment
 
 - Repo k3d-manager, task branch from `k3d-manager-v1.47.0`. No network; never run the real `agy`.
-- Gate: `bats scripts/tests/bin/codex_dispatch_agy.bats scripts/tests/lib/antigravity.bats` under bash 5 and macOS
+- Gate: `bats scripts/tests/bin/codex_dispatch_agy.bats scripts/tests/bin/codex_dispatch_ledger.bats scripts/tests/lib/antigravity.bats` under bash 5 and macOS
   `/bin/bash` 3.2 paths, `python3 -m pytest -q scripts/tests/bin/test_dispatch_metrics.py scripts/tests/bin/test_dispatch_stall_diagnose.py`,
-  `bin/k3dm-check-agent-docs`, `shellcheck -S warning scripts/plugins/gemini.sh`.
+  `python3 -m pytest -q scripts/tests/bin/test_check_agent_docs.py`, `bin/k3dm-check-agent-docs`, `make lint-python`,
+  `shellcheck -S warning scripts/plugins/gemini.sh`, and the E3 check:
+  `grep -c 'classified by Neon (\`gemini-4-neon-medium\`)' CLAUDE.md AGENTS.md GEMINI.md` = 1 each;
+  `grep -n -E 'goes to Argon|blind Argon (diff )?review|default model is .gemini-4-argon' CLAUDE.md docs/process/rules.md docs/process/verification-and-review.md docs/howto/codex-dispatch.md` = no output.
