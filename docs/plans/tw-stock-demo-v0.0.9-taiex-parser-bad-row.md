@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.9 — TAIEX parsers keep a month's good rows when one row is unreadable
 
-**Status:** READY rev 2 — Fable (APPROVE WITH NITS) and Neon (NEEDS FIXES) blind reviews applied; intents E1 (reworded) and E2 approved by the operator 2026-12-02
+**Status:** LANDED — tw-stock-demo@61959570 (auto: land 2026-12-02; verify pending); Fable (APPROVE WITH NITS) and Neon (NEEDS FIXES) blind reviews applied; intents E1 (reworded) and E2 approved by the operator 2026-12-02
 **Intent approved:** operator, 2026-12-02
 **Intent approval words:** "Approved" (rev 2 E1 and E2 as shown, after the intent lines were agreed)
 **Source:** [`docs/tw-stock-demo/bugs/2026-12-01-tw-stock-demo-taiex-parser-drops-month-on-bad-row.md`](../tw-stock-demo/bugs/2026-12-01-tw-stock-demo-taiex-parser-drops-month-on-bad-row.md) (Neon PR #9 review finding 4)
