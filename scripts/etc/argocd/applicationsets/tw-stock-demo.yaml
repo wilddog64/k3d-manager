@@ -27,7 +27,7 @@ spec:
         namespace: stock-demo
       sources:
         - repoURL: https://github.com/wilddog64/tw-stock-demo
-          targetRevision: 1e06eaa81a1657fc41192c8a293e111ac7d907fb  # tw-stock-demo v0.0.6 (PR #7 merge: daily Job backoffLimit 0, Valuation names and plain dates, NT$ prices, flows note, test gates)
+          targetRevision: 990497f2b0eeea8524c919d6122e6e739314138f  # tw-stock-demo v0.0.7 (PR #8 merge: Valuation headers Code/Date/P/E/Dividend yield/P/B, dividend yield in %)
           path: .
         - repoURL: https://github.com/wilddog64/k3d-manager
           targetRevision: '${K3D_MANAGER_BRANCH}'
