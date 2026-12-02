@@ -120,7 +120,8 @@ promoted `deploy/hub` ref automatically, including when a carried commit has a
 new SHA after cherry-picking.
 
 To intentionally discard uncontained commits, `BREAK_GLASS=1` skips only the
-containment refusal. Green checks, origin reachability, typed confirmation and
+containment refusal. Green checks (every run completed, none failed, at least
+one succeeded), origin reachability, typed confirmation and
 the promotion record still apply. During a GitHub outage use `SKIP_CHECK_RUNS=1`
 and a one-line `SKIP_CHECK_RUNS_REASON`; the tag records the reason. An outage
 with uncontained commits needs both flags. Pass the reason in the environment

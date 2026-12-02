@@ -2,10 +2,12 @@
 
 **Status:** OPEN — capture
 **Priority:** P3
+**Classified:** P3 by gemini-4-argon-medium, 2026-11-29 — Reminder hook emits false-positive "Task landed" message on failed or backgrounded land commands; non-blocking developer hygiene issue with no functional impact.
 **Introduced by:** unknown
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-11-27
+**Waiting on:** dispatch — since 2026-11-29
+**Triage:** fix now in claude-settings (outside the release) — operator, grooming 2026-11-29
 **Prior art:** not run (`make find-similar-docs` vector store unavailable: k3d cluster context absent); exact-slug glob found none
 **Filed:** 2026-11-27, Claude, from the hook audit prompted by the AI Engineer talk (operator: "yes")
 

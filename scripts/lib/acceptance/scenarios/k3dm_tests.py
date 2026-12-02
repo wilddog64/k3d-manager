@@ -16,7 +16,6 @@ ROOT = Path(__file__).resolve().parents[4]
 BUGS = {
     "metrics-publication-failure": "docs/bugs/2026-11-26-test-metrics-exporter-exits-zero-when-push-fails.md",
     "panels-multi-target": "docs/bugs/2026-11-26-k3dm-tests-summary-panels-max-across-targets-hide-stale-test-all.md",
-    "cleanup-ambient-confirm": "docs/bugs/2026-11-26-stale-sandbox-cleanup-inherits-ambient-confirm.md",
     "cleanup-vocabulary": "docs/bugs/2026-11-26-cleanup-stale-sandbox-apply-accepted-by-slash-command-refused-in-thread.md",
 }
 

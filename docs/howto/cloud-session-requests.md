@@ -79,6 +79,7 @@ is rejected by the bridge without being executed.
 | `make-e2e-runner-health` | none | hub vs remote-runner health |
 | `make-e2e-remote` | `RUNNER` | Tier 1 e2e on the named remote runner |
 | `make-e2e` | none | Tier 1 e2e in a disposable vCluster |
+| `make-e2e-sandbox` | none | Tier 2 e2e on the live ACG sandbox (approval-gated) |
 | `make-test` | none | the BATS dispatcher suites (`./scripts/k3d-manager test all`), ~15 min |
 | `make-test-bin` | none | the BATS suites under `scripts/tests/bin`, ~50 min |
 | `make-test-pytest` | none | the offline pytest suites (hermes + `scripts/tests/bin/test_*.py`), ~1.5 min; publishes `junit.xml` |
@@ -96,9 +97,9 @@ session is renewed automatically from the Keychain item `k3dm-acg-pluralsight`; 
 automatic login fails (for example an MFA prompt) does `sandbox-up` stop with `ACG_SESSION_EXPIRED`
 and need the operator. A `409` means a cluster
 job is already running; wait for it to finish before trying again. Use `--wait-final` to follow the
-queued lifecycle job through its terminal response. The two e2e actions are
+queued lifecycle job through its terminal response. The three e2e actions are
 cloud-runner capabilities rather than reader actions; the bridge uses its separate scoped
-credential for them. `make-e2e` does not accept a digest through this interface.
+credential for them. Neither `make-e2e` nor `make-e2e-sandbox` accepts a digest through this interface.
 
 The webhook ends a cluster job after 55 minutes for `sandbox-up` or 25 minutes for `sandbox-down`
 and marks it `failed`; a node that never answers SSH fails `sandbox-up` within about 3 minutes.
@@ -161,7 +162,7 @@ cannot choose it, and an `action` key in `args` is rejected as an unexpected arg
 
 **The boundary, in the operator's terms:** offline test targets and read-only diagnostics, yes.
 Creating, destroying or changing a cluster, a service, a pod or a cloud resource — never. That
-is why there is no `make-cluster-*`, `make-e2e*`, `fix-delete-pod`, `fix-force-sync` or
+is why there is no `make-cluster-*`, `fix-delete-pod`, `fix-force-sync` or
 `argocd-upgrade` action, and `test_no_lifecycle_or_mutating_target_is_reachable` keeps it so.
 
 ### What you cannot ask for, and why
@@ -174,8 +175,8 @@ own `_INJECTION_RE` filter exists to prevent. Adding either one back requires it
 the operator's decision.
 
 The reader-tier `make` targets in the table above are reachable through mechanism 1. Every other
-operator and admin target remains refused through this channel. The two e2e actions are the only
-exception and are authorized by the scoped `cloud-runner` credential; `e2e-sandbox`, `e2e-replay`,
+operator and admin target remains refused through this channel. The three e2e actions are the only
+exception and are authorized by the scoped `cloud-runner` credential; `e2e-sandbox-provision`, `e2e-replay`,
 `e2e-runner-unlock`, `sync-apps`, `fix-restart`, `fix-sync` and `app-cve-scan` remain refused.
 If you need one of those, ask the operator to run it.
 
@@ -190,13 +191,41 @@ retry by probing or clearing the lock.
 
 Remote e2e is the only user of the M2 runner lock. It fails fast when another run holds the lock.
 
+### Tier 2 sandbox verification (make-e2e-sandbox)
+
+`make-e2e-sandbox` runs Tier 2 e2e verification against the live ACG sandbox (`k3s-aws`) and the Stripe test project. It takes no arguments and is approval-gated: when filed, it creates an interim pending notice and waits as an interactive Slack card until the operator clicks Approve. It runs under the scoped `cloud-runner` credential (`e2e-sandbox-provision` stays refused).
+
+Unattended runs (via Slack or the cloud bridge) authenticate to ACG headlessly using the credentials stored in Keychain item `k3dm-acg-pluralsight`; if session renewal fails (e.g. `ACG_SESSION_EXPIRED` or `ACG_LOGIN_MFA_REQUIRED`), the run fails closed immediately without hanging on a TTY. Furthermore, the automated sandbox extend step will never delete or recreate the sandbox (`ACG_EXTEND_NO_GHOST_RECOVERY`). Terminal (tmux) runs retain standard interactive prompts if needed.
+
+The standard request chain for a Tier 2 run is:
+`sandbox-up` → `job-status` → `make-e2e-sandbox` → operator Approve → `job-status`.
+
+Because a Tier 2 verification run can take up to 60 minutes, use `--wait-final` with `--timeout 3900` (the default 300 s helper timeout is too short):
+
+```bash
+bin/k3dm-cloud-request --wait-final --timeout 3900 make-e2e-sandbox
+```
+
+While a Tier 2 run is active, any other `/k3dm` make request is answered with HTTP 409 because only one `/k3dm` make job runs at a time (`_MAKE_JOB_LOCK`).
+
+**Two refusal shapes:**
+1. **Immediate HTTP 409:** An overlap between `make-e2e-sandbox` and an active sandbox lifecycle job (`up`, `down`, `resume`) is rejected immediately at request time with HTTP 409 (`cluster job <id> (<action>) is active`). Conversely, requesting `sandbox-up` or `sandbox-down` while an `e2e-sandbox` job is active also returns an immediate HTTP 409 (`Tier 2 job <id> is active`).
+2. **Asynchronous job failure:** A busy sandbox lock (`sandbox.lock` held by another Tier 2 run from any entry path: bridge, Slack, or tmux) is admitted as a queued make job, but the job fails promptly with:
+   `[e2e] sandbox busy (lock: <path>; via=<via> age=<age>s; <state>); not running`
+
+Either refusal consumes the approval; refiling the request requires a new operator Approve.
+
+**Stale-lock handling:**
+A stale lock (for example from an ungraceful host crash or reboot where the holder PID is no longer alive) is never cleared automatically by code. The failure output prints the exact lock path and the `rm -rf` command needed to remove it. When operating remotely away from the host, the operator can clear the lock out-of-band via SSH over Tailscale as described in [`docs/howto/tailscale-break-glass.md`](tailscale-break-glass.md).
+
 ## Requests that need operator approval
 
-Four cloud-runner actions require human operator approval before the bridge will execute them:
+Five cloud-runner actions require human operator approval before the bridge will execute them:
 - `sandbox-up`
 - `sandbox-down`
 - `make-e2e`
 - `make-e2e-remote`
+- `make-e2e-sandbox`
 
 Reader actions (`cluster-status`, `health`, diagnostics, and unit/offline test targets) do not require approval and execute immediately.
 
@@ -253,7 +282,7 @@ The id is `<utc-iso-compact>-<slug>`, e.g. `20260925T201403Z-cluster-status`.
 }
 ```
 
-All six fields above are required, and `notify_route` is an optional seventh field naming a Slack channel alias configured on the bridge (for example, `"notify_route": "testing"`). You can pass it from the helper with `--notify-route`:
+All six fields above are required (`requested_by` is informational submitter metadata and is not verified by the bridge), and `notify_route` is an optional seventh field naming a Slack channel alias configured on the bridge (for example, `"notify_route": "testing"`). You can pass it from the helper with `--notify-route`:
 
 ```bash
 bin/k3dm-cloud-request make-test-pytest --notify-route testing
@@ -353,7 +382,7 @@ are polling `health` with a short `--timeout`, raise it rather than assuming the
 
 It needs no credential and no environment variables beyond the git access the session already
 has. That is the practical payoff of the pull design. The accepted actions and their arguments
-are the twenty-nine listed in the table above; the helper derives its choices and validation from the
+are the thirty listed in the table above; the helper derives its choices and validation from the
 same shared table as the bridge.
 
 A cloud session still needs permission to *run* it. `.claude/settings.json` is committed and
@@ -393,7 +422,7 @@ the only thing standing between that branch and the webhook.
 |---|---|---|---|
 | `k3dm-webhook-token` | env `K3DM_WEBHOOK_TOKEN`, Keychain, then `TOKEN_FILE` | Slack relay, `make` targets, you | everything, including cluster mutation |
 | `k3dm-webhook-token-reader` | env `K3DM_WEBHOOK_TOKEN_READER`, Keychain only | the cloud bridge's reader actions | reader-level routes only |
-| `k3dm-webhook-token-cloud-runner` | env `K3DM_WEBHOOK_TOKEN_CLOUD_RUNNER`, Keychain only | the cloud bridge's e2e and ACG sandbox lifecycle actions | `e2e-remote`, `e2e`, `cluster-up@aws` and `cluster-down@aws` only |
+| `k3dm-webhook-token-cloud-runner` | env `K3DM_WEBHOOK_TOKEN_CLOUD_RUNNER`, Keychain only | the cloud bridge's e2e and ACG sandbox lifecycle actions | `e2e-remote`, `e2e`, `e2e-sandbox`, `cluster-up@aws` and `cluster-down@aws` only |
 
 The reader token deliberately has **no `TOKEN_FILE` fallback** — sharing that file would make the
 two roles the same secret.

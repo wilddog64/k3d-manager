@@ -5,8 +5,10 @@
 **Introduced by:** unknown (`--wait-final` in `bin/k3dm-cloud-request`)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-11-26
-**Classified:** pending (Argon, from this doc alone)
+**Waiting on:** dispatch — since 2026-11-29
+**Branch:** `k3d-manager-v1.48.0`
+**Triage:** carry → v1.48.0 — operator, grooming 2026-11-29
+**Classified:** P2 by gemini-4-argon-medium, 2026-11-29 — `--wait-final` stalls 300s and fails (rc 5) on non-watched actions even though the initial request succeeds; workaround is omitting `--wait-final` for those actions.
 **Prior art:** exact-slug glob: none; `make find-similar-docs` not run
 **Severity:** low — the caller waits 300 s and gets rc 5 (timeout) although the request succeeded
 **Filed:** 2026-11-26, Claude, while capturing v1.46.0 p3b proof P2 (operator go "you can go for p3b")

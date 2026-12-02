@@ -22,19 +22,66 @@ if [[ -z "${SCRIPT_DIR:-}" ]]; then
   fi
 fi
 
-_GEMINI_MODELS=(
-  "gemini-3.5-flash-medium"
-  "gemini-3.6-flash-medium"
-  "gemini-3.1-pro-low"
-)
+_GEMINI_MODELS=()
 
 # shellcheck source=/dev/null
 source "${SCRIPT_DIR}/lib/foundation/scripts/lib/acg/cdp.sh"
+
+function _gemini_models() {
+  [[ ${#_GEMINI_MODELS[@]} -gt 0 ]] && return 0
+
+  local model_output model_status model
+  local -a available_models=() flash_models=()
+  model_output=$("${K3DM_AGY_BIN:-agy}" models 2>&1)
+  model_status=$?
+  if [[ $model_status -ne 0 ]]; then
+    _err "no usable agy model (agy models: ${model_output:0:200})"
+    return 1
+  fi
+
+  while IFS= read -r model; do
+    case "$model" in
+      gemini-4-neon-medium|gemini-4-neon-low|gemini-4-hydrogen-medium)
+        available_models+=("$model")
+        ;;
+      gemini-[0-9]*-flash-medium)
+        if [[ "$model" =~ ^gemini-[0-9]+(\.[0-9]+)?-flash-medium$ ]]; then
+          flash_models+=("${model#gemini-}")
+        fi
+        ;;
+    esac
+  done < <(printf '%s\n' "$model_output" | awk -F '\t' 'index($0, "\t") { print $1 }')
+
+  _GEMINI_MODELS=()
+  local preferred_model
+  for preferred_model in gemini-4-neon-medium gemini-4-neon-low gemini-4-hydrogen-medium; do
+    for model in "${available_models[@]}"; do
+      [[ "$model" == "$preferred_model" ]] && _GEMINI_MODELS+=("$preferred_model")
+    done
+  done
+
+  if [[ ${#flash_models[@]} -gt 0 ]]; then
+    local sorted_flash
+    sorted_flash=$(printf '%s\n' "${flash_models[@]}" | awk '{ original = $0; sub(/-flash-medium$/, "", $0); if (index($0, ".") == 0) $0 = $0 ".0"; print $0 "\t" original }' | sort -t. -k1,1nr -k2,2nr)
+    local sort_version
+    while IFS=$'\t' read -r sort_version model; do
+      [[ -n "$sort_version" && -n "$model" ]] && _GEMINI_MODELS+=("gemini-${model}")
+    done <<< "$sorted_flash"
+  fi
+
+  if [[ ${#_GEMINI_MODELS[@]} -eq 0 ]]; then
+    _err "no usable agy model (agy models: ${model_output:0:200})"
+    return 1
+  fi
+  return 0
+}
 
 function _agy_prompt() {
   local prompt="$1"
   local permissions_flag="${2:-}"
   local output exit_code
+
+  _gemini_models || return 1
 
   mkdir -p "${HOME}/.gemini/tmp/k3d-manager"
 
@@ -42,9 +89,9 @@ function _agy_prompt() {
     _info "Trying agy model: ${model}..."
     sleep 2
     if [[ "$permissions_flag" == "--dangerously-skip-permissions" ]]; then
-      output=$(agy --model "$model" --prompt "$prompt" --dangerously-skip-permissions 2>&1)
+      output=$("${K3DM_AGY_BIN:-agy}" --model "$model" --prompt "$prompt" --dangerously-skip-permissions 2>&1)
     else
-      output=$(agy --model "$model" --prompt "$prompt" 2>&1)
+      output=$("${K3DM_AGY_BIN:-agy}" --model "$model" --prompt "$prompt" 2>&1)
     fi
     exit_code=$?
     if [[ $exit_code -eq 0 ]]; then

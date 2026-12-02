@@ -1,5 +1,98 @@
 #!/usr/bin/env bats
 
+@test "agent dispatch dashboard: agent variable filters only the two evidence tables" {
+  run python3 - "${AGENT_DASHBOARD_DIR}/grafana-dashboard-agent-dispatch.yaml" "${BATS_TEST_DIRNAME}/../../../docs/guides/grafana-dashboards/k3dm-agent-dispatch.md" <<'PY'
+import json, re, sys
+from pathlib import Path
+path, guide = map(Path, sys.argv[1:])
+d=json.loads("\n".join(line[4:] for line in path.read_text().split("  agent-dispatch.json: |\n",1)[1].splitlines()))
+variables=d["templating"]["list"]
+assert variables[0]["name"] == "window" and len(variables) == 2
+v=variables[1]
+assert {k:v[k] for k in ("name","label","type","definition","refresh","regex","sort","includeAll","allValue","multi")} == {
+ "name":"agent","label":"Agent","type":"query","definition":"query_result(k3dm_dispatch_task_spec{window=\"$window\"})","refresh":2,
+ "regex":'/agent="([^\"]+)"/','sort':1,'includeAll':True,'allValue':'.*','multi':True}
+assert v["query"] == {"query":"query_result(k3dm_dispatch_task_spec{window=\"$window\"})","refId":"agent"}
+assert v["datasource"] == {"type":"prometheus","uid":"prometheus"}
+assert v["current"] == {"text":["All"],"value":["$__all"],"selected":True}
+selected=set()
+for panel_id in (12,47):
+    panel=next(p for p in d["panels"] if p["id"]==panel_id)
+    for target in panel["targets"]:
+        selectors=re.findall(r'(k3dm_dispatch_\w+)\{([^}]*)\}',target["expr"])
+        for metric, labels in selectors:
+            if metric.startswith("k3dm_dispatch_task_") or metric == "k3dm_dispatch_model_identity":
+                selected.add(metric)
+                assert 'agent=~"$agent"' in labels, (panel_id,metric,labels)
+assert selected and {"k3dm_dispatch_task_post_exit_land_seconds","k3dm_dispatch_task_change_lines"} <= selected
+assert 'agent=~"$agent"' not in next(p for p in d["panels"] if p["id"]==1)["targets"][0]["expr"]
+assert "**Agent**" in guide.read_text() and "aggregate" in guide.read_text() and "Per run evidence" in guide.read_text()
+print("ok: agent variable, table selectors, and guide")
+PY
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"ok: agent variable, table selectors, and guide"* ]]
+}
+
+@test "agent dispatch dashboard: selected task series are emitted with agent labels" {
+  run python3 - "${AGENT_DASHBOARD_DIR}/grafana-dashboard-agent-dispatch.yaml" "$EXPORTER" <<'PY'
+import json, os, re, subprocess, sys, tempfile, time
+from pathlib import Path
+dashboard_path, exporter = Path(sys.argv[1]), Path(sys.argv[2])
+d=json.loads("\n".join(line[4:] for line in dashboard_path.read_text().split("  agent-dispatch.json: |\n",1)[1].splitlines()))
+selected=set()
+for panel_id in (12,47):
+    panel=next(p for p in d["panels"] if p["id"]==panel_id)
+    for target in panel["targets"]:
+        selected.update(metric for metric,_ in re.findall(r'(k3dm_dispatch_\w+)\{([^}]*)\}',target["expr"])
+                        if metric.startswith("k3dm_dispatch_task_") or metric=="k3dm_dispatch_model_identity")
+assert selected and {"k3dm_dispatch_task_post_exit_land_seconds","k3dm_dispatch_task_change_lines"} <= selected
+now=int(time.time()); version="v1.44.0"
+with tempfile.TemporaryDirectory(prefix="dispatch-agent-filter-") as scratch:
+    fixture=Path(scratch); root=fixture/"worktrees"; home=fixture/"home"; root.mkdir();home.mkdir()
+    ledger=root/"ledger.jsonl"; transcript_dir=home/".claude"/"projects";transcript_dir.mkdir(parents=True)
+    records=[]
+    for slug,agent in (("codex-fixture","codex"),("agy-fixture","agy")):
+        records.append({"ts":now-40,"event":"start","version":version,"slug":slug,"agent":agent,
+                        "repo":"k3d-manager","run":1,"spec":"docs/plans/fixture.md",
+                        "spec_stats":{"files":2,"must":1,"must_not":1},
+                        "worker_identity":{"vendor":"openai","model":"gpt-5.6-luna","source":"explicit","status":"selected"},
+                        "coordinator_identity":{"vendor":"anthropic","model":"claude","source":"explicit","status":"selected"}})
+        if agent=="codex":
+            records.extend([
+                {"ts":now-30,"event":"codex_usage","version":version,"slug":slug,"session":"s1","model":"gpt-5.6-luna","input":1000000,"cached_input":0,"output":0},
+                {"ts":now-20,"event":"codex_exit","version":version,"slug":slug,"run":1,"exit":0,"tokens":40,"tree":"t"},
+            ])
+        else:
+            records.append({"ts":now-20,"event":"agent_exit","version":version,"slug":slug,"run":1,"exit":0,"usage":{"total_tokens":30}})
+        records.append({"ts":now-11,"event":"primary_coordinator_cost","version":version,"slug":slug,"source":"declared","amount_usd":0.25})
+        records.append({"ts":now-10,"event":"land","version":version,"slug":slug,"test_result":"passed","tree":"t",
+                        "change":{"files":2,"code":1,"tests":1,"docs":0},"landed_by":"human"})
+    ledger.write_text("".join(json.dumps(row)+"\n" for row in records))
+    transcript={"type":"assistant","timestamp":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime(now-15)),
+                "message":{"id":"fixture-cost","model":"m","usage":{"input_tokens":2000000}}}
+    (transcript_dir/"fixture.jsonl").write_text(json.dumps(transcript)+"\n")
+    env=os.environ.copy();env.update({"K3DM_WORKTREE_ROOT":str(root),"HOME":str(home),"XDG_CACHE_HOME":str(home/"cache"),
+        "K3DM_DISPATCH_PUSHGATEWAY_URL":"http://127.0.0.1:9","K3DM_PUSHGATEWAY_URL":"http://127.0.0.1:9"})
+    assert Path(env["K3DM_WORKTREE_ROOT"])==root and ledger.parent==root and Path(env["HOME"])==home
+    assert env["K3DM_DISPATCH_PUSHGATEWAY_URL"]==env["K3DM_PUSHGATEWAY_URL"]=="http://127.0.0.1:9"
+    result=subprocess.run([sys.executable,str(exporter),"--dry-run","--codex-home",str(home/".codex"),
+        "--claude-projects",str(transcript_dir),"--claude-cache",str(home/"claude.json"),
+        "--claude-usage-cache",str(home/"usage.json")],env=env,capture_output=True,text=True)
+    assert result.returncode==0, result.stderr
+    output=result.stdout
+    emitted={}
+    for line in output.splitlines():
+        match=re.match(r'([a-zA-Z_:][a-zA-Z0-9_:]*)(?:\{([^}]*)\})?\s+\S+$',line)
+        if match: emitted.setdefault(match.group(1),[]).append(match.group(2) or "")
+    assert selected <= set(emitted), sorted(selected-set(emitted))
+    for metric in selected:
+        assert any(re.search(r'(?:^|,)agent="(?:codex|agy|other)"(?:,|$)',labels) for labels in emitted[metric]), (metric,emitted[metric])
+print("ok: every selected task series is emitted with agent")
+PY
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"ok: every selected task series is emitted with agent"* ]]
+}
+
 AGENT_DASHBOARD_DIR="${AGENT_DASHBOARD_DIR:-${BATS_TEST_DIRNAME}/../../etc/argocd/platform-ops}"
 FIXTURE="${BATS_TEST_DIRNAME}/../fixtures/agent-dispatch-dashboard-pre-split.yaml"
 BASELINE_FIXTURE="${BATS_TEST_DIRNAME}/../fixtures/agent-dispatch-dashboard-028b898f.yaml"
@@ -77,7 +170,13 @@ new = {item["id"]: item for item in dashboard["panels"]}
 assert set(new) == set(old) | {123,124} | set(range(125,134))
 assert new[123]["title"] == "Unreported coordinator share"
 for panel_id in old.keys() - {105, 12, 103, 9, 85, 106}:
-    assert old[panel_id] == new[panel_id], panel_id
+    if panel_id == 47:  # agent-audit: allow assert-removed panel 47 target selectors gain the Agent matcher; all other panel fields remain pinned
+        adjusted = json.loads(json.dumps(new[panel_id]))
+        for target in adjusted["targets"]:
+            target["expr"] = target["expr"].replace(',agent=~"$agent"', '')
+        assert old[panel_id] == adjusted, panel_id
+    else:
+        assert old[panel_id] == new[panel_id], panel_id
 assert {k: v for k, v in old[106].items() if k != "description"} == {k: v for k, v in new[106].items() if k != "description"}, 106
 print("ok: verification ladder contract; other panels unchanged")
 PY
@@ -183,7 +282,7 @@ def all_panels(panels):
         yield panel
         yield from all_panels(panel.get("panels",[]))
 queries="\n".join(t.get("expr","") for d in dashboards for p in all_panels(d["panels"]) for t in p.get("targets",[]))
-for metric in set(re.findall(r"\bk3dm_(?:dispatch|claude|codex|agy)_[a-z0-9_]+",queries)):
+for metric in set(re.findall(r"\bk3dm_(?:dispatch|claude|codex|agy|quota)_[a-z0-9_]+",queries)):
     assert metric in exporter,metric
 print("ok")
 PY
@@ -381,14 +480,14 @@ files=(("grafana-dashboard-agent-dispatch.yaml","agent-dispatch.json"),("grafana
 new=[load(base/f,key) for f,key in files]; old_ids=[p["id"] for p in old["panels"]]
 all_ids=[p["id"] for d in new for p in d["panels"]]
 all_ids += [p["id"] for d in new for row in d["panels"] if row.get("type")=="row" for p in row.get("panels",[])]
-assert sorted(all_ids)==sorted(old_ids+[14,15,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124,125,126,127,128,129,130,131,132,133]) and len(all_ids)==len(set(all_ids))
+assert sorted(all_ids)==sorted(old_ids+[14,15,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124,125,134,135,136,126,127,128,129,130,131,132,133]) and len(all_ids)==len(set(all_ids))
 assert set(p["id"] for p in new[0]["panels"])==set(range(1,16))|{40,41,84,85,89,90,91,92,101,103,104,105,106,123,124}|set(range(42,49))|set(range(125,134))
-assert set(p["id"] for p in new[1]["panels"])=={19,20,21,22,23,24,25,27,28,29,30,31,32,34,50,51,52,86,87,88,93,94,95,96,97,98,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122}
+assert set(p["id"] for p in new[1]["panels"])=={19,20,21,22,23,24,25,27,28,29,30,31,32,34,50,51,52,86,87,88,93,94,95,96,97,98,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,134,135,136}
 assert set(p["id"] for p in new[2]["panels"])=={33,53,83,99,100,102}|set(range(35,40))|{49}|set(range(54,65))|set(range(66,72))
 print(f"ok: {len(all_ids)} panels, each exactly once")
 PY
   [ "$status" -eq 0 ]
-  [[ "$output" == *"ok: 117 panels, each exactly once"* ]]
+  [[ "$output" == *"ok: 120 panels, each exactly once"* ]]
 }
 
 @test "agent dashboards: panel targets, fieldConfig and options match the pre-split fixture" {
@@ -401,7 +500,7 @@ def load(path,key):
 old=load(fixture,"agent-dispatch.json"); old_by_id={p["id"]:p for p in old["panels"]}
 for filename,key in (("grafana-dashboard-agent-dispatch.yaml","agent-dispatch.json"),("grafana-dashboard-agent-cost.yaml","agent-cost.json"),("grafana-dashboard-agent-activity.yaml","agent-activity.json")):
  for panel in load(base/filename,key)["panels"]:
-    if panel["id"] in (14,15,24,34,47,50,51,52,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124,125,126,127,128,129,130,131,132,133):
+    if panel["id"] in (14,15,24,34,47,50,51,52,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124,125,126,127,128,129,130,131,132,133,134,135,136):
       continue
     for field in ("targets","fieldConfig","options"):
       new,old_field=panel.get(field),old_by_id[panel["id"]].get(field)
@@ -895,7 +994,7 @@ text=open(sys.argv[1]).read(); d=json.loads("\n".join(x[4:] for x in text.split(
 by_title={p["title"]:p for p in d["panels"]}
 titles=["Claude + Codex at API prices","Claude + Codex per live-verified spec","API run rate / month","API vs replaced plans"]
 row=next(p for p in d["panels"] if p["title"]=="Whole system at API prices")
-assert row["type"]=="row" and row["gridPos"]["y"]>=max(p["gridPos"]["y"]+p["gridPos"]["h"] for p in d["panels"] if p["id"] not in range(94,99) and p["id"] not in range(107,113) and p["id"] not in range(120,123) and p["id"] not in (50,51,52,113,114,115))
+assert row["type"]=="row" and row["gridPos"]["y"]>=max(p["gridPos"]["y"]+p["gridPos"]["h"] for p in d["panels"] if p["id"] not in range(94,99) and p["id"] not in range(107,113) and p["id"] not in range(120,123) and p["id"] not in (50,51,52,113,114,115,134,135,136))
 for title in titles:
     p=by_title[title]
     assert p["type"]=="stat" and p["gridPos"]["y"]>row["gridPos"]["y"]
@@ -1395,6 +1494,27 @@ for pid, (title, x, y, expr) in expected_stats.items():
     assert p["fieldConfig"]["defaults"]["unit"] == "s"
     assert p["targets"][0]["expr"] == expr
 
+# Source stats use live staleness and distinguish no source from zero.
+expected_sources = {
+    134: ("Claude quota source", 0, 'k3dm_quota_source_present{agent="claude"} * on() group_left() (1 + (time() - k3dm_claude_quota_sample_timestamp_seconds > bool 7200)) or on(agent) k3dm_quota_source_present{agent="claude"}'),
+    135: ("Codex quota source", 8, 'k3dm_quota_source_present{agent="codex"} * on() group_left() (1 + (time() - k3dm_codex_quota_sample_timestamp_seconds > bool 7200)) or on(agent) k3dm_quota_source_present{agent="codex"}'),
+    136: ("agy quota source", 16, 'k3dm_quota_source_present{agent="agy"}'),
+}
+for pid, (title, x, expr) in expected_sources.items():
+    panel = panels[pid]
+    assert panel["type"] == "stat" and panel["title"] == title
+    assert panel["gridPos"] == {"h": 4, "w": 8, "x": x, "y": 95}, (pid, panel["gridPos"])
+    assert panel["targets"][0]["expr"] == expr, (pid, panel["targets"][0]["expr"])
+    defaults = panel["fieldConfig"]["defaults"]
+    assert defaults["noValue"] == "no data"
+    mapping = defaults["mappings"][0]["options"]
+    assert "0" in mapping and "no source" in mapping["0"]["text"].lower()
+    if pid != 136:
+        assert mapping["1"]["text"] == "fresh" and mapping["2"]["text"] == "stale (over 2 h)"
+assert "agy has no quota feed" in panels[136]["fieldConfig"]["defaults"]["mappings"][0]["options"]["0"]["text"]
+for pid, pos in {113:{"h":8,"w":6,"x":0,"y":83},114:{"h":8,"w":6,"x":6,"y":83},50:{"h":8,"w":6,"x":12,"y":83},51:{"h":8,"w":6,"x":18,"y":83},115:{"h":4,"w":12,"x":0,"y":91},52:{"h":4,"w":12,"x":12,"y":91},121:{"h":8,"w":18,"x":0,"y":75},122:{"h":8,"w":6,"x":18,"y":75}}.items():
+    assert panels[pid]["gridPos"] == pos
+
 # N1: Agent Activity has no panel querying quota metrics
 quota_pat = re.compile(r"k3dm_(codex|claude)_quota_(used_ratio|resets_at_seconds|sample_timestamp_seconds)")
 act_quota = [p["id"] for p in act["panels"] if any(quota_pat.search(t.get("expr", "")) for t in p.get("targets", []))]
@@ -1402,7 +1522,7 @@ assert len(act_quota) == 0, f"Agent Activity still has quota panels: {act_quota}
 
 # Paired: Agent Cost has six such panels plus 122 = 7 panels
 cost_quota = [p["id"] for p in cost["panels"] if any(quota_pat.search(t.get("expr", "")) for t in p.get("targets", []))]
-assert set(cost_quota) == {50, 51, 52, 113, 114, 115, 122}, f"Agent Cost quota panels {cost_quota} != expected"
+assert set(cost_quota) == {50, 51, 52, 113, 114, 115, 122, 134, 135}, f"Agent Cost quota panels {cost_quota} != expected"
 
 # M3: Agent Activity remaining panels do not overlap, keep row and order, leave no empty band under row 49
 act_panels = act["panels"]
@@ -1418,6 +1538,19 @@ for pid in (54, 55, 56, 57):
 desc_or_title = (row49.get("description") or "") + (row49.get("title") or "")
 assert "plan quotas are on Agent Cost" in desc_or_title or "Plan quotas are on Agent Cost" in desc_or_title
 
+print("ok")
+PY
+  [ "$status" -eq 0 ]
+  [[ "$output" == *ok* ]]
+}
+
+@test "agent cost guide documents quota sources and states" {
+  run python3 - "${BATS_TEST_DIRNAME}/../../../docs/guides/grafana-dashboards/k3dm-agent-cost.md" <<'PY'
+import sys
+from pathlib import Path
+section = Path(sys.argv[1]).read_text().split("## Plan quotas",1)[1].split("\n## ",1)[0]
+for phrase in ("Claude quota source", "Codex quota source", "agy quota source", "stale (over 2 h)", "2 h threshold", "statusline", "no structured quota feed"):
+    assert phrase.lower() in section.lower(), phrase
 print("ok")
 PY
   [ "$status" -eq 0 ]

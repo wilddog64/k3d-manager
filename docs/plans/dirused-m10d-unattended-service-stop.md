@@ -49,7 +49,7 @@ M10c and M10d together are the lead's request. Two choices for them, to settle a
 
 ## Option: register the task on the target node (operator 2026-11-23, "Both"; not designed further)
 
-Instead of the jump box, dirused is installed on the server (e.g. us03p02ffm01) and the task is registered there, running as S4U (no
+Instead of the jump box, dirused is installed on the server (e.g. fileserver01) and the task is registered there, running as S4U (no
 stored password; local resources only, which is enough because the logs are local) or SYSTEM. Needs "Log on as a batch job" for the
 account, or admin setup.
 

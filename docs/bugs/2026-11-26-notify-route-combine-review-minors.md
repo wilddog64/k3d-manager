@@ -5,8 +5,10 @@
 **Introduced by:** v1.46.0 plan 2 (`496479d7`, `0362cf9d`, `5c0bfc6a`, `dfb2e814`; unreleased)
 **Should have been caught by:** review
 **Introducing change reviewed:** yes (Fable combine review, 2026-11-26)
-**Waiting on:** operator decision — since 2026-11-26
-**Classified:** pending (Argon, from this doc alone; batched at grooming 2026-11-29)
+**Waiting on:** dispatch — since 2026-11-29
+**Branch:** `k3d-manager-v1.48.0`
+**Triage:** carry → v1.48.0 — operator, grooming 2026-11-29
+**Classified:** P2 by gemini-4-argon-medium, 2026-11-29 — Includes functional defects where thread `ask` replies in routed threads are lost or misplaced, doctor misreports 512-byte maps as invalid, and unsupported handlers ignore `notify_route`.
 **Prior art:** exact-slug glob: none; `make find-similar-docs` not run
 **Severity:** low — hygiene, test-control and docs gaps; no spill or leak found (MAJOR M1 and MINOR m1, m2 fixed in p2e)
 **Filed:** 2026-11-26, Claude, from the Fable combine review (operator approved "other MINORs as P3 captures")

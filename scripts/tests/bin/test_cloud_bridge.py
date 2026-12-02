@@ -477,7 +477,24 @@ def request(action="cluster-status", args=None, expires=None):
 
 def test_gated_actions_are_exactly_the_cloud_runner_actions():
     assert {action for action in bridge.ACTION_ALLOWLIST if bridge.gated(action)} == {
-        "sandbox-up", "sandbox-down", "make-e2e", "make-e2e-remote"}
+        "sandbox-up", "sandbox-down", "make-e2e", "make-e2e-remote", "make-e2e-sandbox"}
+
+
+def test_e2e_sandbox_waits_for_approval_then_uses_cloud_runner(approval_bridge):
+    harness = approval_bridge
+    request_id = "20260925T201403Z-make-e2e-sandbox"
+    value = request("make-e2e-sandbox", expires=NOW + timedelta(minutes=30))
+    harness["submit"](request_id, value)
+    assert _last_approval_response(harness)["body"]["status"] == "approval-pending"
+    assert harness["webhook_calls"] == []
+    assert harness["token_reads"] == []
+    pending = _pending_approval(harness, request_id)
+    harness["clock"][0] += 31
+    harness["drain_items"].append([_drain_item(pending)])
+    harness["tick"]()
+    assert harness["webhook_calls"] == [value]
+    assert harness["token_reads"] == ["cloud"]
+    assert bridge._request_body(value) == b'{"args": {}, "target": "e2e-sandbox"}'
 
 
 def test_main_refuses_a_second_bridge_lock(tmp_path, monkeypatch, capsys):
@@ -1368,7 +1385,7 @@ def test_make_actions_are_reader_targets():
         if not action.startswith("make-"):
             continue
         assert target in make_targets.MAKE_TARGETS
-        if target in {"e2e", "e2e-remote"}:
+        if target in {"e2e", "e2e-remote", "e2e-sandbox"}:
             continue
         assert make_targets.MAKE_TARGETS[target]["min_role"] == "reader"
 
@@ -1387,6 +1404,8 @@ def test_cloud_runner_actions_are_explicit_and_use_the_webhook_runner_pattern():
     assert action[:2] == ("POST", "/api/v1/make")
     assert action[2]["RUNNER"].pattern == make_targets._ARG_PATTERNS["RUNNER"].pattern
     assert action[3] == "e2e-remote"
+    assert bridge.ACTION_ALLOWLIST["make-e2e-sandbox"] == (
+        "POST", "/api/v1/make", {}, "e2e-sandbox")
     assert make_targets.MAKE_TARGETS["e2e"]["min_role"] == "operator"
     assert make_targets.MAKE_TARGETS["e2e"]["timeout"] == 3600
 
@@ -1425,7 +1444,7 @@ def test_cloud_runner_actions_select_cloud_token_and_other_actions_select_reader
     }
     for action in bridge.ACTION_ALLOWLIST:
         bridge._call_webhook(request(action, args_by_action.get(action, {})))
-    cloud_actions = {"make-e2e", "make-e2e-remote", "sandbox-up", "sandbox-down"}
+    cloud_actions = {"make-e2e", "make-e2e-remote", "make-e2e-sandbox", "sandbox-up", "sandbox-down"}
     assert [auth for auth, _timeout in seen] == [
         "Bearer cloud-runner-test-token" if action in cloud_actions else "Bearer reader-test-token"
         for action in bridge.ACTION_ALLOWLIST]
@@ -1435,7 +1454,7 @@ def test_cloud_runner_actions_select_cloud_token_and_other_actions_select_reader
 def test_all_reader_targets_are_exposed_or_explicitly_unexposed():
     exposed = {
         target for action, (_, _, _, target) in bridge.ACTION_ALLOWLIST.items()
-        if action.startswith("make-") and target not in {"e2e", "e2e-remote"}
+        if action.startswith("make-") and target not in {"e2e", "e2e-remote", "e2e-sandbox"}
     }
     reader_targets = {
         target for target, spec in make_targets.MAKE_TARGETS.items()
@@ -1509,7 +1528,8 @@ TEST_SUITE_ACTIONS = {
 NEVER_EXPOSED = {
     "test-host",
     "up", "down", "cluster", "cluster-up", "cluster-down", "fix-delete-pod", "fix-force-sync",
-    "e2e-sandbox", "e2e-sandbox-provision", "e2e-replay", "e2e-runner-unlock", "cleanup-stale-sandbox",
+    # agent-audit: allow assert-removed e2e-sandbox is intentionally exposed by this spec
+    "e2e-sandbox-provision", "e2e-replay", "e2e-runner-unlock", "cleanup-stale-sandbox",
     "argocd-upgrade", "index-docs", "sync-apps",
 }
 
@@ -1531,14 +1551,14 @@ def test_no_lifecycle_or_mutating_target_is_reachable():
     assert not {name.removeprefix("make-") for name in bridge.ACTION_ALLOWLIST} & NEVER_EXPOSED
     for _m, _p, _a, fixed in bridge.ACTION_ALLOWLIST.values():
         if isinstance(fixed, str):
-            if fixed in {"e2e", "e2e-remote"}:
+            if fixed in {"e2e", "e2e-remote", "e2e-sandbox"}:
                 continue
             assert make_targets.MAKE_TARGETS[fixed]["min_role"] == "reader", fixed
 
 
 def test_cloud_runner_set_is_scoped_and_unranked():
     from webhook import policy
-    assert policy.CLOUD_RUNNER_TARGETS == {"e2e-remote", "e2e"}
+    assert policy.CLOUD_RUNNER_TARGETS == {"e2e-remote", "e2e", "e2e-sandbox"}
     assert "cloud-runner" not in policy._ROLE_LEVELS
     assert not {"up", "down", "cleanup-stale-sandbox"} & policy.CLOUD_RUNNER_TARGETS
     assert not {"up", "down", "cleanup-stale-sandbox"} & set(bridge.ACTION_ALLOWLIST)
@@ -1569,9 +1589,26 @@ def test_only_fixed_aws_sandbox_lifecycle_is_reachable_from_the_bridge():
         assert all(name not in source for name in ("deploy_cluster", "destroy_cluster", "bin/cluster-up", "bin/cluster-down"))
 
 
-def test_cloud_runner_cannot_reach_sandbox():
+def test_cloud_runner_reaches_only_its_explicit_make_capabilities():
     from webhook import policy
-    assert not policy._policy_allows("cloud-runner", policy._action_policy("/api/v1/make", {"target": "e2e-sandbox"}))
+    # agent-audit: allow assert-removed e2e-sandbox is now an explicit capability
+    assert policy._policy_allows("cloud-runner", policy._action_policy(
+        "/api/v1/make", {"target": "e2e-sandbox"}))
+    for target in ("e2e-sandbox-provision", "e2e-replay", "e2e-runner-unlock",
+                   "cleanup-stale-sandbox", "sync-apps", "up", "down", "outside-set"):
+        assert not policy._policy_allows("cloud-runner", policy._action_policy(
+            "/api/v1/make", {"target": target})), target
+
+
+@pytest.mark.parametrize("args", [{"DIGEST": "sha256:abc"}, {"anything": "value"}])
+def test_make_e2e_sandbox_rejects_every_argument(args):
+    assert bridge.validate_request(request("make-e2e-sandbox", args), now=NOW) == (
+        None, "unexpected argument")
+
+
+def test_cloud_bridge_does_not_import_or_read_admin_token():
+    source = Path(ROOT / "bin" / "k3dm-cloud-bridge").read_text()
+    assert "_get_token" not in source
 
 
 def test_test_suite_actions_take_no_arguments():

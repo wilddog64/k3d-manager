@@ -146,6 +146,7 @@ BLAST = {
     "sandbox-up": "creates an AWS sandbox; it costs money until sandbox-down",
     "sandbox-down": "destroys the AWS sandbox and everything on it",
     "make-e2e": "runs the e2e suite on the hub",
+    "make-e2e-sandbox": "runs Tier 2 on the live ACG sandbox (up to 60 min): may log in to ACG with the Keychain account, extends the sandbox, restarts order/payment, Stripe test charges, sets the hub e2e-profile label; blocks other /k3dm jobs while it runs",
 }
 
 
@@ -158,7 +159,7 @@ def card(pending):
     request = pending.request
     action = str(request.get("action", ""))
     if action == "make-e2e-remote":
-        blast = f"runs the e2e suite on runner {_safe(request.get('args', {}).get('runner', ''))}"
+        blast = f"runs the e2e suite on runner {_safe(request.get('args', {}).get('RUNNER', ''))}"
     elif action in BLAST:
         blast = BLAST[action]
     else:

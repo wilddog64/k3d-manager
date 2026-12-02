@@ -11,11 +11,16 @@ def cleanup_preview(ctx):
 
 def cleanup_confirm(ctx):
     proc = run([ROOT / "bin/cleanup-stale-sandbox"], ctx.run_dir, {"CLUSTER_PROVIDER": "k3s-aws", "CONFIRM": "1"})
-    log = (ctx.run_dir / "stub.log").read_text()
-    calls = [line for line in log.splitlines() if "launchctl" in line]
+    log_path = ctx.run_dir / "stub.log"
+    ambient_log = log_path.read_text() if log_path.exists() else ""
+    ambient_ok = proc.returncode == 0 and " bootout" not in ambient_log
+    before_confirm = len(ambient_log.splitlines())
+    confirm_proc = run([ROOT / "bin/cleanup-stale-sandbox", "--confirm"], ctx.run_dir, {"CLUSTER_PROVIDER": "k3s-aws"})
+    added_lines = log_path.read_text().splitlines()[before_confirm:]
+    calls = [line for line in added_lines if "launchctl" in line]
     stubbed = all(line.startswith(str(ctx.run_dir / "stubs" / "launchctl") + " ") for line in calls)
-    return [_assert("explicit CONFIRM does not trigger cleanup", proc.returncode == 0 and " bootout" not in log, "bootout was recorded: " + log),
-            _assert("every launchctl call came from the scratch stub", bool(calls) and stubbed, log)]
+    return [_assert("ambient CONFIRM does not trigger cleanup", ambient_ok, "bootout was recorded: " + ambient_log),
+            _assert("every launchctl call came from the scratch stub", confirm_proc.returncode == 0 and bool(calls) and stubbed, "\n".join(added_lines))]
 
 
 def cleanup_vocabulary(_ctx):

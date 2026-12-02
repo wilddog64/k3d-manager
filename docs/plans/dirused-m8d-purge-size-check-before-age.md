@@ -8,11 +8,11 @@
 **Risk:** low (changes which skip label a file gets; no file that was skipped becomes deletable, none that was deletable becomes skipped)
 **Implementer:** Flash (agy). **Verifier:** Claude. Live check by the operator on the work laptop.
 **Intent approved:** operator, 2026-11-19
-Intent note: same intent as M8c ("if we give /largest and /purge, the list should give only largest files", operator 2026-11-19, and "go ahead to write a bug and dispatch to flash"); M8d makes the v0.0.20 output meet it on us03p02app01.
+Intent note: same intent as M8c ("if we give /largest and /purge, the list should give only largest files", operator 2026-11-19, and "go ahead to write a bug and dispatch to flash"); M8d makes the v0.0.20 output meet it on appserver001.
 
 ## Problem
 
-v0.0.20 on us03p02app01: `15 of 96 matches, 627M, 5 smaller than 1.0 GB not shown, would free 0B`. All rows are below 1 GB,
+v0.0.20 on appserver001: `15 of 96 matches, 627M, 5 smaller than 1.0 GB not shown, would free 0B`. All rows are below 1 GB,
 but files also modified within the age window (or with an unknown time) are labelled by age, because `Purge.cs:82-83` run
 before the size check at `:84`. M8c hides only `skipped: smaller than` rows.
 
@@ -74,7 +74,7 @@ evidence:
   - id: E2
     kind: live
     proves: [M1, M3]
-    command: "operator, work laptop: rerun `dirused /top 3 /warn 30 /crit 45 /html /file server-list.txt /largest /purge`; us03p02app01 shows 'no files of at least 1.0 GB'; us03p02ffm01 still shows its three tomcat logs"
+    command: "operator, work laptop: rerun `dirused /top 3 /warn 30 /crit 45 /html /file server-list.txt /largest /purge`; appserver001 shows 'no files of at least 1.0 GB'; fileserver01 still shows its three tomcat logs"
     intent: Rerun your command; app01 shows one 'nothing to delete' line instead of 15 small files.
 interface:
   - "skipped: smaller than"

@@ -58,7 +58,7 @@ _watch_warning_logged = False
 
 def gated(action):
     target = ACTION_ALLOWLIST.get(action, (None, None, None, None))[3]
-    return target in ("e2e", "e2e-remote") or action in LIFECYCLE_TIMEOUTS
+    return target in ("e2e", "e2e-remote", "e2e-sandbox") or action in LIFECYCLE_TIMEOUTS
 
 
 def _approvals_path():

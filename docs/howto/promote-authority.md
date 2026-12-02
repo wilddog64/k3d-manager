@@ -95,6 +95,22 @@ A forged unsigned deny can stop a promotion. The Worker asserts the Slack identi
 reduces the protection to TOTP and the public check. Root compromise defeats the authority. The integrity checks begin
 after Python startup, and the rules protect remote refs while the hub checkout remains writable by its owner.
 
+A held slot can be cleared over SSH with sudo through the verified runner:
+`/usr/local/libexec/k3dm/k3dm-verified-stage run <commit> k3dm-promote-authority cancel <id>`.
+This cancels a pending request or an approved request that has not started pushing. Get the id from the pending
+`rate_limited` message (`pending approval <id>`), your request output, or a root listing of
+`/var/db/k3dm-promote/state/p*.json`; `status` reports only the pending count and hides pending ids in its audit tail.
+A bare `rate_limited` can mean an approved, approved-then-expired, denied, refused or consumed record used the hourly
+budget, or that the same sha or five open records are blocking the request; list the state directory to inspect ids.
+Cancelled requests and requests that expire without approval do not count toward the three-per-hour budget, so a client
+looping without approval is limited by one pending request at a time. Stop a looping client as well: cancelling does not
+stop it requesting again. The next granted request prunes closed records older than 30 days, except the newest record
+and unconsumed closed records with push evidence. The audit log keeps only recent history (two 1 MB files). A final mover
+refusal closes the approval record; `show` reports `refused` with the mover code as its reason. A forward system-clock
+jump can prune every eligible record at once. Rolling back to an older installed `hub_approval.py` makes requests fail
+integrity checks on the `cancelled` reason until state is reset with `k3dm-promote-authority enrol --reset-state` through
+verified-stage.
+
 An install, upgrade or uninstall is a root-trust decision in the checkout: the installers source `scripts/lib/system.sh`
 from the working tree, so a process running as the operator can change what runs under sudo.
 Installs, enrolments, rotations, and state resets should always go through `k3dm-verified-stage stage` and `run` (see [verified-stage.md](verified-stage.md)).

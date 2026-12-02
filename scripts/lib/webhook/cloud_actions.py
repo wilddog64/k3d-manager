@@ -37,6 +37,7 @@ ACTION_ALLOWLIST = {
     "make-find-similar-docs": ("POST", "/api/v1/make", {"Q": Q_RE}, "find-similar-docs"),
     "make-e2e-remote": ("POST", "/api/v1/make", {"RUNNER": RUNNER_RE}, "e2e-remote"),
     "make-e2e": ("POST", "/api/v1/make", {}, "e2e"),
+    "make-e2e-sandbox": ("POST", "/api/v1/make", {}, "e2e-sandbox"),
     "diagnose-pods": ("POST", "/api/v1/diagnostics",
                       {"provider": PROVIDER_RE, "namespace": NS_RE}, {"action": "get-pods"}),
     "diagnose-pods-all": ("POST", "/api/v1/diagnostics", {"provider": PROVIDER_RE}, {"action": "get-pods-all"}),

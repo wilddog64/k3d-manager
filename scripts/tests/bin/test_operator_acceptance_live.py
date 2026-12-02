@@ -565,8 +565,8 @@ def test_failed_product_contract_writes_canonical_draft_and_dedups_second_run(is
 
 
 def test_disallowed_and_gated_actions_stop_with_harness_error_before_helper(isolated_live_env, monkeypatch):
-    # B-N1: sandbox-up, make-e2e and an ungated non-allowlisted action stop with harness_error before helper runs.
-    for injected in ("sandbox-up", "make-e2e", "make-find-similar-docs", "hostinger-status"):
+    # B-N1: gated actions and an ungated non-allowlisted action stop with harness_error before helper runs.
+    for injected in ("sandbox-up", "make-e2e", "make-e2e-sandbox", "make-find-similar-docs", "hostinger-status"):
         _run_dir, report, passed = live.run_live_profile(
             isolated_live_env["run_root"] / f"reject-{injected}",
             legs=[injected, "cluster-status"],

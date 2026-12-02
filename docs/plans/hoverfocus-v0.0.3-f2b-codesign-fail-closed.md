@@ -4,7 +4,7 @@
 (2026-11-26): both confirmed the diagnosis, agreed P2 and option 1 (fail closed), no silent ad-hoc fallback.
 **Tracked:** hoverfocus (OOB repo), not a k3d-manager release.
 **Parent:** [`hoverfocus-v0.0.3-plan.md`](hoverfocus-v0.0.3-plan.md); fixes
-[`2026-11-26-hoverfocus-bundle-ignores-codesign-failure.md`](../bugs/2026-11-26-hoverfocus-bundle-ignores-codesign-failure.md)
+[`2026-11-26-hoverfocus-bundle-ignores-codesign-failure.md`](../hoverfocus/bugs/2026-11-26-hoverfocus-bundle-ignores-codesign-failure.md)
 (P2, introduced by F2 `7b42f63`).
 **Repo / branch:** `wilddog64/hoverfocus`, task branch from `v0.0.3` (head `4a3940f`)
 **Risk:** low-medium (install path; no Keychain writes)

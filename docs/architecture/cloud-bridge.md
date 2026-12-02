@@ -40,7 +40,7 @@ The bridge checks the `notify_route` alias by name before approval and at execut
 Slack context fields (`channel_id`, `thread_ts`, or `response_url`). The
 reader token is resolved from Keychain item `k3dm-webhook-token-reader`; the scoped cloud-runner
 token is resolved from `k3dm-webhook-token-cloud-runner` and is used only for `make-e2e-remote`,
-`make-e2e`, `sandbox-up` and `sandbox-down`; the latter two are fixed to provider `aws`. The bridge
+`make-e2e`, `make-e2e-sandbox`, `sandbox-up` and `sandbox-down`; the latter two are fixed to provider `aws`. The bridge
 does not accept a token from the branch. Terminal `job-status` responses
 may add `artifacts/` paths for the structured summary and scrubbed `junit.xml`; raw `output.log`
 is not implemented.
@@ -97,11 +97,11 @@ after the declared timeout plus ten minutes.
 |---|---|---|---|
 | Untrusted branch content | Request JSON, including action and args | Exact required fields, size cap, schema, expiry, regex validation, and consumed request ids | `bin/k3dm-cloud-bridge` |
 | Action allowlist | A request becomes one fixed webhook route and, where applicable, fixed action or Make target | `ACTION_ALLOWLIST`; unknown actions and extra or missing args are rejected | `scripts/lib/webhook/cloud_actions.py`, `bin/k3dm-cloud-bridge` |
-| Operator approval | Gated actions (`sandbox-up`, `sandbox-down`, `make-e2e`, `make-e2e-remote`) | Interactive Slack card, first decision wins, drain by prefix (`c`), executed only from stored request, request/card expiry, single bridge instance lock (`bridge.lock`) | `scripts/lib/webhook/cloud_approval.py`, `bin/k3dm-cloud-bridge`, `workers/slack-relay/index.js` |
+| Operator approval | Gated actions (`sandbox-up`, `sandbox-down`, `make-e2e`, `make-e2e-remote`, `make-e2e-sandbox`) | Interactive Slack card, first decision wins, drain by prefix (`c`), executed only from stored request, request/card expiry, single bridge instance lock (`bridge.lock`) | `scripts/lib/webhook/cloud_approval.py`, `bin/k3dm-cloud-bridge`, `workers/slack-relay/index.js` |
 | Watch ledger | Ledger entries (`ledger/watching.txt`) from the public branch | Entries from the public branch are validated (`request_id` format, `job_id` format, finite positive `created_at` and `timeout` up to 86400; malformed lines skipped) | `bin/k3dm-cloud-bridge` |
 | Credential-bound role | Reader bearer credential and an optional role header | Reader token sets the ceiling; `X-K3DM-Role` can only narrow it; route and target policy still applies. Cloud-runner lifecycle capabilities bind the provider (`cluster-up@aws`, `cluster-down@aws`). | `bin/k3dm-cloud-bridge`, `scripts/lib/webhook/auth.py`, `scripts/lib/webhook/policy.py` |
 | Loopback-only webhook | The bridge's HTTP call to port 7443 | The bridge connects to `127.0.0.1`; the webhook's authentication and route policy remain in force | `bin/k3dm-cloud-bridge`, `bin/k3dm-webhook` |
-| Agent capability boundary | Read-only health, status, diagnostics and allowlisted test/query requests, plus the cloud-runner set: `make-e2e`, `make-e2e-remote`, and `sandbox-up`/`sandbox-down` fixed to provider `aws` | No hub lifecycle, fix, or other mutating action is in the allowlist; the reader credential cannot satisfy higher role floors, and the cloud-runner credential is bound to its named targets and `cluster-up@aws`/`cluster-down@aws` | `scripts/lib/webhook/cloud_actions.py`, `scripts/lib/webhook/make_targets.py`, `scripts/lib/webhook/policy.py` |
+| Agent capability boundary | Read-only health, status, diagnostics and allowlisted test/query requests, plus the cloud-runner set: `make-e2e`, `make-e2e-remote`, `make-e2e-sandbox`, and `sandbox-up`/`sandbox-down` fixed to provider `aws` | No hub lifecycle, fix, or other mutating action is in the allowlist; the reader credential cannot satisfy higher role floors, and the cloud-runner credential is bound to its named targets and `cluster-up@aws`/`cluster-down@aws` | `scripts/lib/webhook/cloud_actions.py`, `scripts/lib/webhook/make_targets.py`, `scripts/lib/webhook/policy.py` |
 
 The agent can never choose an arbitrary URL, shell command, Make target outside the allowlist,
 provider, destructive target, or administrator/operator-only target through this channel. The only

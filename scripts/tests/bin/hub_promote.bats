@@ -113,6 +113,14 @@ elif [[ "${GH_STUB_MODE:-empty}" == pending ]]; then
   printf '{"status":"in_progress","conclusion":null}\n'
 elif [[ "${GH_STUB_MODE:-empty}" == failed ]]; then
   printf '{"status":"completed","conclusion":"failure"}\n'
+elif [[ "${GH_STUB_MODE:-empty}" == neutral-only ]]; then
+  printf '{"status":"completed","conclusion":"neutral"}\n'
+elif [[ "${GH_STUB_MODE:-empty}" == skipped-only ]]; then
+  printf '{"status":"completed","conclusion":"skipped"}\n'
+elif [[ "${GH_STUB_MODE:-empty}" == neutral-skipped ]]; then
+  printf '{"status":"completed","conclusion":"neutral"}\n{"status":"completed","conclusion":"skipped"}\n'
+elif [[ "${GH_STUB_MODE:-empty}" == success-neutral-skipped ]]; then
+  printf '{"status":"completed","conclusion":"success"}\n{"status":"completed","conclusion":"neutral"}\n{"status":"completed","conclusion":"skipped"}\n'
 elif [[ "${GH_STUB_MODE:-empty}" == page31 ]]; then
   page1="$(jq -cn '{total_count:31,check_runs:[range(0;30)|{status:"completed",conclusion:"success"}]}')"
   page2='{"total_count":31,"check_runs":[{"status":"completed","conclusion":"failure"}]}'
@@ -162,6 +170,26 @@ EOF
   export KUBECTL_CAPTURE="$BATS_TEST_TMPDIR/kubectl-calls"
 }
 
+@test "C1/C2: a successful check is required, while success with neutral and skipped remains green" {
+  _make_candidate
+  local before="$BATS_TEST_TMPDIR/deploy-before" mode
+  git -C "$WORK" push -q origin "$(git -C "$WORK" rev-parse HEAD^):refs/heads/deploy/hub"
+  git -C "$ORIGIN" rev-parse refs/heads/deploy/hub > "$before"
+  for mode in neutral-only skipped-only neutral-skipped; do
+    run env HOME="$HOME" XDG_CONFIG_HOME="$XDG_CONFIG_HOME" PATH="$PATH" GH_STUB_MODE="$mode" "$WORK/bin/k3dm-hub-promote" promote k3d-manager-v1.43.15 < /dev/null
+    [ "$status" -ne 0 ]
+    [[ "$output" == *'no GitHub check run succeeded'* ]]
+    [ "$(git -C "$ORIGIN" rev-parse refs/heads/deploy/hub)" = "$(cat "$before")" ]
+    [ -z "$(git -C "$WORK" ls-remote --tags origin 'refs/tags/hub-promote/*')" ]
+    run env HOME="$HOME" XDG_CONFIG_HOME="$XDG_CONFIG_HOME" PATH="$PATH" GH_STUB_MODE="$mode" "$WORK/bin/k3dm-hub-promote" is-green "$(git -C "$WORK" rev-parse HEAD)"
+    [ "$status" -eq 3 ]
+  done
+  run env HOME="$HOME" XDG_CONFIG_HOME="$XDG_CONFIG_HOME" PATH="$PATH" GH_STUB_MODE=success-neutral-skipped "$WORK/bin/k3dm-hub-promote" is-green "$(git -C "$WORK" rev-parse HEAD)"
+  [ "$status" -eq 0 ]
+  _run_promoter_tty promote success-neutral-skipped promote "$(git -C "$WORK" rev-parse HEAD)" 0
+  [ "$status" -eq 0 ]
+}
+
 teardown() {
   [ ! -s "$BATS_TEST_TMPDIR/sudo.hit" ] || { echo 'sudo guard was hit' >&2; return 1; }
   [ ! -s "$BATS_TEST_TMPDIR/launchctl.hit" ] || { echo 'launchctl guard was hit' >&2; return 1; }
@@ -193,6 +221,7 @@ _assert_approval_client_sha() {
   [[ "$expected_sha" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]]
 }
 
+# Captured read-only GitHub check conclusion shapes: m4-air, 2026-12-01; CodeQL runs include neutral.
 @test "M4: is-green shares promote classification and distinguishes lookup failure" {
   sha="$(git -C "$WORK" rev-parse HEAD)"
   run env HOME="$HOME" XDG_CONFIG_HOME="$XDG_CONFIG_HOME" PATH="$PATH" GH_STUB_MODE=success "$WORK/bin/k3dm-hub-promote" is-green "$sha"
@@ -205,6 +234,12 @@ _assert_approval_client_sha() {
   [ "$status" -eq 3 ]
   run env HOME="$HOME" XDG_CONFIG_HOME="$XDG_CONFIG_HOME" PATH="$PATH" GH_STUB_MODE=lookup-fail "$WORK/bin/k3dm-hub-promote" is-green "$sha"
   [ "$status" -eq 2 ]
+  for mode in neutral-only skipped-only neutral-skipped; do
+    run env HOME="$HOME" XDG_CONFIG_HOME="$XDG_CONFIG_HOME" PATH="$PATH" GH_STUB_MODE="$mode" "$WORK/bin/k3dm-hub-promote" is-green "$sha"
+    [ "$status" -eq 3 ]
+  done
+  run env HOME="$HOME" XDG_CONFIG_HOME="$XDG_CONFIG_HOME" PATH="$PATH" GH_STUB_MODE=success-neutral-skipped "$WORK/bin/k3dm-hub-promote" is-green "$sha"
+  [ "$status" -eq 0 ]
 }
 
 _run_promoter_tty() {
@@ -585,6 +620,35 @@ EOF
     run grep "SEEN_${var}=" "$hook_log"
     [ "$status" -ne 0 ]
   done
+}
+
+@test "H1: promote and rollback use the real promote-ref hook without running the gate" {
+  _prepare_promotion_history
+  mkdir -p "$WORK/.githooks" "$WORK/scripts/ci"
+  cp "${TEST_PRE_PUSH:-$REPO/.githooks/pre-push}" "$WORK/.githooks/pre-push"
+  [ "$(cd "$WORK" && pwd -P)/.githooks/pre-push" = "$WORK/.githooks/pre-push" ]
+  git -C "$WORK" config core.hooksPath .githooks
+  hook_log="$BATS_TEST_TMPDIR/fast-gate.log"
+  cat > "$WORK/scripts/ci/fast_gate.sh" <<EOF
+#!/bin/sh
+echo ran >> "$hook_log"
+exit 1
+EOF
+  chmod +x "$WORK/scripts/ci/fast_gate.sh"
+  [ -n "$(git -C "$WORK" for-each-ref --count=1 --contains "$A_SHA" refs/remotes/origin/)" ]
+  _run_promoter_tty promote success promote "$A_SHA" 1
+  [ "$status" -eq 0 ]
+  [ "$(git -C "$ORIGIN" rev-parse refs/heads/deploy/hub)" = "$A_SHA" ]
+  [ -n "$(git -C "$WORK" ls-remote --tags origin 'refs/tags/hub-promote/*')" ]
+  [ ! -s "$hook_log" ]
+
+  _run_promoter_tty promote empty rollback
+  [ "$status" -eq 0 ]
+  [ ! -s "$hook_log" ]
+
+  run git -C "$WORK" push origin HEAD:refs/heads/topic
+  [ "$status" -ne 0 ]
+  [ -s "$hook_log" ]
 }
 
 @test "M4: divergent local and origin branch is rejected with both SHAs" {

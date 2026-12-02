@@ -71,6 +71,175 @@ def test_happy_and_wrong_sha(setup):
     engine.commit_moved(card['id'], 'b'*40, SHA, TAG)
     assert engine.begin_promote(card['id'], SHA)['mode'] == 'consumed'
 
+def test_root_cancel_frees_pending_and_audits(setup):
+    engine, state, _ = setup
+    card = request(engine)
+    assert engine.cancel(card['id']) == {'id': card['id'], 'state': 'denied'}
+    shown = engine.show(card['id'])
+    assert shown['state'] == 'denied' and shown['reason'] == 'cancelled'
+    assert request(engine)['id'] != card['id']
+    audit = [json.loads(line) for line in (state / 'audit.jsonl').read_text().splitlines()]
+    row = next(item for item in audit if item['event'] == 'cancel')
+    assert row['actor'] == 'root' and row['result'] == 'ok'
+
+def test_expired_unapproved_records_stop_counting(setup):
+    engine, _, clock = setup
+    for index in range(3):
+        clock.write_text(str(1700000040 + index * 901))
+        request(engine)
+    clock.write_text(str(1700000040 + 2703))
+    assert request(engine)['id'].startswith('p4-')
+
+def test_approved_then_expired_records_still_count_toward_hourly_budget(setup):
+    engine, _, clock = setup
+    start = 1700000040
+    for index, sha in enumerate(('a' * 40, 'b' * 40, 'c' * 40)):
+        created = start + index * 901
+        clock.write_text(str(created))
+        card = engine.request(sha, 'k3d-manager-v1.45.0', 'cli', 'tester')
+        approved = created + 30
+        clock.write_text(str(approved))
+        approve(engine, card, approved)
+    clock.write_text(str(start + 2703))
+    with pytest.raises(hub_approval.Refused) as refusal:
+        engine.request('d' * 40, 'k3d-manager-v1.45.0', 'cli', 'tester')
+    assert refusal.value.code == 'rate_limited'
+
+def test_cancel_rejects_expired_record(setup):
+    engine, state, clock = setup
+    card = request(engine)
+    clock.write_text('1700000940')
+    with pytest.raises(hub_approval.Refused, match='not_pending'):
+        engine.cancel(card['id'])
+    assert json.loads((state / (card['id'] + '.json')).read_text())['state'] == 'expired'
+
+def test_cancel_approved_unpushed_record(setup):
+    engine, _, clock = setup
+    card = request(engine)
+    now = 1700000070
+    clock.write_text(str(now))
+    approve(engine, card, now)
+    assert engine.cancel(card['id']) == {'id': card['id'], 'state': 'denied'}
+    assert engine.show(card['id'])['reason'] == 'cancelled'
+
+def test_cancel_refuses_record_with_push_evidence(setup):
+    engine, state, clock = setup
+    card = request(engine)
+    now = 1700000070
+    clock.write_text(str(now))
+    approve(engine, card, now)
+    clock.write_text(str(now + 1))
+    engine.authorize_push(card['id'], SHA, {'tag': TAG, 'object': 'c' * 40, 'old': 'b' * 40})
+    before = (state / (card['id'] + '.json')).read_bytes()
+    with pytest.raises(hub_approval.Refused) as refusal:
+        engine.cancel(card['id'])
+    assert refusal.value.code == 'not_pending'
+    assert (state / (card['id'] + '.json')).read_bytes() == before
+
+def test_granted_request_prunes_only_old_closed_nonnewest_records(setup, monkeypatch):
+    engine, state, clock = setup
+    cards = []
+    for char in 'abcdef0':
+        card = engine.request(char * 40, 'k3d-manager-v1.45.0', 'cli', 'tester')
+        engine.cancel(card['id'])
+        cards.append(card)
+    first, second, boundary, moving, refused_push, consumed, newest = cards
+    now = 1700000040 + 31 * 86400
+    clock.write_text(str(now))
+    for card, created in ((first, now - 30 * 86400 - 60),
+                          (second, now - 30 * 86400 - 60),
+                          (boundary, now - 30 * 86400 + 60),
+                          (moving, now - 31 * 86400),
+                          (refused_push, now - 31 * 86400),
+                          (consumed, now - 31 * 86400),
+                          (newest, now - 31 * 86400)):
+        path = state / (card['id'] + '.json')
+        record = json.loads(path.read_text())
+        record.pop('sum')
+        record['created'] = created
+        record['expires'] = record['created'] + 900
+        if card in (moving, refused_push, consumed):
+            record.update(approver='U0123ABCD', approved_at=created + 30,
+                          totp_step=(created + 30) // 30, push_at=created + 31,
+                          attempt={'tag': TAG, 'object': 'c' * 40, 'old': 'b' * 40})
+        if card == moving:
+            # expire() deliberately leaves an approved move attempt open when push_at is set.
+            record.update(state='approved', reason=None)
+        elif card == refused_push:
+            record.update(state='refused', reason='deploy_moved')
+        elif card == consumed:
+            record.update(state='consumed', reason=None, consumed_at=created + 32,
+                          old='b' * 40, new='c' * 40, tag=TAG)
+        path.write_bytes(hub_approval._canonical(hub_approval._sealed(record)))
+    original_unlink = hub_approval.os.unlink
+    failed = []
+    def unlink_once(path, *args, **kwargs):
+        if str(path).endswith(first['id'] + '.json') and not failed:
+            failed.append(path)
+            raise OSError('fixture unlink failure')
+        return original_unlink(path, *args, **kwargs)
+    monkeypatch.setattr(hub_approval.os, 'unlink', unlink_once)
+    third = engine.request('8' * 40, 'k3d-manager-v1.45.0', 'cli', 'tester')
+    assert (state / (first['id'] + '.json')).exists()
+    assert not (state / (second['id'] + '.json')).exists()
+    assert (state / (boundary['id'] + '.json')).exists()
+    assert (state / (moving['id'] + '.json')).exists()
+    assert (state / (refused_push['id'] + '.json')).exists()
+    assert not (state / (consumed['id'] + '.json')).exists()
+    assert (state / (newest['id'] + '.json')).exists()
+    engine.cancel(third['id'])
+    fourth = engine.request('9' * 40, 'k3d-manager-v1.45.0', 'cli', 'tester')
+    assert not (state / (first['id'] + '.json')).exists()
+    assert not (state / (second['id'] + '.json')).exists()
+    assert not (state / (newest['id'] + '.json')).exists()
+    assert (state / (third['id'] + '.json')).exists()
+    assert (state / (fourth['id'] + '.json')).exists()
+
+def test_pruning_keeps_old_approved_record_that_has_not_expired(setup, monkeypatch):
+    engine, state, clock = setup
+    approved = request(engine)
+    engine.cancel(approved['id'])
+    newest = engine.request('b' * 40, 'k3d-manager-v1.45.0', 'cli', 'tester')
+    engine.cancel(newest['id'])
+    now = int(clock.read_text())
+    path = state / (approved['id'] + '.json')
+    record = json.loads(path.read_text())
+    record.pop('sum')
+    record.update(created=now - 31 * 86400, expires=now + 900, state='approved',
+                  reason=None, approver='U0123ABCD', approved_at=now, totp_step=now // 30)
+    path.write_bytes(hub_approval._canonical(hub_approval._sealed(record)))
+    original_valid_record = hub_approval._valid_record
+    def valid_fixture_or_normal(record, id):
+        if id == approved['id']:
+            return True
+        return original_valid_record(record, id)
+    monkeypatch.setattr(hub_approval, '_valid_record', valid_fixture_or_normal)
+    granted = engine.request('c' * 40, 'k3d-manager-v1.45.0', 'cli', 'tester')
+    assert granted['id'] != approved['id']
+    assert path.exists()
+
+def test_hourly_budget_refusal_does_not_prune(setup):
+    engine, state, clock = setup
+    start = int(clock.read_text())
+    cards = []
+    for index, char in enumerate('abc'):
+        clock.write_text(str(start + index))
+        card = engine.request(char * 40, 'k3d-manager-v1.45.0', 'cli', 'tester')
+        engine.deny(card['id'], card['nonce'], 'U0123ABCD')
+        cards.append(card)
+    now = int(clock.read_text())
+    record = json.loads((state / (cards[0]['id'] + '.json')).read_text())
+    record.pop('sum')
+    record['id'] = 'p0-0123abcd'
+    record['created'] = now - 31 * 86400
+    record['expires'] = record['created'] + 900
+    path = state / (record['id'] + '.json')
+    path.write_bytes(hub_approval._canonical(hub_approval._sealed(record)))
+    with pytest.raises(hub_approval.Refused) as refusal:
+        engine.request('d' * 40, 'k3d-manager-v1.45.0', 'cli', 'tester')
+    assert refusal.value.code == 'rate_limited'
+    assert path.exists()
+
 def test_forged_first_and_genuine(setup):
     engine, state, clock = setup
     with pytest.raises(hub_approval.Refused, match='signature'):

@@ -38,7 +38,6 @@ def test_acceptance_runner_writes_secure_reports_and_all_scenarios(tmp_path):
     assert {s["id"]: (s["outcome"], s["linked_bug"]) for s in report["scenarios"] if s["outcome"] == "known_failing"} == {
         "metrics-publication-failure": ("known_failing", "docs/bugs/2026-11-26-test-metrics-exporter-exits-zero-when-push-fails.md"),
         "panels-multi-target": ("known_failing", "docs/bugs/2026-11-26-k3dm-tests-summary-panels-max-across-targets-hide-stale-test-all.md"),
-        "cleanup-ambient-confirm": ("known_failing", "docs/bugs/2026-11-26-stale-sandbox-cleanup-inherits-ambient-confirm.md"),
         "cleanup-vocabulary": ("known_failing", "docs/bugs/2026-11-26-cleanup-stale-sandbox-apply-accepted-by-slash-command-refused-in-thread.md"),
     }
 

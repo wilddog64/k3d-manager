@@ -1,10 +1,11 @@
 # Bug: ACG unattended login fails with `ACG_LOGIN_FIELDS_MISSING` and records nothing about the page it saw
 
-**Status:** LANDED — lib-foundation `c7384ff` on `release/v0.5.6`, 2026-11-14; reaches k3d-manager after the lib-foundation v0.5.6 release and subtree pull
-**Priority:** P2 — `/cluster-up aws` from Slack fails at step 1 whenever the Pluralsight session lapses; workaround: sign in by hand on the M5's CDP Chrome (:9222) and rerun
+**Status:** LIVE-VERIFIED 2026-12-01 — unattended login works again on the two-step Pluralsight page: child fix `docs/bugs/2026-11-30-acg-login-two-step-identifier-first-form.md` E3 PASS (`ACG_SESSION_OK path=auto-login`, m5, deploy/hub `7b65a382`)
+**Live evidence:** 2026-12-01 · run acg_get_credentials-m5-20261201T2005 · env m5-hub · scenario signed-out-automation-chrome · commit 7b65a382049ecfde3c401ad38ded9c759e027318 · proves E3
+**Fix commit:** 7b65a382049ecfde3c401ad38ded9c759e027318 (k3d-manager subtree pull of lib-foundation v0.5.14, child fix docs/bugs/2026-11-30-acg-login-two-step-identifier-first-form.md)
+**Priority:** P1 (operator, 2026-11-29: "go with P1") — unattended ACG login is broken for `make up` k3s-aws, `make e2e-sandbox-provision` and Slack `/cluster-up aws`; the manual sign-in workaround is hard on the new login method. Previously P2.
 **Classified:** P2 by gemini-4-argon-medium, 2026-11-12 (Unattended ACG auto-login fails without diagnostic logging when the session expires, but operators can work around it by signing in manually on the host's CDP Chrome); Claude proposed P2. Agreed.
-**Triage:** carry → v1.44.0 (own dispatch) — grooming 2026-11-12, operator.
-**Waiting on:** live check — since 2026-11-14 (next lapsed Pluralsight session, after the subtree pull)
+**Triage:** P1 → blocks the v1.47.0 release PR (operator, 2026-11-29). Earlier: carry → v1.44.0 (grooming 2026-11-12).
 **Introduced by:** unknown
 **Should have been caught by:** live check
 **Severity:** medium — unattended cluster-up depends on a human at the M5's screen every few days; each recurrence of this flow is diagnosed by guessing
@@ -15,7 +16,7 @@
 **Filed:** 2026-11-11
 **Detected by:** Claude, reviewing operator Slack job `eebeb490` on the M5
 **Affected:** lib-foundation `scripts/lib/acg/playwright/lib/pluralsight_login.js` (`loginWithPage`, `:108-143`), `scripts/lib/acg/acg_session_check.js` (`_main`, `:53-107`)
-**Branch:** `k3d-manager-v1.43.15` (spec); fix lands upstream in lib-foundation first, then subtree pull
+**Branch:** fix upstream in lib-foundation first (new release, then subtree pull into `k3d-manager-v1.47.0`); earlier spec branch `k3d-manager-v1.43.15`
 **Release:** carried to v1.44.0 unless it lands in v1.43.15 — operator 2026-11-11: "sounds good" (to keeping P2 and carrying it). Workaround: sign in by hand on the M5's CDP Chrome; M5 job history shows one lapse in 9 days between uses (`7bd85dcc` 2026-11-01 OK, `eebeb490` 2026-11-10 expired), and auto-login has never succeeded on the M5
 
 ## Observed (M5, 2026-11-11, job output `~/.local/share/k3d-manager/webhook-jobs/eebeb490/output`)
@@ -161,3 +162,80 @@ Evidence:
 - **E2 (live): pending.** It needs the lib-foundation v0.5.6 release, the subtree pull here, and the next lapsed
   Pluralsight session on the M5.
 
+
+## Recurrence — 2026-11-29 (m5, `make e2e-sandbox-provision`, run `1796010286-26748`)
+
+Operator ran `make e2e-sandbox-provision` on the hub (login Keychain unlocked in that SSH session). Step 1/12 of
+`make up CLUSTER_PROVIDER=k3s-aws`, ~19:55 PST, captured by Claude from tmux (secrets filtered):
+
+    ACG_CREDENTIALS: username=present [password present]
+    INFO: Session not authenticated — attempting headless Pluralsight login...
+    ACG_LOGIN_FIELDS_MISSING: email=missing ...
+    ACG_LOGIN_DIAG: reason=login_form_unavailable url=https://app.pluralsight.com/id title="Sign-in - Pluralsight" challenge=no email_matches=0 password_matches=0 signed_out=yes logged_in=no screenshot=failed
+    ERROR: Pluralsight login timeout
+    ERROR: [e2e] sandbox provisioning: make up CLUSTER_PROVIDER=k3s-aws failed; see its output above
+
+What this shows:
+- The diagnostic fix (`c7384ff`, lib-foundation v0.5.6) works as far as the `ACG_LOGIN_DIAG` line: page, URL, title and
+  no challenge are recorded. Its screenshot did not (`screenshot=failed`).
+- The login itself still fails: on the real sign-in page, neither the email nor the password selector matches
+  (`email_matches=0 password_matches=0`) and there is no challenge, which points to a changed Pluralsight sign-in form
+  (or a form rendered where the lookup does not see it, e.g. an iframe or delayed render), not to a lapsed credential.
+- The e2e run stopped at that step with exit 1 and named it (v1.47.0 P1 behaviour, P1-EL1 failure path).
+
+Workaround unchanged: sign in by hand on the m5's CDP Chrome (:9222), then rerun. Next step for triage: a selector fix
+in lib-foundation from a capture of the current sign-in DOM (and fix the screenshot so the next recurrence carries it).
+
+**Operator confirmation, 2026-11-29 ~20:00 PST:** "it is hard to login to acg. they change login method" — Pluralsight
+changed its sign-in method, so the email/password selectors find nothing (cause confirmed; not a lapsed credential).
+Manual sign-in is also harder than before, which weakens the documented workaround. Also seen: the CDP browser on
+m5 :9222 is Playwright "Google Chrome for Testing" (chromium-1223, profile `pw-profile`, pid 44504) running for 28 days
+with ~10 leaked `about:blank` tabs; the login code reuses it at any age. A restart is hygiene, not the fix.
+
+Consequence: unattended ACG login, so `make up CLUSTER_PROVIDER=k3s-aws`, `make e2e-sandbox-provision` and Slack
+`/cluster-up aws`, cannot complete until the login flow is rewritten for the new method. The v1.47.0 P1-EL1 healthy
+path is blocked on this. Proposed for re-triage: P1 (Claude), since the workaround now barely works; the operator decides.
+
+**Operator probe on m5, 2026-11-29 ~20:10 PST (`make creds`):** Safari reaches the right sign-in URL; the automation's
+Chrome "failed" to get there; when the operator copied the URL into Chrome by hand, the ACG sign-in **succeeded**. So the
+browser is not refused by Pluralsight; the automation's navigation to the new sign-in page is what breaks (wrong URL,
+an unfollowed redirect, or a field lookup before the new page renders). Confirmed (operator): the manual sign-in used the
+same Chrome for Testing instance `make creds` launched, so Pluralsight serves that browser normally; the fix is in the
+login script's navigation and field lookup, not a browser swap. Still to capture: the URL the automation opened vs the one
+pasted, and each screen of the new sign-in flow.
+
+**Rest of the flow still works (m5, 20:10 PST):** after the manual URL paste, `make creds` reported `ACG_SESSION_OK path=existing-session`, read the cloud-sandboxes page and rewrote `~/.aws/credentials` at 20:10:42 (Claude, mtime check only, no value read). So only the unattended sign-in navigation is broken; the sandbox and credential steps work on the new site. Workaround for tonight: sign in once by hand in the automation Chrome, then run `make e2e-sandbox-provision`.
+
+## Capture — 2026-11-30 (m4, Claude, read-only)
+
+Fresh signed-out headless Chromium (Playwright 1.60.0, chromium-1223 = Chrome for Testing 148.0.7778.96, the same build
+as the m5 CDP browser), host `m4-air.local`, 2026-11-30 12:18Z. No credentials entered, nothing submitted. Script and
+output (JSON per stage, screenshots): `~/.local/share/k3d-manager/acg-captures/2026-11-30-signin-m4/`.
+
+- `goto https://app.pluralsight.com/id/signin` returns HTTP 200 with no HTTP redirect; about 1 s later the page's own
+  JavaScript moves the main frame to `https://app.pluralsight.com/id` (client-side navigation). At `domcontentloaded`
+  the body is empty and has no form, so any lookup at that moment finds nothing.
+- After render (networkidle and +10 s, the same result), title `Sign-in - Pluralsight`, one form, no iframe or shadow
+  root holding the fields. This is an **identifier-first** form: **email only**, no password field on this screen:
+  - `input#email-address[name="email-address"][autocomplete="email"]` with **no `type` attribute** (so `type=text`)
+  - `button[type="submit"]` "Continue"
+  - `button` "Sign in using your A Cloud Guru credentials instead" (separate path, banner above the form)
+  - `button` "Sign in with SSO"
+
+**Root cause (screen 1, proven):** `EMAIL_SELECTOR` (`pluralsight_login.js:12`) is
+`input[type="email"], input[name="username" i], input[name="email" i], input[id="username" i]`. The new input has no
+`type`, and `name`/`id` are `email-address`, so every arm misses (`email_matches=0`, as `ACG_LOGIN_DIAG` reported on
+m5). `PASSWORD_SELECTOR` cannot match because the password is no longer on the first screen
+(`password_matches=0`). `loginWithPage` (`:195-204`) fills email and password together and then clicks submit, so it
+cannot follow a two-step flow even with a fixed email selector.
+
+**Still unknown (needs the operator, real account):** what screen 2 is after "Continue" (password on `/id`, a redirect
+to another host, an emailed code or magic link, or MFA), and whether the operator's manual sign-in on 2026-11-29 went
+through "Continue" or through "Sign in using your A Cloud Guru credentials instead". Claude does not submit the real
+account's email from a probe. The fix spec waits on that answer.
+
+**Screen 2 and fix spec, 2026-11-30:** operator confirmed the manual flow is email → Continue → password on their own account (not the A Cloud Guru banner). Screen 2 captured with a reserved `example.com` placeholder; a second defect found: the page-wide `SUBMIT_SELECTOR.first()` resolves to the A Cloud Guru banner button. Fix spec: `docs/bugs/2026-11-30-acg-login-two-step-identifier-first-form.md`.
+
+## Live verification — 2026-12-01
+
+m5, 2026-12-01 ~20:05 PST, operator: the 102-tab automation Chrome was killed (Pluralsight session gone with it); `./scripts/k3d-manager acg_get_credentials` on `deploy/hub` `7b65a382` (lib-foundation v0.5.14) printed `ACG_SESSION_OK path=auto-login`, then `Credentials written to ~/.aws/credentials` — signed in by itself, nobody at the screen.

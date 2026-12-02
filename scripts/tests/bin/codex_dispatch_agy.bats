@@ -7,12 +7,12 @@ load codex_dispatch_helpers
   export AGY_ARGV="$BATS_TEST_TMPDIR/agy.argv" STUB_ARGV="$BATS_TEST_TMPDIR/codex.argv" STUB_ENV="$BATS_TEST_TMPDIR/codex.env"
   dispatch start --spec docs/plans/v9.9.9-demo.md --slug agy --agent agy >/dev/null
   sleep 1
-  [[ "$(<"$BATS_TEST_TMPDIR/agy.argv")" == *"--model gemini-4-argon-medium"* ]]
+  [[ "$(<"$BATS_TEST_TMPDIR/agy.argv")" == *"--model gemini-4-neon-medium"* ]]
   [[ "$(<"$BATS_TEST_TMPDIR/agy.argv")" == *"--sandbox"* ]]
   grep -q '^K3DM_DISPATCH_SLUG=agy$' "$BATS_TEST_TMPDIR/agy.argv.env"
   [ "$(cd "$(<"$BATS_TEST_TMPDIR/agy.argv.cwd")" && pwd -P)" = "$(cd "$K3DM_WORKTREE_ROOT/v9.9.9/agy" && pwd -P)" ]
-  [ "$(jq -r 'select(.event=="start")|.agent+":"+.model_source+":"+.model' "$K3DM_WORKTREE_ROOT/ledger.jsonl")" = "agy:default:gemini-4-argon-medium" ]
-  [ "$(jq -r 'select(.event=="start")|.worker_identity.vendor+":"+.worker_identity.model+":"+.worker_identity.status+":"+.coordinator_identity.status' "$K3DM_WORKTREE_ROOT/ledger.jsonl")" = "google:gemini-4-argon-medium:selected:unknown" ]
+  [ "$(jq -r 'select(.event=="start")|.agent+":"+.model_source+":"+.model' "$K3DM_WORKTREE_ROOT/ledger.jsonl")" = "agy:default:gemini-4-neon-medium" ]
+  [ "$(jq -r 'select(.event=="start")|.worker_identity.vendor+":"+.worker_identity.model+":"+.worker_identity.status+":"+.coordinator_identity.status' "$K3DM_WORKTREE_ROOT/ledger.jsonl")" = "google:gemini-4-neon-medium:selected:unknown" ]
   [ "$(jq -r 'select(.event=="agent_exit")|(.run|tostring)+":"+.session' "$K3DM_WORKTREE_ROOT/ledger.jsonl")" = "1:agy-conversation-1" ]
   grep -q '"event":"agent_usage"' "$K3DM_WORKTREE_ROOT/ledger.jsonl"
   [ ! -e "$BATS_TEST_TMPDIR/codex.argv" ]
@@ -38,13 +38,20 @@ load codex_dispatch_helpers
   [ ! -e "$K3DM_WORKTREE_ROOT/v9.9.9/unknown" ]
 }
 
+@test "codex dispatch: retired Argon model is refused by current stub" {
+  export AGY_ARGV="$BATS_TEST_TMPDIR/agy.argv"
+  run dispatch start --spec docs/plans/v9.9.9-demo.md --slug retired-argon --agent agy --model gemini-4-argon-medium
+  [ "$status" -eq 2 ]; [[ "$output" == *"unknown agy model: gemini-4-argon-medium"* ]]
+  [ ! -e "$K3DM_WORKTREE_ROOT/v9.9.9/retired-argon" ]
+}
+
 @test "codex dispatch: agy model matching uses only exact model IDs" {
   export AGY_ARGV="$BATS_TEST_TMPDIR/agy.argv"
-  run dispatch start --spec docs/plans/v9.9.9-demo.md --slug display-name --agent agy --model 'Gemini 4 Argon (Medium)'
-  [ "$status" -eq 2 ]; [[ "$output" == *"unknown agy model: Gemini 4 Argon (Medium)"* ]]
+  run dispatch start --spec docs/plans/v9.9.9-demo.md --slug display-name --agent agy --model 'Gemini 4 Neon (Medium)'
+  [ "$status" -eq 2 ]; [[ "$output" == *"unknown agy model: Gemini 4 Neon (Medium)"* ]]
   [ ! -e "$K3DM_WORKTREE_ROOT/v9.9.9/display-name" ]
-  run dispatch start --spec docs/plans/v9.9.9-demo.md --slug model-prefix --agent agy --model gemini-4-argon
-  [ "$status" -eq 2 ]; [[ "$output" == *"unknown agy model: gemini-4-argon"* ]]
+  run dispatch start --spec docs/plans/v9.9.9-demo.md --slug model-prefix --agent agy --model gemini-4-neon
+  [ "$status" -eq 2 ]; [[ "$output" == *"unknown agy model: gemini-4-neon"* ]]
   [ ! -e "$K3DM_WORKTREE_ROOT/v9.9.9/model-prefix" ]
 }
 

@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Capture Slack config-token rotation behaviour for docs/plans/v1.44.0-hermes-slack-config-sensors.md (capture 4).
 # Token values stay in shell variables and stdin; only key names, ok/error codes and header names are printed.
+# Modes: check (default, read-only), events (read-only: event subscription and interactivity settings from the
+# app manifest, URLs without query strings), rotate (rotates the config token pair and WRITES both Keychain items).
 set -euo pipefail
 
 APP_ID="${SLACK_APP_ID:-A0B863SCQUV}"
@@ -9,6 +11,7 @@ REFRESH_SERVICE="k3dm-slack-config-refresh-token"
 UA="k3dm-hermes/1"
 API="https://slack.com/api"
 MODE="${1:-check}"
+case "$MODE" in check|events|rotate) ;; *) echo "usage: k3dm-slack-config-capture [check|events|rotate]" >&2; exit 2 ;; esac
 
 hdr="$(mktemp "${TMPDIR:-/tmp}/slack-rotate-hdr.XXXXXX")"
 trap 'rm -f "$hdr"; unset old_a old_r new_a new_r resp resp2' EXIT
@@ -51,6 +54,19 @@ echo "stored: access prefix ${old_a:0:5} length ${#old_a}; refresh prefix ${old_
 [[ -n "$old_a" && -n "$old_r" ]] || { echo "missing Keychain item; store both first"; exit 1; }
 
 echo -n "manifest with stored access token: "; manifest "$old_a" | jq -c '{ok, error}'
+if [[ "$MODE" == "events" ]]; then
+  echo -n "event settings: "
+  manifest "$old_a" | jq -c '(.manifest.settings // {}) as $s
+    | def bare: if type == "string" then sub("[?#].*$"; "") else null end;
+    {ok, error,
+     event_request_url: ($s.event_subscriptions.request_url | bare),
+     bot_events: ($s.event_subscriptions.bot_events // []),
+     user_events: ($s.event_subscriptions.user_events // []),
+     interactivity_enabled: ($s.interactivity.is_enabled // null),
+     interactivity_url: ($s.interactivity.request_url | bare),
+     socket_mode: ($s.socket_mode_enabled // null)}'
+  exit 0
+fi
 [[ "$MODE" == "rotate" ]] || { echo "check only; run with 'rotate' to capture rotation"; exit 0; }
 
 resp="$(rotate "$old_r")"

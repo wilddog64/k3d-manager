@@ -1,6 +1,6 @@
 # hoverfocus v0.0.3 F2 — local signing identity so the Accessibility grant survives rebuilds; tested-apps docs
 
-**Status:** spec rev 3 — Argon reviewed rev 1 (2026-11-25, NEEDS FIXES: 3 blockers (sandbox flag, real Keychain at
+**Status:** LIVE-VERIFIED — `7b42f63`, released in HoverFocus v0.0.3 2026-11-29 (B-EL2 m2 2026-11-26, F4-EL1 m4 2026-11-29; Status corrected 2026-11-29). Was: spec rev 3 — Argon reviewed rev 1 (2026-11-25, NEEDS FIXES: 3 blockers (sandbox flag, real Keychain at
 test line 5, snapshot logs), 3 should-fix, 1 nit; all applied); Neon blind review of rev 1 (2026-11-25, NEEDS FIXES:
 6 blockers, 5 should-fix, 5 nits; overlaps with Argon already fixed in rev 2, the rest applied); not dispatched
 **Tracked:** hoverfocus (OOB repo), not a k3d-manager release.

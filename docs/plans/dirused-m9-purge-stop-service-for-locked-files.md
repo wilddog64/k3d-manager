@@ -38,7 +38,7 @@ M8 opens each file with share mode 0, so a file Tomcat holds fails with a sharin
    (`D:\` ↔ `\\host\d$\`). A locked file belongs to the service with the deepest root that contains it. If two services
    tie, or none matches, the file is reported `failed: in use (no service found)`.
 3. Prompt for each service, on stderr, defaulting to No:
-   `Stop service Tomcat9 on us03p02ffm01 to delete 2 locked file(s), 9.8 GB? This stops the service until the deletes finish. [y/N]`
+   `Stop service Tomcat9 on fileserver01 to delete 2 locked file(s), 9.8 GB? This stops the service until the deletes finish. [y/N]`
    followed by the file list. `/yes` answers yes without asking. If stdin is not a terminal and `/yes` was not given,
    the answer is No and the files are reported `skipped: in use, not confirmed`.
 4. On yes: stop the service and wait for Stopped (`/stoptimeout`, default 120 s). If it has running dependent services,
@@ -61,7 +61,7 @@ Read-only, on ffm01, by the operator or Claude, recording host, date and version
    9.8 GB `stderr.2026-11-03` file: its modified time, and whether Tomcat holds it
    (Sysinternals `handle.exe stderr.2026-11-03`, or Resource Monitor → CPU → Associated Handles).
 2. **Java dumps.** Is a finished `.hprof` file still held? It normally is not, once the JVM finishes writing.
-3. **Service config.** `sc.exe \\us03p02ffm01 qc <tomcat service>` (read-only). The binary path confirms the install-root
+3. **Service config.** `sc.exe \\fileserver01 qc <tomcat service>` (read-only). The binary path confirms the install-root
    rule in step 2, and also shows the start type and dependencies.
 4. **Rights.** Querying the service config works with the operator's account (`sc qc` above). Stopping a service needs
    `SERVICE_STOP` on the remote host; confirm the account is a local admin there (it already reads `d$`).
@@ -98,7 +98,7 @@ tomcat. ensure tomcat start without issue".
 - **Proof owed, added to the list above:** proof 5. Where Tomcat writes its startup line on ffm01, and its exact text
   (read-only: the newest `catalina.*.log`).
 
-## Proof 1 partial evidence (operator screenshot, dirused 0.0.20, us03p02ffm01, 2026-11-19)
+## Proof 1 partial evidence (operator screenshot, dirused 0.0.20, fileserver01, 2026-11-19)
 
 `/largest /purge` dry run listed `tomcat85-stderr.2026-11-04.log` 117G and `tomcat85-stdout.2026-11-04.log` 7.2G, both with
 modified time 2026-11-18, and `tomcat85-stderr.2026-11-03.log` 9.8G modified 2026-11-04; all three `would delete`
@@ -116,23 +116,23 @@ start) over "drop M9". Still owed: `handle.exe tomcat85-std` on ffm01 to confirm
 - The operator's account is an administrator but runs with a filtered UAC token; elevation is a UAC prompt (operator uses
   `gsudo`). Open: a remote `sc \\host stop` runs over a network logon, where a domain admin normally gets the full
   token without a local prompt (the account already reads `d$`, which needs it). To prove read-only before the spec:
-  from a non-elevated prompt, `sc.exe \\us03p02ffm01 qc tomcat85-std` and `sc.exe \\us03p02ffm01 sdshow tomcat85-std`
+  from a non-elevated prompt, `sc.exe \\fileserver01 qc tomcat85-std` and `sc.exe \\fileserver01 sdshow tomcat85-std`
   (the DACL shows whether Administrators hold stop rights, `RP`/`WP` in the `BA` entry).
-- Proof 3 partial (operator, 2026-11-19, `sc qc` on us03p02ffm01): `BINARY_PATH_NAME` = `D:\Tomcat\Tomcat\bin\Tomcat85.exe //RS//Tomcat85`.
+- Proof 3 partial (operator, 2026-11-19, `sc qc` on fileserver01): `BINARY_PATH_NAME` = `D:\Tomcat\Tomcat\bin\Tomcat85.exe //RS//Tomcat85`.
   Procrun (commons-daemon) service named `Tomcat85`; install root `D:\Tomcat\Tomcat` (parent of `bin`), which is the root
   the Amendment 1 install-root rule should resolve. Still owed: the rest of the `qc` output (service key name, START_TYPE,
   DEPENDENCIES, SERVICE_START_NAME), `sdshow`, and whether the prompt was non-elevated.
-- Services console (operator screenshot, 2026-11-19, host assumed us03p02ffm01): display name `Apache Tomcat 9`, Running,
+- Services console (operator screenshot, 2026-11-19, host assumed fileserver01): display name `Apache Tomcat 9`, Running,
   Automatic, log on as a `PROD\msa…` domain managed service account. The display name says Tomcat 9 while the binary and
   procrun name say `Tomcat85`, so dirused must address the service by its key name (from `sc qc`), never by display name,
   and must not infer the Tomcat version from either. Start/stop rights come from the service DACL, not the run-as account.
-- **Proof 3 complete** (operator, 2026-11-19, from the jump box: `sc.exe \\us03p02ffm01 qc tomcat85` → SUCCESS):
+- **Proof 3 complete** (operator, 2026-11-19, from the jump box: `sc.exe \\fileserver01 qc tomcat85` → SUCCESS):
   SERVICE_NAME `tomcat85`; TYPE `10 WIN32_OWN_PROCESS`; START_TYPE `2 AUTO_START`; BINARY_PATH_NAME
   `D:\Tomcat\Tomcat\bin\Tomcat85.exe //RS//Tomcat85`; DISPLAY_NAME `Apache Tomcat 9`; DEPENDENCIES none;
   SERVICE_START_NAME `PROD\msa01tomcat$` (group managed service account). Own process and no dependencies: stopping it
-  stops nothing else. Remote config query works from the jump box. Still owed for proof 4: `sc.exe \\us03p02ffm01 sdshow tomcat85`
+  stops nothing else. Remote config query works from the jump box. Still owed for proof 4: `sc.exe \\fileserver01 sdshow tomcat85`
   from a non-elevated prompt.
-- **Proof 4 (operator, 2026-11-19, from the jump box: `sc.exe \\us03p02ffm01 sdshow tomcat85`):**
+- **Proof 4 (operator, 2026-11-19, from the jump box: `sc.exe \\fileserver01 sdshow tomcat85`):**
   `D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCSWLOCRRC;;;IU)(A;;CCLCSWLOCRRC;;;SU)S:(AU;FA;…;;;WD)`.
   This is the stock Windows service DACL: built-in Administrators (`BA`) hold `RP` (start) and `WP` (stop); interactive
   and service users (`IU`, `SU`) can only query. So stop/start needs the account's remote token to include Administrators
@@ -145,7 +145,7 @@ start) over "drop M9". Still owed: `handle.exe tomcat85-std` on ffm01 to confirm
 
 ## Amendment 2 (operator, 2026-11-19): heap dumps anywhere in the scan
 
-- **Proof 2 (operator screenshot, 2026-11-19):** `\\us03p02ffm01\d$\tomcat` holds `EnvironmentPropertiesManager` and
+- **Proof 2 (operator screenshot, 2026-11-19):** `\\fileserver01\d$\tomcat` holds `EnvironmentPropertiesManager` and
   `tomcat` (the install root `D:\Tomcat\Tomcat`). Heap dumps are "somewhere in this directory", not necessarily under the
   install root. Operator: "/largest should be able to find *.hprof if this file grows huge".
 - **Change to Amendment 1 scope:** `*.hprof` / `java_pid*.hprof` count as heap dumps anywhere under the scanned target,
@@ -154,7 +154,7 @@ start) over "drop M9". Still owed: `handle.exe tomcat85-std` on ffm01 to confirm
   remote process holding a file (it only sees local processes). A file is "held" when opening it over SMB fails with a
   sharing violation; the stop decision uses the path rules above, not the holder's identity.
 - Still owed: proof 5 (newest `catalina.*.log` startup line text on ffm01).
-- **Proof 5 partial (operator screenshot, 2026-11-19, `\\us03p02ffm01\d$\tomcat\tomcat\logs`):** daily JULI files
+- **Proof 5 partial (operator screenshot, 2026-11-19, `\\fileserver01\d$\tomcat\tomcat\logs`):** daily JULI files
   `catalina.YYYY-MM-DD` (Explorer hides the extension), one per day with activity. Most are 1 KB; about weekly there is a
   14–38 KB file (10-14, 10-21, 10-28, 11-04, 11-11, 11-18 at 10:29 PM), which looks like a restart day. Today's
   `catalina.2026-11-19` exists at 0 KB. So the post-start check reads the catalina file for the current local date, and
@@ -166,7 +166,7 @@ start) over "drop M9". Still owed: `handle.exe tomcat85-std` on ffm01 to confirm
   restart; file size does not mark restart days. Notepad found no `server startup` (searched Down from the cursor without
   wrap, so not conclusive). The post-start check must ignore pre-start lines and treat only `SEVERE` after the start as
   failure; INFO/WARNING noise like this is normal. Still owed: one real `Server startup in` line (findstr across all files).
-- **Proof 5 complete (operator, jump box, 2026-11-19 13:56, `findstr /c:"Server startup in" \\us03p02ffm01\d$\tomcat\tomcat\logs\catalina.*`):**
+- **Proof 5 complete (operator, jump box, 2026-11-19 13:56, `findstr /c:"Server startup in" \\fileserver01\d$\tomcat\tomcat\logs\catalina.*`):**
   files are `catalina.YYYY-MM-DD.log`; line text
   `04-Nov-2026 23:57:06.258 INFO [main] org.apache.catalina.startup.Catalina.start Server startup in [13830] milliseconds`.
   Five starts on record: 14-Oct 08:12 (10659 ms), 03-Nov 20:36 (10621) and 20:37 (9256), 04-Nov 23:49 (12878) and
@@ -192,11 +192,11 @@ Every other file keeps M8's strict checks.
 **Repo / branch:** wilddog64/dirused / `m9-purge-stop-tomcat` (from main 1eb1455, v0.0.22)
 **Version:** v0.0.23
 **Risk:** medium — stops and starts a production service, but only off-hours: the team restarts Tomcat after 7:00 PM (operator, 2026-11-19: "less risky than others but still need more care"). Review stays Fable + Astra blind.
-**Implementer:** Luna (Codex). **Verifier:** Claude. Live check: operator, maintenance window on us03p02ffm01.
+**Implementer:** Luna (Codex). **Verifier:** Claude. Live check: operator, maintenance window on fileserver01.
 
 ## Problem
 
-On us03p02ffm01, procrun (`D:\Tomcat\Tomcat\bin\Tomcat85.exe //RS//Tomcat85`, service key `tomcat85`) keeps its stdout and
+On fileserver01, procrun (`D:\Tomcat\Tomcat\bin\Tomcat85.exe //RS//Tomcat85`, service key `tomcat85`) keeps its stdout and
 stderr redirect files open while the service runs (proofs 1, 3). `/purge /confirm` opens each file exclusively
 (`RealPurgeFileSystem.Open`, `src/Dirused.Common/Purge.cs:254`, share mode 0), gets `ERROR_SHARING_VIOLATION` (32) and
 reports `failed: <message>` (`ProcessFile`, `Purge.cs:149`). The largest files on the host are never freed.
@@ -267,7 +267,7 @@ previous start on record (proof 5) is days older. `LastLines` holds the newest 2
    scan/list-time check is held back as **held** (no status yet).
 2. After the pass, held files are grouped by (host, service) using 2–3. Unmatched held files get their `failed:` status.
 3. For each group, ask: on stderr
-   `Stop service tomcat85 on us03p02ffm01 to delete 2 held file(s), 124.2 GB? Tomcat is down until the deletes finish. [y/N]`
+   `Stop service tomcat85 on fileserver01 to delete 2 held file(s), 124.2 GB? Tomcat is down until the deletes finish. [y/N]`
    then one line per file (size, path). `/yes` answers yes without asking. If stdin is redirected and `/yes` is absent,
    the answer is No. No → each file `skipped: in use, not confirmed`.
 4. A service with running dependents is refused: each file `failed: in use (service has running dependents: <names>)`.
@@ -373,7 +373,7 @@ evidence:
   - id: E2
     proves: [M1, M3, M4, M6]
     kind: live
-    command: "operator, after 7:00 PM, jump box: dry run over \\\\us03p02ffm01\\d$\\tomcat shows 'would delete after stopping tomcat85' for the held stderr/stdout files; then /confirm (prompt, answer y) frees them; dirused reports the startup line; operator confirms the app responds"
+    command: "operator, after 7:00 PM, jump box: dry run over \\\\fileserver01\\d$\\tomcat shows 'would delete after stopping tomcat85' for the held stderr/stdout files; then /confirm (prompt, answer y) frees them; dirused reports the startup line; operator confirms the app responds"
     intent: In a window you choose, run it against ffm01, watch Tomcat stop, the big log files go, and Tomcat come back with its startup line.
 interface:
   - "/yes"

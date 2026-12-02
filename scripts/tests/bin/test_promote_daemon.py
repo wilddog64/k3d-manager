@@ -65,6 +65,17 @@ def root(monkeypatch):
         yield p
 
 
+def test_cancel_function_clears_real_state_record(root, monkeypatch):
+    monkeypatch.setattr(d, "secrets", lambda *_: (SECRET, KEY))
+    engine = hub_approval.Engine(d.under(root, d.ROOT + "/state"), hub_approval.SystemClock(), SECRET,
+                                 frozenset(CONFIG["operator_ids"]), KEY)
+    card = engine.request("a" * 40, "k3d-manager-v1.45.0", "cli", "operator")
+    out = io.StringIO()
+    assert d.cancel(root, CONFIG, card["id"], hub_approval.Engine, out) == 0
+    assert out.getvalue() == "cancelled " + card["id"] + "\n"
+    assert engine.show(card["id"])["reason"] == "cancelled"
+
+
 class EndServe(Exception):
     pass
 
@@ -600,6 +611,7 @@ def test_request_parser_and_status_audit(root):
             "commit_moved",
             "outcome",
             "note_refusal",
+            "cancel",
         )
     ]
     replies = session(
@@ -618,6 +630,17 @@ def test_request_parser_and_status_audit(root):
     assert status["pending"] == 1 and status["audit"][-1]["id"] is None
     d.under(root, d.ROOT + "/state/serial.json").unlink()
     assert session(root, [dict(op="status")])[0]["data"]["state"] == "lost"
+
+
+def test_cancel_socket_operation_is_rejected_without_changing_record(root):
+    replies = session(root, [
+        dict(op="request", sha="a" * 40, branch="k3d-manager-v1.45.0", channel="cli", requested_by="operator"),
+        lambda rows: dict(op="cancel", id=rows[0]["data"]["id"]),
+    ])
+    card = replies[0]["data"]
+    assert replies[1]["result"] == "refused" and replies[1]["code"] == "bad_input"
+    record = json.loads((d.under(root, d.ROOT + "/state") / (card["id"] + ".json")).read_text())
+    assert record["state"] == "pending" and record["reason"] is None
 
 
 def test_bootstrap_chain_and_socket_mode(root):

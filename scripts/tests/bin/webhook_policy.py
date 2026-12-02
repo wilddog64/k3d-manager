@@ -47,14 +47,19 @@ class WebhookPolicyTests(unittest.TestCase):
 
     def test_cloud_runner_authorization_is_exactly_the_two_target_set(self):
         self.assertNotIn("cloud-runner", policy._ROLE_LEVELS)
-        self.assertEqual(policy.CLOUD_RUNNER_TARGETS, {"e2e-remote", "e2e"})
+        self.assertEqual(policy.CLOUD_RUNNER_TARGETS, {"e2e-remote", "e2e", "e2e-sandbox"})
         self.assertEqual(policy.CLOUD_RUNNER_LIFECYCLE, {"cluster-up@aws", "cluster-down@aws"})
         for target in ("e2e-remote", "e2e"):
             with self.subTest(target=target):
                 self.assertTrue(policy._policy_allows("cloud-runner", policy._action_policy("/api/v1/make", {"target": target})))
-        for target in ("test-pytest", "e2e-sandbox", "fix-delete-pod"):
+        # agent-audit: allow assert-removed e2e-sandbox moved from denied to allowed by spec
+        for target in ("test-pytest", "e2e-sandbox-provision", "e2e-replay",
+                       "e2e-runner-unlock", "cleanup-stale-sandbox", "sync-apps",
+                       "up", "down", "fix-delete-pod"):
             with self.subTest(target=target):
                 self.assertFalse(policy._policy_allows("cloud-runner", policy._action_policy("/api/v1/make", {"target": target})))
+        self.assertTrue(policy._policy_allows(
+            "cloud-runner", policy._action_policy("/api/v1/make", {"target": "e2e-sandbox"})))
 
     def test_cloud_runner_only_matches_make_policy_names(self):
         self.assertFalse(policy._policy_allows("cloud-runner", {"name": "e2e", "min_role": "reader"}))

@@ -91,7 +91,7 @@ class Mover:
         try:
             result = subprocess.run([self.git, "-c", "core.hooksPath=/dev/null"] + args,
                                     cwd=self.workdir, env=env, input=input_text, text=True,
-                                    capture_output=True, timeout=timeout, check=False)
+                                    capture_output=True, timeout=timeout, check=False, errors="replace")
         except (OSError, subprocess.TimeoutExpired) as exc:
             if check:
                 raise hub_approval.Unknown("lookup_failed", str(exc))
@@ -109,7 +109,7 @@ class Mover:
                                         env={"PATH": "/usr/bin:/bin", "HOME": self.workdir,
                                              "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null",
                                              "GIT_TERMINAL_PROMPT": "0", "GIT_SSH_COMMAND": self.ssh_command},
-                                        capture_output=True, text=True, timeout=timeout, check=False)
+                                        capture_output=True, text=True, errors="replace", timeout=timeout, check=False)
             except (OSError, subprocess.SubprocessError) as exc:
                 raise hub_approval.Unknown("lookup_failed", str(exc))
             if result.returncode:
@@ -119,16 +119,29 @@ class Mover:
         self._init(deadline, default)
         return self._run(args, deadline, default, input_text, check)
 
+    HEAD_REFSPECS = [
+        "+refs/heads/k3d-manager-v*:refs/k3dm/remote/heads/k3d-manager-v*",
+        "+refs/heads/deploy/hub*:refs/k3dm/remote/heads/deploy/hub*",
+        "+refs/heads/main*:refs/k3dm/remote/heads/main*",
+        "+refs/tags/hub-promote/*:refs/k3dm/witness/*",
+    ]
+
+    def _cleanup_heads(self, deadline=None):
+        result = self._git(["for-each-ref", "--format=%(refname)", "refs/k3dm/remote/heads"], deadline)
+        prefix = "refs/k3dm/remote/heads/"
+        for ref in result.stdout.splitlines():
+            name = ref.removeprefix(prefix)
+            if name not in ("deploy/hub", "main") and not name.startswith("k3d-manager-v"):
+                self._git(["update-ref", "-d", ref], deadline)
+
     def _fetch(self, deadline=None):
-        self._git(["fetch", "-q", "--prune", "--no-tags", self.repo_url,
-                   "+refs/heads/*:refs/k3dm/remote/heads/*",
-                   "+refs/tags/hub-promote/*:refs/k3dm/witness/*"], deadline)
+        self._git(["fetch", "-q", "--prune", "--no-tags", self.repo_url] + self.HEAD_REFSPECS, deadline)
+        self._cleanup_heads(deadline)
 
     def prime(self):
         self._init(default=600)
-        self._git(["fetch", "-q", "--prune", "--no-tags", self.repo_url,
-                   "+refs/heads/*:refs/k3dm/remote/heads/*",
-                   "+refs/tags/hub-promote/*:refs/k3dm/witness/*"], default=600)
+        self._git(["fetch", "-q", "--prune", "--no-tags", self.repo_url] + self.HEAD_REFSPECS, default=600)
+        self._cleanup_heads()
 
     def _ls_remote(self, refs, deadline=None, default=60):
         result = self._git(["ls-remote", self.repo_url] + list(refs), deadline, default)
@@ -177,9 +190,13 @@ class Mover:
             return "pending"
         if any(run.get("conclusion") not in ("success", "neutral", "skipped") for run in runs):
             return "failed"
+        if not any(run.get("conclusion") == "success" for run in runs):
+            return "none"
         return "green"
 
     def _witnesses(self, id, deadline=None):
+        own_result = self._git(["for-each-ref", "--format=%(objectname)", "refs/k3dm/moved"], deadline)
+        own = set(own_result.stdout.splitlines())
         result = self._git(["for-each-ref", "--format=%(refname) %(objectname)", "refs/k3dm/witness"], deadline)
         matched = []
         for line in result.stdout.splitlines():
@@ -192,6 +209,8 @@ class Mover:
             if typ.returncode:
                 raise hub_approval.Unknown("lookup_failed", typ.stderr.strip())
             if typ.stdout.strip() != "tag":
+                continue
+            if fields[1] not in own:
                 continue
             data = self._git(["cat-file", "tag", fields[1]], deadline).stdout
             header, _, message = data.partition("\n\n")
@@ -298,7 +317,7 @@ class Mover:
             raise hub_approval.Refused("deploy_moved", "deploy/hub is at that commit but not by this approval", "kept")
         newest, tips = self._branches()
         if branch != newest:
-            raise hub_approval.Refused("not_newest_branch", "{} is not the newest release branch".format(branch), "kept")
+            raise hub_approval.Refused("not_newest_branch", "{} is not the newest release branch; newest is {}".format(branch, newest), "kept")
         tip = tips[branch]
         self._contains(sha, old, deadline)
         commits, states, green = self._green_walk(branch, deadline)
@@ -362,7 +381,7 @@ class Mover:
         if actual == old:
             raise hub_approval.Unknown("push_unknown")
         if actual == sha:
-            raise hub_approval.Refused("deploy_moved", "deploy/hub is at that commit but this approval's push was not confirmed; no tag written", "kept")
+            raise hub_approval.Refused("deploy_moved", "deploy/hub is at {} after this approval's authorized push attempt, but the push was not confirmed; no witness tag written; the approval is closed".format(sha[:7]), "final")
         raise hub_approval.Refused("deploy_moved", "deploy/hub moved during push", "kept")
 
     @staticmethod
@@ -402,6 +421,10 @@ class Mover:
             raise hub_approval.Refused("witness_conflict", "witness tag name is taken", "kept")
         if remote == obj:
             raise hub_approval.Refused("witness_conflict", "remote witness has no local move marker", "kept")
+        if not marked:
+            actual = self._ls_remote(["refs/heads/deploy/hub"], deadline).get("refs/heads/deploy/hub")
+            if actual == sha:
+                raise hub_approval.Refused("deploy_moved", "deploy/hub is at {} after this approval's authorized push attempt, but the push was not confirmed; no witness tag written; the approval is closed".format(sha[:7]), "final")
         matches = self._witnesses(id, deadline)
         if matches:
             raise hub_approval.Refused("already_spent", "a hub-promote tag already names this approval", "kept")
@@ -409,7 +432,7 @@ class Mover:
 
     def drop_pending(self, tag):
         stamp = tag.removeprefix("hub-promote/")
-        for ref in ("refs/k3dm/pending/{}".format(stamp), "refs/k3dm/moved/{}".format(stamp)):
+        for ref in ("refs/k3dm/pending/{}".format(stamp),):
             self._git(["update-ref", "-d", ref], check=False)
 
 
@@ -428,11 +451,20 @@ def promote(engine, mover, id, sha, deadline):
         mover.drop_pending(value["tag"])
         return value
 
+    def close_final(exc):
+        try:
+            engine.close_final(id, exc.code)
+        except hub_approval.Refused as close_error:
+            raise hub_approval.Refused(exc.code, exc.message, close_error.approval)
+        except hub_approval.Unknown:
+            raise hub_approval.Refused(exc.code, exc.message, "kept")
+        raise hub_approval.Refused(exc.code, exc.message, "final")
+
     if mode == "recover":
         try:
             witnessed = mover.witness(id, sha, record["branch"], record["attempt"], deadline)
         except hub_approval.Refused as exc:
-            raise hub_approval.Refused(exc.code, exc.message, "final")
+            close_final(exc)
         if witnessed:
             return commit(witnessed)
         finished = engine.finish_unmoved(id)
@@ -451,8 +483,10 @@ def promote(engine, mover, id, sha, deadline):
     except hub_approval.Refused as exc:
         if authorization_error[0] is exc:
             raise
+        if exc.approval == "final":
+            close_final(exc)
         if exc.code in ("already_spent", "witness_conflict"):
-            raise hub_approval.Refused(exc.code, exc.message, "final")
+            close_final(exc)
         if exc.code == "bad_input":
             raise
         try:

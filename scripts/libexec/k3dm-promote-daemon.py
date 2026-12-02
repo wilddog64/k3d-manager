@@ -193,6 +193,22 @@ def status(root, engine, configured):
     )
 
 
+def cancel(root, config, id, engine_factory, out):
+    secret, key = secrets(root, 0)
+    engine = engine_factory(under(root, ROOT + "/state"), hub_approval.SystemClock(), secret,
+                            frozenset(config["operator_ids"]), key)
+    try:
+        engine.cancel(id)
+    except hub_approval.Refused as exc:
+        print("refused " + exc.code, file=out)
+        return 1
+    except hub_approval.Unknown as exc:
+        print("unknown " + exc.code, file=out)
+        return 1
+    print("cancelled " + id, file=out)
+    return 0
+
+
 def unique_fields(pairs):
     result = dict(pairs)
     if len(result) != len(pairs):
@@ -645,19 +661,21 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "action",
-        choices=("serve", "enrol", "reset-state", "probe-deploy-key", "mark-ruleset", "render", "render-check"),
+        choices=("serve", "enrol", "reset-state", "probe-deploy-key", "mark-ruleset", "render", "render-check", "cancel"),
     )
     parser.add_argument("directory", nargs="?")
     parser.add_argument("--rotate", choices=("totp", "relay-key", "deploy-key", "token", "host-key"))
     args = parser.parse_args()
     if args.rotate and args.action != "enrol":
         parser.error("--rotate applies only to enrol")
-    if (args.action in ("render", "render-check")) != (args.directory is not None):
-        parser.error("only a render operation takes a staging directory")
+    if (args.action in ("render", "render-check", "cancel")) != (args.directory is not None):
+        parser.error("render, render-check and cancel require a positional argument")
     if args.action in ("render", "render-check"):
         render_stage(Path(args.directory), args.action == "render-check")
         return 0
     bootstrap("/", 0, CHAIN)
+    if args.action == "cancel" and not re.fullmatch(hub_approval.ID, args.directory):
+        parser.error("invalid approval id")
     try:
         config = load_config(CONF)
     except (OSError, ValueError):
@@ -665,6 +683,8 @@ def main():
         return 78
     if args.action == "serve":
         serve(config, hub_approval.Engine)
+    elif args.action == "cancel":
+        return cancel("/", config, args.directory, hub_approval.Engine, sys.stdout)
     elif args.action == "reset-state":
         reset_state("/", hub_approval.SystemClock())
     else:

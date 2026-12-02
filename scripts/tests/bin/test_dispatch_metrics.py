@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from promtool_helper import resolve_promtool  # noqa: E402
 # agent-audit: allow assert-removed removed asserts lived in the no-promtool/docker fallback branches the spec deletes; the promtool path keeps its returncode assert
 # agent-audit: allow assert-removed evidence_path drops the home directory; the absolute-path assert becomes a root-relative one plus a no-tmp-path assert
-# agent-audit: allow assert-removed per-spec series gained an agent label; every removed assert is re-added with agent="codex" and the same value
+# agent-audit: allow assert-removed per-spec, run, Claude, post-exit and complexity series gained agent labels; removed asserts are re-added with the corresponding agent label and unchanged values
 
 SCRIPT = Path(os.environ.get("DISPATCH_METRICS_SCRIPT", Path(__file__).parents[3] / "bin" / "k3dm-dispatch-metrics"))
 SPEC = importlib.util.spec_from_loader("dispatch_metrics", importlib.machinery.SourceFileLoader("dispatch_metrics", str(SCRIPT)))
@@ -38,6 +38,11 @@ def _isolate_state_dirs(monkeypatch, tmp_path):
     monkeypatch.setenv("K3DM_WORKTREE_ROOT", str(tmp_path / "worktrees"))
     monkeypatch.setenv("K3DM_AGENT_LEDGER_DIR", str(tmp_path / "agent-sessions"))
     monkeypatch.setenv("K3DM_AGY_BRAIN_DIR", str(tmp_path / "agy-brain"))
+    guard_home = tmp_path / "guard-home"
+    guard_home.mkdir()
+    monkeypatch.setenv("HOME", str(guard_home))
+    monkeypatch.setenv("STATUSLINE_CACHE_DIR", str(guard_home / "claude"))
+    monkeypatch.setenv("CODEX_HOME", str(guard_home / ".codex"))
 
 
 def load_dashboard(path, key):
@@ -475,7 +480,7 @@ def test_landed_task_without_exit_omits_codex_samples_but_keeps_elapsed():
     assert 'k3dm_dispatch_task_runs{window="1d",version="9.9.9",slug="one",agent="codex",repo="k3d-manager"}' not in output
     assert 'k3dm_dispatch_elapsed_minutes_per_landed{window="1d"} 4.983333333333333' in output
     assert 'k3dm_dispatch_codex_minutes_per_landed{window="1d"}' not in output
-    assert 'k3dm_dispatch_task_post_exit_land_seconds{window="1d",version="9.9.9",slug="one",repo="k3d-manager"}' not in output
+    assert 'k3dm_dispatch_task_post_exit_land_seconds{window="1d",version="9.9.9",slug="one",repo="k3d-manager",agent="codex"}' not in output
 
 
 def test_post_exit_land_uses_latest_exit_before_land_and_ignores_later_exit():
@@ -483,7 +488,7 @@ def test_post_exit_land_uses_latest_exit_before_land_and_ignores_later_exit():
         event(100, "start"), event(120, "codex_exit"), event(200, "resume"),
         event(240, "codex_exit"), event(300, "land"), event(350, "codex_exit"),
     ], 0, 400)
-    assert 'k3dm_dispatch_task_post_exit_land_seconds{window="1d",version="9.9.9",slug="one",repo="k3d-manager"} 60' in output
+    assert 'k3dm_dispatch_task_post_exit_land_seconds{window="1d",version="9.9.9",slug="one",repo="k3d-manager",agent="codex"} 60' in output
     assert 'k3dm_dispatch_post_exit_land_minutes_per_landed{window="1d"} 1.0' in output
 
 
@@ -760,7 +765,7 @@ def test_run_outcome_missing_evidence_classes_and_coverage(tmp_path, monkeypatch
         metrics = original(*args, **kwargs)
         for label in ("unrecorded", "superseded", "open", "stale"):
             metrics["outcomes"]["unknown"] += metrics["outcomes"].pop(label)
-        for _, _, _, task_rows in metrics["rows"]:
+        for _, _, _, _, task_rows in metrics["rows"]:
             for row in task_rows:
                 if row["outcome"] in {"unrecorded", "superseded", "open", "stale"}:
                     row["outcome"] = "unknown"
@@ -789,7 +794,7 @@ def test_run_outcomes_use_evidence_and_cumulative_token_increments(tmp_path):
     assert 'k3dm_dispatch_run_outcomes{window="30d",outcome="rework"} 1' in output
     assert 'k3dm_dispatch_run_outcomes{window="30d",outcome="accepted"} 1' in output
     assert 'k3dm_dispatch_objectively_rejected_codex_tokens{window="30d"} 100' in output
-    assert 'k3dm_dispatch_task_run_codex_tokens{window="30d",version="9.9.9",slug="attempt",run="2",repo="k3d-manager"} 60' in output
+    assert 'k3dm_dispatch_task_run_codex_tokens{window="30d",version="9.9.9",slug="attempt",run="2",repo="k3d-manager",agent="codex"} 60' in output
     assert 'evidence="land_refused.tests"' in output and 'evidence="land-test.log"' in output
     refused = next(line for line in output.splitlines() if 'evidence="land_refused.tests"' in line)
     assert 'loki_url="/d/k3dm-agent-run-log?var-version=9.9.9&var-slug=attempt&var-run=1&from=now-30d&to=now"' in refused
@@ -928,15 +933,15 @@ def test_agent_neutral_per_run_tokens_preserve_codex_series():
         event(now - 10, "agent_exit", "agy-run", run=1, usage={"total_tokens": 500}),
         event(now, "land", "agy-run"),
     ], 0, now)
-    assert 'k3dm_dispatch_task_run_agent_tokens{window="30d",version="9.9.9",slug="agy-run",run="1",repo="k3d-manager"} 500' in agy
-    assert 'k3dm_dispatch_task_run_codex_tokens{window="30d",version="9.9.9",slug="agy-run",run="1",repo="k3d-manager"}' not in agy
+    assert 'k3dm_dispatch_task_run_agent_tokens{window="30d",version="9.9.9",slug="agy-run",run="1",repo="k3d-manager",agent="agy"} 500' in agy
+    assert 'k3dm_dispatch_task_run_codex_tokens{window="30d",version="9.9.9",slug="agy-run",run="1",repo="k3d-manager",agent="agy"}' not in agy
     codex = dispatch_metrics.render([
         event(now - 20, "start", "codex-run", agent="codex", run=1),
         event(now - 10, "codex_exit", "codex-run", run=1, exit=0, tokens=500),
         event(now, "land", "codex-run"),
     ], 0, now)
-    assert 'k3dm_dispatch_task_run_agent_tokens{window="30d",version="9.9.9",slug="codex-run",run="1",repo="k3d-manager"} 500' in codex
-    assert 'k3dm_dispatch_task_run_codex_tokens{window="30d",version="9.9.9",slug="codex-run",run="1",repo="k3d-manager"} 500' in codex
+    assert 'k3dm_dispatch_task_run_agent_tokens{window="30d",version="9.9.9",slug="codex-run",run="1",repo="k3d-manager",agent="codex"} 500' in codex
+    assert 'k3dm_dispatch_task_run_codex_tokens{window="30d",version="9.9.9",slug="codex-run",run="1",repo="k3d-manager",agent="codex"} 500' in codex
 
 
 def test_reset_cumulative_run_counter_stays_unknown(tmp_path):
@@ -948,7 +953,7 @@ def test_reset_cumulative_run_counter_stays_unknown(tmp_path):
     output = dispatch_metrics.render(rows, 0, now, repo_root=tmp_path)
     assert 'k3dm_dispatch_run_outcomes{window="30d",outcome="failed"} 1' in output
     assert 'k3dm_dispatch_objectively_rejected_codex_tokens{window="30d"}' not in output
-    assert 'k3dm_dispatch_task_run_codex_tokens{window="30d",version="9.9.9",slug="reset",run="2",repo="k3d-manager"}' not in output
+    assert 'k3dm_dispatch_task_run_codex_tokens{window="30d",version="9.9.9",slug="reset",run="2",repo="k3d-manager",agent="codex"}' not in output
 
 
 def test_rejected_tokens_are_zero_when_counted_runs_have_no_objective_rejection(tmp_path):
@@ -1227,7 +1232,7 @@ def test_dispatch_dashboard_window_variable_and_release_link():
                    "k3dm_dispatch_rework_ratio")))
     per_spec = next(panel for panel in dashboard["panels"] if panel["id"] == 12)
     targets = {target["refId"]: target["expr"] for target in per_spec["targets"]}
-    assert targets["E"] == 'max by (version, slug, spec, agent, repo) (k3dm_dispatch_task_spec{window="$window"})'  # agent-audit: allow assert-removed Per spec groups by agent since 210040d8
+    assert targets["E"] == 'max by (version, slug, spec, agent, repo) (k3dm_dispatch_task_spec{window="$window",agent=~"$agent"})'  # agent-audit: allow assert-removed Per spec groups by agent since 210040d8
     organize = per_spec["transformations"][1]["options"]
     assert organize["excludeByName"]["Value #E"] is True
     assert organize["renameByName"]["Value #F"] == "API equiv."
@@ -1814,7 +1819,7 @@ def _metric(output, name, window):
 
 
 def _task_metric(output, window, version, slug):
-    prefix = f'k3dm_dispatch_task_claude_api_cost_usd{{window="{window}",version="{version}",slug="{slug}",repo="k3d-manager"}} '
+    prefix = f'k3dm_dispatch_task_claude_api_cost_usd{{window="{window}",version="{version}",slug="{slug}",repo="k3d-manager",agent="codex"}} '
     return float(next(line[len(prefix):] for line in output.splitlines() if line.startswith(prefix)))
 
 
@@ -2011,7 +2016,7 @@ def test_claude_dashboard_column_panels_projection_and_layout():
     panels = {panel["title"]: panel for panel in dashboard["panels"]}
     per_spec = panels["Per spec"]
     target = next(t for t in per_spec["targets"] if t.get("refId") == "G")
-    assert target["expr"] == 'sum by (version, slug, repo) (k3dm_dispatch_task_claude_api_cost_usd{window="$window"})'  # agent-audit: allow assert-removed Per spec groups by repo (cross-repo M5)
+    assert target["expr"] == 'sum by (version, slug, repo) (k3dm_dispatch_task_claude_api_cost_usd{window="$window",agent=~"$agent"})'  # agent-audit: allow assert-removed Per spec groups by repo (cross-repo M5)
     organize = per_spec["transformations"][1]["options"]
     assert organize["renameByName"]["Value #G"] == "Claude ≈"
     override = next(o for o in per_spec["fieldConfig"]["overrides"] if o["matcher"]["options"] == "Claude ≈")
@@ -2461,7 +2466,9 @@ def test_agy_ledger_fallback_preserves_existing_metrics(monkeypatch, tmp_path):
                                   "duration_s": 9, "usage": {"input_tokens": 11}}) + "\n")
     output = dispatch_metrics.render([], 0, now, repo_root=repo)
     assert 'k3dm_agy_source_present{host="' in output and 'source="ledger"} 1' in output
+    assert 'k3dm_quota_source_present{agent="agy"} 0' in output
     assert 'k3dm_agy_sessions{window="1d",mode="print",repo="repo-a"} 1' in output
+    assert 'k3dm_agy_tokens{window="1d",mode="print",kind="input_tokens"} 11' in output
     assert 'k3dm_agy_active_seconds{window="1d",mode="print"} 9' in output
     assert 'k3dm_agy_tokens{window="1d",mode="print",kind="input_tokens"} 11' in output
 
@@ -3087,6 +3094,24 @@ def test_model_identity_names_astra_62_and_sol_62():
         assert f'model="{model}"' in worker[0]
 
 
+def test_model_identity_keeps_neon_carbon_and_historical_controls():
+    models = (
+        "gemini-4-neon-low", "gemini-4-neon-medium", "gemini-4-neon-high", "gemini-4-neon-xhigh",
+        "gemini-4-carbon-low", "gemini-4-carbon-medium", "gemini-4-carbon-high",
+        "gemini-4-argon-medium", "gemini-3.8-flash-medium",
+    )
+    for index, model in enumerate(models):
+        output = dispatch_metrics.render([
+            event(1, "start", f"model-{index}", agent="agy", model=model,
+                  worker_identity={"vendor": "google", "model": model, "source": "explicit", "status": "selected"}),
+            event(2, "agent_exit", f"model-{index}", usage={"total_tokens": 10}),
+            event(3, "land", f"model-{index}"),
+        ], 0, 100)
+        worker = _identity_lines(output, "worker")
+        assert len(worker) == 1
+        assert f'model="{model}"' in worker[0]
+
+
 def test_model_identity_still_other_for_unlisted_gpt_model():
     model = "gpt-6.9-nonexistent"
     output = dispatch_metrics.render([
@@ -3612,7 +3637,7 @@ def test_resume_reason_outcomes(tmp_path, reason, intervention, expected, eviden
     ledger.write_text("".join(json.dumps(row) + "\n" for row in rows))
     result = dispatch_metrics._run_outcome_metrics([json.loads(line) for line in ledger.read_text().splitlines()], tmp_path, now=130)
     assert result["outcomes"][expected] == 1
-    assert result["rows"][0][3][0]["evidence"] == evidence
+    assert result["rows"][0][4][0]["evidence"] == evidence
     assert result["coverage"] == (0 if expected == "superseded" else 1)
 
 
@@ -5184,3 +5209,193 @@ def test_bug_2026_11_20_E1_case_g_codex_then_newer_no_limit_id_with_null_limits(
     assert 'k3dm_codex_quota_used_ratio{limit="secondary",window_minutes="10080"} 1.0' in output
     expected_stamp = dispatch_metrics._timestamp(codex_ts)
     assert f"k3dm_codex_quota_sample_timestamp_seconds {expected_stamp}" in output
+
+
+def test_quota_source_home_defaults_are_isolated(tmp_path, monkeypatch):
+    guard_home = tmp_path / "guard-home"
+    assert Path.home() == guard_home
+    assert Path(os.environ["STATUSLINE_CACHE_DIR"]).is_relative_to(guard_home)
+    assert Path(os.environ["CODEX_HOME"]).is_relative_to(guard_home)
+    captured = {}
+    original_render = dispatch_metrics.render
+    def capture_render(*args, **kwargs):
+        captured["cache"] = kwargs.get("claude_usage_cache")
+        return original_render(*args, **kwargs)
+    monkeypatch.setattr(dispatch_metrics, "render", capture_render)
+    assert dispatch_metrics.main(["--dry-run", "--prices", str(tmp_path / "prices.json")]) == 0
+    assert Path(captured["cache"]).is_relative_to(guard_home)
+
+
+def test_quota_source_presence_and_missing_values(tmp_path, monkeypatch):
+    # Shape captured m4-air 2026-11-29, codex-cli 0.172.0; values are synthetic.
+    scratch_home = tmp_path / "home"
+    empty_codex = tmp_path / "empty-codex"
+    ledger_dir = tmp_path / "ledger"
+    monkeypatch.setenv("HOME", str(scratch_home))
+    monkeypatch.setenv("K3DM_AGENT_LEDGER_DIR", str(ledger_dir))
+    assert Path.home() == scratch_home
+    assert Path(os.environ["K3DM_AGENT_LEDGER_DIR"]) == ledger_dir
+    assert empty_codex.parent == tmp_path
+    cache = tmp_path / "statusline-usage-cache.json"
+    cache.write_text(json.dumps({"five_hour": {"utilization": 42.0}}))
+    os.utime(cache, (time.time() - 60, time.time() - 60))
+    now = time.time()
+    fresh = dispatch_metrics.render([], 0, now=now, codex_home=empty_codex, claude_usage_cache=cache)
+    assert 'k3dm_quota_source_present{agent="claude"} 1' in fresh
+    assert 'k3dm_quota_source_present{agent="codex"} 0' in fresh
+    assert 'k3dm_quota_source_present{agent="agy"} 0' in fresh
+    assert "k3dm_quota_sample_age_seconds" not in fresh
+
+    stale = tmp_path / "stale.json"
+    stale.write_text(cache.read_text())
+    old_mtime = now - 3 * 3600
+    os.utime(stale, (old_mtime, old_mtime))
+    rendered = dispatch_metrics.render([], 0, now=now, codex_home=empty_codex, claude_usage_cache=stale)
+    assert 'k3dm_quota_source_present{agent="claude"} 1' in rendered
+    assert f"k3dm_claude_quota_sample_timestamp_seconds {old_mtime}" in rendered
+    assert 'k3dm_claude_quota_used_ratio{limit="five_hour",window_minutes="300"} 0.42' in rendered
+
+    for value in (None, "42", [], {"five_hour": {"utilization": None}}, {"five_hour": {"utilization": "42"}}):
+        bad = tmp_path / "bad.json"
+        bad.write_text(json.dumps(value))
+        output = dispatch_metrics.render([], 0, now=now, codex_home=empty_codex, claude_usage_cache=bad)
+        assert 'k3dm_quota_source_present{agent="claude"} 0' in output
+
+    invalid = tmp_path / "invalid.json"
+    invalid.write_text("not json")
+    missing = tmp_path / "missing.json"
+    for bad in (invalid, missing):
+        output = dispatch_metrics.render([], 0, now=now, codex_home=empty_codex, claude_usage_cache=bad)
+        assert 'k3dm_quota_source_present{agent="claude"} 0' in output
+
+    unreadable = tmp_path / "unreadable.json"
+    unreadable.write_text('{"five_hour":{"utilization":42}}')
+    read_text = Path.read_text
+    def deny_cache_read(path, *args, **kwargs):
+        if path == unreadable:
+            raise PermissionError("synthetic unreadable cache")
+        return read_text(path, *args, **kwargs)
+    monkeypatch.setattr(Path, "read_text", deny_cache_read)
+    output = dispatch_metrics.render([], 0, now=now, codex_home=empty_codex, claude_usage_cache=unreadable)
+    assert unreadable.parent == tmp_path
+    assert 'k3dm_quota_source_present{agent="claude"} 0' in output
+    assert dispatch_metrics.main(["--dry-run", "--claude-usage-cache", str(unreadable),
+                                  "--codex-home", str(tmp_path / "empty-codex"),
+                                  "--prices", str(tmp_path / "prices.json")]) == 0
+
+
+def test_quota_source_codex_primary_and_secondary_only(tmp_path):
+    # Shape captured m4-air 2026-11-29, codex-cli 0.172.0; values are synthetic.
+    lines = []
+    primary = ("2026-11-29T00:00:00Z", {"primary": {"used_percent": 18.5}})
+    dispatch_metrics._quota_source_metrics(lines, None, primary)
+    assert 'k3dm_quota_source_present{agent="codex"} 1' in lines
+    lines = []
+    secondary = ("2026-11-29T00:00:00Z", {"primary": None, "secondary": {"used_percent": 90}})
+    dispatch_metrics._quota_source_metrics(lines, None, secondary)
+    assert 'k3dm_quota_source_present{agent="codex"} 0' in lines
+    lines = []
+    dispatch_metrics._quota_source_metrics(lines, None, None)
+    assert 'k3dm_quota_source_present{agent="codex"} 0' in lines
+
+
+def test_quota_source_codex_rollout_and_30_day_cutoff(tmp_path):
+    from datetime import datetime, timezone
+
+    now = time.time()
+    home = tmp_path / "codex-home"
+    day = datetime.fromtimestamp(now, timezone.utc).strftime("%Y/%m/%d")
+    session_file = home / "sessions" / day / "rollout-quota-source.jsonl"
+    session_file.parent.mkdir(parents=True)
+    meta = {"type": "session_meta", "payload": {"id": "quota-source", "timestamp": datetime.fromtimestamp(now - 30, timezone.utc).isoformat(), "cwd": "/repo/shop", "originator": "codex_exec"}}
+    limits = {"limit_id": "codex", "primary": {"used_percent": 18.5, "window_minutes": 300, "resets_at": now + 300}, "secondary": None}
+    event_row = {"type": "event_msg", "timestamp": datetime.fromtimestamp(now - 20, timezone.utc).isoformat(), "payload": {"type": "token_count", "rate_limits": limits}}
+    session_file.write_text(json.dumps(meta) + "\n" + json.dumps(event_row) + "\n")
+    assert session_file.is_file() and session_file.is_relative_to(home)
+    output = dispatch_metrics.render([], 0, now=now, prices={}, codex_home=home)
+    assert 'k3dm_quota_source_present{agent="codex"} 1' in output
+    assert "k3dm_codex_quota_sample_timestamp_seconds" in output
+
+    limits["primary"] = None
+    limits["secondary"] = {"used_percent": 95, "window_minutes": 10080, "resets_at": now + 10080}
+    event_row["payload"]["rate_limits"] = limits
+    session_file.write_text(json.dumps(meta) + "\n" + json.dumps(event_row) + "\n")
+    secondary_only = dispatch_metrics.render([], 0, now=now, prices={}, codex_home=home)
+    assert 'k3dm_quota_source_present{agent="codex"} 0' in secondary_only
+    assert "k3dm_codex_quota_sample_timestamp_seconds" in secondary_only
+
+    old = now - 31 * 86400
+    os.utime(session_file, (old, old))
+    expired = dispatch_metrics.render([], 0, now=now, prices={}, codex_home=home)
+    assert 'k3dm_quota_source_present{agent="codex"} 0' in expired
+
+
+def test_quota_source_collector_does_not_spawn_processes(tmp_path, monkeypatch):
+    cache = tmp_path / "cache.json"
+    cache.write_text('{"five_hour":{"utilization":1}}')
+    def forbidden(*args, **kwargs):
+        raise AssertionError("quota source collector spawned a subprocess")
+    monkeypatch.setattr(subprocess, "run", forbidden)
+    monkeypatch.setattr(subprocess, "Popen", forbidden)
+    monkeypatch.setattr(subprocess, "call", forbidden)
+    monkeypatch.setattr(subprocess, "check_call", forbidden)
+    monkeypatch.setattr(subprocess, "check_output", forbidden)
+    lines = []
+    dispatch_metrics._quota_source_metrics(lines, cache, None)
+    assert 'k3dm_quota_source_present{agent="claude"} 1' in lines
+
+
+def test_dispatch_agent_filter_labels_legacy_and_unknown_starts(tmp_path):
+    now = int(time.time())
+    rows = [
+        event(now - 60, "start", "legacy"),
+        event(now - 50, "codex_exit", "legacy", run=1, exit=0, tokens=5),
+        event(now - 40, "land", "legacy", test_result="passed", tree="t"),
+        event(now - 30, "start", "mystery", agent="mystery"),
+        event(now - 20, "codex_exit", "mystery", run=1, exit=0, tokens=7),
+        event(now - 10, "land", "mystery", test_result="passed", tree="t"),
+    ]
+    output = dispatch_metrics.render(rows, 0, now, repo_root=tmp_path)
+    assert 'slug="legacy",run="1",repo="k3d-manager",agent="codex",outcome=' in output
+    assert 'slug="mystery",run="1",repo="k3d-manager",agent="other",outcome=' in output
+    assert 'k3dm_dispatch_task_elapsed_seconds{window="30d",version="9.9.9",slug="legacy",agent="codex",repo="k3d-manager"}' in output
+
+
+def test_all_agent_filter_series_keep_agent_labels_and_values(tmp_path):
+    now = int(time.time())
+    rows = []
+    for slug, agent, token_count in (("agy-task", "agy", 30), ("codex-task", "codex", 40)):
+        rows.extend([
+            event(now - 30, "start", slug, agent=agent, run=1,
+                  spec_stats={"files": 2, "must": 1, "must_not": 1}),
+            event(now - 20, "codex_exit", slug, run=1, exit=0, tokens=token_count, tree="t"),
+            event(now - 10, "land", slug, test_result="passed", tree="t",
+                  change={"files": 2, "code": 1, "tests": 1, "docs": 0}),
+        ])
+    records = [_claude_message("agent-label-cost", now - 15, input=2_000_000)]
+    output = dispatch_metrics.render(rows, 0, now, repo_root=tmp_path,
+                                     claude_records=records, claude_prices=_claude_rates())
+    for slug, agent in (("agy-task", "agy"), ("codex-task", "codex")):
+        lines = [line for line in output.splitlines() if f'slug="{slug}"' in line]
+        names = ("k3dm_dispatch_task_run_outcome", "k3dm_dispatch_task_run_codex_tokens",
+                 "k3dm_dispatch_task_run_agent_tokens", "k3dm_dispatch_task_claude_api_cost_usd",
+                 "k3dm_dispatch_task_post_exit_land_seconds", "k3dm_dispatch_task_spec_files",
+                 "k3dm_dispatch_task_spec_acceptance_items", "k3dm_dispatch_task_change_files",
+                 "k3dm_dispatch_task_change_lines")
+        for name in names:
+            matching = [line for line in lines if line.startswith(name + "{")]
+            assert matching and all(f'repo="k3d-manager",agent="{agent}"' in line for line in matching), (name, slug, matching)
+    assert 'k3dm_dispatch_task_run_codex_tokens{window="30d",version="9.9.9",slug="agy-task",run="1",repo="k3d-manager",agent="agy"} 30' in output
+    assert 'k3dm_dispatch_task_run_codex_tokens{window="30d",version="9.9.9",slug="codex-task",run="1",repo="k3d-manager",agent="codex"} 40' in output
+
+
+def test_release_window_claude_cost_uses_normalized_agent_key():
+    rows = [event(100, "start", "release-agy", version="1.0.0", agent="agy"),
+            event(200, "land", "release-agy", version="1.0.0")]
+    records = [_claude_message("release-agent", 150, input=2_000_000)]
+    output = dispatch_metrics.render(rows, 0, 250,
+                                     claude_records=records, claude_prices=_claude_rates())
+    line = next(line for line in output.splitlines()
+                if line.startswith('k3dm_dispatch_task_claude_api_cost_usd{window="v1.0.0",'))
+    assert 'repo="k3d-manager",agent="agy"}' in line
+    assert not line.endswith('agent="codex"} 0.0')

@@ -9,7 +9,7 @@
 
 ## Problem
 
-Operator, 2026-11-18, after `/largest` found a 116.7 GB `tomcat85-stderr` log on `\\us03p02ffm01\d$`: "can we add a /purge to
+Operator, 2026-11-18, after `/largest` found a 116.7 GB `tomcat85-stderr` log on `\\fileserver01\d$`: "can we add a /purge to
 purge largest file when /largest specific. /purge without /confirm will only do dry run". Then: "make clear help message for
 how /purge work".
 
@@ -269,7 +269,7 @@ evidence:
   - id: E2
     kind: live
     proves: [M1, M2, M3]
-    command: "operator, work laptop: `dirused /help` shows the purge text; scratch folder C:\\temp\\purgetest with an old and a new .log: `dirused C:\\temp\\purgetest /largest *.log /purge`, then with /confirm; then only a dry run on \\\\us03p02ffm01\\d$ with `/largest *.log /purge 7`, read the list before any /confirm"
+    command: "operator, work laptop: `dirused /help` shows the purge text; scratch folder C:\\temp\\purgetest with an old and a new .log: `dirused C:\\temp\\purgetest /largest *.log /purge`, then with /confirm; then only a dry run on \\\\fileserver01\\d$ with `/largest *.log /purge 7`, read the list before any /confirm"
     intent: On your laptop, try purge on a throwaway folder first, then see what it would remove on ffm01 before deleting anything there.
 interface:
   - "/purge requires /largest"

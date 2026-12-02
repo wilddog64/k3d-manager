@@ -2,6 +2,27 @@
 
 ## [Unreleased]
 
+## [1.47.0] - 2026-12-02
+
+### Added
+
+- **Cloud bridge Tier 2 e2e verification (`make-e2e-sandbox`).** Cloud sessions can now request Tier 2 e2e verification against the live ACG sandbox (`k3s-aws`) and Stripe project via the scoped `cloud-runner` token, gated by human operator approval via an interactive Slack card. Unattended runs authenticate headlessly from the Keychain without requiring a TTY, and ACG extend runs fail closed without deleting the sandbox (`ACG_EXTEND_NO_GHOST_RECOVERY`). Concurrent execution is guarded by the single make-job lock (HTTP 409) and the exclusive sandbox lock. See [`docs/howto/cloud-session-requests.md`](docs/howto/cloud-session-requests.md) and [`docs/architecture/cloud-bridge.md`](docs/architecture/cloud-bridge.md).
+- **agy (Gemini) as a dispatch agent.** `make codex-dispatch ... --agent agy` runs a Gemini worker or blind reviewer through the same start, land and ledger flow as Codex. The default model is `gemini-4-neon-medium`, and models are read from `agy models` at runtime, so a retired id is never hardcoded. The k3dm Agent Dispatch dashboard gains an agent filter.
+- **Per-agent session windows on the cost dashboards.** Each agent's 5-hour and 7-day used percent, read from local Codex rollouts and the statusline usage cache (no API call, no credential). Each quota source shows fresh, stale (over 2 h) or no source, instead of reading a missing source as 0.
+- **One build dispatch per file.** `codex-dispatch start` refuses a build task that declares a file already declared by an open build dispatch, with a sorted list of the conflicting files. Review dispatches don't count.
+- **tw-stock-demo on the hub.** An out-of-band project wired in through an ArgoCD ApplicationSet (pinned release, resources preserved on deletion), Vault-seeded Postgres passwords via ExternalSecrets, and a read-only Grafana datasource.
+- **web-claude-bridge capture kit (`wcb-capture`).** A root driver with isolation, a read-only API collector, a browser recorder and supervisor, and a one-ID API with client-side resolution, used to capture the evidence for the bridge's security plans.
+
+### Fixed
+
+- **ACG auto-login handles the two-step sign-in form** (lib-foundation v0.5.14). The identifier-first Pluralsight form no longer stalls unattended credential refresh. Live-verified on the m5 hub, 2026-12-01.
+- **Promote mover trusts only its own refs.** It fetches only release, `main` and `deploy/hub` heads plus its own witness tags; a check set with no success counts as "none", not green (an all-skipped run could pass before); an unconfirmed push closes the approval.
+- **Promote approvals:** root can cancel a request; cancelled and never-approved expired records no longer use the 3-per-hour budget; closed records older than 30 days are pruned safely. Promote pushes skip the pre-push fast gate, and a local promote needs a successful check.
+- **Machine-secrets transfer file v2.** Exports are framed with a header and a SHA-256 trailer, so a wrong passphrase or a damaged file is always refused before any record is read, and the file is kept.
+- **Stale sandbox cleanup ignores an ambient `CONFIRM`.** Webhook previews pass `--dry-run` with a scrubbed environment.
+- **e2e:** `e2e_verify_sandbox` stops at the first failed phase under the dispatcher; order rate limits relax only for the single e2e test client; the GHCR pull secret goes in via a stdin manifest, never argv.
+- **Retired agy models.** Dispatch defaults and the Gemini helper move from the withdrawn Argon models to Neon (`gemini-4-neon-medium`, then `-low`, then `gemini-4-hydrogen-medium`); Neon and Carbon workers are named on the dashboards instead of `other`.
+
 ## [1.46.0] - 2026-11-27
 
 ### Added

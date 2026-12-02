@@ -43,6 +43,10 @@ def test_capability_token_role_is_returned_unchanged(cloud_runner):
 def test_capability_role_is_a_set_not_a_rank(cloud_runner):
     assert policy._policy_allows(cloud_runner, {"name": "make:e2e-remote", "min_role": "operator"})
     assert policy._policy_allows(cloud_runner, {"name": "make:e2e", "min_role": "operator"})
+    assert policy._policy_allows(cloud_runner, _make_policy("e2e-sandbox"))
+    for target in ("e2e-sandbox-provision", "e2e-replay", "e2e-runner-unlock",
+                   "cleanup-stale-sandbox", "sync-apps", "up", "down"):
+        assert not policy._policy_allows(cloud_runner, _make_policy(target)), target
     assert not policy._policy_allows(cloud_runner, _make_policy("test-pytest"))
     assert not policy._policy_allows(cloud_runner, _make_policy("fix-delete-pod"))
     assert not policy._role_allows(cloud_runner, "reader")

@@ -132,11 +132,22 @@ def test_card_nonce_is_only_in_button_values():
 
 
 def test_card_remote_runner_and_unknown_action():
-    _, record = admitted(now=1795636800, req=request(action="make-e2e-remote", args={"runner": "runner-1"}))
+    _, record = admitted(now=1795636800, req=request(action="make-e2e-remote", args={"RUNNER": "runner-1"}))
     assert "runner runner-1" in str(approval.card(record)[1])
     record.request["action"] = "unknown"
     with pytest.raises(ValueError):
         approval.card(record)
+
+
+def test_card_e2e_sandbox_blast_and_remote_runner_value():
+    sandbox_request = request(action="make-e2e-sandbox")
+    _, sandbox = admitted(now=1795636800, req=sandbox_request)
+    text, blocks = approval.card(sandbox)
+    assert "runs Tier 2 on the live ACG sandbox (up to 60 min)" in str(blocks)
+    assert "may log in to ACG with the Keychain account" in str(blocks)
+    remote_request = request(action="make-e2e-remote", args={"RUNNER": "runner-1"})
+    _, remote = admitted(now=1795636800, req=remote_request)
+    assert "runner runner-1" in str(approval.card(remote)[1])
 
 
 def test_due_for_drain_throttle():

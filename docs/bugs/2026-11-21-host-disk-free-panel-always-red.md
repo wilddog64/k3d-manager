@@ -2,8 +2,8 @@
 
 **Status:** OPEN — captured 2026-11-21 from an operator screenshot
 **Priority:** P3 (cosmetic: the values are right, the colour reads as an alarm)
-**Triage:** patch → v1.46.1 (operator, 2026-11-25: "go with patch release v1.46.1"); Argon blind classification, Claude verified
-**Branch:** `k3d-manager-v1.46.1` (not cut yet)
+**Triage:** patch → v1.47.1 (retargeted from v1.46.1, never cut — operator, grooming 2026-11-29) (operator, 2026-11-25: "go with patch release v1.46.1"); Argon blind classification, Claude verified
+**Branch:** `k3d-manager-v1.47.1`
 **Introduced by:** unknown
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown

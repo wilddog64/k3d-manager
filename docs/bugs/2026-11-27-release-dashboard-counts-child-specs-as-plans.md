@@ -2,10 +2,13 @@
 
 **Status:** OPEN — capture
 **Priority:** P3
+**Classified:** P3 by gemini-4-argon-medium, 2026-11-29 — Cosmetic and hygiene issue in release tracking dashboard metrics; child specs overcount plans and plan dependencies are unparsed, with no runtime or functional impact.
 **Introduced by:** pre-existing (child-spec header conventions drifted from what the parser reads)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-11-27
+**Waiting on:** dispatch — since 2026-11-29
+**Branch:** `k3d-manager-v1.48.0`
+**Triage:** carry → v1.48.0 — operator, grooming 2026-11-29
 **Prior art:** not run (`make find-similar-docs` vector store unavailable: k3d cluster context absent); exact-slug glob found none
 **Filed:** 2026-11-27, Claude, from operator question ("why release tracking dashboard look to have more than 5 plans?")
 **Operator scope decision:** 2026-11-27 — "plan-level dependencies on the dashboard" (include part 3 below)

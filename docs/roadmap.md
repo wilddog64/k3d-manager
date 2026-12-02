@@ -647,6 +647,10 @@ iPad SSH and tailscale (plans 6 and 7 below). Remote-promote 3a/3b went to the o
 
 ### Candidate milestone — v1.46.1 (patch)
 
+**Folded into v1.47.1 (groom 2026-11-29, operator: "Retarget to v1.47.1"):** v1.46.1 was never cut. Its 18 bugs now read
+`**Triage:** patch → v1.47.1` and `**Branch:** k3d-manager-v1.47.1`; v1.47.1 is cut from `main` after v1.47.0 merges, with the
+batches below unchanged.
+
 **Bug-fix release from the 2026-11-25 triage** (operator, 2026-11-25: "go with patch release v1.46.1"). Branch
 `k3d-manager-v1.46.1`, cut from `main` after v1.46.0 merges. Bug fixes only; batched by file, one dispatch per batch
 (Luna implements, Flash takes docs-only parts). Argon classified each doc blind; Claude verified.
@@ -669,6 +673,8 @@ closed 6 P3s passed over at two groomings. The 27 backlog bugs keep their backlo
 
 ### Candidate milestone — v1.47.0
 
+**Cut 2026-12-02** (operator: "move plan 2 and 5 to Sunday gromming. cut the v1.47.0 release") with plans 1 (cloud-bridge Tier 2), 3 (agy dispatch agent) and 4 (five-hour window usage) plus the carried bugs that landed. Plan 2 (Slack agent dispatch, first slice; P3 and P5 proven) and plan 5 (coordinator rotation trial) are carried to the 2026-12-06 groom.
+
 **Bugs carried here (2026-11-25 evening triage, not counted toward the 5-plan cap):** 14 docs with
 `**Triage:** carry → v1.47.0`, including `docs/bugs/2026-11-23-promote-mover-trusts-any-pushed-ref.md` (Argon P2:
 all-skipped check runs count as green, a gate bypass; first in line at the v1.47.0 groom).
@@ -687,7 +693,7 @@ this depends on its submitter authentication): **agents in Slack threads, first 
 `@codex dispatch <spec>` and `@gemini review <task>` from the operator's Slack identity run through
 the relay, the webhook allowlist and `make codex-dispatch`, and each agent replies in the thread when
 its step finishes. Design and limits: [agents working together in Slack
-threads](#candidate-theme--v2x-agents-working-together-in-slack-threads). Spec to be written.
+threads](#candidate-theme--v2x-agents-working-together-in-slack-threads). Spec: [`slack-agent-dispatch-first-slice`](plans/v1.47.0-slack-agent-dispatch-first-slice.md) (rev 1, 2026-11-28; blind review, then intents).
 
 Plan 3 (operator, 2026-10-24: "we should also track each agent's 5-hour session comsuption in agent
 dispatch dashboard in a proper rlease"): [`dispatch-agent-five-hour-window-usage`](plans/v1.47.0-dispatch-agent-five-hour-window-usage.md).
@@ -702,13 +708,18 @@ against `agy models`) through the same worktree, ledger and land flow as Codex. 
 makes the task unlandable, and side-by-side runs of one spec land only one. `gemini.sh` reads its
 models from `agy models` instead of a stale hardcoded list.
 
-Plan 5 (operator, 2026-10-24: "try each agent as a primar coorindator"): [`coordinator-rotation-trial`](plans/v1.47.0-coordinator-rotation-trial.md).
-Claude, Codex and agy each take the coordinator role for a period. `bin/k3dm-coord` records each
-activity (bug sweep, spec writing, review, land, live check) with the agent's 5-hour and weekly used
-percent at its start and end. A **Coordinator** row shows quota used per activity kind per agent,
-alongside the outcomes: specs landed, bugs closed, rework rounds and defects found later. Live checks
-stay with the operator or Claude, even in the agy period. Depends on plans 3 and 4.
+Plan 5 (operator, 2026-11-29 `/release-groom`: "Go as you suggested"): **web console part B**,
+[`v1.45.0-web-console-b-captures`](plans/v1.45.0-web-console-b-captures.md) — Cloudflare Access and the per-machine tunnel,
+capture plan then outline (6 captures done, 5 partial, 6 not started; the rest need the Cloudflare Access dashboard, walked
+through with `/wizard`). It displaces the coordinator rotation trial, which moved to v1.48.0 plan 5.
+
+**Groom 2026-11-29 (Fable blind reviews of plans 3-5, all NEEDS FIXES):** plan 3 is mostly built by v1.45.0 plan-quotas and
+is rewritten as a delta; plan 4 is about 80% landed by v1.43.6 and is rewritten as two children (a: `gemini.sh` reads
+`agy models`, fixing the recurrence in `docs/bugs/v1.23.0-bugfix-gemini-sh-agy-model-drift.md`, P2; b: dashboard `agent`
+filter). Their "Depends on" lines become one-dispatch-per-file serialisation (shared exporter and dashboard files).
 **v1.47.0 is now at its five-plan cap.**
+
+**Carried enabling work, outside the cap ([rule](process/rules.md#enabling-work), operator 2026-11-28):** the [web console part B capture kit](plans/web-console-b-capture-kit.md), a child of carried v1.45.0 plan 4 part B: children a1 (Terra) + b (Flash), then a3, then a2 (Luna); delivers `bin/k3dm-wcb-capture`. Briefly slotted as plan 2 on 2026-11-28 and reclassified the same day; it never blocks the v1.47.0 release.
 
 **Codex role-attribution telemetry (2026-10-27):** Extend v1.47.0's existing
 [session-window plan](plans/v1.47.0-dispatch-agent-five-hour-window-usage.md)
@@ -760,11 +771,21 @@ go in:
 - **Coordinator activity analysis.** Use at least one week of the trial's per-activity data to test
   the 2026-10-24 impression that a Claude bug sweep uses the weekly quota slowly. Fill any
   instrumentation gaps the first week shows. Write the spec after Claude's coordinator week.
-- **Codex as coordinator.** The rules and session setup for an interactive Codex coordinator period:
-  how it starts, which instruction file it follows, and how it hands live checks to the operator.
-  Write the spec before Codex's period starts.
+- ~~**Codex as coordinator.**~~ Swapped out at the 2026-11-29 groom (operator: "Accept, swap into v1.48.0"): no spec
+  and it depends on trial data that does not exist yet; now ordered backlog item 19.
 
-Plan 5 (`tailscale-break-glass-access`) moved to v1.46.0 as plan 7 (operator, 2026-11-22); [`v1.46.0-tailscale-break-glass-access`](plans/v1.46.0-tailscale-break-glass-access.md). **v1.48.0 has one open plan slot.**
+Plan 4 (swapped in at the 2026-11-29 groom, operator "Accept, swap into v1.48.0"; Fable rank 1): **operator "waiting on
+you" queue**, with the 2026-11-17 "needs you" idea merged in. One read-only list of everything waiting on the operator
+(pending intents, `**Waiting on:** live check` / `operator decision`, PRs awaiting merge, exited-not-landed dispatches,
+a red CI head), shown in tmux and as a push notification; first slice is the CI-red hook. Additive and opt-in only: it
+never edits the operator's tmux configuration. Spec to write (`docs/plans/v1.48.0-operator-waiting-queue.md`).
+
+Plan 5 (`tailscale-break-glass-access`) moved to v1.46.0 as plan 7 (operator, 2026-11-22); [`v1.46.0-tailscale-break-glass-access`](plans/v1.46.0-tailscale-break-glass-access.md).
+
+Plan 5 (moved from v1.47.0 at the 2026-11-29 groom, operator "Go as you suggested"): [`coordinator-rotation-trial`](plans/v1.47.0-coordinator-rotation-trial.md).
+Fable's 2026-11-29 review: coordinator handoff and attribution already landed; the remainder is the activity ledger
+(`bin/k3dm-coord`, F1–F4); F5–F7 (pool reservations, fencing, ownership epochs) move to an ideas row. Rewrite before
+intents; plans 3 and 4 above depend on its data. **v1.48.0 is at its five-plan cap.**
 
 ### Candidate milestone — v1.49.0
 
@@ -1662,7 +1683,7 @@ when a release has room; a new idea may be groomed in ahead of them, displacing 
 
 1. [`remote-promote-3a-cloud-request-card`](plans/remote-promote-3a-cloud-request-card.md) (DRAFT, not reviewed; grooming 2026-11-22, operator: drafts at the top of the backlog, no swap into v1.46.0): a cloud session asks for a promote through a request card. Q1 (where the early policy check lives) blocks dispatch.
 2. [`remote-promote-3b-relay-totp-signed-approval`](plans/remote-promote-3b-relay-totp-signed-approval.md) (DRAFT, not reviewed; grooming 2026-11-22, operator): the relay accepts a TOTP-signed approval. 11 open questions (key hex-decode, id regex keeps `d`, skew window).
-3. [`v1.45.0-web-console-b-captures`](plans/v1.45.0-web-console-b-captures.md) part B, carried out of v1.45.0 (operator, 2026-11-22; grooming 2026-11-22, operator): captures C1–C10 (agent-only C2, C6, C8, C10 done), then its spec; part C E10–E11 stay live-owed until B exists.
+3. ~~[`v1.45.0-web-console-b-captures`](plans/v1.45.0-web-console-b-captures.md) part B~~ — now v1.47.0 plan 5 (groom 2026-11-29); carried out of v1.45.0 (operator, 2026-11-22; grooming 2026-11-22, operator): captures C1–C10 (agent-only C2, C6, C8, C10 done), then its spec; part C E10–E11 stay live-owed until B exists.
 4. [`v1.45.0-make-up-app-none`](plans/v1.45.0-make-up-app-none.md), carried out of v1.45.0 (grooming 2026-11-22, operator).
 5. [`v1.45.0-multi-project-records`](plans/v1.45.0-multi-project-records.md) parts M3 and M4, carried out of v1.45.0 (M1, M2 landed; grooming 2026-11-22, operator).
 6. [`v1.45.0-dispatch-stall-recovery`](plans/v1.45.0-dispatch-stall-recovery.md) parts 1, 3 and 5, carried out of v1.45.0 (grooming 2026-11-22, operator).
@@ -1682,6 +1703,7 @@ when a release has room; a new idea may be groomed in ahead of them, displacing 
    4. [`gcp-lifecycle-and-dead-code`](plans/gcp-lifecycle-and-dead-code.md): status, refresh, restart and teardown handle GCP, and the dead GCP code is deleted.
 17. [`bounded-index-metrics-diagnostics`](plans/bounded-index-metrics-diagnostics.md), was v1.46.0 (moved out 2026-11-22 grooming, operator; v1.46.0 over cap): one read-only bridge action explaining a gap in the vector-store index-age panel. Re-rank at the 2026-11-29 grooming.
 18. [`bug-lifecycle-metrics`](plans/bug-lifecycle-metrics.md), was v1.46.0 (moved out 2026-11-22 grooming, operator; v1.46.0 over cap): bug age, reopen rate and fix verification (`**Filed:**`, `**Recurred:**`, `**Verified by:**`, `make bug-close`). `incident-severity-records` (v1.58.0) depends on it. Re-rank at the 2026-11-29 grooming.
+19. **Codex as coordinator** (spec not written), swapped out of v1.48.0 plan 4 at the 2026-11-29 groom (operator): rules and session setup for an interactive Codex coordinator period; groom it in after the coordinator rotation trial (v1.48.0 plan 5) has produced a week of data.
 
 
 These are the vision items still unshipped. No version numbers committed — a theme becomes a

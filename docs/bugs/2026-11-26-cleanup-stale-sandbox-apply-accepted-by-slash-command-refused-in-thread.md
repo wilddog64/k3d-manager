@@ -5,8 +5,10 @@
 **Introduced by:** `401e4eca` (v1.43.5, the thread command stopped accepting `apply`); the relay still accepts it since `d48e465f`
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-11-26
-**Classified:** pending (Argon, from this doc alone; batched at grooming 2026-11-29)
+**Waiting on:** dispatch — since 2026-11-29
+**Branch:** `k3d-manager-v1.48.0`
+**Triage:** carry → v1.48.0 — operator, grooming 2026-11-29
+**Classified:** P3 by gemini-4-argon-medium, 2026-11-29 — Command vocabulary inconsistency between slash and thread commands (`apply` vs `confirm`) causes no wrong action and guides users to `confirm`.
 **Prior art:** exact-slug glob: none; `docs/bugs/2026-11-25-cloud-approval-card-wording-with-none-and-repair-dialog.md` (different command); `make find-similar-docs` not run
 **Severity:** low — inconsistent vocabulary, no wrong action: the slash command's `apply` maps to `confirm: true` on `/api/v1/cleanup-stale-sandbox`
 **Filed:** 2026-11-26, found in the blind reviews of v1.46.0 plan 3 (Fable subagent; Neon dispatch `v1460-plan3-review-neon`), Claude confirmed in code; operator: "File as bugs (Recommended)"

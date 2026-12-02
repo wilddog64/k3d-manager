@@ -295,6 +295,7 @@ FAKE
   _run_command() { printf '%s\n' "$*" >> "$calls"; }
   _e2e_write_summary() { :; }
   _e2e_write_result_event() { :; }
+  _E2E_RUN_ID="test-run"
   _E2E_SUMMARY_WRITTEN=1
   invoke_trap() { false; _e2e_sandbox_exit_trap; }
   run invoke_trap
@@ -394,26 +395,29 @@ PY
 
 @test "sandbox preflight creates both Secrets before completion" {
   local calls="$BATS_TEST_TMPDIR/sandbox-preflight-calls"
+  local manifests="$BATS_TEST_TMPDIR/sandbox-preflight-manifests"
   : > "$calls"
+  : > "$manifests"
   _e2e_sandbox_kc() {
     printf '%s\n' "$*" >> "$calls"
     case "$*" in
       *"create namespace"*) printf 'namespace-manifest\n' ;;
-      *"create secret docker-registry"*) printf 'ghcr-manifest\n' ;;
       *"create secret generic stripe-e2e"*) cat >/dev/null; printf 'stripe-manifest\n' ;;
-      *"apply -f -"*) cat >/dev/null ;;
+      *"apply -f -"*) cat >> "$manifests" ;;
     esac
   }
   run _e2e_sandbox_provision_secrets
-  [ "$status" -eq 0 ]
-  run awk '/create secret docker-registry ghcr-pull-secret/{ghcr=NR} /create secret generic stripe-e2e/{stripe=NR} END{exit !(ghcr && stripe && ghcr < stripe)}' "$calls"
+  [ "$status" -eq 0 ] || { printf '%s\n' "$output"; return 1; }
+  [ "$(grep -cF 'type: kubernetes.io/dockerconfigjson' "$manifests")" -eq 1 ]
+  [ "$(grep -cF 'name: ghcr-pull-secret' "$manifests")" -eq 1 ]
+  run awk '/type: kubernetes.io\/dockerconfigjson/{ghcr=NR} /stripe-manifest/{stripe=NR} END{exit !(ghcr && stripe && ghcr < stripe)}' "$manifests"
   [ "$status" -eq 0 ]
 }
 
 @test "sandbox preflight is idempotent" {
   _e2e_sandbox_kc() {
     case "$*" in
-      *"create namespace"*|*"create secret docker-registry"*|*"create secret generic stripe-e2e"*)
+      *"create namespace"*|*"create secret generic stripe-e2e"*)
         [[ "$*" == *"--dry-run=client -o yaml"* ]] || return 1
         ;;
     esac

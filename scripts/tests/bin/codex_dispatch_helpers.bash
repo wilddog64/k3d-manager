@@ -80,9 +80,15 @@ STUB
 set -euo pipefail
 if [[ "${1:-}" == models ]]; then
   printf 'Fetching available models...\n'
-  printf 'gemini-4-argon-medium\tGemini 4 Argon (Medium)\n'
-  printf 'gemini-4-argon-high\tGemini 4 Argon (High)\n'
-  printf 'gemini-4-argon-low\tGemini 4 Argon (Low)\n'
+  printf 'gemini-4-neon-medium\tGemini 4 Neon (Medium)\n'
+  printf 'gemini-4-neon-low\tGemini 4 Neon (Low)\n'
+  printf 'gemini-4-neon-high\tGemini 4 Neon (High)\n'
+  printf 'gemini-4-neon-xhigh\tGemini 4 Neon (XHigh)\n'
+  printf 'gemini-4-carbon-medium\tGemini 4 Carbon (Medium)\n'
+  printf 'gemini-4-carbon-high\tGemini 4 Carbon (High)\n'
+  printf 'gemini-4-carbon-low\tGemini 4 Carbon (Low)\n'
+  printf 'gemini-4-hydrogen-medium\tGemini 4 Hydrogen (Medium)\n'
+  printf 'gemini-4-hydrogen-low\tGemini 4 Hydrogen (Low)\n'
   printf 'gemini-test\tGemini Test\n'
   exit 0
 fi

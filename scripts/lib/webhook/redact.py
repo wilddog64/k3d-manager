@@ -16,9 +16,16 @@ _BEARER_RE = re.compile(r"(?i)\b(Bearer\s+)\S+")
 _BASIC_RE = re.compile(r"(?i)\b(Basic\s+)\S+")
 _JWT_RE = re.compile(r"\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b")
 _URL_USERINFO_RE = re.compile(r"([A-Za-z][A-Za-z0-9+.-]*://[^/\s:@]*:)([^@\s]+)(@)")
-_VAULT_RE = re.compile(r"\b(?:hvs|s)\.[A-Za-z0-9]{24,}")
-_STRIPE_RE = re.compile(r"\bsk_(?:live|test)_[A-Za-z0-9_]+")
-_GITHUB_RE = re.compile(r"\b(?:ghp|github_pat)_[A-Za-z0-9_]+")
+_VAULT_RE = re.compile(r"\bhvs\.[A-Za-z0-9_-]+|\bs\.[A-Za-z0-9]{24,}")
+_GITHUB_RE = re.compile(r"\bgh[pousr]_[A-Za-z0-9_]+|\bgithub_pat_[A-Za-z0-9_]+")
+_STRIPE_RE = re.compile(r"\b(?:sk_(?:live|test)|rk_(?:live|test))_[A-Za-z0-9_]+")
+_WEBHOOK_SECRET_RE = re.compile(r"\bwhsec_[A-Za-z0-9_]+")
+_AWS_ACCESS_KEY_RE = re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b")
+_AWS_CREDENTIAL_RE = re.compile(
+    r"(?i)(\baws_(?:secret_access_key|session_token)\s*[:=]\s*)(?:\"([^\"]*)\"|'([^']*)'|(\S+))"
+)
+_KUBECONFIG_DATA_RE = re.compile(r"(?im)^(\s*(?:client-key-data|client-certificate-data):\s*)\S+")
+_PEM_PRIVATE_KEY_RE = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----", re.S)
 _ENV_HEADER_RE = re.compile(r"^(\s*)Environment:")
 _ENV_ENTRY_RE = re.compile(r"^(\s*)([A-Za-z_][A-Za-z0-9_.-]*)(:\s*)(.*)$")
 _SENSITIVE_ENV_NAME_RE = re.compile(r"(?i)(password|passwd|secret|token|api[_-]?key|credential|dsn|_url$)")
@@ -59,8 +66,18 @@ def scrub_credentials(text):
     text = _BEARER_RE.sub(lambda match: match.group(1) + _MARKER, text)
     text = _BASIC_RE.sub(lambda match: match.group(1) + _MARKER, text)
     text = _URL_USERINFO_RE.sub(r"\1" + _MARKER + r"\3", text)
-    for pattern in (_JWT_RE, _VAULT_RE, _STRIPE_RE, _GITHUB_RE):
-        text = pattern.sub(_MARKER, text)
+    text = _AWS_CREDENTIAL_RE.sub(
+        lambda match: match.group(1) + ('"' + _MARKER + '"' if match.group(2) is not None else
+                                       "'" + _MARKER + "'" if match.group(3) is not None else _MARKER),
+        text,
+    )
+    patterns = (
+        _JWT_RE, _VAULT_RE, _STRIPE_RE, _WEBHOOK_SECRET_RE, _GITHUB_RE,
+        _AWS_ACCESS_KEY_RE, _KUBECONFIG_DATA_RE, _PEM_PRIVATE_KEY_RE,
+    )
+    for pattern in patterns:
+        replacement = (lambda match: match.group(1) + _MARKER) if pattern is _KUBECONFIG_DATA_RE else _MARKER
+        text = pattern.sub(replacement, text)
     return text
 
 

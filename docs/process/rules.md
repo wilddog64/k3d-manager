@@ -17,7 +17,7 @@ moved and are not copied here.
 <a id="pr-creation-gate"></a>
 ### PR merge gate
 
-- **PR merge gate** — open the release PR as a normal PR, never a draft (a draft blocks the Copilot review request), then do NOT merge until ALL of these pass: CI green, Copilot review comments addressed, Claude live smoke test (read-only kubectl on the hub), Claude scope check. **Copilot budget (operator, 2026-11-15):** Copilot reviews draw on a monthly premium-request allowance, which ran out on 2026-11-15 after 26 reviews on 22 PRs. Request Copilot only on k3d-manager release PRs, lib-foundation release PRs and shopping-cart-payment PRs. Request it once per PR, and again only after a substantial change, never after a fix-up push. Every other PR (dirused, P3 fixes, docs- or test-only) gets a blind Argon diff review instead, with Claude verifying each finding. After any Copilot request, confirm a `review_requested` event in the PR timeline; the API accepts requests it will never fulfil. **While the allowance is exhausted (operator, 2026-11-16; it resets monthly),** a gated PR gets a blind Argon review of every code change Copilot has not reviewed (diff from Copilot's last reviewed commit, docs and memory-bank excluded), verified by Claude; that review stands in for the Copilot gate. First used on PR #161: Copilot reviewed 34112fe3, Argon reviewed the 6-file delta after it. Was a PR *creation* gate until 2026-11-15; it contradicted Copilot, which only reviews an open PR (prompt-debt audit C1). The smoke test said Gemini until 2026-11-15, against the Acceptance rule that live evidence comes from the operator or Claude, never Gemini (audit C2; operator: "go ahead to run the release smoke test").
+- **PR merge gate** — open the release PR as a normal PR, never a draft (a draft blocks the Copilot review request), then do NOT merge until ALL of these pass: CI green, Copilot review comments addressed, Claude live smoke test (read-only kubectl on the hub), Claude scope check. **Copilot budget (operator, 2026-11-15):** Copilot reviews draw on a monthly premium-request allowance, which ran out on 2026-11-15 after 26 reviews on 22 PRs. Request Copilot only on k3d-manager release PRs, lib-foundation release PRs and shopping-cart-payment PRs. Request it once per PR, and again only after a substantial change, never after a fix-up push. Every other PR (dirused, P3 fixes, docs- or test-only) gets a blind Neon diff review instead, with Claude verifying each finding. After any Copilot request, confirm a `review_requested` event in the PR timeline; the API accepts requests it will never fulfil. **While the allowance is exhausted (operator, 2026-11-16; it resets monthly),** a gated PR gets a blind Neon review of every code change Copilot has not reviewed (diff from Copilot's last reviewed commit, docs and memory-bank excluded), verified by Claude; that review stands in for the Copilot gate. First used on PR #161: Copilot reviewed 34112fe3, Argon reviewed the 6-file delta after it. Was a PR *creation* gate until 2026-11-15; it contradicted Copilot, which only reviews an open PR (prompt-debt audit C1). The smoke test said Gemini until 2026-11-15, against the Acceptance rule that live evidence comes from the operator or Claude, never Gemini (audit C2; operator: "go ahead to run the release smoke test").
 
 <a id="prove-external-behaviour"></a>
 ### Prove external behaviour before dispatch
@@ -43,6 +43,25 @@ moved and are not copied here.
 
 **Blocked on (operator, 2026-11-12):** each grooming records, per open-release plan and queued bug batch, what it is blocked on (`nothing`, `intent`, `dependency`, `file overlap`, `operator input`, `review`) and batches every operator ask into one list, so asks are answered at grooming instead of mid-week. Steps in `/release-groom`.
 
+<a id="enabling-work"></a>
+### Enabling work rides with its parent
+
+- **Enabling work rides with its parent; scope is decided when it appears (operator, 2026-11-28: "we should a rule for
+  this, the dependeices should not block current release"; adopted with "Adopt + apply retroactively").** When in-flight
+  work spawns new work (automating a manual step, a tool needed to produce a plan's evidence, a missing prerequisite),
+  Claude classifies it in the same turn and tells the operator which kind it is:
+  - **Enabling work:** needed to meet an existing plan's Acceptance or evidence. It is a child spec of that plan, takes
+    no new slot and does not count toward the 5-plan cap. If the parent was carried into the open release, it rides
+    with it into that release.
+  - **New feature:** useful, but the parent's acceptance does not need it: an ideas row, groomed as usual.
+- Enabling work is never parked until a groom: the operator decides at that moment whether it proceeds, and it is
+  dispatched within the WIP limit.
+- Enabling work never blocks the current release. If it cannot land in time, the parent's evidence stays owed (the manual
+  path remains allowed) and the release proceeds.
+- **Precedent (2026-11-27/28):** scripting the v1.45.0 plan 4 part B captures grew into the capture kit (a four-child
+  spec), which Claude treated as a new feature and parked for the 2026-11-29 groom; it was briefly slotted as v1.47.0
+  plan 2, displacing the Slack-agents slice, then reclassified as enabling work under this rule and the slice restored.
+
 <a id="dispatch-wip-limit"></a>
 ### Dispatch WIP limit and P3 batching
 
@@ -54,6 +73,11 @@ moved and are not copied here.
   it is dispatched in a batch with other P3s on the same files when there is room. Precedent: four concurrent dispatches on `bin/k3dm-dispatch-metrics`
   on 2026-11-07.
 
+`codex-dispatch start` enforces the one-open-dispatch-per-file rule for build dispatches by comparing `## Files`
+declarations for open build tasks in the same project or repository pool. P0/P1 work may proceed with
+`--allow-overlap '<reason>'` (1–200 printable characters); the reason and affected dispatches are recorded in the
+start ledger event. Review and verify children are exempt.
+
 <a id="verify-before-trust"></a>
 ### Verify before trust
 
@@ -64,7 +88,7 @@ moved and are not copied here.
 
 Full text. `CLAUDE.md`, `AGENTS.md` and `GEMINI.md` carry a short summary in the shared `plan-cap` block.
 
-- **Versioning and release scope (operator, 2026-11-07; supersedes the 2026-10-10 split-early-into-a-patch rule)** — `X.0.0` is a breaking change. `X.Y.0` is a feature release, a sprint story of at most 5 plan docs in `docs/plans/`. A 6th plan, or a release growing too big or too fast, splits into the next minor `X.(Y+1).0`, never into a patch. `X.Y.N` (N ≥ 1) is **bug-fix only**: specs from `docs/bugs/`, no `docs/plans/`, branch `k3d-manager-vX.Y.N` cut from `main` after the previous release merges. **Bugs before features (operator, 2026-11-07).** A P0 is fixed at once, whatever the release: a hotfix `X.Y.N` from `main` if the open release is not about to merge. A P1 blocks the open release's PR. **Capture first, triage later (operator, 2026-11-11; supersedes the 2026-11-08 P2 rules, effective now incl. v1.43.15).** A bug found live or anywhere else is captured as a short `docs/bugs/` doc (symptom, evidence, Priority, `**Introduced by:**`, `**Waiting on:** operator decision`): no fix spec, Acceptance block or dispatch yet. **Second-agent classification (operator, 2026-11-11):** Claude's Priority is a proposal; Gemini 4.0 Argon (`gemini-4-argon-medium`, cross-vendor) reads only the bug doc, not Claude's reasoning, and gives a Priority with one line of reason, recorded as `**Classified:** <P> by <agent>, YYYY-MM-DD`. **Priority is judged at capture (operator, 2026-11-15):** how bad the bug was when found, not its state now; the Status line says whether it is fixed, so a landed or closed bug keeps its Priority, and the classifier prompt says so. When they differ the higher Priority stands until the operator decides; Fable breaks a P1/P2 tie when asked. Only P0 and P1 are fixed without triage. P2 and P3 wait for triage and never block a release PR by themselves. **Triage trigger (operator, 2026-11-11; from v1.44.0, after v1.43.15's post-merge grooming clears the backlog):** triage runs when 20 bugs have been captured since the last triage, or when the oldest of them is 7 days old, whichever comes first, and at each post-merge `/release-groom`. Claude checks at session start and says "triage due"; it brings a one-line recommendation per bug. Related bugs from one live session are captured as one doc. The rules here are expected to be tuned as data comes in. If Claude judges a P2 costly to leave (e.g. it bypasses a safety gate), Claude says why and the operator decides. The full spec rigor (Acceptance, Contract readers, independent verifier, cross-vendor review) applies once a bug is chosen for a fix. Measured in docs/process-metrics.md. Patches are optional: after `/post-merge`, `/release-groom` triages every open bug as `patch` (cut `X.Y.N+1`), `carry` (into `X.(Y+1).0`) or `close`, and the operator decides. **Map to the target release (operator, 2026-11-16):** the decision is written on the bug doc as the release it moves to, not the release open at capture: `**Triage:** patch → vX.Y.N+1` (or `carry → vX.(Y+1).0`) plus a matching `**Branch:** k3d-manager-v…` line replacing any older one, so the Bugs dashboard shows each bug under the release that fixes it. A P2 goes to the patch if its workaround costs something now, otherwise it carries; a carried P2 lands in that release and is not carried twice without the operator saying so. P3s are batched into a release or a patch, at most 10 per release; a P3 passed over at two groomings is closed as won't-fix unless the operator gives a reason to keep it, the doc stays, and a recurrence reopens it. When bug work crowds a release, the lowest-priority plan not yet started moves to the next minor: plans move out, bugs stay. Bug specs never count toward the 5-plan cap. Claude decides splits, records them in `docs/roadmap.md`, and tells the operator. The queue after v1.43.15 was renumbered to this scheme on 2026-11-07 (old → new table in `docs/roadmap.md`).
+- **Versioning and release scope (operator, 2026-11-07; supersedes the 2026-10-10 split-early-into-a-patch rule)** — `X.0.0` is a breaking change. `X.Y.0` is a feature release, a sprint story of at most 5 plan docs in `docs/plans/`. A 6th plan, or a release growing too big or too fast, splits into the next minor `X.(Y+1).0`, never into a patch. `X.Y.N` (N ≥ 1) is **bug-fix only**: specs from `docs/bugs/`, no `docs/plans/`, branch `k3d-manager-vX.Y.N` cut from `main` after the previous release merges. **Bugs before features (operator, 2026-11-07).** A P0 is fixed at once, whatever the release: a hotfix `X.Y.N` from `main` if the open release is not about to merge. A P1 blocks the open release's PR. **Capture first, triage later (operator, 2026-11-11; supersedes the 2026-11-08 P2 rules, effective now incl. v1.43.15).** A bug found live or anywhere else is captured as a short `docs/bugs/` doc (symptom, evidence, Priority, `**Introduced by:**`, `**Waiting on:** operator decision`): no fix spec, Acceptance block or dispatch yet. **Second-agent classification (operator, 2026-11-11):** Claude's Priority is a proposal; Gemini 4 Neon (`gemini-4-neon-medium`, cross-vendor; Argon until 2026-12-01) reads only the bug doc, not Claude's reasoning, and gives a Priority with one line of reason, recorded as `**Classified:** <P> by <agent>, YYYY-MM-DD`. **Priority is judged at capture (operator, 2026-11-15):** how bad the bug was when found, not its state now; the Status line says whether it is fixed, so a landed or closed bug keeps its Priority, and the classifier prompt says so. When they differ the higher Priority stands until the operator decides; Fable breaks a P1/P2 tie when asked. Only P0 and P1 are fixed without triage. P2 and P3 wait for triage and never block a release PR by themselves. **Triage trigger (operator, 2026-11-11; from v1.44.0, after v1.43.15's post-merge grooming clears the backlog):** triage runs when 20 bugs have been captured since the last triage, or when the oldest of them is 7 days old, whichever comes first, and at each post-merge `/release-groom`. Claude checks at session start and says "triage due"; it brings a one-line recommendation per bug. Related bugs from one live session are captured as one doc. The rules here are expected to be tuned as data comes in. If Claude judges a P2 costly to leave (e.g. it bypasses a safety gate), Claude says why and the operator decides. The full spec rigor (Acceptance, Contract readers, independent verifier, cross-vendor review) applies once a bug is chosen for a fix. Measured in docs/process-metrics.md. Patches are optional: after `/post-merge`, `/release-groom` triages every open bug as `patch` (cut `X.Y.N+1`), `carry` (into `X.(Y+1).0`) or `close`, and the operator decides. **Map to the target release (operator, 2026-11-16):** the decision is written on the bug doc as the release it moves to, not the release open at capture: `**Triage:** patch → vX.Y.N+1` (or `carry → vX.(Y+1).0`) plus a matching `**Branch:** k3d-manager-v…` line replacing any older one, so the Bugs dashboard shows each bug under the release that fixes it. A P2 goes to the patch if its workaround costs something now, otherwise it carries; a carried P2 lands in that release and is not carried twice without the operator saying so. P3s are batched into a release or a patch, at most 10 per release; a P3 passed over at two groomings is closed as won't-fix unless the operator gives a reason to keep it, the doc stays, and a recurrence reopens it. When bug work crowds a release, the lowest-priority plan not yet started moves to the next minor: plans move out, bugs stay. Bug specs never count toward the 5-plan cap. Claude decides splits, records them in `docs/roadmap.md`, and tells the operator. The queue after v1.43.15 was renumbered to this scheme on 2026-11-07 (old → new table in `docs/roadmap.md`).
 
 <a id="no-network-path-out-of-a-cloud-session"></a>
 ### No network path out of a cloud session
@@ -101,7 +125,7 @@ Promote can also use an approval from the root promote authority (`bin/k3dm-prom
 <a id="environment-constraints"></a>
 ### Context management
 
-- **Context Management:** Sessions ran in a 200K context window until 2026-11-21, with auto-compaction at about 167K. From 2026-11-21 the window is 1M and `autoCompactWindow` is 400000 as a trial (see `docs/metrics/context-window-experiment.md`); the expected compaction point (~330K) is unconfirmed until the Observed compaction point panel shows it. The 2026-10-22 trial of `autoCompactWindow: 400000` never applied, because the setting cannot exceed the window; it was set back to 200000 on 2026-11-01. Run a manual `/compact` at a natural break (between tasks, never mid-step) before that point, so it never lands mid-step. The threshold is under measurement: `docs/plans/v1.43.6-claude-context-compaction-metrics.md`.
+- **Context Management:** Sessions ran in a 200K context window until 2026-11-21, with auto-compaction at about 167K. From 2026-11-21 the window is 1M and `autoCompactWindow` is 400000 as a trial (see `docs/metrics/context-window-experiment.md`); auto-compaction was observed at about 368K on 2026-11-29 (`preTokens` 368544 and 368292, session `d38be8b6`), so the 400K setting applies. The 2026-10-22 trial of `autoCompactWindow: 400000` never applied, because the setting cannot exceed the window; it was set back to 200000 on 2026-11-01. Run a manual `/compact` at a natural break (between tasks, never mid-step) before that point, so it never lands mid-step. The threshold is under measurement: `docs/plans/v1.43.6-claude-context-compaction-metrics.md`.
 
 ## Docs Conventions
 
@@ -118,7 +142,7 @@ new `docs/bugs/` file must carry `**Priority:** P0`, `P1`, `P2`, or `P3` directl
 one of `spec`, `offline test`, `review`, `deploy step`, `live check` or `none`: the first safety net that
 should have stopped it. Write `unknown` rather than guess. Each retro counts them by release and by net.
 **Review escape trial (operator, 2026-11-15).** Every bug filed from 2026-11-15 also carries
-`**Introducing change reviewed:** yes (Argon|Fable|both) | no | unknown`: whether the change that introduced
+`**Introducing change reviewed:** yes (Neon|Argon|Fable|both) | no | unknown`: whether the change that introduced
 the bug had an agent review before it landed (check `docs/process-metrics.md` and
 `docs/reviews/reviewer-trial-fable-vs-argon.md` before writing `unknown`). Each release-cut retro compares the
 escape rate of reviewed and unreviewed changes; the verdict on whether agent review improves release quality is
@@ -129,8 +153,8 @@ dispatch tooling, a shared contract) goes to Fable and Astra (codex `gpt-6.2-ast
 other; Claude verifies every finding against the code, drops refuted ones and sends one merged list. (Argon and Fable
 until 2026-11-18; switched by the operator after Pair 6: "Fable is still the best of among three but Astra is also worth
 a try for second eye. Google's Gemini 4 is the weakest one", then "default-reviewer go as you suggested".) A low-risk spec (docs,
-a value pin, a single-file fix) goes to Argon only. Diff review after the verifier passes goes to Argon; Fable
-only for a high-risk land call. On a spec Claude wrote, Claude rejects a reviewer finding only when the code
+a value pin, a single-file fix) goes to Neon only. Diff review after the verifier passes goes to Neon; Fable
+only for a high-risk land call. Carbon (`gemini-4-carbon-medium`) is an optional extra blind reviewer for medium/high risk (operator, 2026-12-01). On a spec Claude wrote, Claude rejects a reviewer finding only when the code
 shows it is wrong. Each dual review is logged as a trial pair in `docs/reviews/reviewer-trial-fable-vs-argon.md`.
 
 <a id="waiting-on-line"></a>
@@ -269,7 +293,9 @@ Full text (moved from the shared block 2026-11-14; the agent files carry a summa
   cheap workaround gets the workaround, with `**Fixed upstream in:** <component> <version>` in its bug doc. An upstream
   bug with no workaround, or several fixed-upstream bugs piling up, calls for an upgrade release. Absent any of those,
   review the pinned stack versions once a quarter and plan an upgrade when one is more than about two minor versions
-  behind.
+  behind. The first `/release-groom` of each calendar quarter (January, April, July, October) lists every pinned chart
+  and image with its upstream latest version and flags any more than about two minor versions behind; the first one is
+  due at the first groom of January 2027.
 
 **Existing protections — do not remove or weaken:**
 - `_run_command` handles sudo probing and escalation safely.

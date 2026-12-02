@@ -1,6 +1,7 @@
 # dirused M10b3: `/runplan`, the real Windows seam classes, Program wiring — split into b3a–b3d
 
 **Status:** OPEN — SPEC rev 4, 2026-11-24; rev 3 reviewed blind by Fable and Argon (both READY WITH FIXES, both: too big, split). Split
+**VM rehearsal:** PASS 2026-11-30 on `dirused-dev` at `eaa51be` (schedule, disconnected run, cancel, P10, P12, held file, P2 missed) — `docs/dirused/evidence/2026-11-30-m10b-vm-rehearsal.md`; **E-B3L1 PASS 2026-11-30 on the jump box** (`docs/dirused/evidence/2026-11-30-e-b3l1-jumpbox.md`); E-B3L2 still needs the jump box (2026-11-30 attempt cancelled at the security team's request after an endpoint alert; retry needs an allowlist)
 into four children; fixes applied in them (table below). The children are what get dispatched; this file holds the gates and the
 adjudication.
 **Tracked:** separately from k3d-manager releases (OOB repo). This file sits in k3d-manager only so `codex-dispatch start` can read it.
@@ -73,7 +74,7 @@ evidence:
     intent: "While you watch, a scheduled run deletes a few test files from a list you reviewed, and a cancelled plan deletes nothing."
   - id: E-B3L2
     kind: live
-    command: "operator, jump box, disconnected: dirused \\\\us03p02ffm01\\d$\\Tomcat /largest *.log /purge /savelist m10b.txt; review; /schedule <evening time> PT /confirm, y; disconnect RDP (do not sign out); next morning: /schedule /list shows done; report.txt lists deleted rotated logs and the held tomcat85-stderr/stdout rows as 'skipped: held by Tomcat85 — scheduled runs do not stop services'; sc \\\\us03p02ffm01 query tomcat85 shows RUNNING with an unchanged start time; free space on d$ rose by the reported amount"
+    command: "operator, jump box, disconnected: dirused \\\\fileserver01\\d$\\Tomcat /largest *.log /purge /savelist m10b.txt; review; /schedule <evening time> PT /confirm, y; disconnect RDP (do not sign out); next morning: /schedule /list shows done; report.txt lists deleted rotated logs and the held tomcat85-stderr/stdout rows as 'skipped: held by Tomcat85 — scheduled runs do not stop services'; sc \\\\fileserver01 query tomcat85 shows RUNNING with an unchanged start time; free space on d$ rose by the reported amount"
     intent: "You schedule tonight's purge, disconnect, and in the morning see the old logs gone, the logs Tomcat holds left alone, and Tomcat never restarted."
 ```
 

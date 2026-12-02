@@ -246,12 +246,12 @@ function _e2e_sandbox_wait_gateway() {
 
 function _e2e_sandbox_enable_stripe() {
   _E2E_PROFILE_SET=1
-  _e2e_sandbox_set_profile stripe
-  _e2e_sandbox_wait_gateway stripe
-  _e2e_sandbox_kc -n shopping-cart-apps rollout restart deployment/order-service
-  _e2e_sandbox_kc -n shopping-cart-payment rollout restart deployment/payment-service
-  _e2e_sandbox_kc -n shopping-cart-apps rollout status deployment/order-service --timeout="${E2E_ROLLOUT_TIMEOUT}s"
-  _e2e_sandbox_kc -n shopping-cart-payment rollout status deployment/payment-service --timeout="${E2E_ROLLOUT_TIMEOUT}s"
+  _e2e_sandbox_set_profile stripe || return "$?"
+  _e2e_sandbox_wait_gateway stripe || return "$?"
+  _e2e_sandbox_kc -n shopping-cart-apps rollout restart deployment/order-service || return "$?"
+  _e2e_sandbox_kc -n shopping-cart-payment rollout restart deployment/payment-service || return "$?"
+  _e2e_sandbox_kc -n shopping-cart-apps rollout status deployment/order-service --timeout="${E2E_ROLLOUT_TIMEOUT}s" || return "$?"
+  _e2e_sandbox_kc -n shopping-cart-payment rollout status deployment/payment-service --timeout="${E2E_ROLLOUT_TIMEOUT}s" || return "$?"
 }
 
 function _e2e_sandbox_clear_profile() {
@@ -353,6 +353,8 @@ function _e2e_sandbox_wait_job() {
 
 function _e2e_sandbox_provision_secrets() {
   local _github_user="" _ghcr_pat="" stripe_secret_key=""
+  local restore_xtrace=0
+  case "$-" in *x*) restore_xtrace=1; set +x ;; esac
   shopping_cart_resolve_ghcr_pat
   stripe_secret_key="${E2E_STRIPE_SECRET_KEY:-}"
   if [[ -z "$stripe_secret_key" ]]; then
@@ -360,23 +362,33 @@ function _e2e_sandbox_provision_secrets() {
   fi
   if [[ -z "$stripe_secret_key" ]]; then
     _warn "[e2e] Keychain item k3dm-stripe-sk-test is missing"
+    if (( restore_xtrace )); then set -x; fi
     return 1
   fi
 
   _e2e_sandbox_kc create namespace "$E2E_NAMESPACE" \
     --dry-run=client -o yaml | _e2e_sandbox_kc apply -f -
-  _e2e_sandbox_kc create secret docker-registry ghcr-pull-secret \
-    --docker-server=ghcr.io \
-    --docker-username="${_github_user}" \
-    --docker-password="${_ghcr_pat}" \
-    -n "$E2E_NAMESPACE" \
-    --dry-run=client -o yaml | _e2e_sandbox_kc apply -f -
+  local ghcr_auth ghcr_dockerconfig ghcr_dockerconfig_b64
+  ghcr_auth="$(printf '%s:%s' "$_github_user" "$_ghcr_pat" | base64 | tr -d '\n')"
+  ghcr_dockerconfig="{\"auths\":{\"ghcr.io\":{\"auth\":\"${ghcr_auth}\"}}}"
+  ghcr_dockerconfig_b64="$(printf '%s' "$ghcr_dockerconfig" | base64 | tr -d '\n')"
+  _e2e_sandbox_kc apply -f - <<EOF
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ghcr-pull-secret
+  namespace: ${E2E_NAMESPACE}
+type: kubernetes.io/dockerconfigjson
+data:
+  .dockerconfigjson: ${ghcr_dockerconfig_b64}
+EOF
   _e2e_sandbox_kc -n "$E2E_NAMESPACE" patch serviceaccount default \
     -p '{"imagePullSecrets": [{"name": "ghcr-pull-secret"}]}'
   printf '%s' "$stripe_secret_key" | _e2e_sandbox_kc create secret generic stripe-e2e \
     --from-file=sk_test=/dev/stdin \
     -n "$E2E_NAMESPACE" \
     --dry-run=client -o yaml | _e2e_sandbox_kc apply -f -
+  if (( restore_xtrace )); then set -x; fi
 }
 
 function _e2e_sandbox_provision_keycloak_credentials() {
@@ -487,12 +499,45 @@ function e2e_sandbox_preview() {
 }
 
 function e2e_verify_sandbox() {
-  local run_id candidate_digest="${1:-}" job_name image manifest_file rc=1
+  local run_id candidate_digest="${1:-}" job_name image manifest_file rc=1 phase_rc via token lock_meta lock_owner lock_pid age now lock_state
+  E2E_SANDBOX_LOCK="${E2E_SANDBOX_LOCK:-${E2E_REPORT_DIR}/sandbox.lock}"
+  via="${K3DM_E2E_VIA:-tmux}"
+  case "$via" in slack|bridge|tmux) ;; *) via=tmux ;; esac
+  mkdir -p "$(dirname "$E2E_SANDBOX_LOCK")" || return 1
+  token="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')" || return 1
+  if ! mkdir "$E2E_SANDBOX_LOCK" 2>/dev/null; then
+    lock_meta="${E2E_SANDBOX_LOCK}/meta"
+    lock_owner="" lock_pid="" age="unknown"
+    if [[ -r "$lock_meta" ]] && grep -Eq '^owner=[^[:space:]]+ pid=[0-9]+ ts=[0-9]+ via=[^[:space:]]+ token=[^[:space:]]+$' "$lock_meta"; then
+      lock_owner="$(sed -n 's/.*owner=\([^ ]*\).*/\1/p' "$lock_meta")"
+      lock_pid="$(sed -n 's/.*pid=\([0-9]*\).*/\1/p' "$lock_meta")"
+      now="$(date +%s)"
+      age=$((now - $(sed -n 's/.*ts=\([0-9]*\).*/\1/p' "$lock_meta")))
+      (( age < 0 )) && age=0
+      if [[ "$lock_owner" == "$(hostname -s)" ]]; then
+        if kill -0 "$lock_pid" 2>/dev/null; then lock_state=alive; else lock_state='stale: pid not running'; fi
+      else lock_state='holder unknown'; fi
+      via="$(sed -n 's/.*via=\([^ ]*\).*/\1/p' "$lock_meta")"
+    else
+      lock_state='holder unknown'
+    fi
+    _err "[e2e] sandbox busy (lock: ${E2E_SANDBOX_LOCK}; via=${via} age=${age}s; ${lock_state}); not running"
+    _err "[e2e] to clear a stale lock: rm -rf '${E2E_SANDBOX_LOCK}' (remote: docs/howto/tailscale-break-glass.md)"
+    return 1
+  fi
+  printf 'owner=%s pid=%s ts=%s via=%s token=%s\n' "$(hostname -s)" "$$" "$(date +%s)" "$via" "$token" > "${E2E_SANDBOX_LOCK}/meta" || { rmdir "$E2E_SANDBOX_LOCK"; return 1; }
+  _E2E_SANDBOX_LOCK_TOKEN="$token"
+  trap '_e2e_sandbox_exit_trap' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  trap 'exit 129' HUP
   local old_tier="${E2E_TIER}" old_project="${E2E_PROJECT}"
   _e2e_load_deps
+  phase_rc=$?; [[ "$phase_rc" -eq 0 ]] || exit "$phase_rc"
   if ! declare -f acg_extend_playwright >/dev/null 2>&1 && [[ -r "${PLUGINS_DIR}/acg.sh" ]]; then
     # shellcheck source=/dev/null
     source "${PLUGINS_DIR}/acg.sh"
+    phase_rc=$?; [[ "$phase_rc" -eq 0 ]] || exit "$phase_rc"
   fi
   export E2E_TIER=sandbox E2E_PROJECT=stripe
   run_id="$(date +%s)-${RANDOM}"
@@ -505,38 +550,57 @@ function e2e_verify_sandbox() {
   _E2E_SUMMARY_WRITTEN=0
   _E2E_PROFILE_SET=0
   mkdir -p "$E2E_REPORT_DIR"
-  trap '_e2e_sandbox_exit_trap' EXIT
-
+  phase_rc=$?; [[ "$phase_rc" -eq 0 ]] || exit "$phase_rc"
   _e2e_sandbox_preflight_auth
+  phase_rc=$?; [[ "$phase_rc" -eq 0 ]] || exit "$phase_rc"
   if [[ "${E2E_SANDBOX_PROVISION:-0}" == "1" ]] && ! _e2e_sandbox_cluster_ready; then
     _E2E_ACTIVE_PHASE="preflight-hub"
     _e2e_sandbox_preflight_hub
+    phase_rc=$?; [[ "$phase_rc" -eq 0 ]] || exit "$phase_rc"
     _E2E_ACTIVE_PHASE="provisioning-sandbox"
     _e2e_sandbox_provision_cluster
+    phase_rc=$?; [[ "$phase_rc" -eq 0 ]] || exit "$phase_rc"
   fi
   _E2E_ACTIVE_PHASE="preflight-cluster"
   _e2e_sandbox_preflight_cluster
+  phase_rc=$?; [[ "$phase_rc" -eq 0 ]] || exit "$phase_rc"
   _E2E_ACTIVE_PHASE="preflight-hub"
   _e2e_sandbox_preflight_hub
+  phase_rc=$?; [[ "$phase_rc" -eq 0 ]] || exit "$phase_rc"
+  _E2E_ACTIVE_PHASE="extending-sandbox"
+  if [[ "$via" == slack || "$via" == bridge ]]; then
+    export K3DM_NONINTERACTIVE=1 K3DM_ACG_NO_GHOST_RECOVERY=1
+    _E2E_ACTIVE_PHASE="acg-session"
+    _cdp_ensure_acg_session || exit "$?"
+  fi
   _E2E_ACTIVE_PHASE="extending-sandbox"
   acg_extend_playwright "${_ACG_SANDBOX_URL:-}"
+  phase_rc=$?; [[ "$phase_rc" -eq 0 ]] || exit "$phase_rc"
   _E2E_ACTIVE_PHASE="checking-nodes"
   _e2e_sandbox_kc get nodes -o wide
+  phase_rc=$?; [[ "$phase_rc" -eq 0 ]] || exit "$phase_rc"
   _E2E_ACTIVE_PHASE="checking-hub-apps"
   _e2e_sandbox_hub_apps_ready
+  phase_rc=$?; [[ "$phase_rc" -eq 0 ]] || exit "$phase_rc"
 
   _E2E_ACTIVE_PHASE="provisioning-secrets"
   _e2e_sandbox_provision_secrets
+  phase_rc=$?; [[ "$phase_rc" -eq 0 ]] || exit "$phase_rc"
   _E2E_ACTIVE_PHASE="provisioning-keycloak-credentials"
   _e2e_sandbox_provision_keycloak_credentials
+  phase_rc=$?; [[ "$phase_rc" -eq 0 ]] || exit "$phase_rc"
 
   _E2E_ACTIVE_PHASE="enabling-stripe"
   _e2e_sandbox_enable_stripe
+  phase_rc=$?; [[ "$phase_rc" -eq 0 ]] || exit "$phase_rc"
 
   _E2E_ACTIVE_PHASE="running-playwright"
   manifest_file="$(mktemp -t e2e-sandbox-job.XXXXXX)"
+  phase_rc=$?; [[ "$phase_rc" -eq 0 ]] || exit "$phase_rc"
   _e2e_sandbox_job_manifest "$job_name" "$image" > "$manifest_file"
+  phase_rc=$?; [[ "$phase_rc" -eq 0 ]] || exit "$phase_rc"
   _e2e_sandbox_kc apply -f "$manifest_file"
+  phase_rc=$?; [[ "$phase_rc" -eq 0 ]] || exit "$phase_rc"
   _run_command -- rm -f "$manifest_file"
   rc=0
   _e2e_sandbox_wait_job "$job_name" || rc=$?
@@ -548,8 +612,18 @@ function e2e_verify_sandbox() {
   _e2e_write_result_event "$run_id"
   _e2e_sandbox_cleanup
   E2E_TIER="$old_tier" E2E_PROJECT="$old_project" export E2E_TIER E2E_PROJECT
-  trap - EXIT
+  trap - EXIT INT TERM HUP
+  _e2e_sandbox_lock_release
   return "$rc"
+}
+
+function _e2e_sandbox_lock_release() {
+  local lock_meta="${E2E_SANDBOX_LOCK:-${E2E_REPORT_DIR}/sandbox.lock}"
+  [[ -n "${_E2E_SANDBOX_LOCK_TOKEN:-}" && -r "${lock_meta}/meta" ]] || return 0
+  if grep -Eq "(^|[[:space:]])token=${_E2E_SANDBOX_LOCK_TOKEN}([[:space:]]|$)" "${lock_meta}/meta"; then
+    rm -f "${lock_meta}/meta" && rmdir "$lock_meta" 2>/dev/null || true
+  fi
+  _E2E_SANDBOX_LOCK_TOKEN=""
 }
 
 function _e2e_sandbox_cleanup() {
@@ -560,12 +634,15 @@ function _e2e_sandbox_cleanup() {
 function _e2e_sandbox_exit_trap() {
   local rc=$?
   set +e
-  _e2e_sandbox_cleanup
-  if [[ -n "${_E2E_RUN_ID:-}" ]] && [[ "${_E2E_SUMMARY_WRITTEN:-0}" -eq 0 ]]; then
-    _e2e_write_summary "${_E2E_RUN_ID}" "${_E2E_CANDIDATE_DIGEST:-}" "$rc" "${_E2E_ACTIVE_PHASE:-unknown}" || true
-    _e2e_write_result_event "${_E2E_RUN_ID}" || true
+  if [[ -n "${_E2E_RUN_ID:-}" ]]; then
+    _e2e_sandbox_cleanup
+    if [[ "${_E2E_SUMMARY_WRITTEN:-0}" -eq 0 ]]; then
+      _e2e_write_summary "${_E2E_RUN_ID}" "${_E2E_CANDIDATE_DIGEST:-}" "$rc" "${_E2E_ACTIVE_PHASE:-unknown}" || true
+      _e2e_write_result_event "${_E2E_RUN_ID}" || true
+    fi
   fi
   trap - EXIT
+  _e2e_sandbox_lock_release
   exit "$rc"
 }
 
@@ -717,6 +794,8 @@ function _e2e_deploy_substrate() {
 function _e2e_provision_pull_secret() {
   local kubeconfig="${1:-}"
   local _github_user="" _ghcr_pat=""
+  local restore_xtrace=0
+  case "$-" in *x*) restore_xtrace=1; set +x ;; esac
   shopping_cart_resolve_ghcr_pat
 
   _e2e_kc "$kubeconfig" create namespace "$E2E_NAMESPACE" \
@@ -724,15 +803,24 @@ function _e2e_provision_pull_secret() {
 
   _e2e_provision_datastore_secret "$kubeconfig"
 
-  _e2e_kc "$kubeconfig" create secret docker-registry ghcr-pull-secret \
-    --docker-server=ghcr.io \
-    --docker-username="${_github_user}" \
-    --docker-password="${_ghcr_pat}" \
-    -n "$E2E_NAMESPACE" \
-    --dry-run=client -o yaml | _e2e_kc "$kubeconfig" apply -f -
+  local ghcr_auth ghcr_dockerconfig ghcr_dockerconfig_b64
+  ghcr_auth="$(printf '%s:%s' "$_github_user" "$_ghcr_pat" | base64 | tr -d '\n')"
+  ghcr_dockerconfig="{\"auths\":{\"ghcr.io\":{\"auth\":\"${ghcr_auth}\"}}}"
+  ghcr_dockerconfig_b64="$(printf '%s' "$ghcr_dockerconfig" | base64 | tr -d '\n')"
+  _e2e_kc "$kubeconfig" apply -f - <<EOF
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ghcr-pull-secret
+  namespace: ${E2E_NAMESPACE}
+type: kubernetes.io/dockerconfigjson
+data:
+  .dockerconfigjson: ${ghcr_dockerconfig_b64}
+EOF
 
   _e2e_kc "$kubeconfig" -n "$E2E_NAMESPACE" patch serviceaccount default \
     -p '{"imagePullSecrets": [{"name": "ghcr-pull-secret"}]}'
+  if (( restore_xtrace )); then set -x; fi
 }
 
 function _e2e_provision_datastore_secret() {

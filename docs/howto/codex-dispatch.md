@@ -4,6 +4,11 @@ For component relationships, trust boundaries, task lifecycle, and Mermaid diagr
 
 `bin/k3dm-codex-dispatch` gives each spec a separate worktree and task branch. Run it from a clean, pushed release branch:
 
+Build starts check declared paths against open build dispatches in the same project or repository pool. A conflict
+refuses the start before creating a branch, worktree, run directory, or ledger row. P0/P1 work can override this with
+`--allow-overlap '<reason>'` (1–200 printable characters); the reason and affected dispatches are recorded in the
+ledger. Review and verify children are exempt.
+
 For a session acting as the primary coordinator, export `K3DM_COORDINATOR=vendor/model` before
 starting or resuming (for example, `openai/gpt-6.1-sol`). An explicit
 `--coordinator VENDOR/MODEL` overrides the environment variable. If neither is set, dispatch continues with an
@@ -274,9 +279,9 @@ code. Binary files count as changed files and contribute no lines. These are sep
 not a combined complexity score. Missing spec sections and failed measurements stay blank. Specs
 landed before this measurement shipped are not backfilled.
 
-## agy (Gemini 4 Argon)
+## agy (Gemini 4 Neon)
 
-Use `make codex-dispatch SPEC=docs/plans/example.md AGENT=agy` to run a spec on agy. The default model is `gemini-4-argon-medium`; pass `MODEL=<id>` to select another model. The dispatcher checks the requested model against `agy models` before creating the task worktree. `AGENT` and `MODEL` are optional; omitting both keeps the existing Codex command.
+Use `make codex-dispatch SPEC=docs/plans/example.md AGENT=agy` to run a spec on agy. The default model is `gemini-4-neon-medium`; pass `MODEL=<id>` to select another model. The dispatcher checks the requested model against `agy models` before creating the task worktree. `AGENT` and `MODEL` are optional; omitting both keeps the existing Codex command.
 
 agy runs inside the task worktree and can write its `.git` directory. The dispatcher compares the task branch with its recorded base when the worker exits. A commit creates a `scope_violation`, which status reports as `VIOLATION: agent committed` and land refuses. Leave changes uncommitted for review and landing.
 

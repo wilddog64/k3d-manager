@@ -70,7 +70,7 @@ is the list the operator reviewed, never a new scan.
 - `PurgeList.Read(path)` reads with `File.ReadAllLines` (`PurgeList.cs:33-37`); v1–v3 accepted; rows carry no "held" field.
 - Projects: `Dirused.Common` net10.0; `Dirused.Cli` net10.0-windows; `tests/Dirused.Tests.Portable` references Common only (ubuntu
   CI job); `tests/Dirused.Tests` is Windows-only.
-- Operator live checks 2026-11-23 on us03p02ffm01: `/fromlist` works; M9b decline path works (M9b spec, "Live check 2026-11-23").
+- Operator live checks 2026-11-23 on fileserver01: `/fromlist` works; M9b decline path works (M9b spec, "Live check 2026-11-23").
 
 ## Trust boundary
 
@@ -92,7 +92,7 @@ unless marked "operator's call".
 |---|---|---|---|---|
 | P1 | A task created by `schtasks /create /xml` from dirused's **production XML** fires in the user's **disconnected** RDP session (one-time trigger with offset `StartBoundary`, `EndBoundary`, `DeleteExpiredTaskAfter P30D`, `AllowStartOnDemand false`, `StartWhenAvailable false`, `IgnoreNew`, `InteractiveToken`, `LeastPrivilege`, `UserId` = SID, folder `\dirused-probe\<SID>\`). Quick pre-probe already given to the operator: `\dirused-probe\t1` with `/it /sc once`, read back with `/query /xml`. | operator, jump box | b3 | Claude supplies the XML file and a `.cmd` that first creates `%LOCALAPPDATA%\dirused-probe\p1-<stamp>\` and a fresh marker path; `schtasks /create /tn ... /xml <file>`; disconnect (do not sign out) for 6 min; reconnect; record the marker, `schtasks /query /tn ... /xml`, `whoami /groups`. Remove the task and folder. |
 | P2 | A missed run (signed out at the trigger, `StartWhenAvailable false`) never runs at the next logon, and a fired control shows the recorder works. | operator, jump box | b2 (`missed` state), b3 | Two probe tasks from the P1 script: one fires while connected (positive control, marker present); one fires while signed out (marker absent after the next logon). Record `schtasks /query /tn ... /xml` and the markers for both (no reliance on scheduler last-result: dirused derives `missed` from its own files). |
-| P3 | Under the disconnected task token, at night after an afternoon disconnect, the run can list `\\us03p02ffm01\d$\Tomcat\Tomcat\logs` and the user's effective rights there include delete. | operator, jump box | b3 | Probe task (P1 settings) triggered ≥ 4 h after disconnecting, action `cmd.exe /c "(dir \\us03p02ffm01\d$\Tomcat\Tomcat\logs & icacls \\us03p02ffm01\d$\Tomcat\Tomcat\logs) > <marker> 2>&1"`. Read-only. A create+delete of a probe file on the server is the operator's call and is not required. |
+| P3 | Under the disconnected task token, at night after an afternoon disconnect, the run can list `\\fileserver01\d$\Tomcat\Tomcat\logs` and the user's effective rights there include delete. | operator, jump box | b3 | Probe task (P1 settings) triggered ≥ 4 h after disconnecting, action `cmd.exe /c "(dir \\fileserver01\d$\Tomcat\Tomcat\logs & icacls \\fileserver01\d$\Tomcat\Tomcat\logs) > <marker> 2>&1"`. Read-only. A create+delete of a probe file on the server is the operator's call and is not required. |
 | P4 | Session survival: disconnected-session and idle limits. | operator, jump box | b2 (O2) | `reg query "HKLM\SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services" /v MaxDisconnectionTime` and `/v MaxIdleTime`; `qwinsta`. |
 | P5 | Night logoffs and reboots: does the jump box reboot or patch at night? | operator, jump box | b3 (interrupted state is real) | `wevtutil qe System /q:"*[System[(EventID=1074 or EventID=6006 or EventID=6008)]]" /c:30 /rd:true /f:text`. Read-only. |
 | P6 | `%LOCALAPPDATA%` is local, and a protected one-ACE DACL with the user as owner holds on a folder the user creates; whether the operator's shell is elevated. | operator, jump box | b3 | `echo %LOCALAPPDATA%`; create `%LOCALAPPDATA%\dirused-probe\p6`; `icacls ... /inheritance:r /grant:r "%USERNAME%":(OI)(CI)F`; `icacls ... /setowner "%USERNAME%"`; read back with `icacls` and PowerShell `(Get-Acl ...).Owner`; `whoami /groups`. Remove it. |
@@ -314,7 +314,7 @@ Usage text (`ShortUsageText` and `UsageText`, every line ≤ 80 columns per `Arg
    Scheduled purge preview (nothing is scheduled yet)
      Run:      Mon 2026-11-23 22:30 PST (06:30 UTC Tue)
      Expires:  Tue 2026-11-24 21:00 PST (05:00 UTC Wed)
-     Host:     us03p02ffm01
+     Host:     fileserver01
      List:     C:\Users\op\m10b.txt
                12 file(s), 176.2G, sha256 3fa9c01b77e2
      Held:     not checked now; files held open at run time are skipped

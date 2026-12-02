@@ -2,8 +2,8 @@
 
 **Status:** OPEN
 **Priority:** P2 (triage 2026-11-25: was P3; Argon P2, Claude agreed)
-**Triage:** patch → v1.46.1 (operator, 2026-11-25: "go with patch release v1.46.1"); Argon blind classification, Claude verified
-**Branch:** `k3d-manager-v1.46.1` (not cut yet)
+**Triage:** patch → v1.47.1 (retargeted from v1.46.1, never cut — operator, grooming 2026-11-29) (operator, 2026-11-25: "go with patch release v1.46.1"); Argon blind classification, Claude verified
+**Branch:** `k3d-manager-v1.47.1`
 **Introduced by:** 6972d10a (multi-project M1: `open --count`)
 **Should have been caught by:** spec
 **Introducing change reviewed:** no

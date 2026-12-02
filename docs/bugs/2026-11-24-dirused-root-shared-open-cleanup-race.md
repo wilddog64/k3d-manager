@@ -2,6 +2,7 @@
 
 **Status:** OPEN
 **Priority:** P3
+**Classified:** P3 by gemini-4-argon-medium, 2026-11-29 — Test-only intermittent Windows cleanup race in test suite teardown (`finally` block); product assertions pass and no production code is affected.
 **Triage:** backlog — pull into a release that already touches `ProgramPurgeTests.cs` (operator, 2026-11-25); Argon blind classification, Claude verified
 **Introduced by:** pre-existing
 **Should have been caught by:** offline test

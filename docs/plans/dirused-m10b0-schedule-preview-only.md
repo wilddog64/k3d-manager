@@ -75,7 +75,7 @@ and must not call `File.*`, `Directory.*`, `Console.*` or any I/O API: the list 
    Scheduled purge preview (nothing is scheduled yet)
      Run:      Mon 2026-11-23 22:30 PST (06:30 UTC Tue), in 1 h 30 min
      Expires:  Tue 2026-11-24 21:00 PST (05:00 UTC Wed)
-     Host:     us03p02ffm01
+     Host:     fileserver01
      List:     C:\Users\op\m10b.txt
                12 file(s), 176.2 GB
      Held:     not checked now; files held open at run time are skipped
@@ -133,7 +133,7 @@ means that compile failure for the new tests, plus behavioural red where stated 
 ```yaml
 must:
   - id: B0-M1
-    text: "Schedule.Run with now = Mon 2026-11-23 21:00:30 -08:00, local = Pacific, options from '/fromlist l.txt /purge /schedule 22:30', a parsed list of 12 rows under \\\\us03p02ffm01 totalling 176.2 GB, listPathAsTyped 'l.txt': stdout is exactly the preview (Run 'Mon 2026-11-23 22:30 PST (06:30 UTC Tue), in 1 h 29 min', Expires 'Tue 2026-11-24 21:00 PST (05:00 UTC Wed)', Host, 'List:     l.txt', '12 file(s), 176.2 GB', Held, logged-on line, 'Preview only. Add /confirm to schedule it.'), stderr empty, every line <= 80 columns, exit 0"
+    text: "Schedule.Run with now = Mon 2026-11-23 21:00:30 -08:00, local = Pacific, options from '/fromlist l.txt /purge /schedule 22:30', a parsed list of 12 rows under \\\\fileserver01 totalling 176.2 GB, listPathAsTyped 'l.txt': stdout is exactly the preview (Run 'Mon 2026-11-23 22:30 PST (06:30 UTC Tue), in 1 h 29 min', Expires 'Tue 2026-11-24 21:00 PST (05:00 UTC Wed)', Host, 'List:     l.txt', '12 file(s), 176.2 GB', Held, logged-on line, 'Preview only. Add /confirm to schedule it.'), stderr empty, every line <= 80 columns, exit 0"
   - id: B0-M2
     text: "time: 20:00 at 21:00 → tomorrow; PT, PST, PDT and UTC instants (printed in Pacific with PST/PDT by date); bare time with local UTC exits 1 with the not-on-Pacific message, with local id America/Los_Angeles is accepted; spring-forward 02:30 PT and fall-back 01:30 PT exit 1 with their messages (date yyyy-MM-dd); 01:30 PDT on fall-back day accepted; exactly 2 min accepted, 1 min 59 s rejected; exactly 23 h 45 min accepted, 23 h 45 min 1 s rejected; 'in 45 min', 'in 2 h 0 min'; each error on stderr, stdout empty"
   - id: B0-M3
@@ -165,7 +165,7 @@ evidence:
   - id: E-B0L
     proves: [B0-M1, B0-M4]
     kind: live
-    command: "operator, jump box, from the PR build: 'schtasks /query /fo list | findstr /i dirused' before; dirused /fromlist <a saved list> /purge /schedule 23:00 shows the preview with Host us03p02ffm01 and tonight's run time; the same with /confirm prints the not-available line; the same schtasks capture after shows no new dirused task"
+    command: "operator, jump box, from the PR build: 'schtasks /query /fo list | findstr /i dirused' before; dirused /fromlist <a saved list> /purge /schedule 23:00 shows the preview with Host fileserver01 and tonight's run time; the same with /confirm prints the not-available line; the same schtasks capture after shows no new dirused task"
     intent: "On the jump box you see the real printout for tonight against the real Tomcat list, and confirm afterwards that no task was created."
 interface:
   - "/schedule <time> [PT|PST|PDT|UTC]"
@@ -215,7 +215,7 @@ Fable (`claude-fable-5-2`): NEEDS REWORK. Argon (`gemini-4-argon-medium`): READY
 - `dirused /update` → `updated dirused 0.0.26 -> 0.0.27`; `/version` → `dirused 0.0.27 (win-x64)`.
 - `schtasks /query /fo list | findstr /i dirused` before: no output.
 - `dirused /fromlist m9a.txt /purge /schedule 00:30` → preview: `Run: Wed 2026-11-25 00:30 PST (08:30 UTC Wed), in 15 h 27 min`,
-  `Expires: Wed 2026-11-25 09:02 PST (17:02 UTC Wed)`, `Host: us03p02ffm01`, `List: m9a.txt`, `3 file(s), 156.1 GB`, the Held line,
+  `Expires: Wed 2026-11-25 09:02 PST (17:02 UTC Wed)`, `Host: fileserver01`, `List: m9a.txt`, `3 file(s), 156.1 GB`, the Held line,
   the logged-on line, `Preview only. Add /confirm to schedule it.` Exact spec text; UTC correct (00:30 PST = 08:30 UTC).
 - Same with `/confirm` → the preview without its last line, then `/schedule /confirm is not available in this version; nothing was
   scheduled`.
