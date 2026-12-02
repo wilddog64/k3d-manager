@@ -69,3 +69,4 @@
 - [ ] v1.47.0 PR #168: CI → Copilot → hub smoke → scope → Argon E2 → operator merge. Operator runs plan 2 probes p1/p2/p4 meanwhile.
 - [x] Argon retirement LIVE-VERIFIED 2026-12-02. [x] PR #168 scope + hub smoke. [ ] PR #168 CI green on final head → operator merge.
 - [ ] Operator: approve + merge PR #168. Then cut v1.48.0 (first commit: releases-table row + held bug doc 6ed4933b + Neon plan 2 review issues doc).
+- [x] v1.47.0 released 2026-12-02. [ ] v1.48.0: hub-deploy for tw-stock-demo v0.0.8 pin; V8-E2; v0.0.9 dispatch; plan 2 Neon findings verify → child specs.
