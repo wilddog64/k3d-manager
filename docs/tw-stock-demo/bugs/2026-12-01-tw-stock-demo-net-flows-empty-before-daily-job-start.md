@@ -27,3 +27,13 @@ hub shows `COPY 0` for the flows and valuation tables (2026-12-01 ~23:20Z).
   pacing; TWSE rate limits and the 0.0.5c single-attempt rule apply; OTC 6488 has no T86, FinMind has an equivalent).
 - Or limit the panel's query/time range to the dates flows exist and say so in the panel description.
 - Or document the gap only.
+
+## Observation 2026-12-02 (after v0.0.8 hub-deploy)
+
+Hub, 2026-12-02 ~14:30Z, read-only psql in `stock-demo-pg-0`, after the v0.0.8 promote (`deploy/hub` 015413c7, app on
+tw-stock-demo `c3c07968`): `SELECT code, count(*), min(trade_date), max(trade_date) FROM inst_flow GROUP BY 1` returns
+one row each for 0050, 2317, 2330, 2454, all `2026-11-30`; none for the six other v0.0.8 default codes. Two daily runs
+completed before the promote (12-01 and 12-02 07:30Z, pods `stock-demo-daily-29935170`, `-29936610`, both Completed),
+yet only one trade date is present. Not diagnosed: either a daily run's flows insert is skipped or replaced, or the
+backfill hook's table recreate drops daily rows. Operator screenshot the same day shows the panel as flat step lines
+from about 10/01. Check after the 12-03 07:30Z daily run (first v0.0.8 daily) whether a second date appears.
