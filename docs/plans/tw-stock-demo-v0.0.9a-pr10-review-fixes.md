@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.9a — PR #10 review fixes: keep index and stock data apart in the trend table, close three test gaps
 
-**Status:** READY rev 1 — intent E1 approved by the operator 2026-12-02; dispatch waits on the Neon blind spec review
+**Status:** READY rev 2 — intent E1 approved by the operator 2026-12-02; Neon blind spec review APPROVE WITH NITS (applied)
 **Intent approved:** operator, 2026-12-02
 **Intent approval words:** "Approved" (E1 as shown, before the Neon review; re-asked if the review changes it)
 **Parent:** [`tw-stock-demo-v0.0.9-ma20-trend.md`](tw-stock-demo-v0.0.9-ma20-trend.md) (landed `fe7eadc`) and [`tw-stock-demo-v0.0.9-taiex-parser-bad-row.md`](tw-stock-demo-v0.0.9-taiex-parser-bad-row.md) (landed `6195957`). Everything you need is in this file.
@@ -41,11 +41,12 @@ JSON file).
 1. **Lag case.** Add to `trend_cases` (line 287):
    `"LAG5": [100, 100, 100, 100, 200] + [100] * 24 + [102]` (30 closes). MA20 at the last bar is 100.10; five bars
    earlier it is 100.00 (rising); six bars earlier it is 105.00. With the 5-bar rule the signal is `偏多`; a 6-bar lag
-   would give `整理`. Assert `trend_by_code["LAG5"][3:] == ["100.10", "均線上", "往上", "偏多"]`, and add `"LAG5":"偏多"` to
-   the tile loop at line 327.
-2. **Names.** Just before `trend_rows = query_rows(sql_queries["trend"])` (line 311), insert a ticker row
-   `('UP', '上漲測試', 'tse')`. Assert `trend_by_code["UP"][0] == "UP 上漲測試"` and `trend_by_code["DN1"][0] == "DN1"`
-   (no ticker row, bare code).
+   would give `整理`. Assert `trend_by_code["LAG5"][3:] == ["100.10", "均線上", "往上", "偏多"]`, add `"LAG5":"偏多"` to
+   `expected_signals` (line 314, so its latest date is checked too) and to the tile loop at line 327.
+2. **Names.** Just before `trend_rows = query_rows(sql_queries["trend"])` (line 311), insert ticker rows
+   `('UP', '上漲測試', 'tse')` and `('FLAT', 'FLAT', 'tse')`. Assert `trend_by_code["UP"][0] == "UP 上漲測試"`,
+   `trend_by_code["DN1"][0] == "DN1"` (no ticker row, bare code) and `trend_by_code["FLAT"][0] == "FLAT"` (name equal to
+   the code, as after a backfill, shown once).
 3. **Order.** Assert the stock rows after TAIEX are in code order:
    `codes = [r[0].split()[0] for r in trend_rows[1:]]` and `codes == sorted(codes)`.
 4. **Index and stocks kept apart.** Also just before the trend query, insert one stray row into each table, dated after
@@ -58,10 +59,12 @@ JSON file).
 ## Change 3 — TAIEX error log (`tests/test_export.py`)
 
 Add `test_daily_taiex_unreadable_month_is_logged` beside `test_daily_taiex_month_merge_and_failure` (line 88), using
-that test's setup (fixtures, fake `get_json` by URL, the same `daily` call and month) and `capsys`:
+that test's setup (fixtures, fake `get_json` by URL, the same `daily` call and month) and `capsys`. Build each
+modified payload with `dict(hist, data=...)` / `dict(fmt, data=...)` so fixtures are not mutated across sub-cases; call
+`capsys.readouterr()` after each `daily` call and assert `daily(...) == 0` in all three:
 
 1. `MI_5MINS_HIST` returns the fixture with one extra unreadable row appended (`["合計"] + data[0][1:]`), `FMTQIK` the
-   clean fixture: `index.csv` has the same rows as with the clean fixtures.
+   clean fixture: `index.csv` has the same rows as with the clean fixtures, and stderr is empty.
 2. `MI_5MINS_HIST` returns the fixture with `data` replaced by `[["合計"] + data[0][1:], None]`: `daily` returns the same
    value as when `MI_5MINS_HIST` raises (`0`), `index.csv` is header-only, and stderr contains
    `TAIEX: all 2 rows unreadable` on a line starting `TAIEX 2026-11:`.
@@ -125,7 +128,7 @@ must_not:
     red_on_prefix: "mutant replacing the name CASE with s.code on cb0e274: current tests green (Claude, 2026-12-02); the new name assertion red"
   - id: N3
     text: "the secondary ORDER BY s.code is dropped and the tests pass"
-    red_on_prefix: "mutant on cb0e274: current tests green (Claude, 2026-12-02); the new order assertion red (insert the stray rows and LAG5 so that more than two stock codes exist, as today)"
+    red_on_prefix: "mutant on cb0e274: current tests green (Claude, 2026-12-02); the new order assertion red "
   - id: N4
     text: "index rows mix into a stock's trend, or stock rows into TAIEX's"
     red_on_prefix: "cb0e274 panel 10 has no filters: with the stray rows inserted, TAIEX's and UP's latest date become 2027-01-15, the line 317 and 325 assertions fail"
@@ -152,3 +155,15 @@ interface:
 - Changes 1-3 only, in the four files listed; `make lint` and `make test` green (and `make test-sql` if docker is
   available).
 - Last message: the diff summary, the exact test commands and their pass/fail counts, and anything you could not run.
+
+## Review dispositions (rev 1 → rev 2, 2026-12-02)
+
+Neon (blind, `gemini-4-neon-medium` via `--role review`): APPROVE WITH NITS. Its LAG5 arithmetic matches Claude's
+(100.10 / 100.00 / 105.00); it confirms N1-N5 red on `cb0e274` and the order assertion collation-safe.
+
+| Finding | Disposition |
+|---|---|
+| 1: LAG5 not in `expected_signals` | **Applied** (Change 2.1) |
+| 2: name equal to code not covered | **Applied**: `('FLAT','FLAT','tse')` → `FLAT` (Change 2.2) |
+| 3: export sub-cases leak stderr and fixtures; return value unchecked | **Applied** (Change 3 preamble, sub-case 1) |
+| 4: N3 parenthetical imprecise; lag-4 coverage in the tile | **Applied** (N3 wording); lag 4 left to the existing MIX case in panel 10 — intent E1 unchanged |
