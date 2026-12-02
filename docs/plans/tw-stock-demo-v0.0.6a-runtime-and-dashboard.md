@@ -1,7 +1,6 @@
 # tw-stock-demo v0.0.6 A — daily Job makes one attempt; Valuation shows names and plain dates; prices in NT$
 
-**Status:** LANDED — tw-stock-demo@bc2ba712 (land 2026-12-01; offline verified by Claude: red on de51e5c, 17/17 mutants killed, make test/lint/test-sql green; ladder mark offline_tested); live check V6A-E4 after the v0.0.6 PR merge and promote
-**Waiting on:** live check
+**Status:** LIVE-VERIFIED — tw-stock-demo v0.0.6 merge 1e06eaa8 (landed bc2ba712), hub promote hub-promote/20261202T005013Z; V6A-E4 all items pass (CronJob backoffLimit 0, Valuation SQL 3 named rows with plain dates, NT$ units, flows description; operator screenshots); ladder mark live_verified (Claude, 2026-12-01)
 **Fixes:** P3 [`docs/tw-stock-demo/bugs/2026-12-01-tw-stock-demo-daily-cronjob-default-retries.md`](../tw-stock-demo/bugs/2026-12-01-tw-stock-demo-daily-cronjob-default-retries.md),
 P3 [`docs/tw-stock-demo/bugs/2026-11-30-tw-stock-demo-unpruned-old-dashboard-blocks-sidecar-provider.md`](../tw-stock-demo/bugs/2026-11-30-tw-stock-demo-unpruned-old-dashboard-blocks-sidecar-provider.md),
 P3 [`docs/tw-stock-demo/bugs/2026-12-01-tw-stock-demo-net-flows-empty-before-daily-job-start.md`](../tw-stock-demo/bugs/2026-12-01-tw-stock-demo-net-flows-empty-before-daily-job-start.md)

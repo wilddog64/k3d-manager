@@ -1,11 +1,10 @@
 # tw-stock-demo daily CronJob uses the Kubernetes default of 6 retries, so a failing day re-runs the fetch up to 7 times
 
-**Status:** OPEN — triaged 2026-12-01
+**Status:** LIVE-VERIFIED — tw-stock-demo v0.0.6 (merge 1e06eaa8, landed bc2ba712), hub promote hub-promote/20261202T005013Z: CronJob backoffLimit 0 on the hub (Claude, read-only, 2026-12-01)
 **Priority:** P3 (proposed; Argon classifies)
 **Introduced by:** pre-existing
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-12-01
 **Triage:** patch → tw-stock-demo v0.0.6, dispatch A (deploy/jobs.yaml) — operator, 2026-12-01 ("As proposed")
 **Branch:** tw-stock-demo `v0.0.6`
 **Prior art:** docs/tw-stock-demo/bugs/2026-12-01-tw-stock-demo-backfill-retries-amplify-upstream-requests.md (exact-dir scan; find-similar-docs returned nothing) — read, same mechanism on a different Job; captured separately per operator decision (0.0.5c open question 3, 2026-12-01 "Go with your recommendations")

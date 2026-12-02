@@ -1,6 +1,6 @@
 # tw-stock-demo: Institutional net flows panel is empty for most of the default 6-month range
 
-**Status:** OPEN — triaged 2026-12-01
+**Status:** OPEN — the v0.0.6 panel note is live (flows panel description, hub 2026-12-01); the real fix (T86 backfill) is carried to tw-stock-demo v0.1.0
 **Priority:** P3 (proposed; Argon classifies)
 **Introduced by:** tw-stock-demo v0.0.1 (`backfill()` writes an empty flows.csv by design); made visible by v0.0.5b (`1b0082b`, 11-month bar backfill fills the other panels across the range)
 **Should have been caught by:** spec
