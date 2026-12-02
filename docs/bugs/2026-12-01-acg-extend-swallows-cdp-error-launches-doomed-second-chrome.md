@@ -38,3 +38,13 @@ INFO: [acg] acg_extend failed: ERROR: browserType.launchPersistentContext: Openi
 1. Log the CDP error (`ACG_EXTEND_CDP_CONNECT_FAILED: <message>`) and retry the connect once or twice before falling back.
 2. Do not fall back to `launchPersistentContext` while 9222 answers `/json/version` (the profile is certainly locked); fail with the CDP error instead.
 3. Separately: find what leaves pages open in the CDP Chrome (extend, session check, credential extraction) and close them.
+
+## Follow-up run — 2026-12-01 19:58 PST
+
+The operator killed the 102-tab CDP Chrome and reran `make e2e-sandbox-provision` (run `1796183884-21471`, log
+`make-e2e-sandbox-provision-20261202T035804Z.log`). With no Chrome on 9222 the extend fell back to its own
+`launchPersistentContext` browser, which opened the sandbox page onto a "Checking your browser before accessing the
+application … Please allow up to 5 seconds…" interstitial (screenshot
+`~/.local/share/k3d-manager/acg-extend-failure-1796183918473-missing_extend_button.png`); the extend reloaded and gave up:
+`Visible buttons at failure: []`, `ERROR: Extend button not found or not visible after multiple attempts (including recovery)`.
+So the fallback browser is not a working path even when the profile is free: it does not wait out the bot check.

@@ -37,3 +37,11 @@ Select hub series only: `min(node_memory_MemAvailable_bytes{job="node-exporter",
 `cluster="ubuntu-k3s"` series below: no alert; and a positive control with the hub series below. Audit other hub-scoped
 rules in the same file for the same gap. Separately: ACG node `10.0.1.205` had 0.62 of 3.75 GiB available overnight;
 whether the sandbox needs its own memory alert is a question for the ACG alert rules, not this one.
+
+## Recurrence — 2026-12-01 ~20:00 PST
+
+Operator email "1 alert for alertname=HubVmMemoryLow cluster=hub" (firing). Claude read-only on m5, hub Prometheus: the
+four hub nodes (`192.168.97.2-5`) had 11.28-11.37 GiB available of 23.5 GiB; the three ACG sandbox nodes (`10.0.1.31`,
+`10.0.1.63`, `10.0.1.171`, 3.75 GiB total each) had 1.79, 0.73 and 2.39 GiB. `min(node_memory_MemAvailable_bytes{job="node-exporter"})`
+picks a sandbox node, so the alert fires whenever a sandbox is up. Not related to the 102-tab Chrome (that runs on the
+macOS host, outside the VM).
