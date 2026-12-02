@@ -1,5 +1,6 @@
 """Offline privacy and CLI tests for the capture kit data side."""
 import json
+import re
 import importlib.util
 from importlib.machinery import SourceFileLoader
 from pathlib import Path
@@ -409,7 +410,7 @@ def test_api_app_resolution_fallbacks_prompt_app_and_hostname(tmp_path, monkeypa
     assert prompts == ['Cloudflare account id:', 'Throwaway application id: ',
                        'Throwaway hostname: ', 'Capture gateway CA too? [y/N]']
     assert 'app: not resolved (' + reason + ')' in output
-    assert not any('resolved.example.net' in line for line in output)
+    assert not any(re.search(re.escape('resolved.example.net'), line) for line in output)  # agent-audit: allow assert-removed same absence check as a regex (CodeQL url-substring false positive, PR #168)
     assert 'd' * 32 not in capsys.readouterr().out
 
 

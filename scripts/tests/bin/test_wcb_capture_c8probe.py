@@ -1,5 +1,6 @@
 """Offline tests for the C8 no-login probe."""
 import base64
+import re
 import ssl
 import sys
 from pathlib import Path
@@ -154,7 +155,8 @@ def test_flow_uses_token_positive_control_for_h2_and_reports_b2(tmp_path, monkey
                                                         'eyJheader.eyJpayload.signature',
                                                         'team-name.cloudflareaccess.com'))
     assert not any('eyJheader.eyJpayload.signature' in arg or 'audTag' in arg or
-                   'team-name.cloudflareaccess.com' in arg for argv in flow.calls for arg in argv)
+                   re.search(re.escape('team-name.cloudflareaccess.com'), arg)
+                   for argv in flow.calls for arg in argv)
     assert not any(secret in '\n'.join(flow.output) for secret in (
         'h1.example.com', 'h2.example.com', 'h3.example.com', 'AUD_VALUE',
         'eyJheader.eyJpayload.signature', 'team-name.cloudflareaccess.com'))
