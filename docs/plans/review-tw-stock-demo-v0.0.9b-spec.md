@@ -2,6 +2,8 @@
 
 **Status:** review brief, 2026-12-02
 **Repo / branch:** `tw-stock-demo`, `v0.0.9` (`3c564ef`), read only
+**Intent approved:** operator, 2026-12-02
+**Intent approval words:** "Approved"
 **Reviewer role:** blind, read-only; do not read other reviewers' output; change no files
 
 ## What to review

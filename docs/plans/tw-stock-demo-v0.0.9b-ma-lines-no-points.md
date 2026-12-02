@@ -1,6 +1,8 @@
 # tw-stock-demo v0.0.9b — K-line moving averages drawn as lines, without a dot on every day
 
-**Status:** DRAFT rev 1 — awaiting operator intent approval and Neon blind review; not dispatched
+**Status:** READY rev 1 — intent approved by the operator 2026-12-02; dispatch waits on the Neon blind spec review
+**Intent approved:** operator, 2026-12-02
+**Intent approval words:** "Approved" (intent lines 1-3, E1, E2 and fill-ins as shown)
 **Approval:** operator, 2026-12-02 — "Go for 0.0.10", then "Can we do this at 0.0.9?" (moved from the v0.0.10 stub; ships with the v0.0.9 promote)
 **Bug:** [`2026-12-02-tw-stock-demo-taiex-ma-lines-drawn-as-dots.md`](../tw-stock-demo/bugs/2026-12-02-tw-stock-demo-taiex-ma-lines-drawn-as-dots.md) (cause confirmed by the reporter's screenshot)
 **Repo / branch:** `wilddog64/tw-stock-demo`, task branch from `v0.0.9` (`3c564ef`, already merged to main as `2a50ef5`); then PR `v0.0.9` → `main`
@@ -8,7 +10,7 @@
 **Implementer:** Luna (codex, `gpt-6-luna`). **Verifier:** Claude, from `## Acceptance` only.
 **Filed:** 2026-12-02
 
-## Intent lines (Claude's draft — operator: correct or approve)
+## Intent lines (approved by the operator 2026-12-02)
 
 1. **For:** the people with a hub Grafana login who read the K-line charts (the reporter first).
 2. **Must never:** change any price, average or candle; it only changes how the four average lines are drawn.
