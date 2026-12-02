@@ -1,13 +1,13 @@
 # tw-stock-demo: TAIEX K-line moving averages look dotted; 0050's do not
 
-**Status:** OPEN — triaged into tw-stock-demo v0.0.10
+**Status:** OPEN — triaged into tw-stock-demo v0.0.9b
 **Priority:** P3 (proposed; cosmetic, data is correct)
 **Introduced by:** tw-stock-demo v0.0.8 (`c3c07968`, TAIEX K-line panel 8)
 **Should have been caught by:** unknown
 **Introducing change reviewed:** unknown
 **Waiting on:** dispatch — since 2026-12-02 (cause confirmed; v0.0.10)
-**Triage:** v0.0.10 → `docs/plans/tw-stock-demo-v0.0.10-ma-lines-no-points.md` (operator, 2026-12-02: "Go for 0.0.10")
-**Branch:** v0.0.10 (not yet cut)
+**Triage:** v0.0.9b → `docs/plans/tw-stock-demo-v0.0.9b-ma-lines-no-points.md` (operator, 2026-12-02: "Go for 0.0.10", then "Can we do this at 0.0.9?")
+**Branch:** v0.0.9 (follow-up PR to main before the v0.0.9 promote)
 **Prior art:** docs/tw-stock-demo/bugs/2026-12-01-tw-stock-demo-kline-weekend-gaps.md (not scored) — read, different root cause
 
 ## What happened
