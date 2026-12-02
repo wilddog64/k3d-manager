@@ -41,7 +41,7 @@ function _gemini_models() {
 
   while IFS= read -r model; do
     case "$model" in
-      gemini-4-argon-medium|gemini-4-argon-low)
+      gemini-4-neon-medium|gemini-4-neon-low|gemini-4-hydrogen-medium)
         available_models+=("$model")
         ;;
       gemini-[0-9]*-flash-medium)
@@ -52,14 +52,13 @@ function _gemini_models() {
     esac
   done < <(printf '%s\n' "$model_output" | awk -F '\t' 'index($0, "\t") { print $1 }')
 
-  local argon_medium=0 argon_low=0
-  for model in "${available_models[@]}"; do
-    [[ "$model" == "gemini-4-argon-medium" ]] && argon_medium=1
-    [[ "$model" == "gemini-4-argon-low" ]] && argon_low=1
-  done
   _GEMINI_MODELS=()
-  [[ $argon_medium -eq 1 ]] && _GEMINI_MODELS+=("gemini-4-argon-medium")
-  [[ $argon_low -eq 1 ]] && _GEMINI_MODELS+=("gemini-4-argon-low")
+  local preferred_model
+  for preferred_model in gemini-4-neon-medium gemini-4-neon-low gemini-4-hydrogen-medium; do
+    for model in "${available_models[@]}"; do
+      [[ "$model" == "$preferred_model" ]] && _GEMINI_MODELS+=("$preferred_model")
+    done
+  done
 
   if [[ ${#flash_models[@]} -gt 0 ]]; then
     local sorted_flash

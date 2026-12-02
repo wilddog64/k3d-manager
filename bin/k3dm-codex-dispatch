@@ -1031,7 +1031,7 @@ _dispatch_start() {
   [[ "$agent" == codex || "$agent" == agy ]] || _dispatch_error "unknown agent: $agent"
   if [[ "$agent" == agy ]]; then
     (( network == 0 )) || _dispatch_error "--network is not supported with --agent agy"
-    [[ -n "$model" ]] || { model=gemini-4-argon-medium; model_source=default; }
+    [[ -n "$model" ]] || { model=gemini-4-neon-medium; model_source=default; }
     available_models="$("${K3DM_AGY_BIN:-agy}" models 2>&1)" || _dispatch_error "agy models failed: $available_models"
     if ! awk -F '\t' -v wanted="$model" 'NF && $1 == wanted {found=1} END {exit !found}' <<<"$available_models"; then
       echo "[codex-dispatch] ERROR: unknown agy model: $model" >&2

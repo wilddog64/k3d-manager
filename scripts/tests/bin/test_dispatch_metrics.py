@@ -3094,6 +3094,24 @@ def test_model_identity_names_astra_62_and_sol_62():
         assert f'model="{model}"' in worker[0]
 
 
+def test_model_identity_keeps_neon_carbon_and_historical_controls():
+    models = (
+        "gemini-4-neon-low", "gemini-4-neon-medium", "gemini-4-neon-high", "gemini-4-neon-xhigh",
+        "gemini-4-carbon-low", "gemini-4-carbon-medium", "gemini-4-carbon-high",
+        "gemini-4-argon-medium", "gemini-3.8-flash-medium",
+    )
+    for index, model in enumerate(models):
+        output = dispatch_metrics.render([
+            event(1, "start", f"model-{index}", agent="agy", model=model,
+                  worker_identity={"vendor": "google", "model": model, "source": "explicit", "status": "selected"}),
+            event(2, "agent_exit", f"model-{index}", usage={"total_tokens": 10}),
+            event(3, "land", f"model-{index}"),
+        ], 0, 100)
+        worker = _identity_lines(output, "worker")
+        assert len(worker) == 1
+        assert f'model="{model}"' in worker[0]
+
+
 def test_model_identity_still_other_for_unlisted_gpt_model():
     model = "gpt-6.9-nonexistent"
     output = dispatch_metrics.render([

@@ -9,7 +9,7 @@ setup() {
   source "scripts/plugins/gemini.sh"
   export AGY_RECORD="${BATS_TEST_TMPDIR}/agy-record"
   : > "$AGY_RECORD"
-  export AGY_FIXTURE="$PWD/scripts/tests/fixtures/agy-models-1.5.20.txt"
+  export AGY_FIXTURE="$PWD/scripts/tests/fixtures/agy-models-1.5.21.txt"
   agy() { if [[ "$1" == models ]]; then echo models >> "$AGY_RECORD"; cat "$AGY_FIXTURE"; else echo "model $2" >> "$AGY_RECORD"; return 0; fi; }
   export -f agy
   [ "$(type -t agy)" = function ]
@@ -38,17 +38,17 @@ setup() {
 
 @test "_agy_prompt: succeeds on first fixture model" {
   _info() { :; }
-  agy() { if [[ "$1" == models ]]; then echo models >> "$AGY_RECORD"; cat "$AGY_FIXTURE"; else echo "model $2" >> "$AGY_RECORD"; [[ "$2" == gemini-4-argon-medium ]] && echo ok && return 0; return 1; fi; }
+  agy() { if [[ "$1" == models ]]; then echo models >> "$AGY_RECORD"; cat "$AGY_FIXTURE"; else echo "model $2" >> "$AGY_RECORD"; [[ "$2" == gemini-4-neon-medium ]] && echo ok && return 0; return 1; fi; }
   export -f _info agy
   [ "$(type -t agy)" = function ]
   run _agy_prompt "test prompt"
   [ "$(type -t agy)" = function ]; [ "$status" -eq 0 ]; [[ "$output" == *ok* ]]
-  grep -q 'model gemini-4-argon-medium' "$AGY_RECORD"
+  grep -q 'model gemini-4-neon-medium' "$AGY_RECORD"
 }
 
 @test "_agy_prompt: falls back to next fixture model on 429" {
   _info() { :; }
-  agy() { if [[ "$1" == models ]]; then echo models >> "$AGY_RECORD"; cat "$AGY_FIXTURE"; else echo "model $2" >> "$AGY_RECORD"; [[ "$2" == gemini-4-argon-medium ]] && { echo '429 RESOURCE_EXHAUSTED rateLimitExceeded'; return 1; }; [[ "$2" == gemini-4-argon-low ]] && echo ok && return 0; return 1; fi; }
+  agy() { if [[ "$1" == models ]]; then echo models >> "$AGY_RECORD"; cat "$AGY_FIXTURE"; else echo "model $2" >> "$AGY_RECORD"; [[ "$2" == gemini-4-neon-medium ]] && { echo '429 RESOURCE_EXHAUSTED rateLimitExceeded'; return 1; }; [[ "$2" == gemini-4-neon-low ]] && echo ok && return 0; return 1; fi; }
   export -f _info agy
   [ "$(type -t agy)" = function ]
   run _agy_prompt "test prompt"
@@ -89,8 +89,28 @@ setup() {
   [ "$(type -t agy)" = function ]
   run _agy_prompt x
   [ "$(type -t agy)" = function ]; [ "$status" -ne 0 ]; [[ "$output" == *'All agy models exhausted'* ]]
-  [ "$(awk '/^model / {print $2}' "$AGY_RECORD" | tr '\n' ' ' | sed 's/ $//')" = "gemini-4-argon-medium gemini-4-argon-low gemini-3.8-flash-medium" ]
-  run ! grep -E '^model (gemini-4-neon-high|gemini-4-argon-high|claude-)' "$AGY_RECORD"
+  [ "$(awk '/^model / {print $2}' "$AGY_RECORD" | tr '\n' ' ' | sed 's/ $//')" = "gemini-4-neon-medium gemini-4-neon-low gemini-4-hydrogen-medium" ]
+  run ! grep -E '^model (gemini-4-neon-high|gemini-4-neon-xhigh|gemini-4-carbon-|gemini-pro-orchestrator|gemini-4-hydrogen-(low|high|xhigh)|claude-)' "$AGY_RECORD"
+}
+
+@test "Flash sorts after Hydrogen" {
+  _info() { :; }; _err() { echo "$*"; exit 1; }
+  agy() { if [[ "$1" == models ]]; then cat "$AGY_FIXTURE"; printf 'gemini-3.8-flash-medium\tx\n'; else echo "model $2" >> "$AGY_RECORD"; echo ModelNotFoundError; return 1; fi; }
+  export -f _info _err agy
+  run _agy_prompt x
+  [ "$status" -ne 0 ]
+  [ "$(awk '/^model / {print $2}' "$AGY_RECORD" | tr '\n' ' ' | sed 's/ $//')" = "gemini-4-neon-medium gemini-4-neon-low gemini-4-hydrogen-medium gemini-3.8-flash-medium" ]
+}
+
+@test "Argon is never picked even when historical capture lists it" {
+  _info() { :; }; _err() { echo "$*"; exit 1; }
+  export AGY_FIXTURE="$PWD/scripts/tests/fixtures/agy-models-1.5.20.txt"
+  agy() { if [[ "$1" == models ]]; then cat "$AGY_FIXTURE"; else echo "model $2" >> "$AGY_RECORD"; echo ModelNotFoundError; return 1; fi; }
+  export -f _info _err agy
+  run _agy_prompt x
+  [ "$status" -ne 0 ]
+  [ "$(awk '/^model / {print $2}' "$AGY_RECORD" | tr '\n' ' ' | sed 's/ $//')" = "gemini-3.8-flash-medium" ]
+  run ! grep -q '^model gemini-4-argon-' "$AGY_RECORD"
 }
 
 @test "flash models sort numerically for either input order and two digit majors" {
