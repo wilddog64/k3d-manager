@@ -84,3 +84,4 @@
 - 2026-12-03 — 298066eb all 7 green; C marked live_verified. P3 captured: hub_promote.bats 27 failures under bash 3.2 (committed locally, push held until operator promote).
 - 2026-12-03 — operator ran hub-deploy: deploy/hub = 298066eb (p4b probe, waiting queue, email guard on the hub). p4b output not yet received.
 - 2026-12-03 — P4b LIVE-VERIFIED on m5-air (launchd): ls-remote rc 0, 5 release heads, fetch dry-run rc 0, ssh agent reachable, tracking wildcard, objects writable. Recorded in parent spec v1.47.0-slack-agent-dispatch-first-slice P4b row; A marked live_verified. Slack dispatch can be built as designed.
+- 2026-12-03 — tw-stock-demo PR #14 MERGED 0d19a7c9 (wilddog64/tw-stock-demo). Hub pin bumped 44da033a -> 0d19a7c9 in tw-stock-demo ApplicationSet; needs CI green then operator make hub-deploy REF=<new sha>, then phone check.
