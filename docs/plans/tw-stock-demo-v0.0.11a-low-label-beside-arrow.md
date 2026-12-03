@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.11a — the 最低 label sits beside its arrow, never on the date row
 
-**Status:** READY rev 1 — awaiting operator intent approval (Fable + Neon review first)
+**Status:** READY rev 2 — Fable + Neon blind reviews folded in (see Review dispositions); awaiting operator intent approval
 **Intent approved:** pending
 **Approval:** operator, 2026-12-03 — answering "A, B or both" with "Be sure you have fable/argon reviewed and send me intents" (Argon retired; Neon reviews). Triage of the bug to this patch is confirmed with the intents.
 **Bug:** `docs/tw-stock-demo/bugs/2026-12-03-tw-stock-demo-kline-low-label-overlaps-axis-labels.md` (proposed P2; unreadable on a phone)
@@ -31,8 +31,9 @@ Scripts must not use `fetch`, `XMLHttpRequest`, `WebSocket`, `window`, `document
 
 ## Proof (Claude, m4, 2026-12-03, Grafana 12.4.15 + Business Charts 7.3.0, the hub's versions)
 
-Local Grafana, the share dashboard with real TAIEX rows pulled from the public share's query API (201 rows,
-2026-02-02..12-03), Playwright at 402 px wide (the operator's phone) and 1400 px:
+Local Grafana, the share dashboard with real TAIEX rows pulled from the public share's query API (201 rows loaded,
+2026-02-02..12-03; the dashboard's `now-6M` view renders 2026/06/03..12/03), Playwright at 402 px wide (the operator's
+phone), 360 px and 1400 px:
 
 | Render | Result | Evidence (`docs/tw-stock-demo/evidence/`) |
 |---|---|---|
@@ -40,22 +41,41 @@ Local Grafana, the share dashboard with real TAIEX rows pulled from the public s
 | change below, 402 px, low in right half (11/23) | `最低 35,442.41(11/23)` to the left of the arrow, clear of the dates | `...-after-phone.png` |
 | change below, 1400 px | same, clear | `...-after-desktop.png` |
 | change below, 402 px, synthetic rows, low in left half (10/14) | label to the right of the arrow, clear; high at the right edge still inside | `...-after-phone-left-half.png` |
+| change below, synthetic rows, low on the middle candle (11/17, index 44 of 88), 402 px | label just fits to the plot edge | `...-centre-2026-11-17-402.png` |
+| same, 360 px, low on index 43 and 44 | label runs past the plot edge and is clipped (see Known limit) | `...-centre-2026-11-16-360.png`, `...-centre-2026-11-17-360.png` |
 
 ## Change
 
-In `mark()` (kline.js), the low marker's label becomes: `position: 'left'` when the low's index `chosen` is in the right
-half (`chosen > dates.length / 2`), otherwise `position: 'right'`; `distance: 6`; no `align` (ECharts aligns side labels
-itself). The high marker's label keeps `position: 'top'`, `distance: 8`, `align` exactly as now. Arrow symbol, rotation,
+In `mark()` (kline.js), the low marker's label becomes: `position: 'left'` when the low's index `chosen` is past the
+middle (`chosen > (dates.length - 1) / 2`), otherwise `position: 'right'`; `distance: 6`; no `align` (ECharts aligns
+side labels itself). So one candle → `right`; two candles, low on the second → `left`; an odd count's exact middle →
+`right`; four candles: index 1 → `right`, index 2 → `left`. The high marker's label keeps `position: 'top'`, `distance: 8`, `align` exactly as now. Arrow symbol, rotation,
 offset, size and colour are unchanged for both. The prototype used:
 
 ```js
-label: { show: true, formatter: (params) => params.data.value, color, ...(direction === 'max' ? { position: 'top', distance: 8, align } : { position: chosen > dates.length / 2 ? 'left' : 'right', distance: 6 }) }
+label: { show: true, formatter: (params) => params.data.value, color, ...(direction === 'max' ? { position: 'top', distance: 8, align } : { position: chosen > (dates.length - 1) / 2 ? 'left' : 'right', distance: 6 }) }
 ```
 
-Copy the new stripped kline.js text into the three panels' `getOption`. Update `tests/test_echarts_scripts.py`: the low
-marker's label is `left` for a low in the right half and `right` for a low in the left half (two fixtures), never
-`bottom`, and has no `align`; the high marker assertions stay as they are. `CHANGELOG.md`: a `## v0.0.11a (unreleased)`
-line.
+Copy the new stripped kline.js text into the three panels' `getOption`. Update `tests/test_echarts_scripts.py`:
+
+- Low marker side, one fixture each: 1 candle → `right`; 2 candles, low on index 1 → `left`; 4 candles, low on index 1
+  → `right` and on index 2 → `left`; plus today's fixture.
+- Pin the whole label and symbol, not just the position (both reviewers: today's asserts would let `align`, `distance`,
+  size or colour change unnoticed). Low: `label == {"show": True, "color": "#73bf69", "position": <side>, "distance": 6}`
+  with no `align` key (compare everything but the `formatter` function). High: `label` has `show: True`,
+  `color: "#f2495c"`, `position: "top"`, `distance: 8`, and `align` `"center"` for a middle high, `"right"` for a high on
+  the last candle, `"left"` for a high on the first. Both: `symbol == "arrow"`, `symbolSize == 12`,
+  `itemStyle == {"color": <its colour>}`, rotation and offset as today.
+
+`CHANGELOG.md`: a `## v0.0.11a (unreleased)` line.
+
+## Known limit (operator decides with the intents)
+
+When the period low falls on a candle near the middle of the chart, each side has only half the plot. At 402 px (the
+operator's phone) the label just fits; at 360 px it runs past the plot edge and is clipped (proof rows above). Lows near
+either end, the common case and today's TAIEX, are clear at both widths. Options: (a) accept and record it — the
+hover tooltip still shows the value; (b) put the date on a second line (`最低 35,442.41` / `(11/23)`), about 40% narrower,
+which fits at 360 px but no longer matches the friend's one-line sample. Claude recommends (a).
 
 ## Files
 
@@ -75,7 +95,11 @@ line.
 ## Contract readers
 
 - `options.getOption` of main panels 1, 8 and share panel 1 (writer: this change; reader: Business Charts in viewers'
-  browsers; `tests/test_assets.py` equality check). Panels 7, 9 and share 2 use bars.js and do not change.
+  browsers). Test readers: `tests/test_assets.py:284-301` (getOption equals the stripped script, `markPoint` present),
+  `tests/test_assets.py:345-355` (share panel 1 equals main panel 8), `tests/test_echarts_scripts.py:43-51` (marker
+  asserts; line 48's `"bottom"` must change). Packaging: `kustomization.yaml:23,30` (ConfigMaps, unchanged). Panels 7, 9 and
+  share 2 use bars.js and do not change. `docs/data-model.md:60` and `README.md:11` mention the markers but not their
+  label placement: no doc change.
 - The hub serves whatever tw-stock-demo commit k3d-manager pins in
   `scripts/etc/argocd/applicationsets/tw-stock-demo.yaml:30` (`targetRevision`). After the PR merges, Claude bumps that pin
   to the merge commit on the open k3d-manager release branch, and the operator runs `make hub-deploy` (v0.0.11 missed
@@ -86,9 +110,9 @@ line.
 ```yaml
 must:
   - id: M1
-    text: The low marker label is position "left" when the low is in the right half of the dates and "right" when it is in the left half, with no align.
+    text: The low marker label is position "left" when chosen > (dates.length - 1) / 2, else "right", with distance 6 and no align (1 candle right; 2 candles index 1 left; 4 candles index 1 right, index 2 left).
   - id: M2
-    text: The high marker label, both arrows' symbol/rotation/offset/size/colour, and every other option are unchanged.
+    text: The high marker label (show, colour, top, distance 8, align by position), both markers' symbol, rotation, offset, size 12 and colour, and every other option are unchanged, pinned by full-dict asserts.
   - id: M3
     text: The three K-line panels' getOption equal the stripped kline.js; make test-all green with REQUIRE_NODE=1.
 must_not:
@@ -102,16 +126,30 @@ evidence:
   - id: E1
     kind: offline
     proves: [M1, M2, M3, N1, N2]
-    command: make test-all (REQUIRE_NODE=1); Claude runs the new tests against 44da033a's kline.js (red) and the N2 mutant
+    command: Claude runs make test-all (with Docker test-sql) outside the sandbox; the new tests against 44da033a's kline.js (red) and the N2 mutant; and the old and new kline.js on the same fixtures through the Node harness, diffing the JSON so the only difference is the low marker's label (position, distance, align removed)
     intent: "Proves before release that the low label is moved beside its arrow on both sides of the chart, and that nothing else in the chart changed."
   - id: E2
     kind: live
     proves: [M1]
-    command: after merge, pin bump and hub-deploy, Claude renders the friend's public share at 402 px and 1400 px (Playwright) and checks the 最低 label is clear of the date labels; operator glances at the main dashboard on the phone
-    intent: "Shows on the real site, at phone width, that the 最低 label can be read and no longer covers the dates."
+    command: after merge, pin bump and hub-deploy, Claude renders the friend's public share at 402 px and 1400 px (Playwright) with 0 console errors and the 最低 label clear of the date labels, the axis labels and the plot edge; live data shows only the side today's low is on (the other side is proven by E1 and the synthetic proof). The operator checks on the phone, pass or fail, main dashboard panel 8 (TAIEX) and panel 1 (2330)
+    intent: "Shows on the real site, at phone width, that the 最低 label can be read and no longer covers the dates, on the friend's link and on both main K-line panels."
 ```
 
 ## Worker environment
 
-No network (no PyPI, no npm). Node is on PATH for the script tests. Postgres SQL tests are skipped in the sandbox
-(Claude runs them). Gate: `make test-all` with `REQUIRE_NODE=1`.
+No network (no PyPI, no npm) and no Docker. Node is on PATH for the script tests. Worker gate:
+`make lint && REQUIRE_PROMTOOL=1 REQUIRE_NODE=1 python3 -m pytest -q -rs tests` (`tests/test_sql.py` skips without
+`psql`). `make test-all` also runs the Docker `test-sql` target, so it is Claude's verify and land gate, outside the
+sandbox.
+
+## Review dispositions (rev 1 → rev 2, 2026-12-03)
+
+| # | Finding (reviewer) | Disposition |
+|---|---|---|
+| 1 | M2/I2 not proven: high `align`/`distance`, sizes, colours unasserted (Fable 1, Neon 2) | Taken: full-dict asserts; E1 adds an old/new JSON diff |
+| 2 | Split boundary unpinned; 2 candles put the last-candle low outward (Fable 2, Neon 3) | Taken: `chosen > (dates.length - 1) / 2`, four boundary fixtures |
+| 3 | Middle-candle low at phone width unproven (Fable 3, Neon 4) | Taken: rendered at 402 and 360 px; fits at 402, clips at 360; Known limit section, operator chooses |
+| 4 | E2 overstates: live shows one side; main panels unnamed (Fable 4, Neon 5) | Taken |
+| 5 | Worker gate `make test-all` runs Docker test-sql (Neon 1) | Taken: worker gate is lint + pytest; make test-all is Claude's gate |
+| 6 | Proof row range vs `now-6M` (Neon 6) | Taken |
+| 7 | Reader citations (Fable 5, Neon 7) | Taken |
