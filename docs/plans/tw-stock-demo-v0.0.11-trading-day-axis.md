@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.11 — K-line and volume on a trading-day axis (no weekend or holiday gaps)
 
-**Status:** DRAFT rev 1 — proof done; awaiting blind reviews (Neon, Fable) and intent approval
+**Status:** DRAFT rev 2 — blind reviews folded in (Neon and Fable, both NEEDS FIXES rev 1, all findings confirmed by Claude); awaiting intent approval
 **Approval:** operator, 2026-12-03 — "go ahead to write v0.0.11 spec, have neon/fable review them then send me intents"
 **Intent approved:** pending
 **Supersedes:** `docs/plans/tw-stock-demo-v0.0.10-kline-trading-day-axis.md` (placeholder; its proof steps 1-3 are done below)
@@ -27,8 +27,10 @@ the axis type is the problem.
 - **I3.** The friend's existing share link keeps working unchanged (same URL).
 - **I4.** The hub Grafana gets one pinned, signed panel plugin (Business Charts / ECharts 7.3.0, Apache-2.0, published
   by Grafana Labs). If grafana.com is unreachable at a restart, Grafana still starts.
-- **I5.** The "Low" marker on the stock K-line moves from a Grafana annotation into the chart itself, and the TAIEX
-  K-line gets the same marker (operator decision D4: keep, or drop the marker from TAIEX).
+- **I5.** The "Low" marker on the stock K-line moves from a Grafana annotation into the chart itself (operator
+  decision D4: whether the TAIEX K-line shows it too).
+- **I6.** The chart code runs in viewers' browsers, so it is limited to drawing: no network calls, no page access,
+  no HTML built from database text; a test enforces this.
 
 ## Proof (prove external behaviour before dispatch)
 
@@ -66,9 +68,33 @@ image; `/api/health` reported `12.4.15`, commit `22e86c4f`); `postgres:17-alpine
   edge still use earlier days (I2).
 - **D6. Panel ids, positions and the share stay.** Panel ids, `gridPos`, titles and descriptions are unchanged; the
   share is keyed by dashboard uid `tw-stock-taiex`, so its URL survives (I3).
+- **D7. Number formats move into the scripts.** The plugin ignores `fieldConfig`, so formats are set in JS: K-line
+  axis and tooltip `toLocaleString` with 2 decimals; bars 0 decimals with thousands separators; no currency symbol in
+  either (TAIEX is index points; the stock K-line loses its `NT$` prefix, accepted). `grid.left: 80` in both scripts so
+  a 10-character volume label (`45,000,000`) is not clipped.
+- **D8. Date labels.** Data stays `YYYY-MM-DD`; axis labels show `MM/DD`, except the first label and the first label
+  of a new year show `YYYY/MM/DD`; `axisLabel.hideOverlap: true` for ~125 bars at 6 months; tooltip shows the full date.
 - **Known limits (accepted):** plugin panels do not join Grafana's shared crosshair (`graphTooltip: 1`), so hovering the
   K-line no longer moves a crosshair on the volume panel; X positions still line up because both scripts use the same
-  grid margins. Drag-to-zoom on the panel is gone (the time picker still works).
+  grid margins. Drag-to-zoom on the panel is gone (the time picker still works). The dashboard's `graphTooltip: 1`
+  stays but no longer affects the six panels.
+
+## Threat model (the plugin runs dashboard JavaScript)
+
+Business Charts runs `options.getOption` with `new Function('context', ...)` in the Grafana page (business-charts
+v7.3.0 `src/components/EchartsPanel/EchartsPanel.tsx:174-176`, per Fable's review; `context` exposes `locationService`,
+`eventBus`, `replaceVariables`). So:
+
+- **Who can supply code:** whoever merges dashboard JSON to tw-stock-demo `main` (ArgoCD syncs the ConfigMaps; the
+  sidecar's `allowUiUpdates: false` keeps provisioned dashboards read-only in the UI), and, after child A, any hub
+  Grafana Editor on any dashboard. The hub has one operator and no other Editors; this spec adds none.
+- **Who runs it:** every viewer, including the operator's logged-in admin session and anonymous share viewers.
+  Anonymous viewers cannot inject code; they only run the reviewed scripts.
+- **Control:** the scripts are reviewed files (`dashboards/echarts/*.js`) and a test bans `fetch`, `XMLHttpRequest`,
+  `WebSocket`, `document.`, `window.`, `locationService`, `eventBus`, `eval`, `Function(` and `import(`; tooltips use
+  `renderMode: 'richText'` or format only numbers and dates, never database text as HTML.
+- **Later:** turning on Grafana's CSP would need `unsafe-eval` for this plugin; no CSP is set today
+  (`kube-prometheus-stack-values.yaml` `grafana.ini` has no `content_security_policy`).
 
 ## Child A — k3d-manager: install the plugin on the hub Grafana
 
@@ -86,11 +112,12 @@ No other key changes. `kube-prometheus-stack-acg-values.yaml` is not touched.
 ### Change A2 — `scripts/tests/plugins/observability_grafana_plugins.bats` (new)
 
 1. `.grafana.env` is exactly `{"GF_PLUGINS_PREINSTALL":"volkovlabs-echarts-panel@7.3.0"}` (yq, JSON form).
-2. `.grafana | has("plugins")` is `false` and no value anywhere under `.grafana.env` names `GF_PLUGINS_PREINSTALL_SYNC`
-   or `GF_INSTALL_PLUGINS`.
+2. A function `forbidden_plugin_forms <file>` fails when `.grafana | has("plugins")` or `.grafana.env` has a
+   `GF_PLUGINS_PREINSTALL_SYNC` or `GF_INSTALL_PLUGINS` key; it passes on the real values file.
 3. The ACG values file has no `.grafana.env.GF_PLUGINS_PREINSTALL`.
-4. Positive control for 2: a scratch copy of the values file with `GF_PLUGINS_PREINSTALL_SYNC` added makes check 2 fail
-   (the check is a function run on both files).
+4. Positive controls for 2, one per forbidden form (loop, as in `observability_grafana_image.bats:32-49`): a scratch
+   copy with `grafana.plugins`, then `GF_PLUGINS_PREINSTALL_SYNC`, then `GF_INSTALL_PLUGINS` added each makes the
+   function fail; the fixture first asserts the scratch path is under `BATS_TEST_TMPDIR`.
 
 ### Files (child A)
 
@@ -104,14 +131,15 @@ No other key changes. `kube-prometheus-stack-acg-values.yaml` is not touched.
 
 ### Change B1 — `dashboards/echarts/kline.js`, `dashboards/echarts/bars.js` (new)
 
-Reference implementation for `kline.js` (proven in P2; the worker adds the D4 marker and the Y-axis label format):
+Reference implementation for `kline.js` (proven in P2). The worker adds D4, D7, D8, the empty guard and the colour
+fix below; this block is a starting point, not the final file:
 
 ```js
 const s = context.panel.data.series[0];
 if (!s) { return {}; }
 const col = (n) => { const f = s.fields.find((x) => x.name === n); return f ? f.values : []; };
 const d = col('trade_date'), o = col('open'), c = col('close'), l = col('low'), h = col('high');
-const ma = [['ma5', '#fade2a'], ['ma10', '#8ab8ff'], ['ma20', '#ca95e5'], ['ma60', '#ff9830']];
+const ma = [['ma5', '#f2cc0c'], ['ma10', '#8ab8ff'], ['ma20', '#ca95e5'], ['ma60', '#ff9830']];
 return {
   backgroundColor: 'transparent',
   tooltip: { trigger: 'axis', axisPointer: { type: 'cross' } },
@@ -128,10 +156,19 @@ return {
 };
 ```
 
-Rules for both scripts: category X axis from the first column (`trade_date`, text `YYYY-MM-DD`), axis labels shown as
-`MM/DD`, tooltip shows the full date; red `#f2495c` for up, green `#73bf69` for down; identical `grid` left/right
-margins in both files. `bars.js` draws every column after `trade_date` as a stacked bar series, red when the column name
-starts with `up_` and green when it starts with `down_`; nulls draw nothing. An empty result returns `{}` (no throw).
+Rules for both scripts:
+
+- Category X axis whose data is the `trade_date` column (text `YYYY-MM-DD`) in row order; labels per D8; formats per D7.
+- Red `#f2495c` up, green `#73bf69` down; MA colours as today (`#f2cc0c`, `#8ab8ff`, `#ca95e5`, `#ff9830`).
+- Identical `grid` (`left: 80, right: 20`) in both files.
+- `if (!s || !col('trade_date').length) { return {}; }` — no frame and a zero-row frame both return `{}`.
+- `bars.js` draws every column after `trade_date` as a stacked bar series, red for names starting `up_`, green for
+  `down_`; nulls draw nothing.
+- Low marker (D4): `kline.js` computes `minIdx` itself (lowest non-null `low`, earliest date on ties, matching the old
+  annotation's `ORDER BY low, trade_date LIMIT 1`) and emits a candlestick `markPoint` `{ coord: [d[minIdx], minLow],
+  value: 'Low ' + <formatted minLow> }`; no ECharts `type: 'min'`. If the operator drops it on TAIEX, the marker is drawn
+  only when the frame has a `low_marker` column, which only main panel 1's query returns.
+- Threat-model limits: none of the banned names listed there.
 
 ### Change B2 — `dashboards/tw-stock-demo.json` panels 1, 7, 8, 9 and `dashboards/tw-stock-taiex.json` panels 1, 2
 
@@ -146,31 +183,52 @@ the plugin ignores are removed (`fieldConfig: {"defaults": {}, "overrides": []}`
   columns> FROM bars WHERE $__timeFilter(bars.trade_date) ORDER BY bars.trade_date`.
 - Bars (main 7 volume `up_volume`/`down_volume`; main 9 and share 2 turnover `up_value`/`down_value` in 億元): same
   expressions as today, first column `to_char(trade_date, 'YYYY-MM-DD') AS trade_date`, `AND $__timeFilter(trade_date)`
-  in the WHERE, `ORDER BY trade_date` on the date column.
+  in the WHERE (WHERE resolves the table column), and `ORDER BY daily_bar.trade_date` / `ORDER BY index_bar.trade_date`
+  (a bare `ORDER BY trade_date` would resolve to the text alias).
 - Main dashboard: annotation "Low" removed (D4). Share 1 stays equal to main 8 (minus `id`, `gridPos`, `description`)
   and share 2 equal to main 9 (the existing contract test keeps that).
 
 ### Change B3 — tests
 
-- `tests/test_assets.py`: the six panels are `volkovlabs-echarts-panel`; each `getOption` equals its file in
-  `dashboards/echarts/`; both files contain `type: 'category'` and no `type: 'time'`; no `candlestick` or `timeseries`
-  panel remains among ids 1, 7, 8, 9 (main) and 1, 2 (share); the "Low" annotation is gone; existing contract checks
-  (ids `[1, 2, 3, 4]`, datasource dicts, share = main 8/9) stay. Update the old asserts that pinned
-  `candlestick`/`timeseries`, `KLINE_V005_SQL`, the MA override and `showPoints` checks, and the Low-annotation checks:
-  each removed or rewritten assert is listed in the PR body with its replacement.
-- `tests/test_sql.py` (against a real Postgres, as today): the four new queries run with `$__timeFilter(...)`
-  substituted; first column is text `YYYY-MM-DD`, ascending; seeded weekend dates are absent; a row count equals the
-  seeded trading days inside the range; and the **MA edge check**: with 70 seeded trading days and a range starting at
-  day 61, the first returned row's `ma5` equals the average of days 57-61 (fails if the filter moves into the CTE).
-- `tests/test_echarts_scripts.py` (new, Node via `subprocess` if `node` is on PATH, else skipped with a reason; CI
-  installs Node only if it is already present — do not add a CI step): run each script with a stub `context` built from
-  a fixed frame and assert `xAxis.type == 'category'`, `xAxis.data` equals the input dates, candle data order is
-  `[open, close, low, high]`, the Low marker sits on the lowest low, and an empty frame returns `{}`.
+Every existing assert the change breaks is rewritten or removed, and each one is listed in the PR body with its
+replacement. Known list (Neon and Fable, checked by Claude against `origin/main` `7a86cda`):
+
+| File:line | Today | After |
+|---|---|---|
+| `tests/test_assets.py:78` | `any candlestick` in main | any `volkovlabs-echarts-panel` |
+| `:188-217` | panel 1 candlestick options, MA windows/overrides, panel 7 Volume `timeseries` | SQL windows kept (`ma5..ma60` 4/9/19/59); type, options per B2 |
+| `:268-269`, `:309-311`, `:389-390` | "Low" annotation lookups (`next()` would raise) | assert no annotation named "Low" |
+| `:273`, `:275` | panel 7 `locale`; panel 1 `NT$`/2 decimals | `fieldConfig == {"defaults": {}, "overrides": []}` for the six |
+| `:290` | panel 1 SQL `== KLINE_V005_SQL` | new K-line SQL constant |
+| `:293-305` | panel 8 candlestick, panel 9 `timeseries`/`turnover_sql`, 8/9 defaults/overrides, no `NT$` | new SQL, ECharts type, `NT$` absent from both scripts and the six panels |
+| `:314-336` | MA lines with `showPoints: never` | removed (no Grafana overrides); `showSymbol: false` checked in the script test |
+| `:354-395` (share contract) | stays, minus the Low lookup at `:389-390` | unchanged otherwise |
+| `tests/test_sql.py:149`, `:229-231` | "Low" annotation query and its result | removed; the marker is tested in the script test |
+| `:160-165` | replaces only the literal `$__timeFilter(trade_date)` | regex `\$__timeFilter\(([^)]+)\)` → `\1 BETWEEN '<from>' AND '<to>'`; `"$" not in query` kept |
+| `:203-220` | `len(kline) == 13`, `len(volume) == 13`, index-based MA asserts; seeded `2026-10-20` sits outside the 11-03..11-30 range | range widened to 2026-10-01..2026-11-30 so the 13 rows stay, asserts kept; plus a new out-of-range row that must not appear (N2) |
+| `:267-287` | 65-row `2454` K-line check | its own range from 2026-06-01, substituted by the same regex |
+
+New tests:
+
+- `tests/test_sql.py`: the four queries' first column is text `YYYY-MM-DD`, ascending; a seeded row before the range
+  and one after it are absent (N2); **MA edge**, on both `daily_bar` (main 1) and `index_bar` (main 8 / share 1):
+  with 70 seeded trading days and a range starting at day 61, the first row's `ma5` equals the average of days 57-61.
+- `tests/test_echarts_scripts.py` (new; runs each script in `node` with a stub `context`): a frame with a weekend gap
+  (Fri → Mon) and a holiday gap gives `xAxis.type == 'category'` and `xAxis.data` equal to exactly the input dates;
+  candle data `[open, close, low, high]`; MA series `showSymbol: false`; the Low marker on the earliest lowest low;
+  a frame with no series and a zero-row frame both return `{}`; label formatter output for a year boundary (D8);
+  tooltip/axis formatters produce 2 decimals (K-line) and 0 (bars) with no currency symbol (D7). A source scan asserts
+  none of the threat-model banned names appear in either script (N5). When `node` is missing it skips, unless
+  `REQUIRE_NODE=1`, when it fails (same pattern as `REQUIRE_PSQL`, `tests/test_sql.py:16-18`).
+- `tests/test_assets.py`: each `getOption` equals its file; both files contain `type: 'category'`, no `type: 'time'`.
 
 ### Change B4 — docs
 
 `CHANGELOG.md` v0.0.11 entry; `README.md` one line: "K-line and volume use a trading-day axis (Business Charts
-plugin, installed on the hub Grafana by k3d-manager)"; `docs/development.md` test table gains the new test file.
+plugin, installed on the hub Grafana by k3d-manager)"; `docs/development.md` test table gains the new test file;
+`docs/data-model.md:49` (shared crosshair: not on the six plugin panels) and `:56-60` (panel types; Low is a marker
+drawn by the K-line script, not an annotation). `Makefile` `test-all`: `REQUIRE_NODE=1` on the pytest line (the CI
+runner `ubuntu-24.04` ships Node; no workflow change).
 
 ### Files (child B)
 
@@ -181,7 +239,8 @@ plugin, installed on the hub Grafana by k3d-manager)"; `docs/development.md` tes
 | `dashboards/tw-stock-taiex.json` | B2 (panels 1, 2) |
 | `tests/test_assets.py`, `tests/test_sql.py` | B3 |
 | `tests/test_echarts_scripts.py` | B3 (new) |
-| `CHANGELOG.md`, `README.md`, `docs/development.md` | B4 |
+| `CHANGELOG.md`, `README.md`, `docs/development.md`, `docs/data-model.md` | B4 |
+| `Makefile` | B4 (`REQUIRE_NODE=1` in `test-all`) |
 | `kustomization.yaml` | read-only: the dashboard ConfigMaps still carry both JSON files; the `.js` files are not deployed |
 
 ## Rollout order (operator-run steps)
@@ -200,7 +259,7 @@ reverted and promoted.
 |---|---|---|---|
 | Hub Grafana env `GF_PLUGINS_PREINSTALL` | `scripts/etc/helm/observability/kube-prometheus-stack-values.yaml` (A1) | Grafana subchart deployment template (env rendered on the container, P5); new A2 bats. No other reader: `git grep GF_PLUGINS_PREINSTALL` and `git grep GF_INSTALL_PLUGINS` in k3d-manager return nothing today | New key |
 | `.grafana` block of the hub values | same | `scripts/tests/plugins/observability_grafana_persistence.bats:8-24`, `observability_grafana_image.bats` (read keys under `.grafana`; unaffected, must stay green) | Sibling key added |
-| Panel type `volkovlabs-echarts-panel` in tw-stock-demo dashboards | B2 | hub Grafana (needs A first); `tests/test_assets.py:78` (`any candlestick`), `:188-210` (panel 1 candle, panel 7 Volume `timeseries`), `:219-220` (Low annotation), `:290`, `:293-298` (`panels[8]["type"]=="candlestick"`), `:314-336` (MA lines, no points), `:354-395` (share contract); `tests/test_sql.py:146-147`, `:236-247` (taiex, taiex_turnover rows), Low annotation query `:150` | Rewritten per B3 |
+| Panel type, options and SQL of the six panels; "Low" annotation | B2 | hub Grafana (needs A first); every test line in the B3 table; `tests/test_sql.py:145-147` (query lookups by id, unchanged), `:236-247` (taiex, taiex_turnover rows); `docs/data-model.md:49`, `:56-60` | Rewritten per B3/B4 |
 | Dashboard uid `tw-stock-taiex` and its public share | unchanged | hub Grafana share record (Grafana DB on the PVC) | None (I3) |
 
 ## What NOT to do
@@ -209,6 +268,7 @@ reverted and promoted.
   unpinned version or a download URL.
 - Do not change panel ids, `gridPos`, titles, descriptions, dashboard uids, the share, or panels other than the six.
 - Do not move `$__timeFilter` into the CTE (breaks the MA edge, I2).
+- Do not use any threat-model banned name in the scripts, and do not render database text as HTML.
 - Do not add a build step, npm dependencies, or CI steps; do not change `.github/workflows/`.
 - Do not touch the ACG values file or anything on the hub; live steps are the operator's.
 - Do not edit the frozen run spec; a needed change to an unlisted file is reported, not made.
@@ -222,25 +282,29 @@ must:
   - id: M2
     text: Main panels 1, 7, 8, 9 and share panels 1, 2 are volkovlabs-echarts-panel with getOption equal to dashboards/echarts/kline.js or bars.js.
   - id: M3
-    text: Both scripts draw a category X axis whose data is the query's trade_date column (YYYY-MM-DD text) in order; candles are [open, close, low, high]; up red, down green.
+    text: Both scripts draw a category X axis whose data is exactly the query's trade_date values in order (a Fri->Mon and a holiday gap add no slot); candles [open, close, low, high]; up red, down green; formats per D7, labels per D8.
   - id: M4
-    text: Every changed query filters with $__timeFilter in the outer select; MAs at the first visible row use the days before the range.
+    text: Every changed query filters with $__timeFilter in the outer select; MAs at the first visible row use the days before the range, on daily_bar and index_bar.
   - id: M5
     text: Panel ids, gridPos, titles, descriptions, uids and the share-equals-main-8/9 contract are unchanged.
   - id: M6
-    text: The Low marker is drawn by kline.js on the lowest low; the dashboard annotation "Low" is removed.
+    text: The Low marker is drawn by kline.js on the earliest lowest low; the dashboard annotation "Low" is removed.
+  - id: M7
+    text: make test-all runs the script test with REQUIRE_NODE=1 (0 skipped for it).
 must_not:
   - id: N1
     text: No candlestick or timeseries panel remains among main 1, 7, 8, 9 and share 1, 2.   # red on pre-fix: all six are built-in today
   - id: N2
-    text: No changed query returns rows outside the time range, and none returns a weekend date from seeded data.   # red on pre-fix: today's queries have no time filter
+    text: No changed query returns a row before or after the substituted time range.   # red on pre-fix: today's queries have no time filter
   - id: N3
-    text: The first visible row's ma5 is not computed from in-range rows only (filter inside the CTE).   # red on a mutant that moves the filter; pre-fix queries have no range at all, so this must_not is shown red by the mutant, stated as such
+    text: The first visible row's ma5 is not computed from in-range rows only.   # mutant-proven (moving the filter into the CTE makes n=1 at the edge, ma5 NULL); pre-fix has no range to test
   - id: N4
-    text: The hub values do not use GF_PLUGINS_PREINSTALL_SYNC, grafana.plugins or GF_INSTALL_PLUGINS.   # red on pre-fix: M1's exact-value check fails (key absent); _SYNC branch shown by the A2 positive control
+    text: The hub values do not use GF_PLUGINS_PREINSTALL_SYNC, grafana.plugins or GF_INSTALL_PLUGINS.   # mutant-proven: green on pre-fix (no keys); the A2 controls add each form and must go red
+  - id: N5
+    text: Neither script contains fetch, XMLHttpRequest, WebSocket, document., window., locationService, eventBus, eval, Function( or import(.   # red on a mutant adding fetch('/api') to kline.js; scripts do not exist pre-fix
 interface:
   - hub Grafana env GF_PLUGINS_PREINSTALL (child A)
-  - panel type and options.getOption of the six panels (child B)
+  - panel type, options.getOption and SQL of the six panels; removal of the "Low" annotation (child B)
 evidence:
   - id: E1
     kind: offline
@@ -249,24 +313,40 @@ evidence:
     intent: "The hub Grafana is told to install exactly one pinned plugin, in the way that cannot stop Grafana from starting; the sandbox clusters are untouched."
   - id: E2
     kind: offline
-    proves: [M2, M3, M5, M6, N1]
-    command: pytest tests/test_assets.py tests/test_echarts_scripts.py (tw-stock-demo)
-    intent: "All six price and volume panels use the trading-day chart code, the shared TAIEX dashboard still matches the main one, and nothing else on the dashboards moved."
+    proves: [M2, M3, M5, M6, M7, N1, N5]
+    command: make test-all (tw-stock-demo; REQUIRE_NODE=1, script test 0 skipped), plus Claude's N5 mutant
+    intent: "All six price and volume panels use the trading-day chart code, the dates step with no added weekend or holiday slots, the chart code cannot reach the network or the page, and nothing else on the dashboards moved."
   - id: E3
     kind: offline
     proves: [M4, N2, N3]
-    command: pytest tests/test_sql.py (real Postgres), plus Claude's mutant moving $__timeFilter into the CTE (must go red)
-    intent: "The charts show only the picked time range, with no weekend dates, and the moving averages at the left edge are still correct."
+    command: make test-sql (real Postgres), plus Claude's mutant moving $__timeFilter into the CTE (must go red)
+    intent: "The charts show only the picked time range, and the moving averages at the left edge are still correct."
   - id: E4
     kind: live
     proves: [M1]
     by: Claude (read-only), after the operator's promote of child A
-    command: GET /api/plugins/volkovlabs-echarts-panel/settings on the hub Grafana; kubectl get pod restart count unchanged
+    command: poll GET /api/plugins/volkovlabs-echarts-panel/settings on the hub Grafana until it answers (async install, up to 5 minutes); new Grafana pod Ready with restarts 0
     intent: "The hub Grafana has the plugin, version 7.3.0 with a valid signature, and is running normally."
   - id: E5
     kind: live
     proves: [M2, M3, I3]
     by: Claude (read-only), after child B is synced
-    command: Playwright render of the friend's existing share URL (same token as today) from outside the hub; public panel query API row count for panels 1 and 2 equals the SQL count of TAIEX trading days in the last 6 months; screenshot attached
+    command: Playwright render of the friend's existing share URL (same token) from outside the hub, asserting 0 console errors, no "Panel plugin not found" text, and drawn canvases for panels 1 and 2; public panel query row count equals the SQL count of TAIEX trading days in the last 6 months; screenshot attached
     intent: "The friend's same link now shows the K-line and turnover with one slot per trading day and no blank weekend gaps."
+  - id: E6
+    kind: live
+    proves: [M2, M6]
+    by: Claude (read-only, operator's logged-in view or a viewer API key the operator provides), after child B is synced
+    command: Playwright render of the main dashboard for code 2330, same assertions as E5 for panels 1, 7, 8, 9, and the Low marker visible on panel 1; screenshot attached
+    intent: "The main dashboard's stock and TAIEX charts also step by trading day, and the stock chart still marks the period's low."
 ```
+
+## Review record (rev 1 → rev 2, 2026-12-03)
+
+- **Neon** (`gemini-4-neon-medium`, dispatch `tsd-v011-trading-day-axis-neon-review`): NEEDS FIXES, 11 findings.
+- **Fable** (blind agent): NEEDS FIXES, 12 findings.
+- Claude checked each against `origin/main` `7a86cda` and the plugin files; all confirmed. Overlap: unlisted test
+  breakage, vacuous weekend clause in N2, silent Node skip, the threat model, lost number formats, `docs/data-model.md`,
+  bare `ORDER BY` alias, N4 controls. Neon only: `grid.left` clipping, label crowding, zero-row guard, explicit
+  `minIdx`, E4 async race, main-dashboard live check (E6), MA5 colour `#f2cc0c`. Fable only: banned-name must_not,
+  `low_marker` gate preference. All folded into rev 2; D4 left to the operator.
