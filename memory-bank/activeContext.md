@@ -77,3 +77,4 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 - 2026-12-02 — PR #12 Neon APPROVE WITH NITS (6/6 confirmed); operator: merge now, nits -> v0.0.11 stub 79be5aac. Dispositions commented, review/argon posted on 12d2073; mergeState CLEAN — operator to merge, then pin bump + hub steps.
 - 2026-12-02 — operator merged tw-stock-demo PR #12 (`7a86cda`). Pin bumped to v0.0.10; argocd_tw_stock_demo.bats 16/16 bash 5 (bash 3.2 16/16 fail on base too: vault.sh:33 unsourceable, pre-existing). Next: operator patch + hub-deploy + share; Claude E3.
 - 2026-12-02 — ideas: blast radius in review briefs; sandbox limits in dispatch prompts (operator "both", from Kiro Crew). Committed locally; push held until operator promotes 9f330b85.
+- 2026-12-02 — captured P2 docs/bugs/2026-12-02-cve-promoter-cosign-gate-off-in-deployed-cronjob.md (COSIGN_VERIFY "0" in CronJob vs site/plan claim). Local commit; push held until operator promotes 9f330b85.
