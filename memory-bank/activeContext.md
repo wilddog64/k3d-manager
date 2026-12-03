@@ -101,3 +101,4 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 - **Plan 2** READY rev 8, E0 passed on hub; dispatch after plan 1 lands. Plans 3, 4 dispatch after plan 1 (WIP).
 - **Ideas added today:** agent behaviour test set (Slack/plan 6); frozen expected values; AWS emulator row note.
 - 2026-12-02 (resumed) — TAIEX share plan rev 2 `4a9ec4c7`: Neon NEEDS FIXES, 11 findings verified (dashboard keys, chart 67.9.0/grafana 8.8.2 initChownData root busybox, SSA strategy) and applied; preconditions P1-P3 before dispatch; intents sent. Plan 1 decision still pending (fix TMPDIR test vs skip fast gate).
+- 2026-12-02 — TAIEX plan intents approved, P1-P3 passed (`20fd8097`); waits for WIP slot. TMPDIR test fix spec written (bug doc), Neon review started; intents + --allow-overlap asked.
