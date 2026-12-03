@@ -44,7 +44,7 @@ WORKER="${BATS_TEST_DIRNAME}/../../../workers/slack-relay/index.js"
   run grep -F -- '"command": "/hostinger-status"' "${DOC}"
   [ "${status}" -ne 0 ]
 
-  run grep -F -- '"usage_hint": "[aws|gcp|az|hostinger]  e.g. hostinger"' "${DOC}"
+  run grep -F -- '"usage_hint": "<aws|gcp|az|hostinger>  e.g. hostinger"' "${DOC}"
   [ "${status}" -eq 0 ]
 
   run grep -F -- '"usage_hint": "[hostinger|aws|gcp|az|hub] ...  e.g. hostinger pods shopping-cart-apps"' "${DOC}"
@@ -52,6 +52,12 @@ WORKER="${BATS_TEST_DIRNAME}/../../../workers/slack-relay/index.js"
 
   run grep -F -- '"usage_hint": "<chart_version> [acg|infra]  e.g. 9.5.15 infra"' "${DOC}"
   [ "${status}" -eq 0 ]
+}
+
+@test "cluster-refresh manifest documents its required provider argument" {
+  run awk '/"command": "\/cluster-refresh"/{found=1; next} found && /"usage_hint"/{print; exit}' "${DOC}"
+  [ "${status}" -eq 0 ]
+  [[ "${output}" == *'"usage_hint": "<aws|gcp|az|hostinger>  e.g. hostinger"'* ]]
 }
 
 @test "slack commands doc gives a concrete example for each command" {
@@ -71,7 +77,7 @@ WORKER="${BATS_TEST_DIRNAME}/../../../workers/slack-relay/index.js"
   run grep -F -- '| `/cluster-diagnose [hostinger\|aws\|gcp\|az\|hub] ...` | Run read-only diagnostics | `/cluster-diagnose hostinger pods shopping-cart-apps` |' "${DOC}"
   [ "${status}" -eq 0 ]
 
-  run grep -F -- '| `/cluster-refresh [aws\|gcp\|az\|hostinger]` | Restore tunnel + credentials | `/cluster-refresh hostinger` |' "${DOC}"
+  run grep -F -- '| `/cluster-refresh <aws\|gcp\|az\|hostinger>` | Restore tunnel + credentials | `/cluster-refresh hostinger` |' "${DOC}"
   [ "${status}" -eq 0 ]
 
   run grep -F -- '| `/cluster-resume <aws\|gcp\|az>` | Resume provision from last checkpoint | `/cluster-resume aws` |' "${DOC}"

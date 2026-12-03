@@ -70,9 +70,24 @@ the job finishes. Inspect it with `make job-log ID=<job_id>`; this file is not
 the `output` returned by the cloud bridge.
 
 The daily cleanup agent removes finished job folders older than 14 days and
-keeps at most 500 finished folders. It never removes `running` or `queued`
-jobs. LaunchAgent files named `k3dm-*.log` over 10 MiB are rotated in place,
+keeps at most 500 finished folders. It never removes `running`, `queued`, or
+`detached` jobs. `detached` means a child process survived a webhook restart;
+it blocks new cluster and make jobs until the watcher sees the process exit.
+Use `kill <job-id>` in its thread to request a safe stop. The resulting `lost`
+status means the webhook cannot know the child's exit code. Follow the notice's
+next step, such as `cluster-resume aws` after an interrupted AWS bring-up. LaunchAgent files named `k3dm-*.log` over 10 MiB are rotated in place,
 with five compressed generations retained.
+
+Mutating cluster requests must name a provider: `/api/v1/cluster` accepts
+`aws`, `gcp`, `az`, or `hostinger`; `/api/v1/cluster-resume` accepts `aws`,
+`gcp`, or `az`; and `/api/v1/cluster-refresh` accepts all four. Read-only
+status requests keep their defaults.
+
+The command ledger is `${K3DM_COMMAND_LEDGER}` or `commands.jsonl` beside the
+job directory. It contains only UTC timestamps, job IDs, enumerated events,
+action/provider/role, child pid and terminal status/reason fields. The active
+file is append-only, mode `0600`, with one rotated generation at 5 MiB. `lost`
+is terminal for clients; `detached` remains in progress.
 
 Failed jobs also leave a short redacted `failure.md`. Run
 `make harvest-job-failures` to copy waiting notes into `docs/job-failures/` for

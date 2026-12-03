@@ -23,6 +23,12 @@ SPEC.loader.exec_module(bridge)
 
 from webhook import make_targets
 
+
+def test_lost_is_terminal_classified_and_detached_remains_in_progress():
+    assert "lost" in bridge.TERMINAL_JOB_STATES
+    assert bridge._result_classification("lost") == "lost"
+    assert bridge._result_classification("detached") == "in_progress"
+
 REQUEST_LOADER = importlib.machinery.SourceFileLoader(
     "cloud_request", str(ROOT / "bin" / "k3dm-cloud-request"))
 REQUEST_SPEC = importlib.util.spec_from_loader("cloud_request", REQUEST_LOADER)

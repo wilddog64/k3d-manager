@@ -232,6 +232,21 @@ test('cluster-status still relays and events GET is missing', async () => {
   assert.equal((await worker.dispatch(new Request('https://relay.test/slack/events'))).status, 404)
 })
 
+test('/cluster-refresh requires an explicit valid cluster while status keeps its default', async () => {
+  const worker = loadWorker()
+  for (const text of ['', 'not-a-cluster']) {
+    const response = await worker.dispatch(signed('/slack/commands', `command=/cluster-refresh&text=${encodeURIComponent(text)}&user_id=UOP1&response_url=https%3A%2F%2Fhooks.slack.test%2Fresp`))
+    assert.match(await response.text(), /cluster-refresh <cluster>/)
+    assert.equal(worker.fetches.length, 0)
+  }
+  await worker.dispatch(signed('/slack/commands', 'command=/cluster-refresh&text=hostinger&user_id=UOP1&response_url=https%3A%2F%2Fhooks.slack.test%2Fresp'))
+  assert.equal(worker.fetches.length, 1)
+  assert.equal(JSON.parse(worker.fetches[0].init.body).provider, 'hostinger')
+  const statusWorker = loadWorker()
+  await statusWorker.dispatch(signed('/slack/commands', 'command=/cluster-status&user_id=UOP1&response_url=https%3A%2F%2Fhooks.slack.test%2Fresp'))
+  assert.equal(statusWorker.fetches.length, 1)
+})
+
 test('retired hostinger-status is rejected while cluster-status hostinger still relays', async () => {
   const retired = loadWorker()
   const rejected = await retired.dispatch(signed('/slack/commands', 'command=%2Fhostinger-status&user_id=UREADER&response_url=https%3A%2F%2Fhooks.slack.test%2Fresp'))

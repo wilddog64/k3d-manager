@@ -16,7 +16,26 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO_ROOT / "scripts" / "lib"))
 
-from webhook import lifecycle, notify_routes, render  # noqa: E402
+from webhook import config, lifecycle, notify_routes, render  # noqa: E402
+
+try:
+    from webhook import commands as _commands_module  # noqa: E402
+except ImportError:
+    import webhook  # noqa: E402
+
+    _commands_module = types.ModuleType("webhook.commands")
+
+    def _fallback_set_status(job_dir, status, **_fields):
+        Path(job_dir, "status").write_text(status)
+
+    _commands_module.set_status = _fallback_set_status
+    webhook.commands = _commands_module
+    sys.modules["webhook.commands"] = _commands_module
+    _COMMANDS_AVAILABLE = False
+else:
+    _COMMANDS_AVAILABLE = all(hasattr(_commands_module, name) for name in (
+        "set_status", "record_pid", "process_start_tv", "process_matches",
+    ))
 
 _WEBHOOK = REPO_ROOT / "bin" / "k3dm-webhook"
 _spec = importlib.util.spec_from_file_location(
@@ -26,6 +45,7 @@ _spec = importlib.util.spec_from_file_location(
 )
 wh = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(wh)
+_REAL_RUNNING_CLUSTER_JOB = wh._running_cluster_job
 
 _DEFAULT_CHANNEL = "CDEFAULT1"
 _WEBHOOK_URL = "https://hooks.slack.com/services/T00000000/B00000000/testwebhook"
@@ -47,7 +67,7 @@ _GOLDEN_UNROUTED_MAKE = {
 _GOLDEN_UNROUTED_CLUSTER_UP = {
     "status": 202,
     "response": {"job_id": "22222222", "status": "queued"},
-    "job_files": {"status": "running", "action": "up"},
+    "job_files": {"status": "queued", "action": "up", "provider": "aws"},
     "post_http_calls": [],
     "notify_payload": {"channel": _DEFAULT_CHANNEL, "text": "unrouted cluster notice"},
     "delivery_route": "bot_fallback",
@@ -81,12 +101,18 @@ def _setup_webhook(monkeypatch, tmp_path, *, routes=None, routes_status="ok",
                    post_message_replies=None, fixed_job_id=None):
     """Isolate webhook state under tmp_path and stub Slack HTTP + route loading."""
     run_dir = tmp_path / "run"
+    ledger_path = tmp_path / "commands.jsonl"
     monkeypatch.setenv("K3DM_JOB_DIR", str(tmp_path))
     monkeypatch.setenv("K3DM_RUN_DIR", str(run_dir))
+    monkeypatch.setenv("K3DM_COMMAND_LEDGER", str(ledger_path))
     assert Path(os.environ["K3DM_JOB_DIR"]) == tmp_path
     assert Path(os.environ["K3DM_RUN_DIR"]) == run_dir
+    assert Path(os.environ["K3DM_COMMAND_LEDGER"]) == ledger_path
     monkeypatch.setattr(wh, "JOB_DIR", tmp_path)
     monkeypatch.setattr(wh, "RUN_DIR", run_dir)
+    monkeypatch.setattr(config, "JOB_DIR", tmp_path)
+    if getattr(wh, "commands", None) is not None and hasattr(wh.commands, "COMMAND_LEDGER"):
+        monkeypatch.setattr(wh.commands, "COMMAND_LEDGER", ledger_path)
     monkeypatch.setattr(lifecycle, "JOB_DIR", tmp_path)
     assert wh.JOB_DIR == tmp_path
     assert lifecycle.JOB_DIR == tmp_path
@@ -168,8 +194,149 @@ def _post(path, body, *, role="admin", actor=""):
     return responses[0]
 
 
+def _get(path, *, role="admin"):
+    handler = object.__new__(wh._Handler)
+    handler.path = path
+    handler.headers = {}
+    responses = []
+    handler._auth = lambda: True
+    handler._token_role = role
+    handler._json = lambda status, payload: responses.append((status, payload))
+    handler.do_GET()
+    assert len(responses) == 1
+    return responses[0]
+
+
+@pytest.mark.parametrize("status_value", ["running", "queued"])
+def test_N2_restart_records_unrecoverable_jobs_as_lost(monkeypatch, tmp_path, status_value):
+    _setup_webhook(monkeypatch, tmp_path)
+    job = tmp_path / "a1b2c3d4"
+    job.mkdir()
+    (job / "action").write_text("up")
+    (job / "status").write_text(status_value)
+    wh._clear_stale_jobs()
+    assert (job / "status").read_text() == "lost"
+
+
+def test_N2_over_age_cluster_job_is_lost(monkeypatch, tmp_path):
+    _setup_webhook(monkeypatch, tmp_path)
+    monkeypatch.setattr(wh, "_running_cluster_job", _REAL_RUNNING_CLUSTER_JOB)
+    job = tmp_path / "a1b2c3d4"
+    job.mkdir()
+    (job / "action").write_text("up")
+    (job / "status").write_text("queued")
+    old = 1
+    os.utime(job, (old, old))
+    monkeypatch.setattr(wh, "_MAX_JOB_AGE_SECS", 1)
+    assert wh._running_cluster_job() is None
+    assert (job / "status").read_text() == "lost"
+
+
+def test_N7_live_job_from_before_restart_blocks_new_cluster_job(monkeypatch, tmp_path):
+    _setup_webhook(monkeypatch, tmp_path)
+    monkeypatch.setattr(wh, "_running_cluster_job", _REAL_RUNNING_CLUSTER_JOB)
+    old_job = tmp_path / "a1b2c3d4"
+    old_job.mkdir()
+    (old_job / "action").write_text("up")
+    (old_job / "provider").write_text("aws")
+    (old_job / "status").write_text("running")
+    (old_job / "pid").write_text(json.dumps({"pid": os.getpid(), "started_ts": "2026-12-02T00:00:00+00:00", "start_tv": [1, 2]}))
+    if getattr(wh, "commands", None) is not None and hasattr(wh.commands, "process_matches"):
+        monkeypatch.setattr(wh.commands, "process_matches", lambda _job: (
+            "ok", {"pid": os.getpid(), "started_ts": "2026-12-02T00:00:00+00:00", "start_tv": [1, 2]},
+        ))
+    wh._clear_stale_jobs()
+    status, payload = _post("/api/v1/cluster", {"action": "up", "provider": "aws"})
+    assert status == 409, payload
+
+
 def _read_delivery(job_dir):
     return [json.loads(line) for line in (job_dir / "delivery.jsonl").read_text(encoding="utf-8").splitlines()]
+
+
+@pytest.mark.parametrize(("path", "body"), [
+    ("/api/v1/cluster", {"action": "up"}),
+    ("/api/v1/cluster", {"action": "up", "provider": "unknown"}),
+    ("/api/v1/cluster-resume", {}),
+    ("/api/v1/cluster-resume", {"provider": "hostinger"}),
+    ("/api/v1/cluster-refresh", {}),
+    ("/api/v1/cluster-refresh", {"provider": "hub"}),
+])
+def test_mutating_cluster_routes_reject_missing_provider_before_overlap_lock(monkeypatch, tmp_path, path, body):
+    _setup_webhook(monkeypatch, tmp_path)
+    before = set(tmp_path.iterdir())
+    wh._JOB_OVERLAP_LOCK.acquire()
+    try:
+        status, payload = _post(path, body)
+    finally:
+        wh._JOB_OVERLAP_LOCK.release()
+    assert status == 400 and "provider is required" in payload["error"]
+    assert set(tmp_path.iterdir()) == before
+
+
+@pytest.mark.parametrize(("identity", "expected", "message"), [
+    ("ok", 202, None),
+    ("gone", 409, "pid no longer matches the job"),
+    ("unavailable", 503, "cannot check process identity"),
+])
+def test_api_kill_for_detached_jobs_checks_identity_and_returns_contract_codes(
+        monkeypatch, tmp_path, identity, expected, message):
+    _setup_webhook(monkeypatch, tmp_path)
+    job_id = "a1b2c3d4"
+    job = tmp_path / job_id
+    job.mkdir()
+    (job / "status").write_text("detached")
+    (job / "pid").write_text(json.dumps({"pid": 321, "started_ts": "2026-12-02T00:00:00+00:00", "start_tv": [1, 2]}))
+    monkeypatch.setattr(wh, "_safe_job_dir", lambda _job_id: job)
+    monkeypatch.setattr(wh.commands, "process_matches", lambda _path: (identity, {"pid": 321, "started_ts": "2026-12-02T00:00:00+00:00"}))
+    signals = []
+    monkeypatch.setattr(wh.os, "killpg", lambda pid, sig: signals.append((pid, sig)))
+    status, body = _post("/api/v1/cluster", {"action": "kill", "job_id": job_id})
+    assert status == expected
+    if message:
+        assert body["error"] == message
+    else:
+        assert body == {"status": "detached", "kill_requested": True, "job_id": job_id}
+        assert (job / "status").read_text() == "detached"
+    assert signals == ([(321, wh.signal.SIGTERM)] if identity == "ok" else [])
+
+
+def test_make_route_refuses_while_detached_make_child_exists(monkeypatch, tmp_path):
+    ctx = _setup_webhook(monkeypatch, tmp_path)
+    detached = tmp_path / "detached-make"
+    detached.mkdir()
+    (detached / "target").write_text("test-all")
+    (detached / "status").write_text("detached")
+    status, payload = _post("/api/v1/make", {"target": "test-all"})
+    assert status == 409 and "detached" in payload["error"]
+    assert not ctx["threads"]
+
+
+def test_cluster_route_refuses_while_detached_cluster_child_exists(monkeypatch, tmp_path):
+    ctx = _setup_webhook(monkeypatch, tmp_path)
+    monkeypatch.setattr(wh, "_running_cluster_job", _REAL_RUNNING_CLUSTER_JOB)
+    detached = tmp_path / "a1b2c3d4"
+    detached.mkdir()
+    (detached / "action").write_text("up")
+    (detached / "status").write_text("detached")
+    status, payload = _post("/api/v1/cluster", {"action": "up", "provider": "aws"})
+    assert status == 409 and "a1b2c3d4" in payload["error"]
+    assert not ctx["threads"]
+
+
+@pytest.mark.parametrize(("status_value", "classification"), [
+    ("lost", "lost"),
+    ("detached", "in_progress"),
+])
+def test_job_status_route_classifies_lost_terminal_and_detached_in_progress(
+        monkeypatch, tmp_path, status_value, classification):
+    _setup_webhook(monkeypatch, tmp_path)
+    job = tmp_path / "c0ffee00"
+    job.mkdir()
+    (job / "status").write_text(status_value)
+    status, payload = _get("/api/v1/status/c0ffee00")
+    assert status == 200 and payload["status"] == status_value
+    assert payload["result_classification"] == classification
 
 
 def test_BM1_make_with_notify_route_persists_and_posts_in_one_thread(monkeypatch, tmp_path):
@@ -302,7 +469,7 @@ def test_BM3_map_change_after_creation_does_not_move_later_or_orphan_messages(mo
     wh._clear_stale_jobs()
     assert ctx["http_calls"][-1][1]["channel"] == "C11111111"
     assert ctx["http_calls"][-1][1]["thread_ts"] == "1700000001.000001"
-    assert "orphaned" in ctx["http_calls"][-1][1]["text"]
+    assert "lost" in ctx["http_calls"][-1][1]["text"]  # agent-audit: allow assert-removed plan 2 renames the restart outcome orphaned -> lost (M2/N2)
     assert all(body.get("channel") == "C11111111" for _, body in ctx["http_calls"])
 
 
@@ -635,7 +802,7 @@ def test_cloud_runner_cluster_refuses_active_tier2_job(monkeypatch, tmp_path, ta
     (tier2 / "target").write_text(target)
     (tier2 / "status").write_text(status_value)
     (tier2 / "via").write_text("bridge")
-    status, payload = _post("/api/v1/cluster", {"action": "down"}, role="cloud-runner")
+    status, payload = _post("/api/v1/cluster", {"action": "down", "provider": "aws"}, role="cloud-runner")
     assert status == 409
     assert "tier2-job" in payload["error"]
     assert not wh._MAKE_JOB_LOCK.locked()
@@ -659,7 +826,7 @@ def test_admin_cluster_request_is_not_refused_by_tier2_check(monkeypatch, tmp_pa
     tier2.mkdir()
     (tier2 / "target").write_text("e2e-sandbox")
     (tier2 / "status").write_text("running")
-    status, payload = _post("/api/v1/cluster", {"action": "down"}, role=role)
+    status, payload = _post("/api/v1/cluster", {"action": "down", "provider": "aws"}, role=role)
     assert status == 202
     assert payload["job_id"]
     assert ctx["threads"]
@@ -685,7 +852,7 @@ def test_cloud_runner_sandbox_lock_refuses_cluster_with_via(monkeypatch, tmp_pat
     lock.mkdir()
     (lock / "meta").write_text("owner=test via=bridge token=synthetic\n")
     monkeypatch.setenv("E2E_SANDBOX_LOCK", str(lock))
-    status, payload = _post("/api/v1/cluster", {"action": "up"}, role="cloud-runner")
+    status, payload = _post("/api/v1/cluster", {"action": "up", "provider": "aws"}, role="cloud-runner")
     assert status == 409
     assert payload == {"error": "a Tier 2 run (via=bridge) is active"}
 
@@ -698,7 +865,7 @@ def test_empty_sandbox_lock_override_uses_scratch_report_dir(monkeypatch, tmp_pa
     reports.mkdir()
     monkeypatch.setenv("E2E_REPORT_DIR", str(reports))
     monkeypatch.setenv("E2E_SANDBOX_LOCK", "")
-    status, _payload = _post("/api/v1/cluster", {"action": "down"}, role="cloud-runner")
+    status, _payload = _post("/api/v1/cluster", {"action": "down", "provider": "aws"}, role="cloud-runner")
     assert status == 202
 
 
@@ -735,7 +902,7 @@ def test_concurrent_cloud_runner_down_and_tier2_make_cannot_both_be_accepted(mon
         outcomes.append(_post(path, body, role="cloud-runner"))
 
     workers = [
-        threading.Thread(target=request, args=("/api/v1/cluster", {"action": "down"})),
+        threading.Thread(target=request, args=("/api/v1/cluster", {"action": "down", "provider": "aws"})),
         threading.Thread(target=request, args=("/api/v1/make", {"target": "e2e-sandbox"})),
     ]
     for worker in workers:

@@ -16,6 +16,7 @@ from webhook.log import get_logger
 from webhook.failure_notes import write_failure_note
 from webhook import notify_routes
 from webhook.redact import mask_env_values, scrub_credentials, tildify_home
+from webhook import commands
 
 __all__ = [
     "_run_cleanup", "_run_make_target", "_run_upgrade", "_run_cluster",
@@ -192,7 +193,6 @@ def _run_make_target(job_id, argv_tail, timeout, actor, via="webhook"):
         return 124, True
 
     try:
-        (job_dir / "status").write_text("running")
         log_file.touch()
         _notify_job(job_id, f"🛠️ *make {label}* started by {actor} — job `{job_id}`")
         cmd = ["make", "--no-print-directory", *_make_target_argv(argv_tail)]
@@ -203,6 +203,8 @@ def _run_make_target(job_id, argv_tail, timeout, actor, via="webhook"):
         progress_timer.daemon = True
         progress_timer.start()
         pid = _spawn_job(cmd, log_file, cwd=REPO_ROOT, env=env)
+        commands.record_pid(job_dir, pid)
+        commands.set_status(job_dir, "running", kind="child", pid=pid)
         rc, timed_out = _wait(pid)
         output = log_file.read_text(errors="replace") if log_file.exists() else ""
         if len(output.encode()) > 1024 * 1024:
@@ -219,7 +221,7 @@ def _run_make_target(job_id, argv_tail, timeout, actor, via="webhook"):
         else:
             status, icon, verdict = "failed", "❌", f"failed (rc {rc})"
         _LOG.info("job=%s make=%s status=%s rc=%s", job_id, label, status, rc)
-        (job_dir / "status").write_text(status)
+        commands.set_status(job_dir, status)
         (job_dir / "exit_code").write_text(str(rc))
         if argv_tail == ["test-all"] and "[k3dm-test-metrics] metrics pushed:" not in output:
             publish_test_metrics = _helpers.get("publish_test_metrics")
@@ -247,10 +249,10 @@ def _run_upgrade(job_id, chart_version, stage):
             _f.write(msg + "\n")
 
     def _finish(status):
-        (job_dir / "status").write_text(status)
+        commands.set_status(job_dir, status)
 
     try:
-        (job_dir / "status").write_text("running")
+        commands.set_status(job_dir, "running", kind="in_process")
         env_label = "dev" if stage == "acg" else "infra"
 
         # Idempotency check
@@ -305,8 +307,6 @@ def _run_cluster(job_id, action, provider="aws", dry_run=False, trust_vault_ca=F
         with open(_out_file, "a") as _f:
             _f.write(msg + "\n")
 
-    _notify_job(job_id, f"🚀 *cluster-{action}* ({provider}) started — job `{job_id}`")
-
     def _post_progress():
         nonlocal _progress_timer, _last_line_count, _stall_tick_count, _stall_analyzed, _last_progress_tail
         elapsed = int((datetime.datetime.now(datetime.timezone.utc).timestamp() - _start) / 60)
@@ -346,7 +346,7 @@ def _run_cluster(job_id, action, provider="aws", dry_run=False, trust_vault_ca=F
             _progress_timer.cancel()
         with _running_procs_lock:
             _running_procs.pop(job_id, None)
-        (job_dir / "status").write_text(status)
+        commands.set_status(job_dir, status)
         emoji = "✅" if status == "success" else "❌"
         elapsed_secs = int(datetime.datetime.now(datetime.timezone.utc).timestamp() - _start)
         elapsed = elapsed_secs // 60
@@ -381,12 +381,15 @@ def _run_cluster(job_id, action, provider="aws", dry_run=False, trust_vault_ca=F
             _spawn_env["DRY_RUN"] = "1"
         if trust_vault_ca:
             _spawn_env["K3DM_ALLOW_GUI_SECURITY_AGENT"] = "1"
-        _progress_timer = threading.Timer(120, _post_progress)
-        _progress_timer.daemon = True
-        _progress_timer.start()
         pid = _posix_spawn_job(cmd, _out_file, cwd=REPO_ROOT, env=_spawn_env)
         with _running_procs_lock:
             _running_procs[job_id] = pid
+        commands.record_pid(job_dir, pid)
+        commands.set_status(job_dir, "running", kind="child", pid=pid)
+        _notify_job(job_id, f"🚀 *cluster-{action}* ({provider}) started — job `{job_id}`")
+        _progress_timer = threading.Timer(120, _post_progress)
+        _progress_timer.daemon = True
+        _progress_timer.start()
         timeout = 120 if trust_vault_ca else _cluster_job_timeout(action)
         deadline = time.monotonic() + timeout
         timed_out = False
@@ -482,7 +485,7 @@ def _run_cluster_resume(job_id, provider="aws"):
             _progress_timer.cancel()
         with _running_procs_lock:
             _running_procs.pop(job_id, None)
-        (job_dir / "status").write_text(status)
+        commands.set_status(job_dir, status)
         emoji = "✅" if status == "success" else "❌"
         elapsed_secs = int(datetime.datetime.now(datetime.timezone.utc).timestamp() - _start)
         elapsed = elapsed_secs // 60
@@ -503,6 +506,8 @@ def _run_cluster_resume(job_id, provider="aws"):
         pid = _posix_spawn_job(cmd, _out_file, cwd=REPO_ROOT)
         with _running_procs_lock:
             _running_procs[job_id] = pid
+        commands.record_pid(job_dir, pid)
+        commands.set_status(job_dir, "running", kind="child", pid=pid)
         _, _status = os.waitpid(pid, 0)
         _rc = os.WEXITSTATUS(_status) if os.WIFEXITED(_status) else -os.WTERMSIG(_status)
         _exit_status = str(_rc)
@@ -543,7 +548,7 @@ def _run_cluster_refresh(job_id, response_url, thread_ts=None):
         lines.append(msg + "\n")
 
     def _finish(status):
-        (job_dir / "status").write_text(status)
+        commands.set_status(job_dir, status)
         report = _redact_secrets("".join(lines))
         if len(report) > 3400:
             report = (report[:1600]
@@ -554,6 +559,7 @@ def _run_cluster_refresh(job_id, response_url, thread_ts=None):
         _notify_job(job_id, output)
 
     try:
+        commands.set_status(job_dir, "running", kind="in_process")
         _write_log("🔄 *ACG Refresh* — refreshing credentials + SSH tunnel…")
         import shlex as _shlex_ref
         repo_root = REPO_ROOT
@@ -590,13 +596,13 @@ def _run_hostinger_refresh(job_id, response_url, thread_ts=None):
         lines.append(msg + "\n")
 
     def _finish(status):
-        (job_dir / "status").write_text(status)
+        commands.set_status(job_dir, status)
         output = f"{_redact_secrets(''.join(lines)).rstrip()}\n\n— job `{job_id}`\n"
         (job_dir / "output").write_text(output)
         _notify_job(job_id, output)
 
     try:
-        (job_dir / "status").write_text("running")
+        commands.set_status(job_dir, "running")
         import shlex as _shlex_hr
         repo_root = REPO_ROOT
         _write_log("🔄 *Hostinger refresh* — restoring kubeconfig + ArgoCD registration…")

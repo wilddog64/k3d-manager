@@ -343,6 +343,17 @@ _write_agent_state() {
   run ! grep -q -- '-H\|Authorization' "$BATS_TEST_TMPDIR/curl.args"
 }
 
+@test 'agents: a fresh detached job defers without advancing state' {
+  _prepare_agent_change
+  mkdir -p "$K3DM_JOB_DIR/job-detached"
+  printf 'detached\n' > "$K3DM_JOB_DIR/job-detached/status"
+  run --separate-stderr env PROMOTE_TO_SHA="$CHANGED_SHA" "$WORK/bin/k3dm-hub-deploy" agent-change
+  [ "$status" -eq 3 ]
+  [[ "$output" == *'; agents pending'* && "$stderr" == *'webhook job job-detached is detached'* ]]
+  [ "$(grep -cx restart-webhook "$CALLS" || true)" -eq 0 ]
+  run ! grep -q '^agents ' "$HOME/.local/share/k3d-manager/hub-deploy/state"
+}
+
 @test 'agents: a fresh queued job defers without advancing state' {
   _prepare_agent_change
   mkdir -p "$K3DM_JOB_DIR/job-queued"

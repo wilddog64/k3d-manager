@@ -49,7 +49,7 @@ REQUIRED_FIELDS = {"schema", "action", "args", "requested_by", "requested_at", "
 ARTIFACT_KEEP = max(1, int(os.environ.get("K3DM_CLOUD_ARTIFACT_KEEP", "50")))
 STATE_DIR = Path(os.environ.get(
     "K3DM_CLOUD_BRIDGE_STATE", str(Path.home() / ".k3d-manager" / "cloud-bridge")))
-TERMINAL_JOB_STATES = ("success", "failed", "killed")
+TERMINAL_JOB_STATES = ("success", "failed", "killed", "lost")
 MAX_JUNIT_BYTES = 512 * 1024
 SLOW_ACTIONS = frozenset({"health"})
 LIFECYCLE_TIMEOUTS = {"sandbox-up": 3600, "sandbox-down": 1800}
@@ -444,7 +444,7 @@ def _iso_utc(timestamp):
 
 def _result_classification(status):
     """Describe whether a terminal result is passed or still untriaged."""
-    return {"success": "passed", "failed": "failed_untriaged"}.get(status, "in_progress")
+    return {"success": "passed", "failed": "failed_untriaged", "lost": "lost"}.get(status, "in_progress")
 
 
 def _published_artifacts(repo, ref, job_id):

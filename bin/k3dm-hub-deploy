@@ -341,7 +341,7 @@ else
       if [[ -d "$job_dir" ]]; then
         while IFS= read -r status_file; do
           job_state="$(_run_command --soft -- tr -d '[:space:]' < "$status_file" 9>&-)"
-          [[ "$job_state" == queued || "$job_state" == running ]] || continue
+          [[ "$job_state" == queued || "$job_state" == running || "$job_state" == detached ]] || continue
           stamp="$(lock_stamp "$status_file" 9>&-)" || continue
           if (( stamp >= now - 10800 )); then
             job_id="${status_file%/status}"; job_id="${job_id##*/}"

@@ -28,6 +28,7 @@ SHOPPING_CARTS_ROOT = os.environ.get(
 )
 TOKEN_FILE = Path.home() / ".k3dm" / "webhook-token"
 JOB_DIR = Path(os.environ.get("K3DM_JOB_DIR", Path.home() / ".local/share/k3d-manager/webhook-jobs"))
+COMMAND_LEDGER = Path(os.environ.get("K3DM_COMMAND_LEDGER", JOB_DIR.parent / "commands.jsonl"))
 SCREENSHOT_DIR = Path.home() / ".local" / "share" / "k3d-manager" / "screenshots"
 AUDIT_DIR = Path.home() / ".local" / "share" / "k3d-manager" / "audit"
 RUN_DIR = Path(os.environ.get("K3DM_RUN_DIR", Path.home() / ".local/share/k3d-manager/run"))

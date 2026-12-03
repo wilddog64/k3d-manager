@@ -39,7 +39,7 @@ _prune_webhook_jobs() {
   for path in "${K3DM_JOB_DIR}"/*; do
     [[ -d "${path}" && -f "${path}/status" ]] || continue
     status="$(<"${path}/status")"
-    [[ "${status}" == running || "${status}" == queued ]] && continue
+    [[ "${status}" == running || "${status}" == queued || "${status}" == detached ]] && continue
     mtime="$(_file_mtime "${path}")"
     if [[ "${mtime}" -lt "${cutoff}" ]]; then
       rm -rf "${path}"

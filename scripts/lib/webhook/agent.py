@@ -22,6 +22,7 @@ from webhook.render import (
     _fetch_thread_context, _post_slack_bot, _slack_post, _start_bot_thread,
     _redact_thread_question,
 )
+from webhook import commands
 
 __all__ = [
     "_call_gemini",
@@ -361,7 +362,7 @@ def _run_cluster_ask(job_id, agent, question, response_url, thread_ts=None, max_
     def _finish(text, status="success"):
         if _fix_denied:
             text = "⚠️ Fix actions require *operator* role — ran read-only.\n\n" + text
-        (job_dir / "status").write_text(status)
+        commands.set_status(job_dir, status)
         (job_dir / "output").write_text(text)
         if bot_thread:
             if not _post_slack_bot(text, thread_ts=thread_ts):
@@ -427,6 +428,7 @@ def _run_cluster_ask(job_id, agent, question, response_url, thread_ts=None, max_
         return
 
     try:
+        commands.set_status(job_dir, "running", kind="in_process")
         _ctx_block = (
             f"\n\n---THREAD CONTEXT START---\n{thread_context}\n---THREAD CONTEXT END---"
             if thread_context else ""

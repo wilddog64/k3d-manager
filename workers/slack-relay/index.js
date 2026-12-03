@@ -483,7 +483,8 @@ async function handle(req, event) {
   }
 
   if (command === '/cluster-refresh') {
-    const provider = resolveProvider(text, 'hostinger')
+    const { provider, error } = resolveProviderStrict(text)
+    if (error) return jsonReply(`${error}. Usage: \`/cluster-refresh <cluster>\`\nClusters: \`aws\`, \`gcp\`, \`az\`, \`hostinger\`\nExample: \`/cluster-refresh hostinger\``, threadTs)
     const payload = { provider, response_url: responseUrl }
     if (threadTs) payload.thread_ts = threadTs
     event.waitUntil((async () => {

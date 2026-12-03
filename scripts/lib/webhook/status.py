@@ -10,6 +10,7 @@ from webhook.render import _slack_post, _post_slack_bot, _start_bot_thread
 from webhook.agent import _call_gemini
 from webhook.untrusted import fence, filter_suggestion
 from webhook.redact import mask_env_values, scrub_credentials
+from webhook import commands
 
 __all__ = [
     "_run_cluster_status", "_format_status_summary_slack",
@@ -150,7 +151,7 @@ def _run_cluster_status(job_id, response_url, thread_ts=None, provider=None, cha
         lines.append(msg + "\n")
 
     def _finish(status):
-        (job_dir / "status").write_text(status)
+        commands.set_status(job_dir, status)
         output = _redact_secrets("".join(lines))
         if len(output) > 3400:
             output = (output[:1600]
@@ -177,7 +178,7 @@ def _run_cluster_status(job_id, response_url, thread_ts=None, provider=None, cha
         return False
 
     try:
-        (job_dir / "status").write_text("running")
+        commands.set_status(job_dir, "running")
         provider = _resolve_provider(provider)
         app_context = _provider_context(provider)
         acg_probe = _acg_stack_probe(provider)
@@ -436,7 +437,7 @@ def _run_hostinger_status(job_id, response_url, thread_ts=None, provider=None, c
         lines.append(msg + "\n")
 
     def _finish(status):
-        (job_dir / "status").write_text(status)
+        commands.set_status(job_dir, status)
         report = _redact_secrets("".join(lines))
         if len(report) > 3400:
             report = (report[:1600]
@@ -448,7 +449,7 @@ def _run_hostinger_status(job_id, response_url, thread_ts=None, provider=None, c
             _notify_job(job_id, output)
 
     try:
-        (job_dir / "status").write_text("running")
+        commands.set_status(job_dir, "running")
         _write_log(_hostinger_status_text())
         _finish("success")
     except Exception as exc:
@@ -465,7 +466,7 @@ def _run_cluster_diagnostics(job_id, response_url, thread_ts=None, channel_id=""
         lines.append(msg + "\n")
 
     def _finish(status):
-        (job_dir / "status").write_text(status)
+        commands.set_status(job_dir, status)
         output = scrub_credentials(_redact_secrets("".join(lines)))
         (job_dir / "output").write_text(output)
         if not _post_status_report(job_dir, response_url, output, channel_id, thread_ts):
