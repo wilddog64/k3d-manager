@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.11 — child B2: PR #13 review fixes
 
-**Status:** APPROVED — ready for dispatch
+**Status:** LANDED — tw-stock-demo@970197b2 (auto: land 2026-12-03; verify pending); ready for dispatch
 **Parent:** `docs/plans/tw-stock-demo-v0.0.11-trading-day-axis.md` (rev 2c); follows child B (`tsd-v011-child-b-trading-day-panels`, landed `d434046`)
 **Intent approved:** operator, 2026-12-03
 **Intent approval words:** "approved" (parent I1-I6, E1-E6). These fixes make the landed code meet those approved lines; no new intent.
