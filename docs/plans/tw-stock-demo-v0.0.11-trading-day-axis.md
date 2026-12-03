@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.11 — K-line and volume on a trading-day axis (no weekend or holiday gaps)
 
-**Status:** DRAFT rev 2b — blind reviews folded in (Neon and Fable, both NEEDS FIXES rev 1, all findings confirmed by Claude); awaiting intent approval
+**Status:** DRAFT rev 2c — blind reviews folded in (Neon and Fable, both NEEDS FIXES rev 1, all findings confirmed by Claude); awaiting intent approval
 **Approval:** operator, 2026-12-03 — "go ahead to write v0.0.11 spec, have neon/fable review them then send me intents"
 **Intent approved:** pending
 **Supersedes:** `docs/plans/tw-stock-demo-v0.0.10-kline-trading-day-axis.md` (placeholder; its proof steps 1-3 are done below)
@@ -168,9 +168,14 @@ Rules for both scripts:
   `down_`; nulls draw nothing.
 - Low marker (D4): `kline.js` computes `minIdx` itself (lowest non-null `low`, earliest date on ties, matching the old
   annotation's `ORDER BY low, trade_date LIMIT 1`) and emits a candlestick `markPoint` `{ coord: [d[minIdx], minLow],
-  value: 'Low ' + <formatted minLow> }`; no ECharts `type: 'min'`. Likewise `maxIdx` (highest non-null `high`, earliest
-  date on ties) gives `{ coord: [d[maxIdx], maxHigh], value: 'High ' + <formatted maxHigh> }`. Exactly one Low and one
-  High marker per chart, on both K-lines.
+  value: <label> }`; no ECharts `type: 'min'`. Likewise `maxIdx` (highest non-null `high`, earliest
+  date on ties) gives `{ coord: [d[maxIdx], maxHigh], value: <label> }`. Exactly one Low and one
+  High marker per chart, on both K-lines. **Label style from the friend's sample** (2026-12-03,
+  [`docs/tw-stock-demo/evidence/2026-12-03-friend-sample-high-low-markers.jpg`](../tw-stock-demo/evidence/2026-12-03-friend-sample-high-low-markers.jpg)):
+  text `最高 49,968.92(10/6)` in red beside the highest candle and `最低 35,442.41(11/23)` in green beside the lowest,
+  with a short arrow pointing at the candle; value with thousands separators and 2 decimals, date as `M/D` (no
+  leading zeros). Implement as a `markPoint` with an arrow `symbol` and a `label.formatter` (rich text, not HTML).
+  The sample's last-price tag on the right axis (price and % change) is not in v0.0.11.
 - Threat-model limits: none of the banned names listed there.
 
 ### Change B2 — `dashboards/tw-stock-demo.json` panels 1, 7, 8, 9 and `dashboards/tw-stock-taiex.json` panels 1, 2
@@ -218,7 +223,7 @@ New tests:
   with 70 seeded trading days and a range starting at day 61, the first row's `ma5` equals the average of days 57-61.
 - `tests/test_echarts_scripts.py` (new; runs each script in `node` with a stub `context`): a frame with a weekend gap
   (Fri → Mon) and a holiday gap gives `xAxis.type == 'category'` and `xAxis.data` equal to exactly the input dates;
-  candle data `[open, close, low, high]`; MA series `showSymbol: false`; the Low marker on the earliest lowest low and the High marker on the earliest highest high;
+  candle data `[open, close, low, high]`; MA series `showSymbol: false`; the Low marker on the earliest lowest low and the High marker on the earliest highest high, with labels exactly `最低 <n>(<M/D>)` / `最高 <n>(<M/D>)`;
   a frame with no series and a zero-row frame both return `{}`; label formatter output for a year boundary (D8);
   tooltip/axis formatters produce 2 decimals (K-line) and 0 (bars) with no currency symbol (D7). A source scan asserts
   none of the threat-model banned names appear in either script (N5). When `node` is missing it skips, unless
