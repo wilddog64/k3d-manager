@@ -34,3 +34,11 @@ Files table two ways. Plan 1's land also needed `--allow-out-of-scope` for a fil
 1. In land's loop, treat a pattern ending in `/` as a prefix (`$pattern*`), matching the overlap check; add a bats case
    with a directory row and a nested file (red today), plus a control that a sibling directory stays out of scope.
 2. Share one Files parser between both gates (`dispatch_overlap.py` already parses rows and annotations).
+
+## Recurrence — 2026-12-03, plan 4 (`v148-p4-waiting-queue`)
+
+m4, 2026-12-03: land refused the seven fixtures under the spec's row `` `scripts/tests/fixtures/waiting/` ``
+(`docs/plans/v1.48.0-operator-waiting-queue.md`, Files table) as out of scope; every other file matched. Verification
+had passed (15/15 pytest, ruff, lint-python, nine mutants killed). Third land to hit this (plan 1, plan 3, plan 4); each
+needs an operator approval for `--allow-out-of-scope`, which also stops the check from catching a genuinely
+out-of-scope file in the same land.
