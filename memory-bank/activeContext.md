@@ -71,3 +71,4 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 - 2026-12-02 — plan 3 LANDED `b6483020` (--allow-out-of-scope, operator "yes", 2 fixtures), offline_tested. Next: Change 2 report (E2, real transcripts).
 - 2026-12-02 — plan 3 E2 blocked: landed rules miss 98-100% of real dispatch/land/test commands (spec defect: hand-written examples). Child A spec written with prototype proof (0 of 3,117 real runs unlabelled); Neon review next, then dispatch.
 - 2026-12-02 — TAIEX child A LANDED `48d49b13` (hub Grafana PVC + Recreate, no init-chown), offline_tested: bats 7/7 bash 5+3.2, 3 red pre-change, 4 mutants, helm 67.9.0 render: emptyDir->PVC, ACG identical. Live needs operator patch+hub-deploy.
+- 2026-12-02 — tw-stock-demo CI LANDED `12d2073` on v0.0.10, offline_tested: make test-all green (3 SQL skips), actionlint green, 21/21 guard mutants, guard red with workflow absent. First real run 47027748650 watching; PR v0.0.10->main after green.
