@@ -64,3 +64,4 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 - 2026-12-02 — cleanup: Claude memory 317 → 261 notes (claude-settings `c01023a`); activeContext and progress trimmed (full text archived); 14 finished review worktrees pruned.
 - 2026-12-02 — tw-stock-demo v0.0.10 branch cut (`3866f608`); TAIEX share dispatched `tsd-v010-taiex-share` (Luna). CI spec rev 2 (`3af467b0`, Fable + Neon NEEDS FIXES applied); intents approved, OQ1 keep review/argon.
 - 2026-12-02 — TMPDIR fix LANDED `2d89c7bd` (offline_tested mark; evidence scratchpad tmpdirfix/verify.txt); retrying plan 1 land.
+- 2026-12-02 — **plan 1 LANDED** `5a532fb2` (fast gate green after TMPDIR fix), offline_tested mark; TMPDIR bug VERIFIED. Dispatching plans 2 and 3 (WIP 3 with TAIEX); plan 4 next slot.

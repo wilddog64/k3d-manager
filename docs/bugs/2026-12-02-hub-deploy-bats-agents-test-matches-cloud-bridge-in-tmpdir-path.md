@@ -1,6 +1,6 @@
 # hub_deploy.bats "agents: changed webhook code restarts once" fails whenever TMPDIR contains "cloud-bridge"
 
-**Status:** LANDED `2d89c7bd` (2026-12-02) — offline_tested; bash 5 70/70 with plain, cloud-bridge, ls-remote and restart-cloud-bridge temp paths; N1 and N3 (restart-cloud-bridge) red on pre-fix; mutants a-c caught. Deviation: the ls-remote half of N3 stays green on pre-fix (no existing FAIL_REMOTE test notices the old stub misfire) — kept as stub hygiene
+**Status:** VERIFIED (2026-12-02; E2 PASS: plan 1 `v148-cloud-bridge-diagnostics` land passed the fast gate, `5a532fb2`) — LANDED `2d89c7bd` — offline_tested; bash 5 70/70 with plain, cloud-bridge, ls-remote and restart-cloud-bridge temp paths; N1 and N3 (restart-cloud-bridge) red on pre-fix; mutants a-c caught. Deviation: the ls-remote half of N3 stays green on pre-fix (no existing FAIL_REMOTE test notices the old stub misfire) — kept as stub hygiene
 **Intent approved:** operator, 2026-12-02
 **Intent approval words:** "approved for both" (rev 1 intent lines 1-3, evidence intents E1-E2)
 **Approval:** operator, 2026-12-02 — `--allow-overlap` at dispatch ("approved for both"; plan 1's frozen Files row claims `scripts/tests/bin/`, its diff does not touch `hub_deploy.bats`)
@@ -10,7 +10,6 @@
 **Introducing change reviewed:** unknown
 **Triage:** fix now in v1.48.0 — operator, 2026-12-02 ("go with your recommendation": fix this test before plan 1's land rather than skip the fast gate)
 **Branch:** `k3d-manager-v1.48.0`
-**Waiting on:** live check — plan 1 land retry (E2), since 2026-12-02
 **Prior art:** `docs/bugs/2026-11-21-hub-deploy-bats-catch-up-test-races-git-index-lock.md` — read, different root cause (Claude first attributed plan 1's failures to that race; wrong)
 
 ## What happened
