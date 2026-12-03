@@ -77,6 +77,46 @@ def test_rule_near_miss(tool, inp):
         assert result is None
 
 
+@pytest.mark.parametrize("command,expected", [
+    ('cd /repo; bin/k3dm-codex-dispatch land --slug s --test "make test"', "verify_land"),
+    ("git push -q origin b && bin/k3dm-codex-dispatch start --spec docs/plans/p.md --slug s", "dispatch"),
+    ("/repo/bin/k3dm-codex-dispatch start --spec p --role review --parent s", "review"),
+    ("bin/k3dm-codex-dispatch status s 2>&1 | tail -3", "dispatch"),
+    ("cd /x\nbin/k3dm-codex-dispatch mark --slug s --state offline_tested", "verify_land"),
+    ("W=/x; cd $W; env -i HOME=/h PATH=/p TZ=UTC python3 -m pytest -q t.py", "verify_land"),
+    ("env -i HOME=/h PATH=/p bash --norc --noprofile -c 'bats a.bats'", "verify_land"),
+    ("TZ=UTC /opt/homebrew/bin/bats a.bats", "verify_land"),
+    ("cd /repo; gh pr view 5 --json state", "release"),
+    ("( cd /x; TZ=UTC bats a.bats )", "verify_land"),
+    ("{ bin/k3dm-codex-dispatch status s; }", "dispatch"),
+    ("for s in a b; do bin/k3dm-codex-dispatch mark --slug $s --state offline_tested; done", "verify_land"),
+    ("timeout 600 bin/k3dm-codex-dispatch land --slug s --no-test", "verify_land"),
+    ("gh pr view 5 && bin/k3dm-codex-dispatch land --slug s", "verify_land"),
+    ("bin/k3dm-codex-dispatch status s && bin/k3dm-codex-dispatch land --slug s", "verify_land"),
+    ("bats a.bats && make find-similar-docs Q=x", "bug"),
+    ("sleep 1 & bin/k3dm-codex-dispatch start --spec p", "dispatch"),
+    ("/bin/bash -lc 'bats a.bats'", "verify_land"),
+    ("env -u FOO -C /repo bats a.bats", "verify_land"),
+    ("timeout -s TERM 600 bats a.bats", "verify_land"),
+])
+def test_real_command_shapes(command, expected):
+    assert coord_activity._matches({"name": "Bash"}, {"command": command}) == expected
+
+
+@pytest.mark.parametrize("command", [
+    "echo bin/k3dm-codex-dispatch land",
+    "grep pytest x",
+    "cat bin/k3dm-codex-dispatch",
+    "echo make test-only",
+    "git log -- docs/bugs",
+    "for f in a; do echo bats; done",
+    "cat > /x <<'EOF'\nbats a.bats\nbin/k3dm-codex-dispatch land --slug s\nEOF",
+    "python3 - <<EOF\nbats x\nEOF",
+])
+def test_real_command_near_misses(command):
+    assert coord_activity._matches({"name": "Bash"}, {"command": command}) is None
+
+
 def test_output_redaction_and_no_writes(tmp_path):
     assert_fixture(FIXTURE)
     before = sorted(str(p.relative_to(FIXTURE)) for p in FIXTURE.rglob("*"))

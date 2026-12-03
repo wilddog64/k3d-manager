@@ -29,6 +29,143 @@ def _tokens(command):
         return []
 
 
+_CONTROL_WORDS = {"!", "do", "then", "else", "if", "while", "until", "time",
+                  "builtin", "command", "exec", "nohup"}
+
+
+def _strip_heredocs(command):
+    lines = command.splitlines(keepends=True)
+    kept = []
+    skipping = False
+    delimiter = ""
+    for line in lines:
+        if skipping:
+            if line.strip() == delimiter:
+                skipping = False
+            continue
+        kept.append(line)
+        match = re.search(r"<<(-?)[ \t]*(?:'([^']+)'|\"([^\"]+)\"|([A-Za-z_][A-Za-z0-9_]*))", line)
+        if match:
+            delimiter = next(value for value in match.groups()[1:] if value is not None)
+            skipping = True
+    return "".join(kept)
+
+
+def _lex(command):
+    try:
+        lexer = shlex.shlex(_strip_heredocs(command), posix=True, punctuation_chars="();<>|&\n")
+        lexer.whitespace = " \t\r"
+        lexer.whitespace_split = True
+        return list(lexer)
+    except ValueError:
+        return []
+
+
+def _segments(tokens):
+    result, current = [], []
+    for token in tokens:
+        if token and all(char in ";&|\n" for char in token):
+            if current:
+                result.append(current)
+                current = []
+        else:
+            current.append(token)
+    if current:
+        result.append(current)
+    return result
+
+
+def _basename(word):
+    return word.rsplit("/", 1)[-1]
+
+
+def _normalise(tokens):
+    words = list(tokens)
+    while True:
+        before = words[:]
+        out = []
+        index = 0
+        while index < len(words):
+            word = words[index]
+            index += 1
+            if word in ("(", ")", "{", "}") or word in _CONTROL_WORDS or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", word):
+                continue
+            base = _basename(word)
+            if base == "env":
+                while index < len(words):
+                    arg = words[index]
+                    if re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", arg):
+                        index += 1
+                    elif arg in ("-u", "-C", "-S"):
+                        index += 2
+                    elif arg.startswith("-"):
+                        index += 1
+                    else:
+                        break
+                continue
+            if base == "timeout":
+                while index < len(words) and words[index].startswith("-"):
+                    option = words[index]
+                    index += 1
+                    if option in ("-k", "-s") and index < len(words):
+                        index += 1
+                if index < len(words):
+                    index += 1  # duration
+                continue
+            out.append(word)
+        words = out
+        if words == before:
+            return words
+
+
+def _command_segments(command):
+    segments = _segments(_lex(command))
+    result = []
+    for segment in segments:
+        words = _normalise(segment)
+        shell_index = next((i for i, word in enumerate(words)
+                            if _basename(word) in ("bash", "sh", "zsh")), None)
+        if shell_index is not None:
+            for i in range(shell_index + 1, len(words) - 1):
+                flag = words[i]
+                if flag.startswith("-") and not flag.startswith("--") and "c" in flag[1:]:
+                    result.extend(_command_segments(words[i + 1]))
+                    break
+            else:
+                result.append(words)
+        else:
+            result.append(words)
+    return result
+
+
+def _match_words(words):
+    if words and _basename(words[0]) == "k3dm-codex-dispatch":
+        words = ["codex-dispatch", *words[1:]]
+    if "find-similar-docs" in words:
+        return "bug"
+    if (words[:2] == ["codex-dispatch", "start"] and "--role" in words
+            and "review" in words) or ("make" in words and "codex-dispatch" in words
+                                        and "ROLE=review" in words):
+        return "review"
+    if words[:2] == ["codex-dispatch", "start"]:
+        return "dispatch"
+    if words[:2] == ["codex-dispatch", "status"] or "gate-status" in words:
+        return "dispatch"
+    if words[:2] in (["codex-dispatch", "land"], ["codex-dispatch", "mark"]):
+        return "verify_land"
+    if words[:2] in (["make", "codex-land"], ["make", "test"], ["make", "test-all"]):
+        return "verify_land"
+    if words and (_basename(words[0]) in ("bats", "pytest") or words[:3] == ["python3", "-m", "pytest"]):
+        return "verify_land"
+    if words[:2] in (["make", "codex-dispatch"], ["make", "codex-status"]):
+        return "dispatch"
+    if words[:2] in (["gh", "pr"], ["gh", "release"]) or any(
+        x in words for x in ("hub-deploy", "hub-promote")
+    ):
+        return "release"
+    return None
+
+
 def _matches(tool, inp):
     name = tool.get("name")
     inp = inp if isinstance(inp, dict) else {}
@@ -48,32 +185,22 @@ def _matches(tool, inp):
     if name != "Bash":
         return None
     command = inp.get("command", "")
-    words = _tokens(command) if isinstance(command, str) else []
-    if "find-similar-docs" in words:
-        return "bug"
-    if (words[:2] == ["codex-dispatch", "start"] and "--role" in words
-            and "review" in words) or ("make" in words and "codex-dispatch" in words
-                                        and "ROLE=review" in words):
-        return "review"
-    if words[:2] == ["codex-dispatch", "start"]:
-        return "dispatch"
-    if words[:2] == ["codex-dispatch", "status"] or "gate-status" in words:
-        return "dispatch"
-    if words[:2] == ["codex-dispatch", "land"] or words[:2] == ["codex-dispatch", "mark"]:
-        return "verify_land"
-    if words[:2] in (["make", "codex-land"], ["make", "test"], ["make", "test-all"]):
-        return "verify_land"
-    if words and (words[0] in ("bats", "pytest") or words[:3] == ["python3", "-m", "pytest"]):
-        return "verify_land"
-    if words[:2] == ["make", "codex-dispatch"]:
-        return "dispatch"
-    if words[:2] == ["make", "codex-status"]:
-        return "dispatch"
-    if words[:2] == ["gh", "pr"] or words[:2] == ["gh", "release"] or any(
-        x in words for x in ("hub-deploy", "hub-promote")
-    ):
-        return "release"
-    return None
+    if not isinstance(command, str):
+        return None
+    matches = []
+    for segment in _segments(_lex(command)):
+        original = _tokens(shlex.join(segment))
+        normalised = _normalise(segment)
+        if "make" in normalised and "codex-dispatch" in normalised and "ROLE=review" in original:
+            matches.append("review")
+        activity = _match_words(_tokens(shlex.join(normalised)))
+        if activity:
+            matches.append(activity)
+        for nested in _command_segments(shlex.join(segment)):
+            activity = _match_words(_tokens(shlex.join(nested)))
+            if activity:
+                matches.append(activity)
+    return min(matches, key=ACTIVITIES.index) if matches else None
 
 
 def _default_project_dir():
