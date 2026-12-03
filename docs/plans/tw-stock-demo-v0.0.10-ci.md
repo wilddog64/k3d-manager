@@ -1,8 +1,9 @@
 # tw-stock-demo v0.0.10 — CI: lint, tests and Postgres SQL tests on every PR
 
-**Status:** DRAFT rev 2 — Fable + Neon rev 1 NEEDS FIXES, all findings verified and applied (table at end); intents not approved
+**Status:** READY rev 2 — intents approved 2026-12-02; dispatch when a WIP slot frees and no file overlaps the TAIEX share dispatch
 **Approval:** operator, 2026-12-02 — "Can we setup ci in next run?" (first item for v0.0.10); "can you write the spec and have fable/neon review then send me the intent"
-**Intent approved:** —
+**Intent approved:** operator, 2026-12-02
+**Intent approval words:** "intents pproved and QQ1 go with your suggestion" (rev 2 intent lines 1-3, evidence intents E1-E4; OQ1 = keep `review/argon` name)
 **Repo / branch:** `wilddog64/tw-stock-demo` (public), `v0.0.10` (cut 2026-12-02 from `main` `3866f608`)
 **Filed:** 2026-12-02
 **Risk:** medium — first workflow in a public repo; supply-chain pins and token permissions matter
@@ -117,7 +118,8 @@ say CI runs `make test-all`; fix the stale Docker command at `:24-25` to match `
 
 ## Open question (operator)
 
-- **OQ1 — `review/argon` name.** The status is still Claude's "review addressed" gate, but its name says Argon (retired
+- **OQ1 — `review/argon` name. DECIDED (operator, 2026-12-02): keep the name here; rename in tw-stock-demo, dirused and
+  hoverfocus together later as one change.** The status is still Claude's "review addressed" gate, but its name says Argon (retired
   2026-12-01), and dirused and hoverfocus require the same context. **Recommendation:** keep the name in this plan;
   rename in all three repos together as a separate small change (ideas row), so the three stay consistent.
 
