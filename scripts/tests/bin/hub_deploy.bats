@@ -7,8 +7,12 @@ setup() {
   REPO="$(cd "${BATS_TEST_DIRNAME}/../../.." && pwd)"
   REAL_MAKE="$(command -v make)"
   REAL_GIT="$(command -v git)"
-  WORK="${BATS_TEST_TMPDIR}/scratch-repo"
-  ORIGIN="${BATS_TEST_TMPDIR}/origin.git"
+  local fixture_dir="$BATS_TEST_TMPDIR"
+  if [[ "$BATS_TEST_DESCRIPTION" == "agents: changed webhook code tolerates cloud-bridge in fixture path" ]]; then
+    fixture_dir="${BATS_TEST_TMPDIR}/x-cloud-bridge-x"
+  fi
+  WORK="${fixture_dir}/scratch-repo"
+  ORIGIN="${fixture_dir}/origin.git"
   mkdir -p "$BATS_TEST_TMPDIR/guards"
   export HOME="${BATS_TEST_TMPDIR}/home" XDG_CONFIG_HOME="${BATS_TEST_TMPDIR}/config"
   export K3DM_REPO_SYNC_STATE_DIR="${BATS_TEST_TMPDIR}/repo-sync" K3DM_HUB_DEPLOY_CHECKOUT_WAIT=0
@@ -28,7 +32,7 @@ setup() {
 [[ "$*" == *"-C $TEST_WORK "* ]] || { echo "git escaped fixture: $*" >&2; exit 97; }
 [[ -f "$FIXTURE_ROOT" ]] || exit 98
 printf 'git %s\n' "$*" >> "$CALLS"
-[[ "${FAIL_REMOTE:-0}" != 1 || "$*" != *ls-remote* ]] || exit "${REMOTE_FAIL_CODE:-43}"
+[[ "${FAIL_REMOTE:-0}" != 1 || "${3:-}" != ls-remote ]] || exit "${REMOTE_FAIL_CODE:-43}"
 [[ "$("$REAL_GIT" -C "$TEST_WORK" remote get-url origin)" == "$TEST_ORIGIN" ]]
 if [[ "${HOLD_STATUS:-0}" == 1 && "$*" == *"status --porcelain --untracked-files=no"* && ! -e "$BATS_TEST_TMPDIR/status-held" ]]; then
   touch "$BATS_TEST_TMPDIR/status-held" "$TEST_WORK/.git/index.lock"
@@ -312,10 +316,27 @@ _write_agent_state() {
 
 @test 'agents: changed webhook code restarts once and records the promoted sha' {
   _prepare_agent_change
-  run env PROMOTE_TO_SHA="$CHANGED_SHA" "$WORK/bin/k3dm-hub-deploy" agent-change
+  run --separate-stderr env PROMOTE_TO_SHA="$CHANGED_SHA" "$WORK/bin/k3dm-hub-deploy" agent-change
   [ "$status" -eq 0 ]
   [[ "$output" == *'restarted webhook (pid 701)'* && "$output" == *'; agents restarted'* ]]
   [[ "$output" != *'cloud-bridge'* ]]
+  [[ "$stderr" != *'cloud-bridge is '* ]]
+  run ! grep -q 'com.k3d-manager.cloud-bridge' "$CALLS"
+  [ "$(grep -cx restart-webhook "$CALLS")" -eq 1 ]
+  grep -qx "agents $CHANGED_SHA" "$HOME/.local/share/k3d-manager/hub-deploy/state"
+  grep -q 'http://127.0.0.1:7443/api/v1/health' "$BATS_TEST_TMPDIR/curl.args"
+  run ! grep -q -- '-H\|Authorization' "$BATS_TEST_TMPDIR/curl.args"
+}
+
+@test 'agents: changed webhook code tolerates cloud-bridge in fixture path' {
+  [[ "$WORK" == *'/x-cloud-bridge-x/'* ]]
+  _prepare_agent_change
+  run --separate-stderr env PROMOTE_TO_SHA="$CHANGED_SHA" "$WORK/bin/k3dm-hub-deploy" agent-change
+  [ "$status" -eq 0 ]
+  [[ "$output" == *'restarted webhook (pid 701)'* && "$output" == *'; agents restarted'* ]]
+  [[ "$output" != *'cloud-bridge'* ]]
+  [[ "$stderr" != *'cloud-bridge is '* ]]
+  run ! grep -q 'com.k3d-manager.cloud-bridge' "$CALLS"
   [ "$(grep -cx restart-webhook "$CALLS")" -eq 1 ]
   grep -qx "agents $CHANGED_SHA" "$HOME/.local/share/k3d-manager/hub-deploy/state"
   grep -q 'http://127.0.0.1:7443/api/v1/health' "$BATS_TEST_TMPDIR/curl.args"
@@ -485,7 +506,7 @@ _write_agent_state() {
   [[ "$output" == *'restarted webhook (pid 701) and cloud-bridge (pid 801)'* ]]
   [ "$(grep -cx restart-webhook "$CALLS")" -eq 1 ]
   [ "$(grep '^launchctl ' "$CALLS" | grep -vc 'launchctl print ' || true)" -eq 0 ]
-  [[ "$(<"$CALLS")" != *restart-cloud-bridge* ]]
+  run ! grep -qx restart-cloud-bridge "$CALLS"
   run ! grep -q '^launchctl kickstart ' "$CALLS"
   run ! grep -q -- '-H\|Authorization' "$BATS_TEST_TMPDIR/curl.args"
 }
