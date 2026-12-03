@@ -1,13 +1,16 @@
 # hub_deploy.bats "agents: changed webhook code restarts once" fails whenever TMPDIR contains "cloud-bridge"
 
-**Status:** OPEN — fix spec rev 1 written 2026-12-02; intents not approved
+**Status:** OPEN — fix spec rev 1; intents approved 2026-12-02; dispatch after Neon review is applied
+**Intent approved:** operator, 2026-12-02
+**Intent approval words:** "approved for both" (rev 1 intent lines 1-3, evidence intents E1-E2)
+**Approval:** operator, 2026-12-02 — `--allow-overlap` at dispatch ("approved for both"; plan 1's frozen Files row claims `scripts/tests/bin/`, its diff does not touch `hub_deploy.bats`)
 **Priority:** P2 (proposed; blocks the land of any task whose slug contains `cloud-bridge`, e.g. v1.48.0 plan 1; workaround exists)
 **Introduced by:** unknown (the `!= *'cloud-bridge'*` assertion at `scripts/tests/bin/hub_deploy.bats:318`)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
 **Triage:** fix now in v1.48.0 — operator, 2026-12-02 ("go with your recommendation": fix this test before plan 1's land rather than skip the fast gate)
 **Branch:** `k3d-manager-v1.48.0`
-**Waiting on:** operator decision — intents, since 2026-12-02
+**Waiting on:** dispatch — since 2026-12-02
 **Prior art:** `docs/bugs/2026-11-21-hub-deploy-bats-catch-up-test-races-git-index-lock.md` — read, different root cause (Claude first attributed plan 1's failures to that race; wrong)
 
 ## What happened
