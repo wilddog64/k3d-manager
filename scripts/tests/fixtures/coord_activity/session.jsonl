@@ -1,0 +1,10 @@
+{"type":"user","sessionId":"SESSION_PRIVATE_ID","message":{"content":"CANARY_PRIVATE_TEXT"}}
+{"type":"assistant","requestId":"req1","timestamp":"2026-12-02T12:00:00Z","message":{"id":"msg1","model":"claude-opus-test","usage":{"input_tokens":10,"output_tokens":2,"cache_creation":{"ephemeral_5m_input_tokens":3},"cache_read_input_tokens":4},"content":[{"type":"tool_use","name":"Write","input":{"file_path":"/repo/docs/bugs/private.md","token":"FAKE_SECRET_TOKEN"}}]}}
+{"type":"assistant","requestId":"req1","timestamp":"2026-12-02T12:00:00Z","message":{"id":"msg1","model":"claude-opus-test","usage":{"input_tokens":10,"output_tokens":2,"cache_creation":{"ephemeral_5m_input_tokens":3},"cache_read_input_tokens":4},"content":[{"type":"tool_use","name":"Bash","input":{"command":"pytest scripts/tests/test.py"}}]}}
+{"type":"assistant","requestId":"req1","timestamp":"2026-12-02T12:00:00Z","message":{"id":"msg1","model":"claude-opus-test","usage":{"input_tokens":10,"output_tokens":2,"cache_creation":{"ephemeral_5m_input_tokens":3},"cache_read_input_tokens":4},"content":[{"type":"tool_use","name":"Read","input":{"file_path":"/repo/src/readme.md"}}]}}
+{"type":"assistant","requestId":"req2","timestamp":"2026-12-03T12:00:00Z","message":{"id":"msg2","model":"claude-opus-test","usage":{"input_tokens":15,"output_tokens":3,"cache_creation_input_tokens":3,"cache_read_input_tokens":2},"content":[{"type":"tool_use","name":"Bash","input":{"command":"codex-dispatch land --slug x --note FAKE_SECRET_TOKEN"}}]}}
+{"type":"user","message":{"content":"conversation begins"}}
+{"type":"assistant","requestId":"req3","timestamp":"2026-12-03T12:00:00Z","message":{"id":"msg3","model":"claude-opus-test","usage":{"input_tokens":900,"output_tokens":900},"content":[]}}
+{"type":"assistant","requestId":"req4","timestamp":"2026-12-03T12:00:00Z","message":{"id":"fake","model":"<synthetic>","usage":{"input_tokens":900},"content":[]}}
+{"type":"assistant","requestId":"req5","timestamp":"2026-12-03T12:00:00Z","message":{"id":"missing","model":"claude-opus-test","content":[]}}
+THIS_UNPARSEABLE_CANARY

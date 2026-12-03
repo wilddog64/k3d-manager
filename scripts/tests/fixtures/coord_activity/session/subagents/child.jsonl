@@ -1,0 +1,2 @@
+{"type":"user","message":{"content":"subagent prompt"}}
+{"type":"assistant","requestId":"subreq","timestamp":"2026-12-03T13:00:00Z","message":{"id":"submsg","model":"claude-opus-test","usage":{"input_tokens":1,"output_tokens":1},"content":[{"type":"tool_use","name":"Bash","input":{"command":"echo ok"}}]}}
