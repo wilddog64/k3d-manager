@@ -1,6 +1,6 @@
 # hub_deploy.bats "checkout catches up by the short deadline" races its own background checkout for git's index.lock
 
-**Status:** OPEN — fix spec rev 2 (Neon review applied); intents approved 2026-12-02; dispatching
+**Status:** LANDED — `54ffb5c8` on `k3d-manager-v1.48.0` (2026-12-02); offline_tested by Claude; fast gate at land passed hub_deploy.bats (92 s)
 **Intent approved:** operator, 2026-12-02
 **Intent approval words:** "approved" (rev 2 intent lines 1-3 and evidence intents E1, E2 as shown)
 **Approval:** operator, 2026-12-02 — `--allow-overlap` at dispatch ("if that's the case then approve that flag", after Claude verified: plan 1's frozen spec (base `2b60c85b`) claims `scripts/tests/bin/`; its diff (12 files) touches none of this fix's 3 files)
@@ -11,7 +11,6 @@
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
 **Classified:** P3 by gemini-4-argon-medium, 2026-11-22 (Test-only race condition in `hub_deploy.bats` test 36 where an unlocked background `git checkout` collides with `git status` on `.git/index.lock`.)
-**Waiting on:** fix running — since 2026-12-02
 **Prior art:** `docs/bugs/2026-11-19-hub-deploy-runs-stale-checkout-copy-of-itself.md` (not scored: `make find-similar-docs` vector store unavailable, cluster context missing) — read, different root cause (that bug added the catch-up this test covers)
 **Filed:** 2026-11-21
 
