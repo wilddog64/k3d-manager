@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.12 — the 最低 label sits beside its arrow, never on the date row
 
-**Status:** READY rev 2 — Fable + Neon blind reviews folded in (see Review dispositions); awaiting operator intent approval
+**Status:** LANDED — tw-stock-demo@9912a565 (auto: land 2026-12-03; verify pending); Fable + Neon blind reviews folded in (see Review dispositions); awaiting operator intent approval
 **Intent approved:** operator, 2026-12-03
 **Intent approval words:** "Approved" (operator, 2026-12-03, approving the E1/E2 intent lines sent that day)
 **Triage:** patch → tw-stock-demo v0.0.12 (renamed from "v0.0.11a": the dispatcher accepts only vX.Y.Z; confirmed with the intents, 2026-12-03); Known limit: option (a), accept.
