@@ -5,10 +5,11 @@
 #   p1  (m5) post a test card with Approve/Deny buttons in a new thread; the operator presses Deny
 #   p2  (m5) print the text field of recent channel messages and thread replies that contain "codex dispatch"
 #   p4  (m4) run agy, codex and git under a one-shot LaunchAgent and print exit codes; the agent is removed after
+#   p4b (m5) prove launchd git can see release branches without changing refs
 set -euo pipefail
 
 MODE="${1:-}"
-case "$MODE" in p1|p2|p4) ;; *) echo "usage: k3dm-plan2-probe p1|p2|p4" >&2; exit 2 ;; esac
+case "$MODE" in p1|p2|p4|p4b) ;; *) echo "usage: k3dm-plan2-probe p1|p2|p4|p4b" >&2; exit 2 ;; esac
 
 API="${K3DM_SLACK_API:-https://slack.com/api}"
 UA="k3dm-plan2-probe/1"
@@ -106,6 +107,70 @@ RUNNER
   rm -f "$plist" "$runner"
   echo "run under launchd on $(hostname -s), $(date -u +%Y-%m-%dT%H:%M:%SZ):"
   if [[ -s "$out" ]]; then cat "$out"; else echo "no result within ${K3DM_PROBE_WAIT:-120}s"; exit 1; fi
+}
+
+probe_p4b() {
+  label="com.k3d-manager.plan2-probe-p4b"; dir="$HOME/.local/state/k3dm/plan2-probe"
+  local plist runner out repo probe_path uid wait host stamp i
+  plist="$dir/$label.plist"; runner="$dir/run-p4b.sh"; out="$dir/out-p4b.txt"
+
+  [[ -f "$WEBHOOK_PLIST" ]] || { echo "missing webhook plist: $WEBHOOK_PLIST" >&2; return 1; }
+  probe_path="$("$PLUTIL" -extract EnvironmentVariables.PATH raw -o - "$WEBHOOK_PLIST" 2>/dev/null)" \
+    || { echo "missing webhook plist PATH" >&2; return 1; }
+  [[ -n "$probe_path" ]] || { echo "empty webhook plist PATH" >&2; return 1; }
+  repo="$("$PLUTIL" -extract EnvironmentVariables.K3DM_REPO_ROOT raw -o - "$WEBHOOK_PLIST" 2>/dev/null)" \
+    || { echo "missing webhook plist K3DM_REPO_ROOT" >&2; return 1; }
+  [[ -n "$repo" ]] || { echo "empty webhook plist K3DM_REPO_ROOT" >&2; return 1; }
+  git -C "$repo" rev-parse --is-inside-work-tree >/dev/null 2>&1 \
+    || { echo "webhook plist K3DM_REPO_ROOT is not a git work tree" >&2; return 1; }
+
+  uid="$(id -u)"; wait="${K3DM_PROBE_WAIT:-120}"
+  P4B_LABEL="$label"; P4B_PLIST="$plist"; P4B_RUNNER="$runner"; P4B_OUT="$out"; P4B_UID="$uid"
+  trap 'launchctl bootout "gui/$P4B_UID/$P4B_LABEL" >/dev/null 2>&1 || true; rm -f "$P4B_PLIST" "$P4B_RUNNER" "$P4B_OUT" "$P4B_OUT.tmp"; unset tok' EXIT
+  trap 'launchctl bootout "gui/$P4B_UID/$P4B_LABEL" >/dev/null 2>&1 || true; rm -f "$P4B_PLIST" "$P4B_RUNNER" "$P4B_OUT" "$P4B_OUT.tmp"; unset tok; exit 130' INT
+  trap 'launchctl bootout "gui/$P4B_UID/$P4B_LABEL" >/dev/null 2>&1 || true; rm -f "$P4B_PLIST" "$P4B_RUNNER" "$P4B_OUT" "$P4B_OUT.tmp"; unset tok; exit 143' TERM
+  mkdir -p "$dir"
+  rm -f "$out" "$out.tmp"
+
+  cat > "$runner" <<'RUNNER'
+#!/bin/bash
+out="$K3DM_PROBE_OUT"
+{
+  gv="$(git -C "$K3DM_REPO_ROOT" --version 2>/dev/null)"; rc=$?
+  printf 'git_version=%s\n' "${gv#git version }"
+  remote="$(git -C "$K3DM_REPO_ROOT" remote get-url origin 2>/dev/null)"; rc=$?
+  case "$remote" in git@*:*|ssh://*) scheme=ssh ;; https://*) scheme=https ;; *) scheme=other ;; esac
+  printf 'origin_scheme=%s\n' "$scheme"
+  if [[ -n "${SSH_AUTH_SOCK:-}" ]]; then sock=set; else sock=unset; fi
+  printf 'ssh_auth_sock=%s\n' "$sock"
+  ssh-add -l >/dev/null 2>&1; rc=$?; printf 'ssh_add_l_rc=%s\n' "$rc"
+  heads="$(git -C "$K3DM_REPO_ROOT" ls-remote --heads origin 'k3d-manager-v*' 2>/dev/null)"; rc=$?
+  printf 'ls_remote_heads_rc=%s\n' "$rc"
+  count="$(printf '%s' "$heads" | grep -c . || true)"
+  printf 'release_heads=%s\n' "$count"
+  git -C "$K3DM_REPO_ROOT" fetch --dry-run origin >/dev/null 2>&1; rc=$?
+  printf 'fetch_dry_run_rc=%s\n' "$rc"
+  refs="$(git -C "$K3DM_REPO_ROOT" config --get-all remote.origin.fetch 2>/dev/null)"
+  case "$refs" in *'+refs/heads/*:refs/remotes/origin/*'*) tracking=wildcard ;; *) tracking=narrow ;; esac
+  printf 'tracking_refspec=%s\n' "$tracking"
+  gitdir="$(git -C "$K3DM_REPO_ROOT" rev-parse --git-dir 2>/dev/null)"
+  case "$gitdir" in /*) ;; *) gitdir="$K3DM_REPO_ROOT/$gitdir" ;; esac
+  if [[ -w "$gitdir/objects" && -w "$gitdir/refs/remotes/origin" ]]; then writable=1; else writable=0; fi
+  printf 'objects_writable=%s\n' "$writable"
+  echo done
+} > "$out.tmp" 2>/dev/null
+mv "$out.tmp" "$out"
+RUNNER
+  chmod 700 "$runner"
+  jq -n --arg label "$label" --arg runner "$runner" --arg path "$probe_path" --arg repo "$repo" --arg out "$out" \
+    '{Label:$label, ProgramArguments:["/bin/bash",$runner], RunAtLoad:true, ProcessType:"Interactive", EnvironmentVariables:{PATH:$path,K3DM_REPO_ROOT:$repo,GIT_SSH_COMMAND:"/usr/bin/ssh -o BatchMode=yes -o ConnectTimeout=8 -o UseKeychain=yes",GIT_TERMINAL_PROMPT:"0",K3DM_PROBE_OUT:$out}}' \
+    | "$PLUTIL" -convert xml1 -o "$plist" -
+  launchctl bootout "gui/$uid/$label" >/dev/null 2>&1 || true
+  launchctl bootstrap "gui/$uid" "$plist"
+  for ((i = 0; i < wait; i++)); do [[ -s "$out" ]] && break; sleep 1; done
+  host="$(hostname -s)"; stamp="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  echo "run under launchd on $host, $stamp:"
+  if [[ -s "$out" ]]; then cat "$out"; rm -f "$out"; else echo "no result within ${wait}s"; return 1; fi
 }
 
 "probe_$MODE"
