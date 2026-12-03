@@ -56,3 +56,4 @@
 - 2026-12-03 — operator requested Copilot review on tw-stock-demo PR #13; repo has no copilot-instructions.md -> next-release stub item (operator: next release is fine).
 - 2026-12-03 — Copilot review PR #13 (operator-requested): 2 findings, both valid; fixed ab401f0 (whole-word global-object ban: split-name mutants self[...] / constructor caught, old scan missed them; module-level re). Threads replied + resolved. Operator: review/argon on ab401f0 + merge.
 - 2026-12-03 — operator OK'd renaming required status review/argon -> review/blind: ideas row (all three repos together, per v0.0.10 CI OQ1) + pointer in tw-stock-demo next-release stub.
+- 2026-12-03 — PR #13 MERGED 44da033a; pinned hub ApplicationSet to it (spec omitted the pin bump — same step as v0.0.8-v0.0.10). Needs CI green + operator hub-deploy, then E4-E6.
