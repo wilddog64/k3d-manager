@@ -1,0 +1,13 @@
+[author]
+^[^@[:space:]]+@gmail\.com$
+^[^@[:space:]]+@users\.noreply\.github\.com$
+
+[committer]
+^[^@[:space:]]+@gmail\.com$
+^[^@[:space:]]+@users\.noreply\.github\.com$
+^noreply@github\.com$
+
+[tagger]
+^[^@[:space:]]+@gmail\.com$
+^[^@[:space:]]+@users\.noreply\.github\.com$
+^noreply@github\.com$

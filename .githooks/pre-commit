@@ -7,6 +7,10 @@ if [[ ! -f "${SCRIPT_DIR}/lib/agent_rigor.sh" ]]; then
    exit 0
 fi
 
+if [[ -x "${SCRIPT_DIR}/ci/check-commit-emails" ]]; then
+   "${SCRIPT_DIR}/ci/check-commit-emails" --ident || exit 1
+fi
+
 # New bug documents must carry a canonical urgency field; legacy edits remain allowed.
 new_bug_docs="$(git diff --cached --name-only --diff-filter=A -- 'docs/bugs/*.md')"
 while IFS= read -r bug_doc; do

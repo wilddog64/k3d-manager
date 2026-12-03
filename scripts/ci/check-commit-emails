@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+repo_root="$(git rev-parse --show-toplevel)"
+allowlist="${repo_root}/scripts/etc/commit-email-allowlist"
+if [[ ! -f "$allowlist" ]]; then
+  echo "commit-email check: no allowlist in this repository, skipped"
+  exit 0
+fi
+
+declare -a author_patterns=() committer_patterns=() tagger_patterns=()
+section=""
+section_count=0
+while IFS= read -r line || [[ -n "$line" ]]; do
+  line="${line%$'\r'}"
+  line="$(printf '%s' "$line" | sed 's/[[:space:]]*$//')"
+  [[ -z "$line" || "$line" == \#* ]] && continue
+  case "$line" in
+    '[author]'|'[committer]'|'[tagger]')
+      if [[ -n "$section" && "$section_count" -eq 0 ]]; then
+        echo "commit-email check: empty [$section] section in allowlist" >&2; exit 1
+      fi
+      section="${line#\[}"; section="${section%\]}"; section_count=0
+      ;;
+    *)
+      if [[ -z "$section" || "$line" != ^* || "$line" != *\$ ]]; then
+        echo "commit-email check: malformed allowlist line: $line" >&2; exit 1
+      fi
+      case "$section" in
+        author) author_patterns+=("$line") ;;
+        committer) committer_patterns+=("$line") ;;
+        tagger) tagger_patterns+=("$line") ;;
+        *) echo "commit-email check: unknown allowlist section [$section]" >&2; exit 1 ;;
+      esac
+      section_count=$((section_count + 1))
+      ;;
+  esac
+done < "$allowlist"
+if [[ -n "$section" && "$section_count" -eq 0 ]]; then
+  echo "commit-email check: empty [$section] section in allowlist" >&2; exit 1
+fi
+if (( ${#author_patterns[@]} == 0 || ${#committer_patterns[@]} == 0 || ${#tagger_patterns[@]} == 0 )); then
+  echo "commit-email check: missing required allowlist section" >&2; exit 1
+fi
+
+check_email() {
+  local field="$1" ident="$2" suffix="${3:-}" email re
+  email="${ident##*<}"
+  email="${email%%>*}"
+  email="$(printf '%s' "$email" | tr '[:upper:]' '[:lower:]')"
+  local -a patterns=()
+  case "$field" in
+    author) patterns=("${author_patterns[@]}") ;;
+    committer) patterns=("${committer_patterns[@]}") ;;
+    tagger) patterns=("${tagger_patterns[@]}") ;;
+  esac
+  if [[ -z "$email" ]]; then
+    echo "commit-email check: $field email is empty and is not allowed in this repository${suffix}" >&2
+    echo "Fix: git config user.email <an allowed address>, then amend or rebase the commit" >&2
+    return 1
+  fi
+  for re in "${patterns[@]}"; do
+    if [[ "$email" =~ $re ]]; then return 0; fi
+  done
+  echo "commit-email check: $field email $email is not allowed in this repository${suffix}" >&2
+  echo "Fix: git config user.email <an allowed address>, then amend or rebase the commit" >&2
+  return 1
+}
+
+mode="${1:-}"
+case "$mode" in
+  --ident)
+    check_email author "$(git var GIT_AUTHOR_IDENT)"
+    check_email committer "$(git var GIT_COMMITTER_IDENT)"
+    ;;
+  --tag)
+    [[ $# -eq 2 ]] || { echo "usage: check-commit-emails --tag <sha>" >&2; exit 2; }
+    sha="$2"
+    if [[ "$(git cat-file -t "$sha")" == tag ]]; then
+      tagger="$(git cat-file -p "$sha" | sed -n 's/^tagger //p' | head -n 1)"
+      short="$(git rev-parse --short "$sha")"
+      check_email tagger "$tagger" " ($short)"
+    fi
+    ;;
+  --commits)
+    shift
+    [[ $# -gt 0 ]] || { echo "usage: check-commit-emails --commits <rev-list args...>" >&2; exit 2; }
+    commits="$(git log --format='%h%x09%ae%x09%ce' "$@")"
+    while IFS="$(printf '\t')" read -r sha author committer; do
+      [[ -n "$sha" ]] || continue
+      check_email author "<$author>" " ($sha)"
+      check_email committer "<$committer>" " ($sha)"
+    done <<< "$commits"
+    ;;
+  *) echo "usage: check-commit-emails --ident | --commits <rev-list args...> | --tag <sha>" >&2; exit 2 ;;
+esac

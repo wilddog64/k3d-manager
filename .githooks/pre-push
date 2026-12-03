@@ -42,6 +42,22 @@ while IFS= read -r line || [[ -n "$line" ]]; do
       continue
     fi
   fi
+  if [[ "$local_ref" == "(delete)" || "$local_sha" =~ ^0+$ ]] || \
+     ! git cat-file -e "$local_sha^{commit}" 2>/dev/null; then
+    saw_other_ref=1
+    if [[ "$local_ref" != "(delete)" && ! "$remote_sha" =~ ^0+$ ]]; then bases+=("$remote_sha"); fi
+    continue
+  fi
+  if [[ -x scripts/ci/check-commit-emails ]]; then
+    email_args=("$local_sha" --not --remotes)
+    if [[ ! "$remote_sha" =~ ^0+$ ]] && git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
+      email_args+=("$remote_sha")
+    fi
+    scripts/ci/check-commit-emails --commits "${email_args[@]}"
+    if [[ "$remote_ref" == refs/tags/* && "$remote_ref" != refs/tags/hub-promote/?* && "$remote_sha" =~ ^0+$ ]]; then
+      scripts/ci/check-commit-emails --tag "$local_sha"
+    fi
+  fi
   saw_other_ref=1
   if [[ "$local_ref" != "(delete)" && ! "$remote_sha" =~ ^0+$ ]]; then bases+=("$remote_sha"); fi
 done
