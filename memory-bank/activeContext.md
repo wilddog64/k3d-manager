@@ -104,3 +104,4 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 - 2026-12-02 — TAIEX plan intents approved, P1-P3 passed (`20fd8097`); waits for WIP slot. TMPDIR test fix spec written (bug doc), Neon review started; intents + --allow-overlap asked.
 - 2026-12-02 — TMPDIR fix intents + --allow-overlap approved ("approved for both"); dispatch after Neon review applied.
 - 2026-12-02 — TMPDIR fix spec rev 2 (Neon 5 findings applied: separate-stderr, :488/:31 fixes, regression test); dispatching with --allow-overlap.
+- 2026-12-02 — memory: expired Copilot-cap memory deleted, Argon→Neon in index, MEMORY.md 8938 B (claude-settings commit); ideas row: memory expiry + memory-lint.
