@@ -109,3 +109,19 @@ interface:
 
 Changes 1-2; `bats scripts/tests/plugins/observability_grafana_persistence.bats scripts/tests/plugins/observability_grafana_image.bats`
 green. The sandbox has no network, so no `helm pull`; Claude runs E2. Last message: diff, exact commands and counts.
+
+## Rollout notes (2026-12-03, live on the hub)
+
+- **Result:** PVC `kube-prometheus-stack-grafana` Bound (1Gi, `local-path`); pod `…-64979857c5-…` 3/3 Running with the
+  `storage` volume on the PVC and no init containers; strategy `{"type":"Recreate"}`; app `kube-prometheus-stack`
+  Synced / Healthy / Succeeded. Read-only checks by Claude in the operator's hub pane.
+- **Spec defect 1 (operator step):** the one-time patch here only removed `rollingUpdate`. While the type is still
+  `RollingUpdate`, the API server defaults `rollingUpdate` back, so that patch is a no-op. The working patch sets the
+  type in the same request: `[{"op":"remove","path":"/spec/strategy/rollingUpdate"},{"op":"replace","path":"/spec/strategy/type","value":"Recreate"}]`
+  (server dry-run printed `{"type":"Recreate"}` before it was applied).
+- **Spec defect 2 (not foreseen):** with `local-path` (`WaitForFirstConsumer`) the PVC stays Pending until a pod uses
+  it. The first sync ran before the patch; its Deployment step failed (`spec.strategy.rollingUpdate: Forbidden`) and the
+  operation then waited forever for the PVC to become healthy. Recovery: end the operation
+  (`kubectl -n cicd patch application kube-prometheus-stack --type merge -p '{"status":{"operationState":{"phase":"Terminating"}}}'`),
+  then `make fix-sync APP=kube-prometheus-stack`. The hub's `argocd` CLI has no server configured; ArgoCD apps live in
+  namespace `cicd`.

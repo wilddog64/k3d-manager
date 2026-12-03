@@ -12,7 +12,7 @@
 ## Open checklist (carried)
 - [ ] T-E2: `seconds=` lines + Grafana `k3dm_test_stage_duration_seconds`; hub test failures vs CI then bug capture; PyYAML recurrence (`docs/bugs/2026-11-06-machine-setup-leaves-nightly-suite-without-pyyaml.md`).
 - [x] 2026-12-03: promoted `9f330b85`; pushed; landed + marked plan 3 child A `2bfe3906` and plan 2 `7a87bf5a`/`592646b1`.
-- [ ] After promote of `9f330b85`: reconcile the public site's CVE tab "Signature gate" step with `COSIGN_VERIFY: "0"` (operator 2026-12-02; bug `2026-12-02-cve-promoter-cosign-gate-off-in-deployed-cronjob` Follow-up).
+- [x] 2026-12-03: site CVE tab reconciled with COSIGN_VERIFY=0 and published (gh-pages 98054cb8).
 - [ ] v1.46.0 live owed: W2 (after squash-merge), W3 part 2 (next promote), W4 ACG `make up` (k3d-manager half `9557ede6`, lib-foundation v0.5.12), Tailscale L-E2 (7a `77d4e814`, 7b `8e7afe56`; P1+P2 PASS 11-26; operator).
 - [ ] P3 `docs/bugs/2026-11-27-release-dashboard-counts-child-specs-as-plans.md` (triage 11-29, target v1.47.0; operator wants plan dependencies).
 - [ ] HoverFocus P-E2 Universal Control probe output (`47e2685`), operator run.
