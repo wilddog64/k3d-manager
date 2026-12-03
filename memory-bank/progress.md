@@ -76,3 +76,4 @@
 - 2026-12-03 — B (tw-stock-demo v0.0.12) verified (make test-all in pyflakes venv 49+3 SQL, red on pre-fix, 8/8 mutants) and LANDED 9912a56, offline_tested; PR #14 opened; blind Neon PR review started. After merge: pin bump + operator hub-deploy + E2 phone check.
 - 2026-12-03 — C (commit-email allowlist guard) dispatched to Luna as v148-commit-email-guard.
 - 2026-12-03 — A (p4b probe) verified (12/12 bats bash 5.3 + 3.2, shellcheck, red on pre-change 6/6, 9/9 mutants; worker's 40 sandbox failures pass outside: 131/131) and LANDED 331849c5, offline_tested. E2 needs operator: hub-deploy to include it, then run p4b on m5.
+- 2026-12-03 — CI red on 85cda27e: p4b label missing from not-installed.list (spec contract-reader miss). Fixed with one line + bug doc (P1, LANDED); spec A notes the miss.
