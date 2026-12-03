@@ -1,0 +1,15 @@
+# tw-stock-demo v0.0.11 — PR #12 review follow-ups (stub)
+
+**Status:** STUB — not specced; carried from PR #12's Neon review
+**Approval:** operator, 2026-12-02 — "Merge now, nits → v0.0.11"
+**Repo / branch:** `wilddog64/tw-stock-demo`, `v0.0.11` (to be cut from `main` after PR #12 merges)
+**Source:** blind Neon review of PR #12 (`docs/plans/review-tw-stock-demo-pr12.md`), 2026-12-02: APPROVE WITH NITS, 6 findings, all confirmed by Claude
+
+| # | Finding | Claude's check | Plan |
+|---|---|---|---|
+| 1 | `actions/checkout@v7`, `setup-python@v7` are mutable tags, not commit SHAs | Valid hardening; repo rule A08 allows tag pins and the v0.0.10 spec chose tags | Decide: SHA-pin with a `# v7` comment and update `EXPECTED_WORKFLOW` |
+| 2 | pip installs pin top-level versions only; transitive deps unpinned, no hashes | Valid known gap | Decide: committed requirements file with `--require-hashes` |
+| 3 | Guard does not reject an extra file in `.github/workflows/`; `test_ci_workflow.py:77` repeats the path constant (tautology) | Confirmed | Assert the directory holds only `ci.yml`; drop the tautology |
+| 4 | `CHANGELOG.md:6` says "PostgreSQL target data sources"; Prometheus targets and the Low annotation changed too | Confirmed | Reword to "panel and annotation target data sources" |
+| 5 | `tests/test_assets.py:371` nested sweep checks `type` only; `not isinstance(v, dict)` is dead | Partly: panels and targets are already compared to the full `{type, uid}` dict; only the nested sweep is loose | Compare `(type, uid)` in the sweep; drop dead code |
+| 6 | `docs/development.md` test table lacks `tests/test_ci_workflow.py`; README has both "Dashboards:" (`:6`) and "Dashboard:" (`:11`) bullets | Confirmed | Add the row; merge the bullets |
