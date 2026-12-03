@@ -48,3 +48,6 @@
   no HTML from data, stateless label formatters); SQL rules (`$__timeFilter` in the outer select after window functions,
   qualified `ORDER BY`, `n >= k` MA guards); Taiwan colours (red up, green down); test gates (`REQUIRE_NODE`,
   `REQUIRE_PSQL`, `REQUIRE_PROMTOOL`, `make test-all`); pinned Actions and images; no secrets in fixtures.
+- **Rename `review/argon` to `review/blind` (operator, 2026-12-03):** tracked as one cross-repo change (tw-stock-demo,
+  dirused, hoverfocus) in `docs/ideas.md` per v0.0.10 CI spec OQ1; the tw-stock-demo part is its `main` protection and
+  `docs/development.md:50`.
