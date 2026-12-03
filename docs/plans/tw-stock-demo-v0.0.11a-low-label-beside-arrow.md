@@ -1,7 +1,9 @@
 # tw-stock-demo v0.0.11a — the 最低 label sits beside its arrow, never on the date row
 
 **Status:** READY rev 2 — Fable + Neon blind reviews folded in (see Review dispositions); awaiting operator intent approval
-**Intent approved:** pending
+**Intent approved:** operator, 2026-12-03
+**Intent approval words:** "Approved" (operator, 2026-12-03, approving the E1/E2 intent lines sent that day)
+**Triage:** patch → tw-stock-demo v0.0.11a (confirmed with the intents, 2026-12-03); Known limit: option (a), accept.
 **Approval:** operator, 2026-12-03 — answering "A, B or both" with "Be sure you have fable/argon reviewed and send me intents" (Argon retired; Neon reviews). Triage of the bug to this patch is confirmed with the intents.
 **Bug:** `docs/tw-stock-demo/bugs/2026-12-03-tw-stock-demo-kline-low-label-overlaps-axis-labels.md` (proposed P2; unreadable on a phone)
 **Repo / branch:** `wilddog64/tw-stock-demo`, branch `v0.0.11a` cut from `main` `44da033a` (v0.0.11 merge)
