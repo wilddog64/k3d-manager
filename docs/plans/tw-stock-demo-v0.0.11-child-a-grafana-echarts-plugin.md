@@ -106,7 +106,7 @@ No other key changes. `kube-prometheus-stack-acg-values.yaml` is not touched.
    copy with `grafana.plugins`, then `GF_PLUGINS_PREINSTALL_SYNC`, then `GF_INSTALL_PLUGINS` added each makes the
    function fail; the fixture first asserts the scratch path is under `BATS_TEST_TMPDIR`.
 
-### Files (child A)
+## Files
 
 | File | Change |
 |---|---|

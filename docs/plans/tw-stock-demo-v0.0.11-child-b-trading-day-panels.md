@@ -206,7 +206,7 @@ plugin, installed on the hub Grafana by k3d-manager)"; `docs/development.md` tes
 drawn by the K-line script, not an annotation). `Makefile` `test-all`: `REQUIRE_NODE=1` on the pytest line (the CI
 runner `ubuntu-24.04` ships Node; no workflow change).
 
-### Files (child B)
+## Files
 
 | File | Change |
 |---|---|
