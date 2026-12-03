@@ -255,3 +255,16 @@ message: diff summary, exact commands and counts.
 | 9 should: N3 must not be a committed test | **Applied**: diff-time check |
 | 10 should: E3 should hit public panel query endpoints | **Applied** |
 | 11 nit: hub rebuild still loses the share | **Applied**: known gap + operator step 3 |
+
+## Live result and open gap (2026-12-03)
+
+- Share recreated by the operator after child A (fresh Grafana database). Grafana builds the link from its configured
+  address, so it reads `http://localhost:3000/public-dashboards/<token>`: reachable only where Grafana is port-forwarded,
+  **not by the friend**. Nothing exposes the hub Grafana to the internet (safe default). Spec defect (Claude): intent 3
+  says "the friend opens the link without logging in" but no change or evidence covered how an outside reader reaches it.
+- E3 not run: the link is not reachable from where Claude can test (m4 and m5 localhost:3000 refused); the restart check
+  waits for a reachable link.
+- Operator 2026-12-03: friends would rather see the main dashboard (it cannot be shared externally while it has the `code`
+  variable). Options offered: A publish only `/public-dashboards/` and `/api/public/` via the Cloudflare tunnel with
+  Grafana's root URL set to that host (own spec, review, approval); C a variable-free copy of the main dashboard;
+  B screenshots meanwhile. **Waiting on:** operator decision.
