@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.10 — K-line on a trading-day axis (no weekend and holiday gaps)
 
-**Status:** DRAFT — placeholder; proof first, then spec, intent lines and Acceptance
+**Status:** SUPERSEDED — 2026-12-03 by `docs/plans/tw-stock-demo-v0.0.11-trading-day-axis.md` (proof done there; moved to v0.0.11)
 **Approval:** operator, 2026-12-02 — "Go for 0.0.10"
 **Bug:** [`2026-12-01-tw-stock-demo-kline-weekend-gaps.md`](../tw-stock-demo/bugs/2026-12-01-tw-stock-demo-kline-weekend-gaps.md) (reporter asked again 2026-12-02)
 **Repo / branch:** `wilddog64/tw-stock-demo`, `v0.0.10` (not yet cut); likely also k3d-manager Grafana values (plugin install)
