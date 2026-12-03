@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.10 — CI: lint, tests and Postgres SQL tests on every PR
 
-**Status:** READY rev 2 — intents approved 2026-12-02; dispatch when a WIP slot frees and no file overlaps the TAIEX share dispatch
+**Status:** LANDED — tw-stock-demo@12d20734 (auto: land 2026-12-02; verify pending); intents approved 2026-12-02; dispatch when a WIP slot frees and no file overlaps the TAIEX share dispatch
 **Approval:** operator, 2026-12-02 — "Can we setup ci in next run?" (first item for v0.0.10); "can you write the spec and have fable/neon review then send me the intent"
 **Intent approved:** operator, 2026-12-02
 **Intent approval words:** "intents pproved and QQ1 go with your suggestion" (rev 2 intent lines 1-3, evidence intents E1-E4; OQ1 = keep `review/argon` name)
