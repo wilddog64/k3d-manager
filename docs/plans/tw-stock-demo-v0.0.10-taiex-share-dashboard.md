@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.10 — TAIEX-only dashboard with an MA5 signal, shareable by external link
 
-**Status:** READY rev 2 — intents approved; preconditions P1-P3 passed 2026-12-02; dispatch when a WIP slot frees (after v1.48.0 plan 1 lands)
+**Status:** LANDED — tw-stock-demo@ce02251c (auto: land 2026-12-02; verify pending); intents approved; preconditions P1-P3 passed 2026-12-02; dispatch when a WIP slot frees (after v1.48.0 plan 1 lands)
 **Approval:** operator, 2026-12-02 — "go with your recommendation" (option A: a TAIEX-only dashboard shared by Grafana
 external link, instead of a dedicated guest Grafana)
 **Intent approved:** operator, 2026-12-02
