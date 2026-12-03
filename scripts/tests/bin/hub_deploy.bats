@@ -30,6 +30,14 @@ setup() {
 printf 'git %s\n' "$*" >> "$CALLS"
 [[ "${FAIL_REMOTE:-0}" != 1 || "$*" != *ls-remote* ]] || exit "${REMOTE_FAIL_CODE:-43}"
 [[ "$("$REAL_GIT" -C "$TEST_WORK" remote get-url origin)" == "$TEST_ORIGIN" ]]
+if [[ "${HOLD_STATUS:-0}" == 1 && "$*" == *"status --porcelain --untracked-files=no"* && ! -e "$BATS_TEST_TMPDIR/status-held" ]]; then
+  touch "$BATS_TEST_TMPDIR/status-held" "$TEST_WORK/.git/index.lock"
+  trap 'rm -f "$TEST_WORK/.git/index.lock"' EXIT HUP INT TERM
+  touch "$BATS_TEST_TMPDIR/status-holding"
+  sleep 2
+  rm -f "$TEST_WORK/.git/index.lock"
+  trap - EXIT HUP INT TERM
+fi
 if [[ "${FAKE_CLEAN:-0}" == 1 && "$*" == *"status --porcelain --untracked-files=no"* ]]; then exit 0; fi
 exec "$REAL_GIT" "$@"
 EOF
@@ -1022,13 +1030,58 @@ install_fixture() {
   grep -qx install-sandbox-reaper "$CALLS"
 }
 
+checkout_with_repo_sync_lock() {
+  [[ "$HOME" == "$BATS_TEST_TMPDIR/home" && "$K3DM_REPO_SYNC_STATE_DIR" == "$BATS_TEST_TMPDIR/repo-sync" ]] || return 1
+  mkdir -p "$K3DM_REPO_SYNC_STATE_DIR"
+  local i
+  for ((i=0; i<50; i++)); do
+    if mkdir "$K3DM_REPO_SYNC_STATE_DIR/lock" 2>/dev/null; then
+      trap 'rm -rf "$K3DM_REPO_SYNC_STATE_DIR/lock"' EXIT
+      printf '%s\n' "$$" > "$K3DM_REPO_SYNC_STATE_DIR/lock/pid"
+      "$REAL_GIT" -C "$WORK" checkout -q changed
+      return
+    fi
+    sleep 0.1
+  done
+  return 1
+}
+
 @test "P1 checkout catches up by the short deadline" {
   mkdir -p "$HOME/Library/LaunchAgents"
   printf 'old plist\n' > "$HOME/Library/LaunchAgents/com.k3d-manager.sandbox-reaper.plist"
-  "$REAL_GIT" -C "$WORK" checkout -qb original "$BASE_SHA"
-  ( sleep 1; "$REAL_GIT" -C "$WORK" checkout -q changed ) &
+  "$REAL_GIT" -C "$WORK" checkout -q other
+  ( sleep 1; checkout_with_repo_sync_lock ) &
   checkout_pid=$!
   run env PROMOTE_TO_SHA="$CHANGED_SHA" K3DM_HUB_DEPLOY_CHECKOUT_WAIT=2 "$WORK/bin/k3dm-hub-deploy" changed
+  wait "$checkout_pid"
+  [ "$status" -eq 0 ]
+  grep -qx install-sandbox-reaper "$CALLS"
+}
+
+@test "P1 diverged checkout fails when waiting is disabled" {
+  [[ "$HOME" == "$BATS_TEST_TMPDIR/home" && "$K3DM_REPO_SYNC_STATE_DIR" == "$BATS_TEST_TMPDIR/repo-sync" ]]
+  "$REAL_GIT" -C "$WORK" checkout -q other
+  run env PROMOTE_TO_SHA="$CHANGED_SHA" K3DM_HUB_DEPLOY_CHECKOUT_WAIT=0 "$WORK/bin/k3dm-hub-deploy" changed
+  [ "$status" -eq 1 ]
+  [[ "$output" == *'checkout-catch-up'* ]]
+  [ "$("$REAL_GIT" -C "$WORK" rev-parse HEAD)" = "$OTHER_SHA" ]
+}
+
+@test "P1 checkout mover waits for a held git status" {
+  [[ "$HOME" == "$BATS_TEST_TMPDIR/home" && "$K3DM_REPO_SYNC_STATE_DIR" == "$BATS_TEST_TMPDIR/repo-sync" ]]
+  mkdir -p "$HOME/Library/LaunchAgents"
+  printf 'old plist\n' > "$HOME/Library/LaunchAgents/com.k3d-manager.sandbox-reaper.plist"
+  "$REAL_GIT" -C "$WORK" checkout -q other
+  (
+    for ((i=0; i<100; i++)); do
+      [[ ! -e "$BATS_TEST_TMPDIR/status-holding" ]] || break
+      sleep 0.1
+    done
+    [[ -e "$BATS_TEST_TMPDIR/status-holding" ]] || exit 1
+    checkout_with_repo_sync_lock
+  ) &
+  checkout_pid=$!
+  run env HOLD_STATUS=1 PROMOTE_TO_SHA="$CHANGED_SHA" K3DM_HUB_DEPLOY_CHECKOUT_WAIT=5 "$WORK/bin/k3dm-hub-deploy" changed
   wait "$checkout_pid"
   [ "$status" -eq 0 ]
   grep -qx install-sandbox-reaper "$CALLS"
