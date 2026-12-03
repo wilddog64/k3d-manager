@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.12 — child B2: PR #14 review fix (pin the high label's align at all three positions)
 
-**Status:** READY — child of an approved plan; ready for dispatch
+**Status:** LANDED — tw-stock-demo@4ff983d2 (auto: land 2026-12-03; verify pending); child of an approved plan; ready for dispatch
 **Parent:** `docs/plans/tw-stock-demo-v0.0.11a-low-label-beside-arrow.md` (release v0.0.12); follows `tsd-v0012-low-label` (landed `9912a56`)
 **Intent approved:** operator, 2026-12-03
 **Intent approval words:** "Approved" (parent E1-E2). This fix makes the landed tests meet the parent's approved Change and M2; no new intent.
