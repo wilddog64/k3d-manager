@@ -39,3 +39,12 @@
   (`docs/plans/tw-stock-demo-v0.0.11-trading-day-axis.md` D4). Needs a definition (window N bars each side, minimum
   spacing, ties) and script tests. Low priority: the friend said it is fine without.
   Friend, same thread: "可顯示波段低點的話應該也可以顯示高點" — swing highs too, by the same rule.
+- **Copilot review instructions (operator, 2026-12-03, "next release is fine"):** tw-stock-demo has no
+  `.github/copilot-instructions.md` (nor `AGENTS.md`/`CLAUDE.md`), so Copilot reviews PRs with no repo context (first
+  requested on PR #13). Add one, modelled on k3d-manager's, covering: what the repo is (delayed TWSE/TPEx demo data, not
+  investment advice); dashboard contracts (`dashboards/echarts/*.js` text must equal each panel's `getOption`; share
+  dashboard panels mirror main 8/9; panel ids and the `tw-stock-taiex` uid are stable because the public share keys on
+  them); the chart-script threat model (no `fetch`/`XMLHttpRequest`/`WebSocket`/`document.`/`window.`/`eval`/`Function(`,
+  no HTML from data, stateless label formatters); SQL rules (`$__timeFilter` in the outer select after window functions,
+  qualified `ORDER BY`, `n >= k` MA guards); Taiwan colours (red up, green down); test gates (`REQUIRE_NODE`,
+  `REQUIRE_PSQL`, `REQUIRE_PROMTOOL`, `make test-all`); pinned Actions and images; no secrets in fixtures.
