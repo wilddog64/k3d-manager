@@ -1,6 +1,6 @@
 # hub_deploy.bats "agents: changed webhook code restarts once" fails whenever TMPDIR contains "cloud-bridge"
 
-**Status:** OPEN — fix spec rev 1; intents approved 2026-12-02; dispatch after Neon review is applied
+**Status:** OPEN — fix spec rev 2 (Neon review applied); intents approved 2026-12-02; dispatching
 **Intent approved:** operator, 2026-12-02
 **Intent approval words:** "approved for both" (rev 1 intent lines 1-3, evidence intents E1-E2)
 **Approval:** operator, 2026-12-02 — `--allow-overlap` at dispatch ("approved for both"; plan 1's frozen Files row claims `scripts/tests/bin/`, its diff does not touch `hub_deploy.bats`)
@@ -25,8 +25,8 @@ not ok 1 agents: changed webhook code restarts once and records the promoted sha
 ```
 
 Cause (proved by Claude on m4, 2026-12-02): land runs the gate with `TMPDIR=$run/state/tmp`, and `$run` is
-`…/v148-cloud-bridge-diagnostics.run`, so every bats temp path contains `cloud-bridge`. hub-deploy's `agent_changed`
-runs `git diff --quiet` through `_run_command --soft`, which prints `git command failed (1): git -C <fixture path> …`
+`…/v148-cloud-bridge-diagnostics.run`, so every bats temp path contains `cloud-bridge`. hub-deploy's appsets check
+(`bin/k3dm-hub-deploy:200`; `agent_changed` at `:315` behaves the same when `agents` is set) runs `git diff --quiet` through `_run_command --soft`, which prints `git command failed (1): git -C <fixture path> …`
 when the diff is non-empty (exit 1 is the normal "changed" answer). The test's substring check then matches the
 task's own slug in that path. Same test, plan 1 worktree: `TMPDIR=…/plain-name.run/state/tmp` → ok;
 `TMPDIR=…/x-cloud-bridge-x.run/state/tmp` → not ok, every run. Plan 1 touches no hub-deploy file.
@@ -39,10 +39,10 @@ task's own slug in that path. Same test, plan 1 worktree: `TMPDIR=…/plain-name
 2. Also consider whether `_run_command --soft` should print a "failed" line for `git diff --quiet` exit 1, which is not
    a failure (hub-deploy production output; separate decision).
 
-## Fix spec (2026-12-02, rev 1)
+## Fix spec (2026-12-02, rev 2)
 
-**Risk:** low — one test assertion; no production code. **Implementer:** Luna (codex). **Verifier:** Claude.
-**Review:** Neon blind (low risk).
+**Risk:** low — test file only; no production code. **Implementer:** Luna (codex). **Verifier:** Claude.
+**Review:** Neon blind, rev 1 NEEDS FIXES — five findings verified and applied (table at the end).
 
 ## Intent lines (Claude's draft — operator: correct or approve)
 
@@ -53,20 +53,38 @@ task's own slug in that path. Same test, plan 1 worktree: `TMPDIR=…/plain-name
 3. **Done when:** the test passes whatever the temp path is called, and still fails if hub-deploy prints either of its
    cloud-bridge messages when cloud-bridge is not installed.
 
-## Change 1 — assert hub-deploy's cloud-bridge messages, not the bare word
+## Change 1 — the agents test reads stdout and stderr separately
 
-`scripts/tests/bin/hub_deploy.bats:318`: `[[ "$output" != *'cloud-bridge'* ]]` becomes
-`[[ "$output" != *'and cloud-bridge (pid'* && "$output" != *'cloud-bridge is '* ]]` — the success line
-(`bin/k3dm-hub-deploy:386`, "restarted webhook (pid N) and cloud-bridge (pid M)") and the failure line (`:392`,
-"webhook is …; cloud-bridge is …"), the only places hub-deploy prints cloud-bridge in this path. Add the same
-assertion's positive control as a new test: with cloud-bridge installed (the fixture used by the test at `:485`), the
-output does contain `and cloud-bridge (pid`, so the strings asserted absent are the ones hub-deploy really prints.
+`scripts/tests/bin/hub_deploy.bats:314-323` ("agents: changed webhook code restarts once…"):
+
+- `run env …` (`:315`) becomes `run --separate-stderr env …` (nine tests in the file already do this). No hub-deploy
+  stdout line prints a path; paths reach `$output` today only through `_run_command --soft` failure lines on stderr.
+- Keep `[[ "$output" != *'cloud-bridge'* ]]` (stdout, broad) and add `[[ "$stderr" != *'cloud-bridge is '* ]]` (the
+  failure line, `bin/k3dm-hub-deploy:392`; stderr carries paths, so it is matched by message, not bare word).
+- Add `run ! grep -q 'com.k3d-manager.cloud-bridge' "$CALLS"` (no stray `launchctl print` of the bridge).
+- The other assertions of the test read stdout and keep passing (`restarted webhook (pid 701)`, `; agents restarted`).
+- Existing positive controls for the two messages stay as they are: `:485` (`… and cloud-bridge (pid 801)`, installed)
+  and `:463` (`cloud-bridge is not installed`, failure path).
+
+## Change 2 — two more checks that match the fixture path
+
+- `:488` `[[ "$(<"$CALLS")" != *restart-cloud-bridge* ]]` → `run ! grep -qx restart-cloud-bridge "$CALLS"` (whole
+  line, as `:486` does); `stubs/git` logs `git -C <fixture path> …` into `$CALLS`.
+- `:31` (git stub) `"$*" != *ls-remote*` → test the git subcommand only (the argument after `-C <dir>`), so a path
+  containing `ls-remote` does not fail every git call in `FAIL_REMOTE=1` tests (`:776`, `:1133`, `:1315`).
+
+## Change 3 — regression test with `cloud-bridge` in the fixture path
+
+A new test runs the agents scenario with the fixture checkout and origin under a directory whose name contains
+`x-cloud-bridge-x` (e.g. `setup` honours an optional `FIXTURE_SUBDIR`, or the test moves `$WORK` there and
+re-points `origin`), asserting the same as the agents test. Red on today's assertion under any ambient `TMPDIR`, so
+CI enforces it.
 
 ## Files
 
 | File | Change |
 |---|---|
-| `scripts/tests/bin/hub_deploy.bats` | Change 1 (line 318 assertion; positive control test) |
+| `scripts/tests/bin/hub_deploy.bats` | Changes 1-3 |
 | `bin/k3dm-hub-deploy` | read only |
 
 ## Contract readers
@@ -85,20 +103,23 @@ changes later, this test and the existing one at `:485` both fail, which is the 
 ```yaml
 must:
   - id: M1
-    text: "the agents test passes when TMPDIR contains cloud-bridge, and the new positive control passes"
+    text: "the agents test passes when TMPDIR contains cloud-bridge, ls-remote or restart-cloud-bridge; the new regression test (fixture path containing x-cloud-bridge-x) passes; the whole file passes under a plain TMPDIR"
 must_not:
   - id: N1
-    text: "the agents test fails because the temp path contains cloud-bridge"
-    red_on_prefix: "today's test fails when run with TMPDIR=<scratch>/x-cloud-bridge-x.run/state/tmp (proved 2026-12-02), passes with the fix"
+    text: "a hub_deploy.bats test fails because the temp or fixture path contains cloud-bridge"
+    red_on_prefix: "the new regression test fails against today's line 318 assertion; today's test also fails with TMPDIR=<scratch>/x-cloud-bridge-x.run/state/tmp (proved 2026-12-02)"
   - id: N2
-    text: "the agents test passes when hub-deploy wrongly prints a cloud-bridge restart or status line"
-    red_on_prefix: "invariant, pinned by mutants: hub-deploy changed to always print the cloud-bridge success line, and separately the failure line, each make the agents test fail with the fix in place"
+    text: "the agents test passes when hub-deploy wrongly mentions cloud-bridge"
+    red_on_prefix: "invariant, pinned by mutants: (a) hub-deploy's confirmed path prints the :386 success line with cloud-bridge even when not installed; (b) the :392 failure printf is appended on the confirmed (exit 0) path after the :387 line, so status and the restarted line still pass; (c) a launchctl print of com.k3d-manager.cloud-bridge is added. Each fails the agents test with the fix in place"
+  - id: N3
+    text: "the :488 or :31 checks misfire when the path contains restart-cloud-bridge or ls-remote"
+    red_on_prefix: "with TMPDIR containing restart-cloud-bridge the :488 test fails today; with TMPDIR containing ls-remote a FAIL_REMOTE=1 test fails today; both pass with the fix"
 evidence:
   - id: E1
-    proves: [M1, N1, N2]
+    proves: [M1, N1, N2, N3]
     kind: offline
-    command: "Claude on m4: bats scripts/tests/bin/hub_deploy.bats under bash 5 with TMPDIR containing cloud-bridge and with a plain TMPDIR; N1 red on pre-fix; N2 mutants applied (count asserted) and caught"
-    intent: "The test no longer trips over the task's own name, and still catches hub-deploy wrongly restarting or reporting cloud-bridge."
+    command: "Claude on m4: bats scripts/tests/bin/hub_deploy.bats under bash 5 with a plain TMPDIR and with TMPDIRs containing cloud-bridge, ls-remote, restart-cloud-bridge; N1 and N3 red on pre-fix; N2 mutants (a)-(c) applied (count asserted) and caught"
+    intent: "The test no longer trips over the task's own name or other words in the temp path, and still catches hub-deploy wrongly restarting or reporting cloud-bridge."
   - id: E2
     proves: [M1]
     kind: offline
@@ -107,6 +128,16 @@ evidence:
 interface:
   - "hub_deploy.bats test names unchanged; one test added"
 ```
+
+## Neon rev 1 findings (2026-12-02) — verified before applying
+
+| Finding | Disposition |
+|---|---|
+| 1 should: positive control duplicated `:485`; no in-suite test with cloud-bridge in the path | **Applied**: Change 3 regression test; `:485`/`:463` cited as existing controls |
+| 2 should: failure-line mutant would not reach the `:318` clause | **Applied**: N2 mutant (b) appends on the exit-0 path |
+| 3 should: use `run --separate-stderr`, keep the broad stdout check, check `$CALLS` | **Applied** (verified: 9 tests use it; no stdout line prints a path): Change 1 |
+| 4 should: `:488` and `:31` also match the fixture path | **Applied** (verified lines): Change 2, N3 |
+| 5 nit: path line comes from `:200`, not `agent_changed` | **Applied** in What happened |
 
 ## Worker definition of done
 

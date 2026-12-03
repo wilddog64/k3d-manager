@@ -103,3 +103,4 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 - 2026-12-02 (resumed) — TAIEX share plan rev 2 `4a9ec4c7`: Neon NEEDS FIXES, 11 findings verified (dashboard keys, chart 67.9.0/grafana 8.8.2 initChownData root busybox, SSA strategy) and applied; preconditions P1-P3 before dispatch; intents sent. Plan 1 decision still pending (fix TMPDIR test vs skip fast gate).
 - 2026-12-02 — TAIEX plan intents approved, P1-P3 passed (`20fd8097`); waits for WIP slot. TMPDIR test fix spec written (bug doc), Neon review started; intents + --allow-overlap asked.
 - 2026-12-02 — TMPDIR fix intents + --allow-overlap approved ("approved for both"); dispatch after Neon review applied.
+- 2026-12-02 — TMPDIR fix spec rev 2 (Neon 5 findings applied: separate-stderr, :488/:31 fixes, regression test); dispatching with --allow-overlap.
