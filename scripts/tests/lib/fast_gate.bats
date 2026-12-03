@@ -888,3 +888,73 @@ PYTEST
   [ -e "$BATS_TEST_TMPDIR/path-pytest-used" ]
   [ ! -e "$BATS_TEST_TMPDIR/venv-python-used" ]
 }
+
+@test "fast gate: retains failures before warning noise" {
+  [[ "$fixture" != "$root" ]]
+  mkdir -p "$BATS_TEST_TMPDIR/stub-bin" "$BATS_TEST_TMPDIR/worker"
+  cat > "$BATS_TEST_TMPDIR/stub-bin/bats" <<'STUB'
+#!/usr/bin/env bash
+printf 'not ok 1 broken\n# failure detail\nThe following warnings were encountered during tests:\n'
+for ((i=0; i<25; i++)); do printf 'BW02: warning %s\n' "$i"; done
+exit 1
+STUB
+  chmod +x "$BATS_TEST_TMPDIR/stub-bin/bats"
+  run env PATH="$BATS_TEST_TMPDIR/stub-bin:$PATH" bash "$fixture/scripts/ci/fast_gate.sh" --worker "$BATS_TEST_TMPDIR/worker" 1 bats fixture.bats
+  [ "$status" -eq 0 ]
+  run cat "$BATS_TEST_TMPDIR/worker/result.1"
+  [[ "$output" == *'not ok 1 broken'* && "$output" == *'# failure detail'* ]]
+  [[ "$output" != *BW02* && "$output" != *'warnings were encountered'* ]]
+}
+
+@test "fast gate: bounds bats diagnostics and preserves crash, timeout and pytest output" {
+  [[ "$fixture" != "$root" ]]
+  local stub="$BATS_TEST_TMPDIR/stub-bin" work="$BATS_TEST_TMPDIR/worker"
+  mkdir -p "$stub" "$work"
+  cat > "$stub/bats" <<'STUB'
+#!/usr/bin/env bash
+case "$MODE" in
+  many)
+    for ((i=1; i<=10; i++)); do
+      printf 'not ok %s failure\n' "$i"
+      for ((j=1; j<=20; j++)); do printf '# detail %s\n' "$j"; done
+      printf 'ok boundary\n'
+    done ;;
+  crash)
+    for ((i=1; i<=45; i++)); do printf 'crash %s\n' "$i"; done
+    printf 'The following warnings were encountered during tests:\nBW02: warning\n  (from function foo)\n  from function bar\n  in test file baz\n' ;;
+  timeout) printf 'not ok 1 waiting\n# detail\n'; sleep 5 ;;
+esac
+exit 1
+STUB
+  cat > "$stub/pytest" <<'STUB'
+#!/usr/bin/env bash
+for ((i=1; i<=25; i++)); do printf 'pytest %s\n' "$i"; done
+exit 1
+STUB
+  chmod +x "$stub/bats" "$stub/pytest"
+  run env MODE=many PATH="$stub:$PATH" bash "$fixture/scripts/ci/fast_gate.sh" --worker "$work" 1 bats fixture.bats
+  [ "$status" -eq 0 ]
+  [ "$(wc -l < "$work/result.1" | tr -d ' ')" -eq 121 ]
+  [ "$(grep -c '^# detail' "$work/result.1")" -eq 112 ]
+  run env MODE=crash PATH="$stub:$PATH" bash "$fixture/scripts/ci/fast_gate.sh" --worker "$work" 2 bats fixture.bats
+  [ "$status" -eq 0 ]
+  [ "$(wc -l < "$work/result.2" | tr -d ' ')" -eq 41 ]
+  grep -qx 'crash 6' "$work/result.2"
+  [ "$(grep -c 'BW02\|warnings were encountered\|from function\|in test file' "$work/result.2" || true)" -eq 0 ]
+  # Simulate the timeout wrapper result: sandboxed ps cannot enumerate processes.
+  cat > "$stub/perl" <<'STUB'
+#!/usr/bin/env bash
+printf 'not ok 1 waiting\n# detail\ntimed out after 1s\n'
+exit 124
+STUB
+  chmod +x "$stub/perl"
+  run env MODE=timeout FAST_GATE_SUITE_TIMEOUT=1 PATH="$stub:$PATH" bash "$fixture/scripts/ci/fast_gate.sh" --worker "$work" 3 bats fixture.bats
+  [ "$status" -eq 0 ]
+  grep -qx 'timed out after 1s' "$work/result.3"
+  grep -qx 'not ok 1 waiting' "$work/result.3"
+  rm "$stub/perl"
+  run env PYTEST="$stub/pytest" PATH="$stub:$PATH" bash "$fixture/scripts/ci/fast_gate.sh" --worker "$work" 4 pytest fixture.py
+  [ "$status" -eq 0 ]
+  [ "$(wc -l < "$work/result.4" | tr -d ' ')" -eq 21 ]
+  grep -qx 'pytest 6' "$work/result.4"
+}
