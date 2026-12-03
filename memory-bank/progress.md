@@ -70,3 +70,4 @@
 - 2026-12-03 — published-history content scan (read-only, private word list + patterns, results in session scratch only): no real secrets (all hits fixtures); 2 former-work internal hostnames in 11 lines of 2025-10/11 commits, gone from the tree since 2025-11; employer word absent from messages/tag notes. Operator decides whether to accept.
 - 2026-12-03 — operator decision: ACCEPT the old-history exposure ("just accept it"); repo stays public; no rewrite, no visibility change. Current files on main and the release branch are clean; the email guard (spec C) covers new commits.
 - 2026-12-03 — operator approved intents for A (p4b probe), B (tw-stock-demo v0.0.11a label) and C (email guard, any gmail.com). A and B dispatching to Luna; C queued until plan 4 lands (WIP 3).
+- 2026-12-03 — tw-stock-demo label patch renamed v0.0.11a → v0.0.12 (dispatcher needs vX.Y.Z); branch v0.0.12 from main 44da033a; empty v0.0.11a branch deleted.

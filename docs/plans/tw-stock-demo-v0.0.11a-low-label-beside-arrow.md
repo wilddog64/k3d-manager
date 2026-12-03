@@ -1,12 +1,12 @@
-# tw-stock-demo v0.0.11a — the 最低 label sits beside its arrow, never on the date row
+# tw-stock-demo v0.0.12 — the 最低 label sits beside its arrow, never on the date row
 
 **Status:** READY rev 2 — Fable + Neon blind reviews folded in (see Review dispositions); awaiting operator intent approval
 **Intent approved:** operator, 2026-12-03
 **Intent approval words:** "Approved" (operator, 2026-12-03, approving the E1/E2 intent lines sent that day)
-**Triage:** patch → tw-stock-demo v0.0.11a (confirmed with the intents, 2026-12-03); Known limit: option (a), accept.
+**Triage:** patch → tw-stock-demo v0.0.12 (renamed from "v0.0.11a": the dispatcher accepts only vX.Y.Z; confirmed with the intents, 2026-12-03); Known limit: option (a), accept.
 **Approval:** operator, 2026-12-03 — answering "A, B or both" with "Be sure you have fable/argon reviewed and send me intents" (Argon retired; Neon reviews). Triage of the bug to this patch is confirmed with the intents.
 **Bug:** `docs/tw-stock-demo/bugs/2026-12-03-tw-stock-demo-kline-low-label-overlaps-axis-labels.md` (proposed P2; unreadable on a phone)
-**Repo / branch:** `wilddog64/tw-stock-demo`, branch `v0.0.11a` cut from `main` `44da033a` (v0.0.11 merge)
+**Repo / branch:** `wilddog64/tw-stock-demo`, branch `v0.0.12` cut from `main` `44da033a` (v0.0.11 merge)
 **Implementer:** Luna (codex, `gpt-6-luna`). **Verifier:** Claude.
 **Risk:** low (one chart option, one test, three panel copies)
 
@@ -69,7 +69,7 @@ Copy the new stripped kline.js text into the three panels' `getOption`. Update `
   the last candle, `"left"` for a high on the first. Both: `symbol == "arrow"`, `symbolSize == 12`,
   `itemStyle == {"color": <its colour>}`, rotation and offset as today.
 
-`CHANGELOG.md`: a `## v0.0.11a (unreleased)` line.
+`CHANGELOG.md`: a `## v0.0.12 (unreleased)` line.
 
 ## Known limit (operator decides with the intents)
 
@@ -86,7 +86,7 @@ which fits at 360 px but no longer matches the friend's one-line sample. Claude 
 | `dashboards/echarts/kline.js` | low label position as above |
 | `dashboards/tw-stock-demo.json`, `dashboards/tw-stock-taiex.json` | sync `getOption` of main panels 1, 8 and share panel 1 only |
 | `tests/test_echarts_scripts.py` | low label side tests (both halves); high unchanged |
-| `CHANGELOG.md` | v0.0.11a line |
+| `CHANGELOG.md` | v0.0.12 line |
 
 ## What NOT to do
 
