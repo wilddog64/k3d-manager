@@ -271,3 +271,4 @@ message: diff summary, exact commands and counts.
 - **Pending:** the restart half of E3 (link still works after a Grafana restart). Operator follow-up idea, not this plan:
   friends would like the main dashboard; it cannot be shared externally while it has the `code` variable (a variable-free
   copy would be a v0.0.11 stub item).
+- **Reader check:** operator 2026-12-03 — "Friend confirmed he reach it" (the friend opened the public link).
