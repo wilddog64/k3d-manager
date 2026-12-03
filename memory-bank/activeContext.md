@@ -95,3 +95,4 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 - 2026-12-03 — v0.0.11 rev 2b: operator chose "Add period high" (friend asked for highs): each K-line marks one Low and one High; swing highs/lows next release. Intents awaiting approval.
 - 2026-12-03 — v0.0.11 rev 2c: friend's sample chart fixes the High/Low label style (最高/最低 value(M/D), red/green, arrow); last-price tag not in scope. Intents awaiting approval.
 - 2026-12-03 — v0.0.11 trading-day axis intents APPROVED (operator "approved"); split into child A (k3d-manager plugin env) and child B (tw-stock-demo six panels); dispatching both.
+- 2026-12-03 — dispatched tsd-v011-child-a-echarts-plugin (k3d-manager, Luna) and tsd-v011-child-b-trading-day-panels (tw-stock-demo v0.0.11 cut from main 7a86cda, Luna). Watching both exits.
