@@ -21,3 +21,4 @@
   source are unchanged by PR #12. Likely cause, to confirm from the parser: the collector reads only TWSE's
   institutional report, which excludes TPEx-listed codes. Decide: add the TPEx source, or say "TWSE-listed only" in the
   panel description.
+- **Shareable main dashboard (operator 2026-12-03):** friends would rather see the main dashboard; external sharing refuses it because of the `code` variable. Option: a variable-free copy with fixed panels for chosen stocks.
