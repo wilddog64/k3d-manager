@@ -6,7 +6,7 @@
   - Then dispatch plans 2 (READY rev 8, E0 passed), 3, 4 within WIP 3. Race fix landed `54ffb5c8`.
 - **tw-stock-demo:** v0.0.9 + v0.0.9b LIVE-VERIFIED. v0.0.10 TAIEX share plan READY (intents approved, P1-P3 passed `20fd8097`); dispatch when a slot frees; child A needs the one-time operator `kubectl patch` removing `/spec/strategy/rollingUpdate` before first sync. 2026-12-03 07:30Z daily run: V8-E2 names + first daily log.
 - **Owed:** renew `k3dm-hermes-audit-token` before ~2026-12-05; Claude API credit before 2026-12-08 UTC; Sunday groom 2026-12-06 (triage due).
-- **Carried:** dirused v1.0.0 waits on PR #42 merge; HoverFocus live checks on m2; old work email in public commits (discuss).
+- **Carried:** dirused v1.0.0 waits on PR #42 merge; HoverFocus live checks on m2 — operator: this weekend (2026-12-05/06; daily use going well, "better than iTerm builtin"); old work email in public commits (discuss).
 
 ## Standing facts
 - Handoff guard: `.claude/hooks/handoff-on-clear.sh` reports STALE if commits land after this header. Archive: `memory-bank/archive/activeContext-2026-12-01.md` (two handoffs appended today); progress full text before trim: `memory-bank/archive/progress-2026-12-01.md`.
