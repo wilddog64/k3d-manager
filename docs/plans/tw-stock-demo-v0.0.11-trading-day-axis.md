@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.11 — K-line and volume on a trading-day axis (no weekend or holiday gaps)
 
-**Status:** DRAFT rev 2a — blind reviews folded in (Neon and Fable, both NEEDS FIXES rev 1, all findings confirmed by Claude); awaiting intent approval
+**Status:** DRAFT rev 2b — blind reviews folded in (Neon and Fable, both NEEDS FIXES rev 1, all findings confirmed by Claude); awaiting intent approval
 **Approval:** operator, 2026-12-03 — "go ahead to write v0.0.11 spec, have neon/fable review them then send me intents"
 **Intent approved:** pending
 **Supersedes:** `docs/plans/tw-stock-demo-v0.0.10-kline-trading-day-axis.md` (placeholder; its proof steps 1-3 are done below)
@@ -28,7 +28,7 @@ the axis type is the problem.
 - **I4.** The hub Grafana gets one pinned, signed panel plugin (Business Charts / ECharts 7.3.0, Apache-2.0, published
   by Grafana Labs). If grafana.com is unreachable at a restart, Grafana still starts.
 - **I5.** The "Low" marker on the stock K-line moves from a Grafana annotation into the chart itself, and the TAIEX
-  K-line shows it too (D4, friend 2026-12-03).
+  K-line shows it too; both K-lines also mark the period high (D4, friend and operator 2026-12-03).
 - **I6.** The chart code runs in viewers' browsers, so it is limited to drawing: no network calls, no page access,
   no HTML built from database text; a test enforces this.
 
@@ -63,7 +63,8 @@ image; `/api/health` reported `12.4.15`, commit `22e86c4f`); `postgres:17-alpine
   draws an ECharts `markPoint` on the lowest `low` in the range, labelled `Low <value>`, and the annotation is removed.
   Because the script is shared, the TAIEX K-line gets the marker too. **Decided 2026-12-03** (friend, relayed by the
   operator): "有是最好, 不是每根K線都顯示, 只顯示波段低點, 沒有也沒關係" — one marker at the period low on both K-lines;
-  no `low_marker` gate. Marking every swing low (several local lows) is a follow-up for the next release, not v0.0.11.
+  no `low_marker` gate. Friend: "可顯示波段低點的話應該也可以顯示高點"; operator 2026-12-03 chose "Add period high": each
+  K-line also marks the highest `high` in the range (`High <value>`). Marking every swing low/high is the next release.
 - **D5. Time range in SQL.** A time axis let Grafana clip a full-history query; a category axis draws every row, so each
   query filters with `$__timeFilter(trade_date)` in the **outer** select, after the window functions, so MAs at the left
   edge still use earlier days (I2).
@@ -167,7 +168,9 @@ Rules for both scripts:
   `down_`; nulls draw nothing.
 - Low marker (D4): `kline.js` computes `minIdx` itself (lowest non-null `low`, earliest date on ties, matching the old
   annotation's `ORDER BY low, trade_date LIMIT 1`) and emits a candlestick `markPoint` `{ coord: [d[minIdx], minLow],
-  value: 'Low ' + <formatted minLow> }`; no ECharts `type: 'min'`. Exactly one marker per chart, on both K-lines.
+  value: 'Low ' + <formatted minLow> }`; no ECharts `type: 'min'`. Likewise `maxIdx` (highest non-null `high`, earliest
+  date on ties) gives `{ coord: [d[maxIdx], maxHigh], value: 'High ' + <formatted maxHigh> }`. Exactly one Low and one
+  High marker per chart, on both K-lines.
 - Threat-model limits: none of the banned names listed there.
 
 ### Change B2 — `dashboards/tw-stock-demo.json` panels 1, 7, 8, 9 and `dashboards/tw-stock-taiex.json` panels 1, 2
@@ -215,7 +218,7 @@ New tests:
   with 70 seeded trading days and a range starting at day 61, the first row's `ma5` equals the average of days 57-61.
 - `tests/test_echarts_scripts.py` (new; runs each script in `node` with a stub `context`): a frame with a weekend gap
   (Fri → Mon) and a holiday gap gives `xAxis.type == 'category'` and `xAxis.data` equal to exactly the input dates;
-  candle data `[open, close, low, high]`; MA series `showSymbol: false`; the Low marker on the earliest lowest low;
+  candle data `[open, close, low, high]`; MA series `showSymbol: false`; the Low marker on the earliest lowest low and the High marker on the earliest highest high;
   a frame with no series and a zero-row frame both return `{}`; label formatter output for a year boundary (D8);
   tooltip/axis formatters produce 2 decimals (K-line) and 0 (bars) with no currency symbol (D7). A source scan asserts
   none of the threat-model banned names appear in either script (N5). When `node` is missing it skips, unless
@@ -288,7 +291,7 @@ must:
   - id: M5
     text: Panel ids, gridPos, titles, descriptions, uids and the share-equals-main-8/9 contract are unchanged.
   - id: M6
-    text: The Low marker is drawn by kline.js on the earliest lowest low; the dashboard annotation "Low" is removed.
+    text: kline.js draws one Low marker on the earliest lowest low and one High marker on the earliest highest high; the dashboard annotation "Low" is removed.
   - id: M7
     text: make test-all runs the script test with REQUIRE_NODE=1 (0 skipped for it).
 must_not:
@@ -338,7 +341,7 @@ evidence:
     proves: [M2, M6]
     by: Claude (read-only, operator's logged-in view or a viewer API key the operator provides), after child B is synced
     command: Playwright render of the main dashboard for code 2330, same assertions as E5 for panels 1, 7, 8, 9, and the Low marker visible on panel 1; screenshot attached
-    intent: "The main dashboard's stock and TAIEX charts also step by trading day, and the stock chart still marks the period's low."
+    intent: "The main dashboard's stock and TAIEX charts also step by trading day, and each K-line marks the period's low and high."
 ```
 
 ## Review record (rev 1 → rev 2, 2026-12-03)
