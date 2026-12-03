@@ -1,9 +1,10 @@
 # tw-stock-demo v0.0.10 — TAIEX-only dashboard with an MA5 signal, shareable by external link
 
-**Status:** DRAFT rev 2 — Neon rev 1 NEEDS FIXES, all 11 verified and applied; intents not approved; preconditions P1-P3 open
+**Status:** READY rev 2 — intents approved; preconditions P1-P3 passed 2026-12-02; dispatch when a WIP slot frees (after v1.48.0 plan 1 lands)
 **Approval:** operator, 2026-12-02 — "go with your recommendation" (option A: a TAIEX-only dashboard shared by Grafana
 external link, instead of a dedicated guest Grafana)
-**Intent approved:** —
+**Intent approved:** operator, 2026-12-02
+**Intent approval words:** "approved" (rev 2 intent lines 1-3 and evidence intents E1-E3 as shown)
 **Repo / branch:** `wilddog64/tw-stock-demo`, `v0.0.10` (not yet cut); child A in k3d-manager (Grafana persistence)
 **Filed:** 2026-12-02
 **Risk:** medium — publishes a page from the hub to anyone holding the link (child A changes the hub Grafana's storage)
@@ -125,6 +126,21 @@ there too. (The variable warning stays: that is by design.)
   instead and documents why root is needed.
 - **P3 — strategy render:** `helm template` of the hub values at 67.9.0 with child A, showing whether
   `strategy.rollingUpdate` is emitted, and the live Deployment's `spec.strategy`.
+
+## Precondition results (Claude, read-only, 2026-12-02)
+
+- **P1 passed.** Grafana `v12.4.15`, `public/app/features/dashboard-scene/sharing/public-dashboards/utils.ts:41-50`
+  (`panelDatasourceTypes`) collects `q.datasource?.type ?? ''` per **query**; `getUnsupportedDashboardDatasources`
+  (`:9-24`) flags any type not in `supportedDatasources`, so a query without `datasource` adds `''` and the alert reads
+  ": ." (`ShareAlerts.tsx:27-28`). `SupportedPubdashDatasources.ts:51,87` include `grafana-postgresql-datasource` and
+  `prometheus`. Change 3 (target `datasource`) clears the banner. `refId` is kept as hygiene; not proved required.
+- **P2 passed.** Hub `kube-system/local-path-config` setup: `mkdir -m 0777 -p "${VOL_DIR}"`; StorageClass `local-path`
+  (default, `rancher.io/local-path`). UID/GID 472 can write a new PVC without a root chown, so `initChownData: false` stands.
+- **P3 result.** `helm template` of 67.9.0 with the hub values plus child A: Deployment `strategy: {type: Recreate}` (no
+  `rollingUpdate`), no init containers, PVC `kube-prometheus-stack-grafana` 1Gi on the default class; without child A:
+  `RollingUpdate`, `emptyDir`. Live hub Deployment: `{"rollingUpdate":{"maxSurge":"25%","maxUnavailable":"25%"},"type":"RollingUpdate"}`.
+  So the server-side apply needs the one-time operator patch (remove `/spec/strategy/rollingUpdate`) before the first sync
+  with child A, then the sync; Claude checks sync status after.
 
 ## Operator steps (live, after the hub deploy)
 
