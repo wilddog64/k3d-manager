@@ -11,7 +11,7 @@ setup() {
   cp "$root/.githooks/pre-push" "$fixture/.githooks/"
   cp "$root/.githooks/pre-commit" "$fixture/.githooks/"
   cp "$root/scripts/ci/fast_gate.sh" "$fixture/scripts/ci/"
-  printf '#!/usr/bin/env bash\n_agent_audit() { return 0; }\n' > "$fixture/scripts/lib/agent_rigor.sh"
+  printf '#!/usr/bin/env bash\n_agent_audit() { return 0; }\n_agent_lint() { return 0; }\n' > "$fixture/scripts/lib/agent_rigor.sh"
   : > "$fixture/scripts/lib/system.sh"
   : > "$fixture/scripts/etc/agent/hardcoded-ip-allowlist"
   cat > "$fixture/scripts/etc/commit-email-allowlist" <<'EOF'
