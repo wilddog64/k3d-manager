@@ -38,3 +38,4 @@
   have: mark each swing low (波段低點), not every candle. v0.0.11 marks only the single period low
   (`docs/plans/tw-stock-demo-v0.0.11-trading-day-axis.md` D4). Needs a definition (window N bars each side, minimum
   spacing, ties) and script tests. Low priority: the friend said it is fine without.
+  Friend, same thread: "可顯示波段低點的話應該也可以顯示高點" — swing highs too, by the same rule.
