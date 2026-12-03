@@ -1,8 +1,9 @@
 # tw-stock-demo v0.0.11 — K-line and volume on a trading-day axis (no weekend or holiday gaps)
 
-**Status:** DRAFT rev 2c — blind reviews folded in (Neon and Fable, both NEEDS FIXES rev 1, all findings confirmed by Claude); awaiting intent approval
+**Status:** APPROVED rev 2c — blind reviews folded in (Neon and Fable, both NEEDS FIXES rev 1, all findings confirmed by Claude); intents approved; split into child A and child B for dispatch
 **Approval:** operator, 2026-12-03 — "go ahead to write v0.0.11 spec, have neon/fable review them then send me intents"
-**Intent approved:** pending
+**Intent approved:** operator, 2026-12-03
+**Intent approval words:** "approved" (I1-I6 and E1-E6 of rev 2b, with I5 as updated in rev 2c: period high and low markers in the friend's sample style)
 **Supersedes:** `docs/plans/tw-stock-demo-v0.0.10-kline-trading-day-axis.md` (placeholder; its proof steps 1-3 are done below)
 **Bug:** [`2026-12-01-tw-stock-demo-kline-weekend-gaps.md`](../tw-stock-demo/bugs/2026-12-01-tw-stock-demo-kline-weekend-gaps.md) (P3)
 **Repos / branches:** child A `k3d-manager` on `k3d-manager-v1.48.0`; child B `wilddog64/tw-stock-demo` on `v0.0.11` (cut from `main` `7a86cda`)
