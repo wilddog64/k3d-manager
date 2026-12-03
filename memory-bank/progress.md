@@ -42,3 +42,4 @@
 - [x] Plan 2 placed v1.48.0 plan 6 (cap exception). [ ] P2/P4 probes; verify Neon rev 3 findings; child specs A/B/C.
 - [ ] V8-E2 finish after 12-03 07:30Z daily run → mark live_verified. [ ] Dispatch tw-stock-demo v0.0.9.
 - [x] v0.0.9 MA20 landed + offline_tested. [ ] Parser spec rev 2: operator approves E1/E2 → dispatch Luna. [ ] V8-E2 finish after 12-03 07:30Z.
+- 2026-12-03 — tw-stock-demo v0.0.11 trading-day axis spec rev 1 `fa8c9bbe` (docs/plans/tw-stock-demo-v0.0.11-trading-day-axis.md): proof on m4 with the hub's exact Grafana 12.4.15 image — Business Charts (ECharts) 7.3.0 draws a gap-free category-axis K-line inside a public share; async GF_PLUGINS_PREINSTALL chosen (_SYNC crashes Grafana without network). Supersedes the v0.0.10 placeholder; bug doc moved to v0.0.11. Blind reviews running: Neon dispatch tsd-v011-trading-day-axis-neon-review, Fable agent. Next: verify findings, revise, send intents to operator.
