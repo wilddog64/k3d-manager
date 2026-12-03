@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.11 — K-line and volume on a trading-day axis (no weekend or holiday gaps)
 
-**Status:** DRAFT rev 2 — blind reviews folded in (Neon and Fable, both NEEDS FIXES rev 1, all findings confirmed by Claude); awaiting intent approval
+**Status:** DRAFT rev 2a — blind reviews folded in (Neon and Fable, both NEEDS FIXES rev 1, all findings confirmed by Claude); awaiting intent approval
 **Approval:** operator, 2026-12-03 — "go ahead to write v0.0.11 spec, have neon/fable review them then send me intents"
 **Intent approved:** pending
 **Supersedes:** `docs/plans/tw-stock-demo-v0.0.10-kline-trading-day-axis.md` (placeholder; its proof steps 1-3 are done below)
@@ -27,8 +27,8 @@ the axis type is the problem.
 - **I3.** The friend's existing share link keeps working unchanged (same URL).
 - **I4.** The hub Grafana gets one pinned, signed panel plugin (Business Charts / ECharts 7.3.0, Apache-2.0, published
   by Grafana Labs). If grafana.com is unreachable at a restart, Grafana still starts.
-- **I5.** The "Low" marker on the stock K-line moves from a Grafana annotation into the chart itself (operator
-  decision D4: whether the TAIEX K-line shows it too).
+- **I5.** The "Low" marker on the stock K-line moves from a Grafana annotation into the chart itself, and the TAIEX
+  K-line shows it too (D4, friend 2026-12-03).
 - **I6.** The chart code runs in viewers' browsers, so it is limited to drawing: no network calls, no page access,
   no HTML built from database text; a test enforces this.
 
@@ -61,8 +61,9 @@ image; `/api/health` reported `12.4.15`, commit `22e86c4f`); `postgres:17-alpine
   asserts the match. No build step.
 - **D4. "Low" marker.** The dashboard annotation "Low" (filter `ids: [1]`) cannot render on a plugin panel. `kline.js`
   draws an ECharts `markPoint` on the lowest `low` in the range, labelled `Low <value>`, and the annotation is removed.
-  Because the script is shared, the TAIEX K-line gets the marker too (operator may choose to drop it there: then
-  `kline.js` draws it only when the query returns a `low_marker` column — reviewers, weigh in).
+  Because the script is shared, the TAIEX K-line gets the marker too. **Decided 2026-12-03** (friend, relayed by the
+  operator): "有是最好, 不是每根K線都顯示, 只顯示波段低點, 沒有也沒關係" — one marker at the period low on both K-lines;
+  no `low_marker` gate. Marking every swing low (several local lows) is a follow-up for the next release, not v0.0.11.
 - **D5. Time range in SQL.** A time axis let Grafana clip a full-history query; a category axis draws every row, so each
   query filters with `$__timeFilter(trade_date)` in the **outer** select, after the window functions, so MAs at the left
   edge still use earlier days (I2).
@@ -166,8 +167,7 @@ Rules for both scripts:
   `down_`; nulls draw nothing.
 - Low marker (D4): `kline.js` computes `minIdx` itself (lowest non-null `low`, earliest date on ties, matching the old
   annotation's `ORDER BY low, trade_date LIMIT 1`) and emits a candlestick `markPoint` `{ coord: [d[minIdx], minLow],
-  value: 'Low ' + <formatted minLow> }`; no ECharts `type: 'min'`. If the operator drops it on TAIEX, the marker is drawn
-  only when the frame has a `low_marker` column, which only main panel 1's query returns.
+  value: 'Low ' + <formatted minLow> }`; no ECharts `type: 'min'`. Exactly one marker per chart, on both K-lines.
 - Threat-model limits: none of the banned names listed there.
 
 ### Change B2 — `dashboards/tw-stock-demo.json` panels 1, 7, 8, 9 and `dashboards/tw-stock-taiex.json` panels 1, 2
@@ -349,4 +349,4 @@ evidence:
   breakage, vacuous weekend clause in N2, silent Node skip, the threat model, lost number formats, `docs/data-model.md`,
   bare `ORDER BY` alias, N4 controls. Neon only: `grid.left` clipping, label crowding, zero-row guard, explicit
   `minIdx`, E4 async race, main-dashboard live check (E6), MA5 colour `#f2cc0c`. Fable only: banned-name must_not,
-  `low_marker` gate preference. All folded into rev 2; D4 left to the operator.
+  `low_marker` gate preference. All folded into rev 2. D4 decided by the friend's answer (rev 2a).

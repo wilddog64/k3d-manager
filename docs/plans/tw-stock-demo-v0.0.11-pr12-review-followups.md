@@ -31,3 +31,10 @@
   **Confirmed (friend, 2026-12-03 05:05, relayed):** "X軸用資料裡的日期就不會有空格了" — trading days only, one slot per
   date in the data, no weekend/holiday gaps. **Specced 2026-12-03:**
   `docs/plans/tw-stock-demo-v0.0.11-trading-day-axis.md` (proof on Grafana 12.4.15 inside a public share done).
+
+## Next release (after v0.0.11)
+
+- **Swing-low markers (friend, 2026-12-03, relayed):** "有是最好, 不是每根K線都顯示, 只顯示波段低點, 沒有也沒關係" — nice to
+  have: mark each swing low (波段低點), not every candle. v0.0.11 marks only the single period low
+  (`docs/plans/tw-stock-demo-v0.0.11-trading-day-axis.md` D4). Needs a definition (window N bars each side, minimum
+  spacing, ties) and script tests. Low priority: the friend said it is fine without.
