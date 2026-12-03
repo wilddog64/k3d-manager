@@ -88,6 +88,16 @@ grafana:
     existingSecret: grafana-admin-credentials
     userKey: admin-user
     passwordKey: admin-password
+  persistence:
+    enabled: true
+    type: pvc
+    size: 1Gi
+    accessModes:
+      - ReadWriteOnce
+  initChownData:
+    enabled: false
+  deploymentStrategy:
+    type: Recreate
   resources:
     requests:
       memory: 64Mi
