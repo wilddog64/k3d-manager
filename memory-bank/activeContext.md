@@ -88,3 +88,4 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 - 2026-12-03 — TAIEX share recreated but link is localhost:3000-only (spec gap: no outside reachability); E3 not run; options A (tunnel only public-share paths) / C (shareable main-dashboard copy) / B offered — waiting on operator.
 - 2026-12-03 — TAIEX share E3 PASS from the internet via grafana.3ai-talk.org (page 200, panels 1-4 data, anonymous ds/query + datasources 401); restart half pending. Corrected my localhost claim (tunnel already routes grafana.3ai-talk.org).
 - 2026-12-03 — friend confirmed the TAIEX public link opens. Remaining: restart half of E3 (operator rollout restart, then Claude rechecks).
+- 2026-12-03 — TAIEX share + Grafana persistence LIVE-VERIFIED: same public link survived rollout restart (new pod, same PVC); marks live_verified for tsd-v010-taiex-share (ce02251c) and tsd-v010-taiex-child-a (48d49b13).

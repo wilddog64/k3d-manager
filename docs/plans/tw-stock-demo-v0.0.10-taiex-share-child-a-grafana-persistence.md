@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.10 TAIEX share — child A: persist the hub Grafana's database
 
-**Status:** LANDED — 48d49b13 (auto: land 2026-12-02; verify pending); child of an approved plan; intents inherited (see below)
+**Status:** LIVE-VERIFIED — 2026-12-03: PVC Bound, Recreate, no init containers; share survived a rollout restart (48d49b13, promoted in 9f330b85)
 **Parent:** `docs/plans/tw-stock-demo-v0.0.10-taiex-share-dashboard.md` (Changes 1-3 LANDED tw-stock-demo `ce02251`)
 **Intent approved:** operator, 2026-12-02
 **Intent approval words:** "approved" (parent rev 2 intents and evidence E2 "The hub Grafana will keep its database, including the share, across restarts, without a root init container; ACG clusters are unaffected.")
