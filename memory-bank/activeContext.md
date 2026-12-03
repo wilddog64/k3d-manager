@@ -74,3 +74,4 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 - 2026-12-02 — tw-stock-demo CI LANDED `12d2073` on v0.0.10, offline_tested: make test-all green (3 SQL skips), actionlint green, 21/21 guard mutants, guard red with workflow absent. First real run 47027748650 watching; PR v0.0.10->main after green.
 - 2026-12-02 — tw-stock-demo CI first run 47027748650 green (E2: lint, 45 passed/3 SQL skips, container 3/0). PR #12 v0.0.10->main opened; Neon blind review brief 0ef19087.
 - 2026-12-02 — plan 3 child A rev 2: Neon NEEDS FIXES 6/6 confirmed; prototype v2 measured independently (unlabelled 34%->21%, messages equal, residual sample 1 missed run in 36). Dispatching.
+- 2026-12-02 — PR #12 Neon APPROVE WITH NITS (6/6 confirmed); operator: merge now, nits -> v0.0.11 stub 79be5aac. Dispositions commented, review/argon posted on 12d2073; mergeState CLEAN — operator to merge, then pin bump + hub steps.
