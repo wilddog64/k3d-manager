@@ -90,3 +90,13 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 - 2026-12-02 — ideas row: versioned behaviour test set for free-text agents (Slack thread commands, plan 6), from the dev.to agent-eval article comparison.
 - 2026-12-02 — ideas row: frozen expected values a worker cannot write (reader question on the Uncle Bob article). Row 64 (AWS emulator) note added.
 - 2026-12-02 — race fix LANDED `54ffb5c8` (offline_tested mark, evidence hub-deploy-race-fix.run/claude-verify.txt); next: retry plan 1 land.
+- 2026-12-02 — plan 1 land #3 failed again in hub_deploy.bats; new gate output named the real cause: agents test line 318 `!= *cloud-bridge*` matches the task slug in TMPDIR (proved). Earlier race diagnosis for plan 1 was wrong (race fix still valid). Bug captured; operator decision: fix first or skip fast gate for plan 1.
+
+## Handoff — 2026-12-02 evening (operator quitting to apply a Claude Code update)
+
+- **Unpushed:** local `k3d-manager-v1.48.0` has the commit titled "hub_deploy.bats agents test fails when TMPDIR contains cloud-bridge" (bug capture + this handoff) ahead of origin `3e220887`; push first (pre-push hook ~12 min).
+- **Plan 1 (`v148-cloud-bridge-diagnostics`)** verified (226 passed both shells, N3/N5 mutants), land refused 3x by the fast gate: real cause is `docs/bugs/2026-12-02-hub-deploy-bats-agents-test-matches-cloud-bridge-in-tmpdir-path.md` (test assertion matches the slug in TMPDIR; proved). **Waiting on operator:** fix that test first (small dispatch) or approve `K3DM_SKIP_FAST_GATE=1` for plan 1's land with that proof. Out-of-scope approval for `test_webhook_test_runs.py` already recorded.
+- **Race fix** LANDED `54ffb5c8`, offline_tested mark recorded; bug doc LANDED.
+- **tw-stock-demo:** v0.0.9 + v0.0.9b LIVE-VERIFIED on hub (`b1f95032`); MA-dots bug closed. Waiting: 2026-12-03 07:30Z daily run (V8-E2 names, first daily log). v0.0.10 TAIEX share plan rev 1 DRAFT — Neon review `tsd-v010-taiex-share-neon-review` running (detached); read agy.log "response", apply, send intents. Child A = hub Grafana persistence (emptyDir today).
+- **Plan 2** READY rev 8, E0 passed on hub; dispatch after plan 1 lands. Plans 3, 4 dispatch after plan 1 (WIP).
+- **Ideas added today:** agent behaviour test set (Slack/plan 6); frozen expected values; AWS emulator row note.
