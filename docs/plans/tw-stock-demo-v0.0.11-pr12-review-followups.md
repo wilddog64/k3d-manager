@@ -28,4 +28,6 @@
   calendar time axis. Options: (1) bar charts with the date as a string field (category axis) for turnover/volume;
   (2) a category-axis K-line via the Business Charts (ECharts) plugin — third-party plugin on the hub Grafana: pin,
   review, and prove it renders inside an external share first; (3) keep the time axis, improve date labels/tooltip.
-  **Waiting on:** operator confirms the friend's meaning.
+  **Confirmed (friend, 2026-12-03 05:05, relayed):** "X軸用資料裡的日期就不會有空格了" — trading days only, one slot per
+  date in the data, no weekend/holiday gaps. Next: a v0.0.11 spec whose preconditions prove, on the hub's Grafana
+  12.4.15 and inside an external share, which panel can draw a category (trading-day) axis.
