@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.11 — child B: K-line and volume panels on a trading-day axis
 
-**Status:** APPROVED — ready for dispatch
+**Status:** LANDED — tw-stock-demo@d4340465 (auto: land 2026-12-03; verify pending); ready for dispatch
 **Parent:** `docs/plans/tw-stock-demo-v0.0.11-trading-day-axis.md` (rev 2c; the parent's contract is inlined below)
 **Intent approved:** operator, 2026-12-03
 **Intent approval words:** "approved" (parent I1-I6, E1-E6; I5 as updated in rev 2c)
