@@ -88,3 +88,4 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 - 2026-12-02 — race fix spec rev 2 (`eb22fda1`): Neon NEEDS FIXES, all 6 applied; real cause = test starts on ancestor, hub-deploy self-ff + unlocked stage-2 git status. Intents sent to operator. TAIEX share plan Neon review running.
 - 2026-12-02 — race fix dispatched (`hub-deploy-race-fix`, --allow-overlap operator-approved after verification: plan 1 frozen Files row claims scripts/tests/bin/, real diff no overlap). WIP: plan 1 (exited, unlanded) + race fix.
 - 2026-12-02 — ideas row: versioned behaviour test set for free-text agents (Slack thread commands, plan 6), from the dev.to agent-eval article comparison.
+- 2026-12-02 — ideas row: frozen expected values a worker cannot write (reader question on the Uncle Bob article). Row 64 (AWS emulator) note added.
