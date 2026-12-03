@@ -22,3 +22,10 @@
   institutional report, which excludes TPEx-listed codes. Decide: add the TPEx source, or say "TWSE-listed only" in the
   panel description.
 - **Shareable main dashboard (operator 2026-12-03):** friends would rather see the main dashboard; external sharing refuses it because of the `code` variable. Option: a variable-free copy with fixed panels for chosen stocks.
+- **Friend's X-axis request (2026-12-03, relayed screenshot):** "這樣很好，就剩下 X 軸的資料 … 要根據 DATA 中的日期資料，每筆資料都有
+  Date, Price, Volume 等數值." Likely meaning (to confirm with the friend): the X-axis should step through the trading dates in
+  the data (no weekend/holiday gaps, labels from the data's dates). Grafana candlestick/time-series panels only draw a
+  calendar time axis. Options: (1) bar charts with the date as a string field (category axis) for turnover/volume;
+  (2) a category-axis K-line via the Business Charts (ECharts) plugin — third-party plugin on the hub Grafana: pin,
+  review, and prove it renders inside an external share first; (3) keep the time axis, improve date labels/tooltip.
+  **Waiting on:** operator confirms the friend's meaning.
