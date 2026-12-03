@@ -130,3 +130,4 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 - 2026-12-03 — CI red on 6dc76852: C's pre-commit test failed under CI's K3DM_ENABLE_AI=1 (fixture lacked _agent_lint stub). Fixed (test only) + P1 bug doc LANDED. C E2 part 2: new CI step ran green in lint on 6dc76852.
 - 2026-12-03 — 298066eb all 7 green; C marked live_verified. P3 captured: hub_promote.bats 27 failures under bash 3.2 (committed locally, push held until operator promote).
 - 2026-12-03 — operator ran hub-deploy: deploy/hub = 298066eb (p4b probe, waiting queue, email guard on the hub). p4b output not yet received.
+- 2026-12-03 — P4b LIVE-VERIFIED on m5-air (launchd): ls-remote rc 0, 5 release heads, fetch dry-run rc 0, ssh agent reachable, tracking wildcard, objects writable. Recorded in parent spec v1.47.0-slack-agent-dispatch-first-slice P4b row; A marked live_verified. Slack dispatch can be built as designed.
