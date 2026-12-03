@@ -13,3 +13,11 @@
 | 4 | `CHANGELOG.md:6` says "PostgreSQL target data sources"; Prometheus targets and the Low annotation changed too | Confirmed | Reword to "panel and annotation target data sources" |
 | 5 | `tests/test_assets.py:371` nested sweep checks `type` only; `not isinstance(v, dict)` is dead | Partly: panels and targets are already compared to the full `{type, uid}` dict; only the nested sweep is loose | Compare `(type, uid)` in the sweep; drop dead code |
 | 6 | `docs/development.md` test table lacks `tests/test_ci_workflow.py`; README has both "Dashboards:" (`:6`) and "Dashboard:" (`:11`) bullets | Confirmed | Add the row; merge the bullets |
+
+## Also for v0.0.11 (found 2026-12-03, not a PR #12 finding)
+
+- **Institutional net flows: "No data" for TPEx stocks.** Read-only count on the hub (2026-12-03): `inst_flow` has 0 rows
+  for 6488 (環球晶, TPEx), rows for only 9 codes in total, and 2 days of history for 2330. The panel query and data
+  source are unchanged by PR #12. Likely cause, to confirm from the parser: the collector reads only TWSE's
+  institutional report, which excludes TPEx-listed codes. Decide: add the TPEx source, or say "TWSE-listed only" in the
+  panel description.
