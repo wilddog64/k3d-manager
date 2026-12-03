@@ -82,3 +82,4 @@
 - 2026-12-03 — C LANDED 07b68a34 (2 rounds: 15/15 both shells, N1/N2 red pre-change, 9/9 mutants, N3 0 hits), pushed through its own pre-push check, offline_tested; E2 part 1 (throwaway clone: example.org refused, gmail passes) done, part 2 = new CI step on the release head. B2 LANDED tw-stock-demo@4ff983d2 (2 rounds: make test-all, 3/3 mutants incl. left threshold), offline_tested; PR #14 updated. Promote-ready: 24d78fab (all 7 green).
 - 2026-12-03 — CI red on 6dc76852: C's pre-commit test failed under CI's K3DM_ENABLE_AI=1 (fixture lacked _agent_lint stub). Fixed (test only) + P1 bug doc LANDED. C E2 part 2: new CI step ran green in lint on 6dc76852.
 - 2026-12-03 — 298066eb all 7 green; C marked live_verified. P3 captured: hub_promote.bats 27 failures under bash 3.2 (committed locally, push held until operator promote).
+- 2026-12-03 — operator ran hub-deploy: deploy/hub = 298066eb (p4b probe, waiting queue, email guard on the hub). p4b output not yet received.
