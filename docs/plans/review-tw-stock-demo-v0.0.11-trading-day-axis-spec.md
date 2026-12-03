@@ -3,7 +3,8 @@
 **Status:** review brief, 2026-12-03
 **Spec under review:** `docs/plans/tw-stock-demo-v0.0.11-trading-day-axis.md` (this repo)
 **Repos:** k3d-manager (this worktree, read only); tw-stock-demo at `https://github.com/wilddog64/tw-stock-demo` `main` `7a86cda` (read with `gh api` or the local clone `/Users/cliang/src/gitrepo/personal/tw-stock-demo`, read only)
-**Intent approved:** pending (the intent lines in the spec are Claude's draft; this review comes before the operator's approval)
+**Intent approved:** operator, 2026-12-03
+**Intent approval words:** "go ahead to write v0.0.11 spec, have neon/fable review them then send me intents" (approves running this review; the spec's own intent lines are Claude's draft and still pending)
 **Reviewer role:** blind, read-only; change no files
 
 ## Files
