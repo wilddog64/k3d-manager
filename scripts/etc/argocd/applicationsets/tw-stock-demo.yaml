@@ -27,7 +27,7 @@ spec:
         namespace: stock-demo
       sources:
         - repoURL: https://github.com/wilddog64/tw-stock-demo
-          targetRevision: 3866f608df7745456600ace93206411d68083ae3  # tw-stock-demo v0.0.9b (PR #11 merge: MA lines without per-day points; includes v0.0.9 PR #10)
+          targetRevision: 7a86cdaa29ef2d1c35a3fd6cb929c4f0d223edff  # tw-stock-demo v0.0.10 (PR #12 merge: TAIEX share dashboard, CI)
           path: .
         - repoURL: https://github.com/wilddog64/k3d-manager
           targetRevision: '${K3D_MANAGER_BRANCH}'
