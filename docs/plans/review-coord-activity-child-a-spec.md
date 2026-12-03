@@ -2,7 +2,7 @@
 
 **Status:** review brief, 2026-12-02
 **Repo / branch:** k3d-manager `k3d-manager-v1.48.0`. Read only.
-**Intent approved:** operator, 2026-12-02 (parent intents inherited)
+**Intent approved:** operator, 2026-12-02
 **Intent approval words:** parent plan intents approved 2026-12-02; this child is enabling work
 **Reviewer role:** blind, read-only; change no files
 
@@ -29,7 +29,8 @@ Verdict (APPROVE / APPROVE WITH NITS / NEEDS FIXES), then numbered findings: sev
 
 **Status:** READY — child of an in-flight plan; intents inherited
 **Parent:** `docs/plans/v1.48.0-coordinator-activity-analysis.md` (Changes 1 and 3 LANDED `b6483020`; Change 2, the report, blocked on this)
-**Intent approved:** operator, 2026-12-02 (parent intents; E1 intent unchanged: "The tests fail if the tool counts a turn twice, puts a bug sweep's tokens under the wrong kind of work, or lets any conversation text, command, file path or session id slip into what it prints.")
+**Intent approved:** operator, 2026-12-02
+**Intent approval words:** parent intents; E1 intent unchanged: "The tests fail if the tool counts a turn twice, puts a bug sweep's tokens under the wrong kind of work, or lets any conversation text, command, file path or session id slip into what it prints."
 **Approval:** enabling work for the parent (CLAUDE.md "Enabling work rides with its parent"): no WIP slot, no cap count.
 **Repo / branch:** `k3d-manager`, `k3d-manager-v1.48.0`
 **Risk:** low — a read-only local analysis tool; no live system
