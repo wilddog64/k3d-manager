@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.14a — PR #16 review fixes: tests that catch flat-day, all-flat RSI and oversold bugs
 
-**Status:** READY rev 2 — intents approved; Neon spec review APPROVE WITH NITS folded in
+**Status:** LANDED — tw-stock-demo@c30a0563 (auto: land 2026-12-03; verify pending); intents approved; Neon spec review APPROVE WITH NITS folded in
 **Parent:** [`tw-stock-demo-v0.0.14-signal-scorecard.md`](tw-stock-demo-v0.0.14-signal-scorecard.md) (landed `e736a48` on `v0.0.14`). Everything you need is in this file.
 **Source:** blind Neon review `tsd-pr16-neon-review` of PR #16 (2026-12-04, NEEDS FIXES), findings 1, 2 and 5. Claude confirmed finding 1: the four mutants it names all pass every test on `e736a48` (evidence below).
 **Approval:** operator, 2026-12-04 — merge is blocked until the PR #16 review is addressed (operator: "please don't allow merge until review complete")
