@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.16 — PR #17 review follow-ups and a phone-width rate table (TAIEX share dashboard)
 
-**Status:** DRAFT — rev 1, 2026-12-04; waits on the Neon spec review and operator intent approval
+**Status:** DRAFT — rev 2, 2026-12-04 (Neon review dispositioned); waits on operator intent approval
 **Source:** [`docs/issues/2026-12-04-tw-stock-demo-pr17-neon-review.md`](../issues/2026-12-04-tw-stock-demo-pr17-neon-review.md) findings 1–5 (deferred from v0.0.15 by the operator, 2026-12-04); Claude's v0.0.15 E2 live check (panel 5 cut off at 402 px)
 **Approval:** operator, 2026-12-04 — panel 5 layout: "Shorter text + wrap (Recommended)" (drop the rate prefixes from the cells, the headers carry them, wrap every column, taller panel)
 **Intent approved:** pending
@@ -57,17 +57,23 @@ therefore at least 4 × 150 = 600 px. Setting `custom.minWidth` lowers that floo
 row-height measurer (`utils.ts`, the measurer setup loop); `Cells/renderers.tsx` maps both `auto` and
 `color-background` to `AutoCellRenderer`. So `custom.wrapText: true` grows each row to its wrapped text in all four
 columns, including the colour-background `reading` column. On a narrow screen Grafana stacks every panel at full width
-and keeps each panel's `gridPos.h`.
+and keeps each panel's `gridPos.h`. Height budget (`constants.ts`: `TABLE.LINE_HEIGHT 22`, `CELL_PADDING 6`,
+`HEADER_HEIGHT 34`): at 402 px each column is about 88 px, so every row wraps to 2 lines (56 px) and the 合計 row to 3
+(78 px): 34 + 78 + 8 × 56 = 560 px of table. A panel of height h is `h × 30 + (h − 1) × 8` px, less about 48 px of title
+and padding: h 16 gives about 552 px (too tight), h 18 about 628 px.
 
 ## Change
 
 ### 1. Panel 3 SQL: one formatting step per rounding pair (finding 2, nit 5b)
 
-- Add one CTE (named `fmt`) that computes, from the latest row, six display strings: `close_p`, `ma5_p` (pair `close`,
+- Add one CTE (named `fmt`) that selects `FROM vals` (never `FROM latest`, which has no row when `index_bar` is empty)
+  and carries `n`, `close`, `ma5`, `ma5_prev`, `out_close`, `out_date`, `case_name`, plus six display strings: `close_p`, `ma5_p` (pair `close`,
   `ma5`, three tiers), `prev_m`, `ma5_m` (pair `ma5_prev`, `ma5`, three tiers), `close_o`, `out_o` (pair `close`,
   `out_close`, two tiers). Each string is one CASE written once. The 價格 and 均線 lines use only these strings; their
-  direction branches keep only the words (高於/低於/等於, 上升/下降/持平) and the line templates.
-- `'FM999,999,990.000'` appears exactly 4 times in panel 3's SQL (today 12).
+  direction branches keep only the words (高於/低於/等於, 上升/下降/持平) and the line templates. The 價格 and 均線 lines
+  select `FROM fmt`; for n < 6 and zero rows the strings are NULL and the lines take their `需至少 6 個交易日` branch.
+- In panel 3's SQL `'FM999,999,990.000'` appears exactly 4 times (today 12), `'FM999,999,990.00'` exactly 6 and
+  `'FM999,999,990'` exactly 6 (each quoted literal counted on its own).
 - Remove the unreachable `CASE WHEN totals.total<30 THEN '樣本不足' ELSE … END` in the 過去 line (keep its ELSE).
 - **Output must not change:** every case gives byte-identical rows to v0.0.15's query. Rows for n < 6 and zero rows
   are unchanged.
@@ -80,7 +86,7 @@ and keeps each panel's `gridPos.h`.
 - Headers: `bull_rate` displayName `隔日上漲`, `bear_rate` displayName `隔日下跌`. 訊號 and 今日 unchanged.
 - `fieldConfig.defaults` becomes exactly `{"custom": {"minWidth": 50, "wrapText": true}}`. Overrides unchanged except the
   two displayNames.
-- `gridPos` `{0, 26, 24, 16}` (h 12 → 16).
+- `gridPos` `{0, 26, 24, 18}` (h 12 → 18; height budget in Context). Desktop shows empty space under the rows.
 - Order: carry a `sort_key` through the outer `UNION ALL` (整理（回檔） 7, 整理（反彈） 8) and end with `ORDER BY
   sort_key` (nit 5e). Row order unchanged.
 - `description`, exactly:
@@ -103,16 +109,17 @@ and keeps each panel's `gridPos.h`.
       collides at the integer, (`ma5_prev`, `ma5`) = (1000.46, 1000.56) does not. Literal:
       `整理（回檔）` / `收盤 1,000 低於均線 1,001，偏弱` / `1,000→1,001 上升：今收 1,000.40 高於移出的 1/1 收盤 999.90` /
       `價格在均線下但均線仍上升，方向不一致` / `同樣情況 0 次，樣本不足（需 30 次）`.
-    - `round_rebound_three_decimals`, closes `100.01, 100.00, 100.00, 100.00, 99.99, 100.00`: (`close`, `ma5`) at 3
-      decimals with close above, (`ma5_prev`, `ma5`) at 3 decimals falling. Literal: `整理（反彈）` /
-      `收盤 100.000 高於均線 99.998，偏強` / `100.000→99.998 下降：今收 100.00 低於移出的 1/1 收盤 100.01` /
+    - `round_rebound_three_decimals`, closes `105.00, 100.00, 100.00, 100.00, 99.99, 100.00`: (`close`, `ma5`) =
+      (100.00, 99.998) at 3 decimals with close above, while (`ma5_prev`, `ma5`) = (100.998, 99.998) and (`close`,
+      `out_close`) stay integers (no existing case has (`close`, `ma5`) at 3 decimals without (`ma5_prev`, `ma5`) too).
+      Literal: `整理（反彈）` / `收盤 100.000 高於均線 99.998，偏強` / `101→100 下降：今收 100 低於移出的 1/1 收盤 105` /
       `價格在均線上但均線仍下降，方向不一致` / `同樣情況 0 次，樣本不足（需 30 次）`.
     - `round_pullback_two_decimals`, closes `100.00, 100.30, 100.30, 100.30, 100.30, 100.20`: all three pairs at 2
       decimals, close below. Literal: `整理（回檔）` / `收盤 100.20 低於均線 100.28，偏弱` /
       `100.24→100.28 上升：今收 100.20 高於移出的 1/1 收盤 100.00` / `價格在均線下但均線仍上升，方向不一致` /
       `同樣情況 0 次，樣本不足（需 30 次）`.
-  - **Samples literals (finding 4):** assert the full reference rows 1, 8 and 9 of panel 5, replacing the single
-    `matching_row[2]` check (`:291-296`):
+  - **Samples literals (finding 4):** expand the single `matching_row[2]` check (`:291-296`) to the full reference rows
+    1, 8 and 9 of panel 5:
     - `samples_pullback`: `['合計', '2 多 / 4 空 / 0 中性', '49% (n=239)', '46% (n=239)']`,
       `['整理（回檔）', '今日', '69% (n=32)', '19% (n=32)']`, `['整理（反彈）', '—', '27% (n=33)', '70% (n=33)']`;
     - `samples_rebound`: `['合計', '5 多 / 1 空 / 0 中性', '48% (n=239)', '47% (n=239)']`,
@@ -120,22 +127,29 @@ and keeps each panel's `gridPos.h`.
     - keep the check that the matching 整理 row's `bull_rate` equals panel 3's 過去 `p` and `M`, now as
       `f"{rate} (n={m})"`.
   - **grafana_ro on every case (finding 3):** `compare_scorecard` (`:856-862`) runs the query as owner and as
-    `grafana_ro` (`readonly_args`) and asserts `owner == reader == expected`, as `compare_explanation` does.
+    `grafana_ro` (`readonly_args`) and asserts `owner == reader == expected`, as `compare_explanation` does. This also
+    covers the 29→30 boundary loops (`:944-968`), which call only `compare_scorecard`. The standalone main-fixture
+    check (`:880-882`) stays.
   - Literal updates for the prefix change: `:914` (`["100% (n=30)", "0% (n=30)"]`), `:918`
     (`["51% (n=219)", "45% (n=219)"]`); the zero-row, four-row and eight-row literals (`:901-911`) are unchanged.
   - Remove the duplicate direct `("zero rows", [])` entry (`:884`); the `ma5_hand_cases` one stays and still meets the
     zero-row literal branch (nit 5c).
 - **`tests/test_assets.py`:**
-  - share contract (`:339`): panel 5 gridPos h 16.
+  - share contract (`:339`): panel 5 gridPos h 18. Panel 4's SQL check (`:370`) also bans `inst_flow`, `valuation` and
+    `ticker`.
   - panel 5 contract (`:385-408`): gridPos, the new description, displayNames 隔日上漲/隔日下跌,
     `p["fieldConfig"]["defaults"] == {"custom": {"minWidth": 50, "wrapText": True}}`, SQL ends with `ORDER BY sort_key`
-    and contains no `THEN 8 WHEN`; remove the duplicate `"$" not in sql` (`:408`, nit 5d).
-  - panel 3 contract (`:411-424`, finding 1): every override's matcher is `{"id": "byName", ...}`; exact values:
+    and contains no `THEN 8 WHEN`; exactly 4 overrides with exact property-id sets (`{"displayName"}` for `signal`,
+    `bull_rate`, `bear_rate`; `{"displayName", "custom.cellOptions", "mappings", "thresholds"}` for `reading`, replacing
+    the `>=` at `:398`); `p.get("options", {}) == {}`; `prometheus` added to the banned sources (`:404`); remove the
+    duplicate `"$" not in sql` (`:408`, nit 5d).
+  - panel 3 contract (`:411-424`, finding 1): exactly 2 overrides, every matcher `{"id": "byName", ...}`; exact values:
     `item` `custom.width` 56; `text` `custom.wrapText` `True`, `custom.cellOptions` `{"type": "color-background"}`,
     `thresholds` `{"mode": "absolute", "steps": [{"color": "transparent", "value": None}]}`, `mappings` exactly the
-    six-entry list (偏多 red 0, 偏空 green 1, 整理（回檔） gray 2, 整理（反彈） gray 3, 整理 gray 4, 資料不足 transparent 5);
-    SQL contains none of `$`, `daily_bar`, `inst_flow`, `valuation`, `ticker`, `prometheus`; `'FM999,999,990.000'`
-    occurs exactly 4 times.
+    one-element list `[{"type": "value", "options": {...}}]` with six entries (偏多 red 0, 偏空 green 1, 整理（回檔） gray 2,
+    整理（反彈） gray 3, 整理 gray 4, 資料不足 transparent 5);
+    SQL contains none of `$`, `daily_bar`, `inst_flow`, `valuation`, `ticker`, `prometheus`; the three format-literal
+    counts above (4, 6, 6); `樣本不足` occurs once and `total<30` / `total < 30` not at all (nit 5b).
 
 ### 4. Docs
 
@@ -171,9 +185,9 @@ and keeps each panel's `gridPos.h`.
   - `tests/test_assets.py:339` (gridPos), `:389-390` (gridPos, description), `:396` (displayNames), `:404-408` (SQL
     checks);
   - `docs/data-model.md:82`; `kustomization.yaml` dashboard ConfigMap (whole file, no change).
-- **Panel 3 SQL.** Readers: `tests/test_sql.py:594` (reads panels 3–5 by id), `:825-838` (`constrained_ma5` asserts
+- **Panel 3 SQL.** Readers: `tests/test_sql.py:594` (reads panels 3–5 by id), `:825-839` (`constrained_ma5` asserts
   `FROM index_bar WHERE code = 'TAIEX'` occurs once; the `fmt` CTE must not repeat that string), `:864-875`
-  (`compare_explanation`); `tests/test_assets.py:411-424`.
+  (`compare_explanation`), `:880-882` (main-fixture reader check); `tests/test_assets.py:411-424`.
 - **Read-only role:** no grant change.
 - **Hub pin:** k3d-manager `scripts/etc/argocd/applicationsets/tw-stock-demo.yaml:30` (full 40-hex, per
   `scripts/tests/plugins/argocd_tw_stock_demo.bats:11`). After merge Claude bumps it; the operator runs `make hub-deploy`.
@@ -183,26 +197,26 @@ and keeps each panel's `gridPos.h`.
 ```yaml
 must:
   - id: M1
-    text: Panel 3's SQL formats each rounding pair once ('FM999,999,990.000' exactly 4 times), has no unreachable baseline 樣本不足 branch, and its rows equal the Decimal reference on the main fixture and every hand case, including round_close_out_only, round_rebound_three_decimals and round_pullback_two_decimals with the literals in this spec, as owner and as grafana_ro.
+    text: Panel 3's SQL formats each rounding pair once (format literals .000 ×4, .00 ×6, integer ×6), has no unreachable baseline 樣本不足 branch, and its rows equal the Decimal reference on the main fixture and every hand case, including round_close_out_only, round_rebound_three_decimals and round_pullback_two_decimals with the literals in this spec, as owner and as grafana_ro.
   - id: M2
-    text: Panel 5 returns 9 rows in the same order (ORDER BY sort_key); 合計 and 整理 rate cells read '<pct>% (n=<count>)' or '樣本不足 (n=<count>)'; headers 隔日上漲/隔日下跌; defaults exactly {custom {minWidth 50, wrapText true}}; gridPos {0,26,24,16}; the description exactly as written; owner == grafana_ro == reference on the main fixture and every hand case; samples_pullback and samples_rebound rows 1, 8, 9 equal the literals in this spec.
+    text: Panel 5 returns 9 rows in the same order (ORDER BY sort_key); 合計 and 整理 rate cells read '<pct>% (n=<count>)' or '樣本不足 (n=<count>)'; headers 隔日上漲/隔日下跌; defaults exactly {custom {minWidth 50, wrapText true}}; gridPos {0,26,24,18}; the description exactly as written; owner == grafana_ro == reference on the main fixture and every hand case; samples_pullback and samples_rebound rows 1, 8, 9 equal the literals in this spec.
   - id: M3
-    text: The panel 3 contract test asserts byName matchers and the exact value of every override property, and the absence of $, daily_bar, inst_flow, valuation, ticker and prometheus from its SQL.
+    text: The panel 3 contract test asserts exactly two byName overrides and the exact value of every property, and the absence of $, daily_bar, inst_flow, valuation, ticker and prometheus from its SQL; the panel 5 contract asserts exact override property sets and no panel options.
   - id: M4
     text: _ma5_pair rounds its 2- and 3-decimal formats half up regardless of the decimal context.
   - id: M5
     text: On a phone (402 px) and a desktop (1400 px) the public share shows all 9 rows and 4 columns of panel 5 with no sideways or inner scroll, and panel 3's five lines read as in v0.0.15 for the same data.
 must_not:
   - id: N1
-    text: Panel 3's text never differs from v0.0.15's for the same rows; no rounding pair's precision depends on another pair's collision.   # new tests red on: a mutant whose close_o/out_o fallback requires both 均線 pairs to collide (round_close_out_only; this mutant passes v0.0.15's tests: the gap found); one dropping the 3-decimal tier of (close, ma5) (round_rebound_three_decimals); one dropping the 2-decimal tier of (close, ma5) (round_pullback_two_decimals)
+    text: Panel 3's text never differs from v0.0.15's for the same rows; no rounding pair's precision depends on another pair's collision.   # new tests red on: a mutant whose close_o/out_o fallback requires both 均線 pairs to collide (round_close_out_only; this mutant passes v0.0.15's tests: the gap found); one gating (close, ma5)'s 3-decimal tier on (ma5_prev, ma5) colliding (round_rebound_three_decimals; passes v0.0.15's tests); one dropping the 2-decimal tier of (close, ma5) (round_pullback_two_decimals)
   - id: N2
     text: The panel 3 contract test never accepts a broken style or source.   # red on six mutants applied to the dashboard: wrapText false; cellOptions {"type":"auto"}; threshold colour red; 整理（回檔） mapping removed; text matcher byRegexp; '/* valuation */' added to the SQL. Each passes v0.0.15's test.
   - id: N3
-    text: No panel 5 column is held at Grafana's 150 px default minimum width, so the table never needs a sideways scroll at 402 px.   # red on the v0.0.15 dashboard (fieldConfig.defaults {})
+    text: No panel 5 column is held at Grafana's 150 px default minimum width, so the table never needs a sideways scroll at 402 px.   # red on the v0.0.15 dashboard (fieldConfig.defaults {}), and on a mutant adding custom.width 150 to the bull_rate override
   - id: N4
     text: 合計 and 整理 rate cells never carry 上漲日, 下跌日, 隔日上漲 or 隔日下跌, and no percentage, count or 樣本不足 cell changes.   # red on the v0.0.15 panel 5 SQL
   - id: N5
-    text: A panel 5 hand case never passes when grafana_ro cannot read it or reads something different from the owner.   # red on a mutant that revokes SELECT on index_bar from grafana_ro after the main-fixture comparison (passes v0.0.15's tests)
+    text: A panel 5 hand case never passes when grafana_ro cannot read it or reads something different from the owner.   # red on a mutant that revokes SELECT on index_bar from grafana_ro after the hand-case loop, before the 29→30 boundary loops (passes v0.0.15's tests, whose boundary loops query as owner only)
   - id: N6
     text: _ma5_pair never shows 1.005 as 1.00 or 1.0005 as 1.000.   # red on v0.0.15 tests/test_sql.py (gives ("1.00","1.02") and ("1.000","1.002"))
   - id: N7
@@ -228,3 +242,13 @@ No network and no Docker; `psql`, `pg_ctl` and `initdb` may be missing, and then
 part. Worker gate: `make lint && REQUIRE_PROMTOOL=1 REQUIRE_NODE=1 python3 -m pytest -q -rs tests`, plus running each
 new hand case and the samples cases through the reference standalone and checking the literals above. Claude's verify
 and land gate is `make test-all` with Docker `test-sql`, outside the sandbox; the old-versus-new SQL diff is Claude's.
+
+## Review dispositions (rev 1 → rev 2, 2026-12-04)
+
+Neon `tsd-v0016-spec-neon`, NEEDS FIXES, all taken after Claude checked each claim against `1016f1e`: (1) N5's mutant
+moved after the hand-case loop (`compare_explanation` already queries as grafana_ro, so the rev 1 mutant failed
+v0.0.15 too); (2) panel 5 h 16 → 18, height budget from Grafana's `TABLE` constants added to Context; (3) `fmt` selects
+`FROM vals`, so zero rows keep all five lines; (4) `round_rebound_three_decimals` starts at 105.00 so (close, ma5) is the
+only 3-decimal pair (Claude recomputed the literal from the reference); (5) asserts for the removed branch, all three
+format-literal counts, exact panel 5 override sets and options, and the full banned-source list on panels 4 and 5;
+(6) wording and line ranges.
