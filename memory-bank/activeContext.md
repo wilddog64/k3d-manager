@@ -30,6 +30,7 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 
 ## Log
 - Older entries: `memory-bank/archive/activeContext-2026-12-02.md`, then `activeContext-log-thru-2026-11-30.md`.
+- 2026-12-04: Orca decision (operator): roll our own web UI (stdlib http.server, separate from k3dm-webhook), no desktop app, Orca not adopted; recorded on the ideas row.
 - 2026-12-04: ideas.md +2 rows: Orca-style dispatch UI (stablyai/orca MIT, evaluate as front end first) and dispatch ledger feed to hub (groom with 2026-11-14 row).
 - 2026-12-04: tw-stock-demo v0.0.15 spec rev 1 written (operator: Chinese short/precise, layout A + mobile, panel 5 整理 split, share dashboard only); Neon review `tsd-v0015-spec-neon` started.
 - 2026-12-04: P0/P1 intents approved; both dispatched to Luna (`e2e-publish-back-identities-only`, `pb-age-pq-classic-keys`). Public link `7e83d1a6…` (main dashboard) broken by design: public dashboards don't substitute `$code` — operator to revoke; share link `12847518b7724206a8dd1c1996258606` works. tw-stock-demo v0.0.15 stub `docs/plans/tw-stock-demo-v0.0.15-signal-explanation.md` (explain MA5 signal), waiting on operator wording/layout.
