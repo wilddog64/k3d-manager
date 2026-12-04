@@ -1,3 +1,4 @@
+- 2026-12-04 — tw-stock-demo v0.0.16 spec rev 1 (PR #17 findings 1–5 + panel 5 phone layout: shorter text + wrap, minWidth 50, h 16); Neon spec review next, intents pending.
 - 2026-12-04 — session handoff 10:30 PST (P0 + tw-stock-demo v0.0.15 LIVE-VERIFIED; P1 waits on laptop re-enrol); prior handoff appended to memory-bank/archive/activeContext-2026-12-04.md.
 - 2026-12-04 — session handoff (agy signed out; operator restarts to sign in): START HERE = Neon review of tw-stock-demo PR #15; prior handoff archived to memory-bank/archive/activeContext-2026-12-04.md.
 - 2026-12-04 — handoff written (activeContext first section; archive memory-bank/archive/activeContext-2026-12-03.md). ExternalSecret fix verified live (both Synced); StatefulSet stock-demo-pg still OutOfSync.
