@@ -30,6 +30,7 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 
 ## Log
 - Older entries: `memory-bank/archive/activeContext-2026-12-02.md`, then `activeContext-log-thru-2026-11-30.md`.
+- 2026-12-04 18:15Z: hub-deploy 88fe84dc done; v0.0.15 E2 live: share 402/1400 pageerrors 0, panel 3 no inner scroll/clip, five lines match grafana_ro recompute (過去 19 次), panel 5 nine rows match. Panel 5 phone sideways scroll pre-existing -> v0.0.16 stub. Waiting: operator phone check, then live_verified mark.
 - 2026-12-04: ideas row — fleet checkouts (m2, m5) follow the release branch at each cut via k3dm-repo-sync (today both on v1.47.0). Committed locally; push after the 88fe84dc deploy.
 - 2026-12-04: PR #17 merged (1016f1e0); hub pin bumped to it (argocd_tw_stock_demo.bats 16/16 bash 5; file fails wholesale on bash 3.2 before and after — pre-existing). Next: CI green then operator hub-deploy, then v0.0.15 E2 live at 402/1400 px.
 - 2026-12-04 17:45Z: hub authorized_keys line 2 hardened (from= LAN v4, Tailscale v4/v6, fe80:* — fe80::/10 fails on zoned link-local); all 3 m2 paths ok, negative control refused; backup authorized_keys.bak-20261204. Line 1 = m4 key, line 5 = iPad break-glass (unrestricted). PR #17: API CLEAN; iPad app stale.
