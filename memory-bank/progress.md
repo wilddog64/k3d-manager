@@ -116,3 +116,4 @@
 - 2026-12-04 — PR #15 Neon review: NEEDS FIXES (1 medium test gap confirmed, 4 nits) → P3 bug 2026-12-04-tw-stock-demo-bars-axis-test-cannot-fail (Neon P3). tw-stock-demo enforce_admins off found; operator go pending.
 - 2026-12-04 — tw-stock-demo enforce_admins enabled (operator go). v0.0.14 signal scorecard dispatched to Luna (tsd-v0014-signal-scorecard, branch v0.0.14 from 62cbd112).
 - 2026-12-04 — hub promoted dd5b8c20; v0.0.13 main Volume (張) live PASS (operator screenshot vs DB). v0.0.14 round 2 Docker gate red (panel 5 SQL USING(i) ambiguous) → round 3 correction.
+- 2026-12-04 — tsd-v0014-signal-scorecard LANDED tw-stock-demo@e736a484 (v0.0.14), offline_tested: test-all green, 7/7 mutants red, independent impl matches 226 cases. Bug P2 hub Grafana share links use localhost:3000 captured.
