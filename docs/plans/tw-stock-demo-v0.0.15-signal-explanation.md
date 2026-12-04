@@ -1,9 +1,10 @@
 # tw-stock-demo v0.0.15 — explain why the MA5 signal reads what it reads (TAIEX share dashboard)
 
-**Status:** SPEC rev 2 — 2026-12-04; Neon review `tsd-v0015-spec-neon` NEEDS FIXES (2 high, 3 medium, 1 low, 1 nit) all taken; intents next, then dispatch
+**Status:** SPEC rev 2 — 2026-12-04; Neon review `tsd-v0015-spec-neon` NEEDS FIXES (2 high, 3 medium, 1 low, 1 nit) all taken; intents approved; dispatched 2026-12-04
 **Source:** operator, 2026-12-04, after panel 3 showed 整理 on TAIEX: "that two words can't make people understand what happen and why"
 **Approval:** operator, 2026-12-04 — design choices: "1. looks good but need to be Chinese (short but precise) 2. go with A but need to consider mobile device as well 3. yes 4. let's share dashboard for now"
-**Intent approved:** (pending)
+**Intent approved:** operator, 2026-12-04
+**Intent approval words:** "approved" (rev 2 intents I1 and I2 as sent 2026-12-04, with the 偏弱/偏強 and level-precise 原因 wording)
 **Repo / branch:** `wilddog64/tw-stock-demo`, branch `v0.0.15` cut from `main` (v0.0.14 merge `0f22a5e7`)
 **Risk:** medium (panel 3 changes type; two SQL queries; friends read the wording as advice)
 **Implementer:** Luna (codex, `gpt-6-luna`). **Verifier:** Claude, from `## Acceptance` only.

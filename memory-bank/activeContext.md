@@ -30,6 +30,7 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 
 ## Log
 - Older entries: `memory-bank/archive/activeContext-2026-12-02.md`, then `activeContext-log-thru-2026-11-30.md`.
+- 2026-12-04: v0.0.15 intents approved; branch v0.0.15 cut from tw-stock-demo main; dispatched `tsd-v0015-signal-explanation` (Luna). Open dispatches: 3/3.
 - 2026-12-04: v0.0.15 spec rev 2 (Neon NEEDS FIXES folded; Grafana 12.4.15 TableNG wrapText+color-background proved from source). ideas.md +1: modularize + rename k3dm-codex-dispatch → k3dm-agent-dispatch, before the dispatch web UI, at a release boundary with zero open dispatches.
 - 2026-12-04: Orca decision (operator): roll our own web UI (stdlib http.server, separate from k3dm-webhook), no desktop app, Orca not adopted; recorded on the ideas row.
 - 2026-12-04: ideas.md +2 rows: Orca-style dispatch UI (stablyai/orca MIT, evaluate as front end first) and dispatch ledger feed to hub (groom with 2026-11-14 row).
