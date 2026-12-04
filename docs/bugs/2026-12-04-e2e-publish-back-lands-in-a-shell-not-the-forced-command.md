@@ -1,6 +1,6 @@
 # m2's e2e results stop reaching the hub: the publish-back SSH lands in a login shell, not the forced command
 
-**Status:** OPEN — triaged P0 (operator), fix spec rev 2 below (Neon NEEDS FIXES folded in); intents await approval
+**Status:** OPEN — triaged P0 (operator), fix spec rev 3 below (two Neon rounds folded in); intents await approval
 **Priority:** P0 (operator, 2026-12-04: "P0 and P1 all have to fix before v1.48.0 ship")
 **Introduced by:** pre-existing (`_e2e_publish_back_push` never set `IdentitiesOnly`). It became live when the hub's `~/.ssh/authorized_keys` was rewritten on 2026-11-26 07:54 PST with an unrestricted entry for a key that m2's ssh agent holds.
 **Should have been caught by:** offline test (the push argv was never asserted to pin its identity)
@@ -62,12 +62,14 @@ Evidence, Claude, read-only over SSH, 2026-12-04 ~13:00Z:
   unrestricted laptop key that m2's agent also holds) should stay.
 - Audit the other runner-to-hub SSH paths for the same missing `IdentitiesOnly`.
 
-## Fix spec (rev 2)
+## Fix spec (rev 3)
 
 **Approval:** operator, 2026-12-04 — "go ahead to write a spec to fix"
 **Intent approved:** (pending)
 **Risk:** medium (an SSH path that carries data into the hub). Neon blind spec review `e2e-pb-spec-neon` on rev 1:
-NEEDS FIXES, with 3 blockers, 1 high, 1 medium and 1 low finding, all taken below.
+NEEDS FIXES, with 3 blockers, 1 high, 1 medium and 1 low finding, all taken. Round 2 `e2e-pb-spec-neon-r2` on rev 2:
+NEEDS FIXES (2 high, 2 medium, 1 low: test precision and replay safety; it confirmed the ssh options close the hole),
+all taken below.
 **Implementer:** Luna (codex, `gpt-6-luna`). **Verifier:** Claude, from `## Acceptance` only.
 
 ### Proof of the external behaviour
@@ -96,29 +98,43 @@ NEEDS FIXES, with 3 blockers, 1 high, 1 medium and 1 low finding, all taken belo
 ### Change
 
 1. **`scripts/plugins/e2e_remote.sh`, `_e2e_publish_back_push`** (`:877-884`):
-   - Return 1, without calling `ssh`, unless `E2E_PUBLISH_BACK_KEY` is non-empty and readable (`-r`).
+   - Return 1, without calling `ssh`, unless `E2E_PUBLISH_BACK_KEY` is non-empty, a regular file and readable
+     (`-n`, `-f`, `-r`; `-r` alone passes a directory).
    - Replace the `mapfile` at `:881` with a bash-3.2-safe `while IFS= read -r` loop over `_e2e_remote_ssh_opts`.
    - The call becomes `ssh -F /dev/null -i "$E2E_PUBLISH_BACK_KEY" -o AddressFamily=inet -o IdentitiesOnly=yes -o
      IdentityAgent=none "${opts[@]}" -- "$E2E_PUBLISH_BACK_HOST" false < "$file"`. Every option comes before `--`.
    - Update the comment: the hub must only ever see the dedicated forced-command key, and `false` makes any other key
      harmless.
 2. **`scripts/plugins/e2e_remote.sh`, `e2e_runner_replay`** (`:929-942`): before running the replay on m2, resolve the
-   hub's pushed `HEAD` and check out that SHA in `${E2E_M2_REPO}`, exactly as `e2e_runner_dispatch` does
-   (`:459-463,523-526`: refuse an unpushed `HEAD`; `git fetch`, `git checkout --force --detach <sha>`). Print the SHA.
+   hub's pushed `HEAD` and check out that SHA in `${E2E_M2_REPO}`, as `e2e_runner_dispatch` does
+   (`:455-463,503-505,523-526`). Order, matching dispatch, with every refusal before any SSH: allowlist,
+   `_e2e_valid_repo_url "$E2E_M2_REPO_URL"`, pushed `HEAD` (refuse an unpushed one), then reachability. Quote the URL
+   and SHA with `printf -v ... '%q'` and escape the inner quotes (`\"${E2E_M2_REPO}\"`) so ShellCheck is clean with no
+   new disable. The remote command first refuses if a run is active:
+   `[ ! -e "${E2E_M2_LOCK}" ] || { echo "[e2e-remote] runner lock held; refusing replay" >&2; exit 1; }`, then
+   clones if needed, `git fetch`, `git checkout --force --detach <sha>`, and prints the SHA before
+   `e2e_runner_publish_replay`. A checkout under a running job would change its code mid-run.
 3. **`scripts/tests/plugins/e2e_remote.bats`:**
    - `publish_back_push uses the dedicated key…` (`:1040`): use a readable key file in `$BATS_TEST_TMPDIR`, log argv
      one token per line, and assert that `-F /dev/null`, `-i <key>`, `-o AddressFamily=inet`, `-o IdentitiesOnly=yes`
      and `-o IdentityAgent=none` all come before `--`, the host comes right after `--`, and `false` comes after the host.
-   - New: with `E2E_PUBLISH_BACK_KEY` empty, and then pointing at a missing file, the push returns non-zero and the
-     `ssh` stub is never called.
+   - New: with `E2E_PUBLISH_BACK_KEY` empty, pointing at a missing file, at a directory, and at a `chmod 000` file
+     (skip that case when running as root), the push returns non-zero and the `ssh` stub is never called.
    - New, real `command ssh -G` (offline, allowed by `scripts/tests/tripwire.sh:87`): run `ssh -G` on the captured
      argv with `SSH_AUTH_SOCK` set to a dummy path. Assert `identitiesonly yes`, `identityagent none` and exactly one
-     `identityfile` line, the dummy key. Positive control: the same argv without the new options gives `identitiesonly
-     no` and no `identityagent none`.
+     `identityfile` line, the dummy key. Read the logged argv with a bash-3.2-safe loop (or `read_lines` from
+     `scripts/tests/test_helpers.bash`), never `mapfile`. Positive control: the argv without the new options, plus
+     `-F "$BATS_TEST_TMPDIR/ssh_config"` (keep `-G` as the first argument for the tripwire), where that scratch config
+     has `Host *` with a second readable dummy `IdentityFile`. It gives `identitiesonly no`, no `identityagent none`,
+     and **two** `identityfile` lines. The control never reads the real `~/.ssh/config`.
    - `_e2e_remote_ssh_opts` test (`:279-284`): assert it emits none of `IdentitiesOnly`, `IdentityAgent` or `-F`, so
      the hub-to-m2 `m2jump` path keeps its ssh config.
-   - New: `e2e_runner_replay` sends the remote command with the fetch and checkout of the hub's `HEAD` before
-     `e2e_runner_publish_replay` (stub `_e2e_remote_ssh`, as the dispatch tests do), and refuses an unpushed `HEAD`.
+   - New: `e2e_runner_replay` sends the remote command with the lock check, then the fetch and checkout of the hub's
+     `HEAD`, before `e2e_runner_publish_replay` (stub `_e2e_remote_ssh` and `git`, as the dispatch tests do); it
+     refuses an unpushed `HEAD` and a bad repo URL without calling `_e2e_remote_ssh`.
+   - The existing replay tests (`:1102-1111`, `:1113-1120`) stub `git()` the way the dispatch tests do, so they keep
+     testing the allowlist and reachability rather than failing on an unpushed worktree `HEAD`.
+   - Every new `@test` title contains `publish_back` or `replay`, so the bash 3.2 gate runs it.
 
 ### Contract readers
 
@@ -127,11 +143,12 @@ NEEDS FIXES, with 3 blockers, 1 high, 1 medium and 1 low finding, all taken belo
 | `_e2e_publish_back_push` (writer: the SSH call) | `scripts/plugins/e2e_remote.sh:877-884` | changed (1) |
 | `e2e_runner_publish_back`, `e2e_runner_publish_replay` (callers on m2) | `scripts/plugins/e2e_remote.sh:892-925` | unchanged |
 | `e2e_runner_replay` (hub → m2 replay) and `make e2e-replay RUNNER=m2` | `scripts/plugins/e2e_remote.sh:929-942`, `Makefile:2384-2386` | changed (2) / unchanged |
-| `e2e_runner_dispatch` (injects `E2E_PUBLISH_BACK_HOST`/`_KEY`, syncs `runner-src`) | `scripts/plugins/e2e_remote.sh:459-463,492-495,523-528` | unchanged (pattern copied by 2) |
+| `e2e_runner_dispatch` (injects `E2E_PUBLISH_BACK_HOST`/`_KEY`, syncs `runner-src`) | `scripts/plugins/e2e_remote.sh:455-463,492-495,503-505,523-528` | unchanged (pattern copied by 2) |
+| runner lock `E2E_M2_LOCK` (read by replay's new guard) | `scripts/plugins/e2e_remote.sh:22,180` | unchanged |
 | `_e2e_remote_ssh_opts` (shared hub → m2 options) | `scripts/plugins/e2e_remote.sh:91-96` | unchanged; test added |
 | hub forced command (only reader of the payload) | hub `~/.ssh/authorized_keys` line 4 → `e2e_result_publish` (`:754`) | unchanged |
 | hub `authorized_keys` writers | `bin/k3dm-machine-setup:554-661` (`install_e2e_publish_back`, write at `:639-660`); `scripts/plugins/e2e_remote.sh:801-830` (`e2e_result_publisher_install`) | unchanged |
-| tests | `scripts/tests/plugins/e2e_remote.bats:279-284,1033-1100` | changed (3) |
+| tests | `scripts/tests/plugins/e2e_remote.bats:279-284,1033-1120` | changed (3) |
 
 Neon's grep confirms `_e2e_publish_back_push` is the only runner-to-hub SSH call that sends data, and the only SSH
 user of `E2E_PUBLISH_BACK_KEY`. For the follow-up audit (not this fix): `bin/k3dm-cni-ipam-metrics:22` and
@@ -156,14 +173,14 @@ user of `E2E_PUBLISH_BACK_KEY`. For the follow-up audit (not this fix): `bin/k3d
 ### Worker gate
 
 `bats scripts/tests/plugins/e2e_remote.bats` under bash 5 (the whole file), and `bats --filter
-'publish_back|replay|ssh_opts' scripts/tests/plugins/e2e_remote.bats` under `/bin/bash` 3.2. The other 3.2 failures
+'publish_back|replay|SSH options' scripts/tests/plugins/e2e_remote.bats` under `/bin/bash` 3.2. The other 3.2 failures
 come from the pre-existing `mapfile` at `:103`, `:517` and `:1013`; list them. Use a clean `env -i` PATH with
 `/usr/sbin:/sbin`. Also `shellcheck -S warning scripts/plugins/e2e_remote.sh`.
 
 ### After landing (operator)
 
 1. `make hub-deploy REF=<release head>`.
-2. With the operator's go, Claude runs E2: the canary, then `make e2e-replay RUNNER=m2`. Run it before
+2. With the operator's go, Claude runs E2: the canary from m2, then `make e2e-replay RUNNER=m2` on the hub. Run it before
    **2026-12-05 ~10:00Z**. The stale alert reads the payload's own timestamp (2026-12-02 ~10:01Z), so a later replay
    still records the runs (M2) but the alert waits for the next passing run. The scheduled Saturday run at 02:00 PST
    (10:00Z) also picks up the fix.
@@ -198,6 +215,6 @@ evidence:
   - id: E2
     kind: live
     proves: [M2]
-    command: After make hub-deploy and the operator's go, Claude on m2 - ssh-add -l (fingerprints only) shows the agent key 4SMep... loaded; ls shows only the two expected publication_pending files; a canary push with the fixed argv and empty stdin makes the hub publish-audit.log append outcome=rejected and the transcript shows no zsh 'command not found'; then make e2e-replay RUNNER=m2 prints the hub HEAD SHA it checked out; publish-audit.log shows outcome=applied for both run ids; the hub has e2e-result ConfigMaps for them; Prometheus shows m2/vcluster last success 2026-12-02; E2EVerificationStale resolves if the replay ran before 2026-12-05 10:00Z, otherwise after the next passing run
+    command: After make hub-deploy and the operator's go. On m2 - ssh-add -l (fingerprints only) shows the agent key 4SMep... loaded; ls shows only the two expected publication_pending files and no runner lock; a canary push with the fixed argv and empty stdin prints no zsh 'command not found' and the hub publish-audit.log appends outcome=rejected. On the hub (m5) - make e2e-replay RUNNER=m2 prints the hub HEAD SHA it checked out on m2; publish-audit.log shows outcome=applied for both run ids; the hub has e2e-result ConfigMaps for them; Prometheus shows m2/vcluster last success 2026-12-02; E2EVerificationStale resolves if the replay ran before 2026-12-05 10:00Z, otherwise after the next passing run
     intent: "Shows on the hub that the two passing m2 runs are now recorded through the validator, with m2's agent key loaded and ignored, and the stale alert clears."
 ```

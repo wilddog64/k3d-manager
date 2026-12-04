@@ -1,6 +1,6 @@
 # password-bundle rejects every public key from age 1.4.0 (post-quantum hybrid keys by default)
 
-**Status:** OPEN — triaged P1 (operator), fix spec rev 2 below (Neon NEEDS FIXES folded in); intents await approval
+**Status:** OPEN — triaged P1 (operator), fix spec rev 3 below (two Neon rounds folded in); intents await approval
 **Priority:** P1 (operator, 2026-12-04: "fix P1 in v1.48.0")
 **Introduced by:** pre-existing (the key check predates age 1.4.0; it broke when Homebrew's age moved to v1.4.0)
 **Should have been caught by:** none
@@ -36,12 +36,14 @@ command fails the same way: a laptop enrolled with age 1.4.0 prints a key that `
   `--help`). Decide whether post-quantum recipients are wanted at all; see the 2026-12-04 ideas row "post-quantum watch".
 - Pin the CI and test `age` version explicitly, so a version change shows up as a deliberate bump.
 
-## Fix spec (rev 2)
+## Fix spec (rev 3)
 
 **Approval:** operator, 2026-12-04 — "fix P1 in v1.48.0"
 **Intent approved:** (pending)
 **Risk:** medium (key generation for an encrypted secrets bundle). Neon blind spec review `pb-age-pq-spec-neon` on
-rev 1: NEEDS FIXES, with 4 blockers, 4 shoulds and 2 nits, all taken below. Neon agreed that "classic keys only" is
+rev 1: NEEDS FIXES, with 4 blockers, 4 shoulds and 2 nits, all taken. Round 2 `pb-age-pq-spec-neon-r2` on rev 2:
+NEEDS FIXES (1 blocker, 2 shoulds, 3 nits, all in the tests; it confirmed the design, the rc-2 fallback and the
+contract readers), all taken below. Neon agreed that "classic keys only" is
 safe, and that checking before the Keychain write is the right order.
 **Implementer:** Luna (codex, `gpt-6-luna`). **Verifier:** Claude, from `## Acceptance` only.
 
@@ -95,32 +97,45 @@ once) stays in the 2026-12-04 ideas row "post-quantum watch".
 4. **`scripts/tests/plugins/password_bundle.bats`:**
    - **Fixtures** (`:11-12`): generate before extracting the last line, so a failed `-pq=false` falls back even
      without `pipefail`: `id_raw="$(age-keygen -pq=false 2>/dev/null || age-keygen 2>/dev/null)"`,
-     `TEST_ID="${id_raw##*$'\n'}"` (the same for `TEST_ID2`). Assert that `KEY1` and `KEY2` match the classic pattern.
+     `export TEST_ID="${id_raw##*$'\n'}"` (the same for `TEST_ID2`; both stay exported). Assert that `KEY1` and `KEY2` match the classic pattern.
    - **age 1.4 decrypt warning:** test `M1` (`:195-198`) and test `M6` (`:217-218`) call `run --separate-stderr`, as
      `:255`, `:267`, `:514` and `:532` already do, so they assert stdout exactly. Do not change `password_bundle_show`.
    - **Stubs:** each new test replaces the `age-keygen` stub for that test only. It logs argv to `$TEST_ARGV_LOG` in
      the `setup()` format, and passes `-y` on a classic identity through to `"$REAL_AGE_KEYGEN" -y`. A stub that should
-     produce a classic key runs `"$REAL_AGE_KEYGEN" -pq=false 2>/dev/null || "$REAL_AGE_KEYGEN" 2>/dev/null`, so it is
-     classic on age 1.4.0 and on 1.1.1. A fake post-quantum identity is `AGE-SECRET-KEY-PQ-1` followed by bech32
-     characters; `-y` on it prints `age1pq1` plus 1952 bech32 characters.
+     produce a classic key behaves like the real tool, stderr included:
+     `out="$("$REAL_AGE_KEYGEN" -pq=false 2>/dev/null || "$REAL_AGE_KEYGEN" 2>/dev/null)" || exit $?`,
+     `pub="$(printf '%s\n' "$out" | "$REAL_AGE_KEYGEN" -y)" || exit $?`, `echo "Public key: $pub" >&2`, then `$out` on
+     stdout. It is classic on age 1.4.0 and on 1.1.1. A fake post-quantum identity is `AGE-SECRET-KEY-PQ-1` followed by
+     bech32 characters; its stub writes `Public key: age1pq1…` to stderr, and `-y` on it prints `age1pq1` plus 1952
+     bech32 characters.
+   - **No-leak check** (used below): read the enrolled identity back from the Keychain stub (or, on refusal, take the
+     stub's identity) and assert it appears in none of `$output`, `$stderr`, `$TEST_ARGV_LOG`, or any file under
+     `$HOME`, `$K3DM_PASSWORD_BUNDLE_STATE_DIR` and `$K3DM_PASSWORD_BUNDLE_DIR`.
    - **New tests:**
      - *age 1.4 shape:* `-pq=false` gives a classic key; no flags give the fake post-quantum identity. Enrol (`FORCE=1`,
        `run --separate-stderr`) succeeds, line 1 of stdout is a classic key, the Keychain holds a new identity, and the
-       argv log shows `age-keygen <-pq=false>` and no bare `age-keygen` call.
+       argv log shows `age-keygen <-pq=false>` and no bare `age-keygen` call. No-leak check passes.
      - *age 1.1 shape:* `-pq=false` writes `flag provided but not defined: -pq` to stderr and exits 2; no flags give a
-       classic key. Enrol succeeds with a classic key, the argv log shows `age-keygen <-pq=false>` **before** the bare
-       `age-keygen`, and neither stdout nor stderr has `flag provided` or `command failed` text. (Red on pre-fix: it
-       never tries `-pq=false`.)
-     - *other failure:* `-pq=false` exits 1. Enrol fails, the argv log has no bare `age-keygen` call, and the Keychain
-       is unchanged.
+       classic key. Clear the Keychain first (`WRITE \n`, as `M1` at `:185-188` does, no `FORCE`), so the first-enrol
+       Keychain rc 44 and the rc-2 fallback run together; `run --separate-stderr`. Enrol succeeds with a classic key, the argv log shows `age-keygen <-pq=false>` **before** the bare
+       `age-keygen`, and neither stdout nor stderr has `flag provided` or `command failed` text. No-leak check passes.
+       (Red on pre-fix: it never tries `-pq=false`.)
+     - *other failure:* `-pq=false` exits 1; no flags would give a classic key. With `FORCE=1` and the seeded
+       `$TEST_ID`, `run --separate-stderr`: status non-zero; the argv log has `age-keygen <-pq=false>` and no bare
+       `age-keygen` call; stderr does not contain `Identity already exists`; the Keychain still returns `$TEST_ID`.
      - *both post-quantum:* `-pq=false` exits 2; no flags give the fake post-quantum identity. With `FORCE=1` and the
        seeded `$TEST_ID`, run `--separate-stderr`: status non-zero; the argv log has `age-keygen <-pq=false>`, the
        fallback `age-keygen` and `age-keygen <-y>`, and **no** `security <-i>` line; stdout is empty; stderr has the
        post-quantum message, not `Identity already exists`; the fake secret appears in none of stdout, stderr or the
-       argv log; the Keychain still returns `$TEST_ID`.
-     - *add a post-quantum key:* seed `add one "$KEY1"` and snapshot `recipients`. `add two "age1pq1<1952 chars>"`
+       argv log or any file (no-leak check); the Keychain still returns `$TEST_ID`.
+     - *not a classic key:* the stub's `-y` prints a non-`age1pq1` bad line. With `FORCE=1`, enrol fails with
+       `age-keygen did not produce a classic age1 public key.` and the Keychain still returns `$TEST_ID`.
+     - *add a post-quantum key:* `as_mac_host` and `export K3DM_AGENT_LOAD=0` (as `N7` at `:234-239`), so the plist
+       check means something on Linux CI and nothing reaches the real `launchctl`. Seed `add one "$KEY1"` and snapshot
+       `recipients`. `add two "age1pq1<1952 chars>"`
        fails with `Invalid KEY`, `post-quantum` and `password-bundle-enroll FORCE=1` in the output. `add-laptop` with
-       the same key also fails, with `recipients` and the LaunchAgent plist unchanged. Then `add two "$KEY2"` succeeds
+       the same key also fails with those three strings, with `recipients` and the LaunchAgent plist unchanged. A
+       non-post-quantum bad key (`bad`) still says `Invalid KEY` and does **not** mention `post-quantum`. Then `add two "$KEY2"` succeeds
        (positive control).
 5. **`docs/howto/service-password-travel-bundle.md`:** one sentence. With age 1.4 and newer, enrol asks for a classic
    key, because the bundle cannot mix the two kinds. A key starting `age1pq1` means the laptop should re-run enrol with
@@ -179,13 +194,13 @@ must_not:
   - id: N2
     text: The bundle never gains a post-quantum recipient.   # red on the mutant that loosens line 91 to also accept age1pq1 keys
   - id: N3
-    text: Enrolment never shows a generated identity (classic or post-quantum) on stdout, stderr, argv or in a file, including on the fallback and refusal paths.   # red on the mutant that adds 2>&1 to the age-keygen call
+    text: Enrolment never shows a generated identity (classic or post-quantum) on stdout, stderr, argv or in a file, including on the fallback and refusal paths.   # red on the mutant that echoes $identity to stderr on the fallback path, and on the one that echoes it on the refusal path
 interface:
   - enrol output format unchanged (key on line 1, then the add-laptop hint); Keychain service/account unchanged
 evidence:
   - id: E1
     kind: offline
     proves: [M1, M2, M3, N1, N2, N3]
-    command: Claude runs password_bundle.bats outside the sandbox on m4 (age 1.4.0) under bash 5 and bash 3.2 - all pass; the new tests are red on pre-fix password_bundle.sh (age 1.1 shape, both post-quantum, add a post-quantum key at least); mutants each make a named test red - drop -pq=false, fall back on any non-zero rc, drop the pattern check before the Keychain write, accept age1pq1 at line 91, add 2>&1 to age-keygen; then CI (age 1.1.1) green on every check-run of the pushed head
+    command: Claude runs password_bundle.bats outside the sandbox on m4 (age 1.4.0) under bash 5 and bash 3.2 - all pass; the new tests are red on pre-fix password_bundle.sh (age 1.1 shape, both post-quantum, add a post-quantum key at least); mutants each make a named test red - drop -pq=false, fall back on any non-zero rc, drop the pattern check before the Keychain write, accept age1pq1 at line 91, echo $identity to stderr on the fallback path, echo it on the refusal path, 2>&1 on the -pq=false call and on the fallback call; then CI (age 1.1.1) green on every check-run of the pushed head
     intent: "Proves before release that a laptop with the current age can enrol and be added to the travel bundle, that a post-quantum key can never get into the bundle and break publishing, and that a failed enrolment never shows or loses your identity."
 ```

@@ -122,3 +122,5 @@
 - 2026-12-04 — v0.0.14a LANDED c30a056; PR #16 review addressed, CLEAN. root_url fix LANDED d40d1be8. New P1 (Neon) password-bundle rejects age 1.4 PQ keys.
 - 2026-12-04 — PR #16 merged 0f22a5e7; pin bump 962d8bcc. P1 age 1.4 fix spec rev 1 (classic keys only).
 - 2026-12-04 — deploy 962d8bcc; v0.0.14 + Grafana root_url LIVE-VERIFIED; audit token rotated; P0/P1 spec reviews running.
+
+- [ ] v1.48.0 P0 publish-back + P1 age post-quantum: specs rev 3 (2026-12-04), intents pending operator approval, then Luna dispatch.
