@@ -1,9 +1,10 @@
 # tw-stock-demo v0.0.16 — PR #17 review follow-ups and a phone-width rate table (TAIEX share dashboard)
 
-**Status:** DRAFT — rev 2, 2026-12-04 (Neon review dispositioned); waits on operator intent approval
+**Status:** READY — rev 2, 2026-12-04 (Neon review dispositioned; intents approved)
 **Source:** [`docs/issues/2026-12-04-tw-stock-demo-pr17-neon-review.md`](../issues/2026-12-04-tw-stock-demo-pr17-neon-review.md) findings 1–5 (deferred from v0.0.15 by the operator, 2026-12-04); Claude's v0.0.15 E2 live check (panel 5 cut off at 402 px)
 **Approval:** operator, 2026-12-04 — panel 5 layout: "Shorter text + wrap (Recommended)" (drop the rate prefixes from the cells, the headers carry them, wrap every column, taller panel)
-**Intent approved:** pending
+**Intent approved:** operator, 2026-12-04
+**Intent approval words:** "Approved" (rev 2 intents I1 and I2 as sent 2026-12-04)
 **Repo / branch:** `wilddog64/tw-stock-demo`, branch `v0.0.16` cut from `main` (v0.0.15 merge `1016f1e`)
 **Risk:** medium (panel 3 SQL restructured, its output must not change; panel 5 text and layout change on the friends' link)
 **Implementer:** Luna (codex, `gpt-6-luna`). **Verifier:** Claude, from `## Acceptance` only.

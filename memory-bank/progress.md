@@ -1,3 +1,4 @@
+- 2026-12-04 — v0.0.16 intents approved by operator; spec READY.
 - 2026-12-04 — v0.0.16 spec rev 2 after Neon NEEDS FIXES (all 6 taken); waits on operator intent approval.
 - 2026-12-04 — Neon spec review tsd-v0016-spec-neon started (v0.0.16).
 - 2026-12-04 — tw-stock-demo v0.0.16 spec rev 1 (PR #17 findings 1–5 + panel 5 phone layout: shorter text + wrap, minWidth 50, h 16); Neon spec review next, intents pending.
