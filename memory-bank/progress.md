@@ -1,4 +1,5 @@
 
+- 2026-12-04 — Operator: P1 age bug VERIFIED on E1 alone (no re-enrol; m4 1.4.0 + m2 1.3.2 already enrolled). Copilot #169: #1 fix in v1.48.0 (spec docs/bugs/2026-12-04-ci-commit-email-check-skips-new-branch-first-push.md, E1 intent to operator), #2 P3 captured. tw-stock-demo enforce_admins disabled for PR #20 admin merge; watcher re-enables on merge or 30 min.
 - 2026-12-04 — v1.48.0 release PR #169 opened (normal, not draft) at 5951c37b. Copilot API request shows in GraphQL reviewRequests but no timeline review_requested event: operator asked to click Copilot under Reviewers.
 - 2026-12-04 — v1.48.0 scope (operator "yes"): plans 1–4 + plan 6 A1 + commit-email guard ship; plan 5 and plan 6 A2/A3/B/C carried out (Release lines "unplaced", groom 12-06 places them; v1.49.0 full). CHANGELOG [1.48.0] written; release PR next.
 - 2026-12-04 — PR #20 Neon review APPROVE, no findings (docs/issues/2026-12-04-tw-stock-demo-pr20-neon-review.md); waits on operator review/argon + merge.
