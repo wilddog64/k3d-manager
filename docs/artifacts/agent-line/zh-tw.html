@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!-- Traditional Chinese (Taiwan) version of index.html in this folder. Keep in step with index.html. -->
+</head>
+<body>
+<title>k3d-manager AI 工作線</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: technical explainer for the operator, friends and interviewers
+   IDEA a metro map: each workflow is one line through fixed stations, with loops where a check sends work back
+   PICTURE the active line, full width, stations clickable, a rider that plays a run
+   COLOUR white ground, black ink, line colours red, blue, amber, green; roles named per line
+   TYPE Figtree 800 + Figtree
+   LAYOUT laptop: tabs, title row, full-width line, detail panel; phone: line turns vertical */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#111,#eef0f3);--soft:light-dark(#5b6270,#9aa3b2);--rule:light-dark(#e3e5ea,#262b35);--panel:light-dark(#f6f7f9,#151a22);--red:#e6261f;--blue:#0a5cff;--amber:#e0a000;--green:#00a05a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;margin:0;overflow-x:clip}
+.band{padding-block:clamp(24px,3.5vw,52px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(32px,4.6vw,50px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px}
+h2{font-weight:800;font-size:clamp(22px,2.6vw,30px);line-height:1.1;letter-spacing:-.01em;margin:0 0 14px}
+.lede{color:var(--soft);max-width:68ch;margin:0}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px}
+.tabs a{font-weight:600;text-decoration:none;color:var(--ink);border:1px solid var(--rule);border-radius:999px;padding:9px 16px;min-height:44px;display:inline-flex;align-items:center}
+.tabs a[aria-current=page]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.top{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:28px;align-items:end}
+.legend{display:flex;flex-wrap:wrap;gap:10px 18px;font-size:14px}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.legend i{width:22px;height:6px;border-radius:3px;display:inline-block;flex:none}
+.fig{position:relative;height:300px;margin-top:18px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.st{cursor:pointer}
+.st:focus{outline:none}
+.st:focus-visible circle.ring{stroke:var(--ink);stroke-width:3}
+.panel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:22px;margin-top:8px}
+.panel h3{margin:0 0 6px;font-size:24px;font-weight:800;letter-spacing:-.01em}
+.who{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:14px;margin-bottom:10px}
+.who i{width:12px;height:12px;border-radius:50%}
+.panel ul{margin:0;padding-left:18px}
+.panel li{margin-bottom:6px}
+.nav{display:flex;gap:10px;margin-top:14px}
+button{font:600 15px Figtree,system-ui,-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--ink)}
+.fail{border-left:4px solid var(--red);padding:8px 12px;background:color-mix(in srgb,var(--red) 7%,transparent);border-radius:0 6px 6px 0;font-size:15px;margin-top:12px}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;margin-top:22px}
+.ctl button.go{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#cap{margin:0;font-weight:600;min-height:1.55em}
+#cap b{color:var(--soft);font-weight:600;margin-right:8px;font-variant-numeric:tabular-nums}
+.run{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:32px}
+.tl{list-style:none;margin:0;padding:0;border-left:3px solid var(--rule)}
+.tl li{position:relative;padding:0 0 18px 20px}
+.tl li::before{content:"";position:absolute;left:-8px;top:6px;width:13px;height:13px;border-radius:50%;background:var(--bg);border:3px solid var(--c,var(--soft))}
+.tl b{display:block}
+.tl small{color:var(--soft);font-size:14px}
+.mut{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:12px 0}
+.mut div{border:1px solid var(--rule);border-radius:6px;padding:8px;font-size:13px;text-align:center}
+.mut div.k{background:color-mix(in srgb,var(--green) 12%,transparent)}
+.mut div.s{background:color-mix(in srgb,var(--red) 14%,transparent);border-color:var(--red)}
+.rules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.rules div{border-top:3px solid var(--ink);padding-top:10px}
+.rules b{display:block;margin-bottom:4px}
+.rules p{margin:0;color:var(--soft);font-size:15px}
+.gap{margin-top:22px;color:var(--soft);font-size:15px;max-width:80ch}
+.foot{color:var(--soft);font-size:14px;border-top:1px solid var(--rule)}
+.lang{display:flex;justify-content:flex-end;margin-bottom:10px;font-size:15px}
+.lang a{color:var(--soft);text-decoration:none;border:1px solid var(--rule);border-radius:999px;padding:6px 16px;min-height:40px;display:inline-flex;align-items:center}
+.lang a:hover{color:var(--ink);border-color:var(--ink)}
+.intro ul{margin:12px 0;padding-left:20px;max-width:80ch}
+.intro li{margin-bottom:6px;overflow-wrap:anywhere}
+.intro p.pt{font-weight:800;max-width:80ch;margin:14px 0 0}
+.gloss{margin:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 32px;font-size:15px}
+.gloss div{overflow-wrap:anywhere;border-top:1px solid var(--rule);padding-top:8px}
+.gloss dt{font-weight:800;display:inline}
+.gloss dt::after{content:"：";font-weight:400}
+.gloss dd{display:inline;margin:0;color:var(--soft)}
+@media(max-width:860px){.top,.panel,.run{grid-template-columns:minmax(0,1fr)}.rules{grid-template-columns:minmax(0,1fr)}.gloss{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.fig{height:auto;min-height:920px}.mut{grid-template-columns:repeat(2,minmax(0,1fr))}}
+body{overflow-wrap:anywhere;word-break:normal}.tabs a{line-height:1.3}.legend{font-size:15px}.mut div{font-size:14px}.tl small{font-size:15px}.foot{font-size:15px}
+@media(prefers-reduced-motion:reduce){.tok{display:none}}
+</style>
+
+<section class="band intro" style="background:var(--panel)"><div class="wrap">
+  <div class="lang"><a id="lang" href="index.html" hreflang="en" lang="en">English</a></div>
+  <h2>先用一間餐廳廚房來看這一切</h2>
+  <p class="lede">這個專案讓一群 AI 替我寫程式、做檢查。想像一間餐廳廚房：</p>
+  <ul>
+    <li><b>我（operator，操作者）＝主廚兼老闆。</b>我寫菜單（spec，規格書），決定什麼算合格、什麼絕對不能做；只有我能合併（上線前的最後放行）和上線。</li>
+    <li><b>AI 模型＝廚師。</b>不同廠牌（Anthropic、OpenAI、Google）的廚師，依照菜色難度派工。</li>
+    <li><b>另外的 AI＝試菜員。</b>開工前先「盲審」菜單，彼此看不到對方的意見，才不會互相影響。</li>
+    <li><b>Claude＝副主廚兼品管。</b>不相信廚師說「做好了」，一定自己試吃（重跑測試）。</li>
+    <li><b>mutant（故意做壞的程式副本）＝故意做壞一道菜。</b>看試吃的人會不會發現；發現不了，代表測試是假的。</li>
+    <li><b>購物車（shop）＝一間示範餐廳。</b>五個小服務自動上線、自動測試。</li>
+  </ul>
+  <p class="pt">重點不是「AI 幫我寫程式」，而是一個人如何管理一群 AI，而且不盲目相信它們。</p>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <nav class="tabs" aria-label="流程">
+    <a href="#agents" data-f="agents">AI 流水線</a>
+    <a href="#dispatch" data-f="dispatch">派工特寫</a>
+    <a href="#cve" data-f="cve">CVE 自動修補</a>
+    <a href="#cloud" data-f="cloud">雲端請求</a>
+    <a href="#shop" data-f="shop">購物車與端到端測試</a>
+    <a href="#security" data-f="security">安全層層把關</a>
+    <a href="#vendors" data-f="vendors">多家廠商</a>
+  </nav>
+  <div class="top">
+    <div>
+      <h1 id="h1"></h1>
+      <p class="lede" id="lede"></p>
+    </div>
+    <div class="legend" id="legend" aria-label="誰負責什麼"></div>
+  </div>
+  <div class="ctl"><button class="go" id="play"></button><p id="cap" aria-live="polite"></p></div>
+  <div class="fig" id="map" role="group" aria-label="流程圖；請選擇一個站點"></div>
+  <div class="panel" id="panel" aria-live="polite"></div>
+</div></section>
+
+<section class="band" id="runband" style="background:var(--panel)"><div class="wrap run">
+  <div>
+    <h2>一次真實的執行：一個 mutant 抓出永遠不會失敗的測試</h2>
+    <p class="lede">股市示範應用程式接上中樞（hub）的設定工作（規格書代號「M2b」），從初稿到 2026-11-30 完成合併入庫。兩輪審查在還沒有任何程式碼之前就改變了設計；之後驗證階段的 mutant（故意改壞的程式副本）又找出一個永遠不可能失敗的測試。</p>
+    <div class="mut" id="mut" aria-label="mutant 測試結果"></div>
+    <p class="lede" style="font-size:14px">綠色：故意改壞的副本讓某個測試失敗，這是正確的反應。紅色：改壞了卻沒人發現。mutant (f) 的做法是：只要讀取 Vault（密碼保管庫）出任何錯誤，就當成「還沒有密碼」，然後用新密碼覆蓋舊密碼。</p>
+  </div>
+  <ol class="tl" id="tl"></ol>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2 id="rh"></h2>
+  <div class="rules" id="rules"></div>
+  <p class="gap" id="gap"></p>
+</div></section>
+
+<section class="band" style="background:var(--panel)"><div class="wrap">
+  <h2>詞彙表</h2>
+  <dl class="gloss">
+    <div><dt>spec（規格書）</dt><dd>一份寫明要改什麼、能動哪些檔案、什麼絕對不能做的任務說明，等於「菜單」。</dd></div>
+    <div><dt>dispatch（派工）</dt><dd>把核准的規格書交給某個 AI 去執行，並留下完整紀錄。</dd></div>
+    <div><dt>worktree（獨立工作副本）</dt><dd>從專案複製出來的一份私人工作區，AI 在裡面改檔案，不會碰到正本。</dd></div>
+    <div><dt>mutant</dt><dd>故意改壞的程式副本；用來確認測試真的會抓到錯，抓不到就代表測試是假的。</dd></div>
+    <div><dt>merge（合併）</dt><dd>把改動正式併進主要版本；在這裡只有人能做。</dd></div>
+    <div><dt>promote（推上正式環境）</dt><dd>讓正在運作的叢集改用新版本；同樣由人下指令，也能一鍵退回。</dd></div>
+    <div><dt>cluster（叢集）</dt><dd>一組一起運作的伺服器，用來執行各種服務。</dd></div>
+    <div><dt>CI（自動化檢查）</dt><dd>每次有人提交程式碼，就自動跑的建置、測試與掃描。</dd></div>
+    <div><dt>e2e（端到端測試）</dt><dd>像真人一樣從頭操作到尾，例如開瀏覽器一路走完結帳流程。</dd></div>
+    <div><dt>CVE（已知安全漏洞）</dt><dd>公開編號的軟體安全弱點，通常要靠更新版本修補。</dd></div>
+    <div><dt>GitOps / ArgoCD</dt><dd>以 git 紀錄為唯一依據；ArgoCD 會讓叢集自動跟上 git 裡寫的版本。</dd></div>
+    <div><dt>Vault</dt><dd>集中保管密碼與金鑰的保險庫，程式碼裡不放任何機密。</dd></div>
+    <div><dt>sandbox（沙盒）</dt><dd>隔離、用完即丟的環境，出錯也不會影響真正的系統。</dd></div>
+    <div><dt>blind review（盲審）</dt><dd>審查者只看規格書和程式碼，看不到別人的意見，避免被先入為主影響。</dd></div>
+  </dl>
+</div></section>
+
+<section class="band foot"><div class="wrap">本頁根據 k3d-manager 截至 2026-11-30 的原始碼與文件製作。AI 代理的執行是真實的；代理與派工的執行是真實的；安全層與多家廠商的事件是真實的（2026-11-30）；CVE、雲端請求與購物車的示範，則是依程式路徑畫出的典型流程，不是某一晚的實際紀錄。機密、主機名稱與個人資料均已省略。</div></section>
+
+<script>
+{
+const COL={g:'var(--green)',r:'var(--red)',b:'var(--blue)',a:'var(--amber)'};
+const F={
+agents:{h:"一項改動如何穿過 k3d-manager 的 AI 流水線",lede:"每個修正或新功能都走同一條線。AI 代理負責寫、審、測；在有人合併並推上正式環境之前，任何東西都到不了叢集，而且每一句 AI 的說法都會先由別人查證。",
+ roles:{g:'操作者（真人）',r:'Claude：寫規格書、驗證、併入',b:'工作者：Luna、Flash',a:'盲審者：Fable、Argon、Neon、Astra、Copilot'},
+ S:[
+ {n:'點子',w:'g',t:'一個點子或一份錯誤回報',d:['新點子都放進同一個收件匣檔案，每週整理時排序。','錯誤先寫成一份簡短文件，之後再分級；緊急的立刻修。','每個版本最多只放五項計畫。']},
+ {n:'規格書',w:'r',t:'Claude 寫規格書',d:['寫明目標、確切的改動、允許動的檔案，以及絕對不能做的事。','驗收區塊：「必須」與「絕不可」的規則，每一條都附上證明它的證據。',"外部工具的行為要先證實，例如查看實際部署版本的原始碼。"]},
+ {n:'盲審',w:'a',t:"從沒看過 Claude 意見的審查者",d:['中、高風險的規格書要兩位獨立審查；低風險一位。','審查資料裡沒有任何結論，審查者才不會被先入為主影響。','Claude 會先到程式碼裡查證每一項發現，才接受。'],f:'M2b：第一輪審查找到 3 個阻擋問題，複審又找到 2 個。兩輪都在派工前修好。'},
+ {n:'核准',w:'g',t:'操作者核准各項「意圖」',d:['每一項證據都附上一句白話，說明它要證明什麼。',"沒有操作者留下的核准紀錄，派工不會開始。",'如果審查後改了措辭，就要再次請求核准。']},
+ {n:'派工',w:'b',t:'由工作者去實作',d:['Luna（寫程式）或 Flash（寫文件）在沒有網路的獨立工作副本（worktree）裡工作。','只能動規格書列出的檔案，而且不能提交（commit）。','同時最多進行三項派工，每個檔案只能一項。']},
+ {n:'驗證',w:'r',t:'Claude 只依驗收區塊來驗證',d:['對照規格書讀改動內容，再到沙盒外重跑測試。','命令稿（shell）程式要在 bash 5 和 macOS 的 bash 3.2 下各跑一次。','每條「絕不可」都配一個 mutant（故意改壞的副本）；對應的測試必須變紅。'],f:'只要有 mutant 沒被抓到，就退回給工作者做一輪修正，然後再驗證一次。'},
+ {n:'併入',w:'r',t:'併入發布分支',d:['關卡會拒絕規格書以外的檔案，除非操作者同意。','在合併後的結果上，再把指定的測試指令完整跑一次。','狀態與記憶紀錄立刻更新。']},
+ {n:'PR 審查',w:'a',t:'發布用的合併請求（PR），再審一次',d:['一般的 PR，並且在那個確切的版本（commit）上跑完所有檢查。','發布 PR 由 Copilot 審；其他專案則由盲審的 AI 審。','每則意見都要修正或回覆，並將討論串標為已解決。']},
+ {n:'合併',w:'g',t:'操作者合併',d:['只有真人可以合併到 main（主要分支）。','不強制覆蓋推送，也絕不跳過檢查掛鉤（hook）。']},
+ {n:'推上正式',w:'g',t:'推上正式叢集（promote）',d:['叢集跟隨的是部署分支，不是發布分支。','操作者用一行指令推上去，也能用另一行指令退回。']},
+ {n:'上線檢查',w:'r',t:'在真實系統上做唯讀檢查',d:['Claude 檢查規格書承諾的事是否成真，而且不改動任何東西。','通過後，這項工作才標記為「已上線驗證」。']}],
+ loops:[[2,1,'審查輪次'],[5,4,'修正輪次']],
+ br:{at:6,n:'紅隊（發布關卡）',w:'a',t:'含新信任邊界的版本，發布前先過紅隊關卡',d:["Fable 負責攻擊程式碼；Astra 在沒看 Fable 報告的情況下，另外盲審一次。",'Claude 負責裁決；一項發現必須附上可重現的概念驗證（PoC）才算數。','v1.45.0：在發布 PR 之前找到 20 項發現，沒有 P0 或 P1。']},
+ start:5,play:'播放 M2b 這次執行',hint:'按播放，看一項真實的改動如何走完這條線，包含回頭修正。',
+ seq:[[0,'一個點子：在中樞上跑股市示範'],[1,'Claude 寫出規格書第 1 版'],[2,'盲審：找到 3 個阻擋問題'],[1,'回到規格書：第 2 版'],[2,'複審：又找到 2 個阻擋問題'],[1,'第 3 版修好了'],[3,'操作者核准各項意圖'],[4,'Luna 在沒有網路的環境實作'],[5,'驗證：mutant (f) 沒被抓到'],[4,'修正輪次：測試修好'],[5,'重新驗證：10 個 mutant 全部抓到'],[6,'已併入發布分支'],[7,'PR 審查'],[8,'下一步：操作者合併'],[9,'下一步：操作者推上正式環境'],[10,'下一步：Claude 檢查真實系統']],
+ rh:'三條規則撐起整條線',
+ rules:[['先驗證，再信任',"工作者說的「做好了」、測試數量和提交編號，都只是說法。Claude 會在工作者的沙盒外全部重跑，並自己讀 git 紀錄。"],['測試必須有可能失敗','每條「絕不可」規則都配一個故意改壞的程式副本。如果沒有任何測試變紅，錯的是測試，不是程式碼。'],['對外的步驟由人負責','核准「做好」的定義、合併、推上叢集、上線檢查，都歸操作者。沒有任何 AI 會合併自己的成果。']],
+ gap:"這裡的模型名稱是 2026-11-30 實際使用的代理（Argon 的額度用完時，由 Fable 代替 Argon）。"},
+dispatch:{h:'一次派工的內部：從核准的規格書到合併入庫的提交',lede:'派工器是一支腳本，它把工作者放進一份上鎖的專案副本裡執行，而且遇到交代不清的東西就拒絕併入。這裡放大看 AI 流水線裡的「派工」、「驗證」和「併入」三站。',
+ roles:{r:'Claude（協調者兼驗證者）',a:'派工腳本：關卡、獨立工作副本、帳本',b:'工作者：經由 Codex 的 Luna，或經由 agy 的 Flash',g:'操作者的決定'},
+ S:[
+ {n:'規格書',w:'r',t:'送進一份核准的規格書',d:['規格書寫明改動內容、允許的檔案、必須與絕不可的規則及其證據。','每一項證據都附有操作者核准的意圖。']},
+ {n:'起跑關卡',w:'a',t:'start 在執行任何東西之前先拒絕',d:['檢查程式會拒絕沒有意圖核准紀錄的規格書。','如果某個檔案已在另一項進行中的派工裡，除非說明理由，否則拒絕。','不能直接針對 main；其他儲存庫的專案必須先登記才能派工。'],f:'再加一條規則：同時最多三項進行中的派工，每個檔案只能一項。盲審是以子派工執行，不計入。'},
+ {n:'獨立副本',w:'a',t:'一份私人副本與凍結的規格書',d:['從發布分支的最新位置切出任務分支和 git 獨立工作副本（worktree）。','規格書與提示詞凍結在一個執行資料夾裡；之後專案裡規格書再怎麼改，工作者都看不到。','一筆「開始」事件寫進帳本。']},
+ {n:'工作者',w:'b',t:'工作者只改檔案，別的都不做',d:['Codex 在「只能寫工作區」的沙盒裡執行：只能寫這份獨立副本，其他都不行。','沒有網路，.git 是唯讀，所以不能提交或推送。','它在背景獨立執行；它的最後一則訊息被存起來，當作待查證的說法。']},
+ {n:'結束',w:'a',t:'記錄結束狀態',d:['結束標記會記下結束代碼。','如果工作者竟然自己提交了，這次執行就標為違規（VIOLATION），永遠不能併入。']},
+ {n:'驗證',w:'r',t:'Claude 查證每一項說法',d:['對照規格書看差異，並在沙盒外用 bash 5 與 bash 3.2 重跑測試。','每條「絕不可」配一個故意改壞的副本；對應測試必須變紅。'],f:'只要有缺口，就在同一個工作階段裡給工作者一份修正提示。'},
+ {n:'提交',w:'r',t:'由 Claude 提交，工作者從不提交',d:['工作者拿不到 git 寫入權限，所以歷史紀錄裡的第一筆，是驗證之後才做的提交。']},
+ {n:'併入關卡',w:'a',t:'land 拒絕交代不清的東西',d:['工作者已結束、沒有違規、工作區乾淨、有新的提交、規格書尚未併入過。','範圍判定：每個被改動的檔案都必須在規格書的「檔案」表裡。','一把鎖讓同一時間只能有一次併入；目標必須與遠端（origin）一致。']},
+ {n:'合併並測試',w:'a',t:'先合併，再測試合併後的結果',d:['指定的 --test 指令會在合併後的發布分支上完整執行。','計畫狀態會設為 LANDED（已併入），並附上提交編號。']},
+ {n:'記錄',w:'r',t:'推送並記錄',d:['Claude 推送並更新 memory-bank 紀錄。','帳本事件（開始、結束、併入、拒絕）會餵給 Agent Dispatch 的 Grafana 儀表板。']}],
+ loops:[[5,3,'繼續：修正輪次']],
+ br:{at:7,n:'被拒絕',w:'g',t:'遭拒絕時停下來等真人',d:['超出範圍：只有操作者能放行、改規格書後重新派工，或要求重做。','分支落後遠端，或另一次併入正在進行：先排除原因，再重新執行 land。','每次拒絕都連同原因寫進帳本。']},
+ start:7,play:'播放真實的 M2b 派工',hint:'按播放，看 M2b 這次派工，包含一輪修正和一次併入被拒。',
+ seq:[[0,'M2b 規格書送入，意圖已核准'],[1,'關卡通過：意圖已記錄，檔案沒有重疊'],[2,'從發布分支切出獨立副本，規格書凍結'],[3,'Luna 離線工作；.git 唯讀'],[4,'結束代碼 0，工作者沒有提交'],[5,'驗證：mutant (f) 沒被抓到'],[3,'繼續：同一個工作階段，附上修正提示'],[4,'再次結束代碼 0'],[5,'重新驗證：10 個全部抓到'],[6,'Claude 在獨立副本裡提交'],[7,'併入關卡：範圍在規格內'],[10,'被拒絕：本機發布分支與遠端不一致'],[7,'已推送，再次執行 land'],[8,'已合併；3 組測試與 shellcheck 通過；LANDED'],[9,'已推送；事件出現在 Grafana 儀表板']],
+ rh:'三條規則讓派工值得信任',
+ rules:[['工作者不能提交','它在沒有網路、.git 唯讀的沙盒裡寫檔案。工作者自己提交是永久違規，不是捷徑。'],['範圍由機器檢查','併入時會把每個被改的檔案和規格書比對。多出來的任何東西，在操作者決定前一律拒絕。'],['每件事都留下軌跡','凍結的規格書、儲存的最後訊息、結束標記，以及每次開始、結束、併入和拒絕的帳本事件。']],
+ gap:'同一個派工器也能驅動其他工作者（經由 agy 的 Flash），以及其他專案（tw-stock-demo、lib-foundation），透過專案登記名單，套用同樣的關卡。'},
+cve:{h:'有漏洞的映像檔如何在一夜之間自己修好',lede:'中樞（hub）叢集上每晚跑一項排程工作，找出含有 HIGH 或 CRITICAL 級別 CVE（已知安全漏洞）的應用程式映像檔（image，打包好的程式），只有在較新的映像檔掃描乾淨時才換上；應用程式叢集則只執行帶有我們簽章的映像檔。如果還沒有乾淨的映像檔，它會下令重新建置，隔天晚上再試。',
+ roles:{b:'掃描器（Trivy）',r:'中樞排程工作（每晚掃描、每 15 分鐘驗證）',g:'GitHub：映像檔倉庫、Actions、釘版分支',a:'ArgoCD 與應用程式叢集'},
+ S:[
+ {n:'Trivy Operator',w:'b',t:'應用程式叢集掃描正在執行的東西',d:['Trivy Operator 會為每個執行中的映像檔寫出一份漏洞報告（VulnerabilityReport）。','這些報告只是觸發條件；真正的決定依據是新做的一次掃描。']},
+ {n:'每晚檢查',w:'r',t:'01:00：已部署的映像檔有 HIGH 或 CRITICAL 的 CVE 嗎？',d:['中樞上的排程工作（CronJob）會讀取應用程式叢集的報告。','零個發現：該服務不必做任何事。','完全對不到任何報告是嚴重錯誤：這項工作拒絕回報「安靜通過」。']},
+ {n:'找候選版本',w:'g',t:'挑出最新的不可變映像檔',d:['列出 GHCR 裡的 sha-* 標籤，絕不用 latest 這類會移動的標籤。','把標籤解析成摘要值（digest），這樣被掃描的和最後上線的完全是同一個。']},
+ {n:'掃描候選版本',w:'b',t:'用 Trivy 掃描候選版本',d:['計算有修補版本的 HIGH 與 CRITICAL 發現數。','掃描失敗代表「未知」，既不能推上去，也不會觸發重新建置。'],f:'還是有漏洞？就不推上去：這項工作改為下令重新建置。'},
+ {n:'簽章檢查',w:'r',t:'在這項工作裡是關閉的；在入口處強制執行',d:['這項工作自己有 cosign 簽章與證明（attestation）檢查，但目前在已部署的工作裡是關掉的。','簽章仍然被強制檢查：應用程式叢集上的 Kyverno 會拒絕應用程式命名空間裡任何沒有我們簽章的自家映像檔。','所以沒有簽章的映像檔可能被推上去，但不可能跑起來。'],f:'2026-12-02 對照設定檢查本頁時發現：已部署的工作裡 COSIGN_VERIFY 是「0」。已記為錯誤；本頁隔天已更正。'},
+ {n:'釘版提交',w:'g',t:'用提交摘要值的方式來推上去',d:['新的摘要值寫進 git 的釘版分支，而不是直接打到叢集上。','一筆推進事件會記錄下來，供驗證者和 Grafana 使用。']},
+ {n:'ArgoCD 同步',w:'a',t:'GitOps 自動部署',d:['ArgoCD 看到釘版有變，就更新應用程式叢集上的 Deployment（部署）。','要退回，就是把釘版那筆提交 revert（反向還原）。']},
+ {n:'驗證',w:'r',t:'每 15 分鐘：真的上線了嗎？',d:['檢查應用程式已同步且健康，而且 Deployment 跑的是剛推上去的摘要值。','通過：事件變成「已套用」。不符或逾時：「失敗」或「需人工審查」。']}],
+ loops:[[3,2,'仍有漏洞：重新建置，隔晚再試']],
+ br:{at:3,n:'重新建置',w:'g',t:'下令以最新的基底重新建置',d:['觸發該服務的 GitHub Actions 建置，產出新的、已簽章的 sha-* 映像檔。','設有冷卻時間，避免每晚都重複下同一個建置命令。','下一次的每晚執行，會把新映像檔當作候選版本。']},
+ start:3,play:'播放典型的一夜',hint:'按播放：第一晚找不到乾淨的映像檔，下令重新建置；第二晚推上去。',
+ seq:[[0,'Trivy Operator 回報執行中的映像檔有 HIGH 級 CVE'],[1,'01:00：每晚排程工作看到了'],[2,'找到最新的 sha-* 映像檔'],[3,'候選版本仍有相同的 CVE'],[8,'下令以最新的基底重新建置'],[2,'隔天晚上：有更新的 sha-* 映像檔'],[3,'候選版本掃描乾淨'],[4,'工作裡的簽章檢查是關的；Kyverno 會在入口強制檢查'],[5,'摘要值提交到釘版分支'],[6,'ArgoCD 部署上去'],[7,'驗證者：已同步、健康、摘要值相符。已套用。']],
+ rh:'三條規則讓自動修補保持安全',
+ rules:[['絕不推上有問題的映像檔','候選版本必須自己的掃描結果乾淨，才會被推上去。掃描失敗算「未知」，不算乾淨。'],['有簽章才能跑','即使掃描乾淨，Kyverno 在 Pod（執行單位）被接納時，仍會拒絕任何沒有我們 cosign 簽章的自家映像檔。這項工作自己先前的檢查目前是關的；把它重新打開是一個待處理的錯誤。'],['變更都經過 git','推進就是一筆由 ArgoCD 套用的提交，驗證者還會確認該摘要值真的在跑。每一次修補都能被審查、也能被還原。']],
+ gap:'已知缺口（在點子清單上）：掃描會忽略還沒有修補版本的 CVE，所以無法修補的風險不會被回報。ArgoCD 自己另有一條姊妹線，在 01:30 把圖表（chart）升級分階段走過各叢集，並把大版本留給真人決定。'},
+cloud:{h:'雲端 AI 如何在沒有網路通道的情況下查詢叢集狀態',lede:'在雲端執行的 Claude 工作階段連不到家裡的叢集，也從不持有任何憑證。它把請求留在 git 分支上；操作者 Mac 上的橋接程式會驗證請求，只執行白名單裡的動作，再把答案提交回去。',
+ roles:{b:'雲端代理（沒有網路、沒有金鑰）',g:'GitHub 的 cloud-requests 分支',r:'操作者 Mac 上的橋接程式',a:'操作者核准（Slack）'},
+ S:[
+ {n:'雲端代理',w:'b',t:'代理提出一份請求',d:['提交 requests/<id>.json，指名一個動作，例如 cluster-status。','依設計，它沒有網址、通道或金鑰可以連到叢集。']},
+ {n:'分支',w:'g',t:'一個 git 分支就是信箱',d:['沒有任何連線會進到那台 Mac；雙方都只跟 GitHub 溝通。','回應只是資料，絕不是執行第二個動作的許可。']},
+ {n:'輪詢',w:'r',t:'橋接程式輪詢這個分支',d:['活躍時每 5 秒一次，閒置 10 分鐘後每 60 秒一次。','抓到自己專用的裸複本（bare clone）裡，並讀取有大小上限的內容。']},
+ {n:'驗證',w:'r',t:'先驗證，再比對白名單',d:['欄位、格式、大小、到期時間都要完全正確，而且請求編號從未用過。','動作必須在固定白名單上；不明動作或多餘的參數一律拒絕。','任意的指令、網址或 Make 目標都不可能通過。'],f:'任何無效的請求都會得到一份「已拒絕」的回應，而且什麼都不會執行。'},
+ {n:'核准',w:'a',t:'會改變狀態的動作要等真人',d:['沙盒啟動／關閉與端到端測試，會在 Slack 貼一張有「核准」和「拒絕」的卡片。','代理會看到一則「待核准」通知；先做出的決定生效。','像 health 或 cluster-status 這類唯讀動作，不必經過這一站。']},
+ {n:'鑰匙圈',w:'r',t:'憑證留在那台 Mac 上',d:['唯讀動作使用唯讀用的權杖；核准後的執行使用權限很窄的 cloud-runner 權杖。','兩者都放在 macOS 鑰匙圈（Keychain）裡；代理從不會看到。']},
+ {n:'Webhook',w:'r',t:'透過本機迴路的一次固定呼叫',d:['橋接程式只在 127.0.0.1（本機）上呼叫 webhook（回呼端點）。','webhook 會自己再執行一次驗證與路由規則。']},
+ {n:'回應',w:'g',t:'答案被提交回去',d:['responses/<id>.json 會出現在分支上，並附帳本紀錄。','耗時的工作會在每個週期被檢查，直到結束，然後寫出一個 .final.json。']},
+ {n:'代理讀取',w:'b',t:'代理取回自己的答案',d:['bin/k3dm-cloud-request --wait 一步就完成提交請求與輪詢。','2026-09-26 首次證實可行：cluster-status 與 job-status 都是這樣得到答案。']}],
+ loops:[[7,6,'監看工作直到完成']],
+ br:{at:3,n:'已拒絕',w:'r',t:'直接拒絕，不執行',d:['格式錯誤、已過期、重複使用編號、不明動作，或核准被拒。','橋接程式仍會提交一份回應，讓代理知道原因。']},
+ start:3,play:'播放一次需要核准的請求',hint:'按播放，跟著一份需要核准的請求走：一次以工作形式執行的沙盒啟動。',
+ seq:[[0,'代理提出 sandbox-up'],[1,'請求的提交出現在分支上'],[2,'橋接程式在 5 秒內抓到它'],[3,'有效且在白名單內'],[4,'需核准：貼出 Slack 卡片，提交「待核准」通知'],[4,'操作者按下「核准」'],[5,'從鑰匙圈讀取 cloud-runner 權杖'],[6,'Webhook 把工作排進佇列'],[7,'回應：工作已排隊，編號已記錄以便監看'],[6,'每個週期：查 job-status 直到結束'],[7,'附上狀態與輸出的最終回應'],[8,'代理讀取結果']],
+ rh:'三條規則讓這個信箱安全',
+ rules:[['分支只是資料，不是命令列','只有固定清單裡的動作能執行，而且每個動作只對應一條路徑。代理無法自己選指令、網址或目標。'],['憑證不離開那台 Mac','權杖留在鑰匙圈，webhook 只聽本機迴路。雲端那一側沒有任何值得偷的東西。'],['變更由真人核准','任何會啟動、停止或測試基礎設施的動作，都要在 Slack 等操作者。唯讀的狀態查詢則自由通行。']],
+ gap:"另有一條緊急備援路徑（透過私人 tailnet 的 SSH 與螢幕共享），只給操作者自己的裝置使用；代理永遠拿不到。"},
+shop:{h:'購物車如何上線，以及如何做端到端測試',lede:'五個微服務（購物籃、訂單、付款、商品目錄、前端）從一次 git push 一路到執行中的叢集，不需要手動套用任何設定檔。兩層瀏覽器測試負責檢查：先是用完即丟的虛擬叢集，再來是真正的雲端拋棄式沙盒，並以 Stripe 測試模式進行。',
+ roles:{g:'GitHub：服務專案、CI、映像檔倉庫',a:'中樞叢集：ArgoCD、Vault、ESO',b:'應用程式叢集（ACG 沙盒或公開 VPS）',r:'e2e 測試框架（Playwright）'},
+ S:[
+ {n:'推送',w:'g',t:'開發者推送到某個服務專案',d:['每個服務有自己的專案，裡面只有原始碼和 CI。','沒有任何專案持有部署憑證。']},
+ {n:'CI',w:'g',t:'GitHub Actions：程式碼檢查、測試、漏洞掃描、建置',d:['建置並推送 ghcr.io/<owner>/<service>:<sha>。','CI 從不部署任何東西；它只產出映像檔。']},
+ {n:'映像檔',w:'g',t:'GHCR 裡一份不可變的映像檔',d:['以提交的 sha 標記、已簽章，並附漏洞證明。','被測試的和最後上線的，是同一個摘要值（digest）。']},
+ {n:'第 1 層 e2e',w:'r',t:'用完即丟的虛擬叢集測試',d:['建立一個 vCluster（虛擬叢集），套用完整的底層環境（Postgres、Redis、RabbitMQ、Keycloak、所有服務），並可換上候選版本的摘要值。','灌入測試資料，再在叢集內以 Job（工作）的形式跑 Playwright 測試套件。','即使某一步失敗，結束時的清理機制也會把 vCluster 拆掉。也可以在第二台機器上跑（遠端執行器）。']},
+ {n:'釘版',w:'g',t:'執行中的映像檔在 git 裡被釘住',d:['部署設定檔放在 k3d-manager 專案的 services/ 底下。','由 kustomize 的映像檔釘版（或 CVE 推進器）來選定摘要值。']},
+ {n:'中樞 ArgoCD',w:'a',t:'ApplicationSet 向每個應用程式叢集展開',d:['矩陣產生器：每個設定來源乘上每個已登記的應用程式叢集。','同一份設定檔，會部署到目前使用的任何環境。','每個應用程式的補丁會為小型節點限制副本數，並注入映像檔拉取密碼。']},
+ {n:'機密',w:'a',t:'Vault 是信任的根源',d:['資料庫憑證是動態發放的（1 小時有效），並由 ESO 在到期前更新。','付款與 Redis 的機密來自 Vault KV；git 裡不放任何機密。','Keycloak 與 OpenLDAP 串接，作為身分識別提供者。']},
+ {n:'應用叢集',w:'b',t:'應用程式叢集開始部署',d:['ACG 沙盒：一個用完即丟的 AWS k3s 叢集，約 4 小時，可再延長 4 小時。','Hostinger VPS：放在 Cloudflare 通道後面的常駐公開叢集。']},
+ {n:'第 2 層 e2e',w:'r',t:'真實沙盒、真實付款流程、測試用的錢',d:['先取得一把鎖，確保同一時間只有一次沙盒測試，然後檢查 ACG 憑證。','等到中樞顯示每個沙盒的 Application 都是 Synced（已同步）且 Healthy（健康）。','把付款切到 Stripe 測試模式，用 Playwright 走完結帳流程，結束時重設設定檔。']},
+ {n:'結果',w:'r',t:'結果出現在 Grafana',d:['每次執行都會向中樞發布一筆結果事件；匯出器把它轉成 e2e 的儀表數值。','舊事件會依服務、層級和執行器清理。']}],
+ loops:[[8,5,'等中樞的 Application 收斂']],
+ br:{at:8,n:'建置沙盒',w:'b',t:'沒有沙盒？先建一個',d:['當沙盒不存在或沒有回應時，make e2e-sandbox-provision 會執行 make up CLUSTER_PROVIDER=k3s-aws。','有一個預覽目標，可以在不改動任何東西的情況下，顯示它將會做什麼。','雲端工作階段也可以透過請求橋接程式要求執行 e2e，需操作者核准。']},
+ start:8,play:'播放一項改動上線的過程',hint:'按播放，跟著一項服務改動，從推送走過兩層測試。',
+ seq:[[0,'開發者推送到付款服務'],[1,'CI：程式碼檢查、測試、漏洞掃描、建置'],[2,'已簽章的映像檔推送到 GHCR'],[3,'第 1 層：用完即丟的 vCluster 跑 Playwright，然後拆除'],[4,'摘要值釘在 k3d-manager 專案裡'],[5,'中樞 ArgoCD 向各應用程式叢集展開'],[6,'Vault 與 ESO 把憑證交給 Pod'],[7,'ACG 沙盒開始部署'],[8,'第 2 層開始：取得鎖、檢查 ACG 憑證'],[10,'沙盒不存在：make up 把它建起來'],[8,'沙盒有回應了'],[5,'中樞的 Application 已同步且健康'],[8,'Stripe 測試模式開啟，Playwright 走完購物車結帳'],[9,'結果發布到 Grafana，付款設定檔重設']],
+ rh:'三條規則讓部署與測試保持誠實',
+ rules:[['git 是唯一的部署者','CI 能建置映像檔，但不能部署。ArgoCD 從 git 拉取，所以每一項執行中的改動背後都有一筆提交，也有退回的路。'],['先丟棄式，再真實','第 1 層在虛擬叢集裡執行，不論成功或失敗，結束時都會銷毀。通過之後，真實沙盒才會花時間、才會呼叫 Stripe。'],['測試用的錢、一次只跑一個','第 2 層使用 Stripe 測試模式，持有一把鎖讓各次執行不會互撞，離開時一定重設付款設定檔。']],
+ gap:'ACG 沙盒依設計就是用完即丟：到期時，make up 會重建它，中樞再把每個應用程式重新同步上去。常駐的公開版本則跑在 Hostinger VPS 上。'},
+security:{h:'安全層層把關：在不好的改動離開這台機器之前，什麼擋住它',lede:"AI 代理的工作區是拋棄式的；但它送出去的東西不是：一筆推送的提交、一次合併的變更、一封電子郵件。下面每一層各自攔下不同種類的失誤，而且這條線上的每一層，都在 2026-11-30 真的發揮過作用。",
+ roles:{g:'操作者（真人）',r:'Claude：寫規格書與驗證',b:'獨立檢查：盲審者、真實的評估器',a:'機器防護：自動模式、掛鉤（hook）、GitHub'},
+ S:[
+ {n:'需求',w:'g',t:'一個需求可能有很多種結果',d:['「把登入改接到新的 API」，可能的結果是舊的還在跑、只有新登入被搬過去，或所有人都被登出。每一種看起來都像完成了。','只有一種是當事人真正的意思，所以下一站要把它寫下來。']},
+ {n:'規格規則',w:'r',t:'每一種錯誤結果都變成一條書面規則',d:['「必須」與「絕不可」規則，每一條都附上證明它的證據。','每條「絕不可」都有一個在舊程式碼上會失敗的測試，所以規則是真的。','共用契約的每個呼叫端，都列出檔案與行號。']},
+ {n:'盲審',w:'b',t:'審查者找出沒有人列出的結果',d:["審查者看到規格書和程式碼，但看不到 Claude 的意見。",'Claude 查證每一項發現後才接受。'],f:"2026-11-30：規格書審查發現，即時價格的查詢在重新啟動之間取到的是最高價，而不是最新價；PR 審查接著發現，替儀表板設定固定編號，會讓 Grafana 留下兩份無法更新的副本。兩者都在任何東西上線前重現了。"},
+ {n:'核准',w:'g',t:'由真人核准「做好」的定義',d:['每項檢查都附上一句白話，說明它證明什麼。','沒有留下核准紀錄，派工就不會開始；措辭改過的檢查要再問一次。']},
+ {n:'自動模式',w:'a',t:'每個指令執行時都被過濾一遍',d:["Anthropic 2026 年 8 月的研究：人只抓到 14% 被刻意放進去的危險指令；自動模式擋下了 89%。",'它曾擋下 Claude 自己想跳過失敗的測試，以及想放行本該由操作者決定的範圍關卡。']},
+ {n:'指令防護',w:'a',t:'對無法復原的事設下硬規則',d:['一個掛鉤（hook）會讀每一個指令，無論旗標放在哪裡，都拒絕強制推送（force push）。','直接禁止讀取 .env 檔案。'],f:'2026-11-30 發現：舊的禁止規則只比對指令的開頭，所以旗標放在後面的強制推送就溜過去了。改用會解析整行指令的掛鉤；第一版還漏掉換到第二行的強制推送，也誤擋了無害的文字，兩者都在當晚修好，並有 27 個測試案例涵蓋。'},
+ {n:'驗證',w:'r',t:'Claude 用真正的工具檢查成果',d:['在工作者沙盒外重跑測試；每條「絕不可」配一個故意改壞的副本。','查詢在真實的資料庫和真正的 Prometheus 評估器裡執行，而不只是比對字串。'],f:"2026-11-30：某位工作者的查詢少了一個右括號，而它自己的測試期待的也是同樣壞掉的文字。Prometheus 的解析器拒絕了它；一輪修正把兩者都修好。"},
+ {n:'提交掛鉤',w:'a',t:'每次提交都跑檢查',d:['狀態規則、文件連結與規格書規則，在提交被接受之前先跑一遍。','標為已核准的規格書，不能還停在草稿狀態。']},
+ {n:'推送防護',w:'a',t:'GitHub 拒絕絕不該進來的東西',d:['含推送保護的機密掃描，會拒絕含有憑證的推送。','main 分支拒絕強制推送與刪除，連管理員也一樣。'],f:'2026-11-30：有一個公開專案的推送保護是關的；當晚已開啟。'},
+ {n:'合併',w:'g',t:'只有真人能合併',d:['每項檢查都先在那個確切的提交上通過。','沒有任何 AI 會合併自己的成果。']},
+ {n:'上線檢查',w:'g',t:'看看真正的東西',d:['對線上系統做唯讀檢查，加上操作者親眼看使用者看到的畫面。','線上發現的問題會變成一份錯誤文件和新的規格書，回到這條線的起點。']}],
+ loops:[[2,1,'審查輪次'],[10,1,'線上發現：新的規格書']],
+ br:{at:5,n:'先問再做',w:'g',t:'對外發出的訊息要等真人',d:['寄出或轉寄電子郵件、分享檔案，每一次都先問操作者。',"寄出的訊息無法收回，所以絕不會只憑 AI 一句話就發出去。"]},
+ start:5,play:"播放當晚的攔截成果",hint:'按播放，跟著真實的一個晚上走：每一層都攔到了東西。',
+ seq:[[0,'需求：替一位朋友修改儀表板'],[1,'規格書列出四條「絕不可」規則'],[2,'盲審：查詢取的是最高價，不是最新價'],[1,'第 2 版：改為取最新樣本的查詢，並在真實評估器中證實'],[3,'操作者核准各項檢查'],[4,'自動模式過濾每一個指令'],[5,'掛鉤擋下一次測試用的強制推送，正是舊規則漏掉的寫法'],[11,'電子郵件與檔案分享現在要先問'],[6,'驗證：少了右括號，被真正的解析器抓到'],[6,'修正輪次：15 個故意改壞的副本，全部抓到'],[7,'提交掛鉤拒絕一份已核准卻仍標為草稿的規格書'],[8,'公開專案開啟推送保護'],[2,'PR 審查：新的儀表板編號會在 Grafana 造成重複'],[9,'下一步：修正，然後由操作者合併'],[10,'下一步：截圖與唯讀的線上檢查']],
+ rh:'守住離開這台機器的東西，三條規則',
+ rules:[['守住無法復原的事','工作區可以丟掉；但推出去的機密必須更換，寄出的電子郵件無法收回。最嚴格的檢查，放在推送、合併和寄送這幾關。'],['每一層攔下不同的失誤','自動模式擋危險的動作，審查擋錯誤的設計，真實的評估器擋錯誤的程式碼，真人擋錯誤的意圖。沒有任何單一一層能同時攔下這四種。'],['從不啟動的防護不算防護','每條新規則在算數之前，都要先測試過它真的會觸發。掛鉤路徑指向一個不存在的資料夾，看起來像有保護，其實什麼都沒跑。']],
+ gap:'2026-11-30 時尚未解決：還沒有本機的機密掃描器；以及一項全域的掛鉤設定，會在沒有自己掛鉤資料夾的專案裡悄悄跳過掛鉤。在此之前，GitHub 的推送保護在推送時涵蓋這兩個專案。'},
+vendors:{h:'一位協調者，多家廠商：每項工作由誰來做',lede:"一位協調者把一批工作拆成每個任務一個獨立工作階段，形式與近期一場 Anthropic 演講所展示的相同。差別在於：每個角色都可以由不同廠商的模型擔任，所以審查者不會和寫的人有相同的盲點，而且某一家廠商故障時，這條線只是變慢，不會停下來。",
+ roles:{r:'Anthropic：Claude（協調者）、Fable、Astra',b:'OpenAI：經由 Codex CLI 的 Luna',a:'Google：經由 agy 的 Flash、Argon、Neon',g:'操作者與 GitHub（Copilot、CI）'},
+ S:[
+ {n:'一批工作',w:'g',t:'操作者交出一批工作',d:['點子和錯誤以一行一則的方式進來；每週整理時排序。','大型計畫會拆成子規格書，每位工作者一份，彼此不共用檔案。']},
+ {n:'規格書',w:'r',t:'Claude 寫規格書並挑選模型',d:['寫下「必須」與「絕不可」的規則，以及每條的證據。','依風險挑審查者：中、高風險兩位獨立審查，低風險一位。','為每個子任務挑工作者：程式碼交給 Luna，文件與稽核交給 Flash。']},
+ {n:'審查：Google',w:'a',t:'來自不同廠商的審查者',d:['Neon 或 Argon 以盲審進行：只看規格書和程式碼，看不到 Claude 的意見。','不同廠商的模型，比較不容易和寫的人有相同的盲點。']},
+ {n:'審查：Anthropic',w:'r',t:'第二位盲審者',d:['Fable（或 Astra）獨立於第一位審查者進行審查。','Claude 把每一項發現對照程式碼查證後才接受。'],f:'2026-11-30：Fable 發現即時價格的查詢在輪詢程式重新啟動之間取到的是最高價，而不是最新價。在還沒有任何程式碼之前，就用 Prometheus 自己的測試工具重現了。'},
+ {n:'核准',w:'g',t:'操作者核准「做好」的定義',d:['每項檢查一句白話。','審查後措辭改過的檢查，要再問一次。']},
+ {n:'派工',w:'r',t:'所有廠商共用一個派工器',d:['不論由哪個模型執行，每個任務都有自己的獨立工作副本和凍結的規格書。','同時最多三項進行中的派工，每個檔案只能一項。','每次開始、結束和併入，都連同模型與廠商一起寫進帳本。']},
+ {n:'工作者：OpenAI',w:'b',t:'Luna 負責實作程式碼',d:['在 Codex CLI 的沙盒裡執行：只能寫工作區、沒有網路、.git 唯讀。','不能提交；它說的「做好了」只是一種說法。']},
+ {n:'工作者：Google',w:'a',t:'Flash 負責文件與稽核',d:['透過 agy 執行，規則相同：不能提交，只能動列出的檔案。','它過去擔任程式碼實作者的表現不佳，所以改給它文件、稽核與分類工作。']},
+ {n:'驗證',w:'r',t:'不論誰做的，都由 Claude 驗證',d:['在工作者沙盒外重跑測試；每條「絕不可」配一個故意改壞的副本。','有真實評估器的地方就用真的：真實的資料庫、真正的查詢解析器。'],f:"2026-11-30：Luna 的查詢少了一個右括號，而它自己的測試期待的也是同樣的文字。Prometheus 的解析器拒絕了它；一輪修正把兩者都修好。"},
+ {n:'PR 審查',w:'g',t:'PR 再多一次獨立的審閱',d:['k3d-manager 與函式庫的發布 PR，由 Copilot（GitHub）審查。','其他專案則由盲審的 AI 審查。'],f:'2026-11-30：對儀表板 PR 的一次盲審發現，新的固定編號會讓 Grafana 留下兩份無法更新的副本，並在真正的 Grafana 容器裡重現。'},
+ {n:'合併',w:'g',t:'只有真人能合併',d:['每項檢查都先在那個確切的提交上通過。','不論來自哪家廠商，沒有任何模型會合併自己的成果。']}],
+ loops:[[3,1,'審查輪次'],[8,6,'修正輪次']],
+ br:{at:2,n:'廠商停擺',w:'r',t:'額度或登入失效：由另一家廠商接手',d:["2026-11-30：Google 的每週額度用完，要到大約 12 月 3 日才恢復，所以 Fable 接下所有規格書與 PR 審查。",'同一晚 agy 少了一項新要求的權限，所以文件子任務改給 Luna，而不是 Flash。','代班者用同一份驗收區塊、走同樣的關卡，所以其他都不變。']},
+ start:2,play:"播放今晚的執行",hint:'按播放，跟著真實的一個晚上走，包含兩次廠商備援。',
+ seq:[[0,'需求：修改儀表板，拆成三個子任務'],[1,'Claude 寫規格書'],[2,'Google 的審查者：每週額度用完'],[11,'備援：由 Fable 接手審查'],[3,'Fable 發現「取最高價而非最新價」的錯誤'],[1,'第 2 版，拆成三個子任務'],[4,'操作者核准各項檢查'],[5,'派工：每個子任務都走同樣的關卡'],[7,'Flash：登入缺少一項新權限'],[11,'備援：文件子任務改給 Luna'],[6,'Luna 實作全部三個子任務'],[8,'驗證：抓到解析錯誤'],[6,'修正輪次'],[8,'重新驗證：15 個改壞的副本，全部抓到'],[9,'PR 審查：儀表板重複的阻擋問題'],[10,'下一步：修正，然後由操作者合併']],
+ rh:'跨廠商合作的三條規則',
+ rules:[['審查時，獨立勝過強大','不同廠商的審查者，比較不容易和寫的人有相同的盲點。兩個不同的模型意見不一致，才是值得花錢買的訊號。'],['每個角色都有第二家廠商','審查、程式碼和文件各有一位來自另一家廠商的代班者，所以某一家故障時，工作只是變慢，不會停擺。'],['每家廠商都走同樣的關卡','不論由哪個模型做事，都在同類的沙盒裡執行、對照同一份驗收區塊，並經過同樣的範圍檢查才併入。']],
+ gap:"2026-11-30 的坦白缺口：Google 額度用完時，協調者和所有審查者都是 Anthropic 的模型，所以跨廠商的檢查在大約 12 月 3 日之前是缺席的。每家廠商也各自帶來額度、登入與沙盒要維護；只用單一廠商的做法，既沒有這些成本，也沒有這張安全網。"}
+};
+let K='agents',D=F.agents,ALL=[],cur=0,P=[],playing=false,raf=0,timer=0;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $=id=>document.getElementById(id),map=$('map'),panel=$('panel');
+function stop(){playing=false;cancelAnimationFrame(raf);clearTimeout(timer);$('play').textContent=D.play;}
+function show(i){cur=i;const s=ALL[i];
+ panel.innerHTML=`<div><div class="who"><i style="background:${COL[s.w]}"></i>${D.roles[s.w]}</div><h3>${s.t}</h3>${s.f?`<div class="fail">${s.f}</div>`:''}<div class="nav"><button id="pv">上一站</button><button id="nx">下一站</button></div></div><ul>${s.d.map(x=>`<li>${x.replace(/</g,'&lt;')}</li>`).join('')}</ul>`;
+ $('pv').onclick=()=>{stop();show((cur+ALL.length-1)%ALL.length);};
+ $('nx').onclick=()=>{stop();show((cur+1)%ALL.length);};
+ draw();}
+function draw(){const W=map.clientWidth,H=map.clientHeight,v=W<600,S=D.S,n=S.length,br=D.br;
+ const pts=S.map((s,i)=>v?{x:W*0.22,y:30+i*(H-90)/(n-1)}:{x:30+i*(W-60)/(n-1),y:H*0.42});
+ const bp=v?{x:W*0.66,y:pts[br.at].y+34}:{x:pts[br.at].x,y:H*0.86};
+ P=[...pts,bp];
+ let g='';
+ for(let i=0;i<n-1;i++){const a=pts[i],b=pts[i+1];g+=`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${COL[S[i+1].w]}" stroke-width="10" stroke-linecap="round"/>`;}
+ D.loops.forEach(([f,t,l])=>{const a=pts[t],b=pts[f];
+  g+=v?`<path d="M${b.x} ${b.y} C ${b.x-70} ${b.y}, ${a.x-70} ${a.y}, ${a.x} ${a.y}" fill="none" stroke="var(--red)" stroke-width="4" stroke-dasharray="6 6"/>`
+   :`<path d="M${b.x} ${b.y} C ${b.x} ${b.y-90}, ${a.x} ${a.y-90}, ${a.x} ${a.y}" fill="none" stroke="var(--red)" stroke-width="4" stroke-dasharray="6 6"/><text x="${(a.x+b.x)/2}" y="${a.y-74}" text-anchor="middle" font-size="13" fill="var(--red)">${l}</text>`;});
+ const pa=pts[br.at];
+ g+=`<path d="M${pa.x} ${pa.y} ${v?`H ${bp.x} V ${bp.y}`:`V ${bp.y}`}" fill="none" stroke="${COL[br.w]}" stroke-width="6" stroke-dasharray="2 10" stroke-linecap="round"/>`;
+ const node=(p,s,i,lbl)=>{const on=i===cur;return `<g class="st" tabindex="0" role="button" aria-label="${s.n}" data-i="${i}"><circle class="ring" cx="${p.x}" cy="${p.y}" r="${on?15:11}" fill="var(--bg)" stroke="${COL[s.w]}" stroke-width="${on?6:5}"/>${on?`<circle cx="${p.x}" cy="${p.y}" r="5" fill="${COL[s.w]}"/>`:''}${lbl}</g>`;};
+ pts.forEach((p,i)=>{const s=S[i];const lbl=v?`<text x="${p.x+24}" y="${p.y+5}" font-size="15" font-weight="${i===cur?800:600}" fill="var(--ink)">${s.n}</text>`
+   :`<text x="${p.x}" y="${p.y+(i%2?40:-26)}" text-anchor="middle" font-size="${W<900?13:14}" font-weight="${i===cur?800:600}" fill="var(--ink)">${s.n}</text>`;g+=node(p,s,i,lbl);});
+ g+=node(bp,br,n,`<text x="${v?bp.x:bp.x+22}" y="${v?bp.y+34:bp.y+5}" ${v?'text-anchor="middle"':''} font-size="14" font-weight="${cur===n?800:600}" fill="var(--ink)">${br.n}</text>`);
+ const t=P[cur];
+ g+=`<circle class="tok" cx="${t.x}" cy="${t.y}" r="22" fill="none" stroke="${COL[ALL[cur].w]}" stroke-opacity=".35" stroke-width="2"><animate attributeName="r" values="16;26;16" dur="2s" repeatCount="indefinite"/></circle>`;
+ map.innerHTML=`<svg viewBox="0 0 ${W} ${H}" style="font-family:Figtree,system-ui,-apple-system,'PingFang TC','Noto Sans TC','Microsoft JhengHei',sans-serif">${g}<circle id="rider" cx="${t.x}" cy="${t.y}" r="8" fill="var(--ink)" stroke="var(--bg)" stroke-width="3"/></svg>`;
+ map.querySelectorAll('.st').forEach(e=>{const go=()=>{stop();show(+e.dataset.i);};e.onclick=go;e.onkeydown=k=>{if(k.key==='Enter'||k.key===' '){k.preventDefault();go();}};});}
+map.addEventListener('keydown',k=>{if(k.key==='ArrowRight'||k.key==='ArrowDown'){stop();show((cur+1)%ALL.length);}if(k.key==='ArrowLeft'||k.key==='ArrowUp'){stop();show((cur+ALL.length-1)%ALL.length);}});
+const cap=j=>{$('cap').innerHTML='<b>'+(j+1)+'/'+D.seq.length+'</b>'+D.seq[j][1];};
+function tween(a,b,ms,done){const A=P[a],B=P[b],t0=performance.now();const f=t=>{if(!playing)return;const k=Math.min(1,(t-t0)/ms),e=k<.5?2*k*k:1-((-2*k+2)**2)/2;const r=$('rider');if(r&&A&&B){r.setAttribute('cx',A.x+(B.x-A.x)*e);r.setAttribute('cy',A.y+(B.y-A.y)*e);}if(k<1)raf=requestAnimationFrame(f);else done();};raf=requestAnimationFrame(f);}
+function play(){if(playing){stop();return;}playing=true;$('play').textContent='暫停';let j=0;const Q=D.seq;show(Q[0][0]);cap(0);
+ const step=()=>{if(!playing)return;if(j>=Q.length-1){stop();$('play').textContent='重播';return;}const a=Q[j][0],b=Q[j+1][0];j++;
+  timer=setTimeout(()=>{if(!playing)return;const arrive=()=>{show(b);cap(j);step();};if(reduce||a===b)arrive();else tween(a,b,Math.max(700,Math.hypot(P[b].x-P[a].x,P[b].y-P[a].y)*2.2),arrive);},1700);};
+ step();}
+$('play').onclick=play;
+function load(k){if(!F[k])k='agents';stop();K=k;D=F[k];ALL=[...D.S,D.br];
+ document.querySelectorAll('.tabs a').forEach(a=>{if(a.dataset.f===k)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
+ $('h1').textContent=D.h;$('lede').textContent=D.lede;$('play').textContent=D.play;$('cap').textContent=D.hint;
+ $('legend').innerHTML=Object.entries(D.roles).map(([c,l])=>`<span><i style="background:${COL[c]}"></i>${l}</span>`).join('');
+ $('rh').textContent=D.rh;$('rules').innerHTML=D.rules.map(r=>`<div><b>${r[0]}</b><p>${r[1]}</p></div>`).join('');$('gap').textContent=D.gap;
+ $('runband').hidden=k!=='agents';show(D.start);}
+addEventListener('hashchange',()=>load(location.hash.slice(1)));
+const ro=new ResizeObserver(()=>draw());
+const M=[['a','追蹤 main 分支',1],['b','把擁有者密碼交給 Grafana',1],['c','種子資料一律寫入',1],['d','登入前先探測',1],['e','移除覆寫保護',1],['f','讀取錯誤 = 「不存在」',0],['g','密碼當作參數傳遞',1],['h','拿掉政策前綴',1],['i','密碼在 Vault 之外產生',1],['j','丟掉錯誤訊息文字',1]];
+$('mut').innerHTML=M.map(m=>`<div class="${m[2]?'k':'s'}"><b>(${m[0]})</b> ${m[1]}<br>${m[2]?'已抓到':'漏掉了'}</div>`).join('');
+const T=[
+ ['規格書第 1 版完成','r','中樞上的應用程式、由 Vault 產生的密碼、Grafana 唯讀資料來源。'],
+ ['盲審：需要修正','a','3 個阻擋問題，例如：機密儲存庫會拒絕同步（少了政策前綴），以及重新執行可能會更換正在使用的密碼。'],
+ ['第 2 版，然後複審：2 個新的阻擋問題','a','Vault 的輔助程式把錯誤輸出混進正常輸出，所以原本規劃的檢查永遠讀到空的。'],
+ ['第 3 版核准並派工','b','操作者核准了各項意圖；Luna 在沒有網路的環境下完成實作。'],
+ ['驗證：10 個 mutant 抓到 9 個','r','mutant (f) 沒被抓到：測試用的替身把寫入密碼誤當成讀取，所以這個測試永遠不可能失敗。'],
+ ['修正輪次','b','只動測試：修好替身、加入一個走真實 Vault 輔助程式的案例、檢查更嚴格。'],
+ ['重新驗證：10 個全部抓到，已併入','r','78 個測試通過；程式碼本身在審查後從未再改。'],
+ ['下一步：合併、推上正式環境、上線檢查','g','由真人合併並推上正式環境；Claude 以唯讀方式檢查線上系統。']];
+$('tl').innerHTML=T.map(x=>`<li style="--c:${COL[x[1]]}"><b>${x[0]}</b><small>${x[2]}</small></li>`).join('');
+load(location.hash.slice(1));ro.observe(map);
+}
+</script>
+<script>
+(function(){const a=document.getElementById('lang');const u=()=>{a.href='index.html'+location.hash;};u();addEventListener('hashchange',u);})();
+</script>
+</body>
+</html>

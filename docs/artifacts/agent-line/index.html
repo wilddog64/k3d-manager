@@ -71,9 +71,13 @@ button:hover{border-color:var(--ink)}
 @media(max-width:860px){.top,.panel,.run{grid-template-columns:minmax(0,1fr)}.rules{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.fig{height:auto;min-height:920px}.mut{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){.tok{display:none}}
+.lang{display:flex;justify-content:flex-end;margin-bottom:10px;font-size:15px}
+.lang a{color:var(--soft);text-decoration:none;border:1px solid var(--rule);border-radius:999px;padding:6px 16px;min-height:40px;display:inline-flex;align-items:center}
+.lang a:hover{color:var(--ink);border-color:var(--ink)}
 </style>
 
 <section class="band"><div class="wrap">
+  <div class="lang"><a id="lang" href="zh-tw.html" hreflang="zh-Hant-TW" lang="zh-Hant-TW">中文版</a></div>
   <nav class="tabs" aria-label="Workflows">
     <a href="#agents" data-f="agents">Agent pipeline</a>
     <a href="#dispatch" data-f="dispatch">Dispatch up close</a>
@@ -317,5 +321,6 @@ $('tl').innerHTML=T.map(x=>`<li style="--c:${COL[x[1]]}"><b>${x[0]}</b><small>${
 load(location.hash.slice(1));ro.observe(map);
 }
 </script>
+<script>(function(){const a=document.getElementById('lang');const u=()=>{a.href='zh-tw.html'+location.hash;};u();addEventListener('hashchange',u);})();</script>
 </body>
 </html>
