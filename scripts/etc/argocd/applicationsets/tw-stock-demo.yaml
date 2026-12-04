@@ -27,7 +27,7 @@ spec:
         namespace: stock-demo
       sources:
         - repoURL: https://github.com/wilddog64/tw-stock-demo
-          targetRevision: dc2bbfc089ed39f21fbb5c439e92a4da33646165  # tw-stock-demo v0.0.16 (PR #18 merge: panel 5 fits a phone, PR #17 review follow-ups)
+          targetRevision: bd631a047963d6d2d4d1023069eea73c71f1673e  # tw-stock-demo v0.0.17 (PR #19 merge: tables work on a phone, MM/DD dates, frozen first column, KD row)
           path: .
         - repoURL: https://github.com/wilddog64/k3d-manager
           targetRevision: '${K3D_MANAGER_BRANCH}'

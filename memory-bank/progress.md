@@ -1,2 +1,2 @@
 
-- 2026-12-04 — tsd-v0017-child-a LANDED tw-stock-demo@040b1f47, offline_tested (test-all green; 4 mutants red new / green old). PR #19 head 040b1f47, CI test-all running. Next: operator sets review/argon + merges; Claude pin bump; operator hub-deploy; E2 live + operator phone check.
+- 2026-12-04 — tw-stock-demo PR #19 merged bd631a04 (tree equals landed 040b1f47); hub pin bumped to it. Next: operator make hub-deploy, then Claude E2 + operator phone check.
