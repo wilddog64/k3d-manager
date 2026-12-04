@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.16 — child A: PR #18 review fixes (test contracts)
 
-**Status:** READY — 2026-12-04
+**Status:** LANDED — tw-stock-demo@66a44154 (auto: land 2026-12-04; verify pending); 2026-12-04
 **Parent:** `docs/plans/tw-stock-demo-v0.0.16-pr17-review-followups.md` (rev 2); follows `tsd-v0016-review-followups` (landed `2424c03`)
 **Intent approved:** operator, 2026-12-04
 **Intent approval words:** "Approved" (parent I1-I2, E1-E2). These fixes make the landed tests meet the parent's approved lines (Change §3, M3); no new intent.
