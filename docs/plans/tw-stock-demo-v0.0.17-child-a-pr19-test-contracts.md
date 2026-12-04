@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.17 — child A: PR #19 review fixes (test contracts, one doc line)
 
-**Status:** SPEC — 2026-12-04
+**Status:** LANDED — tw-stock-demo@040b1f47 (land 2026-12-04, Claude verified: test-all green, 4 mutants red under new tests and green under 0795ab37's)
 **Parent:** `docs/plans/tw-stock-demo-v0.0.17-phone-width-tables.md` (rev 2); follows `tsd-v0017-phone-tables` (landed `0795ab37`)
 **Intent approved:** operator, 2026-12-04
 **Intent approval words:** "Approved" (parent E1-E2). These fixes make the landed tests and docs meet the parent's approved lines (Change §6, §7, M4); no new intent.

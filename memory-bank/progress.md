@@ -1,2 +1,2 @@
 
-- 2026-12-04 — PR #19 Neon review NEEDS FIXES (1 medium: MA20 options assert dropped by worker and missed in Claude verify; 2 nits), all confirmed → docs/issues/2026-12-04-tw-stock-demo-pr19-neon-review.md; child A spec docs/plans/tw-stock-demo-v0.0.17-child-a-pr19-test-contracts.md dispatched to Luna (tsd-v0017-child-a).
+- 2026-12-04 — tsd-v0017-child-a LANDED tw-stock-demo@040b1f47, offline_tested (test-all green; 4 mutants red new / green old). PR #19 head 040b1f47, CI test-all running. Next: operator sets review/argon + merges; Claude pin bump; operator hub-deploy; E2 live + operator phone check.
