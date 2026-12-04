@@ -1,3 +1,4 @@
+- 2026-12-04 — v0.0.16 deployed (deploy/hub 17d10f44); Claude E2 live pass; operator phone check pending.
 - 2026-12-04 — PR #18 merged dc2bbfc0; hub pin bumped; hub-deploy next.
 - 2026-12-04 — v0.0.16 child A LANDED 66a4415, offline_tested; PR #18 findings dispositioned.
 - 2026-12-04 — PR #18 Neon NEEDS FIXES (tests only); child A spec + Luna dispatch.
