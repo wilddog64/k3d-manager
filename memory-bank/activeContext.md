@@ -30,6 +30,7 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 
 ## Log
 - Older entries: `memory-bank/archive/activeContext-2026-12-02.md`, then `activeContext-log-thru-2026-11-30.md`.
+- 2026-12-04: child A intent approved; operator chose fix-first then one hub-deploy on green head. Dispatched `pb-age-pq-child-a`.
 - 2026-12-04: CI red on bd46c466 (age 1.1.1): P1 test stubs call -pq=false without fallback (tests 8,9,12). Claude marked P1 offline_tested before CI green (E1 requires CI) — process slip. Child A spec written; intent pending. hub-deploy held until CI green. v0.0.15 correction round 4 running (UNION types).
 - 2026-12-04: P1 `pb-age-pq-classic-keys` LANDED 54014907 + offline_tested mark. Next: one hub-deploy carries P0+P1 after CI green.
 - 2026-12-04: P0 `e2e-publish-back-identities-only` LANDED a0d3ed27 + offline_tested mark (evidence scratchpad p0-evidence.txt). Next: CI green → operator `make hub-deploy REF=<head>` → E2 canary + `make e2e-replay RUNNER=m2` (needs go) before 2026-12-05 10:00Z. P1 and v0.0.15 exited, verify pending.
