@@ -1,12 +1,12 @@
 # password-bundle rejects every public key from age 1.4.0 (post-quantum hybrid keys by default)
 
-**Status:** LANDED — k3d-manager@54014907 (Claude verify on m4 age 1.4.0: bats 28/28 bash 5 and bash 3.2, shellcheck clean, 7 tests red on pre-fix, 8/8 mutants red); **CI red on age 1.1.1** (`bd46c466`, run 47365493554: tests 8, 9, 12 — stubs call `-pq=false` without the spec's fallback). Claude's offline_tested mark was recorded before CI finished, which E1 requires; fix in child A `docs/plans/v1.48.0-pb-age-pq-child-a-stubs-age-1-1.md`
+**Status:** LANDED — k3d-manager@54014907 (Claude verify on m4 age 1.4.0: bats 28/28 bash 5 and bash 3.2, shellcheck clean, 7 tests red on pre-fix, 8/8 mutants red); **CI red on age 1.1.1** (`bd46c466`, run 47365493554: tests 8, 9, 12 — stubs call `-pq=false` without the spec's fallback). Claude's offline_tested mark was recorded before CI finished, which E1 requires; fix in child A `docs/plans/v1.48.0-pb-age-pq-child-a-stubs-age-1-1.md` **Update 2026-12-04:** child A `0e256c33` fixed the stubs; CI green on every check-run of `0e256c33` (age 1.1.1); on the hub since deploy/hub `0e256c33`.
 **Fix commit:** 54014907
 **Priority:** P1 (operator, 2026-12-04: "fix P1 in v1.48.0")
 **Introduced by:** pre-existing (the key check predates age 1.4.0; it broke when Homebrew's age moved to v1.4.0)
 **Should have been caught by:** none
 **Introducing change reviewed:** unknown
-**Waiting on:** live check — since 2026-12-04 (CI green on age 1.1.1; laptop re-enrol is the operator's)
+**Waiting on:** live check — since 2026-12-04 (operator re-enrols a laptop with age 1.4: `make password-bundle-enroll` gives a classic `age1…` key)
 **Triage:** P1 → v1.48.0 (operator, 2026-12-04)
 **Branch:** k3d-manager-v1.48.0
 **Prior art:** not run — `make find-similar-docs` had no embeddings credential (keychain locked). `ls docs/bugs/*password-bundle*` found 5 docs; `docs/bugs/2026-11-21-password-bundle-keychain-and-input-errors-give-no-next-step.md` added the `Invalid KEY` message (read, different root cause: message wording, not the key format)

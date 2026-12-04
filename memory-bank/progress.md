@@ -1,3 +1,4 @@
+- 2026-12-04 — session handoff 10:30 PST (P0 + tw-stock-demo v0.0.15 LIVE-VERIFIED; P1 waits on laptop re-enrol); prior handoff appended to memory-bank/archive/activeContext-2026-12-04.md.
 - 2026-12-04 — session handoff (agy signed out; operator restarts to sign in): START HERE = Neon review of tw-stock-demo PR #15; prior handoff archived to memory-bank/archive/activeContext-2026-12-04.md.
 - 2026-12-04 — handoff written (activeContext first section; archive memory-bank/archive/activeContext-2026-12-03.md). ExternalSecret fix verified live (both Synced); StatefulSet stock-demo-pg still OutOfSync.
 # Progress — v1.48.0 in progress (full text before the 2026-12-02 trim: `memory-bank/archive/progress-2026-12-02.md`; older: `archive/progress-2026-12-01.md`, `archive/progress-2026-11-28.md`)
