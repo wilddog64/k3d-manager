@@ -6,6 +6,12 @@
 **Intent approval words:** "I do think we need to fix localhost issue" (the fix and its review; the spec's E1/E2 intents go to the operator after this review)
 **Role:** review — change no files, make no network request; your last message is the review.
 
+## Files
+
+| File | Change |
+|---|---|
+| `docs/bugs/2026-12-04-hub-grafana-share-links-use-localhost.md`, `scripts/etc/helm/observability/kube-prometheus-stack-values.yaml`, `scripts/etc/helm/observability/kube-prometheus-stack-acg-values.yaml`, `scripts/tests/plugins/observability_grafana_persistence.bats` | read only |
+
 ## What to review
 
 The fix spec in `docs/bugs/2026-12-04-hub-grafana-share-links-use-localhost.md` (sections "Fix spec" and "Acceptance"),
