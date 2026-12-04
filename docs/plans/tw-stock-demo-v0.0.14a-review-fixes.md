@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.14a — PR #16 review fixes: tests that catch flat-day, all-flat RSI and oversold bugs
 
-**Status:** READY rev 1 — intents pending operator approval
+**Status:** READY rev 1 — intents approved; Neon spec review running
 **Parent:** [`tw-stock-demo-v0.0.14-signal-scorecard.md`](tw-stock-demo-v0.0.14-signal-scorecard.md) (landed `e736a48` on `v0.0.14`). Everything you need is in this file.
 **Source:** blind Neon review `tsd-pr16-neon-review` of PR #16 (2026-12-04, NEEDS FIXES), findings 1, 2 and 5. Claude confirmed finding 1: the four mutants it names all pass every test on `e736a48` (evidence below).
 **Approval:** operator, 2026-12-04 — merge is blocked until the PR #16 review is addressed (operator: "please don't allow merge until review complete")
@@ -8,6 +8,8 @@
 **Risk:** low (tests and one doc; no dashboard or SQL change)
 **Implementer:** Luna (codex, `gpt-6-luna`). **Verifier:** Claude, from `## Acceptance` only.
 **Filed:** 2026-12-04
+**Intent approved:** operator, 2026-12-04
+**Intent approval words:** "approved" (rev 1 intent E1 as sent 2026-12-04)
 
 ## Why
 
