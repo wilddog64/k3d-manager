@@ -1,3 +1,4 @@
+- 2026-12-04 — v0.0.16 child A LANDED 66a4415, offline_tested; PR #18 findings dispositioned.
 - 2026-12-04 — PR #18 Neon NEEDS FIXES (tests only); child A spec + Luna dispatch.
 - 2026-12-04 — tw-stock-demo PR #18 opened (CI green); Neon PR review running.
 - 2026-12-04 — tw-stock-demo v0.0.16 LANDED 2424c030, offline_tested; PR + Neon diff review next.
