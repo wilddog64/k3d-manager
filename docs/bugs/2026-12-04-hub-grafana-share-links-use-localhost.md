@@ -105,7 +105,7 @@ repo uses Grafana Live.
   version or the image pin.
 - Do not add `enforce_domain`, `serve_from_sub_path`, `protocol`, `cookie_secure` or any auth setting.
 
-### Files
+## Files
 
 | File | Change |
 |---|---|
