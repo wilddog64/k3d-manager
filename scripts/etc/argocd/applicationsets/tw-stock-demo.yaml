@@ -27,7 +27,7 @@ spec:
         namespace: stock-demo
       sources:
         - repoURL: https://github.com/wilddog64/tw-stock-demo
-          targetRevision: 0d19a7c937290b3eee734e14e530bae0400fd76c  # tw-stock-demo v0.0.12 (PR #14 merge: 最低 label beside its arrow)
+          targetRevision: 62cbd112ce979c1304b30e7ed6f1d849095d5aaa  # tw-stock-demo v0.0.13 (PR #15 merge: volume in 張, even y-axis steps)
           path: .
         - repoURL: https://github.com/wilddog64/k3d-manager
           targetRevision: '${K3D_MANAGER_BRANCH}'
