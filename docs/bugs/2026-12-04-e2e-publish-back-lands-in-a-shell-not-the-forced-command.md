@@ -221,3 +221,28 @@ evidence:
     command: After make hub-deploy and the operator's go. On m2 - ssh-add -l (fingerprints only) shows the agent key 4SMep... loaded; ls shows only the two expected publication_pending files and no runner lock; a canary push with the fixed argv and empty stdin prints no zsh 'command not found' and the hub publish-audit.log appends outcome=rejected. On the hub (m5) - make e2e-replay RUNNER=m2 prints the hub HEAD SHA it checked out on m2; publish-audit.log shows outcome=applied for both run ids; the hub has e2e-result ConfigMaps for them; Prometheus shows m2/vcluster last success 2026-12-02; E2EVerificationStale resolves if the replay ran before 2026-12-05 10:00Z, otherwise after the next passing run
     intent: "Shows on the hub that the two passing m2 runs are now recorded through the validator, with m2's agent key loaded and ignored, and the stale alert clears."
 ```
+
+## Follow-up: source limit on hub `authorized_keys` line 2 (operator approved 2026-12-04)
+
+**Approval:** operator, 2026-12-04 — "Go with your recommendation" (keep line 2, add a source limit). Applying it on
+the hub needs the operator's go (live change).
+
+Line 2 is m2's login key (`ssh-ed25519`, `SHA256:4SMepILvRO5w/RRrTPvXXkT73sQLwmyQcvbct56TYBo`,
+`cliang@chengkais-MacBook-Air.local`), no options: an unrestricted shell from anywhere the key is held. The P0 fix
+stops the publish path offering it; this limits where the key works at all.
+
+**Change:** prefix line 2 with
+`from="192.168.39.0/24,100.64.0.0/10,fe80::/10,fd7a:115c:a1e0::/48"` (home LAN IPv4, Tailscale IPv4, IPv6
+link-local, Tailscale IPv6). IPv6 is required: a 2026-12-04 hub login came from `fe80::…%en0` (`m5-air.local`
+resolves over IPv6 on the LAN), and an IPv4-only limit would refuse it.
+
+**Procedure (Claude, after the operator's go):**
+1. Keep an existing m2→m5 session open and confirm break-glass line 5 is present (recovery path).
+2. On m2, record the source address sshd sees for each path: LAN by name, LAN by IPv4, Tailscale (`m5-air` MagicDNS).
+3. Back up `~/.ssh/authorized_keys` on the hub (`authorized_keys.bak-20261204`), edit line 2 only with an exact
+   one-match replacement, keep mode 600, and show a diff of options only (no key text).
+4. From m2, new sessions must succeed by name, by IPv4 and over Tailscale; the publisher canary still prints
+   `empty payload on stdin` (line 4 unchanged). Any failure: restore the backup from the open session.
+
+**Not in scope (operator decision):** line 1 (`cliang@MacBook-Air`) and line 5 (`operator-ipad-break-glass`) are also
+unrestricted. Line 5 must keep working from anywhere if it is the travel break-glass key.

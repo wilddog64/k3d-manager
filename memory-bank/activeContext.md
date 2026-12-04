@@ -30,6 +30,7 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 
 ## Log
 - Older entries: `memory-bank/archive/activeContext-2026-12-02.md`, then `activeContext-log-thru-2026-11-30.md`.
+- 2026-12-04: line-2 source-limit procedure written into the P0 bug doc (from= incl. fe80::/10 + Tailscale v6, because a LAN hub login used IPv6 link-local); awaiting operator go to apply. Lines 1 and 5 also unrestricted (operator decision). PR #17 review/argon success, CLEAN; operator merges.
 - 2026-12-04: PR #17 Neon NEEDS FIXES (tests only, SQL correct); operator chose A: defer to v0.0.16 stub, review/argon set success, operator merges. authorized_keys line 2 = full-login m2 key (4SMep, cliang@chengkais-MacBook-Air.local); operator approved adding from="192.168.39.0/24,100.64.0.0/10" — spec to write.
 - 2026-12-04 17:25Z: P0 LIVE-VERIFIED (mark recorded): m2 canary outcome=rejected; e2e-replay applied 1795860268-19509 + 1796205670-25824; m2 last success 2026-12-02; E2EVerificationStale cleared. Open: authorized_keys line 2 decision. PR #17 Neon review running.
 - 2026-12-04: operator hub-deploy (over Tailscale) deploy/hub 962d8bc..0e256c33: all steps ok; 4 Keychain items unreadable (locked login Keychain over SSH) -> existing cluster Secrets left as-is (all 4 present, 34d). P0/P1 now on hub; P0 E2 replay awaits operator go. PR #17 Neon review starting.
