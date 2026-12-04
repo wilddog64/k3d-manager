@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.18 — 均線趨勢 tile back to its v0.0.16 height
 
-**Status:** READY — rev 1, 2026-12-04; Neon APPROVE, no findings (tsd-v0018-spec-neon); intents approved; dispatching Luna (tsd-v0018-trend-tile)
+**Status:** LANDED — tw-stock-demo@5501d78b (auto: land 2026-12-04; verify pending); rev 1, 2026-12-04; Neon APPROVE, no findings (tsd-v0018-spec-neon); intents approved; dispatching Luna (tsd-v0018-trend-tile)
 **Source:** `docs/tw-stock-demo/bugs/2026-12-04-tw-stock-demo-trend-tile-stretched-into-red-block.md`
 **Operator decision (2026-12-04):** "do A" (tile back to h 3; accept an empty area beside Valuation on desktop)
 **Intent approved:** operator, 2026-12-04
