@@ -1,6 +1,6 @@
 # Blind spec review brief — m2 e2e publish-back lands in a hub login shell (P0 fix)
 
-**Status:** REVIEW BRIEF — 2026-12-04 · reviewer: Neon (blind; medium risk)
+**Status:** REVIEW BRIEF — 2026-12-04 · reviewer: Neon (blind; medium risk) · round 2: review rev 2 of the spec; check that each rev 1 finding is fixed and that nothing new broke
 **Repo / branch:** k3d-manager, `k3d-manager-v1.48.0`, read only
 **Intent approved:** operator, 2026-12-04
 **Intent approval words:** "P0 and P1 all have to fix before v1.48.0 ship so go ahead to write a spec to fix" (the fix and its review; the spec's E1/E2 intents go to the operator after this review)

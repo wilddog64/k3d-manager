@@ -1,6 +1,6 @@
 # Blind spec review brief — password-bundle rejects age 1.4.0 post-quantum keys (P1 fix)
 
-**Status:** REVIEW BRIEF — 2026-12-04 · reviewer: Neon (blind; medium risk)
+**Status:** REVIEW BRIEF — 2026-12-04 · reviewer: Neon (blind; medium risk) · round 2: review rev 2 of the spec; check that each rev 1 finding is fixed and that nothing new broke
 **Repo / branch:** k3d-manager, `k3d-manager-v1.48.0`, read only
 **Intent approved:** operator, 2026-12-04
 **Intent approval words:** "fix P1 in v1.48.0" (the fix and its review; the spec's E1 intent goes to the operator after this review)
