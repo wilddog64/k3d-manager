@@ -208,7 +208,7 @@ seed() { add one "$KEY1" && add two "$KEY2" && password_bundle_publish; }
 printf 'age-keygen' >> "$TEST_ARGV_LOG"; printf ' <%s>' "$@" >> "$TEST_ARGV_LOG"; printf '\n' >> "$TEST_ARGV_LOG"
 if [[ "$1" == -y ]]; then exec "$REAL_AGE_KEYGEN" -y; fi
 [[ "$1" == -pq=false ]] || exit 2
-exec "$REAL_AGE_KEYGEN" -pq=false
+"$REAL_AGE_KEYGEN" -pq=false 2>/dev/null || "$REAL_AGE_KEYGEN" 2>/dev/null
 STUB
   chmod +x "$BATS_TEST_TMPDIR/bin/age-keygen"
   : > "$TEST_ARGV_LOG"
@@ -229,7 +229,7 @@ STUB
 printf 'age-keygen' >> "$TEST_ARGV_LOG"; printf ' <%s>' "$@" >> "$TEST_ARGV_LOG"; printf '\n' >> "$TEST_ARGV_LOG"
 if [[ "$1" == -pq=false ]]; then echo 'flag provided but not defined: -pq' >&2; exit 2; fi
 if [[ "$1" == -y ]]; then exec "$REAL_AGE_KEYGEN" -y; fi
-exec "$REAL_AGE_KEYGEN" -pq=false
+"$REAL_AGE_KEYGEN" -pq=false 2>/dev/null || "$REAL_AGE_KEYGEN" 2>/dev/null
 STUB
   chmod +x "$BATS_TEST_TMPDIR/bin/age-keygen"
   : > "$TEST_ARGV_LOG"
@@ -289,7 +289,7 @@ STUB
 #!/bin/bash
 printf 'age-keygen' >> "$TEST_ARGV_LOG"; printf ' <%s>' "$@" >> "$TEST_ARGV_LOG"; printf '\n' >> "$TEST_ARGV_LOG"
 if [[ "$1" == -y ]]; then echo malformed; exit 0; fi
-exec "$REAL_AGE_KEYGEN" -pq=false
+"$REAL_AGE_KEYGEN" -pq=false 2>/dev/null || "$REAL_AGE_KEYGEN" 2>/dev/null
 STUB
   chmod +x "$BATS_TEST_TMPDIR/bin/age-keygen"
   run --separate-stderr env FORCE=1 bash -c 'source "$SCRIPT_DIR/lib/system.sh"; source "$SCRIPT_DIR/plugins/password_bundle.sh"; password_bundle_enroll'
