@@ -30,6 +30,8 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 
 ## Log
 - Older entries: `memory-bank/archive/activeContext-2026-12-02.md`, then `activeContext-log-thru-2026-11-30.md`.
+- 2026-12-04: tw-stock-demo CI green on 155c1d5; v0.0.15 offline_tested marked; PR #17 open (normal). Ideas row: Hermes known-issue acks that lapse after 30 days without bug-doc movement (operator).
+- 2026-12-04: child A landed 0e256c33 (stubs fall back on age 1.1.1; 28/28 on age 1.4 + 1.1.1 wrapper, both shells; pre-fix red 8,9,12). CI test (1) green on 0e256c33; 2 jobs pending. tw-stock-demo v0.0.15 landed 155c1d5 on v0.0.15 after 7 correction rounds (Postgres-only SQL errors); Claude verify: test-all with Docker green, independent Fraction impl 27 p3 + 38 p5 cases 0 mismatches, 19 mutants red, pre-fix red. Marks pending CI. Hermes 16:17Z incident: CI part = old 7aeb5cb4 run; ArgoCD part = known P3 2026-11-30 drift.
 - 2026-12-04: child A intent approved; operator chose fix-first then one hub-deploy on green head. Dispatched `pb-age-pq-child-a`.
 - 2026-12-04: CI red on bd46c466 (age 1.1.1): P1 test stubs call -pq=false without fallback (tests 8,9,12). Claude marked P1 offline_tested before CI green (E1 requires CI) — process slip. Child A spec written; intent pending. hub-deploy held until CI green. v0.0.15 correction round 4 running (UNION types).
 - 2026-12-04: P1 `pb-age-pq-classic-keys` LANDED 54014907 + offline_tested mark. Next: one hub-deploy carries P0+P1 after CI green.
