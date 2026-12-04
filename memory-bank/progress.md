@@ -118,3 +118,4 @@
 - 2026-12-04 — hub promoted dd5b8c20; v0.0.13 main Volume (張) live PASS (operator screenshot vs DB). v0.0.14 round 2 Docker gate red (panel 5 SQL USING(i) ambiguous) → round 3 correction.
 - 2026-12-04 — tsd-v0014-signal-scorecard LANDED tw-stock-demo@e736a484 (v0.0.14), offline_tested: test-all green, 7/7 mutants red, independent impl matches 226 cases. Bug P2 hub Grafana share links use localhost:3000 captured.
 - 2026-12-04 — v0.0.13 LIVE-VERIFIED (screenshots + share render). PR #16 blocked pending review; v0.0.14a test-fix spec written. Grafana root_url fix dispatched (hub-grafana-root-url).
+- 2026-12-04 — v0.0.14a spec rev 2 (Neon APPROVE WITH NITS folded in; boundary cases rising31/warmup14/bear 29->30; literals checked with independent impl) dispatched to Luna as tsd-v0014a-review-fixes. WIP: hub-grafana-root-url + tsd-v0014a-review-fixes.
