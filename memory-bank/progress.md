@@ -114,3 +114,4 @@
 - 2026-12-04 — started blind Neon review tsd-pr15-neon-review (agy gemini-4-neon-high, --role review) of tw-stock-demo PR #15 (head 9eaa6226, test-all green x2). Next: check each finding against code, fix, then operator merges.
 - 2026-12-04 — tw-stock-demo PR #15 merged 62cbd112 (squash, tree equals landed 9eaa6226); hub pin bumped to it. Next: hub-deploy (operator), live check, live_verified; v0.0.14 unblocked.
 - 2026-12-04 — PR #15 Neon review: NEEDS FIXES (1 medium test gap confirmed, 4 nits) → P3 bug 2026-12-04-tw-stock-demo-bars-axis-test-cannot-fail (Neon P3). tw-stock-demo enforce_admins off found; operator go pending.
+- 2026-12-04 — tw-stock-demo enforce_admins enabled (operator go). v0.0.14 signal scorecard dispatched to Luna (tsd-v0014-signal-scorecard, branch v0.0.14 from 62cbd112).
