@@ -281,6 +281,9 @@ DF
   [[ "$output" == *"BatchMode=yes"* ]]
   [[ "$output" != *"StrictHostKeyChecking=no"* ]]
   [[ "$output" != *"UserKnownHostsFile"* ]]
+  [[ "$output" != *"IdentitiesOnly"* ]]
+  [[ "$output" != *"IdentityAgent"* ]]
+  [[ "$output" != *"-F"* ]]
 }
 
 @test "remote SSH command injects the homebrew+local PATH so tools resolve" {
@@ -1043,18 +1046,72 @@ print("ok")' "$f"
   E2E_PUBLISH_BACK_HOST="m4host"
   # Consumed indirectly by the sourced publish-back helper.
   # shellcheck disable=SC2034
-  E2E_PUBLISH_BACK_KEY="/keys/e2e-m4-publisher"
+  E2E_PUBLISH_BACK_KEY="$BATS_TEST_TMPDIR/e2e-m4-publisher"
+  : > "$E2E_PUBLISH_BACK_KEY"
   SSH_LOG="$BATS_TEST_TMPDIR/ssh.log"; STDIN_LOG="$BATS_TEST_TMPDIR/stdin.log"
-  ssh() { printf '%s\n' "$*" > "$SSH_LOG"; cat > "$STDIN_LOG"; return 0; }
+  ssh() { printf '%s\n' "$@" > "$SSH_LOG"; cat > "$STDIN_LOG"; return 0; }
   printf 'PAYLOAD-BODY' > "$BATS_TEST_TMPDIR/r.json"
   run _e2e_publish_back_push "$BATS_TEST_TMPDIR/r.json"
   [ "$status" -eq 0 ]
-  run cat "$SSH_LOG"
-  [[ "$output" == *"-i /keys/e2e-m4-publisher"* ]]
-  [[ "$output" == *"-o AddressFamily=inet"* ]]
-  [[ "$output" == *"m4host"* ]]
+  local -a argv
+  read_lines "$SSH_LOG" argv
+  local sep=-1 i
+  for ((i=0; i<${#argv[@]}; i++)); do [[ "${argv[$i]}" == -- ]] && sep=$i; done
+  [ "${argv[0]}" = "-F" ]; [ "${argv[1]}" = "/dev/null" ]
+  [ "${argv[2]}" = "-i" ]; [ "${argv[3]}" = "$E2E_PUBLISH_BACK_KEY" ]
+  [ "${argv[4]}" = "-o" ]; [ "${argv[5]}" = "AddressFamily=inet" ]
+  [ "${argv[6]}" = "-o" ]; [ "${argv[7]}" = "IdentitiesOnly=yes" ]
+  [ "${argv[8]}" = "-o" ]; [ "${argv[9]}" = "IdentityAgent=none" ]
+  [ "$sep" -gt 9 ]; [ "${argv[$((sep+1))]}" = "m4host" ]; [ "${argv[$((sep+2))]}" = "false" ]
   run cat "$STDIN_LOG"
   [ "$output" = "PAYLOAD-BODY" ]
+}
+
+@test "publish_back refuses empty, missing, directory, and unreadable keys before ssh" {
+  E2E_PUBLISH_BACK_HOST=m4host
+  SSH_CALLED="$BATS_TEST_TMPDIR/ssh-called"; : > "$SSH_CALLED"
+  ssh() { echo called >> "$SSH_CALLED"; }
+  printf '{}' > "$BATS_TEST_TMPDIR/payload.json"
+  for key in '' "$BATS_TEST_TMPDIR/missing" "$BATS_TEST_TMPDIR/keydir"; do
+    [ "$key" = '' ] || { [ "$key" = "$BATS_TEST_TMPDIR/keydir" ] && mkdir -p "$key"; }
+    E2E_PUBLISH_BACK_KEY="$key"
+    if _e2e_publish_back_push "$BATS_TEST_TMPDIR/payload.json"; then status=0; else status=$?; fi
+    [ "$status" -ne 0 ]
+    [ ! -s "$SSH_CALLED" ]
+  done
+  if [ "$(id -u)" -ne 0 ]; then
+    : > "$BATS_TEST_TMPDIR/unreadable"; chmod 000 "$BATS_TEST_TMPDIR/unreadable"
+    E2E_PUBLISH_BACK_KEY="$BATS_TEST_TMPDIR/unreadable"
+    if _e2e_publish_back_push "$BATS_TEST_TMPDIR/payload.json"; then status=0; else status=$?; fi
+    [ "$status" -ne 0 ]
+    [ ! -s "$SSH_CALLED" ]
+  fi
+}
+
+@test "publish_back ssh -G excludes agent and config identities, with positive control" {
+  local key="$BATS_TEST_TMPDIR/publisher" extra="$BATS_TEST_TMPDIR/extra" log="$BATS_TEST_TMPDIR/argv"
+  : > "$key"; : > "$extra"
+  E2E_PUBLISH_BACK_HOST=m4host; E2E_PUBLISH_BACK_KEY="$key"
+  SSH_AUTH_SOCK="$BATS_TEST_TMPDIR/dummy-agent"; export SSH_AUTH_SOCK
+  ssh() { printf '%s\n' "$@" > "$log"; }
+  printf '{}' > "$BATS_TEST_TMPDIR/payload.json"
+  run _e2e_publish_back_push "$BATS_TEST_TMPDIR/payload.json"
+  [ "$status" -eq 0 ]
+  local -a argv
+  read_lines "$log" argv
+  run command ssh -G "${argv[@]}"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *$'identitiesonly yes'* ]]
+  [[ "$output" == *$'identityagent none'* ]]
+  [ "$(printf '%s\n' "$output" | grep -c '^identityfile ')" -eq 1 ]
+  [[ "$output" == *"identityfile $key"* ]]
+
+  printf 'Host *\n  IdentityFile %s\n' "$extra" > "$BATS_TEST_TMPDIR/ssh_config"
+  run command ssh -G -F "$BATS_TEST_TMPDIR/ssh_config" -i "$key" -o AddressFamily=inet m4host
+  [ "$status" -eq 0 ]
+  [[ "$output" == *$'identitiesonly no'* ]]
+  [[ "$output" != *$'identityagent none'* ]]
+  [ "$(printf '%s\n' "$output" | grep -c '^identityfile ')" -eq 2 ]
 }
 
 @test "publish_back synthesizes a summary when the run left none, and returns 0" {
@@ -1100,6 +1157,9 @@ print("ok")' "$f"
 }
 
 @test "M4 replay enforces the allowlist and the reachability guard" {
+  _e2e_remote_load_conf() { :; }
+  _e2e_valid_repo_url() { return 0; }
+  git() { case "$*" in *'rev-parse HEAD'*) echo abcdef12;; *'branch -r --contains'*) echo origin/main;; *) return 1;; esac; }
   run e2e_runner_replay "local-m4"
   [ "$status" -ne 0 ]
   [[ "$output" == *"not in allowlist"* ]]
@@ -1111,12 +1171,34 @@ print("ok")' "$f"
 }
 
 @test "M4 replay drives the remote publish_replay when the runner is reachable" {
+  _e2e_remote_load_conf() { :; }
+  _e2e_valid_repo_url() { return 0; }
+  E2E_M2_REPO_URL=https://example.invalid/repo.git
+  E2E_M2_REPO=/runner/repo; E2E_M2_LOCK=/runner/lock
+  E2E_M2_REMOTE_REPORT_DIR=/runner/reports; E2E_M2_PUBLISH_BACK_HOST=m4; E2E_M2_PUBLISH_BACK_KEY=/key
+  git() { case "$*" in *'rev-parse HEAD'*) echo abcdef12;; *'branch -r --contains'*) echo origin/main;; *) return 1;; esac; }
   SSHLOG="$BATS_TEST_TMPDIR/ssh.log"; : > "$SSHLOG"
   _e2e_remote_ssh() { echo "$*" >> "$SSHLOG"; return 0; }
   run e2e_runner_replay "m2"
   [ "$status" -eq 0 ]
   run cat "$SSHLOG"
   [[ "$output" == *"e2e_runner_publish_replay"* ]]
+  [[ "$output" == *'runner lock held; refusing replay'* ]]
+  [[ "$output" == *'fetch --quiet origin'* ]]
+  [[ "$output" == *'checkout --force --detach abcdef12'* ]]
+  [[ "$output" == *'runner source pinned to abcdef12'* ]]
+}
+
+@test "replay refuses unpushed HEAD and invalid URL before SSH" {
+  _e2e_remote_load_conf() { :; }; E2E_M2_REPO_URL=https://github.com/example/repo.git
+  git() { case "$*" in *'rev-parse HEAD'*) echo abcdef12;; *'branch -r --contains'*) echo '';; *) return 1;; esac; }
+  SSH_CALLED="$BATS_TEST_TMPDIR/replay-ssh-called"; : > "$SSH_CALLED"
+  _e2e_remote_ssh() { echo called >> "$SSH_CALLED"; return 0; }
+  run e2e_runner_replay m2
+  [ "$status" -ne 0 ]; [ ! -s "$SSH_CALLED" ]; [[ "$output" == *"not pushed"* ]]
+  _e2e_valid_repo_url() { return 1; }
+  run e2e_runner_replay m2
+  [ "$status" -ne 0 ]; [ ! -s "$SSH_CALLED" ]; [[ "$output" == *"invalid E2E_M2_REPO_URL"* ]]
 }
 
 @test "M4 republish keeps the newest result per service and tier in run order" {

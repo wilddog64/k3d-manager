@@ -873,14 +873,19 @@ PY
 }
 
 # Push one local result file to the M4 forced-command publisher over the
-# dedicated key. Non-zero when no target is configured or the hop fails.
+# dedicated key. The hub must only ever see that forced-command key; false
+# makes any other key harmless. Non-zero when no target is configured or the hop fails.
 function _e2e_publish_back_push() {
   local file="$1"
   [[ -n "$E2E_PUBLISH_BACK_HOST" ]] || return 1
+  [[ -n "${E2E_PUBLISH_BACK_KEY:-}" && -f "$E2E_PUBLISH_BACK_KEY" && -r "$E2E_PUBLISH_BACK_KEY" ]] || return 1
   local -a opts
-  mapfile -t opts < <(_e2e_remote_ssh_opts)
+  local opt
+  while IFS= read -r opt; do
+    opts+=("$opt")
+  done < <(_e2e_remote_ssh_opts)
   # Force IPv4 because the source pin is an IPv4 subnet and mDNS may resolve M4 to IPv6.
-  ssh -i "$E2E_PUBLISH_BACK_KEY" -o AddressFamily=inet "${opts[@]}" -- "$E2E_PUBLISH_BACK_HOST" < "$file"
+  ssh -F /dev/null -i "$E2E_PUBLISH_BACK_KEY" -o AddressFamily=inet -o IdentitiesOnly=yes -o IdentityAgent=none "${opts[@]}" -- "$E2E_PUBLISH_BACK_HOST" false < "$file"
 }
 
 # Public (runs ON the runner): after an E2E run, push the result to the M4 hub.
@@ -931,6 +936,14 @@ function e2e_runner_replay() {
   _e2e_remote_load_conf
   [[ -n "$runner" ]] || _err "usage: e2e_runner_replay <runner>"
   _e2e_runner_allowed "$runner" || _e2e_runner_denied_message "$runner"
+  if ! _e2e_valid_repo_url "$E2E_M2_REPO_URL"; then
+    _err "[e2e-remote] invalid E2E_M2_REPO_URL '${E2E_M2_REPO_URL}'"
+  fi
+  local sha repo_url_q sha_q
+  sha="$(git -C "$REPO_ROOT" rev-parse HEAD)"
+  if [[ -z "$(git -C "$REPO_ROOT" branch -r --contains "$sha")" ]]; then
+    _err "[e2e-remote] HEAD ${sha} is not pushed; push the branch first"
+  fi
   if ! _e2e_remote_ssh "true"; then
     _err "[e2e-remote] runner ${runner} unreachable; cannot replay"
   fi
@@ -938,7 +951,14 @@ function e2e_runner_replay() {
   if [[ -n "$E2E_M2_PUBLISH_BACK_HOST" ]]; then
     backenv="export E2E_PUBLISH_BACK_HOST=${E2E_M2_PUBLISH_BACK_HOST} E2E_PUBLISH_BACK_KEY=${E2E_M2_PUBLISH_BACK_KEY}; "
   fi
-  _e2e_remote_ssh "export E2E_REPORT_DIR=${E2E_M2_REMOTE_REPORT_DIR}; ${backenv}cd ${E2E_M2_REPO} && ./scripts/k3d-manager e2e_runner_publish_replay"
+  printf -v repo_url_q '%q' "$E2E_M2_REPO_URL"
+  printf -v sha_q '%q' "$sha"
+  _e2e_remote_ssh "[ ! -e \"${E2E_M2_LOCK}\" ] || { echo \"[e2e-remote] runner lock held; refusing replay\" >&2; exit 1; }; \
+[ -d \"${E2E_M2_REPO}/.git\" ] || git clone --quiet ${repo_url_q} \"${E2E_M2_REPO}\" || exit 1; \
+git -C \"${E2E_M2_REPO}\" fetch --quiet origin || exit 1; \
+git -C \"${E2E_M2_REPO}\" checkout --force --detach ${sha_q} || exit 1; \
+echo \"[e2e-remote] runner source pinned to ${sha}\"; \
+export E2E_REPORT_DIR=${E2E_M2_REMOTE_REPORT_DIR}; ${backenv}cd \"${E2E_M2_REPO}\" && ./scripts/k3d-manager e2e_runner_publish_replay"
 }
 
 function _e2e_republish_select() {
