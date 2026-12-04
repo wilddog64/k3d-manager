@@ -3,7 +3,7 @@
 **Status:** READY — rev 1, 2026-12-04; Neon APPROVE, no findings (tsd-v0018-spec-neon); intents approved; dispatching Luna (tsd-v0018-trend-tile)
 **Source:** `docs/tw-stock-demo/bugs/2026-12-04-tw-stock-demo-trend-tile-stretched-into-red-block.md`
 **Operator decision (2026-12-04):** "do A" (tile back to h 3; accept an empty area beside Valuation on desktop)
-**Intent approved:** operator, 2026-12-04 (E1, E2)
+**Intent approved:** operator, 2026-12-04
 **Repo / branch:** `wilddog64/tw-stock-demo`, new branch `v0.0.18` from `main` @ `bd631a04`
 **Implementer:** Luna (codex). **Verifier:** Claude.
 **Risk:** low (one gridPos value and its test asserts)
