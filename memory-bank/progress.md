@@ -1,2 +1,2 @@
 
-- 2026-12-04 — v0.0.17 deployed (deploy/hub 45c2326a; ArgoCD [bd631a04,45c2326a] Healthy). Claude E2 on TAIEX share passed at 402/1400 (panel 4 frozen date, swipes 100 px, no inner scroll; KD row 56 px; 0 clipped cells; values = grafana_ro). Main dashboard (Valuation, MA20) needs operator logged-in phone check (no public token on record). Evidence v0017-e2-live.txt.
+- 2026-12-04 — Operator desktop view: v0.0.17 stretched 均線趨勢 tile (h 3→7) into a big red block. Captured P3 docs/tw-stock-demo/bugs/2026-12-04-tw-stock-demo-trend-tile-stretched-into-red-block.md; operator chose A (tile back to h 3) → spec docs/plans/tw-stock-demo-v0.0.18-trend-tile-height.md; Neon review tsd-v0018-spec-neon. v0.0.17 live_verified still waits on operator pass.
