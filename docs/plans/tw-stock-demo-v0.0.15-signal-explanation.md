@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.15 — explain why the MA5 signal reads what it reads (TAIEX share dashboard)
 
-**Status:** SPEC rev 1 — 2026-12-04; Neon spec review next, then intents, then dispatch
+**Status:** SPEC rev 2 — 2026-12-04; Neon review `tsd-v0015-spec-neon` NEEDS FIXES (2 high, 3 medium, 1 low, 1 nit) all taken; intents next, then dispatch
 **Source:** operator, 2026-12-04, after panel 3 showed 整理 on TAIEX: "that two words can't make people understand what happen and why"
 **Approval:** operator, 2026-12-04 — design choices: "1. looks good but need to be Chinese (short but precise) 2. go with A but need to consider mobile device as well 3. yes 4. let's share dashboard for now"
 **Intent approved:** (pending)
@@ -45,8 +45,14 @@ never counted; an unchanged next close is a miss for both sides. The 合計 row'
 
 **Grafana 12.4.15 (deployed on the hub).** The table field config has `custom.wrapText`, `custom.width` and
 `custom.cellOptions`; the panel options have `showHeader` (source at tag `v12.4.15`:
-`packages/grafana-schema/src/common/common.gen.ts`, `TableFieldOptions` and `TableOptions`; read 2026-12-04). On a
-narrow screen Grafana stacks every panel at full width, keeping each panel's height (`gridPos.h`).
+`packages/grafana-schema/src/common/common.gen.ts`, `TableFieldOptions` and `TableOptions`; read 2026-12-04). The
+renderer at the same tag honours them together (`packages/grafana-ui/src/components/Table/TableNG/`, read 2026-12-04):
+`shouldTextWrap(field)` is `Boolean(field.config.custom?.wrapText)` (`utils.ts:89-90`); a wrapped string field whose
+renderer is `AutoCellRenderer` gets a row-height measurer (`utils.ts:307-321`); `color-background` uses
+`AutoCellRenderer` (`Cells/renderers.tsx:47-48`); `showHeader: false` gives a zero-height header
+(`public/app/plugins/panel/table/TablePanel.tsx:77`, `TableNG.tsx:349`). So `custom.wrapText: true` in the `text`
+field's `byName` override, with `color-background`, auto-sizes each row. On a narrow screen Grafana stacks every panel
+at full width, keeping each panel's height (`gridPos.h`).
 
 ## Definitions (shared by panels 3 and 5)
 
@@ -55,7 +61,7 @@ For each row with n ≥ 6:
 - `out_close`, `out_date` = the close and date of the row 5 before (n − 5): the close that left the window.
   Identity: `ma5 − ma5_prev = (close − out_close) / 5`, so MA5 rises exactly when `close > out_close`.
 - **price** = 上 when close > ma5, 下 when close < ma5, 平 when equal (unrounded `numeric`).
-- **trend** = 升 when ma5 > ma5_prev, 降 when ma5 < ma5_prev, 平 when equal.
+- **trend** = 升 when ma5 > ma5_prev, 降 when ma5 < ma5_prev, 平 when equal (unrounded `numeric`).
 - **case**:
 
 | price | trend | case | panel 3 label (colour) |
@@ -68,9 +74,17 @@ For each row with n ≥ 6:
 
 Rows with n < 6 have no case (資料不足). 偏多 and 偏空 are exactly panel 3's current rule; only the 整理 split is new.
 
-**Numbers in text:** `to_char(round(x), 'FM999,999,990')` (thousands separator, no decimals). When two numbers in the
-same line round to the same integer but are not equal, both are shown with 2 decimals (`'FM999,999,990.00'`), so a
-line never says "41,053→41,053 上升". Dates are `M/D` without leading zeros (`11/27`).
+**Numbers in text:** prices and averages use `to_char(round(x), 'FM999,999,990')` (thousands separator, no
+decimals). Each **rounding pair** is decided on its own, with its two numbers always at the same precision:
+- integers, unless `round(a) = round(b) AND a <> b`;
+- then 2 decimals (`'FM999,999,990.00'`), unless `round(a, 2) = round(b, 2) AND a <> b`;
+- then 3 decimals (`'FM999,999,990.000'`). This tier only occurs in pairs containing `ma5` or `ma5_prev`; it is exact,
+  because a 5-row average of 2-decimal closes is a multiple of 0.002.
+
+So a pair never shows two unequal numbers as the same value ("41,053→41,053 上升" cannot happen). `round` is
+`numeric` round (halves away from zero). Counts and percentages (`M`, `p`, `b`) are plain integers, as in panel 5.
+Dates are `M/D` without leading zeros: `to_char(d, 'FMMM/FMDD')` (`FM` applies only to the next field, so
+`'FMMM/DD'` would give `1/01`).
 
 ## Change
 
@@ -83,15 +97,15 @@ line never says "41,053→41,053 上升". Dates are `M/D` without leading zeros 
   `color-background`, value mappings 偏多 red, 偏空 green, 整理（回檔）/整理（反彈）/整理 gray, 資料不足 transparent, and a
   transparent threshold so the explanation lines get no colour.
 - `description` (hover), exactly:
-  `5日均線訊號：收盤在均線上且均線上升為偏多，收盤在均線下且均線下降為偏空，其餘為整理。均線升降只看今天收盤與5天前移出的收盤誰高。過去統計不代表未來；僅供示範，非投資建議。`
+  `5日均線訊號：收盤在均線上且均線上升為偏多，收盤在均線下且均線下降為偏空，其餘為整理。均線升降只看今天收盤與5個交易日前移出的收盤誰高。過去統計不代表未來；僅供示範，非投資建議。`
 - **Query output: exactly 5 rows, in this order** (explicit sort key, not returned):
 
 | item | text (n ≥ 6) |
 |---|---|
 | `訊號` | the panel 3 label from the case table |
-| `價格` | 上: `收盤 <close> 高於均線 <ma5>，轉強`; 下: `收盤 <close> 低於均線 <ma5>，轉弱`; 平: `收盤 <close> 等於均線 <ma5>` |
+| `價格` | 上: `收盤 <close> 高於均線 <ma5>，偏強`; 下: `收盤 <close> 低於均線 <ma5>，偏弱`; 平: `收盤 <close> 等於均線 <ma5>` |
 | `均線` | 升: `<ma5_prev>→<ma5> 上升：今收 <close> 高於移出的 <out_date> 收盤 <out_close>`; 降: same with `下降` and `低於`; 平: `<ma5_prev>→<ma5> 持平：今收 <close> 等於移出的 <out_date> 收盤 <out_close>` |
-| `原因` | 偏多 `價格與均線都向上`; 偏空 `價格與均線都向下`; 回檔 `價格轉弱但均線仍上升，方向不一致`; 反彈 `價格轉強但均線仍下降，方向不一致`; 不明 `價格或均線持平，方向不明` |
+| `原因` | 偏多 `價格在均線上且均線上升`; 偏空 `價格在均線下且均線下降`; 回檔 `價格在均線下但均線仍上升，方向不一致`; 反彈 `價格在均線上但均線仍下降，方向不一致`; 不明 `價格貼近均線或均線持平，方向不明` |
 | `過去` | with M = past days of today's case and M ≥ 30: `同樣情況 <M> 次，隔日上漲 <p>%（全部 <b>%）`; M < 30: `同樣情況 <M> 次，樣本不足（需 30 次）` |
 
   - The 均線 line's rounding pairs are (`ma5_prev`, `ma5`), and (`close`, `out_close`); the 價格 line's pair is
@@ -100,9 +114,9 @@ line never says "41,053→41,053 上升". Dates are `M/D` without leading zeros 
     next close is greater; `b` = panel 5's 合計 baseline percentage (all rows with a next row). Rounding as panel 5.
   - **n < 6 (including zero rows):** `訊號` `資料不足`, and the other four rows `需至少 6 個交易日`.
 - **Today's real case, 2026-12-04**, is the literal hand case below; it must render exactly:
-  `訊號 整理（回檔）` / `價格 收盤 40,963 低於均線 41,384，轉弱` /
+  `訊號 整理（回檔）` / `價格 收盤 40,963 低於均線 41,384，偏弱` /
   `均線 41,053→41,384 上升：今收 40,963 高於移出的 11/27 收盤 39,308` /
-  `原因 價格轉弱但均線仍上升，方向不一致` / `過去 同樣情況 0 次，樣本不足（需 30 次）`.
+  `原因 價格在均線下但均線仍上升，方向不一致` / `過去 同樣情況 0 次，樣本不足（需 30 次）`.
 
 ### 2. Panel 5 gets two rows for the 整理 cases
 
@@ -122,26 +136,37 @@ line never says "41,053→41,053 上升". Dates are `M/D` without leading zeros 
     with `ma5_prev`, `out_close`, `out_date`, the case, the 5 panel 3 lines with the rounding-pair rule, and the two new
     panel 5 rows. Compare every cell of panels 3 and 5 against it, on the existing main fixture and on every hand case,
     as owner and as `grafana_ro`.
-  - **Replace** the existing panel 3 assertions (`n5`, `n6`, `bearish`, `flat`, `lag1`, now around `:610-619`) with
-    literal 5-row expectations on the same data, keeping each case: n = 5 (資料不足), 偏多, 偏空, flat (不明, all equal),
-    lag (不明, close below MA5 and MA5 flat).
+  - **Replace** the existing panel 3 assertions (`n5`, `n6`, `bearish`, `flat`, `lag1`, `:610-619`) with literal 5-row
+    expectations on the same data, keeping each case: n = 5 (資料不足), 偏多, 偏空, flat (不明, all equal), lag (不明,
+    close below MA5 and MA5 flat). `constrained_ma5` (`:607-608`) asserts its `.replace` matched exactly once, so a
+    reformatted query cannot silently skip the date filter. Keep `ma5_cases` in `index_bar` for the checks at `:629-630`.
+  - **Panel 5 grows to 9 rows:** update `:176`, `:181` (`len(expected) == 7`), `:186` (zero-row literal), `:189` (four
+    rows: rows 1–6 `資料不足`, rows 7–8 `—`), `:191` (eight rows), `:644` (`len(actual) == 7`), `:666`, `:669`, `:671`.
   - **New hand cases**, each a literal expectation and a reference comparison:
-    - `today`: the seven real closes 2026-11-26…12-04 (`39151.81, 39308.08, 41119.55, 41540.04, 41252.01, 42043.09,
-      40963.46`; high = low = close): the exact 5 rows above.
+    - `today`: seven rows dated 2026-11-26, 11-27, 11-30, 12-01, 12-02, 12-03, 12-04 with closes `39151.81, 39308.08,
+      41119.55, 41540.04, 41252.01, 42043.09, 40963.46` (high = low = close): the exact 5 rows above.
     - `rebound`: a case 反彈 newest row, literal 5 rows.
-    - `rounding`: a newest row where `ma5_prev` and `ma5` differ by less than 0.5 and round to the same integer: the
-      均線 line shows both with 2 decimals.
-    - `samples`: a fixture where today's case has ≥ 30 past days (percentage shown, and equal to panel 5's row for that
-      case) and a prefix where it has 29 (`樣本不足`).
+    - `rounding`, one sub-case per pair, each literal: (`close`, `ma5`) colliding at the integer; (`ma5_prev`, `ma5`)
+      colliding at the integer while (`close`, `out_close`) on the same line does not (only one pair switches); (`close`,
+      `out_close`) colliding at the integer; and (`ma5_prev`, `ma5`) differing by 0.002 (the 3-decimal tier).
+    - `flat_up`: closes `200, 100, 100, 100, 100, 200` (price 上, trend 平): case 不明, label `整理`.
+    - `samples`: fixtures where **each** of 回檔 and 反彈 reaches M ≥ 30 past days (both panel 5 rows show
+      percentages, and panel 3's 過去 equals the matching row on a day of that case) and a prefix where each has
+      M = 29 (`樣本不足`). Counted days of each case include at least one unchanged next close (a miss for up and down).
+      The baseline `b` must differ from what it would be if rows with n < 6 were excluded.
+    - `bear30`: a 偏空 newest row with M ≥ 30: 過去 still reads `隔日上漲 <p>%（全部 <b>%）`.
     - zero rows: panel 3 gives 5 rows (`資料不足` + four `需至少 6 個交易日`); panel 5 gives 9 rows, the new two
       `—` / `樣本不足 (n=0)`.
 - **`tests/test_assets.py`:**
-  - share contract (`:326-372`): new gridPos for 3, 4, 5; `_disjoint`; ids `[1, 2, 3, 4, 5]`; positions kept; the new
-    dashboard description.
-  - panel 3 contract (new test): `type: "table"`, `showHeader: false`, the description, the `item` width, the `text`
-    `wrapText`, cellOptions, mappings and threshold; its SQL reads only `index_bar`, has no `$`.
-  - panel 5 contract (`:386-...`): new gridPos and description; the rest unchanged.
-  - `預測` appears nowhere in `tw-stock-taiex.json`.
+  - share contract (`:326-373`): new gridPos for 3, 4, 5; `_disjoint`; ids `[1, 2, 3, 4, 5]`; positions kept; the new
+    dashboard description; `templating.list == []`. The shared loop at `:365-373` (`to_char(trade_date, …)`,
+    `lag(ma5, 1)`, `FROM s` before `LIMIT`, `LIMIT 1`) now runs on panel 4 only, and asserts `"$" not in` panel 4's SQL.
+  - panel 3 contract (new test): `type: "table"`; `options == {"showHeader": False}` exactly (no stale stat options);
+    `fieldConfig.defaults == {}`; overrides with `byName` matchers only: `item` `custom.width: 56`, `text`
+    `custom.wrapText: true`, cellOptions, mappings and threshold; the description; its SQL reads only `index_bar` and
+    has no `$`.
+  - panel 5 contract (`:386-...`): new gridPos and description; its SQL has no `$`; the rest unchanged.
+  - `預測`, `買` and `賣` appear nowhere in `tw-stock-taiex.json`.
 
 ### 4. Docs
 
@@ -172,9 +197,10 @@ line never says "41,053→41,053 上升". Dates are `M/D` without leading zeros 
 
 - **`tw-stock-taiex.json` panels 3–5 and description.** Writer: this change. Readers:
   - Grafana public dashboard (server-side queries as `grafana_ro` through `tw-stock-pg`);
-  - `tests/test_assets.py:326-372` (ids, gridPos at `:339`, description, positions) and `:386-...` (panel 5 gridPos at
-    `:390`, description);
-  - `tests/test_sql.py:376` (reads panels 3, 4, 5 by id) and the panel 3 assertions at `:610-619` (replaced);
+  - `tests/test_assets.py:326-373` (ids, gridPos at `:339`, description, positions, the panel 3/4 loop at `:365-373`)
+    and `:386-...` (panel 5 gridPos at `:390`, description); `:297` asserts panels 1–2 use `$__timeFilter` (unchanged);
+  - `tests/test_sql.py:376` (reads panels 3, 4, 5 by id); `:176-191` and `:644-671` (panel 5 row counts and literals);
+    `:607-608` (`constrained_ma5`) and the panel 3 assertions at `:610-619` (replaced);
   - `kustomization.yaml` dashboard ConfigMap (whole file, no change); `docs/data-model.md:80`.
 - **Read-only role:** `index_bar` is already granted to `grafana_ro`; no grant change.
 - **Hub pin:** `scripts/etc/argocd/applicationsets/tw-stock-demo.yaml:30` in k3d-manager (full 40-hex, per
@@ -198,25 +224,37 @@ must_not:
   - id: N3
     text: The newest row is never counted in 過去 or in the 整理 rows.   # red on a mutant counting it
   - id: N4
-    text: Two different numbers in one line never display as the same integer.   # red on a mutant dropping the 2-decimal fallback (rounding hand case)
+    text: The two numbers of a rounding pair never display as the same value when they are unequal.   # red on three mutants, one per pair, each dropping that pair's fallback; and on one dropping the 3-decimal tier
   - id: N5
-    text: The share dashboard never reads a variable, $__timeFilter or a table other than index_bar, and never contains 預測.   # red on a mutant adding $__timeFilter(trade_date), and on one adding 預測 to the description
+    text: Panels 3-5 never read a variable, $__timeFilter or a table other than index_bar; the dashboard has no template variables and never contains 預測, 買 or 賣.   # red on a mutant adding $__timeFilter(trade_date) to panel 4, one adding it to panel 3, and one adding 預測 to the description
   - id: N6
-    text: 整理（回檔） is never shown when price is above MA5, nor 整理（反彈） when below.   # red on a mutant swapping the two case conditions
+    text: 整理（回檔） is never shown when price is above MA5, nor 整理（反彈） when below, and neither when price or MA5 is flat.   # red on a mutant swapping the two case conditions, and on one writing ma5 <= ma5_prev for 反彈 (flat_up case)
+  - id: N7
+    text: An unchanged next close is never counted as an up day or a down day in 過去 or the two 整理 rows.   # red on mutants using next_close >= close and next_close <= close (samples case)
 interface:
   - panel 3 output columns item, text (5 rows); panel 5 output columns unchanged (signal, reading, bull_rate, bear_rate), 9 rows
 evidence:
   - id: E1
     kind: offline
-    proves: [M1, M2, N1, N2, N3, N4, N5, N6]
+    proves: [M1, M2, N1, N2, N3, N4, N5, N6, N7]
     command: Claude runs make test-all (Docker test-sql) outside the sandbox on the task branch; the N1-N6 mutants each proven applied and red; Claude's own independent implementation (Fraction-exact, written separately from the worker's reference) matches panels 3 and 5 cell for cell on the main fixture and every hand case
     intent: "Proves before release that the explanation's every number, date and word is computed exactly as defined, for all five situations, checked by a second implementation written separately."
   - id: E2
     kind: live
     proves: [M1, M3]
-    command: after merge, pin bump and hub-deploy, Claude renders the public share at 402 px and 1400 px (Playwright screenshots, 0 page errors), checks panel 3's text cells have scrollHeight <= clientHeight and the panel has no inner scrollbar, reads all TAIEX rows read-only as grafana_ro and its independent implementation reproduces panel 3's five lines and panel 5's two new rows; the operator checks the phone view, pass or fail
+    command: after merge, pin bump and hub-deploy, Claude renders the public share at 402 px and 1400 px (Playwright screenshots, 0 page errors), checks panel 3's table container and text cells have scrollHeight <= clientHeight and scrollWidth <= clientWidth (no inner scroll either way), reads all TAIEX rows read-only as grafana_ro and its independent implementation reproduces panel 3's five lines and panel 5's two new rows; the operator checks the phone view, pass or fail
     intent: "Shows on the friend's link, on a phone and on a desktop, why today's MA5 signal reads what it reads, fully visible without scrolling inside the panel, and matching a recomputation from the stored data."
 ```
+
+## Review dispositions (rev 1 → rev 2, 2026-12-04)
+
+Neon `tsd-v0015-spec-neon`, NEEDS FIXES, all taken: (1) N5 scoped to panels 3-5, panels 1-2 legitimately use
+`$__timeFilter`; 買/賣 tested; (2) contract readers completed (`test_assets.py:365-373`, eight panel 5 assertions in
+`test_sql.py`, `constrained_ma5`); (3) rounding pairs independent, 3-decimal tier, N4 reworded, counts plain integers;
+(4) tests for every pair, both 整理 cases at M ≥ 30 and 29, unchanged next close (new N7), `flat_up`, `bear30`;
+(5) the renderer behaviour proved at `v12.4.15` (Context), exact options/defaults asserts, `scrollWidth` in E2;
+(6) `FMMM/FMDD`, the 7 dates listed; (7) `5個交易日前`, and 偏強/偏弱 plus level-precise 原因 wording. Neon confirmed the
+identity `ma5 − ma5_prev = (close − out_close) / 5` is exact under the 5-row window.
 
 ## Worker environment
 
