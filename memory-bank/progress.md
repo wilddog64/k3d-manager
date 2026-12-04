@@ -1,3 +1,4 @@
+- 2026-12-04 — PR #18 Neon NEEDS FIXES (tests only); child A spec + Luna dispatch.
 - 2026-12-04 — tw-stock-demo PR #18 opened (CI green); Neon PR review running.
 - 2026-12-04 — tw-stock-demo v0.0.16 LANDED 2424c030, offline_tested; PR + Neon diff review next.
 - 2026-12-04 — ideas row: expiry dates on Claude memories + session-start check (from dev.to Pip/Memory Bank comparison).
