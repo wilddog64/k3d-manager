@@ -1,6 +1,6 @@
 # password-bundle rejects every public key from age 1.4.0 (post-quantum hybrid keys by default)
 
-**Status:** OPEN — triaged P1 (operator), fix spec rev 3 below (two Neon rounds folded in); intents await approval
+**Status:** OPEN — triaged P1 (operator), fix spec rev 3 below (two Neon rounds folded in); intents approved 2026-12-04
 **Priority:** P1 (operator, 2026-12-04: "fix P1 in v1.48.0")
 **Introduced by:** pre-existing (the key check predates age 1.4.0; it broke when Homebrew's age moved to v1.4.0)
 **Should have been caught by:** none
@@ -39,7 +39,8 @@ command fails the same way: a laptop enrolled with age 1.4.0 prints a key that `
 ## Fix spec (rev 3)
 
 **Approval:** operator, 2026-12-04 — "fix P1 in v1.48.0"
-**Intent approved:** (pending)
+**Intent approved:** operator, 2026-12-04
+**Intent approval words:** "approved" (rev 3 intents as sent 2026-12-04; third Neon round skipped as proposed)
 **Risk:** medium (key generation for an encrypted secrets bundle). Neon blind spec review `pb-age-pq-spec-neon` on
 rev 1: NEEDS FIXES, with 4 blockers, 4 shoulds and 2 nits, all taken. Round 2 `pb-age-pq-spec-neon-r2` on rev 2:
 NEEDS FIXES (1 blocker, 2 shoulds, 3 nits, all in the tests; it confirmed the design, the rc-2 fallback and the

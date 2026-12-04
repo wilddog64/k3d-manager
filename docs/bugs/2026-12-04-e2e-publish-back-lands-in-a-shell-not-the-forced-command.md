@@ -1,6 +1,6 @@
 # m2's e2e results stop reaching the hub: the publish-back SSH lands in a login shell, not the forced command
 
-**Status:** OPEN — triaged P0 (operator), fix spec rev 3 below (two Neon rounds folded in); intents await approval
+**Status:** OPEN — triaged P0 (operator), fix spec rev 3 below (two Neon rounds folded in); intents approved 2026-12-04
 **Priority:** P0 (operator, 2026-12-04: "P0 and P1 all have to fix before v1.48.0 ship")
 **Introduced by:** pre-existing (`_e2e_publish_back_push` never set `IdentitiesOnly`). It became live when the hub's `~/.ssh/authorized_keys` was rewritten on 2026-11-26 07:54 PST with an unrestricted entry for a key that m2's ssh agent holds.
 **Should have been caught by:** offline test (the push argv was never asserted to pin its identity)
@@ -65,7 +65,8 @@ Evidence, Claude, read-only over SSH, 2026-12-04 ~13:00Z:
 ## Fix spec (rev 3)
 
 **Approval:** operator, 2026-12-04 — "go ahead to write a spec to fix"
-**Intent approved:** (pending)
+**Intent approved:** operator, 2026-12-04
+**Intent approval words:** "approved" (rev 3 intents as sent 2026-12-04; third Neon round skipped as proposed)
 **Risk:** medium (an SSH path that carries data into the hub). Neon blind spec review `e2e-pb-spec-neon` on rev 1:
 NEEDS FIXES, with 3 blockers, 1 high, 1 medium and 1 low finding, all taken. Round 2 `e2e-pb-spec-neon-r2` on rev 2:
 NEEDS FIXES (2 high, 2 medium, 1 low: test precision and replay safety; it confirmed the ssh options close the hole),
