@@ -1,11 +1,12 @@
 # password-bundle rejects every public key from age 1.4.0 (post-quantum hybrid keys by default)
 
-**Status:** OPEN — triaged P1 (operator), fix spec rev 3 below (two Neon rounds folded in); intents approved 2026-12-04
+**Status:** LANDED — k3d-manager@54014907 (Claude verify on m4 age 1.4.0: bats 28/28 bash 5 and bash 3.2, shellcheck clean, 7 tests red on pre-fix, 8/8 mutants red); CI (age 1.1.1) on the pushed head pending
+**Fix commit:** 54014907
 **Priority:** P1 (operator, 2026-12-04: "fix P1 in v1.48.0")
 **Introduced by:** pre-existing (the key check predates age 1.4.0; it broke when Homebrew's age moved to v1.4.0)
 **Should have been caught by:** none
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-04 (intent approval)
+**Waiting on:** live check — since 2026-12-04 (CI green on age 1.1.1; laptop re-enrol is the operator's)
 **Triage:** P1 → v1.48.0 (operator, 2026-12-04)
 **Branch:** k3d-manager-v1.48.0
 **Prior art:** not run — `make find-similar-docs` had no embeddings credential (keychain locked). `ls docs/bugs/*password-bundle*` found 5 docs; `docs/bugs/2026-11-21-password-bundle-keychain-and-input-errors-give-no-next-step.md` added the `Invalid KEY` message (read, different root cause: message wording, not the key format)
