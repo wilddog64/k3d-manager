@@ -25,7 +25,9 @@ inherit. Check every claim about existing code against this worktree.
 
 | File | Change |
 |---|---|
-| every file named in the four child specs' Files and Contract readers sections | read only (new files do not exist yet) |
+| `docs/plans/v1.47.0-slack-agent-dispatch-a1-hub-records-policy.md`, `docs/plans/v1.47.0-slack-agent-dispatch-a2-hub-webhook.md`, `docs/plans/v1.47.0-slack-agent-dispatch-b-m4-runner.md`, `docs/plans/v1.47.0-slack-agent-dispatch-c-docs.md` | read only (under review) |
+| `bin/k3dm-webhook`, `scripts/lib/webhook/policy.py`, `scripts/lib/webhook/auth.py`, `scripts/lib/webhook/render.py`, `scripts/lib/webhook/config.py`, `workers/slack-relay/index.js`, `scripts/lib/hermes/approvals.py`, `bin/k3dm-codex-dispatch` | read only (claims to check) |
+| every other file named in the four child specs' Files and Contract readers sections | read only (new files do not exist yet) |
 
 ## Questions
 
