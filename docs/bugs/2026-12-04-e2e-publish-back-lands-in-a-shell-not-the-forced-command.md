@@ -156,14 +156,14 @@ user of `E2E_PUBLISH_BACK_KEY`. For the follow-up audit (not this fix): `bin/k3d
 `bin/k3dm-disk-metrics:25` set `IdentitiesOnly=yes` without `IdentityAgent=none` or `-F /dev/null`;
 `scripts/libexec/k3dm-promote-daemon.py:134` has no `IdentityAgent=none`.
 
-### Files
+## Files
 
 | File | Change |
 |---|---|
 | `scripts/plugins/e2e_remote.sh` | `_e2e_publish_back_push` (guard, read loop, options, `false`, comment); `e2e_runner_replay` (sync `runner-src`) |
 | `scripts/tests/plugins/e2e_remote.bats` | argv order; missing-key; real `ssh -G` with positive control; shared-opts exclusion; replay sync |
 
-### What NOT to do
+## What NOT to do
 
 - Do not change `_e2e_remote_ssh_opts`, the forced command, `authorized_keys`, `bin/k3dm-machine-setup` or the payload
   validator. Do not replace the other `mapfile` calls (`:103`, `:517`, `:1013`).
@@ -171,14 +171,14 @@ user of `E2E_PUBLISH_BACK_KEY`. For the follow-up audit (not this fix): `bin/k3d
 - Do not touch the hub's `authorized_keys` line 2. Whether it stays is the operator's decision, tracked separately.
 - Do not commit.
 
-### Worker gate
+## Worker gate
 
 `bats scripts/tests/plugins/e2e_remote.bats` under bash 5 (the whole file), and `bats --filter
 'publish_back|replay|SSH options' scripts/tests/plugins/e2e_remote.bats` under `/bin/bash` 3.2. The other 3.2 failures
 come from the pre-existing `mapfile` at `:103`, `:517` and `:1013`; list them. Use a clean `env -i` PATH with
 `/usr/sbin:/sbin`. Also `shellcheck -S warning scripts/plugins/e2e_remote.sh`.
 
-### After landing (operator)
+## After landing (operator)
 
 1. `make hub-deploy REF=<release head>`.
 2. With the operator's go, Claude runs E2: the canary from m2, then `make e2e-replay RUNNER=m2` on the hub. Run it before

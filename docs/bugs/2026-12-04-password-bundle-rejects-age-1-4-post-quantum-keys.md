@@ -156,7 +156,7 @@ once) stays in the 2026-12-04 ideas row "post-quantum watch".
 | how-to | `docs/howto/service-password-travel-bundle.md:3` | changed (5) |
 | DR drill key (a separate key, not the bundle) | `docs/howto/hub-dr-drill.md:38`, `bin/dr-drill:191`, `scripts/plugins/hub_data.sh:1207` | **not** in this fix: the DR path accepts only `AGE-SECRET-KEY-1` identities, so a DR key made with plain `age-keygen` on age 1.4 is refused. Captured separately as `docs/bugs/2026-12-04-hub-dr-key-howto-makes-post-quantum-key-on-age-1-4.md` |
 
-### Files
+## Files
 
 | File | Change |
 |---|---|
@@ -164,7 +164,7 @@ once) stays in the 2026-12-04 ideas row "post-quantum watch".
 | `scripts/tests/plugins/password_bundle.bats` | classic fixtures with an assert; `--separate-stderr` in M1/M6; 5 new stubbed tests |
 | `docs/howto/service-password-travel-bundle.md` | one sentence |
 
-### What NOT to do
+## What NOT to do
 
 - Do not accept `age1pq1` recipients anywhere, and do not loosen the classic pattern.
 - Do not parse `age --version`. Use the flag, the rc-2 fallback, then the pattern check.
@@ -172,7 +172,7 @@ once) stays in the 2026-12-04 ideas row "post-quantum watch".
 - Do not change publish, show, the schedule, the DR drill or `.github/`.
 - Do not commit.
 
-### Worker gate
+## Worker gate
 
 `bats scripts/tests/plugins/password_bundle.bats` under bash 5 and under `/bin/bash` 3.2 (clean `env -i` PATH with
 `/usr/sbin:/sbin`), plus `shellcheck -S warning scripts/plugins/password_bundle.sh`. The sandbox has no Keychain and no
