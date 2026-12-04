@@ -96,8 +96,8 @@ and keeps each panel's `gridPos.h`.
     `("1.00", "1.02")` and `("1.000", "1.002")`).
   - Reference: drop the unreachable `if b<30` (`:86`); drop the four prefixes in `scorecard_reference` (`:224-225`,
     `:244`).
-  - **Three new hand cases** in `ma5_hand_cases` (`:131-154`), dates from `make_ma5_rows` (start 2026-01-01), each with
-    a literal in `test_ma5_explanation_reference_hand_case_literals_and_properties` (`:250`) and a property assert on
+  - **Three new hand cases** in `ma5_hand_cases` (`:136-154`), dates from `make_ma5_rows` (start 2026-01-01), each with
+    a literal in `test_ma5_explanation_reference_hand_case_literals_and_properties` (`:252`) and a property assert on
     which pair collides:
     - `round_close_out_only`, closes `999.90, 1000.60, 1000.60, 1000.60, 1000.60, 1000.40`: (`close`, `out_close`)
       collides at the integer, (`ma5_prev`, `ma5`) = (1000.46, 1000.56) does not. Literal:
