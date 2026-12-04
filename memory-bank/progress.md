@@ -137,3 +137,4 @@
 - 2026-12-04 — deploy 962d8bcc; v0.0.14 + Grafana root_url LIVE-VERIFIED; audit token rotated; P0/P1 spec reviews running.
 
 - [ ] v1.48.0 P0 publish-back + P1 age post-quantum: specs rev 3 (2026-12-04), intents pending operator approval, then Luna dispatch.
+- 2026-12-04 — Operator phone check showed the main dashboard (not the TAIEX share): picker panels No data on public link 7e83d1a6 (known, revoke owed) and tables cut off. Captured P3 docs/tw-stock-demo/bugs/2026-12-04-tw-stock-demo-tables-cut-off-at-phone-width.md (folds 12-01 Valuation P/B bug); operator: fix now as v0.0.17 (wrap+trim, MM/DD dates, freeze first column). Spec rev 1 docs/plans/tw-stock-demo-v0.0.17-phone-width-tables.md (d3efcb29); blind reviews running: Neon tsd-v0017-spec-neon, Fable (agent). Then intents to operator. v0.0.16 live_verified still waits on the TAIEX-share phone check.
