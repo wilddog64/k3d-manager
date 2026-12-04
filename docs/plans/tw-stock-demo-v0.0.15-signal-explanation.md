@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.15 — explain why the MA5 signal reads what it reads (TAIEX share dashboard)
 
-**Status:** SPEC rev 2 — 2026-12-04; Neon review `tsd-v0015-spec-neon` NEEDS FIXES (2 high, 3 medium, 1 low, 1 nit) all taken; intents approved; dispatched 2026-12-04
+**Status:** LIVE-VERIFIED — 2026-12-04: merged PR #17 (`1016f1e0`), hub deploy/hub `88fe84dc`; share render 402/1400 + grafana_ro recompute match; operator phone check from iPhone screenshots. Review findings deferred to v0.0.16.
 **Source:** operator, 2026-12-04, after panel 3 showed 整理 on TAIEX: "that two words can't make people understand what happen and why"
 **Approval:** operator, 2026-12-04 — design choices: "1. looks good but need to be Chinese (short but precise) 2. go with A but need to consider mobile device as well 3. yes 4. let's share dashboard for now"
 **Intent approved:** operator, 2026-12-04
