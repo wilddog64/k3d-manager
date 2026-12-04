@@ -1,0 +1,66 @@
+# tw-stock-demo v0.0.13 — axis-max options compared (Claude, m4, 2026-12-04T02:19Z, ECharts 5.6.0 SSR 400x140)
+## opts.mjs
+import * as echarts from 'echarts';
+const k = (m) => Math.floor(Math.log10(m));
+const a = (m) => { const s = 5 * 10 ** (k(m) - 1); return Math.ceil(m / s) * s; };
+const a1 = (m) => { const lead = m / 10 ** k(m); const s = (lead < 2 ? 1 : 5) * 10 ** (k(m) - 1); return Math.ceil(m / s) * s; };
+const nice = (x) => { const e = 10 ** Math.floor(Math.log10(x)), f = x / e; return (f < 1.5 ? 1 : f < 2.5 ? 2 : f < 4 ? 3 : f < 7 ? 5 : 10) * e; };
+const b = (m) => { const s = nice(m / 4); return Math.ceil(m / s) * s; };
+const render = (fn, m) => { const c = echarts.init(null, null, { renderer: 'svg', ssr: true, width: 400, height: 140 });
+  c.setOption({ animation: false, grid: { left: 80, right: 20, top: 16, bottom: 56 }, xAxis: { type: 'category', data: ['a','b'] }, yAxis: { type: 'value', splitNumber: 4, max: (v) => fn(v.max), axisLabel: { formatter: (x) => x.toLocaleString() } }, series: [{ type: 'bar', data: [m * 0.5, m] }] });
+  const ticks = c.getModel().getComponent('yAxis').axis.scale.getTicks().map(t => t.value); c.dispose(); return ticks; };
+const real = [110715, 93456, 81000, 61000, 5432.1, 6100, 100001, 15500];
+for (const [name, fn] of [['(a) stub rule', a], ['(a1) finer step when leading 1', a1], ['(b) multiple of ECharts step', b]]) {
+  let worst = 1, wm = 0; for (let i = 0; i < 20000; i++) { const m = 10 ** (3 + 3 * i / 20000); const r = m / fn(m); if (r < worst) { worst = r; wm = m; } }
+  let uneven = 0; for (let i = 0; i < 400; i++) { const m = 10 ** (4 + i / 400); const t = render(fn, m); const g = t.slice(1).map((v, j) => v - t[j]); if (Math.abs(g[g.length - 1] - g[0]) > 1e-9) uneven++; }
+  console.log(name.padEnd(32), 'worst fill', (worst * 100).toFixed(1) + '%', 'at', Math.round(wm), '| uneven top gap in', (uneven / 4).toFixed(0) + '% of maxima');
+  for (const m of real) console.log('   ', String(m).padStart(8), '->', fn(m), '(' + (100 * m / fn(m)).toFixed(0) + '%)', 'ticks', render(fn, m).join(','));
+}
+## optb2.mjs
+import * as echarts from 'echarts';
+const nice = (x) => { const e = 10 ** Math.floor(Math.log10(x)), f = x / e; return (f < 1.5 ? 1 : f < 2.5 ? 2 : f < 4 ? 3 : f < 7 ? 5 : 10) * e; };
+const step = (m) => (Number.isFinite(m) && m > 0 ? nice(m / 4) : null);
+const render = (m) => { const c = echarts.init(null, null, { renderer: 'svg', ssr: true, width: 400, height: 140 });
+  c.setOption({ animation: false, grid: { left: 80, right: 20, top: 16, bottom: 56 }, xAxis: { type: 'category', data: ['a','b'] }, yAxis: { type: 'value', interval: step(m), max: (v) => { const s = step(v.max); return s ? Math.ceil(v.max / s) * s : null; } }, series: [{ type: 'bar', data: [m * 0.5, m] }] });
+  const t = c.getModel().getComponent('yAxis').axis.scale.getTicks().map(x => x.value); c.dispose(); return t; };
+let uneven = 0, minLabels = 99, maxLabels = 0, worst = 1;
+for (let i = 0; i < 600; i++) { const m = 10 ** (3 + 3 * i / 600); const t = render(m); const g = t.slice(1).map((v, j) => v - t[j]); if (Math.abs(g[g.length-1] - g[0]) > 1e-6) uneven++; minLabels = Math.min(minLabels, t.length); maxLabels = Math.max(maxLabels, t.length); worst = Math.min(worst, m / t[t.length-1]); }
+console.log('(b2) max + interval: uneven', uneven, '/600, labels', minLabels, '-', maxLabels, ', worst fill', (worst*100).toFixed(1) + '%');
+for (const m of [110715, 93456, 81000, 61000, 5432.1, 6100, 100001, 15500]) console.log('   ', String(m).padStart(8), 'ticks', render(m).join(','));
+## output
+(a) stub rule                    worst fill 66.7% at 10001 | uneven top gap in 36% of maxima
+      110715 -> 150000 (74%) ticks 0,30000,60000,90000,120000,150000
+       93456 -> 95000 (98%) ticks 0,20000,40000,60000,80000,95000
+       81000 -> 85000 (95%) ticks 0,20000,40000,60000,80000,85000
+       61000 -> 65000 (94%) ticks 0,20000,40000,60000,65000
+      5432.1 -> 5500 (99%) ticks 0,1000,2000,3000,4000,5000,5500
+        6100 -> 6500 (94%) ticks 0,2000,4000,6000,6500
+      100001 -> 150000 (67%) ticks 0,30000,60000,90000,120000,150000
+       15500 -> 20000 (78%) ticks 0,5000,10000,15000,20000
+(a1) finer step when leading 1   worst fill 80.0% at 2000 | uneven top gap in 57% of maxima
+      110715 -> 120000 (92%) ticks 0,30000,60000,90000,120000
+       93456 -> 95000 (98%) ticks 0,20000,40000,60000,80000,95000
+       81000 -> 85000 (95%) ticks 0,20000,40000,60000,80000,85000
+       61000 -> 65000 (94%) ticks 0,20000,40000,60000,65000
+      5432.1 -> 5500 (99%) ticks 0,1000,2000,3000,4000,5000,5500
+        6100 -> 6500 (94%) ticks 0,2000,4000,6000,6500
+      100001 -> 110000 (91%) ticks 0,30000,60000,90000,110000
+       15500 -> 16000 (97%) ticks 0,5000,10000,15000,16000
+(b) multiple of ECharts step     worst fill 75.0% at 3000 | uneven top gap in 12% of maxima
+      110715 -> 120000 (92%) ticks 0,30000,60000,90000,120000
+       93456 -> 100000 (93%) ticks 0,30000,60000,90000,100000
+       81000 -> 100000 (81%) ticks 0,30000,60000,90000,100000
+       61000 -> 80000 (76%) ticks 0,20000,40000,60000,80000
+      5432.1 -> 6000 (91%) ticks 0,2000,4000,6000
+        6100 -> 8000 (76%) ticks 0,2000,4000,6000,8000
+      100001 -> 120000 (83%) ticks 0,30000,60000,90000,120000
+       15500 -> 18000 (86%) ticks 0,5000,10000,15000,18000
+(b2) max + interval: uneven 0 /600, labels 4 - 7 , worst fill 75.3%
+      110715 ticks 0,30000,60000,90000,120000
+       93456 ticks 0,20000,40000,60000,80000,100000
+       81000 ticks 0,20000,40000,60000,80000,100000
+       61000 ticks 0,20000,40000,60000,80000
+      5432.1 ticks 0,1000,2000,3000,4000,5000,6000
+        6100 ticks 0,2000,4000,6000,8000
+      100001 ticks 0,30000,60000,90000,120000
+       15500 ticks 0,3000,6000,9000,12000,15000,18000
