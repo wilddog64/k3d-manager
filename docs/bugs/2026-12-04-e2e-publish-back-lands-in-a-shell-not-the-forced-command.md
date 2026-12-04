@@ -1,12 +1,13 @@
 # m2's e2e results stop reaching the hub: the publish-back SSH lands in a login shell, not the forced command
 
-**Status:** LANDED — k3d-manager@a0d3ed27 (Claude verify: bats 100/100 bash 5, 12/12 bash 3.2 filtered, shellcheck clean, 5 new tests red on pre-fix, 8/8 mutants red); waiting on hub-deploy and the E2 replay
+**Status:** LIVE-VERIFIED — 2026-12-04 17:25Z: fix a0d3ed27 on deploy/hub 0e256c33; m2 canary rejected by the forced command, both retained runs applied by replay, m2/vcluster last success 2026-12-02, E2EVerificationStale cleared before the 2026-12-05 10:00Z run
 **Fix commit:** a0d3ed27
 **Priority:** P0 (operator, 2026-12-04: "P0 and P1 all have to fix before v1.48.0 ship")
 **Introduced by:** pre-existing (`_e2e_publish_back_push` never set `IdentitiesOnly`). It became live when the hub's `~/.ssh/authorized_keys` was rewritten on 2026-11-26 07:54 PST with an unrestricted entry for a key that m2's ssh agent holds.
 **Should have been caught by:** offline test (the push argv was never asserted to pin its identity)
 **Introducing change reviewed:** unknown
-**Waiting on:** live check — since 2026-12-04 (operator hub-deploy, then E2 replay with the operator's go)
+**Live evidence:** 2026-12-04 · run hub-promote/20261204T171739Z · env hub-m5+m2-runner · scenario m2-canary-rejected-then-replay-applied-2-runs · commit a0d3ed27 · proves E2
+**Open decision (operator):** hub `authorized_keys` line 2 still authorizes m2's agent key `SHA256:4SMep…` with no options (the root exposure; the fix only stops ssh offering it)
 **Triage:** P0 → v1.48.0 (operator, 2026-12-04)
 **Branch:** k3d-manager-v1.48.0
 **Prior art:** `docs/bugs/2026-08-24-e2e-publish-back-source-pin-durability.md` (exact-slug pass 2 by name) — read, different root cause (the `from=` source pin, not the key choice). `make find-similar-docs` not run (no embeddings credential this session).
