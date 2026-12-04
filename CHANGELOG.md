@@ -2,6 +2,24 @@
 
 ## [Unreleased]
 
+## [1.48.0] - 2026-12-04
+
+### Added
+
+- **Cloud-bridge offline test diagnostics (`test-run-diagnostics`).** A cloud agent asks once and gets, in seconds, the last recorded `test-all` run: passed, failed or incomplete, its counts, missing stages and the failing BATS cases with short, redacted reasons. No test runs remotely, a request cannot choose a file or command, and no credential, home path or raw log reaches the `cloud-requests` branch.
+- **Webhook job ledger.** Every webhook job's status goes through one writer. After a webhook restart, a job whose process still runs shows as `detached` and keeps blocking other cluster and make jobs until it ends or hits its timeout. A job whose process is gone shows as `lost` (not `failed`) with its start time, process and the next command to run. A cluster-changing request (`up`, `down`, `refresh`, `resume`) that names no cluster is refused with the list of clusters to choose from, whether it came from the API, a slash command or a thread command. No token or request text is recorded.
+- **Coordinator activity analysis (`bin/k3dm-coord-activity`).** Reads Claude Code transcript structure (usage, model, timestamps; never message text) and reports aggregate token use per activity, so the question "does a bug sweep use the weekly quota slowly?" has numbers. Subagent entries get their own row.
+- **Operator "waiting on you" queue (`bin/k3dm-waiting`).** One read-only list of what waits on the operator: a red release-branch CI head, exited-not-landed dispatches and PRs waiting to merge, each with the next step; `--json` for machines, `--offline` skips the network sources. `--notify-ci-red` sends one notice per red head commit. It never edits the operator's tmux setup.
+- **Commit-email allowlist guard.** Pre-commit, pre-push and one CI step refuse a commit or push whose author, committer or tagger email is outside an allowlist (the operator's personal address, GitHub noreply and GitHub's web-merge address). Refusal only, no history rewrite.
+- **Slack agent dispatch, hub records and route policy (plan 6, child A1).** Dispatch records, the runner role and route policy, Worker `s` ids and the Approve card blocks are in place on the hub. The Slack routes, parser and M4 runner (children A2, A3, B, C) are not in this release.
+
+### Fixed
+
+- **e2e results reach the hub again.** m2's publish-back SSH ran a login shell instead of the forced command, so results stopped arriving. Live-verified 2026-12-04.
+- **Hub Grafana share links** pointed at `localhost:3000`; they now use the public Grafana URL. Live-verified 2026-12-04.
+- **password-bundle enrolment works on age 1.4.** age 1.4.0 makes post-quantum hybrid keys by default, and the bundle refused every one. Enrolment now makes a classic X25519 `age1…` key and checks it before the Keychain write; hybrid keys are still refused (offline-tested on age 1.4.0 and 1.1.1, bash 5 and 3.2; live check pending a laptop re-enrolment).
+- **Tests:** `hub_deploy.bats` no longer races its own background checkout for `index.lock`, nor fails when `TMPDIR` contains `cloud-bridge`; the commit-email pre-commit test stubs `_agent_lint` in CI; the p4b probe's launchd label has a hub classification, so release-branch CI is green.
+
 ## [1.47.0] - 2026-12-02
 
 ### Added

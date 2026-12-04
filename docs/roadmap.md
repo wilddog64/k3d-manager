@@ -791,6 +791,8 @@ carried from v1.47.0 plan 2. A Slack message `codex dispatch <slug>` in the hub 
 the m4 runner starts the dispatch. P1 (threaded card) and P3 (event routing) proven live 2026-12-02; P2/P4 open; child specs
 A/B/C to write after the rev 3 Neon findings are checked. **v1.48.0 holds six plans (cap exception).**
 
+**Release scope (operator, 2026-12-04: "yes"):** v1.48.0 ships plans 1–4, plan 6 child A1 (`17ee02e6`, hub dispatch records and route policy) and the unplanned commit-email allowlist guard. Plan 5 (coordinator rotation trial) and plan 6 children A2, A3, B and C are carried out; v1.49.0 already holds five plans, so the 2026-12-06 groom places them by displacing a not-started plan or parks them in the backlog.
+
 ### Candidate milestone — v1.49.0
 
 **Cloud-bridge Vault health** (operator, 2026-10-23, same request). Branch `k3d-manager-v1.49.0`, cut
