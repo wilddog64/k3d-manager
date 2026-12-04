@@ -1,6 +1,8 @@
 # tw-stock-demo v0.0.13 — volume and turnover bar charts: a y-axis you can read
 
-**Status:** DRAFT rev 2 — Neon + Fable blind reviews folded in (see Review dispositions); intents not yet approved
+**Status:** READY rev 2 — Neon + Fable blind reviews folded in (see Review dispositions); intents approved; dispatched to Luna 2026-12-04
+**Intent approved:** operator, 2026-12-04
+**Intent approval words:** "approved" (operator, 2026-12-04, approving the I1–I3 intent lines of both v0.0.13 and v0.0.14 rev 2 sent that day)
 **Approval:**
 - operator, 2026-12-04 — "would max() work?" → "yes, please" (fit the axis to the data);
 - "let's start with default" (volume in 張, panel height 6);
