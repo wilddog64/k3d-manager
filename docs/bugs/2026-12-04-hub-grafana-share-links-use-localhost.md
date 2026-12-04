@@ -1,11 +1,12 @@
 # Hub Grafana public-dashboard share links point at localhost:3000, not grafana.3ai-talk.org
 
-**Status:** LANDED — `d40d1be8` on k3d-manager-v1.48.0 (hub-grafana-root-url, offline_tested: 13/13 bats bash 5 + 3.2, pre-fix red, positive controls each red, helm template shows [server] with [paths] kept); live E2 after promote
+**Status:** LIVE-VERIFIED — `d40d1be8` via deploy/hub `962d8bcc` (2026-12-04 14:05Z): Grafana boot `appUrl` https://grafana.3ai-talk.org/ (was http://localhost:3000/); operator's share dialog gives https://grafana.3ai-talk.org/public-dashboards/7e83d1a6… after a page reload ("now it is correct"); login, health and port-forward unchanged
+**Live evidence:** 2026-12-04 · run hub-promote/20261204T135652Z · env hub-m5-grafana-12.4.15 · scenario share-dialog-link-uses-grafana.3ai-talk.org · commit d40d1be8 · proves E2
+**Fix commit:** d40d1be8
 **Priority:** P2 (proposed; Neon classifies)
 **Introduced by:** pre-existing
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown
-**Waiting on:** live check — since 2026-12-04 (needs make hub-deploy)
 **Prior art:** not run — `make find-similar-docs` had no embeddings credential (keychain locked); `git grep -n -i -E "root_url|localhost:3000|share link" docs/bugs docs/issues` found `docs/bugs/v1.6.4-bugfix-grafana-tunnel-wrong-port.md` (read, different root cause: the tunnel's target port, not Grafana's generated URLs)
 **Classified:** P2 by gemini-4-neon-medium (blind, doc only), 2026-12-04 — broken share (and likely alert) links with a manual URL-replacement workaround
 **Triage:** patch → v1.48.0 (operator 2026-12-04: "I do think we need to fix localhost issue"; the friend cannot open a localhost link)

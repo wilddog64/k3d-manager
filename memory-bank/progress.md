@@ -121,3 +121,4 @@
 - 2026-12-04 — v0.0.14a spec rev 2 (Neon APPROVE WITH NITS folded in; boundary cases rising31/warmup14/bear 29->30; literals checked with independent impl) dispatched to Luna as tsd-v0014a-review-fixes. WIP: hub-grafana-root-url + tsd-v0014a-review-fixes.
 - 2026-12-04 — v0.0.14a LANDED c30a056; PR #16 review addressed, CLEAN. root_url fix LANDED d40d1be8. New P1 (Neon) password-bundle rejects age 1.4 PQ keys.
 - 2026-12-04 — PR #16 merged 0f22a5e7; pin bump 962d8bcc. P1 age 1.4 fix spec rev 1 (classic keys only).
+- 2026-12-04 — deploy 962d8bcc; v0.0.14 + Grafana root_url LIVE-VERIFIED; audit token rotated; P0/P1 spec reviews running.

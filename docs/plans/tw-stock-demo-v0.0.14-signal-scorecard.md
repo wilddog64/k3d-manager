@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.14 — 多空訊號 (TAIEX): six signals and how often each was right
 
-**Status:** LANDED — tw-stock-demo@e736a484 (auto: land 2026-12-03; verify pending); v0.0.13 merged (`62cbd112`); branch `v0.0.14` cut from it 2026-12-04; dispatch approved by operator 2026-12-04 ("go ahad to start v0.0.14"); Neon + Fable reviews folded in; intents approved
+**Status:** LIVE-VERIFIED (2026-12-04, merge `0f22a5e7` via deploy/hub `962d8bcc`: share render + 28/28 cells match independent recompute) — was LANDED — tw-stock-demo@e736a484 (auto: land 2026-12-03; verify pending); v0.0.13 merged (`62cbd112`); branch `v0.0.14` cut from it 2026-12-04; dispatch approved by operator 2026-12-04 ("go ahad to start v0.0.14"); Neon + Fable reviews folded in; intents approved
 **Intent approved:** operator, 2026-12-04
 **Intent approval words:** "approved" (operator, 2026-12-04, approving the I1–I3 intent lines of both v0.0.13 and v0.0.14 rev 2 sent that day)
 **Approval:** operator, 2026-12-04:
