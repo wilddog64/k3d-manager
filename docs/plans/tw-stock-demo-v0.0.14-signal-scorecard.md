@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.14 — 多空訊號 (TAIEX): six signals and how often each was right
 
-**Status:** READY rev 2 — HOLD: dispatch only after v0.0.13 merges to tw-stock-demo `main` (layout dependency); Neon + Fable reviews folded in; intents approved
+**Status:** READY rev 2 — v0.0.13 merged (`62cbd112`); branch `v0.0.14` cut from it 2026-12-04; dispatch approved by operator 2026-12-04 ("go ahad to start v0.0.14"); Neon + Fable reviews folded in; intents approved
 **Intent approved:** operator, 2026-12-04
 **Intent approval words:** "approved" (operator, 2026-12-04, approving the I1–I3 intent lines of both v0.0.13 and v0.0.14 rev 2 sent that day)
 **Approval:** operator, 2026-12-04:
