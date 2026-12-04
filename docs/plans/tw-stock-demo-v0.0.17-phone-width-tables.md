@@ -1,12 +1,13 @@
 # tw-stock-demo v0.0.17 — tables that work on a phone (Valuation, 均線趨勢 (MA20), 近10個交易日, KD row)
 
-**Status:** SPEC — rev 2, 2026-12-04 (blind reviews by Fable and Neon, both NEEDS FIXES, all findings taken; KD row added by the operator); intents await approval
+**Status:** SPEC — rev 2, 2026-12-04 (blind reviews by Fable and Neon, both NEEDS FIXES, all findings taken; KD row added by the operator); intents approved, dispatch next
 **Source:** `docs/tw-stock-demo/bugs/2026-12-04-tw-stock-demo-tables-cut-off-at-phone-width.md` (folds in
 `docs/tw-stock-demo/bugs/2026-12-01-tw-stock-demo-valuation-pb-column-cut-off.md`); the KD (9,3,3) row seen in the
 v0.0.16 live check
 **Operator decisions (2026-12-04):** "Wrap + trim columns (Recommended)"; dates "Short date MM/DD (Recommended)"; the
 two wide tables "Freeze first column (Recommended)"; KD row "Add to v0.0.17"
-**Intent approved:** (pending)
+**Intent approved:** operator, 2026-12-04
+**Intent approval words:** "Approved" (E1/E2 intents as sent with rev 2)
 **Repo / branch:** `wilddog64/tw-stock-demo`, new branch `v0.0.17` from `main` @ `dc2bbfc`
 **Implementer:** Luna (codex). **Verifier:** Claude.
 **Risk:** low–medium (dashboard JSON and tests; one SQL ordering trap, below)
