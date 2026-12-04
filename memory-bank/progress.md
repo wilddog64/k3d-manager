@@ -1,4 +1,5 @@
 
+- 2026-12-04 — v1.48.0 release PR #169 opened (normal, not draft) at 5951c37b. Copilot API request shows in GraphQL reviewRequests but no timeline review_requested event: operator asked to click Copilot under Reviewers.
 - 2026-12-04 — v1.48.0 scope (operator "yes"): plans 1–4 + plan 6 A1 + commit-email guard ship; plan 5 and plan 6 A2/A3/B/C carried out (Release lines "unplaced", groom 12-06 places them; v1.49.0 full). CHANGELOG [1.48.0] written; release PR next.
 - 2026-12-04 — PR #20 Neon review APPROVE, no findings (docs/issues/2026-12-04-tw-stock-demo-pr20-neon-review.md); waits on operator review/argon + merge.
 - 2026-12-04 — v0.0.18 LANDED tw-stock-demo@5501d78b: Claude verify (test-all green, bd631a04 red 2/16, h4 mutant red, dashboard diff = panel 11 h only); offline_tested mark; PR #20 opened; Neon PR review brief docs/plans/review-tw-stock-demo-pr20.md; tsd-pr20-neon-review started (--role review --parent tsd-v0018-trend-tile); PR #20 CI test-all green x2.
