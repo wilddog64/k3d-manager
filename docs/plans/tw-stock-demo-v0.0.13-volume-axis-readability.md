@@ -36,7 +36,7 @@ All three bar panels share one ECharts script, `dashboards/echarts/bars.js`:
   usually use for volume, instead of shares. The turnover panels are already in 億元 and only need the tick count.
 - Tests: `tests/test_assets.py` already parses the ECharts scripts (`test_echarts_panel_contracts`, `:284-287`); add
   assertions for the axis options, the formatter table (0, 9,999, 10,000, 123,456,789, null), the `niceCeil` table
-  (0 → default, 1 → 5, 93,456,789 → 95,000,000, 100,000,000 → 100,000,000, 123,456,789 → 150,000,000) and the panel heights; pre-fix red on `splitNumber: 2`,
+  (0 → default, 1 → 1, 9,999 → 10,000, 93,456,789 → 95,000,000, 100,000,000 → 100,000,000, 123,456,789 → 150,000,000) and the panel heights; pre-fix red on `splitNumber: 2`,
   no `max`, and `h: 4`.
 - Live check: the operator's phone view of both dashboards, including the external share link.
 
