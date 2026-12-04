@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.13 — volume and turnover bar charts: a y-axis you can read
 
-**Status:** READY rev 2 — Neon + Fable blind reviews folded in (see Review dispositions); intents approved; dispatched to Luna 2026-12-04
+**Status:** LANDED — tw-stock-demo@9eaa6226 on branch v0.0.13 (land 2026-12-04, out-of-scope fixture approved by the operator); offline_tested; release PR, pin bump and live check pending
 **Intent approved:** operator, 2026-12-04
 **Intent approval words:** "approved" (operator, 2026-12-04, approving the I1–I3 intent lines of both v0.0.13 and v0.0.14 rev 2 sent that day)
 **Approval:**
@@ -160,7 +160,7 @@ Evidence (k3d-manager repo): `docs/tw-stock-demo/evidence/2026-12-04-v0.0.13-pro
 | `dashboards/tw-stock-demo.json` | panels 7 and 9 `getOption`; panel 7 SQL and title; the `gridPos` table above |
 | `dashboards/tw-stock-taiex.json` | panel 2 `getOption`; the `gridPos` table above |
 | `tests/test_echarts_scripts.py` | step table, harness formatter probes, old-vs-new JSON |
-| `tests/fixtures/` | one JSON file: pre-change `bars.js` output on the new frames |
+| `tests/fixtures/bars_prechange.json` | pre-change `bars.js` output on the new frames (rev 2 listed only the folder; land refused it as out of scope; operator approved the out-of-scope land 2026-12-04: "approved") |
 | `tests/test_assets.py` | `:224`, `:255`, `:273`, `:314`, `:319`; share `gridPos` and `_disjoint` |
 | `tests/test_sql.py` | `:149` lookup by id, `:228-230` 張 |
 | `CHANGELOG.md`, `docs/data-model.md` | as above |
