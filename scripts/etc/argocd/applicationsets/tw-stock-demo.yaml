@@ -27,7 +27,7 @@ spec:
         namespace: stock-demo
       sources:
         - repoURL: https://github.com/wilddog64/tw-stock-demo
-          targetRevision: 0f22a5e71edb606beeace2663c252cb9a10cf15e  # tw-stock-demo v0.0.14 (PR #16 merge: 多空訊號 scorecard panel 5)
+          targetRevision: 1016f1e0f62694555ee9dd0f3294b3a411a8cd83  # tw-stock-demo v0.0.15 (PR #17 merge: MA5 signal explained in five lines, panel 5 整理 rows)
           path: .
         - repoURL: https://github.com/wilddog64/k3d-manager
           targetRevision: '${K3D_MANAGER_BRANCH}'
