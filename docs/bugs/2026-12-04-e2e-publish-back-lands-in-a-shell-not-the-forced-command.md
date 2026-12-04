@@ -1,11 +1,12 @@
 # m2's e2e results stop reaching the hub: the publish-back SSH lands in a login shell, not the forced command
 
-**Status:** OPEN — triaged P0 (operator), fix spec rev 3 below (two Neon rounds folded in); intents approved 2026-12-04
+**Status:** LANDED — k3d-manager@a0d3ed27 (Claude verify: bats 100/100 bash 5, 12/12 bash 3.2 filtered, shellcheck clean, 5 new tests red on pre-fix, 8/8 mutants red); waiting on hub-deploy and the E2 replay
+**Fix commit:** a0d3ed27
 **Priority:** P0 (operator, 2026-12-04: "P0 and P1 all have to fix before v1.48.0 ship")
 **Introduced by:** pre-existing (`_e2e_publish_back_push` never set `IdentitiesOnly`). It became live when the hub's `~/.ssh/authorized_keys` was rewritten on 2026-11-26 07:54 PST with an unrestricted entry for a key that m2's ssh agent holds.
 **Should have been caught by:** offline test (the push argv was never asserted to pin its identity)
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-04 (intent approval)
+**Waiting on:** live check — since 2026-12-04 (operator hub-deploy, then E2 replay with the operator's go)
 **Triage:** P0 → v1.48.0 (operator, 2026-12-04)
 **Branch:** k3d-manager-v1.48.0
 **Prior art:** `docs/bugs/2026-08-24-e2e-publish-back-source-pin-durability.md` (exact-slug pass 2 by name) — read, different root cause (the `from=` source pin, not the key choice). `make find-similar-docs` not run (no embeddings credential this session).

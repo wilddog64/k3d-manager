@@ -30,6 +30,7 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 
 ## Log
 - Older entries: `memory-bank/archive/activeContext-2026-12-02.md`, then `activeContext-log-thru-2026-11-30.md`.
+- 2026-12-04: P0 `e2e-publish-back-identities-only` LANDED a0d3ed27 + offline_tested mark (evidence scratchpad p0-evidence.txt). Next: CI green → operator `make hub-deploy REF=<head>` → E2 canary + `make e2e-replay RUNNER=m2` (needs go) before 2026-12-05 10:00Z. P1 and v0.0.15 exited, verify pending.
 - 2026-12-04: v0.0.15 intents approved; branch v0.0.15 cut from tw-stock-demo main; dispatched `tsd-v0015-signal-explanation` (Luna). Open dispatches: 3/3.
 - 2026-12-04: v0.0.15 spec rev 2 (Neon NEEDS FIXES folded; Grafana 12.4.15 TableNG wrapText+color-background proved from source). ideas.md +1: modularize + rename k3dm-codex-dispatch → k3dm-agent-dispatch, before the dispatch web UI, at a release boundary with zero open dispatches.
 - 2026-12-04: Orca decision (operator): roll our own web UI (stdlib http.server, separate from k3dm-webhook), no desktop app, Orca not adopted; recorded on the ideas row.
