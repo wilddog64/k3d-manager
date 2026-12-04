@@ -1,2 +1,2 @@
 
-- 2026-12-04 — tw-stock-demo PR #19 merged bd631a04 (tree equals landed 040b1f47); hub pin bumped to it. Next: operator make hub-deploy, then Claude E2 + operator phone check.
+- 2026-12-04 — v0.0.17 deployed (deploy/hub 45c2326a; ArgoCD [bd631a04,45c2326a] Healthy). Claude E2 on TAIEX share passed at 402/1400 (panel 4 frozen date, swipes 100 px, no inner scroll; KD row 56 px; 0 clipped cells; values = grafana_ro). Main dashboard (Valuation, MA20) needs operator logged-in phone check (no public token on record). Evidence v0017-e2-live.txt.
