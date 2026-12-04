@@ -1,3 +1,4 @@
+- 2026-12-04 — ideas row: expiry dates on Claude memories + session-start check (from dev.to Pip/Memory Bank comparison).
 - 2026-12-04 — v0.0.16 Luna dispatch tsd-v0016-review-followups started.
 - 2026-12-04 — v0.0.16 intents approved by operator; spec READY.
 - 2026-12-04 — v0.0.16 spec rev 2 after Neon NEEDS FIXES (all 6 taken); waits on operator intent approval.
