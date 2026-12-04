@@ -2,7 +2,8 @@
 
 **Status:** REVIEW BRIEF — 2026-12-04 · reviewer: Neon (blind; medium risk)
 **Repo / branch:** k3d-manager `k3d-manager-v1.48.0` (spec), tw-stock-demo `main` @ `0f22a5e7` (code), read only
-**Intent approved:** (pending — intents go to the operator after this review)
+**Intent approved:** operator, 2026-12-04
+**Intent approval words:** "1. looks good but need to be Chiese (short but precise) 2. go with A but need to consider mobile device as well 3. yes 4. let's share dashboard for now" (go-ahead for the v0.0.15 spec; its I1/I2 intents go to the operator after this review)
 **Role:** review — change no files, make no network request; your last message is the review.
 
 ## Files
