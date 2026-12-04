@@ -30,6 +30,7 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 
 ## Log
 - Older entries: `memory-bank/archive/activeContext-2026-12-02.md`, then `activeContext-log-thru-2026-11-30.md`.
+- 2026-12-04: ideas.md +2 rows: Orca-style dispatch UI (stablyai/orca MIT, evaluate as front end first) and dispatch ledger feed to hub (groom with 2026-11-14 row).
 - 2026-12-04: tw-stock-demo v0.0.15 spec rev 1 written (operator: Chinese short/precise, layout A + mobile, panel 5 整理 split, share dashboard only); Neon review `tsd-v0015-spec-neon` started.
 - 2026-12-04: P0/P1 intents approved; both dispatched to Luna (`e2e-publish-back-identities-only`, `pb-age-pq-classic-keys`). Public link `7e83d1a6…` (main dashboard) broken by design: public dashboards don't substitute `$code` — operator to revoke; share link `12847518b7724206a8dd1c1996258606` works. tw-stock-demo v0.0.15 stub `docs/plans/tw-stock-demo-v0.0.15-signal-explanation.md` (explain MA5 signal), waiting on operator wording/layout.
 - 2026-12-04: P0 (`e2e-publish-back-identities-only`) and P1 (`pb-age-pq-classic-keys`) fix specs at rev 3 after two Neon rounds (r1 NEEDS FIXES design + tests; r2 NEEDS FIXES test precision only, design confirmed). DR key how-to captured as `docs/bugs/2026-12-04-hub-dr-key-howto-makes-post-quantum-key-on-age-1-4.md` (Neon P2, awaits triage). Next: operator approves E1/E2 intents → dispatch both to Luna; P0 deploy + replay before 2026-12-05 10:00Z.
