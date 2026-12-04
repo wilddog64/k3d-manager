@@ -7,7 +7,7 @@
 **Should have been caught by:** offline test (the push argv was never asserted to pin its identity)
 **Introducing change reviewed:** unknown
 **Live evidence:** 2026-12-04 · run hub-promote/20261204T171739Z · env hub-m5+m2-runner · scenario m2-canary-rejected-then-replay-applied-2-runs · commit a0d3ed27 · proves E2
-**Open decision (operator):** hub `authorized_keys` line 2 still authorizes m2's agent key `SHA256:4SMep…` with no options (the root exposure; the fix only stops ssh offering it)
+**Line 2 hardened:** 2026-12-04 17:45Z, operator go ("Yes") — see Follow-up below
 **Triage:** P0 → v1.48.0 (operator, 2026-12-04)
 **Branch:** k3d-manager-v1.48.0
 **Prior art:** `docs/bugs/2026-08-24-e2e-publish-back-source-pin-durability.md` (exact-slug pass 2 by name) — read, different root cause (the `from=` source pin, not the key choice). `make find-similar-docs` not run (no embeddings credential this session).
@@ -246,3 +246,13 @@ resolves over IPv6 on the LAN), and an IPv4-only limit would refuse it.
 
 **Not in scope (operator decision):** line 1 (`cliang@MacBook-Air`) and line 5 (`operator-ipad-break-glass`) are also
 unrestricted. Line 5 must keep working from anywhere if it is the travel break-glass key.
+
+**Applied 2026-12-04 ~17:45Z (Claude, operator go "Yes"):** backup `~/.ssh/authorized_keys.bak-20261204` on the hub;
+line 2 now starts `from="192.168.39.0/24,100.64.0.0/10,fe80:*,fd7a:115c:a1e0::/48"`, the other 4 lines unchanged, mode 600.
+- `fe80::/10` did **not** work: sshd sees link-local sources with the zone (`fe80::3d:29d:1e65:44a8%en0`) and the CIDR
+  entry refused the by-name login (`Permission denied (publickey)`). The text pattern `fe80:*` matches it.
+- After: from m2, by name (source `fe80::…%en0`), by IPv4 (`192.168.39.164`) and over Tailscale (`100.103.207.47`
+  to `100.107.1.57`) all log in; publisher canary still `empty payload on stdin`, audit `outcome=rejected` 17:43:27Z.
+- Negative control: m2's key alone (forwarded agent, `IdentityFile=/dev/null`) from `127.0.0.1` on the hub is refused.
+- Line 1 is m4's `id_ed25519` (`SHA256:PT5hg…`; comment is the pre-rename hostname) and is the m4→m5 login; line 5 is the
+  iPad break-glass key. Both remain unrestricted (operator decision).
