@@ -71,6 +71,26 @@ def _get_cloud_runner_token():
     return _keychain_secret("k3dm-webhook-token-cloud-runner") or None
 
 
+def _get_dispatch_runner_token():
+    token = os.environ.get("K3DM_WEBHOOK_TOKEN_DISPATCH_RUNNER")
+    if token:
+        return token
+    return _keychain_secret("k3dm-webhook-token-dispatch-runner") or None
+
+
+def dispatch_allowlist():
+    """Read the current Slack dispatch allowlist from Keychain, failing closed."""
+    import re
+    try:
+        raw = _keychain_secret("k3dm-slack-dispatch-allowlist")
+    except Exception:
+        return frozenset()
+    if not raw:
+        return frozenset()
+    return frozenset(item for item in re.split(r"[\s,]+", raw.strip())
+                     if re.fullmatch(r"[A-Z0-9]{2,32}", item))
+
+
 def _resolve_token_role(presented):
     """Return the role bound to the presented bearer, or None if unknown."""
     if not presented:
@@ -84,6 +104,9 @@ def _resolve_token_role(presented):
     cloud_runner_token = _get_cloud_runner_token()
     if cloud_runner_token and hmac.compare_digest(presented, cloud_runner_token):
         return "cloud-runner"
+    dispatch_runner_token = _get_dispatch_runner_token()
+    if dispatch_runner_token and hmac.compare_digest(presented, dispatch_runner_token):
+        return "dispatch-runner"
     return None
 
 

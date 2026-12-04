@@ -33,7 +33,10 @@ _ROLE_DEFAULT = "admin"
 # never a tier, so one cannot transitively grant every lower-ranked target.
 CLOUD_RUNNER_TARGETS = {"e2e-remote", "e2e", "e2e-sandbox"}
 CLOUD_RUNNER_LIFECYCLE = {"cluster-up@aws", "cluster-down@aws"}
-_ROLE_CAPABILITIES: dict = {"cloud-runner": CLOUD_RUNNER_TARGETS | CLOUD_RUNNER_LIFECYCLE}
+_ROLE_CAPABILITIES: dict = {
+    "cloud-runner": CLOUD_RUNNER_TARGETS | CLOUD_RUNNER_LIFECYCLE,
+    "dispatch-runner": {"slack-dispatch-claim", "slack-dispatch-note"},
+}
 
 _RATE_WINDOW_SECS = 60
 _RATE_MAX_DEFAULT = int(os.environ.get("K3DM_RATE_MAX_PER_MIN", "60"))
@@ -153,9 +156,13 @@ def _role_allows(actual_role, required_role):
 
 def _policy_allows(role, policy):
     """Authorize a request role against an effective policy; unranked roles need a capability set."""
+    if "roles" in policy and role not in policy["roles"]:
+        return False
     if role in _ROLE_CAPABILITIES:
         name = policy["name"]
         capabilities = _ROLE_CAPABILITIES[role]
+        if role == "dispatch-runner":
+            return name in capabilities
         if name.startswith("make:"):
             return name.removeprefix("make:") in capabilities
         if name in {"cluster-up", "cluster-down"}:
@@ -164,6 +171,19 @@ def _policy_allows(role, policy):
     if role not in _ROLE_LEVELS:
         return False
     return _role_allows(role, policy["min_role"])
+
+
+def dispatch_route_policy(path):
+    """Return the capability policy for one dispatch runner endpoint."""
+    import re
+    from slack_dispatch.records import S_ID_RE
+    if path == "/api/v1/slack-dispatch/claim":
+        return {"action_name": "slack-dispatch-claim", "min_role": "admin", "roles": {"dispatch-runner"}}
+    match = re.fullmatch(r"/api/v1/slack-dispatch/([^/]+)/note", path)
+    if match and S_ID_RE.fullmatch(match.group(1)):
+        return {"action_name": "slack-dispatch-note", "min_role": "admin",
+                "roles": {"dispatch-runner"}, "record_id": match.group(1)}
+    return None
 
 
 def _action_policy(path, body):
@@ -196,6 +216,9 @@ def effective_policy(route, path, body):
         return dynamic
     min_role = strictest_role(route["min_role"], (dynamic or {}).get("min_role"))
     result = {"name": (dynamic or {}).get("name") or route["action_name"], "min_role": min_role}
+    for source in (route, dynamic or {}):
+        if "roles" in source:
+            result["roles"] = set(source["roles"])
     if dynamic and "provider" in dynamic:
         result["provider"] = dynamic["provider"]
     return result
@@ -209,7 +232,7 @@ def _audit_remote_action(path, action_name, actor, role, allowed, body=None, rea
             "path": path,
             "action": action_name,
             "actor": actor,
-            "role": _normalize_actor_role(role),
+            "role": role if role in _ROLE_CAPABILITIES else _normalize_actor_role(role),
             "allowed": bool(allowed),
             "reason": reason,
             "provider": (body or {}).get("provider", ""),

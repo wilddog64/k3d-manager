@@ -701,3 +701,36 @@ test('cloud request presses require allowlisting and re-authentication', async (
     if (!authorized) assert.match(JSON.parse(worker.fetches[0].init.body).text, /you are not authorized to approve or deny cloud requests/)
   }
 })
+
+test('s dispatch approval and denial use dispatch wording and record the first decision', async () => {
+  for (const [action, decision, expected] of [
+    ['hermes_approve', 'approve', 'Approved — the dispatch runner picks it up on its next poll.'],
+    ['hermes_deny', 'deny', 'Denied — nothing will run.'],
+  ]) {
+    const kv = fakeKv(); await kv.put('reauth:UAPPROVER1', '1')
+    const worker = loadWorker({ APPROVALS_KV: kv, APPROVER_ALLOWLIST: 'UAPPROVER1' })
+    const value = 's1-0123abcd|0123456789abcdef'
+    const press = () => signed('/slack/interactivity', interactivityBody('UAPPROVER1', action, value))
+    await worker.dispatch(press())
+    assert.equal(JSON.parse(await kv.get('approval:s1-0123abcd')).decision, decision)
+    assert.equal(JSON.parse(worker.fetches[0].init.body).text, expected)
+    const count = kv.puts.length
+    await kv.put('reauth:UAPPROVER1', '1')
+    await worker.dispatch(press())
+    assert.equal(kv.puts.length, count + 1)
+    assert.match(JSON.parse(worker.fetches.at(-1).init.body).text, /already decided/)
+  }
+})
+
+test('s dispatch clicks require channel re-auth and authorization wording', async () => {
+  for (const [user, reauth, expected] of [
+    ['UOTHER', true, 'You are not authorised to approve or deny agent dispatches.'],
+    ['UAPPROVER1', false, 'Run /hermes-auth in the channel (slash commands do not work in threads), then press the button here again.'],
+  ]) {
+    const kv = fakeKv(); if (reauth) await kv.put('reauth:UOTHER', '1')
+    const worker = loadWorker({ APPROVALS_KV: kv, APPROVER_ALLOWLIST: 'UAPPROVER1' })
+    await worker.dispatch(signed('/slack/interactivity', interactivityBody(user, 'hermes_approve', 's1-0123abcd|0123456789abcdef')))
+    assert.equal(await kv.get('approval:s1-0123abcd'), null)
+    assert.equal(JSON.parse(worker.fetches[0].init.body).text, expected)
+  }
+})
