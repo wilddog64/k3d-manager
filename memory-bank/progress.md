@@ -107,3 +107,4 @@
 - 2026-12-04 — operator approved intents for tw-stock-demo v0.0.13 + v0.0.14 rev 2 ("approved"). v0.0.13 READY, dispatching to Luna on branch v0.0.13 (cut from main 0d19a7c); v0.0.14 READY on HOLD until v0.0.13 merges.
 - 2026-12-04 — dispatched tsd-v0013-volume-axis (codex gpt-6-luna, tw-stock-demo v0.0.13, worktree ~/.local/share/k3d-manager/worktrees/v0.0.13/tsd-v0013-volume-axis). Verify with /verify-dispatch on exit; gate make test-all (Docker test-sql) outside sandbox.
 - 2026-12-04 — ideas row: global daily AI spend ceiling for Slack agent commands (from dev.to multi-account abuse article).
+- 2026-12-04 — tw-stock-demo docs/future-broker-integration.md (not planned; stage 0 questions, 4 stages, guardrails) + README row, pushed to tw-stock-demo v0.0.13 @ 524f768 (rides the v0.0.13 release PR; Luna's land will merge over it). Note: local make lint fails (pyflakes not installed) — fix before verifying v0.0.13.
