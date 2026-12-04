@@ -1,12 +1,11 @@
 # tw-stock-demo: three tables cut off columns on a phone (Valuation, 均線趨勢 (MA20), 近10個交易日)
 
-**Status:** OPEN — captured 2026-12-04; fix spec rev 2 (v0.0.17), intents await approval
+**Status:** LIVE-VERIFIED — operator "pass" 2026-12-04 on tw-stock-demo v0.0.17 (bd631a04, deploy/hub 45c2326a)
 **Priority:** P3 (proposed; cosmetic, the columns are reachable by a sideways swipe inside the table)
 **Classified:** P2 by Neon (gemini-4-neon-high, blind, from the doc alone), P3 by Fable (blind), 2026-12-04 — P2 stands until the operator decides
 **Introduced by:** pre-existing (Grafana 12.4.15 TableNG column floor; every table since v0.0.4 with no width settings)
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-04
 **Triage:** patch → tw-stock-demo v0.0.17 (operator, 2026-12-04: "Yes, and have fable/neon reviewed then send me intents")
 **Branch:** tw-stock-demo `v0.0.17`
 **Prior art:** `docs/tw-stock-demo/bugs/2026-12-01-tw-stock-demo-valuation-pb-column-cut-off.md` (exact-slug pass 2 unavailable: login keychain locked, no embeddings credential) — read; same root cause for the Valuation table, folded into this bug

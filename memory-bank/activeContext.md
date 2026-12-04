@@ -1,3 +1,10 @@
+## Handoff — 2026-12-04 (tw-stock-demo v0.0.17 done; v0.0.18 next)
+
+- v0.0.17 LIVE-VERIFIED (marks recorded). Evidence `~/.local/share/k3d-manager/worktrees/v0.0.17/tsd-v0017-phone-tables.run/v0017-e2-live.txt`.
+- NEXT: send operator the v0.0.18 E1/E2 intents (spec `docs/plans/tw-stock-demo-v0.0.18-trend-tile-height.md`, Neon APPROVE); on approval write `**Intent approved:**`, dispatch Luna (branch v0.0.18 from main bd631a04), verify (tick every Change bullet against the diff), land, PR, Neon PR review, merge, pin bump, hub-deploy, live check.
+- Optional P3 to offer: panel 4 `locale` unit drops trailing zero (`40,474.3`), pre-existing.
+- Owed: P1 age live check; four bug captures (argocd bats bash 3.2, hub VCT drift, fast gate under /tmp, reviews without --role); hermes.md:698 `-U`; malformed ideas row; Sunday 12-06 groom; v1.48.0 release PR; stale tsd-v0016-spec-neon; operator revoke main-dashboard public link 7e83d1a6.
+
 ## Handoff — 2026-12-04 10:30 PST — P0 and v0.0.15 live-verified — START HERE
 
 - **Operator:** on the iPad (Termius over Tailscale to m5; m2 is the travel console). Only you: merges, `make hub-deploy`, intents and scope exceptions, live go-aheads, laptop re-enrol for P1.
@@ -168,6 +175,7 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 - 2026-12-03 — PHONE CHECK PASSED (operator, 15:25 phone, main dashboard): TAIEX panel and K-line 2330 panel both show 最低 beside its arrow, no date overlap; 最高 unchanged. Hub on 043d24e2 (pin 0d19a7c9). ArgoCD hub-tw-stock-demo Synced/Healthy pending the 3 pre-existing OutOfSync resources.
 - 2026-12-03 — ExternalSecret drift fix: stock-demo-pg and tw-stock-demo-grafana-datasource manifests now state the defaults ESO fills in live (deletionPolicy, engineVersion, mergePolicy, conversionStrategy, decodingStrategy, metadataPolicy). argocd_tw_stock_demo.bats 16/16 bash 5. Needs hub-deploy after CI green to clear OutOfSync.
 - 2026-12-03 — plan 6 child specs A/B/C intents APPROVED by operator ("ok, intents approved"). Reviews (Neon/Fable) and A1/A2 split still open; nothing dispatched; P2 and P4 open.
+- 2026-12-04 — v0.0.17 LIVE-VERIFIED: operator "pass"; deployed + live_verified marks for tsd-v0017-phone-tables and tsd-v0017-child-a @ bd631a04 (main dashboard phone view not checked directly). v0.0.18 tile spec: Neon APPROVE, no findings; E1/E2 intents next to operator.
 - 2026-12-04 — Operator desktop view: v0.0.17 stretched 均線趨勢 tile (h 3→7) into a big red block. Captured P3 docs/tw-stock-demo/bugs/2026-12-04-tw-stock-demo-trend-tile-stretched-into-red-block.md; operator chose A (tile back to h 3) → spec docs/plans/tw-stock-demo-v0.0.18-trend-tile-height.md; Neon review tsd-v0018-spec-neon. v0.0.17 live_verified still waits on operator pass.
 - 2026-12-04 — v0.0.17 deployed (deploy/hub 45c2326a; ArgoCD [bd631a04,45c2326a] Healthy). Claude E2 on TAIEX share passed at 402/1400 (panel 4 frozen date, swipes 100 px, no inner scroll; KD row 56 px; 0 clipped cells; values = grafana_ro). Main dashboard (Valuation, MA20) needs operator logged-in phone check (no public token on record). Evidence v0017-e2-live.txt.
 - 2026-12-04 — tw-stock-demo PR #19 merged bd631a04 (tree equals landed 040b1f47); hub pin bumped to it. Next: operator make hub-deploy, then Claude E2 + operator phone check.

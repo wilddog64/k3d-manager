@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.17 — tables that work on a phone (Valuation, 均線趨勢 (MA20), 近10個交易日, KD row)
 
-**Status:** LANDED — tw-stock-demo@0795ab37 (land 2026-12-04, Claude verified: test-all green, 14 pre-fix/mutant runs as expected); PR #19 open, live check pending
+**Status:** LIVE-VERIFIED — operator "pass" 2026-12-04 on tw-stock-demo v0.0.17 (bd631a04, deploy/hub 45c2326a)
 **Source:** `docs/tw-stock-demo/bugs/2026-12-04-tw-stock-demo-tables-cut-off-at-phone-width.md` (folds in
 `docs/tw-stock-demo/bugs/2026-12-01-tw-stock-demo-valuation-pb-column-cut-off.md`); the KD (9,3,3) row seen in the
 v0.0.16 live check
