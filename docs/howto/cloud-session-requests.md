@@ -147,6 +147,7 @@ cannot choose it, and an `action` key in `args` is rejected as an unexpected arg
 |---|---|---|
 | `diagnose-pods` | `provider`, `namespace` | pods in one namespace |
 | `diagnose-pods-all` | `provider` | pods in every namespace (`kubectl get pods --all-namespaces -o wide`) |
+| `diagnose-vault-status` | `provider` (`hub` or `hostinger`) | read-only Vault, Kubernetes API, ESO store and unseal watchdog JSON |
 | `diagnose-describe-pod` | `provider`, `namespace`, `name` | `kubectl describe pod`, sensitive env values masked |
 | `diagnose-logs` | `provider`, `namespace`, `name` | the last 120 log lines of the pod's default container |
 | `diagnose-apps` | none | hub ArgoCD Applications |
@@ -157,6 +158,7 @@ cannot choose it, and an `action` key in `args` is rejected as an unexpected arg
 - `namespace` must be in the webhook's `_DIAGNOSTIC_NAMESPACES` allowlist in `bin/k3dm-webhook`;
   the bridge checks only that it is a DNS label, and the webhook is the authority.
 - `name` must be a Kubernetes-safe resource name.
+- `diagnose-vault-status` reports `unknown` when a value could not be measured. `overall` is `healthy` only when all layers were measured good, and `degraded` when a measured value is bad. Start with `bin/k3dm-cloud-request --wait diagnose-vault-status --arg provider=hub`; use the returned `job_id` with `bin/k3dm-cloud-request --wait job-status --arg job_id=<id>` to read the result.
 - Output is scrubbed twice before it reaches this branch: by the webhook when the job writes it,
   and again by the bridge before it commits any `job-status` response. An application that logs
   a credential in a shape nobody registered can still slip through both; treat logs as sensitive.
@@ -392,7 +394,7 @@ return `no_record`.
 
 It needs no credential and no environment variables beyond the git access the session already
 has. That is the practical payoff of the pull design. The accepted actions and their arguments
-are the thirty-one listed in the table above; the helper derives its choices and validation from the
+are the thirty-two listed in the table above; the helper derives its choices and validation from the
 same shared table as the bridge.
 
 A cloud session still needs permission to *run* it. `.claude/settings.json` is committed and

@@ -10,6 +10,7 @@ Q_RE = re.compile(r"[!-~][\x20-\x7e]{0,199}")
 RUNNER_RE = re.compile(r"[a-z0-9][a-z0-9-]{0,31}")
 # The /cluster-diagnose provider set; the webhook resolves each to a kube context.
 PROVIDER_RE = re.compile(r"hostinger|aws|gcp|az|hub")
+VAULT_PROVIDER_RE = re.compile(r"hub|hostinger")
 # The webhook's _RESOURCE_NAME_RE without anchors (fullmatch anchors it here).
 NAME_RE = re.compile(r"[a-z0-9]([-.a-z0-9]*[a-z0-9])?")
 # The 4th element is the server-side fixed part of the request: a make target name, or for
@@ -42,6 +43,7 @@ ACTION_ALLOWLIST = {
     "diagnose-pods": ("POST", "/api/v1/diagnostics",
                       {"provider": PROVIDER_RE, "namespace": NS_RE}, {"action": "get-pods"}),
     "diagnose-pods-all": ("POST", "/api/v1/diagnostics", {"provider": PROVIDER_RE}, {"action": "get-pods-all"}),
+    "diagnose-vault-status": ("POST", "/api/v1/diagnostics", {"provider": VAULT_PROVIDER_RE}, {"action": "vault-status"}),
     "diagnose-describe-pod": ("POST", "/api/v1/diagnostics",
                               {"provider": PROVIDER_RE, "namespace": NS_RE, "name": NAME_RE},
                               {"action": "describe-pod"}),

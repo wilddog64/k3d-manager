@@ -70,7 +70,7 @@ def test_import_does_not_read_keychain(monkeypatch):
 def test_routable():
     for action, definition in ACTION_ALLOWLIST.items():
         assert routes.routable(action) == (definition[1] == "/api/v1/make" or action in ("sandbox-up", "sandbox-down")), action
-    for action in ("cluster-status", "hostinger-status", "job-status", "health", "unknown"):
+    for action in ("cluster-status", "hostinger-status", "job-status", "health", "unknown", "diagnose-vault-status"):
         assert not routes.routable(action)
     assert all(not routes.routable(a) for a in ACTION_ALLOWLIST if a.startswith("diagnose-"))
 

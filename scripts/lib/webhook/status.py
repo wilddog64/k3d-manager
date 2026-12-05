@@ -3,6 +3,7 @@
 
 import datetime
 import os
+import time
 
 from webhook.config import JOB_DIR
 from webhook.proc import _spawn_capture_text
@@ -11,6 +12,7 @@ from webhook.agent import _call_gemini
 from webhook.untrusted import fence, filter_suggestion
 from webhook.redact import mask_env_values, scrub_credentials
 from webhook import commands
+from webhook import vault_status
 
 __all__ = [
     "_run_cluster_status", "_format_status_summary_slack",
@@ -482,6 +484,13 @@ def _run_cluster_diagnostics(job_id, response_url, thread_ts=None, channel_id=""
         tail_lines = req.get("tail_lines", 120)
         cmd = []
         title = ""
+
+        if action == "vault-status":
+            _write_log(f"🔎 *Diagnostics* — Vault status on `{context}`")
+            result = vault_status.collect(context, provider, _spawn_capture_text, time.time())
+            _write_log(vault_status.render(result))
+            _finish("success")
+            return
 
         if action == "get-pods":
             title = f"🔎 *Diagnostics* — pods in `{namespace}` on `{context}`"

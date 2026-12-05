@@ -154,6 +154,7 @@ _PROVIDER_PROBE_ORDER = (
     ("k3s-az", "ubuntu-azure"),
     ("k3s-gcp", "ubuntu-gcp"),
 )
+_VAULT_STATUS_CONTEXTS = {"hub": "k3d-k3d-cluster", "hostinger": "ubuntu-hostinger"}
 
 
 def _context_reachable(ctx):
@@ -463,9 +464,18 @@ def _create_cve_scan_job():
 
 def _validate_diagnostics_request(body):
     action = (body.get("action", "") or "").strip()
-    allowed_actions = {"get-pods", "get-pods-all", "describe-pod", "logs", "get-apps", "describe-app", "get-appsets"}
+    allowed_actions = {"get-pods", "get-pods-all", "describe-pod", "logs", "get-apps", "describe-app", "get-appsets", "vault-status"}
     if action not in allowed_actions:
         return "unsupported diagnostics action"
+    if action == "vault-status":
+        for key in ("context", "namespace", "name", "container", "tail_lines", "path", "url"):
+            if key in body:
+                return "vault-status takes provider only"
+        provider = body.get("provider")
+        if not isinstance(provider, str) or provider not in _VAULT_STATUS_CONTEXTS:
+            return "vault-status supports provider hub or hostinger only"
+        body["context"] = _VAULT_STATUS_CONTEXTS[provider]
+        return None
     context = _resolve_diagnostics_context(body.get("provider", ""), body.get("context", ""))
     if context not in _DIAGNOSTIC_CONTEXTS:
         return "unsupported diagnostics context"

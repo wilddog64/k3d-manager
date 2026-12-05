@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Add read-only `diagnose-vault-status` cloud diagnostics for Vault health on the hub and Hostinger.
+
 ### Fixed
 
 - **tw-stock-demo ArgoCD diff.** Ignore Kubernetes defaulted fields on the Postgres StatefulSet's volume claim template so the app does not remain OutOfSync.
