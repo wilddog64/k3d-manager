@@ -1,5 +1,6 @@
 
 - 2026-12-05 — Copilot #1 fix LANDED 80ebd257 (v148-ci-email-new-branch): verify yamllint, bats 17/17 bash 5+3.2, red on pre-fix, 4/4 mutants (via CI_WORKFLOW_PATH copies); offline_tested mark; both PR #169 Copilot threads resolved. VERIFIED after CI green.
+- 2026-12-05 — Skill audit docs/reviews/2026-12-05-skill-audit.md (operator "go for it"): improve bugfix (identifier-grep dedup, Neon at triage), verify-dispatch (stale workers, enforce via land), diagnose (light path), create-pr/post-merge (too long); operator decides review-pr/copy-output/lib-statusline/wizard. Metrics spec rev 2 to add installed+last-used and fix model/user double count.
 - 2026-12-05 — Operator "go for that": skill-usage metrics pulled into v1.49.0 as a lane item. Spec docs/plans/v1.49.0-skill-usage-metrics.md (module scripts/lib/skill_usage, plugs into dispatch-metrics on m4, new dashboard k3dm-agent-skills). Neon + Fable reviews started.
 - 2026-12-05 — Ideas row: skill-usage metrics + missed-skill rate (bugfix skipped 15/20, verify-dispatch 10/22 from transcripts).
 - 2026-12-05 — lib-foundation PR #101 merged (operator) a4a55f8e; tag v0.5.15 pushed (annotated, no GH release object, matches v0.5.14); subtree pull a34af283 (blob-equal to tag). Dependabot #18-21 are on main → E2 after v1.49.0 release merge.
