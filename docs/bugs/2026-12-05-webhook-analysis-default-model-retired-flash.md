@@ -24,3 +24,20 @@ Second time a hardcoded model default has drifted. Move the default to the curre
 medium; operator picks), and make the hub's launch agent set `K3DM_ANALYSIS_MODEL` explicitly so the next retirement is
 a config change. The metrics and stall-diagnose model lists (`bin/k3dm-dispatch-metrics:52`,
 `bin/k3dm-dispatch-stall-diagnose:34`) keep the Flash IDs so old ledger records still parse.
+
+## Probe 2026-12-05 (hub m5, agy 1.5.17) — inconclusive
+
+- `agy --model gemini-3.8-flash-medium` and the control `--model gemini-4-neon-low` over SSH: **both** rc 1,
+  `authentication required` (the SSH session cannot reach agy's Keychain login; the launchd webhook can). No conclusion.
+- `~/Library/Logs/k3dm-webhook.log` (4.8 MB) records no AI calls or candidate failures.
+- `_call_gemini` (`scripts/lib/webhook/agent.py:116-224`) falls through `K3DM_AI_BIN_ORDER` (default `agy,gemini`): if agy
+  fails, `gemini` (no `--model` unless `K3DM_ANALYSIS_MODEL_GEMINI`) answers and the reply looks normal. A success's
+  `AIResult.metadata["candidate"]` is never persisted or posted, and earlier failures are dropped on success.
+
+**Second defect (observability):** a dead primary model is invisible while a fallback answers, so a retired default
+can sit for months. Fix scope adds: log failed candidates on success, and surface the answering candidate in the job
+record.
+
+**Confirm:** (1) Slack `/ask` → `AI analysis unavailable — agy: …; gemini: …` confirms user impact; a real answer means
+the fallback is covering. (2) If it answers: operator runs both `agy --model … --prompt "Reply with the single word OK."`
+lines in a local Terminal on m5 (GUI session) — Neon OK and Flash error confirms the retirement.
