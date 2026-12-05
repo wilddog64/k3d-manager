@@ -41,6 +41,18 @@ moved and are not copied here.
   numbers; work further out is an ordered backlog with themes (v2.0.0, v3.0.0), numbered when groomed in. Rules in
   `docs/ideas.md`.
 
+- **Small-idea lane (operator, 2026-12-05: "go ahead").** After the plans are ordered, each grooming may pull **up to
+  2** idea rows into the **current** release, beside its plans: they take no plan slot and do not count toward the
+  5-plan cap. A row qualifies only if it is **small** (a process tweak, a skill step or a small tool: about one
+  dispatch, no full spec review; anything plan-sized still enters by displacing a not-started plan) and **tied to
+  evidence** (a bug, an incident or a measured cost it fixes, cited in the row; "would be nice" does not qualify).
+  The row leaves as `pulled (<release>, lane)`. Zero is a valid answer. Why: the backlog only drained by beating a
+  full plan, so evidence-backed small fixes waited behind it indefinitely.
+- **Expiry is enforced, not just written (operator, 2026-12-05).** The 4-week age limit in `docs/ideas.md` had never
+  fired (2026-12-05: 70 `inbox` rows never decided, no row past `kept (2×)`). Each grooming increments every kept
+  row's count, gives every `inbox` row a decision, and checks before committing that no `inbox` row older than the
+  grooming remains and no `kept (4×)` row survives without a new reason written into the row.
+
 **Blocked on (operator, 2026-11-12):** each grooming records, per open-release plan and queued bug batch, what it is blocked on (`nothing`, `intent`, `dependency`, `file overlap`, `operator input`, `review`) and batches every operator ask into one list, so asks are answered at grooming instead of mid-week. Steps in `/release-groom`.
 
 <a id="enabling-work"></a>
