@@ -73,8 +73,14 @@ jobs:
             scripts/ci/check-commit-emails --commits "$pr_range"
           elif [[ "$EVENT_NAME" == push ]]; then
             if [[ "$PUSH_BEFORE_SHA" =~ ^0+$ ]]; then
+              if ! git rev-parse --verify --quiet \
+                refs/remotes/origin/main >/dev/null; then
+                echo "commit-email check: origin/main missing" >&2
+                exit 1
+              fi
               scripts/ci/check-commit-emails \
-                --commits "$PUSH_SHA" --not --remotes
+                --commits "$PUSH_SHA" \
+                --not refs/remotes/origin/main
             else
               push_range="${PUSH_BEFORE_SHA}..${PUSH_SHA}"
               scripts/ci/check-commit-emails --commits "$push_range"

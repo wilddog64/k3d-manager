@@ -84,6 +84,56 @@ make_commit() {
   [[ "$output" == *'author email disallowed@example.org'* && "$output" == *"($bad_sha)"* ]]
 }
 
+@test "CI step checks a new branch's first push against origin/main" {
+  source "${BATS_TEST_DIRNAME}/../python_yaml.bash"
+  workflow="${CI_WORKFLOW_PATH:-$root/.github/workflows/ci.yml}"
+  run "$(k3dm_python_yaml)" - "$workflow" <<'PY'
+import sys
+import yaml
+
+with open(sys.argv[1], encoding="utf-8") as workflow:
+    steps = yaml.safe_load(workflow)["jobs"]["lint"]["steps"]
+matches = [step for step in steps
+           if step.get("name") == "Check commit email allowlist"]
+assert len(matches) == 1, "expected exactly one commit email check step"
+print(matches[0]["run"])
+PY
+  [ "$status" -eq 0 ]
+  step_text="$output"
+
+  make_commit old@example.com someone@gmail.com old-main-commit
+  main_tip=$(git -C "$fixture" rev-parse HEAD)
+  git -C "$fixture" update-ref refs/remotes/origin/main "$main_tip"
+
+  make_commit someone@example.com someone@gmail.com bad-branch-commit
+  bad_sha=$(git -C "$fixture" rev-parse --short HEAD)
+  make_commit someone@gmail.com someone@gmail.com allowed-branch-tip
+  tip=$(git -C "$fixture" rev-parse HEAD)
+  git -C "$fixture" update-ref refs/remotes/origin/k3d-manager-v9.9.9 "$tip"
+  run env EVENT_NAME=push \
+    PUSH_BEFORE_SHA=0000000000000000000000000000000000000000 \
+    PUSH_SHA="$tip" bash -c "cd \"\$1\" && $step_text" _ "$fixture"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *'someone@example.com'* && "$output" == *"($bad_sha)"* ]]
+  [[ "$output" != *'old@example.com'* ]]
+
+  git -C "$fixture" checkout -q -b clean-branch "$main_tip"
+  make_commit someone@gmail.com someone@gmail.com clean-branch-tip
+  clean_tip=$(git -C "$fixture" rev-parse HEAD)
+  git -C "$fixture" update-ref refs/remotes/origin/k3d-manager-v9.9.9 "$clean_tip"
+  run env EVENT_NAME=push \
+    PUSH_BEFORE_SHA=0000000000000000000000000000000000000000 \
+    PUSH_SHA="$clean_tip" bash -c "cd \"\$1\" && $step_text" _ "$fixture"
+  [ "$status" -eq 0 ]
+
+  git -C "$fixture" update-ref -d refs/remotes/origin/main
+  run env EVENT_NAME=push \
+    PUSH_BEFORE_SHA=0000000000000000000000000000000000000000 \
+    PUSH_SHA="$clean_tip" bash -c "cd \"\$1\" && $step_text" _ "$fixture"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *'origin/main missing'* ]]
+}
+
 @test "pre-commit refuses disallowed author forms and accepts an allowed identity" {
   git -C "$fixture" config core.hooksPath .githooks
   printf 'hook test\n' >> "$fixture/file"
