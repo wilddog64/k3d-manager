@@ -1,6 +1,6 @@
 
 - 2026-12-05 — Copilot #1 fix LANDED 80ebd257 (v148-ci-email-new-branch): verify yamllint, bats 17/17 bash 5+3.2, red on pre-fix, 4/4 mutants (via CI_WORKFLOW_PATH copies); offline_tested mark; both PR #169 Copilot threads resolved. VERIFIED after CI green.
-- 2026-12-05 — Cosign fix A intents approved (operator "approved"); dispatched to Luna, slug v149-cosign-gate-on (WIP 2/3, no file overlap with plan 1).
+- 2026-12-05 — Cosign fix A intents approved (operator "approved"); dispatched to Luna, slug v149-cosign-gate-on (WIP 2/3). First start refused: CHANGELOG.md held by plan 1 → removed from fix A scope (Claude adds the bullet after land); Intent approved lines moved approval words to their own line (spec-intent format).
 - 2026-12-05 — Process (operator "go ahead"): small-idea lane — up to 2 small evidence-tied ideas per groom pulled into the current release beside its plans; ideas expiry now enforced (70 inbox never decided, no row past kept 2×). rules.md, ideas.md (+2 lane-candidate rows; 18 nonstandard "new" → inbox), CLAUDE.md, release-groom skill (~/.claude, uncommitted).
 - 2026-12-05 — Cosign fix A spec rev 2: Neon NEEDS FIXES (1 blocker pin-count test, 2 high, 2 medium, 1 low) all taken; hub cosign.pub == Hostinger policy key (MATCH, hash only); dry run re-done with cosign v2.6.1 (first run had used v3.1.6): 5/5 verify. Next: intents to operator.
 - 2026-12-05 — Plan 1 intents approved (operator "plan 1 approved"); dispatched to Luna, slug v149-p1-vault-status (WIP 1/3).
