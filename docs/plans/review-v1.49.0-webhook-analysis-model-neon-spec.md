@@ -10,7 +10,7 @@
 
 | File | Change |
 |---|---|
-| `docs/plans/v1.49.0-webhook-analysis-model-neon.md`; `docs/bugs/2026-12-05-webhook-analysis-default-model-retired-flash.md`; `scripts/lib/webhook/agent.py`; `scripts/tests/bin/test_webhook_ai_fallback.py`; `docs/guides/ai-analysis-fallback.md`; `bin/k3dm-webhook-setup`; `bin/k3dm-hub-deploy`; `Makefile` (`restart-webhook`) | read only |
+| `docs/plans/v1.49.0-webhook-analysis-model-neon.md`; `docs/bugs/2026-12-01-webhook-ai-analysis-defaults-to-withdrawn-flash-model.md`; `scripts/lib/webhook/agent.py`; `scripts/tests/bin/test_webhook_ai_fallback.py`; `docs/guides/ai-analysis-fallback.md`; `bin/k3dm-webhook-setup`; `bin/k3dm-hub-deploy`; `Makefile` (`restart-webhook`) | read only |
 
 ## Questions
 
