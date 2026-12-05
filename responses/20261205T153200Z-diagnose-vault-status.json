@@ -1,0 +1,1 @@
+{"action": "diagnose-vault-status", "body": {"job_id": "d96f0e1a", "status": "queued"}, "completed_at": "2026-12-05T15:32:14.320561Z", "http_status": 202, "id": "20261205T153200Z-diagnose-vault-status", "schema": 1, "status": "ok"}
