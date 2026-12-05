@@ -5,7 +5,8 @@
 **Introduced by:** unknown (the hub cluster moved to m5; m4's kubeconfig kept only `ubuntu-hostinger` and `ubuntu-k3s`)
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-05
+**Waiting on:** dispatch — since 2026-12-05
+**Decision (operator, 2026-12-05):** "go with your recommendation" — option 1, route m4 lookups through the hub webhook's find-similar-docs job; no kube access added to m4. Enabling work for v1.49.0 plan 3 (child spec).
 **Prior art:** `make find-similar-docs` itself unavailable on m4 (this bug); exact-slug glob `docs/bugs/*similar*` / `*vector*`: 14 neighbours read by name (index refresh, metrics cluster, Slack parsing, k option, Keychain hint, link rendering) — none covers the missing context; `docs/bugs/2026-12-02-cve-promoter-cosign-gate-off-in-deployed-cronjob.md` noted the symptom in passing
 
 ## What happened
