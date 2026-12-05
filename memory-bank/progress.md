@@ -1,5 +1,6 @@
 
 - 2026-12-05 — Copilot #1 fix LANDED 80ebd257 (v148-ci-email-new-branch): verify yamllint, bats 17/17 bash 5+3.2, red on pre-fix, 4/4 mutants (via CI_WORKFLOW_PATH copies); offline_tested mark; both PR #169 Copilot threads resolved. VERIFIED after CI green.
+- 2026-12-05 — Neon review of ArgoCD-noise specs: NEEDS FIXES (blocker bash 3.2 test file confirmed; high RespectIgnoreDifferences under SSA); all 6 taken → rev 2 of both specs; docs/reviews/2026-12-05-v149-tsd-argocd-noise-specs-neon.md. Next: Luna dispatch both.
 - 2026-12-05 — Operator "approved" intents of both ArgoCD-noise specs (tw-stock-demo v0.0.19 hook cleanup; k3d-manager appset ignore on v1.49.0). Neon blind spec review running (slug v149-tsd-argocd-noise-spec-neon, brief docs/plans/review-v1.49.0-tsd-argocd-noise-specs.md); then Luna dispatch of both.
 - 2026-12-05 — v1.48.0 SHIPPED: PR #169 merged f59895ae 02:57Z; tag v1.48.0 + release (Latest); enforce_admins restored (true). Cut k3d-manager-v1.49.0 with README/docs/releases.md v1.48.0 row (v1.45.1 → Older).
 - 2026-12-05 — CI green on 92eb07fa (both runs, every check-run); Slack lock flake bug VERIFIED. PR #169 gates all pass pending CI on the docs-only head.
