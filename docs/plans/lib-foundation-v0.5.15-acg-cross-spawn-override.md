@@ -1,6 +1,6 @@
 # lib-foundation v0.5.15 — pin the ACG tooling's transitive cross-spawn to a fixed version (P2 CVE)
 
-**Status:** LANDED — lib-foundation@d10197dd (auto: land 2026-12-05; verify pending); 12-05 (Luna, slug lf-v0515-cross-spawn); SPEC REV 2 — Neon (`lf-v0515-cross-spawn-spec-neon`) NEEDS FIXES, all six findings taken; intents next
+**Status:** RELEASED v0.5.15 (PR #101 merged a4a55f8e, tag pushed 2026-12-05); subtree-pulled into k3d-manager a34af283; E2 after v1.49.0 merges to main; LANDED lib-foundation@d10197dd; verify pending); 12-05 (Luna, slug lf-v0515-cross-spawn); SPEC REV 2 — Neon (`lf-v0515-cross-spawn-spec-neon`) NEEDS FIXES, all six findings taken; intents next
 **Source:** `docs/bugs/2026-12-05-acg-node-deps-cross-spawn-critical-cve.md` (P2: operator 2026-12-05 "go for P2 and dispatch to Luna", after the Windows-only finding; was P1)
 **Operator request (2026-12-05):** "write the lib-foundation P1 spec, and have neon/fable review then send me the intents"
 **Intent approved:** operator, 2026-12-05

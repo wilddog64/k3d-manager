@@ -5,7 +5,7 @@
 **Introduced by:** pre-existing (advisories published; alerts opened 2026-12-05)
 **Should have been caught by:** none
 **Introducing change reviewed:** unknown
-**Waiting on:** fix running — since 2026-12-05 (lib-foundation release/v0.5.15, slug lf-v0515-cross-spawn)
+**Waiting on:** live check — since 2026-12-05 (Dependabot alerts close when v1.49.0 merges to main)
 **Branch:** lib-foundation (fix upstream first, then subtree-pull into k3d-manager)
 **Prior art:** `lib-foundation/docs/bugs/2026-09-12-acg-npm-audit-brace-expansion-js-yaml.md` (same class, different packages, read); exact-slug glob `*cross-spawn*`, `*dependabot*`: no match for these advisories
 
@@ -36,3 +36,9 @@ All three cross-spawn advisories are **Windows-only** (command/argument injectio
 dev-only (`jest → @jest/core → jest-changed-files → execa → cross-spawn`). We run on macOS and Linux only. Neon's
 spec review (2026-12-05) judged P1 over-classified and cited `lib-foundation/docs/bugs/2026-09-12-acg-npm-audit-brace-expansion-js-yaml.md`
 (two high dev-only jest CVEs rated P3). The operator's P1 call preceded this finding; re-asked 2026-12-05.
+
+## Fix shipped (2026-12-05)
+
+lib-foundation PR #101 merged (`a4a55f8e`, operator), tagged `v0.5.15`; subtree-pulled into `k3d-manager-v1.49.0` as
+`a34af283` (subtree blob-for-blob equal to the tag; lock cross-spawn 7.1.2). Alerts #18-#20 (and #21 glob, accepted)
+are raised on the default branch `main`, so E2 is read after the v1.49.0 release PR merges.

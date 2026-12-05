@@ -1,5 +1,6 @@
 
 - 2026-12-05 — Copilot #1 fix LANDED 80ebd257 (v148-ci-email-new-branch): verify yamllint, bats 17/17 bash 5+3.2, red on pre-fix, 4/4 mutants (via CI_WORKFLOW_PATH copies); offline_tested mark; both PR #169 Copilot threads resolved. VERIFIED after CI green.
+- 2026-12-05 — lib-foundation PR #101 merged (operator) a4a55f8e; tag v0.5.15 pushed (annotated, no GH release object, matches v0.5.14); subtree pull a34af283 (blob-equal to tag). Dependabot #18-21 are on main → E2 after v1.49.0 release merge.
 - 2026-12-05 — Webhook model intents approved (operator "approved"); dispatched to Luna, slug v149-webhook-model-neon.
 - 2026-12-05 — Webhook model spec REV 2: Neon + Fable (operator asked) both NEEDS FIXES, all taken. Neon caught a duplicate: 2026-12-01-webhook-ai-analysis-defaults-to-withdrawn-flash-model.md already triaged → my 2026-12-05 doc folded in (Recurrence section) and removed. Intents next.
 - 2026-12-05 — Operator: neon-medium, no stopgap, verify after code fix. Spec docs/plans/v1.49.0-webhook-analysis-model-neon.md written (default → gemini-4-neon-medium; fallback metadata + one stderr line; plist change dropped: restart-webhook does not re-render). m4 agy 1.5.25 lists neon-medium, no flash ids. Neon review started.
