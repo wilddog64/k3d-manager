@@ -1,13 +1,11 @@
 # tw-stock-demo: 近10個交易日 Close and MA5 drop a trailing zero (`40,474.3` instead of `40,474.30`)
 
-**Status:** OPEN — captured 2026-12-05; fix spec v0.0.19 written, intents await approval
+**Status:** CLOSED — won't fix (operator, 2026-12-05: "as there is no risk for option 3 so I will go with it"): keep `unit: locale` (thousands separator) and accept the dropped trailing zero; upstream grafana/grafana#77180; reopen if a Grafana upgrade includes that fix; was: OPEN — captured 2026-12-05
 **Priority:** P3 (cosmetic: the value is right, only its last decimal is missing)
 **Introduced by:** tw-stock-demo v0.0.10 (`7a86cda`, TAIEX share dashboard: panel 4 Close/MA5 `unit: locale`)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-05 (approve the v0.0.19 intents)
-**Triage:** patch → tw-stock-demo v0.0.19 (operator, 2026-12-05: "go ahead to open P3 bug for trailing zero")
-**Branch:** tw-stock-demo `v0.0.19`
+**Triage:** won't fix (operator, 2026-12-05) — option 3 of three (1 drop the unit: `40474.30`; 2 format in SQL: `40,474.30` as text; 3 leave as is: `40,474.3`)
 **Prior art:** none — exact slug glob `docs/tw-stock-demo/bugs/*trailing-zero*`: no match; `make find-similar-docs` not run (vector store unavailable 2026-12-04)
 **Fix spec:** `docs/plans/tw-stock-demo-v0.0.19-recent-days-two-decimals.md`
 
@@ -28,6 +26,15 @@ via `getValueFormat`, same file) uses `toFixed(decimals)` and keeps it.
 The main dashboard's 均線趨勢 (MA20) table (`dashboards/tw-stock-demo.json` panel 10) already sets Close/MA20 to
 `decimals: 2` with no unit and shows `40963.46` (operator desktop screenshot, 2026-12-05).
 
-**Accepted trade-off (proposed with the v0.0.19 intents):** the fix shows `40474.30` — two decimals without a thousands
-separator, as the main MA20 table does — rather than `40,474.30`, which Grafana 12.4.15 can only produce through a
-currency unit.
+## Decision (operator, 2026-12-05)
+
+Grafana has no unit that gives a thousands separator and fixed decimals without a currency symbol. The `locale`
+formatter is unchanged in the latest release, v13.3.2 (`packages/grafana-data/src/valueFormats/baseFormatters.ts`,
+`maximumFractionDigits` only). Upstream issue grafana/grafana#77180 ("Units: Locale format does not preserve trailing
+zeros for configured decimals") has been open since 2023-10-25 (`triage/needs-confirmation`). Options offered: drop
+the unit (`40474.30`, no separator); format in SQL (`40,474.30` as right-aligned text); leave as is. The operator chose
+to leave it: the comma stays, an occasional value shows one decimal short, no change and no risk.
+
+**Reopen when:** a hub Grafana upgrade ships the #77180 fix (check its `locale()` for `minimumFractionDigits`), or the
+operator wants fixed decimals after all; the parked spec `docs/plans/tw-stock-demo-v0.0.19-recent-days-two-decimals.md`
+(rev 2, Fable-reviewed) is ready for option 1.
