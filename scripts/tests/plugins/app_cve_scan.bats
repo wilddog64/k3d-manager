@@ -1702,6 +1702,31 @@ EOF
   done
 }
 
+@test "app-cve-scan CronJob installs a checksum-pinned cosign and turns the signature gate on" {
+  local manifest="${BATS_TEST_DIRNAME}/../../etc/argocd/platform-ops/app-cve-scan-cronjob.yaml"
+  command -v yq >/dev/null 2>&1 || skip "yq unavailable for CronJob structure check"
+
+  yq -e 'select(.metadata.name == "app-cve-scan") | .spec.jobTemplate.spec.template.spec.containers[0].env[] | select(.name == "COSIGN_VERIFY") | .value == "1"' "${manifest}"
+  yq ea -e '[select(.metadata.name == "app-cve-scan") | .spec.jobTemplate.spec.template.spec.containers[0].env[] | select(.name == "COSIGN_VERIFY_ATTESTATION")] | length == 0' "${manifest}"
+  yq -e 'select(.metadata.name == "app-cve-scan") | .spec.jobTemplate.spec.template.spec.initContainers[] | select(.name == "install-cosign") | .image == "docker.io/alpine/k8s:1.33.13@sha256:e521cee1f1cb8699bc6e906b4ce6fe50e84addae97f52d5dcf05d3974002ac26"' "${manifest}"
+  yq -e 'select(.metadata.name == "app-cve-scan") | .spec.jobTemplate.spec.template.spec.initContainers[] | select(.name == "install-cosign") | .securityContext.runAsUser == 65534' "${manifest}"
+  yq -e 'select(.metadata.name == "app-cve-scan") | .spec.jobTemplate.spec.template.spec.initContainers[] | select(.name == "install-cosign") | .securityContext.runAsNonRoot == true' "${manifest}"
+  yq -e 'select(.metadata.name == "app-cve-scan") | .spec.jobTemplate.spec.template.spec.initContainers[] | select(.name == "install-cosign") | .volumeMounts[] | .name == "trivy-bin"' "${manifest}"
+  yq -e 'select(.metadata.name == "app-cve-scan") | .spec.jobTemplate.spec.template.spec.initContainers[] | select(.name == "install-cosign") | .volumeMounts[] | .mountPath == "/tools"' "${manifest}"
+  local install_script
+  install_script="$(yq -r 'select(.metadata.name == "app-cve-scan") | .spec.jobTemplate.spec.template.spec.initContainers[] | select(.name == "install-cosign") | .command[2]' "${manifest}")"
+  [[ "${install_script}" == *'set -eu'* ]] || false
+  [[ "${install_script}" == *'https://github.com/sigstore/cosign/releases/download/v2.6.1/cosign-linux-'* ]] || false
+  [[ "${install_script}" == *'56a16480bdd56ec789abaa65924402f6b92c0041f06885995853c05567b76f34'* ]] || false
+  [[ "${install_script}" == *'064954c5d8c7e3b28188eee5b1727b31c411550bc5fefd41aa672d3c761d103a'* ]] || false
+  [[ "${install_script}" == *'sha256sum -c -'* ]] || false
+  [[ "${install_script}" == *'mv /tools/cosign.tmp /tools/cosign'* ]] || false
+  [[ "${install_script}" != *'/latest/'* ]] || false
+
+  yq -e 'select(.metadata.name == "cve-remediation-verify") | (.spec.jobTemplate.spec.template.spec.initContainers // [] | length) == 0' "${manifest}"
+  yq ea -e '[select(.metadata.name == "cve-remediation-verify") | .spec.jobTemplate.spec.template.spec.containers[].env[] | select(.name | test("^COSIGN_"))] | length == 0' "${manifest}"
+}
+
 @test "tags list 401 with GH_TOKEN is classified auth instead of no-match" {
   export APP_SERVICES="shopping-cart-payment"
   export GH_TOKEN="sentinel-tags-auth"
@@ -1859,9 +1884,9 @@ PY
     done < <(grep 'alpine/k8s:' "${file}")
   done
 
-  # must M1: all six manifest and default references use the exact pinned image
+  # must M1: all seven manifest and default references use the exact pinned image
   local pinned="docker.io/alpine/k8s:1.33.13@sha256:e521cee1f1cb8699bc6e906b4ce6fe50e84addae97f52d5dcf05d3974002ac26"
-  [ "$(grep -c "${pinned}" "${files[0]}")" -eq 2 ]
+  [ "$(grep -c "${pinned}" "${files[0]}")" -eq 3 ]
   [ "$(grep -c "${pinned}" "${files[1]}")" -eq 1 ]
   [ "$(grep -c "${pinned}" "${files[2]}")" -eq 1 ]
   [ "$(grep -c "${pinned}" "${files[3]}")" -eq 1 ]
