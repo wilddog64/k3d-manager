@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.19 — 近10個交易日 Close and MA5 always show two decimals
 
-**Status:** PARKED — not dispatched; the operator chose option 3 (leave as is, bug closed won't fix, 2026-12-05). Rev 2 (Fable APPROVE WITH NITS, all taken) is ready if the bug is reopened; intents never approved
+**Status:** PARKED — not dispatched; the operator chose option 3 (leave as is, bug closed won't fix, 2026-12-05). Rev 2 (Fable APPROVE WITH NITS, all taken) is ready if the bug is reopened; intents never approved. v0.0.19 is now the backfill-hook cleanup; if reopened this takes the next free version
 **Source:** `docs/tw-stock-demo/bugs/2026-12-05-tw-stock-demo-taiex-recent-days-drops-trailing-zero.md`
 **Operator decision (2026-12-05):** "go ahead to open P3 bug for trailing zero, and have Fable review it. after dispatch to Luna"
 **Intent approved:** (pending)

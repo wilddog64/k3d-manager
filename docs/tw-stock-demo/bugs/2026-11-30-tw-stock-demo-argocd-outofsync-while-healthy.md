@@ -5,9 +5,10 @@
 **Introduced by:** M2b (`d97fc544`, ApplicationSet without ignoreDifferences)
 **Should have been caught by:** live check
 **Introducing change reviewed:** yes (Fable)
-**Waiting on:** investigation — since 2026-12-01
+**Waiting on:** dispatch — since 2026-12-05 (after PR #169 merges; intents pending)
 **Triage:** carry → k3d-manager v1.47.0 carried-bug cleanup (scripts/etc/argocd/applicationsets/tw-stock-demo.yaml); first a read-only argocd app diff capture — operator, 2026-12-01 ("As proposed")
 **Branch:** k3d-manager `k3d-manager-v1.47.0`
+**Fix specs:** `docs/plans/tw-stock-demo-v0.0.19-backfill-hook-cleanup.md` (Job: `HookSucceeded,BeforeHookCreation`), `docs/plans/k3d-manager-tw-stock-demo-appset-ignore-sts-defaults.md` (StatefulSet claim defaults, data-git precedent) — operator 2026-12-05 "go with your recommendation for both"
 **Prior art:** not run (Pass 1 exact slug: no match)
 
 ## What happened
