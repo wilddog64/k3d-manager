@@ -26,7 +26,7 @@ from webhook.auth import _get_cloud_runner_token, _get_reader_token
 from webhook.cloud_actions import ACTION_ALLOWLIST, JOB_ID_RE
 from webhook.make_targets import MAKE_TARGETS
 from webhook.proc import _spawn_capture_text
-from webhook.redact import scrub_credentials
+from webhook.redact import scrub_credentials, tildify_home
 from webhook.log import get_logger
 from webhook.auth import _keychain_secret
 from hermes.approvals import fetch_approvals, delete_approval
@@ -49,7 +49,7 @@ REQUIRED_FIELDS = {"schema", "action", "args", "requested_by", "requested_at", "
 ARTIFACT_KEEP = max(1, int(os.environ.get("K3DM_CLOUD_ARTIFACT_KEEP", "50")))
 STATE_DIR = Path(os.environ.get(
     "K3DM_CLOUD_BRIDGE_STATE", str(Path.home() / ".k3d-manager" / "cloud-bridge")))
-TERMINAL_JOB_STATES = ("success", "failed", "killed")
+TERMINAL_JOB_STATES = ("success", "failed", "killed", "lost")
 MAX_JUNIT_BYTES = 512 * 1024
 SLOW_ACTIONS = frozenset({"health"})
 LIFECYCLE_TIMEOUTS = {"sandbox-up": 3600, "sandbox-down": 1800}
@@ -444,7 +444,7 @@ def _iso_utc(timestamp):
 
 def _result_classification(status):
     """Describe whether a terminal result is passed or still untriaged."""
-    return {"success": "passed", "failed": "failed_untriaged"}.get(status, "in_progress")
+    return {"success": "passed", "failed": "failed_untriaged", "lost": "lost"}.get(status, "in_progress")
 
 
 def _published_artifacts(repo, ref, job_id):
@@ -661,8 +661,16 @@ def _run_request_tail(repo, ref, request_id, request):
         response = _call_webhook(request)
     response["id"] = request_id
     body = response.get("body")
-    if request["action"] == "job-status" and isinstance(body, dict) and "output" in body:
-        body["output"] = scrub_credentials(body["output"])
+    def scrub_body(value):
+        if isinstance(value, str):
+            return tildify_home(scrub_credentials(value))
+        if isinstance(value, list):
+            return [scrub_body(item) for item in value]
+        if isinstance(value, dict):
+            return {key: scrub_body(item) for key, item in value.items()}
+        return value
+    if "body" in response:
+        response["body"] = scrub_body(body)
     artifacts, paths = job_artifacts(repo, ref, request_id, request, response)
     if paths:
         response["artifacts"] = paths

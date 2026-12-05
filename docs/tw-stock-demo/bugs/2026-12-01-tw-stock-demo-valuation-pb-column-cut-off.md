@@ -7,6 +7,7 @@
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown
 **Waiting on:** operator decision — since 2026-12-01
+**Folded into:** `docs/tw-stock-demo/bugs/2026-12-04-tw-stock-demo-tables-cut-off-at-phone-width.md` (same root cause, all three tables; fix spec v0.0.17), 2026-12-04
 **Prior art:** not run — Pass 1 exact slug: no match; Pass 2 `make find-similar-docs` unavailable (login keychain locked in the Claude session, no embeddings credential)
 
 ## Symptom

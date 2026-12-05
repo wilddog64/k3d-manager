@@ -288,6 +288,7 @@ def main(argv=None):
     parser.add_argument("--exit-code", type=int, default=0)
     parser.add_argument("--run-duration", type=int, default=None)
     parser.add_argument("--expected-stages", default=None)
+    parser.add_argument("--record", action="store_true")
     args = parser.parse_args(argv)
     parsed = parse_log(Path(args.log_path).read_text())
     expected_stages = None
@@ -295,6 +296,10 @@ def main(argv=None):
         expected_stages = [stage.strip() for stage in args.expected_stages.split(",") if stage.strip()]
     now = int(time.time())
     print(f"[k3dm-test-metrics] {parsed['total']} cases, {parsed['failed']} failed")
+    if args.record:
+        sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts" / "lib"))
+        from test_runs import build_record, write_latest
+        write_latest(build_record(parsed, args.exit_code, expected_stages, args.run_duration, now))
     if not os.environ.get("K3DM_PUSHGATEWAY_URL", "").strip():
         print("[k3dm-test-metrics] metrics not published (K3DM_PUSHGATEWAY_URL unset)")
         return 0

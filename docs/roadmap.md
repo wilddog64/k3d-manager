@@ -765,12 +765,10 @@ a lost job is `lost`, not `failed`), and a read-only per-cluster desired/observe
 stale signals and drift. No auto-repair in this slice. It follows the 2026-10-23 tunnel, shared
 `observability-acg` and snapshot-age bugs. Design review pending before dispatch.
 
-Plans 3 and 4 (operator, 2026-10-24: "plan those two caveats with proper release"; specs to be
-written). Both depend on v1.47.0's coordinator rotation trial, so this is the first release they can
-go in:
-- **Coordinator activity analysis.** Use at least one week of the trial's per-activity data to test
-  the 2026-10-24 impression that a Claude bug sweep uses the weekly quota slowly. Fill any
-  instrumentation gaps the first week shows. Write the spec after Claude's coordinator week.
+Plans 3 and 4 (operator, 2026-10-24: "plan those two caveats with proper release"):
+- **Coordinator activity analysis.** [`coordinator-activity-analysis`](plans/v1.48.0-coordinator-activity-analysis.md)
+  reads Claude Code transcripts to test the 2026-10-24 impression that a Claude bug sweep uses the
+  weekly quota slowly. Plan 3 no longer depends on the coordinator rotation trial.
 - ~~**Codex as coordinator.**~~ Swapped out at the 2026-11-29 groom (operator: "Accept, swap into v1.48.0"): no spec
   and it depends on trial data that does not exist yet; now ordered backlog item 19.
 
@@ -785,7 +783,15 @@ Plan 5 (`tailscale-break-glass-access`) moved to v1.46.0 as plan 7 (operator, 20
 Plan 5 (moved from v1.47.0 at the 2026-11-29 groom, operator "Go as you suggested"): [`coordinator-rotation-trial`](plans/v1.47.0-coordinator-rotation-trial.md).
 Fable's 2026-11-29 review: coordinator handoff and attribution already landed; the remainder is the activity ledger
 (`bin/k3dm-coord`, F1–F4); F5–F7 (pool reservations, fencing, ownership epochs) move to an ideas row. Rewrite before
-intents; plans 3 and 4 above depend on its data. **v1.48.0 is at its five-plan cap.**
+intents; plan 3 above no longer depends on it: it reads Claude Code transcripts. Plan 4's dependency is unchanged.
+
+Plan 6 (cap exception, operator 2026-12-02: "if possible I think we should get plan 2 into v1.48.0 for completion"; chose
+the exception over displacing plan 3): [`slack-agent-dispatch-first-slice`](plans/v1.47.0-slack-agent-dispatch-first-slice.md),
+carried from v1.47.0 plan 2. A Slack message `codex dispatch <slug>` in the hub channel becomes an Approve card; on approval
+the m4 runner starts the dispatch. P1 (threaded card) and P3 (event routing) proven live 2026-12-02; P2/P4 open; child specs
+A/B/C to write after the rev 3 Neon findings are checked. **v1.48.0 holds six plans (cap exception).**
+
+**Release scope (operator, 2026-12-04: "yes"):** v1.48.0 ships plans 1–4, plan 6 child A1 (`17ee02e6`, hub dispatch records and route policy) and the unplanned commit-email allowlist guard. Plan 5 (coordinator rotation trial) and plan 6 children A2, A3, B and C are carried out; v1.49.0 already holds five plans, so the 2026-12-06 groom places them by displacing a not-started plan or parks them in the backlog.
 
 ### Candidate milestone — v1.49.0
 

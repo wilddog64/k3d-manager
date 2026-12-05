@@ -906,3 +906,8 @@ def test_test_all_live_leg_timeout_exceeds_job_limit_plus_bridge_slack():
     bridge_slack = 600
     assert test_all_leg.deadline_s >= job_timeout + bridge_slack
     assert test_all_leg.deadline_s >= 6000
+
+
+def test_lost_job_is_terminal_and_detached_job_remains_in_progress():
+    assert "lost" in live.TERMINAL_JOB_STATES
+    assert "detached" in live.IN_PROGRESS_STATES

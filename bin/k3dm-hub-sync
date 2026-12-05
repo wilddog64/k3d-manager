@@ -30,7 +30,7 @@ if [[ -d "$job_dir" ]]; then
   while IFS= read -r -d '' status_file; do
     state="$(cat "$status_file" 2>/dev/null || true)"
     modified="$(stat -c %Y "$status_file" 2>/dev/null || stat -f %m "$status_file" 2>/dev/null || echo 0)"
-    if [[ ( "$state" == queued || "$state" == running ) && "$modified" =~ ^[0-9]+$ && "$modified" -ge "$cutoff" ]]; then
+    if [[ ( "$state" == queued || "$state" == running || "$state" == detached ) && "$modified" =~ ^[0-9]+$ && "$modified" -ge "$cutoff" ]]; then
       job_id="$(basename "$(dirname "$status_file")")"
       echo "Refusing hub-sync: active webhook job $job_id." >&2
       exit 1

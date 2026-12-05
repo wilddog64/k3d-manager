@@ -1,0 +1,38 @@
+# tw-stock-demo v0.0.13 proof — ECharts 5.6.0 yAxis.max function (Claude, m4, 2026-12-04T01:49Z)
+# echarts 5.6.0 from npm (Business Charts 7.3.0 bundles ECharts 5.6.0); SSR svg 400x140
+## lib/coord/scaleRawExtentInfo.js 80-89 and 133-141 (a null return leaves max unfixed)
+    var modelMaxRaw = this._modelMaxRaw = model.get('max', true);
+    if (isFunction(modelMaxRaw)) {
+      // This callback always provides users the full data extent (before data is filtered).
+      this._modelMaxNum = parseAxisModelMinMax(scale, modelMaxRaw({
+        min: dataExtent[0],
+        max: dataExtent[1]
+      }));
+    } else if (modelMaxRaw !== 'dataMax') {
+      this._modelMaxNum = parseAxisModelMinMax(scale, modelMaxRaw);
+    }
+    var max = this._modelMaxRaw === 'dataMax' ? dataMax : this._modelMaxNum;
+    // If `_modelMinNum`/`_modelMaxNum` is `null`/`undefined`, should not be fixed.
+    var minFixed = min != null;
+    var maxFixed = max != null;
+    if (min == null) {
+      min = isOrdinal ? axisDataLen ? 0 : NaN : dataMin - boundaryGapInner[0] * span;
+    }
+    if (max == null) {
+      max = isOrdinal ? axisDataLen ? axisDataLen - 1 : NaN : dataMax + boundaryGapInner[1] * span;
+## probe.mjs
+import * as echarts from 'echarts';
+const niceCeil = (m) => { if (!Number.isFinite(m) || m <= 0) return null; const s = 5 * 10 ** (Math.floor(Math.log10(m)) - 1); return Math.ceil(m / s) * s; };
+for (const [label, maxFn, data] of [["stub rule 93,456,789", (v)=>niceCeil(v.max), [40e6, 93456789, 61e6]], ["stub rule 123,456,789", (v)=>niceCeil(v.max), [40e6, 123456789]], ["empty -> null", (v)=>niceCeil(v.max), []], ["default (today, split 2)", undefined, [40e6, 93456789]]]) {
+  const c = echarts.init(null, null, { renderer: 'svg', ssr: true, width: 400, height: 140 });
+  c.setOption({ animation:false, grid:{left:80,right:20,top:16,bottom:56}, xAxis:{type:'category',data:data.map((_,i)=>'d'+i)}, yAxis:{type:'value', splitNumber: maxFn ? 4 : 2, ...(maxFn?{max:maxFn}:{})}, series:[{type:'bar',data}] });
+  const ext = c.getModel().getComponent('yAxis').axis.scale.getExtent();
+  const ticks = c.getModel().getComponent('yAxis').axis.scale.getTicks().map(t=>t.value);
+  console.log(label.padEnd(26), "extent", ext, "ticks", ticks.join(","));
+  c.dispose();
+}
+## output
+stub rule 93,456,789       extent [ 0, 95000000 ] ticks 0,20000000,40000000,60000000,80000000,95000000
+stub rule 123,456,789      extent [ 0, 150000000 ] ticks 0,30000000,60000000,90000000,120000000,150000000
+empty -> null              extent [ 0, 1.2 ] ticks 0,0.3,0.6,0.9,1.2
+default (today, split 2)   extent [ 0, 100000000 ] ticks 0,50000000,100000000

@@ -3,27 +3,57 @@ import importlib.util
 import io
 import json
 import os
+import sys
 import threading
+import types
 from importlib.machinery import SourceFileLoader
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "scripts" / "lib"))
 _WEBHOOK = ROOT / "bin" / "k3dm-webhook"
 _spec = importlib.util.spec_from_file_location(
     "k3dm_webhook_thread_dispatch", _WEBHOOK,
     loader=SourceFileLoader("k3dm_webhook_thread_dispatch", str(_WEBHOOK)),
 )
 wh = importlib.util.module_from_spec(_spec)
+try:
+    from webhook import commands as _commands_module
+except ImportError:
+    import webhook
+
+    _commands_module = types.ModuleType("webhook.commands")
+
+    def _fallback_set_status(job_dir, status, **_fields):
+        Path(job_dir, "status").write_text(status)
+
+    _commands_module.set_status = _fallback_set_status
+    webhook.commands = _commands_module
+    sys.modules["webhook.commands"] = _commands_module
+    _COMMANDS_AVAILABLE = False
+else:
+    _COMMANDS_AVAILABLE = all(hasattr(_commands_module, name) for name in (
+        "set_status", "record_pid", "process_start_tv", "process_matches",
+    ))
 _spec.loader.exec_module(wh)
 _REAL_NOTIFY_JOB = wh._notify_job
 
 
 @pytest.fixture
 def dispatch_env(monkeypatch, tmp_path):
-    monkeypatch.setattr(wh, "JOB_DIR", tmp_path)
-    (tmp_path / "job").mkdir()
+    job_root = tmp_path
+    ledger_path = tmp_path / "commands.jsonl"
+    job_root.mkdir(mode=0o700, exist_ok=True)
+    monkeypatch.setenv("K3DM_JOB_DIR", str(job_root))
+    monkeypatch.setenv("K3DM_COMMAND_LEDGER", str(ledger_path))
+    assert Path(os.environ["K3DM_JOB_DIR"]).resolve() == job_root.resolve()
+    assert Path(os.environ["K3DM_COMMAND_LEDGER"]).resolve() == ledger_path.resolve()
+    monkeypatch.setattr(wh, "JOB_DIR", job_root)
+    if getattr(wh, "commands", None) is not None and hasattr(wh.commands, "COMMAND_LEDGER"):
+        monkeypatch.setattr(wh.commands, "COMMAND_LEDGER", ledger_path)
+    (job_root / "job").mkdir()
     started = []
     notices = []
 
@@ -65,12 +95,46 @@ def test_successful_new_commands_ack_once_without_unknown(dispatch_env, command,
     assert not any("Unknown command" in notice for notice in notices)
 
 
+@pytest.mark.parametrize("command", [
+    "cluster-up", "cluster-down", "cluster-refresh", "refresh", "cluster-resume",
+])
+def test_mutating_cluster_thread_command_requires_provider_before_overlap(dispatch_env, command):
+    started, notices = dispatch_env
+    active = wh.JOB_DIR / "active-job"
+    active.mkdir()
+    (active / "status").write_text("running")
+    (active / "action").write_text("up")
+    before = set(wh.JOB_DIR.iterdir())
+    wh._handle_thread_command("job", command, "admin", "C1")
+    assert not started
+    assert set(wh.JOB_DIR.iterdir()) == before
+    assert any("Name the cluster" in notice for notice in notices)
+
+
+def test_thread_trust_vault_ca_remains_exempt_without_provider(dispatch_env):
+    started, _notices = dispatch_env
+    wh._handle_thread_command("job", "cluster-up --trust-vault-ca", "admin", "C1")
+    assert len(started) == 1
+    assert started[0][0] is wh._run_cluster
+
+
+def test_thread_k3dm_refuses_while_detached_make_child_exists(dispatch_env):
+    started, notices = dispatch_env
+    detached = wh.JOB_DIR / "detached-make"
+    detached.mkdir()
+    (detached / "target").write_text("test-all")
+    (detached / "status").write_text("detached")
+    wh._handle_thread_command("job", "k3dm test-all", "admin", "C1")
+    assert not started
+    assert any("detached" in notice for notice in notices)
+
+
 def test_slack_make_job_records_target_for_make_log_selection(dispatch_env):
     _started, notices = dispatch_env
 
     wh._handle_thread_command("job", "k3dm test-all", "admin", "C1")
 
-    queued = [path for path in wh.JOB_DIR.iterdir() if path.name != "job"]
+    queued = [path for path in wh.JOB_DIR.iterdir() if path.is_dir() and path.name != "job"]
     assert len(queued) == 1
     assert (queued[0] / "target").read_text() == "test-all"
     assert notices == [f"🛠️ *make test-all* queued — job `{queued[0].name}`"]
@@ -173,7 +237,7 @@ def test_lifecycle_children_persist_complete_parent_thread_context(
 
     wh._handle_thread_command("job", command, "admin", "C-PARENT")
 
-    child_dirs = [path for path in wh.JOB_DIR.iterdir() if path.name != "job"]
+    child_dirs = [path for path in wh.JOB_DIR.iterdir() if path.is_dir() and path.name != "job"]
     assert len(child_dirs) == 1
     child = child_dirs[0]
     assert {name: (child / name).read_text() for name in (

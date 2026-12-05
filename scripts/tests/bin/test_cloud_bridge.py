@@ -23,6 +23,12 @@ SPEC.loader.exec_module(bridge)
 
 from webhook import make_targets
 
+
+def test_lost_is_terminal_classified_and_detached_remains_in_progress():
+    assert "lost" in bridge.TERMINAL_JOB_STATES
+    assert bridge._result_classification("lost") == "lost"
+    assert bridge._result_classification("detached") == "in_progress"
+
 REQUEST_LOADER = importlib.machinery.SourceFileLoader(
     "cloud_request", str(ROOT / "bin" / "k3dm-cloud-request"))
 REQUEST_SPEC = importlib.util.spec_from_loader("cloud_request", REQUEST_LOADER)
@@ -1181,6 +1187,51 @@ def test_terminal_watch_scrubs_output_before_artifacts_and_commit(monkeypatch):
 
     assert credential not in observed["artifact_output"]
     assert credential not in observed["committed"]
+
+
+def test_all_action_bodies_scrub_credentials_and_home_paths_before_commit(monkeypatch, tmp_path):
+    monkeypatch.setenv("HOME", "/Users/operator")
+    response = bridge._response("", "cluster-status", "ok", 200, body={
+        "nested": [{"detail": "token=secret /Users/operator/private"}],
+    })
+    request = {"action": "cluster-status", "args": {}}
+    monkeypatch.setattr(bridge, "_check_route", lambda _request: None)
+    monkeypatch.setattr(bridge, "_call_webhook", lambda _request: response)
+    monkeypatch.setattr(bridge, "job_artifacts", lambda *args: ({}, []))
+    monkeypatch.setattr(bridge, "_watch_entry", lambda *args: None)
+    monkeypatch.setattr(bridge, "_store_outbox", lambda *args, **kwargs: None)
+    monkeypatch.setattr(bridge, "_remove_outbox", lambda *args: None)
+    committed = []
+    monkeypatch.setattr(bridge, "_write_commit", lambda repo, ref, rid, resp, artifacts, **kwargs:
+                        committed.append(json.dumps(resp)) or "a" * 40)
+    repo = tmp_path / "fake-repo"
+    repo.mkdir()
+    assert repo.is_dir()
+    bridge._run_request_tail(repo, "b" * 40, "req", request)
+    output = committed[0]
+    assert "secret" not in output
+    assert "/Users/operator" not in output
+
+
+def test_positive_control_job_status_body_is_still_scrubbed(monkeypatch, tmp_path):
+    monkeypatch.setenv("HOME", "/Users/operator")
+    response = bridge._response("", "job-status", "ok", 200,
+                                body={"output": "token=secret /Users/operator/private"})
+    monkeypatch.setattr(bridge, "_check_route", lambda _request: None)
+    monkeypatch.setattr(bridge, "_call_webhook", lambda _request: response)
+    monkeypatch.setattr(bridge, "job_artifacts", lambda *args: ({}, []))
+    monkeypatch.setattr(bridge, "_watch_entry", lambda *args: None)
+    monkeypatch.setattr(bridge, "_store_outbox", lambda *args, **kwargs: None)
+    monkeypatch.setattr(bridge, "_remove_outbox", lambda *args: None)
+    committed = []
+    monkeypatch.setattr(bridge, "_write_commit", lambda repo, ref, rid, resp, artifacts, **kwargs:
+                        committed.append(json.dumps(resp)) or "a" * 40)
+    repo = tmp_path / "fake-repo"
+    repo.mkdir()
+    assert repo.is_dir()
+    bridge._run_request_tail(repo, "b" * 40, "req", {"action": "job-status", "args": {}})
+    assert "secret" not in committed[0]
+    assert "/Users/operator" not in committed[0]
 
 
 def test_terminal_watch_writes_one_final_response_and_clears_entry(monkeypatch):

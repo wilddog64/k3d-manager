@@ -15,6 +15,7 @@ NAME_RE = re.compile(r"[a-z0-9]([-.a-z0-9]*[a-z0-9])?")
 # The 4th element is the server-side fixed part of the request: a make target name, or for
 # diagnostics a dict merged over the args so request content can never choose the webhook action.
 ACTION_ALLOWLIST = {
+    "test-run-diagnostics": ("GET", "/api/v1/test-runs/latest", {}, None),
     "health": ("GET", "/api/v1/health", {}, None),
     "cluster-status": ("POST", "/api/v1/cluster-status", {}, None),
     "hostinger-status": ("POST", "/api/v1/hostinger-status", {}, None),

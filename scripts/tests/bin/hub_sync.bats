@@ -99,6 +99,15 @@ SH
   grep -q '^make appsets-check$' "$STUB_LOG"
 }
 
+@test "a recent detached job refuses before stubs" {
+  mkdir -p "$K3DM_JOB_DIR/job-detached"
+  printf 'detached\n' > "$K3DM_JOB_DIR/job-detached/status"
+  run bin/k3dm-hub-sync
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"job-detached"* ]]
+  [ ! -s "$STUB_LOG" ]
+}
+
 @test "older active jobs and successful jobs do not refuse" {
   mkdir -p "$K3DM_JOB_DIR/old-running" "$K3DM_JOB_DIR/success"
   printf 'running\n' > "$K3DM_JOB_DIR/old-running/status"

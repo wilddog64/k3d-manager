@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.9 — MA20 trend signal (均線趨勢): table for all stocks and TAIEX, tile for the selected stock
 
-**Status:** READY — rev 2; intents V9-E1, V9-E2 approved by the operator 2026-12-01; Fable re-review of rev 2 APPROVE WITH NITS (applied); dispatch gated on the v0.0.8 merge and on Claude replacing `<DATE>` in Change 3 with that merge date
+**Status:** LANDED — tw-stock-demo@fe7eadcd (auto: land 2026-12-02; verify pending); rev 2; intents V9-E1, V9-E2 approved by the operator 2026-12-01; Fable re-review of rev 2 APPROVE WITH NITS (applied); dispatch gates met 2026-12-02 (v0.0.8 merged `c3c07968`; Change 3 date filled; branch `v0.0.9` created at the merge)
 **Intent approved:** operator, 2026-12-01
 **Approval:** operator 2026-12-01 — shared a Taiwan explainer of the moving-average rule ("均線就像是一條小路": price above a
 rising MA → 股票可能會漲; price below a falling MA → 股票可能會跌) and asked "do you think we can achieve these two"; answered
@@ -151,7 +151,7 @@ No other panel, the annotation, templating, uid or title changes.
 - `docs/data-model.md`: dashboard rows for `均線趨勢 (MA20)` (all stocks plus TAIEX; the rule, 25-bar minimum; the comparison
   uses the unrounded MA20; a code removed from `STOCKDEMO_TICKERS` keeps a stale row) and the tile.
 - `README.md:10` feature list: add "MA20 trend signal (均線趨勢) table and tile".
-- `CHANGELOG.md`: date `## v0.0.8 (unreleased)` as `## v0.0.8 (<DATE>)`, where Claude writes the literal v0.0.8 merge date
+- `CHANGELOG.md`: date `## v0.0.8 (unreleased)` as `## v0.0.8 (2026-12-02)` (the v0.0.8 merge date, PR #9 `c3c07968`)
   into this line of the spec at dispatch (the worker has no network); new top `## v0.0.9 (unreleased)`, one bullet: "MA20
   trend signal (均線趨勢): price above a rising MA20 = 偏多, below a falling MA20 = 偏空; a table for all stocks and TAIEX,
   and a tile for the selected stock."
@@ -272,3 +272,24 @@ killed by its named series on the pinned image.
 - N1 `<DATE>` placeholder: **dispatch gate in Status** (Claude fills the v0.0.8 merge date first).
 - N2 "only v0.0.8 test edit": **reworded** to "the only edit inside `test_dashboard_v008_taiex`".
 - N3 Proof A predates the rev 2 series: **rev 2 re-run line added**.
+
+## Live check (Claude, 2026-12-02 ~23:45Z, read-only over ssh m5-air.local)
+
+Hub on `deploy/hub` `b1f95032` (tw-stock-demo pin `3866f608`, v0.0.9b, includes v0.0.9); ArgoCD `hub-tw-stock-demo`
+sync Succeeded after the `stock-demo-backfill` hook (succeeded 1).
+
+- `index_bar` TAIEX: 200 rows, 11 months, max(trade_date) 2026-12-02 = `daily_bar` max (not lower than pre-deploy 200/11).
+- Backfill hook export log: 11 lines, 0 starting `TAIEX ` or `FMTQIK `. The first daily CronJob pod log after the
+  deploy is still to read (next run 2026-12-03 07:30Z).
+- TREND_SQL: 11 rows (TAIEX 加權指數 first + 10 stocks), all dated 2026-12-02, no 資料不足. Signals: 偏多 2454;
+  偏空 2303, 2317, 2881; 整理 the rest. Run as the pod's `POSTGRES_USER`, not `grafana_ro` (the spec's wording); the
+  query is read-only either way.
+- Deployed ConfigMap: panel 10 `table` "均線趨勢 (MA20)" at {x 0, y 33, w 24, h 13} with the signal override; panel 11
+  `stat` "均線趨勢 ${code:text}" at {x 8, y 30, w 16, h 3}.
+- Still open: the operator's look at the table and tile colours in Grafana; 5 codes show no name (2303, 2308, 2412, 2881,
+  3711): that is the v0.0.8 names check (V8-E2), waiting on the 2026-12-03 07:30Z run.
+
+**Operator screenshot (2026-12-02, Grafana on the hub, code 0050, last 6 months):** the 均線趨勢 (MA20) table shows 11
+rows with Signal cells coloured as specified (偏多 red: 2454; 偏空 green: 2303, 2317, 2881; 整理 gray), values matching
+Claude's TREND_SQL run; the 均線趨勢 0050 tile shows 整理 on gray. The stock K-line panel's ma5/ma10/ma20/ma60 are drawn as
+solid lines without per-day points. The TAIEX panel (panel 8) is not in this screenshot.

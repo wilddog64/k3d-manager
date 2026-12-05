@@ -932,19 +932,22 @@ def test_slack_rotation_lock_serializes_two_callers(tmp_path, monkeypatch):
     import threading
     monkeypatch.setenv("HOME", str(tmp_path))
     store, rotations = Store(), []
-    entered, release = threading.Event(), threading.Event()
+    entered, release, overlapped = threading.Event(), threading.Event(), threading.Event()
     initial_reads = threading.Barrier(2)
     local = threading.local()
     original_read = store.read
     def synchronized_read(service):
-        if service == sensors.SLACK_CONFIG_SERVICE and not getattr(local, "initial", False):
+        value = original_read(service)
+        if service == sensors.SLACK_CONFIG_REFRESH_SERVICE and not getattr(local, "initial", False):
             local.initial = True
             initial_reads.wait(timeout=3)
-        return original_read(service)
+        return value
     store.read = synchronized_read
     def api(method, _token, _fields):
         if method == "tooling.tokens.rotate":
             rotations.append(True)
+            if len(rotations) > 1:
+                overlapped.set()
             entered.set()
             assert release.wait(3)
             return {"ok": True, "refresh_token": "new-refresh", "token": "new-access", "exp": 50000}
@@ -958,6 +961,7 @@ def test_slack_rotation_lock_serializes_two_callers(tmp_path, monkeypatch):
     first.start()
     second.start()
     assert entered.wait(3)
+    overlapped.wait(0.5)
     release.set()
     first.join(3); second.join(3)
     assert not first.is_alive() and not second.is_alive()

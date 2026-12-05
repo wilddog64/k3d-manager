@@ -81,7 +81,30 @@ worker() {
     printf 'PASS %s %ss\n' "$label" "$elapsed" > "$work/result.$index"
   else
     printf 'FAIL %s %ss\n' "$label" "$elapsed" > "$work/result.$index"
-    tail -n 20 "$work/output.$index" >> "$work/result.$index"
+    if [[ "$kind" == bats ]]; then
+      awk '
+        /^The following warnings were encountered during tests:$/ { next }
+        /^BW02:/ { warning=1; next }
+        warning && /^[[:space:]]*(\(from function |from function |in test file )/ { next }
+        { warning=0; print }
+      ' "$work/output.$index" > "$work/clean.$index"
+      awk '
+        /^not ok / { found=1; detail=15; if (count < 120) { print; count++ }; next }
+        found && detail > 0 && /^#/ { if (count < 120) { print; count++ }; detail--; next }
+        { detail=0 }
+        END { if (!found) exit 1 }
+      ' "$work/clean.$index" > "$work/details.$index" || tail -n 40 "$work/clean.$index" > "$work/details.$index"
+      if (( rc == 124 )) && ! grep -q 'timed out after ' "$work/details.$index"; then
+        grep 'timed out after ' "$work/clean.$index" | tail -n 1 > "$work/timeout.$index" || :
+        if [[ -s "$work/timeout.$index" ]]; then
+          head -n 119 "$work/details.$index" > "$work/limited.$index"
+          cat "$work/limited.$index" "$work/timeout.$index" > "$work/details.$index"
+        fi
+      fi
+      cat "$work/details.$index" >> "$work/result.$index"
+    else
+      tail -n 20 "$work/output.$index" >> "$work/result.$index"
+    fi
     : > "$work/fail.$index"
   fi
   if [[ -f "$work/collect.$index" ]]; then

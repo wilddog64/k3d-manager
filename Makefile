@@ -603,6 +603,11 @@ codex-release-merged:
 dispatch-metrics:
 	@bin/k3dm-dispatch-metrics $(if $(filter 1,$(DRY_RUN)),--dry-run,)
 
+## Show Claude coordinator activity from local transcript usage
+.PHONY: coord-activity
+coord-activity:
+	@bin/k3dm-coord-activity $(if $(filter 1,$(JSON)),--json,) $(if $(SINCE),--since '$(SINCE)',) $(if $(TZ),--tz '$(TZ)',)
+
 ## Run an operator-approved OrbStack upgrade and coordinated hub recovery
 orbstack-upgrade:
 	@DRY_RUN='$(if $(DRY_RUN),$(DRY_RUN),0)' FORCE='$(if $(FORCE),$(FORCE),0)' bin/k3dm-orbstack-upgrade
@@ -2300,7 +2305,7 @@ test-all:
 	_rc=$${PIPESTATUS[0]}; \
 	_dur=$$(( $$(date -u +%s) - _start )); \
 	if [ -z "$${K3DM_MAKEFILE_TEST_ALL_NESTED:-}" ]; then \
-	  ./bin/k3dm-test-metrics "$${_log}" --target test-all --exit-code "$${_rc}" --run-duration "$${_dur}" \
+	  ./bin/k3dm-test-metrics "$${_log}" --target test-all --exit-code "$${_rc}" --run-duration "$${_dur}" --record \
 	    --expected-stages test,test-bin,test-python || true; \
 	fi; \
 	echo "[test-all] metrics log: $${_log}"; \

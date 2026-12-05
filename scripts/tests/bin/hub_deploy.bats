@@ -7,8 +7,12 @@ setup() {
   REPO="$(cd "${BATS_TEST_DIRNAME}/../../.." && pwd)"
   REAL_MAKE="$(command -v make)"
   REAL_GIT="$(command -v git)"
-  WORK="${BATS_TEST_TMPDIR}/scratch-repo"
-  ORIGIN="${BATS_TEST_TMPDIR}/origin.git"
+  local fixture_dir="$BATS_TEST_TMPDIR"
+  if [[ "$BATS_TEST_DESCRIPTION" == "agents: changed webhook code tolerates cloud-bridge in fixture path" ]]; then
+    fixture_dir="${BATS_TEST_TMPDIR}/x-cloud-bridge-x"
+  fi
+  WORK="${fixture_dir}/scratch-repo"
+  ORIGIN="${fixture_dir}/origin.git"
   mkdir -p "$BATS_TEST_TMPDIR/guards"
   export HOME="${BATS_TEST_TMPDIR}/home" XDG_CONFIG_HOME="${BATS_TEST_TMPDIR}/config"
   export K3DM_REPO_SYNC_STATE_DIR="${BATS_TEST_TMPDIR}/repo-sync" K3DM_HUB_DEPLOY_CHECKOUT_WAIT=0
@@ -28,8 +32,16 @@ setup() {
 [[ "$*" == *"-C $TEST_WORK "* ]] || { echo "git escaped fixture: $*" >&2; exit 97; }
 [[ -f "$FIXTURE_ROOT" ]] || exit 98
 printf 'git %s\n' "$*" >> "$CALLS"
-[[ "${FAIL_REMOTE:-0}" != 1 || "$*" != *ls-remote* ]] || exit "${REMOTE_FAIL_CODE:-43}"
+[[ "${FAIL_REMOTE:-0}" != 1 || "${3:-}" != ls-remote ]] || exit "${REMOTE_FAIL_CODE:-43}"
 [[ "$("$REAL_GIT" -C "$TEST_WORK" remote get-url origin)" == "$TEST_ORIGIN" ]]
+if [[ "${HOLD_STATUS:-0}" == 1 && "$*" == *"status --porcelain --untracked-files=no"* && ! -e "$BATS_TEST_TMPDIR/status-held" ]]; then
+  touch "$BATS_TEST_TMPDIR/status-held" "$TEST_WORK/.git/index.lock"
+  trap 'rm -f "$TEST_WORK/.git/index.lock"' EXIT HUP INT TERM
+  touch "$BATS_TEST_TMPDIR/status-holding"
+  sleep 2
+  rm -f "$TEST_WORK/.git/index.lock"
+  trap - EXIT HUP INT TERM
+fi
 if [[ "${FAKE_CLEAN:-0}" == 1 && "$*" == *"status --porcelain --untracked-files=no"* ]]; then exit 0; fi
 exec "$REAL_GIT" "$@"
 EOF
@@ -304,14 +316,42 @@ _write_agent_state() {
 
 @test 'agents: changed webhook code restarts once and records the promoted sha' {
   _prepare_agent_change
-  run env PROMOTE_TO_SHA="$CHANGED_SHA" "$WORK/bin/k3dm-hub-deploy" agent-change
+  run --separate-stderr env PROMOTE_TO_SHA="$CHANGED_SHA" "$WORK/bin/k3dm-hub-deploy" agent-change
   [ "$status" -eq 0 ]
   [[ "$output" == *'restarted webhook (pid 701)'* && "$output" == *'; agents restarted'* ]]
   [[ "$output" != *'cloud-bridge'* ]]
+  [[ "$stderr" != *'cloud-bridge is '* ]]
+  run ! grep -q 'com.k3d-manager.cloud-bridge' "$CALLS"
   [ "$(grep -cx restart-webhook "$CALLS")" -eq 1 ]
   grep -qx "agents $CHANGED_SHA" "$HOME/.local/share/k3d-manager/hub-deploy/state"
   grep -q 'http://127.0.0.1:7443/api/v1/health' "$BATS_TEST_TMPDIR/curl.args"
   run ! grep -q -- '-H\|Authorization' "$BATS_TEST_TMPDIR/curl.args"
+}
+
+@test 'agents: changed webhook code tolerates cloud-bridge in fixture path' {
+  [[ "$WORK" == *'/x-cloud-bridge-x/'* ]]
+  _prepare_agent_change
+  run --separate-stderr env PROMOTE_TO_SHA="$CHANGED_SHA" "$WORK/bin/k3dm-hub-deploy" agent-change
+  [ "$status" -eq 0 ]
+  [[ "$output" == *'restarted webhook (pid 701)'* && "$output" == *'; agents restarted'* ]]
+  [[ "$output" != *'cloud-bridge'* ]]
+  [[ "$stderr" != *'cloud-bridge is '* ]]
+  run ! grep -q 'com.k3d-manager.cloud-bridge' "$CALLS"
+  [ "$(grep -cx restart-webhook "$CALLS")" -eq 1 ]
+  grep -qx "agents $CHANGED_SHA" "$HOME/.local/share/k3d-manager/hub-deploy/state"
+  grep -q 'http://127.0.0.1:7443/api/v1/health' "$BATS_TEST_TMPDIR/curl.args"
+  run ! grep -q -- '-H\|Authorization' "$BATS_TEST_TMPDIR/curl.args"
+}
+
+@test 'agents: a fresh detached job defers without advancing state' {
+  _prepare_agent_change
+  mkdir -p "$K3DM_JOB_DIR/job-detached"
+  printf 'detached\n' > "$K3DM_JOB_DIR/job-detached/status"
+  run --separate-stderr env PROMOTE_TO_SHA="$CHANGED_SHA" "$WORK/bin/k3dm-hub-deploy" agent-change
+  [ "$status" -eq 3 ]
+  [[ "$output" == *'; agents pending'* && "$stderr" == *'webhook job job-detached is detached'* ]]
+  [ "$(grep -cx restart-webhook "$CALLS" || true)" -eq 0 ]
+  run ! grep -q '^agents ' "$HOME/.local/share/k3d-manager/hub-deploy/state"
 }
 
 @test 'agents: a fresh queued job defers without advancing state' {
@@ -477,7 +517,7 @@ _write_agent_state() {
   [[ "$output" == *'restarted webhook (pid 701) and cloud-bridge (pid 801)'* ]]
   [ "$(grep -cx restart-webhook "$CALLS")" -eq 1 ]
   [ "$(grep '^launchctl ' "$CALLS" | grep -vc 'launchctl print ' || true)" -eq 0 ]
-  [[ "$(<"$CALLS")" != *restart-cloud-bridge* ]]
+  run ! grep -qx restart-cloud-bridge "$CALLS"
   run ! grep -q '^launchctl kickstart ' "$CALLS"
   run ! grep -q -- '-H\|Authorization' "$BATS_TEST_TMPDIR/curl.args"
 }
@@ -1022,13 +1062,58 @@ install_fixture() {
   grep -qx install-sandbox-reaper "$CALLS"
 }
 
+checkout_with_repo_sync_lock() {
+  [[ "$HOME" == "$BATS_TEST_TMPDIR/home" && "$K3DM_REPO_SYNC_STATE_DIR" == "$BATS_TEST_TMPDIR/repo-sync" ]] || return 1
+  mkdir -p "$K3DM_REPO_SYNC_STATE_DIR"
+  local i
+  for ((i=0; i<50; i++)); do
+    if mkdir "$K3DM_REPO_SYNC_STATE_DIR/lock" 2>/dev/null; then
+      trap 'rm -rf "$K3DM_REPO_SYNC_STATE_DIR/lock"' EXIT
+      printf '%s\n' "$$" > "$K3DM_REPO_SYNC_STATE_DIR/lock/pid"
+      "$REAL_GIT" -C "$WORK" checkout -q changed
+      return
+    fi
+    sleep 0.1
+  done
+  return 1
+}
+
 @test "P1 checkout catches up by the short deadline" {
   mkdir -p "$HOME/Library/LaunchAgents"
   printf 'old plist\n' > "$HOME/Library/LaunchAgents/com.k3d-manager.sandbox-reaper.plist"
-  "$REAL_GIT" -C "$WORK" checkout -qb original "$BASE_SHA"
-  ( sleep 1; "$REAL_GIT" -C "$WORK" checkout -q changed ) &
+  "$REAL_GIT" -C "$WORK" checkout -q other
+  ( sleep 1; checkout_with_repo_sync_lock ) &
   checkout_pid=$!
   run env PROMOTE_TO_SHA="$CHANGED_SHA" K3DM_HUB_DEPLOY_CHECKOUT_WAIT=2 "$WORK/bin/k3dm-hub-deploy" changed
+  wait "$checkout_pid"
+  [ "$status" -eq 0 ]
+  grep -qx install-sandbox-reaper "$CALLS"
+}
+
+@test "P1 diverged checkout fails when waiting is disabled" {
+  [[ "$HOME" == "$BATS_TEST_TMPDIR/home" && "$K3DM_REPO_SYNC_STATE_DIR" == "$BATS_TEST_TMPDIR/repo-sync" ]]
+  "$REAL_GIT" -C "$WORK" checkout -q other
+  run env PROMOTE_TO_SHA="$CHANGED_SHA" K3DM_HUB_DEPLOY_CHECKOUT_WAIT=0 "$WORK/bin/k3dm-hub-deploy" changed
+  [ "$status" -eq 1 ]
+  [[ "$output" == *'checkout-catch-up'* ]]
+  [ "$("$REAL_GIT" -C "$WORK" rev-parse HEAD)" = "$OTHER_SHA" ]
+}
+
+@test "P1 checkout mover waits for a held git status" {
+  [[ "$HOME" == "$BATS_TEST_TMPDIR/home" && "$K3DM_REPO_SYNC_STATE_DIR" == "$BATS_TEST_TMPDIR/repo-sync" ]]
+  mkdir -p "$HOME/Library/LaunchAgents"
+  printf 'old plist\n' > "$HOME/Library/LaunchAgents/com.k3d-manager.sandbox-reaper.plist"
+  "$REAL_GIT" -C "$WORK" checkout -q other
+  (
+    for ((i=0; i<100; i++)); do
+      [[ ! -e "$BATS_TEST_TMPDIR/status-holding" ]] || break
+      sleep 0.1
+    done
+    [[ -e "$BATS_TEST_TMPDIR/status-holding" ]] || exit 1
+    checkout_with_repo_sync_lock
+  ) &
+  checkout_pid=$!
+  run env HOLD_STATUS=1 PROMOTE_TO_SHA="$CHANGED_SHA" K3DM_HUB_DEPLOY_CHECKOUT_WAIT=5 "$WORK/bin/k3dm-hub-deploy" changed
   wait "$checkout_pid"
   [ "$status" -eq 0 ]
   grep -qx install-sandbox-reaper "$CALLS"

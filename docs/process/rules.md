@@ -254,6 +254,7 @@ dispatched tests:
 ## Security Rules
 
 <a id="security-rules"></a>
+New commits and annotated tags must use the email allowlist in `scripts/etc/commit-email-allowlist`; `.githooks` checks local commits and pushes, and CI checks pull requests and pushes.
 Full text (moved from the shared block 2026-11-14; the agent files carry a summary):
 
 

@@ -71,9 +71,11 @@ EOF
     # :7443 instance's dir. Without this, a job left "running" when teardown_file
     # kills the webhook is orphaned in the live dir and fires a false Slack
     # "cluster-<action> orphaned" alert on the next live webhook restart.
-    export K3DM_JOB_DIR K3DM_RUN_DIR
+    export K3DM_JOB_DIR K3DM_RUN_DIR K3DM_COMMAND_LEDGER
     K3DM_JOB_DIR="$(mktemp -d)"
     K3DM_RUN_DIR="$(mktemp -d)"
+    K3DM_COMMAND_LEDGER="${K3DM_JOB_DIR}/commands.jsonl"
+    [ "${K3DM_COMMAND_LEDGER}" = "${K3DM_JOB_DIR}/commands.jsonl" ]
 
     # Disable the Pushgateway push for the same reason. config.py defaults
     # K3DM_PUSHGATEWAY_URL to http://localhost:9091 -- the live ACG Pushgateway
@@ -266,14 +268,34 @@ setup() {
     [[ "$output" == *'"job_id"'* ]]
 }
 
-@test "POST /cluster with unknown provider defaults to aws (202)" {
-    run curl -s -X POST \
+@test "POST /cluster with unknown provider returns 400" {
+    run curl -s -o /dev/null -w "%{http_code}" -X POST \
         -H "Authorization: Bearer ${K3DM_WEBHOOK_TOKEN}" \
         -H "Content-Type: application/json" \
         -d '{"action":"up","provider":"unknown"}' \
         "${_WEBHOOK_URL}/api/v1/cluster"
     [ "$status" -eq 0 ]
-    [[ "$output" == *'"status":"queued"'* ]]
+    [ "$output" = "400" ]
+}
+
+@test "POST /cluster without provider returns 400 within the request bound" {
+    run curl --max-time 5 -sS -o /dev/null -w "%{http_code}" -X POST \
+        -H "Authorization: Bearer ${K3DM_WEBHOOK_TOKEN}" \
+        -H "Content-Type: application/json" \
+        -d '{"action":"up"}' \
+        "${_WEBHOOK_URL}/api/v1/cluster"
+    [ "$status" -eq 0 ]
+    [ "$output" = "400" ]
+}
+
+@test "POST /cluster-resume without provider returns 400 within the request bound" {
+    run curl --max-time 5 -sS -o /dev/null -w "%{http_code}" -X POST \
+        -H "Authorization: Bearer ${K3DM_WEBHOOK_TOKEN}" \
+        -H "Content-Type: application/json" \
+        -d '{}' \
+        "${_WEBHOOK_URL}/api/v1/cluster-resume"
+    [ "$status" -eq 0 ]
+    [ "$output" = "400" ]
 }
 
 @test "POST /cluster-status with correct token returns 202 and job_id" {
@@ -426,7 +448,7 @@ life = webhook._run_cluster.__globals__
 assert webhook._parse_cluster_args("cluster-up --dry-run aws") == ("aws", True)
 assert webhook._parse_cluster_args("cluster-down hostinger dry") == ("hostinger", True)
 assert webhook._parse_cluster_args("cluster-up gcp") == ("gcp", False)
-assert webhook._parse_cluster_args("cluster-down dryrun") == ("hostinger", True)
+assert webhook._parse_cluster_args("cluster-down dryrun") == (None, True)
 
 class Timer:
     daemon = False
@@ -703,7 +725,7 @@ PY
     run curl -s -o /dev/null -w "%{http_code}" -X POST \
         -H "Authorization: Bearer wrongtoken" \
         -H "Content-Type: application/json" \
-        -d '{"action":"up"}' \
+        -d '{"action":"up","provider":"aws"}' \
         "${_WEBHOOK_URL}/api/v1/cluster"
     [ "$status" -eq 0 ]
     [ "$output" = "401" ]
@@ -713,7 +735,7 @@ PY
     run curl -s -X POST \
         -H "Authorization: Bearer ${K3DM_WEBHOOK_TOKEN}" \
         -H "Content-Type: application/json" \
-        -d '{"action":"up"}' \
+        -d '{"action":"up","provider":"aws"}' \
         "${_WEBHOOK_URL}/api/v1/cluster"
     [ "$status" -eq 0 ]
     [[ "$output" == *'"status":"queued"'* ]]
@@ -724,7 +746,7 @@ PY
     run curl -s -X POST \
         -H "Authorization: Bearer ${K3DM_WEBHOOK_TOKEN}" \
         -H "Content-Type: application/json" \
-        -d '{"action":"down"}' \
+        -d '{"action":"down","provider":"aws"}' \
         "${_WEBHOOK_URL}/api/v1/cluster"
     [ "$status" -eq 0 ]
     [[ "$output" == *'"status":"queued"'* ]]

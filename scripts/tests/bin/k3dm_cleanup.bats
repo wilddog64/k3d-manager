@@ -53,16 +53,19 @@ _inode_for_file() {
 
 @test "k3dm-cleanup prunes old finished jobs but keeps stale running jobs" {
   local jobs="${HOME_ROOT}/.local/share/k3d-manager/webhook-jobs"
-  mkdir -p "${jobs}/deadbeef" "${jobs}/feedface"
+  mkdir -p "${jobs}/deadbeef" "${jobs}/feedface" "${jobs}/cafe1234"
   printf 'success\n' > "${jobs}/deadbeef/status"
   printf 'running\n' > "${jobs}/feedface/status"
+  printf 'detached\n' > "${jobs}/cafe1234/status"
   _touch_old "${jobs}/deadbeef"
   _touch_old "${jobs}/feedface"
+  _touch_old "${jobs}/cafe1234"
 
   run env HOME="${HOME_ROOT}" K3DM_PORT_CACHE_DIR="${HOME_ROOT}/.cache/port" K3DM_TMP_ROOT="${TMP_ROOT}" K3DM_JOB_DIR="${jobs}" "${REPO_ROOT}/bin/k3dm-cleanup"
   [ "${status}" -eq 0 ]
   [ ! -e "${jobs}/deadbeef" ]
   [ -e "${jobs}/feedface" ]
+  [ -e "${jobs}/cafe1234" ]
 }
 
 @test "k3dm-cleanup enforces the finished-job count cap oldest first" {

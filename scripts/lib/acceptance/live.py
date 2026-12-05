@@ -29,9 +29,9 @@ CLOSED_ACTIONS = frozenset({
     "make-test-all",
 })
 WAIT_FINAL_ACTIONS = frozenset({"make-test-python-unit", "make-test-all"})
-TERMINAL_JOB_STATES = frozenset({"success", "succeeded", "failed", "killed", "delivery_failed"})
+TERMINAL_JOB_STATES = frozenset({"success", "succeeded", "failed", "killed", "delivery_failed", "lost"})
 SUCCESS_JOB_STATES = frozenset({"success", "succeeded"})
-IN_PROGRESS_STATES = frozenset({"queued", "running", "in_progress"})
+IN_PROGRESS_STATES = frozenset({"queued", "running", "detached", "in_progress"})
 GRAFANA_KEYCHAIN_ITEM = "k3dm-grafana-viewer-token"
 GRAFANA_DASHBOARD_UID = "k3dm-tests"
 DEFAULT_GRAFANA_URL = "https://grafana.3ai-talk.org"

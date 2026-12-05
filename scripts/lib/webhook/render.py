@@ -51,7 +51,7 @@ def _slack_post(url, text, thread_ts=None):
         return False
 
 
-def _post_slack_bot(text, thread_ts=None, channel_id=None):
+def _post_slack_bot(text, thread_ts=None, channel_id=None, blocks=None):
     """POST to Slack chat.postMessage API. Returns ts on success, empty string on failure."""
     channel = channel_id or SLACK_CHANNEL_ID
     if not SLACK_BOT_TOKEN or not channel:
@@ -59,6 +59,8 @@ def _post_slack_bot(text, thread_ts=None, channel_id=None):
     payload = {"channel": channel, "text": text}
     if thread_ts:
         payload["thread_ts"] = thread_ts
+    if blocks is not None:
+        payload["blocks"] = blocks
     data = json.dumps(payload).encode()
     req = urllib.request.Request(
         "https://slack.com/api/chat.postMessage",

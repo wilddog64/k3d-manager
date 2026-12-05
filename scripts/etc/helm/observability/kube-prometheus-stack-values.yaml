@@ -88,6 +88,22 @@ grafana:
     existingSecret: grafana-admin-credentials
     userKey: admin-user
     passwordKey: admin-password
+  persistence:
+    enabled: true
+    type: pvc
+    size: 1Gi
+    accessModes:
+      - ReadWriteOnce
+  initChownData:
+    enabled: false
+  deploymentStrategy:
+    type: Recreate
+  env:
+    GF_PLUGINS_PREINSTALL: "volkovlabs-echarts-panel@7.3.0"
+  grafana.ini:
+    server:
+      domain: grafana.3ai-talk.org
+      root_url: https://grafana.3ai-talk.org/
   resources:
     requests:
       memory: 64Mi

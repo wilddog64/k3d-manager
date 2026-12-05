@@ -71,15 +71,28 @@ _password_bundle_identity_with_retry() {
 
 function password_bundle_enroll() { (
   set +x
-  local identity key rc=0
+  local identity key rc=0 kg_rc=0
   _password_bundle_identity_with_retry enroll || rc=$?
   (( rc != 36 )) || return 1
   if (( rc == 0 )) && [[ "${FORCE:-0}" != 1 ]]; then
     echo 'Identity already exists; use FORCE=1 to replace it.' >&2; return 1
   fi
   if (( rc != 0 && rc != 44 )); then echo 'Unable to read Keychain identity.' >&2; return 1; fi
-  identity="$(_run_command --no-exit -- age-keygen 2>/dev/null)" || return 1
+  identity="$(_run_command --no-exit --quiet -- age-keygen -pq=false 2>/dev/null)" || kg_rc=$?
+  if (( kg_rc == 2 )); then
+    identity="$(_run_command --no-exit -- age-keygen 2>/dev/null)" || return 1
+  elif (( kg_rc != 0 )); then
+    return 1
+  fi
   key="$(printf '%s\n' "$identity" | _run_command --no-exit -- age-keygen -y)" || return 1
+  if [[ ! "$key" =~ ^age1[02-9ac-hj-np-z]{58}$ ]]; then
+    if [[ "$key" == age1pq1* ]]; then
+      echo 'age-keygen made a post-quantum key even with -pq=false; check your age version or report this.' >&2
+    else
+      echo 'age-keygen did not produce a classic age1 public key.' >&2
+    fi
+    return 1
+  fi
   printf 'add-generic-password -U -a identity -s k3dm-password-bundle-age -w %s\n' "${identity##*$'\n'}" | _run_command --no-exit -- security -i || return 1
   printf '%s\nOn the hub: make password-bundle-add-laptop NAME=<laptop> KEY=%s\n' "$key" "$key"
 ) }
@@ -88,7 +101,14 @@ function password_bundle_add_recipient() { (
   set +x
   local name="${NAME:-}" key="${KEY:-}" tmp
   [[ "$name" =~ ^[a-z0-9-]{1,32}$ ]] || { echo 'Invalid NAME: use 1-32 lowercase letters, digits or hyphens.' >&2; return 1; }
-  [[ "$key" =~ ^age1[02-9ac-hj-np-z]{58}$ ]] || { echo 'Invalid KEY: pass the full age1... public key that password-bundle-enroll printed.' >&2; return 1; }
+  if [[ ! "$key" =~ ^age1[02-9ac-hj-np-z]{58}$ ]]; then
+    if [[ "$key" == age1pq1* ]]; then
+      echo 'Invalid KEY: post-quantum (age1pq1...) keys are not supported yet; on that laptop run make password-bundle-enroll FORCE=1 and pass the new key.' >&2
+    else
+      echo 'Invalid KEY: pass the full age1... public key that password-bundle-enroll printed.' >&2
+    fi
+    return 1
+  fi
   _password_bundle_paths
   umask 077
   _run_command --no-exit -- mkdir -p -- "$PB_STATE" || return 1

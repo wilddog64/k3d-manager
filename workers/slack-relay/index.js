@@ -1,7 +1,7 @@
 const ALLOWED_COMMANDS = new Set(['/cluster-up', '/cluster-down', '/cluster-status', '/cluster-diagnose', '/cluster-refresh', '/cluster-resume', '/cleanup-stale-sandbox', '/ask', '/ask-docs', '/claude', '/gemini', '/codex', '/argocd-upgrade', '/hermes-auth', '/k3dm'])
 const APPROVAL_TTL_SECONDS = 3600
 const REAUTH_TTL_SECONDS   = 600
-const HERMES_ACTION_ID_RE  = /^[rdc][0-9]+-[0-9a-f]{8}$/
+const HERMES_ACTION_ID_RE  = /^[rdcs][0-9]+-[0-9a-f]{8}$/
 const HERMES_NONCE_RE      = /^[0-9a-f]{16}$/
 const VALID_PROVIDERS   = new Set(['aws', 'gcp', 'az'])
 const ALL_PROVIDERS     = new Set(['aws', 'gcp', 'az', 'hostinger'])
@@ -264,15 +264,20 @@ async function handleInteractivity(req, event) {
     const kv = approvalsKv()
     const decision = action.action_id === 'hermes_approve' ? 'Approve' : 'Deny'
     const cloudRequest = actionId.startsWith('c')
+    const dispatchRequest = actionId.startsWith('s')
     if (!kv) return postResponseUrl(responseUrl,
       `⚠️ Your ${decision} of ${actionId} was NOT recorded: Hermes approvals are not configured on the relay`, true, '', false)
     if (!approverAllowed(userId)) return postResponseUrl(responseUrl,
-      cloudRequest
+      dispatchRequest
+        ? 'You are not authorised to approve or deny agent dispatches.'
+        : cloudRequest
         ? `⛔ Your ${decision} of ${actionId} was NOT recorded: you are not authorized to approve or deny cloud requests`
         : `⛔ Your ${decision} of ${actionId} was NOT recorded: you are not authorized to approve or deny Hermes repairs`, true, '', false)
     if (!await kv.get(`reauth:${userId}`)) {
       return postResponseUrl(responseUrl,
-        `🔐 Your ${decision} of ${actionId} was NOT recorded: re-authenticate with /hermes-auth; it lasts 10 minutes and covers the next Approve or Deny, then press again`, true, '', false)
+        dispatchRequest
+          ? 'Run /hermes-auth in the channel (slash commands do not work in threads), then press the button here again.'
+          : `🔐 Your ${decision} of ${actionId} was NOT recorded: re-authenticate with /hermes-auth; it lasts 10 minutes and covers the next Approve or Deny, then press again`, true, '', false)
     }
     try {
       await kv.delete(`reauth:${userId}`)
@@ -280,13 +285,16 @@ async function handleInteractivity(req, event) {
       return postResponseUrl(responseUrl,
         `⚠️ Your ${decision} of ${actionId} was NOT recorded: re-authentication could not be used; run /hermes-auth and try again`, true, '', false)
     }
-    if (cloudRequest && await kv.get(`approval:${actionId}`)) {
+    if ((cloudRequest || dispatchRequest) && await kv.get(`approval:${actionId}`)) {
       return postResponseUrl(responseUrl, `ℹ️ ${actionId} was already decided; this press was not recorded`, true, '', false)
     }
-    if (cloudRequest) {
+    if (cloudRequest || dispatchRequest) {
       await kv.put(`approval:${actionId}`,
         JSON.stringify({ approved_by: userId, approved_at: Date.now(), nonce, decision: decision.toLowerCase() }),
         { expirationTtl: APPROVAL_TTL_SECONDS })
+      if (dispatchRequest) return replaceResponseUrl(responseUrl, decision === 'Approve'
+        ? 'Approved — the dispatch runner picks it up on its next poll.'
+        : 'Denied — nothing will run.')
       return replaceResponseUrl(responseUrl, decision === 'Approve'
         ? `✅ ${actionId} approved by <@${userId}> — the cloud bridge runs it on its next poll (up to ~1 min)`
         : `🚫 ${actionId} denied by <@${userId}> — it will not run`)
@@ -483,7 +491,8 @@ async function handle(req, event) {
   }
 
   if (command === '/cluster-refresh') {
-    const provider = resolveProvider(text, 'hostinger')
+    const { provider, error } = resolveProviderStrict(text)
+    if (error) return jsonReply(`${error}. Usage: \`/cluster-refresh <cluster>\`\nClusters: \`aws\`, \`gcp\`, \`az\`, \`hostinger\`\nExample: \`/cluster-refresh hostinger\``, threadTs)
     const payload = { provider, response_url: responseUrl }
     if (threadTs) payload.thread_ts = threadTs
     event.waitUntil((async () => {

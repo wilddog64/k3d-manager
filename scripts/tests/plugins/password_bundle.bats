@@ -8,8 +8,12 @@ setup() {
   mkdir -p "$HOME" "$K3DM_PASSWORD_BUNDLE_STATE_DIR" "$K3DM_PASSWORD_BUNDLE_DIR" "$BATS_TEST_TMPDIR/bin"
   export REAL_MAKE="$(command -v make)" REAL_CURL="$(command -v curl)" REAL_AGE="$(command -v age)" REAL_AGE_KEYGEN="$(command -v age-keygen)" REAL_MV="$(command -v mv)" TEST_ARGV_LOG="$BATS_TEST_TMPDIR/home/argv.log"
   export PATH="$BATS_TEST_TMPDIR/bin:$PATH" SCRIPT_DIR="$BATS_TEST_DIRNAME/../.."
-  export TEST_ID="$(age-keygen 2>/dev/null | tail -1)" TEST_ID2="$(age-keygen 2>/dev/null | tail -1)"
+  id_raw="$(age-keygen -pq=false 2>/dev/null || age-keygen 2>/dev/null)"
+  export TEST_ID="${id_raw##*$'\n'}"
+  id_raw="$(age-keygen -pq=false 2>/dev/null || age-keygen 2>/dev/null)"
+  export TEST_ID2="${id_raw##*$'\n'}"
   KEY1="$(printf '%s\n' "$TEST_ID" | age-keygen -y)"; KEY2="$(printf '%s\n' "$TEST_ID2" | age-keygen -y)"
+  [[ "$KEY1" =~ ^age1[02-9ac-hj-np-z]{58}$ && "$KEY2" =~ ^age1[02-9ac-hj-np-z]{58}$ ]]
   cat > "$BATS_TEST_TMPDIR/bin/make" <<'STUB'
 #!/bin/bash
 [[ "${TEST_FAIL:-0}" != 1 ]] || exit 1
@@ -185,17 +189,131 @@ seed() { add one "$KEY1" && add two "$KEY2" && password_bundle_publish; }
   printf 'WRITE \n' > "$TEST_REQUEST"
   IFS= read -r reply < "$TEST_RESPONSE"
   [ "$reply" = ok ]
-  run env FORCE=0 bash -c 'source "$SCRIPT_DIR/lib/system.sh"; source "$SCRIPT_DIR/plugins/password_bundle.sh"; password_bundle_enroll'
+  run --separate-stderr env FORCE=0 bash -c 'source "$SCRIPT_DIR/lib/system.sh"; source "$SCRIPT_DIR/plugins/password_bundle.sh"; password_bundle_enroll'
   [ "$status" -eq 0 ]
   enrolled_key="${lines[0]}"
   [[ "${lines[${#lines[@]}-1]}" == "On the hub: make password-bundle-add-laptop NAME=<laptop> KEY=$enrolled_key" ]]
   [[ "$output" != *password-bundle-add-recipient* ]]
   add enrolled "$enrolled_key"
   password_bundle_publish
-  run password_bundle_show
+  run --separate-stderr password_bundle_show
   [ "$status" -eq 0 ]
   [[ "${lines[0]}" == generated_at:* ]]
   [ "${lines[1]}" = password-sentinel ]
+}
+
+@test 'M2 age 1.4 shape requests classic key without fallback and keeps identity private' {
+  cat > "$BATS_TEST_TMPDIR/bin/age-keygen" <<'STUB'
+#!/bin/bash
+printf 'age-keygen' >> "$TEST_ARGV_LOG"; printf ' <%s>' "$@" >> "$TEST_ARGV_LOG"; printf '\n' >> "$TEST_ARGV_LOG"
+if [[ "$1" == -y ]]; then exec "$REAL_AGE_KEYGEN" -y; fi
+[[ "$1" == -pq=false ]] || exit 2
+"$REAL_AGE_KEYGEN" -pq=false 2>/dev/null || "$REAL_AGE_KEYGEN" 2>/dev/null
+STUB
+  chmod +x "$BATS_TEST_TMPDIR/bin/age-keygen"
+  : > "$TEST_ARGV_LOG"
+  run --separate-stderr env FORCE=1 bash -c 'source "$SCRIPT_DIR/lib/system.sh"; source "$SCRIPT_DIR/plugins/password_bundle.sh"; password_bundle_enroll'
+  [ "$status" -eq 0 ]; [[ "${lines[0]}" =~ ^age1[02-9ac-hj-np-z]{58}$ ]]
+  rg -q '^age-keygen <-pq=false>$' "$TEST_ARGV_LOG"
+  run rg -q '^age-keygen <>$' "$TEST_ARGV_LOG"; [ "$status" -eq 1 ]
+  enrolled_id="$(security find-generic-password -a identity -s k3dm-password-bundle-age -w)"
+  [[ "$output$stderr$(cat "$TEST_ARGV_LOG")" != *"$enrolled_id"* ]]
+  run rg -l --fixed-strings "$enrolled_id" "$HOME" "$K3DM_PASSWORD_BUNDLE_STATE_DIR" "$K3DM_PASSWORD_BUNDLE_DIR"
+  [ "$status" -eq 1 ]
+}
+
+@test 'M2 age 1.1 shape falls back only after unknown flag' {
+  printf 'WRITE \n' > "$TEST_REQUEST"; IFS= read -r reply < "$TEST_RESPONSE"; [ "$reply" = ok ]
+  cat > "$BATS_TEST_TMPDIR/bin/age-keygen" <<'STUB'
+#!/bin/bash
+printf 'age-keygen' >> "$TEST_ARGV_LOG"; printf ' <%s>' "$@" >> "$TEST_ARGV_LOG"; printf '\n' >> "$TEST_ARGV_LOG"
+if [[ "$1" == -pq=false ]]; then echo 'flag provided but not defined: -pq' >&2; exit 2; fi
+if [[ "$1" == -y ]]; then exec "$REAL_AGE_KEYGEN" -y; fi
+"$REAL_AGE_KEYGEN" -pq=false 2>/dev/null || "$REAL_AGE_KEYGEN" 2>/dev/null
+STUB
+  chmod +x "$BATS_TEST_TMPDIR/bin/age-keygen"
+  : > "$TEST_ARGV_LOG"
+  run --separate-stderr env FORCE=1 bash -c 'source "$SCRIPT_DIR/lib/system.sh"; source "$SCRIPT_DIR/plugins/password_bundle.sh"; password_bundle_enroll'
+  [ "$status" -eq 0 ]; [[ "${lines[0]}" =~ ^age1[02-9ac-hj-np-z]{58}$ ]]
+  [[ "$stderr" != *'flag provided'* && "$stderr" != *'command failed'* ]]
+  first="$(rg -n '^age-keygen <-pq=false>$' "$TEST_ARGV_LOG" | cut -d: -f1)"
+  second="$(rg -n '^age-keygen <>$' "$TEST_ARGV_LOG" | cut -d: -f1)"
+  [ "$first" -lt "$second" ]
+  enrolled_id="$(security find-generic-password -a identity -s k3dm-password-bundle-age -w)"
+  [[ "$output$stderr$(cat "$TEST_ARGV_LOG")" != *"$enrolled_id"* ]]
+  run rg -l --fixed-strings "$enrolled_id" "$HOME" "$K3DM_PASSWORD_BUNDLE_STATE_DIR" "$K3DM_PASSWORD_BUNDLE_DIR"
+  [ "$status" -eq 1 ]
+}
+
+@test 'M2 other keygen failure does not fall back or replace identity' {
+  cat > "$BATS_TEST_TMPDIR/bin/age-keygen" <<'STUB'
+#!/bin/bash
+printf 'age-keygen' >> "$TEST_ARGV_LOG"; printf ' <%s>' "$@" >> "$TEST_ARGV_LOG"; printf '\n' >> "$TEST_ARGV_LOG"
+[[ "$1" == -y ]] && exec "$REAL_AGE_KEYGEN" -y
+exit 1
+STUB
+  chmod +x "$BATS_TEST_TMPDIR/bin/age-keygen"
+  : > "$TEST_ARGV_LOG"
+  run --separate-stderr env FORCE=1 bash -c 'source "$SCRIPT_DIR/lib/system.sh"; source "$SCRIPT_DIR/plugins/password_bundle.sh"; password_bundle_enroll'
+  [ "$status" -ne 0 ]; rg -q '^age-keygen <-pq=false>$' "$TEST_ARGV_LOG"
+  run rg -q '^age-keygen <>$' "$TEST_ARGV_LOG"; [ "$status" -eq 1 ]
+  [ "$(security find-generic-password -a identity -s k3dm-password-bundle-age -w)" = "$TEST_ID" ]
+  [[ "$stderr" != *'Identity already exists'* ]]
+}
+
+@test 'N1 post-quantum fallback is refused before Keychain write without identity leak' {
+  fake_id='AGE-SECRET-KEY-PQ-1qqqqqqqq'
+  cat > "$BATS_TEST_TMPDIR/bin/age-keygen" <<'STUB'
+#!/bin/bash
+printf 'age-keygen' >> "$TEST_ARGV_LOG"; printf ' <%s>' "$@" >> "$TEST_ARGV_LOG"; printf '\n' >> "$TEST_ARGV_LOG"
+if [[ "$1" == -pq=false ]]; then exit 2; fi
+if [[ "$1" == -y ]]; then printf 'age1pq1%s\n' "$(printf '%01952d' 0 | tr 0 q)"; exit 0; fi
+echo 'Public key: age1pq1<fixture>' >&2
+printf '%s\n' 'AGE-SECRET-KEY-PQ-1qqqqqqqq'
+STUB
+  chmod +x "$BATS_TEST_TMPDIR/bin/age-keygen"
+  : > "$TEST_ARGV_LOG"
+  run --separate-stderr env FORCE=1 bash -c 'source "$SCRIPT_DIR/lib/system.sh"; source "$SCRIPT_DIR/plugins/password_bundle.sh"; password_bundle_enroll'
+  [ "$status" -ne 0 ]; [ -z "$output" ]
+  [ "$stderr" = 'age-keygen made a post-quantum key even with -pq=false; check your age version or report this.' ]
+  rg -q '^age-keygen <-pq=false>$' "$TEST_ARGV_LOG"; rg -q '^age-keygen <>$' "$TEST_ARGV_LOG"; rg -q '^age-keygen <-y>$' "$TEST_ARGV_LOG"
+  run rg -q '^security <-i>$' "$TEST_ARGV_LOG"; [ "$status" -eq 1 ]
+  [ "$(security find-generic-password -a identity -s k3dm-password-bundle-age -w)" = "$TEST_ID" ]
+  [[ "$output$stderr$(cat "$TEST_ARGV_LOG")" != *"$fake_id"* ]]
+  run rg -l --fixed-strings "$fake_id" "$HOME" "$K3DM_PASSWORD_BUNDLE_STATE_DIR" "$K3DM_PASSWORD_BUNDLE_DIR"
+  [ "$status" -eq 1 ]
+}
+
+@test 'N1 malformed generated public key is refused before Keychain write' {
+  cat > "$BATS_TEST_TMPDIR/bin/age-keygen" <<'STUB'
+#!/bin/bash
+printf 'age-keygen' >> "$TEST_ARGV_LOG"; printf ' <%s>' "$@" >> "$TEST_ARGV_LOG"; printf '\n' >> "$TEST_ARGV_LOG"
+if [[ "$1" == -y ]]; then echo malformed; exit 0; fi
+"$REAL_AGE_KEYGEN" -pq=false 2>/dev/null || "$REAL_AGE_KEYGEN" 2>/dev/null
+STUB
+  chmod +x "$BATS_TEST_TMPDIR/bin/age-keygen"
+  run --separate-stderr env FORCE=1 bash -c 'source "$SCRIPT_DIR/lib/system.sh"; source "$SCRIPT_DIR/plugins/password_bundle.sh"; password_bundle_enroll'
+  [ "$status" -ne 0 ]; [ "$stderr" = 'age-keygen did not produce a classic age1 public key.' ]
+  [ "$(security find-generic-password -a identity -s k3dm-password-bundle-age -w)" = "$TEST_ID" ]
+}
+
+@test 'M3 post-quantum recipients are refused for add-recipient and add-laptop' {
+  as_mac_host; export K3DM_AGENT_LOAD=0
+  mkdir -p "$HOME/Library/LaunchAgents"
+  plist="$HOME/Library/LaunchAgents/com.k3d-manager.password-bundle.plist"
+  printf 'existing schedule\n' > "$plist"
+  plist_before="$(shasum -a 256 "$plist")"
+  add one "$KEY1"; before="$(cat "$K3DM_PASSWORD_BUNDLE_STATE_DIR/recipients")"
+  pq="age1pq1$(printf '%01952d' 0 | tr 0 q)"
+  run add two "$pq"; [ "$status" -ne 0 ]
+  [[ "$output" == *'Invalid KEY'* && "$output" == *post-quantum* && "$output" == *'password-bundle-enroll FORCE=1'* ]]
+  [ "$before" = "$(cat "$K3DM_PASSWORD_BUNDLE_STATE_DIR/recipients")" ]
+  run "$REAL_MAKE" -s -C "$SCRIPT_DIR/.." password-bundle-add-laptop NAME=two KEY="$pq"
+  [ "$status" -ne 0 ]; [[ "$output" == *'Invalid KEY'* && "$output" == *post-quantum* && "$output" == *'password-bundle-enroll FORCE=1'* ]]
+  [ "$before" = "$(cat "$K3DM_PASSWORD_BUNDLE_STATE_DIR/recipients")" ]
+  [ "$plist_before" = "$(shasum -a 256 "$plist")" ]
+  run add two bad; [ "$status" -ne 0 ]; [[ "$output" == *'Invalid KEY'* && "$output" != *post-quantum* ]]
+  add two "$KEY2"
 }
 
 @test 'make targets dispatch to the bundle plugin' {
@@ -211,10 +329,10 @@ seed() { add one "$KEY1" && add two "$KEY2" && password_bundle_publish; }
   add one "$KEY1"
   password_bundle_publish
   export K3DM_AGENT_LOAD=0
-  run "$REAL_MAKE" -s -C "$SCRIPT_DIR/.." password-bundle-add-laptop NAME=two KEY="$KEY2"
+  run --separate-stderr "$REAL_MAKE" -s -C "$SCRIPT_DIR/.." password-bundle-add-laptop NAME=two KEY="$KEY2"
   [ "$status" -eq 0 ]
   rg -q "^two $KEY2$" "$K3DM_PASSWORD_BUNDLE_STATE_DIR/recipients"
-  run bash -c 'printf "%s\n" "$TEST_ID2" | age -d -i /dev/stdin "$K3DM_PASSWORD_BUNDLE_DIR/service-passwords.age"'
+  run --separate-stderr bash -c 'printf "%s\n" "$TEST_ID2" | age -d -i /dev/stdin "$K3DM_PASSWORD_BUNDLE_DIR/service-passwords.age"'
   [ "$status" -eq 0 ]; [ "$output" = password-sentinel ]
   [ -f "$HOME/Library/LaunchAgents/com.k3d-manager.password-bundle.plist" ]
   [ ! -e "$BATS_TEST_TMPDIR/launchctl-hits" ]

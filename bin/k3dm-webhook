@@ -47,6 +47,7 @@ from webhook.render import (  # noqa: E402
     _start_bot_thread,
     _redact_thread_question,
 )
+from test_runs import load_latest as _load_test_run, response_payload as _test_run_response  # noqa: E402
 from webhook.proc import _spawn_capture_text  # noqa: E402
 from webhook.log import get_logger  # noqa: E402
 from webhook.job_output import read_job_output  # noqa: E402
@@ -57,6 +58,7 @@ from webhook.agent import (  # noqa: E402
 )
 from webhook.untrusted import fence, filter_suggestion, validate_failure_reply  # noqa: E402
 from webhook import ask_docs  # noqa: E402
+from webhook import commands  # noqa: E402
 from webhook import notify_routes  # noqa: E402
 from webhook.lifecycle import (  # noqa: E402
     _run_make_target, _run_upgrade, _run_cluster,
@@ -362,7 +364,7 @@ _RESOURCE_NAME_RE = re.compile(r"^[a-z0-9]([-.a-z0-9]*[a-z0-9])?$")
 _CVE_COOLDOWN_DIR = Path.home() / ".k3dm" / "cooldowns" / "cve-remediate"
 _CVE_COOLDOWN_SECS = 24 * 60 * 60
 _MAKE_JOB_LOCK = threading.Lock()
-_JOB_OVERLAP_LOCK = threading.Lock()
+_JOB_OVERLAP_LOCK = threading.RLock()
 
 
 def _request_source_command(headers):
@@ -543,7 +545,7 @@ def _run_stale_sandbox_cleanup(job_id, confirm=False, channel_id=""):
     """Stop expired ACG-only forwards and remove the stale ubuntu-k3s context."""
     job_dir = JOB_DIR / job_id
     job_dir.mkdir(parents=True, exist_ok=True)
-    (job_dir / "status").write_text("running")
+    commands.set_status(job_dir, "running")
     thread_ts_file = job_dir / "thread_ts"
     if not thread_ts_file.exists() and channel_id:
         _thread_header = f"🧹 *cleanup-stale-sandbox* ({'confirm' if confirm else 'preview'}) queued"
@@ -568,7 +570,7 @@ def _run_stale_sandbox_cleanup(job_id, confirm=False, channel_id=""):
     else:
         status, exit_code = "failed", rc
         message = f"❌ *Stale sandbox cleanup incomplete* (exit code {rc})"
-    (job_dir / "status").write_text(status)
+    commands.set_status(job_dir, status)
     (job_dir / "exit_code").write_text(str(exit_code))
     tail = safe_output[-3000:].strip() or "(no cleanup output)"
     _notify_job(job_id, f"{message}\n```{tail}```")
@@ -617,11 +619,11 @@ def _parse_cluster_args(command):
     """Return (provider, dry_run) from a cluster-up/down Slack command.
 
     Provider and dry-run tokens may appear in any order after the command word.
-    Provider defaults to 'hostinger' (matches the existing dispatch default).
+    A missing provider is returned as None so mutating callers can refuse it.
     """
     parts = command.strip().split()[1:]
     dry_run = any(p.lower() in _DRY_RUN_TOKENS for p in parts)
-    provider = next((p.lower() for p in parts if p.lower() in _PROVIDER_TOKENS), "hostinger")
+    provider = next((p.lower() for p in parts if p.lower() in _PROVIDER_TOKENS), None)
     return provider, dry_run
 
 
@@ -646,10 +648,17 @@ def _running_cluster_job():
         for entry in sorted(JOB_DIR.iterdir(), key=lambda p: p.stat().st_mtime, reverse=True):
             status_file = entry / "status"
             meta_file = entry / "action"
-            if status_file.exists() and status_file.read_text().strip() in ("queued", "running"):
+            if status_file.exists() and status_file.read_text().strip() in ("queued", "running", "detached"):
                 age = now - entry.stat().st_mtime
-                if age > _MAX_JOB_AGE_SECS:
-                    status_file.write_text("failed")
+                if age > _MAX_JOB_AGE_SECS and status_file.read_text().strip() != "detached":
+                    _pid_record = None
+                    try:
+                        _pid_record = json.loads((entry / "pid").read_text())
+                    except (OSError, ValueError):
+                        pass
+                    commands.set_status(entry, "lost", reason="over_age",
+                                        pid=_pid_record.get("pid") if _pid_record else None)
+                    _lost_notice(entry, "over_age", _pid_record)
                     continue
                 if meta_file.exists():
                     action = meta_file.read_text().strip()
@@ -670,9 +679,10 @@ def _active_tier2_job():
                 continue
             if target_file.read_text().strip() not in ("e2e-sandbox", "e2e-sandbox-provision"):
                 continue
-            if status_file.read_text().strip() not in ("queued", "running"):
+            current_status = status_file.read_text().strip()
+            if current_status not in ("queued", "running", "detached"):
                 continue
-            if now - entry.stat().st_mtime <= _MAX_JOB_AGE_SECS:
+            if current_status == "detached" or now - entry.stat().st_mtime <= _MAX_JOB_AGE_SECS:
                 via = "webhook"
                 try:
                     via = (entry / "via").read_text().strip() or via
@@ -683,6 +693,17 @@ def _active_tier2_job():
         pass
     return None
 
+
+
+def _detached_make_job():
+    try:
+        for path in JOB_DIR.iterdir():
+            status = path / "status"
+            if (path / "target").is_file() and status.is_file() and status.read_text().strip() == "detached":
+                return path.name
+    except OSError:
+        pass
+    return None
 
 def _sandbox_lock_dir():
     base = os.environ.get("E2E_REPORT_DIR") or str(Path.home() / ".k3dm" / "e2e")
@@ -771,7 +792,7 @@ def _resolve_thread_job_target(anchor_job_id, command, channel_id):
 
 _THREAD_COMMANDS = {
     "kill", "diagnosis", "status", "logs", "ask", "ask-docs",
-    "cluster-up", "cluster-down", "cluster-refresh", "cluster-resume",
+    "cluster-up", "cluster-down", "cluster-refresh", "cluster-resume", "refresh",
     "cleanup-stale-sandbox",
     "cluster-status", "hostinger-status", "cluster-diagnose", "k3dm",
     "argocd-upgrade", "gemini", "claude", "codex",
@@ -908,7 +929,7 @@ def _handle_thread_command(job_id, command, role="admin", channel_id="", user_id
         new_job_id = str(uuid.uuid4())[:8]
         new_job_dir = JOB_DIR / new_job_id
         new_job_dir.mkdir(parents=True, exist_ok=True)
-        (new_job_dir / "status").write_text("queued")
+        commands.set_status(new_job_dir, "queued")
         thread_ts = _thread_ts_for_job(job_id)
         if thread_ts:
             (new_job_dir / "thread_ts").write_text(thread_ts)
@@ -955,13 +976,17 @@ def _handle_thread_command(job_id, command, role="admin", channel_id="", user_id
             _notify_job(job_id, f"⛔ `k3dm {target}` requires role *{MAKE_TARGETS[target].get('min_role', 'reader')}* — you have *{_normalize_actor_role(role)}*.")
             return
         with _JOB_OVERLAP_LOCK:
+            detached_make = _detached_make_job()
+            if detached_make:
+                _notify_job(job_id, f"⚠️ A `/k3dm` job is detached: `{detached_make}` — wait or kill it")
+                return
             if not _MAKE_JOB_LOCK.acquire(blocking=False):
                 _notify_job(job_id, "⚠️ A `/k3dm` job is already running")
                 return
             new_job_id = str(uuid.uuid4())[:8]
             new_job_dir = JOB_DIR / new_job_id
             new_job_dir.mkdir(parents=True, exist_ok=True)
-            (new_job_dir / "status").write_text("queued")
+            commands.set_status(new_job_dir, "queued")
             (new_job_dir / "target").write_text(target)
             (new_job_dir / "via").write_text("slack")
         thread_ts = _thread_ts_for_job(job_id)
@@ -989,7 +1014,7 @@ def _handle_thread_command(job_id, command, role="admin", channel_id="", user_id
         new_job_id = str(uuid.uuid4())[:8]
         new_job_dir = JOB_DIR / new_job_id
         new_job_dir.mkdir(parents=True, exist_ok=True)
-        (new_job_dir / "status").write_text("queued")
+        commands.set_status(new_job_dir, "queued")
         thread_ts = _thread_ts_for_job(job_id)
         if thread_ts:
             (new_job_dir / "thread_ts").write_text(thread_ts)
@@ -1003,16 +1028,28 @@ def _handle_thread_command(job_id, command, role="admin", channel_id="", user_id
         _notify_job(job_id, f"⏳ *argocd-upgrade* {version} ({stage}) queued — job `{new_job_id}`")
 
     elif cmd == "kill":
-        proc = _running_procs.get(job_id)
+        with _running_procs_lock:
+            proc = _running_procs.get(job_id)
         if proc:
+            kill_marker = JOB_DIR / job_id / "kill_requested"
+            kill_marker.write_text(str(time.time()))
+            kill_marker.chmod(0o600)
             try:
                 _pid = proc if isinstance(proc, int) else proc.pid
                 os.killpg(_pid, signal.SIGTERM)
             except Exception:
                 pass
-            _notify_job(job_id, f"🛑 *Kill requested* — job `{job_id}` signal sent")
+            _notify_job(job_id, f"🛑 *Kill requested* — job `{job_id}` signal sent; status changes after process exit")
         else:
-            _notify_job(job_id, f"⚠️ Job `{job_id}` is not running — nothing to kill")
+            job_dir = JOB_DIR / job_id
+            if job_dir.is_dir() and (job_dir / "status").is_file() and (job_dir / "status").read_text().strip() == "detached":
+                code, payload = _request_detached_kill(job_dir)
+                if code == 202:
+                    _notify_job(job_id, "🛑 Kill sent; the job stays detached until its process exits")
+                else:
+                    _notify_job(job_id, f"⚠️ Kill not sent: {payload['error']}")
+            else:
+                _notify_job(job_id, f"⚠️ Job `{job_id}` is not running — nothing to kill")
 
     elif cmd == "diagnosis":
         output = read_job_output(JOB_DIR / job_id, redact=_redact_secrets, max_chars=6000)
@@ -1025,7 +1062,7 @@ def _handle_thread_command(job_id, command, role="admin", channel_id="", user_id
                 _notify_job(job_id, f"⚠️ Diagnosis failed: {exc}")
         else:
             status = _read_job_value(job_id, "status") or "unknown"
-            reason = "output is not available yet" if status in {"queued", "running"} else "no persisted output is available"
+            reason = "output is not available yet" if status in {"queued", "running", "detached"} else "no persisted output is available"
             _notify_job(job_id, f"⚠️ Job `{job_id}` has no output: {reason} (status `{status}`)")
 
     elif cmd == "status":
@@ -1041,14 +1078,14 @@ def _handle_thread_command(job_id, command, role="admin", channel_id="", user_id
             _notify_job(job_id, f"📋 *Last 20 lines* (job `{log_job_id}`)\n```{chr(10).join(last)}```")
         else:
             status = _read_job_value(log_job_id, "status") or "unknown"
-            reason = "output is not available yet" if status in {"queued", "running"} else "no persisted output is available"
+            reason = "output is not available yet" if status in {"queued", "running", "detached"} else "no persisted output is available"
             _notify_job(job_id, f"⚠️ Job `{log_job_id}` has no output: {reason} (status `{status}`)")
 
     elif cmd == "cluster-status":
         new_job_id = str(uuid.uuid4())[:8]
         new_job_dir = JOB_DIR / new_job_id
         new_job_dir.mkdir(parents=True, exist_ok=True)
-        (new_job_dir / "status").write_text("queued")
+        commands.set_status(new_job_dir, "queued")
         thread_ts_file = JOB_DIR / job_id / "thread_ts"
         thread_ts = thread_ts_file.read_text().strip() if thread_ts_file.exists() else None
         _status_parts = command.strip().split()
@@ -1065,7 +1102,7 @@ def _handle_thread_command(job_id, command, role="admin", channel_id="", user_id
         new_job_id = str(uuid.uuid4())[:8]
         new_job_dir = JOB_DIR / new_job_id
         new_job_dir.mkdir(parents=True, exist_ok=True)
-        (new_job_dir / "status").write_text("queued")
+        commands.set_status(new_job_dir, "queued")
         thread_ts_file = JOB_DIR / job_id / "thread_ts"
         thread_ts = thread_ts_file.read_text().strip() if thread_ts_file.exists() else None
         threading.Thread(
@@ -1076,16 +1113,24 @@ def _handle_thread_command(job_id, command, role="admin", channel_id="", user_id
         ).start()
         _notify_job(job_id, f"🖥️ *hostinger-status* queued — job `{new_job_id}`")
 
-    elif cmd == "cluster-refresh":
+    elif cmd in ("cluster-refresh", "refresh"):
+        _refresh_parts = command.strip().split()
+        _refresh_provider = _refresh_parts[1].lower() if len(_refresh_parts) > 1 else None
+        if _refresh_provider not in ("aws", "gcp", "az", "hostinger"):
+            _notify_job(job_id, "Name the cluster: `cluster-refresh <aws|gcp|az|hostinger>`")
+            return
+        if _running_cluster_job():
+            _notify_job(job_id, "A cluster job is already running — wait for it to finish")
+            return
         new_job_id = str(uuid.uuid4())[:8]
         new_job_dir = JOB_DIR / new_job_id
         new_job_dir.mkdir(parents=True, exist_ok=True)
-        (new_job_dir / "status").write_text("queued")
+        (new_job_dir / "action").write_text("refresh")
+        (new_job_dir / "provider").write_text(_refresh_provider)
+        commands.set_status(new_job_dir, "queued", action="cluster-refresh", provider=_refresh_provider, submitter_role=role)
         thread_ts_file = JOB_DIR / job_id / "thread_ts"
         thread_ts = thread_ts_file.read_text().strip() if thread_ts_file.exists() else None
         _copy_thread_context(job_id, new_job_id, channel_id)
-        _refresh_parts = command.strip().split()
-        _refresh_provider = _refresh_parts[1].lower() if len(_refresh_parts) >= 2 and _refresh_parts[1].lower() in ("aws", "gcp", "az", "hostinger") else "hostinger"
         threading.Thread(
             target=_run_hostinger_refresh if _refresh_provider == "hostinger" else _run_cluster_refresh,
             args=(new_job_id, ""),
@@ -1094,34 +1139,22 @@ def _handle_thread_command(job_id, command, role="admin", channel_id="", user_id
         ).start()
         _notify_job(job_id, f"🔄 *cluster-refresh* queued — job `{new_job_id}`")
 
-    elif cmd == "refresh":
-        new_job_id = str(uuid.uuid4())[:8]
-        new_job_dir = JOB_DIR / new_job_id
-        new_job_dir.mkdir(parents=True, exist_ok=True)
-        (new_job_dir / "status").write_text("queued")
-        thread_ts_file = JOB_DIR / job_id / "thread_ts"
-        thread_ts = thread_ts_file.read_text().strip() if thread_ts_file.exists() else None
-        _copy_thread_context(job_id, new_job_id, channel_id)
-        threading.Thread(
-            target=_run_cluster_refresh,
-            args=(new_job_id, ""),
-            kwargs={"thread_ts": thread_ts},
-            daemon=True,
-        ).start()
-        _notify_job(job_id, f"🔄 *cluster-refresh* queued — job `{new_job_id}`")
-
     elif cmd in ("cluster-resume", "resume"):
+        _resume_parts = command.strip().split()
+        _resume_provider = _resume_parts[1].lower() if len(_resume_parts) > 1 else None
+        if _resume_provider not in ("aws", "gcp", "az"):
+            _notify_job(job_id, "Name the cluster: `cluster-resume <aws|gcp|az>`")
+            return
         running = _running_cluster_job()
         if running:
             _notify_job(job_id, f"⚠️ Cluster job already running: `{running[0]}` ({running[1]}) — wait for it to finish")
             return
-        _resume_parts = command.strip().split()
-        _resume_provider = _resume_parts[1].lower() if len(_resume_parts) >= 2 and _resume_parts[1].lower() in ("aws", "gcp", "az", "hostinger") else "hostinger"
         new_job_id = str(uuid.uuid4())[:8]
         new_job_dir = JOB_DIR / new_job_id
         new_job_dir.mkdir(parents=True, exist_ok=True)
-        (new_job_dir / "status").write_text("running")
         (new_job_dir / "action").write_text("resume")
+        (new_job_dir / "provider").write_text(_resume_provider)
+        commands.set_status(new_job_dir, "queued", action="cluster-resume", provider=_resume_provider, submitter_role=role)
         thread_ts_file = JOB_DIR / job_id / "thread_ts"
         _copy_thread_context(job_id, new_job_id, channel_id)
         threading.Thread(
@@ -1132,16 +1165,20 @@ def _handle_thread_command(job_id, command, role="admin", channel_id="", user_id
         _notify_job(job_id, f"🔄 *cluster-resume* ({_resume_provider}) queued — job `{new_job_id}`")
 
     elif cmd in ("cluster-down", "down"):
+        _down_provider, _down_dry = _parse_cluster_args(command)
+        if _down_provider not in _PROVIDER_TOKENS:
+            _notify_job(job_id, "Name the cluster: `cluster-down <aws|gcp|az|hostinger>`")
+            return
         running = _running_cluster_job()
         if running:
             _notify_job(job_id, f"⚠️ Cluster job already running: `{running[0]}` ({running[1]}) — wait for it to finish")
             return
-        _down_provider, _down_dry = _parse_cluster_args(command)
         new_job_id = str(uuid.uuid4())[:8]
         new_job_dir = JOB_DIR / new_job_id
         new_job_dir.mkdir(parents=True, exist_ok=True)
-        (new_job_dir / "status").write_text("running")
         (new_job_dir / "action").write_text("down")
+        (new_job_dir / "provider").write_text(_down_provider)
+        commands.set_status(new_job_dir, "queued", action="cluster-down", provider=_down_provider, submitter_role=role)
         thread_ts_file = JOB_DIR / job_id / "thread_ts"
         _copy_thread_context(job_id, new_job_id, channel_id)
         threading.Thread(
@@ -1169,16 +1206,23 @@ def _handle_thread_command(job_id, command, role="admin", channel_id="", user_id
         _notify_job(job_id, f"🧹 *cleanup-stale-sandbox* ({_tag}) queued")
 
     elif cmd in ("cluster-up", "up"):
+        _up_provider, _up_dry = _parse_cluster_args(command)
+        _trust_flag = _has_trust_vault_ca_flag(command)
+        if _up_provider is None and not _trust_flag:
+            _notify_job(job_id, "Name the cluster: `cluster-up <aws|gcp|az|hostinger>`")
+            return
         running = _running_cluster_job()
         if running:
             _notify_job(job_id, f"⚠️ Cluster job already running: `{running[0]}` ({running[1]}) — wait for it to finish")
             return
-        _up_provider, _up_dry = _parse_cluster_args(command)
+        _up_provider = _up_provider or "hostinger"
         new_job_id = str(uuid.uuid4())[:8]
         new_job_dir = JOB_DIR / new_job_id
         new_job_dir.mkdir(parents=True, exist_ok=True)
-        (new_job_dir / "status").write_text("running")
         (new_job_dir / "action").write_text("up")
+        if _up_provider:
+            (new_job_dir / "provider").write_text(_up_provider)
+        commands.set_status(new_job_dir, "queued", action="cluster-up", provider=_up_provider, submitter_role=role)
         thread_ts_file = JOB_DIR / job_id / "thread_ts"
         _copy_thread_context(job_id, new_job_id, channel_id)
         threading.Thread(
@@ -1232,7 +1276,7 @@ def _handle_thread_command(job_id, command, role="admin", channel_id="", user_id
         new_job_id = str(uuid.uuid4())[:8]
         new_job_dir = JOB_DIR / new_job_id
         new_job_dir.mkdir(parents=True, exist_ok=True)
-        (new_job_dir / "status").write_text("queued")
+        commands.set_status(new_job_dir, "queued")
         (new_job_dir / "action").write_text("ask")
         if thread_ts:
             (new_job_dir / "thread_ts").write_text(thread_ts)
@@ -1259,7 +1303,7 @@ def _handle_thread_command(job_id, command, role="admin", channel_id="", user_id
         new_job_id = str(uuid.uuid4())[:8]
         new_job_dir = JOB_DIR / new_job_id
         new_job_dir.mkdir(parents=True, exist_ok=True)
-        (new_job_dir / "status").write_text("queued")
+        commands.set_status(new_job_dir, "queued")
         (new_job_dir / "action").write_text("ask-docs")
         for context_name in ("channel_id", "thread_source"):
             context_file = JOB_DIR / job_id / context_name
@@ -1278,7 +1322,7 @@ def _handle_thread_command(job_id, command, role="admin", channel_id="", user_id
     else:
         _notify_job(
             job_id,
-            f"❓ Unknown command `{command.strip()}` — available: `kill`, `diagnosis`, `status`, `logs`, `ask`, `ask-docs`, `/claude`, `/gemini`, `/codex`, `cluster-up [provider] [dry-run]`, `cluster-down [provider] [dry-run]`, `cluster-status`, `cluster-refresh`, `cluster-resume`, `cleanup-stale-sandbox [confirm]` (admin)",
+            f"❓ Unknown command `{command.strip()}` — available: `kill`, `diagnosis`, `status`, `logs`, `ask`, `ask-docs`, `/claude`, `/gemini`, `/codex`, `cluster-up <provider> [dry-run]`, `cluster-down <provider> [dry-run]`, `cluster-status`, `cluster-refresh <provider>`, `cluster-resume <provider>`, `cleanup-stale-sandbox [confirm]` (admin)",
         )
 
 
@@ -1814,6 +1858,162 @@ def _init_k8s_ctx():
 
 
 _JOB_RETENTION_SECS = 7 * 24 * 3600  # keep completed/failed jobs for 7 days
+_DETACHED_WATCH_EVENT = threading.Event()
+_DETACHED_WATCH_INTERVAL = float(os.environ.get("K3DM_DETACHED_WATCH_INTERVAL", "30"))
+_DETACHED_KILL_INTERVAL = float(os.environ.get("K3DM_DETACHED_KILL_INTERVAL", "2"))
+_DETACHED_KILL_GRACE_SECS = 30
+
+
+def _lost_next_step(job_dir):
+    action = (job_dir / "action").read_text().strip() if (job_dir / "action").exists() else ""
+    provider = (job_dir / "provider").read_text().strip() if (job_dir / "provider").exists() else ""
+    if action == "up" and provider in {"aws", "gcp", "az"}:
+        return f"cluster-resume {provider}"
+    if action == "up" and provider == "hostinger":
+        return "cluster-up hostinger"
+    if action == "resume" and provider:
+        return f"cluster-resume {provider}"
+    if action == "down" and provider:
+        return f"cluster-down {provider}"
+    if action == "refresh" and provider:
+        return f"cluster-refresh {provider}"
+    return "cluster-status"
+
+
+def _lost_notice(job_dir, reason, pid_record=None):
+    started = (pid_record or {}).get("started_ts")
+    if not started:
+        try:
+            for line in commands._ledger_path().read_text().splitlines():
+                row = json.loads(line)
+                if row.get("job_id") == job_dir.name and row.get("event") == "accepted":
+                    started = row.get("ts")
+        except (OSError, ValueError, TypeError):
+            pass
+    if not started:
+        started = datetime.datetime.fromtimestamp(job_dir.stat().st_mtime, datetime.timezone.utc).isoformat()
+    pid_text = f" by pid {pid_record['pid']}" if pid_record and pid_record.get("pid") else ""
+    detail = {
+        "webhook_restart": "webhook restarted mid-job",
+        "over_age": "job exceeded its maximum age",
+        "detached_exit": "job ended after a webhook restart; result unknown",
+        "detached_timeout": "job was stopped after its timeout; result unknown",
+        "identity_unchecked": f"could not check whether pid {pid_record.get('pid') if pid_record else 'unknown'} is still running; check before rerunning",
+    }.get(reason, "job was lost")
+    tail = read_job_output(job_dir, redact=_redact_secrets, max_chars=1200) if reason.startswith("detached") else ""
+    next_step = _lost_next_step(job_dir)
+    message = f"❌ Job `{job_dir.name}` lost — {detail}; started {started}{pid_text}. Next: `{next_step}`."
+    if tail:
+        message += f"\n```{tail}```"
+    _notify_job(job_dir.name, message)
+
+
+def _detached_timeout(job_dir):
+    action = (job_dir / "action").read_text().strip() if (job_dir / "action").exists() else ""
+    if action in {"up", "resume"}:
+        from webhook.lifecycle import _cluster_job_timeout
+        return _cluster_job_timeout("up")
+    if action == "down":
+        from webhook.lifecycle import _cluster_job_timeout
+        return _cluster_job_timeout("down")
+    return _MAX_JOB_AGE_SECS
+
+
+def _watch_detached_tick(now=None):
+    """Poll detached jobs once; identity checks do not fork or signal stale pids."""
+    now = time.time() if now is None else now
+    if not JOB_DIR.exists():
+        return False
+    has_urgent = False
+    for job_dir in JOB_DIR.iterdir():
+        if not job_dir.is_dir() or not (job_dir / "status").is_file():
+            continue
+        try:
+            with _JOB_OVERLAP_LOCK:
+                if (job_dir / "status").read_text().strip() != "detached":
+                    continue
+                match, record = commands.process_matches(job_dir)
+                requested = job_dir / "kill_requested"
+                if match != "ok":
+                    target = "killed" if requested.exists() else "lost"
+                    reason = ("identity_unchecked" if match == "unavailable" else
+                              "detached_timeout" if (job_dir / "timeout_signalled").exists() else "detached_exit")
+                    if commands.leave_detached(job_dir, target, reason, _JOB_OVERLAP_LOCK) and target == "lost":
+                        _lost_notice(job_dir, reason, record)
+                    continue
+                has_urgent = has_urgent or requested.exists() or (job_dir / "timeout_signalled").exists()
+                started = (record or {}).get("started_ts")
+                try:
+                    started_epoch = datetime.datetime.fromisoformat(started).timestamp()
+                except (TypeError, ValueError):
+                    started_epoch = job_dir.stat().st_mtime
+                if requested.exists():
+                    try:
+                        request_epoch = float(requested.read_text())
+                    except (OSError, ValueError):
+                        request_epoch = now
+                    if now - request_epoch >= _DETACHED_KILL_GRACE_SECS:
+                        os.killpg(int(record["pid"]), signal.SIGKILL)
+                    continue
+                if now - started_epoch > _detached_timeout(job_dir):
+                    deadline_file = job_dir / "timeout_signalled"
+                    if not deadline_file.exists():
+                        os.killpg(int(record["pid"]), signal.SIGTERM)
+                        deadline_file.write_text(str(now + _DETACHED_KILL_GRACE_SECS))
+                        deadline_file.chmod(0o600)
+                        has_urgent = True
+                    else:
+                        try:
+                            deadline = float(deadline_file.read_text())
+                        except (OSError, ValueError):
+                            deadline = now
+                        if now >= deadline:
+                            os.killpg(int(record["pid"]), signal.SIGKILL)
+                        has_urgent = True
+        except Exception as exc:
+            _LOG.exception("detached job watcher failed for %s: %s", job_dir.name, type(exc).__name__)
+    return has_urgent
+
+
+def _detached_watch_loop():
+    while True:
+        try:
+            urgent = _watch_detached_tick()
+        except Exception:
+            _LOG.exception("detached job watcher tick failed")
+            urgent = False
+        _DETACHED_WATCH_EVENT.wait(_DETACHED_KILL_INTERVAL if urgent else _DETACHED_WATCH_INTERVAL)
+        _DETACHED_WATCH_EVENT.clear()
+
+
+def _start_detached_watcher():
+    thread = threading.Thread(target=_detached_watch_loop, name="webhook-detached-watcher", daemon=True)
+    thread.start()
+
+
+def _request_detached_kill(job_dir):
+    """Validate process identity and request a detached child stop atomically."""
+    with _JOB_OVERLAP_LOCK:
+        status_path = job_dir / "status"
+        if not status_path.is_file() or status_path.read_text().strip() != "detached":
+            return 409, {"error": "job is no longer detached"}
+        result, record = commands.process_matches(job_dir)
+        if result == "unavailable":
+            return 503, {"error": "cannot check process identity"}
+        if result != "ok" or not record:
+            return 409, {"error": "pid no longer matches the job"}
+        requested = job_dir / "kill_requested"
+        if not requested.exists():
+            requested.write_text(str(time.time()))
+            requested.chmod(0o600)
+            try:
+                os.killpg(int(record["pid"]), signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+            except OSError:
+                return 503, {"error": "could not signal detached process"}
+        _DETACHED_WATCH_EVENT.set()
+        return 202, {"status": "detached", "kill_requested": True, "job_id": job_dir.name}
 
 def _clear_stale_jobs():
     """On startup: orphan running jobs; purge terminal jobs older than retention."""
@@ -1826,17 +2026,21 @@ def _clear_stale_jobs():
         status_file = entry / "status"
         try:
             status = status_file.read_text().strip() if status_file.exists() else ""
-            if status == "running":
-                status_file.write_text("failed")
+            if status in {"queued", "running", "detached"}:
+                match, record = commands.process_matches(entry)
+                if match == "ok":
+                    if status != "detached":
+                        commands.set_status(entry, "detached", reason="webhook_restart", pid=record["pid"])
+                        _notify_job(entry.name, f"🟠 Job `{entry.name}` is still running after a webhook restart — pid {record['pid']}, started {record.get('started_ts', 'unknown')}; other cluster and make jobs wait for it; `kill {entry.name}` in this thread stops it")
+                else:
+                    if status == "detached" and (entry / "kill_requested").exists():
+                        commands.set_status(entry, "killed")
+                    else:
+                        reason = "identity_unchecked" if match == "unavailable" else ("detached_exit" if status == "detached" else "webhook_restart")
+                        commands.set_status(entry, "lost", reason=reason, pid=record.get("pid") if record else None)
+                        _lost_notice(entry, reason, record)
                 _LOG.warning("cleared stale job %s", entry.name)
-                action_file = entry / "action"
-                action = action_file.read_text().strip() if action_file.exists() else "job"
-                _notify_job(
-                    entry.name,
-                    f"❌ *cluster-{action}* orphaned — webhook restarted mid-job; "
-                    f"check cluster state manually (job `{entry.name}`)",
-                )
-            elif status in {"success", "failed", "delivery_failed"} and (now - entry.stat().st_mtime) > _JOB_RETENTION_SECS:
+            elif status in {"success", "failed", "delivery_failed", "lost", "killed"} and (now - entry.stat().st_mtime) > _JOB_RETENTION_SECS:
                 shutil.rmtree(entry, ignore_errors=True)
                 _LOG.info("purged old job %s (status=%s)", entry.name, status)
         except Exception:
@@ -2230,13 +2434,13 @@ def _run_analyze(job_id, alert_payload, response_url=""):
         lines.append(msg + "\n")
 
     def _finish(status):
-        (job_dir / "status").write_text(status)
+        commands.set_status(job_dir, status)
         (job_dir / "output").write_text("".join(lines))
 
     delivery_failed = False
 
     try:
-        (job_dir / "status").write_text("running")
+        commands.set_status(job_dir, "running")
         alerts = alert_payload.get("alerts", [])
         firing = [a for a in alerts if a.get("status") == "firing"]
         if not firing:
@@ -2388,7 +2592,7 @@ def _run_ask_docs(job_id, question, response_url="", thread_ts=None, channel_id=
         else:
             bot_thread = False
     try:
-        (job_dir / "status").write_text("running")
+        commands.set_status(job_dir, "running")
         text = ask_docs.answer(question, summarise=summarise)
         (job_dir / "output").write_text(text)
         metadata = getattr(text, "metadata", {})
@@ -2401,7 +2605,7 @@ def _run_ask_docs(job_id, question, response_url="", thread_ts=None, channel_id=
                 })
             (job_dir / "metadata.json").write_text(encoded_metadata)
         status = getattr(text, "status", "success")
-        (job_dir / "status").write_text(status)
+        commands.set_status(job_dir, status)
         if bot_thread:
             if not _post_slack_bot(text, thread_ts=thread_ts):
                 _slack_post(response_url, text)
@@ -2412,7 +2616,7 @@ def _run_ask_docs(job_id, question, response_url="", thread_ts=None, channel_id=
     except Exception as exc:
         text = "Could not summarise — read the sources directly.\n\nSources: none"
         (job_dir / "output").write_text(text)
-        (job_dir / "status").write_text("failed")
+        commands.set_status(job_dir, "failed")
         (job_dir / "metadata.json").write_text(json.dumps({
             "status": "failed",
             "failure_class": "summary_worker_exception",
@@ -2448,8 +2652,15 @@ _POST_ROUTES = {
 }
 _GET_ROUTES = {
     "/api/v1/health": {"handler": "health", "min_role": "reader", "action_name": "health"},
+    "/api/v1/test-runs/latest": {"handler": "test_runs", "min_role": "reader", "action_name": "test-runs"},
     "/api/v1/status/": {"handler": "status", "min_role": "reader", "action_name": "status"},
 }
+
+
+def _test_runs_directory():
+    return Path(os.environ.get(
+        "K3DM_TEST_RUNS_DIR", Path.home() / ".local/share/k3d-manager/test-runs"
+    ))
 
 
 class _Handler(http.server.BaseHTTPRequestHandler):
@@ -2554,7 +2765,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                         anchor_id = str(uuid.uuid4())[:8]
                         anchor_dir = JOB_DIR / anchor_id
                         anchor_dir.mkdir(parents=True, exist_ok=True)
-                        (anchor_dir / "status").write_text("thread-anchor")
+                        commands.set_status(anchor_dir, "thread-anchor")
                         if event_id:
                             (anchor_dir / "event_id").write_text(event_id)
                         if ev_channel_id:
@@ -2572,7 +2783,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                     anchor_id = str(uuid.uuid4())[:8]
                     anchor_dir = JOB_DIR / anchor_id
                     anchor_dir.mkdir(parents=True, exist_ok=True)
-                    (anchor_dir / "status").write_text("thread-anchor")
+                    commands.set_status(anchor_dir, "thread-anchor")
                     if event_id:
                         (anchor_dir / "event_id").write_text(event_id)
                     if ev_channel_id:
@@ -2656,7 +2867,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                 return
             job_id = str(uuid.uuid4())[:8]
             (JOB_DIR / job_id).mkdir(parents=True, exist_ok=True)
-            (JOB_DIR / job_id / "status").write_text("queued")
+            commands.set_status(JOB_DIR / job_id, "queued")
             threading.Thread(
                 target=_run_upgrade,
                 args=(job_id, chart_version, stage),
@@ -2735,19 +2946,30 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                 with _running_procs_lock:
                     proc = _running_procs.get(job_id)
                 if proc:
+                    job_dir = _safe_job_dir(job_id)
+                    requested = job_dir / "kill_requested"
+                    requested.write_text(str(time.time()))
+                    requested.chmod(0o600)
                     try:
                         _pid = proc if isinstance(proc, int) else proc.pid
                         os.killpg(_pid, signal.SIGTERM)
                     except Exception:
                         pass
-                    job_dir = _safe_job_dir(job_id)
-                    (job_dir / "status").write_text("killed")
-                    self._json(200, {"status": "killed", "job_id": job_id})
+                    self._json(200, {"status": "running", "kill_requested": True, "job_id": job_id})
                 else:
-                    self._json(404, {"error": "no running job", "job_id": job_id})
+                    job_dir = _safe_job_dir(job_id)
+                    if job_dir.is_dir() and (job_dir / "status").is_file() and (job_dir / "status").read_text().strip() == "detached":
+                        code, payload = _request_detached_kill(job_dir)
+                        self._json(code, payload)
+                    else:
+                        self._json(404, {"error": "no running job", "job_id": job_id})
                 return
             if action not in ("up", "down"):
                 self._json(400, {"error": "action (up|down|kill) required"})
+                return
+            provider = body.get("provider")
+            if not trust_vault_ca and provider not in ("aws", "gcp", "az", "hostinger"):
+                self._json(400, {"error": "provider is required: one of aws, gcp, az, hostinger"})
                 return
             with _JOB_OVERLAP_LOCK:
                 if request_role == "cloud-runner":
@@ -2761,15 +2983,16 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                 if running:
                     self._json(409, {"error": f"cluster job already running: {running[0]} ({running[1]})"})
                     return
-                provider = body.get("provider", "aws")
-                if provider not in ("aws", "gcp", "az", "hostinger"):
-                    provider = "aws"
                 response_url = body.get("response_url", "")
                 channel_id = routed_channel_id or body.get("channel_id", "")
                 job_id = str(uuid.uuid4())[:8]
                 (JOB_DIR / job_id).mkdir(parents=True, exist_ok=True)
-                (JOB_DIR / job_id / "status").write_text("running")
                 (JOB_DIR / job_id / "action").write_text(action)
+                if provider:
+                    (JOB_DIR / job_id / "provider").write_text(provider)
+                commands.set_status(JOB_DIR / job_id, "queued",
+                                    action=f"cluster-{action}", provider=provider,
+                                    submitter_role=request_role)
             _persist_notification_context(
                 job_id, channel_id=channel_id,
                 thread_ts=body.get("thread_ts", ""), response_url=response_url,
@@ -2796,7 +3019,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             channel_id = body.get("channel_id", "")
             job_id = str(uuid.uuid4())[:8]
             (JOB_DIR / job_id).mkdir(parents=True, exist_ok=True)
-            (JOB_DIR / job_id / "status").write_text("queued")
+            commands.set_status(JOB_DIR / job_id, "queued")
             threading.Thread(
                 target=_run_hostinger_status if provider == "hostinger" else _run_cluster_status,
                 args=(job_id, response_url),
@@ -2819,7 +3042,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             channel_id = body.get("channel_id", "")
             job_id = str(uuid.uuid4())[:8]
             (JOB_DIR / job_id).mkdir(parents=True, exist_ok=True)
-            (JOB_DIR / job_id / "status").write_text("queued")
+            commands.set_status(JOB_DIR / job_id, "queued")
             threading.Thread(
                 target=_run_cluster_diagnostics,
                 args=(job_id, response_url),
@@ -2837,7 +3060,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             thread_ts = body.get("thread_ts", None)
             job_id = str(uuid.uuid4())[:8]
             (JOB_DIR / job_id).mkdir(parents=True, exist_ok=True)
-            (JOB_DIR / job_id / "status").write_text("queued")
+            commands.set_status(JOB_DIR / job_id, "queued")
             threading.Thread(
                 target=_run_hostinger_status,
                 args=(job_id, response_url),
@@ -2848,13 +3071,19 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             return
 
         if route["handler"] == "cluster_refresh":
-            provider = body.get("provider", "hostinger")
+            provider = body.get("provider")
+            if provider not in ("aws", "gcp", "az", "hostinger"):
+                self._json(400, {"error": "provider is required: one of aws, gcp, az, hostinger"})
+                return
             response_url = body.get("response_url", "")
             thread_ts = body.get("thread_ts", None)
             channel_id = body.get("channel_id", "")
             job_id = str(uuid.uuid4())[:8]
             (JOB_DIR / job_id).mkdir(parents=True, exist_ok=True)
-            (JOB_DIR / job_id / "status").write_text("queued")
+            (JOB_DIR / job_id / "action").write_text("refresh")
+            (JOB_DIR / job_id / "provider").write_text(provider)
+            commands.set_status(JOB_DIR / job_id, "queued", action="cluster-refresh",
+                                provider=provider, submitter_role=request_role)
             _persist_notification_context(job_id, channel_id=channel_id,
                                          thread_ts=thread_ts or "", response_url=response_url)
             threading.Thread(
@@ -2867,21 +3096,24 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             return
 
         if route["handler"] == "cluster_resume":
+            provider = body.get("provider")
+            if provider not in ("aws", "gcp", "az"):
+                self._json(400, {"error": "provider is required: one of aws, gcp, az"})
+                return
             with _JOB_OVERLAP_LOCK:
                 running = _running_cluster_job()
                 if running:
                     self._json(409, {"error": f"cluster job already running: {running[0]} ({running[1]})"})
                     return
-                provider = body.get("provider", "aws")
-                if provider not in ("aws", "gcp", "az"):
-                    provider = "aws"
                 response_url = body.get("response_url", "")
                 channel_id = body.get("channel_id", "")
                 thread_ts = body.get("thread_ts", "")
                 job_id = str(uuid.uuid4())[:8]
                 (JOB_DIR / job_id).mkdir(parents=True, exist_ok=True)
-                (JOB_DIR / job_id / "status").write_text("running")
                 (JOB_DIR / job_id / "action").write_text("resume")
+                (JOB_DIR / job_id / "provider").write_text(provider)
+                commands.set_status(JOB_DIR / job_id, "queued", action="cluster-resume",
+                                    provider=provider, submitter_role=request_role)
             _persist_notification_context(job_id, channel_id=channel_id,
                                          thread_ts=thread_ts, response_url=response_url)
             threading.Thread(
@@ -2898,7 +3130,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             channel_id = str(body.get("channel_id", "")).strip()
             job_id = str(uuid.uuid4())[:8]
             (JOB_DIR / job_id).mkdir(parents=True, exist_ok=True)
-            (JOB_DIR / job_id / "status").write_text("queued")
+            commands.set_status(JOB_DIR / job_id, "queued")
             thread_ts = str(body.get("thread_ts", "")).strip()
             if thread_ts:
                 (JOB_DIR / job_id / "thread_ts").write_text(thread_ts)
@@ -2931,6 +3163,10 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                     self._json(400, {"error": route_error})
                     return
             with _JOB_OVERLAP_LOCK:
+                detached_make = _detached_make_job()
+                if detached_make:
+                    self._json(409, {"error": f"a /k3dm job is detached: {detached_make}"})
+                    return
                 if request_role == "cloud-runner" and target == "e2e-sandbox":
                     running = _running_cluster_job()
                     if running and running[1] in ("up", "down", "resume"):
@@ -2944,7 +3180,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                 channel_id = routed_channel_id or str(body.get("channel_id", "")).strip()
                 job_id = str(uuid.uuid4())[:8]
                 (JOB_DIR / job_id).mkdir(parents=True, exist_ok=True)
-                (JOB_DIR / job_id / "status").write_text("queued")
+                commands.set_status(JOB_DIR / job_id, "queued")
                 (JOB_DIR / job_id / "target").write_text(target)
                 via = "bridge" if request_role == "cloud-runner" else "slack" if request_actor.startswith("slack") else "webhook"
                 (JOB_DIR / job_id / "via").write_text(via)
@@ -2978,7 +3214,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             response_url = body.get("response_url", "")
             job_id = str(uuid.uuid4())[:8]
             (JOB_DIR / job_id).mkdir(parents=True, exist_ok=True)
-            (JOB_DIR / job_id / "status").write_text("queued")
+            commands.set_status(JOB_DIR / job_id, "queued")
             threading.Thread(
                 target=_run_analyze,
                 args=(job_id, body, response_url),
@@ -3000,7 +3236,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             channel_id = body.get("channel_id", "")
             job_id = str(uuid.uuid4())[:8]
             (JOB_DIR / job_id).mkdir(parents=True, exist_ok=True)
-            (JOB_DIR / job_id / "status").write_text("queued")
+            commands.set_status(JOB_DIR / job_id, "queued")
             threading.Thread(
                 target=_run_cluster_ask,
                 args=(job_id, agent, question, response_url),
@@ -3020,7 +3256,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             channel_id = body.get("channel_id", "")
             job_id = str(uuid.uuid4())[:8]
             (JOB_DIR / job_id).mkdir(parents=True, exist_ok=True)
-            (JOB_DIR / job_id / "status").write_text("queued")
+            commands.set_status(JOB_DIR / job_id, "queued")
             if response_url:
                 (JOB_DIR / job_id / "response_url").write_text(response_url)
             threading.Thread(
@@ -3058,6 +3294,19 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             self._json(200, {"services": result,
                              "all_ok": all(r["ok"] is not False for r in result)})
             return
+        if self.path == "/api/v1/test-runs/latest":
+            loaded = _load_test_run()
+            payload = _test_run_response(loaded)
+            if loaded is None:
+                record_path = _test_runs_directory() / "latest.json"
+                try:
+                    record_path.lstat()
+                except FileNotFoundError:
+                    payload["record_status"] = "no_record"
+                else:
+                    payload["record_status"] = "corrupt_record"
+            self._json(200, payload)
+            return
         if self.path.startswith("/api/v1/health?"):
             parsed = urllib.parse.urlsplit(self.path)
             params = urllib.parse.parse_qs(parsed.query)
@@ -3088,7 +3337,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         status = (job_dir / "status").read_text().strip()
         output = read_job_output(job_dir, redact=_redact_secrets)
         classification = {"success": "passed", "failed": "failed_untriaged",
-                          "delivery_failed": "failed_untriaged"}.get(
+                          "delivery_failed": "failed_untriaged", "lost": "lost"}.get(
             status, "in_progress")
         payload = {
             "job_id": job_id,
@@ -3148,6 +3397,7 @@ if __name__ == "__main__":
         _sandbox_link.symlink_to(_ask_bash_path)
     _init_k8s_ctx()
     _clear_stale_jobs()
+    _start_detached_watcher()
     server = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), _Handler)
     _LOG.info("listening on 127.0.0.1:%s", PORT)
     server.serve_forever()

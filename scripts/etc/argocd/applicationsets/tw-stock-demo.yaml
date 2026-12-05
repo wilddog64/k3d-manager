@@ -27,7 +27,7 @@ spec:
         namespace: stock-demo
       sources:
         - repoURL: https://github.com/wilddog64/tw-stock-demo
-          targetRevision: 990497f2b0eeea8524c919d6122e6e739314138f  # tw-stock-demo v0.0.7 (PR #8 merge: Valuation headers Code/Date/P/E/Dividend yield/P/B, dividend yield in %)
+          targetRevision: 16d20fe17c88e8d0e20443c75c244078c03f6ea5  # tw-stock-demo v0.0.18 (PR #20 merge: 均線趨勢 tile back to h 3)
           path: .
         - repoURL: https://github.com/wilddog64/k3d-manager
           targetRevision: '${K3D_MANAGER_BRANCH}'
