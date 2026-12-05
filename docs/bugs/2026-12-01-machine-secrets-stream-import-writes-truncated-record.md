@@ -1,12 +1,14 @@
 # machine-secrets pull: a dropped ssh stream can write a truncated secret to the Keychain
 
 **Status:** OPEN — captured, not triaged
-**Priority:** P3 (proposed; needs an ssh drop mid-stream at a line position that leaves an even hex length)
+**Priority:** P2 (Neon 2026-12-05; was: P3 (proposed; needs an ssh drop mid-stream at a line position that leaves an even hex length))
+**Triage:** v1.49.0 single — operator, 2026-12-05 ("approved"; Neon classification docs/reviews/2026-12-05-v149-bug-triage-neon-classification.md)
+**Branch:** k3d-manager `k3d-manager-v1.49.0`
 **Classified:** P2 by Fable (blind, doc only), 2026-12-01 — the live `pull` path can write a truncated secret when ssh drops mid-record: a real integrity defect, rare and not reproduced; re-running `pull` is the workaround. Higher priority (P2) stands until the operator decides
 **Introduced by:** pre-existing (`bin/k3dm-machine-secrets` `pull` / `import --in -`)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-01
+**Waiting on:** dispatch — since 2026-12-05
 **Prior art:** `docs/bugs/2026-11-25-machine-secrets-wrong-passphrase-decrypts-1-in-256.md` (exact grep) — read, same component, different path (file mode; its fix leaves stream mode unchanged on purpose and cites this doc); `make find-similar-docs` not run
 **Found by:** Fable blind review of the machine-secrets fix spec (rev 1), 2026-12-01; Claude confirmed in code
 

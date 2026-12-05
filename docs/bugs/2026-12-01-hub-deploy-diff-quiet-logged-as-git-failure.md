@@ -1,12 +1,14 @@
 # hub-deploy prints "git command failed (1)" whenever the release changed watched files
 
 **Status:** OPEN — captured, not triaged
-**Priority:** P3 (proposed; Argon classifies)
+**Priority:** P3 (Neon 2026-12-05; was: P3 (proposed; Argon classifies))
+**Triage:** v1.49.0 hub-deploy batch (with keychain-locked ok) — operator, 2026-12-05 ("approved"; Neon classification docs/reviews/2026-12-05-v149-bug-triage-neon-classification.md)
+**Branch:** k3d-manager `k3d-manager-v1.49.0`
 **Classified:** P3 by Fable (claude-fable, blind; agy unusable: login keychain locked), 2026-12-01
 **Introduced by:** unknown (the `_run_command --soft -- git diff --quiet` lines in `bin/k3dm-hub-deploy` arrived by v1.44.0, `46ec5b36`)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-01
+**Waiting on:** dispatch — since 2026-12-05
 **Prior art:** `docs/bugs/2026-11-22-restart-webhook-prints-transient-bootstrap-error.md` (not run: find-similar-docs had no embeddings credential; grep of docs/bugs for "diff --quiet" + hub-deploy found none) — read, different message, same pattern (a success that reads like a failure)
 
 ## What happened

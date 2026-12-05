@@ -1,11 +1,13 @@
 # The hub DR drill how-to makes a key the DR restore refuses, on age 1.4 and newer
 
 **Status:** OPEN — captured, not triaged
-**Priority:** P3 (proposed; Neon classifies)
+**Priority:** P2 (Neon 2026-12-05; was: P3 (proposed; Neon classifies))
+**Triage:** v1.49.0 single (docs) — operator, 2026-12-05 ("approved"; Neon classification docs/reviews/2026-12-05-v149-bug-triage-neon-classification.md)
+**Branch:** k3d-manager `k3d-manager-v1.49.0`
 **Introduced by:** pre-existing (the how-to predates age 1.4.0; it became wrong when age 1.4.0 made post-quantum keys the default)
 **Should have been caught by:** none
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-04
+**Waiting on:** dispatch — since 2026-12-05
 **Prior art:** `docs/bugs/2026-12-04-password-bundle-rejects-age-1-4-post-quantum-keys.md` (same day, by name) — read, same upstream change (age 1.4.0 `-pq` default) but a different key and code path; that fix leaves the DR drill alone. `make find-similar-docs` not run (no embeddings credential this session).
 **Classified:** P2 by gemini-4-neon-medium (blind, doc only), 2026-12-04 — a new or rotated DR key made per the how-to on age 1.4+ is refused by the restore; current key works and `-pq=false` is a workaround. Claude proposed P3; higher stands until the operator decides. Waits for triage (not a release blocker).
 **Detected by:** Neon spec review `pb-age-pq-spec-neon` (finding 8), 2026-12-04; Claude checked the lines

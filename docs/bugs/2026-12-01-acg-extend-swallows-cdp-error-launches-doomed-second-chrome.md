@@ -1,12 +1,14 @@
 # acg_extend hides why the CDP connect failed, then launches a second Chrome on the profile the CDP browser holds
 
 **Status:** OPEN — captured, not triaged
-**Priority:** P2 (proposed; extend fails, sandbox can lapse at its deadline; rerun is the workaround)
+**Priority:** P2 (Neon 2026-12-05; was: P2 (proposed; extend fails, sandbox can lapse at its deadline; rerun is the workaround))
+**Triage:** lib-foundation next release, ACG Playwright batch; investigate CDP cause first — operator, 2026-12-05 ("approved"; Neon classification docs/reviews/2026-12-05-v149-bug-triage-neon-classification.md)
+**Branch:** lib-foundation next release branch
 **Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-01 — agrees
 **Introduced by:** unknown (the fallback predates v0.5.x; the empty `catch` is in lib-foundation `scripts/lib/acg/playwright/acg_extend.js`)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-01
+**Waiting on:** investigation — since 2026-12-05
 **Prior art:** `docs/bugs/2026-11-01-acg-extend-guard-reads-stale-profile-dir.md` (exact-slug glob + grep; vector search unavailable) — read, different root cause (profile path, not the CDP fallback); `docs/issues/2026-07-08-acg-extend-cdp-reuses-404-tab.md` — read, different (tab reuse)
 
 ## What happened

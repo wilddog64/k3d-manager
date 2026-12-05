@@ -1,11 +1,13 @@
 # `e2e_runner_replay` puts the publish-back host and key path into the runner command unquoted
 
 **Status:** OPEN — captured 2026-12-04
-**Priority:** P3 (hygiene: values come from the operator's local e2e config, not from a request)
+**Priority:** P3 (Neon 2026-12-05; was: P3 (hygiene: values come from the operator's local e2e config, not from a request))
+**Triage:** deferred to the P3 backlog, batched by file at a later groom — operator, 2026-12-05 ("approved"; Neon classification docs/reviews/2026-12-05-v149-bug-triage-neon-classification.md)
+**Branch:** unplaced (P3 backlog)
 **Introduced by:** pre-existing (in `main` since v1.27.0, `62c9ff27`)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-04
+**Waiting on:** operator decision — since 2026-12-05
 **Source:** Copilot review of PR #169, thread `4806759255`; dispositions `docs/issues/2026-12-04-pr169-copilot-review.md` (operator, 2026-12-04: "yes" to capture as P3, fix later)
 **Prior art:** not run — `make find-similar-docs` had no vector store. Slug glob: `docs/bugs/2026-12-04-e2e-publish-back-lands-in-a-shell-not-the-forced-command.md` touches `e2e_runner_replay` (read, different root cause: ssh options of the publish-back call, not the replay command's quoting)
 

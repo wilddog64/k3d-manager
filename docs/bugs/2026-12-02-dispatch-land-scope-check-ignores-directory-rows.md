@@ -1,11 +1,13 @@
 # Land scope check treats a Files-table directory row as one path, so files under it are "out of scope"
 
 **Status:** OPEN — captured, not triaged
-**Priority:** P3 (proposed; Neon classifies)
+**Priority:** P2 (Neon 2026-12-05; was: P3 (proposed; Neon classifies))
+**Triage:** v1.49.0 single — operator, 2026-12-05 ("approved"; Neon classification docs/reviews/2026-12-05-v149-bug-triage-neon-classification.md)
+**Branch:** k3d-manager `k3d-manager-v1.49.0`
 **Introduced by:** unknown
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-02
+**Waiting on:** dispatch — since 2026-12-05
 **Prior art:** `make find-similar-docs` unavailable (vector store needs the dead m4 kube context); exact-slug and name scan: none; related, different root cause: `docs/bugs/2026-11-08-dispatch-land-allow-out-of-scope-lands-instruction-file-changes.md` (read, different root cause)
 
 ## What happened

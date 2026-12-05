@@ -1,11 +1,13 @@
 # Cloud-session request commits on `cloud-requests` carry the sandbox's placeholder identity `t <t@t>`
 
 **Status:** OPEN — captured, not triaged
-**Priority:** P3 (proposed; Neon classifies)
+**Priority:** P3 (Neon 2026-12-05; was: P3 (proposed; Neon classifies))
+**Triage:** deferred to the P3 backlog, batched by file at a later groom — operator, 2026-12-05 ("approved"; Neon classification docs/reviews/2026-12-05-v149-bug-triage-neon-classification.md)
+**Branch:** unplaced (P3 backlog)
 **Introduced by:** unknown
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-03
+**Waiting on:** operator decision — since 2026-12-05
 **Prior art:** not run
 
 ## What happened

@@ -277,7 +277,7 @@ The BATS harness stubs `orbctl` under `$HOME/bin` and tracks calls. Other OrbSta
 - **N5:** Do not remove the required typed confirmation for real operator-driven `make orbstack-upgrade`.
 - **E4 (offline):** Captured actual case-567 assertion and an isolated red/green test demonstrating both safe non-TTY rejection and bounded fake-TTY behavior. Report whether the failure was due to message mismatch, preflight ordering or accidental interactive input.
 
-**Status:** OPEN; case 567 added as an independent follow-up. No live OrbStack command or upgrade initiated by this filing.
+**Section status (historical; superseded by the header, triage 2026-12-05):** was OPEN; case 567 added as an independent follow-up. No live OrbStack command or upgrade initiated by this filing.
 
 ## Current case567 reproduction and case413 follow-up scope
 

@@ -1,11 +1,13 @@
 # tw-stock-demo bars.js axis test passes when dataMax reads only the first row and column
 
 **Status:** OPEN — captured, not triaged
-**Priority:** P3 (proposed; Neon classifies)
+**Priority:** P3 (Neon 2026-12-05; was: P3 (proposed; Neon classifies))
+**Triage:** deferred to the P3 backlog, batched by file at a later groom — operator, 2026-12-05 ("approved"; Neon classification docs/reviews/2026-12-05-v149-bug-triage-neon-classification.md)
+**Branch:** unplaced (P3 backlog)
 **Introduced by:** tw-stock-demo v0.0.13 (`9eaa6226`, merged as `62cbd112`, PR #15)
 **Should have been caught by:** review
 **Introducing change reviewed:** yes (Neon) — the blind review ran after merge; its finding 1 is this bug
-**Waiting on:** operator decision — since 2026-12-04
+**Waiting on:** operator decision — since 2026-12-05
 **Prior art:** not run — `make find-similar-docs` had no embeddings credential (keychain locked); exact-slug glob and `git grep -i "bars.js|dataMax" docs/bugs docs/issues` found nothing
 **Classified:** P3 by gemini-4-neon-medium (blind, doc only), 2026-12-04 — live code correct; test-coverage gap plus doc and extreme-value nits unobservable at real volumes
 

@@ -1,12 +1,14 @@
 # Bug Tracking dashboard: a stale saved "Manual releases" value blanks 21 panels, even in Auto mode
 
 **Status:** OPEN — captured, not triaged
-**Priority:** P2 (proposed; Argon classifies) — degraded with a workaround: Plans and 20 other panels show No data until the viewer picks a value (All) in "Manual releases (ignored in Auto)"
+**Priority:** P2 (Neon 2026-12-05; was: P2 (proposed; Argon classifies) — degraded with a workaround: Plans and 20 other panels show No data until the viewer pi)
+**Triage:** v1.49.0 dashboards batch — operator, 2026-12-05 ("approved"; Neon classification docs/reviews/2026-12-05-v149-bug-triage-neon-classification.md)
+**Branch:** k3d-manager `k3d-manager-v1.49.0`
 **Classified:** P2 by Fable (blind, doc only; agy sign-in expired), 2026-11-29 — read-only observability view with a one-click workaround (pick All); no outage, data loss or security exposure.
 **Introduced by:** `61256041` (v1.43.6, 2026-10-25) saved `current` = `v1.43.6` for the `release` variable; exposed once v1.43.6 left the variable's options
 **Should have been caught by:** unknown
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-11-29
+**Waiting on:** dispatch — since 2026-12-05
 **Prior art:** exact-slug glob: none; keyword grep (`Select value`, `Manual releases`, `$release`): `docs/bugs/2026-10-25-bug-dashboard-current-release-row-ignores-manual-mode.md` and `docs/bugs/2026-10-23-dashboard-queries-untested-against-metric-labels.md` read, different root cause; `make find-similar-docs` not run (embeddings credential unavailable: login keychain locked to this session)
 **Component:** `scripts/etc/argocd/platform-ops/grafana-dashboard-bugs.yaml` (`k3dm-bugs.json`, `templating.list` entry `release`)
 **Filed:** 2026-11-29, Claude, from an operator report with screenshots
