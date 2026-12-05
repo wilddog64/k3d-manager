@@ -1,4 +1,5 @@
 
+- 2026-12-05 — Ideas row: `codex-dispatch close` for finished review runs (abandon would score ~56 completed reviews as failed); review runs left open until then.
 - 2026-12-05 — Hub deployed 1c77fa38 (operator, m5): deploy/hub = 1c77fa38; webhook restarted (m5 pid 5774, 11:25:03 PST). Next: operator Slack `/ask gemini ...`, Claude checks m5 webhook log for no fallback, then live_verified mark.
 - 2026-12-05 — Copilot #1 fix LANDED 80ebd257 (v148-ci-email-new-branch): verify yamllint, bats 17/17 bash 5+3.2, red on pre-fix, 4/4 mutants (via CI_WORKFLOW_PATH copies); offline_tested mark; both PR #169 Copilot threads resolved. VERIFIED after CI green.
 - 2026-12-05 — Session handoff (operator asked to /clear); prior handoff archived to memory-bank/archive/activeContext-2026-12-05.md. Handoff commit kept local until the operator's hub-deploy finishes.
