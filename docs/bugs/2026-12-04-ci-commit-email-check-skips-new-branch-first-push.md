@@ -1,6 +1,6 @@
 # CI commit-email check passes without checking anything on the first push of a new release branch
 
-**Status:** LANDED — `80ebd257` (2026-12-05, dispatch `v148-ci-email-new-branch`); Claude verify: yamllint clean, bats 17/17 bash 5 and 3.2, test red on the pre-fix step, 4/4 mutants red; offline_tested mark recorded; VERIFIED once CI is green on the pushed head
+**Status:** VERIFIED — `80ebd257` (2026-12-05, dispatch `v148-ci-email-new-branch`); Claude verify: yamllint clean, bats 17/17 bash 5 and 3.2, test red on the pre-fix step, 4/4 mutants red; offline_tested mark recorded; CI green on `80ebd257` (every check-run success, GitGuardian neutral), 2026-12-05
 **Priority:** P2 (the check is skipped on one push per release branch; the release PR's `base..head` check still runs)
 **Introduced by:** 07b68a34 (v148-commit-email-guard)
 **Should have been caught by:** offline test
