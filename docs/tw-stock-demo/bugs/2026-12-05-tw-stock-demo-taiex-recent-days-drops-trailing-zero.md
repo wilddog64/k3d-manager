@@ -27,3 +27,7 @@ via `getValueFormat`, same file) uses `toFixed(decimals)` and keeps it.
 
 The main dashboard's 均線趨勢 (MA20) table (`dashboards/tw-stock-demo.json` panel 10) already sets Close/MA20 to
 `decimals: 2` with no unit and shows `40963.46` (operator desktop screenshot, 2026-12-05).
+
+**Accepted trade-off (proposed with the v0.0.19 intents):** the fix shows `40474.30` — two decimals without a thousands
+separator, as the main MA20 table does — rather than `40,474.30`, which Grafana 12.4.15 can only produce through a
+currency unit.

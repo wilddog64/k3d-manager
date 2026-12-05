@@ -1,11 +1,10 @@
 # CI commit-email check passes without checking anything on the first push of a new release branch
 
-**Status:** OPEN — fix spec rev 2 (Neon rev 1 findings taken); E1 intent approved; dispatch Luna next
+**Status:** LANDED — `80ebd257` (2026-12-05, dispatch `v148-ci-email-new-branch`); Claude verify: yamllint clean, bats 17/17 bash 5 and 3.2, test red on the pre-fix step, 4/4 mutants red; offline_tested mark recorded; VERIFIED once CI is green on the pushed head
 **Priority:** P2 (the check is skipped on one push per release branch; the release PR's `base..head` check still runs)
 **Introduced by:** 07b68a34 (v148-commit-email-guard)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** yes (both)
-**Waiting on:** dispatch — since 2026-12-04
 **Triage:** P2 → v1.48.0 (operator, 2026-12-04: "yes" to fixing Copilot finding 1 in v1.48.0)
 **Branch:** k3d-manager-v1.48.0
 **Source:** Copilot review of PR #169, thread `4806759194`; dispositions `docs/issues/2026-12-04-pr169-copilot-review.md`

@@ -11,3 +11,5 @@
 | 2 | `scripts/plugins/e2e_remote.sh:961` (`e2e_runner_replay`): `backenv` puts `E2E_M2_PUBLISH_BACK_HOST` and `E2E_M2_PUBLISH_BACK_KEY` unquoted into the remote command; a space or shell metacharacter word-splits or runs on the runner | **Confirmed.** `repo_url_q` and `sha_q` use `printf %q`; `backenv` does not. Values come from the operator's local e2e config, not from a request, so it is a hygiene/robustness defect (CLAUDE.md A03 "double-quote every expansion"), not a remote injection path. | Pre-existing (in `main` since v1.27.0 `62c9ff27`) | Capture as a P3 bug; fix in a later patch with a live replay check (publish-back was live-verified 2026-12-04, so a change here needs a fresh live check) |
 
 **Operator decision (2026-12-04):** "yes" to both. #1 → fix spec `docs/bugs/2026-12-04-ci-commit-email-check-skips-new-branch-first-push.md` (v1.48.0). #2 → captured P3 `docs/bugs/2026-12-04-e2e-runner-replay-publish-back-env-unquoted.md`.
+
+**Outcome:** #1 fixed in `80ebd257` (thread replied and resolved). #2 captured P3 (thread replied and resolved 2026-12-04).

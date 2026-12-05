@@ -1,4 +1,6 @@
 
+- 2026-12-05 — Copilot #1 fix LANDED 80ebd257 (v148-ci-email-new-branch): verify yamllint, bats 17/17 bash 5+3.2, red on pre-fix, 4/4 mutants (via CI_WORKFLOW_PATH copies); offline_tested mark; both PR #169 Copilot threads resolved. VERIFIED after CI green.
+- 2026-12-05 — P3 captured docs/tw-stock-demo/bugs/2026-12-05-tw-stock-demo-taiex-recent-days-drops-trailing-zero.md; v0.0.19 spec rev 2 after Fable APPROVE WITH NITS (docs/reviews/2026-12-05-tsd-v0019-spec-fable.md); intents + no-separator trade-off to operator.
 - 2026-12-05 — v0.0.18 LIVE-VERIFIED: operator "pass" (desktop after hard reload: first view was a tab loaded before the update; phone). Grafana API panel 11 h 3. deployed + live_verified marks @ 16d20fe1. Main public share 7e83d1a6 revoked by operator (only TAIEX share 12847518 remains).
 - 2026-12-05 — v0.0.18 deployed: hub-deploy 59255824 (operator); ArgoCD cicd/hub-tw-stock-demo revisions [16d20fe1, 59255824] Succeeded 00:13:41Z; ConfigMap panel 11 h 3. E2 evidence started (v0018-e2-live.txt), operator verdict pending. Luna v148-ci-email-new-branch dispatched (Copilot #1 fix).
 - 2026-12-04 — Copilot #1 fix E1 intent approved by operator; Intent approved line written (local; push after hub-deploy), then Luna dispatch v148-ci-email-new-branch.
