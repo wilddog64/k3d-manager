@@ -1,6 +1,6 @@
 # test_slack_rotation_lock_serializes_two_callers flakes on CI (two rotations instead of one)
 
-**Status:** LANDED — test-only fix in `scripts/tests/hermes/test_slack_sensors.py`, same commit as this status (operator, 2026-12-05: "go with your recommendation for both"); Priority raised to P1 (blocked two release PRs); VERIFIED once CI is green
+**Status:** VERIFIED — CI green on `92eb07fa` (test-python passed in push run 47466805566 and pull_request run 47466813973); was LANDED — test-only fix in `scripts/tests/hermes/test_slack_sensors.py`, same commit as this status (operator, 2026-12-05: "go with your recommendation for both"); Priority raised to P1 (blocked two release PRs); VERIFIED once CI is green
 **Priority:** P1 (raised 2026-12-05: red on the v1.47.0 and v1.48.0 release PRs; test-only)
 **Introduced by:** unknown
 **Should have been caught by:** unknown
