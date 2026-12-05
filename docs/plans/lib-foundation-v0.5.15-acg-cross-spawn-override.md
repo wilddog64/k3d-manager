@@ -1,14 +1,15 @@
-# lib-foundation v0.5.15 — pin the ACG tooling's transitive cross-spawn to a fixed version (P1 CVE)
+# lib-foundation v0.5.15 — pin the ACG tooling's transitive cross-spawn to a fixed version (P2 CVE)
 
-**Status:** SPEC REV 2 — 2026-12-05; Neon (`lf-v0515-cross-spawn-spec-neon`) NEEDS FIXES, all six findings taken; intents next
-**Source:** `docs/bugs/2026-12-05-acg-node-deps-cross-spawn-critical-cve.md` (P1, operator 2026-12-05: "go with P1 as you said")
+**Status:** DISPATCHED 2026-12-05 (Luna, slug lf-v0515-cross-spawn); SPEC REV 2 — Neon (`lf-v0515-cross-spawn-spec-neon`) NEEDS FIXES, all six findings taken; intents next
+**Source:** `docs/bugs/2026-12-05-acg-node-deps-cross-spawn-critical-cve.md` (P2: operator 2026-12-05 "go for P2 and dispatch to Luna", after the Windows-only finding; was P1)
 **Operator request (2026-12-05):** "write the lib-foundation P1 spec, and have neon/fable review then send me the intents"
-**Intent approved:** (pending)
+**Intent approved:** operator, 2026-12-05
+**Intent approval words:** "go for P2 and dispatch to Luna" (E1, E2 as presented 2026-12-05)
 **Repo / branch:** `wilddog64/lib-foundation`, new branch `release/v0.5.15` from `origin/main` @ `a094ce5` (v0.5.14 shipped 2026-12-01, PR #98)
 **Review:** Neon (blind, 2026-12-05): NEEDS FIXES — (1) guard test crashed (TypeError) on pre-fix instead of failing, hoisted-only lookup, weak value checks, no 7.1.0 boundary → three guarded test blocks, scan every cross-spawn entry, exact resolved/integrity, boundary mutants; (2) E2 is live → `kind: live`; (3) N2 unenforced for package.json → package.json diff in E1; (4) readers `bin/cluster-up:49`, `bin/cluster-refresh:20`, Makefile, dependabot.yml → added; (5) proof on npm 11, CI on Node 20 → E1 runs `npm ci` under node:20; (6) P1 over-classified (Windows-only, dev-only; prior art rated similar P3) → put to the operator.
 **Implementer:** Luna (codex). **Verifier:** Claude.
 **Risk:** low (one npm `overrides` entry, three lockfile fields, one guard test; dev-only tooling)
-**Follow-up (not this spec):** subtree-pull lib-foundation v0.5.15 into k3d-manager `k3d-manager-v1.49.0`, which clears the four Dependabot alerts there. The P1 blocks the k3d-manager v1.49.0 release PR until then.
+**Follow-up (not this spec):** subtree-pull lib-foundation v0.5.15 into k3d-manager `k3d-manager-v1.49.0`, which clears the three cross-spawn Dependabot alerts there. As a P2 it does not block the k3d-manager v1.49.0 release PR.
 
 ## Context (inlined; proven 2026-12-05, m4, node v26.14.0, npm 11.21.3, scratch copy, not the checkout)
 
