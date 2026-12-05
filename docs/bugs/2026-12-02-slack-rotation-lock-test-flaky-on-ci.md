@@ -33,3 +33,17 @@ the first rotation, would both give two rotations. Not diagnosed.
 
 1. `/diagnose`: loop the test under CPU load until red, then decide test (timeouts, barrier) vs real lock gap (the
    in-lock re-check must read the rotated expiry from the store, not the caller's state dict).
+
+## Recurrence — 2026-12-05 (v1.48.0 release PR #169)
+
+Run 47463321177 (`pull_request`, head `d289aeb2`), `test-python`: same assert, `assert (2 == 1)` at
+`scripts/tests/hermes/test_slack_sensors.py:964`, 1 failed / 3507 passed; the `push` run on the same sha passed.
+Second release PR blocked by it, so it is no longer P3-harmless.
+
+Hypothesis (Claude, from reading the code, not yet proven red): the test's `Barrier(2)` only synchronises the first
+read of the access token (`SLACK_CONFIG_SERVICE`). `slack_app_config` (`scripts/lib/hermes/sensors.py:~146` then
+`:196-216`) reads the refresh token right after, outside the barrier, and keeps it as `refresh_before_lock`. On a slow
+runner thread 1 can lock, rotate and write the new pair before thread 2 reads its refresh token; thread 2 then
+records the *new* refresh as `refresh_before_lock`, finds it unchanged inside the lock, and rotates again. The lock
+itself is sound (flock on separate open file descriptions). Fix direction: barrier on the refresh-token read instead
+(both callers hold the old pair before either locks); prove red by delaying thread 2 between the two reads.
