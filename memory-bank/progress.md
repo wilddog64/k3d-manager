@@ -1,4 +1,5 @@
 
+- 2026-12-05 — v149-skill-metrics verify: gate green bash 5+3.2 (pytest 326, bats 111); 5 of 11 mutants survive (subagent grouping, substring rules, tool_result parsing, cache drop, duplicate series); E1 real recount on m4 (361 files, 29 sessions) found verify-dispatch 1 / spec-review 0 opportunities: `_rule` misses `bin/k3dm-codex-dispatch` (spec gap, spec line added). Correction resume sent to Luna.
 - 2026-12-05 — Webhook analysis model fix LIVE-VERIFIED (E2): operator Slack /ask gemini 11:28 PT got a real answer; m5 log 0 webhook.agent/unavailable lines; deployed + live_verified marks for v149-webhook-model-neon @ 4f8c2911. Answer said no live vault data: that is plan 1 (cloud-bridge vault health), not this fix.
 - 2026-12-05 — Ideas row: `codex-dispatch close` for finished review runs (abandon would score ~56 completed reviews as failed); review runs left open until then.
 - 2026-12-05 — Hub deployed 1c77fa38 (operator, m5): deploy/hub = 1c77fa38; webhook restarted (m5 pid 5774, 11:25:03 PST). Next: operator Slack `/ask gemini ...`, Claude checks m5 webhook log for no fallback, then live_verified mark.
