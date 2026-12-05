@@ -1,4 +1,4 @@
-# m5-air.local, 2026-12-05T21:18:30Z (read-only capture by Claude over ssh, operator-approved), macOS 26.5.1, cloudflared 2026.11.1
-# lsof -nP -iTCP -sTCP:LISTEN -a -c cloudflared (columns 1,2,9,10)
-COMMAND PID NAME 
-cloudflar 18779 127.0.0.1:20241 (LISTEN)
+# m5-air.local, 2026-12-05 (read-only capture by Claude over ssh, operator-approved), cloudflared 2026.11.1
+# lsof -nP -iTCP -sTCP:LISTEN -a -c cloudflared (all columns; USER scrubbed to "operator")
+COMMAND     PID   USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME
+cloudflar 18779 operator   12u  IPv4 0x51bbbd55bb166428      0t0  TCP 127.0.0.1:20241 (LISTEN)
