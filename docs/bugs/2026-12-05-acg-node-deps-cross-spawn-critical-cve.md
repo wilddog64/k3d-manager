@@ -1,11 +1,11 @@
 # ACG Node tooling pins cross-spawn 7.0.6 and glob below their fixes: 1 critical, 2 high, 1 moderate Dependabot alert
 
 **Status:** OPEN — captured 2026-12-05
-**Priority:** P1 (proposed; Neon classifies) — pin-review rule: a critical/high CVE gets a patch release; exposure is local dev tooling (ACG Playwright/jest helpers on operator machines), not a cluster workload
+**Priority:** P1 (operator, 2026-12-05: "go with P1 as you said") — pin-review rule: a critical/high CVE gets a patch release; exposure is local dev tooling (ACG Playwright/jest helpers on operator machines), not a cluster workload
 **Introduced by:** pre-existing (advisories published; alerts opened 2026-12-05)
 **Should have been caught by:** none
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-05
+**Waiting on:** dispatch — since 2026-12-05 (lib-foundation spec; blocks the k3d-manager v1.49.0 release PR as a P1)
 **Branch:** lib-foundation (fix upstream first, then subtree-pull into k3d-manager)
 **Prior art:** `lib-foundation/docs/bugs/2026-09-12-acg-npm-audit-brace-expansion-js-yaml.md` (same class, different packages, read); exact-slug glob `*cross-spawn*`, `*dependabot*`: no match for these advisories
 
