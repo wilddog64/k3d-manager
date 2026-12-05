@@ -1,5 +1,6 @@
 
 - 2026-12-05 — Copilot #1 fix LANDED 80ebd257 (v148-ci-email-new-branch): verify yamllint, bats 17/17 bash 5+3.2, red on pre-fix, 4/4 mutants (via CI_WORKFLOW_PATH copies); offline_tested mark; both PR #169 Copilot threads resolved. VERIFIED after CI green.
+- 2026-12-05 — claude-settings PR #6 opened (skill audit: removals, bugfix/verify-dispatch/diagnose, create-pr 413→56, post-merge 351→62, token-free tag push); merge after PR #5. Operator told: make hub-deploy REF=k3d-manager-v1.49.0 for the webhook fix.
 - 2026-12-05 — Operator "intents approved": skill-metrics dispatched to Luna (slug v149-skill-metrics).
 - 2026-12-05 — Skill-metrics spec rev 2 (Neon + Fable NEEDS FIXES folded; /spec-review run: double-count probe disproved, N5 dropped, by=skill_tool|slash_command). Intents sent to operator.
 - 2026-12-05 — v149-webhook-model-neon LANDED 4f8c2911, offline_tested marked (185 pytest, bats 70/70 bash 5 and 3.2, 4 pre-fix red, 7 mutants red, lint). Bug doc → LANDED, Waiting on live check: needs operator make hub-deploy, then /ask gemini. rules.md classification timing e56d2cd2. Skills branch skills/audit-2026-12-05 (claude-settings) c1d2975: bugfix/verify-dispatch/diagnose/What-NOT; create-pr/post-merge split pending. Removed review-pr, copy-output (operator).
