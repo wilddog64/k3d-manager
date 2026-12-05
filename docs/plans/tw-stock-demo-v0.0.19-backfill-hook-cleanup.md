@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.19 — delete the backfill hook Job once it succeeds (stop the hub's false OutOfSync)
 
-**Status:** LANDED — PR #21 merged `31fa1f78` (2026-12-05 12:02Z), pin bumped on k3d-manager-v1.49.0; awaiting hub-deploy + E2; was — tw-stock-demo@f1d6be0d (auto: land 2026-12-04; verify pending); dispatch after k3d-manager PR #169 merges; intents approved (operator "approved", 2026-12-05); rev 2 (Neon NEEDS FIXES: the two doc findings taken here)
+**Status:** DEPLOYED — pin 31fa1f78 on deploy/hub 5a461afe; E2 open: no sync has run the hook since (v0.0.19 changes only a hook, so ArgoCD saw no diff and ran no sync); the 00:02Z v0.0.18 Job still carries BeforeHookCreation; was LANDED — PR #21 merged `31fa1f78` (2026-12-05 12:02Z), pin bumped on k3d-manager-v1.49.0; awaiting hub-deploy + E2; was — tw-stock-demo@f1d6be0d (auto: land 2026-12-04; verify pending); dispatch after k3d-manager PR #169 merges; intents approved (operator "approved", 2026-12-05); rev 2 (Neon NEEDS FIXES: the two doc findings taken here)
 **Source:** `docs/tw-stock-demo/bugs/2026-11-30-tw-stock-demo-argocd-outofsync-while-healthy.md` (Recurrence 2026-12-05)
 **Operator decision (2026-12-05):** "go with your recommendation for both" — Job cleanup in tw-stock-demo v0.0.19 for a
 Luna dispatch after #169; the StatefulSet half is `docs/plans/k3d-manager-tw-stock-demo-appset-ignore-sts-defaults.md`

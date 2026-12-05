@@ -1,6 +1,6 @@
 # k3d-manager — tw-stock-demo ApplicationSet ignores the StatefulSet's server-defaulted claim fields (stop the false OutOfSync)
 
-**Status:** LANDED — 7335abeb (auto: land 2026-12-04; verify pending); (rev 2, Neon NEEDS FIXES all taken) — branch `k3d-manager-v1.49.0`; intents approved (operator "approved", 2026-12-05)
+**Status:** LIVE-VERIFIED — deploy/hub 5a461afe, 2026-12-05T12:27Z: StatefulSet stock-demo-pg Synced, hub-tw-stock-demo Synced/Healthy (Claude read-only); was LANDED — 7335abeb (auto: land 2026-12-04; verify pending); (rev 2, Neon NEEDS FIXES all taken) — branch `k3d-manager-v1.49.0`; intents approved (operator "approved", 2026-12-05)
 **Source:** `docs/tw-stock-demo/bugs/2026-11-30-tw-stock-demo-argocd-outofsync-while-healthy.md` (Recurrence 2026-12-05)
 **Operator decision (2026-12-05):** "go with your recommendation for both"; companion: `docs/plans/tw-stock-demo-v0.0.19-backfill-hook-cleanup.md`
 **Intent approved:** operator, 2026-12-05
