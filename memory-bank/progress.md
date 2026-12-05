@@ -1,4 +1,5 @@
 
+- 2026-12-05 — Session handoff (13:20 PST): START HERE = Sunday groom; prior handoff appended to memory-bank/archive/activeContext-2026-12-05.md.
 - 2026-12-05 — v149-skill-metrics LIVE-VERIFIED (E2): Pushgateway skill block, operator Grafana screenshots (stats 29/1/29, tables, missed-rate series ~0.77/0.70/0.43); deployed + live_verified marks at 0d659430. P3 captured: agent-skills dashboard half width, job columns, raw legend. Ideas row: phone-readable k3d dashboards.
 - 2026-12-05 — House cleaning (operator): activeContext 57K -> 5.7K (log to archive/activeContext-log-thru-2026-12-05.md, handoff rewritten), progress 23.5K -> 3.3K (archive/progress-2026-12-05.md), CLAUDE.md 11029 -> 10903 (context line to [more]), MEMORY.md 9116 -> 7129 (dupes merged, new hub_operator_workflow.md). E2 skill dashboard: Pushgateway has the skill block; awaiting operator Grafana look.
 - 2026-12-05 — Gap-closing plan vs YC "AI Coworkers" (operator "yes"): ideas rows (verification runner, Slack visual evidence); Slack agent dispatch A2-C put first on the 12-06 groom agenda.
