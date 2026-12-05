@@ -33,6 +33,17 @@ spec:
           targetRevision: '${K3D_MANAGER_BRANCH}'
           path: scripts/etc/argocd/tw-stock-demo
           directory: {}
+      ignoreDifferences:
+        - group: apps
+          kind: StatefulSet
+          name: stock-demo-pg
+          namespace: stock-demo
+          jqPathExpressions:
+            - .spec.volumeClaimTemplates[].spec.storageClassName
+            - .spec.volumeClaimTemplates[].spec.volumeMode
+            - .spec.volumeClaimTemplates[].status
+            - .spec.volumeClaimTemplates[].apiVersion
+            - .spec.volumeClaimTemplates[].kind
       syncPolicy:
         automated: {prune: true, selfHeal: true}
         syncOptions: [CreateNamespace=true, ServerSideApply=true]

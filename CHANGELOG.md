@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **tw-stock-demo ArgoCD diff.** Ignore Kubernetes defaulted fields on the Postgres StatefulSet's volume claim template so the app does not remain OutOfSync.
+
 ## [1.48.0] - 2026-12-04
 
 ### Added
