@@ -1,9 +1,9 @@
 # k3d-manager — tw-stock-demo ApplicationSet ignores the StatefulSet's server-defaulted fields (stop the false OutOfSync)
 
-**Status:** READY — dispatch after PR #169 merges; branch set when the target release is cut; intents not yet approved
+**Status:** READY — dispatch after PR #169 merges; branch `k3d-manager-v1.49.0`; intents approved (operator "approved", 2026-12-05); Neon spec review next
 **Source:** `docs/tw-stock-demo/bugs/2026-11-30-tw-stock-demo-argocd-outofsync-while-healthy.md` (Recurrence 2026-12-05)
 **Operator decision (2026-12-05):** "go with your recommendation for both"; companion: `docs/plans/tw-stock-demo-v0.0.19-backfill-hook-cleanup.md`
-**Intent approved:** (pending)
+**Intent approved:** operator, 2026-12-05
 **Implementer:** Luna (codex). **Verifier:** Claude.
 **Risk:** low (one ApplicationSet's diff settings and a BATS test)
 

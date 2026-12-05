@@ -1,10 +1,10 @@
 # tw-stock-demo v0.0.19 — delete the backfill hook Job once it succeeds (stop the hub's false OutOfSync)
 
-**Status:** READY — dispatch after k3d-manager PR #169 merges; intents not yet approved
+**Status:** READY — dispatch after k3d-manager PR #169 merges; intents approved (operator "approved", 2026-12-05); Neon spec review next
 **Source:** `docs/tw-stock-demo/bugs/2026-11-30-tw-stock-demo-argocd-outofsync-while-healthy.md` (Recurrence 2026-12-05)
 **Operator decision (2026-12-05):** "go with your recommendation for both" — Job cleanup in tw-stock-demo v0.0.19 for a
 Luna dispatch after #169; the StatefulSet half is `docs/plans/k3d-manager-tw-stock-demo-appset-ignore-sts-defaults.md`
-**Intent approved:** (pending)
+**Intent approved:** operator, 2026-12-05
 **Repo / branch:** `wilddog64/tw-stock-demo`, new branch `v0.0.19` from `main` @ `16d20fe1`. (The parked trailing-zero
 plan named v0.0.19 is closed won't-fix; if reopened it takes the next free version.)
 **Implementer:** Luna (codex). **Verifier:** Claude.
