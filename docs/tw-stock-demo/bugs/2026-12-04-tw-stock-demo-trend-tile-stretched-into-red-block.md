@@ -1,11 +1,10 @@
 # tw-stock-demo: the 均線趨勢 ${code} tile became a large solid-color block (v0.0.17)
 
-**Status:** OPEN — captured 2026-12-04; fix spec v0.0.18 written, intent awaits approval
+**Status:** LIVE-VERIFIED — tw-stock-demo v0.0.18, PR #20 merge `16d20fe1`, deploy/hub `59255824` (2026-12-05); operator "pass" on desktop and phone; evidence `~/.local/share/k3d-manager/worktrees/v0.0.18/tsd-v0018-trend-tile.run/v0018-e2-live.txt`
 **Priority:** P3 (proposed; cosmetic, the signal is still correct and readable)
 **Introduced by:** tw-stock-demo v0.0.17 (`bd631a04`, spec `docs/plans/tw-stock-demo-v0.0.17-phone-width-tables.md` §2: tile gridPos h 3 → 7)
 **Should have been caught by:** review
 **Introducing change reviewed:** yes (Neon and Fable spec reviews; Neon PR review) — all checked disjointness and gaps, none the stat tile's look
-**Waiting on:** operator decision — since 2026-12-04
 **Triage:** patch → tw-stock-demo v0.0.18 (operator, 2026-12-04: "do A" — tile back to h 3)
 **Branch:** tw-stock-demo `v0.0.18`
 **Prior art:** none — exact slug: no match; `make find-similar-docs` not run (login keychain locked)

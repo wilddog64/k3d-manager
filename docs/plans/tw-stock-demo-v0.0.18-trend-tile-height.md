@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.18 — 均線趨勢 tile back to its v0.0.16 height
 
-**Status:** LANDED — tw-stock-demo@5501d78b (2026-12-04); Claude verify passed, offline_tested mark recorded (evidence `~/.local/share/k3d-manager/worktrees/v0.0.18/tsd-v0018-trend-tile.run/claude-verify-evidence.txt`); PR https://github.com/wilddog64/tw-stock-demo/pull/20 open; blind Neon PR review next
+**Status:** LIVE-VERIFIED — PR #20 merge `16d20fe1` via deploy/hub `59255824` (2026-12-05); operator "pass" (desktop after a hard reload, and phone); marks offline_tested, deployed, live_verified recorded; evidence `~/.local/share/k3d-manager/worktrees/v0.0.18/tsd-v0018-trend-tile.run/v0018-e2-live.txt`
 **Source:** `docs/tw-stock-demo/bugs/2026-12-04-tw-stock-demo-trend-tile-stretched-into-red-block.md`
 **Operator decision (2026-12-04):** "do A" (tile back to h 3; accept an empty area beside Valuation on desktop)
 **Intent approved:** operator, 2026-12-04

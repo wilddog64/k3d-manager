@@ -1,4 +1,5 @@
 
+- 2026-12-05 — v0.0.18 LIVE-VERIFIED: operator "pass" (desktop after hard reload: first view was a tab loaded before the update; phone). Grafana API panel 11 h 3. deployed + live_verified marks @ 16d20fe1. Main public share 7e83d1a6 revoked by operator (only TAIEX share 12847518 remains).
 - 2026-12-05 — v0.0.18 deployed: hub-deploy 59255824 (operator); ArgoCD cicd/hub-tw-stock-demo revisions [16d20fe1, 59255824] Succeeded 00:13:41Z; ConfigMap panel 11 h 3. E2 evidence started (v0018-e2-live.txt), operator verdict pending. Luna v148-ci-email-new-branch dispatched (Copilot #1 fix).
 - 2026-12-04 — Copilot #1 fix E1 intent approved by operator; Intent approved line written (local; push after hub-deploy), then Luna dispatch v148-ci-email-new-branch.
 - 2026-12-04 — Copilot #1 fix spec rev 2: Neon v148-ci-email-spec-neon NEEDS FIXES (blocker ### Files not parsed by dispatch; yamllint 80 cols; mutant-killing fixture; helper path; readers) — all taken. Committed locally only: branch frozen until hub-deploy of 59255824. E1 intent to operator.
