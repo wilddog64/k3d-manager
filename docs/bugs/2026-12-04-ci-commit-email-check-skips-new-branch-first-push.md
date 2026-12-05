@@ -1,11 +1,11 @@
 # CI commit-email check passes without checking anything on the first push of a new release branch
 
-**Status:** OPEN — fix spec rev 2 (Neon rev 1 findings taken); intents await operator approval
+**Status:** OPEN — fix spec rev 2 (Neon rev 1 findings taken); E1 intent approved; dispatch Luna next
 **Priority:** P2 (the check is skipped on one push per release branch; the release PR's `base..head` check still runs)
 **Introduced by:** 07b68a34 (v148-commit-email-guard)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** yes (both)
-**Waiting on:** operator decision — since 2026-12-04 (approve the E1 intent)
+**Waiting on:** dispatch — since 2026-12-04
 **Triage:** P2 → v1.48.0 (operator, 2026-12-04: "yes" to fixing Copilot finding 1 in v1.48.0)
 **Branch:** k3d-manager-v1.48.0
 **Source:** Copilot review of PR #169, thread `4806759194`; dispositions `docs/issues/2026-12-04-pr169-copilot-review.md`
@@ -29,6 +29,8 @@ Push CI runs only for `k3d-manager-v*` (`:9-11`), and those branches are cut fro
 
 **Implementer:** Luna (codex, `gpt-6-luna`). **Verifier:** Claude, from `## Acceptance` only.
 **Risk:** low (one CI branch of one step; a test that runs the step's own script)
+**Intent approved:** operator, 2026-12-04
+**Intent approval words:** "approved" (E1, as shown 2026-12-04)
 **Review:** Neon blind spec review `v148-ci-email-spec-neon` on rev 1: NEEDS FIXES (1 blocker, 2 medium, 2 nits), all
 taken in rev 2 (top-level headings for dispatch; yamllint 80-column limit; fixture that kills the "no exclusion" and
 "tip only" mutants; test helper path; contract readers).

@@ -1,4 +1,5 @@
 
+- 2026-12-04 — Copilot #1 fix E1 intent approved by operator; Intent approved line written (local; push after hub-deploy), then Luna dispatch v148-ci-email-new-branch.
 - 2026-12-04 — Copilot #1 fix spec rev 2: Neon v148-ci-email-spec-neon NEEDS FIXES (blocker ### Files not parsed by dispatch; yamllint 80 cols; mutant-killing fixture; helper path; readers) — all taken. Committed locally only: branch frozen until hub-deploy of 59255824. E1 intent to operator.
 - 2026-12-04 — PR #20 merged by operator (admin) as 16d20fe1 (tree == verified 5501d78); enforce_admins re-enabled by watcher. Pin bumped to 16d20fe1 in scripts/etc/argocd/applicationsets/tw-stock-demo.yaml (argocd_tw_stock_demo.bats 16/16 bash 5). Next: CI green, operator make hub-deploy, E2 live check.
 - 2026-12-04 — Operator: P1 age bug VERIFIED on E1 alone (no re-enrol; m4 1.4.0 + m2 1.3.2 already enrolled). Copilot #169: #1 fix in v1.48.0 (spec docs/bugs/2026-12-04-ci-commit-email-check-skips-new-branch-first-push.md, E1 intent to operator), #2 P3 captured. tw-stock-demo enforce_admins disabled for PR #20 admin merge; watcher re-enables on merge or 30 min.
