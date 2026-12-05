@@ -1,5 +1,6 @@
 
 - 2026-12-05 — Copilot #1 fix LANDED 80ebd257 (v148-ci-email-new-branch): verify yamllint, bats 17/17 bash 5+3.2, red on pre-fix, 4/4 mutants (via CI_WORKFLOW_PATH copies); offline_tested mark; both PR #169 Copilot threads resolved. VERIFIED after CI green.
+- 2026-12-05 — Operator: neon-medium, no stopgap, verify after code fix. Spec docs/plans/v1.49.0-webhook-analysis-model-neon.md written (default → gemini-4-neon-medium; fallback metadata + one stderr line; plist change dropped: restart-webhook does not re-render). m4 agy 1.5.25 lists neon-medium, no flash ids. Neon review started.
 - 2026-12-05 — Flash webhook bug CONFIRMED live: /gemini → agy unknown-model (agy authed), gemini exit 41 (fallback unauthenticated). All AI analysis down. Awaiting operator model choice + mitigation.
 - 2026-12-05 — /ask login bug LIVE-VERIFIED (operator re-login + trust on m5; Claude answered). New P3 captured: /ask answer used stale failed-job context, wrong Vault ns (vault vs secrets), sandbox-blocked kubectl (cmd not recorded), suggested kubectl exec.
 - 2026-12-05 — /ask routes to claude (not gemini); Slack shows hub Claude CLI "Not logged in" + workspace untrusted → captured docs/bugs/2026-12-05-ask-claude-not-logged-in-on-hub.md (P2 proposed). Flash path test is /gemini, not /ask.
