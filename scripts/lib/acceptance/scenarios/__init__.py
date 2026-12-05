@@ -1,1 +1,0 @@
-"""Registered offline acceptance scenarios."""

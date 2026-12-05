@@ -1,70 +1,170 @@
-# Progress — v1.47.0 in progress (older entries: `memory-bank/archive/progress-2026-12-01.md` (full text before the 2026-12-01 trim), then `memory-bank/archive/progress-2026-11-28.md` (full text of this file before compression), then `-2026-11-22.md`, `-2026-11-21.md`, `-2026-11-20.md`; open work lives in `docs/bugs/` Waiting-on lines and the dispatch ledger)
-- 2026-12-01 PST — dispatched tsd-v008a-review-fixes (PR #9 test fixes) and agy-argon-retirement (Neon default, gemini.sh picker, allowlists, docs) to Luna; webhook Flash-default P2 captured.
-- 2026-12-01 PST — ACG auto-login P1 LIVE-VERIFIED (E3 path=auto-login, m5, v0.5.14); PR #9 Neon review NEEDS FIXES; bugs captured: acg_extend CDP fallback (P2), TAIEX parser (v0.0.9).
-- 2026-12-01 PST — lib-foundation v0.5.14 tagged + subtree pull 7b65a382 (ACG two-step login); tw-stock-demo v0.0.8 landed 17e92438, offline_tested, PR #9 open.
-- 2026-12-01 PST — Operator approved V8 + V9 intents. DISPATCHED tsd-v008-taiex-kline (Luna). v0.0.9 READY, Fable re-review running. Pushed k3d-manager-v1.47.0 to 7bd50696.
-- 2026-12-01 PST — v0.0.8 rev 3 (Fable APPROVE WITH NITS applied; dedupe, index stage last, backfill risk in E2); intents sent to operator. v0.0.9 MA20 trend spec rev 1 (table + tile; operator "yes, please"), Fable review.
-- 2026-12-01 PST — v0.0.8 spec rev 2: Fable rev 1 NEEDS FIXES (14 findings) applied; operator: panel top, FMTQIK turnover in, 10 stocks (mixed sectors). FMTQIK + MIS-10 proven live. Fable re-review.
-- 2026-12-01 PST — tw-stock-demo v0.0.8 TAIEX K-line spec rev 1 (`docs/plans/tw-stock-demo-v0.0.8-taiex-kline.md`; TWSE MI_5MINS_HIST proven live; OOB so ideas row removed); Fable blind review running; then operator intents V8-E1/E2 + OQ1 (panel position) / OQ2 (no index volume).
-- 2026-12-01 PST — Fable blind classification: hub-deploy diff-quiet P3, agy-argon P2, P/B cut-off P3, net-flows P3 (all agree; hub-deploy doc claim corrected). Friend feedback: captured P3 tw-stock-demo-kline-weekend-gaps (hub DB 0 weekend rows; time axis); TAIEX index K-line → docs/ideas.md (2330 axis NT$1,740-2,590 is correct).
-- 2026-12-01 PST — Argon withdrawn from agy; operator: Neon replaces it. Captured P2 agy-argon-model-retired-dispatch-default. Login keychain locked → agy unreadable until unlock.
-- 2026-12-01 PST — agy sign-in verified (operator signed in; Neon listed, orchestrator-argon answers); `gemini-4-argon-medium` not recognized — re-probe after quota reset ~12-03 04:25.
-- 2026-12-01 17:45 PST — Session handoff: tw-stock-demo v0.0.5–v0.0.7 live-verified, nothing in flight; agy logged out. Prior handoff appended to `memory-bank/archive/activeContext-2026-12-01.md`.
-- 2026-12-01 17:35 PST — tw-stock-demo v0.0.7 LIVE-VERIFIED (promote 89b2571c, tag hub-promote/20261202T012801Z; fieldConfig == spec; screenshot). Captured P3 valuation-pb-column-cut-off (spec OQ1).
-- 2026-12-01 — tw-stock-demo PR #8 merged (990497f2); pin bumped 89b2571c; awaiting CI then promote.
-- 2026-12-01 17:35 PST — v0.0.6 A LIVE-VERIFIED (mark live_verified 1e06eaa8); bugs closed. v0.0.7 LANDED 7746042 (10/10 mutants), PR #8 open, Fable PR review running.
-- 2026-12-01 17:10 PST — v0.0.7 spec rev 2 (Fable APPROVE WITH NITS, 8 nits applied), intents approved by operator; branch v0.0.7 from main 1e06eaa; dispatched tsd-v007-valuation-headers (Luna).
-- 2026-12-01 16:55 PST — v0.0.6 promoted (9c14e440, tag hub-promote/20261202T005013Z, TP-E5 PASS without skip flag); V6A-E4 live checks green except K-line axis + flows info screenshot pending. v0.0.7 spec (Valuation headers + dividend yield %) rev 1 DRAFT e96cf8ab; Fable review running.
-- 2026-12-01 16:25 PST — tw-stock-demo PR #7 merged (1e06eaa8); k3d-manager pin bumped 9c14e440 (bats argocd_tw_stock_demo 16/16 bash 5; bash 3.2 fails 16/16 pre-existing, vault.sh declare -A). Argon quota probe: agy auth expired (needs interactive sign-in), quota unknown.
-- 2026-12-01 — tw-stock-demo PR #7 Fable review APPROVE WITH NITS; finding 1 ("next run catches up" is false: daily fetches only the newest day) and 2 fixed in cfd9a83; poller restart expected on promote (app ConfigMap hash changes). Ready for operator merge.
-- 2026-12-01 — opened tw-stock-demo PR #7 (v0.0.6 → main); Fable blind review started.
-- 2026-12-01 — tw-stock-demo v0.0.6 B LANDED 760f1813 on v0.0.6 (pushed), VERIFIED offline (lint/promtool red on pre-B, 7/7 MA mutants, make test-all green in pyflakes venv); mark offline_tested. Both v0.0.6 plans landed; next PR v0.0.6 → main.
-- 2026-12-01 — dispatched tw-stock-demo v0.0.6 B tsd-v006b-test-gates (Luna) from v0.0.6 bc2ba712; plan IN PROGRESS.
-- 2026-12-01 — tw-stock-demo v0.0.6 A LANDED bc2ba712 on v0.0.6 (pushed), offline verified (red on de51e5c, 17/17 mutants, test/lint/test-sql), mark offline_tested; plan Waiting on: live check (V6A-E4 after PR merge + promote).
-- 2026-12-01 — retry-storm bug triaged carry → tw-stock-demo v0.0.5 (after 5b lands). Shared workspace CLAUDE.md: code-review-graph section removed (zshdotfiles c6f5f2f — pushed by mistake onto PR #11's branch; operator chose revert + own PR: reverted there e62b8db, moved to zshdotfiles PR #13, branch docs/workspace-claude-drop-code-review-graph); parent AGENTS.md/GEMINI.md (graph-only, untracked) deleted.
-- 2026-12-01 — captured docs/tw-stock-demo/bugs/2026-12-01-tw-stock-demo-backfill-retries-amplify-upstream-requests.md (P3, Fable P3): load failure re-fetches full history; Job backoffLimit 1 × Argo CD v3.5.5 retry 5 → up to 12 backfills (~660 requests) per revision; bounded (no auto-retry of same revision). Fix after 5b lands (same file). From Uber retry-storms article.
-- 2026-12-01 — ~/.codex/skills: removed drifted copies of create-pr (228 vs 413 lines) and post-merge (232 vs 351); added role-boundary skill (workers stop at a committed task branch; PRs, merge, release, hub, live marks are Claude/operator). ~/.codex commit bb3c481 (operator: "go ahead").
-- 2026-12-01 — tw-stock-demo v0.0.5: spec rev 4 (dashboard: Valuation format:table, Taipei label, locale separators, MA hidden until full window, neutral unchanged colour) + 5b rev 2 (11-month backfill; live probe green, 995 rows, 149 s) — Fable reviewed both twice; all intents approved by operator; weekend gaps kept (no built-in Grafana 12.4.15 mechanism). Branch v0.0.5 cut at 9c3d5255; dispatched tsd-v005-dashboard-polish + tsd-v005b-deeper-backfill (Luna, OOB). Ideas: 5 rows from Uber articles (papercuts, ablation evals, no waiting in main session, shadow-mode gates, connector audit) + approval-digest row marked provenance priority. verify-dispatch PATH fix (claude-settings 6c0ca7f) + papercut log (7397f1e).
-- 2026-12-01 17:35 PST — Handoff refreshed: v0.0.6 A dispatch exited 0, awaiting /verify-dispatch. Archive `memory-bank/archive/activeContext-2026-12-01.md`.
-- 2026-12-01 17:20 PST — Session handoff: v0.0.5 LIVE-VERIFIED, v1.47.0 waves 1+2 promoted, v0.0.6 A dispatched (B READY). Prior activeContext sections archived to `memory-bank/archive/activeContext-2026-12-01.md`.
-- 2026-12-01 ~04:40 PST — Wave 1 intents APPROVED ("Approve, Fable only (Recommended)"; Neon skipped: Claude session Keychain locked, operator non-TTY so no `!` unlock). Decisions: ignore foreign tags; stuck approval records → engine fix in wave 2 approval-store dispatch; machine-secrets refuse header-less + SHA-256 OK. DISPATCHED (Luna, 3/3 WIP): `v1470-bug-promote-mover`, `v1470-bug-stale-cleanup-confirm` (incl. bash 3.2 fix), `v1470-bug-machine-secrets-v2`. Verify each with /verify-dispatch. tw-stock-demo v0.0.4 tag pushed by operator. v0.0.5 scope noted on the Valuation bug: format:table fix, Taipei-time label (CST confusing), drop Sat/Sun (friend's request).
-- 2026-12-01 ~04:15 PST — **tw-stock-demo v0.0.4 LIVE-VERIFIED** on hub: PR #5 merge 9c3d5255 via pin eddb9488 (hub-deploy needed 2 runs: tag push failed after deploy/hub moved = recurrence of P2 hub-promote-tag-push bug, tag hub-promote/20261201T115326Z missing on origin). Checks: v2 ConfigMap only, sidecar swapped files, tiles 5/5 codes, Chinese names, operator search shows one dashboard. Marks: 4a/4b/4c offline_tested backfilled; 4a + 4d deployed + live_verified. P2 stat-panels bug LIVE-VERIFIED. New P2 Valuation panel error (missing format: table) → v0.0.5 candidate. Tag v0.0.4 NOT pushed (auto mode refused Claude's tag push; operator to push).
-- 2026-12-01 morning — Captured P3 `docs/bugs/2026-12-01-app-cve-scan-hides-no-fix-cves.md` (app-cve-scan.sh:206 `--ignore-unfixed` hides no-fix HIGH/CRITICAL from reporting); Fable blind P3; operator triage carry → v1.47.0 (joins cleanup waves, 17 bugs now); ideas row pointed at it. Wave 1 specs: machine-secrets + stale-sandbox drafted (uncommitted, awaiting Claude review), promote-mover drafting. Side find to capture: cleanup_stale_sandbox.bats tests 8-12 fail under bash 3.2 (empty array under set -u, :103).
-- 2026-12-01 morning — Operator order for v1.47.0: "clean up house then work on plan 2" — the 16 carried bugs (5 waves) and the verification marks come first, then plan 2 (live proofs P1-P4 → child specs A/B/C). Plan 2 stays in v1.47.0.
-- 2026-12-01 morning — v1.47.0 ladder backfill: all 33 lands (Claude-landed, land gate passed) now carry an `offline_tested` mark (ledger state_mark, evidence = each run's land-test log; 8 in lib-foundation/hoverfocus/shopping-cart-e2e-tests confirmed on their origin branches; v1470-e2e429-b had an empty land log → pointer evidence file citing spec Status + bug Live evidence). deployed/live_verified marks still to do per plan after promote. Operator approved bug distribution ("go with your suggestion"): 16 carried bugs → 15 dispatches in 5 waves of ≤3; wave 1 = promote-mover-trusts-any-pushed-ref, stale-sandbox-cleanup-inherits-ambient-confirm, machine-secrets-wrong-passphrase (Fable + Neon spec review); no lands/pushes until tw-stock-demo promote done.
-- 2026-12-01 morning — Operator: plan 2 (Slack agent dispatch) STAYS in v1.47.0 ("I prefer to get plan 2 done in this release then we won't affect other schedule. slow is fine"); v1.48.0/v1.49.0 untouched. Parent spec rev 2 intents already approved 11-28; next = live proofs P1-P4 (P5 done) → child specs A/B/C → Fable review → intents. P3 blocked here: config token not readable from this session; also k3dm-slack-config-capture check mode does not print the Request URL. hub-deploy eddb9488 refused by promote gate: CI shard test(2) still running (others green).
-- 2026-12-01 morning — tw-stock-demo pin bumped to PR #5 merge `9c3d5255` (`eddb9488`, pushed; 16/16 bats bash 5; bash 3.2 fails in setup at vault.sh `declare -A`, same on pre-bump). Promote carries only that file (other 27 commits docs). Waiting: CI on eddb9488, then operator `make hub-deploy REF=eddb9488…`, E3 screenshot + read-only check. Prometheus monthly rotation notice posted 00:00 (E2 of P3 rotator-notice bug observed; LIVE-VERIFIED needs the CronJob run id). Local commit only: branch frozen until promote. Full bats rerun with TAP capture running (evidence/v1.47.0/offline-bats-*).
+# Progress — lib-foundation
 
-## Current (2026-11-28)
-- v1.46.0 SHIPPED 2026-11-27: PR #166 squash `f2a5f7a3`, tag + latest release v1.46.0, enforce_admins restored, retro `docs/retro/2026-11-27-v1.46.0-retrospective.md`. Next branch `k3d-manager-v1.47.0`.
-- 2026-11-28 wcb capture kit (carried v1.45.0 plan 4 part B, enabling work): a1 `7d51ca09` (Terra), a2 `7ddd5b52`, a3 `45814dde`, b (Flash, how-to), c `6b479708` (simplify) all LANDED + verified; fixes B `caadee91`, C `a2873bcc`, D `69a88458` LANDED (177 wcb tests). Sitting 1 (`api` PASS, stage) done; sitting 2 browser rounds done 16:23 (c5 P-E3/R-E3 PASS, F-E2 PASS). [ ] c8, `api --after-disable`, c9, then root-checks/c14-plain/collect/down. [ ] file follow-ups (c5-exit done-* P2, skip-line, control-key window, supervisor accepts result early). Detail: activeContext.
-- 2026-11-28 DR drill: `make dr-drill` m2 success (RTO 1498 s, RPO 5001 s), published f0bccdb; freshness alert cleared.
-- 2026-11-28 rule "enabling work rides with its parent" `0c07aeab`; T-E2 limits hold (`0513ff7c`); e2e 429 reviews P2 `01579f1b`.
-- 2026-11-27: Y-E2 PASS (hub `d5c16fb0`, 3007 passed, job `8f8334d1`); pytest bug LIVE-VERIFIED (`60e15c51`+`27d32d14`, `make install-pytest-venv`); step 7b standing-docs audit done; article "5 matches, 3 gaps, 1 detour" published; capture kit intents approved (K2 = d).
+- 2026-11-01: PR #73 follow-up on branch `fix/acg-key-fingerprint`: `bac3238` uses EC2 user-guide RSA DER/MD5 and Ed25519 SHA-256 for imported duplicate keys; `f79f45c` accepts optional trailing SHA-256 padding and rejects malformed fingerprints. Clean-env system/core/agent-rigor/ACG BATS 154/154; final ACG BATS 37/37; shellcheck and staged `_agent_audit` passed. Real AWS verification is pending; AWS API and user-guide RSA descriptions differ. See docs/issues/2026-11-01-acg-imported-key-fingerprint-formats.md and docs/issues/2026-11-01-agent-audit-acg-awk-if-count.md.
 
-## Open checklist
-- [ ] T-E2: `seconds=` lines + Grafana `k3dm_test_stage_duration_seconds`; hub test failures vs CI then bug capture; PyYAML recurrence (`docs/bugs/2026-11-06-machine-setup-leaves-nightly-suite-without-pyyaml.md`).
-- [ ] v1.46.0 live owed: W2 (after squash-merge), W3 part 2 (next promote), W4 ACG `make up` (k3d-manager half `9557ede6`, lib-foundation v0.5.12), Tailscale L-E2 (7a `77d4e814`, 7b `8e7afe56`; P1+P2 PASS 11-26; operator).
-- [ ] P3 `docs/bugs/2026-11-27-release-dashboard-counts-child-specs-as-plans.md` (triage 11-29, target v1.47.0; operator wants plan dependencies).
-- [ ] Sunday groom 2026-11-29: v1.47.0 candidates (m2 local-model runtime + no-egress proof, `make up APP=none`, shopping-cart retirement vs travel demo, plan 6), 11-27 P3 triage, ideas rows; web console B slot at cap; use $100 API credit before 2026-12-08.
-- [ ] HoverFocus P-E2 Universal Control probe output (`47e2685`), operator run.
-- [ ] hoverfocus v0.0.3 PR (L3 `3951b67`, U1 `4e66919`, F2 `7b42f63`, L4 `11e0e7c`; U2 live PASS 11-26; P2 LIVE-VERIFIED; Keychain-prompt P3 filed) and v0.0.1/v0.0.2 releases done (PR #1 `d426f18`, PR #2 `d2cdb00`). Unsure: whether the v0.0.3 PR has been opened.
-- [ ] dirused M10b3 (b3a `f4c117e`, b3b `d539912`, b3c, b3d `009fb14`) and M10b4 (a `24dffb5`, b `eaa51be`) LANDED; live E-B3L1/E-B3L2 owed (jump-box probe `tools/m10b3-probes.ps1`; waits on log growth). M10b0 LIVE-VERIFIED (v0.0.27, PR #40 `966b32b`).
-- [ ] v1.46.1 patch bugs: triage `45def012` (6 patch, 14 carry v1.47.0, 6 closed won't-fix); `docs/bugs/` Waiting-on lines are canonical.
-- [ ] Carried: shopping-cart items, tax-returns OOB (`plan/local-llm-tax-app` `1fb9fc2`), revoke zshenv GitHub token, add 2027-02-23 git-writer PAT expiry to reminders, old git-writer token deletion.
+- [x] **PR #72 post-merge (2026-10-21/22):** Removed the unreachable `|| return 1` after hard `_run_command`. Merged to lib-foundation `main` at `c307df2`; Copilot thread resolved; clean-env ACG BATS 28/28, shellcheck and agent-rigor passed; GitHub `acg (node)`, `bats`, and `shellcheck` all passed. Pulled upstream main into k3d-manager `k3d-manager-v1.43.5` as subtree squash `18f7c8cc` + merge `205d4272`; downstream ACG BATS 28/28, ShellCheck, and audit passed. Operator live verification remains pending; no live AWS operation or release tag was performed.
 
-## Release history (one line each; details in docs/retro, CHANGELOG, archive)
-- v1.46.0 `f2a5f7a3` (2026-11-27): plan 1 approval gate live-verified `a49e3a99`; pre-push data-branch fix `509664d5` (LIVE `52d0719b`); spawn setsid fallback; GNU df `v1460-gnudf`; Tailscale break-glass 7a/7b; ACG ssh fragment W4; pytest venv; istio appset sweep W3; promote-waiting containment W2.
-- v1.45.1 `19d396ed` PR #165 (2026-11-25): TOTP A1 fix `b1c99eb7`, totp-a2 `93ecfb83`, totp-b `d6e1e7a6`, totp-c `c507cfd7`, mode-label `9f953c0b`, continuation-prompts `8c121c32`, preflight rename `0d7d1e18`, argocd regex `400041df`, sync-branch `22b61f8d`, R1 cve-pins `5f7ef7be`, R2 A `ff3e6cf9` / B `901329af` / C `5d9e6410` / D `afb79533`, R4 `4b831c81`, istioctl a `12e58b6` / a2 `4264199` / b `7d8a40e4` / c `3e74f38b` (lib-foundation v0.5.8-v0.5.10), V4 LDAP resync `cf743007` + defect 2 `da956fbd`, age-identity `77d5a836`, gate-recovery-paste `16199b9c`, chmod P1 `ee2416eb`, bootstrap/TOTP QR `6eccd121`. All LIVE-VERIFIED except items listed above.
-- v1.45.0 `0c27b830` PR #164 (2026-11-23): remote-promote 2b `e3eb53ca` (LIVE-VERIFIED hub `948e5e7d`), 2c `c17eae59`, 2e CVE-pin branch writer, web-console A/C, travel bundle `ddd9329e`/`39a24a59`, multi-project records, dispatch-stall A-D. Red-team gate: no P0/P1.
-- v1.45.0 LIVE-VERIFIED: remote-promote Part 1 (E9), 2e (E9), web-console part A (E11-E14), priv_open fix, plan-quotas-beside-fable, codex-row float-up, dispatch-stall A/D, m5 PATH bug, land instruction-check P2, password-bundle hang (E6). Live owed from then: travel bundle E3/E5, password-bundle Keychain P3 `3971fa3f` / timeout P2 `e3f2bcaf` (E6), test-all metrics `64a8de5c` (E3), dispatch-stall B/C, remote-promote 2d (E11), hub-deploy self-update `3b541f3b`, agy repo/mode P3 `1e237612`, web-console C `1026dbe2`/`c79c8ec0`.
-- Tokens: classic PAT `k3dm-app-cve-scan` expires 2027-02-20; fine-grained git-writer PAT (k3d-manager only) expires 2027-02-23.
+- [x] **v1.26.0 fleet lifecycle Phase A (2026-08-20):** commit `8148e33` (`feat(acg): make
+  CloudFormation agent fleet count-agnostic`) pushed to `origin/feat/v0.4.12`. The ACG module now
+  validates `ACG_AGENT_COUNT` before AWS access, emits N discrete agent resources/outputs to a
+  temporary template, and discovers all agent public IPs in order. Added `scripts/tests/lib/acg.bats`
+  (6 tests); focused lib-acg BATS 11/11, default shellcheck, and `AGENT_AUDIT_MAX_IF=8` passed.
+  Claude must release/tag lib-foundation and subtree-pull before Phase B begins; no live AWS action
+  was run by Codex.
 
-## Log
-- New entries go at the top of this file, under the title line.
-- [x] tw-stock-demo v0.0.8a review fixes landed `e1770a1` (2026-12-02), offline_tested. Next: operator merges PR #9 → pin bump → hub-deploy → V8-E2 live.
-- [ ] agy-argon-retirement: verified, awaiting operator `--allow-instruction-files` to land on v1.47.0; then E2 live + bugfix skill Argon→Neon.
-- [x] agy-argon-retirement landed `26644b7a` (2026-12-02); [ ] E2 live (agy dispatch without --model → ledger gemini-4-neon-medium).
-- [ ] v1.47.0 release PR: CI, Copilot, Claude hub smoke, scope check, then operator merge; plans 2 and 5 → 2026-12-06 groom.
-- [ ] v1.47.0 PR #168: CI → Copilot → hub smoke → scope → Argon E2 → operator merge. Operator runs plan 2 probes p1/p2/p4 meanwhile.
-- [x] Argon retirement LIVE-VERIFIED 2026-12-02. [x] PR #168 scope + hub smoke. [ ] PR #168 CI green on final head → operator merge.
+- [x] **ACG CDP BATS isolation (2026-08-20):** browser-launch tests now use `HOME=$BATS_TEST_TMPDIR`
+  and explicit listener-probe mocks, eliminating false failures from the operator's live Chrome/CDP
+  state and protected log path. Clean-env focused BATS 5/5 and ACG Jest 7 suites/22 tests pass;
+  shellcheck and agent-rigor pass. Live `make credential-test PROVIDER=aws` also passes after the
+  authenticated CDP session is reused: `ACG_SESSION_OK`, four copyable inputs extracted, and
+  `sts:GetCallerIdentity OK`.
+
+## v0.4.4 Track (branch: `feat/v0.4.4`) — js-yaml advisory fix
+
+- [x] **DONE (Codex, 2026-07-13) — close GHSA-h67p-54hq-rp68 in `scripts/lib/acg/package-lock.json`:** `docs/plans/v0.4.4-bugfix-js-yaml-dos.md`. Implemented as commit **`db9f5b2`** (`fix(acg): bump js-yaml to 3.15.0 to close DoS advisory GHSA-h67p-54hq-rp68`) on `origin/feat/v0.4.4`. Scope held to the exact 2 target files only: `scripts/lib/acg/package-lock.json` updates the dev-only transitive `js-yaml` node `3.14.2` → `3.15.0`, and `CHANGE.md` adds the `### Security` entry under `[Unreleased]`. The lockfile update was generated by `npm update js-yaml --package-lock-only --prefix scripts/lib/acg` and verified to be the expected 3-line diff only (`version`/`resolved`/`integrity`); `scripts/lib/acg/package.json` stayed unchanged. Validation passed with `npm ci --prefix scripts/lib/acg`, `npm audit --prefix scripts/lib/acg` (`found 0 vulnerabilities`), clean-env BATS `scripts/tests/lib/system.bats scripts/tests/lib/core.bats scripts/tests/lib/agent_rigor.bats` (`1..69`, all pass), and `AGENT_AUDIT_MAX_IF=8 bash scripts/lib/agent_rigor.sh scripts/lib/system.sh` (exit 0). Downstream subtree-pull into `k3d-manager` remains a separate Claude follow-up after release/tag.
+
+## v0.4.3 Track (next branch: `feat/v0.4.4`) — ACG session-check hardening
+
+- [x] **PR #35 SQUASH-MERGED to main (`b7d08b3`, 2026-07-07)** — ACG session-check render-race false-negative fix. Post-merge done: main fast-forwarded, release stamped `## [v0.4.3] — 2026-07-07` via direct-to-main commit `5a9bfbe` (matches v0.4.0–v0.4.2 pattern), **TAGGED v0.4.3** (annotated tag at `5a9bfbe`; GitHub release published), `feat/v0.4.4` cut from the stamp, retro `docs/retro/2026-07-07-v0.4.3-retrospective.md`. No branch protection on main → no enforce_admins to restore. Copilot round: 4 threads (3× worst-case probe timing → fixed by parallelizing `anyVisible` `487b2f9`; 1× `.catch` sync-`TypeError` on a mock → resolved by-design); findings `docs/issues/2026-07-07-copilot-pr35-review-findings.md`. **Downstream: k3d-manager subtree-pulled v0.4.3** into `scripts/lib/foundation/` (merge `f39b2282`, squash split `8cd7cee5`, `0ce4d0b8..5a9bfbe0`) on `k3d-manager-v1.14.0`, pushed; parallel-`anyVisible` + v0.4.3 changelog verified in the subtree copy.
+- [x] **DONE (Claude applied directly, 2026-07-07, `d803a00` on `origin/feat/v0.4.3`) — ACG session check render-race false-negative:** `docs/bugs/2026-07-07-acg-session-check-render-race-false-negative.md`. An already-signed-in reused CDP browser still triggered `ACTION REQUIRED: Please log into Pluralsight` during `make up` because the single-shot `pageLooksLoggedIn` probed the sandbox SPA before it painted (nav uses `domcontentloaded` + swallowed `.catch`). Fix (3 files: `pluralsight_login.js`, `acg_session_check.js`, `tests/providers/pluralsight_login.test.js`) adds a backward-compatible retry loop, a `networkidle` settle + `{attempts:4}` initial probe, and a jest regression test. No selector/credential-gating changes. Commit msg `fix(acg): retry logged-in detection to stop session-check render-race false negative`. Landed 4 files (Change 4 = `tests/providers/acg_session_check.test.js` mock gains `waitForLoadState`, a spec gap Codex flagged and the spec was amended in `92180ee`). Gates green (`node --check`, `npm run check`, `npm test` 15/15); regression proven (revert Change 1 → `attempts:4` test red). Next: PR to main + subtree-pull into k3d-manager.
+
+## v0.4.0 Track (next branch: `feat/v0.4.1`) — Absorb lib-acg
+
+- [x] **PR #32 MERGED to main (`aed8c56`, 2026-06-23T01:14Z)** — v0.4.0 acg absorption shipped (9 commits, 44 files). main fast-forwarded; `feat/v0.4.1` cut from the merge SHA; retro `docs/retro/2026-06-22-v0.4.0-retrospective.md`. **TAGGED v0.4.0** (2026-06-22, `647408a` on feat/v0.4.1): CHANGE.md split `[Unreleased]` → `## [v0.4.0]` + back-filled `## [v0.3.19]`; tag at merge `aed8c56`; GitHub release published. Drift resolved — tag v0.3.19 (`45040e2`) had no section; v0.3.18 + v0.3.20 never existed. Standing docs audited: `copilot-instructions.md` current (PR added acg coverage), acg functions live in `docs/api/acg.md` (not `functions.md`), `projectbrief.md` n/a for lib-foundation. No branch protection on main → no enforce_admins to restore.
+- [x] **Phase 0: finalize lib-acg standalone** — DONE (2026-06-22). lib-acg PR #46 merged; tagged `v0.1.9` (gravestone release) on `7708ae31`; GitHub release published; `enforce_admins` restored. Migration source SHA = `7708ae31b4cd17c1cf81209f07adc88866301b37`.
+- [x] **Phase 1: import lib-acg runtime tree as `scripts/lib/acg/`** — imported `0a7b6dd`, **VERIFIED WITH GAPS** (Claude, 2026-06-22). Spec: `docs/plans/v0.4.0-phase1-import-acg-module.md` (committed `716379f`). Core rewiring correct (clean tree-copy, `cdp.sh`/`gcp.sh` guarded `../system.sh` bootstrap, `acg.sh` flattened paths, line-188 dispatcher NOTE deferred to Phase 2, `package.json` check extended, independent `acg` CI job, docs). Codex added a legitimate but unsolicited finding doc `docs/issues/2026-06-22-acg-cluster-cidr-audit-allowlist.md` (CloudFormation CIDRs trip `_agent_audit`) — kept. Two spec omissions found → see follow-up below.
+- [x] **Phase 1 follow-up: root entry points + missing playwright config** — DONE (`e6cecef`, 2026-06-22). Spec: `docs/plans/v0.4.0-phase1-followup-root-entrypoints.md`. Imported `scripts/lib/acg/playwright.config.js`, moved `bin/acg-credential-test` + `bin/acg-extend-test` to repo-root `bin/`, added root `Makefile`, repointed `REPO_ROOT` to `../scripts/lib/acg`, fixed the `acg` CI shellcheck path, and updated docs/CHANGE. Validation passed (`npm ci`, `npm run check`, `npm test`, `shellcheck -S warning bin/acg-credential-test bin/acg-extend-test`, `make help`, `make lint`, `make test`, `git diff --check`). The first Playwright run hit a sandbox-only `EPERM` mkdir on `scripts/lib/acg/test-results`; the rerun with elevated access passed and is documented in `docs/issues/2026-06-22-lib-foundation-playwright-test-results-permission.md`.
+- [x] **Phase 1 follow-up REGRESSION FIX: keep bin/ module-local** — DONE (`cf3ad7a`, 2026-06-22). The `e6cecef` repo-root `bin/` hoist regressed the live Playwright sandbox-delete flow ("Element is outside of the viewport") on `make credential-test PROVIDER=aws`. Root cause isolated by a byte-for-byte lib-acg copy experiment: both layouts resolve `REPO_ROOT` to the same absolute path, so the only runtime difference is the **working directory at launch** (repo root vs `scripts/lib/acg`). Running from the module dir — matching upstream lib-acg exactly — works. Reverted the hoist: `bin/` back to `scripts/lib/acg/bin/` (`REPO_ROOT=".."`), Makefile `cd`s into the module, CI shellcheck override dropped, docs/CHANGE realigned, added `.gitignore` (node_modules/, test-results/, etc.). **Live `make credential-test PROVIDER=aws` PASSED.** All CI gates green locally (`make lint`, `make check`, `npm test` 10/10). PR pending.
+- [x] **PR #32 hardening (Copilot findings) — DONE (`cbe203f`, Claude applied directly per user "review, address, resolve")** — spec `docs/bugs/2026-06-22-acg-cdp-env-and-creds-injection-hardening.md`. All 12 Copilot findings addressed (2 Makefile in `f3f2fbd`; 10 imported-code in `cbe203f`): threaded `PLAYWRIGHT_CDP_HOST/PORT` through `cdp.sh`/`acg.sh`/`acg_extend.js`/`acg_restart.js`/`acg_session_check.js`; replaced `gcp.sh` `source <creds>` with allowlisted no-eval parser (A03); `output.js` `chmodSync` for existing creds files; fixed `vars.sh` stale paths. Gates green (`npm run check`, `npm test` 10/10, `shellcheck -S warning`); **CI green on `cbe203f`**; all 12 Copilot threads replied + **resolved (0 unresolved)**. Defaults unchanged (127.0.0.1:9222). Triage doc `docs/issues/2026-06-22-copilot-pr32-review-findings.md`. **MERGE GATE MET (2026-06-22):** live `make credential-test PROVIDER=aws` re-run PASSED both scenarios (sandbox-exists reuse + sandbox-delete/restart), final `sts:GetCallerIdentity OK` — CDP hardening did not regress the live flow. lib-foundation `main` has NO branch protection (404 "Branch not protected"), so no enforce_admins to disable; PR #32 mergeable on user approval. GCP/`PLAYWRIGHT_CDP_PORT`-override paths still not live-exercised (low risk; defaults unchanged).
+- [x] **FOLLOW-UP DONE (`0614642`, 2026-06-23): `acg-credential-test:277` undefined `_sts_valid` fixed** — replaced with inline `AWS_CONFIG_FILE=/dev/null aws sts get-caller-identity >/dev/null 2>&1` (matches the line-292 final gate). Pre-existing, verbatim from lib-acg `7708ae31`; the undefined call exited 127 → `!` always-true → spurious sandbox restart on every happy-path AWS run. Spec `docs/bugs/2026-06-23-acg-credential-test-undefined-sts-valid.md`; bash -n + shellcheck clean. Must land BEFORE the k3d-manager acg Phase 2 subtree pull (upstream-first).
+- [ ] **Phase 2: rewire k3d-manager** — drop old acg subtree, repoint stub, one subtree left. Separate spec on next k3d-manager branch.
+- [ ] **Phase 3: archive lib-acg repo** — README banner + GitHub archive (do not delete).
+
+## v0.4.1 Track (next branch: `feat/v0.4.2`) — ACG headless Pluralsight auto-login
+
+- [x] **PR #33 MERGED to main (`b7c849c`, 2026-07-06T02:56Z)** — headless Pluralsight auto-login + non-interactive fast-fail. Codex-implemented per 22-step spec, independently verified (SHAs on origin, scope under `scripts/lib/acg/`, creds via env not argv, `_secret_load_data <service> <key>` order). **TAGGED v0.4.1** (annotated tag at merge; GitHub release published). `feat/v0.4.2` cut from merge SHA; retro `docs/retro/2026-07-06-v0.4.1-retrospective.md`; CHANGE.md stamped `## [v0.4.1]`. No branch protection → no enforce_admins to restore.
+- [x] **Copilot PR #33 round** — 4 findings: #1 hard-coded CDP port in expiry msg (fixed, use `${CDP_URL}`), #2 `close()` vs `disconnect()` (DECLINED — `Browser.disconnect()` absent in Playwright 1.60.0), #3 duplicate no-creds tests → distinct no-creds + MFA-refuse branches (fixed), #4 retro version-history inconsistency (fixed). All 4 threads resolved. Fix `d9405bc`. Triage `docs/issues/2026-07-05-copilot-pr33-review-findings.md`.
+- [x] **Downstream: k3d-manager subtree-pull v0.4.1** — DONE (merge `67b466db`, split `aed8c56`→`b7c849c6`, 13 files under prefix). In-place `npm ci`+`npm test` green (5 suites/13 tests).
+- [x] **v0.4.2 BUG #1: headless session gate never wired into `_browser_launch`** — spec `docs/bugs/2026-07-06-acg-session-gate-not-wired-into-browser-launch.md`. `_cdp_ensure_acg_session`/`acg_session_check.js`/`loginWithPage` shipped in v0.4.1 but no production path called it; `make up`'s only sign-in (`handleSignIn`) relies on Google-PW autofill that can't fire in the `--password-store=basic` dedicated profile → no sign-in/sandbox/AWS-env → CFN `InvalidClientTokenId`. Fix = call gate on both `_browser_launch` paths (`cdp.sh`), no JS change, fast-fail preserved. **DONE (`96bea46`, pushed `origin/feat/v0.4.2`)** — cdp.sh + acg_cdp.bats (3 cases) + CHANGE.md; shellcheck clean; verified by Claude (SHA on origin, only 3 spec files, no `.js`). Covers the `make up` path only.
+- [x] **v0.4.2 BUG #2: gate wired into `bin/acg-credential-test` (`make credential-test` path) + `connectBrowser` locked-profile fallback guarded** — spec `docs/bugs/2026-07-06-acg-session-gate-not-wired-into-credential-test.md`. Implemented as commit **`36c3bb16ee832f09223693f59d25aa57c9ab0210`** (`fix(acg): wire _cdp_ensure_acg_session into acg-credential-test + guard connectBrowser CDP fallback`), pushed to `origin/feat/v0.4.2`. `bin/acg-credential-test` now sources `cdp.sh` and calls `_cdp_ensure_acg_session` after the CDP-alive check; `playwright/lib/browser.js` now throws a clear error when CDP is reachable but exposes no usable context instead of attempting `launchPersistentContext` on the locked live profile; `CHANGE.md` `[Unreleased]` entry added. Gates passed: `shellcheck -S warning scripts/lib/acg/bin/acg-credential-test`, `npm run check`, `npm test`, and sourcing probe `bash -c 'source scripts/lib/acg/cdp.sh; declare -f _cdp_ensure_acg_session >/dev/null'` exited 0. **Acceptance remains user-run:** `make credential-test PROVIDER=aws` in lib-foundation BEFORE subtree-pull.
+- [x] **v0.4.2 BUG #3: CDP launches Playwright-managed Chromium, not system Chrome** — spec `docs/bugs/2026-07-06-cdp-use-playwright-managed-chromium.md`. Implemented as commit **`e136f55ea39ea590c5ddccfa9fa4d064c42f4402`** (`fix(acg): launch Playwright-managed Chromium for CDP instead of system Chrome`), pushed to `origin/feat/v0.4.2`. `scripts/lib/acg/cdp.sh` now resolves the browser via `require('playwright').chromium.executablePath()`, hard-fails with the `npm install` guidance if absent, and has no system-Chrome fallback; all 3 `cdp.sh` profile defaults now use `pw-profile`; `playwright/lib/output.js` `AUTH_DIR` now also defaults to `pw-profile`. Gates passed: `shellcheck -S warning scripts/lib/acg/cdp.sh`, `npm run check`, `npm test`, sourcing probe `bash -c 'source scripts/lib/acg/cdp.sh; declare -f _browser_launch >/dev/null'`, and negative grep confirmed no `/Applications/Google Chrome.app` or `open -a "Google Chrome"` remained in `cdp.sh`. **USER acceptance:** `make credential-test PROVIDER=aws` after quitting stale system Chrome on `:9222`.
+- [x] **v0.4.2 BUG #4: credential-test launches managed browser + `_browser_launch` rejects a foreign CDP browser** — spec `docs/bugs/2026-07-06-credential-test-launch-and-browser-identity-guard.md`. Implemented as commit **`2918d5c0d818b73ebdde6ba3a5c18a12af604c10`** (`fix(acg): route credential-test through _browser_launch and guard CDP browser identity`), pushed to `origin/feat/v0.4.2`. `scripts/lib/acg/cdp.sh` now hoists `_cdp_profile_dir` and rejects an existing `:9222` listener unless `_cdp_profile_in_use` confirms the Playwright-managed `pw-profile`; `scripts/lib/acg/bin/acg-credential-test` now routes through `_browser_launch`, removing the stale system-Chrome `open -a "Google Chrome"` guidance and restoring the self-launch path; `CHANGE.md` `[Unreleased]` entry added. Gates passed: `shellcheck -S warning scripts/lib/acg/cdp.sh scripts/lib/acg/bin/acg-credential-test`, `npm run check`, `npm test`, and sourcing probe `bash -c 'source scripts/lib/acg/cdp.sh; declare -f _browser_launch >/dev/null'`. **Acceptance remains user-run:** `make credential-test PROVIDER=aws` in lib-foundation before any subtree-pull/tag claim.
+- [x] **v0.4.2 BUG #5: reuse healthy CDP browser; reclaim stale/zombie one instead of erroring** — spec `docs/bugs/2026-07-06-cdp-reclaim-unhealthy-browser-instead-of-error.md`. Implemented as commit **`db5b8e23dc2f33ea6a2be36636266cec03806a70`** (`fix(acg): reclaim stale CDP browser and reuse healthy one instead of erroring`), pushed to `origin/feat/v0.4.2`. `scripts/lib/acg/cdp.sh` now adds `_cdp_connectable` (Playwright `connectOverCDP` health probe, non-destructive `close()`) and `_cdp_kill_port_listener` (`lsof -t` reclaim), then rewrites `_browser_launch` to reuse an existing `:9222` browser only when Playwright can actually drive it, otherwise reclaim the port and relaunch the managed Chromium; `CHANGE.md` `[Unreleased]` entry added. Gates passed: `shellcheck -S warning scripts/lib/acg/cdp.sh`, `npm run check`, `npm test`, and sourcing probe `bash -c 'source scripts/lib/acg/cdp.sh; declare -f _browser_launch _cdp_connectable _cdp_kill_port_listener >/dev/null'`. **Acceptance remains user-run:** `make credential-test PROVIDER=aws` in lib-foundation must prove healthy reuse and stale/zombie reclaim before any subtree-pull/tag claim.
+- [x] **PR #34 MERGED to main (`ae9fc73`, 2026-07-06)** — v0.4.2 headless CDP auto-login + stale-browser reclaim/reuse, all 5 BUGs. `feat/v0.4.2` → `main`, head `9be232a`. Operator ran the live `make credential-test PROVIDER=aws` gate — works headlessly (user-confirmed). First CI run surfaced accumulated debt: stale `acg_cdp.bats` `_browser_launch` tests (test 2 drifted at BUG #3, test 1 at BUG #5) fixed test-only in **`d9ff95e`** (mock `_cdp_connectable`, stub `node`, + new reclaim-branch test); SC2016 (info, default-severity shellcheck) on the `_cdp_connectable` node `-e` literal + a superseded CHANGE.md bullet fixed in **`9be232a`**. **CI green on `9be232a`.** Copilot: 6 findings — 4 fixed, 2 declined-with-rationale; all threads resolved. No branch protection on `main` → no `enforce_admins`. **TAGGED v0.4.2** (annotated tag at merge `ae9fc73`; GitHub release published, targetCommitish main, not draft/prerelease). CHANGE.md stamped `## [v0.4.2] — 2026-07-06` (`0ce4d0b`). `feat/v0.4.3` cut from main; retro `docs/retro/2026-07-06-v0.4.2-retrospective.md`. **Downstream: k3d-manager subtree-pulled v0.4.2** (merge `c116e655`, split `b6141505`, 14 files under prefix; cdp.sh verified diff-identical to upstream, `bash -n` clean).
+- [ ] **Follow-up: `gcp_login.js:157` latent no-op `disconnect()`** — swallowed `TypeError`; replace with `close()` in a separate change.
+
+## v0.3.20 Track (branch: `feat/v0.3.20`)
+
+- [x] **Bugfix: `_run_command_resolve_sudo` TTY fallback** — DONE (`2f46d4be`). Spec: `docs/bugs/2026-05-29-sudo-no-tty-fallback.md`. Adds `sudo -n` fallback when stdin/stdout TTY not available. PR #29 merged to main.
+- [x] **BATS mock sudo flag-stripping** — DONE. Test fix ensures `sudo` mock in `system.bats` properly strips flags before execution (pattern: `while [[ $# -gt 0 && "$1" == -* ]]; do shift; done; "$@"`).
+
+## v0.3.21 Track (branch: `feat/v0.3.21`)
+
+- [x] **Feature: extensible cluster-provider validation via optional consumer hook** — DONE (`f7a9178`). Spec: `docs/bugs/2026-06-12-cluster-provider-extensibility-libfoundation.md`. `scripts/lib/core.sh` now consults optional `_cluster_provider_is_extra_supported` hooks in both `_cluster_provider()` case blocks, `scripts/tests/lib/core.bats` now covers the no-hook, hook-accepts-extra-provider, and base-provider-with-hook contract cases, and `CHANGE.md` records the Unreleased changelog note.
+
+## v0.3.18 Track (branch: `feat/v0.3.18`)
+
+- [x] **Bugfix: `_copilot_auth_check` K3DM_ENABLE_AI gate** — DONE (`f0e29d9`). Spec: `docs/plans/v0.3.18-bugfix-copilot-auth-preflight.md`. Assigned to Codex.
+- [x] **`_copilot_review` combined fix: `--allow-all-tools` + malformed `--deny-tool` patterns** — DONE (`713c18e`). Branch: `fix/copilot-deny-tool-patterns`. Combined spec: `docs/bugs/2026-05-02-copilot-review-noninteractive-combined-fix.md`. Supersedes deny-tool-only spec. Fixes both missing `--allow-all-tools` (non-interactive mode) and 4 patterns missing `)`. Commit: `fix(system): add --allow-all-tools and close malformed --deny-tool patterns in _copilot_review`
+
+---
+
+## Overall Status
+
+**v0.3.3 SHIPPED** — PR #8 squash-merged (b9f1fda), tagged, GitHub release created 2026-03-16.
+**v0.3.4 SHIPPED** — PR #11 merged to main (`dbfafe9`), tagged v0.3.4, GitHub release created 2026-03-22.
+**v0.3.5 SHIPPED** — PR #10 squash-merged to main (`2f895a99`) 2026-03-23.
+**v0.3.6 SHIPPED** — PR #12 merged to main (`d8b4c48`) 2026-03-23. Tagged v0.3.6, released.
+**v0.3.7 SHIPPED** — PR #13 merged to main (`071c270`) 2026-03-24. Tagged v0.3.7 retroactively, GitHub release created.
+**v0.3.8 SHIPPED** — PR #14 merged to main (`a669a63`) 2026-03-24. Tagged v0.3.8 retroactively, GitHub release created.
+**v0.3.9 SHIPPED** — PR #15 merged to main (`fb09921`) 2026-03-24. No tag (docs-only, no version bump).
+**v0.3.10 SHIPPED** — PR #16 merged to main (`c5662c9`) 2026-03-24. No tag (docs-only, `.clinerules` fix).
+**v0.3.11 SHIPPED** — PR #17 merged to main (`2625683`) 2026-03-25. Tagged v0.3.11, GitHub release created. `enforce_admins` restored.
+**v0.3.12 SHIPPED** — PR #18 squash-merged to main (`91340d62`) 2026-03-25. Tagged v0.3.12, GitHub release created. `enforce_admins` restored.
+**v0.3.13 SHIPPED** — PR #19 squash-merged to main (`e870c6d9`) 2026-03-25. Tagged v0.3.13, GitHub release created. `enforce_admins` restored.
+**v0.3.14 SHIPPED** — PR #20 squash-merged to main (`bbbaf053`) 2026-03-27. Tagged v0.3.14, GitHub release created. `enforce_admins` restored.
+**v0.3.15 SHIPPED** — PR #21 merged to main. Tagged v0.3.15.
+**v0.3.16 SHIPPED** — PR #22 merged to main. Tagged v0.3.16.
+**v0.3.17 SHIPPED** — PR #24 merged to main (`108924b9`). Tagged v0.3.17, GitHub release created 2026-05-01.
+**v0.3.18 IN PROGRESS** — branch `feat/v0.3.18`. PR #25 open.
+**v0.3.20 SHIPPED** — PR #29 merged to main (`2f46d4be`) 2026-05-30. No tag (unreleased, in [Unreleased] section of CHANGE.md). Sudo no-TTY fallback + BATS mock fix.
+
+## v0.3.14 — Shipped
+
+**Dependency:** k3d-manager PR #51 (Copilot) deferred 5 findings here. Fix these before k3d-manager can subtree-pull v0.3.14.
+
+- [x] **`_ensure_antigravity_ide` binary detection** — commit `e52b819` adds `agy`-first detection so macOS installs succeed post-brew
+- [x] **`_antigravity_browser_ready` curl fast-fail** — commit `e52b819` hard-fails when `curl` missing before the polling loop
+- [x] **`agent_rigor.sh` tab-scan NUL-delimited loop** — commit `e52b819` rewrites the tab scan to iterate staged `.sh` files via `-z` for filenames with spaces
+- [x] **`docs/api/functions.md` @latest inaccuracy** — commit `e52b819` documents the `PLAYWRIGHT_MCP_VERSION` env var + pinned version, not `@latest`
+- [x] **`CHANGE.md` version labels** — commit `e52b819` marks the shipped v0.3.12/v0.3.13 entries with release dates
+
+## v0.3.13 — Shipped
+
+- [x] **`_antigravity_browser_ready` curl probe fix** — PR #19 merged (`e870c6d9`); `_run_command --soft -- curl --max-time "${CURL_MAX_TIME:-30}"` replaces `_curl` probe; BATS stubs updated to target `_run_command`; Copilot `--max-time` finding addressed
+
+## v0.3.12 — Shipped
+
+- [x] **`_ensure_antigravity_ide` + MCP helpers** — Antigravity IDE install + Playwright MCP config helpers; Copilot PR #18 findings addressed in `9f28d88` (apt-get update, mktemp template, PLAYWRIGHT_MCP_VERSION, _curl wrapper, 7 BATS)
+
+---
+
+## What Is Complete
+
+- [x] GitHub repo + CI + branch protection (v0.1.0)
+- [x] `core.sh` + `system.sh` extracted from k3d-manager (v0.1.0)
+- [x] `_resolve_script_dir` — portable symlink-aware locator + BATS (v0.1.1)
+- [x] Drop Colima support (v0.1.2)
+- [x] `agent_rigor.sh` — `_agent_checkpoint`, `_agent_audit`, `_agent_lint`, pre-commit hook, 13 BATS (v0.2.0)
+- [x] k3d-manager subtree wired at `scripts/lib/foundation/` (k3d-manager v0.7.0)
+- [x] `_run_command` if-count refactor — `_run_command_resolve_sudo` extracted, both < 8 if-blocks (v0.3.0)
+- [x] Bash 3.2 compat — `_RCRS_RUNNER` global temp (v0.3.0)
+- [x] Route bare `sudo` in install helpers through `_run_command --interactive-sudo` (v0.3.1)
+- [x] Fix `_ensure_cargo` WSL redhat branch (v0.3.1)
+- [x] AGENTS.md, GEMINI.md, CLAUDE.md, copilot-instructions.md overhaul (v0.3.1)
+- [x] Sync `deploy_cluster` helpers from k3d-manager; TTY fix (`_DCRS_PROVIDER` global); BATS 36 tests (v0.3.2)
+- [x] Repo flipped **public** (v0.3.2)
+- [x] API reference — `docs/api/functions.md` (v0.3.3)
+- [x] README releases table split — top 3 + `docs/releases.md` full history (v0.3.3)
+
+---
+
+## What Is Pending
+
+### v0.3.4 — SHIPPED (`dbfafe9`)
+
+- [x] **Fix `docs/api/functions.md`** — 12 Copilot findings from PR #8 resolved in commit `7bb60c2`; spec `docs/plans/v0.3.4-api-doc-fixes.md`.
+- [x] **Upstream lib sync** — `system.sh` TTY fix (`_run_command_resolve_sudo` + remove `_run_command_has_tty`); `agent_rigor.sh` if-count allowlist + staged-only audit; `statusline.sh` cost display fix.
+- [x] **PR #11 Copilot review** — 8 findings addressed in `08cfbc8`, all threads resolved.
+- [x] **Retro** — `docs/retro/2026-03-22-v0.3.4-retrospective.md`
+
+### v0.3.5 — SHIPPED (`2f895a99`)
+
+- [x] **PR #10 doc-hygiene hook** — `doc_hygiene.sh` + pre-commit hook + BATS 14 tests; staged-only `_agent_audit` BATS test (`bdd60e7`); spec `docs/plans/v0.3.5-agent-audit-staged-only-test.md`.
+- [x] **Doc hygiene staged-content read** — commit `d00bccb` adds `_dh_grep` index reader + new BATS (spec `docs/plans/v0.3.5-doc-hygiene-staged-content-read.md`).
+- [x] **Doc hygiene staged-mode follow-ups** — commit `aeb1396` localizes `_DHC_STAGED`, adds staged `git cat-file` guard, and replaces staged-mode BATS per `docs/plans/v0.3.5-doc-hygiene-copilot-pr10-round2.md`.
+- [x] **PR #10 merged** — squash-merged to main (`2f895a99`) 2026-03-23.
+
+### v0.3.6 — SHIPPED (`d8b4c48`)
+
+- [x] **Check 2 code-fence exclusion** — commit `7751068` adds `_dh_strip_fences`, `_dh_grep --strip-fences`, and 3 BATS covering fenced + tilde blocks (`docs/plans/v0.3.6-doc-hygiene-codefence-exclusion.md`).
+- [x] **CoreDNS Check 4** — commit `c352c1b` adds warn-only `<svc>.<ns>.svc(.cluster.local)` detection and 4 BATS per `docs/plans/v0.3.5-doc-hygiene-coredns-check.md`.
+- [x] **Indented fence fix** — commit `02e7418` updates `_dh_strip_fences` for indented fenced blocks + indented BATS (`docs/plans/v0.3.6-doc-hygiene-indented-fence-fix.md`).
+- [x] `rigor-cli` — repo bootstrapped (commit `a1c034f`, branch feat/init); mapfile compat fix (`8ae57bc`) + gist installer (`310fd16`).
+- [ ] Consumer integration: `shopping-carts`
+- [ ] `fix/acg-sandbox-robust-click` — ACG sandbox Open/Start/Resume/reopen clicks converted from `click({force:true})` to `_robustClick` (dispatched MouseEvent); spec `docs/bugs/acg-sandbox-force-click-panel-noop.md`. `npm run check` + jest 22/22 green. Pending: push, live gate, PR/tag/subtree-pull.
+- [x] `fix/sudo-system-path-resolution` (2026-10-05) — `_run_command_resolve_sudo` passes bare names to sudo, which resolves them via the user's PATH (gnubin `install` shadows `/usr/bin/install`, so the NOPASSWD rule never matches → password prompt in k3d-manager `make up` 10g / refresh-edge). Spec `docs/bugs/2026-10-05-sudo-resolves-bare-name-through-user-path.md` filed [x] Codex [x] Claude verify (pre-fix RED, mutations A/B + cmp, bats 168/168, shellcheck clean) [x] commit `48f8a70` [x] PR #63 merged `8b97c0b` [x] subtree-pulled into k3d-manager (`c848d37`).
+- [ ] `fix/acg-watch-interval-and-expired-ttl` (2026-10-06) — launchd watcher every 3.5 h misses the 65 m extend window; yesterday's shutdown time read as ~22 h left. Spec `docs/bugs/2026-10-06-acg-watch-misses-extend-window-and-reads-expired-as-22h.md` [x] Codex [x] Claude verify (pre-fix RED jest 5 + bats 2, mutations A/B/C + cmp, jest 49/49, bats 170/170, shellcheck clean) [x] commit `211a3fd` [ ] release PR v0.5.1 (CHANGE.md promoted, acg.md watcher section, release tables back-filled v0.3.19–v0.5.1) [ ] tag + GitHub release [ ] subtree-pull.
+
+---
+
+## Known Constraints
+
+| Item | Notes |
+|---|---|
+| `SCRIPT_DIR` dependency | `system.sh` sources `agent_rigor.sh` via `$SCRIPT_DIR` at load time |
+| Contract stability | `_run_command`, `_detect_platform`, `_cluster_provider` — signature changes require all-consumer coordination |
+| Clean env testing | BATS must run with `env -i` — ambient `SCRIPT_DIR` causes false passes |
+| bash 3.2 compat | No `local -n`, no `declare -A`, no `mapfile` in lib code |
+| `--interactive-sudo` for installs | Install helpers use `--interactive-sudo`; `--prefer-sudo` is for non-interactive contexts only |
+| Global temp vars | `_RCRS_RUNNER` (sudo runner), `_DCRS_PROVIDER` (deploy provider) — never use `$()` for functions that check TTY |
