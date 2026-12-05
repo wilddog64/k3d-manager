@@ -1,7 +1,7 @@
 # Webhook AI analysis defaults to the retired `gemini-3.8-flash-medium`
 
-**Status:** OPEN — captured 2026-12-05, not yet confirmed live
-**Priority:** P2 (proposed; Neon to classify) — AI analysis degraded, alerts and actions unaffected
+**Status:** OPEN — CONFIRMED live 2026-12-05 09:19 PT (Slack `/gemini`: `agy: unknown-model; gemini: exit 41`)
+**Priority:** P2 (proposed) — every AI analysis (alerts, failure summaries, `/gemini`) posts "AI analysis unavailable"; alerts themselves still fire
 **Introduced by:** b5500db2 (2026-10-02, default moved to `gemini-3.8-flash-medium`); exposed when Flash was retired (operator, 2026-12-05)
 **Should have been caught by:** none (a provider retirement, not a code change)
 **Introducing change reviewed:** unknown
@@ -41,3 +41,14 @@ record.
 **Confirm:** (1) Slack `/ask` → `AI analysis unavailable — agy: …; gemini: …` confirms user impact; a real answer means
 the fallback is covering. (2) If it answers: operator runs both `agy --model … --prompt "Reply with the single word OK."`
 lines in a local Terminal on m5 (GUI session) — Neon OK and Flash error confirms the retirement.
+
+## Confirmed (2026-12-05 09:19 PT, Slack)
+
+`/ask gemini what is the vault status on the hub?` → `🤖 gemini: AI analysis unavailable — agy: unknown-model; gemini: exit 41`.
+
+- `agy: unknown-model`: agy is authenticated under the webhook's launchd session and rejects `gemini-3.8-flash-medium`.
+  Retirement confirmed; no sign-in needed.
+- `gemini: exit 41`: the fallback gemini CLI fails authentication (gemini-cli exit 41 = auth error). The fallback is
+  down too, so nothing covers the dead primary.
+- Replacement id known good on agy: `gemini-4-neon-high` ran Neon reviews via agy on m4 today
+  (`lf-v0515-cross-spawn-spec-neon`); `-low`/`-medium` are in the dispatch model lists.
