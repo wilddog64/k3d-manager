@@ -1,4 +1,5 @@
 
+- 2026-12-05 — Webhook analysis model fix LIVE-VERIFIED (E2): operator Slack /ask gemini 11:28 PT got a real answer; m5 log 0 webhook.agent/unavailable lines; deployed + live_verified marks for v149-webhook-model-neon @ 4f8c2911. Answer said no live vault data: that is plan 1 (cloud-bridge vault health), not this fix.
 - 2026-12-05 — Ideas row: `codex-dispatch close` for finished review runs (abandon would score ~56 completed reviews as failed); review runs left open until then.
 - 2026-12-05 — Hub deployed 1c77fa38 (operator, m5): deploy/hub = 1c77fa38; webhook restarted (m5 pid 5774, 11:25:03 PST). Next: operator Slack `/ask gemini ...`, Claude checks m5 webhook log for no fallback, then live_verified mark.
 - 2026-12-05 — Copilot #1 fix LANDED 80ebd257 (v148-ci-email-new-branch): verify yamllint, bats 17/17 bash 5+3.2, red on pre-fix, 4/4 mutants (via CI_WORKFLOW_PATH copies); offline_tested mark; both PR #169 Copilot threads resolved. VERIFIED after CI green.
