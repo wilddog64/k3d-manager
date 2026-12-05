@@ -105,6 +105,7 @@ from pathlib import Path
 base=Path(sys.argv[1])
 for filename,key,uid in (("grafana-dashboard-agent-dispatch.yaml","agent-dispatch.json","k3dm-agent-dispatch"),
                          ("grafana-dashboard-agent-cost.yaml","agent-cost.json","k3dm-agent-cost"),
+                         ("grafana-dashboard-agent-skills.yaml","agent-skills.json","k3dm-agent-skills"),
                          ("grafana-dashboard-agent-activity.yaml","agent-activity.json","k3dm-agent-activity")):
     text=(base/filename).read_text(); dashboard=json.loads("\n".join(x[4:] for x in text.split(f"  {key}: |\n",1)[1].splitlines()))
     assert dashboard["uid"]==uid
@@ -113,6 +114,28 @@ print("ok")
 PY
   [ "$status" -eq 0 ]
   [[ "$output" == *ok* ]]
+}
+
+@test "agent skills dashboard queries emitted metrics and has guarded rate panels" {
+  run python3 - "${AGENT_DASHBOARD_DIR}/grafana-dashboard-agent-skills.yaml" "${BATS_TEST_DIRNAME}/../../lib" <<'PY'
+import importlib, json, re, sys
+from pathlib import Path
+path, lib = Path(sys.argv[1]), Path(sys.argv[2]); sys.path.insert(0, str(lib))
+d=json.loads("\n".join(x[4:] for x in path.read_text().split("  agent-skills.json: |\n",1)[1].splitlines()))
+from skill_usage.render import render
+emitted={line.split("{",1)[0].split()[0] for line in render({"files":{}}, {"bugfix":"model"}, 100).splitlines()}
+queried={m for p in d["panels"] for t in p["targets"] for m in re.findall(r"k3dm_skill_[a-z_]+",t["expr"])}
+assert queried <= emitted
+rates=[t["expr"] for p in d["panels"] for t in p["targets"] if "/" in t["expr"]]
+assert rates and all("> 0" in expr for expr in rates)
+panels=d["panels"]
+for i,a in enumerate(panels):
+ for b in panels[i+1:]:
+  assert a["gridPos"]["x"]+a["gridPos"]["w"] <= b["gridPos"]["x"] or b["gridPos"]["x"]+b["gridPos"]["w"] <= a["gridPos"]["x"] or a["gridPos"]["y"]+a["gridPos"]["h"] <= b["gridPos"]["y"] or b["gridPos"]["y"]+b["gridPos"]["h"] <= a["gridPos"]["y"]
+print("ok: skill dashboard metrics, rate guard, layout")
+PY
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"ok: skill dashboard metrics, rate guard, layout"* ]] || false
 }
 
 @test "agent dispatch dashboard: no panel has the old human continuation title" {

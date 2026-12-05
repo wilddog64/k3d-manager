@@ -1,0 +1,3 @@
+{"type":"assistant","timestamp":"2026-12-05T12:00:00Z","message":{"content":[{"type":"tool_use","id":"u1","name":"Skill","input":{"skill":"bugfix","args":"ARG-SECRET-MARKER"}},{"type":"tool_use","id":"u1","name":"Skill","input":{"skill":"bugfix"}}]}}
+{"type":"user","timestamp":"2026-12-05T12:01:00Z","message":{"content":"<command-name>/verify-dispatch</command-name>PROMPT-SECRET-MARKER"}}
+{"type":"assistant","timestamp":"2026-12-05T12:02:00Z","message":{"content":[{"type":"tool_use","id":"b1","name":"Bash","input":{"command":"codex-dispatch land --slug demo"}}]}}

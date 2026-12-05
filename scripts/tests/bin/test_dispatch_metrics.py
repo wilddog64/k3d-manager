@@ -230,6 +230,49 @@ def test_stall_incident_series_dedupe_after_label_sanitizing():
     assert 'stall="stall-10"' in table_rows[0]
 
 
+def test_skill_metrics_dry_run_and_failure_keep_existing_payload(tmp_path, monkeypatch, capsys):
+    import builtins
+    projects = tmp_path / "projects"
+    skills = tmp_path / "skills"
+    projects.mkdir()
+    (skills / "bugfix").mkdir(parents=True)
+    (skills / "bugfix/SKILL.md").write_text("---\n---\n")
+    transcript = projects / "one.jsonl"
+    transcript.write_text(json.dumps({"type": "assistant", "timestamp": "2026-12-05T12:00:00Z",
+                                      "message": {"content": [{"type": "tool_use", "id": "a",
+                                      "name": "Skill", "input": {"skill": "bugfix"}}]}}) + "\n")
+    assert projects.is_dir() and transcript.is_file() and (skills / "bugfix/SKILL.md").is_file()
+    args = ["--dry-run", "--claude-projects", str(projects), "--skills-dir", str(skills),
+            "--skill-cache", str(tmp_path / "cache/sessions.json"), "--codex-home", str(tmp_path / ".codex"),
+            "--claude-cache", str(tmp_path / "claude.json"), "--claude-usage-cache", str(tmp_path / "usage.json"),
+            "--agy-repo-cache", str(tmp_path / "agy.json")]
+    monkeypatch.setattr(dispatch_metrics, "render", lambda *a, **k: "existing_dispatch_metric 9\n")
+    original_collect = __import__("skill_usage").collect
+    monkeypatch.setattr(__import__("skill_usage"), "collect", original_collect)
+    assert dispatch_metrics.main(args) == 0
+    good = capsys.readouterr().out
+    assert "existing_dispatch_metric 9" in good and "k3dm_skill_invocations" in good
+
+    monkeypatch.setattr(__import__("skill_usage"), "collect", lambda *a, **k: (_ for _ in ()).throw(ValueError("ARG-SECRET-MARKER")))
+    assert dispatch_metrics.main(args) == 0
+    failed = capsys.readouterr()
+    assert failed.out.split("k3dm_skill_", 1)[0] == good.split("k3dm_skill_", 1)[0]
+    assert "k3dm_skill_scan_ok 0" in failed.out and "ValueError" in failed.err
+    assert "ARG-SECRET-MARKER" not in failed.err
+
+    real_import = builtins.__import__
+    def broken_skill_import(name, *args, **kwargs):
+        if name == "skill_usage":
+            raise ImportError("PROMPT-SECRET-MARKER")
+        return real_import(name, *args, **kwargs)
+    monkeypatch.setattr(builtins, "__import__", broken_skill_import)
+    assert dispatch_metrics.main(args) == 0
+    import_failed = capsys.readouterr()
+    assert import_failed.out.split("k3dm_skill_", 1)[0] == good.split("k3dm_skill_", 1)[0]
+    assert "k3dm_skill_scan_ok 0" in import_failed.out
+    assert "ImportError" in import_failed.err and "PROMPT-SECRET-MARKER" not in import_failed.err
+
+
 def test_stall_events_do_not_change_existing_metrics_and_land_is_positive_control():
     baseline = [event(1, "start"), event(2, "codex_exit", rc=0)]
     stalls = [event(3, "stall_detected", stall="s", reason="silent", silent_s=9),

@@ -3258,6 +3258,8 @@ def main(argv=None):
     parser.add_argument("--claude-projects", default=str(Path.home() / ".claude" / "projects" / repo_key))
     parser.add_argument("--claude-cache", default=str(Path.home() / ".local/share/k3d-manager/claude-usage/rollup.json"))
     parser.add_argument("--claude-usage-cache", default=os.path.join(os.environ.get("STATUSLINE_CACHE_DIR") or "/tmp/claude", "statusline-usage-cache.json"))
+    parser.add_argument("--skill-cache", default=str(Path.home() / ".local/share/k3d-manager/skill-usage/sessions.json"))
+    parser.add_argument("--skills-dir", default=str(Path.home() / ".claude/skills"))
     parser.add_argument("--agy-repo-cache", default=os.environ.get("K3DM_AGY_REPO_CACHE", str(Path.home() / ".local/share/k3d-manager/agy-usage/repo-cache.json")))
     args = parser.parse_args(argv)
     if args.spec_stats is not None:
@@ -3271,6 +3273,13 @@ def main(argv=None):
                      checked=checked, codex_home=args.codex_home, claude_records=claude_records,
                      claude_prices=claude_prices, claude_context=claude_context, repo_root=_repo_root(),
                      claude_usage_cache=args.claude_usage_cache, agy_repo_cache=args.agy_repo_cache)
+    try:
+        from skill_usage import collect
+        skill_payload = collect(args.claude_projects, args.skills_dir, args.skill_cache)
+    except Exception as exc:
+        print(f"skill-usage scan failed: {type(exc).__name__}", file=sys.stderr)
+        skill_payload = "k3dm_skill_scan_ok 0\n"
+    payload += skill_payload
     if args.dry_run:
         print(payload, end="")
         return 0

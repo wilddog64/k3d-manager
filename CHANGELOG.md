@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Skill usage metrics and dashboard.** Dispatch metrics include allowlisted skill invocations, installed-but-unused skills, and missed-skill opportunities, with a Grafana dashboard.
 - Add read-only `diagnose-vault-status` cloud diagnostics for Vault health on the hub and Hostinger.
 
 ### Fixed

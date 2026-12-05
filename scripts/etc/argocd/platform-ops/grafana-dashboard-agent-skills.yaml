@@ -1,0 +1,367 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboard-agent-skills
+  namespace: monitoring
+  labels:
+    grafana_dashboard: "1"
+    release: kube-prometheus-stack
+data:
+  agent-skills.json: |
+    {
+      "annotations": {
+        "list": []
+      },
+      "editable": true,
+      "graphTooltip": 1,
+      "title": "k3dm Agent Skills",
+      "uid": "k3dm-agent-skills",
+      "tags": [
+        "k3d-manager",
+        "k3dm-agents"
+      ],
+      "schemaVersion": 39,
+      "version": 1,
+      "refresh": "5m",
+      "time": {
+        "from": "now-30d",
+        "to": "now"
+      },
+      "links": [
+        {
+          "type": "dashboards",
+          "tags": [
+            "k3dm-agents"
+          ],
+          "asDropdown": false,
+          "includeVars": true,
+          "keepTime": true,
+          "title": "Agents"
+        }
+      ],
+      "templating": {
+        "list": [
+          {
+            "name": "window",
+            "label": "Window",
+            "type": "custom",
+            "query": "7d,30d,all",
+            "options": [
+              {
+                "text": "7d",
+                "value": "7d",
+                "selected": false
+              },
+              {
+                "text": "30d",
+                "value": "30d",
+                "selected": true
+              },
+              {
+                "text": "all",
+                "value": "all",
+                "selected": false
+              }
+            ],
+            "current": {
+              "text": "30d",
+              "value": "30d",
+              "selected": true
+            },
+            "includeAll": false,
+            "multi": false
+          }
+        ]
+      },
+      "panels": [
+        {
+          "id": 1,
+          "title": "Sessions scanned",
+          "type": "stat",
+          "description": "Counts are inferred from transcripts by the three rules. One skill call anywhere in a session clears all its triggers, so misses are undercounted and never overcounted. Resumed sessions copying history may double-count. No transcript content leaves m4.",
+          "gridPos": {
+            "x": 0,
+            "y": 0,
+            "w": 4,
+            "h": 5
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "targets": [
+            {
+              "expr": "k3dm_skill_sessions_scanned",
+              "refId": "A",
+              "instant": true,
+              "format": "time_series"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none"
+            },
+            "overrides": []
+          },
+          "options": {}
+        },
+        {
+          "id": 2,
+          "title": "Scan status",
+          "type": "stat",
+          "description": "Counts are inferred from transcripts by the three rules. One skill call anywhere in a session clears all its triggers, so misses are undercounted and never overcounted. Resumed sessions copying history may double-count. No transcript content leaves m4.",
+          "gridPos": {
+            "x": 4,
+            "y": 0,
+            "w": 4,
+            "h": 5
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "targets": [
+            {
+              "expr": "k3dm_skill_scan_ok",
+              "refId": "A",
+              "instant": true,
+              "format": "time_series"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none"
+            },
+            "overrides": []
+          },
+          "options": {}
+        },
+        {
+          "id": 3,
+          "title": "Cached transcript files",
+          "type": "stat",
+          "description": "Counts are inferred from transcripts by the three rules. One skill call anywhere in a session clears all its triggers, so misses are undercounted and never overcounted. Resumed sessions copying history may double-count. No transcript content leaves m4.",
+          "gridPos": {
+            "x": 8,
+            "y": 0,
+            "w": 4,
+            "h": 5
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "targets": [
+            {
+              "expr": "k3dm_skill_cache_sessions",
+              "refId": "A",
+              "instant": true,
+              "format": "time_series"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none"
+            },
+            "overrides": []
+          },
+          "options": {}
+        },
+        {
+          "id": 4,
+          "title": "Skill usage",
+          "type": "table",
+          "description": "Counts are inferred from transcripts by the three rules. One skill call anywhere in a session clears all its triggers, so misses are undercounted and never overcounted. Resumed sessions copying history may double-count. No transcript content leaves m4. Last used is shown as elapsed seconds; skills with zero calls sort first.",
+          "gridPos": {
+            "x": 0,
+            "y": 5,
+            "w": 12,
+            "h": 10
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "targets": [
+            {
+              "expr": "k3dm_skill_installed",
+              "refId": "A",
+              "instant": true,
+              "format": "table"
+            },
+            {
+              "expr": "k3dm_skill_invocations{by=\"skill_tool\",window=\"$window\"}",
+              "refId": "B",
+              "instant": true,
+              "format": "table"
+            },
+            {
+              "expr": "k3dm_skill_invocations{by=\"slash_command\",window=\"$window\"}",
+              "refId": "C",
+              "instant": true,
+              "format": "table"
+            },
+            {
+              "expr": "time() - k3dm_skill_last_used_timestamp_seconds",
+              "refId": "D",
+              "instant": true,
+              "format": "table"
+            },
+            {
+              "expr": "sum by (skill) (k3dm_skill_invocations{window=\"$window\"})",
+              "refId": "E",
+              "instant": true,
+              "format": "table"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none"
+            },
+            "overrides": []
+          },
+          "options": {
+            "showHeader": true
+          },
+          "transformations": [
+            {
+              "id": "joinByField",
+              "options": {
+                "byField": "skill",
+                "mode": "outer"
+              }
+            },
+            {
+              "id": "sortBy",
+              "options": {
+                "sort": [
+                  {
+                    "field": "Value #E",
+                    "desc": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "organize",
+              "options": {
+                "renameByName": {
+                  "mode": "Mode",
+                  "Value #A": "Installed",
+                  "Value #B": "Skill tool",
+                  "Value #C": "Slash command",
+                  "Value #D": "Last used age (seconds)"
+                },
+                "excludeByName": {
+                  "Time": true,
+                  "by": true,
+                  "window": true,
+                  "__name__": true,
+                  "Value #E": true
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "title": "Missed skills by rule",
+          "type": "table",
+          "description": "Counts are inferred from transcripts by the three rules. One skill call anywhere in a session clears all its triggers, so misses are undercounted and never overcounted. Resumed sessions copying history may double-count. No transcript content leaves m4.",
+          "gridPos": {
+            "x": 0,
+            "y": 15,
+            "w": 12,
+            "h": 9
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "targets": [
+            {
+              "expr": "k3dm_skill_opportunity_sessions{window=\"$window\"}",
+              "refId": "A",
+              "instant": true,
+              "format": "table"
+            },
+            {
+              "expr": "k3dm_skill_missed_sessions{window=\"$window\"}",
+              "refId": "B",
+              "instant": true,
+              "format": "table"
+            },
+            {
+              "expr": "k3dm_skill_missed_sessions{window=\"$window\"} / (k3dm_skill_opportunity_sessions{window=\"$window\"} > 0)",
+              "refId": "C",
+              "instant": true,
+              "format": "table"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none"
+            },
+            "overrides": []
+          },
+          "options": {
+            "showHeader": true
+          },
+          "transformations": [
+            {
+              "id": "joinByField",
+              "options": {
+                "byField": "skill",
+                "mode": "outer"
+              }
+            },
+            {
+              "id": "organize",
+              "options": {
+                "renameByName": {
+                  "Value #A": "Opportunity sessions",
+                  "Value #B": "Missed sessions",
+                  "Value #C": "Missed rate"
+                },
+                "excludeByName": {
+                  "Time": true,
+                  "window": true,
+                  "__name__": true
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": 6,
+          "title": "Missed rate over time (30d)",
+          "type": "timeseries",
+          "description": "Counts are inferred from transcripts by the three rules. One skill call anywhere in a session clears all its triggers, so misses are undercounted and never overcounted. Resumed sessions copying history may double-count. No transcript content leaves m4.",
+          "gridPos": {
+            "x": 0,
+            "y": 24,
+            "w": 12,
+            "h": 8
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "targets": [
+            {
+              "expr": "k3dm_skill_missed_sessions{window=\"30d\"} / (k3dm_skill_opportunity_sessions{window=\"30d\"} > 0)",
+              "refId": "A",
+              "instant": false,
+              "format": "time_series"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none"
+            },
+            "overrides": []
+          },
+          "options": {}
+        }
+      ]
+    }
