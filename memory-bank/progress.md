@@ -1,5 +1,6 @@
 
 - 2026-12-05 — Copilot #1 fix LANDED 80ebd257 (v148-ci-email-new-branch): verify yamllint, bats 17/17 bash 5+3.2, red on pre-fix, 4/4 mutants (via CI_WORKFLOW_PATH copies); offline_tested mark; both PR #169 Copilot threads resolved. VERIFIED after CI green.
+- 2026-12-05 — /ask login bug LIVE-VERIFIED (operator re-login + trust on m5; Claude answered). New P3 captured: /ask answer used stale failed-job context, wrong Vault ns (vault vs secrets), sandbox-blocked kubectl (cmd not recorded), suggested kubectl exec.
 - 2026-12-05 — /ask routes to claude (not gemini); Slack shows hub Claude CLI "Not logged in" + workspace untrusted → captured docs/bugs/2026-12-05-ask-claude-not-logged-in-on-hub.md (P2 proposed). Flash path test is /gemini, not /ask.
 - 2026-12-05 — Flash webhook bug: SSH agy probe inconclusive (Neon control also auth-fails over SSH); webhook log has no AI lines; fallback agy→gemini hides failures (2nd defect added to doc). Operator asked to run /ask, then local-Terminal agy Flash vs Neon on m5.
 - 2026-12-05 — lib-foundation PR #101 READY TO MERGE: CI green on c4373e3 (shellcheck, bats, acg node); Copilot 1 low comment (test titles "fixed version" vs caret range) fixed c4373e3, replied, thread resolved. After operator merge: tag v0.5.15, subtree pull, E2 Dependabot check.
