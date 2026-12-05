@@ -23,6 +23,7 @@ from webhook.render import (
     _redact_thread_question,
 )
 from webhook import commands
+from webhook.log import get_logger
 
 __all__ = [
     "_call_gemini",
@@ -34,7 +35,8 @@ __all__ = [
     "_run_cluster_ask",
 ]
 
-GEMINI_MODEL = os.environ.get("K3DM_ANALYSIS_MODEL", "gemini-3.8-flash-medium")
+GEMINI_MODEL = os.environ.get("K3DM_ANALYSIS_MODEL", "gemini-4-neon-medium")
+_LOG = get_logger("webhook.agent")
 _ask_semaphore = threading.Semaphore(2)
 _hostinger_collector_lock = threading.Lock()
 _HOSTINGER_COLLECT_TIMEOUT = 120
@@ -127,9 +129,11 @@ def _call_gemini(prompt):
     started = time.monotonic()
     failures = []
     failure_details = []
+    failure_labels = []
 
     def record_failure(name, reason, *, elapsed_s=None, exit_code=None, timed_out=False):
         failures.append(f"{name}: {reason}")
+        failure_labels.append((name, reason))
         failure_details.append({
             "candidate": name,
             "category": reason.split(" ", 1)[0],
@@ -137,6 +141,17 @@ def _call_gemini(prompt):
             "exit_code": exit_code,
             "timed_out": timed_out,
         })
+
+    def log_failures(*, answered_by=None):
+        joined = "; ".join(
+            f"{os.path.basename(name)}: {reason}"
+            for name, reason in failure_labels
+        )
+        joined = re.sub(r"[\x00-\x1f\x7f]", "", joined)
+        if answered_by:
+            _LOG.warning("AI candidate fallback: %s — answered by %s", joined, answered_by)
+        else:
+            _LOG.error("AI analysis unavailable: %s", joined)
 
     candidates = _ai_candidates()
     for index, (name, argv) in enumerate(candidates):
@@ -207,11 +222,18 @@ def _call_gemini(prompt):
             continue
         cleaned = re.sub(r'(?:^|\n)\s*\w+\([^)]{0,500}\)\s*', ' ', raw, flags=re.MULTILINE)
         cleaned = re.sub(r'<ctrl[^>]*>', '', cleaned).strip()
-        return AIResult(cleaned or raw, {
+        if failures:
+            log_failures(answered_by=os.path.basename(name))
+        metadata = {
             "status": "success",
             "elapsed_s": round(time.monotonic() - started, 3),
             "candidate": name,
-        })
+        }
+        if failures:
+            metadata["failures"] = list(failures)
+            metadata["failure_details"] = list(failure_details)
+        return AIResult(cleaned or raw, metadata)
+    log_failures()
     return AIResult(
         "AI analysis unavailable — " + "; ".join(failures),
         {

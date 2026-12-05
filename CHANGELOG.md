@@ -8,6 +8,7 @@
 
 ### Fixed
 
+- **Webhook AI analysis.** Defaults to `gemini-4-neon-medium` now that Flash is retired; fallback or total failure logs one timestamped line and keeps failed candidates in result metadata.
 - **CVE promoter signature gate.** The `app-cve-scan` CronJob verifies each candidate's cosign signature again (`COSIGN_VERIFY=1`); an `install-cosign` init container installs cosign v2.6.1 into `/tools` after checking its pinned SHA-256, because the scanner image has none.
 - **tw-stock-demo ArgoCD diff.** Ignore Kubernetes defaulted fields on the Postgres StatefulSet's volume claim template so the app does not remain OutOfSync.
 
