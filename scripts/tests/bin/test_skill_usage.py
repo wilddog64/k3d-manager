@@ -1,7 +1,6 @@
 """Synthetic transcript tests; record shapes were captured on m4, 2026-12-05, read-only."""
 import json
 import re
-import shutil
 import sys
 from pathlib import Path
 
