@@ -22,3 +22,13 @@ Hub, 2026-11-30 17:39 PST after the first sync: `hub-tw-stock-demo` sync Succeed
 
 1. Capture the actual diff (`argocd app diff` or the UI) and add matching `ignoreDifferences` to
    `scripts/etc/argocd/applicationsets/tw-stock-demo.yaml`.
+
+## Recurrence — 2026-12-05 (Hermes incident, Claude read-only check)
+
+Hermes "argocd + ci" at 2026-12-05T01:42:56Z: `platform/hub-tw-stock-demo Healthy/OutOfSync`. Live (m5, 01:58Z):
+OutOfSync resources are the StatefulSet `stock-demo-pg` and the Job `stock-demo-backfill`; the two ExternalSecrets
+are now Synced. The Job is a Sync hook (`argocd.argoproj.io/hook: Sync`, `hook-delete-policy: BeforeHookCreation`,
+wave 1), recreated on each sync and `succeeded=1` at 00:02:53Z (v0.0.18 deploy). `argocd app diff
+hub-tw-stock-demo --core` (argocd CLI on m5, temporary kubeconfig copy) exits 0 with no output: no field
+differs from Git. Last three syncs (19:54Z, 21:30Z, 00:09Z) succeeded with no conditions. Same harmless class;
+nothing to fix. The alert's CI half was the flaky `shopping_cart.bats` #20 (run 47460564766, fixed in `d289aeb2`).
