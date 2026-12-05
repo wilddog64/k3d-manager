@@ -1,10 +1,11 @@
 # lib-foundation v0.5.15 — pin the ACG tooling's transitive cross-spawn to a fixed version (P1 CVE)
 
-**Status:** SPEC — 2026-12-05; Neon review next, then intents
+**Status:** SPEC REV 2 — 2026-12-05; Neon (`lf-v0515-cross-spawn-spec-neon`) NEEDS FIXES, all six findings taken; intents next
 **Source:** `docs/bugs/2026-12-05-acg-node-deps-cross-spawn-critical-cve.md` (P1, operator 2026-12-05: "go with P1 as you said")
 **Operator request (2026-12-05):** "write the lib-foundation P1 spec, and have neon/fable review then send me the intents"
 **Intent approved:** (pending)
 **Repo / branch:** `wilddog64/lib-foundation`, new branch `release/v0.5.15` from `origin/main` @ `a094ce5` (v0.5.14 shipped 2026-12-01, PR #98)
+**Review:** Neon (blind, 2026-12-05): NEEDS FIXES — (1) guard test crashed (TypeError) on pre-fix instead of failing, hoisted-only lookup, weak value checks, no 7.1.0 boundary → three guarded test blocks, scan every cross-spawn entry, exact resolved/integrity, boundary mutants; (2) E2 is live → `kind: live`; (3) N2 unenforced for package.json → package.json diff in E1; (4) readers `bin/cluster-up:49`, `bin/cluster-refresh:20`, Makefile, dependabot.yml → added; (5) proof on npm 11, CI on Node 20 → E1 runs `npm ci` under node:20; (6) P1 over-classified (Windows-only, dev-only; prior art rated similar P3) → put to the operator.
 **Implementer:** Luna (codex). **Verifier:** Claude.
 **Risk:** low (one npm `overrides` entry, three lockfile fields, one guard test; dev-only tooling)
 **Follow-up (not this spec):** subtree-pull lib-foundation v0.5.15 into k3d-manager `k3d-manager-v1.49.0`, which clears the four Dependabot alerts there. The P1 blocks the k3d-manager v1.49.0 release PR until then.
@@ -45,13 +46,19 @@ devDependencies `@playwright/test ^1.58.2`, `jest ^29.7.0`; no `overrides`. The 
    - `"integrity": "sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA=="` →
      `"integrity": "sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg=="`
    Nothing else in the lockfile changes (its `dependencies`, `engines`, `dev`, `license` stay as they are).
-3. New `scripts/lib/acg/tests/providers/dependency_pins.test.js` (matches the `jest.testMatch`), using only Node's `fs`
-   and `path`: read `../../package.json` and `../../package-lock.json` relative to the test file and assert
-   - `pkg.overrides["cross-spawn"] === "^7.1.1"`;
-   - the lock's `packages["node_modules/cross-spawn"].version` is `>= 7.1.1` (compare numeric major/minor/patch; do not
-     add a semver dependency);
-   - the lock's cross-spawn `resolved` URL ends with `cross-spawn-<that version>.tgz` and `integrity` starts with `sha512-`;
-   - there is no `glob` key in `pkg.overrides` (the coverage break above).
+3. New `scripts/lib/acg/tests/providers/dependency_pins.test.js` (matches `jest.testMatch`), Node `fs` and `path` only.
+   Load both files with `path.resolve(__dirname, '..', '..', 'package.json')` / `'package-lock.json'` (never
+   `process.cwd()`). **Three separate `test()` blocks**, each first asserting its fixture target:
+   `expect(pkg.name).toBe('lib-foundation-acg')` and `expect(lock.name).toBe('lib-foundation-acg')`:
+   1. **override:** `expect(pkg.overrides?.['cross-spawn']).toBe('^7.1.1')` (optional chaining, so a missing `overrides`
+      fails the assertion instead of throwing).
+   2. **every resolved cross-spawn is fixed:** collect `Object.entries(lock.packages)` whose key matches
+      `/(^|\/)node_modules\/cross-spawn$/`; `expect(entries.length).toBeGreaterThanOrEqual(1)`; for each entry assert
+      `/^\d+\.\d+\.\d+$/.test(version)`, then numeric `[major, minor, patch]` compared lexicographically `>= [7, 1, 1]`
+      (patch counts: 7.1.0 is vulnerable), `resolved === 'https://registry.npmjs.org/cross-spawn/-/cross-spawn-' +
+      version + '.tgz'`, and `integrity` matches `/^sha512-[A-Za-z0-9+/]{86}==$/`.
+   3. **glob is not overridden:** no key of `pkg.overrides ?? {}` equals `glob` or starts with `glob@`, and no nested
+      override object contains such a key (walk the object).
 4. `CHANGE.md`: under `## [Unreleased]`, `### Security` with one bullet: ACG tooling overrides the transitive
    `cross-spawn` to `^7.1.1` (7.1.2), clearing GHSA-ghv9-86vm-4v8m (critical) and GHSA-m6qr-m48x-3xhh /
    GHSA-w3gc-668g-rf8f (high), all Windows-only; `glob` stays at 7.2.3 (moderate GHSA-c6wh-w8c3-cv3g accepted: glob 14
@@ -75,11 +82,16 @@ devDependencies `@playwright/test ^1.58.2`, `jest ^29.7.0`; no `overrides`. The 
 
 ## Contract readers
 
-`scripts/lib/acg/package.json` and `package-lock.json` are read by CI `.github/workflows/ci.yaml:53-74` (`acg (node)`:
-`npm ci`, `npm run check`, `npm test` — the lock must satisfy the override, proven above), `Makefile:27` (`setup`:
-`npm ci && npx playwright install chromium` — unaffected, cross-spawn is not used by Playwright), Dependabot (PRs
-#99/#100 edit the same two files: whichever merges second rebases; the override is a separate key), and k3d-manager's
-subtree copy `scripts/lib/foundation/scripts/lib/acg/` (updated by the follow-up subtree pull, not here). jest reads
+`scripts/lib/acg/package.json` and `package-lock.json` are read by CI `.github/workflows/ci.yaml:53-74` (`acg (node)`,
+Node 20: `npm ci`, `npm run check`, `npm test` — the lock must satisfy the override), `Makefile:27` (`setup`: `npm ci &&
+npx playwright install chromium`), `Makefile:30` (`check`), `Makefile:33` (`test`: Playwright, unaffected), and the
+`npm install` guidance strings in `scripts/lib/acg/acg.sh:375,450`, `gcp.sh:70`, `cdp.sh:164,195` (text only,
+unaffected). **Writer:** Dependabot, `.github/dependabot.yml:3-9` (npm, `/scripts/lib/acg`, weekly): PRs #99/#100 edit
+the same two files; whichever merges second rebases, and the override is a separate key. **Downstream:** k3d-manager's
+subtree copy `scripts/lib/foundation/scripts/lib/acg/` is installed by `bin/cluster-up:49` and `bin/cluster-refresh:20`
+(`npm --prefix "${_ACG_DIR}" ci`); `overrides` needs npm ≥ 8.3 — the hub (m5) has npm 11.20.0, m4 11.21.3. Updated by
+the follow-up subtree pull, not here. The other subtree consumers named in lib-foundation `CLAUDE.md:3`, `rigor-cli`
+and `shopping-carts`, carry no ACG `package.json` (checked 2026-12-05): unaffected. jest reads
 `jest.testMatch` (`tests/providers/**/*.test.js`), which picks up the new test. Writers: none besides this spec and
 Dependabot.
 
@@ -103,10 +115,10 @@ evidence:
   - id: E1
     kind: offline
     proves: [M1, M2, N1, N2]
-    command: by Claude (network) on the task branch - npm ci, npm run check, npx jest, npx jest --coverage, npm audit (critical/high gone), npm ls cross-spawn = 7.1.2; a lockfile diff against a094ce5 showing only the cross-spawn entry; the new test red on a094ce5's package files; mutants - override removed, lock version back to 7.0.6, glob override added (each red); control - override with the old lock makes npm ci fail
+    command: by Claude (network) on the task branch - npm ci under both npm 11 (m4) and node:20 (docker, matching CI), npm run check, npx jest, npx jest --coverage, npm audit (critical/high gone), npm ls cross-spawn = 7.1.2; a lockfile diff against a094ce5 showing only the cross-spawn entry, and a package.json diff showing only the added overrides block (dependencies and devDependencies byte-identical); on a094ce5's package files tests 1 and 2 fail by assertion (not TypeError) and test 3 passes; mutants - override removed, lock version 7.0.6, lock version 7.1.0, resolved host changed, integrity truncated, glob override added (each red); control - override with the old lock makes npm ci fail
     intent: "Proves before release that the ACG tooling no longer installs the vulnerable cross-spawn, that nothing else in its dependencies moved, and that its tests and coverage still run."
   - id: E2
-    kind: offline
+    kind: live
     proves: [M1]
     command: after the v0.5.15 release and the k3d-manager subtree pull, Claude lists k3d-manager's open Dependabot alerts (gh api, read-only) - the three cross-spawn alerts are closed and only the accepted glob moderate remains
     intent: "Shows on GitHub that the critical and high alerts on k3d-manager are actually cleared once the fix reaches it."

@@ -26,6 +26,13 @@ is affected too. lib-foundation lists no open alerts (Dependabot alerts likely n
 
 ## Fix direction
 
-In lib-foundation: bump the transitive `cross-spawn` to ≥ 7.1.1 and `glob` to ≥ 14.0.6 (npm `overrides` if the direct
-dependents lag), run the ACG jest suite, release, subtree-pull into k3d-manager. Check whether Dependabot alerts should
+In lib-foundation: override the transitive `cross-spawn` to `^7.1.1` (proven: 7.1.2). Do **not** override `glob`: glob 14 breaks
+`jest --coverage` under jest 29 (moderate accepted); spec `docs/plans/lib-foundation-v0.5.15-acg-cross-spawn-override.md`, run the ACG jest suite, release, subtree-pull into k3d-manager. Check whether Dependabot alerts should
 be enabled on lib-foundation.
+
+## Exposure (2026-12-05, after npm audit)
+
+All three cross-spawn advisories are **Windows-only** (command/argument injection when spawning on Windows); the path is
+dev-only (`jest → @jest/core → jest-changed-files → execa → cross-spawn`). We run on macOS and Linux only. Neon's
+spec review (2026-12-05) judged P1 over-classified and cited `lib-foundation/docs/bugs/2026-09-12-acg-npm-audit-brace-expansion-js-yaml.md`
+(two high dev-only jest CVEs rated P3). The operator's P1 call preceded this finding; re-asked 2026-12-05.
