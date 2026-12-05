@@ -1,4 +1,5 @@
 
+- 2026-12-05 — v0.0.18 deployed: hub-deploy 59255824 (operator); ArgoCD cicd/hub-tw-stock-demo revisions [16d20fe1, 59255824] Succeeded 00:13:41Z; ConfigMap panel 11 h 3. E2 evidence started (v0018-e2-live.txt), operator verdict pending. Luna v148-ci-email-new-branch dispatched (Copilot #1 fix).
 - 2026-12-04 — Copilot #1 fix E1 intent approved by operator; Intent approved line written (local; push after hub-deploy), then Luna dispatch v148-ci-email-new-branch.
 - 2026-12-04 — Copilot #1 fix spec rev 2: Neon v148-ci-email-spec-neon NEEDS FIXES (blocker ### Files not parsed by dispatch; yamllint 80 cols; mutant-killing fixture; helper path; readers) — all taken. Committed locally only: branch frozen until hub-deploy of 59255824. E1 intent to operator.
 - 2026-12-04 — PR #20 merged by operator (admin) as 16d20fe1 (tree == verified 5501d78); enforce_admins re-enabled by watcher. Pin bumped to 16d20fe1 in scripts/etc/argocd/applicationsets/tw-stock-demo.yaml (argocd_tw_stock_demo.bats 16/16 bash 5). Next: CI green, operator make hub-deploy, E2 live check.
