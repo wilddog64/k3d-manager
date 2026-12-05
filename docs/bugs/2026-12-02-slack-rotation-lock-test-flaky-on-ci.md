@@ -1,11 +1,10 @@
 # test_slack_rotation_lock_serializes_two_callers flakes on CI (two rotations instead of one)
 
-**Status:** OPEN — captured, not triaged
-**Priority:** P3 (proposed; test-only flake, the other run of the same commit passed)
+**Status:** LANDED — test-only fix in `scripts/tests/hermes/test_slack_sensors.py`, same commit as this status (operator, 2026-12-05: "go with your recommendation for both"); Priority raised to P1 (blocked two release PRs); VERIFIED once CI is green
+**Priority:** P1 (raised 2026-12-05: red on the v1.47.0 and v1.48.0 release PRs; test-only)
 **Introduced by:** unknown
 **Should have been caught by:** unknown
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-02
 **Prior art:** none above threshold (Pass 1 exact slug: no match; grep for rotation_lock / serializes_two_callers in docs/bugs and docs/issues: none; Pass 2 not run)
 
 ## What happened
@@ -47,3 +46,13 @@ runner thread 1 can lock, rotate and write the new pair before thread 2 reads it
 records the *new* refresh as `refresh_before_lock`, finds it unchanged inside the lock, and rotates again. The lock
 itself is sound (flock on separate open file descriptions). Fix direction: barrier on the refresh-token read instead
 (both callers hold the old pair before either locks); prove red by delaying thread 2 between the two reads.
+
+## Fix (Claude, 2026-12-05)
+
+Proved: a probe that makes thread 2 read the refresh token only after thread 1 wrote `new-refresh` fails with the
+exact CI assert, `assert (2 == 1)`, 3/3 on the pre-fix test and code. Fix, test-only: the barrier now waits after
+each thread's first **refresh-token** read, so both callers hold the old pair before either locks; and main waits up
+to 0.5 s (`overlapped`) before releasing the first rotation, so a missing lock lets the second caller rotate
+concurrently and fail. Verify (m4, Python 3.13.6): 50/50 repeats; thread 2 slowed 0.5 s after the barrier still
+passes; mutant flock removed → red 5/5 (old test: 2/5); mutant in-lock recheck disabled → red 5/5; whole file
+97 passed; pyflakes clean.

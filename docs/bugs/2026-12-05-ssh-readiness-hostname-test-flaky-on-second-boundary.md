@@ -1,6 +1,6 @@
 # `shopping_cart.bats` "SSH readiness stops immediately when the target hostname cannot resolve" fails when the run crosses a second boundary
 
-**Status:** LANDED — test-only fix in `scripts/tests/plugins/shopping_cart.bats`, same commit as this status (operator, 2026-12-05: "go with your recommendation"); Claude verify: file 42/42 bash 5 and 3.2, 30/30 repeats, forced `after 1s` passes new / fails old, mutants (retry → hangs to timeout, probe twice → red); VERIFIED once CI is green
+**Status:** VERIFIED — CI green on `d289aeb2` (`test (2)` passed in push run 47463316370 and pull_request run 47463321177); was LANDED — test-only fix in `scripts/tests/plugins/shopping_cart.bats`, same commit as this status (operator, 2026-12-05: "go with your recommendation"); Claude verify: file 42/42 bash 5 and 3.2, 30/30 repeats, forced `after 1s` passes new / fails old, mutants (retry → hangs to timeout, probe twice → red); VERIFIED once CI is green
 **Priority:** P1 (release-branch CI red on the v1.48.0 release PR head; test-only, production behaviour is correct)
 **Introduced by:** v1.43.5 (`401e4eca`, the test's exact `after 0s` assertion)
 **Should have been caught by:** review
