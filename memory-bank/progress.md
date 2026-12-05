@@ -1,5 +1,6 @@
 
 - 2026-12-05 — Copilot #1 fix LANDED 80ebd257 (v148-ci-email-new-branch): verify yamllint, bats 17/17 bash 5+3.2, red on pre-fix, 4/4 mutants (via CI_WORKFLOW_PATH copies); offline_tested mark; both PR #169 Copilot threads resolved. VERIFIED after CI green.
+- 2026-12-05 — claude-settings PR #6 merged (9e91d3f5); PR #5 updated with main (conflicts resolved to main, 03c8aac), live ~/.claude fast-forwarded. P3 bug captured: webhook-bats-slack-cap-test-cubic-under-bash32. hub-deploy refused on m4 (machine-role worker): must run on m5.
 - 2026-12-05 — claude-settings PR #6 opened (skill audit: removals, bugfix/verify-dispatch/diagnose, create-pr 413→56, post-merge 351→62, token-free tag push); merge after PR #5. Operator told: make hub-deploy REF=k3d-manager-v1.49.0 for the webhook fix.
 - 2026-12-05 — Operator "intents approved": skill-metrics dispatched to Luna (slug v149-skill-metrics).
 - 2026-12-05 — Skill-metrics spec rev 2 (Neon + Fable NEEDS FIXES folded; /spec-review run: double-count probe disproved, N5 dropped, by=skill_tool|slash_command). Intents sent to operator.
