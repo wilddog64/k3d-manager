@@ -1,0 +1,14 @@
+# m5-air.local, 2026-12-05T21:18:30Z (read-only capture by Claude over ssh, operator-approved), macOS 26.5.1, cloudflared 2026.11.1
+# sw_vers -productVersion; orbctl version; brew --version; brew list --versions cloudflared tailscale; brew list --cask --versions tailscale tailscale-app; tailscale version; ls -l /usr/local/bin/tailscale
+sw_vers=26.5.1
+orbctl: Version: 2.2.5 (2020500)
+brew: Homebrew 7.0.19
+brew formula:
+cloudflared 2026.11.1
+brew cask:
+tailscale-app 1.104.7
+tailscale version:
+1.104.7
+  tailscale commit: fb3b9b2964ace04490fbd65d4f26a0eaf362131f
+  long version: 1.104.7-tfb3b9b296-g0651cc45e
+-rwxr-xr-x /usr/local/bin/tailscale  

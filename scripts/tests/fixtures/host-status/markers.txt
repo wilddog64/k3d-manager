@@ -1,0 +1,7 @@
+# m5-air.local, 2026-12-05T21:18:30Z (read-only capture by Claude over ssh, operator-approved), macOS 26.5.1, cloudflared 2026.11.1
+# cat of the two marker files, then date +%s
+~/.k3dm/hermes/heartbeat.timestamp=1796505494.725
+
+~/.k3d-manager/cloud-bridge/heartbeat.timestamp=1796505504.259
+
+now=1796505510

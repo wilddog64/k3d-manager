@@ -1,0 +1,7 @@
+# m5-air.local, 2026-12-05T21:18:30Z (read-only capture by Claude over ssh, operator-approved), macOS 26.5.1, cloudflared 2026.11.1
+# helm --kube-context k3d-k3d-cluster list -A -o json | jq -c '.[] | {name, namespace, chart, app_version}'
+{"name":"argocd","namespace":"cicd","chart":"argo-cd-10.10.5","app_version":"v3.5.5"}
+{"name":"dev-hub","namespace":"dev-hub","chart":"vcluster-0.32.1","app_version":""}
+{"name":"external-secrets","namespace":"secrets","chart":"external-secrets-1.0.0","app_version":"v1.0.0"}
+{"name":"openldap","namespace":"identity","chart":"openldap-stack-ha-4.3.3","app_version":"2.6.9"}
+{"name":"vault","namespace":"secrets","chart":"vault-0.30.1","app_version":"1.20.1"}

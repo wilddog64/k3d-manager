@@ -1,0 +1,6 @@
+# m5-air.local, 2026-12-05T21:18:30Z (read-only capture by Claude over ssh, operator-approved), macOS 26.5.1, cloudflared 2026.11.1
+# cloudflared --version on PATH; tunnel pid from launchctl print; ps -o comm= -p <pid>; <comm> --version
+PATH: cloudflared version 2026.11.1 (built 2026-11-17T13:28:58Z)
+tunnel_pid=18779
+running_comm=/opt/homebrew/bin/cloudflared
+cloudflared version 2026.11.1 (built 2026-11-17T13:28:58Z)

@@ -1,0 +1,4 @@
+# m5-air.local, 2026-12-05T21:18:30Z (read-only capture by Claude over ssh, operator-approved), macOS 26.5.1, cloudflared 2026.11.1
+# jq '{name, sources: [.spec.sources[] | {chart, target: .targetRevision}], revs: .status.sync.revisions}' per app
+{"name":"kube-prometheus-stack","sources":[{"chart":null,"target":"deploy/hub"},{"chart":"kube-prometheus-stack","target":"67.9.0"}],"revs":["4b644df9fd24baa5183e688c21b85b58c13b4c4c","67.9.0"]}
+{"name":"trivy-operator","sources":[{"chart":null,"target":"deploy/hub"},{"chart":"trivy-operator","target":"0.34.0"}],"revs":["4b644df9fd24baa5183e688c21b85b58c13b4c4c","0.34.0"]}
