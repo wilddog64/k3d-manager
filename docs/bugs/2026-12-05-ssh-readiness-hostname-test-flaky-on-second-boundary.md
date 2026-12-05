@@ -1,11 +1,10 @@
 # `shopping_cart.bats` "SSH readiness stops immediately when the target hostname cannot resolve" fails when the run crosses a second boundary
 
-**Status:** OPEN — captured 2026-12-05
+**Status:** LANDED — test-only fix in `scripts/tests/plugins/shopping_cart.bats`, same commit as this status (operator, 2026-12-05: "go with your recommendation"); Claude verify: file 42/42 bash 5 and 3.2, 30/30 repeats, forced `after 1s` passes new / fails old, mutants (retry → hangs to timeout, probe twice → red); VERIFIED once CI is green
 **Priority:** P1 (release-branch CI red on the v1.48.0 release PR head; test-only, production behaviour is correct)
 **Introduced by:** v1.43.5 (`401e4eca`, the test's exact `after 0s` assertion)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-05 (Claude test-only fix, or Luna dispatch)
 **Prior art:** not run — vector store unavailable. Slug glob `ssh-readiness`: `docs/bugs/2026-10-21-k3s-aws-ssh-readiness-timeout-hides-failure-cause.md` (read, different root cause: it added the classified message this test checks)
 
 ## What happened

@@ -269,18 +269,21 @@
 }
 
 @test "SSH readiness stops immediately when the target hostname cannot resolve" {
+  probe_count="${BATS_TEST_TMPDIR}/ssh-probes"
+  : > "$probe_count"
   run bash -c '
-    SCRIPT_DIR="$(pwd)/scripts" K3DM_SSH_READY_TIMEOUT=180 bash -c '\''
+    SSH_PROBE_COUNT="'"$probe_count"'" SCRIPT_DIR="$(pwd)/scripts" K3DM_SSH_READY_TIMEOUT=180 bash -c '\''
       source scripts/lib/system.sh
       source scripts/lib/core.sh
       source scripts/plugins/shopping_cart.sh
       _err() { printf "%s\\n" "$*"; return 1; }
-      ssh() { printf "ssh: Could not resolve hostname ubuntu: Name or service not known\\n" >&2; return 255; }
+      ssh() { printf "probe\\n" >> "$SSH_PROBE_COUNT"; printf "ssh: Could not resolve hostname ubuntu: Name or service not known\\n" >&2; return 255; }
       _ubuntu_k3s_wait_ssh_ready ubuntu ubuntu key
     '\''
   '
   [ "$status" -ne 0 ]
-  [[ "$output" == *"after 0s (budget 180s): hostname resolution failed"* ]]
+  [ "$(wc -l < "$probe_count" | tr -d " ")" -eq 1 ]
+  [[ "$output" =~ after\ [01]s\ \(budget\ 180s\):\ hostname\ resolution\ failed ]]
 }
 
 @test "SSH readiness deadline includes probe time and caps the final wait" {
