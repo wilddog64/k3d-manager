@@ -1,5 +1,6 @@
 
 - 2026-12-05 — Copilot #1 fix LANDED 80ebd257 (v148-ci-email-new-branch): verify yamllint, bats 17/17 bash 5+3.2, red on pre-fix, 4/4 mutants (via CI_WORKFLOW_PATH copies); offline_tested mark; both PR #169 Copilot threads resolved. VERIFIED after CI green.
+- 2026-12-05 — PR #21 merged 31fa1f78 (operator admin merge; enforce_admins restored). Pin bumped to 31fa1f78 on k3d-manager-v1.49.0. Waiting on operator: make hub-deploy REF=<v1.49.0 head> → Claude E2 for both fixes.
 - 2026-12-05 — tw-stock-demo PR #21 Neon review APPROVE, no findings (docs/issues/2026-12-05-tw-stock-demo-pr21-neon-review.md). Waiting on operator: review/argon + merge #21.
 - 2026-12-05 — Both ArgoCD-noise fixes LANDED + offline_tested: k3d-manager 7335abeb (appset ignoreDifferences; new argocd_tw_stock_demo_appset.bats both shells, pre-fix red, 6 mutants red) and tw-stock-demo f1d6be0 (HookSucceeded,BeforeHookCreation; make test-all green, pre-fix + 3 mutants red, YAML diff = 1 annotation). tw-stock-demo PR #21 open; Neon PR review running (tsd-pr21-neon-review). Then operator merges #21 → Claude bumps pin → operator hub-deploy → E2 live check both.
 - 2026-12-05 — Dispatched to Luna: v149-tsd-appset-ignore-sts (k3d-manager v1.49.0) and tsd-v0019-hook-cleanup (tw-stock-demo v0.0.19, branch pushed from main 16d20fe). WIP 2/3. Claude verifies on exit.
