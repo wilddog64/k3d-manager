@@ -8,7 +8,7 @@
 **Introduced by:** pre-existing (default chosen when Flash was offered; Flash withdrawn upstream by 2026-12-01)
 **Should have been caught by:** none
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-12-05 (spec rev 2 awaiting intents)
+**Waiting on:** fix running — since 2026-12-05 (slug v149-webhook-model-neon)
 **Prior art:** `docs/bugs/2026-12-01-agy-argon-model-retired-dispatch-default.md` (exact read) — same upstream cause, different component; kept separate (that fix does not touch the webhook)
 
 ## What happened
