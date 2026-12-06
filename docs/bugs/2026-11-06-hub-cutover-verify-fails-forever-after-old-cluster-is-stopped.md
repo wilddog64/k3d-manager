@@ -1,6 +1,7 @@
 # Bug: `make hub-cutover-forwards` can never pass once the old hub's cluster is stopped
 
-**Status:** VERIFIED — restated 2026-11-07 by Claude, verification already recorded below; was: LANDED `03f40c0a`, VERIFIED: offline verification recorded 2026-11-06 (independent 20/20; 7 red pre-fix) and live E2 passed on the M5 2026-11-06.
+**Status:** OPEN — recurrence 2026-12-06: the old hub's cluster is now deleted, not stopped, and verify fails again; the 2026-11-06 fix (`03f40c0a`) covers a stopped cluster only. Earlier status: VERIFIED 2026-11-07 (offline 20/20, live E2 on the M5 2026-11-06).
+**Waiting on:** dispatch — since 2026-12-06
 **Priority:** P2
 **Severity:** medium. The tunnel fix `8e5f8831` cannot be rolled out, so the M4's dispatch and test metrics and shipped logs stay off the M5. Worse, after three minutes the failure tells the operator to run `make hub-cutover-rollback` against a healthy hub.
 **Approval:** Filing: Claude, 2026-11-06, told the operator when reporting the failed rollout. Dispatch: operator, 2026-11-06 ("please dispatch P2 and P3 to Luna").
@@ -78,3 +79,30 @@ interface:
 ## Live E2, 2026-11-06, M5
 
 `make hub-cutover-forwards` run by the operator with the M4 cluster stopped. Printed `old cluster on m4-air.local is stopped; old controller cannot act`. Report rows: `pass` 14:54:12Z, `forwards-pass` 14:54:26Z. The same run printed `unknown` from Hermes and an untested webhook health, which it should not have accepted; filed as `docs/bugs/2026-11-06-hub-cutover-verify-accepts-hermes-unknown.md`.
+
+## Recurrence — 2026-12-06: the old cluster is deleted
+
+**Priority:** P2 (proposed; same urgency as the original: the forwards step cannot run, nothing is down)
+**Introduced by:** `03f40c0a` (its N3 deliberately fails when no container exists)
+**Should have been caught by:** spec (the 2026-11-06 fix did not consider the cluster being removed after the 7-day rollback window)
+**Introducing change reviewed:** unknown
+**Prior art:** this doc (identifier pass `verify_old_controller_stopped`, `hub-cutover-forwards`); `make find-similar-docs` on the hub returned nothing closer — appended Recurrence
+**Fix spec:** [`v1.49.0-dispatch-prior-art-a0b1-hub-cutover-verify-deleted-old-cluster.md`](../plans/v1.49.0-dispatch-prior-art-a0b1-hub-cutover-verify-deleted-old-cluster.md) (enabling child of plan 3 A0b)
+
+**What happened.** On the M5, 2026-12-06 ~12:10 PST, the operator ran `make hub-cutover-forwards` to roll out A0b (the m4
+webhook forward, landed `f6e8b100`, promoted `6166e84f`). Every verify attempt printed
+`error: context "k3d-k3d-cluster" does not exist`, then `hub-cutover: verify attempt N/18 failed`. The operator pressed
+Ctrl-C before attempt 18, so no `verify-failed` row was written (the report's last row is still `forwards-pass`).
+
+**Capture** (Claude, on m4-air.local, read-only, 2026-12-06T20:16:56Z; k3d v5.8.3, Docker 29.8.2 on OrbStack):
+- `kubectl --context k3d-k3d-cluster -n cicd get statefulset/argocd-application-controller`:
+  `error: context "k3d-k3d-cluster" does not exist`, rc 1.
+- `kubectl config get-contexts -o name`: `ubuntu-hostinger`, `ubuntu-k3s` (rc 0).
+- `k3d cluster list -o json`: `[]` (rc 0).
+- `docker ps -a --format '{{.Names}}' --filter 'name=^k3d-k3d-cluster-'`: no output, rc 0.
+
+**Cause.** `verify_old_controller_stopped` falls back to Docker when the old API fails, and requires at least one
+container (`[[ -n "$containers" ]] || return 1`). That rule is right for a wrong context name, but a deleted cluster
+looks the same from the old host. A deleted cluster proves even more strongly than a stopped one that the old controller
+cannot act.
+
