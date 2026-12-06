@@ -1,3 +1,4 @@
+- 2026-12-06 — Landed v149-p2-a (basket b4e07ad3) and v149-p3-d1a (00dcde0c), offline_tested; dispatched v149-p3-d1.
 - 2026-12-06 — Dispatched v149-p3-d1a, v149-p2-b, v149-p2-a (intents approved).
 - 2026-12-06 — Groom: 10 bugs triaged (4 P2 fix-now), 140 ideas decided (1 promoted to backlog #1, 2 lane), v1.50.0 marked refresh; docs/grooming/2026-12-06.md.
 - 2026-12-06 — Plan 3 A0c (m4 prior-art lookup client) LIVE-VERIFIED; plan 3 A0 transport complete (A0a, A0b, A0b1, A0c all LIVE-VERIFIED).
