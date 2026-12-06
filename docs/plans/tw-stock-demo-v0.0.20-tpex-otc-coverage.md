@@ -1,13 +1,32 @@
-# tw-stock-demo v0.0.20 — 上櫃 (TPEx/OTC) valuation, institutional flows and index
+# tw-stock-demo v0.0.20 — 上櫃 (TPEx/OTC) valuation and institutional flows
 
-**Status:** SPEC — 2026-12-06; awaiting /spec-review, Neon review and intent approval; schedule time tuned after the Mon 2026-12-07 captures (does not block review); was DRAFT — sources proven 2026-12-06 (fixtures `6942cde`)
+**Status:** SPEC rev 2 — 2026-12-06; Neon review 1 (10 findings, NEEDS FIXES) addressed; the CronJob minute (Change 4) is filled in from the Mon 2026-12-07 captures (rev 3) before intent approval; sources proven 2026-12-06 (fixtures `6942cde`)
 **Filed:** 2026-12-05
 **Operator decision (2026-12-05):** "yes" to filing a plan stub for TPEx coverage (OOB project: no ideas row)
 **Operator decision (2026-12-06):** "go with your recommendation" — v0.0.20 is valuation and flows only; the TPEx index moves to a later version as accumulate-from-now (no history source); weekday publish-time captures taken by Claude on Mon 2026-12-07.
 **Intent approved:** (pending)
 **Repo / branch:** `wilddog64/tw-stock-demo`, branch `v0.0.20` from `main` `31fa1f7` (created 2026-12-06)
 **Implementer:** Luna (codex). **Verifier:** Claude.
-**Risk:** low to medium (new external sources; exporter and schema touch)
+**Risk:** low to medium (new external sources; exporter and schedule touch)
+
+## Rev 2 changes (Neon review 1, `tsd-v0020-spec-neon`)
+
+1. HIGH: `ForeignDealers-Difference` is `0` in both fixture rows, so the fixture alone cannot tell the combined foreign
+   key from the foreign-excluding-dealers key. N4's test now edits an in-memory copy, as
+   `tests/test_parse.py:28-34` does for T86.
+2. HIGH: the stale-data line now fires only on non-empty rows whose newest `trade_date` is **older** than `latest`
+   (TPEx can be newer than TWSE).
+3. HIGH: `latest` comes from TWSE bars only, so an OTC-only ticker list skipped TPEx without any message. The TPEx block
+   now runs whenever an `otc` ticker is configured. M2 names the two new endpoints only (the bars endpoint is still
+   fetched per OTC ticker, unchanged).
+4. MEDIUM: the TPEx endpoints serve only the latest day, so a run that is sometimes early **loses** a day for good. The
+   CronJob time is back in scope (Change 4, value from Monday's captures). E2 proves M1 only.
+5. MEDIUM: valuation and flows are isolated from each other as well as from TWSE. `daily` is in `interface`.
+6. MEDIUM: the old N6 (existing test bodies unchanged) moved to What NOT to do as a diff check; N6 now pins the
+   stale-line rules from item 2 and the OTC-only case from item 3.
+7. MEDIUM: Contract readers rebuilt with file:line (tests, writers, schema, SQL tests, dashboard `:113`).
+8. MEDIUM: CHANGELOG uses the repo's `## v0.0.20 (unreleased)` with flat bullets.
+9. LOW: `tests/fixtures/README.md` removed from Files. Stale DRAFT text removed. E1 names the doc inspection.
 
 ## Problem
 
@@ -21,13 +40,14 @@ TWSE-only today, so OTC rows stay empty:
 | Institutional net buy/sell (三大法人) | TWSE `T86` | no flows for OTC stocks |
 | Market index | TWSE `MI_5MINS_HIST` (TAIEX) | no 櫃買指數 |
 
-## Scope (to be firmed up before review)
+## Scope
 
 1. Valuation and institutional flows for `otc` tickers from TPEx open data, written into the existing
    `valuation.csv` / `flows.csv` with the same columns.
+3. The daily CronJob time, so the run comes after TPEx publishes the day (Change 4).
 2. ~~Optionally the TPEx index~~ — out of v0.0.20 (operator 2026-12-06); later version, accumulated daily from `tpex_index` + `tpex_daily_trading_index`, since neither serves history.
 
-## Before spec review
+## Before spec review (done; kept for the record)
 
 - **Prove the sources first** (k3d-manager rule "prove external behaviour"): read-only captures of the TPEx endpoints
   for valuation, institutional trading and the index (URL, host, date, response shape, ROC-date format, publish time),
@@ -58,6 +78,8 @@ foreign difference (what `parse_t86` builds as `r[4] + r[7]`), `trust_net`, `dea
 exactly: a leading space in `" Foreign Investors … (Foreign Dealers excluded)-Total Sell"`, `"Foreign Dealers-TotalSell"`,
 `"ForeignInvestorsInclude MainlandAreaInvestors-Difference"` (inner space), and an extra `"Dealers -TotalSell"`
 (214132, not equal to `Dealers-TotalSell` 232959; meaning unknown, do not use).
+`ForeignDealers-Difference` is `0` in both fixture rows (6488, 5347), so the fixture alone cannot distinguish the combined
+foreign key from the excluding-dealers key; tests that pin the key edit an in-memory copy.
 
 Findings that shape the spec:
 - **Index history:** `tpex_index` and `tpex_daily_trading_index` serve the current month only and take no date
@@ -66,16 +88,19 @@ Findings that shape the spec:
 - **Two date formats** in one family: ROC (`1151204`) everywhere except `tpex_index` (Gregorian).
 - **Publish time unknown for a weekday:** Last-Modified on Saturday 15:30 GMT (23:30 Taipei) looks like a nightly
   regeneration, not the first publish. The daily CronJob runs 07:30 UTC (15:30 Taipei); whether Friday's data is out by
-  then is unproven. **Owed before dispatch:** captures of the four endpoints' `Date` and Last-Modified on a trading day
+  then is unproven. **Owed before intent approval (rev 3 fills Change 4):** captures of the four endpoints' `Date` and Last-Modified on a trading day
   at about 07:00, 07:30 and 09:00 UTC (first chance Mon 2026-12-07). Scheduled (operator 2026-12-06: "schedule … off launchd"): one-off LaunchAgent `com.k3d-manager.tpex-weekday-capture` on m4 (kept awake by caffeinate), 06:57Z, 07:27Z, 09:03Z Mon 2026-12-07; script `~/.local/share/k3d-manager/tpex-weekday/capture.sh`, results in `…/tpex-weekday/summary.txt` and one directory per run; the agent removes its plist and unloads itself after three runs or after 10:00Z. Next session: read `summary.txt` into this plan; a missing run stays missing.
 
-## Design decision: robust to publish time (Claude, 2026-12-06, operator "yes, please start writing v0.0.20 spec")
+## Design decision: publish time (Claude, 2026-12-06; rev 2 after Neon)
 
 Each TPEx row carries its own `Date`, and `load.sql` upserts on `(code, trade_date)`. So a run that sees the previous
 day's TPEx data writes correct rows for that earlier date (an idempotent re-upsert), never today's date with stale
-numbers. The only cost of running before TPEx publishes is a missing day for OTC rows. The run logs that case on
-stderr. Monday's captures decide whether the CronJob time (`deploy/jobs.yaml:8`, `30 7 * * 1-5`) moves. That is a
-separate one-line change with its own intent, outside this spec.
+numbers. But the endpoints take no date and serve only the latest trading day. If day T's run is early and day T+1's
+run is late enough, **day T's OTC rows are never written**. A run that is always early is consistent (OTC lags one
+trading day). A run that is sometimes early loses days. So the run time is part of this spec (Change 4). It is set
+from Monday's captures to a time after TPEx's first weekday publish, with margin. The stderr line (Change 2) makes an
+early run visible, and `docs/operations.md` tells the operator to re-run the Job by hand before the next trading day,
+exactly as it already does for a failed run (`docs/operations.md:64`).
 
 ## Change
 
@@ -83,26 +108,46 @@ separate one-line change with its own intent, outside this spec.
    - `parse_tpex_peratio(data, allowed=None)`: for each row whose stripped `SecuritiesCompanyCode` is in `allowed`
      (default: every configured code), emit `code`, `trade_date=roc_date(r["Date"])`, `pe=number(r.get("PriceEarningRatio"))`,
      `dividend_yield=number(r.get("YieldRatio"))`, `pb=number(r.get("PriceBookRatio"))`.
-   - `parse_tpex_3insti(data, allowed=None)`: same filter. `trade_date=roc_date(r["Date"])`; `foreign_net`, `trust_net`,
-     `dealer_net`, `total_net` from these exact keys, read with `r[key]` (a missing key raises, so an upstream rename
-     fails the whole source loudly instead of writing zeros): `"ForeignInvestorsInclude MainlandAreaInvestors-Difference"`,
-     `"SecuritiesInvestmentTrustCompanies-Difference"`, `"Dealers-Difference"`, `"TotalDifference"`. Each value is
-     `int(number(v) or 0)`, as `parse_t86` does. Never read `"Dealers -TotalSell"`.
+   - `parse_tpex_3insti(data, allowed=None)`: same filter, with `trade_date=roc_date(r["Date"])`.
+     - `foreign_net`, `trust_net`, `dealer_net` and `total_net` come from these exact keys, read with `r[key]`:
+       `"ForeignInvestorsInclude MainlandAreaInvestors-Difference"`, `"SecuritiesInvestmentTrustCompanies-Difference"`,
+       `"Dealers-Difference"`, `"TotalDifference"`.
+     - A missing key raises, so an upstream rename fails the whole source loudly instead of writing zeros.
+     - Each value is `int(number(v) or 0)`, as `parse_t86` does.
+     - Never read `"Dealers -TotalSell"` or the foreign-excluding-dealers difference.
 2. `stockdemo/export.py`:
    - `urls()` gains `"tpex_valuation": "https://www.tpex.org.tw/openapi/v1/tpex_mainboard_peratio_analysis"` and
      `"tpex_flows": "https://www.tpex.org.tw/openapi/v1/tpex_3insti_daily_trading"`.
-   - In `daily()`, inside `if latest:`, after the TWSE valuation/flows blocks: when at least one configured ticker is
-     `otc`, fetch each TPEx endpoint **once** (not per ticker), parse with `allowed` = the `otc` codes, and extend `vals` / `flows`.
-     Each source sits in its own `try/except Exception`, printing `TPEx valuation: <exc>` / `TPEx flows: <exc>` to stderr.
-     A TPEx failure never removes TWSE rows, and a TWSE failure never removes TPEx rows.
-   - For each TPEx source whose parsed rows all carry a `trade_date` other than `latest`, print one stderr line
-     `TPEx <valuation|flows>: data date <d>, latest <latest> (not yet published)` and keep the rows.
-   - No `otc` ticker configured → no TPEx valuation/flows request. Exit code rules are unchanged (bars only).
-     `backfill()` is unchanged.
-3. Docs: `docs/data-sources.md` (two rows: endpoint, dates in ROC, shares, irregular keys, current day only),
-   `docs/architecture.md:39-40` (daily step names the TPEx sources) and its failure table, `docs/operations.md:66`
-   (the symptom row adds "OTC rows missing for a day: the run came before TPEx published; see the `not yet published` stderr line"),
-   `CHANGELOG.md` `[Unreleased]` `### Added`.
+   - In `daily()`, after the existing `if latest:` block and before `_write`, add a separate block. Let
+     `otc = [c for c, m in tickers() if m == "otc"]`. When `otc` is non-empty, whether or not `latest` is set:
+     - fetch each new endpoint **once** (not per ticker), parse with `allowed=otc`, and extend `vals` / `flows`;
+     - valuation and flows each sit in their **own** `try/except Exception`, printing `TPEx valuation: <exc>` /
+       `TPEx flows: <exc>` to stderr. A failure of one never removes the other's rows or any TWSE rows, and a TWSE
+       failure never removes TPEx rows.
+   - Stale-data line: when `latest` is set and a TPEx source parsed **non-empty** rows whose newest date
+     `d = max(r["trade_date"] for r in rows)` is **older** than `latest` (`d < latest`), print one stderr line
+     `TPEx <valuation|flows>: data date <d ISO>, latest <latest ISO> (not yet published)` and keep the rows. A TPEx date
+     equal to or newer than `latest` prints nothing.
+   - No `otc` ticker configured: no request to either new endpoint, and no new stderr output.
+   - Exit code rules are unchanged (bars only). `backfill()` and the per-ticker `urls()["tpex"]` bars fetch are unchanged.
+3. Docs:
+   - `docs/data-sources.md`: two rows (endpoint, dates in ROC, shares, irregular keys, current day only). Also update
+     `:32`, the publishing-times line, with the measured TPEx publish time and the new run time.
+   - `docs/architecture.md`: `:8` and `:38` get the new schedule; `:39-40` (the daily step) names the TPEx sources; the
+     failure table gets a TPEx row.
+   - `docs/operations.md` (symptom table near `:64-66`): add the row "OTC valuation/flows missing for a day: the run
+     came before TPEx published (stderr `not yet published`); re-run the daily Job by hand before the next trading day".
+   - `CHANGELOG.md`: a new `## v0.0.20 (unreleased)` section above `## v0.0.19 (unreleased)`, with flat `- ` bullets
+     matching existing entries.
+4. `deploy/jobs.yaml:8`: `schedule` changes from `"30 7 * * 1-5"` to **`<set in rev 3 from the Mon 2026-12-07
+   captures>`**, a UTC weekday time after TPEx's first publish of both endpoints, with at least 30 minutes' margin.
+   `backoffLimit`, command and image are unchanged.
+
+## Captures still owed (rev 3)
+
+`~/.local/share/k3d-manager/tpex-weekday/summary.txt` after the 06:57Z, 07:27Z and 09:03Z runs on Mon 2026-12-07.
+Rev 3 records each run's `Date` and Last-Modified per endpoint, picks the schedule and fills Change 4. If no run saw
+Monday's data, the schedule decision goes to the operator with the evidence. A missing run stays missing.
 
 ## Files
 
@@ -110,68 +155,102 @@ separate one-line change with its own intent, outside this spec.
 |---|---|
 | `stockdemo/parse.py` | two parsers |
 | `stockdemo/export.py` | two URLs, TPEx block in `daily()` |
+| `deploy/jobs.yaml` | CronJob `schedule` only |
 | `tests/test_parse.py` | parser tests (new functions only) |
 | `tests/test_export.py` | daily tests (new functions only; no existing test body changes) |
-| `tests/fixtures/README.md` | only if a new fixture is added (none planned) |
 | `docs/data-sources.md`, `docs/architecture.md`, `docs/operations.md`, `CHANGELOG.md` | docs |
 
 ## Contract readers
 
-- `valuation.csv` / `flows.csv` columns (`export.py:24-25`), unchanged. Readers: `sql/load.sql:4-9` (upsert on
-  `(code, trade_date)`), unchanged.
-- Tables `valuation` / `inst_flow`: `dashboards/tw-stock-demo.json:102` (flows panel) and `:139-149` (valuation:
-  `DISTINCT ON (v.code)` latest row). OTC rows now appear, with no query change. `docs/data-model.md:61-62,70`, unchanged.
-- `urls()` keys: `tests/test_export.py:9` maps URL substrings to fixtures. The new paths (`tpex_mainboard_peratio_analysis`,
-  `tpex_3insti_daily_trading`) match no existing key. The existing test's `fake` raises `AssertionError` for them,
-  `daily()` catches that, and its assertions still hold. The worker must confirm this by running the unchanged test.
+Built by grep at `6942cde` (`git grep -n "valuation\|inst_flow\|flows\|urls()\|STOCKDEMO_TICKERS\|schedule"`).
+
+**CSV writers and columns**
+- `stockdemo/export.py:24-25` (`VAL_FIELDS`, `FLOW_FIELDS`): unchanged.
+- Writer `stockdemo/export.py:80` (`daily()` `_write`): now includes TPEx rows.
+- Writer `stockdemo/export.py:111` (`backfill()`): header-only `valuation.csv` / `flows.csv`, unchanged.
+
+**SQL and schema**
+- `sql/load.sql:4-9`: upsert on `(code, trade_date)`. Unchanged.
+- `sql/schema.sql:2-3`: `valuation` metrics are nullable, so an empty TPEx P/E (loss-making company, `number("")` →
+  None) loads. `inst_flow` columns are `NOT NULL`; the parser's `int(number(v) or 0)` never yields None. Unchanged.
+- `tests/test_sql.py:501-502, 519, 536, 581`: load and upsert tests on these tables. Unchanged; they stay green.
+
+**Dashboards**
+- `dashboards/tw-stock-demo.json:113`: the flows `rawSql` reads `inst_flow` per `${code}`.
+- `dashboards/tw-stock-demo.json:149`: the valuation `rawSql` shows the `DISTINCT ON (v.code)` latest row, with its
+  `MM/DD` date shown.
+- OTC rows now appear with no query change. A lagging OTC row shows its older date visibly.
+- `tests/test_assets.py:13` (`PANEL_2_SQL`, verbatim): unchanged.
+- `docs/data-model.md:61-62,70`: unchanged.
+
+**`urls()` keys and `daily()` test fakes**
+- `tests/test_export.py:8-22` (`test_daily_headers_and_degrade`): uses the default tickers (includes `6488:otc`).
+  Its `fake` raises `AssertionError` for the new paths. `daily()` catches that, and its assertions still hold, including
+  `flows.csv` with one line when T86 fails, because TPEx flows also fail there.
+- `tests/test_export.py:41-48` (`test_daily_ticker_names`, `2330:tse,6488:otc`): its fake raises `StopIteration` for
+  unknown URLs, which is caught by `except Exception`.
+- `tests/test_export.py:88-101, 144-170, 181-197, 214`: set `STOCKDEMO_TICKERS="2330:tse"`, so no TPEx request.
+  `:167` asserts `result.err == ""`, which holds only because no new stderr line appears without an `otc` ticker.
+- All unchanged. The worker confirms by running them unedited.
+
+**Schedule readers** (`deploy/jobs.yaml:8`)
+- `docs/architecture.md:8, 38` and `docs/data-sources.md:32` are updated (Change 3).
+- No test reads the schedule string (`git grep -n schedule -- tests` is empty at `6942cde`).
 
 ## Acceptance
 
 ```yaml
 must:
   - id: M1
-    text: With 6488:otc configured and the 2026-12-04 fixtures, daily() writes valuation.csv row 6488,2026-12-04,32.55,1.33,2.09 and flows.csv row 6488,2026-12-04,-810174,905,-106151,-915420, alongside the TWSE rows.
+    text: With 6488:otc configured and the 2026-12-04 fixtures, daily() writes valuation.csv row 6488,2026-12-04,32.55,1.33,2.09 and flows.csv row 6488,2026-12-04,-810174,905,-106151,-915420, alongside the TWSE rows, also when 6488:otc is the only configured ticker.
   - id: M2
-    text: Each TPEx endpoint is requested exactly once per daily run, and not at all when no otc ticker is configured.
+    text: Each new TPEx endpoint (tpex_valuation, tpex_flows) is requested exactly once per daily run, even with several otc tickers, and not at all when no otc ticker is configured.
   - id: M3
-    text: A TPEx data date older than the TWSE latest date keeps the rows under their own date and prints the "not yet published" line.
+    text: A TPEx data date older than the TWSE latest date keeps the rows under their own date and prints the "not yet published" line; an equal or newer TPEx date, or no parsed TPEx rows, prints no such line.
   - id: M4
-    text: make test-all is green; docs name the two TPEx sources and the publish-time symptom.
+    text: make test-all is green; docs name the two TPEx sources, the new run time and the publish-time symptom; the CronJob schedule is the rev 3 value.
 must_not:
   - id: N1
     text: OTC stocks get no valuation or flows rows from daily().   # red on 6942cde (v0.0.20 branch, pre-change)
   - id: N2
-    text: A TPEx failure removes TWSE valuation/flows rows, or a TWSE failure removes TPEx rows, or either changes the exit code.   # mutant - one try around both TPEx and TWSE blocks
+    text: A TPEx valuation failure removes TPEx flows rows (or the reverse), a TPEx failure removes TWSE valuation/flows rows, a TWSE failure removes TPEx rows, or any of these changes the exit code.   # red on 6942cde (no TPEx rows); mutants - one try around both TPEx sources; one try around TPEx and TWSE
   - id: N3
     text: A renamed TPEx flows column becomes zeros instead of failing the flows source.   # mutant - r.get(key) instead of r[key]
   - id: N4
-    text: flows uses Dealers -TotalSell, or foreign_net omits mainland/foreign dealers.   # mutant - foreign excl. dealers key
+    text: foreign_net uses the foreign-excluding-dealers difference, or dealer_net uses "Dealers -TotalSell" or anything but Dealers-Difference.   # test edits an in-memory copy of the fixture so ForeignDealers-Difference is non-zero (fixture value is 0) and "Dealers -TotalSell" differs; mutants - foreign excl. dealers key; dealer key
   - id: N5
-    text: TPEx rows are stamped with the TWSE latest date instead of their own Date.   # mutant - trade_date=latest
+    text: TPEx rows are stamped with the TWSE latest date instead of their own Date.   # mutant - trade_date=latest; test uses a TWSE latest later than 2026-12-04
   - id: N6
-    text: An existing test function body changes or is removed.
+    text: The "not yet published" line appears when the TPEx date is equal to or newer than latest, or when no TPEx rows parsed, or TPEx is skipped because latest is None.   # mutants - != instead of <; all() over empty rows; TPEx block inside if latest
 evidence:
   - id: E1
     kind: offline
     proves: [M1, M2, M3, M4, N1, N2, N3, N4, N5, N6]
-    command: by Claude - make test-all in tw-stock-demo (pyflakes, pytest, Docker test-sql); new tests red on 6942cde; each named mutant red; existing test bodies unchanged
+    command: by Claude - make test-all in tw-stock-demo (pyflakes, pytest, Docker test-sql); new tests red on 6942cde where marked; each named mutant red; diff check that no existing test function body in tests/test_parse.py or tests/test_export.py changed or was removed (vs 6942cde); Claude reads the doc and CHANGELOG diffs for M4 and checks deploy/jobs.yaml schedule equals the rev 3 value
     intent: "Proves before release that the OTC stock gets its P/E, yield, P/B and institutional buy/sell numbers from TPEx, with the exact figures TPEx published for 2026-12-04, and that one source failing never wipes out the other."
   - id: E2
     kind: live
-    proves: [M1, M3]
-    command: after the PR merges, the pin bump syncs and the next weekday CronJob runs - Claude reads (read-only) the export log and the valuation and inst_flow rows for 6488 on the newest trade date, and the Grafana valuation panel shows 6488
-    intent: "After the next weekday run, the dashboard's valuation table and flows chart show the OTC stock 6488 with that day's numbers; if TPEx had not published yet, the log says so and the next run fills in."
+    proves: [M1]
+    command: after the PR merges, the pin bump syncs and the next weekday CronJob runs at the new time - Claude reads (read-only) the export log and the valuation and inst_flow rows for 6488, checks their trade_date is that day (not the previous trading day), and the Grafana valuation panel shows 6488
+    intent: "After the next weekday run, the dashboard's valuation table and flows chart show the OTC stock 6488 with that same day's numbers, which shows the new run time comes after TPEx publishes."
 interface:
   - stockdemo.parse.parse_tpex_peratio, parse_tpex_3insti
   - stockdemo.export.urls keys tpex_valuation, tpex_flows
+  - stockdemo.export.daily (valuation.csv / flows.csv rows and stderr lines)
+  - deploy/jobs.yaml stock-demo-daily schedule
 ```
 
 ## What NOT to do
 
-- Do NOT edit this spec or the frozen run spec. Do NOT update k3d-manager files, create a PR, skip hooks, or touch files outside `## Files`.
-- Do NOT change `deploy/jobs.yaml` (the schedule is a separate change), `sql/`, dashboards, `backfill()`, the MIS poller or FinMind.
+- Do NOT edit this spec or the frozen run spec. Do NOT update k3d-manager files, create a PR, skip hooks, or touch files
+  outside `## Files`.
+- Do NOT change any existing test function body in `tests/test_parse.py` or `tests/test_export.py`, and do NOT remove
+  one (diff-checked against `6942cde`).
+- Do NOT change `deploy/jobs.yaml` beyond the `schedule` value, `sql/`, dashboards, `backfill()`, the per-ticker bars
+  fetch, the MIS poller or FinMind. Do NOT add or edit fixture files.
 - Do NOT add the TPEx index, 興櫃 stocks, retries, or a second CronJob.
-- Do NOT reach the network in tests. Use the `6942cde` fixtures through `fixture_data` and monkeypatched `fetch.get_json`.
+- Do NOT reach the network in tests. Use the `6942cde` fixtures through `fixture_data` and monkeypatched
+  `fetch.get_json`, and edit in-memory copies for N4.
 
 ## Worker environment
 
@@ -181,3 +260,4 @@ No network. Gate: `make test-all` (Docker available for `test-sql`; if Docker is
 
 - Emerging-market (興櫃) stocks.
 - Changing FinMind backfill or the MIS poller.
+- The TPEx index (a later version, accumulated daily).
