@@ -1,6 +1,7 @@
 #!/usr/bin/env bats
 
 setup() {
+  unset HUB_OLD_CLUSTER_DELETED
   REPO="$(cd "${BATS_TEST_DIRNAME}/../../.." && pwd)"
   WORK="$(mktemp -d "${BATS_TEST_TMPDIR}/hub-cutover.XXXXXX")"
   ROOT="$WORK/repo"
@@ -120,11 +121,29 @@ if [[ "$2" == curl\ -* ]]; then
   echo "${STUB_FORWARD_BODY:-OK}"; exit 0
 fi
 if [[ "$2" == *'get statefulset'* ]]; then
+  if [[ "$2" == *'get statefulset/argocd-application-controller'* && "${STUB_OLD_CONTEXT_MISSING:-0}" == 1 ]]; then
+    # Read-only capture: m4-air.local, 2026-12-06; deleted k3d context.
+    echo 'error: context "k3d-k3d-cluster" does not exist' >&2
+    exit 1
+  fi
   if [[ "$2" == *'get statefulset/argocd-application-controller'* && "${STUB_OLD_API_REFUSES:-0}" == 1 ]]; then
     echo 'The connection to the server 127.0.0.1:55730 was refused' >&2
     exit 1
   fi
   if [[ "$2" == *readyReplicas* ]]; then echo "${STUB_OLD_READY:-0}"; else cat "$WORK_OLD_REPLICAS"; fi
+  exit 0
+fi
+if [[ "$2" == *'kubectl config get-contexts'* ]]; then
+  [[ "${STUB_OLD_CONTEXTS_FAIL:-0}" == 0 ]] || exit 1
+  default_contexts=$'k3d-k3d-cluster\nubuntu-hostinger'
+  printf '%s\n' "${STUB_OLD_CONTEXTS-$default_contexts}"
+  exit 0
+fi
+if [[ "$2" == *'k3d cluster list'* ]]; then
+  [[ "${STUB_OLD_K3D_FAIL:-0}" == 0 ]] || exit 1
+  # Read-only capture: m5-air.local, 2026-12-06, k3d v5.9.0.
+  default_k3d='[{"name":"k3d-cluster"}]'
+  printf '%s\n' "${STUB_OLD_K3D_JSON-$default_k3d}"
   exit 0
 fi
 if [[ "$2" == *'docker ps -a'* ]]; then
@@ -787,6 +806,122 @@ STUB
   [ "$status" -ne 0 ]
   [[ "$output" == *'cannot ssh to m4-air.local without a password'* ]]
   run grep -q 'scale statefulset' "$CALLS"
+  [ "$status" -eq 1 ]
+}
+
+clean_deleted_stubs() {
+  export STUB_OLD_CONTEXT_MISSING=1 STUB_DOCKER_ALL='' STUB_OLD_CONTEXTS=$'ubuntu-hostinger\nubuntu-k3s' STUB_OLD_K3D_JSON='[]'
+}
+
+prepare_deleted_verify() {
+  [[ "$HOME" == "$WORK/home" && "$ROOT" == "$WORK/repo" ]] || false
+  mkdir -p "$HUB_CUTOVER_STATE_DIR"
+  : > "$HUB_CUTOVER_STATE_DIR/stopped-on-old"
+  printf '%s\n' com.k3d-manager.ssh-tunnel com.k3d-manager.ssh-tunnel-vault > "$LOADED_FILE"
+}
+
+last_verify() {
+  jq -r '.[-1].verify' "$HUB_CUTOVER_STATE_DIR/hub-cutover-report.json"
+}
+
+@test "deleted old cluster passes only with explicit opt-in and allows forwards" {
+  prepare_deleted_verify
+  clean_deleted_stubs
+  run env HUB_OLD_CLUSTER_DELETED=1 "$ROOT/bin/hub-cutover" --verify
+  [ "$status" -eq 0 ]
+  [[ "$output" == *'is deleted (HUB_OLD_CLUSTER_DELETED=1'* ]] || false
+  [ "$(last_verify)" = pass ]
+  printf 'forwards\n' > "$HUB_CUTOVER_TTY"
+  run env HUB_OLD_CLUSTER_DELETED=1 "$ROOT/bin/hub-cutover" --forwards
+  [ "$status" -eq 0 ]
+}
+
+@test "deleted old cluster fails without exact opt-in" {
+  prepare_deleted_verify
+  clean_deleted_stubs
+  for value in unset '' 0 yes other; do
+    if [[ "$value" == unset ]]; then
+      run env -u HUB_OLD_CLUSTER_DELETED "$ROOT/bin/hub-cutover" --verify
+    else
+      run env "HUB_OLD_CLUSTER_DELETED=$value" "$ROOT/bin/hub-cutover" --verify
+    fi
+    [ "$status" -eq 1 ]
+    [ "$(last_verify)" = verify-failed ]
+    [[ "$output" != *'is deleted'* ]] || false
+  done
+}
+
+@test "deleted proof checks exact context lines and accepts near matches" {
+  prepare_deleted_verify
+  clean_deleted_stubs
+  run env HUB_OLD_CLUSTER_DELETED=1 STUB_OLD_CONTEXTS=$'ubuntu-hostinger\nk3d-k3d-cluster\nubuntu-k3s' "$ROOT/bin/hub-cutover" --verify
+  [ "$status" -eq 1 ]
+  clean_deleted_stubs
+  run env HUB_OLD_CLUSTER_DELETED=1 STUB_OLD_CONTEXTS=$'ubuntu-hostinger\nk3d-k3d-cluster-2' "$ROOT/bin/hub-cutover" --verify
+  [ "$status" -eq 0 ]
+}
+
+@test "deleted proof checks all k3d entries by exact name" {
+  prepare_deleted_verify
+  clean_deleted_stubs
+  run env HUB_OLD_CLUSTER_DELETED=1 STUB_OLD_K3D_JSON='[{"name":"other"},{"name":"k3d-cluster"}]' "$ROOT/bin/hub-cutover" --verify
+  [ "$status" -eq 1 ]
+  clean_deleted_stubs
+  run env HUB_OLD_CLUSTER_DELETED=1 STUB_OLD_K3D_JSON='[{"name":"k3d-cluster-2"},{"name":"other"}]' "$ROOT/bin/hub-cutover" --verify
+  [ "$status" -eq 0 ]
+}
+
+@test "deleted proof fails closed for bad commands, schemas, and context names" {
+  prepare_deleted_verify
+  clean_deleted_stubs
+  for envvar in STUB_OLD_CONTEXTS_FAIL=1 STUB_OLD_K3D_FAIL=1 STUB_DOCKER_FAIL=1; do
+    clean_deleted_stubs
+    run env HUB_OLD_CLUSTER_DELETED=1 "$envvar" "$ROOT/bin/hub-cutover" --verify
+    [ "$status" -eq 1 ]
+  done
+  for value in 'not json' '{}' null '[null]' '["k3d-cluster"]' '[{}]' '[{"Name":"k3d-cluster"}]' '[{"name":null}]' '[{"name":"other"},{"name":123}]'; do
+    clean_deleted_stubs
+    run env HUB_OLD_CLUSTER_DELETED=1 "STUB_OLD_K3D_JSON=$value" "$ROOT/bin/hub-cutover" --verify
+    [ "$status" -eq 1 ]
+  done
+  for value in hub-cluster k3d- "k3d-a'b" 'k3d-a b'; do
+    clean_deleted_stubs
+    run env HUB_OLD_CLUSTER_DELETED=1 "HUB_CUTOVER_CONTEXT=$value" "$ROOT/bin/hub-cutover" --verify
+    [ "$status" -eq 1 ]
+    [[ "$output" == *'HUB_CUTOVER_CONTEXT is not a k3d context name'* ]] || false
+  done
+  clean_deleted_stubs
+  run env HUB_OLD_CLUSTER_DELETED=1 STUB_SSH_DENIED=1 "$ROOT/bin/hub-cutover" --verify
+  [ "$status" -eq 1 ]
+}
+
+@test "deleted opt-in does not override reachable or present old clusters" {
+  prepare_deleted_verify
+  clean_deleted_stubs
+  echo 2 > "$WORK_OLD_REPLICAS"
+  run env HUB_OLD_CLUSTER_DELETED=1 STUB_OLD_CONTEXT_MISSING=0 STUB_OLD_API_REFUSES=0 STUB_DOCKER_ALL='' "$ROOT/bin/hub-cutover" --verify
+  [ "$status" -eq 1 ]
+  clean_deleted_stubs
+  run env HUB_OLD_CLUSTER_DELETED=1 STUB_OLD_API_REFUSES=1 STUB_DOCKER_ALL='k3d-k3d-cluster-server-0' STUB_DOCKER_RUNNING='k3d-k3d-cluster-server-0' "$ROOT/bin/hub-cutover" --verify
+  [ "$status" -eq 1 ]
+  clean_deleted_stubs
+  run env HUB_OLD_CLUSTER_DELETED=1 STUB_OLD_API_REFUSES=1 STUB_DOCKER_ALL='k3d-k3d-cluster-server-0' STUB_DOCKER_RUNNING='' "$ROOT/bin/hub-cutover" --verify
+  [ "$status" -eq 0 ]
+  [[ "$output" == *'is stopped; old controller cannot act'* ]] || false
+  [[ "$output" != *'is deleted'* ]] || false
+}
+
+@test "deleted proof uses read-only fixed old-host commands" {
+  prepare_deleted_verify
+  clean_deleted_stubs
+  : > "$CALLS"
+  run env HUB_OLD_CLUSTER_DELETED=1 "$ROOT/bin/hub-cutover" --verify
+  [ "$status" -eq 0 ]
+  grep -F 'PATH=/opt/homebrew/bin:$HOME/.local/bin:$PATH kubectl config get-contexts -o name' "$CALLS"
+  grep -F 'PATH=/opt/homebrew/bin:$HOME/.local/bin:$PATH k3d cluster list -o json' "$CALLS"
+  run grep -E 'kubectl config get-contexts.*k3d-k3d-cluster|k3d cluster list.*k3d-k3d-cluster' "$CALLS"
+  [ "$status" -eq 1 ]
+  run grep -E 'k3d cluster (create|start|delete|stop)|docker (start|rm|stop)|scale statefulset|config (set-context|use-context)' "$CALLS"
   [ "$status" -eq 1 ]
 }
 

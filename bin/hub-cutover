@@ -133,11 +133,42 @@ verify_old_controller_stopped() {
   # on the old host and every one of its containers is stopped.
   # shellcheck disable=SC2029
   containers="$(old_ssh "PATH=/opt/homebrew/bin:\$HOME/.local/bin:\$PATH docker ps -a --format '{{.Names}}' --filter 'name=^${CONTEXT}-'")" || return "$rc"
-  [[ -n "$containers" ]] || return 1
+  if [[ -z "$containers" ]]; then
+    [[ "${HUB_OLD_CLUSTER_DELETED:-}" == 1 ]] || return 1
+    old_cluster_deleted || return 1
+    echo "hub-cutover: old cluster on $OLD_HOST is deleted (HUB_OLD_CLUSTER_DELETED=1; no context, no k3d cluster, no containers); old controller cannot act"
+    return 0
+  fi
   # shellcheck disable=SC2029
   running="$(old_ssh "PATH=/opt/homebrew/bin:\$HOME/.local/bin:\$PATH docker ps --format '{{.Names}}' --filter 'name=^${CONTEXT}-' --filter 'status=running'")" || return 1
   [[ -z "$running" ]] || return 1
   echo "hub-cutover: old cluster on $OLD_HOST is stopped; old controller cannot act"
+}
+
+old_cluster_deleted() {
+  local contexts clusters
+  [[ "$CONTEXT" =~ ^k3d-[A-Za-z0-9][A-Za-z0-9-]*$ ]] || {
+    echo 'hub-cutover: HUB_CUTOVER_CONTEXT is not a k3d context name' >&2
+    return 1
+  }
+  # shellcheck disable=SC2029
+  contexts="$(old_ssh "PATH=/opt/homebrew/bin:\$HOME/.local/bin:\$PATH kubectl config get-contexts -o name")" || return 1
+  ! grep -Fxq -- "$CONTEXT" <<<"$contexts" || return 1
+  # shellcheck disable=SC2029
+  clusters="$(old_ssh "PATH=/opt/homebrew/bin:\$HOME/.local/bin:\$PATH k3d cluster list -o json")" || return 1
+  python3 -c 'import json, sys
+try:
+    clusters = json.load(sys.stdin)
+except (ValueError, TypeError):
+    sys.exit(1)
+if not isinstance(clusters, list):
+    sys.exit(1)
+for cluster in clusters:
+    if not isinstance(cluster, dict) or not isinstance(cluster.get("name"), str):
+        sys.exit(1)
+    if cluster["name"] == sys.argv[1]:
+        sys.exit(1)
+sys.exit(0)' "${CONTEXT#k3d-}" <<<"$clusters"
 }
 
 controller_stopped() {
