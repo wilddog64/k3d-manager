@@ -1,4 +1,5 @@
 
+- 2026-12-05 — Handoff amended (18:45): added tw-stock-demo v0.0.20 TPEx/OTC coverage workstream (prove endpoints first).
 - 2026-12-05 — Session handoff (18:35 PST): START HERE = refresh v1.49.0 plans 3 and 2; plans 4/5 child A await hub-deploy + live checks; prior handoff appended to memory-bank/archive/activeContext-2026-12-05.md.
 - 2026-12-05 — v149-inventory-a verified: round 1 defects D1 (usage exit 2) D2 (empty XDG) + 8/13 mutants survived -> correction resume 1; after: 28 passed bash 5 + 3.2, 13/13 mutants killed (N5 replaced: exception-repr mutant equivalent), pre-fix stub 2 red. LANDED 68cf7c19 (first land refused: local ahead of origin; pushed 72e13901 first); offline_tested mark. Both plan 4/5 child A landed; live E3/E4 after Wi-Fi switch + operator make hub-deploy.
 - 2026-12-05 — Operator: plan 4 E3 live check deferred until after the Wi-Fi switch test; Wi-Fi test (MeshHome -> Asus_5G) after all dispatch work; filed tw-stock-demo v0.0.20 DRAFT plan stub docs/plans/tw-stock-demo-v0.0.20-tpex-otc-coverage.md (TPEx valuation/flows/index; endpoints to capture first).
