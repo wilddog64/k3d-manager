@@ -81,16 +81,21 @@ def test_local_http_server_end_to_end():
 
     class Handler(http.server.BaseHTTPRequestHandler):
         def do_POST(self):
-            seen.append((self.path, self.headers.get("Authorization"), json.loads(self.rfile.read(int(self.headers["Content-Length"])))) )
+            request_body = self.rfile.read(int(self.headers.get("Content-Length", "0")))
+            seen.append((self.path, self.headers.get("Authorization"), json.loads(request_body)))
+            response_body = b'{"job_id":"0123abcd"}'
             self.send_response(202)
+            self.send_header("Content-Length", str(len(response_body)))
             self.end_headers()
-            self.wfile.write(b'{"job_id":"0123abcd"}')
+            self.wfile.write(response_body)
 
         def do_GET(self):
             seen.append((self.path, self.headers.get("Authorization")))
+            response_body = b'{"status":"success","exit_code":0,"output":"[]"}'
             self.send_response(200)
+            self.send_header("Content-Length", str(len(response_body)))
             self.end_headers()
-            self.wfile.write(b'{"status":"success","exit_code":0,"output":"[]"}')
+            self.wfile.write(response_body)
 
         def log_message(self, *_args):
             return
@@ -117,16 +122,21 @@ def test_token_newline_is_removed_before_authorization_header():
 
     class Handler(http.server.BaseHTTPRequestHandler):
         def do_POST(self):
+            self.rfile.read(int(self.headers.get("Content-Length", "0")))
             seen.append(self.headers.get("Authorization"))
+            response_body = b'{"job_id":"0123abcd"}'
             self.send_response(202)
+            self.send_header("Content-Length", str(len(response_body)))
             self.end_headers()
-            self.wfile.write(b'{"job_id":"0123abcd"}')
+            self.wfile.write(response_body)
 
         def do_GET(self):
             seen.append(self.headers.get("Authorization"))
+            response_body = b'{"status":"success","exit_code":0,"output":"[]"}'
             self.send_response(200)
+            self.send_header("Content-Length", str(len(response_body)))
             self.end_headers()
-            self.wfile.write(b'{"status":"success","exit_code":0,"output":"[]"}')
+            self.wfile.write(response_body)
 
         def log_message(self, *_args):
             return
@@ -147,8 +157,10 @@ def test_default_opener_ignores_loopback_proxy_trap(monkeypatch):
 
     class TrapHandler(http.server.BaseHTTPRequestHandler):
         def do_POST(self):
+            self.rfile.read(int(self.headers.get("Content-Length", "0")))
             proxy_hits.append(self.path)
             self.send_response(502)
+            self.send_header("Content-Length", "0")
             self.end_headers()
 
         do_GET = do_POST
@@ -158,16 +170,21 @@ def test_default_opener_ignores_loopback_proxy_trap(monkeypatch):
 
     class WebhookHandler(http.server.BaseHTTPRequestHandler):
         def do_POST(self):
+            self.rfile.read(int(self.headers.get("Content-Length", "0")))
             webhook_hits.append(self.path)
+            response_body = b'{"job_id":"0123abcd"}'
             self.send_response(202)
+            self.send_header("Content-Length", str(len(response_body)))
             self.end_headers()
-            self.wfile.write(b'{"job_id":"0123abcd"}')
+            self.wfile.write(response_body)
 
         def do_GET(self):
             webhook_hits.append(self.path)
+            response_body = b'{"status":"success","exit_code":0,"output":"[]"}'
             self.send_response(200)
+            self.send_header("Content-Length", str(len(response_body)))
             self.end_headers()
-            self.wfile.write(b'{"status":"success","exit_code":0,"output":"[]"}')
+            self.wfile.write(response_body)
 
         def log_message(self, *_args):
             return
@@ -195,8 +212,10 @@ def test_default_opener_does_not_follow_redirect():
 
     class RedirectTarget(http.server.BaseHTTPRequestHandler):
         def do_POST(self):
+            self.rfile.read(int(self.headers.get("Content-Length", "0")))
             second_hits.append(self.path)
             self.send_response(200)
+            self.send_header("Content-Length", "0")
             self.end_headers()
 
         def log_message(self, *_args):
@@ -206,8 +225,10 @@ def test_default_opener_does_not_follow_redirect():
 
     class RedirectHandler(http.server.BaseHTTPRequestHandler):
         def do_POST(self):
+            self.rfile.read(int(self.headers.get("Content-Length", "0")))
             self.send_response(302)
             self.send_header("Location", "http://127.0.0.1:%d/redirected" % target.server_port)
+            self.send_header("Content-Length", "0")
             self.end_headers()
 
         def log_message(self, *_args):
@@ -270,6 +291,22 @@ def test_token_read_consumes_budget_before_post():
     result = client.lookup("q", budget_seconds=1, base_url="http://127.0.0.1:1", token_reader=reader,
                            opener=opener, clock=lambda: now[0], sleep=lambda _: None)
     assert result == ("unavailable", "timeout")
+    assert opener.requests == []
+
+
+def test_unexpected_clock_error_uses_outer_internal_fallback():
+    calls = [0]
+    opener = Opener([])
+
+    def clock():
+        calls[0] += 1
+        if calls[0] == 2:
+            raise RuntimeError("clock broke")
+        return 0.0
+
+    result = client.lookup("q", base_url="http://127.0.0.1:1", token_reader=lambda _timeout: "token",
+                           opener=opener, clock=clock)
+    assert result == ("unavailable", "internal")
     assert opener.requests == []
 
 
