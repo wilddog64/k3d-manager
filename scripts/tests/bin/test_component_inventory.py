@@ -341,3 +341,198 @@ def test_report_schema_has_no_advisory_fields():
     assert forbidden.isdisjoint(table(rows).splitlines()[0].lower().replace(" ", "").split("|"))
     serialized = json.dumps(artifact)
     assert not any(f'"{field}"' in serialized for field in forbidden)
+
+
+def test_host_rows_report_same_value_from_one_probe(monkeypatch):
+    rows = {row["id"]: row for row in load_catalog(ROOT / "scripts/etc/component-inventory/components.tsv")}
+    outputs = {"macos": "26.5.1\n", "orbstack": "Version: 2.2.5 (2020500)\n", "homebrew": "Homebrew 7.0.19\n"}
+    for row_id, value in outputs.items():
+        calls = []
+        monkeypatch.setattr(collector, "_run", lambda argv, calls=calls, value=value:
+                            calls.append(list(argv)) or subprocess.CompletedProcess(argv, 0, value, ""))
+        installed, running = collector.collect(rows[row_id], "unused")
+        expected = {"macos": "26.5.1", "orbstack": "2.2.5", "homebrew": "7.0.19"}[row_id]
+        assert installed["value"] == running["value"] == expected
+        assert installed is not running
+        assert calls == [{"macos": ["sw_vers", "-productVersion"], "orbstack": ["orbctl", "version"],
+                          "homebrew": ["brew", "--version"]}[row_id]]
+
+
+def test_cloudflared_running_uses_lsof_cellar_path(monkeypatch):
+    row = next(r for r in load_catalog(ROOT / "scripts/etc/component-inventory/components.tsv") if r["id"] == "cloudflared")
+    lsof = (FIXTURES / "lsof-cloudflared-txt.txt").read_text()
+    calls = []
+    def runner(argv):
+        calls.append(list(argv))
+        if argv[0] == "brew":
+            return subprocess.CompletedProcess(argv, 0, "cloudflared 2026.11.1\n", "")
+        if argv[0] == "launchctl":
+            return subprocess.CompletedProcess(argv, 0, "    pid = 18779\n", "")
+        return subprocess.CompletedProcess(argv, 0, lsof, "")
+    monkeypatch.setattr(collector, "_run", runner)
+    installed, running = collector.collect(row, "unused")
+    assert installed["value"] == "2026.11.1"
+    assert running["value"] == "2026.10.7" and installed["value"] != running["value"]
+    assert running["method"] == "process" and running["source"] == "process:cloudflared"
+    assert not any(call[-1:] == ["--version"] for call in calls)
+
+
+def test_inventory_report_runs_all_catalog_rows_with_fixture_outputs(tmp_path, monkeypatch, capsys):
+    _home, xdg, _stub_path = setup_env(monkeypatch, tmp_path)
+    assert (xdg / "k3d-manager/machine-role").read_text().strip() == "hub"
+    rows = load_catalog(ROOT / "scripts/etc/component-inventory/components.tsv")
+    fixture = (FIXTURES / "host-versions.txt").read_text()
+    def runner(argv):
+        if argv == ["sw_vers", "-productVersion"]:
+            output = re.search(r"(?m)^sw_vers=(.*)$", fixture)[1] + "\n"
+        elif argv == ["orbctl", "version"]:
+            output = re.search(r"(?m)^orbctl: (.*)$", fixture)[1] + "\n"
+        elif argv == ["brew", "--version"]:
+            output = re.search(r"(?m)^brew: (.*)$", fixture)[1] + "\n"
+        elif argv == ["brew", "list", "--versions", "cloudflared"]:
+            output = "cloudflared 2026.11.1\n"
+        elif argv == ["brew", "list", "--cask", "--versions", "tailscale-app"]:
+            output = "tailscale-app 1.104.7\n"
+        elif argv == ["tailscale", "version"]:
+            output = "1.104.7\n"
+        elif argv[0] == "launchctl":
+            output = "    pid = 18779\n"
+        elif argv[0] == "/usr/sbin/lsof":
+            output = (FIXTURES / "lsof-cloudflared-txt.txt").read_text()
+        elif argv[0] == "helm":
+            output = "[]"
+        else:
+            output = '{"items": []}'
+        return subprocess.CompletedProcess(argv, 0, output, "")
+    monkeypatch.setattr(collector, "_run", runner)
+    module = _load_cli()
+    artifact = tmp_path / "inventory.json"
+    assert module.main(["--report", "--json", str(artifact)]) == 0
+    output = capsys.readouterr().out
+    assert all(row["id"] in output for row in rows)
+    components = json.loads(artifact.read_text())["components"]
+    by_id = {component["id"]: component for component in components}
+    for key, value in (("macos", "26.5.1"), ("orbstack", "2.2.5"), ("homebrew", "7.0.19")):
+        assert by_id[key]["installed"]["value"] == by_id[key]["running"]["value"] == value
+    assert by_id["cloudflared"]["installed"]["value"] == "2026.11.1"
+    assert by_id["cloudflared"]["running"]["value"] == "2026.10.7"
+    assert by_id["cloudflared"]["drift"] is None
+
+
+@pytest.mark.parametrize("lsof_result", [
+    subprocess.CompletedProcess([], 1, "", ""),
+    subprocess.CompletedProcess([], 0, "n/opt/homebrew/bin/other\n", ""),
+    subprocess.CompletedProcess([], 0, "n/opt/homebrew/Cellar/cloudflared/../bin/cloudflared\n", ""),
+])
+def test_cloudflared_lsof_failures_never_fall_back(monkeypatch, lsof_result):
+    row = {"installed_kind": "host", "installed_ref": "cloudflared"}
+    def runner(argv):
+        if argv[0] == "brew": return subprocess.CompletedProcess(argv, 0, "cloudflared 2026.11.1\n", "")
+        if argv[0] == "launchctl": return subprocess.CompletedProcess(argv, 0, "    pid = 1\n", "")
+        return lsof_result
+    monkeypatch.setattr(collector, "_run", runner)
+    installed, running = collector.collect(row, "unused")
+    assert installed["value"] == "2026.11.1"
+    assert running["value"] is None and running["method"] == "unavailable"
+
+
+def test_cloudflared_non_cellar_execution_requires_regular_non_symlink_file(tmp_path, monkeypatch):
+    directory = tmp_path / "folder with space"
+    directory.mkdir()
+    binary = directory / "cloudflared"
+    binary.write_text("stub")
+    symlink_dir = directory / "symlink"
+    symlink_dir.mkdir()
+    link = symlink_dir / "cloudflared"
+    link.symlink_to(binary)
+    directory_binary = directory / "directory" / "cloudflared"
+    directory_binary.parent.mkdir()
+    directory_binary.mkdir()
+    cases = [(str(binary), True), (str(directory / "missing-dir" / "cloudflared"), False),
+             (str(link), False), (str(directory_binary), False)]
+    for path, should_run in cases:
+        calls = []
+        def runner(argv):
+            calls.append(list(argv))
+            if argv[0] == "brew": return subprocess.CompletedProcess(argv, 0, "cloudflared 2026.11.1\n", "")
+            if argv[0] == "launchctl": return subprocess.CompletedProcess(argv, 0, "    pid = 1\n", "")
+            if argv[0] == "/usr/sbin/lsof": return subprocess.CompletedProcess(argv, 0, "n" + path + "\n", "")
+            return subprocess.CompletedProcess(argv, 0, "cloudflared version 2026.12.0\n", "")
+        monkeypatch.setattr(collector, "_run", runner)
+        _installed, running = collector.collect({"installed_kind": "host", "installed_ref": "cloudflared"}, "unused")
+        assert any(call == [path, "--version"] for call in calls) is should_run
+        assert running["value"] == ("2026.12.0" if should_run else None)
+
+
+@pytest.mark.parametrize(("path", "expected"), [
+    ("/usr/local/Cellar/cloudflared/2026.9.0/bin/cloudflared", "2026.9.0"),
+    ("/usr/local/Cellar/cloudflared/2026.10.7_1/bin/cloudflared", "2026.10.7"),
+    ("/opt/homebrew/Cellar/cloudflared/not a token!/bin/cloudflared", None),
+])
+def test_cloudflared_cellar_paths_extract_without_execution(monkeypatch, path, expected):
+    row = {"installed_kind": "host", "installed_ref": "cloudflared"}
+    calls = []
+    def runner(argv):
+        calls.append(list(argv))
+        if argv[0] == "brew": return subprocess.CompletedProcess(argv, 0, "cloudflared 2026.11.1\n", "")
+        if argv[0] == "launchctl": return subprocess.CompletedProcess(argv, 0, "    pid = 1\n", "")
+        return subprocess.CompletedProcess(argv, 0, "n" + path + "\n", "")
+    monkeypatch.setattr(collector, "_run", runner)
+    _installed, running = collector.collect(row, "unused")
+    assert running["value"] == expected
+    assert not any(call[-1:] == ["--version"] for call in calls)
+
+
+def test_lsof_allowlist_is_exact(monkeypatch):
+    called = []
+    monkeypatch.setattr(collector.subprocess, "run", lambda argv, **kwargs:
+                        called.append(list(argv)) or subprocess.CompletedProcess(argv, 0, "", ""))
+    collector._run(["/usr/sbin/lsof", "-p", "1", "-a", "-d", "txt", "-Fn"])
+    assert len(called) == 1
+    for argv in (["ps", "-o", "comm=", "-p", "1"], ["/usr/sbin/lsof", "-p", "1"],
+                 ["/usr/sbin/lsof", "-p", "1", "-Fn"],
+                 ["/usr/sbin/lsof", "-p", "x", "-a", "-d", "txt", "-Fn"],
+                 ["lsof", "-p", "1", "-a", "-d", "txt", "-Fn"]):
+        with pytest.raises(ValueError):
+            collector._run(list(argv))
+    assert len(called) == 1
+
+
+def test_cli_names_collection_row_but_not_from_json_error(tmp_path, monkeypatch, capsys):
+    setup_env(monkeypatch, tmp_path)
+    module = _load_cli()
+    row = {"id": "row-sentinel", "role": "hub", "desired_kind": "none", "desired_file": "", "desired_anchor": ""}
+    monkeypatch.setattr(module, "load_catalog", lambda _path: [row])
+    monkeypatch.setattr(module, "desired_value", lambda *_args: (None, "none"))
+    monkeypatch.setattr(module, "collect", lambda *_args: (_ for _ in ()).throw(ValueError("PLANTED_EXC_DETAIL")))
+    assert module.main(["--report", "--json", str(tmp_path / "out.json")]) == 3
+    row_error = capsys.readouterr().err
+    assert row_error == "component inventory input unavailable: row-sentinel\n"
+    assert "PLANTED_EXC_DETAIL" not in row_error
+    bad_json = tmp_path / "bad.json"
+    bad_json.write_text("{")
+    assert module.main(["--from-json", str(bad_json)]) == 3
+    assert capsys.readouterr().err == "component inventory input unavailable\n"
+
+
+def test_missing_catalog_uses_unavailable_error_without_row_id(tmp_path, monkeypatch, capsys):
+    setup_env(monkeypatch, tmp_path)
+    missing = tmp_path / "missing.tsv"
+    assert not missing.exists()
+    assert _load_cli().main(["--report", "--catalog", str(missing)]) == 3
+    assert capsys.readouterr().err == "component inventory input unavailable\n"
+
+
+def test_render_error_has_no_stale_collection_row_id(tmp_path, monkeypatch, capsys):
+    setup_env(monkeypatch, tmp_path)
+    module = _load_cli()
+    rows = load_catalog(ROOT / "scripts/etc/component-inventory/components.tsv")
+    entry = collector._entry("1.2.3", "fixture", "test")
+    monkeypatch.setattr(module, "load_catalog", lambda _path: rows)
+    monkeypatch.setattr(module, "desired_value", lambda *_args: (None, "none"))
+    monkeypatch.setattr(module, "collect", lambda *_args: (entry, dict(entry)))
+    monkeypatch.setattr(module, "render", lambda *_args: (_ for _ in ()).throw(KeyError("PLANTED")))
+    assert module.main(["--report", "--json", str(tmp_path / "out.json")]) == 3
+    error = capsys.readouterr().err
+    assert error == "component inventory input unavailable\n"
+    assert "PLANTED" not in error and ": " not in error

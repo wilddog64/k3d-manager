@@ -14,7 +14,8 @@ def _run(argv):
                ("brew", "list", "--versions", "cloudflared"),
                ("brew", "list", "--cask", "--versions", "tailscale-app"), ("tailscale", "version")}
     if tuple(argv) not in allowed and not (argv[0] == "launchctl" and argv[1:3] == ["print", f"gui/{os.getuid()}/com.k3d-manager.cloudflare-tunnel"]):
-        if not (argv[0] == "ps" and len(argv) == 5 and argv[1:4] == ["-o", "comm=", "-p"] and re.fullmatch(r"[1-9][0-9]*", argv[4])):
+        if not (len(argv) == 7 and argv[0] == "/usr/sbin/lsof" and argv[1] == "-p" and
+                re.fullmatch(r"[1-9][0-9]*", argv[2]) and argv[3:] == ["-a", "-d", "txt", "-Fn"]):
             if not (len(argv) == 2 and argv[1] == "--version" and os.path.isabs(argv[0]) and
                     ".." not in argv[0].split("/") and os.path.basename(argv[0]) == "cloudflared"):
                 if not _cluster_argv(argv):
@@ -85,9 +86,17 @@ def _host(row):
             if not pidmatch:
                 running = _entry(None, "unavailable", "process:cloudflared")
             else:
-                ps = _run(["ps", "-o", "comm=", "-p", pidmatch.group(1)])
-                path = ps.stdout.strip()
-                if ps.returncode or not os.path.isabs(path) or ".." in path.split("/") or os.path.basename(path) != "cloudflared":
+                process = _run(["/usr/sbin/lsof", "-p", pidmatch.group(1), "-a", "-d", "txt", "-Fn"])
+                paths = [line[1:] for line in process.stdout.splitlines() if line.startswith("n")]
+                path = next((candidate for candidate in paths if os.path.isabs(candidate) and
+                             ".." not in candidate.split("/") and os.path.basename(candidate) == "cloudflared"), None)
+                cellar = re.fullmatch(r"/(?:opt/homebrew|usr/local)/Cellar/cloudflared/([^/]+)/bin/cloudflared", path or "")
+                if process.returncode or not path:
+                    running = _entry(None, "unavailable", "process:cloudflared")
+                elif cellar:
+                    version = re.sub(r"_[0-9]+$", "", cellar.group(1))
+                    running = _entry(version, "process", "process:cloudflared")
+                elif not os.path.isfile(path) or os.path.islink(path):
                     running = _entry(None, "unavailable", "process:cloudflared")
                 else:
                     running = _probe([path, "--version"], lambda s: (re.search(r"cloudflared version\s+(\S+)", s) or [None, None])[1], "process:cloudflared", "process")
@@ -101,11 +110,11 @@ def _host(row):
 
 def collect(row, context):
     if row["installed_kind"] == "host":
-        installed, running = _host(row)
         if row["installed_ref"] in ("macos", "orbstack", "homebrew"):
-            installed = dict(installed)
+            installed = _host(row)
             running = dict(installed)
-            running["source"] = installed["source"]
+        else:
+            installed, running = _host(row)
         return installed, running
     ref = row["installed_ref"]
     if row["installed_kind"] == "helm":

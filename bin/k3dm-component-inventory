@@ -57,6 +57,7 @@ def main(argv=None):
     if role != "hub":
         print(f"{role_path}: {'missing' if role == 'missing' else 'not hub'}", file=sys.stderr)
         return 3
+    collecting_row_id = None
     try:
         catalog = load_catalog(args.catalog)
         if args.from_json:
@@ -65,6 +66,7 @@ def main(argv=None):
         else:
             components = []
             for row in catalog:
+                collecting_row_id = row["id"]
                 desired, method = desired_value(row, args.repo_root)
                 desired_entry = {"value": desired, "method": method, "observed_at": int(time.time()) if desired else None,
                                  "source": f"{row['desired_file']}#{row['desired_anchor']}" if row["desired_file"] else row["desired_kind"]}
@@ -73,6 +75,7 @@ def main(argv=None):
                 components.append({"id": row["id"], "role": row["role"], "desired": desired_entry,
                                    "installed": installed, "running": running, "drift": drift,
                                    "observed_at": None, "freshness": "unknown"})
+            collecting_row_id = None
         if any(row.get("role") != "hub" and row.get("role") != "hub-cluster" for row in components):
             return 3
         rows = render(components, args.max_age)
@@ -80,7 +83,8 @@ def main(argv=None):
         print(str(exc), file=sys.stderr)
         return 1
     except (OSError, ValueError, KeyError, json.JSONDecodeError):
-        print("component inventory input unavailable", file=sys.stderr)
+        suffix = f": {collecting_row_id}" if collecting_row_id is not None else ""
+        print(f"component inventory input unavailable{suffix}", file=sys.stderr)
         return 3
     body = metrics(rows)
     if args.dry_run:
