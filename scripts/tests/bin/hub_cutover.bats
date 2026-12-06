@@ -67,7 +67,8 @@ if [[ "$HOME" == "$OLD_HOME" ]]; then
   printf 'remote-launchctl %s\n' "$*" >> "$CALLS"
   linger="$CALLS.linger"
   case "$1" in
-    bootout) echo "${STUB_REMOTE_LINGER:-0}" > "$linger" ;;
+    bootout) [[ "${STUB_REMOTE_NOT_LOADED:-0}" == 0 ]] || { echo 'Boot-out failed: 3: No such process' >&2; exit 3; }
+      echo "${STUB_REMOTE_LINGER:-0}" > "$linger" ;;
     print) n="$(cat "$linger" 2>/dev/null || echo 0)"; (( n > 0 )) || exit 113; echo $((n - 1)) > "$linger" ;;
     bootstrap) n="$(cat "$linger" 2>/dev/null || echo 0)"; (( n == 0 )) || exit 5 ;;
   esac
@@ -103,6 +104,15 @@ fi
 if [[ "$2" == *'ssh -F /dev/null'* ]]; then exit "${STUB_FORWARD_SSH_DENIED:-1}"; fi
 if [[ "$2" == python3\ -* ]]; then HOME="$OLD_HOME" bash -c "$2"; exit $?; fi
 if [[ "$2" == curl\ -* ]]; then
+  if [[ "$2" == *19443* ]]; then
+    if [[ -n "${STUB_FORWARD_FAIL_FIRST:-}" ]]; then
+      n=$(( $(cat "$CALLS.forward-probes" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$CALLS.forward-probes"
+      (( n <= STUB_FORWARD_FAIL_FIRST )) && { echo 000; exit 0; }
+    fi
+    default_body='{"error":"unauthorized"}'
+    printf '%s\n%s\n' "${STUB_WEBHOOK_FORWARD_BODY-$default_body}" "${STUB_WEBHOOK_FORWARD_CODE:-401}"
+    exit 0
+  fi
   if [[ -n "${STUB_FORWARD_FAIL_FIRST:-}" ]]; then
     n=$(( $(cat "$CALLS.forward-probes" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$CALLS.forward-probes"
     (( n > STUB_FORWARD_FAIL_FIRST )) && echo OK || echo bad; exit 0
@@ -805,7 +815,7 @@ PYCODE
   [ "$status" -eq 0 ]
   local authorized="$HOME/.ssh/authorized_keys"
   [ "$(grep -c 'k3dm-hub-forward' "$authorized")" -eq 1 ]
-  grep -Fq 'command="/usr/bin/false",restrict,port-forwarding,permitopen="127.0.0.1:19094",permitopen="127.0.0.1:19100",permitlisten="127.0.0.1:1"' "$authorized"
+  grep -Fq 'command="/usr/bin/false",restrict,port-forwarding,permitopen="127.0.0.1:19094",permitopen="127.0.0.1:19100",permitopen="127.0.0.1:7443",permitlisten="127.0.0.1:1"' "$authorized"
   grep -Fq 'env -u SSH_AUTH_SOCK ssh -F /dev/null -i ~/.ssh/k3dm_hub_forward -o IdentitiesOnly=yes -o IdentityAgent=none -o BatchMode=yes' "$CALLS"
   run grep -Fq "$STUB_FORWARD_PUBLIC_KEY" "$CALLS"
   [ "$status" -eq 1 ]
@@ -883,7 +893,7 @@ with open(sys.argv[1], 'wb') as target:
 PYCODE
   run "$ROOT/bin/hub-cutover"
   [ "$status" -eq 0 ]
-  grep -Fq 'permitopen="127.0.0.1:19094",permitopen="127.0.0.1:19100",permitopen="127.0.0.1:19101"' "$HOME/.ssh/authorized_keys"
+  grep -Fq 'permitopen="127.0.0.1:19094",permitopen="127.0.0.1:19100",permitopen="127.0.0.1:7443",permitopen="127.0.0.1:19101"' "$HOME/.ssh/authorized_keys"
 }
 
 @test "forwards: an empty manifest is refused before authorization" {
@@ -896,7 +906,7 @@ PYCODE
 }
 
 @test "forwards: failed plist install reports how to retry" {
-  rm "$OLD_HOME/Library/LaunchAgents/com.k3d-manager.hub-loki-port-forward.plist"
+  printf 'invalid plist bytes' > "$OLD_HOME/Library/LaunchAgents/com.k3d-manager.hub-loki-port-forward.plist"
   run "$ROOT/bin/hub-cutover"
   [ "$status" -ne 0 ]
   [[ "$output" == *'rerun make hub-cutover-forwards'* ]]
@@ -1106,4 +1116,255 @@ PY
     run "$ROOT/bin/hub-cutover" "$mode"
     [ "$status" -eq 2 ]; [[ "$output" == *'set HUB_OLD_HOST'* ]]; [ ! -s "$CALLS" ]
   done
+}
+
+@test "forwards M1: creates the webhook forward and marker with the requested plist" {
+  [[ "$HOME" == "$WORK/home" && "$ROOT" == "$WORK/repo" ]]
+  local label='com.k3d-manager.hub-webhook-port-forward'
+  local plist="$OLD_HOME/Library/LaunchAgents/$label.plist"
+  run "$ROOT/bin/hub-cutover"
+  [ "$status" -eq 0 ]
+  [ -f "$plist" ]
+  [ -f "$plist.created-by-cutover" ]
+  [ ! -e "$plist.pre-cutover" ]
+  [ "$(stat -c %a "$plist" 2>/dev/null || stat -f %Lp "$plist")" = 644 ]
+  python3 - "$plist" "$label" <<'PYCODE'
+import os, plistlib, sys
+path, label = sys.argv[1:]
+with open(path, 'rb') as source: data = plistlib.load(source)
+assert data['Label'] == label
+assert data['KeepAlive'] is True and data['RunAtLoad'] is True
+for key in ('StandardOutPath', 'StandardErrorPath'):
+    assert os.path.isabs(data[key]) and data[key].endswith('Library/Logs/' + label + '.log')
+assert data['ProgramArguments'][-3:] == ['-L', '127.0.0.1:19443:127.0.0.1:7443', 'm5-air.local']
+PYCODE
+  grep -q '"verify": "forwards-pass"' "$HUB_CUTOVER_STATE_DIR/hub-cutover-report.json"
+}
+
+@test "forwards N3: rerunning a created forward does not create a backup" {
+  [[ "$HOME" == "$WORK/home" && "$ROOT" == "$WORK/repo" ]]
+  local plist="$OLD_HOME/Library/LaunchAgents/com.k3d-manager.hub-webhook-port-forward.plist"
+  run "$ROOT/bin/hub-cutover"
+  [ "$status" -eq 0 ]
+  printf '[{"verify":"pass"}]\n' > "$HUB_CUTOVER_STATE_DIR/hub-cutover-report.json"
+  printf 'forwards\n' > "$HUB_CUTOVER_TTY"
+  run "$ROOT/bin/hub-cutover" --forwards
+  [ "$status" -eq 0 ]
+  [ -f "$plist.created-by-cutover" ]
+  [ ! -e "$plist.pre-cutover" ]
+}
+
+@test "forwards N3: orphaned backup prevents creating a missing forward" {
+  [[ "$HOME" == "$WORK/home" && "$ROOT" == "$WORK/repo" ]]
+  local plist="$OLD_HOME/Library/LaunchAgents/com.k3d-manager.hub-loki-port-forward.plist"
+  rm "$plist"
+  printf 'original backup\n' > "$plist.pre-cutover"
+  run "$ROOT/bin/hub-cutover"
+  [ "$status" -ne 0 ]
+  [ -f "$plist.pre-cutover" ]
+  [ ! -e "$plist.created-by-cutover" ]
+  grep -q '"verify": "forwards-failed"' "$HUB_CUTOVER_STATE_DIR/hub-cutover-report.json"
+}
+
+@test "forwards M3/N3: rollback renames a created forward and restores originals" {
+  [[ "$HOME" == "$WORK/home" && "$ROOT" == "$WORK/repo" ]]
+  local webhook="$OLD_HOME/Library/LaunchAgents/com.k3d-manager.hub-webhook-port-forward.plist"
+  local loki="$OLD_HOME/Library/LaunchAgents/com.k3d-manager.hub-loki-port-forward.plist"
+  local push="$OLD_HOME/Library/LaunchAgents/com.k3d-manager.hub-pushgateway-port-forward.plist"
+  printf 'webhook\n' > "$OLD_LOADED_FILE"
+  run "$ROOT/bin/hub-cutover"
+  [ "$status" -eq 0 ]
+  export STUB_REMOTE_NOT_LOADED=1
+  printf 'rollback\n' > "$HUB_CUTOVER_TTY"
+  run "$ROOT/bin/hub-cutover" --rollback
+  [ "$status" -eq 0 ]
+  [ ! -e "$webhook" ]
+  [ -f "$webhook.disabled-by-rollback" ]
+  [ ! -e "$webhook.created-by-cutover" ]
+  python3 - "$loki" "$push" <<'PYCODE'
+import plistlib, sys
+for path in sys.argv[1:]:
+    with open(path, 'rb') as source: assert plistlib.load(source)['ProgramArguments'] == ['kubectl']
+PYCODE
+  [ ! -e "$loki.pre-cutover" ]
+  [ ! -e "$push.pre-cutover" ]
+}
+
+@test "forwards N3: rollback restores a backup before clearing a creation marker" {
+  [[ "$HOME" == "$WORK/home" && "$ROOT" == "$WORK/repo" ]]
+  local webhook="$OLD_HOME/Library/LaunchAgents/com.k3d-manager.hub-webhook-port-forward.plist"
+  printf 'webhook\n' > "$OLD_LOADED_FILE"
+  run "$ROOT/bin/hub-cutover"
+  [ "$status" -eq 0 ]
+  cp "$OLD_HOME/Library/LaunchAgents/com.k3d-manager.hub-loki-port-forward.plist.pre-cutover" "$webhook.pre-cutover"
+  : > "$webhook.created-by-cutover"
+  printf 'rollback\n' > "$HUB_CUTOVER_TTY"
+  run "$ROOT/bin/hub-cutover" --rollback
+  [ "$status" -eq 0 ]
+  [ ! -e "$webhook.created-by-cutover" ]
+  python3 - "$webhook" <<'PYCODE'
+import plistlib, sys
+with open(sys.argv[1], 'rb') as source: assert plistlib.load(source)['ProgramArguments'] == ['kubectl']
+PYCODE
+}
+
+@test "forwards M2/N2: rewrites only a stale key line and leaves canonical bytes untouched" {
+  [[ "$HOME" == "$WORK/home" && "$ROOT" == "$WORK/repo" ]]
+  mkdir -p "$HOME/.ssh"
+  local body="$(awk '{print $2}' "$WORK/captured-forward-key.pub")"
+  printf 'unrelated key\ncommand="/usr/bin/false",restrict,port-forwarding,permitopen="127.0.0.1:19094",permitopen="127.0.0.1:19100",permitlisten="127.0.0.1:1" ssh-ed25519 %s k3dm-hub-forward\nunterminated final line' "$body" > "$HOME/.ssh/authorized_keys"
+  cp "$HOME/.ssh/authorized_keys" "$WORK/authorized-seed"
+  mkdir -p "$HUB_CUTOVER_STATE_DIR"
+  printf '[{"verify":"pass"}]\n' > "$HUB_CUTOVER_STATE_DIR/hub-cutover-report.json"
+  printf 'forwards\n' > "$HUB_CUTOVER_TTY"
+  run "$ROOT/bin/hub-cutover" --forwards
+  [ "$status" -eq 0 ]
+  python3 - "$HOME/.ssh/authorized_keys" "$WORK/authorized-seed" "$body" <<'PYCODE'
+import sys
+path, seed, body = sys.argv[1:]
+actual = open(path, 'rb').read(); original = open(seed, 'rb').read()
+old = ('command="/usr/bin/false",restrict,port-forwarding,permitopen="127.0.0.1:19094",permitopen="127.0.0.1:19100",permitlisten="127.0.0.1:1" ssh-ed25519 ' + body + ' k3dm-hub-forward').encode()
+new = ('command="/usr/bin/false",restrict,port-forwarding,permitopen="127.0.0.1:19094",permitopen="127.0.0.1:19100",permitopen="127.0.0.1:7443",permitlisten="127.0.0.1:1" ssh-ed25519 ' + body + ' k3dm-hub-forward').encode()
+assert actual == original.replace(old, new)
+assert actual.endswith(b'unterminated final line')
+PYCODE
+  [ "$(stat -c %a "$HOME/.ssh/authorized_keys" 2>/dev/null || stat -f %Lp "$HOME/.ssh/authorized_keys")" = 600 ]
+  local inode
+  inode="$(stat -c %i "$HOME/.ssh/authorized_keys" 2>/dev/null || stat -f %i "$HOME/.ssh/authorized_keys")"
+  cp "$HOME/.ssh/authorized_keys" "$WORK/authorized-canonical"
+  printf '[{"verify":"pass"}]\n' > "$HUB_CUTOVER_STATE_DIR/hub-cutover-report.json"
+  printf 'forwards\n' > "$HUB_CUTOVER_TTY"
+  run "$ROOT/bin/hub-cutover" --forwards
+  [ "$status" -eq 0 ]
+  [ "$(stat -c %i "$HOME/.ssh/authorized_keys" 2>/dev/null || stat -f %i "$HOME/.ssh/authorized_keys")" = "$inode" ]
+  cmp "$WORK/authorized-canonical" "$HOME/.ssh/authorized_keys"
+}
+
+@test "forwards N2: ignores commented key lines and rejects duplicate active lines" {
+  [[ "$HOME" == "$WORK/home" && "$ROOT" == "$WORK/repo" ]]
+  mkdir -p "$HOME/.ssh"
+  local body="$(awk '{print $2}' "$WORK/captured-forward-key.pub")"
+  local active="command=\"/usr/bin/false\",restrict,port-forwarding,permitopen=\"127.0.0.1:19094\" ssh-ed25519 $body k3dm-hub-forward"
+  printf '# %s\n' "$active" > "$HOME/.ssh/authorized_keys"
+  cp "$HOME/.ssh/authorized_keys" "$WORK/commented-before"
+  run "$ROOT/bin/hub-cutover"
+  [ "$status" -eq 0 ]
+  cmp "$WORK/commented-before" <(head -n 1 "$HOME/.ssh/authorized_keys")
+  [ "$(grep -c 'k3dm-hub-forward' "$HOME/.ssh/authorized_keys")" -eq 2 ]
+  printf '%s\n%s\n' "$active" "$active" > "$WORK/duplicates"
+  cp "$WORK/duplicates" "$HOME/.ssh/authorized_keys"
+  cp "$HOME/.ssh/authorized_keys" "$WORK/duplicates-before"
+  run "$ROOT/bin/hub-cutover"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *'duplicate forward key in authorized_keys'* ]]
+  cmp "$WORK/duplicates-before" "$HOME/.ssh/authorized_keys"
+}
+
+@test "forwards N2: preserves CRLF on a rewritten key line" {
+  [[ "$HOME" == "$WORK/home" && "$ROOT" == "$WORK/repo" ]]
+  mkdir -p "$HOME/.ssh"
+  local body="$(awk '{print $2}' "$WORK/captured-forward-key.pub")"
+  printf 'command="/usr/bin/false",restrict,port-forwarding,permitopen="127.0.0.1:19094" ssh-ed25519 %s k3dm-hub-forward\r\n' "$body" > "$HOME/.ssh/authorized_keys"
+  run "$ROOT/bin/hub-cutover"
+  [ "$status" -eq 0 ]
+  python3 - "$HOME/.ssh/authorized_keys" <<'PYCODE'
+import sys
+data = open(sys.argv[1], 'rb').read()
+assert b'127.0.0.1:7443' in data and data.endswith(b'\r\n')
+assert data.count(b'\n') == data.count(b'\r\n')
+PYCODE
+}
+
+@test "forwards N4: requires the exact tokenless webhook probe response" {
+  [[ "$HOME" == "$WORK/home" && "$ROOT" == "$WORK/repo" ]]
+  python3 - "$OLD_HOME/Library/LaunchAgents/com.k3d-manager.hub-webhook-port-forward.plist" <<'PYCODE'
+import plistlib, sys
+with open(sys.argv[1], 'wb') as target: plistlib.dump({'ProgramArguments': ['kubectl']}, target)
+PYCODE
+  export STUB_WEBHOOK_FORWARD_CODE=000
+  run "$ROOT/bin/hub-cutover"
+  [ "$status" -ne 0 ]
+  grep -q '"verify": "forwards-failed"' "$HUB_CUTOVER_STATE_DIR/hub-cutover-report.json"
+  printf '[{"verify":"pass"}]\n' > "$HUB_CUTOVER_STATE_DIR/hub-cutover-report.json"
+  export STUB_WEBHOOK_FORWARD_CODE=200
+  printf 'forwards\n' > "$HUB_CUTOVER_TTY"
+  run "$ROOT/bin/hub-cutover" --forwards
+  [ "$status" -ne 0 ]
+  printf '[{"verify":"pass"}]\n' > "$HUB_CUTOVER_STATE_DIR/hub-cutover-report.json"
+  export STUB_WEBHOOK_FORWARD_BODY='{"ok":true}' STUB_WEBHOOK_FORWARD_CODE=401
+  printf 'forwards\n' > "$HUB_CUTOVER_TTY"
+  run "$ROOT/bin/hub-cutover" --forwards
+  [ "$status" -ne 0 ]
+  unset STUB_WEBHOOK_FORWARD_BODY STUB_WEBHOOK_FORWARD_CODE
+  printf '[{"verify":"pass"}]\n' > "$HUB_CUTOVER_STATE_DIR/hub-cutover-report.json"
+  printf 'forwards\n' > "$HUB_CUTOVER_TTY"
+  run "$ROOT/bin/hub-cutover" --forwards
+  [ "$status" -eq 0 ]
+  grep -E 'curl .*19443' "$CALLS"
+  if grep -Ei 'curl .*Authorization|curl .*Bearer|curl .*security' "$CALLS"; then false; fi
+}
+
+@test "forwards N5: rejects malformed rows before key or plist changes" {
+  [[ "$HOME" == "$WORK/home" && "$ROOT" == "$WORK/repo" ]]
+  for row in 'five|7443|x|19443|extra' 'bad label|7443|x|19443'; do
+    cp "$REPO/scripts/etc/machine/hub-push-forwards.list" "$ROOT/scripts/etc/machine/hub-push-forwards.list"
+    printf '%s\n' "$row" >> "$ROOT/scripts/etc/machine/hub-push-forwards.list"
+    : > "$CALLS"
+    mkdir -p "$HUB_CUTOVER_STATE_DIR"
+    printf '[{"verify":"pass"}]\n' > "$HUB_CUTOVER_STATE_DIR/hub-cutover-report.json"
+    printf 'forwards\n' > "$HUB_CUTOVER_TTY"
+    run "$ROOT/bin/hub-cutover" --forwards
+    [ "$status" -ne 0 ]
+    [[ "$output" == *'invalid forward manifest'* ]]
+    [ ! -e "$HOME/.ssh/authorized_keys" ]
+    if grep -q 'k3dm_hub_forward' "$CALLS"; then false; fi
+  done
+}
+
+@test "forwards N5: rollback rejects invalid local ports before controller or plist changes" {
+  [[ "$HOME" == "$WORK/home" && "$ROOT" == "$WORK/repo" ]]
+  printf 'webhook\n' > "$OLD_LOADED_FILE"
+  run "$ROOT/bin/hub-cutover"
+  [ "$status" -eq 0 ]
+  local backup="$OLD_HOME/Library/LaunchAgents/com.k3d-manager.hub-pushgateway-port-forward.plist.pre-cutover"
+  [ -f "$backup" ]
+  for local_port in x '１２３'; do
+    cp "$REPO/scripts/etc/machine/hub-push-forwards.list" "$ROOT/scripts/etc/machine/hub-push-forwards.list"
+    sed 's/hub-loki-port-forward|19100|Loki/hub-loki-port-forward|19100|Loki|'"$local_port"'/' "$ROOT/scripts/etc/machine/hub-push-forwards.list" > "$WORK/forwards-mutated"
+    cp "$WORK/forwards-mutated" "$ROOT/scripts/etc/machine/hub-push-forwards.list"
+    cp "$CALLS" "$WORK/calls-before-rollback"
+    printf 'rollback\n' > "$HUB_CUTOVER_TTY"
+    run "$ROOT/bin/hub-cutover" --rollback
+    [ "$status" -ne 0 ]
+    [[ "$output" == *'invalid forward manifest'* ]]
+    [ -f "$backup" ]
+    tail -n +"$(( $(wc -l < "$WORK/calls-before-rollback") + 1 ))" "$CALLS" > "$WORK/rollback-calls"
+    if grep -Eq 'scale statefulset|launchctl bootout' "$WORK/rollback-calls"; then false; fi
+  done
+}
+
+@test "forwards N5: rejects out-of-range ports" {
+  [[ "$HOME" == "$WORK/home" && "$ROOT" == "$WORK/repo" ]]
+  for port in 0 65536; do
+    cp "$REPO/scripts/etc/machine/hub-push-forwards.list" "$ROOT/scripts/etc/machine/hub-push-forwards.list"
+    printf 'bad-port|%s|x\n' "$port" >> "$ROOT/scripts/etc/machine/hub-push-forwards.list"
+    mkdir -p "$HUB_CUTOVER_STATE_DIR"
+    printf '[{"verify":"pass"}]\n' > "$HUB_CUTOVER_STATE_DIR/hub-cutover-report.json"
+    printf 'forwards\n' > "$HUB_CUTOVER_TTY"
+    run "$ROOT/bin/hub-cutover" --forwards
+    [ "$status" -ne 0 ]
+    [[ "$output" == *'invalid forward manifest'* ]]
+    [ ! -e "$HOME/.ssh/authorized_keys" ]
+  done
+}
+
+@test "forwards N6/M4: a row without local_port keeps the remote port as local port" {
+  [[ "$HOME" == "$WORK/home" && "$ROOT" == "$WORK/repo" ]]
+  run "$ROOT/bin/hub-cutover"
+  [ "$status" -eq 0 ]
+  python3 - "$OLD_HOME/Library/LaunchAgents/com.k3d-manager.hub-loki-port-forward.plist" <<'PYCODE'
+import plistlib, sys
+with open(sys.argv[1], 'rb') as source: args = plistlib.load(source)['ProgramArguments']
+assert args[-3:] == ['-L', '127.0.0.1:19100:127.0.0.1:19100', 'm5-air.local']
+PYCODE
 }
