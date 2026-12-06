@@ -16,7 +16,7 @@ def _run_target(tmp_path, *make_args):
     stub.write_text("import sys\nprint(repr(sys.argv[1:]))\n")
     assert root.resolve() != REPO.resolve()
     assert stub.resolve().is_relative_to(tmp_path.resolve())
-    env = {k: v for k, v in os.environ.items() if k not in ("Q", "K", "Q_B64", "MAKEFLAGS")}
+    env = {k: v for k, v in os.environ.items() if k not in ("Q", "K", "Q_B64", "FORMAT", "MAKEFLAGS")}
     return subprocess.run(["make", "-s", "-C", str(root), "find-similar-docs", *make_args],
                           capture_output=True, text=True, env=env, timeout=60)
 
@@ -39,3 +39,20 @@ def test_relay_base64_query_with_k(tmp_path):
     result = _run_target(tmp_path, f"Q_B64={q_b64}", "K=5")
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == "['--k', '5', '--', \"what's recent e2e issues\"]"
+
+
+def test_format_json_reaches_script_before_query(tmp_path):
+    result = _run_target(tmp_path, "Q=rotator not redeployed", "FORMAT=json")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "['--json', '--', 'rotator not redeployed']"
+
+
+def test_format_rejects_values_other_than_json():
+    import sys
+
+    sys.path.insert(0, str(REPO / "scripts" / "lib"))
+    from webhook.make_targets import parse_make_request
+
+    argv, error = parse_make_request("find-similar-docs", {"Q": "prior art", "FORMAT": "text"}, False)
+    assert argv is None
+    assert error == "invalid value for FORMAT"

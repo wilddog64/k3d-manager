@@ -14,6 +14,7 @@ _ARG_PATTERNS = {
     # Restrict it to printable ASCII so it is safe for logs and the retrieval CLI.
     "Q": re.compile(r"[!-~][\x20-\x7e]{0,199}"),
     "K": re.compile(r"[1-9]|[1-4][0-9]|50"),
+    "FORMAT": re.compile(r"json"),
     "SMOKE_ONLY": re.compile(r"offline|cluster"),
     # A DNS-style ArgoCD application prefix, including the separator before
     # the application name (for example, ubuntu-hostinger-).
@@ -35,7 +36,7 @@ MAKE_TARGETS = {
     "test-python-unit": {"min_role": "reader", "summary": "offline unittest suites"},
     "test-python": {"min_role": "reader", "timeout": 900, "summary": "every offline Python suite"},
     "test-all": {"min_role": "reader", "timeout": 5400, "summary": "every offline suite (BATS + Python)"},
-    "find-similar-docs": {"min_role": "reader", "required": ("Q",), "optional": ("K",), "timeout": 120, "summary": "search docs/ for prior art by similarity"},
+    "find-similar-docs": {"min_role": "reader", "required": ("Q",), "optional": ("K", "FORMAT"), "timeout": 120, "summary": "search docs/ for prior art by similarity"},
     "index-docs": {"min_role": "operator", "timeout": 1800, "summary": "re-embed changed docs into the vector store"},
     "e2e-remote": {"min_role": "operator", "required": ("RUNNER",), "optional": ("DIGEST",), "timeout": 3600, "summary": "Tier 1 e2e on a remote runner (RUNNER=m2); ACG sandbox: e2e-sandbox; this host: e2e"},
     "e2e": {"min_role": "operator", "optional": ("DIGEST",), "timeout": 3600, "summary": "Tier 1 e2e in a disposable vCluster on this host"},

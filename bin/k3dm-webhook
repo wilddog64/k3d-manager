@@ -366,6 +366,7 @@ _CVE_COOLDOWN_DIR = Path.home() / ".k3dm" / "cooldowns" / "cve-remediate"
 _CVE_COOLDOWN_SECS = 24 * 60 * 60
 _MAKE_JOB_LOCK = threading.Lock()
 _JOB_OVERLAP_LOCK = threading.RLock()
+_QUIET_LOOKUP_SLOTS = threading.BoundedSemaphore(2)
 
 
 def _request_source_command(headers):
@@ -708,6 +709,8 @@ def _active_tier2_job():
 def _detached_make_job():
     try:
         for path in JOB_DIR.iterdir():
+            if (path / "quiet").is_file():
+                continue
             status = path / "status"
             if (path / "target").is_file() and status.is_file() and status.read_text().strip() == "detached":
                 return path.name
@@ -1426,6 +1429,8 @@ def _notify_job(job_id, text):
     First call per job creates the parent message and saves ts.
     Subsequent calls reply in-thread. Falls back to webhook URL if bot token not set.
     """
+    if (JOB_DIR / job_id / "quiet").is_file():
+        return False
     thread_ts_file = JOB_DIR / job_id / "thread_ts"
     thread_ts = thread_ts_file.read_text().strip() if thread_ts_file.exists() else None
     channel_id_file = JOB_DIR / job_id / "channel_id"
@@ -2334,6 +2339,7 @@ _configure_lifecycle_runtime(
         "run_post_provision_check": _run_post_provision_check,
         "running_cluster_job": _running_cluster_job,
         "make_job_lock": _MAKE_JOB_LOCK,
+        "quiet_lookup_slots": _QUIET_LOOKUP_SLOTS,
         "publish_test_metrics": _publish_test_metrics,
     },
 )
@@ -3158,6 +3164,16 @@ class _Handler(http.server.BaseHTTPRequestHandler):
 
         if route["handler"] == "make":
             target = str(body.get("target", "")).strip()
+            if "quiet" in body and not isinstance(body["quiet"], bool):
+                self._json(400, {"error": "quiet must be true or false"})
+                return
+            quiet = body.get("quiet") is True
+            if quiet and (
+                target != "find-similar-docs"
+                or any(key in body for key in ("notify_route", "channel_id", "thread_ts", "response_url"))
+            ):
+                self._json(400, {"error": "quiet is only for find-similar-docs without Slack routing"})
+                return
             if target in ("", "help"):
                 self._json(200, {"text": f"*/k3dm targets for role {request_role}*\n{make_target_help(request_role, _role_allows)}"})
                 return
@@ -3172,6 +3188,30 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                 if route_error:
                     self._json(400, {"error": route_error})
                     return
+            if quiet:
+                with _JOB_OVERLAP_LOCK:
+                    if not _QUIET_LOOKUP_SLOTS.acquire(blocking=False):
+                        self._json(409, {"error": "quiet lookup capacity reached"})
+                        return
+                    try:
+                        job_id = str(uuid.uuid4())[:8]
+                        job_dir = JOB_DIR / job_id
+                        job_dir.mkdir(parents=True, exist_ok=True)
+                        (job_dir / "quiet").touch()
+                        commands.set_status(job_dir, "queued")
+                        (job_dir / "target").write_text(target)
+                        via = "bridge" if request_role == "cloud-runner" else "slack" if request_actor.startswith("slack") else "webhook"
+                        (job_dir / "via").write_text(via)
+                        threading.Thread(
+                            target=_run_make_target,
+                            args=(job_id, argv_tail, MAKE_TARGETS[target].get("timeout", MAKE_JOB_TIMEOUT_DEFAULT), request_actor),
+                            kwargs={"via": via, "quiet": True}, daemon=True,
+                        ).start()
+                    except BaseException:
+                        _QUIET_LOOKUP_SLOTS.release()
+                        raise
+                self._json(202, {"job_id": job_id, "status": "queued"})
+                return
             with _JOB_OVERLAP_LOCK:
                 detached_make = _detached_make_job()
                 if detached_make:
@@ -3345,7 +3385,10 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             return
 
         status = (job_dir / "status").read_text().strip()
-        output = read_job_output(job_dir, redact=_redact_secrets)
+        if (job_dir / "quiet").is_file():
+            output = read_job_output(job_dir, redact=_redact_secrets, max_chars=65536)
+        else:
+            output = read_job_output(job_dir, redact=_redact_secrets)
         classification = {"success": "passed", "failed": "failed_untriaged",
                           "delivery_failed": "failed_untriaged", "lost": "lost"}.get(
             status, "in_progress")

@@ -19,6 +19,11 @@ Pass 2 never blocks. It exits 0 even when the store is down, the credential is m
 is empty, and says so on stderr — so it can sit in a pre-commit path or an agent workflow without
 becoming a new way for filing to fail.
 
+For machine-readable results, use `FORMAT=json` with `find-similar-docs` or `--json` on the script.
+The webhook accepts `quiet: true` only for this target and rejects requests that include Slack
+routing fields; quiet lookups never post to Slack. They bypass the make-job lock because retrieval
+is read-only, with a limit of two concurrent quiet lookups.
+
 ## Reading the output
 
 ```
