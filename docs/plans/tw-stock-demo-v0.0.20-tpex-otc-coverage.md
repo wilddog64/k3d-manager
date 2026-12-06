@@ -3,6 +3,7 @@
 **Status:** DRAFT — sources proven 2026-12-06 (fixtures `6942cde` on tw-stock-demo `v0.0.20`); weekday publish-time capture owed; full spec next; not reviewed, no Acceptance, not dispatched
 **Filed:** 2026-12-05
 **Operator decision (2026-12-05):** "yes" to filing a plan stub for TPEx coverage (OOB project: no ideas row)
+**Operator decision (2026-12-06):** "go with your recommendation" — v0.0.20 is valuation and flows only; the TPEx index moves to a later version as accumulate-from-now (no history source); weekday publish-time captures taken by Claude on Mon 2026-12-07.
 **Intent approved:** (pending)
 **Repo / branch:** `wilddog64/tw-stock-demo`, branch `v0.0.20` from `main` `31fa1f7` (created 2026-12-06)
 **Implementer:** Luna (codex). **Verifier:** Claude.
@@ -24,7 +25,7 @@ TWSE-only today, so OTC rows stay empty:
 
 1. Valuation and institutional flows for `otc` tickers from TPEx open data, written into the existing
    `valuation.csv` / `flows.csv` with the same columns.
-2. Optionally the TPEx index as a second series beside TAIEX (decide at review: a dashboard change, not only export).
+2. ~~Optionally the TPEx index~~ — out of v0.0.20 (operator 2026-12-06); later version, accumulated daily from `tpex_index` + `tpex_daily_trading_index`, since neither serves history.
 
 ## Before spec review
 
@@ -66,7 +67,7 @@ Findings that shape the spec:
 - **Publish time unknown for a weekday:** Last-Modified on Saturday 15:30 GMT (23:30 Taipei) looks like a nightly
   regeneration, not the first publish. The daily CronJob runs 07:30 UTC (15:30 Taipei); whether Friday's data is out by
   then is unproven. **Owed before dispatch:** captures of the four endpoints' `Date` and Last-Modified on a trading day
-  at about 07:00, 07:30 and 09:00 UTC (first chance Mon 2026-12-07).
+  at about 07:00, 07:30 and 09:00 UTC (first chance Mon 2026-12-07). Scheduled: Claude session one-shots at 06:57Z, 07:27Z, 09:03Z Mon 2026-12-07 (session-only; if the session is gone, take them on the next trading day).
 
 ## Not in scope
 

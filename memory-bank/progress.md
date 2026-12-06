@@ -1,3 +1,4 @@
+- 2026-12-06 — tw-stock-demo v0.0.20 scope: valuation+flows; index deferred; weekday captures scheduled Mon 12-07.
 - 2026-12-06 — tw-stock-demo v0.0.20 TPEx endpoints captured (6942cde, branch v0.0.20); plan updated; weekday publish-time capture owed.
 - 2026-12-06 — Filed plan 5 child A2 (Hermes scheduled inventory push, 6 h, subprocess+timeout) as DRAFT enabling work.
 - 2026-12-06 — Intents approved; both fix specs dispatched to Luna (v149-hostctl-fix-timeout, v149-inventory-fix-running).
