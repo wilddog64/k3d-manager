@@ -11,6 +11,7 @@
 - **Skill usage metrics and dashboard.** Dispatch metrics include allowlisted skill invocations, installed-but-unused skills, and missed-skill opportunities, with a Grafana dashboard.
 - Add read-only `diagnose-vault-status` cloud diagnostics for Vault health on the hub and Hostinger.
 - **Quiet prior-art lookup.** `POST /api/v1/make` accepts `quiet: true` for `find-similar-docs` (with optional `FORMAT=json`): the lookup skips the make-job lock (two quiet slots), never posts to Slack, and its status returns up to 64 KB of output. Plan 3 child A0a.
+- **Prior-art lookup client for m4** (`scripts/lib/prior_art_client.py`): `lookup()` asks the hub for ranked prior-art docs through a loopback forward and returns them, or a short named reason, within its time budget. It never raises, polls within the webhook's shared rate limit, and sends the reader token only to `127.0.0.1`. A CLI prints one JSON line. It needs the A0b forward (pending) for live use. (`v149-p3-a0c`)
 - **Scheduled component inventory.** Hermes runs `bin/k3dm-component-inventory --push` every 6 h (`K3DM_HERMES_INVENTORY_ENABLED`, `K3DM_HERMES_INVENTORY_INTERVAL_MIN`), with a 120 s process-group timeout; `ComponentInventoryStale` fires after 12 h without a fresh observation. Plan 5 child A2.
 
 ### Fixed
