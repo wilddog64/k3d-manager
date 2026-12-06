@@ -1,3 +1,4 @@
+- 2026-12-05 — Plan 3 D1 + transport decided (operator, recommended options): bounded ~30 s hub lookup into prompt+ledger, nonblocking; m4 reaches it via a new webhook forward (hub-push-forwards.list) and existing reader token. Recorded in plan 3 and docs/bugs/2026-12-05-find-similar-docs-unavailable-on-m4-no-hub-context.md.
 
 - 2026-12-05 — Handoff amended (18:45): added tw-stock-demo v0.0.20 TPEx/OTC coverage workstream (prove endpoints first).
 - 2026-12-05 — Session handoff (18:35 PST): START HERE = refresh v1.49.0 plans 3 and 2; plans 4/5 child A await hub-deploy + live checks; prior handoff appended to memory-bank/archive/activeContext-2026-12-05.md.

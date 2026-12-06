@@ -7,6 +7,7 @@
 **Introducing change reviewed:** unknown
 **Waiting on:** dispatch — since 2026-12-05
 **Decision (operator, 2026-12-05):** "go with your recommendation" — option 1, route m4 lookups through the hub webhook's find-similar-docs job; no kube access added to m4. Enabling work for v1.49.0 plan 3 (child spec).
+**Transport (operator, 2026-12-05):** a third forward in `scripts/etc/machine/hub-push-forwards.list` (m5 webhook `127.0.0.1:7443`, which binds loopback only) plus a client using m4's existing `k3dm-webhook-token-reader`; the plan 3 dispatcher waits about 30 s for it.
 **Prior art:** `make find-similar-docs` itself unavailable on m4 (this bug); exact-slug glob `docs/bugs/*similar*` / `*vector*`: 14 neighbours read by name (index refresh, metrics cluster, Slack parsing, k option, Keychain hint, link rendering) — none covers the missing context; `docs/bugs/2026-12-02-cve-promoter-cosign-gate-off-in-deployed-cronjob.md` noted the symptom in passing
 
 ## What happened
