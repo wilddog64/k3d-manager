@@ -1,3 +1,4 @@
+- 2026-12-06 — Both child-A fixes landed + offline_tested (724f2688, ddbdc5e1); awaiting promote + live checks.
 - 2026-12-06 — tw-stock-demo v0.0.20 scope: valuation+flows; index deferred; weekday captures scheduled Mon 12-07.
 - 2026-12-06 — tw-stock-demo v0.0.20 TPEx endpoints captured (6942cde, branch v0.0.20); plan updated; weekday publish-time capture owed.
 - 2026-12-06 — Filed plan 5 child A2 (Hermes scheduled inventory push, 6 h, subprocess+timeout) as DRAFT enabling work.
