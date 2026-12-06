@@ -1,3 +1,4 @@
+- 2026-12-06 — Plan 3 A0b (m4 webhook forward) and A0b1 (hub-cutover verify opt-in for a deleted old cluster) LIVE-VERIFIED after promote b767b895; A0a LIVE-VERIFIED earlier; A0c landed, live check pending (needs a local Terminal on m4).
 - 2026-12-06 — Plans 2/3 refresh started; plan 3 A0 draft; two operator decisions recorded.
 - 2026-12-06 — Both child-A fixes landed + offline_tested (724f2688, ddbdc5e1); awaiting promote + live checks.
 - 2026-12-06 — tw-stock-demo v0.0.20 scope: valuation+flows; index deferred; weekday captures scheduled Mon 12-07.

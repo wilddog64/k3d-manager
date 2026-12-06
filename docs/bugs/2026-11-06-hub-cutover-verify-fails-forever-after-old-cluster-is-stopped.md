@@ -1,7 +1,6 @@
 # Bug: `make hub-cutover-forwards` can never pass once the old hub's cluster is stopped
 
-**Status:** LANDED `3aaba009` — recurrence 2026-12-06 (old cluster deleted) fixed by the opt-in `HUB_OLD_CLUSTER_DELETED=1` proof; offline verified by Claude 2026-12-06 (85/85 bash 5 and 3.2, 21 mutants killed); live check pending. Earlier: VERIFIED 2026-11-07 for the stopped case.
-**Waiting on:** live check — since 2026-12-06
+**Status:** LIVE-VERIFIED — 2026-12-06 by Claude: the deleted-cluster recurrence is fixed live on the M5 (`3aaba009`, promoted `b767b895`). Earlier: VERIFIED 2026-11-07 for the stopped case.
 **Priority:** P2
 **Severity:** medium. The tunnel fix `8e5f8831` cannot be rolled out, so the M4's dispatch and test metrics and shipped logs stay off the M5. Worse, after three minutes the failure tells the operator to run `make hub-cutover-rollback` against a healthy hub.
 **Approval:** Filing: Claude, 2026-11-06, told the operator when reporting the failed rollout. Dispatch: operator, 2026-11-06 ("please dispatch P2 and P3 to Luna").
@@ -105,4 +104,9 @@ Ctrl-C before attempt 18, so no `verify-failed` row was written (the report's la
 container (`[[ -n "$containers" ]] || return 1`). That rule is right for a wrong context name, but a deleted cluster
 looks the same from the old host. A deleted cluster proves even more strongly than a stopped one that the old controller
 cannot act.
+
+**Fix commit:** `3aaba009` (landed `3daa168b`, promoted `b767b895`)
+**Live evidence:** 2026-12-06 · run operator-tmux-hub-cutover-forwards-deleted · env m5-m4 · scenario old-cluster-deleted-opt-in-verify-then-forwards · commit 3aaba009 · proves E2
+Details: on the M5 at 22:08Z, `HUB_OLD_CLUSTER_DELETED=1 make hub-cutover-forwards` printed `old cluster on m4-air.local is deleted (HUB_OLD_CLUSTER_DELETED=1; no context, no k3d cluster, no containers); old controller cannot act`.
+It wrote report rows `pass` (22:08:07Z) and `forwards-pass` (22:08:17Z). Claude's read-only checks of the A0b forward passed at 22:08:38Z.
 
