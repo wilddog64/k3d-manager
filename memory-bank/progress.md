@@ -1,3 +1,4 @@
+- 2026-12-06 — Fix specs rev 2 after Neon NEEDS FIXES (all findings taken); awaiting intents.
 - 2026-12-06 — Two fix specs (hostctl-a timeout, inventory-a host rows + cloudflared running) written, spec-reviewed, pushed f83131d3; Neon blind reviews started.
 - 2026-12-06 — inventory-a E2 failed: 2 bugs captured (host-row unpack crash; cloudflared running = upgraded symlink). P2 proposed.
 - 2026-12-06 — hostctl-a E3 failed (webhook probe timeout 2 s); bug captured docs/bugs/2026-12-06-host-status-webhook-probe-timeout-below-smoke-timeout.md (P2 proposed).
