@@ -1,3 +1,4 @@
+- 2026-12-06 — hostctl-a E3 failed (webhook probe timeout 2 s); bug captured docs/bugs/2026-12-06-host-status-webhook-probe-timeout-below-smoke-timeout.md (P2 proposed).
 - 2026-12-05 — Hub promoted 10b4f207 (hub-promote/20261206T023712Z): v1.49.0 plans 4/5 child A on hub; live checks next.
 - 2026-12-05 — Plan 3 D1 + transport decided (operator, recommended options): bounded ~30 s hub lookup into prompt+ledger, nonblocking; m4 reaches it via a new webhook forward (hub-push-forwards.list) and existing reader token. Recorded in plan 3 and docs/bugs/2026-12-05-find-similar-docs-unavailable-on-m4-no-hub-context.md.
 
