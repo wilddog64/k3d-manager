@@ -3,7 +3,13 @@
 
 .DEFAULT_GOAL := help
 
-.PHONY: lint-python
+.PHONY: lint-python component-inventory component-inventory-push
+
+component-inventory:
+	@bin/k3dm-component-inventory --report
+
+component-inventory-push:
+	@bin/k3dm-component-inventory --push
 .PHONY: image-pin-drift
 .PHONY: check-bug-evidence
 .PHONY: webhook-doctor host-status

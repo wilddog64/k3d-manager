@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.49.0
+
+- Add a read-only hub component inventory report and bounded Pushgateway metrics for desired, installed and running versions.
+
 ## [Unreleased]
 
 ### Added
