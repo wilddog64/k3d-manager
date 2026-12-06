@@ -1,11 +1,12 @@
 # `component-inventory` reports the upgraded cloudflared on disk as "running" while the tunnel still runs the old binary
 
-**Status:** OPEN — captured, not triaged
+**Status:** LIVE-VERIFIED — fix ddbdc5e1, E2 on m5 2026-12-06 (deploy/hub accad8b0)
+**Live evidence:** 2026-12-06 · run component-inventory-1796560919 · env m5-hub · scenario cloudflared-running-older-than-installed · commit ddbdc5e1 · proves E2
+**Fix commit:** ddbdc5e1
 **Priority:** P2 (proposed; Neon classifies) — the drift report shows no drift exactly when a restart is owed (the case it exists for); workaround: Cloudflare dashboard or `lsof -p <pid>`
 **Introduced by:** 68cf7c19 (v1.49.0 plan 5 child A); the method is in the spec table (`ps -o comm=`)
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-06
 **Prior art:** none above threshold — identifier pass (`component_inventory`, `cloudflared` + `--version`) found only `docs/bugs/2026-11-23-root-installers-source-writable-checkout.md`, read, unrelated (git `--version`)
 
 ## What happened

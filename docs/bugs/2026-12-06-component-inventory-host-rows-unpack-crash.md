@@ -1,11 +1,12 @@
 # `make component-inventory` always exits 3 "input unavailable" on the hub: host rows crash unpacking `_host()`'s single dict
 
-**Status:** OPEN — captured, not triaged
+**Status:** LIVE-VERIFIED — fix ddbdc5e1, E2 on m5 2026-12-06 (deploy/hub accad8b0)
+**Live evidence:** 2026-12-06 · run component-inventory-1796560919 · env m5-hub · scenario component-inventory-report-and-push · commit ddbdc5e1 · proves E2
+**Fix commit:** ddbdc5e1
 **Priority:** P2 (proposed; Neon classifies) — the new report and push never run on a real hub (no workaround short of `--from-json`); nothing pre-existing is broken; blocks plan 5 child A verification
 **Introduced by:** 68cf7c19 (v1.49.0 plan 5 child A, `v149-inventory-a`)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-06
 **Prior art:** none above threshold — identifier pass (`component_inventory`, `component-inventory`) found no doc; similarity not run (new component)
 
 ## What happened
