@@ -10,6 +10,7 @@
 
 | File | Change |
 |---|---|
+| `docs/plans/v1.49.0-dispatch-prior-art-a0a-webhook-quiet-lookup.md` (the spec under review); bin/k3dm-webhook (make route ~3159-3221, `_MAKE_JOB_LOCK`, helpers dict ~2336, Slack /k3dm path ~985), scripts/lib/webhook/lifecycle.py (`_run_make_target`), scripts/lib/webhook/make_targets.py, Makefile (`find-similar-docs`), scripts/find-similar-docs.py, scripts/tests/bin/test_find_similar_docs_make_target.py, scripts/tests/bin/test_make_job_output.py, scripts/tests/bin/webhook_lifecycle.py; `docs/process/rules.md` (Acceptance block, contract readers, test controls) | read only |
 
 ## Questions
 

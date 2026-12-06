@@ -10,6 +10,7 @@
 
 | File | Change |
 |---|---|
+| `docs/plans/tw-stock-demo-v0.0.20-tpex-otc-coverage.md` (the spec under review, k3d-manager); in tw-stock-demo @ 6942cde (read via `git -C ~/src/gitrepo/personal/tw-stock-demo show 6942cde:<path>`): stockdemo/export.py, stockdemo/parse.py, sql/load.sql, dashboards/tw-stock-demo.json, tests/test_export.py, tests/test_parse.py, tests/fixtures/tpex_peratio_analysis_20261204.json, tests/fixtures/tpex_3insti_daily_trading_20261204.json, docs/; `docs/process/rules.md` (Acceptance block) | read only |
 
 ## Questions
 
