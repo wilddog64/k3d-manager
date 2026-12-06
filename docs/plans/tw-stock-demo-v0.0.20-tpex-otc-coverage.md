@@ -67,7 +67,7 @@ Findings that shape the spec:
 - **Publish time unknown for a weekday:** Last-Modified on Saturday 15:30 GMT (23:30 Taipei) looks like a nightly
   regeneration, not the first publish. The daily CronJob runs 07:30 UTC (15:30 Taipei); whether Friday's data is out by
   then is unproven. **Owed before dispatch:** captures of the four endpoints' `Date` and Last-Modified on a trading day
-  at about 07:00, 07:30 and 09:00 UTC (first chance Mon 2026-12-07). Scheduled: Claude session one-shots at 06:57Z, 07:27Z, 09:03Z Mon 2026-12-07 (session-only; if the session is gone, take them on the next trading day).
+  at about 07:00, 07:30 and 09:00 UTC (first chance Mon 2026-12-07). Scheduled (operator 2026-12-06: "schedule … off launchd"): one-off LaunchAgent `com.k3d-manager.tpex-weekday-capture` on m4 (kept awake by caffeinate), 06:57Z, 07:27Z, 09:03Z Mon 2026-12-07; script `~/.local/share/k3d-manager/tpex-weekday/capture.sh`, results in `…/tpex-weekday/summary.txt` and one directory per run; the agent removes its plist and unloads itself after three runs or after 10:00Z. Next session: read `summary.txt` into this plan; a missing run stays missing.
 
 ## Not in scope
 
