@@ -6,7 +6,7 @@
 .PHONY: lint-python
 .PHONY: image-pin-drift
 .PHONY: check-bug-evidence
-.PHONY: webhook-doctor
+.PHONY: webhook-doctor host-status
 .PHONY: cloudflare-preflight
 
 # Recipes below use `set -euo pipefail`, which is a bashism. make defaults to
@@ -705,6 +705,9 @@ install-pytest-venv:
 ## Diagnose webhook read-only (DRY_RUN=1 prints only the probe plan)
 webhook-doctor:
 	@bin/k3dm-webhook-doctor $(if $(filter 1,$(DRY_RUN)),--dry-run,--check)
+
+host-status:
+	@bin/k3dm-host-status --check
 
 ## Check Cloudflare posture read-only (ZONE_ID=<zone>; DRY_RUN=1 prints the plan)
 cloudflare-preflight:

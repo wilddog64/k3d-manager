@@ -16,7 +16,7 @@ Install via `make <target>` or via the plugin function noted below.
 | `com.k3d-manager.ssh-tunnel-vault` | Hostinger Vault reverse tunnel | ✅ | `tunnel_start` | `/tmp/k3d-manager-tunnel-vault.out`, `.err` |
 | `com.k3d-manager.sandbox.ssh-tunnel` | Sandbox SSH forward → `:16443` | ✅ | `TUNNEL_SCOPE=sandbox tunnel_start` | `/tmp/k3d-manager-sandbox-tunnel.out`, `.err` |
 | `com.k3d-manager.sandbox.ssh-tunnel-vault` | Sandbox Vault reverse tunnel | ✅ | `TUNNEL_SCOPE=sandbox tunnel_start` | `/tmp/k3d-manager-sandbox-tunnel-vault.out`, `.err` |
-| `com.k3d-manager.cloudflare-tunnel` | Cloudflare tunnel → `3ai-talk.org` | ✅ | manual / homebrew | `~/.local/share/k3d-manager/logs/cloudflare-tunnel.log` |
+| `com.k3d-manager.cloudflare-tunnel` | Cloudflare tunnel → `3ai-talk.org` | ✅ | `_ensure_cloudflare_tunnel_agent` (`scripts/lib/cloudflare_tunnel.sh`) | `~/.local/share/k3d-manager/logs/cloudflare-tunnel.log` |
 | `com.k3d-manager.argocd-port-forward` | ArgoCD UI → `localhost:18080` (ubuntu-k3s) | ✅ | `argocd_install` | `~/.local/share/k3d-manager/logs/argocd-pf.log` |
 | `com.k3d-manager.frontend-port-forward` | Frontend → `frontend.shopping-cart.local:80` (ubuntu-k3s) | ✅ | manual | `~/.local/share/k3d-manager/logs/frontend-pf.log` |
 | `com.k3d-manager.vault-port-forward` | Vault → `localhost:18200` (k3d-k3d-cluster) | ✅ | `make install-vault-port-forward` | `~/Library/Logs/k3dm-vault-port-forward.log` |
@@ -127,7 +127,7 @@ These use `KeepAlive=true` — launchd auto-restarts them if the process exits.
 - **Tool:** `cloudflared`
 - **Config:** `~/.cloudflared/config.yml`
 - **Exposes:** `grafana.3ai-talk.org`, `prometheus.3ai-talk.org` → services on ubuntu-k3s; `alertmanager.3ai-talk.org` → the local Alertmanager login proxy
-- **Install:** via homebrew service (`brew services start cloudflared`) + plist at `~/Library/LaunchAgents/com.k3d-manager.cloudflare-tunnel.plist`
+- **Install:** `_ensure_cloudflare_tunnel_agent` writes and bootstraps `~/Library/LaunchAgents/com.k3d-manager.cloudflare-tunnel.plist`.
 
 #### Regenerating the tunnel config
 

@@ -13,6 +13,12 @@
 - **CVE promoter signature gate.** The `app-cve-scan` CronJob verifies each candidate's cosign signature again (`COSIGN_VERIFY=1`); an `install-cosign` init container installs cosign v2.6.1 into `/tools` after checking its pinned SHA-256, because the scanner image has none.
 - **tw-stock-demo ArgoCD diff.** Ignore Kubernetes defaulted fields on the Postgres StatefulSet's volume claim template so the app does not remain OutOfSync.
 
+## [1.49.0] - 2026-12-05
+
+### Added
+
+- **Read-only hub host status.** `bin/k3dm-host-status` and `make host-status` report Hermes, webhook, cloud bridge and Cloudflare tunnel states from launchd, marker and loopback health probes. JSON output is available with `--json PATH`; the command requires the hub role.
+
 ## [1.48.0] - 2026-12-04
 
 ### Added
