@@ -37,4 +37,5 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 - 2026-12-06 — Neon NEEDS FIXES on both fix specs (hostctl 5, inventory 6), all taken (rev 2). Note: inventory drift = desired vs installed only; installed≠running is shown, not flagged. Next: intents to operator, then dispatch both.
 - 2026-12-06 — Intents approved (operator "approved") for both fix specs; dispatching to Luna.
 - 2026-12-06 — Dispatched to Luna: v149-hostctl-fix-timeout, v149-inventory-fix-running (WIP 2/3). Watching both exits; then /verify-dispatch each.
+- 2026-12-06 — Operator: Hermes should run the inventory push → filed plan 5 child A2 (enabling work, DRAFT): docs/plans/v1.49.0-component-inventory-a2-hermes-scheduled-push.md; full spec after the inventory fix passes live E2. Open: restart-owed flag (installed≠running).
 - Archived 2026-12-05: `memory-bank/archive/activeContext-log-thru-2026-12-05.md` (then `activeContext-2026-12-02.md`, `activeContext-log-thru-2026-11-30.md`). New entries go above this line.

@@ -1,3 +1,4 @@
+- 2026-12-06 — Filed plan 5 child A2 (Hermes scheduled inventory push, 6 h, subprocess+timeout) as DRAFT enabling work.
 - 2026-12-06 — Intents approved; both fix specs dispatched to Luna (v149-hostctl-fix-timeout, v149-inventory-fix-running).
 - 2026-12-06 — Fix specs rev 2 after Neon NEEDS FIXES (all findings taken); awaiting intents.
 - 2026-12-06 — Two fix specs (hostctl-a timeout, inventory-a host rows + cloudflared running) written, spec-reviewed, pushed f83131d3; Neon blind reviews started.
