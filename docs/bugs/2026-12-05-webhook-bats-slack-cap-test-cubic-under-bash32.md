@@ -1,11 +1,14 @@
 # webhook.bats "Slack event over the Slack cap returns 413" never finishes under bash 3.2
 
-**Status:** OPEN — captured, not triaged
-**Priority:** P3 (operator, 2026-12-05; test-only; Neon classifies at triage)
+**Status:** OPEN — triaged operator, groom 2026-12-06
+**Priority:** P3
+**Classified:** P3 by Neon (gemini-4-neon-medium), 2026-12-06
+**Triage:** carry → v1.50.0 (test-only batch with dev-hub bash 3.2; operator, groom 2026-12-06)
+**Branch:** `k3d-manager-v1.50.0`
 **Introduced by:** cc88386c (v1.42.0, 2026-10-09, test added with the Slack cap)
 **Should have been caught by:** offline test (one bats run under `/bin/bash` 3.2 shows it)
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-05
+**Waiting on:** dispatch — since 2026-12-06
 **Prior art:** docs/issues/2026-06-01-webhook-bats-mismatch-path-normalization.md (0.755) — read, different root cause (top matches are other webhook.bats failures: kubectl stub, path normalization, Python 3.15 loader, local server, cluster parser; none about bash 3.2). Identifier pass: `over the Slack cap` hits only the test's origin bug and run logs where it passed under bash 5.
 
 ## What happened

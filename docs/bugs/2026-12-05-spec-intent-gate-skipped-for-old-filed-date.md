@@ -1,11 +1,14 @@
 # The intent gate lets a spec with an old `**Filed:**` date dispatch with no intents
 
-**Status:** OPEN — captured, not triaged
-**Priority:** P3 (proposed; Neon classifies)
+**Status:** OPEN — triaged operator, groom 2026-12-06
+**Priority:** P2
+**Classified:** P2 by Neon (gemini-4-neon-medium), 2026-12-06 — bypasses the intent gate; raised from P3 (operator accepted)
+**Triage:** fix now → v1.49.0 (operator, groom 2026-12-06)
+**Branch:** `k3d-manager-v1.49.0`
 **Introduced by:** aa1196ed (v1.43.15, squash of the intent-verification work)
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-05
+**Waiting on:** dispatch — since 2026-12-06
 **Prior art:** docs/bugs/2026-11-08-codex-dispatch-tests-fail-after-intent-rule-date.md (pass 2, identifier `INTENT_RULE_DATE`) — read, different root cause (fixture lacked approval); pass 3 not run
 
 ## What happened

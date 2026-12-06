@@ -1,12 +1,14 @@
 # ACG Node tooling pins cross-spawn 7.0.6 and glob below their fixes: 1 critical, 2 high, 1 moderate Dependabot alert
 
-**Status:** OPEN — captured 2026-12-05
-**Priority:** P2 (operator, 2026-12-05: "go for P2 and dispatch to Luna"; was P1 before the Windows-only finding)
+**Status:** OPEN — triaged operator, groom 2026-12-06
+**Priority:** P2
+**Classified:** P3 by Neon (gemini-4-neon-medium), 2026-12-06 — Windows-only advisories on a dev-only path; doc P2 stands (operator)
+**Triage:** fix now → v1.49.0 (fix landed `lf-v0515-cross-spawn`; live check owed; operator, groom 2026-12-06)
+**Branch:** `k3d-manager-v1.49.0`
 **Introduced by:** pre-existing (advisories published; alerts opened 2026-12-05)
 **Should have been caught by:** none
 **Introducing change reviewed:** unknown
-**Waiting on:** live check — since 2026-12-05 (Dependabot alerts close when v1.49.0 merges to main)
-**Branch:** lib-foundation (fix upstream first, then subtree-pull into k3d-manager)
+**Waiting on:** live check — since 2026-12-06
 **Prior art:** `lib-foundation/docs/bugs/2026-09-12-acg-npm-audit-brace-expansion-js-yaml.md` (same class, different packages, read); exact-slug glob `*cross-spawn*`, `*dependabot*`: no match for these advisories
 
 ## What happened

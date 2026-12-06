@@ -1,11 +1,14 @@
 # Webhook make route leaks the make-job lock when job setup raises before the thread starts
 
-**Status:** OPEN — captured, not triaged
-**Priority:** P3 (proposed; Neon classifies at triage)
+**Status:** OPEN — triaged operator, groom 2026-12-06
+**Priority:** P2
+**Classified:** P2 by Neon (gemini-4-neon-medium), 2026-12-06 — 409 on every later make until a webhook restart; raised from P3 (operator accepted)
+**Triage:** fix now → v1.49.0 (operator, groom 2026-12-06)
+**Branch:** `k3d-manager-v1.49.0`
 **Introduced by:** unknown
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-06
+**Waiting on:** dispatch — since 2026-12-06
 **Prior art:** docs/plans/v1.6.0-bugfix-webhook-restart-orphan.md (0.717) — read, different root cause (restart orphans a running job; this is a lock never released because the job never started)
 
 ## What happened

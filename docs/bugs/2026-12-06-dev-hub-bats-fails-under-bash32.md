@@ -1,11 +1,14 @@
 # dev_hub.bats fails 25 of 76 cases under macOS /bin/bash 3.2
 
-**Status:** OPEN — captured, not triaged
-**Priority:** P3 (proposed; test-only; Neon classifies at triage)
+**Status:** OPEN — triaged operator, groom 2026-12-06
+**Priority:** P3
+**Classified:** P3 by Neon (gemini-4-neon-medium), 2026-12-06
+**Triage:** carry → v1.50.0 (test-only batch with webhook bash 3.2; operator, groom 2026-12-06)
+**Branch:** `k3d-manager-v1.50.0`
 **Introduced by:** unknown
 **Should have been caught by:** offline test (one bats run under `/bin/bash` 3.2 shows it)
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-06
+**Waiting on:** dispatch — since 2026-12-06
 **Prior art:** docs/bugs/2026-11-12-dev-hub-bats-tmpdir-unset-on-linux-ci.md — read, different root cause (TMPDIR unset on Linux CI, not bash 3.2); identifier pass `dev_hub.bats` + `3.2` found no match
 
 ## What happened

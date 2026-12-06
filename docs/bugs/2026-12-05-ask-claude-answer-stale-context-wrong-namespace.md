@@ -1,11 +1,14 @@
 # `/ask` Claude answer reasons from a stale failed job, guesses the wrong Vault namespace and suggests `kubectl exec`
 
-**Status:** OPEN — captured 2026-12-05 from Slack
-**Priority:** P3 (proposed; Neon to classify) — the answer is wrong but harmless; the sandbox blocked the action
+**Status:** OPEN — triaged operator, groom 2026-12-06
+**Priority:** P2
+**Classified:** P2 by Neon (gemini-4-neon-medium), 2026-12-06 — stale context, wrong namespace, unsafe suggestion; raised from P3 (operator accepted)
+**Triage:** fix now → v1.49.0 (operator, groom 2026-12-06)
+**Branch:** `k3d-manager-v1.49.0`
 **Introduced by:** unknown
 **Should have been caught by:** unknown
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-05
+**Waiting on:** dispatch — since 2026-12-06
 **Prior art:** `docs/bugs/2026-12-05-ask-claude-not-logged-in-on-hub.md` (same session, the fix that preceded this) — different root cause
 
 ## Evidence (Slack, 2026-12-05, first `/ask` after the m5 re-login)

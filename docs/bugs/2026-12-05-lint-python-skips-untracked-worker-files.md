@@ -1,11 +1,14 @@
 # `make lint-python` never lints a dispatched worker's new files
 
-**Status:** OPEN — captured, not triaged
-**Priority:** P3 (proposed; Neon classifies)
+**Status:** OPEN — triaged operator, groom 2026-12-06
+**Priority:** P2
+**Classified:** P2 by Neon (gemini-4-neon-medium), 2026-12-06 — new worker files pass lint unread; raised from P3 (operator accepted)
+**Triage:** fix now → v1.49.0 (operator, groom 2026-12-06)
+**Branch:** `k3d-manager-v1.49.0`
 **Introduced by:** unknown
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-05
+**Waiting on:** dispatch — since 2026-12-06
 **Prior art:** docs/bugs/2026-10-28-offline-test-all-grep-guard-and-e2e-dispatch-regressions.md (pass 2, `untracked` + `lint`) — read, different root cause; pass 3 not run
 
 ## What happened
