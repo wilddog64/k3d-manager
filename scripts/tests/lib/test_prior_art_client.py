@@ -76,6 +76,32 @@ def test_success_request_contract_and_optional_fields():
     assert json.loads(request.data) == {"target": "find-similar-docs", "args": {"Q": "prior art", "K": "1", "FORMAT": "json"}, "quiet": True}
 
 
+def test_parse_keeps_valid_corpus_indexed_at():
+    output = json.dumps([{"path": "docs/plans/a.md", "score": 0.8,
+                          "corpus_indexed_at": "2026-12-06T21:00:00Z"}])
+    opener = Opener([
+        Response(202, {"job_id": "deadbeef"}),
+        Response(200, {"status": "success", "exit_code": 0, "output": output}),
+    ])
+    state, results = run(opener)
+    assert state == "ok"
+    assert results == [{"path": "docs/plans/a.md", "score": 0.8,
+                        "corpus_indexed_at": "2026-12-06T21:00:00Z"}]
+
+
+@pytest.mark.parametrize("value", [123, "yesterday", "2026-12-06T21:00:00+00:00", "2026-12-06T21:00:00Z\n"])
+def test_parse_drops_invalid_corpus_indexed_at(value):
+    output = json.dumps([{"path": "docs/plans/a.md", "score": 0.8,
+                          "corpus_indexed_at": value}])
+    opener = Opener([
+        Response(202, {"job_id": "deadbeef"}),
+        Response(200, {"status": "success", "exit_code": 0, "output": output}),
+    ])
+    state, results = run(opener)
+    assert state == "ok"
+    assert results == [{"path": "docs/plans/a.md", "score": 0.8}]
+
+
 def test_local_http_server_end_to_end():
     seen = []
 

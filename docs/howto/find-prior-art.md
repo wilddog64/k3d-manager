@@ -53,6 +53,7 @@ Polling uses stepped backoff because make and status share the webhook's global 
 `bad_output` also covers the hub's retrieval being down: its prose response is not a JSON result list.
 
 For machine-readable results, use `FORMAT=json` with `find-similar-docs` or `--json` on the script.
+Each row may include `corpus_indexed_at`, the newest `indexed_at` value in the index (UTC); the key is omitted when that value is unknown.
 The webhook accepts `quiet: true` only for this target and rejects requests that include Slack
 routing fields; quiet lookups never post to Slack. They bypass the make-job lock because retrieval
 is read-only, with a limit of two concurrent quiet lookups.

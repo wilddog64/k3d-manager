@@ -782,6 +782,16 @@ def fetch_doc_meta(paths):
     return {path: tuple(value) for path, value in json.loads(out or "{}").items()}
 
 
+def corpus_indexed_at():
+    """Return the newest indexed document timestamp in UTC, or ``None`` if empty."""
+    out = run_sql(
+        f"SELECT coalesce(to_char(max(indexed_at) AT TIME ZONE 'UTC', "
+        f"'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'), '') FROM {TABLE};",
+        timeout=10,
+    ).strip()
+    return out or None
+
+
 def search(text, k=5, credential=None):
     """Return ``[(score, path, title)]`` most similar to ``text``, best first.
 

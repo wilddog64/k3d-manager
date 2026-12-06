@@ -30,7 +30,13 @@ RECALL_FLOOR = {"bugs": 0.60, "issues": 0.60, "plans": 0.80, "retro": 0.80}
 def _offline_doc_meta(monkeypatch):
     def offline(_paths):
         raise prior_art.RetrievalUnavailable("vector store is never reached from tests")
+    def offline_indexed_at():
+        raise prior_art.RetrievalUnavailable("vector store is never reached from tests")
+    def offline_sql(*_args, **_kwargs):
+        raise prior_art.RetrievalUnavailable("vector store is never reached from tests")
     monkeypatch.setattr(prior_art, "fetch_doc_meta", offline)
+    monkeypatch.setattr(prior_art, "corpus_indexed_at", offline_indexed_at, raising=False)
+    monkeypatch.setattr(prior_art, "run_sql", offline_sql)
 
 
 @pytest.fixture
@@ -235,6 +241,65 @@ def test_json_metadata_unavailable_adds_nothing(cli_module, monkeypatch, capsys)
     monkeypatch.setattr(cli_module.prior_art, "fetch_doc_meta", lambda _paths: (_ for _ in ()).throw(cli_module.RetrievalUnavailable("offline")))
     assert cli_module.main(["--json", "example query"]) == 0
     assert "priority" not in capsys.readouterr().out
+
+
+def test_json_rows_carry_corpus_indexed_at_when_known(cli_module, monkeypatch, capsys):
+    calls = []
+    value = "2026-12-06T21:00:00Z"
+    monkeypatch.setattr(cli_module.prior_art, "corpus_indexed_at",
+                        lambda: calls.append(True) or value)
+    monkeypatch.setattr(cli_module.prior_art, "fetch_doc_meta",
+                        lambda _paths: {"docs/bugs/b.md": ("P2", "OPEN")})
+    _stub_results(cli_module, monkeypatch, [
+        (0.9, "docs/plans/a.md", "Plan A"),
+        (0.8, "docs/bugs/b.md", "Bug B"),
+    ])
+
+    assert cli_module.main(["--json", "query"]) == 0
+
+    rows = json.loads(capsys.readouterr().out)
+    assert rows == [
+        {"score": 0.9, "path": "docs/plans/a.md", "title": "Plan A",
+         "url": cli_module.result_url("docs/plans/a.md"), "corpus_indexed_at": value},
+        {"score": 0.8, "path": "docs/bugs/b.md", "title": "Bug B",
+         "url": cli_module.result_url("docs/bugs/b.md"), "priority": "P2", "state": "OPEN",
+         "corpus_indexed_at": value},
+    ]
+    assert list(rows[0]) == ["score", "path", "title", "url", "corpus_indexed_at"]
+    assert list(rows[1]) == ["score", "path", "title", "url", "priority", "state", "corpus_indexed_at"]
+    assert calls == [True]
+
+
+@pytest.mark.parametrize("value", [
+    None, RuntimeError("offline"), "2026-12-06 21:00:00", "2026-12-06T21:00:00Z\n",
+    "٢٠٢٦-١٢-٠٦T٢١:٠٠:٠٠Z",
+])
+def test_json_rows_omit_corpus_indexed_at_when_unknown(cli_module, monkeypatch, capsys, value):
+    def indexed_at():
+        if isinstance(value, Exception):
+            raise value
+        return value
+    monkeypatch.setattr(cli_module.prior_art, "corpus_indexed_at", indexed_at, raising=False)
+    _stub_results(cli_module, monkeypatch, [(0.5, "docs/plans/a.md", "Plan A")])
+
+    assert cli_module.main(["--json", "query"]) == 0
+
+    row = json.loads(capsys.readouterr().out)[0]
+    assert "corpus_indexed_at" not in row
+
+
+def test_corpus_indexed_at_not_called_without_json_or_results(cli_module, monkeypatch, capsys):
+    calls = []
+    monkeypatch.setattr(cli_module.prior_art, "corpus_indexed_at",
+                        lambda: calls.append(True) or "2026-12-06T21:00:00Z", raising=False)
+    _stub_results(cli_module, monkeypatch, [(0.5, "docs/plans/a.md", "Plan A")])
+    assert cli_module.main(["query"]) == 0
+    assert "Prior art for" in capsys.readouterr().out
+    assert calls == []
+    _stub_results(cli_module, monkeypatch, [])
+    assert cli_module.main(["--json", "query"]) == 0
+    assert capsys.readouterr().out == "[]\n"
+    assert calls == []
 
 
 @pytest.mark.skipif(os.environ.get("K3DM_RETRIEVAL_EVAL_LIVE") != "1",

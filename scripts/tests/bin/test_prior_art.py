@@ -221,6 +221,28 @@ def test_doc_meta_priority_wins_and_only_first_line_counts():
     assert pa.doc_meta("**Severity:** high\n") == ("unset", "unknown")
 
 
+def test_corpus_indexed_at_sql(monkeypatch):
+    calls = []
+
+    def capture(sql, timeout=600):
+        calls.append((sql, timeout))
+        return "2026-12-06T21:00:00Z\n"
+
+    monkeypatch.setattr(pa, "run_sql", capture)
+    assert pa.corpus_indexed_at() == "2026-12-06T21:00:00Z"
+    assert len(calls) == 1
+    sql, timeout = calls[0]
+    assert "max(indexed_at)" in sql
+    assert "AT TIME ZONE 'UTC'" in sql
+    assert "to_char" in sql
+    assert f"FROM {pa.TABLE}" in sql
+    assert timeout == 10
+
+    for output in ("", "\n"):
+        monkeypatch.setattr(pa, "run_sql", lambda _sql, timeout=600, out=output: out)
+        assert pa.corpus_indexed_at() is None
+
+
 @pytest.mark.parametrize("value", ["dispatch", "fix running", "live check", "scheduled run", "investigation", "operator decision"])
 def test_doc_waiting_on_accepts_six_words_and_optional_real_date(value):
     assert pa.doc_waiting_on(f"**Waiting on:** {value.upper()}\n") == (value, "-")

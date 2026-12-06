@@ -103,6 +103,10 @@ def _parse_results(output, k):
                 if not isinstance(item[key], str):
                     return None
                 result[key] = item[key]
+        indexed_at = item.get("corpus_indexed_at")
+        if (isinstance(indexed_at, str) and re.fullmatch(
+                r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z", indexed_at)):
+            result["corpus_indexed_at"] = indexed_at
         results.append(result)
     return results[:k]
 

@@ -93,10 +93,20 @@ def main(argv=None):
     except Exception:
         pass
     if args.as_json:
+        indexed_at = None
+        if results:
+            try:
+                value = prior_art.corpus_indexed_at()
+                if isinstance(value, str) and re.fullmatch(
+                        r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z", value):
+                    indexed_at = value
+            except Exception:
+                pass
         print(json.dumps(
             [{"score": s, "path": p, "title": t, "url": result_url(p), **(
                 {"priority": metadata[p][0], "state": metadata[p][1]}
-                if p.startswith("docs/bugs/") and p in metadata else {})}
+                if p.startswith("docs/bugs/") and p in metadata else {}), **(
+                {"corpus_indexed_at": indexed_at} if indexed_at is not None else {})}
              for s, p, t in results], indent=2))
         return 0
 
