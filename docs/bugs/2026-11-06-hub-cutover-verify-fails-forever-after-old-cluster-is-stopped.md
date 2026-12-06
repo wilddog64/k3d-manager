@@ -1,7 +1,7 @@
 # Bug: `make hub-cutover-forwards` can never pass once the old hub's cluster is stopped
 
-**Status:** OPEN — recurrence 2026-12-06: the old hub's cluster is now deleted, not stopped, and verify fails again; the 2026-11-06 fix (`03f40c0a`) covers a stopped cluster only. Earlier status: VERIFIED 2026-11-07 (offline 20/20, live E2 on the M5 2026-11-06).
-**Waiting on:** dispatch — since 2026-12-06
+**Status:** LANDED `3aaba009` — recurrence 2026-12-06 (old cluster deleted) fixed by the opt-in `HUB_OLD_CLUSTER_DELETED=1` proof; offline verified by Claude 2026-12-06 (85/85 bash 5 and 3.2, 21 mutants killed); live check pending. Earlier: VERIFIED 2026-11-07 for the stopped case.
+**Waiting on:** live check — since 2026-12-06
 **Priority:** P2
 **Severity:** medium. The tunnel fix `8e5f8831` cannot be rolled out, so the M4's dispatch and test metrics and shipped logs stay off the M5. Worse, after three minutes the failure tells the operator to run `make hub-cutover-rollback` against a healthy hub.
 **Approval:** Filing: Claude, 2026-11-06, told the operator when reporting the failed rollout. Dispatch: operator, 2026-11-06 ("please dispatch P2 and P3 to Luna").

@@ -17,6 +17,8 @@
 
 ### Fixed
 
+- **hub-cutover verify after the old cluster is deleted:** `HUB_OLD_CLUSTER_DELETED=1 make hub-cutover-forwards` lets verification pass when the old hub's cluster was removed, but only after the old host shows no matching context, no k3d cluster and no container. Without the variable, a missing cluster still fails.
+
 - **Webhook AI analysis.** Defaults to `gemini-4-neon-medium` now that Flash is retired; fallback or total failure logs one timestamped line and keeps failed candidates in result metadata.
 - **CVE promoter signature gate.** The `app-cve-scan` CronJob verifies each candidate's cosign signature again (`COSIGN_VERIFY=1`); an `install-cosign` init container installs cosign v2.6.1 into `/tools` after checking its pinned SHA-256, because the scanner image has none.
 - **tw-stock-demo ArgoCD diff.** Ignore Kubernetes defaulted fields on the Postgres StatefulSet's volume claim template so the app does not remain OutOfSync.
