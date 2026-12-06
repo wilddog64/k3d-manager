@@ -20,6 +20,13 @@ The operating cycle is sensing, deterministic correlation, Slack reporting, and 
 closed repair proposal. A human approves an exact action only after Hermes revalidates its
 precondition; Hermes then samples again to report the result.
 
+At the end of the normal cycle, Hermes also refreshes the component inventory every six hours
+by default. Set `K3DM_HERMES_INVENTORY_ENABLED=0` to disable the push, or change
+`K3DM_HERMES_INVENTORY_INTERVAL_MIN` (default `360`, minimum `60`). The hub's
+`ComponentInventoryStale` alert fires after observations are absent or the newest observation
+is over 12 hours old for 15 minutes; `outcome: ok` in Hermes state means collection exited 0,
+not that Pushgateway delivery succeeded.
+
 ```mermaid
 flowchart LR
     S[Sensors; Slack config rotation writes its token pair\nESO · ArgoCD · reachability\nnode pressure · CI · app health]
@@ -524,6 +531,8 @@ Keychain. A successful result prints the branch ref and its commit; it never pri
 | `K3DM_HERMES_SMS_DAILY_BUDGET` | `10` | Max SMS pages per UTC day |
 | `K3DM_HERMES_E2E_ENABLED` | (enabled) | Set to `0` to disable scheduled E2E dispatch |
 | `K3DM_HERMES_E2E_SCHEDULE` | `wed,sat@02:00` | Strict local-time E2E schedule |
+| `K3DM_HERMES_INVENTORY_ENABLED` | (enabled) | Set to `0` to disable the scheduled component inventory push |
+| `K3DM_HERMES_INVENTORY_INTERVAL_MIN` | `360` | Inventory push interval in minutes (minimum 60) |
 | `K3DM_HERMES_APP_HEALTH_ENABLED` | (disabled) | Set to `1` to enable aggregate/probe health-delta sampling |
 | `K3DM_HERMES_APP_CONTEXT` | (unset) | Kubernetes context for the app-cluster service proxy |
 | `K3DM_HERMES_APP_KUBECONFIG` | (unset) | Optional kubeconfig path used by app-health kubectl calls |

@@ -273,3 +273,15 @@ spec:
           annotations:
             summary: "Dispatch metrics have not reached the hub for over 90 minutes while the M4 is reachable"
             description: "The M4 pushes dispatch metrics after dispatch ledger events and every 15 minutes (LaunchAgent com.k3d-manager.dispatch-metrics). Check ~/.local/share/k3d-manager/worktrees/metrics.log and ~/.local/share/k3d-manager/logs/dispatch-metrics.log on the M4, and the com.k3d-manager.hub-pushgateway-port-forward tunnel. See docs/bugs/2026-11-18-dispatch-metrics-push-times-out-silently.md."
+    - name: component-inventory.alerts
+      rules:
+        - alert: ComponentInventoryStale
+          expr: time() - max(k3dm_component_observed_timestamp_seconds) > 43200 or absent(k3dm_component_observed_timestamp_seconds)
+          for: 15m
+          labels:
+            group: component-inventory
+            severity: warning
+            cluster: hub
+          annotations:
+            summary: "Hub component inventory is absent or stale"
+            description: "Hermes inventory_last_attempt and inventory_last_result record collection outcome; outcome ok means collection ran and exited 0, not that Pushgateway delivery succeeded. Check the Pushgateway tunnel or run make component-inventory-push."

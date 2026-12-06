@@ -36,7 +36,7 @@ from hermes.approvals import (APPROVAL_DRAIN_SERVICE, delete_approval, fetch_app
                               interactive_blocks)
 from hermes.slack import post_interactive, post_summary
 from hermes import pager
-from hermes import e2e_schedule, e2e_triage, e2e_bugs
+from hermes import e2e_schedule, e2e_triage, e2e_bugs, inventory_push
 from hermes import status_triage
 from hermes import app_health_triage
 from webhook.redact import scrub_credentials
@@ -513,6 +513,25 @@ def _status_due(state, now):
 
 def _status_local_date():
     return datetime.now().astimezone().date().isoformat()
+
+
+def _publish_inventory(state, state_path, now, runner=None):
+    """Run the scheduled component inventory push without disrupting the poll."""
+    try:
+        interval, invalid = inventory_push.configured_interval()
+        if invalid:
+            day = datetime.fromtimestamp(now).astimezone().date().isoformat()
+            if state.get("inventory_invalid_notice") != day:
+                print("inventory push disabled: invalid K3DM_HERMES_INVENTORY_INTERVAL_MIN",
+                      file=sys.stderr)
+                state["inventory_invalid_notice"] = day
+        if inventory_push.due(state, now, interval):
+            state["inventory_last_attempt"] = now
+            _save_state(state_path, state)
+            result = inventory_push.run(ROOT, interval, runner=runner)
+            state["inventory_last_result"] = {**result, "at": now}
+    except Exception as exc:
+        print(f"inventory push skipped: {type(exc).__name__}", file=sys.stderr)
 
 
 def _status_notification(state, record, relay):
@@ -1065,6 +1084,7 @@ def _poll_cycle(state, state_path, now=None, status_runner=_status_run):
     _orbstack_notice(state, relay)
     _publish_cni_ipam_metrics()
     _publish_pr_checks()
+    _publish_inventory(state, state_path, now)
     _schedule_e2e(state)
     state["heartbeat_last_completed_cycle"] = time.time()
     _save_state(state_path, state)
