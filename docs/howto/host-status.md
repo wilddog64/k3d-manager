@@ -2,6 +2,8 @@
 
 Run `make host-status` or `bin/k3dm-host-status --check` on the hub. The command is read-only and reports Hermes, webhook, cloud bridge and Cloudflare tunnel facts. It requires `${XDG_CONFIG_HOME:-$HOME/.config}/k3d-manager/machine-role` to contain `hub`.
 
+The webhook probe allows 15 seconds because the health route checks six backends live, each with an 8-second HTTP timeout.
+
 | State | Meaning | Next step |
 |---|---|---|
 | `healthy` | The service's relevant heartbeat or health probe passed. Hermes may be between scheduled cycles while its marker is fresh. | No action. |

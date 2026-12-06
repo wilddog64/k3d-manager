@@ -22,6 +22,7 @@ LABELS = {"hermes": "com.k3d-manager.hermes", "webhook": "com.k3d-manager.webhoo
 MARKERS = {"hermes": Path.home() / ".k3dm/hermes/heartbeat.timestamp",
            "cloud-bridge": Path.home() / ".k3d-manager/cloud-bridge/heartbeat.timestamp"}
 WEBHOOK_URL = "http://127.0.0.1:7443/api/v1/health?quick=1"
+WEBHOOK_TIMEOUT_SECONDS = 15
 LISTENER_RE = re.compile(r"(127\.0\.0\.1|\[::1\]):(\d+) \(LISTEN\)")
 
 
@@ -135,7 +136,7 @@ def collect(now=None, webhook_url=WEBHOOK_URL, runner=_run, opener=None):
             facts["marker_fresh"], facts["marker_age_seconds"] = _marker(MARKERS[name], now, limit)
         elif facts["launchd_status"] == "loaded" and facts["state"] == "running" and name == "webhook":
             try:
-                responsive, all_ok = HEARTBEAT._webhook({"webhook_url": webhook_url}, 2)
+                responsive, all_ok = HEARTBEAT._webhook({"webhook_url": webhook_url}, WEBHOOK_TIMEOUT_SECONDS)
                 facts["probe_status"] = "ok" if responsive and all_ok else "degraded" if responsive else "failed"
                 facts["all_ok"] = all_ok if responsive else None
             except (ValueError, subprocess.TimeoutExpired, OSError):

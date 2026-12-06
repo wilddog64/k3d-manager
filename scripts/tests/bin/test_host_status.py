@@ -5,7 +5,7 @@ import json
 import os
 import subprocess
 import threading
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
@@ -61,6 +61,8 @@ class _Handler(BaseHTTPRequestHandler):
     ready_body = b'{"status":200,"readyConnections":4,"connectorId":"secret-id"}'
     ready_http_status = 200
     redirect_ready = False
+    webhook_delay = 0.0
+    webhook_release = threading.Event()
     proxy_hits = []
     request_paths = []
 
@@ -75,6 +77,7 @@ class _Handler(BaseHTTPRequestHandler):
                 return
             body, status = b"proxy reached", 200
         elif self.path == "/api/v1/health?quick=1":
+            self.webhook_release.wait(self.webhook_delay)
             body, status = self.webhook_body, 200
         elif self.path == "/ready":
             if self.redirect_ready:
@@ -87,7 +90,10 @@ class _Handler(BaseHTTPRequestHandler):
             body, status = b"{}", 404
         self.send_response(status)
         self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
 
     def log_message(self, *_args):
         pass
@@ -95,13 +101,109 @@ class _Handler(BaseHTTPRequestHandler):
 
 @pytest.fixture
 def server():
-    instance = HTTPServer(("127.0.0.1", 0), _Handler)
+    _Handler.webhook_body = b'{"all_ok":true,"services":[{"name":"slack","ok":true,"detail":"ok"}]}'
+    _Handler.ready_body = b'{"status":200,"readyConnections":4,"connectorId":"secret-id"}'
+    _Handler.ready_http_status = 200
+    _Handler.redirect_ready = False
+    _Handler.webhook_delay = 0.0
+    _Handler.webhook_release = threading.Event()
+    _Handler.proxy_hits = []
+    _Handler.request_paths = []
+    instance = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+    instance.daemon_threads = True
     thread = threading.Thread(target=instance.serve_forever, daemon=True)
     thread.start()
     yield instance
+    _Handler.webhook_release.set()
     instance.shutdown()
     thread.join()
     instance.server_close()
+
+
+def _status_probe(cli, home, monkeypatch, server, probes):
+    role_file = home / "role"
+    role_file.write_text("hub\n")
+    for line in (FIXTURES / "markers.txt").read_text().splitlines():
+        if "=" not in line or line.startswith("#") or line.startswith("now="):
+            continue
+        marker, value = line.split("=", 1)
+        target = home / marker.split("~/", 1)[1]
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(value)
+    monkeypatch.setattr(cli.os, "getuid", lambda: 501)
+    monkeypatch.setattr(probes.HEARTBEAT, "_reader_token", lambda: "reader")
+    run, _ = _runner(monkeypatch, lsof=(FIXTURES / "cloudflared-lsof.txt").read_text().replace(
+        "127.0.0.1:20241", f"127.0.0.1:{server.server_port}"))
+    webhook_url = f"http://127.0.0.1:{server.server_port}/api/v1/health?quick=1"
+    class LocalOpener:
+        def __call__(self, _url, timeout):
+            import urllib.request
+            return urllib.request.urlopen(f"http://127.0.0.1:{server.server_port}/ready", timeout=timeout)
+    return role_file, webhook_url, lambda: probes.collect(now=1796505510, runner=run,
+        webhook_url=webhook_url, opener=LocalOpener())
+
+
+def test_slow_healthy_webhook_uses_long_timeout(status_module, monkeypatch, server, tmp_path):
+    cli, home, stub_path = status_module
+    assert os.environ["HOME"] == str(home) and os.environ["PATH"] == str(stub_path)
+    assert server.server_address[0] == "127.0.0.1"
+    assert server.server_port != 7443
+    probes = __import__("host_status.probes", fromlist=["HEARTBEAT"])
+    _Handler.webhook_delay = 3.0
+    role_file, webhook_url, collect_status = _status_probe(cli, home, monkeypatch, server, probes)
+    monkeypatch.setattr(cli, "collect", collect_status)
+    report_path = tmp_path / "slow-webhook.json"
+    assert cli.main(["--role-file", str(role_file), "--json", str(report_path)]) == 0
+    services = {item["name"]: item for item in json.loads(report_path.read_text())["services"]}
+    assert services["webhook"]["state"] == "healthy"
+    assert services["webhook"]["probe_status"] == "ok"
+    assert services["cloudflare-tunnel"]["state"] == "healthy"
+    assert "/api/v1/health?quick=1" in _Handler.request_paths
+    assert webhook_url == f"http://127.0.0.1:{server.server_port}/api/v1/health?quick=1"
+
+
+def test_slow_webhook_positive_control_enforces_timeout(status_module, monkeypatch, server):
+    cli, home, stub_path = status_module
+    assert os.environ["HOME"] == str(home) and os.environ["PATH"] == str(stub_path)
+    assert server.server_address[0] == "127.0.0.1"
+    assert server.server_port != 7443
+    probes = __import__("host_status.probes", fromlist=["HEARTBEAT"])
+    _Handler.webhook_delay = 3.0
+    monkeypatch.setattr(probes, "WEBHOOK_TIMEOUT_SECONDS", 1)
+    role_file, webhook_url, collect_status = _status_probe(cli, home, monkeypatch, server, probes)
+    monkeypatch.setattr(cli, "collect", collect_status)
+    report_path = home / "timeout.json"
+    started = __import__("time").monotonic()
+    assert cli.main(["--role-file", str(role_file), "--json", str(report_path)]) == 1
+    elapsed = __import__("time").monotonic() - started
+    services = {item["name"]: item for item in json.loads(report_path.read_text())["services"]}
+    assert services["webhook"]["probe_status"] == "failed"
+    assert services["cloudflare-tunnel"]["state"] == "origin_down"
+    assert 0.8 <= elapsed < 2.5
+    assert "/api/v1/health?quick=1" in _Handler.request_paths
+    assert webhook_url == f"http://127.0.0.1:{server.server_port}/api/v1/health?quick=1"
+
+
+def test_webhook_timeout_constant_is_wired(status_module, monkeypatch, server):
+    cli, home, stub_path = status_module
+    assert os.environ["HOME"] == str(home) and os.environ["PATH"] == str(stub_path)
+    assert server.server_address[0] == "127.0.0.1"
+    assert server.server_port != 7443
+    probes = __import__("host_status.probes", fromlist=["HEARTBEAT"])
+    role_file, webhook_url, collect_status = _status_probe(cli, home, monkeypatch, server, probes)
+    assert role_file.exists()
+    assert webhook_url == f"http://127.0.0.1:{server.server_port}/api/v1/health?quick=1"
+    assert type(probes.WEBHOOK_TIMEOUT_SECONDS) is int
+    assert probes.WEBHOOK_TIMEOUT_SECONDS == 15
+    received = []
+    original_webhook = probes.HEARTBEAT._webhook
+    monkeypatch.setattr(probes.HEARTBEAT, "_webhook", lambda config, timeout:
+                        received.append((config, timeout)) or (True, True))
+    collect_status()
+    assert received and received[0] == ({"webhook_url": webhook_url}, probes.WEBHOOK_TIMEOUT_SECONDS)
+    monkeypatch.setattr(probes.HEARTBEAT, "_webhook", original_webhook)
+    collect_status()
+    assert "/api/v1/health?quick=1" in _Handler.request_paths
 
 
 def test_snapshot_classifies_capture_and_reports_typed_sanitized_output(status_module, monkeypatch, server, tmp_path, capsys):
