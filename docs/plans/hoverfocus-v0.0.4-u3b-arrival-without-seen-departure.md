@@ -22,6 +22,13 @@ cursor visible, position, outer edge, seconds since last mouse event, and second
 "keyboard is on the other Mac" apart from local typing, and whether it needs Input Monitoring. Cases: late hide
 (rest at the edge > 1 s before crossing), crossing with the keyboard left behind, local typing at an edge.
 
+**Capture tool ready (Claude, 2026-12-07, hoverfocus@617529e):** `tools/uc-probe.swift --extended` adds `keydown_idle_sec`
+and `epoch_ms`; `tools/uc-capture.sh --peer m2-air.local` runs the probe on both Macs in their GUI sessions (temporary
+LaunchAgent), prompts the six cases (baseline, normal, late hide, keyboard left behind, local typing at an edge,
+long-gap arrival) and runs `tools/uc-analyze.py`. Self-test 20261207T125257Z: m2 GUI-session samples valid (1 display,
+Safari frontmost), clock offset 13 ms; m4 screen was locked (analyzer warned as designed). `tests/uc_probe_test.sh` 7/7.
+Next: operator runs the guided capture from a local Terminal on m4 with both screens unlocked (~4 min).
+
 ## Candidate directions (decide after the capture)
 
 - Arrival rule: on the first pointer movement after a long no-mouse-event gap with the pointer coming off an outer
