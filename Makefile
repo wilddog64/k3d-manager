@@ -11,6 +11,7 @@ component-inventory:
 component-inventory-push:
 	@bin/k3dm-component-inventory --push
 .PHONY: image-pin-drift
+.PHONY: flag-set
 .PHONY: check-bug-evidence
 .PHONY: webhook-doctor host-status
 .PHONY: cloudflare-preflight
@@ -1719,6 +1720,11 @@ embed-cache-restore:
 find-similar-docs:
 	@python3 -c 'import base64, os, sys; q = base64.b64decode(sys.argv[1], validate=True).decode("ascii") if sys.argv[1] else os.environ.get("Q", ""); os.execv(sys.executable, [sys.executable, "scripts/find-similar-docs.py"] + (["--k", sys.argv[2]] if sys.argv[2] else []) + (["--json"] if os.environ.get("FORMAT") == "json" else []) + ["--", q])' "$(Q_B64)" "$(K)"
 
+## Edit one feature flag's default variant and print the suggested git commit (FLAG=<flag> VARIANT=<variant> REASON="<why>")
+flag-set:
+	@[ -n "$${FLAG:-}" ] && [ -n "$${VARIANT:-}" ] && [ -n "$${REASON:-}" ] || { echo 'usage: make flag-set FLAG=<flag> VARIANT=<variant> REASON="<why>"' >&2; exit 2; }
+	@bin/k3dm-flag set --reason="$$REASON" -- "$$FLAG" "$$VARIANT"
+
 ## Compare services/*/kustomization.yaml image digests with :latest in GHCR (read-only; needs gh read:packages)
 image-pin-drift:
 	@./bin/k3dm-image-pin-drift
@@ -2424,6 +2430,7 @@ help:
 	@echo "    make machine-setup ROLE=hub|worker|console|control  Configure a workstation (docs/howto/machine-setup.md)"
 	@echo "    make machine-check ROLE=hub|worker|console|control  Read-only workstation inventory (docs/howto/machine-setup.md)"
 	@echo "    make machine-check-shell HOST=<mac>  Read-only SSH login-shell check of a new Mac"
+	@echo "    make flag-set      Edit a feature flag's default variant; prints the git commit to run (FLAG, VARIANT, REASON)"
 	@echo "    make fast-gate [BASE=<rev>]  Changed-file lint and tests before push (docs/howto/fast-gate.md)"
 	@echo "    make argocd-admin-resync  Revalidate and repair the Vault ArgoCD admin password"
 	@echo "    make webhook-doctor  Read-only webhook diagnostics (DRY_RUN=1 for probe plan)"

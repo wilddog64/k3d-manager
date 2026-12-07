@@ -19,7 +19,19 @@ The basket overlay adds an optional `envFrom` reference to `basket-feature-flags
 
 To enable stage 2, add `k3s-hostinger` to the ApplicationSet provider list and add the matching `feature-flags` destination to the `platform` AppProject. Do this only after an operator go.
 
-Flag changes are commits to `scripts/etc/feature-flags/flags.flagd.json`. The `k3dm-flag` command is planned for child D.
+Flag changes are commits to `scripts/etc/feature-flags/flags.flagd.json`.
+
+## Changing a flag
+
+On a clean tree, change one flag at a time with `make flag-set FLAG=basket-cart-summary VARIANT=on REASON="why"` or `bin/k3dm-flag set basket-cart-summary on --reason "why"`. For a reason containing `$`, pass `REASON` in the environment or use `bin/k3dm-flag` directly: make expands `$` in command-line variable values.
+
+The command edits the flag file and prints a suggested commit, then stops. Review the diff and commit one flag change at a time. The commit has `Flag`, `Old-Variant`, `New-Variant` and `Reason` trailers. Read the history with:
+
+```sh
+git log --format='%h %(trailers:key=Flag,valueonly) %(trailers:key=Old-Variant,valueonly)->%(trailers:key=New-Variant,valueonly) %(trailers:key=Reason,valueonly)' -- scripts/etc/feature-flags/flags.flagd.json
+```
+
+Nothing changes in the cluster until the commit is pushed and Argo syncs.
 
 ## Reading the rollout-health dashboard
 
