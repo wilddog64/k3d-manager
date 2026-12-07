@@ -18,6 +18,15 @@ waiting on KGI for the account SID/token (email sent 2026-12-07). Serving host a
 - **Bug reporter is the friend only.** Issues are tracked in the private repo; no public intake.
 - **The friend files on GitHub Issues directly**, with the operator's help (operator, 2026-12-07: "I can help [him] to navigate around github issues"). An in-app "Report a problem" button (GitHub App, `issues: write` only, attaches version and recent errors) is a later convenience, not v1.
 - **Fully automated across time zones**; the operator approves fixes and merges, nothing else.
+- **Slack intake option (operator, 2026-12-07: "invite him to join slack channel and do thing there. but we have to have a proper slack channel dedicate for his realtime stock app").**
+  Claude's recommendation (pending operator choice): a **dedicated Slack workspace owned by the business**, not a channel
+  in the operator's k3d-manager workspace. The webhook fails closed (unknown users map to `reader`,
+  `scripts/lib/webhook/auth.py:153`), but `reader` still sees hub state, and the channels carry alerts and job output.
+  Flow: friend posts in `#bugs` or a Slack form → bot creates the GitHub issue and replies in thread → triage result in
+  thread → **Approve fix** button honoured only for the operator's Slack user ID (adds `ai-fix`) → PR and deploy notices
+  in thread. GitHub stays the source of truth. The bot talks only to the business repo, never to the hub; it runs on the
+  friend's Ubuntu node in Socket Mode (outbound only, no public endpoint); its tokens live in Vault there. Slack text is
+  untrusted like issue text. Free plan's 90-day history is acceptable because GitHub keeps the record.
 
 ## Design (Claude, 2026-12-07; refine at spec time)
 
