@@ -52,6 +52,26 @@ waiting on KGI for the account SID/token (email sent 2026-12-07). Serving host a
   than the operator restores by following the runbook. Each failure becomes a k3d-manager bug or plan.
 
 
+## Commercial model (operator, 2026-12-07; research Claude, 2026-12-07)
+
+- Operator told the friend: first couple of demos free; once he likes it, "we start real" — monthly or yearly license
+  fee. Operator also compares: one-time payment to own everything (he maintains), or buyout plus our maintenance.
+- **FSC (Taiwan Financial Supervisory Commission) regulatory flag, decide before the model:** securities investment
+  advice for pay is a licensed business. The FSC regulatory-clinic FAQ says whether a quant or trading product needs the
+  license depends on the business model; ongoing service (subscription) is judged differently from a one-time system
+  sale; automated-tool advice is limited to licensed advisory firms (2024 amendment). Quotes and charts for the friend's
+  own trading: low risk. Buy/sell signals sold by subscription: highest. Ask the FSC regulatory clinic (監理門診) or a
+  Taiwan lawyer with a one-paragraph description first.
+- **Taiwan rates (2026 vendor articles, rough):** senior engineer NT$250k-400k per person-month; NT$800-2,500/hour;
+  yearly maintenance 10-25% of build (15-20% typical); retail quote software NT$300-1,988/month, yearly about 10x monthly.
+- **Models:** A buyout, he maintains (he owns code; lowest FSC risk); B buyout plus our maintenance at 15-20%/year
+  (Claude's recommendation: most common in Taiwan, simplest legally, steady income, matches the handover design);
+  C license monthly/yearly (operator owns code, his repo holds only his deployment; highest FSC risk if signals).
+- Illustrative: 3 person-months at NT$300k = about NT$900k build; maintenance NT$135k-180k/year; friend discount stated
+  explicitly. Free demos get a written limit (e.g. two demos by end of January); demo code stays the operator's.
+
+## Design (Claude, 2026-12-07; refine at spec time)
+
 | Stage | Trigger | Action | Decides |
 |---|---|---|---|
 | Report | Friend opens a GitHub issue from an issue template (bug / question) in the GitHub web or mobile app; the operator shows him around (operator, 2026-12-07) | Template asks for app version, time, what he saw | friend |
