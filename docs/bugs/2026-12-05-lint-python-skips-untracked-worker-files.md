@@ -1,6 +1,6 @@
 # `make lint-python` never lints a dispatched worker's new files
 
-**Status:** OPEN — triaged operator, groom 2026-12-06
+**Status:** VERIFIED — af9b34e4 (2026-12-07, Luna; Claude verify outside the sandbox: 13/13 under bash 5 and 3.2, 8 red on the pre-fix Makefile, 9/9 named mutants killed; all evidence offline by spec)
 **Priority:** P2
 **Classified:** P2 by Neon (gemini-4-neon-medium), 2026-12-06 — new worker files pass lint unread; raised from P3 (operator accepted)
 **Triage:** fix now → v1.49.0 (operator, groom 2026-12-06)
@@ -8,7 +8,6 @@
 **Introduced by:** unknown
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-12-06
 **Prior art:** docs/bugs/2026-10-28-offline-test-all-grep-guard-and-e2e-dispatch-regressions.md (pass 2, `untracked` + `lint`) — read, different root cause; pass 3 not run
 
 ## What happened

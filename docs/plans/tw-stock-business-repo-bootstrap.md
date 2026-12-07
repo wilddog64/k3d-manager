@@ -28,7 +28,29 @@ waiting on KGI for the account SID/token (email sent 2026-12-07). Serving host a
   friend's Ubuntu node in Socket Mode (outbound only, no public endpoint); its tokens live in Vault there. Slack text is
   untrusted like issue text. Free plan's 90-day history is acceptable because GitHub keeps the record.
 
-## Design (Claude, 2026-12-07; refine at spec time)
+## Phases and hosting (operator, 2026-12-07)
+
+- **Phase 0, prototypes until a deal is signed** ("I am working with my friend to build a few prototypes until we sign a
+  deal"). Prototypes live in the operator's private repos, all rights reserved by the operator, on existing
+  infrastructure; the friend's broker credentials stay in the m2 VM, never on the hub. The business org, repo, Slack
+  workspace, triage bot and cluster are created **at the deal**, not at the KGI test (the test is a prototype milestone).
+  Before the deal: a short written understanding (ownership, confidentiality, no-deal outcome); check the operator's
+  employment agreement for outside-work terms. The deal itself needs a liability limit (no responsibility for trading
+  losses, feed errors or broker outages; real orders staged and human-approved).
+- **Own copy of the stack on his node** ("the k3s cluster and every infra components we have might have a dup on his node
+  rather ours for the security concern"): k3s, Vault, ESO, ArgoCD, monitoring (Istio only if needed), built by k3d-manager
+  with `CLUSTER_PROVIDER=k3s`; own Vault and CA, own ArgoCD watching only his repo, alerts to his Slack, not on our
+  tailnet. Nothing shared with the hub; versions pinned alike, upgrades by PR to his repo.
+- **We manage only during development** ("we only manage his cluster during development phase"): he holds the root of
+  trust from day one (Vault unseal/root, GitHub org, Slack, Anthropic Console billing); our access is personal,
+  time-limited and revocable; everything is defined in his repo; runbooks written as we go; handover is one offboarding
+  checklist (remove Tailscale share, collaborator, Slack membership; rotate Vault root and any token we saw).
+- **Product test for k3d-manager** ("this is the way to test if k3d-manager can acutally manage and deploy commercial
+  product"). Pass/fail checks: (1) clean install from zero on his Ubuntu node with one documented command, timed;
+  (2) re-run is a no-op; (3) upgrade through a PR with no downtime; (4) Vault and app database restore drill on a fresh
+  node; (5) wipe and rebuild from his repo within a target time; (6) zero-trust steps 2 and 4 hold; (7) someone other
+  than the operator restores by following the runbook. Each failure becomes a k3d-manager bug or plan.
+
 
 | Stage | Trigger | Action | Decides |
 |---|---|---|---|
