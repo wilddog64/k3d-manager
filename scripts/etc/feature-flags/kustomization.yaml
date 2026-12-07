@@ -7,6 +7,8 @@ resources:
   - networkpolicy.yaml
   - servicemonitor.yaml
   - basket-feature-flags-configmap.yaml
+  - rollout-health-dashboard-configmap.yaml
+  - basket-servicemonitor.yaml
 configMapGenerator:
   - name: flagd-flags
     namespace: feature-flags

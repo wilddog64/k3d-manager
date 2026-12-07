@@ -55,20 +55,22 @@ setup_file() {
 @test "T3 flagd kustomization builds offline with a hashed flags ConfigMap" {
   local names cm
   names="$(yq -N -r 'select(.kind != null) | .kind + "/" + .metadata.name' "$RENDERED" | sort)"
-  [ "$(printf '%s\n' "$names" | wc -l | tr -d ' ')" = "7" ]
+  [ "$(printf '%s\n' "$names" | wc -l | tr -d ' ')" = "9" ]
   printf '%s\n' "$names" | grep -qx 'ConfigMap/basket-feature-flags'
+  printf '%s\n' "$names" | grep -qx 'ConfigMap/flag-rollout-health-dashboard'
+  printf '%s\n' "$names" | grep -qx 'ServiceMonitor/basket-flags-metrics'
   printf '%s\n' "$names" | grep -Eq '^ConfigMap/flagd-flags-[a-z0-9]{10}$'
   printf '%s\n' "$names" | grep -qx 'Deployment/flagd'
   printf '%s\n' "$names" | grep -qx 'Namespace/feature-flags'
   printf '%s\n' "$names" | grep -qx 'NetworkPolicy/flagd-ingress'
   printf '%s\n' "$names" | grep -qx 'Service/flagd'
   printf '%s\n' "$names" | grep -qx 'ServiceMonitor/flagd'
-  cm="$(yq -N -r 'select(.kind == "ConfigMap") | .metadata.name | select(. != "basket-feature-flags")' "$RENDERED")"
+  cm="$(yq -N -r 'select(.kind == "ConfigMap") | .metadata.name | select(. != "basket-feature-flags" and . != "flag-rollout-health-dashboard")' "$RENDERED")"
   [[ "$cm" =~ ^flagd-flags-[a-z0-9]{10}$ ]]
   [ "$(yq -r 'select(.kind == "Deployment") | .spec.template.spec.volumes[0].configMap.name' "$RENDERED")" = "$cm" ]
   [ "$(yq -r 'select(.kind == "Deployment") | .metadata.namespace' "$RENDERED")" = "feature-flags" ]
   [ "$(yq -r 'select(.kind == "Service") | .metadata.namespace' "$RENDERED")" = "feature-flags" ]
-  [ "$(yq -N -r 'select(.metadata.namespace != null and .metadata.name != "basket-feature-flags") | .metadata.namespace' "$RENDERED" | sort -u)" = "feature-flags" ]
+  [ "$(yq -N -r 'select(.metadata.namespace != null and .metadata.name != "basket-feature-flags" and .metadata.name != "flag-rollout-health-dashboard" and .metadata.name != "basket-flags-metrics") | .metadata.namespace' "$RENDERED" | sort -u)" = "feature-flags" ]
   [ "$(yq -r 'select(.kind == "ConfigMap" and .metadata.name == "basket-feature-flags") | .metadata.namespace' "$RENDERED")" = "shopping-cart-apps" ]
 }
 
@@ -100,14 +102,14 @@ shopping-cart-apps:8013" ]
   local expected actual
   expected="$(yq -r '.spec.generators[0].matrix.generators[1].list.elements[] | select(.chart == "kube-prometheus-stack") | .app' "${ROOT}/scripts/etc/argocd/applicationsets/observability-acg.yaml")"
   [ -n "$expected" ] && [ "$expected" != null ]
-  actual="$(yq -r 'select(.kind == "ServiceMonitor") | .metadata.labels.release' "$RENDERED")"
+  actual="$(yq -r 'select(.kind == "ServiceMonitor" and .metadata.name == "flagd") | .metadata.labels.release' "$RENDERED")"
   [ -n "$actual" ] && [ "$actual" != null ]
   [ "$expected" = "$actual" ]
   [ "$(yq -r 'select(.kind == "Service") | .metadata.labels["app.kubernetes.io/name"]' "$RENDERED")" = "flagd" ]
-  [ "$(yq -r 'select(.kind == "ServiceMonitor") | .spec.selector.matchLabels["app.kubernetes.io/name"]' "$RENDERED")" = "flagd" ]
-  [ "$(yq -r 'select(.kind == "ServiceMonitor") | .spec.endpoints[0].port' "$RENDERED")" = "metrics" ]
-  [ "$(yq -r 'select(.kind == "ServiceMonitor") | .spec.endpoints[0].path' "$RENDERED")" = "/metrics" ]
-  [ "$(yq -r 'select(.kind == "ServiceMonitor") | .spec.endpoints[0].interval' "$RENDERED")" = "30s" ]
+  [ "$(yq -r 'select(.kind == "ServiceMonitor" and .metadata.name == "flagd") | .spec.selector.matchLabels["app.kubernetes.io/name"]' "$RENDERED")" = "flagd" ]
+  [ "$(yq -r 'select(.kind == "ServiceMonitor" and .metadata.name == "flagd") | .spec.endpoints[0].port' "$RENDERED")" = "metrics" ]
+  [ "$(yq -r 'select(.kind == "ServiceMonitor" and .metadata.name == "flagd") | .spec.endpoints[0].path' "$RENDERED")" = "/metrics" ]
+  [ "$(yq -r 'select(.kind == "ServiceMonitor" and .metadata.name == "flagd") | .spec.endpoints[0].interval' "$RENDERED")" = "30s" ]
 }
 
 @test "T7 flag file is valid v0 and defaults off" {
@@ -182,4 +184,37 @@ spec:
   [ "$(yq -r 'select(.kind == "Deployment") | .spec.template.spec.containers[0].resources.requests.memory' "$RENDERED")" = "32Mi" ]
   [ "$(yq -r 'select(.kind == "Deployment") | .spec.template.spec.containers[0].resources.limits.cpu' "$RENDERED")" = "200m" ]
   [ "$(yq -r 'select(.kind == "Deployment") | .spec.template.spec.containers[0].resources.limits.memory' "$RENDERED")" = "128Mi" ]
+}
+
+@test "T12 rollout-health dashboard renders into monitoring with the sidecar label" {
+  local name namespace label dashboard
+  name="$(yq -r 'select(.kind == "ConfigMap" and .metadata.name == "flag-rollout-health-dashboard") | .metadata.name' "$RENDERED")"
+  [ -n "$name" ] && [ "$name" != null ]
+  [ "$name" = "flag-rollout-health-dashboard" ]
+  [[ ! "$name" =~ -[a-z0-9]{10}$ ]] || false
+  namespace="$(yq -r 'select(.kind == "ConfigMap" and .metadata.name == "flag-rollout-health-dashboard") | .metadata.namespace' "$RENDERED")"
+  [ "$namespace" = "monitoring" ]
+  label="$(yq -r 'select(.kind == "ConfigMap" and .metadata.name == "flag-rollout-health-dashboard") | .metadata.labels.grafana_dashboard' "$RENDERED")"
+  [ -n "$label" ] && [ "$label" != null ]
+  [ "$label" = "1" ]
+  dashboard="$(yq -r 'select(.kind == "ConfigMap" and .metadata.name == "flag-rollout-health-dashboard") | .data["flag-rollout-health.json"]' "$RENDERED")"
+  [ -n "$dashboard" ] && [ "$dashboard" != null ]
+  printf '%s\n' "$dashboard" | jq -e '.uid == "flag-rollout-health"' >/dev/null
+}
+
+@test "T13 basket ServiceMonitor renders into shopping-cart-apps and selects the basket Service" {
+  local namespace release flagd_release selector port flagd_namespace
+  namespace="$(yq -r 'select(.kind == "ServiceMonitor" and .metadata.name == "basket-flags-metrics") | .metadata.namespace' "$RENDERED")"
+  [ "$namespace" = "shopping-cart-apps" ]
+  release="$(yq -r 'select(.kind == "ServiceMonitor" and .metadata.name == "basket-flags-metrics") | .metadata.labels.release' "$RENDERED")"
+  [ -n "$release" ] && [ "$release" != null ]
+  flagd_release="$(yq -r 'select(.kind == "ServiceMonitor" and .metadata.name == "flagd") | .metadata.labels.release' "$RENDERED")"
+  [ -n "$flagd_release" ] && [ "$flagd_release" != null ]
+  [ "$release" = "$flagd_release" ]
+  selector="$(yq -r 'select(.kind == "ServiceMonitor" and .metadata.name == "basket-flags-metrics") | .spec.selector.matchLabels["app.kubernetes.io/name"]' "$RENDERED")"
+  [ "$selector" = "basket-service" ]
+  port="$(yq -r 'select(.kind == "ServiceMonitor" and .metadata.name == "basket-flags-metrics") | .spec.endpoints[0].port' "$RENDERED")"
+  [ "$port" = "http" ]
+  flagd_namespace="$(yq -r 'select(.kind == "ServiceMonitor" and .metadata.name == "flagd") | .metadata.namespace' "$RENDERED")"
+  [ "$flagd_namespace" = "feature-flags" ]
 }

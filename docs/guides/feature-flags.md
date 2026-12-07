@@ -20,3 +20,16 @@ The basket overlay adds an optional `envFrom` reference to `basket-feature-flags
 To enable stage 2, add `k3s-hostinger` to the ApplicationSet provider list and add the matching `feature-flags` destination to the `platform` AppProject. Do this only after an operator go.
 
 Flag changes are commits to `scripts/etc/feature-flags/flags.flagd.json`. The `k3dm-flag` command is planned for child D.
+
+## Reading the rollout-health dashboard
+
+The sandbox Grafana dashboard is **Feature Flag Rollout Health** (`flag-rollout-health`). Its panels answer:
+
+- **Flag evaluations per second by variant:** which flag and variant the basket serves, and how quickly it evaluates them.
+- **Fallback share:** how often the basket used its default value because flagd gave no answer. The default is flag off.
+- **flagd scrape up:** whether Prometheus is scraping flagd.
+- **flagd restarts (1h):** whether flagd restarted during the last hour.
+- **GET /cart latency p50 and p95 by flag variant:** whether requests for one variant are slower.
+- **GET /cart 5xx per second by flag variant:** whether one variant has more server errors. A 5xx recorded under `default` can be a cart service error that happened before the flag was evaluated, so it does not by itself mean the flag caused the error.
+
+The basket is scraped by the `basket-flags-metrics` ServiceMonitor. If `basket_*` series are missing, check that ServiceMonitor target first.

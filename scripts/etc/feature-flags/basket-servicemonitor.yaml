@@ -1,0 +1,15 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: basket-flags-metrics
+  namespace: shopping-cart-apps
+  labels:
+    release: acg-kube-prometheus-stack
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: basket-service
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 30s
