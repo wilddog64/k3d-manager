@@ -1,3 +1,4 @@
+- 2026-12-06 — HoverFocus R1 landed ac8db85, offline_tested.
 - 2026-12-06 — HoverFocus U3 landed 1c5465d9, offline_tested; R1 dispatched.
 - 2026-12-06 — HoverFocus F5 LIVE-VERIFIED; U3 dispatched (hf004-u3); U3b stub.
 - 2026-12-06 — Landed v149-p3-d1 (2fd893aa), offline_tested.
