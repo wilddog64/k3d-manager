@@ -18,6 +18,7 @@ waiting on KGI for the account SID/token (email sent 2026-12-07). Serving host a
 - **Bug reporter is the friend only.** Issues are tracked in the private repo; no public intake.
 - **The friend files on GitHub Issues directly**, with the operator's help (operator, 2026-12-07: "I can help [him] to navigate around github issues"). An in-app "Report a problem" button (GitHub App, `issues: write` only, attaches version and recent errors) is a later convenience, not v1.
 - **Fully automated across time zones**; the operator approves fixes and merges, nothing else.
+- **Slack plan:** free to start, since the friend is the only user (operator, 2026-12-07); 90-day history is fine because GitHub keeps the record; upgrading is his business's decision and bill.
 - **Slack intake option (operator, 2026-12-07: "invite him to join slack channel and do thing there. but we have to have a proper slack channel dedicate for his realtime stock app").**
   **Decided (operator, 2026-12-07: "ideally seperate workspace is better as I don't want to mix between our project and his"):** a **dedicated Slack workspace owned by the business**, not a channel
   in the operator's k3d-manager workspace. The webhook fails closed (unknown users map to `reader`,

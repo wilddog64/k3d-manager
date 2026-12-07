@@ -1,6 +1,6 @@
 # Webhook make route leaks the make-job lock when job setup raises before the thread starts
 
-**Status:** OPEN — triaged operator, groom 2026-12-06
+**Status:** LANDED — ed9de7bc (2026-12-07, Luna; Claude verify: 9/9 new + 222 neighbouring webhook tests, 6 red on pre-fix, all 6 named mutants killed incl. finally and release-before-acquire)
 **Priority:** P2
 **Classified:** P2 by Neon (gemini-4-neon-medium), 2026-12-06 — 409 on every later make until a webhook restart; raised from P3 (operator accepted)
 **Triage:** fix now → v1.49.0 (operator, groom 2026-12-06)
@@ -8,7 +8,7 @@
 **Introduced by:** unknown
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-12-06
+**Waiting on:** live check — since 2026-12-07 (E-live: two `fix-list` /k3dm makes in a row on the hub after hub-deploy; operator sitting 1)
 **Prior art:** docs/plans/v1.6.0-bugfix-webhook-restart-orphan.md (0.717) — read, different root cause (restart orphans a running job; this is a lock never released because the job never started)
 
 ## What happened
