@@ -3,6 +3,7 @@
 bats_require_minimum_version 1.5.0
 
 setup() {
+  export K3DM_DISPATCH_PRIOR_ART=0
   export HOME="$BATS_TEST_TMPDIR/home" K3DM_WORKTREE_ROOT="$BATS_TEST_TMPDIR/worktrees"
   export K3DM_DISPATCH_PUSHGATEWAY_URL=http://127.0.0.1:9
   mkdir -p "$HOME" "$K3DM_WORKTREE_ROOT"

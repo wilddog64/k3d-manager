@@ -1,5 +1,6 @@
 # shellcheck disable=SC2034,SC2154
 setup() {
+  export K3DM_DISPATCH_PRIOR_ART=0
   unset K3DM_COORDINATOR
   export FIXTURE="$BATS_TEST_TMPDIR/fixture" ORIGIN="$BATS_TEST_TMPDIR/origin.git"
   export K3DM_WORKTREE_ROOT="$BATS_TEST_TMPDIR/worktrees" HOME="$BATS_TEST_TMPDIR/home"

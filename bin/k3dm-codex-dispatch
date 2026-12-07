@@ -93,6 +93,113 @@ _dispatch_ledger_event_best_effort() {
   _dispatch_ledger_event "$@" || true
 }
 
+_dispatch_prior_art_lookup() {
+  python3 - "$@" <<'PYPRIOR'
+import json, math, os, re, signal, subprocess, sys, time
+try:
+    client, script_dir, run, spec, timeout = sys.argv[1:]
+    timeout = int(timeout)
+    if timeout < 1 or timeout > 120: timeout = 45
+    spec_file = os.path.join(run, "spec.md") if os.path.isfile(os.path.join(run, "spec.md")) else os.path.join(os.getcwd(), spec)
+    with open(spec_file, encoding="utf-8") as f: lines = f.read().splitlines()
+    plain=[]; fence=None
+    for line in lines:
+        trimmed=line.lstrip()
+        if fence is not None:
+            if trimmed.startswith(fence): fence=None
+            continue
+        if trimmed.startswith("```"): fence="```"; continue
+        if trimmed.startswith("~~~"): fence="~~~"; continue
+        plain.append(line)
+    body=[]; found=False
+    for line in plain:
+        if not found and re.match(r"^## Problem\b", line.rstrip()): found=True; continue
+        if found and line.startswith("## "): break
+        if found: body.append(line)
+    query=" ".join("\n".join(body).split())
+    if not query:
+        title=next((line[2:] for line in plain if line.startswith("# ")), "")
+        query=" ".join(title.split())
+    query=query[:2000]
+    if not query:
+        print(json.dumps({"state":"skipped","reason":"no_query","candidates":[],"corpus_indexed_at":None,"k":6,"duration_ms":0})); raise SystemExit
+    argv=[client] if client else [sys.executable,os.path.join(script_dir,"..","scripts","lib","prior_art_client.py")]
+    argv += ["--k","6","--budget","30","--",query]
+    started=time.monotonic(); proc=None; timed_out=False
+    try:
+        proc=subprocess.Popen(argv,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,start_new_session=True)
+        try: stdout,_=proc.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            timed_out=True
+            try: os.killpg(proc.pid,signal.SIGKILL)
+            except Exception: proc.kill()
+            stdout,_=proc.communicate()
+    except Exception:
+        stdout=""
+    duration=int((time.monotonic()-started)*1000)
+    state="unavailable"; reason="timeout" if timed_out else "internal"; candidates=[]; indexed=None
+    if not timed_out:
+        try:
+            raw=json.loads(stdout)
+            if isinstance(raw,dict) and raw.get("state")=="ok" and isinstance(raw.get("results"),list):
+                state="ok"; reason=None; valid=[]
+                for item in raw["results"]:
+                    if not isinstance(item,dict): continue
+                    value=item.get("corpus_indexed_at")
+                    if isinstance(value,str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z",value) and (indexed is None or value>indexed): indexed=value
+                    path=item.get("path"); score=item.get("score")
+                    if not isinstance(path,str) or not path or len(path)>200 or any(ord(c)<32 or ord(c)==127 for c in path): continue
+                    if isinstance(score,bool) or not isinstance(score,(int,float)) or not math.isfinite(score): continue
+                    if os.path.normpath(path)==os.path.normpath(spec): continue
+                    candidate={"path":path,"score":round(score,4)}
+                    title=item.get("title")
+                    if isinstance(title,str):
+                        title=" ".join("".join(" " if ord(c)<32 or ord(c)==127 else c for c in title).split())[:120]
+                        if title: candidate["title"]=title
+                    valid.append(candidate)
+                candidates=valid[:5]
+            elif isinstance(raw,dict) and raw.get("state")=="unavailable" and isinstance(raw.get("reason"),str) and re.fullmatch(r"[a-z_0-9]{1,32}",raw["reason"]):
+                reason=raw["reason"]
+        except Exception: pass
+    event={"state":state,"reason":reason,"candidates":candidates if state=="ok" else [],"corpus_indexed_at":indexed,"k":6,"duration_ms":duration}
+    print(json.dumps(event,ensure_ascii=True,separators=(",",":")))
+except Exception:
+    print('{"state":"unavailable","reason":"internal","candidates":[],"corpus_indexed_at":null,"k":6,"duration_ms":0}')
+PYPRIOR
+}
+
+_dispatch_prior_art() {
+  local run="$1" version="$2" slug="$3" spec="$4" role="$5" result
+  [[ "${K3DM_DISPATCH_PRIOR_ART:-}" == 0 ]] && return 0
+  if [[ "$role" == review || "$role" == verify ]]; then
+    result="$(jq -cn --arg state skipped --arg reason "role_$role" '{state:$state,reason:$reason,candidates:[],corpus_indexed_at:null,k:6,duration_ms:0}')" || return 0
+  else
+    result="$(_dispatch_prior_art_lookup "${K3DM_DISPATCH_PRIOR_ART_BIN:-}" "$_dispatch_script_dir" "$run" "$spec" "${K3DM_DISPATCH_PRIOR_ART_TIMEOUT:-45}")" || result='{"state":"unavailable","reason":"internal","candidates":[],"corpus_indexed_at":null,"k":6,"duration_ms":0}'
+  fi
+  if ! jq -e 'type=="object" and (.state|type)=="string" and (.candidates|type)=="array"' <<<"$result" >/dev/null 2>&1; then
+    result='{"state":"unavailable","reason":"internal","candidates":[],"corpus_indexed_at":null,"k":6,"duration_ms":0}'
+  fi
+  [[ "$(jq -r '.reason // empty' <<<"$result")" != no_credential ]] || echo "codex-dispatch: prior-art lookup has no Keychain access (tmux started over ssh?); run 'security unlock-keychain ~/Library/Keychains/login.keychain-db' or start tmux from a local Terminal. Dispatch continues." >&2
+  _dispatch_ledger_event_best_effort prior_art "$version" "$slug" --argjson prior_art "$result" '. + $prior_art'
+  if [[ "$(jq -r '.state' <<<"$result")" == ok ]] && [[ "$(jq '.candidates|length' <<<"$result")" -gt 0 ]]; then
+    if ! python3 - "$run/prompt.md" "$result" <<'PYAPPEND'
+import json,sys
+try:
+    path,event=sys.argv[1:]; data=json.loads(event); lines=["", "Prior art (advisory, found by text similarity; it may not apply, and you need not use it):"]
+    for item in data["candidates"]:
+        line="- "+item["path"]
+        if item.get("title"): line += " — "+item["title"]
+        line += " (score %.4f)" % item["score"]; lines.append(line)
+    with open(path,"a",encoding="utf-8") as f: f.write("\n".join(lines)+"\n")
+except Exception: raise SystemExit(1)
+PYAPPEND
+    then
+      echo "codex-dispatch: prior-art block not added to the prompt; dispatch continues." >&2
+      return 1
+    fi
+  fi
+}
+
 _dispatch_schedule_metrics() {
   mkdir -p "$_dispatch_worktree_root" 2>/dev/null || true
   local lock="$_dispatch_worktree_root/metrics.lock" pending="$_dispatch_worktree_root/metrics.pending"
@@ -1182,6 +1289,7 @@ Do not touch memory-bank/.
 Do not unset or override the K3DM_* and TMPDIR variables you were given. They keep this task's state away from the live webhook and from other tasks.
 Your last message must list every file you changed.
 EOF
+  _dispatch_prior_art "$run" "$version" "$slug" "$spec" "$role" || true
   _dispatch_detach_worker "$run" start "$worktree" "$run" "$version" "$slug" "$network" "" "" "$agent" "$model" "$model_source" </dev/null
   _dispatch_wait_for_start "$run" || _dispatch_log "$run" "worker did not acknowledge startup"
   echo "worktree: $worktree"; echo "run: $run"; echo "status: bin/k3dm-codex-dispatch status $slug"
