@@ -50,3 +50,4 @@
 - 2026-12-05 — claude-settings PR #6 opened (skill audit: removals, bugfix/verify-dispatch/diagnose, create-pr 413→56, post-merge 351→62, token-free tag push); merge after PR #5. Operator told: make hub-deploy REF=k3d-manager-v1.49.0 for the webhook fix.
 - 2026-12-05 — Operator "intents approved": skill-metrics dispatched to Luna (slug v149-skill-metrics).
 - Older entries: `memory-bank/archive/progress-2026-12-05.md`, then `archive/progress-2026-12-02.md` and earlier.
+- 2026-12-07 — Dispatched v149-p2-d-k3dm-flag (Plan 2 D) and v149-lane-l235-close-review (L235) to Luna. Queue (operator): ask-a and ask-b after the P1 read-only fix lands. P1 dispatch waits for Neon round 2 AND for P2-D to land (both touch Makefile; one dispatch per file).
