@@ -795,6 +795,8 @@ A/B/C to write after the rev 3 Neon findings are checked. **v1.48.0 holds six pl
 
 ### Candidate milestone — v1.49.0
 
+**Release scope (operator, 2026-12-06: "That's fine"):** v1.49.0 ships the specced work: plans 1, 4 and 5 children already landed or live, plan 2 children A and B, plan 3 A0a/A0b/A0b1/A0c, D1a and D1, the four P2 bugs triaged at the 2026-12-06 groom, and lane items L235 and L232. Plan 2 children C (dashboard) and D (`k3dm-flag`), plan 3 D2 (agent-reported reads) and plan 5 A3 (dashboard) carry to v1.50.0.
+
 **Cloud-bridge Vault health** (operator, 2026-10-23, same request). Branch `k3d-manager-v1.49.0`, cut
 from `main` after v1.48.0 merges. Plan 1 of 5 is
 [`cloud-bridge-vault-health`](plans/v1.49.0-cloud-bridge-vault-health.md): one fixed reader-scoped
