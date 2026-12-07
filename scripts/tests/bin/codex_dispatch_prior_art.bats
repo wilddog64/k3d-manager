@@ -137,7 +137,7 @@ EOF
 
 @test "prior art: candidates are bounded and prompt text stays literal" {
   export PWN="$BATS_TEST_TMPDIR/pwned"
-  printf -v payload '$(touch "%s") `touch "%s.bt"`' "$PWN" "$PWN"
+  payload='$(touch "$PWN") `touch "$PWN.bt"`'
   export PA_OUT="$(jq -cn --arg title "$payload" '{state:"ok",results:[{path:"docs/one.md",score:0.8,title:$title,url:"https://x",token:"t"},{path:"docs/bool.md",score:true},{path:"docs/bad\u0007.md",score:0.99},{path:"docs/two.md",score:0.7},{path:"docs/three.md",score:0.6},{path:"docs/four.md",score:0.5},{path:"docs/five.md",score:0.4},{path:"docs/six.md",score:0.3},{path:"docs/seven.md",score:0.2}]}')"
   dispatch start --spec docs/plans/v9.9.9-demo.md --slug t9 >/dev/null
   event t9 | jq -e '(.candidates|length)==5 and (.candidates|map(.path)==["docs/one.md","docs/two.md","docs/three.md","docs/four.md","docs/five.md"]) and all(.candidates[]; .path!="docs/bool.md" and .path!="docs/bad\u0007.md") and ((([.candidates[]|keys[]]|unique)-["path","score","title"])==[])' >/dev/null
