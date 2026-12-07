@@ -6,6 +6,7 @@
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
 **Waiting on:** operator decision — since 2026-12-07
+**Classified:** P1 by Neon, 2026-12-07 (agrees with Claude; P0 only if untrusted input routinely reaches /ask with admin access to sensitive clusters)
 **Prior art:** docs/bugs/2026-11-09-ask-bash-respelled-interpreter-name-bypasses-deny.md (read) — same class (text deny list vs shell quoting) for interpreter names, fixed there by an OS-level check; kubectl verbs were not covered. Also docs/bugs/2026-10-08-ask-bash-shell-string-bypasses-path-scope.md (read, different root cause).
 
 ## What happened
@@ -31,6 +32,14 @@ There is no second layer for kubectl:
 
 Not exploited and not tested against a cluster. Reaching it needs the `/ask` model to emit an obfuscated write, e.g. under
 prompt injection from content it reads (job output, docs, thread text).
+
+## Blast radius (Claude, read-only, m5, 2026-12-07)
+
+`kubectl config get-contexts -o name` on the hub user: `k3d-k3d-cluster` (current, the hub), `ubuntu-hostinger`
+(public demo), `ubuntu-k3s` (ACG sandbox). A bypassed write could therefore reach the public Hostinger demo as well as
+the hub. Credential privilege per context not inspected (no credential read). `/ask` is invoked from the operator's
+Slack; untrusted text reaches the model via job output, docs and thread text. Kept at P1: not exploited, operator-only
+trigger, no workaround short of disabling `/ask`.
 
 ## Fix options (for triage)
 
