@@ -1,3 +1,4 @@
+- 2026-12-06 — HoverFocus F5 LIVE-VERIFIED; U3 dispatched (hf004-u3); U3b stub.
 - 2026-12-06 — Landed v149-p3-d1 (2fd893aa), offline_tested.
 - 2026-12-06 — v149-inventory-a2 LIVE-VERIFIED (reading 2 16:02 cycle ok).
 - 2026-12-06 — Landed v149-p2-b (2096dd2b), offline_tested; v1.49.0 scope: specced-only.
