@@ -996,24 +996,32 @@ def _handle_thread_command(job_id, command, role="admin", channel_id="", user_id
             if not _MAKE_JOB_LOCK.acquire(blocking=False):
                 _notify_job(job_id, "⚠️ A `/k3dm` job is already running")
                 return
-            new_job_id = str(uuid.uuid4())[:8]
-            new_job_dir = JOB_DIR / new_job_id
-            new_job_dir.mkdir(parents=True, exist_ok=True)
-            commands.set_status(new_job_dir, "queued")
-            (new_job_dir / "target").write_text(target)
-            (new_job_dir / "via").write_text("slack")
-        thread_ts = _thread_ts_for_job(job_id)
-        if thread_ts:
-            (new_job_dir / "thread_ts").write_text(thread_ts)
-        if channel_id:
-            (new_job_dir / "channel_id").write_text(channel_id)
-        _notify_job(job_id, f"🛠️ *make {target}* queued — job `{new_job_id}`")
-        threading.Thread(
-            target=_run_make_target,
-            args=(new_job_id, argv_tail, MAKE_TARGETS[target].get("timeout", MAKE_JOB_TIMEOUT_DEFAULT), actor),
-            kwargs={"via": "slack"},
-            daemon=True,
-        ).start()
+            try:
+                new_job_id = str(uuid.uuid4())[:8]
+                new_job_dir = JOB_DIR / new_job_id
+                new_job_dir.mkdir(parents=True, exist_ok=True)
+                commands.set_status(new_job_dir, "queued")
+                (new_job_dir / "target").write_text(target)
+                (new_job_dir / "via").write_text("slack")
+            except BaseException:
+                _MAKE_JOB_LOCK.release()
+                raise
+        try:
+            thread_ts = _thread_ts_for_job(job_id)
+            if thread_ts:
+                (new_job_dir / "thread_ts").write_text(thread_ts)
+            if channel_id:
+                (new_job_dir / "channel_id").write_text(channel_id)
+            _notify_job(job_id, f"🛠️ *make {target}* queued — job `{new_job_id}`")
+            threading.Thread(
+                target=_run_make_target,
+                args=(new_job_id, argv_tail, MAKE_TARGETS[target].get("timeout", MAKE_JOB_TIMEOUT_DEFAULT), actor),
+                kwargs={"via": "slack"},
+                daemon=True,
+            ).start()
+        except BaseException:
+            _MAKE_JOB_LOCK.release()
+            raise
 
     elif cmd == "argocd-upgrade":
         parts = command.strip().lstrip("/").split()
@@ -3225,38 +3233,46 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                 if not _MAKE_JOB_LOCK.acquire(blocking=False):
                     self._json(409, {"error": "a /k3dm job is already running"})
                     return
-                response_url = body.get("response_url", "")
-                thread_ts = str(body.get("thread_ts", "")).strip()
-                channel_id = routed_channel_id or str(body.get("channel_id", "")).strip()
-                job_id = str(uuid.uuid4())[:8]
-                (JOB_DIR / job_id).mkdir(parents=True, exist_ok=True)
-                commands.set_status(JOB_DIR / job_id, "queued")
-                (JOB_DIR / job_id / "target").write_text(target)
-                via = "bridge" if request_role == "cloud-runner" else "slack" if request_actor.startswith("slack") else "webhook"
-                (JOB_DIR / job_id / "via").write_text(via)
-            thread_source = ""
-            if not thread_ts and channel_id and SLACK_BOT_TOKEN:
-                thread_ts = _start_bot_thread(
-                    f"🛠️ *make {target}* queued — job `{job_id}`", channel_id=channel_id
-                )
+                try:
+                    response_url = body.get("response_url", "")
+                    thread_ts = str(body.get("thread_ts", "")).strip()
+                    channel_id = routed_channel_id or str(body.get("channel_id", "")).strip()
+                    job_id = str(uuid.uuid4())[:8]
+                    (JOB_DIR / job_id).mkdir(parents=True, exist_ok=True)
+                    commands.set_status(JOB_DIR / job_id, "queued")
+                    (JOB_DIR / job_id / "target").write_text(target)
+                    via = "bridge" if request_role == "cloud-runner" else "slack" if request_actor.startswith("slack") else "webhook"
+                    (JOB_DIR / job_id / "via").write_text(via)
+                except BaseException:
+                    _MAKE_JOB_LOCK.release()
+                    raise
+            try:
+                thread_source = ""
+                if not thread_ts and channel_id and SLACK_BOT_TOKEN:
+                    thread_ts = _start_bot_thread(
+                        f"🛠️ *make {target}* queued — job `{job_id}`", channel_id=channel_id
+                    )
+                    if thread_ts:
+                        thread_source = "bot"
+                if response_url:
+                    (JOB_DIR / job_id / "response_url").write_text(response_url)
                 if thread_ts:
-                    thread_source = "bot"
-            if response_url:
-                (JOB_DIR / job_id / "response_url").write_text(response_url)
-            if thread_ts:
-                (JOB_DIR / job_id / "thread_ts").write_text(thread_ts)
-            if channel_id:
-                (JOB_DIR / job_id / "channel_id").write_text(channel_id)
-            if notify_route:
-                (JOB_DIR / job_id / "notify_route").write_text(notify_route)
-            if thread_source:
-                (JOB_DIR / job_id / "thread_source").write_text(thread_source)
-            threading.Thread(
-                target=_run_make_target,
-                args=(job_id, argv_tail, MAKE_TARGETS[target].get("timeout", MAKE_JOB_TIMEOUT_DEFAULT), request_actor),
-                kwargs={"via": via},
-                daemon=True,
-            ).start()
+                    (JOB_DIR / job_id / "thread_ts").write_text(thread_ts)
+                if channel_id:
+                    (JOB_DIR / job_id / "channel_id").write_text(channel_id)
+                if notify_route:
+                    (JOB_DIR / job_id / "notify_route").write_text(notify_route)
+                if thread_source:
+                    (JOB_DIR / job_id / "thread_source").write_text(thread_source)
+                threading.Thread(
+                    target=_run_make_target,
+                    args=(job_id, argv_tail, MAKE_TARGETS[target].get("timeout", MAKE_JOB_TIMEOUT_DEFAULT), request_actor),
+                    kwargs={"via": via},
+                    daemon=True,
+                ).start()
+            except BaseException:
+                _MAKE_JOB_LOCK.release()
+                raise
             self._json(202, {"job_id": job_id, "status": "queued"})
             return
 
