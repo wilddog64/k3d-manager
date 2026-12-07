@@ -26,3 +26,20 @@ patches:
     target:
       kind: Deployment
       name: basket-service
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: basket-service
+      spec:
+        template:
+          spec:
+            containers:
+              - name: basket-service
+                envFrom:
+                  - configMapRef:
+                      name: basket-feature-flags
+                      optional: true
+    target:
+      kind: Deployment
+      name: basket-service

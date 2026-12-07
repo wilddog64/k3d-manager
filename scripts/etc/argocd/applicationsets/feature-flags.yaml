@@ -1,0 +1,50 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: feature-flags
+  namespace: ${ARGOCD_NAMESPACE}
+  labels:
+    managed-by: k3d-manager
+    app-type: feature-flags
+    k3dm.k3d.io/rollout-stage: app-cluster
+spec:
+  syncPolicy:
+    preserveResourcesOnDeletion: true
+  generators:
+    - clusters:
+        selector:
+          matchLabels:
+            k3d-manager/role: app-cluster
+          matchExpressions:
+            - key: k3d-manager/provider
+              operator: In
+              values:
+                - k3s-aws
+  goTemplate: true
+  goTemplateOptions:
+    - missingkey=error
+  template:
+    metadata:
+      name: '{{.name}}-feature-flags'
+    spec:
+      project: platform
+      destination:
+        name: '{{.name}}'
+        namespace: feature-flags
+      source:
+        repoURL: https://github.com/wilddog64/k3d-manager
+        targetRevision: '${K3D_MANAGER_BRANCH}'
+        path: scripts/etc/feature-flags
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - ServerSideApply=true
+          - PruneLast=true
+        retry:
+          limit: 5
+          backoff:
+            duration: 30s
+            factor: 2
+            maxDuration: 5m
