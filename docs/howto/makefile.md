@@ -231,7 +231,7 @@ the store rather than truncating it. See
 | `make fast-gate [BASE=<rev>]` | `scripts/ci/fast_gate.sh` | Changed-file lint and selected tests in under a minute; the pre-push hook and `codex-dispatch land` run it. See [fast gate](fast-gate.md) |
 | `make test-all` | `test` + `test-bin` + `test-python` + metrics publication | Everything that runs offline, with the result sent to the `k3dm Tests` dashboard; `PARALLEL=1` runs suites in parallel, `JOBS=N` caps the workers |
 | `make bug-tally` | Count bug documents by release, status and priority | Deterministic bug inventory; use `RELEASE=vX.Y.Z` or `JSON=1` |
-| `make lint-python` | `ruff check -- <tracked Python files>` | Run Ruff's pyflakes rules over `.py` files and Python-shebang scripts |
+| `make lint-python` | `ruff check -- <tracked and untracked non-ignored Python files>` | Run Ruff's pyflakes rules over `.py` files and Python-shebang scripts |
 | `make validate-manifests` | `kubeconform -strict -summary` | Validate Kubernetes manifests, custom resources included, against the Datree CRD catalog pinned to a commit. Defaults to platform-ops, Prometheus rules, Grafana dashboards and ApplicationSets; `FILES="a.yaml b.yaml"` overrides the set. Installs kubeconform if missing (Homebrew, else the pinned release into `~/.local/bin`, SHA-256 checked) and needs network for the schemas |
 
 **A new BATS suite must live in one of those directories or nothing runs it.**

@@ -1633,7 +1633,7 @@ test-python-unit:
 	 done; \
 	 if [ "$$found" -eq 0 ]; then echo "[make] no unittest suites found" >&2; exit 2; fi
 
-## Lint tracked Python files, including extensionless Python shebang scripts, with Ruff
+## Lint tracked and untracked (non-ignored) Python files, including extensionless Python shebang scripts, with Ruff
 RUFF ?= ruff
 lint-python:
 	@set -euo pipefail; \
@@ -1643,11 +1643,12 @@ lint-python:
 	   exit 2; \
 	 fi; \
 	 files=(); \
-	 while IFS= read -r f; do files+=("$$f"); done < <(git ls-files "*.py" | grep -v '^scripts/lib/foundation/'); \
+	 while IFS= read -r f; do [ -f "$$f" ] || continue; files+=("$$f"); done < <(git ls-files --cached --others --exclude-standard -- "*.py" | grep -v '^scripts/lib/foundation/'); \
 	 while IFS= read -r f; do \
+	   [ -f "$$f" ] || continue; \
 	   first=$$(sed -n '1p' "$$f"); \
 	   case "$$first" in '#!'*python*) files+=("$$f");; esac; \
-	 done < <(git ls-files | grep -v '^scripts/lib/foundation/' | grep -v '\.py$$'); \
+	 done < <(git ls-files --cached --others --exclude-standard | grep -v '^scripts/lib/foundation/' | grep -v '\.py$$'); \
 	 "$$ruff" check -- "$${files[@]}"
 
 ## Check docs/release-milestones.json against roadmap and plan versions
@@ -2446,7 +2447,7 @@ help:
 	@echo "    make test-bin      Run the BATS suites under scripts/tests/bin"
 	@echo "    make test-host     Run real-host BATS suites (macOS; real Keychain tool, restores your keychain search list)"
 	@echo "    make test-python   Run every Python suite (unittest + pytest)"
-	@echo "    make lint-python   Lint tracked Python files with Ruff (pyflakes)"
+	@echo "    make lint-python   Lint tracked and untracked (non-ignored) Python files with Ruff (pyflakes)"
 	@echo "    make e2e           Run Tier 1 e2e harness (vCluster + Playwright Job; DIGEST=<image digest> optional)"
 	@echo "    make e2e-sandbox   Run Tier 2 e2e harness against the live ACG sandbox (DIGEST=<image digest> optional; no TTY needed for unattended runs)"
 	@echo "    make e2e-remote    Run Tier 1 e2e harness on a remote runner off the M4 (RUNNER=m2 [DIGEST=<image digest>]; no local fallback)"
