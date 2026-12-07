@@ -1,6 +1,6 @@
 # The intent gate lets a spec with an old `**Filed:**` date dispatch with no intents
 
-**Status:** OPEN — triaged operator, groom 2026-12-06
+**Status:** VERIFIED — 2aedc170 (2026-12-07, Luna; Claude verify outside the sandbox: 33/33, 7 red on pre-fix, 3/3 mutants killed; all evidence E1-E3 is offline by spec)
 **Priority:** P2
 **Classified:** P2 by Neon (gemini-4-neon-medium), 2026-12-06 — bypasses the intent gate; raised from P3 (operator accepted)
 **Triage:** fix now → v1.49.0 (operator, groom 2026-12-06)
@@ -8,7 +8,6 @@
 **Introduced by:** aa1196ed (v1.43.15, squash of the intent-verification work)
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-12-06
 **Prior art:** docs/bugs/2026-11-08-codex-dispatch-tests-fail-after-intent-rule-date.md (pass 2, identifier `INTENT_RULE_DATE`) — read, different root cause (fixture lacked approval); pass 3 not run
 
 ## What happened
