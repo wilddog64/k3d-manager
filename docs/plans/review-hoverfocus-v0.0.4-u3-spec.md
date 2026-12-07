@@ -3,7 +3,8 @@
 **Status:** REVIEW BRIEF — 2026-12-06 · reviewer: Neon (`gemini-4-neon-high`), blind
 **Tracked:** hoverfocus (OOB repo), not a k3d-manager release.
 **Repo / branch:** `wilddog64/hoverfocus`, `v0.0.4` (head `ddd0fab`), read only
-**Approval:** operator 2026-12-06 — "yes, go ahead to do that"
+**Intent approved:** operator, 2026-12-06
+**Intent approval words:** "yes, go ahead to do that" (to: write the U3 fix spec; Neon blind review, then operator reviews intents)
 **Role:** review — change no files, start no HoverFocus, event tap or `log` command; your last message is the review. Do not read other reviewers' output.
 
 ## What to review
