@@ -1,11 +1,11 @@
 # P1 codex /ask tests fail on Linux CI: they assume `/usr/bin/sandbox-exec` exists
 
-**Status:** OPEN — fix spec ready (child of `docs/plans/v1.49.0-fix-ask-readonly-kubeconfig.md`)
+**Status:** LANDED — 26442d17 (2026-12-07); CI on the pushed head pending
 **Priority:** P1 (blocks CI on `k3d-manager-v1.49.0`, so blocks the promote)
 **Introduced by:** 73614c69 (v1.49.0 P1)
 **Should have been caught by:** offline test (one pytest run on Linux; Claude's runs were all on macOS, where the binary exists)
 **Introducing change reviewed:** yes (Neon)
-**Waiting on:** fix running — since 2026-12-07
+**Waiting on:** scheduled run — since 2026-12-07 (CI on the pushed head)
 **Prior art:** none above threshold — identifier pass on `sandbox-exec` + `test-python` finds only the P1 spec; similarity pass not run (m4)
 **Approval:** operator, 2026-12-07 — enabling work for P1 (no release slot); test files only.
 **Intent approved:** operator, 2026-12-07

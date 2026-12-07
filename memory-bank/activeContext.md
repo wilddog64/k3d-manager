@@ -129,3 +129,4 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 - 2026-12-07 — Dispatched ask-a (v149-ask-stale-a) and ask-b (v149-ask-stale-b) after P1 landed (old-code anchors checked against landed P1). WIP 3: ci-sandbox-exec, ask-a, ask-b.
 - 2026-12-07 — Ideas row added: count-based escalation (3 Luna stops -> full spec re-review; 3 NEEDS FIXES rounds -> operator decides), from dev.to article discussion.
 - 2026-12-07 — Ideas rows added: security rules as machine policy (conftest/OPA + existing Kyverno), glossary of platform nouns; from the ontology-guardrails talk discussion.
+- 2026-12-07 — CI fix v149-p1-ci-sandbox-exec LANDED 26442d17 (gate: macOS + Linux py3.12 docker + lint). Waiting on CI for promote.
