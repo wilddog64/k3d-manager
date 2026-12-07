@@ -1,6 +1,6 @@
 # hoverfocus v0.0.4 U3 — suspend the border while the pointer is on the other Mac (Universal Control)
 
-**Status:** READY rev 2 — Neon blind review addressed (findings 1-8), Claude adjudicated 2026-12-06; intents approved, dispatched 2026-12-06 (`hf004-u3`)
+**Status:** LANDED — hoverfocus@1c5465d9 (auto: land 2026-12-06; verify pending); Neon blind review addressed (findings 1-8), Claude adjudicated 2026-12-06; intents approved, dispatched 2026-12-06 (`hf004-u3`)
 **Review:** rev 1 — Neon (`gemini-4-neon-high`, dispatch `hf004-u3-spec-review-neon`, brief `docs/plans/review-hoverfocus-v0.0.4-u3-spec.md`) NEEDS FIXES (1 blocker, 5 should-fix, 2 nits); all applied in rev 2: uc_probe_test.sh out of the worker gates (its check (e) needs a clean `Sources`); `CGCursorIsVisible` ABI (`boolean_t`); suspended guard in `onTick` and visibility-first probe; edge test only in `.away`, `.returned` change for one log line; checked `CGGetActiveDisplayList`; startup probe on unpause; false-pause cost documented; mirrored-display check and a border-restore live step.
 **Tracked:** hoverfocus (OOB repo), not a k3d-manager release.
 **Fixes:** [`2026-11-27-hoverfocus-universal-control-border-without-keyboard-and-stale-border.md`](../hoverfocus/bugs/2026-11-27-hoverfocus-universal-control-border-without-keyboard-and-stale-border.md) (P3), border half only
