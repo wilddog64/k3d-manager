@@ -19,7 +19,7 @@ waiting on KGI for the account SID/token (email sent 2026-12-07). Serving host a
 - **The friend files on GitHub Issues directly**, with the operator's help (operator, 2026-12-07: "I can help [him] to navigate around github issues"). An in-app "Report a problem" button (GitHub App, `issues: write` only, attaches version and recent errors) is a later convenience, not v1.
 - **Fully automated across time zones**; the operator approves fixes and merges, nothing else.
 - **Slack intake option (operator, 2026-12-07: "invite him to join slack channel and do thing there. but we have to have a proper slack channel dedicate for his realtime stock app").**
-  Claude's recommendation (pending operator choice): a **dedicated Slack workspace owned by the business**, not a channel
+  **Decided (operator, 2026-12-07: "ideally seperate workspace is better as I don't want to mix between our project and his"):** a **dedicated Slack workspace owned by the business**, not a channel
   in the operator's k3d-manager workspace. The webhook fails closed (unknown users map to `reader`,
   `scripts/lib/webhook/auth.py:153`), but `reader` still sees hub state, and the channels carry alerts and job output.
   Flow: friend posts in `#bugs` or a Slack form → bot creates the GitHub issue and replies in thread → triage result in
