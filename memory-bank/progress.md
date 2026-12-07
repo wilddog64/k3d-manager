@@ -3,6 +3,7 @@
 - 2026-12-06 — HoverFocus F5 LIVE-VERIFIED; U3 dispatched (hf004-u3); U3b stub.
 - 2026-12-06 — Landed v149-p3-d1 (2fd893aa), offline_tested.
 - 2026-12-06 — v149-inventory-a2 LIVE-VERIFIED (reading 2 16:02 cycle ok).
+- 2026-12-07 — Operator: Plan 2 C/D back in v1.49.0; 4 P2 bug specs + lane L235/L232 drafting; one combined live batch after promote.
 - 2026-12-06 — Landed v149-p2-b (2096dd2b), offline_tested; v1.49.0 scope: specced-only.
 - 2026-12-06 — Landed v149-p2-a (basket b4e07ad3) and v149-p3-d1a (00dcde0c), offline_tested; dispatched v149-p3-d1.
 - 2026-12-06 — Dispatched v149-p3-d1a, v149-p2-b, v149-p2-a (intents approved).
