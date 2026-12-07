@@ -51,3 +51,4 @@
 - 2026-12-05 — Operator "intents approved": skill-metrics dispatched to Luna (slug v149-skill-metrics).
 - Older entries: `memory-bank/archive/progress-2026-12-05.md`, then `archive/progress-2026-12-02.md` and earlier.
 - 2026-12-07 — Dispatched v149-p2-d-k3dm-flag (Plan 2 D) and v149-lane-l235-close-review (L235) to Luna. Queue (operator): ask-a and ask-b after the P1 read-only fix lands. P1 dispatch waits for Neon round 2 AND for P2-D to land (both touch Makefile; one dispatch per file).
+- 2026-12-07 — P1 spec rev 3 (DRAFT): Neon round 2 (3 HIGH, 4 MED, 1 LOW) applied except codex sandbox. Operator chose 'Sandbox codex too'; nested sandbox-exec proven to fail (rc 71, m4 macOS 26.5.2); candidate outer profile + codex --dangerously-bypass-approvals-and-sandbox waits on operator-run probe (scratch codex-outer-sandbox-probe.sh; classifier blocked Claude running it). Intents back to pending.
