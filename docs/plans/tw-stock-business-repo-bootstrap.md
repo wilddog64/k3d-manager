@@ -1,0 +1,48 @@
+# Plan stub: business repo bootstrap for the real-time stock app (private, proprietary, AI triage)
+
+**Status:** STUB — not started; starts when the KGI QuoteCom login test passes (operator, 2026-12-07: "we need to create one once the test pass")
+**Project:** OOB (friend's business; not a k3d-manager release item)
+**Approval:** pending — design notes only; full spec (Acceptance, intents, contract readers) written when the trigger fires
+**Security:** standing security track applies (`docs/security/zero-trust.md`): least privilege, no stored credentials, untrusted input contained
+
+## Trigger
+
+KGI QuoteCom login works from the m2 VM (`kgi-tsec-test`) with the friend's account: today it returns code 78 and we are
+waiting on KGI for the account SID/token (email sent 2026-12-07). Serving host after that: the friend's 256 GB Ubuntu node.
+
+## Decisions so far (operator, 2026-12-07)
+
+- **Private repository**, for business use, with a **proper license**: a proprietary "All rights reserved" notice.
+  Who owns the code (friend's business, operator, both) is a legal decision for the friend and a lawyer, settled before
+  the first commit.
+- **Bug reporter is the friend only.** Issues are tracked in the private repo; no public intake.
+- **Fully automated across time zones**; the operator approves fixes and merges, nothing else.
+
+## Design (Claude, 2026-12-07; refine at spec time)
+
+| Stage | Trigger | Action | Decides |
+|---|---|---|---|
+| Report | Friend taps "Report a problem" in the app | A GitHub App with `issues: write` only creates the issue, attaching app version, time and recent errors | friend |
+| Triage | `issues: opened/edited` | Claude Opus 5.5 call with **no tools** and a structured output limited to a closed set (type, priority P0-P3, component, missing info); Action applies labels | AI |
+| Explain | same run | Bot comments its reasoning and asks for missing details | AI |
+| Override | owner relabels or comments `/retriage` | Owner's label always wins | owner |
+| Alert | P0/P1 | Push to the owner (Slack or email) | automatic |
+| Fix | owner adds `ai-fix` | `claude-code-action` works the issue and opens a PR; no secrets, PR only | owner starts |
+| Merge | PR green and reviewed | Human merges; the AI never merges | owner |
+| Status | any change | Read-only workflow view (shares the k3d-manager idea row 2026-11-30 "Live public view of the agent workflow") | — |
+
+- **Budget:** about $100 of Claude API prepaid credits, auto-reload off, in a dedicated Console workspace (hard stop),
+  plus a monthly counter in the Action. Estimate at Opus 5.5 ($4 / $20 per MTok): triage about $0.02-0.06 per issue
+  (system prompt cached), fixes about $1-5 each; fixes run only on the owner's label.
+- **Credentials:** Workload Identity Federation (GitHub Actions OIDC to Anthropic), so no long-lived API key exists.
+  Prove at spec time that the federation rule accepts GitHub's OIDC issuer (prove-external-behaviour rule).
+- **Untrusted input:** issue text is data, never instructions; the triage call has no tools and a closed label set, so
+  injection can at worst mislabel. The fix agent runs only after the owner's label.
+- **Least privilege:** workflow `permissions: issues: write, contents: read` (fix job: `pull-requests: write`,
+  `contents: write` on a branch only); every Action pinned to a commit SHA; branch protection on `main`.
+
+## Open questions
+
+- License wording and code ownership (friend + lawyer).
+- Notification channel the friend and operator both use.
+- Whether the workflow view is one shared page (k3d-manager dispatches + the friend's issues) or two.
