@@ -633,6 +633,7 @@ def test_bug_dispatch_state_uses_latest_started_task_and_emits_bug_state():
     ([event(1,"start"),event(2,"codex_exit",exit=1),event(3,"land_refused"),event(4,"resume")], "running"),
     ([event(1,"start"),event(2,"land")], "landed"),
     ([event(1,"start"),event(2,"abandon")], "abandoned"),
+    ([event(1,"start"),event(2,"codex_exit",exit=0),event(3,"close")], "closed"),
     ([event(1,"start"),event(2,"codex_exit",exit=0),event(3,"land"),event(4,"intervention_coverage_start"),event(5,"intervention")], "landed"),
     ([event(1,"start"),event(2,"codex_exit",exit=0),event(3,"land"),event(4,"verify")], "landed"),
     ([event(1,"start"),event(2,"codex_exit",exit=0),event(3,"intervention")], "awaiting_land"),
@@ -798,7 +799,7 @@ def test_run_outcome_missing_evidence_classes_and_coverage(tmp_path, monkeypatch
     rows = [json.loads(line) for line in ledger.read_text().splitlines()]
     result = dispatch_metrics._run_outcome_metrics(rows, tmp_path, now=now)
     assert result["outcomes"] == {"accepted": 1, "progress": 0, "rework": 1, "failed": 1,
-                                  "unrecorded": 1, "superseded": 1, "open": 1, "stale": 1, "unknown": 0}
+                                  "unrecorded": 1, "superseded": 1, "open": 1, "stale": 1, "unknown": 0, "reviewed": 0}
     assert sum(result["outcomes"].values()) == 7
     assert result["coverage"] == 3 / 7
     output = dispatch_metrics.render(rows, 0, now, repo_root=tmp_path)
@@ -5442,3 +5443,61 @@ def test_release_window_claude_cost_uses_normalized_agent_key():
                 if line.startswith('k3dm_dispatch_task_claude_api_cost_usd{window="v1.0.0",'))
     assert 'repo="k3d-manager",agent="agy"}' in line
     assert not line.endswith('agent="codex"} 0.0')
+
+
+def _closed_review_rows(exit_event="codex_exit", exit_code=0, terminal="close", **extra):
+    return [event(100, "start", run=1), event(110, exit_event, run=1, exit=exit_code),
+            event(120, terminal, **extra)]
+
+
+def test_closed_review_run_scores_reviewed_not_failed(tmp_path):
+    assert tmp_path.resolve() != Path(__file__).resolve().parents[3]
+    result = dispatch_metrics._run_outcome_metrics(_closed_review_rows(role="review"), tmp_path, now=130)
+    assert result["outcomes"]["reviewed"] == 1
+    assert result["outcomes"]["failed"] == 0
+    assert result["rows"][0][4][0]["evidence"] == "close.event"
+    assert result["coverage"] == 1
+
+
+def test_abandoned_review_run_still_scores_failed(tmp_path):
+    assert tmp_path.resolve() != Path(__file__).resolve().parents[3]
+    result = dispatch_metrics._run_outcome_metrics(_closed_review_rows(terminal="abandon"), tmp_path, now=130)
+    assert result["outcomes"]["failed"] == 1
+    assert result["outcomes"].get("reviewed", 0) == 0
+
+
+def test_close_does_not_hide_a_failed_run(tmp_path):
+    assert tmp_path.resolve() != Path(__file__).resolve().parents[3]
+    result = dispatch_metrics._run_outcome_metrics(_closed_review_rows(exit_code=1, role="review"), tmp_path, now=130)
+    assert result["outcomes"]["failed"] == 1
+    assert result["outcomes"]["reviewed"] == 0
+
+
+def test_close_without_review_role_is_not_scored_reviewed(tmp_path):
+    assert tmp_path.resolve() != Path(__file__).resolve().parents[3]
+    result = dispatch_metrics._run_outcome_metrics(_closed_review_rows(), tmp_path, now=130)
+    assert result["outcomes"]["reviewed"] == 0
+
+
+def test_closed_run_leaves_running_and_awaiting_counts(tmp_path):
+    assert tmp_path.resolve() != Path(__file__).resolve().parents[3]
+    rows = _closed_review_rows(role="review")
+    assert "k3dm_dispatch_awaiting_land 1" in dispatch_metrics.render(rows[:-1], 0, 130, repo_root=tmp_path)
+    assert "k3dm_dispatch_awaiting_land 0" in dispatch_metrics.render(rows, 0, 130, repo_root=tmp_path)
+
+
+def test_agent_exit_closed_review_scores_reviewed(tmp_path):
+    assert tmp_path.resolve() != Path(__file__).resolve().parents[3]
+    result = dispatch_metrics._run_outcome_metrics(_closed_review_rows(exit_event="agent_exit", role="review"), tmp_path, now=130)
+    assert result["outcomes"]["reviewed"] == 1
+    assert result["outcomes"]["failed"] == 0
+
+
+def test_closed_run_is_not_an_open_stall(tmp_path):
+    assert tmp_path.resolve() != Path(__file__).resolve().parents[3]
+    rows = [event(100, "start", run=1, role="review"), event(110, "codex_exit", run=1, exit=1),
+            event(120, "resume", run=2), event(130, "codex_exit", run=2, exit=1)]
+    open_output = dispatch_metrics.render(rows, 0, 150, repo_root=tmp_path)
+    closed_output = dispatch_metrics.render(rows + [event(140, "close", role="review")], 0, 150, repo_root=tmp_path)
+    assert 'k3dm_dispatch_stalled_tasks{version="9.9.9"} 1' in open_output
+    assert 'k3dm_dispatch_stalled_tasks{version="9.9.9"} 0' in closed_output

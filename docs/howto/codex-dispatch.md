@@ -80,6 +80,8 @@ make codex-abandon SLUG=example
 make codex-abandon SLUG=example YES=1
 ```
 
+To close a finished review run without scoring it as a failure, use `bin/k3dm-codex-dispatch close --slug SLUG [--version V]` (preview), then add `--yes` to record it; add `--remove` as well to delete the worktree and branch. Only review runs that exited 0 can be closed; they show as `reviewed` in the run outcomes.
+
 ## Landing while Claude is away
 
 When Codex finishes a task and Claude is not available to review it, the operator can land it

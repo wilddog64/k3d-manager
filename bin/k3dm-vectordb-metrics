@@ -347,10 +347,10 @@ def _open_plan_dispatches(root, ledger=None):
         latest = max(starts, key=lambda event: event.get("ts", 0))
         plan = Path(latest["spec"]).stem
         lifecycle = [event for event in events if event.get("event") in
-                     {"start", "resume", "codex_exit", "agent_exit", "land", "abandon"}]
+                     {"start", "resume", "codex_exit", "agent_exit", "land", "abandon", "close"}]
         ordered = sorted(enumerate(lifecycle), key=lambda item: (item[1].get("ts", 0), item[0]))
         last = ordered[-1][1].get("event") if ordered else None
-        if last in {"land", "abandon"}:
+        if last in {"land", "abandon", "close"}:
             continue
         spec = Path(root) / latest["spec"]
         try:

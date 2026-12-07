@@ -497,6 +497,7 @@ Usage:
   bin/k3dm-codex-dispatch verify --slug SLUG [--version vX.Y.Z] --result pass|fail [--evidence FILE] [--tokens N] [--verifier NAME]
   bin/k3dm-codex-dispatch intervention --slug SLUG --reason continue_prompt|clarification|correction|other
   bin/k3dm-codex-dispatch abandon --slug SLUG [--version V] [--reason TEXT] --yes
+  bin/k3dm-codex-dispatch close --slug SLUG [--version V] [--remove] [--yes]
   bin/k3dm-codex-dispatch prune [--yes]
   bin/k3dm-codex-dispatch usage-backfill
   bin/k3dm-codex-dispatch release-merged --version vX.Y.Z --pr N --merged-at YYYY-MM-DDTHH:MM:SSZ
@@ -587,7 +588,7 @@ def assess_status(rows, slug, version=None, cutoff=None, bad=0):
     unsuccessful=sorted(charged)
     streak=sum(1 for r,i in charged.items() if r>p and i>lastclear)
     interventions=sum(1 for x in hist if x.get('event')=='intervention')
-    terminal=any(x.get('event') in ('land','abandon') for x in a)
+    terminal=any(x.get('event') in ('land','abandon','close') for x in a)
     stall='closed' if terminal else 'open' if streak>=2 else 'clear'
     states={x.get('state') for x in a if x.get('event')=='state_mark'}
     lastverify=next((x for x in reversed(a) if x.get('event')=='verify'),None)
@@ -605,7 +606,7 @@ def assess_status(rows, slug, version=None, cutoff=None, bad=0):
     for x in hist:
         if x.get('event') in ('start','link') and 'parent' in x: parent=x['parent']; role=x.get('role')
     landed=ladder['landed']=='done'
-    action='none' if any(x.get('event')=='abandon' for x in a) else 'stall_review' if stall=='open' else 'clear_gate' if scopes or arch else 'wait_for_run' if not landed and run not in exits else 'resume_or_abandon' if not landed and exits.get(run) not in (None,0) else 'land' if not landed else 'verify' if ladder['independently_verified']=='pending' else 'deploy' if ladder['deployed']=='pending' else 'live_verify' if ladder['live_verified']=='pending' else 'none'
+    action='none' if any(x.get('event') in ('abandon','close') for x in a) else 'stall_review' if stall=='open' else 'clear_gate' if scopes or arch else 'wait_for_run' if not landed and run not in exits else 'resume_or_abandon' if not landed and exits.get(run) not in (None,0) else 'land' if not landed else 'verify' if ladder['independently_verified']=='pending' else 'deploy' if ladder['deployed']=='pending' else 'live_verify' if ladder['live_verified']=='pending' else 'none'
     return {'version':version,'slug':slug,'as_of':cutoff,'advisory':True,'ladder':ladder,'stall':stall,'streak':streak,'unsuccessful':unsuccessful,'runs':len(runs),'human_interventions':interventions,'open_scope':scopes,'open_architecture':arch,'parent':parent,'role':role,'bad_lines':bad,'next_action':action}
 def append(event, version=None, slug=None, **fields):
     obj={'ts':int(time.time()),'event':event,'version':version,'repo':'k3d-manager',**fields}
@@ -1863,7 +1864,7 @@ for (version, slug), events in sorted(tasks.items()):
     if sys.argv[2] and version != sys.argv[2]:
         continue
     starts = [e for e in events if e.get("event") == "start"]
-    if not starts or any(e.get("event") in ("land", "abandon") for e in events):
+    if not starts or any(e.get("event") in ("land", "abandon", "close") for e in events):
         continue
     project = next((e.get("project") for e in events if e.get("project")), "k3d-manager")
     if sys.argv[3] and project != sys.argv[3]: continue
@@ -1979,7 +1980,7 @@ try:
                     has_start = True
                     if ev.get("repo"):
                         repo = ev.get("repo")
-                elif ev_type in ("land", "abandon"):
+                elif ev_type in ("land", "abandon", "close"):
                     is_closed = True
 except Exception:
     sys.exit(3)
@@ -2013,6 +2014,64 @@ _dispatch_abandon_remove() {
   else
     echo "missing branch: task/$version/$slug"
   fi
+}
+
+_dispatch_close_check_ledger() {
+  local ledger="$1" version="$2" slug="$3" check rc=0
+  [[ -f "$ledger" ]] || _dispatch_error "task has no start in ledger: $version/$slug"
+  check="$(python3 - "$ledger" "$version" "$slug" <<'PYCHECK'
+import json, sys
+
+has_start = False
+is_closed = False
+role = ""
+last_exit = None
+launched_after = False
+repo = "k3d-manager"
+try:
+    with open(sys.argv[1], encoding="utf-8") as f:
+        for line in f:
+            try:
+                ev = json.loads(line)
+            except (ValueError, TypeError):
+                continue
+            if not isinstance(ev, dict) or ev.get("version") != sys.argv[2] or ev.get("slug") != sys.argv[3]:
+                continue
+            kind = ev.get("event")
+            if kind == "start":
+                has_start = True
+                if ev.get("repo"):
+                    repo = ev["repo"]
+            if kind in ("start", "link") and ev.get("role"):
+                role = ev["role"]
+            if kind in ("land", "abandon", "close"):
+                is_closed = True
+            if kind in ("codex_exit", "agent_exit"):
+                last_exit = ev.get("exit")
+                launched_after = False
+            elif kind in ("start", "resume"):
+                launched_after = True
+except OSError:
+    sys.exit(7)
+if not has_start:
+    sys.exit(3)
+if is_closed:
+    sys.exit(4)
+if role != "review":
+    sys.exit(5)
+if type(last_exit) is not int or last_exit != 0 or launched_after:
+    sys.exit(6)
+print(repo)
+PYCHECK
+  )" || rc=$?
+  case "$rc" in
+    0) printf '%s' "${check:-k3d-manager}" ;;
+    3) _dispatch_error "task has no start in ledger: $version/$slug" ;;
+    4) _dispatch_error "task is already closed: $version/$slug" ;;
+    5) _dispatch_error "close only applies to review runs: $version/$slug is not a review run" ;;
+    6) _dispatch_error "review run has not finished with exit 0: $version/$slug" ;;
+    *) _dispatch_error "could not verify task in ledger: $version/$slug" ;;
+  esac
 }
 
 _dispatch_abandon() {
@@ -2052,6 +2111,50 @@ _dispatch_abandon() {
   fi
   _dispatch_schedule_metrics
   echo "abandoned: $slug"
+}
+
+_dispatch_close() {
+  local slug="" version="" yes=0 remove=0
+  while (($#)); do
+    case "$1" in
+      --slug) (($# >= 2)) || _dispatch_error "--slug requires a value"; slug="$2"; shift 2 ;;
+      --version) (($# >= 2)) || _dispatch_error "--version requires a value"; version="$2"; shift 2 ;;
+      --remove) remove=1; shift ;;
+      --yes) yes=1; shift ;;
+      *) _dispatch_error "unknown close option: $1" ;;
+    esac
+  done
+  [[ -n "$slug" ]] || _dispatch_error "close requires --slug SLUG"
+  [[ "$slug" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$ ]] || _dispatch_error "invalid slug: $slug"
+  if [[ -z "$version" ]]; then
+    version="$(_dispatch_resolve_version "$slug")"
+  else
+    [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || _dispatch_error "invalid version: $version"
+  fi
+  local ledger="$_dispatch_worktree_root/ledger.jsonl" ledger_repo repo_path status removed=false
+  ledger_repo="$(_dispatch_close_check_ledger "$ledger" "$version" "$slug")"
+  _dispatch_task_paths "$version" "$slug"
+  _dispatch_event_repo="$(cat "$_dispatch_run_dir/repo-name" 2>/dev/null || echo "$ledger_repo")"
+  repo_path="$(cat "$_dispatch_run_dir/repo" 2>/dev/null || printf '%s' "$_dispatch_repo_root")"
+  if (( ! yes )); then
+    if (( remove )); then
+      [[ -d "$_dispatch_task_dir" ]] && echo "would remove: $_dispatch_task_dir"
+      git -C "$repo_path" show-ref --verify --quiet "refs/heads/task/$version/$slug" && echo "would delete branch: task/$version/$slug"
+    fi
+    echo "would record: close $version/$slug"
+    exit 2
+  fi
+  if (( remove )); then
+    if [[ -d "$_dispatch_task_dir" ]]; then
+      status="$(git -C "$_dispatch_task_dir" status --porcelain)" || _dispatch_error "worktree has uncommitted changes: $_dispatch_task_dir"
+      [[ -z "$status" ]] || _dispatch_error "worktree has uncommitted changes: $_dispatch_task_dir"
+    fi
+    _dispatch_abandon_remove "$repo_path" "$version" "$slug" "$_dispatch_task_dir"
+    removed=true
+  fi
+  _dispatch_ledger_event_best_effort close "$version" "$slug" --argjson removed "$removed" '.role="review"|.removed=$removed'
+  _dispatch_schedule_metrics
+  echo "closed: $slug"
 }
 
 _dispatch_prune() {
@@ -2128,6 +2231,7 @@ main() {
     verify) shift; _dispatch_verify "$@" ;;
     intervention) shift; _dispatch_intervention "$@" ;;
     abandon) shift; _dispatch_abandon "$@" ;;
+    close) shift; _dispatch_close "$@" ;;
     prune) shift; _dispatch_prune "$@" ;;
     usage-backfill) shift; (($# == 0)) || _dispatch_error "usage-backfill accepts no options"; _dispatch_usage_backfill ;;
     release-merged) shift; _dispatch_release_merged "$@" ;;
