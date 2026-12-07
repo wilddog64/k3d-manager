@@ -6,6 +6,12 @@
 **Intent approval words:** "Approve all 3 (Recommended)" (P1 rev 3 intents; this review is the spec's required "Neon blind review of the diff before landing")
 **Role:** review — change no files, run no kubectl, codex, sandbox-exec against real HOME paths, or network command; your last message is the review. Do not read other reviewers' output.
 
+## Files
+
+| File | Change |
+|---|---|
+| `docs/plans/v1.49.0-fix-ask-readonly-kubeconfig.md`, `bin/k3dm-ask-bash`, `scripts/lib/webhook/agent.py`, `scripts/lib/webhook/proc.py`, `scripts/lib/webhook/make_targets.py`, `scripts/lib/webhook/config.py` | read only |
+
 ## What to review
 
 The production diff below implements `docs/plans/v1.49.0-fix-ask-readonly-kubeconfig.md` (read it on the branch; its
