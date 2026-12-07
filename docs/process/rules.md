@@ -266,6 +266,23 @@ dispatched tests:
 ## Security Rules
 
 <a id="security-rules"></a>
+
+### Security first — a standing track
+
+<a id="security-first"></a>
+Operator, 2026-12-07: "this is an on going practice not limit to the release milestone. we treat security as highest pri".
+
+- **Priority.** Security outranks features and process work. A security fix or hardening step is scheduled like a
+  P0/P1 bug: it takes no plan slot in a release, needs no `/release-groom` to start, may exceed the dispatch WIP limit
+  (one dispatch per file still applies), and lands on whatever release branch is open.
+- **No parking.** A security finding (review, scan, incident, article-driven review) is captured as a bug doc at P2 or
+  higher; it is never left as a P3 for later triage. A proposed P0/P1 is classified at capture as usual.
+- **The track.** `docs/security/zero-trust.md` is the living plan and status table (identity, network, segmentation,
+  certificates, policy as code, detection). Each step becomes an ordinary spec when it starts.
+- **Same rigour.** Security work still needs a spec, Acceptance (must_not red on pre-fix), evidence intents approved by
+  the operator, a blind review (Neon high for security controls), and operator approval for any live or outward-facing
+  change. "Highest priority" never means skipping a gate.
+- **Secrets.** Inventories and posture metrics record presence, owner, scope, age and expiry only; never a value.
 New commits and annotated tags must use the email allowlist in `scripts/etc/commit-email-allowlist`; `.githooks` checks local commits and pushes, and CI checks pull requests and pushes.
 Full text (moved from the shared block 2026-11-14; the agent files carry a summary):
 
