@@ -16,13 +16,14 @@ waiting on KGI for the account SID/token (email sent 2026-12-07). Serving host a
   Who owns the code (friend's business, operator, both) is a legal decision for the friend and a lawyer, settled before
   the first commit.
 - **Bug reporter is the friend only.** Issues are tracked in the private repo; no public intake.
+- **The friend files on GitHub Issues directly**, with the operator's help (operator, 2026-12-07: "I can help [him] to navigate around github issues"). An in-app "Report a problem" button (GitHub App, `issues: write` only, attaches version and recent errors) is a later convenience, not v1.
 - **Fully automated across time zones**; the operator approves fixes and merges, nothing else.
 
 ## Design (Claude, 2026-12-07; refine at spec time)
 
 | Stage | Trigger | Action | Decides |
 |---|---|---|---|
-| Report | Friend taps "Report a problem" in the app | A GitHub App with `issues: write` only creates the issue, attaching app version, time and recent errors | friend |
+| Report | Friend opens a GitHub issue from an issue template (bug / question) in the GitHub web or mobile app; the operator shows him around (operator, 2026-12-07) | Template asks for app version, time, what he saw | friend |
 | Triage | `issues: opened/edited` | Claude Opus 5.5 call with **no tools** and a structured output limited to a closed set (type, priority P0-P3, component, missing info); Action applies labels | AI |
 | Explain | same run | Bot comments its reasoning and asks for missing details | AI |
 | Override | owner relabels or comments `/retriage` | Owner's label always wins | owner |
