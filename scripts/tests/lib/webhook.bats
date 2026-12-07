@@ -931,6 +931,8 @@ PY
 @test "k3dm-ask-bash allows a plain kubectl read" {
     local repo_root
     repo_root="$(cd "${BATS_TEST_DIRNAME}/../../.." && pwd)"
+    mkdir -p "$_BATS_WEBHOOK_HOME/.config/k3d-manager"
+    printf 'stub\n' > "$_BATS_WEBHOOK_HOME/.config/k3d-manager/ask-kubeconfig"
     run env K3DM_ASK_OS_SANDBOX=0 "${repo_root}/bin/k3dm-ask-bash" -c "kubectl get pods -n cicd"
     [ "$status" -eq 0 ]
 }

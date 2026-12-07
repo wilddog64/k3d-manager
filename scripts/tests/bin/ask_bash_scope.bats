@@ -146,6 +146,8 @@ assert_denied_without_canary() {
   if ! command -v kubectl >/dev/null 2>&1; then
     skip "kubectl is not installed"
   fi
+  mkdir -p "$TEST_HOME/.config/k3d-manager"
+  printf 'stub\n' > "$TEST_HOME/.config/k3d-manager/ask-kubeconfig"
   ask_bash -c "kubectl version --client"
   [ "$status" -eq 0 ]
 }

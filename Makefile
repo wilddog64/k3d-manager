@@ -2609,3 +2609,13 @@ promote-authority-enrol:
 
 promote-authority-status:
 	@bin/k3dm-promote-authority status
+
+.PHONY: ask-readonly-apply ask-readonly-refresh ask-readonly-status
+ask-readonly-apply: ## Apply the /ask read-only RBAC (hub operator)
+	./bin/k3dm-ask-kubeconfig apply
+
+ask-readonly-refresh: ## Refresh the /ask read-only kubeconfig
+	./bin/k3dm-ask-kubeconfig refresh
+
+ask-readonly-status: ## Show the /ask read-only kubeconfig status
+	./bin/k3dm-ask-kubeconfig status

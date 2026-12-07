@@ -163,9 +163,13 @@ _DIAG_PATHS=(
 
 _canon() {
   local candidate="$1" resolved
-  if resolved="$(realpath -m -- "$candidate" 2>/dev/null)"; then
+  if resolved="$(realpath -m -- "$candidate" 2>/dev/null && printf '\034')"; then
+    resolved="${resolved%$'\034'}"
+    resolved="${resolved%$'\n'}"
     printf '%s\n' "$resolved"
-  elif [[ -e "$candidate" ]] && resolved="$(realpath -- "$candidate" 2>/dev/null)"; then
+  elif [[ -e "$candidate" ]] && resolved="$(realpath -- "$candidate" 2>/dev/null && printf '\034')"; then
+    resolved="${resolved%$'\034'}"
+    resolved="${resolved%$'\n'}"
     printf '%s\n' "$resolved"
   elif [[ ! "$candidate" =~ (^|/)\.\.(/|$) ]]; then
     printf '%s\n' "$candidate"
@@ -175,11 +179,17 @@ _canon() {
 }
 
 _profile_path() {
-  local path="$1"
-  if [[ "$path" == *\"* || "$path" == *\\* ]]; then
+  local path="$1" resolved
+  if [[ "$path" == *\"* || "$path" == *\\* || "$path" == *$'\n'* ]]; then
     _deny_scope "$path"
   fi
-  _canon "$path"
+  resolved="$(_canon "$path" && printf '\034')" || return 1
+  resolved="${resolved%$'\034'}"
+  resolved="${resolved%$'\n'}"
+  if [[ "$resolved" == *\"* || "$resolved" == *\\* || "$resolved" == *$'\n'* ]]; then
+    _deny_scope "$path"
+  fi
+  printf '%s\n' "$resolved"
 }
 
 _CMD="$*"
@@ -231,24 +241,67 @@ _HOME_CANON="$(_profile_path "$HOME")" || _deny_scope "$HOME"
 _REPO_CANON="$(_profile_path "$K3DM_REPO")" || _deny_scope "$K3DM_REPO"
 _SHOPPING_CANON="$(_profile_path "$SHOPPING_CARTS_ROOT")" || _deny_scope "$SHOPPING_CARTS_ROOT"
 _LOCAL_DATA="$(_profile_path "$HOME/.local/share/k3d-manager")" || _deny_scope "$HOME/.local/share/k3d-manager"
-_KUBE="$(_profile_path "$HOME/.kube")" || _deny_scope "$HOME/.kube"
-_ARGOCD="$(_profile_path "$HOME/.config/argocd")" || _deny_scope "$HOME/.config/argocd"
 _HELM="$(_profile_path "$HOME/.config/helm")" || _deny_scope "$HOME/.config/helm"
 _HELM_PREFS="$(_profile_path "$HOME/Library/Preferences/helm")" || _deny_scope "$HOME/Library/Preferences/helm"
 _HELM_CACHE="$(_profile_path "$HOME/Library/Caches/helm")" || _deny_scope "$HOME/Library/Caches/helm"
 _GITCONFIG="$(_profile_path "$HOME/.gitconfig")" || _deny_scope "$HOME/.gitconfig"
 _GIT_CONFIG="$(_profile_path "$HOME/.config/git")" || _deny_scope "$HOME/.config/git"
-_KUBE_CACHE="$(_profile_path "$HOME/.kube/cache")" || _deny_scope "$HOME/.kube/cache"
+_ASK_KUBECONFIG="${K3DM_ASK_KUBECONFIG:-${HOME}/.config/k3d-manager/ask-kubeconfig}"
+if [[ "$_ASK_KUBECONFIG" != /* || -L "$_ASK_KUBECONFIG" ]]; then
+  _deny_scope "$_ASK_KUBECONFIG"
+fi
+_ASK_KUBECONFIG_FILE="$(_profile_path "$_ASK_KUBECONFIG")" || _deny_scope "$_ASK_KUBECONFIG"
+case "$_ASK_KUBECONFIG" in
+  "$HOME"/*) _ask_expect="${_HOME_CANON}${_ASK_KUBECONFIG#"$HOME"}" ;;
+  /tmp/*|/var/*) if [[ "$(uname -s)" == "Darwin" ]]; then _ask_expect="/private$_ASK_KUBECONFIG"; else _ask_expect="$_ASK_KUBECONFIG"; fi ;;
+  *) _ask_expect="$_ASK_KUBECONFIG" ;;
+esac
+if [[ -e "$_ASK_KUBECONFIG" && "$_ASK_KUBECONFIG_FILE" != "$_ask_expect" ]] || [[ "$_ASK_KUBECONFIG_FILE" == "$_HOME_CANON" ]]; then
+  _deny_scope "$_ASK_KUBECONFIG"
+fi
+if [[ -L "$HOME/.local/share/k3d-manager" ]]; then
+  _deny_scope "$HOME/.local/share/k3d-manager"
+fi
+_ASK_KUBE_CACHE_DIR="${HOME}/.local/share/k3d-manager/ask-kube-cache"
+if [[ -e "$HOME/.local/share/k3d-manager" ]]; then
+  [[ "$_LOCAL_DATA" == "${_HOME_CANON}/.local/share/k3d-manager" ]] || _deny_scope "$HOME/.local/share/k3d-manager"
+  if [[ -L "$_ASK_KUBE_CACHE_DIR" ]]; then
+    _deny_scope "$_ASK_KUBE_CACHE_DIR"
+  fi
+  mkdir -p -- "$_ASK_KUBE_CACHE_DIR" 2>/dev/null || true
+fi
+_ASK_KUBE_CACHE="${_HOME_CANON}/.local/share/k3d-manager/ask-kube-cache"
+if [[ -d "$_ASK_KUBE_CACHE_DIR" ]]; then
+  _ask_cache_real="$(_profile_path "$_ASK_KUBE_CACHE_DIR")" || _deny_scope "$_ASK_KUBE_CACHE_DIR"
+  [[ "$_ask_cache_real" == "$_ASK_KUBE_CACHE" ]] || _deny_scope "$_ASK_KUBE_CACHE_DIR"
+fi
+if LC_ALL=C grep -q '[^ -~]' <<< "$_ASK_KUBECONFIG_FILE"; then
+  _deny_scope "$_ASK_KUBECONFIG"
+fi
+_ask_lc_file="$(printf '%s/' "$_ASK_KUBECONFIG_FILE" | LC_ALL=C tr '[:upper:]' '[:lower:]')"
+_ask_lc_home="$(printf '%s' "$_HOME_CANON" | LC_ALL=C tr '[:upper:]' '[:lower:]')"
+for _ask_protected in .kube .config/argocd .ssh .aws .gnupg .config/gh .docker .k3dm library/keychains; do
+  case "$_ask_lc_file" in
+    "${_ask_lc_home}/${_ask_protected}/"*) _deny_scope "$_ASK_KUBECONFIG" ;;
+  esac
+done
+export KUBECONFIG="$_ASK_KUBECONFIG_FILE"
+export KUBECACHEDIR="$_ASK_KUBE_CACHE"
+_kubectl_word='(^|[^[:alnum:]_])kubectl([^[:alnum:]_]|$)'
+if [[ "$CMD" =~ $_kubectl_word ]] && [[ ! -f "$_ASK_KUBECONFIG_FILE" || ! -s "$_ASK_KUBECONFIG_FILE" || ! -r "$_ASK_KUBECONFIG_FILE" ]]; then
+  echo "❌ kubectl is unavailable: the /ask read-only kubeconfig is missing (operator: make ask-readonly-apply && make ask-readonly-refresh)." >&2
+  exit 1
+fi
 
 _profile="(version 1)
 (allow default)
 (deny file-read* file-write* (subpath \"$_HOME_CANON\"))
 (allow file-read* (subpath \"$_REPO_CANON\") (subpath \"$_SHOPPING_CANON\")
-                  (subpath \"$_LOCAL_DATA\") (subpath \"$_KUBE\")
-                  (subpath \"$_ARGOCD\") (subpath \"$_HELM\")
+                  (subpath \"$_LOCAL_DATA\") (literal \"$_ASK_KUBECONFIG_FILE\")
+                  (subpath \"$_HELM\")
                   (subpath \"$_HELM_PREFS\") (subpath \"$_HELM_CACHE\")
                   (literal \"$_GITCONFIG\") (subpath \"$_GIT_CONFIG\"))
-(allow file-write* (subpath \"$_KUBE_CACHE\") (subpath \"$_HELM_CACHE\"))
+(allow file-write* (subpath \"$_ASK_KUBE_CACHE\") (subpath \"$_HELM_CACHE\"))
 (deny process-exec (regex #\"/(python[0-9.]*|Python|perl[0-9.]*|ruby[0-9.]*|node|deno|bun|osascript|php[0-9.]*|lua[0-9.]*|tclsh[0-9.]*|Rscript|gdb|lldb)\$\"))"
 
 if [[ "$(uname -s)" == "Darwin" && "${K3DM_ASK_OS_SANDBOX:-1}" != "0" ]]; then

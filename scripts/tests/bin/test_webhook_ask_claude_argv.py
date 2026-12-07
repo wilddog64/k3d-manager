@@ -1,9 +1,18 @@
 import sys
+import pytest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "scripts" / "lib"))
 from webhook import agent
+
+
+@pytest.fixture(autouse=True)
+def _ask_kubeconfig(tmp_path, monkeypatch):
+    kc = tmp_path / "ask-kubeconfig"
+    kc.write_text("stub\n")
+    monkeypatch.setenv("K3DM_ASK_KUBECONFIG", str(kc))
+    assert agent._ask_kubeconfig_path() == str(kc)
 
 
 def test_claude_prompt_is_after_option_terminator(monkeypatch, tmp_path):
