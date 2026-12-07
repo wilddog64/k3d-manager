@@ -64,3 +64,4 @@
 - 2026-12-07 — CI test-python red on 216bfcb1: 10 P1 codex tests assume /usr/bin/sandbox-exec (Linux CI lacks it); reproduced in Docker py3.12. Child fix spec docs/bugs/2026-12-07-p1-codex-tests-assume-sandbox-exec-present.md, intents approved; dispatching Luna (v149-p1-ci-sandbox-exec). Promote waits on green CI.
 - 2026-12-07 — Dispatched ask-a (v149-ask-stale-a) and ask-b (v149-ask-stale-b) after P1 landed (old-code anchors checked against landed P1). WIP 3: ci-sandbox-exec, ask-a, ask-b.
 - 2026-12-07 — CI fix v149-p1-ci-sandbox-exec LANDED 26442d17 (gate: macOS + Linux py3.12 docker + lint). Waiting on CI for promote.
+- 2026-12-07 — Filed docs/bugs/2026-12-07-ask-allowed-commands-not-audited.md (P2 security, A09; standing track; spec after ask-b lands, same file). From Uber "Securing AI agents" discussion.

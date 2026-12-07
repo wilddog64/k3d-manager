@@ -1,0 +1,34 @@
+# /ask agents' allowed commands leave no audit record
+
+**Status:** OPEN — captured, not triaged (security standing track)
+**Priority:** P2 (proposed; security finding, never below P2; Neon classifies)
+**Introduced by:** pre-existing
+**Should have been caught by:** spec
+**Introducing change reviewed:** unknown
+**Waiting on:** dispatch — since 2026-12-07 (after ask-b lands; same file `bin/k3dm-ask-bash`)
+**Prior art:** none above threshold — passes 1-2 (slug; `ask-blocked.log`, "audit log"/"allowed command" with `ask`) found no match; pass 3 not run (m4 index unavailable)
+**Category:** security, OWASP A09 (security logging and monitoring failures); zero-trust track (`docs/security/zero-trust.md`)
+
+## What happened
+
+An /ask job directory records only the final answer (`scripts/lib/webhook/agent.py:655`, `job_dir / "output"`); the
+agent prompts tell the model to keep commands out of that answer (`agent.py:697`, `:782`, `:960`). The sandbox wrapper
+`bin/k3dm-ask-bash` keeps no record of the commands it allows. ask-b (`docs/plans/v1.49.0-fix-ask-claude-stale-context-b-wrapper.md`,
+in flight 2026-12-07) adds `ask-blocked.log` for refusals only.
+
+Consequence: if an agent is steered by untrusted text it reads (Slack thread context, job output, repository files:
+indirect prompt injection), what it did with its allowed commands cannot be reconstructed afterwards. Blast radius is
+bounded by P1 (73614c69: read-only, hub-only kubeconfig; macOS sandbox for codex), so the gap is unlogged reads, not
+writes; that is why P2, not P1.
+
+Prompted by: Uber engineering, "Securing AI agents" (2026-11-06): unified trace of agent actions and guardrail
+decisions, redacted, with retention; recorded traffic replayed against candidate policies before enforcement.
+
+## Fix options (for triage)
+
+1. Wrapper records every command it runs, allowed or refused, in one per-job log (reuse ask-b's `_record_block`
+   redaction, path checks and 500-char cap; a kind field `allowed` beside `blocked` / `out-of-scope` / `unavailable`),
+   mode 0600, only for a real 8-hex non-symlink job dir. Retention follows the job dir's existing cleanup.
+2. Enabling child (optional, same parent): `make ask-policy-replay` runs logged commands from the last N days through a
+   candidate `bin/k3dm-ask-bash` offline and lists newly refused and newly allowed commands. Would have caught the
+   `--show-labels` false block (ask-b part D) before it reached the hub.
