@@ -795,6 +795,9 @@ A/B/C to write after the rev 3 Neon findings are checked. **v1.48.0 holds six pl
 
 ### Candidate milestone — v1.49.0
 
+**Shopping-cart's last feature release (operator, 2026-12-07):** plan 2 (feature flags, children A-D) is completed here;
+after v1.49.0 merges, shopping-cart repos take security fixes only.
+
 **Release scope (operator, 2026-12-06: "That's fine"):** v1.49.0 ships the specced work: plans 1, 4 and 5 children already landed or live, plan 2 children A and B, plan 3 A0a/A0b/A0b1/A0c, D1a and D1, the four P2 bugs triaged at the 2026-12-06 groom, and lane items L235 and L232. Plan 2 children C (dashboard) and D (`k3dm-flag`), plan 3 D2 (agent-reported reads) and plan 5 A3 (dashboard) carry to v1.50.0.
 
 **Cloud-bridge Vault health** (operator, 2026-10-23, same request). Branch `k3d-manager-v1.49.0`, cut
@@ -815,6 +818,13 @@ Plan 3 of 5 is [`dispatch-prior-art-usage`](plans/v1.49.0-dispatch-prior-art-usa
 **Plan 5 of 5 — Platform component inventory and lifecycle intelligence** (operator, 2026-10-26). [`platform-component-inventory-lifecycle-intelligence`](plans/v1.49.0-platform-component-inventory-lifecycle-intelligence.md) inventories desired/installed/running versions and provenance across Mac hosts, hub, Hostinger, ACG and applications; correlates security advisories, support status and compatibility constraints; publishes source-freshness-aware read-only reports and Platform Lifecycle observability. All upgrades remain observe/recommend only in this initial slice; host-controller and GitOps executors require separately authorized deployment policies. **v1.49.0 is now at its five-plan cap.**
 
 ### Candidate milestone — v1.50.0
+
+**Direction (operator, 2026-12-07: "go for it"):** after v1.49.0 ships, shopping-cart is **frozen** (security fixes
+only; no new features) and kept as the realistic workload for **Kubernetes break-fix practice**, which becomes the
+v1.50.0 theme, private first. First slice: [`k8s-break-fix-first-slice`](plans/k8s-break-fix-first-slice.md) — three
+scenarios from real bug-doc faults (inject + check scripts) on a disposable local k3d cluster. v1.50.0 is at its cap,
+so the next `/release-groom` picks the plan it displaces (candidate: merge with the node-tunnel fault drill). Travel
+planning is dropped.
 
 **Groom 2026-12-06 (operator):** all five plans are 5–8 weeks old with no spec review, so each is marked **refresh before the branch opens**. Four P3 bugs carry here: the agent-skills dashboard layout, frontend CI that signs but never attests, and the two bash 3.2 test-only failures (webhook and dev-hub, one batch).
 
