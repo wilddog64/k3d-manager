@@ -24,6 +24,14 @@ def paths(tmp_path, monkeypatch):
     return home, kube
 
 
+def _sandbox_on(monkeypatch, agent, present=True):
+    monkeypatch.setattr(agent, '_ask_os_sandbox_enabled', lambda: True)
+    original_access = agent.os.access
+    monkeypatch.setattr(
+        agent.os, 'access',
+        lambda path, mode, *a, **k: present if str(path) == '/usr/bin/sandbox-exec' else original_access(path, mode, *a, **k))
+
+
 def test_missing_kubeconfig_does_not_fall_back(paths, monkeypatch):
     monkeypatch.setattr(agent, '_spawn_capture_text', lambda *a, **k: (1, '', False))
     assert agent._ensure_ask_kubeconfig() == ''
@@ -216,14 +224,12 @@ def test_codex_outer_sandbox_and_failure(paths, monkeypatch, tmp_path):
     _, kube = paths
     kube.parent.mkdir(parents=True)
     kube.write_text("stub\n")
-    monkeypatch.setattr(agent, "_ask_os_sandbox_enabled", lambda: True)
+    _sandbox_on(monkeypatch, agent)
     source = Path.home() / ".codex"
     source.mkdir()
     (source / "auth.json").write_text("stub\n")
     monkeypatch.setenv("CODEX_HOME", str(source))
     monkeypatch.setattr(agent, "_codex_sandbox_profile", lambda *args: "profile")
-    original_access = agent.os.access
-    monkeypatch.setattr(agent.os, "access", lambda path, mode: True if str(path) == "/usr/bin/sandbox-exec" else original_access(path, mode))
     captured, _ = invoke(monkeypatch, tmp_path, "outer", "what pods are failing", "codex")
     assert captured[0][0][:3] == ["/usr/bin/sandbox-exec", "-p", "profile"]
     assert "--dangerously-bypass-approvals-and-sandbox" in captured[0][0]
@@ -231,6 +237,21 @@ def test_codex_outer_sandbox_and_failure(paths, monkeypatch, tmp_path):
     captured, output = invoke(monkeypatch, tmp_path, "failed", "what pods are failing", "codex")
     assert not captured
     assert "could not sandbox codex" in output
+
+
+def test_codex_refuses_when_sandbox_exec_is_missing(paths, monkeypatch, tmp_path):
+    home, kube = paths
+    kube.parent.mkdir(parents=True)
+    kube.write_text('stub\n')
+    source = home / '.codex'
+    source.mkdir()
+    (source / 'auth.json').write_text('stub\n')
+    monkeypatch.setenv('CODEX_HOME', str(source))
+    _sandbox_on(monkeypatch, agent, present=False)
+    captured, output = invoke(monkeypatch, tmp_path, 'missing', 'what pods are failing', 'codex')
+    assert not captured
+    assert 'could not sandbox codex' in output
+    assert not (home / '.config/k3d-manager/codex-runs/missing').exists()
 
 
 def test_codex_profile_denies_home_for_real(paths, monkeypatch):
@@ -299,7 +320,7 @@ def test_unsafe_codex_home_fails_ask_closed(paths, monkeypatch, tmp_path):
     repo = home / 'repo'
     repo.mkdir()
     monkeypatch.setattr(agent, 'REPO_ROOT', str(repo))
-    monkeypatch.setattr(agent, '_ask_os_sandbox_enabled', lambda: True)
+    _sandbox_on(monkeypatch, agent)
     for index, bad in enumerate((protected, home / '.config', home)):
         monkeypatch.setenv('CODEX_HOME', str(bad))
         captured, output = invoke(monkeypatch, tmp_path, str(index), 'what pods are failing', 'codex')
@@ -360,7 +381,7 @@ def test_codex_runs_with_a_job_scoped_home(paths, monkeypatch, tmp_path):
     job.mkdir()
     monkeypatch.setenv('CODEX_HOME', str(source))
     monkeypatch.setattr(agent, 'JOB_DIR', jobs)
-    monkeypatch.setattr(agent, '_ask_os_sandbox_enabled', lambda: True)
+    _sandbox_on(monkeypatch, agent)
     monkeypatch.setattr(agent, '_notify_job', lambda *a: None)
     monkeypatch.setattr(agent, '_spawn_capture_text', lambda *a, **k: (1, '', False))
     captured = []
@@ -527,7 +548,7 @@ def test_codex_spawn_output_never_follows_links(paths, monkeypatch, tmp_path, mo
     job.mkdir()
     monkeypatch.setenv('CODEX_HOME', str(source))
     monkeypatch.setattr(agent, 'JOB_DIR', jobs)
-    monkeypatch.setattr(agent, '_ask_os_sandbox_enabled', lambda: True)
+    _sandbox_on(monkeypatch, agent)
     monkeypatch.setattr(agent, '_notify_job', lambda *a: None)
     monkeypatch.setattr(agent, '_spawn_capture_text', lambda *a, **kw: (1, '', False))
     def record(cmd, *args, **kwargs):
@@ -622,7 +643,7 @@ def test_codex_run_folder_is_outside_job_dir(paths, monkeypatch, tmp_path):
     source.mkdir()
     (source / 'auth.json').write_text('stub\n')
     monkeypatch.setenv('CODEX_HOME', str(source))
-    monkeypatch.setattr(agent, '_ask_os_sandbox_enabled', lambda: True)
+    _sandbox_on(monkeypatch, agent)
     jobs = tmp_path / 'jobs'
     jobs.mkdir()
     (jobs / 'one').mkdir()
@@ -658,7 +679,7 @@ def test_codex_cleanup_survives_locked_folders(paths, monkeypatch, tmp_path):
     source.mkdir()
     (source / 'auth.json').write_text('stub\n')
     monkeypatch.setenv('CODEX_HOME', str(source))
-    monkeypatch.setattr(agent, '_ask_os_sandbox_enabled', lambda: True)
+    _sandbox_on(monkeypatch, agent)
     jobs = tmp_path / 'jobs'
     jobs.mkdir()
     (jobs / 'one').mkdir()
@@ -817,7 +838,7 @@ def test_codex_runs_symlinked_parent_is_refused(paths, monkeypatch, tmp_path):
     source.mkdir()
     (source / 'auth.json').write_text('CANARY\n')
     monkeypatch.setenv('CODEX_HOME', str(source))
-    monkeypatch.setattr(agent, '_ask_os_sandbox_enabled', lambda: True)
+    _sandbox_on(monkeypatch, agent)
     target = home / 'elsewhere-runs'
     target.mkdir()
     parent = home / '.config/k3d-manager/codex-runs'
@@ -839,7 +860,7 @@ def test_codex_kube_cache_is_per_run(paths, monkeypatch, tmp_path):
     source.mkdir()
     (source / 'auth.json').write_text('stub\n')
     monkeypatch.setenv('CODEX_HOME', str(source))
-    monkeypatch.setattr(agent, '_ask_os_sandbox_enabled', lambda: True)
+    _sandbox_on(monkeypatch, agent)
     jobs = tmp_path / 'jobs'
     jobs.mkdir()
     (jobs / 'one').mkdir()
@@ -868,7 +889,7 @@ def test_cleanup_error_still_releases_semaphore(paths, monkeypatch, tmp_path):
     source.mkdir()
     (source / 'auth.json').write_text('stub\n')
     monkeypatch.setenv('CODEX_HOME', str(source))
-    monkeypatch.setattr(agent, '_ask_os_sandbox_enabled', lambda: True)
+    _sandbox_on(monkeypatch, agent)
     monkeypatch.setattr(agent, '_ask_semaphore', threading.Semaphore(1))
     jobs = tmp_path / 'jobs'
     jobs.mkdir()
