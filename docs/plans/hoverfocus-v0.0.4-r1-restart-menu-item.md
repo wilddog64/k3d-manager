@@ -1,6 +1,6 @@
 # HoverFocus R1: "Restart HoverFocus" menu item
 
-**Status:** LANDED — hoverfocus@ac8db85f (auto: land 2026-12-06; verify pending); intents approved; Claude self-review (low risk, no blind review); dispatch after `hf004-u3` lands (one dispatch per file: `Sources/hoverfocus-selftest/main.swift`, `README.md`)
+**Status:** LIVE-VERIFIED 2026-12-06 (R1-EL1 both steps on m4, Claude: launchd 56087->58499; hand 62414->65564) — LANDED — hoverfocus@ac8db85f (auto: land 2026-12-06; verify pending); intents approved; Claude self-review (low risk, no blind review); dispatch after `hf004-u3` lands (one dispatch per file: `Sources/hoverfocus-selftest/main.swift`, `README.md`)
 **Tracked:** hoverfocus (OOB repo), not a k3d-manager release.
 **Source:** `docs/hoverfocus/ideas.md` row 2026-11-27 ("Restart HoverFocus" menu item)
 **Approval:** operator 2026-12-06 — "go with that" (to: "ship it in v0.0.4 with F5 and U3, dispatched right after U3 lands ... I'll write the spec, review it myself, and bring you its intents")
