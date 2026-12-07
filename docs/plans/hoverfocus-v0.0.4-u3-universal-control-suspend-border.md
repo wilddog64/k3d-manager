@@ -1,6 +1,7 @@
 # hoverfocus v0.0.4 U3 — suspend the border while the pointer is on the other Mac (Universal Control)
 
-**Status:** SPEC rev 1 — DRAFT, not reviewed (Neon blind review next; brief `docs/plans/review-hoverfocus-v0.0.4-u3-spec.md`)
+**Status:** SPEC rev 2 — Neon blind review addressed (findings 1-8), Claude adjudicated 2026-12-06
+**Review:** rev 1 — Neon (`gemini-4-neon-high`, dispatch `hf004-u3-spec-review-neon`, brief `docs/plans/review-hoverfocus-v0.0.4-u3-spec.md`) NEEDS FIXES (1 blocker, 5 should-fix, 2 nits); all applied in rev 2: uc_probe_test.sh out of the worker gates (its check (e) needs a clean `Sources`); `CGCursorIsVisible` ABI (`boolean_t`); suspended guard in `onTick` and visibility-first probe; edge test only in `.away`, `.returned` change for one log line; checked `CGGetActiveDisplayList`; startup probe on unpause; false-pause cost documented; mirrored-display check and a border-restore live step.
 **Tracked:** hoverfocus (OOB repo), not a k3d-manager release.
 **Fixes:** [`2026-11-27-hoverfocus-universal-control-border-without-keyboard-and-stale-border.md`](../hoverfocus/bugs/2026-11-27-hoverfocus-universal-control-border-without-keyboard-and-stale-border.md) (P3), border half only
 **Approval:** operator 2026-12-06 — "yes, go ahead to do that" (to: "write the fix spec for the border part, pause on leaving and wait for a click on return, as a second v0.0.4 item")
@@ -99,7 +100,7 @@ What this proves, and what the design relies on:
 
    ```swift
    public enum PresenceState: Sendable, Equatable { case active, away, returned }
-   public enum PresenceChange: Sendable, Equatable { case none, suspended, resumed }
+   public enum PresenceChange: Sendable, Equatable { case none, suspended, returned, resumed }
 
    public struct PresenceTracker: Sendable, Equatable {
        public static let freshPointerMs: UInt64 = 500
@@ -120,7 +121,7 @@ What this proves, and what the design relies on:
    |---|---|---|---|
    | active | `probe` with `!cursorVisible && onOuterEdge && ms != nil && ms < freshPointerMs` | away | `.suspended` |
    | active | `startProbe` with `!cursorVisible && onOuterEdge` (no freshness test) | away | `.suspended` |
-   | away | `pointerMoved(onOuterEdge: false)` | returned | `.none` |
+   | away | `pointerMoved(onOuterEdge: false)` | returned | `.returned` |
    | away | `pointerMoved(onOuterEdge: true)` (re-entry flicker) | away | `.none` |
    | away | `mouseDown(onOuterEdge: false)` | active | `.resumed` |
    | away | `mouseDown(onOuterEdge: true)` | away | `.none` |
@@ -153,35 +154,62 @@ What this proves, and what the design relies on:
 ### Platform (`Sources/HoverFocusPlatform/Controller.swift`): only feeds the Core
 
 6. New private state `private var presence = PresenceTracker()`. New private helpers:
-   - `displayBounds() -> [IndicatorRect]`: `CGGetActiveDisplayList` then `CGDisplayBounds` per display (as
-     `tools/uc-probe.swift:199-206`), read on each call (no cache: a display change must take effect).
-   - `cursorIsVisible() -> Bool`: `CGCursorIsVisible()` declared with `@_silgen_name("CGCursorIsVisible")` as in
-     `tools/uc-probe.swift:29-30` (the API is deprecated in Swift headers; this is the form the captures used).
+   - `displayBounds() -> [IndicatorRect]`: first `CGGetActiveDisplayList(0, nil, &count)`, then
+     `CGGetActiveDisplayList(count, &displays, &count)`; both must return `.success`, otherwise return `[]`. Map only
+     `displays.prefix(Int(count))` through `CGDisplayBounds` (the second call can return fewer displays than the first
+     if one is unplugged in between; the unused slots are 0). Read on each call (no cache: a display change must take
+     effect). Do not copy `fetchActiveDisplays` from `tools/uc-probe.swift:199-206`, which ignores both errors and maps
+     every slot.
+   - `cursorIsVisible() -> Bool`: the SDK declares `CG_EXTERN boolean_t CGCursorIsVisible(void)`
+     (`CoreGraphics/CGRemoteOperation.h:203`; `boolean_t` is a 32-bit int). Declare at **file scope** in
+     `Controller.swift` (not inside the class; `@_silgen_name` cannot attach to a method):
+     `@_silgen_name("CGCursorIsVisible") private func cgCursorIsVisible() -> Int32`, and implement
+     `cursorIsVisible() -> Bool { cgCursorIsVisible() != 0 }`. Do not reuse uc-probe's `DarwinBoolean` return type
+     (1 byte, wrong ABI) and do not name the Swift function `CGCursorIsVisible` (it would shadow the SDK symbol).
    - `currentPointer() -> CGPoint?`: `CGEvent(source: nil)?.location` (as `tools/uc-probe.swift:233`).
    - `onOuterEdge(_ p: CGPoint) -> Bool`: `ScreenEdges.isOnOuterEdge(x: p.x, y: p.y, displays: displayBounds())`.
-7. **`onTick`**, first thing after the existing `guard isRunning, !isPaused` line: if
-   `presence.wantsProbe(msSinceLastPointerEvent:)` (same `since` computation as `rearmTimer` :394), read
-   `cursorIsVisible()` and `currentPointer()` and call `presence.probe(...)` (no pointer → do not probe). On
-   `.suspended`, call `suspendForAway()` and return (after `rearmTimer()`), before `onScreenWindows()` or any AX call.
+7. **`onTick`**: replace the existing first line `guard isRunning, !isPaused else { rearmTimer(); return }` with
+   `guard isRunning, !isPaused, !presence.isSuspended else { rearmTimer(); return }` (a timer already queued when
+   suspension began must not reach `onScreenWindows()` or AX). Then, before `onScreenWindows()`: if
+   `presence.wantsProbe(msSinceLastPointerEvent:)` (same `since` computation as `rearmTimer` :394), call
+   `cursorIsVisible()` **first**; only if it is false, read `currentPointer()` and `onOuterEdge(_:)` and call
+   `presence.probe(cursorVisible: false, onOuterEdge:, msSinceLastPointerEvent:)` (no pointer → do not probe). With the
+   cursor visible, no pointer read and no display-list call happen, so normal mousing (20 Hz ticks for 500 ms after
+   each move) costs one `CGCursorIsVisible` call per tick. On `.suspended`, call `suspendForAway()`, then
+   `rearmTimer()` and return.
 8. **`suspendForAway()`**: `engine.cancelPending()`; `indicator.suspend()`; `indicatorPanel.hide()`;
    `logger.notice("presence away")`.
 9. **`handle`**, after the `isPaused` guard and after recording `lastPointerEventMs` and `lastPointer`, before the
-   `tapState.target` lookup: if `presence.isSuspended`, compute the edge test for `event.location` and call
-   `presence.mouseDown(onOuterEdge:)` for `.leftMouseDown`, `.rightMouseDown`, `.otherMouseDown`, else
-   `presence.pointerMoved(onOuterEdge:)`. Log `logger.notice("presence returned")` when the state goes away →
-   returned. Unless the call returned `.resumed`: `rearmTimer()` and return (no lookup, no AX, no
-   `indicator.mouseDown`, no `engine.observe`). On `.resumed`: `indicator.resume()`,
-   `logger.notice("presence resumed")`, then continue down the existing path unchanged (so the click's own
-   `indicator.mouseDown(onWindow:)` decides whether the border comes back, and the click sample reaches
-   `engine.observe` as today).
+   `tapState.target` lookup: if `presence.isSuspended`, compute `let edge = presence.state == .away ?
+   onOuterEdge(event.location) : false` (the edge test, and its display-list call, runs only in `.away`, where it
+   matters; in `.returned` the tracker ignores it, and this path sees every `mouseMoved`). Call
+   `presence.mouseDown(onOuterEdge: edge)` for `.leftMouseDown`, `.rightMouseDown`, `.otherMouseDown`, else
+   `presence.pointerMoved(onOuterEdge: edge)`. On `.returned`: `logger.notice("presence returned")` (the tracker
+   returns `.returned` only on the away → returned transition, so it logs once per return). Unless the call returned
+   `.resumed`: `rearmTimer()` and return (no lookup, no AX, no `indicator.mouseDown`, no `engine.observe`). On
+   `.resumed`: `indicator.resume()`, `logger.notice("presence resumed")`, then continue down the existing path
+   unchanged (so the click's own `indicator.mouseDown(onWindow:)` decides whether the border comes back, and the click
+   sample reaches `engine.observe` as today).
 10. **`rearmTimer`** passes `suspended: presence.isSuspended` to `TickPolicy.interval`, so no timer runs while
     suspended; the tap's next event re-arms it after the resume click.
-11. **`start`**, after `isRunning = true` and before `rearmTimer()`: if `currentPointer()` is non-nil, call
-    `presence.startProbe(cursorVisible:onOuterEdge:)`; on `.suspended` call `suspendForAway()`. (Covers HoverFocus
-    restarting, e.g. `make install`, while the pointer is on the other Mac.)
-12. **`isPaused` didSet** (when it changes) and **`stop`**: set `presence = PresenceTracker()`. `apply(_:)` unchanged.
+11. **Startup probe**, a private `probeAtStart()`: if `cursorIsVisible()` is false and `currentPointer()` is non-nil,
+    call `presence.startProbe(cursorVisible: false, onOuterEdge: onOuterEdge(point))`; on `.suspended` call
+    `suspendForAway()`. Call it in **`start`** after `isRunning = true` and before `rearmTimer()` (covers HoverFocus
+    restarting, e.g. `make install`, while the pointer is on the other Mac).
+12. **`isPaused` didSet** (when it changes) and **`stop`**: set `presence = PresenceTracker()`. In addition, when
+    `isPaused` goes true → false and `isRunning`, call `probeAtStart()` after the reset and before the existing
+    `rearmTimer()`: the menu's timed pause auto-unpauses after 1800 s (`Sources/hoverfocus/AppDelegate.swift:253-258`),
+    possibly while the pointer is on the other Mac, and must then start suspended. `apply(_:)` unchanged. Steps 11-12
+    are Platform-only: covered by Claude's diff review and the live check, not the selftest (the selftest covers
+    `startProbe` itself, T22).
 13. Log lines use `.notice` (persisted, so `log show` finds them) and fixed text exactly `presence away`,
     `presence returned`, `presence resumed`; no other new log lines.
+
+**Known cost (accepted, documented in README):** the away signal can also match on this Mac alone, and then hover
+focus pauses until one click: typing within 500 ms of pushing the pointer onto an outer edge (the top 2 px, i.e. the
+menu-bar row, the Dock edge, a hot corner); or HoverFocus starting or auto-unpausing while you type with the pointer
+resting on an outer edge (`startProbe` has no freshness test). No border is wrongly drawn in either case; the cost is
+one click.
 
 ### README
 
@@ -189,7 +217,10 @@ What this proves, and what the design relies on:
     "With Universal Control, macOS keeps the keyboard on the Mac you last clicked, not the one under the pointer. While
     the pointer is on the other Mac, HoverFocus hides its border and stops working; when the pointer comes back it stays
     paused until you click once on this Mac, then hover focus works as usual. So typing right after a crossing needs
-    one click, and so does hover focus after a round trip in which you did not click on the other Mac."
+    one click, and so does hover focus after a round trip in which you did not click on the other Mac. The same pause
+    can happen without a second Mac if you start typing within half a second of pushing the pointer onto a screen
+    edge (menu bar, Dock edge, a hot corner), or if HoverFocus starts while you type with the pointer on an edge; one
+    click resumes it."
 
 No config key is added; `make install`, packaging, `CSkyLight`, `AppCoordinator`, `AppDelegate` and `tools/` are
 unchanged.
@@ -197,8 +228,8 @@ unchanged.
 ## Tests (`Sources/hoverfocus-selftest/main.swift`)
 
 New checks, pure Core only (the selftest must not start a `HoverFocusController` with a real tap). Use these exact
-`check` names. Add T1-T11 and T22 in a new `@MainActor func presenceChecks()` called before the final summary line;
-T12-T15 in `screenEdgeChecks()`; T16 next to the TickPolicy checks; T17 next to the Engine checks; T18-T21 inside
+`check` names. Add T1-T11, T22 and T23 in a new `@MainActor func presenceChecks()` called before the final summary line;
+T12-T15 and T24 in `screenEdgeChecks()`; T16 next to the TickPolicy checks; T17 next to the Engine checks; T18-T21 inside
 `focusIndicatorChecks()` as new numbered blocks after block 20.
 
 - **T1** "Presence hidden on edge with fresh pointer suspends": `probe(false, true, 30)` → `.suspended`, state `.away`.
@@ -209,8 +240,8 @@ T12-T15 in `screenEdgeChecks()`; T16 next to the TickPolicy checks; T17 next to 
   `probe(false, true, 500)` → `.none`; and `probe(false, true, nil)` → `.none`.
 - **T5** "Presence edge flicker stays away": from away, `pointerMoved(onOuterEdge: true)` → `.none`, `.away`;
   `mouseDown(onOuterEdge: true)` → `.none`, `.away`, `isSuspended`.
-- **T6** "Presence off-edge move returns but stays suspended": away → `pointerMoved(false)` → `.none`, `.returned`,
-  `isSuspended` true.
+- **T6** "Presence off-edge move returns but stays suspended": away → `pointerMoved(false)` → `.returned`, state
+  `.returned`, `isSuspended` true.
 - **T7** "Presence click after return resumes": returned → `mouseDown(onOuterEdge: true)` → `.resumed`, `.active`;
   second tracker, returned → `mouseDown(false)` → `.resumed`.
 - **T8** "Presence off-edge click while away resumes": away → `mouseDown(false)` → `.resumed`, `.active`.
@@ -245,9 +276,18 @@ T12-T15 in `screenEdgeChecks()`; T16 next to the TickPolicy checks; T17 next to 
   77 → `frame` non-nil.
 - **T22** "Presence start probe ignores freshness": fresh tracker `startProbe(false, true)` → `.suspended`;
   `startProbe(false, false)` and `startProbe(true, true)` on fresh trackers → `.none`.
+- **T23** "Presence returned is reported once": away → `pointerMoved(false)` → `.returned`; then
+  `pointerMoved(false)`, `pointerMoved(true)`, `pointerMoved(false)` each → `.none`, state still `.returned`; over the
+  whole sequence exactly one `.returned` (count them).
+- **T24** "ScreenEdges mirrored and overlapping displays": two identical displays 1920x1080 at 0,0 (mirrored): (0, 500)
+  true, (1919.98, 500) true, (960, 0) true, (960, 540) false; A 1920x1080 at 0,0 and B 1920x1080 at 960,0 (overlap):
+  (1440, 0) true, (960, 500) false (B's left edge lies inside A), (1920, 500) false (A's right edge lies inside B),
+  (2879.98, 500) true.
 
 All existing selftest checks stay unchanged and green; `tests/install_test.sh` and `tests/uc_probe_test.sh` are not
-edited and stay green.
+edited. The worker does not run `tests/uc_probe_test.sh`: its check (e) (`tests/uc_probe_test.sh:129-135`,
+`git diff --quiet -- Package.swift Sources Makefile packaging`) fails on any uncommitted change under `Sources`, which
+this task makes by design. Claude runs it after committing the worktree (clean `git diff`).
 
 Red controls (Claude repeats them): the new selftest against the pre-fix sources does not compile (the new types do not
 exist), which is red for every new check. The behavioural proof is the mutants, each applied alone to a scratch copy:
@@ -258,8 +298,9 @@ exist), which is red for every new check. The behavioural proof is the mutants, 
 | b | `probe` ignores `onOuterEdge` | T2 |
 | c | `probe` ignores freshness | T4 |
 | d | `pointerMoved(false)` from away goes to active | T6 |
+| d2 | `.returned` is returned on every `pointerMoved` in `.returned` | T23 |
 | e | `mouseDown(true)` from away resumes | T5 |
-| f | `ScreenEdges` keeps shared seams as outer (no subtraction) | T13, T14 |
+| f | `ScreenEdges` keeps shared seams as outer (no subtraction) | T13, T14, T24 |
 | g | `TickPolicy.interval` ignores `suspended` | T16 |
 | h | `cancelPending` is a no-op | T17 |
 | i | `frame` ignores `isSuspended` | T18 |
@@ -280,7 +321,7 @@ proven by Claude's diff review against steps 6-13 and by the live evidence U3-EL
 | `Sources/HoverFocusCore/FocusIndicator.swift` | `isSuspended`, `suspend()`, `resume()`; `frame`, `tracksForTick`, `observeFocused`, `reset` honour it |
 | `Sources/HoverFocusCore/TickPolicy.swift` | `interval(..., suspended: Bool = false)` |
 | `Sources/HoverFocusPlatform/Controller.swift` | presence state, helpers, `onTick`/`handle`/`start`/`stop`/`isPaused`/`rearmTimer` wiring, three log lines |
-| `Sources/hoverfocus-selftest/main.swift` | T1-T22 (existing checks untouched) |
+| `Sources/hoverfocus-selftest/main.swift` | T1-T24 (existing checks untouched) |
 | `README.md` | one Known Limitations bullet |
 
 ## Contract readers
@@ -306,6 +347,10 @@ proven by Claude's diff review against steps 6-13 and by the live evidence U3-EL
 - Do not use cursor visibility alone, idle time alone, or edge alone as the away signal; do not hide the border when
   the cursor hides while typing with the pointer in-screen.
 - Do not treat seams between local displays as outer edges; do not cache display bounds across display changes.
+- Do not read the pointer position or the display list in `onTick` while the cursor is visible, and do not run the
+  edge test in `handle` outside `.away`; `onTick` must return before `onScreenWindows()` whenever
+  `presence.isSuspended`.
+- Do not declare `CGCursorIsVisible` with a `DarwinBoolean`/`Bool` return or inside the class.
 - While suspended: no `onScreenWindows()`, no `frontmostWindowID()`, no AX lookup, no `engine.observe`/`tick`, no focus
   call, no timer.
 - Do not resume on pointer movement, on a timeout, or on the return itself; only a mouse-down on this Mac resumes.
@@ -335,18 +380,20 @@ must_not:
   - id: U3-N4
     text: "While suspended, a tick timer runs, a stale dwell fires, the border is drawn, or the indicator drops or changes its window on a focus poll (red against mutants g, h, i, j, k: T16-T21; pre-fix: the new checks do not compile)."
   - id: U3-N5
-    text: "Any existing selftest check, tests/install_test.sh or tests/uc_probe_test.sh changes or goes red."
+    text: "Any existing selftest check or tests/install_test.sh changes or goes red (worker run); tests/uc_probe_test.sh changes or goes red (Claude's run after committing the worktree)."
+  - id: U3-N6
+    text: "Each return from the other Mac is reported more than once (red against mutant d2: T23)."
 evidence:
   - id: U3-E1
-    proves: [U3-M1, U3-M2, U3-M3, U3-N1, U3-N2, U3-N3, U3-N4, U3-N5]
+    proves: [U3-M1, U3-M2, U3-M3, U3-N1, U3-N2, U3-N3, U3-N4, U3-N5, U3-N6]
     kind: offline
     intent: "Shows that HoverFocus's new 'pointer is on the other Mac' logic pauses only on the exact pattern your two Macs showed when the pointer crossed (cursor hidden and stuck on the screen edge right after moving), never while you are just typing or resting the pointer on an edge, waits for your click after the pointer comes back, and treats the line between two local monitors as part of the screen; all the existing self-checks still pass."
-    text: "swift build and swift run hoverfocus-selftest: 'selftest: N passed, 0 failed' with T1-T22 present by name; tests/install_test.sh under the F5 sandbox-exec command and tests/uc_probe_test.sh pass; mutants a-l each applied alone (diff shown) and the named checks print FAIL; the new selftest against pre-fix sources fails to build."
+    text: "swift build and swift run hoverfocus-selftest: 'selftest: N passed, 0 failed' with T1-T24 present by name; tests/install_test.sh under the F5 sandbox-exec command passes; mutants a-l and d2 each applied alone (diff shown) and the named checks print FAIL; the new selftest against pre-fix sources fails to build. tests/uc_probe_test.sh is run by Claude after committing the worktree (clean git diff), not by the worker."
   - id: U3-EL1
     proves: [U3-M1, U3-M2, U3-N1]
     kind: live
     intent: "With the new HoverFocus on both Macs: when you move the pointer from one Mac to the other, the blue border on the Mac you left goes away and no border appears on the Mac you arrive at until you click there; after that one click hover focus works normally again, in both directions. Typing on one Mac with the pointer in the middle of the screen still keeps its border."
-    text: "Operator, v0.0.4 build with U3 installed on m2 and m4 (make install on each). Warm-up: pointer on m2, click an m2 window; cross to m4; click an m4 window. Step 1 (m4 to m2): on m4 hover a background window until its border shows; cross to m2 without clicking: the m4 border is gone within about a second; hover m2 windows: no border and no focus change; type: letters land in m4 (unchanged limit); click an m2 window; hover another m2 window: border shows and typing lands there. Step 2: the same from m2 to m4. Step 3 control on m4 alone: hover a window until the border shows, leave the pointer mid-screen over it and type until the cursor hides: the border stays; move the pointer to the bottom edge, wait 2 s, type: the border stays. Claude reads (read-only) on m4, and on m2 by ssh or from the operator's paste: log show --last 15m --predicate 'subsystem == \"com.wilddog64.hoverfocus\" AND eventMessage BEGINSWITH \"presence\"' shows on the departed Mac 'presence away' at each crossing, then 'presence returned' and 'presence resumed' on the click, in that order, and no 'presence away' during step 3."
+    text: "Operator, v0.0.4 build with U3 installed on m2 and m4 (make install on each). Warm-up: pointer on m2, click an m2 window; cross to m4; click an m4 window. Step 1 (m4 to m2): on m4 hover a background window until its border shows; cross to m2 without clicking: the m4 border is gone within about a second; hover m2 windows: no border and no focus change; type: letters land in m4 (unchanged limit); click an m2 window; hover another m2 window: border shows and typing lands there. Step 2: the same from m2 to m4. Step 2b (border restore): on m4 hover a background window until its border shows; cross to m2 and back to m4 without clicking on m2; click once on that same m4 window: its border comes back and hover focus works again. Step 3 control on m4 alone: hover a window until the border shows, leave the pointer mid-screen over it and type until the cursor hides: the border stays; move the pointer to the bottom edge, wait 2 s, type: the border stays. Claude reads (read-only) on m4, and on m2 by ssh or from the operator's paste: log show --last 15m --predicate 'subsystem == \"com.wilddog64.hoverfocus\" AND eventMessage BEGINSWITH \"presence\"' shows on the departed Mac 'presence away' at each crossing, then 'presence returned' and 'presence resumed' on the click, in that order, and no 'presence away' during step 3."
 interface:
   - "HoverFocusCore: PresenceTracker, PresenceState, PresenceChange, ScreenEdges.isOnOuterEdge, Engine.cancelPending, FocusIndicatorModel.suspend/resume/isSuspended, TickPolicy.interval(suspended:)"
   - "Log lines (notice): presence away, presence returned, presence resumed"
@@ -358,12 +405,13 @@ interface:
 Run from the hoverfocus checkout on the task branch. Gates, each with its rc and the proving lines in the report:
 
 1. `swift build --disable-sandbox`
-2. `swift run --disable-sandbox hoverfocus-selftest` → `selftest: N passed, 0 failed`; list the 22 new check names
+2. `swift run --disable-sandbox hoverfocus-selftest` → `selftest: N passed, 0 failed`; list the 24 new check names
    from the source.
 3. `sandbox-exec -p '(version 1)(allow default)(deny process-exec (literal "/usr/bin/sudo") (literal "/bin/launchctl") (literal "/usr/bin/pgrep") (literal "/bin/kill"))' env SWIFT_BUILD_FLAGS=--disable-sandbox bash tests/install_test.sh`
-4. `bash tests/uc_probe_test.sh`
-5. For each mutant a-l: apply it alone, run gate 2, show the FAIL lines, restore, show `git diff --stat` is the change
-   only.
+4. For each mutant a-l and d2: apply it alone, run gate 2, show the FAIL lines, restore, show `git diff --stat` is
+   the change only.
+
+Do not run `tests/uc_probe_test.sh` (its check (e) needs a clean `Sources`; Claude runs it after committing).
 
 ## Worker definition of done
 
