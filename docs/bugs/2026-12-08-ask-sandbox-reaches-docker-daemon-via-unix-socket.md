@@ -1,11 +1,11 @@
 # /ask sandbox: commands can reach the Docker daemon through its unix socket (full sandbox escape)
 
-**Status:** OPEN — captured 2026-12-08 by Claude while proving the egress P1's sandbox rules
+**Status:** LANDED — 5ba0937b, deny-by-default /ask sandbox (offline_tested 2026-12-08); live check after the next promote. Was: OPEN — captured 2026-12-08 by Claude while proving the egress P1's sandbox rules
 **Priority:** P1 (security; an injected /ask could run a container that mounts the host or reaches the network, so every sandbox rule is bypassed; needs injected text, same precondition as the egress P1)
 **Introduced by:** pre-existing (the OS sandbox profile never denied network or unix-socket connects)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-12-08 (fixed by the egress P1 spec's `(deny network-outbound)`; see below)
+**Waiting on:** live check — since 2026-12-08 (egress E2/E3 after the next promote)
 **Prior art:** `docs/bugs/2026-12-08-ask-bash-denylist-bypassed-by-shell-reading-code-network-egress-open.md` (grep `docker.sock|unix socket` in docs/bugs/*ask*: none; `make find-similar-docs` unavailable, no embeddings credential) — related, different path; same fix
 **Category:** security, OWASP A01 / A05; zero-trust track
 

@@ -1,11 +1,11 @@
 # /ask claude sandbox allows writes outside $HOME: `sed -i` can edit binaries in /opt/homebrew/bin
 
-**Status:** OPEN — captured 2026-12-08 by Claude from Neon's round-2 review of the egress spec (`v149-ask-egress-spec-neon-r2`, finding 2), reproduced on m4-air
+**Status:** LANDED — 5ba0937b, deny-by-default /ask sandbox (offline_tested 2026-12-08); live check after the next promote. Was: OPEN — captured 2026-12-08 by Claude from Neon's round-2 review of the egress spec (`v149-ask-egress-spec-neon-r2`, finding 2), reproduced on m4-air
 **Priority:** P1 (security; persistence: a file planted or edited by /ask later runs unsandboxed as the operator or the webhook)
 **Introduced by:** pre-existing (the profile has always been `(allow default)` with writes denied only under `$HOME`)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — fixed by `docs/plans/v1.49.0-fix-ask-sandbox-network-egress.md` rev 3 (W4 write deny)
+**Waiting on:** live check — since 2026-12-08 (egress E2/E3 after the next promote)
 **Prior art:** `docs/bugs/2026-12-08-ask-sandbox-reaches-docker-daemon-via-unix-socket.md` (manual) — same profile, network side; `make find-similar-docs` not run
 
 ## What

@@ -1,11 +1,11 @@
 # /ask claude sandbox can read and write the clipboard (pbpaste / pbcopy)
 
-**Status:** OPEN — captured 2026-12-08 by Claude while probing Neon's round-2 finding 7 (Mach/XPC under `(allow default)`), reproduced on m4-air
+**Status:** LANDED — 5ba0937b, deny-by-default /ask sandbox (offline_tested 2026-12-08); live check after the next promote. Was: OPEN — captured 2026-12-08 by Claude while probing Neon's round-2 finding 7 (Mach/XPC under `(allow default)`), reproduced on m4-air
 **Priority:** P1 (security; clipboard contents can reach a Slack answer, and a planted clipboard command can be pasted into a terminal)
 **Introduced by:** pre-existing (`(allow default)` leaves every Mach service open)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — fixed by `docs/plans/v1.49.0-fix-ask-sandbox-network-egress.md` rev 3 (W4 pasteboard deny)
+**Waiting on:** live check — since 2026-12-08 (egress E2/E3 after the next promote)
 **Prior art:** `docs/bugs/2026-12-08-ask-sandbox-allows-writes-outside-home-homebrew-bin.md` (manual) — same profile, found the same day; `make find-similar-docs` not run
 
 ## What

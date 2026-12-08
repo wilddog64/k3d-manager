@@ -1,0 +1,19 @@
+# verify v149-ask-egress-denydefault — m4-air 26.5.2, 2026-12-08T23:09:10Z, base 909299e3
+wrapper == proven rev 6
+network bats == spec T3
+shellcheck: clean
+== GNU bash, version 5.3.20(1)-release (aarch64-apple-darwin25.6.0)
+gate1: 1..85 ok=85
+gate2: 11 ok of 11
+== GNU bash, version 3.2.57(1)-release (arm64-apple-darwin25)
+gate1: 1..85 ok=85
+gate2: 11 ok of 11
+== pre-fix (wrapper at 909299e3)
+not ok G5;not ok G8;not ok G9;not ok G11;not ok G12;not ok G13;not ok G6;not ok G1;not ok G2;not ok G3;not ok G4;ok G7;
+restored
+== mutants
+mutants: 51 problems: 0 restored: True
+wrapper unchanged after mutants
+ M bin/k3dm-ask-bash
+ M scripts/tests/bin/ask_bash_scope.bats
+?? scripts/tests/bin/ask_bash_network.bats

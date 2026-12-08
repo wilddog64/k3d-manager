@@ -6,6 +6,7 @@
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown
 **Waiting on:** operator decision — since 2026-12-08 (should the agent commit and push at all? see below)
+**Note (2026-12-08):** git reads with a symlinked `~/.gitconfig` fixed by 5ba0937b (`GIT_CONFIG_GLOBAL=/dev/null`, G13); the commit/push question stays open.
 **Prior art:** not run; exact-slug pass: none
 
 ## What happened

@@ -1,11 +1,11 @@
 # /ask wrapper: an encoded command piped into bash bypasses the denylist, and the macOS sandbox allows network egress
 
-**Status:** OPEN — captured 2026-12-08 by Claude from Neon round 2 finding 2 on the /ask audit spec
+**Status:** LANDED — 5ba0937b, deny-by-default /ask sandbox (offline_tested 2026-12-08); live check after the next promote. Was: OPEN — captured 2026-12-08 by Claude from Neon round 2 finding 2 on the /ask audit spec
 **Priority:** P1 (security; an injected /ask can run any denied command and reach the network)
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-12-08 (own spec `docs/plans/v1.49.0-fix-ask-sandbox-network-egress.md` rev 1; Neon review, then intents)
+**Waiting on:** live check — since 2026-12-08 (egress E2/E3 after the next promote)
 **Prior art:** docs/bugs/2026-10-08-ask-bash-shell-string-bypasses-path-scope.md (exact-slug and grep pass; `make
 find-similar-docs` not run: embeddings key unavailable in this session) — read, different root cause (path scope, no
 egress attempted)
