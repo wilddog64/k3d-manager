@@ -12,15 +12,15 @@ the result do what is needed on the real system. Only someone who knows what the
 
 ## Why: what the escape data says
 
-Each bug doc records `**Should have been caught by:**`. On 2026-12-08, about 370 docs carried it:
+Each bug doc records `**Should have been caught by:**`. On 2026-12-08, about 380 docs carried it:
 
 | Layer | Bugs |
 |---|---|
-| review | 101 |
-| offline test | 91 |
-| spec | 89 |
-| live check | 40 |
-| none or unknown | 41 |
+| review | 107 |
+| offline test | 92 |
+| spec | 90 |
+| live check | 41 |
+| none or unknown | 42 |
 | deploy step | 5 |
 
 About half should have been caught at spec or review, the judgment stages. The typical miss is a question nobody

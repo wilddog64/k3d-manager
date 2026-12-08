@@ -18,8 +18,7 @@
 
 k3d-manager owns **k3s/k3d clusters end-to-end**: lightweight Kubernetes at zero managed-service
 cost, with an opinionated plugin stack (Vault, ESO, Istio, ArgoCD, observability) that runs
-identically on a laptop, on ACG/cloud ephemeral EC2, on a permanent Hostinger VPS, on OCI Always
-Free ARM64, and (planned) on a home-lab Mac Mini.
+identically on a laptop, on ACG/cloud ephemeral EC2, on a permanent Hostinger VPS, and (planned) on a home-lab Mac Mini.
 
 **Explicitly out of scope:** EKS / GKE / AKS. Those have dedicated tooling; k3d-manager's lane is
 the self-managed k3s tier those products don't serve.
@@ -54,15 +53,30 @@ The project ships fast, small releases (see `docs/releases.md`). Condensed arc:
 | **v1.40–v1.42** | Slack `/ask-docs`, cloud agent drives the disposable sandbox, rebuild-durable logs and caches, Slack hardening |
 | **v1.43.0–v1.43.2** | Hub data export, verified restore drill, hub recovery and dashboard truthfulness fixes |
 | **v1.43.3–v1.43.8** | Bug Tracking and Agent Dispatch dashboards: live-verification evidence, release planning, per-agent dispatch data, release duration, plan waves, weekly hub snapshots, status-channel Slack routing |
+| **v1.43.9** | Diagnostics and visibility: `make webhook-doctor`, webhook at interactive priority, operator-approved OrbStack upgrade command |
+| **v1.43.12–v1.43.13** | M5 hub: `make hub-new` and `make hub-cutover`, machine setup and checks for the hub and workers |
+| **v1.43.14–v1.43.15** | Agent gates and machine safety; hub runs only promoted code (`make hub-promote` / `hub-rollback`, `deploy/hub`) |
+| **v1.44.0–v1.44.2** | Dev hub vCluster and faster feedback (`make hub-deploy REF=`); two bug-fix releases, the second for Vault-sealed handling |
+| **v1.45.0–v1.45.1** | Remote promote from a cloud session or Slack, browser SSH console behind Cloudflare Access, age-encrypted password bundle; security and DR bug fixes |
+| **v1.46.0** | Cloud-request safety: Approve/Deny cards for cloud-runner requests, offline operator acceptance runner, hub reliability |
+| **v1.47.0** | Cloud-bridge Tier 2 (`make-e2e-sandbox` behind an Approve card) and multi-agent dispatch (agy as worker or blind reviewer) |
+| **v1.48.0** | Diagnostics and operator queue: `test-run-diagnostics`, webhook job ledger, `bin/k3dm-waiting`, commit-email allowlist guard |
 
 ---
 
-## Current milestone — v1.43.8 (closing)
+## Current milestone — v1.49.0 (in progress)
 
-Release-tracking and ops-routing patch: release duration on Agent Dispatch, Plans-table waves and
-overlaps, the weekly hub snapshot with 30-day retention, and Slack system notices routed to the status
-channel. Scope and plan list: [Candidate milestone — v1.43.8](#candidate-milestone--v1438-patch) below.
-Next: v1.43.9 (full at five plans), then v1.43.10.
+In progress on branch `k3d-manager-v1.49.0`; the latest shipped release is v1.48.0. Five plans, scope in
+[Candidate milestone — v1.49.0](#candidate-milestone--v1490):
+
+1. Cloud-bridge Vault health (`vault-status`): LIVE-VERIFIED.
+2. Feature flags first slice: children A to D landed (C and D on 2026-12-07; see the plan files).
+3. Dispatch prior-art usage: children A0a, A0b, A0b1, A0c LIVE-VERIFIED; D1a and D1 landed; D2 carries to v1.50.0.
+4. Host control-plane lifecycle: child A (read-only host status) landed and its probe-timeout fix LIVE-VERIFIED.
+5. Platform component inventory: child A, its host-rows fix and A2 (scheduled push) LIVE-VERIFIED; A3 (dashboard) is a draft.
+
+Also in the release: the `/ask` sandbox fixes, the Neon default for webhook analysis, skill usage metrics and the
+CVE promoter cosign gate. Next: v1.50.0 (Kubernetes break-fix, at its cap).
 
 ---
 
@@ -96,8 +110,8 @@ Renumbered 2026-11-07 (operator): each feature release is now its own minor; pat
 Candidate sections for releases already tagged (v1.42.0 through v1.43.7) have shipped; they stay
 below as the record of each release's scope. `docs/releases.md` is the ledger.
 
-Queued with committed version numbers: v1.43.9 and v1.43.10 (each full at five plans), then the
-v1.44–v1.59 milestones below. Unversioned work stays under Forward themes until it gets a scope doc.
+Queued with committed version numbers: v1.50.0 (at its five-plan cap), then the later milestones below.
+v1.43.9 through v1.48.0 have shipped; v1.49.0 is in progress. Unversioned work stays under Forward themes until it gets a scope doc.
 
 ### Candidate milestone — v1.42.0: k3d-manager Dot
 

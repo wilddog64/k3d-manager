@@ -46,6 +46,8 @@ under the new rule.
 | v1.44.0 | | | | | | |
 | v1.45.0 | | | | | | |
 
+The reviews promised after v1.44.0 and v1.45.0 were not recorded (as of 2026-12-08), so the rows above stay empty and no numbers are filled in. The next review point is the next `/release-groom` that records them.
+
 ## Triage sessions
 
 | Date | Trigger | Bugs triaged | Outcome | Classification agreement | Notes |

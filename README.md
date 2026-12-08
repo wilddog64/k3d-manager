@@ -35,10 +35,10 @@ ACME_EMAIL=you@example.com \
 ./scripts/k3d-manager acg_get_credentials              # Playwright auto-extract via Chrome CDP
 pbpaste | ./scripts/k3d-manager acg_import_credentials # fallback: paste from clipboard
 
-acg_provision --confirm           # VPC + SG + key pair + t3.medium EC2; writes ~/.ssh/k3dm-sandbox.conf
-acg_status                        # verify instance state + k3s health
-acg_extend                        # open browser to extend sandbox TTL (+4h)
-acg_teardown --confirm            # terminate instance; remove ubuntu-k3s kubeconfig context
+./scripts/k3d-manager acg_provision --confirm           # VPC + SG + key pair + t3.medium EC2; writes ~/.ssh/k3dm-sandbox.conf
+./scripts/k3d-manager acg_status                        # verify instance state + k3s health
+./scripts/k3d-manager acg_extend                        # open browser to extend sandbox TTL (+4h)
+./scripts/k3d-manager acg_teardown --confirm            # terminate instance; remove ubuntu-k3s kubeconfig context
 ```
 
 > Set `ACG_ALLOWED_CIDR=<your-ip>/32` to restrict SSH/6443 ingress (default: `0.0.0.0/0`).
@@ -74,18 +74,21 @@ UBUNTU_K3S_SSH_HOST=ubuntu \
 Running without arguments prints a concise overview:
 
 ```
-Usage: ./k3d-manager <function> [args]
+Usage: ./scripts/k3d-manager <function> [args]
 
 Categories:
-  Cluster lifecycle      (9 functions)
-  Infrastructure         (5 functions)
+  Cluster lifecycle      (10 functions)
+  Infrastructure         (7 functions)
   Secrets                (7 functions)
   Directory service      (9 functions)
   Networking             (4 functions)
-  Shopping cart          (2 functions)
-  Testing                (9 functions)
+  vCluster               (4 functions)
+  Shopping cart          (3 functions)
+  ACG sandbox            (13 functions)
+  Testing                (10 functions)
 
 Run ./scripts/k3d-manager --help for full function list.
+Run ./scripts/k3d-manager help <category> to list functions in a category.
 ```
 
 `--help` expands each category with the full function list, cluster provider info, and environment variables.
@@ -113,6 +116,7 @@ CLUSTER_PROVIDER=k3s ./scripts/k3d-manager deploy_cluster -f   # k3s, non-intera
 | `k3s` | Linux bare-metal | `CLUSTER_PROVIDER=k3s` |
 | `k3s-aws` | AWS EC2 via ACG sandbox | `CLUSTER_PROVIDER=k3s-aws` |
 | `k3s-gcp` | GCP compute instance via ACG sandbox | `CLUSTER_PROVIDER=k3s-gcp` |
+| `k3s-az` | Azure VM via ACG sandbox (single-node k3s) | `CLUSTER_PROVIDER=k3s-az` |
 | `k3s-hostinger` | Permanent single-node app cluster on a Hostinger KVM VPS | `CLUSTER_PROVIDER=k3s-hostinger` |
 
 See **[docs/providers/](docs/providers/)** for per-provider guides:
@@ -224,7 +228,7 @@ docs/
 | **Shopping Cart** | `register_shopping_cart_apps`, `deploy_app_cluster` | Demo app cluster bootstrap — k3sup EC2 install + ArgoCD app registration |
 | **Copilot** | `copilot_triage_pod`, `copilot_draft_spec` | AI-assisted pod failure diagnosis and bug spec drafting via `_ai_agent_review`; backend selected by `AI_REVIEW_FUNC`; requires `K3DM_ENABLE_AI=1` |
 | **SSM** | `ssm_wait`, `ssm_exec`, `ssm_tunnel` | AWS Systems Manager helpers — wait for SSM registration, run commands on EC2, open SSM port-forward tunnel; opt-in via `K3S_AWS_SSM_ENABLED=true` |
-| **Observability** | `deploy_observability`, `deploy_observability_acg`, `observability_status`, `trivy_scan_report` | Prometheus+Grafana+Trivy on Hub k3d + ACG ubuntu-k3s; Hub Grafana federates ACG metrics via `host.internal:19090`; `make observability` / `make vuln-scan` |
+| **Observability** | `deploy_observability`, `deploy_observability_acg`, `observability_status`, `trivy_scan_report` | Prometheus+Grafana+Trivy on Hub k3d + ACG ubuntu-k3s; Hub Grafana federates ACG metrics via `host.internal:19090`; `make observability` / `make vuln-scan-report` |
 | **Smoke** | `smoke_run` | Unified offline and reachable-cluster smoke checks; `make smoke` |
 | **Hub snapshots** | `hub_snapshot_capture`, `hub_snapshot_list`, `hub_snapshot_prune`, `hub_snapshot_schedule`, `hub_snapshot_unschedule` | Capture hub state to M2 and retain verified snapshots (older than 30 days pruned, newest three kept); `make snapshot`, `make snapshot-list`, `make snapshot-prune`, `make snapshot-schedule` (weekly, Sunday 02:30) |
 | **Hello** | `hello` | Minimal example plugin — Hello World; reference for new plugin authors |

@@ -1,13 +1,11 @@
 # Changelog
 
-## v1.49.0
-
-- Add a read-only hub component inventory report and bounded Pushgateway metrics for desired, installed and running versions.
-
-## [Unreleased]
+## [Unreleased] — v1.49.0
 
 ### Added
 
+- Add a read-only hub component inventory report and bounded Pushgateway metrics for desired, installed and running versions.
+- **Read-only hub host status.** `bin/k3dm-host-status` and `make host-status` report Hermes, webhook, cloud bridge and Cloudflare tunnel states from launchd, marker and loopback health probes. JSON output is available with `--json PATH`; the command requires the hub role.
 - **Skill usage metrics and dashboard.** Dispatch metrics include allowlisted skill invocations, installed-but-unused skills, and missed-skill opportunities, with a Grafana dashboard.
 - Add read-only `diagnose-vault-status` cloud diagnostics for Vault health on the hub and Hostinger.
 - **Quiet prior-art lookup.** `POST /api/v1/make` accepts `quiet: true` for `find-similar-docs` (with optional `FORMAT=json`): the lookup skips the make-job lock (two quiet slots), never posts to Slack, and its status returns up to 64 KB of output. Plan 3 child A0a.
@@ -18,18 +16,11 @@
 ### Fixed
 
 - **hub-cutover verify after the old cluster is deleted:** `HUB_OLD_CLUSTER_DELETED=1 make hub-cutover-forwards` lets verification pass when the old hub's cluster was removed, but only after the old host shows no matching context, no k3d cluster and no container. Without the variable, a missing cluster still fails.
-
 - **Webhook AI analysis.** Defaults to `gemini-4-neon-medium` now that Flash is retired; fallback or total failure logs one timestamped line and keeps failed candidates in result metadata.
 - **CVE promoter signature gate.** The `app-cve-scan` CronJob verifies each candidate's cosign signature again (`COSIGN_VERIFY=1`); an `install-cosign` init container installs cosign v2.6.1 into `/tools` after checking its pinned SHA-256, because the scanner image has none.
 - **tw-stock-demo ArgoCD diff.** Ignore Kubernetes defaulted fields on the Postgres StatefulSet's volume claim template so the app does not remain OutOfSync.
 - **Host status webhook probe.** The webhook probe waits 15 s instead of 2 s, longer than the webhook's own 8 s per-backend smoke timeout, so a healthy webhook is no longer reported down.
 - **Component inventory host rows.** Host rows are collected once each, the Cloudflare tunnel's running version is read from the running binary (`lsof`), and a failing row names its id.
-
-## [1.49.0] - 2026-12-05
-
-### Added
-
-- **Read-only hub host status.** `bin/k3dm-host-status` and `make host-status` report Hermes, webhook, cloud bridge and Cloudflare tunnel states from launchd, marker and loopback health probes. JSON output is available with `--json PATH`; the command requires the hub role.
 
 ## [1.48.0] - 2026-12-04
 
