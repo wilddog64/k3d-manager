@@ -44,3 +44,11 @@ A direct run either refuses or behaves like `run` for the environment paths abov
 
 - Fable round 2 judged the `K3DM_WC_ROOT` gate low value once `run` drops the variable; re-check before speccing it.
 - Fable round 2 nit: a `[[ $- == *p* ]]` refusal does not help, because `BASH_ENV` runs before the script's first line.
+
+## Seen again (2026-12-08)
+
+The documentation audit (`docs/reviews/2026-12-08-doc-freshness-audit.md`) found `docs/howto/web-console-sshd.md` and
+`web-console-totp.md` telling the operator to run `make install-web-console-*` directly, with no verified-stage route.
+The how-tos were corrected the same day; the Makefile recipes (`Makefile:671-684`) still call `bin/` directly. The
+security-first rule (operator, 2026-12-07) says a security finding is never parked below P2: this doc carries a P2
+classification, so it is due a decision.

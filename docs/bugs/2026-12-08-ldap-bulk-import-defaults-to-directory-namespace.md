@@ -1,0 +1,23 @@
+# bin/ldap-bulk-import defaults to the `directory` namespace; LDAP runs in `identity`
+
+**Status:** OPEN — captured, not triaged
+**Priority:** P2 (proposed; Neon classifies) — the import cannot find the LDAP pod by default; `-n identity` works around it
+**Introduced by:** unknown (the LDAP namespace moved to `identity`; the script kept the old default)
+**Should have been caught by:** offline test
+**Introducing change reviewed:** unknown
+**Waiting on:** operator decision — since 2026-12-08
+**Prior art:** exact-slug and identifier greps (docs/bugs, docs/issues): none; `make find-similar-docs` not run (m4, no local index)
+**Filed:** 2026-12-08
+
+## What happened
+
+Found by the 2026-12-08 documentation audit (`docs/reviews/2026-12-08-doc-freshness-audit.md`).
+`bin/ldap-bulk-import:41` documents `-n, --namespace NS ... (default: directory)` and `:81` sets
+`LDAP_NAMESPACE="directory"`. The deployed LDAP namespace defaults to `identity`
+(`scripts/etc/ldap/vars.sh:1`, `export LDAP_NAMESPACE="${LDAP_NAMESPACE:-identity}"`), so `--import` without
+`-n identity` looks for the pod in a namespace that does not exist. `docs/howto/ldap-bulk-user-import.md` now tells
+the reader to pass `-n identity`.
+
+## Fix options (for triage)
+
+Default the script to `${LDAP_NAMESPACE:-identity}` (same source as `vars.sh`), with a test pinning the default.
