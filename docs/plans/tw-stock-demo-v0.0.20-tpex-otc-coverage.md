@@ -1,10 +1,11 @@
 # tw-stock-demo v0.0.20 — 上櫃 (TPEx/OTC) valuation and institutional flows
 
-**Status:** SPEC rev 3 — 2026-12-08; Change 4 filled from the weekday captures (Mon 12-07 and Tue 12-08): schedule `30 12 * * 1-5`; intents owed; sources proven 2026-12-06 (fixtures `6942cde`)
+**Status:** SPEC rev 3 — 2026-12-08; Change 4 filled from the weekday captures (Mon 12-07 and Tue 12-08): schedule `30 12 * * 1-5`; intents approved 2026-12-08; sources proven 2026-12-06 (fixtures `6942cde`)
 **Filed:** 2026-12-05
 **Operator decision (2026-12-05):** "yes" to filing a plan stub for TPEx coverage (OOB project: no ideas row)
 **Operator decision (2026-12-06):** "go with your recommendation" — v0.0.20 is valuation and flows only; the TPEx index moves to a later version as accumulate-from-now (no history source); weekday publish-time captures taken by Claude on Mon 2026-12-07.
-**Intent approved:** (pending)
+**Intent approved:** operator, 2026-12-08
+**Intent approval words:** "Approved" (operator, 2026-12-08, after the E1 and E2 intents were shown in full)
 **Repo / branch:** `wilddog64/tw-stock-demo`, branch `v0.0.20` from `main` `31fa1f7` (created 2026-12-06)
 **Implementer:** Luna (codex). **Verifier:** Claude.
 **Risk:** low to medium (new external sources; exporter and schedule touch)
