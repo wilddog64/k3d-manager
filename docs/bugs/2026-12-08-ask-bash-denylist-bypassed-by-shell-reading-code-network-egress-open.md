@@ -5,7 +5,7 @@
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-08 (fold into `docs/plans/v1.49.0-fix-ask-command-audit-log.md` or own spec)
+**Waiting on:** dispatch — since 2026-12-08 (own spec `docs/plans/v1.49.0-fix-ask-sandbox-network-egress.md` rev 1; Neon review, then intents)
 **Prior art:** docs/bugs/2026-10-08-ask-bash-shell-string-bypasses-path-scope.md (exact-slug and grep pass; `make
 find-similar-docs` not run: embeddings key unavailable in this session) — read, different root cause (path scope, no
 egress attempted)
