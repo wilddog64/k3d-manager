@@ -165,3 +165,46 @@ Paraphrased from KGI's written answer to the operator's follow-up:
   the demo itself. The friend installs the CA certificate himself (item 2); credentials never pass through Claude.
 - **Data boundary confirmed (item 7):** his account, his machine, us as developers is not redistribution. The public
   delayed demo stays unchanged and never carries KGI real-time data.
+
+## Roles (operator, 2026-12-08)
+
+The KGI account belongs to the friend and is used for his own purpose. We are paid to develop and maintain the app for
+him. This is the arrangement KGI's reply item 7 describes (holder-run, developer-maintained: not redistribution).
+
+## QuoteCom harness (operator, 2026-12-08: "we may need to build a harness around it")
+
+QuoteCom is treated as an untrusted third-party binary. The reasons are its properties, not its vendor: closed source,
+.NET Framework 4.0, holds the account credentials and the network connection in-process, and bundles an old zip parser.
+
+DLL versions (read from the m2 probe copies, 2026-12-08):
+
+| DLL | Version | Note |
+|---|---|---|
+| `ICSharpCode.SharpZipLib.dll` | 0.86.0.518 (2010) | pre-1.0 line, unmaintained; public path-traversal advisory for pre-1.0 (verify the CVE list before relying on it); likely parses server data |
+| `QuoteCom.dll` | 1.4.2.0 | quote API |
+| `PushClient.dll` | 1.4.0.0 | network client |
+| `Package.dll` | 1.4.3.6 | packet handling |
+| `Interop.KGICGCAPIATLLib.dll` | 1.0.0.0 | COM certificate signing, orders only: **not shipped** |
+
+Design, for the friend's single x86_64 VM (2 CPUs, 32 GB, k3s):
+
+1. **Own container.** Mono plus the four quote DLLs only. Non-root, read-only root filesystem, all capabilities dropped,
+   default seccomp, CPU and memory limits. Supervised restart, which also absorbs the known Mono abort after `Dispose`.
+2. **Egress allowlist.** A NetworkPolicy allows only KGI's quote servers. No general internet, and no access to
+   Postgres or Grafana. The hosts and ports are captured during the market-hours test (`ss` / `tcpdump`), not guessed.
+3. **Credentials in this pod only.** The KGI ID, password and CA certificate are mounted as a Secret into this pod alone
+   and never logged. The friend enters them himself; they never pass through Claude.
+4. **One-way data.** Our adapter inside the pod turns QuoteCom callbacks into normalized records (symbol, time, OHLC,
+   last, volume) and writes them out. Nothing flows back except the subscription list. Grafana and the API never talk to
+   KGI.
+5. **Library output is untrusted input.** The adapter validates symbol format, price ranges and trading-hours timestamps
+   before storing. A bad record is dropped and counted, never passed downstream.
+6. **Pinned binaries.** A sha256 for each DLL, from KGI's download; the pod refuses to start on a mismatch. A decompiled
+   API review (`dump.cs`) records each DLL's file and network use.
+7. **No orders, by construction.** No signing DLL, no order code, no order permission requested. Any future real trading
+   is a separate, staged, human-approved design.
+8. **Monitoring.** Counters for connections, reconnects and dropped records; an alert on a reconnect storm or stale data
+   during market hours.
+
+This is the same zero-trust pattern as the k3d-manager `/ask` agents: confine the component at the OS and network
+level, give it the fewest credentials, and check everything it outputs.
