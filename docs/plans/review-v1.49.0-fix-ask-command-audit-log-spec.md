@@ -1,6 +1,6 @@
 # Blind review brief — v1.49.0 P2 security fix (/ask command audit log, claude tool lockdown)
 
-**Status:** REVIEW BRIEF round 1 — 2026-12-07 (spec rev 1) · reviewer: Neon high (blind; touches two security controls)
+**Status:** REVIEW BRIEF round 2 — 2026-12-08 (spec rev 2: round 1 findings applied, see the spec's Rev 2 table; scope widened to P1 Write confinement and hooks) · reviewer: Neon high (blind; touches two security controls)
 **Repo / branch:** k3d-manager `k3d-manager-v1.49.0`, read only
 **Intent approved:** operator, 2026-12-07
 **Intent approval words:** "go ahead to write the specc for P2 allowed-command audit bug" (covers writing and blind-reviewing this spec; the spec's own intents are approved separately)
@@ -34,6 +34,12 @@
 
 Also check generally: every file:line citation is accurate at HEAD; every new test is named; ## Files is complete;
 contract readers found by grep; bash 3.2 safety.
+
+7. Round 2: is each round-1 finding actually fixed by rev 2 (Rev 2 table)? New in rev 2: `Edit(docs/issues/**)` as the
+   filing Write confinement, `--setting-sources ""` with pinned `--model`/`--effort`/telemetry env, head+tail truncation,
+   the case-insensitive redaction pattern, the reordered sandbox-exec check, A6's `uname` stub. Can any be bypassed or
+   break /ask (e.g. Write to `docs/issues/../bin/x`, symlinks under docs/issues, a value the new pattern over- or
+   under-masks, behaviour lost with user settings dropped)?
 
 ## Output
 
