@@ -104,6 +104,14 @@ Read by Claude from the KGI guide (https://superpy.kgieworld.com.tw/kgipythonapi
 - Terms (使用規範與聲明): no relaying, selling or sending the data to third parties, no building indices or derivatives
   from it, without permission.
 
+Package check (Claude, PyPI wheel `kgisuperpy-2.1.4-py3-none-any.whl`, read without installing or running, 2026-12-08):
+bundles Linux ELF **x86_64** libraries (`tradecom_linux_bridge.so`, `libStarWaveCAPI_64.so`, compiled `*.abi3.so`)
+beside the Windows `.pyd`/`.dll`; no aarch64 builds. **Index quotes are switched off in the public API:**
+`Quote.subscribe_index` (`'001'` TWSE, `'101'` OTC) and `set_cb_index` are commented out in `Quote.py`, while the
+compiled layer and `unsubscribe` still know `qtIndex`. `Data.get_snapshots` posts to `/api/stock/match` and parses
+stock fields (limit up/down, bid/ask), so it is a stock snapshot, not an index one. Declared deps are heavy (pandas,
+matplotlib, dash, numba, plotly 5.9.0, ...).
+
 Compared with QuoteCom via Mono (facts 7-9): SuperPy is KGI's maintained Python path and runs natively on Linux,
 but needs a CA certificate on the host and its index coverage is unconfirmed; QuoteCom is proven offline here and its
 index snapshot carries the day's OHLC. To check next: SuperPy index/snapshot pages, whether quotes need the
