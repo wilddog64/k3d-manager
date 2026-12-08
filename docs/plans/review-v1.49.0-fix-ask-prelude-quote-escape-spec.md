@@ -1,4 +1,4 @@
-# Blind review brief — v1.49.0 /ask claude prelude quote-escape fix (spec rev 1)
+# Blind review brief — v1.49.0 /ask claude prelude quote-escape fix (spec rev 2, round 2)
 
 **Status:** REVIEW BRIEF — 2026-12-08 · reviewer: Neon high (blind; the change edits a security wrapper's input handling)
 **Repo / branch:** k3d-manager `k3d-manager-v1.49.0`, read only
@@ -19,6 +19,13 @@ The spec `docs/plans/v1.49.0-fix-ask-prelude-quote-escape.md` against the curren
 | `scripts/tests/bin/ask_bash_scope.bats` | `cc_prelude`, P1-P8, where Q1-Q3 go |
 | `scripts/tests/fixtures/claude-code-2.1.339-quoted-prelude.txt`, `…-quoted-inner.txt` | the provided fixtures |
 | `scripts/tests/fixtures/claude-code-2.1.337-prelude.txt` | the template Q2/Q3 build from |
+
+## Round 2
+
+Rev 2 applies all five round 1 findings: Q2 now uses `printf '%s%s' 'Q2_' 'RAN'` and checks `Q2_RAN` is absent; Q1/Q2
+export the job dir; exact `sq`-based constructions for Q2 and Q3(a)-(e); the Q3 positive control runs the real spliced
+prelude with the P2 cwd rewrite; new case Q3(e) `echo '"ok"'`; the half-escape mutant added to N4; line citations
+fixed. Check each fix, then look for anything new.
 
 ## Questions
 
