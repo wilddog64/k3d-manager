@@ -10,10 +10,10 @@ ESO syncs secrets from Vault (or Azure Key Vault) into Kubernetes `Secret` objec
 ## Deploy ESO
 
 ```bash
-./scripts/k3d-manager deploy_eso
+./scripts/k3d-manager deploy_eso --confirm
 ```
 
-This installs ESO via Helm and creates a `ClusterSecretStore` backed by the Vault KV engine.
+This installs ESO via Helm into the `secrets` namespace (`ESO_NAMESPACE`) and creates a `ClusterSecretStore` backed by the Vault KV engine.
 
 ## How It Works
 
@@ -57,7 +57,7 @@ ESO polls Vault on a configurable interval. When a Vault secret changes, ESO upd
 
 ```bash
 # Check ESO controller logs
-kubectl logs -n external-secrets deploy/external-secrets -f
+kubectl logs -n secrets deploy/external-secrets -f
 
 # Check ExternalSecret status
 kubectl describe externalsecret myapp-secret -n myapp

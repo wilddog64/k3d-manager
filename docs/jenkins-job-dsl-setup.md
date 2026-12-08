@@ -1,5 +1,9 @@
 # Jenkins Job DSL Setup Guide
 
+> **Deprecated:** Jenkins is a deprecated demo feature, disabled by default and not deployed. `deploy_jenkins`
+> does nothing unless `ENABLE_JENKINS=1` is set (`scripts/plugins/jenkins.sh`). The steps below apply only if you
+> enable it.
+
 This guide explains how to configure Jenkins to automatically create jobs from Job DSL scripts stored in a GitHub repository.
 
 ## Overview
@@ -12,7 +16,7 @@ The k3d-manager Jenkins deployment includes an automatic seed job that:
 
 ## Prerequisites
 
-- Jenkins deployed with `./scripts/k3d-manager deploy_jenkins --enable-ldap --enable-vault`
+- Jenkins deployed with `ENABLE_JENKINS=1 ./scripts/k3d-manager deploy_jenkins --enable-ldap --enable-vault`
 - A GitHub repository to store your Job DSL scripts
 - Basic understanding of Jenkins Job DSL syntax
 
@@ -63,11 +67,11 @@ After updating the configuration, redeploy Jenkins:
 
 ```bash
 # Delete the StatefulSet and ConfigMaps
-kubectl delete sts jenkins -n jenkins
-kubectl delete configmap -n jenkins -l "app.kubernetes.io/instance=jenkins"
+kubectl delete sts jenkins -n cicd
+kubectl delete configmap -n cicd -l "app.kubernetes.io/instance=jenkins"
 
 # Redeploy
-./scripts/k3d-manager deploy_jenkins --enable-ldap --enable-vault
+ENABLE_JENKINS=1 ./scripts/k3d-manager deploy_jenkins --enable-ldap --enable-vault
 ```
 
 ### 4. Verify Seed Job Creation
@@ -75,7 +79,7 @@ kubectl delete configmap -n jenkins -l "app.kubernetes.io/instance=jenkins"
 Check that the seed job was created:
 
 ```bash
-kubectl exec -n jenkins jenkins-0 -c jenkins -- ls -la /var/jenkins_home/jobs/
+kubectl exec -n cicd jenkins-0 -c jenkins -- ls -la /var/jenkins_home/jobs/
 ```
 
 You should see a `seed-job` directory.
@@ -291,7 +295,7 @@ steps {
 Check Jenkins logs:
 
 ```bash
-kubectl logs -n jenkins jenkins-0 -c jenkins | grep -i "seed-job"
+kubectl logs -n cicd jenkins-0 -c jenkins | grep -i "seed-job"
 ```
 
 Look for the message: `createOrUpdateConfig for seed-job`
@@ -303,7 +307,7 @@ Look for the message: `createOrUpdateConfig for seed-job`
 3. Check Jenkins logs for git errors:
 
 ```bash
-kubectl logs -n jenkins jenkins-0 -c jenkins | grep -i "git"
+kubectl logs -n cicd jenkins-0 -c jenkins | grep -i "git"
 ```
 
 ### Jobs Not Being Created
@@ -411,6 +415,6 @@ For a complete example repository structure with sample Job DSL scripts, see:
 
 ## Related Documentation
 
-- [Jenkins Deployment Guide](../README.md#jenkins-deployment)
+- [Jenkins Authentication Guide](guides/jenkins-authentication.md)
 - [LDAP Configuration](../scripts/etc/ldap/vars.sh)
 - [Vault PKI Integration](../scripts/etc/vault/vars.sh)

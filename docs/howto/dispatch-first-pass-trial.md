@@ -3,7 +3,8 @@
 **Started:** 2026-11-08 (operator: "go ahead to do that")
 **Runs for:** the next 3 dispatches from 2026-11-08. The first is
 `docs/bugs/2026-11-08-webhook-gemini-ask-has-no-collected-data.md`.
-**Decided at:** the first `/sprint-plan` after the third trial dispatch lands.
+**Decided at:** the first `/sprint-plan` after the third trial dispatch lands. (`/sprint-plan` is no longer in the rules; `/release-groom` is the current grooming step.)
+**Outcome:** not recorded. The table below has one dispatch row and the logs cover trials 1 and 2 only; no keep-or-drop decision is written down.
 
 ## Why
 

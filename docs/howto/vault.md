@@ -15,7 +15,7 @@ Vault provides secrets management and PKI for the infra cluster. k3d-manager dep
 
 This installs Vault via Helm, initializes the Raft cluster, unseals automatically, and configures:
 - KV v2 secret store at `secret/`
-- PKI engine with a root CA and an intermediate issuer
+- PKI engine at `pki` with a root CA and the `jenkins-tls` role (no intermediate CA is created)
 - Kubernetes auth mount for the infra cluster
 
 To review what will be applied without executing:
@@ -36,7 +36,7 @@ This registers a second Kubernetes auth mount for the app cluster, allowing pods
 ## PKI — Issue a Certificate
 
 ```bash
-vault write pki_int/issue/k3d-manager \
+vault write pki/issue/jenkins-tls \
   common_name="myservice.svc.cluster.local" \
   ttl="720h"
 ```

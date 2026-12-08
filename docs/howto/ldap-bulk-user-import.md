@@ -20,12 +20,15 @@ The `ldap-bulk-import` script automates the process of creating multiple LDAP us
 
 ### Basic Usage
 
+LDAP runs in the `identity` namespace. The script default (`directory`) is stale, so pass `-n identity` whenever you
+use `--import`.
+
 ```bash
 # Generate LDIF from CSV
 ./bin/ldap-bulk-import users.csv
 
 # Generate and import into LDAP
-./bin/ldap-bulk-import --import users.csv
+./bin/ldap-bulk-import -n identity --import users.csv
 
 # Preview without importing
 ./bin/ldap-bulk-import --dry-run users.csv
@@ -72,7 +75,7 @@ jane.smith,Jane,Smith,jane.smith@home.org,10101,10000,developers
 EOF
 
 # Generate and import
-./bin/ldap-bulk-import --import users.csv
+./bin/ldap-bulk-import -n identity --import users.csv
 ```
 
 **Output:**
@@ -124,7 +127,7 @@ userPassword: {SSHA}...
   --user-ou "ou=employees" \
   --group-ou "ou=teams" \
   --password "Welcome123!" \
-  --namespace ldap \
+  --namespace identity \
   --import \
   employees.csv
 ```
@@ -138,7 +141,7 @@ An example CSV file is provided in `docs/examples/ldap-users-example.csv`:
 ./bin/ldap-bulk-import --dry-run docs/examples/ldap-users-example.csv
 
 # Import example users
-./bin/ldap-bulk-import --import docs/examples/ldap-users-example.csv
+./bin/ldap-bulk-import -n identity --import docs/examples/ldap-users-example.csv
 ```
 
 ## Command Options
@@ -154,7 +157,7 @@ Options:
   -s, --schema SCHEMA   Schema type: basic or ad (default: basic)
   -o, --output FILE     Output LDIF file (default: /tmp/bulk-import.ldif)
   -i, --import          Import LDIF into LDAP after generation
-  -n, --namespace NS    Kubernetes namespace (default: directory)
+  -n, --namespace NS    Kubernetes namespace (script default: directory, which is stale; pass `-n identity` explicitly)
   -d, --dry-run         Generate LDIF only, don't import
   -h, --help            Show help message
 ```
@@ -253,11 +256,11 @@ ldapadd -x -H ldap://localhost:1389 \
 
 ```bash
 # List all users
-kubectl exec -n directory $LDAP_POD -- \
+kubectl exec -n identity $LDAP_POD -- \
   ldapsearch -x -b "ou=users,dc=home,dc=org" -LLL dn
 
 # Search for specific user
-kubectl exec -n directory $LDAP_POD -- \
+kubectl exec -n identity $LDAP_POD -- \
   ldapsearch -x -b "ou=users,dc=home,dc=org" "(uid=john.doe)" -LLL
 ```
 
@@ -265,11 +268,11 @@ kubectl exec -n directory $LDAP_POD -- \
 
 ```bash
 # List all groups
-kubectl exec -n directory $LDAP_POD -- \
+kubectl exec -n identity $LDAP_POD -- \
   ldapsearch -x -b "ou=groups,dc=home,dc=org" -LLL dn
 
 # Show group members
-kubectl exec -n directory $LDAP_POD -- \
+kubectl exec -n identity $LDAP_POD -- \
   ldapsearch -x -b "ou=groups,dc=home,dc=org" "(cn=developers)" -LLL member
 ```
 
@@ -277,7 +280,7 @@ kubectl exec -n directory $LDAP_POD -- \
 
 ```bash
 # Test user bind
-kubectl exec -n directory $LDAP_POD -- \
+kubectl exec -n identity $LDAP_POD -- \
   ldapwhoami -x -H ldap://localhost:1389 \
   -D "cn=john.doe,ou=users,dc=home,dc=org" \
   -w "test1234"
@@ -293,7 +296,7 @@ kubectl exec -n directory $LDAP_POD -- \
 
 **Error: "Invalid credentials (49)"**
 - Admin password incorrect
-- Check: `kubectl get secret -n directory openldap-admin-password`
+- Check: `kubectl get secret -n identity openldap-admin-password`
 
 **Error: "No such object (32)"**
 - Base DN or OU doesn't exist
@@ -343,7 +346,7 @@ export LDAP_USERS_TO_ROTATE="john.doe,jane.smith,bob.wilson"
 ./scripts/k3d-manager deploy_ldap --enable-vault
 
 # Or manually trigger rotation
-kubectl create job -n directory manual-rotation \
+kubectl create job -n identity manual-rotation \
   --from=cronjob/ldap-password-rotator
 ```
 

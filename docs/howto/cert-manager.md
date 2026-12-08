@@ -1,11 +1,10 @@
 # How-To: cert-manager
 
-cert-manager handles TLS certificate issuance and renewal. k3d-manager deploys cert-manager and configures two ClusterIssuers: one backed by Vault PKI (internal cluster TLS) and one backed by Let's Encrypt ACME (public-facing endpoints).
+cert-manager handles TLS certificate issuance and renewal. k3d-manager deploys cert-manager and configures a Let's Encrypt ACME ClusterIssuer (staging by default, production with `--production`) for public-facing endpoints. No code creates a Vault-backed ClusterIssuer.
 
 ## Prerequisites
 
 - Infra cluster running (`deploy_cluster`)
-- Vault deployed and PKI configured (`deploy_vault`) — required for the Vault issuer
 - A valid email address for Let's Encrypt registration
 
 ## Deploy cert-manager
@@ -15,9 +14,7 @@ ACME_EMAIL=you@example.com \
   ./scripts/k3d-manager deploy_cert_manager --confirm
 ```
 
-Installs cert-manager via Helm and creates:
-- `vault-issuer` ClusterIssuer — signs certs via Vault PKI intermediate CA
-- `letsencrypt-prod` ClusterIssuer — signs certs via Let's Encrypt ACME HTTP-01 challenge
+Installs cert-manager via Helm and creates the `letsencrypt-staging` ClusterIssuer (Let's Encrypt ACME HTTP-01 challenge). Add `--production` to create `letsencrypt-production` instead; production needs an internet-accessible domain. `--skip-issuer` installs cert-manager only.
 
 ## Issue a Certificate
 
@@ -30,7 +27,7 @@ metadata:
 spec:
   secretName: myservice-tls
   issuerRef:
-    name: vault-issuer        # or letsencrypt-prod for public endpoints
+    name: letsencrypt-staging  # or letsencrypt-production (deployed with --production)
     kind: ClusterIssuer
   dnsNames:
     - myservice.example.com
@@ -60,6 +57,5 @@ kubectl logs -n cert-manager deploy/cert-manager -f
 
 ## Notes
 
-- Vault issuer cert TTL is capped at 720h (`VAULT_PKI_ROLE_TTL`) — cert-manager renews at 2/3 of TTL
-- Let's Encrypt rate limits apply in production — use `letsencrypt-staging` for testing
+- Let's Encrypt rate limits apply in production — use `letsencrypt-staging` (the default) for testing
 - `--insecure` and `insecureSkipVerify: true` are dev-only flags — never use against production endpoints

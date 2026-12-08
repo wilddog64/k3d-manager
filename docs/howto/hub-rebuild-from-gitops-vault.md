@@ -319,16 +319,16 @@ port-forward agents.
       in a local terminal; confirm a `/k3dm status` reply. Then delete this item.
 - [ ] Update `memory-bank/activeContext.md` with the outcome.
 
-## Data is not restored — DR drill (planned, v1.43.0)
+## Data is not restored — DR drill
 
 `make hub-recover` restores credentials and local agents only. Keycloak users, LDAP entries and
-Vault KV that has no Keychain mirror are regenerated, not restored. Weekly proof that hub data
-restores quickly is planned in [`docs/plans/v1.43.0-hub-dr-drill.md`](../plans/v1.43.0-hub-dr-drill.md):
+Vault KV that has no Keychain mirror are regenerated, not restored. The weekly DR drill proves that
+hub data restores quickly (design in [`docs/plans/v1.43.0-hub-dr-drill.md`](../plans/v1.43.0-hub-dr-drill.md)):
 - an encrypted data export to a private git repo;
 - a restore onto the right node in a throwaway drill hub on the M2;
 - a quarterly real-hub drill.
 
-None of it is built yet. Its operator runbook will be `docs/howto/hub-dr-drill.md`.
+The operator runbook is [`docs/howto/hub-dr-drill.md`](hub-dr-drill.md).
 
 ## If a rebuild is refused
 

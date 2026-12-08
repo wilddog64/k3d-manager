@@ -51,8 +51,8 @@ flowchart TD
 
 ```bash
 # Optional: Customize ArgoCD configuration
-export ARGOCD_NAMESPACE="argocd"                    # Default namespace
-export ARGOCD_VIRTUALSERVICE_HOSTS="argocd.dev.local.me"  # Ingress hostname
+export ARGOCD_NAMESPACE="cicd"                      # Default namespace
+export ARGOCD_VIRTUALSERVICE_HOST="argocd.dev.local.me"   # Ingress hostname
 export ARGOCD_ADMIN_PASSWORD="<custom-password>"   # Custom admin password (optional)
 ```
 
@@ -63,7 +63,7 @@ export ARGOCD_ADMIN_PASSWORD="<custom-password>"   # Custom admin password (opti
 Deploy Argo CD with basic configuration:
 
 ```bash
-./scripts/k3d-manager deploy_argocd
+./scripts/k3d-manager deploy_argocd --confirm
 ```
 
 This installs Argo CD with:
@@ -73,22 +73,23 @@ This installs Argo CD with:
 
 ### Full Deployment (LDAP + Vault)
 
-Deploy with LDAP authentication and Vault integration:
+`deploy_argocd` has no `--enable-ldap` or `--enable-vault` options: option parsing is a placeholder and any flag is
+ignored. It deploys Vault and LDAP first if they are missing, then installs Argo CD with LDAP enabled by default:
 
 ```bash
 # Deploy OpenLDAP first (if not already deployed)
 ./scripts/k3d-manager deploy_ldap
 
-# Deploy Argo CD with all integrations
-./scripts/k3d-manager deploy_argocd --enable-ldap --enable-vault
+# Deploy Argo CD (Vault and LDAP are deployed first if missing)
+./scripts/k3d-manager deploy_argocd --confirm
 ```
 
-### Minimal Non-Interactive Deployment
+### Non-Interactive Deployment
 
-For automation or CI/CD:
+`--confirm` skips the safety gate, so the same command works for automation or CI/CD:
 
 ```bash
-K3DMGR_NONINTERACTIVE=1 ./scripts/k3d-manager deploy_argocd --enable-ldap --enable-vault
+./scripts/k3d-manager deploy_argocd --confirm
 ```
 
 ## Detailed Deployment
@@ -105,7 +106,7 @@ kubectl get nodes
 kubectl get svc -n istio-system istio-ingressgateway
 
 # Verify Vault is running and unsealed
-kubectl get pods -n vault
+kubectl get pods -n secrets
 
 # Verify ESO is deployed
 kubectl get pods -n external-secrets-system
@@ -122,7 +123,7 @@ If using LDAP authentication:
 Wait for OpenLDAP to be ready:
 
 ```bash
-kubectl wait --for=condition=ready pod -l app=openldap -n directory --timeout=300s
+kubectl wait --for=condition=ready pod -l app=openldap -n identity --timeout=300s
 ```
 
 ### Step 3: Deploy Argo CD
@@ -130,15 +131,12 @@ kubectl wait --for=condition=ready pod -l app=openldap -n directory --timeout=30
 Deploy with desired configuration:
 
 ```bash
-# Basic deployment
-./scripts/k3d-manager deploy_argocd
+./scripts/k3d-manager deploy_argocd --confirm
 
-# Or with LDAP
-./scripts/k3d-manager deploy_argocd --enable-ldap --enable-vault
 ```
 
 The deployment will:
-1. Create `argocd` namespace
+1. Create the `cicd` namespace (`ARGOCD_NAMESPACE`)
 2. Install Argo CD Helm chart
 3. Configure Dex for LDAP (if enabled)
 4. Create Vault secret for admin password
@@ -151,7 +149,7 @@ The deployment will:
 Check all pods are running:
 
 ```bash
-kubectl get pods -n argocd
+kubectl get pods -n cicd
 
 # Expected output:
 # NAME                                  READY   STATUS    RESTARTS   AGE
@@ -167,7 +165,7 @@ kubectl get pods -n argocd
 Check Istio VirtualService:
 
 ```bash
-kubectl get virtualservice -n argocd
+kubectl get virtualservice -n cicd
 
 # Expected output:
 # NAME            GATEWAYS                  HOSTS                      AGE
@@ -188,7 +186,7 @@ server:
   ingress:
     enabled: false  # Using Istio VirtualService instead
 
-# Dex LDAP configuration (when --enable-ldap is used)
+# Dex LDAP configuration (deploy_argocd enables LDAP by default)
 dex:
   enabled: true
   env:
@@ -242,7 +240,7 @@ Set in `scripts/etc/ldap/vars.sh`:
 LDAP_DOMAIN="dev.local.me"
 LDAP_ADMIN_PASSWORD="<password>"
 LDAP_ORGANIZATION="Development"
-LDAP_BASE_DN="dc=dev,dc=local,dc=me"
+LDAP_BASE_DN="dc=home,dc=org"
 ```
 
 ## Accessing Argo CD
@@ -269,15 +267,12 @@ Get the admin password from Vault:
 
 ```bash
 # Method 1: Using kubectl
-kubectl get secret -n argocd argocd-initial-admin-secret \
+kubectl get secret -n cicd argocd-initial-admin-secret \
   -o jsonpath='{.data.password}' | base64 -d && echo
 
 # Method 2: From Vault directly
-kubectl exec -n vault vault-0 -- \
+kubectl exec -n secrets vault-0 -- \
   vault kv get -field=password secret/argocd/admin
-
-# Method 3: Using k3d-manager helper (if available)
-./bin/get-argocd-password.sh
 ```
 
 **Default credentials:**
@@ -300,20 +295,14 @@ sudo mv argocd /usr/local/bin/
 
 **Setup SSL Trust:**
 
-Export and trust Vault CA certificate:
-
-```bash
-# Export Vault CA certificate
-./bin/setup-argocd-cli-ssl.sh
-
-# Follow the platform-specific instructions displayed
-```
+No helper script exists for this. Trust the Vault CA certificate in your system trust store, or pass
+`--insecure` to `argocd login` on a dev cluster only.
 
 **Login to Argo CD:**
 
 ```bash
 # Get admin password
-ARGOCD_PASSWORD=$(kubectl get secret -n argocd argocd-initial-admin-secret \
+ARGOCD_PASSWORD=$(kubectl get secret -n cicd argocd-initial-admin-secret \
   -o jsonpath='{.data.password}' | base64 -d)
 
 # Login
@@ -342,7 +331,7 @@ argocd app list
 **Default LDAP schema:**
 
 ```
-dc=dev,dc=local,dc=me
+dc=home,dc=org
 ├── ou=users
 │   ├── cn=alice
 │   ├── cn=bob
@@ -388,29 +377,29 @@ argocd login argocd.dev.local.me \
 **Check Dex logs:**
 
 ```bash
-kubectl logs -n argocd deployment/argocd-dex-server
+kubectl logs -n cicd deployment/argocd-dex-server
 ```
 
 **Common issues:**
 
 1. **"Invalid credentials"**
-   - Verify LDAP user exists: `kubectl exec -n directory openldap-0 -- ldapsearch -x -b "dc=dev,dc=local,dc=me" "(cn=alice)"`
-   - Check LDAP bind password in secret: `kubectl get secret -n argocd argocd-ldap-secret -o yaml`
+   - Verify LDAP user exists: `kubectl exec -n identity openldap-0 -- ldapsearch -x -b "dc=home,dc=org" "(cn=alice)"`
+   - Check LDAP bind password in secret: `kubectl get secret -n cicd argocd-ldap-secret -o yaml`
 
 2. **"LDAP server unreachable"**
-   - Verify OpenLDAP is running: `kubectl get pods -n directory`
-   - Check LDAP service: `kubectl get svc -n directory openldap`
+   - Verify OpenLDAP is running: `kubectl get pods -n identity`
+   - Check LDAP service: `kubectl get svc -n identity openldap`
 
 3. **"User authenticated but no permissions"**
-   - Check RBAC configuration: `kubectl get cm -n argocd argocd-rbac-cm -o yaml`
+   - Check RBAC configuration: `kubectl get cm -n cicd argocd-rbac-cm -o yaml`
    - Verify group membership in LDAP
 
 **Test LDAP connectivity from Dex:**
 
 ```bash
-kubectl exec -n argocd deployment/argocd-dex-server -- \
-  ldapsearch -x -H ldap://openldap.directory.svc.cluster.local:389 \
-  -b "dc=dev,dc=local,dc=me" -D "cn=admin,dc=dev,dc=local,dc=me" \
+kubectl exec -n cicd deployment/argocd-dex-server -- \
+  ldapsearch -x -H ldap://openldap.identity.svc.cluster.local:389 \
+  -b "dc=home,dc=org" -D "cn=admin,dc=home,dc=org" \
   -w "admin" "(cn=alice)"
 ```
 
@@ -425,7 +414,7 @@ The Argo CD admin password is stored in Vault and synced to Kubernetes via ESO.
 **View password in Vault:**
 
 ```bash
-kubectl exec -n vault vault-0 -- \
+kubectl exec -n secrets vault-0 -- \
   vault kv get secret/argocd/admin
 
 # Output:
@@ -441,7 +430,7 @@ kubectl exec -n vault vault-0 -- \
 **Option 1: Via Vault CLI**
 
 ```bash
-kubectl exec -n vault vault-0 -- \
+kubectl exec -n secrets vault-0 -- \
   vault kv put secret/argocd/admin \
   username=admin \
   password=<new-password>
@@ -470,7 +459,7 @@ apiVersion: external-secrets.io/v1beta1
 kind: ExternalSecret
 metadata:
   name: argocd-admin-password
-  namespace: argocd
+  namespace: cicd
 spec:
   refreshInterval: 1m
   secretStoreRef:
@@ -490,10 +479,10 @@ spec:
 
 ```bash
 # Check ExternalSecret status
-kubectl get externalsecret -n argocd
+kubectl get externalsecret -n cicd
 
 # Check synced secret
-kubectl get secret -n argocd argocd-initial-admin-secret -o yaml
+kubectl get secret -n cicd argocd-initial-admin-secret -o yaml
 ```
 
 ## Troubleshooting
@@ -504,7 +493,7 @@ kubectl get secret -n argocd argocd-initial-admin-secret -o yaml
 
 **Symptoms:**
 ```bash
-kubectl get pods -n argocd
+kubectl get pods -n cicd
 # NAME                                  READY   STATUS             RESTARTS   AGE
 # argocd-server-...                     0/1     CrashLoopBackOff   5          5m
 ```
@@ -513,7 +502,7 @@ kubectl get pods -n argocd
 
 ```bash
 # Check pod logs
-kubectl logs -n argocd deployment/argocd-server
+kubectl logs -n cicd deployment/argocd-server
 
 # Common causes:
 # - Missing ConfigMap: Check argocd-cm exists
@@ -526,7 +515,7 @@ kubectl logs -n argocd deployment/argocd-server
 **Check Istio VirtualService:**
 
 ```bash
-kubectl get virtualservice -n argocd argocd-server -o yaml
+kubectl get virtualservice -n cicd argocd-server -o yaml
 
 # Verify:
 # - hosts: ["argocd.dev.local.me"]
@@ -555,7 +544,7 @@ cat /etc/hosts | grep argocd
 **Check Dex configuration:**
 
 ```bash
-kubectl get cm -n argocd argocd-cm -o yaml | grep -A 20 "dex.config"
+kubectl get cm -n cicd argocd-cm -o yaml | grep -A 20 "dex.config"
 
 # Verify LDAP connector configuration
 ```
@@ -564,8 +553,8 @@ kubectl get cm -n argocd argocd-cm -o yaml | grep -A 20 "dex.config"
 
 ```bash
 # From Dex pod
-kubectl exec -n argocd deployment/argocd-dex-server -- \
-  nc -zv openldap.directory.svc.cluster.local 389
+kubectl exec -n cicd deployment/argocd-dex-server -- \
+  nc -zv openldap.identity.svc.cluster.local 389
 
 # Should show: succeeded!
 ```
@@ -573,7 +562,7 @@ kubectl exec -n argocd deployment/argocd-dex-server -- \
 **Check LDAP secret:**
 
 ```bash
-kubectl get secret -n argocd argocd-ldap-secret -o yaml
+kubectl get secret -n cicd argocd-ldap-secret -o yaml
 
 # Verify binddn and bindpw are present
 ```
@@ -583,7 +572,7 @@ kubectl get secret -n argocd argocd-ldap-secret -o yaml
 **Check ESO SecretStore:**
 
 ```bash
-kubectl get secretstore -n argocd
+kubectl get secretstore -n cicd
 
 # Should show: vault-backend   Valid   <age>
 ```
@@ -591,7 +580,7 @@ kubectl get secretstore -n argocd
 **Check ExternalSecret:**
 
 ```bash
-kubectl describe externalsecret -n argocd argocd-admin-password
+kubectl describe externalsecret -n cicd argocd-admin-password
 
 # Look for sync status and any errors
 ```
@@ -600,10 +589,10 @@ kubectl describe externalsecret -n argocd argocd-admin-password
 
 ```bash
 # Check Vault is unsealed
-kubectl exec -n vault vault-0 -- vault status
+kubectl exec -n secrets vault-0 -- vault status
 
 # Test secret read
-kubectl exec -n vault vault-0 -- \
+kubectl exec -n secrets vault-0 -- \
   vault kv get secret/argocd/admin
 ```
 
@@ -612,25 +601,25 @@ kubectl exec -n vault vault-0 -- \
 **View Argo CD server logs:**
 
 ```bash
-kubectl logs -n argocd deployment/argocd-server -f
+kubectl logs -n cicd deployment/argocd-server -f
 ```
 
 **View Dex logs:**
 
 ```bash
-kubectl logs -n argocd deployment/argocd-dex-server -f
+kubectl logs -n cicd deployment/argocd-dex-server -f
 ```
 
 **View application controller logs:**
 
 ```bash
-kubectl logs -n argocd statefulset/argocd-application-controller -f
+kubectl logs -n cicd statefulset/argocd-application-controller -f
 ```
 
 **Enable debug logging:**
 
 ```bash
-kubectl patch cm -n argocd argocd-cm --type merge -p '
+kubectl patch cm -n cicd argocd-cm --type merge -p '
 {
   "data": {
     "server.log.level": "debug"
@@ -638,7 +627,7 @@ kubectl patch cm -n argocd argocd-cm --type merge -p '
 }'
 
 # Restart server to apply
-kubectl rollout restart -n argocd deployment/argocd-server
+kubectl rollout restart -n cicd deployment/argocd-server
 ```
 
 ### Health Checks
@@ -647,19 +636,19 @@ kubectl rollout restart -n argocd deployment/argocd-server
 
 ```bash
 # Pods
-kubectl get pods -n argocd
+kubectl get pods -n cicd
 
 # Services
-kubectl get svc -n argocd
+kubectl get svc -n cicd
 
 # VirtualService
-kubectl get virtualservice -n argocd
+kubectl get virtualservice -n cicd
 
 # ExternalSecrets
-kubectl get externalsecret -n argocd
+kubectl get externalsecret -n cicd
 
 # ConfigMaps
-kubectl get cm -n argocd
+kubectl get cm -n cicd
 ```
 
 **Verify Argo CD API:**

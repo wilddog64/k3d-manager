@@ -1,6 +1,6 @@
 # How-To: Gemini Browser Automation
 
-The `gemini` plugin handles browser automation tasks such as triggering GitHub Copilot coding agent reviews. The browser is **Google Chrome**, launched with `--remote-debugging-port=9222` and `--password-store=basic`. Playwright connects to Chrome over CDP (port 9222). A browser IDE host is used as the Playwright MCP host for the Copilot agent trigger workflow.
+The `gemini` plugin handles browser automation tasks such as triggering GitHub Copilot coding agent reviews. The browser is a Playwright-managed Chromium (launched on macOS only by `_browser_launch`), started with `--remote-debugging-port=9222` and `--password-store=basic`. Playwright connects to Chrome over CDP (port 9222). A browser IDE host is used as the Playwright MCP host for the Copilot agent trigger workflow.
 
 ## Prerequisites
 
@@ -22,7 +22,7 @@ This verifies and installs (if missing):
 
 ### First-Run Login
 
-On first use, Google Chrome will open and navigate to the target site's login page. Log in manually. The session cookie is saved in `~/.local/share/k3d-manager/profile` and reused on all subsequent runs until it expires.
+On first use, the browser will open and navigate to the target site's login page. Log in manually. The session cookie is saved in `~/.local/share/k3d-manager/pw-profile` (`PLAYWRIGHT_AUTH_DIR`) and reused on all subsequent runs until it expires.
 
 - **ACG login:** triggered by `acg_extend_playwright`
 - **GitHub login:** triggered by `gemini_trigger_copilot_review`
@@ -37,7 +37,7 @@ Chrome opens the sandbox page and Playwright clicks the extend button (+4 hours)
 
 ```bash
 # Example
-./scripts/k3d-manager acg_extend_playwright "https://app.pluralsight.com/cloud-playground/cloud-sandboxes"
+./scripts/k3d-manager acg_extend_playwright "https://app.pluralsight.com/hands-on/playground/cloud-sandboxes"
 
 # Skip ACG session check (useful for CI or if Playwright cannot launch)
 K3DM_ACG_SKIP_SESSION_CHECK=1 ./scripts/k3d-manager acg_extend_playwright "<sandbox-url>"
@@ -71,9 +71,9 @@ Polls the task URL every 30 seconds until complete (default timeout: 300s). Prin
 
 ```mermaid
 flowchart LR
-    K[k3d-manager function] --> A[agy CLI\nGemini 2.5 Flash\nfallback 2.0/1.5]
+    K[k3d-manager function] --> A[agy CLI\nmodel order: gemini-4-neon-medium,\nneon-low, hydrogen-medium,\nthen flash models]
     A --> P[Playwright MCP over CDP]
-    P --> C[Google Chrome\nport 9222]
+    P --> C[Chromium\nport 9222]
 ```
 
 agy generates a Playwright Node.js script, writes it to `${HOME}/.gemini/tmp/k3d-manager/`, and executes it. The script connects to the running Chrome instance via CDP — it does not launch a new headless browser.
@@ -84,11 +84,9 @@ agy generates a Playwright Node.js script, writes it to `${HOME}/.gemini/tmp/k3d
 # Verify Chrome is running with CDP exposed
 curl -sf http://127.0.0.1:9222/json | jq '.[0].title'
 
-# Manually launch Chrome with CDP
-open -a "Google Chrome" --args --remote-debugging-port=9222 --password-store=basic --user-data-dir=~/.local/share/k3d-manager/profile   # macOS
-google-chrome --remote-debugging-port=9222 --password-store=basic --user-data-dir=~/.local/share/k3d-manager/profile &                  # Linux
+# Check the agy CLI and list the models it offers
+agy --version
+agy models
 ```
 
-# Check agy CLI
-agy --version
-agy --model gemini-2.5-flash --prompt "say hello"
+The browser is launched for you by `_browser_launch` (waits with `_cdp_browser_ready`); there is no manual launch step. If it fails, see [ACG credentials flow](acg-credentials-flow.md).

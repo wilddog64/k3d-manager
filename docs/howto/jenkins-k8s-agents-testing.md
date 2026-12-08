@@ -1,5 +1,7 @@
 # Manual Job Creation for K8s Agent Testing
 
+> **Deprecated:** Jenkins is a deprecated demo feature, disabled by default (`ENABLE_JENKINS=1` is needed to deploy it). These steps apply only if you enable it.
+
 Since Jenkins is configured with LDAP authentication, we need to create the test jobs manually through the UI.
 
 ## Step 1: Access Jenkins
@@ -14,9 +16,7 @@ Open: https://jenkins.dev.local.me
 5. Scroll down to "Pipeline" section
 6. In the "Script" text area, paste the following:
 
-```groovy
-$(cat scripts/etc/jenkins/test-jobs/01-linux-agent-test.groovy)
-```
+Paste the contents of `scripts/etc/jenkins/test-jobs/01-linux-agent-test.groovy`.
 
 7. Click "Save"
 
@@ -29,9 +29,7 @@ $(cat scripts/etc/jenkins/test-jobs/01-linux-agent-test.groovy)
 5. Scroll down to "Pipeline" section
 6. In the "Script" text area, paste the following:
 
-```groovy
-$(cat scripts/etc/jenkins/test-jobs/02-kaniko-agent-test.groovy)
-```
+Paste the contents of `scripts/etc/jenkins/test-jobs/02-kaniko-agent-test.groovy`.
 
 7. Click "Save"
 
@@ -47,7 +45,7 @@ $(cat scripts/etc/jenkins/test-jobs/02-kaniko-agent-test.groovy)
 
 In terminal:
 ```bash
-kubectl get pods -n jenkins -w
+kubectl get pods -n cicd -w
 ```
 
 You should see pods like `linux-agent-xxxxx` and `kaniko-agent-xxxxx` being created and deleted automatically.

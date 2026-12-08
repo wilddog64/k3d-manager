@@ -25,8 +25,8 @@ The k3s cluster has a networking/CNI issue that causes `kubectl port-forward` co
 ArgoCD server is confirmed **working correctly**:
 
 ```bash
-kubectl run -n argocd curl-test --image=curlimages/curl:latest --rm -i --restart=Never \
-  --command -- curl -s http://argocd-server.argocd.svc.cluster.local:80/api/version
+kubectl run -n cicd curl-test --image=curlimages/curl:latest --rm -i --restart=Never \
+  --command -- curl -s http://argocd-server.cicd.svc.cluster.local:80/api/version
 # Returns: {"Version":"v3.2.1+8c4ab63"}
 ```
 
@@ -37,11 +37,11 @@ kubectl run -n argocd curl-test --image=curlimages/curl:latest --rm -i --restart
 Deploy a test pod with the `argocd` CLI inside the cluster:
 
 ```bash
-kubectl run -n argocd argocd-cli-test --image=argoproj/argocd:latest --rm -it --restart=Never -- bash
+kubectl run -n cicd argocd-cli-test --image=argoproj/argocd:latest --rm -it --restart=Never -- bash
 
 # Inside the pod:
-ADMIN_PASS=$(kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d)
-argocd login argocd-server.argocd.svc.cluster.local:80 --insecure --grpc-web --username admin --password "$ADMIN_PASS"
+ADMIN_PASS=$(kubectl -n cicd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d)
+argocd login argocd-server.cicd.svc.cluster.local:80 --insecure --grpc-web --username admin --password "$ADMIN_PASS"
 argocd cluster list
 argocd app list
 ```
@@ -52,11 +52,11 @@ Use curl to test ArgoCD functionality without the CLI:
 
 ```bash
 # Get admin password
-ADMIN_PASS=$(kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d)
+ADMIN_PASS=$(kubectl -n cicd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d)
 
 # Login and get auth token
-kubectl run -n argocd curl-test --image=curlimages/curl:latest --rm -i --restart=Never -- \
-  curl -s -X POST http://argocd-server.argocd.svc.cluster.local:80/api/v1/session \
+kubectl run -n cicd curl-test --image=curlimages/curl:latest --rm -i --restart=Never -- \
+  curl -s -X POST http://argocd-server.cicd.svc.cluster.local:80/api/v1/session \
   -d "{\"username\":\"admin\",\"password\":\"$ADMIN_PASS\"}"
 
 # Use token for subsequent requests
@@ -67,14 +67,14 @@ kubectl run -n argocd curl-test --image=curlimages/curl:latest --rm -i --restart
 Expose ArgoCD server via NodePort for stable external access:
 
 ```bash
-kubectl patch svc argocd-server -n argocd -p '{"spec":{"type":"NodePort"}}'
-NODE_PORT=$(kubectl get svc argocd-server -n argocd -o jsonpath='{.spec.ports[?(@.port==80)].nodePort}')
+kubectl patch svc argocd-server -n cicd -p '{"spec":{"type":"NodePort"}}'
+NODE_PORT=$(kubectl get svc argocd-server -n cicd -o jsonpath='{.spec.ports[?(@.port==80)].nodePort}')
 argocd login localhost:$NODE_PORT --insecure --grpc-web --username admin --password "$ADMIN_PASS"
 ```
 
 ## Impact on Testing
 
-The `bin/test-argocd-cli` script cannot run successfully with `kubectl port-forward`. The script should be updated to use **Option 1** (in-cluster testing) for reliable execution.
+The `bin/test-argocd-cli` script cannot run successfully with `kubectl port-forward`. It now uses **Option 1**: it runs its tests in-cluster, so port-forward is no longer needed.
 
 ## Related Investigation
 
@@ -84,9 +84,9 @@ The `bin/test-argocd-cli` script cannot run successfully with `kubectl port-forw
 - Network connectivity within cluster: working
 - Issue specific to: `kubectl port-forward` on this k3s installation
 
-## Recommended Fix
+## Fix
 
-Update `bin/test-argocd-cli` to deploy a test pod inside the cluster that runs the `argocd` CLI commands against the in-cluster service endpoint (`argocd-server.argocd.svc.cluster.local:80`).
+Done. `bin/test-argocd-cli` deploys a test pod inside the cluster that runs the `argocd` CLI commands against the in-cluster service endpoint (`argocd-server.cicd.svc.cluster.local:80`).
 
 ## References
 

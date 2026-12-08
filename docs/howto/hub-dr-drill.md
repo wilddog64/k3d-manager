@@ -163,7 +163,7 @@ old. If list-only Vault login fails, rerun `make hub-data-export-setup`.
 | `failed` | The first failure that stopped the drill: `phase2` (hub build), `phase3` (restore), `unseal`, `V0`, or `ldap_resync` (the LDAP resync after restore; V4 is then false). |
 | `rto_seconds` | Phases 2–4, build to verified. This is the **data-services** RTO: Vault, Keycloak's database and LDAP. ArgoCD, monitoring and the M4 host services are not built or timed; see `docs/plans/v1.57.0-hub-e2e-promotion-gate.md`. |
 | `rpo_seconds` | Export age when the drill ran. |
-| `checks` | V0–V7, each `true` or `false`. |
+| `checks` | V0–V7 and V9, each `true` or `false`. |
 
 | Check | Proves |
 |---|---|
@@ -175,6 +175,7 @@ old. If list-only Vault login fails, rerun `make hub-data-export-setup`.
 | V5 | `vault-0`, the postgres-keycloak pod and `openldap-0` are Ready on their recorded nodes. |
 | V6 | RTO ≤ `DR_DRILL_RTO_BUDGET_S` (default 1800). |
 | V7 | The export was ≤ 26 h old. |
+| V9 | The audit saw no Keychain service/account outside the allowlist (`credentials_unexpected` is empty). It is reported but does not change `success`. |
 
 The result holds counts and path names only. The drill never prints Secret
 values, Vault values, shards or the age identity.

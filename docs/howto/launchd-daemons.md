@@ -17,15 +17,15 @@ Install via `make <target>` or via the plugin function noted below.
 | `com.k3d-manager.sandbox.ssh-tunnel` | Sandbox SSH forward → `:16443` | ✅ | `TUNNEL_SCOPE=sandbox tunnel_start` | `/tmp/k3d-manager-sandbox-tunnel.out`, `.err` |
 | `com.k3d-manager.sandbox.ssh-tunnel-vault` | Sandbox Vault reverse tunnel | ✅ | `TUNNEL_SCOPE=sandbox tunnel_start` | `/tmp/k3d-manager-sandbox-tunnel-vault.out`, `.err` |
 | `com.k3d-manager.cloudflare-tunnel` | Cloudflare tunnel → `3ai-talk.org` | ✅ | `_ensure_cloudflare_tunnel_agent` (`scripts/lib/cloudflare_tunnel.sh`) | `~/.local/share/k3d-manager/logs/cloudflare-tunnel.log` |
-| `com.k3d-manager.argocd-port-forward` | ArgoCD UI → `localhost:18080` (ubuntu-k3s) | ✅ | `argocd_install` | `~/.local/share/k3d-manager/logs/argocd-pf.log` |
+| `com.k3d-manager.argocd-port-forward` | ArgoCD UI → `localhost:18080` (ubuntu-k3s) | ✅ | k3s-hostinger provider (`_hostinger_refresh_access_layer`) | `~/.local/share/k3d-manager/logs/argocd-pf.log` |
 | `com.k3d-manager.frontend-port-forward` | Frontend → `frontend.shopping-cart.local:80` (ubuntu-k3s) | ✅ | manual | `~/.local/share/k3d-manager/logs/frontend-pf.log` |
 | `com.k3d-manager.vault-port-forward` | Vault → `localhost:18200` (k3d-k3d-cluster) | ✅ | `make install-vault-port-forward` | `~/Library/Logs/k3dm-vault-port-forward.log` |
-| `com.k3d-manager.keycloak-port-forward` | Keycloak → `localhost:8880` / `keycloak.shopping-cart.local` (k3d-k3d-cluster) | ✅ | `keycloak_install` | `~/.local/share/k3d-manager/logs/keycloak-pf.log` |
+| `com.k3d-manager.keycloak-port-forward` | Keycloak → `localhost:8880` / `keycloak.shopping-cart.local` (k3d-k3d-cluster) | ✅ | k3s-hostinger provider (`_hostinger_refresh_access_layer`) | `~/.local/share/k3d-manager/logs/keycloak-pf.log` |
 | `com.k3d-manager.prometheus-port-forward` | Prometheus → `localhost:19090` (k3d-k3d-cluster) | ✅ | `make install-prometheus-port-forward` | `~/Library/Logs/k3dm-prometheus-port-forward.log` |
 | `com.k3d-manager.alertmanager-port-forward` | Alertmanager raw backend → `localhost:19093` (k3d-k3d-cluster) | ✅ | `make install-alertmanager-port-forward` | `~/Library/Logs/k3dm-alertmanager-port-forward.log` |
 | `com.k3d-manager.alertmanager-auth-proxy` | Alertmanager login proxy → `localhost:9093` | ✅ | `make install-alertmanager-auth-proxy` | `~/Library/Logs/k3dm-alertmanager-auth-proxy.log` |
 | `com.k3d-manager.cleanup` | Purges stale repo-owned temp files, Playwright artifacts, screenshots, Packer ISO/lock files (>30d), port markers (>7d), and placeholder `TemporaryDirectory.*` dirs | ❌ (timer: daily 03:00) | `make install-cleanup` | `~/Library/Logs/k3dm-cleanup.log` |
-| `com.k3d-manager.acg-watch` | Watches ACG sandbox TTL; auto-extends or notifies | ❌ (on-demand) | `acg_watch_install` | `~/.local/share/k3d-manager/run/k3d-manager-acg-watch.err` |
+| `com.k3d-manager.acg-watch` | Watches ACG sandbox TTL; auto-extends or notifies | ❌ (on-demand) | `acg_watch_start` / `make acg-watch` | `~/.local/share/k3d-manager/run/k3d-manager-acg-watch.err` |
 | com.k3d-manager.sandbox-reaper | Removes the hub registration + apps of an expired ACG sandbox; Slack notice | ❌ (timer: 10m) | make install-sandbox-reaper | ~/.local/share/k3d-manager/logs/sandbox-reaper.log |
 
 ---
@@ -53,7 +53,7 @@ These use `KeepAlive=true` — launchd auto-restarts them if the process exits.
 - **Cluster:** `ubuntu-k3s` (ACG EC2)
 - **Mapping:** `localhost:18080` → `svc/argocd-server:80` (namespace: `cicd`)
 - **Browser access:** via `com.k3d-manager.argocd-browser-https` (loopback HTTPS listener at `argocd.shopping-cart.local:443`)
-- **Template:** none (installed by `argocd_install` plugin function)
+- **Template:** none (written by the k3s-hostinger provider, `_hostinger_refresh_access_layer`)
 
 ### `com.k3d-manager.frontend-port-forward`
 - **Cluster:** `ubuntu-k3s` (ACG EC2)
@@ -72,7 +72,7 @@ These use `KeepAlive=true` — launchd auto-restarts them if the process exits.
 - **Mapping:** `localhost:8880` → `svc/keycloak:80` (namespace: `identity`)
 - **Browser access:** `http://keycloak.shopping-cart.local/` (via `/etc/hosts` → 127.0.0.1:8880)
 - **Health check:** `http://keycloak.shopping-cart.local/health/live`
-- **Template:** none (installed by `keycloak_install` plugin function via wrapper script)
+- **Template:** none (written by the k3s-hostinger provider, `_hostinger_refresh_access_layer`, via a wrapper script)
 
 ### `com.k3d-manager.prometheus-port-forward`
 - **Cluster:** `k3d-k3d-cluster` (local hub)
@@ -167,11 +167,11 @@ Restart the tunnel separately if needed using the launchd hint printed by the ta
 - **Install:** `make install-cleanup`
 
 ### `com.k3d-manager.acg-watch`
-- **Trigger:** `RunAtLoad=true` (one-shot on bootstrap, not KeepAlive)
+- **Trigger:** `StartInterval=1800` (runs every 30 minutes, not KeepAlive)
 - **Action:** Monitors ACG sandbox TTL; sends Slack DM before expiry; optionally auto-extends session
-- **Script:** `~/.local/share/k3d-manager/acg-watch-run.sh` (generated by `acg_watch_install`)
+- **Script:** `~/.local/share/k3d-manager/acg-watch-run.sh` (generated by `acg_watch_start`)
 - **Logs:** `~/.local/share/k3d-manager/run/k3d-manager-acg-watch.out` and `~/.local/share/k3d-manager/run/k3d-manager-acg-watch.err`
-- **Install:** `acg_watch_install` plugin function
+- **Install:** `acg_watch_start` plugin function or `make acg-watch`
 
 ---
 

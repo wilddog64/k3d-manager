@@ -1,5 +1,7 @@
 # Configuring SSL Trust for jenkins-cli
 
+> **Deprecated:** Jenkins is a deprecated demo feature, disabled by default (`ENABLE_JENKINS=1` is needed to deploy it). These steps apply only if you enable it.
+
 This guide explains how to configure Java's truststore to properly validate SSL certificates when using jenkins-cli to connect to a Jenkins instance secured with Vault-issued certificates.
 
 ## Background
@@ -28,7 +30,7 @@ The solution involves importing Vault's CA certificate into Java's truststore so
 Extract the CA certificate from Vault and save it to a local file:
 
 ```bash
-kubectl -n vault exec vault-0 -- vault read -field=certificate pki/cert/ca > vault-ca.crt
+kubectl -n secrets exec vault-0 -- vault read -field=certificate pki/cert/ca > vault-ca.crt
 ```
 
 Verify the certificate was extracted successfully:
@@ -254,66 +256,4 @@ java -Djavax.net.ssl.trustStore=/path/to/custom-truststore \
 - [Vault PKI Setup](../guides/security/04-vault-pki.md)
 - [Java keytool Documentation](https://docs.oracle.com/en/java/javase/17/docs/specs/man/keytool.html)
 
-## Automation Script
-
-A utility script is provided in `bin/setup-jenkins-cli-ssl.sh` that automates this process:
-
-```bash
-# Show help and usage
-./bin/setup-jenkins-cli-ssl.sh --help
-
-# Run with defaults
-./bin/setup-jenkins-cli-ssl.sh
-
-# Using command-line options
-./bin/setup-jenkins-cli-ssl.sh --namespace vault --pod vault-0
-
-# Preview operations (dry-run mode)
-./bin/setup-jenkins-cli-ssl.sh --dry-run
-
-# Quiet mode for automation
-./bin/setup-jenkins-cli-ssl.sh --quiet
-
-# Custom PKI path and certificate alias
-./bin/setup-jenkins-cli-ssl.sh --pki-path pki_int --alias my-vault-ca
-
-# Combine multiple options
-./bin/setup-jenkins-cli-ssl.sh -n vault -p vault-0 -k pki -a vault-ca -d
-
-# Using positional parameters (backward compatible)
-./bin/setup-jenkins-cli-ssl.sh vault vault-0
-```
-
-**Command-line options:**
-- `-h, --help` - Show help message
-- `-n, --namespace NAME` - Vault namespace (default: vault)
-- `-p, --pod NAME` - Vault pod name (default: vault-0)
-- `-k, --pki-path PATH` - Vault PKI mount path (default: pki)
-- `-a, --alias ALIAS` - Certificate alias in truststore (default: vault-k3d-ca)
-- `-w, --password PASS` - Java cacerts password (default: changeit)
-- `-d, --dry-run` - Preview operations without making changes
-- `-q, --quiet` - Suppress informational output
-- `-v, --verbose` - Enable verbose output
-
-The script features:
-- Automatic Java home detection with fallback logic
-- Vault pod accessibility verification
-- CA certificate extraction from Vault PKI
-- Interactive confirmation for existing certificates
-- Comprehensive error handling and prerequisites validation
-- Dry-run mode for previewing operations
-- Support for custom Vault namespaces and PKI paths
-- Both long and short command-line options
-- Backward compatible with positional parameters
-
-**Environment variables** (can be used instead of command-line options):
-- `JAVA_HOME` - Override Java installation path
-- `VAULT_NAMESPACE` - Vault namespace
-- `VAULT_POD` - Vault pod name
-- `VAULT_PKI_PATH` - PKI mount path
-- `CACERTS_PASSWORD` - Truststore password
-- `CACERTS_ALIAS` - Certificate alias
-- `DRY_RUN` - Preview mode (0 or 1)
-- `QUIET` - Suppress output (0 or 1)
-
-**Note:** You may need elevated privileges to modify the system Java truststore. If permission errors occur, run with `sudo` and ensure `JAVA_HOME` is correctly set.
+The helper script `bin/setup-jenkins-cli-ssl.sh` was removed; use the manual steps above.

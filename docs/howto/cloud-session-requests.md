@@ -6,8 +6,8 @@ Architecture and trust boundaries: [docs/architecture/cloud-bridge.md](../archit
 connection but no network path to the operator's machine. Also the operator, for the
 two-token model and revocation.
 
-**Status:** interface contract. This document was written before the implementation and is
-what `bin/k3dm-cloud-request` and `bin/k3dm-cloud-bridge` are built to match.
+**Status:** implemented. `bin/k3dm-cloud-request` and `bin/k3dm-cloud-bridge` are on `main` and match
+this contract.
 
 ---
 
@@ -28,12 +28,10 @@ bin/k3dm-cloud-request cluster-status          # files the request, prints the i
 bin/k3dm-cloud-request --wait cluster-status   # files it, then polls until the response lands
 ```
 
-First check that you actually have the helper: `ls bin/k3dm-cloud-request`. Until the bridge
-lands on `main`, it exists only on the release branch that introduced it, so a session started
-from `main` has no helper, no bridge and no `.claude/settings.json` — and the missing permission
-grant is the symptom you will notice first, which makes it read as a permissions problem when it
-is a missing file. If the helper is absent, start a session against the branch carrying it rather
-than trying to patch permissions.
+First check that you actually have the helper: `ls bin/k3dm-cloud-request`. The helper and
+`.claude/settings.json` are on `main`. A missing permission grant can read as a permissions
+problem when the real cause is a missing file. If the helper is absent, start a session against a
+branch that carries it rather than trying to patch permissions.
 
 Second, the session must not be in **auto mode**. With auto mode on, a safety classifier refuses
 the helper as a "Containment Escape" — using a git branch as a channel to make something happen on
@@ -472,7 +470,7 @@ credential whose whole purpose is that it never leaves this machine.
 
 ### Bootstrapping the bridge
 
-Three make targets, in this order. `init-cloud-requests` is idempotent and creates the branch as
+Two make targets, in this order. `init-cloud-requests` is idempotent and creates the branch as
 an orphan commit with git plumbing, so it never touches your worktree or `HEAD` and runs no
 pre-commit hooks:
 
