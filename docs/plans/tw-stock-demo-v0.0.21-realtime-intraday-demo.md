@@ -6,8 +6,8 @@ what the demos must show, and where to host them (operator, 2026-12-08: "we just
 **Engagement (operator, 2026-12-08):** the friend is collecting what he needs to see; a few demos within about a month;
 if they satisfy him, a contract follows. He earlier offered a 290 GB-memory Ubuntu node for hosting; the host is not
 decided. The quote path may run on that Ubuntu node directly (fact 7); otherwise a Windows VM there runs the collector.
-**Host (operator, 2026-12-08):** the friend will build a VM for the demos: 32 GB memory, 200 GB disk to start. To learn:
-OS and architecture (Ubuntu x86_64 expected: that is also where Mono gets its real x86_64 test), how we reach it
+**Host (operator, 2026-12-08):** the friend will build a VM for the demos: x86_64, 2 CPUs, 32 GB memory, 200 GB disk to
+start (Mono's real x86_64 test runs there first; 2 CPUs: keep the stack lean, e.g. no ArgoCD at first). To learn: OS, how we reach it
 (Tailscale, not a public port), whether it may hold the KGI credential (entered by the friend only). **Admin:** the operator gets root (operator,
 2026-12-08); day-to-day use through a personal sudo user with SSH keys, password login off.
 **Filed:** 2026-12-08
