@@ -1,5 +1,8 @@
 # Jenkins Authentication Guide
 
+> **Deprecated:** Jenkins is a deprecated demo feature. `deploy_jenkins` skips unless `ENABLE_JENKINS=1` is set
+> (`scripts/plugins/jenkins.sh`). The steps below work only with that variable set. The code is retained but unsupported.
+
 Jenkins can be deployed with different authentication backends depending on your environment.
 
 ## Authentication Modes

@@ -21,7 +21,7 @@ This guide is the entry point for the Grafana dashboards shipped by this reposit
 | k3dm Agent Skills | `k3dm-agent-skills` | `platform-ops/grafana-dashboard-agent-skills.yaml` | `grafana-dashboards-hub` ApplicationSet | hub | [Reference](grafana-dashboards/k3dm-agent-skills.md) |
 | k3dm Release Tracking | `k3dm-bugs` | `platform-ops/grafana-dashboard-bugs.yaml` | `grafana-dashboards-hub` ApplicationSet; `make platform-ops` | hub | [Reference](grafana-dashboards/k3dm-bugs.md) |
 | k3dm Deployment Metrics | `k3dm-deployments` | `etc/grafana/dashboards/k3dm-deployments-configmap.yaml` | `make observability-acg` | ACG | [Reference](grafana-dashboards/k3dm-deployments.md) |
-| k3dm Tests | `k3dm-tests` | `etc/grafana/dashboards/k3dm-tests-configmap.yaml` | `grafana-dashboards-hub` and `grafana-dashboards-acg` ApplicationSets | hub + ACG | [Reference](grafana-dashboards/k3dm-tests.md) |
+| k3dm Tests | `k3dm-tests` | `etc/grafana/dashboards/k3dm-tests-configmap.yaml` | `grafana-dashboards-hub` ApplicationSet (the ACG set excludes it) | hub | [Reference](grafana-dashboards/k3dm-tests.md) |
 | Trivy Security | `trivy-security` | `etc/grafana/dashboards/trivy-security-configmap.yaml` | `make observability-acg` | ACG | [Reference](grafana-dashboards/trivy-security.md) |
 | Checkout Load Test | `checkout-loadtest` | `etc/grafana/dashboards/checkout-loadtest-configmap.yaml` | `grafana-dashboards-acg` ApplicationSet | app clusters except hub | [Reference](grafana-dashboards/checkout-loadtest.md) |
 | Feature Flag Rollout Health | `flag-rollout-health` | `etc/feature-flags/rollout-health-dashboard-configmap.yaml` | `feature-flags` ApplicationSet | ACG sandbox (k3s-aws) only | [Reference](grafana-dashboards/feature-flag-rollout-health.md) |

@@ -1,8 +1,9 @@
 # Alerting Guide
 
 Alertmanager uses a default-deny route tree. The root route sends unmatched alerts to
-`null`, so a new PrometheusRule is not delivered until it is either `severity: critical`
-or added to an explicit child-route matcher.
+`null`, so a new PrometheusRule is not delivered until it is `severity: critical`,
+`severity: warning` (the catch-all warning route to `platform-warning`) or added to an explicit
+child-route matcher.
 
 ## Receivers
 
@@ -13,8 +14,10 @@ or added to an explicit child-route matcher.
   initial firing text. The `platform-warning` email receiver also names resolved alerts.
 - `platform-warning` emails the operator's `ALERTMANAGER_GMAIL_FROM` mailbox for the
   explicitly allowlisted warning alerts: `KubeJobFailed`, `KubeJobNotCompleted`,
-  `E2EVerificationFailing`, `E2EVerificationStale`, `E2EResultsMissing`, `DRDrillFailed`, `DRDrillStale`,
+  `E2EVerificationFailing`, `E2EVerificationStale`, `DRDrillFailed`, `DRDrillStale`,
   `OrbStackUpdateAvailable`, and `PrometheusDuplicateTimestamps`.
+  A final catch-all route also sends any other `severity = warning` alert to `platform-warning`, with a slower
+  cadence (`group_wait` 10m, `repeat_interval` 72h).
 - ACG sandbox criticals email through `platform-warning`; only hub criticals text through
   `sms-critical`.
 
@@ -25,7 +28,7 @@ general `severity = critical` SMS route.
 
 | Symptom | Check |
 |---|---|
-| Alert fires in Prometheus but no notification arrives | Check the Alertmanager route matcher and receiver, not the Prometheus rule. An unmatched warning alert falls through to the root `null` receiver. |
+| Alert fires in Prometheus but no notification arrives | Check the Alertmanager route matcher and receiver, not the Prometheus rule. An unmatched alert that is not critical or warning falls through to the root `null` receiver; a warning alert not on the allowlist goes to `platform-warning` through the catch-all warning route. |
 | A critical alert is not sent by SMS | Check that the `severity = critical` route remains before later child routes. |
 | A platform warning has no email recipient | Check `ALERTMANAGER_GMAIL_FROM` and the rendered `platform-warning` receiver. |
 | `HostPodIPPoolHigh` fires | On Hostinger run `sudo /usr/local/sbin/k3dm-cni-ipam-sweep --dry-run` and check `systemctl status k3dm-cni-ipam-sweep.timer`; inspect the reservation count and stale files. |

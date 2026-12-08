@@ -4,7 +4,8 @@ Hermes is the k3d-manager monitoring agent. Phase 1 observes, correlates, and re
 adds only a closed, approval-gated repair allowlist. The poll cycle never executes a repair: it
 stores proposals and includes their exact commands and action IDs in the incident Slack summary.
 A human must approve an action from their own laptop shell. Hermes never runs `kubectl
-apply/patch/delete`, syncs ArgoCD, restarts pods, writes Git, or performs cloud writes.
+apply/patch/delete`, syncs ArgoCD, restarts pods, or performs cloud writes. Its one Git write is the bug-doc branch it pushes
+(`HEAD:refs/heads/<branch>`, see `scripts/lib/hermes/e2e_bugs.py`); it never writes to `main`.
 
 It runs **off-hub** — on the laptop, the same tier as [`bin/k3dm-webhook`](../../bin/k3dm-webhook) —
 so it can still report when the hub cluster is degraded. That placement is what satisfies the
@@ -29,7 +30,7 @@ not that Pushgateway delivery succeeded.
 
 ```mermaid
 flowchart LR
-    S[Sensors; Slack config rotation writes its token pair\nESO · ArgoCD · reachability\nnode pressure · CI · app health]
+    S[Sensors; Slack config rotation writes its token pair\nESO · ArgoCD · reachability · node pressure\nCI · app health · Vault seal · Kine · and more]
     C[Deterministic correlator\nsustained multi-signal incident]
     R[Slack report\nevidence + possible prior art]
     P[Allowlisted repair proposal\nexact command + action ID]
@@ -49,7 +50,7 @@ flowchart LR
 | Agent entrypoint | [`bin/k3dm-hermes`](../../bin/k3dm-hermes) | One sense → correlate → report cycle per run; persists state |
 | Records | [`scripts/lib/hermes/records.py`](../../scripts/lib/hermes/records.py) | Normalized `{sensor, status, evidence, sampled_at, data}` record; status enum |
 | Sensors | [`scripts/lib/hermes/sensors.py`](../../scripts/lib/hermes/sensors.py) | Sensors are read-only except that the Slack config sensor writes its two Keychain items when rotating tokens |
-| Correlator | [`scripts/lib/hermes/correlator.py`](../../scripts/lib/hermes/correlator.py) | Deterministic multi-signal fire + bounded LLM enrichment |
+| Correlator | [`scripts/lib/hermes/correlator.py`](../../scripts/lib/hermes/correlator.py) | Deterministic multi-signal fire (optional LLM enrichment hook, unused today) |
 | Slack relay | [`scripts/lib/hermes/slack.py`](../../scripts/lib/hermes/slack.py) | Summary POST + optional Approve/Deny buttons (see Slack approvals) |
 | Slack approvals | [`scripts/lib/hermes/approvals.py`](../../scripts/lib/hermes/approvals.py) | Drain approved action-ids from the relay worker (opt-in) |
 | Installer | [`bin/k3dm-hermes-setup`](../../bin/k3dm-hermes-setup) → `_install_hermes_agent` (lib-foundation) | launchd LaunchAgent install/uninstall |
@@ -214,7 +215,8 @@ flap does not trip it). Sensors are read-only except that the Slack config senso
    missing entry or unavailable webhook is unknown.
 6. **`ci`** — GitHub Actions / required-check health via the GitHub read API (failed, timed-out,
    cancelled, or stuck in-progress runs).
-   The PR checks publisher also reads open k3d-manager and lib-foundation check runs every poll and
+   The PR checks publisher also reads open pull-request check runs for 9 repos (k3d-manager, lib-foundation
+   and the seven shopping-cart repos, from `REPOS` in `scripts/lib/hermes/pr_checks.py`) every poll and
    writes them to Pushgateway; override its endpoint with `K3DM_PR_CHECKS_PUSHGATEWAY_URL`.
 7. **`app_health`** — compares each configured service's aggregate `/actuator/health` with its
    liveness and readiness groups through the API-server service proxy. It reports a delta only
@@ -224,6 +226,22 @@ flap does not trip it). Sensors are read-only except that the Slack config senso
    triage.
 8. **`vault_seal`** — reads only Vault pod labels to report whether Vault is sealed. It has no
    repair because unsealing belongs to the in-cluster watchdog, not Hermes.
+9. **`values_branch`** — compares the `$values` branch ref of each k3d-manager ArgoCD Application with the hub
+   deploy branch (`deploy/hub`). Uses the same read-only ArgoCD token as `argocd`.
+10. **`hostnet_drift`** — runs `bin/k3dm-hostnet-drift --json` and reports host-network pods whose recorded IP
+    differs from the node IP.
+11. **`superseded_jobs`** — reports failed CronJob Jobs whose runnable template no longer matches the CronJob.
+12. **`kine`** — runs `bin/k3dm-hub-datastore-status --json` and reports local hub Kine pressure (database size,
+    slow SQL, compaction age).
+13. **`vectordb`** — runs `bin/k3dm-vectordb-status --json` and reports vector-store health (secret synced, pod
+    ready, rows, index age).
+14. **`alert_delivery`** — reports clusters whose Alertmanager cannot deliver any alert: a missing `configSecret`,
+    or a live route tree whose root is a null sink with no child routes.
+15. **`slack_app_config`** — checks the Slack app settings and rotates the config token pair when polling permits.
+16. **`slack_relay_reachable`** — probes the relay's `/slack/interactivity` and `/slack/commands` paths; an
+    unsigned POST must be answered `401`.
+
+The scheduled status check (`status_checks`, from `bin/cluster-status --json`) adds one more record when enabled.
 
 ### `data_layer` unknown — evidence → cause
 
@@ -297,7 +315,7 @@ Unknowns never count toward the two-signal threshold. Single-sensor flaps stay s
 - **Root cause: Vault sealed** — when `vault_seal` is degraded, the incident text starts
   `Root cause: Vault sealed (sealed: <pods>).`, names the other contributing sensors whose failures follow from it
   (for example `ESO failures listed below follow from it.`), and says the unseal watchdog retries every 5 minutes, so
-  there is nothing to approve unless Vault is still sealed after 15 minutes. No LLM is called for this incident, and r7
+  there is nothing to approve unless Vault is still sealed after 15 minutes. No LLM is called for this incident (none is called for any incident today), and r7
   (signing restore) is never proposed while Vault is sealed or its seal state is unknown. A seal alone opens no incident:
   like any sensor, `vault_seal` needs a second degraded sensor (usually `eso`, which can take several minutes to degrade).
 - **Recommended** — every repair card, with or without buttons, carries
@@ -306,11 +324,11 @@ Unknowns never count toward the two-signal threshold. Single-sensor flaps stay s
   `Hermes incident resolved at HH:MMZ without a repair` (or `after repair <ids>`), lists each withdrawn proposal, and
   says nothing needs approving; buttons on the old cards are refused.
 
-An LLM is called **only when an incident trips**, to phrase the summary — never for sensing. The
-default provider is **`gemini`** (a non-Claude agent); Claude is verify-only and **never authors** a
-summary (`correlator.py` refuses to call the LLM when the provider is `claude`). A **per-day call
-budget** (default 10) is enforced from day one; when the budget is exhausted or the call fails,
-Hermes falls back to a deterministic template. The summary is delivered one-way to the existing
+No LLM is called today: `bin/k3dm-hermes` calls `correlator.process` without an `llm` callable, so the summary is
+always the deterministic template. The correlator keeps a hook to phrase the summary on an incident trip — never for
+sensing. If a caller passes one, the default provider is **`gemini`** (a non-Claude agent); Claude is verify-only and
+**never authors** a summary (`correlator.py` refuses to call the LLM when the provider is `claude`). A **per-day call
+budget** (default 10) applies; when it is exhausted or the call fails, Hermes falls back to the template. The summary is delivered one-way to the existing
 Slack relay by [`slack.py`](../../scripts/lib/hermes/slack.py) — there is no inbound command path.
 
 ---
@@ -523,8 +541,8 @@ Keychain. A successful result prints the branch ref and its commit; it never pri
 | `K3DM_HERMES_HTTP_TIMEOUT` | `90` | Per-request HTTP timeout, seconds (authenticated `/api/v1/health` runs the full smoke test and is slow on a degraded cluster) |
 | `K3DM_HERMES_PROVIDER` | `k3s-hostinger` (set by the LaunchAgent template) | Cluster provider passed to the webhook query |
 | `K3DM_HERMES_CORRELATION_WINDOW` | `3` | Cycles in the correlation window |
-| `K3DM_HERMES_LLM_PROVIDER` | `gemini` | LLM provider on trip (never `claude` as author) |
-| `K3DM_HERMES_LLM_DAILY_BUDGET` | `10` | Max LLM calls per day before template fallback |
+| `K3DM_HERMES_LLM_PROVIDER` | `gemini` | LLM provider if a caller passes an LLM (none does today; never `claude` as author) |
+| `K3DM_HERMES_LLM_DAILY_BUDGET` | `10` | Max LLM calls per day before template fallback (no LLM is called today) |
 | `K3DM_HERMES_JITTER` | (unset) | When set, sleep 0–30s before sensing |
 | `K3DM_HERMES_AUDIT_RUN_BATS` | (unset) | When `1`, the monthly audit runs the webhook security-regression bats subset (Group B); otherwise reported "skipped" |
 | `K3DM_HERMES_APPROVAL_DRAIN_URL` | `https://k3dm-slack-relay.k3dm.workers.dev/hermes/approvals` (template) | Relay drain URL. Approvals are active only when Keychain `k3dm-hermes-approval-drain-token` also exists. |

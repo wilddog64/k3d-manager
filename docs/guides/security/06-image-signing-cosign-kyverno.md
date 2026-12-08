@@ -1,20 +1,22 @@
 # 06 — Image Signing / Attestation (cosign) + Kyverno Admission
 
-**Topic:** *image signing/attestation (cosign) + Kyverno admission — in progress*
-**Status:** ⚠️ **DESIGNED, NOT SHIPPED.** Full design locked in
-`docs/plans/v1.27.0-image-signing-cve-loop-closure.md`. Talk about it as *scoped and
-staged*, never as running in production.
+**Topic:** *image signing/attestation (cosign) + Kyverno admission — implemented in code*
+**Status:** **Implemented in code (v1.27.0); live deployment state: check `signing_status`.**
+Code: `scripts/plugins/signing.sh` and `make signing-restore`. Design in
+`docs/plans/v1.27.0-image-signing-cve-loop-closure.md`. Do not claim Kyverno enforcement is live
+without checking `signing_status` first.
 
 ---
 
 ## Honesty first
 
-This is the one item marked **"in progress."** That's an asset, not a gap — *if* it's
-framed right:
+This is the one item whose live state must be checked before you describe it. The code is in the
+repo (v1.27.0); whether Kyverno is deployed and enforcing is not recorded here. Frame it
+accurately:
 
-> "It's designed and scoped, staged Audit-before-Enforce, but I haven't shipped it
-> yet. I don't flip cryptographic admission enforcement on a live fleet without a
-> gap-closing Audit phase first."
+> "The signing code is implemented, staged Audit-before-Enforce. I check `signing_status`
+> for what is live. I don't flip cryptographic admission enforcement on a live fleet
+> without a gap-closing Audit phase first."
 
 That framing reflects *more* security maturity than claiming it's done — rushing
 enforcement is exactly how you wedge a cluster.
