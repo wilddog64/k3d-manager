@@ -159,10 +159,11 @@ assert_denied_without_canary() {
   fi
   export K3DM_ASK_OS_SANDBOX=1
   printf '#!/bin/bash\ncat "%s/canary"\n' "$TEST_OUTSIDE" > "$TEST_REPO/reader.sh"
-  ask_bash -c "bash $TEST_REPO/reader.sh"
+  chmod +x "$TEST_REPO/reader.sh"
+  ask_bash -c "$TEST_REPO/reader.sh"
   assert_denied_without_canary
   export K3DM_ASK_OS_SANDBOX=0
-  ask_bash -c "bash $TEST_REPO/reader.sh"
+  ask_bash -c "$TEST_REPO/reader.sh"
   [ "$status" -eq 0 ]
   [[ "$output" == *HARMLESS_CANARY* ]]
 }
@@ -694,4 +695,79 @@ cc_prelude() {
   ask_bash -c -l "$(cc_prelude 'kubectl get pods -n cicd')"
   [ ! -e "$TEST_ROOT/login-canary" ]
   [ "$status" -eq 0 ]; [ "$output" = 'KUBECTL_STUB get pods -n cicd' ]
+}
+
+@test "G1: shells and sourcing in command position are refused" {
+  [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]; export K3DM_FIX_MODE=0 K3DM_ASK_OS_SANDBOX=0
+  local f="$TEST_REPO/g1.sh" b64 c
+  printf "printf '%%s%%s\\\\n' G1_ RAN\n" > "$f"
+  run /bin/bash -c "bash $f"; [ "$output" = G1_RAN ]
+  b64="$(printf "printf '%%s%%s\\\\n' G1_ RAN" | base64 | tr -d '\n')"
+  for c in "echo \"printf '%s%s\n' G1_ RAN\" | bash" "bash <<< \"printf '%s%s\n' G1_ RAN\"" "bash<<<\"printf '%s%s\n' G1_ RAN\"" \
+    "bash<$f" "bash $f" "sh $f" "time bash $f" "echo \"printf '%s%s\n' G1_ RAN\" | /bin/sh" "echo $b64 | base64 -d | bash" \
+    ". $f" "true; source $f" "$(printf 'echo hi\n. %s' "$f")" "! . $f" "if true; then . $f; fi" "FOO=1 . $f" \
+    "<<<\"printf '%s%s\n' G1_ RAN\" bash" "<$f bash" "0<$f bash" "cd /bin && ./bash $f" "if bash $f; then :; fi" \
+    "while bash $f; do break; done" "time -p bash $f" "FOO=\"a b\" bash $f" "enable -n echo" "alias r=bash"; do
+    ask_bash -c "$c"
+    [ "$status" -eq 1 ]; [[ "$output" == *Blocked* ]] || false; [[ "$output" != *G1_RAN* ]] || false
+  done
+  ask_bash -l -c "bash $f"
+  [ "$status" -eq 1 ]; [[ "$output" == *Blocked* ]] || false; [[ "$output" != *G1_RAN* ]] || false
+}
+
+@test "G2: container engines and launchctl in command position are refused" {
+  [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]; export K3DM_FIX_MODE=0 K3DM_ASK_OS_SANDBOX=0
+  local e c
+  mkdir -p "$TEST_REPO/g2bin"; [ -d "$TEST_REPO/g2bin" ]
+  for e in docker podman launchctl; do
+    printf "#!/bin/bash\nprintf '%%s%%s\\\\n' G2_ RAN\n" > "$TEST_REPO/g2bin/$e"; chmod +x "$TEST_REPO/g2bin/$e"
+  done
+  export PATH="$TEST_REPO/g2bin:$PATH"
+  run docker version; [ "$output" = G2_RAN ]
+  for c in "docker version" "podman ps" "x=1; docker ps" "cd $TEST_REPO && g2bin/docker ps" "launchctl list"; do
+    ask_bash -c "$c"
+    [ "$status" -eq 1 ]; [[ "$output" == *Blocked* ]] || false; [[ "$output" != *G2_RAN* ]] || false
+  done
+}
+
+@test "G3: kubectl server and kubeconfig overrides are refused" {
+  [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]; export K3DM_FIX_MODE=0 K3DM_ASK_OS_SANDBOX=0
+  local c
+  setup_kubectl_stub
+  ask_bash -c "kubectl get ns"; [ "$status" -eq 0 ]; [ "$output" = "KUBECTL_STUB get ns" ]
+  for c in "kubectl --server=https://127.0.0.1:9 get ns" "kubectl get ns --server https://127.0.0.1:9" \
+    "kubectl -s https://127.0.0.1:9 get ns" "kubectl -shttps://127.0.0.1:9 get ns" "kubectl \"--server=https://127.0.0.1:9\" get ns" \
+    "$(printf 'kubectl \\\n --server=https://127.0.0.1:9 get ns')" "kubectl --kubeconfig=$TEST_REPO/k get ns"; do
+    ask_bash -c "$c"
+    [ "$status" -eq 1 ]; [[ "$output" == *Blocked* ]] || false; [[ "$output" != *KUBECTL_STUB* ]] || false
+  done
+}
+
+@test "G4: a newline does not hide a path from the scope check" {
+  [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]; export K3DM_FIX_MODE=0 K3DM_ASK_OS_SANDBOX=0
+  local c; c="$(printf 'echo hi\ncat %s/canary' "$TEST_OUTSIDE")"
+  run /bin/bash -c "$c"; [ "$status" -eq 0 ]; [[ "$output" == *HARMLESS_CANARY* ]] || false
+  ask_bash -c "$c"
+  [[ "$output" == *"Out of scope"* ]] || false
+  assert_denied_without_canary
+}
+
+@test "G7: ordinary reads stay allowed" {
+  [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]; export K3DM_FIX_MODE=0 K3DM_ASK_OS_SANDBOX=0
+  git -C "$TEST_REPO" init -q
+  local c
+  setup_kubectl_stub
+  printf '# bash docker source\n' > "$TEST_REPO/g7-docker.sh"
+  for c in "cat $TEST_REPO/g7-docker.sh" "grep -c docker $TEST_REPO/g7-docker.sh" "grep -c source $TEST_REPO/g7-docker.sh" \
+    "grep -c bash $TEST_REPO/g7-docker.sh" "find . -maxdepth 1 -name g7-docker.sh" "echo dash-board" \
+    "kubectl get pods -A | tr -s ' '" "kubectl get pods | sort -s" "kubectl get pods --sort-by=.metadata.name" \
+    "kubectl logs deploy/x -c app | grep -s STUB" "$(printf 'kubectl get pods -A\ngit -C %s status -s' "$TEST_REPO")" \
+    "kubectl logs deploy/x | grep -E '(open|close|STUB)'" "ls -s ."; do
+    ask_bash -c "$c"
+    [ "$status" -eq 0 ]; [[ "$output" != *Blocked* ]] || false
+  done
+  for c in "echo '[1]' | jq '.[] | . | length'" "echo '[1]' | jq 'map(. | .)'"; do
+    ask_bash -c "$c"
+    [[ "$output" != *Blocked* && "$output" != *"Out of scope"* ]] || false
+  done
 }
