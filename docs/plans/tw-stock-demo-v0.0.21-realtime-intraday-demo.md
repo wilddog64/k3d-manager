@@ -54,6 +54,14 @@ First symbols: 2330, 0050 and the TAIEX index. 台指期 (futures) is out of sco
    `GetSignRtnContent`, `WriteCertToCSP`), is referenced by none of the three quote DLLs: it serves order signing, not
    quotes. Still to prove on Linux x86_64: the DLLs load under Mono (or modern .NET), login and ticks arrive, and Big5
    text decodes (code-page support). That probe comes before any host decision.
+8. **Mono runs the quote library offline** (Claude, m2 OrbStack, `mono:6.12.0.182` `linux/arm64`, `--network none`,
+   2026-12-08): the four quote DLLs load and resolve (QuoteCom 46 types, Package 369); cp950 encodes `台積電` as
+   `A5-78-BF-6E-B9-71` and round-trips; `new QuoteCom("", 8000, "API", <sample token>)` succeeds (it validates the
+   token offline: a dummy throws `token error`); handlers attach; `Connect2Quote` to closed `127.0.0.1:8000` returns and
+   the library thread fires `OnGetStatus` `CONNECT_FAIL (1)` then `DISCONNECTED (2)`; `Logout` and `Dispose` exit clean.
+   The status `msg` bytes are not Big5 (likely UTF-8; check on a real login). `linux/amd64` under emulation on Apple
+   silicon aborts inside Mono's own start-up (`CultureInfo`/console, before any KGI code): x86_64 must be tested on real
+   x86_64 hardware. Still to prove: real login and ticks under Mono (needs the network and the friend at the keyboard).
 
 ## Open decisions (Stage 0, before a spec)
 
