@@ -131,3 +131,4 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 - 2026-12-07 — Ideas rows added: security rules as machine policy (conftest/OPA + existing Kyverno), glossary of platform nouns; from the ontology-guardrails talk discussion.
 - 2026-12-07 — CI fix v149-p1-ci-sandbox-exec LANDED 26442d17 (gate: macOS + Linux py3.12 docker + lint). Waiting on CI for promote.
 - 2026-12-07 — Filed docs/bugs/2026-12-07-ask-allowed-commands-not-audited.md (P2 security, A09; standing track; spec after ask-b lands, same file). From Uber "Securing AI agents" discussion.
+- 2026-12-07 — Ideas row: OWASP LLM/agentic threat checklist walk (security track). Operator promoting 350d571e on m5 now (CI 7/7 green); local commits held unpushed until promote finishes.
