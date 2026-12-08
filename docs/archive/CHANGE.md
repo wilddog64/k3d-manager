@@ -1,3 +1,5 @@
+> **Archived 2026-12-08.** Superseded by the root `CHANGELOG.md`; last entry here is v1.4.4. Kept as history, not maintained.
+
 # Changes - k3d-manager
 
 ## [Unreleased]

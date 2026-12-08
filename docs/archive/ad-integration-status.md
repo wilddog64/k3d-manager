@@ -1,3 +1,5 @@
+> **Archived 2026-12-08.** A 2025 status snapshot of AD integration with Jenkins (deprecated). The scripts and docs it names (`bin/test-jenkins-auth.sh`, `directory-service-interface.md`) do not exist. Kept as history, not maintained.
+
 # Active Directory Integration Status
 
 **Date:** 2025-11-19

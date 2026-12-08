@@ -1,3 +1,5 @@
+> **Archived 2026-12-08.** Release notes for v1.1.0 (2025). Jenkins, featured below, is now deprecated and off by default. Kept as history, not maintained.
+
   # v1.1.0
 
   ## Highlights
