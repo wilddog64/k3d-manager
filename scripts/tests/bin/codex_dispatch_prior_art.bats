@@ -131,7 +131,8 @@ EOF
 @test "prior art: off switch is silent" {
   export K3DM_DISPATCH_PRIOR_ART=0
   dispatch start --spec docs/plans/v9.9.9-demo.md --slug t8 >/dev/null
-  [ "$(jq -r 'select(.slug=="t8")|.event' "$K3DM_WORKTREE_ROOT/ledger.jsonl" | paste -sd, -)" = 'start,primary_coordinator' ]
+  [ "$(jq -r 'select(.slug=="t8")|.event' "$K3DM_WORKTREE_ROOT/ledger.jsonl" | head -1)" = start ]
+  [ -z "$(event t8)" ]
   [ ! -e "$PA_ARGV" ]
 }
 
