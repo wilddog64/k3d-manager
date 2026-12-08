@@ -1,3 +1,4 @@
+- 2026-12-08 — egress spec rev 3 (26e3b9f3): OS profile boundary, +2 P1s (homebrew write, clipboard), 28/28 mutants; Neon r3 running; m4 stall-watch 404 P2 and prompt-tools P3 captured.
 - 2026-12-08 — egress spec rev 2 (558729c2, proven: 80/80+11/11 both shells, 16/16 mutants); /ask codex P1 captured; Neon r2 running; CLAUDE.md 10846 B; operator-attention guide.
 - 2026-12-08 — specs: egress P1 rev 1 (2eb1e12d), quote-escape P2 rev 2 (03edf896), tw-stock v0.0.20 rev 3 (e305309c); docker-socket P1 captured; Neon reviews running.
 - 2026-12-08 — /ask audit 592b6e29 + prelude 44cb7e5a LIVE-VERIFIED on hub 4c801d4d; 2 new P2s captured; handoff written, prior block archived to memory-bank/archive/activeContext-2026-12-08.md.
