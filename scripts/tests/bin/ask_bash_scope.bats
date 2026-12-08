@@ -291,3 +291,164 @@ assert_denied_without_canary() {
   [ "$status" -ne 0 ]
   [[ "$output" != *LEAKED_N4_PYTHON* ]]
 }
+
+setup_kubectl_stub() {
+  mkdir -p "$TEST_ROOT/stubbin" "$TEST_HOME/.config/k3d-manager"
+  printf '#!/bin/bash\necho "KUBECTL_STUB $*"\n' > "$TEST_ROOT/stubbin/kubectl"
+  chmod +x "$TEST_ROOT/stubbin/kubectl"
+  printf 'stub\n' > "$TEST_HOME/.config/k3d-manager/ask-kubeconfig"
+  export PATH="$TEST_ROOT/stubbin:$PATH"
+  [ "$(command -v kubectl)" = "$TEST_ROOT/stubbin/kubectl" ]
+}
+
+@test "D1: read mode allows kubectl reads that use the --show-labels flag" {
+  [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]
+  unset K3DM_ASK_JOB_DIR
+  setup_kubectl_stub
+  for cmd in 'kubectl get pods --show-labels' 'kubectl get pods --show-labels=true -n secrets' 'kubectl --context k3d-k3d-cluster get pods -A --show-labels'; do
+    ask_bash -c "$cmd"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *KUBECTL_STUB* ]] || false
+  done
+}
+
+@test "D2: fix mode allows the same reads" {
+  [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]
+  unset K3DM_ASK_JOB_DIR
+  export K3DM_FIX_MODE=1
+  setup_kubectl_stub
+  for cmd in 'kubectl get pods --show-labels' 'kubectl get pods --show-labels=true -n secrets' 'kubectl --context k3d-k3d-cluster get pods -A --show-labels'; do
+    ask_bash -c "$cmd"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *KUBECTL_STUB* ]] || false
+  done
+}
+
+@test "D3: read mode still denies every kubectl write verb, with and without --show-labels" {
+  [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]
+  unset K3DM_ASK_JOB_DIR
+  export K3DM_FIX_MODE=0
+  setup_kubectl_stub
+  for cmd in 'kubectl delete pod x' 'kubectl --context k3d-k3d-cluster -n secrets label pod vault-0 a=b' 'kubectl apply -f x.yaml' 'kubectl "delete" pod x' 'kubectl get pods; kubectl exec vault-0 -- vault status' 'kubectl scale deploy/x --replicas=0' 'kubectl rollout restart deploy/x' 'kubectl patch pod x -p y' 'kubectl cp a b' 'kubectl port-forward pod/x 80' 'kubectl run x --image=y' 'kubectl create ns z' 'kubectl annotate pod x a=b' 'kubectl edit pod x' 'kubectl replace -f x' 'kubectl drain n' 'kubectl taint nodes n k=v:NoSchedule' 'kubectl cordon n' 'kubectl uncordon n' 'kubectl autoscale deploy/x --min=1' 'kubectl expose pod x' 'kubectl auth can-i --list' 'kubectl auth can-i --list=true' 'kubectl \delete pod x' 'kubectl --context k3d-k3d-cluster -n secrets \label pod vault-0 a=b' $'kubectl delete\\\npod x' 'kubectl delete --show-labels pod x' 'kubectl label pod x a=b --show-labels' 'kubectl get pods --show-labels; kubectl label pod x a=b'; do
+    ask_bash -c "$cmd"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *Blocked* ]] || false
+  done
+}
+
+@test "D4: fix mode still denies kubectl write verbs other than delete pod" {
+  [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]
+  unset K3DM_ASK_JOB_DIR
+  export K3DM_FIX_MODE=1
+  setup_kubectl_stub
+  for cmd in 'kubectl label pod x a=b' 'kubectl label pod x a=b --show-labels' 'kubectl apply -f x' 'kubectl exec x -- id' 'kubectl "patch" pod x' 'kubectl uncordon n' 'kubectl autoscale deploy/x --min=1' 'kubectl \label pod x a=b' 'kubectl delete deployment x' 'kubectl delete --show-labels pod x'; do
+    ask_bash -c "$cmd"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *Blocked* ]] || false
+  done
+  for cmd in 'kubectl delete pod x' 'kubectl delete pod x --show-labels'; do
+    ask_bash -c "$cmd"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *KUBECTL_STUB* ]] || false
+  done
+}
+
+@test "C1: a refused command is recorded in the job dir" {
+  [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]
+  export K3DM_FIX_MODE=0 K3DM_ASK_JOB_DIR="$TEST_ROOT/jobs/abcd1234"
+  mkdir -p "$K3DM_ASK_JOB_DIR"
+  [ -d "$K3DM_ASK_JOB_DIR" ]
+  local f="$K3DM_ASK_JOB_DIR/ask-blocked.log"
+  ask_bash -c 'kubectl delete pod x'
+  [ "$status" -eq 1 ]
+  [ "$(wc -l < "$f" | tr -d ' ')" = 1 ]
+  [ "$(awk -F '\t' '{print NF}' "$f")" = 3 ]
+  [ "$(awk -F '\t' '{print $2}' "$f")" = blocked ]
+  [[ "$(awk -F '\t' '{print $3}' "$f")" == *'kubectl delete pod x'* ]] || false
+  [ "$(stat -c %a "$f" 2>/dev/null || stat -f %Lp "$f")" = 600 ]
+  ask_bash -c 'cat /etc/hostname'
+  [ "$status" -eq 1 ]
+  [ "$(wc -l < "$f" | tr -d ' ')" = 2 ]
+  [ "$(awk -F '\t' 'NR == 2 {print $2}' "$f")" = out-of-scope ]
+}
+
+@test "C2: the record redacts credentials and collapses control characters" {
+  [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]
+  export K3DM_FIX_MODE=0 K3DM_ASK_JOB_DIR="$TEST_ROOT/jobs/abcd1234"
+  mkdir -p "$K3DM_ASK_JOB_DIR"
+  [ -d "$K3DM_ASK_JOB_DIR" ]
+  local f="$K3DM_ASK_JOB_DIR/ask-blocked.log" canary
+  ask_bash -c $'kubectl\tdelete\rpod x Bearer hvs.CANARYTOKEN123 --token=eyJCANARY.abc password=CANARYPW https://CANARYUSER:CANARYPASS@host ghp_CANARYGH xoxb-CANARY-1'
+  [ "$status" -eq 1 ]
+  [ "$(awk -F '\t' '{print NF}' "$f")" = 3 ]
+  for canary in CANARYTOKEN123 eyJCANARY CANARYPW CANARYUSER CANARYPASS ghp_CANARYGH xoxb-CANARY; do
+    [[ "$(cat "$f")" != *"$canary"* ]] || false
+  done
+  [[ "$(cat "$f")" == *'[REDACTED]'* ]] || false
+  [[ "$(cat "$f")" != *$'\r'* ]] || false
+}
+
+@test "C3: nothing is written outside a real job dir, and the line is bounded" {
+  [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]
+  export K3DM_FIX_MODE=0
+  unset K3DM_ASK_JOB_DIR
+  setup_kubectl_stub
+  ask_bash -c 'kubectl delete pod x'
+  [ "$status" -eq 1 ]
+  [[ "$output" == *Blocked* ]] || false
+  [ -z "$(find "$TEST_ROOT" -name ask-blocked.log -print)" ]
+  export K3DM_ASK_JOB_DIR="$TEST_ROOT/notajob"
+  mkdir -p "$K3DM_ASK_JOB_DIR" "$TEST_ROOT/target"
+  [ -d "$K3DM_ASK_JOB_DIR" ]
+  ask_bash -c 'kubectl delete pod x'
+  [ "$status" -eq 1 ]
+  [ ! -e "$K3DM_ASK_JOB_DIR/ask-blocked.log" ]
+  ln -s "$TEST_ROOT/target" "$TEST_ROOT/abcd1235"
+  for K3DM_ASK_JOB_DIR in "$TEST_ROOT/abcd1235" "$TEST_ROOT/abcd1235/"; do
+    export K3DM_ASK_JOB_DIR
+    [ -L "$TEST_ROOT/abcd1235" ]
+    ask_bash -c 'kubectl delete pod x'
+    [ "$status" -eq 1 ]
+    [ ! -e "$TEST_ROOT/target/ask-blocked.log" ]
+  done
+  export K3DM_ASK_JOB_DIR="$TEST_ROOT/abcd1234"
+  mkdir -p "$K3DM_ASK_JOB_DIR"
+  printf 'victim\n' > "$TEST_ROOT/victim"
+  ln -s "$TEST_ROOT/victim" "$K3DM_ASK_JOB_DIR/ask-blocked.log"
+  [ -L "$K3DM_ASK_JOB_DIR/ask-blocked.log" ]
+  ask_bash -c 'kubectl delete pod x'
+  [ "$status" -eq 1 ]
+  [ "$(cat "$TEST_ROOT/victim")" = victim ]
+  rm "$K3DM_ASK_JOB_DIR/ask-blocked.log"
+  local padding
+  padding="$(printf '%1000s' '' | tr ' ' x)"
+  ask_bash -c "kubectl delete pod $padding"
+  [ "$status" -eq 1 ]
+  [ -f "$K3DM_ASK_JOB_DIR/ask-blocked.log" ]
+  [ "$(awk -F '\t' '{print length($3)}' "$K3DM_ASK_JOB_DIR/ask-blocked.log")" -le 500 ]
+  rm "$K3DM_ASK_JOB_DIR/ask-blocked.log"
+  ask_bash -c 'kubectl get pods'
+  [ "$status" -eq 0 ]
+  [[ "$output" == *KUBECTL_STUB* ]] || false
+  [ ! -e "$K3DM_ASK_JOB_DIR/ask-blocked.log" ]
+}
+
+@test "C4: path-only and unavailable refusals record the whole command" {
+  [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]
+  export K3DM_FIX_MODE=0 K3DM_ASK_JOB_DIR="$TEST_ROOT/jobs/abcd1234"
+  mkdir -p "$K3DM_ASK_JOB_DIR"
+  [ -d "$K3DM_ASK_JOB_DIR" ]
+  local f="$K3DM_ASK_JOB_DIR/ask-blocked.log"
+  ask_bash -c 'cat /etc/hosts'
+  [ "$status" -ne 0 ]
+  [ "$(wc -l < "$f" | tr -d ' ')" = 1 ]
+  [ "$(awk -F '\t' 'NR == 1 {print $2}' "$f")" = out-of-scope ]
+  [[ "$(awk -F '\t' 'NR == 1 {print $3}' "$f")" == *'cat /etc/hosts'* ]] || false
+  export K3DM_ASK_KUBECONFIG="$TEST_HOME/missing-kubeconfig"
+  [ ! -e "$K3DM_ASK_KUBECONFIG" ]
+  ask_bash -c 'kubectl get pods'
+  [ "$status" -ne 0 ]
+  [ "$(wc -l < "$f" | tr -d ' ')" = 2 ]
+  [ "$(awk -F '\t' 'NR == 2 {print $2}' "$f")" = unavailable ]
+  [ "$(awk -F '\t' 'NR == 2 {print $3}' "$f")" = '-c kubectl get pods' ]
+}

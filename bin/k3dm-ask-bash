@@ -8,18 +8,45 @@ K3DM_REPO="${K3DM_REPO_ROOT:-${HOME}/src/gitrepo/personal/k3d-manager}"
 SHOPPING_CARTS_ROOT="${K3DM_SHOPPING_CARTS_ROOT:-${HOME}/src/gitrepo/personal/shopping-carts}"
 FIX_MODE="${K3DM_FIX_MODE:-0}"
 
+_record_block() {
+  local dir="${K3DM_ASK_JOB_DIR:-}" line log id_re='^[0-9a-f]{8}$'
+  while [[ "$dir" == */ && "$dir" != "/" ]]; do dir="${dir%/}"; done
+  [[ -n "$dir" && ! -L "$dir" && -d "$dir" ]] || return 0
+  [[ "$(basename -- "$dir")" =~ $id_re ]] || return 0
+  log="$dir/ask-blocked.log"
+  [[ ! -L "$log" ]] || return 0
+  line="${1//$'\n'/ }"
+  line="${line//$'\r'/ }"
+  line="${line//$'\t'/ }"
+  line="$(printf '%s' "$line" | sed -E \
+    -e 's/([Bb]earer|[Bb]asic)[[:space:]]+[^[:space:]"'\'']+/\1 [REDACTED]/g' \
+    -e 's/(--?(token|password|passwd|secret|api-?key)[= ])[^[:space:]]+/\1[REDACTED]/g' \
+    -e 's/((password|passwd|secret|token|api[_-]?key|credential)[=:])[^[:space:]"'\'']+/\1[REDACTED]/g' \
+    -e 's/hvs\.[A-Za-z0-9_-]+/[REDACTED]/g' \
+    -e 's/gh[pousr]_[A-Za-z0-9_]+/[REDACTED]/g' \
+    -e 's/github_pat_[A-Za-z0-9_]+/[REDACTED]/g' \
+    -e 's/xox[a-z]-[A-Za-z0-9-]+/[REDACTED]/g' \
+    -e 's/xapp-[A-Za-z0-9-]+/[REDACTED]/g' \
+    -e 's/eyJ[A-Za-z0-9_.-]+/[REDACTED]/g' \
+    -e 's#://[^:@/[:space:]]+:[^@/[:space:]]+@#://[REDACTED]@#g')" || return 0
+  ( umask 077; printf '%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$2" "${line:0:500}" >> "$log" ) 2>/dev/null || true
+}
+
 _deny() {
+  _record_block "$*" blocked
   echo "❌ Blocked: '$*' — operation not permitted for /ask agents." >&2
   exit 1
 }
 
 _deny_scope() {
+  _record_block "$CMD" out-of-scope
   echo "❌ Out of scope: '$*' — agents are limited to k3d-manager and shopping-cart repos." >&2
   exit 1
 }
 
 # Reconstruct the command string for pattern matching
 CMD="$*"
+_KUBECTL_SCAN="${CMD//--show-labels/ }"
 
 if [[ "$FIX_MODE" == "1" ]]; then
   # ── Fix mode: allow make fix-* targets + narrow kubectl/argocd ops ───────────
@@ -38,7 +65,7 @@ if [[ "$FIX_MODE" == "1" ]]; then
     if echo "$CMD" | grep -E '\bkubectl\b.*\bdelete\b' >/dev/null && ! echo "$CMD" | grep -E '\bkubectl\b.*delete\s+pod' >/dev/null; then
       _deny "$CMD"
     fi
-    if echo "$CMD" | grep -E '\bkubectl\b.*(apply|create|edit|patch|replace|scale|cordon|drain|taint|label|annotate|expose|run\b|cp\b|exec\b|port-forward)' >/dev/null; then
+    if echo "$_KUBECTL_SCAN" | grep -E '\bkubectl\b.*(apply|create|edit|patch|replace|scale|cordon|drain|taint|label|annotate|expose|run\b|cp\b|exec\b|port-forward)' >/dev/null; then
       _deny "$CMD"
     fi
   fi
@@ -59,7 +86,7 @@ else
   # ── Read-only mode (default) ─────────────────────────────────────────────────
 
   # kubectl write operations
-  if echo "$CMD" | grep -E '\bkubectl\b.*(delete|apply|create|edit|patch|replace|rollout restart|scale|cordon|drain|taint|label|annotate|expose|run\b|cp\b|exec\b|port-forward|auth can-i --list)' >/dev/null; then
+  if echo "$_KUBECTL_SCAN" | grep -E '\bkubectl\b.*(delete|apply|create|edit|patch|replace|rollout restart|scale|cordon|drain|taint|label|annotate|expose|run\b|cp\b|exec\b|port-forward|auth can-i --list)' >/dev/null; then
     _deny "$CMD"
   fi
 
@@ -289,6 +316,7 @@ export KUBECONFIG="$_ASK_KUBECONFIG_FILE"
 export KUBECACHEDIR="$_ASK_KUBE_CACHE"
 _kubectl_word='(^|[^[:alnum:]_])kubectl([^[:alnum:]_]|$)'
 if [[ "$CMD" =~ $_kubectl_word ]] && [[ ! -f "$_ASK_KUBECONFIG_FILE" || ! -s "$_ASK_KUBECONFIG_FILE" || ! -r "$_ASK_KUBECONFIG_FILE" ]]; then
+  _record_block "$CMD" unavailable
   echo "❌ kubectl is unavailable: the /ask read-only kubeconfig is missing (operator: make ask-readonly-apply && make ask-readonly-refresh)." >&2
   exit 1
 fi
