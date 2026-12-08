@@ -1,11 +1,11 @@
 # /ask claude: every command refused — the wrapper rejects Claude Code's own shell prelude (pre-existing, found in the 592b6e29 live checks)
 
-**Status:** OPEN — captured 2026-12-08 by Claude from the live checks after promote 6ca9d178
+**Status:** LANDED 44cb7e5a — spec `docs/plans/v1.49.0-fix-ask-claude-shell-prelude.md` rev 3, Luna `v149-ask-prelude` (1 resume: P6 bash 3.2 construction); Claude-verified 2026-12-08 (73/73 + 11/11 in bash 5 and 3.2, 9/9 mutants killed in both shells); live E2 pending
 **Priority:** P2 (`/ask claude` runs no command; workaround `/ask gemini`). Enabling work for the v1.49.0 /ask audit P1: its live E2-E4 cannot pass until Claude can run a command.
 **Introduced by:** pre-existing (since the wrapper became the claude child's `SHELL`; 592b6e29 kept the same behaviour by pinning `CLAUDE_CODE_SHELL`)
 **Should have been caught by:** live check (no live check ever ran a command through `/ask claude` and checked that it ran)
 **Introducing change reviewed:** unknown
-**Waiting on:** fix running — since 2026-12-08 (spec `docs/plans/v1.49.0-fix-ask-claude-shell-prelude.md` rev 3, Neon 2 rounds, intents approved; Luna `v149-ask-prelude`)
+**Waiting on:** live check — since 2026-12-08 (promote past 44cb7e5a, then `/ask what pods are running in cicd?`)
 **Prior art:** `docs/bugs/2026-12-08-ask-claude-filing-write-anywhere-and-hooks-run-unsandboxed.md` (manual) — the fix that introduced this; `make find-similar-docs` not run
 
 ## What happened
