@@ -1,6 +1,6 @@
 # Blind review brief — v1.49.0 P2 security fix (/ask command audit log, claude tool lockdown)
 
-**Status:** REVIEW BRIEF round 3 — 2026-12-08 (spec rev 3 applies round 2, see its Rev 3 table; spec rev 2: round 1 findings applied, see the spec's Rev 2 table; scope widened to P1 Write confinement and hooks) · reviewer: Neon high (blind; touches two security controls)
+**Status:** REVIEW BRIEF round 4 — 2026-12-08 (spec rev 4 applies round 3, see its Rev 4 table; spec rev 3 applies round 2, see its Rev 3 table; spec rev 2: round 1 findings applied, see the spec's Rev 2 table; scope widened to P1 Write confinement and hooks) · reviewer: Neon high (blind; touches two security controls)
 **Repo / branch:** k3d-manager `k3d-manager-v1.49.0`, read only
 **Intent approved:** operator, 2026-12-07
 **Intent approval words:** "go ahead to write the specc for P2 allowed-command audit bug" (covers writing and blind-reviewing this spec; the spec's own intents are approved separately)
@@ -43,6 +43,9 @@ contract readers found by grep; bash 3.2 safety.
 
 8. Round 3: is each round-2 finding fixed (Rev 3 table)? Check the new redaction lines, W4, A7, the `CLAUDE_CODE_SHELL`
    set and `CLAUDE_CODE_SHELL_PREFIX` pop, and that fact 13 (pipe-to-shell, egress) is correctly left to its own spec.
+
+9. Round 4: is each round-3 finding fixed (Rev 4 table)? Above all W4's locale guard: can any check still run outside
+   `LC_ALL=C`, can the restore leak C into the command or skip a path to `exec`, does A7 kill both its mutants?
 
 ## Output
 

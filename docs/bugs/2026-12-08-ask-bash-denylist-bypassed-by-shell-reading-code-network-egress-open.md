@@ -30,6 +30,10 @@ Proof (m4, `/bin/bash` 3.2, production wrapper with the macOS sandbox on, 2026-1
 interpreter execs but has no `network*` deny. Filing-mode Write (now confined to `docs/issues/**`) adds a file source for
 the same bypass.
 
+Related (Neon round 3, checked by Claude 2026-12-08): a newline in the command skips the path-scope loop —
+`read -r -a _tokens <<< "$_scope_text"` (`:244`) reads only the first line, so `-c $'echo hi\ncat /etc/hosts'` prints
+the file while `-c 'echo hi; cat /etc/hosts'` is refused (out of scope). The denylist `grep`s still see every line.
+
 ## Impact
 
 Untrusted text reaching an /ask (pod logs, issue text) can steer the agent to run any command the denylist exists to
