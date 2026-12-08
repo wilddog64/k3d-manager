@@ -1,4 +1,4 @@
-# Blind review brief — v1.49.0 /ask claude shell-prelude unwrap (spec rev 1)
+# Blind review brief — v1.49.0 /ask claude shell-prelude unwrap (spec rev 2, round 2)
 
 **Status:** REVIEW BRIEF — 2026-12-08 · reviewer: Neon high (blind; the change edits a security wrapper's input handling)
 **Repo / branch:** k3d-manager `k3d-manager-v1.49.0`, read only
@@ -18,6 +18,13 @@ The spec `docs/plans/v1.49.0-fix-ask-claude-shell-prelude.md` against the curren
 | `bin/k3dm-ask-bash` | the wrapper Part W1 changes |
 | `scripts/tests/bin/ask_bash_scope.bats` | where P1-P8 go |
 | `scripts/lib/webhook/agent.py` | how the claude child is given the wrapper (`CLAUDE_CODE_SHELL`) |
+
+## Round 2
+
+Rev 2 applies all seven round 1 findings (decode via variables for bash 3.2; P7 snapshot form; P6 rebuilt with
+an allowed inner command, prefix and bare-quote cases and a `builtin` check; `source` path class; P2 snapshot and cwd
+canaries; Contract readers; `cc_prelude` by prefix/suffix split). Check each fix, then look for anything new. Claude
+reran the Part W1 code under `/bin/bash` 3.2.57 and bash 5.3.20 (fact 6, 11/11).
 
 ## Questions
 
