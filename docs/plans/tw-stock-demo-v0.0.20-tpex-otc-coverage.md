@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.20 — 上櫃 (TPEx/OTC) valuation and institutional flows
 
-**Status:** SPEC rev 3 — 2026-12-08; Change 4 filled from the weekday captures (Mon 12-07 and Tue 12-08): schedule `30 12 * * 1-5`; intents approved 2026-12-08; sources proven 2026-12-06 (fixtures `6942cde`)
+**Status:** LANDED a66c13b on tw-stock-demo `v0.0.20` (Luna `tsd-v0020-tpex`; Claude-verified 2026-12-08: lint, pytest 60, test-sql 7, red on 6942cde, 9 mutants killed; offline_tested). Live E2 after the release PR merges and the next 12:30Z weekday run
 **Filed:** 2026-12-05
 **Operator decision (2026-12-05):** "yes" to filing a plan stub for TPEx coverage (OOB project: no ideas row)
 **Operator decision (2026-12-06):** "go with your recommendation" — v0.0.20 is valuation and flows only; the TPEx index moves to a later version as accumulate-from-now (no history source); weekday publish-time captures taken by Claude on Mon 2026-12-07.
