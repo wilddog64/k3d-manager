@@ -1,11 +1,11 @@
 # /ask claude: filing-mode Write can change any repo file, and project and user hooks run outside the sandbox on every ask
 
-**Status:** OPEN — fix folded into `docs/plans/v1.49.0-fix-ask-command-audit-log.md` rev 2 (operator, 2026-12-08)
+**Status:** LANDED 592b6e29 — `docs/plans/v1.49.0-fix-ask-command-audit-log.md` rev 5a, Luna (`v149-ask-audit-log`), verified offline by Claude 2026-12-08 (bash 5 and 3.2, A6 in Linux, 29 mutants killed, red on pre-fix); live E2-E4 pending
 **Priority:** P1 (security; blocks the v1.49.0 release PR; operator "Fold in, raise to P1 (Recommended)")
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-12-08 (spec rev 2: hub probe done; Neon round 2 and intents pending)
+**Waiting on:** live check — since 2026-12-08 (promote past 592b6e29, then E2-E4; Neon diff review)
 **Prior art:** docs/bugs/2026-12-07-ask-allowed-commands-not-audited.md (read) — found while writing its fix spec (Neon
 round 1 finding 9 flagged filing Write scope; Claude proved the escalation). Related P1 73614c69 (read-only kubeconfig)
 covers kubectl, not file writes or hooks.
@@ -41,3 +41,11 @@ setting sources loaded.
   scratch hook not run; the model call is "Not logged in" over ssh (no Keychain, with or without the new flags), so login
   and Write scope on the hub were proven by the operator in m5 tmux (2026-12-08T01:39Z, 2.1.337): `Bash,Write` wrote
   `bin/evil.sh`; `Bash,Edit(docs/issues/**)` refused it and wrote the issue file; `hook=no`; read-only answered `OK`.
+
+## Fix commit
+
+592b6e29 `fix(ask): one command log for every /ask command; claude confined to its tools, docs/issues writes and no hooks
+(P1)` on `k3d-manager-v1.49.0`. Offline evidence: bats 65/65 (A6 skipped on macOS, run separately in a Linux container:
+pass; fails on pre-fix and on the allowed-above-check mutant) under bash 5 and `/bin/bash` 3.2; webhook `k3dm-ask-bash`
+11/11 both shells; `pytest scripts/tests/bin/test_webhook_ask*.py` 103 passed; lint-python and shellcheck clean;
+A1-A3, A7, T1-T3 red on pre-fix; 29 named mutants killed.
