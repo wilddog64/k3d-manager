@@ -5,7 +5,8 @@
 **Introduced by:** pre-existing
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-12-07 (after ask-b lands; same file `bin/k3dm-ask-bash`)
+**Waiting on:** dispatch — since 2026-12-07 (fix spec `docs/plans/v1.49.0-fix-ask-command-audit-log.md` rev 1: Neon review and intent approval pending)
+**Fix spec scope (operator 2026-12-07):** one `ask-commands.log`; claude limited to `--tools` + `--strict-mcp-config` (built-in Read bypassed the wrapper, proven on m4 2.1.339); codex split to `docs/bugs/2026-12-07-codex-ask-commands-not-audited.md`; replay tool deferred.
 **Prior art:** none above threshold — passes 1-2 (slug; `ask-blocked.log`, "audit log"/"allowed command" with `ask`) found no match; pass 3 not run (m4 index unavailable)
 **Category:** security, OWASP A09 (security logging and monitoring failures); zero-trust track (`docs/security/zero-trust.md`)
 
