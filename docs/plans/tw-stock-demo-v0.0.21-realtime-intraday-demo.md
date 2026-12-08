@@ -1,0 +1,65 @@
+# tw-stock-demo v0.0.21 — private real-time intraday demo (分時走勢, 均價, 五檔, 分時明細) from KGI QuoteCom
+
+**Status:** DRAFT — plan stub, 2026-12-08. Nothing built; not reviewed; no intents.
+**Filed:** 2026-12-08
+**Operator decision (2026-12-08):** "yes, do that in tw-stock-demo but keep the orignal non-realtime." (OOB project: plan
+stub, no ideas row)
+**Intent approved:** (pending)
+**Repo / branch:** `wilddog64/tw-stock-demo`; branch `v0.0.21` from `main` after v0.0.20 merges
+**Parent idea:** Stage 1 of tw-stock-demo `docs/future-broker-integration.md` (broker API as a market-data source,
+read-only)
+
+## Goal
+
+A private demo that draws, live during Taipei trading hours, what the friend's screenshot shows:
+
+| Panel | What it shows |
+|---|---|
+| 分時走勢 | one bar per minute (high to low), red up / green down |
+| 均價 | cumulative VWAP since the open (Σ price×size ÷ Σ size), not an N-period MA |
+| Tooltip | per minute: open, high, low, close, change, minute volume, day volume |
+| 五檔 | five bid and five ask levels with size bars (stocks and ETFs only) |
+| 分時明細 | newest trades: time, price, change, size |
+| 加權指數 | index line only (an index has no bid/ask or 五檔) |
+
+First symbols: 2330, 0050 and the TAIEX index. 台指期 (futures) is out of scope until a futures quote source is proven.
+
+## Hard boundary: the existing demo does not change
+
+- The public, delayed demo stays exactly as it is: TWSE/TPEx open data, the TWSE MIS delayed poller, the Grafana
+  dashboards, the shared TAIEX dashboard. No real-time value ever reaches a public or shared panel, metric or export.
+- Real-time data is private to the operator and the friend (TWSE real-time redistribution rules). Separate storage,
+  separate dashboard or page, separate access.
+- Removing v0.0.21 must leave the delayed demo working unchanged (its own tests prove this).
+
+## Proven facts (operator's friend's KGI account, VM `kgi-tsec-test` on m2, 2026-12-08)
+
+1. Login to KGI QuoteCom works; credentials are typed by their holder (`getpass`), never seen by Claude.
+2. `SubQuotesMatch` / `SubQuotesMatchOdd` stream trade ticks: time to the millisecond (e.g. `94715508` = 09:47:15.508),
+   price, size, day volume. Board-lot sizes are in **lots**, odd-lot sizes in **shares**.
+3. `SubQuotesDepth` / `SubQuotesDepthOdd` stream five-level depth several times a second for 2330.
+4. `RetriveLastPriceStock` / `...Odd` return a snapshot (last trade, day volume, open, high, five levels): used to seed
+   state on start or reconnect.
+5. The library is a Windows .NET DLL called through pythonnet (x64 Python on Windows ARM); enum values must be compared
+   with `int()` (pythonnet 3). Unsubscribe, `Logout()`, `Dispose()` on exit, or the next login can fail with code 3.
+6. Not yet tried: `SubQuotesNewIndex` / `RetriveLastNewIndex` (index), any futures quote.
+
+## Open decisions (Stage 0, before a spec)
+
+1. **KGI terms:** may the operator run software on the friend's API account, and may two people view the output?
+   Read the API agreement; ask KGI if unclear.
+2. **Where it runs:** the collector must run on Windows (the DLL). Options: the m2 VM as now; a small always-on Windows
+   host. The chart side could be the hub Grafana (private datasource and folder) or a self-contained local web page.
+3. **Transport:** collector → a local socket or file → the chart side; no cloud relay.
+4. **Storage:** in-memory for the day only, or keep minute bars (not raw ticks) for replay.
+5. **Who opens it:** operator only, or operator and friend; how access is enforced (not the public Grafana org).
+
+## Out of scope
+
+Orders of any kind (Stages 2-4 of `docs/future-broker-integration.md`), futures, sharing real-time data outside the
+two people, storing credentials anywhere.
+
+## Next step
+
+Answer the Open decisions with the operator, then write the spec (Acceptance with offline tests from captured tick
+fixtures: minute-bar building, VWAP, lot/share units, reconnect from a snapshot) and get a blind Neon review.
