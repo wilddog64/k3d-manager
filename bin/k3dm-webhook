@@ -55,6 +55,7 @@ from webhook.agent import (  # noqa: E402
     _call_gemini,
     _run_cluster_ask,
     _sanitize_question,
+    _question_refers_to_job,
 )
 from webhook.untrusted import fence, filter_suggestion, validate_failure_reply  # noqa: E402
 from webhook import ask_docs  # noqa: E402
@@ -1277,7 +1278,10 @@ def _handle_thread_command(job_id, command, role="admin", channel_id="", user_id
             _notify_job(job_id, "❌ Question rejected — too long or contains disallowed patterns.")
             return
         user_question = question
-        _job_output = read_job_output(JOB_DIR / job_id, redact=_redact_secrets, max_chars=6000)
+        _job_output = (
+            read_job_output(JOB_DIR / job_id, redact=_redact_secrets, max_chars=6000)
+            if _question_refers_to_job(user_question, job_id) else ""
+        )
         if _job_output:
             _ctx_lines = [line.rstrip() for line in _job_output.splitlines() if line.strip()][-80:]
             _ctx_text = "\n".join(_ctx_lines)

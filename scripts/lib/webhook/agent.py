@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """AI agent invocation and question policy for k3dm-webhook."""
 
+import json
 import os
 import re
 import shutil
@@ -36,6 +37,7 @@ __all__ = [
     "_fix_mode_enabled",
     "_is_filing_request",
     "_sanitize_question",
+    "_question_refers_to_job",
     "_parse_gemini_observations",
     "_run_cluster_ask",
 ]
@@ -45,6 +47,17 @@ _LOG = get_logger("webhook.agent")
 _ask_semaphore = threading.Semaphore(2)
 _hostinger_collector_lock = threading.Lock()
 _HOSTINGER_COLLECT_TIMEOUT = 120
+_CLUSTER_FACTS = (
+    "CLUSTER FACTS (do not guess namespaces):\n"
+    "  - Vault runs as pod vault-0 in namespace `secrets` (service `vault`, port 8200) on the hub, k3d-k3d-cluster, the only cluster /ask can reach; "
+    "there is no namespace named `vault`.\n"
+    "  - Read Vault seal state without exec: "
+    "kubectl --context k3d-k3d-cluster get --raw /api/v1/namespaces/secrets/services/vault:8200/proxy/v1/sys/seal-status\n"
+    "  - Never use kubectl exec to read Vault status.\n"
+    "  - If you do not know a namespace, run kubectl --context k3d-k3d-cluster get pods -A first.\n"
+    "  - Past job output (webhook-jobs directories, earlier Slack messages) describes the past, not the current "
+    "cluster. Answer from live read-only kubectl output; mention a past job only if the question names it."
+)
 
 _ASK_KUBECONFIG_MAX_AGE = 12 * 3600
 _ASK_KUBECONFIG_REFRESH_TIMEOUT = 60
@@ -567,6 +580,45 @@ def _sanitize_question(raw: str) -> str | None:
     return q
 
 
+_JOB_REFERENCE_RE = re.compile(
+    r"\b(?:this|that|the|last|previous|prior|above)\s+(?:job|run|failure|output|log|logs|error)\b"
+    r"|\bwhat\s+(?:failed|broke|went\s+wrong)\b"
+    r"|\bwhy\s+(?:did|does|is|was)\s+(?:it|this|that|the\s+(?:job|run))\b[^?]*"
+    r"\b(?:fail|failed|failing|time[sd]?\s*out|crash(?:ed|ing)?)\b"
+    r"|\broot\s+cause\b"
+    r"|\b(?:fix|explain|diagnose|investigate|retry)\s+(?:this|that|it)\b"
+    r"|\bwhich\s+\w+\s+failed\b",
+    re.IGNORECASE,
+)
+
+
+def _question_refers_to_job(question, job_id):
+    """True when the question names the thread's job or asks about a failure or run."""
+    text = question or ""
+    return bool(job_id and job_id.lower() in text.lower()) or bool(_JOB_REFERENCE_RE.search(text))
+
+
+def _record_ask_context(job_dir, question, thread_context, thread_ts_given):
+    match = re.match(r"Job output context \(last 80 lines of job `([0-9a-f]{8})`\)", question or "")
+    record = {
+        "question_chars": len(question or ""),
+        "thread_context_chars": len(thread_context or ""),
+        "thread_ts_given": bool(thread_ts_given),
+        "job_output_context": bool(match),
+        "job_output_context_job": match.group(1) if match else "",
+    }
+    try:
+        fd = os.open(
+            Path(job_dir) / "ask-context.json",
+            os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0),
+            0o600,
+        )
+        with os.fdopen(fd, "w") as handle:
+            json.dump(record, handle)
+    except OSError:
+        pass
+
+
 def _parse_gemini_observations(raw, file_bugs=True):
     """Split Gemini's structured response into (answer_text, [filed_paths]).
 
@@ -685,6 +737,7 @@ def _run_cluster_ask(job_id, agent, question, response_url, thread_ts=None, max_
         "credential is read-only: Secrets and ConfigMaps are not readable, and ubuntu-k3s (ACG) and ubuntu-hostinger "
         "are not reachable from /ask.\n\n"
         f"{_scope}\n\n"
+        f"{_CLUSTER_FACTS}\n\n"
         "ALLOWED diagnostic tools — use freely, no permission needed:\n"
         "  kubectl get/describe/logs/top/events (k3d-k3d-cluster, any namespace)\n"
         "  grep, sed, awk, cut, sort, uniq, wc, head, tail, cat, diff, jq, python3\n"
@@ -720,6 +773,7 @@ def _run_cluster_ask(job_id, agent, question, response_url, thread_ts=None, max_
     _codex_root = None
     try:
         commands.set_status(job_dir, "running", kind="in_process")
+        _record_ask_context(job_dir, question, thread_context, thread_ts)
         _ctx_block = (
             f"\n\n---THREAD CONTEXT START---\n{thread_context}\n---THREAD CONTEXT END---"
             if thread_context else ""
@@ -910,6 +964,7 @@ def _run_cluster_ask(job_id, agent, question, response_url, thread_ts=None, max_
                     "credential is read-only: Secrets and ConfigMaps are not readable, and ubuntu-k3s (ACG) and ubuntu-hostinger "
                     "are not reachable from /ask.\n\n"
                     f"{_scope}\n\n"
+                    f"{_CLUSTER_FACTS}\n\n"
                     + _fix_rules
                     + ("\n" + _filing_instructions if filing else "")
                     + "\nNever modify files outside docs/issues/. "
@@ -947,6 +1002,7 @@ def _run_cluster_ask(job_id, agent, question, response_url, thread_ts=None, max_
                 "K3DM_SHOPPING_CARTS_ROOT": SHOPPING_CARTS_ROOT,
                 **_ask_env,
                 "K3DM_FIX_MODE": "1" if fixing else "0",
+                "K3DM_ASK_JOB_DIR": str(job_dir),
             }
         else:
             codex_system = (
