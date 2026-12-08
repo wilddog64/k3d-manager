@@ -138,3 +138,30 @@ two people, storing credentials anywhere.
 
 Answer the Open decisions with the operator, then write the spec (Acceptance with offline tests from captured tick
 fixtures: minute-bar building, VWAP, lot/share units, reconnect from a snapshot) and get a blind Neon review.
+
+## KGI customer service reply (2026-12-08, by email to the operator)
+
+Paraphrased from KGI's written answer to the operator's follow-up:
+
+1. **SuperPy has no real-time TAIEX (加權指數) quotes.** The feature is on KGI's evaluation list, with no date.
+2. Even quotes-only use needs the **CA certificate installed and enabled**.
+3. An account that has signed the API risk disclosure and holds API permission can use SuperPy with no further
+   application.
+4. Linux setup follows KGI's official SuperPy guide.
+5. The simulation environment is for development and function tests only. Its data may differ from production; for
+   real-time needs, test against production.
+6. **TAIEX futures (台指期) quotes are available through SuperPy** to accounts with securities API permission. No futures
+   account or extra API permission is needed.
+7. When the account holder runs the program and a developer helps build and maintain it, this is in principle **not**
+   distribution or retransmission to third parties.
+
+### Effect on this plan
+
+- **TAIEX candle (the friend's first request):** QuoteCom (.NET via Mono) on the friend's x86_64 VM, with his production
+  account; SuperPy cannot supply it (item 1). Still unproven: a live market-hours `SUBINDEX` / `LASTINDEX` run.
+- **SuperPy's role:** optional second panel with a TAIEX futures candle (item 6), always labelled as futures. Futures are
+  not the index: there is a basis gap, and futures trade in a night session. It also proves SuperPy on Linux.
+- **Environment:** demo and tests use the production account on the friend's machine (item 5), never the simulator for
+  the demo itself. The friend installs the CA certificate himself (item 2); credentials never pass through Claude.
+- **Data boundary confirmed (item 7):** his account, his machine, us as developers is not redistribution. The public
+  delayed demo stays unchanged and never carries KGI real-time data.
