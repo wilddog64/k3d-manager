@@ -1,11 +1,11 @@
-# /ask claude: every command refused after 592b6e29 — the wrapper rejects Claude Code's own shell prelude
+# /ask claude: every command refused — the wrapper rejects Claude Code's own shell prelude (pre-existing, found in the 592b6e29 live checks)
 
 **Status:** OPEN — captured 2026-12-08 by Claude from the live checks after promote 6ca9d178
-**Priority:** P1 (`/ask claude` answers nothing from the cluster or repo; workaround: `/ask gemini`)
-**Introduced by:** 592b6e29 (`CLAUDE_CODE_SHELL` pinned to the wrapper)
-**Should have been caught by:** spec (fact 13 proved that `CLAUDE_CODE_SHELL` is honoured, but no proof ran a real command through the wrapper with it set)
-**Introducing change reviewed:** yes (Neon)
-**Waiting on:** operator decision — since 2026-12-08 (roll back or fix forward)
+**Priority:** P2 (`/ask claude` runs no command; workaround `/ask gemini`). Enabling work for the v1.49.0 /ask audit P1: its live E2-E4 cannot pass until Claude can run a command.
+**Introduced by:** pre-existing (since the wrapper became the claude child's `SHELL`; 592b6e29 kept the same behaviour by pinning `CLAUDE_CODE_SHELL`)
+**Should have been caught by:** live check (no live check ever ran a command through `/ask claude` and checked that it ran)
+**Introducing change reviewed:** unknown
+**Waiting on:** dispatch — since 2026-12-08 (operator chose fix forward; spec next)
 **Prior art:** `docs/bugs/2026-12-08-ask-claude-filing-write-anywhere-and-hooks-run-unsandboxed.md` (manual) — the fix that introduced this; `make find-similar-docs` not run
 
 ## What happened
@@ -26,14 +26,37 @@ blocked  -c -l \builtin shopt -u extglob 2>/dev/null || true && { \builtin unali
 The wrapper's general denylist (`bin/k3dm-ask-bash:157`: `builtin`, `eval`, `env`) refuses every one, so the agent's
 command never gets checked at all.
 
-## Why it worked before (likely, not yet proven)
+## It never worked: correction (proven 2026-12-08)
 
-Before 592b6e29 the claude child had `SHELL=<.ask-sandbox>/bash` (the same wrapper) and no `CLAUDE_CODE_SHELL`. The
-wrapper's denylist had the same `builtin|eval|env` terms then, and Claude answered kubectl questions, yet no Claude ask ever
-left an `ask-blocked.log` on the hub (17 job directories, none). The likely reading: Claude Code probed the shell
-(`-c env`), the probe was refused, and it fell back to a system shell. If so, **before 592b6e29 Claude's commands ran
-neither through the wrapper nor in the OS sandbox**, which is worse than the original audit bug assumed. 592b6e29 removed
-that fallback and so exposed the prelude problem. A probe should prove this before the fix spec relies on it.
+An earlier version of this doc guessed that Claude Code fell back to an unwrapped shell before 592b6e29. **That is
+refuted:**
+
+- Hub job ed7273a1 (2026-12-05, before 592b6e29) is a `/ask claude` answer: "This session isn't allowed to run
+  commands: my first kubectl call ... ". Claude has been refused since then.
+- Local probes on m4, claude 2.1.339, `--model haiku`, logging stand-in shells, 2026-12-08:
+  - Probe A: `CLAUDE_CODE_SHELL` set to a logger that runs real bash. The command ran (`PROBE_MARK_42`).
+  - Probe B: old env, `SHELL` set to a stand-in that refuses everything, no `CLAUDE_CODE_SHELL`. Refused, no fallback.
+  - Probe C: like B, with user settings and hooks loaded as the old argv did. Refused, no fallback.
+
+So Claude's commands never escaped the wrapper. They simply never ran.
+
+## Claude Code's calls to the shell (captured untruncated, probe A)
+
+| # | argv after the shell | refusing it |
+|---|---|---|
+| 1 | `-c env` | harmless: the hub logs show Claude goes on |
+| 2 | `-c -l SNAPSHOT_FILE=<~/.claude/shell-snapshots/snapshot-bash-<n>-<id>.sh> ...` (16.7 KB script) | harmless: the later prelude then omits `source` |
+| 3 | `-c env` again | harmless |
+| 4 | `-c -l <prelude>`: one argument, the command inside `eval '...'` | **every command is lost** |
+
+The prelude, exactly (local run, with a snapshot):
+
+```
+source <snapshot> 2>/dev/null || true && \builtin shopt -u extglob failglob 2>/dev/null || true && { \builtin unalias -- 'which'; \builtin unset -f -- 'which'; } >/dev/null 2>&1 || true && { \builtin unalias -- 'unsetenv'; \builtin unset -f -- 'unsetenv'; } >/dev/null 2>&1 || true && eval 'echo PROBE_MARK_$((6*7))' < /dev/null && pwd -P >| /tmp/claude-0291-cwd
+```
+
+On the hub (claude 2.1.337, snapshot refused) the logged head starts at `\builtin shopt -u extglob` with no `source`
+part. The head is truncated in the log, so whether the `failglob` word is present there is unproven.
 
 ## Live-check results from the same session
 
@@ -49,11 +72,13 @@ that fallback and so exposed the prelude problem. A probe should prove this befo
 
 ## Fix direction (for the spec)
 
-The wrapper must recognise Claude Code's invocation shape and check the inner command:
-- the `-c env` probe;
-- the `-c -l SNAPSHOT_FILE=…` snapshot;
-- the `\builtin shopt … && eval '<command>'` prelude.
-
-The inner command is checked under the same rules, and anything else stays refused. Before any parser is written, capture
-the full, untruncated forms from claude 2.1.337 with a logging stand-in shell (the hub log truncates to 230+230 characters
-and redacts). Alternative: give claude a real bash with the wrapper on the command path some other way. Either needs proof.
+- Keep refusing calls 1-3; they are Claude Code plumbing, and Claude works without them. Their log lines may get a
+  distinct mode word instead of `blocked`.
+- For call 4, match the whole prelude with one anchored pattern: optional `source <snapshot> ...` part,
+  `shopt -u extglob[ failglob]`, the two unalias blocks, `eval '<Q>' < /dev/null`, then `&& pwd -P >| <tmp>/claude-<hex>-cwd`.
+  Decode `<Q>` (single-quoted, `'\''` escapes). Run every existing check on the decoded command and record it. Execute
+  only the decoded command, never the prelude. Anything that does not match the full pattern stays refused.
+- The cwd file: decide whether the wrapper writes `pwd -P` to the matched path (sandbox profile must allow it) or Claude
+  tolerates its absence. Prove it.
+- Proof before dispatch: the hub's claude 2.1.337 prelude, captured untruncated by a logging stand-in on the hub (by the
+  operator, or read-only by Claude), and a real `/ask claude` dry run through the patched wrapper locally.
