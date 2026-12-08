@@ -5,7 +5,7 @@
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-12-08 (spec rev 2: operator hub probe in m5 tmux, intents, Neon round 2)
+**Waiting on:** dispatch — since 2026-12-08 (spec rev 2: hub probe done; Neon round 2 and intents pending)
 **Prior art:** docs/bugs/2026-12-07-ask-allowed-commands-not-audited.md (read) — found while writing its fix spec (Neon
 round 1 finding 9 flagged filing Write scope; Claude proved the escalation). Related P1 73614c69 (read-only kubeconfig)
 covers kubectl, not file writes or hooks.
@@ -39,5 +39,5 @@ setting sources loaded.
   `DISABLE_ERROR_REPORTING=1` in the spawn env.
 - Hub proof (2.1.337, ssh, 2026-12-08T01:32Z): flags parse, init tools exactly `['Bash']` / `['Bash','Write']`, no MCP,
   scratch hook not run; the model call is "Not logged in" over ssh (no Keychain, with or without the new flags), so login
-  and Write scope on the hub are proven by the operator running `/tmp/k3dm-claude-flag-probe.sh` in m5 tmux before
-  dispatch.
+  and Write scope on the hub were proven by the operator in m5 tmux (2026-12-08T01:39Z, 2.1.337): `Bash,Write` wrote
+  `bin/evil.sh`; `Bash,Edit(docs/issues/**)` refused it and wrote the issue file; `hook=no`; read-only answered `OK`.
