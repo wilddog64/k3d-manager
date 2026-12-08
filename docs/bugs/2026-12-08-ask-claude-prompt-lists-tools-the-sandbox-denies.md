@@ -1,0 +1,22 @@
+# /ask claude system prompt lists tools the sandbox denies (python3, dig, nslookup, ping)
+
+**Status:** OPEN — captured 2026-12-08 by Claude (Neon's round-2 egress review noted it; confirmed by reading the prompt)
+**Priority:** P3 (wasted agent turns and confusing refusals; no security effect, the sandbox refuses them)
+**Introduced by:** pre-existing (`python3`); the dig/nslookup/ping part arrives with `docs/plans/v1.49.0-fix-ask-sandbox-network-egress.md`
+**Should have been caught by:** spec
+**Introducing change reviewed:** unknown
+**Waiting on:** operator decision — triage (carry beside the egress fix, which makes the network tools fail)
+**Prior art:** none above threshold (manual check of `docs/bugs/*ask*prompt*`); `make find-similar-docs` not run
+
+## What
+
+`scripts/lib/webhook/agent.py:743-747`, the `/ask claude` system prompt's "ALLOWED diagnostic tools" list, includes:
+- `python3`: the wrapper's profile already denies exec of `python*` (`bin/k3dm-ask-bash:368`);
+- `dig, nslookup, ping`: with the egress fix, the sandbox allows TCP only to the loopback API port, so these fail
+  (no DNS, no ICMP).
+
+## Fix direction
+
+Remove `python3` from the list. Replace the network line with `ss, netstat` (local socket state only) and a sentence
+that the sandbox has no network access beyond the cluster API. Ship it beside or after the egress fix. `agent.py`
+changes need a webhook restart on the hub.
