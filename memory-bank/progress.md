@@ -65,3 +65,4 @@
 - 2026-12-07 — Dispatched ask-a (v149-ask-stale-a) and ask-b (v149-ask-stale-b) after P1 landed (old-code anchors checked against landed P1). WIP 3: ci-sandbox-exec, ask-a, ask-b.
 - 2026-12-07 — CI fix v149-p1-ci-sandbox-exec LANDED 26442d17 (gate: macOS + Linux py3.12 docker + lint). Waiting on CI for promote.
 - 2026-12-07 — Filed docs/bugs/2026-12-07-ask-allowed-commands-not-audited.md (P2 security, A09; standing track; spec after ask-b lands, same file). From Uber "Securing AI agents" discussion.
+- 2026-12-07 — E2 LIVE PASS on m5 (350d571e promoted; ask-readonly-apply/refresh done): RBAC probes all as expected, contexts hub only, seal-status via proxy, mode 600. E3 waits on operator Slack /ask runs. Ideas row: agent red team (per-release gate + offline injection exercise), supersedes dropped attack-tree row.
