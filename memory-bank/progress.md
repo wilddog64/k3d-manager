@@ -1,3 +1,4 @@
+- 2026-12-08 — env allowlist P1 LANDED 2341a5ce (offline_tested); E2 live owed after promote.
 - 2026-12-08 — env allowlist spec rev 3 (Neon r2 applied, 13/13 mutants), intents approved, dispatched v149-ask-env-allowlist; DRDrillStale fired (scheduled-drill plan v1.55.0, refresh offered).
 - 2026-12-08 — agent env allowlist P1 spec (7687f1e0, proven 8/8 mutants), Neon running; egress → deny-default rewrite (operator), m4 probes done.
 - 2026-12-08 — egress spec rev 3 (26e3b9f3): OS profile boundary, +2 P1s (homebrew write, clipboard), 28/28 mutants; Neon r3 running; m4 stall-watch 404 P2 and prompt-tools P3 captured.

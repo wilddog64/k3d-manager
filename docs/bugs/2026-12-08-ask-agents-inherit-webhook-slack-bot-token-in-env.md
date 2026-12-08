@@ -1,11 +1,11 @@
 # /ask agents inherit the webhook's environment, including SLACK_BOT_TOKEN; `printenv` is allowed
 
-**Status:** OPEN — captured 2026-12-08 by Claude from Neon's round-3 egress review (`v149-ask-egress-spec-neon-r3`, finding 3), confirmed by code and a presence-only check on the hub
+**Status:** LANDED — `2341a5ce` on k3d-manager-v1.49.0 (2026-12-08): `_agent_env()` allowlist at all four AI-child sites, offline_tested (5 tests red pre-fix, 609 green, 13/13 mutants); spec `docs/plans/v1.49.0-fix-ask-agent-env-allowlist.md`
 **Priority:** P1 (security; a steered /ask agent can print the Slack bot token into its context and answer, and, through the open shell-bypass/egress chain, send it off-box). Operator to confirm or raise to P0.
 **Introduced by:** pre-existing (`env = {**os.environ, …}` for the /ask children; the token in the webhook plist's EnvironmentVariables)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-08 (fix shape and priority)
+**Waiting on:** live check — since 2026-12-08 (E2 after the next promote and webhook restart)
 **Prior art:** `docs/bugs/2026-12-07-ask-allowed-commands-not-audited.md` (manual) — its audit log is what showed no use; `make find-similar-docs` not run
 
 ## What
