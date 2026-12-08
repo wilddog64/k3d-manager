@@ -1,7 +1,7 @@
 # tw-stock-demo v0.0.21 — TAIEX daily K-line with today's candle live (first demo); intraday panels later
 
-**Status:** DRAFT — plan stub, 2026-12-08. Nothing built; not reviewed; no intents. **Waiting on:** operator choice of source
-for today's candle (A MIS / B KGI) and the hosting talk; the friend's first request is in Goal. Earlier: the friend's list of
+**Status:** DRAFT — plan stub, 2026-12-08. Nothing built; not reviewed; no intents. **Waiting on:** a market-hours `SUBINDEX`/`LASTINDEX`
+test (source settled: KGI) and the hosting talk; the friend's first request is in Goal. Earlier: the friend's list of
 what the demos must show, and where to host them (operator, 2026-12-08: "we just wait until he coolect all his info").
 **Engagement (operator, 2026-12-08):** the friend is collecting what he needs to see; a few demos within about a month;
 if they satisfy him, a contract follows. He earlier offered a 290 GB-memory Ubuntu node for hosting; the host is not
@@ -28,6 +28,17 @@ Two candidate sources for today's candle (operator to choose):
 | Change | add the TAIEX index channel to the existing MIS poller; build today's candle from it | KGI `SubQuotesNewIndex` / `RetriveLastNewIndex` (untested) from the collector |
 | Shows on | the public dashboard (like the live price tiles today) | a private copy of the TAIEX dashboard only |
 | Effort | small, inside the existing demo | collector (VM or Mono) plus private dashboard |
+
+**Source settled by the friend (relayed by the operator, 2026-12-08, 18:34):** "從即時資料裡的今日開高低收加上的最後一根" —
+the last candle is today's open/high/low/close **from the real-time data**, so B (KGI) is the demo source; A stays a
+possible fallback for when the KGI connection is down.
+
+KGI fields (sample `quotecomPy.py`, host copy, 2026-12-08): the snapshot reply `QUOTE_LAST_NEWINDEX1/2` (to
+`RetriveLastNewIndex`, `:147-155`) carries `IndexID`, `LastIndex`, `RefIndex`, `OpenIndex`, `DayHighIndex`,
+`DayLowIndex` (each ÷100) — a whole daily candle per reply. The streaming `QUOTE_STOCK_NEWINDEX1/2` (from
+`SubQuotesNewIndex`, `:140-146`) fields are not yet read: if it carries only the current value, seed from one snapshot
+and track high/low from the stream, or poll the snapshot. Proving `SUBINDEX`/`LASTINDEX` in market hours is the next
+step (KGI's ID for 加權指數 unknown until then).
 
 Later demos (from the earlier screenshot, not requested yet): 分時走勢, 均價, 五檔, 分時明細 for stocks and ETFs.
 
