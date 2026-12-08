@@ -1,3 +1,4 @@
+- 2026-12-08: egress spec intents approved; dispatched v149-ask-egress-denydefault to Luna (909299e3).
 - 2026-12-08: egress spec rev 6 (Neon r5 applied, no high findings left); 85/85 + 11/11, 51/51 mutants; intents awaiting operator.
 - 2026-12-08: egress spec rev 5 (Neon r4 applied: exec/file-map denies, process-info deny, cache lock, trustd); 85/85 + 11/11, 46/46 mutants; Neon r5 dispatched.
 - 2026-12-08: egress P1 spec rev 4 rewritten deny-by-default (proven: 85/85 + 11/11 both shells, 40/40 mutants, pre-fix red); Neon r4 review dispatched.
