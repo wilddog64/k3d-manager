@@ -1,4 +1,4 @@
-# Blind review brief — v1.49.0 /ask agent children: allowlisted environment (spec rev 1)
+# Blind review brief — v1.49.0 /ask agent children: allowlisted environment (spec rev 2)
 
 **Status:** REVIEW BRIEF — 2026-12-08 · reviewer: Neon high (blind; security fix to the webhook's AI child spawning)
 **Repo / branch:** k3d-manager `k3d-manager-v1.49.0`, read only
@@ -19,6 +19,13 @@ The spec `docs/plans/v1.49.0-fix-ask-agent-env-allowlist.md` against the current
 | `scripts/lib/webhook/agent.py` | the four env sites and `_call_gemini` |
 | `scripts/lib/webhook/config.py`, `bin/k3dm-webhook-setup` | where the secrets come from |
 | `scripts/tests/bin/test_webhook_ask_readonly_kubeconfig.py`, `scripts/tests/bin/test_webhook_ai_fallback.py`, `scripts/tests/lib/webhook.bats` | existing tests that read a child's env |
+
+## Round 2
+
+Rev 2 applies all 8 round-1 findings: explicit allowlist (no `K3DM_` prefix), broader secret regex as a second
+filter with its own test, per-agent extras (`CLAUDE_CONFIG_DIR` claude only, `CODEX_HOME` unsandboxed codex only),
+names-only E2, `REPO_ROOT` isolated, unlisted-variable canaries, AGENTS.md-consistent DoD, Files and readers updated.
+Check each fix, and look for anything the rewrite broke.
 
 ## Questions
 
