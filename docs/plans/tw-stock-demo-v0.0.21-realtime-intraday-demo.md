@@ -4,8 +4,7 @@
 what the demos must show, and where to host them (operator, 2026-12-08: "we just wait until he coolect all his info").
 **Engagement (operator, 2026-12-08):** the friend is collecting what he needs to see; a few demos within about a month;
 if they satisfy him, a contract follows. He earlier offered a 290 GB-memory Ubuntu node for hosting; the host is not
-decided. Note: the KGI QuoteCom library is a Windows .NET DLL, so on an Ubuntu host the collector needs a Windows VM
-there or a KGI API that runs on Linux (unproven); the chart side runs on Linux either way.
+decided. The quote path may run on that Ubuntu node directly (fact 7); otherwise a Windows VM there runs the collector.
 **Filed:** 2026-12-08
 **Operator decision (2026-12-08):** "yes, do that in tw-stock-demo but keep the orignal non-realtime." (OOB project: plan
 stub, no ideas row)
@@ -45,9 +44,16 @@ First symbols: 2330, 0050 and the TAIEX index. 台指期 (futures) is out of sco
 3. `SubQuotesDepth` / `SubQuotesDepthOdd` stream five-level depth several times a second for 2330.
 4. `RetriveLastPriceStock` / `...Odd` return a snapshot (last trade, day volume, open, high, five levels): used to seed
    state on start or reconnect.
-5. The library is a Windows .NET DLL called through pythonnet (x64 Python on Windows ARM); enum values must be compared
+5. The library is a .NET DLL called (on the VM) through pythonnet (x64 Python on Windows ARM); enum values must be compared
    with `int()` (pythonnet 3). Unsubscribe, `Logout()`, `Dispose()` on exit, or the next login can fail with code 3.
 6. Not yet tried: `SubQuotesNewIndex` / `RetriveLastNewIndex` (index), any futures quote.
+7. **The quote path is pure managed .NET, so Linux is plausible, not proven** (Claude, m2 host copy of the KGI DLLs,
+   2026-12-08; IL-only .NET Framework 4.0 per the 2026-12-06 check): `QuoteCom.dll`, `PushClient.dll`, `Package.dll`
+   and `ICSharpCode.SharpZipLib.dll` contain no `kernel32`/`user32`/`advapi32`/`ws2_32`/`DllImport`/WinForms/Registry
+   strings. The one native-backed piece, `Interop.KGICGCAPIATLLib.dll` (COM wrapper for KGI's certificate signing:
+   `GetSignRtnContent`, `WriteCertToCSP`), is referenced by none of the three quote DLLs: it serves order signing, not
+   quotes. Still to prove on Linux x86_64: the DLLs load under Mono (or modern .NET), login and ticks arrive, and Big5
+   text decodes (code-page support). That probe comes before any host decision.
 
 ## Open decisions (Stage 0, before a spec)
 
@@ -55,8 +61,8 @@ First symbols: 2330, 0050 and the TAIEX index. 台指期 (futures) is out of sco
    can use his accout as this will be running from his machine. if they open for business, they will open different
    account for it". So: the demo runs on the friend's machine with his account; a business would use a separate account.
    Still to confirm: whether the operator may view the output (two viewers) under the API agreement.
-2. **Where it runs:** the collector runs on the friend's machine (decision 1) and must be Windows (the DLL); the m2 VM is
-   the test bed only. What the friend's machine is (Windows version, always on during trading hours) is still to learn. The chart side could be the hub Grafana (private datasource and folder) or a self-contained local web page.
+2. **Where it runs:** the collector runs on the friend's machine (decision 1); Windows today, possibly Linux (fact 7); the
+   m2 VM is the test bed only. What the friend's machine is (Windows version, always on during trading hours) is still to learn. The chart side could be the hub Grafana (private datasource and folder) or a self-contained local web page.
 3. **Transport:** collector → a local socket or file → the chart side; no cloud relay.
 4. **Storage:** in-memory for the day only, or keep minute bars (not raw ticks) for replay.
 5. **Who opens it:** operator only, or operator and friend; how access is enforced (not the public Grafana org).
