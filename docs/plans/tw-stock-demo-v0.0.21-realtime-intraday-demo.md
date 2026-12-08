@@ -46,10 +46,12 @@ First symbols: 2330, 0050 and the TAIEX index. 台指期 (futures) is out of sco
 
 ## Open decisions (Stage 0, before a spec)
 
-1. **KGI terms:** may the operator run software on the friend's API account, and may two people view the output?
-   Read the API agreement; ask KGI if unclear.
-2. **Where it runs:** the collector must run on Windows (the DLL). Options: the m2 VM as now; a small always-on Windows
-   host. The chart side could be the hub Grafana (private datasource and folder) or a self-contained local web page.
+1. **KGI account use — answered by the friend (relayed by the operator, 2026-12-08):** "before he open the business we
+   can use his accout as this will be running from his machine. if they open for business, they will open different
+   account for it". So: the demo runs on the friend's machine with his account; a business would use a separate account.
+   Still to confirm: whether the operator may view the output (two viewers) under the API agreement.
+2. **Where it runs:** the collector runs on the friend's machine (decision 1) and must be Windows (the DLL); the m2 VM is
+   the test bed only. What the friend's machine is (Windows version, always on during trading hours) is still to learn. The chart side could be the hub Grafana (private datasource and folder) or a self-contained local web page.
 3. **Transport:** collector → a local socket or file → the chart side; no cloud relay.
 4. **Storage:** in-memory for the day only, or keep minute bars (not raw ticks) for replay.
 5. **Who opens it:** operator only, or operator and friend; how access is enforced (not the public Grafana org).
