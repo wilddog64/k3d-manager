@@ -33,6 +33,8 @@ check writes its output under `${TMPDIR:-/tmp}/k3dm-smoke/<UTC-run>/`.
 
 ## Hub snapshots
 
+| Target | Command | When to use |
+|---|---|---|
 | `make vault-dr-shards-save` | `scripts/k3d-manager vault_dr_shards_save` | Save durable Vault DR shards in Keychain. |
 | `make vault-dr-shards-export` / `make vault-dr-shards-import` | Vault DR shard functions | One-time operator-mediated M4→M2 shard transfer over stdin. |
 | `make hub-data-export` | `scripts/k3d-manager hub_data_export` | Create an age-encrypted claim export now (the schedule also runs it daily). |
@@ -94,13 +96,6 @@ After a rebuild, generate the new target map and restore with:
 | `make appsets-reapply` | **Every release:** reapply hub ApplicationSets, confirm their values pin and health, then reapply app-cluster sets; use `APPSETS_STAGE=hub` to stop after the hub soak (`BRANCH=`, `APPSETS_STAGE=all`, `K3DM_APPSET_CONFIRM_TIMEOUT=`, `K3DM_APPSET_CONFIRM_INTERVAL=`, default interval: 5s; refuses anything that is not `k3d-manager-vX.Y.Z`) |
 | `make appsets-check` | Read-only: list Applications whose k3d-manager values source is not on `BRANCH`; run after `appsets-reapply` |
 | `make platform-ops` | **Every release, after `appsets-reapply`:** re-apply the hub `platform-ops` resources that Argo CD does not manage (CVE CronJobs, script ConfigMaps, `vulnerability-inventory-exporter` and its restart, several Grafana dashboards). Needs a Keychain-readable shell |
-| `make codex-dispatch SPEC=...` | Start Codex in an isolated worktree for a spec |
-| `make codex-status` | Show Codex task state, changes, and scope |
-| `make codex-land SLUG=... TEST='bats scripts/tests/...'` | Rebase, test, and land a verified, in-scope task; use `NO_TEST=1` for docs-only work |
-| `make codex-land-pending SLUG=... TEST='...'` | Land a finished task while Claude is away: commit with the spec's message, land, push, and mark the spec `LANDED — Claude review pending` |
-| `make codex-resume SLUG=... PROMPT=...` | Send a follow-up prompt to the same Codex session |
-| `make codex-abandon SLUG=... [YES=1]` | Preview or remove an abandoned task |
-| `make dispatch-metrics [DRY_RUN=1]` | Export Codex dispatch ledger metrics to Pushgateway, or render them locally |
 
 `sync-apps` delegates to `bin/cluster-sync-apps` which manages the argocd-server port-forward
 automatically (reuses an existing one, starts a new one if needed).
@@ -121,6 +116,18 @@ runs.
 
 `argocd-registration` reads the `ubuntu-k3s` kubeconfig, switches to `k3d-k3d-cluster`
 context, calls `register_app_cluster`, and restarts the ArgoCD application controller.
+
+## Codex dispatch
+
+| Target | When to use |
+|---|---|
+| `make codex-dispatch SPEC=...` | Start Codex in an isolated worktree for a spec |
+| `make codex-status` | Show Codex task state, changes, and scope |
+| `make codex-land SLUG=... TEST='bats scripts/tests/...'` | Rebase, test, and land a verified, in-scope task; use `NO_TEST=1` for docs-only work |
+| `make codex-land-pending SLUG=... TEST='...'` | Land a finished task while Claude is away: commit with the spec's message, land, push, and mark the spec `LANDED — Claude review pending` |
+| `make codex-resume SLUG=... PROMPT=...` | Send a follow-up prompt to the same Codex session |
+| `make codex-abandon SLUG=... [YES=1]` | Preview or remove an abandoned task |
+| `make dispatch-metrics [DRY_RUN=1]` | Export Codex dispatch ledger metrics to Pushgateway, or render them locally |
 
 ---
 
@@ -311,13 +318,13 @@ make         # same as make help (DEFAULT_GOAL)
 | Variable | Default | Purpose |
 |---|---|---|
 | `URL` | `https://app.pluralsight.com/hands-on/playground/cloud-sandboxes` | Sandbox URL passed to `bin/cluster-up` and `bin/cluster-refresh` |
-| `GHCR_PAT` | `$(gh auth token)` | GitHub Container Registry token — used by `cluster-up` to create the `ghcr-pull-secret` |
+| `GHCR_PAT` | unset | GitHub Container Registry token with `read:packages` — used by `cluster-up` to create the `ghcr-pull-secret`. An invalid token, or one that cannot pull, is rejected and `cluster-up` falls back to the PAT stored in Vault |
 | `KEEP_LOCAL` | `1` | Set to `0` to delete the local Hub cluster when running `make down` (equivalent to `DELETE_HUB=1`) |
 | `DELETE_HUB` | `0` | Set to `1` to delete the local Hub cluster when running `make down` |
 | `DISCARD_HUB_DATA` | `0` | Set to `1` to bypass the fresh-snapshot guard when deleting the local Hub |
 | `CLEANUP_STALE` | `0` | Set to `1` to run guarded stale-resource cleanup after `make down` |
 
-Set `GHCR_PAT` before running `make up`:
+Set `GHCR_PAT` before running `make up` (or leave it unset to use the Vault copy):
 
 ```bash
 export GHCR_PAT=$(gh auth token)

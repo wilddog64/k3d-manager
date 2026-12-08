@@ -1,6 +1,6 @@
 # Service passwords while travelling
 
-Install `age` on the hub and laptop. On the laptop, run `make password-bundle-enroll` and copy its public key. On the hub, run `make password-bundle-add-laptop NAME=<laptop> KEY=<public-key>` after the install dependency in the plan is fixed. Alternatively, run the three steps manually: `make password-bundle-add-recipient NAME=<laptop> KEY=<public-key>`, `make password-bundle-publish FORCE=1`, and `make password-bundle-install`. The schedule publishes every 15 minutes when passwords change.
+Install `age` on the hub and laptop. On the laptop, run `make password-bundle-enroll` and copy its public key. On the hub, run `make password-bundle-add-laptop NAME=<laptop> KEY=<public-key>` (it adds the recipient, publishes with `FORCE=1`, then installs the schedule). Alternatively, run the three steps manually: `make password-bundle-add-recipient NAME=<laptop> KEY=<public-key>`, `make password-bundle-publish FORCE=1`, and `make password-bundle-install`. The schedule publishes every 15 minutes when passwords change.
 
 With age 1.4 and newer, enrol asks for a classic key because the bundle cannot mix classic and post-quantum keys; if a key starts with `age1pq1`, re-run enrol on that laptop with `FORCE=1`.
 

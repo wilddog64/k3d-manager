@@ -12,9 +12,9 @@ Kit design and specification: [`docs/plans/web-console-b-capture-kit.md`](../pla
 ## Where and when
 
 - **Mac:** `m4` only (dev node at the desk). The m5 views required by the plan are already captured ([`docs/captures/2026-11-19-web-console/c6-m5.txt`](../captures/2026-11-19-web-console/README.md)).
-- **Seat:** Operator at m4's own keyboard, using plain Terminal windows. Do not run over SSH (the login Keychain is typically locked there, plan C7) and do not run inside `tmux` or `screen` (capture plan safety rule: no capture where an agent reads the screen). Subcommands `api`, `browser-up`, `c8`, `c9`, `collect`, and `c14-plain` refuse when `$TMUX` or `$STY` is set or an ancestor process is `tmux` or `screen`.
+- **Seat:** Operator at m4's own keyboard, using plain Terminal windows. Do not run over SSH (the login Keychain is typically locked there, plan C7) and do not run inside `tmux` or `screen` (capture plan safety rule: no capture where an agent reads the screen). Subcommands `api`, `stage`, `browser-up`, `c8`, `c9`, `collect`, and `c14-plain` refuse when `$TMUX` or `$STY` is set or an ancestor process is `tmux` or `screen`.
 - **Browser:** iPad in Safari on home Wi-Fi (decision K1; cellular is an optional later repeat).
-- **No reboot of m4 between sitting 1 and `down`:** macOS clears `/private/tmp` on reboot. If unprivileged scratch `(1)` (`/private/tmp/k3dm-captures-<date>/`) is lost while root scratch `(2)` (`/private/var/db/k3dm-capture-<date>/`) exists, every subcommand except `down` refuses with: `"scratch directory lost (reboot?): run down, then start again from sitting 1"`.
+- **No reboot of m4 between sitting 1 and `down`:** macOS clears `/private/tmp` on reboot. If unprivileged scratch `(1)` (`/private/tmp/k3dm-captures-<date>/`) is lost while root scratch `(2)` (`/private/var/db/k3dm-capture-<date>/`) exists, the subcommands that look up the scratch directories refuse with `refused: operator scratch is missing`. `down` still runs: use it, then start again from sitting 1.
 
 ---
 

@@ -38,7 +38,7 @@ Creates a vCluster and exports its kubeconfig.
 
 - Deploys into namespace `vclusters` (override: `VCLUSTER_NAMESPACE`)
 - Chart version: `0.32.1` (override: `VCLUSTER_VERSION`)
-- Values: `scripts/etc/vcluster/values.yaml` (200m/256Mi requests, 500m/512Mi limits)
+- Values: `scripts/etc/vcluster/values.yaml` (200m/256Mi requests, 1 CPU/1Gi limits)
 - Kubeconfig written to `~/.kube/vclusters/<name>.yaml`
 - Waits up to 300s for the vCluster pod to be Ready before returning
 
@@ -73,6 +73,7 @@ Deletes the vCluster and removes its kubeconfig file.
 ./scripts/k3d-manager vcluster_destroy dev
 ```
 
+- Deregisters the vCluster from hub ArgoCD first: its `cluster-<name>` secret and any `<name>-preflight-*` ApplicationSets and Applications (namespace `ARGOCD_NAMESPACE`, default `cicd`)
 - Waits for full deletion (`--wait`) before returning
 - Removes `~/.kube/vclusters/<name>.yaml`
 
@@ -83,7 +84,7 @@ DRY_RUN=1 ./scripts/k3d-manager vcluster_destroy dev
 
 ### `vcluster_list`
 
-Lists all vClusters in the active namespace.
+Lists the vClusters in the namespace `VCLUSTER_NAMESPACE` (default `vclusters`).
 
 ```bash
 ./scripts/k3d-manager vcluster_list
@@ -106,6 +107,6 @@ The vCluster CLI is provided automatically by the foundation contract at `VCLUST
 ## Notes
 
 - All vClusters share the infra cluster's nodes — they are not EC2 instances
-- The values file (`scripts/etc/vcluster/values.yaml`) constrains resource usage so vClusters coexist with Vault, Istio, and Jenkins on the M2 Air
+- The values file (`scripts/etc/vcluster/values.yaml`) constrains resource usage so vClusters coexist with Vault, Istio, and Jenkins on the hub (m5)
 - `vcluster_use` merges into `~/.kube/config` — running it multiple times for the same cluster is safe (idempotent merge)
 - vCluster names must be valid DNS labels: lowercase alphanumeric and hyphens, no leading/trailing hyphen, max 63 characters
