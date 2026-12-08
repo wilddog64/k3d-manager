@@ -1,4 +1,4 @@
-# Blind review brief — v1.49.0 /ask agent children: allowlisted environment (spec rev 2)
+# Blind review brief — v1.49.0 /ask agent children: allowlisted environment (spec rev 3)
 
 **Status:** REVIEW BRIEF — 2026-12-08 · reviewer: Neon high (blind; security fix to the webhook's AI child spawning)
 **Repo / branch:** k3d-manager `k3d-manager-v1.49.0`, read only
