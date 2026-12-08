@@ -1,6 +1,11 @@
 # tw-stock-demo v0.0.21 — private real-time intraday demo (分時走勢, 均價, 五檔, 分時明細) from KGI QuoteCom
 
-**Status:** DRAFT — plan stub, 2026-12-08. Nothing built; not reviewed; no intents.
+**Status:** DRAFT — plan stub, 2026-12-08. Nothing built; not reviewed; no intents. **Waiting on:** the friend's list of
+what the demos must show, and where to host them (operator, 2026-12-08: "we just wait until he coolect all his info").
+**Engagement (operator, 2026-12-08):** the friend is collecting what he needs to see; a few demos within about a month;
+if they satisfy him, a contract follows. He earlier offered a 290 GB-memory Ubuntu node for hosting; the host is not
+decided. Note: the KGI QuoteCom library is a Windows .NET DLL, so on an Ubuntu host the collector needs a Windows VM
+there or a KGI API that runs on Linux (unproven); the chart side runs on Linux either way.
 **Filed:** 2026-12-08
 **Operator decision (2026-12-08):** "yes, do that in tw-stock-demo but keep the orignal non-realtime." (OOB project: plan
 stub, no ideas row)
