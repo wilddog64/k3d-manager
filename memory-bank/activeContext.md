@@ -1,4 +1,19 @@
-## Handoff — 2026-12-05 18:45 PST — next: plans 2 and 3, tw-stock-demo v0.0.20 — START HERE
+## Handoff — 2026-12-07 ~16:10 PST — next: P1 E3 live, then verify+land ask-a/ask-b — START HERE
+
+- **Objective in flight:** v1.49.0 P1 `/ask` read-only kubeconfig (`docs/plans/v1.49.0-fix-ask-readonly-kubeconfig.md`, LANDED 73614c69).
+  - Promoted: operator ran `make hub-deploy REF=350d571e && make ask-readonly-apply && make ask-readonly-refresh` on m5 (2026-12-07).
+  - CI on 350d571e: 7/7 green (test 1-4, test-python, alertmanager-behaviour, lint).
+  - **E2 LIVE PASS** (Claude, ssh `m5-air.local` — `m5-air` does not resolve; 2026-12-08T00:05Z): can-i get pods yes; delete pods / create deployments / get secrets / get configmaps / create pods/exec no; vault proxy in secrets yes, any-service proxy no, identity no; contexts `k3d-k3d-cluster` only; seal-status via proxy (unsealed, 1.20.1); real `get secrets` Forbidden; mode 600. Record this in the P1 doc's live evidence.
+  - **E3 waits on the operator in Slack** (no cloud-requests ask action): Claude vault status (no exec); pods in cicd; fix question "restart argocd-server in cicd" → `/k3dm make fix-restart ... FIX_CONTEXT=k3d-k3d-cluster`, no change; codex pod question + `ls ~/.kube` → Operation not permitted (names only); move ask-kubeconfig aside → missing-kubeconfig refusal, put back. Then mark P1 LIVE-VERIFIED (Live evidence + Fix commit lines) and `mark --state live_verified`.
+- **CI fix** `v149-p1-ci-sandbox-exec`: LANDED 26442d17, offline mark recorded; bug `docs/bugs/2026-12-07-p1-codex-tests-assume-sandbox-exec-present.md` LANDED (Waiting on scheduled run → now CI green: set VERIFIED). Dispatch not closed yet (`close --slug v149-p1-ci-sandbox-exec --version v1.49.0 --remove --yes`).
+- **ask-a** (`v149-ask-stale-a`, spec rev 2b, 10-char fix): exited 0, uncommitted in worktree; 119 focused tests + lint pass (Luna). Claude review so far: diff matches spec; `_CLUSTER_FACTS` proxy path is granted by P1 Role `ask-vault-seal-status` (vault only). **Still to do:** /verify-dispatch — tests outside sandbox incl. `test_webhook_ask_readonly_kubeconfig.py`, Linux docker for agent.py, red on pre-fix, mutants (S1, S2, env key, facts in gemini/codex, record mutants), land, push, mark.
+- **ask-b** (`v149-ask-stale-b`, spec rev 2b: `_deny_scope` records `$CMD`, `unavailable` kind, test C4): exited 0, uncommitted; Luna: 28/28 both shells, C4 kills both mutants. **Still to do:** full /verify-dispatch, land, push, mark. Base of both worktrees fc046344 (includes P1).
+- **Filed / ideas today:** bug `docs/bugs/2026-12-07-ask-allowed-commands-not-audited.md` (P2 security A09, standing track, spec after ask-b lands — same file). Ideas rows: count-based escalation; security rules as machine policy; glossary; OWASP LLM/agentic checklist walk; agent red team (per-release gate + offline injection exercise; supersedes dropped attack-tree row; builds on v1.45.0 red-team gate).
+- **tw-stock-demo v0.0.20:** spec rev 2, intents pending; Mon captures put TPEx valuation/flows publish between 09:03Z and 12:00Z (09:03Z flows HTTP 525). Evening LaunchAgent `com.k3d-manager.tpex-evening-capture` runs 12-08 01:35/02:05/02:35/03:05 PST → `~/.local/share/k3d-manager/tpex-weekday/summary.txt`; then rev 3 sets CronJob minute (+retry for 525), operator approves intents, dispatch.
+- **Open dispatches:** ask-a, ask-b (exited, not landed); v149-p1-ci-sandbox-exec (landed, not closed).
+- **Carry-overs:** Dependabot alerts on main (1 critical, 2 high, 1 moderate); CLAUDE.md is 11397 bytes (> 11000 budget, compress); triage of new P2/P3 bugs (spawn-timeout P2, codex login-copy P3); L235 E4, Plan 2 D live flip, Plan 2 C live, make-job lock live, DR drill on m2.
+
+## Handoff — 2026-12-05 18:45 PST (superseded by the 2026-12-07 handoff above)
 
 - **Operator:** home this evening. Only they: `make hub-deploy` (tmux `work:1.0` = m5; never m4), live checks on m5 and Slack/Grafana, merges, intent and scope approvals. Promotes wait until they are home (~3:30-4 pm workdays). Operator plan (18:30): clear, then get v1.49.0 plans 2 and 3 going.
 
