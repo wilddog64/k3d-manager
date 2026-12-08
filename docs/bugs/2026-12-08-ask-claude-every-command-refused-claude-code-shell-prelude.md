@@ -5,7 +5,7 @@
 **Introduced by:** pre-existing (since the wrapper became the claude child's `SHELL`; 592b6e29 kept the same behaviour by pinning `CLAUDE_CODE_SHELL`)
 **Should have been caught by:** live check (no live check ever ran a command through `/ask claude` and checked that it ran)
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-12-08 (operator chose fix forward; spec next)
+**Waiting on:** fix running — since 2026-12-08 (spec `docs/plans/v1.49.0-fix-ask-claude-shell-prelude.md` rev 3, Neon 2 rounds, intents approved; Luna `v149-ask-prelude`)
 **Prior art:** `docs/bugs/2026-12-08-ask-claude-filing-write-anywhere-and-hooks-run-unsandboxed.md` (manual) — the fix that introduced this; `make find-similar-docs` not run
 
 ## What happened
