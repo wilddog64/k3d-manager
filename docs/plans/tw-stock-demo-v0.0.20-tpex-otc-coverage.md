@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.20 — 上櫃 (TPEx/OTC) valuation and institutional flows
 
-**Status:** SPEC rev 2 — 2026-12-06; Neon review 1 (10 findings, NEEDS FIXES) addressed; the CronJob minute (Change 4) is filled in from the Mon 2026-12-07 captures (rev 3) before intent approval; sources proven 2026-12-06 (fixtures `6942cde`)
+**Status:** SPEC rev 3 — 2026-12-08; Change 4 filled from the weekday captures (Mon 12-07 and Tue 12-08): schedule `30 12 * * 1-5`; intents owed; sources proven 2026-12-06 (fixtures `6942cde`)
 **Filed:** 2026-12-05
 **Operator decision (2026-12-05):** "yes" to filing a plan stub for TPEx coverage (OOB project: no ideas row)
 **Operator decision (2026-12-06):** "go with your recommendation" — v0.0.20 is valuation and flows only; the TPEx index moves to a later version as accumulate-from-now (no history source); weekday publish-time captures taken by Claude on Mon 2026-12-07.
@@ -139,15 +139,42 @@ exactly as it already does for a failed run (`docs/operations.md:64`).
      came before TPEx published (stderr `not yet published`); re-run the daily Job by hand before the next trading day".
    - `CHANGELOG.md`: a new `## v0.0.20 (unreleased)` section above `## v0.0.19 (unreleased)`, with flat `- ` bullets
      matching existing entries.
-4. `deploy/jobs.yaml:8`: `schedule` changes from `"30 7 * * 1-5"` to **`<set in rev 3 from the Mon 2026-12-07
-   captures>`**, a UTC weekday time after TPEx's first publish of both endpoints, with at least 30 minutes' margin.
+4. `deploy/jobs.yaml:8`: `schedule` changes from `"30 7 * * 1-5"` to **`"30 12 * * 1-5"`** (12:30 UTC, 20:30 Taipei),
+   from the rev 3 captures below: the only time seen after both endpoints' weekday publish on both days, with 30
+   minutes' margin after the 12:00 regeneration.
    `backoffLimit`, command and image are unchanged.
 
-## Captures still owed (rev 3)
+## Weekday captures (rev 3, read 2026-12-08)
 
-`~/.local/share/k3d-manager/tpex-weekday/summary.txt` after the 06:57Z, 07:27Z and 09:03Z runs on Mon 2026-12-07.
-Rev 3 records each run's `Date` and Last-Modified per endpoint, picks the schedule and fills Change 4. If no run saw
-Monday's data, the schedule decision goes to the operator with the evidence. A missing run stays missing.
+From `~/.local/share/k3d-manager/tpex-weekday/summary.txt` on m4 (40 rows, read-only GETs). The table gives each
+endpoint's newest `Date` and its Last-Modified time.
+
+| Run (UTC) | valuation (`peratio_analysis`) | flows (`3insti_daily_trading`) |
+|---|---|---|
+| Mon 06:57, 07:27 | 1151204 (Fri), LM 06:00 | 1151204 (Fri), LM 06:00 |
+| Mon 09:03 | 1151204 (Fri) | HTTP 525 (body not JSON) |
+| Mon 12:03 | **1151207**, LM 12:00 | **1151207**, LM 12:00 |
+| Tue 09:35 | 1151207 (Mon), LM 08:00 | **1151208**, LM 08:00 |
+| Tue 10:05 to 11:35 | **1151208**, LM 10:00 | 1151208, LM 10:00 |
+| Tue 12:05 | 1151208, LM 12:00 | 1151208, LM 12:00 |
+
+What the captures show:
+
+- **The files regenerate every two hours, on even UTC hours** (Last-Modified 06:00, 08:00, 10:00, 12:00).
+- **Valuation publishes later than flows.**
+  - Tue: valuation first at the 10:00 regeneration, flows at 08:00.
+  - Mon: valuation absent at 09:03 and present by 12:03, so it first appeared at 10:00 or at 12:00 (unproven which).
+- **The old 07:30Z run is always a trading day early** for both endpoints. Today's production rows would carry the
+  previous day's OTC numbers (correct date, one day late) and lose days whenever the lag varies.
+- **12:30Z is the earliest time proven on both days.** 10:30Z would have worked on Tuesday, but Monday is unproven
+  between 09:03 and 12:00.
+- **The 525 was seen once, on Mon at 09:03, and never at 12:03 or later.** No retry is added: Change 2's per-source
+  `try/except` keeps the other rows, the stderr line shows it, and `docs/operations.md` says to re-run the Job by hand.
+  This keeps the change to the schedule value only.
+- **TWSE sources are unaffected by the later run:** `docs/data-sources.md:32` already relies on them being out by
+  15:30 Taipei (07:30Z), and a later run only reads the same day's files. The same line's "TPEx publishes the day's
+  close earlier than TWSE" holds for TPEx bars, not for these two endpoints; Change 3 rewrites `:32` with the measured
+  times.
 
 ## Files
 
@@ -208,7 +235,7 @@ must:
   - id: M3
     text: A TPEx data date older than the TWSE latest date keeps the rows under their own date and prints the "not yet published" line; an equal or newer TPEx date, or no parsed TPEx rows, prints no such line.
   - id: M4
-    text: make test-all is green; docs name the two TPEx sources, the new run time and the publish-time symptom; the CronJob schedule is the rev 3 value.
+    text: make test-all is green; docs name the two TPEx sources, the new run time and the publish-time symptom; the CronJob schedule is "30 12 * * 1-5" (rev 3).
 must_not:
   - id: N1
     text: OTC stocks get no valuation or flows rows from daily().   # red on 6942cde (v0.0.20 branch, pre-change)
@@ -226,7 +253,7 @@ evidence:
   - id: E1
     kind: offline
     proves: [M1, M2, M3, M4, N1, N2, N3, N4, N5, N6]
-    command: by Claude - make test-all in tw-stock-demo (pyflakes, pytest, Docker test-sql); new tests red on 6942cde where marked; each named mutant red; diff check that no existing test function body in tests/test_parse.py or tests/test_export.py changed or was removed (vs 6942cde); Claude reads the doc and CHANGELOG diffs for M4 and checks deploy/jobs.yaml schedule equals the rev 3 value
+    command: by Claude - make test-all in tw-stock-demo (pyflakes, pytest, Docker test-sql); new tests red on 6942cde where marked; each named mutant red; diff check that no existing test function body in tests/test_parse.py or tests/test_export.py changed or was removed (vs 6942cde); Claude reads the doc and CHANGELOG diffs for M4 and checks deploy/jobs.yaml schedule equals "30 12 * * 1-5"
     intent: "Proves before release that the OTC stock gets its P/E, yield, P/B and institutional buy/sell numbers from TPEx, with the exact figures TPEx published for 2026-12-04, and that one source failing never wipes out the other."
   - id: E2
     kind: live
