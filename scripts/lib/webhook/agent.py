@@ -397,10 +397,26 @@ def _ai_candidates():
     return out
 
 
+_AGENT_ENV_KEEP = frozenset({
+    "HOME", "USER", "LOGNAME", "SHELL", "PATH", "TMPDIR", "LANG", "LC_ALL", "LC_CTYPE", "TERM", "TZ",
+    "__CF_USER_TEXT_ENCODING", "K3DM_ASK_OS_SANDBOX",
+})
+_AGY_ENV = ("K3DM_AGY_REAL", "K3DM_AGENT_LEDGER_DIR", "K3DM_DISPATCH_SLUG")
+_AGENT_ENV_SECRET = re.compile(
+    r"TOKEN|SECRET|PASS|AUTH|IDENTITY|WEBHOOK|API_?KEY|CREDENTIAL|PRIVATE|SIGNING|SOCK|CERT|COOKIE|BEARER|DSN|_URL$",
+    re.IGNORECASE)
+
+
+def _agent_env(extra=()):
+    """The webhook's environment for an AI child: named variables only (plus extra), never a secret-named one."""
+    keep = _AGENT_ENV_KEEP.union(extra)
+    return {key: value for key, value in os.environ.items() if key in keep and not _AGENT_ENV_SECRET.search(key)}
+
+
 def _call_gemini(prompt):
     """Run the first available AI CLI candidate and return its answer text."""
     import tempfile, time
-    env = {**os.environ, "TERM": "xterm-256color"}
+    env = {**_agent_env(_AGY_ENV), "TERM": "xterm-256color"}
     guarded = (
         "You are analyzing pre-collected data in a HEADLESS session with no "
         "interactive approver. Do NOT run any commands or call any tools — a tool "
@@ -1007,7 +1023,7 @@ def _run_cluster_ask(job_id, agent, question, response_url, thread_ts=None, max_
                 _observe = True
             sandbox_bin = str(Path(_ask_bash).parent / ".ask-sandbox")
             env = {
-                **os.environ,
+                **_agent_env(("CLAUDE_CONFIG_DIR",)),
                 "PATH": f"{sandbox_bin}:{os.environ.get('PATH', '')}",
                 "SHELL": str(Path(sandbox_bin) / "bash"),
                 "K3DM_REPO_ROOT": REPO_ROOT,
@@ -1062,13 +1078,13 @@ def _run_cluster_ask(job_id, agent, question, response_url, thread_ts=None, max_
                 cmd = ["/usr/bin/sandbox-exec", "-p", _profile, "codex", "exec", "--skip-git-repo-check",
                        "--dangerously-bypass-approvals-and-sandbox", "--output-last-message", str(_codex_last),
                        _codex_prompt]
-                env = {**os.environ, **_ask_env, "CODEX_HOME": str(_codex_root / "home"),
+                env = {**_agent_env(), **_ask_env, "CODEX_HOME": str(_codex_root / "home"),
                        "TMPDIR": str(_codex_root / "tmp") + "/", "KUBECACHEDIR": str(_codex_root / "cache")}
             else:
                 _codex_last = job_dir / "codex_last_message.txt"
                 cmd = ["codex", "exec", "--skip-git-repo-check", "--output-last-message", str(_codex_last),
                        _codex_prompt]
-                env = {**os.environ, **_ask_env}
+                env = {**_agent_env(("CODEX_HOME",)), **_ask_env}
             timeout = 120
             _observe = True
 
