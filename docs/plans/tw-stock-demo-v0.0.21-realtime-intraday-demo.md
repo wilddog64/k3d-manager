@@ -88,6 +88,27 @@ Later demos (from the earlier screenshot, not requested yet): 分時走勢, 均�
    only, after all work; a long-running collector meets it only on restart. To check before the spec: exit by returning
    from `Main` instead of `Environment.Exit(0)`, and whether the KGI background threads need stopping first.
 
+## Alternative source: KGI SuperPy (`kgisuperpy`), suggested by KGI customer service 2026-12-08
+
+Read by Claude from the KGI guide (https://superpy.kgieworld.com.tw/kgipythonapi/guide/tw/member and linked pages,
+2026-12-08); not yet tried:
+- PyPI `kgisuperpy`, latest V2.1.4 (2026-11-28); Linux supported since V2.0.7 (2026-05-19); Python 3.14 named
+  (V2.1.2). It loads a native bridge (`tradecom_windows_bridge64.dll` on Windows); not .NET, so no Mono. macOS not
+  mentioned.
+- Login `kgi.login(person_id, person_pwd, simulation=True)`; a KGI CA certificate is part of setup (Linux:
+  `libCGCrypt.so` into `/lib/x86_64-linux-gnu/`, `KGI_CGCrypt genDat`). Whether market data alone needs the
+  certificate is not stated. API qualification: apply, sign a 風險同意書, run KGI's test software.
+- Quotes by callback: `Quote.subscribe_tick(id, odd_lot=False)` (tick carries open/high/low/close, volume, change),
+  `Quote.subscribe_bidask` (5 levels), `Data.get_snapshots`. TAIEX index and futures functions not on the pages read.
+- Limits by member tier: 3 or 9 connections, 50 or 100 symbols each.
+- Terms (使用規範與聲明): no relaying, selling or sending the data to third parties, no building indices or derivatives
+  from it, without permission.
+
+Compared with QuoteCom via Mono (facts 7-9): SuperPy is KGI's maintained Python path and runs natively on Linux,
+but needs a CA certificate on the host and its index coverage is unconfirmed; QuoteCom is proven offline here and its
+index snapshot carries the day's OHLC. To check next: SuperPy index/snapshot pages, whether quotes need the
+certificate, and whether the friend's account already qualifies.
+
 ## Open decisions (Stage 0, before a spec)
 
 1. **KGI account use — answered by the friend (relayed by the operator, 2026-12-08):** "before he open the business we
