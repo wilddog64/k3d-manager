@@ -39,3 +39,16 @@ until killed, and the suite's later results are lost unless the test is skipped.
 - Build the body without bash substitution: `body="$(head -c 70000 /dev/zero | tr '\0' x)"` or `python3 -c`. The
   assertion is unchanged, and the test stays meaningful under both shells.
 - Or send the body from a file with `curl --data-binary @file`.
+
+## Recurrence — 2026-12-07 (Claude, m4)
+
+A bash 3.2 `webhook.bats` run during `v149-ask-stale-a` verification stuck at test 24 for 14 minutes. Its test webhook
+server kept port 17443 (`_WEBHOOK_PORT`, `scripts/tests/lib/webhook.bats:11`), so the next `git push` pre-push gate ran
+`webhook.bats` against a port it could not bind: about 30 HTTP tests failed (no `"status":"queued"`, wrong codes) and
+the push was refused. Two more orphans from an earlier session (`v149-fix-ask-readonly` worktree) had sat at test 24 for
+about 3h50m each at ~97% CPU. Timing on m4: `${b// /x}` under `/bin/bash` 3.2 takes 0.53 s at 2,000 chars, 3.89 s at
+4,000 and 29.4 s at 8,000 (about 7.5× per doubling); bash 5 does 70,000 in 1.8 s. Impact beyond the original report:
+one abandoned run blocks every later webhook.bats run on the machine until it is killed. Recovery: kill the stuck
+`bats-exec-test` and its `bin/k3dm-webhook` child, then confirm `lsof -nP -iTCP:17443 -sTCP:LISTEN` is empty. Priority
+unchanged (P3, test-only), but the fix (build the body with `printf '%70000s' '' | tr ' ' x`) is cheap and could ride
+with any v1.49.0 test change if the operator wants it sooner.
