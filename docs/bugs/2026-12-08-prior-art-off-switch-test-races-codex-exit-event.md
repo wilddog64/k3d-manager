@@ -6,7 +6,7 @@ f9e7098b, which blocks the v1.49.0 release PR merge gate; no product defect)
 **Introduced by:** 2245f70f (the test; exposed now by shard timing)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-12-08
+**Waiting on:** fix running — since 2026-12-08 (Luna `v149-prior-art-race`)
 **Prior art:** not run (embeddings key unavailable in this session); exact-slug and grep pass: none
 **Approval:** operator, 2026-12-08 — enabling work for the v1.49.0 release gate (no release slot); one test file only.
 **Intent approved:** operator, 2026-12-08
