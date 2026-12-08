@@ -10,6 +10,8 @@
 
 Commit `592b6e29` (`git show 592b6e29`), against its spec `docs/plans/v1.49.0-fix-ask-command-audit-log.md` (rev 5a).
 
+## Files
+
 | File | Change |
 |---|---|
 | `bin/k3dm-ask-bash` | locale guard, `_record_command` (renamed), `ask-commands.log`, redaction, truncation, sandbox check before the `allowed` record |
