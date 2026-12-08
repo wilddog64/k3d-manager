@@ -1,3 +1,4 @@
+- 2026-12-08: egress spec rev 5 (Neon r4 applied: exec/file-map denies, process-info deny, cache lock, trustd); 85/85 + 11/11, 46/46 mutants; Neon r5 dispatched.
 - 2026-12-08: egress P1 spec rev 4 rewritten deny-by-default (proven: 85/85 + 11/11 both shells, 40/40 mutants, pre-fix red); Neon r4 review dispatched.
 - 2026-12-08 — env allowlist P1 LANDED 2341a5ce (offline_tested); E2 live owed after promote.
 - 2026-12-08 — env allowlist spec rev 3 (Neon r2 applied, 13/13 mutants), intents approved, dispatched v149-ask-env-allowlist; DRDrillStale fired (scheduled-drill plan v1.55.0, refresh offered).

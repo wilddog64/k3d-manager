@@ -1,6 +1,6 @@
-# Blind review brief — v1.49.0 /ask sandbox network egress + code-reading shells (spec rev 4, round 4)
+# Blind review brief — v1.49.0 /ask sandbox network egress + code-reading shells (spec rev 5, round 5)
 
-**Status:** REVIEW BRIEF round 4 — 2026-12-08 · reviewer: Neon high (blind; the change edits a security wrapper and its OS sandbox profile)
+**Status:** REVIEW BRIEF round 5 — 2026-12-08 · reviewer: Neon high (blind; the change edits a security wrapper and its OS sandbox profile)
 **Repo / branch:** k3d-manager `k3d-manager-v1.49.0`, read only
 **Intent approved:** operator, 2026-12-08
 **Intent approval words:** "Can you start those three: 1, 2, and 3" (spec work); "Rewrite deny-by-default now" (design); this review precedes the spec's own intent approval
@@ -25,29 +25,24 @@ The spec `docs/plans/v1.49.0-fix-ask-sandbox-network-egress.md` against the curr
 | `/System/Library/Sandbox/Profiles/system.sb` | what `(import "system.sb")` grants under `(deny default)` |
 | `scripts/tests/bin/ask_bash_scope.bats`, `scripts/tests/bin/fix_targets.bats`, `scripts/tests/bin/ask_kubeconfig.bats` | existing tests in the gate |
 
-## Questions (round 4)
+## Questions (round 5)
 
-Rounds 1-3 returned NEEDS FIXES (9, 8 and 8 findings). After round 3 the operator chose to **rewrite the profile
-deny-by-default**: rev 4 starts from `(deny default)` + `(import "system.sb")` and allows only named operations
-(exec allowlist by folder, reads as before, narrow writes, the API port, own-process signals), runs the command with
-a fixed environment (`env -i` + a named list, `GIT_CONFIG_GLOBAL=/dev/null`), and keeps the rev 3 text filter
-(W1-W3) unchanged. Round 3's preference finding is answered with a probe (spec Proven fact 9). Code blocks are
-verbatim from a proven implementation (gates 85/85 + 11/11 in both shells, 40 mutants killed).
+Rounds 1-4 returned NEEDS FIXES (9, 8, 8 and 7 findings). Rev 4 rewrote the profile deny-by-default; rev 5 applies
+round 4: exec denies for `launchctl`, `open`, `pbcopy`, `pbpaste`, `defaults`, `security`, `shortcuts`;
+`file-map-executable` denied on writable paths; the kube cache folder locked; explicit `(deny process-info*)`
+(probed: `(deny default)` does not cover it); `trustd` denied; `_ask_exec` guards; wider interpreter names; test
+fixes. The spec's "Neon round 4 dispositions" section maps each finding. Code blocks are verbatim from a proven
+implementation (gates 85/85 + 11/11 in both shells, 46 mutants killed, one equivalent mutant explained).
 
-1. Check each round-3 finding is closed, answered with evidence, or explicitly accepted as a residual, at the current
-   head. Name any that are none of these.
-2. **Containment, not text:** assume an attacker runs any shell command inside the rev 4 profile. What can it still do
-   that matters: reach the network (directly or through a system daemon `system.sb` allows), write a file something
-   else later executes or reads, run code the exec rules should stop, read a secret, signal or inspect another
-   process, or persist? Cite SBPL behaviour and the `system.sb` rules. Is anything in the residuals list worse than the
-   spec says?
-3. Are the exec rules sound: the folder allowlist, `_ask_exec` from `PATH`, and the final deny of the kube cache and
-   the two `/private/tmp` file patterns? Can a sandboxed command get a program it wrote executed another way?
-4. Does deny-by-default break a read-only diagnostic an /ask agent needs on the hub (kubectl over TLS, helm, git, jq,
-   sort, heredocs, `make fix-list` in fix mode)? Is anything needed missing from the allows?
-5. Tests: deterministic? Is every `must_not` red on pre-fix code or a named mutant, and is each mutant real? Anything
-   missing from Files or Contract readers?
-6. Is the residuals list honest and complete enough for the operator to approve the intents knowingly?
+1. Check each round-4 finding against its disposition at the current head. Name any not closed, not evidenced, or
+   not listed as a residual.
+2. **Containment, not text:** assume an attacker runs any shell command inside the rev 5 profile. What can it still do
+   that matters (network, persistence, running or loading code it wrote, secrets, other processes, daemons reachable
+   through `system.sb`)? Is anything in the residuals list worse than the spec says?
+3. Does any rev 5 addition break a read-only diagnostic an /ask agent needs on the hub?
+4. Tests: deterministic? Every `must_not` red on pre-fix code or a named mutant; each mutant real; the equivalent
+   mutant's reasoning sound?
+5. Is the residuals list honest and complete enough for the operator to approve the intents knowingly?
 
 Also check generally: file:line citations are accurate at the current head.
 
