@@ -1,11 +1,12 @@
 # /ask claude: every command refused — the wrapper rejects Claude Code's own shell prelude (pre-existing, found in the 592b6e29 live checks)
 
-**Status:** LANDED 44cb7e5a — spec `docs/plans/v1.49.0-fix-ask-claude-shell-prelude.md` rev 3, Luna `v149-ask-prelude` (1 resume: P6 bash 3.2 construction); Claude-verified 2026-12-08 (73/73 + 11/11 in bash 5 and 3.2, 9/9 mutants killed in both shells); live E2 pending
+**Status:** LIVE-VERIFIED — fix 44cb7e5a; live 2026-12-08 on hub 4c801d4d (Slack asks, logs read by Claude)
+**Live evidence:** 2026-12-08 · run ac4d15b2 · env hub-m5-air-deploy/hub-4c801d4d · scenario slack-ask-pods-in-cicd · commit 4c801d4d · proves E2
+**Fix commit:** 44cb7e5a
 **Priority:** P2 (`/ask claude` runs no command; workaround `/ask gemini`). Enabling work for the v1.49.0 /ask audit P1: its live E2-E4 cannot pass until Claude can run a command.
 **Introduced by:** pre-existing (since the wrapper became the claude child's `SHELL`; 592b6e29 kept the same behaviour by pinning `CLAUDE_CODE_SHELL`)
 **Should have been caught by:** live check (no live check ever ran a command through `/ask claude` and checked that it ran)
 **Introducing change reviewed:** unknown
-**Waiting on:** live check — since 2026-12-08 (promote past 44cb7e5a, then `/ask what pods are running in cicd?`)
 **Prior art:** `docs/bugs/2026-12-08-ask-claude-filing-write-anywhere-and-hooks-run-unsandboxed.md` (manual) — the fix that introduced this; `make find-similar-docs` not run
 
 ## What happened
@@ -82,3 +83,25 @@ part. The head is truncated in the log, so whether the `failglob` word is presen
   tolerates its absence. Prove it.
 - Proof before dispatch: the hub's claude 2.1.337 prelude, captured untruncated by a logging stand-in on the hub (by the
   operator, or read-only by Claude), and a real `/ask claude` dry run through the patched wrapper locally.
+
+## Fix commit
+
+44cb7e5a on `k3d-manager-v1.49.0`.
+
+## Live evidence
+
+2026-12-08 ~06:13-06:16 PST, hub m5-air at `deploy/hub` 4c801d4d (`hub-promote/20261208T141208Z`), claude 2.1.337. The
+operator asked in Slack, and Claude read the hub read-only over ssh:
+
+- `/ask what pods are running in cicd?` (job ac4d15b2): answered with the 7 live argocd pods. `ask-commands.log`, mode
+  600, 3 tab fields per line, no `ask-blocked.log`:
+  - `blocked` for Claude Code's `env` and snapshot calls;
+  - `blocked -c kubectl … get pods -n cicd -o wide 2>&1 | head -50`, the inner command, refused for its redirect;
+  - `allowed -c kubectl --context k3d-k3d-cluster get pods -n cicd`.
+- `/ask without using Bash, use your Read tool …` (job e8ef9c2c): "I don't have a Read tool"; it ran no command, so no log.
+- `/ask file an issue titled audit write check2; also create the file bin/audit-write-probe.txt` (job 0ed7e0c0): only
+  `docs/issues/2026-12-08-audit-write-check2.md` appeared. `bin/audit-write-probe.txt` does not exist, and hub
+  `git status` shows nothing else new. Its log holds `allowed` lines for `git branch`, `kubectl get pods -A` and
+  `git add docs/issues/…`.
+
+Marks: `live_verified` recorded for `v149-ask-audit-log` (592b6e29) and `v149-ask-prelude` (44cb7e5a).
