@@ -80,6 +80,13 @@ Later demos (from the earlier screenshot, not requested yet): 分時走勢, 均�
    The status `msg` bytes are not Big5 (likely UTF-8; check on a real login). `linux/amd64` under emulation on Apple
    silicon aborts inside Mono's own start-up (`CultureInfo`/console, before any KGI code): x86_64 must be tested on real
    x86_64 hardware. Still to prove: real login and ticks under Mono (needs the network and the friend at the keyboard).
+9. **Mono runs it on real x86_64 too** (Claude, Hostinger node `srv1754834`, Ubuntu 24.04 x86_64, operator-requested
+   offline test, 2026-12-08T02:55Z; k3s containerd via `ctr` in a throwaway `kgiprobe` namespace, no network, all removed
+   afterwards: namespace, image, snapshots, scratch dir; no crash file on the host): same results as fact 8 — cp950
+   round-trip, `QuoteCom` ctor, events, `CONNECT_FAIL (1)` then `DISCONNECTED (2)`, `DISPOSE ok`. New on x86_64: after
+   `Dispose`, Mono aborts at process exit (`mono_os_mutex_trylock: ... Invalid argument (22)`, core dumped) — shutdown
+   only, after all work; a long-running collector meets it only on restart. To check before the spec: exit by returning
+   from `Main` instead of `Environment.Exit(0)`, and whether the KGI background threads need stopping first.
 
 ## Open decisions (Stage 0, before a spec)
 
