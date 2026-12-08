@@ -1,12 +1,11 @@
 # codex_dispatch_prior_art.bats "off switch is silent" races the supervisor's codex_exit event (CI red on v1.49.0)
 
-**Status:** LANDED b140391d — Luna `v149-prior-art-race`, Claude-verified 2026-12-08 (bash 5 and 3.2 10/10; Linux 3/3; mutant red 3/3); CI on the pushed head pending
+**Status:** VERIFIED — b140391d (2026-12-08); CI green 7/7 on 446b6c90 (run 47990915835, contains the fix; `test (3)` passes)
 **Priority:** P1 (test-only, but it fails CI shard `test (3)` on every run of the release branch head since ed5ba96f and
 f9e7098b, which blocks the v1.49.0 release PR merge gate; no product defect)
 **Introduced by:** 2245f70f (the test; exposed now by shard timing)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
-**Waiting on:** scheduled run — since 2026-12-08 (CI on the release branch head)
 **Prior art:** not run (embeddings key unavailable in this session); exact-slug and grep pass: none
 **Approval:** operator, 2026-12-08 — enabling work for the v1.49.0 release gate (no release slot); one test file only.
 **Intent approved:** operator, 2026-12-08
