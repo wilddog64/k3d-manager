@@ -32,7 +32,7 @@ flowchart LR
     Push --> Obs
 ```
 
-The ApplicationSet deploys one hub-only `pgvector/pgvector:pg17` StatefulSet, its ClusterIP
+The ApplicationSet deploys one hub-only `pgvector/pgvector:0.8.7-pg17` StatefulSet (the image is pinned by digest), its ClusterIP
 Service and 10Gi PVC in namespace `vectordb`; the manifests are under
 `scripts/etc/argocd/vectordb/`, and the generator is
 `scripts/etc/argocd/applicationsets/vectordb.yaml`. Slack `/k3dm` exposes the reader-tier query

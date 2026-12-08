@@ -48,7 +48,6 @@ Use `-h` or `--help` with any function for a brief usage message:
 | `hub_recovery_restore` | `scripts/plugins/hub_recovery.sh` | Render, or with explicit `--confirm` copy, the validated source claims into an exact new-target map after stateful consumers have been stopped. Does not recreate a cluster or delete a volume. |
 | `hub_snapshot_capture` | `scripts/plugins/hub_snapshot.sh` | Capture hub state (PVCs + kine snapshot) locally and transfer to M2 remote storage via rsync; checksum-verified, with Loki recovery record written to Vault for unattended restore (v1.36.0+) |
 | `hub_snapshot_list` | `scripts/plugins/hub_snapshot.sh` | List remote hub snapshots on M2 storage; read-only (v1.36.0+) |
-| `hub_snapshot_restore` | `scripts/plugins/hub_snapshot.sh` | Restore a hub snapshot from M2 remote storage; uses the Vault-stored Loki recovery record from `hub_snapshot_capture` (v1.36.0+) |
 | `hub_snapshot_guard_delete` | `scripts/plugins/hub_snapshot.sh` | Pre-delete guard used by `bin/cluster-down`: refuses to delete hub data unless M2 is reachable and holds a verified, recent snapshot; `DISCARD_HUB_DATA=1` overrides (v1.42.0+) |
 | `hub_snapshot_retain_pvs` | `scripts/plugins/hub_snapshot.sh` | Set `persistentVolumeReclaimPolicy: Retain` on the hub's seven data PVs so deleting claims does not delete data (v1.42.0+) |
 | `hub_snapshot_schedule` | `scripts/plugins/hub_snapshot.sh` | Install the `com.k3d-manager.hub-snapshot` LaunchAgent that runs a hub snapshot every Sunday at 02:30 local time; `make snapshot-schedule` (v1.43.8+) |
@@ -261,7 +260,7 @@ Ensures Antigravity is configured to launch the Playwright MCP server. Requires 
 
 ### `_antigravity_browser_ready`
 
-Waits for Antigravity (launched with `--remote-debugging-port=9222`) to expose the WebSocket endpoint.
+Waits for Antigravity (launched with `--remote-debugging-port=9222`) to expose the WebSocket endpoint. Defined in `scripts/lib/foundation/scripts/lib/system.sh`. This is the only `_antigravity_*` probe helper left; the ACG browser path uses `_browser_launch` and `_cdp_browser_ready` below.
 
 ```
 _antigravity_browser_ready [timeout_seconds]
@@ -269,27 +268,21 @@ _antigravity_browser_ready [timeout_seconds]
 
 Returns 0 when port 9222 responds to `curl -sf http://localhost:9222/json`; otherwise calls `_err` after the timeout.
 
-### `_antigravity_gemini_prompt`
+### `_browser_launch`
 
-Model fallback helper — tries each model in `_ANTIGRAVITY_GEMINI_MODELS` (`gemini-2.5-flash → 2.0-flash → 1.5-flash`) until one succeeds. Detects 429/RESOURCE_EXHAUSTED/ModelNotFoundError and continues to the next model; any other non-zero exit is returned immediately.
+Ensures the Playwright-managed Chromium CDP endpoint is available, launching it when needed and then running the ACG session check. Defined in `scripts/lib/foundation/scripts/lib/acg/cdp.sh`. The browser profile is `pw-profile` (`PLAYWRIGHT_AUTH_DIR`).
+
+### `_cdp_browser_ready`
+
+Waits for the CDP endpoint (`PLAYWRIGHT_CDP_HOST` / `PLAYWRIGHT_CDP_PORT`, default `127.0.0.1:9222`) to respond to `curl -sf .../json`; otherwise calls `_err` after the timeout.
 
 ```
-_antigravity_gemini_prompt <prompt> [--yolo]
+_cdp_browser_ready [timeout_seconds]
 ```
 
-Pass `--yolo` to add `--approval-mode yolo` to the gemini call (required for Playwright script prompts that write a file and run a command). Omit for web_fetch-only prompts. Creates `${HOME}/.gemini/tmp/k3d-manager/` before the first attempt. Sleeps 2s between attempts to avoid rate-limit swarming.
+### `_cdp_ensure_acg_session`
 
-### `_antigravity_ensure_github_session`
-
-Checks whether the user is logged into GitHub in the running Antigravity browser (via Playwright CDP). If not logged in, navigates to `github.com/login` and waits up to 300s for the user to complete login interactively.
-
-### `_antigravity_ensure_acg_session`
-
-Checks whether the user is logged into Pluralsight's Cloud Playground (`app.pluralsight.com/cloud-playground/cloud-sandboxes`) in the running Antigravity browser (via Playwright CDP). If not logged in, navigates to the sign-in page and waits up to 300s for the user to complete login interactively. Returns 1 on timeout.
-
-**First-run note:** On a brand new environment, the Antigravity browser will open and display the Pluralsight (ACG) sign-in page. Log in manually — the session cookie is persisted in the Antigravity browser profile and reused on all subsequent runs until it expires.
-
-Set `K3DM_ACG_SKIP_SESSION_CHECK=1` to bypass the Pluralsight session check (e.g. for CI runs or when Playwright is unavailable).
+Checks whether the user is logged into Pluralsight's Cloud Playground in the CDP browser (via Playwright). Called by `_browser_launch`. Set `K3DM_ACG_SKIP_SESSION_CHECK=1` to bypass it (for example in CI, or when Playwright cannot launch).
 
 | Env Var | Default | Description |
 |---|---|---|

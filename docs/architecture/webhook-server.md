@@ -6,7 +6,8 @@ coordination, Slack thread commands, diagnostics, failure analysis, metrics, HTT
 and server bootstrap. Extracted modules now cover configuration, rendering, subprocesses,
 logging, job output, authentication, policy, Make target validation, AI-agent support,
 documentation Q&A, lifecycle orchestration, status collection, smoke checks, redaction,
-failure notes, and cloud-session action definitions.
+failure notes, cloud-session action definitions and approval state, the command ledger, notification
+routes, untrusted-text fencing, bug-count routing, and Vault status probes.
 **Related specs:** [`docs/plans/v1.13.0-webhook-modularization.md`](../plans/v1.13.0-webhook-modularization.md),
 [`docs/plans/v1.34.0-slack-k3dm-make-command.md`](../plans/v1.34.0-slack-k3dm-make-command.md)
 
@@ -17,7 +18,7 @@ contents are treated as evidence rather than instructions. Failure-analysis repl
 match the expected format; links and commands outside the read-only allow-list are withheld.
 The reply is advice only, and nothing acts on the model's verdict.
 
-This document describes the webhook server as it exists in the tree measured on 2026-10-09:
+This document describes the webhook server as it exists in the tree measured on 2026-12-08:
 what has been extracted into the package, what still lives in the monolith, and the seams the
 remaining phases may cut along. Function names are used for the monolith inventory so that
 the inventory does not depend on source layout.
@@ -49,7 +50,7 @@ route.
 The entrypoint remains the process host and imports the package from `scripts/lib/`:
 
 ```python
-# bin/k3dm-webhook:21
+# bin/k3dm-webhook:22
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts" / "lib"))
 from webhook.config import (...)
 from webhook.render import (...)
@@ -57,7 +58,10 @@ from webhook.proc import _spawn_capture_text
 from webhook.log import get_logger
 from webhook.job_output import read_job_output
 from webhook.agent import (...)
+from webhook.untrusted import fence, filter_suggestion, validate_failure_reply
 from webhook import ask_docs
+from webhook import commands
+from webhook import notify_routes
 from webhook.lifecycle import (...)
 from webhook.status import (...)
 import webhook.status as _status
@@ -68,33 +72,41 @@ from webhook.policy import (...)
 import webhook.policy as _policy
 ```
 
-The following line counts are the `wc -l` measurements from 2026-10-09. Responsibilities
+The following line counts are the `wc -l` measurements from 2026-12-08. Responsibilities
 follow each module's docstring and its functions; dependencies list only intra-package
 imports.
 
 | Module | Lines | Responsibility | Intra-package imports |
 |--------|------:|----------------|-----------------------|
-| `webhook/agent.py` | 631 | AI-agent invocation, question policy, cluster-ask orchestration, mutation and prompt-injection gates | `config`, `policy`, `proc`, `render` |
-| `webhook/ask_docs.py` | 226 | Bounded, redacted documentation Q&A and source-link replies | `redact` |
-| `webhook/auth.py` | 137 | Keychain/bearer-token resolution, Slack signature verification, and Slack identity mapping | `config`, `log`, `proc` |
-| `webhook/cloud_actions.py` | 51 | Shared cloud-session action definitions | — |
-| `webhook/config.py` | 52 | Configuration constants and safe job-directory path handling | — |
+| `webhook/agent.py` | 1120 | AI-agent invocation, question policy, cluster-ask orchestration, mutation and prompt-injection gates | `bug_count`, `commands`, `config`, `log`, `policy`, `proc`, `render` |
+| `webhook/ask_docs.py` | 328 | Bounded, redacted documentation Q&A and source-link replies | `agent`, `bug_count`, `redact` |
+| `webhook/auth.py` | 160 | Keychain/bearer-token resolution, Slack signature verification, and Slack identity mapping | `config`, `log`, `proc` |
+| `webhook/bug_count.py` | 241 | Deterministic routing and formatting for bug-count questions | `proc` |
+| `webhook/cloud_actions.py` | 56 | Shared cloud-session action definitions | — |
+| `webhook/cloud_approval.py` | 216 | Pure state and Slack-card helpers for cloud request approval | — |
+| `webhook/commands.py` | 182 | Status transitions and the privacy-preserving webhook command ledger (the job ledger, not the planned command registry) | `config`, `log` |
+| `webhook/config.py` | 56 | Configuration constants and safe job-directory path handling | — |
 | `webhook/failure_notes.py` | 33 | Small redacted prior-art notes for failed local jobs | `redact` |
 | `webhook/job_output.py` | 56 | Bounded, redacted output reads from webhook job directories | `redact` |
-| `webhook/lifecycle.py` | 522 | Long-running cleanup, Make, upgrade, cluster, resume, and provider-refresh orchestration | `config`, `failure_notes`, `log`, `proc`, `render` |
+| `webhook/lifecycle.py` | 634 | Long-running cleanup, Make, upgrade, cluster, resume, and provider-refresh orchestration | `commands`, `config`, `failure_notes`, `log`, `notify_routes`, `proc`, `redact` |
 | `webhook/log.py` | 35 | Redaction-safe logging facade | — |
-| `webhook/make_targets.py` | 119 | `/k3dm` Make target allowlist, argument validation, and role-filtered help | — |
-| `webhook/policy.py` | 220 | Authorization, audit, request-rate policy, dynamic action policy, and thread-command roles | `config`, `make_targets` |
-| `webhook/proc.py` | 84 | Fork-safe `posix_spawn` subprocess capture primitive | — |
-| `webhook/redact.py` | 79 | Scrubbing credential-shaped values from untrusted output | — |
-| `webhook/render.py` | 128 | Slack response, bot-thread, question-redaction, and thread-context helpers | `config`, `redact` |
-| `webhook/smoke.py` | 731 | Browser-emulating SSO and service smoke client without HTTP-server ownership or import-time network side effects | `proc` |
-| `webhook/status.py` | 505 | Read-only cluster/status/diagnostics collection and Slack formatting | `agent`, `config`, `proc`, `redact`, `render` |
+| `webhook/make_targets.py` | 127 | `/k3dm` Make target allowlist, argument validation, and role-filtered help | — |
+| `webhook/notify_routes.py` | 75 | Parse and load the operator's Slack notification route allowlist | `cloud_actions` |
+| `webhook/policy.py` | 245 | Authorization, audit, request-rate policy, dynamic action policy, and thread-command roles | `config`, `make_targets` |
+| `webhook/proc.py` | 90 | Fork-safe `posix_spawn` subprocess capture primitive | — |
+| `webhook/redact.py` | 112 | Scrubbing credential-shaped values from untrusted output | — |
+| `webhook/render.py` | 144 | Slack response, bot-thread, question-redaction, and thread-context helpers | `config`, `log`, `redact` |
+| `webhook/smoke.py` | 741 | Browser-emulating SSO and service smoke client without HTTP-server ownership or import-time network side effects | `proc` |
+| `webhook/status.py` | 568 | Read-only cluster/status/diagnostics collection and Slack formatting | `agent`, `commands`, `config`, `proc`, `redact`, `render`, `untrusted`, `vault_status` |
+| `webhook/untrusted.py` | 96 | Fencing and conservative filtering for model-visible untrusted diagnostics | — |
+| `webhook/vault_status.py` | 203 | Bounded, read-only Vault health probes for the cloud diagnostics job | — |
 
-`webhook/__init__.py` is empty and is not part of the module table. `config`, `log`,
-`make_targets`, `proc`, `redact`, and `cloud_actions` have no intra-package imports.
+`webhook/__init__.py` is empty and is not part of the module table. `cloud_actions`, `cloud_approval`,
+`config`, `log`, `make_targets`, `proc`, `redact`, `untrusted`, and `vault_status` have no intra-package imports.
 
 ### Dependency direction
+
+The diagram below omits `bug_count`, `cloud_approval`, `commands`, `notify_routes`, `untrusted`, and `vault_status`; the module table lists their imports.
 
 ```mermaid
 flowchart LR
@@ -186,13 +198,14 @@ outside these route tables.
 | POST | `/api/v1/ask` | reader |
 | POST | `/api/v1/ask-docs` | reader |
 | GET | `/api/v1/health` | reader |
+| GET | `/api/v1/test-runs/latest` | reader |
 | GET | `/api/v1/status/` | reader; job-id suffix accepted |
 
 ---
 
 ## What still lives in the monolith
 
-`bin/k3dm-webhook` is **2,576 lines** in the 2026-10-09 measurement. The extracted package
+`bin/k3dm-webhook` is **3,476 lines** in the 2026-12-08 measurement. The extracted package
 owns the concerns described above; the entrypoint still contains these definitions:
 
 | Area | Functions/classes still defined in `bin/k3dm-webhook` |
@@ -336,7 +349,7 @@ The phase table now reflects the files in the tree:
 |-------|-----------------|--------|----------|
 | **1** — thin entrypoint + config/auth/render split | `config.py`, `render.py`, `proc.py`, `auth.py` | **done** | all four are present |
 | *(unplanned)* `/k3dm` allowlist | `make_targets.py` | **done** | present and used by `/api/v1/make` |
-| **2** — command registry + dispatch split | `commands.py`, `dispatch.py` | **not started** | neither file exists |
+| **2** — command registry + dispatch split | `commands.py`, `dispatch.py` | **not started** | `dispatch.py` does not exist; `commands.py` exists but is the job status/command ledger, not the planned registry |
 | **3** — jobs/state management split | `jobs.py` | **not started** | file does not exist |
 | **4** — diagnostics/failure analysis split | `diagnostics.py` | **not started** | file does not exist |
 | **5** — evaluate `lib-foundation` extraction candidates | — | **not started** | gated on phases 2–4 |
@@ -347,16 +360,16 @@ behavioral splits are still pending.
 
 ### The measurement that matters
 
-Historical rows remain useful context; the current row is the measured 2026-10-09 value:
+Historical rows remain useful context; the current row is the measured 2026-12-08 value:
 
 | Point | `bin/k3dm-webhook` |
 |-------|--------------------:|
 | before Phase 1 (`28f38058~1`) | 3,142 lines |
 | after Phase 1 (`28f38058`, 2026-07-05) | 2,953 lines |
-| today (2026-10-09) | **2,576 lines** |
+| today (2026-12-08) | **3,476 lines** |
 
-The current entrypoint is smaller than the stale measurement because lifecycle, status,
-agent, smoke, and supporting concerns have moved into package modules. Future progress should
+The entrypoint is smaller than before Phase 1 because lifecycle, status,
+agent, smoke, and supporting concerns moved into package modules, but it has grown since 2026-10-09 as new routes and handlers landed. Future progress should
 be checked against both the entrypoint count and the module table above.
 
 ### What the pattern actually is now

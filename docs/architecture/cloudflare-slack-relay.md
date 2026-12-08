@@ -33,7 +33,7 @@ flowchart LR
             AMPROXY["Alertmanager auth proxy\nlocalhost:9093"]
             AMRAW["Alertmanager backend\nlocalhost:19093"]
             GRAF["Grafana port-forward\nlocalhost:3001"]
-            PGW["Pushgateway port-forward\nlocalhost:9091"]
+            PGW["Pushgateway port-forward\nlocalhost:9092"]
         end
     end
 
@@ -62,7 +62,7 @@ flowchart LR
 | `~/.cloudflared/<tunnel-id>.json` | Tunnel credentials (restored from Keychain by `cluster-up`) |
 | `~/.cloudflared/cert.pem` | Cloudflare origin cert (restored from Keychain) |
 | `bin/cluster-up` Step 10h | Installs/updates the Cloudflare tunnel LaunchAgent plist |
-| `bin/cluster-up` Step 14c | Installs Pushgateway port-forward LaunchAgent (localhost:9091) |
+| `bin/cluster-up` Step 14c | Installs Pushgateway port-forward LaunchAgent (localhost:9092) |
 | `bin/cluster-down` | Unloads and removes all LaunchAgent plists |
 
 ---
@@ -122,7 +122,7 @@ sequenceDiagram
 
 ### Routes handled by k3dm-webhook
 
-Min-role comes from `_ACTION_POLICY` in `bin/k3dm-webhook` (or, for `/api/v1/make`, from the
+Min-role comes from `_ACTION_POLICY` in `scripts/lib/webhook/policy.py` (or, for `/api/v1/make`, from the
 target's own `min_role`). A request below the floor is a 403 **and** an audit record.
 
 | Method | Path | Min role | Action |
@@ -141,9 +141,9 @@ target's own `min_role`). A request below the floor is a 403 **and** an audit re
 | `POST` | `/api/v1/ask` | `reader` | AI agent question (claude / gemini / codex) → Slack |
 | `POST` | `/api/v1/ask-docs` | `reader` | Bounded documentation Q&A → Slack |
 | `POST` | `/slack/events` | (Slack-signed) | Slack Events API — thread replies, URL verification |
-| `GET`  | `/api/v1/health` | — | JSON smoke-test report (used by `bin/cluster-status`) — includes Pushgateway |
-| `GET`  | `/api/v1/make` | `reader` | target help for the caller's role |
-| `GET`  | `/api/v1/status/<job_id>` | — | Poll job status + last 2 KB of output |
+| `GET`  | `/api/v1/health` | `reader` | JSON smoke-test report (used by `bin/cluster-status`) — includes Pushgateway |
+| `GET`  | `/api/v1/test-runs/latest` | `reader` | latest recorded test run |
+| `GET`  | `/api/v1/status/<job_id>` | `reader` | Poll job status + last 2 KB of output |
 
 Any `/api/…` path that is not `/api/v1/…` is rejected 400 before auth-sensitive work, and
 every route is behind a per-bucket rate limiter (`429`).
@@ -151,15 +151,15 @@ every route is behind a per-bucket rate limiter (`429`).
 ### `/k3dm` — the Makefile as the operator interface
 
 Rather than adding a route per operation, `/k3dm <target> [KEY=value …] [confirm]` runs one
-of the **31 allowlisted Makefile targets** declared in `scripts/lib/webhook/make_targets.py`.
+of the **33 allowlisted Makefile targets** declared in `scripts/lib/webhook/make_targets.py`.
 A new operator capability is now a Makefile target plus one table row — the route, the Slack
 surface, the role check and the help text are already there.
 
 The relay stamps `/k3dm` as `admin`; the webhook then **caps that at the caller's own**
 `K3DM_SLACK_ROLE_MAP` role (unmapped → `reader`) before applying the target's `min_role`.
 Arguments are regex-validated against `_ARG_PATTERNS` and passed positionally, never
-interpolated into a shell string. Destructive targets (`fix-delete-pod`, `fix-force-sync`,
-`e2e-runner-unlock`) additionally require `confirm`. One `/k3dm` job runs at a time (409).
+interpolated into a shell string. Destructive targets (`e2e-sandbox-provision`, `e2e-runner-unlock`,
+`fix-delete-pod`, `fix-force-sync`) additionally require `confirm`. One `/k3dm` job runs at a time (409).
 
 Target table and usage: [`docs/howto/slack-slash-commands.md`](../howto/slack-slash-commands.md#k3dm-targets).
 Gate design: [`docs/architecture/webhook-server.md`](webhook-server.md).
@@ -182,11 +182,13 @@ The webhook uses them to:
 The new diagnostics path remains read-only by construction. It only accepts:
 
 - `get-pods`
+- `get-pods-all`
 - `describe-pod`
 - `logs`
 - `get-apps`
 - `describe-app`
 - `get-appsets`
+- `vault-status` (provider `hub` or `hostinger` only)
 
 and only for repo-owned contexts/namespaces.
 
@@ -225,7 +227,7 @@ pushes metrics to the Prometheus Pushgateway running in the cluster.
 ```mermaid
 flowchart TD
     WH["k3dm-webhook (Mac)"]
-    PF["localhost:9091<br/>LaunchAgent port-forward"]
+    PF["localhost:9092<br/>LaunchAgent port-forward<br/>(config.py default: 9091)"]
     PG["Pushgateway pod<br/>monitoring ns, ubuntu-k3s"]
     PROM["Prometheus<br/>scrapes /metrics"]
     GRAF["Grafana dashboard<br/>&quot;k3dm Deployment Metrics&quot;"]
@@ -246,15 +248,19 @@ action+provider pair; the latest completed job overwrites the previous.
 
 ### Environment override
 
-`K3DM_PUSHGATEWAY_URL` (default: `http://localhost:9091`) — set to `""` to disable metric
-pushes without changing code.
+`K3DM_PUSHGATEWAY_URL` (default in `scripts/lib/webhook/config.py:37`: `http://localhost:9091`)
+— set to `""` to disable metric pushes without changing code. Note that `bin/cluster-up`
+Step 14c installs the port-forward LaunchAgent on `localhost:9092` (`9092:9091`), and the
+smoke check in `scripts/lib/webhook/smoke.py` probes 9092 (9091 for `k3s-hostinger`). The
+default and the installed listener differ, so set `K3DM_PUSHGATEWAY_URL` to match the
+listener you use.
 
 ### Key files
 
 | File | Purpose |
 |------|---------|
 | `bin/k3dm-webhook` | `_push_metrics()` — pushes after each job `_finish()` |
-| `bin/cluster-up` Step 14c | Installs Pushgateway port-forward LaunchAgent (localhost:9091) |
+| `bin/cluster-up` Step 14c | Installs Pushgateway port-forward LaunchAgent (localhost:9092) |
 | `bin/cluster-down` | Unloads Pushgateway port-forward LaunchAgent |
 | `scripts/plugins/observability.sh` | `_deploy_pushgateway_acg()` — Helm install + dashboard ConfigMap |
 | `scripts/etc/helm/observability/kube-prometheus-stack-acg-values.yaml` | Adds `pushgateway` scrape job |
