@@ -1,6 +1,7 @@
-# tw-stock-demo v0.0.21 — private real-time intraday demo (分時走勢, 均價, 五檔, 分時明細) from KGI QuoteCom
+# tw-stock-demo v0.0.21 — TAIEX daily K-line with today's candle live (first demo); intraday panels later
 
-**Status:** DRAFT — plan stub, 2026-12-08. Nothing built; not reviewed; no intents. **Waiting on:** the friend's list of
+**Status:** DRAFT — plan stub, 2026-12-08. Nothing built; not reviewed; no intents. **Waiting on:** operator choice of source
+for today's candle (A MIS / B KGI) and the hosting talk; the friend's first request is in Goal. Earlier: the friend's list of
 what the demos must show, and where to host them (operator, 2026-12-08: "we just wait until he coolect all his info").
 **Engagement (operator, 2026-12-08):** the friend is collecting what he needs to see; a few demos within about a month;
 if they satisfy him, a contract follows. He earlier offered a 290 GB-memory Ubuntu node for hosting; the host is not
@@ -13,20 +14,22 @@ stub, no ideas row)
 **Parent idea:** Stage 1 of tw-stock-demo `docs/future-broker-integration.md` (broker API as a market-data source,
 read-only)
 
-## Goal
+## Goal (first demo, the friend's request 2026-12-08)
 
-A private demo that draws, live during Taipei trading hours, what the friend's screenshot shows:
+The friend (relayed by the operator, 2026-12-08, with a screenshot of a TAIEX daily K-line from his trading software and
+the link to the existing public TAIEX dashboard): "之前版本最後一根加上今天的即時資料" — "加權指數日K線圖". That is: the existing
+TAIEX daily K-line (about six months of daily candles, MA lines), with **today's candle built live** during the session
+(open, high, low, current) and closing into a normal daily candle after 13:30.
 
-| Panel | What it shows |
-|---|---|
-| 分時走勢 | one bar per minute (high to low), red up / green down |
-| 均價 | cumulative VWAP since the open (Σ price×size ÷ Σ size), not an N-period MA |
-| Tooltip | per minute: open, high, low, close, change, minute volume, day volume |
-| 五檔 | five bid and five ask levels with size bars (stocks and ETFs only) |
-| 分時明細 | newest trades: time, price, change, size |
-| 加權指數 | index line only (an index has no bid/ask or 五檔) |
+Two candidate sources for today's candle (operator to choose):
 
-First symbols: 2330, 0050 and the TAIEX index. 台指期 (futures) is out of scope until a futures quote source is proven.
+| | A. TWSE MIS (delayed, unofficial) | B. KGI index feed (real-time) |
+|---|---|---|
+| Change | add the TAIEX index channel to the existing MIS poller; build today's candle from it | KGI `SubQuotesNewIndex` / `RetriveLastNewIndex` (untested) from the collector |
+| Shows on | the public dashboard (like the live price tiles today) | a private copy of the TAIEX dashboard only |
+| Effort | small, inside the existing demo | collector (VM or Mono) plus private dashboard |
+
+Later demos (from the earlier screenshot, not requested yet): 分時走勢, 均價, 五檔, 分時明細 for stocks and ETFs.
 
 ## Hard boundary: the existing demo does not change
 
