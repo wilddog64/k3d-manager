@@ -1,3 +1,4 @@
+- 2026-12-08 — /ask audit 592b6e29 + prelude 44cb7e5a LIVE-VERIFIED on hub 4c801d4d; 2 new P2s captured; handoff written, prior block archived to memory-bank/archive/activeContext-2026-12-08.md.
 - 2026-12-06 — HoverFocus R1 landed ac8db85, offline_tested.
 - 2026-12-06 — HoverFocus U3 landed 1c5465d9, offline_tested; R1 dispatched.
 - 2026-12-06 — HoverFocus F5 LIVE-VERIFIED; U3 dispatched (hf004-u3); U3b stub.
