@@ -1,0 +1,1 @@
+echo 'Q1 X' | awk '{print $2}'; printf '%s|%s\n' "a\"b" 'c d'

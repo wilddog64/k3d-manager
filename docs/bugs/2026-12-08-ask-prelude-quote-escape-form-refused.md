@@ -5,7 +5,7 @@
 **Introduced by:** 44cb7e5a (spec `docs/plans/v1.49.0-fix-ask-claude-shell-prelude.md` assumed the `'\''` escape)
 **Should have been caught by:** spec (the escape form was assumed from bash convention; the captured fixture's command had no quote, so it was never proven from the deployed version)
 **Introducing change reviewed:** yes (Neon, 2 rounds)
-**Waiting on:** dispatch — since 2026-12-08
+**Waiting on:** dispatch — since 2026-12-08 (spec `docs/plans/v1.49.0-fix-ask-prelude-quote-escape.md` rev 1; Neon review, then intents)
 **Prior art:** `docs/bugs/2026-12-08-ask-claude-every-command-refused-claude-code-shell-prelude.md` (manual) — the fix this follows; `make find-similar-docs` not run
 
 ## Evidence (hub, claude 2.1.337, 2026-12-08)
