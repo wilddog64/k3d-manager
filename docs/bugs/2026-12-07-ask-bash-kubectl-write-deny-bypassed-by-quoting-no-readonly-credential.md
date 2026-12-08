@@ -1,11 +1,11 @@
 # `/ask` sandbox: kubectl write verbs pass the deny list when quoted or split, and kubectl runs with the hub's full kubeconfig
 
-**Status:** OPEN — captured, not triaged
+**Status:** LANDED — 73614c69 (2026-12-07, fix spec `docs/plans/v1.49.0-fix-ask-readonly-kubeconfig.md`); promoted to the hub at 350d571e; E2 live pass, E3 pending
 **Priority:** P1 (proposed; Neon classifies)
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-07
+**Waiting on:** live check — since 2026-12-08 (E3, operator in Slack)
 **Classified:** P1 by Neon, 2026-12-07 (agrees with Claude; P0 only if untrusted input routinely reaches /ask with admin access to sensitive clusters)
 **Prior art:** docs/bugs/2026-11-09-ask-bash-respelled-interpreter-name-bypasses-deny.md (read) — same class (text deny list vs shell quoting) for interpreter names, fixed there by an OS-level check; kubectl verbs were not covered. Also docs/bugs/2026-10-08-ask-bash-shell-string-bypasses-path-scope.md (read, different root cause).
 
@@ -52,3 +52,12 @@ trigger, no workaround short of disabling `/ask`.
 
 Related open spec: the wrapper child keeps the kubectl regexes byte-identical (only `--show-labels` is exempted), so it
 neither fixes nor worsens this.
+
+## Live evidence
+
+- **E2 PASS** (Claude, read-only, ssh `m5-air.local`, 2026-12-08T00:05Z; promoted REF 350d571e after `make ask-readonly-apply` and `make ask-readonly-refresh`; `KUBECONFIG=~/.config/k3d-manager/ask-kubeconfig`, never printed):
+  `auth can-i` get pods -A yes; delete pods -n secrets no; create deployments -A no; get secrets -A no; get configmaps -A no;
+  create pods/exec -n secrets no; get services/vault proxy -n secrets yes; get services proxy (no name) -n secrets no;
+  get services/vault proxy -n identity no. `config get-contexts -o name` lists only `k3d-k3d-cluster`. Seal-status
+  via the vault service proxy returned JSON (unsealed, 1.20.1). A real `get secrets` was Forbidden. File mode 600.
+- **E3:** pending (operator runs the Slack /ask questions).

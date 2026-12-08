@@ -1,11 +1,10 @@
 # P1 codex /ask tests fail on Linux CI: they assume `/usr/bin/sandbox-exec` exists
 
-**Status:** LANDED — 26442d17 (2026-12-07); CI on the pushed head pending
+**Status:** VERIFIED — 26442d17 (2026-12-07); CI green 7/7 on 350d571e (contains the fix)
 **Priority:** P1 (blocks CI on `k3d-manager-v1.49.0`, so blocks the promote)
 **Introduced by:** 73614c69 (v1.49.0 P1)
 **Should have been caught by:** offline test (one pytest run on Linux; Claude's runs were all on macOS, where the binary exists)
 **Introducing change reviewed:** yes (Neon)
-**Waiting on:** scheduled run — since 2026-12-07 (CI on the pushed head)
 **Prior art:** none above threshold — identifier pass on `sandbox-exec` + `test-python` finds only the P1 spec; similarity pass not run (m4)
 **Approval:** operator, 2026-12-07 — enabling work for P1 (no release slot); test files only.
 **Intent approved:** operator, 2026-12-07
