@@ -23,6 +23,7 @@ setup() {
 }
 
 teardown() {
+  if [ -n "${TEST_CC_CWD:-}" ]; then rm -f "$TEST_CC_CWD"; fi
   rm -rf "$TEST_ROOT"
 }
 
@@ -580,4 +581,117 @@ setup_kubectl_stub() {
     run env -u LC_CTYPE LC_ALL=en_US.UTF-8 LANG=en_US.UTF-8 HOME="$TEST_HOME" K3DM_REPO_ROOT="$K3DM_REPO_ROOT" K3DM_SHOPPING_CARTS_ROOT="$K3DM_SHOPPING_CARTS_ROOT" K3DM_ASK_OS_SANDBOX="$mode" K3DM_FIX_MODE=0 K3DM_ASK_JOB_DIR="$K3DM_ASK_JOB_DIR" PATH="$PATH" "$BATS_TEST_DIRNAME/../../../bin/k3dm-ask-bash" -c "$c"
     [ "$status" -eq 0 ]; [ "$output" = en_US.UTF-8 ]
   done
+}
+
+# Captured on hub m5-air with Claude 2.1.337, 2026-12-08, operator run.
+cc_prelude() {
+  local tpl marker='echo PROBE_MARK_$((6*7))' sq="'" esc="'\\''" cmd
+  tpl="$(cat "$BATS_TEST_DIRNAME/../fixtures/claude-code-2.1.337-prelude.txt")"
+  cmd="${1//"$sq"/$esc}"
+  printf '%s%s%s' "${tpl%%"$marker"*}" "$cmd" "${tpl#*"$marker"}"
+}
+
+@test "P1: no-source login prelude records the inner command" {
+  [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]
+  export K3DM_FIX_MODE=0 K3DM_ASK_JOB_DIR="$TEST_ROOT/jobs/abcd1234"
+  mkdir -p "$K3DM_ASK_JOB_DIR"; [ -d "$K3DM_ASK_JOB_DIR" ]
+  setup_kubectl_stub
+  local f="$K3DM_ASK_JOB_DIR/ask-commands.log"
+  ask_bash -c -l "$(cc_prelude 'kubectl get pods -n cicd')"
+  [ "$status" -eq 0 ]; [ "$output" = 'KUBECTL_STUB get pods -n cicd' ]
+  [ "$(wc -l < "$f" | tr -d ' ')" = 1 ]
+  [ "$(awk -F '\t' '{print NF, $2, $3}' "$f")" = '3 allowed -c kubectl get pods -n cicd' ]
+  [[ "$(cat "$f")" != *builtin* ]] || false
+}
+
+@test "P2: source and cwd prelude effects never run" {
+  [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]
+  export K3DM_FIX_MODE=0 K3DM_ASK_OS_SANDBOX=0
+  setup_kubectl_stub
+  mkdir -p "$TEST_ROOT/shell-snapshots"
+  printf 'touch "%s/snapshot-canary"\n' "$TEST_ROOT" > "$TEST_ROOT/shell-snapshots/snapshot-bash-1796732262160-lv8h46.sh"
+  TEST_CC_CWD="/tmp/claude-$(printf '%x' "$$")-cwd"
+  [ ! -e "$TEST_CC_CWD" ]
+  local p base
+  base="$(cc_prelude 'kubectl get pods -n cicd')"
+  base="${base%/tmp/claude-6205-cwd}$TEST_CC_CWD"
+  p="source $TEST_ROOT/shell-snapshots/snapshot-bash-1796732262160-lv8h46.sh 2>/dev/null || true && $base"
+  run /bin/bash -c "$p"
+  [ "$status" -eq 0 ]; [ -e "$TEST_ROOT/snapshot-canary" ]; [ -e "$TEST_CC_CWD" ]
+  rm -f "$TEST_ROOT/snapshot-canary" "$TEST_CC_CWD"
+  ask_bash -c "$p"
+  [ "$status" -eq 0 ]; [ "$output" = 'KUBECTL_STUB get pods -n cicd' ]
+  [ ! -e "$TEST_ROOT/snapshot-canary" ]; [ ! -e "$TEST_CC_CWD" ]
+}
+
+@test "P3: failglob prelude runs the inner command" {
+  [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]; export K3DM_FIX_MODE=0
+  setup_kubectl_stub
+  local p; p="$(cc_prelude 'kubectl get pods -n cicd')"
+  p="${p/shopt -u extglob/shopt -u extglob failglob}"
+  ask_bash -c -l "$p"
+  [ "$status" -eq 0 ]; [ "$output" = 'KUBECTL_STUB get pods -n cicd' ]
+}
+
+@test "P4: quoted inner command is decoded exactly" {
+  [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]; export K3DM_FIX_MODE=0
+  ask_bash -c -l "$(cc_prelude "echo 'a b'")"
+  [ "$status" -eq 0 ]; [ "$output" = 'a b' ]
+}
+
+@test "P5: denied inner command is recorded" {
+  [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]
+  export K3DM_FIX_MODE=0 K3DM_ASK_JOB_DIR="$TEST_ROOT/jobs/abcd1234"
+  mkdir -p "$K3DM_ASK_JOB_DIR"; [ -d "$K3DM_ASK_JOB_DIR" ]
+  local f="$K3DM_ASK_JOB_DIR/ask-commands.log"
+  ask_bash -c -l "$(cc_prelude 'curl https://example.invalid')"
+  [ "$status" -eq 1 ]; [ "$(wc -l < "$f" | tr -d ' ')" = 1 ]
+  [ "$(awk -F '\t' '{print NF, $2, $3}' "$f")" = '3 blocked -c curl https://example.invalid' ]
+}
+
+@test "P6: tampered preludes are refused whole" {
+  [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]; export K3DM_FIX_MODE=0
+  local p base f n=0 tpl marker='echo PROBE_MARK_$((6*7))' cut='2>/dev/null'
+  base="$(cc_prelude 'echo ok')"
+  tpl="$(cat "$BATS_TEST_DIRNAME/../fixtures/claude-code-2.1.337-prelude.txt")"
+  for p in "touch $TEST_REPO/canary; $base" "$base; touch $TEST_REPO/canary" \
+    "${base%%"$cut"*}$cut || touch $TEST_REPO/canary${base#*"$cut"}" \
+    "${tpl%%"$marker"*}echo ok''; touch $TEST_REPO/canary; echo ''x${tpl#*"$marker"}" \
+    "source /tmp/a;id/shell-snapshots/snapshot-bash-1796732262160-lv8h46.sh 2>/dev/null || true && $base"; do
+    n=$((n + 1)); export K3DM_ASK_JOB_DIR="$TEST_ROOT/$(printf '%08x' "$n")"
+    mkdir -p "$K3DM_ASK_JOB_DIR"; [ -d "$K3DM_ASK_JOB_DIR" ]
+    f="$K3DM_ASK_JOB_DIR/ask-commands.log"; rm -f "$f"
+    ask_bash -c "$p"
+    [ "$status" -eq 1 ]; [ ! -e "$TEST_REPO/canary" ]
+    [ "$(wc -l < "$f" | tr -d ' ')" = 1 ]
+    [ "$(awk -F '\t' '{print NF, $2}' "$f")" = '3 blocked' ]
+    [[ "$(awk -F '\t' '{print $3}' "$f")" == *builtin* ]] || false
+  done
+}
+
+@test "P7: Claude plumbing calls remain blocked" {
+  [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]
+  export K3DM_FIX_MODE=0 K3DM_ASK_JOB_DIR="$TEST_ROOT/jobs/abcd1234"
+  mkdir -p "$K3DM_ASK_JOB_DIR"; [ -d "$K3DM_ASK_JOB_DIR" ]
+  local f="$K3DM_ASK_JOB_DIR/ask-commands.log"
+  ask_bash -c env; [ "$status" -eq 1 ]
+  [ "$(awk -F '\t' 'NR == 1 {print $2}' "$f")" = blocked ]
+  ask_bash -c -l 'SNAPSHOT_FILE=/tmp/x echo "# snapshot" >| /tmp/x'; [ "$status" -eq 1 ]
+  [ "$(wc -l < "$f" | tr -d ' ')" = 2 ]
+  [ "$(awk -F '\t' 'NR == 2 {print $2}' "$f")" = blocked ]
+}
+
+@test "P8: login profiles are not read" {
+  [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]; [ "$TEST_HOME" = "$TEST_ROOT/home" ]
+  export K3DM_FIX_MODE=0 K3DM_ASK_OS_SANDBOX=0
+  setup_kubectl_stub
+  printf 'touch "%s/login-canary"\n' "$TEST_ROOT" > "$TEST_HOME/.bash_profile"
+  cp "$TEST_HOME/.bash_profile" "$TEST_HOME/.profile"
+  [ ! -e "$TEST_ROOT/login-canary" ]
+  run env HOME="$TEST_HOME" /bin/bash -c -l true
+  [ "$status" -eq 0 ]; [ -e "$TEST_ROOT/login-canary" ]
+  rm -f "$TEST_ROOT/login-canary"
+  ask_bash -c -l "$(cc_prelude 'kubectl get pods -n cicd')"
+  [ ! -e "$TEST_ROOT/login-canary" ]
+  [ "$status" -eq 0 ]; [ "$output" = 'KUBECTL_STUB get pods -n cicd' ]
 }

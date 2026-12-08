@@ -53,6 +53,20 @@ _deny_scope() {
   exit 1
 }
 
+_ask_cc_q="([^']|'\\\\'')*"
+_ask_cc_re="^(source /[A-Za-z0-9._/+-]+/shell-snapshots/snapshot-(bash|zsh)-[0-9]+-[a-z0-9]+\\.sh 2>/dev/null \\|\\| true && )?\\\\builtin shopt -u extglob( failglob)? 2>/dev/null \\|\\| true && \\{ \\\\builtin unalias -- 'which'; \\\\builtin unset -f -- 'which'; \\} >/dev/null 2>&1 \\|\\| true && \\{ \\\\builtin unalias -- 'unsetenv'; \\\\builtin unset -f -- 'unsetenv'; \\} >/dev/null 2>&1 \\|\\| true && eval '(${_ask_cc_q})' < /dev/null && pwd -P >\\| /tmp/claude-[0-9a-f]+-cwd\$"
+if [[ "${1-}" == "-c" ]]; then
+  _ask_cc_p=""
+  if [[ $# -eq 2 ]]; then _ask_cc_p="$2"; elif [[ $# -eq 3 && "$2" == "-l" ]]; then _ask_cc_p="$3"; fi
+  if [[ -n "$_ask_cc_p" && "$_ask_cc_p" =~ $_ask_cc_re ]]; then
+    _ask_cc_inner="${BASH_REMATCH[4]}"
+    _ask_cc_esc="'\\''"
+    _ask_cc_sq="'"
+    _ask_cc_inner="${_ask_cc_inner//"$_ask_cc_esc"/$_ask_cc_sq}"
+    set -- -c "$_ask_cc_inner"
+  fi
+fi
+
 # Reconstruct the command string for pattern matching
 CMD="$*"
 _KUBECTL_SCAN="${CMD//--show-labels/ }"

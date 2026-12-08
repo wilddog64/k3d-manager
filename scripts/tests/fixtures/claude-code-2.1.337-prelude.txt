@@ -1,0 +1,1 @@
+\builtin shopt -u extglob 2>/dev/null || true && { \builtin unalias -- 'which'; \builtin unset -f -- 'which'; } >/dev/null 2>&1 || true && { \builtin unalias -- 'unsetenv'; \builtin unset -f -- 'unsetenv'; } >/dev/null 2>&1 || true && eval 'echo PROBE_MARK_$((6*7))' < /dev/null && pwd -P >| /tmp/claude-6205-cwd
