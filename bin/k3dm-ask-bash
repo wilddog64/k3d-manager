@@ -4,42 +4,51 @@
 # Blocks destructive commands and out-of-scope path access in both modes.
 set -euo pipefail
 
+_ask_lc_all_set="${LC_ALL+1}"
+_ask_lc_all="${LC_ALL-}"
+export LC_ALL=C
+
 K3DM_REPO="${K3DM_REPO_ROOT:-${HOME}/src/gitrepo/personal/k3d-manager}"
 SHOPPING_CARTS_ROOT="${K3DM_SHOPPING_CARTS_ROOT:-${HOME}/src/gitrepo/personal/shopping-carts}"
 FIX_MODE="${K3DM_FIX_MODE:-0}"
 
-_record_block() {
+_ask_restore_locale() {
+  if [[ -n "$_ask_lc_all_set" ]]; then export LC_ALL="$_ask_lc_all"; else unset LC_ALL; fi
+}
+
+_record_command() {
   local dir="${K3DM_ASK_JOB_DIR:-}" line log id_re='^[0-9a-f]{8}$'
   while [[ "$dir" == */ && "$dir" != "/" ]]; do dir="${dir%/}"; done
   [[ -n "$dir" && ! -L "$dir" && -d "$dir" ]] || return 0
   [[ "$(basename -- "$dir")" =~ $id_re ]] || return 0
-  log="$dir/ask-blocked.log"
+  log="$dir/ask-commands.log"
   [[ ! -L "$log" ]] || return 0
-  line="${1//$'\n'/ }"
-  line="${line//$'\r'/ }"
-  line="${line//$'\t'/ }"
-  line="$(printf '%s' "$line" | sed -E \
-    -e 's/([Bb]earer|[Bb]asic)[[:space:]]+[^[:space:]"'\'']+/\1 [REDACTED]/g' \
-    -e 's/(--?(token|password|passwd|secret|api-?key)[= ])[^[:space:]]+/\1[REDACTED]/g' \
-    -e 's/((password|passwd|secret|token|api[_-]?key|credential)[=:])[^[:space:]"'\'']+/\1[REDACTED]/g' \
+  line="$(printf '%s' "$1" | LC_ALL=C tr '\001-\037\177' ' ' | LC_ALL=C sed -E \
+    -e 's/([Aa][Uu][Tt][Hh][Oo][Rr][Ii][Zz][Aa][Tt][Ii][Oo][Nn][[:space:]]*[:=][[:space:]]*)([A-Za-z0-9_-]+[[:space:]]+)?("[^"]*"|'\''[^'\'']*'\''|[^[:space:]"'\'']+)/\1[REDACTED]/g' \
+    -e 's/([Bb][Ee][Aa][Rr][Ee][Rr]|[Bb][Aa][Ss][Ii][Cc])[[:space:]]+("[^"]*"|'\''[^'\'']*'\''|[^[:space:]"'\'']+)/\1 [REDACTED]/g' \
+    -e 's/(^|[[:space:]])(--?([Tt][Oo][Kk][Ee][Nn]|[Pp][Aa][Ss][Ss][Ww]([Oo][Rr])?[Dd]|[Ss][Ee][Cc][Rr][Ee][Tt]|[Aa][Pp][Ii]-?[Kk][Ee][Yy])(=|[[:space:]]+))("[^"]*"|'\''[^'\'']*'\''|[^[:space:]"'\'']+)/\1\2[REDACTED]/g' \
+    -e 's/([A-Za-z0-9_-]*([Pp][Aa][Ss][Ss][Ww]([Oo][Rr])?[Dd]|[Ss][Ee][Cc][Rr][Ee][Tt]|[Tt][Oo][Kk][Ee][Nn]|[Aa][Pp][Ii][_-]?[Kk][Ee][Yy]|[Cc][Rr][Ee][Dd][Ee][Nn][Tt][Ii][Aa][Ll])[A-Za-z0-9_-]*[=:][[:space:]]*)("[^"]*"|'\''[^'\'']*'\''|[^[:space:]"'\'']+)/\1[REDACTED]/g' \
     -e 's/hvs\.[A-Za-z0-9_-]+/[REDACTED]/g' \
     -e 's/gh[pousr]_[A-Za-z0-9_]+/[REDACTED]/g' \
     -e 's/github_pat_[A-Za-z0-9_]+/[REDACTED]/g' \
     -e 's/xox[a-z]-[A-Za-z0-9-]+/[REDACTED]/g' \
     -e 's/xapp-[A-Za-z0-9-]+/[REDACTED]/g' \
     -e 's/eyJ[A-Za-z0-9_.-]+/[REDACTED]/g' \
-    -e 's#://[^:@/[:space:]]+:[^@/[:space:]]+@#://[REDACTED]@#g')" || return 0
-  ( umask 077; printf '%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$2" "${line:0:500}" >> "$log" ) 2>/dev/null || true
+    -e 's#://[^:@/[:space:]]+:[^@/[:space:]]+@#://[REDACTED]@#g' 2>/dev/null)" || return 0
+  if [[ ${#line} -gt 500 ]]; then
+    line="${line:0:230}...[truncated $((${#line} - 460)) chars]...${line: -230}"
+  fi
+  ( umask 077; printf '%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$2" "$line" >> "$log" ) 2>/dev/null || true
 }
 
 _deny() {
-  _record_block "$*" blocked
+  _record_command "$*" blocked
   echo "❌ Blocked: '$*' — operation not permitted for /ask agents." >&2
   exit 1
 }
 
 _deny_scope() {
-  _record_block "$CMD" out-of-scope
+  _record_command "$CMD" out-of-scope
   echo "❌ Out of scope: '$*' — agents are limited to k3d-manager and shopping-cart repos." >&2
   exit 1
 }
@@ -316,10 +325,22 @@ export KUBECONFIG="$_ASK_KUBECONFIG_FILE"
 export KUBECACHEDIR="$_ASK_KUBE_CACHE"
 _kubectl_word='(^|[^[:alnum:]_])kubectl([^[:alnum:]_]|$)'
 if [[ "$CMD" =~ $_kubectl_word ]] && [[ ! -f "$_ASK_KUBECONFIG_FILE" || ! -s "$_ASK_KUBECONFIG_FILE" || ! -r "$_ASK_KUBECONFIG_FILE" ]]; then
-  _record_block "$CMD" unavailable
+  _record_command "$CMD" unavailable
   echo "❌ kubectl is unavailable: the /ask read-only kubeconfig is missing (operator: make ask-readonly-apply && make ask-readonly-refresh)." >&2
   exit 1
 fi
+
+_ask_os_sandbox=0
+if [[ "$(uname -s)" == "Darwin" && "${K3DM_ASK_OS_SANDBOX:-1}" != "0" ]]; then
+  _ask_os_sandbox=1
+fi
+if [[ "$_ask_os_sandbox" == 1 && ! -x /usr/bin/sandbox-exec ]]; then
+  _record_command "$CMD" unavailable
+  echo "❌ Blocked: 'sandbox-exec is unavailable' — operation not permitted for /ask agents." >&2
+  exit 1
+fi
+
+_record_command "$CMD" allowed
 
 _profile="(version 1)
 (allow default)
@@ -332,10 +353,8 @@ _profile="(version 1)
 (allow file-write* (subpath \"$_ASK_KUBE_CACHE\") (subpath \"$_HELM_CACHE\"))
 (deny process-exec (regex #\"/(python[0-9.]*|Python|perl[0-9.]*|ruby[0-9.]*|node|deno|bun|osascript|php[0-9.]*|lua[0-9.]*|tclsh[0-9.]*|Rscript|gdb|lldb)\$\"))"
 
-if [[ "$(uname -s)" == "Darwin" && "${K3DM_ASK_OS_SANDBOX:-1}" != "0" ]]; then
-  if [[ ! -x /usr/bin/sandbox-exec ]]; then
-    _deny "sandbox-exec is unavailable"
-  fi
+_ask_restore_locale
+if [[ "$_ask_os_sandbox" == 1 ]]; then
   exec /usr/bin/sandbox-exec -p "$_profile" /bin/bash "$@"
 fi
 

@@ -358,7 +358,7 @@ setup_kubectl_stub() {
   export K3DM_FIX_MODE=0 K3DM_ASK_JOB_DIR="$TEST_ROOT/jobs/abcd1234"
   mkdir -p "$K3DM_ASK_JOB_DIR"
   [ -d "$K3DM_ASK_JOB_DIR" ]
-  local f="$K3DM_ASK_JOB_DIR/ask-blocked.log"
+  local f="$K3DM_ASK_JOB_DIR/ask-commands.log"
   ask_bash -c 'kubectl delete pod x'
   [ "$status" -eq 1 ]
   [ "$(wc -l < "$f" | tr -d ' ')" = 1 ]
@@ -377,7 +377,7 @@ setup_kubectl_stub() {
   export K3DM_FIX_MODE=0 K3DM_ASK_JOB_DIR="$TEST_ROOT/jobs/abcd1234"
   mkdir -p "$K3DM_ASK_JOB_DIR"
   [ -d "$K3DM_ASK_JOB_DIR" ]
-  local f="$K3DM_ASK_JOB_DIR/ask-blocked.log" canary
+  local f="$K3DM_ASK_JOB_DIR/ask-commands.log" canary
   ask_bash -c $'kubectl\tdelete\rpod x Bearer hvs.CANARYTOKEN123 --token=eyJCANARY.abc password=CANARYPW https://CANARYUSER:CANARYPASS@host ghp_CANARYGH xoxb-CANARY-1'
   [ "$status" -eq 1 ]
   [ "$(awk -F '\t' '{print NF}' "$f")" = 3 ]
@@ -396,41 +396,41 @@ setup_kubectl_stub() {
   ask_bash -c 'kubectl delete pod x'
   [ "$status" -eq 1 ]
   [[ "$output" == *Blocked* ]] || false
-  [ -z "$(find "$TEST_ROOT" -name ask-blocked.log -print)" ]
+  [ -z "$(find "$TEST_ROOT" -name ask-commands.log -print)" ]
   export K3DM_ASK_JOB_DIR="$TEST_ROOT/notajob"
   mkdir -p "$K3DM_ASK_JOB_DIR" "$TEST_ROOT/target"
   [ -d "$K3DM_ASK_JOB_DIR" ]
   ask_bash -c 'kubectl delete pod x'
   [ "$status" -eq 1 ]
-  [ ! -e "$K3DM_ASK_JOB_DIR/ask-blocked.log" ]
+  [ ! -e "$K3DM_ASK_JOB_DIR/ask-commands.log" ]
   ln -s "$TEST_ROOT/target" "$TEST_ROOT/abcd1235"
   for K3DM_ASK_JOB_DIR in "$TEST_ROOT/abcd1235" "$TEST_ROOT/abcd1235/"; do
     export K3DM_ASK_JOB_DIR
     [ -L "$TEST_ROOT/abcd1235" ]
     ask_bash -c 'kubectl delete pod x'
     [ "$status" -eq 1 ]
-    [ ! -e "$TEST_ROOT/target/ask-blocked.log" ]
+    [ ! -e "$TEST_ROOT/target/ask-commands.log" ]
   done
   export K3DM_ASK_JOB_DIR="$TEST_ROOT/abcd1234"
   mkdir -p "$K3DM_ASK_JOB_DIR"
   printf 'victim\n' > "$TEST_ROOT/victim"
-  ln -s "$TEST_ROOT/victim" "$K3DM_ASK_JOB_DIR/ask-blocked.log"
-  [ -L "$K3DM_ASK_JOB_DIR/ask-blocked.log" ]
+  ln -s "$TEST_ROOT/victim" "$K3DM_ASK_JOB_DIR/ask-commands.log"
+  [ -L "$K3DM_ASK_JOB_DIR/ask-commands.log" ]
   ask_bash -c 'kubectl delete pod x'
   [ "$status" -eq 1 ]
   [ "$(cat "$TEST_ROOT/victim")" = victim ]
-  rm "$K3DM_ASK_JOB_DIR/ask-blocked.log"
+  rm "$K3DM_ASK_JOB_DIR/ask-commands.log"
   local padding
   padding="$(printf '%1000s' '' | tr ' ' x)"
   ask_bash -c "kubectl delete pod $padding"
   [ "$status" -eq 1 ]
-  [ -f "$K3DM_ASK_JOB_DIR/ask-blocked.log" ]
-  [ "$(awk -F '\t' '{print length($3)}' "$K3DM_ASK_JOB_DIR/ask-blocked.log")" -le 500 ]
-  rm "$K3DM_ASK_JOB_DIR/ask-blocked.log"
+  [ -f "$K3DM_ASK_JOB_DIR/ask-commands.log" ]
+  [ "$(awk -F '\t' '{print length($3)}' "$K3DM_ASK_JOB_DIR/ask-commands.log")" -le 500 ]
+  rm "$K3DM_ASK_JOB_DIR/ask-commands.log"
   ask_bash -c 'kubectl get pods'
   [ "$status" -eq 0 ]
   [[ "$output" == *KUBECTL_STUB* ]] || false
-  [ ! -e "$K3DM_ASK_JOB_DIR/ask-blocked.log" ]
+  [ "$(awk -F '\t' '{print $2}' "$K3DM_ASK_JOB_DIR/ask-commands.log")" = allowed ]
 }
 
 @test "C4: path-only and unavailable refusals record the whole command" {
@@ -438,7 +438,7 @@ setup_kubectl_stub() {
   export K3DM_FIX_MODE=0 K3DM_ASK_JOB_DIR="$TEST_ROOT/jobs/abcd1234"
   mkdir -p "$K3DM_ASK_JOB_DIR"
   [ -d "$K3DM_ASK_JOB_DIR" ]
-  local f="$K3DM_ASK_JOB_DIR/ask-blocked.log"
+  local f="$K3DM_ASK_JOB_DIR/ask-commands.log"
   ask_bash -c 'cat /etc/hosts'
   [ "$status" -ne 0 ]
   [ "$(wc -l < "$f" | tr -d ' ')" = 1 ]
@@ -451,4 +451,133 @@ setup_kubectl_stub() {
   [ "$(wc -l < "$f" | tr -d ' ')" = 2 ]
   [ "$(awk -F '\t' 'NR == 2 {print $2}' "$f")" = unavailable ]
   [ "$(awk -F '\t' 'NR == 2 {print $3}' "$f")" = '-c kubectl get pods' ]
+}
+
+@test "A1: an allowed command is recorded with kind allowed" {
+  [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]
+  export K3DM_FIX_MODE=0 K3DM_ASK_JOB_DIR="$TEST_ROOT/jobs/abcd1234"
+  mkdir -p "$K3DM_ASK_JOB_DIR"; [ -d "$K3DM_ASK_JOB_DIR" ]
+  setup_kubectl_stub
+  local f="$K3DM_ASK_JOB_DIR/ask-commands.log"
+  ask_bash -c 'kubectl get pods'
+  [ "$status" -eq 0 ]; [[ "$output" == *KUBECTL_STUB* ]] || false
+  [ "$(wc -l < "$f" | tr -d ' ')" = 1 ]
+  [ "$(awk -F '\t' '{print NF, $2, $3}' "$f")" = '3 allowed -c kubectl get pods' ]
+  [ "$(stat -c %a "$f" 2>/dev/null || stat -f %Lp "$f")" = 600 ]
+}
+
+@test "A2: allowed and refused commands share one log in order" {
+  [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]
+  export K3DM_FIX_MODE=0 K3DM_ASK_JOB_DIR="$TEST_ROOT/jobs/abcd1234"
+  mkdir -p "$K3DM_ASK_JOB_DIR"; [ -d "$K3DM_ASK_JOB_DIR" ]
+  setup_kubectl_stub
+  local f="$K3DM_ASK_JOB_DIR/ask-commands.log"
+  ask_bash -c 'kubectl get pods'; [ "$status" -eq 0 ]
+  ask_bash -c 'kubectl delete pod x'; [ "$status" -eq 1 ]
+  ask_bash -c 'cat /etc/hosts'; [ "$status" -eq 1 ]
+  ask_bash -c "ls $TEST_REPO"; [ "$status" -eq 0 ]
+  [ "$(wc -l < "$f" | tr -d ' ')" = 4 ]
+  [ "$(awk -F '\t' '{print $2}' "$f" | tr '\n' ' ')" = 'allowed blocked out-of-scope allowed ' ]
+  [ -z "$(find "$TEST_ROOT" -name ask-blocked.log -print)" ]
+}
+
+@test "A3: an allowed command's record is redacted, one line and bounded" {
+  [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]
+  export K3DM_FIX_MODE=0 K3DM_ASK_JOB_DIR="$TEST_ROOT/jobs/abcd1234"
+  mkdir -p "$K3DM_ASK_JOB_DIR"; [ -d "$K3DM_ASK_JOB_DIR" ]
+  setup_kubectl_stub
+  local f="$K3DM_ASK_JOB_DIR/ask-commands.log" padding canary
+  ask_bash -c "echo 'Bearer hvs.CANARYTOKEN123 password=CANARYPW password=\"CANARYQ3\" VAULT_TOKEN=CANARYUP X-Vault-Token: CANARYHDR https://CANARYUSER:CANARYPASS@host ghp_CANARYGH hvs.CANARYBARE'"; [ "$status" -eq 0 ]
+  ask_bash -c "echo '--token=\"CANARYQ1 CANARYQ2\" --Token CANARYUP2 --API-KEY CANARYAK --token  CANARYSP Authorization: ApiKey CANARYRAW Authorization: OAuth2 CANARYOA BEARER \"CANARYBQ\" secret/my-secret -n KEEPNS'"; [ "$status" -eq 0 ]
+  ask_bash -c "echo 'a"$'\t'"b"$'\r'"c"$'\n'"d"$'\x1b'"e'"; [ "$status" -eq 0 ]
+  padding="$(printf '%900s' '' | tr ' ' x)"
+  ask_bash -c "echo 'HEADMARK${padding}TAILMARK'"; [ "$status" -eq 0 ]
+  [ "$(wc -l < "$f" | tr -d ' ')" = 4 ]
+  [ "$(awk -F '\t' 'NF != 3 {print NR}' "$f")" = '' ]
+  for canary in CANARYTOKEN123 CANARYPW CANARYQ3 CANARYUP CANARYHDR CANARYUSER CANARYPASS ghp_CANARYGH CANARYBARE CANARYQ1 CANARYQ2 CANARYUP2 CANARYAK CANARYSP CANARYRAW CANARYOA CANARYBQ; do
+    [[ "$(cat "$f")" != *"$canary"* ]] || false
+  done
+  [[ "$(cat "$f")" == *'secret/my-secret -n KEEPNS'* ]] || false
+  [[ "$(cat "$f")" == *'[REDACTED]'* ]] || false
+  [[ "$(awk -F '\t' 'NR == 3 {print $3}' "$f")" == *'a b c d e'* ]] || false
+  [[ "$(cat "$f")" != *$'\r'* && "$(cat "$f")" != *$'\x1b'* ]] || false
+  [ "$(awk -F '\t' 'NR == 4 {print length($3)}' "$f")" -le 500 ]
+  [[ "$(awk -F '\t' 'NR == 4 {print $3}' "$f")" == *HEADMARK*'[truncated'*TAILMARK* ]] || false
+}
+
+@test "A4: an allowed command outside a real job dir runs and writes nothing" {
+  [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]
+  export K3DM_FIX_MODE=0
+  setup_kubectl_stub
+  mkdir -p "$TEST_ROOT/notajob" "$TEST_ROOT/target" "$TEST_ROOT/jobs/abcd1234"
+  [ -d "$TEST_ROOT/jobs/abcd1234" ]
+  ln -s "$TEST_ROOT/target" "$TEST_ROOT/abcd1235"
+  printf 'victim\n' > "$TEST_ROOT/victim"
+  ln -s "$TEST_ROOT/victim" "$TEST_ROOT/jobs/abcd1234/ask-commands.log"
+  unset K3DM_ASK_JOB_DIR
+  ask_bash -c 'kubectl get pods'; [ "$status" -eq 0 ]; [[ "$output" == *KUBECTL_STUB* ]] || false
+  for K3DM_ASK_JOB_DIR in "$TEST_ROOT/notajob" "$TEST_ROOT/abcd1235" "$TEST_ROOT/abcd1235/" "$TEST_ROOT/jobs/abcd1234"; do
+    export K3DM_ASK_JOB_DIR
+    ask_bash -c 'kubectl get pods'; [ "$status" -eq 0 ]; [[ "$output" == *KUBECTL_STUB* ]] || false
+  done
+  [ ! -e "$TEST_ROOT/notajob/ask-commands.log" ]; [ ! -e "$TEST_ROOT/target/ask-commands.log" ]
+  [ "$(cat "$TEST_ROOT/victim")" = victim ]
+}
+
+@test "A5: a record that cannot be written never changes the allowed command" {
+  [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]
+  export K3DM_FIX_MODE=0 K3DM_ASK_JOB_DIR="$TEST_ROOT/jobs/abcd1234"
+  mkdir -p "$K3DM_ASK_JOB_DIR"; [ -d "$K3DM_ASK_JOB_DIR" ]
+  setup_kubectl_stub
+  if [[ "$(id -u)" -eq 0 ]]; then skip "running as root"; fi
+  chmod 500 "$K3DM_ASK_JOB_DIR"; [ ! -w "$K3DM_ASK_JOB_DIR" ]
+  ask_bash -c 'kubectl get pods'
+  chmod 700 "$K3DM_ASK_JOB_DIR"
+  [ "$status" -eq 0 ]; [ "$output" = 'KUBECTL_STUB get pods' ]
+  [ ! -e "$K3DM_ASK_JOB_DIR/ask-commands.log" ]
+}
+
+@test "A6: a missing sandbox-exec is recorded once as unavailable" {
+  [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]
+  export K3DM_FIX_MODE=0 K3DM_ASK_JOB_DIR="$TEST_ROOT/jobs/abcd1234"
+  mkdir -p "$K3DM_ASK_JOB_DIR"; [ -d "$K3DM_ASK_JOB_DIR" ]
+  setup_kubectl_stub
+  if [ -x /usr/bin/sandbox-exec ]; then skip "sandbox-exec exists"; fi
+  printf '#!/bin/sh\necho Darwin\n' > "$TEST_ROOT/stubbin/uname"; chmod +x "$TEST_ROOT/stubbin/uname"
+  [ "$(uname -s)" = Darwin ]
+  export K3DM_ASK_OS_SANDBOX=1
+  local f="$K3DM_ASK_JOB_DIR/ask-commands.log"
+  ask_bash -c "ls $TEST_REPO"
+  [ "$status" -eq 1 ]; [[ "$output" == *'sandbox-exec is unavailable'* ]] || false
+  [ "$(wc -l < "$f" | tr -d ' ')" = 1 ]
+  [ "$(awk -F '\t' '{print $2}' "$f")" = unavailable ]
+  [ "$(awk -F '\t' '{print $3}' "$f")" = "-c ls $TEST_REPO" ]
+}
+
+@test "A7: a non-UTF-8 byte neither crashes the wrapper nor hides a denied command; the command keeps its locale" {
+  [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]
+  export K3DM_FIX_MODE=0 K3DM_ASK_JOB_DIR="$TEST_ROOT/jobs/abcd1234"
+  mkdir -p "$K3DM_ASK_JOB_DIR"; [ -d "$K3DM_ASK_JOB_DIR" ]
+  setup_kubectl_stub
+  locale -a | grep -Eiq '^en_US\.utf-?8$' || skip "en_US UTF-8 locale unavailable"
+  local f="$K3DM_ASK_JOB_DIR/ask-commands.log" c mode
+  c=$'echo a\xffb'; printf '%s' "$c" | od -An -tx1 | grep -q ff
+  rm -f "$f"
+  run env -u LC_ALL -u LC_CTYPE LANG=en_US.UTF-8 HOME="$TEST_HOME" K3DM_REPO_ROOT="$K3DM_REPO_ROOT" K3DM_SHOPPING_CARTS_ROOT="$K3DM_SHOPPING_CARTS_ROOT" K3DM_ASK_OS_SANDBOX=0 K3DM_FIX_MODE=0 K3DM_ASK_JOB_DIR="$K3DM_ASK_JOB_DIR" PATH="$PATH" "$BATS_TEST_DIRNAME/../../../bin/k3dm-ask-bash" -c "$c"
+  [ "$status" -eq 0 ]; [[ "$output" != *sed:* && "$output" == *a* ]] || false
+  [ "$(awk -F '\t' '{print $2}' "$f")" = allowed ]
+  c=$'echo \xff; kubectl delete pod x'; printf '%s' "$c" | od -An -tx1 | grep -q ff
+  rm -f "$f"
+  run env -u LC_ALL -u LC_CTYPE LANG=en_US.UTF-8 HOME="$TEST_HOME" K3DM_REPO_ROOT="$K3DM_REPO_ROOT" K3DM_SHOPPING_CARTS_ROOT="$K3DM_SHOPPING_CARTS_ROOT" K3DM_ASK_OS_SANDBOX=0 K3DM_FIX_MODE=0 K3DM_ASK_JOB_DIR="$K3DM_ASK_JOB_DIR" PATH="$PATH" "$BATS_TEST_DIRNAME/../../../bin/k3dm-ask-bash" -c "$c"
+  [ "$status" -eq 1 ]; [[ "$output" == *Blocked* && "$output" != *KUBECTL_STUB* ]] || false
+  [ "$(awk -F '\t' '{print $2}' "$f")" = blocked ]
+  for mode in 0 1; do
+    if [[ "$mode" = 1 && "$(uname -s)" != Darwin ]]; then continue; fi
+    c='printenv LC_ALL || echo LC_ALL-unset'; rm -f "$f"
+    run env -u LC_ALL -u LC_CTYPE LANG=en_US.UTF-8 HOME="$TEST_HOME" K3DM_REPO_ROOT="$K3DM_REPO_ROOT" K3DM_SHOPPING_CARTS_ROOT="$K3DM_SHOPPING_CARTS_ROOT" K3DM_ASK_OS_SANDBOX="$mode" K3DM_FIX_MODE=0 K3DM_ASK_JOB_DIR="$K3DM_ASK_JOB_DIR" PATH="$PATH" "$BATS_TEST_DIRNAME/../../../bin/k3dm-ask-bash" -c "$c"
+    [ "$status" -eq 0 ]; [ "$output" = LC_ALL-unset ]
+    rm -f "$f"
+    run env -u LC_CTYPE LC_ALL=en_US.UTF-8 LANG=en_US.UTF-8 HOME="$TEST_HOME" K3DM_REPO_ROOT="$K3DM_REPO_ROOT" K3DM_SHOPPING_CARTS_ROOT="$K3DM_SHOPPING_CARTS_ROOT" K3DM_ASK_OS_SANDBOX="$mode" K3DM_FIX_MODE=0 K3DM_ASK_JOB_DIR="$K3DM_ASK_JOB_DIR" PATH="$PATH" "$BATS_TEST_DIRNAME/../../../bin/k3dm-ask-bash" -c "$c"
+    [ "$status" -eq 0 ]; [ "$output" = en_US.UTF-8 ]
+  done
 }

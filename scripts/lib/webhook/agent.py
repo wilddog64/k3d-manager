@@ -60,6 +60,8 @@ _CLUSTER_FACTS = (
 )
 
 _ASK_KUBECONFIG_MAX_AGE = 12 * 3600
+_ASK_CLAUDE_MODEL = "opus"
+_ASK_CLAUDE_EFFORT = "medium"
 _ASK_KUBECONFIG_REFRESH_TIMEOUT = 60
 _ask_kubeconfig_lock = threading.Lock()
 _ASK_PROTECTED = (".kube", ".config/argocd", ".ssh", ".aws", ".gnupg", ".config/gh", ".docker", ".k3dm", "Library/Keychains")
@@ -974,7 +976,12 @@ def _run_cluster_ask(job_id, agent, question, response_url, thread_ts=None, max_
                 cmd = [
                     "claude", "-p",
                     "--system-prompt", composite_system,
-                    "--allowedTools", "Bash,Write" if filing else "Bash",
+                    "--allowedTools", "Bash,Edit(docs/issues/**)" if filing else "Bash",
+                    "--tools", "Bash,Write" if filing else "Bash",
+                    "--strict-mcp-config",
+                    "--setting-sources", "",
+                    "--model", _ASK_CLAUDE_MODEL,
+                    "--effort", _ASK_CLAUDE_EFFORT,
                     "--add-dir", REPO_ROOT,
                     "--add-dir", SHOPPING_CARTS_ROOT,
                     "--max-turns", str(max_turns),
@@ -986,6 +993,11 @@ def _run_cluster_ask(job_id, agent, question, response_url, thread_ts=None, max_
                     "claude", "-p",
                     "--system-prompt", claude_system,
                     "--allowedTools", "Bash",
+                    "--tools", "Bash",
+                    "--strict-mcp-config",
+                    "--setting-sources", "",
+                    "--model", _ASK_CLAUDE_MODEL,
+                    "--effort", _ASK_CLAUDE_EFFORT,
                     "--add-dir", REPO_ROOT,
                     "--add-dir", SHOPPING_CARTS_ROOT,
                     "--max-turns", str(max_turns),
@@ -1001,9 +1013,13 @@ def _run_cluster_ask(job_id, agent, question, response_url, thread_ts=None, max_
                 "K3DM_REPO_ROOT": REPO_ROOT,
                 "K3DM_SHOPPING_CARTS_ROOT": SHOPPING_CARTS_ROOT,
                 **_ask_env,
+                "CLAUDE_CODE_DISABLE_TELEMETRY": "1",
+                "DISABLE_ERROR_REPORTING": "1",
+                "CLAUDE_CODE_SHELL": str(Path(sandbox_bin) / "bash"),
                 "K3DM_FIX_MODE": "1" if fixing else "0",
                 "K3DM_ASK_JOB_DIR": str(job_dir),
             }
+            env.pop("CLAUDE_CODE_SHELL_PREFIX", None)
         else:
             codex_system = (
                 "You are a read-only code assistant scoped to the k3d-manager repository and shopping-cart apps. "
