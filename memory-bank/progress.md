@@ -1,3 +1,4 @@
+- 2026-12-09: tw-stock-demo CI red on fdf63aa (SC2319 under CI shellcheck 0.9.0; local 0.12.0 passes) → bug doc + 4-line fix spec (proven both versions, 38 tests pass); intent approval asked.
 - 2026-12-09: tsd-v0021b-demo-host-undo LANDED tw-stock-demo@fdf63aa3, offline_tested (2 corrections; 28/29 mutants); live E2-E4 after kgi-vm install.
 - 2026-12-09: child B undo intents approved (operator); dispatched tsd-v0021b-demo-host-undo to Luna (tw-stock-demo v0.0.21). Off-host backup storage: operator asking friend.
 - 2026-12-09: child B undo spec rev 4 (Neon r3 READY WITH FIXES applied: suspend only if not already suspended, restore Job pinned image+env, guarded cleanup); intents sent to operator.
