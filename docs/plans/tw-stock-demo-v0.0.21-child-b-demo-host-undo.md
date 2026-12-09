@@ -22,7 +22,7 @@ git ref, data by restoring a nightly dump, and the cluster itself from a datasto
   it does not undo schema or data changes (schema changes must be expand-only; `sql/load.sql` uses positional
   `INSERT … SELECT *`). Destructive data or schema mistakes are undone with `deploy.sh restore --to stockdemo`.
 - **Backups live on the same disk and VM** as the database. They cover bad deploys, bad writes and corruption, not loss
-  of the VM. Off-host copies are a later child, required before non-re-fetchable KGI intraday data is collected. Sizing:
+  of the VM. Off-host copies are a later child, required before non-re-fetchable KGI intraday data is collected (operator 2026-12-09: on-host until the friend's contract is signed). Sizing:
   7 compressed dumps plus one in progress must fit the 2Gi PVC; the backup log prints each dump's size.
 
 ## Context (from child A, as landed)
