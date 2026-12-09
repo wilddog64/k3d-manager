@@ -99,3 +99,4 @@
 - 2026-12-07 — P1: E2 live PASS recorded in the bug doc (bug LANDED, Waiting on live check E3). sandbox-exec CI bug VERIFIED (CI green on 350d571e).
 - 2026-12-07 — ask-a LANDED 31a894e2 (164 + 615 webhook pytest, Linux docker clean, 8 pre-fix reds, 14/14 mutants), ask-b LANDED b03869c4 (69/69 both shells, 29+10 D3/D4 denies refused pre-fix, 14/15 mutants + 1 accepted equivalent: replacement space). Both offline_tested marks recorded; pushed to 5536c4ff. Live: needs promote, then ask-a E2 (operator /ask vault twice) and ask-b E2 (only if a refusal happens).
 - 2026-12-07 — Filed: analyze-routing ECONNRESET flake (P3); slack-cap bash 3.2 Recurrence (orphan run holds port 17443 and breaks pre-push). Idea row: first-pass spec scorecard (Uber PRD reviewer).
+- 2026-12-09 12:10Z: adversary-checks launcher fix spec (k3d-manager 214dadea, intents pending); adversary-checks PR #1 slice-1 → main opened.

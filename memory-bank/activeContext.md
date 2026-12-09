@@ -25,7 +25,7 @@
   fixtures (class-only triage, no values: AKIA + rk_live = consecutive-letter placeholders); unowned targets refused with
   network denied; live_verified marks. **Found by E2:** `python3 -I -m adversary_checks` cannot import (bug
   docs/bugs/2026-12-09-adversary-checks-isolated-mode-entry-cannot-import-package.md, P2, Waiting on dispatch: add
-  bin/adversary-checks). Then PR slice-1 → main. Nits: version gate after clone; targets_sha256 re-reads; product-catalog
+  bin/adversary-checks). **12-09 12:10Z:** launcher fix spec written in that bug doc (214dadea; launcher proven in scratch copy; 3 tests; E1/E2 intents shown, approval pending → then Luna dispatch on slice-1). PR #1 slice-1 → main OPEN (https://github.com/wilddog64/adversary-checks/pull/1); merge after the launcher fix lands + blind Neon review. Nits: version gate after clone; targets_sha256 re-reads; product-catalog
   test private key fixture. pyflakes not installed. Private repos on
   Free have no secret scanning (422) — compensating pre-commit gitleaks hook still to add. Slice 2 = laptops
   (local, presence-only); running-app probes deferred until the friend's stock app exists.
