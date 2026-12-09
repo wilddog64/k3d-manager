@@ -5,7 +5,8 @@ all findings folded in (see Review disposition). Intents approved; dispatch to L
 **Filed:** 2026-12-09
 **Operator request (2026-12-09):** "plan for build infra my kgi-vm first, but don't make it too complicate for demo time.
 send me intent after review by fable and neono"
-**Intent approved:** operator, 2026-12-09 (E1, E2a, E2b, E3 shown in full)
+**Intent approved:** operator, 2026-12-09
+**Intents shown:** E1, E2a, E2b, E3 in full, after the Fable and Neon reviews
 **Intent approval words:** "intents approved"
 **Parent:** `docs/plans/tw-stock-demo-v0.0.21-realtime-intraday-demo.md` (first demo: TAIEX daily K-line with today's
 candle live). This child builds only the host; the KGI collector is a later child that starts after the market-hours
