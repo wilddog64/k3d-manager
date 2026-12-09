@@ -1,3 +1,4 @@
+- 2026-12-09: ARTEX: secret scanning off on ~35 public repos captured (security track); ideas row external AI pentest trial; docker-socket probe filter-blocked.
 - 2026-12-09: tw-stock business plan gains a security architecture section (automated-attacker defense, honeytokens day one), operator request.
 - 2026-12-09: honeytoken credentials stub (security track, target v1.50.0, zero-trust step 6 first slice); zero-trust step 2 live status updated.
 - 2026-12-09: /ask sandbox writes-outside-home + clipboard P1s LIVE-VERIFIED (deployed-wrapper probes); docker-socket sandbox rule still untested; audit-log outcome gap P3 captured.
