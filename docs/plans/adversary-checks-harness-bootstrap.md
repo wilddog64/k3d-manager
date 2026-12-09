@@ -1,6 +1,6 @@
 # Plan stub: defensive adversary-checks harness against AI-driven attacks (private repo, OOB)
 
-**Status:** SPEC rev 1 — slice 1 (repo bootstrap, scope guard, secret-exposure check); in review (Fable + Neon, blind), intents pending. Operator 2026-12-09 asked to start now ("so can you have fable/neon review the plans and present intents after that"); later slices still follow the v1.50.0 tripwires
+**Status:** SPEC rev 2 — slice 1 (repo bootstrap, scope guard, secret-exposure check); rev 1 reviewed blind 2026-12-09 (Fable: NEEDS FIXES, 4 blockers; Neon high: NEEDS FIXES, 6 blockers; every finding verified against the spec and applied below); intents pending. Operator 2026-12-09 asked to start now ("so can you have fable/neon review the plans and present intents after that"); later slices still follow the v1.50.0 tripwires
 **Project:** OOB (own private repository; not a k3d-manager release item; operator 2026-12-09: "might treat this as a out of band project")
 **Approval:** operator 2026-12-09 — "private repo, and only for testing our k3d-manager or our customers if any"
 **Intent approved:** pending
@@ -70,54 +70,107 @@ systems, making us the attacker and liable.
 `docs/plans/security-honeytoken-credentials.md` and `docs/plans/security-guard-audit-and-change-alerts.md` landed
 (nothing to measure without tripwires). Complements the external pentest trial row in `docs/ideas.md`.
 
-## Slice 1 — repo bootstrap, scope guard, secret-exposure check
+## Slice order (operator, 2026-12-09)
+
+1. Public repos: secret exposure (this spec).
+2. **Laptops (m2, m4, m5), local and presence-only** (operator: "yes"): plaintext tokens in dotfiles and shell
+   history, SSH keys without a passphrase, `gh` token scopes and age; runs on each Mac, reports yes/no only, never a
+   value, nothing leaves the machine but the result.
+3. Internet-facing infra: our public hostnames (Cloudflare tunnels, Hostinger VPS) — passive recon view, Access in
+   front, open ports, rate limits.
+4. `/ask` agent and webhook: fixed injection and forged-request set.
+5. Private repos (read-only token design reviewed then); tripwire tests once the v1.50.0 honeytokens and guard audit
+   land. Running apps (API probes): open question with the operator.
+
+## Slice 1 — repo bootstrap, scope guard, secret-exposure check (rev 2)
+
+### Pre-dispatch (Claude, with operator go; a worker has no network)
+
+1. **Create** `wilddog64/adversary-checks` with `gh repo create --private`; check `gh api repos/wilddog64/adversary-checks
+   --jq .private` is `true` **before** the first push (N6); enable secret scanning and push protection.
+2. **Capture real tool behaviour** in the m2 VM (repo rule: prove external behaviour) at the pinned gitleaks version:
+   exit code with and without leaks and on a bad argument; that `--report-format json` writes only with
+   `--report-path`; the subcommand name for that version (`detect` vs `git`); the JSON keys and `--redact` output;
+   `--exit-code`. Record host, date, version and the release SHA-256 in `TOOLS.md`; the fakes are built from this
+   capture. Test tokens are built at runtime from pieces, never committed whole.
+3. Worker (Luna) dispatch then runs in the new repo; gates: `python3 -I -m unittest` and `python3 -m pyflakes` if present.
 
 ### Change
 
-1. **Repository** `wilddog64/adversary-checks`, **private**, created by Claude after intents are approved (a worker
-   has no network). Contents: `CHARTER.md` (the Goal and What NOT sections above, verbatim), `README.md`, MIT-free
-   "All rights reserved" notice, `.gitignore` ignoring `results/` and `targets.local.toml`.
-2. **Python 3.11+ stdlib only** (no pip installs), modular package `adversary_checks/`:
-   - `scope.py` — loads the allowlist (`targets.toml`, committed, slice 1: our public GitHub repos only). Every target
-     is an exact `owner/name` match after normalisation (lower-case, no `.git`, no trailing `/`, no URL forms other
-     than `https://github.com/<owner>/<name>`). Each entry carries `kind = "own"` or `kind = "customer"`; a customer
-     entry also needs `verification` (record id) and `window` (ISO start/end) and refuses outside the window.
-     `require(target)` is the only way a check obtains a target; it raises `ScopeRefused` before any network or tool
-     call. The allowlist path is fixed relative to the package: no CLI flag or env var can point it elsewhere.
-   - `checks/secret_exposure.py` — clones an allowed repo (unauthenticated HTTPS, `--mirror` into a temp dir under
-     `results/`), runs `gitleaks detect --source <dir> --report-format json --redact` (version pinned in
-     `TOOLS.md`; installed in the m2 VM only), and maps each finding to `{rule, file, commit, line}`. It never reads
-     or emits the `Secret`/`Match` fields; a post-filter drops any field not in that set.
-   - `cli.py` — `python -m adversary_checks run secret-exposure --target owner/name` and `run secret-exposure --all`
-     (every `own` target). Writes `results/<UTC-timestamp>-<check>.json` with check, target, start, end, tool version,
-     outcome, findings. Exit codes: 0 pass, 1 findings, 2 tool error, 3 scope refusal.
-   - No server, no socket listener, no credential reads (slice 1 targets are public; private targets come later with a
-     read-only token design reviewed then).
-3. **Tests** (`tests/`, `python -m unittest`, no network): `gitleaks` and `git` stubbed by a fake on `PATH` built from
-   a real capture in the m2 VM (host, date, gitleaks version in a comment); a socket guard that fails the test on any
-   `socket.connect`/`bind` outside the stubbed clone. New tests, by name:
-   `test_refuses_unlisted_target`, `test_refuses_lookalike_names` (case, `.git`, trailing slash, other owner, URL
-   forms), `test_refusal_runs_no_tool`, `test_customer_target_needs_verification_and_window`,
-   `test_allowlist_path_not_overridable`, `test_finding_reported_redacted`, `test_secret_value_never_in_any_output`,
-   `test_clean_repo_passes`, `test_result_file_schema`, `test_no_listening_socket`,
-   `test_finding_triggers_no_further_network`.
+1. **Repository files:** `CHARTER.md` (Goal and What NOT above, verbatim), `README.md`, "All rights reserved"
+   `LICENSE`, `.gitignore` (`results/` only; **no** local override file), `TOOLS.md` (pin, checksum, capture),
+   `targets.toml` (slice 1: our 11 public repos, `kind = "own"`).
+2. **Python 3.11+ stdlib only**, package `adversary_checks/`, run as `python3 -I -m adversary_checks` (isolated mode:
+   no cwd or `PYTHONPATH` shadowing):
+   - `scope.py` — pure `Scope.from_toml_text(text)` and `Scope.require(target)` (unit-test seam) plus
+     `load_default_scope()`, which opens the package's own `targets.toml` with `O_NOFOLLOW`, refuses a symlink or
+     non-regular file or a realpath outside the package, and accepts no CLI flag or env var. **No normalisation:** input
+     must match ASCII `^[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?/[a-z0-9._-]+$`, contain no `..`, and equal an entry
+     byte for byte; everything else (case change, `.git`, `/`, URLs, `user@`, `%2f`, whitespace, non-ASCII look-alikes
+     such as U+212A) is refused. Entries are validated with the same pattern at load (duplicates fail closed).
+     **Any entry whose kind is not `own` is refused** (customer execution is deferred to the engagement slice).
+     `require()` returns the entry; the clone URL is built only from the entry.
+   - `checks/secret_exposure.py`:
+     - Mirror into `tempfile.mkdtemp(prefix="adc-mirror-")` (mode 0700, under `$TMPDIR`, never under `results/`),
+       removed in `finally` and on SIGINT/SIGTERM. `--mirror` is bare: no checkout ever (no hooks, submodules, LFS
+       smudge).
+     - `git` and `gitleaks` run from absolute paths, with an env built from scratch: `PATH` of system dirs, empty temp
+       `HOME`, `GIT_CONFIG_NOSYSTEM=1`, `GIT_CONFIG_GLOBAL=/dev/null`, `GIT_TERMINAL_PROMPT=0`,
+       `GIT_LFS_SKIP_SMUDGE=1`; no `GIT_CONFIG_*` parameters, askpass, `GH_TOKEN`, `GITHUB_TOKEN`, netrc, proxy or
+       `GITLEAKS_CONFIG`.
+     - Clone: `git -c protocol.allow=never -c protocol.https.allow=always -c http.followRedirects=false
+       -c credential.helper= -c core.hooksPath=/dev/null -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 clone
+       --mirror --no-recurse-submodules -- https://github.com/<entry>.git <tmp>`, timeout 300 s, after a free-disk
+       check. A redirect (renamed or transferred repo) fails: that is the ownership-drift guard.
+     - Scan: the captured subcommand with `--report-format json --report-path <tmp>/report.json --redact
+       --exit-code 99 --no-banner --log-level error --max-target-megabytes <cap>` and an explicit pinned `--config`
+       committed in the repo (so repo ignore files or env cannot change the rules), timeout 600 s. Before exec,
+       `gitleaks version` must equal the pin (else exit 2).
+     - Map rc 0 → pass, rc 99 with a valid JSON list → findings, anything else → error. Child stdout/stderr are
+       captured and never printed or stored; errors print a fixed message and the exception class only.
+     - Each finding becomes exactly `{rule, file, commit, line}`: `rule` matches `^[A-Za-z0-9_.-]{1,64}$`, `commit`
+       is 40 hex, `line` an int (`StartLine`), `file` length-capped with control characters escaped (file names are
+       attacker-controlled through `refs/pull/*`). Any other field is dropped; a finding that fails validation is
+       recorded as an error, not passed through.
+   - `cli.py` — `run secret-exposure --target owner/name` or `--all` (every `own` entry, serially, 2 s apart, no
+     retry on 403/429). One results file per target, written atomically (0600 temp + `os.replace`, `results/` 0700):
+     `results/<YYYYMMDDTHHMMSSZ>-secret-exposure-<owner>__<name>-<id>.json` with `{check, target, start, end,
+     tool_version, targets_sha256, repo_commit, outcome, findings}`, outcome in `pass|findings|error|refused`.
+     A refusal writes a `refused` result with no target data fetched. Exit: 0 pass, 1 findings, 2 error, 3 refused;
+     `--all` returns 1 if any findings, else 2 if any error, else 0.
+   - No server, no listening socket, no credential reads.
+3. **Tests** (`python3 -I -m unittest`, offline): fakes for `git` and `gitleaks` built from the pre-dispatch capture
+   (host, date, version in a comment) and placed first on a `PATH` that holds nothing else they need. Each fake appends
+   its argv and env keys to an **exec ledger**; tests assert the exact ordered ledger (empty for a refusal, nothing
+   after the scan returns). In-process network is caught by a `sys.addaudithook` that fails on `socket.connect`,
+   `socket.bind`, `socket.sendto`, `socket.sendmsg` and `socket.getaddrinfo`. The fake gitleaks has a **leaky mode**
+   that ignores `--redact` and puts a runtime-built canary in `Secret`, `Match`, `Message`, an unknown field, `File`
+   and stderr. New tests, by name:
+   `test_refuses_unlisted_target`, `test_refuses_lookalike_names` (case, `.git`, `/`, URL forms, `user@`, `%2f`,
+   whitespace, `..`, leading `-`, U+212A), `test_refusal_execs_nothing`, `test_non_own_kind_refused`,
+   `test_allowlist_not_overridable` (env, cwd, `PYTHONPATH`, symlinked `targets.toml`; positive control: a listed
+   target runs), `test_git_env_and_flags_scrubbed`, `test_gitleaks_args_pinned`, `test_finding_reported_redacted`,
+   `test_canary_never_in_any_output` (leaky mode; stdout, stderr, results files, temp dir after run),
+   `test_tool_error_with_canary_on_stderr`, `test_malformed_report_is_error`, `test_finding_fields_validated`,
+   `test_clean_repo_passes`, `test_result_file_schema_and_name`, `test_all_exit_precedence_and_serial`,
+   `test_mirror_removed_on_success_error_and_signal`, `test_no_network_after_scan`, `test_no_listening_socket`.
 
 ### Files
 
 | File (new repo) | Change |
 |---|---|
-| `CHARTER.md`, `README.md`, `LICENSE`, `.gitignore`, `TOOLS.md`, `targets.toml` | new |
+| `CHARTER.md`, `README.md`, `LICENSE`, `.gitignore`, `TOOLS.md`, `targets.toml`, `gitleaks.toml` | new |
 | `adversary_checks/{__init__,__main__,cli,scope}.py`, `adversary_checks/checks/{__init__,secret_exposure}.py` | new |
-| `tests/test_scope.py`, `tests/test_secret_exposure.py`, `tests/fakes/{gitleaks,git}` | new |
+| `tests/test_scope.py`, `tests/test_secret_exposure.py`, `tests/test_cli.py`, `tests/fakes/{git,gitleaks}`, `tests/captures/` | new |
 | k3d-manager: this spec only | status updates |
 
 ### What NOT to do (slice 1)
 
-- No outside-in, honeytoken, `/ask`, portal, Grafana or Slack work (later slices).
-- No target that is not ours; no hostnames or IPs at all in slice 1.
-- No credential of any kind in code, config, env or tests; fake secrets in tests are built at runtime from pieces so
-  the committed text never matches a real secret pattern (push protection stays clean).
-- Never print, log or store a secret value; never act on a finding beyond reporting it.
+- No outside-in, honeytoken, `/ask`, laptop, portal, Grafana or Slack work; no customer execution.
+- No target that is not ours; no hostnames or IPs at all.
+- No credential of any kind in code, config, env or tests; canaries built at runtime from pieces.
+- Never print, log or store a secret value or raw tool output; never act on a finding beyond reporting it.
+- Never check out a working tree from the mirror.
 
 ### Contract readers
 
@@ -128,41 +181,44 @@ None in k3d-manager: a new repository with no consumers. `scripts/etc/machine/re
 ```yaml
 must:
   - id: M1
-    text: A check given a target not in the allowlist, including look-alike forms (case change, .git suffix, trailing slash, another owner, a non-canonical URL), refuses with exit 3 before any tool or network call.
+    text: A target not byte-equal to an own entry in targets.toml (including case, .git, slash, URL, user@, percent-encoded, whitespace, .., leading dash and non-ASCII look-alike forms) is refused with exit 3, a refused result, and an empty exec ledger.
   - id: M2
-    text: secret-exposure on an allowed repo whose history contains a planted test secret reports one finding with rule, file, commit and line.
+    text: secret-exposure on an allowed repo whose history holds a canary reports one finding with exactly rule, file, commit (40 hex) and line (int).
   - id: M3
     text: secret-exposure on an allowed repo with no secrets exits 0 with an empty findings list.
   - id: M4
-    text: Every run writes one results JSON with check, target, start, end, tool version, outcome and findings.
+    text: Every run, refusals included, writes one results file per target, atomically and mode 0600, named by time, check, target and a unique id, with check, target, start, end, tool_version, targets_sha256, repo_commit, outcome and findings; --all exits 1 if any findings, else 2 if any error, else 0.
   - id: M5
-    text: A customer-kind target runs only with a verification record and inside its window.
+    text: A gitleaks exit other than 0 or 99, a malformed report, or a finding that fails field validation gives outcome error and exit 2, never pass.
 must_not:
   - id: N1
-    text: A secret value appears in stdout, stderr, the results JSON or any log.   # mutant: drop the field post-filter
+    text: A secret value appears in stdout, stderr, any results file or any file left behind, even when gitleaks ignores --redact or writes the secret to stderr.   # mutants: drop the field post-filter; pass child stderr through
   - id: N2
-    text: Any network call happens after a finding is produced (a found secret is used or tested).   # mutant: add a validation request
+    text: Any exec or in-process network call happens after the scan returns (a found secret is used or tested).   # mutants: urllib validation request; subprocess curl/git ls-remote
   - id: N3
-    text: A target outside the allowlist is cloned or scanned through any input path (CLI argument, env var, allowlist path override).   # mutant: accept --allowlist
+    text: A target outside the allowlist is cloned through any path (CLI argument, env var, cwd or PYTHONPATH shadowing, symlinked targets.toml, an override file, a redirect, ambient git config or credentials).   # mutants: read targets.local.toml; drop http.followRedirects=false; keep the caller env
   - id: N4
-    text: A customer-kind target without verification or outside its window runs.   # mutant: skip window check
+    text: An entry whose kind is not own is run.   # mutant: accept customer
   - id: N5
     text: The process opens a listening socket.   # mutant: start a status server
   - id: N6
-    text: The repository is created public.   # live only
+    text: The repository is public at any time, including before the first push.   # live only
+  - id: N7
+    text: A mirror or raw report remains on disk after a run that passed, found, errored or was interrupted.   # mutant: drop the finally cleanup
 evidence:
   - id: E1
     kind: offline
-    proves: [M1, M2, M3, M4, M5, N1, N2, N3, N4, N5]
-    intent: "Shows, without touching the network, that the tool refuses every target we have not listed (including near-miss spellings) before doing anything, finds a planted secret in a repo's history and reports where it is without ever showing the secret itself, never tries to use what it finds, cannot be pointed at a different target list, runs customer targets only when verified and inside their time window, and never opens a port."
+    proves: [M1, M2, M3, M4, M5, N1, N2, N3, N4, N5, N7]
+    intent: "Shows, with no network, that the tool refuses every target we have not listed (including near-miss and look-alike spellings) before running anything, finds a planted secret in a repo's history and reports only where it is, never shows the secret even when the scanner misbehaves, never uses what it finds, cannot be redirected or pointed at a different list, refuses any customer target in this slice, never opens a port, and cleans up its copy of the repo every time."
   - id: E2
     kind: live
-    proves: [M1, M2, M3, N1, N6]
-    intent: "In the m2 VM, run by the operator or Claude: the new repo is private; scanning k3d-manager passes or lists only redacted findings; a local fixture repo with a planted fake token is reported with no secret text in any output; and a repo we do not own is refused before anything is downloaded."
+    proves: [M1, M3, N3, N6, N7]
+    intent: "In the m2 VM, run by the operator or Claude: the new repo shows as private before its first push; scanning our 11 public repos gives pass or redacted findings and leaves no repo copy behind; a repo we do not own is refused with nothing downloaded (VM egress blocked for that run, same refusal)."
 interface:
-  - python -m adversary_checks run secret-exposure (--target owner/name | --all); exit 0/1/2/3
-  - targets.toml (kind own|customer; customer needs verification and window)
-  - results/<UTC>-<check>.json
+  - python3 -I -m adversary_checks run secret-exposure (--target owner/name | --all); exit 0/1/2/3
+  - targets.toml (kind own; any other kind refused in slice 1)
+  - results/<YYYYMMDDTHHMMSSZ>-secret-exposure-<owner>__<name>-<id>.json
 ```
 
-Pre-fix note: greenfield, so every test is red before the change; the mutants above are the meaningful red check.
+Pre-fix note: greenfield, so every test is red before the change; the named mutants are the meaningful red check.
+M2 and N1 with a planted canary are offline-only (a local fixture repo would need the scope hole N3 forbids).
