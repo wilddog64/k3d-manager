@@ -224,7 +224,7 @@ Add grant `{"src": ["group:operator"], "dst": ["tag:kgi"], "ip": ["tcp:30300"]}`
 | `deploy/demo-host/platform/namespaces.yaml`, `deploy/demo-host/platform/kgi-collector-netpol.yaml`, `deploy/demo-host/platform/deployer-rbac.yaml` | new (D2) |
 | `deploy/demo-host/app/kustomization.yaml`, `deploy/demo-host/app/grafana.yaml`, `deploy/demo-host/app/dashboard-provider.yaml` | new (D5) |
 | `deploy/demo-host/deploy.sh` | new (D5 deploy order) |
-| `deploy/demo-host/README.md` | new: run order (bootstrap → Tailscale grant → deploy → check), renew-token before demos, admin-password rotation note, uninstall (`/usr/local/bin/k3s-uninstall.sh`; delete the systemd drop-in, `/etc/rancher/k3s/config.yaml`, the `cni0` ufw rule, `~/.kube/config`, the Tailscale `tcp:30300` grant) |
+| `deploy/demo-host/README.md` | new: run order (bootstrap → Tailscale grant → deploy → check → operator creates the friend's Viewer account; no admin for him before a contract), renew-token before demos, admin-password rotation note, uninstall (`/usr/local/bin/k3s-uninstall.sh`; delete the systemd drop-in, `/etc/rancher/k3s/config.yaml`, the `cni0` ufw rule, `~/.kube/config`, the Tailscale `tcp:30300` grant) |
 | `tests/test_demo_host.py` | new (tests below) |
 | `Makefile` | `test-all`: add `REQUIRE_SHELLCHECK=1` beside `REQUIRE_PROMTOOL=1 REQUIRE_NODE=1` (CI runs `make test-all`; `ci.yml` and `tests/test_ci_workflow.py` stay unchanged) |
 | `CHANGELOG.md` | v0.0.21 entry line |
@@ -395,6 +395,8 @@ All findings accepted:
 - NITs: re-run rule, uninstall steps, multi-arch digest, N1 invariant, token expiry, `namespace:` field, admin password first-start note, public UDP probe — all folded in.
 
 ## Open decisions (operator)
+
+**Operator answers (2026-12-09):** 1 — "I will have a conversation with my friend for how he like to do that" (open; does not block this child: D6 grants only the operator, the friend's path is added after that talk). 2 — "we need a view account. for admin that should happen only contract is signed": the operator keeps `admin`; after deploy the operator creates a **Viewer** account for the friend in the Grafana UI (password handed to him directly, never through Claude); the friend gets no admin rights before a contract is signed.
 
 1. **How the friend views the dashboard.** (a) Share `kgi-vm` with his Tailscale account (he installs the Tailscale app;
    grant `autogroup:shared` → `tag:kgi` `tcp:30300` only; nothing public) — **recommended for the demo**; (b) a public
