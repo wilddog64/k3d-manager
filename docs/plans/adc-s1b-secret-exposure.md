@@ -1,6 +1,6 @@
 # adversary-checks slice 1b — secret-exposure check (Hydrogen)
 
-**Status:** ready to dispatch, 2026-12-09
+**Status:** LANDED — adversary-checks@b1b7818f (auto: land 2026-12-08; verify pending); to dispatch, 2026-12-09
 **Parent:** `docs/plans/adversary-checks-harness-bootstrap.md` (slice 1 rev 2; Fable + Neon reviewed). The parent is not visible to the worker; everything needed is inlined here.
 **Project:** OOB — work repo `~/src/gitrepo/personal/adversary-checks` (private), branch `slice-1`, base commit `2712570`
 **Intent approved:** operator, 2026-12-09
