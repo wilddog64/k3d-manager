@@ -31,3 +31,17 @@ would be found by an attacker first: enabling scanning also scans full history.
 3. Any alert: treat as compromised — revoke or rotate first, then investigate use; deleting the commit fixes nothing.
 4. Archive public repos that are dead (old provisioning/puppet/packer repos) or make them private, shrinking the surface.
 5. Make it a standing check: a scheduled job (or `make` target) that flags any public repo with scanning off.
+
+## Visibility reduction (operator, 2026-12-09)
+
+Operator: "we only need k3d-manager and related repos to be public; others we should turn off public". Done the same day:
+- **39 own repos made private** (all not needed public; none hosted Pages; `lib-acg` unarchived, made private,
+  re-archived). Machine setup already clones private repos through each machine's git credential helper, so
+  `rigor-cli`, `windows-base` and `pyjenkinsapi` in `scripts/etc/machine/repos.list` keep working.
+- **62 public forks deleted** (GitHub cannot make a public fork private). Checked first: 47 had no commits by the
+  operator; 15 had a few (3 Snyk auto-fix merges only; the rest small 2014–2019 edits), none upstream; operator
+  approved deleting all 62 ("go ahead to delete those 62 repos"). Each delete re-checked fork + public + owner first.
+- **Public now: 11** — k3d-manager, lib-foundation, the 5 shopping-cart apps, shopping-cart-infra (ArgoCD pulls it),
+  shopping-cart-e2e-tests, tw-stock-demo (hub ApplicationSet pulls it), rabbitmq-client-java (order and payment pull
+  its GitHub Packages artifact). Secret scanning and push protection are on for all 11.
+- The `delete_repo` scope was added to Claude's `gh` login for this step only; operator removes it afterwards.
