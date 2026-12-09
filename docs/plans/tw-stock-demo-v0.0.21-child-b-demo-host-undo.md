@@ -5,7 +5,8 @@
 `docs/plans/tw-stock-demo-v0.0.21-child-a-demo-host-infra.md` (landed tw-stock-demo@99795c9)
 **Proposal:** `docs/plans/proposal-cheap-undo-and-risk-tiered-auto-land.md` item A1 (accepted 2026-12-09)
 **Approval:** operator 2026-12-09: proposal "Yes" (A1 next, before the friend's first demo); "You can go ahead to write undo spec"
-**Intent approved:** operator, 2026-12-09 ("Approved") — E1–E4 as worded in rev 4
+**Intent approved:** operator, 2026-12-09
+**Intent approval words:** "Approved" (E1–E4 as worded in rev 4)
 **Repo / branch:** `tw-stock-demo`, `v0.0.21`
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project tw-stock-demo`
 **Risk:** medium (customer-facing host; database restore path)
