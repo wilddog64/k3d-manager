@@ -1,3 +1,4 @@
+- 2026-12-09: secret scanning enabled on 111/112 public repos (operator); history scan found P0: 2021 Homebrew GitHub PAT public in zshdotfile (not the current token) — operator revoke owed.
 - 2026-12-09: ARTEX: secret scanning off on ~35 public repos captured (security track); ideas row external AI pentest trial; docker-socket probe filter-blocked.
 - 2026-12-09: tw-stock business plan gains a security architecture section (automated-attacker defense, honeytokens day one), operator request.
 - 2026-12-09: honeytoken credentials stub (security track, target v1.50.0, zero-trust step 6 first slice); zero-trust step 2 live status updated.
