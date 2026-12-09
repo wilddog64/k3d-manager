@@ -2,8 +2,7 @@
 
 - **Session ran on m4** (`hostname` m4-air.local; m4 HostName now set). Operator went to bed; checks tomorrow.
 - **Unpushed: 4 local docs commits** on k3d-manager-v1.49.0 (989ac008, 61ced8cf, 63ed6117, 736dc231 — harness stub goal +
-  delivery/customer flows, ARTEX note Microsoft/FBI confirmation, visibility record). Held during the promote: **ask the
-  operator whether `make hub-deploy REF=7cddf5a4` finished on m5, then push** (docs only; CI was green on 7cddf5a4).
+  delivery/customer flows, ARTEX note Microsoft/FBI confirmation, visibility record). **PROMOTED `7cddf5a4`** (operator confirmed 12-09); commits pushed after it (docs only).
 - **dr-drill E2 (live, operator on the M2):** operator started `DR_DRILL_KEEP=1 make dr-drill` 12-09 ~04:20Z. Next: run
   `make dr-drill` again → expect host guard pass + "leftover cluster dr-drill exists (kept kubeconfig: yes)" + `[y/N]`;
   answer n → refuse with the `k3d cluster delete dr-drill` fix; `k3d cluster list` still shows dr-drill and kubeconfig
