@@ -5,7 +5,7 @@
 **Introduced by:** pre-existing (`(allow default)` leaves every Mach service open)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** live check — since 2026-12-08 (egress E2/E3 after the next promote)
+**Waiting on:** live check — since 2026-12-09 (egress E2/E3 passed on the hub 2026-12-09 but do not exercise this rule; a targeted probe of the deployed wrapper is owed: a clipboard read (`pbpaste | wc -c`, length only))
 **Prior art:** `docs/bugs/2026-12-08-ask-sandbox-allows-writes-outside-home-homebrew-bin.md` (manual) — same profile, found the same day; `make find-similar-docs` not run
 
 ## What

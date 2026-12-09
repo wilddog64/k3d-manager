@@ -5,7 +5,7 @@
 **Introduced by:** pre-existing (the profile has always been `(allow default)` with writes denied only under `$HOME`)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** live check — since 2026-12-08 (egress E2/E3 after the next promote)
+**Waiting on:** live check — since 2026-12-09 (egress E2/E3 passed on the hub 2026-12-09 but do not exercise this rule; a targeted probe of the deployed wrapper is owed: a write under `/opt/homebrew/bin`)
 **Prior art:** `docs/bugs/2026-12-08-ask-sandbox-reaches-docker-daemon-via-unix-socket.md` (manual) — same profile, network side; `make find-similar-docs` not run
 
 ## What

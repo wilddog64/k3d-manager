@@ -5,7 +5,7 @@
 **Introduced by:** pre-existing (the OS sandbox profile never denied network or unix-socket connects)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** live check — since 2026-12-08 (egress E2/E3 after the next promote)
+**Waiting on:** live check — since 2026-12-09 (egress E2/E3 passed on the hub 2026-12-09 but do not exercise this rule; a targeted probe of the deployed wrapper is owed: a non-docker client on the socket (`curl --unix-socket /var/run/docker.sock …`))
 **Prior art:** `docs/bugs/2026-12-08-ask-bash-denylist-bypassed-by-shell-reading-code-network-egress-open.md` (grep `docker.sock|unix socket` in docs/bugs/*ask*: none; `make find-similar-docs` unavailable, no embeddings credential) — related, different path; same fix
 **Category:** security, OWASP A01 / A05; zero-trust track
 

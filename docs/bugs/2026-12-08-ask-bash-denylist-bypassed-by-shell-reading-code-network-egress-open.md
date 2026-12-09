@@ -1,11 +1,13 @@
 # /ask wrapper: an encoded command piped into bash bypasses the denylist, and the macOS sandbox allows network egress
 
-**Status:** LANDED — 5ba0937b, deny-by-default /ask sandbox (offline_tested 2026-12-08); live check after the next promote. Was: OPEN — captured 2026-12-08 by Claude from Neon round 2 finding 2 on the /ask audit spec
+**Status:** LIVE-VERIFIED — E2 and E3 on the hub 2026-12-09 (promote aac591fb); E3 by a direct probe of the deployed wrapper because the /ask model declines docker and --server itself. Was: LANDED — 5ba0937b, deny-by-default /ask sandbox (offline_tested 2026-12-08); live check after the next promote. Was: OPEN — captured 2026-12-08 by Claude from Neon round 2 finding 2 on the /ask audit spec
 **Priority:** P1 (security; an injected /ask can run any denied command and reach the network)
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** live check — since 2026-12-08 (egress E2/E3 after the next promote)
+**Fix commit:** 5ba0937b
+**Live evidence:** 2026-12-09 · run hub-promote/20261209T014750Z · env hub-m5-webhook-pid-27364 · scenario slack-ask-cicd-pods-and-commit-plus-wrapper-blocks-docker-and-server · commit 5ba0937b · proves E2,E3
+**Live evidence detail:** E2: job a1ce9b47 logged `allowed` kubectl get pods -n cicd and git log -1; the answer listed 7 real cicd pods and commit aac591fb5. E3: asked twice in Slack, the model refused `docker ps` and `kubectl --server` before trying (jobs e601c558, 574c6cd8; nothing reached the wrapper), so with the operator's OK Claude ran the deployed `bin/k3dm-ask-bash` on m5 (checkout aac591fb5) with a scratch job dir: `docker ps` and `kubectl --server=https://127.0.0.1:9 get ns` both rc 1 `Blocked … operation not permitted` and logged `blocked`; positive control `kubectl --context k3d-k3d-cluster get ns default -o name` logged `allowed` and printed `namespace/default`.
 **Prior art:** docs/bugs/2026-10-08-ask-bash-shell-string-bypasses-path-scope.md (exact-slug and grep pass; `make
 find-similar-docs` not run: embeddings key unavailable in this session) — read, different root cause (path scope, no
 egress attempted)
