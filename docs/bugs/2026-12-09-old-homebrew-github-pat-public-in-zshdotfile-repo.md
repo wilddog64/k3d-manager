@@ -1,11 +1,11 @@
 # A 2021 GitHub PAT (HOMEBREW_GITHUB_API_TOKEN) has been public in the zshdotfile repo for five years
 
-**Status:** OPEN — captured; security now (operator revokes)
+**Status:** VERIFIED — the leaked token no longer exists (operator checked both token lists 2026-12-09: no 2021 token; every classic token expires 2027); alert #1 closed as revoked. Remaining: archive + private `zshdotfile` in the visibility plan
 **Priority:** P0 — a publicly leaked GitHub credential with unknown validity; treat as live until revoked
 **Introduced by:** wilddog64/zshdotfile commit 4da8d78b64 (2021-12-08, "update HOMEBREW_GITHUB_API_TOKEN"), `zshenv:18`
 **Should have been caught by:** none (secret scanning was off on the repo until 2026-12-09)
 **Introducing change reviewed:** no
-**Waiting on:** operator decision — since 2026-12-09 (revoke the token on github.com; Claude never handles the value)
+**Waiting on:** operator decision — since 2026-12-09 (visibility plan: archive and make `zshdotfile` private)
 **Prior art:** docs/bugs/2026-12-09-public-repos-secret-scanning-and-push-protection-off.md — the enablement that found it (same day)
 **Category:** security, OWASP A02; zero-trust step 1
 
