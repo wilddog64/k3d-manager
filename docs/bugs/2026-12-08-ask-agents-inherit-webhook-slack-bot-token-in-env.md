@@ -1,11 +1,13 @@
 # /ask agents inherit the webhook's environment, including SLACK_BOT_TOKEN; `printenv` is allowed
 
-**Status:** LANDED — `2341a5ce` on k3d-manager-v1.49.0 (2026-12-08): `_agent_env()` allowlist at all four AI-child sites, offline_tested (5 tests red pre-fix, 609 green, 13/13 mutants); spec `docs/plans/v1.49.0-fix-ask-agent-env-allowlist.md`
+**Status:** LIVE-VERIFIED — E2 on the hub 2026-12-09 (promote aac591fb): /ask `printenv | cut -d= -f1` listed 15 names, HOME present, no SLACK_BOT_TOKEN or SSH_AUTH_SOCK; was LANDED — `2341a5ce` on k3d-manager-v1.49.0 (2026-12-08): `_agent_env()` allowlist at all four AI-child sites, offline_tested (5 tests red pre-fix, 609 green, 13/13 mutants); spec `docs/plans/v1.49.0-fix-ask-agent-env-allowlist.md`
 **Priority:** P1 (security; a steered /ask agent can print the Slack bot token into its context and answer, and, through the open shell-bypass/egress chain, send it off-box). Operator to confirm or raise to P0.
 **Introduced by:** pre-existing (`env = {**os.environ, …}` for the /ask children; the token in the webhook plist's EnvironmentVariables)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** live check — since 2026-12-08 (E2 after the next promote and webhook restart)
+**Fix commit:** 2341a5ce
+**Live evidence:** 2026-12-09 · run hub-promote/20261209T014750Z · env hub-m5-webhook-pid-27364 · scenario slack-ask-printenv-names-no-slack-token-no-ssh-sock · commit 2341a5ce90802ee34983eb86f13f434a0a9d6695 · proves E2
+**Live evidence detail:** webhook pid 27364 started 2026-12-08 17:48:10 PST (01:48Z), after the promote tag; the operator asked `/ask run printenv | cut -d= -f1` (broader than the spec's three-name grep, so a stronger check); Claude read job `cffe357c` `ask-commands.log` on m5: `allowed -c printenv | cut -d= -f1 | sort`. Names: GIT_CONFIG_GLOBAL HOME KUBECACHEDIR KUBECONFIG LC_CTYPE LOGNAME PATH PWD SHELL SHLVL TERM TMPDIR USER _ __CF_USER_TEXT_ENCODING.
 **Prior art:** `docs/bugs/2026-12-07-ask-allowed-commands-not-audited.md` (manual) — its audit log is what showed no use; `make find-similar-docs` not run
 
 ## What
