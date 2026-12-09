@@ -1,3 +1,4 @@
+- 2026-12-09: dr-drill host-guard fix landed 1c5e15e4 (offline_tested); ARTEX threat-intel note; guard-audit security stub (v1.50.0).
 - 2026-12-09: secret scanning enabled on 111/112 public repos (operator); history scan found P0: 2021 Homebrew GitHub PAT public in zshdotfile (not the current token) — operator revoke owed.
 - 2026-12-09: ARTEX: secret scanning off on ~35 public repos captured (security track); ideas row external AI pentest trial; docker-socket probe filter-blocked.
 - 2026-12-09: tw-stock business plan gains a security architecture section (automated-attacker defense, honeytokens day one), operator request.

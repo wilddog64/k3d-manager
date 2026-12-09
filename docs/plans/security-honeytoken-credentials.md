@@ -30,6 +30,14 @@ or dispatch worker that goes looking for secrets trips the same wire.
 5. **Proof:** a live drill that uses each decoy once and shows the alert within a stated time; a positive control that
    normal agent work raises nothing.
 
+## Placement informed by ARTEX (2026-12-09, `docs/security/threat-intel/2026-12-09-artex.md`)
+
+ARTEX workers improvise with git, curl, web search and grep, and validate a token with one call (e.g.
+`api.github.com/user`). Decoys should sit where that loop looks: a decoy GitHub token and a decoy cloud key in
+places a clone-and-grep would hit (format-valid, zero-permission or canary-service backed), a decoy Vault token in a
+decoy env file on the hub, and a decoy kubeconfig context. Any decoy in a **public** repo must be agreed with the
+operator first (GitHub push protection will flag a format-valid token; canary services handle that).
+
 ## Open questions (for the spec)
 
 - Which signal detects decoy use with the least new machinery (Vault audit device vs Vault metrics; k3s audit log)?

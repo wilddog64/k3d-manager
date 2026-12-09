@@ -1,11 +1,11 @@
 # dr-drill refuses on a drifted hostname and on a leftover cluster, and gives no way forward
 
-**Status:** OPEN — spec rev 2 (Neon medium round 1: NEEDS FIXES, 2 HIGH, 2 MEDIUM, 2 LOW, all applied); fix proven in a probe worktree (base 242cc32f); intents approved, ready to dispatch
+**Status:** LANDED — 1c5e15e4 on k3d-manager-v1.49.0 (Luna dispatch v149-drdrill-host-guard; Claude verified: 48/48 bash 5 clean env, 8 new tests red on pre-fix, 8/8 mutants killed, shellcheck clean; offline_tested mark 2026-12-09). E2 live owed on m2 after the next promote
 **Priority:** P2 — the monthly DR drill cannot start on the M2; workarounds exist (`DR_DRILL_ALLOW_HOST=1`, a manual `k3d cluster delete dr-drill`)
 **Introduced by:** edfc9a5c (v1.43.0, host guard and leftover refusal)
 **Should have been caught by:** spec (the guard keyed on `hostname`, which macOS rewrites from DHCP)
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-12-09
+**Waiting on:** live check — since 2026-12-09 (E2 on m2 after hub promote)
 **Prior art:** docs/bugs/2026-10-10-dr-drill-keep-deletes-kubeconfig.md (exact-slug pass) — read, different root cause (KEEP branch of teardown, fixed 97ef9098); this doc covers the refused-preflight path, which still deletes a kept kubeconfig. Similarity pass not run (embeddings credential rc 36, Keychain locked after the operator's update).
 **Approval:** operator, 2026-12-08: "spec to have this fixed now"
 **Intent approved:** operator, 2026-12-09
