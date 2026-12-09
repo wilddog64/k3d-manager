@@ -1,6 +1,6 @@
 # Proposal — cheap undo first, then risk-tiered auto-land
 
-**Status:** PROPOSAL — 2026-12-09 (Claude; for operator decision, not a dispatchable spec)
+**Status:** ACCEPTED — 2026-12-09 (operator: "Yes, and if possible can this be done via slack later?"); next: A1 child spec in tw-stock-demo
 **Operator request (2026-12-09):** "Let's have a short proposal first. I also think cheap undo is important as now may have a real business in our way"
 **Related:** `docs/howto/hub-promote.md` (existing `make hub-rollback`), `docs/ideas.md:229` (PR template "How to revert"),
 `docs/plans/v1.49.0-lane-fill-introducing-change-reviewed.md` (L232, escape measurement),
@@ -54,7 +54,26 @@ Not proposed: automatic rollback without you. A one-tap rollback that you confir
 3. **A3 revert line:** fold into idea row 229.
 4. **B Tier 0:** after A1 and A2; **Tier 1:** after two clean Tier 0 releases.
 
-## Decisions for you
+## Slack (operator, 2026-12-09: "can this be done via slack later?")
+
+- **Hub rollback from Slack (A2): yes, fits what exists.** Promotes already use a Slack/Worker approval card with a TOTP
+  code and a signed envelope (`docs/howto/hub-promote.md`, promote authority). A2's one-tap rollback reuses that path: the
+  post-promote smoke failure posts a card with a **Roll back** action; you confirm with your TOTP code; the hub daemon runs
+  the existing `hub-promote rollback`. No new trust path. Part of the A2 spec.
+- **Demo host rollback from Slack (A1, later): possible, needs one security decision.** The Slack webhook runs on the hub,
+  and today the hub cannot reach the demo host on purpose (`tag:kgi` is denied to `tag:k3dm-mac`, demo-host spec D6).
+  Options for that later spec: (a) a narrow Tailscale grant from the hub to the demo host's API port plus a credential that
+  can only run the rollback, or (b) a small agent on the demo host that polls for a signed rollback request (no inbound
+  path). A1 ships first with the rollback run over SSH by you or Claude; Slack is a follow-up child after the demo.
+- **Daily digest (Part B):** posted to Slack, one message per day.
+
+## Decisions (operator, 2026-12-09: "Yes")
+
+1. Order: undo first, then auto-land — **agreed**.
+2. A1 as the next tw-stock-demo child, ahead of the friend's first demo — **agreed**.
+3. Hub: one-tap rollback that you confirm (not fully automatic) — **agreed**.
+
+## Decisions originally asked
 
 1. Agree with the order (undo first, then auto-land)?
 2. A1 as the next tw-stock-demo child, ahead of the friend's first demo?
