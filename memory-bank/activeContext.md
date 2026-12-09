@@ -21,9 +21,12 @@
   captured (sandbox-exec, no network; checksums in TOOLS.md). Bootstrap `2712570` (charter, allowlist of 11 public
   repos, model.py interface); land branch `slice-1`. **LANDED 12-09 on `slice-1`:** 1a `12f0ba5` (Luna) + 1b `b1b7818` (Hydrogen high); combined 28/28 on landed head;
   11/11 mutants killed after 3 test-only corrections (1a override-file test; 1a audit hook made inert outside its test —
-  hooks are process-wide and ran first, hiding 1b's recording hook; 1b recording hook); offline_tested marks. Next: E2 live
-  (operator or Claude: repo private, scan the 11 public repos via `ADC_GITLEAKS=<pinned binary>`, refusal with egress
-  blocked); then merge slice-1 → main by PR. pyflakes not installed (gate skipped). Private repos on
+  hooks are process-wide and ran first, hiding 1b's recording hook; 1b recording hook); offline_tested marks. **E2 LIVE PASSED 12-09** (Claude, m4): 11 public repos scanned, 238 gitleaks findings all placeholders/test
+  fixtures (class-only triage, no values: AKIA + rk_live = consecutive-letter placeholders); unowned targets refused with
+  network denied; live_verified marks. **Found by E2:** `python3 -I -m adversary_checks` cannot import (bug
+  docs/bugs/2026-12-09-adversary-checks-isolated-mode-entry-cannot-import-package.md, P2, Waiting on dispatch: add
+  bin/adversary-checks). Then PR slice-1 → main. Nits: version gate after clone; targets_sha256 re-reads; product-catalog
+  test private key fixture. pyflakes not installed. Private repos on
   Free have no secret scanning (422) — compensating pre-commit gitleaks hook still to add. Slice 2 = laptops
   (local, presence-only); running-app probes deferred until the friend's stock app exists.
 - **Owed by operator:** docker-socket sandbox test decision; quote-escape P2 intents; readonly-kubeconfig E3.
