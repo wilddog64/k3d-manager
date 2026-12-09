@@ -8,7 +8,7 @@
 
 ## What to review
 
-`docs/plans/tw-stock-demo-v0.0.21-child-b-demo-host-undo.md` (rev 2; round 2: check each round-1 finding is resolved and look for new gaps) — deploy record + rollback to the last good git ref, a nightly
+`docs/plans/tw-stock-demo-v0.0.21-child-b-demo-host-undo.md` (rev 3; round 3: check each round-1 and round-2 finding is resolved and look for new gaps) — deploy record + rollback to the last good git ref, a nightly
 `pg_dump` CronJob keeping 7 dumps, a restore that rehearses into a scratch database by default, and a k3s datastore copy
 before a bootstrap re-run. Risk: medium (customer-facing host, database restore). Context: child A spec
 `docs/plans/tw-stock-demo-v0.0.21-child-a-demo-host-infra.md` and the landed code in tw-stock-demo `deploy/demo-host/`.
