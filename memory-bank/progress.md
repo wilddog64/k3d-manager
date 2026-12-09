@@ -103,3 +103,5 @@
 - 2026-12-09 12:18Z: adversary-checks PR #1 merged (330105a); launcher fix dispatched (adc-launcher-fix, Luna) on fix-launcher; dr-drill E2 yes-path live, no-path owed.
 - 2026-12-09 12:25Z: adversary-checks launcher fix LIVE-VERIFIED (89bfd81, marks recorded); PR #2 open.
 - 2026-12-09 12:24Z: adversary-checks PR #2 merged (main 84f4885); slice 1 + launcher fix complete.
+
+- 2026-12-09: adc-s1e LANDED (PR #3), adc-s1d LANDED+LIVE (PR #4); tw-stock v0.0.20 E2 LIVE-VERIFIED; KGI VM hardened.

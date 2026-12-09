@@ -1,3 +1,10 @@
+## Update — 2026-12-09 ~13:55Z — adversary-checks s1d/s1e landed, tw-stock E2 live-verified, KGI VM hardened — READ WITH THE HANDOFF BELOW
+- adversary-checks: s1e one-read digest LANDED bd34d84 → PR #3; s1d pre-commit hook LANDED d86032d (offline_tested + live_verified: fresh clone + real 8.30.1 archive, staged/commit -a/commit <path> canary refused value-free, clean commit passes) → PR #4. Both await operator merge. Slice 2 design rev 2 ready for Fable+Neon re-review, then intents.
+- tw-stock v0.0.20 E2 LIVE-VERIFIED (DB read + operator Grafana screenshot: 6488 12/09 P/E 29.8 / 1.45% / 1.92; inst flows bars) → spec 7e7b0ddc; mark live_verified a66c13b.
+- dr-drill bug: yes path live; no path (N1/N2) still owed at next DR_DRILL_KEEP=1 run.
+- KGI VM (friend-hosted; details in Claude memory only, never in repo): Tailscale tag:kgi + grants/tests; key-only sshd; public 22 closed (verified from m4); kgi-vm alias via zshdotfiles PR #16 (merged; m2/m4/m5 synced to 38ec32c). Pending: optional reboot check, key expiry off, then Mono/QuoteCom SUBINDEX spec.
+- Open: docker-socket test decision, quote-escape P2 intents, readonly-kubeconfig E3, 4 Dependabot alerts (1 critical) on main, stale WIP count (11/3) check.
+
 ## Handoff — 2026-12-09 ~04:30Z (12-08 ~20:30 PST) — security day: repos 112→11 public, dr-drill landed — START HERE
 
 - **Session ran on m4** (`hostname` m4-air.local; m4 HostName now set). Operator went to bed; checks tomorrow.
