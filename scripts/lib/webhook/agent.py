@@ -24,6 +24,7 @@ from webhook.config import (
 from webhook.policy import _role_allows
 from webhook.proc import _spawn_capture_text
 from webhook import bug_count
+from webhook import codex_egress
 from webhook.render import (
     _fetch_thread_context, _post_slack_bot, _slack_post, _start_bot_thread,
     _redact_thread_question,
@@ -285,7 +286,32 @@ def _ask_metadata_ancestors(paths):
     return " ".join(f'(literal "{d}")' for d in seen)
 
 
-def _codex_sandbox_profile(codex_root, ask_kubeconfig):
+def _ask_kube_local_port(path):
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except OSError:
+        return None
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            return None
+        data = os.read(fd, 65536).decode("utf-8", "replace")
+    except OSError:
+        return None
+    finally:
+        os.close(fd)
+    for line in data.splitlines():
+        if re.match(r"^[ \t]*server:", line):
+            match = re.fullmatch(r"[ \t]*server:[ \t]*https://(127\.0\.0\.1|localhost):([0-9]{1,5})/?[ \t]*", line)
+            if not match:
+                return None
+            port = int(match.group(2))
+            return port if 1 <= port <= 65535 else None
+    return None
+
+
+def _codex_sandbox_profile(codex_root, ask_kubeconfig, proxy_port):
+    if isinstance(proxy_port, bool) or not isinstance(proxy_port, int) or not 1 <= proxy_port <= 65535:
+        return ""
     if not _ask_safe_grant(os.environ.get("CODEX_HOME") or str(Path.home() / ".codex")):
         return ""
     grants = [_ask_safe_grant(REPO_ROOT), _ask_safe_grant(ask_kubeconfig), _ask_safe_grant(codex_root)]
@@ -293,6 +319,20 @@ def _codex_sandbox_profile(codex_root, ask_kubeconfig):
         return ""
     home = os.path.realpath(str(Path.home()))
     repo, kube, root = grants
+    kube_port = _ask_kube_local_port(kube)
+    network_rules = (
+        "(deny network*)\n"
+        f'(allow network-outbound (remote tcp "localhost:{proxy_port}"))\n'
+    )
+    if kube_port is not None:
+        network_rules += f'(allow network-outbound (remote tcp "localhost:{kube_port}"))\n'
+    mach_denies = "(deny mach-lookup (global-name \"com.apple.nsurlsessiond\") (global-name \"com.apple.trustd\") (global-name \"com.apple.pasteboard.1\") (global-name \"com.apple.metadata.mds\") (global-name \"com.apple.coreservices.launchservicesd\"))\n"
+    mach_denies += '(deny mach-lookup (xpc-service-name-prefix "") (global-name "com.apple.nsurlsessiond-launchondemand"))\n'
+    exec_denies = f'(deny process-exec (subpath "{root}") '  # agent-audit: allow exec SBPL deny rule text, not an exec call
+    exec_denies += ' '.join(f'(literal "{p}")' for p in (
+        "/bin/launchctl", "/usr/bin/pbcopy", "/usr/bin/pbpaste", "/usr/bin/security",
+        "/usr/bin/open", "/usr/bin/osascript", "/usr/bin/shortcuts", "/usr/bin/defaults",
+    )) + ')\n'
     return (
         "(version 1)\n(allow default)\n(deny file-write*)\n"
         f'(deny file-read* (subpath "{home}"))\n'
@@ -300,6 +340,9 @@ def _codex_sandbox_profile(codex_root, ask_kubeconfig):
         f'(allow file-write* (subpath "{root}") (literal "/dev/null") (literal "/dev/tty") '
         '(literal "/dev/dtracehelper") (regex #"^/dev/fd/") (regex #"^/dev/ttys"))\n'
         "(deny file-write-flags file-write-acl job-creation appleevent-send lsopen user-preference-write)\n"
+        + network_rules + mach_denies + exec_denies
+        + f'(deny file-map-executable (subpath "{root}"))\n'
+        + "(deny signal)\n(allow signal (target self) (target children))\n"
         f"(allow file-read-metadata {_ask_metadata_ancestors([repo, kube, root])})\n"
     )
 
@@ -789,6 +832,7 @@ def _run_cluster_ask(job_id, agent, question, response_url, thread_ts=None, max_
         return
 
     _codex_root = None
+    _codex_proxy = None
     try:
         commands.set_status(job_dir, "running", kind="in_process")
         _record_ask_context(job_dir, question, thread_context, thread_ts)
@@ -1069,9 +1113,18 @@ def _run_cluster_ask(job_id, agent, question, response_url, thread_ts=None, max_
             )
             _codex_prompt = f"{codex_system}\n\n{user_prompt}"
             if _ask_os_sandbox_enabled():
+                if not os.access("/usr/bin/sandbox-exec", os.X_OK):
+                    _finish("❌ /ask could not sandbox codex, so it did not run.", status="failed")
+                    return
                 _codex_root = _prepare_codex_home(job_id)
-                _profile = _codex_sandbox_profile(_codex_root, _ask_kubeconfig) if _codex_root else ""
-                if not _profile or not os.access("/usr/bin/sandbox-exec", os.X_OK):
+                try:
+                    if _codex_root is None:
+                        raise RuntimeError("codex home setup failed")
+                    _codex_proxy = codex_egress.start()
+                    _profile = _codex_sandbox_profile(_codex_root, _ask_kubeconfig, _codex_proxy.port)
+                except Exception:
+                    _profile = ""
+                if not _profile:
                     _finish("❌ /ask could not sandbox codex, so it did not run.", status="failed")
                     return
                 _codex_last = _codex_root / "out" / "last_message.txt"
@@ -1079,7 +1132,12 @@ def _run_cluster_ask(job_id, agent, question, response_url, thread_ts=None, max_
                        "--dangerously-bypass-approvals-and-sandbox", "--output-last-message", str(_codex_last),
                        _codex_prompt]
                 env = {**_agent_env(), **_ask_env, "CODEX_HOME": str(_codex_root / "home"),
-                       "TMPDIR": str(_codex_root / "tmp") + "/", "KUBECACHEDIR": str(_codex_root / "cache")}
+                       "TMPDIR": str(_codex_root / "tmp") + "/", "KUBECACHEDIR": str(_codex_root / "cache"),
+                       "HTTPS_PROXY": f"http://127.0.0.1:{_codex_proxy.port}",
+                       "HTTP_PROXY": f"http://127.0.0.1:{_codex_proxy.port}",
+                       "https_proxy": f"http://127.0.0.1:{_codex_proxy.port}",
+                       "http_proxy": f"http://127.0.0.1:{_codex_proxy.port}",
+                       "NO_PROXY": "localhost,127.0.0.1,::1", "no_proxy": "localhost,127.0.0.1,::1"}
             else:
                 _codex_last = job_dir / "codex_last_message.txt"
                 cmd = ["codex", "exec", "--skip-git-repo-check", "--output-last-message", str(_codex_last),
@@ -1103,6 +1161,8 @@ def _run_cluster_ask(job_id, agent, question, response_url, thread_ts=None, max_
                         raw = _codex_last.read_text()
                     except OSError:
                         pass
+                from webhook.redact import scrub_credentials
+                raw = scrub_credentials(raw)
             answer = _ANSI.sub("", raw).strip() or f"No output from {agent}."
             if _observe:
                 answer, filed = _parse_gemini_observations(answer)
@@ -1114,7 +1174,11 @@ def _run_cluster_ask(job_id, agent, question, response_url, thread_ts=None, max_
             _finish(f"❌ *{agent} error:* {exc}", status="failed")
     finally:
         try:
-            if _codex_root is not None:
-                _remove_codex_root(_codex_root)
+            try:
+                if _codex_proxy is not None:
+                    _codex_proxy.stop()
+            finally:
+                if _codex_root is not None:
+                    _remove_codex_root(_codex_root)
         finally:
             _ask_semaphore.release()

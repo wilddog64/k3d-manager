@@ -9,6 +9,13 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / 'scripts' / 'lib'))
 from webhook import agent
 
+
+class _TestProxy:
+    port = 18181
+
+    def stop(self):
+        pass
+
 SECRETS = {
     'SLACK_BOT_TOKEN': 'xoxb-FAKE-ENV-SECRET',
     'SSH_AUTH_SOCK': '/private/tmp/fake-agent.sock',
@@ -102,6 +109,7 @@ def test_codex_child_env_has_no_secrets(env_paths, monkeypatch, tmp_path):
     env = _invoke(monkeypatch, tmp_path, 'codex', 'codex')
     _assert_clean(env, home, kube)
     assert env['CODEX_HOME'] == str(home / '.codex')
+    assert not {'HTTPS_PROXY', 'HTTP_PROXY', 'https_proxy', 'http_proxy', 'NO_PROXY', 'no_proxy'} & env.keys()
 
 
 def test_sandboxed_codex_child_env_has_no_secrets(env_paths, monkeypatch, tmp_path):
@@ -116,9 +124,15 @@ def test_sandboxed_codex_child_env_has_no_secrets(env_paths, monkeypatch, tmp_pa
     monkeypatch.setattr(agent.os, 'access',
                         lambda path, mode, *a, **k: True if str(path) == '/usr/bin/sandbox-exec'
                         else original_access(path, mode, *a, **k))
+    monkeypatch.setattr(agent, '_codex_sandbox_profile', lambda *args: 'profile')
+    monkeypatch.setattr(agent.codex_egress, 'start', lambda: _TestProxy())
     env = _invoke(monkeypatch, tmp_path, 'sandboxed', 'codex')
     _assert_clean(env, home, kube)
     assert env['CODEX_HOME'] == str(home / '.config/k3d-manager/codex-runs/sandboxed/home')
+    proxy = env['HTTPS_PROXY']
+    assert proxy.startswith('http://127.0.0.1:')
+    assert all(env[key] == proxy for key in ('HTTP_PROXY', 'https_proxy', 'http_proxy'))
+    assert env['NO_PROXY'] == env['no_proxy'] == 'localhost,127.0.0.1,::1'
 
 
 def test_analysis_child_env_has_no_secrets(env_paths, monkeypatch, tmp_path):

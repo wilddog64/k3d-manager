@@ -11,8 +11,16 @@ sys.path.insert(0, str(ROOT / 'scripts' / 'lib'))
 from webhook import agent
 
 
+class _TestProxy:
+    port = 18181
+
+    def stop(self):
+        pass
+
+
 @pytest.fixture
 def paths(tmp_path, monkeypatch):
+    monkeypatch.setattr(agent.codex_egress, 'start', lambda: _TestProxy())
     home = tmp_path / 'home'
     home.mkdir()
     monkeypatch.setenv('HOME', str(home))
@@ -59,22 +67,22 @@ def test_codex_profile_refuses_unsafe_grants(paths, monkeypatch, tmp_path):
     codex.mkdir()
     monkeypatch.setattr(agent, 'REPO_ROOT', str(repo))
     monkeypatch.setenv('CODEX_HOME', str(codex))
-    assert agent._codex_sandbox_profile(job, str(kube))
+    assert agent._codex_sandbox_profile(job, str(kube), 18181)  # agent-audit: allow assert-removed same assertions, new required proxy_port argument (codex egress P1 spec)
     for unsafe in (protected, home / '.config', home):
         monkeypatch.setenv('CODEX_HOME', str(unsafe))
         assert agent._ask_safe_grant(unsafe) == ''
-        assert agent._codex_sandbox_profile(job, str(kube)) == ''
+        assert agent._codex_sandbox_profile(job, str(kube), 18181) == ''
     monkeypatch.setenv('CODEX_HOME', str(codex))
     link = home / 'link'
     link.symlink_to(protected, target_is_directory=True)
     for unsafe in (str(link / 'child'), str(link) + '/.'):
         assert agent._ask_safe_grant(unsafe) == ''
-        assert agent._codex_sandbox_profile(unsafe, str(kube)) == ''
+        assert agent._codex_sandbox_profile(unsafe, str(kube), 18181) == ''
     cache = Path(agent._ask_kube_cache_dir())
     cache.parent.mkdir(parents=True)
     cache.symlink_to(protected, target_is_directory=True)
     assert agent._ask_safe_grant(cache) == ''
-    profile = agent._codex_sandbox_profile(job, str(kube))
+    profile = agent._codex_sandbox_profile(job, str(kube), 18181)
     assert profile
     assert str(cache) not in profile and str(protected) not in profile
 
@@ -88,7 +96,7 @@ def test_codex_profile_does_not_create_cache_through_symlink(paths, monkeypatch,
     (parent / 'k3d-manager').symlink_to(protected, target_is_directory=True)
     run = tmp_path / 'run'
     run.mkdir()
-    profile = agent._codex_sandbox_profile(run, str(kube))
+    profile = agent._codex_sandbox_profile(run, str(kube), 18181)
     assert profile and str(agent._ask_kube_cache_dir()) not in profile
     assert not (protected / 'ask-kube-cache').exists()
 
@@ -275,7 +283,7 @@ def test_codex_profile_denies_home_for_real(paths, monkeypatch):
     (hidden / 'config').write_text('KUBE_CANARY\n')
     monkeypatch.setattr(agent, 'REPO_ROOT', str(repo))
     monkeypatch.setenv('CODEX_HOME', str(home / '.codex'))
-    profile = agent._codex_sandbox_profile(job, str(kube))
+    profile = agent._codex_sandbox_profile(job, str(kube), 18181)
     assert profile
     read = subprocess.run(['/usr/bin/sandbox-exec', '-p', profile, '/bin/cat', str(hidden / 'config')], capture_output=True, text=True)
     assert read.returncode != 0 and 'Operation not permitted' in read.stderr
@@ -492,7 +500,7 @@ def test_codex_profile_denies_writes_for_real(paths, monkeypatch, tmp_path):
     canary = home / 'canary'
     canary.write_text('canary')
     monkeypatch.setattr(agent, 'REPO_ROOT', str(repo))
-    profile = agent._codex_sandbox_profile(job / 'codex', str(kube))
+    profile = agent._codex_sandbox_profile(job / 'codex', str(kube), 18181)
     assert profile
     def write(p):
         return subprocess.run(['/usr/bin/sandbox-exec', '-p', profile, '/bin/sh', '-c',
