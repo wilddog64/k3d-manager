@@ -1,8 +1,10 @@
 # tw-stock-demo v0.0.21 child C — demo host one-command install from the operator's Mac
 
-**Status:** DRAFT — rev 2, 2026-12-09 (Claude); Fable (READY WITH FIXES, 6 blocking) and Neon (NEEDS REWORK, 5 blocking) round 1 folded in; proofs P1–P5 captured; intents to the operator
+**Status:** READY — rev 2, 2026-12-09 (Claude); Fable (READY WITH FIXES, 6 blocking) and Neon (NEEDS REWORK, 5 blocking) round 1 folded in; proofs P1–P5 captured; intents approved
 **Parent:** `docs/plans/tw-stock-demo-v0.0.21-realtime-intraday-demo.md`; builds on child A (bootstrap, landed `99795c9`) and child B (undo, landed `fdf63aa`, CI fixes `3e06a0b`, `4794e81`)
 **Approval:** operator 2026-12-09: "I wonder how can we automate this?"; "this is an out of band project (also potential business contract). we can't do ideas.md. that will be too slow"; "can you have fable/neon review, and send me intents for approval"
+**Intent approved:** operator, 2026-12-09
+**Intent approval words:** "approved" (E1–E3 as worded in rev 2, including Claude's live E3 run on the demo host)
 **Repo / branch:** `tw-stock-demo`, `v0.0.21`
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project tw-stock-demo`
 **Risk:** medium (drives a root install on a customer-facing host; the wrapper itself never holds root)
