@@ -160,6 +160,14 @@ Claude deploys over `ssh kgi-vm` with `KUBECONFIG=~/.kube/config`. The admin kub
 `deploy/demo-host/app/kustomization.yaml`: `namespace: stock-demo`, `resources: ["../../..", grafana.yaml,
 dashboard-provider.yaml]`, and `$patch: delete` patches removing:
 
+> **Amendment (Claude, verification 2026-12-09):** `resources: ["../../.."]` cannot work — kustomize refuses it
+> (`cycle detected: candidate root '<repo>' contains visited root '<repo>/deploy/demo-host/app'`, kubectl 1.x on m4).
+> As built, the overlay lists the root's resources (minus `deploy/namespace.yaml`) and repeats the root's two
+> generators, and every build uses `--load-restrictor LoadRestrictionsNone`. Drift is guarded by
+> `test_overlay_matches_root_inputs` (added in correction 1). The delete patches below still apply where the objects
+> are rendered.
+
+
 - `Namespace/stock-demo` (cluster-scoped; created by bootstrap, and `deployer` may not touch it);
 - `Deployment/stock-demo-live`, `Service/stock-demo-live`, `ServiceMonitor/stock-demo-live` (the MIS delayed poller and
   its Prometheus scrape: no Prometheus or ServiceMonitor CRD here);
