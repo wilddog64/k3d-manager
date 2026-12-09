@@ -1,6 +1,8 @@
 # adversary-checks — allowlist digest from the same read; gitleaks version gate before the clone (Luna)
 
-**Status:** DRAFT rev 2 (Fable + Neon blind reviews applied 2026-12-09) — intents pending
+**Status:** IN PROGRESS — rev 3 (Fable + Neon blind reviews applied 2026-12-09) — intents approved, dispatched
+**Intent approved:** operator, 2026-12-09
+**Intent approval words:** "approved" (after the rev 3 intents were shown in full)
 **Parent:** `docs/plans/adversary-checks-harness-bootstrap.md` (two slice 1 review nits, batched by area). The parent is not visible to the worker; everything needed is inlined here.
 **Project:** OOB — work repo `~/src/gitrepo/personal/adversary-checks` (private), branch `one-read-digest` from `main` `84f4885`
 **Goal of the tool:** defensive only — only systems we own; never attack others; never use a found secret.
