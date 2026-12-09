@@ -136,8 +136,11 @@ old. If list-only Vault login fails, rerun `make hub-data-export-setup`.
    `snapshots` branch.
 2. **M2:** `make dr-drill`, in Terminal.app. The phases log as
    `[dr-drill] Phase N/6`:
-   1. preflight: refuses on the M4, with a leftover `dr-drill` cluster, below
-      10 GB free Docker disk, or when the newest export is older than 26 h;
+   1. preflight: accepts `hostname` `m2-air.local` or `LocalHostName` `m2-air`,
+      refuses on the M4, below 10 GB free Docker disk, or when the newest export
+      is older than 26 h. A leftover `dr-drill` cluster prompts `[y/N]` before
+      deletion; `DR_DRILL_REPLACE=1 make dr-drill` deletes it without asking.
+      Answering no (or pressing Enter) keeps the cluster and its kubeconfig;
    2. build the drill hub with its own kubeconfig `~/.k3dm/dr-drill/kubeconfig`;
    3. restore each claim onto its recorded logical node;
    4. verify V0–V7;

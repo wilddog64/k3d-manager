@@ -14,9 +14,15 @@ if [[ -n "$_dr_drill_requested_context" && "$_dr_drill_requested_context" != "$D
   echo '[dr-drill] refusing non-drill context' >&2
   exit 2
 fi
-if [[ "${DR_DRILL_ALLOW_HOST:-0}" != 1 && "$(hostname)" != m2-air.local ]]; then
-  echo '[dr-drill] drill must run on m2-air.local' >&2
-  exit 2
+if [[ "${DR_DRILL_ALLOW_HOST:-0}" != 1 ]]; then
+  _dr_drill_host="$(hostname 2>/dev/null || true)"
+  _dr_drill_local="$(scutil --get LocalHostName 2>/dev/null || true)"
+  if [[ "$_dr_drill_host" != m2-air.local && "$_dr_drill_local" != m2-air ]]; then
+    echo '[dr-drill] drill must run on m2-air.local' >&2
+    printf '[dr-drill] this host: hostname=%s LocalHostName=%s\n' "${_dr_drill_host:-unset}" "${_dr_drill_local:-unset}" >&2
+    echo '[dr-drill] on the M2, fix the name with: sudo scutil --set HostName m2-air.local && sudo scutil --set LocalHostName m2-air' >&2
+    exit 2
+  fi
 fi
 
 export PLUGINS_DIR="${REPO_ROOT}/scripts/plugins"
@@ -99,8 +105,6 @@ _dr_drill_teardown() {
       k3d cluster delete dr-drill >/dev/null 2>&1 || true
       rm -f -- "$DR_DRILL_KUBECONFIG"
     fi
-  else
-    rm -f -- "$DR_DRILL_KUBECONFIG"
   fi
   [[ -n "$DR_DRILL_STAGE" ]] && rm -rf -- "$DR_DRILL_STAGE"
   if (( _dr_drill_preflight_refused == 1 )); then return 2; fi
@@ -160,14 +164,35 @@ _dr_drill_docker_free() {
   [[ "$free" =~ ^[0-9]+$ ]] && (( free >= 10 ))
 }
 
+_dr_drill_cluster_listed() {
+  k3d cluster list 2>/dev/null | awk -v n="$DR_DRILL_CLUSTER" '$1 == n {found=1} END {exit !found}'
+}
+
+_dr_drill_offer_replace() {
+  local kept=no answer=""
+  [[ "$DR_DRILL_CLUSTER" == dr-drill ]] || _dr_drill_refuse '[dr-drill] leftover drill cluster exists'
+  [[ -e "$DR_DRILL_KUBECONFIG" ]] && kept=yes
+  if [[ "${DR_DRILL_REPLACE:-0}" != 1 ]]; then
+    printf '[dr-drill] leftover cluster dr-drill exists (kept kubeconfig: %s)\n' "$kept" >&2
+    printf '[dr-drill] delete it and continue? [y/N] ' >&2
+    IFS= read -r answer || answer=""
+    case "$answer" in
+      y|Y|yes|YES) ;;
+      *) _dr_drill_refuse '[dr-drill] leftover drill cluster exists; delete with: k3d cluster delete dr-drill' ;;
+    esac
+  fi
+  printf '[dr-drill] deleting leftover cluster dr-drill\n' >&2
+  k3d cluster delete dr-drill >/dev/null 2>&1 || true
+  _dr_drill_cluster_listed && _dr_drill_refuse '[dr-drill] leftover drill cluster could not be deleted'
+  rm -f -- "$DR_DRILL_KUBECONFIG"
+}
+
 _dr_drill_preflight() {
   if [[ "${DR_DRILL_TEST_TTY:-0}" == 1 ]]; then :; elif [[ ! -t 0 || ! -t 1 ]]; then
     _dr_drill_refuse '[dr-drill] interactive TTY required'
   fi
   if [[ -e "${HOME}/.k3dm/e2e/runner.lock" ]]; then _dr_drill_refuse '[dr-drill] e2e runner holds the M2'; fi
-  if k3d cluster list 2>/dev/null | awk -v n="$DR_DRILL_CLUSTER" '$1 == n {found=1} END {exit !found}'; then
-    _dr_drill_refuse '[dr-drill] leftover drill cluster exists'
-  fi
+  if _dr_drill_cluster_listed; then _dr_drill_offer_replace; fi
   if ! _dr_drill_docker_free; then _dr_drill_refuse '[dr-drill] Docker free disk is below 10 GB'; fi
   mkdir -p "$(dirname "$DR_DRILL_KUBECONFIG")"
   if [[ -z "$DR_DRILL_STAGE" ]]; then
