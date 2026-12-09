@@ -20,6 +20,13 @@ the M4 while the tunnel was down, fails exactly this way.
 `bin/dr-drill-publish:53` commits and pushes the result, then `:61` pushes the metrics and exits 1 on failure. A rerun
 stops at `:51` (`result already exists: <stamp>`) before it reaches the metrics push, so there is no way to retry it.
 
+## Workaround applied (2026-12-09, operator: "can you push drill metrics?")
+
+Claude fetched `results/20261208T234627Z.json` from `k3dm-hub-data` `results`, built the metrics with the same
+commands as `bin/dr-drill-publish:57-60`, and pushed them from the M4 to `localhost:19094/metrics/job/k3dm-dr-drill`
+(curl rc 0). The gateway then served `k3dm_dr_drill_success 1`, `last_run_timestamp_seconds 1796773587`, RTO 625 s,
+RPO 43464 s, and `check_ok` 1 for V0-V7 and V9.
+
 ## Fix direction (for triage)
 
 - When the result already exists and is byte-identical, skip the commit and still push the metrics (idempotent rerun).
