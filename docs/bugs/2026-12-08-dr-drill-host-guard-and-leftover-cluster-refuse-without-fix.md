@@ -5,7 +5,8 @@
 **Introduced by:** edfc9a5c (v1.43.0, host guard and leftover refusal)
 **Should have been caught by:** spec (the guard keyed on `hostname`, which macOS rewrites from DHCP)
 **Introducing change reviewed:** unknown
-**Waiting on:** live check — since 2026-12-09 (E2 on m2 after hub promote)
+**Waiting on:** live check — since 2026-12-09 (E2 "no" path still owed: N1/N2 live)
+**Live evidence (partial, operator screenshot, m2-air, 2026-12-09 ~12:15Z):** checkout contains 1c5e15e4 (`merge-base --is-ancestor` → ok); `hostname` = m2-air.local; `make dr-drill` passed the host guard, printed `leftover cluster dr-drill exists (kept kubeconfig: yes)`, asked `delete it and continue? [y/N]`; operator answered **y** → `deleting leftover cluster dr-drill` (M3 yes path live). The E2 "answer no keeps cluster and kubeconfig" step (N1, N2) was not run; proven offline only so far. Drill completion output not yet seen.
 **Prior art:** docs/bugs/2026-10-10-dr-drill-keep-deletes-kubeconfig.md (exact-slug pass) — read, different root cause (KEEP branch of teardown, fixed 97ef9098); this doc covers the refused-preflight path, which still deletes a kept kubeconfig. Similarity pass not run (embeddings credential rc 36, Keychain locked after the operator's update).
 **Approval:** operator, 2026-12-08: "spec to have this fixed now"
 **Intent approved:** operator, 2026-12-09
