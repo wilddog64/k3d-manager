@@ -74,7 +74,7 @@ Scratch allowlisting CONNECT proxy on `127.0.0.1:18181` outside the sandbox; bas
 | P12 | **Hub, final rev-3 profile** (m5, codex 0.166.0, 2026-12-09T16:16Z, operator "Approved") | Same as P10 plus the XPC-prefix, job-folder exec/map and eight literal denies, `TMPDIR=<root>/tmp/`: codex ran `kubectl get nodes … \| wc -l` → `nodes=4`, rc 0 (outside control 4); proxy 14× ALLOW chatgpt.com:443, 1× DENY ab.chatgpt.com. **Path trap:** the probe wrote the job-folder rule as `/tmp/…` and a copied `/usr/bin/true` still ran (rc 0); written with the real path `/private/tmp/…` → rc 126. SBPL matches resolved paths only, so `<codex_root>` in the rule must be the real path (`_ask_safe_grant` already guarantees it, refusing any path whose `realpath` differs). |
 | P10 | **Hub, deployed codex** (m5, codex-cli 0.166.0, macOS 26.5.1, 2026-12-09T15:42Z; operator OK "you can run two readonly probe") | Scratch dir `/tmp/k3dm-codexprobe` (removed after), the Change 2 profile with proxy port 18181 and kube port 53245 (the ask kubeconfig's `server: https://127.0.0.1:53245`), the six proxy env vars, `KUBECONFIG=<ask kubeconfig>`: codex ran `/bin/zsh -lc 'kubectl get nodes --no-headers \| wc -l'` and replied `nodes=4`, rc 0; outside control `kubectl get nodes` → 4; proxy 14× `ALLOW chatgpt.com:443`, 1× `DENY ab.chatgpt.com:443`. The hub has no `timeout` (BSD userland): a watchdog subshell was used. |
 
-### Change
+## Change
 
 1. **New module `scripts/lib/webhook/codex_egress.py`** (per-job egress proxy):
    - `start(allow_hosts=("chatgpt.com",), header_timeout=10, idle_timeout=120, max_conns=32, connect=None) -> Proxy`;
@@ -138,7 +138,7 @@ Scratch allowlisting CONNECT proxy on `127.0.0.1:18181` outside the sandbox; bas
      and before `_finish`, as the gemini path does (`agent.py:809,840`).
 4. The non-sandbox branch (`K3DM_ASK_OS_SANDBOX=0`, dev only) is unchanged and starts no proxy.
 
-### Residuals (accepted, documented)
+## Residuals (accepted, documented)
 
 - **codex and its children share one sandbox** (nested `sandbox-exec` fails on macOS; codex has no shell-wrapper hook). So
   a prompt-injected child can use the proxy to reach `chatgpt.com:443` and can read the job's `CODEX_HOME` copy
@@ -157,7 +157,7 @@ Scratch allowlisting CONNECT proxy on `127.0.0.1:18181` outside the sandbox; bas
 - `process-info*` and global `mach-lookup` services other than the denied ones stay open under `(allow default)`. A full `(deny default)` rewrite like
   `bin/k3dm-ask-bash` is the long-term direction (follow-up idea row), out of scope for the release blocker.
 
-### What NOT to do
+## What NOT to do
 
 - No `*` remote in any network rule; no hostname rule in SBPL; no DNS allowance in the profile.
 - No `(deny signal (target others))` (P8: ineffective). Do not deny `com.apple.SecurityServer` or `com.apple.trustd.agent`
@@ -166,7 +166,7 @@ Scratch allowlisting CONNECT proxy on `127.0.0.1:18181` outside the sandbox; bas
 - Do not change `bin/k3dm-ask-bash` or the claude/gemini paths; do not change `_agent_env`'s allowlist.
 - Do not log payloads, headers beyond the parsed target, or anything from `CODEX_HOME`.
 
-### Files
+## Files
 
 | File | Change |
 |---|---|
@@ -176,7 +176,7 @@ Scratch allowlisting CONNECT proxy on `127.0.0.1:18181` outside the sandbox; bas
 | `scripts/tests/bin/test_webhook_ask_readonly_kubeconfig.py` | existing direct calls at `:62,66,72,77,91,278,495` pass a proxy port (the `lambda *args` stubs at `:232,236` need no change); no assertion weakened |
 | `scripts/tests/bin/test_webhook_agent_env.py` | `test_sandboxed_codex_child_env_has_no_secrets` (`:107-122`, sandbox on) expects the six proxy env keys; `test_codex_child_env_has_no_secrets` (`:98-105`, sandbox off) asserts they are absent; both still assert no secret |
 
-### Contract readers
+## Contract readers
 
 | Contract | Readers (grep 2026-12-09) | Writers | Change |
 |---|---|---|---|
@@ -185,7 +185,7 @@ Scratch allowlisting CONNECT proxy on `127.0.0.1:18181` outside the sandbox; bas
 | ask kubeconfig `server:` line format | `bin/k3dm-ask-bash:383-394`; new reader `agent.py` `_codex_sandbox_profile` | `bin/k3dm-ask-kubeconfig:70,84` | read only, same rule |
 | webhook log line format | E2 (Claude reads `ALLOW`/`DENY` lines on m5) | `scripts/lib/webhook/log.py:29` (format), new `codex_egress` logger | new logger name only |
 
-### New tests (`scripts/tests/bin/test_webhook_ask_codex_egress.py`)
+## New tests (`scripts/tests/bin/test_webhook_ask_codex_egress.py`)
 
 The sandbox tests run real `/usr/bin/sandbox-exec` and are skipped off macOS only; E1 requires `0 skipped` on macOS. Each
 test names its control; `must_not` tests name a mutant. Red on pre-fix is shown by calling the pre-fix two-argument
@@ -251,7 +251,7 @@ Launch:
     `OBSERVATIONS:` block, is posted redacted and the filed observation body is redacted too.
 17. `test_sandbox_off_starts_no_proxy` — `K3DM_ASK_OS_SANDBOX=0` → `codex_egress.start` never called (control for 15).
 
-### Acceptance
+## Acceptance
 
 ```yaml
 must:
