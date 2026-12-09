@@ -159,6 +159,7 @@ the bug had an agent review before it landed (check `docs/process-metrics.md` an
 `docs/reviews/reviewer-trial-fable-vs-argon.md` before writing `unknown`). Each release-cut retro compares the
 escape rate of reviewed and unreviewed changes; the verdict on whether agent review improves release quality is
 taken at the v1.46.0 cut, after two releases of data.
+`bin/k3dm-bug-review-fill` proposes the value from git and the dispatch ledger; Claude confirms before writing.
 
 **Review tiering (operator, 2026-11-15).** Spec review of a medium- or high-risk change (Makefile, hub,
 dispatch tooling, a shared contract) goes to Fable and Astra (codex `gpt-6.2-astra`) in parallel, each blind to the
