@@ -1,3 +1,4 @@
+- 2026-12-09: v149-codex-egress (P1) LANDED 2b12a1fc+48d13b29, offline_tested (68 passed 0 skipped, 14/14 mutants; live E2/E3 after promote); L232 landed + E2 dry run (E3 --write awaits operator); child B undo spec rev 3 (Neon r1+r2 NEEDS REWORK applied, P3 pinned-image Postgres round trip) in Neon round 3.
 - 2026-12-09: adversary-checks slice 1 E2 live passed (Claude); entry-point bug captured (P2).
 - 2026-12-09: adversary-checks slice 1 landed (1a Luna 12f0ba5, 1b Hydrogen b1b7818); 28/28, 11/11 mutants; E2 live owed.
 - 2026-12-09: adversary-checks private repo created + bootstrapped; slice 1 reviewed (Fable+Neon), rev 2, intents approved; 1a Luna + 1b Hydrogen dispatched.
