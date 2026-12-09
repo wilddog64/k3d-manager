@@ -1,4 +1,26 @@
-## Handoff — 2026-12-08 ~16:30 PST — egress landed, docs refreshed, dr-drill fix proven — START HERE
+## Handoff — 2026-12-09 ~04:30Z (12-08 ~20:30 PST) — security day: repos 112→11 public, dr-drill landed — START HERE
+
+- **Session ran on m4** (`hostname` m4-air.local; m4 HostName now set). Operator went to bed; checks tomorrow.
+- **Unpushed: 4 local docs commits** on k3d-manager-v1.49.0 (989ac008, 61ced8cf, 63ed6117, 736dc231 — harness stub goal +
+  delivery/customer flows, ARTEX note Microsoft/FBI confirmation, visibility record). Held during the promote: **ask the
+  operator whether `make hub-deploy REF=7cddf5a4` finished on m5, then push** (docs only; CI was green on 7cddf5a4).
+- **dr-drill E2 (live, operator on the M2):** operator started `DR_DRILL_KEEP=1 make dr-drill` 12-09 ~04:20Z. Next: run
+  `make dr-drill` again → expect host guard pass + "leftover cluster dr-drill exists (kept kubeconfig: yes)" + `[y/N]`;
+  answer n → refuse with the `k3d cluster delete dr-drill` fix; `k3d cluster list` still shows dr-drill and kubeconfig
+  kept; then clean up with y or `DR_DRILL_REPLACE=1`. Claude records Live evidence (proves E2) + marks LIVE-VERIFIED
+  (bug docs/bugs/2026-12-08-dr-drill-host-guard-and-leftover-cluster-refuse-without-fix.md; landed 1c5e15e4, offline_tested).
+- **tw-stock E2:** after the 12-09 12:30Z CronJob run — read export log + 6488 valuation/flow rows read-only.
+- **Done today (12-09):** secret scanning + push protection on all public repos; zshdotfile 2021 PAT alert = token already
+  gone, alert closed revoked; **public repos 112 → 11** (39 own repos private incl. lib-acg re-archived; 62 forks deleted,
+  operator-approved; gh `delete_repo` scope added then removed); ARTEX threat intel
+  (docs/security/threat-intel/2026-12-09-artex.md); v1.50.0 security track = honeytokens + guard audit
+  (docs/plans/security-guard-audit-and-change-alerts.md); OOB stub docs/plans/adversary-checks-harness-bootstrap.md
+  (defensive only: "help prevent AI driven attack not attacking others"; private repo; customers only with ownership
+  verification + signed RoE; headless CLI, no listening port).
+- **Owed by operator:** docker-socket sandbox test decision; quote-escape P2 intents; readonly-kubeconfig E3.
+- **Next for Claude:** outside-in check of Cloudflare tunnels / Hostinger (ARTEX chain #3) — plan it; honeytoken full spec.
+
+## Handoff — 2026-12-08 ~16:30 PST — egress landed, docs refreshed, dr-drill fix proven — superseded by the 12-09 handoff below
 
 - **Operator:** quitting to apply an update. Only they can: promote (`make hub-deploy REF=…` in m5 tmux), Slack live checks, intents, decisions. **Owed by operator:** set `HostName` on each Mac (`sudo scutil --set HostName m2-air.local`; m4-air.local; m5-air.local) — the name drifted to "Mac" on all three (DHCP), which blocked `make dr-drill`.
 
