@@ -4,7 +4,7 @@
 **Priority:** P2 (operator, 2026-11-23)
 **Introduced by:** `f1dca6e8` (v1.45.1 totp-a1, escalating lock; unreleased, on the open release branch)
 **Should have been caught by:** offline test
-**Introducing change reviewed:** unknown
+**Introducing change reviewed:** no
 **Waiting on:** live check — since 2026-11-23
 **Triage:** patch → v1.45.1, before the release PR (operator, 2026-11-23: "go for it")
 **Fix spec:** [`docs/plans/v1.45.1-totp-a1-fix-decay-and-rotate.md`](../plans/v1.45.1-totp-a1-fix-decay-and-rotate.md)

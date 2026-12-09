@@ -7,7 +7,7 @@
 **Classified:** P3 by Fable (blind, doc only), 2026-11-29 — correct text and values, only the stat colour is inverted; cosmetic.
 **Introduced by:** `dc1b9172` (v1.47.0 plan 3, `docs/plans/v1.47.0-dispatch-agent-five-hour-window-usage.md`)
 **Should have been caught by:** spec
-**Introducing change reviewed:** unknown
+**Introducing change reviewed:** no
 **Waiting on:** dispatch — since 2026-12-05
 **Prior art:** exact-slug glob: none; `make find-similar-docs` not run (embeddings credential unavailable this session)
 **Component:** `scripts/etc/argocd/platform-ops/grafana-dashboard-agent-cost.yaml` panels 134 (Claude quota source), 135 (Codex), 136 (agy)

@@ -4,6 +4,7 @@
 **Priority:** P1 (Claude proposal, raised 2026-11-13: a rerun cannot recover, and the only way back is down/up, which can hit the same timeout; blocks the plan E2 live check)
 **Classified:** pending (Argon, from this doc alone)
 **Introduced by:** b2067ad3 or later Part B commit that added the Argo CD install with `--wait` and no `--timeout` (unknown which)
+**Introducing change reviewed:** no
 **Should have been caught by:** live check (offline tests cannot see startup timing)
 **Fix commit:** `f1eeeb26`
 **Live evidence:** 2026-11-15 · run operator-tmux-dev-hub-up · env m5 · scenario dev-hub-down-up-one-run-no-syncer-restart · commit 234bc2d1 · proves E2

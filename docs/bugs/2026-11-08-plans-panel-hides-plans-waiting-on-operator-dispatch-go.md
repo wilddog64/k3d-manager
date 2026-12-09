@@ -3,6 +3,7 @@
 **Status:** VERIFIED — live on the M5 hub 2026-11-08 after `deploy/hub` moved to `61195319` and Grafana restarted
 **Priority:** P3
 **Introduced by:** `608b90a1` (v1.43.9, the fix for `docs/bugs/2026-10-26-release-plans-dispatch-approval-unknown-despite-landed.md`, which chose the grey "not recorded" text)
+**Introducing change reviewed:** no
 **Should have been caught by:** spec
 **Severity:** low — display only; the operator cannot tell from the Plans panel which plans wait on them
 **Approval:** operator, 2026-11-08 ("make the values more obvious that need my approval instead of unknown")

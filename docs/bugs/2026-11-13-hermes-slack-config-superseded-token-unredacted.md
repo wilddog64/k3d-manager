@@ -3,6 +3,7 @@
 **Status:** VERIFIED — `1db4e68b` independently verified 2026-11-13 at e9c375c4 (Acceptance-only Opus verifier, own harness: 16/16 on fix, 16/16 red on 1db4e68b^, final-pair secrets_seen mutant red on both E1 cases; 14 regenerate strings 117–128 chars; suite 388 passed, guard hits 0; Claude checked the saved outputs); landed 1db4e68b on k3d-manager-v1.44.0 2026-11-13 (Claude verified: pre-fix red, mutant red, Fable review no high/medium); originally captured 2026-11-13 from the independent Acceptance verification of plan 5 (Opus verifier, items N1 and N5; Claude reproduced)
 **Priority:** P2 (a superseded token stays valid; reaching the record needs Slack to echo it, so practical risk is low)
 **Introduced by:** `58237c77` (v1.44.0 plan 5 `hermes-slack-config-sensors`)
+**Introducing change reviewed:** no
 **Should have been caught by:** offline test (the redaction test covered only the tokens held at the end of the cycle)
 **Prior art:** exact-slug glob: none; `docs/bugs/2026-11-13-hermes-slack-config-r5-residual-lows.md` read, different items. `make find-similar-docs` not run
 **Approval:** operator, 2026-11-13: "go ahead for those three fix intents"

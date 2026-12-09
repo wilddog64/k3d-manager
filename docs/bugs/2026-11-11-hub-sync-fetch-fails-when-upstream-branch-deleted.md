@@ -4,6 +4,7 @@
 **Priority:** P2
 **Waiting on:** live check — since 2026-11-11 (E3 on the M5 after the v1.43.15 promote and the release branch deletion)
 **Introduced by:** `d06c0340` (v1.43.15, hub-sync promote backlog fix)
+**Introducing change reviewed:** no
 **Should have been caught by:** spec (the backlog fix spec said "second refspec in the same `git fetch`")
 **Prior art:** none above threshold — exact-slug glob empty; `find-similar-docs` unavailable (vector store context `k3d-k3d-cluster` missing); `grep "couldn't find remote ref" docs/bugs` no match
 **Approval:** operator, 2026-11-11 ("approve two P2s")

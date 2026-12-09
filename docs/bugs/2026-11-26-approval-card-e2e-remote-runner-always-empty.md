@@ -4,7 +4,7 @@
 **Priority:** P2 (proposed) — the operator approves a remote e2e run without seeing which runner it targets
 **Introduced by:** v1.46.0 plan 1 part A (`358f10b9`, `scripts/lib/webhook/cloud_approval.py`)
 **Should have been caught by:** offline test
-**Introducing change reviewed:** unknown
+**Introducing change reviewed:** no
 **Waiting on:** live check — since 2026-11-29 (next approved make-e2e-remote card shows the runner, after promote)
 **Fix commit:** 8f789b2c
 **Branch:** `k3d-manager-v1.47.0`

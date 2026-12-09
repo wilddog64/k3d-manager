@@ -4,7 +4,7 @@
 **Priority:** P3 (proposed; Neon classifies) — audit accuracy (A09); the sandbox still denies, the log just does not say so
 **Introduced by:** 592b6e29 (the /ask command audit log; it logs before exec by design)
 **Should have been caught by:** spec
-**Introducing change reviewed:** unknown
+**Introducing change reviewed:** yes (Neon)
 **Waiting on:** operator decision — since 2026-12-09
 **Prior art:** docs/bugs/2026-12-07-ask-allowed-commands-not-audited.md (grep of docs/bugs for ask-commands.log + outcome/exit code) — read, the fix that created the log (LIVE-VERIFIED); this is a gap in what it records, not a recurrence. Similarity pass not run (embeddings credential rc 36).
 

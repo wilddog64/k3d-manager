@@ -3,6 +3,7 @@
 **Status:** VERIFIED — CI run 42481822700 green on `86585e4c` (origin head), 2026-11-08
 **Priority:** P2
 **Introduced by:** `bcf7b31d` (v1.43.15, Bugs table State check column)
+**Introducing change reviewed:** no
 **Should have been caught by:** offline test
 **Severity:** medium — CI red on the release branch, which blocks the `deploy/hub` bootstrap (`make hub-promote` needs a CI-green commit)
 **Approval:** operator, 2026-11-08 (bootstrap plan: "if pytest fails, file the bug and push only the test fix")

@@ -4,7 +4,7 @@
 **Priority:** P3 (test-only; it blocks the release PR while CI is red)
 **Introduced by:** `39a24a59` (travel bundle rev 2, `password-bundle-add-laptop`)
 **Should have been caught by:** offline test
-**Introducing change reviewed:** unknown
+**Introducing change reviewed:** no
 **Waiting on:** scheduled run — since 2026-11-21 (the next CI run on the release head)
 **Prior art:** exact slug: none; grep `_is_mac` in docs/bugs 2026-11: `2026-11-12-test-hygiene-batch-tripwire-host-writes-and-fresh-clone.md` — read, different root cause; `make find-similar-docs` not run (vector store unreachable from the M4, 2026-11-21)
 **Approval:** operator, 2026-11-21: "go ahead to execute your plan" (plan step 3: find the cause of the Linux CI red)

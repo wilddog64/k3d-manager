@@ -6,7 +6,7 @@
 **Priority:** P2 (proposed; Neon classifies) — the hub status view shows a false `down` webhook and a false `origin_down` tunnel and exits 1; workaround: `make webhook-doctor` (15 s) or a rerun
 **Introduced by:** 243e4022 (v1.49.0 plan 4 child A, `v149-hostctl-a`)
 **Should have been caught by:** live check
-**Introducing change reviewed:** unknown
+**Introducing change reviewed:** yes (Neon)
 **Prior art:** docs/bugs/2026-10-27-webhook-doctor-aggregate-timeout-recommends-restart.md (0.834) — read, same class in a different client (fixed `eafe42da`: 15 s budget, timeout is not an outage); also docs/issues/2026-09-16-status-webhook-health-timeout.md (0.819), docs/issues/2026-08-18-status-webhook-health-timeout.md (0.812), docs/bugs/archive/2026-08-20-pre-v1.26/2026-06-06-acg-status-health-check-timeout-too-short.md (0.807): the 5th client of this route to ship a timeout below its sweep time
 
 ## What happened

@@ -7,7 +7,7 @@
 **Waiting on:** live check — since 2026-11-21 (E6/E7/E8 after hub-deploy and the next metrics push)
 **Introduced by:** `b44f5efd` (fix for `docs/bugs/2026-11-04-agy-activity-no-data-local-ledger-coverage.md`, landed in v1.43.14)
 **Should have been caught by:** spec
-**Introducing change reviewed:** unknown
+**Introducing change reviewed:** no
 **Prior art:** `docs/bugs/2026-11-04-agy-activity-no-data-local-ledger-coverage.md` (found by grep, not scored) — read, same
 code, different defect: that fix chose `unknown` on purpose because "the transcript holds neither" (`:112`, `:122`); this
 doc shows the data is in agy's conversation DB. `make find-similar-docs` not run to a result (vector store unreachable from

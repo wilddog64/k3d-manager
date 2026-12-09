@@ -9,7 +9,7 @@
 **Branch:** `k3d-manager-v1.48.0`
 **Introduced by:** 3b541f3b (test 36 added with the checkout catch-up)
 **Should have been caught by:** review
-**Introducing change reviewed:** unknown
+**Introducing change reviewed:** no
 **Classified:** P3 by gemini-4-argon-medium, 2026-11-22 (Test-only race condition in `hub_deploy.bats` test 36 where an unlocked background `git checkout` collides with `git status` on `.git/index.lock`.)
 **Prior art:** `docs/bugs/2026-11-19-hub-deploy-runs-stale-checkout-copy-of-itself.md` (not scored: `make find-similar-docs` vector store unavailable, cluster context missing) — read, different root cause (that bug added the catch-up this test covers)
 **Filed:** 2026-11-21
