@@ -1,3 +1,4 @@
+- 2026-12-09: honeytoken credentials stub (security track, target v1.50.0, zero-trust step 6 first slice); zero-trust step 2 live status updated.
 - 2026-12-09: /ask sandbox writes-outside-home + clipboard P1s LIVE-VERIFIED (deployed-wrapper probes); docker-socket sandbox rule still untested; audit-log outcome gap P3 captured.
 - 2026-12-09: /ask egress P1 LIVE-VERIFIED (E3 via direct wrapper probe on m5, positive control); 3 sibling sandbox bugs await targeted probes.
 - 2026-12-09: /ask env-allowlist P1 LIVE-VERIFIED (E2 on hub, mark recorded); egress E2 live pass; egress E3 unproven (model self-declines).
