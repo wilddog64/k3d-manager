@@ -5,7 +5,9 @@
 **Introduced by:** tw-stock-demo@99795c9 (child A test stub; latent until it lost a race on 3e06a0b)
 **Should have been caught by:** review
 **Introducing change reviewed:** yes (Neon)
-**Waiting on:** operator decision — since 2026-12-09 (intent approval for the fix below)
+**Waiting on:** fix running — since 2026-12-09
+**Intent approved:** operator, 2026-12-09
+**Intent approval words:** "Yes" (E1 as worded)
 **Prior art:** exact-slug glob `*sigpipe*`, `*deploy-order*`: no match; `make find-similar-docs` not run (embeddings credential unavailable in this session)
 **Project / branch:** tw-stock-demo, `v0.0.21`
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project tw-stock-demo`
