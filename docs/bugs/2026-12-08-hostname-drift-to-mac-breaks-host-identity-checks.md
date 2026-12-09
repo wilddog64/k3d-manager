@@ -21,6 +21,12 @@ safe (they read the role file). Places that key on `hostname`:
 | `scripts/plugins/e2e.sh:517,528` | every Mac writes `owner=Mac`; a lock taken on another Mac compares equal, `kill -0` checks a foreign pid and can report `stale: pid not running` for a live lock, inviting the printed `rm -rf` |
 | `bin/k3dm-dispatch-metrics:2521` | agy series from all Macs share `host="Mac"` |
 
+## Operator fix (2026-12-09)
+
+`HostName` set on m2 (`m2-air.local`) and m5 (`m5-air.local`); Claude read both back over ssh (`hostname` and
+`scutil --get HostName` agree). m5 first got `ComputerName` only, which does not change `hostname`. m4 prints
+`m4-air.local` but `HostName` is still unset (DHCP-derived, can drift again); asked the operator to set it.
+
 ## Fix direction (for triage)
 
 - `make machine-setup` checks `scutil --get HostName` and sets it (`sudo scutil --set HostName <short>.local`) when unset.
