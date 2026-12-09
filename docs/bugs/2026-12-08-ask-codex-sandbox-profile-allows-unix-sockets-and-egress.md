@@ -5,7 +5,7 @@
 **Introduced by:** 73614c69 (v1.49.0, `_codex_sandbox_profile` added by the read-only kubeconfig P1 fix)
 **Should have been caught by:** review
 **Introducing change reviewed:** yes (Neon)
-**Waiting on:** operator decision — since 2026-12-09 (rev 2 Neon round 2, then intents; hub probe P10 done)
+**Waiting on:** fix running — since 2026-12-09
 **Prior art:** `docs/bugs/2026-12-08-ask-sandbox-reaches-docker-daemon-via-unix-socket.md` (manual) — same class, other child; `make find-similar-docs` unavailable (no embeddings credential)
 **Category:** security, OWASP A01 / A05; zero-trust track
 
@@ -44,7 +44,8 @@ unix socket), so `(deny network-outbound)` would stop codex working. SBPL cannot
 ## Fix spec (rev 3, Claude, 2026-12-09)
 
 **Operator request (2026-12-09):** "Please spec the fix" (v1.49.0 release blocker).
-**Intent approved:** (pending)
+**Intent approved:** operator, 2026-12-09
+**Intent approval words:** "Approved" (E1–E3 as shown 2026-12-09, and the rerun of the hub probe)
 **Repo / branch:** `k3d-manager`, `k3d-manager-v1.49.0`
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch`
 **Rev 2:** applies Neon round 1 (`v149-codex-egress-spec-neon`, NEEDS REWORK: 4 blocking, 5 should-fix, 3 nits); every
@@ -70,6 +71,7 @@ Scratch allowlisting CONNECT proxy on `127.0.0.1:18181` outside the sandbox; bas
 | P9 | Full candidate profile (Change 2) with a tool call | `codex exec "Run 'uname -s' … reply pong <output>"` → ran `/bin/zsh -lc 'uname -s'`, replied `pong Darwin`, rc 0; proxy 16× ALLOW chatgpt.com:443, 1× DENY ab.chatgpt.com:443; Docker socket `EPERM` inside, `CONNECTED` outside (control). |
 
 | P11 | XPC-prefix and job-folder exec denies (m4, 2026-12-09) | Under the rev-2 profile, `cp /usr/bin/security <root>/tmp/s && <root>/tmp/s list-keychains` → rc 0 (**bypass of the literal exec deny is real**). With Change 2's added `(deny mach-lookup (xpc-service-name-prefix "") (global-name "com.apple.nsurlsessiond-launchondemand"))`, `(deny process-exec (subpath "<root>") …)`, `(deny file-map-executable (subpath "<root>"))` → rc 126; `/usr/bin/defaults` → `execvp … Operation not permitted`; codex with `TMPDIR=<root>/tmp/` and a tool call → `pong Darwin`, rc 0, proxy ALLOW chatgpt.com:443 only (+1 DENY ab.chatgpt.com). Python `ipaddress`: `64:ff9b::7f00:1` → `is_global=True`, `is_reserved=True` (NAT64 passes an `is_global`-only check). |
+| P12 | **Hub, final rev-3 profile** (m5, codex 0.166.0, 2026-12-09T16:16Z, operator "Approved") | Same as P10 plus the XPC-prefix, job-folder exec/map and eight literal denies, `TMPDIR=<root>/tmp/`: codex ran `kubectl get nodes … \| wc -l` → `nodes=4`, rc 0 (outside control 4); proxy 14× ALLOW chatgpt.com:443, 1× DENY ab.chatgpt.com. **Path trap:** the probe wrote the job-folder rule as `/tmp/…` and a copied `/usr/bin/true` still ran (rc 0); written with the real path `/private/tmp/…` → rc 126. SBPL matches resolved paths only, so `<codex_root>` in the rule must be the real path (`_ask_safe_grant` already guarantees it, refusing any path whose `realpath` differs). |
 | P10 | **Hub, deployed codex** (m5, codex-cli 0.166.0, macOS 26.5.1, 2026-12-09T15:42Z; operator OK "you can run two readonly probe") | Scratch dir `/tmp/k3dm-codexprobe` (removed after), the Change 2 profile with proxy port 18181 and kube port 53245 (the ask kubeconfig's `server: https://127.0.0.1:53245`), the six proxy env vars, `KUBECONFIG=<ask kubeconfig>`: codex ran `/bin/zsh -lc 'kubectl get nodes --no-headers \| wc -l'` and replied `nodes=4`, rc 0; outside control `kubectl get nodes` → 4; proxy 14× `ALLOW chatgpt.com:443`, 1× `DENY ab.chatgpt.com:443`. The hub has no `timeout` (BSD userland): a watchdog subshell was used. |
 
 ### Change
@@ -112,7 +114,7 @@ Scratch allowlisting CONNECT proxy on `127.0.0.1:18181` outside the sandbox; bas
    (deny mach-lookup (global-name "com.apple.nsurlsessiond") (global-name "com.apple.trustd") (global-name "com.apple.pasteboard.1") (global-name "com.apple.metadata.mds") (global-name "com.apple.coreservices.launchservicesd"))
    (deny mach-lookup (xpc-service-name-prefix "") (global-name "com.apple.nsurlsessiond-launchondemand"))
    (deny process-exec (subpath "<codex_root>") (literal "/bin/launchctl") (literal "/usr/bin/pbcopy") (literal "/usr/bin/pbpaste") (literal "/usr/bin/security") (literal "/usr/bin/open") (literal "/usr/bin/osascript") (literal "/usr/bin/shortcuts") (literal "/usr/bin/defaults"))
-   (deny file-map-executable (subpath "<codex_root>"))
+   (deny file-map-executable (subpath "<codex_root>"))   ; <codex_root> = the _ask_safe_grant result (real path; P12)
    (deny signal)
    (allow signal (target self) (target children))
    ```
@@ -233,7 +235,7 @@ Sandbox (macOS, real `sandbox-exec` with the generated profile; each with an out
     `EPERM` inside; the same calls succeed outside (control). Mutant: `(deny network-outbound)` in place of
     `(deny network*)` → bind succeeds.
 13. `test_sandbox_blocks_exec_and_signal` — each of the eight denied binaries → exec denied, `/usr/bin/true` → runs
-    (control), a copy of `/usr/bin/true` in `<codex_root>/tmp` → exec denied (mutant: drop the job-folder deny → runs;
+    (control), a copy of `/usr/bin/true` in `<codex_root>/tmp` → exec denied, with `<codex_root>` created under a symlinked parent (as `/tmp` → `/private/tmp`) to prove the rule uses the real path (mutant: drop the job-folder deny → runs;
     mutant: drop the literal denies → `pbpaste` runs); `kill -TERM` of an outside `sleep` → `EPERM`
     and it is still alive; killing its own child works (control). Mutant: `(deny signal (target others))` → outside
     process dies.
