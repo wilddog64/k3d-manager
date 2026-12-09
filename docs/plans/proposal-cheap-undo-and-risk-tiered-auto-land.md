@@ -65,6 +65,12 @@ Not proposed: automatic rollback without you. A one-tap rollback that you confir
   Options for that later spec: (a) a narrow Tailscale grant from the hub to the demo host's API port plus a credential that
   can only run the rollback, or (b) a small agent on the demo host that polls for a signed rollback request (no inbound
   path). A1 ships first with the rollback run over SSH by you or Claude; Slack is a follow-up child after the demo.
+  **Operator decision (2026-12-09): "Take (b)"** — a pull agent on the demo host; no inbound control path. Design notes
+  for that later child spec: the agent polls over outbound HTTPS for a request signed by the same authority that signs
+  promote approvals (the existing Worker, TOTP-confirmed card), so neither a hub→demo-host nor a demo-host→hub tailnet
+  grant is needed; it verifies the signature, a nonce and an expiry before acting; it can run only `deploy.sh rollback`
+  (and report status), nothing else; it runs as the deployer identity, not root; each request and result is logged on the
+  host and posted back to Slack.
 - **Daily digest (Part B):** posted to Slack, one message per day.
 
 ## Decisions (operator, 2026-12-09: "Yes")
