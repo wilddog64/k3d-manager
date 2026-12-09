@@ -8,6 +8,9 @@ with next release" (after discussing an autonomous AI pentest agent: planner + k
 **Track:** `docs/security/zero-trust.md` step 6 (Detection and response); complements
 `docs/plans/v1.54.0-ai-attack-surface-security-boundary-hardening.md` (authorization and edge detection, no decoys)
 
+**Also a design input for:** `docs/plans/tw-stock-business-repo-bootstrap.md` (Security architecture), operator
+2026-12-09 — the real-time stock app for the friend, if the contract is signed, adopts this design from day one.
+
 ## Why
 
 An automated attacker grows its knowledge graph by harvesting every credential it finds and trying it at once; that

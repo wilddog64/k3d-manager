@@ -94,6 +94,30 @@ waiting on KGI for the account SID/token (email sent 2026-12-07). Serving host a
 - **Least privilege:** workflow `permissions: issues: write, contents: read` (fix job: `pull-requests: write`,
   `contents: write` on a branch only); every Action pinned to a commit SHA; branch protection on `main`.
 
+### Security architecture: built against automated (AI-agent) attackers (operator, 2026-12-09)
+
+Operator 2026-12-09: the honeytoken defense "should also be considered one of design architect for building stock
+realtime for my friend if contract is signed". Threat model: an autonomous attacker (planner + knowledge graph +
+parallel shell workers, see `docs/plans/security-honeytoken-credentials.md` Why) chains entry host → API → database →
+credentials at machine speed. A trading app holding a client's broker login is a high-value end node, so these are
+day-one design requirements, not later hardening:
+
+1. **Break the credential graph:** broker credentials only in the m2 VM (decided above), injected at runtime from Vault
+   via ESO, never in the database, env files, images or the repo; the quote-reading identity and the order-placing
+   identity are separate, and the order identity is the one that never leaves the VM.
+2. **Orders cannot be placed by reaching the app:** staged, human-approved orders only (operator, 2026-12-04), with
+   out-of-band confirmation and a rate cap, so an attacker inside the app still cannot trade.
+3. **No edges by default:** NetworkPolicy default deny per namespace from the first deploy (zero-trust step 4); the UI
+   tier reaches only the API, the API only the database; egress allowlist to the broker and quote endpoints only.
+4. **Small entry surface:** the friend's UI on private ingress (Tailscale) rather than public (zero-trust step 3);
+   pinned, scanned images and patched dependencies (the existing CVE pipeline).
+5. **Tripwires from day one:** reuse the k3d-manager honeytoken design (decoy Vault token, decoy kubeconfig) and add
+   app-specific decoys: a decoy broker credential in a decoy config path and a decoy database user; any use pages the
+   owner at P0 and revokes the app's live sessions.
+6. **Detect and contain at machine speed:** audit logs for Vault, the API and the database; a stated time-to-detect
+   and an automated first containment step (session revoke, order path frozen) that a human can undo.
+7. **Our own agents:** the AI triage has no tools and the fix agent no secrets (above); neither ever sees the VM.
+
 ## Open questions
 
 - License wording and code ownership (friend + lawyer).
