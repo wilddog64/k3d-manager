@@ -3,7 +3,8 @@
 **Status:** SPEC rev 2 — slice 1 (repo bootstrap, scope guard, secret-exposure check); rev 1 reviewed blind 2026-12-09 (Fable: NEEDS FIXES, 4 blockers; Neon high: NEEDS FIXES, 6 blockers; every finding verified against the spec and applied below); intents pending. Operator 2026-12-09 asked to start now ("so can you have fable/neon review the plans and present intents after that"); later slices still follow the v1.50.0 tripwires
 **Project:** OOB (own private repository; not a k3d-manager release item; operator 2026-12-09: "might treat this as a out of band project")
 **Approval:** operator 2026-12-09 — "private repo, and only for testing our k3d-manager or our customers if any"
-**Intent approved:** pending
+**Intent approved:** operator, 2026-12-09 (slice 1 E1, E2)
+**Intent approval words:** "E1 and W2 approved, and you can dispatch to hydrogen and luna" (W2 = E2)
 **Security:** standing security track applies (`docs/security/zero-trust.md`); dual-use tooling
 **Origin:** `docs/security/threat-intel/2026-12-09-artex.md`
 
@@ -80,7 +81,7 @@ systems, making us the attacker and liable.
    front, open ports, rate limits.
 4. `/ask` agent and webhook: fixed injection and forged-request set.
 5. Private repos (read-only token design reviewed then); tripwire tests once the v1.50.0 honeytokens and guard audit
-   land. Running apps (API probes): open question with the operator.
+   land. Running apps (API probes): **deferred** until the friend's stock app contract is signed and the app is developed or running (operator 2026-12-09: "go with your suggestion for waiting until contract signed and app developed or running"); designed then as the slice that protects that app.
 
 ## Slice 1 — repo bootstrap, scope guard, secret-exposure check (rev 2)
 
