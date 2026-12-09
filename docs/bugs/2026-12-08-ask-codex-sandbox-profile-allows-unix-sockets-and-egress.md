@@ -1,11 +1,11 @@
 # /ask codex: the codex sandbox profile has no network rule (Docker socket and any host reachable)
 
-**Status:** OPEN — captured 2026-12-08 by Claude from Neon's review of the egress spec (`v149-ask-egress-spec-neon`, finding 1); fix spec rev 3 2026-12-09 (Neon round 1 NEEDS REWORK and round 2 READY WITH FIXES applied; proofs P1–P11)
+**Status:** LANDED — 2b12a1fc + 48d13b29 (offline_tested 2026-12-09: 68 passed 0 skipped, 14/14 mutants); live E2/E3 after the next promote. Was: OPEN — captured 2026-12-08 by Claude from Neon's review of the egress spec (`v149-ask-egress-spec-neon`, finding 1); fix spec rev 3 2026-12-09 (Neon round 1 NEEDS REWORK and round 2 READY WITH FIXES applied; proofs P1–P11)
 **Priority:** P1 (security; same escape as the /ask claude docker-socket bug, through the codex child)
 **Introduced by:** 73614c69 (v1.49.0, `_codex_sandbox_profile` added by the read-only kubeconfig P1 fix)
 **Should have been caught by:** review
 **Introducing change reviewed:** yes (Neon)
-**Waiting on:** fix running — since 2026-12-09
+**Waiting on:** live check — since 2026-12-09 (E2 operator /ask codex cluster question + E3 Claude probe on m5, after promote)
 **Prior art:** `docs/bugs/2026-12-08-ask-sandbox-reaches-docker-daemon-via-unix-socket.md` (manual) — same class, other child; `make find-similar-docs` unavailable (no embeddings credential)
 **Category:** security, OWASP A01 / A05; zero-trust track
 
