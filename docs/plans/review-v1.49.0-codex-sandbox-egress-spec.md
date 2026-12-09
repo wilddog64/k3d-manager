@@ -8,7 +8,7 @@
 
 ## What to review
 
-`docs/bugs/2026-12-08-ask-codex-sandbox-profile-allows-unix-sockets-and-egress.md`, section "Fix spec (rev 1)". Risk:
+`docs/bugs/2026-12-08-ask-codex-sandbox-profile-allows-unix-sockets-and-egress.md`, section "Fix spec (rev 2)" (round 2: check every round-1 finding is resolved, and look for new gaps; P6-P10 are the new proofs). Risk:
 high (security boundary for an agent that runs shell commands on the hub). Code it changes: `scripts/lib/webhook/agent.py`
 (`_codex_sandbox_profile`, the /ask codex launch), new `scripts/lib/webhook/codex_egress.py`. Compare with the claude
 path's landed sandbox in `bin/k3dm-ask-bash` (network rule near the kubeconfig parse).
