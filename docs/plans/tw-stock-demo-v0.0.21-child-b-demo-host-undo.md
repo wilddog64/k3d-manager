@@ -1,11 +1,11 @@
 # tw-stock-demo v0.0.21 child B — demo host undo: deploy record, rollback, nightly database backup, datastore copy
 
-**Status:** DRAFT — rev 4, 2026-12-09 (Claude); Neon round 1 (NEEDS REWORK), round 2 (NEEDS REWORK) and round 3 (READY WITH FIXES: 2 blocking, 5 should-fix, 3 nits) all applied; P3 proves the database round trip; intents next
+**Status:** READY — rev 4, 2026-12-09 (Claude); Neon round 1 (NEEDS REWORK), round 2 (NEEDS REWORK) and round 3 (READY WITH FIXES: 2 blocking, 5 should-fix, 3 nits) all applied; P3 proves the database round trip; intents approved
 **Parent:** `docs/plans/tw-stock-demo-v0.0.21-realtime-intraday-demo.md`; builds on child A
 `docs/plans/tw-stock-demo-v0.0.21-child-a-demo-host-infra.md` (landed tw-stock-demo@99795c9)
 **Proposal:** `docs/plans/proposal-cheap-undo-and-risk-tiered-auto-land.md` item A1 (accepted 2026-12-09)
 **Approval:** operator 2026-12-09: proposal "Yes" (A1 next, before the friend's first demo); "You can go ahead to write undo spec"
-**Intent approved:** (pending)
+**Intent approved:** operator, 2026-12-09 ("Approved") — E1–E4 as worded in rev 4
 **Repo / branch:** `tw-stock-demo`, `v0.0.21`
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project tw-stock-demo`
 **Risk:** medium (customer-facing host; database restore path)
