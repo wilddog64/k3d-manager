@@ -16,6 +16,14 @@
   (docs/plans/security-guard-audit-and-change-alerts.md); OOB stub docs/plans/adversary-checks-harness-bootstrap.md
   (defensive only: "help prevent AI driven attack not attacking others"; private repo; customers only with ownership
   verification + signed RoE; headless CLI, no listening port).
+- **adversary-checks (OOB, private repo `wilddog64/adversary-checks`, created 12-09, private verified pre/post push):**
+  slice 1 rev 2 (Fable 4 blockers + Neon 6 blockers, all applied); intents E1/E2 approved; gitleaks 8.30.1 behaviour
+  captured (sandbox-exec, no network; checksums in TOOLS.md). Bootstrap `2712570` (charter, allowlist of 11 public
+  repos, model.py interface); land branch `slice-1`. **Dispatched:** `adc-s1a-scope-cli` (Luna) and
+  `adc-s1b-secret-exposure` (Hydrogen high), project registered in scripts/etc/projects.list. Next: verify each
+  (/verify-dispatch: tests outside sandbox, mutants per must_not), land into slice-1, then E2 live. Private repos on
+  Free have no secret scanning (422) — compensating pre-commit gitleaks hook still to add. Slice 2 = laptops
+  (local, presence-only); running-app probes deferred until the friend's stock app exists.
 - **Owed by operator:** docker-socket sandbox test decision; quote-escape P2 intents; readonly-kubeconfig E3.
 - **Next for Claude:** outside-in check of Cloudflare tunnels / Hostinger (ARTEX chain #3) — plan it; honeytoken full spec.
 
