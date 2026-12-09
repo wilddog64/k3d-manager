@@ -5,11 +5,12 @@
 **Introduced by:** docs/plans/adversary-checks-harness-bootstrap.md slice 1 rev 2 (mandated `python3 -I -m adversary_checks`)
 **Should have been caught by:** spec (and an offline test that runs the real entry point as a subprocess)
 **Introducing change reviewed:** yes (both) — Fable and Neon reviewed rev 1; rev 2 added `-I` from their findings and was not re-reviewed
-**Waiting on:** dispatch — since 2026-12-09
-**Project:** OOB, `wilddog64/adversary-checks` (private), landed head b1b7818 on `slice-1`
+**Waiting on:** fix running — since 2026-12-09
+**Project:** OOB, `wilddog64/adversary-checks` (private), slice 1 merged to `main` 330105a (PR #1)
 **Prior art:** none above threshold (not run: new repo, new symptom)
-**Intent approved:** pending
-**Repo / branch:** `wilddog64/adversary-checks` (private), branch `slice-1`, base `b1b7818`; worker sees only this doc
+**Intent approved:** operator, 2026-12-09
+**Intent approval words:** "E1, and E2 approved" (after both intents were shown in full)
+**Repo / branch:** `wilddog64/adversary-checks` (private), branch `fix-launcher` from `main` `330105a` (slice 1 merged as PR #1, 12:12Z); worker sees only this doc
 **Implementer:** Luna (codex). **Verifier:** Claude.
 
 ## What happened
