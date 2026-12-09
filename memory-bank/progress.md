@@ -1,3 +1,4 @@
+- 2026-12-09: tsd-v0021-sigpipe LANDED 4794e81b, offline_tested; tw-stock-demo v0.0.21 CI green again. Prevention idea (shellcheck version parity in verify) noted in SC2319 bug doc.
 - 2026-12-09: tsd-v0021-sc2319 LANDED 3e06a0b5, offline_tested, CI shellcheck test passed; CI still red on pre-existing test_deploy_order SIGPIPE race (child A stub) → bug doc + test-only fix spec (proven); intent asked.
 - 2026-12-09: tw-stock-demo CI red on fdf63aa (SC2319 under CI shellcheck 0.9.0; local 0.12.0 passes) → bug doc + 4-line fix spec (proven both versions, 38 tests pass); intent approval asked.
 - 2026-12-09: tsd-v0021b-demo-host-undo LANDED tw-stock-demo@fdf63aa3, offline_tested (2 corrections; 28/29 mutants); live E2-E4 after kgi-vm install.

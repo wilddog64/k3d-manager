@@ -1,11 +1,10 @@
 # tw-stock-demo: test_deploy_order kubectl stub never reads stdin, so deploy.sh can die of SIGPIPE (exit 141) in CI
 
-**Status:** OPEN — captured 2026-12-09 by Claude from tw-stock-demo CI on `v0.0.21` head `3e06a0b`; fix spec below
+**Status:** VERIFIED — tw-stock-demo@4794e81b (offline_tested 2026-12-09; CI test-all green on 4794e81). Was: OPEN — captured 2026-12-09 by Claude from tw-stock-demo CI on `v0.0.21` head `3e06a0b`
 **Priority:** P2
 **Introduced by:** tw-stock-demo@99795c9 (child A test stub; latent until it lost a race on 3e06a0b)
 **Should have been caught by:** review
 **Introducing change reviewed:** yes (Neon)
-**Waiting on:** fix running — since 2026-12-09
 **Intent approved:** operator, 2026-12-09
 **Intent approval words:** "Yes" (E1 as worded)
 **Prior art:** exact-slug glob `*sigpipe*`, `*deploy-order*`: no match; `make find-similar-docs` not run (embeddings credential unavailable in this session)
@@ -73,3 +72,8 @@ evidence:
 interface:
   - none (test-only change)
 ```
+
+## Verification
+
+- 2026-12-09 (Claude): mutant (drain removed from the new test) → exit 141, red; `test_deploy_order*` 50 runs, 0
+  failures; gate green; tw-stock-demo CI `test-all` green on `4794e81`.
