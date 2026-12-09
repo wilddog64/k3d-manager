@@ -100,3 +100,4 @@
 - 2026-12-07 — ask-a LANDED 31a894e2 (164 + 615 webhook pytest, Linux docker clean, 8 pre-fix reds, 14/14 mutants), ask-b LANDED b03869c4 (69/69 both shells, 29+10 D3/D4 denies refused pre-fix, 14/15 mutants + 1 accepted equivalent: replacement space). Both offline_tested marks recorded; pushed to 5536c4ff. Live: needs promote, then ask-a E2 (operator /ask vault twice) and ask-b E2 (only if a refusal happens).
 - 2026-12-07 — Filed: analyze-routing ECONNRESET flake (P3); slack-cap bash 3.2 Recurrence (orphan run holds port 17443 and breaks pre-push). Idea row: first-pass spec scorecard (Uber PRD reviewer).
 - 2026-12-09 12:10Z: adversary-checks launcher fix spec (k3d-manager 214dadea, intents pending); adversary-checks PR #1 slice-1 → main opened.
+- 2026-12-09 12:18Z: adversary-checks PR #1 merged (330105a); launcher fix dispatched (adc-launcher-fix, Luna) on fix-launcher; dr-drill E2 yes-path live, no-path owed.
