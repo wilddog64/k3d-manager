@@ -1,3 +1,4 @@
+- 2026-12-09 — child C rev 1 8a5fd18e; Neon + Fable blind reviews started; Tailscale 30300 check inconclusive pre-install (ufw), operator sudo netmap check offered.
 - 2026-12-09 — tw-stock-demo v0.0.21 child C stub (one-command demo-host install) filed DRAFT; Tailscale tcp:30300 operator grant saved.
 - 2026-12-09: tsd-v0021-sigpipe LANDED 4794e81b, offline_tested; tw-stock-demo v0.0.21 CI green again. Prevention idea (shellcheck version parity in verify) noted in SC2319 bug doc.
 - 2026-12-09: tsd-v0021-sc2319 LANDED 3e06a0b5, offline_tested, CI shellcheck test passed; CI still red on pre-existing test_deploy_order SIGPIPE race (child A stub) → bug doc + test-only fix spec (proven); intent asked.
