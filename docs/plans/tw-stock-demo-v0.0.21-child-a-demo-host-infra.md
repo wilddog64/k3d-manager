@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.21 — child A: demo host infrastructure (single-node k3s, private TAIEX dashboard, empty collector namespace)
 
-**Status:** READY — rev 2, 2026-12-09. Rev 1 reviewed blind by Fable and Neon (both NEEDS REWORK, findings overlap);
+**Status:** LANDED — tw-stock-demo@99795c9f (auto: land 2026-12-09; verify pending); rev 2, 2026-12-09. Rev 1 reviewed blind by Fable and Neon (both NEEDS REWORK, findings overlap);
 all findings folded in (see Review disposition). Intents approved; dispatch to Luna.
 **Filed:** 2026-12-09
 **Operator request (2026-12-09):** "plan for build infra my kgi-vm first, but don't make it too complicate for demo time.
