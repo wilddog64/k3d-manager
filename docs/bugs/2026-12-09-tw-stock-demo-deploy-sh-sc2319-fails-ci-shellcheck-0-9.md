@@ -5,7 +5,9 @@
 **Introduced by:** tw-stock-demo@fdf63aa3 (`tsd-v0021b-demo-host-undo`)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** yes (Neon)
-**Waiting on:** operator decision — since 2026-12-09 (intent approval for the fix below)
+**Waiting on:** fix running — since 2026-12-09
+**Intent approved:** operator, 2026-12-09
+**Intent approval words:** "Approved" (E1 as worded)
 **Prior art:** exact-slug glob `*shellcheck*`, `*sc2319*` and a text search of `docs/bugs`/`docs/issues` for shellcheck-version issues: no match; `make find-similar-docs` not run (embeddings credential unavailable in this session)
 **Project / branch:** tw-stock-demo, `v0.0.21`
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project tw-stock-demo`
