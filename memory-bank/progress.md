@@ -1,3 +1,4 @@
+- 2026-12-09 — Tailscale tcp:30300 grant confirmed on kgi-vm (operator sudo netmap count 8); Fable child C review READY WITH FIXES (6 blocking); Neon running.
 - 2026-12-09 — child C rev 1 8a5fd18e; Neon + Fable blind reviews started; Tailscale 30300 check inconclusive pre-install (ufw), operator sudo netmap check offered.
 - 2026-12-09 — tw-stock-demo v0.0.21 child C stub (one-command demo-host install) filed DRAFT; Tailscale tcp:30300 operator grant saved.
 - 2026-12-09: tsd-v0021-sigpipe LANDED 4794e81b, offline_tested; tw-stock-demo v0.0.21 CI green again. Prevention idea (shellcheck version parity in verify) noted in SC2319 bug doc.
