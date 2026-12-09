@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.21 child B — demo host undo: deploy record, rollback, nightly database backup, datastore copy
 
-**Status:** DRAFT — rev 3, 2026-12-09 (Claude); Neon round 1 (8 blocking) and round 2 (6 blocking, 6 should-fix, 2 nits) applied; P3 proves the database round trip; Neon round 3 next, then intents
+**Status:** DRAFT — rev 4, 2026-12-09 (Claude); Neon round 1 (NEEDS REWORK), round 2 (NEEDS REWORK) and round 3 (READY WITH FIXES: 2 blocking, 5 should-fix, 3 nits) all applied; P3 proves the database round trip; intents next
 **Parent:** `docs/plans/tw-stock-demo-v0.0.21-realtime-intraday-demo.md`; builds on child A
 `docs/plans/tw-stock-demo-v0.0.21-child-a-demo-host-infra.md` (landed tw-stock-demo@99795c9)
 **Proposal:** `docs/plans/proposal-cheap-undo-and-risk-tiered-auto-land.md` item A1 (accepted 2026-12-09)
@@ -87,8 +87,8 @@ git ref, data by restoring a nightly dump, and the cluster itself from a datasto
   chronological); delete `*.partial-*` files older than 1 day; print the kept list with sizes, newest first.
 - `deploy.sh backup-now`: refuse if any non-terminal Job (neither `Complete` nor `Failed` true) has `app=stock-demo-pg-backup`;
   create `stock-demo-pg-backup-manual-<yyyymmddhhmmss>` (lowercase digits only) from the CronJob; wait for `Complete` or
-  `Failed` (600 s; the Job's 1800 s deadline is the CronJob's, so on a wait timeout delete the Job with `--wait=true` and
-  exit 1); print its log; exit non-zero on failure; delete only `stock-demo-pg-backup-manual-*` Jobs beyond the newest 3.
+  `Failed` (600 s; the Job's 1800 s deadline is the CronJob's, so on a wait timeout print its log best-effort (`|| true`), then delete
+  the Job with `--wait=true` and exit 1); print its log; exit non-zero on failure; delete only `stock-demo-pg-backup-manual-*` Jobs beyond the newest 3.
 - `deploy.sh backups`: print the kept list from the newest **succeeded** Job with `app=stock-demo-pg-backup` (scheduled or
   manual), by completion time; exit 1 with `no successful backup yet` when there is none.
 
@@ -97,10 +97,11 @@ git ref, data by restoring a nightly dump, and the cluster itself from a datasto
 - `<dump>` must match `^stockdemo-[0-9]{8}T[0-9]{6}Z\.dump$`; `--to` must be exactly one of the two names (else exit 2).
   Default `stockdemo_restore_check`. `DUMP_FILE` and `TARGET_DB` reach the Job as container `env`, never interpolated into
   SQL.
-- Job `stock-demo-pg-restore-<yyyymmddhhmmss>`: §2's pod hardening, the backups PVC read-only, `backoffLimit: 0`,
+- Job `stock-demo-pg-restore-<yyyymmddhhmmss>`: the `stock-demo-pg` StatefulSet's pinned image digest, `PGHOST=stock-demo-pg`,
+  `PGUSER=stockdemo`, `PGPASSWORD` via `secretKeyRef` (secret `stock-demo-pg`, key `password`), §2's pod hardening, the backups PVC read-only, `backoffLimit: 0`,
   `activeDeadlineSeconds: 840`, `ttlSecondsAfterFinished: 86400`, label `app: stock-demo-pg-restore`. `deploy.sh` waits for
-  `Complete` or `Failed` up to 900 s (longer than the deadline); on a wait timeout it deletes the Job (`--wait=true`) and
-  treats it as failed. It prints the log and elapsed seconds and exits non-zero on failure.
+  `Complete` or `Failed` up to 900 s (longer than the deadline); on a wait timeout it prints the log best-effort (`|| true`),
+  then deletes the Job (`--wait=true`) and treats it as failed. It prints the log and elapsed seconds and exits non-zero on failure.
 - A non-terminal Job is one with neither `Complete=True` nor `Failed=True`. "Active jobs" means non-terminal Jobs owned by
   CronJob `stock-demo-daily` (ownerReference) or named `stock-demo-daily-*`, `stock-demo-backfill`, or labelled
   `app=stock-demo-pg-backup` or `app=stock-demo-pg-restore`.
@@ -109,10 +110,14 @@ git ref, data by restoring a nightly dump, and the cluster itself from a datasto
   --maintenance-db=stockdemo stockdemo_restore_check`; `pg_restore --no-owner --no-privileges -d stockdemo_restore_check
   "/backups/$DUMP_FILE"`; take the union of `public` table names from both databases; for each, run exact counts built with
   `format('SELECT count(*) FROM public.%I', tablename)`; print `MATCH`/`MISMATCH`/`MISSING` per table; exit 1 if the
-  restored database has 0 tables, any table is missing on either side, or any count mismatches. The live database is only
+  restored database has 0 tables, any table is missing on either side, or any count mismatches. The EXIT trap runs
+  `dropdb --if-exists --maintenance-db=stockdemo stockdemo_restore_check`, then checks `pg_database` and prints
+  `scratch database removed` (or exits 1 if it is still there). The live database is only
   read.
 - **Real restore (`--to stockdemo`):** refuse (exit 1) unless `DEMO_HOST_CONFIRM_RESTORE=stockdemo`. Order: register the
-  EXIT trap; patch CronJobs `stock-demo-daily` and `stock-demo-pg-backup` to `suspend: true` (set a flag per CronJob);
+  EXIT trap; for each of CronJobs `stock-demo-daily` and `stock-demo-pg-backup`, read `spec.suspend` and, only if it is not
+  already `true`, patch it to `true` and set its recovery flag (so a refused second restore, or a CronJob the operator had
+  suspended, is never resumed by this run);
   **then** refuse if any active job exists (this order closes the race with a CronJob firing); patch Grafana `replicas: 0`
   (`kubectl patch deployment grafana --type=merge`; flag) and wait for its pods to be deleted; run the restore Job with
   `pg_restore --single-transaction --exit-on-error --clean --if-exists --no-owner -d stockdemo "/backups/$DUMP_FILE"`
@@ -129,20 +134,21 @@ git ref, data by restoring a nightly dump, and the cluster itself from a datasto
   2. if `$K3S_DATA_DIR/server/db` exists → `backup_k3s_datastore`;
   3. if the installed version matched → `return` (as today); otherwise install as today.
 - `backup_k3s_datastore`: require `server/db`, `server/token`, `server/cred`, `server/tls` (else `fail` before stopping);
-  `umask 077`; `install -d -m 0700 "$BACKUP_DIR"`; `partial=$BACKUP_DIR/k3s-<UTC yyyymmddTHHMMSSZ>.partial`; set
+  `umask 077`; `install -d -m 0700 "$BACKUP_DIR"`; `chmod 0700 "$BACKUP_DIR"` (an existing dir too); `partial=$BACKUP_DIR/k3s-<UTC yyyymmddTHHMMSSZ>.partial`; set
   `K3S_PARTIAL_BACKUP=$partial`; `systemctl stop k3s` and set `K3S_STOPPED_FOR_BACKUP=1`; copy the four into `$partial`;
   `chmod 0700 "$partial"`; `chmod -R go-rwx "$partial"`; `chmod 0600 "$partial/token"`; `mv` to `k3s-<ts>` and clear
   `K3S_PARTIAL_BACKUP`; `systemctl start k3s` and clear `K3S_STOPPED_FOR_BACKUP`; keep the 3 newest `k3s-*Z` directories
-  (never `.partial`). Recovery lives in the existing EXIT handler `cleanup_temp_dirs` (no second trap): if
-  `K3S_PARTIAL_BACKUP` is set, remove it; if `K3S_STOPPED_FOR_BACKUP` is set, `systemctl start k3s`; then the temp-dir
-  cleanup as today. Nothing from the copy is printed.
+  (never `.partial`). Recovery lives in the existing EXIT handler `cleanup_temp_dirs` (no second trap):
+  if `${K3S_PARTIAL_BACKUP:-}` is set, remove it; if `${K3S_STOPPED_FOR_BACKUP:-}` is set, `systemctl start k3s`; each
+  guarded with `|| printf 'WARN: …\n' >&2` so the temp-dir cleanup as today always runs (both variables initialised empty
+  at the top). `backup_k3s_datastore` saves the caller's `umask` and restores it before returning. Nothing from the copy is printed.
 - README: "Restore the k3s datastore": stop k3s; move the current `server/db/` aside (do not merge: SQLite WAL files);
   copy `db/`, `token`, `cred/`, `tls/` back; start k3s. Uninstall adds `rm -rf /var/lib/demo-host-backups`.
 
 ### 5. README
 
 Verbs (`deploy`, `rollback`, `status`, `backup-now`, `backups`, `restore`), the scope and limits above, the drills
-(Acceptance E2–E3), and `DEMO_HOST_CONFIRM_RESTORE=stockdemo` for a real restore.
+(Acceptance E2–E3; run `backup-now` right before a drill, or counts can differ from rows written since the last dump), and `DEMO_HOST_CONFIRM_RESTORE=stockdemo` for a real restore.
 
 ## What NOT to do
 
@@ -162,7 +168,7 @@ Verbs (`deploy`, `rollback`, `status`, `backup-now`, `backups`, `restore`), the 
 | `deploy/demo-host/app/kustomization.yaml` | add `pg-backup.yaml` |
 | `deploy/demo-host/bootstrap.sh` | `K3S_DATA_DIR`, `BACKUP_DIR`; datastore copy in `install_k3s` |
 | `deploy/demo-host/README.md` | verbs, limits, drills, k3s restore, uninstall line |
-| `tests/test_demo_host.py` | new tests below; existing `test_overlay_matches_root_inputs` (`:64`) adds `pg-backup.yaml` to its demo-host-only set; `test_deploy_order` (`:377`) stubs `git` (clean tree) and expects the Grafana restart; `test_demo_host_files_have_no_host_identifiers` (`:396`) allows the `.dump`/`.partial` extensions; `test_only_grafana_nodeport_and_no_host_exposure` and `test_bootstrap_kubeconfig_write` (`:306`) keep passing (the latter with `K3S_DATA_DIR`/`BACKUP_DIR` in `tmp_path`) |
+| `tests/test_demo_host.py` | new tests below; existing `test_overlay_matches_root_inputs` (`:64`) adds `pg-backup.yaml` to its demo-host-only set; `test_deploy_order` (`:377`) stubs `git` (clean tree) and expects the Grafana restart; `test_demo_host_files_have_no_host_identifiers` (`:396`) allows the `.dump`/`.partial` extensions; `test_only_grafana_nodeport_and_no_host_exposure` scans every `*.yaml` under `deploy/demo-host/{app,platform}/` (so `pg-backup.yaml` is covered); `shell_env()` defaults `K3S_DATA_DIR`/`BACKUP_DIR` into `tmp_path` so `test_bootstrap_kubeconfig_write` (`:306`) and every other bootstrap test stay off the real host |
 | `CHANGELOG.md` | one entry |
 
 ## Contract readers
@@ -194,7 +200,8 @@ its mutant.
 7. `test_rollback_after_failed_deploy_targets_current` — `attempt` set ≠ current → target `current`, record kept, `attempt`
    cleared. Mutant: always use `previous`.
 8. `test_rollback_refusals_and_failure` — empty/non-hex/unknown target → exit 1, nothing applied; a rollout failure keeps
-   the record; the worktree is removed in every case, including when `git worktree add` fails.
+   the record; the worktree is removed in every case, including when `git worktree add` fails. Mutants: skip target
+   validation; update the record before the rollout check.
 9. `test_unknown_verb_and_status` — unknown verb → exit 2; `status` prints the three keys and makes no write.
 10. `test_backup_cronjob_locked_down` — rendered CronJob: digest equals the StatefulSet's; the script calls `pg_dump` with
     `-Fc`; uid/gid/fsGroup 70; non-root;
@@ -202,7 +209,8 @@ its mutant.
     `timeZone: Etc/UTC`; schedule; Forbid; job label; `PGPASSWORD` via `secretKeyRef`, no secret value or name in
     command/args. Mutants: password in args; `runAsUser: 0`.
 11. `test_backup_script_retention_partial_and_lock` — run the CronJob script (extracted from the rendered manifest) under
-    `sh` against a temp dir with stub `pg_dump`, real or stub `flock`, and `HOSTNAME` unset:
+    `sh` against a temp dir with stub `pg_dump`, real or stub `flock`, and `HOSTNAME` unset; a `.partial-*` older than 1 day
+    is deleted and a fresh one kept;
     9 dumps + 1 new → 7 newest by name kept; a failing `pg_dump` leaves no new `.dump`, removes only its own `.partial-*`,
     and keeps another run's fresh `.partial-*`; a held lock → exit 1 with no dump. Mutants: keep 8; delete newest; write
     straight to `.dump`; remove every `.partial`.
@@ -214,19 +222,24 @@ its mutant.
 14. `test_restore_drill_never_writes_live_db` — default target is the scratch database; the rendered Job script writes only
     `stockdemo_restore_check`, uses `--maintenance-db`, `format(... %I ...)` exact counts over the union of tables, exits 1
     on a mismatch, a missing table or 0 tables (run the script with stub `psql`/`pg_restore`), `--no-privileges`, and drops
-    the scratch database in its trap; dump name and target arrive as env; the
+    the scratch database in its trap and fails if it is still in `pg_database`; dump name and target arrive as env; the Job
+    uses the StatefulSet's digest, `PGHOST`/`PGUSER` and `PGPASSWORD` via `secretKeyRef`; the drill refuses while a
+    non-terminal restore Job exists and runs when only a terminal one does. Mutants: unpinned image tag; no active-restore
+    check; the
     restore Job carries the §2 pod hardening and `secretKeyRef`. Mutant: default to `stockdemo`.
 15. `test_real_restore_guarded_and_recovers` — without confirmation → exit 1; CronJobs are suspended **before** the
     active-job check, and an active daily Job (by ownerReference) → exit 1 with both CronJobs resumed; confirmed: Grafana
     patched to 0 (never `scale`) and waited, `pg_restore --single-transaction --exit-on-error`; when the Job fails, or the
     wait times out (Job deleted), Grafana is patched back to 1 and both CronJobs resumed, and a failing Grafana patch still
-    resumes the CronJobs. Job `activeDeadlineSeconds` < wait timeout. Mutants: no trap; check before suspend; trap stops at
-    the first failed patch.
+    resumes the CronJobs. Job `activeDeadlineSeconds` < wait timeout. A second restore while CronJobs are already suspended is refused and leaves them suspended;
+    the wait-timeout path prints the log before deleting the Job. Mutants: no trap; check before suspend; trap stops at the
+    first failed patch; skip the confirmation check; resume a CronJob this run did not suspend.
 16. `test_bootstrap_datastore_copy` — fake `K3S_DATA_DIR` with `db/`, `token`, `cred/`, `tls/` and a stub `k3s --version`:
     pinned version installed → copy happens, then the early return (no reinstall); other version → fail with no stop; stop →
     copy (dirs 0700, token 0600, nothing group/other-readable) → start, keep 3 completed `k3s-*Z` (a `.partial` is never
     counted); fresh root → no stop; missing `token`, `cred` or `tls` → fail before stop; a copy failure → `.partial` removed,
-    k3s started, and the registered temp dirs still cleaned; the token value never appears in output. Mutants: copy without
+    k3s started, and the registered temp dirs still cleaned (also when the k3s restart itself fails); the caller's umask is
+    unchanged afterwards; the token value never appears in output. Mutants: copy without
     stopping; no recovery in the EXIT handler; skip `cred/`; copy after the early return.
 17. `test_record_configmap_not_in_overlay` — the rendered overlay has no `demo-host-deploys`.
 
@@ -261,7 +274,7 @@ evidence:
     kind: offline
     proves: [M1, M2, M3, N1, N2, N3, N4, N5]
     command: by Claude - env -i HOME PATH(BSD+Homebrew) TMPDIR REQUIRE_SHELLCHECK=1 make test-all (pytest, shellcheck, lint); each named mutant applied (proven) and its test red; the new tests red on 99795c9; the host-identifier scan covers pg-backup.yaml
-    intent: "Before anything touches the demo host, tests show that rollback returns to exactly the right version without reloading data, a failed or repeated deploy never spoils the record, backups keep the right seven copies even when two run at once, a restore rehearsal never touches the real database, a real restore always brings the dashboard back, and no password or token is ever printed."
+    intent: "Before anything touches the demo host, tests show that rollback returns to exactly the right version without reloading data, a failed or repeated deploy never spoils the record, backups keep the right seven copies even when two run at once, a restore rehearsal never touches the real database, a real restore always brings the dashboard back, a reinstall first saves the cluster's data and always restarts the cluster even if saving fails, and no password or token is ever printed."
   - id: E2
     kind: live
     by: claude (over SSH on kgi-vm as the deployer) and operator (Grafana view)
@@ -278,7 +291,7 @@ evidence:
     kind: live
     by: operator (sudo on kgi-vm)
     proves: [M3]
-    check: sudo bash deploy/demo-host/bootstrap.sh install on the installed host; sudo ls -la /var/lib/demo-host-backups/ /var/lib/demo-host-backups/k3s-*/ shows drwx------ on both, db/, cred/, tls/ and token as -rw-------; bootstrap.sh check still passes
+    check: sudo bash deploy/demo-host/bootstrap.sh install on the installed host; sudo sh -c 'ls -la /var/lib/demo-host-backups/ /var/lib/demo-host-backups/k3s-*/' shows drwx------ on both, db/, cred/, tls/ and token as -rw-------; bootstrap.sh check still passes
     intent: "When you rerun the install on the demo host, it first saves a copy of the cluster's own data and keys in a root-only folder, and the host still passes its checks afterwards."
 interface:
   - bash deploy/demo-host/deploy.sh [deploy|rollback|status|backup-now|backups|restore <dump> [--to stockdemo_restore_check|--to stockdemo]]

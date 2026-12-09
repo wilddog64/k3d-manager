@@ -1,3 +1,4 @@
+- 2026-12-09: child B undo spec rev 4 (Neon r3 READY WITH FIXES applied: suspend only if not already suspended, restore Job pinned image+env, guarded cleanup); intents sent to operator.
 - 2026-12-09: L232 E3 done: 39 bug docs filled (35 no, 4 yes (Neon)), operator-approved, 1f3f637c.
 - 2026-12-09: v149-codex-egress (P1) LANDED 2b12a1fc+48d13b29, offline_tested (68 passed 0 skipped, 14/14 mutants; live E2/E3 after promote); L232 landed + E2 dry run (E3 --write awaits operator); child B undo spec rev 3 (Neon r1+r2 NEEDS REWORK applied, P3 pinned-image Postgres round trip) in Neon round 3.
 - 2026-12-09: adversary-checks slice 1 E2 live passed (Claude); entry-point bug captured (P2).
