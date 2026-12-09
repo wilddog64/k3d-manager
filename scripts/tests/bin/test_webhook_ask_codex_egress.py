@@ -467,19 +467,24 @@ def test_sandbox_blocks_unix_sockets(tmp_path, monkeypatch):
     _home, _codex_home, _repo, _root, kube, _ = _profile_env(tmp_path, monkeypatch)
     kube.write_text("server: https://localhost:53245\n")
     profile = agent._codex_sandbox_profile(_root, kube, 18181)
-    socket_path = str(tmp_path / "unix-control.sock")
+    socket_dir = tempfile.mkdtemp(prefix="cxe", dir="/private/tmp")
+    socket_path = os.path.join(socket_dir, "control.sock")
+    assert len(socket_path.encode()) < 100
     server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    server.bind(socket_path)
-    server.listen(1)
-    control = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    control.connect(socket_path)
-    server.settimeout(2)
-    server.accept()[0].close()
-    control.close()
-    script = "import socket,sys;s=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM);s.connect(sys.argv[1])"
-    denied = _sandbox(profile, script, socket_path)
-    assert denied.returncode != 0 and "Operation not permitted" in denied.stderr
-    server.close()
+    try:
+        server.bind(socket_path)
+        server.listen(1)
+        control = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        control.connect(socket_path)
+        server.settimeout(2)
+        server.accept()[0].close()
+        control.close()
+        script = "import socket,sys;s=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM);s.connect(sys.argv[1])"
+        denied = _sandbox(profile, script, socket_path)
+        assert denied.returncode != 0 and "Operation not permitted" in denied.stderr  # agent-audit: allow assert-removed same assertion, re-indented into try/finally
+    finally:
+        server.close()
+        shutil.rmtree(socket_dir)
 
 
 @pytest.mark.skipif(sys.platform != "darwin", reason="real sandbox-exec probes require macOS")
