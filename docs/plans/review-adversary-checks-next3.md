@@ -20,7 +20,8 @@ Background (read only): `docs/plans/adversary-checks-harness-bootstrap.md` (Goal
 
 | File | Change |
 |---|---|
-| the three specs above, the bootstrap plan, the ARTEX note | read only |
+| `docs/plans/adc-s1d-precommit-hook.md`, `docs/plans/adc-s1e-one-read-digest-and-early-version-gate.md`, `docs/plans/adc-s2-laptops-presence-only.md` | read only (review these) |
+| `docs/plans/adversary-checks-harness-bootstrap.md`, `docs/security/threat-intel/2026-12-09-artex.md` | read only (background) |
 
 ## Questions
 
