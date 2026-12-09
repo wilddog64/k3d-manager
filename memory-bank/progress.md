@@ -1,3 +1,4 @@
+- 2026-12-09: tw-stock-demo v0.0.20 release PR #22 opened (CI green a66c13b); Neon PR review brief; dr-drill-publish retry gap captured (P2 proposed).
 - 2026-12-08: dr-drill host guard + leftover cluster spec rev 1 (8/8 mutants killed on probe); Neon medium review brief; hostname-drift P2 captured.
 - 2026-12-08: session handoff (evening); archived prior block to memory-bank/archive/activeContext-2026-12-08b.md. Doc audit fixes pushed; dr-drill fix proven (spec next); DR drill passed on m2.
 - 2026-12-08: egress deny-default LANDED 5ba0937b (offline_tested); 4 P1 bugs LANDED; E2/E3 live owed after promote.
