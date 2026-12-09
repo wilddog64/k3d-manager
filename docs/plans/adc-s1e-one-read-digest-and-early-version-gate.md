@@ -1,6 +1,6 @@
 # adversary-checks — allowlist digest from the same read; gitleaks version gate before the clone (Luna)
 
-**Status:** DRAFT rev 2 (Fable blind review applied 2026-12-09; Neon pending) — intents pending
+**Status:** DRAFT rev 2 (Fable + Neon blind reviews applied 2026-12-09) — intents pending
 **Parent:** `docs/plans/adversary-checks-harness-bootstrap.md` (two slice 1 review nits, batched by area). The parent is not visible to the worker; everything needed is inlined here.
 **Project:** OOB — work repo `~/src/gitrepo/personal/adversary-checks` (private), branch `one-read-digest` from `main` `84f4885`
 **Goal of the tool:** defensive only — only systems we own; never attack others; never use a found secret.
@@ -24,7 +24,7 @@ only), `load_default_scope()`, `targets_sha256()`. `adversary_checks/cli.py` imp
 ## Rules for the worker
 
 - Python 3.11+ standard library; no network; no credentials.
-- Gate: `python3 -m unittest discover -s tests -t .` passes.
+- Gate: `python3 -I -m unittest discover -s tests -t .` and `python3 -m unittest discover -s tests -t .` pass.
 - Do not touch files outside the Files table.
 
 ## Change
@@ -34,8 +34,14 @@ only), `load_default_scope()`, `targets_sha256()`. `adversary_checks/cli.py` imp
 2. `cli.py`: `main` calls only `load_default_scope_and_digest()` (import it; stop importing the other two).
 3. `secret_exposure.py`: in `run`, call `_check_gitleaks_version` after the disk check and before the clone (order:
    child env → disk check → version → clone → scan; the disk check stays first so `test_insufficient_disk_space_is_error`,
-   which asserts an empty exec ledger, is unchanged); on mismatch return `CheckResult(outcome="error", error="gitleaks version mismatch")`
-   (tool_version None) with no clone. Nothing else moves.
+   which asserts an empty exec ledger, is unchanged; the call stays inside the existing `try … finally`, so the temp dir is
+   removed on mismatch); on mismatch return `CheckResult(outcome="error", error="gitleaks version mismatch")`
+   (tool_version None) with no clone. Every failure of the version check (mismatch, missing binary, non-zero exit,
+   timeout, `OSError`) takes that path. `tool_version` on later disk/clone errors is unchanged. Nothing else moves.
+
+   Ledger audit (Claude, `main` 84f4885): 7 tests read the exec ledger. `test_insufficient_disk_space_is_error` and
+   `test_relative_binary_path_is_error` return before any exec (ledger stays `[]`); the other five are listed under
+   Files. Clone-failure, redirect and cleanup tests do not read the ledger.
 
 ## Files
 
@@ -52,7 +58,9 @@ only), `load_default_scope()`, `targets_sha256()`. `adversary_checks/cli.py` imp
   SHA-256 of the bytes that call returned.
 - `test_cli_reads_allowlist_once` — does not use `invoke()` (which replaces the loader); run `cli.main(["run", "secret-exposure", "--target", "bad/x"])` (refused, no
   network) with `__file__` pointed at a temp root and `scope._read_targets` wrapped (not replaced): exactly one call,
-  and the result file's `targets_sha256` equals the SHA-256 of the bytes from that call.
+  and the result file's `targets_sha256` equals the SHA-256 of the bytes from that call. Also run `--all` with
+  `secret_exposure.run` stubbed (pass): still exactly one read. `cli.__file__` is patched to a temp root so results are
+  written there; assert the real checkout's `results/` gains no file.
 
 ## What NOT to Do
 
