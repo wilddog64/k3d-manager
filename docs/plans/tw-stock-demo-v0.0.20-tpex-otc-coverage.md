@@ -10,6 +10,20 @@
 **Implementer:** Luna (codex). **Verifier:** Claude.
 **Risk:** low to medium (new external sources; exporter and schedule touch)
 
+## PR #22 Neon diff review (`tsd-v0020-pr22-review`, 2026-12-09): NEEDS FIXES, none blocking
+
+Claude checked each against `a66c13b`; all real; merge approved by the operator with an admin override (Argon-named
+required check, see memory-bank). Carried to the next tw-stock release as one follow-up:
+
+1. MEDIUM: `parse_bwibbu`/`parse_t86` take every configured ticker (`allowed or [...]`), not only `tse`; an OTC code in
+   TWSE data duplicates `(code, trade_date)` and `load.sql`'s `ON CONFLICT DO UPDATE` aborts the whole load. Not hit
+   today (6488 is the only `otc` code; TWSE feeds list TWSE stocks only). Fix: pass `allowed=tse`, `allowed is None`.
+2. MEDIUM: failure-independence test checks `vals` for the `T86` case; should check `net` and that 2330 survives.
+3. LOW: stale-date test asserts `vals+net` together; assert each.
+4. LOW: `parse_tpex_peratio` uses `.get()` for the three fields; a TPEx key rename writes NULLs silently. Index them.
+5. LOW: no parser cases for `"--"`, `""`, `None`, `"1,234"`, or `parse_tpex_3insti(x, []) == []`.
+6. Nit (kept): the two TPEx index fixtures are reserved for the later index release; say so in `tests/fixtures/README.md`.
+
 ## Rev 2 changes (Neon review 1, `tsd-v0020-spec-neon`)
 
 1. HIGH: `ForeignDealers-Difference` is `0` in both fixture rows, so the fixture alone cannot tell the combined foreign
