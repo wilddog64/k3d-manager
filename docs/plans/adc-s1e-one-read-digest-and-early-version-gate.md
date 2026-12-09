@@ -1,6 +1,6 @@
 # adversary-checks — allowlist digest from the same read; gitleaks version gate before the clone (Luna)
 
-**Status:** DRAFT — intents pending
+**Status:** DRAFT rev 2 (Fable blind review applied 2026-12-09; Neon pending) — intents pending
 **Parent:** `docs/plans/adversary-checks-harness-bootstrap.md` (two slice 1 review nits, batched by area). The parent is not visible to the worker; everything needed is inlined here.
 **Project:** OOB — work repo `~/src/gitrepo/personal/adversary-checks` (private), branch `one-read-digest` from `main` `84f4885`
 **Goal of the tool:** defensive only — only systems we own; never attack others; never use a found secret.
@@ -32,8 +32,9 @@ only), `load_default_scope()`, `targets_sha256()`. `adversary_checks/cli.py` imp
 1. `scope.py`: add `load_default_scope_and_digest() -> tuple[Scope, str]` returning the scope and the SHA-256 hex of the
    bytes from **one** `_read_targets()` call. Keep `load_default_scope` and `targets_sha256` unchanged.
 2. `cli.py`: `main` calls only `load_default_scope_and_digest()` (import it; stop importing the other two).
-3. `secret_exposure.py`: in `run`, call `_check_gitleaks_version` right after building the child env and before the
-   disk check and the clone; on mismatch return `CheckResult(outcome="error", error="gitleaks version mismatch")`
+3. `secret_exposure.py`: in `run`, call `_check_gitleaks_version` after the disk check and before the clone (order:
+   child env → disk check → version → clone → scan; the disk check stays first so `test_insufficient_disk_space_is_error`,
+   which asserts an empty exec ledger, is unchanged); on mismatch return `CheckResult(outcome="error", error="gitleaks version mismatch")`
    (tool_version None) with no clone. Nothing else moves.
 
 ## Files
@@ -49,7 +50,7 @@ only), `load_default_scope()`, `targets_sha256()`. `adversary_checks/cli.py` imp
 
 - `test_scope_and_digest_from_one_read` — wrap `scope._read_targets` to count calls: one call; digest equals the
   SHA-256 of the bytes that call returned.
-- `test_cli_reads_allowlist_once` — run `cli.main(["run", "secret-exposure", "--target", "bad/x"])` (refused, no
+- `test_cli_reads_allowlist_once` — does not use `invoke()` (which replaces the loader); run `cli.main(["run", "secret-exposure", "--target", "bad/x"])` (refused, no
   network) with `__file__` pointed at a temp root and `scope._read_targets` wrapped (not replaced): exactly one call,
   and the result file's `targets_sha256` equals the SHA-256 of the bytes from that call.
 

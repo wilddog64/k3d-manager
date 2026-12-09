@@ -1,7 +1,7 @@
 # adversary-checks — pre-commit secret hook with pinned gitleaks (Luna)
 
-**Status:** DRAFT — intents pending
-**Parent:** `docs/plans/adversary-checks-harness-bootstrap.md` (follow-up from slice 1: a GitHub Free private repo has no secret scanning, so the hook is the only guard). The parent is not visible to the worker; everything needed is inlined here.
+**Status:** DRAFT rev 2 (Fable blind review applied 2026-12-09; Neon pending) — intents pending
+**Parent:** `docs/plans/adversary-checks-harness-bootstrap.md` (follow-up from slice 1: a GitHub Free private repo has no secret scanning, so the hook is the main local guard; its limits: `git commit --no-verify`, inline `gitleaks:allow` and a `.gitleaksignore` bypass it, and a linked worktree has no `tools/` so it fails closed there). The parent is not visible to the worker; everything needed is inlined here.
 **Project:** OOB — work repo `~/src/gitrepo/personal/adversary-checks` (private), branch `precommit-hook` from `main` `84f4885`
 **Goal of the tool:** defensive only — rehearse what an AI attacker would try, only against systems we own; never attack others; never use a found secret.
 **Implementer:** Luna (codex). **Verifier:** Claude.
@@ -16,6 +16,10 @@
 | staged file holding a `ghp_` + 36-char token, `useDefault` config | rc 99, no stdout, no stderr (canary absent) |
 | same, `--config /dev/null` | **rc 0** — an empty config has no rules and finds nothing |
 | token file present but not staged | rc 0 (only staged content is scanned) |
+| as a real hook (`core.hooksPath`), `git commit -a` with the token | hook rc 99, commit refused (git's temporary index is scanned) |
+| as a real hook, `git commit leak.py` (path form) | hook rc 99, commit refused |
+| as a real hook, clean `git commit -a` | hook rc 0, commit made |
+| locate command `--pre-commit --staged --redact -v --config <toml>` with the token staged | rc 1, prints `RuleID`, `File`, `Line`, `Secret: REDACTED`; zero token matches in stdout+stderr |
 
 ## Already in the repo (do not change)
 
@@ -35,9 +39,9 @@
 
 1. **`bin/install-gitleaks`** (Python, 0755, run as `python3 -I bin/install-gitleaks --archive <path>`): repo root from
    `__file__` (resolved). Reads the SHA-256 pin for the archive's basename from the `TOOLS.md` table (exact basename
-   match, row tool `gitleaks`, version `8.30.1`); no row → refuse. Hashes the archive; mismatch → refuse. Extracts only
-   the member named exactly `gitleaks` (regular file; reject links, absolute or `..` names) to `tools/gitleaks.tmp`,
-   then renames it to `tools/gitleaks`, mode 0755. Runs `tools/gitleaks version` and requires exactly `8.30.1`, else
+   match, row tool `gitleaks`, version `8.30.1`); no row → refuse. Hashes the archive; mismatch → refuse. Opens the archive with `tarfile`; refuses if more than one member is named `gitleaks`; the member named exactly
+   `gitleaks` must be a regular file (reject links, absolute or `..` names) no larger than 100 MiB; it is copied with
+   `tarfile.extractfile()` stream-to-file into `tools/gitleaks.tmp` (never `extract()`/`extractall()`), then renamed to `tools/gitleaks`, mode 0755. Runs `tools/gitleaks version` and requires exactly `8.30.1`, else
    removes it and refuses. Finally `git -C <root> config core.hooksPath .githooks`. Exit 0 on success, 1 on any
    refusal with one short line on stderr (never file contents). Optional `--root <path>` for tests only.
 2. **`.githooks/pre-commit`** (bash, 0755, `set -euo pipefail`): `root="$(git rev-parse --show-toplevel)"`;
@@ -46,7 +50,8 @@
    to stderr, exit 1. Then run exactly
    `"$gl" git --pre-commit --staged --redact --no-banner --log-level error --exit-code 99 --config "$root/gitleaks.toml" "$root"`
    with stdout and stderr to `/dev/null`. rc 0 → exit 0. rc 99 → print `pre-commit: gitleaks found a secret in
-   staged changes (value not shown). Locate it with: tools/gitleaks git --pre-commit --staged --redact -v` and exit 1.
+   staged changes (value not shown). Locate it with: tools/gitleaks git --pre-commit --staged --redact -v --config gitleaks.toml .` and exit 1
+   (that command is proven value-free above).
    Any other rc → `pre-commit: gitleaks failed (rc N); commit refused`, exit 1. No bypass variable.
 3. **`.gitignore`**: add `tools/`.
 4. **`README.md`**: a "Setup" line: download the pinned archive for your platform from the gitleaks v8.30.1 release,
@@ -76,7 +81,10 @@ above) whose mode is baked in: `clean` (rc 0), `leak` (rc 99, prints a runtime c
 - `test_install_verifies_and_enables_hook` — temp root with `TOOLS.md` whose row pins the SHA-256 of a test-built
   `.tar.gz` holding a fake `gitleaks` (prints `8.30.1`): installs `tools/gitleaks` 0755, sets `core.hooksPath`.
 - `test_install_refuses_bad_checksum` — one byte changed: exit 1, no `tools/gitleaks`, `core.hooksPath` unset.
-- `test_install_refuses_unsafe_member` — archive whose `gitleaks` member is a symlink or `../gitleaks`: exit 1, nothing installed.
+- `test_install_refuses_unsafe_member` — archive whose `gitleaks` member is a symlink, `../gitleaks`, or appears twice: exit 1, nothing installed.
+- `test_install_refuses_unpinned_basename` — archive basename with no `TOOLS.md` row: exit 1, nothing installed.
+- `test_install_removes_binary_on_version_mismatch` — pinned archive whose fake prints `8.30.0`: exit 1, no `tools/gitleaks`, `core.hooksPath` unset.
+- `test_hook_blocks_commit_all_and_path_forms` — with the `leak` fake, `git commit -a` and `git commit <file>` are both refused.
 
 ## What NOT to Do
 
@@ -86,7 +94,7 @@ above) whose mode is baked in: `clean` (rc 0), `leak` (rc 99, prints a runtime c
 
 ## Definition of Done
 
-- [ ] Gate passes (all existing tests plus the 9 new).
+- [ ] Gate passes (all existing tests plus the 12 new).
 - [ ] Leave the change uncommitted; Claude verifies and commits as
       `feat(hooks): pre-commit gitleaks hook with checksum-pinned installer`.
 
@@ -102,11 +110,11 @@ must_not:
   - id: N1
     text: A commit with a staged secret succeeds.   # red on 84f4885 (no hook); mutant rc 99 → exit 0
   - id: N2
-    text: The hook or installer prints a secret value.   # red on 84f4885 (no hook: commit succeeds, test fails); mutant drop >/dev/null on the scan
+    text: The hook or installer prints a secret value.   # invariant (no hook on 84f4885 prints nothing); mutant drop >/dev/null on the scan
   - id: N3
     text: A commit succeeds when the scanner is missing, the wrong version, or fails.   # red on 84f4885; mutant `|| exit 0` on the version check
   - id: N4
-    text: The scan runs with any config other than the repo's gitleaks.toml (an empty config finds nothing, per the proof).   # mutant --config /dev/null
+    text: The scan runs with any config other than the repo's gitleaks.toml (an empty config finds nothing, per the proof).   # invariant; mutant --config /dev/null
   - id: N5
     text: The installer installs a binary from an archive whose checksum does not match the pin, or from an unsafe archive member.   # red on 84f4885 (no installer); mutant skip the compare
 evidence:
@@ -117,7 +125,7 @@ evidence:
   - id: E2
     kind: live
     proves: [M1, M2]
-    intent: "On the m4, Claude installs the pinned scanner into the private repo with the real release archive, then in a scratch clone tries to commit a made-up token: the commit is refused without showing it, and a normal commit goes through."
+    intent: "On the m4, Claude makes a scratch clone of the private repo, runs the installer there with the real release archive, then tries to commit a made-up token three ways (staged, commit -a, commit with a path): each is refused with the 'found a secret' message and the token never shown, and a normal commit goes through."
 interface:
   - python3 -I bin/install-gitleaks --archive <path>
   - .githooks/pre-commit (core.hooksPath .githooks)
