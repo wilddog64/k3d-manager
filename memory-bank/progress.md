@@ -1,3 +1,4 @@
+- 2026-12-09: tw-stock-demo v0.0.20 PR #22 merged 945593d; ApplicationSet pin bumped (hub-deploy owed, then E2 at next weekday 12:30Z).
 - 2026-12-09: drill metrics hand-pushed to hub Pushgateway (operator OK); tw-stock-demo main enforce_admins off (operator request) for PR #22 admin merge.
 - 2026-12-09: tw-stock-demo v0.0.20 release PR #22 opened (CI green a66c13b); Neon PR review brief; dr-drill-publish retry gap captured (P2 proposed).
 - 2026-12-08: dr-drill host guard + leftover cluster spec rev 1 (8/8 mutants killed on probe); Neon medium review brief; hostname-drift P2 captured.

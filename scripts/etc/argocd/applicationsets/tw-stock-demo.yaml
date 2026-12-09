@@ -27,7 +27,7 @@ spec:
         namespace: stock-demo
       sources:
         - repoURL: https://github.com/wilddog64/tw-stock-demo
-          targetRevision: 31fa1f786a63530de1d9e16dbf278855b0f7ee93  # tw-stock-demo v0.0.19 (PR #21 merge: backfill hook Job deleted once it succeeds)
+          targetRevision: 945593d38e7d80a7f72f8d84230774f64d9c520f  # tw-stock-demo v0.0.20 (PR #22 merge: TPEx OTC valuation and flows; daily run 12:30 UTC)
           path: .
         - repoURL: https://github.com/wilddog64/k3d-manager
           targetRevision: '${K3D_MANAGER_BRANCH}'

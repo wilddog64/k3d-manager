@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.20 — 上櫃 (TPEx/OTC) valuation and institutional flows
 
-**Status:** LANDED a66c13b on tw-stock-demo `v0.0.20` (Luna `tsd-v0020-tpex`; Claude-verified 2026-12-08: lint, pytest 60, test-sql 7, red on 6942cde, 9 mutants killed; offline_tested). Live E2 after the release PR merges and the next 12:30Z weekday run
+**Status:** MERGED — PR #22 merged `945593d` (2026-12-09 01:14Z, review/argon posted after the Neon findings were addressed); pin bumped on k3d-manager-v1.49.0; awaiting `make hub-deploy` + E2 at the next weekday 12:30Z run; was LANDED a66c13b on tw-stock-demo `v0.0.20` (Luna `tsd-v0020-tpex`; Claude-verified 2026-12-08: lint, pytest 60, test-sql 7, red on 6942cde, 9 mutants killed; offline_tested). Live E2 after the release PR merges and the next 12:30Z weekday run
 **Filed:** 2026-12-05
 **Operator decision (2026-12-05):** "yes" to filing a plan stub for TPEx coverage (OOB project: no ideas row)
 **Operator decision (2026-12-06):** "go with your recommendation" — v0.0.20 is valuation and flows only; the TPEx index moves to a later version as accumulate-from-now (no history source); weekday publish-time captures taken by Claude on Mon 2026-12-07.
