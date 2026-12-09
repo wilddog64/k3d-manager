@@ -1,3 +1,4 @@
+- 2026-12-08: session handoff (evening); archived prior block to memory-bank/archive/activeContext-2026-12-08b.md. Doc audit fixes pushed; dr-drill fix proven (spec next); DR drill passed on m2.
 - 2026-12-08: egress deny-default LANDED 5ba0937b (offline_tested); 4 P1 bugs LANDED; E2/E3 live owed after promote.
 - 2026-12-08: egress spec intents approved; dispatched v149-ask-egress-denydefault to Luna (909299e3).
 - 2026-12-08: egress spec rev 6 (Neon r5 applied, no high findings left); 85/85 + 11/11, 51/51 mutants; intents awaiting operator.
