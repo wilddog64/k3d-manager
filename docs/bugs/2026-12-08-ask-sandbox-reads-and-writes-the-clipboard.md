@@ -1,11 +1,13 @@
 # /ask claude sandbox can read and write the clipboard (pbpaste / pbcopy)
 
-**Status:** LANDED — 5ba0937b, deny-by-default /ask sandbox (offline_tested 2026-12-08); live check after the next promote. Was: OPEN — captured 2026-12-08 by Claude while probing Neon's round-2 finding 7 (Mach/XPC under `(allow default)`), reproduced on m4-air
+**Status:** LIVE-VERIFIED — targeted probe of the deployed wrapper on the hub 2026-12-09 (operator "yes"). Was: LANDED — 5ba0937b, deny-by-default /ask sandbox (offline_tested 2026-12-08); live check after the next promote. Was: OPEN — captured 2026-12-08 by Claude while probing Neon's round-2 finding 7 (Mach/XPC under `(allow default)`), reproduced on m4-air
 **Priority:** P1 (security; clipboard contents can reach a Slack answer, and a planted clipboard command can be pasted into a terminal)
 **Introduced by:** pre-existing (`(allow default)` leaves every Mach service open)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** live check — since 2026-12-09 (egress E2/E3 passed on the hub 2026-12-09 but do not exercise this rule; a targeted probe of the deployed wrapper is owed: a clipboard read (`pbpaste | wc -c`, length only))
+**Fix commit:** 5ba0937b
+**Live evidence:** 2026-12-09 · run hub-promote/20261209T014750Z · env hub-m5-checkout-aac591fb5 · scenario clipboard-read-denied-by-sandbox · commit 5ba0937b · proves fix
+**Live evidence detail:** Claude ran the deployed `bin/k3dm-ask-bash` on m5 with a scratch job dir: `pbpaste | wc -c` → `/bin/bash: /usr/bin/pbpaste: Operation not permitted`, count 0 (filter logged `allowed`, so the denial is the sandbox profile); positive control `kubectl --context k3d-k3d-cluster get ns default -o name` printed `namespace/default`.
 **Prior art:** `docs/bugs/2026-12-08-ask-sandbox-allows-writes-outside-home-homebrew-bin.md` (manual) — same profile, found the same day; `make find-similar-docs` not run
 
 ## What

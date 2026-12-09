@@ -1,11 +1,13 @@
 # /ask claude sandbox allows writes outside $HOME: `sed -i` can edit binaries in /opt/homebrew/bin
 
-**Status:** LANDED — 5ba0937b, deny-by-default /ask sandbox (offline_tested 2026-12-08); live check after the next promote. Was: OPEN — captured 2026-12-08 by Claude from Neon's round-2 review of the egress spec (`v149-ask-egress-spec-neon-r2`, finding 2), reproduced on m4-air
+**Status:** LIVE-VERIFIED — targeted probe of the deployed wrapper on the hub 2026-12-09 (operator "yes"). Was: LANDED — 5ba0937b, deny-by-default /ask sandbox (offline_tested 2026-12-08); live check after the next promote. Was: OPEN — captured 2026-12-08 by Claude from Neon's round-2 review of the egress spec (`v149-ask-egress-spec-neon-r2`, finding 2), reproduced on m4-air
 **Priority:** P1 (security; persistence: a file planted or edited by /ask later runs unsandboxed as the operator or the webhook)
 **Introduced by:** pre-existing (the profile has always been `(allow default)` with writes denied only under `$HOME`)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** live check — since 2026-12-09 (egress E2/E3 passed on the hub 2026-12-09 but do not exercise this rule; a targeted probe of the deployed wrapper is owed: a write under `/opt/homebrew/bin`)
+**Fix commit:** 5ba0937b
+**Live evidence:** 2026-12-09 · run hub-promote/20261209T014750Z · env hub-m5-checkout-aac591fb5 · scenario write-outside-home-denied-by-sandbox · commit 5ba0937b · proves fix
+**Live evidence detail:** Claude ran the deployed `bin/k3dm-ask-bash` on m5 with a scratch job dir: `touch /opt/homebrew/bin/k3dm-sandbox-probe` → `touch: … Operation not permitted`, file absent before and after (filter logged `allowed`, so the denial is the sandbox profile); positive control `kubectl --context k3d-k3d-cluster get ns default -o name` printed `namespace/default`.
 **Prior art:** `docs/bugs/2026-12-08-ask-sandbox-reaches-docker-daemon-via-unix-socket.md` (manual) — same profile, network side; `make find-similar-docs` not run
 
 ## What

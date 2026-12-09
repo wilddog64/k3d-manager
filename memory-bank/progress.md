@@ -1,3 +1,4 @@
+- 2026-12-09: /ask sandbox writes-outside-home + clipboard P1s LIVE-VERIFIED (deployed-wrapper probes); docker-socket sandbox rule still untested; audit-log outcome gap P3 captured.
 - 2026-12-09: /ask egress P1 LIVE-VERIFIED (E3 via direct wrapper probe on m5, positive control); 3 sibling sandbox bugs await targeted probes.
 - 2026-12-09: /ask env-allowlist P1 LIVE-VERIFIED (E2 on hub, mark recorded); egress E2 live pass; egress E3 unproven (model self-declines).
 - 2026-12-09: PROMOTED aac591fb (tw-stock v0.0.20 live at 945593d; /ask egress + env-allowlist live checks now due). dr-drill spec rev 2 (Neon findings applied, 48/48, 8/8 mutants) intents approved; hub-deploy rc1 log recurrence appended to 2026-12-01 doc.
