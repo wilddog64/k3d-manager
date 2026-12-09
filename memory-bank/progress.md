@@ -1,3 +1,4 @@
+- 2026-12-09: adversary-checks slice 1 landed (1a Luna 12f0ba5, 1b Hydrogen b1b7818); 28/28, 11/11 mutants; E2 live owed.
 - 2026-12-09: adversary-checks private repo created + bootstrapped; slice 1 reviewed (Fable+Neon), rev 2, intents approved; 1a Luna + 1b Hydrogen dispatched.
 - 2026-12-09: public repos 112 → 11 (39 made private, 62 forks deleted; operator-approved).
 - 2026-12-09: dr-drill host-guard fix landed 1c5e15e4 (offline_tested); ARTEX threat-intel note; guard-audit security stub (v1.50.0).

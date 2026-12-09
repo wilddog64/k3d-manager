@@ -1,6 +1,6 @@
 # Plan stub: defensive adversary-checks harness against AI-driven attacks (private repo, OOB)
 
-**Status:** SPEC rev 2 — slice 1 (repo bootstrap, scope guard, secret-exposure check); rev 1 reviewed blind 2026-12-09 (Fable: NEEDS FIXES, 4 blockers; Neon high: NEEDS FIXES, 6 blockers; every finding verified against the spec and applied below); intents pending. Operator 2026-12-09 asked to start now ("so can you have fable/neon review the plans and present intents after that"); later slices still follow the v1.50.0 tripwires
+**Status:** SLICE 1 LANDED 2026-12-09 on `slice-1` (adversary-checks@b1b7818: 1a scope+CLI Luna, 1b secret-exposure Hydrogen; combined 28/28, 11/11 mutants; offline_tested); E2 live owed. Spec rev 2 — slice 1 (repo bootstrap, scope guard, secret-exposure check); rev 1 reviewed blind 2026-12-09 (Fable: NEEDS FIXES, 4 blockers; Neon high: NEEDS FIXES, 6 blockers; every finding verified against the spec and applied below); intents pending. Operator 2026-12-09 asked to start now ("so can you have fable/neon review the plans and present intents after that"); later slices still follow the v1.50.0 tripwires
 **Project:** OOB (own private repository; not a k3d-manager release item; operator 2026-12-09: "might treat this as a out of band project")
 **Approval:** operator 2026-12-09 — "private repo, and only for testing our k3d-manager or our customers if any"
 **Intent approved:** operator, 2026-12-09 (slice 1 E1, E2)

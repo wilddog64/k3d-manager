@@ -19,9 +19,11 @@
 - **adversary-checks (OOB, private repo `wilddog64/adversary-checks`, created 12-09, private verified pre/post push):**
   slice 1 rev 2 (Fable 4 blockers + Neon 6 blockers, all applied); intents E1/E2 approved; gitleaks 8.30.1 behaviour
   captured (sandbox-exec, no network; checksums in TOOLS.md). Bootstrap `2712570` (charter, allowlist of 11 public
-  repos, model.py interface); land branch `slice-1`. **Dispatched:** `adc-s1a-scope-cli` (Luna) and
-  `adc-s1b-secret-exposure` (Hydrogen high), project registered in scripts/etc/projects.list. Next: verify each
-  (/verify-dispatch: tests outside sandbox, mutants per must_not), land into slice-1, then E2 live. Private repos on
+  repos, model.py interface); land branch `slice-1`. **LANDED 12-09 on `slice-1`:** 1a `12f0ba5` (Luna) + 1b `b1b7818` (Hydrogen high); combined 28/28 on landed head;
+  11/11 mutants killed after 3 test-only corrections (1a override-file test; 1a audit hook made inert outside its test —
+  hooks are process-wide and ran first, hiding 1b's recording hook; 1b recording hook); offline_tested marks. Next: E2 live
+  (operator or Claude: repo private, scan the 11 public repos via `ADC_GITLEAKS=<pinned binary>`, refusal with egress
+  blocked); then merge slice-1 → main by PR. pyflakes not installed (gate skipped). Private repos on
   Free have no secret scanning (422) — compensating pre-commit gitleaks hook still to add. Slice 2 = laptops
   (local, presence-only); running-app probes deferred until the friend's stock app exists.
 - **Owed by operator:** docker-socket sandbox test decision; quote-escape P2 intents; readonly-kubeconfig E3.
