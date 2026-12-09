@@ -1,14 +1,15 @@
 # dr-drill refuses on a drifted hostname and on a leftover cluster, and gives no way forward
 
-**Status:** OPEN — spec rev 1; fix proven in a probe worktree (base 242cc32f: bash 5 47/47, 7 of 8 new tests red on pre-fix, 8/8 mutants killed); Neon review and intents owed
+**Status:** OPEN — spec rev 2 (Neon medium round 1: NEEDS FIXES, 2 HIGH, 2 MEDIUM, 2 LOW, all applied); fix proven in a probe worktree (base 242cc32f); intents approved, ready to dispatch
 **Priority:** P2 — the monthly DR drill cannot start on the M2; workarounds exist (`DR_DRILL_ALLOW_HOST=1`, a manual `k3d cluster delete dr-drill`)
 **Introduced by:** edfc9a5c (v1.43.0, host guard and leftover refusal)
 **Should have been caught by:** spec (the guard keyed on `hostname`, which macOS rewrites from DHCP)
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-08 (intents)
+**Waiting on:** dispatch — since 2026-12-09
 **Prior art:** docs/bugs/2026-10-10-dr-drill-keep-deletes-kubeconfig.md (exact-slug pass) — read, different root cause (KEEP branch of teardown, fixed 97ef9098); this doc covers the refused-preflight path, which still deletes a kept kubeconfig. Similarity pass not run (embeddings credential rc 36, Keychain locked after the operator's update).
 **Approval:** operator, 2026-12-08: "spec to have this fixed now"
-**Intent approved:** pending
+**Intent approved:** operator, 2026-12-09
+**Intent approval words:** operator, 2026-12-09: "approved" (after E1 and E2, rev 2 wording, were shown in full)
 
 ## What happened
 
@@ -51,28 +52,54 @@ if [[ "${DR_DRILL_ALLOW_HOST:-0}" != 1 ]]; then
 fi
 ```
 
-### 2. Leftover cluster: ask, delete only `dr-drill`, keep everything on no (`bin/dr-drill`)
+### 2. Leftover cluster: ask, delete only `dr-drill`, never delete a kept kubeconfig (`bin/dr-drill`)
 
-- Add `_dr_drill_keep_kubeconfig=0` with the other state variables. In `_dr_drill_teardown`, the non-started branch
-  becomes `[[ "$_dr_drill_keep_kubeconfig" == 1 ]] || rm -f -- "$DR_DRILL_KUBECONFIG"`.
-- Move the `k3d cluster list | awk` test into `_dr_drill_cluster_listed` (same awk, same `$DR_DRILL_CLUSTER`).
-- Add `_dr_drill_offer_replace`, called from `_dr_drill_preflight` where the old refusal was:
-  1. set `_dr_drill_keep_kubeconfig=1` first, so every refusal below keeps the kubeconfig;
-  2. refuse (old message) unless `DR_DRILL_CLUSTER` is exactly `dr-drill`; never delete another name;
-  3. unless `DR_DRILL_REPLACE=1`: print `leftover cluster dr-drill exists (kept kubeconfig: yes|no)` and
-     `delete it and continue? [y/N] ` to stderr, read one line from stdin; only `y`, `Y`, `yes`, `YES` continue;
-     anything else, an empty line or closed stdin refuses with
-     `leftover drill cluster exists; delete with: k3d cluster delete dr-drill`;
-  4. `k3d cluster delete dr-drill`; if `_dr_drill_cluster_listed` still finds it, refuse with
-     `leftover drill cluster could not be deleted` (before `hub-up`);
-  5. only then `rm -f` the kubeconfig and set `_dr_drill_keep_kubeconfig=0`.
+a. In `_dr_drill_teardown`, delete the not-started branch (`else` / `rm -f -- "$DR_DRILL_KUBECONFIG"`, today
+   `bin/dr-drill:102-103`). Before `_dr_drill_started=1` (`bin/dr-drill:265`) this run never writes the kubeconfig, so
+   that `rm` only ever removes one a `DR_DRILL_KEEP=1` run left behind, on every early refusal (no TTY, e2e lock,
+   leftover cluster, disk). The started branch is unchanged.
 
-The proven implementation is in the probe worktree (`v149-drdrill-probe`); Claude inlines it on request.
+b. Add these two functions above `_dr_drill_preflight`, exactly:
 
-Mutants run by Claude on the probe (2026-12-08, bash 5, all killed): drop-fallback (test 1), accept-any-name (2, 3 and
-the existing `name and host guards refuse before k3d`), drop-fix-print (2), default-yes (5 and the existing
+```bash
+_dr_drill_cluster_listed() {
+  k3d cluster list 2>/dev/null | awk -v n="$DR_DRILL_CLUSTER" '$1 == n {found=1} END {exit !found}'
+}
+
+_dr_drill_offer_replace() {
+  local kept=no answer=""
+  [[ "$DR_DRILL_CLUSTER" == dr-drill ]] || _dr_drill_refuse '[dr-drill] leftover drill cluster exists'
+  [[ -e "$DR_DRILL_KUBECONFIG" ]] && kept=yes
+  if [[ "${DR_DRILL_REPLACE:-0}" != 1 ]]; then
+    printf '[dr-drill] leftover cluster dr-drill exists (kept kubeconfig: %s)\n' "$kept" >&2
+    printf '[dr-drill] delete it and continue? [y/N] ' >&2
+    IFS= read -r answer || answer=""
+    case "$answer" in
+      y|Y|yes|YES) ;;
+      *) _dr_drill_refuse '[dr-drill] leftover drill cluster exists; delete with: k3d cluster delete dr-drill' ;;
+    esac
+  fi
+  printf '[dr-drill] deleting leftover cluster dr-drill\n' >&2
+  k3d cluster delete dr-drill >/dev/null 2>&1 || true
+  _dr_drill_cluster_listed && _dr_drill_refuse '[dr-drill] leftover drill cluster could not be deleted'
+  rm -f -- "$DR_DRILL_KUBECONFIG"
+}
+```
+
+c. In `_dr_drill_preflight`, replace the three-line `k3d cluster list | awk … _dr_drill_refuse` block with
+   `if _dr_drill_cluster_listed; then _dr_drill_offer_replace; fi`.
+
+Why it is written this way (`set -euo pipefail`): `read … || answer=""` turns closed stdin into a refusal (rc 2), not
+an rc 1 abort; `k3d cluster delete … || true` then re-listing judges the delete by the cluster list, not by `k3d`'s
+exit code, so a non-zero delete that did remove the cluster continues and one that did not refuses before `hub-up`. If
+Docker is down, `k3d cluster list` prints nothing, the cluster reads as absent, and the next check (Docker free disk)
+refuses; that is the behaviour today.
+
+Verified by Claude on the probe (rev 2, bash 5, 2026-12-09): suite 48/48; on 242cc32f 8 of the 9 new tests red (7, the
+other-name test, is the invariant); shellcheck clean; mutants all killed: drop-fallback (test 1), accept-any-name (2, 3
+and the existing `name and host guards refuse before k3d`), drop-fix-print (2), default-yes (5 and the existing
 `clean preflight passes and a leftover cluster refuses`), drop-name-guard (7), drop-post-delete-check (8),
-drop-keep-flag (5), ignore-replace (6).
+restore-else-rm (5, 8, 9), ignore-replace (6).
 
 ### 3. Docs
 
@@ -81,6 +108,8 @@ drop-keep-flag (5), ignore-replace (6).
   Add the host line: the guard accepts `hostname` `m2-air.local` or `LocalHostName` `m2-air`.
 - `docs/architecture/hub-dr-drill.md:159` (refusal table): same two facts, plus a row for
   `leftover drill cluster could not be deleted`.
+- `docs/architecture/hub-dr-drill.md:77` (sequence diagram): `refuse if on the M4, leftover cluster, …` becomes
+  `refuse if on the M4, <10 GB, or export >26 h old; ask before deleting a leftover dr-drill cluster`.
 
 ## Contract readers
 
@@ -89,15 +118,45 @@ drop-keep-flag (5), ignore-replace (6).
 - Refusal text `leftover drill cluster exists`: readers `scripts/tests/bin/dr_drill.bats`,
   `docs/architecture/hub-dr-drill.md:159`; no other test or tool matches on it.
 - `bin/dr-drill-publish` reads the drill result, not preflight output; unchanged.
+- `DR_DRILL_CLUSTER` (meaning unchanged): readers `bin/dr-drill:6,8,9,119,168,266`, `scripts/plugins/hub_data.sh:623,653,674`,
+  `scripts/tests/plugins/hub_data.bats`. New: `_dr_drill_offer_replace` refuses unless it is exactly `dr-drill`.
+- `DR_DRILL_KUBECONFIG` / `~/.k3dm/dr-drill/kubeconfig` (path unchanged): readers `bin/dr-drill:24,25,75,97,100,103,172,266`,
+  `docs/howto/hub-dr-drill.md:141,146,147,267`, `scripts/tests/bin/dr_drill.bats:315-357`. What changes: it is no longer
+  deleted by a refusal before the drill starts; it is deleted after a confirmed leftover delete, and by the started,
+  non-KEEP teardown as today.
+- Host and leftover refusal text in docs: `docs/howto/hub-dr-drill.md:139`, `docs/architecture/hub-dr-drill.md:77,159`.
 
 ## Files
 
 | File | Change |
 |---|---|
 | `bin/dr-drill` | Change 1 and 2 |
-| `scripts/tests/bin/dr_drill.bats` | `scutil` stub (from the m4 capture), `k3d` stub honours delete, `run_drill` feeds `DR_TEST_STDIN`, the 8 new tests below |
+| `scripts/tests/bin/dr_drill.bats` | harness changes and the 9 new tests below |
 | `docs/howto/hub-dr-drill.md` | Change 3 |
 | `docs/architecture/hub-dr-drill.md` | Change 3 |
+
+Harness changes in `scripts/tests/bin/dr_drill.bats` (they touch every test in the file):
+
+- `setup()` (`:5`) also unsets `DR_DRILL_REPLACE DR_TEST_LOCALHOST DR_TEST_DELETE_FAIL DR_TEST_STDIN`, so an ambient
+  `DR_DRILL_REPLACE=1` cannot change the existing `clean preflight passes and a leftover cluster refuses`.
+- A `scutil` stub next to the `hostname` stub, with this capture comment and body. It defaults to *no*
+  LocalHostName (rc 1), so the existing `name and host guards refuse before k3d` (`DR_TEST_HOST=not-m2`) stays red-path
+  and unchanged:
+
+```bash
+  # scutil stub from m4-air, macOS 26.5.2, 2026-12-08: `scutil --get LocalHostName` printed m4-air on stdout (rc 0);
+  # `scutil --get HostName` printed "HostName: not set" on stderr, nothing on stdout (rc 1), as HostName was unset.
+  cat > "$STUB_BIN/scutil" <<'STUB'
+#!/usr/bin/env bash
+if [[ "$1 $2" == '--get LocalHostName' && -n "${DR_TEST_LOCALHOST:-}" ]]; then printf '%s\n' "$DR_TEST_LOCALHOST"; exit 0; fi
+printf '%s: not set\n' "${2:-name}" >&2; exit 1
+STUB
+```
+
+- The `k3d` stub: `cluster delete` touches `$TEST_ROOT/k3d-deleted` unless `DR_TEST_DELETE_FAIL=1`; `cluster list`
+  prints `DR_TEST_CLUSTER_LIST` only while that file is absent.
+- `run_drill() { rm -f "$TEST_ROOT/k3d-deleted"; run "$PWD/bin/dr-drill" <"${DR_TEST_STDIN:-/dev/null}" || true; }`:
+  stdin is `/dev/null` unless a test sets `DR_TEST_STDIN`, so no test blocks on a terminal.
 
 New tests (by name):
 
@@ -108,7 +167,8 @@ New tests (by name):
 5. `dr drill: leftover cluster and its kubeconfig are kept on no, empty or closed input`
 6. `dr drill: DR_DRILL_REPLACE=1 deletes the leftover cluster without asking`
 7. `dr drill: a leftover cluster with another name is never deleted`
-8. `dr drill: a leftover cluster that survives delete refuses before hub-up`
+8. `dr drill: a leftover cluster that survives delete refuses before hub-up` (and the kept kubeconfig is still there)
+9. `dr drill: a refusal before the drill starts never deletes a kept kubeconfig` (e2e lock refusal with a kept kubeconfig)
 
 ## Rules
 
@@ -125,7 +185,7 @@ New tests (by name):
 
 ## Definition of Done
 
-- [ ] `bats scripts/tests/bin/dr_drill.bats` green under bash 5; the 8 new tests present by name.
+- [ ] `bats scripts/tests/bin/dr_drill.bats` green under bash 5; the 9 new tests present by name.
 - [ ] `shellcheck bin/dr-drill` clean; `git diff --check` clean.
 - [ ] Leave the change uncommitted; Claude verifies (red on pre-fix, mutants) and commits as
       `fix(dr-drill): host guard accepts LocalHostName and leftover cluster prompts instead of refusing`.
@@ -146,22 +206,22 @@ must_not:
   - id: N1
     text: A leftover cluster is deleted on no, an empty answer or closed stdin.   # invariant on 242cc32f (old code refuses and never deletes); mutant default-yes
   - id: N2
-    text: A refused leftover-cluster preflight deletes the kept cluster's kubeconfig.   # red on 242cc32f; mutant drop-keep-flag
+    text: Any refusal before the drill starts (leftover cluster, e2e lock, no TTY, disk, failed delete) deletes a kept kubeconfig.   # red on 242cc32f (tests 5, 8, 9); mutant restore-else-rm
   - id: N3
     text: A cluster with any name other than dr-drill is deleted, even with DR_DRILL_REPLACE=1 and a yes.   # invariant (old code never deletes); mutant drop-name-guard
   - id: N4
     text: hub-up runs while a leftover cluster that failed to delete is still listed.   # red on 242cc32f (no delete path); mutant drop-post-delete-check
   - id: N5
-    text: A host whose hostname and LocalHostName are both wrong passes the host guard.   # mutant accept-any-name
+    text: A host whose hostname and LocalHostName are both wrong passes the host guard.   # invariant on 242cc32f; mutant accept-any-name
 evidence:
   - id: E1
     kind: offline
     proves: [M1, M2, M3, M4, N1, N2, N3, N4, N5]
-    intent: "Shows that the DR drill starts on the M2 even when macOS has renamed it to 'Mac', still refuses on any other Mac and tells you the exact command to fix the name, and that a cluster left from an earlier run is only deleted after you answer yes (or set DR_DRILL_REPLACE=1), never any other cluster and never its kubeconfig when you say no."
+    intent: "Shows that the DR drill starts on the M2 even when macOS has renamed it to 'Mac', still refuses on any other Mac and tells you the exact command to fix the name, and that a cluster left from an earlier run is only deleted after you answer yes (or set DR_DRILL_REPLACE=1), never any other cluster, and that no refusal before the drill starts (you said no, the e2e lock is held, the delete failed) ever deletes a kubeconfig you kept."
   - id: E2
     kind: live
-    proves: [M1, M3]
-    intent: "On the M2, after the fix is promoted: `make dr-drill` starts with the hostname still drifted, and when a kept dr-drill cluster is present it asks before deleting it. Run by the operator; Claude reads the drill output."
+    proves: [M3, N1, N2]
+    intent: "On the M2, after the fix is promoted: `make dr-drill` passes the host guard, and when a dr-drill cluster kept by DR_DRILL_KEEP=1 is present it asks before deleting it, and answering no leaves both the cluster and its kubeconfig. Run by the operator; Claude reads the drill output. (The drifted-name case is proven offline only: the operator reset HostName on the M2 on 2026-12-08.)"
 interface:
   - bin/dr-drill (_dr_drill_cluster_listed, _dr_drill_offer_replace, DR_DRILL_REPLACE)
 ```

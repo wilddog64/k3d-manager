@@ -1,3 +1,4 @@
+- 2026-12-09: PROMOTED aac591fb (tw-stock v0.0.20 live at 945593d; /ask egress + env-allowlist live checks now due). dr-drill spec rev 2 (Neon findings applied, 48/48, 8/8 mutants) intents approved; hub-deploy rc1 log P3 captured.
 - 2026-12-09: tw-stock-demo v0.0.20 PR #22 merged 945593d; ApplicationSet pin bumped (hub-deploy owed, then E2 at next weekday 12:30Z).
 - 2026-12-09: drill metrics hand-pushed to hub Pushgateway (operator OK); tw-stock-demo main enforce_admins off (operator request) for PR #22 admin merge.
 - 2026-12-09: tw-stock-demo v0.0.20 release PR #22 opened (CI green a66c13b); Neon PR review brief; dr-drill-publish retry gap captured (P2 proposed).
