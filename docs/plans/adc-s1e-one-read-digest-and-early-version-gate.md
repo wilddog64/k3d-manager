@@ -1,6 +1,6 @@
 # adversary-checks — allowlist digest from the same read; gitleaks version gate before the clone (Luna)
 
-**Status:** IN PROGRESS — rev 3 (Fable + Neon blind reviews applied 2026-12-09) — intents approved, dispatched
+**Status:** LANDED — adversary-checks@bd34d842 (auto: land 2026-12-09; verify pending); rev 3 (Fable + Neon blind reviews applied 2026-12-09) — intents approved, dispatched
 **Intent approved:** operator, 2026-12-09
 **Intent approval words:** "approved" (after the rev 3 intents were shown in full)
 **Parent:** `docs/plans/adversary-checks-harness-bootstrap.md` (two slice 1 review nits, batched by area). The parent is not visible to the worker; everything needed is inlined here.
