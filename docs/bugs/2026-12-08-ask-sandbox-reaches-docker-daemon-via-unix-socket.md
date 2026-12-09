@@ -5,7 +5,7 @@
 **Introduced by:** pre-existing (the OS sandbox profile never denied network or unix-socket connects)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** live check — since 2026-12-09 (probe 2026-12-09: `curl --unix-socket /var/run/docker.sock …` was refused by the command filter, rc 1, logged `blocked`; the sandbox socket rule itself is still untested — needs a filter-allowed client, e.g. `nc -U`, operator OK pending)
+**Waiting on:** operator decision — since 2026-12-09 (probes 2026-12-09 on m5, aac591fb5: `curl --unix-socket /var/run/docker.sock …` 02:25Z and `nc -U -w 2 /var/run/docker.sock` 02:34Z both refused by the command filter, rc 1, logged `blocked`, positive control allowed; the socket is a symlink to `~/.orbstack/run/docker.sock`. The sandbox profile's own socket rule is unreachable through the wrapper; testing it needs a socket client run under the deployed profile directly, or acceptance on filter + offline evidence)
 **Prior art:** `docs/bugs/2026-12-08-ask-bash-denylist-bypassed-by-shell-reading-code-network-egress-open.md` (grep `docker.sock|unix socket` in docs/bugs/*ask*: none; `make find-similar-docs` unavailable, no embeddings credential) — related, different path; same fix
 **Category:** security, OWASP A01 / A05; zero-trust track
 
