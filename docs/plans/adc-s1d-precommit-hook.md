@@ -1,6 +1,6 @@
 # adversary-checks — pre-commit secret hook with pinned gitleaks (Luna)
 
-**Status:** IN PROGRESS — rev 3 (Fable + Neon blind reviews applied 2026-12-09) — intents approved, dispatched
+**Status:** LANDED — adversary-checks@d86032dc (auto: land 2026-12-09; verify pending); rev 3 (Fable + Neon blind reviews applied 2026-12-09) — intents approved, dispatched
 **Intent approved:** operator, 2026-12-09
 **Intent approval words:** "approved" (after the rev 3 intents were shown in full)
 **Parent:** `docs/plans/adversary-checks-harness-bootstrap.md` (follow-up from slice 1: a GitHub Free private repo has no secret scanning, so the hook is the main local guard; its limits: `git commit --no-verify`, inline `gitleaks:allow` and a `.gitleaksignore` bypass it, and a linked worktree has no `tools/` so it fails closed there). The parent is not visible to the worker; everything needed is inlined here.
