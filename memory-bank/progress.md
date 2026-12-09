@@ -1,3 +1,4 @@
+- 2026-12-09: tsd-v0021-sc2319 LANDED 3e06a0b5, offline_tested, CI shellcheck test passed; CI still red on pre-existing test_deploy_order SIGPIPE race (child A stub) → bug doc + test-only fix spec (proven); intent asked.
 - 2026-12-09: tw-stock-demo CI red on fdf63aa (SC2319 under CI shellcheck 0.9.0; local 0.12.0 passes) → bug doc + 4-line fix spec (proven both versions, 38 tests pass); intent approval asked.
 - 2026-12-09: tsd-v0021b-demo-host-undo LANDED tw-stock-demo@fdf63aa3, offline_tested (2 corrections; 28/29 mutants); live E2-E4 after kgi-vm install.
 - 2026-12-09: child B undo intents approved (operator); dispatched tsd-v0021b-demo-host-undo to Luna (tw-stock-demo v0.0.21). Off-host backup storage: operator asking friend.

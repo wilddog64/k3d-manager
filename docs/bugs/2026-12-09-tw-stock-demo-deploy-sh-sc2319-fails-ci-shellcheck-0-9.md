@@ -1,11 +1,10 @@
 # tw-stock-demo: deploy.sh restore trap fails CI shellcheck 0.9.0 (SC2319); local shellcheck 0.12.0 passes
 
-**Status:** OPEN — captured 2026-12-09 by Claude from tw-stock-demo CI on `v0.0.21` head `fdf63aa`; fix spec below
+**Status:** VERIFIED — tw-stock-demo@3e06a0b5 (offline_tested 2026-12-09; CI shellcheck 0.9.0 test passed on 3e06a0b). Was: OPEN — captured 2026-12-09 by Claude from tw-stock-demo CI on `v0.0.21` head `fdf63aa`
 **Priority:** P2
 **Introduced by:** tw-stock-demo@fdf63aa3 (`tsd-v0021b-demo-host-undo`)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** yes (Neon)
-**Waiting on:** fix running — since 2026-12-09
 **Intent approved:** operator, 2026-12-09
 **Intent approval words:** "Approved" (E1 as worded)
 **Prior art:** exact-slug glob `*shellcheck*`, `*sc2319*` and a text search of `docs/bugs`/`docs/issues` for shellcheck-version issues: no match; `make find-similar-docs` not run (embeddings credential unavailable in this session)
@@ -97,3 +96,10 @@ interface:
 The verification gate should lint with CI's shellcheck version: run `koalaman/shellcheck:v0.9.0` (pinned by digest)
 next to the local one in `/verify-dispatch` for tw-stock-demo, or pin shellcheck in CI to the local version. Captured
 here for the next groom.
+
+## Verification
+
+- 2026-12-09 (Claude): diff = the four lines; the existing `test_real_restore_guarded_and_recovers` already kills the
+  status-lost mutant, so no test was added. shellcheck 0.9.0 (pinned digest) and 0.12.0 clean; gate green; CI on
+  `3e06a0b`: the shellcheck test passed. That CI run failed on a separate pre-existing race:
+  `docs/bugs/2026-12-09-tw-stock-demo-test-deploy-order-sigpipe-race.md`.
