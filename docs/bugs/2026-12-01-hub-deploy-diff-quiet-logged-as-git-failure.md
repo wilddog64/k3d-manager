@@ -30,3 +30,9 @@ the exit-1 line is noise.
 
 - Call `git diff --quiet` directly (no `_run_command`) and branch on 0 / 1 / other, failing or warning on >1.
 - Or a `_run_command` quiet flag for expected exit codes, upstream in lib-foundation first.
+
+## Recurrence
+
+- 2026-12-09, `make hub-deploy REF=aac591fb` on m5 (4c801d4..aac591f): same line for the webhook watch list
+  (`bin/k3dm-webhook bin/k3dm-cloud-bridge scripts/lib/webhook/ scripts/lib/hermes/`), then a correct restart and a
+  clean summary. Still triaged into the v1.49.0 hub-deploy batch, not yet dispatched.
