@@ -1,6 +1,6 @@
 # adversary-checks: the documented `python3 -I -m adversary_checks` cannot import the package
 
-**Status:** LIVE-VERIFIED — fix 89bfd81 on `fix-launcher` (Luna `adc-launcher-fix`; Claude verified 2026-12-09: 31/31 plain and under -I, 3 new tests red on 330105a, mutants cwd-first / no-insert / cli root=cwd killed; offline_tested + live_verified marks); PR fix-launcher → main open
+**Status:** LIVE-VERIFIED — fix 89bfd81 on `fix-launcher` (Luna `adc-launcher-fix`; Claude verified 2026-12-09: 31/31 plain and under -I, 3 new tests red on 330105a, mutants cwd-first / no-insert / cli root=cwd killed; offline_tested + live_verified marks); merged to main 84f4885 (PR #2, 2026-12-09)
 **Live evidence:** 2026-12-09 · run E2 · env m4-air.local · scenario launcher-from-k3d-manager-cwd-refuse-linux-scan-k3d-manager · commit 89bfd81 · proves E2
 **Live evidence detail:** env m4-air.local (12:20Z), Python 3.13.6, gitleaks 8.30.1 (archive sha256 b40ab0ae… = TOOLS.md, binary = archive member) · scenario `python3 -I <checkout>/bin/adversary-checks run secret-exposure --target …` from the k3d-manager folder: torvalds/linux refused rc 3; wilddog64/k3d-manager findings 224 rc 1 (same count and rule classes as slice 1 E2 on b1b7818, already triaged as placeholders/fixtures); both results in the checkout's results/ at 0600; no mirror left; nothing new in cwd · commit 89bfd81 · proves E2
 **Fix commit:** 89bfd81
