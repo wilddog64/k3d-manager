@@ -103,7 +103,7 @@ systems, making us the attacker and liable.
 1. **Repository files:** `CHARTER.md` (Goal and What NOT above, verbatim), `README.md`, "All rights reserved"
    `LICENSE`, `.gitignore` (`results/` only; **no** local override file), `TOOLS.md` (pin, checksum, capture),
    `targets.toml` (slice 1: our 11 public repos, `kind = "own"`).
-2. **Python 3.11+ stdlib only**, package `adversary_checks/`, run as `python3 -I -m adversary_checks` (isolated mode:
+2. **Python 3.11+ stdlib only**, package `adversary_checks/`, run as `python3 -I bin/adversary-checks` (launcher added by the 2026-12-09 entry-point bug fix, 89bfd81; isolated mode:
    no cwd or `PYTHONPATH` shadowing):
    - `scope.py` — pure `Scope.from_toml_text(text)` and `Scope.require(target)` (unit-test seam) plus
      `load_default_scope()`, which opens the package's own `targets.toml` with `O_NOFOLLOW`, refuses a symlink or
@@ -218,7 +218,7 @@ evidence:
     proves: [M1, M3, N3, N6, N7]
     intent: "In the m2 VM, run by the operator or Claude: the new repo shows as private before its first push; scanning our 11 public repos gives pass or redacted findings and leaves no repo copy behind; a repo we do not own is refused with nothing downloaded (VM egress blocked for that run, same refusal)."
 interface:
-  - python3 -I -m adversary_checks run secret-exposure (--target owner/name | --all); exit 0/1/2/3
+  - python3 -I bin/adversary-checks run secret-exposure (--target owner/name | --all); exit 0/1/2/3
   - targets.toml (kind own; any other kind refused in slice 1)
   - results/<YYYYMMDDTHHMMSSZ>-secret-exposure-<owner>__<name>-<id>.json
 ```

@@ -1,11 +1,13 @@
 # adversary-checks: the documented `python3 -I -m adversary_checks` cannot import the package
 
-**Status:** OPEN — captured 2026-12-09 during slice 1 E2 (live)
+**Status:** LIVE-VERIFIED — fix 89bfd81 on `fix-launcher` (Luna `adc-launcher-fix`; Claude verified 2026-12-09: 31/31 plain and under -I, 3 new tests red on 330105a, mutants cwd-first / no-insert / cli root=cwd killed; offline_tested + live_verified marks); PR fix-launcher → main open
+**Live evidence:** 2026-12-09 · run E2 · env m4-air.local · scenario launcher-from-k3d-manager-cwd-refuse-linux-scan-k3d-manager · commit 89bfd81 · proves E2
+**Live evidence detail:** env m4-air.local (12:20Z), Python 3.13.6, gitleaks 8.30.1 (archive sha256 b40ab0ae… = TOOLS.md, binary = archive member) · scenario `python3 -I <checkout>/bin/adversary-checks run secret-exposure --target …` from the k3d-manager folder: torvalds/linux refused rc 3; wilddog64/k3d-manager findings 224 rc 1 (same count and rule classes as slice 1 E2 on b1b7818, already triaged as placeholders/fixtures); both results in the checkout's results/ at 0600; no mirror left; nothing new in cwd · commit 89bfd81 · proves E2
+**Fix commit:** 89bfd81
 **Priority:** P2 — the CLI does not start as documented; workaround: run through `runpy` with the repo root inserted
 **Introduced by:** docs/plans/adversary-checks-harness-bootstrap.md slice 1 rev 2 (mandated `python3 -I -m adversary_checks`)
 **Should have been caught by:** spec (and an offline test that runs the real entry point as a subprocess)
 **Introducing change reviewed:** yes (both) — Fable and Neon reviewed rev 1; rev 2 added `-I` from their findings and was not re-reviewed
-**Waiting on:** fix running — since 2026-12-09
 **Project:** OOB, `wilddog64/adversary-checks` (private), slice 1 merged to `main` 330105a (PR #1)
 **Prior art:** none above threshold (not run: new repo, new symptom)
 **Intent approved:** operator, 2026-12-09

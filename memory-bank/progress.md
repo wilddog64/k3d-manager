@@ -101,3 +101,4 @@
 - 2026-12-07 — Filed: analyze-routing ECONNRESET flake (P3); slack-cap bash 3.2 Recurrence (orphan run holds port 17443 and breaks pre-push). Idea row: first-pass spec scorecard (Uber PRD reviewer).
 - 2026-12-09 12:10Z: adversary-checks launcher fix spec (k3d-manager 214dadea, intents pending); adversary-checks PR #1 slice-1 → main opened.
 - 2026-12-09 12:18Z: adversary-checks PR #1 merged (330105a); launcher fix dispatched (adc-launcher-fix, Luna) on fix-launcher; dr-drill E2 yes-path live, no-path owed.
+- 2026-12-09 12:25Z: adversary-checks launcher fix LIVE-VERIFIED (89bfd81, marks recorded); PR #2 open.
