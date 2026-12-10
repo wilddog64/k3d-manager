@@ -1,9 +1,9 @@
 # tw-stock-demo v0.0.21 child G — demo-host Grafana through a Cloudflare Tunnel behind Cloudflare Access
 
-**Status:** READY — rev 3; dispatch held until the operator decides the Protect-with-Access egress question, 2026-12-10 (Claude); Fable + Neon blind reviews folded in; intents pending
+**Status:** READY — rev 4, 2026-12-10 (Claude); Fable + Neon blind reviews folded in; intents pending
 **Parent:** `docs/plans/tw-stock-demo-v0.0.21-realtime-intraday-demo.md`; builds on children A–F (F's gzip applies here too)
 **Approval:** operator 2026-12-10: "so can you spec out the proposal changes and have Fable/Neon review then send me an intents?" (proposal: Cloudflare Tunnel + Access for the friend's browser)
-**Scope exception (approved, operator 2026-12-10, "all approved"):** add exactly `198.41.192.0/24` and `198.41.200.0/24` (Cloudflare tunnel edges) to `allowed_ips` in `tests/test_demo_host.py:932` — the identifier scan otherwise refuses the egress policy. No other assertion change.
+**Scope exception (approved, operator 2026-12-10: "updating test_demo_host_install_remote.py, and replace two approved test range approved"; replaces the two-range exception approved earlier the same day with "all approved"):** add exactly Cloudflare's 15 published IPv4 ranges (P9) to `allowed_ips` in `tests/test_demo_host.py:932` — the identifier scan otherwise refuses the egress policy. No other assertion change.
 **Intent approved:** operator, 2026-12-10
 **Intent approval words:** "all approved" (operator, 2026-12-10, answering: approve E1/E2 for child F, E1/E2 for child G, and the two Cloudflare ranges in the identifier-scan test)
 **Repo / branch:** `tw-stock-demo`, `v0.0.21` (base: child F's landed head)
@@ -37,7 +37,7 @@ nearest edge terminates TLS (HTTP/2–3). The later KGI real-time data (two view
 - `install-remote.sh:112` public probe must keep finding every listed port closed: cloudflared opens none.
 - Identifier scan `tests/test_demo_host.py:931-941` covers every file under `deploy/demo-host/`: IPs only from
   `allowed_ips`; dotted words only from `allowed_hosts` or `*.svc.cluster.local`. Hence `--metrics :2000` (no `0.0.0.0`),
-  no `cloudflareaccess.com`/`argotunnel.com` literals in repo files, and the scope exception above for the two edge ranges.
+  no `cloudflareaccess.com`/`argotunnel.com` literals in repo files, and the scope exception above for Cloudflare's published ranges.
 
 ## Proofs (external behaviour)
 
@@ -50,6 +50,7 @@ nearest edge terminates TLS (HTTP/2–3). The later KGI real-time data (two view
 | P5 | Token alphabet: standard base64 (`+`, `/` occur) | `management/token.go:104` `base64.StdEncoding`; ASCII JSON yields `+`/`/` (e.g. `"~~~"` → `fn5+`, `"?>"` → `Pz4=`) — Fable's contrary claim was wrong, Neon right |
 | P6 | Edges: `_v2-origintunneld._tcp.argotunnel.com` SRV → `region1/region2.v2.argotunnel.com:7844`, A records in `198.41.192.0/24` and `198.41.200.0/24` | `dig`, m4, 2026-12-10 |
 | P7 | Default transport is QUIC (UDP 7844) with fallback | `connection/protocol.go:133` (Fable) → pin `--protocol http2` so TCP 7844 suffices |
+| P9 | "Protect with Access" makes cloudflared fetch the Access signing keys over HTTPS from `https://<team>.cloudflareaccess.com/cdn-cgi/access/certs`; that name resolves into Cloudflare's published ranges; the tunnel edges (P6) sit inside `198.41.128.0/17` | `ingress/middleware/jwtvalidator.go:18-43` @ `2026.12.0`; `https://www.cloudflare.com/ips-v4` (15 ranges: 173.245.48.0/20, 103.21.244.0/22, 103.22.200.0/22, 103.31.4.0/22, 141.101.64.0/18, 108.162.192.0/18, 190.93.240.0/20, 188.114.96.0/20, 197.234.240.0/22, 198.41.128.0/17, 162.158.0.0/15, 104.16.0.0/13, 104.24.0.0/14, 172.64.0.0/13, 131.0.72.0/22), `dig cloudflareaccess.com` → `104.19.194.29`, `104.19.195.29` (in `104.16.0.0/13`), m4 2026-12-10. Operator chose option A (allow) over dropping origin validation |
 | P8 | **Pending, live (E2):** an Access-protected hostname answers unauthenticated requests (any path) with a redirect to the team's Access login, never origin content; with "Protect with Access" on the route, cloudflared rejects requests lacking a valid Access JWT | E2 probes |
 
 ## Change
@@ -61,8 +62,8 @@ Document 0 is the Namespace (asserted). Contents:
 - Namespace `demo-edge`, `pod-security.kubernetes.io/enforce: restricted`.
 - NetworkPolicy `default-deny` (`podSelector: {}`, Ingress + Egress, no rules).
 - NetworkPolicy `allow-dns` — as `kgi-collector-netpol.yaml`.
-- NetworkPolicy `allow-egress-cloudflare` — `podSelector: {matchLabels: {app: cloudflared}}`; egress TCP 7844 to
-  `ipBlock` `198.41.192.0/24` and `198.41.200.0/24` only.
+- NetworkPolicy `allow-egress-cloudflare` — `podSelector: {matchLabels: {app: cloudflared}}`; egress TCP 7844 and
+  TCP 443 to `ipBlock` entries for exactly Cloudflare's 15 published IPv4 ranges (P9) and nothing else.
 - NetworkPolicy `allow-egress-grafana` — `podSelector: {matchLabels: {app: cloudflared}}`; egress TCP 3000 to **one**
   `to` entry combining `namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: stock-demo}}` and
   `podSelector: {matchLabels: {app: grafana}}` (AND, not two OR entries).
@@ -116,7 +117,8 @@ README `## Public link (Cloudflare)`, in this order (fail-closed at Cloudflare, 
 1. Create the Access application for the hostname (whole hostname, empty path) with one Allow policy naming exactly the
    two emails; one-time-PIN login. Create it **before** any route.
 2. Create the remotely managed tunnel and its public hostname route to `http://grafana.stock-demo.svc.cluster.local:3000`;
-   turn on the route's "Protect with Access" (cloudflared then checks the Access token at the origin).
+   turn on the route's "Protect with Access" and paste the Access application's AUD tag and team name (cloudflared
+   then checks the Access token at the origin and rejects requests without one).
 3. Run the one command (installs `demo-edge`; check shows `SKIP`).
 4. `sudo bash deploy/demo-host/bootstrap.sh tunnel-token` in a terminal on the host; paste the token.
 5. `sudo bash deploy/demo-host/bootstrap.sh check` → cloudflared PASS.
@@ -140,7 +142,7 @@ delete ns demo-edge`. Do not write "bypass", "everyone" or a Cloudflare team dom
 | `deploy/demo-host/bootstrap.sh` | §3, §4, §5 |
 | `deploy/demo-host/README.md`, `CHANGELOG.md` | §6 |
 | `tests/test_demo_host_edge.py` | new (tests below) |
-| `tests/test_demo_host.py` | (a) scope exception: add the two edge CIDRs to `allowed_ips` (`:932`); (b) stub-only: `test_bootstrap_kubeconfig_write` (`:789-847`) kubectl stub answers `get secret cloudflared-token` with `NotFound` (rc 1, `Error from server (NotFound)`); `test_check_cluster_skips_egress_when_probe_not_ready` (`:850-875`) kubectl stub answers the same `NotFound`, and `exec` of the probe in `-n demo-edge` exits 1 (blocked) while its DNS control exits 0 |
+| `tests/test_demo_host.py` | (a) scope exception: add the 15 published Cloudflare ranges to `allowed_ips` (`:932`); (b) stub-only: `test_bootstrap_kubeconfig_write` (`:789-847`) kubectl stub answers `get secret cloudflared-token` with `NotFound` (rc 1, `Error from server (NotFound)`); `test_check_cluster_skips_egress_when_probe_not_ready` (`:850-875`) kubectl stub answers the same `NotFound`, and `exec` of the probe in `-n demo-edge` exits 1 (blocked) while its DNS control exits 0 |
 | `tests/test_demo_host_apparmor.py` | stub-only: the kubectl stub in `setup_install` (`:93`, used by `:99`, `:112`) and the `check_cluster` test (`:120-143`) kubectl stub get the same `NotFound` answer and `demo-edge` probe answers |
 | `tests/test_demo_host_https.py` (child F) | stub-only: same `NotFound` + `demo-edge` probe answers where `install_host`/`check_cluster` run |
 
@@ -152,14 +154,14 @@ Any other existing test that needs a change: stop and report.
 - **Namespace `demo-edge` + NetworkPolicies:** writer `write_platform`; readers kube-apiserver, k3s network-policy controller, `check_cluster`.
 - **Grafana Service `stock-demo/grafana:3000`:** new reader cloudflared (cluster DNS); unchanged.
 - **AppArmor profile `stock-demo-default`** (`deploy/demo-host/apparmor/stock-demo-default`): new reader `edge-cloudflared.yaml` and the egress probe pod; retiring or renaming the profile must update them.
-- **`tests/test_demo_host.py` `allowed_ips`:** two additions (scope exception).
+- **`tests/test_demo_host.py` `allowed_ips`:** 15 additions (scope exception).
 - **Cloudflare dashboard objects (Access app/policy, tunnel, route):** operator-owned, outside the repo; E2 proves them.
 
 ## New tests (`tests/test_demo_host_edge.py`)
 
 1. `test_edge_manifests_locked_down` — parse both YAML files: doc 0 is the restricted Namespace; exactly the four
-   NetworkPolicies; both allow policies select `app: cloudflared`; cloudflare egress is TCP 7844 to exactly the two
-   /24s; grafana egress is one `to` entry with both selectors; Deployment fields exact (replicas 1, Recreate, image P1,
+   NetworkPolicies; both allow policies select `app: cloudflared`; cloudflare egress is TCP 7844 and 443 to exactly the
+   15 published ranges (list pinned in the test); grafana egress is one `to` entry with both selectors; Deployment fields exact (replicas 1, Recreate, image P1,
    args exact, `TUNNEL_TOKEN_FILE`, secret volume `0440` read-only, no `env` value or `secretKeyRef` holding a token,
    securityContext fields incl. `allowPrivilegeEscalation: false`, `runAsGroup`, `fsGroup`, Localhost AppArmor,
    readiness `/ready` port 2000); no Service/Ingress object and none of the host-* keys.
@@ -193,7 +195,7 @@ must:
   - id: M1
     text: the operator and the one named friend open https://<hostname>/ in any browser, sign in to Cloudflare Access with an emailed one-time code, then see the Grafana login and the demo dashboards
   - id: M2
-    text: cloudflared runs as one locked-down connector that can reach only Cloudflare's tunnel edges and Grafana, and bootstrap check reports it ready (or skipped when no token is set)
+    text: cloudflared runs as one locked-down connector that can reach only Cloudflare's published addresses (tunnel edges and Access keys) and Grafana, and bootstrap check reports it ready (or skipped when no token is set)
 must_not:
   - id: N1
     text: anyone not on the Access list reaches Grafana (no bypass, origin reachable without Access, anonymous Grafana), or the VM opens an inbound port
@@ -209,12 +211,12 @@ evidence:
     kind: offline
     proves: [M2, N1, N2, N3]
     command: by Claude - env -i pytest -q -rs tests/ on m4 under bash 5 and /bin/bash 3.2, shellcheck v0.9.0, pyflakes 3.2.0; pre-fix red; named mutants applied (count==1) and red
-    intent: "Before anything touches the demo host, tests on a laptop show the new connector is a single locked-down program that can only talk to Cloudflare's tunnel servers and the dashboard, that the key you paste can never show up on screen, in logs, in settings or anywhere else, and that the checks catch a missing, doubled or broken connector."
+    intent: "Before anything touches the demo host, tests on a laptop show the new connector is a single locked-down program that can only talk to Cloudflare and the dashboard, that the key you paste can never show up on screen, in logs, in settings or anywhere else, and that the checks catch a missing, doubled or broken connector."
   - id: E2
     kind: live
     by: operator (creates the Access app first, then tunnel and route with Protect-with-Access, in the Cloudflare dashboard; runs the one command; pastes the token at the host prompt; signs in) and Claude (read-only probes, no credentials)
     proves: [M1, M2, N1]
-    check: in README order - Access app with two emails, then tunnel + route + Protect with Access; make demo-host-install (check shows SKIP); sudo bash deploy/demo-host/bootstrap.sh tunnel-token on the host; bootstrap check shows cloudflared PASS; Claude from m4 with a User-Agent finds https://<hostname>/ and https://<hostname>/api/health both answer unauthenticated requests with a redirect to the Access login and never Grafana content; child C E3 public probe still finds every listed port closed; operator signs in with the emailed code and sees the Grafana login, then the dashboard; the friend does the same from Taiwan
+    check: in README order - Access app with two emails, then tunnel + route + Protect with Access; make demo-host-install (check shows SKIP); sudo bash deploy/demo-host/bootstrap.sh tunnel-token on the host; bootstrap check shows cloudflared PASS; Claude from m4 with a User-Agent finds https://<hostname>/ and https://<hostname>/api/health both answer unauthenticated requests with a redirect to the Access login and never Grafana content; Claude reads the cloudflared log (read-only) for the origin Access validation being active; child C E3 public probe still finds every listed port closed; operator signs in with the emailed code and sees the Grafana login, then the dashboard; the friend does the same from Taiwan
     intent: "You first set up the two-person guest list in Cloudflare, then the link, then run the usual install and paste the connection key into the demo host yourself; Claude checks that a stranger opening the link (any page of it) only ever sees Cloudflare's sign-in page and that no port on the VM opened; then you and your friend each sign in with a code sent to your email and see the dashboard."
 interface:
   - https://<hostname>/ (Cloudflare Access, then Grafana login)
@@ -238,3 +240,5 @@ interface:
   M-f mapped to test 1 only; zero-pod count. **Open:** "Protect with Access" makes cloudflared fetch Access keys over
   HTTPS (`ingress/middleware/jwtvalidator.go:18-43` @ 2026.12.0, `https://<team>.cloudflareaccess.com/cdn-cgi/access/certs`),
   which the 7844-only egress blocks — operator decision.
+- rev 4 (Claude, 2026-12-10): operator chose option A: egress TCP 7844 + 443 to Cloudflare's 15 published IPv4 ranges
+  (P9); scope exception replaced (15 ranges instead of 2); AUD tag step in README; E2 reads the origin-validation log line.

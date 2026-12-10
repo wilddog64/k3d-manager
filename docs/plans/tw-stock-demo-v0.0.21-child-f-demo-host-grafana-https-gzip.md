@@ -136,7 +136,7 @@ Write the address as `https://<machine>.<tailnet DNS name>/` — never the liter
 | `deploy/demo-host/README.md` | §6 |
 | `CHANGELOG.md` | §7 |
 | `tests/test_demo_host_https.py` | new (tests below) |
-| `tests/test_demo_host_install_remote.py` | **scope exception (pending operator):** `:181` `len(x.calls())==3` → `==4`; `:304` expected list gains `"browser-check"` after `"status"`. Nothing else |
+| `tests/test_demo_host_install_remote.py` | **scope exception (approved, operator 2026-12-10: "updating test_demo_host_install_remote.py, and replace two approved test range approved"):** `:181` `len(x.calls())==3` → `==4`; `:304` expected list gains `"browser-check"` after `"status"`. Nothing else |
 | `tests/test_demo_host.py` | stub-only: `test_bootstrap_kubeconfig_write` (`:789-822`) `tailscale` stub (`:799`) also answers `status --json --peers=false` (`Self.DNSName` `demo.example-tailnet.ts.net.`, `CertDomains` `["demo.example-tailnet.ts.net"]`), `serve --bg …` (exit 0, logged), `serve status --json` (valid config); add `timeout` (pass-through) and `curl` (exit 0) stubs. `test_check_cluster_skips_egress_when_probe_not_ready` (`:850-875`) gets a `tailscale` stub answering `ip -4`, `status --json --peers=false`, `serve status --json` (valid). `:829` unchanged (preflight only) |
 | `tests/test_demo_host_apparmor.py` | stub-only: install-path command strings (`:99`, `:112`) add `install_tailscale_serve() { :; };`; the `check_cluster` test (`:120-143`) gets the same `tailscale` stub |
 
@@ -227,6 +227,6 @@ interface:
   `tailscale` stub at `:850`, `:829` dropped; CT-log disclosure and accept-dns in E2; uninstall removes the 443 grant;
   P6 proven from netstack source; exact Funnel regexes for test 8; more mutants.
 - rev 3 (Claude, 2026-12-10): Neon round 2 READY WITH FIXES; folded in: the install-remote assertions at `:181`/`:304`
-  (scope exception, pending operator); tool checks moved from `preflight` into `install_tailscale_serve`; warm-up prints
+  (scope exception, approved by the operator 2026-12-10); tool checks moved from `preflight` into `install_tailscale_serve`; warm-up prints
   nothing and sleeps between tries; `CertDomains` captured before `grep`; stdin proof in test 2; scan rule covers
   `deploy.sh` and comments; Files line range fixed.
