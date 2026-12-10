@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.21 child F — demo-host Grafana over tailnet HTTPS (HTTP/2) with gzip
 
-**Status:** READY — rev 3, 2026-12-10 (Claude); Fable + Neon blind reviews folded in; intents pending
+**Status:** LANDED — tw-stock-demo@d2ecfee9 (auto: land 2026-12-09; verify pending); rev 3, 2026-12-10 (Claude); Fable + Neon blind reviews folded in; intents pending
 **Parent:** `docs/plans/tw-stock-demo-v0.0.21-realtime-intraday-demo.md`; builds on children A (bootstrap), C (one-command install), D (AppArmor), E (KUBECONFIG export)
 **Approval:** operator 2026-12-10: "the browser is a common for human to view and see what happen. so can you spec out the proposal changes and have Fable/Neon review then send me an intents?"
 **Intent approved:** operator, 2026-12-10
