@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.21 child D — demo host AppArmor profile that lets container processes signal each other
 
-**Status:** READY — rev 2, 2026-12-10 (Claude); Neon round 1 (READY WITH FIXES, 6 blocking) folded; intents approved; **dispatch gated on proof P6** (operator run on the demo host; a P6 failure sends this back to the bug); child C landed (c2ae123), so no file overlap remains
+**Status:** READY — rev 2, 2026-12-10 (Claude); Neon round 1 (READY WITH FIXES, 6 blocking) folded; intents approved; P6 PASS 2026-12-10 (operator run on the demo host), dispatch unblocked; child C landed (c2ae123), so no file overlap remains
 **Parent:** `docs/plans/tw-stock-demo-v0.0.21-realtime-intraday-demo.md`; enabling work for child A/B/C live evidence
 **Bug:** `docs/bugs/2026-12-09-tw-stock-demo-demo-host-postgres-apparmor-signal-denied.md` (P1, diagnosed 2026-12-10)
 **Approval:** operator 2026-12-10: "yes, go ahead to write a fix spec for option a as v0.0.21 child"
@@ -40,7 +40,7 @@ upstream's. Remove it once k3s bundles the fixed containerd.
 | P4 | Survives reboot before pods start | `apparmor.service` (`DefaultDependencies=no`, `Before=sysinit.target`, `ExecStart=/lib/apparmor/apparmor.systemd reload`) loads every profile under `/etc/apparmor.d`; `k3s.service` is `After=sysinit.target`. Demo host, read-only, 2026-12-10. |
 | P5 | Hub unaffected | The hub's ArgoCD app (`k3d-manager` `scripts/etc/argocd/applicationsets/tw-stock-demo.yaml:29-34`) renders the repo-root `kustomization.yaml`, which reads `deploy/postgres.yaml`, `deploy/jobs.yaml`, `deploy/live.yaml` directly. Those files are not changed; only the demo-host overlay is patched. |
 | P7 | Profile compiles on the host's parser | `apparmor_parser -Q -K` (compile only: no kernel load, no cache) as the deployer on the demo host, 2026-12-10, AppArmor 5.0.2, on `docs/assets/2026-12-10-stock-demo-default.apparmor`: rc 0; `-p` output keeps both `//&unconfined` rules; temp file removed. |
-| P6 | **Does a Localhost profile get the stacked label too, and does the stacked-peer rule then allow the signal?** | **Pending — operator, on the demo host, before dispatch** (script below). Expected: profile pod label `stock-demo-default//&unconfined (enforce)`, in-pod `kill` succeeds (`rc=143`); control pod under the runtime default: `kill` fails `Permission denied`. If the label is not stacked, or the kill still fails, this spec is wrong and goes back to the bug. |
+| P6 | **Does a Localhost profile get the stacked label too, and does the stacked-peer rule then allow the signal?** | **PASS — operator on the demo host, 2026-12-10** (k3s v1.37.3+k3s1, containerd v2.3.7-k3s1, AppArmor 5.0.2): profile loaded `stock-demo-default (enforce)`; localhost pod label `stock-demo-default//&unconfined (enforce)`, in-pod kill `Terminated`, `rc=143`; control (RuntimeDefault) pod label `cri-containerd.apparmor.d//&unconfined (enforce)`, in-pod kill `sh: can't kill pid 13: Permission denied`, `kill-failed`. Both pods deleted and the profile unloaded by the script's trap
 
 ### P6 script (operator; sudo; nothing persists: `/tmp` file, unloaded at the end)
 
