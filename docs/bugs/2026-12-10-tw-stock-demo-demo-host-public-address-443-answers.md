@@ -1,11 +1,11 @@
 # tw-stock-demo demo host: the site's public address answers on TCP 443, though the VM listens on 443 only on tailscale0
 
 **Status:** OPEN
-**Priority:** P2 (unknown exposure at the host's network edge; the VM itself is not listening publicly)
+**Priority:** P2 (the host site's router admin page is reachable from the internet; the VM itself is not listening publicly)
 **Introduced by:** unknown
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown
-**Waiting on:** investigation — since 2026-12-10
+**Waiting on:** operator decision — since 2026-12-10
 **Prior art:** none above threshold (exact-slug glob; find-similar-docs not run: Keychain rc 36 in this shell)
 
 ## Finding (Claude, m4, 2026-12-10 ~04:50Z)
@@ -16,13 +16,43 @@ accepts TCP 443: `nc -z` succeeds and `curl -k https://<public-ip>/` returns `30
 `<tailnet-ip>%tailscale0:443` and `[<tailnet-ipv6>]%tailscale0:443` (child F's Serve listener), so the answer does not
 come from the VM's own sockets.
 
-## Hypotheses (ranked, untested)
+## Diagnosis (Claude, m4, 2026-12-10 ~05:10Z, read-only)
+
+Confirmed cause: the site router's own web admin page. `curl -skv https://<public-ip>/` from m4 (no Tailscale exit
+node; route via en0 and the home gateway) negotiated TLS 1.2 with a self-signed certificate
+`O=DrayTek Corp., OU=DrayTek Support, CN=Vigor Router` and answered `302 Location: /weblogin.htm` (the DrayTek Vigor
+login page). Port 80 did not answer. So WAN-side management (HTTPS) is enabled on the DrayTek Vigor router in front of
+the VM. It is not the VM, not k3s, not Tailscale Serve and not cloudflared.
+
+Why it matters: DrayTek Vigor web interfaces have had critical, exploited vulnerabilities (Forescout "DRAY:BREAK",
+2024), and a router admin page on the internet invites password guessing. A compromised router sits in the path of
+the VM's traffic (tailnet and tunnel traffic stay encrypted end to end, but the LAN and the host's other devices do
+not).
+
+Effect on our checks: child C's E3 public probe (and child F's E2 line "443 closed on the public address") will see
+443 open because of the router, not the VM. Read that probe as "the VM exposes nothing" only together with the VM's
+own listener list (`ss -tln`: 443 on tailscale0 only).
+
+## Fix (not ours: the host owner's router)
+
+Operator asks the host owner (friend) to: turn off WAN-side management on the Vigor router (on Vigor firmware this is
+typically System Maintenance → Management, "Allow management from the Internet"; unconfirmed for this model), or limit it
+to an access list, update the router firmware
+to the current release, and change the admin password if it was ever default or shared. No change by Claude to the
+router or the VM.
+
+## Exit condition
+
+From an outside address, TCP 443 on the site's public address no longer answers (or answers only for an allowlisted
+source); recorded as a read-only probe with date, then this doc moves to VERIFIED. The child C E3 probe then reads clean.
+
+## Hypotheses considered
 
 1. The site router (or another device behind it) serves its own HTTPS admin page or a port forward on 443.
 2. Something on m4's path (VPN, captive proxy) intercepts outbound 443 to that address; a probe from a second network would differ.
 3. A NAT forward to the VM that ufw/netstack drops differently by source (least likely: no public listener exists).
 
-## Next probe
+## Original next probe (superseded by the diagnosis)
 
 Child C E3 public probe (`PUBLIC_ADDR=<addr>`) from a non-m4 vantage point, outside market hours; plus the operator
 asking the host owner what the router exposes. Read-only; no change to the router without the owner.
