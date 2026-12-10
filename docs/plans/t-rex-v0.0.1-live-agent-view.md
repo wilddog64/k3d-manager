@@ -38,6 +38,13 @@ review dispatches on `--role review` keeps it that way.
 
 ## Later releases (not in scope)
 
-v0.0.2 Claude Code hooks as live events (sub-agents, permission prompts) through a local receiver; v0.0.3 OSC 7501
-records and a collector shared by TUI and browser; v0.0.4 browser view. Build hosts (Vagrant arm64, ACG CloudFormation
-x86_64) when a second OS is needed.
+Operator, 2026-12-10: "Might consider adding ssh and tmux like function in next two releases".
+- v0.0.2 tmux-like panes (local): each pane a real PTY; split, focus, detach and reattach with sessions surviving the
+  UI (owner-only socket); OSC 7501 parsed from each pane's output so agents that report status light up their pane.
+  First interactive release: its spec carries a threat model (pane powers, session socket protection, hostile output
+  contained in its pane).
+- v0.0.3 SSH: remote panes through the system OpenSSH (existing keys, agent, known_hosts; strict host-key checking;
+  no own SSH crypto); hosts from configuration, never hard-coded.
+- v0.0.4 Claude Code hooks as live events and the shared collector (was v0.0.2/v0.0.3).
+- v0.0.5 browser view (was v0.0.4).
+Build hosts (Vagrant arm64, ACG CloudFormation x86_64) when a second OS is needed.
