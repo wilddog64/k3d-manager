@@ -1,4 +1,4 @@
-## Handoff — 2026-12-10 ~15:40 PST — power watch dispatched to Luna — START HERE
+## Handoff — 2026-12-10 ~15:55 PST — power watch dispatch incomplete, split owed — START HERE
 
 - **Operator:** at home, m4. Only they can: approve intents, live checks (unplug m4, iMessage first-run Allow on m5),
   `make install-sudoers` on m4/m5, hub promote, merges. Restarting the session for a Claude Code upgrade.
@@ -7,8 +7,9 @@
    blocking + 6 should + nit, all verified and folded: sudo/pmset stubs in setup, exact-word PROFILE Make check
    (bare filter bypass proven), independent threshold/text/LPM steps + test 18, plug-in before LPM-off, child
    stderr discarded, Darwin elif in install_sudoers.bats:145); review run closed. Intents approved (operator
-   2026-12-10); DISPATCHED to Luna as `v150-laptop-power-watch` (spec 7c40580f). Next: verify-dispatch, land, then
-   operator live E2-E4 on m4. Design: stationary m4/m5 Slack at
+   2026-12-10); dispatched whole to Luna as `v150-laptop-power-watch` (spec 7c40580f): exited 0 after 88 s with ONLY Change 1c done
+   (sudoers rules + test 17, diff correct bar one missing `|| false`); Luna says incomplete. Not landed. Next: operator
+   decides split into child specs (Claude's miss: spec too large for one dispatch). Design: stationary m4/m5 Slack at
    unplug/50/20/15/10 + plug-in; at 15% one iMessage (bin/k3dm-imessage-notify, number in Keychain
    `k3dm-imessage-recipient` on m4 and m5, passed to osascript only via env K3DM_IMSG_TO) and Low Power Mode on;
    off at 60% on AC via two exact sudo rules in bin/install-sudoers.sh; mobile m2 only the 10% Slack notice.
@@ -26,7 +27,7 @@
    E2 (friend Viewer account, sign-ins), child F public probe, P2 public-address-443, adversary-checks 2 P2s,
    v1.49.0 owed hub checks.
 
-- **Dispatches:** 1 open build dispatch (WIP 1/3): `v150-laptop-power-watch`. Exited Neon review runs from
+- **Dispatches:** 1 open build dispatch (WIP 1/3): `v150-laptop-power-watch` (exited, incomplete, not landed). Exited Neon review runs from
   v149 still listed by `open`; close when convenient.
 - **Owed / carried:** docs-drift children B-D; SC2337 lib-foundation P3; release-groom; MEMORY.md compress;
   gemini-cli formula deprecated (agy cask already installed; repo treats gemini as optional).
