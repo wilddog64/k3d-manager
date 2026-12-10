@@ -860,6 +860,17 @@ v1.50.0: [`v1.50.0-cve-remediation-terminal-notifications.md`](plans/v1.50.0-cve
 
 ### Candidate milestone — v1.51.0
 
+**Lead item (operator, 2026-12-10: "yes, that's a good to do", choosing option (a) "web console part B first in
+v1.51.0"): finish the browser SSH console.** Part B of
+[`v1.45.0-web-console-ssh-behind-cloudflare-access`](plans/v1.45.0-web-console-ssh-behind-cloudflare-access.md)
+(Cloudflare Access + GitHub 2FA + per-machine tunnel; remaining captures in
+[`v1.45.0-web-console-b-captures`](plans/v1.45.0-web-console-b-captures.md), then its spec) and part C's live checks.
+Parts A (live-verified 2026-11-21) and C (verified offline 2026-11-22) are done. Why: the operator's iPad SSH app trial
+ended; promotes and demo-host steps need a terminal away from home. The iPad SSH plan
+[`v1.46.0-travel-bundle-ipad-ssh`](plans/v1.46.0-travel-bundle-ipad-ssh.md) follows once B and C are live-verified.
+Displaced to keep the cap (Claude, 2026-12-10): `v1.51.0-codex-model-routing-and-efficiency` moves to v1.52.0
+(optional, not started); the next groom confirms.
+
 **Bug-count questions in plain English.** Slack count questions that miss the regex router are
 translated by the model into a small query object (releases, priority, state, Filed date range),
 validated against a closed schema, and answered by `bug-tally`. The model never sees a bug doc or
@@ -878,7 +889,7 @@ inherit an approved spec), enforced by a new `commit-msg` hook and derived from 
 dashboard (incl. spec approval by release) and an `/ask-docs` fast path. Scope:
 [`v1.51.0-engineering-decision-digest.md`](plans/v1.51.0-engineering-decision-digest.md).
 
-Also queued: [`v1.51.0-codex-model-routing-and-efficiency.md`](plans/v1.51.0-codex-model-routing-and-efficiency.md) — optional operator-approved Luna/Astra Codex model routing and per-task Grafana efficiency metrics; depends on v1.43.2 dispatch telemetry, no automatic escalation.
+Moved to v1.52.0 (2026-12-10, displaced by the web console lead item): [`v1.51.0-codex-model-routing-and-efficiency.md`](plans/v1.51.0-codex-model-routing-and-efficiency.md) — optional operator-approved Luna/Astra Codex model routing and per-task Grafana efficiency metrics; depends on v1.43.2 dispatch telemetry, no automatic escalation.
 
 Also queued: [`v1.51.0-cve-post-remediation-rescan-verification.md`](plans/v1.51.0-cve-post-remediation-rescan-verification.md) — correlate each deployed immutable digest and targeted CVE list with a fresh post-deployment scan; distinguish “applied and healthy” from “CVE eliminated” in Grafana. Coordinate with v1.50.0 terminal notifications.
 
