@@ -1,9 +1,10 @@
 # Fix: pin the source-link ref in the ask-docs date-mode test (branch names containing `0.`)
 
-**Status:** READY — rev 1, 2026-12-10 (Claude); intent sent, approval pending
+**Status:** READY — rev 1, 2026-12-10 (Claude); intent approved
 **Bug:** `docs/bugs/2026-12-10-ask-docs-test-fails-on-release-branch-with-zero-dot-in-name.md` (P1 proposed)
 **Approval:** operator 2026-12-10: "yes" to "write a short spec for the test_ask_docs.py link-pin fix and dispatch it to Luna on v1.50.0"
-**Intent approval words:** (pending)
+**Intent approval words:** "E1 approved" (operator, 2026-12-10, replying to the E1 intent as sent)
+**Intent approved:** operator, 2026-12-10
 **Repo / branch:** `k3d-manager`, `k3d-manager-v1.50.0`; base = that branch's head
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch`
 **Risk:** low (one test function; no production code)

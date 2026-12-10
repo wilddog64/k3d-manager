@@ -14,4 +14,5 @@ PASS: stock-demo denied privileged
 PASS: stock-demo denied hostPath
 PASS: stock-demo denied hostNetwork
 PASS: stock-demo denied hostPort
-# No FAIL line visible. Checkout ref of that clone not captured in the screenshot.
+# No FAIL line visible. Clone ref (operator screenshot, git log --oneline -1): a6c04fd (HEAD -> v0.0.21, origin/v0.0.21),
+# the deployed child G commit.
