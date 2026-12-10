@@ -1,0 +1,13 @@
+artifact: tw-stock-demo v0.0.21 child F live E2 (partial: deployed; public probe owed)
+environment: demo host k3s v1.37.3 (Tailscale 1.106.4), operator m4-air (tag:k3dm-mac) and iPad (user-owned, cellular)
+command: operator: make demo-host-install HOST=kgi-vm REF=d2ecfee90ce79fabdf5f6fef70a6c60c568e93ae (03:15:53Z-03:25:47Z, 2026-12-10); Claude read-only on the VM and from m4
+rc: 0
+---
+Install summary: checkout PASS, install PASS, deploy PASS, status PASS; drills SKIP; public-probe SKIP (PUBLIC_ADDR not set).
+Phase 2: PASS: Tailscale Serve is the tailnet-only HTTPS proxy (Funnel off) (+ all 11 existing check lines PASS).
+Phase 3 browser-check: PASS: grafana HTTPS over tailnet (HTTP/2); PASS: grafana responses gzip-compressed.
+VM (Claude, read-only, 03:27Z): serve status TCP ports ['443'], AllowFunnel none, Foreground/Services empty; :443 listeners only <tailnet-ip>%tailscale0 and [<tailnet-ipv6>]%tailscale0; LAN address :443 closed; self-check 200 HTTP/2 gzip ssl_verify_result=0.
+Operator iPad (user-owned device, cellular, direct tailnet path): https://<machine>.<tailnet DNS name>/ loaded the Taiwan Stock Demo dashboard, logged in, no certificate warning (screenshot 03:40Z). Perceived as slow.
+Diagnosis (03:43Z): Grafana via Serve on the VM: /login ttfb 0.060 s, TLS 0.047 s; VM load 0.13; iPad path direct; ~3.7 MB sent to the iPad. Slowness = trans-Pacific RTT (~164 ms) x Grafana's multi-MB first-load bundle over cellular; not server-side.
+Finding: operator's Mac m4-air is tagged tag:k3dm-mac; the tailnet policy grants that tag only tcp:22 to tag:kgi (and its tests deny 30300/443), so the Mac cannot reach Grafana by design (curl connect timeout 30 s x3; nc 22 open, 30300/443 no connection). The earlier "slow" report from the Mac was this block.
+Not yet proven: child C E3 public probe of 443 on the public address (spec E2 item). live_verified held until it runs.
