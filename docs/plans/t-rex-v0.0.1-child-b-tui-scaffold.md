@@ -204,10 +204,10 @@ Unit tests in modules; integration tests in `tests/` with fixtures and stub sour
   `1.100.1 (20ddd0171 2026-11-25)`. crates.io latest stable at the same time: ratatui 0.30.2, crossterm 0.29.0,
   serde 1.0.230, serde_json 1.0.157, tempfile 3.27.0 (dev). The worker uses these; `cargo deny check` runs on the
   resulting `Cargo.lock` in E1.
-- Owed (operator, m4): `~/.cargo/bin/rustup toolchain install 1.100.1 --profile minimal --component rustfmt,clippy`
-  (the worker sandbox cannot write `~/.rustup`); then Claude records `rustc --version`,
-  `rustup component list --installed --toolchain 1.100.1` and `CARGO_HOME="$TMPDIR/cargo" cargo --version` from a
-  fresh shell with `PATH="$HOME/.cargo/bin:$HOME/.local/bin:$PATH"`.
+- Done (Claude, m4, 2026-12-10T17:54Z, on the operator's "Approved"): `rustup toolchain install 1.100.1 --profile
+  minimal --component rustfmt,clippy`. `rustc 1.100.1 (20ddd0171 2026-11-25)`; installed components cargo, clippy,
+  rust-std, rustc, rustfmt (aarch64-apple-darwin); `CARGO_HOME="$TMPDIR/cargo" cargo --version` = `cargo 1.100.1
+  (3acc79c0c 2026-11-05)`. rustup set 1.100.1 as the default toolchain (none existed before).
 - Done: child A landed (`1eaee649`), so `--project t-rex` resolves; branch `v0.0.1` cut from t-rex
   `main` (`9ba6e26`) and pushed 2026-12-10.
 
