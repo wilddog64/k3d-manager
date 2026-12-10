@@ -37,6 +37,17 @@ The waiting queue listed 19 finished blind-review runs as "land or abandon" (sta
 `close` refused them). Claude abandoned them with a reason; `bin/k3dm-waiting --json` now shows only live items. Keeping
 review dispatches on `--role review` keeps it that way.
 
+## Child D — config setup and defaults (operator, 2026-12-10)
+
+Operator: "we should have a sensible configuration with t-rex an handle config directory creation". Decisions (answers
+to Claude's two questions, 2026-12-10):
+- Explicit `t-rex init`: creates the config folder (mode 0700) and a starter `sources.json` (mode 0600) with no
+  sources; refuses to overwrite an existing file or follow a symlink; prints the path and the next step. Plain `t-rex`
+  still never writes anything. A config with zero sources becomes valid (empty view with the how-to line).
+- Source defaults change to a 30 s refresh and a 60 s timeout (from 10 s / 30 s), so slower sources such as the
+  k3d-manager adapter need no per-source tuning.
+Spec: `docs/plans/t-rex-v0.0.1-child-d-config-init.md` (to write). Child of this plan, no release slot.
+
 ## Later releases (not in scope)
 
 Operator, 2026-12-10: "Might consider adding ssh and tmux like function in next two releases".
