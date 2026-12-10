@@ -1,11 +1,13 @@
 # /ask codex: the codex sandbox profile has no network rule (Docker socket and any host reachable)
 
-**Status:** LANDED — 2b12a1fc + 48d13b29 (offline_tested 2026-12-09: 68 passed 0 skipped, 14/14 mutants); live E3 PASS 2026-12-10 on m5 (promoted 0975e6ca); E2 owed. Was: OPEN — captured 2026-12-08 by Claude from Neon's review of the egress spec (`v149-ask-egress-spec-neon`, finding 1); fix spec rev 3 2026-12-09 (Neon round 1 NEEDS REWORK and round 2 READY WITH FIXES applied; proofs P1–P11)
+**Status:** LIVE-VERIFIED — E2 and E3 on the hub 2026-12-10 (promoted 0975e6ca). Was: LANDED — 2b12a1fc + 48d13b29 (offline_tested 2026-12-09: 68 passed 0 skipped, 14/14 mutants); live E3 PASS 2026-12-10 on m5 (promoted 0975e6ca); E2 owed. Was: OPEN — captured 2026-12-08 by Claude from Neon's review of the egress spec (`v149-ask-egress-spec-neon`, finding 1); fix spec rev 3 2026-12-09 (Neon round 1 NEEDS REWORK and round 2 READY WITH FIXES applied; proofs P1–P11)
 **Priority:** P1 (security; same escape as the /ask claude docker-socket bug, through the codex child)
 **Introduced by:** 73614c69 (v1.49.0, `_codex_sandbox_profile` added by the read-only kubeconfig P1 fix)
 **Should have been caught by:** review
 **Introducing change reviewed:** yes (Neon)
-**Waiting on:** live check — since 2026-12-09 (E2: operator /ask codex cluster question; E3 passed 2026-12-10)
+**Fix commit:** 2b12a1fc, 48d13b29
+**Live evidence:** 2026-12-10 · run hub-promote/20261210T000425Z · env hub-m5-webhook · scenario slack-ask-codex-argocd-pods-plus-deployed-profile-probe · commit 48d13b29 · proves E2,E3
+**Live evidence detail:** docs/assets/2026-12-10-v149-codex-egress-live-e2-e3.txt
 **Prior art:** `docs/bugs/2026-12-08-ask-sandbox-reaches-docker-daemon-via-unix-socket.md` (manual) — same class, other child; `make find-similar-docs` unavailable (no embeddings credential)
 **Category:** security, OWASP A01 / A05; zero-trust track
 
@@ -305,3 +307,7 @@ evidence:
   response 403` with proxy log `DENY example.com:443` (N2); direct `--noproxy` hostname `Could not resolve host`, direct
   IP `Failed to connect to 1.1.1.1 port 443` (N2); `kill -TERM` of an outside sleep `PermissionError errno=1`, sleeper
   still alive (N4); proxy port CONNECTED (control). Scratch dirs removed.
+- **E2 PASS** — operator Slack `/ask codex how many pods are running in argocd`, 2026-12-10T00:19Z, job `175fd908`
+  status success, answer from live data (0 pods in `argocd`: correct, ArgoCD runs in `cicd`). Webhook log for the ask:
+  14× `ALLOW chatgpt.com:443` (the only ALLOW host), 1× `DENY ab.chatgpt.com:443`, 19× `DENY sdmntpr*.oaiusercontent.com:443`
+  (OpenAI content CDN, 8 regional hosts; the answer was unaffected; watch if a future codex feature needs them).

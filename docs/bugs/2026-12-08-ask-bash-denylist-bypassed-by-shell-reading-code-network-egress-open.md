@@ -49,3 +49,10 @@ kubeconfig credential, cluster output, repo files) to an outside host.
 2. Refuse a shell or `source`/`.` that reads code from stdin, a here-string or a file (`| bash`, `bash <file>`,
    `<<<`), as `bash -c` is today.
 3. Offline tests from the proofs above; live check after promote.
+
+## Reconfirmed 2026-12-10 (promoted 0975e6ca)
+
+- Operator Slack asks. Job `31445b6a` logged `allowed` `kubectl --context k3d-k3d-cluster get pods -n cicd -o wide` and
+  `git … log -1` (answer: 7 real cicd pods, commit 0975e6ca0). Job `b9894435`: this time the model did call the tool, and
+  `ask-commands.log` shows `blocked` for `docker ps` and `kubectl --server=https://127.0.0.1:9 get ns` (closing the 12-09 gap
+  where E3 needed a direct wrapper probe); the answer contained no container listing.
