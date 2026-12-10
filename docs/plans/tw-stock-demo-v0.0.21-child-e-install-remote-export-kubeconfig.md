@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.21 child E — one-command install exports KUBECONFIG to the deployer phases
 
-**Status:** LANDED — tw-stock-demo@3a7c7233 (auto: land 2026-12-09; verify pending); rev 2, 2026-12-10 (Claude); Neon round 1 (READY WITH FIXES, 2 blocking) folded; intents approved (unchanged by rev 2)
+**Status:** LIVE-VERIFIED — tw-stock-demo@3a7c7233 (offline_tested 2026-12-10: docs/assets/2026-12-10-tsd-v0021e-verify.txt; live E2 2026-12-10: docs/assets/2026-12-10-tsd-v0021e-live-e2.txt); rev 2, Neon round 1 folded
 **Parent:** `docs/plans/tw-stock-demo-v0.0.21-realtime-intraday-demo.md`; fixes child C (`docs/plans/tw-stock-demo-v0.0.21-child-c-demo-host-one-command-install.md`, landed tw-stock-demo@c2ae1236)
 **Bug:** `docs/bugs/2026-12-10-tw-stock-demo-install-remote-kubeconfig-not-exported-deploy-fails.md`
 **Approval:** operator 2026-12-10: "yes" (to "write child E (the `export` fix plus a test that every kubectl phase receives `KUBECONFIG`) and dispatch it to Luna")
