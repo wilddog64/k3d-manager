@@ -1,6 +1,6 @@
 # t-rex v0.0.1 child A — k3d-manager as t-rex's first source: `open --json`, `bin/k3dm-trex-source`, registry row
 
-**Status:** READY — rev 3, 2026-12-10 (Claude); Neon r1 and r2 folded in; redesigned to the t-rex source protocol; intents approved
+**Status:** LANDED — 1eaee649 (auto: land 2026-12-10; verify pending); rev 3, 2026-12-10 (Claude); Neon r1 and r2 folded in; redesigned to the t-rex source protocol; intents approved
 **Parent:** `docs/plans/t-rex-v0.0.1-live-agent-view.md` (enabling work for the t-rex project; no release slot)
 **Repo / branch:** `k3d-manager`, `k3d-manager-v1.50.0`; base = that branch's head
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch`
