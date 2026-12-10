@@ -71,7 +71,8 @@ Operator, 2026-12-10: "Might consider adding ssh and tmux like function in next 
   on their own; agent features (agent panes, tool policy, hooks) are opt-in, and a missing or broken agent setup never
   stops t-rex from starting or blanks other panes. Each release spec carries a test that runs with no agent configured.
   v0.0.1 already meets it: it knows no agent, every item field naming one (`agent`) is optional, and with no sources it
-  starts and says how to add one (`--once` then exits 1 so scripts can tell nothing was read).
+  starts and says how to add one. Child D makes that state a success: `--once` exits 0 with a hint line (it
+  exited 1 before), so a script reads the hint, not the exit code, to tell "no sources".
 - v0.0.4 Claude Code hooks as live events and the shared collector (was v0.0.2/v0.0.3).
 - v0.0.5 browser view (was v0.0.4).
 Build hosts (Vagrant arm64, ACG CloudFormation x86_64) when a second OS is needed.
