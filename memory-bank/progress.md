@@ -1,4 +1,5 @@
 - 2026-12-10 — Fable + Neon blind reviews of triage-P2 spec and child H spec: all READY WITH FIXES (Neon 3+2 blocking, Fable 1 blocking); all folded into rev 2 of both specs (M-c test fix, ESO :17-19, _no_trace helper for xtrace, key-absent checks, two-run test; child H step-2 selection, full sentence, tag set). Intents sent to operator.
+- 2026-12-10 — Session handoff (Claude Code upgrade restart); prior sections archived to memory-bank/archive/activeContext-2026-12-10.md.
 - 2026-12-10 — Power watch rev 5: iMessage proven from a LaunchAgent on m4 (participant form, number via env, after a one-time "bash" Automation Allow; -1712 timeouts until then). Next: Neon review, then intents.
 - 2026-12-10 — Power watch spec rev 4 (operator asks): 15% iMessage (m4/m5, bin/k3dm-imessage-notify, recipient in Keychain), Low Power Mode on at 15% / off at 60% on AC via two exact pmset sudo rules; tests 13-17, mutants M-k..M-r. Needs iMessage LaunchAgent proof + Neon review, then intents.
 - 2026-12-10 — Power watch spec rev 3: unplugged ioreg capture from m4 added (ExternalConnected No, CurrentCapacity 100); all dispatch proof captured; intents sent.
