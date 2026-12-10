@@ -29,4 +29,9 @@ login. Details, sources and research in the ideas row.
   cannot run as a VirtualBox guest); Linux arm64 and Windows-on-Arm in Vagrant boxes; x86_64 Linux by cross-compiling
   (`cargo-zigbuild` or a musl target) or an OrbStack amd64 machine (Rosetta); x86_64 Windows by cross-compile or a later
   CI runner. Pin Vagrant box versions like images.
+- Not as build hosts (Claude, 2026-12-10, operator asked about the Hostinger node and the friend's VM): Hostinger is
+  internet-facing and the planned pentest/honeytoken target, so no private source, toolchain or repo key there; the
+  friend's VM is a possible customer's locked-down demo host (TCP-only egress, AppArmor), so no unrelated private builds
+  there. Either may later run a t-rex collector or serve as a smoke-test target, through its own spec (and the friend's
+  agreement for his VM).
 - Prerequisite in k3d-manager: stop `bin/k3dm-waiting` listing old review runs as "land or abandon".
