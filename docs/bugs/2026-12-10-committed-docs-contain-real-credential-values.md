@@ -16,7 +16,7 @@ From adversary-checks run `20261209T122108Z` on `wilddog64/k3d-manager@89bfd814`
 | File (still at HEAD) | Rule | What is there |
 |---|---|---|
 | `docs/issues/2026-02-27-jenkins-admin-password-zsh-glob.md:38` | curl-auth-user | `curl -u <jenkins admin user>:<24 chars>`: mixed case, digits, symbols incl. a glob character, entropy 4.33; the doc never calls it an example |
-| `docs/bugs/v1.5.0-bugfix-eso-stale-secrets-force-refresh.md:16-18` | generic-api-key | three `password =` / `DB_PASSWORD =` values (31 and 32 chars, mixed case + digits) for `postgres-orders-admin`, `postgres-orders-readwrite`, `order-service-secrets` |
+| `docs/bugs/v1.5.0-bugfix-eso-stale-secrets-force-refresh.md:17-19` | generic-api-key | three `password =` / `DB_PASSWORD =` values (31 and 32 chars, mixed case + digits) for `postgres-orders-admin`, `postgres-orders-readwrite`, `order-service-secrets` |
 
 Jenkins is deprecated and not deployed. The order-database passwords came from Vault; the seed reuses an existing
 `postgres/orders` secret or copies it from the canonical source (`scripts/plugins/shopping_cart.sh:769-775`), so a value
