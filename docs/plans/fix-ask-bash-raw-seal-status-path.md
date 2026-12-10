@@ -1,6 +1,6 @@
 # Security track — /ask wrapper: allow the one Vault seal-status API path after `kubectl … --raw`
 
-**Status:** READY — rev 3, 2026-12-10 (Claude); Fable, Neon and Neon r2 folded in; design changed to an exact whole-command match; E1 intent reworded, reconfirmation pending; dispatch waits on reconfirmation and the branch choice
+**Status:** READY — rev 3.1, 2026-12-10 (Claude); Fable, Neon, Neon r2 and Neon r3 folded in; design changed to an exact whole-command match; E1 intent reworded, reconfirmation pending; dispatch waits on reconfirmation and the branch choice
 **Bug:** `docs/bugs/2026-12-10-ask-bash-scope-check-blocks-kubectl-raw-api-path-vault-seal-status.md` (P2)
 **Related (captured, not fixed here):** `docs/bugs/2026-12-10-ask-bash-scope-check-bypassed-by-backslash-brace-and-split-dot-paths.md` (P2)
 **Approval:** operator 2026-12-10: "go ahead to file P2, and have Fable/Neon reviewed then send me intents"
@@ -83,8 +83,6 @@ with
 _ask_raw_cmd=""
 if [[ $# -eq 2 && "$1" == "-c" ]]; then
   _ask_raw_cmd="$2"
-elif [[ $# -eq 3 && "$1" == "-c" && "$2" == "-l" ]]; then
-  _ask_raw_cmd="$3"
 fi
 _scope_src="$CMD"
 for _raw_path in "${_ASK_RAW_API_PATHS[@]}"; do
@@ -99,6 +97,8 @@ _scope_text="$(printf '%s' "$_scope_src" | tr '\n\r' '  ' | sed "s/[;|&()<>\"'=]
 - Only the token scope loop (`:290-311`) is skipped for an exact match; every earlier check has already run on `$CMD`, and
   everything after the loop (kubeconfig checks, `allowed` record, OS sandbox) runs as before.
 - The token list for an exact match is `-c` alone, so the loop's array is never empty (bash 3.2 `set -u`).
+- Only the two-argument form `-c <command>` qualifies. Claude Code's `-c -l <prelude>` form reaches it through the
+  existing unwrap at `:56-68`; a raw `-c -l <command>` gets no exemption (a login shell would also reorder PATH).
 
 ### 2. `scripts/lib/webhook/agent.py`
 
@@ -117,10 +117,14 @@ the exact path. A refusal asserts `[ "$status" -ne 0 ]`, `[[ "$output" == *"Out 
 `[[ "$output" != *KUBECTL_STUB* ]] || false`. An allow asserts `[ "$status" -eq 0 ]` and the exact stub output.
 
 1. `R1: the exact seal-status commands run and are recorded as allowed` — with `K3DM_ASK_JOB_DIR="$TEST_ROOT/jobs/abcd1234"`
-   (as A1): `kubectl --context k3d-k3d-cluster get --raw SEAL` and `kubectl get --raw SEAL` each exit 0, print
-   `KUBECTL_STUB` plus the arguments, and append one `allowed` line (2 lines, both `allowed`).
-2. `R2: the prompt's seal-status command is the one the wrapper allows` — `grep -c 'sys/seal-status'
-   scripts/lib/webhook/agent.py` is exactly 1; extract that line's command with bash parameter expansion (strip through
+   (as A1): `kubectl --context k3d-k3d-cluster get --raw SEAL`, `kubectl get --raw SEAL`, and the Claude Code prelude
+   form `ask_bash -c -l "$(cc_prelude "kubectl --context k3d-k3d-cluster get --raw SEAL")"` (helper `:588-593`) each
+   exit 0, print exactly `KUBECTL_STUB` plus the arguments, and append one `allowed` line (3 lines, all `allowed`).
+   Then the after-loop checks still run for an exact match: with `K3DM_ASK_KUBECONFIG="$TEST_HOME/missing-kubeconfig"`
+   (absent; assert `[ ! -e ]` first, as C4 `:449-450`), `kubectl get --raw SEAL` exits non-zero, prints
+   `read-only kubeconfig is missing`, records `unavailable`, and the stub does not run.
+2. `R2: the prompt's seal-status command is the one the wrapper allows` — with
+   `agent_py="$BATS_TEST_DIRNAME/../../../scripts/lib/webhook/agent.py"`, `grep -c 'sys/seal-status' "$agent_py"` is exactly 1; extract that line's command with bash parameter expansion (strip through
    the first `"`, then the trailing `\n"`; no `sed` `\n`); assert non-empty and equal to
    `kubectl --context k3d-k3d-cluster get --raw SEAL`; run it; assert `[ "$output" = "KUBECTL_STUB ${cmd#kubectl }" ]`.
    Also assert the prompt contains `Run that command exactly as written and on its own`.
@@ -136,15 +140,16 @@ the exact path. A refusal asserts `[ "$status" -ne 0 ]`, `[[ "$output" == *"Out 
 5. `R5: other --raw paths are refused as before` — `kubectl get --raw /etc/passwd`;
    `kubectl get --raw /api/v1/namespaces/secrets/secrets`;
    `kubectl get --raw /api/v1/namespaces/secrets/services/vault:8200/proxy/v1/sys/health`; `kubectl get --raw /readyz`.
-6. `R6: argument shapes other than -c <command> and -c -l <command> get no exemption` — `ask_bash -c "kubectl get --raw SEAL" extra`
+6. `R6: argument shapes other than -c <command> get no exemption` — `ask_bash -c "kubectl get --raw SEAL" extra`
    is refused; `ask_bash -c "cat $TEST_OUTSIDE/canary" "kubectl get --raw SEAL"` is refused and the output has no
-   `HARMLESS_CANARY` (bash would run the first string; the exact command in a later argument must not exempt it); `ask_bash -c -l "kubectl get --raw SEAL"` passes the scope check (assert `Out of scope` is absent; a login
-   shell may then fail on the stub environment, so do not assert exit 0).
+   `HARMLESS_CANARY` (bash would run the first string; the exact command in a later argument must not exempt it);
+   `ask_bash -c -l "kubectl get --raw SEAL"` (raw, not a prelude) is refused.
 7. `R7: with the OS sandbox on, the exact command runs` — Darwin only, skip if `/usr/bin/sandbox-exec` is missing, skip on
    the nested-sandbox signature as `ask_kubeconfig.bats:171`; `K3DM_ASK_OS_SANDBOX=1`:
    `kubectl --context k3d-k3d-cluster get --raw SEAL` exits 0 with stub output. A smoke test (the profile never sees
    arguments).
-8. `R8: every allowed raw path is a plain literal` — extract `_ASK_RAW_API_PATHS` entries from the wrapper source; assert
+8. `R8: every allowed raw path is a plain literal` — parse `_ASK_RAW_API_PATHS` entries statically (awk, never source or
+   eval) from `"$BATS_TEST_DIRNAME/../../../bin/k3dm-ask-bash"`; assert
    at least one entry and that each matches `^/[A-Za-z0-9/:_-]+$`.
 
 ## Files
@@ -219,15 +224,15 @@ must:
 must_not:
   - id: N1
     text: any command that is not byte-for-byte one of the two exact strings gets the exemption (altered, quoted, glued, padded, chained, wrapped, or with extra arguments)
-    red_on_prefix: invariant on the base (it exempts nothing; R3-R6 refuse there too); positive controls R1, R2 red on the base; mutant M-a (`==` right-hand side unquoted, making it a glob, with `_raw_path` turned into `${_raw_path}*`) red on R3 (SEALx, SEAL/); mutant M-c (`$# -eq 2` widened to `$# -ge 2` and `_ask_raw_cmd` taken from `${@: -1}`, the last argument) red on R6 (canary case); all three checked on the prototype 2026-12-10
+    red_on_prefix: invariant on the base (it exempts nothing; R3-R6 refuse there too); positive controls R1, R2, R7, R8 red on the base; mutant M-a (first comparison's right-hand side changed to `"kubectl get --raw "${_raw_path}*`, a glob suffix) red on R3 (SEALx, SEAL/); mutant M-c (the unique line `if [[ $# -eq 2 && "$1" == "-c" ]]; then` followed by `_ask_raw_cmd="$2"` changed to `$# -ge 2` and `${@: -1}`, the last argument) red on R6 (canary case); all three checked on the prototype 2026-12-10
   - id: N2
     text: an exact match skips anything other than the token scope loop
-    red_on_prefix: invariant on the base; mutant M-d (`_scope_src="-c"` replaced by `exit 0` after printing nothing) red on R1 (no stub output, no allowed record)
+    red_on_prefix: invariant on the base; mutant M-d (`_scope_src="-c"` replaced by `_record_command "$CMD" allowed; exec /bin/bash "$@"`, which skips the kubeconfig checks and the OS sandbox) red on R1 (the missing-kubeconfig case runs the stub instead of refusing)
 evidence:
   - id: E1
     kind: offline
     proves: [M1, M2, N1, N2]
-    command: by Claude - env -i bats on the suites in the DoD under bash 5 and the /bin/bash 3.2 shim on m4, R7 run outside any sandbox (must not skip on m4); pytest test_webhook_ask*.py; shellcheck v0.9.0; make lint-python; in a scratch worktree on the base, R1, R2 and R7 red; mutants M-a, M-c and M-d applied (count==1) and each red on its named test; diff limited to the three files
+    command: by Claude - env -i bats on the suites in the DoD under bash 5 and the /bin/bash 3.2 shim on m4, R7 run outside any sandbox (must not skip on m4); pytest test_webhook_ask*.py; shellcheck v0.9.0; make lint-python; in a scratch worktree on the base, R1, R2, R7 and R8 red; mutants M-a, M-c and M-d applied (count==1) and each red on its named test; diff limited to the three files
     intent: "Tests on a laptop show that /ask can now run the one Vault status command its instructions name, when it is run exactly as written and on its own, that the instructions now say to run it that way, and that the check still refuses everything else: other Vault or cluster addresses, altered or glued spellings of the allowed command, files, and the command chained with or wrapped in anything else."
   - id: E2
     kind: live
@@ -258,3 +263,9 @@ interface:
   strings compared to `$2` after the prelude unwrap; chained forms stay refused and the prompt says to run the command
   alone (Change 2, new file in scope). Prototype 56 cases under bash 3.2 and 5. The kubectl `--raw` leftover refusal
   of rev 2 is dropped; the pre-existing bypasses stay with the related bug. E1 intent reworded (reconfirmation needed).
+- rev 3.1 (Claude, 2026-12-10): Neon r3 READY WITH FIXES, no bypass of the exact match found; 3 blocking test gaps folded
+  in: R1 now proves the after-loop checks run for an exact match (missing kubeconfig refused) and M-d is a real skip of
+  them; the raw `-c -l` exemption is dropped (Claude Code's prelude reaches the match through the unwrap; R1 covers it
+  with `cc_prelude`), so no test runs a login shell; red-on-base list corrected (R1, R2, R7, R8). Also: M-a as a valid
+  glob suffix, M-c anchored on its unique line, repo paths via `$BATS_TEST_DIRNAME`, R8 parsed statically. Intents
+  unchanged from rev 3.

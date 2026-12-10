@@ -133,3 +133,4 @@ Older entries (before 2026-12-07) and the superseded 2026-12-05 handoff: `memory
 - 2026-12-10 ~13:30Z — Vault-raw P2 spec rev 2 + new P2 scope-bypass capture; agentic-inbox idea row extended; P2 intents sent.
 - 2026-12-10 — Vault-raw P2 intents approved; waits on Neon r2 + branch choice.
 - 2026-12-10 ~14:30Z — Vault-raw spec rev 3 (exact match); E1 reconfirmation owed; branch choice owed; OSC 7501/7577 research in ideas row.
+- 2026-12-10 ~15:00Z — Vault-raw spec rev 3.1 (Neon r3 folded); agentic inbox -> separate OOB repo (operator leaning).
