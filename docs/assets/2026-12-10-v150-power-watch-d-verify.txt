@@ -1,0 +1,10 @@
+Child d (Change 1c) verification — Claude, m4, 2026-12-10
+Dispatch v150-laptop-power-watch (Luna): only Change 1c done; split into children a-c; this lands 1c.
+Claude fix in worktree: `|| false` after non-final [[ ]] in new test (spec Rules).
+bash 5 (Homebrew), clean env: install_sudoers.bats + web_console_sshd.bats 1..76, 0 not ok.
+bats runner under /bin/bash 3.2 (script keeps its bash>=4 shebang): install_sudoers.bats 0 not ok.
+Harness note: with a 3.2 shim first on PATH, install-sudoers.sh refuses bash 3.2 by design (its test 3);
+  base fails the same 9 tests under that shim -> harness, not the change.
+Pre-fix (HEAD install-sudoers.sh): "install-sudoers: Low Power Mode rules are exact and macOS only" -> not ok.
+Mutant M-r (`-c lowpowermode 0` rule -> `/usr/bin/pmset *`, count==1): same test -> not ok. Restored (cmp ok).
+shellcheck -S warning bin/install-sudoers.sh: clean.
