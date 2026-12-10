@@ -1,0 +1,33 @@
+artifact: offline verification of trex-b-tui-scaffold (t-rex v0.0.1 child B), landed t-rex@b92ed096
+environment: m4 macOS arm64, outside the worker sandbox; rustc 1.100.1 (20ddd0171 2026-11-25), cargo 1.100.1, CARGO_HOME=$TMPDIR/cargo, cargo-deny 0.22.3; 2026-12-10
+command: cargo fmt --check; cargo clippy --all-targets --locked -- -D warnings; cargo test --locked; cargo deny check; cargo test --test source x3; mutants via scratchpad trex_b_mutants.py (python replace, count==1 asserted, src digest restored)
+rc: 0
+---
+round 1 (worker exit 0): gates green but 3 mutants survived (M-i group kill, M-o 0602 world-write, M-j2 read cap) and tests 4,5,6,7,8,10,11,12,13 lacked spec cases; protocol doc lacked enum values and the 3-item example; README status line dropped -> correction sent (resume 2)
+round 2 (worker exit 0): all listed cases added; extra test config_cli_reports_unsafe_and_missing_files in tests/once.rs (binary exit 2 for unsafe/missing --config; the coordinator suggested moving it there)
+coordinator test fix: test 12 hostile strings had moved into agent/detail (never displayed), so M-c went green on 12; the title now carries all four strings -> M-c red on 12 again
+gates: fmt 0, clippy 0, tests 9 unit + 4 once + 4 source + 1 static = 18 passed, deny ok (warnings only: duplicate syn, unused allowed licenses)
+source suite stable over 3 runs (1.01 s each)
+pre-fix: no code existed before this child (repo held README.md and .gitattributes), so every test is absent on pre-fix
+mutants (each red on its named test):
+M-a clean returns input: red on 1, 2, 12
+M-b keep C1: red on 1, 12
+M-c keep bidi: red on 2, 12
+M-d Command::new("sh") -c: red on 10, 16
+M-e std::net::TcpStream: red on 16
+M-f no forbid(unsafe_code): red on 16
+M-m "codex" string in ui.rs: red on 16
+M-g unwrap the parse: red on 13
+M-h no timeout: red on 7
+M-i kill only the child: red on 7
+M-j no size cap: red on 8
+M-j2 no .take cap (read to EOF): red on 8
+M-k clear items on error: red on 14
+M-l skip permission check: red on 6
+M-o group-write bit only: red on 6
+M-p skip directory check: red on 6
+M-q metadata instead of symlink_metadata: red on 6
+M-n tree walk without the cycle set: red on 14b
+scope: land reported in-scope (20 files, all in the spec Files table)
+CI: green on t-rex@b92ed096 (run on v0.0.1, ubuntu-latest: fmt, clippy, test --locked, cargo-deny all success)
+not yet: live E2 by the operator
