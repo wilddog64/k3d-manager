@@ -871,6 +871,15 @@ ended; promotes and demo-host steps need a terminal away from home. The iPad SSH
 Displaced to keep the cap (Claude, 2026-12-10): `v1.51.0-codex-model-routing-and-efficiency` moves to v1.52.0
 (optional, not started); the next groom confirms.
 
+**Second item (operator, 2026-12-10: "yes" to adding it next to the web console): the Slack promote path.** Finish
+parts 3a and 3b of [`v1.45.0-remote-promote-approval`](plans/v1.45.0-remote-promote-approval.md): the Slack request card
+([`remote-promote-3a-cloud-request-card`](plans/remote-promote-3a-cloud-request-card.md)) and the TOTP-signed relay
+approval ([`remote-promote-3b-relay-totp-signed-approval`](plans/remote-promote-3b-relay-totp-signed-approval.md)),
+both DRAFT v1 since 2026-11-22, unreviewed; then the operator installs and enrols the promote-authority daemon at the hub
+console ([`promote-authority`](howto/promote-authority.md)) and one live trial promote. Parts 2a-2e are verified offline
+(2b live). Found 2026-12-10: the Slack card path assumed to exist did not. Displaced to keep the cap (Claude,
+2026-12-10): `v1.51.0-per-suite-test-metrics` moves to v1.52.0 (not started); the next groom confirms.
+
 **Bug-count questions in plain English.** Slack count questions that miss the regex router are
 translated by the model into a small query object (releases, priority, state, Filed date range),
 validated against a closed schema, and answered by `bug-tally`. The model never sees a bug doc or
@@ -893,7 +902,7 @@ Moved to v1.52.0 (2026-12-10, displaced by the web console lead item): [`v1.51.0
 
 Also queued: [`v1.51.0-cve-post-remediation-rescan-verification.md`](plans/v1.51.0-cve-post-remediation-rescan-verification.md) — correlate each deployed immutable digest and targeted CVE list with a fresh post-deployment scan; distinguish “applied and healthy” from “CVE eliminated” in Grafana. Coordinate with v1.50.0 terminal notifications.
 
-Also queued: [`v1.51.0-per-suite-test-metrics.md`](plans/v1.51.0-per-suite-test-metrics.md) — publish independent BATS/Python suite results with parent-child run correlation, prevent double-counting in Grafana, and preserve existing test exit-code semantics.
+Moved to v1.52.0 (2026-12-10, displaced by the Slack promote path): [`v1.51.0-per-suite-test-metrics.md`](plans/v1.51.0-per-suite-test-metrics.md) — publish independent BATS/Python suite results with parent-child run correlation, prevent double-counting in Grafana, and preserve existing test exit-code semantics.
 
 Bug carried here (triage 2026-10-15): [`repeated-cve-remediation-needs-research`](bugs/2026-10-13-repeated-cve-remediation-needs-research.md) (P2 research), alongside the rescan spec.
 
