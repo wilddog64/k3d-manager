@@ -6,6 +6,13 @@
 **Intent approval words:** "can you spec out the proposal changes and have Fable/Neon review then send me an intents?" (blind review requested by the operator; intents follow the reviews)
 **Reviewer role:** blind, read-only; do not read other reviewers' output; change no files
 
+## Round 2 (rev 2, 2026-12-10)
+
+Both specs are now rev 2. Round 1 (Fable + Neon) found blocking issues that rev 2 says it fixed (see each spec's
+Review history). Review rev 2 blind as before: confirm each fix holds against the code, and look for anything new the
+rework introduced (F: `deploy.sh browser-check` + install-remote phase 3 call, inline-Python scan rule, cert warm-up;
+G: split manifests, connector applied only with the Secret, token file mount, edge-range egress, scope exception).
+
 ## What to review
 
 Two specs, reviewed independently:

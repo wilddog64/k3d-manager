@@ -1,161 +1,220 @@
 # tw-stock-demo v0.0.21 child G — demo-host Grafana through a Cloudflare Tunnel behind Cloudflare Access
 
-**Status:** DRAFT — rev 1, 2026-12-10 (Claude); reviews pending (Fable, Neon); intents pending
+**Status:** DRAFT — rev 2, 2026-12-10 (Claude); Fable + Neon blind reviews folded in; intents pending
 **Parent:** `docs/plans/tw-stock-demo-v0.0.21-realtime-intraday-demo.md`; builds on children A–F (F's gzip applies here too)
-**Approval:** operator 2026-12-10: "so can you spec out the proposal changes and have Fable/Neon review then send me an intents?" (proposal 3 of 3: Cloudflare Tunnel + Access)
+**Approval:** operator 2026-12-10: "so can you spec out the proposal changes and have Fable/Neon review then send me an intents?" (proposal: Cloudflare Tunnel + Access for the friend's browser)
+**Scope exception (needs the operator's words with the intents):** add exactly `198.41.192.0/24` and `198.41.200.0/24` (Cloudflare tunnel edges) to `allowed_ips` in `tests/test_demo_host.py:932` — the identifier scan otherwise refuses the egress policy. No other assertion change.
 **Intent approved:** pending
 **Intent approval words:** pending
 **Repo / branch:** `tw-stock-demo`, `v0.0.21` (base: child F's landed head)
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project tw-stock-demo`
-**Risk:** high (publishes a hostname for the customer-facing host; security track: access control is the product)
+**Risk:** high (publishes a hostname for the customer-facing host; security track: the access gate is the product)
 
 ## Goal
 
-Give the operator's friend (Taiwan) and the operator (US) a normal `https://<hostname>/` link to the demo Grafana,
-with no Tailscale install, no inbound port and no public Grafana: Cloudflare Access (email one-time code, two allowed
-emails) in front, Grafana's own login behind it. `cloudflared` runs on the VM and dials out to Cloudflare; Cloudflare's
-edge (Taipei for the friend, US for the operator) terminates TLS with HTTP/2–3 and caches Grafana's static files.
-The later KGI real-time data (two viewers only, per the parent plan) needs exactly this gate.
+Give the operator's friend (Taiwan) and the operator (US) a normal `https://<hostname>/` link to the demo Grafana, with
+no Tailscale install, no inbound port and no public Grafana: Cloudflare Access (emailed one-time code, exactly two
+allowed emails) in front, Grafana's own login behind it. `cloudflared` on the VM dials out to Cloudflare; Cloudflare's
+nearest edge terminates TLS (HTTP/2–3). The later KGI real-time data (two viewers only) needs exactly this gate.
 
-## Operator decisions (before dispatch)
+## Operator decisions (before E2, not before dispatch)
 
-1. **Hostname** under the operator's Cloudflare zone (e.g. `stockdemo.<zone>`). Lives only in the Cloudflare dashboard,
-   never in the repo.
-2. **Allowed emails:** the operator's and the friend's (Access policy, dashboard only).
-3. **Tunnel type:** remotely managed (token; ingress rule set in the dashboard: hostname →
-   `http://grafana.stock-demo.svc.cluster.local:3000`). The token goes into a Kubernetes Secret through a terminal
-   prompt on the host (§3); it never passes through Claude, an argument, a file in the repo or a log.
+1. **Hostname** under the operator's Cloudflare zone — dashboard only, never in the repo.
+2. **Allowed emails:** the operator's and the friend's — Access policy, dashboard only.
+3. **Tunnel type:** remotely managed (token; route set in the dashboard to
+   `http://grafana.stock-demo.svc.cluster.local:3000`). The token is pasted by the operator into a terminal prompt on the
+   host (§4); it never passes through Claude, an argument, an environment variable, the repo or a log.
 
 ## Context
 
-- Lessons from the hub's own tunnel (memory, 2026-07/09): **two connectors on one tunnel caused intermittent 502s**
-  (one stale) — exactly one replica, `Recreate`; Cloudflare answers **403 `error code: 1010` to probes without a
-  User-Agent** — live probes send one.
-- Demo host platform objects are applied by `bootstrap.sh` (`write_platform`, admin kubeconfig); the `deployer`
-  ServiceAccount is namespace-scoped to `stock-demo`, so a new namespace belongs in the platform layer.
-- `stock-demo` has no NetworkPolicy; `kgi-collector` is default-deny + DNS (`platform/kgi-collector-netpol.yaml`).
-- AppArmor: demo-host pods run under the pinned `stock-demo-default` Localhost profile (child D; host-global profile).
-- Public probe (`install-remote.sh:112`) must keep finding every listed port closed: `cloudflared` opens none.
+- Hub tunnel lessons (memory): **two connectors on one tunnel gave intermittent 502s** → one replica, `Recreate`;
+  Cloudflare answers **403 `error code: 1010` to requests without a User-Agent** → live probes send one.
+- `bootstrap.sh` `write_platform` (`:85`) applies platform manifests with the admin kubeconfig; the deployer
+  ServiceAccount is limited to `stock-demo`, so the new namespace is platform-layer.
+- `platform/kgi-collector-netpol.yaml` — the default-deny + DNS pattern to copy; `check_cluster` already runs an egress
+  probe pod for `kgi-collector` and cleans up via its probe-pod list.
+- Child D: demo-host pods use the pinned `stock-demo-default` Localhost AppArmor profile.
+- `install-remote.sh:112` public probe must keep finding every listed port closed: cloudflared opens none.
+- Identifier scan `tests/test_demo_host.py:931-941` covers every file under `deploy/demo-host/`: IPs only from
+  `allowed_ips`; dotted words only from `allowed_hosts` or `*.svc.cluster.local`. Hence `--metrics :2000` (no `0.0.0.0`),
+  no `cloudflareaccess.com`/`argotunnel.com` literals in repo files, and the scope exception above for the two edge ranges.
 
-## Proofs (external behaviour, before dispatch)
+## Proofs (external behaviour)
 
 | # | Claim | Proof |
 |---|---|---|
-| P1 | Image pin | `cloudflare/cloudflared:2026.12.0` (latest release, 2026-12-03), index digest `sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254` (linux/amd64 + arm64), `docker buildx imagetools inspect`, m4, 2026-12-10 |
-| P2 | **Pending (before dispatch, Claude, offline):** `cloudflared tunnel run` reads the token from env `TUNNEL_TOKEN`, `--no-autoupdate` and `--metrics <addr>` exist, `/ready` returns 200 only with a live connection, and the image runs as non-root with a read-only root filesystem | cloudflared source at tag `2026.12.0` (`cmd/cloudflared/tunnel/cmd.go` flags, `metrics` ready handler) + `docker run --read-only --user 65532` of the pinned image showing `--help` and `/ready` 503 without a token |
-| P3 | **Pending (live, E2):** an Access-protected hostname answers an unauthenticated request with a redirect to `<team>.cloudflareaccess.com`, never the origin | E2 probe |
+| P1 | Image pin | `cloudflare/cloudflared:2026.12.0` (latest, 2026-12-03), index digest `sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254` (amd64 + arm64), m4 2026-12-10 |
+| P2 | Pinned image runs non-root (65532) on a read-only root filesystem with all capabilities dropped; reads the token from `TUNNEL_TOKEN_FILE`; accepts `--no-autoupdate --metrics :2000 --protocol http2`; never logs the token | m4, 2026-12-10T02:40Z, `docker run --network <internal> --read-only --user 65532:65532 --cap-drop ALL --security-opt no-new-privileges -e TUNNEL_TOKEN_FILE=… -v token:ro`, dummy base64-JSON token with `CANARY` values: log `Settings: map[metrics::2000 no-autoupdate:true protocol:http2]`, `Environmental variables map[TUNNEL_TOKEN_FILE:/etc/cloudflared/token]`, `Starting tunnel tunnelID=<from token>`; 43 log lines, 0 `CANARY`, 0 token matches. Source: `subcommands.go:43,129-135,149` (token, token-file, transport env) |
+| P3 | **With no reachable edge, cloudflared exits (rc 1) instead of waiting unready** → CrashLoopBackOff, not "Running 0/1" | same run: edge discovery DNS failed, container exited 1 within 12 s |
+| P4 | `/ready` is 200 only with ≥1 live edge connection, else 503 | `metrics/readiness.go:52-60`, `metrics/metrics.go:80` at `2026.12.0` (Fable) |
+| P5 | Token alphabet: standard base64 (`+`, `/` occur) | `management/token.go:104` `base64.StdEncoding`; ASCII JSON yields `+`/`/` (e.g. `"~~~"` → `fn5+`, `"?>"` → `Pz4=`) — Fable's contrary claim was wrong, Neon right |
+| P6 | Edges: `_v2-origintunneld._tcp.argotunnel.com` SRV → `region1/region2.v2.argotunnel.com:7844`, A records in `198.41.192.0/24` and `198.41.200.0/24` | `dig`, m4, 2026-12-10 |
+| P7 | Default transport is QUIC (UDP 7844) with fallback | `connection/protocol.go:133` (Fable) → pin `--protocol http2` so TCP 7844 suffices |
+| P8 | **Pending, live (E2):** an Access-protected hostname answers unauthenticated requests (any path) with a redirect to the team's Access login, never origin content; with "Protect with Access" on the route, cloudflared rejects requests lacking a valid Access JWT | E2 probes |
 
 ## Change
 
-### §1 Platform — new `deploy/demo-host/platform/edge.yaml` (applied by `write_platform`)
+### §1 Platform — new `deploy/demo-host/platform/edge.yaml` (applied by `write_platform` after `namespaces.yaml`)
+
+Document 0 is the Namespace (asserted). Contents:
 
 - Namespace `demo-edge`, `pod-security.kubernetes.io/enforce: restricted`.
-- NetworkPolicy `default-deny` (Ingress + Egress), `allow-dns` (as kgi-collector), `allow-egress-cloudflare`
-  (TCP 7844 and TCP 443 to `0.0.0.0/0` except `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `100.64.0.0/10`),
-  `allow-egress-grafana` (TCP 3000 to pods `app: grafana` in namespace `stock-demo`).
-- Deployment `cloudflared`: `replicas: 1`, `strategy: Recreate`, `automountServiceAccountToken: false`; image P1;
-  args `[tunnel, --no-autoupdate, --metrics, 0.0.0.0:2000, run]`; env `TUNNEL_TOKEN` from Secret `cloudflared-token`
-  key `token`; pod and container securityContext restricted (runAsNonRoot, uid 65532, readOnlyRootFilesystem, drop ALL,
-  seccomp RuntimeDefault) plus pod-level `appArmorProfile: {type: Localhost, localhostProfile: stock-demo-default}`;
-  readiness `httpGet /ready :2000`; resources requests 20m/32Mi, limits 200m/128Mi. No Service, no hostNetwork, no hostPort.
+- NetworkPolicy `default-deny` (`podSelector: {}`, Ingress + Egress, no rules).
+- NetworkPolicy `allow-dns` — as `kgi-collector-netpol.yaml`.
+- NetworkPolicy `allow-egress-cloudflare` — `podSelector: {matchLabels: {app: cloudflared}}`; egress TCP 7844 to
+  `ipBlock` `198.41.192.0/24` and `198.41.200.0/24` only.
+- NetworkPolicy `allow-egress-grafana` — `podSelector: {matchLabels: {app: cloudflared}}`; egress TCP 3000 to **one**
+  `to` entry combining `namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: stock-demo}}` and
+  `podSelector: {matchLabels: {app: grafana}}` (AND, not two OR entries).
 
-### §2 `write_platform` applies `edge.yaml` after `namespaces.yaml`.
+### §2 Connector — new `deploy/demo-host/platform/edge-cloudflared.yaml` (applied only when the token Secret exists)
 
-### §3 Token — new `bootstrap.sh tunnel-token` subcommand (sudo, terminal only)
+Deployment `demo-edge/cloudflared`: label `app: cloudflared`; `replicas: 1`; `strategy: {type: Recreate}`;
+`automountServiceAccountToken: false`; image P1; args
+`[tunnel, --no-autoupdate, --metrics, ":2000", --protocol, http2, run]`; env `TUNNEL_TOKEN_FILE=/etc/cloudflared/token`;
+volume from Secret `cloudflared-token` (`defaultMode: 0440`) mounted read-only at `/etc/cloudflared`; pod
+securityContext `runAsNonRoot: true`, `runAsUser: 65532`, `runAsGroup: 65532`, `fsGroup: 65532`,
+`seccompProfile: RuntimeDefault`, `appArmorProfile: {type: Localhost, localhostProfile: stock-demo-default}`; container
+`allowPrivilegeEscalation: false`, `readOnlyRootFilesystem: true`, `capabilities: {drop: [ALL]}`; readiness
+`httpGet /ready :2000`; resources requests 20m/32Mi, limits 200m/128Mi. No Service, Ingress, host networking, host
+ports or host paths (do not write those field names at all, even as `false`).
 
-Refuses without a terminal; reads the token with `read -rs` (no echo); validates it is non-empty and matches
-`^[A-Za-z0-9_=-]{40,}$`; pipes it on stdin to `kubectl --kubeconfig "$ADMIN_KUBECONFIG" -n demo-edge create secret
-generic cloudflared-token --from-file=token=/dev/stdin --dry-run=client -o yaml | kubectl … apply -f -`; never echoes,
-logs or passes it as an argument; restarts the Deployment. `install` does not prompt for it (the tunnel is optional
-until the operator runs `tunnel-token`).
+Applying it only when the Secret exists keeps a fresh install free of a pod stuck in `CreateContainerConfigError`
+(Fable SHOULD FIX 6).
 
-### §4 Check — `check_cluster`
+### §3 `install_host` / `write_platform`
 
-- `PASS|FAIL: cloudflared single connector ready` when the Secret exists: Deployment `demo-edge/cloudflared`
-  `spec.replicas == 1`, `status.readyReplicas == 1`, exactly one pod. When the Secret is absent: `SKIP: cloudflared
-  (no tunnel token)` — not counted as PASS or FAIL.
-- `PASS|FAIL: demo-edge denies other egress` — a restricted probe pod in `demo-edge` (labelled so only DNS applies)
-  cannot reach `1.1.1.1:80` (as the kgi-collector egress check); positive control: same pod resolves DNS.
+`write_platform` applies `edge.yaml` after `namespaces.yaml`. After it, `install_host` checks the Secret
+(`kubectl -n demo-edge get secret cloudflared-token -o name`): found → apply `edge-cloudflared.yaml` (picks up image
+changes on upgrade); `NotFound` → skip; any other error → `fail`.
 
-### §5 README + CHANGELOG
+### §4 Token — new `bootstrap.sh tunnel-token` subcommand (sudo, terminal only)
 
-README `## Public link (Cloudflare)`: create the tunnel (remotely managed) and copy its token; run `sudo bash
-deploy/demo-host/bootstrap.sh tunnel-token` in a terminal and paste it; set the public hostname route to
-`http://grafana.stock-demo.svc.cluster.local:3000`; create an Access application for the hostname with an Allow policy
-listing exactly the two emails (no "everyone", no bypass); keep Grafana's login. Uninstall: delete the Access
-application and tunnel in the dashboard, `kubectl delete ns demo-edge`. CHANGELOG one line.
+Dispatcher: `tunnel-token) [[ $BOOTSTRAP_EUID -eq 0 ]] || fail 'run tunnel-token with sudo'; tunnel_token ;;`; usage
+string updated. `tunnel_token`:
+1. `[ -t 0 ]` else `fail 'tunnel-token needs a terminal'`.
+2. Prompt on stderr; `IFS= read -rs token`; `printf '\n' >&2`.
+3. Validate `^[A-Za-z0-9+/=_-]{40,}$` (P5) else `unset token; fail 'that does not look like a tunnel token'` — before any kubectl call.
+4. `printf '%s' "$token" | kubectl --kubeconfig "$ADMIN_KUBECONFIG" -n demo-edge create secret generic cloudflared-token --from-file=token=/dev/stdin --dry-run=client -o yaml | kubectl --kubeconfig "$ADMIN_KUBECONFIG" apply -f - >/dev/null`; `unset token`.
+5. Apply `edge-cloudflared.yaml`, `kubectl rollout restart` then `rollout status deployment/cloudflared --timeout=120s`.
+The token never appears in an argument, environment variable, output or log; `check_cluster` reads only the Secret's existence.
+
+### §5 Check — `check_cluster`
+
+Before creating any probe pod (guarded; FAIL increments `failures`):
+- `PASS|FAIL|SKIP: cloudflared single connector ready` — Secret `NotFound` → `SKIP: cloudflared (no tunnel token)`
+  (neither PASS nor FAIL); other read error → FAIL; present → PASS iff `spec.replicas == 1`, `status.readyReplicas == 1`
+  and exactly one pod in `demo-edge` with `app=cloudflared` and no other pod in the namespace.
+- `PASS|FAIL: demo-edge denies other egress` — a restricted probe pod in `demo-edge` without the `app: cloudflared`
+  label (added to the existing probe-pod cleanup list) cannot reach `1.1.1.1:80` **or** `1.1.1.1:443`; positive control:
+  the same pod resolves a cluster DNS name.
+
+### §6 README + CHANGELOG
+
+README `## Public link (Cloudflare)`, in this order (fail-closed at Cloudflare, both reviewers BLOCKING):
+1. Create the Access application for the hostname (whole hostname, empty path) with one Allow policy naming exactly the
+   two emails; one-time-PIN login. Create it **before** any route.
+2. Create the remotely managed tunnel and its public hostname route to `http://grafana.stock-demo.svc.cluster.local:3000`;
+   turn on the route's "Protect with Access" (cloudflared then checks the Access token at the origin).
+3. Run the one command (installs `demo-edge`; check shows `SKIP`).
+4. `sudo bash deploy/demo-host/bootstrap.sh tunnel-token` in a terminal on the host; paste the token.
+5. `sudo bash deploy/demo-host/bootstrap.sh check` → cloudflared PASS.
+Also: the gate is dashboard state with no recurring probe — deleting or loosening the Access app makes the Grafana login
+public; keep Grafana's login and anonymous access off. Uninstall: delete the route, tunnel and Access app; `kubectl
+delete ns demo-edge`. Do not write "bypass", "everyone" or a Cloudflare team domain in the README. CHANGELOG one line.
 
 ## What NOT to do
 
-- No Access bypass, no "Everyone"/domain-wide policy text in docs, no Grafana anonymous access, no second replica,
-  no Service/hostNetwork/hostPort/ingress object for `demo-edge`, no change to k3s, ufw, the NodePort or the public probe.
-- The token never appears in an argument, environment file, repo file, test fixture value that looks real, or output.
+- No second replica, Service, Ingress, host networking/ports/paths, NodePort or ufw change; no Grafana anonymous access.
+- The token never in an argument, environment variable, repo file, realistic-looking fixture, output or log.
 - No hostname, team domain, account ID or email in the repo.
-- Existing-test edits: stub-only (listed below); no assertion changes. No memory-bank, PR, hook skipping.
+- Existing-test edits: the stub edits in ## Files and the one scope-exception line; nothing else. No memory-bank, PR, hook skipping.
 
 ## Files
 
 | File | Change |
 |---|---|
 | `deploy/demo-host/platform/edge.yaml` | new §1 |
-| `deploy/demo-host/bootstrap.sh` | §2, §3, §4 |
-| `deploy/demo-host/README.md`, `CHANGELOG.md` | §5 |
+| `deploy/demo-host/platform/edge-cloudflared.yaml` | new §2 |
+| `deploy/demo-host/bootstrap.sh` | §3, §4, §5 |
+| `deploy/demo-host/README.md`, `CHANGELOG.md` | §6 |
 | `tests/test_demo_host_edge.py` | new (tests below) |
-| `tests/test_demo_host.py`, `tests/test_demo_host_apparmor.py`, `tests/test_demo_host_https.py` | stub-only edits where `install_host`/`check_cluster` run: kubectl stubs answer the new `demo-edge` reads (Secret absent → SKIP path). No assertion changes |
+| `tests/test_demo_host.py` | (a) scope exception: add the two edge CIDRs to `allowed_ips` (`:932`); (b) stub-only: `test_bootstrap_kubeconfig_write` (`:789-847`) kubectl stub answers `get secret cloudflared-token` with `NotFound` (rc 1, `Error from server (NotFound)`); `test_check_cluster_skips_egress_when_probe_not_ready` (`:850-875`) kubectl stub answers the same `NotFound`, and `exec` of the probe in `-n demo-edge` exits 1 (blocked) while its DNS control exits 0 |
+| `tests/test_demo_host_apparmor.py` | stub-only: the install-path strings (`:99`, `:112`) and the `check_cluster` test (`:120-143`) kubectl stub get the same `NotFound` answer and `demo-edge` probe answers |
+| `tests/test_demo_host_https.py` (child F) | stub-only: same `NotFound` + `demo-edge` probe answers where `install_host`/`check_cluster` run |
+
+Any other existing test that needs a change: stop and report.
 
 ## Contract readers
 
-- **Secret `demo-edge/cloudflared-token` key `token`:** writer `bootstrap.sh tunnel-token`; reader the cloudflared pod env; `check_cluster` reads existence only (`get secret -o name`), never the value.
-- **Namespace `demo-edge` and its NetworkPolicies:** writer `write_platform`; readers kube-apiserver/CNI; `check_cluster`.
-- **Grafana Service `stock-demo/grafana:3000`:** new reader cloudflared (cluster DNS). Unchanged.
-- **Cloudflare dashboard objects (tunnel route, Access app/policy):** operator-owned, outside the repo; E2 proves them.
+- **Secret `demo-edge/cloudflared-token` key `token`:** writer `bootstrap.sh tunnel-token`; reader the cloudflared pod (file mount); `install_host` and `check_cluster` read existence only (`-o name`), never the value.
+- **Namespace `demo-edge` + NetworkPolicies:** writer `write_platform`; readers kube-apiserver, k3s network-policy controller, `check_cluster`.
+- **Grafana Service `stock-demo/grafana:3000`:** new reader cloudflared (cluster DNS); unchanged.
+- **AppArmor profile `stock-demo-default`** (`deploy/demo-host/apparmor/stock-demo-default`): new reader `edge-cloudflared.yaml` and the egress probe pod; retiring or renaming the profile must update them.
+- **`tests/test_demo_host.py` `allowed_ips`:** two additions (scope exception).
+- **Cloudflare dashboard objects (Access app/policy, tunnel, route):** operator-owned, outside the repo; E2 proves them.
 
 ## New tests (`tests/test_demo_host_edge.py`)
 
-1. `test_edge_manifest_locked_down` — parse `edge.yaml`: namespace restricted; one Deployment, `replicas: 1`, `Recreate`, pinned image digest P1, args exact, token only via `secretKeyRef`, securityContext fields exact, Localhost AppArmor profile, readiness `/ready:2000`; no Service/Ingress/hostNetwork/hostPort/hostPath; NetworkPolicies exactly the four, egress excludes private and tailnet ranges.
-2. `test_write_platform_applies_edge` — stub kubectl: `write_platform` applies `namespaces.yaml` then `edge.yaml`.
-3. `test_tunnel_token_never_leaks` — run `tunnel-token` with a pty-less stdin → refuses; with a pseudo-terminal (python `pty`) and canary token `CANARY-TOKEN-` + 40 chars: kubectl stub receives it **only on stdin**; argv of every call, stdout, stderr and `CALL_LOG` never contain the canary; invalid tokens (empty, `a b`, `x;y`) refused before kubectl runs.
-4. `test_check_edge_lines` — stubs: Secret absent → `SKIP: cloudflared (no tunnel token)` and rc unaffected; Secret present + ready 1/1 → PASS; readyReplicas 0, replicas 2, or two pods → FAIL and rc ≠ 0; egress probe open → FAIL; DNS control failing → FAIL.
-5. `test_no_identifiers_or_bypass_text` — repo scan: no `cloudflareaccess.com` team names, no `bypass`/`everyone` policy text in README, no token-shaped strings.
+1. `test_edge_manifests_locked_down` — parse both YAML files: doc 0 is the restricted Namespace; exactly the four
+   NetworkPolicies; both allow policies select `app: cloudflared`; cloudflare egress is TCP 7844 to exactly the two
+   /24s; grafana egress is one `to` entry with both selectors; Deployment fields exact (replicas 1, Recreate, image P1,
+   args exact, `TUNNEL_TOKEN_FILE`, secret volume `0440` read-only, no `env` value or `secretKeyRef` holding a token,
+   securityContext fields incl. `allowPrivilegeEscalation: false`, `runAsGroup`, `fsGroup`, Localhost AppArmor,
+   readiness `/ready` port 2000); no Service/Ingress object and none of the host-* keys.
+2. `test_write_platform_applies_edge_and_connector_only_with_secret` — stub kubectl: `namespaces.yaml` then `edge.yaml`;
+   Secret `NotFound` → `edge-cloudflared.yaml` not applied, rc 0; Secret found → applied; other error (`Unauthorized`) → rc ≠ 0.
+3. `test_tunnel_token_never_leaks` — no terminal → refused, no kubectl call; under a pseudo-terminal (`pty.fork`) with
+   canary token `CANARY` + 48 base64 chars incl. `+` and `/`: kubectl receives it **only on stdin** of `create secret`;
+   no argv, environment of any child (stub dumps env), stdout, stderr, **pty master output** or call log contains it;
+   invalid tokens (empty, `a b`, `x;y`, 39 chars) refused before kubectl; non-root refused.
+4. `test_check_edge_lines` — Secret `NotFound` → `SKIP: cloudflared (no tunnel token)`, rc unaffected; `Unauthorized`
+   → FAIL; present + ready 1/1, one pod → PASS; readyReplicas 0, replicas 2, two cloudflared pods, an extra pod → FAIL,
+   rc ≠ 0; probe reaches `1.1.1.1:80` or `:443` → FAIL; DNS control fails → FAIL; probe pod is in the cleanup list.
+5. `test_no_identifiers_or_open_policy_text` — README and manifests contain no `bypass`, `everyone`, Cloudflare team
+   domain, email address or token-shaped string (≥40 base64 chars); README orders "Access application" before "route".
 
-Named mutants: M-a `replicas: 2`; M-b `RollingUpdate`; M-c token passed as `--token "$token"` arg; M-d `read -r` (echo on);
-M-e check counts replicas 2 as PASS; M-f egress policy drops the private-range `except`; M-g SKIP counted as PASS;
-M-h drop the AppArmor profile — each with its catching test named by the worker in the report and verified by Claude.
+Named mutants (count==1; listed test must go red): M-a `replicas: 2` → 1 · M-b `Recreate` → `RollingUpdate` → 1 ·
+M-c token passed as `--token "$token"` → 3 · M-d `read -rs` → `read -r` → 3 (pty master) · M-e replicas 2 accepted → 4 ·
+M-f allow-egress-cloudflare `podSelector: {}` → 1, 4 · M-g SKIP counted as PASS on a non-NotFound error → 4 ·
+M-h drop the AppArmor profile → 1 · M-i drop the `[ -t 0 ]` check → 3 · M-j grafana `to` split into two entries → 1 ·
+M-k connector applied without the Secret → 2 · M-l `TUNNEL_TOKEN_FILE` → env `TUNNEL_TOKEN` from secretKeyRef → 1.
 
 ## Gate
 
-As child F (`pytest -q -rs tests/`, shellcheck, `bash -n`, `make lint`).
+`python3 -m pytest -q -rs tests/`; `shellcheck -S warning deploy/demo-host/bootstrap.sh`; `bash -n`; `make lint`.
+Claude reruns under bash 5 and `/bin/bash` 3.2.
 
 ## Acceptance
 
 ```yaml
 must:
   - id: M1
-    text: the operator and one named friend open https://<hostname>/ in any browser, sign in to Cloudflare Access with an emailed one-time code, then see the Grafana login and the demo dashboards
+    text: the operator and the one named friend open https://<hostname>/ in any browser, sign in to Cloudflare Access with an emailed one-time code, then see the Grafana login and the demo dashboards
   - id: M2
-    text: cloudflared runs as one locked-down connector that dials out only to Cloudflare and Grafana, and bootstrap check reports it ready (or skipped when no token is set)
+    text: cloudflared runs as one locked-down connector that can reach only Cloudflare's tunnel edges and Grafana, and bootstrap check reports it ready (or skipped when no token is set)
 must_not:
   - id: N1
-    text: anyone not on the Access list reaches Grafana (no bypass, no direct origin, no anonymous Grafana), or the VM opens an inbound port
-    red_on_prefix: invariant; tests 1, 5; live E2 unauthenticated probe; mutant M-f
+    text: anyone not on the Access list reaches Grafana (no bypass, origin reachable without Access, anonymous Grafana), or the VM opens an inbound port
+    red_on_prefix: invariant (no tunnel on the base); tests 1, 5; mutants M-f, M-j; live E2 unauthenticated probes on two paths plus the Protect-with-Access origin check
   - id: N2
-    text: the tunnel token appears in an argument, output, log, repo file or Claude's context
-    red_on_prefix: test 3 with canary; mutants M-c, M-d
+    text: the tunnel token appears in an argument, environment variable, output, log, repo file or Claude's context
+    red_on_prefix: test 3 (canary, pty master, child env); mutants M-c, M-d, M-i, M-l
   - id: N3
-    text: two connectors run on the tunnel, or check reports PASS for a missing/duplicated connector
-    red_on_prefix: tests 1, 4; mutants M-a, M-b, M-e, M-g
+    text: two connectors run on the tunnel, a pod sits broken without a token, or check reports PASS/SKIP for a missing, duplicated or unreadable connector
+    red_on_prefix: tests 1, 2, 4; mutants M-a, M-b, M-e, M-g, M-k
 evidence:
   - id: E1
     kind: offline
     proves: [M2, N1, N2, N3]
-    command: by Claude - env -i pytest -q -rs tests/ on m4 (bash 3.2), shellcheck v0.9.0, pyflakes 3.2.0; pre-fix red; named mutants applied (count==1) and red; P2 proof captured before dispatch
-    intent: "Before anything touches the demo host, tests on a laptop show the new connector is a single locked-down program that can only talk to Cloudflare and the dashboard, that the secret key you paste can never show up on screen, in logs or anywhere else, and that the checks catch a missing or doubled connector."
+    command: by Claude - env -i pytest -q -rs tests/ on m4 under bash 5 and /bin/bash 3.2, shellcheck v0.9.0, pyflakes 3.2.0; pre-fix red; named mutants applied (count==1) and red
+    intent: "Before anything touches the demo host, tests on a laptop show the new connector is a single locked-down program that can only talk to Cloudflare's tunnel servers and the dashboard, that the key you paste can never show up on screen, in logs, in settings or anywhere else, and that the checks catch a missing, doubled or broken connector."
   - id: E2
     kind: live
-    by: operator (creates tunnel, route and Access app in the Cloudflare dashboard; pastes the token into the host prompt; runs install; signs in) and Claude (read-only probes, no credentials)
+    by: operator (creates the Access app first, then tunnel and route with Protect-with-Access, in the Cloudflare dashboard; runs the one command; pastes the token at the host prompt; signs in) and Claude (read-only probes, no credentials)
     proves: [M1, M2, N1]
-    check: operator sets up the tunnel and Access (two emails), runs `sudo bash deploy/demo-host/bootstrap.sh tunnel-token` in a terminal on the host and the one command; check shows cloudflared PASS; Claude, from m4 with a User-Agent, finds https://<hostname>/ answers unauthenticated requests with a redirect to the Access login and never Grafana content; child C E3 public probe still finds every listed port closed; operator signs in with the emailed code and sees the Grafana login, then the dashboard; the friend does the same from Taiwan
-    intent: "You create the link and the two-person guest list in Cloudflare, paste the connection key into the demo host yourself, and run the usual install; Claude checks that a stranger opening the link only ever sees Cloudflare's sign-in page and that no port on the VM opened; then you and your friend each sign in with a code sent to your email and see the dashboard."
+    check: in README order - Access app with two emails, then tunnel + route + Protect with Access; make demo-host-install (check shows SKIP); sudo bash deploy/demo-host/bootstrap.sh tunnel-token on the host; bootstrap check shows cloudflared PASS; Claude from m4 with a User-Agent finds https://<hostname>/ and https://<hostname>/api/health both answer unauthenticated requests with a redirect to the Access login and never Grafana content; child C E3 public probe still finds every listed port closed; operator signs in with the emailed code and sees the Grafana login, then the dashboard; the friend does the same from Taiwan
+    intent: "You first set up the two-person guest list in Cloudflare, then the link, then run the usual install and paste the connection key into the demo host yourself; Claude checks that a stranger opening the link (any page of it) only ever sees Cloudflare's sign-in page and that no port on the VM opened; then you and your friend each sign in with a code sent to your email and see the dashboard."
 interface:
   - https://<hostname>/ (Cloudflare Access, then Grafana login)
   - sudo bash deploy/demo-host/bootstrap.sh tunnel-token (terminal only)
@@ -164,4 +223,11 @@ interface:
 
 ## Review history
 
-- rev 1 (Claude, 2026-12-10): blind reviews by Fable and Neon pending. P2 proof owed before dispatch.
+- rev 1 (Claude, 2026-12-10).
+- rev 2 (Claude, 2026-12-10): Fable and Neon both NEEDS REWORK; findings verified and folded in: Access-first ordering +
+  Protect with Access + dashboard-state warning; token regex accepts `+`/`/` (P5, Neon right, Fable wrong); token via
+  file mount, not env (P2 proven locally); `--protocol http2` + egress TCP 7844 to the two edge /24s only (P6, P7);
+  connector applied only once the Secret exists (no broken pod on install); install/tunnel-token/check ordering;
+  `podSelector` on allow policies, single combined grafana `to`, `allowPrivilegeEscalation`, `runAsGroup`, `fsGroup`;
+  NotFound-only SKIP; probe on 80 and 443 with cleanup; existing-test stub edits enumerated; scope exception for two
+  `allowed_ips` entries made explicit; pty-master capture; every mutant mapped to a test; P3 (exits without an edge) found by the local run.
