@@ -44,6 +44,15 @@ Operator, 2026-12-10: "Might consider adding ssh and tmux like function in next 
   contained in its pane).
 - v0.0.3 SSH: remote panes through the system OpenSSH (existing keys, agent, known_hosts; strict host-key checking;
   no own SSH crypto); hosts from configuration, never hard-coded.
+- Agent tool policy, both releases (operator, 2026-12-10: "As this involving LLMs so ssh function should be tight and
+  secure ... might consider default tools that agent can use or allow users to configure what tool agent can use"):
+  default-deny tool set for agent panes; user-configured allowlist (`policy.json`, per agent or pane: tools, read/write
+  paths, hosts, SSH yes/no), refused when writable by others, never editable by an agent; SSH human-only by default,
+  agent SSH only to policy-named hosts with allowlisted commands, no agent forwarding or ssh-agent/key access from agent
+  panes, strict host keys, every agent session recorded; enforcement at real boundaries (OS sandbox locally, forced
+  commands and a restricted account remotely; t-rex text checks are a first filter only, the /ask lesson); anything
+  outside policy becomes a `blocked`/`permission` item that waits for the operator. Each release spec carries a threat
+  model and a mutant per boundary.
 - v0.0.4 Claude Code hooks as live events and the shared collector (was v0.0.2/v0.0.3).
 - v0.0.5 browser view (was v0.0.4).
 Build hosts (Vagrant arm64, ACG CloudFormation x86_64) when a second OS is needed.
