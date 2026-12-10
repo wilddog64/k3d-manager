@@ -1,0 +1,16 @@
+artifact: live E2 for t-rex child C (lib-foundation _install_rustup, _install_cargo_deny at b8345886)
+environment: m4 (macOS, arm64), operator-run in the Claude session, 2026-12-10T17:00Z; checks by Claude 2026-12-10T17:02Z
+command: operator: cd ~/src/gitrepo/personal/lib-foundation && bash -c 'source scripts/lib/system.sh && _install_rustup && _install_cargo_deny'; Claude: ~/.cargo/bin/rustup --version; ~/.local/bin/cargo-deny --version; grep settings.toml; rustup toolchain list; shasum of shell profiles before and after
+rc: 0
+---
+installer output (operator): info: profile set to minimal / default host tuple is aarch64-apple-darwin / skipping toolchain installation / Rust is installed now / PATH not modified ("This has not been done automatically") / info: auto-self-update mode set to disable / warn: no toolchain installed
+rustup --version: rustup 1.29.3 (edbc831ce 2026-11-02)
+cargo-deny --version: cargo-deny 0.22.3
+~/.rustup/settings.toml: auto_self_update = "disable"
+rustup toolchain list: no installed toolchains
+shell profiles, SHA-256 before (pre-install) and after: identical
+  ~/.zshrc 75b0c96136ad80ab5e0289f09b18ad4eab99d02a9e25ed59f4c1bee75e0134be
+  ~/.zprofile 05bd389cd59309732827e6d8ea77b890125101df58a1b10d7460648467b1b66e
+  ~/.zshenv e3c6f67e6c8086986981fa2d08d851a0b612f8eb0252c1a255242f56b3033718
+  ~/.bashrc absent
+  ~/.profile absent

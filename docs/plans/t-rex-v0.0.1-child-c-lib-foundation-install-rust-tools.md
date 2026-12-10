@@ -1,6 +1,6 @@
 # t-rex v0.0.1 child C — lib-foundation `_install_rustup` and `_install_cargo_deny` (pinned, checksum-verified)
 
-**Status:** LANDED — lib-foundation@b8345886 (auto: land 2026-12-10; verify pending); rev 2, 2026-12-10 (Claude); Neon r1 folded in; intents approved
+**Status:** LIVE-VERIFIED — lib-foundation@b8345886; E1 offline 2026-12-10, E2 live on m4 2026-12-10 (docs/assets/2026-12-10-lf0516-trex-c-rust-installers-live-e2.txt)
 **Parent:** `docs/plans/t-rex-v0.0.1-live-agent-view.md` (enabling work for t-rex child B; no release slot)
 **Repo / branch:** `lib-foundation`, new branch `release/v0.5.16` cut from `main` (`a4a55f8`, = tag v0.5.15) and pushed before dispatch
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --repo ~/src/gitrepo/personal/lib-foundation --branch release/v0.5.16`
