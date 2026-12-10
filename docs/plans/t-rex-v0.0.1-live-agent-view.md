@@ -1,10 +1,18 @@
 # t-rex v0.0.1 — read-only live view of agent dispatches and the operator queue
 
-**Status:** DRAFT — rev 1, 2026-12-10 (Claude); not reviewed; no intents
+**Status:** DRAFT — rev 1, 2026-12-10 (Claude); redesign to an agent-agnostic interface pending (operator 2026-12-10); no intents
 **Project:** `t-rex` (OOB, repo `wilddog64/t-rex`, **private** until security matures; operator 2026-12-10)
 **Stub:** `docs/plans/t-rex-v0.0.1-stub.md` (positioning, build hosts, later releases)
 **Decisions (operator, 2026-12-10):** scope "Yes, as proposed"; language "Rust + Ratatui"; toolchain "rustup, pinned"
 **Risk:** low for child A (one new read-only output mode), medium for child B (new codebase that parses untrusted text)
+
+## Design principle (operator, 2026-12-10)
+
+"t-rex should provide an interface to allow integration with different agents and not tightly couple with
+k3d-manager. Treat k3d-manager as its first contract client." t-rex owns a versioned source protocol (`t-rex/v1`:
+sources are local programs configured by path and argv, each printing one JSON document of items with OSC 7501 states);
+t-rex code never names k3d-manager. The k3d-manager mapping lives in a k3d-manager adapter. Children A and B are being
+rewritten to this design (rev 2) after the Neon review of rev 1.
 
 ## Goal
 
