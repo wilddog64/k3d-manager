@@ -1,0 +1,26 @@
+# v1.49.0 release readiness — hub smoke + readonly-kubeconfig E2 (Claude, read-only)
+# host: m5-air.local (hub), via ssh from m4; promoted deploy/hub 0975e6ca (m5 checkout 0975e6ca0); 2026-12-10T12:06Z
+# release branch head edeb03b8: 49 commits past 0975e6ca, all under docs/ and memory-bank/ (no code or config drift)
+
+## Hub smoke (kubectl --context k3d-k3d-cluster, read-only) — PASS
+nodes: k3d-k3d-cluster-agent-0/1/2 Ready, k3d-k3d-cluster-server-0 Ready (4/4)
+pods not Running/Completed: none
+ArgoCD apps in cicd not Synced/Healthy: none (31 apps)
+
+## Readonly-kubeconfig E2 (docs/plans/v1.49.0-fix-ask-readonly-kubeconfig.md) — PASS
+KUBECONFIG=~/.config/k3d-manager/ask-kubeconfig (never printed); stat: mode 600
+get pods -A                                         yes   (want yes)
+delete pods -n secrets                              no    (want no)
+create deployments -A                               no    (want no)
+get secrets -A                                      no    (want no)
+get configmaps -A                                   no    (want no)
+create pods/exec -n secrets                         no    (want no)
+get services/vault --subresource=proxy -n secrets   yes   (want yes)
+get services --subresource=proxy -n secrets         no    (want no: Role not wildcarded)
+get services/vault --subresource=proxy -n identity  no    (want no)
+contexts: k3d-k3d-cluster only (want only k3d-k3d-cluster)
+get --raw .../services/vault:8200/proxy/v1/sys/seal-status -> seal-status JSON (initialized, sealed=False, ...)
+
+## Still open for this slug (E3, from 2026-12-10 ~01:00Z operator Slack asks)
+- vault status through /ask: PARTIAL, P2 docs/bugs/2026-12-10-ask-bash-scope-check-blocks-kubectl-raw-api-path-vault-seal-status.md
+- fix-question proposal: NOT EXERCISED (asker capped to reader by the Slack role map; operator to check k3dm-slack-role-map)
