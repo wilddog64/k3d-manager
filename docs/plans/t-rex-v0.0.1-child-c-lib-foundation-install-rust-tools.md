@@ -1,6 +1,6 @@
 # t-rex v0.0.1 child C — lib-foundation `_install_rustup` and `_install_cargo_deny` (pinned, checksum-verified)
 
-**Status:** DRAFT — rev 2, 2026-12-10 (Claude); Neon r1 folded in; no intents
+**Status:** READY — rev 2, 2026-12-10 (Claude); Neon r1 folded in; intents approved
 **Parent:** `docs/plans/t-rex-v0.0.1-live-agent-view.md` (enabling work for t-rex child B; no release slot)
 **Repo / branch:** `lib-foundation`, new branch `release/v0.5.16` cut from `main` (`a4a55f8`, = tag v0.5.15) and pushed before dispatch
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --repo ~/src/gitrepo/personal/lib-foundation --branch release/v0.5.16`
@@ -8,6 +8,8 @@
 
 Operator, 2026-12-10: "should we handle cargo install via lib-foundation helper function?" then "yes, please". Standing
 rule: tools install through a lib-foundation helper (upstream first, then subtree pull), never a hand install.
+**Intent approved:** operator, 2026-12-10
+**Intent approval words:** "Approved" (reply to the A, B and C intents sent 2026-12-10)
 
 ## Before You Start
 

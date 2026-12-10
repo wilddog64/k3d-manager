@@ -1,10 +1,12 @@
 # t-rex v0.0.1 child B — source protocol t-rex/v1, Rust scaffold, gates and the read-only TUI
 
-**Status:** DRAFT — rev 3, 2026-12-10 (Claude); Neon r1 and r2 folded in; redesigned around t-rex's own source protocol; no intents
+**Status:** READY — rev 3, 2026-12-10 (Claude); Neon r1 and r2 folded in; redesigned around t-rex's own source protocol; intents approved
 **Parent:** `docs/plans/t-rex-v0.0.1-live-agent-view.md` (the worker cannot read it: everything needed is inline)
 **Repo / branch:** `t-rex` (private, `wilddog64/t-rex`), branch `v0.0.1` cut from `main` (`9ba6e26`) and pushed before dispatch
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project t-rex --branch v0.0.1 --network` (cargo needs crates.io)
 **Risk:** medium (new codebase; executes configured programs and draws their text in a terminal)
+**Intent approved:** operator, 2026-12-10
+**Intent approval words:** "Approved" (reply to the A, B and C intents sent 2026-12-10)
 
 ## Before You Start
 
