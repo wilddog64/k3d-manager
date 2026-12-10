@@ -1,10 +1,11 @@
 # tw-stock-demo v0.0.21 child H — README: tagged devices do not match the Grafana tailnet grant
 
-**Status:** DRAFT — rev 2, 2026-12-10 (Claude); Fable + Neon blind reviews folded in; intents pending
+**Status:** READY — rev 2, 2026-12-10 (Claude); Fable + Neon blind reviews folded in; intents approved
 **Parent:** `docs/plans/tw-stock-demo-v0.0.21-realtime-intraday-demo.md`; follows child F (tailnet HTTPS) and child G (Cloudflare link)
 **Bug:** `docs/bugs/2026-12-10-tw-stock-demo-readme-grafana-grant-excludes-tagged-operator-devices.md` (P3)
 **Approval:** operator 2026-12-10: "can you have Fable/Neon review and send me the intents for approval", choosing "Tagged-Mac README note"
-**Intent approved:** pending
+**Intent approval words:** "regarding to tw-stock-demo that looks good" (operator, 2026-12-10, replying to the E1 intent as sent)
+**Intent approved:** operator, 2026-12-10
 **Repo / branch:** `tw-stock-demo`, `v0.0.21` (base `a6c04fd`)
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project tw-stock-demo`
 **Risk:** low (README sentence and one doc test; no code path)
