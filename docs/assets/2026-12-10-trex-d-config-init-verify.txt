@@ -1,0 +1,28 @@
+trex-d-config-init (t-rex v0.0.1 child D) — offline verification (Claude, m4, 2026-12-10, umask 022)
+Landed: t-rex@654e87e2653126aac2a4b696dc557721505827ea
+
+Diff: 7 files, all in the spec's Files table (README.md, src/{app,config,main,ui}.rs, tests/{init,once}.rs).
+Gates (outside the worker sandbox): cargo fmt --check ok; clippy --all-targets -D warnings ok; cargo test --locked:
+ 28 passed, 0 failed (12 unit, 6 init, 5 once, 4 source, 1 static_scan); cargo deny check: advisories/bans/licenses/sources ok.
+No 'Command' or 'agy' in src (static_scan green).
+Pre-fix red (new tests on b92ed096): tests/init.rs 6/6 FAILED; tests/once.rs no_agent_configured_is_a_working_state
+ and once_survives_failed_sources (no-config case) FAILED; unit tests 8-10 are new (absent pre-fix; mutants below).
+Mutants (python replace, count==1, restore hash checked), cargo test --locked <named test>, umask 022:
+ M-a create instead of create_new                    RED  init_never_overwrites_or_follows_links
+ M-b skip both directory checks                      RED  init_refuses_unsafe_or_wrong_parent
+ M-c metadata instead of symlink_metadata (first)    RED  init_refuses_unsafe_or_wrong_parent (after coordinator test fix)
+     (both checks)                                   RED  same
+ M-d no mode on the file                             RED  init_creates_private_folder_and_starter_file
+ M-e no mode on DirBuilder                           RED  init_creates_private_folder_and_starter_file
+ M-f chmod 0700 the existing parent                  RED  init_honours_xdg_and_config_flag
+ M-g run init when no config                         RED  no_agent_configured_is_a_working_state
+ M-h exit 1 when sources are empty                   RED  no_agent_configured_is_a_working_state
+ M-i validate keeps 1..=16                           RED  no_agent_configured_is_a_working_state
+ M-j defaults back to 10                             RED  defaults_are_thirty_and_sixty
+ M-k config_path accepts empty/relative HOME         RED  config_path_ignores_empty_and_relative_env, init_without_a_usable_home_fails_cleanly
+ M-l drop the TUI hint                               RED  ui_shows_the_setup_hint
+Coordinator fix (disclosed): test 4's dangling-symlink-parent case asserted only exit 2; the spec requires the
+ 'unsafe permissions' message. Added that assertion; M-c (single layer) then went red (it fails with 'cannot create').
+ Note: a single-layer M-c/M-b is otherwise masked by the post-open recheck (defence in depth, behaviour correct).
+Nit (not fixed): a config file literally named 'init' (t-rex --config init) is now a usage error.
+Not yet: CI on t-rex v0.0.1 head; live E2 by the operator (needs a rebuild: cargo build --release).
