@@ -8,12 +8,13 @@
    hidden prompt (copy kept in m4 Keychain item `stock-demo-cloudflared-token`); connector Healthy, 1 replica,
    2026.12.0, http2 to Taiwan edges; QUIC blocked as designed; route to Grafana with Protect with Access (config v2,
    access.required true). Stranger probe: every path 302 to Access, no Grafana content. Evidence
-   docs/assets/2026-12-10-tsd-v0021g-live-e2-partial.txt. **Next (operator):** `sudo bash ~/tw-stock-demo/deploy/demo-host/bootstrap.sh check`
-   (want `PASS: cloudflared single connector ready` + demo-edge probe lines); create friend's Viewer account; operator
+   docs/assets/2026-12-10-tsd-v0021g-live-e2-partial.txt. **Done (operator, 2026-12-10):** `sudo ./deploy/demo-host/bootstrap.sh check` from
+   `~/src/gitrepo/bunsiness/tw-stock-demo`: all visible lines PASS incl. cloudflared single connector + demo-edge denies other egress
+   (docs/assets/2026-12-10-tsd-v0021g-bootstrap-check.txt). **Next (operator):** create friend's Viewer account; operator
    and friend sign in (friend's company mail may filter the code). **Then Claude:** write live E2 asset, mark deployed
    + live_verified at a6c04fd, set the G spec LIVE-VERIFIED. Claude's ssh user is the deployer SA: Forbidden in
-   demo-edge by design; root reads go through the operator. Run bootstrap from `~/tw-stock-demo` (install checkout,
-   pinned); `~/src/gitrepo/bunsiness/tw-stock-demo` is the operator's own clone.
+   demo-edge by design; root reads go through the operator. Demo-host repo path (operator, 2026-12-10): `~/src/gitrepo/bunsiness/tw-stock-demo` (spelled `bunsiness`); run
+   bootstrap from there (`sudo ./deploy/demo-host/bootstrap.sh <cmd>`), not `~/tw-stock-demo`.
 2. **Child F (tailnet HTTPS + gzip)** — landed `d2ecfee9`, marked deployed; dashboard rendered on the operator's iPad
    over tailnet HTTPS (evidence docs/assets/2026-12-10-tsd-v0021f-live-e2.txt). live_verified held for the public
    probe (child C E3, PUBLIC_ADDR, outside Taiwan market hours). Slowness = trans-Pacific RTT x Grafana bundle, not server.

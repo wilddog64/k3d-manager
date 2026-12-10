@@ -1,0 +1,17 @@
+# tw-stock-demo v0.0.21 child G — demo-host bootstrap check (operator-run, 2026-12-10)
+# Host: the demo VM (identifiers kept out of the repo). Run from ~/src/gitrepo/bunsiness/tw-stock-demo as
+# `sudo ./deploy/demo-host/bootstrap.sh check`; transcribed by Claude from the operator's screenshot (lines visible in it).
+PASS: AppArmor profile stock-demo-default loaded
+PASS: Tailscale Serve is the tailnet-only HTTPS proxy (Funnel off)
+PASS: cloudflared single connector ready
+PASS: kgi-collector DNS
+PASS: kgi-collector egress blocked
+PASS: stock-demo DNS
+PASS: stock-demo in-container signal
+PASS: stock-demo egress works (control)
+PASS: demo-edge denies other egress
+PASS: stock-demo denied privileged
+PASS: stock-demo denied hostPath
+PASS: stock-demo denied hostNetwork
+PASS: stock-demo denied hostPort
+# No FAIL line visible. Checkout ref of that clone not captured in the screenshot.
