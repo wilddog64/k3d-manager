@@ -1,6 +1,6 @@
 # t-rex v0.0.1 child B — source protocol t-rex/v1, Rust scaffold, gates and the read-only TUI
 
-**Status:** DRAFT — rev 2, 2026-12-10 (Claude); Neon r1 folded in; redesigned around t-rex's own source protocol; no intents
+**Status:** DRAFT — rev 3, 2026-12-10 (Claude); Neon r1 and r2 folded in; redesigned around t-rex's own source protocol; no intents
 **Parent:** `docs/plans/t-rex-v0.0.1-live-agent-view.md` (the worker cannot read it: everything needed is inline)
 **Repo / branch:** `t-rex` (private, `wilddog64/t-rex`), branch `v0.0.1` cut from `main` (`9ba6e26`) and pushed before dispatch
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project t-rex --branch v0.0.1 --network` (cargo needs crates.io)
@@ -24,18 +24,26 @@ A source prints exactly one JSON object on stdout and exits 0:
 ```
 {"schema":"t-rex/v1","generated_ts":<int>,"items":[<item>, ...]}
 ```
-Item keys, all present on every item: `id` (string, unique per document, at most 200 chars), `parent` (string or
-null; an item whose parent id is in the same document is drawn under it), `kind` (`"run"` or `"attention"`), `state`
-(`"idle"`, `"working"`, `"done"`, `"blocked"`, `"error"`; the state names follow the OSC 7501 Program Status Protocol),
-`blocked_kind` (`"permission"`, `"question"`, `"auth"`, `"review"`, `"other"` or null), `title` (string), `project`,
-`agent`, `detail` (string or null), `since_ts` (int or null), `progress` (int 0-100 or null).
-Reader rules (t-rex side): unknown top-level or item keys are ignored; an unknown `state` or `blocked_kind` shows as
-`unknown`; `schema` other than `t-rex/v1` is the error `unsupported schema`; a missing required key, wrong type,
-duplicate id or more than 500 items is the error `parse`; a document over 1 MiB is `too large`. All strings are
-untrusted.
+Required keys: top level `schema`, `generated_ts` (int), `items` (array); per item `id` (string, 1-200 chars, unique
+in the document), `kind` (string), `state` (string), `title` (string). Optional item keys, `null` when absent:
+`parent` (string; an item whose parent id is in the same document is drawn under it), `blocked_kind` (string),
+`project`, `agent`, `detail` (strings), `since_ts` (int), `progress` (int 0-100).
+Values: `kind` is `"run"` or `"attention"`; `state` is `"idle"`, `"working"`, `"done"`, `"blocked"` or `"error"`
+(names follow the OSC 7501 Program Status Protocol); `blocked_kind` is `"permission"`, `"question"`, `"auth"`,
+`"review"` or `"other"` and is meaningful only when `state` is `"blocked"`.
+Reader rules (t-rex side):
+- Forward compatible: unknown top-level or item keys are ignored; an unknown `kind` is drawn as `run`; an unknown
+  `state` or `blocked_kind` is shown as `unknown`; a `blocked_kind` on a non-blocked item is ignored.
+- `schema` other than `t-rex/v1` → `unsupported schema`. A missing required key, a wrong type, an empty, over-long or
+  duplicate `id`, `progress` outside 0-100, or more than 500 items → `parse`. A document over 1 MiB → `too large`.
+- `parent` is untrusted: a missing parent, a self-reference or a cycle draws the item at top level (the tree walk
+  tracks visited ids; never recursion without a visited set).
+- All strings are untrusted.
+- Versioning: adding optional keys or enum values is a compatible change within `t-rex/v1`; anything else is
+  `t-rex/v2`, and t-rex keeps reading v1.
 
-Example (what k3d-manager's adapter prints; t-rex treats it as any source):
-`{"schema":"t-rex/v1","generated_ts":1797000000,"items":[{"id":"dispatch/v0.0.1/trex-b","parent":null,"kind":"run","state":"working","blocked_kind":null,"title":"trex-b (v0.0.1)","project":"t-rex","agent":"codex","detail":"last codex_usage","since_ts":1797000000,"progress":null},{"id":"waiting/0","parent":null,"kind":"attention","state":"blocked","blocked_kind":"review","title":"fix red CI on release-branch @230af943: test (4)","project":null,"agent":null,"detail":"ci","since_ts":null,"progress":null}]}`
+Example (generic names; `docs/source-protocol.md` carries it):
+`{"schema":"t-rex/v1","generated_ts":1797000000,"items":[{"id":"dispatch/v0.0.1/trex-b","parent":null,"kind":"run","state":"working","blocked_kind":null,"title":"build step (v0.0.1)","project":"demo","agent":"agent-a","detail":"last heartbeat","since_ts":1797000000,"progress":null},{"id":"dispatch/v0.0.1/trex-b/check","parent":"dispatch/v0.0.1/trex-b","kind":"run","state":"done","blocked_kind":null,"title":"lint","project":"demo","agent":"agent-a","detail":null,"since_ts":null,"progress":100},{"id":"waiting/0","parent":null,"kind":"attention","state":"blocked","blocked_kind":"review","title":"fix red CI on release-branch @230af943: test (4)","project":null,"agent":null,"detail":"ci","since_ts":null,"progress":null}]}`
 
 ## Configuration
 
@@ -43,23 +51,34 @@ Example (what k3d-manager's adapter prints; t-rex treats it as any source):
 the `HOME` env var; `~` is never expanded by t-rex). Format:
 `{"sources":[{"name":"<1-32 chars [A-Za-z0-9._-]>","argv":["/absolute/path", "arg", ...],"interval_secs":10,"timeout_secs":30}]}`
 Rules: 1-16 sources, unique names; `argv[0]` absolute; `interval_secs` 2-600 (default 10); `timeout_secs` 1-120
-(default 30). The config file and its directory must be owned by the current user and not group- or world-writable,
-else t-rex refuses to start (`config: unsafe permissions`) because the config decides what runs. Missing config: t-rex
-starts with no sources and says how to add one. t-rex never writes the config.
+(default 30). An empty `XDG_CONFIG_HOME` counts as unset; a relative `--config` path resolves against the current
+directory (an empty parent is `.`).
+Permission check (the config decides what runs): the config file and its directory must not be symlinks
+(`symlink_metadata`), must be owned by the current user, and must not be group- or world-writable (`mode & 0o022 ==
+0`); the file is opened once and checked through `File::metadata()` on that handle, then read from it. The current
+uid comes from `current_uid()` in `source.rs`, which runs `/usr/bin/id -u` through the same no-shell runner (std has no
+safe `getuid`, and `unsafe` and extra crates are not allowed); the check itself is a pure function
+`check_perms(meta, expected_uid)` so tests can pass another uid.
+Missing default config: t-rex starts with no sources and says how to add one. A missing `--config` file, an invalid
+config or a failed permission check: message on stderr (`config: unsafe permissions`, `config: <field> invalid`,
+`config: not found`) and exit 2. t-rex never writes the config.
 
 ## Design
 
 Library crate plus binary: `src/lib.rs` (`#![forbid(unsafe_code)]`, re-exports), `src/main.rs`
 (`#![forbid(unsafe_code)]`, args and terminal), modules:
-- `sanitize.rs` — `clean(s, max) -> String`: drop every `char::is_control()` char (C0, DEL, C1, so ESC and every
-  escape sequence go), bidi controls U+061C, U+200E, U+200F, U+202A-U+202E, U+2066-U+2069, separators U+2028,
-  U+2029, invisible/format chars U+00AD, U+034F, U+200B-U+200D, U+2060, U+FEFF, and tags U+E0000-U+E007F; `\t`,
-  `\n`, `\r` become one space; then at most `max` chars total (counting `chars()`), the last being `…` when cut
-  (default 120). Every displayed string goes through it.
+- `sanitize.rs` — `clean(s, max) -> String`: first map `\t`, `\n`, `\r` to a space and collapse runs of spaces to
+  one (so `\r\n` is one space); then drop every `char::is_control()` char (C0, DEL, C1, so ESC and every escape
+  sequence go), bidi controls U+061C, U+200E, U+200F, U+202A-U+202E, U+2066-U+2069, separators U+2028,
+  U+2029, invisible/format chars U+00AD, U+034F, U+200B-U+200D, U+2060, U+FEFF, and tags U+E0000-U+E007F; then at
+  most `max` chars total (counting `chars()`), the last being `…` when cut (default 120; `max` 0 gives `""`). Every
+  displayed string goes through it.
 - `source.rs` — `run(argv, timeout, max_bytes) -> Result<Vec<u8>, SourceError>`: `std::process::Command` with the
   fixed argv (no shell, no string-built command), stdin null, stderr discarded, its own process group
-  (`CommandExt::process_group(0)`); stdout read on a thread with `.take(max_bytes + 1)`; on timeout or over-size the
-  whole group is killed (`/bin/kill -s KILL -- -<pid>` when pid > 0, then `child.kill()`), then reaped. Precedence:
+  (`CommandExt::process_group(0)`); stdout read on a thread with `.take(max_bytes + 1)` that reports over-size over a
+  channel at once. One deadline covers both child exit and stdout EOF (a grandchild holding stdout open cannot outlast
+  it); on timeout or over-size the whole group is killed (`/bin/kill -s KILL -- -<pid>` when pid > 0, with stdin,
+  stdout and stderr all null so nothing reaches the screen, then `child.kill()`), then reaped and the reader joined. Precedence:
   `Timeout`, then `TooLarge`, then `ExitStatus`. `SourceError` is `Spawn`, `Timeout`, `TooLarge`, `ExitStatus(Option<i32>)`
   (None = killed by a signal), `Parse`, `UnsupportedSchema`. Display strings, exactly: `spawn failed`, `timeout`,
   `too large`, `exit <n>` / `killed by signal`, `parse`, `unsupported schema`; no stderr or parser text is ever shown.
@@ -71,15 +90,19 @@ Library crate plus binary: `src/lib.rs` (`#![forbid(unsafe_code)]`, re-exports),
   coloured, `blocked` highlighted), "Needs you" pane (every item with state `blocked`, or kind `attention`, from all
   sources: source, project, title), status line (per source: last refresh time or its error string). Empty panes say
   `nothing running` / `nothing waiting`.
-- Refresh: one `std::thread` per source loops on its interval, runs `source::run`, parses, and sends the result over
-  `std::sync::mpsc`; the UI thread polls keys with a 100 ms timeout, so keys stay instant while a source runs.
+- Refresh: one `std::thread` per source waits on its own control channel with `recv_timeout(interval)` (messages
+  `Refresh`, `Shutdown`), runs `source::run`, parses, and sends the result over `std::sync::mpsc`; the UI thread polls
+  keys with a 100 ms timeout, so keys stay instant while a source runs. `r` sends `Refresh` to every source; quit sends
+  `Shutdown`, restores the terminal at once and does not wait for a running source. `--once` prints sources in config
+  order whatever order they finish in.
 - Keys: `q`, `Esc`, `Ctrl+C` quit; `r` refreshes all sources now. The terminal is restored on exit and on panic.
 - `--once`: refresh every source once (in parallel, each with its timeout), print a plain sanitized snapshot of both
   panes and the status line to stdout, no terminal setup; exit 0, or 1 when every source failed or there are none.
-  Invalid arguments or out-of-range values exit 2.
+  Unknown or malformed arguments exit 2 (as do config errors, above).
 
 Dependencies (exact versions in committed `Cargo.lock`): `ratatui`, `crossterm`, `serde` (derive), `serde_json`. No
-other runtime crates. Dev-only crates allowed for tests (e.g. `tempfile`).
+other runtime crates (times are shown from `SystemTime`, no date crate). Dev-only crates allowed for tests (e.g.
+`tempfile`).
 
 ## Gates and CI
 
@@ -103,11 +126,16 @@ Unit tests in modules; integration tests in `tests/` with fixtures and stub sour
    `\u{e0041}`: all removed.
 3. `sanitize_truncates_by_chars` — 500 ASCII chars → exactly 120 chars ending `…`; 200 multi-byte chars (e.g. `測`)
    → 120 chars, valid UTF-8.
-4. `protocol_parses_example` — the example above parses; field values match; the child lands under no parent.
-5. `protocol_rejects_bad_documents` — missing `title`, `progress` 101 typed as string, duplicate ids, 501 items →
-   `Parse`; `schema` `t-rex/v2` → `UnsupportedSchema`; unknown keys and unknown `state` accepted (`unknown`).
-6. `config_validates_and_checks_permissions` — relative `argv[0]`, duplicate names, interval 1, 17 sources → error;
-   a group-writable config file → `unsafe permissions`; a valid 0600 file → loads.
+4. `protocol_parses_example` — the example above parses; field values match; the `lint` item is a child of
+   `trex-b`; a minimal item with only the four required keys parses with nulls.
+5. `protocol_rejects_bad_documents` — missing `title`; `progress` `"101"` (string); `progress` 101 and -1 (ints);
+   empty `id`; 201-char `id`; duplicate ids; 501 items → `Parse`; `schema` `t-rex/v2` → `UnsupportedSchema`; unknown
+   keys, unknown `kind`, unknown `state` accepted (drawn as `run` / `unknown`).
+6. `config_validates_and_checks_permissions` — temp dirs `chmod 0700` first (CI umask). Relative `argv[0]`, duplicate
+   names, 0 sources, 17 sources, interval 1, `timeout_secs` 0 and 121 → invalid; file modes 0620 and 0602, directory
+   modes 0720 and 0702, a symlinked file, a symlinked directory, and `check_perms` with another `expected_uid` →
+   `unsafe permissions`; a 0600 file in a 0700 directory → loads; the binary with an unsafe or missing `--config`
+   exits 2.
 7. `source_times_out_and_kills_the_group` — stub `sleep 30 & echo $! > "$PIDFILE"; wait`, timeout 1 s → `Timeout`
    within 3 s; the grandchild pid is gone.
 8. `source_caps_output` — stub writing 2 MiB → `TooLarge` (not `ExitStatus`) and t-rex memory stays bounded (read
@@ -119,18 +147,25 @@ Unit tests in modules; integration tests in `tests/` with fixtures and stub sour
 11. `once_shows_items_from_two_sources` — config with two stub sources printing protocol documents (one with a
     parent/child pair): stdout has both sources' titles, the child under its parent, the blocked item in "Needs you";
     exit 0; stubs saw exactly their configured argv.
-12. `once_sanitizes_hostile_text` — a source whose titles, ids, project and detail contain `\x1b]52;c;Zm9v\x07`,
-    `\x1b[2J`, `\u{9b}2J` and `\u{202e}`: stdout has no byte 0x1b, 0x07, 0x9b and no U+202E.
+12. `once_sanitizes_hostile_text` — a source whose titles, ids, project, agent and detail contain
+    `\x1b]52;c;Zm9v\x07`, `\x1b[2J`, `\u{9b}2J` and `\u{202e}`: stdout has no byte 0x1b or 0x07 and, decoded as
+    UTF-8, no U+009B and no U+202E.
 13. `once_survives_failed_sources` — one source exits 1, the other prints a document: its items shown, status shows
-    `exit 1`; reversed roles too; all sources failing → exit 1; no config → exit 1 with the how-to line.
+    `exit 1`; reversed roles too; one source exits 0 with invalid JSON: the other's items shown, status `parse`; all
+    sources failing → exit 1; no default config → exit 1 with the how-to line. Output lists sources in config order
+    even when the first source is the slower one.
 14. `app_keeps_last_good_items_on_error` — feed app state a good result then an error for the same source: items kept,
     error shown; the other source untouched.
+14b. `tree_is_cycle_safe` — items A→B→A, C→C, D→missing: all four drawn once each at top level, no hang (test under a
+    2 s timeout).
 15. `ui_renders_with_test_backend` — ratatui `TestBackend` 100x30: both pane titles, one run item, one needs-you item,
     the empty-pane texts when there are no items.
 16. `static_no_network_no_shell_no_unsafe` — walks `Path::new(env!("CARGO_MANIFEST_DIR")).join("src")` recursively,
     asserts it scanned `main.rs`, `lib.rs`, `source.rs`; no `std::net`, `std::os::unix::net`, `TcpStream`,
-    `TcpListener`, `UdpSocket`, `UnixStream`, `UnixListener`, `"sh"`, `"bash"`, `"-c"`; `Command` only in `source.rs`;
-    `#![forbid(unsafe_code)]` present in `main.rs` and `lib.rs`.
+    `TcpListener`, `UdpSocket`, `UnixStream`, `UnixListener`, and no quoted literals `"sh"`, `"bash"`, `"-c"` (matched
+    with their quotes); `Command` only in `source.rs`; no product names, case-insensitive (`k3d-manager`, `k3dm`,
+    `codex`, `claude`, `agy`, `gemini`); `#![forbid(unsafe_code)]` present in `main.rs` and `lib.rs`. Positive control:
+    the same scan over a planted string in memory finds each banned token.
 
 ## Files
 
@@ -160,7 +195,9 @@ Unit tests in modules; integration tests in `tests/` with fixtures and stub sour
 ## Proof owed before dispatch
 
 - Child C lands in lib-foundation, k3d-manager subtree-pulls it, the operator runs `_install_rustup` and `_install_cargo_deny` on m4; Claude records `rustc --version` and `cargo deny --version` (host,
-  date) and pins that toolchain in this spec.
+  date) and pins that toolchain in this spec; `rustup component list --installed` shows `rustfmt` and `clippy` for
+  it (the worker sandbox cannot write `~/.rustup`); `CARGO_HOME="$TMPDIR/cargo" cargo deny --version` and
+  `cargo --version` work from a fresh shell.
 - Current crates.io versions of ratatui, crossterm, serde, serde_json, recorded; `cargo deny check` clean on them.
 - Branch `v0.0.1` pushed to `origin` in t-rex; k3d-manager child A landed (registry row) so `--project t-rex` resolves.
 
@@ -178,7 +215,7 @@ Unit tests in modules; integration tests in `tests/` with fixtures and stub sour
 
 ## Definition of Done
 
-- [ ] All files in the table; four gates pass; tests 1-16 present by name and passing.
+- [ ] All files in the table; four gates pass; tests 1-16 and 14b present by name and passing.
 - [ ] Changes left in the working tree; list every file. (Coordinator's commit message:
       `feat: v0.0.1 source protocol t-rex/v1 and read-only agent view`.)
 
@@ -198,13 +235,13 @@ must_not:
     red_on_prefix: no code exists before this child (all tests absent); mutants M-a (clean returns its input) red on 1, 2, 12; M-b (keep C1) red on 1, 12; M-c (keep bidi) red on 2, 12
   - id: N2
     text: t-rex runs a shell, builds a command string, opens a socket, uses unsafe, or names an agent product
-    red_on_prefix: mutants M-d (Command::new("sh").arg("-c")) red on 10, 16; M-e (std::net::TcpStream use) red on 16; M-f (remove forbid(unsafe_code)) red on 16
+    red_on_prefix: mutants M-d (Command::new("sh").arg("-c")) red on 10, 16; M-e (std::net::TcpStream use) red on 16; M-f (remove forbid(unsafe_code)) red on 16; M-m (a "codex" string in ui.rs) red on 16
   - id: N3
     text: a bad source crashes or hangs t-rex, leaks its child processes, or blanks other sources
-    red_on_prefix: mutants M-g (unwrap the parse) red on 5, 13; M-h (no timeout) red on 7; M-i (kill only the child, not the group) red on 7; M-j (no size cap) red on 8; M-k (clear all sources on one error) red on 14
+    red_on_prefix: mutants M-g (unwrap the parse) red on 13 (invalid-JSON case); M-h (no timeout) red on 7; M-i (kill only the child, not the group) red on 7; M-j (no size cap) red on 8; M-k (clear all sources on one error) red on 14; M-n (recursive tree walk without a visited set) red on 14b
   - id: N4
-    text: an unsafe config (group- or world-writable, relative argv[0]) is accepted
-    red_on_prefix: mutant M-l (skip the permission check) red on 6
+    text: an unsafe config (group- or world-writable file or directory, a symlink, another owner, relative argv[0]) is accepted
+    red_on_prefix: mutants M-l (skip the permission check) red on 6; M-o (check only the group-write bit) red on 6 (0602); M-p (skip the directory check) red on 6 (0720 dir); M-q (metadata instead of symlink_metadata) red on 6 (symlink)
 evidence:
   - id: E1
     kind: offline
@@ -232,3 +269,9 @@ interface:
   with an absolute sentinel and positive control; static scan with a scanned-files control, more banned tokens and
   `forbid(unsafe_code)`; contract types; `HOME`-based paths; fixture variety; SPDX list and bans corrected; Ctrl+C;
   last-good-items test; exact error strings; Linux-only CI with macOS verified locally; exit 2 for bad arguments.
+- rev 3 (Claude, 2026-12-10): Neon r2 (READY WITH FIXES, 4 blocking; coupling confirmed clean) folded in: current uid
+  via `/usr/bin/id -u` in `source.rs` with a pure `check_perms`; invalid-JSON case in test 13 for M-g; required vs
+  optional keys, id/progress/kind rules, versioning rule, cycle-safe tree (test 14b); symlinks, directory and
+  world-write checks, relative paths, exit 2, CI umask; one deadline over child exit and EOF, silent `/bin/kill`;
+  product-name scan with a positive control; per-source control channels; UTF-8-safe test 12; sanitizer order;
+  toolchain components proof; generic example.
