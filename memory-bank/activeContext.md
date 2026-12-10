@@ -35,7 +35,7 @@
   is GNU-first: use python3 for dates and /usr/bin/stat for modes; `~/.cargo/bin` now on PATH (zshdotfiles
   c08e90d). Never print the operator's phone number (`ps` shows osascript argv); never print zshenv. Never pull m5
   past the promoted REF. kgi-vm identifiers and the friend's email never in repos. Doc text is pinned by tests: grep
-  `scripts/tests` before editing a doc. Operator's `rm` is `rm -i`; they often background long commands with Ctrl+B.
+  `scripts/tests` before editing a doc. `rm -i` alias removed on m4 2026-12-10 (still `command rm` in tool commands); operator often background long commands with Ctrl+B.
 
 ## Dispatcher task closeout (standing workflow)
 On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confirm worker exited; (2) run focused tests + regressions, lint, `git diff --check`, `_agent_audit`; (3) commit reviewed uncommitted changes on the task branch; (4) `bin/k3dm-codex-dispatch land --slug <slug> --test '<gates>'` (`--allow-out-of-scope` only if explicitly allowed); (5) push release branch; (6) set bug + memory-bank to `VERIFIED` with SHA and real test results; (7) stop short of `LIVE-VERIFIED` until operator evidence; give the exact safe live check. If a local-server suite fails only because the sandbox cannot bind localhost, report that and rerun with approved permission. Never infer live success from offline tests.
