@@ -1,11 +1,11 @@
 # /ask codex: the codex sandbox profile has no network rule (Docker socket and any host reachable)
 
-**Status:** LANDED — 2b12a1fc + 48d13b29 (offline_tested 2026-12-09: 68 passed 0 skipped, 14/14 mutants); live E2/E3 after the next promote. Was: OPEN — captured 2026-12-08 by Claude from Neon's review of the egress spec (`v149-ask-egress-spec-neon`, finding 1); fix spec rev 3 2026-12-09 (Neon round 1 NEEDS REWORK and round 2 READY WITH FIXES applied; proofs P1–P11)
+**Status:** LANDED — 2b12a1fc + 48d13b29 (offline_tested 2026-12-09: 68 passed 0 skipped, 14/14 mutants); live E3 PASS 2026-12-10 on m5 (promoted 0975e6ca); E2 owed. Was: OPEN — captured 2026-12-08 by Claude from Neon's review of the egress spec (`v149-ask-egress-spec-neon`, finding 1); fix spec rev 3 2026-12-09 (Neon round 1 NEEDS REWORK and round 2 READY WITH FIXES applied; proofs P1–P11)
 **Priority:** P1 (security; same escape as the /ask claude docker-socket bug, through the codex child)
 **Introduced by:** 73614c69 (v1.49.0, `_codex_sandbox_profile` added by the read-only kubeconfig P1 fix)
 **Should have been caught by:** review
 **Introducing change reviewed:** yes (Neon)
-**Waiting on:** live check — since 2026-12-09 (E2 operator /ask codex cluster question + E3 Claude probe on m5, after promote)
+**Waiting on:** live check — since 2026-12-09 (E2: operator /ask codex cluster question; E3 passed 2026-12-10)
 **Prior art:** `docs/bugs/2026-12-08-ask-sandbox-reaches-docker-daemon-via-unix-socket.md` (manual) — same class, other child; `make find-similar-docs` unavailable (no embeddings credential)
 **Category:** security, OWASP A01 / A05; zero-trust track
 
@@ -294,3 +294,14 @@ evidence:
     check: on m5, with the deployed agent.py, build the profile and run inside it — a raw AF_UNIX connect to ~/.orbstack/run/docker.sock (first confirm the socket exists and connects outside the sandbox) → EPERM; curl https://example.com via the proxy → 403 and directly → refused; kill -TERM of an outside sleep → EPERM; a connect to the proxy port → allowed (control)
     intent: "Claude then tries, on the hub itself and inside the deployed sandbox, to open the Docker socket, reach an outside website and kill another process: all three are refused, while the path codex needs still works."
 ```
+
+## Live results
+
+- **E3 PASS** — Claude, m5-air.local, macOS 26.5.1, deployed `0975e6ca` (promoted, hub-promote/20261210T000425Z),
+  2026-12-10T00:13Z. Probe imported the deployed `agent.py`/`codex_egress.py`, started the real proxy, built the real
+  profile (1796 bytes) for a scratch root under `/private/tmp` (no codex login copied), ran under `sandbox-exec -p`:
+  controls outside — docker.sock AF_UNIX connect CONNECTED, proxy port CONNECTED, `curl -k https://1.1.1.1` http=301.
+  Inside — docker.sock `PermissionError errno=1` (N1); `curl https://example.com` via proxy `CONNECT tunnel failed,
+  response 403` with proxy log `DENY example.com:443` (N2); direct `--noproxy` hostname `Could not resolve host`, direct
+  IP `Failed to connect to 1.1.1.1 port 443` (N2); `kill -TERM` of an outside sleep `PermissionError errno=1`, sleeper
+  still alive (N4); proxy port CONNECTED (control). Scratch dirs removed.
