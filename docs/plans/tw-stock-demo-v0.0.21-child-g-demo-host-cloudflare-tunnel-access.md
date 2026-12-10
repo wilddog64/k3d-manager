@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.21 child G — demo-host Grafana through a Cloudflare Tunnel behind Cloudflare Access
 
-**Status:** READY — rev 4, 2026-12-10 (Claude); Fable + Neon blind reviews folded in; intents pending
+**Status:** LANDED — tw-stock-demo@a6c04fda (auto: land 2026-12-09; verify pending); rev 4, 2026-12-10 (Claude); Fable + Neon blind reviews folded in; intents pending
 **Parent:** `docs/plans/tw-stock-demo-v0.0.21-realtime-intraday-demo.md`; builds on children A–F (F's gzip applies here too)
 **Approval:** operator 2026-12-10: "so can you spec out the proposal changes and have Fable/Neon review then send me an intents?" (proposal: Cloudflare Tunnel + Access for the friend's browser)
 **Scope exception (approved, operator 2026-12-10: "updating test_demo_host_install_remote.py, and replace two approved test range approved"; replaces the two-range exception approved earlier the same day with "all approved"):** add exactly Cloudflare's 15 published IPv4 ranges (P9) to `allowed_ips` in `tests/test_demo_host.py:932` — the identifier scan otherwise refuses the egress policy. No other assertion change.
