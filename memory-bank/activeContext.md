@@ -138,3 +138,4 @@ Older entries (before 2026-12-07) and the superseded 2026-12-05 handoff: `memory
 - 2026-12-10 — t-rex OOB project stub (private); repo creation awaits operator go.
 - 2026-12-10 — k3d-manager-v1.50.0 cut; payment-key + vault-raw specs dispatched there; t-rex repo created (private).
 - 2026-12-10 — Slack /ask read-only by design (operator (a)); readonly P1 LIVE-VERIFIED; v1.49.0 ready for release PR.
+- 2026-12-10 — v1.50.0: link-pin a0902da3; vault-raw landed 495308fd (offline_tested); payment-key verify next.

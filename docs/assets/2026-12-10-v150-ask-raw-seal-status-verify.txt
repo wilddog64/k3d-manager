@@ -1,0 +1,7 @@
+v150-ask-raw-seal-status verify (Claude, m4, 2026-12-10T13:19:24Z)
+diff == spec Change 1/2 verbatim; shellcheck -S warning clean
+ask_bash_scope.bats: bash 5.3 ok=50 notok=0 skip=1(A6, pre-existing); bash 3.2 ok=50 notok=0 skip=1
+ask_kubeconfig+ask_bash_network+fix_targets: 43/43 both shells
+pytest test_ask_readonly_rbac/test_webhook_ask_context/test_vault_status: 49 passed
+pre-fix red: R1 R2 R7 R8 not ok; R3-R6 ok (refusal invariants held pre-fix, guarded by mutants)
+mutants (applied, count==1): M-a glob suffix -> R3 not ok; M-c argc>=2 last-arg -> R6 not ok; M-d record+exec early -> R1 not ok; scratch diff restored
