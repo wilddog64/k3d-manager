@@ -1,6 +1,6 @@
 # Security track — /ask wrapper: allow the one Vault seal-status API path after `kubectl … --raw`
 
-**Status:** READY — rev 3.1, 2026-12-10 (Claude); Fable, Neon, Neon r2 and Neon r3 folded in; design changed to an exact whole-command match; E1 rewording reconfirmed; branch k3d-manager-v1.50.0 (operator, 2026-12-10)
+**Status:** LANDED — 495308fd (auto: land 2026-12-10; verify pending); rev 3.1, 2026-12-10 (Claude); Fable, Neon, Neon r2 and Neon r3 folded in; design changed to an exact whole-command match; E1 rewording reconfirmed; branch k3d-manager-v1.50.0 (operator, 2026-12-10)
 **Bug:** `docs/bugs/2026-12-10-ask-bash-scope-check-blocks-kubectl-raw-api-path-vault-seal-status.md` (P2)
 **Related (captured, not fixed here):** `docs/bugs/2026-12-10-ask-bash-scope-check-bypassed-by-backslash-brace-and-split-dot-paths.md` (P2)
 **Approval:** operator 2026-12-10: "go ahead to file P2, and have Fable/Neon reviewed then send me intents"
