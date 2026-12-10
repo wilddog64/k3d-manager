@@ -1,11 +1,11 @@
 # tw-stock-demo v0.0.21 child E — one-command install exports KUBECONFIG to the deployer phases
 
-**Status:** DRAFT — rev 1, 2026-12-10 (Claude); intents pending
+**Status:** READY — rev 1, 2026-12-10 (Claude); intents approved; dispatch gated on Neon review (tsd-v0021e-spec-neon) being folded
 **Parent:** `docs/plans/tw-stock-demo-v0.0.21-realtime-intraday-demo.md`; fixes child C (`docs/plans/tw-stock-demo-v0.0.21-child-c-demo-host-one-command-install.md`, landed tw-stock-demo@c2ae1236)
 **Bug:** `docs/bugs/2026-12-10-tw-stock-demo-install-remote-kubeconfig-not-exported-deploy-fails.md`
 **Approval:** operator 2026-12-10: "yes" (to "write child E (the `export` fix plus a test that every kubectl phase receives `KUBECONFIG`) and dispatch it to Luna")
-**Intent approved:** pending
-**Intent approval words:** pending
+**Intent approved:** operator, 2026-12-10
+**Intent approval words:** "E1 and E2 approved" (as worded in rev 1)
 **Repo / branch:** `tw-stock-demo`, `v0.0.21` (base `688ddf2`)
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project tw-stock-demo`
 **Risk:** low (one word in a wrapper; test harness change)
