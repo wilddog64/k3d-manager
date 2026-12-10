@@ -490,7 +490,7 @@ Usage:
   bin/k3dm-codex-dispatch start --spec PATH [--project NAME] [--version vX.Y.Z] [--slug SLUG] [--agent codex|agy] [--model ID] [--coordinator VENDOR/MODEL] [--primary-coordinator VENDOR/MODEL] [--network] [--repo PATH --branch NAME] [--allow-overlap REASON]
   bin/k3dm-codex-dispatch status [SLUG]
   bin/k3dm-codex-dispatch stalled [--live]
-  bin/k3dm-codex-dispatch open [--version vX.Y.Z] [--project NAME] [--count]
+  bin/k3dm-codex-dispatch open [--version vX.Y.Z] [--project NAME] [--count | --json]
   bin/k3dm-codex-dispatch land --slug SLUG [--version vX.Y.Z] (--test CMD|--no-test) [--landing-actor ACTOR] [--landing-model VENDOR/MODEL] [--review-pending] [--allow-out-of-scope] [--allow-instruction-files]
   bin/k3dm-codex-dispatch resume --slug SLUG [--version vX.Y.Z] --prompt-file PATH --reason continue_prompt|clarification|correction|other [--model ID] [--coordinator VENDOR/MODEL]
   bin/k3dm-codex-dispatch handoff --slug SLUG [--version vX.Y.Z] --acting-coordinator VENDOR/MODEL [--reason ENUM] [--provenance declared|runtime-reported]
@@ -1834,18 +1834,20 @@ _dispatch_release_land_lock() {
 }
 
 _dispatch_open() {
-  local version="" project_filter="" count=0 ledger="$_dispatch_worktree_root/ledger.jsonl"
+  local version="" project_filter="" count=0 json=0 ledger="$_dispatch_worktree_root/ledger.jsonl"
   while (($#)); do
     case "$1" in
       --version) (($# >= 2)) || _dispatch_error "--version requires a value"; version="$2"; shift 2 ;;
       --project) (($# >= 2)) || _dispatch_error "--project requires a name"; project_filter="$2"; shift 2 ;;
       --count) count=1; shift ;;
+      --json) json=1; shift ;;
       *) _dispatch_error "unknown open option: $1" ;;
     esac
   done
+  [[ "$json" -eq 0 || "$count" -eq 0 ]] || _dispatch_error "--json and --count cannot be combined"
   [[ -z "$version" || "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || _dispatch_error "invalid version"
-  [[ -f "$ledger" ]] || { [[ "$count" -eq 0 ]] || printf "all 0/%s\n" "${K3DM_DISPATCH_WIP_GLOBAL:-6}"; return 0; }
-  python3 - "$ledger" "$version" "$project_filter" "$count" "${K3DM_DISPATCH_WIP_GLOBAL:-6}" <<'PYOPEN'
+  [[ -f "$ledger" ]] || { if [[ "$json" -eq 1 ]]; then printf '[]\n'; elif [[ "$count" -eq 1 ]]; then printf "all 0/%s\n" "${K3DM_DISPATCH_WIP_GLOBAL:-6}"; fi; return 0; }
+  python3 - "$ledger" "$version" "$project_filter" "$count" "${K3DM_DISPATCH_WIP_GLOBAL:-6}" "$json" <<'PYOPEN'
 import json, sys, time
 from collections import defaultdict
 
@@ -1859,6 +1861,7 @@ with open(sys.argv[1]) as ledger:
         if isinstance(event, dict) and event.get("version") and event.get("slug"):
             tasks[(event["version"], event["slug"])].append(event)
 found = False
+json_rows = []
 counts=defaultdict(int)
 for (version, slug), events in sorted(tasks.items()):
     if sys.argv[2] and version != sys.argv[2]:
@@ -1869,14 +1872,24 @@ for (version, slug), events in sorted(tasks.items()):
     project = next((e.get("project") for e in events if e.get("project")), "k3d-manager")
     if sys.argv[3] and project != sys.argv[3]: continue
     role = starts[0].get("role", "")
-    age = max(0, int((time.time() - starts[0].get("ts", 0)) // 86400))
+    if sys.argv[6] == "1": role = next((e.get("role") for e in reversed(events) if e.get("event") in ("start", "link") and e.get("role")), "")
+    age = max(0, int((time.time() - starts[0].get("ts", 0)) // 86400)) if sys.argv[6] != "1" else max(0, int((time.time() - int(starts[0].get("ts") or 0)) // 86400))
     if sys.argv[4] == "1":
         if role != "review": counts[project] += 1
+        continue
+    if sys.argv[6] == "1":
+        lifecycle = [e for e in events if e.get("event") in ("start", "resume", "codex_exit", "agent_exit")]
+        exited = bool(lifecycle and lifecycle[-1].get("event") in ("codex_exit", "agent_exit"))
+        exit_event = lifecycle[-1] if exited else {}
+        started_ts = int(starts[0].get("ts") or 0)
+        json_rows.append({"version": str(version), "slug": str(slug), "project": str(project), "role": str(role or ""), "agent": str(starts[0].get("agent") or "codex"), "age_days": max(0, int((time.time() - started_ts) // 86400)), "last_event": str(events[-1].get("event") or "unknown"), "started_ts": started_ts, "exited": exited, "exit_rc": exit_event.get("exit") if isinstance(exit_event.get("exit"), int) else None})
         continue
     suffix = f" [{project}]" if project != "k3d-manager" else ""
     print(f"{version} {slug} {age}d {events[-1].get('event', 'unknown')}{suffix}")
     found = True
-if sys.argv[4] == "1":
+if sys.argv[6] == "1":
+    print(json.dumps(json_rows, separators=(",", ":")))
+elif sys.argv[4] == "1":
     ceiling=int(sys.argv[5])
     for project in sorted(counts): print(f"{project} {counts[project]}/3")
     print(f"all {sum(counts.values())}/{ceiling}")
