@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.21 child C — demo host one-command install from the operator's Mac
 
-**Status:** LANDED — tw-stock-demo@c2ae1236 (auto: land 2026-12-09; verify pending); rev 2, 2026-12-09 (Claude); Fable (READY WITH FIXES, 6 blocking) and Neon (NEEDS REWORK, 5 blocking) round 1 folded in; proofs P1–P5 captured; intents approved
+**Status:** LANDED — tw-stock-demo@c2ae1236 (offline_tested 2026-12-10: 15/15 new tests incl. bash 3.2, 113 suite, 21/21 mutants, red on pre-fix; verify: docs/assets/2026-12-10-tsd-v0021c-verify.txt); live E2 (operator) and E3 (Claude) wait on child D (Postgres AppArmor fix); rev 2, 2026-12-09 (Claude); Fable (READY WITH FIXES, 6 blocking) and Neon (NEEDS REWORK, 5 blocking) round 1 folded in; proofs P1–P5 captured; intents approved
 **Parent:** `docs/plans/tw-stock-demo-v0.0.21-realtime-intraday-demo.md`; builds on child A (bootstrap, landed `99795c9`) and child B (undo, landed `fdf63aa`, CI fixes `3e06a0b`, `4794e81`)
 **Approval:** operator 2026-12-09: "I wonder how can we automate this?"; "this is an out of band project (also potential business contract). we can't do ideas.md. that will be too slow"; "can you have fable/neon review, and send me intents for approval"
 **Intent approved:** operator, 2026-12-09
