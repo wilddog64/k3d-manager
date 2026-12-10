@@ -11,7 +11,8 @@
 ## Before You Start
 
 The repo holds only `README.md` and `.gitattributes`; read both. Run cargo with `CARGO_HOME="$TMPDIR/cargo"` (the
-sandbox cannot write `~/.cargo`); `rustup`, the pinned toolchain and `cargo-deny` are already installed by the operator.
+sandbox cannot write `~/.cargo`) and `PATH="$HOME/.cargo/bin:$HOME/.local/bin:$PATH"`; `rustup`, the pinned
+toolchain 1.100.1 (with rustfmt and clippy) and `cargo-deny` are already installed by the operator.
 
 ## Goal
 
@@ -108,7 +109,7 @@ other runtime crates (times are shown from `SystemTime`, no date crate). Dev-onl
 
 ## Gates and CI
 
-- `rust-toolchain.toml`: `channel = "<pinned version from Proof owed>"`, components `rustfmt`, `clippy`.
+- `rust-toolchain.toml`: `channel = "1.100.1"`, components `rustfmt`, `clippy`.
 - `deny.toml` (cargo-deny v2 schema): `[advisories]` default deny; `[licenses] allow = ["MIT", "Apache-2.0",
   "Unicode-3.0", "BSD-2-Clause", "BSD-3-Clause", "Zlib", "ISC"]`; `[bans] deny = ["reqwest", "hyper", "hyper-util",
   "tokio", "async-std", "smol", "openssl", "native-tls", "rustls", "ureq", "curl", "socket2"]` (not `mio`, which
@@ -196,12 +197,19 @@ Unit tests in modules; integration tests in `tests/` with fixtures and stub sour
 
 ## Proof owed before dispatch
 
-- Child C lands in lib-foundation, k3d-manager subtree-pulls it, the operator runs `_install_rustup` and `_install_cargo_deny` on m4; Claude records `rustc --version` and `cargo deny --version` (host,
-  date) and pins that toolchain in this spec; `rustup component list --installed` shows `rustfmt` and `clippy` for
-  it (the worker sandbox cannot write `~/.rustup`); `CARGO_HOME="$TMPDIR/cargo" cargo deny --version` and
-  `cargo --version` work from a fresh shell.
-- Current crates.io versions of ratatui, crossterm, serde, serde_json, recorded; `cargo deny check` clean on them.
-- Branch `v0.0.1` pushed to `origin` in t-rex; k3d-manager child A landed (registry row) so `--project t-rex` resolves.
+- Done: child C LIVE-VERIFIED on m4 2026-12-10 (`docs/assets/2026-12-10-lf0516-trex-c-rust-installers-live-e2.txt`):
+  rustup 1.29.3 at `~/.cargo/bin/rustup`, cargo-deny 0.22.3 at `~/.local/bin/cargo-deny`, self-update off. (Run from
+  the lib-foundation checkout; the k3d-manager subtree pull waits for the lib-foundation v0.5.16 release.)
+- Done: pin chosen from upstream (static.rust-lang.org `channel-rust-stable.toml`, m4, 2026-12-10T17:25Z): Rust
+  `1.100.1 (20ddd0171 2026-11-25)`. crates.io latest stable at the same time: ratatui 0.30.2, crossterm 0.29.0,
+  serde 1.0.230, serde_json 1.0.157, tempfile 3.27.0 (dev). The worker uses these; `cargo deny check` runs on the
+  resulting `Cargo.lock` in E1.
+- Owed (operator, m4): `~/.cargo/bin/rustup toolchain install 1.100.1 --profile minimal --component rustfmt,clippy`
+  (the worker sandbox cannot write `~/.rustup`); then Claude records `rustc --version`,
+  `rustup component list --installed --toolchain 1.100.1` and `CARGO_HOME="$TMPDIR/cargo" cargo --version` from a
+  fresh shell with `PATH="$HOME/.cargo/bin:$HOME/.local/bin:$PATH"`.
+- Done: child A landed (`1eaee649`), so `--project t-rex` resolves; branch `v0.0.1` cut from t-rex
+  `main` (`9ba6e26`) and pushed 2026-12-10.
 
 ## Rules
 
