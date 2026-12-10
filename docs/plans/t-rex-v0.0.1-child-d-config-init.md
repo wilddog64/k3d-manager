@@ -1,6 +1,6 @@
 # t-rex v0.0.1 child D — `t-rex init`, zero sources valid, works with no agent, 30 s / 60 s defaults
 
-**Status:** READY — rev 2, 2026-12-10 (Claude); Fable r1 and Neon r1 (both READY WITH FIXES) folded in; intents approved
+**Status:** LANDED — t-rex@654e87e2 (auto: land 2026-12-10; verify pending); rev 2, 2026-12-10 (Claude); Fable r1 and Neon r1 (both READY WITH FIXES) folded in; intents approved
 **Parent:** `docs/plans/t-rex-v0.0.1-live-agent-view.md` (the worker cannot read it: everything needed is inline)
 **Repo / branch:** `t-rex` (private, `wilddog64/t-rex`), branch `v0.0.1` at `b92ed096` (child B landed, CI green)
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project t-rex --branch v0.0.1 --network` (cargo needs crates.io)
