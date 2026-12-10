@@ -1,10 +1,11 @@
 # tw-stock-demo v0.0.21 child D — demo host AppArmor profile that lets container processes signal each other
 
-**Status:** DRAFT — rev 2, 2026-12-10 (Claude); Neon round 1 (READY WITH FIXES, 6 blocking) folded; proof P6 (operator, on the demo host) pending; intents pending
+**Status:** READY — rev 2, 2026-12-10 (Claude); Neon round 1 (READY WITH FIXES, 6 blocking) folded; intents approved; **dispatch gated on proof P6** (operator run on the demo host; a P6 failure sends this back to the bug); child C landed (c2ae123), so no file overlap remains
 **Parent:** `docs/plans/tw-stock-demo-v0.0.21-realtime-intraday-demo.md`; enabling work for child A/B/C live evidence
 **Bug:** `docs/bugs/2026-12-09-tw-stock-demo-demo-host-postgres-apparmor-signal-denied.md` (P1, diagnosed 2026-12-10)
 **Approval:** operator 2026-12-10: "yes, go ahead to write a fix spec for option a as v0.0.21 child"
-**Intent approved:** pending
+**Intent approved:** operator, 2026-12-10
+**Intent approval words:** "intents approved" (E1 and E2 as worded in rev 2)
 **Repo / branch:** `tw-stock-demo`, `v0.0.21`
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project tw-stock-demo`
 **Dispatch order:** after child C lands (both edit `CHANGELOG.md` and `deploy/demo-host/README.md`; one dispatch per file)
