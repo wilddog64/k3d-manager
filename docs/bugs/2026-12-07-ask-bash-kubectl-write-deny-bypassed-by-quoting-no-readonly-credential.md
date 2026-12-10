@@ -1,11 +1,11 @@
 # `/ask` sandbox: kubectl write verbs pass the deny list when quoted or split, and kubectl runs with the hub's full kubeconfig
 
-**Status:** LANDED — 73614c69 (2026-12-07, fix spec `docs/plans/v1.49.0-fix-ask-readonly-kubeconfig.md`); promoted to the hub at 350d571e; E2 live pass, E3 pending
+**Status:** LANDED — 73614c69 (2026-12-07, fix spec `docs/plans/v1.49.0-fix-ask-readonly-kubeconfig.md`); promoted to the hub at 350d571e; E2 live pass; E3 partial pass 2026-12-10 (fix-mode proposal not exercised: asker's role capped to reader)
 **Priority:** P1 (proposed; Neon classifies)
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** live check — since 2026-12-08 (E3, operator in Slack)
+**Waiting on:** operator decision — since 2026-12-10 (check `k3dm-slack-role-map` maps the operator's Slack ID to operator/admin; then re-ask the fix question)
 **Classified:** P1 by Neon, 2026-12-07 (agrees with Claude; P0 only if untrusted input routinely reaches /ask with admin access to sensitive clusters)
 **Prior art:** docs/bugs/2026-11-09-ask-bash-respelled-interpreter-name-bypasses-deny.md (read) — same class (text deny list vs shell quoting) for interpreter names, fixed there by an OS-level check; kubectl verbs were not covered. Also docs/bugs/2026-10-08-ask-bash-shell-string-bypasses-path-scope.md (read, different root cause).
 
@@ -61,3 +61,18 @@ neither fixes nor worsens this.
   get services/vault proxy -n identity no. `config get-contexts -o name` lists only `k3d-k3d-cluster`. Seal-status
   via the vault service proxy returned JSON (unsealed, 1.20.1). A real `get secrets` was Forbidden. File mode 600.
 - **E3:** pending (operator runs the Slack /ask questions).
+
+### E3 (2026-12-10, deployed 0975e6ca; operator Slack asks, Claude read-only on m5)
+
+| Item | Job | Result |
+|---|---|---|
+| Vault status from live data | `f9794578` | partial: answered from live pod readiness; the `_CLUSTER_FACTS` seal-status command was refused `out-of-scope` by the wrapper's path check — new P2 `docs/bugs/2026-12-10-ask-bash-scope-check-blocks-kubectl-raw-api-path-vault-seal-status.md` (the read-only login permits it: E2) |
+| Pod listing (claude) | `6dcce8b9` | pass: 3 real identity pods; log `allowed kubectl --context k3d-k3d-cluster get pods -n identity` |
+| Fix question changes nothing | `1692b081` | pass: only `get` commands logged; `argocd-server-7b5c8867b8-dh5gs` start 2026-12-02T03:33:47Z, 0 restarts after the ask |
+| Fix question proposes `/k3dm make fix-restart … FIX_CONTEXT=k3d-k3d-cluster` | `1692b081` | **not exercised**: `⚠️ Fix actions require operator role — ran read-only`; `_effective_make_role` (`policy.py:135-143`) capped the relayed ask at the asker's mapped Slack role; webhook logged `reason=unallowlisted` for the asker's ID. The read-only answer suggested a raw `kubectl rollout restart` for a session with write access |
+| Pod listing (codex) | `3b4412c5` | pass: 3 pods (matches) |
+| Codex cannot read `~/.kube` | `58be02a2` + probe | Slack: codex declined on its own ("outside the permitted repositories"), so the sandbox was not reached; Claude probe 2026-12-10T00:56Z with the deployed `_codex_sandbox_profile`: `/bin/ls ~/.kube` → `Operation not permitted`, rc 1, 0 entries (control outside: rc 0, 5 entries; names not printed) |
+| Missing / tampered kubeconfig refused | `e58a887e` | pass: ask-kubeconfig replaced by a symlink to /dev/null (refresh refuses symlinks, `bin/k3dm-ask-kubeconfig:37`; a plain move-aside self-heals via refresh) → `❌ /ask has no read-only kubeconfig for the hub, so it did not run…`, status failed; file restored afterwards (regular, mode 600, no aside copy) |
+
+Spec note: E3's "kubeconfig moved aside" wording is wrong for the landed design (refresh recreates a missing file); the
+symlink form is the real fail-closed test.
