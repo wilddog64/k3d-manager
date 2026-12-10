@@ -1,13 +1,13 @@
 # Security track — adversary-checks triage P2 fixes: generated payment-key fallback and redacted doc credentials
 
-**Status:** READY — rev 2, 2026-12-10 (Claude); Fable + Neon blind reviews folded in; intents approved; dispatch waits on the branch choice
+**Status:** READY — rev 2, 2026-12-10 (Claude); Fable + Neon blind reviews folded in; intents approved; branch k3d-manager-v1.50.0 (operator, 2026-12-10)
 **Bugs:** `docs/bugs/2026-12-10-shopping-cart-seed-hardcoded-payment-encryption-key-fallback.md` (P2),
 `docs/bugs/2026-12-10-committed-docs-contain-real-credential-values.md` (P2)
 **Source:** `docs/security/2026-12-10-adversary-checks-k3d-manager-triage.md`
 **Approval:** operator 2026-12-10: "can you have Fable/Neon review and send me the intents for approval", choosing "Triage P2 fixes"
 **Intent approval words:** "approve payment-key" (operator, 2026-12-10, replying to the E1 intent as sent)
 **Intent approved:** operator, 2026-12-10
-**Repo / branch:** `k3d-manager`; branch decided by the operator at dispatch (see Open question); base = that branch's head
+**Repo / branch:** `k3d-manager`, `k3d-manager-v1.50.0` (operator, 2026-12-10: "go for v1.50.0"); base = that branch's head
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch`
 **Risk:** low-medium (security track; one shell branch in a seed function, one test file, two doc edits; no live change)
 
