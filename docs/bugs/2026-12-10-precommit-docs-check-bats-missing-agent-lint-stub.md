@@ -1,11 +1,11 @@
 # `precommit_docs_check.bats` fails in CI: the copied hook's `agent_rigor.sh` stub lacks `_agent_lint`
 
-**Status:** LANDED — fix on `k3d-manager-v1.50.0` (one-line stub, see git log for this file); CI confirmation pending
+**Status:** VERIFIED — CI run 48622219276 on `2e2c0edf` all 7 checks green, including test (1) with `precommit_docs_check.bats` 2/2 (2026-12-10)
+**Fix commit:** 2e2c0edf2dbda0c1e9800355558728751cd6a935
 **Priority:** P2 (proposed; Neon classifies) — release-branch CI red, test-only cause, no product impact
 **Introduced by:** 031ba4f7 (v1.50.0 docs-drift child A)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** no
-**Waiting on:** scheduled run — since 2026-12-10
 **Prior art:** not run (embeddings credential unavailable this session; exact-slug glob found no match) — `scripts/tests/lib/commit_email_allowlist.bats:14` already stubs both functions, the pattern this test should have copied
 
 ## What happened
