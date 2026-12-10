@@ -1,0 +1,28 @@
+artifact: tw-stock-demo@688ddf2679e172af653f3c578e624d7dbf82abda (v0.0.21 child D, pinned AppArmor profile)
+environment: demo host (Ubuntu 26.04.1, kernel 7.0.0-48, k3s v1.37.3+k3s1, containerd v2.3.7-k3s1, AppArmor 5.0.2); operator ran install/deploy, Claude read-only as deployer
+command: make demo-host-install HOST=<demo host> REF=688ddf2679e172af653f3c578e624d7dbf82abda (operator, start 2026-12-10T01:22:03Z); deploy phase then run by hand with export KUBECONFIG (child C bug); Claude reads at 01:31:21Z and 01:38:16Z
+rc: 0
+---
+Install phase (operator terminal, tmux pane read by Claude):
+  PASS: AppArmor profile stock-demo-default loaded
+  PASS: stock-demo in-container signal
+  checkout: PASS / install: PASS / deploy: FAIL (rc 1)  <- child C install-remote.sh:36 does not export KUBECONFIG
+     (docs/bugs/2026-12-10-tw-stock-demo-install-remote-kubeconfig-not-exported-deploy-fails.md; fix = child E)
+
+Deploy (operator, by hand): ssh <demo host> 'cd ~/tw-stock-demo && export KUBECONFIG="$HOME/.kube/config" && bash deploy/demo-host/deploy.sh deploy && bash deploy/demo-host/deploy.sh status'
+  apply: deployment/grafana, statefulset/stock-demo-pg, cronjob/stock-demo-daily, cronjob/stock-demo-pg-backup configured
+  StatefulSet rollout stuck: update revision stock-demo-pg-854bb6574c created, pod stayed on 58547997bf (OrderedReady does
+  not replace a never-Ready pod; Kubernetes "forced rollback" case). Operator deleted the pod as cluster admin
+  (sudo k3s kubectl -n stock-demo delete pod stock-demo-pg-0; deployer has no pod delete). Old pod took the full 30 s
+  grace (SIGTERM denied by the old profile).
+  Then: partitioned roll out complete; grafana rolled out; job/stock-demo-backfill condition met; grafana restarted.
+  status: current: 688ddf2679e172af653f3c578e624d7dbf82abda ; history 2026-12-10T01:37:46Z 688ddf2… deploy
+
+Claude read-only, 2026-12-10T01:38:16Z:
+  grafana-56675c68c6-fsj5k    Running     ready  0 restarts  appArmorProfile stock-demo-default
+  stock-demo-backfill-4s8fz   Succeeded               0          stock-demo-default
+  stock-demo-pg-0             Running     ready  0 restarts  stock-demo-default   (created 01:30:53Z, rev 854bb6574c)
+  process labels (postgres|grafana): 7 x stock-demo-default//&unconfined
+  kernel DENIED comm=postgres|pg_ctl since 01:30:53Z: 0
+  kernel DENIED profile="stock-demo-default*" since 01:30:53Z: 0
+  control: kernel DENIED comm=postgres|pg_ctl 00:26:53Z-01:26:53Z (hour before deploy): 736

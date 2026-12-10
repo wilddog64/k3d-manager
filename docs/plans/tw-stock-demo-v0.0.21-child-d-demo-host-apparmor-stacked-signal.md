@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.21 child D — demo host AppArmor profile that lets container processes signal each other
 
-**Status:** LANDED — tw-stock-demo@688ddf26 (auto: land 2026-12-09; verify pending); rev 2, 2026-12-10 (Claude); Neon round 1 (READY WITH FIXES, 6 blocking) folded; intents approved; P6 PASS 2026-12-10 (operator run on the demo host), dispatch unblocked; child C landed (c2ae123), so no file overlap remains
+**Status:** LIVE-VERIFIED — tw-stock-demo@688ddf26 (offline_tested 2026-12-10: verify docs/assets/2026-12-10-tsd-v0021d-verify.txt; live E2 2026-12-10: docs/assets/2026-12-10-tsd-v0021d-live-e2.txt, deploy run by hand because of the child C KUBECONFIG bug); rev 2, 2026-12-10 (Claude); Neon round 1 (READY WITH FIXES, 6 blocking) folded; intents approved; P6 PASS 2026-12-10 (operator run on the demo host), dispatch unblocked; child C landed (c2ae123), so no file overlap remains
 **Parent:** `docs/plans/tw-stock-demo-v0.0.21-realtime-intraday-demo.md`; enabling work for child A/B/C live evidence
 **Bug:** `docs/bugs/2026-12-09-tw-stock-demo-demo-host-postgres-apparmor-signal-denied.md` (P1, diagnosed 2026-12-10)
 **Approval:** operator 2026-12-10: "yes, go ahead to write a fix spec for option a as v0.0.21 child"

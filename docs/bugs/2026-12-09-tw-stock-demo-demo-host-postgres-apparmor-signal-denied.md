@@ -1,11 +1,12 @@
 # tw-stock-demo demo host: Postgres never becomes ready (AppArmor denies in-container signals on Ubuntu 26.04)
 
-**Status:** OPEN
+**Status:** LIVE-VERIFIED — 2026-12-10, fix tw-stock-demo@688ddf26 (v0.0.21 child D, pinned AppArmor profile)
 **Priority:** P1 (demo host has no database; no workaround yet)
 **Introduced by:** pre-existing (upstream: containerd default AppArmor template before v2.3.8/v2.4.3, bundled by k3s v1.37.3+k3s1, on a host with `kernel.apparmor_restrict_unprivileged_unconfined=1`; exposed by child A `99795c9`)
 **Should have been caught by:** spec (host OS, AppArmor version and k3s runc were not part of the child A proofs)
 **Introducing change reviewed:** yes (both)
-**Waiting on:** operator decision — since 2026-12-10 (fix route; Claude recommends A)
+**Fix commit:** 688ddf2679e172af653f3c578e624d7dbf82abda (tw-stock-demo, v0.0.21 child D)
+**Live evidence:** 2026-12-10 · run tsd-v0021d-live-e2-20261210T012203Z · env demo-host-k3s-v1.37.3 · scenario install-check-deploy-at-688ddf2-zero-postgres-denials-control-736 · commit 688ddf26 · proves E2
 **Prior art:** `grep -rli 'could not send stop signal|apparmor' docs/bugs/` → none above threshold (not run: find-similar-docs)
 **Repo / branch:** `tw-stock-demo`, `v0.0.21` @ `4794e81`
 
@@ -84,3 +85,23 @@ spec names the localhost profile; live, the red command above goes green after d
 
 Sources: https://github.com/containerd/containerd/pull/14487 , https://github.com/containerd/containerd/issues/14485 ,
 https://github.com/k3s-io/k3s/issues/15079
+
+## Live results (2026-12-10)
+
+Option A (child D) landed at tw-stock-demo@688ddf26 and is live on the demo host: install check printed `PASS: AppArmor
+profile stock-demo-default loaded` and `PASS: stock-demo in-container signal`; `stock-demo-pg-0` Running/Ready with the
+Localhost profile, backfill Succeeded, Grafana Ready; 7 processes labelled `stock-demo-default//&unconfined`; 0
+postgres/pg_ctl DENIED since the new pod (control: 736 in the hour before). Evidence:
+`docs/assets/2026-12-10-tsd-v0021d-live-e2.txt`.
+
+Two things found on the way (not this bug):
+- The one-command install's deploy phase fails (KUBECONFIG not exported): `docs/bugs/2026-12-10-tw-stock-demo-install-remote-kubeconfig-not-exported-deploy-fails.md`, fix = child E.
+- A StatefulSet whose only pod never became Ready does not roll to a new template (OrderedReady; Kubernetes' documented
+  "forced rollback" case): the pod had to be deleted by the cluster admin before the profile took effect. Any future
+  fix to a crash-looping Postgres on this host needs the same step; worth a line in the demo-host README (operator to
+  decide whether to capture).
+
+## Exit condition
+
+When k3s pins containerd >= v2.3.8-k3s1 (2.3.x) or >= v2.4.3-k3s1 (2.4+), remove the profile references, deploy, then
+unload the host profile (README `## AppArmor`).
