@@ -1,10 +1,11 @@
 # Security track — /ask wrapper: allow the one Vault seal-status API path after `kubectl … --raw`
 
-**Status:** DRAFT — rev 2, 2026-12-10 (Claude); Fable + Neon blind reviews folded in; second blind round pending; intents pending
+**Status:** READY — rev 2, 2026-12-10 (Claude); Fable + Neon blind reviews folded in; second blind round (Neon r2) running; intents approved; dispatch waits on Neon r2 and the branch choice
 **Bug:** `docs/bugs/2026-12-10-ask-bash-scope-check-blocks-kubectl-raw-api-path-vault-seal-status.md` (P2)
 **Related (captured, not fixed here):** `docs/bugs/2026-12-10-ask-bash-scope-check-bypassed-by-backslash-brace-and-split-dot-paths.md` (P2)
 **Approval:** operator 2026-12-10: "go ahead to file P2, and have Fable/Neon reviewed then send me intents"
-**Intent approved:** pending
+**Intent approval words:** "E1, and E2 approved" (operator, 2026-12-10, replying to the E1/E2 intents as sent for rev 2)
+**Intent approved:** operator, 2026-12-10
 **Repo / branch:** `k3d-manager`; branch decided by the operator at dispatch (see Open question); base = that branch's head
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch`
 **Risk:** medium (security track; changes the /ask wrapper's path-scope check, which guards file access for every /ask agent)

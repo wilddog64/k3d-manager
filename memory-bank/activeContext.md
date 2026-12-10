@@ -131,3 +131,4 @@ Older entries (before 2026-12-07) and the superseded 2026-12-05 handoff: `memory
 - 2026-12-10 12:06Z — v1.49.0: hub smoke PASS, readonly E2 PASS (evidence asset); remaining readonly E3 fix-mode + vault-raw P2 decision.
 - 2026-12-10 ~12:30Z — Child H landed e96847c7; vault-raw P2 spec rev 1 under Fable+Neon blind review.
 - 2026-12-10 ~13:30Z — Vault-raw P2 spec rev 2 + new P2 scope-bypass capture; agentic-inbox idea row extended; P2 intents sent.
+- 2026-12-10 — Vault-raw P2 intents approved; waits on Neon r2 + branch choice.
