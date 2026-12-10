@@ -1,11 +1,13 @@
 # `/ask` sandbox: kubectl write verbs pass the deny list when quoted or split, and kubectl runs with the hub's full kubeconfig
 
-**Status:** LANDED — 73614c69 (2026-12-07, fix spec `docs/plans/v1.49.0-fix-ask-readonly-kubeconfig.md`); promoted to the hub at 350d571e; E2 live pass; E3 partial pass 2026-12-10 (fix-mode proposal not exercised: asker's role capped to reader)
+**Status:** LIVE-VERIFIED — 2026-12-10 on the hub (promoted 0975e6ca): E2 PASS (12:06Z), E3 PASS for every item this fix owns; fix-question proposal N/A by operator decision ("for slack go for (a)": Slack /ask stays read-only); vault-status item owned by the separate P2 seal-status bug (fix on v1.50.0). Was: LANDED — 73614c69 (2026-12-07, fix spec `docs/plans/v1.49.0-fix-ask-readonly-kubeconfig.md`); promoted to the hub at 350d571e; E2 live pass; E3 partial pass 2026-12-10
 **Priority:** P1 (proposed; Neon classifies)
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-10 (Slack /ask is capped to reader by design of the relay, so the fix-mode proposal is unreachable from Slack: accept and drop that E3 item, or let the relay pass the mapped role for /ask)
+**Fix commit:** 73614c6932f6f7bcddfb1b3dd3ae9860ebf1333e
+**Live evidence:** 2026-12-10 · run hub-promote/20261210T000425Z · env hub-m5-webhook · scenario slack-ask-readonly-e3-plus-direct-can-i-e2 · commit 73614c69 · proves E2,E3
+**Live evidence detail:** docs/assets/2026-12-10-v149-release-readiness-hub-smoke-and-readonly-e2.txt, docs/assets/2026-12-10-v149-readonly-kubeconfig-live-e3.txt
 **Classified:** P1 by Neon, 2026-12-07 (agrees with Claude; P0 only if untrusted input routinely reaches /ask with admin access to sensitive clusters)
 **Prior art:** docs/bugs/2026-11-09-ask-bash-respelled-interpreter-name-bypasses-deny.md (read) — same class (text deny list vs shell quoting) for interpreter names, fixed there by an OS-level check; kubectl verbs were not covered. Also docs/bugs/2026-10-08-ask-bash-shell-string-bypasses-path-scope.md (read, different root cause).
 
