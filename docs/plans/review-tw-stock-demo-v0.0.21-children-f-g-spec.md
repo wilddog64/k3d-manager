@@ -21,6 +21,15 @@ Context: the demo host is a customer-facing Ubuntu 26.04 VM in Taiwan running k3
 direct tailnet round trip; the VM is idle). Children A–E specs (`docs/plans/tw-stock-demo-v0.0.21-child-*.md`) and the
 landed code in tw-stock-demo `deploy/demo-host/` and `tests/test_demo_host*.py`.
 
+## Files
+
+| File | Change |
+|---|---|
+| `docs/plans/tw-stock-demo-v0.0.21-child-f-demo-host-grafana-https-gzip.md` | read only (review this) |
+| `docs/plans/tw-stock-demo-v0.0.21-child-g-demo-host-cloudflare-tunnel-access.md` | read only (review this) |
+| `docs/plans/tw-stock-demo-v0.0.21-child-a-demo-host-infra.md` … `child-e-*.md` | read only (context) |
+| tw-stock-demo `deploy/demo-host/*`, `tests/test_demo_host*.py` | read only (context) |
+
 ## Questions (per spec)
 
 1. **Security:** can either change expose Grafana or any port to the internet or to tailnet members beyond the policy
