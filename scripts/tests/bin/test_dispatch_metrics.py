@@ -230,6 +230,49 @@ def test_stall_incident_series_dedupe_after_label_sanitizing():
     assert 'stall="stall-10"' in table_rows[0]
 
 
+def test_skill_metrics_dry_run_and_failure_keep_existing_payload(tmp_path, monkeypatch, capsys):
+    import builtins
+    projects = tmp_path / "projects"
+    skills = tmp_path / "skills"
+    projects.mkdir()
+    (skills / "bugfix").mkdir(parents=True)
+    (skills / "bugfix/SKILL.md").write_text("---\n---\n")
+    transcript = projects / "one.jsonl"
+    transcript.write_text(json.dumps({"type": "assistant", "timestamp": "2026-12-05T12:00:00Z",
+                                      "message": {"content": [{"type": "tool_use", "id": "a",
+                                      "name": "Skill", "input": {"skill": "bugfix"}}]}}) + "\n")
+    assert projects.is_dir() and transcript.is_file() and (skills / "bugfix/SKILL.md").is_file()
+    args = ["--dry-run", "--claude-projects", str(projects), "--skills-dir", str(skills),
+            "--skill-cache", str(tmp_path / "cache/sessions.json"), "--codex-home", str(tmp_path / ".codex"),
+            "--claude-cache", str(tmp_path / "claude.json"), "--claude-usage-cache", str(tmp_path / "usage.json"),
+            "--agy-repo-cache", str(tmp_path / "agy.json")]
+    monkeypatch.setattr(dispatch_metrics, "render", lambda *a, **k: "existing_dispatch_metric 9\n")
+    original_collect = __import__("skill_usage").collect
+    monkeypatch.setattr(__import__("skill_usage"), "collect", original_collect)
+    assert dispatch_metrics.main(args) == 0
+    good = capsys.readouterr().out
+    assert "existing_dispatch_metric 9" in good and "k3dm_skill_invocations" in good
+
+    monkeypatch.setattr(__import__("skill_usage"), "collect", lambda *a, **k: (_ for _ in ()).throw(ValueError("ARG-SECRET-MARKER")))
+    assert dispatch_metrics.main(args) == 0
+    failed = capsys.readouterr()
+    assert failed.out.split("k3dm_skill_", 1)[0] == good.split("k3dm_skill_", 1)[0]
+    assert "k3dm_skill_scan_ok 0" in failed.out and "ValueError" in failed.err
+    assert "ARG-SECRET-MARKER" not in failed.err
+
+    real_import = builtins.__import__
+    def broken_skill_import(name, *args, **kwargs):
+        if name == "skill_usage":
+            raise ImportError("PROMPT-SECRET-MARKER")
+        return real_import(name, *args, **kwargs)
+    monkeypatch.setattr(builtins, "__import__", broken_skill_import)
+    assert dispatch_metrics.main(args) == 0
+    import_failed = capsys.readouterr()
+    assert import_failed.out.split("k3dm_skill_", 1)[0] == good.split("k3dm_skill_", 1)[0]
+    assert "k3dm_skill_scan_ok 0" in import_failed.out
+    assert "ImportError" in import_failed.err and "PROMPT-SECRET-MARKER" not in import_failed.err
+
+
 def test_stall_events_do_not_change_existing_metrics_and_land_is_positive_control():
     baseline = [event(1, "start"), event(2, "codex_exit", rc=0)]
     stalls = [event(3, "stall_detected", stall="s", reason="silent", silent_s=9),
@@ -590,6 +633,7 @@ def test_bug_dispatch_state_uses_latest_started_task_and_emits_bug_state():
     ([event(1,"start"),event(2,"codex_exit",exit=1),event(3,"land_refused"),event(4,"resume")], "running"),
     ([event(1,"start"),event(2,"land")], "landed"),
     ([event(1,"start"),event(2,"abandon")], "abandoned"),
+    ([event(1,"start"),event(2,"codex_exit",exit=0),event(3,"close")], "closed"),
     ([event(1,"start"),event(2,"codex_exit",exit=0),event(3,"land"),event(4,"intervention_coverage_start"),event(5,"intervention")], "landed"),
     ([event(1,"start"),event(2,"codex_exit",exit=0),event(3,"land"),event(4,"verify")], "landed"),
     ([event(1,"start"),event(2,"codex_exit",exit=0),event(3,"intervention")], "awaiting_land"),
@@ -755,7 +799,7 @@ def test_run_outcome_missing_evidence_classes_and_coverage(tmp_path, monkeypatch
     rows = [json.loads(line) for line in ledger.read_text().splitlines()]
     result = dispatch_metrics._run_outcome_metrics(rows, tmp_path, now=now)
     assert result["outcomes"] == {"accepted": 1, "progress": 0, "rework": 1, "failed": 1,
-                                  "unrecorded": 1, "superseded": 1, "open": 1, "stale": 1, "unknown": 0}
+                                  "unrecorded": 1, "superseded": 1, "open": 1, "stale": 1, "unknown": 0, "reviewed": 0}
     assert sum(result["outcomes"].values()) == 7
     assert result["coverage"] == 3 / 7
     output = dispatch_metrics.render(rows, 0, now, repo_root=tmp_path)
@@ -5399,3 +5443,61 @@ def test_release_window_claude_cost_uses_normalized_agent_key():
                 if line.startswith('k3dm_dispatch_task_claude_api_cost_usd{window="v1.0.0",'))
     assert 'repo="k3d-manager",agent="agy"}' in line
     assert not line.endswith('agent="codex"} 0.0')
+
+
+def _closed_review_rows(exit_event="codex_exit", exit_code=0, terminal="close", **extra):
+    return [event(100, "start", run=1), event(110, exit_event, run=1, exit=exit_code),
+            event(120, terminal, **extra)]
+
+
+def test_closed_review_run_scores_reviewed_not_failed(tmp_path):
+    assert tmp_path.resolve() != Path(__file__).resolve().parents[3]
+    result = dispatch_metrics._run_outcome_metrics(_closed_review_rows(role="review"), tmp_path, now=130)
+    assert result["outcomes"]["reviewed"] == 1
+    assert result["outcomes"]["failed"] == 0
+    assert result["rows"][0][4][0]["evidence"] == "close.event"
+    assert result["coverage"] == 1
+
+
+def test_abandoned_review_run_still_scores_failed(tmp_path):
+    assert tmp_path.resolve() != Path(__file__).resolve().parents[3]
+    result = dispatch_metrics._run_outcome_metrics(_closed_review_rows(terminal="abandon"), tmp_path, now=130)
+    assert result["outcomes"]["failed"] == 1
+    assert result["outcomes"].get("reviewed", 0) == 0
+
+
+def test_close_does_not_hide_a_failed_run(tmp_path):
+    assert tmp_path.resolve() != Path(__file__).resolve().parents[3]
+    result = dispatch_metrics._run_outcome_metrics(_closed_review_rows(exit_code=1, role="review"), tmp_path, now=130)
+    assert result["outcomes"]["failed"] == 1
+    assert result["outcomes"]["reviewed"] == 0
+
+
+def test_close_without_review_role_is_not_scored_reviewed(tmp_path):
+    assert tmp_path.resolve() != Path(__file__).resolve().parents[3]
+    result = dispatch_metrics._run_outcome_metrics(_closed_review_rows(), tmp_path, now=130)
+    assert result["outcomes"]["reviewed"] == 0
+
+
+def test_closed_run_leaves_running_and_awaiting_counts(tmp_path):
+    assert tmp_path.resolve() != Path(__file__).resolve().parents[3]
+    rows = _closed_review_rows(role="review")
+    assert "k3dm_dispatch_awaiting_land 1" in dispatch_metrics.render(rows[:-1], 0, 130, repo_root=tmp_path)
+    assert "k3dm_dispatch_awaiting_land 0" in dispatch_metrics.render(rows, 0, 130, repo_root=tmp_path)
+
+
+def test_agent_exit_closed_review_scores_reviewed(tmp_path):
+    assert tmp_path.resolve() != Path(__file__).resolve().parents[3]
+    result = dispatch_metrics._run_outcome_metrics(_closed_review_rows(exit_event="agent_exit", role="review"), tmp_path, now=130)
+    assert result["outcomes"]["reviewed"] == 1
+    assert result["outcomes"]["failed"] == 0
+
+
+def test_closed_run_is_not_an_open_stall(tmp_path):
+    assert tmp_path.resolve() != Path(__file__).resolve().parents[3]
+    rows = [event(100, "start", run=1, role="review"), event(110, "codex_exit", run=1, exit=1),
+            event(120, "resume", run=2), event(130, "codex_exit", run=2, exit=1)]
+    open_output = dispatch_metrics.render(rows, 0, 150, repo_root=tmp_path)
+    closed_output = dispatch_metrics.render(rows + [event(140, "close", role="review")], 0, 150, repo_root=tmp_path)
+    assert 'k3dm_dispatch_stalled_tasks{version="9.9.9"} 1' in open_output
+    assert 'k3dm_dispatch_stalled_tasks{version="9.9.9"} 0' in closed_output

@@ -5,9 +5,11 @@ The console sshd accepts an SSH user certificate signed by the installed CA for 
 Run the installer from a plain terminal as the operator, using a clean, committed checkout. Set `CA_FILE` to the CA **public** key. Check the three printed fingerprint fields (bits, SHA256 fingerprint and key type) against your CA before relying on the daemon.
 
 ```sh
-make install-web-console-sshd CA_FILE=/path/to/test-ca.pub
-make web-console-sshd-check
+/usr/local/libexec/k3dm/k3dm-verified-stage run <commit> k3dm-web-console-sshd install --ca-file /absolute/path/to/test-ca.pub
+/usr/local/libexec/k3dm/k3dm-verified-stage run <commit> k3dm-web-console-sshd check
 ```
+
+Use `k3dm-verified-stage` for every step that uses sudo (see [`verified-stage.md`](verified-stage.md)). The `make` targets named below (`install-web-console-sshd`, `revoke-web-console-sshd`, `uninstall-web-console-sshd`, `web-console-sshd-check`) run the same tool directly. They skip the environment scrub that `k3dm-verified-stage run` applies, so use them only for a dry check, not for a real sudo install.
 
 The default port is 42722. To change it, set `WEB_CONSOLE_SSH_PORT` to a free decimal port in 1024–49151. An empty value, 2022, 2200–2299, 8022, 10222, 22222 and 32222 are refused. Install keeps the selected port or reports the reason it cannot use it. Uninstall part C before changing its port. Without a new CA the installer keeps the installed CA and prints its fingerprint. Without any CA it installs the files, parks the plist and returns 3. Run `bin/k3dm-web-console-sshd install --dry-run` to inspect the proposed configuration.
 
@@ -61,12 +63,12 @@ The v1.45.1 release adds the `RevokedKeys` directive and escalating TOTP recover
    These failures are expected until step 2.
 2. **Install sshd (operator at home, root/sudo):**
    ```bash
-   make install-web-console-sshd
+   /usr/local/libexec/k3dm/k3dm-verified-stage run <commit> k3dm-web-console-sshd install
    ```
    Creates the empty KRL `/etc/k3dm-web-console/revoked_keys` (0644, root:wheel) and activates the new `sshd_config` containing `RevokedKeys`. Reinstalling part A while part C is installed is safe when the port matches. C1 and C2 checks pass after this step.
 3. **Install TOTP gate and regenerate recovery codes (operator at home, root/sudo):**
    ```bash
-   make install-web-console-totp
+   /usr/local/libexec/k3dm/k3dm-verified-stage run <commit> k3dm-web-console-totp install
    sudo /Library/PrivilegedHelperTools/k3dm-web-console/totpctl recovery-regen
    ```
    Installs the updated `totpd`, `gate`, and `totpctl` (enabling escalating lockouts, decay, and recovery codes). Then regenerate the initial set of 10 recovery codes (existing enrolments have 0 recovery codes until regenerated). Confirm with `yes` and a valid 6-digit TOTP code, then store the 10 printed recovery codes securely off the travel device.

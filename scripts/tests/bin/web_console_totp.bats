@@ -53,7 +53,7 @@ teardown() {
   grep -qi 'a program running as the operator can inject wrong codes into a live genuine gate, that they count as failures and can reach the lockout, and that recovery is rotate or the local console' "$doc"
   grep -qi 'that a flooded verifier closes a login, which is then repeated' "$doc"
   # shellcheck disable=SC2016
-  grep -Fqi 'Run `make install-web-console-totp` again after a Command Line Tools update to re-verify the new binaries' "$doc"
+  grep -Fqi 'Run `/usr/local/libexec/k3dm/k3dm-verified-stage run <commit> k3dm-web-console-totp install` again after a Command Line Tools update to re-verify the new binaries' "$doc"
   grep -qi 'if a login fails after the update, the gate cannot start and console logins fail closed until installation succeeds' "$doc"
   grep -qi 'commit not confirmed; run web-console-totp-status' "$doc"
   grep -Fqi "a rotate attempt refused during that pending window may print \`state damaged\`; wait for the same five-minute expiry and retry rotate" "$doc"

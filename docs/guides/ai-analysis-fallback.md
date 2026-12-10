@@ -22,13 +22,17 @@ configuration or probes for a failure that comes from Vault.
 
 - `K3DM_AI_BIN_ORDER` sets the comma-separated candidate order.
 - `K3DM_GEMINI_BIN` pins one candidate and disables fallback, preserving smoke-test behavior.
-- `K3DM_ANALYSIS_MODEL` selects the agy model; the default is `gemini-3.8-flash-medium`.
+- `K3DM_ANALYSIS_MODEL` selects the agy model; the default is `gemini-4-neon-medium`.
 - `K3DM_ANALYSIS_MODEL_GEMINI` optionally selects gemini-cli's model.
 - `K3DM_AI_TOTAL_BUDGET_S` bounds the total candidate time.
 
 The webhook does not invent a gemini-cli model ID. When `K3DM_ANALYSIS_MODEL_GEMINI` is unset,
 it omits `--model` and lets gemini-cli use its own default. It passes `--skip-trust` because a
 headless invocation from an untrusted working directory otherwise exits before reaching the API.
+
+When a candidate fails, the webhook writes one timestamped `webhook.agent` WARNING or ERROR line
+to `~/Library/Logs/k3dm-webhook.log`. The line contains candidate labels and failure reasons only;
+a fallback line means the primary candidate is failing, even though a later candidate answered.
 
 Known unavailable-candidate signatures are classified as `not-logged-in`, `auth-timeout`,
 `bad-api-key`, `untrusted-dir`, `unknown-model`, or `headless-tool-denied`. Nonzero exits and
@@ -65,7 +69,7 @@ launchd does:
 
 ```bash
 launchctl submit -l k3dm.agy-test -o /tmp/agy-test.out -e /tmp/agy-test.err -- \
-  ~/.local/bin/agy --model gemini-3.8-flash-medium --prompt 'Reply with exactly: PONG'
+  ~/.local/bin/agy --model gemini-4-neon-medium --prompt 'Reply with exactly: PONG'
 sleep 20; cat /tmp/agy-test.out /tmp/agy-test.err; launchctl remove k3dm.agy-test
 ```
 

@@ -59,4 +59,5 @@ as a measured trial in v1.44.1 or v1.45.0, using `docs/process-metrics.md`. Arch
   Fable reviews stay a deliberate manual call, never automated. Design in `docs/ideas.md` (2026-11-15 row); until it
   lands, classification stays manual.
 - **C2 decided (operator, 2026-11-15):** Claude runs the release live smoke test (read-only); gate text in `CLAUDE.md` and `rules.md` updated.
-- **Not started:** T1 (worker memory-bank read + archive), T2 (measured trial), T3 (`plan-cap` out of worker files).
+- **T1 half done:** the memory-bank archive exists (`memory-bank/archive/`); the worker memory-bank read cut is not done (`AGENTS.md` still says to read it).
+- **Not started:** T1 (worker memory-bank read cut), T2 (measured trial), T3 (`plan-cap` out of worker files).

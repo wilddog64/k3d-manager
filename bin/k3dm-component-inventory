@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""Report read-only hub component version drift."""
+import argparse
+import json
+import os
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts" / "lib"))
+from component_inventory.catalog import CatalogError, desired_value, load_catalog  # noqa: E402
+from component_inventory.collect import CONTEXT, collect  # noqa: E402
+from component_inventory.render import metrics, render, table, write_artifact  # noqa: E402
+
+
+class _UsageError(Exception):
+    """Argparse input rejected without exposing supplied arguments."""
+
+
+class _ArgumentParser(argparse.ArgumentParser):
+    def error(self, _message):
+        print("component inventory: usage error", file=sys.stderr)
+        raise _UsageError
+
+
+def _drift(desired, installed):
+    if desired is None or installed is None:
+        return None
+    return desired != installed
+
+
+def main(argv=None):
+    parser = _ArgumentParser()
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--report", action="store_true")
+    modes.add_argument("--push", action="store_true")
+    modes.add_argument("--dry-run", action="store_true")
+    modes.add_argument("--from-json")
+    parser.add_argument("--json")
+    parser.add_argument("--max-age", type=int, default=3600)
+    parser.add_argument("--catalog", default=str(ROOT / "scripts/etc/component-inventory/components.tsv"))
+    parser.add_argument("--repo-root", default=str(ROOT))
+    parser.add_argument("--context", default="k3d-k3d-cluster")
+    try:
+        args = parser.parse_args(argv)
+    except _UsageError:
+        return 3
+    if args.max_age < 0 or not CONTEXT.fullmatch(args.context):
+        return 3
+    role_path = Path(os.environ.get("XDG_CONFIG_HOME") or (Path.home() / ".config")) / "k3d-manager/machine-role"
+    try:
+        role = role_path.read_text(encoding="utf-8").strip()
+    except OSError:
+        role = "missing"
+    if role != "hub":
+        print(f"{role_path}: {'missing' if role == 'missing' else 'not hub'}", file=sys.stderr)
+        return 3
+    collecting_row_id = None
+    try:
+        catalog = load_catalog(args.catalog)
+        if args.from_json:
+            artifact = json.loads(Path(args.from_json).read_text(encoding="utf-8"))
+            components = artifact["components"]
+        else:
+            components = []
+            for row in catalog:
+                collecting_row_id = row["id"]
+                desired, method = desired_value(row, args.repo_root)
+                desired_entry = {"value": desired, "method": method, "observed_at": int(time.time()) if desired else None,
+                                 "source": f"{row['desired_file']}#{row['desired_anchor']}" if row["desired_file"] else row["desired_kind"]}
+                installed, running = collect(row, args.context)
+                drift = _drift(desired, installed["value"])
+                components.append({"id": row["id"], "role": row["role"], "desired": desired_entry,
+                                   "installed": installed, "running": running, "drift": drift,
+                                   "observed_at": None, "freshness": "unknown"})
+            collecting_row_id = None
+        if any(row.get("role") != "hub" and row.get("role") != "hub-cluster" for row in components):
+            return 3
+        rows = render(components, args.max_age)
+    except CatalogError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    except (OSError, ValueError, KeyError, json.JSONDecodeError):
+        suffix = f": {collecting_row_id}" if collecting_row_id is not None else ""
+        print(f"component inventory input unavailable{suffix}", file=sys.stderr)
+        return 3
+    body = metrics(rows)
+    if args.dry_run:
+        print(body, end="")
+        return 0
+    print(table(rows), end="")
+    if args.json or args.push or not args.from_json:
+        target = args.json or str(Path.home() / ".local/share/k3d-manager/component-inventory/inventory.json")
+        write_artifact(target, rows)
+    if args.push:
+        base = os.environ.get("K3DM_COMPONENT_INVENTORY_PUSHGATEWAY_URL", "http://localhost:19094").rstrip("/")
+        request = urllib.request.Request(base + "/metrics/job/k3dm-component-inventory", data=body.encode(), method="PUT",
+                                         headers={"Content-Type": "text/plain; charset=utf-8"})
+        for attempt in range(1, 4):
+            try:
+                urllib.request.urlopen(request, timeout=5).close()
+                break
+            except Exception:
+                print(f"component inventory push attempt {attempt} of 3 failed", file=sys.stderr)
+                if attempt == 3:
+                    print("component inventory push skipped", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

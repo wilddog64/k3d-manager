@@ -129,10 +129,14 @@ set of manifests deploys to every registered app-cluster automatically.
 > **data-layer manifests** live in `shopping-cart-infra/data-layer`. `services-git` excludes
 > `services/shopping-cart-identity` (identity is a hub platform service, not an app workload).
 
-> ⚠️ **Release gotcha:** `${K3D_MANAGER_BRANCH}` freezes to whatever branch was checked out
-> when the set was last applied. Manifests committed on a newer branch are **inert** until the
-> ApplicationSets are re-applied for **both** the hub and ACG variants. Reapplying the sets is a
-> required release step — confirm with `argocd_check_values_branch`.
+> ⚠️ **Release gotcha:** `${K3D_MANAGER_BRANCH}` freezes to whatever ref the set was last
+> applied with. The ApplicationSets are reapplied pinned to `deploy/hub`
+> (`make appsets-reapply`, `Makefile:527-540`), not from the release branch. New code reaches
+> the hub only through the promote (`make hub-deploy REF=<commit-ish>`; see
+> [`docs/howto/hub-promote.md`](../howto/hub-promote.md) and the "hub reads `deploy/hub`"
+> rule in [`docs/process/rules.md`](../process/rules.md)). Manifests committed on a release
+> branch are **inert** until they are promoted and the sets are reapplied for **both** the hub
+> and ACG variants. Confirm with `make appsets-check` (`argocd_check_values_branch deploy/hub`).
 
 ### `ubuntu-k3s` is a role, not a place
 

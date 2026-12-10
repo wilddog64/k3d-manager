@@ -100,7 +100,9 @@ def _no_live_retrieval(monkeypatch):
 @pytest.fixture(autouse=True)
 def _hermes_scratch_home(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / ".config"))
     monkeypatch.setenv("K3DM_HERMES_HEARTBEAT_MARKER", str(tmp_path / "heartbeat.timestamp"))
+    monkeypatch.setenv("K3DM_HERMES_INVENTORY_ENABLED", "0")
 
 
 @pytest.fixture(autouse=True)
@@ -111,7 +113,7 @@ def _no_live_pushgateway(monkeypatch):
     for name in ("K3DM_VECTORDB_PUSHGATEWAY_URL", "K3DM_DISK_PUSHGATEWAY_URL",
                  "K3DM_PUSHGATEWAY_URL", "K3DM_KINE_PUSHGATEWAY_URL",
                  "K3DM_PR_CHECKS_PUSHGATEWAY_URL", "K3DM_CNI_IPAM_PUSHGATEWAY_URL",
-                 "K3DM_ORBSTACK_PUSHGATEWAY_URL"):
+                 "K3DM_ORBSTACK_PUSHGATEWAY_URL", "K3DM_COMPONENT_INVENTORY_PUSHGATEWAY_URL"):
         monkeypatch.setenv(name, "http://127.0.0.1:9")
 
 

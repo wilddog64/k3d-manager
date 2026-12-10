@@ -136,8 +136,11 @@ old. If list-only Vault login fails, rerun `make hub-data-export-setup`.
    `snapshots` branch.
 2. **M2:** `make dr-drill`, in Terminal.app. The phases log as
    `[dr-drill] Phase N/6`:
-   1. preflight: refuses on the M4, with a leftover `dr-drill` cluster, below
-      10 GB free Docker disk, or when the newest export is older than 26 h;
+   1. preflight: accepts `hostname` `m2-air.local` or `LocalHostName` `m2-air`,
+      refuses on the M4, below 10 GB free Docker disk, or when the newest export
+      is older than 26 h. A leftover `dr-drill` cluster prompts `[y/N]` before
+      deletion; `DR_DRILL_REPLACE=1 make dr-drill` deletes it without asking.
+      Answering no (or pressing Enter) keeps the cluster and its kubeconfig;
    2. build the drill hub with its own kubeconfig `~/.k3dm/dr-drill/kubeconfig`;
    3. restore each claim onto its recorded logical node;
    4. verify V0–V7;
@@ -163,7 +166,7 @@ old. If list-only Vault login fails, rerun `make hub-data-export-setup`.
 | `failed` | The first failure that stopped the drill: `phase2` (hub build), `phase3` (restore), `unseal`, `V0`, or `ldap_resync` (the LDAP resync after restore; V4 is then false). |
 | `rto_seconds` | Phases 2–4, build to verified. This is the **data-services** RTO: Vault, Keycloak's database and LDAP. ArgoCD, monitoring and the M4 host services are not built or timed; see `docs/plans/v1.57.0-hub-e2e-promotion-gate.md`. |
 | `rpo_seconds` | Export age when the drill ran. |
-| `checks` | V0–V7, each `true` or `false`. |
+| `checks` | V0–V7 and V9, each `true` or `false`. |
 
 | Check | Proves |
 |---|---|
@@ -175,6 +178,7 @@ old. If list-only Vault login fails, rerun `make hub-data-export-setup`.
 | V5 | `vault-0`, the postgres-keycloak pod and `openldap-0` are Ready on their recorded nodes. |
 | V6 | RTO ≤ `DR_DRILL_RTO_BUDGET_S` (default 1800). |
 | V7 | The export was ≤ 26 h old. |
+| V9 | The audit saw no Keychain service/account outside the allowlist (`credentials_unexpected` is empty). It is reported but does not change `success`. |
 
 The result holds counts and path names only. The drill never prints Secret
 values, Vault values, shards or the age identity.

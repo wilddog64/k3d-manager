@@ -4,6 +4,7 @@
 **Priority:** P3
 **Waiting on:** live check — since 2026-11-11 (E3 only: Fable cost above 0 and unpriced count 0 on Agent Cost; E6 passed)
 **Introduced by:** `1bf0cf40` (v1.43.14, claude-context-cost-per-turn: "0 for an unpriced model"); dashboard side pre-existing
+**Introducing change reviewed:** no
 **Should have been caught by:** spec (the exporter counts unpriced messages but no panel shows the count)
 **Prior art:** exact-slug glob: none. `make find-similar-docs` not run (vector store unreachable, 2026-11-10)
 **Severity:** cosmetic and reporting. Claude API-equivalent cost reads low by whatever Fable (or any new model) used; tokens are still shown by model.

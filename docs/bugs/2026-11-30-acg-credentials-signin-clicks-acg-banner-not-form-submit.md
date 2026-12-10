@@ -1,11 +1,13 @@
 # Bug: `make creds` sign-in (`handleSignIn`) submits through a page-wide "Sign in" button, now the A Cloud Guru banner
 
 **Status:** OPEN — captured 2026-11-30, not triaged
-**Priority:** P2 (proposed by Claude) — the credentials path cannot finish an unattended sign-in on Pluralsight's new two-step page; workaround: sign in by hand in the automation Chrome, then rerun (worked 2026-11-29)
+**Priority:** P2 (Neon 2026-12-05; was: P2 (proposed by Claude) — the credentials path cannot finish an unattended sign-in on Pluralsight's new two-step page; w)
+**Triage:** lib-foundation next release, ACG Playwright batch (needs sandbox live check) — operator, 2026-12-05 ("approved"; Neon classification docs/reviews/2026-12-05-v149-bug-triage-neon-classification.md)
+**Branch:** lib-foundation next release branch
 **Introduced by:** pre-existing (Pluralsight's sign-in page change by 2026-11-29 made the page-wide selector hit the banner)
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-11-30 (triage)
+**Waiting on:** dispatch — since 2026-12-05
 **Severity:** medium
 **Filed:** 2026-11-30
 **Detected by:** Neon spec review (`v1470-acglogin-review-neon`, nit 6) of the ACG login P1 fix; confirmed by Claude in code

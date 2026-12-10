@@ -21,7 +21,7 @@ flowchart LR
   valid cosign signature by our public key for `ghcr.io/wilddog64/*` images in
   the app namespaces. This how-to.
 - **Promote** — the CVE promoter runs `cosign verify` on a candidate digest
-  before pinning it (follow-up slice; not yet wired).
+  before pinning it.
 
 ## Key material (prerequisite)
 
@@ -122,12 +122,15 @@ the promoter can prune a stale CVE pin against the newly promoted base digest.
 The public key reaches the CronJob via an ESO `ExternalSecret`
 (`cosign-pub-externalsecret.yaml`) projecting Hub Vault `cosign/signing` → Secret
 `platform-ops/cosign-public-key`, mounted read-only at `/cosign`. `cosign` is
-downloaded (pinned `COSIGN_VERSION`) at runtime the same way `kubectl` is.
+not present in the scanner image. The `install-cosign` init container downloads
+cosign v2.6.1 into `/tools` and checks its pinned SHA-256 before use. A failed
+download or checksum fails the job. To bump cosign, update the version and both
+architecture sums from the release's `cosign_checksums.txt`.
 
 | Env Var | Default | Description |
 |---|---|---|
 | `COSIGN_VERIFY` | `1` (CronJob) | Master switch for the promoter verify gate |
-| `COSIGN_VERSION` | `v2.4.1` | Pinned cosign release (matches CI signer; A08) |
+| cosign version | v2.6.1 (init container `install-cosign`) | Pinned by version and SHA-256 per architecture (A08) |
 | `COSIGN_PUBLIC_KEY_FILE` | `/cosign/cosign.pub` | ESO-projected public key path |
 | `COSIGN_VERIFY_FLAGS` | `--insecure-ignore-tlog=true` | Mirrors the Kyverno policy's `rekor.ignoreTlog` |
 

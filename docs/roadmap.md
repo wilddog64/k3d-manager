@@ -18,8 +18,7 @@
 
 k3d-manager owns **k3s/k3d clusters end-to-end**: lightweight Kubernetes at zero managed-service
 cost, with an opinionated plugin stack (Vault, ESO, Istio, ArgoCD, observability) that runs
-identically on a laptop, on ACG/cloud ephemeral EC2, on a permanent Hostinger VPS, on OCI Always
-Free ARM64, and (planned) on a home-lab Mac Mini.
+identically on a laptop, on ACG/cloud ephemeral EC2, on a permanent Hostinger VPS, and (planned) on a home-lab Mac Mini.
 
 **Explicitly out of scope:** EKS / GKE / AKS. Those have dedicated tooling; k3d-manager's lane is
 the self-managed k3s tier those products don't serve.
@@ -54,15 +53,30 @@ The project ships fast, small releases (see `docs/releases.md`). Condensed arc:
 | **v1.40–v1.42** | Slack `/ask-docs`, cloud agent drives the disposable sandbox, rebuild-durable logs and caches, Slack hardening |
 | **v1.43.0–v1.43.2** | Hub data export, verified restore drill, hub recovery and dashboard truthfulness fixes |
 | **v1.43.3–v1.43.8** | Bug Tracking and Agent Dispatch dashboards: live-verification evidence, release planning, per-agent dispatch data, release duration, plan waves, weekly hub snapshots, status-channel Slack routing |
+| **v1.43.9** | Diagnostics and visibility: `make webhook-doctor`, webhook at interactive priority, operator-approved OrbStack upgrade command |
+| **v1.43.12–v1.43.13** | M5 hub: `make hub-new` and `make hub-cutover`, machine setup and checks for the hub and workers |
+| **v1.43.14–v1.43.15** | Agent gates and machine safety; hub runs only promoted code (`make hub-promote` / `hub-rollback`, `deploy/hub`) |
+| **v1.44.0–v1.44.2** | Dev hub vCluster and faster feedback (`make hub-deploy REF=`); two bug-fix releases, the second for Vault-sealed handling |
+| **v1.45.0–v1.45.1** | Remote promote from a cloud session or Slack, browser SSH console behind Cloudflare Access, age-encrypted password bundle; security and DR bug fixes |
+| **v1.46.0** | Cloud-request safety: Approve/Deny cards for cloud-runner requests, offline operator acceptance runner, hub reliability |
+| **v1.47.0** | Cloud-bridge Tier 2 (`make-e2e-sandbox` behind an Approve card) and multi-agent dispatch (agy as worker or blind reviewer) |
+| **v1.48.0** | Diagnostics and operator queue: `test-run-diagnostics`, webhook job ledger, `bin/k3dm-waiting`, commit-email allowlist guard |
 
 ---
 
-## Current milestone — v1.43.8 (closing)
+## Current milestone — v1.49.0 (in progress)
 
-Release-tracking and ops-routing patch: release duration on Agent Dispatch, Plans-table waves and
-overlaps, the weekly hub snapshot with 30-day retention, and Slack system notices routed to the status
-channel. Scope and plan list: [Candidate milestone — v1.43.8](#candidate-milestone--v1438-patch) below.
-Next: v1.43.9 (full at five plans), then v1.43.10.
+In progress on branch `k3d-manager-v1.49.0`; the latest shipped release is v1.48.0. Five plans, scope in
+[Candidate milestone — v1.49.0](#candidate-milestone--v1490):
+
+1. Cloud-bridge Vault health (`vault-status`): LIVE-VERIFIED.
+2. Feature flags first slice: children A to D landed (C and D on 2026-12-07; see the plan files).
+3. Dispatch prior-art usage: children A0a, A0b, A0b1, A0c LIVE-VERIFIED; D1a and D1 landed; D2 carries to v1.50.0.
+4. Host control-plane lifecycle: child A (read-only host status) landed and its probe-timeout fix LIVE-VERIFIED.
+5. Platform component inventory: child A, its host-rows fix and A2 (scheduled push) LIVE-VERIFIED; A3 (dashboard) is a draft.
+
+Also in the release: the `/ask` sandbox fixes, the Neon default for webhook analysis, skill usage metrics and the
+CVE promoter cosign gate. Next: v1.50.0 (Kubernetes break-fix, at its cap).
 
 ---
 
@@ -96,8 +110,8 @@ Renumbered 2026-11-07 (operator): each feature release is now its own minor; pat
 Candidate sections for releases already tagged (v1.42.0 through v1.43.7) have shipped; they stay
 below as the record of each release's scope. `docs/releases.md` is the ledger.
 
-Queued with committed version numbers: v1.43.9 and v1.43.10 (each full at five plans), then the
-v1.44–v1.59 milestones below. Unversioned work stays under Forward themes until it gets a scope doc.
+Queued with committed version numbers: v1.50.0 (at its five-plan cap), then the later milestones below.
+v1.43.9 through v1.48.0 have shipped; v1.49.0 is in progress. Unversioned work stays under Forward themes until it gets a scope doc.
 
 ### Candidate milestone — v1.42.0: k3d-manager Dot
 
@@ -795,6 +809,13 @@ A/B/C to write after the rev 3 Neon findings are checked. **v1.48.0 holds six pl
 
 ### Candidate milestone — v1.49.0
 
+**Shopping-cart's last feature release (operator, 2026-12-07):** plan 2 (feature flags, children A-D) is completed here;
+after v1.49.0 merges, shopping-cart repos take security fixes only.
+
+**Release scope (operator, 2026-12-06: "That's fine"):** v1.49.0 ships the specced work: plans 1, 4 and 5 children already landed or live, plan 2 children A and B, plan 3 A0a/A0b/A0b1/A0c, D1a and D1, the four P2 bugs triaged at the 2026-12-06 groom, and lane items L235 and L232. Plan 2 children C (dashboard) and D (`k3dm-flag`), plan 3 D2 (agent-reported reads) and plan 5 A3 (dashboard) carry to v1.50.0.
+
+**Scope update (Claude, 2026-12-09, operator "The other follow your suggestions"):** plan 2 children C (`feature-flags-c-rollout-health-dashboard`, `8694353e`) and D (`feature-flags-d-k3dm-flag`, `969c1cbf`) landed on this branch and **ship in v1.49.0**. Carried to v1.50.0 (not started or draft): `component-inventory-a3-dashboard` (plan 5 A3), `dispatch-prior-art-a0-hub-lookup-transport`, `dispatch-prior-art-usage`; `feature-flags-first-slice` is superseded by its landed children A–D. Release blockers before the release PR: the /ask codex sandbox egress P1 (fix spec 2026-12-09), the /ask docker-socket P1 proof decision, and the readonly-kubeconfig P1 live E3; lane L232 dispatched 2026-12-09.
+
 **Cloud-bridge Vault health** (operator, 2026-10-23, same request). Branch `k3d-manager-v1.49.0`, cut
 from `main` after v1.48.0 merges. Plan 1 of 5 is
 [`cloud-bridge-vault-health`](plans/v1.49.0-cloud-bridge-vault-health.md): one fixed reader-scoped
@@ -813,6 +834,15 @@ Plan 3 of 5 is [`dispatch-prior-art-usage`](plans/v1.49.0-dispatch-prior-art-usa
 **Plan 5 of 5 — Platform component inventory and lifecycle intelligence** (operator, 2026-10-26). [`platform-component-inventory-lifecycle-intelligence`](plans/v1.49.0-platform-component-inventory-lifecycle-intelligence.md) inventories desired/installed/running versions and provenance across Mac hosts, hub, Hostinger, ACG and applications; correlates security advisories, support status and compatibility constraints; publishes source-freshness-aware read-only reports and Platform Lifecycle observability. All upgrades remain observe/recommend only in this initial slice; host-controller and GitOps executors require separately authorized deployment policies. **v1.49.0 is now at its five-plan cap.**
 
 ### Candidate milestone — v1.50.0
+
+**Direction (operator, 2026-12-07: "go for it"):** after v1.49.0 ships, shopping-cart is **frozen** (security fixes
+only; no new features) and kept as the realistic workload for **Kubernetes break-fix practice**, which becomes the
+v1.50.0 theme, private first. First slice: [`k8s-break-fix-first-slice`](plans/k8s-break-fix-first-slice.md) — three
+scenarios from real bug-doc faults (inject + check scripts) on a disposable local k3d cluster. v1.50.0 is at its cap,
+so the next `/release-groom` picks the plan it displaces (candidate: merge with the node-tunnel fault drill). Travel
+planning is dropped.
+
+**Groom 2026-12-06 (operator):** all five plans are 5–8 weeks old with no spec review, so each is marked **refresh before the branch opens**. Four P3 bugs carry here: the agent-skills dashboard layout, frontend CI that signs but never attests, and the two bash 3.2 test-only failures (webhook and dev-hub, one batch).
 
 **Docs drift detection.** Facts that can be derived from code (module tables, route tables,
 make targets, line counts) move into generated blocks that `make docs-regen` rewrites and
@@ -1687,29 +1717,32 @@ copy third-party question text or paywalled content.
 Plans already written but not in the open or next release. Release grooming orders them and numbers the top ones
 when a release has room; a new idea may be groomed in ahead of them, displacing a not-started plan (5 plans per release).
 
-1. [`remote-promote-3a-cloud-request-card`](plans/remote-promote-3a-cloud-request-card.md) (DRAFT, not reviewed; grooming 2026-11-22, operator: drafts at the top of the backlog, no swap into v1.46.0): a cloud session asks for a promote through a request card. Q1 (where the early policy check lives) blocks dispatch.
-2. [`remote-promote-3b-relay-totp-signed-approval`](plans/remote-promote-3b-relay-totp-signed-approval.md) (DRAFT, not reviewed; grooming 2026-11-22, operator): the relay accepts a TOTP-signed approval. 11 open questions (key hex-decode, id regex keeps `d`, skew window).
-3. ~~[`v1.45.0-web-console-b-captures`](plans/v1.45.0-web-console-b-captures.md) part B~~ — now v1.47.0 plan 5 (groom 2026-11-29); carried out of v1.45.0 (operator, 2026-11-22; grooming 2026-11-22, operator): captures C1–C10 (agent-only C2, C6, C8, C10 done), then its spec; part C E10–E11 stay live-owed until B exists.
-4. [`v1.45.0-make-up-app-none`](plans/v1.45.0-make-up-app-none.md), carried out of v1.45.0 (grooming 2026-11-22, operator).
-5. [`v1.45.0-multi-project-records`](plans/v1.45.0-multi-project-records.md) parts M3 and M4, carried out of v1.45.0 (M1, M2 landed; grooming 2026-11-22, operator).
-6. [`v1.45.0-dispatch-stall-recovery`](plans/v1.45.0-dispatch-stall-recovery.md) parts 1, 3 and 5, carried out of v1.45.0 (grooming 2026-11-22, operator).
-7. `weekly-live-check-session` (idea 2026-11-20 promoted, grooming 2026-11-22, operator; Fable rank 1; position after the carried items is Claude's default): one weekly session clears owed live checks with less operator time per check. Plan not yet written.
-8. [`argocd-ha-zero-downtime-upgrade`](plans/argocd-ha-zero-downtime-upgrade.md), was v1.45.0 plan 1 (displaced 2026-11-18 by `remote-promote-approval`, operator chose "Travel bundle + stall recovery"; also waits on the dev-hub vCluster rehearsal prerequisite): (operator, 2026-11-07: "do we have room to support argocd no downtime upgrade (for cve patch)"). ArgoCD server, repo-server and applicationset-controller at 2 replicas with PDBs; `argocd_upgrade` probes availability through the rollout and refuses a hub upgrade without a passing rehearsal in the dev hub. Takes over the ArgoCD part of the parked `v1.28.0-platform-zero-downtime-rollouts`.
-9. [`service-password-tailnet-read`](plans/service-password-tailnet-read.md), was v1.45.0 plan 3 (displaced 2026-11-16 by `multi-project-records`, operator chose it: needs operator-only tailnet setup first, and plan 2 covers the Mac travel case): a Windows or Linux machine reads the service passwords over the tailnet with a `restrict`ed, forced-command `ssh -T` key.
-10. [`human-operator-turns`](plans/human-operator-turns.md), was v1.45.0 plan 4 (swapped out at grooming 2026-11-15 for `remote-promote-approval`; Fable and Claude agreed): count real Claude Code, Codex and agy operator turns and rename the coordinator-resume panel. P3.
-11. [`argon-bug-classifier`](plans/argon-bug-classifier.md) (grooming 2026-11-15, operator: "Accept"): a batch Argon classification job with a 5-hour/weekly quota guard, merged with the Argon/Flash token chart idea so the agy usage reader is built once. DRAFT; intent and open questions pending. Not a 6th v1.45.0 plan.
-12. [`fleet-host-cpu-memory-alerts`](plans/fleet-host-cpu-memory-alerts.md), was v1.44.0 plan 3 (displaced 2026-11-11 by `deploy-hub-behind-alert`; first in line when a release has room and its fixture preconditions are met): [`fleet-host-cpu-memory-alerts`](plans/fleet-host-cpu-memory-alerts.md) (operator, 2026-10-31): CPU and memory for the M2, M4 and M5 on a Host Resources dashboard. The alerts trigger on the swap-in rate and on CPU idle or load (never on "memory used"), and route to `k3dm-analyze`, which posts a top-process diagnosis to Slack. Amended 2026-11-01 (operator): laptop temperature, with the `pmset -g therm` throttling level as an alert and `macmon` °C as a dashboard trend (machine-setup installs `macmon` via lib-foundation `_install_macmon`, in v0.5.5; no sudo). v1.43.14 is at 4 of 5 plans. Moved from v1.43.14 on 2026-11-07: needs fresh real captures before dispatch.
-13. [`lead-model-activity-dashboard`](plans/lead-model-activity-dashboard.md), was v1.44.0 plan 1: [`lead-model-activity-dashboard`](plans/lead-model-activity-dashboard.md) (operator, 2026-11-05): a `k3dm Lead Model Activity` dashboard that shows, per lead (coordinator) model, the tasks led, first-run land rate, corrections per landed task, stalled tasks, tokens and cost, together with a lead timeline. It reads agy's own transcripts, so interactive Argon lead sessions are counted: the 2026-11-03 5 h Argon session recorded nothing. It depends on bugs `2026-10-29-non-claude-coordinator-work-unattributed`, `2026-11-04-agy-activity-no-data-local-ledger-coverage` and `2026-11-05-dispatch-resume-ignores-task-model-and-records-wrong-worker`.
-14. [`claude-cost-task-attribution`](plans/claude-cost-task-attribution.md), was v1.44.0 plan 5: [`claude-cost-task-attribution`](plans/claude-cost-task-attribution.md) (operator, 2026-11-01): Claude is 97.5% of 30d model spend ($1,097 vs $28.54 Codex dispatch), but its per-task cost is split evenly across every dispatch open at that moment, and spec writing and verification fall outside those intervals. This plan charges each Claude turn to the tasks its tool calls name, and reports attribution coverage by cost. It lands after plan 4. **v1.43.15 is at the 5-plan cap.** The outcome half of the same gap is a P2 bug carried in v1.43.13: `docs/bugs/2026-11-01-dispatch-resume-reason-unrecorded-runs-never-rework-or-progress.md`. Moved from v1.43.15 by Claude on 2026-11-07 to make room for the hub deploy ref.
-15. [`prompts-by-model`](plans/prompts-by-model.md), was v1.44.0 plan 2: [`prompts-by-model`](plans/prompts-by-model.md) (operator, 2026-11-06, moved from P0 S1 by Claude on the review's advice): which model a continuation prompt was charged to, who wrote it, and whether the spec or the worker was the cause.
-16. **GCP provider, four plans in order** (operator, 2026-11-12: "let's get GCP provider plans into roadmap"; from the Fable and Argon reviews the same day). Intended as one release when it gets room, since each depends on the one before. Precondition met 2026-11-13 (plan 1's probe: SA has no Compute rights, so plan 1 takes the robot path; the order stays the same).
+1. [`acceptance-verification-runner`](plans/acceptance-verification-runner.md) (PROPOSED, plan stub; groom 2026-12-06, operator: idea L236 at backlog position 1, merging L156, L149 and L121): one command runs the mechanical half of `/verify-dispatch` from a spec's `## Acceptance` and a dispatch worktree. That covers the gate under bash 5 and 3.2, lint inside the worktree, red-on-pre-fix for each `must_not` and the named mutants with application proof, and it records the verdicts. Fable ranked it first: Claude's hand verification, not worker slots, limits dispatch throughput.
+2. [`remote-promote-3a-cloud-request-card`](plans/remote-promote-3a-cloud-request-card.md) (DRAFT, not reviewed; grooming 2026-11-22, operator: drafts at the top of the backlog, no swap into v1.46.0): a cloud session asks for a promote through a request card. Q1 (where the early policy check lives) blocks dispatch.
+3. [`remote-promote-3b-relay-totp-signed-approval`](plans/remote-promote-3b-relay-totp-signed-approval.md) (DRAFT, not reviewed; grooming 2026-11-22, operator): the relay accepts a TOTP-signed approval. 11 open questions (key hex-decode, id regex keeps `d`, skew window).
+4. ~~[`v1.45.0-web-console-b-captures`](plans/v1.45.0-web-console-b-captures.md) part B~~ — now v1.47.0 plan 5 (groom 2026-11-29); carried out of v1.45.0 (operator, 2026-11-22; grooming 2026-11-22, operator): captures C1–C10 (agent-only C2, C6, C8, C10 done), then its spec; part C E10–E11 stay live-owed until B exists.
+5. [`v1.45.0-make-up-app-none`](plans/v1.45.0-make-up-app-none.md), carried out of v1.45.0 (grooming 2026-11-22, operator).
+6. [`v1.45.0-multi-project-records`](plans/v1.45.0-multi-project-records.md) parts M3 and M4, carried out of v1.45.0 (M1, M2 landed; grooming 2026-11-22, operator).
+7. [`v1.45.0-dispatch-stall-recovery`](plans/v1.45.0-dispatch-stall-recovery.md) parts 1, 3 and 5, carried out of v1.45.0 (grooming 2026-11-22, operator).
+8. `weekly-live-check-session` (idea 2026-11-20 promoted, grooming 2026-11-22, operator; Fable rank 1; position after the carried items is Claude's default): one weekly session clears owed live checks with less operator time per check. Plan not yet written.
+9. [`argocd-ha-zero-downtime-upgrade`](plans/argocd-ha-zero-downtime-upgrade.md), was v1.45.0 plan 1 (displaced 2026-11-18 by `remote-promote-approval`, operator chose "Travel bundle + stall recovery"; also waits on the dev-hub vCluster rehearsal prerequisite): (operator, 2026-11-07: "do we have room to support argocd no downtime upgrade (for cve patch)"). ArgoCD server, repo-server and applicationset-controller at 2 replicas with PDBs; `argocd_upgrade` probes availability through the rollout and refuses a hub upgrade without a passing rehearsal in the dev hub. Takes over the ArgoCD part of the parked `v1.28.0-platform-zero-downtime-rollouts`.
+10. [`service-password-tailnet-read`](plans/service-password-tailnet-read.md), was v1.45.0 plan 3 (displaced 2026-11-16 by `multi-project-records`, operator chose it: needs operator-only tailnet setup first, and plan 2 covers the Mac travel case): a Windows or Linux machine reads the service passwords over the tailnet with a `restrict`ed, forced-command `ssh -T` key.
+11. [`human-operator-turns`](plans/human-operator-turns.md), was v1.45.0 plan 4 (swapped out at grooming 2026-11-15 for `remote-promote-approval`; Fable and Claude agreed): count real Claude Code, Codex and agy operator turns and rename the coordinator-resume panel. P3.
+12. [`argon-bug-classifier`](plans/argon-bug-classifier.md) (grooming 2026-11-15, operator: "Accept"): a batch Argon classification job with a 5-hour/weekly quota guard, merged with the Argon/Flash token chart idea so the agy usage reader is built once. DRAFT; intent and open questions pending. Not a 6th v1.45.0 plan.
+13. [`fleet-host-cpu-memory-alerts`](plans/fleet-host-cpu-memory-alerts.md), was v1.44.0 plan 3 (displaced 2026-11-11 by `deploy-hub-behind-alert`; first in line when a release has room and its fixture preconditions are met): [`fleet-host-cpu-memory-alerts`](plans/fleet-host-cpu-memory-alerts.md) (operator, 2026-10-31): CPU and memory for the M2, M4 and M5 on a Host Resources dashboard. The alerts trigger on the swap-in rate and on CPU idle or load (never on "memory used"), and route to `k3dm-analyze`, which posts a top-process diagnosis to Slack. Amended 2026-11-01 (operator): laptop temperature, with the `pmset -g therm` throttling level as an alert and `macmon` °C as a dashboard trend (machine-setup installs `macmon` via lib-foundation `_install_macmon`, in v0.5.5; no sudo). v1.43.14 is at 4 of 5 plans. Moved from v1.43.14 on 2026-11-07: needs fresh real captures before dispatch.
+14. [`lead-model-activity-dashboard`](plans/lead-model-activity-dashboard.md), was v1.44.0 plan 1: [`lead-model-activity-dashboard`](plans/lead-model-activity-dashboard.md) (operator, 2026-11-05): a `k3dm Lead Model Activity` dashboard that shows, per lead (coordinator) model, the tasks led, first-run land rate, corrections per landed task, stalled tasks, tokens and cost, together with a lead timeline. It reads agy's own transcripts, so interactive Argon lead sessions are counted: the 2026-11-03 5 h Argon session recorded nothing. It depends on bugs `2026-10-29-non-claude-coordinator-work-unattributed`, `2026-11-04-agy-activity-no-data-local-ledger-coverage` and `2026-11-05-dispatch-resume-ignores-task-model-and-records-wrong-worker`.
+15. [`claude-cost-task-attribution`](plans/claude-cost-task-attribution.md), was v1.44.0 plan 5: [`claude-cost-task-attribution`](plans/claude-cost-task-attribution.md) (operator, 2026-11-01): Claude is 97.5% of 30d model spend ($1,097 vs $28.54 Codex dispatch), but its per-task cost is split evenly across every dispatch open at that moment, and spec writing and verification fall outside those intervals. This plan charges each Claude turn to the tasks its tool calls name, and reports attribution coverage by cost. It lands after plan 4. **v1.43.15 is at the 5-plan cap.** The outcome half of the same gap is a P2 bug carried in v1.43.13: `docs/bugs/2026-11-01-dispatch-resume-reason-unrecorded-runs-never-rework-or-progress.md`. Moved from v1.43.15 by Claude on 2026-11-07 to make room for the hub deploy ref.
+16. [`prompts-by-model`](plans/prompts-by-model.md), was v1.44.0 plan 2: [`prompts-by-model`](plans/prompts-by-model.md) (operator, 2026-11-06, moved from P0 S1 by Claude on the review's advice): which model a continuation prompt was charged to, who wrote it, and whether the spec or the worker was the cause.
+17. **GCP provider, four plans in order** (operator, 2026-11-12: "let's get GCP provider plans into roadmap"; from the Fable and Argon reviews the same day). Intended as one release when it gets room, since each depends on the one before. Precondition met 2026-11-13 (plan 1's probe: SA has no Compute rights, so plan 1 takes the robot path; the order stays the same).
    1. [`gcp-auth-without-oauth-clickthrough`](plans/gcp-auth-without-oauth-clickthrough.md): **probe done 2026-11-13**: the sandbox SA has no Compute rights, `cloud_user` does. So the OAuth robot stays, rebuilt as a screen-state loop that fails closed with a screenshot, and it logs in to an isolated `CLOUDSDK_CONFIG` (removed on sandbox down), never the operator's own gcloud store. Computer use was considered and rejected: it costs model tokens on every login, the robot costs none.
    2. [`gcp-ssh-key-and-tunnel`](plans/gcp-ssh-key-and-tunnel.md): the SSH key is generated, `tcp:22` is scoped to the operator's IP, and the hub tunnel carries the API and the reverse Vault bridge.
    3. [`gcp-cluster-up-full-pipeline`](plans/gcp-cluster-up-full-pipeline.md): the "Steps 5–12 not yet ported" exit is removed, and the provider sets the SSH host and kube context instead of the literals `ubuntu` and `ubuntu-k3s`.
    4. [`gcp-lifecycle-and-dead-code`](plans/gcp-lifecycle-and-dead-code.md): status, refresh, restart and teardown handle GCP, and the dead GCP code is deleted.
-17. [`bounded-index-metrics-diagnostics`](plans/bounded-index-metrics-diagnostics.md), was v1.46.0 (moved out 2026-11-22 grooming, operator; v1.46.0 over cap): one read-only bridge action explaining a gap in the vector-store index-age panel. Re-rank at the 2026-11-29 grooming.
-18. [`bug-lifecycle-metrics`](plans/bug-lifecycle-metrics.md), was v1.46.0 (moved out 2026-11-22 grooming, operator; v1.46.0 over cap): bug age, reopen rate and fix verification (`**Filed:**`, `**Recurred:**`, `**Verified by:**`, `make bug-close`). `incident-severity-records` (v1.58.0) depends on it. Re-rank at the 2026-11-29 grooming.
-19. **Codex as coordinator** (spec not written), swapped out of v1.48.0 plan 4 at the 2026-11-29 groom (operator): rules and session setup for an interactive Codex coordinator period; groom it in after the coordinator rotation trial (v1.48.0 plan 5) has produced a week of data.
+18. [`bounded-index-metrics-diagnostics`](plans/bounded-index-metrics-diagnostics.md), was v1.46.0 (moved out 2026-11-22 grooming, operator; v1.46.0 over cap): one read-only bridge action explaining a gap in the vector-store index-age panel. Re-rank at the 2026-11-29 grooming.
+19. [`bug-lifecycle-metrics`](plans/bug-lifecycle-metrics.md), was v1.46.0 (moved out 2026-11-22 grooming, operator; v1.46.0 over cap): bug age, reopen rate and fix verification (`**Filed:**`, `**Recurred:**`, `**Verified by:**`, `make bug-close`). `incident-severity-records` (v1.58.0) depends on it. Re-rank at the 2026-11-29 grooming.
+20. **Codex as coordinator** (spec not written), swapped out of v1.48.0 plan 4 at the 2026-11-29 groom (operator): rules and session setup for an interactive Codex coordinator period; groom it in after the coordinator rotation trial (v1.48.0 plan 5) has produced a week of data.
+21. **v1.48.0 plan 5, coordinator rotation trial** (see "Candidate milestone — v1.48.0" above), parked at the groom 2026-12-06 (operator): left out of v1.48.0 by the 2026-12-04 release scope.
+22. **v1.48.0 plan 6 children A2, A3, B and C** (agent behaviour records), parked at the groom 2026-12-06 (operator): left out of v1.48.0 by the 2026-12-04 release scope; child A1 shipped (`17ee02e6`).
 
 
 These are the vision items still unshipped. No version numbers committed — a theme becomes a

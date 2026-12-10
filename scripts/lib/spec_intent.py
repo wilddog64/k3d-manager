@@ -6,7 +6,6 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import re
-import subprocess
 import sys
 from pathlib import Path
 
@@ -206,31 +205,12 @@ def _evidence_items(section: str) -> list[tuple[str, str]] | None:
     return result
 
 
-def _first_commit_date(path: Path) -> dt.date | None:
-    try:
-        result = subprocess.run(
-            ["git", "-C", str(path.parent), "log", "--format=%cs", "--", path.name],
-            check=True,
-            capture_output=True,
-            text=True,
-        )
-    except (OSError, subprocess.CalledProcessError):
-        return None
-    dates = result.stdout.splitlines()
-    try:
-        return dt.date.fromisoformat(dates[-1]) if dates else None
-    except ValueError:
-        return None
-
-
-def check(path: str | Path, *, first_commit_date: dt.date | None = None) -> list[str]:
+def check(path: str | Path, *, start_date: dt.date | None = None) -> list[str]:
     """Return missing approval gaps, or an empty list when dispatch is allowed."""
     spec_path = Path(path)
     text = spec_path.read_text(encoding="utf-8")
-    filed = re.search(r"(?m)^\*\*Filed:\*\*\s*(\d{4}-\d{2}-\d{2})", text)
-    filed_date = dt.date.fromisoformat(filed.group(1)) if filed else None
-    date = filed_date or first_commit_date or _first_commit_date(spec_path)
-    if date is None or date < INTENT_RULE_DATE:
+    date = start_date or dt.date.today()
+    if date < INTENT_RULE_DATE:
         return []
     gaps: list[str] = []
     acceptance = re.search(r"(?ms)^## Acceptance\s*\n```ya?ml\s*\n(.*?)^```", text)

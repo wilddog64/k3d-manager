@@ -5,6 +5,7 @@
 **Classified:** P3 by gemini-4-argon-medium, 2026-11-14 (The issue only affects specification wording in a plan document to account for an expected read-only prerequisite check, with no code defect or runtime impact.)
 **Triage:** close (plan wording only; plan landed) — triage 2026-11-14, operator
 **Introduced by:** `65e4799f` (v1.44.0 dev-hub B spec Acceptance)
+**Introducing change reviewed:** no
 **Should have been caught by:** spec
 **Prior art:** exact-slug glob: none. `make find-similar-docs` not run
 

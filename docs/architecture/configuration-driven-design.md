@@ -267,8 +267,8 @@ flowchart TD
         k3d["k3d\nDocker-based local"]
         orbstack["orbstack\nOrbStack VM local"]
         k3saws["k3s-aws\nACG EC2 sandbox"]
-        k3sgcp["k3s-gcp (planned)"]
-        k3sazure["k3s-azure (planned)"]
+        k3sgcp["k3s-gcp"]
+        k3sazure["k3s-az"]
     end
 
     subgraph DS["Directory Service  (DIRECTORY_SERVICE_PROVIDER)"]

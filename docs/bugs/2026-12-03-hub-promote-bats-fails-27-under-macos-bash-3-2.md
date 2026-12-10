@@ -1,11 +1,13 @@
 # `hub_promote.bats` fails 27 of 78 tests under macOS `/bin/bash` 3.2; CI (bash 5) does not see it
 
 **Status:** OPEN — captured, not triaged
-**Priority:** P3 (proposed; Neon classifies) — test-only; CI and the hub run bash 5
+**Priority:** P3 (Neon 2026-12-05; was: P3 (proposed; Neon classifies) — test-only; CI and the hub run bash 5)
+**Triage:** deferred to the P3 backlog, batched by file at a later groom — operator, 2026-12-05 ("approved"; Neon classification docs/reviews/2026-12-05-v149-bug-triage-neon-classification.md)
+**Branch:** unplaced (P3 backlog)
 **Introduced by:** unknown
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-03
+**Waiting on:** operator decision — since 2026-12-05
 **Prior art:** exact-slug and name scan (`hub-promote` + `bash`): none
 
 ## What happened

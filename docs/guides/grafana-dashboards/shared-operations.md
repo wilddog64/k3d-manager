@@ -139,8 +139,9 @@ Work down this table before editing a query. Every row is a real past incident.
 | Replica stat shows several `1`s | kube-state-metrics pod-IP churn | cosmetic; wrap in `max()` |
 
 The deployment metrics live in the **app-cluster** Prometheus, not the hub's. The hub's own
-Pushgateway (`hub-pushgateway`, port-forwarded to `localhost:19094`) carries only host-side
-gauges such as vector-DB health and host disk.
+Pushgateway (`hub-pushgateway`, port-forwarded to `localhost:19094`) carries host-side
+gauges such as vector-DB health and host disk, plus the CLI's deployment metrics
+(`scripts/lib/deployment_metrics.sh`, job `k3dm-cli`).
 
 The shared `observability-acg` ApplicationSet generates one monitoring Application per registered
 Hostinger or ACG sandbox app cluster, named `<cluster>-<app>`. Its provider selector excludes the
@@ -170,7 +171,7 @@ and Applications for other clusters remain managed.
 
 ## Where to look next
 
-- `docs/guides/hermes.md` — the Hermes agent, its five sensors, and the correlator.
+- `docs/guides/hermes.md` — the Hermes agent, its sensors (the full list is there), and the correlator.
 - `docs/architecture/cloudflare-slack-relay.md` §3 — the Pushgateway metrics path.
 - `docs/guides/vcluster-e2e-harness.md` — what produces the e2e result events.
 - `scripts/etc/argocd/platform-ops/vulnerability-inventory-exporter.yaml` — the exporter.

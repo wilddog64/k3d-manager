@@ -1,11 +1,13 @@
 # `bin/k3dm-waiting` prints `ok` under ci while the release head's checks are still running
 
 **Status:** OPEN — captured, not triaged
-**Priority:** P3 (proposed; Neon classifies)
+**Priority:** P3 (Neon 2026-12-05; was: P3 (proposed; Neon classifies))
+**Triage:** deferred to the P3 backlog, batched by file at a later groom — operator, 2026-12-05 ("approved"; Neon classification docs/reviews/2026-12-05-v149-bug-triage-neon-classification.md)
+**Branch:** unplaced (P3 backlog)
 **Introduced by:** c33c69c6 (v1.48.0 plan 4, operator waiting queue)
 **Should have been caught by:** spec
 **Introducing change reviewed:** yes (Neon)
-**Waiting on:** operator decision — since 2026-12-03
+**Waiting on:** operator decision — since 2026-12-05
 **Prior art:** exact-slug scan: none; name scan "waiting": promote-waiting docs, different component — none above threshold
 
 ## What happened

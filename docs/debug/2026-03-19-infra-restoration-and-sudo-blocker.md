@@ -48,5 +48,5 @@ This session focused on bringing the infrastructure back online after an unexpec
 ## Status at Session End
 - **Infra Cluster:** Fully Functional (Vault unsealed).
 - **App Cluster:** **Uninstalled**.
-- **Blocker:** Non-interactive `sudo` failure documented in `docs/issues/2026-03-19-run-command-non-interactive-sudo-failure.md`.
+- **Blocker:** Non-interactive `sudo` failure documented in `docs/issues/archive/2026-03-19-run-command-non-interactive-sudo-failure.md`.
 - **Plan:** Fix `_run_command` logic on 2026-03-20.

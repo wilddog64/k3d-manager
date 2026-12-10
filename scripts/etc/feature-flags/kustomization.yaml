@@ -1,0 +1,17 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - deployment.yaml
+  - service.yaml
+  - networkpolicy.yaml
+  - servicemonitor.yaml
+  - basket-feature-flags-configmap.yaml
+  - rollout-health-dashboard-configmap.yaml
+  - basket-servicemonitor.yaml
+configMapGenerator:
+  - name: flagd-flags
+    namespace: feature-flags
+    files:
+      - flags.flagd.json
+generatorOptions: {}

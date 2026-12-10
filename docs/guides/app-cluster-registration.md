@@ -1,7 +1,7 @@
 # App-cluster registration
 
 A hub app-cluster registration is the ArgoCD cluster Secret in the `cicd` namespace with the
-`k3d-manager/role=app-cluster` label. Four ApplicationSets select that label, so the Secret is
+`k3d-manager/role=app-cluster` label. Six ApplicationSets select that label (`eso`, `data-git`, `services-git`, `feature-flags`, `grafana-dashboards-acg`, `observability-acg`), so the Secret is
 load-bearing state, not bookkeeping: removing it can remove the Applications that manage the
 cluster's workloads.
 
@@ -26,7 +26,7 @@ is unavailable, it reports the gap but does not abort the rebuild.
 
 ## Why additive-only matters
 
-Exclusive mode strips `k3d-manager/role=app-cluster` from the other registration. The four
+Exclusive mode strips `k3d-manager/role=app-cluster` from the other registration. The six
 ApplicationSets then stop selecting it and can prune its Applications. In the hub-as-app-cluster
 topology that would take down the shopping cart served by the public edge, so reconciliation and
 manual registration must remain additive-only.

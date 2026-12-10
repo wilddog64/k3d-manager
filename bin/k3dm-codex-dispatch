@@ -93,6 +93,113 @@ _dispatch_ledger_event_best_effort() {
   _dispatch_ledger_event "$@" || true
 }
 
+_dispatch_prior_art_lookup() {
+  python3 - "$@" <<'PYPRIOR'
+import json, math, os, re, signal, subprocess, sys, time
+try:
+    client, script_dir, run, spec, timeout = sys.argv[1:]
+    timeout = int(timeout)
+    if timeout < 1 or timeout > 120: timeout = 45
+    spec_file = os.path.join(run, "spec.md") if os.path.isfile(os.path.join(run, "spec.md")) else os.path.join(os.getcwd(), spec)
+    with open(spec_file, encoding="utf-8") as f: lines = f.read().splitlines()
+    plain=[]; fence=None
+    for line in lines:
+        trimmed=line.lstrip()
+        if fence is not None:
+            if trimmed.startswith(fence): fence=None
+            continue
+        if trimmed.startswith("```"): fence="```"; continue
+        if trimmed.startswith("~~~"): fence="~~~"; continue
+        plain.append(line)
+    body=[]; found=False
+    for line in plain:
+        if not found and re.match(r"^## Problem\b", line.rstrip()): found=True; continue
+        if found and line.startswith("## "): break
+        if found: body.append(line)
+    query=" ".join("\n".join(body).split())
+    if not query:
+        title=next((line[2:] for line in plain if line.startswith("# ")), "")
+        query=" ".join(title.split())
+    query=query[:2000]
+    if not query:
+        print(json.dumps({"state":"skipped","reason":"no_query","candidates":[],"corpus_indexed_at":None,"k":6,"duration_ms":0})); raise SystemExit
+    argv=[client] if client else [sys.executable,os.path.join(script_dir,"..","scripts","lib","prior_art_client.py")]
+    argv += ["--k","6","--budget","30","--",query]
+    started=time.monotonic(); proc=None; timed_out=False
+    try:
+        proc=subprocess.Popen(argv,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,start_new_session=True)
+        try: stdout,_=proc.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            timed_out=True
+            try: os.killpg(proc.pid,signal.SIGKILL)
+            except Exception: proc.kill()
+            stdout,_=proc.communicate()
+    except Exception:
+        stdout=""
+    duration=int((time.monotonic()-started)*1000)
+    state="unavailable"; reason="timeout" if timed_out else "internal"; candidates=[]; indexed=None
+    if not timed_out:
+        try:
+            raw=json.loads(stdout)
+            if isinstance(raw,dict) and raw.get("state")=="ok" and isinstance(raw.get("results"),list):
+                state="ok"; reason=None; valid=[]
+                for item in raw["results"]:
+                    if not isinstance(item,dict): continue
+                    value=item.get("corpus_indexed_at")
+                    if isinstance(value,str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z",value) and (indexed is None or value>indexed): indexed=value
+                    path=item.get("path"); score=item.get("score")
+                    if not isinstance(path,str) or not path or len(path)>200 or any(ord(c)<32 or ord(c)==127 for c in path): continue
+                    if isinstance(score,bool) or not isinstance(score,(int,float)) or not math.isfinite(score): continue
+                    if os.path.normpath(path)==os.path.normpath(spec): continue
+                    candidate={"path":path,"score":round(score,4)}
+                    title=item.get("title")
+                    if isinstance(title,str):
+                        title=" ".join("".join(" " if ord(c)<32 or ord(c)==127 else c for c in title).split())[:120]
+                        if title: candidate["title"]=title
+                    valid.append(candidate)
+                candidates=valid[:5]
+            elif isinstance(raw,dict) and raw.get("state")=="unavailable" and isinstance(raw.get("reason"),str) and re.fullmatch(r"[a-z_0-9]{1,32}",raw["reason"]):
+                reason=raw["reason"]
+        except Exception: pass
+    event={"state":state,"reason":reason,"candidates":candidates if state=="ok" else [],"corpus_indexed_at":indexed,"k":6,"duration_ms":duration}
+    print(json.dumps(event,ensure_ascii=True,separators=(",",":")))
+except Exception:
+    print('{"state":"unavailable","reason":"internal","candidates":[],"corpus_indexed_at":null,"k":6,"duration_ms":0}')
+PYPRIOR
+}
+
+_dispatch_prior_art() {
+  local run="$1" version="$2" slug="$3" spec="$4" role="$5" result
+  [[ "${K3DM_DISPATCH_PRIOR_ART:-}" == 0 ]] && return 0
+  if [[ "$role" == review || "$role" == verify ]]; then
+    result="$(jq -cn --arg state skipped --arg reason "role_$role" '{state:$state,reason:$reason,candidates:[],corpus_indexed_at:null,k:6,duration_ms:0}')" || return 0
+  else
+    result="$(_dispatch_prior_art_lookup "${K3DM_DISPATCH_PRIOR_ART_BIN:-}" "$_dispatch_script_dir" "$run" "$spec" "${K3DM_DISPATCH_PRIOR_ART_TIMEOUT:-45}")" || result='{"state":"unavailable","reason":"internal","candidates":[],"corpus_indexed_at":null,"k":6,"duration_ms":0}'
+  fi
+  if ! jq -e 'type=="object" and (.state|type)=="string" and (.candidates|type)=="array"' <<<"$result" >/dev/null 2>&1; then
+    result='{"state":"unavailable","reason":"internal","candidates":[],"corpus_indexed_at":null,"k":6,"duration_ms":0}'
+  fi
+  [[ "$(jq -r '.reason // empty' <<<"$result")" != no_credential ]] || echo "codex-dispatch: prior-art lookup has no Keychain access (tmux started over ssh?); run 'security unlock-keychain ~/Library/Keychains/login.keychain-db' or start tmux from a local Terminal. Dispatch continues." >&2
+  _dispatch_ledger_event_best_effort prior_art "$version" "$slug" --argjson prior_art "$result" '. + $prior_art'
+  if [[ "$(jq -r '.state' <<<"$result")" == ok ]] && [[ "$(jq '.candidates|length' <<<"$result")" -gt 0 ]]; then
+    if ! python3 - "$run/prompt.md" "$result" <<'PYAPPEND'
+import json,sys
+try:
+    path,event=sys.argv[1:]; data=json.loads(event); lines=["", "Prior art (advisory, found by text similarity; it may not apply, and you need not use it):"]
+    for item in data["candidates"]:
+        line="- "+item["path"]
+        if item.get("title"): line += " — "+item["title"]
+        line += " (score %.4f)" % item["score"]; lines.append(line)
+    with open(path,"a",encoding="utf-8") as f: f.write("\n".join(lines)+"\n")
+except Exception: raise SystemExit(1)
+PYAPPEND
+    then
+      echo "codex-dispatch: prior-art block not added to the prompt; dispatch continues." >&2
+      return 1
+    fi
+  fi
+}
+
 _dispatch_schedule_metrics() {
   mkdir -p "$_dispatch_worktree_root" 2>/dev/null || true
   local lock="$_dispatch_worktree_root/metrics.lock" pending="$_dispatch_worktree_root/metrics.pending"
@@ -390,6 +497,7 @@ Usage:
   bin/k3dm-codex-dispatch verify --slug SLUG [--version vX.Y.Z] --result pass|fail [--evidence FILE] [--tokens N] [--verifier NAME]
   bin/k3dm-codex-dispatch intervention --slug SLUG --reason continue_prompt|clarification|correction|other
   bin/k3dm-codex-dispatch abandon --slug SLUG [--version V] [--reason TEXT] --yes
+  bin/k3dm-codex-dispatch close --slug SLUG [--version V] [--remove] [--yes]
   bin/k3dm-codex-dispatch prune [--yes]
   bin/k3dm-codex-dispatch usage-backfill
   bin/k3dm-codex-dispatch release-merged --version vX.Y.Z --pr N --merged-at YYYY-MM-DDTHH:MM:SSZ
@@ -480,7 +588,7 @@ def assess_status(rows, slug, version=None, cutoff=None, bad=0):
     unsuccessful=sorted(charged)
     streak=sum(1 for r,i in charged.items() if r>p and i>lastclear)
     interventions=sum(1 for x in hist if x.get('event')=='intervention')
-    terminal=any(x.get('event') in ('land','abandon') for x in a)
+    terminal=any(x.get('event') in ('land','abandon','close') for x in a)
     stall='closed' if terminal else 'open' if streak>=2 else 'clear'
     states={x.get('state') for x in a if x.get('event')=='state_mark'}
     lastverify=next((x for x in reversed(a) if x.get('event')=='verify'),None)
@@ -498,7 +606,7 @@ def assess_status(rows, slug, version=None, cutoff=None, bad=0):
     for x in hist:
         if x.get('event') in ('start','link') and 'parent' in x: parent=x['parent']; role=x.get('role')
     landed=ladder['landed']=='done'
-    action='none' if any(x.get('event')=='abandon' for x in a) else 'stall_review' if stall=='open' else 'clear_gate' if scopes or arch else 'wait_for_run' if not landed and run not in exits else 'resume_or_abandon' if not landed and exits.get(run) not in (None,0) else 'land' if not landed else 'verify' if ladder['independently_verified']=='pending' else 'deploy' if ladder['deployed']=='pending' else 'live_verify' if ladder['live_verified']=='pending' else 'none'
+    action='none' if any(x.get('event') in ('abandon','close') for x in a) else 'stall_review' if stall=='open' else 'clear_gate' if scopes or arch else 'wait_for_run' if not landed and run not in exits else 'resume_or_abandon' if not landed and exits.get(run) not in (None,0) else 'land' if not landed else 'verify' if ladder['independently_verified']=='pending' else 'deploy' if ladder['deployed']=='pending' else 'live_verify' if ladder['live_verified']=='pending' else 'none'
     return {'version':version,'slug':slug,'as_of':cutoff,'advisory':True,'ladder':ladder,'stall':stall,'streak':streak,'unsuccessful':unsuccessful,'runs':len(runs),'human_interventions':interventions,'open_scope':scopes,'open_architecture':arch,'parent':parent,'role':role,'bad_lines':bad,'next_action':action}
 def append(event, version=None, slug=None, **fields):
     obj={'ts':int(time.time()),'event':event,'version':version,'repo':'k3d-manager',**fields}
@@ -1182,6 +1290,7 @@ Do not touch memory-bank/.
 Do not unset or override the K3DM_* and TMPDIR variables you were given. They keep this task's state away from the live webhook and from other tasks.
 Your last message must list every file you changed.
 EOF
+  _dispatch_prior_art "$run" "$version" "$slug" "$spec" "$role" || true
   _dispatch_detach_worker "$run" start "$worktree" "$run" "$version" "$slug" "$network" "" "" "$agent" "$model" "$model_source" </dev/null
   _dispatch_wait_for_start "$run" || _dispatch_log "$run" "worker did not acknowledge startup"
   echo "worktree: $worktree"; echo "run: $run"; echo "status: bin/k3dm-codex-dispatch status $slug"
@@ -1755,7 +1864,7 @@ for (version, slug), events in sorted(tasks.items()):
     if sys.argv[2] and version != sys.argv[2]:
         continue
     starts = [e for e in events if e.get("event") == "start"]
-    if not starts or any(e.get("event") in ("land", "abandon") for e in events):
+    if not starts or any(e.get("event") in ("land", "abandon", "close") for e in events):
         continue
     project = next((e.get("project") for e in events if e.get("project")), "k3d-manager")
     if sys.argv[3] and project != sys.argv[3]: continue
@@ -1871,7 +1980,7 @@ try:
                     has_start = True
                     if ev.get("repo"):
                         repo = ev.get("repo")
-                elif ev_type in ("land", "abandon"):
+                elif ev_type in ("land", "abandon", "close"):
                     is_closed = True
 except Exception:
     sys.exit(3)
@@ -1905,6 +2014,64 @@ _dispatch_abandon_remove() {
   else
     echo "missing branch: task/$version/$slug"
   fi
+}
+
+_dispatch_close_check_ledger() {
+  local ledger="$1" version="$2" slug="$3" check rc=0
+  [[ -f "$ledger" ]] || _dispatch_error "task has no start in ledger: $version/$slug"
+  check="$(python3 - "$ledger" "$version" "$slug" <<'PYCHECK'
+import json, sys
+
+has_start = False
+is_closed = False
+role = ""
+last_exit = None
+launched_after = False
+repo = "k3d-manager"
+try:
+    with open(sys.argv[1], encoding="utf-8") as f:
+        for line in f:
+            try:
+                ev = json.loads(line)
+            except (ValueError, TypeError):
+                continue
+            if not isinstance(ev, dict) or ev.get("version") != sys.argv[2] or ev.get("slug") != sys.argv[3]:
+                continue
+            kind = ev.get("event")
+            if kind == "start":
+                has_start = True
+                if ev.get("repo"):
+                    repo = ev["repo"]
+            if kind in ("start", "link") and ev.get("role"):
+                role = ev["role"]
+            if kind in ("land", "abandon", "close"):
+                is_closed = True
+            if kind in ("codex_exit", "agent_exit"):
+                last_exit = ev.get("exit")
+                launched_after = False
+            elif kind in ("start", "resume"):
+                launched_after = True
+except OSError:
+    sys.exit(7)
+if not has_start:
+    sys.exit(3)
+if is_closed:
+    sys.exit(4)
+if role != "review":
+    sys.exit(5)
+if type(last_exit) is not int or last_exit != 0 or launched_after:
+    sys.exit(6)
+print(repo)
+PYCHECK
+  )" || rc=$?
+  case "$rc" in
+    0) printf '%s' "${check:-k3d-manager}" ;;
+    3) _dispatch_error "task has no start in ledger: $version/$slug" ;;
+    4) _dispatch_error "task is already closed: $version/$slug" ;;
+    5) _dispatch_error "close only applies to review runs: $version/$slug is not a review run" ;;
+    6) _dispatch_error "review run has not finished with exit 0: $version/$slug" ;;
+    *) _dispatch_error "could not verify task in ledger: $version/$slug" ;;
+  esac
 }
 
 _dispatch_abandon() {
@@ -1944,6 +2111,50 @@ _dispatch_abandon() {
   fi
   _dispatch_schedule_metrics
   echo "abandoned: $slug"
+}
+
+_dispatch_close() {
+  local slug="" version="" yes=0 remove=0
+  while (($#)); do
+    case "$1" in
+      --slug) (($# >= 2)) || _dispatch_error "--slug requires a value"; slug="$2"; shift 2 ;;
+      --version) (($# >= 2)) || _dispatch_error "--version requires a value"; version="$2"; shift 2 ;;
+      --remove) remove=1; shift ;;
+      --yes) yes=1; shift ;;
+      *) _dispatch_error "unknown close option: $1" ;;
+    esac
+  done
+  [[ -n "$slug" ]] || _dispatch_error "close requires --slug SLUG"
+  [[ "$slug" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$ ]] || _dispatch_error "invalid slug: $slug"
+  if [[ -z "$version" ]]; then
+    version="$(_dispatch_resolve_version "$slug")"
+  else
+    [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || _dispatch_error "invalid version: $version"
+  fi
+  local ledger="$_dispatch_worktree_root/ledger.jsonl" ledger_repo repo_path status removed=false
+  ledger_repo="$(_dispatch_close_check_ledger "$ledger" "$version" "$slug")"
+  _dispatch_task_paths "$version" "$slug"
+  _dispatch_event_repo="$(cat "$_dispatch_run_dir/repo-name" 2>/dev/null || echo "$ledger_repo")"
+  repo_path="$(cat "$_dispatch_run_dir/repo" 2>/dev/null || printf '%s' "$_dispatch_repo_root")"
+  if (( ! yes )); then
+    if (( remove )); then
+      [[ -d "$_dispatch_task_dir" ]] && echo "would remove: $_dispatch_task_dir"
+      git -C "$repo_path" show-ref --verify --quiet "refs/heads/task/$version/$slug" && echo "would delete branch: task/$version/$slug"
+    fi
+    echo "would record: close $version/$slug"
+    exit 2
+  fi
+  if (( remove )); then
+    if [[ -d "$_dispatch_task_dir" ]]; then
+      status="$(git -C "$_dispatch_task_dir" status --porcelain)" || _dispatch_error "worktree has uncommitted changes: $_dispatch_task_dir"
+      [[ -z "$status" ]] || _dispatch_error "worktree has uncommitted changes: $_dispatch_task_dir"
+    fi
+    _dispatch_abandon_remove "$repo_path" "$version" "$slug" "$_dispatch_task_dir"
+    removed=true
+  fi
+  _dispatch_ledger_event_best_effort close "$version" "$slug" --argjson removed "$removed" '.role="review"|.removed=$removed'
+  _dispatch_schedule_metrics
+  echo "closed: $slug"
 }
 
 _dispatch_prune() {
@@ -2020,6 +2231,7 @@ main() {
     verify) shift; _dispatch_verify "$@" ;;
     intervention) shift; _dispatch_intervention "$@" ;;
     abandon) shift; _dispatch_abandon "$@" ;;
+    close) shift; _dispatch_close "$@" ;;
     prune) shift; _dispatch_prune "$@" ;;
     usage-backfill) shift; (($# == 0)) || _dispatch_error "usage-backfill accepts no options"; _dispatch_usage_backfill ;;
     release-merged) shift; _dispatch_release_merged "$@" ;;

@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""Propose Introducing change reviewed values from git and dispatch evidence."""
+import argparse
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts" / "lib"))
+from bug_review.docs import header, selected, write_value
+from bug_review.evidence import github_data, github_repo, introduced_commit, ledger_evidence, read_ledger
+from bug_review.propose import propose
+
+
+def parser():
+    value = argparse.ArgumentParser()
+    value.add_argument("--bugs-dir", type=Path, default=ROOT / "docs" / "bugs")
+    value.add_argument("--repo", type=Path, default=ROOT)
+    default_ledger = Path(os.environ.get("K3DM_WORKTREE_ROOT", str(Path.home() / ".local/share/k3d-manager/worktrees"))) / "ledger.jsonl"
+    value.add_argument("--ledger", type=Path, default=default_ledger)
+    value.add_argument("--github", action="store_true")
+    value.add_argument("--gh-repo")
+    value.add_argument("--json", action="store_true")
+    value.add_argument("--write", action="store_true")
+    value.add_argument("paths", nargs="*", type=Path)
+    return value
+
+
+def valid_repo(value):
+    if not re.fullmatch(r"[A-Za-z0-9._-]+/[A-Za-z0-9._-]+", value):
+        return False
+    return all(part not in (".", "..") and not part.startswith("-") for part in value.split("/"))
+
+
+def main(argv=None):
+    args = parser().parse_args(argv)
+    bugs_dir = args.bugs_dir.resolve()
+    paths = args.paths if args.paths else sorted(args.bugs_dir.glob("*.md"))
+    for path in paths:
+        if args.paths and (path.suffix != ".md" or not path.is_file() or not path.resolve().is_relative_to(bugs_dir)):
+            print("usage error: path must be a markdown file inside --bugs-dir", file=sys.stderr)
+            return 2
+    gh_repo = args.gh_repo or (github_repo(args.repo) if args.github else None)
+    if args.gh_repo and not valid_repo(args.gh_repo):
+        print("usage error: invalid --gh-repo", file=sys.stderr)
+        return 2
+    if args.github and (not gh_repo or not valid_repo(gh_repo)):
+        print("usage error: --github requires a resolvable --gh-repo", file=sys.stderr)
+        return 2
+    rows, unavailable = read_ledger(args.ledger)
+    output = []
+    for path in paths:
+        if not path.is_file():
+            continue
+        if not path.resolve().is_relative_to(bugs_dir):
+            if not args.paths:
+                print(f"skipped {path}: outside bugs dir", file=sys.stderr)
+            continue
+        if not selected(path):
+            continue
+        data, _, _, values = header(path)
+        current = values.get("reviewed", (None, "missing"))[1]
+        commit, reason = introduced_commit(args.repo, values.get("introduced", (None, None))[1])
+        land, reviews = ledger_evidence(rows, commit) if commit and not unavailable else (None, [])
+        if unavailable:
+            proposed, basis = "unknown", "ledger unavailable"
+        elif reason:
+            proposed, basis = "unknown", reason
+        else:
+            proposed, basis = propose(commit, land, reviews)
+        before = [row["slug"] for row in reviews if row["before"]]
+        after = [row["slug"] for row in reviews if not row["before"]]
+        pr, pr_reviews, gh_failed = "-", [], False
+        if args.github and commit:
+            pr, pr_reviews, gh_failed = github_data(args.repo, commit, gh_repo)
+            if gh_failed:
+                basis += "; gh unavailable" if basis else "gh unavailable"
+        try:
+            doc = path.relative_to(args.repo).as_posix()
+        except ValueError:
+            doc = path.relative_to(args.bugs_dir).as_posix()
+        output.append({"doc": doc, "current": current, "commit": commit, "slug": land.get("slug") if land else None,
+                       "pr": pr, "reviews_before": before, "reviews_after": after,
+                       "pr_reviews": pr_reviews, "proposed": proposed, "basis": basis})
+        if args.write and proposed != "unknown":
+            write_value(path, proposed)
+            print(f"wrote {path}", file=sys.stderr)
+    output.sort(key=lambda row: row["doc"])
+    counts = {value: sum(row["proposed"] == value for row in output) for value in ("yes", "no", "unknown")}
+    yes = sum(row["proposed"].startswith("yes ") for row in output)
+    no = counts["no"]
+    unknown = counts["unknown"]
+    print(f"{len(output)} docs: {yes} yes, {no} no, {unknown} unknown", file=sys.stderr)
+    if args.json:
+        print(json.dumps(output))
+    else:
+        columns = ("doc", "current", "commit", "slug", "pr", "reviews_before", "reviews_after", "pr_reviews", "proposed", "basis")
+        print("\t".join(columns))
+        for row in output:
+            values = []
+            for key in columns:
+                value = row[key]
+                if key == "commit":
+                    value = value[:8] if value else "-"
+                elif isinstance(value, list):
+                    value = ", ".join(str(x.get("user", "")) if isinstance(x, dict) else str(x) for x in value) or "-"
+                elif value is None or value == "":
+                    value = "-"
+                values.append(str(value))
+            print("\t".join(values))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

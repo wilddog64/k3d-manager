@@ -1,6 +1,6 @@
 # How-To: SSH Tunnel (autossh)
 
-The tunnel plugin creates a persistent SSH tunnel from the M2/M4 Air to the Ubuntu k3s node. Hostinger uses the unscoped agents and local port 6443; sandbox ACG providers use `TUNNEL_SCOPE=sandbox`, their own agents, and local port 16443 so both tunnels can run at once.
+The tunnel plugin creates a persistent SSH tunnel from the hub (m5) to the Ubuntu k3s node. Hostinger uses the unscoped agents and local port 6443; sandbox ACG providers use `TUNNEL_SCOPE=sandbox`, their own agents, and local port 16443 so both tunnels can run at once.
 
 ## Prerequisites
 

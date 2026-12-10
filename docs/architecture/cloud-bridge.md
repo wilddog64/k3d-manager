@@ -46,6 +46,9 @@ scrubbed before commit. Terminal `job-status` responses
 may add `artifacts/` paths for the structured summary and scrubbed `junit.xml`; raw `output.log`
 is not implemented.
 
+The cloud bridge accepts `diagnose-vault-status` for `hub` or `hostinger`. It sends the webhook's fixed
+`vault-status` action and returns structured, read-only Vault health through `job-status`.
+
 ## One request, end to end
 
 ```mermaid

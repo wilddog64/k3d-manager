@@ -1,0 +1,13 @@
+id	role	desired_kind	desired_file	desired_anchor	installed_kind	installed_ref	running_kind	running_ref
+macos	hub	none	-	-	host	macos	host	os
+orbstack	hub	none	-	-	host	orbstack	host	app
+homebrew	hub	none	-	-	host	homebrew	host	cli
+cloudflared	hub	none	-	-	host	cloudflared	host	cloudflared
+tailscale	hub	none	-	-	host	tailscale	host	tailscale
+argocd	hub-cluster	shell-var	scripts/etc/argocd/vars.sh	ARGOCD_HELM_CHART_VERSION	helm	cicd/argocd	pod	cicd/argocd-server-/server
+external-secrets	hub-cluster	yaml-chart	scripts/etc/argocd/applicationsets/eso.yaml	external-secrets	application	cicd/k3d-cluster-eso	pod	secrets/external-secrets-/external-secrets
+kube-prometheus-stack	hub-cluster	yaml-chart	scripts/etc/argocd/applicationsets/observability.yaml	kube-prometheus-stack	application	cicd/kube-prometheus-stack	pod	monitoring/kube-prometheus-stack-operator-/kube-prometheus-stack
+trivy-operator	hub-cluster	yaml-chart	scripts/etc/argocd/applicationsets/observability.yaml	trivy-operator	application	cicd/trivy-operator	pod	trivy-system/trivy-operator-/trivy-operator
+vault	hub-cluster	shell-var	scripts/plugins/vault.sh	VAULT_CHART_VERSION	helm	secrets/vault	pod	secrets/vault-0/vault
+keycloak	hub-cluster	yaml-image	scripts/etc/e2e/keycloak.yaml	quay.io/keycloak/keycloak	deployment	identity/keycloak/keycloak	pod	identity/keycloak-/keycloak
+istio	hub-cluster	unpinned	-	-	deployment	istio-system/istiod/discovery	pod	istio-system/istiod-/discovery

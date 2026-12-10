@@ -2,16 +2,25 @@
 bats_require_minimum_version 1.5.0
 
 setup() {
-  unset DR_DRILL_CLUSTER DR_DRILL_CONTEXT DR_TEST_CLUSTER_LIST DR_TEST_HOST DR_TEST_NOT_READY DR_TEST_CURL_RC DR_TEST_EXEC_FAIL DR_TEST_UNSEAL_FAIL DR_TEST_RESTORE_FAIL DR_TEST_VAULT_STATUS_FAIL DR_TEST_VAULT_LIST_FAIL DR_TEST_ES_NOT_READY DR_TEST_STORE_NOT_READY DR_TEST_STORE_ALWAYS_NOT_READY DR_TEST_ES_GET_FAIL
+  unset DR_DRILL_CLUSTER DR_DRILL_CONTEXT DR_DRILL_REPLACE DR_TEST_CLUSTER_LIST DR_TEST_HOST DR_TEST_LOCALHOST DR_TEST_DELETE_FAIL DR_TEST_STDIN DR_TEST_NOT_READY DR_TEST_CURL_RC DR_TEST_EXEC_FAIL DR_TEST_UNSEAL_FAIL DR_TEST_RESTORE_FAIL DR_TEST_VAULT_STATUS_FAIL DR_TEST_VAULT_LIST_FAIL DR_TEST_ES_NOT_READY DR_TEST_STORE_NOT_READY DR_TEST_STORE_ALWAYS_NOT_READY DR_TEST_ES_GET_FAIL
   export TEST_ROOT="$BATS_TEST_TMPDIR/root" STUB_BIN="$BATS_TEST_TMPDIR/root/bin" HOME="$BATS_TEST_TMPDIR/home"
+  [ "$HOME" = "$BATS_TEST_TMPDIR/home" ]
   export KLOG="$TEST_ROOT/kubectl.log" VLOG="$TEST_ROOT/vault.log" SHARD_LOG="$TEST_ROOT/phase.log" PHASE_LOG="$TEST_ROOT/phase.log" RESTORE_LOG="$TEST_ROOT/restore.log" ORDER_LOG="$TEST_ROOT/resync-order.log"
   mkdir -p "$STUB_BIN" "$TEST_ROOT" "$HOME"
   : > "$KLOG"; : > "$VLOG"; : > "$PHASE_LOG"; : > "$RESTORE_LOG"; : > "$ORDER_LOG"
-  export DR_DRILL_TEST_TTY=1 DR_DRILL_ALLOW_HOST=1 DR_DRILL_DOCKER_FREE_GB=20 DR_DRILL_EGRESS_WAIT_S=0 DR_TEST_EXPORT_TS="$(date -u +%Y%m%dT%H%M%SZ)"
-  export JQ_REAL="$(command -v jq)"
+  export DR_DRILL_TEST_TTY=1 DR_DRILL_ALLOW_HOST=1 DR_DRILL_DOCKER_FREE_GB=20 DR_DRILL_EGRESS_WAIT_S=0
+  DR_TEST_EXPORT_TS="$(date -u +%Y%m%dT%H%M%SZ)"; export DR_TEST_EXPORT_TS
+  JQ_REAL="$(command -v jq)"; export JQ_REAL
   cat > "$STUB_BIN/hostname" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "${DR_TEST_HOST:-m2-air.local}"
+STUB
+  # scutil stub from m4-air, macOS 26.5.2, 2026-12-08: `scutil --get LocalHostName` printed m4-air on stdout (rc 0);
+  # `scutil --get HostName` printed "HostName: not set" on stderr, nothing on stdout (rc 1), as HostName was unset.
+  cat > "$STUB_BIN/scutil" <<'STUB'
+#!/usr/bin/env bash
+if [[ "$1 $2" == '--get LocalHostName' && -n "${DR_TEST_LOCALHOST:-}" ]]; then printf '%s\n' "$DR_TEST_LOCALHOST"; exit 0; fi
+printf '%s: not set\n' "${2:-name}" >&2; exit 1
 STUB
   cat > "$TEST_ROOT/hub-up" <<'STUB'
 #!/usr/bin/env bash
@@ -53,7 +62,10 @@ STUB
 cat > "$STUB_BIN/k3d" <<'STUB'
 #!/usr/bin/env bash
 { printf 'k3d'; printf ' %q' "$@"; printf '\n'; } >> "$PHASE_LOG"
-if [[ "$1 $2" == 'cluster list' && -n "${DR_TEST_CLUSTER_LIST:-}" ]]; then printf '%s\n' "$DR_TEST_CLUSTER_LIST"; fi
+if [[ "$1 $2" == 'cluster delete' ]]; then
+  [[ "${DR_TEST_DELETE_FAIL:-0}" == 1 ]] || : > "$TEST_ROOT/k3d-deleted"
+fi
+if [[ "$1 $2" == 'cluster list' && ! -e "$TEST_ROOT/k3d-deleted" && -n "${DR_TEST_CLUSTER_LIST:-}" ]]; then printf '%s\n' "$DR_TEST_CLUSTER_LIST"; fi
 STUB
   cat > "$STUB_BIN/docker" <<'STUB'
 #!/usr/bin/env bash
@@ -173,7 +185,91 @@ STUB
   export PATH="$STUB_BIN:$PATH" DR_SECURITY_REAL="$STUB_BIN/security" DR_DRILL_HUB_UP_CMD="$TEST_ROOT/hub-up" DR_DRILL_RESTORE_CMD="$TEST_ROOT/restore"
 }
 
-run_drill() { run "$PWD/bin/dr-drill" || true; }
+run_drill() { rm -f "$TEST_ROOT/k3d-deleted"; run "$PWD/bin/dr-drill" <"${DR_TEST_STDIN:-/dev/null}" || true; }
+
+@test "dr drill: hostname drift passes when LocalHostName is m2-air" {
+  export DR_DRILL_ALLOW_HOST=0 DR_TEST_HOST=Mac DR_TEST_LOCALHOST=m2-air
+  run_drill
+  [ "$status" -eq 0 ]
+  [[ "$output" == *'Phase 1/6'* && "$output" == *'Phase 2/6'* ]]
+  grep -q '^hub-up ' "$PHASE_LOG"
+}
+
+@test "dr drill: host guard refuses when neither name matches and prints the fix" {
+  export DR_DRILL_ALLOW_HOST=0 DR_TEST_HOST=Mac DR_TEST_LOCALHOST=other
+  run_drill
+  [ "$status" -eq 2 ]
+  [[ "$output" == *'hostname=Mac LocalHostName=other'* ]]
+  [[ "$output" == *'sudo scutil --set HostName m2-air.local && sudo scutil --set LocalHostName m2-air'* ]]
+  [ "$(grep -c k3d "$PHASE_LOG" || true)" -eq 0 ]
+}
+
+@test "dr drill: host guard refuses when scutil has no LocalHostName" {
+  export DR_DRILL_ALLOW_HOST=0 DR_TEST_HOST=Mac
+  run_drill
+  [ "$status" -eq 2 ]
+  [[ "$output" == *'hostname=Mac LocalHostName=unset'* ]]
+  [ "$(grep -c k3d "$PHASE_LOG" || true)" -eq 0 ]
+}
+
+@test "dr drill: leftover cluster is deleted after yes and the drill runs" {
+  export DR_TEST_CLUSTER_LIST=dr-drill DR_TEST_STDIN="$TEST_ROOT/yes"
+  printf 'yes\n' > "$DR_TEST_STDIN"
+  run_drill
+  [ "$status" -eq 0 ]
+  [[ "$output" == *'delete it and continue? [y/N]'* ]]
+  grep -q '^k3d cluster delete dr-drill$' "$PHASE_LOG"
+  grep -q '^hub-up ' "$PHASE_LOG"
+  [ "$(grep -n '^k3d cluster delete' "$PHASE_LOG" | head -1 | cut -d: -f1)" -lt "$(grep -n '^hub-up ' "$PHASE_LOG" | head -1 | cut -d: -f1)" ]
+}
+
+@test "dr drill: leftover cluster and its kubeconfig are kept on no, empty or closed input" {
+  export DR_TEST_CLUSTER_LIST=dr-drill
+  mkdir -p "$(dirname "$HOME/.k3dm/dr-drill/kubeconfig")"; : > "$HOME/.k3dm/dr-drill/kubeconfig"
+  printf 'n\n' > "$TEST_ROOT/no"; DR_TEST_STDIN="$TEST_ROOT/no" run_drill
+  [ "$status" -eq 2 ]; [ ! -e "$TEST_ROOT/k3d-deleted" ]; [ -f "$HOME/.k3dm/dr-drill/kubeconfig" ]
+  : > "$PHASE_LOG"; : > "$TEST_ROOT/empty"; DR_TEST_STDIN="$TEST_ROOT/empty" run_drill
+  [ "$status" -eq 2 ]; [ ! -e "$TEST_ROOT/k3d-deleted" ]; [ -f "$HOME/.k3dm/dr-drill/kubeconfig" ]
+  : > "$PHASE_LOG"; unset DR_TEST_STDIN; run_drill
+  [ "$status" -eq 2 ]; [ ! -e "$TEST_ROOT/k3d-deleted" ]; [ -f "$HOME/.k3dm/dr-drill/kubeconfig" ]
+}
+
+@test "dr drill: DR_DRILL_REPLACE=1 deletes the leftover cluster without asking" {
+  export DR_TEST_CLUSTER_LIST=dr-drill DR_DRILL_REPLACE=1
+  run_drill
+  [ "$status" -eq 0 ]
+  [[ "$output" != *'delete it and continue? [y/N]'* ]]
+  grep -q '^k3d cluster delete dr-drill$' "$PHASE_LOG"
+  grep -q '^hub-up ' "$PHASE_LOG"
+}
+
+@test "dr drill: a leftover cluster with another name is never deleted" {
+  export DR_TEST_CLUSTER_LIST=some-other-cluster DR_DRILL_CLUSTER=some-other-cluster DR_DRILL_REPLACE=1 DR_TEST_STDIN="$TEST_ROOT/yes"
+  printf 'yes\n' > "$DR_TEST_STDIN"
+  run_drill
+  [ "$status" -eq 2 ]
+  [ "$(grep -c '^k3d cluster delete' "$PHASE_LOG" || true)" -eq 0 ]
+}
+
+@test "dr drill: a leftover cluster that survives delete refuses before hub-up" {
+  export DR_TEST_CLUSTER_LIST=dr-drill DR_DRILL_REPLACE=1 DR_TEST_DELETE_FAIL=1
+  mkdir -p "$(dirname "$HOME/.k3dm/dr-drill/kubeconfig")"; : > "$HOME/.k3dm/dr-drill/kubeconfig"
+  run_drill
+  [ "$status" -eq 2 ]
+  [[ "$output" == *'leftover drill cluster could not be deleted'* ]]
+  [ -f "$HOME/.k3dm/dr-drill/kubeconfig" ]
+  [ "$(grep -c '^hub-up ' "$PHASE_LOG" || true)" -eq 0 ]
+}
+
+@test "dr drill: a refusal before the drill starts never deletes a kept kubeconfig" {
+  export DR_TEST_CLUSTER_LIST='' DR_DRILL_ALLOW_HOST=1
+  mkdir -p "$(dirname "$HOME/.k3dm/dr-drill/kubeconfig")" "$HOME/.k3dm/e2e"
+  : > "$HOME/.k3dm/dr-drill/kubeconfig"; : > "$HOME/.k3dm/e2e/runner.lock"
+  run_drill
+  [ "$status" -eq 2 ]
+  [ -f "$HOME/.k3dm/dr-drill/kubeconfig" ]
+  [ "$(grep -c '^hub-up ' "$PHASE_LOG" || true)" -eq 0 ]
+}
 
 @test "dr drill: full green run follows phases and writes success" {
   run_drill

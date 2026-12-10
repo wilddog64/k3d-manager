@@ -1,6 +1,6 @@
 # Architecture: k3dm-codex-dispatch
 
-**Status:** architecture reference based on `k3d-manager-v1.43.9` (2026-10-26)  
+**Status:** architecture reference based on `k3d-manager-v1.43.9` (2026-10-26); the worker-agent and subcommand sections were refreshed on 2026-12-08  
 **Implementation:** [`bin/k3dm-codex-dispatch`](../../bin/k3dm-codex-dispatch)  
 **Operator procedure:** [`docs/howto/codex-dispatch.md`](../howto/codex-dispatch.md)  
 **Design history:** [v1.43.0 worktree isolation](../plans/v1.43.0-worktree-isolated-codex-dispatch.md), [v1.43.7 cross-repo dispatch](../plans/v1.43.7-codex-dispatch-cross-repo.md)
@@ -8,6 +8,8 @@
 ## Purpose and ownership
 
 The dispatcher translates a tracked spec or bug into an **isolated Codex implementation run** with durable local evidence, scoped changes, a guarded Git landing process, and metrics. It is not a general-purpose remote shell, a production deployment controller, or an autonomous merge-to-main service.
+
+`start --agent codex|agy` picks the worker. `codex` (the default) runs `codex exec`; `agy` runs the `agy` CLI headless (`K3DM_AGY_BIN`, default `agy`) with `--sandbox`, the task worktree and the run state directory added, and the model checked against `agy models`. `--network` is rejected with `--agent agy`, and `resume` of an `agy` task does not take `--model`. The ledger `start` event records the agent and the worker vendor (`openai` for codex, `google` for agy).
 
 The operator/Claude chooses the spec, reviews work and authorizes landing. Codex edits its own task worktree but does **not** commit or push. Landing, independent verification, live verification and release promotion remain separate lifecycle stages. These trust boundaries are as important as parallelism.
 
@@ -118,6 +120,34 @@ sequenceDiagram
 | Independent verification | `verify` event and verifier evidence | Review status; does not imply live verification |
 | Operational evidence | Spec live-evidence metadata | Live verification only if required evidence is present and valid |
 | Delivery dashboard | Aggregated `ledger.jsonl` / metrics | Observability with explicit unknown/coverage states, not authorization |
+
+### Subcommands
+
+The usage text in `bin/k3dm-codex-dispatch` (`_dispatch_usage`) lists these subcommands:
+
+| Subcommand | Purpose |
+|---|---|
+| `start` | Create the isolated worktree and run, then start the worker (`--agent codex\|agy`, `--model`, `--network`, `--repo`/`--branch` for another repository, `--allow-overlap`) |
+| `status [SLUG]` | Show run state |
+| `stalled [--live]` | List runs that look stalled |
+| `open [--version] [--project] [--count]` | List open dispatches (running, or exited and not landed); `--count` prints the number |
+| `land` | Land a reviewed task under the landing gates; needs `--test CMD` or `--no-test` |
+| `resume` | Send a follow-up prompt to an exited worker, with a stated reason |
+| `handoff` | Record an acting coordinator change (telemetry only) |
+| `verify` | Record an independent verification result (`pass` or `fail`) with evidence |
+| `intervention` | Record an operator intervention with its reason |
+| `abandon` | Abandon a run (needs `--yes`) |
+| `close` | Close a landed or abandoned run, optionally removing it (`--remove`, `--yes`) |
+| `prune` | Prune finished runs; removal needs `--yes` |
+| `usage-backfill` | Backfill `codex_usage` ledger events from run logs that have a session id |
+| `release-merged` | Record that a release PR merged (`--version`, `--pr`, `--merged-at`) |
+| `gate-status` | Show the gate state of a task (`--json`, `--as-of`) |
+| `mark` | Record a verification ladder state: `--state offline_tested\|deployed\|live_verified` with `--sha` (a commit of the task repository), `--evidence FILE` and `--by NAME`; `deployed` and `live_verified` evidence needs `artifact`, `environment` and `command` header lines, `rc: 0` and non-empty output after a `---` line |
+| `gate-record` | Append a gate event (`--event EVENT` plus event-specific flags) |
+| `gate-coverage-start` | Record where gate coverage begins |
+| `link` | Link a task to a parent with a role (`build`, `review` or `verify`) |
+| `combine` | Record the result of combining parts of a parent task |
+| `schedule-metrics` | Request a metrics export (a lock plus a pending marker keep concurrent requests from overlapping) |
 
 ## Landing safety and concurrency
 

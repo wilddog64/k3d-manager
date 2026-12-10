@@ -1,6 +1,6 @@
 # How-To: ACG Sandbox (AWS EC2)
 
-The ACG plugin provisions a t3.medium EC2 instance on an ACG (A Cloud Guru) sandbox account, installs k3s via k3sup, and wires it into `~/.kube/config` as the `ubuntu-k3s` context.
+The ACG plugin provisions a k3s cluster of t3.medium EC2 instances (1 server plus `ACG_AGENT_COUNT` agents, default 2) via CloudFormation on an ACG (A Cloud Guru) sandbox account, installs k3s via k3sup, and wires it into `~/.kube/config` as the `ubuntu-k3s` context.
 
 ## Prerequisites
 
@@ -40,7 +40,7 @@ export ACG_ALLOWED_CIDR=$(curl -s ifconfig.me)/32
 ./scripts/k3d-manager acg_provision --confirm
 ```
 
-Creates: VPC, subnet, security group, key pair, t3.medium EC2 instance. Writes the `ubuntu` alias to `~/.ssh/k3dm-sandbox.conf` (0600), shared with the GCP and Azure sandbox aliases.
+Creates (via CloudFormation): VPC, subnet, security group, key pair, 1 server and 2 agent t3.medium EC2 instances (`ACG_AGENT_COUNT`, default 2). Writes the `ubuntu` alias (server) and `ubuntu-<i>` aliases (agents) to `~/.ssh/k3dm-sandbox.conf` (0600), shared with the GCP and Azure sandbox aliases.
 
 Add `Include ~/.ssh/k3dm-sandbox.conf` near the top of `~/.ssh/config` once. The GCP and Azure providers stop before creating a VM if this Include is missing; set `K3DM_SSH_SANDBOX_PREFLIGHT=warn` to downgrade that check temporarily. Keep the Include before any `Host` block.
 
@@ -56,7 +56,7 @@ Shows instance state, public IP, and k3s health. Wait until k3s reports `Running
 
 ```bash
 UBUNTU_K3S_SSH_HOST=ubuntu \
-  ./scripts/k3d-manager deploy_app_cluster
+  ./scripts/k3d-manager deploy_app_cluster --confirm
 ```
 
 Installs k3s via k3sup and merges the kubeconfig as the `ubuntu-k3s` context.

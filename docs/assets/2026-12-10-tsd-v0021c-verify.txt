@@ -1,0 +1,34 @@
+tsd-v0021c-demo-host-one-command-install — Claude verification, m4-air.local, 2026-12-10
+Spec: docs/plans/tw-stock-demo-v0.0.21-child-c-demo-host-one-command-install.md (rev 2). Base tw-stock-demo v0.0.21 @ 4794e81.
+
+Resume 1 (first exit) REJECTED: tests 2-11 were source-text greps, test 12 an unconditional skip; spec mutant
+"drop install-phase porcelain re-check" (count 1) survived: 14 passed, 1 skipped. Correction resume 2 dispatched.
+
+Resume 2:
+- Diff scope: CHANGELOG.md, Makefile, deploy/demo-host/README.md, deploy/demo-host/install-remote.sh (new),
+  tests/test_demo_host_install_remote.py (new) == spec Files table.
+- Clean env (env -i HOME PATH=/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin TMPDIR REQUIRE_SHELLCHECK=1):
+  tests/test_demo_host_install_remote.py: 15 passed (test_bash_32 RAN: /bin/bash 3.2.57)
+  full suite tests/: 113 passed, 4 skipped (promtool, psql/pg_ctl/initdb not installed; unrelated, CI covers)
+- shellcheck 0.9.0 (koalaman/shellcheck:v0.9.0, CI's version) -S warning install-remote.sh: clean
+- pyflakes 3.2.0 (CI pin, throwaway venv) stockdemo tests: clean; git diff --check: clean; no CRLF
+- Red on pre-fix (wrapper removed, Makefile/README/CHANGELOG reverted): 15 failed of 15
+- Mutants (scratch copy, Python replace, count asserted == 1, target test only; restored copy 15 passed):
+  t1 drop host/ref/dir/url/addr validators (5)  RED x5
+  t2 checkout branch not ref                    RED
+  t3 drop checkout porcelain; drop toplevel     RED x2
+  t4 drop cat-file -e                           RED
+  t5 drop install porcelain re-check; drop -t   RED x2
+  t6 | tee on install call                      RED
+  t7 || true after install; ignore rc 255       RED x2
+  t8 ignore --skip-install                      RED
+  t9 substring status match                     RED
+  t10 last dump; --to stockdemo; drop env -u    RED x3
+  t11 PASS when unset; skip control             RED x2
+  21/21 killed.
+- Claude fix before land (in scope, test only): test_make_target's stub bash faked argv from env on `-c`, so a
+  recipe dropping "$$REF" still passed (proven: 1 passed). Stub now execs /bin/bash on `-c`; real Makefile passes,
+  REF-dropped mutant fails.
+- Accepted deviations: summary has 6 rows (status split from deploy) vs spec's 5 phases; git -c option keys are
+  written with escaped dots (core\.hooksPath) — bash drops the backslash, behaviour identical (git stub argv shows
+  core.hooksPath=/dev/null); likely the worker environment refusing the literal; not a repo rule.

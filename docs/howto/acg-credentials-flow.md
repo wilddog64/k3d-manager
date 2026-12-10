@@ -21,22 +21,22 @@ sequenceDiagram
 
     Bash->>Bash: verify Playwright module is installed
     alt Playwright missing
-        Bash-->>Bash: ERROR: cd scripts/playwright && npm install
+        Bash-->>Bash: ERROR: cd scripts/lib/foundation/scripts/lib/acg && npm install
     end
 
     Bash->>Bash: probe 127.0.0.1:9222/json
     alt Chrome already running
         Bash-->>Node: continue with existing CDP session
     else Chrome not running
-        Bash->>Chrome: _antigravity_launch
+        Bash->>Chrome: _browser_launch
         alt macOS
-            Chrome-->>Chrome: open -a "Google Chrome" --args<br/>--remote-debugging-port=9222<br/>--password-store=basic<br/>--user-data-dir=~/.local/share/k3d-manager/profile
+            Chrome-->>Chrome: Playwright-managed Chromium<br/>--remote-debugging-port=9222<br/>--password-store=basic<br/>--user-data-dir=~/.local/share/k3d-manager/pw-profile
         else Linux
-            Chrome-->>Chrome: google-chrome / chromium<br/>--remote-debugging-port=9222<br/>--password-store=basic<br/>--user-data-dir=~/.local/share/k3d-manager/profile
+            Chrome-->>Bash: ERROR: _browser_launch is macOS-only
         end
-        Chrome->>Chrome: _antigravity_browser_ready 30
+        Chrome->>Chrome: _cdp_browser_ready 30
         alt Chrome did not become ready
-            Chrome-->>Bash: ERROR: Chrome did not become ready
+            Chrome-->>Bash: ERROR: CDP browser not ready
         end
     end
 
@@ -127,16 +127,16 @@ sequenceDiagram
 |---|---|---|
 | `CDP connection refused` | Chrome not running on 9222 | `acg_get_credentials` auto-launches; if it fails, check `ps aux \| grep chrome` for a conflicting Chrome instance without `--remote-debugging-port` |
 | `No browser context found` | Chrome launched but no window/tab open | Open any tab in the `playwright-auth` Chrome window |
-| `Chrome did not become ready` | macOS Keychain blocked Chrome startup | Confirm `--password-store=basic` is in the launch args; check `~/.local/share/k3d-manager/profile` exists |
+| `CDP browser not ready` | macOS Keychain blocked Chrome startup | Confirm `--password-store=basic` is in the launch args; check `~/.local/share/k3d-manager/pw-profile` exists |
 | Sign-in loop / stuck on id.pluralsight.com | `PLURALSIGHT_EMAIL` not set + Password Manager didn't fire | Set `export PLURALSIGHT_EMAIL=you@example.com` before running |
 | `credentials panel did not appear` | Sandbox not started, or UI changed | Manually click "Start Sandbox" in the Chrome window, then re-run |
 | `Could not find AWS credentials` (positional fallback hit) | Pluralsight changed DOM order | Check `input[aria-label="Copyable input"]` count in DevTools; update positional index in `acg_credentials.js` |
-| `playwright npm module not found` | npm install not run | `cd scripts/playwright && npm install` |
+| `playwright npm module not found` | npm install not run | `cd scripts/lib/foundation/scripts/lib/acg && npm install` |
 
 ---
 
 ## Chrome Profile
 
-The dedicated profile at `~/.local/share/k3d-manager/profile` keeps Pluralsight session cookies separate from your main Chrome. Once you sign in once, subsequent `acg_get_credentials` calls skip the sign-in flow entirely — as long as Chrome stays open.
+The dedicated profile (`PLAYWRIGHT_AUTH_DIR`) at `~/.local/share/k3d-manager/pw-profile` keeps Pluralsight session cookies separate from your main Chrome. Once you sign in once, subsequent `acg_get_credentials` calls skip the sign-in flow entirely — as long as Chrome stays open.
 
-To reset the session: `rm -rf ~/.local/share/k3d-manager/profile`
+To reset the session: `rm -rf ~/.local/share/k3d-manager/pw-profile`

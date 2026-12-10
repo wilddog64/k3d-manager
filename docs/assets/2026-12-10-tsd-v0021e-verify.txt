@@ -1,0 +1,32 @@
+tsd-v0021e-install-remote-kubeconfig — Claude verification, 2026-12-10 (m4, outside the worker sandbox)
+Spec: docs/plans/tw-stock-demo-v0.0.21-child-e-install-remote-export-kubeconfig.md (rev 2, Neon round 1 folded)
+Base: tw-stock-demo v0.0.21 @ 688ddf2
+
+Scope: 3 files == the spec's Files table (install-remote.sh one line; tests/test_demo_host_install_remote.py; CHANGELOG.md).
+Diff review: §1 `export` added on :36 only; Rig.local_home distinct from remote home; Rig.env pops KUBECONFIG and asserts;
+  stub ssh pops KUBECONFIG; stand-in logs then checks exact $HOME/.kube/config (verbatim P1 stderr, exit 25) before DEPLOY_FAIL.
+  run() uses check=False, so rc assertions hold.
+
+Tests (env -i, PATH=/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin):
+  python3 -m pytest -q -rs tests/                         132 passed, 4 skipped (promtool; psql/pg_ctl/initdb x3 not installed)
+  tests/test_demo_host_install_remote.py                  18 passed (bash 3.2 tests ran: /bin/bash 3.2 on m4)
+  shellcheck v0.9.0 (koalaman image) -S warning install-remote.sh   clean
+  pyflakes 3.2.0 stockdemo tests                          clean
+  git diff --check                                        clean
+
+Red on pre-fix (scratch worktree @ 688ddf2 + new test file only): 13 failed, 5 passed.
+  Red: the 11 existing tests that reach deploy.sh (exactly the spec's list) + new tests 1 and 3.
+  Green: test_checkout_refuses_unknown_ref, test_no_host_identifiers, test_make_target, test_install_remote_shellcheck
+  (spec's 4) + new test 2 (stand-in control; invariant, does not depend on install-remote.sh).
+
+Mutants (Claude-applied, python replace count==1, restored and cmp-checked):
+  KILLED M-a export removed            (test_deployer_phases_receive_kubeconfig, test_install_remote_exports_kubeconfig_under_bash_32)
+  KILLED M-b wrong path                (test_deployer_phases_receive_kubeconfig)
+  KILLED M-c stand-in only non-empty   (test_deploy_fails_like_host_without_kubeconfig)
+  KILLED M-d Rig.env keeps caller KUBECONFIG (test_deployer_phases_receive_kubeconfig)
+  KILLED M-e local $HOME expansion     (test_deployer_phases_receive_kubeconfig)
+  KILLED M-f stub ssh forwards KUBECONFIG (test_deploy_fails_like_host_without_kubeconfig)
+  7/7 killed; unmutated after restore: 18 passed.
+
+Worker deviation: `make lint` failed in the worker sandbox (pyflakes absent); rerun here: clean.
+Live (E2) owed: operator reruns make demo-host-install at the new head (also child C E2).

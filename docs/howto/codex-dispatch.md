@@ -4,6 +4,14 @@ For component relationships, trust boundaries, task lifecycle, and Mermaid diagr
 
 `bin/k3dm-codex-dispatch` gives each spec a separate worktree and task branch. Run it from a clean, pushed release branch:
 
+## Prior-art lookup at start
+
+Build dispatches look up similar prior plans and bug reports using the spec's `## Problem` text, or its title when that section is empty or absent. The query is sent to the lookup client and is not stored. The lookup has a 30 second client budget; its results are advisory and the worker may decide they do not apply.
+
+Each lookup records a `prior_art` ledger event with `state`, `reason`, up to five `candidates` (`path`, `score`, and optional `title`), `corpus_indexed_at`, `k`, and `duration_ms`. Set `K3DM_DISPATCH_PRIOR_ART=0` to disable the lookup; this writes no `prior_art` event.
+
+If the lookup cannot access the Keychain, dispatch prints a `no_credential` hint. Keychain access requires starting tmux from a local Terminal; a tmux server started over SSH may not have access.
+
 Build starts check declared paths against open build dispatches in the same project or repository pool. A conflict
 refuses the start before creating a branch, worktree, run directory, or ledger row. P0/P1 work can override this with
 `--allow-overlap '<reason>'` (1–200 printable characters); the reason and affected dispatches are recorded in the
@@ -71,6 +79,8 @@ To remove an abandoned task, preview first and then confirm:
 make codex-abandon SLUG=example
 make codex-abandon SLUG=example YES=1
 ```
+
+To close a finished review run without scoring it as a failure, use `bin/k3dm-codex-dispatch close --slug SLUG [--version V]` (preview), then add `--yes` to record it; add `--remove` as well to delete the worktree and branch. Only review runs that exited 0 can be closed; they show as `reviewed` in the run outcomes.
 
 ## Landing while Claude is away
 

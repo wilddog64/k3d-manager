@@ -5,6 +5,7 @@
 **Waiting on:** investigation — since 2026-11-09 (independent Acceptance verifier not yet run)
 **Fix commit:** `d6e5524c`
 **Introduced by:** `9942c413` (the repo-state guard compares before and after only)
+**Introducing change reviewed:** no
 **Should have been caught by:** spec
 **Prior art:** `docs/bugs/2026-10-31-pre-push-gate-from-linked-worktree-writes-into-real-repo.md` (found by grep, not
 scored) — read, different root cause: it covers fixtures writing into the real repo during the gate; this covers the

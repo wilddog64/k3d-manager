@@ -1,7 +1,8 @@
 # Slack Slash Commands & Webhook Server
 
 Slack slash commands (`/cluster-up`, `/cluster-down`, `/cluster-status`, `/cluster-diagnose`, `/cluster-refresh`,
-`/cluster-resume`, `/cleanup-stale-sandbox`, `/k3dm`, `/ask-docs`, `/claude`, `/gemini`, `/codex`, `/argocd-upgrade`)
+`/cluster-resume`, `/cleanup-stale-sandbox`, `/k3dm`, `/ask`, `/ask-docs`, `/claude`, `/gemini`, `/codex`, `/argocd-upgrade`,
+`/hermes-auth`)
 that control the k3d-manager cluster from any Slack channel, plus thread-based AI troubleshooting
 and job control via thread replies.
 
@@ -69,7 +70,7 @@ remote-operator role. The webhook enforces that role before it queues work.
 |------|------------------|
 | `reader` | `/cluster-status`, `/cluster-diagnose`, `/ask`, `/ask-docs`, `/claude`, `/gemini`, `/codex` |
 | `operator` | `/cluster-refresh`, `/k3dm smoke` plus everything in `reader` |
-| `admin` | `/cluster-up`, `/cluster-down`, `/cluster-resume`, `/argocd-upgrade`, `/cleanup-stale-sandbox` plus everything in `operator` |
+| `admin` | `/cluster-up`, `/cluster-down`, `/cluster-resume`, `/argocd-upgrade`, `/cleanup-stale-sandbox`, `/hermes-auth` plus everything in `operator` |
 
 `/k3dm <target>` runs an allowlisted Makefile target (`scripts/lib/webhook/make_targets.py`). The relay stamps it `admin`; the webhook caps that at the caller's `K3DM_SLACK_ROLE_MAP` role (unmapped users are `reader`), then applies the target's own minimum role. Destructive targets also require the `confirm` token. The webhook reads `K3DM_SLACK_ROLE_MAP` or the Keychain item `k3dm-slack-role-map` (account `k3dm`) at startup; restart the webhook after changing the map.
 
@@ -161,7 +162,7 @@ Run once per machine. Safe to re-run.
         "command": "/cluster-resume",
         "url": "https://k3dm-slack-relay.k3dm.workers.dev/slack/commands",
         "description": "Resume cluster provision from last checkpoint",
-        "usage_hint": "[aws|gcp|az]  e.g. aws",
+        "usage_hint": "<aws|gcp|az>  e.g. aws",
         "should_escape": false
       },
       {
@@ -176,6 +177,13 @@ Run once per machine. Safe to re-run.
         "url": "https://k3dm-slack-relay.k3dm.workers.dev/slack/commands",
         "description": "Run an allowlisted make target",
         "usage_hint": "<target> [KEY=value …] [confirm]  (help lists targets)",
+        "should_escape": false
+      },
+      {
+        "command": "/ask",
+        "url": "https://k3dm-slack-relay.k3dm.workers.dev/slack/commands",
+        "description": "Ask an agent a cluster question",
+        "usage_hint": "[claude|gemini|codex] <question>  e.g. why is frontend degraded?",
         "should_escape": false
       },
       {
@@ -210,7 +218,14 @@ Run once per machine. Safe to re-run.
         "command": "/argocd-upgrade",
         "url": "https://k3dm-slack-relay.k3dm.workers.dev/slack/commands",
         "description": "Upgrade ArgoCD platform-ops",
-        "usage_hint": "<chart_version> [acg|infra]  e.g. 9.5.15 infra",
+        "usage_hint": "<chart_version> [acg|infra] [confirm]  e.g. 9.5.15 infra confirm",
+        "should_escape": false
+      },
+      {
+        "command": "/hermes-auth",
+        "url": "https://k3dm-slack-relay.k3dm.workers.dev/slack/commands",
+        "description": "Re-authenticate for the next Hermes Approve or Deny",
+        "usage_hint": "(no arguments; lasts 10 minutes)",
         "should_escape": false
       }
     ]
@@ -264,10 +279,11 @@ Confirm `scripts/etc/cloudflared/config.yml` contains:
   service: http://127.0.0.1:7443
 ```
 
-Then restart the tunnel:
+Then install the config and restart the tunnel LaunchAgent on the hub (m5):
 
 ```bash
-brew services restart cloudflared
+make cloudflared-config APPLY=1
+launchctl kickstart -k "gui/$(id -u)/com.k3d-manager.cloudflare-tunnel"
 ```
 
 ---
@@ -341,13 +357,14 @@ bin/k3dm-webhook-setup --uninstall
 | `/cluster-refresh <aws\|gcp\|az\|hostinger>` | Restore tunnel + credentials | `/cluster-refresh hostinger` | Re-establishes SSH tunnel, refreshes kubeconfig |
 | `/cluster-resume <aws\|gcp\|az>` | Resume provision from last checkpoint | `/cluster-resume aws` | Skips completed steps |
 | `/ask-docs [--sources] <question>` | Search the documentation corpus | `/ask-docs --sources how is retrieval evaluated?` | Reader-only; answers are advisory and include sources |
-| `/argocd-upgrade <chart-version> [acg\|infra] [confirm]` | Upgrade the ArgoCD Helm chart | `/argocd-upgrade 7.9.1 acg` | Admin-only; the `infra` stage changes shared infrastructure and is refused without `confirm` |
+| `/argocd-upgrade <chart-version> [acg\|infra] [confirm]` | Upgrade the ArgoCD Helm chart | `/argocd-upgrade 7.9.1 acg` | Admin-only; the stage defaults to `infra`; `acg` runs `make up` first, `infra` patches the infra label directly and is refused without `confirm` |
 | `/cleanup-stale-sandbox [confirm]` | Clean expired k3s-aws sandbox state and the dead sandbox's ArgoCD ApplicationSet | `/cleanup-stale-sandbox` | Admin-only; dry-run by default, `confirm` applies |
 | `/k3dm <target> [KEY=value …] [confirm]` | Run an allowlisted make target | `/k3dm fix-status NS=cicd` | Role per target; `/k3dm help` lists yours; one job at a time |
+| `/ask [claude\|gemini\|codex] <question>` | Ask an agent a cluster question | `/ask why is frontend degraded?` | Reader; the agent defaults to `claude` |
 | `/claude <question>` | Multi-agent cluster troubleshooting | `/claude why is frontend degraded?` | See [agent commands](#claude--gemini--codex-commands) below |
 | `/gemini <question>` | Multi-agent cluster troubleshooting | `/gemini why is data-layer out of sync?` | See [agent commands](#claude--gemini--codex-commands) below |
 | `/codex <question>` | Multi-agent cluster troubleshooting | `/codex explain this ArgoCD drift` | See [agent commands](#claude--gemini--codex-commands) below |
-| `/argocd-upgrade` | Upgrade ArgoCD platform-ops | `/argocd-upgrade 9.5.15 infra` | `/argocd-upgrade <chart_version> [acg\|infra]`; defaults to `infra`; `acg` runs `make up` first, `infra` patches the infra label directly |
+| `/hermes-auth` | Re-authenticate for the next Hermes Approve or Deny | `/hermes-auth` | Admin-only; lasts 10 minutes; run it in the channel, not a thread |
 
 ### Selecting a job in a Slack thread
 
@@ -376,6 +393,7 @@ commands; they are ignored, so a nearby asynchronous report is not attributed to
 
 | Target | Role | Required | Optional | Confirm | Timeout |
 |---|---|---|---|---|---|
+| `trust-vault-ca` | admin | | | | 120 |
 | `fix-list` | reader | | | | 300 |
 | `fix-status` | reader | `NS` | `FIX_CONTEXT` | | 300 |
 | `status-public` | reader | | | | 300 |
@@ -383,13 +401,23 @@ commands; they are ignored, so a nearby asynchronous report is not attributed to
 | `vuln-scan-report` | reader | | | | 300 |
 | `vuln-scan` | reader | deprecated alias for `vuln-scan-report` | | | 300 |
 | `e2e-runner-health` | reader | | `RUNNER` | | 300 |
+| `test` | reader | | | | 1200 |
+| `test-bin` | reader | | | | 4200 |
+| `test-pytest` | reader | | | | 600 |
+| `test-python-unit` | reader | | | | 300 |
+| `test-python` | reader | | | | 900 |
+| `test-all` | reader | | | | 5400 |
+| `find-similar-docs` | reader | `Q` | `K`, `FORMAT` | | 120 |
+| `index-docs` | operator | | | | 1800 |
 | `e2e-remote` | operator | `RUNNER` | `DIGEST` | | 3600 |
+| `e2e` | operator | | `DIGEST` | | 3600 |
 | `e2e-sandbox` | operator | | `DIGEST` | | 3600 |
 | `e2e-sandbox-provision` | admin | | `DIGEST` | [confirm] | 7200 |
 | `e2e-sandbox-provision-preview` | admin | | `DIGEST` | | 300 |
 | `e2e-replay` | operator | `RUNNER` | | | 900 |
 | `sync-apps` | operator | | | | 600 |
 | `smoke` | operator | | `SMOKE_ONLY`, `ARGOCD_APP_PREFIX` | | 900 |
+| `app-cve-scan` | operator | | `CRONJOB` | | 900 |
 | `monitoring-pause` | operator | | | | 600 |
 | `monitoring-resume` | operator | | | | 600 |
 | `fix-restart` | operator | `APP`, `NS` | `FIX_CONTEXT` | | 300 |
@@ -401,7 +429,7 @@ commands; they are ignored, so a nearby asynchronous report is not attributed to
 
 `/k3dm vuln-scan-report` reads existing Kubernetes/Trivy `VulnerabilityReport` resources; it does not start a scan. `/k3dm vuln-scan` remains a deprecated, read-only compatibility alias. The separate `app-cve-scan` command is operator-only and triggers the app-cluster CVE scan CronJob.
 
-`e2e-replay` republishes only `publication_pending` files left by a failed original publish. After a hub rebuild, use `make e2e-republish RUNNER=m2` to select and republish the newest retained summary for each service and tier from the runner. It is not a slash command: run it from a terminal on the M4.
+`e2e-replay` republishes only `publication_pending` files left by a failed original publish. After a hub rebuild, use `make e2e-republish RUNNER=m2` to select and republish the newest retained summary for each service and tier from the runner. It is not a slash command: run it from a terminal on the hub (m5).
 
 All commands respond immediately with an acknowledgement. When the relay supplies the channel and
 the webhook has a bot token, the first job update starts a bot thread in that channel and later
@@ -476,10 +504,10 @@ probe fails and Gemini triages it automatically.
 
 | Service | Probe URL | Expected |
 |---------|-----------|----------|
-| ArgoCD | `http://localhost:8080/healthz` | 200 |
-| Frontend | `http://frontend.shopping-cart.local/` | 200 |
-| Keycloak | `http://keycloak.shopping-cart.local/health/live` | 200 |
-| Prometheus | `http://localhost:19190/-/ready` (app cluster; hostinger uses `https://prometheus.3ai-talk.org/-/ready`) | 200 |
+| ArgoCD | `http://localhost:8080/healthz` (hostinger: `https://argocd.3ai-talk.org/healthz`) | 200 |
+| Frontend | `http://frontend.shopping-cart.local/` (hostinger: `https://frontend.3ai-talk.org/`) | 200 |
+| Keycloak | `http://keycloak.shopping-cart.local/health/live` (hostinger: `https://keycloak.3ai-talk.org/realms/master`) | 200 |
+| Prometheus | `http://localhost:19190/-/ready` (hostinger: `https://prometheus.3ai-talk.org/-/ready`, where 401 is the pass because auth is enforced; 200 fails) | 200 |
 | Grafana | `https://grafana.3ai-talk.org/api/health` | 200 |
 | **Pushgateway** | `http://localhost:9092/-/healthy` (sandbox; Hostinger uses `http://localhost:9091/-/healthy`) | 200 |
 

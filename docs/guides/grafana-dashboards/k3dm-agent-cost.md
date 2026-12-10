@@ -119,7 +119,7 @@ output rates there when pricing changes. Models without an explicit entry remain
   (assigned to their parents) are excluded from the denominator. This replaces the old "Ledger coverage"
   stat; the old metric measured raw session counts (diluted by high-frequency guardian reviews) and is
   not comparable. The legacy `k3dm_dispatch_codex_sessions` and `k3dm_dispatch_unledgered_api_cost_usd`
-  metrics are deprecated and will be removed in the next release.
+  metrics are deprecated but are still emitted by `bin/k3dm-dispatch-metrics`.
 - **Codex spend by category** shows priced Codex spend (`k3dm_codex_api_cost_usd`) classified into
   mutually exclusive categories:
   - `dispatch`: session with a `codex_usage` ledger event.
@@ -156,7 +156,7 @@ For agy runs, the model comes from the run's `start` event; a trailing `-low`, `
 thinking-level suffix is removed before looking up the Gemini rate. Cost is
 `(input_tokens × input + cache_read_tokens × cached_input + (output_tokens + thinking_tokens) × output) / 1,000,000`;
 input excludes cache reads, and thinking tokens use the output rate. The configured Standard Paid Tier
-Gemini rates for `gemini-3.8-flash` change on 2027-01-01, and `gemini-4-argon` rates change on 2026-12-01.
+Gemini rates for `gemini-3.8-flash` change on 2027-01-01. `gemini-4-argon` rates changed on 2026-12-01, but `scripts/etc/agent/codex-model-prices.json` still holds the pre-2026-12-01 Argon rate (a code bug is filed separately), so Argon cost is understated until the file is updated.
 
 `bin/k3dm-codex-dispatch usage-backfill` records usage for existing dispatch logs when their Codex
 session files are available. It is safe to rerun; it skips already-recorded `(release, spec, session)`

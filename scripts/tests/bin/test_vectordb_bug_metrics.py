@@ -2330,3 +2330,21 @@ def test_publish_bug_metrics_never_reads_registry(metrics, monkeypatch, tmp_path
     monkeypatch.setitem(globals_, "_tally", lambda *_args, **_kwargs: {"releases": {}, "fixed_in": {}})
     monkeypatch.setitem(globals_, "_publish_lib_foundation_bugs", lambda: None)
     metrics.publish_bug_metrics(root)
+
+
+def test_vectordb_active_plans_skip_closed_task(metrics, tmp_path):
+    assert tmp_path.resolve() != ROOT.resolve()
+    ledger = tmp_path / "ledger.jsonl"
+    assert ledger.resolve() != Path("~/.local/share/k3d-manager/worktrees/ledger.jsonl").expanduser().resolve()
+    spec = tmp_path / "docs/plans/v9.9.9-test.md"
+    spec.parent.mkdir(parents=True)
+    spec.write_text("# Plan\n\n## Files\n\n`a.txt`\n")
+    start = {"ts": 1, "event": "start", "version": "v9.9.9", "slug": "review", "spec": "docs/plans/v9.9.9-test.md"}
+    ledger.write_text(json.dumps(start) + "\n")
+    texts = {"docs/plans/v9.9.9-test.md": "# Plan\n**Status:** PLANNED\n"}
+    assert 'blocked_by="dispatched"' in metrics._plan_metrics(tmp_path, texts=texts, ledger=ledger)
+    assert "v9.9.9-test" in metrics._open_plan_dispatches(tmp_path, ledger)
+    with ledger.open("a") as f:
+        f.write(json.dumps({"ts": 2, "event": "close", "version": "v9.9.9", "slug": "review"}) + "\n")
+    assert "v9.9.9-test" not in metrics._open_plan_dispatches(tmp_path, ledger)
+    assert 'blocked_by="dispatched"' not in metrics._plan_metrics(tmp_path, texts=texts, ledger=ledger)

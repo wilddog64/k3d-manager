@@ -56,18 +56,24 @@ def test_intents_without_approval_are_refused(tmp_path):
     assert check(path) == ["missing **Intent approved:** header"]
 
 
-def test_old_spec_is_exempt(tmp_path):
+def test_start_date_before_rule_date_is_exempt(tmp_path):
     path = _spec(tmp_path, "2026-11-06", "  - id: E1\n")
-    assert check(path) == []
+    from datetime import date
+
+    assert check(path, start_date=date(2026, 11, 7)) == []
+    assert check(path, start_date=date(2026, 11, 8)) == [
+        "evidence item E1 is missing intent",
+        "missing **Intent approved:** header",
+    ]
 
 
-def test_first_commit_date_is_used_when_filed_is_absent(tmp_path):
+def test_start_date_is_used_when_filed_is_absent(tmp_path):
     path = _spec(tmp_path, "2026-11-08", "  - id: E1\n")
     text = path.read_text(encoding="utf-8").replace("**Filed:** 2026-11-08\n", "")
     path.write_text(text, encoding="utf-8")
     from datetime import date
 
-    assert check(path, first_commit_date=date(2026, 11, 6)) == []
+    assert check(path, start_date=date(2026, 11, 6)) == []
 
 
 def test_positive_control_accepts_complete_recent_spec(tmp_path):
@@ -78,6 +84,34 @@ def test_positive_control_accepts_complete_recent_spec(tmp_path):
         "**Intent approved:** operator, 2026-11-08",
     )
     assert check(path) == []
+
+
+def test_old_filed_date_without_intent_is_refused_today(tmp_path):
+    path = _spec(tmp_path, "2026-10-26", "  - id: E1\n")
+    assert check(path) == [
+        "evidence item E1 is missing intent",
+        "missing **Intent approved:** header",
+    ]
+
+
+def test_old_filed_date_with_complete_approval_is_accepted_today(tmp_path):
+    path = _spec(
+        tmp_path,
+        "2026-10-26",
+        "  - id: E1\n    intent: visible result\n",
+        "**Intent approved:** operator, 2026-12-07",
+    )
+    assert check(path) == []
+
+
+def test_missing_filed_line_is_gated_today(tmp_path):
+    path = _spec(tmp_path, "2026-10-26", "  - id: E1\n")
+    text = path.read_text(encoding="utf-8").replace("**Filed:** 2026-10-26\n", "")
+    path.write_text(text, encoding="utf-8")
+    assert check(path) == [
+        "evidence item E1 is missing intent",
+        "missing **Intent approved:** header",
+    ]
 
 
 def test_block_item_missing_intent_refused(tmp_path):
@@ -260,7 +294,10 @@ def test_checker_subprocess_without_yaml_dependency(tmp_path):
     old_result = subprocess.run(
         [isolated, "-I", str(module), str(old)], capture_output=True, text=True, env=env
     )
-    assert old_result.returncode == 0, old_result.stdout + old_result.stderr
+    assert old_result.returncode == 1, old_result.stdout + old_result.stderr
+    assert "spec-intent:" in old_result.stderr
+    # agent-audit: allow assert-removed the old-spec assertion now expects a refusal; the no-yaml-import point is kept
+    assert "yaml must not be imported" not in old_result.stdout + old_result.stderr
 
     recent = _spec(
         tmp_path,
@@ -293,7 +330,7 @@ def test_all_existing_specs_are_exempt_as_of_this_commit():
         check=True, capture_output=True, text=True,
     ).stdout.strip())
     for path in specs:
-        result = check(path, first_commit_date=baseline_date)
+        result = check(path, start_date=baseline_date)
         if result:
             gaps[str(path.relative_to(repo))] = result
     assert gaps == {}
@@ -356,11 +393,13 @@ def _scratch_dispatch_repo(tmp_path: Path, monkeypatch, *, baseline: bool = Fals
     return repo, marker, env
 
 
-def _run_dispatch(repo: Path, env, evidence: str, approved: str = ""):
+def _run_dispatch(
+    repo: Path, env, evidence: str, approved: str = "", filed: str = "2026-11-08"
+):
     spec = repo / "specs/fixture.md"
     spec.parent.mkdir(exist_ok=True)
     spec.write_text(
-        "**Filed:** 2026-11-08\n"
+        f"**Filed:** {filed}\n"
         f"{approved}\n## Files\n- `scripts/lib/spec_intent.py`\n"
         f"## Acceptance\n```yaml\nmust: []\nmust_not: []\nevidence:\n{evidence}```\n",
         encoding="utf-8",
@@ -414,6 +453,35 @@ def test_dispatch_positive_control_passes_intent_gate_before_offline_fetch_failu
     assert result.returncode != 0
     assert "could not fetch origin/" in output
     assert "spec intent approval is required" not in output
+    assert not marker.exists()
+
+
+def test_dispatch_start_refuses_old_filed_spec_before_agent_launch(tmp_path, monkeypatch):
+    repo, marker, env = _scratch_dispatch_repo(tmp_path, monkeypatch)
+    assert repo != Path(__file__).resolve().parents[3]
+    assert not marker.exists()
+    refused = _run_dispatch(
+        repo,
+        env,
+        "  - id: E1\n    kind: offline\n",
+        filed="2026-10-26",
+    )
+    refused_output = refused.stdout + refused.stderr
+    assert refused.returncode != 0
+    assert "evidence item E1" in refused_output
+    assert not marker.exists()
+
+    accepted = _run_dispatch(
+        repo,
+        env,
+        "  - id: E1\n    intent: Visible result.\n",
+        "**Intent approved:** operator, 2026-12-07",
+        filed="2026-10-26",
+    )
+    accepted_output = accepted.stdout + accepted.stderr
+    assert accepted.returncode != 0
+    assert "could not fetch origin/" in accepted_output
+    assert "spec-intent:" not in accepted_output
     assert not marker.exists()
 
 

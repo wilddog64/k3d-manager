@@ -1,11 +1,13 @@
 # Hub promote: the promotion-record tag push is refused by hub-only test failures, so every promote stops before reconcile
 
 **Status:** OPEN — captured, not triaged
-**Priority:** P2 (proposed; Argon classifies) — workaround: re-run `make hub-deploy REF=<sha>`
+**Priority:** P2 (Neon 2026-12-05; was: P2 (proposed; Argon classifies) — workaround: re-run `make hub-deploy REF=<sha>`)
+**Triage:** investigate first (/diagnose), then fix in v1.49.0 — operator, 2026-12-05 ("approved"; Neon classification docs/reviews/2026-12-05-v149-bug-triage-neon-classification.md)
+**Branch:** k3d-manager `k3d-manager-v1.49.0`
 **Introduced by:** unknown (pre-push full-gate on tag pushes, plus tests that assume the hub's real HOME is empty)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-11-30
+**Waiting on:** investigation — since 2026-12-05
 **Prior art:** not run (Pass 1 exact slug: no match; related, different root cause: `docs/bugs/2026-11-27-hub-webhook-python-has-no-pytest.md`, `docs/bugs/2026-11-06-machine-setup-leaves-nightly-suite-without-pyyaml.md`)
 
 ## What happened

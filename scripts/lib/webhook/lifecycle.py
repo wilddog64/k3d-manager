@@ -161,7 +161,7 @@ def _run_cleanup(job_id, provider):
         _notify_job(job_id, f"✅ *Cleanup complete* ({provider}) — stale connections removed")
     except Exception as exc:
         _notify_job(job_id, f"⚠️ *Cleanup error* ({provider}): {exc}")
-def _run_make_target(job_id, argv_tail, timeout, actor, via="webhook"):
+def _run_make_target(job_id, argv_tail, timeout, actor, via="webhook", quiet=False):
     """Run one allowlisted /k3dm make target and post the tail of its output."""
     label = " ".join(argv_tail)
     job_dir = JOB_DIR / job_id
@@ -194,14 +194,16 @@ def _run_make_target(job_id, argv_tail, timeout, actor, via="webhook"):
 
     try:
         log_file.touch()
-        _notify_job(job_id, f"🛠️ *make {label}* started by {actor} — job `{job_id}`")
+        if not quiet:
+            _notify_job(job_id, f"🛠️ *make {label}* started by {actor} — job `{job_id}`")
         cmd = ["make", "--no-print-directory", *_make_target_argv(argv_tail)]
         env = {**os.environ, "K3DM_JUNIT_XML": str(job_dir / "junit.xml"),
                "K3DM_NONINTERACTIVE": "1", "K3DM_E2E_VIA": via}
         _LOG.debug("make job %s argv=%r", job_id, cmd)
-        progress_timer = threading.Timer(120, _post_progress)
-        progress_timer.daemon = True
-        progress_timer.start()
+        if not quiet:
+            progress_timer = threading.Timer(120, _post_progress)
+            progress_timer.daemon = True
+            progress_timer.start()
         pid = _spawn_job(cmd, log_file, cwd=REPO_ROOT, env=env)
         commands.record_pid(job_dir, pid)
         commands.set_status(job_dir, "running", kind="child", pid=pid)
@@ -233,11 +235,15 @@ def _run_make_target(job_id, argv_tail, timeout, actor, via="webhook"):
         if status == "failed":
             write_failure_note(job_dir, job_id, f"make {label}", timeout if timed_out else rc,
                                timed_out=timed_out, redact=_redact_secrets)
-        _notify_job(job_id, f"{icon} *make {label}* {verdict} — job `{job_id}`\n```{tail or '(no output)'}```")
+        if not quiet:
+            _notify_job(job_id, f"{icon} *make {label}* {verdict} — job `{job_id}`\n```{tail or '(no output)'}```")
     finally:
         if progress_timer:
             progress_timer.cancel()
-        _helpers["make_job_lock"].release()
+        if quiet:
+            _helpers["quiet_lookup_slots"].release()
+        else:
+            _helpers["make_job_lock"].release()
 
 
 def _run_upgrade(job_id, chart_version, stage):

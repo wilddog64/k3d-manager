@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+"""Report read-only status for the hub's four host services."""
+import argparse
+import os
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts" / "lib"))
+from host_status.classify import classify
+from host_status.probes import collect
+from host_status.render import render_json, render_table
+
+
+class Parser(argparse.ArgumentParser):
+    def error(self, message):
+        raise ValueError
+
+
+def main(argv=None):
+    try:
+        parser = Parser(description=__doc__)
+        parser.add_argument("--check", action="store_true", help="run read-only checks (default)")
+        parser.add_argument("--json", metavar="PATH")
+        parser.add_argument("--role-file", metavar="PATH")
+        args = parser.parse_args(argv)
+    except (ValueError, SystemExit):
+        print("usage error: expected --check, --json PATH, or --role-file PATH", file=sys.stderr)
+        return 3
+    role_path = Path(args.role_file) if args.role_file else Path(
+        os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")) / "k3d-manager/machine-role"
+    try:
+        role = role_path.read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeDecodeError):
+        print(f"role unavailable: {role_path} (missing)", file=sys.stderr)
+        return 3
+    if role != "hub":
+        print(f"role refused: {role_path} (not hub)", file=sys.stderr)
+        return 3
+    snapshot = collect()
+    results = []
+    webhook_state = None
+    for name in ("hermes", "webhook", "cloud-bridge", "cloudflare-tunnel"):
+        facts = snapshot["services"][name]
+        state = classify(name, facts, webhook_state)
+        if name == "webhook":
+            webhook_state = state
+        results.append({"name": name, "state": state, "pid": facts["pid"],
+                        "last_exit_code": facts["last_exit_code"],
+                        "marker_age_seconds": facts["marker_age_seconds"],
+                        "probe_status": facts["probe_status"] if name == "webhook" else
+                        facts["ready_http_status"] if name == "cloudflare-tunnel" else None,
+                        "ready_connections": facts["ready_connections"] if name == "cloudflare-tunnel" else None})
+    report = {"observed_at": snapshot["observed_at"], "role": role, "services": results}
+    print(render_table(report))
+    if args.json:
+        try:
+            Path(args.json).write_text(render_json(report), encoding="utf-8")
+        except OSError:
+            print("unable to write JSON output", file=sys.stderr)
+            return 3
+    states = {item["state"] for item in results}
+    if states & {"degraded", "down", "connector_down", "origin_down"}:
+        return 1
+    if "unknown" in states:
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

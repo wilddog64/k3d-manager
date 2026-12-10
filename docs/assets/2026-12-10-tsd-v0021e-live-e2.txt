@@ -1,0 +1,33 @@
+artifact: tw-stock-demo@3a7c723319246ed3ee97204aa44f24cbe85b36ae (v0.0.21 child E; also child C E2)
+environment: demo host (Ubuntu 26.04.1, k3s v1.37.3+k3s1); operator ran the one command from m4, Claude read the pane and the host read-only as deployer
+command: make demo-host-install HOST=<demo host> REF=3a7c723319246ed3ee97204aa44f24cbe85b36ae (operator, m4 checkout at 3a7c723, start 2026-12-10T01:53:08Z, end ~02:01:54Z)
+rc: 0
+---
+Pane (tmux, read by Claude):
+== phase 1: checkout
+== phase 2: install
+PASS: AppArmor profile stock-demo-default loaded
+PASS: kgi-collector DNS
+PASS: kgi-collector egress blocked
+PASS: stock-demo DNS
+PASS: stock-demo in-container signal
+PASS: stock-demo egress works (control)
+PASS: stock-demo denied privileged
+PASS: stock-demo denied hostPath
+PASS: stock-demo denied hostNetwork
+PASS: stock-demo denied hostPort
+PASS: stock-demo accepts a plain pod (control)
+== phase 3: deploy
+Summary (ref 3a7c723319246ed3ee97204aa44f24cbe85b36ae):
+checkout: PASS
+install: PASS
+deploy: PASS
+status: PASS
+drills: SKIP (--drills not set)
+public-probe: SKIP (PUBLIC_ADDR not set)
+
+Host, Claude read-only 2026-12-10T02:02:09Z:
+  checkout HEAD 3a7c723319246ed3ee97204aa44f24cbe85b36ae
+  deploy.sh status: current 3a7c723…, previous 688ddf2…; history 02:01:35Z 3a7c723 deploy, 01:37:46Z 688ddf2 deploy
+  grafana Running/ready 0 restarts, stock-demo-backfill Succeeded, stock-demo-pg-0 Running/ready 0 restarts; all appArmorProfile stock-demo-default
+  kernel DENIED comm=postgres|pg_ctl since 01:53:08Z: 0; DENIED profile=stock-demo-default since 01:53:08Z: 0

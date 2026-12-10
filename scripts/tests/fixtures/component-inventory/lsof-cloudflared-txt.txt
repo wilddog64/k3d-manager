@@ -1,0 +1,9 @@
+# m5-air.local, 2026-12-06T02:59:22Z (read-only capture by Claude over ssh), macOS 26.5.1, lsof revision 4.91
+# lsof -p 18779 -a -d txt -Fn  (tunnel pid 18779, started 2026-11-11; brew now has only Cellar/cloudflared/2026.11.1)
+# first 6 lines of the output (head -6); exit 0; `lsof -p 99999999 -a -d txt -Fn` (no such pid) printed nothing and exited 1
+p18779
+ftxt
+n/opt/homebrew/Cellar/cloudflared/2026.10.7/bin/cloudflared
+ftxt
+n/usr/lib/dyld
+ftxt

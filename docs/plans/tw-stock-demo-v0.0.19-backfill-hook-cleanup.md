@@ -1,12 +1,13 @@
 # tw-stock-demo v0.0.19 — delete the backfill hook Job once it succeeds (stop the hub's false OutOfSync)
 
-**Status:** READY — dispatch after k3d-manager PR #169 merges; intents not yet approved
+**Status:** DEPLOYED — pin 31fa1f78 on deploy/hub 5a461afe; E2 open: no sync has run the hook since (v0.0.19 changes only a hook, so ArgoCD saw no diff and ran no sync); the 00:02Z v0.0.18 Job still carries BeforeHookCreation; was LANDED — PR #21 merged `31fa1f78` (2026-12-05 12:02Z), pin bumped on k3d-manager-v1.49.0; awaiting hub-deploy + E2; was — tw-stock-demo@f1d6be0d (auto: land 2026-12-04; verify pending); dispatch after k3d-manager PR #169 merges; intents approved (operator "approved", 2026-12-05); rev 2 (Neon NEEDS FIXES: the two doc findings taken here)
 **Source:** `docs/tw-stock-demo/bugs/2026-11-30-tw-stock-demo-argocd-outofsync-while-healthy.md` (Recurrence 2026-12-05)
 **Operator decision (2026-12-05):** "go with your recommendation for both" — Job cleanup in tw-stock-demo v0.0.19 for a
 Luna dispatch after #169; the StatefulSet half is `docs/plans/k3d-manager-tw-stock-demo-appset-ignore-sts-defaults.md`
-**Intent approved:** (pending)
+**Intent approved:** operator, 2026-12-05
 **Repo / branch:** `wilddog64/tw-stock-demo`, new branch `v0.0.19` from `main` @ `16d20fe1`. (The parked trailing-zero
 plan named v0.0.19 is closed won't-fix; if reopened it takes the next free version.)
+**Review:** Neon (blind, `v149-tsd-argocd-noise-spec-neon`, 2026-12-05): NEEDS FIXES; for this spec, missed readers `docs/architecture.md:80` and `docs/operations.md:56` — taken
 **Implementer:** Luna (codex). **Verifier:** Claude.
 **Risk:** low (one annotation, its test, two doc lines)
 
@@ -31,8 +32,12 @@ stays for debugging and is replaced by the next sync, as today.
 2. `tests/test_assets.py:154`: assert the new value exactly (`== "HookSucceeded,BeforeHookCreation"`).
 3. `docs/operations.md:55` ("Re-run the backfill"): the Job is gone after a successful run, so the command becomes
    `kubectl -n stock-demo delete job stock-demo-backfill --ignore-not-found && kubectl apply -k .`; keep the hub note.
-4. `docs/architecture.md:42`: append to the backfill item: "ArgoCD deletes the Job once it succeeds; a failed Job stays
-   until the next sync."
+4. `docs/architecture.md`: append to the backfill item (`:42-44`): "ArgoCD deletes the Job once it succeeds; a failed Job
+   stays until the next sync." In `## ArgoCD ordering` (`:80`), the sentence "The backfill hook is deleted before
+   recreation on each sync …" becomes "The backfill hook is deleted once it succeeds, and a failed one is deleted before
+   recreation on the next sync, so immutable pod templates follow app ConfigMap changes."
+4a. `docs/operations.md:56` ("Check a load"): add "(on the hub the backfill Job exists only while it runs or after it
+   failed; a succeeded run's logs go with it)".
 5. `CHANGELOG.md`: new `## v0.0.19 (unreleased)` at the top: "The backfill Job is deleted once it succeeds, so the hub
    app no longer shows OutOfSync after every sync."
 
@@ -42,8 +47,8 @@ stays for debugging and is replaced by the next sync, as today.
 |---|---|
 | `deploy/jobs.yaml` | 1 |
 | `tests/test_assets.py` | 2 |
-| `docs/operations.md` | 3 |
 | `docs/architecture.md` | 4 |
+| `docs/operations.md` | 3, 4a |
 | `CHANGELOG.md` | 5 |
 
 ## What NOT to do
@@ -55,7 +60,7 @@ stays for debugging and is replaced by the next sync, as today.
 
 The annotation is read by ArgoCD (hub app `hub-tw-stock-demo`), `tests/test_assets.py:154` (exact value, changes) and
 `:157` (sync waves, unaffected); `tests/test_export.py:53` reads the Job's command only (unaffected). Docs that
-describe the Job's lifetime: `docs/operations.md:55` and `docs/architecture.md:42` (change 3, 4); k3d-manager
+describe the Job's lifetime: `docs/operations.md:55,56` and `docs/architecture.md:42-44,80` (change 3, 4, 4a); k3d-manager
 `docs/howto/tw-stock-demo-hub.md:15,17` say the hook runs on each sync and a failed hook is recreated, both still true.
 The hub reads the repo through the ArgoCD pin (k3d-manager `scripts/etc/argocd/applicationsets/tw-stock-demo.yaml:30`,
 bumped after merge). Writers: none besides this file.

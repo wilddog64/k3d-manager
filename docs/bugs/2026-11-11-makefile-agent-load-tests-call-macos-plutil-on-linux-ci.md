@@ -5,6 +5,7 @@
 **Waiting on:** live check — since 2026-11-11 (CI green on the release branch)
 **Severity:** CI red on every push to `k3d-manager-v1.43.15` since 2026-11-11 17:13Z. `make hub-promote` refuses commits without green checks, so no commit after `bc09f24f` could be promoted (blocks today's promote of the Keycloak, hub-promote and frontend-pin fixes). No product effect.
 **Introduced by:** `bc09f24f` (K3DM_AGENT_LOAD=0 fix, new `scripts/tests/bin/makefile_agent_load.bats`)
+**Introducing change reviewed:** no
 **Should have been caught by:** review (the fix was landed and marked VERIFIED on local macOS runs; its own CI runs were cancelled by newer pushes and nobody checked a completed run)
 **Prior art:** exact-slug glob: none. `make find-similar-docs` not run (vector store context missing on the M4).
 **Approval:** Claude, 2026-11-11 (found when the operator asked about three "Run failed: CI" emails)

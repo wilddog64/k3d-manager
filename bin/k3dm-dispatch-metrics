@@ -1068,7 +1068,7 @@ def _stall_scope_metrics(events, all_events, window):
 
 def _task_state(task_events):
     names = {event.get("event") for event in task_events}
-    if names & {"land", "abandon"}:
+    if names & {"land", "abandon", "close"}:
         return None
     launches = [e["ts"] for e in task_events if e.get("event") in {"start", "resume"}]
     exits = [e["ts"] for e in task_events if e.get("event") in {"codex_exit", "agent_exit"}]
@@ -1079,7 +1079,7 @@ def _task_state(task_events):
     return "awaiting"
 
 
-DISPATCH_LIFECYCLE_EVENTS = {"start", "resume", "codex_exit", "agent_exit", "land", "land_refused", "abandon"}
+DISPATCH_LIFECYCLE_EVENTS = {"start", "resume", "codex_exit", "agent_exit", "land", "land_refused", "abandon", "close"}
 
 
 def _dispatch_state(task_events):
@@ -1090,6 +1090,8 @@ def _dispatch_state(task_events):
         return "landed"
     if last == "abandon":
         return "abandoned"
+    if last == "close":
+        return "closed"
     last_exit = max((e.get("ts", 0) for _, e in ordered if e.get("event") in {"codex_exit", "agent_exit"}), default=None)
     later_launch = any(e.get("event") in {"start", "resume"} and
                        (last_exit is None or e.get("ts", 0) > last_exit) for _, e in ordered)
@@ -1335,7 +1337,7 @@ def _run_spec_url(version, launches, launch):
 def _run_outcome_metrics(events, repo_root, cutoff=None, release=None, now=None):
     now = time.time() if now is None else now
     states = _task_states(events)
-    outcomes = {name: 0 for name in ("accepted", "progress", "rework", "failed", "unrecorded", "superseded", "open", "stale", "unknown")}
+    outcomes = {name: 0 for name in ("accepted", "progress", "rework", "failed", "unrecorded", "superseded", "open", "stale", "unknown", "reviewed")}
     rows = []
     rejected_tokens = 0
     rejected_known = False
@@ -1352,6 +1354,7 @@ def _run_outcome_metrics(events, repo_root, cutoff=None, release=None, now=None)
         land = next((event for _, event in reversed(ordered) if event.get("event") == "land"), None)
         refusals = [event for _, event in ordered if event.get("event") == "land_refused" and event.get("reason") == "tests"]
         abandon = any(event.get("event") == "abandon" for _, event in ordered)
+        closed = any(event.get("event") == "close" and event.get("role") == "review" for _, event in ordered)
         previous_tokens = 0
         counter_known = True
         seen_runs = set()
@@ -1409,6 +1412,8 @@ def _run_outcome_metrics(events, repo_root, cutoff=None, release=None, now=None)
                 outcome, evidence = "failed", "land_refused.tests"
             elif exit_event.get("exit") not in (None, 0):
                 outcome, evidence = "failed", "codex_exit.exit"
+            elif closed and land is None and not abandon and next_launch is None:
+                outcome, evidence = "reviewed", "close.event"
             elif abandon and land is None:
                 outcome, evidence = "failed", "abandon.event"
             elif land and (not land.get("tree") or not land.get("test_result")):
@@ -1454,7 +1459,7 @@ def _run_outcome_metrics(events, repo_root, cutoff=None, release=None, now=None)
     run_total = sum(outcomes.values())
     return {
         "outcomes": outcomes,
-        "coverage": sum(count for name, count in outcomes.items() if name in {"accepted", "progress", "rework", "failed"}) / run_total if run_total else None,
+        "coverage": sum(count for name, count in outcomes.items() if name in {"accepted", "progress", "rework", "failed", "reviewed"}) / run_total if run_total else None,
         "rejected_tokens": (rejected_tokens if rejected_known else 0 if run_total and not rejected_seen else None),
         "bug_cost": bug_cost,
         "bug_first_pass": bug_first_pass,
@@ -2921,7 +2926,7 @@ def _render_dispatch_gates(lines, events):
             run_natural_charge = {}
             run_assessments = {}
             has_land = any(e.get("event") == "land" for _, e in attempt_evts)
-            has_abandon = any(e.get("event") == "abandon" for _, e in attempt_evts)
+            has_abandon = any(e.get("event") in ("abandon", "close") for _, e in attempt_evts)
             stall_clear_idx = None
 
             for idx, e in attempt_evts:
@@ -3258,6 +3263,8 @@ def main(argv=None):
     parser.add_argument("--claude-projects", default=str(Path.home() / ".claude" / "projects" / repo_key))
     parser.add_argument("--claude-cache", default=str(Path.home() / ".local/share/k3d-manager/claude-usage/rollup.json"))
     parser.add_argument("--claude-usage-cache", default=os.path.join(os.environ.get("STATUSLINE_CACHE_DIR") or "/tmp/claude", "statusline-usage-cache.json"))
+    parser.add_argument("--skill-cache", default=str(Path.home() / ".local/share/k3d-manager/skill-usage/sessions.json"))
+    parser.add_argument("--skills-dir", default=str(Path.home() / ".claude/skills"))
     parser.add_argument("--agy-repo-cache", default=os.environ.get("K3DM_AGY_REPO_CACHE", str(Path.home() / ".local/share/k3d-manager/agy-usage/repo-cache.json")))
     args = parser.parse_args(argv)
     if args.spec_stats is not None:
@@ -3271,6 +3278,13 @@ def main(argv=None):
                      checked=checked, codex_home=args.codex_home, claude_records=claude_records,
                      claude_prices=claude_prices, claude_context=claude_context, repo_root=_repo_root(),
                      claude_usage_cache=args.claude_usage_cache, agy_repo_cache=args.agy_repo_cache)
+    try:
+        from skill_usage import collect
+        skill_payload = collect(args.claude_projects, args.skills_dir, args.skill_cache)
+    except Exception as exc:
+        print(f"skill-usage scan failed: {type(exc).__name__}", file=sys.stderr)
+        skill_payload = "k3dm_skill_scan_ok 0\n"
+    payload += skill_payload
     if args.dry_run:
         print(payload, end="")
         return 0

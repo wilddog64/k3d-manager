@@ -1,0 +1,12 @@
+# m5-air.local, 2026-12-05T21:18:30Z (read-only capture by Claude over ssh, operator-approved), macOS 26.5.1, cloudflared 2026.11.1
+# launchctl print gui/$(id -u)/com.k3d-manager.<label> | grep -E '^\s*(state|pid|last exit code|runs|active count) =' ; rc first; nested (double-indent) lines belong to sub-sections, not the service
+rc=0
+	active count = 1
+	state = running
+	runs = 1
+	pid = 18779
+	last exit code = (never exited)
+		state = active
+		active count = 1
+		state = active
+		active count = 1

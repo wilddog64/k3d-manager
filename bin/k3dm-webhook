@@ -55,6 +55,7 @@ from webhook.agent import (  # noqa: E402
     _call_gemini,
     _run_cluster_ask,
     _sanitize_question,
+    _question_refers_to_job,
 )
 from webhook.untrusted import fence, filter_suggestion, validate_failure_reply  # noqa: E402
 from webhook import ask_docs  # noqa: E402
@@ -154,6 +155,7 @@ _PROVIDER_PROBE_ORDER = (
     ("k3s-az", "ubuntu-azure"),
     ("k3s-gcp", "ubuntu-gcp"),
 )
+_VAULT_STATUS_CONTEXTS = {"hub": "k3d-k3d-cluster", "hostinger": "ubuntu-hostinger"}
 
 
 def _context_reachable(ctx):
@@ -365,6 +367,7 @@ _CVE_COOLDOWN_DIR = Path.home() / ".k3dm" / "cooldowns" / "cve-remediate"
 _CVE_COOLDOWN_SECS = 24 * 60 * 60
 _MAKE_JOB_LOCK = threading.Lock()
 _JOB_OVERLAP_LOCK = threading.RLock()
+_QUIET_LOOKUP_SLOTS = threading.BoundedSemaphore(2)
 
 
 def _request_source_command(headers):
@@ -463,9 +466,18 @@ def _create_cve_scan_job():
 
 def _validate_diagnostics_request(body):
     action = (body.get("action", "") or "").strip()
-    allowed_actions = {"get-pods", "get-pods-all", "describe-pod", "logs", "get-apps", "describe-app", "get-appsets"}
+    allowed_actions = {"get-pods", "get-pods-all", "describe-pod", "logs", "get-apps", "describe-app", "get-appsets", "vault-status"}
     if action not in allowed_actions:
         return "unsupported diagnostics action"
+    if action == "vault-status":
+        for key in ("context", "namespace", "name", "container", "tail_lines", "path", "url"):
+            if key in body:
+                return "vault-status takes provider only"
+        provider = body.get("provider")
+        if not isinstance(provider, str) or provider not in _VAULT_STATUS_CONTEXTS:
+            return "vault-status supports provider hub or hostinger only"
+        body["context"] = _VAULT_STATUS_CONTEXTS[provider]
+        return None
     context = _resolve_diagnostics_context(body.get("provider", ""), body.get("context", ""))
     if context not in _DIAGNOSTIC_CONTEXTS:
         return "unsupported diagnostics context"
@@ -698,6 +710,8 @@ def _active_tier2_job():
 def _detached_make_job():
     try:
         for path in JOB_DIR.iterdir():
+            if (path / "quiet").is_file():
+                continue
             status = path / "status"
             if (path / "target").is_file() and status.is_file() and status.read_text().strip() == "detached":
                 return path.name
@@ -983,24 +997,32 @@ def _handle_thread_command(job_id, command, role="admin", channel_id="", user_id
             if not _MAKE_JOB_LOCK.acquire(blocking=False):
                 _notify_job(job_id, "⚠️ A `/k3dm` job is already running")
                 return
-            new_job_id = str(uuid.uuid4())[:8]
-            new_job_dir = JOB_DIR / new_job_id
-            new_job_dir.mkdir(parents=True, exist_ok=True)
-            commands.set_status(new_job_dir, "queued")
-            (new_job_dir / "target").write_text(target)
-            (new_job_dir / "via").write_text("slack")
-        thread_ts = _thread_ts_for_job(job_id)
-        if thread_ts:
-            (new_job_dir / "thread_ts").write_text(thread_ts)
-        if channel_id:
-            (new_job_dir / "channel_id").write_text(channel_id)
-        _notify_job(job_id, f"🛠️ *make {target}* queued — job `{new_job_id}`")
-        threading.Thread(
-            target=_run_make_target,
-            args=(new_job_id, argv_tail, MAKE_TARGETS[target].get("timeout", MAKE_JOB_TIMEOUT_DEFAULT), actor),
-            kwargs={"via": "slack"},
-            daemon=True,
-        ).start()
+            try:
+                new_job_id = str(uuid.uuid4())[:8]
+                new_job_dir = JOB_DIR / new_job_id
+                new_job_dir.mkdir(parents=True, exist_ok=True)
+                commands.set_status(new_job_dir, "queued")
+                (new_job_dir / "target").write_text(target)
+                (new_job_dir / "via").write_text("slack")
+            except BaseException:
+                _MAKE_JOB_LOCK.release()
+                raise
+        try:
+            thread_ts = _thread_ts_for_job(job_id)
+            if thread_ts:
+                (new_job_dir / "thread_ts").write_text(thread_ts)
+            if channel_id:
+                (new_job_dir / "channel_id").write_text(channel_id)
+            _notify_job(job_id, f"🛠️ *make {target}* queued — job `{new_job_id}`")
+            threading.Thread(
+                target=_run_make_target,
+                args=(new_job_id, argv_tail, MAKE_TARGETS[target].get("timeout", MAKE_JOB_TIMEOUT_DEFAULT), actor),
+                kwargs={"via": "slack"},
+                daemon=True,
+            ).start()
+        except BaseException:
+            _MAKE_JOB_LOCK.release()
+            raise
 
     elif cmd == "argocd-upgrade":
         parts = command.strip().lstrip("/").split()
@@ -1256,7 +1278,10 @@ def _handle_thread_command(job_id, command, role="admin", channel_id="", user_id
             _notify_job(job_id, "❌ Question rejected — too long or contains disallowed patterns.")
             return
         user_question = question
-        _job_output = read_job_output(JOB_DIR / job_id, redact=_redact_secrets, max_chars=6000)
+        _job_output = (
+            read_job_output(JOB_DIR / job_id, redact=_redact_secrets, max_chars=6000)
+            if _question_refers_to_job(user_question, job_id) else ""
+        )
         if _job_output:
             _ctx_lines = [line.rstrip() for line in _job_output.splitlines() if line.strip()][-80:]
             _ctx_text = "\n".join(_ctx_lines)
@@ -1416,6 +1441,8 @@ def _notify_job(job_id, text):
     First call per job creates the parent message and saves ts.
     Subsequent calls reply in-thread. Falls back to webhook URL if bot token not set.
     """
+    if (JOB_DIR / job_id / "quiet").is_file():
+        return False
     thread_ts_file = JOB_DIR / job_id / "thread_ts"
     thread_ts = thread_ts_file.read_text().strip() if thread_ts_file.exists() else None
     channel_id_file = JOB_DIR / job_id / "channel_id"
@@ -2324,6 +2351,7 @@ _configure_lifecycle_runtime(
         "run_post_provision_check": _run_post_provision_check,
         "running_cluster_job": _running_cluster_job,
         "make_job_lock": _MAKE_JOB_LOCK,
+        "quiet_lookup_slots": _QUIET_LOOKUP_SLOTS,
         "publish_test_metrics": _publish_test_metrics,
     },
 )
@@ -3148,6 +3176,16 @@ class _Handler(http.server.BaseHTTPRequestHandler):
 
         if route["handler"] == "make":
             target = str(body.get("target", "")).strip()
+            if "quiet" in body and not isinstance(body["quiet"], bool):
+                self._json(400, {"error": "quiet must be true or false"})
+                return
+            quiet = body.get("quiet") is True
+            if quiet and (
+                target != "find-similar-docs"
+                or any(key in body for key in ("notify_route", "channel_id", "thread_ts", "response_url"))
+            ):
+                self._json(400, {"error": "quiet is only for find-similar-docs without Slack routing"})
+                return
             if target in ("", "help"):
                 self._json(200, {"text": f"*/k3dm targets for role {request_role}*\n{make_target_help(request_role, _role_allows)}"})
                 return
@@ -3162,6 +3200,30 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                 if route_error:
                     self._json(400, {"error": route_error})
                     return
+            if quiet:
+                with _JOB_OVERLAP_LOCK:
+                    if not _QUIET_LOOKUP_SLOTS.acquire(blocking=False):
+                        self._json(409, {"error": "quiet lookup capacity reached"})
+                        return
+                    try:
+                        job_id = str(uuid.uuid4())[:8]
+                        job_dir = JOB_DIR / job_id
+                        job_dir.mkdir(parents=True, exist_ok=True)
+                        (job_dir / "quiet").touch()
+                        commands.set_status(job_dir, "queued")
+                        (job_dir / "target").write_text(target)
+                        via = "bridge" if request_role == "cloud-runner" else "slack" if request_actor.startswith("slack") else "webhook"
+                        (job_dir / "via").write_text(via)
+                        threading.Thread(
+                            target=_run_make_target,
+                            args=(job_id, argv_tail, MAKE_TARGETS[target].get("timeout", MAKE_JOB_TIMEOUT_DEFAULT), request_actor),
+                            kwargs={"via": via, "quiet": True}, daemon=True,
+                        ).start()
+                    except BaseException:
+                        _QUIET_LOOKUP_SLOTS.release()
+                        raise
+                self._json(202, {"job_id": job_id, "status": "queued"})
+                return
             with _JOB_OVERLAP_LOCK:
                 detached_make = _detached_make_job()
                 if detached_make:
@@ -3175,38 +3237,46 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                 if not _MAKE_JOB_LOCK.acquire(blocking=False):
                     self._json(409, {"error": "a /k3dm job is already running"})
                     return
-                response_url = body.get("response_url", "")
-                thread_ts = str(body.get("thread_ts", "")).strip()
-                channel_id = routed_channel_id or str(body.get("channel_id", "")).strip()
-                job_id = str(uuid.uuid4())[:8]
-                (JOB_DIR / job_id).mkdir(parents=True, exist_ok=True)
-                commands.set_status(JOB_DIR / job_id, "queued")
-                (JOB_DIR / job_id / "target").write_text(target)
-                via = "bridge" if request_role == "cloud-runner" else "slack" if request_actor.startswith("slack") else "webhook"
-                (JOB_DIR / job_id / "via").write_text(via)
-            thread_source = ""
-            if not thread_ts and channel_id and SLACK_BOT_TOKEN:
-                thread_ts = _start_bot_thread(
-                    f"🛠️ *make {target}* queued — job `{job_id}`", channel_id=channel_id
-                )
+                try:
+                    response_url = body.get("response_url", "")
+                    thread_ts = str(body.get("thread_ts", "")).strip()
+                    channel_id = routed_channel_id or str(body.get("channel_id", "")).strip()
+                    job_id = str(uuid.uuid4())[:8]
+                    (JOB_DIR / job_id).mkdir(parents=True, exist_ok=True)
+                    commands.set_status(JOB_DIR / job_id, "queued")
+                    (JOB_DIR / job_id / "target").write_text(target)
+                    via = "bridge" if request_role == "cloud-runner" else "slack" if request_actor.startswith("slack") else "webhook"
+                    (JOB_DIR / job_id / "via").write_text(via)
+                except BaseException:
+                    _MAKE_JOB_LOCK.release()
+                    raise
+            try:
+                thread_source = ""
+                if not thread_ts and channel_id and SLACK_BOT_TOKEN:
+                    thread_ts = _start_bot_thread(
+                        f"🛠️ *make {target}* queued — job `{job_id}`", channel_id=channel_id
+                    )
+                    if thread_ts:
+                        thread_source = "bot"
+                if response_url:
+                    (JOB_DIR / job_id / "response_url").write_text(response_url)
                 if thread_ts:
-                    thread_source = "bot"
-            if response_url:
-                (JOB_DIR / job_id / "response_url").write_text(response_url)
-            if thread_ts:
-                (JOB_DIR / job_id / "thread_ts").write_text(thread_ts)
-            if channel_id:
-                (JOB_DIR / job_id / "channel_id").write_text(channel_id)
-            if notify_route:
-                (JOB_DIR / job_id / "notify_route").write_text(notify_route)
-            if thread_source:
-                (JOB_DIR / job_id / "thread_source").write_text(thread_source)
-            threading.Thread(
-                target=_run_make_target,
-                args=(job_id, argv_tail, MAKE_TARGETS[target].get("timeout", MAKE_JOB_TIMEOUT_DEFAULT), request_actor),
-                kwargs={"via": via},
-                daemon=True,
-            ).start()
+                    (JOB_DIR / job_id / "thread_ts").write_text(thread_ts)
+                if channel_id:
+                    (JOB_DIR / job_id / "channel_id").write_text(channel_id)
+                if notify_route:
+                    (JOB_DIR / job_id / "notify_route").write_text(notify_route)
+                if thread_source:
+                    (JOB_DIR / job_id / "thread_source").write_text(thread_source)
+                threading.Thread(
+                    target=_run_make_target,
+                    args=(job_id, argv_tail, MAKE_TARGETS[target].get("timeout", MAKE_JOB_TIMEOUT_DEFAULT), request_actor),
+                    kwargs={"via": via},
+                    daemon=True,
+                ).start()
+            except BaseException:
+                _MAKE_JOB_LOCK.release()
+                raise
             self._json(202, {"job_id": job_id, "status": "queued"})
             return
 
@@ -3335,7 +3405,10 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             return
 
         status = (job_dir / "status").read_text().strip()
-        output = read_job_output(job_dir, redact=_redact_secrets)
+        if (job_dir / "quiet").is_file():
+            output = read_job_output(job_dir, redact=_redact_secrets, max_chars=65536)
+        else:
+            output = read_job_output(job_dir, redact=_redact_secrets)
         classification = {"success": "passed", "failed": "failed_untriaged",
                           "delivery_failed": "failed_untriaged", "lost": "lost"}.get(
             status, "in_progress")

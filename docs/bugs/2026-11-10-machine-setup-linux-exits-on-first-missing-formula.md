@@ -3,6 +3,7 @@
 **Status:** VERIFIED — `d2cae3a6` (Luna). E2 live, Claude, M4 Vagrant VM, 2026-11-11, release head `17d42da6`: `make machine-setup ROLE=control` as k3dm-control rc 0 twice; run 1 installed Homebrew and every Linux formula, run 2 reports each of gh, git, jq, tmux, bats-core, shellcheck, yq, ripgrep, git-extras, kubernetes-cli, python@3, dtach, socat `ok`; repos k3d-manager and lib-foundation cloned
 **Priority:** P2
 **Introduced by:** `4bd764b9` (v1.43.15, `bin/k3dm-machine-setup:102`)
+**Introducing change reviewed:** no
 **Should have been caught by:** offline test (the Linux cases in `scripts/tests/bin/machine_setup.bats` stay green; why is part of the fix)
 **Prior art:** `make find-similar-docs` not run (vector store unreachable from the M4, 2026-11-10); exact-slug glob: none
 **Severity:** blocks the v1.43.15 control-node feature. On a fresh Linux node, `make machine-setup ROLE=control` exits 2 with no message right after `homebrew ok`; no formula is installed, no repo cloned. Introduced in the open release, so it blocks the release PR.

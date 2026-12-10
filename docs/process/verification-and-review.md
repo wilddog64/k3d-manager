@@ -4,6 +4,7 @@ An AI worker's "done" is a claim, not evidence. In this repo a change moves thro
 different party that cannot see the conclusions of the stage before it. This page explains the ladder end to end. The
 binding rule text is in [`rules.md`](rules.md) (Acceptance block, test controls, verify before trust). The ledger
 commands are in [`../howto/codex-dispatch.md`](../howto/codex-dispatch.md).
+Which of these steps need the operator, and which do not, is in [`operator-attention.md`](operator-attention.md).
 
 ## The ladder
 

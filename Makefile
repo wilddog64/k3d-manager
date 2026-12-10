@@ -3,10 +3,17 @@
 
 .DEFAULT_GOAL := help
 
-.PHONY: lint-python
+.PHONY: lint-python component-inventory component-inventory-push
+
+component-inventory:
+	@bin/k3dm-component-inventory --report
+
+component-inventory-push:
+	@bin/k3dm-component-inventory --push
 .PHONY: image-pin-drift
+.PHONY: flag-set
 .PHONY: check-bug-evidence
-.PHONY: webhook-doctor
+.PHONY: webhook-doctor host-status
 .PHONY: cloudflare-preflight
 
 # Recipes below use `set -euo pipefail`, which is a bashism. make defaults to
@@ -705,6 +712,9 @@ install-pytest-venv:
 ## Diagnose webhook read-only (DRY_RUN=1 prints only the probe plan)
 webhook-doctor:
 	@bin/k3dm-webhook-doctor $(if $(filter 1,$(DRY_RUN)),--dry-run,--check)
+
+host-status:
+	@bin/k3dm-host-status --check
 
 ## Check Cloudflare posture read-only (ZONE_ID=<zone>; DRY_RUN=1 prints the plan)
 cloudflare-preflight:
@@ -1624,7 +1634,7 @@ test-python-unit:
 	 done; \
 	 if [ "$$found" -eq 0 ]; then echo "[make] no unittest suites found" >&2; exit 2; fi
 
-## Lint tracked Python files, including extensionless Python shebang scripts, with Ruff
+## Lint tracked and untracked (non-ignored) Python files, including extensionless Python shebang scripts, with Ruff
 RUFF ?= ruff
 lint-python:
 	@set -euo pipefail; \
@@ -1634,11 +1644,12 @@ lint-python:
 	   exit 2; \
 	 fi; \
 	 files=(); \
-	 while IFS= read -r f; do files+=("$$f"); done < <(git ls-files "*.py" | grep -v '^scripts/lib/foundation/'); \
+	 while IFS= read -r f; do [ -f "$$f" ] || continue; files+=("$$f"); done < <(git ls-files --cached --others --exclude-standard -- "*.py" | grep -v '^scripts/lib/foundation/'); \
 	 while IFS= read -r f; do \
+	   [ -f "$$f" ] || continue; \
 	   first=$$(sed -n '1p' "$$f"); \
 	   case "$$first" in '#!'*python*) files+=("$$f");; esac; \
-	 done < <(git ls-files | grep -v '^scripts/lib/foundation/' | grep -v '\.py$$'); \
+	 done < <(git ls-files --cached --others --exclude-standard | grep -v '^scripts/lib/foundation/' | grep -v '\.py$$'); \
 	 "$$ruff" check -- "$${files[@]}"
 
 ## Check docs/release-milestones.json against roadmap and plan versions
@@ -1707,7 +1718,12 @@ embed-cache-restore:
 
 ## Find prior art in docs/ by similarity: make find-similar-docs Q="..." [K=5]
 find-similar-docs:
-	@python3 -c 'import base64, os, sys; q = base64.b64decode(sys.argv[1], validate=True).decode("ascii") if sys.argv[1] else os.environ.get("Q", ""); os.execv(sys.executable, [sys.executable, "scripts/find-similar-docs.py"] + (["--k", sys.argv[2]] if sys.argv[2] else []) + ["--", q])' "$(Q_B64)" "$(K)"
+	@python3 -c 'import base64, os, sys; q = base64.b64decode(sys.argv[1], validate=True).decode("ascii") if sys.argv[1] else os.environ.get("Q", ""); os.execv(sys.executable, [sys.executable, "scripts/find-similar-docs.py"] + (["--k", sys.argv[2]] if sys.argv[2] else []) + (["--json"] if os.environ.get("FORMAT") == "json" else []) + ["--", q])' "$(Q_B64)" "$(K)"
+
+## Edit one feature flag's default variant and print the suggested git commit (FLAG=<flag> VARIANT=<variant> REASON="<why>")
+flag-set:
+	@[ -n "$${FLAG:-}" ] && [ -n "$${VARIANT:-}" ] && [ -n "$${REASON:-}" ] || { echo 'usage: make flag-set FLAG=<flag> VARIANT=<variant> REASON="<why>"' >&2; exit 2; }
+	@bin/k3dm-flag set --reason="$$REASON" -- "$$FLAG" "$$VARIANT"
 
 ## Compare services/*/kustomization.yaml image digests with :latest in GHCR (read-only; needs gh read:packages)
 image-pin-drift:
@@ -2414,6 +2430,7 @@ help:
 	@echo "    make machine-setup ROLE=hub|worker|console|control  Configure a workstation (docs/howto/machine-setup.md)"
 	@echo "    make machine-check ROLE=hub|worker|console|control  Read-only workstation inventory (docs/howto/machine-setup.md)"
 	@echo "    make machine-check-shell HOST=<mac>  Read-only SSH login-shell check of a new Mac"
+	@echo "    make flag-set      Edit a feature flag's default variant; prints the git commit to run (FLAG, VARIANT, REASON)"
 	@echo "    make fast-gate [BASE=<rev>]  Changed-file lint and tests before push (docs/howto/fast-gate.md)"
 	@echo "    make argocd-admin-resync  Revalidate and repair the Vault ArgoCD admin password"
 	@echo "    make webhook-doctor  Read-only webhook diagnostics (DRY_RUN=1 for probe plan)"
@@ -2437,7 +2454,7 @@ help:
 	@echo "    make test-bin      Run the BATS suites under scripts/tests/bin"
 	@echo "    make test-host     Run real-host BATS suites (macOS; real Keychain tool, restores your keychain search list)"
 	@echo "    make test-python   Run every Python suite (unittest + pytest)"
-	@echo "    make lint-python   Lint tracked Python files with Ruff (pyflakes)"
+	@echo "    make lint-python   Lint tracked and untracked (non-ignored) Python files with Ruff (pyflakes)"
 	@echo "    make e2e           Run Tier 1 e2e harness (vCluster + Playwright Job; DIGEST=<image digest> optional)"
 	@echo "    make e2e-sandbox   Run Tier 2 e2e harness against the live ACG sandbox (DIGEST=<image digest> optional; no TTY needed for unattended runs)"
 	@echo "    make e2e-remote    Run Tier 1 e2e harness on a remote runner off the M4 (RUNNER=m2 [DIGEST=<image digest>]; no local fallback)"
@@ -2592,3 +2609,13 @@ promote-authority-enrol:
 
 promote-authority-status:
 	@bin/k3dm-promote-authority status
+
+.PHONY: ask-readonly-apply ask-readonly-refresh ask-readonly-status
+ask-readonly-apply: ## Apply the /ask read-only RBAC (hub operator)
+	./bin/k3dm-ask-kubeconfig apply
+
+ask-readonly-refresh: ## Refresh the /ask read-only kubeconfig
+	./bin/k3dm-ask-kubeconfig refresh
+
+ask-readonly-status: ## Show the /ask read-only kubeconfig status
+	./bin/k3dm-ask-kubeconfig status

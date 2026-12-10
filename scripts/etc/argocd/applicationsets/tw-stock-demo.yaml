@@ -27,12 +27,23 @@ spec:
         namespace: stock-demo
       sources:
         - repoURL: https://github.com/wilddog64/tw-stock-demo
-          targetRevision: 16d20fe17c88e8d0e20443c75c244078c03f6ea5  # tw-stock-demo v0.0.18 (PR #20 merge: 均線趨勢 tile back to h 3)
+          targetRevision: 945593d38e7d80a7f72f8d84230774f64d9c520f  # tw-stock-demo v0.0.20 (PR #22 merge: TPEx OTC valuation and flows; daily run 12:30 UTC)
           path: .
         - repoURL: https://github.com/wilddog64/k3d-manager
           targetRevision: '${K3D_MANAGER_BRANCH}'
           path: scripts/etc/argocd/tw-stock-demo
           directory: {}
+      ignoreDifferences:
+        - group: apps
+          kind: StatefulSet
+          name: stock-demo-pg
+          namespace: stock-demo
+          jqPathExpressions:
+            - .spec.volumeClaimTemplates[].spec.storageClassName
+            - .spec.volumeClaimTemplates[].spec.volumeMode
+            - .spec.volumeClaimTemplates[].status
+            - .spec.volumeClaimTemplates[].apiVersion
+            - .spec.volumeClaimTemplates[].kind
       syncPolicy:
         automated: {prune: true, selfHeal: true}
         syncOptions: [CreateNamespace=true, ServerSideApply=true]

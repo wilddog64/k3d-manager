@@ -9,7 +9,7 @@ letters; the person using one is already locked out. Workaround: type it by hand
 **Branch:** k3d-manager-v1.45.1
 **Introduced by:** totp-a2 (`93ecfb83`, recovery codes accepted at the gate prompt)
 **Should have been caught by:** spec (no case for pasted input or lookalike characters at the echo-off prompt)
-**Introducing change reviewed:** unknown
+**Introducing change reviewed:** no
 **Intent approved:** operator, 2026-11-25
 **Intent note:** "go ahead to file P2, have Fable review it then dispatch to Flash"
 **Review:** Fable 2026-11-25 rev 1 → "ready after should-fix" (1 blocker, 6 should-fix, 4 nits), all taken in rev 2

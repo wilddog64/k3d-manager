@@ -1,11 +1,13 @@
 # Shopping-cart deployment architecture doc says the ACG sandbox never registers to the hub; Tier 2 e2e requires it to
 
 **Status:** OPEN — captured, not triaged
-**Priority:** P3 (proposed; Argon classifies)
+**Priority:** P3 (Neon 2026-12-05; was: P3 (proposed; Argon classifies))
+**Triage:** deferred to the P3 backlog, batched by file at a later groom — operator, 2026-12-05 ("approved"; Neon classification docs/reviews/2026-12-05-v149-bug-triage-neon-classification.md)
+**Branch:** unplaced (P3 backlog)
 **Introduced by:** unknown (doc last updated 2026-08-14; the code that registers the sandbox with the hub came later)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-11-30
+**Waiting on:** operator decision — since 2026-12-05
 **Classified:** P3 by Fable (standing in for Argon, quota out), 2026-11-30 — documentation-only drift, nothing broken at runtime; claim confirmed at shopping-cart-deployment.md:250,:255-256 vs e2e.sh:191-220
 **Prior art:** not run (Pass 1 exact slug: no match; Pass 2 `make find-similar-docs` unavailable, embeddings credential not readable from this session)
 

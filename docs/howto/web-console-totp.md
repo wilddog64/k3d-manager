@@ -5,7 +5,9 @@ This guide documents the setup, enrolment, rotation, recovery, and security mode
 ## Overview
 
 Cloudflare Access and GitHub 2FA authenticate the remote browser connection. The TOTP gate provides a local second factor directly in front of the operator's shell session on the Mac.
-The login shell must be zsh. After completing the console sshd installation, run `make install-web-console-totp` from the Mac. Logins remain closed until enrolment succeeds.
+The login shell must be zsh. After completing the console sshd installation, run `/usr/local/libexec/k3dm/k3dm-verified-stage run <commit> k3dm-web-console-totp install` from the Mac. Logins remain closed until enrolment succeeds.
+
+Run every sudo step through `k3dm-verified-stage` (see [`verified-stage.md`](verified-stage.md)). The `make` targets for this gate (`install-web-console-totp`, `uninstall-web-console-totp`, `web-console-totp-enroll`, `web-console-totp-status`, `web-console-totp-rotate`) run the same tool directly and skip its environment scrub.
 
 The gate does not rely on tmux's built-in locking. The deviation from tmux locking is that the gate owns the pty of the tmux client as a pty proxy; the idle layer ends only the gate's own tmux client and requires a code again without setting any global tmux options.
 
@@ -15,11 +17,7 @@ SIP not relied on: runtime files and directories are protected by root ownership
 
 Enrolment is performed by the operator directly at the machine:
 ```bash
-make web-console-totp-enroll
-```
-or
-```bash
-bin/k3dm-web-console-totp enroll
+/usr/local/libexec/k3dm/k3dm-verified-stage run <commit> k3dm-web-console-totp enroll
 ```
 
 Enrolment refused under tmux: for accident prevention, enrolment and rotation refuse to run when `$TMUX`, `$TMUX_PANE` or `$STY` is set, over SSH (`$SSH_CONNECTION` or `$SSH_TTY`), without an interactive terminal, or as root.
@@ -29,7 +27,7 @@ The QR code appears above the secret. Enlarge the Terminal window if needed, sca
 
 To check enrolment status:
 ```bash
-make web-console-totp-status
+/usr/local/libexec/k3dm/k3dm-verified-stage run <commit> k3dm-web-console-totp status
 ```
 Outputs `enrolled`, `not enrolled`, or `state damaged`.
 
@@ -69,7 +67,7 @@ On macOS, `time.monotonic()` pauses during system sleep. Consequently, a lock im
 
 Rotate for a lost phone using:
 ```bash
-make web-console-totp-rotate
+/usr/local/libexec/k3dm/k3dm-verified-stage run <commit> k3dm-web-console-totp rotate
 ```
 Rotation keeps the current secret valid until the first code from the new secret is successfully committed.
 
@@ -91,7 +89,7 @@ Every unlock path shipped by parts A1 and A2 (see parent [`docs/bugs/2026-11-23-
   - Session and attempt limits: While the daemon imposes no attempt limit on recovery codes (wrong recovery codes return `NO` and never increment `failures` or alter `lock_level` or `locked_until`), the console gate counts each wrong entry against its ten-prompt session limit (closing the SSH session after ten failed attempts) and pauses about 2 s after each attempt.
   - Reset effect: A valid recovery code immediately resets `failures`, `locked_until`, and `lock_level` to 0.
 - **Managing recovery codes (root, at home):**
-  - Ten single-use recovery codes are displayed once on `/dev/tty` during enrolment (`make web-console-totp-enroll`) and rotation (`make web-console-totp-rotate`). After a successful commit, they stay visible until you press Enter to clear the screen. Enrolment and rotation provide a 300 s window; regeneration provides 600 s. Have a safe storage location ready before starting.
+  - Ten single-use recovery codes are displayed once on `/dev/tty` during enrolment (`enroll`) and rotation (`rotate`). After a successful commit, they stay visible until you press Enter to clear the screen. Enrolment and rotation provide a 300 s window; regeneration provides 600 s. Have a safe storage location ready before starting.
   - Codes printed during enrol, rotate, or recovery-regen are void if the confirming TOTP code fails (the command output notes when codes are void); store them only after the command reports success.
   - Keep the ten recovery codes safely off the travel device.
   - Inspect remaining recovery codes:
@@ -158,9 +156,9 @@ os.replace(tmp, p)
 ```
 Or purge the state and re-enrol:
 ```bash
-make uninstall-web-console-totp PURGE_SECRET=1
-make install-web-console-totp
-make web-console-totp-enroll
+/usr/local/libexec/k3dm/k3dm-verified-stage run <commit> k3dm-web-console-totp uninstall --purge-secret
+/usr/local/libexec/k3dm/k3dm-verified-stage run <commit> k3dm-web-console-totp install
+/usr/local/libexec/k3dm/k3dm-verified-stage run <commit> k3dm-web-console-totp enroll
 ```
 
 `recovery.json` is ignored by v1.45.0. It remains untouched across rollback, survives non-purge uninstall, and becomes active again upon re-upgrade. `PURGE_SECRET=1` removes it.
@@ -170,19 +168,19 @@ make web-console-totp-enroll
 State files are committed atomically (`state.json.tmp` synced and renamed).
 Repair of a damaged state: repair by uninstall --purge-secret and enrol again:
 ```bash
-make uninstall-web-console-totp PURGE_SECRET=1
-make install-web-console-totp
-make web-console-totp-enroll
+/usr/local/libexec/k3dm/k3dm-verified-stage run <commit> k3dm-web-console-totp uninstall --purge-secret
+/usr/local/libexec/k3dm/k3dm-verified-stage run <commit> k3dm-web-console-totp install
+/usr/local/libexec/k3dm/k3dm-verified-stage run <commit> k3dm-web-console-totp enroll
 ```
 
-If the helper prints `commit not confirmed; run web-console-totp-status`, run `make web-console-totp-status`. After initial enrolment, `enrolled` means the displayed secret was saved. If status shows `not enrolled`, wait five minutes for the pending secret to expire, then enrol again.
+If the helper prints `commit not confirmed; run web-console-totp-status`, run `/usr/local/libexec/k3dm/k3dm-verified-stage run <commit> k3dm-web-console-totp status`. After initial enrolment, `enrolled` means the displayed secret was saved. If status shows `not enrolled`, wait five minutes for the pending secret to expire, then enrol again.
 
 After an unconfirmed rotation, try a fresh code from the new secret at the console. If status reports not enrolled or the old secret still works, wait five minutes for the pending secret to expire, then run rotate again. A rotate attempt refused during that pending window may print `state damaged`; wait for the same five-minute expiry and retry rotate. Use the purge and reinstall procedure above for a persistently damaged state.
 
 ### Command Line Tools Updates
 
 Interpreter components reside in `/Library/Developer/CommandLineTools`.
-Run `make install-web-console-totp` again after a Command Line Tools update to re-verify the new binaries. If a login fails after the update, the gate cannot start and console logins fail closed until installation succeeds. If the update moved the framework away from Versions/3.9, install exits 2 with `python interpreter missing` when its pinned Python executable is absent. A failed path trust check exits 8. The installer names a path when it identifies an untrusted path, but a missing framework component may only produce the general refusal. Use the local console until a release updates the pinned path.
+Run `/usr/local/libexec/k3dm/k3dm-verified-stage run <commit> k3dm-web-console-totp install` again after a Command Line Tools update to re-verify the new binaries. If a login fails after the update, the gate cannot start and console logins fail closed until installation succeeds. If the update moved the framework away from Versions/3.9, install exits 2 with `python interpreter missing` when its pinned Python executable is absent. A failed path trust check exits 8. The installer names a path when it identifies an untrusted path, but a missing framework component may only produce the general refusal. Use the local console until a release updates the pinned path.
 
 ### TMUX Environment
 

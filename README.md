@@ -35,10 +35,10 @@ ACME_EMAIL=you@example.com \
 ./scripts/k3d-manager acg_get_credentials              # Playwright auto-extract via Chrome CDP
 pbpaste | ./scripts/k3d-manager acg_import_credentials # fallback: paste from clipboard
 
-acg_provision --confirm           # VPC + SG + key pair + t3.medium EC2; writes ~/.ssh/k3dm-sandbox.conf
-acg_status                        # verify instance state + k3s health
-acg_extend                        # open browser to extend sandbox TTL (+4h)
-acg_teardown --confirm            # terminate instance; remove ubuntu-k3s kubeconfig context
+./scripts/k3d-manager acg_provision --confirm           # VPC + SG + key pair + t3.medium EC2; writes ~/.ssh/k3dm-sandbox.conf
+./scripts/k3d-manager acg_status                        # verify instance state + k3s health
+./scripts/k3d-manager acg_extend                        # open browser to extend sandbox TTL (+4h)
+./scripts/k3d-manager acg_teardown --confirm            # terminate instance; remove ubuntu-k3s kubeconfig context
 ```
 
 > Set `ACG_ALLOWED_CIDR=<your-ip>/32` to restrict SSH/6443 ingress (default: `0.0.0.0/0`).
@@ -74,18 +74,21 @@ UBUNTU_K3S_SSH_HOST=ubuntu \
 Running without arguments prints a concise overview:
 
 ```
-Usage: ./k3d-manager <function> [args]
+Usage: ./scripts/k3d-manager <function> [args]
 
 Categories:
-  Cluster lifecycle      (9 functions)
-  Infrastructure         (5 functions)
+  Cluster lifecycle      (10 functions)
+  Infrastructure         (7 functions)
   Secrets                (7 functions)
   Directory service      (9 functions)
   Networking             (4 functions)
-  Shopping cart          (2 functions)
-  Testing                (9 functions)
+  vCluster               (4 functions)
+  Shopping cart          (3 functions)
+  ACG sandbox            (13 functions)
+  Testing                (10 functions)
 
 Run ./scripts/k3d-manager --help for full function list.
+Run ./scripts/k3d-manager help <category> to list functions in a category.
 ```
 
 `--help` expands each category with the full function list, cluster provider info, and environment variables.
@@ -113,6 +116,7 @@ CLUSTER_PROVIDER=k3s ./scripts/k3d-manager deploy_cluster -f   # k3s, non-intera
 | `k3s` | Linux bare-metal | `CLUSTER_PROVIDER=k3s` |
 | `k3s-aws` | AWS EC2 via ACG sandbox | `CLUSTER_PROVIDER=k3s-aws` |
 | `k3s-gcp` | GCP compute instance via ACG sandbox | `CLUSTER_PROVIDER=k3s-gcp` |
+| `k3s-az` | Azure VM via ACG sandbox (single-node k3s) | `CLUSTER_PROVIDER=k3s-az` |
 | `k3s-hostinger` | Permanent single-node app cluster on a Hostinger KVM VPS | `CLUSTER_PROVIDER=k3s-hostinger` |
 
 See **[docs/providers/](docs/providers/)** for per-provider guides:
@@ -224,7 +228,7 @@ docs/
 | **Shopping Cart** | `register_shopping_cart_apps`, `deploy_app_cluster` | Demo app cluster bootstrap — k3sup EC2 install + ArgoCD app registration |
 | **Copilot** | `copilot_triage_pod`, `copilot_draft_spec` | AI-assisted pod failure diagnosis and bug spec drafting via `_ai_agent_review`; backend selected by `AI_REVIEW_FUNC`; requires `K3DM_ENABLE_AI=1` |
 | **SSM** | `ssm_wait`, `ssm_exec`, `ssm_tunnel` | AWS Systems Manager helpers — wait for SSM registration, run commands on EC2, open SSM port-forward tunnel; opt-in via `K3S_AWS_SSM_ENABLED=true` |
-| **Observability** | `deploy_observability`, `deploy_observability_acg`, `observability_status`, `trivy_scan_report` | Prometheus+Grafana+Trivy on Hub k3d + ACG ubuntu-k3s; Hub Grafana federates ACG metrics via `host.internal:19090`; `make observability` / `make vuln-scan` |
+| **Observability** | `deploy_observability`, `deploy_observability_acg`, `observability_status`, `trivy_scan_report` | Prometheus+Grafana+Trivy on Hub k3d + ACG ubuntu-k3s; Hub Grafana federates ACG metrics via `host.internal:19090`; `make observability` / `make vuln-scan-report` |
 | **Smoke** | `smoke_run` | Unified offline and reachable-cluster smoke checks; `make smoke` |
 | **Hub snapshots** | `hub_snapshot_capture`, `hub_snapshot_list`, `hub_snapshot_prune`, `hub_snapshot_schedule`, `hub_snapshot_unschedule` | Capture hub state to M2 and retain verified snapshots (older than 30 days pruned, newest three kept); `make snapshot`, `make snapshot-list`, `make snapshot-prune`, `make snapshot-schedule` (weekly, Sunday 02:30) |
 | **Hello** | `hello` | Minimal example plugin — Hello World; reference for new plugin authors |
@@ -364,14 +368,15 @@ Recent entries:
 
 | Version | Date | Highlights |
 |---|---|---|
+| [v1.48.0](https://github.com/wilddog64/k3d-manager/releases/tag/v1.48.0) | 2026-12-04 | Diagnostics and operator-queue release. **Cloud bridge:** `test-run-diagnostics` gives a cloud agent the last offline test run in seconds. **Webhook:** one job ledger; a job still running after a restart shows `detached` and keeps blocking. **Operator:** `bin/k3dm-waiting` lists what waits on you; `bin/k3dm-coord-activity` reports token use per activity; a commit-email allowlist guard (pre-commit, pre-push, CI). **Slack dispatch:** plan 6 child A1 records and route policy on the hub. **Fixed:** e2e results reach the hub again; Grafana share links use the public URL; password-bundle enrolment works on age 1.4; three flaky tests made deterministic. |
 | [v1.47.0](https://github.com/wilddog64/k3d-manager/releases/tag/v1.47.0) | 2026-12-02 | Cloud-bridge Tier 2 and multi-agent dispatch. **Cloud bridge:** cloud sessions run `make-e2e-sandbox` behind a Slack Approve card, with a sandbox lock and output redaction; ACG unattended login handles the two-step sign-in (lib-foundation v0.5.14). **Dispatch:** agy (Gemini) as a worker or blind reviewer (default Neon after the Argon models were withdrawn); one build dispatch per file; per-agent 5-hour / 7-day session windows on the cost dashboards. **Hub:** promote mover trusts only its own refs and never counts an all-skipped run as green; machine-secrets transfer file v2. **Projects:** tw-stock-demo on the hub. |
 | [v1.46.0](https://github.com/wilddog64/k3d-manager/releases/tag/v1.46.0) | 2026-11-27 | Cloud-request safety and hub reliability. **Approvals:** cloud-runner requests (sandbox up/down, e2e) wait for an operator Approve/Deny card; requests can route Slack notices to an approved channel alias. **Acceptance:** offline operator acceptance runner (k3dm Tests pilot) plus an opt-in live profile. **Hub:** promotes restart changed webhook and cloud-bridge code; promote-waiting ignores squash-merged content; stale-sandbox sweep removes only the dead istio-ambient set; cloud test limits from a measured run, with per-stage durations. **Access:** sandbox SSH aliases in `~/.ssh/k3dm-sandbox.conf` (lib-foundation v0.5.12); Tailscale break-glass policy and `make install-tailscale`. |
-| [v1.45.1](https://github.com/wilddog64/k3d-manager/releases/tag/v1.45.1) | 2026-11-25 | Security and DR bug-fix release. **Security:** root installers run from a root-owned verified-stage bootstrap, never the writable checkout; app-cluster token off kubectl argv; console TOTP gate lockout and socket hardening; CVE pin overlay checks. **DR:** drill re-syncs the LDAP admin Secret (V4), refuses fast on a locked Keychain, pins istioctl 1.31.4. **Console:** scannable QR enrolment, pasted recovery codes accepted. |
 <details>
 <summary>Older releases</summary>
 
 | Version | Date | Highlights |
 |---|---|---|
+| [v1.45.1](https://github.com/wilddog64/k3d-manager/releases/tag/v1.45.1) | 2026-11-25 | Security and DR bug-fix release. **Security:** root installers run from a root-owned verified-stage bootstrap, never the writable checkout; app-cluster token off kubectl argv; console TOTP gate lockout and socket hardening; CVE pin overlay checks. **DR:** drill re-syncs the LDAP admin Secret (V4), refuses fast on a locked Keychain, pins istioctl 1.31.4. **Console:** scannable QR enrolment, pasted recovery codes accepted. |
 | [v1.45.0](https://github.com/wilddog64/k3d-manager/releases/tag/v1.45.0) | 2026-11-23 | Remote promote and secure remote access. **Promote:** approve a CI-green commit from a cloud session or Slack and the hub deploys it (approval store, root daemon, mover); **CVE:** overrides pinned on `cve-pins/hub`; **Console:** browser SSH behind Cloudflare Access with a TOTP gate; **Travel:** age-encrypted service-password bundle; **Dispatch:** Claude-diagnosed stall recovery; **Security:** red-team gate passed (no P0/P1). |
 | [v1.44.2](https://github.com/wilddog64/k3d-manager/releases/tag/v1.44.2) | 2026-11-17 | Vault-sealed bug-fix release. **Hermes:** `vault_seal` sensor; no cosign restore (r7) offered while Vault is sealed; cards lead with the root cause and say whether to approve. **Webhook:** alert diagnosis checks Vault and the ClusterSecretStore before asking Gemini. **Hub:** recovery rewrites the `vault-unseal` Secret from the restored shards (unseal watchdog stage 2). **Ops:** `codex-dispatch --project` for other repos; stall dashboard in plain words; Slack notice no longer shows the home path. |
 | [v1.44.1](https://github.com/wilddog64/k3d-manager/releases/tag/v1.44.1) | 2026-11-17 | Bug-fix release (12 groomed bugs). **Security:** Vault tokens and SA JWT off `kubectl exec` argv; hub CronJobs on `alpine/k8s:1.33.13` and pgvector pinned by digest. **Hub:** promote containment sees squash merges; push hooks stop inheriting make vars; Pushgateway pushes only from the hub. **Ops:** dispatch stall detector and watcher; clearer Hermes CI page; Bugs dashboard shows the groomed release; CI split into shards. |

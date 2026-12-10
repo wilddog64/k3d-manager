@@ -50,7 +50,7 @@ WORKER="${BATS_TEST_DIRNAME}/../../../workers/slack-relay/index.js"
   run grep -F -- '"usage_hint": "[hostinger|aws|gcp|az|hub] ...  e.g. hostinger pods shopping-cart-apps"' "${DOC}"
   [ "${status}" -eq 0 ]
 
-  run grep -F -- '"usage_hint": "<chart_version> [acg|infra]  e.g. 9.5.15 infra"' "${DOC}"
+  run grep -F -- '"usage_hint": "<chart_version> [acg|infra] [confirm]  e.g. 9.5.15 infra confirm"' "${DOC}"
   [ "${status}" -eq 0 ]
 }
 
@@ -97,7 +97,7 @@ WORKER="${BATS_TEST_DIRNAME}/../../../workers/slack-relay/index.js"
   run grep -F -- '| `/codex <question>` | Multi-agent cluster troubleshooting | `/codex explain this ArgoCD drift` |' "${DOC}"
   [ "${status}" -eq 0 ]
 
-  run grep -F -- '| `/argocd-upgrade` | Upgrade ArgoCD platform-ops | `/argocd-upgrade 9.5.15 infra` |' "${DOC}"
+  run grep -F -- '| `/argocd-upgrade <chart-version> [acg\|infra] [confirm]` | Upgrade the ArgoCD Helm chart | `/argocd-upgrade 7.9.1 acg` |' "${DOC}"
   [ "${status}" -eq 0 ]
 }
 

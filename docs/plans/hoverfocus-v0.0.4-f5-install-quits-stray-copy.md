@@ -1,6 +1,6 @@
 # hoverfocus v0.0.4 F5 — `make install` quits a HoverFocus that launchd did not start
 
-**Status:** LANDED `ddd0fab` on hoverfocus v0.0.4 (2026-11-29, Luna, one correction round) — Claude verified: suite green under the spec sandbox, red on pre-fix (S1), mutants a-g each red (a,e→S3; b→S1; c→S6; d→static kill assert; f→S5; g→S10). Correction round: asserts that could not fail under set -e rewritten; the "no HoverFocus is running now" line gated on a quit (new S10); the spec's static pgrep assert fixed to ignore echo text (spec defect; worker had dodged it with a no-op, removed). F5-EL1 live check owed.
+**Status:** LIVE-VERIFIED 2026-12-06 (F5-EL1 both steps on m4, Claude) — LANDED `ddd0fab` on hoverfocus v0.0.4 (2026-11-29, Luna, one correction round) — Claude verified: suite green under the spec sandbox, red on pre-fix (S1), mutants a-g each red (a,e→S3; b→S1; c→S6; d→static kill assert; f→S5; g→S10). Correction round: asserts that could not fail under set -e rewritten; the "no HoverFocus is running now" line gated on a quit (new S10); the spec's static pgrep assert fixed to ignore echo text (spec defect; worker had dodged it with a no-op, removed). F5-EL1 live check owed.
 **Review:** rev 1 — Fable (Agent, model fable) NEEDS FIXES (1 blocker, 6 should-fix); Neon (`gemini-4-neon-high`,
 dispatch `hf004-f5-review-neon`) NEEDS FIXES (2 blockers, 4 should-fix). Shared: stub logs break the snapshot asserts;
 fixture pids could be real; SSH fallthrough; exact pid parse; kill stub must refuse the agent pid; live check needs an SSH

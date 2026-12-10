@@ -1,0 +1,1 @@
+{"type":"assistant","timestamp":"2026-12-05T12:03:00Z","message":{"content":[{"type":"tool_use","id":"s1","name":"Skill","input":{"skill":"verify-dispatch"}}]}}

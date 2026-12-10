@@ -1,9 +1,15 @@
 #!/usr/bin/env python3
 """AI agent invocation and question policy for k3dm-webhook."""
 
+import json
 import os
 import re
+import shutil
+import stat
 import threading
+import time
+import unicodedata
+import sys
 from pathlib import Path
 
 from webhook.config import (
@@ -18,11 +24,13 @@ from webhook.config import (
 from webhook.policy import _role_allows
 from webhook.proc import _spawn_capture_text
 from webhook import bug_count
+from webhook import codex_egress
 from webhook.render import (
     _fetch_thread_context, _post_slack_bot, _slack_post, _start_bot_thread,
     _redact_thread_question,
 )
 from webhook import commands
+from webhook.log import get_logger
 
 __all__ = [
     "_call_gemini",
@@ -30,14 +38,333 @@ __all__ = [
     "_fix_mode_enabled",
     "_is_filing_request",
     "_sanitize_question",
+    "_question_refers_to_job",
     "_parse_gemini_observations",
     "_run_cluster_ask",
 ]
 
-GEMINI_MODEL = os.environ.get("K3DM_ANALYSIS_MODEL", "gemini-3.8-flash-medium")
+GEMINI_MODEL = os.environ.get("K3DM_ANALYSIS_MODEL", "gemini-4-neon-medium")
+_LOG = get_logger("webhook.agent")
 _ask_semaphore = threading.Semaphore(2)
 _hostinger_collector_lock = threading.Lock()
 _HOSTINGER_COLLECT_TIMEOUT = 120
+_CLUSTER_FACTS = (
+    "CLUSTER FACTS (do not guess namespaces):\n"
+    "  - Vault runs as pod vault-0 in namespace `secrets` (service `vault`, port 8200) on the hub, k3d-k3d-cluster, the only cluster /ask can reach; "
+    "there is no namespace named `vault`.\n"
+    "  - Read Vault seal state without exec: "
+    "kubectl --context k3d-k3d-cluster get --raw /api/v1/namespaces/secrets/services/vault:8200/proxy/v1/sys/seal-status\n"
+    "  - Never use kubectl exec to read Vault status.\n"
+    "  - If you do not know a namespace, run kubectl --context k3d-k3d-cluster get pods -A first.\n"
+    "  - Past job output (webhook-jobs directories, earlier Slack messages) describes the past, not the current "
+    "cluster. Answer from live read-only kubectl output; mention a past job only if the question names it."
+)
+
+_ASK_KUBECONFIG_MAX_AGE = 12 * 3600
+_ASK_CLAUDE_MODEL = "opus"
+_ASK_CLAUDE_EFFORT = "medium"
+_ASK_KUBECONFIG_REFRESH_TIMEOUT = 60
+_ask_kubeconfig_lock = threading.Lock()
+_ASK_PROTECTED = (".kube", ".config/argocd", ".ssh", ".aws", ".gnupg", ".config/gh", ".docker", ".k3dm", "Library/Keychains")
+_CODEX_OUTPUT_MAX = 1_000_000
+
+
+def _ask_kubeconfig_path():
+    return os.environ.get("K3DM_ASK_KUBECONFIG") or str(Path.home() / ".config" / "k3d-manager" / "ask-kubeconfig")
+
+
+def _ask_kube_cache_dir():
+    return str(Path.home() / ".local" / "share" / "k3d-manager" / "ask-kube-cache")
+
+
+def _ask_kubeconfig_usable(path):
+    try:
+        return (not path.is_symlink()) and path.is_file() and path.stat().st_size > 0 and os.access(path, os.R_OK)
+    except OSError:
+        return False
+
+
+def _ask_kubeconfig_fresh(path):
+    try:
+        return _ask_kubeconfig_usable(path) and (time.time() - path.stat().st_mtime) < _ASK_KUBECONFIG_MAX_AGE
+    except OSError:
+        return False
+
+
+def _ask_safe_grant(path):
+    path = str(path)
+    if not os.path.isabs(path):
+        return ""
+    home_raw = os.path.normpath(str(Path.home()))
+    home = os.path.realpath(home_raw)
+    raw = os.path.normpath(path)
+    if raw == home_raw or raw.startswith(home_raw + os.sep):
+        raw = home + raw[len(home_raw):]
+    elif sys.platform == "darwin" and any(raw == p or raw.startswith(p + os.sep) for p in ("/tmp", "/var")):
+        raw = "/private" + raw
+    real = os.path.realpath(path)
+    if real != raw or real == os.sep or any(c in real for c in '"\\\n'):
+        return ""
+    lreal = unicodedata.normalize("NFKC", real).casefold()
+    lhome = unicodedata.normalize("NFKC", home).casefold()
+    if lreal == lhome or lhome.startswith(lreal + os.sep):
+        return ""
+    for name in _ASK_PROTECTED:
+        protected = os.path.join(lhome, unicodedata.normalize("NFKC", name).casefold())
+        if lreal == protected or lreal.startswith(protected + os.sep) or protected.startswith(lreal + os.sep):
+            return ""
+    return real
+
+
+
+def _ensure_ask_kubeconfig():
+    raw = _ask_kubeconfig_path()
+    safe = _ask_safe_grant(raw)
+    if not safe or any(not 0x20 <= ord(char) <= 0x7E for char in safe):
+        _LOG.warning("ask kubeconfig path refused")
+        return ""
+    path = Path(safe)
+    if not _ask_kubeconfig_fresh(path):
+        with _ask_kubeconfig_lock:
+            if not _ask_kubeconfig_fresh(path):
+                try:
+                    rc, _out, timed_out = _spawn_capture_text(
+                        [str(Path(REPO_ROOT) / "bin" / "k3dm-ask-kubeconfig"), "refresh"],
+                        timeout=_ASK_KUBECONFIG_REFRESH_TIMEOUT,
+                    )
+                except OSError as exc:
+                    _LOG.warning("ask kubeconfig refresh spawn failed err=%s", type(exc).__name__)
+                else:
+                    if rc != 0 or timed_out:
+                        _LOG.warning("ask kubeconfig refresh failed rc=%s timed_out=%s", rc, timed_out)
+    return safe if _ask_kubeconfig_usable(path) else ""
+
+
+def _ask_os_sandbox_enabled():
+    return sys.platform == "darwin" and os.environ.get("K3DM_ASK_OS_SANDBOX", "1") != "0"
+
+
+
+
+_CODEX_RUN_MAX_AGE = 3600
+
+
+def _codex_runs_dir():
+    return Path.home() / ".config" / "k3d-manager" / "codex-runs"
+
+
+def _remove_codex_root(root):
+    def _unlock_and_remove(path):
+        try:
+            if not stat.S_ISDIR(os.lstat(path).st_mode):
+                return
+            os.chmod(path, 0o700, follow_symlinks=False)
+            root_fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        except OSError:
+            return
+
+        def _open_parts(parts):
+            fd = os.dup(root_fd)
+            try:
+                for name in parts:
+                    child = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+                    os.close(fd)
+                    fd = child
+                return fd
+            except OSError:
+                os.close(fd)
+                raise
+
+        stack = [((), False)]
+        try:
+            while stack:
+                parts, visited = stack.pop()
+                if visited:
+                    if parts:
+                        try:
+                            parent = _open_parts(parts[:-1])
+                            try:
+                                os.rmdir(parts[-1], dir_fd=parent)
+                            finally:
+                                os.close(parent)
+                        except OSError:
+                            pass
+                    continue
+                try:
+                    fd = _open_parts(parts)
+                except OSError:
+                    continue
+                try:
+                    names = os.listdir(fd)
+                    stack.append((parts, True))
+                    for name in names:
+                        try:
+                            st = os.stat(name, dir_fd=fd, follow_symlinks=False)
+                            if stat.S_ISDIR(st.st_mode):
+                                os.chmod(name, 0o700, dir_fd=fd, follow_symlinks=False)
+                                stack.append((parts + (name,), False))
+                            else:
+                                os.unlink(name, dir_fd=fd)
+                        except OSError:
+                            continue
+                except OSError:
+                    pass
+                finally:
+                    os.close(fd)
+        finally:
+            os.close(root_fd)
+        try:
+            os.rmdir(path)
+        except OSError:
+            pass
+
+    _unlock_and_remove(str(root))
+    if os.path.lexists(root):
+        _LOG.warning("codex run folder not removed")
+
+
+def _sweep_codex_runs(parent):
+    now = time.time()
+    try:
+        entries = list(os.scandir(parent))
+    except OSError:
+        return
+    for entry in entries:
+        try:
+            st = entry.stat(follow_symlinks=False)
+        except OSError:
+            continue
+        if stat.S_ISDIR(st.st_mode) and (now - st.st_mtime > _CODEX_RUN_MAX_AGE or st.st_mtime > now + 60):
+            _remove_codex_root(entry.path)
+
+
+def _prepare_codex_home(job_id):
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", str(job_id)):
+        return None
+    parent = _codex_runs_dir()
+    source = Path(os.environ.get("CODEX_HOME") or (Path.home() / ".codex"))
+    if not _ask_safe_grant(str(parent.parent)) or not _ask_safe_grant(str(source)):
+        return None
+    try:
+        parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    except OSError:
+        return None
+    if parent.is_symlink() or not _ask_safe_grant(str(parent)):
+        return None
+    _sweep_codex_runs(parent)
+    root = parent / str(job_id)
+    try:
+        root.mkdir(mode=0o700)
+    except OSError:
+        return None
+    try:
+        for sub in ("home", "out", "tmp", "cache"):
+            (root / sub).mkdir(mode=0o700)
+        for name in ("auth.json", "config.toml"):
+            src = source / name
+            if src.is_symlink() or not src.is_file():
+                if name == "auth.json":
+                    raise OSError("codex login missing")
+                continue
+            dst = root / "home" / name
+            shutil.copyfile(src, dst, follow_symlinks=False)
+            os.chmod(dst, 0o600)
+    except OSError:
+        _remove_codex_root(root)
+        return None
+    return root
+
+
+def _ask_metadata_ancestors(paths):
+    seen = []
+    for p in paths:
+        d = p
+        while d != os.sep:
+            d = os.path.dirname(d)
+            if d not in seen:
+                seen.append(d)
+    return " ".join(f'(literal "{d}")' for d in seen)
+
+
+def _ask_kube_local_port(path):
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except OSError:
+        return None
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            return None
+        data = os.read(fd, 65536).decode("utf-8", "replace")
+    except OSError:
+        return None
+    finally:
+        os.close(fd)
+    for line in data.splitlines():
+        if re.match(r"^[ \t]*server:", line):
+            match = re.fullmatch(r"[ \t]*server:[ \t]*https://(127\.0\.0\.1|localhost):([0-9]{1,5})/?[ \t]*", line)
+            if not match:
+                return None
+            port = int(match.group(2))
+            return port if 1 <= port <= 65535 else None
+    return None
+
+
+def _codex_sandbox_profile(codex_root, ask_kubeconfig, proxy_port):
+    if isinstance(proxy_port, bool) or not isinstance(proxy_port, int) or not 1 <= proxy_port <= 65535:
+        return ""
+    if not _ask_safe_grant(os.environ.get("CODEX_HOME") or str(Path.home() / ".codex")):
+        return ""
+    grants = [_ask_safe_grant(REPO_ROOT), _ask_safe_grant(ask_kubeconfig), _ask_safe_grant(codex_root)]
+    if not all(grants):
+        return ""
+    home = os.path.realpath(str(Path.home()))
+    repo, kube, root = grants
+    kube_port = _ask_kube_local_port(kube)
+    network_rules = (
+        "(deny network*)\n"
+        f'(allow network-outbound (remote tcp "localhost:{proxy_port}"))\n'
+    )
+    if kube_port is not None:
+        network_rules += f'(allow network-outbound (remote tcp "localhost:{kube_port}"))\n'
+    mach_denies = "(deny mach-lookup (global-name \"com.apple.nsurlsessiond\") (global-name \"com.apple.trustd\") (global-name \"com.apple.pasteboard.1\") (global-name \"com.apple.metadata.mds\") (global-name \"com.apple.coreservices.launchservicesd\"))\n"
+    mach_denies += '(deny mach-lookup (xpc-service-name-prefix "") (global-name "com.apple.nsurlsessiond-launchondemand"))\n'
+    exec_denies = f'(deny process-exec (subpath "{root}") '  # agent-audit: allow exec SBPL deny rule text, not an exec call
+    exec_denies += ' '.join(f'(literal "{p}")' for p in (
+        "/bin/launchctl", "/usr/bin/pbcopy", "/usr/bin/pbpaste", "/usr/bin/security",
+        "/usr/bin/open", "/usr/bin/osascript", "/usr/bin/shortcuts", "/usr/bin/defaults",
+    )) + ')\n'
+    return (
+        "(version 1)\n(allow default)\n(deny file-write*)\n"
+        f'(deny file-read* (subpath "{home}"))\n'
+        f'(allow file-read* (subpath "{repo}") (literal "{kube}") (subpath "{root}"))\n'
+        f'(allow file-write* (subpath "{root}") (literal "/dev/null") (literal "/dev/tty") '
+        '(literal "/dev/dtracehelper") (regex #"^/dev/fd/") (regex #"^/dev/ttys"))\n'
+        "(deny file-write-flags file-write-acl job-creation appleevent-send lsopen user-preference-write)\n"
+        + network_rules + mach_denies + exec_denies
+        + f'(deny file-map-executable (subpath "{root}"))\n'
+        + "(deny signal)\n(allow signal (target self) (target children))\n"
+        f"(allow file-read-metadata {_ask_metadata_ancestors([repo, kube, root])})\n"
+    )
+
+
+def _read_codex_output(out_dir):
+    try:
+        dfd = os.open(str(out_dir), os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    except OSError:
+        return None
+    try:
+        fd = os.open("last_message.txt", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=dfd)
+    except OSError:
+        os.close(dfd)
+        return None
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            return None
+        return os.read(fd, _CODEX_OUTPUT_MAX).decode("utf-8", "replace")
+    finally:
+        os.close(fd)
+        os.close(dfd)
+
 
 
 class AIResult(str):
@@ -113,10 +440,26 @@ def _ai_candidates():
     return out
 
 
+_AGENT_ENV_KEEP = frozenset({
+    "HOME", "USER", "LOGNAME", "SHELL", "PATH", "TMPDIR", "LANG", "LC_ALL", "LC_CTYPE", "TERM", "TZ",
+    "__CF_USER_TEXT_ENCODING", "K3DM_ASK_OS_SANDBOX",
+})
+_AGY_ENV = ("K3DM_AGY_REAL", "K3DM_AGENT_LEDGER_DIR", "K3DM_DISPATCH_SLUG")
+_AGENT_ENV_SECRET = re.compile(
+    r"TOKEN|SECRET|PASS|AUTH|IDENTITY|WEBHOOK|API_?KEY|CREDENTIAL|PRIVATE|SIGNING|SOCK|CERT|COOKIE|BEARER|DSN|_URL$",
+    re.IGNORECASE)
+
+
+def _agent_env(extra=()):
+    """The webhook's environment for an AI child: named variables only (plus extra), never a secret-named one."""
+    keep = _AGENT_ENV_KEEP.union(extra)
+    return {key: value for key, value in os.environ.items() if key in keep and not _AGENT_ENV_SECRET.search(key)}
+
+
 def _call_gemini(prompt):
     """Run the first available AI CLI candidate and return its answer text."""
     import tempfile, time
-    env = {**os.environ, "TERM": "xterm-256color"}
+    env = {**_agent_env(_AGY_ENV), "TERM": "xterm-256color"}
     guarded = (
         "You are analyzing pre-collected data in a HEADLESS session with no "
         "interactive approver. Do NOT run any commands or call any tools — a tool "
@@ -127,9 +470,11 @@ def _call_gemini(prompt):
     started = time.monotonic()
     failures = []
     failure_details = []
+    failure_labels = []
 
     def record_failure(name, reason, *, elapsed_s=None, exit_code=None, timed_out=False):
         failures.append(f"{name}: {reason}")
+        failure_labels.append((name, reason))
         failure_details.append({
             "candidate": name,
             "category": reason.split(" ", 1)[0],
@@ -137,6 +482,17 @@ def _call_gemini(prompt):
             "exit_code": exit_code,
             "timed_out": timed_out,
         })
+
+    def log_failures(*, answered_by=None):
+        joined = "; ".join(
+            f"{os.path.basename(name)}: {reason}"
+            for name, reason in failure_labels
+        )
+        joined = re.sub(r"[\x00-\x1f\x7f]", "", joined)
+        if answered_by:
+            _LOG.warning("AI candidate fallback: %s — answered by %s", joined, answered_by)
+        else:
+            _LOG.error("AI analysis unavailable: %s", joined)
 
     candidates = _ai_candidates()
     for index, (name, argv) in enumerate(candidates):
@@ -207,11 +563,18 @@ def _call_gemini(prompt):
             continue
         cleaned = re.sub(r'(?:^|\n)\s*\w+\([^)]{0,500}\)\s*', ' ', raw, flags=re.MULTILINE)
         cleaned = re.sub(r'<ctrl[^>]*>', '', cleaned).strip()
-        return AIResult(cleaned or raw, {
+        if failures:
+            log_failures(answered_by=os.path.basename(name))
+        metadata = {
             "status": "success",
             "elapsed_s": round(time.monotonic() - started, 3),
             "candidate": name,
-        })
+        }
+        if failures:
+            metadata["failures"] = list(failures)
+            metadata["failure_details"] = list(failure_details)
+        return AIResult(cleaned or raw, metadata)
+    log_failures()
     return AIResult(
         "AI analysis unavailable — " + "; ".join(failures),
         {
@@ -276,6 +639,45 @@ def _sanitize_question(raw: str) -> str | None:
     if _INJECTION_RE.search(q):
         return None
     return q
+
+
+_JOB_REFERENCE_RE = re.compile(
+    r"\b(?:this|that|the|last|previous|prior|above)\s+(?:job|run|failure|output|log|logs|error)\b"
+    r"|\bwhat\s+(?:failed|broke|went\s+wrong)\b"
+    r"|\bwhy\s+(?:did|does|is|was)\s+(?:it|this|that|the\s+(?:job|run))\b[^?]*"
+    r"\b(?:fail|failed|failing|time[sd]?\s*out|crash(?:ed|ing)?)\b"
+    r"|\broot\s+cause\b"
+    r"|\b(?:fix|explain|diagnose|investigate|retry)\s+(?:this|that|it)\b"
+    r"|\bwhich\s+\w+\s+failed\b",
+    re.IGNORECASE,
+)
+
+
+def _question_refers_to_job(question, job_id):
+    """True when the question names the thread's job or asks about a failure or run."""
+    text = question or ""
+    return bool(job_id and job_id.lower() in text.lower()) or bool(_JOB_REFERENCE_RE.search(text))
+
+
+def _record_ask_context(job_dir, question, thread_context, thread_ts_given):
+    match = re.match(r"Job output context \(last 80 lines of job `([0-9a-f]{8})`\)", question or "")
+    record = {
+        "question_chars": len(question or ""),
+        "thread_context_chars": len(thread_context or ""),
+        "thread_ts_given": bool(thread_ts_given),
+        "job_output_context": bool(match),
+        "job_output_context_job": match.group(1) if match else "",
+    }
+    try:
+        fd = os.open(
+            Path(job_dir) / "ask-context.json",
+            os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0),
+            0o600,
+        )
+        with os.fdopen(fd, "w") as handle:
+            json.dump(record, handle)
+    except OSError:
+        pass
 
 
 def _parse_gemini_observations(raw, file_bugs=True):
@@ -391,12 +793,14 @@ def _run_cluster_ask(job_id, agent, question, response_url, thread_ts=None, max_
     )
     claude_system = (
         "You are a Kubernetes troubleshooting assistant with read-only cluster access. "
-        "Available kubectl contexts:\n"
-        "  - k3d-k3d-cluster: local k3d cluster (Vault, ArgoCD, Istio, ESO, Keycloak)\n"
-        "  - ubuntu-k3s: remote k3s on ACG EC2 (shopping-cart apps, PostgreSQL, Redis, RabbitMQ)\n\n"
+        "Available kubectl context:\n"
+        "  - k3d-k3d-cluster: local k3d cluster (Vault, ArgoCD, Istio, ESO, Keycloak); it is the only context and the "
+        "credential is read-only: Secrets and ConfigMaps are not readable, and ubuntu-k3s (ACG) and ubuntu-hostinger "
+        "are not reachable from /ask.\n\n"
         f"{_scope}\n\n"
+        f"{_CLUSTER_FACTS}\n\n"
         "ALLOWED diagnostic tools — use freely, no permission needed:\n"
-        "  kubectl get/describe/logs/top/events (any context, any namespace)\n"
+        "  kubectl get/describe/logs/top/events (k3d-k3d-cluster, any namespace)\n"
         "  grep, sed, awk, cut, sort, uniq, wc, head, tail, cat, diff, jq, python3\n"
         "  dig, nslookup, ping, ss, netstat\n"
         "  git log/diff/show/status (read-only)\n\n"
@@ -419,7 +823,7 @@ def _run_cluster_ask(job_id, agent, question, response_url, thread_ts=None, max_
         "unrelated to the question. Limit to 2 observations maximum.\n"
         "Pod-state rule: if you notice a pod not in Running/Completed state "
         "(ContainerCreating, CrashLoopBackOff, Pending, Error, OOMKilled), run "
-        "`kubectl describe pod <name> -n <namespace> --context <ctx>` first and include "
+        "`kubectl describe pod <name> -n <namespace> --context k3d-k3d-cluster` first and include "
         "the Events section in the BODY. Never guess the cause from status alone."
     )
 
@@ -427,8 +831,11 @@ def _run_cluster_ask(job_id, agent, question, response_url, thread_ts=None, max_
         _finish("⏳ Two agent asks are already running — try again in a moment.", status="failed")
         return
 
+    _codex_root = None
+    _codex_proxy = None
     try:
         commands.set_status(job_dir, "running", kind="in_process")
+        _record_ask_context(job_dir, question, thread_context, thread_ts)
         _ctx_block = (
             f"\n\n---THREAD CONTEXT START---\n{thread_context}\n---THREAD CONTEXT END---"
             if thread_context else ""
@@ -533,6 +940,19 @@ def _run_cluster_ask(job_id, agent, question, response_url, thread_ts=None, max_
 
         env = None
         _observe = False
+        _ask_kubeconfig = _ensure_ask_kubeconfig()
+        if not _ask_kubeconfig:
+            _finish(
+                "❌ /ask has no read-only kubeconfig for the hub, so it did not run. "
+                "Operator: run `make ask-readonly-apply` then `make ask-readonly-refresh` on the hub.",
+                status="failed",
+            )
+            return
+        _ask_env = {
+            "K3DM_ASK_KUBECONFIG": _ask_kubeconfig,
+            "KUBECONFIG": _ask_kubeconfig,
+            "KUBECACHEDIR": _ask_kube_cache_dir(),
+        }
         if agent == "claude":
             filing = _is_filing_request(question)
             fixing = _fix_mode_enabled(question, role)
@@ -547,20 +967,17 @@ def _run_cluster_ask(job_id, agent, question, response_url, thread_ts=None, max_
             today = datetime.date.today().isoformat()
 
             _fix_rules = (
-                "ALLOWED FIX OPERATIONS:\n"
-                "1. Run `make fix-list` first to see all available fix targets.\n"
-                "2. Prefer make fix-* targets over raw kubectl for named, safe operations:\n"
-                "   - make fix-restart APP=<deployment> NS=<namespace>   (restart + wait)\n"
-                "   - make fix-delete-pod APP=<label> NS=<namespace>     (force pod restart)\n"
-                "   - make fix-sync APP=<argocd-app>                     (argocd sync + 120s)\n"
-                "   - make fix-force-sync APP=<argocd-app>               (force sync + 180s)\n"
-                "   - make fix-eso-refresh                               (ESO ClusterSecretStore)\n"
-                "   - make fix-status NS=<namespace>                     (node + pod status)\n"
-                "3. Raw kubectl fallback (only if no make target fits):\n"
-                "   - kubectl rollout restart deployment/<name> -n <namespace> --context <ctx>\n"
-                "   - kubectl delete pod <name> -n <namespace> --context <ctx>\n"
-                "   - argocd app sync <app> --server localhost:8080 --insecure\n"
-                "All other kubectl/helm/argocd write operations remain blocked by the sandbox.\n"
+                "FIX REQUESTS: you cannot change the cluster. Your kubectl credential is read-only and hub-only.\n"
+                "1. Investigate with read-only commands. You may run `make fix-list` to see the fix targets.\n"
+                "2. Do not run any other make fix-* target, kubectl write, helm or argocd command; they fail.\n"
+                "3. Reply with exactly one repair command for the operator to run in Slack, for example:\n"
+                "   /k3dm make fix-restart APP=<deployment> NS=<namespace> FIX_CONTEXT=k3d-k3d-cluster\n"
+                "   /k3dm make fix-sync APP=<argocd-app>\n"
+                "   /k3dm make fix-eso-refresh FIX_CONTEXT=k3d-k3d-cluster\n"
+                "   fix-restart, fix-eso-refresh and fix-delete-pod need FIX_CONTEXT=k3d-k3d-cluster (they default to ubuntu-k3s, ACG);\n"
+                "   fix-sync and fix-force-sync take no FIX_CONTEXT (they act through the hub ArgoCD).\n"
+                "   (fix-delete-pod and fix-force-sync need an admin and a confirmation.)\n"
+                "4. Say what the command will change and how to check that it worked.\n"
             ) if fixing else (
                 "RULES: Read-only kubectl commands only for investigation. "
                 "No kubectl/helm/argocd write operations.\n"
@@ -568,21 +985,21 @@ def _run_cluster_ask(job_id, agent, question, response_url, thread_ts=None, max_
 
             _filing_instructions = (
                 "FILING INSTRUCTIONS (complete after investigation"
-                + (" and fix" if fixing else "") + "):\n"
+                + (" and fix proposal" if fixing else "") + "):\n"
                 f"1. Create docs/issues/{today}-<kebab-slug>.md using the Write tool:\n"
                 "   ```\n"
                 f"   # Issue: <descriptive title>\n\n"
                 f"   **Date:** {today}\n"
                 "   **Component:** <affected component>\n"
-                f"   **Status:** {'Fixed' if fixing else 'Open'}\n\n"
+                f"   **Status:** {'Fix proposed' if fixing else 'Open'}\n\n"
                 "   ## Symptom\n"
                 "   <what was observed — error messages, pod states, log lines>\n\n"
                 "   ## Investigation\n"
                 "   <what kubectl commands revealed>\n\n"
                 "   ## Root Cause\n"
                 "   <identified or suspected cause>\n\n"
-                + ("   ## Fix Applied\n"
-                   "   <exact commands run and what they changed>\n\n" if fixing else
+                + ("   ## Fix Proposed\n"
+                   "   <the exact /k3dm make fix-* command for the operator, and what it will change>\n\n" if fixing else
                    "   ## Workaround\n"
                    "   <immediate workaround if any, otherwise 'None'>\n\n"
                    "   ## Fix Required\n"
@@ -604,10 +1021,12 @@ def _run_cluster_ask(job_id, agent, question, response_url, thread_ts=None, max_
                     + " assistant"
                     + (" with the ability to file issue reports" if filing else "")
                     + ".\n"
-                    "Available kubectl contexts:\n"
-                    "  - k3d-k3d-cluster: local k3d cluster (Vault, ArgoCD, Istio, ESO, Keycloak)\n"
-                    "  - ubuntu-k3s: remote k3s on ACG EC2 (shopping-cart apps, PostgreSQL, Redis, RabbitMQ)\n\n"
+                    "Available kubectl context:\n"
+                    "  - k3d-k3d-cluster: local k3d cluster (Vault, ArgoCD, Istio, ESO, Keycloak); it is the only context and the "
+                    "credential is read-only: Secrets and ConfigMaps are not readable, and ubuntu-k3s (ACG) and ubuntu-hostinger "
+                    "are not reachable from /ask.\n\n"
                     f"{_scope}\n\n"
+                    f"{_CLUSTER_FACTS}\n\n"
                     + _fix_rules
                     + ("\n" + _filing_instructions if filing else "")
                     + "\nNever modify files outside docs/issues/. "
@@ -617,7 +1036,12 @@ def _run_cluster_ask(job_id, agent, question, response_url, thread_ts=None, max_
                 cmd = [
                     "claude", "-p",
                     "--system-prompt", composite_system,
-                    "--allowedTools", "Bash,Write" if filing else "Bash",
+                    "--allowedTools", "Bash,Edit(docs/issues/**)" if filing else "Bash",
+                    "--tools", "Bash,Write" if filing else "Bash",
+                    "--strict-mcp-config",
+                    "--setting-sources", "",
+                    "--model", _ASK_CLAUDE_MODEL,
+                    "--effort", _ASK_CLAUDE_EFFORT,
                     "--add-dir", REPO_ROOT,
                     "--add-dir", SHOPPING_CARTS_ROOT,
                     "--max-turns", str(max_turns),
@@ -629,6 +1053,11 @@ def _run_cluster_ask(job_id, agent, question, response_url, thread_ts=None, max_
                     "claude", "-p",
                     "--system-prompt", claude_system,
                     "--allowedTools", "Bash",
+                    "--tools", "Bash",
+                    "--strict-mcp-config",
+                    "--setting-sources", "",
+                    "--model", _ASK_CLAUDE_MODEL,
+                    "--effort", _ASK_CLAUDE_EFFORT,
                     "--add-dir", REPO_ROOT,
                     "--add-dir", SHOPPING_CARTS_ROOT,
                     "--max-turns", str(max_turns),
@@ -638,13 +1067,19 @@ def _run_cluster_ask(job_id, agent, question, response_url, thread_ts=None, max_
                 _observe = True
             sandbox_bin = str(Path(_ask_bash).parent / ".ask-sandbox")
             env = {
-                **os.environ,
+                **_agent_env(("CLAUDE_CONFIG_DIR",)),
                 "PATH": f"{sandbox_bin}:{os.environ.get('PATH', '')}",
                 "SHELL": str(Path(sandbox_bin) / "bash"),
                 "K3DM_REPO_ROOT": REPO_ROOT,
                 "K3DM_SHOPPING_CARTS_ROOT": SHOPPING_CARTS_ROOT,
+                **_ask_env,
+                "CLAUDE_CODE_DISABLE_TELEMETRY": "1",
+                "DISABLE_ERROR_REPORTING": "1",
+                "CLAUDE_CODE_SHELL": str(Path(sandbox_bin) / "bash"),
                 "K3DM_FIX_MODE": "1" if fixing else "0",
+                "K3DM_ASK_JOB_DIR": str(job_dir),
             }
+            env.pop("CLAUDE_CODE_SHELL_PREFIX", None)
         else:
             codex_system = (
                 "You are a read-only code assistant scoped to the k3d-manager repository and shopping-cart apps. "
@@ -668,7 +1103,7 @@ def _run_cluster_ask(job_id, agent, question, response_url, thread_ts=None, max_
                 "unrelated to the question. Limit to 2 observations maximum.\n"
                 "Pod-state rule: if you notice a pod not in Running/Completed state "
                 "(ContainerCreating, CrashLoopBackOff, Pending, Error, OOMKilled), run "
-                "`kubectl describe pod <name> -n <namespace> --context <ctx>` first and include "
+                "`kubectl describe pod <name> -n <namespace> --context k3d-k3d-cluster` first and include "
                 "the Events section in the BODY. Never guess the cause from status alone."
             )
             user_prompt = (
@@ -676,10 +1111,38 @@ def _run_cluster_ask(job_id, agent, question, response_url, thread_ts=None, max_
                 if thread_context else
                 f"---USER QUESTION START---\n{question}\n---USER QUESTION END---"
             )
-            _codex_last = job_dir / "codex_last_message.txt"
-            cmd = ["codex", "exec", "--skip-git-repo-check",
-                   "--output-last-message", str(_codex_last),
-                   f"{codex_system}\n\n{user_prompt}"]
+            _codex_prompt = f"{codex_system}\n\n{user_prompt}"
+            if _ask_os_sandbox_enabled():
+                if not os.access("/usr/bin/sandbox-exec", os.X_OK):
+                    _finish("❌ /ask could not sandbox codex, so it did not run.", status="failed")
+                    return
+                _codex_root = _prepare_codex_home(job_id)
+                try:
+                    if _codex_root is None:
+                        raise RuntimeError("codex home setup failed")
+                    _codex_proxy = codex_egress.start()
+                    _profile = _codex_sandbox_profile(_codex_root, _ask_kubeconfig, _codex_proxy.port)
+                except Exception:
+                    _profile = ""
+                if not _profile:
+                    _finish("❌ /ask could not sandbox codex, so it did not run.", status="failed")
+                    return
+                _codex_last = _codex_root / "out" / "last_message.txt"
+                cmd = ["/usr/bin/sandbox-exec", "-p", _profile, "codex", "exec", "--skip-git-repo-check",
+                       "--dangerously-bypass-approvals-and-sandbox", "--output-last-message", str(_codex_last),
+                       _codex_prompt]
+                env = {**_agent_env(), **_ask_env, "CODEX_HOME": str(_codex_root / "home"),
+                       "TMPDIR": str(_codex_root / "tmp") + "/", "KUBECACHEDIR": str(_codex_root / "cache"),
+                       "HTTPS_PROXY": f"http://127.0.0.1:{_codex_proxy.port}",
+                       "HTTP_PROXY": f"http://127.0.0.1:{_codex_proxy.port}",
+                       "https_proxy": f"http://127.0.0.1:{_codex_proxy.port}",
+                       "http_proxy": f"http://127.0.0.1:{_codex_proxy.port}",
+                       "NO_PROXY": "localhost,127.0.0.1,::1", "no_proxy": "localhost,127.0.0.1,::1"}
+            else:
+                _codex_last = job_dir / "codex_last_message.txt"
+                cmd = ["codex", "exec", "--skip-git-repo-check", "--output-last-message", str(_codex_last),
+                       _codex_prompt]
+                env = {**_agent_env(("CODEX_HOME",)), **_ask_env}
             timeout = 120
             _observe = True
 
@@ -689,10 +1152,17 @@ def _run_cluster_ask(job_id, agent, question, response_url, thread_ts=None, max_
                 _finish(f"❌ *{agent}* timed out after {timeout}s — try a more specific question", status="failed")
                 return
             if agent == "codex":
-                try:
-                    raw = _codex_last.read_text()
-                except OSError:
-                    pass
+                if _codex_root is not None:
+                    text = _read_codex_output(_codex_root / "out")
+                    if text is not None:
+                        raw = text
+                else:
+                    try:
+                        raw = _codex_last.read_text()
+                    except OSError:
+                        pass
+                from webhook.redact import scrub_credentials
+                raw = scrub_credentials(raw)
             answer = _ANSI.sub("", raw).strip() or f"No output from {agent}."
             if _observe:
                 answer, filed = _parse_gemini_observations(answer)
@@ -703,4 +1173,12 @@ def _run_cluster_ask(job_id, agent, question, response_url, thread_ts=None, max_
         except Exception as exc:
             _finish(f"❌ *{agent} error:* {exc}", status="failed")
     finally:
-        _ask_semaphore.release()
+        try:
+            try:
+                if _codex_proxy is not None:
+                    _codex_proxy.stop()
+            finally:
+                if _codex_root is not None:
+                    _remove_codex_root(_codex_root)
+        finally:
+            _ask_semaphore.release()

@@ -1680,6 +1680,7 @@ def test_test_suite_actions_post_their_target():
 DIAGNOSE_ACTIONS = {
     "diagnose-pods": ("get-pods", {"provider": "hostinger", "namespace": "identity"}),
     "diagnose-pods-all": ("get-pods-all", {"provider": "hub"}),
+    "diagnose-vault-status": ("vault-status", {"provider": "hostinger"}),
     "diagnose-describe-pod": ("describe-pod", {"provider": "hub", "namespace": "identity", "name": "keycloak-0"}),
     "diagnose-logs": ("logs", {"provider": "aws", "namespace": "shopping-cart-payment", "name": "payment-0"}),
     "diagnose-apps": ("get-apps", {}),
@@ -1718,6 +1719,40 @@ def test_diagnose_arguments_are_pattern_checked(args, reason):
     value, actual = bridge.validate_request(request(action, args), now=NOW)
     assert value is None
     assert actual == reason
+
+
+@pytest.mark.parametrize("provider,context", [
+    ("hub", "k3d-k3d-cluster"), ("hostinger", "ubuntu-hostinger"),
+])
+def test_vault_status_accepts_fixed_provider_targets(provider, context):
+    from importlib.machinery import SourceFileLoader
+    loader = SourceFileLoader("vault_status_target_webhook", str(ROOT / "bin" / "k3dm-webhook"))
+    spec = importlib.util.spec_from_loader(loader.name, loader)
+    webhook = importlib.util.module_from_spec(spec)
+    loader.exec_module(webhook)
+    value, reason = bridge.validate_request(request("diagnose-vault-status", {"provider": provider}), now=NOW)
+    assert reason is None
+    body = json.loads(bridge._request_body(value))
+    assert body == {"action": "vault-status", "provider": provider}
+    assert webhook._validate_diagnostics_request({**body}) is None
+    mapped = {"hub": "k3d-k3d-cluster", "hostinger": "ubuntu-hostinger"}[provider]
+    assert webhook._validate_diagnostics_request(body) is None
+    assert body["context"] == mapped
+
+
+@pytest.mark.parametrize("provider", ["aws", "Hub", ""])
+def test_vault_status_rejects_other_providers(provider):
+    value, reason = bridge.validate_request(request("diagnose-vault-status", {"provider": provider}), now=NOW)
+    assert value is None
+    assert reason == "invalid provider"
+
+
+def test_vault_status_rejects_context_argument():
+    value, reason = bridge.validate_request(request("diagnose-vault-status", {
+        "provider": "hub", "context": "ubuntu-hostinger",
+    }), now=NOW)
+    assert value is None
+    assert reason == "unexpected argument"
 
 
 @pytest.mark.parametrize("action", sorted(DIAGNOSE_ACTIONS))

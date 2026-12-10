@@ -1,11 +1,13 @@
 # Slack thread `cleanup-stale-sandbox` runs under the parent thread's job id
 
 **Status:** OPEN — captured, not triaged
-**Priority:** P3 (proposed; Neon classifies)
+**Priority:** P2 (Neon 2026-12-05; was: P3 (proposed; Neon classifies))
+**Triage:** v1.49.0 webhook batch, after plan 1 (vault-status) lands (same file) — operator, 2026-12-05 ("approved"; Neon classification docs/reviews/2026-12-05-v149-bug-triage-neon-classification.md)
+**Branch:** k3d-manager `k3d-manager-v1.49.0`
 **Introduced by:** pre-existing
 **Should have been caught by:** unknown
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-02
+**Waiting on:** dispatch — since 2026-12-05
 **Prior art:** none above threshold — slug glob found nothing; `make find-similar-docs` unavailable (vector store needs the local cluster), so similarity was not run
 
 ## What happened

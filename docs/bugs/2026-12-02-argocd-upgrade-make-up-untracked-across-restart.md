@@ -1,11 +1,13 @@
 # argocd-upgrade's `make up` is not tracked across a webhook restart
 
 **Status:** OPEN — captured, not triaged
-**Priority:** P3 (proposed; Neon classifies)
+**Priority:** P2 (Neon 2026-12-05; was: P3 (proposed; Neon classifies))
+**Triage:** v1.49.0 webhook batch, after plan 1 lands — operator, 2026-12-05 ("approved"; Neon classification docs/reviews/2026-12-05-v149-bug-triage-neon-classification.md)
+**Branch:** k3d-manager `k3d-manager-v1.49.0`
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-02
+**Waiting on:** dispatch — since 2026-12-05
 **Prior art:** none above threshold — not run (vector store unreachable: context `k3d-k3d-cluster` missing; exact-slug glob found nothing)
 
 ## What happened

@@ -43,18 +43,21 @@ No manual vCluster CLI installation is supported.
 
 The existing `shopping_cart_reconcile_*` functions are hardcoded to the **live** app
 cluster — they assume ArgoCD, ESO, Vault, and a running Postgres. They are *not*
-reusable to stand up three bare services in a scratch vCluster. So Tier 1 ships its
+reusable to stand up bare services in a scratch vCluster. So Tier 1 ships its
 own **self-contained kustomize overlay** that is essentially the e2e
 `docker-compose.yml` translated to Kubernetes manifests, with **zero** dependency on
 Vault / ESO / ArgoCD:
 
 | Manifest | Brings up | Notes |
 |---|---|---|
-| `postgres.yaml` | `postgres:5432` + initdb | one Postgres, an initdb ConfigMap creates **both** `products` and `orders` DBs |
-| `redis.yaml` | `redis:6379` | `--requirepass testredis123` |
+| `postgres.yaml` | `postgres:5432` + initdb | one Postgres, an initdb ConfigMap creates the `products`, `orders` and `payments` DBs |
+| `redis.yaml` | `redis:6379` | `--requirepass` from `$REDIS_PASSWORD`, read from the `redis-password` key of the `e2e-datastore-credentials` secret |
 | `product-catalog.yaml` | `product-catalog` service | `DATABASE_URL=…/products`, `OAUTH2_ENABLED=false` |
-| `basket.yaml` | `basket` service | `REDIS_HOST=redis`, `OAUTH2_ENABLED=false` |
+| `rabbitmq.yaml` | `rabbitmq:5672` | `rabbitmq:3.12-alpine`; password from `e2e-datastore-credentials` |
+| `basket.yaml` | `basket` service | `REDIS_HOST=redis`, `REDIS_PASSWORD` from `e2e-datastore-credentials`, `OAUTH2_ENABLED=false` |
 | `order.yaml` | `order` service | `SPRING_DATASOURCE_URL=…/orders`, `OAUTH2_ENABLED=false` |
+| `keycloak.yaml` | `keycloak` | `quay.io/keycloak/keycloak:24.0` with the `shopping-cart` realm ConfigMap |
+| `payment.yaml` | `payment` service | `payments` DB, RabbitMQ host and credentials, `OAUTH2_ENABLED=false` |
 | `seed-configmap.yaml` + `seed-job.yaml` | product seed | seeds 1,000 products once the catalog is up |
 | `kustomization.yaml` | ties it together | namespace `shopping-cart-apps`, pinned images, `k3dm.k3d.io/e2e-substrate` label |
 
@@ -78,10 +81,10 @@ the container's internal port.
 
 #### Image pinning (A08)
 
-All images are pinned — no `:latest`. The three service images default to their
+All images are pinned — no `:latest`. The service images default to their
 last-known-good immutable `sha-<gitsha>` tags (mirrored from each service's own
 `k8s/base/kustomization.yaml`); datastores pin `postgres:16.4-alpine`,
-`redis:7.4-alpine`. When a candidate is under test, the harness **overrides the
+`redis:7.4-alpine`, `rabbitmq:3.12-alpine`, `quay.io/keycloak/keycloak:24.0`. When a candidate is under test, the harness **overrides the
 service-under-test image** with the candidate digest at deploy time.
 
 ---
@@ -147,8 +150,8 @@ Two outputs matter, and both are **exit-code-faithful**:
 
 This is the contract the **v1.26.0 promotion gate** consumes: a candidate image is
 only promoted when its Tier 1 run reports `result: pass`. (The event-ConfigMap
-exporter and Grafana dashboard that turn these summaries into observability are plan
-#2, not Tier 1 — but the JSON is emitted in the same shape so they drop in.)
+exporter and Grafana dashboard that turn these summaries into observability now exist
+— see the e2e-verification dashboard reference; the JSON is emitted in the same shape.)
 
 ---
 

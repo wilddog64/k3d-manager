@@ -82,12 +82,12 @@ kubectl -n cicd get prometheusrule,alertmanagerconfig
 
 ## Where Alerts Send
 
-The current Alertmanager route sends all of these alert names to the analyzer
-webhook:
+The current Alertmanager route matches `ArgoCDAppDegraded`, `ArgoCDAppOutOfSync` and
+`ArgoCDImageUpdaterFlapping` (plus the Trivy alerts) and sends them to the analyzer
+webhook. `ArgoCDAppProgressingStuck` has a Prometheus rule but is not routed here, so it
+only shows in Alertmanager and Prometheus:
 
 - `https://webhook.3ai-talk.org/api/v1/analyze`
-
-The Image Updater flapping alert uses the same webhook target.
 
 That webhook is served by the local `k3dm-webhook` process. If you need to
 inspect delivery, check the webhook log:
@@ -119,7 +119,7 @@ the rule `for:` window to elapse:
 
 - `ArgoCDAppDegraded` fires after 5 minutes
 - `ArgoCDAppOutOfSync` fires after 15 minutes
-- `ArgoCDAppProgressingStuck` fires after 30 minutes
+- `ArgoCDAppProgressingStuck` fires after 30 minutes (not routed to the webhook)
 - `ArgoCDImageUpdaterFlapping` fires after 10 minutes of at least 5 syncs in
   30 minutes
 

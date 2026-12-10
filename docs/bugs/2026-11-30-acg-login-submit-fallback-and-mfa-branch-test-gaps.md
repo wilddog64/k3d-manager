@@ -1,11 +1,13 @@
 # Bug: ACG login (lib-foundation v0.5.14) — form-without-submit fallback and MFA early exit untested; type="button" sign-in form can lose to an earlier form
 
 **Status:** OPEN — captured 2026-11-30, not triaged
-**Priority:** P3 — test gaps plus one page shape Pluralsight does not use (both live submits are `type="submit"`, capture `~/.local/share/k3d-manager/acg-captures/2026-11-30-signin-m4/`)
+**Priority:** P3 (Neon 2026-12-05; was: P3 — test gaps plus one page shape Pluralsight does not use (both live submits are `type="submit"`, capture `~/.local/sh)
+**Triage:** lib-foundation next release, ACG Playwright batch — operator, 2026-12-05 ("approved"; Neon classification docs/reviews/2026-12-05-v149-bug-triage-neon-classification.md)
+**Branch:** lib-foundation next release branch
 **Introduced by:** lib-foundation `d5bf2b4` (release/v0.5.14; findings 1, 2) and `43ee50c` (findings 3, 4)
 **Should have been caught by:** review
 **Introducing change reviewed:** yes (Argon)
-**Waiting on:** operator decision — since 2026-11-30 (triage)
+**Waiting on:** dispatch — since 2026-12-05
 **Severity:** low
 **Filed:** 2026-11-30
 **Detected by:** Argon blind delta re-review of lib-foundation PR #98 (`v1470-libf-v0514-rereview-argon`, brief `docs/plans/review-libfoundation-v0.5.14-pr98-delta.md`)

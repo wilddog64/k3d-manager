@@ -13,7 +13,7 @@ Keycloak provides identity federation for the infra cluster — SSO for Jenkins,
 ./scripts/k3d-manager deploy_keycloak --confirm
 ```
 
-Installs Keycloak via Helm into its own namespace. Admin credentials are stored in Vault.
+Installs Keycloak via Helm into the `identity` namespace (`KEYCLOAK_NAMESPACE`). Admin credentials are stored in Vault.
 
 ## Smoke Test
 
@@ -27,11 +27,11 @@ Verifies the Keycloak pod is healthy and the admin API responds.
 
 ```bash
 # Access Keycloak admin UI (port-forward)
-kubectl port-forward svc/keycloak -n keycloak 8443:443
+kubectl port-forward svc/keycloak -n identity 8443:443
 # then open https://localhost:8443/auth/admin
 
 # Get admin password from Vault
-vault kv get secret/k3d-manager/keycloak
+vault kv get secret/keycloak/admin
 ```
 
 For live troubleshooting, use the shared identity helpers:
@@ -47,9 +47,9 @@ bin/vault-exec -- vault status
 To connect Keycloak to the OpenLDAP instance deployed by `deploy_ldap`:
 
 1. Open the admin UI → User Federation → Add provider → LDAP
-2. Connection URL: `ldap://openldap.ldap.svc.cluster.local:389`
-3. Bind DN and credentials: retrieve from Vault (`secret/k3d-manager/ldap`)
-4. User DN: `ou=users,dc=example,dc=com` (adjust to your `LDAP_BASE_DN`)
+2. Connection URL: `ldap://openldap.identity.svc.cluster.local:389`
+3. Bind DN and credentials: retrieve from Vault (`secret/ldap/openldap-admin`)
+4. User DN: `ou=users,dc=home,dc=org` (adjust to your `LDAP_BASE_DN`)
 
 ## Notes
 

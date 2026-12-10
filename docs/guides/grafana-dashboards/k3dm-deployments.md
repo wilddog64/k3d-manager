@@ -34,10 +34,11 @@ independently: the webhook LaunchAgent, the Pushgateway port-forward LaunchAgent
 `localhost:9091` (Hostinger's forward, rewritten by `make refresh-edge CLUSTER_PROVIDER=k3s-hostinger`;
 a sandbox `bin/cluster-up` Step 14c installs its own on `localhost:9092`), and the Pushgateway pod itself.
 
-**The hub's Pushgateway does not receive these metrics.** `hub-pushgateway` (forwarded to
-`localhost:19094`) exists since v1.40.0, but the webhook pushes to `K3DM_PUSHGATEWAY_URL`, default
-`localhost:9091`, the app-cluster Pushgateway, and only for the ACG provider. This
-dashboard being empty on the hub is by design, not a regression. See
+**The hub's Pushgateway receives only the CLI's deployment metrics.** `hub-pushgateway` (forwarded to
+`localhost:19094`) exists since v1.40.0. The CLI pushes its deployment metrics there
+(`scripts/lib/deployment_metrics.sh`, default `K3DM_DEPLOYMENT_PUSHGATEWAY_URL`, job `k3dm-cli`). The webhook
+still pushes to `K3DM_PUSHGATEWAY_URL`, default `localhost:9091`, the app-cluster Pushgateway, and only for the
+ACG provider. This dashboard is provisioned on the app cluster, so the hub-side CLI series are not shown here. See
 `docs/architecture/cloudflare-slack-relay.md` §3 for the full metrics path.
 
 **A deployment series with `duration == 0` was never a deployment.** Until v1.39.0

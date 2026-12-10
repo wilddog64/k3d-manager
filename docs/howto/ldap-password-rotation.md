@@ -34,7 +34,7 @@ export LDAP_ROTATION_SCHEDULE="0 0 1 * *"  # Monthly (default)
 export LDAP_USERS_TO_ROTATE="user1,user2,user3"
 
 # Container image
-export LDAP_ROTATOR_IMAGE="docker.io/bitnami/kubectl:latest"
+export LDAP_ROTATOR_IMAGE="docker.io/alpine/k8s:1.33.13"
 
 # LDAP port (internal)
 export LDAP_ROTATION_PORT="1389"
@@ -56,14 +56,14 @@ export LDAP_ROTATION_PORT="1389"
 Trigger an immediate rotation:
 
 ```bash
-kubectl create job -n directory manual-rotation \
+kubectl create job -n identity manual-rotation \
   --from=cronjob/ldap-password-rotator
 ```
 
 View rotation logs:
 
 ```bash
-kubectl logs -n directory job/manual-rotation
+kubectl logs -n identity job/manual-rotation
 ```
 
 ## Rotation Output
@@ -89,13 +89,13 @@ Each rotation generates output with SHA256 password hashes:
 List all completed rotations:
 
 ```bash
-kubectl get jobs -n directory -l app=ldap-password-rotator
+kubectl get jobs -n identity -l app=ldap-password-rotator
 ```
 
 ### View Specific Rotation
 
 ```bash
-kubectl logs -n directory job/<job-name>
+kubectl logs -n identity job/<job-name>
 ```
 
 ### Check Vault Storage
@@ -103,7 +103,7 @@ kubectl logs -n directory job/<job-name>
 Passwords are stored in Vault at `secret/ldap/users/<username>`:
 
 ```bash
-kubectl exec -n vault vault-0 -- \
+kubectl exec -n secrets vault-0 -- \
   vault kv get secret/ldap/users/test-user
 ```
 
@@ -118,11 +118,11 @@ Returns:
 Test LDAP authentication with rotated password:
 
 ```bash
-LDAP_POD=$(kubectl get pod -n directory \
+LDAP_POD=$(kubectl get pod -n identity \
   -l app.kubernetes.io/name=openldap-bitnami \
   -o jsonpath='{.items[0].metadata.name}')
 
-kubectl exec -n directory $LDAP_POD -- \
+kubectl exec -n identity $LDAP_POD -- \
   ldapwhoami -x -H ldap://localhost:1389 \
   -D "cn=test-user,ou=users,dc=home,dc=org" \
   -w "<password-from-vault>"
@@ -136,19 +136,19 @@ kubectl exec -n directory $LDAP_POD -- \
 - **ConfigMap**: `ldap-password-rotator` - Rotation script
 - **ServiceAccount**: `ldap-password-rotator` - RBAC identity
 - **Roles**:
-  - `ldap-password-rotator` (directory namespace) - LDAP access
-  - `ldap-password-rotator-vault` (vault namespace) - Vault access
+  - `ldap-password-rotator` (identity namespace) - LDAP access
+  - `ldap-password-rotator-vault` (secrets namespace) - Vault access
 
 ### Permissions
 
 The rotation job requires cross-namespace RBAC:
 
-**Directory namespace:**
+**Identity namespace:**
 - `pods`: get, list (find LDAP pod)
 - `pods/exec`: create (run ldappasswd)
 - `secrets`: get (LDAP admin password)
 
-**Vault namespace:**
+**Secrets namespace:**
 - `pods`: get (find vault pod)
 - `pods/exec`: create (run vault commands)
 - `secrets`: get (Vault root token)
@@ -169,7 +169,7 @@ Results in 20-character alphanumeric passwords.
 Check job logs for errors:
 
 ```bash
-kubectl logs -n directory job/<job-name>
+kubectl logs -n identity job/<job-name>
 ```
 
 Common issues:
@@ -180,7 +180,7 @@ Common issues:
 ### View CronJob Status
 
 ```bash
-kubectl get cronjob -n directory ldap-password-rotator
+kubectl get cronjob -n identity ldap-password-rotator
 ```
 
 ### Disable Rotation
@@ -195,7 +195,7 @@ export LDAP_ROTATOR_ENABLED=0
 Or delete after deployment:
 
 ```bash
-kubectl delete cronjob -n directory ldap-password-rotator
+kubectl delete cronjob -n identity ldap-password-rotator
 ```
 
 ## Security Notes

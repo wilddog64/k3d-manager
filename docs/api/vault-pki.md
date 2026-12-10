@@ -19,7 +19,7 @@ The Vault plugin (`scripts/plugins/vault.sh`) automates the entire PKI bootstrap
 | `VAULT_PKI_ALLOWED` | *(empty)* | Comma-separated allowed domains/SANs; empty = allow any host |
 | `VAULT_PKI_ENFORCE_HOSTNAMES` | `true` | Whether Vault enforces hostname validation on leaf certs |
 
-### `scripts/etc/jenkins/jenkins-vars.sh`
+### `scripts/etc/jenkins/vars.sh`
 
 | Variable | Default | Purpose |
 |---|---|---|
@@ -66,7 +66,7 @@ The Jenkins cert rotator CronJob automatically revokes superseded certificates i
 
 Default image: `docker.io/google/cloud-sdk:slim`
 
-Override via `JENKINS_CERT_ROTATOR_IMAGE` (env or `scripts/etc/jenkins/jenkins-vars.sh`) if your registry differs.
+Override via `JENKINS_CERT_ROTATOR_IMAGE` (env or `scripts/etc/jenkins/vars.sh`) if your registry differs.
 
 ---
 

@@ -5,6 +5,7 @@
 **Fix commit:** `d4dbe1ac`
 **Live evidence:** 2026-11-11 · run claude-reader-post-0222z · env m5-air · scenario reader-token-trust-vault-ca-forbidden · commit b635d07d · proves E2
 **Introduced by:** `ecae8a73` (v1.43.14)
+**Introducing change reviewed:** no
 **Should have been caught by:** review
 **Severity:** medium — a token with the lowest role can start an admin-classed job on the hub (`bin/cluster-up --trust-vault-ca`, which can raise a SecurityAgent dialog on the hub's screen and pushes a deployment metric); no secret is exposed, because the Vault CA certificate is public
 **Branch:** `k3d-manager-v1.43.15`

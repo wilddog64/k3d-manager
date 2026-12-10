@@ -58,8 +58,8 @@ list that reason in the review. The existing `scripts/tests/tripwire.sh` still s
 for the broader offline suite. Tripwire and the hermetic guard complement each other: the guard also
 catches bare pytest runs, absolute executable paths, sockets, and remote Git.
 
-`make lint-python` runs the pinned Ruff pyflakes rules over tracked `.py` files and tracked Python
-shebang scripts. `make validate-manifests` runs strict kubeconform validation, including the pinned
+`make lint-python` runs the pinned Ruff pyflakes rules over tracked and untracked (non-ignored) `.py`
+files and Python shebang scripts. `make validate-manifests` runs strict kubeconform validation, including the pinned
 custom-resource catalog. CI runs both after the pytest suites.
 
 `K3DM_SKIP_FAST_GATE=1` and `--no-verify` are operator-only. An agent must fix the underlying finding and keep the hook active.

@@ -5,6 +5,7 @@
 **Classified:** P3 by gemini-4-argon-medium, 2026-11-14 (This is a cosmetic dashboard telemetry polish issue where releases with zero stall events display "no data" on breakdown panels instead of explicit zeros, while the primary stat panels already fall back to zero via `or vector(0)`.)
 **Triage:** close — triage 2026-11-25, operator ("go with your recommendation"); was: carry → v1.45.0 (fold into plan 5 dispatch-stall-recovery) — triage 2026-11-14, operator
 **Introduced by:** 09d12e68
+**Introducing change reviewed:** no
 **Should have been caught by:** spec
 **Prior art:** exact-slug glob: none; parent `docs/bugs/2026-11-14-dispatch-stall-d-dashboard.md` (read, this is its E5 gap); `make find-similar-docs` not run (vector store unreachable from the M4)
 

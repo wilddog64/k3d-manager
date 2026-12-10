@@ -35,7 +35,7 @@ rather than a fake `0`. Stage duration is published for each completed stage in
 `k3dm_test_stage_duration_seconds{stage="<stage>"}`. A run pushed by an older exporter still
 shows the old `0`/millisecond values until the next `make test-metrics`.
 
-**Where the alerts live.** The six `k3dm-tests.alerts` rules are in
+**Where the alerts live.** The seven `k3dm-tests.alerts` rules are in
 `scripts/etc/prometheus/rules-acg/k3dm-tests.yaml`, labelled
 `release: acg-kube-prometheus-stack`, and are applied to the app cluster by
 `make observability-acg`. They deliberately do **not** sit with the other rule files under

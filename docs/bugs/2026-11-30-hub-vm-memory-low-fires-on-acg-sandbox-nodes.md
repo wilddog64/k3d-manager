@@ -1,11 +1,13 @@
 # Bug: HubVmMemoryLow fires on ACG sandbox nodes (rule does not filter out the `ubuntu-k3s` cluster)
 
 **Status:** OPEN — captured 2026-11-30, not triaged
-**Priority:** P3 — false warning email; the hub VM had ~11.7 GiB available throughout; workaround: check the `cluster` label before acting
+**Priority:** P2 (Neon 2026-12-05; was: P3 — false warning email; the hub VM had ~11.7 GiB available throughout; workaround: check the `cluster` label before ac)
+**Triage:** v1.49.0 single (one-line rule) — operator, 2026-12-05 ("approved"; Neon classification docs/reviews/2026-12-05-v149-bug-triage-neon-classification.md)
+**Branch:** k3d-manager `k3d-manager-v1.49.0`
 **Introduced by:** unknown (rule `scripts/etc/argocd/platform-ops/prometheusrule.yaml:12-21` predates or ignores the ACG series that carry `cluster="ubuntu-k3s"` in the hub Prometheus)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-11-30 (triage)
+**Waiting on:** dispatch — since 2026-12-05
 **Severity:** low
 **Filed:** 2026-11-30
 **Detected by:** operator (Alertmanager email "1 alert for alertname=HubVmMemoryLow cluster=hub", Resolved), diagnosed by Claude read-only on m5 2026-11-30 ~09:00 PST

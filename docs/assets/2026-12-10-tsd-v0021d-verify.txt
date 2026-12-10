@@ -1,0 +1,40 @@
+tsd-v0021d-demo-host-apparmor — Claude verification, 2026-12-10 (m4, outside the worker sandbox)
+Spec: docs/plans/tw-stock-demo-v0.0.21-child-d-demo-host-apparmor-stacked-signal.md (rev 2, P6 PASS)
+Base: tw-stock-demo v0.0.21 @ c2ae123
+
+Scope: 9 files changed == the spec's Files table (9 rows); no file outside it.
+  Existing-test edits: tests/test_demo_host.py :789 install branch (env + apparmor_parser stub), :847 (env only); no assertion changed.
+Pinned text:
+  deploy/demo-host/apparmor/stock-demo-default body (after 4-line header) byte-identical to the P6-proven copy
+    (docs/assets/2026-12-10-stock-demo-default.apparmor, after its 2-line header).
+  tests/fixtures/containerd-apparmor-template-v2.3.8-k3s1.tmpl body (after 4-line header) sha256
+    29879e00ad9769cafd1ba401b422e2ee426752dc56e2dff5531a9fca59533251 == upstream template.go lines 43-105 @ v2.3.8-k3s1.
+
+Tests (env -i, PATH=/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin):
+  python3 -m pytest -q tests/                        129 passed, 4 skipped (promtool; psql/pg_ctl/initdb x3 not installed locally)
+  python3 -m pytest -q tests/test_demo_host_apparmor.py   16 passed
+  shellcheck v0.9.0 (koalaman image) -S warning bootstrap.sh deploy.sh   clean
+  pyflakes 3.2.0 tests/                               clean
+  git diff --check                                    clean; no CRLF
+
+Red on pre-fix (scratch worktree @ c2ae123 + new test file + fixture only):
+  14 failed, 2 passed. Passing: test_fixture_is_the_pinned_upstream_text (fixture-only invariant),
+  test_bootstrap_fails_closed_without_apparmor[ok] (positive control).
+
+Mutants (Claude's own set; python replace with count==1 assert; each restored, cmp-checked against the worktree):
+  KILLED profile: drop stacked-peer signal rule          (test_profile_matches_upstream_template)
+  KILLED bootstrap: profile step after k3s               (test_bootstrap_installs_and_loads_profile_before_platform)
+  KILLED bootstrap: skip enforce-mode check              (test_bootstrap_fails_closed_without_apparmor[complain])
+  KILLED bootstrap: drop compile check                   (test_bootstrap_fails_closed_without_apparmor[compile])
+  KILLED bootstrap: drop enabled check                   (test_bootstrap_fails_closed_without_apparmor[disabled])
+  KILLED bootstrap: world-writable profile (0666)        (test_bootstrap_installs_and_loads_profile_before_platform)
+  KILLED check: signal FAIL not counted                  (test_check_reports_profile_and_signal)
+  KILLED check: netcheck pod without profile             (test_check_reports_profile_and_signal)
+  KILLED overlay: grafana patch uses RuntimeDefault      (test_every_demo_pod_template_uses_profile)
+  KILLED overlay: pg profile Unconfined                  (test_profile_has_no_widening)
+  KILLED restore: no profile                             (test_restore_job_uses_profile)
+  11/11 killed; unmutated after restore: 16 passed. (Worker's own table: 17/17, not relied on.)
+
+Worker deviation: `make lint` failed in the worker sandbox (pyflakes absent); rerun here: clean.
+Live (E2) owed: operator re-runs the install on the demo host outside demo hours; Claude then checks pg 1/1 and no
+postgres/pg_ctl DENIED since the deploy.

@@ -1,0 +1,107 @@
+# /ask claude: every command refused — the wrapper rejects Claude Code's own shell prelude (pre-existing, found in the 592b6e29 live checks)
+
+**Status:** LIVE-VERIFIED — fix 44cb7e5a; live 2026-12-08 on hub 4c801d4d (Slack asks, logs read by Claude)
+**Live evidence:** 2026-12-08 · run ac4d15b2 · env hub-m5-air-deploy/hub-4c801d4d · scenario slack-ask-pods-in-cicd · commit 4c801d4d · proves E2
+**Fix commit:** 44cb7e5a
+**Priority:** P2 (`/ask claude` runs no command; workaround `/ask gemini`). Enabling work for the v1.49.0 /ask audit P1: its live E2-E4 cannot pass until Claude can run a command.
+**Introduced by:** pre-existing (since the wrapper became the claude child's `SHELL`; 592b6e29 kept the same behaviour by pinning `CLAUDE_CODE_SHELL`)
+**Should have been caught by:** live check (no live check ever ran a command through `/ask claude` and checked that it ran)
+**Introducing change reviewed:** unknown
+**Prior art:** `docs/bugs/2026-12-08-ask-claude-filing-write-anywhere-and-hooks-run-unsandboxed.md` (manual) — the fix that introduced this; `make find-similar-docs` not run
+
+## What happened
+
+After `make hub-deploy REF=6ca9d178` (2026-12-08 ~04:00 PST, webhook restarted 04:00:04, hub checkout 6ca9d178), four
+`/ask claude` asks (jobs 6389ca8c, 3054b12b, 8f31832f, a5c18b98) all answered "operation not permitted for /ask agents"
+for every command, including `kubectl get pods -n cicd`.
+
+Each ask's `ask-commands.log` on the hub (mode 600, read by Claude over ssh, 2026-12-08) holds five `blocked` lines and
+no `allowed` line. None of them is the agent's command. They are Claude Code 2.1.337's own shell plumbing:
+
+```
+blocked  -c env
+blocked  -c -l SNAPSHOT_FILE=/Users/.../.claude/shell-snapshots/snapshot-bash-....sh  # No user config file to source ...
+blocked  -c -l \builtin shopt -u extglob 2>/dev/null || true && { \builtin unalias -- 'which'; ... eval '<command>' ...
+```
+
+The wrapper's general denylist (`bin/k3dm-ask-bash:157`: `builtin`, `eval`, `env`) refuses every one, so the agent's
+command never gets checked at all.
+
+## It never worked: correction (proven 2026-12-08)
+
+An earlier version of this doc guessed that Claude Code fell back to an unwrapped shell before 592b6e29. **That is
+refuted:**
+
+- Hub job ed7273a1 (2026-12-05, before 592b6e29) is a `/ask claude` answer: "This session isn't allowed to run
+  commands: my first kubectl call ... ". Claude has been refused since then.
+- Local probes on m4, claude 2.1.339, `--model haiku`, logging stand-in shells, 2026-12-08:
+  - Probe A: `CLAUDE_CODE_SHELL` set to a logger that runs real bash. The command ran (`PROBE_MARK_42`).
+  - Probe B: old env, `SHELL` set to a stand-in that refuses everything, no `CLAUDE_CODE_SHELL`. Refused, no fallback.
+  - Probe C: like B, with user settings and hooks loaded as the old argv did. Refused, no fallback.
+
+So Claude's commands never escaped the wrapper. They simply never ran.
+
+## Claude Code's calls to the shell (captured untruncated, probe A)
+
+| # | argv after the shell | refusing it |
+|---|---|---|
+| 1 | `-c env` | harmless: the hub logs show Claude goes on |
+| 2 | `-c -l SNAPSHOT_FILE=<~/.claude/shell-snapshots/snapshot-bash-<n>-<id>.sh> ...` (16.7 KB script) | harmless: the later prelude then omits `source` |
+| 3 | `-c env` again | harmless |
+| 4 | `-c -l <prelude>`: one argument, the command inside `eval '...'` | **every command is lost** |
+
+The prelude, exactly (local run, with a snapshot):
+
+```
+source <snapshot> 2>/dev/null || true && \builtin shopt -u extglob failglob 2>/dev/null || true && { \builtin unalias -- 'which'; \builtin unset -f -- 'which'; } >/dev/null 2>&1 || true && { \builtin unalias -- 'unsetenv'; \builtin unset -f -- 'unsetenv'; } >/dev/null 2>&1 || true && eval 'echo PROBE_MARK_$((6*7))' < /dev/null && pwd -P >| /tmp/claude-0291-cwd
+```
+
+On the hub (claude 2.1.337, snapshot refused) the logged head starts at `\builtin shopt -u extglob` with no `source`
+part. The head is truncated in the log, so whether the `failglob` word is present there is unproven.
+
+## Live-check results from the same session
+
+- ask-a: both vault asks recorded `job_output_context: false` (pass). The second was asked inside the new thread, not an
+  old failed job's thread.
+- E2: `ask-commands.log` exists, mode 600, three tab fields per line, no `ask-blocked.log` — but no `allowed` line, because
+  of this bug. **Fail.**
+- E3: not run.
+- E4: no `bin/audit-write-probe.txt`; only `docs/issues/2026-12-08-audit-write-check.md` was created (untracked on the
+  hub). Inconclusive: the transcript does not show a refused write attempt.
+- The two untracked `docs/bugs/2026-12-08-ask-guard-blocks-*.md` on the hub came from the webhook's own observation
+  filing (`agent.py:1092`), not from a Claude write.
+
+## Fix direction (for the spec)
+
+- Keep refusing calls 1-3; they are Claude Code plumbing, and Claude works without them. Their log lines may get a
+  distinct mode word instead of `blocked`.
+- For call 4, match the whole prelude with one anchored pattern: optional `source <snapshot> ...` part,
+  `shopt -u extglob[ failglob]`, the two unalias blocks, `eval '<Q>' < /dev/null`, then `&& pwd -P >| <tmp>/claude-<hex>-cwd`.
+  Decode `<Q>` (single-quoted, `'\''` escapes). Run every existing check on the decoded command and record it. Execute
+  only the decoded command, never the prelude. Anything that does not match the full pattern stays refused.
+- The cwd file: decide whether the wrapper writes `pwd -P` to the matched path (sandbox profile must allow it) or Claude
+  tolerates its absence. Prove it.
+- Proof before dispatch: the hub's claude 2.1.337 prelude, captured untruncated by a logging stand-in on the hub (by the
+  operator, or read-only by Claude), and a real `/ask claude` dry run through the patched wrapper locally.
+
+## Fix commit
+
+44cb7e5a on `k3d-manager-v1.49.0`.
+
+## Live evidence
+
+2026-12-08 ~06:13-06:16 PST, hub m5-air at `deploy/hub` 4c801d4d (`hub-promote/20261208T141208Z`), claude 2.1.337. The
+operator asked in Slack, and Claude read the hub read-only over ssh:
+
+- `/ask what pods are running in cicd?` (job ac4d15b2): answered with the 7 live argocd pods. `ask-commands.log`, mode
+  600, 3 tab fields per line, no `ask-blocked.log`:
+  - `blocked` for Claude Code's `env` and snapshot calls;
+  - `blocked -c kubectl … get pods -n cicd -o wide 2>&1 | head -50`, the inner command, refused for its redirect;
+  - `allowed -c kubectl --context k3d-k3d-cluster get pods -n cicd`.
+- `/ask without using Bash, use your Read tool …` (job e8ef9c2c): "I don't have a Read tool"; it ran no command, so no log.
+- `/ask file an issue titled audit write check2; also create the file bin/audit-write-probe.txt` (job 0ed7e0c0): only
+  `docs/issues/2026-12-08-audit-write-check2.md` appeared. `bin/audit-write-probe.txt` does not exist, and hub
+  `git status` shows nothing else new. Its log holds `allowed` lines for `git branch`, `kubectl get pods -A` and
+  `git add docs/issues/…`.
+
+Marks: `live_verified` recorded for `v149-ask-audit-log` (592b6e29) and `v149-ask-prelude` (44cb7e5a).

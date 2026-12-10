@@ -123,7 +123,7 @@ out of scope for this fix (see What NOT to do). Track it as a `hub-new` checklis
 
 ## Regression evidence — 2026-11-04 (M5 E2E runner)
 
-**Status:** OPEN recurrence investigation. October 31 live verification remains valid historical evidence; the current cause is unconfirmed.
+**Section status (historical; superseded by the header, triage 2026-12-05):** was OPEN recurrence investigation. October 31 live verification remains valid historical evidence; the current cause is unconfirmed.
 
 **Operator symptom:** E2E Verification Grafana dashboard status, duration, failure trends and details show No data; failing runs shows 0. Operator suspects M5 migration left M2 runner setup incomplete.
 

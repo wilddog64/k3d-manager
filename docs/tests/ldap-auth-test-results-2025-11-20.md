@@ -158,7 +158,7 @@ The earlier smoke test failure (HTTP 401 for chengkai.liang) was due to:
 
 - Vault sidecar implementation: `docs/implementations/vault-sidecar-implementation.md`
 - Certificate rotation results: `docs/tests/cert-rotation-test-results-2025-11-19.md`
-- AD integration status: `docs/ad-integration-status.md`
+- AD integration status: `docs/archive/ad-integration-status.md` (archived)
 
 ---
 

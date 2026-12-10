@@ -1,0 +1,41 @@
+#!/usr/bin/env python3
+"""Edit one feature flag's default variant."""
+import argparse
+from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts/lib"))
+from flag_set.core import FlagSetError, render_commit, set_default_variant  # noqa: E402
+
+
+class Parser(argparse.ArgumentParser):
+    def error(self, message):
+        raise ValueError
+
+
+def main(argv=None):
+    parser = Parser(prog="k3dm-flag")
+    sub = parser.add_subparsers(dest="command", required=True, parser_class=Parser)
+    setting = sub.add_parser("set")
+    setting.add_argument("--reason", required=True)
+    setting.add_argument("--repo-root", default=ROOT)
+    setting.add_argument("flag")
+    setting.add_argument("variant")
+    try:
+        args = parser.parse_args(argv)
+    except ValueError:
+        print('usage error: k3dm-flag set [--reason "<text>"] [--] <flag> <variant>', file=sys.stderr)
+        return 2
+    try:
+        change = set_default_variant(args.repo_root, args.flag, args.variant, args.reason)
+    except FlagSetError as exc:
+        print(f"k3dm-flag: {exc}", file=sys.stderr)
+        return 3
+    print(f"{change.flag}: {change.old} -> {change.new} ({change.path})")
+    print(render_commit(change))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

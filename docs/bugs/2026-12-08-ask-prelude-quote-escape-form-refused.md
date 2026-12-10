@@ -1,0 +1,31 @@
+# /ask claude: a command containing `'` is refused, because Claude Code escapes it as `'"'"'`, not `'\''`
+
+**Status:** OPEN — captured 2026-12-08 by Claude from the prelude fix's live check
+**Priority:** P2 (fails closed: commands with a single quote — awk programs, jsonpath — are refused; Claude retries simpler commands)
+**Introduced by:** 44cb7e5a (spec `docs/plans/v1.49.0-fix-ask-claude-shell-prelude.md` assumed the `'\''` escape)
+**Should have been caught by:** spec (the escape form was assumed from bash convention; the captured fixture's command had no quote, so it was never proven from the deployed version)
+**Introducing change reviewed:** yes (Neon, 2 rounds)
+**Waiting on:** dispatch — since 2026-12-08 (spec `docs/plans/v1.49.0-fix-ask-prelude-quote-escape.md` rev 1; Neon review, then intents)
+**Prior art:** `docs/bugs/2026-12-08-ask-claude-every-command-refused-claude-code-shell-prelude.md` (manual) — the fix this follows; `make find-similar-docs` not run
+
+## Evidence (hub, claude 2.1.337, 2026-12-08)
+
+Job 0ed7e0c0, line 3 of `ask-commands.log`, mode `blocked`. The tail of the prelude, kept by the log's head/tail
+truncation:
+
+```
+… && eval 'git branch --show-current && git status --short | head; kubectl --context k3d-k3d-cluster get pods -A --no-headers 2>&1 | awk '"'"'$4!="Running" && $4!="Completed"'"'"' | head -20' < /dev/null && pwd -P >| /tmp/claude-b552-cwd
+```
+
+Inside `eval '…'`, Claude Code writes each `'` as `'"'"'`. The wrapper's pattern accepts only `'\''`, so the whole
+prelude is refused. This fails closed, as designed for anything unrecognised.
+
+## Fix direction
+
+- Accept `'"'"'` as the escape in `_ask_cc_q` and decode it to `'`.
+- Keep `'\''` only if a capture shows Claude Code emitting it; otherwise drop it, so the pattern stays exactly what is
+  observed.
+- Proof before dispatch: capture a quoted command on the hub (2.1.337) and locally (2.1.339) with the logging stand-in
+  shell.
+- Tests: an inner command containing quotes, decoded exactly in both bash 3.2 and 5 (inputs built in Python or by
+  prefix/suffix split); a mutant that drops the new alternative must fail.

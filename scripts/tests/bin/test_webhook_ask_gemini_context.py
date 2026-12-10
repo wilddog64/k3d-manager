@@ -449,9 +449,9 @@ def test_slack_ask_route_threads_user_question(monkeypatch, tmp_path):
     import threading
     monkeypatch.setattr(threading, "Thread", FakeThread)
 
-    wh._handle_thread_command(job_id, "ask gemini show me hostinger status", role="operator")
+    wh._handle_thread_command(job_id, "ask gemini why did this job fail on hostinger", role="operator")
 
     assert len(started_threads) == 1
     t = started_threads[0]
-    assert t.kwargs.get("user_question") == "show me hostinger status"
+    assert t.kwargs.get("user_question") == "why did this job fail on hostinger"  # agent-audit: allow assert-removed Part A gates thread job output to job-referring questions
     assert "Job output context" in t.args[2]

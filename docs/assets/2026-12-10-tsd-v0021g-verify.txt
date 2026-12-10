@@ -1,0 +1,13 @@
+artifact: tw-stock-demo v0.0.21 child G (tsd-v0021g-cloudflare-tunnel-access) offline verification
+environment: m4-air.local, macOS, /bin/bash 3.2 and Homebrew bash 5, python 3.13.6, shellcheck v0.9.0 (docker), pyflakes 3.2.0 (venv)
+command: env -i HOME PATH(/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin) TMPDIR python3 -m pytest -q -rs tests/ (bash5; then /bin/bash 3.2 shim first); token pty test x5; shellcheck -S warning bootstrap.sh; bash -n; pyflakes stockdemo tests
+rc: 0
+---
+Base: d2ecfee (child F). Scope: 9 files, all in spec rev 4 Files (edge.yaml, edge-cloudflared.yaml new; bootstrap.sh; README.md; CHANGELOG.md; tests/test_demo_host_edge.py new; test_demo_host.py stub-only + approved allowed_ips scope exception = exactly the 15 edge.yaml ranges, old 5 kept; test_demo_host_apparmor.py and test_demo_host_https.py stub-only).
+Diff review vs rev 4: namespace doc 0 restricted; four NetworkPolicies, allow policies select app=cloudflared, egress TCP 7844+443 to the 15 published Cloudflare IPv4 ranges only, grafana one combined to-entry; Deployment replicas 1, Recreate, pinned digest, token via TUNNEL_TOKEN_FILE from a 0440 read-only Secret volume, runAsUser/Group/fsGroup 65532, ro rootfs, drop ALL, no priv-esc, Localhost AppArmor, no SA token, no host*/Service. write_platform applies edge.yaml, connector only when Secret found (+rollout status), NotFound skip, other error fail. tunnel-token: root + tty required, read -rs -p, regex ^[A-Za-z0-9+/=_-]{40,}$ before kubectl, token only via printf builtin to kubectl stdin, unset. check: SKIP only on NotFound; connector count before probe pod; demo-edge probe (65532, ro rootfs, AppArmor) denied 1.1.1.1:80 and :443 with DNS control; cleaned up. README Access app before route; Protect with Access + AUD tag; dashboard-state warning.
+pytest bash5:    169 passed, 4 skipped (psql binaries, promtool absent on clean PATH; worker saw 170/3 with promtool)
+pytest bash3.2:  169 passed, 4 skipped
+token pty test x5: 5/5 passed
+shellcheck v0.9.0: clean; bash -n: ok; pyflakes 3.2.0: clean
+Pre-fix (d2ecfee + G tests): test_demo_host_edge.py 5 failed, 0 passed.
+Mutants (Claude, count==1, restored): M-a M-b M-c M-d M-e M-f M-g M-h M-i M-j M-k M-l all RED (12/12).

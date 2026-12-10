@@ -53,11 +53,12 @@ Use the existing Bash and Python styles. Route privileged and external commands 
 <!-- shared:end plan-cap -->
 
 <!-- shared:begin bug-priority -->
-Bug priority is urgency, separate from Severity: P0 outage/data loss/security now; P1 broken without a workaround; P2 degraded with a workaround; P3 cosmetic, hygiene or test-only. Every new `docs/bugs/` file carries, directly under Status, `**Priority:**`, `**Introduced by:** <commit or release | pre-existing | unknown>` and `**Should have been caught by:**` (`spec`, `offline test`, `review`, `deploy step`, `live check` or `none`; `unknown` rather than a guess), plus `**Introducing change reviewed:**` (`yes (Neon|Argon|Fable|both)`, `no`, `unknown`). [more](docs/process/rules.md#bug-priority-and-escape-origin)
+Bug priority is urgency, separate from Severity: P0 outage/data loss/security now; P1 broken without a workaround; P2 degraded with a workaround; P3 cosmetic, hygiene or test-only. Every new `docs/bugs/` file carries, directly under Status, `**Priority:**`, `**Introduced by:** <commit or release | pre-existing | unknown>` and `**Should have been caught by:**` (`spec`, `offline test`, `review`, `deploy step`, `live check` or `none`; `unknown` rather than a guess), plus `**Introducing change reviewed:**` (`yes (Neon|Fable|both)`, `no`, `unknown`). [more](docs/process/rules.md#bug-priority-and-escape-origin)
 <!-- shared:end bug-priority -->
 
 <!-- shared:begin security -->
 ## Security Rules (violations are bugs — catch before commit)
+- **Security first, a standing track (operator, 2026-12-07):** security is the highest priority and an ongoing practice, not a release item. Security fixes and hardening steps (the zero-trust track) are scheduled like P0/P1: no release plan slot, no groom needed to start, may exceed the dispatch WIP limit, and a security finding is never parked below P2. They still get a spec, Acceptance, intents, review, and operator approval for live changes. [more](docs/process/rules.md#security-first)
 - **Injection (A03):** double-quote every expansion (`"$var"`); never `eval` external input; `--` before arguments that may start with a hyphen; validate `envsubst` values in `*.yaml.tmpl` for shell metacharacters.
 - **Least privilege (A01):** Vault policies grant minimum paths (`read` unless `write` is needed); no `cluster-admin` ServiceAccounts (namespace Role + RoleBinding); justify any ClusterRole; workflows use `permissions: contents: read` unless more is needed.
 - **Crypto (A02):** `AD_TLS_CONFIG=TRUST_ALL_CERTIFICATES`, `insecureSkipVerify: true` and `--insecure`/`-k` are dev-only, never on production paths; Vault PKI leaf TTL stays ≤720h (`VAULT_PKI_ROLE_TTL`).

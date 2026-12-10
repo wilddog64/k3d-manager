@@ -6,7 +6,7 @@
 **Introduced by:** pre-existing (cross-Mac use never designed for)
 **Should have been caught by:** none
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-11-29
+**Waiting on:** fix running — since 2026-12-06
 **Triage:** → hoverfocus v0.0.4 — operator, grooming 2026-11-29
 **Prior art:** exact-slug glob: none; `make find-similar-docs` not run
 **Filed:** 2026-11-27, Claude, from operator report (HoverFocus v0.0.3 branch `a4244b6`, installed on m4 and m2)
@@ -194,3 +194,7 @@ Granted Accessibility on m2: BetterMouse, BetterSnapTool, BetterTouchTool, Hamme
 Show Desktop, KeyboardCleanTool, Parallels, iTerm, Claude, HoverFocus. Several are pointer/event tools that can install
 event taps; whether they are running during the captures is not recorded. None changes the probe readings (the probe reads
 macOS state, not other taps), but the fix spec should be tested with them running.
+
+## Fix plan — 2026-12-06
+
+Operator: border half fixed by U3 (`docs/plans/hoverfocus-v0.0.4-u3-universal-control-suspend-border.md`, dispatched `hf004-u3`, intents approved; one click to resume and the 500 ms window accepted). Remaining arrival case ("Cover it now") → child `docs/plans/hoverfocus-v0.0.4-u3b-arrival-without-seen-departure.md`, capture first. Keyboard-follows-click stays a documented Universal Control limit.

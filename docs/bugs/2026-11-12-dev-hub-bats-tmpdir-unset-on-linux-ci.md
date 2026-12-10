@@ -4,6 +4,7 @@
 **Priority:** P1 (proposed: CI red on the release branch since dev-hub A landed; blocks `make hub-promote`, which needs green checks)
 **Classified:** pending second-agent classification
 **Introduced by:** `b2067ad3` (dev-hub Part A)
+**Introducing change reviewed:** no
 **Should have been caught by:** review (Claude verified the land on macOS only, where `TMPDIR` is always set)
 **Prior art:** `docs/bugs/2026-11-12-v1-44-0-ci-red-linux-script-syntax-and-squash-dated-specs.md` (exact-slug glob, read) — same escape class (macOS-only land check), different root cause
 **Live evidence:** 2026-11-14 · run 43617259300 · env github-actions/ubuntu-24.04 · scenario ci-lint-green · commit 16cf965e · proves fix

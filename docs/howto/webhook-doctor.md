@@ -5,7 +5,7 @@
 `--dry-run`) prints the probe plan and does not inspect Keychain, launchd,
 processes, listeners, logs, or the network.
 
-On the m4 host, run `make webhook-doctor` (or `bin/k3dm-webhook-doctor --check`) to collect timestamped
+On the hub (m5), run `make webhook-doctor` (or `bin/k3dm-webhook-doctor --check`) to collect timestamped
 JSON. It reports launchd job presence, parsed PID and last exit code, the configured TCP
 listener presence, log modification time and bounded error categories, the Slack
 configuration (`slack_bot`, `status_channel`, `slack_role_map`), then
@@ -34,7 +34,7 @@ The doctor never calls recovery. It recommends recovery only for a launchd job
 reported missing by launchctl or a confirmed missing listener without a responsive HTTP result. Missing
 credentials and diagnostic command failures do not recommend a restart. If
 reliable local evidence shows the webhook is unhealthy, an operator may choose to run
-`make restart-webhook` once from the repository on m4. That supported action
+`make restart-webhook` once from the repository on the hub (m5). The target refuses to run on any other host. That supported action
 reloads the webhook LaunchAgent and also restarts cloud-bridge. Do not loop it.
 Capture the command result, then repeat local functional health and verify a
 benign end-to-end Slack/cloud-bridge response. If local HTTP works but external

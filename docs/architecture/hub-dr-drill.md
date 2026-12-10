@@ -74,7 +74,7 @@ sequenceDiagram
     M4->>Repo: age-encrypted export to snapshots
     Op->>M2: make dr-drill
     M2->>Repo: Phase 1 preflight: clone snapshots, find newest export
-    M2->>M2: refuse if on the M4, leftover cluster, <10 GB, or export >26 h old
+    M2->>M2: refuse if on the M4, <10 GB, or export >26 h old; ask before deleting a leftover dr-drill cluster
     M2->>DH: Phase 2 build hub (own kubeconfig, egress denied)
     M2->>DH: Phase 3 restore each claim onto its recorded node
     M2->>DH: Phase 4 V0 egress denied, then unseal (V1), verify V2–V7
@@ -156,7 +156,8 @@ reads the realm's users straight from postgres. The image major version must mat
 
 | Symptom | Where it shows | Meaning |
 |---|---|---|
-| `leftover drill cluster exists` | Phase 1 | A kept cluster from an earlier run; `k3d cluster delete dr-drill` on the M2 |
+| `leftover drill cluster exists` | Phase 1 | A kept cluster from an earlier run; answer `[y/N]` to delete it, or set `DR_DRILL_REPLACE=1`; no keeps the cluster and its kubeconfig |
+| `leftover drill cluster could not be deleted` | Phase 1 | The leftover `dr-drill` cluster remains listed after deletion was requested; resolve it with `k3d cluster delete dr-drill` on the M2 |
 | `failed: phase2` | result JSON | The drill hub did not build; read the `[hub-up]` step that failed |
 | `[dr-drill] refusing: target is not the drill cluster (...)` | drill output | kubeconfig, context, serverlb port or restore target is not isolated; no destructive step runs |
 | `checks.V9: false` / `credentials_unexpected` | result JSON | audit observed a Keychain service/account outside the allowlist; investigate before enforce mode |

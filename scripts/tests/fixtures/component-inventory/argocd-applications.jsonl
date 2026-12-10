@@ -1,0 +1,33 @@
+# m5-air.local, 2026-12-05T21:18:30Z (read-only capture by Claude over ssh, operator-approved), macOS 26.5.1, cloudflared 2026.11.1
+# kubectl --context k3d-k3d-cluster -n cicd get applications.argoproj.io -o json | jq -c '.items[] | {name, chart: .spec.source.chart, target: .spec.source.targetRevision, rev: .status.sync.revision, sync}'  (multi-source apps show nulls here; see argocd-multisource.jsonl)
+{"name":"blackbox-exporter","chart":null,"target":null,"rev":null,"sync":"Synced"}
+{"name":"hub-grafana-dashboards","chart":null,"target":null,"rev":null,"sync":"Synced"}
+{"name":"hub-loki","chart":null,"target":null,"rev":null,"sync":"Synced"}
+{"name":"hub-platform-ops","chart":null,"target":"deploy/hub","rev":"4b644df9fd24baa5183e688c21b85b58c13b4c4c","sync":"Synced"}
+{"name":"hub-prometheus-rules","chart":null,"target":"deploy/hub","rev":"4b644df9fd24baa5183e688c21b85b58c13b4c4c","sync":"Synced"}
+{"name":"hub-pushgateway","chart":null,"target":null,"rev":null,"sync":"Synced"}
+{"name":"hub-tw-stock-demo","chart":null,"target":null,"rev":null,"sync":"Synced"}
+{"name":"hub-vectordb","chart":null,"target":"deploy/hub","rev":"4b644df9fd24baa5183e688c21b85b58c13b4c4c","sync":"Synced"}
+{"name":"k3d-cluster-eso","chart":"external-secrets","target":"1.0.0","rev":"1.0.0","sync":"Synced"}
+{"name":"k3d-cluster-grafana-dashboards","chart":null,"target":"deploy/hub","rev":"4b644df9fd24baa5183e688c21b85b58c13b4c4c","sync":"Synced"}
+{"name":"kube-prometheus-stack","chart":null,"target":null,"rev":null,"sync":"Synced"}
+{"name":"rollout-demo-default","chart":null,"target":"HEAD","rev":"f59895ae9b127f34d0b2b66c6f686c2fe9f6790f","sync":"Synced"}
+{"name":"rollout-demo-staging","chart":null,"target":"HEAD","rev":"f59895ae9b127f34d0b2b66c6f686c2fe9f6790f","sync":"Synced"}
+{"name":"shopping-cart-apps","chart":null,"target":"HEAD","rev":"542bb0116dbbbd3b18cd83256759bc60404e1c49","sync":"Synced"}
+{"name":"shopping-cart-identity","chart":null,"target":null,"rev":null,"sync":"Synced"}
+{"name":"shopping-cart-networking","chart":null,"target":"HEAD","rev":"542bb0116dbbbd3b18cd83256759bc60404e1c49","sync":"Synced"}
+{"name":"trivy-operator","chart":null,"target":null,"rev":null,"sync":"Synced"}
+{"name":"ubuntu-hostinger-acg-kube-prometheus-stack","chart":null,"target":null,"rev":null,"sync":"Synced"}
+{"name":"ubuntu-hostinger-acg-trivy-operator","chart":null,"target":null,"rev":null,"sync":"Synced"}
+{"name":"ubuntu-hostinger-cve-inventory-reader","chart":null,"target":"deploy/hub","rev":"4b644df9fd24baa5183e688c21b85b58c13b4c4c","sync":"Synced"}
+{"name":"ubuntu-hostinger-data-layer","chart":null,"target":"HEAD","rev":"542bb0116dbbbd3b18cd83256759bc60404e1c49","sync":"Synced"}
+{"name":"ubuntu-hostinger-eso","chart":"external-secrets","target":"1.0.0","rev":"1.0.0","sync":"Synced"}
+{"name":"ubuntu-hostinger-grafana-dashboards","chart":null,"target":"deploy/hub","rev":"4b644df9fd24baa5183e688c21b85b58c13b4c4c","sync":"Synced"}
+{"name":"ubuntu-hostinger-loki","chart":null,"target":null,"rev":null,"sync":"Synced"}
+{"name":"ubuntu-hostinger-platform","chart":"argo-cd","target":"7.8.1","rev":"7.8.1","sync":"Synced"}
+{"name":"ubuntu-hostinger-shopping-cart-basket","chart":null,"target":"deploy/hub","rev":"4b644df9fd24baa5183e688c21b85b58c13b4c4c","sync":"Synced"}
+{"name":"ubuntu-hostinger-shopping-cart-frontend","chart":null,"target":"deploy/hub","rev":"4b644df9fd24baa5183e688c21b85b58c13b4c4c","sync":"Synced"}
+{"name":"ubuntu-hostinger-shopping-cart-namespace","chart":null,"target":"deploy/hub","rev":"4b644df9fd24baa5183e688c21b85b58c13b4c4c","sync":"Synced"}
+{"name":"ubuntu-hostinger-shopping-cart-order","chart":null,"target":"deploy/hub","rev":"4b644df9fd24baa5183e688c21b85b58c13b4c4c","sync":"Synced"}
+{"name":"ubuntu-hostinger-shopping-cart-payment","chart":null,"target":"deploy/hub","rev":"4b644df9fd24baa5183e688c21b85b58c13b4c4c","sync":"Synced"}
+{"name":"ubuntu-hostinger-shopping-cart-product-catalog","chart":null,"target":"deploy/hub","rev":"4b644df9fd24baa5183e688c21b85b58c13b4c4c","sync":"Synced"}

@@ -1,0 +1,24 @@
+artifact: 0975e6ca (deploy/hub, hub-promote/20261210T000425Z) with fix 2b12a1fc+48d13b29
+environment: hub m5-air.local, macOS 26.5.1, k3dm-webhook LaunchAgent
+command: E3 deployed-profile probe via ssh m5 python3 (scratch root); E2 operator Slack /ask codex + read of ~/Library/Logs/k3dm-webhook.log
+rc: 0
+---
+v149-codex-egress live evidence (Claude, read-only on m5-air.local, 2026-12-10)
+Deployed: 0975e6ca (deploy/hub, tag hub-promote/20261210T000425Z), contains fix 2b12a1fc + 48d13b29.
+
+E3 (2026-12-10T00:13Z, direct probe of the deployed profile; macOS 26.5.1, python 3.15.2):
+  controls outside sandbox: docker.sock AF_UNIX connect CONNECTED; proxy port CONNECTED; curl -k https://1.1.1.1 http=301
+  inside: docker.sock -> PermissionError errno=1 (N1)
+          curl https://example.com via proxy -> "CONNECT tunnel failed, response 403"; proxy log DENY example.com:443 (N2)
+          curl --noproxy https://example.com -> Could not resolve host; curl --noproxy -k https://1.1.1.1 -> Failed to connect (N2)
+          kill -TERM outside sleep -> PermissionError errno=1, sleeper alive (N4)
+          proxy port -> CONNECTED (control)
+  scratch dirs /private/tmp/k3dm-e3probe* removed; no codex login copied.
+
+E2 (2026-12-10T00:19Z, operator Slack "/ask codex how many pods are running in argocd"):
+  job 175fd908 status success; answer "0 pods running in the argocd namespace on k3d-k3d-cluster" (correct: ArgoCD runs in cicd;
+  hub smoke 2026-12-10 shows argocd namespace empty).
+  ~/Library/Logs/k3dm-webhook.log webhook.codex_egress for this ask:
+    14 ALLOW chatgpt.com:443  (only ALLOW host)
+     1 DENY  ab.chatgpt.com:443
+    19 DENY  sdmntpr*.oaiusercontent.com:443 (8 regional hosts; content CDN, answer unaffected)

@@ -1,0 +1,3 @@
+# m5-air.local, 2026-12-05T21:18:30Z (read-only capture by Claude over ssh, operator-approved), macOS 26.5.1, cloudflared 2026.11.1
+# curl -s http://127.0.0.1:20241/ready (default cloudflared metrics address; no metrics: key in config)
+{"status":200,"readyConnections":4,"connectorId":"00000000-0000-0000-0000-000000000000"}

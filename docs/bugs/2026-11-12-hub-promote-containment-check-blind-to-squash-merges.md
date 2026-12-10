@@ -6,6 +6,7 @@
 **Priority:** P2 (proposed: blocks every first promote of a new release; workaround BREAK_GLASS=1 after a manual check, which also skips the green-checks gate)
 **Classified:** pending second-agent classification
 **Introduced by:** `aa97c491` (v1.43.15, the uncontained-commits guard from `2026-11-10-hub-promote-discards-cve-promoter-commits.md`)
+**Introducing change reviewed:** no
 **Should have been caught by:** spec (the guard's spec did not consider that releases are squash-merged to `main` and the next release is cut from `main`)
 **Prior art:** `docs/bugs/2026-11-10-hub-promote-discards-cve-promoter-commits.md` (grep `cherry`/`squash`, read) — this bug is a false positive of that fix
 **Branch:** k3d-manager-v1.44.1

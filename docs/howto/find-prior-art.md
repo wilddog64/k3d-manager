@@ -19,6 +19,45 @@ Pass 2 never blocks. It exits 0 even when the store is down, the credential is m
 is empty, and says so on stderr — so it can sit in a pre-commit path or an agent workflow without
 becoming a new way for filing to fail.
 
+## From m4 (dispatcher client)
+
+After A0b's loopback forward is running and m4 has its `k3dm-webhook-token-reader` Keychain item,
+the bounded client can be run directly:
+
+```bash
+python3 scripts/lib/prior_art_client.py --k 5 --budget 30 "webhook make job lock leaked"
+```
+
+It prints one JSON line. Exit 0 means `state: ok`; exit 1 means the lookup was unavailable; exit 2
+means command-line usage was invalid. Set `K3DM_PRIOR_ART_URL` only to a loopback URL of the form
+`http://127.0.0.1:<port>` to select a different forward. The client uses the reader token only for
+that loopback request, and does not follow redirects or use configured proxies.
+
+Unavailable reasons are bounded names, so callers can record them without capturing response text:
+
+| Reason | Meaning |
+|---|---|
+| `bad_config` | Base URL is not an explicit-port loopback HTTP URL |
+| `bad_request` | Query type, `k`, or time budget is invalid |
+| `empty_query` | Normalization left no printable query |
+| `no_credential` | Reader token is missing or could not be read |
+| `forward_down` | The local forward or HTTP connection failed |
+| `busy` | The hub already has its quiet lookup capacity in use |
+| `timeout` | Token read or lookup exceeded the time budget |
+| `job_failed` | The lookup job did not finish successfully |
+| `bad_output` | The response was malformed, including prose when hub retrieval is down |
+| `internal` | An unexpected client-side error occurred |
+| `http_<code>` | The webhook returned an unexpected HTTP status |
+
+Polling uses stepped backoff because make and status share the webhook's global API rate limit.
+`bad_output` also covers the hub's retrieval being down: its prose response is not a JSON result list.
+
+For machine-readable results, use `FORMAT=json` with `find-similar-docs` or `--json` on the script.
+Each row may include `corpus_indexed_at`, the newest `indexed_at` value in the index (UTC); the key is omitted when that value is unknown.
+The webhook accepts `quiet: true` only for this target and rejects requests that include Slack
+routing fields; quiet lookups never post to Slack. They bypass the make-job lock because retrieval
+is read-only, with a limit of two concurrent quiet lookups.
+
 ## Reading the output
 
 ```

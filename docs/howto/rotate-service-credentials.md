@@ -1,6 +1,6 @@
 # How to rotate a service credential
 
-Four services rotate their admin credential automatically, monthly, on the 1st. This page
+Five services rotate their credential automatically, monthly, on the 1st. This page
 covers what exists, how to trigger a rotation **on demand** (after an exposure, say), how to
 verify it actually worked.
 
@@ -15,6 +15,7 @@ reverse-engineered from YAML each time. That is what this page is for.
 | ArgoCD | CronJob `argocd-credential-rotator` (ns `cicd`) | `0 0 1 * *` | `secret/argocd/admin` |
 | Prometheus | `observability_rotate_prometheus_basic_auth`, driven by a macOS LaunchAgent | day 1, 00:00 | `secret/k3d-manager/prometheus-basic-auth` |
 | Keycloak | CronJob `keycloak-credential-rotator` (ns `identity`) | `0 0 1 * *` | `secret/keycloak/admin` |
+| LDAP | CronJob `ldap-password-rotator` (ns `identity`; see [ldap-password-rotation.md](ldap-password-rotation.md)) | `0 0 1 * *` (`LDAP_ROTATION_SCHEDULE`) | `secret/ldap/users/<user>` |
 
 ## The ordering invariant
 

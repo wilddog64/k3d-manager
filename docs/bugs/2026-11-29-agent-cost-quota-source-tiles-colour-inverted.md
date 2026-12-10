@@ -1,12 +1,14 @@
 # Agent Cost quota-source tiles show "fresh" in red and "no source" in green
 
 **Status:** OPEN — captured, not triaged
-**Priority:** P3 (proposed; Argon classifies) — the text is right; only the colour is inverted, which reads as an alarm on a healthy source
+**Priority:** P3 (Neon 2026-12-05; was: P3 (proposed; Argon classifies) — the text is right; only the colour is inverted, which reads as an alarm on a healthy s)
+**Triage:** v1.49.0 dashboards batch — operator, 2026-12-05 ("approved"; Neon classification docs/reviews/2026-12-05-v149-bug-triage-neon-classification.md)
+**Branch:** k3d-manager `k3d-manager-v1.49.0`
 **Classified:** P3 by Fable (blind, doc only), 2026-11-29 — correct text and values, only the stat colour is inverted; cosmetic.
 **Introduced by:** `dc1b9172` (v1.47.0 plan 3, `docs/plans/v1.47.0-dispatch-agent-five-hour-window-usage.md`)
 **Should have been caught by:** spec
-**Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-11-29
+**Introducing change reviewed:** no
+**Waiting on:** dispatch — since 2026-12-05
 **Prior art:** exact-slug glob: none; `make find-similar-docs` not run (embeddings credential unavailable this session)
 **Component:** `scripts/etc/argocd/platform-ops/grafana-dashboard-agent-cost.yaml` panels 134 (Claude quota source), 135 (Codex), 136 (agy)
 **Filed:** 2026-11-29, Claude, during P3-E3 live check

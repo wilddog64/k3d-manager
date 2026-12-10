@@ -3,6 +3,7 @@
 **Status:** VERIFIED — live 2026-11-08 on the M5 hub, `deploy/hub` = `61195319` (operator screenshot)
 **Priority:** P2
 **Introduced by:** `8153f9eb` (v1.43.15, Codex spend by session category)
+**Introducing change reviewed:** no
 **Should have been caught by:** offline test
 **Severity:** medium — three cost readings are wrong: a phantom "Value" bar equal to the whole total, unpriced tokens drawn as `$49.1M`, the all-sessions total doubled, and the outside-dispatch share halved
 **Approval:** operator, 2026-11-08 ("File P2, fix after bootstrap")
