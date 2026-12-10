@@ -1,0 +1,15 @@
+artifact: tw-stock-demo v0.0.21 child G live E2 (partial: connector + route + Access; sign-ins pending)
+environment: demo host k3s v1.37.3, cloudflared 2026.12.0 (pinned digest), Cloudflare remotely managed tunnel; probes from m4 (macOS, curl 8.x), 2026-12-10 04:16-04:50Z
+command: operator: make demo-host-install HOST=kgi-vm REF=a6c04fdae8c9511f79957b43deed8e0e3bd837f1; operator on host: sudo bash deploy/demo-host/bootstrap.sh tunnel-token; Claude: unauthenticated curl probes
+rc: 0
+---
+Install (operator): checkout/install/deploy/status PASS; check SKIP: cloudflared (no tunnel token) before token; browser-check HTTP/2 + gzip PASS.
+Access app (operator, Cloudflare): self-hosted, hostname <subdomain>.<zone>, empty path; policy Allow, Include Emails = exactly 2 addresses; IdP One-time PIN only; created before the route.
+tunnel-token (operator, hidden prompt): deployment.apps/cloudflared created, restarted, rolled out. Dashboard: tunnel Healthy, 1 replica, 2026.12.0, linux_amd64, edges tpe02/tpe03/khh01.
+cloudflared log (operator-run, root): 4 connections protocol=http2 to 198.41.192.x / 198.41.200.x (khh01, tpe02); precheck UDP/QUIC FAIL (expected: policy TCP-only, --protocol http2), TCP PASS, api.cloudflare.com:443 PASS.
+Config v1 04:41:50Z: ingress hostname -> http://grafana.stock-demo.svc.cluster.local:3000, catch-all http_status:404, warp-routing disabled.
+Config v2 04:44:54Z: originRequest.access {required: true, teamName: <team>, audTag: [<64-hex AUD>]} (origin-side Access JWT validation on).
+Stranger probe (no cookie, browser UA), after v2: / , /api/health , /api/dashboards/home , /login -> 302 to <team>.cloudflareaccess.com, 0 Grafana content lines. Forged Cf-Access-Jwt-Assertion header on /api/health -> 302 (edge rejects).
+Deployer SA cannot get/list anything in demo-edge (Forbidden) - least-privilege split observed.
+Public-address probe: 7844 closed; 443 answers (302, no decodable cert) but VM listens on 443 only on tailscale0 -> not the VM; open question filed (docs/bugs/2026-12-10-tw-stock-demo-demo-host-public-address-443-answers.md).
+Pending for E2: operator + friend sign in with emailed code and see the dashboard; check line PASS: cloudflared single connector ready + demo-edge probe lines.
