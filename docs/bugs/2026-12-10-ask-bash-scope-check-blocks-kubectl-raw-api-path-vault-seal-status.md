@@ -48,7 +48,8 @@ with `❌ Out of scope` and logs `out-of-scope`; fixed, it prints the stub outpu
 
 ## Found alongside (not this bug)
 
-The same Slack session showed `⚠️ Fix actions require operator role — ran read-only` for the operator's fix question:
-`_effective_make_role` (`scripts/lib/webhook/policy.py:135-143`) caps a relayed /ask at the asker's mapped Slack role,
-and the webhook logged `slack event ignored … reason=unallowlisted` for the asker's ID. Operator to check
-`k3dm-slack-role-map` (a config question first; captured separately only if the map is right and the role still drops).
+The same Slack session showed `⚠️ Fix actions require operator role — ran read-only` for the operator's fix question.
+Cause: the Slack relay sends `X-K3DM-Role: reader` for every `/ask` (`workers/slack-relay/index.js:19`) and
+`_effective_make_role` (`scripts/lib/webhook/policy.py:135-143`) keeps the lower of that and the mapped Slack role, so
+fix mode cannot be reached from Slack by anyone. Recorded on the P1 read-only bug as an operator decision (by design or
+gap), not a defect of this one.
