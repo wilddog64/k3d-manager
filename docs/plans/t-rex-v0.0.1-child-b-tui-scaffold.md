@@ -1,6 +1,6 @@
 # t-rex v0.0.1 child B — source protocol t-rex/v1, Rust scaffold, gates and the read-only TUI
 
-**Status:** LANDED — t-rex@b92ed096 (land 2026-12-10); offline_tested (docs/assets/2026-12-10-trex-b-tui-scaffold-verify.txt), CI green; live E2 partial (no dispatch observed changing state yet); rev 3, 2026-12-10 (Claude); Neon r1 and r2 folded in; redesigned around t-rex's own source protocol; intents approved
+**Status:** LIVE-VERIFIED — t-rex@b92ed096; offline (docs/assets/2026-12-10-trex-b-tui-scaffold-verify.txt), CI green, live E2 (docs/assets/2026-12-10-trex-b-live-e2.txt): a real dispatch appeared and disappeared on landing; rev 3, 2026-12-10 (Claude); Neon r1 and r2 folded in; intents approved
 **Parent:** `docs/plans/t-rex-v0.0.1-live-agent-view.md` (the worker cannot read it: everything needed is inline)
 **Repo / branch:** `t-rex` (private, `wilddog64/t-rex`), branch `v0.0.1` cut from `main` (`9ba6e26`) and pushed before dispatch
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project t-rex --branch v0.0.1 --network` (cargo needs crates.io)

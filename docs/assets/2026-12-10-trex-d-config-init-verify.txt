@@ -26,4 +26,17 @@ Coordinator fix (disclosed): test 4's dangling-symlink-parent case asserted only
  Note: a single-layer M-c/M-b is otherwise masked by the post-open recheck (defence in depth, behaviour correct).
 Nit (not fixed): a config file literally named 'init' (t-rex --config init) is now a usage error.
 CI: green on t-rex@654e87e2 (GitHub Actions, Linux).
-Not yet: live E2 by the operator (needs a rebuild: cargo build --release).
+
+Live E2 (operator ran the script on m4, 2026-12-10 ~21:26Z; release build of t-rex@654e87e2 built at 13:26 PST;
+real config moved aside and restored by an EXIT trap; output captured from the operator's tmux pane):
+  1. t-rex --once, no config: Agents / nothing running / Needs you / nothing waiting /
+     "No sources configured. Run 't-rex init' to create /Users/<user>/.config/t-rex/sources.json, then add a source." exit=0
+  2. t-rex init: "Created .../.config/t-rex/sources.json" + the Next: line, exit=0
+  3. mode: the script's `stat -f '%Lp'` hit GNU stat (Homebrew coreutils first on PATH) and printed fs info (script bug)
+  4. content: {"sources":[]}
+  5. t-rex init again: "init: .../sources.json already exists; not changed" exit=1
+  6. t-rex --once with the empty file: empty view + "No sources configured. Add a source to .../sources.json." exit=0
+  -> config restored (-rw------- sources.json, source k3d-manager intact).
+Mode check redone by Claude (same build, umask 022, /usr/bin/stat): t-rex init --config $TMP/new/t-rex/sources.json
+  -> 700 new, 700 new/t-rex, 600 sources.json.
+Live E2 complete.
