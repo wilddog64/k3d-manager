@@ -5,7 +5,7 @@
 **Approval:** operator 2026-12-10: "so can you spec out the proposal changes and have Fable/Neon review then send me an intents?" (proposal: Cloudflare Tunnel + Access for the friend's browser)
 **Scope exception (approved, operator 2026-12-10: "updating test_demo_host_install_remote.py, and replace two approved test range approved"; replaces the two-range exception approved earlier the same day with "all approved"):** add exactly Cloudflare's 15 published IPv4 ranges (P9) to `allowed_ips` in `tests/test_demo_host.py:932` — the identifier scan otherwise refuses the egress policy. No other assertion change.
 **Intent approved:** operator, 2026-12-10
-**Intent approval words:** "all approved" (operator, 2026-12-10, answering: approve E1/E2 for child F, E1/E2 for child G, and the two Cloudflare ranges in the identifier-scan test)
+**Intent approval words:** "all approved" (operator, 2026-12-10, answering: approve E1/E2 for child F, E1/E2 for child G, and the two Cloudflare ranges in the identifier-scan test); reconfirmed for rev 4 wording (E1 "can only talk to Cloudflare and the dashboard"): "intents approved" (operator, 2026-12-10)
 **Repo / branch:** `tw-stock-demo`, `v0.0.21` (base: child F's landed head)
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project tw-stock-demo`
 **Risk:** high (publishes a hostname for the customer-facing host; security track: the access gate is the product)
