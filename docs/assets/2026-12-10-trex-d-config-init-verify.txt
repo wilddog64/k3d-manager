@@ -25,4 +25,5 @@ Coordinator fix (disclosed): test 4's dangling-symlink-parent case asserted only
  'unsafe permissions' message. Added that assertion; M-c (single layer) then went red (it fails with 'cannot create').
  Note: a single-layer M-c/M-b is otherwise masked by the post-open recheck (defence in depth, behaviour correct).
 Nit (not fixed): a config file literally named 'init' (t-rex --config init) is now a usage error.
-Not yet: CI on t-rex v0.0.1 head; live E2 by the operator (needs a rebuild: cargo build --release).
+CI: green on t-rex@654e87e2 (GitHub Actions, Linux).
+Not yet: live E2 by the operator (needs a rebuild: cargo build --release).

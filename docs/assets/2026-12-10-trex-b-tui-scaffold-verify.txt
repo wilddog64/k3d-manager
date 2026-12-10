@@ -45,3 +45,15 @@ source k3d-manager -> bin/k3dm-trex-source, interval 30 s):
   -> a real open dispatch (trex-d-config-init, Luna) appears with its state. Part 2 (same command after the dispatch
      exits: row changes state or disappears) still owed.
   Observation: the refresh time is printed as a raw epoch (P3, captured separately).
+
+Live E2, part 2 (Claude, m4, 2026-12-10T21:23:20Z, same build and config; after trex-d-config-init landed at t-rex@654e87e2):
+  $ ~/src/gitrepo/personal/t-rex/target/release/t-rex --once
+  Agents
+  k3d-manager
+  nothing running
+  Needs you
+  nothing waiting
+  k3d-manager: refreshed 1796937804
+  exit=0
+  -> the dispatch row seen in part 1 ([working] trex-d-config-init) is gone once the dispatch landed: t-rex reflects a
+     real dispatch's state change end to end (dispatch -> k3dm-trex-source -> t-rex/v1 -> view). Live E2 complete.
