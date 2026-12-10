@@ -15,7 +15,7 @@ fi
 new_bug_docs="$(git diff --cached --name-only --diff-filter=A -- 'docs/bugs/*.md')"
 while IFS= read -r bug_doc; do
    [[ -z "${bug_doc}" ]] && continue
-   if ! git show ":${bug_doc}" | grep -Eq '^\*\*Priority:\*\* P[0-3]\b'; then
+   if ! git show ":${bug_doc}" | grep -E '^\*\*Priority:\*\* P[0-3]\b' >/dev/null; then
       echo "Pre-commit hook: ${bug_doc} needs **Priority:** P0/P1/P2/P3" >&2
       echo "Legend: P0 outage/security now; P1 broken without workaround; P2 degraded with workaround; P3 cosmetic/hygiene." >&2
       exit 1
@@ -51,6 +51,26 @@ if [[ "${K3DM_SKIP_DOC_LINKS:-0}" != "1" && -f "${SCRIPT_DIR}/check-doc-links.py
          echo "Pre-commit hook: broken doc link(s) in staged Markdown — fix the path or anchor" >&2
          echo "  full sweep: make check-doc-links" >&2
          echo "  bypass:     K3DM_SKIP_DOC_LINKS=1 git commit ..." >&2
+         exit 1
+      fi
+   fi
+fi
+
+# Guard: code-owned Markdown blocks stay current when their sources change.
+# Bypass: K3DM_SKIP_DOCS_CHECK=1
+if [[ "${K3DM_SKIP_DOCS_CHECK:-0}" != "1" && -f "${SCRIPT_DIR}/docs-regen.py" ]]; then
+   generated_changes="$(git diff --cached --name-only --diff-filter=ACMRD -- 'bin/k3dm-webhook' 'scripts/lib/webhook/' 'scripts/docs-regen.py')"
+   while IFS= read -r _f; do
+      [[ -n "${_f}" ]] || continue
+      if git show ":${_f}" | grep -F '<!-- generated:' >/dev/null; then
+         generated_changes="${generated_changes}${generated_changes:+$'\n'}${_f}"
+      fi
+   done < <(git diff --cached --name-only --diff-filter=ACMR -- '*.md')
+   if [[ -n "${generated_changes}" ]]; then
+      if ! python3 "${SCRIPT_DIR}/docs-regen.py" --check --root "$(git rev-parse --show-toplevel)"; then
+         echo "Pre-commit hook: generated doc block(s) stale" >&2
+         echo "  fix:    make docs-regen" >&2
+         echo "  bypass: K3DM_SKIP_DOCS_CHECK=1 git commit ..." >&2
          exit 1
       fi
    fi

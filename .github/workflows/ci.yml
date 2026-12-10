@@ -54,6 +54,9 @@ jobs:
       - name: Setup dependencies
         uses: ./.github/actions/setup
 
+      - name: Check generated doc blocks
+        run: make docs-check
+
       - name: Check commit email allowlist
         shell: bash
         env:

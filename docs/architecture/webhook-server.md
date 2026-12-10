@@ -72,37 +72,37 @@ from webhook.policy import (...)
 import webhook.policy as _policy
 ```
 
-The following line counts are the `wc -l` measurements from 2026-12-08. Responsibilities
+Line counts below are generated from the code. Responsibilities
 follow each module's docstring and its functions; dependencies list only intra-package
 imports.
 
+<!-- generated:webhook-modules -->
 | Module | Lines | Responsibility | Intra-package imports |
 |--------|------:|----------------|-----------------------|
-| `webhook/agent.py` | 1120 | AI-agent invocation, question policy, cluster-ask orchestration, mutation and prompt-injection gates | `bug_count`, `commands`, `config`, `log`, `policy`, `proc`, `render` |
-| `webhook/ask_docs.py` | 328 | Bounded, redacted documentation Q&A and source-link replies | `agent`, `bug_count`, `redact` |
-| `webhook/auth.py` | 160 | Keychain/bearer-token resolution, Slack signature verification, and Slack identity mapping | `config`, `log`, `proc` |
-| `webhook/bug_count.py` | 241 | Deterministic routing and formatting for bug-count questions | `proc` |
-| `webhook/cloud_actions.py` | 56 | Shared cloud-session action definitions | — |
-| `webhook/cloud_approval.py` | 216 | Pure state and Slack-card helpers for cloud request approval | — |
-| `webhook/commands.py` | 182 | Status transitions and the privacy-preserving webhook command ledger (the job ledger, not the planned command registry) | `config`, `log` |
-| `webhook/config.py` | 56 | Configuration constants and safe job-directory path handling | — |
-| `webhook/failure_notes.py` | 33 | Small redacted prior-art notes for failed local jobs | `redact` |
-| `webhook/job_output.py` | 56 | Bounded, redacted output reads from webhook job directories | `redact` |
-| `webhook/lifecycle.py` | 634 | Long-running cleanup, Make, upgrade, cluster, resume, and provider-refresh orchestration | `commands`, `config`, `failure_notes`, `log`, `notify_routes`, `proc`, `redact` |
-| `webhook/log.py` | 35 | Redaction-safe logging facade | — |
-| `webhook/make_targets.py` | 127 | `/k3dm` Make target allowlist, argument validation, and role-filtered help | — |
-| `webhook/notify_routes.py` | 75 | Parse and load the operator's Slack notification route allowlist | `cloud_actions` |
-| `webhook/policy.py` | 245 | Authorization, audit, request-rate policy, dynamic action policy, and thread-command roles | `config`, `make_targets` |
-| `webhook/proc.py` | 90 | Fork-safe `posix_spawn` subprocess capture primitive | — |
-| `webhook/redact.py` | 112 | Scrubbing credential-shaped values from untrusted output | — |
-| `webhook/render.py` | 144 | Slack response, bot-thread, question-redaction, and thread-context helpers | `config`, `log`, `redact` |
-| `webhook/smoke.py` | 741 | Browser-emulating SSO and service smoke client without HTTP-server ownership or import-time network side effects | `proc` |
-| `webhook/status.py` | 568 | Read-only cluster/status/diagnostics collection and Slack formatting | `agent`, `commands`, `config`, `proc`, `redact`, `render`, `untrusted`, `vault_status` |
-| `webhook/untrusted.py` | 96 | Fencing and conservative filtering for model-visible untrusted diagnostics | — |
-| `webhook/vault_status.py` | 203 | Bounded, read-only Vault health probes for the cloud diagnostics job | — |
-
-`webhook/__init__.py` is empty and is not part of the module table. `cloud_actions`, `cloud_approval`,
-`config`, `log`, `make_targets`, `proc`, `redact`, `untrusted`, and `vault_status` have no intra-package imports.
+| `webhook/agent.py` | 1185 | AI agent invocation and question policy for k3dm-webhook. | `bug_count`, `codex_egress`, `commands`, `config`, `log`, `policy`, `proc`, `redact`, `render`, `status`, `untrusted` |
+| `webhook/ask_docs.py` | 328 | Read-only Slack Q&A over a bounded, redacted documentation corpus. | `agent`, `bug_count`, `redact` |
+| `webhook/auth.py` | 160 | Authentication helpers for k3dm-webhook. | `config`, `log`, `proc` |
+| `webhook/bug_count.py` | 241 | Deterministic routing and formatting for bug-count questions. | `ask_docs`, `proc` |
+| `webhook/cloud_actions.py` | 56 | Shared cloud-session action definitions. | - |
+| `webhook/cloud_approval.py` | 216 | Pure state and Slack-card helpers for cloud request approval. | - |
+| `webhook/codex_egress.py` | 270 | Per-job CONNECT proxy for sandboxed Codex runs. | `log` |
+| `webhook/commands.py` | 182 | Status transitions and the privacy-preserving webhook command ledger. | `config`, `log` |
+| `webhook/config.py` | 56 | Configuration constants and filesystem-path helpers for k3dm-webhook. | - |
+| `webhook/failure_notes.py` | 33 | Create small, redacted prior-art notes for failed local jobs. | `redact` |
+| `webhook/job_output.py` | 56 | Read bounded, redacted output from webhook job directories. | `redact` |
+| `webhook/lifecycle.py` | 634 | Long-running cluster orchestration for k3dm-webhook. | `commands`, `config`, `failure_notes`, `log`, `notify_routes`, `proc`, `redact` |
+| `webhook/log.py` | 35 | Small, redaction-safe logging facade for the webhook processes. | - |
+| `webhook/make_targets.py` | 127 | Allowlisted Makefile targets reachable from the Slack ``/k3dm`` command. | - |
+| `webhook/notify_routes.py` | 75 | Parse and load the operator's Slack notification route allowlist. | `auth`, `cloud_actions` |
+| `webhook/policy.py` | 245 | Authorization, audit, and request-rate policy for k3dm-webhook. | `config`, `make_targets` |
+| `webhook/proc.py` | 90 | Fork-safe subprocess primitive for k3dm-webhook. | - |
+| `webhook/redact.py` | 112 | Scrub credential-shaped values from untrusted command output. | - |
+| `webhook/render.py` | 144 | Slack response/rendering helpers for k3dm-webhook. | `config`, `log`, `redact` |
+| `webhook/smoke.py` | 741 | Browser-emulating SSO and service smoke client for k3dm-webhook. | `proc` |
+| `webhook/status.py` | 568 | Read-only cluster status collection and Slack formatting for k3dm-webhook. | `agent`, `commands`, `config`, `proc`, `redact`, `render`, `untrusted`, `vault_status` |
+| `webhook/untrusted.py` | 96 | Fencing and conservative filtering for model-visible untrusted diagnostics. | - |
+| `webhook/vault_status.py` | 203 | Bounded, read-only Vault health probes for the cloud diagnostics job. | - |
+<!-- /generated:webhook-modules -->
 
 ### Dependency direction
 
@@ -182,31 +182,36 @@ the selected `MAKE_TARGETS` entry. The effective requirement is the strictest ta
 and dynamic policy. `/slack/events` has its own full-body signature-verification flow and is
 outside these route tables.
 
+<!-- generated:webhook-routes -->
 | Method | Route key | Minimum role |
 |--------|-----------|--------------|
-| POST | `/api/v1/argocd-upgrade` | admin |
-| POST | `/api/v1/cve-remediate` | operator |
-| POST | `/api/v1/cluster` | reader baseline; `kill` operator; `up`/`down` admin |
-| POST | `/api/v1/cluster-status` | reader |
-| POST | `/api/v1/diagnostics` | reader |
-| POST | `/api/v1/hostinger-status` | reader |
-| POST | `/api/v1/cluster-refresh` | operator |
-| POST | `/api/v1/cluster-resume` | admin |
-| POST | `/api/v1/cleanup-stale-sandbox` | admin |
-| POST | `/api/v1/make` | reader baseline; selected target dynamically |
 | POST | `/api/v1/analyze` | operator |
+| POST | `/api/v1/argocd-upgrade` | admin |
 | POST | `/api/v1/ask` | reader |
 | POST | `/api/v1/ask-docs` | reader |
+| POST | `/api/v1/cleanup-stale-sandbox` | admin |
+| POST | `/api/v1/cluster` | reader; _action_policy resolves per action: up/down=admin, kill=operator |
+| POST | `/api/v1/cluster-refresh` | operator |
+| POST | `/api/v1/cluster-resume` | admin |
+| POST | `/api/v1/cluster-status` | reader |
+| POST | `/api/v1/cve-remediate` | operator |
+| POST | `/api/v1/diagnostics` | reader |
+| POST | `/api/v1/hostinger-status` | reader |
+| POST | `/api/v1/make` | reader; _action_policy resolves from MAKE_TARGETS[target]['min_role'] |
 | GET | `/api/v1/health` | reader |
+| GET | `/api/v1/status/` | reader |
 | GET | `/api/v1/test-runs/latest` | reader |
-| GET | `/api/v1/status/` | reader; job-id suffix accepted |
+<!-- /generated:webhook-routes -->
 
 ---
 
 ## What still lives in the monolith
 
-`bin/k3dm-webhook` is **3,476 lines** in the 2026-12-08 measurement. The extracted package
-owns the concerns described above; the entrypoint still contains these definitions:
+<!-- generated:webhook-monolith-size -->
+`bin/k3dm-webhook` is 3476 lines.
+<!-- /generated:webhook-monolith-size -->
+
+The extracted package owns the concerns described above; the entrypoint still contains these definitions:
 
 | Area | Functions/classes still defined in `bin/k3dm-webhook` |
 |------|--------------------------------------------------------|
@@ -268,12 +273,14 @@ the corresponding Makefile target; the route and target-role check are already s
 
 The targets with `confirm: True` are:
 
-| Target | Required confirmation |
-|--------|-----------------------|
-| `e2e-sandbox-provision` | `confirm` |
-| `e2e-runner-unlock` | `confirm` |
-| `fix-delete-pod` | `confirm` |
-| `fix-force-sync` | `confirm` |
+<!-- generated:webhook-confirm-targets -->
+| Target | Minimum role |
+|--------|--------------|
+| `e2e-runner-unlock` | `admin` |
+| `e2e-sandbox-provision` | `admin` |
+| `fix-delete-pod` | `admin` |
+| `fix-force-sync` | `admin` |
+<!-- /generated:webhook-confirm-targets -->
 
 Every relayed slash command is capped at the Slack caller's mapped role. The relay's stamped
 role cannot elevate the caller: `_effective_make_role` applies the caller mapping before the

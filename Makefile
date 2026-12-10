@@ -3,7 +3,13 @@
 
 .DEFAULT_GOAL := help
 
-.PHONY: lint-python component-inventory component-inventory-push
+.PHONY: lint-python component-inventory component-inventory-push docs-regen docs-check
+
+docs-regen:
+	python3 scripts/docs-regen.py
+
+docs-check:
+	python3 scripts/docs-regen.py --check
 
 component-inventory:
 	@bin/k3dm-component-inventory --report
