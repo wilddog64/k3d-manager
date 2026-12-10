@@ -58,6 +58,11 @@ if [[ "$(uname -s)" == "Linux" ]]; then
 %admin  ALL=(root) NOPASSWD: /usr/bin/yum *
 %admin  ALL=(root) NOPASSWD: /usr/bin/microdnf *
 '
+elif [[ "$(uname -s)" == "Darwin" ]]; then
+  _SUDOERS_CONTENT+='# Low Power Mode for bin/k3dm-power-watch (exact arguments only)
+%admin  ALL=(root) NOPASSWD: /usr/bin/pmset -a lowpowermode 1
+%admin  ALL=(root) NOPASSWD: /usr/bin/pmset -c lowpowermode 0
+'
 fi
 
 _mode="install"

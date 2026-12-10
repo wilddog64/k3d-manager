@@ -142,11 +142,31 @@ RULES
 )
   if [[ "$(uname -s)" == Linux ]]; then
     expected+=$'\n%admin  ALL=(root) NOPASSWD: /usr/bin/systemctl *\n%admin  ALL=(root) NOPASSWD: /usr/bin/apt-get *\n%admin  ALL=(root) NOPASSWD: /usr/bin/dnf *\n%admin  ALL=(root) NOPASSWD: /usr/bin/yum *\n%admin  ALL=(root) NOPASSWD: /usr/bin/microdnf *'
+  elif [[ "$(uname -s)" == Darwin ]]; then
+    expected+=$'\n%admin  ALL=(root) NOPASSWD: /usr/bin/pmset -a lowpowermode 1\n%admin  ALL=(root) NOPASSWD: /usr/bin/pmset -c lowpowermode 0'
   fi
   run "$SCRIPT" --dry-run
   [ "$status" -eq 0 ]
   actual=$(printf '%s\n' "$output" | grep -E '^(Defaults:|%admin  ALL=)')
   [ "$actual" = "$expected" ]
+}
+
+@test "install-sudoers: Low Power Mode rules are exact and macOS only" {
+  local stub_bin="${BATS_TEST_TMPDIR}/uname-power" rules
+  mkdir -p "$stub_bin"
+  [[ "$stub_bin" == "$BATS_TEST_TMPDIR/"* ]] || false
+  cat > "$stub_bin/uname" <<'STUB'
+#!/bin/sh
+printf '%s\n' "$FAKE_UNAME"
+STUB
+  chmod +x "$stub_bin/uname"
+  run env PATH="$stub_bin:$PATH" FAKE_UNAME=Darwin "$SCRIPT" --dry-run
+  [ "$status" -eq 0 ]
+  rules="$(printf '%s\n' "$output" | grep 'NOPASSWD:.*pmset')"
+  [ "$rules" = $'%admin  ALL=(root) NOPASSWD: /usr/bin/pmset -a lowpowermode 1\n%admin  ALL=(root) NOPASSWD: /usr/bin/pmset -c lowpowermode 0' ]
+  run env PATH="$stub_bin:$PATH" FAKE_UNAME=Linux "$SCRIPT" --dry-run
+  [ "$status" -eq 0 ]
+  [[ "$output" != *'NOPASSWD: /usr/bin/pmset'* ]]
 }
 
 @test "dry-run scopes Linux package rules to Linux uname" {
