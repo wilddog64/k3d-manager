@@ -718,6 +718,13 @@ function _vault_kv_get_field() {
   return "${_rc}"
 }
 
+function _shopping_cart_seed_payment_key() {
+  local _enc_key=""
+  _enc_key=$(openssl rand -base64 32) || { _err "[acg-up] could not generate payment/encryption key"; return 1; }
+  [[ "${_enc_key}" =~ ^[A-Za-z0-9+/]{43}=$ ]] || { _err "[acg-up] generated payment/encryption key has the wrong shape"; return 1; }
+  _vault_kv_put "{\"key\":\"${_enc_key}\"}" payment/encryption
+}
+
 function shopping_cart_seed_sandbox_vault_kv() {
   _info "[acg-up] Seeding Vault KV with sandbox static secrets..."
   local _seed_addr="${SEED_VAULT_ADDR:-http://localhost:${_vault_local_port}}"
@@ -818,7 +825,7 @@ function shopping_cart_seed_sandbox_vault_kv() {
       _info "[acg-up] Copying payment/encryption from canonical source Vault"
       _vault_kv_put "${_src_json}" payment/encryption
     else
-      _vault_kv_put '{"key":"dmF1bHQtZGV2LXNhbmRib3gtZW5jcnlwdGlvbg=="}' payment/encryption
+      _no_trace _shopping_cart_seed_payment_key
     fi
   fi
 

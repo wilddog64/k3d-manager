@@ -2,6 +2,7 @@
 
 **Date:** 2026-02-27
 **Status:** INFO / Documentation
+**Redacted:** 2026-12-10 — credential values removed (adversary-checks triage); the old values remain in git history and are treated as exposed.
 
 ## Summary
 
@@ -35,7 +36,7 @@ curl -sk -u "${ADMIN_USER}:${ADMIN_PASS}" http://127.0.0.1:8081/api/json
 If typing manually, wrap the credential in single quotes to avoid globbing:
 
 ```bash
-curl -sk -u 'jenkins-admin:tS[M):FY[5x_Qi6.w5:?{}e&' http://127.0.0.1:8081/api/json
+curl -sk -u 'jenkins-admin:<REDACTED>' http://127.0.0.1:8081/api/json
 ```
 
 ## Action

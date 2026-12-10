@@ -3,12 +3,20 @@
 setup() {
   CURL_LOG="$BATS_TEST_TMPDIR/curl.log"
   : >"$CURL_LOG"
+  : >"$BATS_TEST_TMPDIR/openssl.log"
 
   _info() { printf '%s\n' "$*" >&2; }
   _warn() { printf '%s\n' "$*" >&2; }
   _err() { printf '%s\n' "$*" >&2; exit 1; }
   _acg_fail() { printf '%s\n' "$*" >&2; return 1; }
-  export -f _info _warn _err _acg_fail
+  function _no_trace() {
+    local wasx=0
+    case $- in *x*) wasx=1; set +x;; esac
+    "$@"; local rc=$?
+    (( wasx )) && set -x
+    return $rc
+  }
+  export -f _info _warn _err _acg_fail _no_trace
 
   curl() {
     printf '%s\n' "$*" >>"$CURL_LOG"
@@ -162,6 +170,24 @@ setup() {
   }
 
   openssl() {
+    if [[ "$*" == "rand -base64 32" ]]; then
+      printf '%s\n' "$*" >>"$BATS_TEST_TMPDIR/openssl.log"
+      local count=0
+      [[ ! -f "$BATS_TEST_TMPDIR/openssl.count" ]] || count=$(cat "$BATS_TEST_TMPDIR/openssl.count")
+      count=$((count + 1))
+      printf '%s\n' "$count" >"$BATS_TEST_TMPDIR/openssl.count"
+      case "${OPENSSL_KEY_MODE:-}" in
+        malformed) printf 'MALFORMED-SENTINEL\n'; return 0 ;;
+        fail) printf '%043d\n' 0 | tr '0' 'A' | tr '\n' '='; printf '\n'; return 1 ;;
+      esac
+      if [ "$count" -eq 1 ]; then
+        printf '%043d\n' 0 | tr '0' 'A' | tr '\n' '='
+      else
+        printf '%043d\n' 0 | tr '0' 'B' | tr '\n' '='
+      fi
+      printf '\n'
+      return 0
+    fi
     printf 'generated-secret\n'
   }
 
@@ -259,6 +285,7 @@ setup() {
   run shopping_cart_seed_sandbox_vault_kv
   [ "$status" -eq 0 ]
   [ "$(grep -c 'POST .*payment/encryption$' "$CURL_LOG")" -eq 0 ]
+  [ "$(grep -c 'rand -base64 32' "$BATS_TEST_TMPDIR/openssl.log")" -eq 0 ]
 }
 
 @test "reuses existing payment/stripe without PUT" {
@@ -292,9 +319,9 @@ setup() {
   run shopping_cart_seed_sandbox_vault_kv
   [ "$status" -eq 0 ]
   grep -q 'http://source:8200/v1/secret/data/payment/encryption' "$CURL_LOG"
-  grep -Eq 'encryption-from-source.*payment/encryption$' "$CURL_LOG"
-  run grep -q 'dmF1bHQtZGV2LXNhbmRib3gtZW5jcnlwdGlvbg==' "$CURL_LOG"
-  [ "$status" -ne 0 ]
+  [ "$(grep -c 'POST .*payment/encryption$' "$CURL_LOG")" -eq 1 ]
+  grep -E 'POST .*payment/encryption$' "$CURL_LOG" | grep -F 'encryption-from-source'
+  [ "$(grep -c 'rand -base64 32' "$BATS_TEST_TMPDIR/openssl.log")" -eq 0 ]
 }
 
 @test "copies payment/stripe from canonical source instead of writing the placeholder" {
@@ -362,4 +389,69 @@ setup() {
   [ "$status" -ne 0 ]
   [[ "$output" == *"Vault KV write to redis/cart failed"* ]]
   [[ "$output" == *"HTTP 403"* ]]
+}
+
+@test "fallback generates a 32-byte payment/encryption key when absent and no source" {
+  export _vault_local_port=8200 _vault_root_token=root-token TEST_PAYMENT_ENCRYPTION_EXISTS=0
+  local key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+  run shopping_cart_seed_sandbox_vault_kv
+  [ "$status" -eq 0 ]
+  grep -q '^rand -base64 32$' "$BATS_TEST_TMPDIR/openssl.log"
+  [ "$(grep -c 'POST .*payment/encryption$' "$CURL_LOG")" -eq 1 ]
+  grep -E 'POST .*payment/encryption$' "$CURL_LOG" | grep -F -- "-d {\"data\":{\"key\":\"${key}\"}}"
+  [[ "$output" != *"$key"* ]] || false
+}
+
+@test "fallback refuses a malformed generated key" {
+  export _vault_local_port=8200 _vault_root_token=root-token TEST_PAYMENT_ENCRYPTION_EXISTS=0 OPENSSL_KEY_MODE=malformed
+  run shopping_cart_seed_sandbox_vault_kv
+  [ "$status" -ne 0 ]
+  [ "$(grep -c 'POST .*payment/encryption$' "$CURL_LOG")" -eq 0 ]
+  [[ "$output" == *"wrong shape"* ]] || false
+  [[ "$output" != *"MALFORMED-SENTINEL"* ]] || false
+}
+
+@test "fallback fails closed when openssl fails" {
+  export _vault_local_port=8200 _vault_root_token=root-token TEST_PAYMENT_ENCRYPTION_EXISTS=0 OPENSSL_KEY_MODE=fail
+  local key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+  run shopping_cart_seed_sandbox_vault_kv
+  [ "$status" -ne 0 ]
+  [ "$(grep -c 'POST .*payment/encryption$' "$CURL_LOG")" -eq 0 ]
+  [[ "$output" == *"could not generate"* ]] || false
+  [[ "$output" != *"wrong shape"* ]] || false
+  [[ "$output" != *"$key"* ]] || false
+}
+
+@test "two fallback runs write different keys" {
+  export _vault_local_port=8200 _vault_root_token=root-token TEST_PAYMENT_ENCRYPTION_EXISTS=0
+  run shopping_cart_seed_sandbox_vault_kv
+  [ "$status" -eq 0 ]
+  local first
+  first=$(grep -E 'POST .*payment/encryption$' "$CURL_LOG")
+  [[ "$first" == *'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='* ]] || false
+  : >"$CURL_LOG"
+  run shopping_cart_seed_sandbox_vault_kv
+  [ "$status" -eq 0 ]
+  local second
+  second=$(grep -E 'POST .*payment/encryption$' "$CURL_LOG")
+  [[ "$second" == *'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB='* ]] || false
+  [ "$first" != "$second" ]
+}
+
+@test "plugin carries no literal payment key" {
+  local plugin="${BATS_TEST_DIRNAME}/../../plugins/shopping_cart.sh"
+  [ "$(grep -Ec 'key[\\"]*:[\\"]*[A-Za-z0-9+/=]{20,}' "$plugin")" -eq 0 ]
+  grep -Fq 'openssl rand -base64 32' "$plugin"
+  grep -Fq '_no_trace _shopping_cart_seed_payment_key' "$plugin"
+}
+
+@test "fallback key stays out of xtrace" {
+  export _vault_local_port=8200 _vault_root_token=root-token TEST_PAYMENT_ENCRYPTION_EXISTS=0
+  local key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+  set -x
+  run shopping_cart_seed_sandbox_vault_kv
+  set +x
+  [ "$status" -eq 0 ]
+  grep -q '^rand -base64 32$' "$BATS_TEST_TMPDIR/openssl.log"
+  [[ "$output" != *"$key"* ]] || false
 }
