@@ -1,13 +1,13 @@
-## Handoff — 2026-12-10 ~14:55 PST — power watch rev 5 in Neon review — START HERE
+## Handoff — 2026-12-10 ~15:20 PST — power watch rev 6, intents owed — START HERE
 
 - **Operator:** at home, m4. Only they can: approve intents, live checks (unplug m4, iMessage first-run Allow on m5),
   `make install-sudoers` on m4/m5, hub promote, merges. Restarting the session for a Claude Code upgrade.
 
-1. **Laptop power watch** (docs/plans/v1.50.0-laptop-power-watch.md, rev 5 `19ce1975`). Running: Neon review
-   `v150-laptop-power-watch-spec-neon-r2` (brief docs/plans/review-2026-12-10-v150-laptop-power-watch-r2.md; read
-   its result in `~/.local/share/k3d-manager/worktrees/v1.50.0/v150-laptop-power-watch-spec-neon-r2.run/`). Next
-   (Claude): fold findings into rev 6, close the review run, send the operator the 4 intents (E1 offline, E2 unplug
-   m4, E3 iMessage test command, E4 pmset sudo check), then dispatch to Luna. Design: stationary m4/m5 Slack at
+1. **Laptop power watch** (docs/plans/v1.50.0-laptop-power-watch.md, rev 6). Neon r2 review done (exit 0, 6
+   blocking + 6 should + nit, all verified and folded: sudo/pmset stubs in setup, exact-word PROFILE Make check
+   (bare filter bypass proven), independent threshold/text/LPM steps + test 18, plug-in before LPM-off, child
+   stderr discarded, Darwin elif in install_sudoers.bats:145); review run closed. Next: operator approves the 4
+   intents (E1 offline, E2 unplug m4, E3 iMessage test command, E4 pmset sudo check), then dispatch to Luna. Design: stationary m4/m5 Slack at
    unplug/50/20/15/10 + plug-in; at 15% one iMessage (bin/k3dm-imessage-notify, number in Keychain
    `k3dm-imessage-recipient` on m4 and m5, passed to osascript only via env K3DM_IMSG_TO) and Low Power Mode on;
    off at 60% on AC via two exact sudo rules in bin/install-sudoers.sh; mobile m2 only the 10% Slack notice.
@@ -25,7 +25,7 @@
    E2 (friend Viewer account, sign-ins), child F public probe, P2 public-address-443, adversary-checks 2 P2s,
    v1.49.0 owed hub checks.
 
-- **Dispatches:** 0 open build dispatches (WIP 0/3). One running review child (above). Exited Neon review runs from
+- **Dispatches:** 0 open build dispatches (WIP 0/3); no review child running. Exited Neon review runs from
   v149 still listed by `open`; close when convenient.
 - **Owed / carried:** docs-drift children B-D; SC2337 lib-foundation P3; release-groom; MEMORY.md compress;
   gemini-cli formula deprecated (agy cask already installed; repo treats gemini as optional).

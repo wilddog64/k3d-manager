@@ -1,3 +1,4 @@
+- 2026-12-10 ~15:20 PST — Power watch rev 6: Neon r2 findings (6 blocking, 6 should, 1 nit) verified and folded (Make filter bypass and _run_command child stderr reproduced); test 18 + mutants M-t..M-w added; review run closed. Next: intents to operator, then Luna dispatch.
 - 2026-12-10 — Fable + Neon blind reviews of triage-P2 spec and child H spec: all READY WITH FIXES (Neon 3+2 blocking, Fable 1 blocking); all folded into rev 2 of both specs (M-c test fix, ESO :17-19, _no_trace helper for xtrace, key-absent checks, two-run test; child H step-2 selection, full sentence, tag set). Intents sent to operator.
 - 2026-12-10 — Session handoff (Claude Code upgrade restart); prior sections archived to memory-bank/archive/activeContext-2026-12-10.md.
 - 2026-12-10 — Power watch rev 5: iMessage proven from a LaunchAgent on m4 (participant form, number via env, after a one-time "bash" Automation Allow; -1712 timeouts until then). Next: Neon review, then intents.
