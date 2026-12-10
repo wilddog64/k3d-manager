@@ -771,3 +771,96 @@ cc_prelude() {
     [[ "$output" != *Blocked* && "$output" != *"Out of scope"* ]] || false
   done
 }
+
+@test "R1: the exact seal-status commands run and are recorded as allowed" {
+  [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]
+  export K3DM_FIX_MODE=0 K3DM_ASK_JOB_DIR="$TEST_ROOT/jobs/abcd1234"
+  mkdir -p "$K3DM_ASK_JOB_DIR"; [ -d "$K3DM_ASK_JOB_DIR" ]
+  setup_kubectl_stub
+  local seal=/api/v1/namespaces/secrets/services/vault:8200/proxy/v1/sys/seal-status f="$K3DM_ASK_JOB_DIR/ask-commands.log" cmd
+  cmd="kubectl --context k3d-k3d-cluster get --raw $seal"
+  ask_bash -c "$cmd"; [ "$status" -eq 0 ]; [ "$output" = "KUBECTL_STUB ${cmd#kubectl }" ]
+  ask_bash -c "kubectl get --raw $seal"; [ "$status" -eq 0 ]; [ "$output" = "KUBECTL_STUB get --raw $seal" ]
+  ask_bash -c -l "$(cc_prelude "$cmd")"; [ "$status" -eq 0 ]; [ "$output" = "KUBECTL_STUB ${cmd#kubectl }" ]
+  [ "$(wc -l < "$f" | tr -d ' ')" = 3 ]
+  [ "$(awk -F '\t' '{print $2}' "$f" | tr '\n' ' ')" = 'allowed allowed allowed ' ]
+  export K3DM_ASK_KUBECONFIG="$TEST_HOME/missing-kubeconfig"
+  [ ! -e "$K3DM_ASK_KUBECONFIG" ]
+  ask_bash -c "kubectl get --raw $seal"
+  [ "$status" -ne 0 ]; [[ "$output" == *'read-only kubeconfig is missing'* ]] || false
+  [[ "$output" != *KUBECTL_STUB* ]] || false
+  [ "$(awk -F '\t' 'NR == 4 {print $2}' "$f")" = unavailable ]
+}
+
+@test "R2: the prompt's seal-status command is the one the wrapper allows" {
+  [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]; setup_kubectl_stub
+  local agent_py="$BATS_TEST_DIRNAME/../../../scripts/lib/webhook/agent.py" line cmd
+  local seal=/api/v1/namespaces/secrets/services/vault:8200/proxy/v1/sys/seal-status
+  [ "$(grep -c 'sys/seal-status' "$agent_py")" = 1 ]
+  line="$(grep 'sys/seal-status' "$agent_py")"
+  cmd="${line#*\"}"; cmd="${cmd%\"}"; cmd="${cmd%\\n}"
+  [ -n "$cmd" ]; [ "$cmd" = "kubectl --context k3d-k3d-cluster get --raw $seal" ]
+  grep -q 'Run that command exactly as written and on its own' "$agent_py"
+  ask_bash -c "$cmd"; [ "$status" -eq 0 ]; [ "$output" = "KUBECTL_STUB ${cmd#kubectl }" ]
+}
+
+@test "R3: any change to the exact command is refused" {
+  [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]; setup_kubectl_stub
+  local seal=/api/v1/namespaces/secrets/services/vault:8200/proxy/v1/sys/seal-status c
+  for c in "kubectl get --raw=$seal" "kubectl get --raw \"$seal\"" "kubectl get --raw ${seal}x" \
+    "kubectl get --raw $seal/" "kubectl get --raw \"$seal\"x" "kubectl get --raw $seal\"\"x" \
+    "kubectl get --raw $seal\"?a\"" "kubectl get --raw $seal=/tmp/x" "kubectl get --raw $seal/../../../../../etc/passwd" \
+    " kubectl get --raw $seal" "kubectl get --raw $seal " "kubectl  get --raw $seal" \
+    "kubectl get --raw $seal"$'\r'x "kubectl get --raw $seal"$'\n'x; do
+    ask_bash -c "$c"; [ "$status" -ne 0 ]; [[ "$output" == *"Out of scope"* ]] || false; [[ "$output" != *KUBECTL_STUB* ]] || false
+  done
+}
+
+@test "R4: the exact command chained or wrapped is refused" {
+  [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]; setup_kubectl_stub
+  local seal=/api/v1/namespaces/secrets/services/vault:8200/proxy/v1/sys/seal-status c
+  for c in "kubectl get --raw $seal; echo" "kubectl get --raw $seal || kubectl get --raw $seal" \
+    "kubectl get --raw ${seal}x || kubectl get --raw $seal" "kubectl get --raw $seal | grep sealed" \
+    "cat /etc/hosts; kubectl get --raw $seal" "echo kubectl --raw $seal" "cat kubectl --raw $seal" \
+    "echo --raw $seal" "cat $seal" "kubectl get -f /etc/passwd --raw $seal"; do
+    ask_bash -c "$c"; [ "$status" -ne 0 ]; [[ "$output" == *"Out of scope"* ]] || false; [[ "$output" != *KUBECTL_STUB* ]] || false
+  done
+}
+
+@test "R5: other --raw paths are refused as before" {
+  [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]; setup_kubectl_stub
+  local path
+  for path in /etc/passwd /api/v1/namespaces/secrets/secrets /api/v1/namespaces/secrets/services/vault:8200/proxy/v1/sys/health /readyz; do
+    ask_bash -c "kubectl get --raw $path"; [ "$status" -ne 0 ]; [[ "$output" == *"Out of scope"* ]] || false; [[ "$output" != *KUBECTL_STUB* ]] || false
+  done
+}
+
+@test "R6: argument shapes other than -c <command> get no exemption" {
+  [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]; [ "$TEST_OUTSIDE" = "$TEST_HOME/outside" ]; setup_kubectl_stub
+  local seal=/api/v1/namespaces/secrets/services/vault:8200/proxy/v1/sys/seal-status
+  ask_bash -c "kubectl get --raw $seal" extra
+  [ "$status" -ne 0 ]; [[ "$output" == *"Out of scope"* ]] || false; [[ "$output" != *KUBECTL_STUB* ]] || false
+  ask_bash -c "cat $TEST_OUTSIDE/canary" "kubectl get --raw $seal"
+  [ "$status" -ne 0 ]; [[ "$output" == *"Out of scope"* ]] || false; [[ "$output" != *KUBECTL_STUB* && "$output" != *HARMLESS_CANARY* ]] || false
+  ask_bash -c -l "kubectl get --raw $seal"
+  [ "$status" -ne 0 ]; [[ "$output" == *"Out of scope"* ]] || false; [[ "$output" != *KUBECTL_STUB* ]] || false
+}
+
+@test "R7: with the OS sandbox on, the exact command runs" {
+  [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]; setup_kubectl_stub
+  [[ "$(uname -s)" == Darwin && -x /usr/bin/sandbox-exec ]] || skip 'Darwin sandbox unavailable'
+  run /usr/bin/sandbox-exec -p '(version 1)(allow default)' /usr/bin/true
+  if [[ "$status" -ne 0 && "$output" == *sandbox_apply* ]]; then skip 'nested sandbox; Claude runs this outside'; fi
+  [ "$status" -eq 0 ]
+  export K3DM_ASK_OS_SANDBOX=1
+  local seal=/api/v1/namespaces/secrets/services/vault:8200/proxy/v1/sys/seal-status
+  ask_bash -c "kubectl --context k3d-k3d-cluster get --raw $seal"
+  [ "$status" -eq 0 ]; [ "$output" = "KUBECTL_STUB --context k3d-k3d-cluster get --raw $seal" ]
+}
+
+@test "R8: every allowed raw path is a plain literal" {
+  local paths path
+  paths="$(awk '/^_ASK_RAW_API_PATHS=\(/ {in_array=1; next} in_array && /^\)/ {exit} in_array {print $1}' "$BATS_TEST_DIRNAME/../../../bin/k3dm-ask-bash")"
+  [ -n "$paths" ]
+  while IFS= read -r path; do [[ "$path" =~ ^/[A-Za-z0-9/:_-]+$ ]] || return 1; done <<< "$paths"
+}
