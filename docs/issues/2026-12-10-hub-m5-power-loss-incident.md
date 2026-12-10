@@ -61,7 +61,7 @@ Grafana `/api/health` 200.
 
 ## Follow-ups
 
-- [ ] OrbStack starts after login on m5 (bug above; operator-run setting change).
+- [x] OrbStack starts after login on m5: `app.start_at_login: true` set 2026-12-10 (proof at next restart).
 - [ ] Off-host liveness and power alert (bug above).
 - [ ] Add a cold-boot item to the DR drill: power-cycle m5, time unlock → serving, assert no other manual step.
 - [ ] Optional: a stored host key for the Tailscale name, so the fallback path needs no alias.
