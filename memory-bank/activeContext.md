@@ -1,42 +1,46 @@
-## Handoff — 2026-12-09 ~16:20 PST — v1.49.0 promoted, demo host Postgres blocked — START HERE
+## Handoff — 2026-12-09 ~20:55 PST — tw-stock-demo F deployed, G live E2 partial — START HERE
 
-- **Operator:** home tonight. Only they can: hub promote, sudo on kgi-vm, Grafana login/screenshots, approvals.
-  Said "wait for ci" (no pushes until CI on `0975e6ca` is green and promoted).
+- **Operator:** went to bed; back tomorrow morning (PST). Only they can: sign in to the Cloudflare link (and ask the
+  friend to), create the friend's Grafana Viewer account, run root commands on kgi-vm, approvals, hub promote.
 
-1. **v1.49.0 PROMOTED** `0975e6ca` (CI 7/7 green; tag hub-promote/20261210T000425Z; operator: hub-deploy "done").
-   Next for Claude, no operator needed: hub smoke (read-only), readonly-kubeconfig E3, docker-socket live check,
-   codex egress E3 (m5 probe). Operator: codex egress E2 (`/ask codex` cluster question). Then release PR (normal,
-   Copilot, CI, scope check). Never pull m5 past the promoted REF. Detail: memory-bank/progress.md, docs/plans/v1.49.0-*.
-2. **tw-stock-demo v0.0.21 demo host (kgi-vm, friend's VMware, Ubuntu 26.04.1, sudo-rs).** Tailscale grant
-   `group:operator → tag:kgi tcp:30300` saved with tests and confirmed on the VM (netmap count 8). Operator ran
-   `bootstrap.sh install` + `check` (all PASS = child A E2b) from checkout `~/src/gitrepo/bunsiness/tw-stock-demo`
-   (HTTPS origin, `4794e81`, clean). Claude's first `deploy.sh deploy` (as deployer) timed out at 303 s: Grafana
-   Running, **`stock-demo-pg-0` never ready** — new P1 docs/bugs/2026-12-09-tw-stock-demo-demo-host-postgres-apparmor-signal-denied.md
-   (pg_ctl "could not send stop signal: Permission denied", then stuck "in recovery mode"; 177 kernel AppArmor
-   DENIED signal events; AppArmor 5.0.2, k3s runc 1.5.3). Next: /diagnose (red command, kernel DENIED lines via
-   operator sudo or a deployer test pod), fix spec as a v0.0.21 child, proof on kgi-vm. Then redo deploy, child A
-   E2a (Claude) + E3 (operator Grafana screenshot), child B E2–E4. Every kubectl on the VM warns
-   `/etc/rancher/k3s/config.yaml: permission denied` (harmless, k3s multicall kubectl) — capture as P3.
-3. **Child C (one-command install)** docs/plans/tw-stock-demo-v0.0.21-child-c-demo-host-one-command-install.md rev 2
-   READY, intents approved ("approved", incl. Claude's live E3). Fable round 1 READY WITH FIXES, Neon NEEDS REWORK —
-   all folded; proofs P1–P5 (ssh -t tty, sudo-rs, macOS nc: unresolvable = rc 1 like closed). **DISPATCHED** to Luna
-   12-09 ~16:15 PST, slug `tsd-v0021c-demo-host-one-command-install` (tw-stock-demo v0.0.21): watch its exit, then
-   /verify-dispatch (test 12 under /bin/bash 3.2 on m4, shellcheck 0.9.0 image, mutants). Its E2 needs the Postgres fix first.
-4. **Friend access:** waits on operator's talk with friend; ready recipe = share kgi-vm + `autogroup:shared` →
-   tag:kgi tcp:30300 (+ deny 22 test), or group:friend if tagged-node sharing is refused. Viewer account only;
-   no admin before contract. Off-host backup after contract / before KGI intraday collection.
+1. **tw-stock-demo v0.0.21 child G (Cloudflare Tunnel + Access)** — landed `a6c04fda`, offline_tested. Live state:
+   Access app (2 emails, One-time PIN only, empty path) made before the route; token stored by operator at the
+   hidden prompt (copy kept in m4 Keychain item `stock-demo-cloudflared-token`); connector Healthy, 1 replica,
+   2026.12.0, http2 to Taiwan edges; QUIC blocked as designed; route to Grafana with Protect with Access (config v2,
+   access.required true). Stranger probe: every path 302 to Access, no Grafana content. Evidence
+   docs/assets/2026-12-10-tsd-v0021g-live-e2-partial.txt. **Next (operator):** `sudo bash ~/tw-stock-demo/deploy/demo-host/bootstrap.sh check`
+   (want `PASS: cloudflared single connector ready` + demo-edge probe lines); create friend's Viewer account; operator
+   and friend sign in (friend's company mail may filter the code). **Then Claude:** write live E2 asset, mark deployed
+   + live_verified at a6c04fd, set the G spec LIVE-VERIFIED. Claude's ssh user is the deployer SA: Forbidden in
+   demo-edge by design; root reads go through the operator. Run bootstrap from `~/tw-stock-demo` (install checkout,
+   pinned); `~/src/gitrepo/bunsiness/tw-stock-demo` is the operator's own clone.
+2. **Child F (tailnet HTTPS + gzip)** — landed `d2ecfee9`, marked deployed; dashboard rendered on the operator's iPad
+   over tailnet HTTPS (evidence docs/assets/2026-12-10-tsd-v0021f-live-e2.txt). live_verified held for the public
+   probe (child C E3, PUBLIC_ADDR, outside Taiwan market hours). Slowness = trans-Pacific RTT x Grafana bundle, not server.
+   P3 docs/bugs/2026-12-10-tw-stock-demo-readme-grafana-grant-excludes-tagged-operator-devices.md (m4 is tag:k3dm-mac:
+   no Grafana by policy; use iPad or the Cloudflare link).
+3. **New P2** docs/bugs/2026-12-10-tw-stock-demo-demo-host-public-address-443-answers.md — the site's public address
+   answers TCP 443 (302, no decodable cert) though the VM listens on 443 only on tailscale0. Waiting on investigation:
+   probe from a second vantage point (child C E3) and ask the host owner what the router exposes. Read-only only.
+4. **adversary-checks triage** done (docs/security/2026-12-10-adversary-checks-k3d-manager-triage.md): 2 P2 bugs
+   waiting on operator decision — hardcoded payment key fallback (shopping_cart.sh) and committed credential values in
+   two docs. Next: operator compares hub values by hash on the host, rotates if matching; then fix specs. Suggest a
+   baseline of triaged fingerprints.
+5. **v1.49.0** promoted `0975e6ca` (from prior handoff): hub smoke, readonly-kubeconfig E3, docker-socket and codex
+   egress E3 still owed by Claude; codex egress E2 by operator; then release PR. Never pull m5 past the promoted REF.
 
-- **Dispatches:** tw-stock-demo 1/6 (child C running); k3d-manager counter 11/3 (stale; check before next dispatch).
-  Review run `tsd-v0021c-spec-neon` closed.
-- **Owed / carried:** quote-escape P2 intents; dr-drill no-path (N1/N2) at next `DR_DRILL_KEEP=1` run; 4 Dependabot
-  alerts on main (cross-spawn fix on release branch); KGI SUBINDEX market-hours test; Cloudflare/Hostinger
-  outside-in check plan; honeytoken spec; next groom: shellcheck version parity in verification.
-- **Standing facts:** archives `memory-bank/archive/activeContext-2026-12-09.md` (today's earlier blocks),
-  `-2026-12-08b.md`, `-2026-12-08.md`. Hub ssh host `m5-air.local`. Landing model `anthropic/claude-opus-5-5`.
-  kgi-vm identifiers (IP, user, tailnet name) never in repos or memory files. Doc text is pinned by tests: grep
-  `scripts/tests` before editing a doc. Operator's `rm` is `rm -i`: use `rm -f`. Lint shell with CI's shellcheck
-  0.9.0 (pinned image) when verifying. Live evidence lines must match `prior_art.py` `_LIVE_EVIDENCE_RE` plus
-  `**Fix commit:**`. Webhook.bats under bash 3.2 can hang at test 24 (port 17443).
+- **Dispatches:** tw-stock-demo children F and G landed (no open tw-stock-demo dispatches). k3d-manager `open` lists 8
+  exited Neon spec-review runs (v149-*-spec-neon); review children do not count toward WIP; close them when convenient.
+- **Owed / carried:** child C E3 public probe; stuck-sts forced-rollback capture decision; Slack `/ask` read-only
+  decision; P2 seal-status classification; 3 Dependabot PRs (#158, #167, #170); DR drill; KGI SUBINDEX market-hours
+  test; adversary-checks slice 2 (laptops) spec; quote-escape P2 intents; honeytoken spec; groom: shellcheck parity.
+- **Standing facts:** archives `memory-bank/archive/activeContext-2026-12-09b.md` (this evening), `-2026-12-09.md`,
+  `-2026-12-08b.md`. Hub ssh host `m5-air.local`. Landing model `anthropic/claude-opus-5-5`. kgi-vm identifiers (IP,
+  user, tailnet name) and the friend's email never in repos or memory files. The tunnel token never passes through
+  Claude. Doc text is pinned by tests: grep `scripts/tests` before editing a doc. Operator's `rm` is `rm -i`. Lint shell
+  with shellcheck 0.9.0 (pinned image). Live evidence lines must match `prior_art.py` `_LIVE_EVIDENCE_RE` plus
+  `**Fix commit:**`. Every kubectl on kgi-vm warns about `/etc/rancher/k3s/config.yaml` (harmless). The operator often
+  backgrounds long commands with Ctrl+B: wait for the notification.
 
 ## Dispatcher task closeout (standing workflow)
 On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confirm worker exited; (2) run focused tests + regressions, lint, `git diff --check`, `_agent_audit`; (3) commit reviewed uncommitted changes on the task branch; (4) `bin/k3dm-codex-dispatch land --slug <slug> --test '<gates>'` (`--allow-out-of-scope` only if explicitly allowed); (5) push release branch; (6) set bug + memory-bank to `VERIFIED` with SHA and real test results; (7) stop short of `LIVE-VERIFIED` until operator evidence; give the exact safe live check. If a local-server suite fails only because the sandbox cannot bind localhost, report that and rerun with approved permission. Never infer live success from offline tests.
