@@ -1,1 +1,1 @@
-- 2026-12-09 ~16:10 PST — Session handoff; archived earlier 12-09 sections to memory-bank/archive/activeContext-2026-12-09.md. Captured P1 demo-host Postgres AppArmor bug.
+- 2026-12-09 ~16:20 PST — v1.49.0 PROMOTED 0975e6ca (hub-promote/20261210T000425Z); child C dispatched to Luna (tsd-v0021c-demo-host-one-command-install); Neon review run closed; handoff refreshed.
