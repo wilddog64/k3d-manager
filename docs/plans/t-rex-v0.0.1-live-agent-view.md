@@ -1,6 +1,6 @@
 # t-rex v0.0.1 — read-only live view of agent dispatches and the operator queue
 
-**Status:** DRAFT — rev 1, 2026-12-10 (Claude); redesign to an agent-agnostic interface pending (operator 2026-12-10); no intents
+**Status:** DRAFT — rev 2, 2026-12-10 (Claude); children rewritten to the agent-agnostic interface with Neon r1 folded in; Neon r2 next; no intents
 **Project:** `t-rex` (OOB, repo `wilddog64/t-rex`, **private** until security matures; operator 2026-12-10)
 **Stub:** `docs/plans/t-rex-v0.0.1-stub.md` (positioning, build hosts, later releases)
 **Decisions (operator, 2026-12-10):** scope "Yes, as proposed"; language "Rust + Ratatui"; toolchain "rustup, pinned"
@@ -11,24 +11,23 @@
 "t-rex should provide an interface to allow integration with different agents and not tightly couple with
 k3d-manager. Treat k3d-manager as its first contract client." t-rex owns a versioned source protocol (`t-rex/v1`:
 sources are local programs configured by path and argv, each printing one JSON document of items with OSC 7501 states);
-t-rex code never names k3d-manager. The k3d-manager mapping lives in a k3d-manager adapter. Children A and B are being
-rewritten to this design (rev 2) after the Neon review of rev 1.
+t-rex code never names k3d-manager. The k3d-manager mapping lives in a k3d-manager adapter. Children A and B are written to this design
+(rev 2).
 
 ## Goal
 
-One terminal pane on m4 that answers "what are the agents doing and what waits on me", across every project
-k3d-manager dispatches for. v0.0.1 is read-only and local: it runs two existing read-only commands, parses their JSON,
-and draws two panes. No daemon, no network, no hooks, no write actions.
+One terminal pane that answers "what are the agents doing and what waits on me", for any agent or orchestrator that
+can print a `t-rex/v1` document. v0.0.1 is read-only and local: t-rex runs configured source programs, parses their
+documents and draws two panes. No daemon, no network, no hooks, no write actions. k3d-manager is the first source.
 
 ## Children
 
 | Child | Repo | What | Spec |
 |---|---|---|---|
-| A | k3d-manager | `bin/k3dm-codex-dispatch open --json`; `t-rex` row in `scripts/etc/projects.list` | `t-rex-v0.0.1-child-a-dispatch-open-json.md` |
-| B | t-rex | Cargo scaffold, pinned toolchain, gates, CI; the `t-rex` TUI reading child A's JSON and `bin/k3dm-waiting --json` | `t-rex-v0.0.1-child-b-tui-scaffold.md` |
+| A | k3d-manager | First source: `open --json`, adapter `bin/k3dm-trex-source` (emits t-rex/v1), per-repo PR guard in the waiting queue, `t-rex` registry row | `t-rex-v0.0.1-child-a-dispatch-open-json.md` |
+| B | t-rex | Protocol doc `t-rex/v1`, configured sources, Rust scaffold, gates, CI, the read-only TUI | `t-rex-v0.0.1-child-b-tui-scaffold.md` |
 
-Order: A lands first (B's input contract). B dispatches with `--project t-rex` after A lands and the registry row is
-on the branch dispatch reads.
+Order: A lands first (registry row; first producer). B dispatches with `--project t-rex` after A lands.
 
 ## Done before this plan (2026-12-10)
 

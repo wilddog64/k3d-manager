@@ -1,172 +1,234 @@
-# t-rex v0.0.1 child B — Rust scaffold, gates and the read-only two-pane TUI
+# t-rex v0.0.1 child B — source protocol t-rex/v1, Rust scaffold, gates and the read-only TUI
 
-**Status:** DRAFT — rev 1, 2026-12-10 (Claude); not reviewed; no intents
-**Parent:** `docs/plans/t-rex-v0.0.1-live-agent-view.md` (the worker cannot read it: the contract is inline below)
-**Repo / branch:** `t-rex` (private, `wilddog64/t-rex`), branch `v0.0.1` cut from `main` (`9ba6e26`, README only)
+**Status:** DRAFT — rev 2, 2026-12-10 (Claude); Neon r1 folded in; redesigned around t-rex's own source protocol; no intents
+**Parent:** `docs/plans/t-rex-v0.0.1-live-agent-view.md` (the worker cannot read it: everything needed is inline)
+**Repo / branch:** `t-rex` (private, `wilddog64/t-rex`), branch `v0.0.1` cut from `main` (`9ba6e26`) and pushed before dispatch
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project t-rex --branch v0.0.1 --network` (cargo needs crates.io)
-**Depends on:** child A landed (`open --json`); Claude replaces `tests/fixtures/open.json` with a real capture before dispatch
-**Risk:** medium (new codebase; parses text from other programs and draws it in a terminal)
+**Risk:** medium (new codebase; executes configured programs and draws their text in a terminal)
 
 ## Before You Start
 
-The repo holds only `README.md` and `.gitattributes`. Read both. Rust toolchain: install nothing yourself; the pinned
-version in `rust-toolchain.toml` is set by the coordinator (see Proof owed).
+The repo holds only `README.md` and `.gitattributes`; read both. Run cargo with `CARGO_HOME="$TMPDIR/cargo"` (the
+sandbox cannot write `~/.cargo`); `rustup`, the pinned toolchain and `cargo-deny` are already installed by the operator.
 
 ## Goal
 
-A binary `t-rex` that shows, in one terminal, (1) every open agent dispatch across projects and (2) the operator's
-"waiting on you" list, refreshed on a timer. Read-only: it only runs two fixed local commands and reads their JSON
-output. It opens no network socket, writes no file outside its own stderr, and has no action keys besides quit and
-manual refresh.
+t-rex shows, in one terminal, what every agent is doing and what waits on the operator, for **any** agent or
+orchestrator. It knows no agent by name: it runs configured **sources**, local programs that print a document in t-rex's
+own protocol `t-rex/v1`, and draws their items. v0.0.1 is read-only: no network, no shell, no writes, no action keys
+besides quit and refresh.
 
-## Input contract (inline; from k3d-manager)
+## The source protocol t-rex/v1 (t-rex owns it; written to `docs/source-protocol.md`)
 
-The k3d-manager checkout path comes from `--k3dm PATH`, else env `T_REX_K3DM`, else `~/src/gitrepo/personal/k3d-manager`.
+A source prints exactly one JSON object on stdout and exits 0:
+```
+{"schema":"t-rex/v1","generated_ts":<int>,"items":[<item>, ...]}
+```
+Item keys, all present on every item: `id` (string, unique per document, at most 200 chars), `parent` (string or
+null; an item whose parent id is in the same document is drawn under it), `kind` (`"run"` or `"attention"`), `state`
+(`"idle"`, `"working"`, `"done"`, `"blocked"`, `"error"`; the state names follow the OSC 7501 Program Status Protocol),
+`blocked_kind` (`"permission"`, `"question"`, `"auth"`, `"review"`, `"other"` or null), `title` (string), `project`,
+`agent`, `detail` (string or null), `since_ts` (int or null), `progress` (int 0-100 or null).
+Reader rules (t-rex side): unknown top-level or item keys are ignored; an unknown `state` or `blocked_kind` shows as
+`unknown`; `schema` other than `t-rex/v1` is the error `unsupported schema`; a missing required key, wrong type,
+duplicate id or more than 500 items is the error `parse`; a document over 1 MiB is `too large`. All strings are
+untrusted.
 
-**Source 1, dispatches:** argv `[<k3dm>/bin/k3dm-codex-dispatch, open, --json]`. Stdout is one line: a JSON array of
-objects with exactly these keys: `version` (string), `slug` (string), `project` (string), `role` (string, `""` or
-`review`), `agent` (string), `age_days` (integer), `last_event` (string), `started_ts` (integer). Exit 0. Example:
-`[{"version":"v0.0.21","slug":"tsd-v0021h-readme","project":"tw-stock-demo","role":"","agent":"codex","age_days":0,"last_event":"start","started_ts":1797000000}]`
+Example (what k3d-manager's adapter prints; t-rex treats it as any source):
+`{"schema":"t-rex/v1","generated_ts":1797000000,"items":[{"id":"dispatch/v0.0.1/trex-b","parent":null,"kind":"run","state":"working","blocked_kind":null,"title":"trex-b (v0.0.1)","project":"t-rex","agent":"codex","detail":"last codex_usage","since_ts":1797000000,"progress":null},{"id":"waiting/0","parent":null,"kind":"attention","state":"blocked","blocked_kind":"review","title":"fix red CI on release-branch @230af943: test (4)","project":null,"agent":null,"detail":"ci","since_ts":null,"progress":null}]}`
 
-**Source 2, waiting:** argv `[<k3dm>/bin/k3dm-waiting, --json]`. Stdout: a JSON array of objects. Every object has
-`source` (string: `ci`, `dispatches` or `prs`) and `status` (string); most have `action` (string, the one-line next
-step). Other keys vary by source (`branch`, `sha`, `checks`, `url`, `slug`, `version`, `error`); ignore unknown keys.
-Real capture (m4, 2026-12-10T15:52Z, k3d-manager v1.50.0) for `tests/fixtures/waiting.json`:
-`[{"source":"ci","status":"waiting","branch":"k3d-manager-v1.50.0","sha":"230af94328ec6d4d4540fe1cf8b4792cf059627b","checks":["test (4)","test-python"],"url":"https://github.com/wilddog64/k3d-manager/actions/runs/48584818647/job/149288223107","action":"fix red CI on k3d-manager-v1.50.0 @230af943: test (4), test-python"}]`
-A source failure row looks like `{"source":"prs","status":"unknown","error":"CalledProcessError","action":"unknown prs: CalledProcessError"}`.
+## Configuration
 
-Both outputs are **untrusted text**: they contain slugs, branch names and messages written by agents and other people.
+`--config PATH`, else `$XDG_CONFIG_HOME/t-rex/sources.json`, else `$HOME/.config/t-rex/sources.json` (resolved from
+the `HOME` env var; `~` is never expanded by t-rex). Format:
+`{"sources":[{"name":"<1-32 chars [A-Za-z0-9._-]>","argv":["/absolute/path", "arg", ...],"interval_secs":10,"timeout_secs":30}]}`
+Rules: 1-16 sources, unique names; `argv[0]` absolute; `interval_secs` 2-600 (default 10); `timeout_secs` 1-120
+(default 30). The config file and its directory must be owned by the current user and not group- or world-writable,
+else t-rex refuses to start (`config: unsafe permissions`) because the config decides what runs. Missing config: t-rex
+starts with no sources and says how to add one. t-rex never writes the config.
 
 ## Design
 
-Crate layout (one binary crate):
-- `src/sanitize.rs` — `clean(s: &str, max: usize) -> String`: drop every char in C0 (`\u{0}`-`\u{1f}`), DEL
-  (`\u{7f}`) and C1 (`\u{80}`-`\u{9f}`) controls, which removes ESC and so every escape sequence; then truncate to `max`
-  chars (default 120) appending `…` when cut. Every string shown on screen passes through it.
-- `src/source.rs` — `run(argv: &[OsString], timeout: Duration, max_bytes: usize) -> Result<Vec<u8>, SourceError>`:
-  `std::process::Command` with the fixed argv (never a shell, never string-built commands), stdin null, stdout piped,
-  stderr discarded, killed after `timeout` (5 s); output over `max_bytes` (1 MiB) is an error. Non-zero exit is an
-  error. `SourceError` variants: `Spawn`, `Timeout`, `ExitStatus(i32)`, `TooLarge`, `Parse`.
-- `src/model.rs` — serde structs `OpenRow` (the eight keys, all required) and `WaitingRow` (`source`, `status`
-  required; `action`, `slug`, `version`, `branch` optional; unknown keys ignored). Parsing failure is `Parse`, never a
-  panic.
-- `src/ui.rs` — ratatui layout: top pane "Agents" (table: project, version, slug, agent, role, age, last event; review
-  rows dimmed), bottom pane "Waiting on you" (one line per row: source, status, action), status line (last refresh time
-  per source, or that source's error kind in red, e.g. `dispatches: timeout`). A failing source keeps its last good rows
-  and shows the error; it never clears the other pane.
-- `src/main.rs` — args: `--k3dm PATH`, `--interval-dispatch SECS` (default 5, 2..=60), `--interval-waiting SECS`
-  (default 60, 30..=600), `--once`. Keys: `q`/`Esc` quit, `r` refresh both now. Restores the terminal on exit and on
-  panic. `--once` prints a plain-text snapshot of both panes to stdout (sanitized, no colours, no terminal setup) and
-  exits 0, or 1 when every source failed.
+Library crate plus binary: `src/lib.rs` (`#![forbid(unsafe_code)]`, re-exports), `src/main.rs`
+(`#![forbid(unsafe_code)]`, args and terminal), modules:
+- `sanitize.rs` — `clean(s, max) -> String`: drop every `char::is_control()` char (C0, DEL, C1, so ESC and every
+  escape sequence go), bidi controls U+061C, U+200E, U+200F, U+202A-U+202E, U+2066-U+2069, separators U+2028,
+  U+2029, invisible/format chars U+00AD, U+034F, U+200B-U+200D, U+2060, U+FEFF, and tags U+E0000-U+E007F; `\t`,
+  `\n`, `\r` become one space; then at most `max` chars total (counting `chars()`), the last being `…` when cut
+  (default 120). Every displayed string goes through it.
+- `source.rs` — `run(argv, timeout, max_bytes) -> Result<Vec<u8>, SourceError>`: `std::process::Command` with the
+  fixed argv (no shell, no string-built command), stdin null, stderr discarded, its own process group
+  (`CommandExt::process_group(0)`); stdout read on a thread with `.take(max_bytes + 1)`; on timeout or over-size the
+  whole group is killed (`/bin/kill -s KILL -- -<pid>` when pid > 0, then `child.kill()`), then reaped. Precedence:
+  `Timeout`, then `TooLarge`, then `ExitStatus`. `SourceError` is `Spawn`, `Timeout`, `TooLarge`, `ExitStatus(Option<i32>)`
+  (None = killed by a signal), `Parse`, `UnsupportedSchema`. Display strings, exactly: `spawn failed`, `timeout`,
+  `too large`, `exit <n>` / `killed by signal`, `parse`, `unsupported schema`; no stderr or parser text is ever shown.
+- `protocol.rs` — serde types for t-rex/v1 and validation per the reader rules above.
+- `config.rs` — load and validate the config, permission check.
+- `app.rs` — state: per source, its last good items, last refresh time, last error. A failed refresh keeps the last good
+  items and sets the error; it never touches another source.
+- `ui.rs` — ratatui: "Agents" pane (tree: source → project → items of kind `run`, children under parents; state
+  coloured, `blocked` highlighted), "Needs you" pane (every item with state `blocked`, or kind `attention`, from all
+  sources: source, project, title), status line (per source: last refresh time or its error string). Empty panes say
+  `nothing running` / `nothing waiting`.
+- Refresh: one `std::thread` per source loops on its interval, runs `source::run`, parses, and sends the result over
+  `std::sync::mpsc`; the UI thread polls keys with a 100 ms timeout, so keys stay instant while a source runs.
+- Keys: `q`, `Esc`, `Ctrl+C` quit; `r` refreshes all sources now. The terminal is restored on exit and on panic.
+- `--once`: refresh every source once (in parallel, each with its timeout), print a plain sanitized snapshot of both
+  panes and the status line to stdout, no terminal setup; exit 0, or 1 when every source failed or there are none.
+  Invalid arguments or out-of-range values exit 2.
 
-Dependencies (exact versions pinned in `Cargo.lock`, committed): `ratatui`, `crossterm`, `serde` (derive),
-`serde_json`. Nothing else at runtime; dev-only crates allowed for tests. No async runtime, no HTTP or socket crate.
+Dependencies (exact versions in committed `Cargo.lock`): `ratatui`, `crossterm`, `serde` (derive), `serde_json`. No
+other runtime crates. Dev-only crates allowed for tests (e.g. `tempfile`).
 
 ## Gates and CI
 
-- `rust-toolchain.toml`: `channel = "<pinned version>"`, components `rustfmt`, `clippy`.
-- `deny.toml`: advisories deny; licenses allow MIT, Apache-2.0, Unicode-3.0, BSD-2/3-Clause, Zlib, ISC; bans: deny
-  `reqwest`, `hyper`, `tokio`, `openssl`, `native-tls`, `ureq`, `curl`; sources: crates.io only.
-- `.github/workflows/ci.yml`: on push and pull_request; `permissions: contents: read`; one `ubuntu-latest` job and one
-  `macos-14` job: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --locked`; one
-  `cargo deny check` step via `EmbarkStudios/cargo-deny-action@v2`. Actions pinned to tags (`actions/checkout@v4`).
+- `rust-toolchain.toml`: `channel = "<pinned version from Proof owed>"`, components `rustfmt`, `clippy`.
+- `deny.toml` (cargo-deny v2 schema): `[advisories]` default deny; `[licenses] allow = ["MIT", "Apache-2.0",
+  "Unicode-3.0", "BSD-2-Clause", "BSD-3-Clause", "Zlib", "ISC"]`; `[bans] deny = ["reqwest", "hyper", "hyper-util",
+  "tokio", "async-std", "smol", "openssl", "native-tls", "rustls", "ureq", "curl", "socket2"]` (not `mio`, which
+  crossterm needs); `[sources]` crates.io only.
+- `.github/workflows/ci.yml`: push and pull_request; `permissions: contents: read`; one `ubuntu-latest` job: `cargo fmt
+  --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --locked`, `cargo deny check` via
+  `EmbarkStudios/cargo-deny-action@v2`; actions pinned to tags (`actions/checkout@v4`). macOS is verified locally on
+  m4 (macOS runners cost ten times the minutes on a private repo).
 - `.gitignore`: `/target`.
 
 ## Tests (names exact; `cargo test`)
 
-Unit tests in each module plus `tests/` integration tests with fixtures `tests/fixtures/open.json`,
-`tests/fixtures/waiting.json` (the captures above) and stub scripts written into a temp dir per test.
-1. `sanitize_strips_escape_sequences` — input with `\x1b[31m`, `\x1b]0;title\x07`, `\x9b2J`, `\r`, `\n`, `\t`: output
-   contains no char below U+0020, no U+007F, no U+0080-U+009F; printable text kept.
-2. `sanitize_truncates_long_fields` — 500-char input → 120 chars ending in `…`.
-3. `model_parses_open_fixture` and `model_parses_waiting_fixture` — fixtures parse; field values match.
-4. `model_rejects_open_row_missing_key` — an object without `slug` → `Parse`, no panic.
-5. `model_ignores_unknown_waiting_keys` — extra keys accepted.
-6. `source_times_out` — stub that sleeps 30 s, timeout 1 s → `Timeout` within 3 s, child killed.
-7. `source_refuses_oversized_output` — stub printing 2 MiB → `TooLarge`.
-8. `source_nonzero_exit_is_error` — stub exits 3 → `ExitStatus(3)`.
-9. `source_never_uses_a_shell` — stub path containing a space and `;` runs as one argv element (the stub records its
-   `$0`); a second file named after the `;` suffix is never created.
-10. `once_snapshot_shows_both_panes` — `t-rex --once --k3dm <tmp>` with stub `bin/k3dm-codex-dispatch` and
-    `bin/k3dm-waiting` printing the fixtures: stdout contains the slug, project and the CI action text; exit 0.
-11. `once_snapshot_sanitizes_hostile_text` — stubs print a slug and action containing `\x1b]52;c;Zm9v\x07` (clipboard
-    write) and `\x1b[2J`: stdout contains no ESC byte (0x1b) and no BEL (0x07).
-12. `once_snapshot_survives_one_failed_source` — dispatch stub exits 1, waiting stub prints the fixture: waiting rows
-    shown, status shows `dispatches: exit 1`, exit 0; both failing → exit 1.
-13. `ui_renders_with_test_backend` — ratatui `TestBackend` 100x30 renders both pane titles and one row each from the
-    fixtures.
-14. `static_no_network_or_shell` — a test that reads `src/**/*.rs` and asserts no `std::net`, `TcpStream`,
-    `UdpSocket`, `"sh"`, `"bash"`, `"-c"` and no `Command::new` outside `source.rs`.
+Unit tests in modules; integration tests in `tests/` with fixtures and stub sources written into a temp dir per test.
+1. `sanitize_strips_controls_and_escapes` — input with `\x1b[31m`, `\x1b]52;c;Zm9v\x07`, `\u{9b}2J`, `\x7f`, `\r`,
+   `\n`, `\t`: no char with `is_control()`, text kept, whitespace collapsed to spaces.
+2. `sanitize_strips_bidi_invisible_and_tags` — `\u{202e}`, `\u{2066}`, `\u{200b}`, `\u{2028}`, `\u{feff}`,
+   `\u{e0041}`: all removed.
+3. `sanitize_truncates_by_chars` — 500 ASCII chars → exactly 120 chars ending `…`; 200 multi-byte chars (e.g. `測`)
+   → 120 chars, valid UTF-8.
+4. `protocol_parses_example` — the example above parses; field values match; the child lands under no parent.
+5. `protocol_rejects_bad_documents` — missing `title`, `progress` 101 typed as string, duplicate ids, 501 items →
+   `Parse`; `schema` `t-rex/v2` → `UnsupportedSchema`; unknown keys and unknown `state` accepted (`unknown`).
+6. `config_validates_and_checks_permissions` — relative `argv[0]`, duplicate names, interval 1, 17 sources → error;
+   a group-writable config file → `unsafe permissions`; a valid 0600 file → loads.
+7. `source_times_out_and_kills_the_group` — stub `sleep 30 & echo $! > "$PIDFILE"; wait`, timeout 1 s → `Timeout`
+   within 3 s; the grandchild pid is gone.
+8. `source_caps_output` — stub writing 2 MiB → `TooLarge` (not `ExitStatus`) and t-rex memory stays bounded (read
+   stops at 1 MiB + 1).
+9. `source_exit_and_signal` — stub `exit 3` → `ExitStatus(Some(3))`; stub `kill -9 $$` → `ExitStatus(None)`.
+10. `source_never_uses_a_shell` — stub path with a space and `;` in its file name, `argv[1]` =
+    `"; touch <abs sentinel in temp dir>"`: `run` returns Ok, the stub records `$0` == argv[0] and `$1` == argv[1],
+    the sentinel does not exist. Positive control in the same test: `sh -c "<joined>"` does create the sentinel.
+11. `once_shows_items_from_two_sources` — config with two stub sources printing protocol documents (one with a
+    parent/child pair): stdout has both sources' titles, the child under its parent, the blocked item in "Needs you";
+    exit 0; stubs saw exactly their configured argv.
+12. `once_sanitizes_hostile_text` — a source whose titles, ids, project and detail contain `\x1b]52;c;Zm9v\x07`,
+    `\x1b[2J`, `\u{9b}2J` and `\u{202e}`: stdout has no byte 0x1b, 0x07, 0x9b and no U+202E.
+13. `once_survives_failed_sources` — one source exits 1, the other prints a document: its items shown, status shows
+    `exit 1`; reversed roles too; all sources failing → exit 1; no config → exit 1 with the how-to line.
+14. `app_keeps_last_good_items_on_error` — feed app state a good result then an error for the same source: items kept,
+    error shown; the other source untouched.
+15. `ui_renders_with_test_backend` — ratatui `TestBackend` 100x30: both pane titles, one run item, one needs-you item,
+    the empty-pane texts when there are no items.
+16. `static_no_network_no_shell_no_unsafe` — walks `Path::new(env!("CARGO_MANIFEST_DIR")).join("src")` recursively,
+    asserts it scanned `main.rs`, `lib.rs`, `source.rs`; no `std::net`, `std::os::unix::net`, `TcpStream`,
+    `TcpListener`, `UdpSocket`, `UnixStream`, `UnixListener`, `"sh"`, `"bash"`, `"-c"`; `Command` only in `source.rs`;
+    `#![forbid(unsafe_code)]` present in `main.rs` and `lib.rs`.
 
 ## Files
 
-All new in the t-rex repo: `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `deny.toml`, `.gitignore`,
-`.github/workflows/ci.yml`, `src/main.rs`, `src/sanitize.rs`, `src/source.rs`, `src/model.rs`, `src/ui.rs`,
-`tests/fixtures/open.json`, `tests/fixtures/waiting.json`, `tests/snapshot.rs`, `tests/source.rs`; `README.md` gains a
-"Run" section (build, `t-rex --once`, keys) without host names or addresses.
+| File | Change |
+|---|---|
+| `Cargo.toml` | new |
+| `Cargo.lock` | new |
+| `rust-toolchain.toml` | new |
+| `deny.toml` | new |
+| `.gitignore` | new |
+| `.github/workflows/ci.yml` | new |
+| `docs/source-protocol.md` | new: t-rex/v1 as specified above |
+| `src/lib.rs` | new |
+| `src/main.rs` | new |
+| `src/sanitize.rs` | new |
+| `src/source.rs` | new |
+| `src/protocol.rs` | new |
+| `src/config.rs` | new |
+| `src/app.rs` | new |
+| `src/ui.rs` | new |
+| `tests/fixtures/example.json` | new: the example document above |
+| `tests/once.rs` | new |
+| `tests/source.rs` | new |
+| `tests/static_scan.rs` | new |
+| `README.md` | gains "Run" and "Write a source" sections (config example with a placeholder path, no host names) |
 
 ## Proof owed before dispatch
 
-- Rust toolchain: operator installs rustup on m4; Claude records `rustc --version` and pins that exact version in the
-  spec and in `rust-toolchain.toml` guidance (host m4, date).
-- Crate versions: current releases of ratatui, crossterm, serde, serde_json checked on crates.io at dispatch; recorded
-  here; `cargo deny check` clean on them.
-- `open --json` real capture replaces the inline example (after child A lands).
+- Operator installs rustup and `cargo-deny` on m4; Claude records `rustc --version` and `cargo deny --version` (host,
+  date) and pins that toolchain in this spec.
+- Current crates.io versions of ratatui, crossterm, serde, serde_json, recorded; `cargo deny check` clean on them.
+- Branch `v0.0.1` pushed to `origin` in t-rex; k3d-manager child A landed (registry row) so `--project t-rex` resolves.
 
 ## Rules
 
-- `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --locked`, `cargo deny check` all pass.
-- No `unsafe`. No `unwrap()`/`expect()` on data from a source. LF endings.
+- All four gates pass; `#![forbid(unsafe_code)]`; no `unwrap()`/`expect()` on data from a source or the config. LF.
 
 ## What NOT to Do
 
+- Do NOT name k3d-manager or any agent product in code; t-rex knows only sources and t-rex/v1.
 - Do NOT add network, async, HTTP or socket crates; do NOT call a shell; do NOT build command strings.
-- Do NOT add keys or commands that change anything (no land, abandon, promote, open-URL or copy actions).
-- Do NOT write files (no config, cache or log files) in v0.0.1.
-- Do NOT put host names, IPs, user names or emails in code, README or fixtures beyond the capture given above.
+- Do NOT add keys or commands that change anything; do NOT write files (config, cache, logs).
+- Do NOT put host names, IPs, user names or emails anywhere.
 - Do NOT run git add, commit or push; do NOT create a PR; do NOT skip hooks.
 
 ## Definition of Done
 
-- [ ] All files above; all four gates pass locally; tests 1-14 present by name and passing.
+- [ ] All files in the table; four gates pass; tests 1-16 present by name and passing.
 - [ ] Changes left in the working tree; list every file. (Coordinator's commit message:
-      `feat: v0.0.1 read-only two-pane agent and waiting view`.)
+      `feat: v0.0.1 source protocol t-rex/v1 and read-only agent view`.)
 
 ## Acceptance
 
 ```yaml
 must:
   - id: M1
-    text: t-rex shows open dispatches across projects and the waiting-on-you rows from the two fixed local commands, refreshing on its timers, and --once prints the same as a plain snapshot
+    text: t-rex runs each configured source on its interval and shows run items as a tree per source and project, and blocked or attention items in a Needs-you pane; --once prints the same snapshot
   - id: M2
-    text: a failing, slow, oversized or malformed source shows its error kind and keeps the other pane working
+    text: a failing, slow, oversized, malformed or wrong-schema source shows its error string, keeps its last good items, and never affects another source or blocks the keys
   - id: M3
-    text: the repo has pinned toolchain and lockfile and four gates (fmt, clippy -D warnings, test --locked, cargo deny) in CI with read-only permissions
+    text: the protocol is documented in the repo, and the repo has a pinned toolchain, a committed lockfile and four gates in CI with read-only permissions
 must_not:
   - id: N1
-    text: any control character or escape sequence from source text reaches the terminal
-    red_on_prefix: tests 1, 11 red on a mutant M-a (clean() returns its input unchanged) and M-b (strip only ESC, keep C1 0x9b); the repo has no code before this child, so pre-fix = the empty crate (all tests absent/red)
+    text: any control, escape, bidi, invisible or tag character from source text reaches the terminal
+    red_on_prefix: no code exists before this child (all tests absent); mutants M-a (clean returns its input) red on 1, 2, 12; M-b (keep C1) red on 1, 12; M-c (keep bidi) red on 2, 12
   - id: N2
-    text: t-rex runs a shell, builds a command string, or opens a network socket
-    red_on_prefix: tests 9, 14 red on mutants M-c (Command::new("sh").arg("-c")) and M-d (add a std::net::TcpStream use in main.rs)
+    text: t-rex runs a shell, builds a command string, opens a socket, uses unsafe, or names an agent product
+    red_on_prefix: mutants M-d (Command::new("sh").arg("-c")) red on 10, 16; M-e (std::net::TcpStream use) red on 16; M-f (remove forbid(unsafe_code)) red on 16
   - id: N3
-    text: a bad source crashes t-rex, hangs it, or blanks the other pane
-    red_on_prefix: tests 4, 6, 7, 12 red on mutants M-e (unwrap the parse), M-f (no timeout), M-g (no size cap), M-h (clear both panes on error)
+    text: a bad source crashes or hangs t-rex, leaks its child processes, or blanks other sources
+    red_on_prefix: mutants M-g (unwrap the parse) red on 5, 13; M-h (no timeout) red on 7; M-i (kill only the child, not the group) red on 7; M-j (no size cap) red on 8; M-k (clear all sources on one error) red on 14
+  - id: N4
+    text: an unsafe config (group- or world-writable, relative argv[0]) is accepted
+    red_on_prefix: mutant M-l (skip the permission check) red on 6
 evidence:
   - id: E1
     kind: offline
-    proves: [M1, M2, M3, N1, N2, N3]
-    command: by Claude - on m4 outside the worker sandbox, cargo fmt --check, clippy -D warnings, cargo test --locked, cargo deny check; mutants M-a..M-h applied (count==1) and each red on its named test; CI green on the pushed branch (both OS jobs)
-    intent: "Tests on a laptop show that the new t-rex screen lists what each agent is running in every project and what is waiting on you, keeps working when one of its sources fails, never lets text from an agent run control your terminal, and cannot run a shell or reach the network."
+    proves: [M1, M2, M3, N1, N2, N3, N4]
+    command: by Claude - on m4 outside the worker sandbox, cargo fmt --check, clippy -D warnings, cargo test --locked, cargo deny check; mutants M-a..M-l applied (count==1) and each red on its named test; CI green on the pushed branch
+    intent: "Tests on a laptop show that t-rex shows what each agent is running and what is waiting on you, from any program that speaks its documented format, keeps working when one of those programs fails or hangs, never lets their text control your terminal, refuses a settings file someone else could change, and cannot run a shell or reach the network."
   - id: E2
     kind: live
-    proves: [M1]
-    command: by the operator - in a tmux pane on m4, cargo run --release, then watch a real dispatch appear and a waiting item change; q quits and the terminal is restored
-    intent: "You open t-rex in a terminal pane and see your real agent runs and waiting items update by themselves, and quitting leaves your terminal as it was."
+    proves: [M1, M2]
+    command: by the operator - on m4, a sources.json pointing at k3d-manager's bin/k3dm-trex-source; cargo run --release --locked -- --once (both panes filled within the timeouts), then the TUI in a tmux pane: a real dispatch appears and changes state, r refreshes, q quits and the terminal is restored
+    intent: "You point t-rex at k3d-manager, see your real agent runs and waiting items update by themselves in a terminal pane, refresh them by hand, and quitting leaves your terminal as it was."
 interface:
-  - binary t-rex with --k3dm, --interval-dispatch, --interval-waiting, --once; keys q, Esc, r
+  - binary t-rex: --config, --once; keys q, Esc, Ctrl+C, r
+  - docs/source-protocol.md (t-rex/v1)
 ```
 
 ## Review history
 
-- rev 1 (Claude, 2026-12-10).
+- rev 1 (Claude, 2026-12-10): fixed two-command TUI.
+- rev 2 (Claude, 2026-12-10): operator principle "t-rex should provide an interface to allow integration with different
+  agents and not tightly couple with k3d-manager" -> t-rex/v1 protocol, configured sources, no product names. Neon r1
+  (NEEDS REWORK, 8 blocking) folded in: per-source timeouts and background refresh threads; process-group kill, bounded
+  reads, error precedence and signal exit; sanitizer extended to bidi/invisible/tags with char-count truncation and
+  matching tests; `src/lib.rs`; Files as a table; `CARGO_HOME` in the sandbox and cargo-deny in Proof owed; shell test
+  with an absolute sentinel and positive control; static scan with a scanned-files control, more banned tokens and
+  `forbid(unsafe_code)`; contract types; `HOME`-based paths; fixture variety; SPDX list and bans corrected; Ctrl+C;
+  last-good-items test; exact error strings; Linux-only CI with macOS verified locally; exit 2 for bad arguments.
