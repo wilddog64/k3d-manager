@@ -20,4 +20,13 @@ login. Details, sources and research in the ideas row.
 - Language and TUI toolkit; where the collector runs (m4, m5 or both); how the TUI reaches it.
 - Safety rules (ideas row item 5): reports are untrusted, control characters rejected, no write-back, source labelled,
   notifications rate-limited, secret filter at the collector, no action from a report.
+- Language: Rust with Ratatui (Claude's recommendation 2026-12-10; operator to confirm): memory-safe parsing of untrusted
+  reports, one binary per OS, herdr precedent, `osc7501-rs` crate; pinned `Cargo.lock`, `cargo test`, `clippy`, `cargo
+  deny` as gates. Targets: macOS arm64 first (all three Macs), Linux next, Windows later (no tmux there).
+- Builds (operator, 2026-12-10: "we can use vagrant/virtualbox to build the plaform specific binaries"): local builds,
+  no CI minutes on a private repo. m4 has VirtualBox 7.2.22 and Vagrant 2.4.9 on arm64: VirtualBox on Apple Silicon runs
+  arm64 guests only (Linux arm64, Windows 11 on Arm), not x86_64. So: macOS binary built natively on the Mac (macOS
+  cannot run as a VirtualBox guest); Linux arm64 and Windows-on-Arm in Vagrant boxes; x86_64 Linux by cross-compiling
+  (`cargo-zigbuild` or a musl target) or an OrbStack amd64 machine (Rosetta); x86_64 Windows by cross-compile or a later
+  CI runner. Pin Vagrant box versions like images.
 - Prerequisite in k3d-manager: stop `bin/k3dm-waiting` listing old review runs as "land or abandon".
