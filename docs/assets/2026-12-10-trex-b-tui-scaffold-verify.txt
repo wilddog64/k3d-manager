@@ -31,3 +31,17 @@ M-n tree walk without the cycle set: red on 14b
 scope: land reported in-scope (20 files, all in the spec Files table)
 CI: green on t-rex@b92ed096 (run on v0.0.1, ubuntu-latest: fmt, clippy, test --locked, cargo-deny all success)
 not yet: live E2 by the operator
+
+Live E2, part 1 (operator, m4, 2026-12-10 ~20:59Z; t-rex release build from b92ed096; config ~/.config/t-rex/sources.json,
+source k3d-manager -> bin/k3dm-trex-source, interval 30 s):
+  $ ~/src/gitrepo/personal/t-rex/target/release/t-rex --once
+  Agents
+  k3d-manager
+    t-rex
+      [working] trex-d-config-init (v0.0.1)
+  Needs you
+  nothing waiting
+  k3d-manager: refreshed 1796937196
+  -> a real open dispatch (trex-d-config-init, Luna) appears with its state. Part 2 (same command after the dispatch
+     exits: row changes state or disappears) still owed.
+  Observation: the refresh time is printed as a raw epoch (P3, captured separately).
