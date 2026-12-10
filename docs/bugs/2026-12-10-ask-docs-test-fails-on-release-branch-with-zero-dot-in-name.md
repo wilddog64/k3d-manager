@@ -1,11 +1,10 @@
 # `test_ask_docs.py`: date-mode test fails on any branch whose name contains `0.` (blocks every push to k3d-manager-v1.50.0)
 
-**Status:** OPEN — found 2026-12-10 when the first push to `k3d-manager-v1.50.0` was refused by the pre-push hook
+**Status:** LANDED — 2026-12-10 on k3d-manager-v1.50.0 (fix spec `docs/plans/fix-ask-docs-test-link-ref-pin.md`, Claude-implemented by operator choice); found when the first push to `k3d-manager-v1.50.0` was refused by the pre-push hook
 **Priority:** P1 (proposed; Neon classifies) — test-only, but it refuses every push and land on the v1.50.0 branch
 **Introduced by:** b5500db2 (v1.40.0, branch-aware source links); latent until a branch name contained `0.`
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-10
 **Prior art:** `make find-similar-docs` — none above threshold; exact-slug ls — no match
 
 ## What happens

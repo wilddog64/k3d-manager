@@ -1,6 +1,6 @@
 # Fix: pin the source-link ref in the ask-docs date-mode test (branch names containing `0.`)
 
-**Status:** READY — rev 1, 2026-12-10 (Claude); intent approved
+**Status:** LANDED — implemented by Claude, not dispatched (operator 2026-12-10: "go ahead for 2"; dispatch needed a pushed branch that this bug blocked); E1 offline evidence docs/assets/2026-12-10-v150-ask-docs-link-pin-verify.txt; rev 1, intent approved
 **Bug:** `docs/bugs/2026-12-10-ask-docs-test-fails-on-release-branch-with-zero-dot-in-name.md` (P1 proposed)
 **Approval:** operator 2026-12-10: "yes" to "write a short spec for the test_ask_docs.py link-pin fix and dispatch it to Luna on v1.50.0"
 **Intent approval words:** "E1 approved" (operator, 2026-12-10, replying to the E1 intent as sent)

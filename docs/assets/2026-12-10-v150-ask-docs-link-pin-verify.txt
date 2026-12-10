@@ -1,0 +1,5 @@
+v150 ask-docs link-pin verify (Claude, m4, 2026-12-10T14:44:13Z, branch k3d-manager-v1.50.0; operator approved Claude implementing directly: 'go ahead for 2')
+diff: test signature + monkeypatch.setenv(K3DM_ASK_DOCS_LINK_REF, main), 2 lines
+post-fix: test_ask_docs.py 45 passed
+pre-fix (full file, cached real branch ref): test_recent_kind_sources_mode_prints_date_for_date_selected_docs failed, 1 failed 44 passed; alone it passes (tmp repo -> main), so the full-file run is the red check
+M-a date-mode prints score 0.91 (count==1): test_recent_kind_sources_mode_prints_date_for_date_selected_docs failed; restored, diff only the test file

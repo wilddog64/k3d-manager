@@ -488,7 +488,8 @@ def test_recent_kind_without_done_intent_keeps_open_docs(tmp_path):
     assert "docs/bugs/2026-10-08-open.md" in reply
 
 
-def test_recent_kind_sources_mode_prints_date_for_date_selected_docs(tmp_path):
+def test_recent_kind_sources_mode_prints_date_for_date_selected_docs(tmp_path, monkeypatch):
+    monkeypatch.setenv("K3DM_ASK_DOCS_LINK_REF", "main")
     root = tmp_path / "repo"
     _write_recent_fixture(root)
     old_root = ask_docs.REPO_ROOT
