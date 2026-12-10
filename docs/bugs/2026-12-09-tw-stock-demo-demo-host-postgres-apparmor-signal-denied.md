@@ -50,7 +50,10 @@ preemption); Postgres cannot (postmaster SIGINT/SIGUSR1/SIGKILL to its children,
 ssh <demo-host> 'journalctl -k --since -10min -o cat | grep -c "apparmor=\"DENIED\" operation=\"signal\".*peer=\"cri-containerd.apparmor.d//&unconfined\""; KUBECONFIG=$HOME/.kube/config kubectl -n stock-demo get pod stock-demo-pg-0 --no-headers'
 ```
 
-Red = count > 0 and `stock-demo-pg-0` `0/1`. Green = count 0 and `1/1`. Last 2 h on 2026-12-10: 407 DENIED, of which
+Red = count > 0 and `stock-demo-pg-0` `0/1`. Green (after a fix that only changes stock-demo pods) = no DENIED line with
+`profile="stock-demo-default` or `comm="postgres"`/`comm="pg_ctl"`, and `1/1`; kube-system Go pods keep their SIGURG denials
+until k3s updates, so the all-container count above does not reach 0. Fix spec:
+`docs/plans/tw-stock-demo-v0.0.21-child-d-demo-host-apparmor-stacked-signal.md` (option A, operator 2026-12-10). Last 2 h on 2026-12-10: 407 DENIED, of which
 signal from postgres 354 (urg 251, int 91, pwr 5, kill 4, usr1 2), pg_ctl int 1, Go programs 17 (urg); pod `0/1 Running 1`
 (control: grafana `1/1 Running 0`, same label, unaffected).
 
