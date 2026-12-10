@@ -26,8 +26,10 @@ documents and draws two panes. No daemon, no network, no hooks, no write actions
 |---|---|---|---|
 | A | k3d-manager | First source: `open --json`, adapter `bin/k3dm-trex-source` (emits t-rex/v1), per-repo PR guard in the waiting queue, `t-rex` registry row | `t-rex-v0.0.1-child-a-dispatch-open-json.md` |
 | B | t-rex | Protocol doc `t-rex/v1`, configured sources, Rust scaffold, gates, CI, the read-only TUI | `t-rex-v0.0.1-child-b-tui-scaffold.md` |
+| C | lib-foundation | Pinned, checksum-verified `_install_rustup` and `_install_cargo_deny` (operator: installs via lib-foundation helpers) | `t-rex-v0.0.1-child-c-lib-foundation-install-rust-tools.md` |
 
-Order: A lands first (registry row; first producer). B dispatches with `--project t-rex` after A lands.
+Order: A and C first, in parallel. A gives the registry row and the first source; C, then a subtree pull and the
+operator's one-time install on m4, gives B its toolchain proof. B dispatches with `--project t-rex` after both.
 
 ## Done before this plan (2026-12-10)
 

@@ -1,0 +1,21 @@
+artifact: published SHA-256 checksums for rustup-init 1.29.3 and cargo-deny 0.22.3 (t-rex child C pins)
+environment: m4 (macOS 26, arm64), read-only HTTPS fetches, 2026-12-10T16:13Z
+command: curl -fsSL https://static.rust-lang.org/rustup/release-stable.toml; curl -fsSL .../rustup/archive/1.29.3/<target>/rustup-init.sha256; gh api repos/EmbarkStudios/cargo-deny/releases/latest; curl -fsSL .../cargo-deny/releases/download/0.22.3/cargo-deny-0.22.3-<target>.tar.gz.sha256; shasum -a 256 on one downloaded file of each (not executed)
+rc: 0
+---
+rustup stable: version = '1.29.3'
+rustup-init 1.29.3 published SHA-256:
+  aarch64-apple-darwin       63752a1919a3a4793173ec70f8f212621a7ce38ba6a246095984482f4de20f9f
+  x86_64-apple-darwin        bc107f1fb0228de7fa32413c89c1b305cea9cd256e94b01150cd054128145429
+  x86_64-unknown-linux-gnu   b1c8cb14e30889e7e2999e6b69e62d9e9b9ffc0f4df8180564d306d9680e6c55
+  aarch64-unknown-linux-gnu  9f608c142e0e38a78957d0661ba1dfaf0b6fb37184cfaa4b9a0aa57af6184282
+computed on download, aarch64-apple-darwin: 63752a1919a3a4793173ec70f8f212621a7ce38ba6a246095984482f4de20f9f (match)
+
+cargo-deny latest release: 0.22.3, published 2026-12-03T09:23:53Z
+assets for macOS/Linux: aarch64-apple-darwin, aarch64-unknown-linux-musl, x86_64-unknown-linux-musl (no x86_64-apple-darwin)
+cargo-deny 0.22.3 published SHA-256:
+  aarch64-apple-darwin        be9bf38764d7b87998a27cd1897e507161bd6ac18fca12609cb292b6853ba4c9
+  aarch64-unknown-linux-musl  7058ed596d0c395c793f8b9da2a5f9c1701bcf80988bead0e3774b30fc15b68d
+  x86_64-unknown-linux-musl   f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c
+computed on download, aarch64-apple-darwin: be9bf38764d7b87998a27cd1897e507161bd6ac18fca12609cb292b6853ba4c9 (match)
+archive layout: cargo-deny-0.22.3-aarch64-apple-darwin/{cargo-deny,LICENSE-APACHE,LICENSE-MIT,README.md}

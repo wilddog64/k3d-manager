@@ -159,7 +159,7 @@ Unit tests in modules; integration tests in `tests/` with fixtures and stub sour
 
 ## Proof owed before dispatch
 
-- Operator installs rustup and `cargo-deny` on m4; Claude records `rustc --version` and `cargo deny --version` (host,
+- Child C lands in lib-foundation, k3d-manager subtree-pulls it, the operator runs `_install_rustup` and `_install_cargo_deny` on m4; Claude records `rustc --version` and `cargo deny --version` (host,
   date) and pins that toolchain in this spec.
 - Current crates.io versions of ratatui, crossterm, serde, serde_json, recorded; `cargo deny check` clean on them.
 - Branch `v0.0.1` pushed to `origin` in t-rex; k3d-manager child A landed (registry row) so `--project t-rex` resolves.
