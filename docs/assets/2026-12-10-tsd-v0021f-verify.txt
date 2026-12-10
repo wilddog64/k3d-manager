@@ -1,0 +1,13 @@
+artifact: tw-stock-demo v0.0.21 child F (tsd-v0021f-grafana-https-gzip) offline verification
+environment: m4-air.local, macOS, /bin/bash 3.2 and Homebrew bash 5, python 3.13.6, shellcheck v0.9.0 (docker), pyflakes 3.2.0 (venv)
+command: env -i HOME PATH(/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin) TMPDIR python3 -m pytest -q -rs tests/ (bash5 first; then /bin/bash 3.2 shim first); shellcheck -S warning bootstrap.sh deploy.sh install-remote.sh; bash -n; pyflakes stockdemo tests
+rc: 0
+---
+Scope: 10 files, all in the spec's Files table (grafana.yaml, bootstrap.sh, deploy.sh, install-remote.sh, README.md, CHANGELOG.md, tests/test_demo_host_https.py new, test_demo_host.py stub-only, test_demo_host_apparmor.py stub-only, test_demo_host_install_remote.py :181 ==4 and :304 +browser-check = approved scope exception). No other assertion changed.
+Diff review: matches spec rev 3 (validator exact ServeConfig incl. AllowFunnel map/Foreground/Services; timeout 60 + </dev/null; cert warm-up 3 tries, sleep 10, no output; check_cluster Funnel line guarded; deploy.sh browser-check 200+2 / 200+gzip, no -k; install-remote calls browser-check after status PASS, record 3). Inline Python uses no dotted lowercase names; identifier scans unchanged and green.
+pytest bash5:    164 passed, 4 skipped (psql binaries absent)
+pytest bash3.2:  164 passed, 4 skipped
+shellcheck v0.9.0: clean; bash -n: ok; pyflakes 3.2.0: clean (worker sandbox lacked pyflakes; rerun here)
+Pre-fix (3a7c723 + new tests): test_demo_host_https.py 25 failed, 7 passed. Green on pre-fix, expected: test_install_fails_closed[valid] (positive control), test_no_funnel_in_scripts (invariant), 5 tailnet_name rejection cases (function absent -> rejects; accept case red; logic covered by M-j).
+Mutants (Claude, count==1 selector, restored, scratch diff stat unchanged 128+/8-): M-a M-b M-c M-d M-e M-f M-g M-h M-i M-j M-k M-l M-m all RED (13/13).
+Stdin proof: install feeds CANARY on stdin; serve stub exits 3 if it reads anything (test file :24, :39).
