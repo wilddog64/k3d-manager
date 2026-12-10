@@ -1,10 +1,10 @@
 # tw-stock-demo v0.0.21 child F — demo-host Grafana over tailnet HTTPS (HTTP/2) with gzip
 
-**Status:** DRAFT — rev 2, 2026-12-10 (Claude); Fable + Neon blind reviews folded in; intents pending
+**Status:** READY — rev 2, 2026-12-10 (Claude); Fable + Neon blind reviews folded in; intents pending
 **Parent:** `docs/plans/tw-stock-demo-v0.0.21-realtime-intraday-demo.md`; builds on children A (bootstrap), C (one-command install), D (AppArmor), E (KUBECONFIG export)
 **Approval:** operator 2026-12-10: "the browser is a common for human to view and see what happen. so can you spec out the proposal changes and have Fable/Neon review then send me an intents?"
-**Intent approved:** pending
-**Intent approval words:** pending
+**Intent approved:** operator, 2026-12-10
+**Intent approval words:** "all approved" (operator, 2026-12-10, answering: approve E1/E2 for child F, E1/E2 for child G, and the two Cloudflare ranges in the identifier-scan test)
 **Repo / branch:** `tw-stock-demo`, `v0.0.21` (base `3a7c723`)
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project tw-stock-demo`
 **Risk:** medium (adds a tailnet listener on the customer-facing host; Grafana config change)

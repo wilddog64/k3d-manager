@@ -1,11 +1,11 @@
 # tw-stock-demo v0.0.21 child G — demo-host Grafana through a Cloudflare Tunnel behind Cloudflare Access
 
-**Status:** DRAFT — rev 2, 2026-12-10 (Claude); Fable + Neon blind reviews folded in; intents pending
+**Status:** READY — rev 2, 2026-12-10 (Claude); Fable + Neon blind reviews folded in; intents pending
 **Parent:** `docs/plans/tw-stock-demo-v0.0.21-realtime-intraday-demo.md`; builds on children A–F (F's gzip applies here too)
 **Approval:** operator 2026-12-10: "so can you spec out the proposal changes and have Fable/Neon review then send me an intents?" (proposal: Cloudflare Tunnel + Access for the friend's browser)
-**Scope exception (needs the operator's words with the intents):** add exactly `198.41.192.0/24` and `198.41.200.0/24` (Cloudflare tunnel edges) to `allowed_ips` in `tests/test_demo_host.py:932` — the identifier scan otherwise refuses the egress policy. No other assertion change.
-**Intent approved:** pending
-**Intent approval words:** pending
+**Scope exception (approved, operator 2026-12-10, "all approved"):** add exactly `198.41.192.0/24` and `198.41.200.0/24` (Cloudflare tunnel edges) to `allowed_ips` in `tests/test_demo_host.py:932` — the identifier scan otherwise refuses the egress policy. No other assertion change.
+**Intent approved:** operator, 2026-12-10
+**Intent approval words:** "all approved" (operator, 2026-12-10, answering: approve E1/E2 for child F, E1/E2 for child G, and the two Cloudflare ranges in the identifier-scan test)
 **Repo / branch:** `tw-stock-demo`, `v0.0.21` (base: child F's landed head)
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project tw-stock-demo`
 **Risk:** high (publishes a hostname for the customer-facing host; security track: the access gate is the product)
