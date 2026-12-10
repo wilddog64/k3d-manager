@@ -2,6 +2,16 @@
 
 ## [Unreleased] — v1.49.0
 
+### Security
+
+- **`/ask` agents get a read-only, hub-only kubeconfig** (P1). Every `/ask` agent runs kubectl through a dedicated read-only credential limited to the hub cluster; write verbs are refused by RBAC, not only by the text filter. Live-verified 2026-12-10.
+- **`/ask` shell sandbox denies by default** (P1). Only the API port, the kube cache and system programs are reachable; the command-position first filter refuses respelled interpreters.
+- **`/ask` codex network is limited to a per-job proxy** that allows only `chatgpt.com` (P1). Live-verified 2026-12-10.
+- **`/ask` agent children get an allowlisted environment** and never inherit the webhook's secrets (P1).
+- **One command log for every `/ask` command**; claude is confined to its tools and `docs/issues` writes, with no hooks (P1).
+- `/ask` claude can run checked commands again (Claude Code's shell prelude is unwrapped before the scope check, P2); refusals are recorded in the job directory; `kubectl --show-labels` is allowed; job context is included only when asked.
+- Slack `/ask` stays read-only by design (operator decision 2026-12-10): fix questions get a `/k3dm` command to run, never an action.
+
 ### Added
 
 - Add a read-only hub component inventory report and bounded Pushgateway metrics for desired, installed and running versions.
@@ -12,6 +22,9 @@
 - **m4 webhook forward** (`bin/hub-cutover`): a third hub forward, m4 `127.0.0.1:19443` → hub webhook `7443`, for the dispatcher's prior-art lookup. The manifest gains an optional `local_port` field and is validated in full before any change. The forward key's `permitopen` set is kept equal to the manifest. The forward is probed without a token for the webhook's exact `401` response. Rollback renames a forward it created instead of deleting it. Live after a promote plus `make hub-cutover-forwards`. (`v149-p3-a0b`)
 - **Prior-art lookup client for m4** (`scripts/lib/prior_art_client.py`): `lookup()` asks the hub for ranked prior-art docs through a loopback forward and returns them, or a short named reason, within its time budget. It never raises, polls within the webhook's shared rate limit, and sends the reader token only to `127.0.0.1`. A CLI prints one JSON line. It needs the A0b forward (pending) for live use. (`v149-p3-a0c`)
 - **Scheduled component inventory.** Hermes runs `bin/k3dm-component-inventory --push` every 6 h (`K3DM_HERMES_INVENTORY_ENABLED`, `K3DM_HERMES_INVENTORY_INTERVAL_MIN`), with a 120 s process-group timeout; `ComponentInventoryStale` fires after 12 h without a fresh observation. Plan 5 child A2.
+- **Feature flags, first slice.** flagd on the ACG sandbox with an optional basket `envFrom`, a rollout health dashboard with a basket ServiceMonitor, and `bin/k3dm-flag set`, which records each flag change as git commit trailers.
+- **Advisory prior-art lookup on every build dispatch**, with `corpus_indexed_at` on `find-similar-docs --json` rows and in the m4 client.
+- `bin/k3dm-bug-review-fill` proposes the `Introducing change reviewed` field from git and the dispatch ledger; finished review dispatches close as reviewed, not failed.
 
 ### Fixed
 
@@ -21,6 +34,9 @@
 - **tw-stock-demo ArgoCD diff.** Ignore Kubernetes defaulted fields on the Postgres StatefulSet's volume claim template so the app does not remain OutOfSync.
 - **Host status webhook probe.** The webhook probe waits 15 s instead of 2 s, longer than the webhook's own 8 s per-backend smoke timeout, so a healthy webhook is no longer reported down.
 - **Component inventory host rows.** Host rows are collected once each, the Cloudflare tunnel's running version is read from the running binary (`lsof`), and a failing row names its id.
+- **Webhook make-job lock** is released when setup or thread start raises.
+- **DR drill host guard** accepts the LocalHostName and leftover cluster prompts instead of refusing.
+- **Dispatch intent gate** uses the start date, not the Filed date; `make lint-python` also lints untracked, non-ignored Python files.
 
 ## [1.48.0] - 2026-12-04
 
