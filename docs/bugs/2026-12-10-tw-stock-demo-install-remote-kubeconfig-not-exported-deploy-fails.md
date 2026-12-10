@@ -1,11 +1,11 @@
 # tw-stock-demo: `make demo-host-install` deploy phase always fails — `install-remote.sh` sets KUBECONFIG without exporting it
 
-**Status:** OPEN
+**Status:** LANDED — tw-stock-demo@3a7c7233 (v0.0.21 child E, offline verified 2026-12-10: docs/assets/2026-12-10-tsd-v0021e-verify.txt); live E2 pending
 **Priority:** P2 (proposed; Neon classifies) — the one-command install cannot deploy; workaround: run `deploy.sh` over ssh with `export KUBECONFIG`
 **Introduced by:** tw-stock-demo c2ae1236 (v0.0.21 child C, `deploy/demo-host/install-remote.sh:36`)
 **Should have been caught by:** offline test (the stub-ssh harness runs phases locally with a kubectl stub that ignores KUBECONFIG; no test asserts the deploy/status/drill commands see `KUBECONFIG` in their environment)
 **Introducing change reviewed:** no
-**Waiting on:** operator decision — since 2026-12-10
+**Waiting on:** live check — since 2026-12-10 (operator reruns make demo-host-install at 3a7c723)
 **Prior art:** none above threshold (exact-slug glob over docs/bugs and docs/issues; find-similar-docs not run: embeddings credential unavailable in this session)
 
 ## Symptom (operator, demo host, 2026-12-10 01:22Z, child D E2 run)
