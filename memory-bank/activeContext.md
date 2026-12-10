@@ -129,3 +129,5 @@ Older entries (before 2026-12-07) and the superseded 2026-12-05 handoff: `memory
 - 2026-12-10 — Fable + Neon blind reviews of triage-P2 spec and child H spec: all READY WITH FIXES (Neon 3+2 blocking, Fable 1 blocking); all folded into rev 2 of both specs (M-c test fix, ESO :17-19, _no_trace helper for xtrace, key-absent checks, two-run test; child H step-2 selection, full sentence, tag set). Intents sent to operator.
 - 2026-12-10 — Intents approved for the payment-key spec and child H (words on the specs); child H dispatched; payment-key waits on branch choice; customer-DNS stub filed (v0.0.22).
 - 2026-12-10 12:06Z — v1.49.0: hub smoke PASS, readonly E2 PASS (evidence asset); remaining readonly E3 fix-mode + vault-raw P2 decision.
+- 2026-12-10 ~12:30Z — Child H landed e96847c7; vault-raw P2 spec rev 1 under Fable+Neon blind review.
+- 2026-12-10 ~13:30Z — Vault-raw P2 spec rev 2 + new P2 scope-bypass capture; agentic-inbox idea row extended; P2 intents sent.
