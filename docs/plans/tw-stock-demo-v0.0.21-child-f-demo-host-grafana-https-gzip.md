@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.21 child F — demo-host Grafana over tailnet HTTPS (HTTP/2) with gzip
 
-**Status:** READY — rev 2, 2026-12-10 (Claude); Fable + Neon blind reviews folded in; intents pending
+**Status:** READY — rev 3, 2026-12-10 (Claude); Fable + Neon blind reviews folded in; intents pending
 **Parent:** `docs/plans/tw-stock-demo-v0.0.21-realtime-intraday-demo.md`; builds on children A (bootstrap), C (one-command install), D (AppArmor), E (KUBECONFIG export)
 **Approval:** operator 2026-12-10: "the browser is a common for human to view and see what happen. so can you spec out the proposal changes and have Fable/Neon review then send me an intents?"
 **Intent approved:** operator, 2026-12-10
@@ -53,7 +53,7 @@ Add after `GF_LOG_MODE` (`:38`): `- {name: GF_SERVER_ENABLE_GZIP, value: "true"}
 
 ### §2 bootstrap install — `deploy/demo-host/bootstrap.sh`
 
-`preflight` gains `command -v python3 >/dev/null || fail 'python3 is required'` and the same for `timeout` and `curl`.
+`install_tailscale_serve` starts with `command -v python3 >/dev/null || fail 'python3 is required'` and the same for `timeout` and `curl` (not in `preflight`, which `renew-token` and `test_bootstrap_preflight_refuses` also run; matches `install_apparmor_profile`).
 New functions (bash 3.2; every external call guarded so `set -e` never exits without a FAIL/fail message):
 
 - `tailnet_name` — reads `tailscale status --json --peers=false`, prints `Self.DNSName` without the trailing dot; returns 1
@@ -65,18 +65,18 @@ New functions (bash 3.2; every external call guarded so `set -e` never exits wit
   false; `Foreground` absent or empty; `Services` absent or empty; no other top-level key with a non-empty value.
 - `install_tailscale_serve` (called last in `install_host`, after `write_deployer_kubeconfig`):
   1. `name=$(tailnet_name)` else `fail 'cannot read the tailnet name'`.
-  2. `CertDomains` (guarded read) must contain `name` exactly (`grep -Fxq -- "$name"`), else
+  2. `CertDomains` (guarded read captured into a variable first — no pipe into `grep -q` under `pipefail`) must contain `name` exactly (`grep -Fxq -- "$name" <<< "$domains"`, or the membership test inside the Python), else
      `fail 'HTTPS certificates are not enabled for this tailnet (admin console: DNS, HTTPS Certificates)'` — before any serve call.
   3. `timeout 60 tailscale serve --bg --https=443 "http://$TS_IP:30300" </dev/null` else `fail 'tailscale serve failed or timed out'`.
   4. `serve_config_ok "$name" "$TS_IP"` else `fail 'tailscale serve config is not the expected tailnet-only HTTPS proxy'`.
-  5. Certificate warm-up: up to 3 tries of `curl -sS --max-time 60 --resolve "$name:443:$TS_IP" -o /dev/null -w '%{http_code}' "https://$name/"`;
+  5. Certificate warm-up: up to 3 tries, `sleep 10` between failed tries, of `curl -sS --max-time 60 --resolve "$name:443:$TS_IP" -o /dev/null "https://$name/"` (no `-w`, nothing printed);
      success when curl exits 0 (TLS verified; any HTTP status, since Grafana may not be deployed yet); else
      `fail 'tailnet HTTPS certificate not ready'`. TLS verification stays on.
 
 **Inline Python rule (existing scan, unchanged):** the scan at `tests/test_demo_host.py:931-941` must stay green with
 no edit. Use `from json import load` / `from sys import stdin, argv` style imports and only subscripts, `in`,
 comparisons and builtins — no `name.attr` with a lowercase name (`json.load`, `sys.stdin`, `d.get`, `s.rstrip` all fail
-it); `sys.argv` is the one allowed dotted word.
+it); `sys.argv` is the one allowed dotted word. The same rule applies to `deploy.sh` (§4) and to comments (e.g. write `DNSName`, never `Self.DNSName`).
 
 ### §3 bootstrap check — `check_cluster`
 
@@ -122,7 +122,7 @@ Write the address as `https://<machine>.<tailnet DNS name>/` — never the liter
 - No Funnel, no public listener, no change to k3s `nodeport-addresses`, the NodePort, ufw rules or the public probe list.
 - No `GF_SERVER_ROOT_URL`/`GF_SERVER_DOMAIN`; no tailnet name, IP or host alias in any repo file.
 - No change to `kgi-collector`, AppArmor, `deploy.sh deploy`/rollback logic, or install-remote beyond §5.
-- No assertion change in any existing test (including both identifier scans); existing-test edits are only the stub edits in ## Files.
+- No assertion change in any existing test (including both identifier scans) except the two `test_demo_host_install_remote.py` lines in ## Files; other existing-test edits are only the stub edits listed.
 - No `memory-bank/`, PR, hook skipping, or files outside ## Files.
 
 ## Files
@@ -136,7 +136,8 @@ Write the address as `https://<machine>.<tailnet DNS name>/` — never the liter
 | `deploy/demo-host/README.md` | §6 |
 | `CHANGELOG.md` | §7 |
 | `tests/test_demo_host_https.py` | new (tests below) |
-| `tests/test_demo_host.py` | stub-only: `test_bootstrap_kubeconfig_write` (`:789-847`) `tailscale` stub (`:799`) also answers `status --json --peers=false` (`Self.DNSName` `demo.example-tailnet.ts.net.`, `CertDomains` `["demo.example-tailnet.ts.net"]`), `serve --bg …` (exit 0, logged), `serve status --json` (valid config); add `timeout` (pass-through) and `curl` (exit 0) stubs. `test_check_cluster_skips_egress_when_probe_not_ready` (`:850-875`) gets a `tailscale` stub answering `ip -4`, `status --json --peers=false`, `serve status --json` (valid). `:829` unchanged (preflight only) |
+| `tests/test_demo_host_install_remote.py` | **scope exception (pending operator):** `:181` `len(x.calls())==3` → `==4`; `:304` expected list gains `"browser-check"` after `"status"`. Nothing else |
+| `tests/test_demo_host.py` | stub-only: `test_bootstrap_kubeconfig_write` (`:789-822`) `tailscale` stub (`:799`) also answers `status --json --peers=false` (`Self.DNSName` `demo.example-tailnet.ts.net.`, `CertDomains` `["demo.example-tailnet.ts.net"]`), `serve --bg …` (exit 0, logged), `serve status --json` (valid config); add `timeout` (pass-through) and `curl` (exit 0) stubs. `test_check_cluster_skips_egress_when_probe_not_ready` (`:850-875`) gets a `tailscale` stub answering `ip -4`, `status --json --peers=false`, `serve status --json` (valid). `:829` unchanged (preflight only) |
 | `tests/test_demo_host_apparmor.py` | stub-only: install-path command strings (`:99`, `:112`) add `install_tailscale_serve() { :; };`; the `check_cluster` test (`:120-143`) gets the same `tailscale` stub |
 
 Any other existing test that needs a change: stop and report (frozen-spec rule).
@@ -154,7 +155,7 @@ Any other existing test that needs a change: stop and report (frozen-spec rule).
 Stub `tailscale`, `curl`, `timeout` (logs then execs the rest); `python3` real. Fixtures: `demo.example-tailnet.ts.net`, `100.100.1.2`. Serve-status fixtures use the real shape (P5), e.g. `{"TCP":{"443":{"HTTPS":true}},"Web":{"demo.example-tailnet.ts.net:443":{"Handlers":{"/":{"Proxy":"http://100.100.1.2:30300"}}}}}`.
 
 1. `test_grafana_gzip_enabled_on_demo_host_only` — overlay render: grafana env has `GF_SERVER_ENABLE_GZIP=true` exactly once; root (hub) render has none.
-2. `test_install_configures_tailnet_https_serve` — `install_host` with stubs: rc 0; the serve call is exactly `timeout 60 tailscale serve --bg --https=443 http://100.100.1.2:30300`, after the deployer-kubeconfig write, stdin not a terminal; warm-up curl argv has `--resolve demo.example-tailnet.ts.net:443:100.100.1.2`, `https://demo.example-tailnet.ts.net/`, no `-k`/`--insecure`; no call contains `funnel`.
+2. `test_install_configures_tailnet_https_serve` — `install_host` with stubs: rc 0; the serve call is exactly `timeout 60 tailscale serve --bg --https=443 http://100.100.1.2:30300`, after the deployer-kubeconfig write; the test feeds canary bytes on stdin and the `tailscale` stub asserts it read 0 bytes (proves `</dev/null`); warm-up curl argv has `--resolve demo.example-tailnet.ts.net:443:100.100.1.2`, `https://demo.example-tailnet.ts.net/`, no `-k`/`--insecure`; no call contains `funnel`.
 3. `test_install_fails_closed` — parametrized: `CertDomains` null / without the name → rc ≠ 0, message names HTTPS Certificates, no serve call; serve exit 1 / `timeout` exit 124 → rc ≠ 0; serve status with `AllowFunnel {"<name>:443": true}`, Proxy to `:3000`, extra `TCP` port `80`, `HTTPS: false`, extra `Web` host, non-empty `Foreground`, non-empty `Services` → rc ≠ 0; warm-up curl failing 3 times → rc ≠ 0 with 3 tries logged; warm-up failing once then passing → rc 0; valid config → rc 0 (positive control).
 4. `test_check_reports_serve_and_funnel` — `check_cluster`: valid config → `PASS: Tailscale Serve is the tailnet-only HTTPS proxy (Funnel off)`; `AllowFunnel` true, `serve status` exit 1, invalid JSON, `tailscale ip -4` exit 1 → the FAIL line is printed (not a silent exit) and rc ≠ 0.
 5. `test_browser_check` — `deploy.sh browser-check` with stubs: `200 2 gzip` → two PASS lines, rc 0; `200 1.1 gzip` → HTTPS FAIL; `200 2 ` → gzip FAIL; `502 2 gzip` → both FAIL; curl exit 7 → both FAIL; bad DNSName → both FAIL; each failing case rc ≠ 0; curl argv contains `--http2`, the `--resolve` pair and `https://demo.example-tailnet.ts.net/api/health`, never `-k`/`--insecure`; runs without sudo.
@@ -225,3 +226,7 @@ interface:
   + closed stdin on serve (P7); certificate warm-up (P8); `set -e` guards; tighter name regex and `grep --`; missing
   `tailscale` stub at `:850`, `:829` dropped; CT-log disclosure and accept-dns in E2; uninstall removes the 443 grant;
   P6 proven from netstack source; exact Funnel regexes for test 8; more mutants.
+- rev 3 (Claude, 2026-12-10): Neon round 2 READY WITH FIXES; folded in: the install-remote assertions at `:181`/`:304`
+  (scope exception, pending operator); tool checks moved from `preflight` into `install_tailscale_serve`; warm-up prints
+  nothing and sleeps between tries; `CertDomains` captured before `grep`; stdin proof in test 2; scan rule covers
+  `deploy.sh` and comments; Files line range fixed.

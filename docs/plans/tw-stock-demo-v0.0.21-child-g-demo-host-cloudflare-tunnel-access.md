@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.21 child G — demo-host Grafana through a Cloudflare Tunnel behind Cloudflare Access
 
-**Status:** READY — rev 2, 2026-12-10 (Claude); Fable + Neon blind reviews folded in; intents pending
+**Status:** READY — rev 3; dispatch held until the operator decides the Protect-with-Access egress question, 2026-12-10 (Claude); Fable + Neon blind reviews folded in; intents pending
 **Parent:** `docs/plans/tw-stock-demo-v0.0.21-realtime-intraday-demo.md`; builds on children A–F (F's gzip applies here too)
 **Approval:** operator 2026-12-10: "so can you spec out the proposal changes and have Fable/Neon review then send me an intents?" (proposal: Cloudflare Tunnel + Access for the friend's browser)
 **Scope exception (approved, operator 2026-12-10, "all approved"):** add exactly `198.41.192.0/24` and `198.41.200.0/24` (Cloudflare tunnel edges) to `allowed_ips` in `tests/test_demo_host.py:932` — the identifier scan otherwise refuses the egress policy. No other assertion change.
@@ -84,19 +84,20 @@ Applying it only when the Secret exists keeps a fresh install free of a pod stuc
 
 ### §3 `install_host` / `write_platform`
 
-`write_platform` applies `edge.yaml` after `namespaces.yaml`. After it, `install_host` checks the Secret
-(`kubectl -n demo-edge get secret cloudflared-token -o name`): found → apply `edge-cloudflared.yaml` (picks up image
-changes on upgrade); `NotFound` → skip; any other error → `fail`.
+`write_platform` applies `edge.yaml` after `namespaces.yaml`. After it, `write_platform` then checks the Secret
+(`kubectl --kubeconfig "$ADMIN_KUBECONFIG" -n demo-edge get secret cloudflared-token -o name`): found → apply `edge-cloudflared.yaml` (picks up image
+changes on upgrade) and `rollout status deployment/cloudflared --timeout=120s` (a repeat install restarts k3s, and
+`install-remote.sh` runs `check` straight after); `NotFound` → skip; any other error → `fail`.
 
 ### §4 Token — new `bootstrap.sh tunnel-token` subcommand (sudo, terminal only)
 
 Dispatcher: `tunnel-token) [[ $BOOTSTRAP_EUID -eq 0 ]] || fail 'run tunnel-token with sudo'; tunnel_token ;;`; usage
 string updated. `tunnel_token`:
 1. `[ -t 0 ]` else `fail 'tunnel-token needs a terminal'`.
-2. Prompt on stderr; `IFS= read -rs token`; `printf '\n' >&2`.
+2. `IFS= read -rs -p 'Cloudflare tunnel token: ' token || token=`; `printf '\n' >&2` (bash turns echo off before printing the prompt, as `bootstrap.sh:134`; EOF falls through to step 3's refusal).
 3. Validate `^[A-Za-z0-9+/=_-]{40,}$` (P5) else `unset token; fail 'that does not look like a tunnel token'` — before any kubectl call.
 4. `printf '%s' "$token" | kubectl --kubeconfig "$ADMIN_KUBECONFIG" -n demo-edge create secret generic cloudflared-token --from-file=token=/dev/stdin --dry-run=client -o yaml | kubectl --kubeconfig "$ADMIN_KUBECONFIG" apply -f - >/dev/null`; `unset token`.
-5. Apply `edge-cloudflared.yaml`, `kubectl rollout restart` then `rollout status deployment/cloudflared --timeout=120s`.
+5. With `--kubeconfig "$ADMIN_KUBECONFIG" -n demo-edge` on each: apply `edge-cloudflared.yaml`, `rollout restart deployment/cloudflared`, `rollout status deployment/cloudflared --timeout=120s`.
 The token never appears in an argument, environment variable, output or log; `check_cluster` reads only the Secret's existence.
 
 ### §5 Check — `check_cluster`
@@ -104,9 +105,9 @@ The token never appears in an argument, environment variable, output or log; `ch
 Before creating any probe pod (guarded; FAIL increments `failures`):
 - `PASS|FAIL|SKIP: cloudflared single connector ready` — Secret `NotFound` → `SKIP: cloudflared (no tunnel token)`
   (neither PASS nor FAIL); other read error → FAIL; present → PASS iff `spec.replicas == 1`, `status.readyReplicas == 1`
-  and exactly one pod in `demo-edge` with `app=cloudflared` and no other pod in the namespace.
+  and exactly one pod in `demo-edge` with `app=cloudflared` and no other pod in the namespace (count with `-o name` lines, so zero pods counts 0).
 - `PASS|FAIL: demo-edge denies other egress` — a restricted probe pod in `demo-edge` without the `app: cloudflared`
-  label (added to the existing probe-pod cleanup list) cannot reach `1.1.1.1:80` **or** `1.1.1.1:443`; positive control:
+  label, with the same restricted securityContext and `appArmorProfile: stock-demo-default` as the connector (added to the existing probe-pod cleanup list), cannot reach `1.1.1.1:80` **or** `1.1.1.1:443`; positive control:
   the same pod resolves a cluster DNS name.
 
 ### §6 README + CHANGELOG
@@ -140,7 +141,7 @@ delete ns demo-edge`. Do not write "bypass", "everyone" or a Cloudflare team dom
 | `deploy/demo-host/README.md`, `CHANGELOG.md` | §6 |
 | `tests/test_demo_host_edge.py` | new (tests below) |
 | `tests/test_demo_host.py` | (a) scope exception: add the two edge CIDRs to `allowed_ips` (`:932`); (b) stub-only: `test_bootstrap_kubeconfig_write` (`:789-847`) kubectl stub answers `get secret cloudflared-token` with `NotFound` (rc 1, `Error from server (NotFound)`); `test_check_cluster_skips_egress_when_probe_not_ready` (`:850-875`) kubectl stub answers the same `NotFound`, and `exec` of the probe in `-n demo-edge` exits 1 (blocked) while its DNS control exits 0 |
-| `tests/test_demo_host_apparmor.py` | stub-only: the install-path strings (`:99`, `:112`) and the `check_cluster` test (`:120-143`) kubectl stub get the same `NotFound` answer and `demo-edge` probe answers |
+| `tests/test_demo_host_apparmor.py` | stub-only: the kubectl stub in `setup_install` (`:93`, used by `:99`, `:112`) and the `check_cluster` test (`:120-143`) kubectl stub get the same `NotFound` answer and `demo-edge` probe answers |
 | `tests/test_demo_host_https.py` (child F) | stub-only: same `NotFound` + `demo-edge` probe answers where `install_host`/`check_cluster` run |
 
 Any other existing test that needs a change: stop and report.
@@ -172,11 +173,11 @@ Any other existing test that needs a change: stop and report.
    → FAIL; present + ready 1/1, one pod → PASS; readyReplicas 0, replicas 2, two cloudflared pods, an extra pod → FAIL,
    rc ≠ 0; probe reaches `1.1.1.1:80` or `:443` → FAIL; DNS control fails → FAIL; probe pod is in the cleanup list.
 5. `test_no_identifiers_or_open_policy_text` — README and manifests contain no `bypass`, `everyone`, Cloudflare team
-   domain, email address or token-shaped string (≥40 base64 chars); README orders "Access application" before "route".
+   domain, email address or token-shaped string (≥40 base64 chars, ignoring `sha256:[0-9a-f]{64}` image digests); README orders "Access application" before "route".
 
 Named mutants (count==1; listed test must go red): M-a `replicas: 2` → 1 · M-b `Recreate` → `RollingUpdate` → 1 ·
 M-c token passed as `--token "$token"` → 3 · M-d `read -rs` → `read -r` → 3 (pty master) · M-e replicas 2 accepted → 4 ·
-M-f allow-egress-cloudflare `podSelector: {}` → 1, 4 · M-g SKIP counted as PASS on a non-NotFound error → 4 ·
+M-f allow-egress-cloudflare `podSelector: {}` → 1 · M-g SKIP counted as PASS on a non-NotFound error → 4 ·
 M-h drop the AppArmor profile → 1 · M-i drop the `[ -t 0 ]` check → 3 · M-j grafana `to` split into two entries → 1 ·
 M-k connector applied without the Secret → 2 · M-l `TUNNEL_TOKEN_FILE` → env `TUNNEL_TOKEN` from secretKeyRef → 1.
 
@@ -231,3 +232,9 @@ interface:
   `podSelector` on allow policies, single combined grafana `to`, `allowPrivilegeEscalation`, `runAsGroup`, `fsGroup`;
   NotFound-only SKIP; probe on 80 and 443 with cleanup; existing-test stub edits enumerated; scope exception for two
   `allowed_ips` entries made explicit; pty-master capture; every mutant mapped to a test; P3 (exits without an edge) found by the local run.
+- rev 3 (Claude, 2026-12-10): Neon round 2 NEEDS REWORK; folded in: connector apply moved to `write_platform` with
+  `rollout status` (repeat install restarts k3s, then `check` runs at once); `read -rs -p` (echo off before prompt; EOF
+  refused); kubeconfig/namespace spelled on every call; probe pod AppArmor stated; digest exempt from the token-shape scan;
+  M-f mapped to test 1 only; zero-pod count. **Open:** "Protect with Access" makes cloudflared fetch Access keys over
+  HTTPS (`ingress/middleware/jwtvalidator.go:18-43` @ 2026.12.0, `https://<team>.cloudflareaccess.com/cdn-cgi/access/certs`),
+  which the 7844-only egress blocks — operator decision.
