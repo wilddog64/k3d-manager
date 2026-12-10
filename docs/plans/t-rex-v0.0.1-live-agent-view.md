@@ -55,6 +55,12 @@ Operator, 2026-12-10: "Might consider adding ssh and tmux like function in next 
   commands and a restricted account remotely; t-rex text checks are a first filter only, the /ask lesson); anything
   outside policy becomes a `blocked`/`permission` item that waits for the operator. Each release spec carries a threat
   model and a mutant per boundary.
+- No agent required, every release (operator, 2026-12-10: "one thing I forget about t-rex is that it should also
+  work if agent is not configured"): t-rex is fully usable with no agent configured. The viewer, panes and SSH work
+  on their own; agent features (agent panes, tool policy, hooks) are opt-in, and a missing or broken agent setup never
+  stops t-rex from starting or blanks other panes. Each release spec carries a test that runs with no agent configured.
+  v0.0.1 already meets it: it knows no agent, every item field naming one (`agent`) is optional, and with no sources it
+  starts and says how to add one (`--once` then exits 1 so scripts can tell nothing was read).
 - v0.0.4 Claude Code hooks as live events and the shared collector (was v0.0.2/v0.0.3).
 - v0.0.5 browser view (was v0.0.4).
 Build hosts (Vagrant arm64, ACG CloudFormation x86_64) when a second OS is needed.

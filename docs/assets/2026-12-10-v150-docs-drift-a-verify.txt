@@ -1,0 +1,32 @@
+artifact: offline verification of v150-docs-drift-a (v1.50.0 docs-drift child A), landed 031ba4f7
+environment: m4 macOS arm64, outside the worker sandbox, env -i; bats; bash 5 and /bin/bash 3.2 via PATH shim; pytest; shellcheck 0.12.0; yamllint; 2026-12-10
+command: bats precommit_docs_check.bats precommit_bug_priority.bats commit_email_allowlist.bats ci_workflow_no_stage2.bats (bash 5 and 3.2); pytest test_docs_regen.py test_check_plan_status.py test_release_milestones_drift.py test_check_bug_status.py test_test_shard.py test_check_doc_links.py; make lint-python docs-check check-doc-links; shellcheck -S warning .githooks/pre-commit and the bats file; yamllint ci.yml; pre-fix in a scratch worktree at the base; mutants via scratchpad drift_a_mutants.py (python replace, count==1 asserted, files restored)
+rc: 0
+---
+round 1 (worker exit 0): real bug - `from webhook.X import Y` (level 0) ignored, so the generated module table dropped real imports (auth.py showed none); 3 mutants survived (unsorted module rows, unsorted confirm rows, importlib via __import__); 5 test names off-spec; an extra hook hunk -> correction sent (resume 2)
+round 2 (worker exit 0): import form fixed and tested (top level and inside a function); ordering asserted; static check parses the script with ast, with planted positive controls; names fixed except bats test 10 (worker reported it renamed; the file was not - coordinator renamed it, one word)
+coordinator correction of own request: the reverted hook hunk (bug-Priority `grep -Eq` -> `grep -E ... >/dev/null`) fixes SC2337, present on the base hook (shellcheck 0.12.0 rc 1 on HEAD's hook); the spec requires shellcheck clean on .githooks/pre-commit, so the one-line fix was restored (file is in the Files table)
+generated table vs the 2026-12-08 hand-written table: every old import still present; additions only - agent (codex_egress, redact from 2b12a1fc 2026-12-09; status, untrusted function-local), bug_count (ask_docs, function-local), notify_routes (auth, function-local), codex_egress new module (log)
+bash 5: 1..23 all ok; bash 3.2: 1..23 all ok; pytest 81 passed; lint-python ok; docs-check 0; check-doc-links ok; shellcheck 0; yamllint 0
+pre-fix: test_docs_regen.py 14 failed; precommit_docs_check.bats 2 not ok
+mutants (each red on its named test):
+M-a unknown name no-op: red on 3
+M-b missing dicts give empty table: red on 5
+M-e generator imports a module (importlib): red on 7
+M-e2 __import__ call: red on 7
+M-s extra subprocess call: red on 7
+M-f module rows unsorted: red on 4
+M-f2 confirm rows unsorted: red on 6
+M-f3 route rows unsorted: red on 5
+M-g drop __init__ exclusion: red on 4
+M-h guard never triggers: red on 9
+M-i guard always runs: red on 10
+M-j markers matched inside fences: red on 2 and 8
+M-k write each file as processed: red on 3
+M-l top-level imports only: red on 4
+M-m ignore `from webhook import X`: red on 4
+M-r ignore `from webhook.X import Y`: red on 4
+M-n ACMR instead of ACMRD for sources: red on 9
+M-o drop the staged-md trigger: red on 9
+land: in scope; land gate passed (fast gate plus the --test set above)
+not yet: E2 live CI (check passes on the pushed branch; fails on a copy with a hand-edited generated row)
