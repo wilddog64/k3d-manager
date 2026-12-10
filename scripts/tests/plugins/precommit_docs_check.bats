@@ -5,7 +5,7 @@ setup() {
   mkdir -p "$ROOT/.githooks" "$ROOT/scripts/lib/webhook" "$ROOT/scripts/lib" "$ROOT/scripts/etc/agent" "$ROOT/docs" "$ROOT/bin"
   cp "$BATS_TEST_DIRNAME/../../docs-regen.py" "$ROOT/scripts/docs-regen.py"
   cp "$BATS_TEST_DIRNAME/../../../.githooks/pre-commit" "$ROOT/.githooks/pre-commit"
-  printf '_agent_audit() { return 0; }\n' > "$ROOT/scripts/lib/agent_rigor.sh"
+  printf '_agent_audit() { return 0; }\n_agent_lint() { return 0; }\n' > "$ROOT/scripts/lib/agent_rigor.sh"
   : > "$ROOT/scripts/lib/system.sh"
   : > "$ROOT/scripts/etc/agent/hardcoded-ip-allowlist"
   printf 'MAKE_TARGETS = {}\n' > "$ROOT/scripts/lib/webhook/make_targets.py"
