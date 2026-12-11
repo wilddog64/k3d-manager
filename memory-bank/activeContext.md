@@ -7,7 +7,9 @@ serve/handshake, new_pane stub, no tests); resumed 13:45 (resume 2): full implem
 Land refused out-of-scope: only the 14 `tests/fixtures/*` files (spec Files row was the directory) — waiting on
 operator OK for `--allow-out-of-scope` (approved 15:1x). Land then FAILED: 23/25 pane tests, socket path 121 B >
 103 under land TMPDIR (A1a socket tests too) — P3 docs/bugs/2026-12-11-trex-tests-socket-path-too-long-under-long-tmpdir.md;
-not landed; asking operator: land with TMPDIR=/tmp in the test command, or fix harness first. New P3 bug: docs/bugs/2026-12-11-trex-socket-test-counter-read-races-accept-thread.md. On exit: /verify-dispatch (29 tests, N1-N5
+not landed. Operator: fix first -> correction 2 (resume 4): /tmp tempdirs in tests/pane.rs, socket.rs,
+wire.rs + socket counter race. On exit: rerun gates incl. long TMPDIR, land (socket.rs/wire.rs will be out of scope too
+-> operator approval), mark, push, CI. New P3 bug: docs/bugs/2026-12-11-trex-socket-test-counter-read-races-accept-thread.md. On exit: /verify-dispatch (29 tests, N1-N5
 mutants, both OSes via CI), then land. Spec rev 3 = commit 1966710b; review `docs/assets/2026-12-11-t-rex-a1b1-neon-review.md`.
 
 **Done today (all pushed):**

@@ -142,3 +142,4 @@
 - 2026-12-11 13:45 — A1b-1 run 1 exited 0 but incomplete (worker said so: scaffold, no pane engine/tests); resumed with continue_prompt (resume 2).
 - 2026-12-11 — A1b-1 verify round 1: gates green (fmt, clippy, 89 tests, deny); 15/18 mutants caught; N1b/N1c/N1d survived (test design), slot-release order wrong. Spec rev 3.1; correction resume 3 sent.
 - 2026-12-11 — A1b-1 verify round 2: gates green, 18/18 mutants caught; land refused on 14 tests/fixtures files (spec listed the dir); awaiting operator --allow-out-of-scope. Captured P3 trex socket-test race (pre-existing A1a).
+- 2026-12-11 — A1b-1 land failed (socket path > 103 B under land TMPDIR; P3 bug captured). Operator: fix first; correction 2 (resume 4) folds both trex P3 test bugs.

@@ -5,7 +5,7 @@
 **Introduced by:** t-rex A1a (`fe5e489f`, `tests/socket.rs`, `tests/wire.rs`); repeated by A1b-1 (`tests/pane.rs` harness)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-11
+**Waiting on:** fix running — since 2026-12-11 (operator "let's get that fix first": folded into t-rex A1b-1 correction 2, dispatch trex-v002-a1b1-server-panes resume 4)
 **Prior art:** not run — same session as docs/bugs/2026-12-11-trex-socket-test-counter-read-races-accept-thread.md (different root cause)
 
 ## What happened

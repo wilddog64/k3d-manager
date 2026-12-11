@@ -5,7 +5,7 @@
 **Introduced by:** t-rex A1a (`fe5e489f` + `361b1b11`, branch `v0.0.2`)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-11
+**Waiting on:** fix running — since 2026-12-11 (operator "let's get that fix first": folded into t-rex A1b-1 correction 2, dispatch trex-v002-a1b1-server-panes resume 4)
 **Prior art:** docs/bugs/v1.6.0-bugfix-webhook-concurrent-job-race.md (0.708) — read, different root cause
 
 ## What happened
