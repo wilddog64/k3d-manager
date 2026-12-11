@@ -55,6 +55,15 @@ Operator, 2026-12-10: "Might consider adding ssh and tmux like function in next 
   UI (owner-only socket); OSC 7501 parsed from each pane's output so agents that report status light up their pane.
   First interactive release: its spec carries a threat model (pane powers, session socket protection, hostile output
   contained in its pane).
+- Agent ↔ TTY interaction, v0.0.2 (operator, 2026-12-10: "so our t-rex should be able to allow agent interact with tty
+  session", after a `!` runner with no TTY could not answer a script's confirmation prompt): an agent may read a pane's
+  screen and send keystrokes to answer a prompt it can see (`Type the disk name (disk4)`, `y/N`) only where policy grants
+  "type into pane X"; t-rex shows and records the keystrokes. Password prompts are human-only: while the pane's
+  terminal has echo off (`tcgetattr`, `ECHO` cleared, as `sudo`/`ssh` do) agent input is refused at the PTY and the pane
+  becomes a `blocked`/`auth` item for the operator; the signal comes from terminal state, never from prompt text.
+  Destructive confirmations are operator-only unless policy marks a prompt pattern agent-answerable. While echo is off,
+  t-rex draws one masked dot per keystroke (operator, 2026-12-10: "can use show ***** for password? ... instead of blank
+  and no visual clue"); it never records or shows the characters, shows length only, and a setting turns it off.
 - v0.0.3 SSH: remote panes through the system OpenSSH (existing keys, agent, known_hosts; strict host-key checking;
   no own SSH crypto); hosts from configuration, never hard-coded.
 - Agent tool policy, both releases (operator, 2026-12-10: "As this involving LLMs so ssh function should be tight and

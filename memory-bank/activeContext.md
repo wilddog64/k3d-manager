@@ -1,15 +1,13 @@
-## Handoff — 2026-12-10 ~15:55 PST — power watch dispatch incomplete, split owed — START HERE
+## Handoff — 2026-12-10 ~16:30 PST — power watch children a-c running — START HERE
 
 - **Operator:** at home, m4. Only they can: approve intents, live checks (unplug m4, iMessage first-run Allow on m5),
   `make install-sudoers` on m4/m5, hub promote, merges. Restarting the session for a Claude Code upgrade.
 
-1. **Laptop power watch** (docs/plans/v1.50.0-laptop-power-watch.md, rev 6). Neon r2 review done (exit 0, 6
-   blocking + 6 should + nit, all verified and folded: sudo/pmset stubs in setup, exact-word PROFILE Make check
-   (bare filter bypass proven), independent threshold/text/LPM steps + test 18, plug-in before LPM-off, child
-   stderr discarded, Darwin elif in install_sudoers.bats:145); review run closed. Intents approved (operator
-   2026-12-10); dispatched whole to Luna as `v150-laptop-power-watch` (spec 7c40580f): exited 0 after 88 s with ONLY Change 1c done
-   (sudoers rules + test 17, diff correct bar one missing `|| false`); Luna says incomplete. Not landed. Next: operator
-   decides split into child specs (Claude's miss: spec too large for one dispatch). Design: stationary m4/m5 Slack at
+1. **Laptop power watch** (parent docs/plans/v1.50.0-laptop-power-watch.md rev 6, Status SPLIT). Whole-spec dispatch did
+   only Change 1c -> landed as child d `ff08e297` (Darwin pmset sudoers rules + test 17; mark offline_tested). Children
+   running on Luna: a `v150-power-watch-a` (imessage-notify), b `v150-power-watch-b` (watcher), c `v150-power-watch-c`
+   (plist/Makefile/classification/howto); intents approved incl. new E1a/E1c. Next: verify-dispatch each, land, then
+   operator live E2 (unplug m4), E3 (iMessage test), E4 (pmset sudo) after `make install-sudoers`. Design: stationary m4/m5 Slack at
    unplug/50/20/15/10 + plug-in; at 15% one iMessage (bin/k3dm-imessage-notify, number in Keychain
    `k3dm-imessage-recipient` on m4 and m5, passed to osascript only via env K3DM_IMSG_TO) and Low Power Mode on;
    off at 60% on AC via two exact sudo rules in bin/install-sudoers.sh; mobile m2 only the 10% Slack notice.
@@ -27,8 +25,11 @@
    E2 (friend Viewer account, sign-ins), child F public probe, P2 public-address-443, adversary-checks 2 P2s,
    v1.49.0 owed hub checks.
 
-- **Dispatches:** 1 open build dispatch (WIP 1/3): `v150-laptop-power-watch` (exited, incomplete, not landed). Exited Neon review runs from
+- **Dispatches:** 3 open (WIP 3/3): v150-power-watch-a, -b, -c (Luna). Exited Neon review runs from
   v149 still listed by `open`; close when convenient.
+- **Beelink Mini S12 Pro (home automation):** SystemRescue 13.03 live USB written + VERIFY OK (m2 stick); operator
+  installing HAOS 18.4 bare metal (sha 6923ed74…561c). m2 `~/home-assist/write-live-usb.sh` kept.
+- **pwfeedback:** operator said yes to a spec adding `Defaults pwfeedback` via bin/install-sudoers.sh (owed).
 - **Owed / carried:** docs-drift children B-D; SC2337 lib-foundation P3; release-groom; MEMORY.md compress;
   gemini-cli formula deprecated (agy cask already installed; repo treats gemini as optional).
 - **Standing facts:** archives `memory-bank/archive/activeContext-2026-12-10.md`, `-2026-12-09b.md`, `-2026-12-09.md`.
