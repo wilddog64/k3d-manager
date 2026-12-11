@@ -128,3 +128,4 @@
 - 2026-12-11 — t-rex A1a VERIFIED: CI failed on ubuntu (S-3 inode reuse on ext4), test-only fix 361b1b11, CI green both OS; second offline_tested mark. CVE promoter: 87/87 bats both shells after Luna resume added the 6 missing tests; pre-fix red + mutants next.
 - 2026-12-11 — CVE promoter LANDED 05383402 (VERIFIED offline: 87/87 bats both shells, shellcheck clean, I-1/I-8 red on pre-fix, 11/11 mutants). Coordinator fixes: remaining= list was candidate IDs (spec: deployed minus candidate); 4 dead '[ ] && [ ]' asserts in I-8 split. Live E2 needs operator hub-deploy then next scan.
 - 2026-12-11 — CVE promoter CI green on ff5f680f (all 7 jobs); spec VERIFIED offline; live E2 waits on operator hub-deploy.
+- 2026-12-11 — CVE promoter LIVE-VERIFIED: operator-approved manual job app-cve-scan-manual-12111844 promoted catalog 57→1 and order 6→4 (cosign-verified, pods 1/1); basket same-image waits on rebuild cooldown. live_verified mark recorded.
