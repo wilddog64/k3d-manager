@@ -4,8 +4,9 @@
   `make install-sudoers` on m4/m5, hub promote, merges. Restarting the session for a Claude Code upgrade.
 
 00. **SECURITY FIRST (operator 2026-12-10 ~20:00):** Hostinger public IPv4 exposes monitoring + NodePorts (P0 proposed).
-   CONTAINED 2026-12-11 03:30Z (hPanel: 22+6443 from home /32 only). Pushed. Neon review running
-   (v150-security-exposure-neon-review); then fold, intents, dispatch a (k3dm) and b (3 shopping-cart repos, 3 slugs).
+   CONTAINED 2026-12-11 03:30Z (hPanel: 22+6443 from home /32 only). Spec rev 3 pushed (Neon+Fable folded; b split
+   into b1/b2/b3). Intents sent 2026-12-11, awaiting approval; then push branches + dispatch a, b1, b2, b3.
+   Operator: public port needs reason (allow file); rotate MinIO creds.
    Child c later: hub kubeconfig/ArgoCD via ssh tunnel so 6443 closes. Off-host watch parked.
 0. **Session 2026-12-10 evening (after restart):** power-loss layers 2-3 spec + children a/b written
    (docs/plans/v1.50.0-hub-offsite-watch*.md); Neon (dispatch `v150-hub-offsite-watch-neon-review`) + Fable blind reviews
