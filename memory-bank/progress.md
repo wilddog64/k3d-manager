@@ -120,3 +120,4 @@
 - 2026-12-11 — Spec docs/plans/security-2026-12-11-cve-promoter-promote-improved-candidate.md rev 1 (operator "yes" to promote strictly-better candidates); Neon brief written, intent pending.
 - 2026-12-11 — t-rex A1a spec rev 2: Neon READY WITH FIXES (9 blocking) all folded; trailing-slash lstat confirmed on m4. Neon review of CVE promoter spec dispatched (review-cve-promoter-improved-spec).
 - 2026-12-11 — Dispatched t-rex A1a to Luna (trex-v002-a1a-socket-protocol, spec rev 2).
+- 2026-12-11 — CVE promoter spec rev 2: Neon READY WITH FIXES (5 blocking) folded after code checks; intents to operator next.
