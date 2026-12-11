@@ -5,7 +5,8 @@
 
 00. **SECURITY FIRST (operator 2026-12-10 ~20:00):** Hostinger public IPv4 exposes monitoring + NodePorts (P0 proposed).
    CONTAINED 2026-12-11 03:30Z (hPanel: 22+6443 from home /32 only). Spec rev 3 pushed (Neon+Fable folded; b split
-   into b1/b2/b3). Intents sent 2026-12-11, awaiting approval; then push branches + dispatch a, b1, b2, b3.
+   into b1/b2/b3). Intents approved; tunnel stopgap live on m5; 4 dispatches running (a resumed after spec fix);
+   next: verify-dispatch each, land, PRs in 3 shopping-cart repos, operator merge/promote, live E2/E3.
    Operator: public port needs reason (allow file); rotate MinIO creds.
    Child c later: hub kubeconfig/ArgoCD via ssh tunnel so 6443 closes. Off-host watch parked.
 0. **Session 2026-12-10 evening (after restart):** power-loss layers 2-3 spec + children a/b written
