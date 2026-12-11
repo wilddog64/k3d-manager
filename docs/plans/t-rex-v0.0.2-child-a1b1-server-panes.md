@@ -1,6 +1,6 @@
 # t-rex v0.0.2 child A1b-1 — PTY server and panes (rev 2)
 
-**Status:** READY — rev 3, 2026-12-11 (Claude); intents approved; Neon rev 2 review (READY WITH FIXES) folded, see
+**Status:** DISPATCHED — rev 3.1, 2026-12-11 (Claude; tests 5 and 6 tightened after verify, see end); intents approved; Neon rev 2 review (READY WITH FIXES) folded, see
 [`docs/assets/2026-12-11-t-rex-a1b1-neon-review.md`](../assets/2026-12-11-t-rex-a1b1-neon-review.md)
 **Intent approved:** operator, 2026-12-11
 Intents approved: A1b-1 E1, E2 (operator: "approved", to "Do you approve intents E1 and E2 for t-rex A1b-1, and should I run a Neon review of rev 2 before dispatching it to Luna?").
@@ -281,12 +281,13 @@ New tests, by name:
    - The input sentinel is never in the server's stdout or stderr; the "input dropped" line appears exactly once.
 5. `stalled_client_does_not_stall_reaping` — default write timeout; a 1000×1000 pane whose fixture fills the screen
    with truecolour styled text (so one snapshot is far over 16 frames); the client sends 100 `snapshot` requests and
-   stops reading. Two more panes, fixtures that exit 3 after 0.5 s (A) and after 1 s (B), are reaped while the client
-   is still stalled (A's `pane_exited` meets a full channel; B must still be reaped):
-   - `kill(pid, 0)` returns `ESRCH` for both A and B within 3 s;
-   - server RSS stays under 200 MB for 4 s.
-6. `stalled_client_evicted_and_new_client_attaches` — `T_REX_SERVE_WRITE_TIMEOUT_MS=300`; a 200×200 pane (one frame per
-   snapshot); the client sends 8 `snapshot` requests (more bytes than the socket buffers, fewer frames than the
+   stops reading. Two more panes, created before the flood, wait for a `go` file in the test temp dir (they cannot be
+   told over the stalled connection). The test creates `go` 1 s after the flood starts; then A exits 3 at once and B
+   exits 3 after 0.5 s, so A's `pane_exited` meets a full channel and B must still be reaped:
+   - `kill(pid, 0)` returns `ESRCH` for both A and B within 3 s of `go`;
+   - server RSS, sampled from the start of the flood, stays under 200 MB for 10 s.
+6. `stalled_client_evicted_and_new_client_attaches` — `T_REX_SERVE_WRITE_TIMEOUT_MS=300`; a 200×200 pane of plain
+   unstyled text (one frame per snapshot; no styled fill); the client sends 8 `snapshot` requests (more bytes than the socket buffers, fewer frames than the
    channel, so the connection thread goes back to `read_frame`), then stays connected and silent. Within 5 s:
    - a new client completes the handshake and gets `panes`, not `another client is attached`;
    - the pane is alive.
@@ -465,3 +466,15 @@ No must, must_not or intent text changed; test count stays 29.
 | `SIGHUP`-trap race in tests 19/20; who calls `killpg` (S6) | Harness ready marker; §2 Lifecycle |
 | Non-blocking set in `listen()`; drain to `WouldBlock` (N1); 1×1 `stty` and `dash` traps (N2); `close_pane` edge cases (N3); test 27 and `PATH` (N4); `EINTR`, guard `try_wait` (N5) | §2 Fork lock; test 10; §2 Lifecycle; test 27 and Harness; §2 Draining and Harness |
 | Not taken: split test 27 in two (keeps the approved 29-test count; the rewording covers it) | — |
+
+## Verify findings (rev 3 → rev 3.1, Claude, 2026-12-11)
+
+Mutant run on the first landed-candidate diff: 15 of 18 caught. Survivors and fixes:
+
+| Mutant | Why it survived | Fix |
+|---|---|---|
+| N1 lifecycle thread uses a blocking send (test 5) | A and B ran on timers from creation, so A exited before the flood filled the channel; B was reaped before the send blocked | test 5: exits triggered by a `go` file after the flood |
+| N1 unbounded writer channel (test 5) | RSS sampled for 4 s only after A and B were gone; debug encoding too slow to pass 200 MB in that window | test 5: sample from flood start for 10 s |
+| N1 omit the closer call on write timeout (test 6) | the test filled the pane with styled text, so 8 snapshots overflowed the channel and the read thread was woken by the dropped receiver | test 6: plain unstyled pane, as rev 3 said |
+
+Also returned: the connection thread released the slot after `shutdown`, against §4.
