@@ -8,7 +8,7 @@ only when a proxy is used
 **Should have been caught by:** deploy step (the hub `app-cve-scanner` CronJob is meant to promote or rebuild when a
 deployed image has HIGH/CRITICAL findings)
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-11 (promotion rule: all-or-nothing today, see Root cause)
+**Waiting on:** live check — since 2026-12-11 (promoter fix landed on k3d-manager-v1.50.0; needs `make hub-deploy` then the next app-cve-scan run: catalog 89 → ~1)
 **Prior art:** not run (embeddings store unreachable: context `k3d-k3d-cluster` missing); `ls docs/bugs` for
 cve/trivy/vuln found only v1.23.0 CVE pipeline fixes, none about a deployed image left unpromoted
 
