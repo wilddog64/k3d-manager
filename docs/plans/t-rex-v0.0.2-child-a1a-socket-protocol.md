@@ -1,6 +1,6 @@
 # t-rex v0.0.2 child A1a — gates, session socket, UI protocol
 
-**Status:** READY — rev 2, 2026-12-11 (Claude); intents approved; Neon spec review (READY WITH FIXES, 9 blocking) folded
+**Status:** LANDED — t-rex@fe5e489f (auto: land 2026-12-11; verify pending); rev 2, 2026-12-11 (Claude); intents approved; Neon spec review (READY WITH FIXES, 9 blocking) folded
 **Parent:** `docs/plans/t-rex-v0.0.2-panes.md` rev 4a (the worker cannot read it: everything needed is inline)
 **Repo / branch:** `t-rex` (private, `wilddog64/t-rex`), branch `v0.0.2` at `d6ebfd6` (child Z landed)
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project t-rex --branch v0.0.2 --network` (cargo needs crates.io)
