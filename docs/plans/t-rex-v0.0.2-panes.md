@@ -3,8 +3,8 @@
 **Status:** DRAFT — rev 4, 2026-12-11 (Claude); Fable blind review of rev 2 (NOT READY, 7 blocking) and Neon blind
 review of rev 3a (READY WITH FIXES, 7 blocking, 7 SHOULD, 5 NIT) folded in; operator decisions 2026-12-11 (rev 2:
 prefix, copy/paste, image paste, decisions 2-5 "approved"; rev 3: D to v0.0.3, `t-rex attach`, pane clipboard write
-off by default, children split; rev 3a: Ctrl+Shift+V image paste on Windows); two rev-4 refinements await the
-operator (decision 2 drops `tui-term`; A1 split into A1a/A1b); intents come with each child spec
+off by default, children split; rev 3a: Ctrl+Shift+V image paste on Windows; rev 4: drop `tui-term`, A1 split into
+A1a/A1b, "approved for both"); A1a crate proofs next; intents come with each child spec
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2` cut from `main` at `72edd30` (v0.0.1 merged 2026-12-11, PR #1)
 **Previous:** [`t-rex-v0.0.1-live-agent-view.md`](t-rex-v0.0.1-live-agent-view.md) (Later releases section is the source of
 this plan; operator quotes there, 2026-12-10)
@@ -169,7 +169,7 @@ returns in v0.0.3 designed around a real boundary, with SSH. Requirements carrie
    keypress only, never in agent panes.
 1d. **Pane clipboard write — decided (2026-12-11):** OSC 52 write from a pane is **off by default**, a per-pane setting
    turns it on (per-host for SSH in v0.0.3); read is never allowed.
-2. **Terminal emulator crate — accepted (2026-12-11), refined in rev 4 (awaits operator):** `vt100`, pinned, on the
+2. **Terminal emulator crate — accepted (2026-12-11), refined in rev 4 (operator, 2026-12-11: "approved for both"):** `vt100`, pinned, on the
    server. `tui-term` is **dropped** (Neon B2): it renders a `vt100::Screen` directly, which needs the emulator in the
    client and bypasses `clean_cell` and width clipping; instead cells cross the UI protocol and a small client widget
    draws them. Proofs before A1a: see "Gates changed".
@@ -178,7 +178,7 @@ returns in v0.0.3 designed around a real boundary, with SSH. Requirements carrie
    server gets a version error and a hint.
 4. **Agent input — decided (2026-12-11):** moved to v0.0.3 (above).
 5. **Keystroke log — accepted (2026-12-11):** carried to v0.0.3 with the details above.
-6. **Children split — decided (2026-12-11), refined in rev 4 (awaits operator):** A1 split into A1a/A1b (Neon S2: A1
+6. **Children split — decided (2026-12-11), refined in rev 4 (operator, 2026-12-11: "approved for both"):** A1 split into A1a/A1b (Neon S2: A1
    held 6-7 subsystems); C before B2.
 7. Settings file (new contract, named in A2's spec): prefix, `mask_secret_input`, `clipboard_write`,
    scrollback lines.
