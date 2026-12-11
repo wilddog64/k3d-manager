@@ -1,7 +1,7 @@
 # t-rex v0.0.2 — local panes, and agents that may answer a prompt they can see
 
 **Status:** DRAFT — rev 2, 2026-12-11 (Claude); prefix key and copy/paste decided by the operator; decisions 2-5 accepted as recommended (operator, 2026-12-11: "approved"); Fable + Neon review next; no intents
-**Repo:** `wilddog64/t-rex` (private), branch `v0.0.2` cut from `main` after v0.0.1 merges
+**Repo:** `wilddog64/t-rex` (private), branch `v0.0.2` cut from `main` at `72edd30` (v0.0.1 merged 2026-12-11, PR #1)
 **Previous:** [`t-rex-v0.0.1-live-agent-view.md`](t-rex-v0.0.1-live-agent-view.md) (Later releases section is the source of
 this plan; operator quotes there, 2026-12-10)
 
@@ -44,6 +44,19 @@ Out of scope here: SSH (v0.0.3), network listeners of any kind (none in v0.0.2),
 | **B — emulation, hostile-output containment, copy and paste** | VT parser per pane (crate pinned, see decision 2) rendered into Ratatui cells; scrollback cap; title and query replies dropped; OSC 52 read never honoured, OSC 52 write per the clipboard rule; selection confined to one pane (mouse drag and keyboard copy mode over the scrollback) copied to the local clipboard by OSC 52 to the outer terminal, or `pbcopy` / `wl-copy` / `xclip` when local; paste arrives as bracketed paste from the outer terminal and goes to the focused pane (wrapped in bracketed-paste markers only when the pane's app enabled them); OSC 7501 per pane lights the pane border and feeds the existing item view. Fuzz-style tests with recorded hostile byte streams. | A |
 | **C — echo-off detection and masked dots** | **Proof first** (rule: prove external behaviour): `tcgetattr` on the PTY master reports the slave's `ECHO` flag while `sudo`/`ssh`/`read -s` prompt, on macOS 26 (m4) and Linux (Ubuntu, demo VM or ACG); capture host, date, versions. Then: per-pane echo state polled on input; masked dots while off (setting `mask_secret_input`, default on); nothing logged. | A |
 | **D — agent input API and policy** | `policy.json` (per agent: token, panes it may read, panes it may type into, answerable prompt patterns); agent socket; read-screen and send-keys calls; refusal while echo off (from C) becomes a `blocked`/`auth` item; every agent keystroke shown and logged. No policy = feature off, tested. | B, C |
+
+**Child Z — v0.0.1 review follow-ups** (Neon blind review of PR #1, 2026-12-11, verdict APPROVE WITH FIXES, no
+blockers; enabling work of this plan, first to dispatch, small):
+1. Test that a source writing escape sequences to stderr never reaches t-rex's stdout/stderr (`src/source.rs:51`
+   `.stderr(Stdio::null())` has no guard; a mutant to `inherit()` passes today). Security: hostile source output.
+2. `once_sanitizes_hostile_text` asserts exit 0 and that the sanitized text rendered (can false-pass today).
+3. `app_keeps_last_good_items_on_error` seeds the other source and asserts its items, refresh time and error stay.
+4. `protocol::parse` reads top-level `schema` before deserialising the v1 body, so a `t-rex/v2` document reports
+   `UnsupportedSchema`, not `Parse`.
+5. `print_snapshot` uses the same hint length cap as the view (300, `src/main.rs:292` vs `src/ui.rs:22`).
+Nits to take along: CHANGELOG lists `cargo deny` and `--all-targets`; file identity rechecks compare `(dev, ino)`;
+`init: cannot create <path>` wording; unused `path.is_some()`; `display_blocked` gets a caller or a test; duplicate
+pane titles; `init` XDG test checks a clean dir and the `within(...)` prefix in tests 3-6.
 
 A–C ship a useful tmux-like t-rex with no agents. D is the agent feature; if review finds it too big, D moves to
 v0.0.3 and SSH to v0.0.4 (decision 4).

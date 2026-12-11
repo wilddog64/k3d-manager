@@ -1,6 +1,6 @@
 # t-rex v0.0.1 — read-only live view of agent dispatches and the operator queue
 
-**Status:** LANDED — children A-D landed and verified (B, C, D live-verified); release PR wilddog64/t-rex#1 opened 2026-12-11, Neon review next
+**Status:** LANDED — released: PR wilddog64/t-rex#1 merged 2026-12-11 (`72edd30`); Neon release review APPROVE WITH FIXES, no blockers, follow-ups in t-rex-v0.0.2-panes.md child Z
 **Project:** `t-rex` (OOB, repo `wilddog64/t-rex`, **private** until security matures; operator 2026-12-10)
 **Stub:** `docs/plans/t-rex-v0.0.1-stub.md` (positioning, build hosts, later releases)
 **Decisions (operator, 2026-12-10):** scope "Yes, as proposed"; language "Rust + Ratatui"; toolchain "rustup, pinned"
