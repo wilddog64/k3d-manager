@@ -8,7 +8,7 @@ operator's home network; P0 stands unless a second vantage point shows a provide
 `shopping-cart-infra/data-layer/minio/service.yaml`, the `shopping-cart-order` and `shopping-cart-product-catalog` apps)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** live check — since 2026-12-10 (operator: second vantage point, then provider firewall)
+**Waiting on:** dispatch — since 2026-12-10 (contained by the provider firewall 2026-12-11 03:30Z; code fix pending)
 **Prior art:** not run (embeddings store unreachable); grep of docs/bugs, docs/security and docs/issues for the NodePort
 numbers found no exposure finding; `docs/bugs/2026-08-29-loadtest-slice-f-generator.md:71` assumed NodePort 30081
 "may be firewalled externally" (it is not)
@@ -26,6 +26,16 @@ repository (session 2026-12-10/11).
 Nothing in this repository reaches these NodePorts: the hub reaches Hostinger only through its ssh tunnel to
 `localhost:6443` and `kubectl port-forward` (`ps` on m5, 2026-12-10). The only references are the `nodePort:` values
 themselves (`kube-prometheus-stack-acg-values.yaml:44,64,105`) and a MinIO doc that suggests the console NodePort.
+
+## Containment (2026-12-11)
+
+Operator set the Hostinger hPanel VPS firewall: accept TCP 22 and TCP 6443 from the operator's home address only, drop
+everything else. Outside probe from m4 at 03:34Z: every NodePort, 9100, 10250, 80 and 443 dropped; 22 and 6443 answer
+only because m4 is on the allowed address. The hub kept its access (node Ready, `vault-backend` Ready, 14/14 Hostinger
+ArgoCD apps Synced/Healthy). 6443 has to stay allowed because the hub's `ubuntu-hostinger` kubeconfig and ArgoCD reach
+the API on the public address, not through the ssh tunnel (follow-up below). Compromise check through the API: no
+Alertmanager silences; Prometheus admin API off (read-only exposure); anonymous Grafana was Viewer. Risk: if the home
+address changes, the hub loses Hostinger until the two rules are updated (hPanel Web Console).
 
 ## Impact
 
