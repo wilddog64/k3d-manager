@@ -103,6 +103,13 @@ Later demos (from the earlier screenshot, not requested yet): 分時走勢, 均�
    `001`, `0001`, `1`, `000`, `0000`, `TAIEX`, and no `SUBINDEX` packets in 20 s: the index ID is still unknown. The probe now runs
    `SUBINDEX` first (60 s) and queries `LASTINDEX` for every `IndexNo` it sees; next run in market hours (Monday
    17:00 Pacific). An account-specific topic appears in the status lines: never recorded.
+12. **Python drives QuoteCom on Linux Mono** (Claude, m2 Docker, offline `--network none`, 2026-12-11):
+   `debian:bookworm-slim` + `mono-complete` 6.8.0.105 + Python 3.11.2 + `pythonnet==3.0.5` (`load("mono")`):
+   the three DLLs load, cp950 round-trip, `QuoteCom` ctor, events attach from Python, enums compare as `int`,
+   `CONNECT_FAIL` then `DISCONNECTED`, `Logout`/`Dispose` clean, exit 0. Two traps: the slim `mono-runtime` packages
+   abort (`netstandard 2.0` missing: pythonnet needs `mono-complete`, or at least the facades); `clr_loader` warns
+   below Mono 6.12. The `mono:6.12` image cannot apt-install (archived buster). Proven on arm64 only; repeat on the
+   demo VM (x86_64) before the collector is built in Python.
 
 ## Alternative source: KGI SuperPy (`kgisuperpy`), suggested by KGI customer service 2026-12-08
 
