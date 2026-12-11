@@ -13,7 +13,9 @@ land and CI; threat model includes our own agents as writers (GitLab-agent case)
 intents E1/E2 to operator. Baseline: 0 Cf chars, 67 structural HTML comments.
 **t-rex A1b-1 CI red** (run 48901112129): child_sees_only_fds (both OS; test helper does not tolerate pushed
 pane_exited), stalled_client REAP_READY timeout (Ubuntu), sigterm EOF (macOS; suspect orderly exit's fixed 2.6 s reap
-wait drops a late pane_exited — possible M3 product bug). Load repro running; then bug doc + fix.
+wait drops a late pane_exited — possible M3 product bug, not reproduced: 0/8 under load on m4). Captured P2
+docs/bugs/2026-12-11-trex-a1b1-ci-red-pane-tests-timing.md; asking operator to approve fix spec + dispatch. A1b-1 spec
+stays LANDED (not VERIFIED) until CI is green.
 
 **Done today (all pushed):**
 - t-rex A1a VERIFIED (CI green both OS). A1b reviewed (Fable NOT READY, Neon READY WITH FIXES); split into A1b-1/A1b-2
