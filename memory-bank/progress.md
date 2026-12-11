@@ -121,3 +121,4 @@
 - 2026-12-11 — t-rex A1a spec rev 2: Neon READY WITH FIXES (9 blocking) all folded; trailing-slash lstat confirmed on m4. Neon review of CVE promoter spec dispatched (review-cve-promoter-improved-spec).
 - 2026-12-11 — Dispatched t-rex A1a to Luna (trex-v002-a1a-socket-protocol, spec rev 2).
 - 2026-12-11 — CVE promoter spec rev 2: Neon READY WITH FIXES (5 blocking) folded after code checks; intents to operator next.
+- 2026-12-11 — Security PRs merged 17:10Z (infra #116 421be493, order #112 9487293f, catalog #71 c8472329); infra approval rule lowered to 0 at operator request, restored to 1 on merge (admins still enforced). Next: operator hub-deploy REF=08226f61, minio-nodeport delete, ArgoCD hard refresh.
