@@ -2,7 +2,8 @@
 
 **Status:** DISPATCHED — rev 2 2026-12-11 (Claude); capture adversary-checks@f0d839c on slice-2: Neon blind review (READY WITH FIXES, 5 blocking, 5 should, 4 nits; every
 finding checked against `wilddog64/adversary-checks@e3b48e7` and applied below)
-**Intent approved:** operator, 2026-12-11 (slice 2 E1, E2)
+**Intent approved:** operator, 2026-12-11
+Intents approved: slice 2 E1, E2.
 **Intent approval words:** "approved" (to the question asking to approve E1 and E2 for slice 2 and dispatch the build to Luna)
 **Parent:** `docs/plans/adversary-checks-harness-bootstrap.md` (slice order, operator 2026-12-11)
 **Project:** OOB, private repo `wilddog64/adversary-checks`, branch `slice-2` (from `main` e3b48e7)
