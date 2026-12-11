@@ -59,6 +59,12 @@ v0.0.3 and SSH to v0.0.4 (decision 4).
    the Mac clipboard on the remote's loopback through `ssh -R`, readable by any process on that host). See child B and
    the clipboard row of the threat model. In v0.0.3 SSH panes are drawn locally, so copying remote text and pasting into
    a remote pane need no tunnel; this is the replacement for `cp-srv.sh`.
+1c. **Image paste — decided (operator, 2026-12-11: "the ctrl+v paste the image"):** apps such as Claude Code paste an
+   image by reading the clipboard themselves when they receive Ctrl+V; no terminal can paste an image. v0.0.2: t-rex
+   never binds Ctrl+V and passes it to the focused pane unchanged, so a local pane behaves as in the outer terminal.
+   v0.0.3 (SSH panes): `prefix v` reads the image from the local clipboard, uploads it over the pane's own SSH
+   connection to an owner-only remote directory (0700, files 0600, size-capped, removed after a retention window), then
+   types the remote path into the pane. Only on that human keypress; never from pane output; never in agent panes.
 2. **Terminal emulator crate.** `vt100` (small, simple grid, used by `tui-term`) vs `alacritty_terminal` (complete,
    heavier, tracks Alacritty releases). Recommendation: **`vt100` + `tui-term`**, pinned, with B's hostile-stream tests
    deciding; switch only if a test case cannot pass.
@@ -79,4 +85,5 @@ v0.0.3 and SSH to v0.0.4 (decision 4).
 - must_not: a typed character is printed or logged while echo is off (dots only, count only).
 - must_not: any pane obtains the clipboard's contents (OSC 52 query answered), or an agent pane writes the clipboard.
 - must: a selection never includes text from another pane; paste reaches only the focused pane.
+- must: Ctrl+V reaches the focused pane as the single byte 0x16 (image paste in a local Claude Code pane works as in the outer terminal); t-rex binds no non-prefix key.
 - evidence (live, operator): split/detach/reattach on m4; `sudo -v` in a pane shows dots and blocks an agent.
