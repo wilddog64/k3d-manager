@@ -1,0 +1,250 @@
+# t-rex v0.0.2 child A1b — PTY server (rev 1)
+
+**Status:** DRAFT — rev 1, 2026-12-11 (Claude); blind reviews (Fable, Neon) next; intents after review
+**Parent:** [`t-rex-v0.0.2-panes.md`](t-rex-v0.0.2-panes.md) (Children: A1b; threat model; crate proof result)
+**Depends on:** A1a, VERIFIED (t-rex `fe5e489f` + `361b1b11`, branch `v0.0.2`)
+**Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`; the worker leaves its changes uncommitted
+**Approval:** operator 2026-12-11: "so can you write up A1b spec and have fable/neon reviewed then send me intent?"
+
+## Goal
+
+`t-rex serve` (internal; started by `t-rex attach` in A2, or by hand and by tests) owns the panes: each pane is a real
+PTY running the user's shell, with a server-side `vt100` screen and a capped scrollback. The server speaks the A1a
+protocol to **one** attached client at a time: the client can open a pane, send input, resize, close, ask for a full
+screen, and detach; the server sends screen rows as cell data (never raw pane bytes). Pane output is always drained,
+attached or not, and a slow or stalled client can never block a pane or grow the server without bound. The server runs
+in its own session with no controlling terminal, so closing the terminal window does not kill it; it exits when its
+last pane closes. Everything is tested headless with a test client. No UI, no prefix key, no copy mode (A2, B2), no
+query replies or OSC 52/7501 handling (B1), no secret-state detection (C).
+
+## Design rules this child must keep (parent, operator 2026-12-10)
+
+1. t-rex code never names k3d-manager, an agent product or a host (static scan).
+2. Works with no agent and no settings file; degrade, never refuse to start.
+4. Password prompts are human-only (no code here reads prompt text; no keystroke is logged anywhere).
+
+## Pins and gate changes (from the A1a crate proof, `docs/assets/2026-12-11-t-rex-a1a-crate-proof.txt`)
+
+| Crate | Pin | Why |
+|---|---|---|
+| `pty-process` | `=0.5.4`, `default-features = false` (no `async`) | PTY + `setsid` + controlling tty in the crate, `CLOEXEC` master, child sees fds 0-2 only, `Pty::resize` |
+| `vt100` | `=0.18.1`, **`default-features = false`** | server-side screen; without `std` its OSC buffer is capped at 1024 bytes (with `std` an OSC buffers without limit) |
+| `signal-hook` | `=0.4.6` | SIGTERM/SIGHUP/SIGINT/SIGCHLD as flags; installs handlers and blocks nothing |
+| `nix` | `=0.32.0`, features add `process`, `signal` (keep `socket`, `fs`, `user`) | `setsid`, `getsid`, `killpg`, `waitpid`, `getpwuid` |
+
+- `deny.toml`: unchanged (no new ban exceptions; the proof shows no `tokio`/`socket2`). `cargo deny check` must stay green.
+- `tests/static_scan.rs`: `Command` is allowed in `src/source.rs` and the new `src/server/pty.rs` only; no other change.
+  `SOCKET_FILES` stays `server/listen.rs`, `client/connect.rs`, `wire.rs`: the new session code is generic over
+  `Read + Write` and never names a socket type.
+- `#![forbid(unsafe_code)]` stays in `main.rs` and `lib.rs`.
+
+## Change
+
+### 1. `t-rex serve` (`src/main.rs`, `src/server/daemon.rs`)
+
+- `args()` gains `serve` as the first and only argument (`t-rex serve` with anything after it is a usage error). The
+  usage text printed today stays byte-identical (`serve` is internal and undocumented there), so
+  `tests/init.rs::init_usage_errors` passes untouched.
+- Start-up order: resolve and check the runtime dir (A1a `runtime_dir()` + `ensure_dir`), take the lock and bind
+  (A1a `listen()`), **then** `setsid()`. `setsid` success → no controlling terminal. `EPERM` (started as a process-group
+  leader, e.g. directly from an interactive shell) → keep the group, print one line to stderr
+  `t-rex serve: already a process-group leader; running without a new session` and continue. Any other failure → exit 1.
+  stdin/stdout/stderr are whatever the starter gave (A2's launcher passes `/dev/null`); the server never reads stdin.
+- Signals, via `signal-hook` flags only (no handler does work; no signal is ever blocked in any thread):
+  `SIGTERM`, `SIGINT` → orderly exit; `SIGHUP` → ignored (logged once to stderr); `SIGCHLD` → wake the reaper.
+- Lifetime: the server exits when its last pane closes, or when no pane has been created within the idle window after
+  start (30 s; the environment variable `T_REX_SERVE_IDLE_SECS`, integer 1..=30, shortens it for tests; any other value
+  is ignored). Orderly exit: send `SIGHUP` to each pane's process group (`killpg`), wait up to 2 s, then `SIGKILL` the
+  groups still alive, reap every child, send `{"t":"bye"}` to an attached client, remove the socket, release the lock.
+
+### 2. Panes (`src/server/pty.rs`, `src/server/session.rs`)
+
+- **Shell:** `$SHELL` from the pane environment if it is absolute, a regular file and executable by the user; else the
+  passwd entry's shell (`getpwuid`) under the same checks; else the pane is not created and the client gets
+  `{"t":"error","msg":"no usable shell"}` (the server keeps running). Never a literal shell name, never `-c`.
+  The shell is started with no arguments (interactive because its stdin is a tty).
+- **Spawn:** `pty_process::blocking::open()` then `Command::new(shell).spawn(pts)` from **one dedicated spawner
+  thread** that never blocks signals (crate proof finding 2: a child inherits the spawning thread's blocked mask). The
+  child's working directory is the client's `cwd` if it is an absolute existing directory, else the user's home.
+- **Environment:** exactly the `env` list the client sent in `new_pane` (name/value pairs, names matching
+  `^[A-Za-z_][A-Za-z0-9_]*$`, at most 512 pairs and 64 KiB in total; anything else → that pair dropped), then
+  overwritten: `TERM=xterm-256color`, `T_REX_PANE=<pane id>` (nesting marker; A2 refuses to nest when it is set),
+  and every other `T_REX_*` name removed. Nothing from the server's own environment leaks in.
+- **Size:** rows and cols clamped to 1..=1000 on create and on resize; resize sets the PTY size (`Pty::resize`) and the
+  `vt100` screen size together.
+- **Screen:** one `vt100::Parser` per pane with scrollback `T_REX_SCROLLBACK_LINES` from the default 2000 (hard cap
+  10000; there is no settings file yet, so this is a constant; A2 wires the setting).
+- **Draining:** one reader thread per pane reads the PTY master in a loop and feeds the parser under a per-pane mutex;
+  it never writes to a client and never waits on one. EOF or `EIO` → the pane is finished: reap the child
+  (`waitpid`), record the exit status, notify the client if attached, free the PTY.
+- **Input:** `input` bytes are written to the pane's PTY master from the connection thread with a 1 s write timeout;
+  a pane that does not read its input does not stall other panes (the write times out and the bytes are dropped with a
+  one-line stderr note, never their content). Input bytes are never logged or stored.
+- **Close:** `close_pane` sends `SIGHUP` to the pane's process group; the reader sees EOF and finishes it as above.
+
+### 3. Protocol after the handshake (`docs/ui-protocol.md`, `src/server/session.rs`)
+
+Still protocol version 1 (unreleased); `docs/ui-protocol.md` gains the message table below. Every frame is one JSON
+object with a string `t`; unknown `t` → `{"t":"error","msg":"unknown message"}` and the connection stays open;
+malformed JSON or a missing required field → error reply, connection stays open; a frame over `MAX_FRAME` closes it
+(A1a). Byte payloads are JSON arrays of integers 0..=255 (no new dependency).
+
+| Direction | `t` | Fields | Effect |
+|---|---|---|---|
+| client → server | `new_pane` | `rows`, `cols`, `env` (list of `[name, value]`), `cwd` | create a pane; reply `pane_created` with `pane` (u32, never reused while the server lives) |
+| client → server | `input` | `pane`, `data` (bytes, ≤ 65536) | write to the pane's PTY |
+| client → server | `resize` | `pane`, `rows`, `cols` | clamp, resize |
+| client → server | `close_pane` | `pane` | hang up the pane |
+| client → server | `snapshot` | `pane` | full screen of that pane |
+| client → server | `list` | — | reply `panes` with `[{pane, rows, cols, alive}]` |
+| client → server | `detach` | — | server closes the connection; panes keep running |
+| server → client | `rows` | `pane`, `full` (bool), `rows`: `[{y, cells}]`, `cursor` `[row, col]`, `cursor_visible` | screen update |
+| server → client | `pane_exited` | `pane`, `status` (`{"code":n}` or `{"signal":n}`) | pane finished |
+| server → client | `error` | `msg` (fixed strings only, never pane content) | — |
+| server → client | `bye` | — | server is exiting |
+
+A cell is `[text, width, attrs]`: `text` the cell's contents from `vt100` (one character plus combining marks),
+`width` 1 or 2 (`0` for the trailing half of a wide character, text empty), `attrs` an object with only the non-default
+keys among `fg`, `bg` (`"default"`, `0..=255`, or `"#rrggbb"`), `bold`, `italic`, `underline`, `inverse`.
+Cell text is passed through as data and is not yet sanitised for display (B1 adds `clean_cell` before A2 draws it).
+
+**Updates:** after a pane's parser changes, the connection's sender coalesces for 16 ms, then sends the rows whose
+content differs from what that client was last sent (per pane, per client, by row hash). A `rows` message never exceeds
+`MAX_FRAME`: rows are split across several messages; a single row of a 1000-column pane always fits (tested).
+Attaching, `snapshot`, and recovery from a dropped queue send `full: true` with every visible row.
+
+**One client:** while a client is attached, a second connection that completes the handshake gets
+`{"t":"error","msg":"another client is attached"}` and is closed; the first is untouched.
+
+### 4. Slow and absent clients (`src/server/session.rs`)
+
+- Each attached client has one bounded outbound queue (at most 64 messages **and** 4 MiB of encoded bytes) drained by
+  its own writer thread with a 5 s write timeout. Producers (the per-pane update path) only `try_send`; when the queue
+  is full they drop that update and mark the pane `needs_full`; when the queue has room again the next update for that
+  pane is a `full: true` snapshot. Nothing on the pane side ever waits for the client.
+- A writer that times out, or a client that disconnects, ends the attachment; the panes keep running and keep being
+  drained. A later client gets `full: true` for every pane it asks about.
+
+## Files
+
+| File | Change |
+|---|---|
+| `Cargo.toml`, `Cargo.lock` | pins above |
+| `src/main.rs` | `serve` subcommand |
+| `src/lib.rs` | export new modules |
+| `src/server/mod.rs` | module list |
+| `src/server/daemon.rs` | new: start-up order, `setsid`, signals, lifetime, orderly exit |
+| `src/server/pty.rs` | new: shell resolution, spawner thread, env, size clamp (only server file allowed `Command`) |
+| `src/server/session.rs` | new: panes, parsers, reader threads, protocol messages, client queue, one-client rule |
+| `src/server/listen.rs` | hand the accepted, verified, handshaken stream to the session as `Read + Write` halves (`try_clone`); keep every A1a check |
+| `tests/static_scan.rs` | `Command` allowed in `server/pty.rs` too |
+| `tests/pane.rs` | new, headless (below) |
+| `docs/ui-protocol.md`, `README.md`, `CHANGELOG.md` | message table; `t-rex serve` noted as internal; changelog entry |
+
+## Tests (`tests/pane.rs` unless noted; Linux and macOS CI)
+
+Every test runs the real binary (`env!("CARGO_BIN_EXE_t-rex")`) with `T_REX_RUNTIME_DIR` set to a temp dir it first
+asserts is under the test's temp root, `T_REX_SERVE_IDLE_SECS` small, and a test client built on A1a's
+`client::connect` + `wire`. Pane programs are fixed fixtures (`/bin/cat`, `/usr/bin/perl -e ...`), passed as `SHELL` in
+the pane `env`. Every server started by a test is stopped in a guard (SIGTERM, then SIGKILL) so no test leaks a process.
+New tests, by name:
+
+- `pane_echoes_input` — `SHELL=/bin/cat`, input `hello\r`, a `rows` update shows `hello`.
+- `pane_survives_detach_and_reattach` — detach, reconnect, `snapshot` shows the earlier text; the pane's pid is alive.
+- `output_drained_while_detached` — a producer writes 8 MiB then a marker and exits while no client is attached; it
+  finishes within 20 s (it would block on a full PTY otherwise); a new client sees `pane_exited` code 0 for it.
+- `slow_client_never_blocks_panes` — a client that stops reading; a producer writes 16 MiB and exits within 20 s;
+  server RSS stays under 200 MB; then the client reads again and gets a `full: true` update.
+- `client_queue_is_bounded` — unit test (`session.rs` `#[cfg(test)]`) of the queue: the 65th message or the 4 MiB-th
+  byte is refused and the pane is marked `needs_full`; positive control: a message fits after the writer drains one.
+- `osc_buffer_capped_at_1024` — unit test with a `vt100::Parser` from the crate as configured in `Cargo.toml`: a 10 MiB
+  OSC reaches `unhandled_osc` with its parameter at most 1024 bytes, and text after it renders (guard: turning on
+  `vt100`'s default features fails it).
+- `scrollback_capped` — 20000 lines in, scrollback holds 2000.
+- `rows_frames_never_exceed_max_frame` — a 1000×1000 pane filled with wide characters: every `rows` frame ≤ `MAX_FRAME`.
+- `resize_clamped` — rows/cols 0 and 5000 become 1 and 1000 in `list` and in the child's `TIOCGWINSZ` (perl).
+- `child_sees_only_fds_0_to_2` — perl lists `/dev/fd`: only 0, 1, 2.
+- `child_signal_mask_empty_sigpipe_default` — perl reports `sigprocmask` blocked set empty and `SIGPIPE` default.
+- `server_runs_in_own_session` — started without a new process group: `getsid(server) == server pid`; survives
+  `SIGHUP`; panes keep running.
+- `serve_as_group_leader_keeps_group_and_says_so` — started with `process_group(0)`: the stderr line above, and it
+  serves a pane.
+- `server_exits_after_last_pane_closes` — `close_pane` on the only pane: the server exits, the socket is gone.
+- `server_exits_when_idle_without_panes` — no pane created: exits after `T_REX_SERVE_IDLE_SECS`.
+- `sigterm_hangs_up_panes_and_cleans_up` — two panes; SIGTERM: both children gone (reaped, no zombies), socket gone,
+  attached client got `bye`.
+- `second_client_refused` — second connection gets the error and is closed; the first still works.
+- `pane_env_fixed_and_scrubbed` — env sent with `T_REX_RUNTIME_DIR=x`, `T_REX_FOO=y`, `TERM=dumb`, `KEEP=1`: the
+  child sees `TERM=xterm-256color`, `T_REX_PANE=<id>`, `KEEP=1`, and no other `T_REX_*`; a bad name is dropped.
+- `shell_resolution_order` — unit test of the resolver with injected env and passwd: absolute executable `$SHELL`;
+  relative, missing or non-executable → passwd shell; both bad → `no usable shell` and no spawn.
+- `unknown_and_malformed_messages_answered_not_fatal` — unknown `t`, bad JSON, missing field: error replies, the
+  connection still works.
+- `stalled_pane_input_does_not_block_others` — a pane that never reads stdin gets 1 MiB of input; another pane still
+  echoes within 2 s.
+- `no_agent_no_settings_works` — `HOME` and config dirs empty: serve, create a pane, echo works.
+- Existing tests unchanged and green, including `tests/static_scan.rs`, `tests/socket.rs`, `tests/wire.rs`,
+  `tests/init.rs`.
+
+Gates (both OSes, the CI matrix from A1a): `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings`,
+`cargo test --locked`, `cargo deny check`.
+
+## What NOT to do
+
+- No `unsafe`, no `pre_exec`, no `fork`; no new crate beyond the four pins; no `tokio`, no async.
+- No raw pane bytes to a client, ever; no logging of input, output or cell text (stderr carries fixed messages only).
+- No query replies, OSC 52/7501, title, `clean_cell`, settings file, prefix key, `t-rex attach` or UI (later children).
+- No signal blocked in any thread; panes spawned only from the spawner thread.
+- Do not change A1a's runtime-dir, lock, peer or handshake checks, or the usage text.
+- Do not commit; leave changes in the working tree.
+
+## Contract readers
+
+- `docs/ui-protocol.md` (writer: this child): readers `src/wire.rs` (framing only, unchanged), `src/client/connect.rs`
+  (unchanged), the A2 client (future), `tests/wire.rs` (unchanged).
+- `src/server/listen.rs` `serve_handshakes` (`:125`, today echoes frames after the handshake; its only callers are tests:
+  `tests/wire.rs` `handshake_succeeds`, `silent_peer_does_not_stall_others`): keep it for those tests, add the session
+  hand-off as a new function used by `daemon.rs`.
+- `src/main.rs` `args()` (`:31`) and the usage line (`:174`): reader `tests/init.rs` `init_usage_errors` (unchanged).
+- Environment names `T_REX_SERVE_IDLE_SECS`, `T_REX_PANE` (new); `T_REX_RUNTIME_DIR` (A1a, unchanged).
+
+## Acceptance
+
+```yaml
+must:
+  - id: M1
+    text: t-rex serve owns panes that are real PTYs running the resolved shell; input reaches the pane and screen rows come back as cell data; a pane survives detach and reattach with its process alive.
+  - id: M2
+    text: Pane output is drained with no client attached and with a client that stops reading; a producer of 8-16 MiB finishes, server memory stays bounded, and the client later receives a full snapshot.
+  - id: M3
+    text: The server runs in its own session when not a group leader, survives SIGHUP, exits after its last pane closes or when idle with no panes, and on SIGTERM hangs up and reaps every pane, sends bye and removes its socket.
+  - id: M4
+    text: Pane children see only fds 0-2, an empty blocked-signal mask, default SIGPIPE, TERM=xterm-256color, T_REX_PANE set and no other T_REX_* name; sizes are clamped to 1..=1000.
+must_not:
+  - id: N1
+    text: A stalled client or a pane that does not read its input blocks another pane or grows a queue past 64 messages or 4 MiB.   # mutants: blocking send instead of try_send; unbounded queue; write input without timeout
+  - id: N2
+    text: A rows frame exceeds MAX_FRAME, or raw pane bytes, input bytes or cell text reach stderr, a log or the client outside rows cells.   # mutants: send a 1000-row update in one frame; eprintln the input
+  - id: N3
+    text: An OSC buffers more than 1024 bytes (vt100 default features on).   # mutant: drop default-features = false
+  - id: N4
+    text: A pane child inherits a blocked signal or a non-standard fd, or a second client attaches while one is attached.   # mutants: block SIGUSR1 in the spawner thread; spawn from a thread that blocks signals; accept a second client
+  - id: N5
+    text: Server exit leaves a pane process, a zombie or the socket behind.   # mutants: skip killpg; skip reaping; skip socket removal
+evidence:
+  - id: E1
+    kind: offline
+    proves: [M1, M2, M3, M4, N1, N2, N3, N4, N5]
+    intent: "TBD after review"
+  - id: E2
+    kind: offline
+    proves: [M1, M2, M3, M4]
+    intent: "TBD after review"
+interface:
+  - t-rex serve (internal; usage text unchanged)
+  - docs/ui-protocol.md v1 messages new_pane, input, resize, close_pane, snapshot, list, detach, rows, pane_exited, error, bye
+  - env T_REX_SERVE_IDLE_SECS (1..=30), T_REX_PANE (set in panes)
+```
+
+Pre-fix note: new code, so the named tests are red before the change; each must_not's mutants (above, in comments)
+are the red check, each caught by its named test and not by an earlier failure.
