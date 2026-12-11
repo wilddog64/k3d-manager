@@ -15,6 +15,11 @@
       "digest": "sha256:049e6374c7180c8d8eea126888a235ef1a7ab97187a87d09379d6f6fb5feaa04",
       "base": "sha256:61e19711c8e3a9f244b274d449d7f21327c6a861cb52ee35336667dd62725fb1",
       "at": "2026-12-11T18:47:28Z"
+    },
+    "shopping-cart-product-catalog": {
+      "digest": "sha256:92edac345c1f3916b54456e936cd9a8eb214f2c1c368e6a5acb7f6a696d2c7bd",
+      "base": "sha256:3e77ceae45ee93bff6bf3d964ef1366ac96c95739399e507b43f2541fb6779ee",
+      "at": "2026-12-11T18:49:08Z"
     }
   }
 }
