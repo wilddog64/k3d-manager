@@ -141,3 +141,4 @@
 - 2026-12-11 13:40 — Dispatched t-rex A1b-1 rev 3 to Luna (trex-v002-a1b1-server-panes, base t-rex 361b1b1, operator "yes").
 - 2026-12-11 13:45 — A1b-1 run 1 exited 0 but incomplete (worker said so: scaffold, no pane engine/tests); resumed with continue_prompt (resume 2).
 - 2026-12-11 — A1b-1 verify round 1: gates green (fmt, clippy, 89 tests, deny); 15/18 mutants caught; N1b/N1c/N1d survived (test design), slot-release order wrong. Spec rev 3.1; correction resume 3 sent.
+- 2026-12-11 — A1b-1 verify round 2: gates green, 18/18 mutants caught; land refused on 14 tests/fixtures files (spec listed the dir); awaiting operator --allow-out-of-scope. Captured P3 trex socket-test race (pre-existing A1a).

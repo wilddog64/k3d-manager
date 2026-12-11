@@ -2,10 +2,10 @@
 
 **In flight (survives session exit):** t-rex A1b-1 rev 3 dispatched to Luna 13:40 (operator "yes"), slug
 `trex-v002-a1b1-server-panes`, version dir v0.0.1, base t-rex `361b1b1`. Run 1 (13:44) stopped incomplete (scaffold only:
-serve/handshake, new_pane stub, no tests); resumed 13:45 (resume 2): full implementation, gates green, 25+2+2 tests. Verify round 1
-(`docs/assets/2026-12-11-t-rex-a1b1-verify-round1.txt`): 15/18 mutants caught; N1b/N1c (test 5) and N1d (test 6)
-survived, slot released after shutdown. Spec rev 3.1 tightens tests 5/6; correction sent 14:5x (resume 3; watch
-`last-message-3.md`), then re-run mutants and land. On exit: /verify-dispatch (29 tests, N1-N5
+serve/handshake, new_pane stub, no tests); resumed 13:45 (resume 2): full implementation, gates green, 25+2+2 tests. Verify round 1: 15/18 mutants; spec rev 3.1; correction (resume 3). Verify round 2
+(`docs/assets/2026-12-11-t-rex-a1b1-verify-round2.txt`): gates green, 18/18 mutants caught; task commit b7af761c.
+Land refused out-of-scope: only the 14 `tests/fixtures/*` files (spec Files row was the directory) — waiting on
+operator OK for `--allow-out-of-scope`. New P3 bug: docs/bugs/2026-12-11-trex-socket-test-counter-read-races-accept-thread.md. On exit: /verify-dispatch (29 tests, N1-N5
 mutants, both OSes via CI), then land. Spec rev 3 = commit 1966710b; review `docs/assets/2026-12-11-t-rex-a1b1-neon-review.md`.
 
 **Done today (all pushed):**
