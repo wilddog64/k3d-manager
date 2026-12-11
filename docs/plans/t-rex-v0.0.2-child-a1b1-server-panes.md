@@ -1,6 +1,6 @@
 # t-rex v0.0.2 child A1b-1 — PTY server and panes (rev 2)
 
-**Status:** DISPATCHED — rev 3.1, 2026-12-11 (Claude; tests 5 and 6 tightened after verify, see end); intents approved; Neon rev 2 review (READY WITH FIXES) folded, see
+**Status:** LANDED — t-rex@04dc0a21 (auto: land 2026-12-11; verify pending); rev 3.1, 2026-12-11 (Claude; tests 5 and 6 tightened after verify, see end); intents approved; Neon rev 2 review (READY WITH FIXES) folded, see
 [`docs/assets/2026-12-11-t-rex-a1b1-neon-review.md`](../assets/2026-12-11-t-rex-a1b1-neon-review.md)
 **Intent approved:** operator, 2026-12-11
 Intents approved: A1b-1 E1, E2 (operator: "approved", to "Do you approve intents E1 and E2 for t-rex A1b-1, and should I run a Neon review of rev 2 before dispatching it to Luna?").
