@@ -18,18 +18,10 @@ numbers found no exposure finding; `docs/bugs/2026-08-29-loadtest-slice-f-genera
 TCP connect from m4 to the Hostinger node's public IPv4 address, 2026-12-11 ~03:40Z (address never printed); IPv6
 refused everything:
 
-| Port | Service | Answer without credentials |
-|---|---|---|
-| 22 | sshd | open (expected) |
-| 6443 | k3s API | open; `/version` 401 |
-| 10250 | kubelet | open (HTTPS) |
-| 9100 | node-exporter (hostNetwork) | 200 |
-| 30030 | Grafana (`acg-kube-prometheus-stack-grafana`) | 200; anonymous Viewer lists dashboards |
-| 30090, 31316 | Prometheus | `/api/v1/status/buildinfo` 200 (3.1.0); `/api/v1/query` 200 (`count(up)` = 15) |
-| 30093, 30382 | Alertmanager | `/api/v2/silences` 200 (no write attempted) |
-| 30081 | order-service NodePort | 404 on `/` |
-| 30082 | product-catalog NodePort | open |
-| 30900, 30901 | MinIO API and console | API 403 AccessDenied for anonymous (credentials surface) |
+Open without credentials: Grafana with anonymous Viewer, the Prometheus query API, the Alertmanager API, and
+node-exporter. Open but authentication-protected: the k3s API server, kubelet, MinIO. Also open: two shopping-cart app
+NodePorts. Only SSH is meant to be reachable. Exact ports and answers are in the read-only probe output kept outside the
+repository (session 2026-12-10/11).
 
 Nothing in this repository reaches these NodePorts: the hub reaches Hostinger only through its ssh tunnel to
 `localhost:6443` and `kubectl port-forward` (`ps` on m5, 2026-12-10). The only references are the `nodePort:` values
