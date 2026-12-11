@@ -95,6 +95,14 @@ Later demos (from the earlier screenshot, not requested yet): 分時走勢, 均�
    Namespace, image, snapshots and staged files removed. The demo VM kubeconfig is the `stock-demo` deployer service
    account only (no rights in `kgi-collector`); running there needs the operator's sudo or a deploy-time manifest.
    Still to prove: real login and `LASTINDEX`/`SUBINDEX` (friend types credentials; egress to KGI only).
+11. **Live login works on the demo VM** (friend's production account, typed at a hidden prompt by its holder;
+   `run-login.sh` staged by Claude; 2026-12-11 21:01 Taipei, market closed): Mono on Linux x86_64, host network,
+   `CONNECT_READY`, `LOGIN_READY`, subscriptions `TW.INFO` and `TW.NEWINDEX` accepted, `UNSUBINDEX`, `LOGOUT`,
+   `DISPOSE` clean, `mono exit=0`; **no CA certificate and no Windows needed for quotes**. Only KGI endpoint seen:
+   `210.61.188.21:8000` (collector egress allowlist; re-check on Monday). Off-hours, no reply to `LASTINDEX` for
+   `001`, `0001`, `1`, `000`, `0000`, `TAIEX`, and no `SUBINDEX` packets in 20 s: the index ID is still unknown. The probe now runs
+   `SUBINDEX` first (60 s) and queries `LASTINDEX` for every `IndexNo` it sees; next run in market hours (Monday
+   17:00 Pacific). An account-specific topic appears in the status lines: never recorded.
 
 ## Alternative source: KGI SuperPy (`kgisuperpy`), suggested by KGI customer service 2026-12-08
 
