@@ -8,8 +8,7 @@ only when a proxy is used
 **Should have been caught by:** deploy step (the hub `app-cve-scanner` CronJob is meant to promote or rebuild when a
 deployed image has HIGH/CRITICAL findings)
 **Introducing change reviewed:** unknown
-**Waiting on:** investigation — since 2026-12-11 (why `app-cve-scanner` did not act; Claude's SSH read of the hub
-failed host-key verification, not bypassed)
+**Waiting on:** operator decision — since 2026-12-11 (promotion rule: all-or-nothing today, see Root cause)
 **Prior art:** not run (embeddings store unreachable: context `k3d-k3d-cluster` missing); `ls docs/bugs` for
 cve/trivy/vuln found only v1.23.0 CVE pipeline fixes, none about a deployed image left unpromoted
 
@@ -38,16 +37,29 @@ v0.60.0, basket v0.59.0; fixed 0.62.0) needs a `go.mod` bump.
 Trivy leaves new CVEs at UNKNOWN until NVD scores them, so the unrated findings can turn HIGH or CRITICAL later.
 `app-cve-scan.sh` maps an UNKNOWN to its CVSS score when one is present (lines 177-181, 218).
 
-## Root cause (open)
+## Root cause
 
-`scripts/etc/argocd/platform-ops/app-cve-scan.sh` promotes a clean `sha-*` candidate, or requests a rebuild, when the
-deployed image has HIGH/CRITICAL findings (cooldown `REBUILD_COOLDOWN_SECONDS` 259200). Catalog has had 9 HIGH
-without a promotion. Unknown which step stops it: no clean candidate, the rebuild request, the cooldown state in
-ConfigMap `app-cve-scan-rebuild-state`, the digest-only catalog image (no tag), or the job not running. Needs the hub
-job log (`kubectl -n platform-ops logs` of the latest `app-cve-scanner` job, read-only).
+Hub job `app-cve-scan-29949660` (CronJob `app-cve-scan`, daily 01:00 PT; read 2026-12-11 via `ssh m5-air.local`; the
+earlier `m5-air` failure was only a missing known_hosts entry for that name on m4) shows the scanner works: it counts
+UNRATED findings by CVSS, sees the deployed images as vulnerable and dispatches rebuilds. Promotion then stops at
+`scripts/etc/argocd/platform-ops/app-cve-scan.sh:929`, which promotes only when the candidate has **zero**
+HIGH/CRITICAL findings:
+
+| Service | Deployed | Candidate | Result |
+|---|---|---|---|
+| product-catalog | 89 | `sha-e876f0e…` **1** | no promote; rebuild in cooldown (dispatched 86700 s ago) |
+| order | 11 | `sha-8891062…` 8 | no promote; rebuild in cooldown |
+| basket | 9 | `sha-73d4965…` 9 (same tag as deployed) | rebuild dispatched |
+| payment | 2 | `sha-3dcdc18…` 3 | rebuild dispatched |
+
+So one remaining finding (catalog) keeps 89 in production. Each rebuild of an unchanged commit also cannot clear CVEs
+that need a source change (order/basket `golang.org/x/net`, Go stdlib through the `golang:1.27-alpine` builder pin).
+Open sub-question: basket's candidate tag equals the deployed tag, so a same-commit rebuild may never yield a new
+candidate.
 
 ## Fix direction
 
-1. Read the hub scanner log and rebuild-state ConfigMap; fix the step that stops it (spec if code changes).
+1. Operator decision: promote a candidate that is strictly better than the deployed image (fewer findings and no
+   finding the deployed image lacks), not only a clean one; spec + Acceptance for `app-cve-scan.sh`.
 2. Rebuild catalog, order, basket and payment from main; bump `golang.org/x/net` to 0.62.0 in order and basket.
 3. Promote through the existing pin path (`cve-pins/hub`), then confirm with fresh Trivy reports.
