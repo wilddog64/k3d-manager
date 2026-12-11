@@ -1,3 +1,4 @@
+- 2026-12-10 ~17:30 PST — Power watch children landed + offline_tested: D ff08e297, A 6401ba29, B 46c43fce (14/14 both shells, 17 mutants red; M-b/M-c equivalent, M-c2 red), C 7dfd8310 (231/231 both shells, M-y/M-z/M-z2 red). Evidence docs/assets/2026-12-10-v150-power-watch-{a,b,c,d}-verify.txt. Next: verify v150-sudo-pwfeedback; operator live E2-E4.
 - 2026-12-10 ~16:40 PST — pwfeedback spec written (sudo 1.9.17p2 on m2/m4/m5, man 5 sudoers captured); intents sent.
 - 2026-12-10 ~16:30 PST — Power watch child d LANDED ff08e297 (mark offline_tested); children a, b, c dispatched to Luna (WIP 3/3). t-rex v0.0.2 gains agent-TTY bullet (echo-off = human-only, masked dots). Beelink: SystemRescue USB written and verified on m2.
 - 2026-12-10 ~15:55 PST — Power watch dispatch exited 0 in 88 s with only Change 1c (install-sudoers Darwin pmset rules + test 17); Luna reported incomplete. Not landed; split into child specs proposed to operator.
