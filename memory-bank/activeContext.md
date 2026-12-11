@@ -7,6 +7,14 @@ Operator approvals: --allow-out-of-scope for 14 tests/fixtures/* + tests/socket.
 bugs (both LANDED in 04dc0a2, waiting on CI). Next objective: A1b-2 spec (pushed row updates).
 Lessons: spec Files rows must list globs (`tests/fixtures/*`), not dirs; rerun gates in the land env (long TMPDIR).
 
+**Security track (operator 2026-12-11 "yes"):** spec rev 1 `docs/plans/security-hidden-instruction-scanner.md` — block
+hidden AI instructions (invisible Unicode; directives in HTML comments / comment links / CSS-hidden text) at pre-commit,
+land and CI; threat model includes our own agents as writers (GitLab-agent case). Next: /spec-review, Neon review, then
+intents E1/E2 to operator. Baseline: 0 Cf chars, 67 structural HTML comments.
+**t-rex A1b-1 CI red** (run 48901112129): child_sees_only_fds (both OS; test helper does not tolerate pushed
+pane_exited), stalled_client REAP_READY timeout (Ubuntu), sigterm EOF (macOS; suspect orderly exit's fixed 2.6 s reap
+wait drops a late pane_exited — possible M3 product bug). Load repro running; then bug doc + fix.
+
 **Done today (all pushed):**
 - t-rex A1a VERIFIED (CI green both OS). A1b reviewed (Fable NOT READY, Neon READY WITH FIXES); split into A1b-1/A1b-2
   (operator "approved"); A1b-1 rev 2 written, intents E1/E2 approved (operator "approved"). A1b-2 specced after A1b-1 lands.
