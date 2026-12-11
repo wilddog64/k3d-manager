@@ -108,8 +108,8 @@ deliberately for Enforce on a solo-operated fleet.
 ## Promoter verify gate (the third latch)
 
 The Hub CVE promoter (`scripts/etc/argocd/platform-ops/app-cve-scan.sh`, CronJob
-`app-cve-scan`) runs `cosign verify --key <our pub>` on a clean `sha-*` candidate
-digest **before** it writes that digest to `cve-pins/hub`. The `services-git` template applies the pin. An unverifiable
+`app-cve-scan`) runs `cosign verify --key <our pub>` on a clean or strictly improved `sha-*` candidate
+digest **before** it writes that digest to `cve-pins/hub`. The `services-git` template applies the pin. Improved candidates must contain fewer distinct fixable HIGH/CRITICAL IDs, all present on the deployed image; remaining IDs are recorded in the trigger. `APP_CVE_PROMOTE_IMPROVED=0` restores clean-only promotion. An unverifiable
 candidate is not a promotable candidate: the promoter skips it, notifies
 (`App CVE Promotion Blocked (unsigned)`), and moves on — **fail-closed**. This keeps
 the promoter and Kyverno admission agreeing on what "signed" means (key-based,
