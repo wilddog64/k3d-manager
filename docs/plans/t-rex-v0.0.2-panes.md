@@ -139,13 +139,14 @@ v0.0.1's guards forbid what panes need. A1a edits them, narrowly, in the same co
 |---|---|---|
 | **Z — v0.0.1 review follow-ups** | Neon review of PR #1 (5 SHOULD + nits). **LANDED** t-rex `d6ebfd6` (2026-12-11). Spec: [`t-rex-v0.0.2-child-z-v001-review-followups.md`](t-rex-v0.0.2-child-z-v001-review-followups.md) | — |
 | **A1a — gates, socket, protocol** | gates changed (above), crate proofs; runtime-dir and peer checks on both sides, lock file, `sun_path` and `T_REX_RUNTIME_DIR`; framed UI protocol with handshake and timeouts + `docs/ui-protocol.md`; tested headless with a test client | Z |
-| **A1b — PTY server** | `t-rex serve` (internal) owns PTYs; daemonisation, fd/signal hygiene, `$SHELL` resolution; server-side `vt100` grid per pane (Fable B5) with scrollback cap; serialised cells to the client; bounded slow-client queues and draining while detached; headless pane tests | A1a |
+| **A1b-1 — PTY server and panes** | [`a1b1`](t-rex-v0.0.2-child-a1b1-server-panes.md): `t-rex serve` (internal) owns PTYs; daemonisation, fd/signal hygiene, `$SHELL` resolution; server-side `vt100` grid per pane with scrollback cap; request/reply protocol with split snapshots; per-pane input writers; one reaper; draining while detached; headless pane tests | A1a |
+| **A1b-2 — live updates** | pushed `rows` updates (16 ms coalescing, per-client row hashes), per-client updater, bounded update queue, `needs_full` slow-client recovery | A1b-1 |
 | **A2 — UI client** | `t-rex attach` (start or join the one session; usage line appends `| t-rex attach` after the existing prefix so `tests/init.rs` `init_usage_errors` passes untouched); `t-rex attach` never refuses because `sources.json` is missing, broken or unsafe (the error shows in `prefix i`), plain `t-rex` keeps v0.0.1 behaviour; the cell widget (decision 2); layout, split, focus, close, resize (`TIOCSWINSZ`, clamped); prefix key (default Ctrl+B, configurable, validated: a control key, not Enter/`Ctrl+M`, `Ctrl+J`, Tab/`Ctrl+I`, Esc/`Ctrl+[` or Ctrl+V; twice = literal); key-to-bytes encoder honouring application cursor/keypad modes (crossterm delivers parsed events); Windows Terminal setup line for image paste (decision 1c); detach/reattach; panic-hook terminal restore; the v0.0.1 items view reachable by `prefix i` (its keys work only there; `q`/`Esc` close it back to the panes, never exit `t-rex attach`); Windows Terminal setup line for image paste (decision 1c); version `0.0.2` in `Cargo.toml` | A1b |
 | **B1 — containment** | hostile-output tests with recorded corpora (real captures, host and date); query-reply allowlist; title drop; OSC 52 read never, write off by default (B1 emits the canonical OSC 52 to the outer terminal, the positive control; B2 adds the local-tool fallback); OSC/DCS/APC caps; OSC 7501 per pane (border + item view, not overridable by pane for t-rex-raised states); sanitize + width clipping of cell text | A2 |
 | **B2 — copy and paste** | copy mode (keyboard over scrollback) and mouse drag, confined to one pane; mouse capture forwards events to panes that enabled mouse mode; copy to the local clipboard: OSC 52 to the outer terminal where it works, else `/usr/bin/pbcopy` (absolute) or `wl-copy`/`xclip` from fixed trusted paths (never a `PATH` search), stdout/stderr to `/dev/null`, with a timeout (`xclip` forks a background selection owner), run by the **client**, never the long-lived server; detection and fallback order; paste end-marker stripping | B1 |
 | **C — secret prompts and masked dots** | **proof first** on macOS (m4) and Linux (Ubuntu VM or ACG): `ECHO`, `ICANON`, `tcgetpgrp` for idle zsh, idle bash, vim, `sudo`, sudo `pwfeedback`, `ssh` password prompt, `read -s`, Python `getpass`, remote `sudo` inside `ssh` (host, date, versions); then the three-state classifier, masked dots in `secret` (setting `mask_secret_input`, default on), `secret` raises a `blocked`/`auth` item, canary test that a typed secret appears nowhere (client output, server stderr, every file under state and runtime dirs) | B1 (pane rendering) |
 
-Order: Z (landed) → A1a → A1b → A2 → B1 → C → B2 (C and B2 share the client input handler, renderer and protocol, so
+Order: Z (landed) → A1a → A1b-1 → A1b-2 → A2 → B1 → C → B2 (C and B2 share the client input handler, renderer and protocol, so
 they run one after the other; C first, because rule 4 matters more than copy mode). One dispatch per file. Each child
 updates `README.md` and `CHANGELOG.md` for its own change; A2 bumps the version.
 
@@ -209,7 +210,8 @@ returns in v0.0.3 designed around a real boundary, with SSH. Requirements carrie
 4. **Agent input — decided (2026-12-11):** moved to v0.0.3 (above).
 5. **Keystroke log — accepted (2026-12-11):** carried to v0.0.3 with the details above.
 6. **Children split — decided (2026-12-11), refined in rev 4 (operator, 2026-12-11: "approved for both"):** A1 split into A1a/A1b (Neon S2: A1
-   held 6-7 subsystems); C before B2.
+   held 6-7 subsystems); C before B2. A1b split into A1b-1 and A1b-2 after its reviews (operator, 2026-12-11:
+   "approved"; Fable S10: three modules, a concurrency design and a protocol were too much for one worker run).
 7. Settings file (new contract, named in A2's spec): prefix, `mask_secret_input`, `clipboard_write`,
    scrollback lines.
 

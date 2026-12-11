@@ -1,6 +1,8 @@
 # t-rex v0.0.2 child A1b — PTY server (rev 1)
 
-**Status:** DRAFT — rev 1, 2026-12-11 (Claude); blind reviews (Fable, Neon) next; intents after review
+**Status:** SPLIT — 2026-12-11 (operator: "approved"). Reviewed (Fable NOT READY, Neon READY WITH FIXES); split into
+[`t-rex-v0.0.2-child-a1b1-server-panes.md`](t-rex-v0.0.2-child-a1b1-server-panes.md) (server, panes, request/reply protocol)
+and A1b-2 (pushed row updates, per-client updater, slow-client recovery; specced after A1b-1 lands). Kept for history.
 **Parent:** [`t-rex-v0.0.2-panes.md`](t-rex-v0.0.2-panes.md) (Children: A1b; threat model; crate proof result)
 **Depends on:** A1a, VERIFIED (t-rex `fe5e489f` + `361b1b11`, branch `v0.0.2`)
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`; the worker leaves its changes uncommitted
