@@ -1,0 +1,14 @@
+Child b (bin/k3dm-power-watch) verification — Claude, m4, 2026-12-10, outside the worker sandbox
+Files: bin/k3dm-power-watch, scripts/tests/bin/power_watch.bats (exactly the spec Files table).
+Diff review: step order unplug -> plug-in -> thresholds -> iMessage -> LPM; only unplug failure ends the run; state
+  written after each successful step under umask 077 by redirection (no mktemp); LPM-off = pmset, Slack, then write.
+bats 14/14 ok: runner bash 5 + script bash 5; runner /bin/bash 3.2 + script /bin/bash 3.2 (K3DM_POWER_WATCH_BASH).
+shellcheck -S warning: clean. Pre-fix (script absent): 14/14 not ok.
+Mutants (python replace, count==1, restored, runner mutants_b.py): RED on the named test —
+  M-a M-d M-e M-f M-g M-h M-i M-j M-l M-m M-o M-p M-q M-t M-u M-v M-w (17).
+Equivalent mutants under rev 6 design (recorded, not defects):
+  M-b (state written only at end): no early exit follows a successful send (only unplug failure exits, before any
+       send), so end-only writing yields identical state.
+  M-c (no reset on plug-in): the unplug step also writes notified=none, so a new discharge starts fresh either way.
+       Stronger M-c2 (both resets dropped) -> "plugged back in notifies and resets thresholds" not ok.
+Test leak checks use exact stderr equality on failure runs (stronger than a CANARY grep).
