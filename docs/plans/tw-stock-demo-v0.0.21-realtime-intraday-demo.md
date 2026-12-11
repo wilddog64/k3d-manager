@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.21 — TAIEX daily K-line with today's candle live (first demo); intraday panels later
 
-**Status:** DRAFT — plan stub, 2026-12-08. Nothing built; not reviewed; no intents. **Waiting on:** a market-hours `SUBINDEX`/`LASTINDEX`
+**Status:** DRAFT — plan stub, 2026-12-08; host = friend's demo VM (operator, 2026-12-11: "our goal is to running this on his demo site"). Nothing built; not reviewed; no intents. **Waiting on:** a market-hours `SUBINDEX`/`LASTINDEX`
 test (source settled: KGI) and the hosting talk; the friend's first request is in Goal. Earlier: the friend's list of
 what the demos must show, and where to host them (operator, 2026-12-08: "we just wait until he coolect all his info").
 **Engagement (operator, 2026-12-08):** the friend is collecting what he needs to see; a few demos within about a month;
@@ -87,6 +87,14 @@ Later demos (from the earlier screenshot, not requested yet): 分時走勢, 均�
    `Dispose`, Mono aborts at process exit (`mono_os_mutex_trylock: ... Invalid argument (22)`, core dumped) — shutdown
    only, after all work; a long-running collector meets it only on restart. To check before the spec: exit by returning
    from `Main` instead of `Environment.Exit(0)`, and whether the KGI background threads need stopping first.
+10. **Mono runs it on the friend's demo VM** (operator ran `sudo bash ~/kgi-probe/run.sh`, staged by Claude, demo VM
+   Ubuntu 26.04.1 x86_64, 2026-12-11 ~12:50Z): `mono:6.12.0.182` in a throwaway containerd namespace, uid 65534, own
+   netns with loopback only (`net interfaces: lo`), the four quote DLLs (sha256 equal to the m2 copies; the signing
+   Interop DLL not copied): `COMPILE ok`, cp950 round-trip, `CTOR ok`, `CONNECT_FAIL (1)` then `DISCONNECTED (2)`,
+   `DISPOSE ok`, **`mono exit=0`** (no exit-time abort, unlike fact 9). Status `msg` bytes decode as UTF-8, not cp950.
+   Namespace, image, snapshots and staged files removed. The demo VM kubeconfig is the `stock-demo` deployer service
+   account only (no rights in `kgi-collector`); running there needs the operator's sudo or a deploy-time manifest.
+   Still to prove: real login and `LASTINDEX`/`SUBINDEX` (friend types credentials; egress to KGI only).
 
 ## Alternative source: KGI SuperPy (`kgisuperpy`), suggested by KGI customer service 2026-12-08
 
