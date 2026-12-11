@@ -1,0 +1,1 @@
+{"action": "diagnose-pods", "args": {"namespace": "monitoring", "provider": "hub"}, "expires_at": "2026-12-11T23:51:37.405079Z", "requested_at": "2026-12-11T23:21:37.405079Z", "requested_by": "claude-cloud", "schema": 1}
