@@ -1,7 +1,9 @@
 # Review brief — adversary-checks slice 2 host-posture spec (blind, read-only)
 
-**Status:** READY — 2026-12-11 (Claude); intent awaiting operator approval
+**Status:** READY — 2026-12-11 (Claude)
 **Reviewer:** Neon (`gemini-4-neon-medium`), blind: judge the spec against the code it changes, not against any verdict
+**Intent approved:** operator, 2026-12-11
+Approval given in session ("approved", to the question asking to send the slice 2 laptop-check spec to Neon for a blind review with the intent below).
 **Spec:** [`adversary-checks-slice-2-host-posture.md`](adversary-checks-slice-2-host-posture.md)
 
 **Intent:** An independent reviewer confirms the laptop check is safe before a worker builds it: it can only run on the
