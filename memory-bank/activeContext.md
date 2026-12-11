@@ -1,60 +1,30 @@
-## Handoff — 2026-12-10 ~18:30 PST — power watch LIVE-VERIFIED; pwfeedback LIVE-VERIFIED m4 — START HERE
+## Handoff — 2026-12-11 evening PST — START HERE
 
-- **Operator:** at home, m4. Only they can: approve intents, live checks (unplug m4, iMessage first-run Allow on m5),
-  `make install-sudoers` on m4/m5, hub promote, merges. Restarting the session for a Claude Code upgrade.
+**In flight (survives session exit):** Neon high blind review of t-rex A1b-1 rev 2, slug `review-trex-a1b1-spec`
+(run dir `~/.local/share/k3d-manager/worktrees/v0.0.1/review-trex-a1b1-spec.run`; result in `agy.log` JSON field
+`response`). Next: verify each finding against t-rex `v0.0.2@361b1b1` and crate sources; save the review to
+`docs/assets/2026-12-11-t-rex-a1b1-neon-review.md`; close the review task. No BLOCKING → fold small fixes and dispatch
+`docs/plans/t-rex-v0.0.2-child-a1b1-server-panes.md` to Luna (`--project t-rex --branch v0.0.2`, slug
+`trex-v002-a1b1-server-panes`). BLOCKING that changes approved behaviour → back to the operator first.
 
-00. **SECURITY FIRST (operator 2026-12-10 ~20:00):** Hostinger public IPv4 exposes monitoring + NodePorts (P0 proposed).
-   CONTAINED 2026-12-11 03:30Z (hPanel: 22+6443 from home /32 only). Spec rev 3 pushed (Neon+Fable folded; b split
-   into b1/b2/b3). All 4 LANDED + marked (a ced370d2; PRs infra #116, order #112, catalog #71). Tunnel stopgap
-   live on m5 = landed config. Next: Neon PR reviews, CI, operator merge + hub-deploy, live E2/E3/b checks.
-   Operator: public port needs reason (allow file); rotate MinIO creds.
-   Child c later: hub kubeconfig/ArgoCD via ssh tunnel so 6443 closes. Off-host watch parked.
-0. **Session 2026-12-10 evening (after restart):** power-loss layers 2-3 spec + children a/b written
-   (docs/plans/v1.50.0-hub-offsite-watch*.md); Neon (dispatch `v150-hub-offsite-watch-neon-review`) + Fable blind reviews
-   running; next: fold findings, send intents. **m5 power watch is NOT running** (exit 78, script absent at deploy/hub
-   994f71a0): operator promote or uninstall (bug 2026-12-10-hub-power-watch-points-at-script-missing-...). New P2 security
-   bug: public Grafana /metrics. tw-stock-demo friend runbook c2844e4. HA: iPhone Notifications "Scheduled" delivery is the
-   likely cause -> set Immediate Delivery, rerun ./ha-setup.sh test. Groom/triage Sunday 12-13.
-1. **Laptop power watch** (parent docs/plans/v1.50.0-laptop-power-watch.md rev 6, Status SPLIT). Whole-spec dispatch did
-   only Change 1c -> landed as child d `ff08e297` (Darwin pmset sudoers rules + test 17; mark offline_tested). Children
-   running on Luna: a `v150-power-watch-a` (imessage-notify), b `v150-power-watch-b` (watcher), c `v150-power-watch-c`
-   (plist/Makefile/classification/howto); intents approved incl. new E1a/E1c. Next: verify-dispatch each, land, then
-   operator live E2 (unplug m4), E3 (iMessage test), E4 (pmset sudo) after `make install-sudoers`. Design: stationary m4/m5 Slack at
-   unplug/50/20/15/10 + plug-in; at 15% one iMessage (bin/k3dm-imessage-notify, number in Keychain
-   `k3dm-imessage-recipient` on m4 and m5, passed to osascript only via env K3DM_IMSG_TO) and Low Power Mode on;
-   off at 60% on AC via two exact sudo rules in bin/install-sudoers.sh; mobile m2 only the 10% Slack notice.
-   iMessage proven from a LaunchAgent on m4 after the operator allowed `"bash"` to control Messages (-1712 until
-   then); m5 still needs its own first-run Allow. Operator chose built-in on-battery LPM too
-   (`sudo pmset -b lowpowermode 1` on m5; m4 already set).
-2. **Layers 2-3 of the power-loss bug** (docs/bugs/2026-12-10-hub-no-off-host-liveness-or-power-alert.md):
-   off-host heartbeat and cross-cluster store alert specs owed. Incident note
-   docs/issues/2026-12-10-hub-m5-power-loss-incident.md. m5 OrbStack start_at_login true: bug LANDED, restart
-   proof owed at next planned restart / DR cold-boot drill (no reboot just for it).
-3. **Live-verified today:** CVE notify A (Slack on terminal remediation states; deploy/hub 994f71a0), docs-drift A,
-   t-rex children B and D (t-rex@654e87e2). P3 docs/bugs/2026-12-10-trex-refresh-time-shown-as-raw-epoch.md.
-   Cosmetic: CVE notice prints an empty `digest:` line (not filed).
-4. **Carried from 12-09** (detail in memory-bank/archive/activeContext-2026-12-10.md): tw-stock-demo child G live
-   E2 (friend Viewer account, sign-ins), child F public probe, P2 public-address-443, adversary-checks 2 P2s,
-   v1.49.0 owed hub checks.
+**Done today (all pushed):**
+- t-rex A1a VERIFIED (CI green both OS). A1b reviewed (Fable NOT READY, Neon READY WITH FIXES); split into A1b-1/A1b-2
+  (operator "approved"); A1b-1 rev 2 written, intents E1/E2 approved (operator "approved"). A1b-2 specced after A1b-1 lands.
+- adversary-checks slice 2 VERIFIED offline: adversary-checks@99c8ca11 on `slice-2` (pushed), mark offline_tested;
+  evidence `docs/assets/2026-12-11-adversary-checks-slice-2-verify.txt`. Claude fixed the 512-byte rejection bug and
+  gitleaks PEM-literal hits. Live E2 waits on the operator adding `[[host]]` rows (real UUIDs) to `targets.toml`.
+  Open question to operator: m4 symlinked `.zshrc`/`.zshenv` make plaintext-secrets "error" per spec — keep or report
+  "skipped (symlink)". The adversary-checks main checkout is left on branch `slice-2`.
+- CVE promoter LIVE-VERIFIED; security exposure a/b1-b3 LIVE-VERIFIED.
 
-- **Home Assistant (side quest, not k3d-manager):** repo private wilddog64/home-assist (~/src/gitrepo/personal/home-assist, ha-setup.sh merged #1/#2). Token works (HA 2026.12.2). OPEN: `./ha-setup.sh test` returns OK (HA accepted notify.mobile_app_myiphone) but no notification reaches the iPhone. Check first: iPhone Settings → Notifications → Home Assistant allowed; app Settings → Companion App → Notifications (push ID registered / "Rate limit"); HA Settings → System → Logs for mobile_app push errors. Also delete the hand-made duplicate automation.doorbell_phone (keep doorbell_phone_2 from the script).
-- **Dispatches:** power watch a/b/c/d all LANDED + offline_tested (6401ba29, 46c43fce, 7dfd8310, ff08e297). v150-sudo-pwfeedback LANDED 094fea04 offline_tested; E2 LIVE-VERIFIED on m4 (stars); m5/m2 rerun install-sudoers when convenient. E2 LIVE-VERIFIED 17:23 (m4 unplug/replug). E3 LIVE-VERIFIED (iMessage on m4). E3+E4 LIVE-VERIFIED on m4+m5; specs LIVE-VERIFIED. m2 installed PROFILE=mobile (install-sudoers, install-power-watch PROFILE=stationary, unplug; imessage test; pmset sudo), then parent Status. Beelink: HAOS 18.4 on sda, Wi-Fi via `login` + nmcli; UI at :8123 not loading yet (checking :4357 / AP isolation / internet). Earlier: Exited Neon review runs from
-  v149 still listed by `open`; close when convenient.
-- **Beelink Mini S12 Pro (home automation):** SystemRescue 13.03 live USB written + VERIFY OK (m2 stick); operator
-  installing HAOS 18.4 bare metal (sha 6923ed74…561c). m2 `~/home-assist/write-live-usb.sh` kept.
-- **pwfeedback:** spec docs/plans/v1.50.0-sudo-pwfeedback.md READY, intents approved 2026-12-10;
-  dispatch when a WIP slot frees (3/3 now).
-- **Owed / carried:** docs-drift children B-D; SC2337 lib-foundation P3; release-groom; MEMORY.md compress;
-  gemini-cli formula deprecated (agy cask already installed; repo treats gemini as optional).
-- **Standing facts:** archives `memory-bank/archive/activeContext-2026-12-10.md`, `-2026-12-09b.md`, `-2026-12-09.md`.
-  Hub ssh `ssh -o HostKeyAlias=m5-air.local m5-air`; m2 likewise. Landing model `anthropic/claude-opus-5-5`. m4 PATH
-  is GNU-first: use python3 for dates and /usr/bin/stat for modes; `~/.cargo/bin` now on PATH (zshdotfiles
-  c08e90d). Never print the operator's phone number (`ps` shows osascript argv); never print zshenv. Never pull m5
-  past the promoted REF. kgi-vm identifiers and the friend's email never in repos. Doc text is pinned by tests: grep
-  `scripts/tests` before editing a doc. `rm -i` alias removed on m4 2026-12-10 (still `command rm` in tool commands); operator often background long commands with Ctrl+B.
+**v1.50.0 status:** plan 1 docs-drift child A and plan 2 cve-notify child A live-verified; plans 3-5 (node-tunnel
+drill, alert-intake, incident investigation) queued, need refresh. Release blocker: Hostinger exposure bug (proposed
+P0) — MinIO credential rotation (operator) and child c spec (6443 behind ssh tunnel, Claude). ETA ~Dec 29–Jan 2 full
+scope; trim decision at Sunday 12-13 `/release-groom`.
 
-
-- **2026-12-11 security PRs:** Neon blind review done (exit 0, no blockers): infra #116 APPROVE WITH FIXES, order #112 and catalog #71 APPROVE. Fixed the one real SHOULD on infra (apps-test: `deploy/<name>`, curl for catalog, no `| head` masking) as `81cc7eb`. Fold into live checks: Keycloak `/metrics` check with `-H 'Host: keycloak.3ai-talk.org'` `--path-as-is` after rollout Available (`/metrics`, `//metrics`, `/./metrics`, `/metrics/x` 404 and no `# HELP`; `/health/ready` 200), pod has no `prometheus.io/*`; exposure-check output must show no `[ns/svc-nodeport]` tags (firewall masks the port state); ArgoCD rendered manifests drop the NodePorts and they stay gone after a sync; ClusterIP services and endpoints intact. Deferred nits: tests not run in the app repos' CI, null-safe `.get`. Merging #112/#71 triggers image build + `newTag` bump on main (live pods stay on the k3d-manager digest pin). k3d-manager CI on `08226f61`: 7/7 success. Local unpushed: plan facts 10-12 (tw-stock), held for the promote freeze.
+**Owed:** child c spec; t-rex child Z verify; vault-raw live E2; Sunday groom + triage (P3 candidate: catalog
+maxUnavailable downtime); home-assist PR #6 waits on the blaQ; Windows Ctrl+Shift+V check; MEMORY.md over 9000 bytes —
+compress.
 
 ## Dispatcher task closeout (standing workflow)
 On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confirm worker exited; (2) run focused tests + regressions, lint, `git diff --check`, `_agent_audit`; (3) commit reviewed uncommitted changes on the task branch; (4) `bin/k3dm-codex-dispatch land --slug <slug> --test '<gates>'` (`--allow-out-of-scope` only if explicitly allowed); (5) push release branch; (6) set bug + memory-bank to `VERIFIED` with SHA and real test results; (7) stop short of `LIVE-VERIFIED` until operator evidence; give the exact safe live check. If a local-server suite fails only because the sandbox cannot bind localhost, report that and rerun with approved permission. Never infer live success from offline tests.
