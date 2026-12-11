@@ -1,6 +1,6 @@
 # adversary-checks slice 2: host posture of the operator's own Macs (rev 2)
 
-**Status:** LANDED — adversary-checks@99c8ca11 (auto: land 2026-12-11; verify pending); rev 2 2026-12-11 (Claude); capture adversary-checks@f0d839c on slice-2: Neon blind review (READY WITH FIXES, 5 blocking, 5 should, 4 nits; every
+**Status:** VERIFIED — adversary-checks@99c8ca11 on slice-2, offline 2026-12-11 (Claude: 24/24 named tests, 75/75 suite clean env, 13/13 mutants; fixes: ~/.ssh first-512-bytes read, PEM literals split for gitleaks; evidence `docs/assets/2026-12-11-adversary-checks-slice-2-verify.txt`); live E2 waits on the operator adding `[[host]]` rows with real UUIDs; rev 2 2026-12-11 (Claude); capture adversary-checks@f0d839c on slice-2: Neon blind review (READY WITH FIXES, 5 blocking, 5 should, 4 nits; every
 finding checked against `wilddog64/adversary-checks@e3b48e7` and applied below)
 **Intent approved:** operator, 2026-12-11
 Intents approved: slice 2 E1, E2.

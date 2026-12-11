@@ -135,3 +135,4 @@
 - 2026-12-11 — adversary-checks slice 2 intents approved (operator "approved"); capture adversary-checks@f0d839c on slice-2; dispatched to Luna as adc-slice2-host-posture (base f0d839c).
 - 2026-12-11 — t-rex A1b (PTY server) spec rev 1 DRAFT + review brief (Fable + Neon high, operator asked).
 - 2026-12-11 — t-rex A1b reviews: Fable NOT READY, Neon READY WITH FIXES (7 blocking each, overlapping: input timeout, snapshot vs queue cap, shutdown hook, reaping/lifecycle, uncaught mutants). Fable suggests splitting A1b-1/A1b-2. Reviews in docs/assets/2026-12-11-t-rex-a1b-*-review.md.
+- 2026-12-11 — adversary-checks slice 2 VERIFIED offline: landed adversary-checks@99c8ca11 (slice-2, pushed); 24/24 named tests, 75/75, 13/13 mutants; Claude fixed 512-byte rejection bug and gitleaks PEM literal hits; mark offline_tested. Live E2 waits on operator [[host]] rows. Note: m4 symlinked .zshrc/.zshenv → plaintext-secrets 'error' per spec.
