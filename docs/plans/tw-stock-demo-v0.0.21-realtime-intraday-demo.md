@@ -108,8 +108,9 @@ Later demos (from the earlier screenshot, not requested yet): 分時走勢, 均�
    the three DLLs load, cp950 round-trip, `QuoteCom` ctor, events attach from Python, enums compare as `int`,
    `CONNECT_FAIL` then `DISCONNECTED`, `Logout`/`Dispose` clean, exit 0. Two traps: the slim `mono-runtime` packages
    abort (`netstandard 2.0` missing: pythonnet needs `mono-complete`, or at least the facades); `clr_loader` warns
-   below Mono 6.12. The `mono:6.12` image cannot apt-install (archived buster). Proven on arm64 only; repeat on the
-   demo VM (x86_64) before the collector is built in Python.
+   below Mono 6.12. The `mono:6.12` image cannot apt-install (archived buster). Repeated on the demo VM (operator ran
+   `run-pynet.sh`, 2026-12-11): x86_64, same versions, same results, `python exit=0`; container had network only for
+   the installs, probe as uid 65534 against a closed loopback port; all removed. **The collector can be all Python.**
 
 ## Alternative source: KGI SuperPy (`kgisuperpy`), suggested by KGI customer service 2026-12-08
 
