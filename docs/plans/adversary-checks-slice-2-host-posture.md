@@ -1,7 +1,9 @@
 # adversary-checks slice 2: host posture of the operator's own Macs (rev 2)
 
-**Status:** READY — rev 2 2026-12-11 (Claude): Neon blind review (READY WITH FIXES, 5 blocking, 5 should, 4 nits; every
-finding checked against `wilddog64/adversary-checks@e3b48e7` and applied below); intents awaiting operator approval
+**Status:** DISPATCHED — rev 2 2026-12-11 (Claude); capture adversary-checks@f0d839c on slice-2: Neon blind review (READY WITH FIXES, 5 blocking, 5 should, 4 nits; every
+finding checked against `wilddog64/adversary-checks@e3b48e7` and applied below)
+**Intent approved:** operator, 2026-12-11 (slice 2 E1, E2)
+**Intent approval words:** "approved" (to the question asking to approve E1 and E2 for slice 2 and dispatch the build to Luna)
 **Parent:** `docs/plans/adversary-checks-harness-bootstrap.md` (slice order, operator 2026-12-11)
 **Project:** OOB, private repo `wilddog64/adversary-checks`, branch `slice-2` (from `main` e3b48e7)
 **Approval:** operator 2026-12-11: "we can start building from my laptop, and the wifi first. once we have this then I
@@ -116,9 +118,13 @@ report fail or unknown for `firewall` and `firewall-stealth`, never pass.
      PRIVATE KEY` → encrypted. Detail `{file, encrypted}` (`true|false|null`). Status: an unencrypted key not in
      `ssh_keys_unattended` → fail; listed → `accepted` (item status `accepted` only if nothing failed); any unknown or
      file error → error if nothing failed; else pass.
-5. **Charter:** `CHARTER.md` Scope gains the operator's 2026-12-11 widening (own Macs and home network; family machines
-   only after their owners agree; the friend's node only under a customer engagement), copied verbatim from the parent
-   plan's slice order update.
+5. **Charter:** append this paragraph, verbatim, to the end of `CHARTER.md`'s `## Scope` section:
+
+   > **Widened 2026-12-11 (operator):** "we can start building from my laptop, and the wifi first. once we have this
+   > then I will talk to them regarding to what we have done". Scope now also covers the operator's own Macs and home
+   > network, home automation included. Family members' machines only after their owners agree. The friend's
+   > realtime stock service node only as a customer target under a written engagement; its identifiers are never
+   > stored in this repository.
 6. **Tests** (`python3 -I -m unittest`, offline). Fakes are small executables built from the capture (host, date,
    version in a comment) and passed through `bins`; each appends its argv to an exec ledger. `subprocess.run` and
    `os.execv*` are guarded in tests so any path not in the injected `bins` (for example a real `/usr/bin/sudo`) fails
