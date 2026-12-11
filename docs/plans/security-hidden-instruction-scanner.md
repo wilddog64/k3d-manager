@@ -1,6 +1,6 @@
 # Security: block hidden AI instructions in committed text (slice 1, k3d-manager)
 
-**Status:** DRAFT — rev 1, 2026-12-11 (Claude); intents not yet approved; Neon review next
+**Status:** DRAFT — rev 2, 2026-12-11 (Claude; /spec-review findings folded); intents not yet approved; Neon review next
 **Track:** security standing track (operator 2026-12-07: no release slot, no groom needed); zero-trust step 6
 (detection), see [`docs/security/zero-trust.md`](../security/zero-trust.md)
 **Approval:** operator 2026-12-11: "yes. also base on you tube, this is done by GitLab agent himself ..." (to "Should I
@@ -20,8 +20,9 @@ Markdown comment link) but every AI agent that reads the file does. The agent fo
   PRs, subtree pulls and Claude's own commits as untrusted. It has no bypass an agent can use.
 - **Readers:** every agent here reads `docs/plans/`, `docs/bugs/`, `docs/assets/` reviews, `memory-bank/`, READMEs and
   code comments. The land guard (`bin/k3dm-codex-dispatch:1002-1017`) protects only named instruction files.
-- **Not in scope:** text that is visible and simply wrong (review catches it); Slack, web pages and issues (sanitize-first
-  rule); prompt injection at runtime inside `/ask` (its own sandbox work).
+- **Not in scope (slice 1):** text that is visible and simply wrong (review catches it); Slack, web pages and issues
+  (sanitize-first rule); prompt injection at runtime inside `/ask` (its own sandbox work); commit messages, PR bodies
+  and review comments (agents read them too: slice 2 candidate, a `commit-msg` hook and a CI check on PR text).
 
 Baseline (2026-12-11, `git ls-files`, all text): **zero** Unicode format (`Cf`) or tag characters; 67 HTML comments in
 21 Markdown files, all structural markers (`shared:begin/end`, `generated:*`, `archived`, two notes).
@@ -58,6 +59,12 @@ One zero-dependency Python check, run at three points, that refuses added text c
 Output names file, line and rule, and prints the hidden text with each invisible character rendered as `<U+XXXX>`, so
 the reviewer sees what the agent would see. It never prints more than 200 characters per finding.
 
+## Before You Start
+
+- Read `memory-bank/activeContext.md`, this spec in full, `.githooks/pre-commit`, `bin/k3dm-codex-dispatch` lines
+  1002-1017 and 1521-1612, and `.github/workflows/ci.yml` lines 43-136 before editing.
+- `git pull` on `k3d-manager-v1.50.0`.
+
 ## Change
 
 | Part | What |
@@ -82,6 +89,11 @@ the reviewer sees what the agent would see. It never prints more than 200 charac
 - `Makefile`
 - `docs/security/zero-trust.md`
 - `scripts/tests/bin/fixtures/hidden_text/*`
+
+Existing tests of the changed hook and land path, which must stay green **unchanged** (listed so a needed touch is
+visible at land): `scripts/tests/bin/codex_dispatch_land.bats`, `scripts/tests/bin/codex_dispatch_scope.bats`,
+`scripts/tests/plugins/precommit_bug_priority.bats`, `scripts/tests/plugins/precommit_docs_check.bats`,
+`scripts/tests/lib/commit_email_allowlist.bats`, `scripts/tests/bin/test_check_bug_status.py`.
 
 ## Tests (`scripts/tests/bin/test_hidden_text.py`)
 
@@ -112,12 +124,30 @@ passes H1. Each "is refused" test has a positive control that the same text with
     `HOME` is a scratch dir first) with an uncommitted file holding a tag-character string: `land --no-test` exits
     non-zero with `hidden text`, the ledger gets `land_refused` `hidden_text`, and the target branch did not move.
     Control: the same worktree with the text removed passes the hidden-text step.
-14. `precommit_refuses_hidden_text` — in a scratch repo with the hook installed: a commit adding a zero-width char is
+14. `precommit_refuses_hidden_text` — in a scratch repo with the hook installed (the scratch tree carries
+    `scripts/lib/agent_rigor.sh`, else the hook exits 0 at `.githooks/pre-commit:6-8` and the test is vacuous; the
+    test asserts that file exists first): a commit adding a zero-width char is
     refused; the same commit without it succeeds.
 15. `repo_baseline_clean` — `check-hidden-text.py --all` on this repo exits 0 (guards against shipping a rule that
     fails on our own structural comments).
 
+## Rules
+
+- Gates, all pasted in the last message: `make lint-python`; `python3 -m pytest scripts/tests/bin/test_hidden_text.py`;
+  `shellcheck -S warning .githooks/pre-commit bin/k3dm-codex-dispatch`; the six existing suites above under bash 5
+  and under `/bin/bash` 3.2; `make check-hidden-text` (exit 0); `git diff --check`.
+- Bash edits stay bash 3.2 compatible. LF line endings. No unsolicited refactors.
+
+## Definition of Done
+
+- [ ] All Rules gates pass; output pasted.
+- [ ] Each must_not mutant applied by hand, its named test shown red, then restored and green (pasted).
+- [ ] Last message lists every file changed. Leave changes uncommitted.
+
 ## What NOT to do
+
+- Do not update `memory-bank/`, open a PR, run `git commit`/`git push`, or skip hooks (`--no-verify`).
+- Do not modify files outside `## Files`.
 
 - No bypass variable, flag or allowlist file for H1 or H2. A false positive is fixed by changing the rule in a reviewed
   commit.
@@ -169,3 +199,7 @@ interface:
   - make check-hidden-text
   - bin/k3dm-codex-dispatch land refuses with reason hidden_text
 ```
+
+Pre-fix note: new code, so tests 1-15 are red before the change. Mutant → catching test: N1 `K3DM_SKIP_HIDDEN_TEXT`
+→ 14; N1 `--allow-instruction-files` skips → 13; N2 committed range only → 13; N2 non-DOTALL → 4 (multi-line case);
+N2 drop U+2066-2069 → 1; N3 raw print → 11; N3 no 200 cut → 11; N3 "begin" as a verb → 15 and 4 (control).
