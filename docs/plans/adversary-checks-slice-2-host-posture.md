@@ -1,6 +1,6 @@
 # adversary-checks slice 2: host posture of the operator's own Macs (rev 2)
 
-**Status:** DISPATCHED — rev 2 2026-12-11 (Claude); capture adversary-checks@f0d839c on slice-2: Neon blind review (READY WITH FIXES, 5 blocking, 5 should, 4 nits; every
+**Status:** LANDED — adversary-checks@99c8ca11 (auto: land 2026-12-11; verify pending); rev 2 2026-12-11 (Claude); capture adversary-checks@f0d839c on slice-2: Neon blind review (READY WITH FIXES, 5 blocking, 5 should, 4 nits; every
 finding checked against `wilddog64/adversary-checks@e3b48e7` and applied below)
 **Intent approved:** operator, 2026-12-11
 Intents approved: slice 2 E1, E2.
