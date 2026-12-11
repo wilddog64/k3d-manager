@@ -37,4 +37,6 @@ file:line evidence.
 
 ## Files
 
-Read only: the three specs, the bug docs and incident note they link, and the files they name.
+Read only: `docs/plans/v1.50.0-hub-offsite-watch.md`, `docs/plans/v1.50.0-hub-offsite-watch-a-hostinger.md`,
+`docs/plans/v1.50.0-hub-offsite-watch-b-dangling-agent-guard.md`, the bug docs and incident note they link, and the files
+they name.
