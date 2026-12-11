@@ -4,7 +4,7 @@
 **Priority:** P2 (proposed; Neon classifies; security track, so never below P2) — no CRITICAL; the HIGH findings are
 denial of service in Python libraries of product-catalog, plus an HTTPS-proxy interception bug in urllib3 that applies
 only when a proxy is used
-**Introduced by:** unknown (images built before the upstream fixes; no rebuild since)
+**Introduced by:** unknown (images built before the upstream fixes; the promote-only-if-clean rule at `app-cve-scan.sh:929` keeps them)
 **Should have been caught by:** deploy step (the hub `app-cve-scanner` CronJob is meant to promote or rebuild when a
 deployed image has HIGH/CRITICAL findings)
 **Introducing change reviewed:** unknown
