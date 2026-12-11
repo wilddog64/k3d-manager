@@ -1,12 +1,8 @@
 ## Handoff — 2026-12-11 evening PST — START HERE
 
-**A1b-1 rev 3 DONE (13:34, commit 1966710b):** all 4 Neon BLOCKING confirmed against crate sources (nix 0.32 `poll`
-= no deps; `pty_process::blocking::Pty` is `AsFd`; vt100 0.18.1 mouse variants) and folded with the SHOULD/NIT items;
-no must/must_not/intent change, still 29 tests; `spec_intent.py` OK; WIP 0. Review in
-`docs/assets/2026-12-11-t-rex-a1b1-neon-review.md` (task already closed). Next: dispatch
-`docs/plans/t-rex-v0.0.2-child-a1b1-server-panes.md` to Luna (`--project t-rex --branch v0.0.2`, slug
-`trex-v002-a1b1-server-panes`) — held until the operator confirms only one session dispatches (two sessions were
-working this handoff at 13:31). Then /verify-dispatch.
+**In flight (survives session exit):** t-rex A1b-1 rev 3 dispatched to Luna 13:40 (operator "yes"), slug
+`trex-v002-a1b1-server-panes`, version dir v0.0.1, base t-rex `361b1b1`. On exit: /verify-dispatch (29 tests, N1-N5
+mutants, both OSes via CI), then land. Spec rev 3 = commit 1966710b; review `docs/assets/2026-12-11-t-rex-a1b1-neon-review.md`.
 
 **Done today (all pushed):**
 - t-rex A1a VERIFIED (CI green both OS). A1b reviewed (Fable NOT READY, Neon READY WITH FIXES); split into A1b-1/A1b-2
