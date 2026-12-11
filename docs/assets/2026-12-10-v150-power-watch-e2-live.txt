@@ -1,3 +1,8 @@
+artifact: 7dfd8310477de062889e81873a79fee8881508f9 bin/k3dm-power-watch + com.k3d-manager.power-watch LaunchAgent (PROFILE=stationary)
+environment: m4 (m4-air), macOS, 2026-12-10 17:17-17:23 PST, operator unplug/replug
+command: make install-power-watch PROFILE=stationary; unplug; replug (Slack screenshots by operator; state/ioreg read by Claude)
+rc: 0
+---
 E2 live — laptop power watch, m4 (m4-air), 2026-12-10, operator-run install + unplug/replug; checks read by Claude on m4.
 Install: operator ran `make install-power-watch PROFILE=stationary` at 17:17 on branch head 7dfd8310+.
   launchctl list: "-  0  com.k3d-manager.power-watch"; plist EnvironmentVariables.K3DM_POWER_PROFILE = stationary.
