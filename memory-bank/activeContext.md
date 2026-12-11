@@ -3,6 +3,9 @@
 - **Operator:** at home, m4. Only they can: approve intents, live checks (unplug m4, iMessage first-run Allow on m5),
   `make install-sudoers` on m4/m5, hub promote, merges. Restarting the session for a Claude Code upgrade.
 
+00. **SECURITY FIRST (operator 2026-12-10 ~20:00):** Hostinger public IPv4 exposes monitoring + NodePorts (P0 proposed).
+   Waiting: operator hPanel firewall (allow TCP 22 only, v4+v6) + second-vantage check; then push 8571bef3 (local only),
+   Neon review, fold Fable+Neon, intents, dispatch a (k3dm) and b (3 shopping-cart repos). Off-host watch parked.
 0. **Session 2026-12-10 evening (after restart):** power-loss layers 2-3 spec + children a/b written
    (docs/plans/v1.50.0-hub-offsite-watch*.md); Neon (dispatch `v150-hub-offsite-watch-neon-review`) + Fable blind reviews
    running; next: fold findings, send intents. **m5 power watch is NOT running** (exit 78, script absent at deploy/hub
