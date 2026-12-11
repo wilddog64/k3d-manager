@@ -27,3 +27,11 @@ linux run 1: passed=58 failed=source_times_out_and_kills_the_group result: FAILE
 linux run 2: passed=57 failed=source_caps_output source_times_out_and_kills_the_group result: FAILED. 2 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 30.01s 
 linux run 3: passed=58 failed=source_times_out_and_kills_the_group result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 30.00s 
 note: source_times_out_and_kills_the_group / source_exit_and_signal fail identically on pre-A1a d6ebfd6 in this container and pass in GitHub ubuntu CI (pre-existing, container-only)
+
+## CI on the landed head fe5e489f (run 48841137401): macos-latest success, ubuntu-latest FAILURE
+stale_socket_replaced_under_lock panicked at tests/socket.rs:65 (assert_ne on inode numbers): ext4/tmpfs on the
+runner reuse the freed inode number at once. Test-only fix 361b1b11: S-3 now asserts the stale socket gives
+ServerNotRunning before the second listen and a client connects after it.
+- macOS: 59/59 x3; Linux container socket tests 9/9 x3
+- mutant "stale socket not removed" (listen keeps the old socket): KILLED, file restored
+## CI on 361b1b11 (run 48842273433): gates (macos-latest) success, gates (ubuntu-latest) success
