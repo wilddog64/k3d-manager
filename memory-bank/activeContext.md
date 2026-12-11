@@ -1,17 +1,11 @@
 ## Handoff — 2026-12-11 evening PST — START HERE
 
-**In flight (survives session exit):** t-rex A1b-1 rev 3 dispatched to Luna 13:40 (operator "yes"), slug
-`trex-v002-a1b1-server-panes`, version dir v0.0.1, base t-rex `361b1b1`. Run 1 (13:44) stopped incomplete (scaffold only:
-serve/handshake, new_pane stub, no tests); resumed 13:45 (resume 2): full implementation, gates green, 25+2+2 tests. Verify round 1: 15/18 mutants; spec rev 3.1; correction (resume 3). Verify round 2
-(`docs/assets/2026-12-11-t-rex-a1b1-verify-round2.txt`): gates green, 18/18 mutants caught; task commit b7af761c.
-Land refused out-of-scope: only the 14 `tests/fixtures/*` files (spec Files row was the directory) — waiting on
-operator OK for `--allow-out-of-scope` (approved 15:1x). Land then FAILED: 23/25 pane tests, socket path 121 B >
-103 under land TMPDIR (A1a socket tests too) — P3 docs/bugs/2026-12-11-trex-tests-socket-path-too-long-under-long-tmpdir.md;
-not landed. Operator: fix first -> correction 2 (resume 4): /tmp tempdirs in tests/pane.rs, socket.rs,
-wire.rs + socket counter race. Round 3 (`docs/assets/2026-12-11-t-rex-a1b1-verify-round3.txt`): land command green in land env, socket 0/30,
-N1 mutants caught; task commits b7af761c + 04dc0a2. Waiting on operator OK: --allow-out-of-scope for 14 fixtures +
-tests/socket.rs. Then mark, push, CI. New P3 bug: docs/bugs/2026-12-11-trex-socket-test-counter-read-races-accept-thread.md. On exit: /verify-dispatch (29 tests, N1-N5
-mutants, both OSes via CI), then land. Spec rev 3 = commit 1966710b; review `docs/assets/2026-12-11-t-rex-a1b1-neon-review.md`.
+**In flight (survives session exit):** t-rex A1b-1 LANDED and pushed: t-rex `v0.0.2` @ `04dc0a2` (`b7af761` feature +
+`04dc0a2` test-harness fix), mark offline_tested recorded. Waiting on t-rex CI run 48901112129 (Ubuntu + macOS); on green
+-> spec Status VERIFIED. Verify rounds: `docs/assets/2026-12-11-t-rex-a1b1-verify-round{1,2,3}.txt` (round 3 = land env).
+Operator approvals: --allow-out-of-scope for 14 tests/fixtures/* + tests/socket.rs; "fix first" for the two trex P3 test
+bugs (both LANDED in 04dc0a2, waiting on CI). Next objective: A1b-2 spec (pushed row updates).
+Lessons: spec Files rows must list globs (`tests/fixtures/*`), not dirs; rerun gates in the land env (long TMPDIR).
 
 **Done today (all pushed):**
 - t-rex A1a VERIFIED (CI green both OS). A1b reviewed (Fable NOT READY, Neon READY WITH FIXES); split into A1b-1/A1b-2

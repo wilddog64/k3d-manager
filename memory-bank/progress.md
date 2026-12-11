@@ -143,3 +143,4 @@
 - 2026-12-11 — A1b-1 verify round 1: gates green (fmt, clippy, 89 tests, deny); 15/18 mutants caught; N1b/N1c/N1d survived (test design), slot-release order wrong. Spec rev 3.1; correction resume 3 sent.
 - 2026-12-11 — A1b-1 verify round 2: gates green, 18/18 mutants caught; land refused on 14 tests/fixtures files (spec listed the dir); awaiting operator --allow-out-of-scope. Captured P3 trex socket-test race (pre-existing A1a).
 - 2026-12-11 — A1b-1 land failed (socket path > 103 B under land TMPDIR; P3 bug captured). Operator: fix first; correction 2 (resume 4) folds both trex P3 test bugs.
+- 2026-12-11 15:4x — t-rex A1b-1 LANDED t-rex v0.0.2@04dc0a2 (operator-approved out-of-scope: fixtures + socket.rs), pushed, mark offline_tested; trex socket race + long-TMPDIR test bugs fixed in same land. CI pending.

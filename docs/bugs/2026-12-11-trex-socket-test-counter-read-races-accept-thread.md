@@ -1,11 +1,11 @@
 # t-rex `tests/socket.rs` flakes: counter read races the accept thread, then a poisoned mutex fails a second test
 
-**Status:** OPEN — captured, not triaged
+**Status:** LANDED — fixed in t-rex `04dc0a2` (with A1b-1, operator "let's get that fix first"); CI pending
 **Priority:** P3 (proposed; Neon classifies)
 **Introduced by:** t-rex A1a (`fe5e489f` + `361b1b11`, branch `v0.0.2`)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** fix running — since 2026-12-11 (operator "let's get that fix first": folded into t-rex A1b-1 correction 2, dispatch trex-v002-a1b1-server-panes resume 4)
+**Waiting on:** live check — since 2026-12-11 (t-rex CI on 04dc0a2, Ubuntu + macOS)
 **Prior art:** docs/bugs/v1.6.0-bugfix-webhook-concurrent-job-race.md (0.708) — read, different root cause
 
 ## What happened
@@ -36,3 +36,8 @@ Test-only: production code is not involved. Effect: a red CI run or a failed `la
 
 - Increment `C` before `tx.send(())`, and lock `TEST_UMASK` with `unwrap_or_else(|e| e.into_inner())` so one failure
   cannot cascade.
+
+## Fix
+
+**Fix commit:** t-rex `04dc0a21809bb325f66128f076b973886c417e13` (branch `v0.0.2`). Verified in the land environment:
+`docs/assets/2026-12-11-t-rex-a1b1-verify-round3.txt` (land command green with the long TMPDIR; socket suite 0 of 30 failed).

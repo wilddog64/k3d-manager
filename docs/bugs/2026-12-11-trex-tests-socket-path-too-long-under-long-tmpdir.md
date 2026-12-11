@@ -1,11 +1,11 @@
 # t-rex socket and pane tests fail when `TMPDIR` is long: test socket paths pass macOS's 103-byte limit
 
-**Status:** OPEN — captured, not triaged
+**Status:** LANDED — fixed in t-rex `04dc0a2` (with A1b-1, operator "let's get that fix first"); CI pending
 **Priority:** P3 (proposed; Neon classifies)
 **Introduced by:** t-rex A1a (`fe5e489f`, `tests/socket.rs`, `tests/wire.rs`); repeated by A1b-1 (`tests/pane.rs` harness)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** fix running — since 2026-12-11 (operator "let's get that fix first": folded into t-rex A1b-1 correction 2, dispatch trex-v002-a1b1-server-panes resume 4)
+**Waiting on:** live check — since 2026-12-11 (t-rex CI on 04dc0a2, Ubuntu + macOS)
 **Prior art:** not run — same session as docs/bugs/2026-12-11-trex-socket-test-counter-read-races-accept-thread.md (different root cause)
 
 ## What happened
@@ -35,3 +35,8 @@ the length of `TMPDIR`. GitHub CI and an interactive shell (`/tmp` or `/var/fold
 - Test harnesses create their socket dirs with `tempfile::Builder::new().tempdir_in("/tmp")` (short on macOS and
   Linux), in `tests/pane.rs`, `tests/socket.rs` and `tests/wire.rs`; keep asserting the dir is under the test root.
 - Fold with the socket-test race fix (same file).
+
+## Fix
+
+**Fix commit:** t-rex `04dc0a21809bb325f66128f076b973886c417e13` (branch `v0.0.2`). Verified in the land environment:
+`docs/assets/2026-12-11-t-rex-a1b1-verify-round3.txt` (land command green with the long TMPDIR; socket suite 0 of 30 failed).
