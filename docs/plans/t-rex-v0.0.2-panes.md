@@ -88,7 +88,7 @@ v0.0.1's guards forbid what panes need. A1 edits them, narrowly, in the same com
 |---|---|---|
 | **Z — v0.0.1 review follow-ups** | Neon review of PR #1 (5 SHOULD + nits). **LANDED** t-rex `d6ebfd6` (2026-12-11). Spec: [`t-rex-v0.0.2-child-z-v001-review-followups.md`](t-rex-v0.0.2-child-z-v001-review-followups.md) | — |
 | **A1 — pane server, PTY, socket, protocol** | gates changed (above) and crate proofs; `t-rex serve` (internal) owns PTYs; server and client runtime-dir/peer checks, lock file, `sun_path` check; framed UI protocol with version handshake + `docs/ui-protocol.md`; minimal server-side grid per pane (Fable B5: needed for splits and reattach repaint; uses the decision-2 crate); daemonisation, fd/signal hygiene; tested **headless** with a test client | Z |
-| **A2 — UI client** | `t-rex attach` (start or join the one session); layout, split, focus, close, resize (`TIOCSWINSZ`, clamped); prefix key (default Ctrl+B, configurable, validated: a control key, not Enter/Esc/Ctrl+V; twice = literal); key-to-bytes encoder honouring application cursor/keypad modes (crossterm delivers parsed events); detach/reattach; panic-hook terminal restore; the v0.0.1 items view reachable by `prefix i` (its keys `q`/`r` work only there) | A1 |
+| **A2 — UI client** | `t-rex attach` (start or join the one session); layout, split, focus, close, resize (`TIOCSWINSZ`, clamped); prefix key (default Ctrl+B, configurable, validated: a control key, not Enter/Esc/Ctrl+V; twice = literal); key-to-bytes encoder honouring application cursor/keypad modes (crossterm delivers parsed events); `image_paste_key` (decision 1c, Windows proof first); detach/reattach; panic-hook terminal restore; the v0.0.1 items view reachable by `prefix i` (its keys `q`/`r` work only there) | A1 |
 | **B1 — containment** | hostile-output tests with recorded corpora (real captures, host and date); query-reply allowlist; title drop; OSC 52 read never, write off by default; OSC/DCS/APC caps; OSC 7501 per pane (border + item view, not overridable by pane for t-rex-raised states); sanitize + width clipping of cell text | A2 |
 | **B2 — copy and paste** | copy mode (keyboard over scrollback) and mouse drag, confined to one pane; mouse capture forwards events to panes that enabled mouse mode; copy to the local clipboard: OSC 52 to the outer terminal where it works, else `/usr/bin/pbcopy` (absolute) or `wl-copy`/`xclip` (resolution rule in the spec), run by the **client**, never the long-lived server; detection and fallback order; paste end-marker stripping | B1 |
 | **C — secret prompts and masked dots** | **proof first** on macOS (m4) and Linux (Ubuntu VM or ACG): `ECHO`, `ICANON`, `tcgetpgrp` for idle zsh, idle bash, vim, `sudo`, sudo `pwfeedback`, `ssh` password prompt, `read -s`, Python `getpass`, remote `sudo` inside `ssh` (host, date, versions); then the three-state classifier, masked dots in `secret` (setting `mask_secret_input`, default on), `secret` raises a `blocked`/`auth` item, canary test that a typed secret appears nowhere (client output, server stderr, every file under state and runtime dirs) | B1 (pane rendering) |
@@ -123,7 +123,17 @@ returns in v0.0.3 designed around a real boundary, with SSH. Requirements carrie
    panes are drawn locally, replacing `cp-srv.sh`.
 1c. **Image paste — decided (2026-12-11: "the ctrl+v paste the image"):** v0.0.2 never binds Ctrl+V: when the byte
    0x16 arrives, t-rex passes it to the focused pane unchanged (whether the outer terminal sends it is the terminal's
-   choice: Windows Terminal and Linux terminals bind Ctrl+V/Ctrl+Shift+V to paste). v0.0.3 SSH panes: `prefix v`
+   choice: Windows Terminal and Linux terminals bind Ctrl+V/Ctrl+Shift+V to paste).
+   **Windows (operator, 2026-12-11):** "for ctrl+v that copies image, we want to use ctrl+shift+v on windows as ctrl+v
+   is copy text on windows". So t-rex gets one remappable key, `image_paste_key` (settings file): when pressed, t-rex
+   sends byte 0x16 to the focused pane, so the app there reads the clipboard image as it would on Ctrl+V. Default
+   Ctrl+Shift+V under Windows Terminal (WSL), unset elsewhere; Ctrl+V keeps pasting text there as Windows users expect.
+   Proof owed before A2's dispatch (Windows Terminal, version and date): (a) legacy key encoding sends 0x16 for both
+   Ctrl+V and Ctrl+Shift+V, so t-rex can tell them apart only if the terminal reports modifiers (kitty keyboard
+   protocol via crossterm's keyboard enhancement, or win32-input-mode): which does Windows Terminal deliver to a WSL
+   app; (b) Windows Terminal binds Ctrl+Shift+V to its own paste by default, so the user removes that binding (setup
+   doc gives the `settings.json` lines), or t-rex never sees the key; (c) the app in the pane reaches the Windows
+   clipboard image from WSL. If (a) fails, the fallback is `prefix` + `v` sending 0x16. v0.0.3 SSH panes: `prefix v`
    uploads the clipboard image over the pane's SSH connection to an owner-only remote dir and types the path; human
    keypress only, never in agent panes.
 1d. **Pane clipboard write — decided (2026-12-11):** OSC 52 write from a pane is **off by default**, a per-pane setting
@@ -138,7 +148,8 @@ returns in v0.0.3 designed around a real boundary, with SSH. Requirements carrie
 4. **Agent input — decided (2026-12-11):** moved to v0.0.3 (above).
 5. **Keystroke log — accepted (2026-12-11):** carried to v0.0.3 with the details above.
 6. **Children split — decided (2026-12-11):** A1, A2, B1, B2, C (above).
-7. Settings file (new contract, named in A2's spec): prefix, `mask_secret_input`, `clipboard_write`, scrollback lines.
+7. Settings file (new contract, named in A2's spec): prefix, `image_paste_key`, `mask_secret_input`, `clipboard_write`,
+   scrollback lines.
 
 ## Acceptance (sketch — each child spec carries the full YAML)
 
@@ -170,6 +181,7 @@ listed by name in the child spec. Each "has no effect" test is paired with a pos
 ## Review history
 
 - rev 1-2, 2026-12-11: drafted; operator decisions on prefix, copy/paste, image paste, decisions 2-5.
+- rev 3a, 2026-12-11: operator: image paste on Windows uses Ctrl+Shift+V (decision 1c, `image_paste_key`).
 - rev 3, 2026-12-11: Fable blind review (NOT READY; B1-B7, S1-S10, nits). B1/B3/S10 → agent input moved to v0.0.3
   with requirements; B2 → three terminal states; B4 → reply allowlist; B5 → server-side grid in A1 and crate proofs;
   B6 → "Gates changed"; B7 → client-side checks; S1 → threat rows; S2 → paste row; S3 → clipboard detail, write off;
