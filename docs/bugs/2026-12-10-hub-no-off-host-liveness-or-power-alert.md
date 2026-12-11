@@ -21,6 +21,8 @@ There is no off-host check that notices the hub has stopped reporting, and nothi
 
 ## Direction (for the fix spec)
 
+- Layer 1 howto: [laptop power watch](../howto/laptop-power-watch.md).
+
 - Off-host liveness: something not on m5 expects a regular heartbeat from the hub and alerts Slack when it stops
   (e.g. a dead-man's-switch from the existing heartbeat, checked from Hostinger or another host).
 - Power: a hub-side check of `pmset -g batt` that alerts on battery power and again below a threshold, while the hub

@@ -49,7 +49,7 @@ K3DM_MANAGER_BIN ?= ./scripts/k3d-manager
 
 .PHONY: appsets-reapply appsets-check codex-dispatch codex-status codex-land codex-land-pending codex-resume codex-abandon codex-prune codex-release-merged dispatch-metrics agy-wrapper-install agy-wrapper-uninstall bug-tally vault-dr-shards-save vault-dr-shards-export vault-dr-shards-import hub-data-export hub-data-export-setup hub-data-export-schedule hub-data-export-unschedule hub-data-prune dr-drill dr-drill-publish snapshot-schedule snapshot-unschedule orbstack-upgrade
 .PHONY: trust-vault-ca
-.PHONY: promote hub-promote hub-deploy hub-rollback hub-promote-status install-repo-sync uninstall-repo-sync install-dispatch-stall-watch uninstall-dispatch-stall-watch install-dispatch-metrics uninstall-dispatch-metrics
+.PHONY: promote hub-promote hub-deploy hub-rollback hub-promote-status install-repo-sync uninstall-repo-sync install-dispatch-stall-watch uninstall-dispatch-stall-watch install-power-watch uninstall-power-watch install-dispatch-metrics uninstall-dispatch-metrics
 .PHONY: e2e-sandbox-provision-preview
 .PHONY: vuln-scan-report
 
@@ -117,6 +117,28 @@ uninstall-dispatch-stall-watch:
 	@launchctl bootout "gui/$$(id -u)/com.k3d-manager.dispatch-stall-watch" 2>/dev/null || true
 	@rm -f "$(HOME)/Library/LaunchAgents/com.k3d-manager.dispatch-stall-watch.plist"
 	@echo "uninstall-dispatch-stall-watch: OK, com.k3d-manager.dispatch-stall-watch unloaded and plist removed"
+
+## Install the per-laptop power watch with PROFILE=stationary|mobile|off.
+install-power-watch:
+	$(if $(if $(filter 1,$(words $(PROFILE))),$(filter stationary mobile off,$(PROFILE))),,$(error usage: make install-power-watch PROFILE=stationary|mobile|off))
+	@mkdir -p "$(HOME)/Library/LaunchAgents" "$(HOME)/.local/share/k3d-manager/logs"
+	@sed -e "s|{{REPO_ROOT}}|$$(pwd)|g" -e "s|{{HOME}}|$(HOME)|g" -e "s|{{PROFILE}}|$(PROFILE)|g" scripts/etc/launchd/com.k3d-manager.power-watch.plist.tmpl > "$(HOME)/Library/LaunchAgents/com.k3d-manager.power-watch.plist" || { echo "install-power-watch: FAILED to write $(HOME)/Library/LaunchAgents/com.k3d-manager.power-watch.plist" >&2; exit 1; }
+	@if [ "$(K3DM_AGENT_LOAD)" = 0 ]; then \
+	  echo "install-power-watch: plist written, agent not loaded (K3DM_AGENT_LOAD=0)"; \
+	else \
+	  launchctl bootout "gui/$$(id -u)/com.k3d-manager.power-watch" 2>/dev/null || true; \
+	  if launchctl bootstrap "gui/$$(id -u)" "$(HOME)/Library/LaunchAgents/com.k3d-manager.power-watch.plist"; then \
+	    echo "install-power-watch: OK, com.k3d-manager.power-watch loaded; log: $(HOME)/.local/share/k3d-manager/logs/power-watch.log"; \
+	  else \
+	    echo "install-power-watch: FAILED, launchctl bootstrap of com.k3d-manager.power-watch did not load the agent" >&2; exit 1; \
+	  fi; \
+	fi
+
+## Remove the per-laptop power watch.
+uninstall-power-watch:
+	@if [ "$(K3DM_AGENT_LOAD)" != 0 ]; then launchctl bootout "gui/$$(id -u)/com.k3d-manager.power-watch" 2>/dev/null || true; fi
+	@rm -f "$(HOME)/Library/LaunchAgents/com.k3d-manager.power-watch.plist"
+	@echo "uninstall-power-watch: OK, com.k3d-manager.power-watch unloaded and plist removed"
 
 install-dispatch-metrics:
 	@mkdir -p "$(HOME)/Library/LaunchAgents" "$(HOME)/.local/share/k3d-manager/logs"
