@@ -3,6 +3,12 @@
 - **Operator:** at home, m4. Only they can: approve intents, live checks (unplug m4, iMessage first-run Allow on m5),
   `make install-sudoers` on m4/m5, hub promote, merges. Restarting the session for a Claude Code upgrade.
 
+0. **Session 2026-12-10 evening (after restart):** power-loss layers 2-3 spec + children a/b written
+   (docs/plans/v1.50.0-hub-offsite-watch*.md); Neon (dispatch `v150-hub-offsite-watch-neon-review`) + Fable blind reviews
+   running; next: fold findings, send intents. **m5 power watch is NOT running** (exit 78, script absent at deploy/hub
+   994f71a0): operator promote or uninstall (bug 2026-12-10-hub-power-watch-points-at-script-missing-...). New P2 security
+   bug: public Grafana /metrics. tw-stock-demo friend runbook c2844e4. HA: iPhone Notifications "Scheduled" delivery is the
+   likely cause -> set Immediate Delivery, rerun ./ha-setup.sh test. Groom/triage Sunday 12-13.
 1. **Laptop power watch** (parent docs/plans/v1.50.0-laptop-power-watch.md rev 6, Status SPLIT). Whole-spec dispatch did
    only Change 1c -> landed as child d `ff08e297` (Darwin pmset sudoers rules + test 17; mark offline_tested). Children
    running on Luna: a `v150-power-watch-a` (imessage-notify), b `v150-power-watch-b` (watcher), c `v150-power-watch-c`
