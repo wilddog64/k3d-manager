@@ -23,8 +23,8 @@ node-exporter. Open but authentication-protected: the k3s API server, kubelet, M
 NodePorts. Only SSH is meant to be reachable. Exact ports and answers are in the read-only probe output kept outside the
 repository (session 2026-12-10/11).
 
-Nothing in this repository reaches these NodePorts: the hub reaches Hostinger only through its ssh tunnel to
-`localhost:6443` and `kubectl port-forward` (`ps` on m5, 2026-12-10). The only references are the `nodePort:` values
+Nothing in this repository reaches these NodePorts: the hub uses `kubectl port-forward` for UIs (`ps` on m5,
+2026-12-10); its kubeconfig and ArgoCD reach the API on the public address :6443 (found 2026-12-11). The only references are the `nodePort:` values
 themselves (`kube-prometheus-stack-acg-values.yaml:44,64,105`) and a MinIO doc that suggests the console NodePort.
 
 ## Containment (2026-12-11)
@@ -47,9 +47,8 @@ address changes, the hub loses Hostinger until the two rules are updated (hPanel
 
 ## Fix direction
 
-1. **Contain now (operator):** Hostinger VPS firewall in hPanel: allow inbound TCP 22 only (from anywhere, or from the
-   operator's addresses), drop the rest. Stateful outbound traffic and the ssh tunnels keep working. Then a read-only
-   recheck from outside (the check in the fix spec).
+1. **Contain (operator) — done 2026-12-11:** hPanel firewall allows TCP 22 and 6443 from the operator's home address
+   only; see Containment.
 2. **Remove the exposure in code** (spec `docs/plans/v1.50.0-security-public-exposure.md`): ClusterIP for the ACG/Hostinger
    Grafana, Alertmanager and Prometheus services; anonymous Grafana off; remove the app and MinIO NodePort services in
    the shopping-cart repos; a repeatable outside exposure check.
