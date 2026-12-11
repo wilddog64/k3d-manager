@@ -1,0 +1,19 @@
+artifact: ff08e297c39e22647814919ae01744a87e73ee0c bin/install-sudoers.sh (Darwin pmset lowpowermode rules)
+environment: m4 (m4-air), macOS, 2026-12-10 ~17:27-17:40 PST; operator ran make install-sudoers, checks by Claude
+command: make install-sudoers; sudo -k; sudo -n /usr/bin/pmset -c lowpowermode 0; sudo -n /usr/bin/pmset -a lowpowermode 0; sudo -n /usr/bin/pmset -g
+rc: 0
+---
+E4 live — passwordless Low Power Mode rules, m4, 2026-12-10.
+make install-sudoers (operator): "/tmp/k3d-manager-sudoers.*: parsed OK", installed /etc/sudoers.d/k3d-manager
+  (-r--r----- root wheel, 882 B, 17:27).
+sudo -n -l | grep pmset:
+    (root) NOPASSWD: /usr/bin/pmset -a lowpowermode 1
+    (root) NOPASSWD: /usr/bin/pmset -c lowpowermode 0
+After sudo -k (no cached credential):
+  sudo -n /usr/bin/pmset -c lowpowermode 0  -> rc=0 (positive; no-op, lowpowermode already 0)
+  sudo -n /usr/bin/pmset -a lowpowermode 0  -> rc=1 "sudo: a password is required" (other args refused)
+  sudo -n /usr/bin/pmset -g                 -> rc=1 "sudo: a password is required"
+  -a lowpowermode 1 not executed (would enable LPM); covered by the exact NOPASSWD listing above.
+Note: sudo -l <cmd> alone is not proof (admin may run anything with a password; all 5 probes said allowed).
+pmset -g after: lowpowermode 0 (unchanged).
+Verdict: E4 LIVE-VERIFIED on m4. Owed: m5 make install-sudoers (+ Messages Allow for E3 on m5).
