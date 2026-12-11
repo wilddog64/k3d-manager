@@ -8,7 +8,7 @@ operator's home network; P0 stands unless a second vantage point shows a provide
 `shopping-cart-infra/data-layer/minio/service.yaml`, the `shopping-cart-order` and `shopping-cart-product-catalog` apps)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-12-10 (contained by the provider firewall 2026-12-11 03:30Z; code fix pending)
+**Waiting on:** operator decision — since 2026-12-11 (contained by the provider firewall 2026-12-11 03:30Z; child a landed; app PRs infra #116, order #112, catalog #71 open, then `make hub-deploy REF=08226f61`, minio-nodeport delete, ArgoCD hard refresh, then Claude live check)
 **Prior art:** not run (embeddings store unreachable); grep of docs/bugs, docs/security and docs/issues for the NodePort
 numbers found no exposure finding; `docs/bugs/2026-08-29-loadtest-slice-f-generator.md:71` assumed NodePort 30081
 "may be firewalled externally" (it is not)
