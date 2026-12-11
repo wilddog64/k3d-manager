@@ -1,0 +1,29 @@
+# t-rex v0.0.2 A1a verification (Claude, 2026-12-11T17:49:34Z), worktree /Users/cliang/.local/share/k3d-manager/worktrees/v0.0.1/trex-v002-a1a-socket-protocol, base d6ebfd6
+## macOS 26.5.2 arm64, toolchain rustc 1.100.1 (20ddd0171 2026-11-25)
+fmt OK
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.20s
+mac run 1: passed=59 failed=0
+mac run 2: passed=59 failed=0
+mac run 3: passed=59 failed=0
+advisories ok, bans ok, licenses ok, sources ok
+## mutants (macOS)
+M-a: KILLED (red)       runtime::check_dir_refuses_wider_than_0700  restored=True
+M-b: KILLED (red)       runtime::check_dir_refuses_other_owner_and_symlink  restored=True
+M-c: KILLED (red)       socket::client_refuses_unsafe_dir_before_connecting  restored=True
+M-d: KILLED (red)       socket::listen_creates_owner_only_socket_and_restores_umask  restored=True
+M-e: KILLED (red)       socket::second_server_refused_while_first_runs  restored=True
+M-f: KILLED (red)       socket::client_checks_peer_before_sending  restored=True
+M-g: KILLED (red)       socket::server_drops_peer_of_other_uid  restored=True
+M-h: KILLED (red)       wire::oversized_frame_rejected_before_allocation  restored=True
+M-i: KILLED (red)       wire::silent_peer_does_not_stall_others  restored=True
+M-j: KILLED (red)       static_scan::scan_checks_per_file_paths  restored=True
+M-k: KILLED (red)       static_scan::scan_allows_sockets_only_in_named_files  restored=True
+M-l: KILLED (red)       runtime::ensure_dir_creates_0700_and_refuses_bad_existing  restored=True
+M-m: KILLED (red)       wire::handshake_succeeds  restored=True
+## Linux rust:1-slim (docker --init), toolchain 1.100.1
+fmt OK
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 7.15s
+linux run 1: passed=58 failed=source_times_out_and_kills_the_group result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 30.00s 
+linux run 2: passed=57 failed=source_caps_output source_times_out_and_kills_the_group result: FAILED. 2 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 30.01s 
+linux run 3: passed=58 failed=source_times_out_and_kills_the_group result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 30.00s 
+note: source_times_out_and_kills_the_group / source_exit_and_signal fail identically on pre-A1a d6ebfd6 in this container and pass in GitHub ubuntu CI (pre-existing, container-only)
