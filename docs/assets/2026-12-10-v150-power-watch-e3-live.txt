@@ -1,9 +1,14 @@
 artifact: 6401ba29ba30a7acfb578af27c1232bb706eef5d bin/k3dm-imessage-notify
-environment: m4 (m4-air), macOS, 2026-12-10 ~17:30 PST, operator-run; recipient from Keychain item (value never printed)
+environment: m4 (m4-air) and m5 (m5-air), macOS, 2026-12-10 ~17:30 PST, operator-run; recipient from Keychain item (value never printed)
 command: printf 'k3d-manager power watch test' | bin/k3dm-imessage-notify
 rc: 0
 ---
 E3 live — iMessage helper, m4, 2026-12-10.
 Operator ran the command on m4; the operator's phone received the iMessage "k3d-manager power watch test"
 (operator screenshot shown to Claude; recipient number not recorded here).
-Verdict: E3 LIVE-VERIFIED on m4. Not covered: m5 (first-run Messages automation Allow still owed), m2.
+m5 (~17:40): first run printed "k3dm-imessage-notify: recipient not configured" (Keychain item absent; correct refusal).
+  Operator added it with `security add-generic-password -U -s k3dm-imessage-recipient -a "$USER" -w` (hidden prompt;
+  Claude checked presence only), clicked Allow for Messages automation, reran
+  `printf 'k3d-manager power watch test from m5' | bin/k3dm-imessage-notify`; operator's phone received it (screenshot).
+  m5 power watch installed PROFILE=stationary: LaunchAgent exit 0, state 600 "plugged=yes ... percent=100", log empty.
+Verdict: E3 LIVE-VERIFIED on m4 and m5. Not covered: m2 (mobile profile install pending).
