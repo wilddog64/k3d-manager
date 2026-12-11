@@ -12,7 +12,7 @@ sudo or the network, and says "unknown" rather than "pass" when unsure, with a t
 
 ## Task
 
-Review the spec read-only against `wilddog64/adversary-checks` branch `main` (`adversary_checks/scope.py`,
+Review the spec read-only against `wilddog64/adversary-checks` branch `slice-2`, identical to `main` (`adversary_checks/scope.py`,
 `adversary_checks/cli.py`, `adversary_checks/checks/secret_exposure.py`, `tests/test_scope.py`, `tests/test_cli.py`) and
 the parent plan's slice order. Report BLOCKING / SHOULD / NIT findings with the spec section or file:line, and a verdict:
 READY TO DISPATCH / READY WITH FIXES / NOT READY.
