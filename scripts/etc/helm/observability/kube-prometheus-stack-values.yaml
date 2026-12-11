@@ -104,6 +104,8 @@ grafana:
     server:
       domain: grafana.3ai-talk.org
       root_url: https://grafana.3ai-talk.org/
+    auth.anonymous:
+      hide_version: true
   resources:
     requests:
       memory: 64Mi

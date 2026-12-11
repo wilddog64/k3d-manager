@@ -1136,6 +1136,12 @@ cloudflared-backup:
 	  "http://127.0.0.1:18200/v1/secret/data/k3d-manager/cloudflared" --data-binary @- >/dev/null; \
 	echo "[cloudflared-backup] Vault updated"
 
+.PHONY: exposure-check
+
+## Check public TCP ports from an outside host
+exposure-check:
+	@./bin/k3dm-exposure-check $(if $(filter undefined,$(origin CONTEXT)),,--context "$(CONTEXT)") $(if $(filter undefined,$(origin ALLOW_FILE)),,--allow-file "$(ALLOW_FILE)") $(if $(filter undefined,$(origin EXTRA_PORTS)),,--extra-ports "$(EXTRA_PORTS)") $(if $(filter undefined,$(origin TIMEOUT)),,--timeout "$(TIMEOUT)")
+
 ## Render, check, or install the repo-managed Cloudflare tunnel config (APPLY=1 installs)
 cloudflared-config:
 	@set -euo pipefail; \

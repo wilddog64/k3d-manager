@@ -40,12 +40,11 @@ grafana:
       memory: 512Mi
       cpu: 200m
   service:
-    type: NodePort
-    nodePort: 30030
+    type: ClusterIP
   grafana.ini:
     auth.anonymous:
-      enabled: true
-      org_role: Viewer
+      enabled: false
+      hide_version: true
 
 alertmanager:
   enabled: true
@@ -60,8 +59,7 @@ alertmanager:
     useExistingSecret: true
     configSecret: alertmanager-smtp-secret
   service:
-    type: NodePort
-    nodePort: 30093
+    type: ClusterIP
 
 prometheus:
   prometheusSpec:
@@ -101,8 +99,7 @@ prometheus:
         static_configs:
           - targets: ['prometheus-pushgateway.monitoring:9091']
   service:
-    type: NodePort
-    nodePort: 30090
+    type: ClusterIP
 
 kubeEtcd:
   enabled: false

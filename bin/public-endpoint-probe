@@ -112,10 +112,13 @@ function _public_endpoint_probe_hostnames() {
   # config, skipping the catch-all entry (which carries no hostname key, only
   # `service: http_status:404`).
   grep -E '^[[:space:]]*-[[:space:]]*hostname:[[:space:]]*' "${_pep_config}" \
-    | sed -E 's/^[[:space:]]*-[[:space:]]*hostname:[[:space:]]*//; s/[[:space:]]+$//'
+    | sed -E 's/^[[:space:]]*-[[:space:]]*hostname:[[:space:]]*//; s/[[:space:]]+$//' | awk '!seen[$0]++'
 }
 
-mapfile -t _pep_hosts < <(_public_endpoint_probe_hostnames)
+declare -a _pep_hosts=()
+while IFS= read -r _pep_host; do
+  _pep_hosts+=("${_pep_host}")
+done < <(_public_endpoint_probe_hostnames)
 
 if [[ "${#_pep_hosts[@]}" -eq 0 ]]; then
   echo "no hostnames found in ${_pep_config}" >&2

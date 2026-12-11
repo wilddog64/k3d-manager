@@ -2,6 +2,12 @@ tunnel: bb7ece59-8680-4310-9437-232f862e2773
 credentials-file: /Users/cliang/.cloudflared/bb7ece59-8680-4310-9437-232f862e2773.json
 
 ingress:
+  - hostname: grafana.3ai-talk.org
+    path: ^/+(\./+)*metrics(/|$)|(^|/)\.\.(/|;|$)
+    service: http_status:404
+  - hostname: keycloak.3ai-talk.org
+    path: (?i)(^|/)metrics(/|;|$)|(^|/)\.\.(/|;|$)
+    service: http_status:404
   - hostname: argocd.3ai-talk.org
     service: http://127.0.0.1:8080
   - hostname: frontend.3ai-talk.org

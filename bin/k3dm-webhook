@@ -2169,7 +2169,7 @@ Local port-forwards (Mac → app-specific endpoints, managed by LaunchAgents):
   - ArgoCD UI: localhost:18080 → cicd/argocd-server:80
   - Frontend:  frontend.shopping-cart.local on ACG, frontend.3ai-talk.org on Hostinger
   - Prometheus: hub localhost:19090 (prometheus.3ai-talk.org); app cluster localhost:19190+provider offset → monitoring/prometheus-operated:9090 (NOT on ubuntu-k3s ingress)
-  - Grafana: grafana.3ai-talk.org → monitoring/grafana via Cloudflare tunnel; only root path "/" is exposed
+  - Grafana: grafana.3ai-talk.org → monitoring/grafana via Cloudflare tunnel; Grafana is exposed through the tunnel with /metrics blocked
 
 Local-only services (NOT on ubuntu-k3s, only on k3d-k3d-cluster):
   - Keycloak: keycloak.shopping-cart.local on ACG, keycloak.3ai-talk.org on Hostinger

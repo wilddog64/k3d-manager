@@ -1,0 +1,3 @@
+context	port	reason	approved
+ubuntu-hostinger	22	ssh: hub tunnels (Vault bridge, port-forwards) and operator access	operator 2026-12-11
+ubuntu-hostinger	6443	k8s API: hub kubeconfig and ArgoCD until child c moves them to the ssh tunnel	operator 2026-12-11

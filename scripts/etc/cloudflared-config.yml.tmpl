@@ -2,6 +2,9 @@ tunnel: ${CLOUDFLARE_TUNNEL_ID}
 credentials-file: ${CLOUDFLARE_CREDENTIALS_FILE}
 
 ingress:
+  - hostname: keycloak.${CLOUDFLARE_DOMAIN}
+    path: (?i)(^|/)metrics(/|;|$)|(^|/)\.\.(/|;|$)
+    service: http_status:404
   - hostname: argocd.${CLOUDFLARE_DOMAIN}
     service: http://127.0.0.1:8080
   - hostname: frontend.${CLOUDFLARE_DOMAIN}
