@@ -29,7 +29,8 @@
   v149 still listed by `open`; close when convenient.
 - **Beelink Mini S12 Pro (home automation):** SystemRescue 13.03 live USB written + VERIFY OK (m2 stick); operator
   installing HAOS 18.4 bare metal (sha 6923ed74…561c). m2 `~/home-assist/write-live-usb.sh` kept.
-- **pwfeedback:** operator said yes to a spec adding `Defaults pwfeedback` via bin/install-sudoers.sh (owed).
+- **pwfeedback:** spec docs/plans/v1.50.0-sudo-pwfeedback.md DRAFT (`Defaults:%admin  pwfeedback`); intents E1/E2 sent;
+  dispatch after approval and a free WIP slot (3/3 now).
 - **Owed / carried:** docs-drift children B-D; SC2337 lib-foundation P3; release-groom; MEMORY.md compress;
   gemini-cli formula deprecated (agy cask already installed; repo treats gemini as optional).
 - **Standing facts:** archives `memory-bank/archive/activeContext-2026-12-10.md`, `-2026-12-09b.md`, `-2026-12-09.md`.
