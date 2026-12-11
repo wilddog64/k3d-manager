@@ -1,6 +1,6 @@
 # t-rex v0.0.1 — read-only live view of agent dispatches and the operator queue
 
-**Status:** DRAFT — rev 2, 2026-12-10 (Claude); children rewritten to the agent-agnostic interface with Neon r1 folded in; Neon r2 next; no intents
+**Status:** LANDED — children A-D landed and verified (B, C, D live-verified); release PR wilddog64/t-rex#1 opened 2026-12-11, Neon review next
 **Project:** `t-rex` (OOB, repo `wilddog64/t-rex`, **private** until security matures; operator 2026-12-10)
 **Stub:** `docs/plans/t-rex-v0.0.1-stub.md` (positioning, build hosts, later releases)
 **Decisions (operator, 2026-12-10):** scope "Yes, as proposed"; language "Rust + Ratatui"; toolchain "rustup, pinned"

@@ -1,0 +1,72 @@
+# t-rex v0.0.2 — local panes, and agents that may answer a prompt they can see
+
+**Status:** DRAFT — rev 1, 2026-12-11 (Claude); open decisions below; Fable + Neon review next; no intents
+**Repo:** `wilddog64/t-rex` (private), branch `v0.0.2` cut from `main` after v0.0.1 merges
+**Previous:** [`t-rex-v0.0.1-live-agent-view.md`](t-rex-v0.0.1-live-agent-view.md) (Later releases section is the source of
+this plan; operator quotes there, 2026-12-10)
+
+## Design rules carried from v0.0.1 (operator, 2026-12-10)
+
+1. t-rex owns its interfaces; its code never names k3d-manager, an agent product or a host.
+2. t-rex works fully with **no agent configured**. Panes are useful on their own; agent features are opt-in, and a
+   missing or broken agent setup never stops t-rex starting or blanks a pane. Every child has a no-agent test.
+3. Agents get **default-deny** tools; the user grants by policy; enforcement sits at a real boundary, never only a
+   text filter.
+4. A password prompt is **human-only**, decided from terminal state, never from prompt text.
+
+## Goal
+
+A t-rex user can split the screen into local terminal panes, each a real PTY running a shell, detach and reattach with
+the shells still running, and see each pane's status from OSC 7501. Optionally, an agent the user has granted
+"type into pane X" can read that pane's screen and send keystrokes to answer a prompt it can see; t-rex shows and
+records those keystrokes, refuses them while the pane's terminal has echo off, and turns that pane into a
+`blocked`/`auth` item for the human. While echo is off, t-rex shows one masked dot per keystroke (setting to turn off).
+
+## Threat model (first interactive release)
+
+| Asset / power | Threat | Control (each gets a test and a mutant) |
+|---|---|---|
+| Pane shells (full user power) | another local user attaches | session socket in an owner-only dir (`$XDG_RUNTIME_DIR/t-rex/` or `$TMPDIR/t-rex-$UID/`, 0700, refused if not owned or wider); socket 0600; peer uid check (`SO_PEERCRED` / `getpeereid`) on every connection |
+| The user's real terminal | hostile output in a pane (escape sequences, OSC 52 clipboard write, title set, terminal queries that reply into another pane) | each pane's bytes go only into that pane's emulator grid; t-rex renders cells, never forwards raw bytes; OSC 52, title, and query replies dropped; OSC 7501 parsed, length-capped and rate-limited |
+| Secrets typed at a prompt | agent reads or types them | while the pane's termios has `ECHO` off, agent input is refused at the server and the pane's screen is not served to agents; masked dots show length only; keystrokes never logged |
+| Destructive confirmations | agent answers `y` to a disk wipe | agent input only where policy grants "type into pane X"; operator-only unless a policy pattern marks the prompt agent-answerable; every agent keystroke shown in the pane border and appended to an owner-only log |
+| Policy file | agent edits its own grants | `policy.json` refused when not owned or group/world-writable; the agent API has no write path to it; absent policy = no agent input at all |
+| Agent API | used by any local process | separate socket from the UI socket, same owner-only rules, plus a per-agent token from the policy file; no token = read nothing |
+
+Out of scope here: SSH (v0.0.3), network listeners of any kind (none in v0.0.2), Claude Code hooks (v0.0.4).
+
+## Children (proposed)
+
+| Child | Scope | Depends on |
+|---|---|---|
+| **A — pane server and attach** | `t-rex serve` owns PTYs (spawn the user's `$SHELL`), owner-only socket, peer-uid check; UI attaches, detaches (`prefix d`), reattaches with shells alive; split horizontal/vertical, focus move, close pane; resize passes through (`TIOCSWINSZ`). No emulation polish, no agents. | v0.0.1 merged |
+| **B — emulation and hostile-output containment** | VT parser per pane (crate pinned, see decision 2) rendered into Ratatui cells; scrollback cap; OSC 52 / title / query replies dropped; OSC 7501 per pane lights the pane border and feeds the existing item view. Fuzz-style tests with recorded hostile byte streams. | A |
+| **C — echo-off detection and masked dots** | **Proof first** (rule: prove external behaviour): `tcgetattr` on the PTY master reports the slave's `ECHO` flag while `sudo`/`ssh`/`read -s` prompt, on macOS 26 (m4) and Linux (Ubuntu, demo VM or ACG); capture host, date, versions. Then: per-pane echo state polled on input; masked dots while off (setting `mask_secret_input`, default on); nothing logged. | A |
+| **D — agent input API and policy** | `policy.json` (per agent: token, panes it may read, panes it may type into, answerable prompt patterns); agent socket; read-screen and send-keys calls; refusal while echo off (from C) becomes a `blocked`/`auth` item; every agent keystroke shown and logged. No policy = feature off, tested. | B, C |
+
+A–C ship a useful tmux-like t-rex with no agents. D is the agent feature; if review finds it too big, D moves to
+v0.0.3 and SSH to v0.0.4 (decision 4).
+
+## Open decisions (operator)
+
+1. **Prefix key.** tmux uses Ctrl+B; screen uses Ctrl+A; both clash with the shells and tmux you already run inside.
+   Recommendation: **Ctrl+T** default, configurable.
+2. **Terminal emulator crate.** `vt100` (small, simple grid, used by `tui-term`) vs `alacritty_terminal` (complete,
+   heavier, tracks Alacritty releases). Recommendation: **`vt100` + `tui-term`**, pinned, with B's hostile-stream tests
+   deciding; switch only if a test case cannot pass.
+3. **Server lifetime.** Recommendation: `t-rex` starts the server on first attach and the server exits when its last
+   pane closes (tmux behaviour); `t-rex serve` exists for scripts.
+4. **D in v0.0.2 or v0.0.3.** Recommendation: keep D in v0.0.2 only if A–C land by the end of next week; otherwise
+   cut v0.0.2 with A–C.
+5. **Keystroke log location and retention.** Recommendation: `$XDG_STATE_HOME/t-rex/agent-input.log` (0600), one line
+   per agent send (time, agent, pane, printable rendering of the keys), 30 days.
+
+## Acceptance (sketch — each child spec carries the full YAML)
+
+- must: with no agent and no policy configured, panes, split, detach/reattach and OSC 7501 all work.
+- must_not: a socket or directory owned by another user or wider than owner-only is used (server refuses to start).
+- must_not: a byte sequence from one pane changes the user's real terminal (title, clipboard, colours outside the
+  pane) or reaches another pane.
+- must_not: agent keystrokes reach a pane whose termios has `ECHO` off, or a pane the policy does not grant.
+- must_not: a typed character is printed or logged while echo is off (dots only, count only).
+- evidence (live, operator): split/detach/reattach on m4; `sudo -v` in a pane shows dots and blocks an agent.
