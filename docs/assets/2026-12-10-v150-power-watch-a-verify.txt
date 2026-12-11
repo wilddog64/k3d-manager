@@ -1,0 +1,11 @@
+Child a (bin/k3dm-imessage-notify) verification — Claude, m4, 2026-12-10, outside the worker sandbox
+Files: bin/k3dm-imessage-notify, scripts/tests/bin/imessage_notify.bats (exactly the spec Files table).
+bats, bash 5 runner, clean env: 2/2 ok. Script under /bin/bash 3.2 (K3DM_POWER_WATCH_BASH=/bin/bash): 2/2 ok.
+shellcheck -S warning: clean.
+Pre-fix (script absent): tests 1 and 2 not ok.
+Mutants (python replace, count==1 asserted, restored with cmp):
+  M-k  heredoc unquoted + send "$message"          -> test 1 not ok
+  M-s  recipient appended as osascript argument     -> test 1 not ok
+  M-n  osascript 2>&1 dropped                       -> test 2 not ok
+  M-x  security 2>/dev/null dropped                 -> test 2 not ok
+Worker's own make test/pytest failures were sandbox-only (PyYAML missing, permission denials); not part of this change.
