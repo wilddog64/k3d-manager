@@ -1,6 +1,6 @@
 # t-rex v0.0.2 — local panes, and agents that may answer a prompt they can see
 
-**Status:** DRAFT — rev 2, 2026-12-11 (Claude); prefix key and copy/paste decided by the operator; decisions 2-5 open; Fable + Neon review next; no intents
+**Status:** DRAFT — rev 2, 2026-12-11 (Claude); prefix key and copy/paste decided by the operator; decisions 2-5 accepted as recommended (operator, 2026-12-11: "approved"); Fable + Neon review next; no intents
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2` cut from `main` after v0.0.1 merges
 **Previous:** [`t-rex-v0.0.1-live-agent-view.md`](t-rex-v0.0.1-live-agent-view.md) (Later releases section is the source of
 this plan; operator quotes there, 2026-12-10)

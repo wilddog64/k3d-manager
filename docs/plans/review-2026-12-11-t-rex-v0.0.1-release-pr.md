@@ -1,8 +1,10 @@
 # Review brief — t-rex v0.0.1 release PR (blind, read-only)
 
-**Status:** DRAFT — 2026-12-11 (Claude); waits for operator intent approval
+**Status:** READY — 2026-12-11 (Claude)
 **Reviewer:** Neon (`gemini-4-neon-high`), blind: judge the diff against the specs, not against any verdict
 **Parent:** [`t-rex-v0.0.1-live-agent-view.md`](t-rex-v0.0.1-live-agent-view.md)
+**Intent approved:** operator, 2026-12-11
+Approval given in session ("approved").
 
 ## Task
 
