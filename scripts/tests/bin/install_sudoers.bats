@@ -133,6 +133,7 @@ STUB
   local expected actual
   expected=$(cat <<'RULES'
 Defaults:%admin  timestamp_timeout=60
+Defaults:%admin  pwfeedback
 %admin  ALL=(root) NOPASSWD: /usr/bin/true
 %admin  ALL=(root) NOPASSWD: /usr/local/bin/k3d-manager-update-hosts *
 %admin  ALL=(root) NOPASSWD: /usr/local/bin/k3s *
@@ -149,6 +150,27 @@ RULES
   [ "$status" -eq 0 ]
   actual=$(printf '%s\n' "$output" | grep -E '^(Defaults:|%admin  ALL=)')
   [ "$actual" = "$expected" ]
+}
+
+@test "install-sudoers: password prompt shows feedback and nothing else about authentication changes" {
+  local stub_bin="${BATS_TEST_TMPDIR}/uname-feedback" defaults os
+  mkdir -p "$stub_bin"
+  [[ "$stub_bin" == "$BATS_TEST_TMPDIR/"* ]] || false
+  cat > "$stub_bin/uname" <<'STUB'
+#!/bin/sh
+printf '%s\n' "$FAKE_UNAME"
+STUB
+  chmod +x "$stub_bin/uname"
+  for os in Darwin Linux; do
+    run env PATH="$stub_bin:$PATH" FAKE_UNAME="$os" "$SCRIPT" --dry-run
+    [ "$status" -eq 0 ]
+    defaults="$(printf '%s\n' "$output" | grep '^Defaults')"
+    [ "$(printf '%s\n' "$defaults" | grep -Fxc 'Defaults:%admin  pwfeedback')" -eq 1 ]
+    [ "$(printf '%s\n' "$defaults" | grep -Fxc 'Defaults:%admin  timestamp_timeout=60')" -eq 1 ]
+    if printf '%s\n' "$defaults" | grep -E 'authenticate|targetpw|rootpw|runaspw|timestamp_timeout=[^,[:space:]]+' | grep -Ev '^Defaults:%admin  timestamp_timeout=60$'; then
+      return 1
+    fi
+  done
 }
 
 @test "install-sudoers: Low Power Mode rules are exact and macOS only" {

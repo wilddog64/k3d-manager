@@ -36,6 +36,7 @@ _SUDOERS_CONTENT='# k3d-manager passwordless '"${_SUDO}"' rules
 
 # 60-minute credential cache — '"${_SUDO}"' -v prewarm at session start covers a full make up/down run
 Defaults:%admin  timestamp_timeout=60
+Defaults:%admin  pwfeedback
 %admin  ALL=(root) NOPASSWD: /usr/bin/true
 
 # /etc/hosts management — scoped helper only (no bare sh -c wildcard)
