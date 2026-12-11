@@ -130,3 +130,4 @@
 - 2026-12-11 — CVE promoter CI green on ff5f680f (all 7 jobs); spec VERIFIED offline; live E2 waits on operator hub-deploy.
 - 2026-12-11 — CVE promoter LIVE-VERIFIED: operator-approved manual job app-cve-scan-manual-12111844 promoted catalog 57→1 and order 6→4 (cosign-verified, pods 1/1); basket same-image waits on rebuild cooldown. live_verified mark recorded.
 - 2026-12-11 — security exposure child a E2 LIVE-VERIFIED: cloudflared config already current on m5 (agent running it since 12-10 19:58), all metrics variants 404; live_verified mark. Bug left: MinIO rotation + child c.
+- 2026-12-11 — adversary-checks scope widened (operator: laptop + Wi-Fi first, family after talking to them; business = friend's tw-stock-demo node as customer target). Slice 2 host-posture spec DRAFT + Neon brief written; slice 3 Wi-Fi shape in parent plan. m4 capture: firewall off, SIP disabled.

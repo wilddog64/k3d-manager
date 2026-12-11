@@ -1,6 +1,6 @@
 # Plan stub: defensive adversary-checks harness against AI-driven attacks (private repo, OOB)
 
-**Status:** SLICE 1 LIVE-VERIFIED 2026-12-09 on `slice-1` (adversary-checks@b1b7818: 1a scope+CLI Luna, 1b secret-exposure Hydrogen; combined 28/28, 11/11 mutants; E2 live passed via a runpy launch workaround — entry-point bug docs/bugs/2026-12-09-adversary-checks-isolated-mode-entry-cannot-import-package.md open). Next: fix the entry point, then PR slice-1 → main.
+**Status:** SLICE 1 LIVE-VERIFIED 2026-12-09; slice 2 (host posture) spec DRAFT 2026-12-11; slice order widened 2026-12-11 (see Slice order update). Slice 1 detail: on `slice-1` (adversary-checks@b1b7818: 1a scope+CLI Luna, 1b secret-exposure Hydrogen; combined 28/28, 11/11 mutants; E2 live passed via a runpy launch workaround — entry-point bug docs/bugs/2026-12-09-adversary-checks-isolated-mode-entry-cannot-import-package.md open). Next: fix the entry point, then PR slice-1 → main.
 **Live evidence:** 2026-12-09 · run E2 · env m4-air macOS arm64, gitleaks 8.30.1 · scenario 11 public repos scanned (3 pass, 8 findings all placeholders/test fixtures, no mirror left, results 0600), 3 unowned/look-alike targets refused with network denied, blocked-network positive control = error · commit b1b7818 · proves E2
 **Fix commit:** b1b7818 Spec rev 2 — slice 1 (repo bootstrap, scope guard, secret-exposure check); rev 1 reviewed blind 2026-12-09 (Fable: NEEDS FIXES, 4 blockers; Neon high: NEEDS FIXES, 6 blockers; every finding verified against the spec and applied below); intents pending. Operator 2026-12-09 asked to start now ("so can you have fable/neon review the plans and present intents after that"); later slices still follow the v1.50.0 tripwires
 **Project:** OOB (own private repository; not a k3d-manager release item; operator 2026-12-09: "might treat this as a out of band project")
@@ -84,6 +84,37 @@ systems, making us the attacker and liable.
 4. `/ask` agent and webhook: fixed injection and forged-request set.
 5. Private repos (read-only token design reviewed then); tripwire tests once the v1.50.0 honeytokens and guard audit
    land. Running apps (API probes): **deferred** until the friend's stock app contract is signed and the app is developed or running (operator 2026-12-09: "go with your suggestion for waiting until contract signed and app developed or running"); designed then as the slice that protects that app.
+
+### Slice order update (operator, 2026-12-11)
+
+Operator: "we can start building from my laptop, and the wifi first. once we have this then I will talk to them
+regarding to what we have done", and "the protential business is my friend's realtime stock (tw-stock-demo) on his
+node". Scope widens from k3d-manager to the operator's own infrastructure, home network and home automation included.
+
+1. Done: slice 1, public-repo secret exposure.
+2. **Next: slice 2, host posture of the operator's own Macs** (m2, m4, m5):
+   `docs/plans/adversary-checks-slice-2-host-posture.md`. Built-in macOS tools plus stdlib only, presence-only, refuses
+   any host not listed as `own-host`.
+3. **Then: slice 3, home Wi-Fi and network** (spec after slice 2's review). Shape:
+   - Runs from the m2 VM (third-party tools stay off laptops) with **bridged** networking so it sees the home LAN;
+     pinned nmap with gentle timing, discovery and service versions only, no intrusive scripts (ESP-based IoT devices
+     can crash under aggressive scans).
+   - **Inventory:** discover devices; a device not in the private known list is a finding ("unknown device"), never
+     port-scanned. **Family devices are listed as excluded:** discovered, never scanned, until the operator has talked
+     to their owners.
+   - **Port check** only on allowlisted own devices (router, Home Assistant box, the operator's Macs, the garage
+     controller once installed) against an expected-ports list.
+   - **Router:** UPnP answering on the LAN (SSDP), router admin served over plain HTTP; Wi-Fi security mode of the
+     joined network (WPA2-AES or WPA3) read on a Mac with built-in tools. Never logs in, never tries a default password.
+   - **Later, after the IoT network exists:** one-way isolation test (from the IoT side, a connection into the main
+     network must fail) and ESPHome API encryption on the garage controller.
+4. Family machines (the son's Windows PC, the wife's Mac): only after the operator's go, through read-only built-in
+   scripts (PowerShell, shell) they run themselves; no installed agent.
+5. The friend's tw-stock-demo node is a **customer target** under "Customer engagements" above: his written
+   authorisation and signed rules of engagement first. Open design point: his node's identifiers may not be stored in
+   any repo, so the customer slice needs a target reference that carries no identifier.
+6. Later as before: outside-in of public hostnames and the Hostinger VPS, `/ask` injection, private repos and
+   tripwires, clusters (kube-bench, NodePort regression).
 
 ## Slice 1 — repo bootstrap, scope guard, secret-exposure check (rev 2)
 
