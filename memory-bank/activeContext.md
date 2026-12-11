@@ -1,4 +1,4 @@
-## Handoff — 2026-12-10 ~18:30 PST — power watch LIVE-VERIFIED; pwfeedback LANDED 094fea04, live E2 owed — START HERE
+## Handoff — 2026-12-10 ~18:30 PST — power watch LIVE-VERIFIED; pwfeedback LIVE-VERIFIED m4 — START HERE
 
 - **Operator:** at home, m4. Only they can: approve intents, live checks (unplug m4, iMessage first-run Allow on m5),
   `make install-sudoers` on m4/m5, hub promote, merges. Restarting the session for a Claude Code upgrade.
@@ -25,7 +25,7 @@
    E2 (friend Viewer account, sign-ins), child F public probe, P2 public-address-443, adversary-checks 2 P2s,
    v1.49.0 owed hub checks.
 
-- **Dispatches:** power watch a/b/c/d all LANDED + offline_tested (6401ba29, 46c43fce, 7dfd8310, ff08e297). v150-sudo-pwfeedback LANDED 094fea04 offline_tested; live E2 owed (install-sudoers, stars at prompt). E2 LIVE-VERIFIED 17:23 (m4 unplug/replug). E3 LIVE-VERIFIED (iMessage on m4). E3+E4 LIVE-VERIFIED on m4+m5; specs LIVE-VERIFIED. m2 installed PROFILE=mobile (install-sudoers, install-power-watch PROFILE=stationary, unplug; imessage test; pmset sudo), then parent Status. Beelink: HAOS 18.4 on sda, Wi-Fi via `login` + nmcli; UI at :8123 not loading yet (checking :4357 / AP isolation / internet). Earlier: Exited Neon review runs from
+- **Dispatches:** power watch a/b/c/d all LANDED + offline_tested (6401ba29, 46c43fce, 7dfd8310, ff08e297). v150-sudo-pwfeedback LANDED 094fea04 offline_tested; E2 LIVE-VERIFIED on m4 (stars); m5/m2 rerun install-sudoers when convenient. E2 LIVE-VERIFIED 17:23 (m4 unplug/replug). E3 LIVE-VERIFIED (iMessage on m4). E3+E4 LIVE-VERIFIED on m4+m5; specs LIVE-VERIFIED. m2 installed PROFILE=mobile (install-sudoers, install-power-watch PROFILE=stationary, unplug; imessage test; pmset sudo), then parent Status. Beelink: HAOS 18.4 on sda, Wi-Fi via `login` + nmcli; UI at :8123 not loading yet (checking :4357 / AP isolation / internet). Earlier: Exited Neon review runs from
   v149 still listed by `open`; close when convenient.
 - **Beelink Mini S12 Pro (home automation):** SystemRescue 13.03 live USB written + VERIFY OK (m2 stick); operator
   installing HAOS 18.4 bare metal (sha 6923ed74…561c). m2 `~/home-assist/write-live-usb.sh` kept.
