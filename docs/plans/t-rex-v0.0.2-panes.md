@@ -1,6 +1,6 @@
 # t-rex v0.0.2 — local panes, and agents that may answer a prompt they can see
 
-**Status:** DRAFT — rev 1, 2026-12-11 (Claude); open decisions below; Fable + Neon review next; no intents
+**Status:** DRAFT — rev 2, 2026-12-11 (Claude); prefix key and copy/paste decided by the operator; decisions 2-5 open; Fable + Neon review next; no intents
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2` cut from `main` after v0.0.1 merges
 **Previous:** [`t-rex-v0.0.1-live-agent-view.md`](t-rex-v0.0.1-live-agent-view.md) (Later releases section is the source of
 this plan; operator quotes there, 2026-12-10)
@@ -29,6 +29,7 @@ records those keystrokes, refuses them while the pane's terminal has echo off, a
 | Pane shells (full user power) | another local user attaches | session socket in an owner-only dir (`$XDG_RUNTIME_DIR/t-rex/` or `$TMPDIR/t-rex-$UID/`, 0700, refused if not owned or wider); socket 0600; peer uid check (`SO_PEERCRED` / `getpeereid`) on every connection |
 | The user's real terminal | hostile output in a pane (escape sequences, OSC 52 clipboard write, title set, terminal queries that reply into another pane) | each pane's bytes go only into that pane's emulator grid; t-rex renders cells, never forwards raw bytes; OSC 52, title, and query replies dropped; OSC 7501 parsed, length-capped and rate-limited |
 | Secrets typed at a prompt | agent reads or types them | while the pane's termios has `ECHO` off, agent input is refused at the server and the pane's screen is not served to agents; masked dots show length only; keystrokes never logged |
+| The user's clipboard | a pane reads it (a copied password leaks to a remote host) or overwrites it silently | OSC 52 **read** (query) is never honoured, for any pane; OSC 52 **write** honoured only for human panes with `clipboard_write` on (default on locally, per-host for SSH in v0.0.3, never for agent panes), shown as a brief border notice, size-capped |
 | Destructive confirmations | agent answers `y` to a disk wipe | agent input only where policy grants "type into pane X"; operator-only unless a policy pattern marks the prompt agent-answerable; every agent keystroke shown in the pane border and appended to an owner-only log |
 | Policy file | agent edits its own grants | `policy.json` refused when not owned or group/world-writable; the agent API has no write path to it; absent policy = no agent input at all |
 | Agent API | used by any local process | separate socket from the UI socket, same owner-only rules, plus a per-agent token from the policy file; no token = read nothing |
@@ -40,7 +41,7 @@ Out of scope here: SSH (v0.0.3), network listeners of any kind (none in v0.0.2),
 | Child | Scope | Depends on |
 |---|---|---|
 | **A — pane server and attach** | `t-rex serve` owns PTYs (spawn the user's `$SHELL`), owner-only socket, peer-uid check; UI attaches, detaches (`prefix d`), reattaches with shells alive; split horizontal/vertical, focus move, close pane; resize passes through (`TIOCSWINSZ`). No emulation polish, no agents. | v0.0.1 merged |
-| **B — emulation and hostile-output containment** | VT parser per pane (crate pinned, see decision 2) rendered into Ratatui cells; scrollback cap; OSC 52 / title / query replies dropped; OSC 7501 per pane lights the pane border and feeds the existing item view. Fuzz-style tests with recorded hostile byte streams. | A |
+| **B — emulation, hostile-output containment, copy and paste** | VT parser per pane (crate pinned, see decision 2) rendered into Ratatui cells; scrollback cap; title and query replies dropped; OSC 52 read never honoured, OSC 52 write per the clipboard rule; selection confined to one pane (mouse drag and keyboard copy mode over the scrollback) copied to the local clipboard by OSC 52 to the outer terminal, or `pbcopy` / `wl-copy` / `xclip` when local; paste arrives as bracketed paste from the outer terminal and goes to the focused pane (wrapped in bracketed-paste markers only when the pane's app enabled them); OSC 7501 per pane lights the pane border and feeds the existing item view. Fuzz-style tests with recorded hostile byte streams. | A |
 | **C — echo-off detection and masked dots** | **Proof first** (rule: prove external behaviour): `tcgetattr` on the PTY master reports the slave's `ECHO` flag while `sudo`/`ssh`/`read -s` prompt, on macOS 26 (m4) and Linux (Ubuntu, demo VM or ACG); capture host, date, versions. Then: per-pane echo state polled on input; masked dots while off (setting `mask_secret_input`, default on); nothing logged. | A |
 | **D — agent input API and policy** | `policy.json` (per agent: token, panes it may read, panes it may type into, answerable prompt patterns); agent socket; read-screen and send-keys calls; refusal while echo off (from C) becomes a `blocked`/`auth` item; every agent keystroke shown and logged. No policy = feature off, tested. | B, C |
 
@@ -49,8 +50,15 @@ v0.0.3 and SSH to v0.0.4 (decision 4).
 
 ## Open decisions (operator)
 
-1. **Prefix key.** tmux uses Ctrl+B; screen uses Ctrl+A; both clash with the shells and tmux you already run inside.
-   Recommendation: **Ctrl+T** default, configurable.
+1. **Prefix key — decided (operator, 2026-12-11):** t-rex runs directly in a terminal emulator (iTerm, Terminal,
+   Windows Terminal, Linux terminals), not inside tmux, so "either Ctrl-A or Ctrl-B should be fine as long as we allow
+   users to redefine that key". Default **Ctrl+B**, configurable; pressing it twice sends a literal Ctrl+B to the pane
+   (for tmux on a host reached from a pane).
+1b. **Copy and paste — decided (operator, 2026-12-11):** built into t-rex, because the outer terminal's selection
+   spans pane borders and copy/paste across SSH is a standing problem (today worked around by `cp-srv.sh`, which serves
+   the Mac clipboard on the remote's loopback through `ssh -R`, readable by any process on that host). See child B and
+   the clipboard row of the threat model. In v0.0.3 SSH panes are drawn locally, so copying remote text and pasting into
+   a remote pane need no tunnel; this is the replacement for `cp-srv.sh`.
 2. **Terminal emulator crate.** `vt100` (small, simple grid, used by `tui-term`) vs `alacritty_terminal` (complete,
    heavier, tracks Alacritty releases). Recommendation: **`vt100` + `tui-term`**, pinned, with B's hostile-stream tests
    deciding; switch only if a test case cannot pass.
@@ -69,4 +77,6 @@ v0.0.3 and SSH to v0.0.4 (decision 4).
   pane) or reaches another pane.
 - must_not: agent keystrokes reach a pane whose termios has `ECHO` off, or a pane the policy does not grant.
 - must_not: a typed character is printed or logged while echo is off (dots only, count only).
+- must_not: any pane obtains the clipboard's contents (OSC 52 query answered), or an agent pane writes the clipboard.
+- must: a selection never includes text from another pane; paste reaches only the focused pane.
 - evidence (live, operator): split/detach/reattach on m4; `sudo -v` in a pane shows dots and blocks an agent.
