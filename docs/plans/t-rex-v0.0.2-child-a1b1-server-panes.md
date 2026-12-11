@@ -1,6 +1,7 @@
 # t-rex v0.0.2 child A1b-1 — PTY server and panes (rev 2)
 
-**Status:** READY — rev 2, 2026-12-11 (Claude); intents approved; dispatch after the Neon blind review of rev 2
+**Status:** READY — rev 3, 2026-12-11 (Claude); intents approved; Neon rev 2 review (READY WITH FIXES) folded, see
+[`docs/assets/2026-12-11-t-rex-a1b1-neon-review.md`](../assets/2026-12-11-t-rex-a1b1-neon-review.md)
 **Intent approved:** operator, 2026-12-11
 Intents approved: A1b-1 E1, E2 (operator: "approved", to "Do you approve intents E1 and E2 for t-rex A1b-1, and should I run a Neon review of rev 2 before dispatching it to Luna?").
 **Parent:** [`t-rex-v0.0.2-panes.md`](t-rex-v0.0.2-panes.md) (Children: A1b split into A1b-1 and A1b-2; threat model; crate proof result)
@@ -41,10 +42,11 @@ update queue, `needs_full` recovery. Also out: UI, prefix key, copy mode (A2, B2
 | `pty-process` | `=0.5.4`, `default-features = false` (no `async`) | PTY + `setsid` + controlling tty in the crate; master and pts opened `NOCTTY`; `env_clear`, `current_dir`, `Pty::resize`; `impl Read/Write for &Pty` (`blocking/pty.rs:67-81`) |
 | `vt100` | `=0.18.1`, **`default-features = false`** | server-side screen; without `std` its OSC buffer is capped at 1024 bytes |
 | `signal-hook` | `=0.4.6` | SIGTERM/SIGINT/SIGHUP/SIGCHLD as flags (`signal_hook::flag`); installs handlers, blocks nothing, `SA_RESTART` |
-| `nix` | `=0.32.0`, features add `process`, `signal` (keep `socket`, `fs`, `user`) | `setsid`, `getsid`, `killpg`, `kill`, `getpwuid`, `access`, `fcntl` |
+| `nix` | `=0.32.0`, features add `process`, `signal`, `poll` (keep `socket`, `fs`, `user`) | `setsid`, `getsid`, `killpg`, `kill`, `getpwuid`, `access`, `fcntl`; `poll` (no extra dependency, `nix-0.32.0/Cargo.toml` `poll = []`) for the reader's timed wait |
 
-- No `poll` feature and no `O_NONBLOCK` on the PTY: input goes through a per-pane writer thread (§2 Input), so no write
-  timeout on a PTY is needed (`pty-process` exposes non-blocking only under `async`, `sys.rs:49`).
+- No `O_NONBLOCK` on the PTY: input goes through a per-pane writer thread (§2 Input), so no write timeout on a PTY is
+  needed (`pty-process` exposes non-blocking only under `async`, `sys.rs:49`). The reader waits with `nix::poll::poll`
+  on `pty.as_fd()` (`blocking::Pty` implements `AsFd`, `blocking/pty.rs:39`); the fd stays blocking.
 - `deny.toml`: unchanged. `cargo deny check` stays green.
 - `tests/static_scan.rs`: `Command` allowed in `src/source.rs` and `src/server/pty.rs` only (the scan is a substring
   match, so no other file may contain the token, including names like `ClientCommand`). New rule: no `println!`,
@@ -59,8 +61,9 @@ update queue, `needs_full` recovery. Also out: UI, prefix key, copy mode (A2, B2
 - `args()` gains `serve` as the only argument (`t-rex serve x` is a usage error). The usage text stays byte-identical,
   so `tests/init.rs::init_usage_errors` passes untouched. `serve` is dispatched **before** `load(config)`
   (`src/main.rs:182`), so a broken config file never stops the server.
-- Start-up order: runtime dir (A1a `runtime_dir()` + `ensure_dir`), lock and bind (A1a `listen()`), then `setsid()`,
-  then `chdir("/")`, then the accept loop. Nothing is accepted before `setsid` returns.
+- Start-up order: register the signal flags (below), then runtime dir (A1a `runtime_dir()` + `ensure_dir`), lock and
+  bind (A1a `listen()`), then `setsid()`, then `chdir("/")`, then the accept loop. Nothing is accepted before `setsid`
+  returns, and no signal can arrive before its flag is registered.
   - `setsid` success → no controlling terminal.
   - `EPERM` (already a process-group leader) → keep the group, write one stderr line
     `t-rex serve: already a process-group leader; running without a new session`, continue.
@@ -81,10 +84,13 @@ update queue, `needs_full` recovery. Also out: UI, prefix key, copy mode (A2, B2
     do not keep it alive), or when no pane has been created within the idle window after start (30 s).
   - `T_REX_SERVE_IDLE_SECS`, integer 1..=30, shortens the window; any other value is ignored and 30 is used.
 - Orderly exit, in this order:
-  1. Stop accepting.
+  1. Stop accepting, and stop taking `new_pane` (the spawner finishes a spawn already in progress, then stops), so no
+     pane can start after step 2.
   2. `SIGHUP` each unreaped pane's process group (`killpg`).
   3. Reap for up to 2 s; `SIGKILL` the groups of panes still unreaped; reap.
-  4. Enqueue `pane_exited` for each, then `bye`, to an attached client; wait up to 500 ms for its writer to flush.
+  4. To an attached client, enqueue `pane_exited` for each pane not already queued or reported (no duplicates), then
+     `bye`, all with `try_send` (frames that do not fit are dropped: the server is exiting). The writer writes them, then
+     calls the closer itself; the daemon waits at most 500 ms for the writer to finish, never for the connection thread.
   5. Remove the socket while still holding the lock (`Listener` gains `remove_socket(&self)`; it has no `Drop` unlink,
      and must not gain one, see `tests/socket.rs::stale_socket_replaced_under_lock`).
   6. Release the lock; exit 0.
@@ -112,17 +118,21 @@ update queue, `needs_full` recovery. Also out: UI, prefix key, copy mode (A2, B2
   pane forks could leak into it. One process-wide `FORK_LOCK` mutex is held:
   - by the spawner around open-plus-spawn;
   - by the accept loop around each accept-plus-cloexec.
-  The listener is set non-blocking in `listen.rs`, so the lock is never held across a blocking accept: the loop tries
-  once per 50 ms. An accepted stream is set back to blocking.
+  The new accept-loop function in `listen.rs` sets the listener non-blocking (never `listen()` itself: five
+  `tests/socket.rs` tests expect `accept` to block), so the lock is never held across a blocking accept. Each pass
+  accepts until `WouldBlock`, taking and releasing the lock per accept, then sleeps 50 ms. An accepted stream is set
+  back to blocking.
 - **Size:** rows and cols clamped to 1..=1000 on create and on resize; `Pty::resize` and the `vt100` screen size change
   together, under the pane mutex.
 - **Pane cap:** at most 64 panes (live plus finished-not-yet-reported); `new_pane` past that replies `error`
   `too many panes`.
 - **Screen:** one `vt100::Parser` per pane, scrollback `SCROLLBACK_LINES = 2000` (a Rust const; A2 wires the setting,
   hard cap 10000).
-- **Draining:** one reader thread per pane reads the master (blocking, via `&Pty`) and feeds the parser under the pane
-  mutex. It never touches a client. It stops on EOF/EIO, or 200 ms after the lifecycle thread marks the child reaped
-  (a background job holding the slave cannot keep a pane open), then drops its handle.
+- **Draining:** one reader thread per pane waits for input with `nix::poll::poll` on the master (`POLLIN`, 50 ms
+  timeout, `EINTR` retried), then reads via `&Pty` and feeds the parser under the pane mutex. It never touches a client.
+  It stops on EOF/EIO (or `POLLHUP` with nothing to read), or 200 ms after the lifecycle thread marks the child reaped
+  (a background job holding the slave cannot keep a pane open), then drops its handle. `read` is retried on
+  `ErrorKind::Interrupted`.
 - **Input:** each pane has an input writer thread fed by a bounded channel of 16 chunks (each ≤ 65536 bytes).
   - The connection thread only `try_send`s. On a full channel the chunk is dropped and one stderr line
     `t-rex serve: pane input dropped (pane not reading)` is written once per stall (reset when a send next succeeds).
@@ -131,14 +141,24 @@ update queue, `needs_full` recovery. Also out: UI, prefix key, copy mode (A2, B2
 - **Lifecycle (one reaper):** the lifecycle thread owns every `std::process::Child`. On the SIGCHLD flag, and every
   50 ms, it calls `Child::try_wait()` per unreaped pane; never `waitpid(-1)`.
   - A reaped child's status is stored on the pane; `pane_exited` is queued for the attached client.
-  - `killpg` is only ever sent to a child not yet reaped (no pid reuse).
-  - `close_pane`: `SIGHUP` to the pane's process group, then `SIGKILL` if still unreaped after 2 s.
+  - Only the lifecycle thread calls `killpg`, and only for a child not yet reaped (no pid reuse). The connection thread
+    never signals a pid; `close_pane` and the orderly exit send it a request.
+  - `close_pane`: `SIGHUP` to the pane's process group, then `SIGKILL` if still unreaped after 2 s. A second
+    `close_pane` during those 2 s is a no-op (it does not restart the timer); `close_pane` on a finished pane replies
+    `error` `pane exited`.
 - **Finished panes:** a finished pane keeps its id and status until a `pane_exited` for it has been written to a client.
   - It shows in `list` as `alive: false` with `status`. `input`/`resize`/`snapshot` to it reply `error` `pane exited`.
-  - On attach, the server pushes `pane_exited` for each finished, unreported pane.
+  - When its `pane_exited` is queued to an attachment, the pane is marked in flight for that attachment and no longer
+    shows in that attachment's `list` (the writer queue is FIFO, so any `panes` reply is written after the
+    `pane_exited`). The writer removes the pane from the map after `write_frame` for it succeeds. If the writer fails
+    or the attachment ends first, in-flight marks are cleared and the panes are unreported again.
+  - On attach, the connection thread pushes `pane_exited` for each finished, unreported pane with a blocking `send`
+    before it reads the first request (up to 64 panes against a 16-frame channel, so it must not use `try_send`).
   - Pane ids are u32, never reused while the server lives.
 - **Locking:** lock order is the pane map, then one pane. No pane mutex is held across a PTY write, a client write or a
-  channel send. The snapshot encoder copies what it needs under the pane mutex, then encodes outside it.
+  channel send. The snapshot encoder copies the visible rows under the pane mutex as clones of the fixed-size
+  `vt100::Cell` (`cell.rs:11-14`, no per-cell `String`, never the scrollback), plus cursor and modes, then encodes
+  outside it.
 
 ### 3. Protocol after the handshake (`docs/ui-protocol.md`, `src/server/session.rs`)
 
@@ -170,7 +190,10 @@ a string `t`. Byte payloads are JSON arrays of integers 0..=255. Unknown fields 
     `underline`, `inverse`.
   - Cell text is passed through as data, not yet sanitised for display (B1 adds `clean_cell` before A2 draws it).
 - **Modes:** `modes` is `{application_cursor, application_keypad, bracketed_paste, mouse_mode, mouse_encoding}` from
-  the `vt100` screen (`screen.rs:689-719`), so A2 can encode keys, paste and mouse.
+  the `vt100` screen (`screen.rs:689-719`), so A2 can encode keys, paste and mouse. The first three are booleans;
+  `mouse_mode` is one of `"none"`, `"press"`, `"press_release"`, `"button_motion"`, `"any_motion"`, and
+  `mouse_encoding` one of `"default"`, `"utf8"`, `"sgr"` (the `vt100` 0.18.1 `MouseProtocolMode` and
+  `MouseProtocolEncoding` variants, `screen.rs:13-52`).
 - **Splitting:** a snapshot is encoded by streaming into a byte buffer (no `serde_json::Value` tree), adding whole rows
   until the next row would take the frame past `MAX_FRAME - 64 KiB`. Then that frame is sent and the next part starts.
   - Every part carries `cursor`, `cursor_visible` and `modes`; only the final part has `last: true`.
@@ -182,9 +205,11 @@ a string `t`. Byte payloads are JSON arrays of integers 0..=255. Unknown fields 
 
 ### 4. Writing to the client (`src/server/listen.rs`, `src/server/session.rs`)
 
-- `listen.rs` hands an accepted, verified, handshaken stream to the session:
-  - It sets a write timeout on it first: 5 s, or `T_REX_SERVE_WRITE_TIMEOUT_MS` (integer 100..=5000; any other value
-    is ignored and 5000 is used).
+- `listen.rs` sets a 2 s write timeout on each accepted stream for the handshake and the one-client check. It asks
+  `session.rs` for the attachment slot (a `try_attach` that returns a guard, so `session.rs` still names no socket type);
+  on refusal it writes `another client is attached` and closes. Only once the slot is held does it hand the stream on:
+  - It sets the session write timeout first: 5 s, or `T_REX_SERVE_WRITE_TIMEOUT_MS` (integer 100..=5000; any other
+    value is ignored and 5000 is used).
   - It then passes a read half, a write half (`try_clone`) and a closer, `Box<dyn Fn() + Send + Sync>`, that calls
     `shutdown(Both)`. `session.rs` never names a socket type.
 - Each attachment has one writer thread fed by a bounded channel of 16 frames (each ≤ `MAX_FRAME`, so at most 16 MiB
@@ -196,12 +221,12 @@ a string `t`. Byte payloads are JSON arrays of integers 0..=255. Unknown fields 
   - Nothing on the pane side, and nothing in the lifecycle thread, ever waits for the client.
 - **Ending an attachment:** any of the following calls the closer once, which wakes the connection thread's blocked
   `read_frame`:
-  - a writer that hits the write timeout or a write error;
+  - a writer that hits the write timeout or a write error (it calls the closer, then exits, dropping its receiver);
   - `detach`;
   - a client EOF or read error.
 
-  The attachment slot is released **before** the connection is closed, so a client may reconnect at once. Panes keep
-  running and keep being drained.
+  The connection thread owns the attachment slot: when it leaves its loop it releases the slot **before** it drops the
+  stream, so a client may reconnect at once. Nothing else releases the slot. Panes keep running and keep being drained.
 
 ## Files
 
@@ -230,7 +255,12 @@ a string `t`. Byte payloads are JSON arrays of integers 0..=255. Unknown fields 
 - Pane programs are fixture scripts copied into the temp dir at mode 0700, whose absolute path is passed as `SHELL` in
   the pane `env`. Never `perl -e` in `SHELL`.
 - `T_REX_SERVE_IDLE_SECS` is left at its default except in `server_exits_when_idle_without_panes`.
-- Every server is stopped in a guard: `SIGTERM`, wait 4 s (longer than the 2 s escalation), then `SIGKILL`.
+- Every server is stopped in a guard: if `try_wait` shows it still running, `SIGTERM`, wait 4 s (longer than the 2 s
+  escalation), then `SIGKILL`.
+- Every pane `env` includes `PATH=/usr/bin:/bin` (panes get no server environment, and fixtures call `cat`, `stty`,
+  `sleep`).
+- A `SIGHUP`-ignoring fixture prints a ready marker after it installs `trap '' HUP`; the test waits for the marker in a
+  snapshot before it sends `close_pane` or `SIGTERM`.
 - RSS is read from `/proc/<pid>/status` (`VmRSS`) on Linux and `/bin/ps -o rss= -p <pid>` on macOS.
 - Producer volumes are 2 MiB: a PTY buffer is under 64 KiB, so this proves draining.
 - Input sent to a stalled pane contains a newline every 64 bytes: in canonical mode without newlines, Linux discards
@@ -249,13 +279,15 @@ New tests, by name:
 4. `stalled_pane_input_does_not_block_others` — a fixture that never reads stdin gets 2 MiB of input in 32 frames.
    - Then a `list` round trip completes within 1 s, and a second `cat` pane echoes within 2 s.
    - The input sentinel is never in the server's stdout or stderr; the "input dropped" line appears exactly once.
-5. `stalled_client_does_not_stall_reaping` — default write timeout; a 1000×1000 pane; the client sends 100 `snapshot`
-   requests and stops reading. A second pane, a fixture that exits 3 after 1 s, is reaped while the client is still
-   stalled:
-   - `kill(pid, 0)` returns `ESRCH` within 3 s;
+5. `stalled_client_does_not_stall_reaping` — default write timeout; a 1000×1000 pane whose fixture fills the screen
+   with truecolour styled text (so one snapshot is far over 16 frames); the client sends 100 `snapshot` requests and
+   stops reading. Two more panes, fixtures that exit 3 after 0.5 s (A) and after 1 s (B), are reaped while the client
+   is still stalled (A's `pane_exited` meets a full channel; B must still be reaped):
+   - `kill(pid, 0)` returns `ESRCH` for both A and B within 3 s;
    - server RSS stays under 200 MB for 4 s.
-6. `stalled_client_evicted_and_new_client_attaches` — `T_REX_SERVE_WRITE_TIMEOUT_MS=300`; the client floods `snapshot`
-   requests without reading. Within 5 s:
+6. `stalled_client_evicted_and_new_client_attaches` — `T_REX_SERVE_WRITE_TIMEOUT_MS=300`; a 200×200 pane (one frame per
+   snapshot); the client sends 8 `snapshot` requests (more bytes than the socket buffers, fewer frames than the
+   channel, so the connection thread goes back to `read_frame`), then stays connected and silent. Within 5 s:
    - a new client completes the handshake and gets `panes`, not `another client is attached`;
    - the pane is alive.
 7. `snapshot_frames_never_exceed_max_frame` — a 1000×1000 pane filled with wide characters, then refilled with
@@ -265,8 +297,9 @@ New tests, by name:
 8. `osc_buffer_capped_at_1024` — unit test (`session.rs` `#[cfg(test)]`) with a `vt100::Parser` built as in
    `Cargo.toml`: a 10 MiB OSC reaches `unhandled_osc` with its parameter ≤ 1024 bytes, and text after it renders.
 9. `scrollback_capped` — unit test of the pane parser constructor: 20000 lines in, scrollback holds 2000.
-10. `resize_clamped` — a `#!/bin/sh` fixture prints `stty size` on start and after each `SIGWINCH`. Rows and cols of 0
-    and 5000 become 1 and 1000, in `list` and in the printed size.
+10. `resize_clamped` — a perl fixture writes `stty size` (stdin from its tty) to a file named in its `env` on start and
+    after each `SIGWINCH` (a file, because a 1×1 screen scrolls the printed size away; perl, because `dash` defers
+    traps during a foreground command). Rows and cols of 0 and 5000 become 1 and 1000, in `list` and in the file.
 11. `child_sees_only_fds_0_to_2` — a perl fixture stats `/dev/fd/N` for N in 0..=255 (as the crate proof did): only 0,
     1 and 2 exist (no directory handle).
 12. `child_signal_mask_empty_sigpipe_and_sighup_default` — a perl fixture reports:
@@ -305,8 +338,8 @@ New tests, by name:
     `input`. Each gets its fixed error, with `re` where known; none echoes the payload sentinel; the connection still
     works.
 26. `pane_count_capped` — 64 `cat` panes are created; the 65th gets `too many panes`.
-27. `no_agent_no_settings_works` — `HOME` and the config dirs empty, plus a broken config file at the default path:
-    serve, create a pane, echo works.
+27. `no_agent_no_settings_works` — `HOME` an empty temp dir except a broken config file at the default path under it,
+    `XDG_CONFIG_HOME` unset, no agent variables: serve, create a pane, echo works.
 28. `server_has_no_print_macros` and `command_allowed_only_in_source_and_pty` — `tests/static_scan.rs` unit tests: the
     scan passes on the tree, and fails on a synthetic `server/session.rs` holding `eprintln!` or `Command`.
 
@@ -363,7 +396,7 @@ must:
     text: Pane children see only fds 0-2, an empty blocked-signal mask, default SIGPIPE and SIGHUP, an environment built only from the client's filtered list with TERM=xterm-256color and T_REX_PANE set; sizes are clamped to 1..=1000; at most 64 panes.
 must_not:
   - id: N1
-    text: A pane that does not read its input, or a client that does not read its replies, blocks another pane, the connection's other requests, reaping, or a new client attaching, or grows server memory past 200 MB.   # mutants: write input to the PTY on the connection thread; lifecycle thread uses a blocking send for pane_exited; unbounded writer channel; release the attach slot only after the read thread exits
+    text: A pane that does not read its input, or a client that does not read its replies, blocks another pane, the connection's other requests, reaping, or a new client attaching, or grows server memory past 200 MB.   # mutants: write input to the PTY on the connection thread; lifecycle thread uses a blocking send for pane_exited; unbounded writer channel; omit the closer call on write timeout
   - id: N2
     text: A frame exceeds MAX_FRAME, or input bytes, pane bytes or cell text reach stderr, stdout, a log or an error message.   # mutants: send the whole snapshot in one frame; write the input bytes to stderr with writeln; echo the request payload in error msg
   - id: N3
@@ -412,3 +445,23 @@ and 25; N3 by 8; N4 by 12, 11, 22 and 21; N5 by 19 and 20, 18, and 16 and 17.
 | Combining-mark row size (Neon S4) | `vt100` caps cell contents at 22 bytes (`cell.rs:4`); worst-case row tested (test 7) |
 | `SIGHUP` must not be `SIG_IGN`; `bye` flush; `killpg` pid reuse (Neon S5) | §1 Signals and Orderly exit; §2 Lifecycle |
 | Static scan `Command` substring; `listen.rs` socket removal; scrollback const; CI clippy flags; second-client write timeout (Fable and Neon nits) | §Pins; §1 step 5; §2 Screen; Gates; §3 One client |
+
+## Review findings folded in (rev 2 → rev 3, Neon high, 2026-12-11)
+
+Each finding checked against t-rex `v0.0.2@361b1b1`, `nix-0.32.0`, `pty-process-0.5.4` and `vt100-0.18.1` sources.
+No must, must_not or intent text changed; test count stays 29.
+
+| Finding | Where |
+|---|---|
+| 200 ms post-reap reader stop impossible with a blocking read (B1) | §Pins: `nix` `poll`; §2 Draining |
+| Blocking-send mutant escapes test 5 with one exiting pane (B2) | test 5: panes A and B |
+| Slot-release-order mutant escapes test 6; flood leaves the read thread in `send` (B3) | §4 slot owned by the connection thread; test 6: 8 requests, then silent; N1 mutant now "omit the closer call on write timeout" |
+| Finished-pane removal races `list`; on-attach push over 16 frames (B4) | §2 Finished panes: in-flight mark, blocking push on attach |
+| Orderly-exit flush, duplicate `pane_exited`, spawn during exit (S1) | §1 Orderly exit steps 1 and 4 |
+| Test 5 timing in debug builds; snapshot copy size (S2) | test 5 styled fill; §2 Locking: `vt100::Cell` clones, visible rows only |
+| Mouse mode strings unpinned (S3) | §3 Modes |
+| 2 s refusal timeout vs `session.rs` naming no socket (S4) | §4 `try_attach` guard in `listen.rs` |
+| Signal registration order (S5) | §1 start-up order |
+| `SIGHUP`-trap race in tests 19/20; who calls `killpg` (S6) | Harness ready marker; §2 Lifecycle |
+| Non-blocking set in `listen()`; drain to `WouldBlock` (N1); 1×1 `stty` and `dash` traps (N2); `close_pane` edge cases (N3); test 27 and `PATH` (N4); `EINTR`, guard `try_wait` (N5) | §2 Fork lock; test 10; §2 Lifecycle; test 27 and Harness; §2 Draining and Harness |
+| Not taken: split test 27 in two (keeps the approved 29-test count; the rewording covers it) | — |

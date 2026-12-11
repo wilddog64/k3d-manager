@@ -1,8 +1,15 @@
+# t-rex A1b-1 rev 2 — Neon high blind review
+
+Source: `bin/k3dm-codex-dispatch` task `review-trex-a1b1-spec` (agy, gemini-4-neon-high), exited 2026-12-11 13:30 PST; text verbatim from `agy.log` `response`; local file links shortened.
+Claude disposition: all 4 BLOCKING confirmed and folded in spec rev 3 (B1 checked in `nix-0.32.0` and `pty-process-0.5.4` sources; S3 strings checked in `vt100-0.18.1`); all SHOULD and NIT folded except splitting test 27.
+
+---
+
 ## Review — t-rex v0.0.2 child A1b-1 server and panes spec (rev 2)
 
 **Verdict:** `READY WITH FIXES`
 
-The rev 2 rewrite resolves the major rev 1 architectural hazards (splitting A1b-2 out, per-pane input writer thread + `try_send`, single `Child::try_wait` reaper, streaming `part`/`last` snapshots, `FORK_LOCK` around macOS accept + spawn, `setsid` before accept, `signal_hook::flag` without `SIG_IGN`, `writeln!` stderr hygiene, pane cap, static scan rules, and scope fit). All checked A1a files ([src/server/listen.rs](file:///Users/cliang/.local/share/k3d-manager/worktrees/v0.0.1/review-trex-a1b1-spec/src/server/listen.rs), [src/wire.rs](file:///Users/cliang/.local/share/k3d-manager/worktrees/v0.0.1/review-trex-a1b1-spec/src/wire.rs), [src/runtime.rs](file:///Users/cliang/.local/share/k3d-manager/worktrees/v0.0.1/review-trex-a1b1-spec/src/runtime.rs), [src/client/connect.rs](file:///Users/cliang/.local/share/k3d-manager/worktrees/v0.0.1/review-trex-a1b1-spec/src/client/connect.rs), [src/main.rs](file:///Users/cliang/.local/share/k3d-manager/worktrees/v0.0.1/review-trex-a1b1-spec/src/main.rs), [Cargo.toml](file:///Users/cliang/.local/share/k3d-manager/worktrees/v0.0.1/review-trex-a1b1-spec/Cargo.toml), [Cargo.lock](file:///Users/cliang/.local/share/k3d-manager/worktrees/v0.0.1/review-trex-a1b1-spec/Cargo.lock), [deny.toml](file:///Users/cliang/.local/share/k3d-manager/worktrees/v0.0.1/review-trex-a1b1-spec/deny.toml), [tests/static_scan.rs](file:///Users/cliang/.local/share/k3d-manager/worktrees/v0.0.1/review-trex-a1b1-spec/tests/static_scan.rs), [tests/wire.rs](file:///Users/cliang/.local/share/k3d-manager/worktrees/v0.0.1/review-trex-a1b1-spec/tests/wire.rs), [tests/init.rs](file:///Users/cliang/.local/share/k3d-manager/worktrees/v0.0.1/review-trex-a1b1-spec/tests/init.rs), [tests/socket.rs](file:///Users/cliang/.local/share/k3d-manager/worktrees/v0.0.1/review-trex-a1b1-spec/tests/socket.rs), [docs/ui-protocol.md](file:///Users/cliang/.local/share/k3d-manager/worktrees/v0.0.1/review-trex-a1b1-spec/docs/ui-protocol.md), and `nix-0.32.0` in the local cargo registry) align cleanly with the Files table and scope.
+The rev 2 rewrite resolves the major rev 1 architectural hazards (splitting A1b-2 out, per-pane input writer thread + `try_send`, single `Child::try_wait` reaper, streaming `part`/`last` snapshots, `FORK_LOCK` around macOS accept + spawn, `setsid` before accept, `signal_hook::flag` without `SIG_IGN`, `writeln!` stderr hygiene, pane cap, static scan rules, and scope fit). All checked A1a files ([src/server/listen.rs](t-rex:src/server/listen.rs), [src/wire.rs](t-rex:src/wire.rs), [src/runtime.rs](t-rex:src/runtime.rs), [src/client/connect.rs](t-rex:src/client/connect.rs), [src/main.rs](t-rex:src/main.rs), [Cargo.toml](t-rex:Cargo.toml), [Cargo.lock](t-rex:Cargo.lock), [deny.toml](t-rex:deny.toml), [tests/static_scan.rs](t-rex:tests/static_scan.rs), [tests/wire.rs](t-rex:tests/wire.rs), [tests/init.rs](t-rex:tests/init.rs), [tests/socket.rs](t-rex:tests/socket.rs), [docs/ui-protocol.md](t-rex:docs/ui-protocol.md), and `nix-0.32.0` in the local cargo registry) align cleanly with the Files table and scope.
 
 However, four **BLOCKING** issues remain (an unimplementable reader-timeout requirement under the crate/flag bans, two `N1` mutants that escape their named tests, and a cross-thread race / channel-overflow hole in finished-pane reporting) plus six **SHOULD** and five **NIT** findings.
 
@@ -11,7 +18,7 @@ However, four **BLOCKING** issues remain (an unimplementable reader-timeout requ
 ### BLOCKING
 
 1. **Reader thread's 200 ms post-reap stop is unimplementable without `poll` or `O_NONBLOCK`**
-   - **Where:** Spec `Pins` (line 97), `§2 Draining` (lines 174–176), `What NOT to do` (lines 372–373); [src/lib.rs](file:///Users/cliang/.local/share/k3d-manager/worktrees/v0.0.1/review-trex-a1b1-spec/src/lib.rs#L1), [src/main.rs](file:///Users/cliang/.local/share/k3d-manager/worktrees/v0.0.1/review-trex-a1b1-spec/src/main.rs#L1).
+   - **Where:** Spec `Pins` (line 97), `§2 Draining` (lines 174–176), `What NOT to do` (lines 372–373); [src/lib.rs](t-rex:src/lib.rs#L1), [src/main.rs](t-rex:src/main.rs#L1).
    - **Issue:** `§2 Draining` requires a reader thread doing a **blocking** `read` via `&Pty` to stop *"on EOF/EIO, or 200 ms after the lifecycle thread marks the child reaped (a background job holding the slave cannot keep a pane open)"*. At the same time, `Pins` forbids `nix`'s `poll` feature (`"No poll feature and no O_NONBLOCK on the PTY"`), `What NOT to do` forbids `O_NONBLOCK` on a PTY, `unsafe`, and extra crates, and the crate enforces `#![forbid(unsafe_code)]`. If a background job holds the slave PTY open without writing, a blocking `read(&Pty)` never returns, and safe Rust with `Arc<Pty>` provides no way to interrupt or time it out.
    - **Fix:** Enable `nix` feature `"poll"` (it has zero extra dependencies in `nix 0.32.0`, keeps `#![forbid(unsafe_code)]`, and avoids `O_NONBLOCK` on the PTY) so the reader uses `nix::poll::poll` on `pty.as_fd()` with a short timeout (e.g., 50 ms) before calling `read`, checking the 200 ms post-reap deadline on timeout (retrying `EINTR`). Alternatively, drop the 200 ms post-reap stop requirement.
 
@@ -54,7 +61,7 @@ However, four **BLOCKING** issues remain (an unimplementable reader-timeout requ
    - **Fix:** Pin the exact wire values in §3 (e.g., `mouse_mode`: `"none" | "press" | "press_release" | "button_motion" | "any_motion"`; `mouse_encoding`: `"default" | "utf8" | "sgr"`).
 
 4. **Second-client 2 s write timeout conflicts with `session.rs` not naming `UnixStream`**
-   - **Where:** Spec `§3 One client` (lines 231–232), `§4` (lines 236–240); [tests/static_scan.rs](file:///Users/cliang/.local/share/k3d-manager/worktrees/v0.0.1/review-trex-a1b1-spec/tests/static_scan.rs#L20).
+   - **Where:** Spec `§3 One client` (lines 231–232), `§4` (lines 236–240); [tests/static_scan.rs](t-rex:tests/static_scan.rs#L20).
    - **Issue:** `§4` has `listen.rs` set the write timeout to 5 s (or `T_REX_SERVE_WRITE_TIMEOUT_MS`, e.g., 300 ms in Test 6) *before* handing generic read/write halves to `session.rs`. Because `session.rs` cannot name `UnixStream`, it cannot change the timeout back to 2 s when refusing a second client.
    - **Fix:** Have `listen.rs` keep a 2 s write timeout through handshake + `try_attach` refusal, then switch to the session write timeout only if the client acquires the attach slot (or state that refusal uses the stream's configured write timeout).
 
@@ -72,7 +79,7 @@ However, four **BLOCKING** issues remain (an unimplementable reader-timeout requ
 
 ### NIT
 
-1. **Non-blocking accept placement (`listen.rs`):** Make sure `set_nonblocking(true)` is called only in the new accept-loop function (as `serve_handshakes` does at [src/server/listen.rs](file:///Users/cliang/.local/share/k3d-manager/worktrees/v0.0.1/review-trex-a1b1-spec/src/server/listen.rs#L126)), **not** in `listen()` itself — five tests in [tests/socket.rs](file:///Users/cliang/.local/share/k3d-manager/worktrees/v0.0.1/review-trex-a1b1-spec/tests/socket.rs#L51) expect `l.accept()` to block. Also drain ready connections until `WouldBlock` (releasing `FORK_LOCK` after each `accept`) before sleeping 50 ms.
+1. **Non-blocking accept placement (`listen.rs`):** Make sure `set_nonblocking(true)` is called only in the new accept-loop function (as `serve_handshakes` does at [src/server/listen.rs](t-rex:src/server/listen.rs#L126)), **not** in `listen()` itself — five tests in [tests/socket.rs](t-rex:tests/socket.rs#L51) expect `l.accept()` to block. Also drain ready connections until `WouldBlock` (releasing `FORK_LOCK` after each `accept`) before sleeping 50 ms.
 2. **Test 10 (`resize_clamped`) on `1×1`:** Printing `stty size` (`"1 1\n"`) on a `1×1` screen scrolls off the 1×1 viewport into scrollback, leaving the snapshot blank; write `stty size` to a file (or test `(0, 5000)` / `(5000, 0)`), and avoid long `sleep` in `#!/bin/sh` because Debian `dash` defers `SIGWINCH` traps until foreground external commands exit.
 3. **`close_pane` edge states (`§2`/`§3`):** Clarify that `close_pane` on a finished (unreported) pane returns `error` `pane exited`, and a duplicate `close_pane` during the 2 s escalation window is a no-op (does not reset the 2 s timer).
 4. **Test 27 wording & fixture `PATH`:** When both `HOME` and `XDG_CONFIG_HOME` are empty, `config_path(None)` has no default config path; split Test 27 into (a) empty `HOME`/`XDG_CONFIG_HOME` and (b) `HOME` set with a broken `.config/t-rex/sources.json`. Also remember `env_clear()` omits `PATH`, so `#!/bin/sh` fixtures calling `cat`/`stty`/`sleep` should either receive `PATH` in pane `env` or use absolute paths / `#!/usr/bin/perl`.
@@ -88,3 +95,4 @@ However, four **BLOCKING** issues remain (an unimplementable reader-timeout requ
 - **shellcheck output:** N/A (no `.sh` files touched)
 - **Credentials/tokens/secrets check:** Confirmed — zero files modified and no credentials, tokens, or secrets present.
 - **Tests intact:** Confirmed — no test was deleted or weakened.
+
