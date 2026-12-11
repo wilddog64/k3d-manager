@@ -3,7 +3,8 @@
 **Status:** READY — 2026-12-11 (Claude)
 **Reviewer:** Neon (`gemini-4-neon-high`), blind: judge the diffs against the specs, not against any verdict
 **Parent:** [`v1.50.0-security-public-exposure.md`](v1.50.0-security-public-exposure.md)
-**Intent approved:** operator, 2026-12-11 ("approved", in session)
+**Intent approved:** operator, 2026-12-11
+Approval given in session ("approved").
 
 ## Task
 
