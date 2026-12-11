@@ -139,3 +139,4 @@
 - 2026-12-11 — t-rex A1b split approved (operator "approved"): A1b-1 rev 2 spec written (t-rex-v0.0.2-child-a1b1-server-panes.md, all Fable+Neon findings folded, 29 named tests); A1b-2 specced after A1b-1 lands. Intents sent to operator.
 - 2026-12-11 — t-rex A1b-1 Neon high review of rev 2: READY WITH FIXES (4 BLOCKING, 6 SHOULD, 5 NIT), all BLOCKING confirmed (nix poll/pty-process AsFd/vt100 sources checked); spec rev 3 folds all but a test-27 split (keeps 29 tests); no must/must_not/intent change. Review in docs/assets/2026-12-11-t-rex-a1b1-neon-review.md.
 - 2026-12-11 13:40 — Dispatched t-rex A1b-1 rev 3 to Luna (trex-v002-a1b1-server-panes, base t-rex 361b1b1, operator "yes").
+- 2026-12-11 13:45 — A1b-1 run 1 exited 0 but incomplete (worker said so: scaffold, no pane engine/tests); resumed with continue_prompt (resume 2).

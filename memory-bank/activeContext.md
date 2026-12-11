@@ -1,7 +1,8 @@
 ## Handoff — 2026-12-11 evening PST — START HERE
 
 **In flight (survives session exit):** t-rex A1b-1 rev 3 dispatched to Luna 13:40 (operator "yes"), slug
-`trex-v002-a1b1-server-panes`, version dir v0.0.1, base t-rex `361b1b1`. On exit: /verify-dispatch (29 tests, N1-N5
+`trex-v002-a1b1-server-panes`, version dir v0.0.1, base t-rex `361b1b1`. Run 1 (13:44) stopped incomplete (scaffold only:
+serve/handshake, new_pane stub, no tests); resumed 13:45 with continue_prompt (resume 2; watch `last-message-2.md`). On exit: /verify-dispatch (29 tests, N1-N5
 mutants, both OSes via CI), then land. Spec rev 3 = commit 1966710b; review `docs/assets/2026-12-11-t-rex-a1b1-neon-review.md`.
 
 **Done today (all pushed):**
