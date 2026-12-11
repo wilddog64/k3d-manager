@@ -8,8 +8,9 @@ Land refused out-of-scope: only the 14 `tests/fixtures/*` files (spec Files row 
 operator OK for `--allow-out-of-scope` (approved 15:1x). Land then FAILED: 23/25 pane tests, socket path 121 B >
 103 under land TMPDIR (A1a socket tests too) — P3 docs/bugs/2026-12-11-trex-tests-socket-path-too-long-under-long-tmpdir.md;
 not landed. Operator: fix first -> correction 2 (resume 4): /tmp tempdirs in tests/pane.rs, socket.rs,
-wire.rs + socket counter race. On exit: rerun gates incl. long TMPDIR, land (socket.rs/wire.rs will be out of scope too
--> operator approval), mark, push, CI. New P3 bug: docs/bugs/2026-12-11-trex-socket-test-counter-read-races-accept-thread.md. On exit: /verify-dispatch (29 tests, N1-N5
+wire.rs + socket counter race. Round 3 (`docs/assets/2026-12-11-t-rex-a1b1-verify-round3.txt`): land command green in land env, socket 0/30,
+N1 mutants caught; task commits b7af761c + 04dc0a2. Waiting on operator OK: --allow-out-of-scope for 14 fixtures +
+tests/socket.rs. Then mark, push, CI. New P3 bug: docs/bugs/2026-12-11-trex-socket-test-counter-read-races-accept-thread.md. On exit: /verify-dispatch (29 tests, N1-N5
 mutants, both OSes via CI), then land. Spec rev 3 = commit 1966710b; review `docs/assets/2026-12-11-t-rex-a1b1-neon-review.md`.
 
 **Done today (all pushed):**

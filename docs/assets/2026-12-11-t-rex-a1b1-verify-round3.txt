@@ -1,0 +1,39 @@
+# t-rex A1b-1 verify round 3 (Claude, m4-air, 2026-12-11) — after correction 2 (resume 4); task commits b7af761c + 04dc0a2
+
+## Land command in the land environment (TMPDIR and K3DM_* as bin/k3dm-codex-dispatch:1652-1656)
+== host m4-air.local Fri Dec 11 15:31:01 PST 2026 TMPDIR=/Users/cliang/.local/share/k3d-manager/worktrees/v0.0.1/trex-v002-a1b1-server-panes.run/state/tmp
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.22s
+     Running unittests src/lib.rs (target/debug/build/t-rex/5999901d074c1670/out/t_rex-5999901d074c1670)
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+     Running unittests src/main.rs (target/debug/build/t-rex/9e31f19555a24430/out/t_rex-9e31f19555a24430)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/init.rs (target/debug/build/t-rex/a446be7ea8527c9a/out/init-a446be7ea8527c9a)
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+     Running tests/once.rs (target/debug/build/t-rex/56ab0dc3c989859b/out/once-56ab0dc3c989859b)
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.19s
+     Running tests/pane.rs (target/debug/build/t-rex/78ccbcdd69e76f4f/out/pane-78ccbcdd69e76f4f)
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 19.35s
+     Running tests/runtime.rs (target/debug/build/t-rex/a310c237f3d46403/out/runtime-a310c237f3d46403)
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/socket.rs (target/debug/build/t-rex/cb8f1ca731ad4ca2/out/socket-cb8f1ca731ad4ca2)
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+     Running tests/source.rs (target/debug/build/t-rex/268588eb0f4b77ae/out/source-268588eb0f4b77ae)
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.02s
+     Running tests/static_scan.rs (target/debug/build/t-rex/46aab154f00abe3d/out/static_scan-46aab154f00abe3d)
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/wire.rs (target/debug/build/t-rex/711c78dca319f235/out/wire-711c78dca319f235)
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.01s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+advisories ok, bans ok, licenses ok, sources ok
+land-command rc=0
+socket x30 under land TMPDIR: fails=0
+
+## N1 mutants rerun on corrected tests
+CAUGHT                   N1b lifecycle blocking send for pane_exited :: stalled_client_does_not_stall_reaping applied=True ["thread 'stalled_client_does_not_stall_reaping' (261182491) panicked at tests/pane.rs:394:5:", '
+CAUGHT                   N1c unbounded writer channel :: stalled_client_does_not_stall_reaping applied=True ["thread 'stalled_client_does_not_stall_reaping' (261185405) panicked at tests/pane.rs:396:5:", 'error: test fai
+CAUGHT                   N1d omit closer on write timeout :: stalled_client_evicted_and_new_client_attaches applied=True ["thread 'stalled_client_evicted_and_new_client_attaches' (261188696) panicked at tests/pane.rs:129
+tree restored: True
+
+## Diff of correction 2: tests/pane.rs, tests/socket.rs, tests/wire.rs only (tempdir_in /tmp; socket counter order; one poison-tolerant lock). No production change.
+
+## Scope dry run: out-of-scope = 14 tests/fixtures/* + tests/socket.rs (tests/wire.rs matched by a backticked mention in the Files table)
