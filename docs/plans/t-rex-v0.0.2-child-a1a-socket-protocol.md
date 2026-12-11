@@ -1,10 +1,12 @@
 # t-rex v0.0.2 child A1a — gates, session socket, UI protocol
 
-**Status:** DRAFT — rev 1, 2026-12-11 (Claude); waits for operator intent approval
+**Status:** READY — rev 1, 2026-12-11 (Claude); intents approved; Neon spec review before dispatch
 **Parent:** `docs/plans/t-rex-v0.0.2-panes.md` rev 4a (the worker cannot read it: everything needed is inline)
 **Repo / branch:** `t-rex` (private, `wilddog64/t-rex`), branch `v0.0.2` at `d6ebfd6` (child Z landed)
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project t-rex --branch v0.0.2 --network` (cargo needs crates.io)
 **Risk:** medium (first Unix-socket code; widens two static-scan bans to named files; new dependency `nix`)
+**Intent approved:** operator, 2026-12-11
+Intent approval words: "approved intent for A1a" (reply to the E1 intent sent 2026-12-11, which also asked to send the spec to Neon for review, then dispatch).
 
 ## Before You Start
 
