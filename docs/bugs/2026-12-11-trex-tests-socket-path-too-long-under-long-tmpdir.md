@@ -1,0 +1,37 @@
+# t-rex socket and pane tests fail when `TMPDIR` is long: test socket paths pass macOS's 103-byte limit
+
+**Status:** OPEN — captured, not triaged
+**Priority:** P3 (proposed; Neon classifies)
+**Introduced by:** t-rex A1a (`fe5e489f`, `tests/socket.rs`, `tests/wire.rs`); repeated by A1b-1 (`tests/pane.rs` harness)
+**Should have been caught by:** review
+**Introducing change reviewed:** unknown
+**Waiting on:** operator decision — since 2026-12-11
+**Prior art:** not run — same session as docs/bugs/2026-12-11-trex-socket-test-counter-read-races-accept-thread.md (different root cause)
+
+## What happened
+
+`bin/k3dm-codex-dispatch land` for t-rex A1b-1 (m4-air, 2026-12-11) runs the test command with
+`TMPDIR=$run/state/tmp` (`bin/k3dm-codex-dispatch:1655`). 23 of 25 `tests/pane.rs` tests failed with
+`server did not bind: t-rex serve: listener setup failed`.
+
+The harness puts the runtime dir at `<tempdir>/runtime`, so the socket is
+`~/.local/share/k3d-manager/worktrees/v0.0.1/trex-v002-a1b1-server-panes.run/state/tmp/.tmpXXXXXX/runtime/sock`
+(121 bytes). `runtime::socket_path` (`src/runtime.rs:147-157`) correctly refuses anything over 103 bytes on macOS
+(`PathTooLong`), and `t-rex serve` reports it as a listener setup failure.
+
+Reproduced in the task worktree:
+
+```text
+TMPDIR=<run>/state/tmp  cargo test --test pane pane_echoes_input   -> FAILED (server did not bind)
+TMPDIR=/tmp             cargo test --test pane pane_echoes_input   -> ok
+TMPDIR=<run>/state/tmp  cargo test --test socket --test wire        -> 4+ socket tests panic
+```
+
+The production check is right (its message tells the user to set `T_REX_RUNTIME_DIR`); the test harnesses depend on
+the length of `TMPDIR`. GitHub CI and an interactive shell (`/tmp` or `/var/folders/.../T/`) are short enough.
+
+## Fix options (for triage)
+
+- Test harnesses create their socket dirs with `tempfile::Builder::new().tempdir_in("/tmp")` (short on macOS and
+  Linux), in `tests/pane.rs`, `tests/socket.rs` and `tests/wire.rs`; keep asserting the dir is under the test root.
+- Fold with the socket-test race fix (same file).
