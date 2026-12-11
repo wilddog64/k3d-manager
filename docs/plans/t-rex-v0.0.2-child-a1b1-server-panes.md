@@ -1,6 +1,8 @@
 # t-rex v0.0.2 child A1b-1 — PTY server and panes (rev 2)
 
-**Status:** DRAFT — rev 2, 2026-12-11 (Claude); intents pending operator approval
+**Status:** READY — rev 2, 2026-12-11 (Claude); intents approved; dispatch after the Neon blind review of rev 2
+**Intent approved:** operator, 2026-12-11
+Intents approved: A1b-1 E1, E2 (operator: "approved", to "Do you approve intents E1 and E2 for t-rex A1b-1, and should I run a Neon review of rev 2 before dispatching it to Luna?").
 **Parent:** [`t-rex-v0.0.2-panes.md`](t-rex-v0.0.2-panes.md) (Children: A1b split into A1b-1 and A1b-2; threat model; crate proof result)
 **Split from:** [`t-rex-v0.0.2-child-a1b-pty-server.md`](t-rex-v0.0.2-child-a1b-pty-server.md) rev 1 (Fable NOT READY, Neon READY WITH FIXES:
 [`docs/assets/2026-12-11-t-rex-a1b-fable-review.md`](../assets/2026-12-11-t-rex-a1b-fable-review.md),
