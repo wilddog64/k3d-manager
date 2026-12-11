@@ -1,0 +1,376 @@
+t-rex v0.0.2 A1a crate proof — Claude, 2026-12-11
+Hosts: m4 macOS (Darwin 25.5.0, arm64) and Linux container rust:1-slim on OrbStack (kernel 7.2.12, aarch64, root); toolchain 1.100.1 (t-rex rust-toolchain.toml).
+Crate built with #![forbid(unsafe_code)]; cargo deny check with t-rex deny.toml: advisories ok, bans ok, licenses ok, sources ok; tokio and socket2 absent; 44 crates in the normal-dependency tree.
+Note: the first SIGPIPE check ran in a Rust child (the runtime ignores SIGPIPE itself) and is superseded by the non-Rust (perl) child checks.
+
+===== Cargo.toml
+[package]
+name = "a1a-proof"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[dependencies]
+crossterm = "=0.29.0"
+nix = { version = "=0.32.0", features = ["term", "socket", "process", "fs", "user", "signal", "ioctl"] }
+signal-hook = "=0.4.6"
+unicode-width = "=0.2.3"
+vt100 = { version = "=0.18.1", default-features = false }
+pty-process = "=0.5.4"
+
+===== macOS output
+INFO host=Darwin 25.5.0 os=macos arch=aarch64
+PASS vt100 in-stream CSI 6n with cursor at query: ["None[6]n@(0, 5)", "None[0]c@(0, 10)", "None[0]c@(0, 10)", "None[5]n@(0, 10)", "None[21]t@(0, 10)"]
+PASS vt100 CSI c / 0c / 5n / 21t reach unhandled_csi: 5 csi callbacks
+PASS vt100 OSC 52 write -> copy_to_clipboard: [("c", "Zm9v")]
+PASS vt100 OSC 52 query -> paste_from_clipboard (never answered by vt100): 1
+PASS vt100 OSC 7501 -> unhandled_osc: ["7501"]
+PASS vt100 title -> set_window_title callback: 1
+PASS vt100 10 MiB OSC bounded: param lens [4, 1020] in 44.408916ms
+PASS vt100 10 MiB DCS string consumed, text after it renders: 37.753583ms
+PASS vt100 10 MiB APC string consumed, text after it renders: 26.143583ms
+PASS vt100 10 MiB PM string consumed, text after it renders: 28.123375ms
+PASS vt100 10 MiB SOS string consumed, text after it renders: 26.835542ms
+PASS vt100 modes: bracketed paste, app cursor, mouse: true true PressRelease
+PASS vt100 cells readable for serialisation: Some(("", false))
+PASS pty master fd has CLOEXEC: 3
+PASS tcgetattr on pty master: Ok(LocalFlags(ECHOKE | ECHOE | ECHO | ECHOCTL | ISIG | ICANON | IEXTEN))
+PASS pty child is session leader (setsid in crate): pid=78043 sid=Some(Pid(78043))
+PASS pty child has controlling tty (tcgetpgrp ok): Some(Pid(78043))
+PASS pty child sees only fds 0-2: CHILD pid=78043 sid=Some(Pid(78043)) ctty_pgrp=Some(Pid(78043)) pgrp=78043 fds=[0, 1, 2]
+FAIL pty child signal mask empty (parent blocked SIGUSR1): ["SIGUSR1"]
+PASS pty child SIGPIPE default (parent Rust ignores it): perl=Some("DEFAULT") None
+PASS non-Rust pty child: SIGPIPE default: PERL usr1_blocked=1 sigpipe=DEFAULT
+FAIL non-Rust pty child: parent's blocked SIGUSR1 not inherited: PERL usr1_blocked=1 sigpipe=DEFAULT
+PASS control: spawning thread with empty mask -> child mask empty: PERL usr1_blocked=0 sigpipe=DEFAULT
+PASS umask 077 around bind, restored after: old=22 during=77
+PASS socket mode owner-only and is_socket: 140700
+PASS peer uid on accepted server fd and connected client fd: server=Ok(Uid(501)) client=Ok(Uid(501)) me=501
+INFO sun_path len=100 bind=ok
+INFO sun_path len=103 bind=ok
+INFO sun_path len=104 bind=path must be shorter than SUN_LEN
+INFO sun_path len=108 bind=path must be shorter than SUN_LEN
+INFO sun_path len=120 bind=path must be shorter than SUN_LEN
+PASS flock exclusive nonblock: first holds, second refused; lock fd CLOEXEC: second=Some(EAGAIN)
+PASS O_NOFOLLOW refuses a symlinked lock file: Some(Some(62))
+PASS setsid ok when spawned without process_group(0): ok sid=78049
+PASS setsid EPERM when spawned with process_group(0): err EPERM
+PASS getpwuid shell fallback: Some("/bin/zsh")
+PASS SIGTERM/SIGHUP handled without unsafe (signal-hook flag): flags set
+PASS unicode-width: wide=2, combining=0: 4
+
+===== Linux output
+INFO host=Linux 7.2.12-orbstack-00394-gbecdd6130068 os=linux arch=aarch64
+PASS vt100 in-stream CSI 6n with cursor at query: ["None[6]n@(0, 5)", "None[0]c@(0, 10)", "None[0]c@(0, 10)", "None[5]n@(0, 10)", "None[21]t@(0, 10)"]
+PASS vt100 CSI c / 0c / 5n / 21t reach unhandled_csi: 5 csi callbacks
+PASS vt100 OSC 52 write -> copy_to_clipboard: [("c", "Zm9v")]
+PASS vt100 OSC 52 query -> paste_from_clipboard (never answered by vt100): 1
+PASS vt100 OSC 7501 -> unhandled_osc: ["7501"]
+PASS vt100 title -> set_window_title callback: 1
+PASS vt100 10 MiB OSC bounded: param lens [4, 1020] in 47.855192ms
+PASS vt100 10 MiB DCS string consumed, text after it renders: 39.39932ms
+PASS vt100 10 MiB APC string consumed, text after it renders: 28.362074ms
+PASS vt100 10 MiB PM string consumed, text after it renders: 28.866032ms
+PASS vt100 10 MiB SOS string consumed, text after it renders: 29.126824ms
+PASS vt100 modes: bracketed paste, app cursor, mouse: true true PressRelease
+PASS vt100 cells readable for serialisation: Some(("", false))
+PASS pty master fd has CLOEXEC: 3
+PASS tcgetattr on pty master: Ok(LocalFlags(ECHOKE | ECHOE | ECHOK | ECHO | ECHOCTL | ISIG | ICANON | IEXTEN))
+PASS pty child is session leader (setsid in crate): pid=692 sid=Some(Pid(692))
+PASS pty child has controlling tty (tcgetpgrp ok): Some(Pid(692))
+PASS pty child sees only fds 0-2: CHILD pid=692 sid=Some(Pid(692)) ctty_pgrp=Some(Pid(692)) pgrp=692 fds=[0, 1, 2]
+FAIL pty child signal mask empty (parent blocked SIGUSR1): ["SIGUSR1"]
+PASS pty child SIGPIPE default (parent Rust ignores it): perl=Some("DEFAULT") Some("SigIgn:\t0000000200001000")
+PASS non-Rust pty child: SIGPIPE default: PERL usr1_blocked=1 sigpipe=DEFAULT
+FAIL non-Rust pty child: parent's blocked SIGUSR1 not inherited: PERL usr1_blocked=1 sigpipe=DEFAULT
+PASS control: spawning thread with empty mask -> child mask empty: PERL usr1_blocked=0 sigpipe=DEFAULT
+PASS umask 077 around bind, restored after: old=22 during=77
+PASS socket mode owner-only and is_socket: 140700
+PASS peer uid on accepted server fd and connected client fd: server=Ok(Uid(0)) client=Ok(Uid(0)) me=0
+INFO sun_path len=100 bind=ok
+INFO sun_path len=103 bind=ok
+INFO sun_path len=104 bind=ok
+INFO sun_path len=108 bind=path must be shorter than SUN_LEN
+INFO sun_path len=120 bind=path must be shorter than SUN_LEN
+PASS flock exclusive nonblock: first holds, second refused; lock fd CLOEXEC: second=Some(EAGAIN)
+PASS O_NOFOLLOW refuses a symlinked lock file: Some(Some(40))
+PASS setsid ok when spawned without process_group(0): ok sid=696
+PASS setsid EPERM when spawned with process_group(0): err EPERM
+PASS getpwuid shell fallback: Some("/bin/bash")
+PASS SIGTERM/SIGHUP handled without unsafe (signal-hook flag): flags set
+PASS unicode-width: wide=2, combining=0: 4
+
+===== src/main.rs
+#![forbid(unsafe_code)]
+use std::io::Read;
+use std::os::fd::AsRawFd;
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+use std::os::unix::net::{UnixListener, UnixStream};
+use std::os::unix::process::CommandExt;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+fn nz(n: u16) -> std::num::NonZeroU16 {
+    std::num::NonZeroU16::new(n).unwrap()
+}
+
+fn report(name: &str, ok: bool, detail: impl std::fmt::Display) {
+    println!("{} {name}: {detail}", if ok { "PASS" } else { "FAIL" });
+}
+
+#[derive(Default)]
+struct Cb {
+    csi: Vec<(String, char, (u16, u16))>,
+    osc: Vec<Vec<usize>>,
+    osc_first: Vec<String>,
+    copy: Vec<(Vec<u8>, Vec<u8>)>,
+    paste: usize,
+    title: usize,
+}
+impl vt100::Callbacks for Cb {
+    fn unhandled_csi(&mut self, s: &mut vt100::Screen, i1: Option<u8>, _i2: Option<u8>, p: &[&[u16]], c: char) {
+        let ps = p.iter().map(|x| format!("{x:?}")).collect::<Vec<_>>().join(",");
+        self.csi.push((format!("{:?}{ps}", i1.map(|b| b as char)), c, s.cursor_position()));
+    }
+    fn unhandled_osc(&mut self, _s: &mut vt100::Screen, p: &[&[u8]]) {
+        self.osc.push(p.iter().map(|x| x.len()).collect());
+        self.osc_first.push(String::from_utf8_lossy(p[0]).into_owned());
+    }
+    fn copy_to_clipboard(&mut self, _s: &mut vt100::Screen, ty: &[u8], d: &[u8]) {
+        self.copy.push((ty.to_vec(), d.to_vec()));
+    }
+    fn paste_from_clipboard(&mut self, _s: &mut vt100::Screen, _ty: &[u8]) {
+        self.paste += 1;
+    }
+    fn set_window_title(&mut self, _s: &mut vt100::Screen, _t: &[u8]) {
+        self.title += 1;
+    }
+}
+
+fn vt_proof() {
+    let mut p = vt100::Parser::new_with_callbacks(nz(24), nz(80), 100, Cb::default());
+    p.process(b"hello\x1b[6nworld\x1b[c\x1b[0c\x1b[5n\x1b[21t");
+    let cb = p.callbacks_mut();
+    let csi: Vec<String> = cb.csi.iter().map(|(a, c, pos)| format!("{a}{c}@{pos:?}")).collect();
+    let dsr6 = cb.csi.iter().find(|(_, c, _)| *c == 'n');
+    report("vt100 in-stream CSI 6n with cursor at query", dsr6.map(|x| x.2) == Some((0, 5)), format!("{csi:?}"));
+    let has = |c: char| cb.csi.iter().any(|(_, x, _)| *x == c);
+    report("vt100 CSI c / 0c / 5n / 21t reach unhandled_csi", has('c') && cb.csi.iter().filter(|x| x.1 == 'n').count() == 2 && has('t'), format!("{} csi callbacks", cb.csi.len()));
+    p.process(b"\x1b]52;c;Zm9v\x07\x1b]52;c;?\x07\x1b]7501;state=working\x07\x1b]0;evil-title\x07");
+    let cb = p.callbacks_mut();
+    report("vt100 OSC 52 write -> copy_to_clipboard", cb.copy.len() == 1, format!("{:?}", cb.copy.iter().map(|(t, d)| (String::from_utf8_lossy(t).into_owned(), String::from_utf8_lossy(d).into_owned())).collect::<Vec<_>>()));
+    report("vt100 OSC 52 query -> paste_from_clipboard (never answered by vt100)", cb.paste == 1, cb.paste);
+    report("vt100 OSC 7501 -> unhandled_osc", cb.osc_first.iter().any(|f| f == "7501"), format!("{:?}", cb.osc_first));
+    report("vt100 title -> set_window_title callback", cb.title == 1, cb.title);
+    let mut big = b"\x1b]7501;".to_vec();
+    big.extend(std::iter::repeat_n(b'A', 10 * 1024 * 1024));
+    big.push(7);
+    let t = std::time::Instant::now();
+    p.process(&big);
+    let last = p.callbacks_mut().osc.last().cloned().unwrap_or_default();
+    report("vt100 10 MiB OSC bounded", last.iter().sum::<usize>() <= 1024, format!("param lens {last:?} in {:?}", t.elapsed()));
+    for (name, pre) in [("DCS", &b"\x1bP"[..]), ("APC", b"\x1b_"), ("PM", b"\x1b^"), ("SOS", b"\x1bX")] {
+        let mut b = pre.to_vec();
+        b.extend(std::iter::repeat_n(b'B', 10 * 1024 * 1024));
+        b.extend(b"\x1b\\after");
+        let t = std::time::Instant::now();
+        p.process(&b);
+        let row = p.screen().contents();
+        report(&format!("vt100 10 MiB {name} string consumed, text after it renders"), row.contains("after") && !row.contains("BBBB"), format!("{:?}", t.elapsed()));
+    }
+    let mut q = vt100::Parser::new(nz(24), nz(80), 0);
+    q.process(b"\x1b[?2004h\x1b[?1h\x1b[?1000h");
+    let s = q.screen();
+    report("vt100 modes: bracketed paste, app cursor, mouse", s.bracketed_paste() && s.application_cursor() && s.mouse_protocol_mode() != vt100::MouseProtocolMode::None, format!("{} {} {:?}", s.bracketed_paste(), s.application_cursor(), s.mouse_protocol_mode()));
+    let cell = s.cell(0, 0).map(|c| (c.contents().to_string(), c.is_wide()));
+    report("vt100 cells readable for serialisation", cell.is_some(), format!("{cell:?}"));
+}
+
+fn child() {
+    use nix::unistd::*;
+    let pid = getpid();
+    let sid = getsid(None).ok();
+    let ctty = tcgetpgrp(std::io::stdin()).ok();
+    let mut fds = vec![];
+    for fd in 0..256 {
+        let open = if cfg!(target_os = "linux") {
+            std::fs::symlink_metadata(format!("/proc/self/fd/{fd}")).is_ok()
+        } else {
+            std::fs::metadata(format!("/dev/fd/{fd}")).is_ok()
+        };
+        if open {
+            fds.push(fd);
+        }
+    }
+    let mask = nix::sys::signal::SigSet::thread_get_mask().map(|m| m.iter().map(|s| s.as_str()).collect::<Vec<_>>()).unwrap_or_default();
+    let ign = std::fs::read_to_string("/proc/self/status").ok().and_then(|s| s.lines().find(|l| l.starts_with("SigIgn")).map(|l| l.to_string()));
+    let perl = std::process::Command::new("perl").args(["-e", "print $SIG{PIPE} // q(DEFAULT)"]).output().ok().map(|o| String::from_utf8_lossy(&o.stdout).into_owned());
+    println!("CHILD pid={pid} sid={sid:?} ctty_pgrp={ctty:?} pgrp={} fds={fds:?} mask={mask:?} sigign={ign:?} perl_sigpipe={perl:?}", getpgrp());
+    std::thread::sleep(std::time::Duration::from_millis(300));
+}
+
+fn pty_proof() {
+    use nix::sys::signal::{SigSet, Signal};
+    let mut block = SigSet::empty();
+    block.add(Signal::SIGUSR1);
+    block.thread_block().unwrap();
+    let (pty, pts) = pty_process::blocking::open().unwrap();
+    pty.resize(pty_process::Size::new(30, 100)).unwrap();
+    let cloexec = nix::fcntl::fcntl(&pty, nix::fcntl::F_GETFD).map(|f| f & nix::libc::FD_CLOEXEC != 0).unwrap_or(false);
+    report("pty master fd has CLOEXEC", cloexec, pty.as_raw_fd());
+    let exe = std::env::current_exe().unwrap();
+    let mut ch = pty_process::blocking::Command::new(exe).arg("--child").spawn(pts).unwrap();
+    let t = nix::sys::termios::tcgetattr(&pty).map(|a| a.local_flags);
+    report("tcgetattr on pty master", t.is_ok(), format!("{t:?}"));
+    let ws = nix::pty::Winsize { ws_row: 0, ws_col: 0, ws_xpixel: 0, ws_ypixel: 0 };
+    let _ = ws;
+    let mut out = String::new();
+    let mut buf = [0u8; 4096];
+    let mut r = &pty;
+    loop {
+        match r.read(&mut buf) {
+            Ok(0) => break,
+            Ok(n) => out.push_str(&String::from_utf8_lossy(&buf[..n])),
+            Err(_) => break,
+        }
+    }
+    let _ = ch.wait();
+    let line = out.lines().find(|l| l.starts_with("CHILD")).unwrap_or("none").to_string();
+    let get = |k: &str| line.split_whitespace().find(|w| w.starts_with(k)).map(|w| w[k.len()..].to_string()).unwrap_or_default();
+    let pid = get("pid=");
+    report("pty child is session leader (setsid in crate)", get("sid=") == format!("Some(Pid({pid}))"), format!("pid={pid} sid={}", get("sid=")));
+    report("pty child has controlling tty (tcgetpgrp ok)", get("ctty_pgrp=").starts_with("Some"), get("ctty_pgrp="));
+    report("pty child sees only fds 0-2", line.contains("fds=[0, 1, 2] "), line.split(" mask").next().unwrap_or(""));
+    report("pty child signal mask empty (parent blocked SIGUSR1)", line.contains("mask=[]"), line.split(" mask=").nth(1).unwrap_or("").split(" sigign").next().unwrap_or(""));
+    let perl = line.split("perl_sigpipe=").nth(1).unwrap_or("");
+    let ign = line.split("sigign=").nth(1).unwrap_or("").split(" perl").next().unwrap_or("");
+    report("pty child SIGPIPE default (parent Rust ignores it)", perl.contains("DEFAULT") || perl.is_empty() && ign.contains("0000000000000000"), format!("perl={perl} {ign}"));
+}
+
+fn pty_perl_proof() {
+    use nix::sys::signal::{SigSet, Signal};
+    let mut block = SigSet::empty();
+    block.add(Signal::SIGUSR1);
+    block.thread_block().unwrap();
+    let (pty, pts) = pty_process::blocking::open().unwrap();
+    let script = "use POSIX; my $o = POSIX::SigSet->new; sigprocmask(SIG_BLOCK, POSIX::SigSet->new, $o); print qq(PERL usr1_blocked=), ($o->ismember(SIGUSR1) ? 1 : 0), qq( sigpipe=), ($SIG{PIPE} // q(DEFAULT)), qq(\n); sleep 1";
+    let mut ch = pty_process::blocking::Command::new("perl").args(["-e", script]).spawn(pts).unwrap();
+    let mut out = String::new();
+    let mut buf = [0u8; 1024];
+    let mut r = &pty;
+    while let Ok(n) = r.read(&mut buf) {
+        if n == 0 { break; }
+        out.push_str(&String::from_utf8_lossy(&buf[..n]));
+    }
+    let _ = ch.wait();
+    let line = out.lines().find(|l| l.starts_with("PERL")).unwrap_or("none").to_string();
+    report("non-Rust pty child: SIGPIPE default", line.contains("sigpipe=DEFAULT"), &line);
+    report("non-Rust pty child: parent's blocked SIGUSR1 not inherited", line.contains("usr1_blocked=0"), &line);
+    let mut b2 = SigSet::empty();
+    b2.add(Signal::SIGUSR1);
+    b2.thread_unblock().unwrap();
+    let (pty, pts) = pty_process::blocking::open().unwrap();
+    let mut ch = pty_process::blocking::Command::new("perl").args(["-e", script]).spawn(pts).unwrap();
+    let mut out = String::new();
+    let mut r = &pty;
+    while let Ok(n) = r.read(&mut buf) {
+        if n == 0 { break; }
+        out.push_str(&String::from_utf8_lossy(&buf[..n]));
+    }
+    let _ = ch.wait();
+    let line = out.lines().find(|l| l.starts_with("PERL")).unwrap_or("none").to_string();
+    report("control: spawning thread with empty mask -> child mask empty", line.contains("usr1_blocked=0"), &line);
+}
+
+fn sock_proof() {
+    use nix::sys::stat::{Mode, umask};
+    let base = std::env::temp_dir().join(format!("a1a-{}", std::process::id()));
+    std::fs::create_dir(&base).unwrap();
+    std::fs::set_permissions(&base, std::fs::Permissions::from_mode(0o700)).unwrap();
+    let path = base.join("s");
+    let old = umask(Mode::from_bits_truncate(0o077));
+    let l = UnixListener::bind(&path).unwrap();
+    let restored = umask(old);
+    let now = umask(old);
+    report("umask 077 around bind, restored after", restored.bits() == 0o077 && now == old, format!("old={:o} during={:o}", old.bits(), restored.bits()));
+    let md = std::fs::symlink_metadata(&path).unwrap();
+    use std::os::unix::fs::FileTypeExt;
+    report("socket mode owner-only and is_socket", md.file_type().is_socket() && md.permissions().mode() & 0o077 == 0, format!("{:o}", md.permissions().mode()));
+    let c = UnixStream::connect(&path).unwrap();
+    let (s, _) = l.accept().unwrap();
+    let me = nix::unistd::getuid();
+    #[cfg(target_os = "macos")]
+    let (a, b) = (nix::unistd::getpeereid(&s).map(|x| x.0), nix::unistd::getpeereid(&c).map(|x| x.0));
+    #[cfg(target_os = "linux")]
+    let (a, b) = {
+        use nix::sys::socket::{getsockopt, sockopt::PeerCredentials};
+        (getsockopt(&s, PeerCredentials).map(|x| nix::unistd::Uid::from_raw(x.uid())), getsockopt(&c, PeerCredentials).map(|x| nix::unistd::Uid::from_raw(x.uid())))
+    };
+    report("peer uid on accepted server fd and connected client fd", a == Ok(me) && b == Ok(me), format!("server={a:?} client={b:?} me={me}"));
+    for n in [100usize, 103, 104, 108, 120] {
+        let d = base.join("x".repeat(n.saturating_sub(base.as_os_str().len() + 1)));
+        let len = d.as_os_str().len();
+        let r = UnixListener::bind(&d);
+        println!("INFO sun_path len={len} bind={}", r.as_ref().map(|_| "ok".to_string()).unwrap_or_else(|e| e.to_string()));
+        let _ = std::fs::remove_file(&d);
+    }
+    let lock = base.join("lock");
+    let f1 = std::fs::OpenOptions::new().create(true).truncate(false).write(true).custom_flags(nix::libc::O_NOFOLLOW | nix::libc::O_CLOEXEC).mode(0o600).open(&lock).unwrap();
+    let cl = nix::fcntl::fcntl(&f1, nix::fcntl::F_GETFD).map(|f| f & nix::libc::FD_CLOEXEC != 0).unwrap_or(false);
+    let g1 = nix::fcntl::Flock::lock(f1, nix::fcntl::FlockArg::LockExclusiveNonblock);
+    let f2 = std::fs::OpenOptions::new().write(true).open(&lock).unwrap();
+    let g2 = nix::fcntl::Flock::lock(f2, nix::fcntl::FlockArg::LockExclusiveNonblock);
+    report("flock exclusive nonblock: first holds, second refused; lock fd CLOEXEC", g1.is_ok() && g2.is_err() && cl, format!("second={:?}", g2.as_ref().err().map(|e| e.1)));
+    let link = base.join("link");
+    std::os::unix::fs::symlink(&lock, &link).unwrap();
+    let viasym = std::fs::OpenOptions::new().write(true).custom_flags(nix::libc::O_NOFOLLOW).open(&link);
+    report("O_NOFOLLOW refuses a symlinked lock file", viasym.is_err(), format!("{:?}", viasym.err().map(|e| e.raw_os_error())));
+    drop(g1);
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+fn setsid_proof() {
+    let exe = std::env::current_exe().unwrap();
+    let a = std::process::Command::new(&exe).arg("--setsid").output().unwrap();
+    let b = std::process::Command::new(&exe).arg("--setsid").process_group(0).output().unwrap();
+    let (a, b) = (String::from_utf8_lossy(&a.stdout).trim().to_string(), String::from_utf8_lossy(&b.stdout).trim().to_string());
+    report("setsid ok when spawned without process_group(0)", a.starts_with("ok"), &a);
+    report("setsid EPERM when spawned with process_group(0)", b.contains("EPERM"), &b);
+}
+
+fn misc_proof() {
+    let u = nix::unistd::User::from_uid(nix::unistd::getuid()).ok().flatten();
+    report("getpwuid shell fallback", u.as_ref().is_some_and(|u| !u.shell.as_os_str().is_empty()), format!("{:?}", u.map(|u| u.shell)));
+    let term = Arc::new(AtomicBool::new(false));
+    let hup = Arc::new(AtomicBool::new(false));
+    signal_hook::flag::register(signal_hook::consts::SIGTERM, Arc::clone(&term)).unwrap();
+    signal_hook::flag::register(signal_hook::consts::SIGHUP, Arc::clone(&hup)).unwrap();
+    nix::sys::signal::raise(nix::sys::signal::Signal::SIGTERM).unwrap();
+    nix::sys::signal::raise(nix::sys::signal::Signal::SIGHUP).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    report("SIGTERM/SIGHUP handled without unsafe (signal-hook flag)", term.load(Ordering::SeqCst) && hup.load(Ordering::SeqCst), "flags set");
+    let w = unicode_width::UnicodeWidthStr::width("a\u{4e2d}e\u{301}");
+    report("unicode-width: wide=2, combining=0", w == 4, w);
+}
+
+fn main() {
+    match std::env::args().nth(1).as_deref() {
+        Some("--child") => return child(),
+        Some("--setsid") => {
+            match nix::unistd::setsid() {
+                Ok(p) => println!("ok sid={p}"),
+                Err(e) => println!("err {e:?}"),
+            }
+            return;
+        }
+        _ => {}
+    }
+    println!("INFO host={} os={} arch={}", nix::sys::utsname::uname().map(|u| format!("{} {}", u.sysname().to_string_lossy(), u.release().to_string_lossy())).unwrap_or_default(), std::env::consts::OS, std::env::consts::ARCH);
+    vt_proof();
+    pty_proof();
+    pty_perl_proof();
+    sock_proof();
+    setsid_proof();
+    misc_proof();
+}

@@ -4,7 +4,7 @@
 review of rev 3a (READY WITH FIXES, 7 blocking, 7 SHOULD, 5 NIT) folded in; operator decisions 2026-12-11 (rev 2:
 prefix, copy/paste, image paste, decisions 2-5 "approved"; rev 3: D to v0.0.3, `t-rex attach`, pane clipboard write
 off by default, children split; rev 3a: Ctrl+Shift+V image paste on Windows; rev 4: drop `tui-term`, A1 split into
-A1a/A1b, "approved for both"); A1a crate proofs next; intents come with each child spec
+A1a/A1b, "approved for both"); A1a crate proofs done (two findings folded in); A1a spec next; intents come with each child spec
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2` cut from `main` at `72edd30` (v0.0.1 merged 2026-12-11, PR #1)
 **Previous:** [`t-rex-v0.0.1-live-agent-view.md`](t-rex-v0.0.1-live-agent-view.md) (Later releases section is the source of
 this plan; operator quotes there, 2026-12-10)
@@ -99,6 +99,36 @@ v0.0.1's guards forbid what panes need. A1a edits them, narrowly, in the same co
   query's place in the stream (callbacks, or feeding the parser up to each query); unhandled OSC (52, 7501) access;
   OSC, DCS, APC, PM and SOS buffer bounds; bracketed-paste, application-cursor and mouse-mode state. If `vt100` cannot
   intercept in-stream, the alternative crate is chosen before A1a, not during B1.
+- **Crate proof result (Claude, 2026-12-11; evidence `docs/assets/2026-12-11-t-rex-a1a-crate-proof.txt`, m4 macOS
+  Darwin 25.5.0 and Linux `rust:1-slim` on OrbStack kernel 7.2.12, toolchain 1.100.1, crate under
+  `#![forbid(unsafe_code)]`, `cargo deny` with t-rex's `deny.toml` green, no `tokio`/`socket2`, 44 crates):**
+  chosen pins `vt100 =0.18.1` **with `default-features = false`**, `pty-process =0.5.4` (no `async` feature),
+  `nix =0.32.0` (features `term`, `socket`, `process`, `fs`, `user`, `signal`, `ioctl`), `signal-hook =0.4.6`,
+  `unicode-width =0.2.3`. Proved on both OSes:
+  - `vt100` `Callbacks`: `CSI 6n` reaches `unhandled_csi` with the live `Screen`, cursor at the query's place
+    (`hello ESC[6n world` → `(0,5)`); `CSI c`, `0c`, `5n`, `21t` reach it too (vt100 answers nothing); OSC 52 write →
+    `copy_to_clipboard`, OSC 52 query → `paste_from_clipboard`, OSC 7501 → `unhandled_osc`, title → `set_window_title`;
+    bracketed-paste, application-cursor and mouse-mode state readable; cells readable for serialisation.
+  - **Finding 1:** `vt100`'s default `std` feature turns on `vte/std`, which buffers an OSC **without limit** (a 10 MiB
+    OSC arrived whole). With `default-features = false` the OSC is capped at 1024 bytes and every other check still
+    passes. A1b pins it that way and carries the 10 MiB OSC test as a guard (a dependency turning `std` back on goes
+    red). Consequence: a pane's OSC 52 write is limited to about 760 bytes of text (1024 base64 bytes less the
+    prefix); fine for the off-by-default pane path, while t-rex's own copy mode has no such limit. DCS, APC, PM and SOS
+    strings of 10 MiB are consumed without buffering and text after them renders.
+  - `pty-process`: child is a session leader with a controlling tty (`setsid` + `TIOCSCTTY` in the crate's own
+    `pre_exec`); master fd `CLOEXEC`; child sees only fds 0-2; `tcgetattr` on the master works; SIGPIPE is default in a
+    non-Rust child (std `Command` resets it).
+  - **Finding 2:** the child **inherits the spawning thread's blocked-signal mask** (neither std nor `pty-process`
+    resets it, and we cannot use `pre_exec`). Control: spawning from a thread with an empty mask gives the child an
+    empty mask. Rule for A1b: panes are spawned from a thread that never blocks signals (signal handling uses
+    `signal-hook` flags, which install handlers and block nothing), and a test asserts a non-Rust child's mask is
+    empty.
+  - Sockets: umask 077 around `bind()` then restored (socket `0700`, `is_socket`); peer uid via `getpeereid` (macOS)
+    and `SO_PEERCRED` (Linux) on both the accepted and the connected fd; `flock` exclusive non-blocking (second holder
+    gets `EAGAIN`), lock fd `CLOEXEC`, `O_NOFOLLOW` refuses a symlinked lock file; `sun_path` limit 103 bytes on macOS,
+    107 on Linux (std error "path must be shorter than SUN_LEN"); `setsid` succeeds when spawned without
+    `process_group(0)` and gets `EPERM` with it; `getpwuid` shell; SIGTERM/SIGHUP via `signal-hook` flags with no
+    `unsafe`; `unicode-width` gives wide 2, combining 0.
 - CI is `ubuntu-latest` only and this code differs on macOS: add a `macos-latest` job; if private-repo minutes forbid
   it, a recorded m4 gate run per child (fmt, clippy, test, deny, with host and date) stands in, and Acceptance says
   "macOS CI job or recorded m4 gate run".
@@ -218,6 +248,8 @@ listed by name in the child spec. Each "has no effect" test is paired with a pos
 ## Review history
 
 - rev 1-2, 2026-12-11: drafted; operator decisions on prefix, copy/paste, image paste, decisions 2-5.
+- rev 4a, 2026-12-11: A1a crate proofs (macOS + Linux): pins chosen; `vt100` must drop default features (unbounded OSC);
+  spawn panes from a thread with an empty signal mask.
 - rev 4, 2026-12-11: Neon blind review of rev 3a (READY WITH FIXES). B1 → live checks fixed (`kill -9` cannot
   restore; m4 `sudo` is `raw` under `pwfeedback`, so dots are checked with `read -s`/`getpass`); B2 → `tui-term`
   dropped, `clean_cell`; B3 → crate proofs extended (Linux master termios proved by Claude on OrbStack, Neon's concern
