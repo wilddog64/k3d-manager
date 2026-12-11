@@ -1,15 +1,12 @@
 ## Handoff — 2026-12-11 evening PST — START HERE
 
-**Neon review of A1b-1 rev 2 DONE (READY WITH FIXES, 4 BLOCKING, 6 SHOULD, 5 NIT)** — saved to
-`docs/assets/2026-12-11-t-rex-a1b1-neon-review.md`; review task closed. BLOCKING: reader 200 ms post-reap stop needs
-poll/O_NONBLOCK; N1 mutants (blocking send for pane_exited; late slot release) not caught by tests 5/6; finished-pane
-reporting race/overflow. Next: verify each, write rev 3, decide if any changes approved behaviour (ask operator if so),
-then dispatch. (Original note follows.) Neon high blind review of t-rex A1b-1 rev 2, slug `review-trex-a1b1-spec`
-(run dir `~/.local/share/k3d-manager/worktrees/v0.0.1/review-trex-a1b1-spec.run`; result in `agy.log` JSON field
-`response`). Next: verify each finding against t-rex `v0.0.2@361b1b1` and crate sources; save the review to
-`docs/assets/2026-12-11-t-rex-a1b1-neon-review.md`; close the review task. No BLOCKING → fold small fixes and dispatch
+**A1b-1 rev 3 DONE (13:34, commit 1966710b):** all 4 Neon BLOCKING confirmed against crate sources (nix 0.32 `poll`
+= no deps; `pty_process::blocking::Pty` is `AsFd`; vt100 0.18.1 mouse variants) and folded with the SHOULD/NIT items;
+no must/must_not/intent change, still 29 tests; `spec_intent.py` OK; WIP 0. Review in
+`docs/assets/2026-12-11-t-rex-a1b1-neon-review.md` (task already closed). Next: dispatch
 `docs/plans/t-rex-v0.0.2-child-a1b1-server-panes.md` to Luna (`--project t-rex --branch v0.0.2`, slug
-`trex-v002-a1b1-server-panes`). BLOCKING that changes approved behaviour → back to the operator first.
+`trex-v002-a1b1-server-panes`) — held until the operator confirms only one session dispatches (two sessions were
+working this handoff at 13:31). Then /verify-dispatch.
 
 **Done today (all pushed):**
 - t-rex A1a VERIFIED (CI green both OS). A1b reviewed (Fable NOT READY, Neon READY WITH FIXES); split into A1b-1/A1b-2
