@@ -8,7 +8,7 @@ operator's home network; P0 stands unless a second vantage point shows a provide
 `shopping-cart-infra/data-layer/minio/service.yaml`, the `shopping-cart-order` and `shopping-cart-product-catalog` apps)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-11 (app PRs merged 17:10Z: infra #116 `421be493`, order #112 `9487293f`, catalog #71 `c8472329`; next `make hub-deploy REF=08226f61`, minio-nodeport delete, ArgoCD hard refresh of order and catalog, then Claude live check)
+**Waiting on:** operator decision — since 2026-12-11 (code fix live 17:20Z: no NodePort/LoadBalancer left on Hostinger, Keycloak /metrics 404 on all variants, evidence `docs/assets/2026-12-11-security-exposure-live-check.txt`; remaining: `make cloudflared-config APPLY=1` + tunnel restart on m5, MinIO credential rotation, child c moving 6443 behind the ssh tunnel)
 **Prior art:** not run (embeddings store unreachable); grep of docs/bugs, docs/security and docs/issues for the NodePort
 numbers found no exposure finding; `docs/bugs/2026-08-29-loadtest-slice-f-generator.md:71` assumed NodePort 30081
 "may be firewalled externally" (it is not)
