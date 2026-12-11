@@ -134,3 +134,4 @@
 - 2026-12-11 — adversary-checks slice 2 spec rev 2: Neon READY WITH FIXES (5 blocking verified + loader gap found: [[target]] rows need owner/name, so hosts get a separate [[host]] array); captures m5/m2: firewall off on all three Macs, SIP off only m4. Intents pending.
 - 2026-12-11 — adversary-checks slice 2 intents approved (operator "approved"); capture adversary-checks@f0d839c on slice-2; dispatched to Luna as adc-slice2-host-posture (base f0d839c).
 - 2026-12-11 — t-rex A1b (PTY server) spec rev 1 DRAFT + review brief (Fable + Neon high, operator asked).
+- 2026-12-11 — t-rex A1b reviews: Fable NOT READY, Neon READY WITH FIXES (7 blocking each, overlapping: input timeout, snapshot vs queue cap, shutdown hook, reaping/lifecycle, uncaught mutants). Fable suggests splitting A1b-1/A1b-2. Reviews in docs/assets/2026-12-11-t-rex-a1b-*-review.md.
