@@ -1,0 +1,11 @@
+E2 live — laptop power watch, m4 (m4-air), 2026-12-10, operator-run install + unplug/replug; checks read by Claude on m4.
+Install: operator ran `make install-power-watch PROFILE=stationary` at 17:17 on branch head 7dfd8310+.
+  launchctl list: "-  0  com.k3d-manager.power-watch"; plist EnvironmentVariables.K3DM_POWER_PROFILE = stationary.
+Unplug (17:18): ioreg CurrentCapacity 80, ExternalConnected No.
+  state dir drwx------ (700), state file -rw------- (600): "plugged=no notified=none texted=no lpm=no percent=80".
+  Slack (operator screenshot): 17:18 k3d-manager ":electric_plug: m4-air was unplugged (80%) - check its power cable".
+Replug (17:23): ioreg CurrentCapacity 79, ExternalConnected Yes.
+  state: "plugged=yes notified=none texted=no lpm=no percent=79".
+  Slack (operator screenshot): 17:23 k3d-manager ":white_check_mark: m4-air plugged back in (79%)".
+Log ~/.local/share/k3d-manager/logs/power-watch.log: empty throughout (no failure/retry lines, no webhook text).
+Verdict: E2 LIVE-VERIFIED on m4. Not covered: thresholds/iMessage/LPM at low charge (offline tests), m2 mobile, m5.
