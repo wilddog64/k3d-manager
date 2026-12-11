@@ -1,11 +1,13 @@
 # t-rex v0.0.2 child Z — v0.0.1 release review follow-ups
 
-**Status:** DRAFT — rev 1, 2026-12-11 (Claude); waits for operator intent approval
+**Status:** READY — rev 1, 2026-12-11 (Claude); intents approved
 **Parent:** `docs/plans/t-rex-v0.0.2-panes.md` (child Z; the worker cannot read it: everything needed is inline)
 **Source:** Neon blind review of `wilddog64/t-rex#1`, 2026-12-11 (APPROVE WITH FIXES, 0 blocking, 5 SHOULD, 7 NIT)
 **Repo / branch:** `t-rex` (private, `wilddog64/t-rex`), branch `v0.0.2` at `72edd30` (v0.0.1 merged to `main`)
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project t-rex --branch v0.0.2 --network` (cargo needs crates.io)
 **Risk:** low (tests, one parse-order change, one length cap, wording and tidy-ups; no new dependency, no new feature)
+**Intent approved:** operator, 2026-12-11
+Intent approval words: "approved" (reply to the child Z intent E1 sent 2026-12-11).
 
 ## Before You Start
 
