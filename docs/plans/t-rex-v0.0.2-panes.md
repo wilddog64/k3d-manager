@@ -1,9 +1,10 @@
 # t-rex v0.0.2 — local panes
 
-**Status:** DRAFT — rev 3, 2026-12-11 (Claude); Fable blind review of rev 2 folded in (NOT READY, 7 blocking, all
-addressed below); operator decisions 2026-12-11 (rev 2: prefix, copy/paste, image paste, decisions 2-5 "approved";
-rev 3: D to v0.0.3, `t-rex attach`, pane clipboard write off by default, children split A1/A2/B1/B2/C); Neon plan
-review next; intents come with each child spec
+**Status:** DRAFT — rev 4, 2026-12-11 (Claude); Fable blind review of rev 2 (NOT READY, 7 blocking) and Neon blind
+review of rev 3a (READY WITH FIXES, 7 blocking, 7 SHOULD, 5 NIT) folded in; operator decisions 2026-12-11 (rev 2:
+prefix, copy/paste, image paste, decisions 2-5 "approved"; rev 3: D to v0.0.3, `t-rex attach`, pane clipboard write
+off by default, children split; rev 3a: Ctrl+Shift+V image paste on Windows); two rev-4 refinements await the
+operator (decision 2 drops `tui-term`; A1 split into A1a/A1b); intents come with each child spec
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2` cut from `main` at `72edd30` (v0.0.1 merged 2026-12-11, PR #1)
 **Previous:** [`t-rex-v0.0.1-live-agent-view.md`](t-rex-v0.0.1-live-agent-view.md) (Later releases section is the source of
 this plan; operator quotes there, 2026-12-10)
@@ -41,59 +42,82 @@ invisible to local termios. v0.0.2 has no agent input, so this only means no dot
 input for v0.0.3 (SSH panes, agent input): there the SSH client is t-rex's own, so the remote PTY state must be
 obtained another way or such panes are treated as `raw`/human-only.
 
-Fable probed the mechanism on m4 (macOS 26.5.2, 2026-12-11, Python `pty.openpty()`): `tcgetattr` on the master
-tracks the slave's `ECHO` and `ICANON`. Linux proof and the program matrix are owed by child C before its dispatch.
+Mechanism proved (Claude, 2026-12-11, Python `pty.openpty()`, flags cleared on the slave, read on the master): macOS
+(m4, Darwin 25.5.0, Python 3.13.6) and Linux (OrbStack kernel 7.2.12, `python:3.12-slim`, Python 3.12.16) both report
+the slave's `ECHO` and `ICANON` on the master immediately. (Neon's concern that Linux keeps separate master termios
+does not hold on this kernel.) The program matrix is owed by child C before its dispatch.
+
+Detection timing (Neon S6): `tcgetattr` is polled before each keystroke is forwarded, on PTY output, and on a periodic
+tick (100-250 ms), because `getpass`/`read -s` often print the prompt before clearing `ECHO`. Masked dots are a client
+overlay (status line of the pane), never written into the pane's grid or scrollback (which would leak the length into
+copy mode); Backspace decrements to 0; Enter, Ctrl+U, Ctrl+C, Ctrl+D reset to 0; a paste in `secret` state adds its
+length and is never logged; the overlay clears when the state leaves `secret`.
 
 ## Threat model (first interactive release)
 
 | Asset / power | Threat | Control (each gets a test and a named mutant) |
 |---|---|---|
-| Pane shells (full user power) | another local user attaches | server: runtime dir `$XDG_RUNTIME_DIR/t-rex/` or `$TMPDIR/t-rex-$UID/` checked by lstat (no symlink, owned, 0700, refused otherwise); bind under umask 077, socket 0600; peer uid (`getpeereid` / `SO_PEERCRED`) on every connection |
-| The user's keystrokes | client connects to an impostor server (Fable B7: another user pre-creates `/tmp/t-rex-$UID/` on Linux without `XDG_RUNTIME_DIR`) | **client** applies the same directory checks and checks the server's peer uid before sending a byte; stale socket replaced under an `flock` lock file, never unlink-then-bind; socket path checked against `sun_path` (104 bytes on macOS) |
-| The user's real terminal | hostile pane output (escapes, OSC 52, title, queries, colours outside the pane) | each pane's bytes go only into that pane's server-side grid; the client draws cells, never forwards raw bytes; cell text passes through `sanitize.rs` and is clipped by display width so wide/combining characters cannot paint outside the pane; title set dropped |
-| Query replies (Fable B4) | dropped replies stall shells/vim; answered replies inject attacker-chosen bytes | the pane's emulator answers a fixed allowlist from its own state, into that pane's PTY only: DA1 (`CSI c`), DSR 5 and 6 (`CSI 5n`, `CSI 6n`); never answers title report (`CSI 21 t`), DECRQSS, OSC colour queries, XTGETTCAP or ENQ; never forwards any query to the outer terminal |
-| Pane status (OSC 7501) | spoofing, flooding | parsed, length-capped, rate-limited; a state t-rex raises itself (`secret` → `blocked`/`auth`) cannot be overridden by the pane's own OSC 7501 |
+| Pane shells (full user power) | another local user attaches | server: runtime dir `$XDG_RUNTIME_DIR/t-rex/` or `$TMPDIR/t-rex-$UID/` (empty or relative values ignored; fallback `/tmp/t-rex-$UID/`; override `T_REX_RUNTIME_DIR` for tests and long `TMPDIR`) checked by lstat: a directory, no symlink, owned, mode masked with `0o077` == 0 (not the `0o022` mask `config.rs` uses), refused otherwise; socket bound under umask 077 with the previous umask restored right after `bind()` and before any pane spawns (else every pane shell inherits 077); socket 0600 and checked `is_socket()`; peer uid (`getpeereid` / `SO_PEERCRED`) on every accepted connection |
+| The user's keystrokes | client connects to an impostor server (Fable B7: another user pre-creates `/tmp/t-rex-$UID/` on Linux without `XDG_RUNTIME_DIR`) | **client** applies the same directory checks and checks the server's peer uid before sending a byte; the server holds a lifetime non-blocking exclusive `flock` on a sibling lock file (`O_NOFOLLOW|O_CLOEXEC`) and only then unlinks a confirmed-stale socket and binds (never an unlocked unlink-then-bind); socket path checked against `sun_path` (103 bytes + NUL on macOS, 107 + NUL on Linux): too long fails closed with a message naming `T_REX_RUNTIME_DIR` |
+| The user's real terminal | hostile pane output (escapes, OSC 52, title, queries, colours outside the pane) | each pane's bytes go only into that pane's server-side grid; the client draws cells, never forwards raw bytes; cells cross the UI protocol as data (char, width, attributes), and the client draws them with its own small Ratatui widget (no `tui-term`, decision 2); a new `sanitize::clean_cell` (not `clean`, which collapses whitespace and truncates by char count) drops control and bidi characters, caps combining marks per cell, and clips by display width (`unicode-width`) so wide/combining characters cannot paint outside the pane; title set dropped |
+| Query replies (Fable B4) | dropped replies stall shells/vim; answered replies inject attacker-chosen bytes | the pane's emulator answers a fixed allowlist from its own state, into that pane's PTY only: DA1 (`CSI c`), DSR 5 and 6 (`CSI 5n`, `CSI 6n`); never answers title report (`CSI 21 t`), DECRQSS, OSC colour queries, XTGETTCAP or ENQ; never forwards any query to the outer terminal; queries are intercepted in-stream so DSR 6 reports the cursor position at the query's place in the byte stream (`hello ESC[6n world` in one read); replies are written non-blocking with a small per-pane bound, dropped (and rate-limited) when the PTY input is full, so a pane flooding queries without reading cannot block or grow the server (query-flood test in B1) |
+| Pane status (OSC 7501) | spoofing, flooding | parsed, length-capped, rate-limited, text through `sanitize.rs`; a pane's OSC 7501 updates only its own pane item (never another pane or a `t-rex/v1` source item) and feeds only `t-rex attach`'s `prefix i` view, never plain `t-rex`; a state t-rex raises itself (`secret` → `blocked`/`auth`) cannot be overridden by the pane's own OSC 7501 |
 | Secrets typed at a prompt | shown or logged | in `secret` state: masked dots (count only); human keystrokes are never logged in any state |
-| The user's clipboard | a pane reads it, or overwrites it (paste-jacking) | OSC 52 **read** never honoured; OSC 52 **write** from a pane **off by default** (decision 1d), per-pane `clipboard_write` setting, border notice, size cap, strict base64; t-rex's own copy mode is the normal path |
-| Paste (Fable S2) | pasted text containing `ESC [ 201 ~` ends the bracket and runs | end marker stripped from the payload before wrapping; with bracketed paste off in the pane, a multi-line paste is delivered as-is (documented) |
-| Child processes (Fable S1) | inherited fds, signal state, tokens | `CLOEXEC` on every master fd, listener and log fd (test: a pane child sees only fds 0-2); signal dispositions and mask reset (Rust leaves `SIGPIPE` ignored); pane env from the attaching client plus `TERM` (one fixed value) and a nesting marker; `t-rex attach` refuses to nest |
-| Server process | dies with the window, leaks, starves | `setsid`, no controlling tty, survives `SIGHUP` when the terminal window closes; reaps children; hangs up panes on exit; keeps draining PTYs while detached or while the client is slow, with bounded client queues |
+| The user's clipboard | a pane reads it, or overwrites it (paste-jacking) | OSC 52 **read** never honoured; OSC 52 **write** from a pane **off by default** (decision 1d); the settings file holds the default and a per-pane toggle (`prefix c`) turns it on for that pane until it closes; border notice; size cap; strict base64 decode (reject whitespace, `?`, non-alphabet, over-cap), target normalised to `c`, **re-encoded** canonically by t-rex before it reaches the outer terminal; writes arriving while detached are dropped, never queued; t-rex's own copy mode is the normal path |
+| Paste (Fable S2, Neon B5) | pasted text containing an end marker ends the bracket and runs (including nested `ESC[ESC[201~201~` and C1 `0x9b 201~` / `U+009B 201~`) | every `0x1b`, `0x9b` and `U+009B` is removed from a pasted payload before wrapping (no marker can survive any number of passes); tests: nested marker, C1 forms, positive control of a normal wrapped paste; with bracketed paste off in the pane, a multi-line paste is delivered as-is (documented) |
+| Child processes (Fable S1) | inherited fds, signal state, tokens | `CLOEXEC` on every master fd, listener, lock file and log fd (test: a pane child sees only fds 0-2); signal dispositions and mask reset (Rust leaves `SIGPIPE` ignored); pane env from the attaching client plus `TERM` (one fixed value) and a nesting marker; `t-rex attach` refuses to nest |
+| Server process | dies with the window, leaks, starves | `t-rex attach` spawns `t-rex serve` without `process_group(0)` and with stdio on `/dev/null`, so its `setsid` succeeds (a process-group leader gets `EPERM`); a direct `t-rex serve` that gets `EPERM` keeps its group and says so; no controlling tty, survives `SIGHUP` when the terminal window closes; reaps children; hangs up panes on exit; keeps draining PTYs while detached or while the client is slow, with bounded client queues |
 | Memory | unbounded growth from a pane | caps (numbers in the child specs): scrollback lines × panes, OSC/DCS/APC string length, pane count; resize clamped (rows/cols 1..=1000) |
-| UI protocol | old/new binary mismatch, oversized frames | framed, length-capped, version handshake (a newer client against an older server gets a clear error); documented in `docs/ui-protocol.md` like `source-protocol.md` |
-| The user's terminal after a crash | left in raw mode | client panic hook and signal handling restore raw mode, alternate screen, mouse capture and bracketed paste |
+| UI protocol | old/new binary mismatch, oversized frames, a hung peer | framed; frame length checked against the cap before allocating; version handshake with a timeout, handled per connection so a hung same-uid connection cannot stall PTY draining; a clear error in both directions (older client vs newer server and the reverse); documented in `docs/ui-protocol.md` like `source-protocol.md` |
+| Settings file (Neon B7) | tampered or malformed settings weaken a control | loaded with the `config.rs` pattern (lstat, open, fstat, `(dev, ino)`, owned, not group/world-writable, no symlink on file or dir); unsafe or malformed → secure defaults (`clipboard_write` off, `mask_secret_input` on, default prefix) with a status warning, never a refusal to start |
+| The user's terminal after a crash | left in raw mode | client panic hook and `SIGTERM`/`SIGHUP`/`SIGINT` handling restore raw mode, alternate screen, mouse capture and bracketed paste (keyboard enhancement flags too, if ever pushed). `SIGKILL` cannot be caught: after `kill -9` the shells and server survive, `reset` restores the terminal, and `t-rex attach` reattaches |
 
 Out of scope here: agent input (v0.0.3), SSH (v0.0.3), network listeners of any kind (none in v0.0.2), Claude Code
 hooks (v0.0.4). One attached client at a time in v0.0.2 (a second attach is refused with a message).
 
-## Gates changed (Fable B6) — owned by child A1
+## Gates changed (Fable B6, Neon B4) — owned by child A1a
 
-v0.0.1's guards forbid what panes need. A1 edits them, narrowly, in the same commit as the code that needs them:
+v0.0.1's guards forbid what panes need. A1a edits them, narrowly, in the same commit as the code that needs them:
 
-- `tests/static_scan.rs`: `UnixStream`/`UnixListener`/`std::os::unix::net` allowed only in `src/server/` and
-  `src/client/` socket modules; `Command` allowed in `src/source.rs`, the pty module and (B2) the clipboard module;
-  `"sh"`/`"bash"` stay banned (the shell is `$SHELL` from the environment or the passwd entry, never a literal);
-  `std::net`/TCP stay banned everywhere; `#![forbid(unsafe_code)]` stays.
+- `tests/static_scan.rs`: `walk()` switches from basenames to paths relative to `src/` and checks `BANNED` per file
+  (today it concatenates all files and keeps only `file_name()`, so it cannot tell `src/server/` from `src/client/`);
+  `UnixStream`/`UnixListener`/`std::os::unix::net` and `rustix::net` / `nix::sys::socket` allowed only in the
+  server and client socket modules; `INET`, `INET6`, `Inet`, `Inet6`, `SocketAddrV4`, `SocketAddrV6`, `std::net`
+  and TCP/UDP types banned everywhere; `Command` allowed in `src/source.rs`, the pty module, the server-launcher module
+  (`Command::new(current_exe())` for `t-rex attach`) and (B2) the clipboard module; `"sh"`, `"bash"` and `"-c"` stay
+  banned (the shell is `$SHELL` or the passwd entry, never a literal); `#![forbid(unsafe_code)]` stays.
 - `deny.toml`: `tokio` and `socket2` stay banned unless the crate proof shows they are unavoidable (then a named
   exception with the reason).
-- Crate proof before A1's dispatch (prove-external-behaviour rule), at pinned versions, macOS and Linux: the PTY,
+- Crate proof before A1a's dispatch (prove-external-behaviour rule), at pinned versions, macOS and Linux: the PTY,
   termios and peer-credential crate(s) (`rustix` / `nix` / `pty-process` / `portable-pty`) keep `forbid(unsafe_code)`
   in t-rex (setsid/controlling-tty done inside the crate, not via our `pre_exec`), pass the `deny.toml` licence list,
-  and expose `getpeereid`/`SO_PEERCRED` and `tcgetattr` on a master fd.
-- CI is `ubuntu-latest` only and this code differs on macOS: add a `macos-latest` job (or, if minutes forbid, a
-  recorded m4 gate run per child).
+  and cover, without our own `unsafe`: `setsid`, controlling tty, `flock`, `getpeereid`/`SO_PEERCRED` on both the
+  accepted server fd and the connected client fd, `getpwuid` (shell fallback), `tcgetattr` on a master fd,
+  `TIOCSWINSZ`, `SIGTERM`/`SIGHUP` handling; and that spawned children get `SIGPIPE` reset to default, an empty signal
+  mask and `CLOEXEC` on the master fd (Rust leaves `SIGPIPE` ignored, and we cannot use `pre_exec`).
+- `vt100` proof (Neon B3): in-stream interception of `CSI c`/`CSI 0c`/`CSI 5n`/`CSI 6n` with the cursor position at the
+  query's place in the stream (callbacks, or feeding the parser up to each query); unhandled OSC (52, 7501) access;
+  OSC, DCS, APC, PM and SOS buffer bounds; bracketed-paste, application-cursor and mouse-mode state. If `vt100` cannot
+  intercept in-stream, the alternative crate is chosen before A1a, not during B1.
+- CI is `ubuntu-latest` only and this code differs on macOS: add a `macos-latest` job; if private-repo minutes forbid
+  it, a recorded m4 gate run per child (fmt, clippy, test, deny, with host and date) stands in, and Acceptance says
+  "macOS CI job or recorded m4 gate run".
 
 ## Children
 
 | Child | Scope | Depends on |
 |---|---|---|
 | **Z — v0.0.1 review follow-ups** | Neon review of PR #1 (5 SHOULD + nits). **LANDED** t-rex `d6ebfd6` (2026-12-11). Spec: [`t-rex-v0.0.2-child-z-v001-review-followups.md`](t-rex-v0.0.2-child-z-v001-review-followups.md) | — |
-| **A1 — pane server, PTY, socket, protocol** | gates changed (above) and crate proofs; `t-rex serve` (internal) owns PTYs; server and client runtime-dir/peer checks, lock file, `sun_path` check; framed UI protocol with version handshake + `docs/ui-protocol.md`; minimal server-side grid per pane (Fable B5: needed for splits and reattach repaint; uses the decision-2 crate); daemonisation, fd/signal hygiene; tested **headless** with a test client | Z |
-| **A2 — UI client** | `t-rex attach` (start or join the one session); layout, split, focus, close, resize (`TIOCSWINSZ`, clamped); prefix key (default Ctrl+B, configurable, validated: a control key, not Enter/Esc/Ctrl+V; twice = literal); key-to-bytes encoder honouring application cursor/keypad modes (crossterm delivers parsed events); Windows Terminal setup line for image paste (decision 1c); detach/reattach; panic-hook terminal restore; the v0.0.1 items view reachable by `prefix i` (its keys `q`/`r` work only there) | A1 |
-| **B1 — containment** | hostile-output tests with recorded corpora (real captures, host and date); query-reply allowlist; title drop; OSC 52 read never, write off by default; OSC/DCS/APC caps; OSC 7501 per pane (border + item view, not overridable by pane for t-rex-raised states); sanitize + width clipping of cell text | A2 |
-| **B2 — copy and paste** | copy mode (keyboard over scrollback) and mouse drag, confined to one pane; mouse capture forwards events to panes that enabled mouse mode; copy to the local clipboard: OSC 52 to the outer terminal where it works, else `/usr/bin/pbcopy` (absolute) or `wl-copy`/`xclip` (resolution rule in the spec), run by the **client**, never the long-lived server; detection and fallback order; paste end-marker stripping | B1 |
+| **A1a — gates, socket, protocol** | gates changed (above), crate proofs; runtime-dir and peer checks on both sides, lock file, `sun_path` and `T_REX_RUNTIME_DIR`; framed UI protocol with handshake and timeouts + `docs/ui-protocol.md`; tested headless with a test client | Z |
+| **A1b — PTY server** | `t-rex serve` (internal) owns PTYs; daemonisation, fd/signal hygiene, `$SHELL` resolution; server-side `vt100` grid per pane (Fable B5) with scrollback cap; serialised cells to the client; bounded slow-client queues and draining while detached; headless pane tests | A1a |
+| **A2 — UI client** | `t-rex attach` (start or join the one session; usage line appends `| t-rex attach` after the existing prefix so `tests/init.rs` `init_usage_errors` passes untouched); `t-rex attach` never refuses because `sources.json` is missing, broken or unsafe (the error shows in `prefix i`), plain `t-rex` keeps v0.0.1 behaviour; the cell widget (decision 2); layout, split, focus, close, resize (`TIOCSWINSZ`, clamped); prefix key (default Ctrl+B, configurable, validated: a control key, not Enter/`Ctrl+M`, `Ctrl+J`, Tab/`Ctrl+I`, Esc/`Ctrl+[` or Ctrl+V; twice = literal); key-to-bytes encoder honouring application cursor/keypad modes (crossterm delivers parsed events); Windows Terminal setup line for image paste (decision 1c); detach/reattach; panic-hook terminal restore; the v0.0.1 items view reachable by `prefix i` (its keys work only there; `q`/`Esc` close it back to the panes, never exit `t-rex attach`); Windows Terminal setup line for image paste (decision 1c); version `0.0.2` in `Cargo.toml` | A1b |
+| **B1 — containment** | hostile-output tests with recorded corpora (real captures, host and date); query-reply allowlist; title drop; OSC 52 read never, write off by default (B1 emits the canonical OSC 52 to the outer terminal, the positive control; B2 adds the local-tool fallback); OSC/DCS/APC caps; OSC 7501 per pane (border + item view, not overridable by pane for t-rex-raised states); sanitize + width clipping of cell text | A2 |
+| **B2 — copy and paste** | copy mode (keyboard over scrollback) and mouse drag, confined to one pane; mouse capture forwards events to panes that enabled mouse mode; copy to the local clipboard: OSC 52 to the outer terminal where it works, else `/usr/bin/pbcopy` (absolute) or `wl-copy`/`xclip` from fixed trusted paths (never a `PATH` search), stdout/stderr to `/dev/null`, with a timeout (`xclip` forks a background selection owner), run by the **client**, never the long-lived server; detection and fallback order; paste end-marker stripping | B1 |
 | **C — secret prompts and masked dots** | **proof first** on macOS (m4) and Linux (Ubuntu VM or ACG): `ECHO`, `ICANON`, `tcgetpgrp` for idle zsh, idle bash, vim, `sudo`, sudo `pwfeedback`, `ssh` password prompt, `read -s`, Python `getpass`, remote `sudo` inside `ssh` (host, date, versions); then the three-state classifier, masked dots in `secret` (setting `mask_secret_input`, default on), `secret` raises a `blocked`/`auth` item, canary test that a typed secret appears nowhere (client output, server stderr, every file under state and runtime dirs) | B1 (pane rendering) |
 
-Order: Z (landed) → A1 → A2 → B1 → B2 and C (disjoint files; C may run beside B2). One dispatch per file.
+Order: Z (landed) → A1a → A1b → A2 → B1 → C → B2 (C and B2 share the client input handler, renderer and protocol, so
+they run one after the other; C first, because rule 4 matters more than copy mode). One dispatch per file. Each child
+updates `README.md` and `CHANGELOG.md` for its own change; A2 bumps the version.
 
 ## Moved to v0.0.3: agent input (former child D; decision 4, operator 2026-12-11)
 
@@ -145,16 +169,17 @@ returns in v0.0.3 designed around a real boundary, with SSH. Requirements carrie
    keypress only, never in agent panes.
 1d. **Pane clipboard write — decided (2026-12-11):** OSC 52 write from a pane is **off by default**, a per-pane setting
    turns it on (per-host for SSH in v0.0.3); read is never allowed.
-2. **Terminal emulator crate — accepted (2026-12-11):** `vt100` + `tui-term`, pinned. Before A1 (Fable B5), prove at
-   pinned versions: `tui-term` builds against `ratatui =0.30.2` and the chosen `vt100`; `vt100` exposes unhandled
-   OSCs (OSC 52 and 7501; else a second `vte` pass); its OSC/DCS buffer limits; bracketed-paste, application-cursor and
-   mouse-mode state. `vt100` generates no query replies; B1 writes them.
+2. **Terminal emulator crate — accepted (2026-12-11), refined in rev 4 (awaits operator):** `vt100`, pinned, on the
+   server. `tui-term` is **dropped** (Neon B2): it renders a `vt100::Screen` directly, which needs the emulator in the
+   client and bypasses `clean_cell` and width clipping; instead cells cross the UI protocol and a small client widget
+   draws them. Proofs before A1a: see "Gates changed".
 3. **Commands and lifetime — decided (2026-12-11):** `t-rex` stays the v0.0.1 viewer. `t-rex attach` starts or joins the
    one session; the server exits when its last pane closes; `t-rex serve` is internal/scripts. A client newer than the
    server gets a version error and a hint.
 4. **Agent input — decided (2026-12-11):** moved to v0.0.3 (above).
 5. **Keystroke log — accepted (2026-12-11):** carried to v0.0.3 with the details above.
-6. **Children split — decided (2026-12-11):** A1, A2, B1, B2, C (above).
+6. **Children split — decided (2026-12-11), refined in rev 4 (awaits operator):** A1 split into A1a/A1b (Neon S2: A1
+   held 6-7 subsystems); C before B2.
 7. Settings file (new contract, named in A2's spec): prefix, `mask_secret_input`, `clipboard_write`,
    scrollback lines.
 
@@ -180,14 +205,26 @@ listed by name in the child spec. Each "has no effect" test is paired with a pos
 - must_not: a paste containing `ESC [ 201 ~` ends the bracket early.
 - must: a selection never includes text from another pane; paste reaches only the focused pane; byte 0x16 received is
   delivered to the focused pane unchanged (as an app that reads the clipboard on Ctrl+V expects).
+- must_not: a settings file that is unsafe or malformed weakens a control (secure defaults apply).
 - evidence (live, operator): on m4 in iTerm2 and Terminal.app: split, detach, close the window, reattach; copy works in
-  both; `sudo -v` shows dots; terminal restored after detach and after `kill -9` of the client; Ctrl+V image paste in
-  a local pane. On Linux (Ubuntu VM): the same minus Terminal.app. Offline (Claude): `cargo deny`, static scan and the
-  macOS CI job green on each child.
+  both; `read -s` and `python3 -c 'import getpass; getpass.getpass()'` show dots (`secret`); `sudo -v` shows only
+  sudo's own `*` from `pwfeedback`, no t-rex dots (`raw`, negative control); terminal restored after detach, after
+  `kill <pid>` and after closing the window; after `kill -9` of the client, `reset` then `t-rex attach` finds the
+  shells alive; Ctrl+V image paste in a local pane. On Linux (Ubuntu VM): the same minus Terminal.app. On Windows
+  (operator, real machine with WSL2): with the Windows Terminal setup line, Ctrl+Shift+V in a t-rex pane pastes an
+  image into an app that reads the clipboard on Ctrl+V, and Ctrl+V pastes text. Offline (Claude): `cargo deny`,
+  static scan, and the macOS CI job or recorded m4 gate run, green on each child.
 
 ## Review history
 
 - rev 1-2, 2026-12-11: drafted; operator decisions on prefix, copy/paste, image paste, decisions 2-5.
+- rev 4, 2026-12-11: Neon blind review of rev 3a (READY WITH FIXES). B1 → live checks fixed (`kill -9` cannot
+  restore; m4 `sudo` is `raw` under `pwfeedback`, so dots are checked with `read -s`/`getpass`); B2 → `tui-term`
+  dropped, `clean_cell`; B3 → crate proofs extended (Linux master termios proved by Claude on OrbStack, Neon's concern
+  did not hold); B4 → static scan per-file paths, raw socket APIs banned, launcher module; B5 → all ESC/C1 removed
+  from pastes; B6 → bounded non-blocking query replies; B7 → settings-file row. SHOULD: socket details, A1 split,
+  `setsid` EPERM, OSC 52 detail, dots overlay and polling, CI wording, `sources.json` degrade. NITs taken.
+  Neon's `image_paste_key` items were already moot (dropped in rev 3b).
 - rev 3a, 2026-12-11: operator: image paste on Windows uses Ctrl+Shift+V (decision 1c).
 - rev 3b, 2026-12-11: Windows Terminal probe on a VirtualBox Windows 11 VM: Ctrl+Shift+V unbound arrives as 0x16; `image_paste_key` dropped.
 - rev 3, 2026-12-11: Fable blind review (NOT READY; B1-B7, S1-S10, nits). B1/B3/S10 → agent input moved to v0.0.3
