@@ -1,6 +1,6 @@
 # t-rex v0.0.2 child Z — v0.0.1 release review follow-ups
 
-**Status:** READY — rev 1, 2026-12-11 (Claude); intents approved
+**Status:** LANDED — t-rex@d6ebfd6e (auto: land 2026-12-11; verify pending); rev 1, 2026-12-11 (Claude); intents approved
 **Parent:** `docs/plans/t-rex-v0.0.2-panes.md` (child Z; the worker cannot read it: everything needed is inline)
 **Source:** Neon blind review of `wilddog64/t-rex#1`, 2026-12-11 (APPROVE WITH FIXES, 0 blocking, 5 SHOULD, 7 NIT)
 **Repo / branch:** `t-rex` (private, `wilddog64/t-rex`), branch `v0.0.2` at `72edd30` (v0.0.1 merged to `main`)
