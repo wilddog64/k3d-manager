@@ -1,11 +1,11 @@
-# Review brief — plan 4 alert intake drafts bugs, rev 2 (umbrella + children A, B) (blind, read-only)
+# Review brief — plan 4 alert intake drafts bugs, rev 3 (umbrella + children A, B) (blind, read-only)
 
 **Status:** READY — 2026-12-12 (Claude)
 **Reviewers:** Fable, Astra (`gpt-6.3-astra`) and Neon (`gemini-4-neon-medium`), each blind: do not read any other review output, `memory-bank/`, or anything under `docs/assets/` named `*-review.md`.
 **Approval:** operator 2026-12-12: "then write specs, review by fable/astra/neon then send me intents"
 **Intent approval words:** "then write specs, review by fable/astra/neon then send me intents" (review run only)
 **Intent approved:** operator, 2026-12-12
-**Rev 2 round:** Astra only, instead of Neon (operator, 2026-12-12: "for those three v1.50.0 can we have Astra review instead? we have that option"). Still blind.
+**Rev 3 round:** Astra only, instead of Neon (operator, 2026-12-12: "for those three v1.50.0 can we have Astra review instead? we have that option"). Still blind.
 **Intent:** An independent reviewer confirms that drafting bug docs from alerts keeps attacker-controllable alert text as inert, scrubbed data and never writes to the repo without the operator promoting a draft.
 
 ## What to review
