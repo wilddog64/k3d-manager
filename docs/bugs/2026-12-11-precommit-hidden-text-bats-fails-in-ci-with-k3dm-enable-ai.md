@@ -5,7 +5,8 @@
 **Introduced by:** `e1a3b30b` (hidden-instruction scanner land)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** yes (Neon, spec only)
-**Waiting on:** operator decision — since 2026-12-11
+**Waiting on:** fix running — since 2026-12-11
+**Fix spec:** [`docs/plans/v1.50.0-bugfix-precommit-hidden-text-bats-agent-lint-stub.md`](../plans/v1.50.0-bugfix-precommit-hidden-text-bats-agent-lint-stub.md) (dispatched to Luna, slug `bugfix-precommit-hidden-agent-lint-stub`)
 **Prior art:** none (exact slug; grep `precommit_hidden_text` in docs/bugs, docs/issues: no hit)
 
 ## What happened
