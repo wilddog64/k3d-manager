@@ -30,3 +30,27 @@ node names: k3d-k3d-cluster-serverlb (role loadbalancer), k3d-k3d-cluster-agent-
 
 == P3 docker inspect (selected fields) on k3d-k3d-cluster-agent-0
 name=/k3d-k3d-cluster-agent-0 image=rancher/k3s:v1.32.0-k3s1 label.k3d.cluster=k3d-cluster label.k3d.role=agent startedAt=2026-12-10T19:54:51.36081796Z restartPolicy=unless-stopped
+
+== P5 k3s source at the pinned tag: how the server reaches an agent's kubelet
+# Fetched by Claude 2026-12-12: gh api repos/k3s-io/k3s/contents/pkg/daemons/control/tunnel.go?ref=v1.32.0+k3s1 (289 lines)
+# dialBackend (:194-260), excerpts:
+#   if n.IsReservedPort(port) { toKubelet = true; useTunnel = true }          # kubelet port on a node CIDR (:205-208)
+#   } else if toKubelet {
+#       // Dial remote kubelet via the loopback address, the remotedialer client
+#       // will ensure that it hits the right local address.
+#       addr = net.JoinHostPort(t.config.Loopback(false), port)               # :232-235
+#   if conn, err := dialContext(ctx, "tcp", addr); err != nil {
+#       if toKubelet && strings.HasPrefix(err.Error(), "failed to find Session for client") {
+#           // Don't have a session ... reject the connection.
+#           return conn, err                                                   # :244-247
+#       }
+#       // any other error is ignored; fall back to to dialing directly.
+#   return defaultDialer.DialContext(ctx, "tcp", addr)                        # :259 (addr is now the SERVER's loopback)
+# Consequences for the drill:
+#  1. The agent-side dial is to 127.0.0.1:<kubelet port> inside the agent, never to the InternalIP: an agent OUTPUT
+#     rule on -d <InternalIP> --dport 10250 cannot match (Fable review A-B3, confirmed).
+#  2. A reject at the agent's loopback is "any other error": the server falls back to dialing 127.0.0.1:10250 on
+#     ITSELF, i.e. the server node's own kubelet, so /healthz through the proxy may succeed (false healthy).
+#  3. Only a missing tunnel session ("failed to find Session for client") is rejected without fallback; that is the
+#     dead-tunnel incident shape. A faithful fault removes the agent's tunnel session, not the kubelet port.
+# Final proof of the chosen fault is the live drill run (E2); the fidelity gate returns INCONCLUSIVE if it is wrong.
