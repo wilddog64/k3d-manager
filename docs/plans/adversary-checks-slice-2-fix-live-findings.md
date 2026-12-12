@@ -1,6 +1,6 @@
-# adversary-checks slice 2 fix: loopback listeners, symlinked dotfiles, repo_commit (rev 1.1)
+# adversary-checks slice 2 fix: loopback listeners, symlinked dotfiles, repo_commit (rev 2)
 
-**Status:** DRAFT rev 1.1, 2026-12-12 (Claude); not dispatched; blind review by Astra before dispatch (Neon out of quota until the evening)
+**Status:** DRAFT rev 2, 2026-12-12 (Claude); Astra blind review of rev 1.1 (NOT READY, 4 blocking / 7 should) folded in; intents pending; not dispatched
 **Approval:** operator 2026-12-12: "please fix specs" (the two live-run bugs and the symlink follow-up become one fix
 spec) and, to the question whether to follow symlinked dotfiles inside the home folder, "as you suggested"
 **Intent approval words:** pending
@@ -142,7 +142,7 @@ No mode check on the target (Open question 1).
 
 Race-safe open, `_follow_open`: (a) walk the parents of the link from the home directory fd with
 `O_RDONLY|O_DIRECTORY|O_NOFOLLOW`; `lstat` the last component through that fd and require a symlink (else
-`OSError(ELOOP)`, so only a real link ever reaches the resolver); (b) resolve with `os.path.realpath(home_real/rel)`
+`OSError(ELOOP)`, so only a real link ever reaches the resolver); (b) resolve with `os.path.realpath(home_real/rel, strict=True)`
 and make it relative to `home_real` (`os.path.realpath(home)`, computed once in `run`); refuse (`OSError(EXDEV)`) when
 it is the home itself or starts with `..`; (c) **reopen the resolved relative path component by component from the
 home directory fd**, directories with `O_NOFOLLOW|O_DIRECTORY`, the file with `O_RDONLY|O_NOFOLLOW|O_NONBLOCK`; (d)
@@ -150,7 +150,10 @@ home directory fd**, directories with `O_NOFOLLOW|O_DIRECTORY`, the file with `O
 only a hint: if any component is swapped for a link between (b) and (c), step (c) fails closed (`ELOOP` or
 `ENOTDIR`), and a swap to another in-home regular file of ours is still inside the rule. `O_NONBLOCK` means a FIFO
 target cannot block the open; the `fstat` check then rejects it. A dangling or looping link surfaces as
-`OSError(ELOOP)` (an `error`, never "missing, skipped"). The existing size cap is kept: `_read_limited` still reads at
+`OSError(ELOOP)` (an `error`, never "missing, skipped"), and so does a link that disappears after the first open.
+**Limits, stated not fixed:** a process already running as the same user can move an opened directory out of the home
+before its file is opened, or hard-link a file into the home; it could read those files directly, so neither crosses a
+boundary. A link whose text spells the home path in another letter case is refused (fails closed). The existing size cap is kept: `_read_limited` still reads at
 most 5 MiB + 1 byte and `_secret_item` still turns more than 5 MiB into `error` (`:90`). `file` in the detail stays the
 fixed-list name, never the target path.
 
@@ -178,14 +181,24 @@ def _walk_open(homefd: int, parts: list[str]) -> int:
         nxt = os.open(parts[-1], _LEAF_FLAGS, dir_fd=fd)
     finally:
         os.close(fd)
-    st = os.fstat(nxt)
-    if not stat.S_ISREG(st.st_mode) or st.st_uid != os.getuid():
+    try:
+        st = os.fstat(nxt)
+        if not stat.S_ISREG(st.st_mode) or st.st_uid != os.getuid():
+            raise OSError("unsafe file")
+    except OSError:
         os.close(nxt)
-        raise OSError("unsafe file")
+        raise
     return nxt
 
 
 def _follow_open(homefd: int, rel: str, home_real: str) -> int:
+    try:
+        return _follow_link(homefd, rel, home_real)
+    except FileNotFoundError as exc:
+        raise OSError(errno.ELOOP, "dangling or moved link") from exc
+
+
+def _follow_link(homefd: int, rel: str, home_real: str) -> int:
     parts = rel.split("/")
     fd = os.dup(homefd)
     try:
@@ -196,13 +209,10 @@ def _follow_open(homefd: int, rel: str, home_real: str) -> int:
             raise OSError(errno.ELOOP, "not a link")
     finally:
         os.close(fd)
-    inner = os.path.relpath(os.path.realpath(os.path.join(home_real, rel)), home_real)
+    inner = os.path.relpath(os.path.realpath(os.path.join(home_real, rel), strict=True), home_real)
     if inner == os.curdir or inner == os.pardir or inner.startswith(os.pardir + os.sep) or os.path.isabs(inner):
         raise OSError(errno.EXDEV, "link target outside home")
-    try:
-        return _walk_open(homefd, inner.split(os.sep))
-    except FileNotFoundError as exc:
-        raise OSError(errno.ELOOP, "dangling or moved link") from exc
+    return _walk_open(homefd, inner.split(os.sep))
 
 
 def _read_limited(homefd: int, rel: str, limit: int, home_real: str | None = None) -> bytes:
@@ -263,6 +273,19 @@ def _repo_commit(root: Path, git_bin: str = "git", env: dict[str, str] | None = 
         result = subprocess.run([git_bin, "rev-parse", "HEAD"], cwd=root, env=env,
 ```
 
+Two more edits in the same function: before the `try:` add
+
+```python
+    if not os.path.lexists(root / ".git"):
+        return None
+```
+
+(a copy without its own `.git`, unpacked inside another checkout, must not report that checkout's commit; `.git` is a
+file in a linked worktree, which `lexists` accepts), and its `except (OSError, subprocess.SubprocessError):` becomes
+`except (OSError, ValueError, subprocess.SubprocessError):` (undecodable output raises `UnicodeDecodeError`, a
+`ValueError`). Both also apply to slice 1; its tests patch `_repo_commit` and do not change. Trust boundary: git may read
+the checkout's own `.git/config`, includes included; that checkout already supplies the code being run.
+
 `adversary_checks/cli.py` `:106-107`, old:
 
 ```python
@@ -282,7 +305,8 @@ new:
 
 Fixture changes (same file): `_defaults` gains `"git": {"rev-parse HEAD": (0, <40 lowercase hex characters built at
 runtime>.encode() + b"\n", b"")}` (shape from the capture above, m4, 2026-12-12); `_guarded` also records
-`kwargs.get("cwd")` into a new `self.process_cwds` list next to `self.process_envs`. `_write_fakes` already makes one
+`(command, kwargs.get("cwd"), kwargs.get("env"))` into a new `self.process_calls` list next to `self.process_envs`
+(which stays). The scratch root gets an empty `.git` directory, so `_repo_commit` reaches the fake git. `_write_fakes` already makes one
 fake per `BINS` key, so `git` gets a fake automatically. Every fixture first asserts its target: scratch home and
 `external` dirs under `self.root`, fakes only in `self.bin_dir`. Canaries are built with `_token` from pieces; no
 realistic literal in the file. Link names in the tests are the fixed-list names (`.zshrc`, `.zshenv`, ...); targets
@@ -320,7 +344,8 @@ Symlinked dotfiles (each refusal test carries its positive control, as the paren
 7. `test_symlinked_dotfile_unsafe_target_is_error` - subtests, each `plaintext-secrets` `error`, detail `[]`, no canary
    in `repr(item)`: target outside home (in `external`, with a canary); target is a directory; target is a FIFO inside
    home (the call runs in a thread joined with a 3 s timeout, as `test_fifo_and_foreign_owner_skipped_without_hang`
-   does, and must finish); dangling link; two-link loop; foreign-owned target (first regular-file `fstat` of the
+   does, and must finish); dangling link; a link `missing/../ok` whose `ok` exists; a link removed
+   after the first open (patch `host_posture.os.stat` to unlink it, then call the real one); two-link loop; foreign-owned target (first regular-file `fstat` of the
    followed fd patched to return `st_uid + 1`, as the existing test does, and the patch must have fired); link reached
    through an in-home directory symlink that points outside home. Control in the same test: a link to an in-home
    regular canary file is scanned. A truly missing file stays skipped (`pass`). **red** (control half).
@@ -335,7 +360,8 @@ Symlinked dotfiles (each refusal test carries its positive control, as the paren
    unencrypted-key fixture: `ssh-key-passphrase` `error`, detail `[]`. Control: real `.aws/credentials` is scanned.
    **green** (old refuses them too; this guards the new code).
 10. `test_ssh_key_symlink_entry_still_refused` - inside a real `~/.ssh`, one entry is a symlink to an in-home
-    unencrypted-key fixture and one is a regular unencrypted key: the regular one is reported
+    unencrypted-key fixture and one is a regular unencrypted key whose name is in the entry's `ssh_keys_unattended`
+    (otherwise `fail` wins over `error`): the regular one is reported
     (`{"file": <name>, "encrypted": false}`), the link is not read (status stays `error` because of it, the link name
     not in a reported key detail). **green** on `f8c41ec` (guards the new code).
 11. `test_followed_target_over_size_cap_is_error` - `.zshrc` -> in-home file of 5 MiB + 1 byte: `error`, and the total
@@ -343,8 +369,8 @@ Symlinked dotfiles (each refusal test carries its positive control, as the paren
     `test_ssh_reads_at_most_512_bytes` does). Control: a link to a small file is scanned. **red** (control half).
 12. `test_symlinked_dotfile_via_cli_leaks_no_target_or_canary` - through `_invoke_cli` with a matching host row: exit
     1, one result file mode 0600; a canary in the link target and the target's directory name appear in none of stdout,
-    stderr, the result file or any file under `self.root` outside the home. **red** (old gives no finding, exit would
-    be 2; assert exit 1 and a `plaintext-secrets` `fail` item).
+    stderr, the result file or any file under `self.root` outside the home. **red** (the default fixture already
+    exits 1 for the firewall, so the `plaintext-secrets` `fail` item is what is red on old code; assert that item).
 
 Existing tests: `test_symlinked_file_and_parent_not_followed` stays and **must stay green unchanged in behaviour** (its
 link targets are outside the home, `.aws` and `.ssh` are directory links); the worker only adds a one-line docstring
@@ -362,7 +388,7 @@ Repo commit (`tests/test_host_posture.py`; the fake git replies come from `set_r
 14. `test_refused_run_records_null_repo_commit_and_runs_no_git` - positive control for 13 (fake git would return a valid
     hash): unlisted host, a UUID mismatch, and a `scutil` failure each give exit 3, `repo_commit` `null`, and no
     `rev-parse` line in the ledger. **green** (old never runs git; guards a mutant that runs it before the gate).
-15. `test_repo_commit_failure_stays_null_and_outcome_unchanged` - subtests: git rc 128, git prints garbage (not hex),
+15. `test_repo_commit_failure_stays_null_and_outcome_unchanged` - subtests: git rc 128, git prints garbage (not hex), git prints the byte `0xff`,
     git times out (`timeout_tool="git"`): `repo_commit` `null`, exit code and outcome the same as with a good hash
     (`1`, `findings`), result file still written. **green** (old always null; the outcome half guards a mutant that
     lets a git failure change the outcome).
@@ -370,7 +396,14 @@ Repo commit (`tests/test_host_posture.py`; the fake git replies come from `set_r
     `self.bins["git"]` (absolute), its `env` equals `host_posture.ENV` exactly, its `cwd` resolves to `self.root`,
     and no call anywhere has `"git"` as a bare name. **red** (no git call in old).
 
-Totals: 75 existing + 16 new (tests 1-16) = 91 tests, all green on the fixed code under `python3 -I -m unittest`.
+17. `test_repo_commit_ignores_enclosing_checkout` - scratch root without `.git`, fake git would return a valid hash:
+    `repo_commit` `null`, no `rev-parse` in the ledger; control: `.git` as a directory and as a file each record the
+    hash. **red** (control half).
+18. `test_followed_fd_closed_when_fstat_fails` - patch `host_posture.os.fstat` to raise `OSError(EIO)` once, on the
+    followed file: `error`, and the set of open descriptors (`/dev/fd`) is the same before and after; control: no
+    patch scans the file. **red** (control half).
+
+Totals: 75 existing + 18 new (tests 1-18) = 93 tests, all green on the fixed code under `python3 -I -m unittest`.
 
 ## Files
 
@@ -378,7 +411,7 @@ Totals: 75 existing + 16 new (tests 1-16) = 91 tests, all green on the fixed cod
 |---|---|
 | `adversary_checks/checks/host_posture.py` | `_bind_kind`, `_listen` loop, `_walk_open`, `_follow_open`, `_read_limited` and `_secret_item` signatures, `BINS` gains `git`, imports |
 | `adversary_checks/cli.py` | `_repo_commit` takes `git_bin` and `env`; `_host_posture` records the commit after the gate |
-| `tests/test_host_posture.py` | tests 1-16, `_defaults` git reply, `_guarded` records `cwd`, one docstring |
+| `tests/test_host_posture.py` | tests 1-18, `_defaults` git reply, `_guarded` records each call, scratch `.git`, one docstring |
 
 Not edited by the worker: `tests/captures/macos-26.5-host-posture.md` (Claude appends the two capture sections
 before dispatch), `targets.toml`, `adversary_checks/model.py`, `adversary_checks/scope.py`, `tests/test_cli.py`,
@@ -413,7 +446,7 @@ before dispatch), `targets.toml`, `adversary_checks/model.py`, `adversary_checks
 
 ## Rules
 
-- `python3 -I -m unittest` from the repo root: 91 tests, all OK, on the final tree; paste the last lines.
+- `python3 -I -m unittest` from the repo root: 93 tests, all OK, on the final tree; paste the last lines.
 - Minimal patch; keep each file's existing style (this file uses one-line compound statements; do not reformat
   untouched lines). LF line endings. No inline comments in new code unless a line needs one to explain a security reason.
 - Test canaries are built at runtime with `_token` from pieces so `.githooks/pre-commit` (gitleaks) passes without
@@ -435,8 +468,8 @@ before dispatch), `targets.toml`, `adversary_checks/model.py`, `adversary_checks
 
 ## Definition of Done
 
-- [ ] `python3 -I -m unittest`: 91 tests OK; last lines pasted.
-- [ ] Tests 1-16 exist under exactly these names; the red/green column was checked on a stash of the fix (red tests
+- [ ] `python3 -I -m unittest`: 93 tests OK; last lines pasted.
+- [ ] Tests 1-18 exist under exactly these names; the red/green column was checked on a stash of the fix (red tests
       listed as red there), pasted.
 - [ ] Every mutant listed in the Acceptance block was applied, its named test went red, then restored green (each
       result pasted).
@@ -444,6 +477,14 @@ before dispatch), `targets.toml`, `adversary_checks/model.py`, `adversary_checks
 - [ ] One commit on `slice-2`, not pushed. Message: `fix(host-posture): ignore loopback-only listeners, follow safe
       dotfile symlinks, record repo_commit on completed runs`.
 - [ ] Last message lists every file changed and the test count.
+
+## Review findings folded in (rev 1.1 -> rev 2, Astra, `docs/assets/2026-12-12-adversary-checks-fix-astra-review.md`)
+
+- Applied: dangling `missing/../ok` (strict resolve), undecodable git output, test 10 precedence, vanished link, fd leak on
+  `fstat` failure, enclosing checkout, test 12 reason, test 16 call identity, the `.ssh` mutant.
+- Rejected as code, stated as a limit: a directory moved out of the home mid-read, hard links (same user, no boundary).
+- Noted: git reads the checkout's own configuration (trust boundary in change 3). `tests/test_host_posture.py:460-464`
+  never reaches the CLI's git call; test 16 covers that environment. The fake git reply is labelled m4, 2026-12-12.
 
 ## Open questions (operator; the spec implements the recommendation until answered)
 
@@ -474,14 +515,14 @@ must_not:
   - id: N1
     text: A loopback-only listener is reported, a non-loopback listener is ignored, or an unparseable address passes.   # mutants: report every row (drop the loopback class) -> tests 1, 2, 4 red; treat any fe80:: address as loopback -> test 2 red; treat "*" as loopback -> tests 2, 3 red; skip a row when its port was seen on a loopback row -> test 3 red; unparseable -> continue instead of malformed -> test 5 red; drop the exact "::1" or "fe80::1%lo0" match -> test 1 red
   - id: N2
-    text: A symlink is followed anywhere except as the last component of a fixed-list file, or such a link is followed to a target that is outside home, not regular, not owned by the current user, over the size cap, or swapped after it was resolved; a FIFO blocks the run.   # mutants: drop the inside-home check -> test 7 red; drop the owner check on the followed fd -> test 7 red; open the resolved path with a plain os.open (path-based, follows links) -> test 8 red; drop O_NOFOLLOW from _LEAF_FLAGS -> test 8 (file swap) red; drop O_NONBLOCK from _LEAF_FLAGS -> test 7 (FIFO) red, a hang caught by the thread timeout; drop O_NOFOLLOW from _DIR_FLAGS -> test 8 (parent swap) red; pass home_real to the .ssh entry reads -> test 10 red; let a dangling link fall through as FileNotFoundError (skipped) -> test 7 red; drop the 5 MiB check on a followed file -> test 11 red
+    text: A symlink is followed anywhere except as the last component of a fixed-list file, or such a link is followed to a target that is outside home, not regular, not owned by the current user, over the size cap, or swapped after it was resolved; a FIFO blocks the run.   # mutants: drop the inside-home check -> test 7 red; drop the owner check on the followed fd -> test 7 red; open the resolved path with a plain os.open (path-based, follows links) -> test 8 red; drop O_NOFOLLOW from _LEAF_FLAGS -> test 8 (file swap) red; drop O_NONBLOCK from _LEAF_FLAGS -> test 7 (FIFO) red, a hang caught by the thread timeout; drop O_NOFOLLOW from _DIR_FLAGS -> test 8 (parent swap) red; make `_read_key_limited` fall back to `_follow_open` on ELOOP -> test 10 red; non-strict realpath -> test 7 (missing/../ok) red; let a vanished link raise FileNotFoundError -> test 7 red; leave the fd open when fstat fails -> test 18 red; let a dangling link fall through as FileNotFoundError (skipped) -> test 7 red; drop the 5 MiB check on a followed file -> test 11 red
   - id: N3
-    text: git runs before the host gate, by a bare name, with an inherited or PATH-derived environment, or in a refused run; a git failure changes the outcome or exit code; the run leaks a target path or canary.   # mutants: skip the git call (commit stays None) -> tests 13, 16 red; call _repo_commit before the gate -> test 14 red; call it with "git" and no env -> tests 13, 16 red; record the commit on a refused run -> test 14 red; let a git failure raise -> test 15 red; put the target path into the item detail -> tests 6, 12 red
+    text: git runs before the host gate, by a bare name, with an inherited or PATH-derived environment, or in a refused run; a git failure changes the outcome or exit code; the run leaks a target path or canary.   # mutants: skip the git call (commit stays None) -> tests 13, 16 red; call _repo_commit before the gate -> test 14 red; call it with "git" and no env -> tests 13, 16 red; record the commit on a refused run -> test 14 red; let a git failure raise, or drop ValueError from the except -> test 15 red; drop the .git check -> test 17 red; put the target path into the item detail -> tests 6, 12 red
 evidence:
   - id: E1
     kind: offline
     proves: [M1, M2, M3, N1, N2, N3]
-    intent: "With no network and fake system tools, shows that the port check ignores programs listening only on this Mac itself and reports the ones open to the network, that a dotfile which is a link to another file in your home folder is now checked while links to anywhere else, special files and broken links are still refused, that no trick between looking up a link and opening it can make it read an outside file, and that every result now carries the version of the tool that made it, with each sabotaged copy of the code caught by a named test."
+    intent: "With no network and fake system tools, shows that the port check ignores programs listening only on this Mac itself and reports the ones open to the network, that a dotfile which is a link to another file in your home folder is now checked while links to anywhere else, special files and broken links are still refused, that swapping the file or its folder for a link to somewhere else during the check cannot make it read an outside file, and that every result now carries the version of the tool that made it, with each sabotaged copy of the code caught by a named test."
   - id: E2
     kind: live
     proves: [M1, M2, M3]
@@ -492,6 +533,6 @@ interface:
   - adapters inside the package for tests: host_posture.run(entry, home_fd_path=, bins=), cli._repo_commit(root, git_bin=, env=)
 ```
 
-Pre-fix note: tests 1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13 and 16 are red on `f8c41ec` (the worker proves it on a stash of the
+Pre-fix note: tests 1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 16, 17 and 18 are red on `f8c41ec` (the worker proves it on a stash of the
 fix); tests 9, 10, 14 and 15 are green there and guard the new code; every `must_not` above has at least one test
-that is red on a named mutant, and N1 to N3 are red on `f8c41ec` through tests 1-8, 12, 13 and 16.
+that is red on a named mutant, and N1 to N3 are red on `f8c41ec` through tests 1-8, 12, 13 and 16-18.
