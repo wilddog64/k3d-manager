@@ -82,6 +82,9 @@ Operator, 2026-12-10: "Might consider adding ssh and tmux like function in next 
   v0.0.1 already meets it: it knows no agent, every item field naming one (`agent`) is optional, and with no sources it
   starts and says how to add one. Child D makes that state a success: `--once` exits 0 with a hint line (it
   exited 1 before), so a script reads the hint, not the exit code, to tell "no sources".
-- v0.0.4 Claude Code hooks as live events and the shared collector (was v0.0.2/v0.0.3).
-- v0.0.5 browser view (was v0.0.4).
+- v0.0.4 read-only multi-repo git source: every repo the AI workflow manages, its branches, worktrees, dirty state,
+  ahead/behind and head CI as `t-rex/v1` items (operator, 2026-12-11: "t-rex v0.0.4 should build git integration";
+  end goal "one view for all the projects manage by current AI workflow"). Plan: `docs/plans/t-rex-v0.0.4-git-source.md`.
+- v0.0.5 Claude Code hooks as live events and the shared collector (was v0.0.4).
+- v0.0.6 browser view (was v0.0.5).
 Build hosts (Vagrant arm64, ACG CloudFormation x86_64) when a second OS is needed.

@@ -73,7 +73,7 @@ length and is never logged; the overlay clears when the state leaves `secret`.
 | The user's terminal after a crash | left in raw mode | client panic hook and `SIGTERM`/`SIGHUP`/`SIGINT` handling restore raw mode, alternate screen, mouse capture and bracketed paste (keyboard enhancement flags too, if ever pushed). `SIGKILL` cannot be caught: after `kill -9` the shells and server survive, `reset` restores the terminal, and `t-rex attach` reattaches |
 
 Out of scope here: agent input (v0.0.3), SSH (v0.0.3), network listeners of any kind (none in v0.0.2), Claude Code
-hooks (v0.0.4). One attached client at a time in v0.0.2 (a second attach is refused with a message).
+hooks (v0.0.5). One attached client at a time in v0.0.2 (a second attach is refused with a message).
 
 ## Gates changed (Fable B6, Neon B4) — owned by child A1a
 
