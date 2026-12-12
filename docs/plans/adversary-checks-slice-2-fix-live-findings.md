@@ -1,15 +1,15 @@
 # adversary-checks slice 2 fix: loopback listeners, symlinked dotfiles, repo_commit (rev 2)
 
-**Status:** DRAFT rev 2, 2026-12-12 (Claude); Astra blind review of rev 1.1 (NOT READY, 4 blocking / 7 should) folded in; intents pending; not dispatched
+**Status:** READY rev 2, 2026-12-12 (Claude); Astra blind review of rev 1.1 (NOT READY, 4 blocking / 7 should) folded in; intents approved; DISPATCHED to Luna (slug `adc-slice2-fix-live`)
 **Approval:** operator 2026-12-12: "please fix specs" (the two live-run bugs and the symlink follow-up become one fix
 spec) and, to the question whether to follow symlinked dotfiles inside the home folder, "as you suggested"
-**Intent approval words:** pending
-**Intent approved:** pending
+**Intent approval words:** "E1, and E2 approved" (2026-12-12, after both intents were shown in full)
+**Intent approved:** operator, 2026-12-12
 **Parent:** `docs/plans/adversary-checks-slice-2-host-posture.md` (VERIFIED offline, live E2 partial; its "Follow-up
 decision: symlinked dotfiles" section announced this child). **Bugs:**
 `docs/bugs/2026-12-12-adversary-checks-listen-ports-counts-loopback-listeners.md`,
 `docs/bugs/2026-12-12-adversary-checks-host-posture-result-has-null-repo-commit.md`
-**Project:** OOB, private repo `wilddog64/adversary-checks`, branch `slice-2` (base `f8c41ec`)
+**Project:** OOB, private repo `wilddog64/adversary-checks`, branch `slice-2` (base `60940ee` = `f8c41ec` plus the capture file; code unchanged)
 **Security:** standing security track; defensive, read-only, own machines only
 
 ## Problem
@@ -473,9 +473,9 @@ before dispatch), `targets.toml`, `adversary_checks/model.py`, `adversary_checks
       listed as red there), pasted.
 - [ ] Every mutant listed in the Acceptance block was applied, its named test went red, then restored green (each
       result pasted).
-- [ ] Gitleaks pre-commit passes on the commit (no `--no-verify`).
-- [ ] One commit on `slice-2`, not pushed. Message: `fix(host-posture): ignore loopback-only listeners, follow safe
-      dotfile symlinks, record repo_commit on completed runs`.
+- [ ] No credential-shaped literal in any changed file (Claude runs the gitleaks hook at commit).
+- [ ] Changes left uncommitted in the worktree; Claude verifies, commits and lands (message: `fix(host-posture): ignore
+      loopback-only listeners, follow safe dotfile symlinks, record repo_commit`).
 - [ ] Last message lists every file changed and the test count.
 
 ## Review findings folded in (rev 1.1 -> rev 2, Astra, `docs/assets/2026-12-12-adversary-checks-fix-astra-review.md`)
