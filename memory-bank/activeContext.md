@@ -16,7 +16,9 @@ Neon run FAILED: agy 429 quota exhausted (resets ~2026-12-12 evening); run aband
 **t-rex A1b-1 CI red** (run 48901112129): child_sees_only_fds (both OS; test helper does not tolerate pushed
 pane_exited), stalled_client REAP_READY timeout (Ubuntu), sigterm EOF (macOS; suspect orderly exit's fixed 2.6 s reap
 wait drops a late pane_exited — possible M3 product bug, not reproduced: 0/8 under load on m4). Captured P2
-docs/bugs/2026-12-11-trex-a1b1-ci-red-pane-tests-timing.md; asking operator to approve fix spec + dispatch. A1b-1 spec
+docs/bugs/2026-12-11-trex-a1b1-ci-red-pane-tests-timing.md; fix spec rev 1 docs/plans/t-rex-v0.0.2-fix-a1b1-ci-timing.md
+(root cause in code: orderly_shutdown fixed 2600 ms vs SIGKILL at 2 s; fix = wait on lifecycle done, bounded; test knob
+T_REX_SERVE_KILL_AFTER_MS makes it red on pre-fix); intents pending. Scanner review: Fable running (operator "yes"). A1b-1 spec
 stays LANDED (not VERIFIED) until CI is green.
 
 **Done today (all pushed):**

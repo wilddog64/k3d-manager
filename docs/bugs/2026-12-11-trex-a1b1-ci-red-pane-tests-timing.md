@@ -6,7 +6,8 @@ real reporting gap (M3)
 **Introduced by:** t-rex A1b-1 (`b7af761`, landed with `04dc0a2`)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** yes (Neon, spec only)
-**Waiting on:** operator decision — since 2026-12-11
+**Waiting on:** dispatch — since 2026-12-11
+**Fix spec:** [`docs/plans/t-rex-v0.0.2-fix-a1b1-ci-timing.md`](../plans/t-rex-v0.0.2-fix-a1b1-ci-timing.md) (rev 1, intents pending)
 **Prior art:** not run — new code landed today; related: docs/bugs/2026-12-11-trex-tests-socket-path-too-long-under-long-tmpdir.md (different cause)
 
 ## What happened
