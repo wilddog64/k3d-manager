@@ -54,6 +54,22 @@ jobs:
       - name: Setup dependencies
         uses: ./.github/actions/setup
 
+      - name: Check hidden text
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == pull_request ]]; then
+            base="$(git merge-base "$PR_BASE_SHA" "$PR_HEAD_SHA")"
+            scripts/check-hidden-text.py --range "$base..$PR_HEAD_SHA"
+          elif [[ "$EVENT_NAME" == push ]]; then
+            base="$(git merge-base origin/main HEAD)"
+            scripts/check-hidden-text.py --range "$base..HEAD"
+          fi
+
       - name: Check generated doc blocks
         run: make docs-check
 

@@ -130,6 +130,8 @@ def test_pre_commit_plan_status_bypass(tmp_path):
     (scripts / "lib").mkdir(parents=True)
     (repo / "docs/plans").mkdir(parents=True)
     shutil.copy2(ROOT / ".githooks/pre-commit", hook)
+    shutil.copy2(ROOT / "scripts/check-hidden-text.py", scripts / "check-hidden-text.py")
+    shutil.copy2(ROOT / "scripts/lib/hidden_text.py", scripts / "lib/hidden_text.py")
     shutil.copy2(ROOT / "scripts/check-plan-status.py", scripts / "check-plan-status.py")
     (scripts / "lib/agent_rigor.sh").write_text(
         "#!/usr/bin/env bash\n_agent_audit() { return 0; }\n"

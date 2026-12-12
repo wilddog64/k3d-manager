@@ -10,6 +10,8 @@ setup() {
   chmod +x "$fixture/scripts/ci/check-commit-emails"
   cp "$root/.githooks/pre-push" "$fixture/.githooks/"
   cp "$root/.githooks/pre-commit" "$fixture/.githooks/"
+  cp "$root/scripts/check-hidden-text.py" "$fixture/scripts/check-hidden-text.py"
+  cp "$root/scripts/lib/hidden_text.py" "$fixture/scripts/lib/hidden_text.py"
   cp "$root/scripts/ci/fast_gate.sh" "$fixture/scripts/ci/"
   printf '#!/usr/bin/env bash\n_agent_audit() { return 0; }\n_agent_lint() { return 0; }\n' > "$fixture/scripts/lib/agent_rigor.sh"
   : > "$fixture/scripts/lib/system.sh"

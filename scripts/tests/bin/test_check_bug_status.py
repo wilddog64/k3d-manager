@@ -115,6 +115,8 @@ def _install_hook_repo(root):
     shutil.copy2(SCRIPT, script_dir / "check-bug-status.py")
     shutil.copytree(ROOT / "scripts" / "lib" / "hermes", script_dir / "lib" / "hermes")
     shutil.copytree(ROOT / ".githooks", root / ".githooks")
+    shutil.copy2(ROOT / "scripts" / "check-hidden-text.py", script_dir / "check-hidden-text.py")
+    shutil.copy2(ROOT / "scripts" / "lib" / "hidden_text.py", script_dir / "lib" / "hidden_text.py")
     shutil.copy2(ROOT / "scripts" / "check-bug-evidence.py", script_dir / "check-bug-evidence.py")
     (script_dir / "lib" / "system.sh").write_text("#!/usr/bin/env bash\n", encoding="utf-8")
     (script_dir / "lib" / "agent_rigor.sh").write_text(

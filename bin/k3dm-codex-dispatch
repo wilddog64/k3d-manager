@@ -1518,7 +1518,7 @@ _dispatch_status() {
 }
 
 _dispatch_land() {
-  local slug="" explicit_version="" allow=0 allow_instruction_files=0 test_set=0 no_test=0 review_pending=0 test_cmd="" landing_actor=unknown landing_model="" landing_vendor=unknown rel version task run spec current land_lock verifier_lines wait_seconds land_ts codex_ts target repo_path base instruction_from target_sha task_before target_count=0 instruction_files="" instruction_path prior_slug prior_run unnamed_prior="" superseding_slug superseding_match
+  local slug="" explicit_version="" allow=0 allow_instruction_files=0 test_set=0 no_test=0 review_pending=0 test_cmd="" landing_actor=unknown landing_model="" landing_vendor=unknown rel version task run spec current land_lock verifier_lines wait_seconds land_ts codex_ts target repo_path base instruction_from target_sha task_before target_count=0 instruction_files="" instruction_path prior_slug prior_run unnamed_prior="" superseding_slug superseding_match scanner_status
   local -a superseding=()
   local _landing_parts=""
   while (($#)); do
@@ -1580,6 +1580,19 @@ _dispatch_land() {
     _dispatch_error "instruction files require --allow-instruction-files"
   fi
   [[ -z "$(git -C "$task" status --porcelain)" ]] || _dispatch_error "worktree has uncommitted changes"
+  if python3 "$_dispatch_script_dir/../scripts/check-hidden-text.py" --repo "$task" --range "$instruction_from..HEAD"; then
+    :
+  else
+    scanner_status=$?
+    if (( scanner_status == 1 )); then
+      _dispatch_ledger_event_best_effort land_refused "$version" "$slug" --arg reason hidden_text --arg error 'hidden text found' '.reason=$reason|.error=$error'
+      _dispatch_schedule_metrics
+      _dispatch_error "hidden text found"
+    fi
+    _dispatch_ledger_event_best_effort land_refused "$version" "$slug" --arg reason hidden_text --arg detail scanner_error '.reason=$reason|.detail=$detail'
+    _dispatch_schedule_metrics
+    _dispatch_error "hidden text scanner failed"
+  fi
   [[ "$(git -C "$task" rev-list --count "origin/$target..HEAD")" -gt 0 ]] || _dispatch_error "task branch has no commits ahead of origin/$target"
   for prior_run in "$_dispatch_worktree_root/$version"/*.run; do
     [[ -f "$prior_run/landed" ]] || continue

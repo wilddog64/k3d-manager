@@ -57,6 +57,8 @@ def _fixture_repo(tmp_path):
     (root / ".githooks").mkdir()
     shutil.copy2(__file__, root / "scripts/tests/bin/test_release_milestones_drift.py")
     shutil.copy2(ROOT / ".githooks/pre-commit", root / ".githooks/pre-commit")
+    shutil.copy2(ROOT / "scripts/check-hidden-text.py", root / "scripts/check-hidden-text.py")
+    shutil.copy2(ROOT / "scripts/lib/hidden_text.py", root / "scripts/lib/hidden_text.py")
     shutil.copy2(ROOT / "Makefile", root / "Makefile")
     (root / "scripts/lib/system.sh").write_text("")
     (root / "scripts/lib/agent_rigor.sh").write_text("_agent_audit() { return 0; }\n")
