@@ -145,3 +145,10 @@ fix after `orbctl update`.
 
 Live fix (operator): approve R8, or
 `kubectl --context k3d-k3d-cluster -n monitoring delete pod -l app.kubernetes.io/name=prometheus-node-exporter`.
+
+## Recurrence (2026-12-12)
+
+Hermes incident 2026-12-12T05:01Z `hostnet_drift`: after hub nodes restarted ~39 h earlier, two node-exporter pods kept
+old IPs. Claude, read-only on m5 (`bin/k3dm-hostnet-drift --json`, 2026-12-12): `node-exporter-bwlhw` on agent-0 reports
+192.168.97.3 (node now .2, and .3 is agent-1's), `node-exporter-xzdts` on agent-2 reports .2 (node now .6). Detection
+and the allowlisted repair `r8` (`bin/k3dm-hostnet-drift --fix`) worked as designed; the repair waits for operator approval.
