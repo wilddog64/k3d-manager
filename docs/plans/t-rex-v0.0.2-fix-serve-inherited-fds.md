@@ -1,7 +1,6 @@
 # t-rex v0.0.2 fix — `serve` closes inherited descriptors before anything else; SIGTERM test dumps evidence
 
-**Status:** READY — rev 2, 2026-12-11 (Fable blind review NOT READY folded: direct close replaces re-exec; intents
-re-confirmed for rev 2)
+**Status:** READY — rev 3, 2026-12-11 (Claude, during verification of the dispatched run: the `metadata` filter is racy on macOS; see Rev 3); dispatched as `trex-v002-fix-serve-inherited-fds`, correction sent
 **Approval:** operator 2026-12-11, "yes for both" (to "Should I write the t-rex fix spec for the fd leak plus the
 permanent failure dump?")
 **Intent approval words:** "approved those two" (E1, E2), 2026-12-11; rev 2 re-confirmed "approved E1, and E2", 2026-12-11
@@ -38,6 +37,18 @@ Prototype checked by Claude on m4, 2026-12-11 (scratch worktree of `d3e3ea5`, 17
 without the change. One full run had `output_drained_while_detached` fail "server did not bind" (3 s bind wait,
 `tests/pane.rs:62-72`) right after a fresh build under load; 5/5 alone and 3/3 full runs passed after; recorded as a
 watch item, not in scope.
+
+## Rev 3 (verification finding, 2026-12-11)
+
+Luna's run (rev 2 code) passed 10 pane runs but reported intermittent "inherited descriptors remain open". Claude
+traced it on m4 in a scratch copy: first listing names `[0, 1, 2, 3, 7, 12]`, `fs::metadata("/dev/fd/12")` returned
+EBADF (errno 9) although 12 was open, so 12 was filtered out, never closed, and the second listing found it (about 1 in 3
+full pane runs with fds 7 and 12 inherited). `stat` through macOS `/dev/fd` is not reliable while many processes start.
+
+Rev 3 drops the `metadata` filter: list `/dev/fd`, keep numbers ≥ 3, drop the iterator, close every one (the listing's
+own handle is already closed; its `close` fails harmlessly). Verify with a second listing that must be exactly `[3]`
+(its own directory handle; any inherited descriptor left open pushes the handle to another number or adds one), else
+fail closed. Claude's scratch run: clippy clean; 15/15 full pane runs with fds 7 and 12 inherited, 30/30 each.
 
 ## Change
 
