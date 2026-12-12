@@ -60,6 +60,7 @@ compress.
 On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confirm worker exited; (2) run focused tests + regressions, lint, `git diff --check`, `_agent_audit`; (3) commit reviewed uncommitted changes on the task branch; (4) `bin/k3dm-codex-dispatch land --slug <slug> --test '<gates>'` (`--allow-out-of-scope` only if explicitly allowed); (5) push release branch; (6) set bug + memory-bank to `VERIFIED` with SHA and real test results; (7) stop short of `LIVE-VERIFIED` until operator evidence; give the exact safe live check. If a local-server suite fails only because the sandbox cannot bind localhost, report that and rerun with approved permission. Never infer live success from offline tests.
 
 ## Log
+- 2026-12-12 — t-rex A1b-2a rev 3 written (prototype per the writer agent: 42 lib + 33 pane tests green x3, 26 mutants red); Fable blind review running, then intents.
 - 2026-12-12 — t-rex A1b-2a rev 2: Astra round 2 NOT READY (4 blocking, all confirmed by Claude: delivered pane reappears in list, SIGTERM skips the creation gate, 6 s fallback can duplicate, full channel drops an exit before bye); rev 3 with the writer agent.
 - 2026-12-12 — t-rex A1b-2a rev 2 written (Astra's 3 blocking closed; prototype: 37 lib + 33 pane tests green x3, 19 mutants red per the writer agent); Astra round 2 running as review-trex-a1b2a-r2-astra, then intents.
 - 2026-12-12 — adversary-checks firewall-pass spec rev 2: Astra findings folded, change and 3 mutants proven in a scratch copy (95 tests OK); intents E1/E2 sent to the operator.

@@ -1,7 +1,7 @@
-# Review brief — t-rex v0.0.2 child A1b-2a exit ownership spec, rev 2 (blind, read-only)
+# Review brief — t-rex v0.0.2 child A1b-2a exit ownership spec, rev 3 (blind, read-only)
 
-**Status:** READY — 2026-12-12 (Claude); rev 2 round; rev 1 was reviewed by Astra, NOT READY
-**Reviewer:** Astra (`gpt-6.3-astra`), blind: do not read any other review output or anything in `docs/assets/`; the spec's own "Review
+**Status:** READY — 2026-12-12 (Claude); rev 3 round; Astra reviewed rev 1 and rev 2, NOT READY each time
+**Reviewer:** Fable, blind: do not read any other review output or anything in `docs/assets/`; the spec's own "Review
 findings folded in" table is fine to read.
 **Intent approval words:** "can you spec out A1b-2 and have Fable/Astra/Neon (if possible) reviewed. after that send me intents"
 **Intent approved:** operator, 2026-12-12
@@ -18,15 +18,15 @@ Review the spec read-only against the t-rex code at `/Users/cliang/src/gitrepo/p
 or file:line and a concrete failing input, interleaving or scenario, and a verdict: READY TO DISPATCH / READY WITH
 FIXES / NOT READY. Focus:
 
-- **Concurrency:** the counted `Claim` taken under the `output` lock, `admit_bye` and `closing`, the `gate` around creation
-  and the exit decision, `delivered` set by the writer, `begin_attachment` waiting for the previous writer. Find an
-  interleaving that loses, doubles or reorders an exit, leaks a counter, deadlocks, or blocks the accept loop or a new
-  client for longer than the spec says.
-- **Bounds:** 7 s, 6 s, the existing 5 s write timeout and the 500 ms wait after `bye` together: total shutdown time, and
-  the stated outcome when each bound expires.
-- **Daemon decision:** `try_begin_exit` against SIGTERM, the idle path, and a creation that arrives at the same moment.
-- **Guarantee text:** "at most once after a complete write, never lost after a failed write" holds in code and docs.
-- **Tests U1-U20, I1, I2:** deterministic on Ubuntu and macOS CI; each mutant M-a..M-s caught by its named test.
+- **Concurrency:** the counted `Claim` under the `output` lock; `admit_bye` folding the report loop, `closing` and the
+  full-channel retry; `gate` with `begin_stop` and `try_begin_exit`; `delivered` set by the writer; `begin_attachment`
+  refusing after 1 s. Find an interleaving that loses, doubles or reorders an exit, leaks a counter, deadlocks, or
+  leaves the server unable to accept a client again.
+- **Refusal path:** `handle` returning before `ready()`; the slot, the closer and `prev_writer` afterwards.
+- **Shutdown:** the shared 7 s deadline, what is dropped when it passes, SIGTERM at any point.
+- **Known test gaps the author names:** no test drives `handle`'s refusal path itself, and the `begin_stop` call in
+  `daemon.rs` has no test. Say whether each needs one before dispatch, and the smallest deterministic test if so.
+- **Tests U1-U25, I1, I2:** deterministic on Ubuntu and macOS CI; each mutant M-a..M-z caught by its named test.
 - **Scope:** Files and Contract readers complete at `96417514`; the 31 existing `tests/pane.rs` tests really unchanged; one
   worker run.
 

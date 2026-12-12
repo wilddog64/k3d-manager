@@ -1,6 +1,6 @@
 # t-rex v0.0.2 child A1b-2b — live screen updates (rev 3)
 
-**Status:** DRAFT — rev 3.1, 2026-12-12 (Claude; contract section updated to A1b-2a rev 2 after Astra's review of 2a rev 1); the live-update half of the A1b-2 rev 2 spec after both blind reviews of rev 2 (Fable NOT READY 4 blocking / 7 should; Astra `gpt-6.3-astra` NOT READY 6 blocking / 8 should) and the 2a/2b split; batch admission, the defer-on-full rule and the echo-off fixtures are prototyped and mutant-tested in a scratch copy (results below), the rest is specified, not built; one open question for the operator (OQ1); intents pending
+**Status:** DRAFT — rev 3.2, 2026-12-12 (Claude; contract section updated to A1b-2a rev 3 after Astra's second review of 2a: `admit_bye` reports exits, `begin_attachment` refuses on timeout, `begin_stop`, `delivered` hides from `list`); the live-update half of the A1b-2 rev 2 spec after both blind reviews of rev 2 (Fable NOT READY 4 blocking / 7 should; Astra `gpt-6.3-astra` NOT READY 6 blocking / 8 should) and the 2a/2b split; batch admission, the defer-on-full rule and the echo-off fixtures are prototyped and mutant-tested in a scratch copy (results below), the rest is specified, not built; one open question for the operator (OQ1); intents pending
 **Intent approval words:** pending
 **Intent approved:** pending
 **Waiting on:** operator decision
@@ -92,7 +92,7 @@ Read `memory-bank/activeContext.md` in k3d-manager, then in t-rex (after A1b-2a)
   (a `Cell` has no public constructor; a screen position is `Option<&Cell>`; `None` is a blank cell).
 - k3d-manager `docs/plans/t-rex-v0.0.2-child-a1b1-server-panes.md` §2-§4.
 
-## Contract inherited from A1b-2a rev 2 (landed; inlined)
+## Contract inherited from A1b-2a rev 3 (landed; inlined)
 
 All in `src/server/session.rs`. Names are final; this child calls them, it does not redefine them.
 
@@ -104,12 +104,14 @@ struct OutputAttachment { id: u64, closing: bool, tx: SyncSender<OutFrame>, comp
 struct QueuingGuard(Arc<AtomicUsize>);                                // Drop: fetch_sub(1)
 struct Claim { output: OutputAttachment, status: Value, _queuing: QueuingGuard }
 // Engine: creating: AtomicUsize, queuing: Arc<AtomicUsize>, gate: Mutex<()>, prev_writer: Mutex<Option<Completion>>
+// consts: CREATE_WAIT = 7 s (one shared shutdown budget), PRIOR_WRITER_WAIT = 1 s
 fn claim_exit(&self, pane: &Pane, attachment: Option<u64>) -> Option<Claim>;
 fn claim_exit_with(&self, pane: &Pane, attachment: Option<u64>, between: &dyn Fn()) -> Option<Claim>;
 fn release_exit(&self, pane: &Pane, attachment_id: u64);
 fn wait_creation(&self, limit: Duration, on_wait: &dyn Fn()) -> bool;           // CREATE_WAIT = 7 s
-fn admit_bye(&self, limit: Duration, on_wait: &dyn Fn()) -> bool;               // true = no exit was being queued
-fn begin_attachment(&self, attachment: OutputAttachment, limit: Duration, on_wait: &dyn Fn()) -> bool;   // PRIOR_WRITER_WAIT = 6 s
+fn admit_bye(&self, limit: Duration, on_wait: &dyn Fn()) -> bool;               // queues every unreported exit, then bye
+fn begin_attachment(&self, attachment: OutputAttachment, limit: Duration, on_wait: &dyn Fn()) -> bool;   // false = refused, nothing changed
+pub fn begin_stop(&self);                                                       // stopping = true under gate; daemon calls it
 pub fn try_begin_exit(&self, require_created: bool) -> bool;                    // daemon.rs calls it
 fn orderly_shutdown_with(&self, limit: Duration, seam: &dyn Fn(ShutdownPhase)); // enum ShutdownPhase { WaitingCreation, WaitingExitQueue }
 fn spawn(self: &Arc<Self>, ...) -> Result<CreateGuard, &'static str>;           // CreateGuard::pane(), publish(), Drop
@@ -131,15 +133,21 @@ fn process_request(engine: &Arc<Engine>, attachment_id: u64, kind: Option<&str>,
   id)`; sets `in_flight = Some(current id)`; increments `queuing` before releasing the `output` lock; returns a `Claim`
   whose `_queuing` guard decrements on drop. **A producer keeps the `Claim` until its send has returned** and then drops
   it; `release_exit` clears only `Some(attachment_id)`; `detach_output(id)` clears only `Some(id)`.
-- `admit_bye` admits `bye` (and sets `closing`, after which every claim is refused) only when `queuing == 0` under the
-  `output` lock, or when its limit has passed (then it still queues `bye` and returns false: an unwritten exit stays
-  reportable to the next attachment).
+- `admit_bye(limit, on_wait)` is the only place that queues exits and `bye` at shutdown: a loop; each pass takes the
+  `output` lock; if `queuing == 0` (or the deadline passed) it sets `in_flight` and `try_send`s `pane_exited` for every
+  pane with `to_report(current id)` (a failed send releases the pane and ends the pass: channel full), and only when
+  every exit was queued sets `closing` and `try_send`s `bye` (a full channel undoes `closing`); otherwise it releases the
+  lock, calls `on_wait()`, sleeps 5 ms and retries. At the deadline one last pass queues what fits and `bye` if it fits.
+  Its inline claim does not look at 2b's `announced_to`: it is the shutdown claim. Exits not queued stay reportable to
+  the next attachment.
 - A pane is `published` once its creating connection thread has attempted `pane_created` (success or failure), or its
   `CreateGuard` dropped; an unpublished pane is never reported. `creating` counts accepted creations from before the
   spawn request; `orderly_shutdown_with` waits for `creating == 0` (7 s) before it looks at panes and, if the bound
   expires, skips unpublished panes. The daemon's exit decision is `try_begin_exit`, which refuses while `creating > 0`.
-- The next attachment's handler (`begin_attachment`) waits, up to 6 s, for the previous attachment's `completed` flag
-  (set after its writer is joined) before it attaches and scans; the writer body is `writer_loop`, whose single
+- The next attachment's handler (`begin_attachment`) waits, up to 1 s, for the previous attachment's `completed` flag
+  (set after its writer is joined) before it attaches and scans; on timeout `handle` refuses the connection with the
+  existing `another client is attached` error and nothing changes (no attach, `prev_writer` unchanged), so delivery
+  ownership never moves while the old writer may still write; the writer body is `writer_loop`, whose single
   `wire::write_frame` call this child replaces by `write_entry` (item 5).
 - Lock order, extended here: **`SentState` -> `output` -> pane map -> one pane's `state` -> that pane's parser**
   (`gate` is taken alone; `after_write` takes `state`, releases it, then the map).
@@ -172,16 +180,16 @@ fn process_request(engine: &Arc<Engine>, attachment_id: u64, kind: Option<&str>,
 ### 2. Who may report an exit: `ClaimBy`
 
 ```rust
-enum ClaimBy { Direct, Updater, Shutdown }
+enum ClaimBy { Direct, Updater }
 fn claim_exit_by(&self, pane: &Pane, attachment: Option<u64>, by: ClaimBy) -> Option<Claim>
 ```
 
 Same body as 2a's `claim_exit_with` (so it also refuses a `closing` attachment and returns a `Claim` whose guard the
 producer holds until its send returns) plus one test after `to_report`, under the same `pane.state` acquisition:
 `Direct` is refused when `state.announced_to == Some(current.id)`; `Updater` is refused unless `announced_to ==
-Some(current.id)`; `Shutdown` is never refused for that reason. `queue_exit` (lifecycle thread), `report_existing_pane`
+Some(current.id)`. (There is no `Shutdown` variant: 2a's `admit_bye` claims inline and never looks at `announced_to`.) `queue_exit` (lifecycle thread), `report_existing_pane`
 and `finish_create` use `Direct` (the 2a wrapper). So the exit of a pane announced to the current attachment is reported
-only by the updater (after its final rows) or by `orderly_shutdown` after the bounded wait; it is never reported twice
+only by the updater (after its final rows) or by `admit_bye` after the bounded updater wait; it is never reported twice
 because the first claim sets `in_flight` and `to_report` is then false for the second (Fable S1).
 
 `fn owed_to_updater(&self, attachment_id: u64) -> bool` on `PaneState`: `announced_to == Some(attachment_id) &&
@@ -348,15 +356,16 @@ snapshot holds `sent` for its whole duration, so every pane's updates and exit r
 
 - 2a's `orderly_shutdown_with(limit, seam)` gains a parameter and a phase: `orderly_shutdown_with(limit: Duration,
   updater_wait: Duration, seam: &dyn Fn(ShutdownPhase))` with `ShutdownPhase::WaitingUpdater` added; the public
-  `orderly_shutdown()` calls it with `(CREATE_WAIT, UPDATER_WAIT, &|_| {})`. Order: `stopping` under `gate`, spawner
-  barrier, `Shutdown` to the lifecycle thread, `wait_creation(limit, ..)` (2a), the `live_count()` wait (existing), then
-  **new**: wait up to `updater_wait`, polling every 20 ms and calling `seam(WaitingUpdater)` each poll, until no pane
-  satisfies `owed_to_updater(current attachment id)`; then the reporting loop, which now claims with
-  `claim_exit_by(.., Shutdown)` and holds each `Claim` until its `try_send` returns; then 2a's `admit_bye(limit, ..)`;
-  then the existing 500 ms writer wait. Why the bound is safe: `UPDATER_WAIT` (6 s) exceeds the largest write timeout
-  (5 s), so if the updater has not reported by then, either the client was evicted (the claim returns `None`: nothing
-  to deliver) or the client is healthy and the updater has long finished; and the claim is atomic, so the updater's own
-  later claim is refused (`to_report` false) and it just drops the pane (U16; Fable S1, Astra S3).
+  `orderly_shutdown()` calls it with `(CREATE_WAIT, UPDATER_WAIT, &|_| {})`. Order (2a's, with one insertion):
+  `begin_stop()`, spawner barrier, `Shutdown` to the lifecycle thread, `wait_creation(limit, ..)`, the `live_count()`
+  wait (existing), then **new**: wait up to `updater_wait`, polling every 20 ms and calling `seam(WaitingUpdater)` each
+  poll, until no pane satisfies `owed_to_updater(current attachment id)`; then 2a's `admit_bye(limit - spent, ..)`, which
+  reports every remaining exit and then `bye`; then the existing 500 ms writer wait. The updater wait is not counted in
+  2a's shared 7 s budget (it is its own completion bound; it adds 6 s to the sum in 2a's worst-case table). Why the
+  bound is safe: `UPDATER_WAIT` (6 s) exceeds the largest write timeout (5 s), so if the updater has not reported by then,
+  either the client was evicted (the claim returns `None`: nothing to deliver) or the client is healthy and the updater
+  has long finished; and the claim is atomic, so the updater's own later claim is refused (`to_report` false) and it just
+  drops the pane (U16; Fable S1, Astra S3).
 - `handle` teardown order, 2a's order with one insertion: `detach_output(id)` (clears `in_flight` and `announced_to`, so a
   later attachment gets the exit through the attach-time scan); then if `sub` is set, store its stop flag and join the
   updater (the updater holds a `tx` clone and only `try_send`s, so the join is prompt); then 2a's unchanged
@@ -630,19 +639,21 @@ No `Cargo.toml`, `daemon.rs`, `listen.rs` or `wire.rs` change (the knob is gone,
   pushes are opt-in; unchanged), `snapshot()` (ignores the new `size` field), A2's client (future: subscribe, honour
   `resync`, the two snapshot errors, discard incomplete `screen` sets, keep the last screen on the F case).
 - `OutFrame` producers (each gains `more: vec![], _permit: None`): `queue_json`, `send_snapshot` (two literals),
-  `queue_exit`, `report_existing_pane`, `Engine::orderly_shutdown_with` (`pane_exited`), `Engine::admit_bye` (`bye`), the updater (new).
+  `queue_exit`, `report_existing_pane`, `Engine::admit_bye` (`pane_exited` and `bye`, 2a), the updater (new).
   Consumer: the writer thread in `handle`, which now calls `write_entry`. Grep `OutFrame {` in `src/server/session.rs`.
 - `PaneState`: new `reader_done`, `announced_to`; readers `claim_exit_by`, `owed_to_updater`, `detach_output`, the
   updater's exit step, `subscribe`. `Pane`: new `generation`, `size_epoch`; writers `feed` (reader), `resize_pane`;
   readers the updater and the subscribed snapshot.
-- `claim_exit` (2a) callers: `queue_exit`, `report_existing_pane`, `orderly_shutdown_with` (becomes `Shutdown`), 2a's unit
-  tests; the wrapper keeps the first, second and last unchanged. They now receive a `Claim` (they already hold it until
-  their send returns).
+- `claim_exit` (2a) callers: `queue_exit`, `report_existing_pane`, `finish_create`, 2a's unit tests; the wrapper keeps
+  them unchanged. They receive a `Claim` (they already hold it until their send returns). The shutdown path no longer
+  calls `claim_exit`: it is inside 2a's `admit_bye`, unchanged by this child.
 - `writer_loop` (2a): one `wire::write_frame` call, replaced by `write_entry`; `after_write` unchanged.
-- `daemon.rs` (changed by 2a to call `try_begin_exit`): unchanged by this child.
+- `daemon.rs` (changed by 2a: `try_begin_exit`, `begin_stop`): unchanged by this child.
 - `process_request` gains a parameter: one caller (`handle`). `orderly_shutdown` public signature unchanged
   (`daemon.rs` calls it); `orderly_shutdown_with` is module-private plus test seam and gains the `updater_wait` parameter (2a's tests that call it
   with `(limit, seam)` are updated to pass `UPDATER_WAIT` in the middle).
+- `handle` (2a: refuses on `begin_attachment` false, before anything of this child runs): `subscribe` and the updater start
+  only after a successful attach, so a refused connection has no `SentState` and no updater.
 - `Modes` gains `PartialEq`; `send_snapshot` reads `screen.size()` instead of `p.size` and adds `size`; `list_items` still
   reads `p.size`.
 - Env vars: none added (the rev-2 knob is removed). `MARKER_FILE` is read only by the `visible.pl` fixture.
