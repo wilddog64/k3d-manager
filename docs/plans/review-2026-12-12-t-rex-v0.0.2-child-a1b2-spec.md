@@ -1,10 +1,11 @@
-# Review brief — t-rex v0.0.2 child A1b-2 live updates spec, rev 1 (blind, read-only)
+# Review brief — t-rex v0.0.2 child A1b-2 live updates spec, rev 2 (Neon, blind, read-only)
 
-**Status:** READY — 2026-12-12 (Claude)
+**Status:** READY — 2026-12-12 (Claude); rev 2 round: Neon only (Fable and Astra reviewed rev 1)
 **Reviewer:** each of Fable, Astra (`gpt-6.3-astra`) and Neon (`gemini-4-neon-medium`, when its quota resets)
 separately and blind: do not read any other review of this spec. Reviewer-comparison run (operator 2026-12-12).
 **Intent approved:** operator, 2026-12-12
-Approval given in session ("can you spec out A1b-2 and have Fable/Astra/Neon (if possible) reviewed. after that send me intents").
+Approval given in session ("can you spec out A1b-2 and have Fable/Astra/Neon (if possible) reviewed. after that send me intents"; rev 2: "approved and aslo wait for Neon review of rev 2").
+Do not read `docs/assets/2026-12-12-t-rex-a1b2-astra-review.md` or any other review output; the spec's own "Review findings folded in" section is fine to read.
 **Spec:** [`t-rex-v0.0.2-child-a1b2-live-updates.md`](t-rex-v0.0.2-child-a1b2-live-updates.md) (in this k3d-manager repo)
 
 **Intent:** An independent reviewer confirms the A1b-2 spec is safe and buildable in one worker run: live updates
@@ -28,10 +29,13 @@ verdict: READY TO DISPATCH / READY WITH FIXES / NOT READY. Focus:
   Find an interleaving that breaks one, if any.
 - **The two deliberate changes** (opt-in `subscribe`; `resync` instead of a pushed full screen): sound? Anything A2
   would need that the protocol now lacks?
-- **Budget and sizes:** 8 frames / 4 MiB against `FRAME_QUEUE = 16` and `MAX_FRAME`; the oversized-diff rule; CPU of
-  hashing every row of a 1000×1000 pane each 16 ms tick.
-- **Tests and mutants:** each of tests 1-18 implementable, deterministic enough for CI on Ubuntu and macOS, red on
-  `96417514` as the pre-fix note says; each mutant M-a..M-n caught by its named test and not by an earlier failure.
+- **Budget and sizes:** 8 frames / 4 MiB against `FRAME_QUEUE = 16` and `MAX_FRAME`; permits released exactly once; the
+  early budget stop; the cost limiter on a 1000×1000 pane.
+- **Rev 2 additions:** `published`, `announced_to`, `in_flight: Option<u64>` and the two A1b-1 race fixes (item 2);
+  orderly-shutdown wait (item 8); the test-only delay knob (item 10). Do these hold, and do they change anything for
+  unsubscribed clients beyond what the spec admits?
+- **Tests and mutants:** each of tests 1-20 implementable, deterministic enough for CI on Ubuntu and macOS, red on
+  `96417514` as the pre-fix note says; each mutant M-a..M-q caught by its named test and not by an earlier failure.
   Flag any timing-based assertion likely to flake.
 - **Scope:** Files complete; A1b-1 tests really unchanged; fits one worker run.
 
