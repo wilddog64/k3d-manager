@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import os
 import re
 import subprocess
 import sys
@@ -14,6 +15,59 @@ from typing import Callable
 
 MARKER = re.compile(r"^<!-- (/?generated:([a-z0-9-]+)) -->[ \t]*$")
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+COVERS = re.compile(r"^<!-- covers: (.*?) -->[ \t]*$")
+COVERS_CANDIDATE = re.compile(r"^\s*<!--\s*covers")
+
+def parse_covers(text: str) -> tuple[list[tuple[int, list[str]]], list[tuple[int, str]]]:
+    lines = text.replace("\r\n", "\n").splitlines()
+    un_fenced = []
+    fence = None
+    for i, line in enumerate(lines):
+        fm = FENCE.match(line)
+        if fence:
+            if fm and fm.group(1)[0] == fence[0] and len(fm.group(1)) >= len(fence):
+                fence = None
+            continue
+        if fm:
+            fence = fm.group(1)
+            continue
+        un_fenced.append(i)
+    h1 = next((i for i in un_fenced if re.match(r"^# .+", lines[i])), None)
+    expected = None
+    if h1 is not None:
+        expected = next((i for i in range(h1 + 1, len(lines)) if lines[i].strip()), None)
+    valid, errors = [], []
+    for i, line in enumerate(lines):
+        if i not in un_fenced:
+            continue
+        if COVERS_CANDIDATE.search(line):
+            match = COVERS.fullmatch(line)
+            if i != expected or not match:
+                errors.append((i + 1, "misplaced or malformed covers line"))
+            else:
+                valid.append((i + 1, match.group(1).split()))
+    return valid, errors
+
+def check_covers(root: Path, rel: str, text: str) -> None:
+    valid, errors = parse_covers(text)
+    if errors:
+        fail(rel, *errors[0])
+    for line, globs in valid:
+        if not globs:
+            fail(rel, line, "invalid covers glob <empty>")
+        for glob in globs:
+            if glob.startswith((":", "-", "/")) or ".." in glob:
+                fail(rel, line, f"invalid covers glob {glob}")
+            env = dict(os.environ)
+            env.pop("GIT_LITERAL_PATHSPECS", None)
+            env.pop("GIT_GLOB_PATHSPECS", None)
+            try:
+                result = subprocess.run(["git", "-C", str(root), "ls-files", "-z", "--", glob],
+                                        capture_output=True, check=True, env=env)
+            except (OSError, subprocess.CalledProcessError) as exc:
+                raise ValueError(f"git ls-files failed: {exc}") from None
+            if not result.stdout:
+                fail(rel, line, f"covers glob {glob} matches no tracked file")
 
 def fail(path: str, line: int, problem: str) -> None:
     raise ValueError(f"{path}:{line}: {problem}")
@@ -164,6 +218,7 @@ def main() -> int:
         for path in tracked_docs(root):
             rel = path.relative_to(root).as_posix()
             original = path.read_text(encoding="utf-8")
+            check_covers(root, rel, original)
             blocks = parse_blocks(path, rel, original)
             lines = original.splitlines(keepends=True)
             replacements = []

@@ -551,6 +551,8 @@ Keychain. A successful result prints the branch ref and its commit; it never pri
 | `K3DM_HERMES_E2E_SCHEDULE` | `wed,sat@02:00` | Strict local-time E2E schedule |
 | `K3DM_HERMES_INVENTORY_ENABLED` | (enabled) | Set to `0` to disable the scheduled component inventory push |
 | `K3DM_HERMES_INVENTORY_INTERVAL_MIN` | `360` | Inventory push interval in minutes (minimum 60) |
+| `K3DM_HERMES_DOCS_DRIFT_ENABLED` | (enabled) | Set to `0` to disable the weekly docs drift digest |
+| `K3DM_HERMES_DOCS_DRIFT_THRESHOLD` | `10` | Minimum covered-path commits behind before a doc appears in the digest |
 | `K3DM_HERMES_APP_HEALTH_ENABLED` | (disabled) | Set to `1` to enable aggregate/probe health-delta sampling |
 | `K3DM_HERMES_APP_CONTEXT` | (unset) | Kubernetes context for the app-cluster service proxy |
 | `K3DM_HERMES_APP_KUBECONFIG` | (unset) | Optional kubeconfig path used by app-health kubectl calls |
@@ -731,6 +733,14 @@ poll continues. `bin/k3dm-hermes-setup` prints a non-fatal note when it is missi
 installer preflights only the four required credentials, never this one).
 
 ---
+
+## Weekly docs drift digest
+
+Hermes checks covered architecture docs once per ISO week and posts a digest when a doc is at least
+`K3DM_HERMES_DOCS_DRIFT_THRESHOLD` non-merge commits behind its covered code. Rewrite the doc when it
+appears; the count resets when the doc is next committed. See [Keep docs current](../howto/keep-docs-current.md)
+for `covers:` rules and the on-demand `bin/k3dm-hermes docs-drift` report. Set
+`K3DM_HERMES_DOCS_DRIFT_ENABLED=0` to disable the weekly check.
 
 ## Running the tests
 

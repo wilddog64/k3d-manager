@@ -103,6 +103,7 @@ def _hermes_scratch_home(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / ".config"))
     monkeypatch.setenv("K3DM_HERMES_HEARTBEAT_MARKER", str(tmp_path / "heartbeat.timestamp"))
     monkeypatch.setenv("K3DM_HERMES_INVENTORY_ENABLED", "0")
+    monkeypatch.setenv("K3DM_HERMES_DOCS_DRIFT_ENABLED", "0")
 
 
 @pytest.fixture(autouse=True)

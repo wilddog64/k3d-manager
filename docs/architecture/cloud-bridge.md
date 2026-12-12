@@ -1,4 +1,6 @@
 # Architecture: Cloud Session Request Bridge
+<!-- covers: bin/k3dm-cloud-bridge scripts/lib/webhook/cloud_actions.py scripts/lib/webhook/policy.py -->
+
 
 ## Purpose
 

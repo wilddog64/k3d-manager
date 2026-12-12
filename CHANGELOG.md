@@ -7,6 +7,10 @@
 - **`/ask` can read the Vault seal status again.** The wrapper allows exactly one command, the seal-status read its instructions name, when it is run as written and on its own; every other `--raw` path, altered spelling, chain or wrapper is still refused (P2).
 - **A fresh sandbox Vault gets its own random payment encryption key** instead of a fixed value published in this repo; setup stops rather than writing a malformed key, the key never appears in output or xtrace, and an existing key is kept. Two docs had credential values redacted (P2).
 
+### Added
+
+- Add architecture `covers:` checks and a weekly Hermes docs drift digest.
+
 ### Fixed
 
 - **Tests:** the ask-docs date-mode test no longer fails on a release branch whose name contains `0.`.

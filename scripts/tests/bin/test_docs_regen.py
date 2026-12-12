@@ -87,6 +87,52 @@ def test_real_repo_is_current() -> None:
     assert result.returncode == 0, result.stdout + result.stderr
 
 
+@pytest.mark.parametrize("glob", [":(exclude)x", "-x", "/abs", "a/../b"])
+def test_covers_invalid_glob_exits_2(tmp_path: Path, glob: str) -> None:
+    root = fixture(tmp_path)
+    (root / "docs/a.md").write_text(f"# Title\n\n<!-- covers: {glob} -->\n")
+    subprocess.run(["git", "-C", str(root), "add", "docs/a.md"], check=True)
+    result = run(root, "--check")
+    assert result.returncode == 2 and "invalid covers glob" in result.stderr
+
+
+def test_covers_empty_glob_list_exits_2(tmp_path: Path) -> None:
+    root = fixture(tmp_path)
+    (root / "docs/a.md").write_text("# Title\n\n<!-- covers:  -->\n")
+    subprocess.run(["git", "-C", str(root), "add", "docs/a.md"], check=True)
+    result = run(root, "--check")
+    assert result.returncode == 2 and "invalid covers glob" in result.stderr
+
+
+def test_covers_glob_matching_nothing_exits_2(tmp_path: Path) -> None:
+    root = fixture(tmp_path)
+    (root / "docs/a.md").write_text("# Title\n\n<!-- covers: missing/** -->\n")
+    subprocess.run(["git", "-C", str(root), "add", "docs/a.md"], check=True)
+    for args in ((), ("--check",)):
+        result = run(root, *args)
+        assert result.returncode == 2 and "docs/a.md:3" in result.stderr
+        assert "missing/**" in result.stderr
+
+
+def test_covers_valid_globs_pass(tmp_path: Path) -> None:
+    root = fixture(tmp_path)
+    doc = root / "docs/a.md"
+    doc.write_text("# Title\n\n<!-- covers: scripts/lib/webhook/a.py -->\n")
+    subprocess.run(["git", "-C", str(root), "add", "docs/a.md"], check=True)
+    assert run(root).returncode == 0
+    result = run(root, "--check")
+    assert result.returncode == 0 and result.stdout == ""
+
+
+@pytest.mark.parametrize("line", ["<!-- covers:bin/x -->", "<!--covers: x -->", "text\n<!-- covers: x -->", "text\n\n<!-- covers: x -->"])
+def test_misplaced_or_malformed_covers_line_exits_2(tmp_path: Path, line: str) -> None:
+    root = fixture(tmp_path)
+    (root / "docs/a.md").write_text("# Title\n\n" + line + "\n")
+    subprocess.run(["git", "-C", str(root), "add", "docs/a.md"], check=True)
+    result = run(root, "--check")
+    assert result.returncode == 2 and "misplaced or malformed covers line" in result.stderr
+
+
 def test_webhook_modules_generator(tmp_path: Path) -> None:
     root = fixture(tmp_path)
     module_dir = root / "scripts/lib/webhook"

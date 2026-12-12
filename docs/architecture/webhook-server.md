@@ -1,4 +1,6 @@
 # Webhook Server Architecture
+<!-- covers: bin/k3dm-webhook scripts/lib/webhook/** -->
+
 
 **Component:** `bin/k3dm-webhook` + `scripts/lib/webhook/`
 **Status:** The entrypoint still owns provider resolution, request validation, job

@@ -11,7 +11,7 @@ import sys
 import time
 import urllib.request
 import urllib.parse
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -1052,6 +1052,13 @@ def _poll_cycle(state, state_path, now=None, status_runner=_status_run):
                                     bats_runner=_bats_run, run_bats=run_bats)
     if digest:
         post_summary(relay, digest)
+    from hermes import docs_drift
+    drift = docs_drift.weekly_docs_drift_advisory(
+        _docs_git, _read_doc, _covered_docs, state,
+        docs_drift.iso_week(datetime.now(timezone.utc)), os.environ,
+        (lambda text: post_summary(relay, text)) if relay else None)
+    if drift in ("posted", "quiet"):
+        _save_state(state_path, state)
     # Unknown status belongs to the webhook detector, including SMS escalation.
     app_health_default_off = os.environ.get("K3DM_HERMES_APP_HEALTH_ENABLED") != "1"
     texts = pager.health_events(
@@ -1102,7 +1109,23 @@ def _poll(state, state_path, now=None, status_runner=_status_run):
 
 
 def _usage():
-    print("Usage: k3dm-hermes [approve <action-id>|list|preflight|audit|e2e <slot|now>|status]", file=sys.stderr)
+    print("Usage: k3dm-hermes [approve <action-id>|list|preflight|audit|docs-drift [--post]|e2e <slot|now>|status]", file=sys.stderr)
+
+
+def _docs_git(args):
+    env = dict(os.environ)
+    env.pop("GIT_LITERAL_PATHSPECS", None)
+    env.pop("GIT_GLOB_PATHSPECS", None)
+    return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True,
+                         timeout=30, check=True, env=env).stdout
+
+
+def _read_doc(rel):
+    return (ROOT / rel).read_text(encoding="utf-8")
+
+
+def _covered_docs():
+    return [path for path in _docs_git(["ls-files", "-z", "--", "docs/*.md", "docs/**/*.md"]).split("\0") if path]
 
 
 def main():
@@ -1136,6 +1159,26 @@ def main():
         print(digest)
         print(json.dumps(report, sort_keys=True))
         return 0
+    if args and args[0] == "docs-drift" and args[1:] in ([], ["--post"]):
+        from hermes import docs_drift
+        if os.environ.get("K3DM_HERMES_DOCS_DRIFT_ENABLED", "1") == "0":
+            print("disabled")
+            return 0
+        try:
+            threshold = docs_drift.threshold_from_env(os.environ)
+            report = docs_drift.drift_report(_docs_git, _covered_docs(), _read_doc)
+            digest = docs_drift.render_digest(report, threshold,
+                                               docs_drift.iso_week(datetime.now(timezone.utc)))
+            print(json.dumps({"threshold": threshold, "docs": report}, sort_keys=True))
+            print(digest or "no docs over threshold")
+            if args[1:] == ["--post"]:
+                relay = _keychain_secret("k3dm-slack-webhook")
+                if not relay or (digest and not post_summary(relay, digest)):
+                    return 1
+            return 0
+        except Exception as exc:
+            print(type(exc).__name__, file=sys.stderr)
+            return 1
     if args and (args[0] != "approve" or len(args) != 2):
         _usage()
         return 2

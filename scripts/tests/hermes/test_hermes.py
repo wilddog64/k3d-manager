@@ -966,6 +966,102 @@ def test_poll_heartbeat_runs_when_sensors_raise_and_push_failure_is_nonfatal(mon
     k3dm_hermes._push_hermes_heartbeat()
 
 
+def test_docs_drift_subcommand_prints_report_without_state_or_post(monkeypatch, tmp_path, capsys):
+    state_path = tmp_path / "hermes-state.json"
+    state_path.write_text('{"sentinel": true}\n', encoding="utf-8")
+    before = state_path.read_bytes()
+    monkeypatch.setenv("K3DM_HERMES_STATE", str(state_path))
+    monkeypatch.setenv("K3DM_HERMES_DOCS_DRIFT_ENABLED", "1")
+    monkeypatch.setenv("K3DM_HERMES_DOCS_DRIFT_THRESHOLD", "0")
+    monkeypatch.setattr(k3dm_hermes, "_keychain_secret", lambda _service: "stub-relay")
+    git_calls, posts = [], []
+
+    def git(args):
+        git_calls.append(args)
+        return "abc123 2026-01-01" if args[1] == "-1" else "def456 fix covered code"
+
+    monkeypatch.setattr(k3dm_hermes, "_docs_git", git)
+    monkeypatch.setattr(k3dm_hermes, "_covered_docs", lambda: ["docs/architecture/sample.md"])
+    monkeypatch.setattr(k3dm_hermes, "_read_doc", lambda _rel: "# Sample\n\n<!-- covers: src/** -->\n")
+    monkeypatch.setattr(k3dm_hermes, "post_summary", lambda relay, text: posts.append((relay, text)) or True)
+
+    monkeypatch.setattr(sys, "argv", ["k3dm-hermes", "docs-drift"])
+    assert k3dm_hermes.main() == 0
+    output = capsys.readouterr().out.splitlines()
+    report = json.loads(output[0])
+    assert report["threshold"] == 0 and report["docs"][0]["doc"] == "docs/architecture/sample.md"
+    assert output[1].startswith("Hermes docs drift (")
+    assert posts == [] and state_path.read_bytes() == before
+
+    monkeypatch.setattr(sys, "argv", ["k3dm-hermes", "docs-drift", "--post"])
+    assert k3dm_hermes.main() == 0
+    assert len(posts) == 1 and posts[0][0] == "stub-relay"
+    capsys.readouterr()
+
+    monkeypatch.setattr(k3dm_hermes, "_keychain_secret", lambda _service: "")
+    monkeypatch.setattr(sys, "argv", ["k3dm-hermes", "docs-drift", "--post"])
+    assert k3dm_hermes.main() == 1
+    assert len(posts) == 1
+    capsys.readouterr()
+
+    git_calls.clear()
+    monkeypatch.setenv("K3DM_HERMES_DOCS_DRIFT_ENABLED", "0")
+    monkeypatch.setattr(sys, "argv", ["k3dm-hermes", "docs-drift"])
+    assert k3dm_hermes.main() == 0
+    assert capsys.readouterr().out.strip() == "disabled"
+    assert git_calls == []
+
+
+def test_poll_saves_week_stamp_before_later_steps(monkeypatch, tmp_path):
+    from hermes import audit, docs_drift
+
+    state_path = tmp_path / "hermes-state.json"
+    monkeypatch.setenv("K3DM_HERMES_DOCS_DRIFT_ENABLED", "1")
+    monkeypatch.setenv("K3DM_HERMES_DOCS_DRIFT_THRESHOLD", "0")
+    monkeypatch.setattr(k3dm_hermes, "_refresh_index", lambda *_args: None)
+    monkeypatch.setattr(k3dm_hermes, "_status_due", lambda *_args: False)
+    monkeypatch.setattr(k3dm_hermes, "_run_cycle", lambda *_args, **_kwargs: ([], None))
+    monkeypatch.setattr(k3dm_hermes, "_drain_approvals", lambda *_args: {})
+    monkeypatch.setattr(k3dm_hermes, "_keychain_secret", lambda _service: "stub-relay")
+    monkeypatch.setattr(k3dm_hermes, "token_expiry_advisory", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(audit, "monthly_audit_advisory", lambda *_args, **_kwargs: None)
+    git_calls, posts = [], []
+
+    def git(args):
+        git_calls.append(args)
+        return "abc123 2026-01-01" if args[1] == "-1" else "def456 fix covered code"
+
+    monkeypatch.setattr(k3dm_hermes, "_docs_git", git)
+    monkeypatch.setattr(k3dm_hermes, "_covered_docs", lambda: ["docs/architecture/sample.md"])
+    monkeypatch.setattr(k3dm_hermes, "_read_doc", lambda _rel: "# Sample\n\n<!-- covers: src/** -->\n")
+    monkeypatch.setattr(k3dm_hermes, "post_summary", lambda relay, text: posts.append((relay, text)) or True)
+    monkeypatch.setattr(k3dm_hermes.pager, "health_events",
+                        lambda *_args: (_ for _ in ()).throw(RuntimeError("later poll step failed")))
+
+    try:
+        k3dm_hermes._poll_cycle({}, state_path, now=1000)
+    except RuntimeError as exc:
+        assert str(exc) == "later poll step failed"
+    else:
+        raise AssertionError("expected the later poll step to fail")
+    persisted = json.loads(state_path.read_text(encoding="utf-8"))
+    week = docs_drift.iso_week(k3dm_hermes.datetime.now(timezone.utc))
+    assert persisted["last_docs_drift_week"] == week
+    assert posts and posts[0][0] == "stub-relay" and posts[0][1].startswith("Hermes docs drift (")
+
+    git_calls.clear()
+    monkeypatch.setattr(k3dm_hermes, "_keychain_secret", lambda _service: "")
+    monkeypatch.setattr(k3dm_hermes, "_docs_git",
+                        lambda _args: (_ for _ in ()).throw(AssertionError("git called without relay")))
+    try:
+        k3dm_hermes._poll_cycle({}, tmp_path / "empty-relay-state.json", now=1001)
+    except RuntimeError as exc:
+        assert str(exc) == "later poll step failed"
+    else:
+        raise AssertionError("expected the later poll step to fail")
+    assert git_calls == []
+
+
 def test_status_reminder_waits_for_local_midnight(monkeypatch):
     class LocalClock:
         current = datetime(2026, 9, 16, 23, 50, tzinfo=timezone(timedelta(hours=-7)))

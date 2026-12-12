@@ -1,4 +1,6 @@
 # Architecture: Hermes Phase 1 — Read-Only Operations Monitoring (scope)
+<!-- covers: bin/k3dm-hermes scripts/lib/hermes/sensors.py scripts/lib/hermes/pager.py -->
+
 
 Scope document for the first phase of the **Hermes** event-driven operations
 automation theme (roadmap: *Hermes event-driven operations automation, candidate

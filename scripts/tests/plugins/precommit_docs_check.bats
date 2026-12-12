@@ -12,6 +12,7 @@ setup() {
   : > "$ROOT/scripts/lib/system.sh"
   : > "$ROOT/scripts/etc/agent/hardcoded-ip-allowlist"
   printf 'MAKE_TARGETS = {}\n' > "$ROOT/scripts/lib/webhook/make_targets.py"
+  printf 'x = 1\n' > "$ROOT/scripts/lib/webhook/a.py"
   printf '_POST_ROUTES = {}\n_GET_ROUTES = {}\n' > "$ROOT/bin/k3dm-webhook"
   cat > "$ROOT/docs/generated.md" <<'EOF'
 <!-- generated:webhook-monolith-size -->
@@ -23,8 +24,24 @@ EOF
   git -C "$ROOT" config user.email test@example.invalid
   git -C "$ROOT" config user.name test
   git -C "$ROOT" add .
+  python3 "$ROOT/scripts/docs-regen.py" --root "$ROOT"
+  git -C "$ROOT" add docs/generated.md
   git -C "$ROOT" commit -qm initial
   [ "$ROOT" != "$PWD" ]
+}
+
+@test "pre-commit docs-check blocks a staged doc whose covers glob matches nothing" {
+  printf '# Covered doc\n\n<!-- covers: missing/** -->\n' > "$ROOT/docs/covered.md"
+  git -C "$ROOT" add docs/covered.md
+  run bash -c 'cd "$1" && bash .githooks/pre-commit' _ "$ROOT"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"matches no tracked file"* ]]
+
+  git -C "$ROOT" reset -q --hard HEAD
+  printf '# Covered doc\n\n<!-- covers: scripts/lib/webhook/a.py -->\n' > "$ROOT/docs/covered.md"
+  git -C "$ROOT" add docs/covered.md
+  run bash -c 'cd "$1" && bash .githooks/pre-commit' _ "$ROOT"
+  [ "$status" -eq 0 ]
 }
 
 @test "pre-commit docs-check blocks a stale block when a source or generated doc is staged" {
@@ -42,10 +59,8 @@ EOF
   [[ "$output" == *"make docs-regen"* ]]
 
   git -C "$ROOT" reset -q --hard HEAD
-  printf 'x = 1\n' > "$ROOT/scripts/lib/webhook/remove.py"
-  git -C "$ROOT" add scripts/lib/webhook/remove.py
-  git -C "$ROOT" commit -qm add-module
-  git -C "$ROOT" rm -q scripts/lib/webhook/remove.py
+  printf '\n# size change\n' >> "$ROOT/bin/k3dm-webhook"
+  git -C "$ROOT" add bin/k3dm-webhook
   run bash -c 'cd "$1" && bash .githooks/pre-commit' _ "$ROOT"
   [ "$status" -eq 1 ]
   [[ "$output" == *"make docs-regen"* ]]

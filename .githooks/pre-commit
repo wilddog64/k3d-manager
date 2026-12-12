@@ -62,13 +62,13 @@ if [[ "${K3DM_SKIP_DOCS_CHECK:-0}" != "1" && -f "${SCRIPT_DIR}/docs-regen.py" ]]
    generated_changes="$(git diff --cached --name-only --diff-filter=ACMRD -- 'bin/k3dm-webhook' 'scripts/lib/webhook/' 'scripts/docs-regen.py')"
    while IFS= read -r _f; do
       [[ -n "${_f}" ]] || continue
-      if git show ":${_f}" | grep -F '<!-- generated:' >/dev/null; then
+      if git show ":${_f}" | grep -E '<!-- generated:|<!--[[:space:]]*covers' >/dev/null; then
          generated_changes="${generated_changes}${generated_changes:+$'\n'}${_f}"
       fi
    done < <(git diff --cached --name-only --diff-filter=ACMR -- '*.md')
    if [[ -n "${generated_changes}" ]]; then
       if ! python3 "${SCRIPT_DIR}/docs-regen.py" --check --root "$(git rev-parse --show-toplevel)"; then
-         echo "Pre-commit hook: generated doc block(s) stale" >&2
+         echo "Pre-commit hook: docs-check failed (stale generated block or invalid covers line)" >&2
          echo "  fix:    make docs-regen" >&2
          echo "  bypass: K3DM_SKIP_DOCS_CHECK=1 git commit ..." >&2
          exit 1
