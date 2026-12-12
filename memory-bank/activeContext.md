@@ -1,5 +1,7 @@
 ## Handoff — 2026-12-11 evening PST — START HERE
 
+2026-12-12 ~23:30Z — t-rex A1b-2a LANDED t-rex@05324821 (pushed; Claude rerun: fmt, clippy, 128 tests x3, cargo deny, 30/30 mutants red; offline_tested mark); CI x3 running for E2. Hermes reachability timeout triaged into v1.50.0 (operator "yes, please write the fix spec, review by Fable/Astra then send me intents"): fix spec rev 1 in the bug doc, reproduced through the real sensor (unknown 60.0 s -> degraded 23.2 s), Fable + Astra reviewing. Plans 3-5 rev 3 reviewed by Astra; rev 4 being written for all three; intents owed after that.
+
 **In flight (survives session exit):** t-rex A1b-1 LANDED and pushed: t-rex `v0.0.2` @ `04dc0a2` (`b7af761` feature +
 `04dc0a2` test-harness fix), mark offline_tested recorded. Waiting on t-rex CI run 48901112129 (Ubuntu + macOS); on green
 -> spec Status VERIFIED. Verify rounds: `docs/assets/2026-12-11-t-rex-a1b1-verify-round{1,2,3}.txt` (round 3 = land env).
