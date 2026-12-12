@@ -847,3 +847,15 @@ first then make the final call".
    Existing pollers poll only while a card is pending (`bin/k3dm-cloud-bridge:745`, `bin/k3dm-dispatch-recover:217`).
    Recommendation: same pattern, every 30 s only while a card is pending (about 10 lists per 5-minute card). Owed:
    operator confirms whether the Cloudflare account is Free or Paid; design for Free either way.
+
+**Operator decisions (2026-12-12, verbatim: "those three go with your recommendation. my cloudflare account is the free one"):**
+- 2 decided: the webhook reuses the existing drain URL and Keychain item (`APPROVAL_DRAIN_SERVICE`); no new credential.
+- 4 decided: `cluster-up hostinger` becomes console-only (Rule H extends to it); `cluster-refresh hostinger` stays on Slack.
+- 6 decided: the Approve card covers only `argocd-upgrade`, `cleanup-stale-sandbox confirm` and admin-level `k3dm`
+  targets; ACG `cluster-up/down/resume` and `kill` run without a card, each with one audit line.
+- 7 decided: the Cloudflare account is on the **Free** plan (1,000 KV list calls/day shared by every poller); the
+  webhook polls only while one of its cards is pending, every 30 s. Child 2 adds a test that no poll happens when nothing
+  is pending.
+- Child 1 gains `cluster-up hostinger` refusal (console text: `make up CLUSTER_PROVIDER=k3s-hostinger` from the laptop).
+  All child 2 questions are now answered; rev 3 folds these and Neon's review.
+
