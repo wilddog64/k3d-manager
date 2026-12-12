@@ -8,6 +8,7 @@ Intent re-confirm words (rev 3): "approved both" (to "Do you re-confirm scanner 
 (detection), see [`docs/security/zero-trust.md`](../security/zero-trust.md)
 **Approval:** operator 2026-12-11: "yes. also base on you tube, this is done by GitLab agent himself ..." (to "Should I
 write a security-track spec for the hidden-content scanner (pre-commit, CI and land)?")
+**Scope addition (operator 2026-12-11, "yes" to adding `scripts/tests/bin/test_check_bug_status.py` so its hook fixture copies the scanner files):** frozen run spec predates it, so land uses `--allow-out-of-scope` for that one file.
 **Repo:** k3d-manager, branch `k3d-manager-v1.50.0`
 **Follow-on (not this slice):** the same check in t-rex and lib-foundation (slice 2, through lib-foundation once a
 second repo consumes it).
