@@ -7,12 +7,13 @@ setup() {
   cp "$BATS_TEST_DIRNAME/../../../.githooks/pre-commit" "$root/.githooks/pre-commit"
   cp "$BATS_TEST_DIRNAME/../../../scripts/check-hidden-text.py" "$root/scripts/check-hidden-text.py"
   cp "$BATS_TEST_DIRNAME/../../../scripts/lib/hidden_text.py" "$root/scripts/lib/hidden_text.py"
-  printf '_agent_audit() { return 0; }\n' >"$root/scripts/lib/agent_rigor.sh"
+  printf '_agent_audit() { return 0; }\n_agent_lint() { return 0; }\n' >"$root/scripts/lib/agent_rigor.sh"
   printf '#!/bin/sh\n' >"$root/scripts/lib/system.sh"
   git -C "$root" init -q
   git -C "$root" config core.hooksPath "$root/.githooks"
   [ "$(git -C "$root" config --get core.hooksPath)" = "$root/.githooks" ]
   [ -f "$root/scripts/lib/agent_rigor.sh" ]
+  grep -q '_agent_lint' "$root/scripts/lib/agent_rigor.sh"
   git -C "$root" config user.email test@example.invalid
   git -C "$root" config user.name Test
   printf 'clean seed\n' >"$root/seed.txt"
