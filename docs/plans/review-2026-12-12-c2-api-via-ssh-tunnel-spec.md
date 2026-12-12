@@ -1,7 +1,7 @@
 # Review brief — security child c2 (Hostinger API via ssh tunnel), rev 3 spec (blind, read-only)
 
 **Status:** READY — 2026-12-12 (Claude)
-**Reviewer:** Neon (`gemini-4-neon-medium`), blind; Fable separately. High risk: live access path for the hub's app cluster.
+**Reviewer:** Neon (`gemini-4-neon-medium`), blind; Fable and Astra (`gpt-6.3-astra`, operator 2026-12-12) separately, each blind. High risk: live access path for the hub's app cluster.
 **Intent approved:** operator, 2026-12-12
 Approval given in session ("yes", to "Do you want me to read the Hostinger k3s version … and start writing c2 rev 3?"; review is part of that step).
 **Spec:** [`v1.50.0-security-public-exposure-c2-api-via-ssh-tunnel.md`](v1.50.0-security-public-exposure-c2-api-via-ssh-tunnel.md)
