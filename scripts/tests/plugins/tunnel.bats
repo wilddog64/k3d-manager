@@ -19,6 +19,10 @@ _tunnel_test_record_process() {
   printf '%s\n' "$1" >> "${BATS_TEST_TMPDIR}/pgrep.processes"
 }
 
+_tunnel_test_stub_autossh() {
+  _tunnel_autossh_path() { printf '%s\n' /usr/local/bin/autossh; }
+}
+
 setup() {
   source "${BATS_TEST_DIRNAME}/../test_helpers.bash"
   export SCRIPT_DIR="${BATS_TEST_DIRNAME}/../.."
@@ -43,13 +47,16 @@ setup() {
   declare -f pgrep >/dev/null
   declare -f pkill >/dev/null
   source "${PLUGINS_DIR}/tunnel.sh"
+  _tunnel_test_stub_autossh
 }
 
 @test "default bind is loopback via vars.sh" {
   unset TUNNEL_BIND_ADDR
   source "${PLUGINS_DIR}/tunnel.sh"
+  _tunnel_test_stub_autossh
   _tunnel_write_plist
   grep -q -- '-L 127.0.0.1:6443:localhost:6443' "${TUNNEL_FORWARD_WRAPPER_PATH}"
+  grep -q -- '/usr/local/bin/autossh' "${TUNNEL_FORWARD_WRAPPER_PATH}"
   run grep -q -- '-L 0.0.0.0:' "${TUNNEL_FORWARD_WRAPPER_PATH}"
   [ "$status" -ne 0 ]
 }
@@ -59,8 +66,10 @@ setup() {
   mkdir -p "${SCRIPT_DIR}"
   unset TUNNEL_BIND_ADDR
   source "${PLUGINS_DIR}/tunnel.sh"
+  _tunnel_test_stub_autossh
   _tunnel_write_plist
   grep -q -- '-L 127.0.0.1:6443:localhost:6443' "${TUNNEL_FORWARD_WRAPPER_PATH}"
+  grep -q -- '/usr/local/bin/autossh' "${TUNNEL_FORWARD_WRAPPER_PATH}"
   run grep -q -- '-L 0.0.0.0:' "${TUNNEL_FORWARD_WRAPPER_PATH}"
   [ "$status" -ne 0 ]
 }
@@ -69,6 +78,7 @@ setup() {
   export TUNNEL_BIND_ADDR="192.168.1.5"
   _tunnel_write_plist
   grep -q -- '-L 192.168.1.5:6443:localhost:6443' "${TUNNEL_FORWARD_WRAPPER_PATH}"
+  grep -q -- '/usr/local/bin/autossh' "${TUNNEL_FORWARD_WRAPPER_PATH}"
 }
 
 @test "invalid TUNNEL_BIND_ADDR is refused" {
@@ -89,6 +99,7 @@ setup() {
   export TUNNEL_BIND_ADDR=""
   _tunnel_write_plist
   grep -q -- '-L 127.0.0.1:6443:localhost:6443' "${TUNNEL_FORWARD_WRAPPER_PATH}"
+  grep -q -- '/usr/local/bin/autossh' "${TUNNEL_FORWARD_WRAPPER_PATH}"
 }
 
 @test "tunnel_start moves a running tunnel bound to 0.0.0.0" {
