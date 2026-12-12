@@ -47,8 +47,8 @@ stays LANDED (not VERIFIED) until CI is green.
   "skipped (symlink)". The adversary-checks main checkout is left on branch `slice-2`.
 - CVE promoter LIVE-VERIFIED; security exposure a/b1-b3 LIVE-VERIFIED.
 
-**v1.50.0 status:** plan 1 docs-drift child A and plan 2 cve-notify child A live-verified; plans 3-5 (node-tunnel
-drill, alert-intake, incident investigation) queued, need refresh. Release blocker: Hostinger exposure bug (proposed
+**v1.50.0 status:** plan 1 docs-drift child A and plan 2 cve-notify child A live-verified; plan 3 is now the paper-cut loop (operator 2026-12-12; node-tunnel
+drill moved to v1.51.0); plans 4-5 (alert-intake, incident investigation) rev 2 in progress. Release blocker: Hostinger exposure bug (proposed
 P0) — MinIO credential rotation (operator) and child c spec (6443 behind ssh tunnel, Claude). ETA ~Dec 29–Jan 2 full
 scope; trim decision at Sunday 12-13 `/release-groom`.
 
@@ -60,6 +60,7 @@ compress.
 On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confirm worker exited; (2) run focused tests + regressions, lint, `git diff --check`, `_agent_audit`; (3) commit reviewed uncommitted changes on the task branch; (4) `bin/k3dm-codex-dispatch land --slug <slug> --test '<gates>'` (`--allow-out-of-scope` only if explicitly allowed); (5) push release branch; (6) set bug + memory-bank to `VERIFIED` with SHA and real test results; (7) stop short of `LIVE-VERIFIED` until operator evidence; give the exact safe live check. If a local-server suite fails only because the sandbox cannot bind localhost, report that and rerun with approved permission. Never infer live success from offline tests.
 
 ## Log
+- 2026-12-12 — Operator "ok, go with your suggestion": paper-cut loop takes v1.50.0 plan 3's slot; node-tunnel drill → v1.51.0 (roadmap + ideas row updated). Round 1 Fable+Astra reviews of scrubber/drill/intake/capture saved to docs/assets; all NOT READY or ready-with-fixes; rev 2 writers running for all four. Drill P5 (k3s dialBackend) appended to proof file 1d2895ae.
 - 2026-12-12 — Plans 3-5 specs written (subagent drafts, Claude-checked) and pushed bc1329fd: drill A/B (proofs P1-P3 captured read-only on m5: docs/assets/2026-12-12-node-tunnel-drill-proof.txt; k3d kubeconfig flags default true, spec passes =false; k3d JSON carries join token in env, never print), alert intake A/B (canary tokens built at runtime: GitHub push protection blocked literal xoxb canary), incident capture design + A. Reviews running: Fable x4 (incl. scrubber), Astra x4; Neon x4 scheduled 03:40Z (neon-start-2.sh) after the 03:10Z pair. Lesson: no `git commit -a` while agents edit the tree (27f1f37f swept half-written plans).
 - 2026-12-12 — Operator: "then write specs, review by fable/astra/neon then send me intents" for plans 3-5 + Slack scrubber fix. Scrubber fix spec rev 1 written in the bug doc (widened: Slack webhook URLs + xapp/xoxe also unscrubbed; prototype 533 passed). Plans 3/4/5 drafts by subagents in progress. Plan 3 kept separate from break-fix (groom decides).
 - 2026-12-12 — Hub promoted to c9ae8596 (operator; tag hub-promote/20261212T141639Z; smoke: Hermes restarted, webhook up, no drift, 0 ahead). Docs drift child B LANDED 2c7f44d9+dc6fa9b5 (land 54cf1864; out-of-scope approved by operator for 3 bare-named docs), offline_tested mark on dc6fa9b5, evidence docs/assets/2026-12-12-docs-drift-b-offline-verification.txt. Live E2/E3 need the next promote. New P3 bug: dispatch Files table bare names.

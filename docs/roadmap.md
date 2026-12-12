@@ -854,11 +854,15 @@ edits a doc. Hermes also publishes per-doc drift to the hub Pushgateway for a ne
 
 Scope: [`v1.50.0-docs-drift-detection.md`](plans/v1.50.0-docs-drift-detection.md). Also queued for
 v1.50.0: [`v1.50.0-cve-remediation-terminal-notifications.md`](plans/v1.50.0-cve-remediation-terminal-notifications.md),
-[`v1.50.0-node-tunnel-fault-drill.md`](plans/v1.50.0-node-tunnel-fault-drill.md),
+the automatic paper-cut loop (spec to come: `docs/plans/v1.50.0-paper-cut-loop.md`; replaces the node-tunnel drill, see below),
 [`v1.50.0-alert-intake-draft-bugs.md`](plans/v1.50.0-alert-intake-draft-bugs.md) (a long-firing or recurring alert drafts a bug doc outside the repo for the operator to promote), and
 [`v1.50.0-autonomous-incident-investigation.md`](plans/v1.50.0-autonomous-incident-investigation.md) (advanced from v2.0.x). v1.50.0 is at its five-plan cap; test-metrics log retention moved to v1.54.0 on 2026-10-29.
 
+**Scope change (operator, 2026-12-12: "ok, go with your suggestion"):** the automatic paper-cut loop (ideas row 2026-12-12) takes plan 3's slot, because session friction that is not captured when it happens is lost; the node-tunnel fault drill moves to v1.51.0 (rev 2 redesign of the fault in progress, after the k3s source at v1.32.0+k3s1 showed the rev 1 fault cannot hit the incident's dial path).
+
 ### Candidate milestone — v1.51.0
+
+**Moved in (operator, 2026-12-12):** [`v1.50.0-node-tunnel-fault-drill.md`](plans/v1.50.0-node-tunnel-fault-drill.md) and its children, from v1.50.0 (file names keep the v1.50.0 prefix until the spec is final).
 
 **Lead item (operator, 2026-12-10: "yes, that's a good to do", choosing option (a) "web console part B first in
 v1.51.0"): finish the browser SSH console.** Part B of
