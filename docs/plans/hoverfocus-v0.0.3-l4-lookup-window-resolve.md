@@ -4,7 +4,7 @@
 fixture window had no parent, so a walk without its role check stayed green; all findings applied); not dispatched
 **Tracked:** hoverfocus (OOB repo), not a k3d-manager release.
 **Parent:** [`hoverfocus-v0.0.3-plan.md`](hoverfocus-v0.0.3-plan.md) (batch L4, added after the L3 live check)
-**Repo / branch:** `wilddog64/hoverfocus`, task branch from `v0.0.3` at `7b42f63` (L3 `3951b67`, U1 `4e66919`, F2 `7b42f63`)
+**Repo / branch:** `wilddog64/hoverfocus-private`, task branch from `v0.0.3` at `7b42f63` (L3 `3951b67`, U1 `4e66919`, F2 `7b42f63`)
 **Risk:** low (one lookup function plus a pure helper; no private API change)
 **Implementer:** Flash (`agy`, `gemini-3.8-flash-medium`). **Verifier:** Claude, from `## Acceptance` only.
 **Filed:** 2026-11-25

@@ -2,7 +2,7 @@
 
 **Status:** REVIEW BRIEF — 2026-12-06 · reviewer: Neon (`gemini-4-neon-high`), blind
 **Tracked:** hoverfocus (OOB repo), not a k3d-manager release.
-**Repo / branch:** `wilddog64/hoverfocus`, `v0.0.4` (head `ddd0fab`), read only
+**Repo / branch:** `wilddog64/hoverfocus-private`, `v0.0.4` (head `ddd0fab`), read only
 **Intent approved:** operator, 2026-12-06
 **Intent approval words:** "yes, go ahead to do that" (to: write the U3 fix spec; Neon blind review, then operator reviews intents)
 **Role:** review — change no files, start no HoverFocus, event tap or `log` command; your last message is the review. Do not read other reviewers' output.
@@ -73,7 +73,7 @@ FIXES). Under 600 words.
 **Tracked:** hoverfocus (OOB repo), not a k3d-manager release.
 **Fixes:** [`2026-11-27-hoverfocus-universal-control-border-without-keyboard-and-stale-border.md`](../hoverfocus/bugs/2026-11-27-hoverfocus-universal-control-border-without-keyboard-and-stale-border.md) (P3), border half only
 **Approval:** operator 2026-12-06 — "yes, go ahead to do that" (to: "write the fix spec for the border part, pause on leaving and wait for a click on return, as a second v0.0.4 item")
-**Repo / branch:** `wilddog64/hoverfocus`, task branch from `v0.0.4` (head `ddd0fab`, F5 landed)
+**Repo / branch:** `wilddog64/hoverfocus-private`, task branch from `v0.0.4` (head `ddd0fab`, F5 landed)
 **Risk:** low-medium (changes when hover focus runs; a wrong "away" reading pauses hover focus until one click)
 **Implementer:** Luna (codex, `gpt-6-luna`). **Verifier:** Claude, from `## Acceptance` only.
 **Filed:** 2026-12-06

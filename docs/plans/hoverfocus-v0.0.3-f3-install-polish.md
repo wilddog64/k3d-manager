@@ -6,7 +6,7 @@
 [`2026-11-26-hoverfocus-install-background-session-needs-sudo.md`](../hoverfocus/bugs/2026-11-26-hoverfocus-install-background-session-needs-sudo.md) (option 1) and
 [`2026-11-26-hoverfocus-signing-key-prompts-for-keychain-password-each-install.md`](../hoverfocus/bugs/2026-11-26-hoverfocus-signing-key-prompts-for-keychain-password-each-install.md) (option 2)
 **Approval:** operator 2026-11-29 ("approved and go with your suggestion to send to Luna"; triage of both bugs into v0.0.3)
-**Repo / branch:** `wilddog64/hoverfocus`, task branch from `v0.0.3` (head `47e2685`)
+**Repo / branch:** `wilddog64/hoverfocus-private`, task branch from `v0.0.3` (head `47e2685`)
 **Risk:** low (install path and messages; no Swift source, no Keychain writes)
 **Implementer:** Luna (codex, `gpt-6-luna`). **Verifier:** Claude, from `## Acceptance` only.
 **Filed:** 2026-11-29

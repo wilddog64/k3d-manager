@@ -1,6 +1,6 @@
 # HoverFocus v0.0.3 release PR #3 — blind review (Fable)
 
-**PR:** https://github.com/wilddog64/hoverfocus/pull/3 (head `dc9bff0`)
+**PR:** https://github.com/wilddog64/hoverfocus-private/pull/3 (head `dc9bff0`)
 **Reviewer:** Fable, blind and read-only, 2026-11-29 (agy expired; operator-approved fallback). `swift build` clean;
 `swift run hoverfocus-selftest` 148 passed. `tests/install_test.sh` and `tests/uc_probe_test.sh` not run by the reviewer.
 **Verdict:** NEEDS FIXES (findings 1 and 2 before merge, per reviewer). Claude's verification and proposed handling below.

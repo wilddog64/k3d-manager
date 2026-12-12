@@ -2,7 +2,7 @@
 
 **Status:** LIVE-VERIFIED — hoverfocus `dc9bff0` (F3, Luna; Claude-verified offline 2026-11-29: install_test.sh cases 1–14b PASS; red controls: old Makefile stops at 13a, hint line alone stops at 14a)
 **Live evidence:** 2026-11-29 · run operator-m4-f3-el1-ssh-install · env m4-air · scenario ssh-reinstall-signs-after-partition-list · commit dc9bff0 · proves fix
-**Fix commit:** dc9bff0 (wilddog64/hoverfocus, branch v0.0.3)
+**Fix commit:** dc9bff0 (wilddog64/hoverfocus-private, branch v0.0.3)
 **Priority:** P3
 **Introduced by:** HoverFocus v0.0.3 F2 (`7b42f63`, unreleased; `packaging/signing-identity.sh`)
 **Should have been caught by:** live check

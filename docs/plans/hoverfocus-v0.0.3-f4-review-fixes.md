@@ -4,9 +4,9 @@
 **Tracked:** hoverfocus (OOB repo), not a k3d-manager release.
 **Parent:** [`hoverfocus-v0.0.3-plan.md`](hoverfocus-v0.0.3-plan.md); fixes findings 1 and 2 of
 [`2026-11-29-hoverfocus-v0.0.3-pr3-blind-review.md`](../issues/2026-11-29-hoverfocus-v0.0.3-pr3-blind-review.md)
-(release PR https://github.com/wilddog64/hoverfocus/pull/3)
+(release PR https://github.com/wilddog64/hoverfocus-private/pull/3)
 **Approval:** operator 2026-11-29 ("let's go for (a)": a small F4 fix before merging PR #3)
-**Repo / branch:** `wilddog64/hoverfocus`, task branch from `v0.0.3` (head `dc9bff0`)
+**Repo / branch:** `wilddog64/hoverfocus-private`, task branch from `v0.0.3` (head `dc9bff0`)
 **Risk:** low-medium (install signing decision; one Swift line moved behind a pure helper)
 **Implementer:** Luna (codex, `gpt-6-luna`). **Verifier:** Claude, from `## Acceptance` only.
 **Filed:** 2026-11-29

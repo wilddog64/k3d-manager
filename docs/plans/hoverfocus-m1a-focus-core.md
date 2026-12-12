@@ -6,7 +6,7 @@ order tested through `StartChecks`; no event records)
 **Tracked:** hoverfocus (OOB repo), not a k3d-manager release; no `docs/ideas.md` row.
 **Parent:** [`hoverfocus-m1-prototype.md`](hoverfocus-m1-prototype.md) (design, facts, interface, file ownership).
 Where this spec and parent fact 3 differ, this spec wins (see Focus technique below).
-**Repo / branch:** `wilddog64/hoverfocus` / task branch from `m1-base` at `bef450c` (interface + M1b app shell + Apache-2.0)
+**Repo / branch:** `wilddog64/hoverfocus-private` / task branch from `m1-base` at `bef450c` (interface + M1b app shell + Apache-2.0)
 **Version:** v0.1.0
 **Risk:** low (user space; no sudo; no network); the private-API part can break on macOS updates and must fail closed
 **Implementer:** Luna (logic). **Verifier:** Claude (independent verifier from `## Acceptance` only).

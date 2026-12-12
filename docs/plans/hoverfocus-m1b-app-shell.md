@@ -4,7 +4,7 @@
 17 and the operator's icon and menu bar choices (adjudication table at the end)
 **Tracked:** hoverfocus (OOB repo), not a k3d-manager release; no `docs/ideas.md` row.
 **Parent:** [`hoverfocus-m1-prototype.md`](hoverfocus-m1-prototype.md) (design, facts, interface, file ownership)
-**Repo / branch:** `wilddog64/hoverfocus` / task branch from `m1-base` at `92ab158` (interface commit plus
+**Repo / branch:** `wilddog64/hoverfocus-private` / task branch from `m1-base` at `92ab158` (interface commit plus
 `Config.menuBarIcon`)
 **Version:** v0.1.0
 **Risk:** low (user-space app and user LaunchAgent; no sudo). The install target writes under `$HOME`; tests run it

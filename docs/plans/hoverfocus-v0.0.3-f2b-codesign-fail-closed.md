@@ -6,7 +6,7 @@
 **Parent:** [`hoverfocus-v0.0.3-plan.md`](hoverfocus-v0.0.3-plan.md); fixes
 [`2026-11-26-hoverfocus-bundle-ignores-codesign-failure.md`](../hoverfocus/bugs/2026-11-26-hoverfocus-bundle-ignores-codesign-failure.md)
 (P2, introduced by F2 `7b42f63`).
-**Repo / branch:** `wilddog64/hoverfocus`, task branch from `v0.0.3` (head `4a3940f`)
+**Repo / branch:** `wilddog64/hoverfocus-private`, task branch from `v0.0.3` (head `4a3940f`)
 **Risk:** low-medium (install path; no Keychain writes)
 **Implementer:** Luna (codex, `gpt-6-luna`).
 **Verifier:** Claude, from `## Acceptance` only.
