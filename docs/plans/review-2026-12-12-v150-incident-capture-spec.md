@@ -1,4 +1,4 @@
-# Review brief — plan 5 autonomous incident investigation, design + child A rev 2 (blind, read-only)
+# Review brief — plan 5 autonomous incident investigation, design + children A1, A2 rev 3 (read-only)
 
 **Status:** READY — 2026-12-12 (Claude)
 **Reviewers:** Fable, Astra (`gpt-6.3-astra`) and Neon (`gemini-4-neon-medium`), each blind: do not read any other review output, `memory-bank/`, or anything under `docs/assets/` named `*-review.md`.
@@ -12,10 +12,13 @@
 
 Every spec listed first under Files (the plan and its child specs; only the children are dispatched). Check them against the code, not against their own claims: is each child buildable by one worker from its spec alone; are behaviour, tests, Files and Contract readers complete and correct (grep the callers); does every `must_not` go red on pre-fix code or on a named mutant caught by exactly the named test; are intents honest about what each evidence item shows; is there any safety, security or secret-handling gap; is anything owed as external proof that the spec treats as settled?
 
+Rev 3 stores facts only, no log text, and splits the child in two. Build A1 and A2 in a scratch copy under `$TMPDIR` from the specs alone, run their tests and every mutant, and report only findings that would make a worker fail, a guarantee false, or Hermes unsafe. Say so plainly if a guarantee is stronger than it needs to be.
+
 ## Files
 
 - `docs/plans/v1.50.0-autonomous-incident-investigation.md`
 - `docs/plans/v1.50.0-autonomous-incident-investigation-child-a-evidence-capture.md`
+- `docs/plans/v1.50.0-autonomous-incident-investigation-child-a2-evidence-capture-wiring.md`
 - `bin/k3dm-hermes`
 - `scripts/lib/hermes/sensors.py`
 - `bin/public-endpoint-probe`
