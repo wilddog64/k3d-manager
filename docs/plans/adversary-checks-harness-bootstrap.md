@@ -116,6 +116,13 @@ node". Scope widens from k3d-manager to the operator's own infrastructure, home 
 6. Later as before: outside-in of public hostnames and the Hostinger VPS, `/ask` injection, private repos and
    tripwires, clusters (kube-bench, NodePort regression).
 
+### Slice order update (operator, 2026-12-12)
+
+Operator: "others go with your recommendation". The outside-in check of the Hostinger VPS and our public hostnames moves
+from "later" (item 6 above) to directly after slice 2, ahead of home Wi-Fi: it is internet-facing all day. The Beelink
+(Home Assistant) is checked from the home network in the Wi-Fi slice. Neither is a `[[host]]` row: host-posture is
+macOS-only and runs on the machine it checks. Spec owed, with the provider's scanning terms checked first.
+
 ## Slice 1 — repo bootstrap, scope guard, secret-exposure check (rev 2)
 
 ### Pre-dispatch (Claude, with operator go; a worker has no network)

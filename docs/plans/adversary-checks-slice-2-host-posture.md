@@ -242,3 +242,12 @@ Operator: "as you suggested" (the recommendation was to follow them, with limits
   `test_symlinked_file_and_parent_not_followed`, so it needs a child spec (race-safe open of the resolved path, new
   tests and mutants) and fresh intent approval before dispatch. It does not block the first live run: until it lands,
   those two files report `error` on m4.
+
+## Live E2, partial: m4 only (Claude, 2026-12-12)
+
+adversary-checks@f8c41ec (`[[host]]` rows for m2, m4, m5 added on the operator's go). Exit 1, outcome `findings`. Results
+file mode 0600; scanned for the hardware UUID, user name, token shapes and private-key text: clean. Firewall and SIP fail,
+as the intent expected. m5 and m2 runs and the operator's confirmation are owed. Two bugs found:
+`docs/bugs/2026-12-12-adversary-checks-listen-ports-counts-loopback-listeners.md` and
+`docs/bugs/2026-12-12-adversary-checks-host-posture-result-has-null-repo-commit.md`. Findings stay in the private
+results file, not here (public repo).
