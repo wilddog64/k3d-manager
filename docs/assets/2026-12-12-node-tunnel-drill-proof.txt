@@ -1,0 +1,32 @@
+# Node-tunnel drill proofs P1-P3 — captured by Claude, read-only, on the hub (m5-air.local), 2026-12-12T15:01Z
+# Fields selected explicitly: `k3d cluster list -o json` and a full `docker inspect` both carry each node's env,
+# which holds the k3s join token. Never print either raw.
+
+== P1 k3d version / docker
+k3d version v5.9.0
+k3s version v1.35.5-k3s1 (default)        # k3d's default image; the drill pins rancher/k3s:v1.32.0-k3s1 instead
+docker server 29.8.2
+
+== P1 `k3d cluster create --help` (flags the drill uses)
+ -a, --agents int Specify how many agents you want to create
+ -i, --image string Specify k3s image that you want to use for the nodes
+ --k3s-arg ARG@NODEFILTER[;@NODEFILTER] Additional args passed to k3s command (Format: ARG@NODEFILTER[;@NODEFILTER])
+ --kubeconfig-switch-context Directly switch the default kubeconfig's current-context to the new cluster's context (requires --kubeconfig-update-default) (default true)
+ --kubeconfig-update-default Directly update the default kubeconfig with the new cluster's context (default true)
+ --no-lb Disable the creation of a LoadBalancer in front of the server nodes
+ -s, --servers int Specify how many servers you want to create
+ --timeout duration Rollback changes if cluster couldn't be created in specified duration.
+ --wait Wait for the server(s) to be ready before returning. Use '--timeout DURATION' to not wait forever. (default true)
+# Both kubeconfig flags default to TRUE: the drill must pass =false for both (child A item 1 does).
+
+== P2 `k3d cluster list -o json` shape (keys only; values other than names omitted)
+top level: JSON array of clusters
+cluster keys: ['InitNode', 'agentsCount', 'agentsRunning', 'hasLoadbalancer', 'imageVolume', 'name', 'network', 'nodes', 'serversCount', 'serversRunning']
+name: k3d-cluster serversRunning: 1 agentsRunning: 3
+node keys (first 12): ['Cmd', 'ExtraHosts', 'GPURequest', 'IP', 'K3dEntrypoint', 'Memory', 'Networks', 'State', 'agentOpts', 'created', 'env', 'image']
+node names: k3d-k3d-cluster-serverlb (role loadbalancer), k3d-k3d-cluster-agent-{0,1,2} (agent), k3d-k3d-cluster-server-0 (server)
+# `.[].name` is the cluster name, so `jq -e --arg n "$drill_cluster" 'any(.[]; .name == $n)'` is correct.
+# Container naming: k3d-<cluster>-agent-<n> / -server-<n> / -serverlb.
+
+== P3 docker inspect (selected fields) on k3d-k3d-cluster-agent-0
+name=/k3d-k3d-cluster-agent-0 image=rancher/k3s:v1.32.0-k3s1 label.k3d.cluster=k3d-cluster label.k3d.role=agent startedAt=2026-12-10T19:54:51.36081796Z restartPolicy=unless-stopped
