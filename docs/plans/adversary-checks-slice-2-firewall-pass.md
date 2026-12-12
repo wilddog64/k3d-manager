@@ -1,6 +1,6 @@
 # adversary-checks slice 2 follow-up: report the firewall as pass when it is on (rev 2)
 
-**Status:** READY rev 2, 2026-12-12 (Claude); Astra blind review of rev 1 (READY WITH FIXES, 1 blocking / 2 should) folded in; intents approved; DISPATCHED to Luna (slug `adc-slice2-firewall-pass`)
+**Status:** LANDED — adversary-checks@de9aedd3 (auto: land 2026-12-12; verify pending); , 2026-12-12 (Claude); Astra blind review of rev 1 (READY WITH FIXES, 1 blocking / 2 should) folded in; intents approved; DISPATCHED to Luna (slug `adc-slice2-firewall-pass`)
 **Intent approval words:** "Yes" (2026-12-12, to "Firewall fix: approve E1 and E2?", both intents shown in full earlier)
 **Intent approved:** operator, 2026-12-12
 **Waiting on:** fix running
