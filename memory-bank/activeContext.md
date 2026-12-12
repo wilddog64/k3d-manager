@@ -7,7 +7,7 @@ Operator approvals: --allow-out-of-scope for 14 tests/fixtures/* + tests/socket.
 bugs (both LANDED in 04dc0a2, waiting on CI). Next objective: A1b-2 spec (pushed row updates).
 Lessons: spec Files rows must list globs (`tests/fixtures/*`), not dirs; rerun gates in the land env (long TMPDIR).
 
-t-rex fd-leak fix spec DRAFT docs/plans/t-rex-v0.0.2-fix-serve-inherited-fds.md (re-exec via /bin/sh closing inherited fds, no unsafe; permanent sigterm dump); intents pending, blind review next.
+t-rex fd-leak fix spec DRAFT docs/plans/t-rex-v0.0.2-fix-serve-inherited-fds.md rev 2: Fable NOT READY folded — safe nix::unistd::close(i32) in serve() before flag::register (re-exec leaked fd 10 on bash 3.2); prototype 28/28 x3 with fds 7+12; intents re-confirm owed, then dispatch.
 Child c spec DRAFT docs/plans/v1.50.0-security-public-exposure-c-api-via-ssh-tunnel.md: proofs P1-P5 on m5 owed before review (tunnel binds 0.0.0.0 today).
 Waiting-on owner stub docs/plans/process-waiting-on-names-its-owner.md for Sunday groom (81 'operator decision', 55 just untriaged; 14 dates dropped); Hostinger P0 line fixed (dispatch + **Blockers:** child c spec — Claude; MinIO rotation — operator).
 Break-fix stub: guided mode (hint ladder + answer-withheld /break-fix-coach) added to scope for Sunday groom (operator "yes").

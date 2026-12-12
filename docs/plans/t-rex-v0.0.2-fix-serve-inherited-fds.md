@@ -1,6 +1,7 @@
-# t-rex v0.0.2 fix — `serve` drops inherited descriptors before anything else; SIGTERM test dumps evidence
+# t-rex v0.0.2 fix — `serve` closes inherited descriptors before anything else; SIGTERM test dumps evidence
 
-**Status:** READY — rev 1, 2026-12-11 (Claude); intents approved; dispatch after the Fable blind review is folded
+**Status:** READY — rev 2, 2026-12-11 (Fable blind review NOT READY folded: direct close replaces re-exec; intents
+unchanged in wording, re-confirm owed before dispatch)
 **Approval:** operator 2026-12-11, "yes for both" (to "Should I write the t-rex fix spec for the fd leak plus the
 permanent failure dump?")
 **Intent approval words:** "approved those two" (E1, E2), 2026-12-11
@@ -19,32 +20,43 @@ Reproduced on m4 (2026-12-11, `d3e3ea5`): `bash -c 'exec 7</dev/null; cargo test
 child_sees_only_fds_0_to_2'` fails at `tests/pane.rs:560`; without `exec 7` it passes. GitHub runners hold such
 descriptors, so the test fails on CI on both OSes.
 
-## Why not close them in the child
+## Design (rev 2)
 
-The only hook in the pinned stack is `pty_process::blocking::Command::pre_exec` (`unsafe`, `blocking/command.rs:209`);
-`nix 0.32` `close` needs `IntoRawFd` and `fcntl` needs `AsFd` (`unistd.rs:1363`, `fcntl.rs:862`), and building either
-from a bare number is `unsafe` in std. `#![forbid(unsafe_code)]` stays.
+The server closes them itself, first thing in `serve()`, while it is single-threaded and before it opens anything
+(signal-hook's pipe comes from `flag::register`, `src/server/daemon.rs:34-43`). `nix::unistd::close` takes
+`IntoRawFd`, which std implements for `RawFd` (`i32`), so `nix::unistd::close(7)` is safe code
+(`nix-0.32.0/src/unistd.rs:1363`); `#![forbid(unsafe_code)]` stays.
+
+Rev 1 re-executed through `/bin/sh -c 'exec "$0" serve N>&-'`; Fable's review showed, and Claude reproduced, that this
+fails: macOS `/bin/sh` (bash 3.2.57) saves the closed descriptor at fd 10 and leaks it into the program
+(`/bin/sh -c 'exec 7</dev/null; exec "$0" lsfd.pl 7>&-' /usr/bin/perl` printed `open: 0 1 2 3 10`, m4 2026-12-11; 3
+is perl's own handle); dash parses `12>&-` as argument `12` plus `>&-`; and `tests/static_scan.rs` forbids `Command` and
+`"-c"` in `server/daemon.rs` (`:10`, `:72`).
+
+Prototype checked by Claude on m4, 2026-12-11 (scratch worktree of `d3e3ea5`, 17 added lines in `daemon.rs`): clippy
+`-D warnings` clean; with fds 7 and 12 inherited, `--test pane` 28/28 three runs; `static_scan` 6/6; the fd test red
+without the change. One full run had `output_drained_while_detached` fail "server did not bind" (3 s bind wait,
+`tests/pane.rs:62-72`) right after a fresh build under load; 5/5 alone and 3/3 full runs passed after; recorded as a
+watch item, not in scope.
 
 ## Change
 
-- `src/server/daemon.rs`, first statement of `serve()` (before signal registration):
-  - `inherited_fds() -> Vec<i32>`: list `/dev/fd` (macOS and Linux), drop the iterator, then keep each number ≥ 3 for
-    which `std::fs::metadata("/dev/fd/<n>")` still succeeds (this excludes the listing's own, now closed, handle).
-  - If the list is empty: continue as today.
-  - If not empty and env `T_REX_SERVE_FDS_CLEAN` is not `1`: replace the process (same pid) with
-    `/bin/sh -c 'exec "$0" serve <n1>>&- <n2>>&- …' <current_exe>` via `std::os::unix::process::CommandExt::exec`,
-    with `T_REX_SERVE_FDS_CLEAN=1` set on that `Command` (safe `Command::env`; no `env::set_var`). Numbers come only
-    from `inherited_fds()` (integers), never from input. `exec` returns only on failure: report
-    `t-rex serve: cannot drop inherited descriptors` and return 1.
-  - If not empty and `T_REX_SERVE_FDS_CLEAN=1`: report `t-rex serve: inherited descriptors remain open` and return 1
-    (fail closed, no loop).
-  - Panes keep `env_clear()`, so the marker never reaches a pane (assert in the new test).
+- `src/server/daemon.rs`:
+  - `fn inherited_fds() -> Option<Vec<i32>>`: `std::fs::read_dir("/dev/fd")`; collect numeric names; drop the
+    iterator; keep each n ≥ 3 for which `std::fs::metadata("/dev/fd/<n>")` still succeeds (this excludes the
+    listing's own, now closed, handle). `None` if `/dev/fd` cannot be read.
+  - First statement of `serve()`, before `flag::register`: for each listed n, `let _ = nix::unistd::close(n);`. Then
+    list again: if `None` or non-empty, `report("t-rex serve: inherited descriptors remain open")` and return 1 (fail
+    closed; also when `/dev/fd` is unreadable).
+  - No `Command`, no shell, no env variable, no new crate or feature.
 - `tests/pane.rs`:
-  - `Server::start_with_inherited_fd(...)`: same as `start`, but launches `/bin/sh -c 'exec 7</dev/null; exec "$0"
-    serve' <t-rex bin>` so the server inherits descriptor 7 (no change to the test process's own descriptors).
+  - `Server::start_with_inherited_fds(...)`: same as `start`, but the server is launched by
+    `bash -c 'exec 7</dev/null; exec 12>/dev/null; exec "$0" serve' <t-rex bin>` so it inherits one single-digit and
+    one two-digit descriptor (the test process's own descriptors do not change). Tests may use `Command` and `-c`
+    (`static_scan.rs:93` scans `src/` only).
   - `sigterm_hangs_up_panes_and_cleans_up`: after `wait_exit`, read every frame until EOF; on failure the assertion
-    message holds all frames, `p1`/`p2`, and `s.log_text()` (the diagnostic dump from the 2026-12-11 investigation,
-    without any server trace lines). Assertions unchanged in meaning: two `pane_exited` then `bye`.
+    message holds all frames, `p1`/`p2`, and `s.log_text()`. Assertions unchanged in meaning: two `pane_exited` then
+    `bye`. Inspection-only (no mutant): the message must carry the frames and log.
 
 ## Files
 
@@ -53,22 +65,20 @@ from a bare number is `unsafe` in std. `#![forbid(unsafe_code)]` stays.
 
 ## New tests (`tests/pane.rs`)
 
-1. `inherited_fd_never_reaches_pane` — `start_with_inherited_fd`; a pane running `fdcheck.pl` prints `FD_OK`; and
-   `envcheck`-style check that `T_REX_SERVE_FDS_CLEAN` is absent from the pane env (new fixture line or a shell `env`
-   pane). Red on `d3e3ea5` (reproduced).
-2. `inherited_fd_server_keeps_pid_and_serves` — `start_with_inherited_fd`; the pid the harness holds is the server's
-   (`getsid` equals it, as `server_runs_in_own_session`); `list` answers; SIGTERM exits 0 and removes the socket.
-3. `clean_marker_with_open_fd_fails_closed` — launch with descriptor 7 open **and** `T_REX_SERVE_FDS_CLEAN=1`: exits 1
-   within 2 s with `inherited descriptors remain open` on stderr, no socket created. Red against mutant N2.
+1. `inherited_fds_never_reach_pane` — `start_with_inherited_fds`; a pane running `fdcheck.pl` prints `FD_OK`. Red on
+   `d3e3ea5`.
+2. `inherited_fds_server_keeps_serving` — `start_with_inherited_fds`; `list` answers; a pane opens and its output is
+   read; SIGTERM exits 0 and removes the socket.
 
-Existing tests stay green unchanged except `sigterm_hangs_up_panes_and_cleans_up` (dump on failure only).
+Existing tests stay green unchanged, `tests/static_scan.rs` included (must not be edited), except
+`sigterm_hangs_up_panes_and_cleans_up` (dump on failure only).
 
 ## Rules
 
 - Gates (paste): `cargo fmt --check`; `cargo clippy --all-targets -- -D warnings`; `cargo test --locked`; `cargo deny
   check`; `cargo test --locked --test pane` 10 times, all green; all of it again with `TMPDIR` at a 98-character
-  directory **and** inside `bash -c 'exec 7</dev/null; exec 8>/dev/null; …'` (the CI condition).
-- No `unsafe`, no new crate, no change to pane spawning. LF line endings.
+  directory **and** inside `bash -c 'exec 7</dev/null; exec 12>/dev/null; …'` (the CI condition).
+- No `unsafe`, no new crate or feature, no `Command` or shell in `src/`, no change to pane spawning. LF line endings.
 
 ## Definition of Done
 
@@ -78,43 +88,40 @@ Existing tests stay green unchanged except `sigterm_hangs_up_panes_and_cleans_up
 ## What NOT to do
 
 - Do not update `memory-bank/`, commit, push, open a PR or skip hooks.
-- Do not relax `#![forbid(unsafe_code)]`, add a crate, or use `pre_exec`.
-- Do not build the `sh -c` string from anything but the integer list and `"$0"`.
+- Do not relax `#![forbid(unsafe_code)]`, add a crate or feature, use `pre_exec`, or re-exec through a shell.
+- Do not edit `tests/static_scan.rs` or `tests/fixtures/`.
+- Do not move the clean-up after `flag::register` or any other open.
 
 ## Contract readers
 
-- New env `T_REX_SERVE_FDS_CLEAN`: writer and reader `src/server/daemon.rs`; tests 1, 3. Pane env is cleared
-  (`src/server/pty.rs` `env_clear`), so no pane reads it.
-- Start-up order: `src/main.rs:33` dispatches `serve` before config load (unchanged); the re-exec happens before
-  `flag::register` (`src/server/daemon.rs:34-43`), `ensure_dir`, `listen` and `setsid`.
-- Callers that track the server pid (tests' `Server`, future `t-rex attach` auto-start): `exec` keeps the pid.
+- Start-up order: `src/main.rs:33` dispatches `serve` before config load (unchanged); the clean-up runs before
+  `flag::register` (`src/server/daemon.rs:34-43`, signal-hook opens a pipe), `ensure_dir`, `listen` and `setsid`.
+- `tests/static_scan.rs:10`, `:72` (no shell, no `Command` in server code): unchanged, must stay green.
+- Harness pid and stderr reads (`tests/pane.rs:79-84`, `:577`): unaffected (no exec, same process).
+- New stderr line `t-rex serve: inherited descriptors remain open` (exit 1): no reader yet.
 
 ## Acceptance
 
 ```yaml
 must:
   - id: M1
-    text: A pane's shell sees only descriptors 0-2 even when the process that started t-rex serve had other descriptors open.
+    text: A pane's shell sees only descriptors 0-2 even when the process that started t-rex serve had other descriptors open, single- or two-digit.
   - id: M2
-    text: The server keeps its pid through the clean-up and serves normally; with no inherited descriptors it starts exactly as before.
+    text: The server keeps running and serving normally after closing them; with none inherited it starts exactly as before.
   - id: M3
-    text: If the SIGTERM test fails, its message shows every frame received and the server log.
+    text: If the SIGTERM test fails, its message shows every frame received and the server log (inspection).
 must_not:
   - id: N1
-    text: An inherited descriptor reaches a pane.   # mutant: return early from the inherited-fd check → test 1 red (as d3e3ea5)
+    text: An inherited descriptor reaches a pane.   # red on d3e3ea5 (test 1); mutant: skip the close loop → test 1 red
   - id: N2
-    text: The server loops re-executing itself or keeps running with inherited descriptors after the marker is set.   # mutant: ignore T_REX_SERVE_FDS_CLEAN → test 3 hangs past 2 s / red
-  - id: N3
-    text: The clean-up marker reaches a pane's environment.   # mutant: drop env_clear for the marker (add it to the safe list) → test 1 red
+    text: The server runs on when descriptors could not be closed.   # mutant: skip the re-list check and close only fds < 10 → test 1 red (fd 12 reaches the pane)
 evidence:
   - id: E1
     kind: offline
-    proves: [M1, M2, M3, N1, N2, N3]
+    proves: [M1, M2, N1, N2]
     intent: "On my Mac, Claude shows a pane no longer sees a descriptor the launcher left open (it did before the fix), that the server keeps running normally, and that each sabotaged copy is caught."
   - id: E2
     kind: live
     proves: [M1]
     intent: "On GitHub, t-rex CI on the pushed fix is green on Ubuntu and macOS, three runs in a row, which also tells us whether the SIGTERM failure recurs."
-interface:
-  - env T_REX_SERVE_FDS_CLEAN (internal re-exec marker)
 ```
