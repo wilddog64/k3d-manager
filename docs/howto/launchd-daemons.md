@@ -106,7 +106,7 @@ These use `KeepAlive=true` — launchd auto-restarts them if the process exits.
 ### `com.k3d-manager.ssh-tunnel`
 - **Tool:** `autossh` (auto-reconnecting SSH)
 - **Tunnels:**
-  - `-L 0.0.0.0:6443:localhost:6443` — forward local 6443 → Hostinger k3s API
+  - `-L 127.0.0.1:6443:localhost:6443` — forward local 6443 → Hostinger k3s API
 - **Install:** `tunnel_start` (writes and bootstraps the forward and vault agents)
 - **Logs:** `/tmp/k3d-manager-tunnel.out` and `.err`; `.err` lines are UTC timestamped and logs over 5 MB rotate to `.1`.
 
@@ -119,7 +119,7 @@ These use `KeepAlive=true` — launchd auto-restarts them if the process exits.
 
 ### `com.k3d-manager.sandbox.ssh-tunnel` and `com.k3d-manager.sandbox.ssh-tunnel-vault`
 - **Tool:** `autossh` and `ssh` (auto-reconnecting SSH)
-- **Tunnels:** local `0.0.0.0:16443 → ubuntu:6443` and reverse `ubuntu:8200 → 127.0.0.1:18200`
+- **Tunnels:** local `127.0.0.1:16443 → ubuntu:6443` and reverse `ubuntu:8200 → 127.0.0.1:18200`
 - **Install:** `TUNNEL_SCOPE=sandbox tunnel_start`
 - **Logs:** `/tmp/k3d-manager-sandbox-tunnel.out`, `.err`, `-vault.out`, and `-vault.err`; error logs are UTC timestamped and rotate above 5 MB to `.1`.
 
