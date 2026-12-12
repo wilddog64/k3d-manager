@@ -1,5 +1,6 @@
 ## Handoff — 2026-12-11 evening PST — START HERE
 
+2026-12-13 ~01:00Z — Security P2 captured: docs/bugs/2026-12-12-webhook-redact-misses-tokens-joined-to-text.md (scrubber misses GitHub/Vault/Stripe/AWS/JWT/Bearer after an escaped newline; made-up values, no leak known); fix after the Slack scrub fix (same file). Alert intake rev 4 sent to Astra.
 2026-12-12 ~00:45Z (12-13) — Intents owed by the operator: Hermes reachability timeout rev 2 (Fable + Astra folded; E1, E2) and incident capture rev 4 (A1 E1; A2 E1-E3). P3 captured: Hermes copies unchecked host values. Paper-cut and alert-intake rev 4 being written.
 2026-12-12 ~23:50Z — t-rex A1b-2a VERIFIED: CI run 49034020303 green x3 on Ubuntu + macOS at 05324821. Next: A1b-2b (live updates) Neon review from 03:10Z, then intents.
 2026-12-12 ~23:30Z — t-rex A1b-2a LANDED t-rex@05324821 (pushed; Claude rerun: fmt, clippy, 128 tests x3, cargo deny, 30/30 mutants red; offline_tested mark); CI x3 running for E2. Hermes reachability timeout triaged into v1.50.0 (operator "yes, please write the fix spec, review by Fable/Astra then send me intents"): fix spec rev 1 in the bug doc, reproduced through the real sensor (unknown 60.0 s -> degraded 23.2 s), Fable + Astra reviewing. Plans 3-5 rev 3 reviewed by Astra; rev 4 being written for all three; intents owed after that.
