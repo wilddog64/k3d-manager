@@ -19,3 +19,22 @@ scripts/tests/bin/codex_dispatch_project.bats` under the `/bin/bash` 3.2 PATH sh
 
 Both pass under bash 5. Same result on the pre-L235 base, so L235 did not cause it. Root cause not investigated
 (likely a bash-3.2-only construct reached by `start` for a non-k3d-manager project, possibly the prior-art step).
+
+## Recurrence (2026-12-11, m4, wider than P2/P4)
+
+Running the ten `land` suites (`codex_dispatch*.bats`, `codex_land_pending.bats`) under `/bin/bash` 3.2 on
+`k3d-manager-v1.50.0` (scratch worktree at the scanner dispatch base) fails 8 of 127, identical with and without the
+scanner change:
+
+- `terminal and verified plan statuses stay unchanged; auto LANDED is refreshed`
+- `only one same-spec slug lands without explicit superseding`
+- `third same-spec landing names every prior round`
+- `project P2: dirused start is versioned by the project, not k3d-manager`
+- `project P4: land, abandon and resume find a dirused task from a k3d-manager release branch`
+- `prune removes landed current and earlier release tasks and branch-only leftovers`
+- `prune keeps unsafe tasks and preserves run research data`
+- `ordinary scope rules remain unchanged`
+
+All pass under bash 5. Found while verifying `security-hidden-text-scanner`; still test-only (CI and the dispatcher run
+bash 5), P3 stands.
+
