@@ -1,6 +1,6 @@
 # adversary-checks slice 2 fix: loopback listeners, symlinked dotfiles, repo_commit (rev 2)
 
-**Status:** LANDED — adversary-checks@b68007cb (auto: land 2026-12-12; verify pending); , 2026-12-12 (Claude); Astra blind review of rev 1.1 (NOT READY, 4 blocking / 7 should) folded in; intents approved; DISPATCHED to Luna (slug `adc-slice2-fix-live`)
+**Status:** LIVE-VERIFIED — adversary-checks@b68007cb on `slice-2`, 2026-12-12 (Claude: 93/93 suite, 26/26 mutants, rerun on the operator's Macs, operator confirmed; evidence in the private repo)
 **Approval:** operator 2026-12-12: "please fix specs" (the two live-run bugs and the symlink follow-up become one fix
 spec) and, to the question whether to follow symlinked dotfiles inside the home folder, "as you suggested"
 **Intent approval words:** "E1, and E2 approved" (2026-12-12, after both intents were shown in full)
