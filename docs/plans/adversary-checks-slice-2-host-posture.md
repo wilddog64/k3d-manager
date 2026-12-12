@@ -227,3 +227,18 @@ Pre-fix note: the check is new, so its tests are red before the change and the n
 check. `test_secret_exposure_unchanged_with_host_rows` is green on pre-fix too (today's `Scope.from_toml_text` reads only
 `parsed.get("target")`, `scope.py:31`, so a `[[host]]` array is ignored): it is an invariant guard that slice 1 keeps
 working, and says so in its docstring.
+
+## Follow-up decision: symlinked dotfiles (operator, 2026-12-12)
+
+Question asked: follow symlinks to the operator's own files inside the home folder, or report them as skipped?
+Operator: "as you suggested" (the recommendation was to follow them, with limits).
+
+- Today a symlinked fixed-list file is an `error` (Change, the no-symlink rule). On m4 `.zshrc` and `.zshenv` are
+  symlinks, so neither is checked. Read-only check on m4, 2026-12-12: both resolve to regular files inside the home
+  folder, owned by the operator, not group- or other-writable, so both would pass the new rule.
+- New rule: a symlinked dotfile on the fixed list is read only if its resolved target is a regular file, inside the home
+  folder, owned by the current uid. Anything else stays an `error`. Symlinked directories (`.aws`, `.ssh`) stay refused.
+- This changes the approved `must_not` "a symlink is followed at any path component" and
+  `test_symlinked_file_and_parent_not_followed`, so it needs a child spec (race-safe open of the resolved path, new
+  tests and mutants) and fresh intent approval before dispatch. It does not block the first live run: until it lands,
+  those two files report `error` on m4.
