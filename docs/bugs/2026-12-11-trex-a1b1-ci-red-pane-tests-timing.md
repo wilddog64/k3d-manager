@@ -1,12 +1,12 @@
 # t-rex `v0.0.2` CI red after A1b-1: three pane tests fail on GitHub runners, pass locally
 
-**Status:** OPEN — captured, not triaged
+**Status:** LANDED — t-rex@d3e3ea5 (2026-12-11; CI pending)
 **Priority:** P2 (proposed; Neon classifies) — CI red on `v0.0.2` blocks the next t-rex child; one failure may be a
 real reporting gap (M3)
 **Introduced by:** t-rex A1b-1 (`b7af761`, landed with `04dc0a2`)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** yes (Neon, spec only)
-**Waiting on:** dispatch — since 2026-12-11
+**Waiting on:** live check — since 2026-12-11
 **Fix spec:** [`docs/plans/t-rex-v0.0.2-fix-a1b1-ci-timing.md`](../plans/t-rex-v0.0.2-fix-a1b1-ci-timing.md) (rev 1, intents pending)
 **Prior art:** not run — new code landed today; related: docs/bugs/2026-12-11-trex-tests-socket-path-too-long-under-long-tmpdir.md (different cause)
 
@@ -37,3 +37,11 @@ under 10 CPU hogs (0 failures).
 - Test 5: wait for readiness via a marker file written by the fixture, not by polling snapshots of the 1000×1000 pane.
 - Server: orderly exit waits for the lifecycle thread to report every pane reaped (bounded, e.g. 5 s after SIGKILL)
   before queuing `bye`, instead of a fixed 2.6 s; a test forces a slow reap to prove it.
+
+## Fix
+
+Landed t-rex `d3e3ea505e8c7cf96c17ee866a99d8399c9c3df7` (dispatch `trex-v002-fix-a1b1-ci-timing`, spec rev 2). Shutdown
+wait is `kill_after() + 3000 ms`; three fixtures idle after printing; the test client buffers pushed `pane_exited`;
+the stalled-client test waits on a marker file. Verified on m4 in the land TMPDIR (98 chars): fmt, clippy, all tests,
+deny green; pane suite 10/10; new test 1 30/30 after correction 2 (it raced on pane B's pid); mutants N1, N3, N4
+caught; no orphan. Local measurement: the 1000x1000 marker takes 3.24 s, one snapshot 3.79 s. CI run 48909206791.
