@@ -1,9 +1,10 @@
 # t-rex v0.0.2 fix — `serve` drops inherited descriptors before anything else; SIGTERM test dumps evidence
 
-**Status:** DRAFT — rev 1, 2026-12-11 (Claude); intents pending operator approval; blind review next
+**Status:** READY — rev 1, 2026-12-11 (Claude); intents approved; dispatch after the Fable blind review is folded
 **Approval:** operator 2026-12-11, "yes for both" (to "Should I write the t-rex fix spec for the fd leak plus the
 permanent failure dump?")
-**Intent approved:** pending
+**Intent approval words:** "approved those two" (E1, E2), 2026-12-11
+**Intent approved:** operator, 2026-12-11
 **Bugs:** [`docs/bugs/2026-12-11-trex-serve-leaks-inherited-fds-into-panes.md`](../bugs/2026-12-11-trex-serve-leaks-inherited-fds-into-panes.md) (P2, security track);
 [`docs/bugs/2026-12-11-trex-a1b1-ci-red-pane-tests-timing.md`](../bugs/2026-12-11-trex-a1b1-ci-red-pane-tests-timing.md) (SIGTERM recurrence, unexplained)
 **Repo:** `wilddog64/t-rex`, branch `v0.0.2`, base `d3e3ea5`
@@ -109,11 +110,11 @@ evidence:
   - id: E1
     kind: offline
     proves: [M1, M2, M3, N1, N2, N3]
-    intent: "INTENT PENDING OPERATOR APPROVAL — On my Mac, Claude shows a pane no longer sees a descriptor the launcher left open (it did before the fix), that the server keeps running normally, and that each sabotaged copy is caught."
+    intent: "On my Mac, Claude shows a pane no longer sees a descriptor the launcher left open (it did before the fix), that the server keeps running normally, and that each sabotaged copy is caught."
   - id: E2
     kind: live
     proves: [M1]
-    intent: "INTENT PENDING OPERATOR APPROVAL — On GitHub, t-rex CI on the pushed fix is green on Ubuntu and macOS, three runs in a row, which also tells us whether the SIGTERM failure recurs."
+    intent: "On GitHub, t-rex CI on the pushed fix is green on Ubuntu and macOS, three runs in a row, which also tells us whether the SIGTERM failure recurs."
 interface:
   - env T_REX_SERVE_FDS_CLEAN (internal re-exec marker)
 ```
