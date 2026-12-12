@@ -35,6 +35,13 @@ verdict: READY TO DISPATCH / READY WITH FIXES / NOT READY. Focus:
   Flag any timing-based assertion likely to flake.
 - **Scope:** Files complete; A1b-1 tests really unchanged; fits one worker run.
 
+## Files
+
+- `docs/plans/t-rex-v0.0.2-child-a1b2-live-updates.md` (the spec), `docs/plans/t-rex-v0.0.2-panes.md`,
+  `docs/plans/t-rex-v0.0.2-child-a1b1-server-panes.md`
+- t-rex (read-only, absolute path above): `src/server/session.rs`, `src/wire.rs`, `tests/pane.rs`, `tests/fixtures/`,
+  `docs/ui-protocol.md`
+
 ## What NOT to Do
 
 - Read-only: do not edit any file in either repo, commit, push, open a PR, or run anything networked. You may build
