@@ -5,6 +5,7 @@
 **Approval:** operator 2026-12-12: "then write specs, review by fable/astra/neon then send me intents"
 **Intent approval words:** "then write specs, review by fable/astra/neon then send me intents" (review run only)
 **Intent approved:** operator, 2026-12-12
+**Rev 2 round:** Astra only, instead of Neon (operator, 2026-12-12: "for those three v1.50.0 can we have Astra review instead? we have that option"). Still blind.
 **Intent:** An independent reviewer confirms that drafting bug docs from alerts keeps attacker-controllable alert text as inert, scrubbed data and never writes to the repo without the operator promoting a draft.
 
 ## What to review

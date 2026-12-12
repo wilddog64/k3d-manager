@@ -1,10 +1,11 @@
-# Review brief — plan 3 automatic paper-cut loop, parent + children A-C rev 1 (blind, read-only)
+# Review brief — plan 3 automatic paper-cut loop, parent + children A-C rev 2 (blind, read-only)
 
 **Status:** READY — 2026-12-12 (Claude)
 **Reviewers:** Fable, Astra (`gpt-6.3-astra`) and Neon (`gemini-4-neon-medium`), each blind: do not read any other review output, `memory-bank/`, or anything under `docs/assets/` named `*-review.md`.
 **Approval:** operator 2026-12-12: "ok, go with your suggestion" (paper-cut loop into v1.50.0 plan 3) and "then write specs, review by fable/astra/neon then send me intents"
 **Intent approval words:** "then write specs, review by fable/astra/neon then send me intents" (review run only)
 **Intent approved:** operator, 2026-12-12
+**Rev 2 round:** Astra only, instead of Neon (operator, 2026-12-12: "for those three v1.50.0 can we have Astra review instead? we have that option"). Still blind.
 **Intent:** An independent reviewer confirms that the paper-cut loop records tool failures without ever storing a secret, never slows or breaks a tool call, keeps its store outside the repo, and only drafts bug docs for the operator to review.
 
 ## What to review
