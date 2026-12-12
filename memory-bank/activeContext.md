@@ -8,7 +8,7 @@ bugs (both LANDED in 04dc0a2, waiting on CI). Next objective: A1b-2 spec (pushed
 Lessons: spec Files rows must list globs (`tests/fixtures/*`), not dirs; rerun gates in the land env (long TMPDIR).
 
 t-rex fd-leak fix spec DRAFT docs/plans/t-rex-v0.0.2-fix-serve-inherited-fds.md rev 2: Fable NOT READY folded — safe nix::unistd::close(i32) in serve() before flag::register (re-exec leaked fd 10 on bash 3.2); prototype 28/28 x3 with fds 7+12; intents re-confirm owed, then dispatch.
-Child c spec rev 2: m5 proofs P1-P5 done (kubeconfig+ArgoCD on public IP; tunnels bind 0.0.0.0:6443/16443; SAN has localhost; host.k3d.internal reaches m5 loopback; ArgoCD v3.5.5 serverName) → bind 127.0.0.1, serverName localhost. Readers (grep) + 7 named tests + N3 written; intents pending.
+Child c spec rev 2: m5 proofs P1-P5 done (kubeconfig+ArgoCD on public IP; tunnels bind 0.0.0.0:6443/16443; SAN has localhost; host.k3d.internal reaches m5 loopback; ArgoCD v3.5.5 serverName) → bind 127.0.0.1, serverName localhost. Fable NOT READY (6 missed readers: CVE jobs no tls-server-name, hub_recovery exporter seed, Vault kubernetes_host/TokenReview, Hermes stale-ACG marker, tunnel_start no-op, refresh skips merge) — rework; propose split c1 bind-loopback / c2 route via tunnel.
 t-rex fd fix rev 2 DISPATCHED (slug trex-v002-fix-serve-inherited-fds, Luna).
 Waiting-on owner stub docs/plans/process-waiting-on-names-its-owner.md for Sunday groom (81 'operator decision', 55 just untriaged; 14 dates dropped); Hostinger P0 line fixed (dispatch + **Blockers:** child c spec — Claude; MinIO rotation — operator).
 Break-fix stub: guided mode (hint ladder + answer-withheld /break-fix-coach) added to scope for Sunday groom (operator "yes").
