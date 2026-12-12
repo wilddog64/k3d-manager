@@ -251,3 +251,9 @@ as the intent expected. m5 and m2 runs and the operator's confirmation are owed.
 `docs/bugs/2026-12-12-adversary-checks-listen-ports-counts-loopback-listeners.md` and
 `docs/bugs/2026-12-12-adversary-checks-host-posture-result-has-null-repo-commit.md`. Findings stay in the private
 results file, not here (public repo).
+
+## Live E2, m2 and m5 (Claude, 2026-12-12, on the operator's "yes, please")
+
+adversary-checks@f8c41ec cloned on both (branch `slice-2`), Python 3.15.3. Both exit 1, outcome `findings`; results mode 0600,
+leak scan clean on both. Firewall fails on both and SIP passes on both, as the intent expected. With m4 all three runs are
+done; the operator's confirmation that the failures match expectations is still owed before LIVE-VERIFIED.
