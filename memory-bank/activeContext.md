@@ -15,7 +15,7 @@ dispatched (slug review-hidden-text-scanner-spec, brief docs/plans/review-2026-1
 Neon run FAILED: agy 429 quota exhausted (resets ~2026-12-12 evening); run abandoned. Operator "yes" to Fable. Fable rev 2: NOT READY (6 blocking, incl. B1: Claude's own spec held a literal
 U+200B — tool-call JSON decodes escapes). All verified and folded → rev 3; asset docs/assets/2026-12-11-security-hidden-text-scanner-fable-review.md;
 Fable re-review of rev 3: NOT READY (5 blocking, all verified) → rev 4 (strict hidden-region rule, dispatcher-install
-scanner, --text diffs, Cc ban; 3 docs cleaned of ESC/BS); Fable final check READY WITH FIXES (0 sweep findings, 0 on CI push range) → rev 4.1; dispatching to Luna; intents re-confirmed ("approved both"). Baseline: 0 Cf chars, 67 structural HTML comments.
+scanner, --text diffs, Cc ban; 3 docs cleaned of ESC/BS); Fable final check READY WITH FIXES (0 sweep findings, 0 on CI push range) → rev 4.1; DISPATCHED to Luna (slug security-hidden-text-scanner, codex gpt-6-luna, 2026-12-11); intents re-confirmed ("approved both"). Baseline: 0 Cf chars, 67 structural HTML comments.
 **t-rex A1b-1 CI red** (run 48901112129): child_sees_only_fds (both OS; test helper does not tolerate pushed
 pane_exited), stalled_client REAP_READY timeout (Ubuntu), sigterm EOF (macOS; suspect orderly exit's fixed 2.6 s reap
 wait drops a late pane_exited — possible M3 product bug, not reproduced: 0/8 under load on m4). Captured P2
