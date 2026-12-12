@@ -62,7 +62,8 @@ report fail or unknown for `firewall` and `firewall-stealth`, never pass.
    duplicates or bad values raise `ValueError` at load (fail closed, exit 2). New
    `Scope.require_host(name, platform_uuid) -> HostEntry` raises `ScopeRefused` unless both byte-equal one row.
    `secret-exposure` only ever reads `[[target]]` (kind `own`, unchanged: unknown kinds still load and are refused
-   with exit 3); `host-posture` only ever reads `[[host]]`.
+   with exit 3); `host-posture` only ever reads `[[host]]`. (Clarified 2026-12-12: "reads" means
+   "takes its authority from". The file is parsed as a whole, and a malformed row of either kind stops both checks.)
 3. **CLI** (`adversary_checks/cli.py`): `run host-posture` takes neither `--target` nor `--all` (either one → usage
    error, exit 2); `run secret-exposure` still requires exactly one. Order for host-posture: run `scutil`, then `ioreg`
    (both through the check's validated absolute paths), then `require_host`; **no other command and no file read happen

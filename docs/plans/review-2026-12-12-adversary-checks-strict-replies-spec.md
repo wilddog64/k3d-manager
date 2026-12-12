@@ -1,4 +1,4 @@
-# Review brief — adversary-checks strict replies spec, rev 1 (blind, read-only)
+# Review brief — adversary-checks strict replies spec, rev 2 recheck (read-only)
 
 **Status:** READY — 2026-12-12 (Claude)
 **Reviewer:** Astra (`gpt-6.3-astra`), blind
@@ -16,7 +16,8 @@ section or file:line and a concrete failing input, plus a verdict: READY / READY
 - Apply the diff in a copy under `$TMPDIR` and run the suite. Does it close every row of the Problem table, and does any
   input still give a wrong `pass`, leak an identity, or crash the run?
 - Does it make any reply or listener row that macOS really prints `unknown`?
-- Is each of tests 1-9 red at `de9aedd`, and is each mutant a-k red on its named test?
+- Is each of tests 1-9 red at `de9aedd`, and is each of the fifteen mutants red on its named test?
+- Are the rev 1 findings closed (see Review dispositions)? Report only what still fails or what rev 2 introduced.
 - Is the "S2, no change" reasoning sound?
 
 ## Files
@@ -24,6 +25,7 @@ section or file:line and a concrete failing input, plus a verdict: READY / READY
 - `docs/plans/adversary-checks-slice-2-strict-replies.md`
 - `docs/plans/adversary-checks-slice-2-host-posture.md`
 - `docs/assets/2026-12-12-adversary-checks-pr5-astra-review.md`
+- `docs/assets/2026-12-12-adversary-checks-strict-replies-r1-astra-review.md`
 
 ## What NOT to Do
 
