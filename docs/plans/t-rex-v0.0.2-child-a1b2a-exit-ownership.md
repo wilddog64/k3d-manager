@@ -1,6 +1,6 @@
 # t-rex v0.0.2 child A1b-2a — exit ownership, delivery and publication (fixes races that exist today)
 
-**Status:** LANDED — t-rex@05324821 (auto: land 2026-12-12; verify pending); rev 4, 2026-12-12 (Claude); rev 3 got a blind review from Fable: READY WITH FIXES, 1 blocking / 2 should / 8 nit, all folded in below (rev 2 had Astra NOT READY 4/4/2, rev 1 NOT READY 3/5/2); rev 4 is prototyped end to end in a scratch copy with real results (below); the rev 3 to rev 4 delta was checked by Claude against Fable's findings and the code; intents approved
+**Status:** VERIFIED 2026-12-12 — t-rex@05324821; E1: 128 tests x3 and 30 of 30 mutants red (Claude, m4); E2: CI green x3 Ubuntu + macOS (`docs/assets/2026-12-12-trex-a1b2a-ci-green-x3.txt`); rev 4, 2026-12-12 (Claude); rev 3 got a blind review from Fable: READY WITH FIXES, 1 blocking / 2 should / 8 nit, all folded in below (rev 2 had Astra NOT READY 4/4/2, rev 1 NOT READY 3/5/2); rev 4 is prototyped end to end in a scratch copy with real results (below); the rev 3 to rev 4 delta was checked by Claude against Fable's findings and the code; intents approved
 **Intent approval words:** "approved" (2026-12-12, to "Do you approve E1, with the 7-second shutdown sentence added, and E2 for t-rex exit handling?", both intents shown in full)
 **Intent approved:** operator, 2026-12-12
 **Waiting on:** dispatch

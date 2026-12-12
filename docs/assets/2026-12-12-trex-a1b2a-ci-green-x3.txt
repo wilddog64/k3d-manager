@@ -1,0 +1,9 @@
+artifact: t-rex 05324821e9c0a22ea1aa954dc92157633b6a6a94
+environment: GitHub CI, ubuntu-latest and macos-latest
+command: gh run rerun 49034020303, three attempts
+rc: 0
+---
+run 49034020303
+attempt 1: success | gates (macos-latest)=success, gates (ubuntu-latest)=success
+attempt 2: success | gates (ubuntu-latest)=success, gates (macos-latest)=success
+attempt 3: success | gates (macos-latest)=success, gates (ubuntu-latest)=success
