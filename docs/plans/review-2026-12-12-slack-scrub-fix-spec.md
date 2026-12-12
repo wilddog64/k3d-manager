@@ -4,6 +4,9 @@
 **Reviewers:** Fable, Astra (`gpt-6.3-astra`) and Neon (`gemini-4-neon-medium`), each blind: do not read any other
 review output, `memory-bank/`, or anything under `docs/assets/` named `*-review.md`.
 **Approval:** operator 2026-12-12: "then write specs, review by fable/astra/neon then send me intents"
+**Intent approval words:** "then write specs, review by fable/astra/neon then send me intents" (review run only)
+**Intent approved:** operator, 2026-12-12
+**Intent:** An independent reviewer confirms the Slack scrubber fix spec hides every real Slack secret shape without mangling ordinary text, and that its tests would catch a broken fix.
 
 ## What to review
 
