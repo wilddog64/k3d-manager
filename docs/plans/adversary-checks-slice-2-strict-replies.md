@@ -1,6 +1,6 @@
 # adversary-checks slice 2 follow-up: exact replies, strict gate and safe results folder (rev 3)
 
-**Status:** READY — rev 3, 2026-12-12 (Claude); Astra reviewed rev 1 (3 blocking / 3 should / 1 nit, all folded) and rechecked rev 2 (2 blocking / 2 should, dispositions below); intents approved
+**Status:** LANDED — adversary-checks@c9cf29ce (auto: land 2026-12-12; verify pending); rev 3, 2026-12-12 (Claude); Astra reviewed rev 1 (3 blocking / 3 should / 1 nit, all folded) and rechecked rev 2 (2 blocking / 2 should, dispositions below); intents approved
 **Waiting on:** dispatch — since 2026-12-12
 **Intent approval words:** "approved" (2026-12-12, to "Do you approve E1 (now sixteen sabotaged copies) and E2 for the adversary-checks strict-replies fix?", both intents shown in full)
 **Intent approved:** operator, 2026-12-12
