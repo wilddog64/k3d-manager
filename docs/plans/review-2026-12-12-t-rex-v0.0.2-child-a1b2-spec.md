@@ -24,7 +24,8 @@ FIXES / NOT READY. Focus:
 - **Defer-on-full:** skipping an update without a resync really leaves the client's baseline valid; rotation is fair.
 - **Sizes:** 8 entries and 4 MiB against `FRAME_QUEUE = 16` and `MAX_FRAME`; a 1000x1000 pane; the duty cycle.
 - **Tests and mutants:** deterministic on Ubuntu and macOS CI; each mutant caught by its named test.
-- **Scope:** does it fit one worker run, and if not, where should it be cut? Files and Contract readers complete?
+- **Final screen on exit:** a pane with no baseline gets its final screen pushed as one entry before `pane_exited`.
+- **Scope:** is the proposed cut into 2b-1 and 2b-2 right, and does each part land green on its own? Files and Contract readers complete?
 
 ## Files
 

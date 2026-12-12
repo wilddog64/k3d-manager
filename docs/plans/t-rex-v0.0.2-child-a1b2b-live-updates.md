@@ -19,44 +19,26 @@ size, cursor and terminal modes. An update is always whole: it is one entry in t
 client that falls behind never slows a pane and never grows the server without bound: an update that cannot be queued is
 simply skipped and the next one, computed against the same unchanged baseline, covers it. A client is told to `resync`
 (and answers with an ordinary `snapshot`) in exactly three cases: first announcement of an existing pane, a size change,
-and one update larger than 4 MiB. A pane's last output reaches a subscriber as `rows` before its `pane_exited`, with one
-exception chosen by the operator (item F). A client that never sends `subscribe` keeps A1b-1's protocol (plus the `size`
+and one update larger than 4 MiB. A pane's last output reaches a subscriber before its `pane_exited`: as `rows`, or, when the pane had no baseline (a
+`resync` outstanding or unsent), as one complete `screen` set; the only case in which a last screen is lost is a final
+update or screen over 4 MiB (decisions F and OQ1). A client that never sends `subscribe` keeps A1b-1's protocol (plus the `size`
 field on `screen` and 2a's exit fixes).
 
 Out of scope: the UI client (`t-rex attach`, A2), `clean_cell` and containment (B1), scroll-region optimisation (a
 scroll resends every visible row), secret-state detection (C), any test-only environment knob (this revision has none).
 
-## Operator decision on the last screen (item F) and what it means for every text
+## Operator decisions on the last screen (F and OQ1), and what they mean for every text
 
-Recorded 2026-12-12, operator, words "go with your recommendation". The recommendation, as Claude gave it: a pane's last
-screen may be lost in exactly one case — **a single update over 4 MiB with the program exiting at once**; the client keeps
-the last screen it has and shows the pane as ended. In every other case the final rows precede `pane_exited`. Where this
-spec says "final rows precede `pane_exited`" it means "except that one case, and except OQ1 below if the operator answers
-it that way". Acceptance M3, N5, the tests (U12, U13, U14, I9, I13) and the `docs/ui-protocol.md` text all use this
-wording; do not state the guarantee more strongly anywhere.
+- **F** (2026-12-12, operator, words "go with your recommendation"): a pane's last screen may be lost in one case, a single
+  update over 4 MiB with the program exiting at once; the client keeps the last screen it has and shows the pane as ended.
+- **OQ1** (2026-12-12, operator, answer "Yes" to: "t-rex: send a program's final screen if it exits just after you
+  connect or resize?"): when a pane exits while it has no baseline (phase `NeedResync` or `ResyncSent`: first
+  announcement, size change, over-budget update), the server first pushes the pane's final screen, then `pane_exited`.
+  If that final screen is itself over 4 MiB, rule F applies.
 
-## Open question for the operator (OQ1) — a second case where the last screen can be lost
-
-**Facts (code at `96417514`, design in this spec).** A `resync` is outstanding in three situations: right after
-`subscribe` for each existing pane (first announcement), after a size change, and after an over-budget update. While a
-pane is in one of those states the server has no baseline to diff against, and ordinary updates for it are suppressed
-until the client answers with `snapshot` (item 4, Astra S2). If the pane's program exits in that window, `pane_exited` is
-sent at once, without final rows, because there is nothing to diff against; and a later `snapshot` is answered
-`error` `pane exited`. So a client that has just subscribed (it has no screen at all for that pane yet), or has just
-resized, can lose the last screen of a pane that ends within about one round trip. The over-budget case is the one
-already decided; the first-announcement and resize cases are the second and third ways to lose it. They need the pane to
-end during a window that is normally a few milliseconds long, but a slow client makes it as long as the client takes to
-answer.
-
-**Recommendation.** Before `pane_exited` for a pane that is not `Synced`, push the pane's final screen as one `screen`
-set queued as a single entry (same encoder as `snapshot`, counted against the 4 MiB update budget). If the final screen
-itself is over 4 MiB (a 1000-column styled screen over about 400 rows), fall back to the item F rule. This reduces every
-loss case to the one the operator already accepted. Cost: about 30 lines and one unit test (U14 flips from "no screen" to
-"one screen set, then exit"), no protocol change (the client already understands `screen`).
-
-**What this spec does until answered.** It implements the default: no final screen push; `docs/ui-protocol.md` says the
-last screen can be lost in these cases too; U14 pins that behaviour. If the operator answers yes to the recommendation,
-the delta is item 8b (below), the worker is told by a one-line change to this spec, and U14 changes as stated there.
+So the **only** case in which a last screen is lost is a final update or final screen over 4 MiB. Every text (Goal, item
+5 step 3, item 8, item 9, `docs/ui-protocol.md`, M3, N6, the intents, U12-U14, U22, U23) says exactly that; do not state
+it more strongly or more weakly anywhere.
 
 ## Design rules this child must keep (parent, operator 2026-12-10)
 
@@ -70,7 +52,7 @@ the delta is item 8b (below), the worker is told by a one-line change to this sp
 |---|---|---|
 | D. One update is one channel entry | Sound, prototyped | `OutFrame` gains `more: Vec<Vec<u8>>`; the writer writes `data` then each `more` frame. An update is at most 4 MiB, so at most 5 wire frames. `try_send` admits the entry whole or not at all. The bytes of a half-written entry on a dying connection are irrelevant (the connection closes). |
 | E. Failed reservation or full channel means "nothing sent, baseline valid; retry next tick" | Sound, prototyped (`offer_update`, mutant MB-f) | Memory: deferral stores nothing (no pending list, baseline untouched), the updater holds one pane's clone and at most 4 MiB encoded at a time, and the queue holds at most 8 update entries and 4 MiB of update bytes, so deferral cannot grow memory. A stalled client is still evicted by the writer's write timeout (`listen.rs:218`, at most 5 s), unchanged; while it lasts, the updater defers each tick and skips the look entirely when `UPDATE_ENTRIES` are held (cheap pre-check, tested in U21). The starting pane rotates (item 5) so high-numbered panes are not starved. |
-| F. Last screen lost in one case | Sound, recorded | See above; plus OQ1. |
+| F. Last screen lost in one case | Sound, recorded | One case only, after OQ1 (above). |
 | G. Announce when `announced_to != Some(current id)`; CPU bound | Sound | Duty cycle (item 5): the updater's work per tick is followed by a sleep of at least three times that work, so one attachment's updater uses at most 25% of a core, on any number of panes. The per-pane limiter of rev 2 is dropped. |
 | Test knob `T_REX_SERVE_TEST_UPDATE_DELAY_MS` | Dropped | Rev 2 used it to make test 10 catch the sequencing mutant; Astra S6 showed it is not deterministic. Unit tests with an explicit hook and call order replace it. |
 
@@ -276,7 +258,7 @@ and before its frames are queued, with `sent` still held; production passes `&||
    one tick is served first in the next (Fable S7). The stop flag is checked between panes and every 64 rows in steps
    b and c, so teardown never waits on a big screen.
 2. Per pane, by phase:
-   - `NeedResync`: `admit_update` of `{"t":"resync","pane":N}` (one frame, counted against the update permits). `Sent` ->
+   - `NeedResync` (not for a pane whose exit is owed and `reader_done`: the exit step below handles it): `admit_update` of `{"t":"resync","pane":N}` (one frame, counted against the update permits). `Sent` ->
      `ResyncSent`; `Deferred` -> stay, retry next tick.
    - `ResyncSent`: nothing (the snapshot path moves it to `Synced`).
    - `Synced`: **a.** if `permits` already holds `UPDATE_ENTRIES` entries, skip the look (counts as deferred). **b.**
@@ -296,9 +278,18 @@ and before its frames are queued, with `sent` still held; production passes `&||
      disconnected channel are all `Deferred`.
 3. **Exit step** for the pane, after step 2, in every phase: `let (owed, done) =` under `pane.state`: `owed_to_updater(id)`
    and `reader_done`. If `status` is set and `in_flight == Some(id)` the exit was claimed by someone else (shutdown): drop
-   the pane from `SentState`. If `owed && done`: the pane is ready when `phase != Synced` (no baseline to diff against:
-   OQ1 default; and the F case, where step e just set `NeedResync`) or `ps.generation == pane.generation` (read after
-   `reader_done`, so it is final); a deferred update leaves it not ready, so the exit waits for a later tick. When ready:
+   the pane from `SentState`. If `owed && done`:
+   - `phase == Synced`: ready when `ps.generation == pane.generation` (read after `reader_done`, so it is final); a deferred
+     update leaves it not ready, so the exit waits for a later tick. Step e's over-budget case (rule F) has just set
+     `NeedResync`, which sends the pane to the next case in the same pass.
+   - `phase != Synced` (no baseline): **final screen first** (OQ1). Step 2's `resync` is skipped for such a pane. Build
+     the screen from the parser (one `look`, encoded exactly as a `snapshot` answer, `size` included), stopping as soon
+     as the encoded total passes `UPDATE_BYTES`: **over budget -> no screen, rule F, the pane is ready at once** (it must
+     never wait, since no reservation of that size can ever succeed). Otherwise `admit_update` the screen frames as one
+     entry (`data` is part 0, `more` the rest, one reservation of the encoded total, `before_queue()` called with `sent`
+     held): `Deferred` leaves the exit for a later tick (nothing changed, the pane stays in its phase); `Sent` sets the
+     baseline to that screen and the phase to `Synced`, and the pane is ready in the same pass.
+   When ready:
    `claim_exit_by(pane, Some(id), Updater)`; then `try_send` one `OutFrame` carrying `pane_exited` with `exited:
    Some(pane)` (no permit; A1b-1 accounting), then drop the `Claim`. Failure -> `release_exit`, retry next tick.
    Success -> drop the pane from `SentState`. A claim that returns `None` because the attachment is `closing` ends the
@@ -373,16 +364,25 @@ snapshot holds `sent` for its whole duration, so every pane's updates and exit r
 
 ### 8. Pane exit and final rows — summary of the rules the code above implements
 
-- A pane announced to the current subscribed attachment: its exit is sent only by the updater, after the update step of the
-  same pass delivered every row change up to `reader_done`'s final `generation`. Final rows precede `pane_exited`.
-- Exception (decision F, operator): the final diff is over 4 MiB (`NeedResync` set by step e just before the exit step):
-  `pane_exited` is sent without final rows; the client keeps the last screen it has.
-- Default for OQ1: a pane that exits while `NeedResync` or `ResyncSent` is reported at once without final rows.
+- A pane announced to the current subscribed attachment: its exit is sent only by the updater (or, after the bounded
+  wait, by 2a's `admit_bye`), after the pass delivered the pane's last output: the rows up to `reader_done`'s final
+  `generation` when `Synced`, or the complete final screen when there was no baseline (OQ1). Last output precedes
+  `pane_exited`.
+- The only exception (decision F, the operator's): the final update (or, with no baseline, the final screen) is over
+  4 MiB: `pane_exited` is sent without it and the client keeps the last screen it has. An over-budget final screen is
+  never retried: it falls back at once (U22), so it cannot hold the exit back.
+- **A pane in `ResyncSent` at exit.** The client has been sent `resync` and may already have sent `snapshot` for that pane.
+  Two orders are possible, and both are safe. (a) The snapshot is handled first: it takes `sent`, queues all its
+  `screen` frames, sets `Synced`, releases `sent`; the updater's exit step then sees a baseline and sends only any
+  remaining rows, then `pane_exited`. (b) The exit step runs first: it holds `sent` while it queues the final screen as
+  one entry and then `pane_exited`, and drops the pane from `SentState`; the client's `snapshot` is then answered
+  `error` `pane exited` (or `unknown pane` once the pane has left the map). The client therefore may receive a `screen`
+  it did not ask for, then `pane_exited`, then an `error` for its own request; it keeps the screen it has, shows the pane
+  as ended, and ignores the error (the existing `snapshot` rule). The two cannot interleave: `snapshot` holds `sent` for
+  its whole duration (item 6) and so does every updater pass, the final screen goes out as one channel entry, and the
+  writer writes an entry's frames contiguously, so a pushed screen set is never split by a snapshot's parts and vice
+  versa. A snapshot that finds no `PaneSent` entry does not set a phase (item 6), so it cannot revive a dropped pane.
 - Shutdown: item 7.
-- **8b (only if the operator says yes to OQ1's recommendation):** in the exit step, when `phase != Synced`, first queue the
-  pane's final screen as one entry holding the `screen` frames of a snapshot (`more` carries parts 1..; one
-  reservation of the encoded total; `Deferred` leaves the exit for the next tick; a screen over 4 MiB falls back to
-  the F rule), then the exit. U14 then asserts `screen` frames precede `pane_exited`.
 
 ### 9. Protocol doc, README, CHANGELOG
 
@@ -394,9 +394,7 @@ a size change, or an update larger than 4 MiB; ordinary updates for that pane ar
 answered; a `snapshot` answered with `error` `pane exited` or `unknown pane` means the pane ended meanwhile (keep the
 last screen you have); at most one update per pane per 16 ms; scrolls resend every row; discard an incomplete `screen`
 set when a new part 0 for the same pane arrives; a snapshot in progress delays every pane's updates and exit reports on
-the connection. **Last screen:** a pane's final rows arrive before its `pane_exited`, except when the final update is over
-4 MiB (the program exited at once) and (OQ1 default) when the pane exits while a `resync` is outstanding or unsent; then
-`pane_exited` arrives without them and the client keeps the last screen it has and shows the pane as ended. README one
+the connection. **Last screen:** a pane's last output arrives before its `pane_exited`: as `rows`, or, if the pane ended while a `resync` was outstanding or unsent, as one complete `screen` set (the same frames a `snapshot` answer has, sent unasked; replace the pane's screen with it). The only exception is a final update or final screen over 4 MiB: then `pane_exited` arrives without it, and the client keeps the last screen it has and shows the pane as ended. A `snapshot` you sent for a pane that has ended may be answered `error` `pane exited` or `unknown pane` after that screen: ignore it. README one
 line; CHANGELOG one entry. Protocol version stays 1 (unreleased).
 
 ## Proven in a scratch copy (Claude, 2026-12-12; operator's Mac, Darwin 25.5.0 arm64, rustc 1.100.1, cargo offline)
@@ -529,9 +527,10 @@ from a real look; `drain(rx)` collecting every wire frame of every entry in writ
   `rows` (containing `FINAL`) then `pane_exited`, exactly once, and drops the pane from `SentState`.
 - U13 `oversized_final_diff_reports_exit_without_rows` — as U6, then `status` and `reader_done` set: the pass queues only
   `pane_exited` (decision F), once.
-- U14 `exit_while_resync_outstanding_reports_exit_without_a_screen` (OQ1 default) — phases `NeedResync` and `ResyncSent`,
-  each with `status` and `reader_done` set: the pass queues only `pane_exited`, once. (If 8b is adopted this test asserts
-  `screen` frames first.)
+- U14 `exit_without_a_baseline_sends_the_final_screen_then_the_exit` (OQ1) — phases `NeedResync` and `ResyncSent`, each
+  with `FINAL` fed, `status` and `reader_done` set: the pass queues no `resync`, then one entry whose frames are `screen`
+  (containing `FINAL`, `size` present), then `pane_exited`, once, in that order, and drops the pane. With a full channel the
+  pass queues nothing, the phase is unchanged and no permit is held; after a drain the next pass sends screen then exit.
 - U15 `shutdown_waits_for_the_updater_then_reports_once` — a pane announced to attachment 1 (channel of 16, no updater
   thread); `orderly_shutdown` on another thread (its SIGHUP ends the child); the test polls (5 s limit) until the pane is
   `owed_to_updater` and `reader_done`, then asserts `kinds(rx, 1500 ms)` is empty (the shutdown is waiting); runs one
@@ -552,6 +551,14 @@ from a real look; `drain(rx)` collecting every wire frame of every entry in writ
   changed pane leaves phase `Synced`, baseline unchanged, nothing sent, no `resync`; two more `feed`s; after a drain one
   pass sends a single `rows` frame containing both changes; and with `permits` already holding `UPDATE_ENTRIES`
   entries, the `before_queue` hook is never called (the look was skipped).
+- U22 `oversized_final_screen_still_reports_the_exit` — a `NeedResync` pane (and, second case, `ResyncSent`) whose screen
+  encodes to over 4 MiB (an in-process 1000x1000 pane filled as in U6), `status` and `reader_done` set: the pass queues only
+  `pane_exited` (rule F), once, in that same pass, with no permit held; control: the same pane with a small screen sends
+  `screen` then `pane_exited` (U14).
+- U23 `final_screen_is_queued_with_the_sequencing_lock_held` — the `before_queue` hook, called on the final-screen path,
+  asserts `sent.try_lock().is_err()`; a `snapshot` run on another thread between the clone and the queueing (the hook
+  blocks on a channel until the test has started it) completes only after the pass releases `sent`, and the frames in
+  the channel are the pushed screen set, `pane_exited`, then the snapshot's answer `error` `pane exited`, never mixed.
 
 Every existing test in `tests/pane.rs` (33 after 2a) and the other suites stays green unchanged.
 
@@ -588,12 +595,29 @@ yet executed — the worker runs them all; Claude re-runs them at verify.
 | M-x | send every row on each change | I3 | specified |
 | M-y | no 16 ms floor (sleep only `work * 3`) | I4 | specified |
 | M-z | skip frames with no changed rows (cursor or modes only) | I5 | specified |
+| M-aa | exit step sends `pane_exited` without the final screen when `phase != Synced` | U14 | specified |
+| M-ab | an over-budget final screen is treated as `Deferred` (the exit waits forever) instead of falling back | U22 | specified |
+| M-ac | the final-screen path drops the `SentState` guard before `before_queue` | U23 | specified |
+
+## Where to cut this into two Luna runs (not split yet)
+
+- **2b-1, plumbing and the no-baseline path** (lands green and usable alone): item 1 (`generation`, `size_epoch`,
+  `reader_done`, `size` on `screen`), item 2 (`ClaimBy`), item 3 (`subscribe`, `subscribed`, announcement), the `Permits`,
+  `OutFrame.more`, `write_entry`, `admit_update` pieces, item 4's `Phase` and `PaneSent` without hashes, item 5 limited to
+  `NeedResync`, `ResyncSent`, the exit step and the duty cycle, item 6 (snapshot -> `Synced`), item 7, and the docs for
+  those messages. Interim rule that makes it self-contained: in `Synced`, any `generation` change sets `NeedResync` (the
+  client is told to `resync`, no `rows` are produced). Tests: U1-U3, U8, U11, U13 (no oversized diff yet: the over-budget
+  final screen only), U14-U19, U20, U22, U23; I1, I6, I7, I11, I12, I13, I14; mutants M-a..M-e, M-m, M-o..M-s, M-v, M-w,
+  M-aa..M-ac.
+- **2b-2, rows**: `row_hash`, `look`, diff and encode, `offer_update` and deferral, the 4 MiB case 3, rotation, `rows`
+  frames, final rows for `Synced` panes, the `rows` doc; replaces the interim line. Tests: U4-U7, U9, U10, U12, U21;
+  I2-I5, I8-I10, I15; mutants M-f..M-l, M-n, M-t, M-u, M-x..M-z. Each part keeps the other's tests untouched and green.
 
 ## Files
 
 | File | Change |
 |---|---|
-| `src/server/session.rs` | items 1-8; unit tests U1-U21 and helpers; 2a's `claim_exit` becomes a wrapper |
+| `src/server/session.rs` | items 1-8; unit tests U1-U23 and helpers; 2a's `claim_exit` becomes a wrapper |
 | `tests/pane.rs` | client helpers, integration tests 1-15 |
 | `tests/fixtures/row5.pl` | new |
 | `tests/fixtures/modes.pl` | new |
@@ -667,7 +691,7 @@ must:
   - id: M2
     text: An update reaches a client whole or not at all; one that cannot be queued is skipped without a resync and the next update, computed against the same baseline, covers it; a resync is sent only for a newly announced pane, a size change, or an update over 4 MiB, and ordinary updates for that pane wait for the client's snapshot.
   - id: M3
-    text: A pane's final rows precede its pane_exited, which is sent exactly once, except that a single final update over 4 MiB (the program exiting at once) is not sent as rows, and (until the operator decides OQ1) a pane that exits while its resync is outstanding is reported without final rows; the client keeps the last screen it has and shows the pane as ended.
+    text: A pane's final rows precede its pane_exited, which is sent exactly once, except that a single final update, or with no baseline a final screen, over 4 MiB is not sent (the program exiting at once); a pane that exits while its resync is outstanding or unsent has its complete final screen sent first; the client keeps the last screen it has and shows the pane as ended.
   - id: M4
     text: A slow or stalled subscriber never blocks a pane, the reaper or the writer, holds at most 8 update entries and 4 MiB of update data in its queue, leaks no permit, never grows server memory past 200 MB, and is still disconnected by the existing write timeout; one attachment's updater uses at most a quarter of a core.
 must_not:
@@ -682,13 +706,13 @@ must_not:
   - id: N5
     text: An unsubscribed client receives pushes; pane_exited precedes the final rows it owes, is sent twice, or is lost across detach or shutdown; or detach leaves the updater running or a stale announcement behind.   # mutants: M-o (U11); M-u (U12); M-p (U15); M-q (U16); M-r (U17); M-w (U19); M-t (I14)
   - id: N6
-    text: The final-screen guarantee is stated or implemented more strongly than decision F and OQ1 allow (docs, tests or code promise final rows in the over-4-MiB case or in an unanswered resync).   # checked by U13 and U14 and the docs/ui-protocol.md text
+    text: The final-screen guarantee is stated or implemented differently from decisions F and OQ1, that is a pane without a baseline exits with no final screen, an over-4-MiB final screen holds the exit back, a snapshot's parts mix with the pushed screen, or the docs promise the screen in the over-4-MiB case.   # mutants M-aa (U14), M-ab (U22), M-ac (U23); checked by U13 and the docs/ui-protocol.md text
 evidence:
   - id: E1
     kind: offline
     proves: [M1, M2, M3, M4, N1, N2, N3, N4, N5, N6]
-    command: by Claude on the operator's Mac - cargo fmt --check, clippy -D warnings, cargo test twice, cargo deny; existing tests unchanged and green; unit tests U1-U21 do not compile on A1b-2a's tree (new types), every integration test except I11 fails on it (subscribe answered with unknown message) and I11 passes (control); mutants M-a..M-z applied (count==1), each red on its named test
-    intent: "On my Mac, Claude runs all of t-rex's tests and sabotages the live-update code twenty-six different ways. Each sabotage must be caught by its own test. In plain terms: an attached client now sees each pane's screen change as it happens, only the lines that changed and no more than about 60 times a second; a client that falls behind just skips a few updates and catches up on the next one, without slowing any pane or using more memory; and a pane's last output always arrives before the news that it closed, except in the rare cases the spec states."
+    command: by Claude on the operator's Mac - cargo fmt --check, clippy -D warnings, cargo test twice, cargo deny; existing tests unchanged and green; unit tests U1-U23 do not compile on A1b-2a's tree (new types), every integration test except I11 fails on it (subscribe answered with unknown message) and I11 passes (control); mutants M-a..M-ac applied (count==1), each red on its named test
+    intent: "On my Mac, Claude runs all of t-rex's tests and sabotages the live-update code twenty-nine different ways. Each sabotage must be caught by its own test. In plain terms: an attached client now sees each pane's screen change as it happens, only the lines that changed and no more than about 60 times a second; a client that falls behind just skips a few updates and catches up on the next one, without slowing any pane or using more memory; and a pane's last output always arrives before the news that it closed (even if it closes right after you connect or resize, you get its final screen first), except when that last screen would be over 4 MiB."
   - id: E2
     kind: offline
     proves: [M1, M2, M3, M4]
@@ -701,7 +725,7 @@ interface:
 
 Pre-fix, stated precisely: on A1b-2a's tree `subscribe` is answered `unknown message`, so every integration test except
 I11 fails behaviourally (I13's subscribed half fails on the `subscribe`, not on a race); I11 passes and is the opt-in
-control; unit tests U1-U21 do not compile there (new types), so their red evidence is the mutants. Each mutant is caught
+control; unit tests U1-U23 do not compile there (new types), so their red evidence is the mutants. Each mutant is caught
 by its named test and not by an earlier failure.
 
 ## Definition of Done
@@ -709,7 +733,7 @@ by its named test and not by an earlier failure.
 - Items 1-9 present; fixtures and tests as listed; the 33 existing `tests/pane.rs` tests and every other suite unchanged
   and green, twice; `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo deny check` pass.
 - `git diff --stat` lists exactly the files in the Files table (no `Cargo.*`, `daemon.rs`, `listen.rs`, `wire.rs`).
-- Every mutant M-a..M-z applied alone and red on its named test (the worker reports what it ran; Claude re-runs).
+- Every mutant M-a..M-ac applied alone and red on its named test (the worker reports what it ran; Claude re-runs).
 - Uncommitted in the t-rex working tree; nothing pushed.
 
 ## Review findings folded in (A1b-2 rev 2 reviews; the same table is in A1b-2a)
@@ -724,7 +748,7 @@ Every finding id of both blind reviews of rev 2 appears once. "2a" = applied in 
 | Astra B3 | permits do not make an update atomic | 2b | applied: one update is one `OutFrame` (`more`), admitted whole by `try_send`; U2, U3; prototyped and mutant-tested (M-d, M-e) |
 | Astra B4 | `T_REX_TEST_MARKER` stripped by `pty.rs` | 2b | applied: `MARKER_FILE` |
 | Astra B5 | `exit3.sh` cannot exercise a fast exit | 2a + 2b | 2a added `exit-now.sh`; 2b's test 13 uses it subscribed |
-| Astra B6 | final-screen contract contradicts recovery | 2b | applied: operator decision F recorded; every text restated; OQ1 lists the second case rather than hiding it; U13, U14 |
+| Astra B6 | final-screen contract contradicts recovery | 2b | applied: operator decision F recorded; every text restated; OQ1 was asked and answered yes (recorded above), so the second case now sends the final screen; U13, U14, U22, U23 |
 | Astra S1 | stale producer can acquire after detach | 2a | applied in 2a (claim under the `output` lock); inherited |
 | Astra S2 | ordinary updates during resync | 2b | applied: phases, updates only in `Synced`; U8, M-m, M-v |
 | Astra S3 | one-second shutdown wait vs a slow snapshot | 2b | applied: `UPDATER_WAIT` 6 s above the 5 s write timeout, with the argument in item 7; U15, U16; rejected: keeping 1 s |
