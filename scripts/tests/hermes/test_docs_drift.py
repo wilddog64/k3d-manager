@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime
 import subprocess
 import importlib.machinery
 import importlib.util
@@ -46,6 +46,7 @@ def test_iso_week_uses_iso_year():
     '```\n# Fake\n```\n# T\n\n<!-- covers: a -->',
     '# T\n\n```\n<!-- covers: a -->\n```',
     '# T\n\ntext\n<!-- covers: a -->',
+    'no H1 here\n\n',
 ])
 def test_parsers_agree(text):
     regen, errors = docs_regen.parse_covers(text)
@@ -148,10 +149,11 @@ def test_weekly_advisory_once_per_week():
 
 
 def test_weekly_advisory_quiet_week_stamps():
-    state = {}
-    assert docs_drift.weekly_docs_drift_advisory(lambda _: 'abc 2026-01-01' if False else '',
-        lambda _: '# no cover', lambda: ['d'], state, 'w', {}, lambda _: True) == 'quiet'
+    state, posts = {}, []
+    assert docs_drift.weekly_docs_drift_advisory(lambda _: '',
+        lambda _: '# no cover', lambda: ['d'], state, 'w', {}, lambda text: posts.append(text) or True) == 'quiet'
     assert state['last_docs_drift_week'] == 'w'
+    assert posts == []
 
 
 def test_weekly_advisory_post_failure_not_stamped():
@@ -168,12 +170,51 @@ def test_weekly_advisory_disabled():
     state = {'a': 1}; calls = []
     assert docs_drift.weekly_docs_drift_advisory(lambda a: calls.append(a), lambda _: '', lambda: [], state, 'w', {'K3DM_HERMES_DOCS_DRIFT_ENABLED': '0'}, lambda _: True) == 'disabled'
     assert not calls and state == {'a': 1}
-    assert docs_drift.weekly_docs_drift_advisory(lambda _: '', lambda _: '# x', lambda: ['x'], {}, 'w', {}, lambda _: True) == 'quiet'
+    posts = []
+    def git(args):
+        return 'abc123 2026-01-01' if args[1] == '-1' else 'def456 covered change'
+    status = docs_drift.weekly_docs_drift_advisory(
+        git, lambda _: '# T\n\n<!-- covers: src/** -->', lambda: ['d'], {}, 'w',
+        {'K3DM_HERMES_DOCS_DRIFT_ENABLED': '1', 'K3DM_HERMES_DOCS_DRIFT_THRESHOLD': '0'},
+        lambda text: posts.append(text) or True)
+    assert status == 'posted' and len(posts) == 1
 
 
-def test_weekly_advisory_errors_record_warning_and_never_raise():
-    state = {}
-    status = docs_drift.weekly_docs_drift_advisory(lambda _: (_ for _ in ()).throw(subprocess.CalledProcessError(1, 'git')),
-        lambda _: '# T\n\n<!-- covers: src/** -->', lambda: ['d'], state, 'w', {}, lambda _: True)
-    assert status == 'error' and state['docs_drift_warning'] == 'CalledProcessError' and 'last_docs_drift_week' not in state
-    assert docs_drift.iso_week(datetime(2027, 1, 1, tzinfo=timezone.utc)) == '2026-W53'
+# agent-audit: allow assert-removed test 11 rewritten to the spec's three cases (stronger asserts); stray iso_week assert lives in test 18
+@pytest.mark.parametrize('failure', ['git', 'read_text', 'malformed_git_output'])
+def test_weekly_advisory_errors_record_warning_and_never_raise(failure):
+    state, posts = {}, []
+
+    def git(args):
+        if failure == 'git':
+            raise subprocess.CalledProcessError(1, 'git')
+        if failure == 'malformed_git_output':
+            return 'only-one-field'
+        return 'abc123 2026-01-01'
+
+    def read_text(_doc):
+        if failure == 'read_text':
+            raise UnicodeDecodeError('utf-8', b'\xff', 0, 1, 'invalid start byte')
+        return '# T\n\n<!-- covers: src/** -->'
+
+    post = lambda text: posts.append(text) or True
+    assert docs_drift.weekly_docs_drift_advisory(
+        git, read_text, lambda: ['d'], state, 'error-week',
+        {'K3DM_HERMES_DOCS_DRIFT_THRESHOLD': '0'}, post) == 'error'
+    assert state.get('docs_drift_warning')
+    assert 'last_docs_drift_week' not in state and posts == []
+
+    assert docs_drift.weekly_docs_drift_advisory(
+        lambda _args: '', lambda _doc: '# T without covers', lambda: ['d'], state,
+        'quiet-week', {}, post) == 'quiet'
+    assert state['last_docs_drift_week'] == 'quiet-week'
+    assert 'docs_drift_warning' not in state and posts == []
+
+    state['docs_drift_warning'] = 'PreviousError'
+    def good_git(args):
+        return 'abc123 2026-01-01' if args[1] == '-1' else 'def456 covered change'
+    assert docs_drift.weekly_docs_drift_advisory(
+        good_git, lambda _doc: '# T\n\n<!-- covers: src/** -->', lambda: ['d'],
+        state, 'posted-week', {'K3DM_HERMES_DOCS_DRIFT_THRESHOLD': '0'}, post) == 'posted'
+    assert state['last_docs_drift_week'] == 'posted-week'
+    assert 'docs_drift_warning' not in state and len(posts) == 1

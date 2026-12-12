@@ -1049,17 +1049,33 @@ def test_poll_saves_week_stamp_before_later_steps(monkeypatch, tmp_path):
     assert persisted["last_docs_drift_week"] == week
     assert posts and posts[0][0] == "stub-relay" and posts[0][1].startswith("Hermes docs drift (")
 
-    git_calls.clear()
+    # agent-audit: allow assert-removed git_calls check replaced by a recording stub and a post-is-None check (M-o)
+    empty_relay_git_calls = []
     monkeypatch.setattr(k3dm_hermes, "_keychain_secret", lambda _service: "")
-    monkeypatch.setattr(k3dm_hermes, "_docs_git",
-                        lambda _args: (_ for _ in ()).throw(AssertionError("git called without relay")))
+    def empty_relay_git(args):
+        empty_relay_git_calls.append(args)
+        raise AssertionError("git called without relay")
+
+    monkeypatch.setattr(k3dm_hermes, "_docs_git", empty_relay_git)
+    original_advisory = docs_drift.weekly_docs_drift_advisory
+    advisory_calls = []
+
+    def assert_no_relay(git, read_text, list_docs, state, week, environ, post):
+        advisory_calls.append(post)
+        assert post is None
+        status = original_advisory(git, read_text, list_docs, state, week, environ, post)
+        assert status == "no_relay"
+        return status
+
+    monkeypatch.setattr(docs_drift, "weekly_docs_drift_advisory", assert_no_relay)
     try:
         k3dm_hermes._poll_cycle({}, tmp_path / "empty-relay-state.json", now=1001)
     except RuntimeError as exc:
         assert str(exc) == "later poll step failed"
     else:
         raise AssertionError("expected the later poll step to fail")
-    assert git_calls == []
+    assert advisory_calls == [None]
+    assert empty_relay_git_calls == []
 
 
 def test_status_reminder_waits_for_local_midnight(monkeypatch):
