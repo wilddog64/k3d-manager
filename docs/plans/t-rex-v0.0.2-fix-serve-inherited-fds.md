@@ -1,10 +1,10 @@
 # t-rex v0.0.2 fix — `serve` closes inherited descriptors before anything else; SIGTERM test dumps evidence
 
 **Status:** READY — rev 2, 2026-12-11 (Fable blind review NOT READY folded: direct close replaces re-exec; intents
-unchanged in wording, re-confirm owed before dispatch)
+re-confirmed for rev 2)
 **Approval:** operator 2026-12-11, "yes for both" (to "Should I write the t-rex fix spec for the fd leak plus the
 permanent failure dump?")
-**Intent approval words:** "approved those two" (E1, E2), 2026-12-11
+**Intent approval words:** "approved those two" (E1, E2), 2026-12-11; rev 2 re-confirmed "approved E1, and E2", 2026-12-11
 **Intent approved:** operator, 2026-12-11
 **Bugs:** [`docs/bugs/2026-12-11-trex-serve-leaks-inherited-fds-into-panes.md`](../bugs/2026-12-11-trex-serve-leaks-inherited-fds-into-panes.md) (P2, security track);
 [`docs/bugs/2026-12-11-trex-a1b1-ci-red-pane-tests-timing.md`](../bugs/2026-12-11-trex-a1b1-ci-red-pane-tests-timing.md) (SIGTERM recurrence, unexplained)
