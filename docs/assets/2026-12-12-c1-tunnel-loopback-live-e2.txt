@@ -1,3 +1,8 @@
+artifact: k3d-manager@4f6dae0f, in the m5 hub checkout at c9ae8596
+environment: m5 (hub), probed from m2 and m4, 2026-12-12
+command: lsof -nP -iTCP:6443 -iTCP:16443 -sTCP:LISTEN and kubectl get applications on m5; nc -z to m5 ports 22 and 6443 from m2 (Claude, read-only)
+rc: 0
+---
 c1 tunnel loopback - live E2, 2026-12-12 (Claude, read-only; refresh run by the operator)
 
 Command run by the operator on m5: make refresh CLUSTER_PROVIDER=k3s-hostinger
@@ -10,3 +15,4 @@ After: new ssh process started 10:11:30 PST, listener 127.0.0.1:6443 only
   refresh finished; ArgoCD 31 of 31 applications Synced and Healthy at 10:13:07 PST
 m4: no listener on 6443 or 16443
 Not exercised: sandbox tunnel 16443 (no sandbox up; no listener on m5 or m4)
+rc above is the read-only check's; the operator's refresh finished, its own exit code was not captured
