@@ -12,7 +12,9 @@ hidden AI instructions (invisible Unicode; directives in HTML comments / comment
 land and CI; threat model includes our own agents as writers (GitLab-agent case). Next: /spec-review, Neon review, then
 intents E1/E2 APPROVED (operator "approved"); Neon blind review
 dispatched (slug review-hidden-text-scanner-spec, brief docs/plans/review-2026-12-11-security-hidden-instruction-scanner-spec.md).
-Neon run FAILED: agy 429 quota exhausted (resets ~2026-12-12 evening); run abandoned. Asked operator: Fable now or wait. Baseline: 0 Cf chars, 67 structural HTML comments.
+Neon run FAILED: agy 429 quota exhausted (resets ~2026-12-12 evening); run abandoned. Operator "yes" to Fable. Fable rev 2: NOT READY (6 blocking, incl. B1: Claude's own spec held a literal
+U+200B — tool-call JSON decodes escapes). All verified and folded → rev 3; asset docs/assets/2026-12-11-security-hidden-text-scanner-fable-review.md;
+Fable re-review of rev 3 running; intents re-confirm owed (big rewrite). Baseline: 0 Cf chars, 67 structural HTML comments.
 **t-rex A1b-1 CI red** (run 48901112129): child_sees_only_fds (both OS; test helper does not tolerate pushed
 pane_exited), stalled_client REAP_READY timeout (Ubuntu), sigterm EOF (macOS; suspect orderly exit's fixed 2.6 s reap
 wait drops a late pane_exited — possible M3 product bug, not reproduced: 0/8 under load on m4). Captured P2
