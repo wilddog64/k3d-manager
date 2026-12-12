@@ -1,12 +1,12 @@
 # t-rex v0.0.2 child A1b-2a — exit ownership, delivery and publication (fixes races that exist today)
 
-**Status:** DRAFT — rev 3, 2026-12-12 (Claude); rev 2 got a second blind review from Astra (`gpt-6.3-astra`): NOT READY, 4 blocking / 4 should / 2 nit, all folded in below; rev 3 is prototyped end to end in a scratch copy with real results (below); not yet reviewed again; intents pending operator approval
+**Status:** DRAFT — rev 4, 2026-12-12 (Claude); rev 3 got a blind review from Fable: READY WITH FIXES, 1 blocking / 2 should / 8 nit, all folded in below (rev 2 had Astra NOT READY 4/4/2, rev 1 NOT READY 3/5/2); rev 4 is prototyped end to end in a scratch copy with real results (below); the rev 3 to rev 4 delta was checked by Claude against Fable's findings and the code; intents pending operator approval
 **Intent approval words:** pending
 **Intent approved:** pending
 **Waiting on:** operator decision
 **Parent:** [`t-rex-v0.0.2-panes.md`](t-rex-v0.0.2-panes.md) (Children table: A1b-2 — live updates; this child is its first half)
 **Split from:** [`t-rex-v0.0.2-child-a1b2-live-updates.md`](t-rex-v0.0.2-child-a1b2-live-updates.md) (status SPLIT; kept as history). Its other half is [`t-rex-v0.0.2-child-a1b2b-live-updates.md`](t-rex-v0.0.2-child-a1b2b-live-updates.md), which depends on this child's landed contract.
-**Reviews:** rev 1 [`r1`](../assets/2026-12-12-t-rex-a1b2a-r1-astra-review.md), rev 2 [`r2`](../assets/2026-12-12-t-rex-a1b2a-r2-astra-review.md) (Astra)
+**Reviews:** rev 1 [`r1`](../assets/2026-12-12-t-rex-a1b2a-r1-astra-review.md), rev 2 [`r2`](../assets/2026-12-12-t-rex-a1b2a-r2-astra-review.md) (Astra), rev 3 [`r3`](../assets/2026-12-12-t-rex-a1b2a-r3-fable-review.md) (Fable)
 **Depends on:** A1b-1, LIVE-VERIFIED (t-rex `04dc0a21`, fixes `d3e3ea50`, `96417514`; branch `v0.0.2`)
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2` at `96417514`; the worker leaves its changes uncommitted
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project t-rex`
@@ -20,7 +20,8 @@ and no updater or `subscribe`:
 
 1. A pane's `pane_exited` is written to a client **at most once, unconditionally**, and is **never lost after a failed
    write**; it never precedes that attachment's own `pane_created`; a stale owner can neither hide an exit nor be
-   cleared by the wrong attachment; `list` never shows a pane whose exit is delivered or queued to the asking client.
+   cleared by the wrong attachment; `list` never shows a pane whose exit is delivered or queued to the asking client, and a `panes` reply is never queued
+   after the same client's `pane_exited` for a pane it lists (the reply is computed and queued under the lock that claims exits).
 2. `bye` is admitted only when nothing is left to report, or when a stated deadline has passed.
 3. The server does not decide to exit, and shutdown does not drop a published exit, while a creation is in progress;
    once the decision (or SIGTERM) is taken, new creations are refused.
@@ -36,7 +37,10 @@ Out of scope: everything in A1b-2b (subscribe, `rows`, `resync`, the updater, se
 - **Ownership never moves while the old writer may still write.** The next connection's handler waits (at most
   `PRIOR_WRITER_WAIT`, 1 s) for the previous attachment's writer to finish. If it has not finished, the new connection
   is **refused** with the existing `{"t":"error","msg":"another client is attached"}`, its slot is released, and it does
-  not attach, scan or claim; a client already retries on that message (`reattach_first_frame` in `tests/pane.rs`).
+  not attach, scan or claim. The client must retry on that message: this child's `reattach_first_frame` helper in
+  `tests/pane.rs` does, and A2's client must; the two existing reconnect tests (`pane_survives_detach_and_reattach` :306,
+  `output_drained_while_detached` :352) reconnect once and would fail if refused, which does not happen in a normal run
+  (0 refusals in about 1,350 immediate reattaches, Fable).
   The wait is not extended or forgotten: `prev_writer` still names the unfinished writer, so the next attempt waits for
   that same one. This is why the at-most-once guarantee has no exception.
 - Visible change: a client that reconnects at once may see the existing refusal once more than before (only when the old
@@ -57,6 +61,7 @@ settings file. 4. Password prompts are human-only: no input byte, output byte or
 | B. Publication barrier | Sound | `creating` is taken under `gate` together with the `stopping` check **before** the `SpawnRequest` is sent. `Engine::begin_stop()` sets `stopping` under the gate unconditionally; `try_begin_exit(require_created)` is the daemon's decision, refusing while `creating > 0`. |
 | C. One critical section; derived predicate | Sound | `to_report(att)` = status set, published, not delivered, `in_flight != Some(att)`. No `exit_pending` flag. |
 | New 1. `bye` and exits | Sound, **one mechanism** | `admit_bye` is the only place that queues exits at shutdown and `bye`: one bounded loop under the `output` lock. Producers outside the lock (lifecycle thread, `finish_create`, attach scan) carry a counted `Claim` taken under the same lock; `admit_bye` waits for the count to reach 0, then queues every unreported exit with `try_send`, then `bye`; a full channel means release, wait, retry. |
+| New 3. `list` reply | Sound (Fable B1), **same lock as the claims** | `send_list_with` takes the `output` lock, computes `list_items` and `try_send`s the `panes` frame while holding it; a claim made before the lock hides the pane, one made after queues its exit behind the reply. Full channel: release, sleep 5 ms, retry; `Disconnected`, an attachment that is no longer current, or `closing` ends it. A blocking send under the lock is not allowed (the writer's `detach_output` needs `output` while the channel is open). |
 | New 2. Ownership transfer | Sound, **refusal not fallback** | `begin_attachment` waits for the previous completion, and on timeout returns false without touching `prev_writer`; `handle` refuses the connection. The rev 2 fallback (attach anyway) is removed. |
 
 ## Before You Start
@@ -66,9 +71,9 @@ Read `memory-bank/activeContext.md` in k3d-manager, then in t-rex at `96417514`:
   :61-65, `Engine` :128-137, `live_count` :174, `detach_output` :205-225, `orderly_shutdown` :226-295, `spawn`
   :298-336, `spawn_loop` :345-388, `lifecycle_loop` :433-503, `queue_exit` :520-552, `handle` :554-662 (writer :576-598;
   scan :599-630; teardown :654-661, with the comment that the handler releases the slot before the closer),
-  `process_request` :663-821 (`list` :668-688), constants :24-26, test module :1024-1068.
+  `process_request` :663-821 (`list` :668-688), constants :24-26, test module :1013-1068.
 - `src/server/daemon.rs` :115-133 (the loop; the signal path skips the exit decision); `src/server/listen.rs` :184-207
-  (slot, closer, `ready_rx.recv()` blocks the accept loop until `ready()`), :193 handshake write timeout 2 s, :217-222
+  (slot, closer, `ready_rx.recv()` blocks the accept loop until `ready()`), :150 handshake write timeout 2 s, :217-222
   `write_timeout_ms` (default and maximum 5000).
 - `tests/pane.rs`: `read_reply` :170-179, `pane_survives_detach_and_reattach` :306, `snapshot_tolerates_pushed_pane_exited`
   :769, `sigterm_reports_late_killed_pane_before_bye` :806; fixtures `exit3.sh`, `cat.sh`.
@@ -112,6 +117,9 @@ fn queue_exit(engine: &Engine, pane: Arc<Pane>);
 fn after_write(engine: &Engine, pane: &Arc<Pane>);                       // delivered = true, in_flight = None, leave the map
 fn writer_loop<W: Write>(engine: &Engine, attachment_id: u64, rx: &Receiver<OutFrame>, w: &mut W, close: &dyn Fn());
 fn list_items(engine: &Engine, attachment_id: u64) -> Vec<Value>;
+fn send_list(engine: &Engine, attachment_id: u64, tx: &SyncSender<OutFrame>) -> Result<(), Value>;
+fn send_list_with(engine: &Engine, attachment_id: u64, tx: &SyncSender<OutFrame>, between: &dyn Fn(), on_wait: &dyn Fn()) -> Result<(), Value>;
+struct Finished(Completion);                                              // Drop: completed = true, notify
 fn process_request(engine: &Arc<Engine>, attachment_id: u64, kind: Option<&str>, v: &Value, tx: &SyncSender<OutFrame>) -> Result<(), Value>;
 ```
 
@@ -122,7 +130,7 @@ Meaning, which 2b relies on:
   current; runs `between()` (test seam); under the pane `state` refuses unless `to_report(current id)`; sets
   `in_flight`; increments `queuing` before the `output` lock is released; returns the `Claim`. The producer keeps the
   `Claim` until its send has returned. `release_exit` clears only `Some(attachment_id)`.
-- `admit_bye(limit, on_wait)`: loop; each pass takes the `output` lock; if `queuing == 0` or the deadline has passed:
+- `admit_bye(limit, on_wait)`: with no current attachment it returns at once (never waits to the deadline). Otherwise a loop; each pass takes the `output` lock; if `queuing == 0` or the deadline has passed:
   for every pane with `to_report(current id)` set `in_flight` and `try_send` its `pane_exited` (on failure release it
   and stop the pass: the channel is full); if every exit was queued set `closing` and `try_send` `bye` (a full channel
   undoes `closing`); success returns `queuing == 0`. Otherwise release the lock, call `on_wait()`, sleep 5 ms, retry. At
@@ -134,8 +142,12 @@ Meaning, which 2b relies on:
 - `try_begin_exit(require_created)`: under `gate`: false if `creating > 0`; else `require_created ? (was_created &&
   live_count == 0) : !was_created`; on true sets `stopping`. `spawn` checks `stopping` and increments `creating` under the
   same `gate`. `begin_stop` is the unconditional version.
-- Lock order: `gate` alone; `output` -> pane map -> one pane's `state` -> parser. `after_write` takes `state`, releases
-  it, then the map.
+- Lock order: `output` -> pane map -> one pane's `state` -> parser; `gate` is taken alone, **except** `try_begin_exit`,
+  which holds it while it calls `live_count` (`gate` -> map -> `state`; it must read `live_count` inside the gate, or a
+  creation completing in between would be killed by the decision). `after_write` takes `state`, releases it, then the map.
+  `send_list_with` and `admit_bye` hold `output` only across non-blocking `try_send`s.
+  A pane's `size` lock is a leaf: it is taken for one copy and no other lock is taken while it is held (`session.rs` :679,
+  :780, :827 at head; keep it so).
 
 ## Change
 
@@ -159,8 +171,8 @@ awaited**. `finish_create` queues `pane_created` (blocking), then `guard.publish
 ### 4. Shutdown, `admit_bye`, daemon (`orderly_shutdown_with`, `daemon.rs`)
 `orderly_shutdown_with(limit, seam)`: `begin_stop()`; spawner barrier; `Shutdown` to the lifecycle thread; record
 `spent` = the time `wait_creation(limit, ..)` took; the existing live-pane wait (`kill_after() + 3 s`); then
-`admit_bye(limit - spent, ..)` (one shared budget: the creation wait and bye admission together never exceed `limit`);
-then the existing 500 ms writer wait. The old per-pane reporting loop is **removed** (it is inside `admit_bye`).
+`admit_bye(limit.saturating_sub(spent), ..)` (`Duration` subtraction would panic when the creation wait expired; one shared budget: the creation wait and bye admission together never exceed `limit`);
+then the existing 500 ms writer wait, which uses the `completed` handle of the `output` clone **taken before** `admit_bye` (the writer may have detached by then). The old per-pane reporting loop is **removed** (it is inside `admit_bye`).
 `daemon.rs`: the exit condition becomes `signaled || (has_created && try_begin_exit(true)) || (idle_due &&
 try_begin_exit(false))`, and `engine.begin_stop()` is called right after the loop, **before** `accept_thread.join()`,
 on every path (so a SIGTERM no longer leaves a window in which `spawn` is accepted).
@@ -207,9 +219,13 @@ if !engine.begin_attachment(OutputAttachment { id, closing: false, tx: tx.clone(
 }
 ```
 then spawn `writer_loop`, `report_existing`, `ready()`; the teardown order (`detach_output`, `release()`,
-`close_writer()`, `drop(tx)`, join the writer, set `completed`) is unchanged.
+`close_writer()`, `drop(tx)`, join the writer) is unchanged. Right after a successful `begin_attachment` the handler creates
+`let _finished = Finished(completed.clone());`, a drop guard whose `Drop` sets `completed` and notifies; it runs after the
+writer join on the normal path and on a panic, so an unwinding handler cannot leave `prev_writer` unfinished and refuse every
+later client (Fable nit 5). The refusal path returns before the guard exists and `prev_writer` is untouched.
 
 ### 6. `list` and queue_exit
+The `list` arm is `send_list(engine, attachment_id, tx)`: a loop; each pass takes the `output` lock, returns `Ok` if there is no current attachment, it is not `attachment_id`, or it is `closing`; otherwise computes `list_items`, calls the `between` seam and `try_send`s the `panes` frame **while holding the lock**; `Ok` returns, `Disconnected` returns the existing `spawn failed` error, `Full` releases the lock, calls `on_wait`, sleeps 5 ms and retries. Never a blocking send under the lock. A stalled client ends the retry through the writer: its write fails within the write timeout (at most 5 s), `writer_loop` ends and `detach_output` makes the attachment non-current (or the receiver drops: `Disconnected`); `bye` sets `closing`, which ends the loop at once, so `bye` cannot make it spin. The handler thread waits as long as the old blocking `send` did.
 `list_items` hides a pane when `s.delivered || s.in_flight == Some(attachment_id)` (the interval between
 `delivered = true` and map removal is covered). `queue_exit(engine, pane)` (lifecycle thread) claims with `None`,
 `try_send`s, releases on failure. `process_request` gains `attachment_id`; `new_pane` is `Ok(guard) =>
@@ -227,12 +243,12 @@ refused with `another client is attached` and should retry." `CHANGELOG.md` one 
 | Check | Result |
 |---|---|
 | `cargo fmt --check`; `cargo clippy --all-targets -- -D warnings` | clean |
-| `cargo test`, all suites, three consecutive runs | green each time: lib 42 (17 existing + 25 new), `tests/pane.rs` 33 (31 + 2), every other suite unchanged |
-| Unit tests on `96417514` | do not compile (the new API does not exist); pre-fix column = compile failure. I1, I2 pass on `96417514` (normal-path guards) |
-| Mutants M-a..M-z (26) | all red on their named test; none compile-failed or timed out |
+| `cargo test`, all suites, three consecutive runs | green each time: lib 47 (17 existing + 30 new), `tests/pane.rs` 34 (31 + 3), every other suite unchanged |
+| Unit tests on `96417514` | do not compile (the new API does not exist); pre-fix column = compile failure. I1, I2 pass on `96417514` (normal-path guards); I3 is red there in 19 of 20 runs (see I3) |
+| Mutants M-a..M-ad (30) | all red on their named test; none compile-failed or timed out |
 
-Size: about 400 added and 160 removed production lines in `session.rs` (after `cargo fmt`), 6 in `daemon.rs`, 25 unit
-tests, 2 integration tests, 1 fixture. It is the largest A1b-2 child and still one Luna run in the prototype's shape; if
+Size: about 440 added and 170 removed production lines in `session.rs` (after `cargo fmt`), 6 in `daemon.rs`, 30 unit
+tests, 3 integration tests, 1 fixture. It is the largest A1b-2 child and still one Luna run in the prototype's shape; if
 the worker reports it does not fit, the cut is item 5's refusal plus `begin_attachment` (U18, M-r, M-t, M-u) into a
 follow-up, which leaves ownership transfer open, so prefer not to cut.
 
@@ -289,18 +305,43 @@ U20. `idle_decision_needs_no_creation_and_no_pane` — fresh engine true; with a
 U21. `list_hides_a_delivered_pane_before_it_leaves_the_map` — `delivered = true` set by hand, the pane still in the map:
     `list_items` is empty for attachments 1 and 2 (Astra B1); control: before it, one item.
 U22. `stopping_refuses_creation_even_while_one_is_in_progress` — guard held, `begin_stop()`, `spawn` is `Err`, `creating`
-    unchanged; after the drop 0; a fresh engine: `begin_stop()` then `spawn` is `Err`, `creating == 0` (Astra B2; the
-    daemon call site is a one-line change checked in the diff, and by `sigterm_reports_late_killed_pane_before_bye`).
+    unchanged; after the drop 0; a fresh engine: `begin_stop()` then `spawn` is `Err`, `creating == 0` (Astra B2). The
+    daemon call site is a one-line change checked in the diff only: removing it leaves every test green, because
+    `orderly_shutdown_with` calls `begin_stop` itself, and a deterministic test would have to win a race against the
+    daemon's 50 ms poll (Fable nit 7).
 U23. `bye_follows_every_unreported_exit` — two exited published panes, nobody claimed: `admit_bye` returns true, frames
     `pane_exited`, `pane_exited`, `bye`.
 U24. `full_channel_never_loses_an_exit_to_bye` — Astra's sequence: capacity 1 with a filler; `queue_exit` fails and
     releases (`in_flight == None`, `queuing == 0`); `admit_bye(10 s, hook)` where the hook drains the channel into a list:
     returns true after two waits; the drained frames in order are `filler`, `pane_exited`, `bye`; `in_flight == Some(1)`.
+    (M-x: `admit_bye` does not release the claim after a failed exit send; the next pass skips the pane, one wait
+    instead of two, frames `filler`, `bye`: red.)
 U25. `creation_wait_and_bye_admission_share_one_deadline` — guard held, a `Claim` held, `orderly_shutdown_with(60 ms)`:
     every phase the seam saw is `WaitingCreation` (admission got a zero budget, so it never waited) and frames are
     exactly `bye`. (Astra S2.)
+U26. `list_reply_is_computed_and_queued_under_the_output_lock` — `between` asserts `engine.output.try_lock().is_err()`
+    and records that it ran; frames `panes`; a pane claimed before the call is absent from the reply (Fable B1, deterministic).
+U27. `list_waits_for_room_and_stops_when_the_attachment_goes` — capacity 1 plus filler: `on_wait` drains, one wait, frames
+    `filler`, `panes`; after `detach_output`, and with `closing` set, the call returns `Ok` at once (no wait, nothing
+    queued); with the receiver dropped `send_list` is `Err`.
+U28. `handle_refuses_a_connection_while_the_previous_writer_is_unfinished` — attach 100 by hand (completion never set),
+    `detach_output(100)`, an exited published pane; `handle(io::empty(), shared Vec writer, closures that record their
+    names, engine)`: elapsed >= `PRIOR_WRITER_WAIT` (about 1 s); the bytes are exactly one frame, `another client is
+    attached`; the calls are exactly `release`, `closer` (`ready` and the reader wake never ran); `engine.output` is
+    `None`; `prev_writer` is still the unfinished completion; the pane's `in_flight` is `None` and `delivered` false
+    (Fable S1).
+U29. `completion_is_set_even_when_the_handler_unwinds` — `Finished` dropped by a panic inside `catch_unwind`: the
+    completion is set (Fable nit 5).
+U30. `bye_without_an_attachment_returns_at_once` — no attachment, an exited pane: `admit_bye(30 s, || panic!)` returns
+    without calling `on_wait` (Fable nit 2).
 
 Integration (`tests/pane.rs`):
+I3. `list_never_shows_a_pane_after_its_exit_was_delivered` — a live `cat.sh` pane keeps the server up (the server exits when
+    its last pane ends); 40 rounds: create an `exit3.sh` pane, wait for `WAIT_A` in a snapshot, create the `GO_FILE`, then
+    loop raw `list` and read raw frames until two `panes` replies follow the `pane_exited`; fail if any `panes` read
+    after that `pane_exited` lists the pane. A **guard, not the proof** (the seam test U26 is): measured on the scratch
+    copy, 20 runs each: red in 19 of 20 on `96417514`, in 20 of 20 on rev 3's code, in 0 of 50 on the fix; one run is
+    about 2.5 s.
 I1. `fast_exit_reports_created_then_exited_then_bye` — `exit-now.sh` as the only pane; raw reads: `pane_created`,
     `pane_exited` (code 3), `bye`; the server exits 0 within 8 s.
 I2. `exit_while_detached_reported_once_on_reattach` — a live `cat.sh` pane and an `exit3.sh` pane waiting for `GO_FILE`;
@@ -338,9 +379,13 @@ Every existing test (31 in `tests/pane.rs`, other suites) stays green unchanged.
 | M-u | `begin_attachment`: replace `prev_writer` before waiting | U18 | red |
 | M-v | `list_items`: ignore `delivered` | U21 | red |
 | M-w | `begin_stop`: no store | U22 | red |
-| M-x | `admit_bye`: admit `bye` after a failed exit send (`if true`) | U24 | red |
+| M-x | `admit_bye`: does not release the claim after a failed exit send | U24 | red |
 | M-y | `admit_bye`: report no exits | U23 | red |
 | M-z | `orderly_shutdown_with`: pass the full `limit` to `admit_bye` | U25 | red |
+| M-aa | `send_list_with`: release the `output` lock before the send | U26 | red |
+| M-ab | `send_list_with`: on a full channel drop the reply instead of retrying | U27 | red |
+| M-ac | `handle`: ignore the result of `begin_attachment` | U28 | red |
+| M-ad | `Finished::drop`: does not set `completed` | U29 | red |
 
 The worker re-runs them on its tree and Claude re-runs them at verify.
 
@@ -348,9 +393,9 @@ The worker re-runs them on its tree and Claude re-runs them at verify.
 
 | File | Change |
 |---|---|
-| `src/server/session.rs` | items 1-6; unit tests U1-U25 and helpers |
+| `src/server/session.rs` | items 1-6; unit tests U1-U30 and helpers |
 | `src/server/daemon.rs` | item 4, the exit-decision lines and one `begin_stop()` call |
-| `tests/pane.rs` | I1, I2 and the `reattach_first_frame` helper |
+| `tests/pane.rs` | I1, I2, I3 and the `reattach_first_frame` helper |
 | `tests/fixtures/exit-now.sh` | new (untracked) |
 | `docs/ui-protocol.md` | item 7, one paragraph after the table |
 | `CHANGELOG.md` | item 7, one line |
@@ -385,10 +430,11 @@ the daemon's exit decision and signal path. Greps on `96417514`:
 - `queue_exit(` — def :520, one caller :491. `engine.spawn(` — one caller :698. `process_request(` — def :663, one
   caller :644. `orderly_shutdown` — one caller `daemon.rs:131`, signature unchanged.
 - `live_count`, `was_created`, `stopping` — `daemon.rs:119-120` (changes), `session.rs:240`, `spawn` :303 and
-  `spawn_loop` :353-355 (unchanged), `stop`/`orderly_shutdown` (set under `gate`).
-- `handle(` — `daemon.rs:108` via `listen.rs:serve_clients`'s callback: `ready` may now be dropped unused (accept loop's
+  `spawn_loop` :353-355 (unchanged), `orderly_shutdown` and `begin_stop` (set under `gate`); `Engine::stop` (:188) is untouched and has no caller at head.
+- `handle(` — `daemon.rs:111-112` via `listen.rs:serve_clients`'s callback: `ready` may now be dropped unused (accept loop's
   `ready_rx.recv()` :207 returns `Err`, which it ignores) and `release` is called before `closer` on the refusal path.
 - `serve_clients` blocks on `ready_rx.recv()` (:207): the new wait extends that block by at most `PRIOR_WRITER_WAIT`.
+- `list`: `process_request` :668-688 (the one place that builds `panes`); its reader is the client's `list()` in `tests/pane.rs`.
 - `docs/ui-protocol.md` :20-34 (one paragraph after the table). Protocol readers: `src/wire.rs`, `src/client/connect.rs`,
   `tests/wire.rs` (unchanged), `tests/pane.rs` `read_reply` :170-179 (unchanged), A2's client (future; must retry on the
   refusal, as `reattach_first_frame` does).
@@ -399,7 +445,7 @@ the daemon's exit decision and signal path. Greps on `96417514`:
 ```yaml
 must:
   - id: M1
-    text: A pane's pane_exited is written to a client at most once, with no exception, and is never lost after a failed write (including a half-written frame); a stale owner can neither hide an exit from a later attachment, show a queued or delivered pane in the list, nor be cleared by the wrong attachment; a retained reference to a delivered pane can never deliver it again.
+    text: A pane's pane_exited is written to a client at most once, with no exception, and is never lost after a failed write (including a half-written frame); a stale owner can neither hide an exit from a later attachment, show a queued or delivered pane in the list, nor be cleared by the wrong attachment; a `panes` reply is never queued after the same client's `pane_exited` for a pane it lists; a retained reference to a delivered pane can never deliver it again.
   - id: M2
     text: On the attachment that created a pane, pane_created precedes pane_exited; a pane becomes reportable to later attachments even when its pane_created could not be sent.
   - id: M3
@@ -408,19 +454,19 @@ must:
     text: The server does not decide to exit while a creation is in progress, and after the decision, on SIGTERM and in shutdown, new creations are refused; a new connection never attaches while the previous attachment's writer may still write (it is refused with another client is attached after 1 s).
 must_not:
   - id: N1
-    text: A claim for an attachment that is no longer current changes a pane's in_flight mark, a failed send clears a newer owner's mark, a stale mark hides an exit, a claimed exit is left claimed after its send failed, or the claim's attachment check is made outside the lock that protects it.   # mutants M-a, M-b, M-c, M-d, M-h, M-i, M-m
+    text: A claim for an attachment that is no longer current changes a pane's in_flight mark, a failed send clears a newer owner's mark, a stale mark hides an exit, a claimed exit is left claimed after its send failed, or the claim's attachment check is made outside the lock that protects it.   # mutants M-a, M-b, M-c, M-d, M-h, M-i, M-m, M-aa (U26), M-ab (U27)
   - id: N2
     text: pane_exited is queued for an unpublished pane, a pane stays unreported because its pane_created send failed or its guard dropped without finish_create, or the creation counter is taken after the pane is visible or after the request is submitted.   # mutants M-e, M-f, M-g, M-j
   - id: N3
     text: shutdown proceeds past a creation in progress inside the bound, queues bye while an exit is being queued, after a failed exit send, or without reporting a pending exit, lets a claim succeed after bye, uses more than one shared deadline, or the decision to exit ignores a creation in progress; spawn is accepted after begin_stop.   # mutants M-k, M-l, M-n, M-o, M-s, M-w, M-x, M-y, M-z
   - id: N4
-    text: A delivered exit is claimed again or listed, a failed or partial write marks the pane delivered, or a new connection attaches, scans or claims while the previous writer is unfinished (including after the wait expired), or a refused attempt forgets the unfinished writer.   # mutants M-p, M-q, M-r, M-t, M-u, M-v
+    text: A delivered exit is claimed again or listed, a failed or partial write marks the pane delivered, or a new connection attaches, scans or claims while the previous writer is unfinished (including after the wait expired), or a refused attempt forgets the unfinished writer.   # mutants M-p, M-q, M-r, M-t, M-u, M-v, M-ac (U28), M-ad (U29)
 evidence:
   - id: E1
     kind: offline
     proves: [M1, M2, M3, M4, N1, N2, N3, N4]
-    command: by Claude on the operator's Mac - cargo fmt --check, clippy -D warnings, cargo test twice, cargo deny; existing tests unchanged and green; unit tests U1-U25 do not compile on 96417514 (compile failure recorded as the pre-fix column); mutants M-a..M-z applied (count==1), each red on its named test
-    intent: "On my Mac, Claude runs all of t-rex's tests and then sabotages the new exit-handling code twenty-six different ways; each sabotage must be caught by its own test, which proves the tests can really see the bugs. In plain terms: when a pane closes, its 'closed' message is written to the screen client at most once, with no exception, and is never lost if the connection broke before it was written; it never arrives before the 'created' message and never shows up in the pane list after it was delivered; the server never says goodbye while a closed-message is still waiting to be queued; a new pane being started keeps the server alive and, once the server is shutting down, no new pane is accepted; and a client that reconnects too fast is told to retry instead of being attached while the old connection is still finishing. The one thing it does not promise: if the connection accepted the bytes and the client crashed before reading them, that closed-message is not sent again."
+    command: by Claude on the operator's Mac - cargo fmt --check, clippy -D warnings, cargo test twice, cargo deny; existing tests unchanged and green; unit tests U1-U30 do not compile on 96417514 (compile failure recorded as the pre-fix column); mutants M-a..M-ad applied (count==1), each red on its named test
+    intent: "On my Mac, Claude runs all of t-rex's tests and then sabotages the new exit-handling code thirty different ways; each sabotage must be caught by its own test, which proves the tests can really see the bugs. In plain terms: when a pane closes, its 'closed' message is written to the screen client at most once, with no exception, and is never lost if the connection broke before it was written; it never arrives before the 'created' message, and a pane list never reaches the client listing a pane after the client was told it closed; the server never says goodbye while a closed-message is still waiting to be queued; a new pane being started keeps the server alive and, once the server is shutting down, no new pane is accepted; and a client that reconnects too fast is told to retry instead of being attached while the old connection is still finishing. The one thing it does not promise: if the connection accepted the bytes and the client crashed before reading them, that closed-message is not sent again."
   - id: E2
     kind: offline
     proves: [M1, M2, M3, M4]
@@ -433,36 +479,38 @@ interface:
 
 ## Definition of Done
 
-- Change items 1-7 present; U1-U25, I1, I2 present and green; the 31 existing `tests/pane.rs` tests and every other
+- Change items 1-7 present; U1-U30, I1-I3 present and green; the 31 existing `tests/pane.rs` tests and every other
   suite unchanged and green, twice.
 - `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo deny check` pass.
 - `git diff --stat` lists exactly `src/server/session.rs`, `src/server/daemon.rs`, `tests/pane.rs`, `docs/ui-protocol.md`,
   `CHANGELOG.md`; `git status --short` shows exactly one untracked file, `tests/fixtures/exit-now.sh`.
-- Mutants M-a..M-z each applied alone and red on the named test.
+- Mutants M-a..M-ad each applied alone and red on the named test.
 - Uncommitted in the t-rex working tree; nothing pushed.
 
-## Review findings — rev 2 to rev 3 (Astra review of A1b-2a rev 2)
+## Review findings — rev 3 to rev 4 (Fable review of A1b-2a rev 3)
 
-| Id | Finding (short) | Disposition |
-|---|---|---|
-| B1 | delivered pane reappears in `list` before map removal | Applied: `list_items` hides `delivered`; U21, M-v |
-| B2 | SIGTERM skips the creation gate | Applied: `begin_stop()` under the gate, called by `orderly_shutdown_with` and by the daemon before the accept join on every path; U22, M-w; the daemon line is a diff check plus the existing SIGTERM test |
-| B3 | six-second fallback duplicates delivery | Applied, simpler than rev 2: a timeout refuses the connection and changes nothing, the fallback and its "duplicate possible" text are removed everywhere; bound lowered 6 s -> 1 s (reason in item 4); U18, M-t, M-u |
-| B4 | shutdown can lose a claimed exit to `bye` without a bound expiring | Applied: the reporting loop is folded into `admit_bye`; `bye` only after every exit is queued, a full channel waits; drop outcome only at the deadline; U24, U23, M-x, M-y |
-| S1 | `ready()` blocks the accept loop | Kept the order and named why (shutdown must find the attachment), short bound, documented in item 4 and Contract readers |
-| S2 | shutdown budget incomplete | Applied: one shared 7 s deadline (U25, M-z) and the worst-case table separating socket timeouts from completion bounds, no wall-clock claim |
-| S3 | U9 does not prove counting starts before the request | Applied: probe after the request is submitted, with a `try_begin_exit` check; M-j moved after the reply |
-| S4 | I2 detach barrier and timeouts | Applied: read until EOF before `GO_FILE`; reconnect loop 8 s |
-| N1 | stale test references | Applied: references renumbered (U9, U12/U14, U18) |
-| N2 | stale source reference | Applied: `pane_survives_detach_and_reattach` is at `tests/pane.rs:306` |
+| Id | Disposition |
+|---|---|
+| B1 | A `panes` reply listed a pane after its `pane_exited`: applied as proposed (computed and `try_send`ed under the `output` lock, retry on full); U26, U27, I3 (guard: red 19/20 on `96417514`, 20/20 on rev 3, 0/50 on the fix); M-aa, M-ab |
+| S1 | `handle`'s refusal untested: U28 and M-ac (N4) |
+| S2 | M-x equivalent: redefined as "`admit_bye` does not release the claim after a failed exit send"; red on U24 (checked) |
+| Nit 1 | `saturating_sub` stated (item 4) |
+| Nit 2 | `admit_bye` with no attachment returns at once (contract, U30) |
+| Nit 3 | the `completed` handle is taken before `admit_bye` (item 4) |
+| Nit 4 | lock order of `try_begin_exit` stated exactly: `gate` -> map -> `state` |
+| Nit 5 | `Finished` drop guard sets `completed` (item 5), U29, M-ad |
+| Nit 6 | the "already retries" claim corrected (guarantees section) |
+| Nit 7 | the B2 test claim corrected (U22: diff check only) |
+| Nit 8 | references fixed (`listen.rs:150`, `daemon.rs:111-112`, test module :1013, `Engine::stop` untouched) |
 
 ## Review findings — earlier rounds (one line per id; the 2b spec carries the 2b dispositions)
 
-Astra rev 1 of 2a: B1 `bye` before a claimed exit -> counted `Claim` + `admit_bye`; B2 stale pane re-delivery -> `delivered`;
-B3 detach vs old writer -> `begin_attachment`; S1 7 s not a bound -> stated outcomes; S2 daemon kills a replacement ->
-`try_begin_exit`; S3 U9 scheduling -> seams; S4 I2 wrong connection -> retry on refusal; S5 more mutants -> M-g, M-j, M-m,
-M-n, M-o; NIT 1 protocol sentence after the table; NIT 2 `git status --short` in DoD.
-A1b-2 rev 2 (Astra, Fable): the 2a ones are applied here (Astra B1 `to_report`, B2 creation barrier and publication, B5
-`exit-now.sh`, S1 late acquisition, N1 goal wording; Fable B1 ids compared, B2 U5, S2 publish regardless, S5 mutants
-M-a, M-c, NIT 1 honest pre-fix column); the rest (Astra B3, B4, B6, S2-S8, N2; Fable B3, B4, S1, S3, S4, S6, S7, NIT 2-7)
+Astra r2 (rev 2): B1 delivered pane in `list` -> `delivered` hides (U21); B2 SIGTERM skips the gate -> `begin_stop` (U22); B3
+six-second fallback duplicates -> refusal, 1 s (U18); B4 bye vs claimed exit -> exits folded into `admit_bye` (U23, U24); S1
+`ready()` blocks accept -> order kept, 1 s bound, reason in item 4; S2 budget -> one shared 7 s deadline and table (U25); S3
+probe at submission (U9); S4 I2 EOF barrier; N1, N2 references.
+Astra r1 (rev 1): B1 `bye` before a claimed exit -> counted `Claim` + `admit_bye`; B2 re-delivery -> `delivered`; B3 detach vs
+old writer -> `begin_attachment`; S1 bound outcomes; S2 daemon vs creation -> `try_begin_exit`; S3 seams; S4 retry on
+refusal; S5 more mutants; NIT 1 protocol sentence after the table; NIT 2 `git status --short`.
+A1b-2 rev 2 (Astra, Fable): the 2a ones are applied here (Astra B1, B2, B5, S1, N1; Fable B1, B2, S2, S5, NIT 1); the rest
 belong to 2b and are in its table.

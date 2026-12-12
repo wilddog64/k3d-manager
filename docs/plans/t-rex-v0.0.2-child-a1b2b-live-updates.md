@@ -1,6 +1,6 @@
 # t-rex v0.0.2 child A1b-2b — live screen updates (rev 3)
 
-**Status:** DRAFT — rev 3.2, 2026-12-12 (Claude; contract section updated to A1b-2a rev 3 after Astra's second review of 2a: `admit_bye` reports exits, `begin_attachment` refuses on timeout, `begin_stop`, `delivered` hides from `list`); the live-update half of the A1b-2 rev 2 spec after both blind reviews of rev 2 (Fable NOT READY 4 blocking / 7 should; Astra `gpt-6.3-astra` NOT READY 6 blocking / 8 should) and the 2a/2b split; batch admission, the defer-on-full rule and the echo-off fixtures are prototyped and mutant-tested in a scratch copy (results below), the rest is specified, not built; one open question for the operator (OQ1); intents pending
+**Status:** DRAFT — rev 3.3, 2026-12-12 (Claude; contract section updated to A1b-2a rev 4 after Fable's review of 2a (`send_list`, `Finished`, lock order); earlier, rev 3 after Astra's second review of 2a: `admit_bye` reports exits, `begin_attachment` refuses on timeout, `begin_stop`, `delivered` hides from `list`); the live-update half of the A1b-2 rev 2 spec after both blind reviews of rev 2 (Fable NOT READY 4 blocking / 7 should; Astra `gpt-6.3-astra` NOT READY 6 blocking / 8 should) and the 2a/2b split; batch admission, the defer-on-full rule and the echo-off fixtures are prototyped and mutant-tested in a scratch copy (results below), the rest is specified, not built; one open question for the operator (OQ1); intents pending
 **Intent approval words:** pending
 **Intent approved:** pending
 **Waiting on:** operator decision
@@ -74,7 +74,7 @@ Read `memory-bank/activeContext.md` in k3d-manager, then in t-rex (after A1b-2a)
   (a `Cell` has no public constructor; a screen position is `Option<&Cell>`; `None` is a blank cell).
 - k3d-manager `docs/plans/t-rex-v0.0.2-child-a1b1-server-panes.md` §2-§4.
 
-## Contract inherited from A1b-2a rev 3 (landed; inlined)
+## Contract inherited from A1b-2a rev 4 (landed; inlined)
 
 All in `src/server/session.rs`. Names are final; this child calls them, it does not redefine them.
 
@@ -104,6 +104,8 @@ fn queue_exit(engine: &Engine, pane: Arc<Pane>);
 fn after_write(engine: &Engine, pane: &Arc<Pane>);                              // delivered = true, in_flight = None, leave the map
 fn writer_loop<W: Write>(engine: &Engine, attachment_id: u64, rx: &Receiver<OutFrame>, w: &mut W, close: &dyn Fn());
 fn list_items(engine: &Engine, attachment_id: u64) -> Vec<Value>;
+fn send_list(engine: &Engine, attachment_id: u64, tx: &SyncSender<OutFrame>) -> Result<(), Value>;   // list reply computed and try_sent under the output lock
+struct Finished(Completion);                                                    // drop guard: handle's completed flag, also on a panic
 fn process_request(engine: &Arc<Engine>, attachment_id: u64, kind: Option<&str>, v: &Value, tx: &SyncSender<OutFrame>) -> Result<(), Value>;
 ```
 
@@ -132,7 +134,17 @@ fn process_request(engine: &Arc<Engine>, attachment_id: u64, kind: Option<&str>,
   ownership never moves while the old writer may still write; the writer body is `writer_loop`, whose single
   `wire::write_frame` call this child replaces by `write_entry` (item 5).
 - Lock order, extended here: **`SentState` -> `output` -> pane map -> one pane's `state` -> that pane's parser**
-  (`gate` is taken alone; `after_write` takes `state`, releases it, then the map).
+  (`gate` is taken alone except in `try_begin_exit`: `gate` -> map -> `state`; `after_write` takes `state`, releases it,
+  then the map; `send_list` and `admit_bye` hold `output` only across non-blocking `try_send`s).
+- A reply computed before an exit is claimed must be queued before it (2a, Fable B1): `list` does it under `output`. Check
+  of this child's replies: `rows`, `resync` and the final `screen` are built and queued by the updater **while it holds
+  `sent`**, and the updater is the only sender of a subscribed, announced pane's exit (`Direct` claims are refused for it),
+  so on the normal path their order is the updater's own order. A `snapshot` reply is queued under `sent` too, and the
+  updater's exit step needs `sent`, so the exit follows it. The one gap is shutdown: `admit_bye` claims under `output`
+  without `sent` (after the bounded updater wait), so a `rows`, `resync` or `screen` computed before and queued after
+  `pane_exited` is possible only when the 6 s updater wait expired or on a pane not announced to the attachment (for a
+  snapshot, as in A1b-1). It is behind `bye` or harmless: a client must ignore any frame for a pane after its
+  `pane_exited`; the protocol doc says so (item 9).
 - Test helpers already in the `session.rs` test module: `Rig` (an `Engine::new()` whose `Drop` calls `stop()`),
   `new_guard`, `published_pane` (a real PTY running `/bin/cat`), `output(id, capacity)` and `attach(engine, id,
   capacity)` (an `OutputAttachment` over a `sync_channel`), `mark_exited`, `in_flight`, `kinds(rx)` (non-blocking),
@@ -394,7 +406,7 @@ a size change, or an update larger than 4 MiB; ordinary updates for that pane ar
 answered; a `snapshot` answered with `error` `pane exited` or `unknown pane` means the pane ended meanwhile (keep the
 last screen you have); at most one update per pane per 16 ms; scrolls resend every row; discard an incomplete `screen`
 set when a new part 0 for the same pane arrives; a snapshot in progress delays every pane's updates and exit reports on
-the connection. **Last screen:** a pane's last output arrives before its `pane_exited`: as `rows`, or, if the pane ended while a `resync` was outstanding or unsent, as one complete `screen` set (the same frames a `snapshot` answer has, sent unasked; replace the pane's screen with it). The only exception is a final update or final screen over 4 MiB: then `pane_exited` arrives without it, and the client keeps the last screen it has and shows the pane as ended. A `snapshot` you sent for a pane that has ended may be answered `error` `pane exited` or `unknown pane` after that screen: ignore it. README one
+the connection. **Last screen:** a pane's last output arrives before its `pane_exited`: as `rows`, or, if the pane ended while a `resync` was outstanding or unsent, as one complete `screen` set (the same frames a `snapshot` answer has, sent unasked; replace the pane's screen with it). The only exception is a final update or final screen over 4 MiB: then `pane_exited` arrives without it, and the client keeps the last screen it has and shows the pane as ended. A `snapshot` you sent for a pane that has ended may be answered `error` `pane exited` or `unknown pane` after that screen: ignore it. Ignore any `rows`, `resync` or `screen` that arrives for a pane after its `pane_exited`. README one
 line; CHANGELOG one entry. Protocol version stays 1 (unreleased).
 
 ## Proven in a scratch copy (Claude, 2026-12-12; operator's Mac, Darwin 25.5.0 arm64, rustc 1.100.1, cargo offline)
