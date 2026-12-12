@@ -1,11 +1,12 @@
 # The Slack bot runs admin commands from any app that posts as the operator
 
 **Status:** OPEN — captured, not triaged (security track)
-**Priority:** P2 (proposed; security track — scheduled like P0/P1, never parked below P2; Neon classifies)
+**Priority:** P1 (proposed; raised from P2 by the operator 2026-12-12, "yes", after the Hostinger blast radius was found; security track)
 **Introduced by:** pre-existing (Slack Events command path; predates agents that post with the operator's identity)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-12
+**Waiting on:** investigation — since 2026-12-12
+**Classified:** P1 by Fable, 2026-12-12 (Neon quota exhausted until ~03:04Z; doc-only read). Noted: drops to P2 for the main path if Slack sets `bot_id` on user-token app posts; the Hostinger no-confirm path stays either way.
 **Prior art:** `docs/bugs/2026-10-18-slack-thread-broadcast-reply-silently-ignored.md` (grep: `_slack_message_is_command_candidate`) — read, different root cause (broadcast subtype); `docs/plans/v1.47.0-slack-agent-dispatch-a3-hub-parser-claim.md` (grep: `bot_id`) — read, about the Worker relay, not authorship; `make find-similar-docs` not run
 
 ## What happened
@@ -36,6 +37,17 @@ talk to the coordinator. Read-only code reading at `131f9bc2`; nothing was poste
 Not verified live, deliberately: no test message was posted. Unproven and owed before a fix spec: what fields Slack sets
 on a message an app posts with a user token (`bot_id`, `app_id`, `client_msg_id`, `bot_profile`). A read-only capture
 of event payloads already in the webhook's debug log, or a fixture from Slack's documentation, would settle it.
+
+## Slack documentation check (Claude via a docs agent, 2026-12-12)
+
+Read: https://docs.slack.dev/reference/events/message/, https://docs.slack.dev/reference/methods/chat.postMessage,
+https://docs.slack.dev/reference/events/message/bot_message, https://docs.slack.dev/interactivity/handling-user-interaction.
+Slack documents bot detection only by `bot_id` and `bot_profile` ("you can detect if a message was sent by a bot by the
+presence of the `bot_id` and `bot_profile` fields"). What a message posted with a **user** token carries, and whether
+`client_msg_id` or `app_id` are reliable, is **not stated**. So fix option 1 rests on undocumented behaviour and cannot
+be the defence; the fix must not depend on message fields. The webhook's own logs cannot settle it either: it logs at
+`info` to stderr, and its `debug` line records only `bot_id` and `subtype` (`scripts/lib/webhook/log.py:21-31`,
+`bin/k3dm-webhook:2774`).
 
 ## Fix options (for triage)
 
