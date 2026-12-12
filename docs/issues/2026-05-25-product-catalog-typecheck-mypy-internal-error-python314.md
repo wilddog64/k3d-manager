@@ -5,7 +5,7 @@
 
 ## Actual Output
 ```text
-[0;34mRunning type checker...[0m 
+Running type checker... 
 .venv/bin/mypy src/
 error: INTERNAL ERROR -- Please try using mypy master on GitHub:
 https://mypy.readthedocs.io/en/stable/common_issues.html#using-a-development-mypy-build
