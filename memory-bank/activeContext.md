@@ -60,6 +60,7 @@ compress.
 On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confirm worker exited; (2) run focused tests + regressions, lint, `git diff --check`, `_agent_audit`; (3) commit reviewed uncommitted changes on the task branch; (4) `bin/k3dm-codex-dispatch land --slug <slug> --test '<gates>'` (`--allow-out-of-scope` only if explicitly allowed); (5) push release branch; (6) set bug + memory-bank to `VERIFIED` with SHA and real test results; (7) stop short of `LIVE-VERIFIED` until operator evidence; give the exact safe live check. If a local-server suite fails only because the sandbox cannot bind localhost, report that and rerun with approved permission. Never infer live success from offline tests.
 
 ## Log
+- 2026-12-12: landed precommit hidden-text fixture fix (b55e916c, offline mark; E2 = CI shard 4 on 6770b003) and c1 tunnel loopback (4f6dae0f, offline mark; 6 mutants caught, pre-commit hook passes). c1 live step owed: operator `make refresh CLUSTER_PROVIDER=k3s-hostinger` on m5, Claude lsof read-only. GitGuardian PR #172 hit = false positive (sudoers NOPASSWD rule in install_sudoers.bats). K3dmPromoteWaiting: deploy/hub 80 behind, promote after CI green.
 
 - 2026-12-11 late: **scanner LANDED** `e1a3b30b` (2nd land; 1st refused on ledger flake, captured P3
   `docs/bugs/2026-12-11-codex-dispatch-ledger-resume-argv-count-races-under-load.md`), pushed, offline mark recorded; E2
