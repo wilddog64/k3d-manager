@@ -1,0 +1,9 @@
+artifact: k3d-manager@6770b003420778b00b649cf8512322f4cbe774fc (contains fix b55e916c)
+environment: github-actions ubuntu, CI run 48969084547 job test (4), K3DM_ENABLE_AI=1
+command: gh run view --job 150615594935 --log | grep precommit_hidden_text 14a-14c
+rc: 0
+---
+ok 1 14a pre-commit refuses a hidden character
+ok 2 14b K3DM_SKIP_HIDDEN_TEXT=1 still refuses a hidden character
+ok 3 14c pre-commit accepts the clean control
+test (4) conclusion: success

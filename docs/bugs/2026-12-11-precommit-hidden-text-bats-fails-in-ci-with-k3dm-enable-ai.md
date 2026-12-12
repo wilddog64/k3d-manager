@@ -1,11 +1,13 @@
 # `precommit_hidden_text.bats` fails in CI: its hook fixture lacks `_agent_lint`, which CI's `K3DM_ENABLE_AI=1` calls
 
-**Status:** OPEN — captured; root cause reproduced
+**Status:** LIVE-VERIFIED 2026-12-12 — fix `b55e916c`; CI shard 4 green with K3DM_ENABLE_AI=1
 **Priority:** P2 (proposed) — release-branch CI red (BATS shard 4); test-only, the scanner itself works (E2 passed)
 **Introduced by:** `e1a3b30b` (hidden-instruction scanner land)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** yes (Neon, spec only)
-**Waiting on:** fix running — since 2026-12-11
+**Fix commit:** `b55e916c`
+**Live evidence:** 2026-12-12 · run 48969084547 · env github-actions-ubuntu · scenario ci-shard4-enable-ai · commit 6770b003 · proves E2
+**Evidence file:** [`docs/assets/2026-12-12-precommit-hidden-text-ci-shard4.txt`](../assets/2026-12-12-precommit-hidden-text-ci-shard4.txt)
 **Fix spec:** [`docs/plans/v1.50.0-bugfix-precommit-hidden-text-bats-agent-lint-stub.md`](../plans/v1.50.0-bugfix-precommit-hidden-text-bats-agent-lint-stub.md) (dispatched to Luna, slug `bugfix-precommit-hidden-agent-lint-stub`)
 **Prior art:** none (exact slug; grep `precommit_hidden_text` in docs/bugs, docs/issues: no hit)
 
