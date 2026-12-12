@@ -58,3 +58,17 @@ Both OSes still red, 27/28 (Ubuntu) and 26/28 (macOS):
   incomplete. Not reproduced locally (3/3 pass with and without extra descriptors). Needs investigation with CI-side
   evidence (which pane's exit is missing, server log).
 - `stalled_client_does_not_stall_reaping` passed on Ubuntu (marker-file wait held).
+
+## Investigation (2026-12-11, macOS CI diagnostic branch, deleted afterwards)
+
+Throwaway branch `diag/sigterm-exit-report` (from `d3e3ea5`) traced every shutdown step to stderr and made the
+SIGTERM test dump all frames and the server log on failure. macos-latest, full pane suite per run (fd test skipped):
+run 48911704120, 10 runs: SIGTERM test passed 10/10 (an unrelated test failed: the first trace used `eprintln!`,
+which panics on the closed stderr that `sighup_with_closed_stderr_keeps_serving` creates); run 48912374740, 20 runs:
+0/20 failures. So 0 in 30 with tracing; the one CI failure on `d3e3ea5` is not reproduced and its cause is unknown.
+A clean local trace shows the expected order: pane 1 reaped 102 ms, pane 2 SIGKILL 2075 ms and reaped 2135 ms, both
+exits written, `bye` at 2165 ms.
+
+Next: keep the frame-and-log dump on failure in `sigterm_hangs_up_panes_and_cleans_up` permanently (no trace lines),
+so the next failure carries its own evidence; ride it with the fd-leak fix and watch CI.
+

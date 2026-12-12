@@ -30,7 +30,8 @@ test 1, deadline kill_after+3000, test 2 red vs mutant only) — E1 re-confirmed
 LANDED + pushed t-rex v0.0.2 @ d3e3ea5 (2 corrections: misplaced timeout; test-1 pid race); offline_tested mark
 recorded; CI run 48909206791 STILL RED: (1) fd leak into panes (real bug, reproduced locally with an extra open fd;
 captured P2 docs/bugs/2026-12-11-trex-serve-leaks-inherited-fds-into-panes.md); (2) macOS sigterm: one pane_exited still
-missing with 5 s wait — my root-cause 1 was wrong/incomplete; needs CI-side evidence. Nothing VERIFIED. A1b-1 spec
+missing with 5 s wait; macOS diag 0/30 with tracing (not reproduced; branch deleted). Next: fd-leak fix spec + permanent
+frame/log dump in the sigterm test. Nothing VERIFIED. A1b-1 spec
 stays LANDED (not VERIFIED) until CI is green.
 
 **Done today (all pushed):**
