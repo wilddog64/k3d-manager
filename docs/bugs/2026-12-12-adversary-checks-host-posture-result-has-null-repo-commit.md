@@ -1,12 +1,12 @@
 # adversary-checks: a completed host-posture result records repo_commit as null
 
-**Status:** LANDED — adversary-checks `b68007c` (private repo, branch `slice-2`, 2026-12-12); live evidence is kept in the private repo
-**Fix commit:** adversary-checks `b68007cb7743c64338ba98b785c24b30c6e1723f`
+**Status:** LIVE-VERIFIED — adversary-checks `b68007c` (private repo, 2026-12-12), rerun on the operator's Macs and confirmed by the operator
+**Live evidence:** 2026-12-12 · run host-posture-e2 · env operator-macs · scenario rerun-after-fix · commit b68007cb7743c64338ba98b785c24b30c6e1723f · proves E2
+**Fix commit:** `b68007cb7743c64338ba98b785c24b30c6e1723f` (adversary-checks)
 **Priority:** P3 (proposed; unclassified until triage)
 **Introduced by:** adversary-checks 99c8ca1
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
-**Waiting on:** live check — since 2026-12-12
 **Project:** OOB, `wilddog64/adversary-checks` (private), branch `slice-2`
 **Prior art:** not run (grep for `host_posture` and `listen-ports` in docs/bugs and docs/issues: no match)
 
