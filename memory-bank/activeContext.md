@@ -61,6 +61,16 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 
 ## Log
 
+- 2026-12-11 late: **scanner LANDED** `e1a3b30b` (2nd land; 1st refused on ledger flake, captured P3
+  `docs/bugs/2026-12-11-codex-dispatch-ledger-resume-argv-count-races-under-load.md`), pushed, offline mark recorded; E2
+  running (draft PR #172, zero-width probe via API commit; close + delete branch after). **t-rex fd fix LIVE-VERIFIED**:
+  CI run 48923989115 green x3 both OS, offline + live marks; bug-doc status updates still owed. **Astra trial run 1**
+  (c1 review): found pgrep bug + 2 test gaps Claude missed (`docs/assets/2026-12-11-c1-astra-review.md`); Luna c1
+  correction running. **HoverFocus** public as 1-commit snapshot `wilddog64/hoverfocus` (protected main); history in
+  private `hoverfocus-private`; 33 k3d-manager doc links still point at old name (fix owed). k3d-manager public by design
+  (free Actions). **t-rex roadmap**: v0.0.4 = read-only multi-repo git source (stub `docs/plans/t-rex-v0.0.4-git-source.md`),
+  hooks v0.0.5, browser v0.0.6; OOB projects skip grooming.
+
 Older entries (before 2026-12-07) and the superseded 2026-12-05 handoff: `memory-bank/archive/activeContext-thru-2026-12-06.md`.
 
 - 2026-12-07 ~04:15 PST — Operator: complete Plan 2 in v1.49.0 (C dashboard + D k3dm-flag back from v1.50.0), write specs for the 4 P2 bugs, start lane L235 (codex-dispatch close) + L232 (Introducing change reviewed helper), one combined live batch. 8 specs drafting (4 parallel drafters), then Claude review, Neon blind reviews, intents to operator. TPEx: Mon data published between 09:03Z and 12:00Z (capture 12:03Z shows 1151207); m4 LaunchAgent com.k3d-manager.tpex-evening-capture Tue 12-08 09:35Z-12:05Z every 30 min (self-removes).
