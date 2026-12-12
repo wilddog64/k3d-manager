@@ -63,429 +63,756 @@ be the defence; the fix must not depend on message fields. The webhook's own log
 
 Options 1 and 2 together are the robust choice; option 4 is cheap and worth doing regardless.
 
-## Fix spec (rev 1)
+## Proof: DRY_RUN is safe on the gcp and az teardown branches (Claude, m4, 2026-12-12, read-only code at 46988177)
 
-**Status of this spec:** draft, not dispatched
+`bin/cluster-down:170-189` calls `_provider_k3s_gcp_destroy_cluster --confirm` and `_provider_k3s_az_destroy_cluster
+--confirm` with no DRY_RUN check of its own, so safety rests inside those functions. GCP (`scripts/lib/providers/k3s-gcp.sh:247`ff):
+the instance delete, firewall-rule delete and ssh-alias removal all run through `_dry_guard`, and the kubeconfig-context
+removal checks `_dry_run_active` first. Azure (`scripts/lib/providers/k3s-az.sh:256`ff): the VM delete and ssh-alias removal
+run through `_dry_guard`; the context removal is guarded the same way. `_dry_guard`
+(`scripts/lib/foundation/scripts/lib/system.sh:2183-2191`) logs "DRY_RUN: would ..." and returns 0 when `DRY_RUN=1`.
+The webhook sets `DRY_RUN=1` in the job environment for a dry run (`scripts/lib/webhook/lifecycle.py:386-387`).
+**Constraint on child 1:** the environment scrub must keep `DRY_RUN` (and `K3DM_DEPLOY_DRY_RUN`); a test asserts a dry-run
+job's environment still carries `DRY_RUN=1` after the scrub, paired with a control that a non-dry-run job does not.
+
+## Fix spec (rev 2)
+
+Rev 1 is in git history (`git log -p -- docs/bugs/2026-12-12-slack-bot-runs-admin-commands-from-any-app-posting-as-operator.md`, commit `932bffe1`); it is not repeated here. Every finding of the two blind reviews is accounted for in "Review findings folded in (rev 1 -> rev 2)" below.
+
+**Status of this spec:** draft rev 2, not dispatched
 **Intent approval words:** pending
 **Intent approved:** pending
-**Approval:** operator, 2026-12-12, verbatim: "cluster_down hostiger or hub should be execute from console (my labtop) never from slack". This is a hard rule (layer 2): tearing down Hostinger or the hub is refused on every Slack path, with or without an Approve click. The Approve card never offers it.
+**Approval:** operator, 2026-12-12, verbatim, three rules and two decisions:
+1. "cluster_down hostiger or hub should be execute from console (my labtop) never from slack". Hard rule (layer 2): tearing down Hostinger or the hub is refused on every Slack path, with or without an Approve click; the Approve card never offers it.
+2. "if someone or agent execute /cluster down from slack then we should record down and identify who issues command for security audit". Every Slack-originated `cluster-down` attempt, allowed or refused, writes one audit line naming who sent it.
+3. "AWS, Azure, and GCP are on ACG, which is our throwaway plaform. it should be fine to bring them down but audit trail is still needed". `cluster-down aws|gcp|az` stays allowed from Slack.
+4. "of cause this will change if we have real Cloud from those provider but for now it is like this". The allowed set is one named constant that is edited deliberately when a real cloud account appears.
 **Branch:** `k3d-manager-v1.50.0`
-**Risk:** high (security track; changes what a Slack message can do, the Worker, and the webhook drain)
-**Implementer:** Luna, one child at a time; children 2 and 3 depend on child 1
+**Risk:** high (security track; this spec's subject can uninstall k3s on a public host and delete the hub)
+**Implementer:** Luna, one child at a time; child 2 depends on child 1; child 3 depends on child 2
 **Verifier:** Claude offline; live evidence by the operator after a promote, and for the Worker after the merge to `main`
 
 ### Split
 
 | Child | Scope | Ships |
 |-------|-------|-------|
-| 1 | Hard rule: console-only teardown of Hostinger and the hub, on every Slack path; pin the ACG `make down` to an ACG provider; fix the wording | first, alone |
-| 2 | Approve/Deny card for destructive admin commands that arrive as Slack messages (Events path); Worker accepts the new card prefix; webhook drains the click | after 1 |
-| 3 | The same gate for slash commands (relay `/api/v1/*` routes) | after 2; outline only here, full spec after 2 lands |
-| 4 (proposal) | Agent commands (`claude`, `codex`, `gemini`, `ask`) fix-mode and filing cap | proposal, see "Agent commands" |
+| 1 | Rule H (console-only Hostinger and hub teardown on every Slack path), pin each ACG `make down` to its own provider with an environment scrub, wording, and the audit lines for the child-1 paths (every `cluster-down` attempt, role denials, API route) | first, alone, no open question |
+| 2 | Approve/Deny card for admin commands that arrive as Slack Events messages; Worker accepts the card prefix; webhook drains the click; card, click and refused-click audit lines | after 1; blocked by the child-2 open questions |
+| 3 | The same gate for slash commands (relay `/api/v1/*` routes) | after 2; outline only |
+| 4 (proposal) | Agent commands (`claude`, `codex`, `gemini`, `ask`) fix and filing authority | proposal only |
+
+### Safety of the tests themselves (read first; applies to every child)
+
+This spec's subject can run `make down CLUSTER_PROVIDER=k3s-hostinger`, which runs `k3s-uninstall.sh` over ssh on a public host, or delete the hub. The red-on-pre-fix and mutant runs execute the pre-fix or mutated code, so a test that can reach a real spawner would run it. Rev 1 had that defect (both blind reviews found it). Mandatory in every new or changed test file:
+
+- One autouse fixture (pytest files) or `setUp` with `addCleanup` (the unittest file `scripts/tests/bin/webhook_lifecycle.py`) that, before the first call of each test, replaces with recorders that raise `AssertionError("unstubbed spawner reached")` and append to a list: `wh._run_cluster`, `wh._posix_spawn_job`, `wh._spawn_capture_text`, `wh._run_stale_sandbox_cleanup`, `wh._run_cluster_resume`, `wh._run_cluster_refresh`, `wh._run_make_target`, `wh._run_upgrade_thread_job`, `wh._run_cluster_diagnostics`, `lifecycle._posix_spawn_job`, `lifecycle._spawn_job`, `lifecycle._analyze_failure`, `lifecycle._push_metrics`, `subprocess.Popen`, `subprocess.run`, `os.posix_spawn`. It also sets `HOME` to a scratch directory and removes `SSH_AUTH_SOCK`. It then asserts, for every name, that the attribute is the recorder. A test that needs a working stub installs its own stub after the fixture and first asserts `is` identity with it.
+- Handler tests use the non-starting `Thread` shown in `scripts/tests/bin/test_webhook_thread_dispatch.py:60-67` (`Thread.start` does nothing, the target is recorded). They never use `_ImmediateThread` with the real handler. Where a test needs to run the Events guarded wrapper, it calls the recorded `_run_thread_command_guarded` target itself; every other recorded target (for example `_run_cluster`) is only inspected, never called.
+- The first test of each file is a canary: every guarded name is a recorder, and calling one raises.
+- The verifier runs the pre-fix red proof and every mutant only with that fixture present, with the network disabled where the host allows it. A test that can reach an unstubbed spawner is a spec defect; stop.
 
 ### Before You Start
 
-1. Read this bug doc, `docs/process/rules.md` (Acceptance block, Test controls, Contract readers, security first), and the existing flow you are reusing: `scripts/lib/webhook/cloud_approval.py` (state, card, `decide`), `scripts/lib/hermes/approvals.py` (`interactive_blocks`, `fetch_approvals`, `delete_approval`), `workers/slack-relay/index.js:202-320` (drain and interactivity), `bin/k3dm-cloud-bridge:697-840` (how the bridge drains and executes).
-2. Facts established from the code at `8e1a0bfe` (read-only; nothing was posted or run):
-   - Events path: `bin/k3dm-webhook:116-123` (`_slack_message_is_command_candidate`), `:2758` allowlist, `:2771` role, `:2780-2826` three call sites of `_run_thread_command_guarded` (thread reply to a known job, orphan thread reply, top-level). Every call ends in `_handle_thread_command` (`:908`), which is only called from those sites and tests.
-   - The Worker forwards Events messages and filters only `bot_id` or any `subtype`: `workers/slack-relay/index.js:391`. It does not parse commands. So the Worker adds no authorship check; the fix does not rely on it.
-   - Slash path: Worker `COMMAND_ROLES` (`index.js:10-25`) stamps role by command name, then `/api/v1/*` (`bin/k3dm-webhook:2664-2680`) caps it by the Slack user id (`_effective_make_role`, `:2864`). The only authorship evidence is Slack's own signature on the slash invocation (`verifySlack`). Whether an app posting with a user token can trigger a slash command is not stated in Slack's documentation we read; this spec does not assume either way (Open question 3).
-   - `cluster-down` today: Events `:1189-1213`, API `:2997-3000` (accepts `hostinger`), Worker `index.js:7,72-82` (`ALL_PROVIDERS`), lifecycle `scripts/lib/webhook/lifecycle.py:380-383`. `_run_cluster` maps the provider but the ACG branch ignores it: it runs `make down KEEP_LOCAL=1` with the webhook's own environment, and `Makefile:31` is `CLUSTER_PROVIDER ?= k3s-aws`, which an inherited `CLUSTER_PROVIDER` overrides. So `cluster-down gcp` and `cluster-down az` run the default provider, and a webhook started with `CLUSTER_PROVIDER` set to anything else would tear that one down (reachable today only if that variable is set in the webhook's environment; not checked, see Open question 5). `_spawn_env = dict(os.environ)` at `lifecycle.py:385`. `DELETE_HUB`, `DISCARD_HUB_DATA` and `CLEANUP_STALE` in the inherited environment also change `make down` (`Makefile:300-303`); `DELETE_HUB=1` with `KEEP_LOCAL=1` on the command line is a Makefile error (`:293-295`), `DISCARD_HUB_DATA=1` is not.
-   - Do not run `make -n down` or `make down` anywhere in the tests: `-n` still runs the teardown recipe (hub memory rule). Tests assert argv and environment only.
-3. Every test stubs Slack payloads in the shape the repo already uses: Events requests from `scripts/tests/bin/test_webhook_thread_broadcast.py:51-69` (`_slack_request`, `_ImmediateThread`, the `monkeypatch` of `_verify_slack_signature`, `_slack_user_is_allowlisted`, `_slack_user_role`, `_handle_thread_command`), thread commands from `scripts/tests/bin/test_webhook_thread_dispatch.py:45-80` (`dispatch_env`), interactivity from `workers/slack-relay/test/relay.test.mjs:63-66` (`interactivityBody`, `signed`, `fakeKv`), drain from `relay.test.mjs:93-104`. No live Slack, no Keychain, no network. Slack ids in tests are `UADMIN1`, `UOTHER`, channels `C1`.
+1. Read this bug doc, `docs/process/rules.md` (Acceptance block, Test controls, Contract readers, security first), and the code you change: `bin/k3dm-webhook` (`_THREAD_COMMANDS` and `_STANDALONE_CMDS` `:805-819`, `_DRY_RUN_TOKENS`/`_PROVIDER_TOKENS`/`_parse_cluster_args` `:626-639`, `_handle_thread_command` `:909`, its `cluster-down` branch `:1189-1213`, `cluster-up` `:1230-1257`, `_run_thread_command_guarded` `:1354`, Events handler `:2755-2826`, API policy and audit `:2863-2886`, API `cluster` route `:2995-3035`), `scripts/lib/webhook/lifecycle.py` (`_run_cluster` `:295`, the spawn block `:375-395`), `scripts/lib/webhook/policy.py` (`_audit_remote_action` `:227`, `_action_policy` `:183`, `_policy_allows` `:157`), `workers/slack-relay/index.js` (`:1-41`, `/cluster-down` `:451-470`).
+2. Facts established read-only (no message was posted, no spawner ran):
+   - Events path: `_slack_message_is_command_candidate` `bin/k3dm-webhook:116-123`; the allowlist check `:2758` returns before any audit; the role comes from the user id `:2771`; three call sites of `_run_thread_command_guarded` (`:2787`, `:2804`, `:2822`) each end in `_handle_thread_command`.
+   - `_parse_cluster_args` takes the FIRST token that is in `_PROVIDER_TOKENS` (`:638`), so `cluster-down aws hostinger` runs aws today and `cluster-down hostinger aws` runs Hostinger.
+   - Bare `down` and `up` are not in `_THREAD_COMMANDS` or `_STANDALONE_CMDS`, so `down hostinger` is ignored (top level) or returns at `:913` (thread). The alias forms that run today are slash-prefixed: `/down hostinger` as a thread reply under a known job (a leading `/` skips the `:913` check), and `/cluster-down hostinger` at top level (the command word is taken after `lstrip("/")`).
+   - `_run_cluster` (`lifecycle.py:295-390`) maps providers with `.get(provider, "k3s-aws")` (unknown provider means aws), treats every non-`up` action as `down`, runs `["make","down","CLUSTER_PROVIDER=k3s-hostinger"]` for Hostinger and `["make","down","KEEP_LOCAL=1"]` for everything else with `dict(os.environ)` (`:385`); `Makefile:31` defaults `CLUSTER_PROVIDER ?= k3s-aws` and an inherited variable overrides it. So today `cluster-down gcp` and `cluster-down az` tear down the default provider, not the one named. That is the bug child 1 fixes for the ACG providers.
+   - `bin/cluster-down:43` reads `CLUSTER_PROVIDER` from the environment; with `k3d` it forces `_keep_hub=0` (`:66-68`), so `make down CLUSTER_PROVIDER=k3d` deletes only the hub (subject to the snapshot guard, `:99-105`); `make down DELETE_HUB=1` also tears down the default ACG provider (`Makefile:293-303`). `bin/cluster-down:170-188` implements the GCP and Azure teardown.
+   - API: the generic policy check (`:2863-2872`) runs first and returns 403 for a `cloud-runner` request whose capability is not `cluster-down@<provider>` (`policy.py:168-169`); the generic allow-audit is written at `:2879` before the route handler runs; the provider check at `:2998-3000` is skipped when `trust_vault_ca` is true, so `{"action":"down","provider":"hostinger","trust_vault_ca":true}` runs Hostinger today and `{"action":"down","trust_vault_ca":true}` runs aws.
+   - Existing broadcast tests assert the handler call exactly: `scripts/tests/bin/test_webhook_thread_broadcast.py:81` expects kwargs `{"user_id": "U1"}`. So the audit context must NOT be a new argument of `_handle_thread_command`; child 1 carries it in a thread-local set by `_run_thread_command_guarded` (below).
+   - `scripts/tests/conftest.py:36-40` already redirects `policy.AUDIT_DIR` per test; the audit tests also monkeypatch it explicitly and assert it is under `tmp_path` first.
+   - Do not run `make down` or `make -n down` anywhere (`-n` still runs the teardown recipe). Tests assert argv and environment only.
+3. Test ids: Slack ids in tests are clearly fake strings such as `U-TEST-ADMIN`, `U-TEST-READER`, channel `C-TEST`; text canaries are `CANARY-<made-up>`; field-value canaries are `B-<made-up>`, `A-<made-up>`, `M-<made-up>`. Payload shapes are copied from `scripts/tests/bin/test_webhook_thread_broadcast.py:51-69` (`_slack_request`), `scripts/tests/bin/test_webhook_thread_dispatch.py:45-80` (`dispatch_env`), `scripts/tests/bin/test_webhook_notify_route.py` (`_setup_webhook`, `_post`, read them first), and `workers/slack-relay/test/relay.test.mjs` (`signed`, `loadWorker`, `fakeKv`).
 
-### Rule H: console-only teardown (child 1)
+---
 
-Tearing down Hostinger or the hub never runs from Slack. Allowlist, not denylist: from Slack, `cluster-down` accepts exactly `aws`, `gcp`, `az` (the Worker also maps `azure` to `az`). Any other value, including `hostinger`, `hub`, `k3s-hostinger`, `k3d`, `k3s-oci`, and `hostinger` hidden among other tokens, gets a fixed refusal that names the console command and runs nothing.
+## Child 1: Rule H, ACG pin, audit of the child-1 paths
 
-New pure module `scripts/lib/webhook/console_only.py`:
+Child 1 has no open question. Decisions below are final.
 
-- `ACG_TEARDOWN_PROVIDERS = ("aws", "gcp", "az")`
-- `CONSOLE_COMMANDS = {"hostinger": "make down CLUSTER_PROVIDER=k3s-hostinger", "hub": "<see Open question 1>"}`
-- `refusal_text(token) -> str`: for example "`cluster-down hostinger` is not available from Slack. Run `make down CLUSTER_PROVIDER=k3s-hostinger` on the operator's laptop console." Built from the table only; never echoes the caller's text (a made-up token such as `<made-up>` is never reflected).
-- `teardown_refusal(action, provider) -> str | None`: returns the refusal text when `action == "down"` and `provider` is not in `ACG_TEARDOWN_PROVIDERS` (fail closed on empty, `None`, mixed case is lowercased first); otherwise `None`.
-- `acg_down_command(provider) -> list[str]`: returns `["make", "down", "KEEP_LOCAL=1", f"CLUSTER_PROVIDER={k3s-name}"]` for `aws`, `gcp`, `az`, raises `ValueError` otherwise.
-- `ACG_DOWN_ENV_SCRUB = ("CLUSTER_PROVIDER", "KEEP_LOCAL", "DELETE_HUB", "DISCARD_HUB_DATA", "CLEANUP_STALE", "CONFIRM")`.
+### New module `scripts/lib/webhook/console_only.py` (pure: no I/O, no `os`, no `subprocess`; test T8 pins it)
 
-#### Old and new behaviour, by path
+```python
+"""Slack teardown policy: which clusters Slack may tear down, and what it says otherwise."""
+
+SLACK_TEARDOWN_PROVIDERS = frozenset({"aws", "gcp", "az"})
+```
+
+The constant carries this docstring, verbatim in the code: "Only throwaway ACG sandbox providers (operator decision 2026-12-12). If a real, non-sandbox cloud account is ever attached to one of these providers, remove it from this set in the same change so its teardown becomes console-only." Everything in the module and the webhook derives from this one constant (`classify_down`, `down_argv`, the API check, the refusal for `_run_cluster`); the Worker holds a copy that T29 pins equal.
+
+Other contents:
+
+- `DRY_RUN_TOKENS = frozenset({"dry", "dry-run", "--dry-run", "dryrun"})` (T4 pins it equal to `bin/k3dm-webhook:626`).
+- `K3S_NAMES = {"aws": "k3s-aws", "gcp": "k3s-gcp", "az": "k3s-az"}`.
+- `CONSOLE_WORDS = {"hostinger": "hostinger", "k3s-hostinger": "hostinger", "hub": "hub", "k3d": "hub"}`.
+- `CONSOLE_COMMANDS = {"hostinger": "make down CLUSTER_PROVIDER=k3s-hostinger", "hub": "make down CLUSTER_PROVIDER=k3d"}`. The hub command is the one that deletes only the hub (`bin/cluster-down:66-68`); the module and the docs state it as the console instruction and never run it. The refusal text for the hub says so.
+- `classify_down(tokens) -> (kind, value)`, tokens lowercased, dry-run tokens removed first. Order (decided): no token left -> `("usage", None)`; any remaining token in `CONSOLE_WORDS` (the first such token wins, even among other tokens) -> `("console", "hostinger"|"hub")`; exactly one token left and it is in `SLACK_TEARDOWN_PROVIDERS` -> `("ok", provider)`; anything else (two tokens, an unknown word, `trust-vault-ca`, `k3s-oci`, `k3s-aws`, `gcp aws`) -> `("unavailable", None)`. `None` is treated as no tokens.
+- `refusal_text(kind, value, command_name)`, exact strings (constants; the input is never echoed; `command_name` is `cluster-down` for Events and `/cluster-down` for the Worker, never user text):
+  - usage: ``Name the cluster: `{command_name} <aws|gcp|az>`. Hostinger and the hub are torn down from the operator's laptop console only, never from Slack.``
+  - console, hostinger: ``` `{command_name} hostinger` is not available from Slack. Tear down Hostinger from the operator's laptop console: `make down CLUSTER_PROVIDER=k3s-hostinger`. ```
+  - console, hub: ``` `{command_name} hub` is not available from Slack. Tear down the hub from the operator's laptop console: `make down CLUSTER_PROVIDER=k3d` (this deletes only the hub). ```
+  - unavailable: ``` `{command_name}` from Slack accepts exactly one of `aws`, `gcp`, `az`. Any other cluster is torn down from the operator's laptop console, not from Slack. ```
+  (Trim the surrounding spaces of the console strings in code; they are shown with spaces only to keep the Markdown fence intact. T3 asserts the exact text.)
+- `down_provider_refusal(provider, command_name="cluster-down") -> str | None`: `classify_down([provider])` (None or empty means usage); returns the text unless the kind is `ok`.
+- `down_argv(provider) -> list[str]`: `["make", "down", "KEEP_LOCAL=1", f"CLUSTER_PROVIDER={K3S_NAMES[provider]}"]`; raises `ValueError` when `provider` is not in `SLACK_TEARDOWN_PROVIDERS` (a provider removed from the set is refused here too; T5).
+- `DOWN_ENV_SCRUB = ("CLUSTER_PROVIDER", "KEEP_LOCAL", "DELETE_HUB", "DISCARD_HUB_DATA", "CLEANUP_STALE", "CONFIRM", "MAKEFLAGS", "GNUMAKEFLAGS", "MAKEFILES", "MAKEOVERRIDES", "HUB_CLUSTER_NAME")` (`CLEANUP_STALE` and `CONFIRM` stay from rev 1, `Makefile:300-303`; the rest is Fable S3 and Astra 2).
+- `scrub_env(env) -> dict`: copy without those exact keys.
+
+New module `scripts/lib/webhook/audit_vocab.py` (pure): `provider_label(value)` maps `aws`/`k3s-aws` -> `aws`, `gcp`/`k3s-gcp` -> `gcp`, `az`/`k3s-az` -> `az`, `hostinger`/`k3s-hostinger` -> `hostinger`, `hub`/`k3d` -> `hub`, `""`/`None` -> `""`, anything else -> `other`; `request_action_label(value)` in `up|down|kill|trust-vault-ca|""`, else `other`; `source_command_label(value)` in the Worker's `ALLOWED_COMMANDS` names (`workers/slack-relay/index.js:1`) or `""`, else `other`; `provenance_from_event(ev) -> dict` with booleans `has_bot_id`, `has_app_id`, `has_client_msg_id`, `has_bot_profile` (each `bool(ev.get(name))`) and `subtype` (`""`, `thread_broadcast`, otherwise `other`). Nothing in the gate or any decision reads these flags: they exist so the audit shows over time whether app-posted and human-typed messages differ (Slack documents only `bot_id` and `bot_profile`).
+
+### Old and new behaviour, by path
 
 | Path | Old | New |
 |------|-----|-----|
-| Events text `cluster-down hostinger`, `down hostinger`, thread reply or top-level, anchor or known job (`bin/k3dm-webhook:1189-1213`) | `_down_provider` in `_PROVIDER_TOKENS` incl. `hostinger`: queues `_run_cluster(..., "down", "hostinger")`; reply says "lab sandbox only" | `_handle_thread_command` calls `teardown_refusal("down", token)` before any queueing; posts the refusal; creates no job directory, starts no thread. Token scan: the first token that is a known provider-like word (`hostinger`, `hub`, `k3s-hostinger`, `k3d`, `k3s-oci`) wins, even if an ACG token is also present (`cluster-down aws hostinger` is refused, not run as aws) |
-| Events `cluster-down` with no provider | "Name the cluster: `cluster-down <aws\|gcp\|az\|hostinger>`" | same behaviour, usage text lists `<aws\|gcp\|az>` and adds "Hostinger and the hub are torn down from the console only" |
-| Events `cluster-down aws\|gcp\|az` queued notice (`:1213`) | `... (aws) - lab sandbox only - queued` | `... (aws) - ACG lab sandbox - Hostinger and the hub are not affected - queued` (names the provider actually torn down) |
-| Events `cluster-up hostinger` notice (`:1256`) | "lab sandbox only" for every provider, including hostinger | per provider: hostinger says "the permanent Hostinger app cluster"; others "ACG lab sandbox (<provider>)". Behaviour of `cluster-up` otherwise unchanged in child 1 (see classification) |
-| API `POST /api/v1/cluster` `action=down` (`bin/k3dm-webhook:2997-3000`), reachable by the Worker and by every bearer token including `cloud-runner` | accepts `hostinger` | `action=down` with a provider outside the ACG set returns 400 with the refusal text, before any job directory; `action=up` unchanged; `trust_vault_ca` path unchanged |
-| Worker `/cluster-down` (`index.js:7,72-82,168-180`) | `resolveProviderStrict` uses `ALL_PROVIDERS` incl. `hostinger`; reply "Tearing down the permanent Hostinger app cluster" | uses `VALID_PROVIDERS` (+ `azure` alias); `hostinger`, `hub` and everything else return the console refusal as an ephemeral reply and call no `relay()`; "no cluster named" and "unknown cluster" replies keep their current text for empty and unknown (non-provider) values; `CLUSTER_ARG_USAGE` for down no longer says hostinger can be torn down |
-| `_run_cluster(..., "down", provider)` (`lifecycle.py:380-383`) | `k3s-hostinger` branch runs `make down CLUSTER_PROVIDER=k3s-hostinger`; ACG branch runs `make down KEEP_LOCAL=1` | the hostinger branch is deleted; at the top of the `try`, `teardown_refusal` non-None raises `RuntimeError` (job ends `failed`, nothing spawned); the ACG command is `acg_down_command(provider)`; `_spawn_env` for `down` removes `ACG_DOWN_ENV_SCRUB` keys before spawn (keeps `DRY_RUN`) |
-| `/k3dm <target>` (`bin/k3dm-webhook:960-1026`, `scripts/lib/webhook/make_targets.py`) | allowlisted targets, argv `[target, KEY=value...]`; argument keys limited per target by `parse_make_request:86-88`; none of the 33 targets is `down`, `destroy`, a hub or Hostinger teardown, and no argument pattern can carry `CLUSTER_PROVIDER`, `KEEP_LOCAL`, `DELETE_HUB`, `DISCARD_HUB_DATA` | no code change; a test pins it: no `MAKE_TARGETS` key is `down`, `cluster-down`, `destroy_cluster` or contains `destroy`/`teardown`; no target's `required`/`optional` includes any teardown variable; `parse_make_request("down", {}, True)` and `("fix-status", {"NS": "x", "KEEP_LOCAL": "0"}, False)` both return an error. Open question 6: whether a listed make target itself calls `make down` internally was checked only for `e2e-sandbox` by name, not recipe by recipe |
-| `cleanup-stale-sandbox` (`bin/k3dm-webhook:556-580`) | spawns `bin/cleanup-stale-sandbox --confirm\|--dry-run` with `CONFIRM`, `ACG_KUBE_CONTEXT`, `ARGOCD_APP_CLUSTER_NAME` scrubbed; the doc says it is local only (stops forwards, removes the stale `ubuntu-k3s` context) | no change in child 1; a test pins the spawned argv to exactly `[<repo>/bin/cleanup-stale-sandbox, "--confirm"]` and that it contains no provider argument. Card gating in child 2 |
-| Cloud requests (`scripts/lib/webhook/cloud_actions.py:20-21`, `policy.py:35`) | `sandbox-down` fixed to `{"action": "down", "provider": "aws"}`; capability `cluster-down@aws` only | no change; a test pins that every `ACTION_ALLOWLIST` entry posting to `/api/v1/cluster` has provider `aws`, and `CLOUD_RUNNER_LIFECYCLE == {"cluster-up@aws", "cluster-down@aws"}` |
-| `cluster-resume` | refuses providers outside `aws gcp az` (`:1167`, Worker `VALID_PROVIDERS`) | no change; named here as already console-safe: it never reaches Hostinger |
-| `cluster-refresh hostinger` | `make refresh CLUSTER_PROVIDER=k3s-hostinger` (`lifecycle.py:594-625`): restores kubeconfig and the Argo CD registration; does not delete anything | no change; classified non-destructive (Open question 4) |
-| `cluster-up hostinger` | `make up CLUSTER_PROVIDER=k3s-hostinger` = `deploy_cluster --confirm` (`Makefile:213`): provisions or re-converges the permanent cluster; not a teardown | no behaviour change in child 1 (operator did not ask for it); card-gated in child 2 like every `cluster-up`; Open question 4 asks whether it should also be console-only |
+| Events `cluster-down ...` as top-level, thread reply under a known job, or orphan thread reply, and slash-prefixed `/down ...` as a thread reply (`bin/k3dm-webhook:1189-1213`) | `_parse_cluster_args`; queues for `hostinger`; first token wins; unknown or hub gets "Name the cluster" | first statement of the branch: `classify_down` over the tokens after the command word. `console` -> post the console text, audit `denied` reason `console-only`, return. `unavailable` -> post the unavailable text, audit `denied` reason `not-from-slack`, return. `usage` -> post the usage text, audit `denied` reason `usage`, return. `ok` -> continue to the existing running-job check (audit `denied` reason `job-running` if one runs) and queue; audit `allowed` with the provider actually queued. No job directory is created and no thread started on any refusal. Dry-run tokens still work |
+| Events bare `down ...` | ignored | unchanged and pinned (T12): not in `_THREAD_COMMANDS`/`_STANDALONE_CMDS`, so it never reaches the branch; no audit line (it is not a command) |
+| Events queued notice (`:1213`) | `... (aws) - lab sandbox only - queued` | `... (<provider>){dry tag} - ACG lab sandbox (Hostinger and the hub are not affected) - queued - job <id>`; keep the existing leading characters and the existing dash character unchanged; tests assert the new phrase and that `lab sandbox only` is absent |
+| Events `cluster-up` notice (`:1257`) | "lab sandbox only" for every provider | `hostinger` (including the default when only `--trust-vault-ca` is given, `:1240`): "the permanent Hostinger app cluster"; other providers: "ACG lab sandbox (<provider>)". Behaviour of `cluster-up` otherwise unchanged |
+| `_run_cluster(job_id, action, provider, ...)` (`lifecycle.py:295`) | see Facts | FIRST statement, before the running-job check and before the `try`: if `action` is not `up` or `down`, or `action == "down"` and `down_provider_refusal(provider)` is not None: `commands.set_status(job_dir, "refused")`, one `_notify_job` of the refusal text, return. Nothing is spawned; `_analyze_failure`, `write_failure_note` and `_push_metrics` are not called (Fable S4). For `down` the command is `down_argv(provider)` and the spawn environment is `scrub_env(dict(os.environ))`, plus `DRY_RUN=1` when dry. `trust_vault_ca` is ignored for `down` (no `K3DM_ALLOW_GUI_SECURITY_AGENT`). The Hostinger branch of the command ladder is deleted. `up` is unchanged, including its inherited environment |
+| API `POST /api/v1/cluster` `action=down` | accepts `hostinger`; skipped when `trust_vault_ca` | order, one terminal audit line per request: (1) existing policy check; a denial keeps its 403 and its existing denied audit line (a `cloud-runner` asking for Hostinger down gets 403 here, T21); (2) NEW, only for `action == "down"` and regardless of `trust_vault_ca`: `down_provider_refusal(body.get("provider"), "cluster-down")`; non-None -> HTTP 400 `{"error": <text>}`, one `denied` audit line (reason `console-only`, `not-from-slack` or `usage`), before the generic allow-audit and before any job directory; (3) the existing allow-audit; (4) the route, which no longer passes `trust_vault_ca` to `_run_cluster` for `down`. `action=up` unchanged |
+| Worker `/cluster-down` (`index.js:7,28-41,451-470`) | `ALL_PROVIDERS` incl. `hostinger`; replies "Tearing down the permanent Hostinger app cluster" | JS port of `classify_down` over the whole `text`; the same decided order and texts with command name `/cluster-down`; usage reply text is the exact usage string prefixed by `no cluster named` on its own line so the existing test at `relay.test.mjs:334-341` keeps passing; `console` and `unavailable` return an ephemeral reply and call no `relay()`; each refusal emits ONE `console.log` JSON line `{"event":"slash-refused","command":"/cluster-down","user_id":<slack user id>,"decision":"denied","reason":<console-only|not-from-slack|usage>}`, never `text`. The Worker holds `SLACK_TEARDOWN_PROVIDERS = new Set(['aws','gcp','az'])` and keeps the `azure` alias. The reply for an allowed relay says ``Tearing down the ACG lab sandbox (<provider>); Hostinger and the hub are not affected`` |
+| `/k3dm <target>`, `cleanup-stale-sandbox`, cloud requests, `cluster-resume`, `cluster-refresh hostinger`, `cluster-up hostinger` | see Facts and rev 1 classification | no behaviour change; pinned by tests T24 to T28 (no teardown target or teardown argument in `MAKE_TARGETS`; cleanup spawns only `[bin/cleanup-stale-sandbox, --confirm]`; cloud `sandbox-down` is aws only; `CLOUD_RUNNER_LIFECYCLE == {"cluster-up@aws","cluster-down@aws"}`). `k3dm` was read recipe by recipe by Fable: no non-reader recipe calls `down`, `destroy_cluster` or `bin/cluster-down`; `e2e-sandbox-provision` runs `make up CLUSTER_PROVIDER=k3s-aws` explicitly |
 
-Pre-fix expectation for the ACG pin: with the webhook environment containing `CLUSTER_PROVIDER=<other provider>`, today's argv `["make", "down", "KEEP_LOCAL=1"]` plus the inherited environment resolves to that other provider. The new argv carries the provider explicitly and the scrub removes inherited overrides. `cluster-down gcp` and `cluster-down az` change from "runs the default provider" to "runs `k3s-gcp` / `k3s-az`" (Open question 5: confirm `bin/cluster-down` supports them, or keep gcp/az refused until it does).
+Because `gcp` and `az` stay allowed (operator decision 3), the live proof for the pin is a dry run of each (E2 below). Whether ACG teardown also needs the child-2 Approve card is a child-2 open question.
 
-### Child 2: Approve card for Events messages
+### Audit (child 1)
 
-Classification of the Events-path commands (`_THREAD_COMMANDS | _STANDALONE_CMDS`, `bin/k3dm-webhook:807-820`), decided from the handler code:
+One `_audit_remote_action` call per attempt, through the existing writer (no second log, no second writer). Extension in `scripts/lib/webhook/policy.py`: new keyword-only optional parameters `slack_user_id=""`, `channel_id=""`, `source_id=""`, `decision=""` (`allowed` or `denied`; the existing `allowed` boolean stays and is derived), `provider=""` (a label already passed through `provider_label`; when empty, the existing body-derived value is passed through `provider_label`), `provenance=None`. Existing fields stay; `provider`, `request_action` and `source_command` are now always passed through `audit_vocab` (Astra 7: no raw values). Directory created with mode `0o700` and `chmod` to `0o700`; file opened with `os.open(..., O_WRONLY|O_APPEND|O_CREAT, 0o600)` plus `os.fchmod`; if narrowing fails the line is still written and one error is logged with the path only (T47). The `except OSError: pass` on the write stays (T48).
 
-| Command (aliases) | Role floor (`policy.py:78-101`) | What it does | Class |
-|-------------------|---------------------------------|--------------|-------|
-| `cluster-down` (`down`) | admin | `make down KEEP_LOCAL=1` on ACG sandbox (after child 1: aws, gcp, az only) | CARD |
-| `cluster-up` (`up`) incl. `--trust-vault-ca` | admin | `make up` for a provider (hostinger: `deploy_cluster --confirm`); `--trust-vault-ca` writes the macOS System Keychain trust | CARD (provider, dry-run and flag shown) |
-| `cluster-resume` (`resume`) | admin | resumes an ACG provision from checkpoint; aws, gcp, az | CARD |
-| `argocd-upgrade` | admin | patches the Argo CD chart version label on a cluster secret; `acg` and `infra` stages | CARD (all stages, with or without `confirm`) |
-| `cleanup-stale-sandbox confirm` | admin | local ACG cleanup (launchd agents, plist, kube context) | CARD. `cleanup-stale-sandbox` or `preview`: RUN (read-only dry run). `apply`: RUN (fixed refusal text, runs nothing) |
-| `k3dm <target>` | per target (`make_targets.py`) | allowlisted make target | CARD when the target's `min_role` is not `reader`, or the text has `confirm`; RUN for `help` and reader targets (14 read-only/test targets, 13 operator and 6 admin ones are carded). Card shows target and arguments |
-| `cluster-refresh` (`refresh`) | operator | restores kubeconfig, tunnel, Argo registration | RUN (non-destructive; flagged in Open question 4) |
-| `kill` | operator | kills one running job | RUN (a forged `kill` can interrupt a teardown mid-way: noted as a residual denial-of-service, Open question 7) |
-| `status`, `logs`, `diagnosis`, `cluster-status`, `hostinger-status`, `cluster-diagnose`, `ask-docs` | reader | read-only | RUN |
-| `ask`, `claude`, `codex`, `gemini` | reader | agent on the hub, see "Agent commands" | RUN in child 2; proposal below |
-| `cluster-down hostinger`, `cluster-down hub` | any | torn down from console only | REFUSE (Rule H), never a card |
+Audit context for the Events path (no signature change to `_handle_thread_command`): `_run_thread_command_guarded(job_id, command, role, channel_id, user_id="", audit_ctx=None)` sets a module-level `threading.local` value to `audit_ctx or {}` before calling the handler and clears it in `finally`; `_handle_thread_command` and the new helper `_audit_slack_attempt(action_name, role, user_id, decision, reason, provider="")` read it. The three Events call sites pass `audit_ctx={"source_id": event_id, "provenance": provenance_from_event(ev), "channel_id": ev_channel_id}`; a thread reply under a known job gets the same context directly (no anchor file needed).
 
-#### Mechanism (reuse, with exact differences)
+| Attempt | Line | Written at |
+|---------|------|------------|
+| Events: sender not allowlisted, text is a `_THREAD_COMMANDS`/`_STANDALONE_CMDS` command | `denied`, reason `unallowlisted` | the existing unallowlisted branch `bin/k3dm-webhook:2758-2770`, same condition as the feedback post; no line for other text |
+| Events: role refusal (existing site `:919`) | `denied`, reason `requires <role>` | extended with the new fields |
+| Events `cluster-down`: usage, console, unavailable, job running | `denied`, reasons `usage`, `console-only`, `not-from-slack`, `job-running` | the `cluster-down` branch |
+| Events `cluster-down` queued | `allowed`, provider = the provider queued | the branch, right after the job directory is created |
+| API `cluster` down refusal | `denied` (one line) | step (2) of the API row |
+| API `cluster` allowed | `allowed` (the existing generic line, now with the fixed vocabulary) | existing `:2879` |
+| Worker refusal | one `console.log` JSON line (above) | Worker |
 
-1. `_handle_thread_command` gains `approved=False`. After the existing role check and before the `cmd ==` ladder: if `not approved` and `admin_gate.needs_card(command)` then post the card and return. `approved=True` is passed only by the drain (below). Rule H runs first, so a console-only teardown never reaches the card.
-2. New `scripts/lib/webhook/admin_gate.py` (pure): `needs_card(command) -> bool` implementing the table above (uses `make_targets.MAKE_TARGETS`), and `canonical(command) -> dict` giving `cmd`, `provider`, `dry_run`, `target`, `args`, `text`. Commands whose text is longer than 300 characters are refused ("command too long to approve; shorten it"), so the card can never hide a tail.
-3. New `scripts/lib/webhook/admin_approval.py` (pure, mirrors `cloud_approval.py`): `ADMIN_ACTION_ID_RE = ^a[0-9]+-[0-9a-f]{8}$`; fixed lifetime `ADMIN_LIFETIME = 600`; `MAX_PENDING = 3`; `MAX_CARDS_PER_HOUR = 10`; `admit(store, request_id, request, now, rand)` (id `a1-` plus 8 hex, nonce 16 hex, refusals "too many requests awaiting approval"); `card(pending)` builds the text and `hermes.approvals.interactive_blocks` blocks with the exact canonical action, provider, dry-run, channel, requester's Slack id, "Submitter not verified (a message can be posted by an app as this user)", expiry in UTC, and "press `/hermes-auth` in the channel first, then Approve"; it reuses `Store`, `Pending`, `Decision`, `decide`, `save`. `cloud_approval.load` gets an optional keyword `id_re=CLOUD_ACTION_ID_RE` (default unchanged) so the same loader validates `a` ids. `CLOUD_ACTION_ID_RE` itself must not change: the bridge calls `fetch_approvals(..., id_pattern=CLOUD_ACTION_ID_RE)` and deletes every id its `decide` drops (`bin/k3dm-cloud-bridge:745-751`), so widening it would make the bridge delete these approvals.
-4. State file `<state dir>/admin-approvals.json`, mode 0600, same atomic save. The stored request holds `command` (original text), `job_id` (the anchor or job), `channel_id`, `thread_ts`, `requested_by`, `role`. Execution comes only from the stored request, never from the click payload (the click carries only `<action_id>|<nonce>`).
-5. The Worker (`workers/slack-relay/index.js`): `HERMES_ACTION_ID_RE` becomes `/^[rdcsa][0-9]+-[0-9a-f]{8}$/`; `handleInteractivity` treats an `a` id like `c`/`s` (allowlisted approver via `APPROVER_ALLOWLIST`, `/hermes-auth` re-auth consumed, first decision wins via `approval:<id>`, stored with `decision`), with its own reply texts ("approved by <@id>, the webhook runs it within about 15 seconds", "denied", "not authorized to approve or deny admin commands"). No change to the Events filter at `:391`.
-6. The webhook drains: a daemon thread started with the server, every 10 seconds, only if the store has pending entries (same gate as `due_for_drain`), using `fetch_approvals(drain_url, token, id_pattern=ADMIN_ACTION_ID_RE)` (drain URL from `K3DM_HERMES_APPROVAL_DRAIN_URL`, token from Keychain item `k3dm-hermes-approval-drain-token` through the existing `_keychain_secret`; a missing token or URL means no drain, and the card is not posted: the command gets "approval is not configured; nothing ran"). For each `execute` decision: delete the KV approval, then require `_slack_user_role(approved_by) == "admin"` (second check: the Worker allowlist is a separate list), re-run Rule H on the stored command, then call `_handle_thread_command(job_id, command, "admin", channel_id, user_id=approved_by, approved=True)` exactly once. `deny`, `expire` and `drop` post a short thread notice and run nothing. A corrupted store means no execution and a logged error (same stance as the bridge).
-7. Not changed: allowlist check at `:2758`, `_slack_message_is_command_candidate`, role map, audit. Add an audit record (`_audit_remote_action`) for card posted, approved, denied, expired.
+Retention and access: Slack identities are recorded here, in the Worker log lines above, and nowhere new. The Worker's `console.log` lines live in Cloudflare's Worker logs, outside the repo; their retention is the Cloudflare plan's and is documented in `docs/architecture/cloudflare-slack-relay.md`. No repo code, Slack command, API route or agent role reads `remote-operator.jsonl` (grep: only the writers listed under Contract readers); adding a reader needs its own spec.
 
-Slash commands (child 3 outline, not for dispatch yet): the code shows no check stronger than the Slack signature (`verifySlack`) plus the user-id role cap, so per the coordinator decision they get the same card. Design: for requests with `X-K3DM-Source-Command` starting with `/` and the CARD classification above, `/api/v1/cluster`, `cluster-resume`, `argocd-upgrade`, `cleanup-stale-sandbox` (confirm) and `/api/v1/make` (non-reader targets) post the same card and return 202 `{"status":"approval-pending"}`; the stored request is the equivalent thread command text and the drain runs it through `approved=True`. Direct bearer callers (no `/` source command) are unchanged. The Worker's acknowledgements ("Tearing down...") change to "approval card posted". Needs its own spec after child 2.
+### Tests (child 1; named; the first test of each file is its guard canary)
 
-#### Residual risk (state in the release notes, do not solve here)
+File A, `scripts/tests/bin/test_webhook_console_only.py` (new):
 
-An agent with computer use on the operator's Mac (for example Claude Duet) can run `/hermes-auth` and click Approve in the real Slack client as the operator; the card and the re-auth step stop only agents that post messages through the API. Mitigation outside this spec: do not grant such agents a Slack window that is logged in as the operator. Also: a forged message can still spam cards (capped by `MAX_PENDING` 3 and 10 cards an hour), cause `kill`, and run reader commands.
+1. T1 `test_spawner_guard_is_installed`.
+2. T2 `test_classify_down_table`: `[]`, `None`, `["dry"]` -> usage; `hostinger`, `k3s-hostinger`, `HOSTINGER` -> console hostinger; `hub`, `k3d` -> console hub; `aws`, `AWS`, `aws dry`, `gcp`, `az` -> ok with the lowercased provider; `aws hostinger`, `hostinger aws dry-run`, `hub gcp` -> console (first console word); `aws gcp`, `aws aws`, `aws <made-up>`, `trust-vault-ca aws`, `k3s-oci`, `k3s-aws`, `<made-up>` -> unavailable.
+3. T3 `test_refusal_texts_are_exact_and_never_echo_input`: the four texts equal the strings above for both command names; classify with `<made-up>` never appears in any text.
+4. T4 `test_dry_run_tokens_match_the_webhook`: equals `wh._DRY_RUN_TOKENS`.
+5. T5 `test_teardown_provider_set_is_pinned_and_everything_else_is_refused`: `SLACK_TEARDOWN_PROVIDERS == frozenset({"aws","gcp","az"})`; for every name in `K3S_NAMES`, `CONSOLE_WORDS`, plus `k3s-oci`, `k3s-aws`, `<made-up>` outside the set, `down_provider_refusal` is a text that contains the words `operator's laptop console`; positive control: inside the set it is `None`; monkeypatching `console_only.SLACK_TEARDOWN_PROVIDERS` to `{"aws"}` makes `gcp` refused by `classify_down`, `down_provider_refusal` and `down_argv`.
+6. T6 `test_down_argv_is_pinned_per_provider`: `aws`, `gcp`, `az` give `["make","down","KEEP_LOCAL=1","CLUSTER_PROVIDER=k3s-aws"]` and the `k3s-gcp`, `k3s-az` forms; `hostinger`, `hub`, `""`, `None` raise `ValueError`.
+7. T7 `test_scrub_env_removes_every_listed_key_and_keeps_others`: each key of `DOWN_ENV_SCRUB` is set to `<made-up>`, removed; `DRY_RUN`, `PATH`, `HOME` kept (positive control); the input dict is not mutated.
+8. T8 `test_console_only_and_audit_vocab_modules_are_pure`: `ast` parse of both files shows imports only from `__future__` and `typing`.
+9. T9 `test_events_top_level_slash_cluster_down_hostinger_is_refused`: `do_POST` with `/cluster-down hostinger` from an admin; the recorded guarded target is run; the notice list equals `[console hostinger text]`; no recorded target is the `_run_cluster` recorder; the only new directory is the thread anchor; no `action` file anywhere.
+10. T10 `test_events_thread_reply_cluster_down_hostinger_is_refused`: `wh._handle_thread_command("job", "cluster-down hostinger", "admin", "C-TEST")`, same assertions.
+11. T11 `test_events_slash_down_alias_under_a_job_is_refused`: `/down hostinger`.
+12. T12 `test_events_bare_down_alias_is_ignored`: `down hostinger` through the handler and through `do_POST` at top level: no notice, no thread, no audit line. Positive control: `/down aws` queues (covered with T17).
+13. T13 `test_events_cluster_down_mixed_tokens_are_refused`: `cluster-down aws hostinger`, `cluster-down hostinger aws dry-run` -> console text; `cluster-down aws gcp`, `cluster-down aws <made-up>`, `cluster-down aws trust-vault-ca` -> unavailable text; nothing queued.
+14. T14 `test_events_cluster_down_hub_k3d_and_k3s_hostinger_are_refused`: `hub`, `k3d` -> hub text; `k3s-hostinger` -> hostinger text.
+15. T15 `test_events_cluster_down_unavailable_words`: `k3s-oci`, `k3s-aws`, `aws aws`, `<made-up>` -> unavailable text, nothing queued.
+16. T16 `test_events_cluster_down_without_a_cluster_gets_usage`: `cluster-down`, `cluster-down dry-run` -> usage text.
+17. T17 `test_events_cluster_down_acg_providers_still_queue_their_own_provider` (positive control for T9 to T16): `cluster-down aws dry-run`, `cluster-down gcp`, `/down az` each queue exactly one recorded `_run_cluster` target with args `(<id>, "down", <that provider>)`; notice contains `ACG lab sandbox (Hostinger and the hub are not affected) ` and a trailing `queued`, and does not contain `lab sandbox only`.
+18. T18 `test_events_cluster_up_notice_names_the_provider`: `cluster-up hostinger`, `cluster-up --trust-vault-ca` (default provider hostinger) -> contains `permanent Hostinger app cluster`; `cluster-up aws` -> `ACG lab sandbox (aws)`.
+19. T19 `test_events_role_refusal_precedes_rule_h`: reader sends `cluster-down hostinger` -> the existing role refusal text only (control: the new refusal text is absent).
+20. T20 `test_api_cluster_down_outside_the_set_returns_400_without_a_job`: admin role; providers `hostinger`, `k3s-hostinger`, `hub`, `k3d`, `""`, absent, `<made-up>`, each with and without `trust_vault_ca: true`; HTTP 400, body error equals the refusal text, directory listing unchanged, no recorded thread.
+21. T21 `test_api_cluster_down_cloud_runner_outside_aws_is_403`: `cloud-runner` role, `hostinger` -> 403, unchanged listing (control: the capability check still precedes).
+22. T22 `test_api_cluster_down_acg_providers_still_queue`: admin `aws` (dry), `gcp`, `az` -> 202; recorded thread args `(<id>, "down", <provider>)` and no `trust_vault_ca` kwarg, also when the body carries `trust_vault_ca: true`; `cloud-runner` `aws` -> 202.
+23. T23 `test_api_cluster_up_hostinger_still_accepted`: control, `action=up` -> 202.
+24. T24 `test_k3dm_passthrough_has_no_teardown_target`: no `MAKE_TARGETS` key is `down`, `cluster-down`, or contains `destroy` or `teardown`; no `required`/`optional` entry is `CLUSTER_PROVIDER`, `KEEP_LOCAL`, `DELETE_HUB`, `DISCARD_HUB_DATA`, `CLEANUP_STALE`.
+25. T25 `test_k3dm_rejects_teardown_arguments_and_targets`: `parse_make_request("down", {}, True)` and `("fix-status", {"NS": "x", "KEEP_LOCAL": "0"}, False)` return errors; control: `("fix-status", {"NS": "x"}, False)` succeeds.
+26. T26 `test_thread_k3dm_down_never_starts_a_job`: handler call `k3dm down` as admin; no recorded thread; the reply names an unknown target.
+27. T27 `test_cleanup_stale_sandbox_spawns_only_its_local_script`: with the `wh._spawn_capture_text` recorder returning `(0, "", False)` after the test installs a counting stub (identity asserted first), argv equals `[<repo>/bin/cleanup-stale-sandbox, "--confirm"]`; control: preview spawns `--dry-run`.
+28. T28 `test_cloud_actions_down_is_aws_only`: every `ACTION_ALLOWLIST` entry posting to `/api/v1/cluster` has fixed provider `aws`; `CLOUD_RUNNER_LIFECYCLE == {"cluster-up@aws","cluster-down@aws"}`.
+29. T29 `test_worker_refusal_table_matches_the_python_module`: reads `workers/slack-relay/index.js` as text; it contains both console commands, the four texts with `/cluster-down`, and `new Set(['aws','gcp','az'])`.
 
-### Agent commands (proposal, not decided)
+File L, `scripts/tests/bin/webhook_lifecycle.py` (existing unittest file; add `setUp` guard; add tests):
 
-From `scripts/lib/webhook/agent.py` and `policy.py:84-86`: `ask`, `claude`, `codex`, `gemini` are reader-level. They run an agent on the hub host (`claude -p` with the `Bash` tool, `agent.py:1030-1062`) with a read-only hub kubeconfig and a restricted bash wrapper, and answers go back to the channel; so a forged message can read hub state and repo contents and see them posted in the channel (information exposure inside the channel, redacted). Two escalations exist: fix mode (`_fix_mode_enabled`, `agent.py:599-607`) is unlocked by role `operator` or higher plus fix-sounding text, and `make fix-*` targets are write-capable; filing mode adds `Edit(docs/issues/**)` (`agent.py:1040`). A forged message from the operator's id carries role `admin`, so both unlock. Proposal (child 4): on the Events path, run agents at role `reader` unless a card is approved (fix and filing then need a card), leave plain questions ungated. Decision for the operator (Open question 8).
+30. T30 `test_spawner_guard_is_installed`.
+31. T31 `test_run_cluster_never_spawns_for_non_acg_down_or_unknown_action`: `down` with `hostinger`, `k3s-hostinger`, `hub`, `k3d`, `""`, `<made-up>`, and action `<made-up>` with `aws`: both spawner recorders, `_analyze_failure`, `_push_metrics`, `write_failure_note` have zero calls; the status file reads `refused`; one notice equal to the refusal text.
+32. T32 `test_run_cluster_down_pins_each_acg_provider`: with the test's own stub spawner (identity asserted), `aws`, `gcp`, `az` spawn exactly `down_argv(provider)`; the argv never contains `hostinger`.
+33. T33 `test_run_cluster_down_scrubs_inherited_environment`: process environment holds every `DOWN_ENV_SCRUB` key (including `CLUSTER_PROVIDER=k3s-hostinger`); the spawned environment has none; `DRY_RUN=1` is present for a dry run and absent otherwise; `PATH` kept.
+34. T34 `test_run_cluster_down_ignores_trust_vault_ca`: `trust_vault_ca=True` with `aws`: argv is the pinned down argv (not `./bin/cluster-up`), the environment has no `K3DM_ALLOW_GUI_SECURITY_AGENT` and no `CLUSTER_PROVIDER` even though the process environment sets both; with `hostinger` nothing spawns.
+35. T35 `test_run_cluster_up_is_unchanged`: `up` with `hostinger` spawns `["make","up","CLUSTER_PROVIDER=k3s-hostinger"]` with the whole environment (control: the scrub is down-only).
+Existing assertions that change: `:305` (`["make","down","KEEP_LOCAL=1"]` becomes `down_argv("aws")`) and `:387` (the message text `make down KEEP_LOCAL=1 exited 1` becomes the new argv text).
 
-### Files
+File B, `scripts/tests/bin/test_webhook_audit_trail.py` (new; child 2 appends):
 
-| File | Change | Child |
-|------|--------|-------|
-| `scripts/lib/webhook/console_only.py` | new, pure | 1 |
-| `bin/k3dm-webhook` | Events `cluster-down`/`cluster-up` handling and wording (`:1189-1257`); API down check (`:2997-3000`); child 2: `approved` parameter, gate call, drain thread, store path | 1, 2 |
-| `scripts/lib/webhook/lifecycle.py` | `_run_cluster` hostinger branch removed, refusal, `acg_down_command`, env scrub (`:380-390`) | 1 |
-| `workers/slack-relay/index.js` | `/cluster-down` refusal and usage (`:7,72-82,168-180`); child 2: `HERMES_ACTION_ID_RE`, interactivity branch for `a` ids | 1, 2 |
-| `scripts/lib/webhook/admin_gate.py` | new, pure | 2 |
-| `scripts/lib/webhook/admin_approval.py` | new, pure | 2 |
-| `scripts/lib/webhook/cloud_approval.py` | `load(path, id_re=CLOUD_ACTION_ID_RE)` only | 2 |
-| `docs/howto/slack-slash-commands.md` | `/cluster-down` rows (`:134-139` manifest hint, `:354`), approval-card section | 1, 2 |
-| `docs/howto/makefile.md` | the Slack admin commands paragraph (`:102-107`) | 1, 2 |
-| `docs/architecture/cloudflare-slack-relay.md` | interactivity and card flow; `/api/v1/cluster` row (`:130`) | 2 |
-| `scripts/tests/bin/test_webhook_console_only.py` | new, child 1 tests | 1 |
-| `scripts/tests/bin/test_webhook_admin_gate.py` | new, child 2 tests | 2 |
-| `scripts/tests/bin/test_admin_approval.py` | new, pure store tests | 2 |
-| `workers/slack-relay/test/relay.test.mjs` | new Worker tests; existing `cluster-down` tests at `:262-267` and `:334-340` stay and must pass | 1, 2 |
-| `scripts/tests/bin/webhook_lifecycle.py` | existing assertion at `:305` changes to the new argv; `:387` message text changes to the new argv | 1 |
-| `scripts/tests/bin/test_webhook_thread_dispatch.py` | existing `test_successful_new_commands_ack_once_without_unknown` (`:88`, runs `argocd-upgrade` as admin and `k3dm test-all`), `test_mutating_cluster_thread_command_requires_provider_before_overlap` (`:101`), `test_thread_trust_vault_ca_remains_exempt_without_provider` (`:114`) call `_handle_thread_command` unapproved: child 2 passes `approved=True` in the ones that expect the job to start, and the first two keep their meaning | 2 |
-| `scripts/tests/bin/test_webhook_thread_broadcast.py` | existing routing tests (`:72`, `:101`, `:126`) monkeypatch `_handle_thread_command`; unchanged, listed because they define the call signature | 2 |
-| `scripts/tests/bin/test_webhook_make_lock_release.py` | existing `:82` calls `_handle_thread_command("job", "k3dm test-all", "admin", "C1")` (reader target, RUN class, unchanged) | 2 |
-| `scripts/tests/plugins/slack_slash_commands.bats` | existing `:47-48` and `:69-71` assert the manifest hint and doc row `/cluster-down <aws\|gcp\|az\|hostinger>`; change to `<aws\|gcp\|az>`; `:74-80` (`cluster-refresh`) unchanged; bats under bash 5 and `/bin/bash` 3.2 | 1 |
-| `scripts/tests/lib/webhook.bats` | existing `:449` asserts `_parse_cluster_args("cluster-down hostinger dry") == ("hostinger", True)`; the parser is unchanged so this stays green and proves the refusal is in the handler, not the parser | 1 |
-| `scripts/tests/bin/test_cloud_approval.py` | existing store tests must stay green (default `id_re`) | 2 |
-| `scripts/tests/bin/test_cloud_bridge.py` | existing drain tests must stay green; add nothing | 2 |
-| `scripts/tests/bin/webhook_policy.py` | existing `:51` and `:270` pin `CLOUD_RUNNER_LIFECYCLE` and the `cluster-down` policy; must stay green | 1 |
-| `memory-bank/activeContext.md` | status line | each |
-| `memory-bank/progress.md` | status line | each |
+36. T36 `test_spawner_guard_is_installed` (and `policy.AUDIT_DIR` is under `tmp_path`).
+37. T37 `test_audit_vocab_maps_provider_action_and_source_command`: table including `k3s-hostinger` -> `hostinger`, `k3d` -> `hub`, `<made-up>` -> `other`, `""` -> `""`.
+38. T38 `test_provenance_is_presence_booleans`: events with and without `bot_id`, `app_id`, `client_msg_id`, `bot_profile` (values `B-<made-up>`, `A-<made-up>`, `M-<made-up>`) and subtype `""`, `thread_broadcast`, `<made-up>`: booleans only, subtype `other` for the last; the values appear nowhere.
+39. T39 `test_audit_line_for_queued_cluster_down`: `cluster-down aws dry-run`, `cluster-down gcp`, `/down az` (top level and thread reply): exactly one `allowed` line each with `path` `/slack/events`, `action` `cluster-down`, `provider` equal to the provider the recorded `_run_cluster` target received, `slack_user_id`, `channel_id`, `source_id` (the event id), provenance booleans; the keys also include the old ones.
+40. T40 `test_audit_line_for_console_only_refusals`: `cluster-down hostinger`, `/down hostinger`, `cluster-down k3s-hostinger`, `cluster-down hub`, `cluster-down aws hostinger`: exactly one `denied` line, reason `console-only`, provider `hostinger` or `hub`; no `allowed` line.
+41. T41 `test_audit_line_for_other_refusals`: `cluster-down aws gcp` and `cluster-down k3s-oci` -> `not-from-slack`; `cluster-down` -> `usage`; with `_running_cluster_job` stubbed to a running job, `cluster-down aws` -> `job-running`; each exactly one `denied` line.
+42. T42 `test_audit_line_for_role_refusal`: reader sends `cluster-down aws`: one `denied` line with `slack_user_id` (red pre-fix: sender missing).
+43. T43 `test_audit_line_for_unallowlisted_sender`: `_slack_user_is_allowlisted` false and text `cluster-down hostinger`: one `denied` line reason `unallowlisted` with the sender; text `hello`: no line (control).
+44. T44 `test_audit_lines_for_the_api_route`: admin `hostinger` down -> 400 and exactly one `denied` line (reason `console-only`) and no `allowed` line; with `trust_vault_ca: true` likewise; `cloud-runner` `hostinger` -> 403 and exactly one `denied` line; admin `aws`, `gcp`, `az` -> 202 and exactly one `allowed` line each with that provider; `action=up` `hostinger` -> one `allowed` line (control).
+45. T45 `test_audit_lines_never_contain_text_or_raw_values`: `CANARY-<made-up>` as the cluster-down token, the provider and `_source_command` in an API body, and in message text; across T39 to T44 inputs the file is non-empty first (at least one line per case) and then contains neither the canary nor `B-<made-up>`, `A-<made-up>`, `M-<made-up>`; `provider`, `request_action`, `source_command` are in their vocabularies.
+46. T46 `test_audit_exactly_one_line_per_attempt`: a sweep over every input of T39 to T44 counting lines per attempt (one).
+47. T47 `test_audit_dir_and_file_are_owner_only`: fresh case gives `0o700` and `0o600`; pre-existing `0o755` directory and `0o644` file are narrowed (positive control); with `policy.os.fchmod` raising `OSError` the line is still written and one error is logged.
+48. T48 `test_audit_write_failure_does_not_block_a_refusal`: `policy.os.open` raising `OSError`: the refusal notice is still posted, nothing runs, no exception.
+49. T49 `test_audit_line_keeps_the_old_keys`: `ts`, `path`, `action`, `actor`, `role`, `allowed`, `reason`, `provider`, `request_action`, `source_command` present.
+50. T50 `test_audit_context_is_cleared_after_each_command`: after a guarded run the thread-local is empty; a second command without context writes empty `source_id` (control: with context it is set).
 
-One full path per backtick above; the doc and test paths listed are the complete set found by grep in "Contract readers".
+Worker, `workers/slack-relay/test/relay.test.mjs` (node test runner; existing harness):
 
-### Tests (named; pytest unless marked)
+51. T51 `test('cluster-down hostinger and k3s-hostinger are refused with the console command and never relayed')`: reply text equals the hostinger text with `/cluster-down`; `worker.fetches.length === 0`.
+52. T52 `test('cluster-down hub and k3d are refused with the hub console command and never relayed')`.
+53. T53 `test('cluster-down aws, gcp, az and azure still relay with their own provider')` (positive control; the `azure` case keeps `relay.test.mjs:357`).
+54. T54 `test('cluster-down with other words or several words gets the fixed text and never relays')`: `k3s-oci`, `aws gcp`, `<made-up>` -> unavailable text; `aws hostinger` -> hostinger text; empty -> contains `no cluster named` and the usage text. The existing typo test at `relay.test.mjs:345` is split: `/cluster-up awz` keeps `unknown cluster`; `/cluster-down hostigner` now expects the unavailable text.
+55. T55 `test('cluster-up hostinger and cluster-resume still relay')`: controls.
+56. T56 `test('cluster-down refusals log user id, command and reason only')`: `console.log` stubbed; exactly one JSON line per refusal with those fields; `CANARY-<made-up>` in `text` is absent; an allowed relay logs nothing.
+57. T57 `test('events messages are forwarded by the worker, which does not decide authorship')`: a signed message with no `bot_id` and no subtype and text `cluster-down hostinger` is forwarded once (pins `index.js:391`); one with `bot_id` is not (control); one with subtype `thread_broadcast` is not forwarded although the webhook accepts it (`bin/k3dm-webhook:116-123`): characterization, no change.
 
-Child 1, `scripts/tests/bin/test_webhook_console_only.py`:
+Bats, `scripts/tests/plugins/slack_slash_commands.bats` (bash 5 and `/bin/bash` 3.2):
 
-1. `test_teardown_refusal_allows_only_acg_providers`: parametrised over `aws`, `gcp`, `az` (None) and `hostinger`, `hub`, `k3s-hostinger`, `k3d`, `k3s-oci`, `""`, `None`, `AWS` (text or None as expected; mixed case lowercased).
-2. `test_refusal_text_names_console_command_and_never_echoes_input`: input `<made-up>` absent from the text; contains `make down CLUSTER_PROVIDER=k3s-hostinger` for hostinger.
-3. `test_events_cluster_down_hostinger_top_level_is_refused`: top-level message `cluster-down hostinger` from an admin (stubbed as in `test_webhook_thread_broadcast.py:101`); no job directory except the anchor, no thread started for `_run_cluster`, refusal notice posted.
-4. `test_events_cluster_down_hostinger_thread_reply_is_refused`: reply under a known job (as `:72`).
-5. `test_events_down_alias_hostinger_is_refused`: `down hostinger`.
-6. `test_events_cluster_down_hostinger_among_acg_tokens_is_refused`: `cluster-down aws hostinger` and `cluster-down hostinger aws dry-run` run nothing.
-7. `test_events_cluster_down_hub_is_refused`: `cluster-down hub`, `cluster-down k3d`.
-8. `test_api_cluster_down_hostinger_returns_400_without_job`: handler call with a stub body, as the `/api/v1/cluster` tests in `scripts/tests/bin/test_webhook_detached.py` do; asserts 400 and no new job directory; also with a `cloud-runner` role.
-9. `test_api_cluster_up_hostinger_still_accepted` (positive control for 8: same request with `action=up`).
-10. `test_run_cluster_down_hostinger_never_spawns`: `lifecycle._run_cluster(job, "down", "hostinger")` with `_spawn_job` stubbed (as `webhook_lifecycle.py:248`); asserts nothing spawned, job `failed`.
-11. `test_acg_down_command_is_pinned_per_provider`: `acg_down_command("aws")` equals `["make","down","KEEP_LOCAL=1","CLUSTER_PROVIDER=k3s-aws"]`; gcp, az likewise; `hostinger` raises.
-12. `test_run_cluster_down_scrubs_inherited_overrides`: monkeypatch environment with `CLUSTER_PROVIDER=k3s-hostinger`, `DELETE_HUB=1`, `DISCARD_HUB_DATA=1`, `CLEANUP_STALE=1`, `KEEP_LOCAL=0`; the spawned env has none of them; the spawned argv is the pinned one. Positive control: `DRY_RUN=1` survives for a dry run. Fixture first asserts the stub spawner is the one called.
-13. `test_k3dm_passthrough_has_no_teardown_target`: no key in `MAKE_TARGETS` is `down`, `cluster-down`, or contains `destroy`/`teardown`; no `required`/`optional` entry is `CLUSTER_PROVIDER`, `KEEP_LOCAL`, `DELETE_HUB`, `DISCARD_HUB_DATA`, `CLEANUP_STALE`.
-14. `test_k3dm_rejects_teardown_arguments_and_targets`: `parse_make_request("down", {}, True)` and `parse_make_request("fix-status", {"NS": "x", "KEEP_LOCAL": "0"}, False)` return errors; positive control: `parse_make_request("fix-status", {"NS": "x"}, False)` succeeds.
-15. `test_thread_k3dm_down_never_starts_a_job`: `_handle_thread_command("job", "k3dm down", "admin", "C1")` starts nothing (reply names an unknown target).
-16. `test_cleanup_stale_sandbox_spawns_only_its_local_script`: spawn stubbed; argv equals `[<repo>/bin/cleanup-stale-sandbox, "--confirm"]`; positive control: preview spawns `--dry-run`.
-17. `test_cloud_actions_down_is_aws_only`: every `ACTION_ALLOWLIST` entry whose path is `/api/v1/cluster` has fixed provider `aws`; `CLOUD_RUNNER_LIFECYCLE == {"cluster-up@aws", "cluster-down@aws"}`.
-18. `test_events_cluster_down_aws_still_queues` (positive control for 3 to 7): `cluster-down aws dry-run` queues one `_run_cluster` thread with `("down", "aws")`, notice names "ACG lab sandbox" and "Hostinger and the hub are not affected", and not "lab sandbox only".
-19. `test_cluster_up_notice_names_the_provider`: hostinger says "permanent Hostinger app cluster", aws says "ACG lab sandbox (aws)".
+58. T58 existing `:47-48`, `:60` (manifest hint) and `:69-71` (doc row and example) change for `/cluster-down` only: `<aws|gcp|az>  e.g. aws`, ``/cluster-down <aws\|gcp\|az>``, `/cluster-down aws`, plus a line naming the console command; the `/cluster-up` and `/cluster-refresh` rows still say `hostinger`.
 
-Child 1, Worker (`workers/slack-relay/test/relay.test.mjs`, node test runner, same harness: `signed`, `loadWorker`):
+### Mutants (child 1; exact before and after; each red list is complete)
 
-20. `test('cluster-down hostinger and hub are refused with the console command and never relayed')`: `/cluster-down` with text `hostinger`, `hub`, `k3s-hostinger`; asserts reply contains `make down CLUSTER_PROVIDER=k3s-hostinger`, `worker.fetches.length === 0` (cases mirror `:334-340`).
-21. `test('cluster-down aws still relays')` (positive control): `aws` and `azure` relay once with provider `az` for the alias, to `/api/v1/cluster`.
-22. `test('cluster-up hostinger still relays')`: positive control that only down changed.
-23. `test('events messages are forwarded by the worker, which does not decide authorship')`: a signed `event_callback` message with no `bot_id` and no subtype and text `cluster-down hostinger` is forwarded once to `/slack/events` (pins `index.js:391`: the gate lives in the webhook); a message with `bot_id` is not forwarded (existing behaviour, control).
+| Id | Before | After | Red |
+|----|--------|-------|-----|
+| M1-a | the `cluster-down` branch begins with the `classify_down` block | the block is replaced by the old `_down_provider, _down_dry = _parse_cluster_args(command)` and `if _down_provider not in _PROVIDER_TOKENS:` with the old usage text | T9, T10, T11, T13, T14, T15, T16, T40, T41, T45, T46 |
+| M1-b | `classify_down` returns `ok` only for exactly one token in `SLACK_TEARDOWN_PROVIDERS` | after the console check, `return ("ok", tokens[0])` (denylist) | T2, T5, T13, T15, T41, T46 |
+| M1-c | `SLACK_TEARDOWN_PROVIDERS = frozenset({"aws","gcp","az"})` | `frozenset({"aws","gcp","az","hostinger"})` | T5, T6, T29 |
+| M1-d | `cmd = down_argv(provider)` for down | `cmd = ["make","down","KEEP_LOCAL=1"]` | T32, T33, T34, and the changed assertions at `webhook_lifecycle.py:305` and `:387` |
+| M1-e | `_spawn_env = scrub_env(dict(os.environ))` for down | `_spawn_env = dict(os.environ)` | T33, T34 |
+| M1-f | `K3DM_ALLOW_GUI_SECURITY_AGENT` set only when `action == "up"` and `trust_vault_ca` | set whenever `trust_vault_ca` | T34 |
+| M1-g | refusal is the first statement and returns | refusal raises `RuntimeError` inside the `try` | T31 |
+| M1-h | `DOWN_ENV_SCRUB` contains `MAKEFLAGS` | `MAKEFLAGS` removed from the tuple | T7, T33 |
+| M1-i | API Rule H check before the allow-audit | check after the allow-audit | T44, T46 |
+| M1-j | API check applies to every `down` | `if not trust_vault_ca and ...` | T20, T44 |
+| M1-k | audit `provider` passes through `provider_label` | raw value written | T37, T40, T45 |
+| M1-l | `provenance_from_event` writes `bool(ev.get(name))` | writes `ev.get(name)` | T38, T45 |
+| M1-m | `os.open(..., 0o600)` plus `os.fchmod` plus `chmod` of the directory | default mode, no chmod | T47 |
+| M1-n | `_run_thread_command_guarded` clears the thread-local in `finally` | the `finally` removed | T50 |
+| M1-o | Worker `/cluster-down` uses the three-provider classifier | uses `ALL_PROVIDERS` | T51, T52, T54, T56 |
+| M1-p | Worker log carries user id, command and reason | log also carries `text` | T56 |
+| M1-q | unallowlisted branch writes a `denied` line | line removed | T43 |
+| M1-r | role-refusal call passes `slack_user_id` | argument removed | T42 |
+| M1-s | queued path writes one `allowed` line | also writes one inside `_run_cluster` | T39, T46 |
+| M1-t | `_run_cluster` first statement refuses unknown `action` | check removed | T31 |
 
-Child 1 bats (`scripts/tests/plugins/slack_slash_commands.bats`, bash 5 and `/bin/bash` 3.2): 24. the doc manifest hint and the doc table row for `/cluster-down` say `<aws|gcp|az>` and name the console command; the `/cluster-up` and `/cluster-refresh` rows still say `hostinger`.
+### Child 1 Files (one full repo path per backtick)
 
-Child 2:
+| File | Change |
+|------|--------|
+| `scripts/lib/webhook/console_only.py` | new, pure |
+| `scripts/lib/webhook/audit_vocab.py` | new, pure |
+| `scripts/lib/webhook/policy.py` | `_audit_remote_action` keyword-only fields, vocabulary, owner-only creation |
+| `scripts/lib/webhook/lifecycle.py` | `_run_cluster` first-statement refusal, `down_argv`, `scrub_env`, trust flag ignored for down, Hostinger branch removed |
+| `bin/k3dm-webhook` | `cluster-down` branch, `cluster-up` notice, audit call sites and thread-local, API Rule H step, unallowlisted audit line |
+| `workers/slack-relay/index.js` | `/cluster-down` classifier, texts, refusal log, set constant |
+| `docs/howto/slack-slash-commands.md` | `/cluster-down` rows (`:134-139`, `:354`), an Audit paragraph |
+| `docs/howto/makefile.md` | the Slack admin commands paragraph (`:102-107`) |
+| `docs/architecture/cloudflare-slack-relay.md` | `/cluster-down` behaviour, Worker log line and its retention |
+| `docs/architecture/webhook-server.md` | audit fields (`:247`) |
+| `scripts/tests/bin/test_webhook_console_only.py` | new, T1 to T29 |
+| `scripts/tests/bin/test_webhook_audit_trail.py` | new, T36 to T50 |
+| `scripts/tests/bin/webhook_lifecycle.py` | guard, T30 to T35, assertions `:305` and `:387` |
+| `workers/slack-relay/test/relay.test.mjs` | T51 to T57; existing `:334-341` stays, `:345` split |
+| `scripts/tests/plugins/slack_slash_commands.bats` | T58 |
+| `memory-bank/activeContext.md` | status line |
+| `memory-bank/progress.md` | status line |
 
-25. `test_admin_gate_classification_table`: parametrised over every row of the classification (including `k3dm help`, a reader target, an operator target, an admin target, `cleanup-stale-sandbox` bare, `preview`, `confirm`, `apply`, `cluster-up --trust-vault-ca`, `argocd-upgrade 9.9.9 acg`).
-26. `test_admin_gate_refuses_overlong_command`: 301 characters is refused, no card, nothing runs.
-27. `test_admin_approval_admit_and_limits`: id shape, nonce shape, lifetime exactly 600 seconds, 4th pending refused, 11th card in an hour refused.
-28. `test_admin_approval_card_shows_exact_action_and_provider`: card text contains the canonical command, provider, dry-run flag, requester id, expiry; buttons carry `<id>|<nonce>`; a command containing backticks and angle brackets is rendered inert.
-29. `test_admin_approval_decide_single_use_and_expiry`: execute once, second click dropped; expired is not executed; deny beats approve in one batch; wrong nonce dropped.
-30. `test_admin_approval_load_rejects_bad_ids_and_accepts_a_ids`, and `test_cloud_approval_load_default_still_rejects_a_ids` (pins that `CLOUD_ACTION_ID_RE` is unchanged).
-31. `test_events_cluster_down_aws_posts_card_and_does_not_run`: top-level `cluster-down aws dry-run`; one card posted in the thread via the stubbed `_post_slack_bot(..., blocks=...)`; no `_run_cluster` thread; a pending record exists.
-32. `test_events_thread_reply_destructive_command_posts_card`: reply under a known job, parametrised over `cluster-up aws`, `cluster-resume aws`, `argocd-upgrade 9.9.9 acg`, `cleanup-stale-sandbox confirm`, `k3dm sync-apps`, `k3dm e2e-sandbox-provision confirm`: card, no job.
-33. `test_events_orphan_thread_destructive_command_posts_card`: orphan thread path (as `test_webhook_thread_broadcast.py:101`).
-34. `test_approve_click_runs_command_exactly_once` (paired positive control for 31 to 33): drain stub returns `{action_id, nonce, approved_by: UADMIN1, decision: approve}`; the handler runs once with `approved=True`, the `_run_cluster` thread is queued once; a second drain with the same item runs nothing.
-35. `test_click_by_non_admin_runs_nothing`: `approved_by` mapped to `operator` and an unmapped id: nothing runs, notice posted.
-36. `test_deny_and_expiry_run_nothing`: deny; time past 600 seconds.
-37. `test_click_with_wrong_nonce_runs_nothing`.
-38. `test_card_not_posted_when_approval_not_configured`: no drain URL or token: refusal "approval is not configured; nothing ran"; nothing runs. Control: configured case posts the card.
-39. `test_approved_run_executes_stored_text_not_click_payload`: click payload carries a different `command` field; the stored text runs.
-40. `test_console_only_wins_over_card`: `cluster-down hostinger` posts no card; and a stored-then-approved record whose command was edited on disk to `cluster-down hostinger` is refused at execute (Rule H re-run).
-41. `test_reader_commands_still_run_without_card`: `status`, `logs`, `cluster-status`, `ask-docs`, `cluster-refresh hostinger`, `k3dm help`, `k3dm test`.
-42. `test_forged_message_shape_without_bot_id_posts_card`: events payload of the shape used by the repo (no `bot_id`, no `app_id`, no `client_msg_id`) and a payload with `client_msg_id` present: both post a card (shows the gate does not depend on those fields).
-43. `test('interactivity accepts an a-prefixed approval and stores it with its decision')`, `test('a-prefixed click needs allowlist and /hermes-auth like cloud cards')`, `test('second click on an a-prefixed id is not recorded')`, `test('drain lists a-prefixed approvals untouched')` (Worker).
-44. `test_bridge_does_not_consume_admin_approvals`: `fetch_approvals(..., id_pattern=CLOUD_ACTION_ID_RE)` over a list that includes an `a1-12345678` item returns none of them.
+Existing tests that must stay green unchanged unless their expected raw value lies outside the audit vocabulary (then change only that value, nothing else): `scripts/tests/bin/webhook_policy.py` (`:51`, `:270`, `:327`), `scripts/tests/bin/test_role_capabilities.py`, `scripts/tests/bin/test_webhook_thread_actor.py`, `scripts/tests/bin/test_webhook_thread_dispatch.py`, `scripts/tests/bin/test_webhook_analyze_routing.py`, `scripts/tests/bin/test_webhook_notify_route.py` (`:273` stays: `cluster-refresh` still says `provider is required`), `scripts/tests/bin/test_webhook_cluster_status_thread.py`, `scripts/tests/bin/test_slack_dispatch_policy.py`, `scripts/tests/bin/test_cloud_bridge.py`, `scripts/tests/bin/webhook_make_targets.py`, `scripts/tests/bin/test_webhook_thread_broadcast.py` (`:81` kwargs assertion stays: the handler signature is unchanged), `scripts/tests/lib/webhook.bats:449` (`_parse_cluster_args("cluster-down hostinger dry") == ("hostinger", True)` stays: the parser is unchanged, the refusal lives in the handler).
 
-### Acceptance
+### Child 1 Acceptance
 
 ```yaml
 must:
   - id: M1
-    text: "cluster-down for Hostinger or the hub never runs from Slack, by any path (Events top-level, thread reply, orphan reply, alias, mixed tokens, slash command via the Worker, /api/v1/cluster, _run_cluster), with or without an Approve click; the refusal names the console command."
+    text: "cluster-down for Hostinger or the hub never runs from Slack, by any path: Events top-level, thread reply, orphan reply, slash-prefixed alias, mixed tokens, the Worker slash command, POST /api/v1/cluster (with or without trust_vault_ca) and _run_cluster. The refusal names the console command and nothing is spawned or queued."
   - id: M2
-    text: "ACG cluster-down aws, gcp and az still works: through the Approve card in child 2, directly in child 1."
+    text: "cluster-down aws, gcp and az stay allowed from Slack and each tears down exactly the provider named: the make command carries CLUSTER_PROVIDER=k3s-aws, k3s-gcp or k3s-az and KEEP_LOCAL=1."
   - id: M3
-    text: "The ACG make down command carries an explicit ACG CLUSTER_PROVIDER and KEEP_LOCAL=1, and the inherited CLUSTER_PROVIDER, DELETE_HUB, DISCARD_HUB_DATA, CLEANUP_STALE and KEEP_LOCAL values cannot change it."
+    text: "The environment inherited by the webhook (CLUSTER_PROVIDER, KEEP_LOCAL, DELETE_HUB, DISCARD_HUB_DATA, CLEANUP_STALE, CONFIRM, MAKEFLAGS, GNUMAKEFLAGS, MAKEFILES, MAKEOVERRIDES, HUB_CLUSTER_NAME) cannot change a Slack-started teardown."
   - id: M4
-    text: "After child 2, a Slack message (top-level or thread reply, with or without bot_id, app_id or client_msg_id) that names a CARD-class command posts an Approve/Deny card and runs nothing; only an Approve click by an allowlisted admin runs it, once, from the stored command, before the card expires (600 seconds)."
+    text: "The Slack-allowed teardown providers are one named constant, pinned by a test; every provider outside it is refused with text that points to the operator's laptop console."
   - id: M5
-    text: "The card shows the exact command text, provider, dry-run flag and requester; a command too long to show in full is refused."
+    text: "Every Slack-originated cluster-down attempt (Events including a non-allowlisted sender, and the API route) writes exactly one audit line through the existing writer with sender id, channel, source id, path, decision, reason, the provider actually run or refused (fixed vocabulary), and presence-only provenance booleans."
   - id: M6
-    text: "Cloud-bridge approvals are unaffected: the bridge neither drains nor deletes admin approvals."
+    text: "The audit directory and file are created owner-only and narrowed when they pre-exist; a failure to narrow or to write never blocks the refusal or the command."
   - id: M7
-    text: "Reader commands still run with no card."
+    text: "The Worker refusal writes one console log JSON line with user id, command name and reason, and the Slack notices no longer say lab sandbox only for Hostinger."
 must_not:
   - id: N1
-    text: "A Slack message must not start a job for cluster-down with a Hostinger or hub provider."
-    red_on_pre_fix: "tests 3, 4, 5, 6, 7 fail on pre-fix code (hostinger is in _PROVIDER_TOKENS, bin/k3dm-webhook:627, and :1190-1203 queues it)."
+    text: "A Slack message must not start a job, thread or process for cluster-down with a Hostinger or hub target, including when other tokens accompany it."
+    red_on_pre_fix: "T9, T10, T11, T13 fail on pre-fix code (hostinger is in _PROVIDER_TOKENS, bin/k3dm-webhook:627, and :1190-1211 queues it; the first provider token wins, :638). T14, T15 and T16 are red on the asserted refusal text only (no job starts pre-fix)."
   - id: N2
-    text: "POST /api/v1/cluster must not accept action=down with a non-ACG provider."
-    red_on_pre_fix: "test 8 fails (pre-fix :2999 accepts hostinger)."
+    text: "POST /api/v1/cluster must not accept action=down for a provider outside the set, with or without trust_vault_ca."
+    red_on_pre_fix: "T20 fails (pre-fix :2998-3000 accepts hostinger and skips the check under trust_vault_ca)."
   - id: N3
-    text: "_run_cluster must not spawn make down for k3s-hostinger."
-    red_on_pre_fix: "test 10 fails (pre-fix lifecycle.py:380-381 spawns it)."
+    text: "_run_cluster must not spawn anything for down outside the set or for an unknown action, and must not run failure analysis or push metrics for it."
+    red_on_pre_fix: "T31 fails (pre-fix lifecycle.py:380-381 spawns Hostinger; unknown providers default to aws; any action but up is down). Runs only under the spawner guard."
   - id: N4
-    text: "The ACG make down must not inherit its target provider or hub-deletion flags from the webhook environment."
-    red_on_pre_fix: "tests 11 and 12 fail (pre-fix argv is [make, down, KEEP_LOCAL=1] and the environment is copied whole, lifecycle.py:385)."
+    text: "A Slack-started down must not resolve its provider, hub-deletion or make behaviour from the webhook environment, and gcp or az must not tear down the default provider."
+    red_on_pre_fix: "T32, T33, T34 fail (pre-fix argv is [make, down, KEEP_LOCAL=1] and the environment is copied whole, lifecycle.py:385)."
   - id: N5
-    text: "The Worker must not relay /cluster-down for hostinger or hub."
-    red_on_pre_fix: "test 20 fails (pre-fix ALL_PROVIDERS includes hostinger, index.js:7,168-170)."
+    text: "The Worker must not relay /cluster-down for Hostinger or the hub."
+    red_on_pre_fix: "T51, T52, T54 fail (pre-fix ALL_PROVIDERS includes hostinger, index.js:7,451-453; hub is red on text only)."
   - id: N6
-    text: "After child 2, a message must not run a CARD-class command."
-    red_on_pre_fix: "tests 31, 32, 33 fail (pre-fix runs the command at once)."
+    text: "A refused attempt must not write an allowed audit line, and an attempt must not write two lines."
+    red_on_pre_fix: "T40, T44, T46 fail (pre-fix the API writes the allow line at :2879 before any provider check; the Events path writes no line for allowed or Rule H outcomes)."
   - id: N7
-    text: "A click by a non-admin, a wrong nonce, a second click, an expired card or a deny must not run anything."
-    red_on_pre_fix: "tests 35, 36, 37 and the second-drain half of 34 have no pre-fix code (the modules do not exist); each is red against mutants M-b to M-e below."
+    text: "An audit line must not contain message text, command arguments, raw provider, action or source-command values, the values of bot_id, app_id or client_msg_id, or a token."
+    red_on_pre_fix: "T45 fails (pre-fix _audit_remote_action writes the raw body provider, action and _source_command, policy.py:227-245)."
   - id: N8
-    text: "CLOUD_ACTION_ID_RE must not match an admin id."
-    red_on_pre_fix: "test 30 and 44 are green pre-fix by construction; red against mutant M-f."
+    text: "A role-refused or non-allowlisted cluster-down attempt must not go unrecorded."
+    red_on_pre_fix: "T42 and T43 fail (pre-fix :919 writes a line without the sender; the unallowlisted branch :2758-2770 writes none)."
+  - id: N9
+    text: "Neither the pre-fix nor the post-fix tests may reach a real spawner."
+    red_on_pre_fix: "T1, T30, T36 (the guard canaries) are green pre-fix by construction; the verifier shows the recorders were hit and nothing spawned."
 mutants:
-  - id: M-a
-    before: "_PROVIDER_TOKENS = {\"aws\", \"gcp\", \"az\", \"hostinger\"}   # bin/k3dm-webhook:627; handler checks teardown_refusal first"
-    after: "teardown_refusal call removed from the cluster-down branch (hostinger queued again)"
-    red: [3, 4, 5, 6, 7]
-  - id: M-a2
-    before: "if provider not in ACG_TEARDOWN_PROVIDERS: return refusal"
-    after: "if provider == \"hostinger\": return refusal   (denylist)"
-    red: [1, 7]
-  - id: M-b
-    before: "require _slack_user_role(approved_by) == \"admin\" in the drain"
+  - id: M1-a
+    before: "the cluster-down branch begins with the classify_down block"
+    after: "old _parse_cluster_args provider check and old usage text restored"
+    red: [T9, T10, T11, T13, T14, T15, T16, T40, T41, T45, T46]
+  - id: M1-b
+    before: "ok only for exactly one token in SLACK_TEARDOWN_PROVIDERS"
+    after: "after the console check: return ('ok', tokens[0])"
+    red: [T2, T5, T13, T15, T41, T46]
+  - id: M1-c
+    before: "SLACK_TEARDOWN_PROVIDERS = frozenset({'aws','gcp','az'})"
+    after: "frozenset({'aws','gcp','az','hostinger'})"
+    red: [T5, T6, T29]
+  - id: M1-d
+    before: "cmd = down_argv(provider)"
+    after: "cmd = ['make','down','KEEP_LOCAL=1']"
+    red: [T32, T33, T34, "webhook_lifecycle.py:305", "webhook_lifecycle.py:387"]
+  - id: M1-e
+    before: "_spawn_env = scrub_env(dict(os.environ)) for down"
+    after: "_spawn_env = dict(os.environ)"
+    red: [T33, T34]
+  - id: M1-f
+    before: "GUI trust variable set only for up with trust_vault_ca"
+    after: "set whenever trust_vault_ca"
+    red: [T34]
+  - id: M1-g
+    before: "refusal is the first statement and returns"
+    after: "refusal raises RuntimeError inside the try"
+    red: [T31]
+  - id: M1-h
+    before: "DOWN_ENV_SCRUB contains MAKEFLAGS"
+    after: "MAKEFLAGS removed"
+    red: [T7, T33]
+  - id: M1-i
+    before: "API Rule H check before the allow-audit"
+    after: "check after the allow-audit"
+    red: [T44, T46]
+  - id: M1-j
+    before: "API check applies to every down"
+    after: "if not trust_vault_ca and ..."
+    red: [T20, T44]
+  - id: M1-k
+    before: "audit provider passes through provider_label"
+    after: "raw value written"
+    red: [T37, T40, T45]
+  - id: M1-l
+    before: "provenance values are bool(ev.get(name))"
+    after: "provenance values are ev.get(name)"
+    red: [T38, T45]
+  - id: M1-m
+    before: "os.open(..., 0o600) plus os.fchmod plus directory chmod 0o700"
+    after: "default modes, no chmod"
+    red: [T47]
+  - id: M1-n
+    before: "guarded wrapper clears the thread-local in finally"
+    after: "finally removed"
+    red: [T50]
+  - id: M1-o
+    before: "Worker /cluster-down uses the three-provider classifier"
+    after: "uses ALL_PROVIDERS"
+    red: [T51, T52, T54, T56]
+  - id: M1-p
+    before: "Worker log carries user_id, command, reason"
+    after: "log also carries text"
+    red: [T56]
+  - id: M1-q
+    before: "unallowlisted branch writes a denied line"
+    after: "line removed"
+    red: [T43]
+  - id: M1-r
+    before: "role-refusal call passes slack_user_id"
+    after: "argument removed"
+    red: [T42]
+  - id: M1-s
+    before: "queued path writes one allowed line"
+    after: "also writes one inside _run_cluster"
+    red: [T39, T46]
+  - id: M1-t
+    before: "_run_cluster first statement refuses an unknown action"
     after: "check removed"
-    red: [35]
-  - id: M-c
-    before: "pop the pending record on execute"
-    after: "record kept after execute"
-    red: [29, 34]
-  - id: M-d
-    before: "if now >= record.expires_at: expire"
-    after: "expiry check removed"
-    red: [29, 36]
-  - id: M-e
-    before: "nonce compared with the stored nonce"
-    after: "nonce comparison removed"
-    red: [29, 37]
-  - id: M-f
-    before: "CLOUD_ACTION_ID_RE = re.compile(r\"^c[0-9]+-[0-9a-f]{8}$\")"
-    after: "CLOUD_ACTION_ID_RE = re.compile(r\"^[ca][0-9]+-[0-9a-f]{8}$\")"
-    red: [30, 44]
-  - id: M-g
-    before: "the ACG argv includes CLUSTER_PROVIDER=<k3s name>"
-    after: "argv is [make, down, KEEP_LOCAL=1]"
-    red: [11, 12]
-  - id: M-h
-    before: "_spawn_env scrub of ACG_DOWN_ENV_SCRUB for action down"
-    after: "scrub removed"
-    red: [12]
-  - id: M-i
-    before: "execute runs the stored command text"
-    after: "execute runs a command field read from the click payload"
-    red: [39]
-  - id: M-j
-    before: "needs_card returns True for the CARD rows"
-    after: "needs_card always returns False"
-    red: [25, 31, 32, 33]
+    red: [T31]
 evidence:
   - id: E1
-    proves: "Rule H on every Slack path, offline (tests 1 to 24, mutants M-a, M-a2, M-g, M-h red)."
+    proves: "Rule H, the pinned provider, the environment scrub and the audit lines, offline, under the spawner guard (T1 to T58; mutants M1-a to M1-t red)."
     kind: offline
-    intent: "You asked that Hostinger and the hub are never torn down from Slack; this proves every Slack route refuses them and tells you the console command, and that the lab sandbox teardown cannot be pointed at them by the webhook's environment."
+    intent: "You asked that Hostinger and the hub are never torn down from Slack and that every Slack teardown is recorded with who sent it; this proves every Slack route to teardown refuses them, tells you the console command, and writes one audit line per attempt, and that gcp and az now tear down their own provider and not the default one."
   - id: E2
-    proves: "The card gate and its single-use, admin-only, expiring click, offline (tests 25 to 44, mutants M-b to M-f, M-i, M-j red), each 'no longer runs' test paired with the Approve-click control (34)."
-    kind: offline
-    intent: "You asked that an app posting as you cannot run admin commands; this proves a message only asks, and only your click as an allowlisted admin runs it, once."
+    proves: "Child 1 live, after the promote and, for the Worker, after the merge to main: the operator (or Claude with the operator present) sends cluster-down gcp dry-run and cluster-down az dry-run, shows the job log naming the pinned provider (CLUSTER_PROVIDER=k3s-gcp, k3s-az) and the matching audit line (path, sender, provider, decision); then sends cluster-down hostinger and sees the console refusal, no job directory and a denied audit line. Prerequisite owed first (prove external behaviour): a read-only reading of bin/cluster-down at the deployed commit showing that DRY_RUN=1 performs no teardown on the k3s-gcp and k3s-az branches (the DRY_RUN branches at bin/cluster-down:99-156 were seen for the local and aws steps; gcp and az at :170-188 not yet read for DRY_RUN); if that is not proven, the operator picks other evidence."
+    kind: live
+    intent: "Confirms on the real hub and real Slack that a dry run names the provider you typed, that Hostinger is refused, and that the audit file records who asked, without tearing anything down."
   - id: E3
-    proves: "Child 1 live: after the promote (and the Worker deploy, which happens on the push to main and not before the merge), the operator types or has a message posted: cluster-down hostinger gets the console refusal in Slack and no job appears in the job directory listing."
+    proves: "Child 1 live: the operator reads the owner-only audit file on the hub host (path and mode, then the lines from E2; Claude is shown the lines)."
     kind: live
-    intent: "Confirms on the real hub and real Slack that the Hostinger teardown is gone, without touching Hostinger."
-  - id: E4
-    proves: "Child 2 live: the operator sends cluster-down aws dry-run, sees the card, presses /hermes-auth then Approve on one real card, and the dry-run job runs once; a second click does nothing; a card left alone expires."
-    kind: live
-    intent: "Confirms the card, the re-auth step, the Worker and the webhook drain work together on the real system with no real teardown."
+    intent: "Shows you, after one real dry run and one real refusal, exactly who asked and that only your account can read the file."
 interface:
-  - "Events: POST /slack/events handled by _Handler.do_POST, then _handle_thread_command(job_id, command, role, channel_id, user_id=, approved=)"
-  - "API: POST /api/v1/cluster body {action, provider}"
-  - "Worker: POST /slack/commands (/cluster-down), POST /slack/interactivity, GET and DELETE /hermes/approvals"
-  - "scripts/lib/webhook/console_only.py: teardown_refusal(action, provider), acg_down_command(provider)"
-  - "scripts/lib/webhook/admin_gate.py: needs_card(command), canonical(command)"
-  - "scripts/lib/webhook/admin_approval.py: admit, card, decide, load, save"
-  - "lifecycle._run_cluster(job_id, action, provider, dry_run)"
+  - "Events: POST /slack/events handled by _Handler.do_POST, then _run_thread_command_guarded(job_id, command, role, channel_id, user_id=, audit_ctx=), then _handle_thread_command(job_id, command, role, channel_id, user_id=)"
+  - "API: POST /api/v1/cluster body {action, provider, trust_vault_ca}"
+  - "Worker: POST /slack/commands (/cluster-down)"
+  - "scripts/lib/webhook/console_only.py: SLACK_TEARDOWN_PROVIDERS, classify_down, refusal_text, down_provider_refusal, down_argv, scrub_env"
+  - "scripts/lib/webhook/audit_vocab.py: provider_label, request_action_label, source_command_label, provenance_from_event"
+  - "scripts/lib/webhook/policy.py: _audit_remote_action(..., slack_user_id=, channel_id=, source_id=, decision=, provider=, provenance=)"
+  - "lifecycle._run_cluster(job_id, action, provider, dry_run, trust_vault_ca)"
 ```
 
-### Contract readers
+### Child 1 Contract readers
 
-Found by grep at `8e1a0bfe`; each says what changes.
+Found by grep at `db39e61b`; each says what changes.
 
-Callers and readers of the changed handlers:
-- `bin/k3dm-webhook:2787`, `:2804`, `:2822` (`_run_thread_command_guarded` call sites) and `:1354` (the guarded wrapper): pass `approved` through; child 2.
-- `_handle_thread_command`: tests `scripts/tests/bin/test_webhook_thread_dispatch.py:91,108,116`, `scripts/tests/bin/test_webhook_make_lock_release.py:82`, monkeypatched in `scripts/tests/bin/test_webhook_thread_broadcast.py:81,110,135`. No other caller in `bin/` or `scripts/` (grep).
-- `_PROVIDER_TOKENS` (`bin/k3dm-webhook:627,638,1191`) and `_parse_cluster_args` (`:630`, `:1190`, `:1231`, test `scripts/tests/lib/webhook.bats:449-451`): parser unchanged; the refusal is added in the handler.
-- `_run_cluster` callers: `bin/k3dm-webhook:1203`, `:1252`, and the tests in `scripts/tests/bin/webhook_lifecycle.py` (`:48,235,248,271,296,318,346,363,383,401,445,510`); `:305` and `:387` change (argv); the API route `bin/k3dm-webhook:3030ff` (`/api/v1/cluster` handler).
-- `lifecycle._lost_notice` suggestion table (`bin/k3dm-webhook:1895-1905`; test `scripts/tests/bin/test_webhook_detached.py:222-232`): suggests `cluster-down <provider>` for a lost down job; with Hostinger refused it can no longer be a Hostinger down, so unchanged; named so a reviewer sees it was checked.
-- `/api/v1/cluster` writers (bearer callers that post `action=down`): the Worker (`workers/slack-relay/index.js:174-176`), the cloud bridge via `scripts/lib/webhook/cloud_actions.py:20-21` (`sandbox-down`, provider `aws`; writer; unchanged), and direct token holders (operator `curl`, any docs showing `provider: hostinger` for down: none found in `docs/howto/` or `docs/architecture/`; grep `cluster-down` over `docs/` outside bugs, plans, reviews, issues). A caller found later that posts down with hostinger is a spec defect.
-- Policy: `scripts/lib/webhook/policy.py:35` (`CLOUD_RUNNER_LIFECYCLE`), `:78-101` (`_THREAD_COMMAND_MIN_ROLE`), `:168-169`: unchanged; the gate is separate from role.
-- Docs that describe Slack cluster commands: `docs/howto/slack-slash-commands.md:3,73,79,134-139,354`, `docs/howto/makefile.md:102-107`, `docs/architecture/cloudflare-slack-relay.md:81,130,224`, `docs/howto/cloud-session-requests.md:435-444` (cloud-runner capabilities; unchanged), `docs/architecture/cloud-bridge.md:34,106-110` (unchanged; add one row for the admin-approval store), `docs/api/functions.md` (no Slack row; unchanged). Doc test readers: `scripts/tests/plugins/slack_slash_commands.bats:25-31,44-60,64-80,109-130,146-151`.
+- `_handle_thread_command` (`bin/k3dm-webhook:909`): signature UNCHANGED. Callers: `_run_thread_command_guarded` `:1356`; tests `scripts/tests/bin/test_webhook_thread_dispatch.py:91,108,116`, `scripts/tests/bin/test_webhook_make_lock_release.py:82`; monkeypatched in `scripts/tests/bin/test_webhook_thread_broadcast.py:81,110,135` (exact kwargs `{"user_id": ...}` asserted; unchanged).
+- `_run_thread_command_guarded` (`:1354`): gains `audit_ctx=None`; call sites `:2787`, `:2804`, `:2822` pass it via `kwargs`; no other caller (grep `_run_thread_command_guarded` over `bin/`, `scripts/`: only these and the tests that monkeypatch `_handle_thread_command`).
+- `_DRY_RUN_TOKENS`, `_PROVIDER_TOKENS`, `_parse_cluster_args` (`bin/k3dm-webhook:626-639`, used `:1190-1191`, `:1231`): parser unchanged; `scripts/tests/lib/webhook.bats:448-451` stays green; the refusal is in the handler.
+- `_run_cluster` callers: `bin/k3dm-webhook:1207`, `:1251`, `:3032` (API route), imported `:65`; tests `scripts/tests/bin/webhook_lifecycle.py` (many; `:305`, `:387` change), `scripts/tests/bin/webhook_make_targets.py`, `scripts/tests/bin/test_webhook_thread_dispatch.py`, `scripts/tests/bin/test_make_job_output.py` (each now runs under a guard or stubs `_run_cluster`; confirm none starts a real spawn).
+- `_audit_remote_action` writers: `bin/k3dm-webhook:919` (changes), `:2868` and `:2879` (the vocabulary applies; behaviour kept), `scripts/lib/webhook/policy.py:227` (changes), imported `bin/k3dm-webhook:98`; readers of `remote-operator.jsonl`: none (grep over `bin/`, `scripts/`, `docs/howto`, `docs/architecture`, `Makefile`); tests that read the file: `scripts/tests/bin/webhook_policy.py:327-329`, `scripts/tests/bin/test_slack_dispatch_policy.py:78-80`, `scripts/tests/bin/test_webhook_cluster_status_thread.py:379-380`, `scripts/tests/conftest.py:36-40`.
+- `/api/v1/cluster` writers (callers that post `action=down`): the Worker (`workers/slack-relay/index.js:451-460`; changes), the cloud bridge via `scripts/lib/webhook/cloud_actions.py:20-24` (`sandbox-down`, provider `aws`; writer; unchanged), direct bearer holders (operator `curl`; no doc shows `provider: hostinger` for down: grep `cluster-down` over `docs/howto`, `docs/architecture`, `docs/api` shows only the rows listed under Files). A caller found later that posts down with a non-set provider is a spec defect.
+- `bin/k3dm-webhook:2998-3000` provider error text `provider is required: one of aws, gcp, az, hostinger` also appears at `:3104` (`cluster-refresh`, unchanged, `test_webhook_notify_route.py:273`) and `:3129` (resume, unchanged).
+- Policy: `scripts/lib/webhook/policy.py:35` (`CLOUD_RUNNER_LIFECYCLE`), `:78-101`, `:168-169`: unchanged.
+- `bin/k3dm-webhook:1895-1905` `_lost_notice` suggests `cluster-down <provider>` for a lost down job (test `scripts/tests/bin/test_webhook_detached.py:222-232`): unchanged; with Hostinger refused it can only name a set provider.
+- Docs and doc tests: `docs/howto/slack-slash-commands.md:3,73,79,134-139,354`, `docs/howto/makefile.md:102-107`, `docs/architecture/cloudflare-slack-relay.md:66,81,130,224`, `docs/architecture/webhook-server.md:247`, `docs/howto/cloud-session-requests.md:435-444` (unchanged), `docs/architecture/cloud-bridge.md:34,106-110` (unchanged); bats `scripts/tests/plugins/slack_slash_commands.bats:25-31,44-60,64-80,109-130,146-151`.
+- Worker: `ALLOWED_COMMANDS` `index.js:1`, `ALL_PROVIDERS` `:7` (still used by `/cluster-up`, `/cluster-refresh`, `/cluster-status`; unchanged there), `resolveProviderStrict` `:33-39` (used by `/cluster-up`, `:436`, and by `/cluster-down` `:452`; `/cluster-down` stops using it), Events filter `:391` unchanged; tests `relay.test.mjs:262-267,334-341,345,357,370`.
+- Deploy: the Worker deploys on push to `main` only (`.github/workflows/deploy-worker.yml`, `paths: workers/slack-relay/**`); webhook-side changes are live after `make hub-deploy REF=<commit-ish>` (operator).
 
-Approval contract (child 2):
-- Worker `HERMES_ACTION_ID_RE` (`workers/slack-relay/index.js:4`) and `handleInteractivity` (`:253-310`): changes (adds `a`); tests `workers/slack-relay/test/relay.test.mjs:63-66,93-104,106ff`.
-- Readers of the KV drain (`GET /hermes/approvals`, `DELETE /hermes/approvals/<id>`): `bin/k3dm-hermes:326-335` (default `ACTION_ID_RE`, `r` ids; ignores `a` ids), `bin/k3dm-dispatch-recover:217-267` (`DISPATCH_ACTION_ID_RE`; ignores `a` ids), `bin/k3dm-cloud-bridge:745-751` (`CLOUD_ACTION_ID_RE`; ignores `a` ids, must not delete them). All use `fetch_approvals`/`delete_approval` in `scripts/lib/hermes/approvals.py`, which filter by pattern: unchanged. Tests `scripts/tests/hermes/`, `scripts/tests/bin/test_cloud_bridge.py`.
-- Writers of approvals: the Worker only (interactivity). New reader: the webhook drain thread. Keychain item `k3dm-hermes-approval-drain-token` (read by presence in tests; the value is never printed) and env `K3DM_HERMES_APPROVAL_DRAIN_URL` gain a new reader (the webhook process, launchd environment; Open question 9).
-- `cloud_approval.load` readers: `bin/k3dm-cloud-bridge:34,697`, `scripts/tests/bin/test_cloud_approval.py`: default argument unchanged.
-- Worker Events filter `workers/slack-relay/index.js:391`: unchanged by design; pinned by test 23. The Worker deploys on push to `main` only (`.github/workflows/deploy-worker.yml`, `paths: workers/slack-relay/**`), so the Worker half of E3 and E4 waits for the release merge; webhook-side refusals are live after `make hub-deploy` (operator) promotes the branch.
-- Slack app configuration: the interactivity URL is already configured for the cloud and Hermes cards; no new Slack scope. Block Kit buttons use the existing `hermes_approve` and `hermes_deny` action ids.
+### Child 1 Rules
 
-### Rules
+- Write the tests first and show them red on pre-fix code, then implement. Both steps only under the spawner guard.
+- A test that can reach an unstubbed spawner is a spec defect; stop and report; do not run it.
+- `set -euo pipefail` on any new bash; LF only; no inline comments in shell blocks; Python modules pure and modular (no network, no Keychain, no `os` or `subprocess` in `console_only.py` and `audit_vocab.py`).
+- Never run `make down`, `make -n down`, `bin/cluster-down` or anything that reaches a live system, in a test or by hand.
+- Fixtures first assert their target (fake `JOB_DIR` under `tmp_path`, `policy.AUDIT_DIR` under `tmp_path`, recorder identity). Stubs of external tools come from a real read-only capture (host and date in a comment); none is needed here beyond recorders.
+- bats under bash 5 and `/bin/bash` 3.2; `make lint-python` before landing Python.
+- No literal invisible characters (keep the existing emoji characters in the notices untouched; do not retype them), no unicode escape sequences, no realistic credential strings (use `<made-up>`), no live hostnames, IPs or Slack ids in the repo.
+- The allowed teardown set lives in one constant; widening or narrowing it is a deliberate, reviewed change (the operator's words in **Approval:** 4).
 
-- Write each child's tests first and show them red on the pre-fix code (the must_not list above), then implement.
-- `set -euo pipefail` on any new bash; LF only; no inline comments in shell blocks; Python modules are pure and modular (no network, no Keychain in `console_only.py`, `admin_gate.py`, `admin_approval.py`).
-- Stubs of Slack payloads are copied from the shapes in the cited tests. Test fixtures first assert their target (fake `JOB_DIR` under `tmp_path`, stub spawner, scratch state dir), per the Test controls rule.
-- Never run `make down`, `make -n down`, or anything that reaches a live system in a test.
-- bats under bash 5 and `/bin/bash` 3.2 for the doc tests; `make lint-python` before landing Python.
-- No literal invisible characters, no unicode escape sequences, no token-shaped or realistic credential strings anywhere (use `<made-up>`); no live hostnames, IPs or Slack ids in the repo (public).
+### Child 1 What NOT to do
 
-### What NOT to do
-
-- Do not rely on `client_msg_id`, `app_id` or `bot_id` for authorship anywhere in the new code.
-- Do not widen `CLOUD_ACTION_ID_RE` or share the bridge's state file or id prefix.
+- Do not rely on `bot_id`, `app_id`, `client_msg_id` or any message field for authorship or for any decision; they appear only in the audit as presence booleans.
 - Do not add Hostinger or hub teardown behind an Approve card, a flag or a role: refusal only.
-- Do not change non-destructive commands (`cluster-refresh`, `cluster-status`, reader targets) without a reason in this spec.
-- Do not touch the Worker's Events filter at `index.js:391`, the role map, or `_THREAD_COMMAND_MIN_ROLE`.
-- Do not edit `Makefile`, `bin/cluster-down`, or `scripts/lib/providers/k3s-hostinger.sh`.
-- Do not post to Slack, run the Worker, read the Keychain value, or deploy; no commit to `main`; no dispatch before intent approval.
+- Do not add a new parameter to `_handle_thread_command` (the broadcast tests pin its call shape); use the thread-local.
+- Do not change `_parse_cluster_args`, `_THREAD_COMMAND_MIN_ROLE`, the role map, the Worker Events filter at `index.js:391`, `Makefile`, `bin/cluster-down` or `scripts/lib/providers/k3s-hostinger.sh`.
+- Do not change non-destructive commands (`cluster-refresh`, `cluster-status`, reader targets, `cluster-resume`) or `cluster-up` behaviour beyond its notice text.
+- Do not post to Slack, run the Worker, read the Keychain, deploy, commit to `main`, or dispatch before intent approval.
+- Do not widen or share `CLOUD_ACTION_ID_RE`.
 
-### Definition of Done
+### Child 1 Definition of Done
 
-Per child: tests listed for the child written and red on pre-fix code; all green after; existing tests named in Files green; mutants proven applied and red; `make test-pytest`, the Worker tests (`node --test workers/slack-relay/test/`), the changed bats files under bash 5 and `/bin/bash`, and `make lint-python` green; docs updated; an independent verifier writes tests from the Acceptance block only; memory-bank updated; Claude verifies the SHA with `git log` and CI. Live evidence (E3 after child 1's promote and merge, E4 after child 2) is run by the operator or Claude, never by Gemini, and recorded in this doc with the commit.
+All tests T1 to T58 written and red on pre-fix code (the `must_not` list) under the guard, then green; existing tests named under Files green; each mutant M1-a to M1-t proven applied and red on exactly the listed tests; `make test-pytest`, `node --test workers/slack-relay/test/`, the bats file under bash 5 and `/bin/bash` 3.2, and `make lint-python` green; docs updated; an independent verifier writes tests from the Acceptance block only (also under the guard); memory-bank updated; Claude verifies the SHA with `git log` and CI. Live evidence E2 and E3 are run by the operator or Claude, never Gemini, and recorded in this doc with the commit.
 
-### Open questions
+### Child 1 Open questions
 
-1. Exact console command for tearing down the hub (`make down` with `DELETE_HUB=1`, or another): which text goes in the refusal? (Hostinger: `make down CLUSTER_PROVIDER=k3s-hostinger`, confirmed from `Makefile:311`.)
-2. Is a fixed 600-second card lifetime right, given `/hermes-auth` itself lasts 10 minutes and "slash commands do not work in threads" (the card is in a thread, the re-auth must be typed in the channel)?
-3. Can an app posting with a user token trigger a slash command? Slack's docs (read 2026-12-12) do not say. Child 3 gates slash commands regardless; a read-only docs check could let us skip child 3 if the answer is a documented no.
-4. Should `cluster-up hostinger` (provisions the permanent cluster) and `cluster-refresh hostinger` (restores kubeconfig and Argo registration) also be console-only? This spec leaves them as is, `cluster-up` carded in child 2.
-5. Does `bin/cluster-down` support `k3s-gcp` and `k3s-az`? Today `cluster-down gcp|az` silently runs the default provider. Pinning the mapped provider changes that; alternative: refuse gcp and az until supported. Also: is `CLUSTER_PROVIDER` set in the webhook's launchd environment (not checked: no Keychain, hub or plist reads here)?
-6. Does any `MAKE_TARGETS` recipe call `make down`/`bin/cluster-down` internally? Checked by name and arguments only; a recipe-by-recipe read is owed before dispatch.
-7. Should a forged `kill` (operator role, can stop a teardown mid-way) be carded?
-8. Agent commands: cap Events-path `claude`, `codex`, `gemini`, `ask` at role `reader` unless a card is approved (child 4), or accept the current reader-level exposure?
-9. The webhook needs `K3DM_HERMES_APPROVAL_DRAIN_URL` and the drain-token Keychain item in its own environment (the bridge has both): an operator deploy step, to be named in the child spec.
-10. Should the clicker have to be the requester (the operator), or may a second admin approve?
+None blocks child 1. (E2 has an evidence prerequisite stated above; it is a read-only reading, not a decision.)
 
-### Audit requirement (operator, 2026-12-12; applies to children 1, 2 and 3)
+---
 
-Operator, verbatim: "if someone or agent execute /cluster down from slack then we should record down and identify who issues command for security audit". Add this to **Approval:** above as a second approval; it is part of the security track and needs no groom slot.
+## Child 2: Approve card for Events messages
 
-Current state, from code: the Events path audits only denied commands (`bin/k3dm-webhook:919`); an allowed message-triggered command writes no audit line, and the job ledger records `submitter_role` (`scripts/lib/webhook/commands.py`, `set_status(..., submitter_role=role)`), not who. The API route path already audits allow and deny (`bin/k3dm-webhook:2868`, `:2879`) through `_audit_remote_action` (`scripts/lib/webhook/policy.py:227-245`) into `remote-operator.jsonl` under `AUDIT_DIR` (`scripts/lib/webhook/config.py:33`). That function opens the file with the default umask and `mkdir` with default mode; the audit directory on the operator's laptop was seen as `drwxr-xr-x`, so the file is not owner-only today. No code in the repo reads `remote-operator.jsonl` (grep over `bin/`, `scripts/`, `docs/howto`, `docs/architecture`, `Makefile`: only the three writers above).
+Not for dispatch until child 1 has landed and the child-2 open questions below are answered.
 
-Rule A: every Slack-originated destructive or admin command attempt writes exactly one audit line for that step through `_audit_remote_action` (extend it with keyword-only optional fields; do not add a second log or a second writer). "Destructive or admin command" is the classification table (CARD rows plus the Rule H refusals), `cluster-refresh`, `kill`, and every `/api/v1/*` route reachable from the Worker. Steps, one line each:
+### Classification of Events-path commands
 
-| Step | `decision` | Written at |
-|------|------------|-----------|
-| Events message, thread reply, orphan reply, top-level: command refused by role | `denied` | existing site `:919`, extended with the new fields |
-| Events message: Rule H console-only refusal | `denied`, reason `console-only` | `_handle_thread_command`, before any card |
-| Events message: command runs without a card (RUN class admin or operator command: `cluster-refresh`, `kill`) | `allowed` | `_handle_thread_command` |
-| Events message: card posted | `requested`, with `card_id` | the gate (child 2) |
-| Events message: card refused (too many pending, not configured, too long) | `denied`, with reason | the gate |
-| Approve click | `allowed`, `card_id`, `clicker_id` | the drain, just before `_handle_thread_command(..., approved=True)` |
-| Deny click, expiry, non-admin click, wrong nonce, second click | `denied` with reason `denied-by-user`, `expired`, `clicker-not-admin`, `bad-nonce`, `already-decided` | the drain |
-| Slash command at the API route (allowed and denied) | `allowed`/`denied`/`requested` (child 3) | existing sites `:2868`, `:2879`, extended |
-| API `cluster` down refusal (Rule H) | `denied`, reason `console-only` | the `/api/v1/cluster` handler |
-| Worker `/cluster-down` refusal (Rule H) | no webhook line is possible (the Worker never relays it); the Worker writes one `console.log` JSON line (visible in the Worker's own log, not in the repo) with the Slack user id, command name and `decision: denied`, never the text after the command name | `workers/slack-relay/index.js` |
+Decided from the handler code (`_THREAD_COMMANDS | _STANDALONE_CMDS`, `bin/k3dm-webhook:805-819`), now including aliases (`/down`, `/up`, `/resume`, `/refresh`, with or without the slash, as the handler accepts them):
 
-Fields on each line (existing ones kept): `ts`, `path`, `action`, `provider`, `decision` (`allowed`, `denied`, `requested`; the existing `allowed` boolean stays, derived from it), `reason`, `actor`, `role`, plus new:
+| Command | Role floor (`policy.py:78-101`) | What it does | Class |
+|---------|--------------------------------|--------------|-------|
+| `cluster-down aws\|gcp\|az` (`/down`) | admin | `make down` for one ACG provider | CARD (open question 11 asks whether ACG teardown needs a card at all) |
+| `cluster-up` (`/up`), including `--trust-vault-ca` | admin | `make up` for a provider (hostinger: `deploy_cluster --confirm`); the flag writes the macOS System Keychain trust | CARD (provider, dry-run and flag shown) |
+| `cluster-resume` (`/resume`) | admin | resumes an ACG provision; aws, gcp, az | CARD |
+| `argocd-upgrade` | admin | patches the Argo CD chart version label on a cluster secret | CARD (all stages, with or without `confirm`) |
+| `cleanup-stale-sandbox confirm` | admin | local ACG cleanup | CARD; bare or `preview`: RUN (read-only); `apply`: RUN (existing refusal text) |
+| `k3dm <target>` | per target (`make_targets.py`) | allowlisted make target | CARD when the target's `min_role` is not `reader` or the text has `confirm`; RUN for `help` and reader targets |
+| `cluster-refresh` (`/refresh`) | operator | restores kubeconfig, tunnel, Argo registration | RUN (non-destructive; open question 4) |
+| `kill` | operator | kills one running job | RUN (open question 7: a forged `kill` can interrupt a teardown) |
+| `status`, `logs`, `diagnosis`, `cluster-status`, `hostinger-status`, `cluster-diagnose`, `ask-docs` | reader | read-only | RUN |
+| `ask`, `claude`, `codex`, `gemini` | reader | agent on the hub | RUN here; see child 4 |
+| `cluster-down hostinger\|hub` and every non-set teardown | any | console only | REFUSE (Rule H, child 1), never a card |
 
-- `slack_user_id`: the sender (Events `user`, slash `user_id`). For a click line this is still the original requester.
-- `clicker_id`: the clicking user, click lines only, else empty.
-- `channel_id`.
-- `source_id`: Events `event_id`, slash `trigger_id`; empty if Slack did not send one (the Worker does not forward the slash `trigger_id` today: child 3 adds it to the relay payload, `index.js` `relay()` call sites, and Contract readers lists the webhook route handlers that read the body).
-- `card_id`: the `a`-id, on `requested`, click, expiry and denial lines, so request and click join on it.
-- `provenance`: object of presence booleans and one short token only: `has_bot_id`, `has_app_id`, `has_client_msg_id`, `has_bot_profile` (all `bool(field)`), and `subtype` (the value of `subtype`, which is a fixed Slack vocabulary such as `thread_broadcast`, empty if none). Slash commands carry `{"source": "slash"}` and no message flags. Never the field values of `bot_id`, `app_id`, `client_msg_id`, never message text, never the question, arguments or `k3dm` target arguments (the `action` is the command word only: `cluster-down`, `cluster-up`, `k3dm`, with `k3dm` target name allowed because it is an allowlisted identifier, arguments not), never a token or response URL.
+### Mechanism (decided)
 
-Purpose of the flags, to record in the doc: Slack's documentation does not say what a user-token app post carries. Over time the audit shows whether app-posted and human-typed messages can be told apart, with no live probe now. Nothing in the gate reads these flags.
+1. One shared parse. New pure `scripts/lib/webhook/admin_gate.py`: `parse_command(text)` takes the command word exactly as the handler does (`strip().lstrip("/").lower().split()[0]`), parses `k3dm` with `shlex.split` (the handler's `:962-978` branch is changed to read the parsed object, so gate and handler cannot differ), and the cleanup action as `_parts[1].lower()`. It fails closed: any character outside printable ASCII (0x20 to 0x7e; NBSP, bidi, zero-width), a backtick, an unterminated quote, or a length over 300 returns an error object; an error means no card and nothing runs ("not understood; nothing ran"). `classify(parsed)` returns `RUN`, `CARD`, `REFUSE` or `INVALID` per the table; unknown input is `INVALID`, never `RUN`. `canonical(parsed)` returns the normalized text shown on the card and stored.
+2. Gate position (Fable B9, Astra 6). `_handle_thread_command` gains a keyword-only `approved=False`. In each CARD branch: role check (including the `k3dm` per-target role check at `:989`), Rule H, and the existing argument validation (missing provider, bad resume provider, bad cleanup action, argocd arguments, unknown target) run first and return their existing messages; only a valid command reaches the gate; then, if `not approved`, post the card and return; if `approved`, run the existing overlap check and the existing body. The running-job overlap is also checked when the card is created (reply "already running; nothing carded") and again at execute. The card shows the requester's role; execution re-checks the requester's stored role is still allowed (`_role_allows(role, required)`), Rule H, and all validation (re-validate at execute).
+3. `approved` is drain-only (Fable B8). `_run_thread_command_guarded` gets no `approved` parameter. New `_handle_approved_command(record)` is the only caller that passes `approved=True`; T-U12 pins this by parsing `bin/k3dm-webhook` with `ast`. An event body field `approved` has no effect.
+4. New pure `scripts/lib/webhook/admin_approval.py` with its OWN `Pending`, `Decision`, `admit`, `decide`, `load`, `save`; `cloud_approval.py` is not modified and its `decide` is not called (Astra 4, Fable S11). Ids `a<seq>-<8 hex>`, nonce 16 hex, `ADMIN_LIFETIME = 600`, `MAX_PENDING = 3`, `MAX_CARDS_PER_HOUR = 10`. A fresh random `request_id` per message (never the job id; two commands in one thread get two cards). `decide` accepts only an explicit `approve` or `deny`; a missing or unknown decision is dropped with reason `missing-decision`; the decision carries the validated clicker (`approved_by`), the stored requester metadata and a terminal reason from a fixed vocabulary; KV cleanup instructions are separate from user-visible outcomes. An admin Deny frees its slot at once.
+5. State. `<state dir>/admin-approvals.json`, mode 0600, atomic save, with a one-hour tombstone map `{id: state}` for consumed, denied and expired ids (Fable S12): a late click posts "expired; nothing ran" in the thread and writes a `denied` line `expired-click`. One process-wide lock covers load-modify-save in `admit` and in the drain. Order for a click: lock, `decide`, `save`, delete the KV item, release, then act; a failed save means no execute; a restart reloads the store and cannot replay a consumed id; execution re-checks `now < expires_at` immediately before running. Execution uses only the stored request (`command`, `job_id`, `channel_id`, `thread_ts`, `requested_by`, `role`, `source_id`, `provenance`), never the click payload, which carries only `<action_id>|<nonce>`.
+6. Card rendering. An untruncated renderer in `admin_approval.py`: the canonical text inside a code block, `&`, `<`, `>` escaped, ASCII only, the full command (limit 300), provider, dry-run flag, channel, requester id and role, expiry in UTC, "Submitter not verified (a message can be posted by an app as this user)", and "press `/hermes-auth` in the channel first, then Approve". The confirm dialog text is a fixed short sentence that does not carry the command (the existing helper cuts at 300, `scripts/lib/hermes/approvals.py:70-71`). A test re-parses the canonical text through `parse_command` and gets the same job.
+7. Worker (`workers/slack-relay/index.js`): `HERMES_ACTION_ID_RE` becomes `/^[rdcsa][0-9]+-[0-9a-f]{8}$/` (`:4`); `handleInteractivity` (`:253-310`) treats `a` ids like `c`/`s` (allowlisted approver, `/hermes-auth` re-auth consumed, first decision wins via `approval:<id>`), stored with `decision` and `approved_by`; reply text says the webhook runs it within about 30 seconds. Every refused click (not allowlisted, no re-auth, already decided) emits one `console.log` JSON line `{"event":"approval-click-refused","user_id":...,"card_id":...,"reason":<vocabulary>}`; the Worker's identity retention is documented as in child 1. The Worker's KV check-then-put is not atomic; two simultaneous clicks can both be stored. That is accepted because the webhook is the single consumer and the store pop makes execution at-most-once (Astra 5, rejected as a Worker change: Workers KV has no atomic compare-and-set).
+8. Webhook drain: a daemon thread started with the server, polling every 30 seconds, only when the store has pending entries or tombstones to serve, using `fetch_approvals(drain_url, token, id_pattern=ADMIN_ACTION_ID_RE)`. 30 seconds is the default because Cloudflare KV list limits are unproven (Fable S7; proving them is owed under "prove external behaviour" before any shorter interval). Drain URL from `K3DM_HERMES_APPROVAL_DRAIN_URL`, token from Keychain item `k3dm-hermes-approval-drain-token` through `_keychain_secret`; a missing URL or token means the card is not posted and the command gets "approval is not configured; nothing ran". `bin/k3dm-webhook-doctor` gains a presence-only check for both (never the value). For each `execute`: require `_slack_user_role(approved_by) == "admin"` (the Worker allowlist is a separate list), re-validate, then `_handle_approved_command`. `deny`, `expire`, `drop` post a short thread notice and run nothing.
+9. Audit (child 2 owns these lines). `_audit_remote_action` gains keyword-only `clicker_id` and `card_id`. Lines: card posted is decision `requested`, with `card_id`; card refused (`too-many-pending`, `not-configured`, `too-long`, `not-understood`) `denied`; each refused admission audited; Approve click `allowed` with `card_id` and `clicker_id`, just before the run; `denied` with reasons `denied-by-user`, `expired`, `clicker-not-admin`, `bad-nonce`, `expired-click`; `already-decided` means the same KV item seen again by a later drain after the tombstone exists (the Worker's own refusals are in its log lines, item 7). Request and click lines join on `card_id`. Lines carry `source_id` and provenance copied from the stored record, never text, nonce or response URL.
 
-Retention and access: the audit file stays owner-only on the hub host. `_audit_remote_action` creates `AUDIT_DIR` with mode 0700 (and `chmod`s an existing directory to 0700) and opens `remote-operator.jsonl` with mode 0600 (`os.open` with `0o600`, `os.fchmod` for an existing file); a failure to set the mode is logged and does not drop the line. Who can read it: the macOS user that runs the webhook (the operator's account) and root; no repo code, Slack command, API route, or agent role reads it (`/k3dm` has no target for it; Rule: never add one without a new spec). Slack identities are kept here by design and in no other store: the paper-cut store, the job ledger notes, the approval store (`admin-approvals.json` keeps only `requested_by`, needed to show the card; drop it when the record is removed) and logs must not gain new Slack user ids. Rotation is not in scope (Open question 11).
+### Tests (child 2; named; the first test of each file is a guard canary)
 
-Files added to the table: `scripts/lib/webhook/policy.py` (extend `_audit_remote_action`: new keyword-only parameters `slack_user_id`, `clicker_id`, `channel_id`, `source_id`, `card_id`, `decision`, `provenance`; owner-only creation), `bin/k3dm-webhook` (call sites: `:919` and the new ones), `workers/slack-relay/index.js` (refusal `console.log`, `trigger_id` passthrough in child 3), `scripts/tests/bin/test_webhook_audit_trail.py` (new), and existing tests that already assert audit lines and must stay green: `scripts/tests/bin/webhook_policy.py`, `scripts/tests/bin/test_role_capabilities.py`, `scripts/tests/bin/test_webhook_thread_actor.py`, `scripts/tests/bin/test_webhook_thread_dispatch.py`, `scripts/tests/bin/test_webhook_analyze_routing.py`, `scripts/tests/bin/test_webhook_notify_route.py`, `scripts/tests/bin/test_webhook_cluster_status_thread.py`, `scripts/tests/bin/test_slack_dispatch_policy.py`, `scripts/tests/bin/test_cloud_bridge.py`, `scripts/tests/bin/webhook_make_targets.py` (each found by grep for `_audit_remote_action`/`remote-operator`; the new parameters are optional, so their assertions on the old fields stay valid; confirm line by line, and any that asserts the exact key set of a line changes to the new set).
+File G, `scripts/tests/bin/test_webhook_admin_gate.py` (new) and File S, `scripts/tests/bin/test_admin_approval.py` (new, pure), audit tests appended to `scripts/tests/bin/test_webhook_audit_trail.py`:
 
-Tests (pytest; fixtures point `AUDIT_DIR` at `tmp_path` and first assert it is under `tmp_path`; Slack payloads from the cited shapes; canary text `CANARY-<made-up>` placed in every message body, question and `k3dm` argument):
+1. U1 `test_spawner_guard_is_installed` (each file).
+2. U2 `test_parse_command_agrees_with_the_handler`: differential over `k3dm "sync-apps"`, `k3dm fix-delete-pod APP=x NS=y "confirm"`, `K3DM sync-apps`, `/k3dm sync-apps`, `cleanup-stale-sandbox  Confirm`, a command with NBSP, a command with a backtick, an unterminated quote: parsed fields equal what the handler uses; the last three are errors (fail closed).
+3. U3 `test_gate_classification_table`: every row incl. aliases `/down aws`, `/up hostinger`, `/resume aws`, `/cluster-up hostinger` (top level), `argocd-upgrade 9.9.9 acg`, `cleanup-stale-sandbox` bare, `preview`, `confirm`, `apply`, `cluster-up --trust-vault-ca`, `k3dm help`, a reader, an operator and an admin target.
+4. U4 `test_overlong_non_ascii_or_backtick_command_gets_no_card`: 301 characters, NBSP, backtick: no card, nothing runs, message "not understood; nothing ran".
+5. U5 `test_events_top_level_destructive_command_posts_a_card_and_does_not_run`: `cluster-down aws dry-run`, `/up aws`: one card via the stubbed poster with blocks; no recorded `_run_cluster`; one pending record.
+6. U6 `test_events_thread_reply_destructive_command_posts_a_card`: reply under a known job, parametrised over `cluster-up aws`, `/up hostinger`, `/resume aws`, `cluster-resume aws`, `argocd-upgrade 9.9.9 acg`, `cleanup-stale-sandbox confirm`, `k3dm sync-apps`, `k3dm "sync-apps"`, `k3dm e2e-sandbox-provision confirm`.
+7. U7 `test_events_orphan_thread_destructive_command_posts_a_card`.
+8. U8 `test_invalid_commands_get_no_card`: `cluster-up` (no provider), `cluster-resume gcpx`, `cleanup-stale-sandbox <made-up>`, unknown `k3dm` target: the existing message, no card. Existing `test_mutating_cluster_thread_command_requires_provider_before_overlap` keeps its meaning.
+9. U9 `test_reader_k3dm_sync_apps_is_role_refused_without_a_card`.
+10. U10 `test_card_shows_exact_command_role_and_full_text`: a 300-character command appears whole; requester role shown; `&`, `<`, `>` escaped; the confirm dialog text does not carry the command.
+11. U11 `test_two_commands_in_one_thread_get_two_cards`: different texts, different ids.
+12. U12 `test_approved_is_reachable_only_from_the_drain`: an event body with `"approved": true` still posts a card; `ast` finds exactly one call passing `approved=True`, inside `_handle_approved_command`.
+13. U13 `test_approve_click_runs_the_command_exactly_once`: drain stub returns `{action_id, nonce, approved_by, decision: approve}`; one recorded `_run_cluster` target with the provider; a second drain with the same item runs nothing (positive control for U5 to U7).
+14. U14 `test_click_by_non_admin_or_unmapped_user_runs_nothing`.
+15. U15 `test_deny_and_expiry_run_nothing`: deny; time past 600 seconds.
+16. U16 `test_click_with_wrong_nonce_runs_nothing`.
+17. U17 `test_card_not_posted_when_approval_is_not_configured`: no URL or token: "approval is not configured; nothing ran"; control: configured posts the card.
+18. U18 `test_approved_run_executes_the_stored_text_not_the_click_payload`.
+19. U19 `test_execute_revalidates_and_rule_h_wins`: a stored record edited on disk to `cluster-down hostinger` is refused at execute; a record whose provider is no longer in the set is refused.
+20. U20 `test_reader_commands_run_without_a_card`: `status`, `logs`, `cluster-status`, `ask-docs`, `cluster-refresh hostinger`, `k3dm help`, `k3dm test`.
+21. U21 `test_forged_message_shapes_post_a_card`: payload with no `bot_id`, `app_id`, `client_msg_id`, and one with `client_msg_id`: both post a card.
+22. U22 `test_late_click_on_an_expired_card_posts_a_notice`: tombstone present: "expired; nothing ran"; unknown id without tombstone: silent drop.
+23. U23 `test_failed_save_means_no_execute`.
+24. U24 `test_concurrent_admits_respect_the_pending_cap`: ten threads admit at once; at most 3 pending; the file parses.
+25. U25 `test_restart_after_save_cannot_replay`: reload the store from disk after `decide` and before the run; the second drain runs nothing.
+26. U26 `test_expiry_is_rechecked_at_execute`: click decided at 599 seconds, execute at 601 with an injected clock: nothing runs.
+27. U27 `test_drain_polls_every_30_seconds_and_only_with_work`.
+28. U28 `test_admit_and_limits`: id and nonce shape, lifetime exactly 600, the 4th pending and the 11th card in an hour refused, admin Deny frees a slot.
+29. U29 `test_decide_single_use_expiry_deny_wins_and_bad_input`: execute once; expired not executed; deny beats approve in one batch; wrong nonce dropped; missing or unknown decision dropped.
+30. U30 `test_decide_records_the_clicker_and_reason`.
+31. U31 `test_cloud_bridge_never_sees_admin_approvals`: `CLOUD_ACTION_ID_RE` rejects an `a1-12345678` id; `fetch_approvals(..., id_pattern=CLOUD_ACTION_ID_RE)` over a list containing it returns none and no DELETE is issued; `cloud_approval.py` source is unchanged (hash recorded in the test).
+32. U32 `test_card_renderer_round_trips`: canonical text re-parsed gives the same job; ASCII only.
+33. U33 `test_tombstones_expire_after_an_hour`.
+34. U34 `test_audit_line_for_card_posted`: one `requested` line with `slack_user_id`, `channel_id`, `source_id` (event id), `card_id`, provenance booleans.
+35. U35 `test_audit_line_for_approve_click`: one `allowed` line with the same `card_id` and `clicker_id` (join test; control for U34).
+36. U36 `test_audit_lines_for_every_denied_path`: deny, expiry, non-admin click, wrong nonce, expired-click, too-many-pending, not-configured, too-long, not-understood, each one `denied` line with its reason; refused admissions audited.
+37. U37 `test_card_audit_lines_never_contain_text_or_nonce`: canary in text and in a `k3dm` argument; file non-empty first.
+38. U38 `test_audit_exactly_one_line_per_step`: request, click, run sequence gives one `requested` and one `allowed`.
+39. U39 `test_doctor_reports_missing_drain_url_and_token`: presence only, uses the doctor's existing test harness.
+Worker (`workers/slack-relay/test/relay.test.mjs`):
+40. U40 `test('interactivity accepts an a-prefixed approval and stores it with decision and approved_by')`.
+41. U41 `test('an a-prefixed click needs the allowlist and /hermes-auth like cloud cards')`.
+42. U42 `test('a second click on an a-prefixed id is not recorded')`.
+43. U43 `test('refused a-prefixed clicks log user id, card id and reason only')`.
+44. U44 `test('drain lists a-prefixed approvals untouched')`.
+45. U45 `test('r, d, c and s approvals behave as before')` (existing tests `:63-66,93-104,106ff` stay green).
 
-45. `test_audit_line_events_cluster_down_aws_requested`: top-level `cluster-down aws dry-run` writes exactly one `requested` line with `slack_user_id`, `channel_id`, `source_id` (the `event_id`), `card_id`, provenance flags.
-46. `test_audit_line_approve_click_allowed`: the click writes exactly one `allowed` line with `card_id` equal to the request line's and `clicker_id`; positive control for 45, and a join test: both lines share `card_id`.
-47. `test_audit_line_denied_paths`: deny, expiry, non-admin click, wrong nonce, second click: one `denied` line each with the stated reason.
-48. `test_audit_line_console_only_refusal_events`: `cluster-down hostinger` and `cluster-down hub` (top-level, thread reply, `down` alias): one `denied` line each, reason `console-only`, none `allowed`.
-49. `test_audit_line_console_only_refusal_api`: `/api/v1/cluster` down hostinger: one `denied` line.
-50. `test_audit_line_role_denied_events`: reader sends `cluster-down aws`: one `denied` line (pre-fix writes a line without the new fields; the sender id is missing).
-51. `test_audit_line_run_class_admin_command_allowed`: `cluster-refresh aws` and `kill` by an operator: one `allowed` line each (pre-fix: none).
-52. `test_audit_line_slash_cluster_down_allowed_and_denied` (child 3): route call with `X-K3DM-Source-Command` `/cluster-down`, allowed and reader-denied; `source_id` from the stub `trigger_id`.
-53. `test_audit_provenance_flags_are_presence_booleans`: parametrised over events with and without `bot_id`, `app_id`, `client_msg_id`, `bot_profile`, and each `subtype` in `""`, `thread_broadcast`; the line holds booleans, never the values (use `B-<made-up>`, `A-<made-up>`, `M-<made-up>` as field values and assert they are absent from the file).
-54. `test_audit_lines_never_contain_message_text`: for every path in 45 to 52, the whole audit file does not contain the canary, a question text, a `k3dm` argument value, the response URL, or the card nonce.
-55. `test_audit_exactly_one_line_per_step`: counts lines across a full request, click, run sequence: one `requested`, one `allowed`; a refused command writes one line, not two (a refusal that also triggers the role check must not double-write).
-56. `test_audit_file_is_owner_only`: after a write, `AUDIT_DIR` mode is 0700 and the file 0600, including when the directory and file pre-exist with 0755 and 0644 (positive control: pre-existing wide modes are narrowed); a write failure on `chmod` still writes the line.
-57. `test_audit_write_failure_does_not_block_refusal`: `OSError` on open: the command is still refused or carded (the existing `except OSError: pass` stays; the failure is logged once without the payload).
-58. `test('cluster-down refusal in the worker logs user id and command name only')` (Worker): `console.log` stub receives one JSON line with `user_id` and `command`, not the `text` field (canary in `text`).
+### Child 2 mutants (exact; each red list complete)
 
-Acceptance additions (append to the YAML list when the spec is finalised; written here so the verifier sees them):
+| Id | Before | After | Red |
+|----|--------|-------|-----|
+| M2-a | `classify` returns CARD for the CARD rows | always RUN | U3, U5, U6, U7, U10, U11, U13, U21, U34 |
+| M2-b | drain requires `_slack_user_role(approved_by) == "admin"` | check removed | U14 |
+| M2-c | `decide` pops the pending record on execute | record kept | U13, U25, U29 |
+| M2-d | `decide` expires when `now >= expires_at` | check removed | U15, U29 |
+| M2-e | nonce compared with the stored nonce | comparison removed | U16, U29 |
+| M2-f | execute runs the stored command | runs a `command` field from the click payload | U18 |
+| M2-g | `parse_command` uses `shlex.split` for `k3dm` | `str.split` | U2, U6 |
+| M2-h | `_run_thread_command_guarded` has no `approved` parameter | takes `approved` from its kwargs | U12 |
+| M2-i | `decide`, `save`, then act | act, then save | U23, U25 |
+| M2-j | lock around load-modify-save | lock removed | U24 |
+| M2-k | `now < expires_at` re-checked at execute | re-check removed | U26 |
+| M2-l | re-validation and Rule H at execute | removed | U19 |
+| M2-m | tombstones written on consume, deny, expire | not written | U22, U33 |
+| M2-n | renderer shows the whole command | truncates at 120 characters | U10, U32 |
+| M2-o | card shows requester role | role line removed | U10 |
+| M2-p | fresh random request id per message | job id used | U11 |
+| M2-q | missing decision is dropped | missing decision treated as approve | U29 |
+| M2-r | gate after the `k3dm` per-target role check | gate before it | U9 |
+| M2-s | gate after argument validation | gate before it | U8 |
+| M2-t | `Decision` carries the clicker | field removed | U30, U35 |
+| M2-u | Worker `HERMES_ACTION_ID_RE` includes `a` | `a` removed | U40, U41, U42 |
+| M2-v | `CLOUD_ACTION_ID_RE = ^c[0-9]+-[0-9a-f]{8}$` | `^[ca][0-9]+-[0-9a-f]{8}$` | U31 |
+| M2-w | Worker logs refused clicks | no log | U43 |
+| M2-x | poll interval 30 | 10 | U27 |
+| M2-y | `parse_command` rejects non-ASCII and backtick | accepts | U2, U4 |
+| M2-z | admin Deny frees its slot | slot kept | U28 |
 
-- must `M8`: every Slack-originated destructive or admin attempt (Events, thread reply, slash, click, refusal) writes exactly one audit line naming the sender, channel, source id, card id, clicker, decision and reason, with provenance booleans.
-- must `M9`: the audit file and directory are owner-only.
-- must_not `N9`: an audit line must not contain message text, question text, command arguments (other than the command word and the allowlisted `k3dm` target name), field values of `bot_id`/`app_id`/`client_msg_id`, a response URL or a nonce. Red pre-fix: tests 50, 51 fail (no sender, no line); test 54 passes vacuously unless 45 to 52 exist, so it is paired with them (the canary file is non-empty in each case; each test asserts the line count is at least 1 before the absence check). Mutant M-k: before `provenance = {name: bool(ev.get(name)) ...}`, after `provenance = {name: ev.get(name) ...}`: red 53. Mutant M-l: before one `_audit_remote_action` call per step, after the call also made inside the drain's execute helper: red 55. Mutant M-m: before `os.open(..., 0o600)`, after default mode: red 56.
-- evidence `E5` (live, operator or Claude after the promote): send `cluster-down aws dry-run` in the bot channel, press Approve on the card, then read the owner-only audit file on the hub host (path only, presence and the one `requested` and one `allowed` line sharing a `card_id`; the operator reads it, Claude is shown the lines with the Slack ids as they appear). Intent: "shows you, after one real dry-run, exactly who asked and who approved, and that the file is readable only by you."
+### Child 2 Acceptance
 
-Contract readers for the audit (found by grep, none read the file): writers `scripts/lib/webhook/policy.py:227`; callers `bin/k3dm-webhook:919,2868,2879` (change) and the new sites; imports `bin/k3dm-webhook:98`; module list `docs/architecture/webhook-server.md:247` (add the new fields to the description); `docs/howto/slack-slash-commands.md` (add a short "Audit" paragraph: where the file is, who can read it, what is recorded). Reader: none; adding one needs its own spec and must not widen access.
+```yaml
+must:
+  - id: M1
+    text: "A Slack Events message (top-level, thread reply or orphan reply, with or without bot_id, app_id or client_msg_id) that names a CARD-class command, in any alias or slash-prefixed form, posts an Approve/Deny card and runs nothing."
+  - id: M2
+    text: "Only an Approve click by an allowlisted admin runs the stored command, once, before the card expires (600 seconds), after re-validation and a re-check of Rule H and the requester's role."
+  - id: M3
+    text: "The gate and the handler parse the command identically; input that cannot be parsed exactly or contains characters outside printable ASCII gets no card and runs nothing."
+  - id: M4
+    text: "The card shows the whole command, provider, dry-run flag, requester and requester role, and expiry; a command too long to show is refused."
+  - id: M5
+    text: "Cloud-bridge approvals are unaffected: the bridge neither drains nor deletes admin approvals, and cloud_approval.py is unchanged."
+  - id: M6
+    text: "Reader commands still run with no card; invalid commands get their existing message and no card."
+  - id: M7
+    text: "Every card step writes one audit line (requested, allowed on click, denied with a reason, refused admission) joined by card_id and naming sender and clicker; every refused click at the Worker writes one log JSON line."
+must_not:
+  - id: N1
+    text: "A message must not run a CARD-class command."
+    red_on_pre_fix: "U5, U6, U7 fail (pre-fix runs the command at once)."
+  - id: N2
+    text: "A click by a non-admin, a wrong nonce, a second click, an expired card, a deny or a click with no decision must not run anything; a failed save or a restart must not allow a replay."
+    red_on_pre_fix: "no pre-fix code exists for the store (the modules are new); each of U14, U15, U16, U23, U25, U26, U29 is red against mutants M2-b to M2-e, M2-i, M2-k and M2-q."
+  - id: N3
+    text: "The approved flag must not be reachable from an Events message body."
+    red_on_pre_fix: "U12 is red against mutant M2-h."
+  - id: N4
+    text: "A reader must not obtain a privileged card, and an invalid command must not get a card."
+    red_on_pre_fix: "U8, U9 are red against mutants M2-r and M2-s."
+  - id: N5
+    text: "CLOUD_ACTION_ID_RE must not match an admin id."
+    red_on_pre_fix: "U31 is green pre-fix by construction; red against mutant M2-v."
+  - id: N6
+    text: "Execution must not use the click payload."
+    red_on_pre_fix: "U18 is red against mutant M2-f."
+  - id: N7
+    text: "The tests must not reach a real spawner."
+    red_on_pre_fix: "U1 canaries green pre-fix by construction; the verifier shows the recorders were hit."
+mutants: "see the Child 2 mutants table (M2-a to M2-z); exact before and after code is listed there, each with its complete red list"
+evidence:
+  - id: E1
+    proves: "The parse, gate, store, click rules, restart safety and audit lines, offline under the spawner guard (U1 to U45; mutants M2-a to M2-z red), each 'no longer runs' test paired with the Approve-click control U13."
+    kind: offline
+    intent: "You asked that a message posted as you cannot run the listed admin commands by itself; this proves a message only asks, only an allowlisted admin's click runs it, once, and every step is recorded. It does not cover kill, cluster-refresh, agent commands or slash commands."
+  - id: E2
+    proves: "Child 2 live, after the promote and the Worker deploy: the operator sends cluster-up aws dry-run, sees the card, presses /hermes-auth then Approve on one real card, and the dry-run job runs once; a second click does nothing; a card left alone expires and a late click gets the expired notice; the audit file holds the requested and allowed lines sharing one card_id."
+    kind: live
+    intent: "Confirms the card, the re-auth step, the Worker and the webhook drain work together on the real system with no real change, and shows you who asked and who approved."
+interface:
+  - "Events: _handle_thread_command(job_id, command, role, channel_id, user_id=, approved=) with approved passed only by _handle_approved_command"
+  - "Worker: POST /slack/interactivity, GET and DELETE /hermes/approvals"
+  - "scripts/lib/webhook/admin_gate.py: parse_command, classify, canonical"
+  - "scripts/lib/webhook/admin_approval.py: admit, decide, load, save, render_card"
+```
 
-Open question 11: audit rotation and size (the file is append-only and unrotated today). Open question 12: should Approve clicks also require the clicker to equal the requester (see 10), now that the audit records both?
+### Child 2 Files (one full repo path per backtick)
+
+| File | Change |
+|------|--------|
+| `scripts/lib/webhook/admin_gate.py` | new, pure |
+| `scripts/lib/webhook/admin_approval.py` | new, pure |
+| `scripts/lib/webhook/policy.py` | `_audit_remote_action` keyword-only `clicker_id`, `card_id` |
+| `bin/k3dm-webhook` | `approved` keyword-only parameter, gate per CARD branch, `k3dm` and cleanup branches read the shared parse, drain thread, `_handle_approved_command`, store path |
+| `workers/slack-relay/index.js` | `HERMES_ACTION_ID_RE`, interactivity branch for `a` ids, refused-click log line |
+| `bin/k3dm-webhook-doctor` | presence-only check of the drain URL and Keychain item |
+| `docs/howto/slack-slash-commands.md` | approval-card section |
+| `docs/architecture/cloudflare-slack-relay.md` | interactivity and card flow |
+| `docs/architecture/cloud-bridge.md` | one row for the admin approval store |
+| `scripts/tests/bin/test_webhook_admin_gate.py` | new |
+| `scripts/tests/bin/test_admin_approval.py` | new |
+| `scripts/tests/bin/test_webhook_audit_trail.py` | appended (child 1 file) |
+| `workers/slack-relay/test/relay.test.mjs` | U40 to U45 |
+| `scripts/tests/bin/test_webhook_thread_dispatch.py` | existing `:88` (`argocd-upgrade` and `k3dm test-all`), `:101`, `:114` call the handler unapproved; those expecting a job to start pass `approved=True`; `:101` keeps its meaning (validation precedes the card) |
+| `scripts/tests/bin/test_webhook_make_lock_release.py` | existing `:82` (`k3dm test-all`, a RUN reader target) unchanged, listed because it defines the call |
+| `scripts/tests/bin/test_cloud_approval.py` | must stay green; nothing changes |
+| `scripts/tests/bin/test_cloud_bridge.py` | must stay green; nothing changes |
+| `memory-bank/activeContext.md` | status line |
+| `memory-bank/progress.md` | status line |
+
+### Child 2 Contract readers
+
+- `_handle_thread_command` callers: `_run_thread_command_guarded` `:1356` (unchanged: no `approved`), `_handle_approved_command` (new), tests `test_webhook_thread_dispatch.py:91,108,116`, `test_webhook_make_lock_release.py:82`, monkeypatched in `test_webhook_thread_broadcast.py:81,110,135`.
+- `HERMES_ACTION_ID_RE` (`workers/slack-relay/index.js:4`) and `handleInteractivity` (`:253-310`): change; tests `relay.test.mjs:63-66,93-104,106ff`.
+- Readers of the KV drain: `bin/k3dm-hermes:326-335` (default `ACTION_ID_RE`, `r` ids), `bin/k3dm-dispatch-recover:217-267` (`DISPATCH_ACTION_ID_RE`), `bin/k3dm-cloud-bridge:745-751` (`CLOUD_ACTION_ID_RE`, deletes every id its `decide` drops, so its pattern must never match an admin id). All use `fetch_approvals`/`delete_approval` in `scripts/lib/hermes/approvals.py` (filter by pattern; unchanged).
+- Writers of approvals: the Worker only (interactivity). New reader: the webhook drain thread; Keychain item `k3dm-hermes-approval-drain-token` (presence only in tests and in the doctor; the value is never printed) and env `K3DM_HERMES_APPROVAL_DRAIN_URL` gain a reader (the webhook, in its launchd environment; open question 9).
+- `cloud_approval.py` readers: `bin/k3dm-cloud-bridge:34,697`, `scripts/tests/bin/test_cloud_approval.py`: no change (file untouched).
+- Audit: new fields, same writer as child 1; no reader.
+- `docs/architecture/cloud-bridge.md:34,106-110`: add one row only.
+
+### Child 2 Rules, What NOT to do, Definition of Done
+
+- Rules: the child-1 Rules apply unchanged, including the spawner guard and "a test that can reach an unstubbed spawner is a spec defect; stop". Python modules `admin_gate.py` and `admin_approval.py` are pure (no network, no Keychain; the drain thread in `bin/k3dm-webhook` does the I/O).
+- What NOT to do: do not modify `cloud_approval.py` or `CLOUD_ACTION_ID_RE`, or call or mutate the shared `cloud_approval.decide`; do not let any decision depend on `bot_id`, `app_id` or `client_msg_id`; do not execute from the click payload; do not add Hostinger or hub teardown behind a card; do not add an `approved` parameter to `_run_thread_command_guarded`; do not shorten the poll below 30 seconds without the proof; do not render the command inside the confirm dialog.
+- Definition of Done: as child 1, with U1 to U45 and mutants M2-a to M2-z, the doctor check, and the live evidence E2 run by the operator or Claude after the promote and the Worker deploy.
+
+### Residual risk (state in the release notes, do not solve here)
+
+- An agent with computer use on the operator's Mac (for example Claude Duet) can run `/hermes-auth` and click Approve in the real Slack client as the operator; the card and the re-auth step stop only agents that post messages through the API. Mitigation outside this spec: do not give such agents a Slack window that is logged in as the operator.
+- A forged message can fill the three pending slots for ten minutes and exhaust ten cards an hour, so the operator's own admin commands get "too many requests". Mitigations here: an admin Deny frees a slot at once, each refused admission is audited. It can also cause `kill` and run reader commands.
+- Forged messages cannot be told from typed ones; the audit's presence booleans may show a difference over time, nothing decides on them.
+
+### Child 2 Open questions (block child 2 only)
+
+1. Card lifetime: is a fixed 600 seconds right, given `/hermes-auth` itself lasts 10 minutes (`REAUTH_TTL_SECONDS`, `index.js:3`) and slash commands do not work inside threads (the card is in a thread, the re-auth is typed in the channel)? (was rev 1 question 2)
+2. Drain deploy step: who sets `K3DM_HERMES_APPROVAL_DRAIN_URL` and provisions the Keychain item for the webhook's launchd environment, and is a `webhook-doctor` presence check enough as the gate? Without it every CARD command answers "approval is not configured". (was question 9)
+3. Must the clicker be the requester, or may a second allowlisted admin approve? (was questions 10 and 12)
+4. Should `cluster-up hostinger` (provisions the permanent cluster) and `cluster-refresh hostinger` be console-only too? This spec leaves them, `cluster-up` carded.
+5. Should a forged `kill` (can stop a teardown mid-way) be carded?
+6. NEW (operator, 2026-12-12): ACG teardown (`cluster-down aws|gcp|az`) is allowed directly from Slack in child 1 with an audit line. Does it also need the child-2 Approve card, or stay direct? The classification above carries it as CARD pending your answer.
+7. Cloudflare KV list limits: is a 30 second poll within the free plan? To be proven from Cloudflare's documentation before any shorter interval.
+
+---
+
+## Child 3: slash commands (outline, not for dispatch)
+
+Follows child 2 for two reasons: the design reuses the card and the drain, and Fable S9 reports an undocumented Slack `chat.command` method that may let a user token invoke slash commands (unverified: no network here, Slack's documentation we read does not say). Until child 3 lands, these slash paths run with NO card, only the signature check and the user-id role cap: `/cluster-up` (including `hostinger`), `/cluster-down aws|gcp|az`, `/cluster-resume`, `/argocd-upgrade ... infra confirm`, `/cleanup-stale-sandbox confirm`, `/k3dm <non-reader target> ... confirm`, `/cluster-refresh`, and the agent commands (`workers/slack-relay/index.js:436-451,596-611`). Design: for requests with `X-K3DM-Source-Command` starting with `/` and the CARD classification, `/api/v1/cluster`, `cluster-resume`, `argocd-upgrade`, `cleanup-stale-sandbox` (confirm) and `/api/v1/make` (non-reader targets) post the same card and return 202 `{"status":"approval-pending"}`; the drain runs the equivalent thread command through `approved=True`; direct bearer callers are unchanged. Child 3 also owns: forwarding the slash `trigger_id` as `source_id` and the channel id that the refresh and Argo CD payloads omit (Astra 7); reconciling `apply` (the Worker treats it as confirm, `index.js:524-537`; Events refuses it, `bin/k3dm-webhook:1215-1224`); audit lines for slash allow, deny and request; the Worker acknowledgement text change.
+
+## Child 4: agent commands (proposal only)
+
+`ask`, `claude`, `codex`, `gemini` are reader level but run an agent on the hub with a read-only kubeconfig (`scripts/lib/webhook/agent.py:1030-1062`). Fix mode (`_fix_mode_enabled`, `agent.py:599-607`) checks role; filing mode (`agent.py:958-959,1018-1041`) checks only the question text, so capping the role at reader does not disable filing (Astra 8). A proposal needs separate explicit authorization for filing and for fixing, each with positive and negative controls over Events and slash requests; reconcile the prompt that says `make fix-*` targets fail (`agent.py:972-973`) with the fix-mode claim; pin `K3DM_ASK_OS_SANDBOX` not `0` on the hub (the OS sandbox is what stops `make down ... fix-list` today, `bin/k3dm-ask-bash:80-83,429-456`). Decision for the operator later; not part of children 1 to 3.
+
+---
+
+## Review findings folded in (rev 1 -> rev 2)
+
+"Applied" names where; "rejected" gives the reason.
+
+**Fable**
+
+| Id | Result |
+|----|--------|
+| B1 | Applied: "Safety of the tests themselves"; guard canary per file; Rules and Definition of Done. |
+| B2 | Applied: `/down hostinger` and `/cluster-down hostinger` forms (T9, T11), bare `down` pinned as ignored (T12), exact texts, corrected N1 (T14 to T16 red on text only). |
+| B3 | Applied: hub console command `make down CLUSTER_PROVIDER=k3d`, exact order usage, console, unavailable; Worker set defined. |
+| B4 | Applied: audit split per child; thread-local instead of a handler signature change (broadcast test pins it); Rule H before the allow-audit; `already-decided` redefined; `policy.AUDIT_DIR` patched; fixed vocabulary. |
+| B5 | Applied: shared `parse_command`, fail closed, differential U2. |
+| B6 | Applied: aliases in U3, U6, T11, T17. |
+| B7 | Applied: fresh `request_id`, own `admit`, U11. |
+| B8 | Applied: drain-only `approved`, U12. |
+| B9 | Applied: gate after role and validation, re-validate at execute, requester role on the card (U8, U9). |
+| B10 | Kept as explicit child-2 open questions 1, 2, 3; doctor presence check added to Files. |
+| S1 | Applied: exactly-one-token allowlist rule in `classify_down`. |
+| S2 | Applied: `trust_vault_ca` ignored for down (T20, T22, T34). |
+| S3 | Applied: scrub extended. |
+| S4 | Applied: refusal before the `try`, status `refused`. |
+| S5 | Applied: lock and save before execute (U23 to U25). |
+| S6 | Applied: untruncated escaped ASCII renderer, short confirm text, round-trip test; the backtick rule is a refusal rather than an escape (the command shown must equal the command run). |
+| S7 | Applied: 30 seconds default; proof owed (open question 7). |
+| S8 | Applied: residual risk, admin Deny frees a slot, refused admissions audited. |
+| S9 | Applied: Child 3 outline records it and lists today's uncarded paths. |
+| S10 | Applied: intents reworded per child; gcp and az now allowed by the operator's 2026-12-12 decision, so M2 says each tears down its own provider (the pin is the fix). |
+| S11 | Applied: own `decide`; every mutant lists its complete red set. |
+| S12 | Applied: tombstones, `expired-click`. |
+| NIT line drift | Applied: current line numbers. |
+| NIT header status | Applied: "draft rev 2"; Approval line has all quotes. |
+| NIT Worker drops thread_broadcast | Applied: T57 characterization. |
+| NIT cluster-up trust default | Applied: T18. |
+| NIT fix-mode prompt conflict | Applied: Child 4 text. |
+
+**Astra**
+
+| Id | Result |
+|----|--------|
+| 1 | Applied: guard fixture; `_posix_spawn_job` named. |
+| 2 | Applied: exact validated action and provider pair in `_run_cluster` (T31), scrub extended (T33). |
+| 3 | Applied: single validation order in the API row, one terminal audit line, 403 for cloud-runner (T21), trust flag ignored. |
+| 4 | Applied: own `decide` with clicker, explicit decision, reasons (U29, U30). |
+| 5 | Applied for the webhook (lock, save before execute, final expiry check, restart tests). Rejected for the Worker's KV race: Workers KV has no atomic compare-and-set; accepted because the webhook is the single consumer and execution is at-most-once. |
+| 6 | Applied: same as Fable B9. |
+| 7 | Applied: audit ownership per child; unallowlisted line (T43); Worker refused-click and refusal log lines; fixed vocabularies; Worker identity retention documented. Refresh and Argo CD channel identity and `trigger_id` assigned to child 3. |
+| 8 | Recorded in Child 4 (proposal); out of scope for children 1 to 3. |
+| SHOULD alias coverage | Applied (T11, T12). |
+| SHOULD mixed providers | Applied: exactly-one-token rule rejects two providers (T2, T13). |
+| SHOULD slash cleanup `apply` | Deferred to child 3 by name. |
+| SHOULD approval display | Applied (renderer, U10, U32). |
+| SHOULD agent-independent `kill` | Kept RUN; open question 5; intents no longer claim every destructive command. |
+| SHOULD audit permissions | Applied: narrow, and on failure still write and log once (T47). |
+| SHOULD hub wording | Applied: hub text is the hub-only command and says so (T3). |
+| Acceptance N1 to N9 | Applied: red lists corrected; text-only reds marked; N9 mutant M1-m removes both open mode and chmod and T47 starts from wide pre-existing modes. |
+| Acceptance E1 to E4 | Applied: intents claim only what each child delivers; E2 of child 1 needs a read-only DRY_RUN proof first. |
+| Mutant lists | Applied: recomputed; M-a removal now includes audit tests. |
