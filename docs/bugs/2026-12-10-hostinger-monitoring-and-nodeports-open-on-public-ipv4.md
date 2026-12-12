@@ -1,6 +1,6 @@
 # Hostinger: Prometheus, Alertmanager, anonymous Grafana and other NodePorts answer on the public IPv4 address
 
-**Status:** OPEN — found by Claude 2026-12-10 ~19:40 PST (read-only probes from m4) while sweeping public endpoints
+**Status:** OPEN — contained 2026-12-11 (hPanel firewall); code fix children a, b1-b3 LIVE-VERIFIED; remaining: child c (6443 behind ssh tunnel) and MinIO credential rotation. Found by Claude 2026-12-10 ~19:40 PST
 **Priority:** P0 (proposed; Neon classifies; security track) — unauthenticated read of all Hostinger metrics and an
 unauthenticated Alertmanager API (silences can be created, so alerts can be muted), reachable from at least the
 operator's home network; P0 stands unless a second vantage point shows a provider allowlist
