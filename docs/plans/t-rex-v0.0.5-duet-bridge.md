@@ -47,6 +47,13 @@ t-rex stays read-only: no approve action, no network listener, no write path bac
 fallback is the same two pieces on the k3d-manager side: the marker read by `bin/k3dm-waiting`, and its summary written
 to the Duet folder.
 
+## Option noted 2026-12-12: popup for attention items
+
+Operator, on the paper-cut loop: "if at least message to send to t-rex panel or if there a message popup". k3d-manager
+part D shows paper cuts as t-rex items and raises its own macOS notification. A t-rex-native popup (any source's new
+`attention` item raises one notification, fixed text, rate-limited, off by default) would serve Duet handoffs and every
+other source; decide at spec time whether it belongs in v0.0.5.
+
 ## Open questions (for the spec)
 
 1. Does a Duet message to a Claude Code session trigger any hook event, and with which fields? (Needs a read-only
