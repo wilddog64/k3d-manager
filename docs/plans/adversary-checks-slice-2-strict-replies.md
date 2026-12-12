@@ -1,7 +1,9 @@
 # adversary-checks slice 2 follow-up: exact replies, strict gate and safe results folder (rev 3)
 
-**Status:** DRAFT — rev 3, 2026-12-12 (Claude); Astra reviewed rev 1 (3 blocking / 3 should / 1 nit, all folded) and rechecked rev 2 (2 blocking / 2 should, dispositions below); intents pending
-**Waiting on:** operator decision — since 2026-12-12
+**Status:** READY — rev 3, 2026-12-12 (Claude); Astra reviewed rev 1 (3 blocking / 3 should / 1 nit, all folded) and rechecked rev 2 (2 blocking / 2 should, dispositions below); intents approved
+**Waiting on:** dispatch — since 2026-12-12
+**Intent approval words:** "approved" (2026-12-12, to "Do you approve E1 (now sixteen sabotaged copies) and E2 for the adversary-checks strict-replies fix?", both intents shown in full)
+**Intent approved:** operator, 2026-12-12
 **Project:** OOB, private repo `wilddog64/adversary-checks`, branch `slice-2` (base `de9aedd`), PR #5
 **Parent:** [`adversary-checks-slice-2-host-posture.md`](adversary-checks-slice-2-host-posture.md)
 **Found by:** Astra's blind review of PR #5 ([review](../assets/2026-12-12-adversary-checks-pr5-astra-review.md)), NOT READY

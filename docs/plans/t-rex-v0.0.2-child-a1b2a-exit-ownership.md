@@ -1,9 +1,9 @@
 # t-rex v0.0.2 child A1b-2a — exit ownership, delivery and publication (fixes races that exist today)
 
-**Status:** DRAFT — rev 4, 2026-12-12 (Claude); rev 3 got a blind review from Fable: READY WITH FIXES, 1 blocking / 2 should / 8 nit, all folded in below (rev 2 had Astra NOT READY 4/4/2, rev 1 NOT READY 3/5/2); rev 4 is prototyped end to end in a scratch copy with real results (below); the rev 3 to rev 4 delta was checked by Claude against Fable's findings and the code; intents pending operator approval
-**Intent approval words:** pending
-**Intent approved:** pending
-**Waiting on:** operator decision
+**Status:** READY — rev 4, 2026-12-12 (Claude); rev 3 got a blind review from Fable: READY WITH FIXES, 1 blocking / 2 should / 8 nit, all folded in below (rev 2 had Astra NOT READY 4/4/2, rev 1 NOT READY 3/5/2); rev 4 is prototyped end to end in a scratch copy with real results (below); the rev 3 to rev 4 delta was checked by Claude against Fable's findings and the code; intents approved
+**Intent approval words:** "approved" (2026-12-12, to "Do you approve E1, with the 7-second shutdown sentence added, and E2 for t-rex exit handling?", both intents shown in full)
+**Intent approved:** operator, 2026-12-12
+**Waiting on:** dispatch
 **Parent:** [`t-rex-v0.0.2-panes.md`](t-rex-v0.0.2-panes.md) (Children table: A1b-2 — live updates; this child is its first half)
 **Split from:** [`t-rex-v0.0.2-child-a1b2-live-updates.md`](t-rex-v0.0.2-child-a1b2-live-updates.md) (status SPLIT; kept as history). Its other half is [`t-rex-v0.0.2-child-a1b2b-live-updates.md`](t-rex-v0.0.2-child-a1b2b-live-updates.md), which depends on this child's landed contract.
 **Reviews:** rev 1 [`r1`](../assets/2026-12-12-t-rex-a1b2a-r1-astra-review.md), rev 2 [`r2`](../assets/2026-12-12-t-rex-a1b2a-r2-astra-review.md) (Astra), rev 3 [`r3`](../assets/2026-12-12-t-rex-a1b2a-r3-fable-review.md) (Fable)
@@ -466,7 +466,7 @@ evidence:
     kind: offline
     proves: [M1, M2, M3, M4, N1, N2, N3, N4]
     command: by Claude on the operator's Mac - cargo fmt --check, clippy -D warnings, cargo test twice, cargo deny; existing tests unchanged and green; unit tests U1-U30 do not compile on 96417514 (compile failure recorded as the pre-fix column); mutants M-a..M-ad applied (count==1), each red on its named test
-    intent: "On my Mac, Claude runs all of t-rex's tests and then sabotages the new exit-handling code thirty different ways; each sabotage must be caught by its own test, which proves the tests can really see the bugs. In plain terms: when a pane closes, its 'closed' message is written to the screen client at most once, with no exception, and is never lost if the connection broke before it was written; it never arrives before the 'created' message, and a pane list never reaches the client listing a pane after the client was told it closed; the server never says goodbye while a closed-message is still waiting to be queued; a new pane being started keeps the server alive and, once the server is shutting down, no new pane is accepted; and a client that reconnects too fast is told to retry instead of being attached while the old connection is still finishing. The one thing it does not promise: if the connection accepted the bytes and the client crashed before reading them, that closed-message is not sent again."
+    intent: "On my Mac, Claude runs all of t-rex's tests and then sabotages the new exit-handling code thirty different ways; each sabotage must be caught by its own test, which proves the tests can really see the bugs. In plain terms: when a pane closes, its 'closed' message is written to the screen client at most once, with no exception, and is never lost if the connection broke before it was written; it never arrives before the 'created' message, and a pane list never reaches the client listing a pane after the client was told it closed; the server never says goodbye while a closed-message is still waiting to be queued; a new pane being started keeps the server alive and, once the server is shutting down, no new pane is accepted; and a client that reconnects too fast is told to retry instead of being attached while the old connection is still finishing. The one thing it does not promise: if the connection accepted the bytes and the client crashed before reading them, that closed-message is not sent again. At shutdown the server waits at most 7 seconds for a stuck client, then says goodbye anyway."
   - id: E2
     kind: offline
     proves: [M1, M2, M3, M4]
