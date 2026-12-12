@@ -1,4 +1,4 @@
-# Review brief — plan 3 automatic paper-cut loop, parent + children A-C rev 2 (blind, read-only)
+# Review brief — plan 3 automatic paper-cut loop, parent + children A-D rev 3 (read-only)
 
 **Status:** READY — 2026-12-12 (Claude)
 **Reviewers:** Fable, Astra (`gpt-6.3-astra`) and Neon (`gemini-4-neon-medium`), each blind: do not read any other review output, `memory-bank/`, or anything under `docs/assets/` named `*-review.md`.
@@ -12,12 +12,15 @@
 
 Every spec listed first under Files (the parent and its child specs; only the children are dispatched). Check them against the code, not against their own claims: is each child buildable by one worker from its spec alone; are behaviour, tests, Files and Contract readers complete and correct (grep the callers); does every `must_not` go red on pre-fix code or on a named mutant caught by exactly the named tests; are intents honest about what each evidence item shows; is there any safety, security or secret-handling gap (the hook sees every Bash command Claude runs); is anything owed as external proof (Claude Code hook input shape) that the spec treats as settled?
 
+Rev 3 stores fixed categories, a keyed signature and a pointer, no raw text; child D now included. Build the pure parts in a scratch copy under `$TMPDIR` from the specs alone and run their tests and mutants there. Report only findings that would make a worker fail, a guarantee false, or a tool call slower or broken. Say plainly where a guarantee or a test is more than a first useful version needs. The exact `create_draft` contract is being revised separately: list what rev 3 needs from it, do not block on it.
+
 ## Files
 
 - `docs/plans/v1.50.0-paper-cut-loop.md`
 - `docs/plans/v1.50.0-paper-cut-loop-a-capture-hook.md`
 - `docs/plans/v1.50.0-paper-cut-loop-b-harvest-and-skill.md`
 - `docs/plans/v1.50.0-paper-cut-loop-c-weekly-grouping.md`
+- `docs/plans/v1.50.0-paper-cut-loop-d-slack-and-display.md`
 - `docs/plans/v1.50.0-alert-intake-draft-bugs-child-a-bugdraft-helper.md`
 - `docs/bugs/2026-12-12-webhook-redact-misses-slack-token-shapes.md`
 - `scripts/lib/webhook/redact.py`
