@@ -1,8 +1,9 @@
 # Security: block hidden AI instructions in committed text (slice 1, k3d-manager)
 
-**Status:** READY — rev 3, 2026-12-11 (Claude; Fable blind review NOT READY folded, see table at end); intents approved on rev 2; dispatch only after the Fable re-review of rev 3 and the operator's intent re-confirm
+**Status:** READY — rev 3, 2026-12-11 (Claude; Fable blind review NOT READY folded, see table at end); intents re-confirmed for rev 3; dispatch after the Fable re-review of rev 3
 **Intent approved:** operator, 2026-12-11
 Intent approval words (rev 2): "approved" (to "Do you approve scanner intents E1 and E2, and should I run Neon's blind review on the scanner spec before dispatching it to Luna?").
+Intent re-confirm words (rev 3): "approved both" (to "Do you re-confirm scanner intents E1 and E2 for the rev 3 rewrite?" and the t-rex fix intents), operator 2026-12-11.
 **Track:** security standing track (operator 2026-12-07: no release slot, no groom needed); zero-trust step 6
 (detection), see [`docs/security/zero-trust.md`](../security/zero-trust.md)
 **Approval:** operator 2026-12-11: "yes. also base on you tube, this is done by GitLab agent himself ..." (to "Should I

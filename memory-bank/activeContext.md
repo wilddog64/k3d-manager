@@ -14,13 +14,13 @@ intents E1/E2 APPROVED (operator "approved"); Neon blind review
 dispatched (slug review-hidden-text-scanner-spec, brief docs/plans/review-2026-12-11-security-hidden-instruction-scanner-spec.md).
 Neon run FAILED: agy 429 quota exhausted (resets ~2026-12-12 evening); run abandoned. Operator "yes" to Fable. Fable rev 2: NOT READY (6 blocking, incl. B1: Claude's own spec held a literal
 U+200B — tool-call JSON decodes escapes). All verified and folded → rev 3; asset docs/assets/2026-12-11-security-hidden-text-scanner-fable-review.md;
-Fable re-review of rev 3 running; intents re-confirm owed (big rewrite). Baseline: 0 Cf chars, 67 structural HTML comments.
+Fable re-review of rev 3 running; intents re-confirmed ("approved both"). Baseline: 0 Cf chars, 67 structural HTML comments.
 **t-rex A1b-1 CI red** (run 48901112129): child_sees_only_fds (both OS; test helper does not tolerate pushed
 pane_exited), stalled_client REAP_READY timeout (Ubuntu), sigterm EOF (macOS; suspect orderly exit's fixed 2.6 s reap
 wait drops a late pane_exited — possible M3 product bug, not reproduced: 0/8 under load on m4). Captured P2
 docs/bugs/2026-12-11-trex-a1b1-ci-red-pane-tests-timing.md; fix spec rev 1 docs/plans/t-rex-v0.0.2-fix-a1b1-ci-timing.md
 (root cause in code: orderly_shutdown fixed 2600 ms vs SIGKILL at 2 s; fix = wait on lifecycle done, bounded; test knob
-T_REX_SERVE_KILL_AFTER_MS makes it red on pre-fix); intents pending. Scanner review: Fable running (operator "yes"). A1b-1 spec
+T_REX_SERVE_KILL_AFTER_MS makes it red on pre-fix); intents APPROVED ("approved both"); Fable blind review of fix spec next, then dispatch to Luna. A1b-1 spec
 stays LANDED (not VERIFIED) until CI is green.
 
 **Done today (all pushed):**

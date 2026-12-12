@@ -1,6 +1,8 @@
 # t-rex v0.0.2 fix — A1b-1 CI red: exit reports lost at shutdown, test client and readiness timing
 
-**Status:** DRAFT — rev 1, 2026-12-11 (Claude); intents pending operator approval
+**Status:** READY — rev 1, 2026-12-11 (Claude); intents approved; dispatch after a blind review (Neon unavailable: Fable)
+**Intent approved:** operator, 2026-12-11
+Intent approval words: "approved both" (to "Do you approve intents E1 and E2 for the t-rex CI fix (from my previous message)?").
 **Bug:** [`docs/bugs/2026-12-11-trex-a1b1-ci-red-pane-tests-timing.md`](../bugs/2026-12-11-trex-a1b1-ci-red-pane-tests-timing.md) (P2 proposed)
 **Repo:** `wilddog64/t-rex`, branch `v0.0.2`, base `04dc0a2`
 **Parent contract (inlined; the worker cannot read the parent):** A1b-1 M3: on SIGTERM the server hangs up every pane,
@@ -19,6 +21,11 @@ unsolicited).
    `pane_exited` fails it. CI both OSes: `child_sees_only_fds_0_to_2` (`fdcheck.pl` exits 0.2 s after printing).
 3. **Test readiness:** `stalled_client_does_not_stall_reaping` (`:345`) polls full snapshots of a 1000×1000 styled pane
    until `REAP_READY` (each poll is a full-screen JSON dump, slow in debug builds); 15 s timeout on Ubuntu CI.
+
+## Before You Start
+
+- Work in the t-rex worktree on branch `v0.0.2` at `04dc0a2`; read this spec, `src/server/session.rs` (`:150-300`,
+  `:425-545`), `src/server/listen.rs:210-225`, `tests/pane.rs` in full and the fixtures it names before editing.
 
 ## Change
 
@@ -107,11 +114,11 @@ evidence:
   - id: E1
     kind: offline
     proves: [M1, M2, N1, N3]
-    intent: "INTENT PENDING OPERATOR APPROVAL — On my Mac, Claude shows the new shutdown test fails on today's server and passes on the fix, and that each sabotaged copy (old fixed wait, a client that loses exit messages) is caught."
+    intent: "On my Mac, Claude shows the new shutdown test fails on today's server and passes on the fix, and that each sabotaged copy (old fixed wait, a client that loses exit messages) is caught."
   - id: E2
     kind: live
     proves: [M3]
-    intent: "INTENT PENDING OPERATOR APPROVAL — On GitHub, t-rex CI on the pushed fix is green on both Ubuntu and macOS, which unblocks marking A1b-1 verified."
+    intent: "On GitHub, t-rex CI on the pushed fix is green on both Ubuntu and macOS, which unblocks marking A1b-1 verified."
 interface:
   - env T_REX_SERVE_KILL_AFTER_MS (test knob, 100-10000, default 2000)
 ```
