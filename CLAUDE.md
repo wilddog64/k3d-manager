@@ -62,6 +62,7 @@ Bug priority is urgency, separate from Severity: P0 outage/data loss/security no
 - **Acceptance block** — a dispatched spec carries `## Acceptance` YAML (`must`, `must_not`, `evidence` with `proves` and offline/live, `interface`); every `must_not` red on pre-fix code; an independent verifier tests from Acceptance only; live evidence by operator or Claude, never Gemini. [more](docs/process/rules.md#acceptance-block)
 <!-- shared:begin intent-approval -->
 Every evidence item carries an operator-facing `intent`, and the spec carries `**Intent approved:**` before dispatch.
+A policy choice in a spec (who may run what, from where, what loss is acceptable, what needs approval) is asked of the operator before the spec is finished: one short question each, code facts with file:line first, then a recommendation; the answer is recorded verbatim. A spec writer that meets one stops and lists it as an open question; it does not guess. [more](docs/process/rules.md#policy-questions)
 <!-- shared:end intent-approval -->
   Enforced at `codex-dispatch start` by `scripts/lib/spec_intent.py` (called from `bin/k3dm-codex-dispatch`).
 - **Contract readers and writers** — a spec changing a shared contract (ref, Keychain item, webhook, port, env var, path) lists every reader and every `writer` under `## Contract readers`, by grep with file:line, saying what changes; one found after dispatch is a spec defect. [more](docs/process/rules.md#contract-readers)

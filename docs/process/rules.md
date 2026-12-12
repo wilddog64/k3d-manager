@@ -203,6 +203,21 @@ The whole ladder (spec, worker, gate rerun, pre-fix red, verifier, blind review,
 
 Kept verbatim in `CLAUDE.md` (shared `intent-approval` block).
 
+<a id="policy-questions"></a>
+### Policy questions before the spec is finished
+
+- **Ask policy first (operator, 2026-12-12).** When a spec contains a policy choice (who may run a command, from which
+  surface, what is throwaway versus durable, what loss is acceptable, which actions need an approval click), Claude asks
+  the operator before finishing the spec: one short question per choice, the code facts first (file:line, what the
+  command actually does), then a recommendation. The operator's answer is recorded verbatim on the spec. A writer or
+  reviewer agent that meets an unanswered policy choice lists it under open questions and does not guess. Specs whose
+  policy is already settled (regexes, test fixes, docs) keep the usual intent-only approval.
+- Precedent: the Slack admin-command P1 fix (`docs/bugs/2026-12-12-slack-bot-runs-admin-commands-from-any-app-posting-as-operator.md`).
+  Seven questions answered with code facts (what `kill` can stop, what Hostinger `cluster-up` and `cluster-refresh` do, ACG
+  is throwaway, the Cloudflare Free plan) shrank the design from an Approve card on every destructive command to three
+  command classes. Operator: "this time, we have more interactive than bline approval" and "that's a good pattern we
+  should execurise".
+
 <a id="contract-readers"></a>
 ### Contract readers and writers
 
