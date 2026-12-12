@@ -1,6 +1,6 @@
-# adversary-checks slice 2 follow-up: exact replies, strict gate and safe results folder (rev 2)
+# adversary-checks slice 2 follow-up: exact replies, strict gate and safe results folder (rev 3)
 
-**Status:** DRAFT — rev 2, 2026-12-12 (Claude); Astra blind review of rev 1 (NOT READY, 3 blocking / 3 should / 1 nit) folded in; recheck and intents pending
+**Status:** DRAFT — rev 3, 2026-12-12 (Claude); Astra reviewed rev 1 (3 blocking / 3 should / 1 nit, all folded) and rechecked rev 2 (2 blocking / 2 should, dispositions below); intents pending
 **Waiting on:** operator decision — since 2026-12-12
 **Project:** OOB, private repo `wilddog64/adversary-checks`, branch `slice-2` (base `de9aedd`), PR #5
 **Parent:** [`adversary-checks-slice-2-host-posture.md`](adversary-checks-slice-2-host-posture.md)
@@ -142,7 +142,7 @@ pass; the one red is the shortened fake auto-login reply corrected by test 11.
 +    lines = out.split(b"\n")
 +    headers = [i for i, line in enumerate(lines) if _NETSTAT_HEADER.fullmatch(line)]
 +    if rc != 0 or err or len(headers) != 1: return HostItem("listen-ports", "medium", "unknown", [])
-+    unexpected, malformed = set(), lines[-1] != b""
++    unexpected, malformed = set(), lines[-1] != b"" or any(line.startswith(b"tcp") for line in lines[:headers[0]])
 +    for line in lines[headers[0]+1:]:
 +        if not line: continue
 +        row = _NETSTAT_ROW.fullmatch(line)
@@ -258,7 +258,8 @@ only `fail` or `unknown`: its `on` reply has not been captured."
 3. `test_listen_row_with_unexpected_shape_is_unknown` (B3, B3b, B3c) - subtests, each `unknown` with the other items
    still reported: `tcp4 0 0 *.9999 *.* LISTEN extra`; a missing field; protocol `tcp9`;
    `tcp4 bad 0 127.0.0.1.22 garbage LISTEN`; good counters with foreign address `garbage`; `0xff` after `LISTEN`; `0xff`
-   inside `LISTEN`; a port of 5,000 digits; port 0; a loopback row cut off before its newline; a second header line.
+   inside `LISTEN`; a port of 5,000 digits; port 0; a loopback row cut off before its newline; a second header line;
+   port `0000009999` (too long, though its value is in range); an exposed row placed before the header.
    Controls: `*.9999` well formed, with trailing spaces, is `fail`; a loopback row plus an `ESTABLISHED` row is `pass`; a
    malformed row beside an exposed one is `fail`.
 4. `test_auto_login_pass_needs_the_exact_missing_key_reply` (B4) - `other file does not exist`; the reply for another
@@ -293,7 +294,8 @@ Tests 1-9 are red at `de9aedd`. Total: 95 existing + 10 new = 105.
 | d | a row that does not match `_NETSTAT_ROW` is skipped, not `malformed` | 3 |
 | d2 | the foreign address check `row[2] != b"*.*"` is dropped | 3 |
 | d3 | `_LISTEN_ADDR` takes any number of digits | 3 |
-| d4 | `malformed` starts as `False` | 3 |
+| d4 | `malformed` ignores the missing final newline | 3 |
+| d5 | `malformed` ignores rows before the header | 3 |
 | e | auto-login uses `b"does not exist" in e` | 4 |
 | e2 | the first line of `_NO_AUTO_LOGIN` is `[^\n]*\n` | 4 |
 | f | `_classify` strips `out` | 5 |
@@ -317,6 +319,16 @@ reply) with rc 1, and with text on stderr: `unknown`.
 | S2 test 2 fixture | fixed: `pw_name` added to the fake user |
 | S3 mutant g and stealth mode | fixed: uses the `off` reply |
 | NIT case-insensitive names | fixed: distinct prefixes |
+
+Recheck of rev 2 ([review](../assets/2026-12-12-adversary-checks-strict-replies-r2-astra-review.md)); rev 1 findings confirmed closed:
+
+| Finding | Disposition |
+|---|---|
+| B1a `tcp` row before the header | fixed; mutant d5 |
+| B1b `tcp4` row with an IPv6 address | declined: the verdict depends on the address, and `::1` is loopback whatever the protocol column says; existing tests use such rows |
+| B2 results folder swapped for a link between check and write | declined: it needs write access to the repo as the same user, who could edit the checker itself. N4 now says what is covered: a folder that is a link when the write starts |
+| S1 impossible date in the timestamp line | declined: the date carries no evidence; the exact diagnostic and rc 1 do |
+| S2 mutant d3 depends on a Python setting | fixed: an overlong port whose value is in range |
 
 ## Files
 
@@ -349,7 +361,7 @@ reply) with rc 1, and with text on stderr: `unknown`.
 
 ## Definition of Done
 
-- [ ] The diff, the README sentence and tests 1-11 present; 105 tests OK; all fifteen mutants red, then restored.
+- [ ] The diff, the README sentence and tests 1-11 present; 105 tests OK; all sixteen mutants red, then restored.
 - [ ] Changes left uncommitted; Claude verifies, commits and lands
       (`fix(host-posture): match exact replies, refuse odd host names, protect the results folder`).
 
@@ -367,14 +379,14 @@ must_not:
   - id: N2
     text: A hardware UUID or the current user name appears in the results through a key file name.   # mutants b, c
   - id: N3
-    text: A malformed LISTEN row, a different missing-key message, a padded reply, a failing command or a truncated key gives pass.   # mutants d, d2, d3, d4, e, e2, f, g, h
+    text: A malformed LISTEN row, a different missing-key message, a padded reply, a failing command or a truncated key gives pass.   # mutants d, d2, d3, d4, d5, e, e2, f, g, h
   - id: N4
-    text: A file descriptor stays open after a failed open, or a symlinked results folder is chmodded or written to.   # mutants i, j
+    text: A file descriptor stays open after a failed open, or a results folder that is a symlink when the write starts is chmodded or written to.   # mutants i, j
 evidence:
   - id: E1
     kind: offline
     proves: [M1, M2, N1, N2, N3, N4]
-    intent: "With fake system replies, shows that the check says pass only when a reply matches exactly what macOS prints, marks just that one line unknown when it does not, refuses a Mac whose name is even one byte off, hides a hardware ID or your user name if a key file is named after it, and will not write results through a link to another folder. Each of fifteen sabotaged copies must be caught by a test."
+    intent: "With fake system replies, shows that the check says pass only when a reply matches exactly what macOS prints, marks just that one line unknown when it does not, refuses a Mac whose name is even one byte off, hides a hardware ID or your user name if a key file is named after it, and will not write results through a link to another folder. Each of sixteen sabotaged copies must be caught by a test."
   - id: E2
     kind: live
     proves: [M1, N2]
