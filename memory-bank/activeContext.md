@@ -10,7 +10,8 @@ Lessons: spec Files rows must list globs (`tests/fixtures/*`), not dirs; rerun g
 **Security track (operator 2026-12-11 "yes"):** spec rev 2 (spec-review folded) `docs/plans/security-hidden-instruction-scanner.md` — block
 hidden AI instructions (invisible Unicode; directives in HTML comments / comment links / CSS-hidden text) at pre-commit,
 land and CI; threat model includes our own agents as writers (GitLab-agent case). Next: /spec-review, Neon review, then
-intents E1/E2 to operator. Baseline: 0 Cf chars, 67 structural HTML comments.
+intents E1/E2 APPROVED (operator "approved"); Neon blind review
+dispatched (slug review-hidden-text-scanner-spec, brief docs/plans/review-2026-12-11-security-hidden-instruction-scanner-spec.md). Baseline: 0 Cf chars, 67 structural HTML comments.
 **t-rex A1b-1 CI red** (run 48901112129): child_sees_only_fds (both OS; test helper does not tolerate pushed
 pane_exited), stalled_client REAP_READY timeout (Ubuntu), sigterm EOF (macOS; suspect orderly exit's fixed 2.6 s reap
 wait drops a late pane_exited — possible M3 product bug, not reproduced: 0/8 under load on m4). Captured P2

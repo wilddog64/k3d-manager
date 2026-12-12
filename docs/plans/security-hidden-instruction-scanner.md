@@ -1,6 +1,8 @@
 # Security: block hidden AI instructions in committed text (slice 1, k3d-manager)
 
-**Status:** DRAFT — rev 2, 2026-12-11 (Claude; /spec-review findings folded); intents not yet approved; Neon review next
+**Status:** READY — rev 2, 2026-12-11 (Claude; /spec-review findings folded); intents approved; dispatch after the Neon blind review
+**Intent approved:** operator, 2026-12-11
+Intent approval words: "approved" (to "Do you approve scanner intents E1 and E2, and should I run Neon's blind review on the scanner spec before dispatching it to Luna?").
 **Track:** security standing track (operator 2026-12-07: no release slot, no groom needed); zero-trust step 6
 (detection), see [`docs/security/zero-trust.md`](../security/zero-trust.md)
 **Approval:** operator 2026-12-11: "yes. also base on you tube, this is done by GitLab agent himself ..." (to "Should I
@@ -189,11 +191,11 @@ evidence:
   - id: E1
     kind: offline
     proves: [M1, M2, M3, N1, N2, N3]
-    intent: "INTENT PENDING OPERATOR APPROVAL — On my Mac, Claude runs the new tests and shows each sabotaged copy of the check (a skip switch, a missed uncommitted file, a forgotten character) is caught, so hidden text can't slip into this repo through a commit, a worker's land or CI."
+    intent: "On my Mac, Claude runs the new tests and shows each sabotaged copy of the check (a skip switch, a missed uncommitted file, a forgotten character) is caught, so hidden text can't slip into this repo through a commit, a worker's land or CI."
   - id: E2
     kind: live
     proves: [M1]
-    intent: "INTENT PENDING OPERATOR APPROVAL — On GitHub, a throwaway PR that adds one zero-width character to a Markdown file shows the CI lint job failing and naming that line; the PR is then closed without merging."
+    intent: "On GitHub, a throwaway PR that adds one zero-width character to a Markdown file shows the CI lint job failing and naming that line; the PR is then closed without merging."
 interface:
   - scripts/check-hidden-text.py --staged | --range A..B | --all (exit 0, 1, 2)
   - make check-hidden-text
