@@ -1,12 +1,12 @@
 # t-rex `v0.0.2` CI red after A1b-1: three pane tests fail on GitHub runners, pass locally
 
-**Status:** LANDED — t-rex@d3e3ea5 (2026-12-11; CI pending)
+**Status:** OPEN — CI still red on d3e3ea5 (see Recurrence)
 **Priority:** P2 (proposed; Neon classifies) — CI red on `v0.0.2` blocks the next t-rex child; one failure may be a
 real reporting gap (M3)
 **Introduced by:** t-rex A1b-1 (`b7af761`, landed with `04dc0a2`)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** yes (Neon, spec only)
-**Waiting on:** live check — since 2026-12-11
+**Waiting on:** investigation — since 2026-12-11
 **Fix spec:** [`docs/plans/t-rex-v0.0.2-fix-a1b1-ci-timing.md`](../plans/t-rex-v0.0.2-fix-a1b1-ci-timing.md) (rev 1, intents pending)
 **Prior art:** not run — new code landed today; related: docs/bugs/2026-12-11-trex-tests-socket-path-too-long-under-long-tmpdir.md (different cause)
 
@@ -45,3 +45,16 @@ wait is `kill_after() + 3000 ms`; three fixtures idle after printing; the test c
 the stalled-client test waits on a marker file. Verified on m4 in the land TMPDIR (98 chars): fmt, clippy, all tests,
 deny green; pane suite 10/10; new test 1 30/30 after correction 2 (it raced on pane B's pid); mutants N1, N3, N4
 caught; no orphan. Local measurement: the 1000x1000 marker takes 3.24 s, one snapshot 3.79 s. CI run 48909206791.
+
+## Recurrence (CI run 48909206791 on `d3e3ea5`, 2026-12-11)
+
+Both OSes still red, 27/28 (Ubuntu) and 26/28 (macOS):
+
+- `child_sees_only_fds_0_to_2` (both): a different, real cause, now visible because the fixture idles: inherited
+  descriptors leak into panes. Reproduced on m4 with one extra open descriptor. Captured separately:
+  `docs/bugs/2026-12-11-trex-serve-leaks-inherited-fds-into-panes.md`.
+- `sigterm_hangs_up_panes_and_cleans_up` (macOS, `pane.rs:153`): the second `next_exit()` got `bye`, so one pane's
+  `pane_exited` was still missing with the 5 s wait. The fixed-deadline hypothesis (root cause 1) was wrong or
+  incomplete. Not reproduced locally (3/3 pass with and without extra descriptors). Needs investigation with CI-side
+  evidence (which pane's exit is missing, server log).
+- `stalled_client_does_not_stall_reaping` passed on Ubuntu (marker-file wait held).

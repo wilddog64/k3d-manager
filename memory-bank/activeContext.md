@@ -25,7 +25,9 @@ docs/bugs/2026-12-11-trex-a1b1-ci-red-pane-tests-timing.md; fix spec rev 1 docs/
 T_REX_SERVE_KILL_AFTER_MS makes it red on pre-fix); Fable review NOT READY (3 blocking, verified) → rev 2 (fixtures idle, two-pane
 test 1, deadline kill_after+3000, test 2 red vs mutant only) — E1 re-confirmed ("approved"); DISPATCHED to Luna (slug trex-v002-fix-a1b1-ci-timing).
 LANDED + pushed t-rex v0.0.2 @ d3e3ea5 (2 corrections: misplaced timeout; test-1 pid race); offline_tested mark
-recorded; waiting on t-rex CI run 48909206791 (E2) → then fix spec + bug VERIFIED, and A1b-1 + its 2 P3 bugs VERIFIED. A1b-1 spec
+recorded; CI run 48909206791 STILL RED: (1) fd leak into panes (real bug, reproduced locally with an extra open fd;
+captured P2 docs/bugs/2026-12-11-trex-serve-leaks-inherited-fds-into-panes.md); (2) macOS sigterm: one pane_exited still
+missing with 5 s wait — my root-cause 1 was wrong/incomplete; needs CI-side evidence. Nothing VERIFIED. A1b-1 spec
 stays LANDED (not VERIFIED) until CI is green.
 
 **Done today (all pushed):**
