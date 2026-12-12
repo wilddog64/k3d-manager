@@ -152,3 +152,6 @@ Hermes incident 2026-12-12T05:01Z `hostnet_drift`: after hub nodes restarted ~39
 old IPs. Claude, read-only on m5 (`bin/k3dm-hostnet-drift --json`, 2026-12-12): `node-exporter-bwlhw` on agent-0 reports
 192.168.97.3 (node now .2, and .3 is agent-1's), `node-exporter-xzdts` on agent-2 reports .2 (node now .6). Detection
 and the allowlisted repair `r8` (`bin/k3dm-hostnet-drift --fix`) worked as designed; the repair waits for operator approval.
+Operator approved r8 in Slack 2026-12-12 ~03:53 PT; Hermes applied it on its next poll. Claude, read-only ~04:03 PT:
+`bin/k3dm-hostnet-drift --json` → `{"drifted":[]}`; new pods `node-exporter-kbf8n` (agent-0, .2) and `-dm5lv` (agent-2, .6) match
+their nodes. The automatic path (detect → approve → fix) is now exercised live.
