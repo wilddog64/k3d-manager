@@ -1,6 +1,6 @@
 # t-rex v0.0.2 fix — A1b-1 CI red: shutdown reap margin, short-lived fixtures, slow readiness wait
 
-**Status:** LANDED — t-rex@d3e3ea50 (auto: land 2026-12-11; verify pending); rev 2, 2026-12-11 (Claude; Fable blind review NOT READY folded, table at end); intents approved (E1 rev 2 re-confirmed)
+**Status:** LIVE-VERIFIED 2026-12-12 — t-rex@d3e3ea50; offline mark recorded; CI green x3 Ubuntu + macOS at t-rex@96417514 (`docs/assets/2026-12-11-trex-ci-green-x3.txt`); rev 2, 2026-12-11 (Claude; Fable blind review NOT READY folded, table at end); intents approved (E1 rev 2 re-confirmed)
 **Intent approved:** operator, 2026-12-11
 Intent approval words: "approved both" (to "Do you approve intents E1 and E2 for the t-rex CI fix (from my previous message)?") — rev 1 wording. E1 rev 2 re-confirmed: "approved" (to "Do you approve that reworded E1 for the t-rex CI fix, so I can dispatch it to Luna?"), operator 2026-12-11.
 **Bug:** [`docs/bugs/2026-12-11-trex-a1b1-ci-red-pane-tests-timing.md`](../bugs/2026-12-11-trex-a1b1-ci-red-pane-tests-timing.md) (P2 proposed)

@@ -1,11 +1,13 @@
 # t-rex `serve` passes inherited file descriptors to every pane's shell
 
-**Status:** OPEN — captured, not triaged
+**Status:** LIVE-VERIFIED 2026-12-12 — fixed in t-rex `96417514` (`serve` closes every inherited descriptor ≥ 3 before anything else; spec `docs/plans/t-rex-v0.0.2-fix-serve-inherited-fds.md` rev 3); CI green three runs in a row on Ubuntu and macOS
 **Priority:** P2 (proposed; security finding, never below P2 — security track)
 **Introduced by:** t-rex A1b-1 (`b7af761`)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** yes (Neon, spec only)
-**Waiting on:** operator decision — since 2026-12-11
+**Live evidence:** 2026-12-12 · run 48923989115 · env github-actions-ubuntu+macos · scenario ci-gates-x3 · commit 96417514 · proves E2
+**Evidence file:** [`docs/assets/2026-12-11-trex-ci-green-x3.txt`](../assets/2026-12-11-trex-ci-green-x3.txt)
+**Fix commit:** `96417514f6758f92b8e17c6e12757243625dceec` (t-rex) (branch `v0.0.2`); offline evidence: red on pre-fix `daemon.rs`, 15/15 stress, skip-close and metadata-filter mutants caught
 **Prior art:** none above threshold (exact slug and `fds_0_to_2` / CLOEXEC grep; only the CI-red doc mentions the test)
 
 ## What happened

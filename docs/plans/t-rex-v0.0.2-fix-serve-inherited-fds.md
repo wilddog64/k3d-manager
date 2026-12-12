@@ -1,6 +1,6 @@
 # t-rex v0.0.2 fix — `serve` closes inherited descriptors before anything else; SIGTERM test dumps evidence
 
-**Status:** LANDED — t-rex@96417514 (auto: land 2026-12-11; verify pending); rev 3, 2026-12-11 (Claude, during verification of the dispatched run: the `metadata` filter is racy on macOS; see Rev 3); dispatched as `trex-v002-fix-serve-inherited-fds`, correction sent
+**Status:** LIVE-VERIFIED 2026-12-12 — t-rex@96417514; offline mark recorded; CI green x3 Ubuntu + macOS at t-rex@96417514 (`docs/assets/2026-12-11-trex-ci-green-x3.txt`); rev 3, 2026-12-11 (Claude, during verification of the dispatched run: the `metadata` filter is racy on macOS; see Rev 3); dispatched as `trex-v002-fix-serve-inherited-fds`, correction sent
 **Approval:** operator 2026-12-11, "yes for both" (to "Should I write the t-rex fix spec for the fd leak plus the
 permanent failure dump?")
 **Intent approval words:** "approved those two" (E1, E2), 2026-12-11; rev 2 re-confirmed "approved E1, and E2", 2026-12-11

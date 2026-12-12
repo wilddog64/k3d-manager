@@ -1,0 +1,9 @@
+artifact: t-rex v0.0.2 96417514f6758f92b8e17c6e12757243625dceec
+environment: GitHub Actions CI run 48923989115 (ubuntu-latest, macos-latest), read 2026-12-12 from m4 via gh api
+command: gh api repos/wilddog64/t-rex/actions/runs/48923989115/attempts/{1,2,3}/jobs
+rc: 0
+---
+t-rex v0.0.2 9641751 (96417514f6758f92b8e17c6e12757243625dceec) — CI run 48923989115, GitHub Actions, 2026-12-12
+attempt 1: gates (macos-latest)=success gates (ubuntu-latest)=success
+attempt 2: gates (macos-latest)=success gates (ubuntu-latest)=success
+attempt 3: gates (ubuntu-latest)=success gates (macos-latest)=success
