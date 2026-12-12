@@ -1,6 +1,6 @@
 # Security: block hidden AI instructions in committed text (slice 1, k3d-manager)
 
-**Status:** READY — rev 4.1, 2026-12-11 (Claude; Fable final check READY WITH FIXES folded, see tables at end); intents re-confirmed for rev 3 (rev 4 keeps E1/E2 unchanged); ready to dispatch
+**Status:** LANDED — e1a3b30b (auto: land 2026-12-11; verify pending); rev 4.1, 2026-12-11 (Claude; Fable final check READY WITH FIXES folded, see tables at end); intents re-confirmed for rev 3 (rev 4 keeps E1/E2 unchanged); ready to dispatch
 **Intent approved:** operator, 2026-12-11
 Intent approval words (rev 2): "approved" (to "Do you approve scanner intents E1 and E2, and should I run Neon's blind review on the scanner spec before dispatching it to Luna?").
 Intent re-confirm words (rev 3): "approved both" (to "Do you re-confirm scanner intents E1 and E2 for the rev 3 rewrite?" and the t-rex fix intents), operator 2026-12-11.
