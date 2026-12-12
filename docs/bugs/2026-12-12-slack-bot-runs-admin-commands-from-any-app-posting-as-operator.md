@@ -23,6 +23,13 @@ talk to the coordinator. Read-only code reading at `131f9bc2`; nothing was poste
 - So the bot trusts *who the message says it is from*, not *who typed it*. Any app that posts with the operator's
   **user** token produces a message with the operator's user id and, to our knowledge, no `bot_id`. Today that includes
   Claude's own Slack connector (it posts as the user) and Claude Duet, which posts to Slack for the operator.
+- Blast radius of `cluster-down` (operator asked 2026-12-12 whether it is limited to the ACG sandbox; it is not):
+  Slack accepts `aws`, `gcp`, `az` **and `hostinger`** (`bin/k3dm-webhook:627,1191`). For the ACG providers it runs
+  `make down KEEP_LOCAL=1`. For `hostinger` it runs `make down CLUSTER_PROVIDER=k3s-hostinger`
+  (`scripts/lib/webhook/lifecycle.py:380-381`); the Makefile adds `--confirm` itself (`Makefile:311`) and
+  `_provider_k3s_hostinger_destroy_cluster` runs `k3s-uninstall.sh` over ssh on the Hostinger box
+  (`scripts/lib/providers/k3s-hostinger.sh:1130`ff). The Slack reply nevertheless says "lab sandbox only"
+  (`bin/k3dm-webhook:1213`). So one message uninstalls k3s on Hostinger with no confirmation step.
 - A prompt injection in any such agent (Duet reads email and Slack; Claude sessions read issues and web pages) could
   post `cluster-down …` or `claude …` into a channel the bot reads, and the bot would run it as admin.
 
@@ -39,4 +46,7 @@ of event payloads already in the webhook's debug log, or a fixture from Slack's 
 3. Restrict the bot to listening in one channel the operator does not grant to agents (Duet, the Claude Slack connector).
    This is weaker: it relies on configuration, not on the code.
 
-Options 1 and 2 together are the robust choice.
+4. Drop `hostinger` from the Slack `cluster-down` tokens (Hostinger teardown stays a terminal-only `make down`), or
+   require an Approve card for it, and fix the "lab sandbox only" wording.
+
+Options 1 and 2 together are the robust choice; option 4 is cheap and worth doing regardless.
