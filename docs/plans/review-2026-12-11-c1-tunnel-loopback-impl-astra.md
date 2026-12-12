@@ -22,3 +22,13 @@ the spec's Change, Files, New tests, Rules and Acceptance. You may copy the work
 Report: verdict LAND / LAND WITH FIXES / DO NOT LAND; numbered defects with file:line and evidence (command output);
 which must-not mutants you applied and whether the named test went red; spec deviations; files changed outside Files.
 Under 600 words.
+
+## Files
+
+Read only (the review changes nothing):
+
+- `scripts/plugins/tunnel.sh`
+- `scripts/etc/tunnel/vars.sh`
+- `scripts/tests/plugins/tunnel.bats`
+- `docs/howto/launchd-daemons.md`
+- `docs/plans/v1.50.0-security-public-exposure-c1-tunnel-loopback.md`
