@@ -1,6 +1,7 @@
 # t-rex v0.0.2 child A1b-2 — live screen updates
 
-**Status:** READY — dispatch HELD until Neon's blind review of rev 2 is folded in (operator); rev 2, 2026-12-12 (Claude); blind reviews of rev 1 folded in (Fable NOT READY 3 blocking / 8 should; Astra `gpt-6.3-astra` NOT READY 7 blocking / 8 should; Neon pending, agy quota); intents approved; dispatch waits on Neon's blind review of rev 2 (operator)
+**Status:** SPLIT — 2026-12-12 into [`t-rex-v0.0.2-child-a1b2a-exit-ownership.md`](t-rex-v0.0.2-child-a1b2a-exit-ownership.md) (A1b-2a: exit ownership and publication, races that exist today, no protocol change) and [`t-rex-v0.0.2-child-a1b2b-live-updates.md`](t-rex-v0.0.2-child-a1b2b-live-updates.md) (A1b-2b: live updates, rev 3, built on 2a); this rev 2 text is kept as history only and is not dispatched
+**Split note (2026-12-12):** both blind reviews of rev 2 returned NOT READY; the findings are folded into the two child specs, each with a table covering every finding id; do not dispatch from this file.
 **Intent approval words:** "approved and aslo wait for Neon review of rev 2" (E1, E2), 2026-12-12
 **Intent approved:** operator, 2026-12-12
 **Parent:** [`t-rex-v0.0.2-panes.md`](t-rex-v0.0.2-panes.md) (Children table: A1b-2 — pushed `rows` updates, 16 ms
