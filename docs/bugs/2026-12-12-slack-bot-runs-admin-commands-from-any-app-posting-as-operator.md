@@ -816,3 +816,34 @@ Follows child 2 for two reasons: the design reuses the card and the drain, and F
 | Acceptance N1 to N9 | Applied: red lists corrected; text-only reds marked; N9 mutant M1-m removes both open mode and chmod and T47 starts from wide pre-existing modes. |
 | Acceptance E1 to E4 | Applied: intents claim only what each child delivers; E2 of child 1 needs a read-only DRY_RUN proof first. |
 | Mutant lists | Applied: recomputed; M-a removal now includes audit tests. |
+
+## Operator answers to the child 2 questions (2026-12-12) and Claude's recommendations
+
+Operator words, verbatim: "1. 5 mins 2. what's different drain URL and keychain item? pro vs cron? 3. who ask for it,
+most of the time probably. however can this come from cloud-reqest? 4. if we only allow cluster-down hostiger from
+laptop console tthen is there a chance we need to run cluster-up from slack? does cluster-fresh can damnage hostiger?
+5. ... if kill is all coming from slack then probably no need. however, this can also be determined by the role. lower
+level need high level approval if that is the case. the question is, we want security but not over complicate process
+6. same as 5. if that all comes from slack then extra apprval seems to be overkilled 7. maybe we can research this
+first then make the final call".
+
+1. Card lifetime: 5 minutes (fits `cloud_approval.MIN_LIFETIME = 300`). Decided.
+2. Drain URL = the Worker endpoint the webhook polls for clicks; Keychain item = the bearer secret for it. Recommendation:
+   reuse the existing pair Hermes and the cloud bridge use (`/hermes/approvals`, Keychain `APPROVAL_DRAIN_SERVICE`);
+   no new credential. Pending operator OK.
+3. Clicker: the requester or any allowlisted admin. Cloud requests keep their own existing Approve cards (aws
+   `cluster-up/down` only, `scripts/lib/webhook/policy.py:35`); out of scope here. Decided.
+4. `cluster-refresh hostinger` rebuilds the local kubeconfig and the hub ArgoCD registration only
+   (`scripts/lib/providers/k3s-hostinger.sh:1209`ff): stays on Slack. `cluster-up hostinger` reruns `k3sup install` on the
+   live box (`:1066`ff; can restart k3s or change its version) and is only needed after a console-only teardown:
+   recommendation console-only (Rule H). Pending operator OK.
+5. `kill` stops only the job in the same Slack thread (`bin/k3dm-webhook:1052`ff) and already needs role operator
+   (`scripts/lib/webhook/policy.py:79`): no card; audit line per kill. Decided.
+6. ACG teardown (and ACG up/resume): no card, audit line only. Child 2's card narrows to actions on durable systems:
+   `argocd-upgrade`, `cleanup-stale-sandbox confirm`, admin-level `k3dm` targets. Decided for ACG; the narrowed card
+   list is pending operator OK.
+7. Cloudflare Workers KV (https://developers.cloudflare.com/kv/platform/pricing/, limits/, read 2026-12-12): Free plan
+   "List requests | 1,000 / day", separate from reads; exceeding fails "with an error" until 00:00 UTC; Paid 1 million/month.
+   Existing pollers poll only while a card is pending (`bin/k3dm-cloud-bridge:745`, `bin/k3dm-dispatch-recover:217`).
+   Recommendation: same pattern, every 30 s only while a card is pending (about 10 lists per 5-minute card). Owed:
+   operator confirms whether the Cloudflare account is Free or Paid; design for Free either way.
