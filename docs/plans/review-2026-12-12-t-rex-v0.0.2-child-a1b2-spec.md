@@ -1,6 +1,6 @@
-# Review brief — t-rex v0.0.2 child A1b-2 live updates spec, rev 2 (Neon, blind, read-only)
+# Review brief — t-rex v0.0.2 child A1b-2 live updates spec, rev 2 (blind, read-only)
 
-**Status:** READY — 2026-12-12 (Claude); rev 2 round: Neon only (Fable and Astra reviewed rev 1)
+**Status:** READY — 2026-12-12 (Claude); rev 2 round: Fable and Astra now (operator 2026-12-12: "for t-rex, can you have Astra/Fable to perform review?"); both reviewed rev 1, Neon stays queued
 **Reviewer:** each of Fable, Astra (`gpt-6.3-astra`) and Neon (`gemini-4-neon-medium`, when its quota resets)
 separately and blind: do not read any other review of this spec. Reviewer-comparison run (operator 2026-12-12).
 **Intent approved:** operator, 2026-12-12
