@@ -5,7 +5,7 @@
 **Introduced by:** `4f6dae0f` (c1, tunnel loopback)
 **Should have been caught by:** offline test (Claude's verification ran only on m4 with Homebrew autossh on PATH)
 **Introducing change reviewed:** yes (Astra review of the c1 implementation; Claude verify)
-**Waiting on:** dispatch — since 2026-12-12
+**Waiting on:** fix running — since 2026-12-12
 **Prior art:** grep `_tunnel_autossh_path` docs/bugs — none above threshold
 **Fix spec:** [`v1.50.0-bugfix-tunnel-bats-stub-autossh.md`](../plans/v1.50.0-bugfix-tunnel-bats-stub-autossh.md)
 
