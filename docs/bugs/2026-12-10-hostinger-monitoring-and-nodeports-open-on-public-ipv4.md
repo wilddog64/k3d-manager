@@ -8,7 +8,8 @@ operator's home network; P0 stands unless a second vantage point shows a provide
 `shopping-cart-infra/data-layer/minio/service.yaml`, the `shopping-cart-order` and `shopping-cart-product-catalog` apps)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-11 (children a, b1-b3 LIVE-VERIFIED incl. cloudflared E2; remaining: MinIO credential rotation (operator) and child c, 6443 behind the ssh tunnel (spec owed by Claude))
+**Waiting on:** dispatch — since 2026-12-11
+**Blockers:** child c spec (6443 behind the ssh tunnel) — Claude, then Luna; MinIO credential rotation — operator. Done: children a, b1-b3 LIVE-VERIFIED incl. cloudflared E2.
 **Prior art:** not run (embeddings store unreachable); grep of docs/bugs, docs/security and docs/issues for the NodePort
 numbers found no exposure finding; `docs/bugs/2026-08-29-loadtest-slice-f-generator.md:71` assumed NodePort 30081
 "may be firewalled externally" (it is not)

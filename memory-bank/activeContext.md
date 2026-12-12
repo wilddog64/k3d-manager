@@ -7,6 +7,7 @@ Operator approvals: --allow-out-of-scope for 14 tests/fixtures/* + tests/socket.
 bugs (both LANDED in 04dc0a2, waiting on CI). Next objective: A1b-2 spec (pushed row updates).
 Lessons: spec Files rows must list globs (`tests/fixtures/*`), not dirs; rerun gates in the land env (long TMPDIR).
 
+Waiting-on owner stub docs/plans/process-waiting-on-names-its-owner.md for Sunday groom (81 'operator decision', 55 just untriaged; 14 dates dropped); Hostinger P0 line fixed (dispatch + **Blockers:** child c spec — Claude; MinIO rotation — operator).
 Break-fix stub: guided mode (hint ladder + answer-withheld /break-fix-coach) added to scope for Sunday groom (operator "yes").
 **Security track (operator 2026-12-11 "yes"):** spec rev 2 (spec-review folded) `docs/plans/security-hidden-instruction-scanner.md` — block
 hidden AI instructions (invisible Unicode; directives in HTML comments / comment links / CSS-hidden text) at pre-commit,
