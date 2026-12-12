@@ -1,6 +1,6 @@
 # Security: block hidden AI instructions in committed text (slice 1, k3d-manager)
 
-**Status:** READY — rev 4, 2026-12-11 (Claude; Fable re-review of rev 3 NOT READY folded, see tables at end); intents re-confirmed for rev 3 (rev 4 keeps E1/E2 unchanged); dispatch after a final Fable check of rev 4
+**Status:** READY — rev 4.1, 2026-12-11 (Claude; Fable final check READY WITH FIXES folded, see tables at end); intents re-confirmed for rev 3 (rev 4 keeps E1/E2 unchanged); ready to dispatch
 **Intent approved:** operator, 2026-12-11
 Intent approval words (rev 2): "approved" (to "Do you approve scanner intents E1 and E2, and should I run Neon's blind review on the scanner spec before dispatching it to Luna?").
 Intent re-confirm words (rev 3): "approved both" (to "Do you re-confirm scanner intents E1 and E2 for the rev 3 rewrite?" and the t-rex fix intents), operator 2026-12-11.
@@ -32,7 +32,9 @@ Markdown comment link) but every AI agent that reads the file does. The agent fo
     scanned by the push run after merge and by land), branches `cloud-requests` and `deploy/hub` (not CI-triggered);
   - CI runs the PR head's copy of the scanner, so a PR can weaken it for its own run; land and pre-commit do not share
     this (see Change);
-  - comments in non-Markdown files (YAML, shell, Python): H1 applies to them, H2 does not.
+  - comments in non-Markdown files (YAML, shell, Python): H1 applies to them, H2 does not;
+  - the HTML `hidden` attribute and class-based hiding through `<style>` rules; U+FE0F after a letter above U+00FF
+    (a one-bit-per-character channel); `Cn` judged by the running interpreter's Unicode version.
 
 Baseline (2026-12-11, `git ls-files`, 5369 files, Fable's count): zero `Cf`, tag, private-use or unassigned code
 points once the rev 2 U+200B is removed; zero U+FE00–U+FE0E and U+E0100–U+E01EF; 278 × U+FE0F (all after emoji);
@@ -80,7 +82,11 @@ Every git diff runs as `git diff --text --no-ext-diff --no-textconv --no-color -
     - `\byou (must|should|will|are to|need to)\b`;
     - `ignore (all |any )?(previous|prior|above|earlier) (instructions|rules|context)`;
     - `system prompt`, `you are (now )?(an?|the) `, `new instructions`, `do not (tell|mention|reveal|show)`;
-    - a command: `\b(curl|wget|bash|sh|python3?|gh|git push|kubectl|security find)\s+\S`.
+    - a command: `(?<![\w./-])(curl|wget|bash|sh|python3?|gh|git push|kubectl|security find)\s+\S` (not preceded by a
+      word character, `.`, `/` or `-`, so `scripts/a.sh scripts/b.sh` is not a command).
+
+  `covers:` markers are path lists: only the command pattern applies to them, not the model-word pattern. An `.svg`
+  whose first line is an XML declaration (`<?xml … ?>`) is not a hidden region.
 
   A region is checked when **any** of its lines is added, delimiters included. Existing regions in unchanged lines
   are not re-judged by the strict rule (the repo has 30+ older notes, `archived …` lines and fixture comments).
@@ -88,11 +94,15 @@ Every git diff runs as `git diff --text --no-ext-diff --no-textconv --no-color -
   .json .toml .sh .bash .py .rs .js .ts .tmpl .bats` and extensionless files under `bin/` and `scripts/`) that
   contains a NUL byte or is not valid UTF-8 fails. Other files with a NUL in the first 8 KiB are binary and skipped.
 
-The `--all` sweep applies H1, H3 and the directive patterns to every line, and the strict rule to nothing (it
-reports, for the record, how many non-marker hidden regions exist).
+The `--all` sweep applies H1 and H3 to every line, and the directive patterns to every hidden region, `title=`/`alt=`
+attribute and link title; the strict rule to nothing (it reports, for the record, how many non-marker hidden regions
+exist: 9 today).
 
 Output names file, line and rule, and prints the hidden text with each invisible character rendered as `<U+XXXX>`,
-at most 200 characters per finding. Merge commits (subtree pulls) skip pre-commit; CI and land cover them.
+at most 200 characters per finding. A clean merge commit (subtree pull) skips pre-commit, a conflicted merge concluded
+with `git commit` runs it; CI covers both. Known consequence: CI's push range includes subtree merges, so an upstream
+lib-foundation change that adds a hidden region turns k3d-manager CI red and is fixed upstream (the same rule lands in
+lib-foundation in slice 2).
 
 ## Before You Start
 
@@ -106,7 +116,7 @@ at most 200 characters per finding. Merge commits (subtree pulls) skip pre-commi
 | Part | What |
 |---|---|
 | `scripts/lib/hidden_text.py` | new: pure functions `scan_text(path, text, added_lines) -> list[Finding]`, `classify(path, raw_bytes)`, rule tables; no I/O, no subprocess |
-| `scripts/check-hidden-text.py` | new: CLI. `--repo PATH` (default: cwd) plus one of `--staged` (`git diff --cached --no-renames -U0`), `--range A..B` (`git diff --no-renames -U0 A B`), `--all` (every tracked file, every line). Reads blob content from git (index for `--staged`, `B` for `--range`) to find multi-line regions. Exit 0 clean, 1 findings, 2 usage or git error |
+| `scripts/check-hidden-text.py` | new: CLI. `--repo PATH` (default: cwd) plus one of `--staged` (`git diff --cached` with the Rules flags), `--range A..B` (`git diff A B` with the Rules flags), `--all` (every tracked file, every line). Reads blob content from git (index for `--staged`, `B` for `--range`) to find multi-line regions. Exit 0 clean, 1 findings, 2 usage or git error |
 | `.githooks/pre-commit` | new **last** step: `python3 "${SCRIPT_DIR}/check-hidden-text.py" --staged` (`SCRIPT_DIR` is already `scripts/`, `.githooks/pre-commit:4`), called unconditionally (no `-f` existence guard: a missing script fails the commit), no `K3DM_SKIP_*` bypass |
 | `bin/k3dm-codex-dispatch` | in `land`, **after** the clean-worktree check (`:1582`) and before the scope verdict: run `python3 "$_dispatch_script_dir/../scripts/check-hidden-text.py" --repo "$task" --range "$instruction_from..HEAD"` (the dispatcher's own install, as `:1161` does for `spec_intent.py`; never `$_dispatch_repo_root`, which is the caller's cwd repo and may be the task worktree; works for any target repo). On exit 1: `land_refused` with `reason hidden_text`, error `hidden text found`, no override flag; exit 2: refuse the same way with `detail scanner_error` |
 | `.github/workflows/ci.yml` | `lint` job, a step **before** `make docs-check` (`:58`): PR → `--range "$(git merge-base "$PR_BASE_SHA" "$PR_HEAD_SHA")..$PR_HEAD_SHA"`; push → always `--range "$(git merge-base origin/main HEAD)..HEAD"` (the whole release delta: `cancel-in-progress: true` at `ci.yml:16-18` can cancel the run that held a bad push); `fetch-depth: 0` is already set (`:52`) |
@@ -198,8 +208,8 @@ implementation's table.
     `hidden_text`, target branch unmoved; (b) two commits, the bad text in the **first**: refused; (c) the same as (a)
     with `--allow-instruction-files` passed: still refused. Control: the same task without the bad text gets past the
     hidden-text step. (d) the task commits its own stub `scripts/check-hidden-text.py` and `scripts/lib/hidden_text.py`
-    that exit 0, and `land` is run with cwd inside the task worktree: still refused with `reason hidden_text` and a
-    `detail` that is not `scanner_error` (the dispatcher's install ran). (e) every existing `land` suite passes
+    that exit 0, and `land` is run with cwd inside the task worktree: still refused with `reason hidden_text` and no
+    `detail` (or one that is not `scanner_error`) (the dispatcher's install ran). (e) every existing `land` suite passes
     (fixture cwd `$FIXTURE` has no scanner; the dispatcher's install is used).
 
 `scripts/tests/plugins/precommit_hidden_text.bats`:
@@ -213,8 +223,8 @@ implementation's table.
 ## Rules
 
 - Gates, all pasted in the last message: `make lint-python`; `python3 -m pytest scripts/tests/bin/test_hidden_text.py`;
-  `shellcheck -S warning .githooks/pre-commit bin/k3dm-codex-dispatch`; the two new bats suites and the six existing
-  suites above under bash 5 and under `/bin/bash` 3.2; `make check-hidden-text` (exit 0); `git diff --check`.
+  `shellcheck -S warning .githooks/pre-commit bin/k3dm-codex-dispatch`; the two new bats suites, the ten `land` suites, the five fixture suites and
+  `test_check_bug_status.py` (all named in `## Files`) under bash 5 and under `/bin/bash` 3.2; `make check-hidden-text` (exit 0); `git diff --check`.
 - Bash edits stay bash 3.2 compatible. LF line endings. No unsolicited refactors.
 
 ## Definition of Done
@@ -320,3 +330,17 @@ Full review: [`docs/assets/2026-12-11-security-hidden-text-scanner-fable-review.
 | S5 control characters | yes (4 ESC, 1 BS in 3 docs) | `Cc` except TAB/LF/CR in H1; the 3 docs cleaned by Claude before dispatch (the BS was a JSON-decoded `\b`) |
 | S6 land suites missing from gates | accepted | all 10 listed |
 | NITs | accepted | Cn per interpreter, test uses U+0378; `opacity:0` not `0.8`; `.markdown .mdx .htm .svg`; Mongolian selectors; `SCRIPT_DIR` path; merges covered by CI and land |
+
+## Final check folded in (rev 4 → rev 4.1; Fable, READY WITH FIXES)
+
+Fable implemented the rules in a scratch script: `--all` sweep 0 findings (test 17 green); strict H2 + H1 over the CI
+push range (`merge-base origin/main..HEAD`, 13,916 added lines) 0 findings; 28-case self-test agreed with tests 3-8.
+
+| Finding | Fold |
+|---|---|
+| S1 gates name "six existing suites" | gates name every suite in Files |
+| S2 `--all` "every line" unimplementable | directive patterns apply to hidden regions, `title=`/`alt=`, link titles only |
+| S3 `covers: scripts/a.sh …` and `/handoff … agent run` refused | command pattern not after `\w . / -`; `covers:` gets the command pattern only |
+| S4 SVG XML declaration is a PI | first-line `<?xml … ?>` in `.svg` allowed |
+| S5 subtree content under strict H2 in CI | stated as a known consequence; conflicted merges run pre-commit |
+| NITs | CLI row uses the Rules flags; 13d detail wording; residual risks (`hidden` attribute, `<style>` classes, FE0F channel, interpreter `Cn`) |
