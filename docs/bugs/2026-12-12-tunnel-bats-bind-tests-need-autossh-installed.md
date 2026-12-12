@@ -1,13 +1,15 @@
 # tunnel.bats bind tests fail in CI: they call `_tunnel_write_plist` without stubbing autossh
 
-**Status:** OPEN — captured; fix spec written
+**Status:** LIVE-VERIFIED 2026-12-12 — fix e40ad0d3; CI shard 3 green on 99ff79cb (all 7 checks)
 **Priority:** P2 (proposed; release-branch CI red on shard 3, test-only, no runtime effect)
 **Introduced by:** `4f6dae0f` (c1, tunnel loopback)
 **Should have been caught by:** offline test (Claude's verification ran only on m4 with Homebrew autossh on PATH)
 **Introducing change reviewed:** yes (Astra review of the c1 implementation; Claude verify)
-**Waiting on:** fix running — since 2026-12-12
 **Prior art:** grep `_tunnel_autossh_path` docs/bugs — none above threshold
 **Fix spec:** [`v1.50.0-bugfix-tunnel-bats-stub-autossh.md`](../plans/v1.50.0-bugfix-tunnel-bats-stub-autossh.md)
+**Fix commit:** `e40ad0d3`
+**Live evidence:** 2026-12-12 · run 48978661367 · env github-actions-ubuntu · scenario ci-shard3-no-autossh · commit 99ff79cb · proves E2
+**Evidence file:** [`docs/assets/2026-12-12-tunnel-bats-ci-shard3.txt`](../assets/2026-12-12-tunnel-bats-ci-shard3.txt)
 
 ## What happened
 
