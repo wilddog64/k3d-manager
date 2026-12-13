@@ -4,6 +4,7 @@
 
 ### Security
 
+- **Hostinger and the hub can no longer be torn down from Slack.** Those commands are refused on every Slack path and name the console command to use; sandbox teardown still works. Every Slack lifecycle attempt that reaches the webhook is recorded with who sent it. The Slack preview option is removed
 - **`/ask` can read the Vault seal status again.** The wrapper allows exactly one command, the seal-status read its instructions name, when it is run as written and on its own; every other `--raw` path, altered spelling, chain or wrapper is still refused (P2).
 - **A fresh sandbox Vault gets its own random payment encryption key** instead of a fixed value published in this repo; setup stops rather than writing a malformed key, the key never appears in output or xtrace, and an existing key is kept. Two docs had credential values redacted (P2).
 

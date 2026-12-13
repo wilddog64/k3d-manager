@@ -1,11 +1,11 @@
 # Child 1 (rev 6): Slack teardown of Hostinger and the hub is console-only, Hostinger bring-up is console-only, no preview from Slack, every Slack lifecycle attempt that reaches the webhook is audited
 
-**Status:** OPEN — rev 6 approved, dispatching (security track)
+**Status:** LANDED — `00c82d56` on `k3d-manager-v1.50.0` (2026-12-13, dispatch `slack-admin-c1-console-only`, Luna; offline_tested); not live until the hub update, the Cloudflare Worker half until the v1.50.0 merge
 **Priority:** P1 (child 1 of the bug `docs/bugs/2026-12-12-slack-bot-runs-admin-commands-from-any-app-posting-as-operator.md`; blocks the v1.50.0 release)
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** fix running — since 2026-12-13
+**Waiting on:** live check — since 2026-12-13
 **Prior art:** `docs/bugs/2026-12-12-slack-bot-runs-admin-commands-from-any-app-posting-as-operator.md` (parent; rev 2 of this child was inside it) — read, same root cause
 
 **Status of this spec:** rev 6, READY; lands alone, before child 2
@@ -6960,7 +6960,7 @@ Existing tests that change, and why:
 
 - `scripts/tests/bin/webhook_lifecycle.py`: the down argv now names its provider (`["make","down","KEEP_LOCAL=1","CLUSTER_PROVIDER=k3s-aws"]`) and the failure text shows that argv (both encoded the bug); three legacy tests that passed `dry_run=True` only to avoid side effects now call `_run_cluster` plainly; the `SlackClusterPolicyTests` class is added, with the dry-run tests replaced by the inherited-`DRY_RUN` refusal test.
 - `scripts/tests/lib/webhook.bats`: the test "Slack cluster parser accepts tokens in any order and dry-run isolates execution" exercised the removed parser and the `dry_run` keyword; it becomes "Slack cluster commands have no preview mode and an inherited DRY_RUN stops the job".
-- `scripts/tests/bin/test_webhook_thread_dispatch.py`: one call drops `dry_run=True`.
+- `scripts/tests/bin/test_webhook_thread_dispatch.py`: one call drops `dry_run=True`. Spec defect found at land: that call then ran the real `_record_acg_state` (`kubectl apply`). The test now replaces it and asserts that it is called only when the sandbox start succeeded. See `docs/bugs/2026-12-13-dispatch-land-tests-can-reach-a-real-cluster.md`.
 - `scripts/tests/bin/webhook_policy.py::test_audit_is_written_exactly_once_per_request` (two assertions, Y1, Y2): they asserted that `{"action": "other"}` and a body with no dynamic policy write an allowed line for a request the handler then refuses with 400. They now assert the line is `denied` (the encoded bug, Astra B2 and Fable B2).
 - `workers/slack-relay/test/relay.test.mjs` (R1 to R6): `/cluster-down hostigner` now gets the fixed unavailable text; `/cluster-up awz` gets the usage text; the explicit-cluster test uses `/cluster-up aws` where it used `hostinger`; a refusal now makes exactly one fetch (the report) where it used to make none; the long-help test expects the new `/cluster-up` usage wording.
 - `scripts/tests/plugins/slack_slash_commands.bats`: T1 changes the doc-example assertions to three clusters plus the console commands and pins the new usage hints (docs changed). Test 8 of that file (the one the rev 4 text called test 7; the number moved when a test was added) is untouched and expected red until commit.
