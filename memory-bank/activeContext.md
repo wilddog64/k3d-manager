@@ -1,5 +1,6 @@
 ## Handoff — 2026-12-11 evening PST — START HERE
 
+2026-12-13 ~14:32Z — v1.51.0 CVE rescan plan amended (operator: yes): table columns for published, fix first seen, patch live, our delay and total exposure; plus what a by-hand check of last night's payment patch showed (same digest, fresh scan 99 s after start, none of the three CVEs listed).
 2026-12-13 ~14:03Z — Astra reviews saved: t-rex rev 8 NOT READY (last output can be lost, early goodbye; rev 9 being written by a new helper) and Hermes rev 7 NOT READY (an interrupted guard can run again, command line and Slack can run one repair twice). Last review round for both: Claude verifies the fixes against Astra's own sequences.
 2026-12-13 ~13:55Z — Hermes repair offers rev 7 (one button rule, record before run, closing notes cut; 284 net production lines): Claude reran it (628/663/739 pass) and checked 1,500 random crash histories directly: no repeated run, none unsaved; the check fails on two broken versions. Last Astra review dispatched.
 2026-12-13 ~13:37Z — t-rex A1b-2b-1 rev 8 (one reporter per attachment, three stages): Claude found two shutdown defects, both fixed; rebuilt all stages (144, 160, 172 tests pass, 49 of 49 mutants red, 15 of 15 repeats, model quick run clean). Astra review dispatched. Fable reviews paused this week: weekly Claude limit at 52% on Sunday.
