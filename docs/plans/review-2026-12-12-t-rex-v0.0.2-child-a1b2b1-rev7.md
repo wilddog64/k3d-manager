@@ -23,8 +23,7 @@ Report BLOCKING / SHOULD / NIT findings with file:line, a concrete failing input
 
 ## Files
 
-- `docs/plans/t-rex-v0.0.2-child-a1b2b1a-subscribe-shutdown.md`
-- `docs/plans/t-rex-v0.0.2-child-a1b2b1b-final-screen.md`
+- the two rev 7 child specs (replaced by rev 8's three on 2026-12-13; see git history)
 - `docs/plans/t-rex-v0.0.2-panes.md`
 
 ## What NOT to Do

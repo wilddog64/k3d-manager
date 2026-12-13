@@ -1,14 +1,17 @@
-# t-rex v0.0.2 child A1b-2b — live screen updates (SPLIT)
+# t-rex v0.0.2 child A1b-2b - live screen updates (SPLIT, rev 8)
 
-**Status:** SPLIT — 2026-12-12. Rev 3.3 of this spec was reviewed by Neon (READY WITH FIXES, 4 blocking / 4 should / 4 nit) and, by Claude's decision (not yet put to the operator), cut into two child specs, each with its own design, Files, tests, mutants, Acceptance and plain-language intents, each inlining its contract. This file is history; the work is in the two children. The rev 3.3 text is in git history of this file.
+**Status:** SPLIT - 2026-12-12 (rev 8). History: rev 3.3 was cut into two children, then rev 6/7 into 2b-1a and 2b-1b; after Astra's rev 7 review (B1 to B4) the coordinator ruled one reporter per attachment, and the work is now three children below. This file is a pointer and history.
 **Waiting on:** operator decision
 **Parent:** [`t-rex-v0.0.2-panes.md`](t-rex-v0.0.2-panes.md)
-**Split from:** [`t-rex-v0.0.2-child-a1b2-live-updates.md`](t-rex-v0.0.2-child-a1b2-live-updates.md) (SPLIT; history). Sibling that lands first: [`t-rex-v0.0.2-child-a1b2a-exit-ownership.md`](t-rex-v0.0.2-child-a1b2a-exit-ownership.md)
+**Split from:** [`t-rex-v0.0.2-child-a1b2-live-updates.md`](t-rex-v0.0.2-child-a1b2-live-updates.md) (SPLIT; history). Sibling that landed first: [`t-rex-v0.0.2-child-a1b2a-exit-ownership.md`](t-rex-v0.0.2-child-a1b2a-exit-ownership.md) (LANDED `05324821`)
 
-| Child | Spec | What it adds | Tests | Mutants |
-|---|---|---|---|---|
-| 2b-1a | [`t-rex-v0.0.2-child-a1b2b1a-subscribe-shutdown.md`](t-rex-v0.0.2-child-a1b2b1a-subscribe-shutdown.md) | `subscribe`, `resync`, the updater thread and its duty cycle, `Permits` and one-entry updates, `ClaimBy`, announcement of ended panes, the one shutdown drain bound (`SHUTDOWN_DRAIN`, settable for tests with `T_REX_SERVE_DRAIN_MS`) and `bye` only when everything was reported, teardown; interim rule: a changed screen means `resync`, no `rows`; a pane with no baseline reports `pane_exited` without a final screen | 23 unit, 7 integration (built and run in the first commit of a kept scratch clone at `/private/tmp/claude-501/s/637390814052/scratchpad/trex-p1/`) | 33 (all red) |
-| 2b-1b | [`t-rex-v0.0.2-child-a1b2b1b-final-screen.md`](t-rex-v0.0.2-child-a1b2b1b-final-screen.md) | the final screen (OQ1, F), `reader_done` and the reader's quiet-poll rule, `resize_checked`, the snapshot decided under the sequencing lock | 6 unit new, 4 renamed, 6 changed (second commit of the same clone) | 8 (all red) |
-| 2b-2 | [`t-rex-v0.0.2-child-a1b2b2-rows.md`](t-rex-v0.0.2-child-a1b2b2-rows.md) | row hashing, the look, diff and encode, deferral, 4 MiB case, rotation, `rows` frames, final rows, blank baseline for a new pane; replaces the interim rule; writes the README line for the whole feature | 12 unit, 8 integration, 5 fixtures (specified, not built; PARKED until 2b-1a and 2b-1b have landed, Astra's rev 5 findings recorded as OPEN, S5 stays open) | 18 |
+| Child | Spec | What it adds | Production lines against `05324821` (net) |
+|---|---|---|---|
+| 2b-1a | [`t-rex-v0.0.2-child-a1b2b1a-reporter-shutdown.md`](t-rex-v0.0.2-child-a1b2b1a-reporter-shutdown.md) | one reporter per attachment replaces 2a's claims; fixes the stranded exit on a plain attachment; one bounded shutdown (`SHUTDOWN_DRAIN`, `T_REX_SERVE_DRAIN_MS`); the model in `tests/model/` | +216 / -206 (net 10) |
+| 2b-1b | [`t-rex-v0.0.2-child-a1b2b1b-subscribe-resync.md`](t-rex-v0.0.2-child-a1b2b1b-subscribe-resync.md) | `subscribe`, `subscribed`, `resync`, the interim rule, baselines | +383 / -243 cumulative (net 140) |
+| 2b-1c | [`t-rex-v0.0.2-child-a1b2b1c-final-screen.md`](t-rex-v0.0.2-child-a1b2b1c-final-screen.md) | the final screen (OQ1, F), `reader_done`, the reader rule, `resize_checked` | +509 / -257 cumulative (net 252; rev 7 was net 581) |
+| 2b-2 | [`t-rex-v0.0.2-child-a1b2b2-rows.md`](t-rex-v0.0.2-child-a1b2b2-rows.md) | rows; PARKED and STALE: written against rev 7's updater, must be re-based on the reporter before review; writes the one README line for the whole feature | not re-measured |
 
-Dependency order: A1b-2a, then 2b-1a, then 2b-1b, then 2b-2. No child is dispatched until its intents are approved. One open question, OQ2 (how long shutdown may wait for a slow client that is still receiving; 30 s proposed, then close without goodbye), is in 2b-1a and is not settled. The split of the former 2b-1 (rev 6) into 2b-1a and 2b-1b is Claude's decision, not yet put to the operator; 2b-1a is 530 net production lines, above the 420 asked for, and a further cut (the shutdown part, about 70 to 100 lines, as its own small child) is proposed in its "Size" section.
+Dependency order: 2a (landed), 2b-1a, 2b-1b, 2b-1c, 2b-2. No child is dispatched until its intents are approved. One open question, OQ2 (how long shutdown may wait for a slow client; 30 s proposed, the operator's number), is in 2b-1a. The three-way cut is Claude's decision, not yet put to the operator.
+
+README exception text for the parent (coordinator to record): "README exception (coordinator, 2026-12-12): A1b-2b-1a, A1b-2b-1b and A1b-2b-1c add server behaviour and protocol features with no command-line surface and write no README line. The rows child (A1b-2b-2) writes one README line for the whole live-updates feature."
