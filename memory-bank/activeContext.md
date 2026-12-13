@@ -19,6 +19,7 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 
 ## Log
 
+- 2026-12-13 ~23:55Z — Seeder overwrite fix LANDED `3bf63e56`: an unclear answer from Vault now stops the seeding instead of replacing a password. 778 related tests green, 9 of 9 breakages caught, real throwaway Vault checked. Duet's review of the Vault login checked (no path writes root; 6 points to fix); operator: a failed cancel of the old token is a warning, the switch counts as a success. Next: root token argv fix to Luna, then one spec for the review findings (blocks the hub update). Ideas added: Hermes waste report, t-rex in Chinese.
 - 2026-12-13 ~23:50Z — Operator: t-rex and the web console should show decision cards like the Infinitary video. Added to the 2026-12-13 workflow row in `docs/ideas.md`; after Thursday, mock-up first.
 - 2026-12-13 ~23:40Z — CI green on the landed Vault login (7 of 7). Astra code review: NOT READY, 8 findings; 3 reproduced, 4 confirmed by reading, 1 already in work. Bug `docs/bugs/2026-12-13-app-cluster-vault-login-review-findings.md`; one fix round after Duet answers, before any hub update. Seeder overwrite fix round 2 at Luna (round 1: no tests, login read too early).
 - 2026-12-13 ~23:25Z — Operator: NVIDIA nanolize (arXiv 2612.10354, NVlabs/nanolize) is "probably good for OOB project". To discuss after Thursday: one trial on a copy of a small OOB repository, in a sandbox, never on k3d-manager; pick the repository with the operator.

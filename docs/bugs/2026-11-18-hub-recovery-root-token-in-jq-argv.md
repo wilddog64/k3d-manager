@@ -1,6 +1,6 @@
 # The hub's Vault root token and unseal keys are passed as process arguments
 
-**Status:** OPEN — spec written and intents approved 2026-12-13; a1 landed `768edec7`; starts when the seeder overwrite fix has landed
+**Status:** OPEN — spec written and intents approved 2026-12-13; dispatched to Luna
 **Priority:** P2
 **Triage:** fix now → v1.50.0, security track, no release slot — operator, 2026-12-13 ("yes"); was v1.47.1, not fixed there
 **Branch:** `k3d-manager-v1.50.0`
@@ -8,7 +8,7 @@
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
 **Classified:** P3 by gemini-4-argon-medium, 2026-11-22; raised to P2 on 2026-12-13 (a security finding is never parked below P2)
-**Waiting on:** dispatch — since 2026-12-13
+**Waiting on:** fix running — since 2026-12-13
 **Intent approval words:** "approve both" (2026-12-13, to: "Do you approve the two checks for the root token fix from my last message?")
 **Intent approved:** operator, 2026-12-13
 **Depends on:** `docs/plans/v1.50.0-security-app-cluster-vault-login-a.md` landed (it changes `scripts/plugins/vault.sh` too)
@@ -108,6 +108,12 @@ interface:
   - scripts/plugins/vault.sh
   - scripts/plugins/hub_recovery.sh
 ```
+
+## Rules for the worker
+
+Write all 8 named tests in this round; a round without them is not finished. Run only `vault_secrets_no_argv.bats`, `vault.bats`, every other bats file that sources
+`vault.sh` or `hub_recovery.sh`, `bats_negation_lint.bats`, and `shellcheck -S warning` on the two plugins. Do not run `make test` or `make test-pytest`; Claude runs the wide set.
+No bats line starts with `! `. Before finishing, restore the pre-fix `vault.sh` and `hub_recovery.sh` once and report which tests go red.
 
 ## What NOT to Do
 
