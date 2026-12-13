@@ -1,11 +1,11 @@
 # `scrub_credentials` does not redact Slack tokens or Slack webhook URLs
 
-**Status:** OPEN — fix spec rev 3 (Fable + Astra rev 1 and Neon rev 2 reviews folded; run by Claude on a clone), 2026-12-12 (Claude); security track (no triage slot needed)
+**Status:** LANDED — 5bdb0a13, 2026-12-13 (Luna built it, Claude verified offline evidence E1); E2 on the hub is still to do
 **Priority:** P2 (proposed; security finding, standing track: never parked below P2)
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-12-13
+**Waiting on:** live check — since 2026-12-13
 **Intent approval words:** "yes" (2026-12-13, answering: "Are you OK with the two checks, one on this Mac and one on m5 after the next hub update, both using made-up passwords? If so, Luna can start on it.")
 **Intent approved:** operator, 2026-12-13
 **Prior art:** grep `xox` docs/bugs — `2026-10-25-dispatch-run-log-not-viewable-from-grafana.md` (read, different component: the dispatch run-log scrubber already has `xox[abpr]-[A-Za-z0-9-]{6,}`; `webhook/redact.py` never got it); `make find-similar-docs` not run
@@ -245,6 +245,8 @@ pre-fix):
 |---|---|
 | `scripts/lib/webhook/redact.py` | two patterns, appended to the `patterns` tuple, one-line replacement condition at line 79 |
 | `scripts/tests/bin/test_redact.py` | constants, new parameters in tests 1-3, two new tests |
+
+Added at landing: `docs/architecture/webhook-server.md` (generated line count of `redact.py`, 112 to 115). The Files table had missed it; operator, 2026-12-13: "approved".
 
 ## Contract readers
 
