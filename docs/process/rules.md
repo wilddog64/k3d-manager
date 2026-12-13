@@ -56,6 +56,10 @@ moved and are not copied here.
   work at a time, and keep only one project in design at a time. Any plan moved into a release names the plan it moves
   out, in the same edit. Why: on 2026-12-13 v1.51.0 held six plans and v1.52.0 seven, from "moved in" notes that
   displaced nothing.
+- **Review rounds are capped (operator, 2026-12-13: "approved").** After two failed reviews of one spec, stop. Claude lists
+  what is still open, and the operator decides each item (fix now, accept, or a follow-up spec), or Claude splits the
+  spec. After three worker stops on one dispatch, Claude rechecks the whole spec against the current code before the next
+  resume. One spec-writing helper at a time unless the work is urgent.
 
 **Blocked on (operator, 2026-11-12):** each grooming records, per open-release plan and queued bug batch, what it is blocked on (`nothing`, `intent`, `dependency`, `file overlap`, `operator input`, `review`) and batches every operator ask into one list, so asks are answered at grooming instead of mid-week. Steps in `/release-groom`.
 
@@ -253,6 +257,14 @@ dispatched tests:
   repo root rather than the real tree, a stub endpoint rather than the live hub, a scratch HOME
   rather than `~/Library/LaunchAgents`. Code under test resolves paths from its own root, never
   from the caller's current directory.
+
+**Flaky tests (operator, 2026-12-13: "approved"):** no sleeps, skips or retries to hide a flake. Find the cause, or
+delete the test and write down why. A bounded wait that checks something did not happen is not a sleep for stability.
+
+**New blocking checks start as warnings (operator, 2026-12-13: "approved"):** a new pre-commit hook or a new refusal in
+`codex-dispatch` ships warn-only, is replayed over recent history (about 200 commits, or the dispatch ledger) to count
+false blocks, and blocks only after a clean replay. Security checks are excepted: they may block from the start.
+
 
 <a id="bug-and-issue-folders"></a>
 ### docs/bugs and docs/issues

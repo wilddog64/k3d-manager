@@ -1781,6 +1781,8 @@ when a release has room; a new idea may be groomed in ahead of them, displacing 
 21. **v1.48.0 plan 5, coordinator rotation trial** (see "Candidate milestone — v1.48.0" above), parked at the groom 2026-12-06 (operator): left out of v1.48.0 by the 2026-12-04 release scope.
 22. **v1.48.0 plan 6 children A2, A3, B and C** (agent behaviour records), parked at the groom 2026-12-06 (operator): left out of v1.48.0 by the 2026-12-04 release scope; child A1 shipped (`17ee02e6`).
 23. [`codex-model-routing-and-efficiency`](plans/codex-model-routing-and-efficiency.md), was v1.52.0 (operator, groom 2026-12-13; over the cap, optional): operator-approved Luna/Astra model routing for Codex and per-task efficiency metrics; no automatic escalation.
+24. **Scheduled outside exposure check with an alert** (idea 2026-12-10, promoted by the operator, groom 2026-12-13; plan not yet written). Security track, so it needs no slot and may start ahead of this order: probe the public addresses from outside on a schedule and alert when a port answers that should not. Prompted by the P0 `2026-12-10-hostinger-monitoring-and-nodeports-open-on-public-ipv4`.
+25. [`console-mac-test-runner`](plans/console-mac-test-runner.md) (idea 2026-12-12, promoted by the operator, groom 2026-12-13): one light test job at a time on the M2, only if the M4 still runs warm.
 
 
 These are the vision items still unshipped. No version numbers committed — a theme becomes a
