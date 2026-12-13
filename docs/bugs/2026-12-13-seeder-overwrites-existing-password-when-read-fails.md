@@ -1,6 +1,6 @@
 # The sandbox seeder replaces an existing Vault password when it cannot read it
 
-**Status:** OPEN — spec written and intents approved 2026-12-13; starts when Vault login a1 has landed
+**Status:** OPEN — spec written and intents approved 2026-12-13; a1 landed `768edec7`, dispatched to Luna
 **Priority:** P2 (loses data, but needs a failed read at the wrong moment, and Vault keeps old versions)
 **Triage:** fix now → v1.50.0 — operator, 2026-12-13 ("go ahead to fix it in v1.50.0")
 **Branch:** `k3d-manager-v1.50.0`
@@ -8,7 +8,7 @@
 **Introduced by:** pre-existing
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-12-13
+**Waiting on:** fix running — since 2026-12-13
 **Intent approval words:** "approved" (2026-12-13, to: "Do you approve these two checks, and stopping setup when the source Vault can't be reached?")
 **Intent approved:** operator, 2026-12-13
 **Policy:** an unreachable source Vault stops the run (operator, 2026-12-13, same answer)
@@ -42,7 +42,8 @@ Throwaway `hashicorp/vault:1.18.3` in dev mode on m4, 2026-12-13, `GET /v1/secre
 ## Change
 
 1. `_vault_kv_exists_impl`: ask `curl` for the HTTP code (`-s -o /dev/null -w '%{http_code}'`, no `-f`). Return 0 for 200, 1 for 404, 2 for anything else. On 2 print
-   the path and the code, never a token.
+   the path and the code, never a token. The two early exits in the same function (no hub login, no temp header file) return 1 today, which now means
+   "missing": both return 2. `curl` failing to connect prints `000` and exits non-zero; read the code, not the exit status. The same holds for change 4.
 2. Every caller has the form `if _vault_kv_exists X; then ... else ...`. The first line of each `else` becomes `[[ $? -eq 1 ]] || return 1`, so an unknown
    answer stops the seeder before it reads, makes or writes anything. 14 places in `scripts/plugins/shopping_cart.sh`.
 3. `bin/cluster-up:1279` (LDAP users): the same check, `exit 1` with a message.
@@ -70,7 +71,7 @@ used only in `scripts/plugins/shopping_cart.sh`, and `_seed_source_data` is its 
 
 ## Tests
 
-1. `an unknown answer for an existing key stops the seeder and writes nothing` (codes 403, 503 and 000, one key in each group)
+1. `an unknown answer for an existing key stops the seeder and writes nothing` (codes 403, 503 and 000, one key in each group; also a failed `mktemp` for the header file)
 2. `a missing key is still created and a found key is still reused`
 3. `an unreachable source Vault stops the seeder instead of making a new password or a Stripe placeholder`
 4. `a source Vault that does not have the key still falls back as before`
