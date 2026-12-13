@@ -1,6 +1,6 @@
 # `/ask` Claude answer reasons from a stale failed job, guesses the wrong Vault namespace and suggests `kubectl exec`
 
-**Status:** LANDED — `31a894e2`, `b03869c4`, `495308fd` (v1.50.0)
+**Status:** VERIFIED — fixed by `31a894e2`, `b03869c4`, `495308fd` (v1.50.0)
 **Priority:** P2
 **Classified:** P2 by Neon (gemini-4-neon-medium), 2026-12-06 — stale context, wrong namespace, unsafe suggestion; raised from P3 (operator accepted)
 **Triage:** fix now → v1.49.0 (operator, groom 2026-12-06)
@@ -8,7 +8,6 @@
 **Introduced by:** unknown
 **Should have been caught by:** unknown
 **Introducing change reviewed:** unknown
-**Waiting on:** live check — since 2026-12-13
 **Prior art:** `docs/bugs/2026-12-05-ask-claude-not-logged-in-on-hub.md` (same session, the fix that preceded this) — different root cause
 
 ## Evidence (Slack, 2026-12-05, first `/ask` after the m5 re-login)
@@ -39,3 +38,6 @@
 
 The prompt names the Vault namespace and the read-only seal command, forbids `kubectl exec`, and adds job context only when asked
 (`scripts/lib/webhook/agent.py:51`); refusals are recorded in the job folder. Live proof: ask `/ask what is the vault status on the hub?` once.
+
+Live, 2026-12-13 (operator screenshot): the same question in Slack was answered from live data with the right namespace (`secrets`, pod `vault-0`), the seal
+state and the watchdog job, with no old job mentioned and no `kubectl exec` suggested.
