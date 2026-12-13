@@ -20,8 +20,13 @@ before it named an environment variable and a local port, and its guess (a tunne
 `scripts/lib/webhook/lifecycle.py`: `_run_cluster` (`Command exit`, then the output excerpt) and `_run_cluster_resume`; `traceback.format_exc()` is
 written into the job output that the excerpt is taken from.
 
-## Wanted (wording to be confirmed with the operator)
+## Wanted (wording approved)
 
-One plain line per outcome, for example "gcp is down", "gcp could not be torn down: no GCP sandbox is set up on the hub", "aws is up". The message must
-not claim a state that was not checked. The full log stays in the job folder on the hub; the post gives only the job id. Same rule for the analysis
-post. Natural home: Slack admin child 2, which changes the same files.
+Operator, 2026-12-13: "yes", to "Is that wording OK, or would you like it changed?" after these three messages:
+
+1. It works: "✅ gcp is down" (or "✅ aws is up" after a `cluster-up`).
+2. Nothing to tear down: "ℹ️ gcp: nothing to tear down, no GCP sandbox is set up".
+3. It fails: "❌ gcp could not be torn down. Log: job <id>".
+
+No make output, no Python error, no file names. The message must not claim a state that was not checked. The full log stays in the job folder on the
+hub. The automatic failure analysis was not part of the question: ask whether it stays. Planned with Slack admin child 2, which changes the same files.
