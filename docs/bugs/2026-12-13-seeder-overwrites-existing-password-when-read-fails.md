@@ -1,6 +1,6 @@
 # The sandbox seeder replaces an existing Vault password when it cannot read it
 
-**Status:** OPEN — spec written 2026-12-13, intents not approved yet
+**Status:** OPEN — spec written and intents approved 2026-12-13; starts when Vault login a1 has landed
 **Priority:** P2 (loses data, but needs a failed read at the wrong moment, and Vault keeps old versions)
 **Triage:** fix now → v1.50.0 — operator, 2026-12-13 ("go ahead to fix it in v1.50.0")
 **Branch:** `k3d-manager-v1.50.0`
@@ -8,7 +8,10 @@
 **Introduced by:** pre-existing
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-13
+**Waiting on:** dispatch — since 2026-12-13
+**Intent approval words:** "approved" (2026-12-13, to: "Do you approve these two checks, and stopping setup when the source Vault can't be reached?")
+**Intent approved:** operator, 2026-12-13
+**Policy:** an unreachable source Vault stops the run (operator, 2026-12-13, same answer)
 **Prior art:** `docs/bugs/2026-09-20-seed-clobbers-real-payment-secrets.md` (found by slug) — read, different root cause: that fix added the existence check, which this bug defeats.
 Similarity search: best 0.82 `docs/bugs/2026-07-07-acg-up-vault-kv-put-swallows-http-status.md`, same helper family, the write side
 
