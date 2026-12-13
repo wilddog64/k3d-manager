@@ -1,6 +1,6 @@
 # Hermes says "resolved" and withdraws a repair while the fault is still there
 
-**Status:** OPEN — fix spec rev 3 DRAFT, 2026-12-12 (Claude); rev 2 failed blind review (Astra: A and B not ready; Fable: ready with 2 blocking fixes), so the design was simplified instead of patched; proven offline on a prototype (three children, 54 test cases, 38 mutants); evidence intents not yet approved
+**Status:** OPEN — fix spec rev 3 DRAFT, 2026-12-12 (Claude); rev 2 failed blind review (Astra: A and B not ready; Fable: ready with 2 blocking fixes), so the design was simplified instead of patched; proven offline on a prototype (three children, 67 test cases, 45 mutants); evidence intents not yet approved
 **Priority:** P2 (proposed; Neon classifies)
 **Introduced by:** pre-existing
 **Should have been caught by:** review
@@ -44,6 +44,7 @@ The reviews found one root cause behind many defects: **stored offers were silen
 | A2: a cleared or replaced offer revived with its old nonce (Astra) | A: no nonce across a cleared reading or an earlier action id | A test 2 |
 | B1: a replayed resolved card contradicted the current state (Astra) | B: nothing stored; resolved text composed from current state | B tests 3, 10 |
 | B2: attempts never ended inside an incident (Astra) | C | C tests 1, 2 |
+| Coordinator probes on rev 3: P1 text card repeated every poll with no drain; P2, P5 resolve forgot human attempts; a target inside the command (run, host) | B (`texted` in the no-drain path), C (resolve keeps human attempts; an attempt covers its action id) | B test 16, C tests 12 to 14 |
 | B3: automatic r5 dead button, silent run, legacy attempt treated as human (Astra) | A (run before offers, offer removed), C (seed from audit) | A test 12, C test 8 |
 | B4: lost lapse note after resolve (Astra) | B: unconfirmed offers kept and noted once | B test 6 |
 | B5: a re-sample swallowed an incident opening (Astra, Fable) | A: read-only re-sample | A tests 9, 10 |
@@ -67,24 +68,24 @@ The reviews found one root cause behind many defects: **stored offers were silen
 
 ## Evidence
 
-Prototype: `/private/tmp/claude-501/s/637390814052/scratchpad/v3/` (`base` = `b26a4694`, tags `childA`, `childB`, `childC`; `work` is the tree). Results, all in git-initialised clones, run one at a time with `nice`:
+Prototype: `/private/tmp/claude-501/s/637390814052/scratchpad/v4/` (`base` = `e04a6aac`, tags `childA`, `childB`, `childC`; `work` is the tree). Results, all in git-initialised clones, run one at a time with `nice`:
 
 | Stage | Hermes suite plus `test_cloud_approval.py` | New cases | New cases red pre-fix | Mutants |
 |---|---|---|---|---|
-| base | 519 plus cloud approval | | | |
-| A | 582 passed | 27 | 27 of 27 | 15 (A7 equivalent, see child A) |
-| B | 602 passed | 22 | 20 of 22 (2 negative controls) | 14 |
-| C | 613 passed | 11 | 6 of 11 (5 negative controls) | 10 |
+| base e04a6aac | 595 passed | | | |
+| A | 622 passed | 27 | 27 of 27 | 15 (A7 equivalent, see child A) |
+| B | 644 passed | 24 | 22 of 24 (2 negative controls) | 15 |
+| C | 660 passed | 16 | 11 of 16 (5 negative controls) | 15 |
 
-The pre-fix check for each stage uses the tree of the previous stage plus the new test file only. Blocks re-applied on a fresh copy of the base: see "Fresh-copy check" below. Real code size (production files only, net added lines over the base): bin/k3dm-hermes about +80, repairs.py about +120, approvals.py 0, about 200 lines in all, against about 400 in rev 2 (240 plus 160). Tests grew by one shared harness (`offer_world.py`) that drives the real `_poll_cycle`; its absence in rev 2 hid the defects.
+The pre-fix check for each stage uses the tree of the previous stage plus the new test file only. Blocks re-applied on a fresh copy of the base: see "Fresh-copy check" below. Real code size (production files only, net added lines over the base): bin/k3dm-hermes about +84, repairs.py about +134, approvals.py 0, about 220 lines in all (the action-id rule added about 12 lines in repairs.py), against about 400 in rev 2 (240 plus 160). Tests grew by one shared harness (`offer_world.py`) that drives the real `_poll_cycle`; its absence in rev 2 hid the defects.
 
 ## Fresh-copy check
 
-The three docs' blocks (22, 10 and 7 edits or new files) were applied in order to a fresh git-initialised archive of the base commit `b26a4694`; after each child: A 582 passed, B 602 passed, C 613 passed (Hermes suite plus `test_cloud_approval.py`), `ruff check bin/k3dm-hermes scripts/lib/hermes scripts/tests/hermes` clean, and the tree identical to the prototype tag (`diff -r` empty). Regenerate on the landed incident capture A2 commit before dispatch.
+The three docs' blocks (24, 12 and 15 edits or new files) were applied in order to a fresh git-initialised archive of the base commit `e04a6aac` (incident capture A2 landed); after each child: A 622 passed, B 644 passed, C 660 passed (`scripts/tests/hermes`, `scripts/tests/bin/test_host_status.py` and `scripts/tests/bin/test_cloud_approval.py` in one pytest process, so A2's conftest fixture order is exercised), `ruff check bin/k3dm-hermes scripts/lib/hermes scripts/tests/hermes` clean, and the tree identical to the prototype tag (`diff -r` empty). The base alone gives 595 passed.
 
 ## Existing tests changed
 
-Four in child A (three drain tests, `test_recommended_line_on_text_card`), then child B replaces `test_resolved_lists_withdrawn_and_clears` and removes two resolved-text tests together with the text they covered, and changes the stub in two `test_approvals.py` poll tests. `test_resolved_keeps_pending_on_approval_resample` is unchanged: its guarantee holds because the re-sample returns before any offer code runs.
+Four in child A (three drain tests, `test_recommended_line_on_text_card`), one in child C (`test_approve_refuses_second_action_for_already_attempted_key`, renamed `..._second_run_of_the_same_action_already_attempted`, see child C), then child B replaces `test_resolved_lists_withdrawn_and_clears` and removes two resolved-text tests together with the text they covered, and changes the stub in two `test_approvals.py` poll tests. `test_resolved_keeps_pending_on_approval_resample` is unchanged: its guarantee holds because the re-sample returns before any offer code runs.
 
 ## Operator answers (recorded 2026-12-12)
 
@@ -93,6 +94,27 @@ Four in child A (three drain tests, `test_recommended_line_on_text_card`), then 
 - A new attempt is allowed once the fault has cleared and returned.
 - Buttons of a still-open repair keep working.
 - High-impact repairs (r5, r6, r9, r10) stop accepting a button 12 hours after the first offer.
+
+## Behaviours the operator has not explicitly decided
+
+These ship as the recommendation; each is one rule and is shown with the intents.
+
+1. An attempt covers one target (the action id: a CI run, an r2 host; r8's command fixes every drifted pod, so its id is the same for any pod set and a different pod is not offered either until the sensor is healthy again), not the whole kind of repair; and running two targets does not make the first one offerable again until the fault has cleared and returned.
+2. Any change in an identity reading (pods, CI run, host, label) ends an offer and starts a new one with a new button and a new card; a pod set that changes on every poll gives a card on every poll.
+3. A poll gap of more than 30 minutes ends an offer (new button when it returns).
+4. Two repairs that qualify together get two cards, not one card with two buttons (a Slack button press replaces the whole message).
+5. An incident message lists already-shown offers as text and does not repeat their buttons; the older card's buttons keep working.
+6. Closing notes: one note per shown offer that ends, with its reason (cleared, changed, replaced, no data), also during an incident; a replacement card says it replaces the older offer instead.
+7. An offer whose sensor has no data stays, without buttons, listed as "cannot confirm cleared", until it expires, and becomes valid again with the same button if the fault returns with the same reading.
+8. "Recovered" means every sensor of the repair's fault list reported healthy on a poll; unknown, debounced or different readings never count; a fault that clears and returns between two polls is not seen.
+9. A human attempt survives the resolve of an unrelated incident; only the automatic Kine guard attempt is removed at resolve. The CLI `approve` is refused for a held-back repair the same way.
+10. The "did not fix it" note: 15 minutes after the attempt, once per action id, text only, only while the fault still holds, and it is sent again next poll if the post failed.
+11. The automatic Kine guard runs at most once per incident; a run recorded before the upgrade counts.
+12. A press re-samples read-only: it never opens or resolves an incident, runs the guard, captures evidence or posts anything but its own result.
+13. When the interactive card post fails, or no approval drain is configured, the offer is posted once as plain text with the CLI approve line; there is no later card for the same button.
+14. A stale button gets a note that names the newest card only if one was delivered for the current button, otherwise `bin/k3dm-hermes list`.
+15. `compaction_recent` is part of an r5 and r6 offer's identity (an existing test pins it), so a flip re-offers.
+16. The resolved message lists open offers (text, with ids) instead of saying "Nothing to approve".
 
 ## Policy questions
 
@@ -109,6 +131,8 @@ None of the rev 3 rulings changes an operator answer. Two behaviours differ from
 - `compaction_recent` can re-card r5 or r6 after a flip (new nonce, replacement card).
 - A flap gives two messages; a fallback plain-text post carries no button.
 - A fault that clears and returns between two polls is not seen as recovery.
+- A pod set (or other identity field) that changes on every poll gives a card on every poll.
+- Until child C lands, a repair that ran and did not help is offered again when an incident resolves with its fault still holding (the base behaviour); the rule is in C because it needs C's recovery check.
 - No live proof: all evidence is offline on made-up readings. A live check on the hub needs `make hub-deploy` by the operator.
 - The incident capture A2 interplay is design-checked only: its landed code was not available, so the blocks must be regenerated on its commit.
 
