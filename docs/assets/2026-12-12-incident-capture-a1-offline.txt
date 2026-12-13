@@ -1,0 +1,40 @@
+artifact: 0647887bc0fb05a78daefea8236000b206c2c676
+environment: m4, macOS, Homebrew python3, clean environment
+command: pytest test_incident_capture.py three times, pytest scripts/tests/hermes, make lint-python, 23 mutants
+rc: 0
+---
+27 passed in 4.25s
+27 passed in 4.62s
+27 passed in 4.16s
+519 passed in 243.25s (0:04:03)
+All checks passed!
+no process or network code
+
+Mutants on the final file (number = test number in the spec; X1 is extra, for the clean-up flag):
+M1 red [7] ok
+M2 red [5, 6] ok
+M3 red [6] ok
+M4 red [6] ok
+M5 red [8, 14] ok
+M6 red [8] ok
+M7 red [10] ok
+M8 red [9, 11, 15] ok
+M9 red [9, 10, 11, 15] ok
+M10 red [2] ok
+M11 red [3] ok
+M12 red [11] ok
+M13 red [13] ok
+M14 red [9] ok
+M16 red [4] ok
+M17 red [4] ok
+M18 red [1, 13] ok
+M19 red [14] ok
+M20 red [15] ok
+M21 red [15] ok
+M22 red [7] ok
+M23 red [15] ok
+X1 red [6] ok
+not as listed: 0
+
+M2 is also red on test 6: the added all-99-names case catches it.
+The full Hermes suite (519) ran before a one-line clean-up change by Claude; after it the module's 27 tests, the mutants and lint were rerun, and land ran the full Hermes suite again (passed).
