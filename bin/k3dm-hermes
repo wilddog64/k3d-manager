@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Hermes Phase 2: off-hub monitoring with human-approved repairs only."""
 
+import copy
 import json
 import os
 import random
 import re
-import secrets
 import subprocess
 import sys
 import time
@@ -266,7 +266,11 @@ def _alert_delivery_run(command, _additions):
 
 def _run_cycle(state, status_runner=None, may_rotate=False, now=None, state_path=None,
                withdraw_on_resolve=False, capture=True):
-    """Sample the Phase 1 sensors and propose, but never execute, repairs."""
+    """Sample the Phase 1 sensors; only a normal poll (the flag) also correlates, proposes and runs the guard.
+
+    The flag keeps its old name so the poll call does not change. Without it this is a read-only
+    sample for an approval: no incident opens or resolves, no offer changes, nothing automatic runs.
+    """
     webhook = _keychain_secret(WEBHOOK_SERVICE)
     argo_token = _keychain_secret(ARGOCD_SERVICE)
     github = _keychain_secret(GITHUB_SERVICE)
@@ -325,20 +329,22 @@ def _run_cycle(state, status_runner=None, may_rotate=False, now=None, state_path
     ])
     if status_runner is not None:
         records.append(status_checks(status_runner, state))
+    if not withdraw_on_resolve:
+        return records, None
     correlator = Correlator(
         correlation_window=int(os.environ.get("K3DM_HERMES_CORRELATION_WINDOW", "3")),
         daily_budget=int(os.environ.get("K3DM_HERMES_LLM_DAILY_BUDGET", "10")),
         provider=os.environ.get("K3DM_HERMES_LLM_PROVIDER", "gemini"),
     )
     event = correlator.process(records, state)
-    if event and event["kind"] in ("incident", "escalation"):
-        state["incident_nonce"] = secrets.token_hex(8)
     if event and event["kind"] == "resolved":
         attempted = list(state.get("repairs_attempted_this_incident", []))
         state["repairs_attempted_this_incident"] = []
-        state.pop("incident_nonce", None)
+    automatic = repairs.auto_remediate_kine(
+        records, state, _repair_runner,
+        enabled=os.environ.get("K3DM_HERMES_AUTO_KINE_GUARD") == "1")
     withdrawn = []
-    if event and event["kind"] == "resolved" and withdraw_on_resolve:
+    if event and event["kind"] == "resolved":
         withdrawn = [item for item in state.get("pending_repairs", {}).values()
                      if not repairs._expired(item)]
         state["pending_repairs"] = {}
@@ -350,9 +356,6 @@ def _run_cycle(state, status_runner=None, may_rotate=False, now=None, state_path
                              f"Withdrawn: {names}. Nothing to approve; old buttons are refused.")
     else:
         proposals = repairs.propose(records, state)
-    automatic = repairs.auto_remediate_kine(
-        records, state, _repair_runner,
-        enabled=os.environ.get("K3DM_HERMES_AUTO_KINE_GUARD") == "1")
     if automatic:
         event = event or {"kind": "incident", "sensors": ["kine"], "text": "Hermes Kine guard"}
         event["text"] += "\nAutomatic Kine guard: " + automatic["outcome"]
@@ -362,8 +365,12 @@ def _run_cycle(state, status_runner=None, may_rotate=False, now=None, state_path
                  for item in proposals]
         event["text"] += "\nPending allowlisted repairs:\n" + "\n".join(lines)
         event["proposals"] = proposals
-        event["nonce"] = state.setdefault("incident_nonce", secrets.token_hex(8))
     return records, event
+
+
+def _sample(state):
+    """Read the sensors for an approval on a copy, so the poll's own debounce counters stay as they were."""
+    return _run_cycle(copy.deepcopy(state), capture=False)[0]
 
 
 def _bats_run(argv):
@@ -387,11 +394,16 @@ def _drain_approvals(state, relay, drain_url):
     for item in fetch_approvals(drain_url, token):
         action_id = item["action_id"]
         proposal = state.get("pending_repairs", {}).get(action_id)
-        if not proposal or item["nonce"] != state.get("incident_nonce"):
+        if not proposal or not proposal.get("nonce") or item["nonce"] != proposal["nonce"]:
             delete_approval(drain_url, token, action_id)
+            current = [other for other in state.get("pending_repairs", {}).values()
+                       if other.get("key") == action_id.split("-")[0] and other.get("confirmed", True)]
+            post_summary(relay, f"Hermes repair {action_id}: that button is no longer valid; nothing was run. " + (
+                f"The current offer is {current[0]['action_id']}: use its card or bin/k3dm-hermes approve "
+                f"{current[0]['action_id']}." if current else "No offer for it is open."))
             outcomes.append({"action_id": action_id, "outcome": "dropped: stale or unknown approval"})
             continue
-        records_now, _event = _run_cycle(state, capture=False)
+        records_now = _sample(state)
         outcome = repairs.approve(action_id, state, records_now, _repair_runner)
         delete_approval(drain_url, token, action_id)
         result = outcome.get("outcome", "unknown outcome")
@@ -1092,8 +1104,13 @@ def _poll_cycle(state, state_path, now=None, status_runner=_status_run):
         drain_url = ""
     if event:
         if drain_url and event.get("proposals"):
-            blocks = interactive_blocks(event["text"], event["proposals"], event["nonce"])
-            if not post_interactive(relay, event["text"], blocks):
+            blocks = interactive_blocks(event["text"], event["proposals"], "")
+            if post_interactive(relay, event["text"], blocks):
+                for item in event["proposals"]:
+                    entry = state.get("pending_repairs", {}).get(item["action_id"])
+                    if entry:
+                        entry["carded"] = entry["nonce"]
+            else:
                 post_summary(relay, event["text"])
         else:
             post_summary(relay, event["text"])
@@ -1264,10 +1281,10 @@ def main():
     if args:
         action_id = args[1]
         proposal = state.get("pending_repairs", {}).get(action_id, {})
-        records_now, _event = _run_cycle(state, capture=False)
+        records_now = _sample(state)
         outcome = repairs.approve(action_id, state, records_now, _repair_runner)
         if outcome.get("outcome") == "executed":
-            records_after, _event = _run_cycle(state, capture=False)
+            records_after = _sample(state)
             repair = repairs.REPAIRS.get(proposal.get("key"))
             if repair:
                 outcome["post_repair_precondition_cleared"] = not repair["precondition"](

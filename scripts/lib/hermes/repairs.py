@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 import re
+import secrets
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import shlex
@@ -33,6 +34,9 @@ PORT_FORWARD_LABELS = {
 R10_NAMESPACES = ("identity", "monitoring", "cicd")
 R10_NAME = re.compile(r"[a-z0-9]([-a-z0-9]*[a-z0-9])?")
 PROPOSAL_TTL = timedelta(minutes=30)
+KINE_DB_LARGE = 8 * 1024 * 1024 * 1024
+HIGH_IMPACT = frozenset(("r5", "r6", "r9", "r10"))
+HIGH_IMPACT_MAX_OFFER_AGE = timedelta(hours=12)
 
 
 def _git_revision(ref):
@@ -61,8 +65,40 @@ def _expired(proposal):
         return True
 
 
-VOLATILE_DATA_FIELDS = {"kine": frozenset(("last_compaction_ts", "state_db_bytes", "slow_sql_count")),
-                        "reachability": frozenset(("hosts",))}
+VOLATILE_DATA_FIELDS = {
+    "kine": frozenset(("last_compaction_ts", "state_db_bytes", "slow_sql_count")),
+    "reachability": frozenset(("hosts",)),
+    "values_branch": frozenset(("checked", "tracking_head", "stale_apps")),
+    "node_pressure": frozenset(("unreadable",)),
+    "superseded_jobs": frozenset(("unreadable",)),
+}
+VOLATILE_ITEM_FIELDS = {("vault_seal", "pods"): frozenset(("active",)),
+                        ("superseded_jobs", "jobs"): frozenset(("failed_at",))}
+
+
+def _stable(sensor, data):
+    """The part of a reading that identifies the fault: no counts, ages, timestamps or ordering."""
+    kept = {}
+    for key, value in data.items():
+        if key in VOLATILE_DATA_FIELDS.get(sensor, frozenset()):
+            continue
+        if isinstance(value, list):
+            drop = VOLATILE_ITEM_FIELDS.get((sensor, key), frozenset())
+            value = sorted(({k: v for k, v in item.items() if k not in drop} if isinstance(item, dict) else item
+                            for item in value), key=lambda item: json.dumps(item, sort_keys=True))
+        kept[key] = value
+    return kept
+
+
+def _facts(sensor, item):
+    """What a precondition tests in a counter or in free text that _stable drops: only whether it is true."""
+    data, evidence = item.get("data") or {}, item.get("evidence") or ""
+    if sensor == "kine":
+        return {"slow_sql": data.get("slow_sql_count", 0) > 0, "db_large": data.get("state_db_bytes", 0) >= KINE_DB_LARGE}
+    if sensor == "eso":
+        match = re.match(r"(\d+)/(\d+) not synced", evidence)
+        return {"cosign_missing": "cosign-public-key" in evidence.lower(), "few_unsynced": bool(match) and int(match.group(1)) <= 2}
+    return {}
 
 
 def _records_digest(records, reads):
@@ -71,10 +107,8 @@ def _records_digest(records, reads):
         sensor = item.get("sensor")
         if sensor not in reads:
             continue
-        volatile = VOLATILE_DATA_FIELDS.get(sensor, frozenset())
-        data = {key: value for key, value in (item.get("data") or {}).items()
-                if key not in volatile}
-        selected[sensor] = {"sensor": sensor, "status": item.get("status"), "data": data}
+        selected[sensor] = {"sensor": sensor, "status": item.get("status"),
+                            "data": _stable(sensor, item.get("data") or {}), "facts": _facts(sensor, item)}
     encoded = json.dumps(selected, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
     return hashlib.sha256(encoded.encode()).hexdigest()
 
@@ -122,7 +156,7 @@ def _r2_precondition(records, _history, _state):
     return (_status(records, "reachability") == "degraded" and
             reachability.get("data", {}).get("verdict") == "single-service" and
             _status(records, "node_pressure") == "healthy" and
-            _status(records, "data_layer") != "degraded" and bool(_r2_label(records)))
+            _status(records, "data_layer") == "healthy" and bool(_r2_label(records)))
 
 
 def _r3_precondition(records, history, _state):
@@ -145,7 +179,7 @@ def _r5_precondition(records, _history, _state):
     data = kine.get("data", {})
     return (_status(records, "kine") == "degraded" and
             data.get("stale_acg_registration") is True and
-            data.get("state_db_bytes", 0) >= 8 * 1024 * 1024 * 1024)
+            data.get("state_db_bytes", 0) >= KINE_DB_LARGE)
 
 
 def _r1_command(_records):
@@ -347,13 +381,23 @@ def _evidence(records, key):
                      if item.get("sensor") in relevant)
 
 
+def _too_old(offer):
+    if offer.get("key") not in HIGH_IMPACT:
+        return False
+    try:
+        return _utc_now() - _parse_utc(offer["first_offered_at"]) >= HIGH_IMPACT_MAX_OFFER_AGE
+    except (KeyError, TypeError, ValueError):
+        return True
+
+
 def propose(records, state):
-    """Store and return pending allowlisted repair proposals without executing them."""
+    """Build the current offers: an unchanged offer is renewed, any other change starts a new offer."""
     _update_r1_debounce(records, state)
     history = state.setdefault("correlation_history", [])
     pending = state.setdefault("pending_repairs", {})
     attempted = state.setdefault("repairs_attempted_this_incident", [])
-    proposals = []
+    revision = _git_revision("HEAD")
+    current = {}
     for key, repair in REPAIRS.items():
         if key in attempted or not repair["precondition"](records, history, state):
             continue
@@ -361,19 +405,26 @@ def propose(records, state):
         command = shlex.join(argv)
         proposed_at = timestamp()
         action_id = f"{key}-" + hashlib.sha1((key + command).encode()).hexdigest()[:8]
-        proposal = {"action_id": action_id, "key": key, "name": repair["name"],
-                    "command": command, "blast_radius": repair["blast_radius"],
-                    "approve_when": repair["approve_when"], "if_ignored": repair["if_ignored"],
-                    "proposed_at": proposed_at,
-                    "expires_at": (_parse_utc(proposed_at) + PROPOSAL_TTL).isoformat().replace("+00:00", "Z"),
-                    "records_digest": _records_digest(records, repair["reads"]),
-                    "hermes_revision": _git_revision("HEAD"),
-                    "deploy_hub_revision": (_git_revision("refs/remotes/origin/deploy/hub")
-                                             if key == "r9" else ""),
-                    "evidence": _evidence(records, key)}
-        pending[action_id] = proposal
-        proposals.append(proposal)
-    return proposals
+        digest = _records_digest(records, repair["reads"])
+        deploy = _git_revision("refs/remotes/origin/deploy/hub") if key == "r9" else ""
+        earlier = pending.get(action_id) or {}
+        same = bool(earlier.get("nonce")) and not (
+            _expired(earlier) or _too_old(earlier) or earlier.get("records_digest") != digest or
+            earlier.get("hermes_revision") != revision or earlier.get("deploy_hub_revision", "") != deploy)
+        expires_at = (_parse_utc(proposed_at) + PROPOSAL_TTL).isoformat().replace("+00:00", "Z")
+        evidence = _evidence(records, key)
+        if same:
+            current[action_id] = dict(earlier, expires_at=expires_at, evidence=evidence)
+            continue
+        current[action_id] = {"action_id": action_id, "key": key, "name": repair["name"],
+                              "command": command, "blast_radius": repair["blast_radius"],
+                              "approve_when": repair["approve_when"], "if_ignored": repair["if_ignored"],
+                              "proposed_at": proposed_at, "first_offered_at": proposed_at,
+                              "expires_at": expires_at, "records_digest": digest,
+                              "hermes_revision": revision, "deploy_hub_revision": deploy,
+                              "nonce": secrets.token_hex(8), "carded": "", "evidence": evidence}
+    state["pending_repairs"] = current
+    return list(current.values())
 
 
 def _webhook_agent_present():
@@ -397,8 +448,6 @@ def approve(action_id, state, records_now, runner):
         return {"outcome": "refused: action is not allowlisted", "action_id": action_id}
     if key in state.get("repairs_attempted_this_incident", []):
         return {"outcome": "refused: repair already attempted this incident", "action_id": action_id}
-    if _expired(proposal):
-        return {"outcome": "refused: proposal expired", "action_id": action_id}
     current_revision = _git_revision("HEAD")
     if not proposal.get("hermes_revision") or not current_revision or proposal["hermes_revision"] != current_revision:
         return {"outcome": "refused: Hermes code revision changed", "action_id": action_id}
@@ -422,6 +471,10 @@ def approve(action_id, state, records_now, runner):
         return {"outcome": "refused: sensor records changed since proposal", "action_id": action_id}
     if key == "r4" and not env.get("GH_TOKEN"):
         return {"outcome": "skipped: hermes GitHub token unavailable", "action_id": action_id}
+    if _expired(proposal):
+        return {"outcome": "refused: proposal expired", "action_id": action_id}
+    if _too_old(proposal):
+        return {"outcome": "refused: offer older than 12 hours", "action_id": action_id}
     command = shlex.join(argv)
     rc, output = runner(argv, env, repair["cwd"])
     audit = {"action_id": action_id, "command": command, "key": key,

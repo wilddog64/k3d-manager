@@ -1475,7 +1475,7 @@ def test_run_cycle_captures_first_before_other_sensors_and_repairs(monkeypatch, 
     monkeypatch.setattr(k3dm_hermes, "_utcnow", lambda: captured_at)
     state_file = tmp_path / "state.json"
     state = {}
-    k3dm_hermes._run_cycle(state, now=1000.0, state_path=state_file)
+    k3dm_hermes._run_cycle(state, now=1000.0, state_path=state_file, withdraw_on_resolve=True)
     assert log[:2] == ["reachability", "capture"]
     assert log.index("capture") < log.index("eso") and log.index("capture") < log.index("slack_app_config")
     assert log.index("capture") < log.index("repair proposal") and log.index("capture") < log.index("Kine guard")
@@ -1525,7 +1525,7 @@ def test_run_cycle_captures_first_before_other_sensors_and_repairs(monkeypatch, 
     monkeypatch.setattr(k3dm_hermes, "delete_approval", lambda *_: None)
     monkeypatch.setattr(k3dm_hermes.repairs, "approve", lambda *_: {"outcome": "executed"})
     with pytest.raises(StopCycle):
-        k3dm_hermes._drain_approvals({"incident_nonce": "n", "pending_repairs": {"a": {"name": "repair"}}},
+        k3dm_hermes._drain_approvals({"pending_repairs": {"a": {"name": "repair", "nonce": "n"}}},
                                      "relay", "url")
     assert seen == [{"capture": False}]
 
@@ -1984,7 +1984,7 @@ def test_recommended_line_on_text_card(monkeypatch):
     state = {}
     _cycle_with_stubs(monkeypatch, state, {"kind": "incident", "sensors": ["eso"], "text": "incident"})
     monkeypatch.setattr(k3dm_hermes.repairs, "propose", lambda *_: [proposal])
-    _, event = k3dm_hermes._run_cycle(state)
+    _, event = k3dm_hermes._run_cycle(state, withdraw_on_resolve=True)
     assert "Recommended: Approve — " in event["text"] and "If you do nothing: " in event["text"]
 
 

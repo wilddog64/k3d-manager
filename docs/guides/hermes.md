@@ -83,9 +83,7 @@ The relay worker records approval intent in Cloudflare KV; Hermes drains it on i
 up to ~5 minutes later. Every drained action still passes through `approve()`, which re-validates
 the precondition and preserves the one-attempt-per-incident invariant. Approvers are allowlisted by
 Slack user ID, separately from slash-command roles. `/hermes-auth` grants a 10-minute re-auth for one
-Approve or Deny decision. Enforce MFA at the Slack workspace or channel level. Deny dismisses only and
-writes no approval, so Hermes may re-propose the repair. Each incident carries a random nonce, and
-buttons from a previous incident are dropped.
+Approve or Deny decision. Enforce MFA at the Slack workspace or channel level. Deny dismisses only and writes no approval; the offer stays open, without a working button, until the readings, the Hermes revision or its age change. Each repair offer is a fixed snapshot with its own random nonce. It stays valid while every reading Hermes has still matches, the Hermes revision and (r9) the deploy ref are unchanged; any change, a cleared fault, or for r5, r6, r9 and r10 an age of 12 hours ends it and a fresh offer starts (a new card with a new 12 hours). A press is checked against the offer that was shown; an old button is answered with the reason and the current offer.
 
 Operator setup (run in Terminal.app):
 

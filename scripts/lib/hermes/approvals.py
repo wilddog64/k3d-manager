@@ -63,7 +63,7 @@ def interactive_blocks(message, proposals, nonce):
     """Block Kit: the summary plus Approve/Deny buttons carrying '<action_id>|<nonce>'."""
     blocks = [{"type": "section", "text": {"type": "mrkdwn", "text": message[:2900]}}]
     for item in proposals:
-        value = f"{item['action_id']}|{nonce}"
+        value = f"{item['action_id']}|{item.get('nonce') or nonce}"
         detail = f"*{item['name']}* (`{item['action_id']}`)\nBlast radius: {item['blast_radius']}"
         if item.get("approve_when") and item.get("if_ignored"):
             detail += (f"\nRecommended: Approve — {item['approve_when']}. "
