@@ -19,6 +19,7 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 
 ## Log
 
+- 2026-12-13 ~23:25Z — Operator: NVIDIA nanolize (arXiv 2612.10354, NVlabs/nanolize) is "probably good for OOB project". To discuss after Thursday: one trial on a copy of a small OOB repository, in a sandbox, never on k3d-manager; pick the repository with the operator.
 - 2026-12-13 ~23:20Z — "AI Hulud" worm checked (read-only): three Macs, 484 branches of the 27 recently pushed repositories and the GitHub account show no trace. Operator: adversary-checks should cover it; plan stub `docs/plans/adversary-checks-agent-config-files.md`, not before Thursday. Seeder overwrite fix running at Luna as `seeder-overwrite-luna`. Still to start: Astra code review of a1 (`768edec7`) and the Duet prompt.
 - 2026-12-13 ~23:15Z — Vault login a1 LANDED `768edec7`: real-Vault switch passes, 592 related tests green, 23 of 24 deliberate breakages caught (the other is redundant tracing protection). Not live: hub and Hostinger still use the old code, so the holds stay. Next: Astra code review, Duet blind review, seeder overwrite fix, then the root token fix.
 - 2026-12-13 ~23:10Z — Operator rule: no third-party plugins or skill packs; we write our own.
