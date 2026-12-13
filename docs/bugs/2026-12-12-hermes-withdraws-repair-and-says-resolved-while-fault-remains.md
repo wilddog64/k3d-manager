@@ -1,6 +1,6 @@
 # Hermes says "resolved" and withdraws a repair while the fault is still there
 
-**Status:** OPEN — fix spec rev 8 DRAFT, 2026-12-13 (Claude); rev 7 failed blind review (Astra: A ready with fixes, B and C not ready; every reproduced sequence is now a permanent test and fixed except the four listed under Known limits); rev 6 failed blind review again (Astra: B and C not ready; Fable: B and C ready with fixes); the rev 3 review: rev 3 failed blind review (Astra: A, B and C not ready; Fable: A and B ready with fixes, C not ready), rev 4 turned every reproduced failure into a permanent test; proven offline on a prototype (three children, 166 net new cases); evidence intents not yet approved
+**Status:** OPEN — fix spec rev 8, approved, 2026-12-13 (Claude); rev 7 failed blind review (Astra: A ready with fixes, B and C not ready; every reproduced sequence is now a permanent test and fixed except the four listed under Known limits); rev 6 failed blind review again (Astra: B and C not ready; Fable: B and C ready with fixes); the rev 3 review: rev 3 failed blind review (Astra: A, B and C not ready; Fable: A and B ready with fixes, C not ready), rev 4 turned every reproduced failure into a permanent test; proven offline on a prototype (three children, 166 net new cases); evidence intents not yet approved
 **Priority:** P2 (proposed; Neon classifies)
 **Introduced by:** pre-existing
 **Should have been caught by:** review
@@ -9,7 +9,9 @@
 **Branch:** `k3d-manager-v1.50.0`
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch`, three ordered dispatches (A, B, C)
 **Risk:** medium (changes what Hermes posts and which buttons stay valid; executes nothing new: every manual repair still needs a human press and the same `approve()` checks, now against the offer that was shown; the opt-in automatic Kine guard, r5, keeps its own once-per-incident rule)
-**Waiting on:** dispatch — since 2026-12-12 (after incident capture child A2 lands, then A, B, C in order)
+**Waiting on:** dispatch — since 2026-12-13 (A, B, C in order)
+**Intent approval words:** "yes to all" (2026-12-13, to: "**Hermes:** do you approve these checks and all 12 rules, so Luna can build it?", after a plain summary of the checks and the four rules that deserve a thought; the full list is in the parent)
+**Intent approved:** operator, 2026-12-13
 **Prior art:** `docs/bugs/2026-11-18-hermes-approve-repropose-voids-digest-and-expiry-checks.md` (fixed by child A), `docs/bugs/2026-11-18-hermes-resolve-during-approval-resample-skips-withdraw.md` (same area; child A makes the re-sample read-only)
 
 ## What happened
@@ -122,7 +124,7 @@ Rev 8: every precondition of the ten repairs was checked once against the snapsh
 
 ## Evidence
 
-Prototype: `/private/tmp/claude-501/s/637390814052/scratchpad/h8/` (`base` = `e04a6aac`, tags `rA8`, `rB8`, `rC8`; the rev 7 tags are in the older clone `v5`). All in git-initialised clones, run one at a time with `nice`, `PYTHONDONTWRITEBYTECODE=1` and the three credential variables unset:
+Prototype: Claude's scratch clone (`base` = `e04a6aac`, tags `rA8`, `rB8`, `rC8`; the rev 7 tags are in the older clone `v5`). All in git-initialised clones, run one at a time with `nice`, `PYTHONDONTWRITEBYTECODE=1` and the three credential variables unset:
 
 | Stage | Hermes suite plus `test_host_status.py` and `test_cloud_approval.py` (one pytest process) | Net new cases | New cases red pre-fix (previous revision tag plus the new test files) | Mutants |
 |---|---|---|---|---|
@@ -157,7 +159,7 @@ Child A: the foreign-nonce test of its own file now reads through the real fetch
 
 ## Questions for the operator
 
-Twelve rules. Each ships as its recommended answer; the operator confirms or changes it. Plain words, one rule each.
+Twelve rules. **Answered 2026-12-13, operator: "yes to all"** (all twelve as recommended). Plain words, one rule each.
 
 1. After a repair has been run, should Hermes hold back that same repair for the same target (the same CI run, host or set of pods) until the fault has cleared and come back, even when an unrelated incident ends in between? Recommended: yes. The pod-restart repair fixes every drifted pod with one command, so a different pod waits too.
 2. Should any change in what a card showed (other pods, another CI run or host, another missing key, slow database queries starting or stopping) end the old button and give a new card? Recommended: yes. A set that changes on every check gives a card on every check, up to 12 an hour.

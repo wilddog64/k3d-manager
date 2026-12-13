@@ -35,7 +35,9 @@ Out of scope: `subscribe`, `resync`, the final screen, rows, any new protocol me
 never subscribes is unchanged except that an exit is no longer stranded by a full channel, and shutdown is bounded
 (OQ2).
 
-## OQ2 (open, operator's to answer)
+## OQ2 (answered 2026-12-13)
+
+**Operator, 2026-12-13: "yes to all"**, to: "when it shuts down, should it wait up to 30 seconds for an app that's slow but still reading?" So `SHUTDOWN_DRAIN` stays 30 s.
 
 *How long may shutdown wait for a slow client that is still receiving? Proposed 30 s, then close without `bye` and whatever
 was not yet written is lost.* Code facts: `try_begin_exit(true)` ends the server when the last live pane ends, so
