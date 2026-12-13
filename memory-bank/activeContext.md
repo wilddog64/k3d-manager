@@ -1,5 +1,6 @@
 ## Handoff — 2026-12-11 evening PST — START HERE
 
+2026-12-13 ~15:27Z — adversary-checks slice 3 (what a stranger can reach on our server) rev 1 written; Neon review dispatched. No live run before the provider's support confirms. Hermes child A waits for alert intake A to land (both edit CHANGELOG.md).
 2026-12-13 ~15:25Z — Operator "yes to all": Hermes repair offers intents and all twelve rules; t-rex OQ2 (wait up to 30 s at shutdown); adversary-checks slice 3 may be planned as a slow scan of every TCP port of the operator's own server from a phone hotspot, only after the provider's support confirms. Hermes child A dispatching to Luna.
 2026-12-13 ~15:22Z — Hermes repair offers rev 8 in the repo and verified by Claude: rebuilt from its text (629/670/761 tests pass; 36/42/75 fail on the previous stage's code), applies to today's branch, Astra's sequences rerun, lock proven with two real processes. Intents and twelve rules sent to the operator; then Luna builds A, B, C in order (never A without B on the hub).
 2026-12-13 ~15:16Z — Astra on Slack admin child 1 rev 5: no teardown route for Hostinger or the hub; five blocking gaps in preview, kill retry and audit. Last fix round (rev 6) with the writer, no further full review. Hermes rev 8: Astra's own sequences rerun by Claude, fixed as reported; lock check still running.
