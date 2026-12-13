@@ -1,144 +1,117 @@
 # Hermes says "resolved" and withdraws a repair while the fault is still there
 
-**Status:** OPEN — fix spec rev 2 DRAFT, 2026-12-12 (Claude); two blind reviews folded in; split into two child specs (A and B) after the size rule; proven offline on a prototype (10 + 29 new test cases, 13 + 29 mutants); operator answers recorded; evidence intents not yet approved
+**Status:** OPEN — fix spec rev 3 DRAFT, 2026-12-12 (Claude); rev 2 failed blind review (Astra: A and B not ready; Fable: ready with 2 blocking fixes), so the design was simplified instead of patched; proven offline on a prototype (three children, 54 test cases, 38 mutants); evidence intents not yet approved
 **Priority:** P2 (proposed; Neon classifies)
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
 **Triage:** patch → v1.50.0 (operator, 2026-12-12)
 **Branch:** `k3d-manager-v1.50.0`
-**Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch`, two ordered dispatches
-**Risk:** medium (changes what Hermes posts and which buttons stay valid; executes nothing new: every manual repair still needs a human press and passes the same `approve()` checks, now against the proposal that was shown; the opt-in automatic Kine guard, r5, is the one repair that can run without a press and keeps its own rule)
-**Waiting on:** dispatch — since 2026-12-12 (child A first; child B after A lands)
-**Prior art:** `docs/bugs/2026-11-18-hermes-resolve-during-approval-resample-skips-withdraw.md`, `docs/bugs/2026-11-08-hermes-resolved-message-names-no-sensors.md` (grep on "withdraw") — same area, different cause from their titles, not read in full; `make find-similar-docs` not run
+**Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch`, three ordered dispatches (A, B, C)
+**Risk:** medium (changes what Hermes posts and which buttons stay valid; executes nothing new: every manual repair still needs a human press and the same `approve()` checks, now against the offer that was shown; the opt-in automatic Kine guard, r5, keeps its own once-per-incident rule)
+**Waiting on:** dispatch — since 2026-12-12 (after incident capture child A2 lands, then A, B, C in order)
+**Prior art:** `docs/bugs/2026-11-18-hermes-approve-repropose-voids-digest-and-expiry-checks.md` (fixed by child A), `docs/bugs/2026-11-18-hermes-resolve-during-approval-resample-skips-withdraw.md` (same area; child A makes the re-sample read-only)
 
 ## What happened
 
-Reported by the operator 2026-12-12 ("there are two requests that I missed"). Read from the hub's Hermes log and state, read-only.
+Reported by the operator 2026-12-12 ("there are two requests that I missed"), read from the hub's Hermes log and state, read-only.
 
-Two node-exporter pods kept a stale node address after the hub nodes came back. The `hostnet_drift` sensor was `degraded` with
-the same 2 pods in every reading from 2026-12-10 20:09Z to 2026-12-12 about 12:02Z, 40 hours. Slack said:
+Two node-exporter pods kept a stale node address after the hub nodes came back. The `hostnet_drift` sensor was `degraded` with the same 2 pods in every reading from 2026-12-10 20:09Z to 2026-12-12 about 12:02Z (40 hours). Slack said:
 
 | UTC | Slack | `hostnet_drift` | `ci` |
 |---|---|---|---|
 | 12-10 20:09 | nothing | degraded, 2 pods | healthy |
 | 12-11 19:28 | incident, repair r8 offered | degraded, 2 pods | went red |
 | 12-11 20:41 | "resolved ... without a repair. Withdrawn: r8 ... Nothing to approve" | **still degraded, 2 pods** | went green |
-| 12-12 04:19 | incident, r8 offered | degraded, 2 pods | went red |
 | 12-12 04:46 | "resolved ... Withdrawn: r8" | **still degraded, 2 pods** | went green |
-| 12-12 05:01 | incident, r8 offered | degraded, 2 pods | went red |
-| 12-12 12:01 | r8 approved and executed (rc 0), pods recreated 12:02 | healthy from 12:12 | red |
 
-## Cause (code read at `2e2fe79e`)
+So Hermes withdrew a repair whose condition still held and said there was nothing to approve. A repair that qualifies on its own (r8 here) was also only ever offered inside a two-sensor incident.
 
-- An incident needs two different degraded sensors (`scripts/lib/hermes/correlator.py`, `active = len(contributors) >= 2`). The drift alone
-  opened nothing, so the repair was first offered 23 hours late, when an unrelated CI failure supplied the second sensor.
-- When CI turned green, one sensor was left, so the incident "resolved". `bin/k3dm-hermes:280-290` then clears every pending repair and replaces
-  the correlator's text, which would have said `Still degraded: hostnet_drift`, with "Nothing to approve".
-- The two-sensor rule itself is documented (`docs/guides/hermes.md`, Correlation and reporting). A false "resolved" is not.
+## Why rev 2 failed, and what rev 3 does instead
 
-## Fix options (for triage)
+The reviews found one root cause behind many defects: **stored offers were silently refreshed, stored message texts were replayed later, and approval re-samples changed incident state.** Rev 3 removes the cause:
 
-1. On resolve, withdraw only repairs whose own condition no longer holds; keep the others open, and name in the message what is still degraded.
-2. Offer an allowlisted repair as soon as its own sensor has been degraded past its debounce, without waiting for a second, unrelated sensor. This changes the documented
-   two-sensor rule for repairs only; ordinary single-sensor problems stay silent.
+1. An offer is a fixed snapshot (child A). Any change ends it and starts a new offer with a new nonce.
+2. Nothing stored is replayed. Each poll composes what to say from current state and records delivery (child B). No outbox, no `first_offer`.
+3. A press only samples and validates (child A).
+4. Attempts end on positive evidence of recovery (child C).
 
-## Operator decision (2026-12-12)
+## Findings of both reviews, and where each is closed
 
-Claude asked: "Do you want me to write the fix spec for this Hermes bug with both changes, include it in v1.50.0, get it reviewed by Fable
-and Astra, and send you the intents?" Operator: "approved. for such approval happen can we delivere a text message to me?"
-
-This approves writing the spec with both fix options. It does not approve the evidence intents or a dispatch. The text message is a new
-request; its policy choices (route, night hours, reminders) are asked before that part is specified.
-
-## Operator answers (2026-12-12), recorded
-
-Claude sent a table of the ten repairs (what each does, what its fault looks like, what a card on its own would add) and three choices. The operator replied "yes" to the table and the three choices. What that settles:
-
-- **Offered alone:** r2, r3, r5, r6, r7, r8, r9, r10. **Not alone:** r1, r4.
-- **No data means "cannot confirm cleared":** the repair is kept, without buttons.
-- **A new attempt is allowed once the fault has cleared and returned.**
-- **The buttons of a still-open repair keep working.**
-- `STANDALONE` ships with exactly those eight keys. Each has a test using its real precondition (parametrised); r1 and r4 have one negative control each.
-
-Also told or ruled by the operator or the coordinating session after the blind reviews (these are rulings, not new questions):
-
-- An offer's nonce stays valid only while the action id, `hermes_revision` and `deploy_hub_revision` are unchanged. For r5, r6, r9 and r10 it also ends when the offer is 12 hours old; a fresh card with a new nonce follows. The relay and its expiry are unchanged. (Child A, with the card in child B.)
-- After a failed or ineffective repair the fault stays and nothing is offered; one message, once, says the repair ran, the fault is still there, and it will not be offered again until it clears. (Child B.)
-- The relay is not changed; one message per repair when there is more than one. (Child B.)
-
-## Map of the two children
-
-The first rev was one spec of about 20 new tests plus the review fixes; with the fixes it would be 31 test functions across approvals, posting, resolve and notes, too much for one Luna run. Split in the order they must land:
-
-| | Child A: `docs/plans/v1.50.0-hermes-repair-offers-child-a-approval-binding-and-lifetime.md` | Child B: `docs/plans/v1.50.0-hermes-repair-offers-child-b-resolve-and-offer-behaviour.md` |
+| Finding (review) | Closed by | Test |
 |---|---|---|
-| What | the approval is bound to the proposal that was shown (expiry, revision, digest checks work again); a nonce per proposal with a bounded lifetime; r2 needs a healthy data layer | resolve and offer behaviour: withdraw only what cleared, honest "cannot confirm", eight repairs offered alone, cards during incidents, closing notes, ineffective-repair note, retries |
-| New tests | 10 | 21 functions (29 cases) |
-| Existing tests changed | 3 in `test_approvals.py` (stub signature, nonce, a hermetic stale-nonce test) | 1 in `test_hermes.py` (`test_resolved_lists_withdrawn_and_clears`: stub returns `[]` instead of raising) |
-| Landable alone and safe | yes: nothing about what Hermes posts changes; a renewed nonce shows only a note after a stale press | needs A (per-proposal nonce and `first_offered_at`) |
-| Fixes also | `docs/bugs/2026-11-18-hermes-approve-repropose-voids-digest-and-expiry-checks.md` | the original bug |
+| A1: a normal poll refreshed the digest while keeping the nonce, so an old button ran on changed readings (Astra) | A: digest change ends the offer | A tests 1, 3 |
+| A2: a cleared or replaced offer revived with its old nonce (Astra) | A: no nonce across a cleared reading or an earlier action id | A test 2 |
+| B1: a replayed resolved card contradicted the current state (Astra) | B: nothing stored; resolved text composed from current state | B tests 3, 10 |
+| B2: attempts never ended inside an incident (Astra) | C | C tests 1, 2 |
+| B3: automatic r5 dead button, silent run, legacy attempt treated as human (Astra) | A (run before offers, offer removed), C (seed from audit) | A test 12, C test 8 |
+| B4: lost lapse note after resolve (Astra) | B: unconfirmed offers kept and noted once | B test 6 |
+| B5: a re-sample swallowed an incident opening (Astra, Fable) | A: read-only re-sample | A tests 9, 10 |
+| B6: contradicting card contract (Astra) | B: one rule, stated in B's Purpose, tested | B tests 1, 2, 12 |
+| Fable blocking 1 and 2 (re-sampled state changed incident state; replayed text) | A and B as above | the same |
+| rev 2 code size and the unreachable 12 hour refusal in `approve()` | cut; the 12 hours end the offer in `propose` | A test 5 |
 
-Each child inlines everything its worker needs (design, exact blocks, test file, mutants, acceptance). This doc keeps the evidence, the answers and the map.
+## Field stability of the digest
 
-## Review findings and dispositions (blind reviews of rev 1: Fable READY WITH FIXES, Astra NOT READY)
-
-The reviews are `docs/assets/2026-12-12-hermes-false-resolved-r1-fable-review.md` and `docs/assets/2026-12-12-hermes-false-resolved-r1-astra-review.md`.
-
-| Finding | Disposition |
-|---|---|
-| Astra B1: the re-sample before `approve()` replaces the proposal, so expiry, revision and digest checks are void (also the 2026-11-18 bug) | accepted, confirmed on the base, reproduced red first; child A: `repairs.bind`, `_approve_bound`, `approve(bound=)`; tests 1 to 4 through the real drain and CLI (expired, changed records, changed revision each refused; control executes) |
-| Astra B2 / Fable S5: cleared and superseded proposals keep buttons during an incident | accepted; child B: `reconcile` and `retire_superseded` on every normal poll, closing note via the outbox; re-samples withdraw nothing (tests 14, 18) |
-| Astra B3: r2 with the data layer unknown | accepted; child A: r2 needs `healthy`; no existing test or doc allowed unknown, so nothing is reported as a conflict (test 8) |
-| Astra B4: automatic r5 reset changes policy; wording that every repair needs a press | accepted; child B keeps r5's once-per-incident tracking in `automatic_attempts`; wording corrected here, in the Risk line, in the guide and in the `approvals.py` docstring (test 12) |
-| Astra B5 / Fable S1, S2: failed notification lost; a non-standalone repair loses its button; "no incident open" wording during an incident | accepted; child B: card for any unannounced repair during an incident, worded from the incident, notes kept in a bounded outbox, a failed resolved card keeps its buttons (tests 13, 15, 16) |
-| Astra B6: the stale-nonce test left M6 non-hermetic | accepted; child A changes it (real different nonce, `_run_cycle` raises); the third existing test changed in A |
-| Astra SHOULD: relay replaces the whole message on a press | accepted; the relay is not changed; one message per repair, each marked announced by its own post (test 3, mutant B18) |
-| Astra SHOULD: newly eligible repair at resolve | accepted; `propose` runs at resolve (test 17) |
-| Astra SHOULD: contradictory missing-data text | accepted; the `No data:` clause is merged (test 7, mutant B21) |
-| Astra SHOULD: upgrade behaviour overstated | accepted; stated honestly in child B decision 10 and tested (test 20): old buttons are dropped with a note |
-| Astra SHOULD: pre-fix evidence overstated | accepted; each child says which tests are red for the right reason and which only because a name or state key is missing |
-| Fable S3: lapsed no-data offer wording, returning fault after "cannot confirm" | accepted; own wording (test 8), unconfirmed entries are re-armed so a returning fault gets a card (test 7) |
-| Fable S4: lapse and expiry untested | accepted; tests 8 (lapse) and child A tests 1, 4 (expiry) |
-| Fable S6: N5 red for the wrong reason | accepted; test 10 starts at an incident |
-| Fable S7: "cleared" overstated | accepted; "cleared" means the condition is false with every sensor reporting; the text says "no longer holds on the latest readings; nothing was run" |
-| Fable S8: a flap gives two messages | accepted as a known limit |
-| Fable nits: nonce `None` guard, git stub, E3 proves only what its intent says, stale wording | accepted; guard and mutant A10, `_git_revision` stubbed in both harnesses, E5 intent narrowed, guide and docstring wording |
-| Fable cuts: `incident_nonce` fallback, unused `no_data` | `incident_nonce` and `event["nonce"]` removed with no fallback; `no_data` and `still_degraded` do not exist on the correlator's resolved event (rev 1 assumed them), so they are not used: `_resolved_text` reads the degraded sensors from the readings and merges the `No data:` clause by parsing the event text; `interactive_blocks` keeps its `nonce` argument for its two other callers |
-| Coordinator: keep one named place for the later text message | `_mark_announced` returns each repair shown with `first_offer` (true the first time, false for a re-post after a new nonce), tested (test 21) |
-| Coordinator: offer lifetime and rotation | child A (nonce rules, 12 hours) and child B (card re-post) |
+| Repair | Sensor fields in its digest | Can they differ between two polls of the same fault? | Kept (identity) | Volatile, excluded | Test |
+|---|---|---|---|---|---|
+| r1 | eso, data_layer: status only | no data fields | status | none | not offered alone |
+| r2 | reachability `verdict`, `failed_hosts`; node_pressure `problems`; data_layer status | `failed_hosts` order and set are stable for one fault; node_pressure `unreadable` flips on a transient context failure; incident capture A2 adds per-host `hosts` (codes, latency) | `verdict`, `failed_hosts` (picks the r2 target), `problems` | node_pressure `unreadable`, reachability `hosts` | cases `node_pressure unreadable`, `reachability hosts` (volatile), `failed host identity` (identity) |
+| r3 | reachability | as r2 | `verdict`, `failed_hosts` | `hosts` | same cases |
+| r4 | ci `repo`, `run_id`, `run_url`, `conclusion` | a new run is a new fault; for the same run they do not change | all | none | the run 7 then 8 then 7 sequence |
+| r5, r6 | kine | `state_db_bytes`, `slow_sql_count`, `last_compaction_ts` change on every poll; `compaction_failed`, `stale_acg_registration` are the fault; `compaction_recent` can flip, but an existing test (`test_r5_approval_survives_kine_counters_moving_between_cycles`) pins it in the digest | `compaction_failed`, `stale_acg_registration`, `compaction_recent` | the three counters (already excluded before this change) | cases `kine counters` (volatile), `compaction flag` (identity) |
+| r7 | eso (status), vault_seal `pods` | `name`, `sealed`, `initialized` are the fault; `active` (leader) flips on election | `name`, `sealed`, `initialized` | `active` | case `vault leader flag` |
+| r8 | hostnet_drift `drifted` items | `namespace`, `pod`, `pod_ip`, `node_ip`, `owner_kind` are the fault and the repair target; order can vary, so lists are sorted | all | none (order only) | cases `hostnet pod identity`, and the pods-changed sequence |
+| r9 | values_branch `expected`, `stale` (app, revision) | `checked`, `tracking_head`, `stale_apps` are counts or derived values that move when an app is added or a head moves; `stale` order can vary | `expected`, `stale` | `checked`, `tracking_head`, `stale_apps` | cases `values_branch counts`, `values_branch order`, `stale app identity` |
+| r10 | superseded_jobs `context`, `jobs` (namespace, name, cronjob) | `failed_at` is a timestamp; `unreadable` flips on a transient failure | `context`, `jobs` identity | `failed_at`, `unreadable` | cases `superseded job failed_at`, `superseded job identity` |
 
 ## Evidence
 
-Prototype (not in the repo): `/private/tmp/claude-501/s/637390814052/scratchpad/hermes-v2/`, a git copy of `efdb36ed` with tags `base`, `childA`, `childB`. The blocks in the two children are generated from the tag diffs.
+Prototype: `/private/tmp/claude-501/s/637390814052/scratchpad/v3/` (`base` = `b26a4694`, tags `childA`, `childB`, `childC`; `work` is the tree). Results, all in git-initialised clones, run one at a time with `nice`:
 
-- Existing suite on the base: 492 passed. After child A: 502 passed (10 new). After child B: 531 passed (29 new cases). `ruff check bin/k3dm-hermes scripts/lib/hermes scripts/tests/hermes` clean at each tag; `scripts/tests/bin/test_cloud_approval.py` (a caller of `interactive_blocks`) 36 passed.
-- Blocks tested on a fresh copy of the base, applied exactly as the docs print them (child A on the base, child B on top of A): A edits 20 538 passed in 28.03s | ruff: All checks passed!; A tree differs from tag: no; B edits 14 567 passed in 28.99s | ruff: All checks passed!; B tree differs from tag: no
-- Pre-fix runs and mutants: in each child. Every mutant was applied with a count-equals-1 check and the whole `scripts/tests/hermes` suite was run; the tables list the red tests as observed.
-- Not run: `make test-pytest`, `make lint-python` as a whole, any live check.
+| Stage | Hermes suite plus `test_cloud_approval.py` | New cases | New cases red pre-fix | Mutants |
+|---|---|---|---|---|
+| base | 519 plus cloud approval | | | |
+| A | 582 passed | 27 | 27 of 27 | 15 (A7 equivalent, see child A) |
+| B | 602 passed | 22 | 20 of 22 (2 negative controls) | 14 |
+| C | 613 passed | 11 | 6 of 11 (5 negative controls) | 10 |
 
-## Existing tests changed (4 in total)
+The pre-fix check for each stage uses the tree of the previous stage plus the new test file only. Blocks re-applied on a fresh copy of the base: see "Fresh-copy check" below. Real code size (production files only, net added lines over the base): bin/k3dm-hermes about +80, repairs.py about +120, approvals.py 0, about 200 lines in all, against about 400 in rev 2 (240 plus 160). Tests grew by one shared harness (`offer_world.py`) that drives the real `_poll_cycle`; its absence in rev 2 hid the defects.
 
-Child A: `test_approvals.py::test_drain_stale_nonce_drops_and_deletes`, `::test_drain_happy_path_approves_deletes_and_posts`, `::test_drain_posts_refusal_reason`. Child B: `test_hermes.py::test_resolved_lists_withdrawn_and_clears`. `test_resolved_keeps_pending_on_approval_resample` (the deliberate behaviour) is unchanged and pinned.
+## Fresh-copy check
+
+The three docs' blocks (22, 10 and 7 edits or new files) were applied in order to a fresh git-initialised archive of the base commit `b26a4694`; after each child: A 582 passed, B 602 passed, C 613 passed (Hermes suite plus `test_cloud_approval.py`), `ruff check bin/k3dm-hermes scripts/lib/hermes scripts/tests/hermes` clean, and the tree identical to the prototype tag (`diff -r` empty). Regenerate on the landed incident capture A2 commit before dispatch.
+
+## Existing tests changed
+
+Four in child A (three drain tests, `test_recommended_line_on_text_card`), then child B replaces `test_resolved_lists_withdrawn_and_clears` and removes two resolved-text tests together with the text they covered, and changes the stub in two `test_approvals.py` poll tests. `test_resolved_keeps_pending_on_approval_resample` is unchanged: its guarantee holds because the re-sample returns before any offer code runs.
+
+## Operator answers (recorded 2026-12-12)
+
+- r2, r3, r5, r6, r7, r8, r9, r10 are offered on their own; r1 and r4 are not.
+- No data means "cannot confirm cleared": the offer stays without buttons.
+- A new attempt is allowed once the fault has cleared and returned.
+- Buttons of a still-open repair keep working.
+- High-impact repairs (r5, r6, r9, r10) stop accepting a button 12 hours after the first offer.
 
 ## Policy questions
 
-Asked of the operator before the spec was finished (`docs/process/rules.md`, Policy questions); the answers above settle the seven rev 1 questions:
+None of the rev 3 rulings changes an operator answer. Two behaviours differ from rev 2 and are shown to the operator in the intents rather than asked: an incident message lists already-shown offers as text and does not repeat their buttons; and two repairs that qualify together get two cards (a Slack button press replaces the whole message, so one message per repair is needed). Shipped with these recommendations; each is one rule in `_post_notices`.
 
-1. r1 alone: no. 2. r4 alone: no. 3. r3 and r7 alone: yes. 4. r5, r6, r9, r10 alone: yes. 5. no data at resolve: keep without buttons. 6. a new attempt once the fault has cleared and returned: yes. 7. buttons of a still-open repair keep working: yes. (The operator's recorded reply was "yes" to Claude's table and three choices; the table's recommendations were the answers above.)
+## Rulings I think are wrong or incomplete (with evidence)
 
-New, from rev 2, shipped with the recommendation and listed in child B (a different answer changes one constant or message): closing notes during an incident; the 15 minutes before "did not fix it" is said; two repairs get two messages.
-
-The text message to the operator when an approval is needed (the operator's "can we deliver a text message") is still not specified: its route, night hours and reminders are policy questions to ask before that part is written. `_mark_announced` is its place.
-
-## Acceptance
-
-Each child carries its own `## Acceptance` with plain-language intents; neither is approved yet (no "Intent approved" line is written). The bug is `LANDED` when both children have landed, and `LIVE-VERIFIED` after child B's live evidence (E5) is seen on the hub.
+- `compaction_recent` is in the digest (ruling 3 wants volatile fields excluded) only because `test_r5_approval_survives_kine_counters_moving_between_cycles` pins it as part of the fault identity. Excluding it needs that test changed by the operator's decision; I left it and listed it as a known limit.
+- The flag `withdraw_on_resolve` of `_run_cycle` is reused to mean "normal poll" so that incident capture A2's `capture=False` callers and its test 5 stay valid. The name is now misleading; a rename is a later, separate change.
+- The guard `not proposal.get("nonce")` in the drain is unreachable through the real poll (A7 is equivalent); I kept it as a defence against a `KeyError`.
 
 ## Known limits
 
-- Not proven: behaviour on the real hub, the look of the cards in Slack (blocks come from the unchanged `interactive_blocks`), the relay (unchanged, not run).
-- Child A alone does not re-post a card when a nonce is renewed; only a note after a stale press. Child B adds the card.
-- A fault that flaps is offered again each time: two messages per flap.
-- The resolved note is still not posted when the resolve is consumed by an approval re-sample (child B sweeps the stale entries on the next poll; the missed note is P3, unchanged root cause).
-- A fallback plain-text post of a card counts as shown but has no buttons (as today).
+- `compaction_recent` can re-card r5 or r6 after a flip (new nonce, replacement card).
+- A flap gives two messages; a fallback plain-text post carries no button.
+- A fault that clears and returns between two polls is not seen as recovery.
+- No live proof: all evidence is offline on made-up readings. A live check on the hub needs `make hub-deploy` by the operator.
+- The incident capture A2 interplay is design-checked only: its landed code was not available, so the blocks must be regenerated on its commit.
+
+## What was run
+
+All commands were run on the Mac in the scratchpad prototype; none touched the hub, Slack or the network. Mutants A1 to B13 ran the whole Hermes suite (four at a time, before the instruction to run one at a time); B14, B15 and C1 to C9 ran the affected test file only, one at a time under `nice`. The final per-stage suites and pre-fix runs were one at a time under `nice`.
