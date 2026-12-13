@@ -12,6 +12,15 @@ from webhook import redact, status
 from webhook import job_output, lifecycle
 
 
+_XOX = "xo" + "x"
+_XAPP = "xa" + "pp"
+_HOOKS = "hooks." + "slack.com"
+_PATH = "T00000000/B00000000/EXAMPLE" + "example1234"
+_BOT = _XOX + "b-123-456-EXAMPLE" + "abc"
+_HOOK_URL = "https://" + _HOOKS + "/services/" + _PATH
+_MARKER = "***REDACTED***"
+
+
 def test_tildify_home_replaces_home_prefix(monkeypatch):
     monkeypatch.setenv("HOME", "/Users/k3dm-fake-home")
     assert os.environ["HOME"] == "/Users/k3dm-fake-home"
@@ -67,6 +76,37 @@ def test_tildify_home_keeps_other_paths(monkeypatch):
     ("Stripe sk_test_testvalue", "Stripe ***REDACTED***"),
     ("GitHub ghp_githubvalue", "GitHub ***REDACTED***"),
     ("GitHub github_pat_githubvalue", "GitHub ***REDACTED***"),
+    ("bot " + _BOT, "bot " + _MARKER),
+    ("user " + _XOX + "p-12-34-EXAMPLE" + "abc", "user " + _MARKER),
+    ("refresh " + _XOX + "e-1-EXAMPLE" + "abcdef", "refresh " + _MARKER),
+    ("rotating " + _XOX + "e." + _XOX + "p-1-EXAMPLE" + "abc", "rotating " + _MARKER),
+    ("app " + _XAPP + "-1-A0EXAMPLE-1234-abcdef", "app " + _MARKER),
+    ('appjson "line1\\n' + _XAPP + '-1-A0EXAMPLE-1234-abcdef"', 'appjson "line1\\n' + _MARKER + '"'),
+    ("appansi \x1b[31m" + _XAPP + "-1-A0EXAMPLE-1234-abcdef\x1b[0m", "appansi \x1b[31m" + _MARKER + "\x1b[0m"),
+    ("cookie " + _XOX + "d-abc%2BSECRETTAIL" + "SECRETTAIL", "cookie " + _MARKER),
+    ("floor " + _XOX + "b-abcdef", "floor " + _MARKER),
+    ("text=hello%20" + _BOT, "text=hello%20" + _MARKER),
+    ('json "line1\\n' + _BOT + '"', 'json "line1\\n' + _MARKER + '"'),
+    ("SLACK_" + _BOT, "SLACK_" + _MARKER),
+    ("ansi \x1b[31m" + _BOT + "\x1b[0m", "ansi \x1b[31m" + _MARKER + "\x1b[0m"),
+    ("post " + _HOOK_URL + " failed", "post https://" + _HOOKS + "/" + _MARKER + " failed"),
+    ("wf https://" + _HOOKS + "/workflows/T0/A0/1/EXAMPLE" + "x", "wf https://" + _HOOKS + "/" + _MARKER),
+    ("trig https://" + _HOOKS + "/triggers/T0/1/EXAMPLE" + "x", "trig https://" + _HOOKS + "/" + _MARKER),
+    ("cmd https://" + _HOOKS + "/commands/T0/123/EXAMPLE" + "x", "cmd https://" + _HOOKS + "/" + _MARKER),
+    ("act https://" + _HOOKS + "/actions/T0/123/EXAMPLE" + "x", "act https://" + _HOOKS + "/" + _MARKER),
+    ("app https://" + _HOOKS + "/app/T0/123/EXAMPLE" + "x", "app https://" + _HOOKS + "/" + _MARKER),
+    ("upper https://" + _HOOKS.upper() + "/services/" + _PATH, "upper https://" + _HOOKS.upper() + "/" + _MARKER),
+    ("angle <" + _HOOK_URL + "> down", "angle <https://" + _HOOKS + "/" + _MARKER + "> down"),
+    ("quote sh '" + _HOOK_URL + "' failed", "quote sh 'https://" + _HOOKS + "/" + _MARKER + "' failed"),
+    ("port https://" + _HOOKS + ":443/services/" + _PATH, "port https://" + _HOOKS + ":443/" + _MARKER),
+    ("gov https://hooks.slack-gov.com/services/" + _PATH, "gov https://hooks.slack-gov.com/" + _MARKER),
+    ("jsonesc https:\\/\\/" + _HOOKS + "\\/services\\/T0\\/B0\\/EXAMPLE" + "x",
+     "jsonesc https:\\/\\/" + _HOOKS + "\\/" + _MARKER),
+    ("urlenc https%3A%2F%2F" + _HOOKS + "%2Fservices%2FT0%2FB0%2FEXAMPLE" + "x",
+     "urlenc https%3A%2F%2F" + _HOOKS + "%2F" + _MARKER),
+    ('{"url":"' + _HOOK_URL + '","ok":true}', '{"url":"https://' + _HOOKS + "/" + _MARKER + '","ok":true}'),
+    ("(see " + _HOOK_URL + ").", "(see https://" + _HOOKS + "/" + _MARKER + ")."),
+    ("<" + _HOOK_URL + "|relay> down", "<https://" + _HOOKS + "/" + _MARKER + "|relay> down"),
 ])
 def test_credential_shapes_are_scrubbed(line, expected):
     assert redact.scrub_credentials(line) == expected
@@ -79,6 +119,13 @@ def test_credential_shapes_are_scrubbed(line, expected):
     "image sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
     "secretName: app-tls",
     "items.abcdefghijklmnopqrstuvwxyz0123",
+    _XOX + "o-hugs",
+    _XOX + "o-hello",
+    "the " + _XAPP + "-launcher binary",
+    _XAPP + "-store-release",
+    "see https://api.slack.com/messaging/webhooks",
+    _HOOKS + " is the relay host",
+    "https://" + _HOOKS + "/ is up",
 ])
 def test_non_credentials_are_unchanged(line):
     assert redact.scrub_credentials(line) == line
@@ -90,6 +137,7 @@ def test_non_credentials_are_unchanged(line):
     "ASIA1234567890ABCDEF", "aws_secret_access_key=abc123", "aws_session_token=abc123",
     "client-key-data: abc123", "client-certificate-data: abc123",
     "-----BEGIN RSA PRIVATE KEY-----\nabc123\n-----END RSA PRIVATE KEY-----",
+    _BOT, _HOOK_URL,
 ])
 def test_tier2_secrets_are_redacted_across_output_surfaces(tmp_path, secret):
     job_dir = tmp_path / "job"
@@ -109,6 +157,55 @@ def test_tier2_secrets_are_redacted_across_output_surfaces(tmp_path, secret):
     assert lifecycle._sanitize_cluster_output("password is required", lambda value: value) == "password is required"
     assert triage_redact("password is required") == "password is required"
     assert (job_dir / "make.log").read_text() == secret
+
+
+@pytest.mark.parametrize("secret, tail", [
+    (_BOT, "EXAMPLE" + "abc"),
+    (_HOOK_URL, "EXAMPLE" + "example1234"),
+    ("https://" + _HOOKS + "/commands/T0/123/EXAMPLE" + "tail99", "EXAMPLE" + "tail99"),
+])
+def test_slack_secret_tails_are_absent_from_output_surfaces(tmp_path, secret, tail):
+    job_dir = tmp_path / "job"
+    job_dir.mkdir()
+    (job_dir / "target").write_text("e2e-sandbox")
+    (job_dir / "make.log").write_text(secret)
+    (job_dir / "status").write_text("success")
+
+    from hermes.e2e_triage import redact as triage_redact
+
+    for surface in (
+        job_output.read_job_output(job_dir),
+        lifecycle._sanitize_cluster_output(secret, lambda value: value),
+        triage_redact(secret),
+    ):
+        assert tail not in surface
+        assert secret not in surface
+
+
+def test_slack_webhook_redaction_keeps_json_and_xml_parseable():
+    import json
+    import xml.dom.minidom
+
+    payload = json.dumps({"url": _HOOK_URL, "ok": True, "next": "keepme"})
+    assert _PATH in payload
+    cleaned = redact.scrub_credentials(payload)
+    assert _PATH not in cleaned
+    assert json.loads(cleaned) == {"url": "https://" + _HOOKS + "/" + _MARKER, "ok": True, "next": "keepme"}
+
+    nested = json.dumps({"log": payload, "next": "keepme"})
+    cleaned = redact.scrub_credentials(nested)
+    assert _PATH not in cleaned
+    assert json.loads(json.loads(cleaned)["log"])["next"] == "keepme"
+
+    document = (
+        '<testsuite><testcase name="a"><failure message="POST ' + _HOOK_URL + '">POST ' + _HOOK_URL + '</failure></testcase>'
+        '<testcase name="b"/></testsuite>'
+    )
+    assert _PATH in document
+    cleaned = redact.scrub_credentials(document)
+    assert _PATH not in cleaned
+    parsed = xml.dom.minidom.parseString(cleaned)
+    assert [node.getAttribute("name") for node in parsed.getElementsByTagName("testcase")] == ["a", "b"]
 
 
 def test_sensitive_key_vocabulary_tracks_shell_sensitive_flags():

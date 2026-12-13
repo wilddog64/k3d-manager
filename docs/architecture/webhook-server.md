@@ -98,7 +98,7 @@ imports.
 | `webhook/notify_routes.py` | 75 | Parse and load the operator's Slack notification route allowlist. | `auth`, `cloud_actions` |
 | `webhook/policy.py` | 245 | Authorization, audit, and request-rate policy for k3dm-webhook. | `config`, `make_targets` |
 | `webhook/proc.py` | 90 | Fork-safe subprocess primitive for k3dm-webhook. | - |
-| `webhook/redact.py` | 112 | Scrub credential-shaped values from untrusted command output. | - |
+| `webhook/redact.py` | 115 | Scrub credential-shaped values from untrusted command output. | - |
 | `webhook/render.py` | 144 | Slack response/rendering helpers for k3dm-webhook. | `config`, `log`, `redact` |
 | `webhook/smoke.py` | 741 | Browser-emulating SSO and service smoke client for k3dm-webhook. | `proc` |
 | `webhook/status.py` | 568 | Read-only cluster status collection and Slack formatting for k3dm-webhook. | `agent`, `commands`, `config`, `proc`, `redact`, `render`, `untrusted`, `vault_status` |
