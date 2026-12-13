@@ -1,5 +1,6 @@
 ## Handoff — 2026-12-11 evening PST — START HERE
 
+2026-12-13 ~01:03Z — Hermes false-"resolved" spec rev 1 reviews: Fable READY WITH FIXES (8 should), Astra NOT READY (6 blocking). Claude confirmed on base code that an expired approval still runs (known P3 from 2026-11-18, now folded in). Rev 2 being written.
 2026-12-13 ~00:49Z — Operator "yes to all": intents and policy answers approved for the Hermes outage check, incident capture A1/A2, alert intake A/B and paper-cut A-D; scrubber-gap fix spec may be written. Dispatching the outage check and incident capture A1 to Luna. Gated: A2 on A1; alert intake and paper-cut C/D on the Slack scrub fix; paper-cut A on the operator's temporary capture entry.
 2026-12-13 ~00:36Z — Operator answered the Hermes false-"resolved" policy questions: "yes" to all recommendations. Offered alone: r2, r3, r5, r6, r7, r8, r9, r10; not alone: r1, r4. No data = "cannot confirm cleared", kept without buttons; an attempt ends at the first cleared reading; buttons of a still-open repair keep working. Copy into the spec's Policy questions at rev 2 (reviews of rev 1 running, spec text frozen until then).
 2026-12-13 ~00:35Z — Hermes false-"resolved" fix spec rev 1 written (12 tests, 16 mutants on a prototype; Claude reran the suite, 504 pass); blind reviews by Fable and Astra started. Seven policy questions for the operator.

@@ -25,3 +25,12 @@ dead in the real flow.
 
 In `propose()`, keep an existing non-expired pending entry (do not overwrite digest/expiry). Test: approve after a records
 change through `_drain_approvals` → refused.
+
+## Reconfirmed 2026-12-12
+
+Astra's blind review of the false-"resolved" fix found it again; Claude confirmed it on the base code with stubbed sensors and a stubbed runner.
+Through `_drain_approvals`, an approval ran (`executed`) when the proposal had expired 60 minutes earlier, when a different pod was drifted, and when the
+Hermes code revision had changed. Still required today: an allowlisted approver, the current incident's nonce, the same command, and a fault that still holds.
+
+Folded into `docs/bugs/2026-12-12-hermes-withdraws-repair-and-says-resolved-while-fault-remains.md` (rev 2, v1.50.0), because that fix keeps buttons alive
+longer, which makes these checks matter more. Proposed priority now P2.
