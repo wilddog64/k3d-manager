@@ -20,6 +20,7 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 
 ## Log
 
+- 2026-12-13 ~19:20Z — Security part a1: Astra's recheck of rev 2 NOT READY (4 blocking, all at the edges); rev 3 folds all 7 findings and takes in the failover profile bug. Waits for the operator's go for the build. Operator asked for an AI-DLC comparison; the earlier one is the 2026-11-30 draft in tech-articles, branch `docs/ai-dlc-comparison`.
 - 2026-12-13 ~19:00Z — Security part a: Astra and Neon found rev 1 NOT READY. Split: a1 (login switch, rev 2 written) and a2 (signing entry, to write). Operator approved publishing a1 and one Astra recheck, slug `review-vault-login-a-r2-astra`. New bug captured: the Vault failover saves the profile before the switch works (P2 proposed).
 - 2026-12-13 ~18:40Z — Security part a: Astra and Neon blind reviews RUNNING (operator: "yes"), slugs `review-vault-login-a-astra` and `review-vault-login-a-neon`. Findings stay in the run folders until the fix is live. New operator goal in `docs/ideas.md`: complain in Slack, get a checked proposal back.
 - 2026-12-13 ~18:15Z — CORRECTION: the Vault failback is not only manual. The hub's failover watchdog runs every 5 minutes and has failed back by itself twice (last 2026-12-10), which would undo the Hostinger containment. Pausing it until part a is live waits for the operator; spec part a gained test 12 for this path.
