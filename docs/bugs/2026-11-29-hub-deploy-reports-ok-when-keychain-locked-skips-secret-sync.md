@@ -35,3 +35,10 @@ and prints "the login keychain is locked or not reachable from this session".
    print one clear warning with the unlock command and continue, or refuse unless an explicit acknowledgement is given.
 2. Count the `unreadable` skips in platform-ops and put them in the summary (`platform-ops ok; secret sync skipped 4
    (Keychain locked)`), with a non-zero or distinct exit if wanted.
+
+## Recurrence — 2026-12-13 (m5, `make hub-deploy REF=82c92514`)
+
+Same result: four `present in Keychain but unreadable` warnings (`k3dm-webhook-token`, `platform-ops-app-rebuild`,
+`platform-ops-git-writer`, `k3dm-platform-ops-slack-url`), then a summary of `platform-ops ok`. After the operator unlocked the
+Keychain, `make platform-ops` ran without warnings and the three printed Secrets were `unchanged`. The bug was triaged to
+v1.49.0 and not fixed there; moving it to v1.50.1 is proposed and waits for the operator.

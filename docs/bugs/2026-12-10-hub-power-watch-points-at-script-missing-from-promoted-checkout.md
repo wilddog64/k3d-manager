@@ -1,6 +1,6 @@
 # Hub m5: the power watch LaunchAgent runs a script the promoted checkout does not have, so the hub has no power watch
 
-**Status:** OPEN — found by Claude 2026-12-10 ~18:50 PST while specifying layers 2-3 of the power-loss bug
+**Status:** VERIFIED — the promoted hub checkout contains the watcher, and it runs on m5 (read by Claude 2026-12-13)
 **Priority:** P2 (proposed; Neon classifies) — the hub, the machine of the 2026-12-10 power-loss incident, gets no
 unplug, low-battery or iMessage notice; workaround: promote a ref that contains the watcher
 **Introduced by:** 2026-12-10 install on m5 from an unpromoted checkout (power watch E3, ~17:40 PST)
@@ -8,7 +8,6 @@ unplug, low-battery or iMessage notice; workaround: promote a ref that contains 
 **Introducing change reviewed:** no
 **Triage:** fix now → v1.50.0 — operator, groom 2026-12-13 ("go with your suggestion")
 **Branch:** k3d-manager-v1.50.0
-**Waiting on:** live check — since 2026-12-13 (the hub checkout at 3c01b48d contains the watcher; confirm the agent runs)
 **Prior art:** not run (embeddings store unreachable: context `k3d-k3d-cluster` missing); exact-slug glob and a grep of
 docs/bugs for deploy/hub + LaunchAgent found no match
 
@@ -51,3 +50,8 @@ branch on the hub produces an agent that breaks at the next reset to `deploy/hub
   `install-power-watch` refuses when the program it would run is missing; `make machine-check` reports any
   `com.k3d-manager.*` LaunchAgent whose program is missing; the hub alerts on it via repo-sync's metrics push.
 - Docs: the howto says to install on the hub only after the commit is on `deploy/hub`.
+
+## Update — 2026-12-13 (Claude, read over ssh on m5)
+
+After `make hub-deploy REF=82c92514`: `launchctl list` shows `com.k3d-manager.power-watch` with last exit 0 (it was 78), profile
+`stationary`, state file written at 12:46 PST, log empty. Not tested: an unplug on m5.
