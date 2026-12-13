@@ -1,6 +1,6 @@
 # The hub's Vault root token and unseal keys are passed as process arguments
 
-**Status:** OPEN — spec written and intents approved 2026-12-13; starts when Vault login a1 has landed
+**Status:** OPEN — spec written and intents approved 2026-12-13; a1 landed `768edec7`; starts when the seeder overwrite fix has landed
 **Priority:** P2
 **Triage:** fix now → v1.50.0, security track, no release slot — operator, 2026-12-13 ("yes"); was v1.47.1, not fixed there
 **Branch:** `k3d-manager-v1.50.0`
@@ -23,10 +23,10 @@ Read in the code, not seen live:
 | Place | What is exposed | When |
 |---|---|---|
 | `scripts/plugins/hub_recovery.sh:75` | root token, `jq --arg` | hub recovery, only when the Secret is missing and the Keychain is used |
-| `scripts/plugins/vault.sh:1754-1755` | root token, `kubectl create secret --from-literal` | first-time Vault setup |
-| `scripts/plugins/vault.sh:1757-1766` | every unseal key, `kubectl create secret --from-literal` | first-time Vault setup |
-| `scripts/plugins/vault.sh:1779-1780` | unseal key, `kubectl exec ... vault operator unseal <key>` | first-time Vault setup |
-| `scripts/plugins/vault.sh:629` | unseal key, same form | each unseal from the cached keys |
+| `scripts/plugins/vault.sh:1764-1765` | root token, `kubectl create secret --from-literal` | first-time Vault setup |
+| `scripts/plugins/vault.sh:1767-1776` | every unseal key, `kubectl create secret --from-literal` | first-time Vault setup |
+| `scripts/plugins/vault.sh:1789-1790` | unseal key, `kubectl exec ... vault operator unseal <key>` | first-time Vault setup |
+| `scripts/plugins/vault.sh:633` | unseal key, same form | each unseal from the cached keys |
 
 A `kubectl exec` argument is also part of the request URL, so an audit log would record the key.
 
@@ -44,7 +44,7 @@ Use the two forms that `scripts/plugins/hub_data.sh` already uses:
    `_vault_exec_stream --stdin` (`hub_data.sh:608`). This form is proven live by the recovery drill.
 3. **Tracing:** the `printf` that feeds a pipe is itself traced. Each function that now holds such a `printf` runs its body with tracing off and restores the
    caller's setting, as `_hub_data_repoint_vault` does (`hub_data.sh:881`).
-4. **Failures:** a failed `jq` or `kubectl` in the new pipelines stops the function with a message that names the Secret and no value. At `vault.sh:629` the
+4. **Failures:** a failed `jq` or `kubectl` in the new pipelines stops the function with a message that names the Secret and no value. At `vault.sh:633` the
    warning still prints Vault's error but drops any line that contains the key (`hub_data.sh:611`). The checks for `invalid key` and
    `failed to decrypt keys from storage` keep working.
 
@@ -62,12 +62,14 @@ Use the two forms that `scripts/plugins/hub_data.sh` already uses:
 
 Readers of the Secrets `vault-root` and `vault-unseal` are unchanged, because names, keys and values stay the same: `_vault_login` and the cached unseal in
 `vault.sh`, `hub_data.sh`, `scripts/etc/vault/unseal-watchdog.yaml.tmpl`, `scripts/lib/webhook/vault_status.py`, `bin/k3dm-orbstack-upgrade`, `bin/dr-drill`.
-Writers: `vault.sh:1754-1766`, `hub_recovery.sh:75`, `hub_data.sh:907-922` (already right).
+Writers: `vault.sh:1764-1776`, `hub_recovery.sh:75`, `hub_data.sh:907-922` (already right).
 
 ## Tests
 
 Stub `kubectl`, `jq` and `security` as programs on `PATH` that record argv and stdin separately; `jq` then runs the real one. Build the fake token and keys
-from pieces. Run under bash 3.2 and bash 5.
+from pieces. Run under bash 5; `vault.sh` uses `declare -Ag` and cannot load in bash 3.2.
+The `kubectl` stub runs the command after `--` with a fake `vault` first on `PATH` that checks its arguments by position and fails on any other form. A stub that
+only searches for text once hid `vault vault policy write` (2026-12-13).
 
 1. `first-time setup passes no root token or unseal key to any program as an argument`
 2. `the vault-root and vault-unseal Secrets keep their names, keys and values` (three keys, one with `+`, `/` and `=`)
@@ -96,7 +98,7 @@ evidence:
     proves: [RT-M1, RT-M2, RT-N1, RT-N2]
     kind: offline
     intent: "Shows that setting up, recovering and unsealing Vault no longer puts the root token or an unseal key where other programs on the Mac can read it, and that everything else works as before."
-    text: "Tests 1 to 8 under both shells, red on pre-fix, one mutant per place."
+    text: "Tests 1 to 8 under bash 5, red on pre-fix, one mutant per place, and one unseal against a throwaway Vault by Claude."
   - id: RT-E2
     proves: [RT-M1, RT-N1]
     kind: live
