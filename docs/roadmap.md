@@ -884,14 +884,11 @@ console ([`promote-authority`](howto/promote-authority.md)) and one live trial p
 (2b live). Found 2026-12-10: the Slack card path assumed to exist did not. Displaced to keep the cap (Claude,
 2026-12-10): `v1.51.0-per-suite-test-metrics` moves to v1.52.0 (not started); the next groom confirms.
 
-**Bug-count questions in plain English.** Slack count questions that miss the regex router are
-translated by the model into a small query object (releases, priority, state, Filed date range),
-validated against a closed schema, and answered by `bug-tally`. The model never sees a bug doc or
-produces a number, and every reply states what was counted. Amended 2026-10-12 (operator): a follow-up in the same
-Slack thread (`ask-docs how about v1.43.2`) reuses the thread's query with the named field changed,
-and count replies list the docs they counted instead of `Sources: none`. Split into a patch release because
-v1.50.0 is at its five-plan cap (Claude, 2026-10-10); it also needs the v1.46.0 Filed date. Scope:
-[`v1.51.0-bug-count-query-translation.md`](plans/v1.51.0-bug-count-query-translation.md).
+**The public agent page stays current** (operator, 2026-12-13: "yes" to moving the bug-count plan and giving this its slot). A check fails the release PR when
+the page no longer matches the repository, in either language; the operator approves the text before it is published. Scope:
+[`v1.51.0-agent-page-stays-current.md`](plans/v1.51.0-agent-page-stays-current.md).
+
+Moved to v1.52.0 (2026-12-13, displaced by the agent page check): the bug-count questions plan.
 
 **Engineering Decision Digest** (operator, 2026-10-11). One digest answers: what did I request,
 which requests became specs, what did Claude and Codex complete, what changed without my explicit
@@ -913,6 +910,18 @@ Bug carried here (triage 2026-10-15): [`repeated-cve-remediation-needs-research`
 v1.51.0 is now **full at 5 of 5 plans**; branch `k3d-manager-v1.51.0` is cut from `main` after v1.50.0 merges.
 
 ### Candidate milestone — v1.52.0
+
+Moved in from v1.51.0 (operator, 2026-12-13). This milestone now holds more than five plans; the next groom orders it.
+
+**Bug-count questions in plain English.** Slack count questions that miss the regex router are
+translated by the model into a small query object (releases, priority, state, Filed date range),
+validated against a closed schema, and answered by `bug-tally`. The model never sees a bug doc or
+produces a number, and every reply states what was counted. Amended 2026-10-12 (operator): a follow-up in the same
+Slack thread (`ask-docs how about v1.43.2`) reuses the thread's query with the named field changed,
+and count replies list the docs they counted instead of `Sources: none`. Split into a patch release because
+v1.50.0 is at its five-plan cap (Claude, 2026-10-10); it also needs the v1.46.0 Filed date. Scope:
+[`v1.51.0-bug-count-query-translation.md`](plans/v1.51.0-bug-count-query-translation.md).
+
 **VectorDB indexing provenance and freshness dashboard** (operator, 2026-10-15): distinguish last attempt, last successful indexing, runtime duration, tracked/fetched Git SHA and last fully indexed SHA; do not infer successful indexing from `noop` or zero backlog. Scope: [`v1.52.0-vectordb-index-provenance-dashboard.md`](plans/v1.52.0-vectordb-index-provenance-dashboard.md). Complements v1.46.0 bounded read-only index diagnostics. v1.52.0 had **2 of 5 plans** before the Gemini usage proposal.
 
 
