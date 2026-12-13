@@ -19,6 +19,7 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 
 ## Log
 
+- 2026-12-13 ~21:20Z — Groom corrections: m4 Slack webhook, public-repo secret scanning and the payment key fallback were already fixed (stale headers). Owed by the operator: run the kept `check-old-credentials.py` against Hostinger; ask the tw-stock host owner about ports 443 and 3000.
 - 2026-12-13 ~21:00Z — Groom finished (operator: "approved"): no inbox idea left; rules adopted (review cap, flaky tests, warn-first checks except security), required reviews still ask first; find-similar-docs bug reopened for v1.50.1 (the make target never worked on m4; workaround `python3 scripts/lib/prior_art_client.py`).
 - 2026-12-13 ~20:30Z — Groom part 1 recorded (operator: "go with your suggestion"): 47 bugs triaged (10 to v1.50.0, 12 to v1.50.1, 16 to v1.51.0, 4 operator actions, 2 other repos, 1 backlog, 2 closed); v1.51.0 and v1.52.0 back to five plans; planning-load rule written. Record: docs/grooming/2026-12-13.md. Ideas follow in the same session.
 - 2026-12-13 ~19:52Z — Hermes child C LANDED 4625d681 (offline_tested: 733 pass, 75 red on the old code, 33 of 33 mutants, 2,000 random histories clean); A, B and C may go to the hub together. Vault login a1: Claude's review found 13 defects in Luna's first build, sent back as round 1 of 2. Operator: groom today in a new session, a Duet blind review of a1 when it is pushed.

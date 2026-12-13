@@ -1,12 +1,12 @@
 # Two committed docs quote what look like real credential values (Jenkins admin, shopping-cart order database)
 
-**Status:** OPEN
+**Status:** OPEN — both docs redacted at HEAD (`8c953fde`, 2026-12-10); owed: is any of the old values still in use
 **Priority:** P2 (security finding, standing track: real-looking values in a public repo's history; services local/dev, Jenkins not deployed, current validity unknown)
 **Introduced by:** 6e7c0ca5 (2026-02-27, Jenkins doc) and faa00331 (2026-05-31, ESO stale-secrets doc)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
 **Triage:** operator action, no release — operator, groom 2026-12-13 ("go with your suggestion")
-**Waiting on:** operator decision — since 2026-12-10
+**Waiting on:** live check — since 2026-12-13 (operator runs the checker against Hostinger)
 **Prior art:** none above threshold (exact-slug glob; find-similar-docs not run: embeddings credential unavailable, Keychain rc 36)
 
 ## Finding (Claude, adversary-checks slice 1 triage, m4, 2026-12-10)
@@ -33,3 +33,8 @@ the old instance is revived.
 ## Exit condition
 
 Both docs redacted; operator has answered whether the order-database password is live and rotated it if so; adversary-checks rerun shows no hit at HEAD for these files.
+
+## Update — 2026-12-13 (Claude, m4)
+
+The values remain in public history. A checker that prints only Secret names is ready for the operator (kept files on m4,
+`check-old-credentials.py`); tested with a stub cluster: no match, a match inside a URL, and an unreadable cluster.

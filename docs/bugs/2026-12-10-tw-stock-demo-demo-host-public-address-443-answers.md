@@ -6,7 +6,7 @@
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown
 **Triage:** operator action, no release — operator, groom 2026-12-13 ("go with your suggestion")
-**Waiting on:** operator decision — since 2026-12-10
+**Waiting on:** operator decision — since 2026-12-10 (ask the host owner about 443 and 3000)
 **Prior art:** none above threshold (exact-slug glob; find-similar-docs not run: Keychain rc 36 in this shell)
 
 ## Finding (Claude, m4, 2026-12-10 ~04:50Z)
@@ -57,3 +57,8 @@ source); recorded as a read-only probe with date, then this doc moves to VERIFIE
 
 Child C E3 public probe (`PUBLIC_ADDR=<addr>`) from a non-m4 vantage point, outside market hours; plus the operator
 asking the host owner what the router exposes. Read-only; no change to the router without the owner.
+
+## Update — 2026-12-13 (Claude, m4)
+
+Operator, 2026-12-13: the host owner named ports 22 and 3000 as the open ones; 22 is closed now and replaced by Tailscale. The
+purpose of 3000 is not known (the operator assumes vendor communication, unconfirmed). Neither is the router page on 443 found here.
