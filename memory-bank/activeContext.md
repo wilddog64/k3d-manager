@@ -19,6 +19,7 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 
 ## Log
 
+- 2026-12-13 ~22:30Z — Hub SSH key range corrected (operator approved), both kept e2e results published, `api+flows` alert cleared. `stripe` still fires: last pass 12-02, needs a sandbox (on hold). Next proof: the Wed 12-16 02:00 PST run publishes by itself. Vault login a1 step 2 finished at Luna; Claude is verifying.
 - 2026-12-13 ~22:35Z — `E2EVerificationStale` email: false alarm. Runs on 12-09 and 12-12 passed; the hub refuses m2's results because its key is limited to the old home range 192.168.39.0/24 (network is 192.168.50.x since 12-05). Bug `docs/bugs/2026-12-13-e2e-results-refused-by-hub-after-home-network-change.md`; the fix on the hub waits for the operator's go, then `make e2e-replay RUNNER=m2`.
 - 2026-12-13 ~22:18Z — tw-stock: login works (early run, market closed, no index rows as expected). Run again at 17:05 PST and read `INDEX IDS SEEN:`; the index code is still unknown.
 - 2026-12-13 ~22:20Z — Operator: focus only on the current v1.50.0 work and the tw-stock realtime test from 17:00 PST today; t-rex stays on hold until Thursday 14:00 PST. Claude weekly use 59%, about 10% a day left.
