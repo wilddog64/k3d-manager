@@ -43,6 +43,25 @@ setup() {
   [ "$output" = "hostinger" ]
 }
 
+@test "a failed failback keeps the old saved profile and the next run tries again" {
+  export HUB_VAULT_PROFILE=laptop
+  export HUB_VAULT_FAILOVER_THRESHOLD=1
+  export HUB_VAULT_FAILOVER_INTERVAL=0
+  HUB_VAULT_PROFILE_STATE_FILE="${BATS_TEST_TMPDIR}/hub-vault-profile"
+  printf 'laptop\n' > "$HUB_VAULT_PROFILE_STATE_FILE"
+  _vault_probe_hub_endpoint() { return 1; }
+  vault_seed_hub_into_context() { return 0; }
+  _hostinger_reconcile_vault_cluster_store() { return 1; }
+  run vault_failover_hub_into_context k3d-k3d-cluster
+  [ "$status" -eq 1 ]
+  [ "$(cat "$HUB_VAULT_PROFILE_STATE_FILE")" = laptop ]
+
+  _hostinger_reconcile_vault_cluster_store() { return 0; }
+  run vault_failover_hub_into_context k3d-k3d-cluster
+  [ "$status" -eq 0 ]
+  [ "$(cat "$HUB_VAULT_PROFILE_STATE_FILE")" = hostinger ]
+}
+
 @test "_vault_health_status_ok accepts 200/429/472/473, rejects others" {
   for code in 200 429 472 473; do
     run _vault_health_status_ok "$code"

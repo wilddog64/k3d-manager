@@ -455,3 +455,17 @@ setup() {
   grep -q '^rand -base64 32$' "$BATS_TEST_TMPDIR/openssl.log"
   [[ "$output" != *"$key"* ]] || false
 }
+
+@test "a later KV call works when only GHCR_PAT was set" {
+  unset _vault_root_token SEED_VAULT_TOKEN
+  export GHCR_PAT=ghcr-only-token
+  kubectl() {
+    printf '%s\n' "$*" >> "$BATS_TEST_TMPDIR/kubectl.log"
+    printf '%s' 'aHViLXJvb3QtdG9rZW4='
+  }
+  export -f kubectl
+  run _vault_kv_put '{"password":"later-call"}' redis/cart
+  [ "$status" -eq 0 ] || return 1
+  grep -q 'get secret vault-root' "$BATS_TEST_TMPDIR/kubectl.log" || return 1
+  grep -q 'POST .*redis/cart$' "$CURL_LOG" || return 1
+}

@@ -189,6 +189,9 @@ setup() {
   grep -q "bound_service_account_namespaces=custom-ns" "$VAULT_EXEC_LOG"
   grep -q "policies=app-cluster-reader" "$VAULT_EXEC_LOG"
   grep -qF -- 'path "secret/data/github/pat"     { capabilities = ["read"] }' "$VAULT_EXEC_STREAM_LOG"
+  grep -qF -- 'path "secret/data/cosign/public"     { capabilities = ["read"] }' "$VAULT_EXEC_STREAM_LOG"
+  run grep -F 'path "secret/data/cosign/signing"' "$VAULT_EXEC_STREAM_LOG"
+  [ "$status" -ne 0 ]
 }
 
 @test "configure_vault_app_auth skips policy creation if it exists" {

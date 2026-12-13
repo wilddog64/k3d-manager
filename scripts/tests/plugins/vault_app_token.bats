@@ -1,0 +1,542 @@
+#!/usr/bin/env bats
+# These cases use only file-backed command stubs. They run under Bash 3.2 and Bash 5.
+
+setup() {
+  REPO_ROOT="$(cd "${BATS_TEST_DIRNAME}/../../.." && pwd)"
+  REAL_JQ="$(command -v jq)"
+  REAL_BASE64="$(command -v base64)"
+  export REAL_JQ REAL_BASE64 BATS_TEST_TMPDIR
+  STUB_BIN="${BATS_TEST_TMPDIR}/bin"
+  mkdir -p "$STUB_BIN"
+  export STUB_BIN
+  cat > "${STUB_BIN}/jq" <<'SH'
+#!/bin/bash
+printf '<%s>' "$@" >> "$BATS_TEST_TMPDIR/jq.args"
+printf '\n' >> "$BATS_TEST_TMPDIR/jq.args"
+tmp="$BATS_TEST_TMPDIR/jq.stdin.$$"
+cat > "$tmp"
+cat "$tmp" >> "$BATS_TEST_TMPDIR/jq.stdin"
+"$REAL_JQ" "$@" < "$tmp"
+rc=$?
+rm -f "$tmp"
+exit "$rc"
+SH
+  cat > "${STUB_BIN}/base64" <<'SH'
+#!/bin/bash
+printf '<%s>' "$@" >> "$BATS_TEST_TMPDIR/base64.args"
+printf '\n' >> "$BATS_TEST_TMPDIR/base64.args"
+tmp="$BATS_TEST_TMPDIR/base64.stdin.$$"
+cat > "$tmp"
+cat "$tmp" >> "$BATS_TEST_TMPDIR/base64.stdin"
+"$REAL_BASE64" "$@" < "$tmp"
+rc=$?
+rm -f "$tmp"
+exit "$rc"
+SH
+  cat > "${STUB_BIN}/kubectl" <<'SH'
+#!/bin/bash
+printf '<%s>' "$@" >> "$BATS_TEST_TMPDIR/kubectl.args"
+printf '\n' >> "$BATS_TEST_TMPDIR/kubectl.args"
+case "$*" in
+  *"get endpoints external-secrets-webhook"*)
+    if [ -f "$BATS_TEST_TMPDIR/webhook.ready" ]; then printf '10.0.0.4'; fi
+    exit 0
+    ;;
+  *"get externalsecrets.external-secrets.io"*)
+    count=0
+    if [ -f "$BATS_TEST_TMPDIR/es.get.count" ]; then count="$(cat "$BATS_TEST_TMPDIR/es.get.count")"; fi
+    count=$((count + 1))
+    printf '%s\n' "$count" > "$BATS_TEST_TMPDIR/es.get.count"
+    if [ -f "$BATS_TEST_TMPDIR/key-list.fail" ] && [ "$count" -eq 2 ]; then echo forbidden >&2; exit 1; fi
+    if [ -f "$BATS_TEST_TMPDIR/list.fail" ]; then echo forbidden >&2; exit 1; fi
+    if [ -f "$BATS_TEST_TMPDIR/sync.fail.all" ] && [ -f "$BATS_TEST_TMPDIR/write.attempted" ]; then echo unavailable >&2; exit 1; fi
+    if [ -f "$BATS_TEST_TMPDIR/sync.fail.first" ] && [ -f "$BATS_TEST_TMPDIR/annotation.count" ] && [ "$(cat "$BATS_TEST_TMPDIR/annotation.count")" -eq 1 ] && [ ! -f "$BATS_TEST_TMPDIR/first.get.failed" ]; then touch "$BATS_TEST_TMPDIR/first.get.failed"; echo unavailable >&2; exit 1; fi
+    if [ -f "$BATS_TEST_TMPDIR/self.refresh" ] && [ -f "$BATS_TEST_TMPDIR/write.attempted" ] && [ ! -f "$BATS_TEST_TMPDIR/rules.refresh.value" ]; then
+      sed 's/old-refresh/auto-refresh/g' "$BATS_TEST_TMPDIR/rules.json"
+    elif [ -f "$BATS_TEST_TMPDIR/rules.refresh.value" ]; then
+      refresh_value="$(cat "$BATS_TEST_TMPDIR/rules.refresh.value")"
+      sed "s/old-refresh/refresh-$refresh_value/g" "$BATS_TEST_TMPDIR/rules.json"
+    else
+      cat "$BATS_TEST_TMPDIR/rules.json"
+    fi
+    exit 0
+    ;;
+  *"get secret vault-root"*)
+    cat "$BATS_TEST_TMPDIR/root.encoded"
+    exit 0
+    ;;
+  *"get secret vault-token"*)
+    if [ -f "$BATS_TEST_TMPDIR/write.attempted" ] && [ -f "$BATS_TEST_TMPDIR/readback.fail" ]; then echo forbidden >&2; exit 1; fi
+    count=0
+    if [ -f "$BATS_TEST_TMPDIR/secret.get.count" ]; then count="$(cat "$BATS_TEST_TMPDIR/secret.get.count")"; fi
+    count=$((count + 1))
+    printf '%s\n' "$count" > "$BATS_TEST_TMPDIR/secret.get.count"
+    if [ -f "$BATS_TEST_TMPDIR/store.get.fail" ] && [ "$count" -eq 2 ]; then echo forbidden >&2; exit 1; fi
+    if [ -f "$BATS_TEST_TMPDIR/secret.present" ]; then cat "$BATS_TEST_TMPDIR/secret.encoded"; exit 0; fi
+    echo 'Error from server (NotFound): secret not found' >&2
+    exit 1
+    ;;
+  *"create namespace secrets"*)
+    printf 'kind: Namespace\nmetadata:\n  name: secrets\n'
+    exit 0
+    ;;
+  *"apply"*"-f -"*)
+    cat > "$BATS_TEST_TMPDIR/apply.stdin"
+    if grep -qF -- 'kind: Namespace' "$BATS_TEST_TMPDIR/apply.stdin" && [ -f "$BATS_TEST_TMPDIR/namespace.fail" ]; then exit 1; fi
+    if grep -qF -- 'kind: ClusterSecretStore' "$BATS_TEST_TMPDIR/apply.stdin"; then
+      cp "$BATS_TEST_TMPDIR/apply.stdin" "$BATS_TEST_TMPDIR/css.stdin"
+      if [ -f "$BATS_TEST_TMPDIR/css.fail" ]; then exit 1; fi
+      touch "$BATS_TEST_TMPDIR/css.applied"
+      echo 'clustersecretstore.external-secrets.io/vault-backend configured'
+    else
+      echo 'namespace/secrets configured'
+    fi
+    exit 0
+    ;;
+  *"replace -f -"*|*"create -f -"*)
+    cat > "$BATS_TEST_TMPDIR/store.stdin"
+    touch "$BATS_TEST_TMPDIR/write.attempted"
+    if [ -f "$BATS_TEST_TMPDIR/store.fail" ]; then
+      case "$(cat "$BATS_TEST_TMPDIR/store.effect")" in
+        new) sed -n 's/^  token: //p' "$BATS_TEST_TMPDIR/store.stdin" > "$BATS_TEST_TMPDIR/secret.encoded"; touch "$BATS_TEST_TMPDIR/secret.present" ;;
+        old) : ;;
+        unreadable) touch "$BATS_TEST_TMPDIR/readback.fail" ;;
+      esac
+      exit 1
+    fi
+    sed -n 's/^  token: //p' "$BATS_TEST_TMPDIR/store.stdin" > "$BATS_TEST_TMPDIR/secret.encoded"
+    touch "$BATS_TEST_TMPDIR/secret.present"
+    case "$*" in *replace*) echo 'secret/vault-token replaced' ;; *) echo 'secret/vault-token created' ;; esac
+    exit 0
+    ;;
+  *"annotate clustersecretstore vault-backend"*)
+    if [ -f "$BATS_TEST_TMPDIR/annotate.fail" ]; then exit 1; fi
+    echo 'clustersecretstore.external-secrets.io/vault-backend annotated'
+    exit 0
+    ;;
+  *"annotate externalsecret"*)
+    if [ -f "$BATS_TEST_TMPDIR/broken.annotate.fail" ] && [ "$3" = broken ]; then exit 1; fi
+    count=0
+    if [ -f "$BATS_TEST_TMPDIR/annotation.count" ]; then count="$(cat "$BATS_TEST_TMPDIR/annotation.count")"; fi
+    count=$((count + 1))
+    printf '%s\n' "$count" > "$BATS_TEST_TMPDIR/annotation.count"
+    if [ -f "$BATS_TEST_TMPDIR/sync.fail.first" ] && [ "$count" -eq 1 ]; then exit 0; fi
+    if [ -f "$BATS_TEST_TMPDIR/sync.fail.all" ]; then exit 0; fi
+    if [ ! -f "$BATS_TEST_TMPDIR/self.refresh" ]; then printf '%s\n' "$count" > "$BATS_TEST_TMPDIR/rules.refresh.value"; fi
+    exit 0
+    ;;
+  *"exec -i vault-0"*)
+    while [ "$#" -gt 0 ] && [ "$1" != -- ]; do shift; done
+    [ "$#" -gt 0 ] || exit 127
+    shift
+    "$@"
+    exit $?
+
+esac
+exit 0
+SH
+  chmod +x "$STUB_BIN/jq" "$STUB_BIN/base64" "$STUB_BIN/kubectl"
+  cat > "${STUB_BIN}/vault" <<'SH'
+#!/bin/bash
+printf '<%s>' "$@" >> "$BATS_TEST_TMPDIR/vault.calls"; printf '\n' >> "$BATS_TEST_TMPDIR/vault.calls"
+printf '%s\n' "${VAULT_TOKEN:-}" >> "$BATS_TEST_TMPDIR/vault.stdin"
+if [ "$1" = policy ] && [ "$2" = write ] && [ "$3" = app-cluster-reader ] && [ "$4" = - ]; then cat > "$BATS_TEST_TMPDIR/policy.stdin"; exit 0; fi
+if [ "$1" = token ] && [ "$2" = create ] && [ "$3" = -format=json ] && [ "$4" = -orphan ] && [ "$5" = -policy=app-cluster-reader ] && [ "$6" = -period=768h ]; then
+  if [ -f "$BATS_TEST_TMPDIR/no-accessor" ]; then printf '{"auth":{"client_token":"%s"}}' "$NEW_TOKEN"
+  else printf '{"auth":{"client_token":"%s","accessor":"%s"}}' "$NEW_TOKEN" "$NEW_ACCESSOR"; fi
+  exit 0
+fi
+if [ "$1" = token ] && [ "$2" = capabilities ] && [ "$#" -eq 3 ]; then
+  path="$3"; printf '%s\n' "$path" >> "$BATS_TEST_TMPDIR/cap.paths"
+  if [ -f "$BATS_TEST_TMPDIR/cap.missing.fixed" ] && [ "$path" = secret/data/payment/paypal ]; then echo deny; exit 0; fi
+  if [ -f "$BATS_TEST_TMPDIR/cap.root.key" ] && [ "$path" = secret/data/payment/paypal ]; then echo root; exit 0; fi
+  if [ -f "$BATS_TEST_TMPDIR/cap.unexpected" ] && { [ "$path" = secret/data/argocd/admin ] || [ "$path" = secret/data/cosign/signing ]; }; then echo unknown; exit 0; fi
+  if [ -f "$BATS_TEST_TMPDIR/cap.argocd" ] && [ "$path" = secret/data/argocd/admin ]; then echo read; exit 0; fi
+  if [ -f "$BATS_TEST_TMPDIR/cap.cosign" ] && [ "$path" = secret/data/cosign/signing ]; then echo root; exit 0; fi
+  if [ -f "$BATS_TEST_TMPDIR/cap.write" ] && [ "$path" = secret/data/minio/credentials ]; then echo 'read, update'; exit 0; fi
+  if [ -f "$BATS_TEST_TMPDIR/cap.no-write-answer" ] && [ "$path" = secret/data/minio/credentials ]; then cat "$BATS_TEST_TMPDIR/cap.no-write-answer"; exit 0; fi
+  case "$path" in secret/data/argocd/admin|secret/data/cosign/signing) echo deny ;; *) echo read ;; esac
+  exit 0
+fi
+if [ "$1" = token ] && [ "$2" = lookup ] && [ "$3" = -format=json ] && [ "$#" -eq 3 ]; then
+  case "$VAULT_TOKEN" in
+    "$NEW_TOKEN") printf '{"data":{"id":"%s","policies":["default","app-cluster-reader"],"accessor":"%s"}}' "$VAULT_TOKEN" "$NEW_ACCESSOR" ;;
+    "$PREVIOUS_TOKEN"|"$ROOT_TOKEN") case "$PREVIOUS_MODE" in
+      limited) printf '{"data":{"id":"%s","policies":["default","app-cluster-reader"],"accessor":"previous-accessor"}}' "$VAULT_TOKEN" ;;
+      root) printf '{"data":{"id":"%s","policies":["root","default"],"accessor":"root-accessor"}}' "$VAULT_TOKEN" ;;
+      unknown) printf '{"data":{"id":"%s","policies":["other"],"accessor":"unknown-accessor"}}' "$VAULT_TOKEN" ;; esac ;;
+    *) echo usage >&2; exit 127 ;;
+  esac
+  exit 0
+fi
+if [ "$1" = token ] && [ "$2" = revoke ] && [ "$3" = -self ] && [ "$#" -eq 3 ]; then printf '%s\n' "$VAULT_TOKEN" >> "$BATS_TEST_TMPDIR/revoked.tokens"; exit 0; fi
+echo usage >&2
+exit 127
+SH
+  chmod +x "$STUB_BIN/vault"
+  cat > "${STUB_BIN}/sleep" <<'SH'
+#!/bin/bash
+exit 0
+SH
+  chmod +x "$STUB_BIN/sleep"
+  PATH="$STUB_BIN:$PATH"
+  export PATH
+  SCRIPT_DIR="${REPO_ROOT}/scripts"
+  export SCRIPT_DIR
+  source "${REPO_ROOT}/scripts/plugins/shopping_cart.sh"
+  _shopping_cart_resolve_app_context() { printf '%s\n' app-context; }
+  _vault_app_auth_mount() { printf '%s\n' kubernetes-app; }
+  _info() { :; }
+  _warn() { printf '%s\n' "$*" >&2; }
+  _err() { printf '%s\n' "$*" >&2; exit 1; }
+  ROOT_TOKEN="root-"; ROOT_TOKEN="${ROOT_TOKEN}master"
+  NEW_TOKEN="limited-"; NEW_TOKEN="${NEW_TOKEN}issued"
+  NEW_ACCESSOR="accessor-"; NEW_ACCESSOR="${NEW_ACCESSOR}new"
+  PREVIOUS_TOKEN="previous-"; PREVIOUS_TOKEN="${PREVIOUS_TOKEN}value"
+  export ROOT_TOKEN NEW_TOKEN NEW_ACCESSOR PREVIOUS_TOKEN
+  printf '%s' "$ROOT_TOKEN" | "$REAL_BASE64" | tr -d '\n' > "$BATS_TEST_TMPDIR/root.encoded"
+  printf '%s' '{"items":[]}' > "$BATS_TEST_TMPDIR/rules.json"
+  : > "$BATS_TEST_TMPDIR/revoked.tokens"
+  printf 'old\n' > "$BATS_TEST_TMPDIR/store.effect"
+  PREVIOUS_MODE=root
+  export PREVIOUS_MODE
+  _default_rules
+}
+
+_default_rules() {
+  cat > "$BATS_TEST_TMPDIR/rules.json" <<'JSON'
+{"items":[{"metadata":{"namespace":"shop","name":"orders"},"spec":{"secretStoreRef":{"name":"vault-backend","kind":"ClusterSecretStore"},"data":[{"remoteRef":{"key":"secret/data/postgres/orders"}}]},"status":{"conditions":[{"type":"Ready","status":"True"}],"refreshTime":"old-refresh"}}]}
+JSON
+  touch "$BATS_TEST_TMPDIR/webhook.ready"
+}
+
+_set_previous() {
+  PREVIOUS_MODE="$1"
+  export PREVIOUS_MODE
+  previous_value="$PREVIOUS_TOKEN"
+  if [ "$PREVIOUS_MODE" = root ]; then previous_value="$ROOT_TOKEN"; fi
+  printf '%s' "$previous_value" | "$REAL_BASE64" | tr -d '\n' > "$BATS_TEST_TMPDIR/secret.encoded"
+  touch "$BATS_TEST_TMPDIR/secret.present"
+}
+
+_run_switch_ok() {
+  if shopping_cart_apply_vault_token_and_cluster_secret_store; then return 0
+  else rc=$?; return "$rc"
+  fi
+}
+
+@test "a refresh stores a limited token and never the root token" {
+  if ! _run_switch_ok; then return 1; fi
+  [ -f "$BATS_TEST_TMPDIR/secret.present" ] || return 1
+  stored="$("$REAL_BASE64" -d < "$BATS_TEST_TMPDIR/secret.encoded")"
+  [ "$stored" = "$NEW_TOKEN" ] || return 1
+  grep -qF -- "$NEW_TOKEN" "$BATS_TEST_TMPDIR/vault.stdin" || return 1
+  if grep -qF -- "$ROOT_TOKEN" "$BATS_TEST_TMPDIR/store.stdin"; then return 1; fi
+}
+
+@test "a fresh cluster with one fixed key missing from the policy stops before the switch" {
+  if grep -qF "payment/paypal" "$BATS_TEST_TMPDIR/rules.json"; then return 1; fi
+  touch "$BATS_TEST_TMPDIR/cap.missing.fixed"
+  run shopping_cart_apply_vault_token_and_cluster_secret_store
+  [ "$status" -eq 1 ] || return 1
+  [ ! -f "$BATS_TEST_TMPDIR/css.applied" ] || return 1
+  [ ! -f "$BATS_TEST_TMPDIR/secret.present" ] || return 1
+  grep -qF -- "$NEW_TOKEN" "$BATS_TEST_TMPDIR/revoked.tokens" || { cat "$BATS_TEST_TMPDIR/kubectl.args" "$BATS_TEST_TMPDIR/vault.stdin" "$BATS_TEST_TMPDIR/revoked.tokens" >&2; return 1; }
+}
+
+@test "both key spellings, per-item store references and dataFrom extract are checked" {
+  cat > "$BATS_TEST_TMPDIR/rules.json" <<'JSON'
+{"items":[{"metadata":{"namespace":"shop","name":"keys"},"spec":{"secretStoreRef":{"name":"other","kind":"ClusterSecretStore"},"data":[{"remoteRef":{"key":"secret/data/one/a"},"sourceRef":{"storeRef":{"name":"vault-backend","kind":"ClusterSecretStore"}}},{"remoteRef":{"key":"secret/two/b"},"sourceRef":{"storeRef":{"name":"vault-backend","kind":"ClusterSecretStore"}}},{"remoteRef":{"key":"secret/ignored"},"sourceRef":{"storeRef":{"name":"other","kind":"ClusterSecretStore"}}}],"dataFrom":[{"extract":{"key":"secret/data/three/c"},"sourceRef":{"storeRef":{"name":"vault-backend","kind":"ClusterSecretStore"}}}]},"status":{"conditions":[{"type":"Ready","status":"True"}],"refreshTime":"old-refresh"}},{"metadata":{"namespace":"other","name":"not-vault"},"spec":{"secretStoreRef":{"name":"other","kind":"ClusterSecretStore"},"data":[{"remoteRef":{"key":"secret/data/outside/store"}}]},"status":{"conditions":[{"type":"Ready","status":"True"}],"refreshTime":"old-refresh"}}]}
+JSON
+  if ! _run_switch_ok; then return 1; fi
+  grep -qF -- 'secret/data/one/a' "$BATS_TEST_TMPDIR/cap.paths" || return 1
+  grep -qF -- 'secret/data/three/c' "$BATS_TEST_TMPDIR/cap.paths" || return 1
+  grep -qF -- 'secret/data/two/b' "$BATS_TEST_TMPDIR/cap.paths" || return 1
+  grep -qF -- 'secret/data/postgres/orders' "$BATS_TEST_TMPDIR/cap.paths" || return 1
+  grep -qF -- '<--context><app-context>' "$BATS_TEST_TMPDIR/kubectl.args" || return 1
+  grep -qF -- '<get><externalsecrets.external-secrets.io><-A><--context><app-context>' "$BATS_TEST_TMPDIR/kubectl.args" || return 1
+  key_list_count="$(awk 'index($0, "<get><secret><vault-root>") { exit } index($0, "<get><externalsecrets.external-secrets.io><-A><--context><app-context>") { n++ } END { print n+0 }' "$BATS_TEST_TMPDIR/kubectl.args")"
+  [ "$key_list_count" -eq 2 ] || return 1
+  if grep -qF -- 'secret/data/ignored' "$BATS_TEST_TMPDIR/cap.paths"; then return 1; fi
+  if grep -qF -- '<annotate><externalsecret><not-vault>' "$BATS_TEST_TMPDIR/kubectl.args"; then return 1; fi
+}
+
+@test "dataFrom find and a failed listing stop, and a failed listing is not an empty one" {
+  cat > "$BATS_TEST_TMPDIR/rules.json" <<'JSON'
+{"items":[{"metadata":{"namespace":"shop","name":"find"},"spec":{"secretStoreRef":{"name":"vault-backend","kind":"ClusterSecretStore"},"dataFrom":[{"find":{"path":"secret/data"}}]},"status":{"conditions":[{"type":"Ready","status":"True"}]}}]}
+JSON
+  run shopping_cart_apply_vault_token_and_cluster_secret_store
+  [ "$status" -eq 1 ] || return 1
+  [ ! -f "$BATS_TEST_TMPDIR/css.applied" ] || return 1
+  rm -f "$BATS_TEST_TMPDIR/cap.paths"
+  touch "$BATS_TEST_TMPDIR/list.fail"
+  run shopping_cart_apply_vault_token_and_cluster_secret_store
+  [ "$status" -eq 1 ] || return 1
+  [ ! -f "$BATS_TEST_TMPDIR/css.applied" ] || return 1
+  rm -f "$BATS_TEST_TMPDIR/list.fail" "$BATS_TEST_TMPDIR/es.get.count" "$BATS_TEST_TMPDIR/vault.calls" "$BATS_TEST_TMPDIR/secret.present"
+  cat > "$BATS_TEST_TMPDIR/rules.json" <<'JSON'
+{"items":[]}
+JSON
+  touch "$BATS_TEST_TMPDIR/key-list.fail"
+  run shopping_cart_apply_vault_token_and_cluster_secret_store
+  [ "$status" -eq 1 ] || return 1
+  [ "$(cat "$BATS_TEST_TMPDIR/es.get.count")" -eq 2 ] || return 1
+  [ ! -f "$BATS_TEST_TMPDIR/secret.present" ] || return 1
+  if grep -qF 'token><create>' "$BATS_TEST_TMPDIR/vault.calls"; then return 1; fi
+}
+
+@test "a token that can read argocd/admin or cosign/signing or write is revoked with nothing stored" {
+  for mode in argocd cosign write unexpected root.key; do
+    rm -f "$BATS_TEST_TMPDIR/secret.present" "$BATS_TEST_TMPDIR/revoked.tokens" "$BATS_TEST_TMPDIR"/cap.*
+    : > "$BATS_TEST_TMPDIR/revoked.tokens"
+    touch "$BATS_TEST_TMPDIR/cap.$mode"
+    run shopping_cart_apply_vault_token_and_cluster_secret_store
+    [ "$status" -eq 1 ] || return 1
+    [ ! -f "$BATS_TEST_TMPDIR/secret.present" ] || return 1
+    grep -qF -- "$NEW_TOKEN" "$BATS_TEST_TMPDIR/revoked.tokens" || return 1
+    rm -f "$BATS_TEST_TMPDIR/cap.$mode"
+  done
+  rm -f "$BATS_TEST_TMPDIR/revoked.tokens" "$BATS_TEST_TMPDIR/secret.present" "$BATS_TEST_TMPDIR/no-accessor"
+  : > "$BATS_TEST_TMPDIR/revoked.tokens"
+  touch "$BATS_TEST_TMPDIR/no-accessor"
+  run shopping_cart_apply_vault_token_and_cluster_secret_store
+  [ "$status" -eq 1 ] || return 1
+  grep -qF -- "$NEW_TOKEN" "$BATS_TEST_TMPDIR/revoked.tokens" || { cat "$BATS_TEST_TMPDIR/kubectl.args" "$BATS_TEST_TMPDIR/vault.stdin" "$BATS_TEST_TMPDIR/revoked.tokens" >&2; return 1; }
+  [ ! -f "$BATS_TEST_TMPDIR/secret.present" ] || return 1
+  local probe_token="probe-token"
+  for answer in "read, delete" "" "unknown"; do
+    printf '%s' "$answer" > "$BATS_TEST_TMPDIR/cap.no-write-answer"
+    if _vault_app_check_no_write probe_token secret/data/minio/credentials; then return 1; fi
+  done
+  for answer in deny "read, list"; do
+    printf '%s' "$answer" > "$BATS_TEST_TMPDIR/cap.no-write-answer"
+    _vault_app_check_no_write probe_token secret/data/minio/credentials || return 1
+  done
+}
+
+@test "a failed store, apply, annotate or verify returns 1 when the caller uses ||" {
+  touch "$BATS_TEST_TMPDIR/store.fail"
+  printf 'old\n' > "$BATS_TEST_TMPDIR/store.effect"
+  run shopping_cart_apply_vault_token_and_cluster_secret_store
+  [ "$status" -eq 1 ] || return 1
+  rm -f "$BATS_TEST_TMPDIR/store.fail"
+  rm -f "$BATS_TEST_TMPDIR/secret.get.count" "$BATS_TEST_TMPDIR/write.attempted" "$BATS_TEST_TMPDIR/revoked.tokens"
+  : > "$BATS_TEST_TMPDIR/revoked.tokens"
+  _set_previous limited
+  touch "$BATS_TEST_TMPDIR/store.get.fail"
+  run shopping_cart_apply_vault_token_and_cluster_secret_store
+  [ "$status" -eq 1 ] || return 1
+  grep -qF -- "$NEW_TOKEN" "$BATS_TEST_TMPDIR/revoked.tokens" || return 1
+  rm -f "$BATS_TEST_TMPDIR/store.get.fail" "$BATS_TEST_TMPDIR/secret.get.count" "$BATS_TEST_TMPDIR/write.attempted"
+  rm -f "$BATS_TEST_TMPDIR/store.fail" "$BATS_TEST_TMPDIR/write.attempted"
+  _set_previous root
+  touch "$BATS_TEST_TMPDIR/css.fail"
+  run shopping_cart_apply_vault_token_and_cluster_secret_store
+  [ "$status" -eq 1 ] || return 1
+  rm -f "$BATS_TEST_TMPDIR/css.fail" "$BATS_TEST_TMPDIR/write.attempted"
+  _set_previous root
+  touch "$BATS_TEST_TMPDIR/annotate.fail"
+  run shopping_cart_apply_vault_token_and_cluster_secret_store
+  [ "$status" -eq 1 ] || return 1
+  rm -f "$BATS_TEST_TMPDIR/annotate.fail" "$BATS_TEST_TMPDIR/write.attempted"
+  _set_previous root
+  touch "$BATS_TEST_TMPDIR/sync.fail.all"
+  run shopping_cart_apply_vault_token_and_cluster_secret_store
+  [ "$status" -eq 1 ] || return 1
+  rm -f "$BATS_TEST_TMPDIR/sync.fail.all" "$BATS_TEST_TMPDIR/write.attempted" "$BATS_TEST_TMPDIR/kubectl.args"
+  touch "$BATS_TEST_TMPDIR/css.fail"
+  rm -f "$BATS_TEST_TMPDIR/webhook.ready"
+  run _shopping_cart_app_webhook_wait app-context
+  [ "$status" -eq 0 ] || return 1
+  run shopping_cart_apply_vault_token_and_cluster_secret_store
+  [ "$status" -eq 1 ] || return 1
+  [ -f "$BATS_TEST_TMPDIR/write.attempted" ] || return 1
+  rm -f "$BATS_TEST_TMPDIR/css.fail" "$BATS_TEST_TMPDIR/write.attempted" "$BATS_TEST_TMPDIR/kubectl.args"
+  HUB_VAULT_CSS_AUTH=kubernetes run shopping_cart_apply_vault_token_and_cluster_secret_store
+  [ "$status" -eq 0 ] || return 1
+  namespace_line="$(grep -nF '<create><namespace><secrets>' "$BATS_TEST_TMPDIR/kubectl.args" | head -1 | cut -d: -f1)"
+  webhook_line="$(grep -nF '<get><endpoints><external-secrets-webhook>' "$BATS_TEST_TMPDIR/kubectl.args" | head -1 | cut -d: -f1)"
+  [ -n "$namespace_line" ] && [ -n "$webhook_line" ] || return 1
+  [ "$namespace_line" -lt "$webhook_line" ] || return 1
+}
+
+@test "a failed sync puts a limited previous token back and revokes the new one" {
+  _set_previous limited
+  touch "$BATS_TEST_TMPDIR/sync.fail.first"
+  run shopping_cart_apply_vault_token_and_cluster_secret_store
+  [ "$status" -eq 1 ] || return 1
+  stored="$("$REAL_BASE64" -d < "$BATS_TEST_TMPDIR/secret.encoded")"
+  [ "$stored" = "$PREVIOUS_TOKEN" ] || return 1
+  grep -qF -- "$NEW_TOKEN" "$BATS_TEST_TMPDIR/revoked.tokens" || return 1
+  [ "$(cat "$BATS_TEST_TMPDIR/revoked.tokens")" = "$NEW_TOKEN" ] || return 1
+  grep -qF -- "previous login was restored and the new one revoked" <<< "$output" || return 1
+}
+
+@test "a failed sync never puts back a root, unknown or empty previous token" {
+  for mode in root unknown empty; do
+    rm -f "$BATS_TEST_TMPDIR/secret.present" "$BATS_TEST_TMPDIR/write.attempted" "$BATS_TEST_TMPDIR/rules.refresh.value" "$BATS_TEST_TMPDIR/revoked.tokens" "$BATS_TEST_TMPDIR/sync.fail.all"
+    : > "$BATS_TEST_TMPDIR/revoked.tokens"
+    if [ "$mode" != empty ]; then _set_previous "$mode"; else : > "$BATS_TEST_TMPDIR/secret.encoded"; touch "$BATS_TEST_TMPDIR/secret.present"; PREVIOUS_MODE=unknown; export PREVIOUS_MODE; fi
+    touch "$BATS_TEST_TMPDIR/css.fail"
+    run shopping_cart_apply_vault_token_and_cluster_secret_store
+    [ "$status" -eq 1 ] || return 1
+    stored="$("$REAL_BASE64" -d < "$BATS_TEST_TMPDIR/secret.encoded" 2>/dev/null || true)"
+    [ "$stored" = "$NEW_TOKEN" ] || return 1
+    [ ! -s "$BATS_TEST_TMPDIR/revoked.tokens" ] || return 1
+    grep -qF -- "secrets are not syncing; previous token is absent or not proven limited" <<< "$output" || return 1
+    rm -f "$BATS_TEST_TMPDIR/css.fail"
+  done
+}
+
+@test "a store write that times out is read back before deciding" {
+  for effect in old new unreadable; do
+    rm -f "$BATS_TEST_TMPDIR/write.attempted" "$BATS_TEST_TMPDIR/readback.fail" "$BATS_TEST_TMPDIR/css.applied" "$BATS_TEST_TMPDIR/revoked.tokens" "$BATS_TEST_TMPDIR/secret.present" "$BATS_TEST_TMPDIR/rules.refresh.value" "$BATS_TEST_TMPDIR/annotation.count" "$BATS_TEST_TMPDIR/secret.get.count" "$BATS_TEST_TMPDIR/rules.refresh.value"
+    : > "$BATS_TEST_TMPDIR/revoked.tokens"
+    _set_previous limited
+    touch "$BATS_TEST_TMPDIR/store.fail"
+    printf '%s\n' "$effect" > "$BATS_TEST_TMPDIR/store.effect"
+    if [ "$effect" = unreadable ]; then touch "$BATS_TEST_TMPDIR/readback.fail"; rm -f "$BATS_TEST_TMPDIR/readback.fail"; fi
+    run shopping_cart_apply_vault_token_and_cluster_secret_store
+    if [ "$effect" = old ]; then
+      [ "$status" -eq 1 ] || return 1
+      grep -qF -- "$NEW_TOKEN" "$BATS_TEST_TMPDIR/revoked.tokens" || { cat "$BATS_TEST_TMPDIR/kubectl.args" "$BATS_TEST_TMPDIR/vault.stdin" "$BATS_TEST_TMPDIR/revoked.tokens" >&2; return 1; }
+    elif [ "$effect" = new ]; then
+      [ "$status" -eq 0 ] || return 1
+      [ -f "$BATS_TEST_TMPDIR/css.applied" ] || return 1
+    else
+      [ "$status" -eq 1 ] || return 1
+      grep -qF -- 'previous=previous-accessor' <<< "$output" || return 1
+      grep -qF -- 'new=accessor-new' <<< "$output" || return 1
+      [ ! -s "$BATS_TEST_TMPDIR/revoked.tokens" ] || return 1
+    fi
+    rm -f "$BATS_TEST_TMPDIR/store.fail"
+  done
+}
+
+@test "the token is created as an orphan with the exact policy and period" {
+  run shopping_cart_apply_vault_token_and_cluster_secret_store
+  [ "$status" -eq 0 ] || return 1
+  grep -qF -- '<-format=json>' "$BATS_TEST_TMPDIR/kubectl.args" || return 1
+  grep -qF -- '<-orphan>' "$BATS_TEST_TMPDIR/kubectl.args" || return 1
+  grep -qF -- '<-policy=app-cluster-reader>' "$BATS_TEST_TMPDIR/kubectl.args" || return 1
+  grep -qF -- '<-period=768h>' "$BATS_TEST_TMPDIR/kubectl.args" || return 1
+  [ "$(grep -cF '[vault] new app-cluster token accessor: accessor-new' <<< "$output")" -eq 1 ] || return 1
+  [ "$(grep -xcF 'accessor-new' <<< "$output")" -eq 0 ] || return 1
+  if grep -qF -- '-no-default-policy' "$BATS_TEST_TMPDIR/kubectl.args"; then return 1; fi
+  # shellcheck disable=SC2034 # Filled by _vault_app_exec's indirect output parameter.
+  local direct="" remaining=""
+  printf 'caller-sentinel\n' | {
+    _vault_app_exec k3d-k3d-cluster direct vault token create -format=json -orphan -policy=app-cluster-reader -period=768h
+    IFS= read -r remaining
+    printf '%s\n' "$remaining" > "$BATS_TEST_TMPDIR/caller.stdin.remaining"
+  }
+  [ "$(cat "$BATS_TEST_TMPDIR/caller.stdin.remaining")" = caller-sentinel ] || return 1
+  rm -f "$BATS_TEST_TMPDIR/write.attempted" "$BATS_TEST_TMPDIR/rules.refresh.value" "$BATS_TEST_TMPDIR/secret.present" "$BATS_TEST_TMPDIR/secret.get.count" "$BATS_TEST_TMPDIR/cap.argocd"
+  touch "$BATS_TEST_TMPDIR/cap.argocd"
+  run shopping_cart_apply_vault_token_and_cluster_secret_store
+  [ "$status" -eq 1 ] || return 1
+  [ "$(grep -cF '[vault] new app-cluster token accessor: accessor-new' <<< "$output")" -eq 1 ] || return 1
+  [ "$(grep -xcF 'accessor-new' <<< "$output")" -eq 0 ] || return 1
+}
+
+@test "no raw or encoded token appears in arguments, output or trace with set -x on" {
+  encoded_root="$(cat "$BATS_TEST_TMPDIR/root.encoded")"
+  _set_previous limited
+  encoded_new="$(printf '%s' "$NEW_TOKEN" | "$REAL_BASE64" | tr -d '\n')"
+  encoded_previous="$(printf '%s' "$PREVIOUS_TOKEN" | "$REAL_BASE64" | tr -d '\n')"
+  # shellcheck disable=SC2034 # The helper fills this indirectly; expanding it under xtrace would leak it.
+  if ( set -x; local_direct=""; direct_limited=""; direct_accessor=""; _vault_app_token_issue app-context local_direct; _vault_app_token_is_limited local_direct; _vault_app_token_accessor local_direct direct_accessor; _vault_app_token_build app-context postgres/orders built built_accessor; shopping_cart_apply_vault_token_and_cluster_secret_store ) > "$BATS_TEST_TMPDIR/switch.out" 2> "$BATS_TEST_TMPDIR/xtrace"; then rc=0; else rc=$?; fi
+  [ "$rc" -eq 0 ] || return 1
+  for file in "$BATS_TEST_TMPDIR/kubectl.args" "$BATS_TEST_TMPDIR/jq.args" "$BATS_TEST_TMPDIR/base64.args" "$BATS_TEST_TMPDIR/switch.out" "$BATS_TEST_TMPDIR/xtrace" "$BATS_TEST_TMPDIR/css.stdin"; do
+    if grep -qF -- "$ROOT_TOKEN" "$file" || grep -qF -- "$encoded_root" "$file" || grep -qF -- "$NEW_TOKEN" "$file" || grep -qF -- "$PREVIOUS_TOKEN" "$file" || grep -qF -- "$encoded_new" "$file" || grep -qF -- "$encoded_previous" "$file"; then printf 'secret matched in %s\n' "$file" >&2; return 1; fi
+  done
+  grep -qF -- "$ROOT_TOKEN" "$BATS_TEST_TMPDIR/vault.stdin" || return 1
+}
+
+@test "the stored Secret has no last-applied annotation" {
+  if ! _run_switch_ok; then return 1; fi
+  if grep -qiF -- 'last-applied' "$BATS_TEST_TMPDIR/store.stdin"; then return 1; fi
+  grep -qF -- 'kind: Secret' "$BATS_TEST_TMPDIR/store.stdin" || return 1
+}
+
+@test "a rule that was broken before does not fail the refresh and is listed" {
+  cat > "$BATS_TEST_TMPDIR/rules.json" <<'JSON'
+{"items":[{"metadata":{"namespace":"shop","name":"broken"},"spec":{"secretStoreRef":{"name":"vault-backend","kind":"ClusterSecretStore"},"data":[{"remoteRef":{"key":"secret/data/private/broken"}}]},"status":{"conditions":[{"type":"Ready","status":"False"}]}},{"metadata":{"namespace":"shop","name":"ready"},"spec":{"secretStoreRef":{"name":"vault-backend","kind":"ClusterSecretStore"},"data":[{"remoteRef":{"key":"secret/data/orders/value"}}]},"status":{"conditions":[{"type":"Ready","status":"True"}],"refreshTime":"old-refresh"}}, {"metadata":{"namespace":"else","name":"other-broken"},"spec":{"secretStoreRef":{"name":"other","kind":"ClusterSecretStore"},"data":[{"remoteRef":{"key":"secret/data/other/key"}}]},"status":{"conditions":[{"type":"Ready","status":"False"}]}}]}
+JSON
+  touch "$BATS_TEST_TMPDIR/broken.annotate.fail"
+  run shopping_cart_apply_vault_token_and_cluster_secret_store
+  [ "$status" -eq 0 ] || return 1
+  grep -qF -- 'shop/broken' <<< "$output" || return 1
+  if grep -qF -- 'else/other-broken' <<< "$output"; then return 1; fi
+  grep -qF -- '<annotate><externalsecret><broken>' "$BATS_TEST_TMPDIR/kubectl.args" || return 1
+  grep -qF -- '<--request-timeout=15s>' "$BATS_TEST_TMPDIR/kubectl.args" || return 1
+  if grep -qF -- 'secret/data/private/broken' "$BATS_TEST_TMPDIR/cap.paths"; then return 1; fi
+  [ "$(grep -cF '[vault] new app-cluster token accessor: accessor-new' <<< "$output")" -eq 1 ] || return 1
+  [ "$(grep -xcF 'accessor-new' <<< "$output")" -eq 0 ] || return 1
+}
+
+@test "no code outside the helper writes the vault-token Secret (control: a planted writer is found)" {
+  has_vault_token_writer() {
+    grep -rE 'kubectl[[:space:]]+create[[:space:]]+secret[[:space:]]+generic[[:space:]]+vault-token|kubectl[[:space:]]+(replace|create)[[:space:]]+[^[:cntrl:]]*vault-token' "$1" 2>/dev/null | grep -v 'vault_app_token.bats' >/dev/null
+  }
+  if has_vault_token_writer "$REPO_ROOT/scripts"; then return 1; fi
+  if has_vault_token_writer "$REPO_ROOT/bin"; then return 1; fi
+  mkdir -p "$BATS_TEST_TMPDIR/planted"
+  printf '%s\n' 'kubectl create secret generic vault-token \' '  --from-literal=token=secret' > "$BATS_TEST_TMPDIR/planted/writer.sh"
+  has_vault_token_writer "$BATS_TEST_TMPDIR/planted" || return 1
+}
+
+@test "a failed namespace step and a failed resync after rollback end as the table says" {
+  _set_previous limited
+  touch "$BATS_TEST_TMPDIR/namespace.fail"
+  # Namespace apply is the first apply after token issuance.
+  run shopping_cart_apply_vault_token_and_cluster_secret_store
+  [ "$status" -eq 1 ] || return 1
+  grep -qF -- "$NEW_TOKEN" "$BATS_TEST_TMPDIR/revoked.tokens" || return 1
+  [ "$(cat "$BATS_TEST_TMPDIR/revoked.tokens")" = "$NEW_TOKEN" ] || return 1
+  grep -qF -- "failed to create secrets namespace" <<< "$output" || return 1
+  rm -f "$BATS_TEST_TMPDIR/namespace.fail" "$BATS_TEST_TMPDIR/write.attempted" "$BATS_TEST_TMPDIR/rules.refresh.value" "$BATS_TEST_TMPDIR/revoked.tokens"
+  : > "$BATS_TEST_TMPDIR/revoked.tokens"
+  _set_previous limited
+  touch "$BATS_TEST_TMPDIR/css.fail" "$BATS_TEST_TMPDIR/sync.fail.all"
+  run shopping_cart_apply_vault_token_and_cluster_secret_store
+  [ "$status" -eq 1 ] || return 1
+  [ ! -s "$BATS_TEST_TMPDIR/revoked.tokens" ] || return 1
+  grep -qF -- "previous token restored, but secrets are not syncing" <<< "$output" || return 1
+  grep -qF -- 'previous=previous-accessor' <<< "$output" || return 1
+  grep -qF -- 'new=accessor-new' <<< "$output" || return 1
+}
+
+@test "a successful switch revokes a limited previous token and never a root or unknown one" {
+  for mode in limited root unknown; do
+    rm -f "$BATS_TEST_TMPDIR/write.attempted" "$BATS_TEST_TMPDIR/rules.refresh.value" "$BATS_TEST_TMPDIR/revoked.tokens" "$BATS_TEST_TMPDIR/secret.present"
+    : > "$BATS_TEST_TMPDIR/revoked.tokens"
+    _set_previous "$mode"
+    if ! _run_switch_ok; then return 1; fi
+    if [ "$mode" = limited ]; then
+      [ "$(cat "$BATS_TEST_TMPDIR/revoked.tokens")" = "$PREVIOUS_TOKEN" ] || return 1
+    else
+      [ ! -s "$BATS_TEST_TMPDIR/revoked.tokens" ] || return 1
+    fi
+  done
+}
+
+@test "a rule that refreshed by itself before the check does not count as proof" {
+  sleep() { SECONDS=$((SECONDS + 120)); }
+  touch "$BATS_TEST_TMPDIR/self.refresh"
+  run shopping_cart_apply_vault_token_and_cluster_secret_store
+  [ "$status" -eq 1 ] || return 1
+  [ "$(cat "$BATS_TEST_TMPDIR/secret.encoded" | "$REAL_BASE64" -d)" = "$NEW_TOKEN" ] || return 1
+  [ ! -s "$BATS_TEST_TMPDIR/revoked.tokens" ] || return 1
+  grep -qF -- "secrets are not syncing" <<< "$output" || return 1
+
+  rm -f "$BATS_TEST_TMPDIR/write.attempted" "$BATS_TEST_TMPDIR/secret.present" "$BATS_TEST_TMPDIR/secret.get.count" "$BATS_TEST_TMPDIR/annotation.count" "$BATS_TEST_TMPDIR/revoked.tokens" "$BATS_TEST_TMPDIR/css.applied"
+  : > "$BATS_TEST_TMPDIR/revoked.tokens"
+  _set_previous limited
+  touch "$BATS_TEST_TMPDIR/self.refresh"
+  run shopping_cart_apply_vault_token_and_cluster_secret_store
+  [ "$status" -eq 1 ] || return 1
+  [ "$(cat "$BATS_TEST_TMPDIR/secret.encoded" | "$REAL_BASE64" -d)" = "$PREVIOUS_TOKEN" ] || return 1
+  [ ! -s "$BATS_TEST_TMPDIR/revoked.tokens" ] || return 1
+  grep -qF -- "previous token restored, but secrets are not syncing" <<< "$output" || return 1
+}

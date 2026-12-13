@@ -3,6 +3,7 @@
 ## [Unreleased] — v1.50.0
 
 ### Security
+- App-cluster Vault refresh now provisions a capability-checked limited orphan token, protects token handling from shell tracing, verifies secret refreshes, and retries failover after reconciliation errors.
 - **Hermes approvals are bound to the offer that was shown.** A button pressed after its offer expired, after the readings or the Hermes revision changed, or after the fault cleared and returned is refused; before, a pre-approval re-sample renewed the offer and the checks passed. High-impact repairs (r5, r6, r9, r10) also stop accepting a button 12 hours after the first offer.
 
 - **Hostinger and the hub can no longer be torn down from Slack.** Those commands are refused on every Slack path and name the console command to use; sandbox teardown still works. Every Slack lifecycle attempt that reaches the webhook is recorded with who sent it. The Slack preview option is removed

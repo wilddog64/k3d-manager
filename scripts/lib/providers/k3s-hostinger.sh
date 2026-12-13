@@ -982,16 +982,30 @@ function _hostinger_ensure_vault_unseal_watchdog() {
 }
 
 function _hostinger_reconcile_vault_cluster_store() {
+  local _had_xtrace=0 _rc=0
+  [[ "$-" == *x* ]] && _had_xtrace=1
+  set +x
+  _hostinger_reconcile_vault_cluster_store_impl || _rc=$?
+  [[ "$_had_xtrace" == 1 ]] && set -x
+  return "$_rc"
+}
+
+function _hostinger_reconcile_vault_cluster_store_impl() {
   local host ssh_target
   host="$(_hostinger_require_host)" || return 1
   ssh_target="${_HOSTINGER_SSH_USER}@${host}"
 
-  if ! kubectl --context "${_HOSTINGER_KUBE_CONTEXT}" get crd clustersecretstores.external-secrets.io >/dev/null 2>&1; then
-    return 0
+  local _lookup=""
+  if ! _lookup=$(kubectl --context "${_HOSTINGER_KUBE_CONTEXT}" get crd clustersecretstores.external-secrets.io 2>&1); then
+    [[ "${_lookup}" == *NotFound* ]] && return 0
+    printf '[k3s-hostinger] failed to look up ClusterSecretStore CRD: %s\n' "${_lookup}" >&2
+    return 1
   fi
 
-  if ! kubectl --context "${_HOSTINGER_KUBE_CONTEXT}" -n secrets get deploy external-secrets >/dev/null 2>&1; then
-    return 0
+  if ! _lookup=$(kubectl --context "${_HOSTINGER_KUBE_CONTEXT}" -n secrets get deploy external-secrets 2>&1); then
+    [[ "${_lookup}" == *NotFound* ]] && return 0
+    printf '[k3s-hostinger] failed to look up External Secrets deployment: %s\n' "${_lookup}" >&2
+    return 1
   fi
 
   if [[ "${HUB_VAULT_USE_BRIDGE:-1}" == "1" ]]; then
