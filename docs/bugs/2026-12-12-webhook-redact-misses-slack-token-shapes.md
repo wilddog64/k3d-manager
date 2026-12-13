@@ -47,13 +47,13 @@ $ python3 -I -c '... print(repr(s(x))) for x in [hooks URL, xapp-…, xoxe.xoxp-
 
 ## Fix spec (rev 3)
 
-### Before You Start
+## Before You Start
 
 Read `CLAUDE.md`; `scripts/lib/webhook/redact.py` (whole file); `scripts/tests/bin/test_redact.py` (whole file; rev 1
 named the wrong directory). Stay on `k3d-manager-v1.50.0`. lib-foundation carries no copy of `scrub_credentials` (grep
 of `scripts/lib/foundation`, 2026-12-12), so there is no upstream-first step.
 
-### Change (`scripts/lib/webhook/redact.py` only, three edits)
+## Change (`scripts/lib/webhook/redact.py` only, three edits)
 
 1. Add two patterns after `_KUBECONFIG_DATA_RE` (line 27), before `_PEM_PRIVATE_KEY_RE`:
 
@@ -86,7 +86,7 @@ What the patterns cover:
 
 Known limits (recorded, not fixed here; see `## Known limits` below).
 
-### Tests (names exact; all in `scripts/tests/bin/test_redact.py`)
+## Tests (names exact; all in `scripts/tests/bin/test_redact.py`)
 
 Every canary token and URL is assembled at runtime from pieces (module constants `_XOX`, `_XAPP`, `_HOOKS`, `_PATH`,
 `_BOT`, `_HOOK_URL`, `_MARKER`): no token-shaped literal appears in the file or in this spec, so GitHub push
@@ -239,14 +239,14 @@ pre-fix):
      assert "password" in redact.SENSITIVE_KEY_WORDS
 ```
 
-### Files
+## Files
 
 | File | Change |
 |---|---|
 | `scripts/lib/webhook/redact.py` | two patterns, appended to the `patterns` tuple, one-line replacement condition at line 79 |
 | `scripts/tests/bin/test_redact.py` | constants, new parameters in tests 1-3, two new tests |
 
-### Contract readers
+## Contract readers
 
 `scrub_credentials` is a shared display and log scrubber. Direct callers (grep 2026-12-12, 16 non-test call sites; none
 feeds the scrubbed text back as a URL or token): `scripts/lib/hermes/e2e_triage.py:70`, `scripts/lib/acceptance/runner.py:57`,
@@ -271,7 +271,7 @@ run after the shared scrubber and still match an already-redacted URL harmlessly
 `bin/k3dm-dispatch-metrics:871` call Hermes redaction first and so inherit this fix; `bin/k3dm-dispatch-stall-diagnose:42`
 and `bin/k3dm-ask-bash:34` are separate processes with their own rules (the first's `xox[abpr]` misses `xoxe`, `xoxs`, `xapp`; the second has `xox[a-z]-` and `xapp-` but no webhook URL, no `xoxe.` prefix and no `%` in `xoxd-`).
 
-### Known limits (recorded, not fixed here)
+## Known limits (recorded, not fixed here)
 
 - A secret split across a line wrap (`xoxb-123-456-` newline `EXAMPLE...`) leaks the part after the break.
 - `scripts/lib/webhook/job_output.py:50-54` truncates before scrubbing, and `lifecycle.py:84-91,109-114` reads a bounded
@@ -283,7 +283,7 @@ and `bin/k3dm-ask-bash:34` are separate processes with their own rules (the firs
   Slack's documentation, which this offline review could not do.
 - Uppercase `XOXB-` and `xoxb_` are not real shapes and are left alone.
 
-### Rules
+## Rules
 
 Run, from the repository root (a scratch HOME is fine):
 `python3 -m pytest scripts/tests/bin/test_redact.py scripts/tests/hermes/ scripts/tests/bin/test_dispatch_logs.py scripts/tests/bin/test_operator_acceptance.py scripts/tests/bin/test_cloud_bridge.py scripts/tests/bin/test_slack_bot_post_logging.py scripts/tests/bin/test_host_status.py scripts/tests/bin/test_describe_pod_env_masking.py scripts/tests/bin/test_diagnostics_job_id.py scripts/tests/bin/test_webhook_*.py -q`
@@ -292,12 +292,12 @@ On a clone (2026-12-12) this set gave 36 failures before the fix (35 new ones in
 The one is `test_repairs.py::test_r9_requires_stale_values_branch_and_pins_deploy_hub`, which needs `refs/remotes/origin/deploy/hub`: a plain
 clone lacks that ref, the main checkout has it. `webhook_lifecycle`: 22 OK. `make lint-python`: clean.
 
-### What NOT to do
+## What NOT to do
 
 No change to the other Slack scrubbers, `_MARKER`, existing patterns or their order; no memory-bank edits; no commit;
 no PR; no `--no-verify`; no token-shaped or webhook-shaped literal in any file (assemble from pieces).
 
-### Acceptance
+## Acceptance
 
 ```yaml
 must:
@@ -325,7 +325,7 @@ interface:
   - scripts/lib/webhook/redact.py scrub_credentials (same signature; more shapes redacted)
 ```
 
-### Mutants (run by Claude 2026-12-12 on the fixed file, count==1, Python bytecode caching off)
+## Mutants (run by Claude 2026-12-12 on the fixed file, count==1, Python bytecode caching off)
 
 Bytecode caching must be off (`PYTHONDONTWRITEBYTECODE=1`): several mutants have the same file size, and Python reuses the
 previous mutant's cached module when both are written within one second, which reports the wrong test. Pre-fix code: 35
