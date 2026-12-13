@@ -1,0 +1,35 @@
+# Agent sessions inherit credentials from the login shell, so one failing test can print them
+
+**Status:** OPEN — captured, not triaged
+**Priority:** P2 (proposed; security, never below P2)
+**Introduced by:** pre-existing
+**Should have been caught by:** review
+**Introducing change reviewed:** unknown
+**Waiting on:** operator decision — since 2026-12-12
+**Prior art:** not run on the hub index (operator away); exact slug: none; grep for inherited credentials in the environment read for overlap at triage
+
+## What happened
+
+On m4, 2026-12-13 04:36Z, an agent ran a draft test for the Slack admin-command fix against the old code. The test
+compares a child's environment with an expected one. It failed, as it should, and pytest then printed the whole
+environment, including real credentials the session had inherited from the operator's login shell.
+
+The output reached one scratch log and the agent's session transcript on m4, and so the model's context. A scan by shape
+and by variable name (file names and counts only) found no other copy under the repository, the session folders or the
+other transcripts of this project. Nothing was committed or pushed.
+
+Done the same evening: values removed from the scratch log and its mode set to 0600; the draft test now compares sorted
+key names; the other running agents were told to start tests without those variables. Rotation is with the operator.
+
+## Why it can happen again
+
+Nothing removes credentials from an agent's environment before it starts. Any test, crash report or debug line that
+shows the environment then leaks them. Telling agents to be careful is not a control.
+
+## Fix options (for triage)
+
+1. Start agent sessions and dispatch workers with an allowlisted environment, so the credentials are not there at all.
+2. Move those credentials out of the login shell, to be read from the Keychain by the one tool that needs each.
+3. A canary test: start a worker with a fake credential in the parent environment and prove the worker cannot see it.
+
+Option 2 removes the cause for every program, not only agents. Options 1 and 3 fit the zero-trust track.
