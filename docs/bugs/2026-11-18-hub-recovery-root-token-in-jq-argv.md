@@ -1,6 +1,6 @@
 # The hub's Vault root token and unseal keys are passed as process arguments
 
-**Status:** OPEN — spec written 2026-12-13, intents not approved yet
+**Status:** OPEN — spec written and intents approved 2026-12-13; starts when Vault login a1 has landed
 **Priority:** P2
 **Triage:** fix now → v1.50.0, security track, no release slot — operator, 2026-12-13 ("yes"); was v1.47.1, not fixed there
 **Branch:** `k3d-manager-v1.50.0`
@@ -8,7 +8,9 @@
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
 **Classified:** P3 by gemini-4-argon-medium, 2026-11-22; raised to P2 on 2026-12-13 (a security finding is never parked below P2)
-**Waiting on:** operator decision — since 2026-12-13
+**Waiting on:** dispatch — since 2026-12-13
+**Intent approval words:** "approve both" (2026-12-13, to: "Do you approve the two checks for the root token fix from my last message?")
+**Intent approved:** operator, 2026-12-13
 **Depends on:** `docs/plans/v1.50.0-security-app-cluster-vault-login-a.md` landed (it changes `scripts/plugins/vault.sh` too)
 **Prior art:** `docs/bugs/2026-10-01-cloudflared-credentials-exposed-in-process-argv.md` (0.76) — read, same class, other call sites
 **Filed:** 2026-11-18; scope widened 2026-12-13
