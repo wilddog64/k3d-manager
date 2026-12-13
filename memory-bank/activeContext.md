@@ -19,6 +19,8 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 
 ## Log
 
+- 2026-12-13 ~22:35Z — `E2EVerificationStale` email: false alarm. Runs on 12-09 and 12-12 passed; the hub refuses m2's results because its key is limited to the old home range 192.168.39.0/24 (network is 192.168.50.x since 12-05). Bug `docs/bugs/2026-12-13-e2e-results-refused-by-hub-after-home-network-change.md`; the fix on the hub waits for the operator's go, then `make e2e-replay RUNNER=m2`.
+- 2026-12-13 ~22:18Z — tw-stock: login works (early run, market closed, no index rows as expected). Run again at 17:05 PST and read `INDEX IDS SEEN:`; the index code is still unknown.
 - 2026-12-13 ~22:20Z — Operator: focus only on the current v1.50.0 work and the tw-stock realtime test from 17:00 PST today; t-rex stays on hold until Thursday 14:00 PST. Claude weekly use 59%, about 10% a day left.
 - 2026-12-13 ~22:12Z — Operator: "approved": the seeder overwrite fix (both intents, and stop when the source Vault cannot be reached). Dispatch it as soon as a1 lands, then the root token fix.
 - 2026-12-13 ~22:10Z — Operator: "go ahead to fix it in v1.50.0" (seeder overwrites a password it cannot read). Spec written, HTTP codes proved on a throwaway Vault; waits for the two intents. Order after a1 lands: this fix, then the root token fix. No sandbox start before this fix is in.
