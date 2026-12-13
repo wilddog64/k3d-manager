@@ -32,6 +32,24 @@ the pushed commit are not repeated locally unless a gate (`land`) needs them.
 
 macOS-only behaviour (bash 3.2, `launchctl`, BSD tools) cannot be tested in a Linux container. Those tests stay on the M4. CI already runs the Python suites on Linux, so they are the first candidates.
 
+## Continuation: any node can leave (operator, 2026-12-12)
+
+Operator: "if we can build up web console ssh access then the chance I travel with m2 will be lower. though laptop is still more powerful then iPad. so job running on every node should consider contiunation". This is a rule for
+every job on every node (M2, M4, M5), not only for this runner. Each job type declares one of these before it may run anywhere:
+
+| What happens when its node leaves | Job types |
+|---|---|
+| **Run again elsewhere, automatically.** Nothing to save: the input is a commit and a patch | test runs, mutants, lint, reviews |
+| **Resume from the last pushed checkpoint, or restart from its frozen spec.** The coordinator decides and records it | builds by a worker |
+| **Never repeated automatically.** It stops and asks the operator | landing, promotes, anything that changes a cluster or the sandbox |
+
+A job that has declared nothing may not run on a node that can leave. A lost job is always reported as lost, never as passed and never silently. The scratch files, waits and timers of a coordinator session are part of this: today
+they exist only on the M4 and end with the session.
+
+For this runner it means: the M4 keeps the input until the result is back, and a job whose M2 stops answering is run again on the M4, once.
+
+The web console lowers how often the M2 travels. It does not remove the need: a Mac at home can still sleep, lose power or lose its network.
+
 ## Not proven yet
 
 - The M4 could not reach the M2 on 2026-12-12 (connection timed out; the operator was away). Cause unknown: asleep, another network, or remote login off.
@@ -51,6 +69,8 @@ macOS-only behaviour (bash 3.2, `launchctl`, BSD tools) cannot be tested in a Li
 must:
   - id: M1
     text: a job returns the test output, the exit code and the tested commit and patch hash; when the M2 is unreachable or refuses, the same job runs on the M4 and says so
+  - id: M2
+    text: when the M2 leaves in the middle of a job, the job is reported as lost and runs again on the M4, once, from the same commit and patch
 must_not:
   - id: N1
     text: a test job can read a file of the M2 user, reach the network, see the Docker socket, or leave anything behind
@@ -61,9 +81,9 @@ must_not:
 evidence:
   - id: E1
     kind: live
-    proves: [M1, N1, N2]
+    proves: [M1, M2, N1, N2]
     command: to be written with the spec; a probe job on the M2 that tries to read a planted file, open a connection and leave a file, plus a job killed half way
-    intent: "A test job on your M2 tries to read your files, use the network and leave something behind, and each attempt fails. A job that is cut off half way is reported as failed, never as passed."
+    intent: "A test job on your M2 tries to read your files, use the network and leave something behind, and each attempt fails. A job that is cut off half way is reported as lost and runs again on your M4, never as passed."
 ```
 
 Intents are drafts and are not approved.
