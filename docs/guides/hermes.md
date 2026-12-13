@@ -205,8 +205,9 @@ flap does not trip it). Sensors are read-only except that the Slack config senso
    using the read-only `hermes` API token (get-only). The webhook JSON does not expose per-app state,
    which is the one reason Hermes holds an ArgoCD token at all.
 3. **`reachability`** — wraps the already-shipped [`bin/public-endpoint-probe --json`](../../bin/public-endpoint-probe)
-   (v1.28.0), which discriminates edge-down from single-service failures. Probe "source unavailable"
-   exit → `unknown`.
+   (v1.28.0), which discriminates edge-down from single-service failures. All hosts are asked at the
+   same time, so a check in which nothing answers ends in about 23 seconds, inside the 60-second limit,
+   and is seen as a failure and not as `unknown`. Probe "source unavailable" exit → `unknown`.
 4. **`node_pressure`** — reads `Ready`, `MemoryPressure`, `DiskPressure` and `PIDPressure` directly
    from the hub and app-cluster nodes with read-only `kubectl`; unreadable contexts are reported
    separately and do not make a readable, clean context degraded.

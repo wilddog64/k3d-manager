@@ -15,11 +15,11 @@ STUB
   export PEP_CALLS="${BATS_TEST_TMPDIR}/calls" PATH="$dir:$PATH"
   run bash "$ROOT/bin/public-endpoint-probe" --config "$fixture" --samples 1 --min-ok 1
   [ "$status" -eq 0 ]
-  [ "$(cat "$PEP_CALLS")" = "$(printf 'https://a.example/\nhttps://b.example/')" ]
+  [ "$(sort "$PEP_CALLS")" = "$(printf 'https://a.example/\nhttps://b.example/')" ]
   : > "$PEP_CALLS"
   run bash "$ROOT/bin/public-endpoint-probe" --config "$ROOT/scripts/etc/cloudflared/config.yml" --samples 1 --min-ok 1
   [ "$status" -eq 0 ]
   local expected
   expected="$(sed -nE 's/^[[:space:]]*-[[:space:]]*hostname:[[:space:]]*(.*)$/https:\/\/\1\//p' "$ROOT/scripts/etc/cloudflared/config.yml" | awk '!seen[$0]++')"
-  [ "$(cat "$PEP_CALLS")" = "$expected" ]
+  [ "$(sort "$PEP_CALLS")" = "$(sort <<<"$expected")" ]
 }

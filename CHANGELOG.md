@@ -13,6 +13,7 @@
 
 ### Fixed
 
+- **Hermes reports a full public outage as an outage.** The public check asked each address in turn and ran out of time when none answered, so it read `unknown`; it now asks all of them at once.
 - **Tests:** the ask-docs date-mode test no longer fails on a release branch whose name contains `0.`.
 
 ## [1.49.0] - 2026-12-10
