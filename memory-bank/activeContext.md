@@ -1,5 +1,6 @@
 ## Handoff — 2026-12-11 evening PST — START HERE
 
+2026-12-13 ~13:55Z — Hermes repair offers rev 7 (one button rule, record before run, closing notes cut; 284 net production lines): Claude reran it (628/663/739 pass) and checked 1,500 random crash histories directly: no repeated run, none unsaved; the check fails on two broken versions. Last Astra review dispatched.
 2026-12-13 ~13:37Z — t-rex A1b-2b-1 rev 8 (one reporter per attachment, three stages): Claude found two shutdown defects, both fixed; rebuilt all stages (144, 160, 172 tests pass, 49 of 49 mutants red, 15 of 15 repeats, model quick run clean). Astra review dispatched. Fable reviews paused this week: weekly Claude limit at 52% on Sunday.
 2026-12-13 ~06:45Z — Captured: a dry run of `make up` still applies monitoring and platform settings to the hub (`docs/bugs/2026-12-12-make-up-dry-run-still-reconciles-the-hub.md`, P2 proposed).
 2026-12-13 ~06:45Z — Slack admin fix child 1 rev 4: Fable READY WITH FIXES (about 37,000 generated requests, no Hostinger or hub teardown), Astra NOT READY. Both: a dry run from Slack can make real changes. Rev 5 being written: no previews from Slack or the API (operator question), remaining audit gaps, kill retry, stricter refusal route.
