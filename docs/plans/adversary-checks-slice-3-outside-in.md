@@ -1,6 +1,6 @@
 # adversary-checks slice 3: what a stranger can reach on our server (rev 2)
 
-**Status:** READY — rev 2, 2026-12-13 (Claude); Neon's review of rev 1 (READY WITH FIXES, `docs/assets/2026-12-13-adversary-checks-slice-3-neon-review.md`) is folded in
+**Status:** LANDED — adversary-checks@1d3836a9 (auto: land 2026-12-13; verify pending); rev 2, 2026-12-13 (Claude); Neon's review of rev 1 (READY WITH FIXES, `docs/assets/2026-12-13-adversary-checks-slice-3-neon-review.md`) is folded in
 **Intent approval words:** "yes" (2026-12-13, to: "Do you approve the three checks for the Hostinger tool, so Luna can build it now without contacting Hostinger?"; E2 and E3 only after the provider's support has said yes, started by the operator)
 **Intent approved:** operator, 2026-12-13
 **Parent:** `docs/plans/adversary-checks-harness-bootstrap.md` (later slices: outside-in of our server and public hostnames)
