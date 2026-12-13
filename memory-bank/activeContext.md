@@ -1,5 +1,6 @@
 ## Handoff — 2026-12-11 evening PST — START HERE
 
+2026-12-13 ~16:16Z — Captured P3 2026-12-13-promote-waiting-alert-reads-as-release-ready. Operator told: v1.50.0 is not ready; suggested one hub update after Slack admin child 1 lands. adversary-checks slice 3 in its last test round; alert intake A in its second half.
 2026-12-13 ~16:01Z — Operator asked for tokens per project in Grafana and in t-rex: ideas row and stub docs/plans/t-rex-v0.0.5-usage-source.md written; not scheduled. Alert intake A and adversary-checks slice 3 are in correction rounds with Luna (thin tests); Slack admin child 1 is building. KGI index probe planned for 17:05 PST today.
 2026-12-13 ~15:43Z — Slack admin child 1: operator approved intents E1 to E3 and the recommendation on all five questions; dispatching rev 6 to Luna.
 2026-12-13 ~15:41Z — Slack admin child 1 rev 6 in the repo and verified by Claude: rebuilt from its text (420 policy, 995 webhook, 69 Worker tests pass; 288 policy tests fail on the old code), Astra's twelve probes rerun before and after, 450 net lines. Intents E1 to E3 and five questions sent to the operator.

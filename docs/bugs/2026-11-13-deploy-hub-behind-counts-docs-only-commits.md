@@ -41,3 +41,9 @@ control (a code commit reads 1), per the test-controls rule.
 To be listed by grep at spec time: `k3dm_repo_sync_promote_backlog_commits`, `k3dm_repo_sync_promotable`, the Bugs
 dashboard tile, `K3dmPromoteWaiting`, the hub-sync summary line (`promote backlog: N; promotable: <x>`, asserted in
 `scripts/tests/bin/repo_sync.bats`), and `scripts/tests/bin/test_dashboard_queries.py`.
+
+## Recurrence
+
+2026-12-13, related but not the same: the operator asked why the promote reminder came before v1.50.0 was ready. That backlog did hold code
+changes, so it was not a docs-only case, but the collector still counts commits over all paths. Triage this together with
+`docs/bugs/2026-12-13-promote-waiting-alert-reads-as-release-ready.md` (the wording of the same alert).
