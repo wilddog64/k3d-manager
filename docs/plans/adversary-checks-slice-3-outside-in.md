@@ -1,8 +1,8 @@
 # adversary-checks slice 3: what a stranger can reach on our server (rev 2)
 
-**Status:** DRAFT — rev 2, 2026-12-13 (Claude); Neon's review of rev 1 (READY WITH FIXES, `docs/assets/2026-12-13-adversary-checks-slice-3-neon-review.md`) is folded in; the evidence intents go to the operator
-**Intent approval words:** pending
-**Intent approved:** pending
+**Status:** READY — rev 2, 2026-12-13 (Claude); Neon's review of rev 1 (READY WITH FIXES, `docs/assets/2026-12-13-adversary-checks-slice-3-neon-review.md`) is folded in
+**Intent approval words:** "yes" (2026-12-13, to: "Do you approve the three checks for the Hostinger tool, so Luna can build it now without contacting Hostinger?"; E2 and E3 only after the provider's support has said yes, started by the operator)
+**Intent approved:** operator, 2026-12-13
 **Parent:** `docs/plans/adversary-checks-harness-bootstrap.md` (later slices: outside-in of our server and public hostnames)
 **Project:** OOB, private repo `wilddog64/adversary-checks`, branch `slice-3` from `main` 00e1b44
 **Approval:** operator 2026-12-13: "adversary-checks: can we sart what hostinger exposes internet so we can continue next target"; then "yes to all", to "is it OK to plan for a slow scan of every TCP port on your own server from your phone's hotspot, once Hostinger support confirms it's allowed?"

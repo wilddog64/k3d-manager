@@ -1,5 +1,6 @@
 ## Handoff — 2026-12-11 evening PST — START HERE
 
+2026-12-13 ~15:39Z — adversary-checks slice 3: operator approved intents E1 to E3; dispatching to Luna (offline build only; live runs wait for the provider's answer). Slack admin child 1 rev 6 back, Claude verifying.
 2026-12-13 ~15:33Z — adversary-checks slice 3 rev 2: all twelve Neon findings folded in (an IPv6-less hotspot would have passed as safe). Intents E1-E3 go to the operator.
 2026-12-13 ~15:27Z — adversary-checks slice 3 (what a stranger can reach on our server) rev 1 written; Neon review dispatched. No live run before the provider's support confirms. Hermes child A waits for alert intake A to land (both edit CHANGELOG.md).
 2026-12-13 ~15:25Z — Operator "yes to all": Hermes repair offers intents and all twelve rules; t-rex OQ2 (wait up to 30 s at shutdown); adversary-checks slice 3 may be planned as a slow scan of every TCP port of the operator's own server from a phone hotspot, only after the provider's support confirms. Hermes child A dispatching to Luna.
