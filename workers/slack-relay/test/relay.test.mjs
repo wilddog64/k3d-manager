@@ -44,6 +44,11 @@ function loadWorker(overrides = {}) {
       await Promise.all(ev.waits)
       return response
     },
+    async dispatchNow(request) {
+      const ev = { request, waits: [], respondWith(promise) { this.resp = promise }, waitUntil(promise) { this.waits.push(promise) } }
+      listener(ev)
+      return { response: await ev.resp, waits: ev.waits }
+    },
   }
 }
 
@@ -321,6 +326,140 @@ test('Slack message update event callbacks are acknowledged at the edge', async 
   assert.equal(worker.fetches.length, 0)
 })
 
+const REFUSAL_URL = 'https://webhook.test/api/v1/slack-refusal'
+const TABLE = JSON.parse(readFileSync(new URL('./lifecycle-table.json', import.meta.url), 'utf8'))
+for (const row of TABLE.rows) row.text = row.text.replace(/<U\+([0-9A-F]{4})>/g, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
+
+async function slash(worker, command, text, userId = 'UOP1') {
+  const body = `command=${encodeURIComponent(command)}&text=${encodeURIComponent(text)}&user_id=${userId}&user_name=john.doe&channel_id=CTEST1&response_url=https%3A%2F%2Fhooks.slack.test%2Fresp`
+  const response = await worker.dispatch(signed('/slack/commands', body))
+  return (await response.json()).text
+}
+
+function refusalReports(worker) {
+  return worker.fetches.filter(item => item.url === REFUSAL_URL).map(item => ({ body: JSON.parse(item.init.body), headers: item.init.headers }))
+}
+
+test('the shared lifecycle table gives the Worker the outcome the table lists, and its texts are the Python texts', async () => {
+  assert.ok(TABLE.rows.length >= 80)
+  for (const row of TABLE.rows) {
+    const worker = loadWorker()
+    const reply = await slash(worker, row.command, row.text)
+    const relayed = worker.fetches.filter(item => item.url === 'https://webhook.test/api/v1/cluster')
+    const reports = refusalReports(worker)
+    assert.equal(worker.fetches.length, 1, `${row.command} ${JSON.stringify(row.text)}`)
+    let outcome
+    if (relayed.length) {
+      const payload = JSON.parse(relayed[0].init.body)
+      assert.equal(payload.action, row.command === '/cluster-down' ? 'down' : 'up')
+      outcome = `ok:${payload.provider}`
+      assert.equal(reports.length, 0)
+      assert.ok(!('dry_run' in payload))
+    } else {
+      assert.equal(reports.length, 1)
+      const { reason, provider } = reports[0].body
+      outcome = `refused:${reason}:${provider}`
+      const key = reason === 'console-only' ? `console:${provider}` : (reason === 'usage' ? 'usage' : 'unavailable')
+      const text = row.answer === 'preview' ? TABLE.preview_text : TABLE.texts[row.command][key]
+      assert.equal(reply, key === 'usage' && row.answer !== 'preview' ? `no cluster named\n${text}` : text, `${row.command} ${JSON.stringify(row.text)}`)
+    }
+    assert.equal(outcome, row.js, `${row.command} ${JSON.stringify(row.text)}`)
+  }
+  assert.deepEqual(TABLE.rows.filter(row => row.js !== row.python).map(row => [row.command, row.text]),
+    [['/cluster-down', 'azure'], ['/cluster-up', 'azure'], ['/cluster-up', '--trust-vault-ca']])
+})
+
+test('a refusal report carries only the fixed fields, the sender and the channel, never the typed text', async () => {
+  const worker = loadWorker()
+  await slash(worker, '/cluster-down', 'CANARY-lemon-42 hostinger', 'UREFUSED')
+  assert.equal(worker.fetches.length, 1)
+  const [{ body, headers }] = refusalReports(worker)
+  assert.deepEqual(Object.keys(body).sort(), ['channel_id', 'command', 'provider', 'reason', 'slack_user_id'])
+  assert.deepEqual(body, { command: '/cluster-down', reason: 'console-only', provider: 'hostinger', channel_id: 'CTEST1', slack_user_id: 'UREFUSED' })
+  assert.ok(!JSON.stringify(worker.fetches[0]).includes('CANARY'))
+  assert.equal(headers['X-K3DM-Source-Command'], '/cluster-down')
+  assert.equal(headers['X-K3DM-Actor'], 'slack:john.doe:UREFUSED')
+  const usage = loadWorker()
+  await slash(usage, '/cluster-up', 'CANARY-lemon-42', 'UREFUSED')
+  assert.deepEqual(refusalReports(usage)[0].body, { command: '/cluster-up', reason: 'usage', provider: '', channel_id: 'CTEST1', slack_user_id: 'UREFUSED' })
+})
+
+test('a refusal is still answered at once when the report cannot be delivered or an older webhook answers 404', async () => {
+  for (const fetch of [async () => { throw new Error('webhook down') }, async () => new Response('{}', { status: 404 })]) {
+    const worker = loadWorker({ fetch })
+    assert.match(await slash(worker, '/cluster-down', 'hostinger'), /not available from Slack/)
+    assert.match(await slash(worker, '/cluster-up', 'hostinger'), /not available from Slack/)
+    assert.match(await slash(worker, '/cluster-resume', 'hostinger'), /Usage: \/cluster-resume/)
+  }
+})
+
+test('cluster-resume refusals are reported; cluster-resume aws, cluster-refresh hostinger and cluster-status hostinger still relay', async () => {
+  for (const text of ['hostinger', 'hub', '']) {
+    const worker = loadWorker()
+    assert.match(await slash(worker, '/cluster-resume', text), /Usage: \/cluster-resume/)
+    assert.equal(worker.fetches.length, 1)
+    assert.deepEqual(refusalReports(worker)[0].body, { command: '/cluster-resume', reason: 'usage', provider: '', channel_id: 'CTEST1', slack_user_id: 'UOP1' })
+  }
+  for (const [command, text, endpoint] of [
+    ['/cluster-resume', 'aws', '/api/v1/cluster-resume'], ['/cluster-refresh', 'hostinger', '/api/v1/cluster-refresh'],
+    ['/cluster-status', 'hostinger', '/api/v1/cluster-status'],
+  ]) {
+    const worker = loadWorker()
+    await slash(worker, command, text)
+    assert.deepEqual(worker.fetches.map(item => item.url), [`https://webhook.test${endpoint}`], command)
+  }
+})
+
+test('a lifecycle refusal is answered at once while its report promise never settles', async () => {
+  const hung = (url, init) => (String(url) === REFUSAL_URL ? new Promise(() => {}) : Promise.resolve(new Response('{}', { status: 200 })))
+  for (const [command, text, pattern] of [
+    ['/cluster-down', 'hostinger', /not available from Slack/], ['/cluster-up', 'aws dry-run', /dry-run word is not available/],
+    ['/cluster-down', 'gcp dry', /dry-run word is not available/], ['/cluster-resume', 'hub', /Usage: \/cluster-resume/],
+    ['/argocd-upgrade', '', /Usage: \/argocd-upgrade/],
+  ]) {
+    const worker = loadWorker({ fetch: hung })
+    const body = `command=${encodeURIComponent(command)}&text=${encodeURIComponent(text)}&user_id=UOP1&channel_id=CTEST1&response_url=https%3A%2F%2Fhooks.slack.test%2Fresp`
+    const { response, waits } = await worker.dispatchNow(signed('/slack/commands', body))
+    assert.match((await response.json()).text, pattern, command)
+    assert.equal(waits.length, 1, 'the report is handed to waitUntil, not awaited')
+    const settled = await Promise.race([Promise.all(waits).then(() => 'settled'), new Promise(resolve => setTimeout(() => resolve('pending'), 50))])
+    assert.equal(settled, 'pending', 'positive control: the stub really never settles')
+  }
+})
+
+test('no Worker request ever carries dry_run, and every dry word is refused with the console text', async () => {
+  for (const command of ['/cluster-up', '/cluster-down']) {
+    for (const text of ['aws dry', 'dry gcp', 'az --dry-run', 'aws dryrun', 'aws dry-run hostinger']) {
+      const worker = loadWorker()
+      const reply = await slash(worker, command, text)
+      assert.ok(worker.fetches.every(item => !String(item.init.body).includes('dry_run')), `${command} ${text}`)
+      assert.ok(worker.fetches.every(item => item.url === REFUSAL_URL), `${command} ${text}`)
+      if (!text.includes('hostinger')) assert.equal(reply, TABLE.preview_text)
+    }
+  }
+  const control = loadWorker()
+  await slash(control, '/cluster-up', 'aws')
+  assert.equal(control.fetches[0].url, 'https://webhook.test/api/v1/cluster')
+})
+
+test('argocd-upgrade refusals made by the Worker are reported and a valid upgrade carries the channel', async () => {
+  for (const text of ['', '7.9.1 bogus', '7.9.1 infra', '7.9.1 acg extra confirm']) {
+    const worker = loadWorker()
+    await slash(worker, '/argocd-upgrade', text)
+    assert.equal(worker.fetches.length, 1, text)
+    assert.deepEqual(refusalReports(worker)[0].body, { command: '/argocd-upgrade', reason: 'usage', provider: '', channel_id: 'CTEST1', slack_user_id: 'UOP1' })
+  }
+  for (const text of ['7.9.1 acg', '7.9.1 infra confirm']) {
+    const worker = loadWorker()
+    await slash(worker, '/argocd-upgrade', text)
+    assert.equal(worker.fetches.length, 1, text)
+    assert.equal(worker.fetches[0].url, 'https://webhook.test/api/v1/argocd-upgrade')
+    const body = JSON.parse(worker.fetches[0].init.body)
+    assert.equal(body.channel_id, 'CTEST1')
+    assert.equal(refusalReports(worker).length, 0)
+  }
+})
+
 test('human Slack event callbacks are forwarded unchanged', async () => {
   const worker = loadWorker()
   const body = JSON.stringify({ type: 'event_callback', event: { type: 'message', user: 'U1', text: 'hello' } })
@@ -337,23 +476,23 @@ test('cluster-up and cluster-down refuse to default to a cluster', async () => {
     const body = `command=${encodeURIComponent(command)}&user_id=UOP1&response_url=https%3A%2F%2Fhooks.slack.test%2Fresp`
     const response = await worker.dispatch(signed('/slack/commands', body))
     assert.match(await response.text(), /no cluster named/)
-    assert.equal(worker.fetches.length, 0)
+    assert.deepEqual(worker.fetches.map(item => item.url), [REFUSAL_URL])
   }
 })
 
 test('an unrecognized cluster name never silently retargets the command', async () => {
-  for (const [command, typo] of [['/cluster-down', 'hostigner'], ['/cluster-up', 'awz']]) {
+  for (const [command, typo, expected] of [['/cluster-down', 'hostigner', /exactly one of `aws`, `gcp`, `az`/], ['/cluster-up', 'awz', /no cluster named/]]) {
     const worker = loadWorker()
     const body = `command=${encodeURIComponent(command)}&text=${typo}&user_id=UOP1&response_url=https%3A%2F%2Fhooks.slack.test%2Fresp`
     const response = await worker.dispatch(signed('/slack/commands', body))
-    assert.match(await response.text(), /unknown cluster/)
-    assert.equal(worker.fetches.length, 0)
+    assert.match(await response.text(), expected)
+    assert.deepEqual(worker.fetches.map(item => item.url), [REFUSAL_URL])
   }
 })
 
 test('an explicit cluster still reaches /api/v1/cluster for both actions', async () => {
   for (const [command, text, action, provider] of [
-    ['/cluster-up', 'hostinger', 'up', 'hostinger'],
+    ['/cluster-up', 'aws', 'up', 'aws'],
     ['/cluster-down', 'azure', 'down', 'az'],
   ]) {
     const worker = loadWorker()
@@ -543,7 +682,7 @@ test('/cluster-diagnose help explains the request forms with examples', async ()
 
 test('long Slack command help uses examples instead of dense grammar', async () => {
   const cases = [
-    ['/cluster-up', '', /Example: \/cluster-up aws/],
+    ['/cluster-up', '', /Name the cluster: `\/cluster-up <aws\|gcp\|az>`/],
     ['/cluster-resume', 'nope', /Example: \/cluster-resume aws/],
     ['/cleanup-stale-sandbox', 'later', /Usage: \/cleanup-stale-sandbox \[preview\|confirm\|apply\]/],
     ['/ask-docs', '--sources', /Examples: \/ask-docs/],

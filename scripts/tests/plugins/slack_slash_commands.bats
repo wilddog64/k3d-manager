@@ -54,6 +54,15 @@ WORKER="${BATS_TEST_DIRNAME}/../../../workers/slack-relay/index.js"
   [ "${status}" -eq 0 ]
 }
 
+@test "cluster-up and cluster-down manifest hints name only the three sandbox clusters" {
+  run awk '/"command": "\/cluster-up"/{found=1; next} found && /"usage_hint"/{print; exit}' "${DOC}"
+  [ "${status}" -eq 0 ]
+  [[ "${output}" == *'"usage_hint": "<aws|gcp|az>  e.g. aws"'* ]]
+  run awk '/"command": "\/cluster-down"/{found=1; next} found && /"usage_hint"/{print; exit}' "${DOC}"
+  [ "${status}" -eq 0 ]
+  [[ "${output}" == *'"usage_hint": "<aws|gcp|az>  e.g. aws"'* ]]
+}
+
 @test "cluster-refresh manifest documents its required provider argument" {
   run awk '/"command": "\/cluster-refresh"/{found=1; next} found && /"usage_hint"/{print; exit}' "${DOC}"
   [ "${status}" -eq 0 ]
@@ -61,15 +70,26 @@ WORKER="${BATS_TEST_DIRNAME}/../../../workers/slack-relay/index.js"
 }
 
 @test "slack commands doc gives a concrete example for each command" {
-  run grep -F -- '`/cluster-up <aws\|gcp\|az\|hostinger>`' "${DOC}"
+  run grep -F -- '`/cluster-up <aws\|gcp\|az>`' "${DOC}"
   [ "${status}" -eq 0 ]
-  run grep -F -- '`/cluster-up hostinger`' "${DOC}"
+  run grep -F -- '`/cluster-up aws`' "${DOC}"
+  [ "${status}" -eq 0 ]
+  run grep -F -- 'make up CLUSTER_PROVIDER=k3s-hostinger' "${DOC}"
   [ "${status}" -eq 0 ]
 
-  run grep -F -- '`/cluster-down <aws\|gcp\|az\|hostinger>`' "${DOC}"
+  run grep -F -- '`/cluster-down <aws\|gcp\|az>`' "${DOC}"
   [ "${status}" -eq 0 ]
+  run grep -F -- '`/cluster-down aws`' "${DOC}"
+  [ "${status}" -eq 0 ]
+  run grep -F -- 'make down CLUSTER_PROVIDER=k3s-hostinger' "${DOC}"
+  [ "${status}" -eq 0 ]
+  run grep -F -- 'make down CLUSTER_PROVIDER=k3d' "${DOC}"
+  [ "${status}" -eq 0 ]
+
+  run grep -F -- '`/cluster-up hostinger`' "${DOC}"
+  [ "${status}" -ne 0 ]
   run grep -F -- '`/cluster-down hostinger`' "${DOC}"
-  [ "${status}" -eq 0 ]
+  [ "${status}" -ne 0 ]
 
   run grep -F -- '| `/cluster-status [aws\|gcp\|az\|hostinger]` | Check cluster health | `/cluster-status hostinger` |' "${DOC}"
   [ "${status}" -eq 0 ]

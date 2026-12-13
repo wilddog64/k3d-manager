@@ -3,11 +3,24 @@
 import datetime
 import json
 import os
+import stat
 import threading
 import time
 
+from webhook.audit_vocab import (
+    action_label,
+    actor_label,
+    provider_label,
+    request_action_label,
+    slack_id_label,
+    source_command_label,
+    source_id_label,
+)
 from webhook.config import AUDIT_DIR
+from webhook.log import get_logger
 from webhook.make_targets import MAKE_TARGETS
+
+_LOG = get_logger("webhook.policy")
 
 __all__ = [
     "_ACTION_POLICY",
@@ -70,6 +83,7 @@ _ACTION_POLICY = {
     "/api/v1/cluster-refresh": {"name": "cluster-refresh", "min_role": "operator"},
     "/api/v1/cluster-resume": {"name": "cluster-resume", "min_role": "admin"},
     "/api/v1/cleanup-stale-sandbox": {"name": "cleanup-stale-sandbox", "min_role": "admin"},
+    "/api/v1/slack-refusal": {"name": "slack-refusal", "min_role": "reader"},
     "/api/v1/analyze": {"name": "analyze", "min_role": "operator"},
     "/api/v1/ask": {"name": "ask", "min_role": "reader"},
     "/api/v1/ask-docs": {"name": "ask-docs", "min_role": "reader"},
@@ -189,7 +203,7 @@ def dispatch_route_policy(path):
 def _action_policy(path, body):
     if path == "/api/v1/cluster":
         action = body.get("action", "")
-        if action == "trust-vault-ca" or bool(body.get("trust_vault_ca")):
+        if action == "trust-vault-ca" or (action == "up" and bool(body.get("trust_vault_ca"))):
             return {"name": "cluster-trust-vault-ca", "min_role": "admin"}
         if action == "kill":
             return {"name": "cluster-kill", "min_role": "operator"}
@@ -224,22 +238,47 @@ def effective_policy(route, path, body):
     return result
 
 
-def _audit_remote_action(path, action_name, actor, role, allowed, body=None, reason=""):
+def _audit_open(path):
+    fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NONBLOCK | os.O_NOFOLLOW, 0o600)
+    if not stat.S_ISREG(os.fstat(fd).st_mode):
+        os.close(fd)
+        raise OSError("audit destination is not a regular file")
     try:
-        AUDIT_DIR.mkdir(parents=True, exist_ok=True)
+        os.fchmod(fd, 0o600)
+    except OSError:
+        _LOG.error("audit file mode not narrowed path=%s", path)
+    return os.fdopen(fd, "a", encoding="utf-8")
+
+
+def _audit_remote_action(path, action_name, actor, role, allowed, body=None, reason="", *,
+                         slack_user_id="", channel_id="", source_id="", decision="",
+                         provider="", provenance=None):
+    try:
+        body = body if isinstance(body, dict) else {}
+        decision = decision if decision in ("allowed", "denied") else ("allowed" if allowed else "denied")
+        AUDIT_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
+        try:
+            os.chmod(AUDIT_DIR, 0o700)
+        except OSError:
+            _LOG.error("audit directory mode not narrowed path=%s", AUDIT_DIR)
         payload = {
             "ts": datetime.datetime.now(tz=datetime.timezone.utc).isoformat(),
             "path": path,
-            "action": action_name,
-            "actor": actor,
+            "action": action_label(action_name),
+            "actor": actor_label(actor),
             "role": role if role in _ROLE_CAPABILITIES else _normalize_actor_role(role),
-            "allowed": bool(allowed),
+            "allowed": decision == "allowed",
+            "decision": decision,
             "reason": reason,
-            "provider": (body or {}).get("provider", ""),
-            "request_action": (body or {}).get("action", ""),
-            "source_command": (body or {}).get("_source_command", ""),
+            "provider": provider_label(provider or body.get("provider", "")),
+            "request_action": request_action_label(body.get("action", "")),
+            "source_command": source_command_label(body.get("_source_command", "")),
+            "slack_user_id": slack_id_label(slack_user_id or body.get("slack_user_id", "")),
+            "channel_id": slack_id_label(channel_id or body.get("channel_id", "")),
+            "source_id": source_id_label(source_id),
+            "provenance": dict(provenance) if isinstance(provenance, dict) else {},
         }
-        with open(AUDIT_DIR / "remote-operator.jsonl", "a", encoding="utf-8") as handle:
+        with _audit_open(AUDIT_DIR / "remote-operator.jsonl") as handle:
             handle.write(json.dumps(payload, separators=(",", ":")) + "\n")
-    except OSError:
+    except Exception:
         pass

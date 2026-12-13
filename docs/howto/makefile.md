@@ -100,10 +100,13 @@ After a rebuild, generate the new target map and restore with:
 `sync-apps` delegates to `bin/cluster-sync-apps` which manages the argocd-server port-forward
 automatically (reuses an existing one, starts a new one if needed).
 
-Slack admin commands also support `cluster-up [provider] [dry-run]` and
-`cluster-down [provider] [dry-run]`. Dry-run tokens (`dry`, `dry-run`, `--dry-run`,
-or `dryrun`) may appear in any order and preview the lifecycle operation without
-changing the sandbox.
+Slack admin commands also support `cluster-up <aws|gcp|az>` and `cluster-down <aws|gcp|az>`;
+Hostinger and the hub are console-only (`make up CLUSTER_PROVIDER=k3s-hostinger`,
+`make down CLUSTER_PROVIDER=k3s-hostinger`, `make down CLUSTER_PROVIDER=k3d` for the hub only).
+Slack has no preview mode: a dry-run word (`dry`, `dry-run`, `--dry-run`, `dryrun`) is refused with the
+console command, because a preview of `up` still reaches `make observability` and `make platform-ops` and
+changes the cluster. The HTTP API refuses any `dry_run` value other than `false`. If the webhook's own
+environment carries `DRY_RUN` or `K3DM_DEPLOY_DRY_RUN` set to anything but empty or `0`, up, down, resume and the ACG upgrade refuse to start and say why.
 
 ApplicationSets freeze their `$values` ref to the branch checked out when they were last applied, so
 config committed to a newer release branch is inert until `make appsets-reapply` runs. It is a required

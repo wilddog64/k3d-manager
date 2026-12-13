@@ -71,7 +71,7 @@ flowchart LR
 
 There are two inbound paths from Slack to the webhook:
 
-- **Slash commands** — user types `/cluster-up` etc. in any channel; Slack sends a form POST to the Cloudflare Worker which verifies and forwards.
+- **Slash commands** — user types `/cluster-up` etc. in any channel; Slack sends a form POST to the Cloudflare Worker which verifies and forwards. The Worker itself refuses `/cluster-down hostinger`, `/cluster-down hub`, `/cluster-up hostinger` and any `/cluster-resume` that is not exactly one of `aws`, `gcp`, `az` (ephemeral reply with the console command, nothing relayed). Each refusal is also reported, best effort and without waiting, to the webhook route `/api/v1/slack-refusal`, which can only write one denied audit line (command, reason code, provider word, channel and the Slack account); the typed text is never sent. If the report fails, the refusal reply is unchanged and no line is written. An older webhook answers 404 to the report and runs nothing, so either side may deploy first.
 - **Thread replies** — user types in an active job thread; Slack sends a `message` event via the Events API; the Worker forwards it to `/slack/events` on the webhook.
 
 The Worker's `ALLOWED_COMMANDS` set is the outer gate — anything else never reaches the

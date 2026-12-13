@@ -375,10 +375,11 @@ class WebhookPolicyTests(unittest.TestCase):
                 wh._Handler.do_POST(request)
             return request, audit
 
-        allowed, allowed_audit = drive({"action": "other"}, "reader")
-        self.assertEqual(len(allowed_audit.call_args_list), 1)
-        self.assertTrue(allowed_audit.call_args.args[4])
-        self.assertEqual(allowed.responses[0][0], 400)
+        # agent-audit: allow assert-removed replaced: a request answered 400 is now audited as denied, not allowed
+        refused, refused_audit = drive({"action": "other"}, "reader")
+        self.assertEqual(len(refused_audit.call_args_list), 1)
+        self.assertFalse(refused_audit.call_args.args[4])
+        self.assertEqual(refused.responses[0][0], 400)
 
         denied, denied_audit = drive({"action": "kill"}, "reader")
         self.assertEqual(len(denied_audit.call_args_list), 1)
@@ -387,7 +388,7 @@ class WebhookPolicyTests(unittest.TestCase):
 
         no_dynamic, no_dynamic_audit = drive({"action": "other"}, "reader")
         self.assertEqual(len(no_dynamic_audit.call_args_list), 1)
-        self.assertTrue(no_dynamic_audit.call_args.args[4])
+        self.assertFalse(no_dynamic_audit.call_args.args[4])
         self.assertEqual(no_dynamic.responses[0][0], 400)
 
 

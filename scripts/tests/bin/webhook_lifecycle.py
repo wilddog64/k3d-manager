@@ -1,5 +1,6 @@
 import importlib.util
 import os
+import subprocess
 import tempfile
 import threading
 import time
@@ -232,7 +233,7 @@ class WebhookLifecycleTests(unittest.TestCase):
             lifecycle.os.WIFEXITED = lambda status: True
             lifecycle.os.WEXITSTATUS = lambda status: 0
             lifecycle.os.killpg = lambda pid, signal: None
-            lifecycle._run_cluster("a1b2c3d6", "up", provider="not-a-provider", dry_run=True)
+            lifecycle._run_cluster("a1b2c3d6", "up", provider="not-a-provider")
             self.assertEqual(self.spawned[0][0], ["make", "up", "CLUSTER_PROVIDER=k3s-aws"])
         finally:
             lifecycle.os.waitpid = original_waitpid
@@ -245,7 +246,7 @@ class WebhookLifecycleTests(unittest.TestCase):
         lifecycle._helpers["running_cluster_job"] = lambda: ("other123", "up")
         lifecycle._helpers["running_procs"] = {}
         lifecycle._spawn_job = lambda *args, **kwargs: calls.append(args)
-        lifecycle._run_cluster("a1b2c3d7", "up", provider="aws", dry_run=True)
+        lifecycle._run_cluster("a1b2c3d7", "up", provider="aws")
         self.assertEqual(calls, [])
         self.assertTrue(any("already running" in text for _, text in self.notifications))
 
@@ -293,7 +294,7 @@ class WebhookLifecycleTests(unittest.TestCase):
 
         lifecycle._spawn_job = spawn_quick_job
         lifecycle._posix_spawn_job = spawn_quick_job
-        lifecycle._run_cluster(job_id, "up", dry_run=True)
+        lifecycle._run_cluster(job_id, "up")
         self.assertEqual((job_dir / "status").read_text(), "success")
 
     def test_short_cluster_down_posts_redacted_bounded_terminal_summary(self):
@@ -302,7 +303,8 @@ class WebhookLifecycleTests(unittest.TestCase):
         job_dir.mkdir()
 
         def spawn_with_output(cmd, output_path, cwd=None, env=None):
-            self.assertEqual(cmd, ["make", "down", "KEEP_LOCAL=1"])
+            # agent-audit: allow assert-removed both down assertions replaced: the argv and its error text now name the provider
+            self.assertEqual(cmd, ["make", "down", "KEEP_LOCAL=1", "CLUSTER_PROVIDER=k3s-aws"])
             Path(output_path).write_text(
                 "Deleting stack acg-sandbox\n"
                 "Removed resources: 3\n"
@@ -384,7 +386,7 @@ class WebhookLifecycleTests(unittest.TestCase):
 
         terminal = self.notifications[-1][1]
         self.assertIn("Command exit: 1", terminal)
-        self.assertIn("RuntimeError: make down KEEP_LOCAL=1 exited 1", terminal)
+        self.assertIn("RuntimeError: make down KEEP_LOCAL=1 CLUSTER_PROVIDER=k3s-aws exited 1", terminal)
         self.assertIn("cluster-down* (aws)", terminal)
 
     def test_cluster_summary_truncates_very_long_output(self):
@@ -550,6 +552,265 @@ class WebhookLifecycleTests(unittest.TestCase):
                     os.environ.pop(name, None)
                 else:
                     os.environ[name] = value
+
+
+HOSTINGER_DOWN = "`cluster-down hostinger` is not available from Slack. Tear down Hostinger from the operator's laptop console: `make down CLUSTER_PROVIDER=k3s-hostinger`."
+HOSTINGER_UP = "`cluster-up hostinger` is not available from Slack. Bring up Hostinger from the operator's laptop console: `make up CLUSTER_PROVIDER=k3s-hostinger`."
+RESUME_TEXT = "`cluster-resume` from Slack accepts exactly one of `aws`, `gcp`, `az`; nothing ran."
+CANARY = "CANARY-lemon-42"
+SCRUBBED = (
+    "CLUSTER_PROVIDER", "KEEP_LOCAL", "DELETE_HUB", "DISCARD_HUB_DATA", "CLEANUP_STALE", "CONFIRM",
+    "MAKEFLAGS", "GNUMAKEFLAGS", "MAKEFILES", "MAKEOVERRIDES", "HUB_CLUSTER_NAME",
+    "K3DM_ALLOW_GUI_SECURITY_AGENT", "BASH_ENV", "ENV",
+)
+
+
+class SlackClusterPolicyTests(unittest.TestCase):
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp_dir.cleanup)
+        snapshot = dict(vars(lifecycle))
+
+        def restore():
+            for key in set(vars(lifecycle)) - set(snapshot):
+                delattr(lifecycle, key)
+            vars(lifecycle).update(snapshot)
+
+        self.addCleanup(restore)
+        self.hits = []
+        self.notifications = []
+        self.recorded = []
+        self.checked = []
+        self.cleaned = []
+        self.threads = []
+        lifecycle.JOB_DIR = Path(self.temp_dir.name)
+        self.assertTrue(str(lifecycle.JOB_DIR).startswith(self.temp_dir.name))
+
+        def make(label):
+            def recorder(*args, **kwargs):
+                self.hits.append(label)
+                raise AssertionError("unstubbed spawner reached")
+            recorder.guard_name = label
+            return recorder
+
+        self.make = make
+        self.guarded = []
+        for obj, name in ((lifecycle.os, "posix_spawn"), (subprocess, "Popen"), (subprocess, "run"),
+                          (lifecycle, "write_failure_note")):
+            patcher = patch.object(obj, name, make(f"{obj.__name__}.{name}"))
+            patcher.start()
+            self.addCleanup(patcher.stop)
+            self.guarded.append((obj, name))
+        ledger = patch.object(lifecycle.commands, "COMMAND_LEDGER", Path(self.temp_dir.name) / "commands.jsonl")
+        ledger.start()
+        self.addCleanup(ledger.stop)
+        suite = self
+
+        real_thread = threading.Thread
+
+        class FakeThread(real_thread):
+            def __init__(self, group=None, target=None, name=None, args=(), kwargs=None, *, daemon=None):
+                if target is None:
+                    real_thread.__init__(self, group, target, name, args, kwargs, daemon=daemon)
+                else:
+                    suite.threads.append((target, args, kwargs or {}))
+
+            def start(self):
+                return None
+
+        fake = patch.object(lifecycle.threading, "Thread", FakeThread)
+        fake.start()
+        self.addCleanup(fake.stop)
+        self.lock = threading.Lock()
+        lifecycle.configure_runtime(
+            lambda message: None,
+            lambda job_id, text: self.notifications.append((job_id, text)),
+            make("lifecycle._push_metrics"),
+            lambda lines: "",
+            make("lifecycle._analyze_failure"),
+            lambda text: text,
+            make("lifecycle._spawn_job"),
+            {
+                "current_label": lambda env: "", "cluster_name": lambda env: "cluster",
+                "patch_label": lambda name, version: None, "running_procs": {},
+                "running_procs_lock": threading.Lock(), "record_acg_state": lambda provider: self.recorded.append(provider),
+                "run_post_provision_check": lambda job_id, provider: self.checked.append(provider),
+                "running_cluster_job": lambda: None, "make_job_lock": self.lock,
+                "publish_test_metrics": lambda *args: None,
+            },
+        )
+        lifecycle._run_cleanup = lambda *args: self.cleaned.append(args)
+        for name in ("_posix_spawn_job", "_spawn_job", "_push_metrics", "_analyze_failure"):
+            self.guarded.append((lifecycle, name))
+        self._assert_guard()
+
+    def _assert_guard(self):
+        for obj, name in self.guarded:
+            self.assertTrue(hasattr(getattr(obj, name), "guard_name"), f"{name} is not a recorder")
+
+    def _job(self, job_id):
+        (lifecycle.JOB_DIR / job_id).mkdir()
+        return lifecycle.JOB_DIR / job_id
+
+    def _run_with_stub(self, job_id, action, provider, rc=0, **kwargs):
+        return self._stubbed(job_id, lambda: lifecycle._run_cluster(job_id, action, provider, **kwargs), rc)
+
+    def _stubbed(self, job_id, run, rc=0):
+        self._assert_guard()
+        self._job(job_id)
+        spawned = []
+        metrics = []
+
+        def spawn(cmd, output_path, cwd=None, env=None):
+            spawned.append((list(cmd), None if env is None else dict(env)))
+            Path(output_path).write_text("")
+            return 424242
+
+        recorders = (lifecycle._posix_spawn_job, lifecycle._push_metrics, lifecycle._analyze_failure,
+                     lifecycle.write_failure_note)
+        lifecycle._posix_spawn_job = spawn
+        lifecycle._push_metrics = lambda *args: metrics.append(args)
+        lifecycle._analyze_failure = lambda lines: "analysis"
+        lifecycle.write_failure_note = lambda *args, **kwargs: None
+        try:
+            with patch.object(lifecycle.os, "waitpid", lambda pid, options: (pid, rc << 8)), \
+                    patch.object(lifecycle.os, "killpg", lambda pid, sig: None):
+                run()
+        finally:
+            (lifecycle._posix_spawn_job, lifecycle._push_metrics, lifecycle._analyze_failure,
+             lifecycle.write_failure_note) = recorders
+        return spawned, metrics
+
+    def test_spawner_guard_is_installed(self):
+        self._assert_guard()
+        for obj, name in self.guarded:
+            with self.assertRaisesRegex(AssertionError, "unstubbed spawner reached"):
+                getattr(obj, name)()
+        self.assertEqual(len(self.hits), len(self.guarded))
+
+    def test_run_cluster_never_spawns_for_non_acg_down_or_unknown_action(self):
+        cases = [("down", "hostinger"), ("down", "k3s-hostinger"), ("down", "hub"), ("down", "k3d"),
+                 ("down", ""), ("down", CANARY), (CANARY, "aws"), ("up", "hostinger"), ("up", "k3s-hostinger"),
+                 ("down", "AWS"), ("down", "aws dry-run")]
+        for index, (action, provider) in enumerate(cases):
+            job_id = f"a1b2c3{index:02x}"
+            job_dir = self._job(job_id)
+            before = len(self.notifications)
+            lifecycle._run_cluster(job_id, action, provider)
+            self.assertEqual(self.hits, [], (action, provider))
+            self.assertEqual((job_dir / "status").read_text(), "refused", (action, provider))
+            self.assertFalse((job_dir / "output").exists(), (action, provider))
+            self.assertEqual(len(self.notifications), before + 1)
+            text = self.notifications[-1][1]
+            self.assertNotIn(CANARY, text)
+            if (action, provider) == ("down", "hostinger"):
+                self.assertEqual(text, HOSTINGER_DOWN)
+            if (action, provider) == ("up", "hostinger"):
+                self.assertEqual(text, HOSTINGER_UP)
+        self.assertIn("Unsupported cluster action", self.notifications[6][1])
+        self.assertEqual((self.recorded, self.checked, self.cleaned, self.threads), ([], [], [], []))
+
+    def test_run_cluster_down_pins_each_acg_provider(self):
+        for index, provider in enumerate(("aws", "gcp", "az")):
+            spawned, metrics = self._run_with_stub(f"a1b2c4{index:02x}", "down", provider)
+            self.assertEqual(len(spawned), 1)
+            self.assertEqual(spawned[0][0], ["make", "down", "KEEP_LOCAL=1", f"CLUSTER_PROVIDER=k3s-{provider}"])
+            self.assertNotIn("hostinger", " ".join(spawned[0][0]))
+            self.assertEqual(len(metrics), 1)
+            self.assertEqual(self.hits, [])
+
+    def test_run_cluster_down_scrubs_inherited_environment(self):
+        inherited = {name: "k3s-hostinger" for name in SCRUBBED}
+        with patch.dict(os.environ, inherited, clear=False):
+            os.environ.pop("DRY_RUN", None)
+            wet, _ = self._run_with_stub("a1b2c502", "down", "aws")
+        for name in SCRUBBED:
+            self.assertNotIn(name, sorted(wet[0][1]))
+        self.assertIn("PATH", sorted(wet[0][1]))
+        self.assertNotIn("DRY_RUN", sorted(wet[0][1]))
+
+    def test_run_cluster_and_resume_refuse_an_inherited_dry_run_without_spawning(self):
+        for index, action in enumerate(("down", "up")):
+            job_id = f"a1b2c51{index}"
+            with patch.dict(os.environ, {"DRY_RUN": "1"}, clear=False):
+                spawned, metrics = self._run_with_stub(job_id, action, "aws")
+            self.assertEqual((spawned, metrics), ([], []))
+            self.assertEqual((lifecycle.JOB_DIR / job_id / "status").read_text(), "refused")
+            self.assertIn("DRY_RUN", self.notifications[-1][1])
+            self.assertIn("nothing ran", self.notifications[-1][1])
+        with patch.dict(os.environ, {"DRY_RUN": ""}, clear=False):
+            spawned, _ = self._run_with_stub("a1b2c513", "down", "aws")
+        self.assertEqual(len(spawned), 1)
+        with patch.dict(os.environ, {"DRY_RUN": "1"}, clear=False):
+            spawned, _ = self._stubbed("a1b2c514", lambda: lifecycle._run_cluster_resume("a1b2c514", "aws"))
+        self.assertEqual(spawned, [])
+        self.assertEqual((lifecycle.JOB_DIR / "a1b2c514" / "status").read_text(), "refused")
+
+    def test_run_cluster_down_ignores_trust_vault_ca(self):
+        with patch.dict(os.environ, {"K3DM_ALLOW_GUI_SECURITY_AGENT": "1", "CLUSTER_PROVIDER": "k3s-hostinger"}):
+            spawned, metrics = self._run_with_stub("a1b2c601", "down", "aws", trust_vault_ca=True)
+        self.assertEqual(spawned[0][0], ["make", "down", "KEEP_LOCAL=1", "CLUSTER_PROVIDER=k3s-aws"])
+        self.assertNotIn("K3DM_ALLOW_GUI_SECURITY_AGENT", sorted(spawned[0][1]))
+        self.assertNotIn("CLUSTER_PROVIDER", sorted(spawned[0][1]))
+        self.assertEqual(len(metrics), 1)
+        self._job("a1b2c602")
+        lifecycle._run_cluster("a1b2c602", "down", "hostinger", trust_vault_ca=True)
+        self.assertEqual(self.hits, [])
+
+    def test_run_cluster_up_is_unchanged_for_acg_providers_and_trust_only(self):
+        with patch.dict(os.environ, {"CLUSTER_PROVIDER": "k3s-inherited"}):
+            spawned, _ = self._run_with_stub("a1b2c701", "up", "aws")
+            trust, _ = self._run_with_stub("a1b2c702", "up", "trust-vault-ca", trust_vault_ca=True)
+        self.assertEqual(spawned[0][0], ["make", "up", "CLUSTER_PROVIDER=k3s-aws"])
+        self.assertEqual(spawned[0][1]["CLUSTER_PROVIDER"], "k3s-inherited")
+        self.assertNotIn("DRY_RUN", sorted(spawned[0][1]))
+        self.assertEqual(trust[0][0], ["./bin/cluster-up", "--trust-vault-ca"])
+        self.assertEqual(trust[0][1]["K3DM_ALLOW_GUI_SECURITY_AGENT"], "1")
+        started = [text for _job_id, text in self.notifications if "started" in text]
+        self.assertTrue(any("(trust-vault-ca)" in text for text in started))
+        self.assertTrue(all("hostinger" not in text.lower() for _job_id, text in self.notifications))
+
+    def test_run_cluster_wet_up_still_records_state_runs_checks_and_cleans_up_on_failure(self):
+        self._run_with_stub("a1b2c811", "up", "aws")
+        self.assertEqual(self.recorded, ["aws"])
+        self.assertEqual([item[0] is lifecycle._run_post_provision_check for item in self.threads], [True])
+        self.threads.clear()
+        self._run_with_stub("a1b2c812", "up", "aws", rc=1)
+        self.assertEqual([item[0] is lifecycle._run_cleanup for item in self.threads], [True])
+        self.assertEqual(self.threads[0][1], ("a1b2c812", "aws"))
+
+    def test_run_upgrade_acg_pins_the_provider_and_scrubs_the_environment(self):
+        inherited = {name: "k3s-hostinger" for name in SCRUBBED}
+        with patch.dict(os.environ, inherited, clear=False):
+            spawned, _ = self._stubbed("a1b2c901", lambda: lifecycle._run_upgrade("a1b2c901", "1.2.3", "acg"))
+        self.assertEqual([argv for argv, _env in spawned], [["make", "up", "CLUSTER_PROVIDER=k3s-aws"]])
+        for name in SCRUBBED:
+            self.assertNotIn(name, sorted(spawned[0][1]))
+        self.assertIn("PATH", sorted(spawned[0][1]))
+        self.assertEqual((lifecycle.JOB_DIR / "a1b2c901" / "status").read_text(), "success")
+
+    def test_run_upgrade_infra_spawns_nothing(self):
+        spawned, _ = self._stubbed("a1b2c902", lambda: lifecycle._run_upgrade("a1b2c902", "1.2.3", "infra"))
+        self.assertEqual(spawned, [])
+        self.assertEqual((lifecycle.JOB_DIR / "a1b2c902" / "status").read_text(), "success")
+
+    def test_run_cluster_resume_refuses_everything_but_one_acg_provider_first(self):
+        for index, provider in enumerate(("hostinger", "k3s-hostinger", "hub", "", None, CANARY, "AWS")):
+            job_id = f"a1b2ca{index:02x}"
+            job_dir = self._job(job_id)
+            before = len(self.notifications)
+            lifecycle._run_cluster_resume(job_id, provider)
+            self.assertEqual(self.hits, [], provider)
+            self.assertEqual((job_dir / "status").read_text(), "refused")
+            self.assertFalse((job_dir / "output").exists())
+            self.assertEqual([text for _job, text in self.notifications[before:]], [RESUME_TEXT])
+        self.assertEqual((self.recorded, self.checked, self.cleaned, self.threads), ([], [], [], []))
+
+    def test_run_cluster_resume_still_pins_each_acg_provider(self):
+        for index, provider in enumerate(("aws", "gcp", "az")):
+            spawned, _ = self._stubbed(f"a1b2cb{index:02x}", lambda p=provider, i=index: lifecycle._run_cluster_resume(f"a1b2cb{i:02x}", p))
+            self.assertEqual([argv for argv, _env in spawned],
+                             [["make", "up", f"CLUSTER_PROVIDER=k3s-{provider}", "K3DM_RESUME=1"]])
 
 
 if __name__ == "__main__":

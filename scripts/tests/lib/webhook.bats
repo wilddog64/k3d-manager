@@ -429,12 +429,13 @@ assert not _verify_slack_signature(b"\xff", "0", "v0=x")
     [ "${after}" -eq $((before + 2)) ]
 }
 
-@test "Slack cluster parser accepts tokens in any order and dry-run isolates execution" {
+@test "Slack cluster commands have no preview mode and an inherited DRY_RUN stops the job" {
     local repo_root
     repo_root="$(cd "${BATS_TEST_DIRNAME}/../../.." && pwd)"
     run env K3DM_WEBHOOK_PATH="${repo_root}/bin/k3dm-webhook" python3 - <<'PY'
 import importlib.machinery
 import importlib.util
+import inspect
 import os
 import tempfile
 from pathlib import Path
@@ -445,58 +446,34 @@ webhook_spec = importlib.util.spec_from_file_location("k3dm_webhook", webhook_pa
 webhook = importlib.util.module_from_spec(webhook_spec)
 webhook_spec.loader.exec_module(webhook)
 life = webhook._run_cluster.__globals__
-assert webhook._parse_cluster_args("cluster-up --dry-run aws") == ("aws", True)
-assert webhook._parse_cluster_args("cluster-down hostinger dry") == ("hostinger", True)
-assert webhook._parse_cluster_args("cluster-up gcp") == ("gcp", False)
-assert webhook._parse_cluster_args("cluster-down dryrun") == (None, True)
-
-class Timer:
-    daemon = False
-    def __init__(self, *_args, **_kwargs):
-        pass
-    def start(self):
-        pass
-    def cancel(self):
-        pass
+assert not hasattr(webhook, "_parse_cluster_args")
+assert "dry_run" not in inspect.signature(webhook._run_cluster).parameters
 
 class Thread:
     daemon = False
     def __init__(self, target=None, args=(), **_kwargs):
         self.target, self.args = target, args
     def start(self):
-        if self.target:
-            self.target(*self.args)
+        pass
 
-def exercise(dry_run):
+def exercise(dry_env):
     root = Path(tempfile.mkdtemp())
     job = "deadbeef"
     (root / job).mkdir()
     life["JOB_DIR"] = root
-    life["_notify_job"] = lambda *_args: None
-    life["_push_metrics"] = lambda *args: metrics.append(args)
-    life["_record_acg_state"] = lambda *args: records.append(args)
-    life["_run_post_provision_check"] = lambda *args: posts.append(args)
-    webhook.threading.Timer = Timer
+    life["_notify_job"] = lambda *_args: notices.append(_args)
+    life["_posix_spawn_job"] = lambda _cmd, _out, **kwargs: spawned.append(kwargs["env"]) or 123
     webhook.threading.Thread = Thread
-    life["_posix_spawn_job"] = lambda _cmd, _out, **kwargs: (envs.append(kwargs["env"]) or 123)
-    webhook.os.waitpid = lambda *_args: (123, 0)
-    webhook.os.killpg = lambda *_args: None
-    life["REPO_ROOT"] = root
-    life["_helpers"].update({
-        "running_cluster_job": lambda: None,
-        "running_procs": {},
-        "running_procs_lock": webhook._running_procs_lock,
-    })
-    webhook._run_cluster(job, "up", "aws", dry_run=dry_run)
-    assert (root / job / "status").read_text() == "success"
+    webhook.os.environ.pop("DRY_RUN", None)
+    if dry_env is not None:
+        webhook.os.environ["DRY_RUN"] = dry_env
+    webhook._run_cluster(job, "down", "aws")
+    return (root / job / "status").read_text()
 
-metrics, records, posts, envs = [], [], [], []
-exercise(True)
-assert envs[-1]["DRY_RUN"] == "1"
-assert not records and not posts and not metrics
-exercise(False)
-assert "DRY_RUN" not in envs[-1]
-assert records and posts and metrics
+spawned, notices = [], []
+assert exercise("1") == "refused" and not spawned and "DRY_RUN" in notices[-1][1]
+spawned.clear()
+webhook.os.environ.pop("DRY_RUN", None)
 PY
     [ "$status" -eq 0 ]
 }
