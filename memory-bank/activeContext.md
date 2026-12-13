@@ -1,5 +1,6 @@
 ## Handoff — 2026-12-11 evening PST — START HERE
 
+2026-12-13 ~15:41Z — Slack admin child 1 rev 6 in the repo and verified by Claude: rebuilt from its text (420 policy, 995 webhook, 69 Worker tests pass; 288 policy tests fail on the old code), Astra's twelve probes rerun before and after, 450 net lines. Intents E1 to E3 and five questions sent to the operator.
 2026-12-13 ~15:39Z — adversary-checks slice 3: operator approved intents E1 to E3; dispatching to Luna (offline build only; live runs wait for the provider's answer). Slack admin child 1 rev 6 back, Claude verifying.
 2026-12-13 ~15:33Z — adversary-checks slice 3 rev 2: all twelve Neon findings folded in (an IPv6-less hotspot would have passed as safe). Intents E1-E3 go to the operator.
 2026-12-13 ~15:27Z — adversary-checks slice 3 (what a stranger can reach on our server) rev 1 written; Neon review dispatched. No live run before the provider's support confirms. Hermes child A waits for alert intake A to land (both edit CHANGELOG.md).

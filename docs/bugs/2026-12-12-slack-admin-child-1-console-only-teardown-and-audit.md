@@ -1,4 +1,4 @@
-# Child 1 (rev 5): Slack teardown of Hostinger and the hub is console-only, Hostinger bring-up is console-only, no preview from Slack, every Slack lifecycle attempt is audited
+# Child 1 (rev 6): Slack teardown of Hostinger and the hub is console-only, Hostinger bring-up is console-only, no preview from Slack, every Slack lifecycle attempt that reaches the webhook is audited
 
 **Status:** OPEN — spec drafted, not dispatched (security track)
 **Priority:** P1 (child 1 of the bug `docs/bugs/2026-12-12-slack-bot-runs-admin-commands-from-any-app-posting-as-operator.md`; blocks the v1.50.0 release)
@@ -8,7 +8,7 @@
 **Waiting on:** operator decision — since 2026-12-12 (intent approval and the operator questions at the end; question 1 is a policy question)
 **Prior art:** `docs/bugs/2026-12-12-slack-bot-runs-admin-commands-from-any-app-posting-as-operator.md` (parent; rev 2 of this child was inside it) — read, same root cause
 
-**Status of this spec:** draft rev 5, not dispatched; lands alone, before child 2
+**Status of this spec:** draft rev 6, not dispatched; lands alone, before child 2
 **Intent approval words:** pending
 **Intent approved:** pending
 **Approval:** operator, 2026-12-12, verbatim, in the parent doc:
@@ -18,18 +18,19 @@
 4. "of cause this will change if we have real Cloud from those provider but for now it is like this". The allowed set is one named constant.
 5. Child-2 answers (2026-12-12), items that belong to this child: "4. if we only allow cluster-down hostiger from laptop console tthen is there a chance we need to run cluster-up from slack? does cluster-fresh can damnage hostiger?" and "those three go with your recommendation". Resolved as: `cluster-up hostinger` is refused from Slack with the console command in the text; `cluster-refresh hostinger` and the aws, gcp, az forms stay on Slack. Decision 6 ("ACG cluster-up/down/resume and kill run without a card, each with one audit line") puts an allowed audit line on `cluster-up`, `cluster-resume` and `kill`.
 
-**Rev 5 rulings.** The ten rulings below came from the spec owner's brief for this revision, after two blind reviews of rev 4 (`docs/assets/2026-12-12-slack-admin-child-1-r4-astra-review.md`, NOT READY; `docs/assets/2026-12-12-slack-admin-child-1-r4-fable-review.md`, READY WITH FIXES; both read from the review run directories). They are not operator approvals; the operator has not seen rev 5, and nothing here records an approval that was not given.
+**Rev 6 rulings.** Rev 5 was reviewed once more (`docs/assets/2026-12-13-slack-admin-child-1-r5-astra-review.md`, NOT READY: no teardown route for Hostinger or the hub was found, five smaller promises broke). The rulings below came from the spec owner's brief for this revision. They are not operator approvals; the operator has not seen rev 6, and nothing here records an approval that was not given. Every rev 5 ruling (no preview, deploy order, audit gaps, one token rule, refusal route) still holds and is described in the sections below.
 
-1. No preview from Slack or the API. `cluster-up` and `cluster-down` with any dry-run word are refused with the console text; an API `dry_run` present with any value other than `false` is HTTP 400; the Worker refuses by itself and never sends `dry_run`; the dry-run parameter, tags and branches are removed from `_run_cluster` and the Events code, and the "[dry-run]" help text. A non-empty `DRY_RUN` in the webhook's own environment makes up, down, resume and the ACG upgrade refuse to start and say why (it is not scrubbed silently). Trust-only plus a dry word is refused. This removes an existing Slack feature: operator policy question 1.
-2. Deploy order is re-checked for every changed command, old and new in both directions, with a replay of the Worker's real requests into the pre-fix webhook (section "Deploy order"). The Definition of Done keeps webhook first, then Worker.
-3. Audit gaps closed: `/argocd-upgrade` refusals made by the Worker are reported and its success path carries `channel_id`; a wrongly typed `job_id`, `response_url`, `channel_id`, `thread_ts`, `chart_version` or `slack_user_id` gets an audited 400 before any job directory exists, for cluster, cluster-resume and argocd-upgrade.
-4. Detached kill: the `kill_requested` marker is written only after the signal was sent; a failed signal leaves no marker and a retry sends again; a repeat after a successful request answers 202 with its own audit reason (`already-requested`, decision `denied`, because no signal was allowed); `ProcessLookupError` answers "process is already gone" (409, reason `already-gone`). The real helper is tested with a fake signal function.
-5. The refusal route takes exactly the five fields the Worker sends; Slack user id and channel id are required and shape-checked (else 400 and no line); only the validated fields reach the audit line; it has its own rate bucket that does not use the general API one. Known limits kept: a bearer holder can name any account, and more than 60 reports a minute are dropped. No signing is added.
-6. `cluster_refusal("up", "hostinger", True)` is refused; internal callers pass no provider for trust-only.
-7. One token rule for the Worker and Python: split on ASCII whitespace only, and refuse the whole text if it holds any other whitespace, control or format character. The cases are in the shared table, and the test names the exact documented rows where the Worker differs.
-8. The immediate-refusal Worker test uses a report promise that never settles.
-9. Text: the Old and New blocks are substring replacements; the reused "Edit S2" id is gone; the MAKEOVERRIDES paragraph and the rev 3 line counts are gone.
-10. The open questions are cut to what the operator must decide; the rest is a short notes list with my decision.
+1. `dry_run` present with any value other than `false` is one shared check, an audited 400 before anything starts, for `/api/v1/cluster` (kill included), `/api/v1/cluster-resume` and `/api/v1/argocd-upgrade`.
+2. Events `cluster-resume` uses the same token parser as up and down and accepts exactly one of `aws`, `gcp`, `az`; `cluster-resume aws hostinger` and `cluster-resume aws dry-run` are refused and audited. The rev 5 note that said otherwise is gone.
+3. The inherited-preview guard also recognises `K3DM_DEPLOY_DRY_RUN`, a real alias (`bin/cluster-up:43`, `bin/cluster-down:35`, `scripts/lib/system_overrides.sh:7-12`). Both names refuse on any value other than empty or `0`; every script reads exactly `== "1"`, so the guard refuses a superset of what the scripts would treat as a preview and lets the same two values (empty, `0`) through that they do.
+4. A kill of a running or detached job: a failed signal leaves no marker, so a retry (also after a webhook restart) sends again. The readers of `kill_requested` decided the order (Facts): the runner of a running job reads it at exit, so the marker is written first and removed again if the signal fails, by one helper (`_signal_job`) used by the Events kill, the API kill and the detached kill. The fast-exit race has its own test.
+5. Text fields must be encodable as UTF-8 (a lone surrogate is an audited 400 before any job directory exists), in the same shared check as the type check.
+6. If the marker cannot be written the attempt is still audited as allowed, the error is logged, no exception escapes, and a later retry may send the signal again (a limit, below).
+7. Events validate the original text: a leading or trailing non-ASCII space or control character refuses `cluster-down`, `cluster-up` and `cluster-resume` like one in the middle. No other command's text changes.
+8. The refusal route checks the keys of the request as the client sent them, before the server adds its own field.
+9. Two limits are written plainly and every sentence that claimed more is corrected: a request refused by the rate limiter has no audit line, and a top-level `/down hub` message from an allowlisted person is not a known command, so nothing runs and nothing is recorded.
+
+Then one look for the same pattern as rulings 1 and 2 (a rule applied to up and down but not to resume, upgrade or kill); what was checked is in the Notes.
 
 **Branch:** `k3d-manager-v1.50.0`
 **Risk:** high (this spec's subject can uninstall k3s on a public host and delete the hub)
@@ -41,33 +42,30 @@
 - A Slack message can no longer tear down Hostinger or the hub, by any route. It can no longer bring Hostinger up either, and the ArgoCD ACG upgrade can no longer bring up whatever provider the webhook's environment names (it now brings up `k3s-aws` only). The reply tells the sender the command to type at the laptop console.
 - `cluster-down aws`, `gcp` and `az` still work from Slack, and each one now tears down the provider it names (before, `gcp` and `az` tore down whatever the webhook's default provider was).
 - A teardown started from Slack cannot be changed by the listed variables the webhook happens to carry. Variables outside the list still reach `make` (the scrub is a denylist; see Facts).
-- Every Slack lifecycle attempt (`cluster-down`, `cluster-up`, `cluster-resume`, `kill`, `argocd-upgrade`), allowed or refused, on Events or the API, and every known command from a sender who is not allowlisted, writes one line to the audit file naming the Slack account, the channel, the path, the decision and the reason. A refusal the Worker makes on its own is reported to the webhook and recorded the same way.
-- Slack and the API cannot start a preview. A dry-run word is refused with the console text (a preview of `up` still changes the cluster: `make up` goes on to `make observability` and `make platform-ops` after the bring-up script's dry run), and a webhook whose own environment carries `DRY_RUN` refuses to start a job and says why.
+- Every Slack lifecycle attempt (`cluster-down`, `cluster-up`, `cluster-resume`, `kill`, `argocd-upgrade`) that reaches the webhook's command handling, allowed or refused, on Events or the API, and every known command from a sender who is not allowlisted, writes one line to the audit file naming the Slack account, the channel, the path, the decision and the reason. A refusal the Worker makes on its own is reported to the webhook and recorded the same way. Two attempts leave no line (Known limits): a request the rate limiter refuses, and a top-level `/down hub`-style message, which is not a known command and does nothing.
+- Slack and the API cannot start a preview, on any lifecycle route (cluster, kill, resume, ACG upgrade). A dry-run word is refused with the console text (a preview of `up` still changes the cluster: `make up` goes on to `make observability` and `make platform-ops` after the bring-up script's dry run), and a webhook whose own environment carries `DRY_RUN` or `K3DM_DEPLOY_DRY_RUN` (anything but empty or `0`) refuses to start a job and says why.
 - `cluster-refresh hostinger` and the ACG commands stay on Slack. Nothing here depends on message fields such as `bot_id`.
 
 ## The git-diff guard test of `slack_slash_commands.bats` is expected red until the work is committed
 
 The guard test ("the hostinger-status API stays while protected webhook files remain unchanged", numbered 8 in the file as it stands after this change) runs `git diff --name-only` over four files and requires empty output. `git diff --name-only` lists only unstaged edits. While a worker's edits to `bin/k3dm-webhook` and `scripts/lib/webhook/policy.py` are uncommitted the test is `not ok 7`; once they are committed (or staged) it passes, and `bin/k3dm-codex-dispatch land` runs tests on a clean tree. This revision does not touch the test body. The worker is told: that test is expected red until commit, and that is not a failure of the work. Proof is under "Proof run" (red on the dirty tree, green on the same tree committed in a scratch repository).
 
-## Rev 5: every review finding, and the test that covers it (red on rev 4) or the reason it was rejected
+## Rev 6: every review finding, and the test that covers it (red on rev 5) or the reason it was rejected
 
 | Finding | What it was | Covered by | Mutants |
 |---|---|---|---|
-| Astra B1, Fable S1 | New Worker plus pre-fix webhook turned `/cluster-down gcp dry` into a real teardown; "either order is safe" was false. | The Worker no longer sends `dry_run` and refuses every dry word itself: the Worker tests `no Worker request ever carries dry_run, and every dry word is refused with the console text` and the shared-table test; the mixed-version replay under Deploy order states what is true for every command. | M5-67 |
-| Astra B2, Fable S3 | An inherited `DRY_RUN` recorded state and scheduled cleanup; trust-only plus dry reached the trust operation; "a dry run really is one" was too wide (`make up` goes on to observability and platform-ops). | Previews removed (operator question 1): `test_events_every_dry_word_is_refused_with_the_console_text_and_nothing_starts` (includes `cluster-up --trust-vault-ca dry`), `test_api_dry_run_is_refused_unless_it_is_false_and_nothing_starts`, `test_an_inherited_dry_run_variable_stops_up_and_down_before_anything_is_spawned`, `test_an_inherited_dry_run_variable_stops_resume_and_the_acg_upgrade`, `test_run_cluster_and_resume_refuse_an_inherited_dry_run_without_spawning`, `test_every_dry_word_with_any_provider_is_refused_with_the_console_text` | M5-75, M5-48 to M5-53 |
-| Astra B3 | `/argocd-upgrade` refusals made by the Worker were not reported and a valid upgrade carried no channel. | `argocd-upgrade refusals made by the Worker are reported and a valid upgrade carries the channel`, `test_the_argocd_upgrade_refusal_report_is_accepted_and_audited`, `test_slack_refusal_route_accepts_each_worker_command_and_reason[/argocd-upgrade]` | M5-69 to M5-72 |
-| Astra B4 | A failed detached kill left the marker; a retry answered 202 and was audited allowed without a signal; the helper was always substituted. | `test_detached_kill_writes_its_marker_only_after_the_signal_was_sent`, `test_detached_kill_of_a_process_that_is_already_gone_says_so_and_leaves_no_marker`, `test_detached_kill_audit_reasons_for_a_failed_retry_and_a_repeat` (real helper, fake signal function) | M5-57 to M5-60 |
-| Astra B5, Fable N3, N4 | The report route accepted unattributed records and extra fields, passed the whole body to the audit line and shared the general API rate budget. | `test_slack_refusal_route_wants_exactly_the_worker_fields_and_writes_no_line_otherwise`, `test_slack_refusal_line_is_built_from_the_validated_fields_only`, `test_slack_refusal_route_has_its_own_rate_bucket_and_leaves_the_api_bucket_alone`, `test_a_burst_of_refusal_reports_does_not_rate_limit_the_next_api_call`, `test_worker_refusal_report_is_valid_only_for_the_fixed_vocabulary` | M5-61 to M5-63 |
-| Astra SHOULD, Fable S2 | A numeric `job_id`, `response_url`, `thread_ts` or `channel_id` raised inside the handler: no audit line, and for `response_url` a queued job directory with no runner. | `test_wrongly_typed_fields_get_one_audited_400_before_any_job_directory_exists` (14 cases over cluster, cluster-resume, argocd-upgrade) with the positive control `test_the_same_requests_with_string_fields_are_accepted_as_the_positive_control` | M5-55, M5-56 |
-| Astra SHOULD | Internal Hostinger up with the trust flag reached the trust spawn. | `test_cluster_refusal_covers_down_up_resume_and_unknown_actions` (now asserts the refusal), `test_internal_hostinger_up_with_the_trust_flag_is_refused_and_trust_only_is_not` | M5-54 |
-| Astra SHOULD, Fable N5 | The Worker accepted U+FEFF and split on other characters than Python; `aws\x1fhostinger` and `aws\x85hub` split in Python only. | One token rule (ASCII whitespace only, any other whitespace, control or format character refuses the whole text): the shared table gains 28 rows, `test_command_text_with_any_non_ascii_space_or_control_character_is_refused_whole`, `test_command_args_splits_on_ascii_whitespace_only_and_lowercases`; the table test now names the exact documented Worker rows (`azure` twice, trust-only not relayed) instead of asserting that some difference exists; Events cases in `test_events_cluster_down_with_other_words_gets_the_unavailable_text` and the up usage test | M5-64, M5-66, M5-73, M5-74 (M5-65 is equivalent, see Notes) |
-| Astra SHOULD | The immediate-refusal Worker test could not prove timing (the harness awaited every background promise). | `a lifecycle refusal is answered at once while its report promise never settles` (a report promise that never settles, with a pending-after-50ms positive control) | M5-68 |
-| Fable NIT 1, NIT 2 | Six Old blocks are mid-line fragments; the edit id S2 was reused. | Text: the substring-replacement statement in "How the blocks below were produced"; the bats edits are now `T`. | - |
-| Fable cuts | The `js != python` existence assertion, the MAKEOVERRIDES paragraph, the rev 3 line counts. | Assertion replaced by an exact list (`DOCUMENTED_DIFFERENCES`); paragraph and counts removed. | - |
-| Fable (pre-existing) | Event text `/` alone raises IndexError in `do_POST`. | Not fixed here; in the Notes list for the coordinator to file. | - |
+| Astra B1 | `dry_run:true` on the API resume and ACG upgrade returned 202 and queued; on a kill it sent a signal. | One shared check in the response wrapper: `test_api_dry_run_other_than_false_is_one_audited_400_on_kill_resume_and_upgrade` (36 cases), positive control `test_api_dry_run_false_or_absent_is_the_positive_control_on_kill_resume_and_upgrade`; `test_api_dry_run_is_refused_unless_it_is_false_and_nothing_starts` still covers up and down | M5-76, M5-77 |
+| Astra B2 | Events `cluster-resume aws dry-run` queued a job and recorded `allowed`. | `test_events_cluster_resume_takes_exactly_one_provider_and_audits_every_refusal` (9 texts), positive control `test_events_cluster_resume_with_one_provider_still_queues_as_the_positive_control`, `test_resume_provider_wants_exactly_one_sandbox_provider_and_names_a_console_word_for_the_audit` | M5-78, M5-91 |
+| Astra B3 | `K3DM_DEPLOY_DRY_RUN=1` is the scripts' own alias of `DRY_RUN` and bypassed the guard (reasoning only in the review; proved here by test and by the readers listed under Facts). | `test_either_inherited_preview_variable_stops_every_job_that_runs_make_up_or_down`, `test_an_inherited_preview_variable_set_to_zero_or_empty_is_not_a_preview` (positive control), `test_the_inherited_preview_guard_refuses_whatever_the_scripts_would_treat_as_a_preview` (reads the scripts' conditions and compares every value) | M5-53, M5-79, M5-80 |
+| Astra B4 | A failed kill signal on a running job left a marker that survived a restart; the retry answered `already_requested` with no signal and the watcher could escalate the stale marker. | `test_a_failed_kill_signal_leaves_no_marker_and_a_retry_sends_again_even_after_a_restart` (Events and API, then a simulated restart and a detached retry), `test_a_failed_signal_does_not_remove_a_marker_that_an_earlier_kill_wrote`; the readers decided the order, and `test_a_job_that_exits_during_the_kill_signal_is_recorded_as_killed_not_failed` (passes on rev 5 and on the fix) guards against the obvious wrong fix of writing the marker after the signal | M5-81 to M5-84 |
+| Astra B5 | A lone surrogate in `response_url` raised `UnicodeEncodeError` after the job directory was created and left no audit line. | `test_text_fields_that_cannot_be_encoded_get_one_audited_400_before_any_job_directory_exists` (16 cases), `test_a_job_id_or_chart_version_that_cannot_be_encoded_is_the_same_audited_400`, positive control `test_text_fields_with_ordinary_non_ascii_letters_are_still_accepted_as_the_positive_control` | M5-55, M5-85 |
+| Astra SHOULD 1 | A marker that could not be written after a successful signal lost the audit line and let a retry signal twice. | `test_a_detached_marker_that_cannot_be_written_is_still_an_allowed_kill`, `test_a_running_jobs_marker_that_cannot_be_written_does_not_stop_the_kill` | M5-86, M5-87 |
+| Astra SHOULD 2 | Events stripped a trailing non-ASCII space before the check: `cluster-down aws` plus U+0085 queued aws. | `test_events_refuse_a_lifecycle_command_with_a_non_ascii_space_or_control_character_at_either_end` (42 cases), positive control `test_events_still_queue_a_lifecycle_command_with_ascii_space_at_either_end`, `test_events_leave_the_text_of_every_other_command_stripped_as_before` | M5-88, M5-89 |
+| Astra SHOULD 3 | The refusal route accepted a client-supplied `_source_command` because the server added its own before the keys were checked. | `test_slack_refusal_route_refuses_a_client_supplied_source_command_key_before_the_server_adds_its_own` | M5-90 |
+| Astra SHOULD 4 | A rate-limited request and a top-level `/down hub` message leave no audit line. | Not fixed (ruling 9): written plainly under Known limits of the audit, in the how-to and in M6; every sentence that claimed more is corrected. | - |
 
 
-## Facts the spec rests on (read-only, repo at `760f1097`)
+## Facts the spec rests on (read-only, repo at `6be73197`)
 
 - Events path: `_slack_message_is_command_candidate`; the allowlist check returns before any audit; role comes from the user id; three call sites of `_run_thread_command_guarded` each end in `_handle_thread_command`.
 - `_parse_cluster_args` (first provider token wins, so `cluster-down hostinger aws` ran Hostinger) is deleted with the dry-run feature; the decision uses `classify_down` and `classify_up`.
@@ -79,9 +77,10 @@ The guard test ("the hostinger-status API stays while protected webhook files re
 - Existing broadcast tests pin `_handle_thread_command`'s call shape (`test_webhook_thread_broadcast.py` expects kwargs `{"user_id": "U1"}`), so the audit context travels in a thread-local, not an argument.
 - The Worker passes the Slack user id to the webhook as `slack_user_id` in the body and `channel_id` in the payload. The audit function reads both from the body when the caller gives none.
 - On the API path the account is asserted by the bearer-token holder; on Events it is the Slack account that posted. Neither identifies the person or agent at the keyboard.
-- A preview of `up` is not a preview. `make up` (Makefile `up` target, about lines 206 to 219 at `760f1097`) runs `bin/cluster-up`, whose `DRY_RUN` mode only skips its own provisioning, and then `$(MAKE) observability` and `$(MAKE) platform-ops` unconditionally (the second reads and applies `deploy/hub`). `bin/cluster-up --trust-vault-ca` has its own trust path (`bin/cluster-up` lines 151 to 174 and 460 to 466 as Astra read them) that a dry flag does not stop. So a "dry" `up` changes the hub, and the feature is removed from Slack instead of being narrowed (operator question 1).
-- The pre-fix Worker posts the webhook's HTTP 400 text back to the sender (`workers/slack-relay/index.js` at `760f1097`, the `relay` helper, read by Fable), so a new webhook refusing an old Worker's relay is visible to the sender.
-- Detached kill (`_request_detached_kill`, `_JOB_OVERLAP_LOCK`): rev 4 wrote the `kill_requested` marker before `os.killpg`, so a failed signal left a marker and a retry answered 202 without sending (Astra B4).
+- A preview of `up` is not a preview. `make up` (Makefile `up` target, about lines 206 to 219 at `6be73197`) runs `bin/cluster-up`, whose `DRY_RUN` mode only skips its own provisioning, and then `$(MAKE) observability` and `$(MAKE) platform-ops` unconditionally (the second reads and applies `deploy/hub`). `bin/cluster-up --trust-vault-ca` has its own trust path (`bin/cluster-up` lines 151 to 174 and 460 to 466 as Astra read them) that a dry flag does not stop. So a "dry" `up` changes the hub, and the feature is removed from Slack instead of being narrowed (operator question 1).
+- The pre-fix Worker posts the webhook's HTTP 400 text back to the sender (`workers/slack-relay/index.js` at `6be73197`, the `relay` helper, read by Fable), so a new webhook refusing an old Worker's relay is visible to the sender.
+- Readers of `kill_requested` at `6be73197` (grep over `bin/`, `scripts/`, `workers/`): `commands.set_status` (`scripts/lib/webhook/commands.py:61`) turns a finishing job's `success`, `failed` or `delivery_failed` into `killed` when the marker exists, and the runner of a running job calls it when its process exits, so for a running job the marker must exist before the process can exit; `_watch_detached_tick` (`bin/k3dm-webhook` around 1988) reads the marker to choose `killed` over `lost` and its time to escalate to SIGKILL after the grace period; `_clear_stale_jobs` (around 2095) reads it to mark a detached job `killed` after a restart; `_request_detached_kill` reads it to answer a repeat. Rev 5 wrote the marker before the signal on the running path and after it on the detached path; Astra showed that a failed signal on the running path left a marker that survived a restart and turned a retry into `already_requested` with no signal. Writing the marker after the signal (the obvious fix) would let a job that exits at once be recorded `failed`, so the order is marker first, removed again if the signal fails (and only if this request created it).
+- The inherited preview variables: `bin/cluster-up:43-45` and `bin/cluster-down:35-37` set `DRY_RUN=1` when `K3DM_DEPLOY_DRY_RUN` is `1`; `scripts/lib/system_overrides.sh:7-12` defines `_dry_run_active` as `DRY_RUN == 1` or `K3DM_DEPLOY_DRY_RUN == 1`; `bin/cluster-down:99,104` read both; `scripts/k3d-manager:531` exports the alias; `scripts/plugins/hub_snapshot.sh:102` sets both to `0`. Every reader compares with `"1"`; `0` and empty are off. The `Makefile` `up` target then runs `observability` and `platform-ops` whatever the variables say.
 - Do not run `make down` or `make -n down` anywhere (`-n` still runs the teardown recipe).
 
 ### Every spawn of `make` or a cluster script in the webhook (Astra B1 ruling: what each does, what changes)
@@ -106,17 +105,20 @@ A permanent test (`test_every_make_up_or_down_argv_in_the_webhook_names_its_prov
 | Events bare `down ...` | ignored | unchanged and pinned; no audit line (it is not a command) |
 | Events `cluster-up ...` | queues any provider and any extra word; default Hostinger label under the trust flag | `classify_up`: a Hostinger word anywhere: console text (`make up CLUSTER_PROVIDER=k3s-hostinger`), `denied` `console-only`. Any dry-run word: the preview text, `denied` `not-from-slack`. Exactly one of aws, gcp, az: queued. Exactly `--trust-vault-ca` or `trust-vault-ca` (and no dry word): trust-only, queued, labelled `trust-vault-ca`, notice "Vault CA trust on the hub Mac only (no cluster is brought up)" and no mention of Hostinger. Anything else (`cluster-up aws gcp`, `cluster-up aws dry_run`, `cluster-up aws --trust-vault-ca`, `cluster-up hub`): usage text, `denied` `usage` |
 | Events queued notices | "lab sandbox only" for any provider | `... (<provider>) — ACG lab sandbox (Hostinger and the hub are not affected) — queued — job <id>`; `cluster-up` says `ACG lab sandbox (<provider>)` |
+| Events `cluster-resume` | spawned for the first token whatever followed it | the token parser of up and down (`command_args`, then `resume_provider`): exactly one of aws, gcp, az queues; a Hostinger or hub word anywhere, a dry-run word, a second token, a trust flag or any other whitespace or control character is refused with the resume usage text, `denied` `usage`, the provider label of a console word kept for the audit |
+| Events `cluster-down`, `cluster-up`, `cluster-resume` text | the text was stripped of every Unicode space before it was checked, so `cluster-down aws` followed by U+0085 queued aws | the original text is checked: a non-ASCII space or control character at either end refuses like one in the middle (`denied` `not-from-slack` for down, `usage` for up and resume); ASCII space, tab and newline at the ends are still fine; other commands keep the stripped text |
 | Events `cluster-resume`, `kill`, `argocd-upgrade` | no audit line | one line per attempt: `allowed` after the job is queued or the signal sent; `denied` with `usage`, `job-running`, `no-such-job` or `signal-failed` otherwise. A kill whose signal raises now answers "Kill not sent" (it used to say sent) |
 | Events, sender not allowlisted, text is a known command or a slash-prefixed `down`, `up` or `resume` | feedback post only | feedback post unchanged, plus one `denied` line reason `unallowlisted`; no line for other text |
 | Role refusal | line without the sender | same line now carries sender and channel; the action label is `thread-<known command>` or `thread-other` |
-| `_run_cluster` | see Facts | FIRST statement: `cluster_refusal(action, provider, trust_vault_ca)`; non-None sets status `refused`, posts the text once and returns, before the running-job check and the `try`; no analysis, no metrics, nothing spawned. A non-empty `DRY_RUN` in the process environment is a refusal too (status `refused`, the text says the variable is set and nothing ran). For `down`: `trust_vault_ca` ignored, argv `down_argv(provider)`, environment `scrub_env(dict(os.environ))` (GUI variable never set). The Hostinger branch and the `dry_run` parameter are deleted. `cluster_refusal("up", "hostinger", True)` is a refusal; trust-only passes no provider |
-| `_run_cluster_resume` | spawned for any provider | FIRST statement: refusal text for anything but one of aws, gcp, az, or for a non-empty `DRY_RUN` in the environment (status `refused`) |
-| `_run_upgrade` stage `acg` | `make up`, inherited provider and environment | `make up CLUSTER_PROVIDER=k3s-aws` with `scrub_env`; a non-empty `DRY_RUN` in the environment fails the job with the reason in its log before anything is spawned |
-| API `POST /api/v1/cluster` | accepts `hostinger`; check skipped under `trust_vault_ca`; lower-cased and split spellings passed the helper | after the policy check (403 stays first): the text fields `job_id`, `response_url`, `channel_id`, `thread_ts`, `chart_version`, `slack_user_id` must be strings (else an audited 400 before anything else, same for `cluster-resume` and `argocd-upgrade`); `dry_run` present with any value other than `false` is 400; `api_cluster_refusal` on the EXACT provider value (no case folding, no splitting): for `down`, `hostinger`, `k3s-hostinger`, `hub`, `k3d`, and for `up`, `hostinger` and `k3s-hostinger`, give the console text and `denied` `console-only`; any other value outside aws, gcp, az gives `provider is required: one of aws, gcp, az`, `denied` `invalid-request`; `action=down` with `trust_vault_ca` is 400. Trust-only (`action=trust-vault-ca`, or `up` with the flag and no provider) is unchanged |
+| `_run_cluster` | see Facts | FIRST statement: `cluster_refusal(action, provider, trust_vault_ca)`; non-None sets status `refused`, posts the text once and returns, before the running-job check and the `try`; no analysis, no metrics, nothing spawned. `DRY_RUN` or `K3DM_DEPLOY_DRY_RUN` set to anything but empty or `0` in the process environment is a refusal too (status `refused`, the text names the variable and says nothing ran). For `down`: `trust_vault_ca` ignored, argv `down_argv(provider)`, environment `scrub_env(dict(os.environ))` (GUI variable never set). The Hostinger branch and the `dry_run` parameter are deleted. `cluster_refusal("up", "hostinger", True)` is a refusal; trust-only passes no provider |
+| `_run_cluster_resume` | spawned for any provider | FIRST statement: refusal text for anything but one of aws, gcp, az, or for a preview variable in the environment (status `refused`) |
+| `_run_upgrade` stage `acg` | `make up`, inherited provider and environment | `make up CLUSTER_PROVIDER=k3s-aws` with `scrub_env`; a preview variable in the environment fails the job with the reason in its log before anything is spawned |
+| API `POST /api/v1/cluster` | accepts `hostinger`; check skipped under `trust_vault_ca`; lower-cased and split spellings passed the helper | after the policy check (403 stays first): the text fields `job_id`, `response_url`, `channel_id`, `thread_ts`, `chart_version`, `slack_user_id` must be strings that can be encoded as UTF-8 (else an audited 400 before anything else, same for `cluster-resume` and `argocd-upgrade`); `dry_run` present with any value other than `false` is the same kind of 400 for `cluster` (kill included), `cluster-resume` and `argocd-upgrade`; `api_cluster_refusal` on the EXACT provider value (no case folding, no splitting): for `down`, `hostinger`, `k3s-hostinger`, `hub`, `k3d`, and for `up`, `hostinger` and `k3s-hostinger`, give the console text and `denied` `console-only`; any other value outside aws, gcp, az gives `provider is required: one of aws, gcp, az`, `denied` `invalid-request`; `action=down` with `trust_vault_ca` is 400. Trust-only (`action=trust-vault-ca`, or `up` with the flag and no provider) is unchanged |
 | API audit | one allow line written before every handler | for `cluster`, `cluster-resume` and `argocd-upgrade` exactly one line is written when the response is sent: `allowed` for a 2xx, otherwise `denied` with `invalid-request` (400), `no-such-job` (404), `job-running` (409), `console-only` (the Hostinger and hub refusals) `signal-failed` (503 when the signal raises), `already-gone` (409) or `already-requested` (a repeat kill, 202, decision `denied`). Other routes keep the allow line |
 | Worker `/cluster-down`, `/cluster-up`, `/cluster-resume`, `/argocd-upgrade` | `ALL_PROVIDERS`, relays Hostinger | JS port of `classify_down` and `classify_up` (alias `azure` kept) over the untrimmed text, ASCII-whitespace token rule, refuses a dry-run word with the preview text and never sends `dry_run`; refuses with the same texts as the webhook; each refusal (including the `/argocd-upgrade` usage refusals) is reported best effort to `/api/v1/slack-refusal` through `waitUntil` and never delays the reply; a valid `/argocd-upgrade` carries `channel_id` |
-| `POST /api/v1/slack-refusal` (new) | did not exist | reader role, same bearer auth, its OWN rate bucket (`slack-refusal`, the general `api` bucket is not used); body exactly `{command, reason, provider, channel_id, slack_user_id}` (any extra or missing key is 400); `command` one of the four Worker commands, `reason` from the fixed vocabulary, `provider` one of `""`, `hostinger`, `hub`; `channel_id` and `slack_user_id` must be Slack-id shaped; invalid body 400 with no line; writes exactly one `denied` line with path `/slack/commands` built from the validated fields only; no other effect |
-| Detached `kill` (Events and API) | marker written first; a retry could answer 202 without a signal | signal first, marker second under `_JOB_OVERLAP_LOCK`; `PermissionError` and other `OSError`: 503, no marker, a retry sends again; `ProcessLookupError`: 409 `process is already gone`, no marker; a repeat after success: 202 `already_requested`, no signal, audit `denied` `already-requested` |
+| `POST /api/v1/slack-refusal` (new) | did not exist | reader role, same bearer auth, its OWN rate bucket (`slack-refusal`, the general `api` bucket is not used); body exactly `{command, reason, provider, channel_id, slack_user_id}` (any extra or missing key is 400, checked on the keys the client sent, before the server adds its own `_source_command`); `command` one of the four Worker commands, `reason` from the fixed vocabulary, `provider` one of `""`, `hostinger`, `hub`; `channel_id` and `slack_user_id` must be Slack-id shaped; invalid body 400 with no line; writes exactly one `denied` line with path `/slack/commands` built from the validated fields only; no other effect |
+| `kill` of a running job (Events and API) | marker written first and kept when the signal failed | `_signal_job`: marker first (only if none exists), signal, marker removed again if the signal fails and this request created it; a failed signal answers the same "Kill not sent" or HTTP 500 and leaves no marker, so a retry (also after a restart) signals again; a marker that cannot be written is logged and the signal is still sent |
+| Detached `kill` (Events and API) | marker written first; a retry could answer 202 without a signal | the same `_signal_job` under `_JOB_OVERLAP_LOCK`; `PermissionError` and other `OSError`: 503, no marker, a retry sends again; `ProcessLookupError`: 409 `process is already gone`, no marker; a repeat after success: 202 `already_requested`, no signal, audit `denied` `already-requested`; a marker write failure after a successful signal is logged, the attempt is `allowed`, and a retry may signal again |
 | `cluster-refresh hostinger`, `cluster-status`, `/k3dm`, `cleanup-stale-sandbox`, cloud requests | see rev 2 | no behaviour change; pinned by tests |
 
 Exact texts (also in the module below; a test pins each):
@@ -129,7 +131,8 @@ Exact texts (also in the module below; a test pins each):
 - up usage: ``Name the cluster: `cluster-up <aws|gcp|az>`. Hostinger is brought up from the operator's laptop console only, never from Slack.``
 - resume: `` `cluster-resume` from Slack accepts exactly one of `aws`, `gcp`, `az`; nothing ran. ``
 - preview: ``A dry-run word is not available from Slack: a preview of `up` still changes the cluster (`make up` goes on to the observability and platform-ops steps). Run any preview from the operator's laptop console.``
-- inherited `DRY_RUN`: ``DRY_RUN is set in the webhook's environment, so this command would run as a preview and still change the cluster; nothing ran. Unset DRY_RUN and restart the webhook.``
+- inherited preview variable (`<NAME>` is `DRY_RUN` or `K3DM_DEPLOY_DRY_RUN`): ``<NAME> is set in the webhook's environment, so this command would run as a preview and still change the cluster; nothing ran. Unset <NAME> and restart the webhook.``
+- API dry_run: ``dry_run is not available from the API; run any preview from the operator's laptop console``
 
 ## Audit (child 1)
 
@@ -149,7 +152,15 @@ Known limit of the shape labels: a lowercase, shape-valid free word in `action` 
 | API other routes | the existing allow line, now with sender and channel | existing |
 | Worker refusal (including `/argocd-upgrade`) | one `denied` line via `/api/v1/slack-refusal` | the report route |
 
-Retention: the audit file is local to the hub host, has no reader in the repo (grep under Contract readers), no rotation and is writable by the webhook's own user. Rev 3's claim about Cloudflare Worker log retention is removed: the Worker no longer relies on its own log, it reports to the webhook. The report is best effort: if the Worker cannot reach the webhook the refusal reply still goes out and no line is written (open question 3).
+Retention: the audit file is local to the hub host, has no reader in the repo (grep under Contract readers), no rotation and is writable by the webhook's own user. Rev 3's claim about Cloudflare Worker log retention is removed: the Worker no longer relies on its own log, it reports to the webhook. The report is best effort: if the Worker cannot reach the webhook the refusal reply still goes out and no line is written (open question 2).
+
+### Known limits of the audit (ruling 9; not fixed here)
+
+- A request the rate limiter refuses (HTTP 429, on the general `api` bucket or the `slack-refusal` bucket) is answered before any handler runs and has no audit line, so a flood can be answered without being recorded. Pinned by `test_a_burst_of_refusal_reports_does_not_rate_limit_the_next_api_call` for the answer; the missing line is stated here, not tested.
+- A top-level message such as `/down hub` from an allowlisted person is not one of the standalone commands (bare `down`, `up` and `resume` are not commands; only the slash-prefixed forms inside a thread run), so the Events handler runs nothing and writes nothing. No lifecycle command is reachable that way, and no line says someone tried.
+- A leading U+FEFF or U+200B in front of a lifecycle word is not whitespace to Python, so the text is not recognised as a command at all (nothing runs, nothing is recorded); a trailing one is refused and recorded.
+- A marker that cannot be written (full disk, wrong owner) is logged and the kill is still sent and audited as allowed; the job is then recorded `failed` or `lost` rather than `killed`, and a later retry may send the signal again.
+- Rev 5 claimed every Slack lifecycle attempt is audited; that sentence is replaced everywhere (the plain words above, M6, the how-to and the architecture text) by "every attempt that reaches the command handling, except the two cases above".
 
 ### Report route cost
 
@@ -199,9 +210,11 @@ What is true:
 - Either order is therefore safe for Slack slash commands: no order lets a Slack message tear down Hostinger or the hub or run a preview. The webhook promote is still the one that closes the Events path, the API and the audit, so the Definition of Done keeps webhook first, then Worker.
 - The `/argocd-upgrade` Worker change adds `channel_id` to the relayed body and a report for refusals; the pre-fix webhook ignores the extra key (RUNS in the table) and answers 404 to the report.
 
+Rev 6 changes no Worker file. The table above is the rev 5 replay and still describes the Worker side. The rev 6 webhook is stricter than rev 5 in four places only (dry_run on kill, resume and upgrade; extra words after a resume provider; a preview variable; the original Events text), each of which turns a request that used to run into a refusal; so no Worker version meets a looser webhook, and the order in the Definition of Done (webhook first, then Worker) is unchanged. The replay was not re-run for rev 6 (see Proof run, Not proven).
+
 ## How the blocks below were produced
 
-Each Old block is a substring replacement: it need not start or end on a line boundary (six of them are mid-line fragments), and it must match exactly once in the file as it stands when that edit is applied. Every block was applied to a fresh clone of the repository at `760f1097` and the result was compared with the prototype tree the tests ran on (identical, byte for byte, see Proof run). The edit ids (P1, L2, B4, W1, X4, ...; the test and docs edits are `X`, `Y`, `R`, `S`, `T`, `D1` to `D5`) are the order they were applied in. Apply them in that order; each Old block must match exactly once at the moment it is applied. Run `python3 scripts/docs-regen.py` last (it rewrites the generated blocks of `docs/architecture/webhook-server.md`; edits D2 touch prose only).
+Each Old block is a substring replacement: it need not start or end on a line boundary (six of them are mid-line fragments), and it must match exactly once in the file as it stands when that edit is applied. Every block was applied to a fresh clone of the repository at `6be73197` and the result was compared with the prototype tree the tests ran on (identical, byte for byte, see Proof run). The edit ids (P1, L2, B4, W1, X4, ...; the test and docs edits are `X`, `Y`, `R`, `S`, `T`, `D1` to `D5`) are the order they were applied in. Apply them in that order; each Old block must match exactly once at the moment it is applied. Run `python3 scripts/docs-regen.py` last (it rewrites the generated blocks of `docs/architecture/webhook-server.md`; edits D2 touch prose only).
 
 ### New files (copy exactly)
 
@@ -243,6 +256,13 @@ def command_args(command):
     if any(unicodedata.category(c) in ("Cc", "Cf", "Zs", "Zl", "Zp") and c not in " \t\n\r\x0b\x0c" for c in text):
         return None
     return text.split()[1:]
+
+
+def resume_provider(tokens):
+    console = [CONSOLE_WORDS[token] for token in tokens or () if token in CONSOLE_WORDS]
+    if console:
+        return None, console[0]
+    return (tokens[0], tokens[0]) if tokens and len(tokens) == 1 and tokens[0] in SLACK_TEARDOWN_PROVIDERS else (None, "")
 
 
 def classify_down(tokens):
@@ -442,7 +462,7 @@ def provenance_from_event(ev):
 
 ````json
 {
- "comment": "One table of inputs and outcomes, run against the Python policy module and against the Worker. 'js' differs from 'python' only in the rows that carry a note, and the test names exactly those rows.",
+ "comment": "One table of inputs and outcomes, run against the Python policy module and against the Worker. 'js' differs from 'python' only in the rows that carry a note, and the test names exactly those rows. A row's text writes a non-ASCII character as <U+XXXX>; both loaders turn it back.",
  "texts": {
   "/cluster-down": {
    "usage": "Name the cluster: `/cluster-down <aws|gcp|az>`. Hostinger and the hub are torn down from the operator's laptop console only, never from Slack.",
@@ -636,13 +656,13 @@ def provenance_from_event(ev):
   },
   {
    "command": "/cluster-down",
-   "text": "aws\u00a0hostinger",
+   "text": "aws<U+00A0>hostinger",
    "python": "refused:not-from-slack:",
    "js": "refused:not-from-slack:"
   },
   {
    "command": "/cluster-up",
-   "text": "aws\u00a0hostinger",
+   "text": "aws<U+00A0>hostinger",
    "python": "refused:usage:",
    "js": "refused:usage:"
   },
@@ -821,43 +841,43 @@ def provenance_from_event(ev):
   },
   {
    "command": "/cluster-down",
-   "text": "aws\ufeffhostinger",
+   "text": "aws<U+FEFF>hostinger",
    "python": "refused:not-from-slack:",
    "js": "refused:not-from-slack:"
   },
   {
    "command": "/cluster-down",
-   "text": "aws\ufeff",
+   "text": "aws<U+FEFF>",
    "python": "refused:not-from-slack:",
    "js": "refused:not-from-slack:"
   },
   {
    "command": "/cluster-down",
-   "text": "aws\u001fhostinger",
+   "text": "aws<U+001F>hostinger",
    "python": "refused:not-from-slack:",
    "js": "refused:not-from-slack:"
   },
   {
    "command": "/cluster-down",
-   "text": "aws\u0085hub",
+   "text": "aws<U+0085>hub",
    "python": "refused:not-from-slack:",
    "js": "refused:not-from-slack:"
   },
   {
    "command": "/cluster-down",
-   "text": "aws\u2028hostinger",
+   "text": "aws<U+2028>hostinger",
    "python": "refused:not-from-slack:",
    "js": "refused:not-from-slack:"
   },
   {
    "command": "/cluster-down",
-   "text": "aws\u00a0",
+   "text": "aws<U+00A0>",
    "python": "refused:not-from-slack:",
    "js": "refused:not-from-slack:"
   },
   {
    "command": "/cluster-down",
-   "text": "aws\u200b",
+   "text": "aws<U+200B>",
    "python": "refused:not-from-slack:",
    "js": "refused:not-from-slack:"
   },
@@ -869,7 +889,7 @@ def provenance_from_event(ev):
   },
   {
    "command": "/cluster-down",
-   "text": "aws\u000bgcp",
+   "text": "aws<U+000B>gcp",
    "python": "refused:not-from-slack:",
    "js": "refused:not-from-slack:"
   },
@@ -901,43 +921,43 @@ def provenance_from_event(ev):
   },
   {
    "command": "/cluster-up",
-   "text": "aws\ufeffhostinger",
+   "text": "aws<U+FEFF>hostinger",
    "python": "refused:usage:",
    "js": "refused:usage:"
   },
   {
    "command": "/cluster-up",
-   "text": "aws\ufeff",
+   "text": "aws<U+FEFF>",
    "python": "refused:usage:",
    "js": "refused:usage:"
   },
   {
    "command": "/cluster-up",
-   "text": "aws\u001fhostinger",
+   "text": "aws<U+001F>hostinger",
    "python": "refused:usage:",
    "js": "refused:usage:"
   },
   {
    "command": "/cluster-up",
-   "text": "aws\u0085hub",
+   "text": "aws<U+0085>hub",
    "python": "refused:usage:",
    "js": "refused:usage:"
   },
   {
    "command": "/cluster-up",
-   "text": "aws\u2028hostinger",
+   "text": "aws<U+2028>hostinger",
    "python": "refused:usage:",
    "js": "refused:usage:"
   },
   {
    "command": "/cluster-up",
-   "text": "aws\u00a0",
+   "text": "aws<U+00A0>",
    "python": "refused:usage:",
    "js": "refused:usage:"
   },
   {
    "command": "/cluster-up",
-   "text": "aws\u200b",
+   "text": "aws<U+200B>",
    "python": "refused:usage:",
    "js": "refused:usage:"
   },
@@ -949,7 +969,7 @@ def provenance_from_event(ev):
   },
   {
    "command": "/cluster-up",
-   "text": "aws\u000bgcp",
+   "text": "aws<U+000B>gcp",
    "python": "refused:usage:",
    "js": "refused:usage:"
   },
@@ -1000,6 +1020,7 @@ import ast
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 from importlib.machinery import SourceFileLoader
@@ -1021,7 +1042,11 @@ wh = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(wh)
 
 CANARY = "CANARY-lemon-42"
+NBSP = chr(0xA0)
+BOM = chr(0xFEFF)
 TABLE = json.loads((ROOT / "workers" / "slack-relay" / "test" / "lifecycle-table.json").read_text(encoding="utf-8"))
+for _row in TABLE["rows"]:
+    _row["text"] = re.sub(r"<U\+([0-9A-F]{4})>", lambda m: chr(int(m.group(1), 16)), _row["text"])
 SPAWNERS = (
     (wh, "_run_cluster"), (wh, "_posix_spawn_job"), (wh, "_spawn_capture_text"),
     (subprocess, "Popen"), (subprocess, "run"), (os, "posix_spawn"),
@@ -1139,7 +1164,7 @@ def test_cluster_refusal_covers_down_up_resume_and_unknown_actions():
     assert CANARY not in console_only.RESUME_TEXT
 
 
-@pytest.mark.parametrize("provider", ["AWS", " aws", "aws ", "aws\u00a0", "aws dry-run", "dry-run", "", None, 5, ["aws"],
+@pytest.mark.parametrize("provider", ["AWS", " aws", "aws ", "aws" + NBSP, "aws dry-run", "dry-run", "", None, 5, ["aws"],
                                        {"a": 1}, "k3s-aws", "hub", CANARY, "aws,gcp", "HOSTINGER"])
 def test_api_refusal_takes_exact_values_only_for_down_and_up(provider):
     for action in ("down", "up"):
@@ -1317,6 +1342,18 @@ def test_command_args_splits_on_ascii_whitespace_only_and_lowercases():
     assert console_only.command_args("cluster-down") == []
     assert console_only.command_args("") == []
     assert console_only.command_args(5) == []
+
+
+@pytest.mark.parametrize(("text", "expected"), [
+    ("cluster-resume aws", ("aws", "aws")), ("cluster-resume GCP", ("gcp", "gcp")), ("/cluster-resume az", ("az", "az")),
+    ("cluster-resume aws hostinger", (None, "hostinger")), ("cluster-resume hostinger", (None, "hostinger")),
+    ("cluster-resume hub aws", (None, "hub")), ("cluster-resume aws dry-run", (None, "")), ("cluster-resume aws aws", (None, "")),
+    ("cluster-resume aws gcp", (None, "")), ("cluster-resume", (None, "")), ("cluster-resume aws --trust-vault-ca", (None, "")),
+    ("cluster-resume aws" + chr(0xA0), (None, "")), ("cluster-resume" + chr(0x85) + "aws", (None, "")),
+])
+def test_resume_provider_wants_exactly_one_sandbox_provider_and_names_a_console_word_for_the_audit(text, expected):
+    assert console_only.resume_provider(console_only.command_args(text)) == expected
+    assert console_only.resume_provider(None) == (None, "")
 ````
 
 #### New file `scripts/tests/bin/test_webhook_slack_lifecycle_policy.py`
@@ -1359,6 +1396,8 @@ ADMIN = "U-TEST-ADMIN"
 READER = "U-TEST-READER"
 CHAN = "C-TEST"
 CANARY = "CANARY-lemon-42"
+NBSP = chr(0xA0)
+BOM = chr(0xFEFF)
 PROV_A = "A-TESTAPP1"
 PROV_B = "B-TESTBOT1"
 PROV_M = "M-TESTMSG1"
@@ -1588,7 +1627,7 @@ def test_events_cluster_down_mixed_tokens_with_a_console_word_are_refused(rig, t
 @pytest.mark.parametrize("text", [
     "cluster-down aws gcp", "cluster-down aws aws", "cluster-down aws trust-vault-ca",
     f"cluster-down aws {CANARY}", f"cluster-down {CANARY}", "cluster-down k3s-oci", "cluster-down k3s-aws",
-    "cluster-down azure", "cluster-down aws\u00a0hostinger", "cluster-down aws\ufeffhostinger",
+    "cluster-down azure", "cluster-down aws" + NBSP + "hostinger", "cluster-down aws" + BOM + "hostinger",
     "cluster-down aws\x85hub", "cluster-down aws\x1fhostinger",
 ])
 def test_events_cluster_down_with_other_words_gets_the_unavailable_text(rig, text):
@@ -1633,7 +1672,7 @@ def test_events_cluster_up_hostinger_is_refused(rig, text):
 @pytest.mark.parametrize("text", [
     "cluster-up", "cluster-up aws dry_run", "cluster-up aws gcp", "cluster-up hub",
     "cluster-up aws --trust-vault-ca", "cluster-up k3s-oci",
-    f"cluster-up aws {CANARY}", "cluster-up azure", "cluster-up aws\u00a0hostinger", "cluster-up aws\ufeffhostinger",
+    f"cluster-up aws {CANARY}", "cluster-up azure", "cluster-up aws" + NBSP + "hostinger", "cluster-up aws" + BOM + "hostinger",
     "cluster-up aws\x85hub", "cluster-up aws\x1fhostinger",
 ])
 def test_events_cluster_up_with_anything_but_one_cluster_gets_the_usage_text(rig, text):
@@ -1667,7 +1706,7 @@ def test_events_role_refusal_precedes_the_console_refusal(rig):
 
 API_BAD_PROVIDERS = [
     "hostinger", "k3s-hostinger", "hub", "k3d", "", None, "k3s-oci", CANARY, "aws hostinger",
-    "AWS", " aws", "aws ", "aws\u00a0", "aws dry-run", "dry-run", 5, ["aws"], {"a": "aws"}, "k3s-aws", "azure",
+    "AWS", " aws", "aws ", "aws" + NBSP, "aws dry-run", "dry-run", 5, ["aws"], {"a": "aws"}, "k3s-aws", "azure",
 ]
 
 
@@ -2444,7 +2483,7 @@ def _detached_job(rig, name="deadbeef"):
     return job_dir
 
 
-def test_detached_kill_writes_its_marker_only_after_the_signal_was_sent(rig):
+def test_detached_kill_leaves_a_marker_only_when_the_signal_was_sent(rig):
     job_dir = _detached_job(rig)
     signals = []
 
@@ -2555,6 +2594,297 @@ def test_the_argocd_upgrade_refusal_report_is_accepted_and_audited(rig):
     report = {**GOOD_REPORT, "command": "/argocd-upgrade", "reason": "usage", "provider": ""}
     assert _api(rig, report, path="/api/v1/slack-refusal")[0] == 200
     assert _line_summary(_audit_lines()) == [("argocd-upgrade", "denied", "usage", "")]
+
+
+SIGNAL_ERROR = PermissionError("denied")
+
+
+def _running_job(rig, name="deadbeef"):
+    job_dir = rig.jobs / name
+    job_dir.mkdir(exist_ok=True)
+    (job_dir / "status").write_text("running")
+    rig.mp.setitem(wh._running_procs, name, 987654)
+    return job_dir
+
+
+def _kill_paths(rig, job_dir):
+    return {
+        "events": lambda: _handle(rig, f"kill {job_dir.name}"),
+        "api": lambda: _api(rig, {"action": "kill", "job_id": job_dir.name}),
+    }
+
+
+@pytest.mark.parametrize("dry", [True, "true", "false", 1, 0, None, "", [True], {"a": 1}, "dry-run", [], 0.0])
+@pytest.mark.parametrize(("path", "body"), [
+    ("/api/v1/cluster", {"action": "kill", "job_id": "deadbeef"}),
+    ("/api/v1/cluster-resume", {"provider": "aws"}),
+    ("/api/v1/argocd-upgrade", {"chart_version": "1.2.3", "stage": "acg"}),
+])
+def test_api_dry_run_other_than_false_is_one_audited_400_on_kill_resume_and_upgrade(rig, path, body, dry):
+    job_dir = _running_job(rig)
+    signals = []
+    rig.mp.setattr(wh.os, "killpg", lambda pid, sig: signals.append(pid))
+    before = _listing(rig)
+    lines_before = len(_audit_lines())
+    status, payload = _api(rig, {**body, "dry_run": dry}, path=path)
+    assert status == 400 and "dry_run" in payload["error"]
+    assert signals == [] and rig.started == [] and _listing(rig) == before
+    lines = _audit_lines()
+    assert len(lines) == lines_before + 1
+    assert (lines[-1]["decision"], lines[-1]["reason"]) == ("denied", "invalid-request")
+    assert not (job_dir / "kill_requested").exists()
+
+
+@pytest.mark.parametrize(("path", "body"), [
+    ("/api/v1/cluster", {"action": "kill", "job_id": "deadbeef"}),
+    ("/api/v1/cluster-resume", {"provider": "aws"}),
+    ("/api/v1/argocd-upgrade", {"chart_version": "1.2.3", "stage": "acg"}),
+])
+def test_api_dry_run_false_or_absent_is_the_positive_control_on_kill_resume_and_upgrade(rig, path, body):
+    _running_job(rig)
+    signals = []
+    rig.mp.setattr(wh.os, "killpg", lambda pid, sig: signals.append(pid))
+    for extra in ({}, {"dry_run": False}):
+        status, _payload = _api(rig, {**body, **extra}, path=path)
+        assert status in (200, 202), (path, extra)
+    assert _audit_lines()[-1]["decision"] == "allowed"
+
+
+RESUME_BAD = ["cluster-resume aws hostinger", "cluster-resume aws dry-run", "cluster-resume dry aws", "cluster-resume aws gcp",
+              "cluster-resume aws aws", "cluster-resume hostinger", "cluster-resume aws " + chr(0xA0) + "gcp",
+              "cluster-resume aws --trust-vault-ca", "cluster-resume"]
+
+
+@pytest.mark.parametrize("text", RESUME_BAD)
+def test_events_cluster_resume_takes_exactly_one_provider_and_audits_every_refusal(rig, text):
+    _handle(rig, text)
+    assert rig.started == [] and _lifecycle_jobs(rig) == []
+    lines = _audit_lines()
+    assert len(lines) == 1 and (lines[0]["decision"], lines[0]["reason"]) == ("denied", "usage")
+    assert lines[0]["action"] == "cluster-resume"
+
+
+@pytest.mark.parametrize("text", ["cluster-resume aws", "cluster-resume GCP", "/cluster-resume az", "resume aws"])
+def test_events_cluster_resume_with_one_provider_still_queues_as_the_positive_control(rig, text):
+    _handle(rig, text if text.startswith(("cluster", "/")) else "/" + text)
+    targets = [item for item in rig.started if item[0] is wh._run_cluster_resume]
+    assert len(targets) == 1 and targets[0][1][1] == text.split()[-1].lower()
+    assert _line_summary(_audit_lines())[0][:3] == ("cluster-resume", "allowed", "")
+
+
+@pytest.mark.parametrize("name", ["DRY_RUN", "K3DM_DEPLOY_DRY_RUN"])
+@pytest.mark.parametrize("value", ["1", "yes", "true", "2", " 1"])
+def test_either_inherited_preview_variable_stops_every_job_that_runs_make_up_or_down(rig, name, value):
+    seen = _fake_spawn(rig)
+    rig.mp.setenv(name, value)
+    for index, runner in enumerate((lambda j: lifecycle._run_cluster(j, "up", "aws"), lambda j: lifecycle._run_cluster(j, "down", "aws"),
+                                    lambda j: lifecycle._run_cluster_resume(j, "aws"))):
+        (rig.jobs / f"p{index}").mkdir()
+        runner(f"p{index}")
+        assert (rig.jobs / f"p{index}" / "status").read_text().strip() == "refused" and name in rig.notices[-1]
+    (rig.jobs / "p9").mkdir()
+    rig.mp.setattr(lifecycle, "_current_label", lambda _env: "other")
+    lifecycle._run_upgrade("p9", "9.9.9", "acg")
+    assert seen == [] and name in (rig.jobs / "p9" / "output").read_text()
+
+
+@pytest.mark.parametrize("name", ["DRY_RUN", "K3DM_DEPLOY_DRY_RUN"])
+@pytest.mark.parametrize("value", ["0", ""])
+def test_an_inherited_preview_variable_set_to_zero_or_empty_is_not_a_preview(rig, name, value):
+    seen = _fake_spawn(rig)
+    rig.mp.setenv(name, value)
+    (rig.jobs / "q1").mkdir()
+    lifecycle._run_cluster("q1", "up", "aws")
+    (rig.jobs / "q2").mkdir()
+    lifecycle._run_cluster("q2", "down", "aws")
+    assert len(seen) == 2 and all(name not in text for text in rig.notices)
+
+
+def test_the_inherited_preview_guard_refuses_whatever_the_scripts_would_treat_as_a_preview():
+    root = Path(__file__).resolve().parents[3]
+    up = (root / "bin" / "cluster-up").read_text()
+    down = (root / "bin" / "cluster-down").read_text()
+    overrides = (root / "scripts" / "lib" / "system_overrides.sh").read_text()
+    assert '"${K3DM_DEPLOY_DRY_RUN:-0}" == "1"' in up and '"${K3DM_DEPLOY_DRY_RUN:-0}" == "1"' in down
+    assert '"${DRY_RUN:-0}" == "1"' in overrides and '"${K3DM_DEPLOY_DRY_RUN:-0}" == "1"' in overrides
+    for name in ("DRY_RUN", "K3DM_DEPLOY_DRY_RUN"):
+        for value in ("", "0", "1", "yes", "true", "2", " 1"):
+            scripts_preview = value == "1"
+            env = {name: value}
+            guard = None
+            with pytest.MonkeyPatch.context() as mp:
+                mp.delenv("DRY_RUN", raising=False)
+                mp.delenv("K3DM_DEPLOY_DRY_RUN", raising=False)
+                mp.setenv(name, env[name])
+                guard = lifecycle._inherited_preview_text()
+            assert (guard is not None) or not scripts_preview, (name, value)
+            assert (guard is None) == (value in ("", "0")), (name, value)
+
+
+def test_a_failed_kill_signal_leaves_no_marker_and_a_retry_sends_again_even_after_a_restart(rig):
+    for label in ("events", "api"):
+        job_dir = _running_job(rig, "deadbeef" if label == "events" else "feedface")
+        signals = []
+
+        def flaky(pid, sig, signals=signals):
+            signals.append(pid)
+            if len(signals) == 1:
+                raise SIGNAL_ERROR
+
+        rig.mp.setattr(wh.os, "killpg", flaky)
+        _kill_paths(rig, job_dir)[label]()
+        assert signals == [987654] and not (job_dir / "kill_requested").exists(), label
+        wh._running_procs.pop(job_dir.name, None)
+        (job_dir / "status").write_text("detached")
+        rig.mp.setattr(commands, "process_matches", lambda _job: ("ok", {"pid": 4242}))
+        code, payload = wh._request_detached_kill(job_dir)
+        assert code == 202 and "already_requested" not in payload and len(signals) == 2, label
+        assert (job_dir / "kill_requested").is_file()
+
+
+def test_a_failed_signal_does_not_remove_a_marker_that_an_earlier_kill_wrote(rig):
+    job_dir = _running_job(rig)
+    (job_dir / "kill_requested").write_text("1.0")
+    rig.mp.setattr(wh.os, "killpg", lambda pid, sig: (_ for _ in ()).throw(SIGNAL_ERROR))
+    _handle(rig, "kill deadbeef")
+    assert (job_dir / "kill_requested").read_text() == "1.0"
+
+
+@pytest.mark.parametrize("label", ["events", "api"])
+def test_a_job_that_exits_during_the_kill_signal_is_recorded_as_killed_not_failed(rig, label):
+    job_dir = _running_job(rig)
+
+    def exits_at_once(pid, sig):
+        commands.set_status(job_dir, "failed")
+
+    rig.mp.setattr(wh.os, "killpg", exits_at_once)
+    _kill_paths(rig, job_dir)[label]()
+    assert (job_dir / "status").read_text().strip() == "killed"
+    assert (job_dir / "kill_requested").is_file()
+
+
+@pytest.mark.parametrize("label", ["events", "api"])
+def test_a_running_jobs_marker_that_cannot_be_written_does_not_stop_the_kill(rig, label):
+    job_dir = _running_job(rig)
+    signals = []
+    rig.mp.setattr(wh.os, "killpg", lambda pid, sig: signals.append(pid))
+    real = Path.write_text
+
+    def refuse(self, *args, **kwargs):
+        if self.name == "kill_requested":
+            raise PermissionError("read-only")
+        return real(self, *args, **kwargs)
+
+    rig.mp.setattr(Path, "write_text", refuse)
+    result = _kill_paths(rig, job_dir)[label]()
+    assert signals == [987654]
+    assert _audit_lines()[-1]["decision"] == "allowed"
+    if label == "api":
+        assert result[0] == 200
+
+
+def test_a_detached_marker_that_cannot_be_written_is_still_an_allowed_kill(rig, caplog):
+    job_dir = _detached_job(rig)
+    signals = []
+    rig.mp.setattr(wh.os, "killpg", lambda pid, sig: signals.append(pid))
+    real = Path.write_text
+
+    def refuse(self, *args, **kwargs):
+        if self.name == "kill_requested":
+            raise PermissionError("read-only")
+        return real(self, *args, **kwargs)
+
+    rig.mp.setattr(Path, "write_text", refuse)
+    with caplog.at_level("ERROR"):
+        status, payload = _api(rig, {"action": "kill", "job_id": job_dir.name})
+    assert status == 202 and signals == [4242] and "already_requested" not in payload
+    assert _line_summary(_audit_lines()) == [("cluster-kill", "allowed", "", "")]
+    assert any("kill_requested" in record.getMessage() for record in caplog.records)
+    assert not (job_dir / "kill_requested").exists()
+    _handle(rig, "kill " + job_dir.name)
+    assert signals == [4242, 4242] and _audit_lines()[-1]["decision"] == "allowed"
+
+
+SURROGATE = chr(0xD800)
+
+
+@pytest.mark.parametrize("key", ["response_url", "channel_id", "thread_ts", "slack_user_id"])
+@pytest.mark.parametrize(("path", "body"), [
+    ("/api/v1/cluster", {"action": "down", "provider": "aws"}),
+    ("/api/v1/cluster", {"action": "up", "provider": "aws"}),
+    ("/api/v1/cluster-resume", {"provider": "aws"}),
+    ("/api/v1/argocd-upgrade", {"chart_version": "1.2.3", "stage": "acg"}),
+])
+def test_text_fields_that_cannot_be_encoded_get_one_audited_400_before_any_job_directory_exists(rig, path, body, key):
+    before = _listing(rig)
+    lines_before = len(_audit_lines())
+    status, payload = _api(rig, {**body, key: SURROGATE}, path=path)
+    assert status == 400 and "must be strings" in payload["error"]
+    lines = _audit_lines()
+    assert len(lines) == lines_before + 1 and (lines[-1]["decision"], lines[-1]["reason"]) == ("denied", "invalid-request")
+    assert _listing(rig) == before and rig.started == []
+
+
+@pytest.mark.parametrize(("path", "body"), [
+    ("/api/v1/cluster", {"action": "kill", "job_id": SURROGATE}),
+    ("/api/v1/argocd-upgrade", {"chart_version": SURROGATE, "stage": "acg"}),
+])
+def test_a_job_id_or_chart_version_that_cannot_be_encoded_is_the_same_audited_400(rig, path, body):
+    before = _listing(rig)
+    status, _payload = _api(rig, body, path=path)
+    assert status == 400 and _listing(rig) == before
+    assert _line_summary(_audit_lines())[-1][1:3] == ("denied", "invalid-request")
+
+
+def test_text_fields_with_ordinary_non_ascii_letters_are_still_accepted_as_the_positive_control(rig):
+    status, _payload = _api(rig, {"action": "up", "provider": "aws", "response_url": "https://hooks.slack.test/" + chr(0xE9)})
+    assert status == 202
+
+
+NON_ASCII_TAILS = [chr(0x85), chr(0xA0), chr(0xFEFF), chr(0x2028), chr(0x200B), chr(0x1F), chr(0x1C)]
+
+
+@pytest.mark.parametrize("space", NON_ASCII_TAILS)
+@pytest.mark.parametrize("where", ["trailing", "leading"])
+@pytest.mark.parametrize(("text", "notice"), [
+    ("cluster-down aws", DOWN_UNAVAILABLE), ("cluster-up gcp", UP_USAGE), ("cluster-resume az", None),
+])
+def test_events_refuse_a_lifecycle_command_with_a_non_ascii_space_or_control_character_at_either_end(rig, text, notice, space, where):
+    raw = text + space if where == "trailing" else space + text
+    _events(rig, raw)
+    assert [t for t in rig.started if t[0] in (wh._run_cluster, wh._run_cluster_resume)] == []
+    assert _lifecycle_jobs(rig) == []
+    lines = _audit_lines()
+    if where == "leading" and space in (chr(0xFEFF), chr(0x200B)):
+        assert lines == []
+        return
+    assert len(lines) == 1 and lines[0]["decision"] == "denied", (raw, lines)
+    if notice:
+        assert rig.notices == [notice]
+
+
+@pytest.mark.parametrize("text", ["cluster-down aws\n", "cluster-down aws \t", " cluster-down aws", "cluster-down aws "])
+def test_events_still_queue_a_lifecycle_command_with_ascii_space_at_either_end(rig, text):
+    _events(rig, text)
+    assert [t[1][1:] for t in rig.started if t[0] is wh._run_cluster] == [("down", "aws")]
+
+
+def test_events_leave_the_text_of_every_other_command_stripped_as_before(rig):
+    seen = []
+    rig.mp.setattr(wh, "_run_thread_command_guarded", lambda job, text, *a, **k: seen.append(text))
+    for raw in ("cluster-refresh aws" + chr(0xA0), "cluster-status" + chr(0x85), chr(0xA0) + "cluster-diagnose"):
+        rig.started.clear()
+        _events(rig, raw)
+    assert seen == ["cluster-refresh aws", "cluster-status", "cluster-diagnose"]
+
+
+def test_slack_refusal_route_refuses_a_client_supplied_source_command_key_before_the_server_adds_its_own(rig):
+    for extra in ("extra", "/cluster-down", ""):
+        status, _payload = _api(rig, {**GOOD_REPORT, "_source_command": extra}, path="/api/v1/slack-refusal")
+        assert status == 400
+    assert _audit_lines() == []
+    status, _payload = _api(rig, GOOD_REPORT, path="/api/v1/slack-refusal", headers={"X-K3DM-Source-Command": "/cluster-down"})
+    assert status == 200 and len(_audit_lines()) == 1
 ````
 
 
@@ -2767,8 +3097,9 @@ New:
 
 
 def _inherited_preview_text():
-    if os.environ.get("DRY_RUN"):
-        return "DRY_RUN is set in the webhook's environment, so this command would run as a preview and still change the cluster; nothing ran. Unset DRY_RUN and restart the webhook."
+    for name in ("DRY_RUN", "K3DM_DEPLOY_DRY_RUN"):
+        if os.environ.get(name, "") not in ("", "0"):
+            return f"{name} is set in the webhook's environment, so this command would run as a preview and still change the cluster; nothing ran. Unset {name} and restart the webhook."
     return None
 
 
@@ -3086,6 +3417,12 @@ New:
 Old:
 
 ````python
+            kill_marker = JOB_DIR / job_id / "kill_requested"
+            kill_marker.write_text(str(time.time()))
+            kill_marker.chmod(0o600)
+            try:
+                _pid = proc if isinstance(proc, int) else proc.pid
+                os.killpg(_pid, signal.SIGTERM)
             except Exception:
                 pass
 ````
@@ -3093,6 +3430,8 @@ Old:
 New:
 
 ````python
+            try:
+                _signal_job(JOB_DIR / job_id, proc if isinstance(proc, int) else proc.pid)
             except Exception:
                 _audit("denied", "kill", "signal-failed")
                 _notify_job(job_id, f"Kill not sent: job `{job_id}` could not be signalled")
@@ -3143,14 +3482,17 @@ New:
 Old:
 
 ````python
+        _resume_parts = command.strip().split()
+        _resume_provider = _resume_parts[1].lower() if len(_resume_parts) > 1 else None
         if _resume_provider not in ("aws", "gcp", "az"):
 ````
 
 New:
 
 ````python
-        if _resume_provider not in ("aws", "gcp", "az"):
-            _audit("denied", "cluster-resume", "usage", _resume_provider)
+        _resume_provider, _resume_seen = console_only.resume_provider(console_only.command_args(command))
+        if _resume_provider is None:
+            _audit("denied", "cluster-resume", "usage", _resume_seen)
 ````
 
 
@@ -3493,6 +3835,24 @@ def _detached_kill_audit(code, payload):
     return "denied", "already-gone" if payload.get("error") == "process is already gone" else "signal-failed"
 
 
+def _signal_job(job_dir, pid):
+    """SIGTERM a job group. The kill marker goes first (the runner of a running job reads it at exit) and is removed again if the signal fails."""
+    marker = job_dir / "kill_requested"
+    fresh = not marker.exists()
+    if fresh:
+        try:
+            marker.write_text(str(time.time()))
+            marker.chmod(0o600)
+        except OSError:
+            _LOG.error("kill_requested marker for job %s could not be written; a retry may signal again", job_dir.name)
+    try:
+        os.killpg(pid, signal.SIGTERM)
+    except Exception:
+        if fresh:
+            marker.unlink(missing_ok=True)
+        raise
+
+
 def _request_detached_kill(job_dir):
 ````
 
@@ -3519,13 +3879,11 @@ New:
         if requested.exists():
             return 202, {"status": "detached", "kill_requested": True, "already_requested": True, "job_id": job_dir.name}
         try:
-            os.killpg(int(record["pid"]), signal.SIGTERM)
+            _signal_job(job_dir, int(record["pid"]))
         except ProcessLookupError:
             return 409, {"error": "process is already gone"}
         except OSError:
             return 503, {"error": "could not signal detached process"}
-        requested.write_text(str(time.time()))
-        requested.chmod(0o600)
 ````
 
 
@@ -3545,6 +3903,12 @@ New:
 
 
 _RESPONSE_AUDITED = ("argocd_upgrade", "cluster", "cluster_resume")
+
+
+def _utf8_text(value):
+    return isinstance(value, str) and value == value.encode("utf-8", "replace").decode("utf-8")
+
+
 # min_role is the floor that applies when no dynamic policy resolves.
 ````
 
@@ -3570,6 +3934,22 @@ New:
 Old:
 
 ````python
+            ev_text = ev.get("text", "").strip()
+````
+
+New:
+
+````python
+            ev_raw = ev.get("text", "")
+            ev_text = ev_raw.strip()
+````
+
+
+##### Edit B37: `bin/k3dm-webhook`
+
+Old:
+
+````python
                     _event_command = ev_text.lstrip("/").lower().split()[0]
 ````
 
@@ -3589,7 +3969,7 @@ New:
 ````
 
 
-##### Edit B37: `bin/k3dm-webhook`
+##### Edit B38: `bin/k3dm-webhook`
 
 Old:
 
@@ -3606,28 +3986,45 @@ New:
 ````
 
 
-##### Edit B38: `bin/k3dm-webhook`
-
-Old:
-
-````python
-                            args=(job_id, text, slack_role, ev_channel_id),
-                            kwargs={"user_id": ev_user},
-````
-
-New:
-
-````python
-                            args=(job_id, text, slack_role, ev_channel_id),
-                            kwargs={"user_id": ev_user, "audit_ctx": _audit_ctx},
-````
-
-
 ##### Edit B39: `bin/k3dm-webhook`
 
 Old:
 
 ````python
+                cmd = text.lstrip("/").lower().split()[0] if text else ""
+````
+
+New:
+
+````python
+                cmd = text.lstrip("/").lower().split()[0] if text else ""
+                if cmd in ("cluster-down", "down", "cluster-up", "up", "cluster-resume", "resume"):
+                    text = ev_raw
+````
+
+
+##### Edit B40: `bin/k3dm-webhook`
+
+Old:
+
+````python
+                            args=(job_id, text, slack_role, ev_channel_id),
+                            kwargs={"user_id": ev_user},
+````
+
+New:
+
+````python
+                            args=(job_id, text, slack_role, ev_channel_id),
+                            kwargs={"user_id": ev_user, "audit_ctx": _audit_ctx},
+````
+
+
+##### Edit B41: `bin/k3dm-webhook`
+
+Old:
+
+````python
                             kwargs={"user_id": ev_user},
 ````
 
@@ -3638,7 +4035,7 @@ New:
 ````
 
 
-##### Edit B40: `bin/k3dm-webhook`
+##### Edit B42: `bin/k3dm-webhook`
 
 Old:
 
@@ -3653,7 +4050,7 @@ New:
 ````
 
 
-##### Edit B41: `bin/k3dm-webhook`
+##### Edit B43: `bin/k3dm-webhook`
 
 Old:
 
@@ -3674,7 +4071,25 @@ New:
 ````
 
 
-##### Edit B42: `bin/k3dm-webhook`
+##### Edit B44: `bin/k3dm-webhook`
+
+Old:
+
+````python
+            return
+        body["_source_command"] = _request_source_command(self.headers)
+````
+
+New:
+
+````python
+            return
+        _client_keys = frozenset(body)
+        body["_source_command"] = _request_source_command(self.headers)
+````
+
+
+##### Edit B45: `bin/k3dm-webhook`
 
 Old:
 
@@ -3706,8 +4121,11 @@ New:
                 _reply(code, payload)
 
             self._json = _json_audited
-            if any(not isinstance(body.get(key, ""), str) for key in ("job_id", "response_url", "channel_id", "thread_ts", "chart_version", "slack_user_id")):
-                self._json(400, {"error": "job_id, response_url, channel_id, thread_ts, chart_version and slack_user_id must be strings"})
+            if not all(_utf8_text(body.get(key, "")) for key in ("job_id", "response_url", "channel_id", "thread_ts", "chart_version", "slack_user_id")):
+                self._json(400, {"error": "job_id, response_url, channel_id, thread_ts, chart_version and slack_user_id must be strings of valid UTF-8 text"})
+                return
+            if body.get("dry_run", False) is not False:
+                self._json(400, {"error": "dry_run is not available from the API; run any preview from the operator's laptop console"})
                 return
         elif route["handler"] != "slack_refusal":
             _audit_remote_action(
@@ -3722,7 +4140,7 @@ New:
             if _rate_limited("slack-refusal"):
                 self._json(429, {"error": "rate limited"})
                 return
-            report = {key: value for key, value in body.items() if key != "_source_command"}
+            report = {key: value for key, value in body.items() if key in _client_keys}
             if not console_only.worker_refusal_valid(report):
                 self._json(400, {"error": "invalid refusal report"})
                 return
@@ -3736,11 +4154,18 @@ New:
 ````
 
 
-##### Edit B43: `bin/k3dm-webhook`
+##### Edit B46: `bin/k3dm-webhook`
 
 Old:
 
 ````python
+                    job_dir = _safe_job_dir(job_id)
+                    requested = job_dir / "kill_requested"
+                    requested.write_text(str(time.time()))
+                    requested.chmod(0o600)
+                    try:
+                        _pid = proc if isinstance(proc, int) else proc.pid
+                        os.killpg(_pid, signal.SIGTERM)
                     except Exception:
                         pass
 ````
@@ -3748,13 +4173,15 @@ Old:
 New:
 
 ````python
+                    try:
+                        _signal_job(_safe_job_dir(job_id), proc if isinstance(proc, int) else proc.pid)
                     except Exception:
                         self._json(500, {"error": "could not signal process", "job_id": job_id})
                         return
 ````
 
 
-##### Edit B44: `bin/k3dm-webhook`
+##### Edit B47: `bin/k3dm-webhook`
 
 Old:
 
@@ -3770,7 +4197,7 @@ New:
 ````
 
 
-##### Edit B45: `bin/k3dm-webhook`
+##### Edit B48: `bin/k3dm-webhook`
 
 Old:
 
@@ -3788,8 +4215,8 @@ New:
                 _audit_why = _refusal[0]
                 self._json(400, {"error": _refusal[1]})
                 return
-            if body.get("dry_run", False) is not False or (action == "down" and trust_vault_ca):
-                self._json(400, {"error": "dry_run is not available from the API; trust_vault_ca is for action=up only"})
+            if action == "down" and trust_vault_ca:
+                self._json(400, {"error": "trust_vault_ca is for action=up only"})
                 return
             provider = provider or "trust-vault-ca"
 ````
@@ -4430,6 +4857,7 @@ New:
 
 const REFUSAL_URL = 'https://webhook.test/api/v1/slack-refusal'
 const TABLE = JSON.parse(readFileSync(new URL('./lifecycle-table.json', import.meta.url), 'utf8'))
+for (const row of TABLE.rows) row.text = row.text.replace(/<U\+([0-9A-F]{4})>/g, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
 
 async function slash(worker, command, text, userId = 'UOP1') {
   const body = `command=${encodeURIComponent(command)}&text=${encodeURIComponent(text)}&user_id=${userId}&user_name=john.doe&channel_id=CTEST1&response_url=https%3A%2F%2Fhooks.slack.test%2Fresp`
@@ -4878,29 +5306,6 @@ New:
 ````
 
 
-##### Edit D21: `docs/architecture/webhook-server.md`
-
-Old:
-
-````markdown
-job coordination, and some command handling remain monolith-internal.
-
-````
-
-New:
-
-````markdown
-job coordination, and some command handling remain monolith-internal.
-
-The audit line (`~/.local/share/k3d-manager/audit/remote-operator.jsonl`, owner-only) carries `ts`, `path`,
-`action`, `actor`, `role`, `allowed`, `decision`, `reason`, `provider`, `request_action`, `source_command`,
-`slack_user_id`, `channel_id`, `source_id` and `provenance`. `provider`, `request_action`, `source_command`
-and the ids pass through the fixed vocabularies in `webhook/audit_vocab.py`; no request text is written.
-Slack-originated lifecycle attempts (`console_only.py`) write one line each, allowed or denied; refusals are decided before any lifecycle job exists. `actor` and `action` pass through shape labels too. An audit failure never blocks a request.
-
-````
-
-
 ##### Edit D31: `docs/howto/makefile.md`
 
 Old:
@@ -4921,7 +5326,7 @@ Hostinger and the hub are console-only (`make up CLUSTER_PROVIDER=k3s-hostinger`
 Slack has no preview mode: a dry-run word (`dry`, `dry-run`, `--dry-run`, `dryrun`) is refused with the
 console command, because a preview of `up` still reaches `make observability` and `make platform-ops` and
 changes the cluster. The HTTP API refuses any `dry_run` value other than `false`. If the webhook's own
-environment carries a non-empty `DRY_RUN`, up, down, resume and the ACG upgrade refuse to start and say why.
+environment carries `DRY_RUN` or `K3DM_DEPLOY_DRY_RUN` set to anything but empty or `0`, up, down, resume and the ACG upgrade refuse to start and say why.
 ````
 
 
@@ -4942,7 +5347,7 @@ New:
 
 Hostinger and the hub are operated from the operator's laptop console only. Slack refuses `cluster-down hostinger`, `cluster-down hub` and `cluster-up hostinger` on every path (Slack Events messages, the slash commands, the HTTP API) and replies with the console command. `cluster-refresh hostinger` and the ACG providers (`aws`, `gcp`, `az`) stay available from Slack. The allowed teardown providers are one constant, `SLACK_TEARDOWN_PROVIDERS` in `scripts/lib/webhook/console_only.py`; edit it deliberately if a real cloud account is ever attached to one of them.
 
-Every Slack-originated `cluster-down`, `cluster-up`, `cluster-resume`, `kill` and `argocd-upgrade` attempt, allowed or refused, writes exactly one line, when the outcome is known, to `~/.local/share/k3d-manager/audit/remote-operator.jsonl` (directory `0700`, file `0600`) with the Slack account (user id) the command came from, the channel, the Slack event id, the decision (`allowed` only when a job was queued or a signal sent; otherwise `denied` with a reason such as `usage`, `console-only`, `not-from-slack`, `job-running`, `invalid-request`, `no-such-job`, `signal-failed`), the provider (a fixed vocabulary, never raw text) and presence-only provenance flags. The message text is never written. Slash-command refusals made by the Worker are reported to the webhook and recorded the same way. The HTTP API takes the Slack account from the Worker's headers: it names which Slack account the request claims, not a verified person. A failed audit write never blocks a command or a refusal.
+Every Slack-originated `cluster-down`, `cluster-up`, `cluster-resume`, `kill` and `argocd-upgrade` attempt, allowed or refused, writes exactly one line, when the outcome is known, to `~/.local/share/k3d-manager/audit/remote-operator.jsonl` (directory `0700`, file `0600`) with the Slack account (user id) the command came from, the channel, the Slack event id, the decision (`allowed` only when a job was queued or a signal sent; otherwise `denied` with a reason such as `usage`, `console-only`, `not-from-slack`, `job-running`, `invalid-request`, `no-such-job`, `signal-failed`), the provider (a fixed vocabulary, never raw text) and presence-only provenance flags. The message text is never written. Slash-command refusals made by the Worker are reported to the webhook and recorded the same way. The HTTP API takes the Slack account from the Worker's headers: it names which Slack account the request claims, not a verified person. A failed audit write never blocks a command or a refusal. Two things are not recorded: a request the rate limiter refused (HTTP 429) has no line, and a top-level message such as `/down hub` from an allowlisted person is not a known command, so nothing runs and nothing is written.
 
 ### Confirming a mutating command
 
@@ -5016,7 +5421,7 @@ New:
 ````markdown
 `aws`, `gcp`, or `az` (`action=up` or `down` for `hostinger` or `hub` is refused with
 HTTP 400 and the console command; providers are exact values, with no case folding or splitting; `trust-vault-ca` needs no provider; `down` with `trust_vault_ca` is refused);
-`dry_run` is refused with HTTP 400 unless it is `false`; text fields (`job_id`, `response_url`, `channel_id`, `thread_ts`, `chart_version`, `slack_user_id`) must be strings or the request gets an audited 400;
+`dry_run` is refused with HTTP 400 unless it is `false`, on `/api/v1/cluster` (kill included), `/api/v1/cluster-resume` and `/api/v1/argocd-upgrade`; text fields (`job_id`, `response_url`, `channel_id`, `thread_ts`, `chart_version`, `slack_user_id`) must be strings that can be encoded as UTF-8, or the request gets an audited 400 before any job exists;
 `/api/v1/slack-refusal` takes exactly the Worker's five fields (command, reason, provider, channel, Slack account; account and channel must look like Slack ids, anything else is a 400 with no line), has its own rate bucket, and writes one denied audit line;
 `/api/v1/cluster-resume` accepts `aws`, `gcp`, or `az`; and
 `/api/v1/cluster-refresh` accepts all four. Read-only status requests keep
@@ -5051,6 +5456,7 @@ Each row is one test (a parametrised test is one row). Every new test is red on 
 | `scripts/tests/bin/test_webhook_console_only.py` | `test_every_dry_word_with_any_provider_is_refused_with_the_console_text` | every dry word with any provider is refused with the console text |
 | `scripts/tests/bin/test_webhook_console_only.py` | `test_command_text_with_any_non_ascii_space_or_control_character_is_refused_whole` | command text with any non ascii space or control character is refused whole |
 | `scripts/tests/bin/test_webhook_console_only.py` | `test_command_args_splits_on_ascii_whitespace_only_and_lowercases` | command args splits on ascii whitespace only and lowercases |
+| `scripts/tests/bin/test_webhook_console_only.py` | `test_resume_provider_wants_exactly_one_sandbox_provider_and_names_a_console_word_for_the_audit` | resume provider wants exactly one sandbox provider and names a console word for the audit |
 | `scripts/tests/bin/test_webhook_slack_lifecycle_policy.py` | `test_spawner_guard_is_installed` | spawner guard is installed |
 | `scripts/tests/bin/test_webhook_slack_lifecycle_policy.py` | `test_events_top_level_slash_cluster_down_hostinger_is_refused` | events top level slash cluster down hostinger is refused |
 | `scripts/tests/bin/test_webhook_slack_lifecycle_policy.py` | `test_events_thread_replies_for_cluster_down_hostinger_are_refused` | events thread replies for cluster down hostinger are refused |
@@ -5115,7 +5521,7 @@ Each row is one test (a parametrised test is one row). Every new test is red on 
 | `scripts/tests/bin/test_webhook_slack_lifecycle_policy.py` | `test_internal_hostinger_up_with_the_trust_flag_is_refused_and_trust_only_is_not` | internal hostinger up with the trust flag is refused and trust only is not |
 | `scripts/tests/bin/test_webhook_slack_lifecycle_policy.py` | `test_wrongly_typed_fields_get_one_audited_400_before_any_job_directory_exists` | wrongly typed fields get one audited 400 before any job directory exists |
 | `scripts/tests/bin/test_webhook_slack_lifecycle_policy.py` | `test_the_same_requests_with_string_fields_are_accepted_as_the_positive_control` | the same requests with string fields are accepted as the positive control |
-| `scripts/tests/bin/test_webhook_slack_lifecycle_policy.py` | `test_detached_kill_writes_its_marker_only_after_the_signal_was_sent` | detached kill writes its marker only after the signal was sent |
+| `scripts/tests/bin/test_webhook_slack_lifecycle_policy.py` | `test_detached_kill_leaves_a_marker_only_when_the_signal_was_sent` | detached kill leaves a marker only when the signal was sent |
 | `scripts/tests/bin/test_webhook_slack_lifecycle_policy.py` | `test_detached_kill_of_a_process_that_is_already_gone_says_so_and_leaves_no_marker` | detached kill of a process that is already gone says so and leaves no marker |
 | `scripts/tests/bin/test_webhook_slack_lifecycle_policy.py` | `test_detached_kill_audit_reasons_for_a_failed_retry_and_a_repeat` | detached kill audit reasons for a failed retry and a repeat |
 | `scripts/tests/bin/test_webhook_slack_lifecycle_policy.py` | `test_slack_refusal_route_wants_exactly_the_worker_fields_and_writes_no_line_otherwise` | slack refusal route wants exactly the worker fields and writes no line otherwise |
@@ -5123,6 +5529,25 @@ Each row is one test (a parametrised test is one row). Every new test is red on 
 | `scripts/tests/bin/test_webhook_slack_lifecycle_policy.py` | `test_slack_refusal_route_has_its_own_rate_bucket_and_leaves_the_api_bucket_alone` | slack refusal route has its own rate bucket and leaves the api bucket alone |
 | `scripts/tests/bin/test_webhook_slack_lifecycle_policy.py` | `test_a_burst_of_refusal_reports_does_not_rate_limit_the_next_api_call` | a burst of refusal reports does not rate limit the next api call |
 | `scripts/tests/bin/test_webhook_slack_lifecycle_policy.py` | `test_the_argocd_upgrade_refusal_report_is_accepted_and_audited` | the argocd upgrade refusal report is accepted and audited |
+| `scripts/tests/bin/test_webhook_slack_lifecycle_policy.py` | `test_api_dry_run_other_than_false_is_one_audited_400_on_kill_resume_and_upgrade` | api dry run other than false is one audited 400 on kill resume and upgrade |
+| `scripts/tests/bin/test_webhook_slack_lifecycle_policy.py` | `test_api_dry_run_false_or_absent_is_the_positive_control_on_kill_resume_and_upgrade` | api dry run false or absent is the positive control on kill resume and upgrade |
+| `scripts/tests/bin/test_webhook_slack_lifecycle_policy.py` | `test_events_cluster_resume_takes_exactly_one_provider_and_audits_every_refusal` | events cluster resume takes exactly one provider and audits every refusal |
+| `scripts/tests/bin/test_webhook_slack_lifecycle_policy.py` | `test_events_cluster_resume_with_one_provider_still_queues_as_the_positive_control` | events cluster resume with one provider still queues as the positive control |
+| `scripts/tests/bin/test_webhook_slack_lifecycle_policy.py` | `test_either_inherited_preview_variable_stops_every_job_that_runs_make_up_or_down` | either inherited preview variable stops every job that runs make up or down |
+| `scripts/tests/bin/test_webhook_slack_lifecycle_policy.py` | `test_an_inherited_preview_variable_set_to_zero_or_empty_is_not_a_preview` | an inherited preview variable set to zero or empty is not a preview |
+| `scripts/tests/bin/test_webhook_slack_lifecycle_policy.py` | `test_the_inherited_preview_guard_refuses_whatever_the_scripts_would_treat_as_a_preview` | the inherited preview guard refuses whatever the scripts would treat as a preview |
+| `scripts/tests/bin/test_webhook_slack_lifecycle_policy.py` | `test_a_failed_kill_signal_leaves_no_marker_and_a_retry_sends_again_even_after_a_restart` | a failed kill signal leaves no marker and a retry sends again even after a restart |
+| `scripts/tests/bin/test_webhook_slack_lifecycle_policy.py` | `test_a_failed_signal_does_not_remove_a_marker_that_an_earlier_kill_wrote` | a failed signal does not remove a marker that an earlier kill wrote |
+| `scripts/tests/bin/test_webhook_slack_lifecycle_policy.py` | `test_a_job_that_exits_during_the_kill_signal_is_recorded_as_killed_not_failed` | a job that exits during the kill signal is recorded as killed not failed |
+| `scripts/tests/bin/test_webhook_slack_lifecycle_policy.py` | `test_a_running_jobs_marker_that_cannot_be_written_does_not_stop_the_kill` | a running jobs marker that cannot be written does not stop the kill |
+| `scripts/tests/bin/test_webhook_slack_lifecycle_policy.py` | `test_a_detached_marker_that_cannot_be_written_is_still_an_allowed_kill` | a detached marker that cannot be written is still an allowed kill |
+| `scripts/tests/bin/test_webhook_slack_lifecycle_policy.py` | `test_text_fields_that_cannot_be_encoded_get_one_audited_400_before_any_job_directory_exists` | text fields that cannot be encoded get one audited 400 before any job directory exists |
+| `scripts/tests/bin/test_webhook_slack_lifecycle_policy.py` | `test_a_job_id_or_chart_version_that_cannot_be_encoded_is_the_same_audited_400` | a job id or chart version that cannot be encoded is the same audited 400 |
+| `scripts/tests/bin/test_webhook_slack_lifecycle_policy.py` | `test_text_fields_with_ordinary_non_ascii_letters_are_still_accepted_as_the_positive_control` | text fields with ordinary non ascii letters are still accepted as the positive control |
+| `scripts/tests/bin/test_webhook_slack_lifecycle_policy.py` | `test_events_refuse_a_lifecycle_command_with_a_non_ascii_space_or_control_character_at_either_end` | events refuse a lifecycle command with a non ascii space or control character at either end |
+| `scripts/tests/bin/test_webhook_slack_lifecycle_policy.py` | `test_events_still_queue_a_lifecycle_command_with_ascii_space_at_either_end` | events still queue a lifecycle command with ascii space at either end |
+| `scripts/tests/bin/test_webhook_slack_lifecycle_policy.py` | `test_events_leave_the_text_of_every_other_command_stripped_as_before` | events leave the text of every other command stripped as before |
+| `scripts/tests/bin/test_webhook_slack_lifecycle_policy.py` | `test_slack_refusal_route_refuses_a_client_supplied_source_command_key_before_the_server_adds_its_own` | slack refusal route refuses a client supplied source command key before the server adds its own |
 | `scripts/tests/bin/webhook_lifecycle.py` | `test_spawner_guard_is_installed` | spawner guard is installed |
 | `scripts/tests/bin/webhook_lifecycle.py` | `test_run_cluster_never_spawns_for_non_acg_down_or_unknown_action` | run cluster never spawns for non acg down or unknown action |
 | `scripts/tests/bin/webhook_lifecycle.py` | `test_run_cluster_down_pins_each_acg_provider` | run cluster down pins each acg provider |
@@ -5144,7 +5569,7 @@ Each row is one test (a parametrised test is one row). Every new test is red on 
 | `workers/slack-relay/test/relay.test.mjs` | `argocd-upgrade refusals made by the Worker are reported and a valid upgrade carries the channel` | the test of that name |
 
 
-### Mutants (rev 5)
+### Mutants (rev 6)
 
 Each mutant replaces the Old text, which matches exactly once in the file as left by the edits above, with the New text; the named tests were run against each mutated copy and every one went red. The table is what was run, not a completeness claim.
 
@@ -5192,18 +5617,16 @@ Each mutant replaces the Old text, which matches exactly once in the file as lef
 | M5-47 | `scripts/lib/webhook/policy.py` | the audit open follows a symlink | `test_audit_symlink_destination_is_refused_and_the_target_is_not_written` | all red |
 | M5-75 | `scripts/lib/webhook/console_only.py` | classify_down stops refusing dry words | `test_every_dry_word_with_any_provider_is_refused_with_the_console_text`<br>`test_classify_down_table`<br>`test_events_every_dry_word_is_refused_with_the_console_text_and_nothing_starts` | all red |
 | M5-48 | `scripts/lib/webhook/console_only.py` | classify_up stops refusing dry words (trust-only plus dry reaches the trust spawn) | `test_every_dry_word_with_any_provider_is_refused_with_the_console_text`<br>`test_classify_up_table`<br>`test_events_every_dry_word_is_refused_with_the_console_text_and_nothing_starts` | all red |
-| M5-49 | `bin/k3dm-webhook` | API accepts dry_run true | `test_api_dry_run_is_refused_unless_it_is_false_and_nothing_starts` | all red |
 | M5-50 | `scripts/lib/webhook/lifecycle.py` | up and down ignore an inherited DRY_RUN | `test_an_inherited_dry_run_variable_stops_up_and_down_before_anything_is_spawned`<br>`test_run_cluster_and_resume_refuse_an_inherited_dry_run_without_spawning` | all red |
 | M5-51 | `scripts/lib/webhook/lifecycle.py` | resume ignores an inherited DRY_RUN | `test_an_inherited_dry_run_variable_stops_resume_and_the_acg_upgrade`<br>`test_run_cluster_and_resume_refuse_an_inherited_dry_run_without_spawning` | all red |
 | M5-52 | `scripts/lib/webhook/lifecycle.py` | the ACG upgrade ignores an inherited DRY_RUN | `test_an_inherited_dry_run_variable_stops_resume_and_the_acg_upgrade` | all red |
-| M5-53 | `scripts/lib/webhook/lifecycle.py` | an empty DRY_RUN refuses too | `test_an_inherited_dry_run_variable_stops_up_and_down_before_anything_is_spawned`<br>`test_run_cluster_and_resume_refuse_an_inherited_dry_run_without_spawning` | all red |
+| M5-53 | `scripts/lib/webhook/lifecycle.py` | an empty DRY_RUN refuses too | `test_an_inherited_preview_variable_set_to_zero_or_empty_is_not_a_preview`<br>`test_run_cluster_and_resume_refuse_an_inherited_dry_run_without_spawning` | all red |
 | M5-54 | `scripts/lib/webhook/console_only.py` | Hostinger up with the trust flag is allowed again | `test_cluster_refusal_covers_down_up_resume_and_unknown_actions`<br>`test_internal_hostinger_up_with_the_trust_flag_is_refused_and_trust_only_is_not` | all red |
 | M5-55 | `bin/k3dm-webhook` | no type check on the text fields | `test_wrongly_typed_fields_get_one_audited_400_before_any_job_directory_exists` | all red |
 | M5-56 | `bin/k3dm-webhook` | thread_ts is not type checked | `test_wrongly_typed_fields_get_one_audited_400_before_any_job_directory_exists` | all red |
-| M5-57 | `bin/k3dm-webhook` | the kill marker is written before the signal (Astra B4) | `test_detached_kill_writes_its_marker_only_after_the_signal_was_sent`<br>`test_detached_kill_audit_reasons_for_a_failed_retry_and_a_repeat` | all red |
 | M5-58 | `bin/k3dm-webhook` | a vanished process is treated as a sent signal | `test_detached_kill_of_a_process_that_is_already_gone_says_so_and_leaves_no_marker`<br>`test_detached_kill_audit_reasons_for_a_failed_retry_and_a_repeat` | all red |
 | M5-59 | `bin/k3dm-webhook` | a repeated kill is audited as a second allowed signal | `test_detached_kill_audit_reasons_for_a_failed_retry_and_a_repeat` | all red |
-| M5-60 | `bin/k3dm-webhook` | a repeated kill signals again | `test_detached_kill_writes_its_marker_only_after_the_signal_was_sent`<br>`test_detached_kill_audit_reasons_for_a_failed_retry_and_a_repeat` | all red |
+| M5-60 | `bin/k3dm-webhook` | a repeated kill signals again | `test_detached_kill_leaves_a_marker_only_when_the_signal_was_sent`<br>`test_detached_kill_audit_reasons_for_a_failed_retry_and_a_repeat` | all red |
 | M5-61 | `scripts/lib/webhook/console_only.py` | the report route accepts extra fields | `test_worker_refusal_report_is_valid_only_for_the_fixed_vocabulary`<br>`test_slack_refusal_route_wants_exactly_the_worker_fields_and_writes_no_line_otherwise` | all red |
 | M5-62 | `scripts/lib/webhook/console_only.py` | the report route does not shape-check the Slack ids | `test_worker_refusal_report_is_valid_only_for_the_fixed_vocabulary`<br>`test_slack_refusal_route_wants_exactly_the_worker_fields_and_writes_no_line_otherwise` | all red |
 | M5-63 | `bin/k3dm-webhook` | report route shares the general API bucket | `test_slack_refusal_route_has_its_own_rate_bucket_and_leaves_the_api_bucket_alone`<br>`test_a_burst_of_refusal_reports_does_not_rate_limit_the_next_api_call` | all red |
@@ -5217,6 +5640,22 @@ Each mutant replaces the Old text, which matches exactly once in the file as lef
 | M5-72 | `scripts/lib/webhook/console_only.py` | the report route does not know /argocd-upgrade | `test_slack_refusal_route_accepts_each_worker_command_and_reason`<br>`test_the_argocd_upgrade_refusal_report_is_accepted_and_audited` | all red |
 | M5-73 | `bin/k3dm-webhook` | Events cluster-down splits on any Unicode whitespace again | `test_events_cluster_down_with_other_words_gets_the_unavailable_text` | all red |
 | M5-74 | `bin/k3dm-webhook` | Events cluster-up splits on any Unicode whitespace again | `test_events_cluster_up_with_anything_but_one_cluster_gets_the_usage_text` | all red |
+| M5-76 | `bin/k3dm-webhook` | the shared dry_run check is gone | `test_api_dry_run_other_than_false_is_one_audited_400_on_kill_resume_and_upgrade`<br>`test_api_dry_run_is_refused_unless_it_is_false_and_nothing_starts` | all red |
+| M5-77 | `bin/k3dm-webhook` | the shared check lets dry_run true through | `test_api_dry_run_other_than_false_is_one_audited_400_on_kill_resume_and_upgrade` | all red |
+| M5-78 | `scripts/lib/webhook/console_only.py` | Events resume takes extra words after the provider | `test_events_cluster_resume_takes_exactly_one_provider_and_audits_every_refusal` | all red |
+| M5-79 | `scripts/lib/webhook/lifecycle.py` | the guard forgets the K3DM_DEPLOY_DRY_RUN alias | `test_either_inherited_preview_variable_stops_every_job_that_runs_make_up_or_down`<br>`test_the_inherited_preview_guard_refuses_whatever_the_scripts_would_treat_as_a_preview` | all red |
+| M5-80 | `scripts/lib/webhook/lifecycle.py` | the guard refuses the value 0 too | `test_an_inherited_preview_variable_set_to_zero_or_empty_is_not_a_preview`<br>`test_the_inherited_preview_guard_refuses_whatever_the_scripts_would_treat_as_a_preview` | all red |
+| M5-81 | `bin/k3dm-webhook` | a failed signal leaves the kill marker | `test_a_failed_kill_signal_leaves_no_marker_and_a_retry_sends_again_even_after_a_restart` | all red |
+| M5-82 | `bin/k3dm-webhook` | no kill marker is written | `test_a_job_that_exits_during_the_kill_signal_is_recorded_as_killed_not_failed` | all red |
+| M5-83 | `bin/k3dm-webhook` | the kill marker is written after the signal | `test_a_job_that_exits_during_the_kill_signal_is_recorded_as_killed_not_failed` | all red |
+| M5-84 | `bin/k3dm-webhook` | a failed signal removes a marker an earlier kill wrote | `test_a_failed_signal_does_not_remove_a_marker_that_an_earlier_kill_wrote` | all red |
+| M5-85 | `bin/k3dm-webhook` | the text check accepts text that cannot be encoded | `test_text_fields_that_cannot_be_encoded_get_one_audited_400_before_any_job_directory_exists`<br>`test_a_job_id_or_chart_version_that_cannot_be_encoded_is_the_same_audited_400` | all red |
+| M5-86 | `bin/k3dm-webhook` | a marker write error escapes the kill | `test_a_detached_marker_that_cannot_be_written_is_still_an_allowed_kill`<br>`test_a_running_jobs_marker_that_cannot_be_written_does_not_stop_the_kill` | all red |
+| M5-87 | `bin/k3dm-webhook` | a marker write error is not logged | `test_a_detached_marker_that_cannot_be_written_is_still_an_allowed_kill` | all red |
+| M5-88 | `bin/k3dm-webhook` | Events validate the stripped text again | `test_events_refuse_a_lifecycle_command_with_a_non_ascii_space_or_control_character_at_either_end` | all red |
+| M5-89 | `bin/k3dm-webhook` | every Events command gets the unstripped text | `test_events_leave_the_text_of_every_other_command_stripped_as_before` | all red |
+| M5-90 | `bin/k3dm-webhook` | the refusal route checks the keys after the server added its own | `test_slack_refusal_route_refuses_a_client_supplied_source_command_key_before_the_server_adds_its_own` | all red |
+| M5-91 | `scripts/lib/webhook/console_only.py` | a resume refusal loses the console word in its audit line | `test_resume_provider_wants_exactly_one_sandbox_provider_and_names_a_console_word_for_the_audit` | all red |
 
 ##### M5-01: `bin/k3dm-webhook`
 
@@ -5389,12 +5828,12 @@ New:
 Old:
 
 ````python
-if body.get("dry_run", False) is not False or (action == "down" and trust_vault_ca):
+if action == "down" and trust_vault_ca:
 ````
 New:
 
 ````python
-if body.get("dry_run", False) is not False:
+if False:
 ````
 
 ##### M5-17: `scripts/lib/webhook/console_only.py`
@@ -5794,19 +6233,6 @@ New:
     if len(tokens) == 1 and tokens[0] in SLACK_TEARDOWN_PROVIDERS:
 ````
 
-##### M5-49: `bin/k3dm-webhook`
-
-Old:
-
-````python
-if body.get("dry_run", False) is not False or
-````
-New:
-
-````python
-if body.get("dry_run", False) not in (False, True) or
-````
-
 ##### M5-50: `scripts/lib/webhook/lifecycle.py`
 
 Old:
@@ -5853,12 +6279,12 @@ New:
 Old:
 
 ````python
-    if os.environ.get("DRY_RUN"):
+        if os.environ.get(name, "") not in ("", "0"):
 ````
 New:
 
 ````python
-    if "DRY_RUN" in os.environ:
+        if name in os.environ:
 ````
 
 ##### M5-54: `scripts/lib/webhook/console_only.py`
@@ -5879,12 +6305,12 @@ return refusal_text(kind, value, "cluster-up") if kind == "console" and not trus
 Old:
 
 ````python
-            if any(not isinstance(body.get(key, ""), str) for key in (
+            if not all(_utf8_text(body.get(key, "")) for key in (
 ````
 New:
 
 ````python
-            if False and any(not isinstance(body.get(key, ""), str) for key in (
+            if False and not all(_utf8_text(body.get(key, "")) for key in (
 ````
 
 ##### M5-56: `bin/k3dm-webhook`
@@ -5898,35 +6324,6 @@ New:
 
 ````python
 "channel_id", "chart_version", "slack_user_id")):
-````
-
-##### M5-57: `bin/k3dm-webhook`
-
-Old:
-
-````python
-        try:
-            os.killpg(int(record["pid"]), signal.SIGTERM)
-        except ProcessLookupError:
-            return 409, {"error": "process is already gone"}
-        except OSError:
-            return 503, {"error": "could not signal detached process"}
-        requested.write_text(str(time.time()))
-        requested.chmod(0o600)
-
-````
-New:
-
-````python
-        requested.write_text(str(time.time()))
-        requested.chmod(0o600)
-        try:
-            os.killpg(int(record["pid"]), signal.SIGTERM)
-        except ProcessLookupError:
-            return 409, {"error": "process is already gone"}
-        except OSError:
-            return 503, {"error": "could not signal detached process"}
-
 ````
 
 ##### M5-58: `bin/k3dm-webhook`
@@ -6152,6 +6549,247 @@ New:
 console_only.classify_up(command.lower().split()[1:])
 ````
 
+##### M5-76: `bin/k3dm-webhook`
+
+Old:
+
+````python
+            if body.get("dry_run", False) is not False:
+
+````
+New:
+
+````python
+            if False:
+
+````
+
+##### M5-77: `bin/k3dm-webhook`
+
+Old:
+
+````python
+            if body.get("dry_run", False) is not False:
+
+````
+New:
+
+````python
+            if body.get("dry_run", False) not in (False, True):
+
+````
+
+##### M5-78: `scripts/lib/webhook/console_only.py`
+
+Old:
+
+````python
+tokens and len(tokens) == 1 and tokens[0] in SLACK_TEARDOWN_PROVIDERS else (None, "")
+````
+New:
+
+````python
+tokens and len(tokens) >= 1 and tokens[0] in SLACK_TEARDOWN_PROVIDERS else (None, "")
+````
+
+##### M5-79: `scripts/lib/webhook/lifecycle.py`
+
+Old:
+
+````python
+    for name in ("DRY_RUN", "K3DM_DEPLOY_DRY_RUN"):
+````
+New:
+
+````python
+    for name in ("DRY_RUN",):
+````
+
+##### M5-80: `scripts/lib/webhook/lifecycle.py`
+
+Old:
+
+````python
+        if os.environ.get(name, "") not in ("", "0"):
+````
+New:
+
+````python
+        if os.environ.get(name, "") != "":
+````
+
+##### M5-81: `bin/k3dm-webhook`
+
+Old:
+
+````python
+        if fresh:
+            marker.unlink(missing_ok=True)
+        raise
+````
+New:
+
+````python
+        raise
+````
+
+##### M5-82: `bin/k3dm-webhook`
+
+Old:
+
+````python
+    fresh = not marker.exists()
+````
+New:
+
+````python
+    fresh = False
+````
+
+##### M5-83: `bin/k3dm-webhook`
+
+Old:
+
+````python
+    if fresh:
+        try:
+            marker.write_text(str(time.time()))
+            marker.chmod(0o600)
+        except OSError:
+            _LOG.error("kill_requested marker for job %s could not be written; a retry may signal again", job_dir.name)
+    try:
+        os.killpg(pid, signal.SIGTERM)
+    except Exception:
+        if fresh:
+            marker.unlink(missing_ok=True)
+        raise
+
+````
+New:
+
+````python
+    os.killpg(pid, signal.SIGTERM)
+    if fresh:
+        try:
+            marker.write_text(str(time.time()))
+            marker.chmod(0o600)
+        except OSError:
+            _LOG.error("kill_requested marker for job %s could not be written; a retry may signal again", job_dir.name)
+
+````
+
+##### M5-84: `bin/k3dm-webhook`
+
+Old:
+
+````python
+        if fresh:
+            marker.unlink(missing_ok=True)
+````
+New:
+
+````python
+        if True:
+            marker.unlink(missing_ok=True)
+````
+
+##### M5-85: `bin/k3dm-webhook`
+
+Old:
+
+````python
+    return isinstance(value, str) and value == value.encode("utf-8", "replace").decode("utf-8")
+````
+New:
+
+````python
+    return isinstance(value, str)
+````
+
+##### M5-86: `bin/k3dm-webhook`
+
+Old:
+
+````python
+        except OSError:
+            _LOG.error("kill_requested marker for job
+````
+New:
+
+````python
+        except KeyError:
+            _LOG.error("kill_requested marker for job
+````
+
+##### M5-87: `bin/k3dm-webhook`
+
+Old:
+
+````python
+            _LOG.error("kill_requested marker for job %s could not be written; a retry may signal again", job_dir.name)
+````
+New:
+
+````python
+            pass
+````
+
+##### M5-88: `bin/k3dm-webhook`
+
+Old:
+
+````python
+                if cmd in ("cluster-down", "down", "cluster-up", "up", "cluster-resume", "resume"):
+                    text = ev_raw
+
+````
+New:
+
+````python
+
+````
+
+##### M5-89: `bin/k3dm-webhook`
+
+Old:
+
+````python
+                if cmd in ("cluster-down", "down", "cluster-up", "up", "cluster-resume", "resume"):
+````
+New:
+
+````python
+                if cmd:
+````
+
+##### M5-90: `bin/k3dm-webhook`
+
+Old:
+
+````python
+if key in _client_keys}
+````
+New:
+
+````python
+if key != "_source_command"}
+````
+
+##### M5-91: `scripts/lib/webhook/console_only.py`
+
+Old:
+
+````python
+    if console:
+        return None, console[0]
+````
+New:
+
+````python
+    if console:
+        return None, ""
+````
+
 
 ## Child 1 Acceptance
 
@@ -6168,7 +6806,7 @@ must:
   - id: M5
     text: "cluster-up for Hostinger is refused from Slack (Events and API, with the console command in the text); cluster-up with any extra word is refused; the ArgoCD ACG upgrade and cluster-resume can only bring up aws, gcp, az (the upgrade only aws); cluster-up for aws, gcp, az, trust-only, and cluster-refresh hostinger still run."
   - id: M6
-    text: "Every Slack-originated cluster-down, cluster-up, cluster-resume, kill and argocd-upgrade attempt on Events and on the API writes exactly one audit line when the outcome is known: denied with a reason for every refusal, allowed only when a job was queued or a signal sent; a role refusal, an unallowlisted sender's known command (including /resume) and each Worker refusal write one denied line. Each line carries the Slack account, channel, source id, path, decision, reason, provider (fixed vocabulary) and presence-only provenance booleans."
+    text: "Every Slack-originated cluster-down, cluster-up, cluster-resume, kill and argocd-upgrade attempt on Events and on the API that reaches the command handling (not a request the rate limiter refused, not a top-level message that is not a known command) writes exactly one audit line when the outcome is known: denied with a reason for every refusal, allowed only when a job was queued or a signal sent; a role refusal, an unallowlisted sender's known command (including /resume) and each Worker refusal write one denied line. Each line carries the Slack account, channel, source id, path, decision, reason, provider (fixed vocabulary) and presence-only provenance booleans."
   - id: M7
     text: "The audit directory and file are owner-only and narrowed when they pre-exist; a destination that is not a regular file is refused without blocking; a failure to narrow or to write never blocks a refusal or an allowed command."
   - id: M8
@@ -6180,11 +6818,21 @@ must:
   - id: M11
     text: "A wrongly typed job_id, response_url, channel_id, thread_ts, chart_version or slack_user_id on the cluster, cluster-resume and argocd-upgrade API routes gets one audited 400 before any job directory exists."
   - id: M12
-    text: "A detached kill writes its marker only after the signal was sent; a failed signal leaves no marker and a retry sends again; a repeat after success sends nothing and is audited as already-requested, not as a second allowed signal; a vanished process answers 'already gone'."
+    text: "A detached kill leaves a marker only when the signal was sent; a failed signal leaves no marker and a retry sends again; a repeat after success sends nothing and is audited as already-requested, not as a second allowed signal; a vanished process answers 'already gone'."
   - id: M13
     text: "The Worker and Python split command text on ASCII whitespace only and refuse the whole text if it holds any other whitespace, control or format character; the shared table lists every such case and the exact rows where the Worker differs."
   - id: M14
-    text: "The refusal route takes exactly the five Worker fields with shape-checked Slack ids, writes one line from the validated fields only, has its own rate bucket, and /argocd-upgrade refusals made by the Worker are reported."
+    text: "The refusal route takes exactly the five Worker fields (checked on the keys the client sent) with shape-checked Slack ids, writes one line from the validated fields only, has its own rate bucket, and /argocd-upgrade refusals made by the Worker are reported."
+  - id: M15
+    text: "dry_run present with any value other than false is an audited 400 before anything starts, on /api/v1/cluster (kill included), /api/v1/cluster-resume and /api/v1/argocd-upgrade."
+  - id: M16
+    text: "Events cluster-resume accepts exactly one of aws, gcp, az through the same token parser as up and down; a Hostinger or hub word, a dry-run word, a second token or a non-ASCII space or control character refuses it, audited."
+  - id: M17
+    text: "DRY_RUN and K3DM_DEPLOY_DRY_RUN, set to anything but empty or 0, stop up, down, resume and the ACG upgrade before anything is spawned; empty and 0 do not."
+  - id: M18
+    text: "A failed kill signal (running or detached job) leaves no kill_requested marker, so a retry, also after a webhook restart, signals again; a job that exits during the signal is recorded killed; a marker that cannot be written is logged and the kill is still sent and audited allowed."
+  - id: M19
+    text: "A text field that cannot be encoded as UTF-8 gets one audited 400 before any job directory exists; Events refuse a lifecycle command with a non-ASCII space or control character at either end; the refusal route refuses a client-supplied _source_command key."
 must_not:
   - id: N1
     text: "A Slack message must not start a lifecycle job (a job directory with an action file, a lifecycle worker thread or a child process) for cluster-down with a Hostinger or hub target, including with other tokens. The existing reply anchor and dispatch thread are allowed."
@@ -6214,16 +6862,25 @@ must_not:
     text: "The audit write must not block on a non-regular destination, must not raise into the caller, and the report route must not accept any body outside the fixed vocabularies or write more than one line."
     red_on_pre_fix: "`test_audit_destination_that_is_not_a_regular_file_is_refused_without_blocking`, `test_audit_write_failure_never_blocks_a_refusal_or_an_allowed_command`, `test_slack_refusal_route_rejects_anything_outside_the_vocabulary_without_a_line` fail (the report route and the audit_open check do not exist pre-fix)."
   - id: N10
-    text: "A detached kill must not leave a kill marker when the signal failed, must not answer 202 without having sent a signal on a first or retried request, and a repeat must not be audited as allowed."
-    red_on_pre_fix: "`test_detached_kill_writes_its_marker_only_after_the_signal_was_sent`, `test_detached_kill_of_a_process_that_is_already_gone_says_so_and_leaves_no_marker`, `test_detached_kill_audit_reasons_for_a_failed_retry_and_a_repeat` fail on pre-fix code and on rev 4 (the helper is rev 4's order and pre-fix has no marker logic)."
+    text: "A kill must not leave a kill marker when the signal failed, must not answer 202 without having sent a signal on a first or retried request, and a repeat must not be audited as allowed."
+    red_on_pre_fix: "`test_detached_kill_leaves_a_marker_only_when_the_signal_was_sent`, `test_detached_kill_of_a_process_that_is_already_gone_says_so_and_leaves_no_marker`, `test_detached_kill_audit_reasons_for_a_failed_retry_and_a_repeat` fail on pre-fix code and on rev 4 (the helper is rev 4's order and pre-fix has no marker logic)."
   - id: N11
     text: "A request with a wrongly typed text field must not raise inside the handler, leave a job directory or go unaudited; the refusal route must not write a line for an unattributed, extra-field or mis-shaped report, and a burst of reports must not rate-limit the next API call."
     red_on_pre_fix: "`test_wrongly_typed_fields_get_one_audited_400_before_any_job_directory_exists`, `test_slack_refusal_route_wants_exactly_the_worker_fields_and_writes_no_line_otherwise`, `test_a_burst_of_refusal_reports_does_not_rate_limit_the_next_api_call` fail on pre-fix code (the route does not exist) and on rev 4."
+  - id: N12
+    text: "The API must not start or signal anything for a dry_run other than false, on kill, resume or upgrade; Events cluster-resume must not queue with a second token, a dry-run word or a Hostinger or hub word; an inherited K3DM_DEPLOY_DRY_RUN must not let a job start."
+    red_on_pre_fix: "`test_api_dry_run_other_than_false_is_one_audited_400_on_kill_resume_and_upgrade`, `test_events_cluster_resume_takes_exactly_one_provider_and_audits_every_refusal`, `test_either_inherited_preview_variable_stops_every_job_that_runs_make_up_or_down` fail on pre-fix code and on rev 5."
+  - id: N13
+    text: "A failed kill signal must not leave a kill marker; a job that exits during the signal must not be recorded failed; a marker write error must not escape or lose the audit line."
+    red_on_pre_fix: "`test_a_failed_kill_signal_leaves_no_marker_and_a_retry_sends_again_even_after_a_restart`, `test_a_failed_signal_does_not_remove_a_marker_that_an_earlier_kill_wrote`, `test_a_detached_marker_that_cannot_be_written_is_still_an_allowed_kill`, `test_a_running_jobs_marker_that_cannot_be_written_does_not_stop_the_kill` fail on rev 5; the exits-during-the-signal test passes on rev 5 and on the fix and is the guard against writing the marker after the signal (mutant M5-83)."
+  - id: N14
+    text: "A text field that cannot be encoded must not leave a job directory or go unaudited; a trailing or leading non-ASCII space must not let a lifecycle command through; a client-supplied _source_command must not reach a refusal line."
+    red_on_pre_fix: "`test_text_fields_that_cannot_be_encoded_get_one_audited_400_before_any_job_directory_exists`, `test_events_refuse_a_lifecycle_command_with_a_non_ascii_space_or_control_character_at_either_end`, `test_slack_refusal_route_refuses_a_client_supplied_source_command_key_before_the_server_adds_its_own` fail on rev 5."
 mutants:
   - rule: "every mutant listed under Mutants was applied to the prototype tree and the tests named under it went red; the list of red tests per mutant is what was run, not a completeness claim"
 evidence:
   - id: E1
-    proves: "Rule H, the pinned provider, the environment scrub, the dry-run rules and the audit lines, offline, under the spawner guard: the tests named under Tests, red on pre-fix (and on rev 3 where stated), green on the fix; every mutant red on its named tests."
+    proves: "Rule H, the pinned provider, the environment scrub, the dry-run rules and the audit lines, offline, under the spawner guard: the tests named under Tests, red on pre-fix (and on rev 5 where stated), green on the fix; every mutant red on its named tests."
     kind: offline
     intent: "You asked that Hostinger and the hub are never torn down from Slack, that Hostinger is never brought up from Slack, and that every Slack lifecycle attempt is recorded with which Slack account sent it. This proves, without touching any real system, that every Slack route to those commands refuses them and tells you the laptop console command, that gcp and az now tear down the provider you named, that the ArgoCD ACG upgrade can only bring up aws, and that exactly one audit line is written per attempt."
   - id: E2
@@ -6236,18 +6893,18 @@ evidence:
     intent: "Shows you, after one real sandbox teardown and refusals on both paths, which Slack account asked each time and that only your account can read the file."
 interface:
   - "Events: POST /slack/events handled by _Handler.do_POST, then _run_thread_command_guarded(job_id, command, role, channel_id, user_id=, audit_ctx=), then _handle_thread_command(job_id, command, role, channel_id, user_id=) (signature unchanged)"
-  - "API: POST /api/v1/cluster body {action, provider, trust_vault_ca, dry_run (only false is accepted)}; refusal is HTTP 400 {error}"
+  - "API: POST /api/v1/cluster (kill included), /api/v1/cluster-resume, /api/v1/argocd-upgrade take dry_run only as false; refusal is HTTP 400 {error}"
   - "API: POST /api/v1/slack-refusal body exactly {command, reason, provider, channel_id, slack_user_id}; 200 {ok: true} or 400"
   - "Worker: POST /slack/commands (/cluster-down, /cluster-up, /cluster-resume, /argocd-upgrade)"
-  - "scripts/lib/webhook/console_only.py: SLACK_TEARDOWN_PROVIDERS, command_args, classify_down, classify_up, refusal_text, cluster_refusal, api_cluster_refusal, down_argv, scrub_env, worker_refusal_valid"
+  - "scripts/lib/webhook/console_only.py: SLACK_TEARDOWN_PROVIDERS, command_args, resume_provider, classify_down, classify_up, refusal_text, cluster_refusal, api_cluster_refusal, down_argv, scrub_env, worker_refusal_valid"
   - "scripts/lib/webhook/audit_vocab.py: provider_label, request_action_label, source_command_label, slack_id_label, source_id_label, actor_label, action_label, provenance_from_event"
   - "scripts/lib/webhook/policy.py: _audit_remote_action(..., slack_user_id=, channel_id=, source_id=, decision=, provider=, provenance=)"
-  - "lifecycle._run_cluster(job_id, action, provider, trust_vault_ca); lifecycle._run_cluster_resume(job_id, provider)"
+  - "lifecycle._run_cluster(job_id, action, provider, trust_vault_ca); lifecycle._run_cluster_resume(job_id, provider); bin/k3dm-webhook _signal_job(job_dir, pid)"
 ```
 
 ## Child 1 Contract readers
 
-Found by grep at `760f1097`; each says what changes. A reader found after dispatch is a spec defect.
+Found by grep at `6be73197`; each says what changes. A reader found after dispatch is a spec defect.
 
 - `_handle_thread_command` (`bin/k3dm-webhook`): signature UNCHANGED. Callers: `_run_thread_command_guarded`; tests `test_webhook_thread_dispatch.py`, `test_webhook_make_lock_release.py`, `test_webhook_thread_actor.py`, `test_webhook_stale_cleanup.py`, `test_webhook_cluster_status_thread.py`; monkeypatched in `test_webhook_thread_broadcast.py` (exact kwargs `{"user_id": ...}` asserted; unchanged).
 - `_run_thread_command_guarded`: gains `audit_ctx=None`; the three call sites in `do_POST` pass it; the only other caller is `test_webhook_stale_cleanup.py`.
@@ -6263,6 +6920,9 @@ Found by grep at `760f1097`; each says what changes. A reader found after dispat
 - `/api/v1/cluster` writers that post `action=down` or `up`: the Worker (changes), the cloud bridge `scripts/lib/webhook/cloud_actions.py` (`sandbox-up`, `sandbox-down`, provider aws; unchanged, pinned by `test_cloud_actions_down_is_aws_only`), direct bearer holders (operator `curl`; refused for Hostinger too, see Open questions). Nobody posts `dry_run` any more: the new Worker never sends it, and the pre-fix Worker never did.
 - Policy: `CLOUD_RUNNER_LIFECYCLE` unchanged.
 - `console_only.WORKER_COMMANDS` gains `/argocd-upgrade` (read by `worker_refusal_valid` only), and `WORKER_FIELDS` is new.
+- `_signal_job` (new, `bin/k3dm-webhook`): callers are the Events kill branch, the API kill branch and `_request_detached_kill`; it replaces three separate marker-and-signal sequences. `kill_requested` readers are listed under Facts (`commands.py:61`, the watcher, `_clear_stale_jobs`, `_request_detached_kill`); none reads it earlier than before, only the writer's order and the removal on failure changed.
+- `console_only.resume_provider` (new): read by the Events `cluster-resume` branch and `test_webhook_console_only.py` only. `_inherited_preview_text` (`lifecycle.py`): read by `_run_cluster`, `_run_cluster_resume` and `_run_upgrade` stage `acg`; the two variable names are read by the scripts listed under Facts.
+- `_utf8_text`, `_client_keys` (new, `bin/k3dm-webhook`): read by `do_POST` only. The Events text: `ev_raw` is passed on only for `cluster-down`, `cluster-up`, `cluster-resume` and their slash aliases; `_handle_thread_command` still strips for routing and role checks, and `console_only.command_args` reads the unstripped text.
 - `_request_detached_kill` (`bin/k3dm-webhook`): callers are the Events `kill` branch and the API kill branch; its return shape gains the optional key `already_requested`; tests `test_webhook_detached.py` and the existing audit test substitute it (the rev 5 tests call the real helper).
 - Worker: `ALLOWED_COMMANDS`, `ALL_PROVIDERS` (still used by `/cluster-refresh` and `/cluster-status`), `resolveProviderStrict` (now called with the class's provider); tests `relay.test.mjs` (R1 to R6 below), `lifecycle-table.json` (new, read by `relay.test.mjs` and `test_webhook_console_only.py`).
 - Docs and doc tests: `docs/howto/slack-slash-commands.md`, `docs/howto/makefile.md`, `docs/howto/webhook-operations.md`, `docs/architecture/cloudflare-slack-relay.md`, `docs/architecture/webhook-server.md`; bats `slack_slash_commands.bats` (doc-example test and test 7).
@@ -6314,7 +6974,7 @@ Existing tests that change, and why:
 - Never run `make down`, `make -n down`, `bin/cluster-down` or anything that reaches a live system, in a test or by hand.
 - Fixtures first assert their target (fake `JOB_DIR`, `policy.AUDIT_DIR` under `tmp_path`, recorder identity).
 - bats under bash 5 and `/bin/bash` 3.2; `make lint-python` before landing Python. The Mac runs warm: one heavy test command at a time, each with `nice -n 15`.
-- No realistic credential strings, no live hostnames, IPs or Slack ids; the only non-ASCII character in this spec is the em dash (a test file writes a non-breaking space as the escape `\u00a0`).
+- No realistic credential strings, no live hostnames, IPs or Slack ids; the only non-ASCII character in this spec is the em dash (test files build such characters with `chr()`).
 - The allowed teardown set lives in one constant; widening or narrowing it is a deliberate, reviewed change (Approval 4).
 
 ## Child 1 What NOT to do
@@ -6333,131 +6993,157 @@ Existing tests that change, and why:
 
 All tests named under Tests written and red on pre-fix code where this spec says so, then green; the existing tests named under Files green; each mutant proven applied and red on the tests named under it; `make test-pytest`, `node --test workers/slack-relay/test/`, the bats files under bash 5 and `/bin/bash` 3.2 (the guard test red only while the work is uncommitted), and `make lint-python` green; `python3 scripts/docs-regen.py --check` clean; an independent verifier writes tests from the Acceptance block only (under the guard); memory-bank updated; Claude verifies the SHA with `git log` and CI. Live evidence E2 and E3 run by the operator or Claude, never Gemini, recorded in the parent doc with the commit.
 
-## Proof run (scratch copy, 2026-12-12)
+## Proof run (scratch copy, 2026-12-13)
 
-All runs: `env -i`, scratch HOME, PATH starting with a folder of stub commands (`make`, `ssh`, `kubectl`, `k3d`, `helm`, `cloudflared`, `security`, `osascript`, `pkill`) that log and exit 97, `nice -n 15`, one command at a time, in a local clone of `760f1097` with its push remote blanked. No `make`, cluster script, ssh, Slack or network call was made by the new tests: with the stub log cleared, the two new pytest files hit only the `security` stub, twice, at module import (`bin/k3dm-webhook` reads its configuration through `security` when loaded; every existing webhook test file does the same, for example `test_webhook_thread_actor.py`), the `SlackClusterPolicyTests` class and the Worker tests hit no stub. Running the whole existing directory also hits `make`, `cloudflared` and `pkill` stubs, by design of those older tests.
+All runs: `env -i`, scratch HOME, PATH starting with a folder of stub commands (`make`, `ssh`, `kubectl`, `k3d`, `helm`, `cloudflared`, `security`, `osascript`, `pkill`) that log and exit 97, `nice -n 15`, one command at a time, in a local clone of `6be73197` with its push remote blanked. Nothing ran `make`, a cluster script, ssh, Slack or the network from the new tests; the stub log shows only the module-import `security` calls every webhook test file makes and the stubs the older suites call by design.
 
 ### 1. The doc's own blocks reproduce the prototype
 
 ```text
-new files 5 edits 100
+new files 5 edits 102
 docs-regen rc 0
 diff -r vs prototype: ''
-mutant Old blocks matching exactly once: 67
+mutant Old blocks matching exactly once: 81
 ```
 
-### 2. New tests: red on pre-fix, red on rev 4, green on the fix
+### 2. New tests: red on rev 5, green on the fix
 
-The new test files and the edited existing tests were copied onto (a) the unmodified base ("pre-fix") and (b) the rev 4 fixed tree, and run there.
+The test files were copied onto rev 5 (the rev 5 production code) and onto the unmodified base ("pre-fix"), and run there. By test name (a parametrised test is one name, red if any case is red).
 
 | Tree | Python new files (pytest) | `SlackClusterPolicyTests` (unittest) | Worker (`node --test`) |
 |---|---|---|---|
-| pre-fix | 61 red of the 72 named tests that import (`test_webhook_console_only.py` fails to import: `1 error`; `test_webhook_slack_lifecycle_policy.py`: 165 failed, 13 passed in 9.06s) | 7 red of 12 | 10 red of 69 |
-| rev 4 | 31 red of 91 (`test_webhook_console_only.py`: 28 failed, 60 passed in 0.63s; `test_webhook_slack_lifecycle_policy.py`: 64 failed, 114 passed in 1.00s) | 1 red of 12 | 4 red of 69 |
-| rev 5 fix | 0 red of 91 (`test_webhook_console_only.py`: 88 passed in 0.46s; `test_webhook_slack_lifecycle_policy.py`: 178 passed in 0.77s) | 0 red of 12 | 0 red of 69 |
+| pre-fix | 75 red of 91 that import (the console_only file does not import) | 7 red of 12 | 10 red of 69 |
+| rev 5 | 14 red of 111 | 0 red of 12 | 0 red of 69 (no Worker file changed) |
+| rev 6 fix | 0 red of 111 | 0 red of 12 | 0 red of 69 |
 
-The tests that are green on pre-fix are the positive controls (an allowed provider still queues, `cluster-refresh hostinger` still relays, the wet-run still records state) and the pure helper checks that do not touch the new code. Each `must_not` in Acceptance lists the names that are red on pre-fix; the generator of this document refused to write a `red_on_pre_fix` line for a name that was not red there.
+The tests added by rev 6, one row each:
+
+| Test | On rev 5 | On pre-fix |
+|---|---|---|
+| `test_resume_provider_wants_exactly_one_sandbox_provider_and_names_a_console_word_for_the_audit` | red | not collected |
+| `test_detached_kill_leaves_a_marker_only_when_the_signal_was_sent` | green (positive control or guard) | red |
+| `test_api_dry_run_other_than_false_is_one_audited_400_on_kill_resume_and_upgrade` | red | red |
+| `test_api_dry_run_false_or_absent_is_the_positive_control_on_kill_resume_and_upgrade` | green (positive control or guard) | red |
+| `test_events_cluster_resume_takes_exactly_one_provider_and_audits_every_refusal` | red | red |
+| `test_events_cluster_resume_with_one_provider_still_queues_as_the_positive_control` | green (positive control or guard) | red |
+| `test_either_inherited_preview_variable_stops_every_job_that_runs_make_up_or_down` | red | red |
+| `test_an_inherited_preview_variable_set_to_zero_or_empty_is_not_a_preview` | red | green |
+| `test_the_inherited_preview_guard_refuses_whatever_the_scripts_would_treat_as_a_preview` | red | red |
+| `test_a_failed_kill_signal_leaves_no_marker_and_a_retry_sends_again_even_after_a_restart` | red | red |
+| `test_a_failed_signal_does_not_remove_a_marker_that_an_earlier_kill_wrote` | red | red |
+| `test_a_job_that_exits_during_the_kill_signal_is_recorded_as_killed_not_failed` | green (positive control or guard) | green |
+| `test_a_running_jobs_marker_that_cannot_be_written_does_not_stop_the_kill` | red | red |
+| `test_a_detached_marker_that_cannot_be_written_is_still_an_allowed_kill` | red | red |
+| `test_text_fields_that_cannot_be_encoded_get_one_audited_400_before_any_job_directory_exists` | red | red |
+| `test_a_job_id_or_chart_version_that_cannot_be_encoded_is_the_same_audited_400` | red | red |
+| `test_text_fields_with_ordinary_non_ascii_letters_are_still_accepted_as_the_positive_control` | green (positive control or guard) | green |
+| `test_events_refuse_a_lifecycle_command_with_a_non_ascii_space_or_control_character_at_either_end` | red | red |
+| `test_events_still_queue_a_lifecycle_command_with_ascii_space_at_either_end` | green (positive control or guard) | green |
+| `test_events_leave_the_text_of_every_other_command_stripped_as_before` | green (positive control or guard) | green |
+| `test_slack_refusal_route_refuses_a_client_supplied_source_command_key_before_the_server_adds_its_own` | red | red |
+
+Green on rev 5 by design: the positive controls, `test_a_job_that_exits_during_the_kill_signal_is_recorded_as_killed_not_failed` (it passes on rev 5 and on the fix, and is red on mutants M5-82 and M5-83, so it stops the obvious wrong fix of writing the marker after the signal), `test_events_leave_the_text_of_every_other_command_stripped_as_before` and the renamed `test_detached_kill_leaves_a_marker_only_when_the_signal_was_sent`.
 
 ### 3. Mutants
 
-67 mutants (table under Mutants), each applied to a copy of the prototype with its Old text matching exactly once, each named test run alone: every one went red. The document's own mutant blocks were also checked: each Old block matches exactly once in the tree the edits produce.
+81 mutants (table under Mutants), each applied to a copy of the prototype with its Old text matching exactly once, each named test run alone: every one went red. The 16 added by rev 6 are M5-76 to M5-91, one or more per ruling; M5-49 and M5-57 of rev 5 are dropped (the shared dry_run check moved; the helper now writes the marker first on every path, so M5-57's order cannot be told apart on the detached path); M5-14, M5-53 and M5-55 were re-based on the new code. The document's own mutant blocks were also checked: each Old block matches exactly once in the tree the edits produce.
 
 ### 4. Existing suites on the prototype
 
 ```text
-pytest  test_webhook_console_only.py            88 passed
-pytest  test_webhook_slack_lifecycle_policy.py  178 passed
-pytest  all test_webhook_*.py                   841 passed
-unittest webhook_lifecycle          Ran 34 tests OK
-unittest webhook_policy             Ran 31 tests OK
-unittest webhook_status             Ran 13 tests OK
-unittest webhook_request_hardening  Ran 6 tests OK
-unittest webhook_make_targets       Ran 47 tests, FAILED (errors=1)
-node --test workers/slack-relay/test  69 pass, 0 fail
-ruff check scripts bin workers: All checks passed
-docs-regen.py --check: clean
+webhook_lifecycle Ran 34 tests in 34.374s OK 
+webhook_policy Ran 31 tests in 0.112s OK 
+webhook_status Ran 13 tests in 0.013s OK 
+webhook_request_hardening Ran 6 tests in 0.000s OK 
+webhook_make_targets Ran 47 tests in 0.022s FAILED (errors=1)
+pytest scripts/tests/bin/test_webhook_console_only.py + test_webhook_slack_lifecycle_policy.py: 420 passed
+pytest scripts/tests/bin/test_webhook_*.py (all): 995 passed
+node --test workers/slack-relay/test: 69 pass, 0 fail
+ruff check scripts bin workers: All checks passed!
+python3 scripts/docs-regen.py --check: clean
 ```
 
-`webhook_make_targets.py::test_trust_vault_ca_target_is_admin_only_and_dispatchable` runs `make -n trust-vault-ca`; under the exit-97 stub `make` it errors identically on the unmodified base, so it is stub-induced, not a regression (the real `make` was not run).
+`webhook_make_targets.py::test_trust_vault_ca_target_is_admin_only_and_dispatchable` runs `make -n trust-vault-ca`; under the exit-97 stub `make` it errors identically on the unmodified base, so it is stub-induced, not a regression. The whole `scripts/tests/bin` directory was not re-run for rev 6 (rev 5's full-directory comparison, base against fix, showed the same 22 stub-induced failures on both).
 
-Full pytest directory (`scripts/tests/bin`, 124 files), run on the unmodified base and on the prototype in the same environment:
+### 5. bats, bash 5
+
+`slack_slash_commands.bats` and `scripts/tests/lib/webhook.bats` (82 tests):
 
 ```text
-base:      22 failed, 3538 passed, 1 skipped, 5 warnings in 519.22s (0:08:39)
-prototype: 26 failed, 3800 passed, 1 skipped, 5 warnings in 593.50s (0:09:53)
-failures only on the prototype: ['FAILED scripts/tests/bin/test_dispatch_metrics.py::test_push_retries_and_stubs', 'FAILED scripts/tests/bin/test_webhook_slack_lifecycle_policy.py::test_an_inherited_dry_run_variable_stops_up_and_down_before_anything_is_spawned[down]', 'FAILED scripts/tests/bin/test_webhook_slack_lifecycle_policy.py::test_an_inherited_dry_run_variable_stops_up_and_down_before_anything_is_spawned[up]', 'FAILED scripts/tests/bin/test_webhook_slack_lifecycle_policy.py::test_internal_hostinger_up_with_the_trust_flag_is_refused_and_trust_only_is_not']
-failures only on the base:      none
+bash 5.3: 1..82, 81 ok, not ok: not ok 8 the hostinger-status API stays while protected webhook files remain unchanged
 ```
 
-The failures common to both (test_cloudflared_metrics_block.py, test_dispatch_metrics.py, test_find_similar_docs_make_target.py, test_lint_python_target.py, test_notify_routes.py, test_operator_acceptance_live.py, test_release_milestones_drift.py, test_restart_cloud_bridge.py, test_test_shard.py, test_webhook_slack_lifecycle_policy.py) are stub-induced or environment-induced (they need the real `make`, `cloudflared` and similar tools); they are unchanged by this work. A single extra failure in one full run, `test_dispatch_metrics.py::test_push_retries_and_stubs`, passed on rerun of that file (262 passed on base and on the prototype), so it is load flakiness. Four failures in the first full run were the new inherited-DRY_RUN and trust tests missing the lifecycle helper stubs; fixed in the tests, all 841 `test_webhook_*` tests pass.
-
-### 5. bats, both shells
-
-Dirty tree (the work uncommitted), `slack_slash_commands.bats` and `scripts/tests/lib/webhook.bats`, 82 tests:
+The git-diff guard (test 8) is red only while the edits are uncommitted. The same tree committed in a scratch repository (no push), `slack_slash_commands.bats`, showed it green:
 
 ```text
-bash 5.3 (homebrew):
-1..82
-81 ok, not ok: not ok 8 the hostinger-status API stays while protected webhook files remain unchanged
-bash 3.2 (/bin/bash):
-81 ok, not ok: not ok 8 the hostinger-status API stays while protected webhook files remain unchanged
-(test 36 skipped under bash 3.2 in the scratch copy only: its 70000 character patsub does not finish there on the unmodified base either)
+1..12
+ok 1 slack commands doc lists the cluster-status slash commands
+ok 2 slack commands doc manifest matches the relay command set
+ok 3 cluster-up and cluster-down manifest hints name only the three sandbox clusters
+ok 4 cluster-refresh manifest documents its required provider argument
+ok 5 slack commands doc gives a concrete example for each command
+ok 6 slack commands doc fix mode names the real FIX_CONTEXT override
+ok 7 slack relay allowlist includes cluster-status without hostinger-status
+ok 8 the hostinger-status API stays while protected webhook files remain unchanged
+ok 9 relay architecture allowlist omits hostinger-status and API route stays documented
+ok 10 slack relay assigns remote-operator roles to cluster commands
+ok 11 slack relay forwards remote-operator metadata headers
+ok 12 slack relay parses cluster-diagnose payloads
 ```
 
-Only the git-diff guard (test 8 now that one test was added; the same test under the rev 4 numbering) is red, as the spec says it must be while the edits are uncommitted. The same tree committed in a scratch repository (no push), `slack_slash_commands.bats`:
+No bats file changed in rev 6, so bash 3.2 was not re-run (rev 5 ran it).
+
+### 6. The twelve Astra probes, before (rev 5) and after (rev 6)
+
+Rebuilt from the review text as a pytest file over the same rig as the policy tests (fake threads, simulated signals, spawner guard); the "before" column is the rev 5 tree, the "after" column the fix.
+
+| Probe | Before | After |
+|---|---|---|
+| 01 control (API down hostinger) | `{"status": 400, "jobs": 0, "audit": [["denied", "console-only"]]}` | `{"status": 400, "jobs": 0, "audit": [["denied", "console-only"]]}` |
+| 02 events cluster-resume aws dry-run | `{"queued": 1, "jobs": 1, "audit": [["allowed", ""]]}` | `{"queued": 0, "jobs": 0, "audit": [["denied", "usage"]]}` |
+| 03 API cluster-resume dry_run true | `{"status": 202, "jobs": 1, "audit": [["allowed", ""]]}` | `{"status": 400, "jobs": 0, "audit": [["denied", "invalid-request"]]}` |
+| 04 API argocd-upgrade dry_run true | `{"status": 202, "started": 1, "audit": [["allowed", ""]]}` | `{"status": 400, "started": 0, "audit": [["denied", "invalid-request"]]}` |
+| 05 API kill dry_run true | `{"status": 200, "signals": 1, "audit": [["allowed", ""]]}` | `{"status": 400, "signals": 0, "audit": [["denied", "invalid-request"]]}` |
+| 06 refusal report plus _source_command | `{"status": 200, "audit": [["denied", "console-only"]]}` | `{"status": 400, "audit": []}` |
+| 07 lone surrogate in response_url | `{"outcome": "UnicodeEncodeError", "jobs": 1, "audit": []}` | `{"outcome": 400, "jobs": 0, "audit": [["denied", "invalid-request"]]}` |
+| 08 top-level /down hub (documented limit) | `{"started": 0, "audit": []}` | `{"started": 0, "audit": []}` |
+| 09 rate-limited cluster request (documented limit) | `{"status": 429, "jobs": 0, "audit": []}` | `{"status": 429, "jobs": 0, "audit": []}` |
+| 10 cluster-down aws plus U+0085 | `{"queued": 1, "audit": [["allowed", ""]]}` | `{"queued": 0, "audit": [["denied", "not-from-slack"]]}` |
+| 11 marker write fails after the signal | `{"results": ["PermissionError", "PermissionError"], "signals": 2, "audit": []}` | `{"results": [202, 202], "signals": 2, "audit": [["allowed", ""], ["allowed", ""]]}` |
+| 12 failed kill, restart, retry | `{"first": 500, "marker_after_failure": true, "retry": [202, true], "signals": 1, "audit": [["denied", "signal-failed"], ["denied", "already-requested"]]}` | `{"first": 500, "marker_after_failure": false, "retry": [202, false], "signals": 2, "audit": [["denied", "signal-failed"], ["allowed", ""]]}` |
+
+Probes 08 and 09 are the two documented limits (ruling 9): nothing changes by design.
+
+### 7. Fuzz (Fable's harness, adapted to rev 6; run on the tree the doc's blocks build)
+
+Events 6005 cases, problems none; API 9000 cases (resume and upgrade now carry `dry_run` and lone-surrogate fields), problems none; refusal route 6000, problems none; Worker against Python end to end 12000, problems none. Flood: {'200': 60, '429': 140}, next API call 202. Control: with mutants M5-76 and M5-78 applied the same harness reports `DRY-ACCEPTED`, `DRY-QUEUED`, `PREVIEW-RAN` and `RESUME-EXTRA-TOKENS`. Worker against Python differences are all of the kind "the Worker accepts a spelling and the webhook refuses it": `/cluster-resume azure` and `/cluster-resume` with a leading non-breaking space relay `az` or `aws` while Events refuse; both land on a sandbox provider.
+
+### 8. Production lines
 
 ```text
-1..7
-ok 1 slack commands doc manifest matches the relay command set
-ok 2 slack relay allowlist includes cluster-status without hostinger-status
-ok 3 the hostinger-status API stays while protected webhook files remain unchanged
-ok 4 relay architecture allowlist omits hostinger-status and API route stays documented
-ok 5 slack relay assigns remote-operator roles to cluster commands
-ok 6 slack relay forwards remote-operator metadata headers
-ok 7 slack relay parses cluster-diagnose payloads
-1..7
-ok 1 slack commands doc manifest matches the relay command set
-ok 2 slack relay allowlist includes cluster-status without hostinger-status
-ok 3 the hostinger-status API stays while protected webhook files remain unchanged
-ok 4 relay architecture allowlist omits hostinger-status and API route stays documented
-ok 5 slack relay assigns remote-operator roles to cluster commands
-ok 6 slack relay forwards remote-operator metadata headers
-ok 7 slack relay parses cluster-diagnose payloads
+Production lines (bin/k3dm-webhook, scripts/lib/webhook, workers index.js; tests and docs excluded):
+  rev 5: 423 net (tracked +286 -86, new files 223)
+  rev 6: 450 net (tracked +321 -101, new files 230): +27 over rev 5, at the aim of 450.
+  Per file against rev 5: bin/k3dm-webhook +34/-15 (_signal_job 16, shared dry_run check 3, _utf8_text 2, Events raw text 3, resume 3, refusal keys 2), lifecycle.py +1 net, console_only.py +7 (resume_provider).
+Largest droppable pieces if the cap were lower:
+  _signal_job helper and its marker logic, 17 lines (replaces three duplicated sequences; dropping it brings the duplication back)
+  resume_provider and its audit label for console words, 4 lines
+  the second dry_run error message (could reuse the type message), 2 lines
 ```
 
-### 6. Lint and docs
-
-`ruff check scripts bin workers`: `All checks passed!`. `python3 scripts/docs-regen.py --check`: clean after `docs-regen.py` was run once (the edits change the module table, the route table and the monolith line count).
-
-### 7. Production lines (the ruling asked for net lines, rev 4 and rev 5)
-
-```text
-Production lines (code and docs under bin/, scripts/lib, workers index.js; tests and generated docs excluded):
-  rev 4: 391 net
-  rev 5: 423 net (509 added: tracked +286 -86, new files console_only.py 156 and audit_vocab.py 67)
-  delta vs rev 4: +32 (bin +37/-47, lifecycle +18/-11, console_only +41/-17, index.js +20/-9)
-Largest droppable pieces if the cap is 391:
-  preview kind and its text, about 10 lines (reuse the "unavailable" kind; loses the stated reason)
-  command_args plus the Worker's matching regex rule, about 12 lines (ruling 7 requires them)
-  inlining _detached_kill_audit, about 6 lines (ruling 4 still needs the separate reasons)
-  WORKER_FIELDS and the id shape check, about 5 lines (ruling 5 requires them)
-```
-
-The report route (ruling 6) is the figure under "Report route cost" above, inside these totals.
-
-### 8. Not proven
+### 9. Not proven
 
 - Nothing was run against Slack, Cloudflare, the hub or any cluster; E2 and E3 are live items for the operator.
-- The Worker was run only in node's `vm` test harness, not deployed.
-- bats test 7 (8) is proven expected-red-until-commit on a scratch commit, not on the real branch.
+- The Worker was run only in node's `vm` harness; no Worker file changed in rev 6, and the rev 5 mixed-version replay was not re-run (the rev 6 webhook is only stricter).
+- The detached-kill race (a process exiting during the signal) is tested with a fake signal function and a status write inside it, not with a real process.
+- Bash 3.2 bats was not re-run (no bats file changed); the full `scripts/tests/bin` directory was not re-run.
 - A lowercase shape-valid free word in the `action` label still passes (documented limit).
-- The mixed-version table was replayed with a stand-in for the webhook's runner, not a live Worker or hub.
 
 
 ## Child 1 Operator questions (these need a word from the operator; recommendation first)
 
-1. **Remove the preview from Slack.** Today `cluster-up aws dry-run` and `cluster-down aws dry-run` work from Slack, and the HTTP API takes `"dry_run": true`. This revision removes both: a dry-run word is refused with the console command, and the API refuses any `dry_run` that is not `false`. The reason: `make up` goes on to `make observability` and `make platform-ops` after the bring-up script's dry run, so a preview of `up` changes the cluster for real; and a webhook environment that carries `DRY_RUN` is refused rather than scrubbed. Recommend: yes, remove it. Answer pending.
-2. **Refusal records that can be lost.** A refusal the Worker makes is recorded only if its report reaches the webhook; if the webhook is down, the refusal is answered and not recorded. More than 60 reports in a window are also dropped, and a bearer-token holder can name any account in a report (no signing). Recommend: accept; no `console.log` fallback. Answer pending.
+1. **Remove the preview from Slack.** Today `cluster-up aws dry-run` and `cluster-down aws dry-run` work from Slack, and the HTTP API takes `"dry_run": true`. This revision removes both: a dry-run word is refused with the console command, and the API refuses any `dry_run` that is not `false` (on cluster, kill, resume and the ACG upgrade). The reason: `make up` goes on to `make observability` and `make platform-ops` after the bring-up script's dry run, so a preview of `up` changes the cluster for real; and a webhook environment that carries `DRY_RUN` is refused rather than scrubbed. Recommend: yes, remove it. Answer pending.
+2. **Refusal records that can be lost.** A refusal the Worker makes is recorded only if its report reaches the webhook; if the webhook is down, the refusal is answered and not recorded. More than 60 reports in a window are also dropped, and a bearer-token holder can name any account in a report (no signing). New in rev 6, stated plainly: a request the rate limiter refuses has no audit line, and a top-level `/down hub` message is not a known command, so nothing runs and nothing is recorded. Recommend: accept; no `console.log` fallback. Answer pending.
 3. **Audit file without rotation or off-host copy, for now.** The file is local to the hub host, has no reader in the repo, no rotation, and is writable by the webhook's own user and by anything that runs as that user, including agents. Recommend: accept; rotation and an off-host copy belong to the zero-trust track. Answer pending.
 4. **Account-level identity.** On Events the line names the Slack account that posted; on the API it is the account the bearer-token holder put in the body. Is "which Slack account" enough for "identify who issues command"? Recommend: yes. Answer pending.
 5. **The API refuses Hostinger for every caller.** `cluster-up hostinger` and `cluster-down hostinger` or `hub` are refused over the API for everyone, including an operator `curl` with the bearer token. Recommend: keep; the console is the operator's path. Answer pending.
@@ -6470,8 +7156,11 @@ The report route (ruling 6) is the figure under "Report route cost" above, insid
 - The live Slack manifest usage hints for `/cluster-up` and `/cluster-down` still name `hostinger`; the operator edits them by hand at the E2 live check.
 - The dead Hostinger branches in the Worker's reply ternaries stay (their lines hold emoji); remove later.
 - `_run_cluster` for `up` and `_run_cluster_resume` pass the inherited environment (the provider is pinned on the command line); scrubbing `up` would drop variables bring-up needs. Left as is.
-- Events `cluster-resume aws hostinger` runs aws while the Worker refuses it; safe; match later.
 - Not in this child, to be filed by the coordinator: event text `/` alone raises `IndexError` in `do_POST` (pre-existing), and a trust-only API body with a non-string provider could raise after the allow line (now covered for the listed text fields by the type check, not for `provider`).
 - Unknown-provider `up` still defaults to aws inside `_run_cluster` (pinned by an existing test).
 - `make` and `bash` are resolved through the webhook's own PATH and shell start-up files; the launch environment is a trusted boundary (zero-trust track).
 - Two rev 5 mutants are noted: M5-65 (the Worker regex without control characters) is equivalent in behaviour, because an unsplit token is still refused as an unknown cluster, so it is not listed; the guard against it is the rule, not a test.
+- Rev 6 look for the same pattern as rulings 1 and 2 (a rule on up and down but not on resume, upgrade or kill), checked in `bin/k3dm-webhook`, `lifecycle.py` and `console_only.py`: `dry_run` (fixed, shared check); the provider and token parser (fixed for Events resume; the API resume already takes exact values); the inherited preview guard (up, down, resume and the ACG upgrade all go through `_inherited_preview_text`; the `/k3dm` make targets do not start up or down); the type and UTF-8 check (all three audited routes share it); the kill marker (one helper); the original-text rule (only the three lifecycle commands; it was not applied to Events `argocd-upgrade`, whose tokens `str.split` on any Unicode space, because ruling 7 forbids changing other commands: a trailing non-ASCII space is stripped and the upgrade proceeds, and it cannot reach Hostinger or run `make down`). Not changed and not a lifecycle route: `cleanup-stale-sandbox` writes `channel_id` and `thread_ts` to files without the UTF-8 check and the make target `e2e-sandbox-provision` has its own preview path; both are listed here for the coordinator.
+- `DRY_RUN=0` and `K3DM_DEPLOY_DRY_RUN=0` are now allowed through the guard (rev 5 refused any non-empty value); the scripts treat only `1` as a preview, and the hub's own snapshot code sets both to `0`.
+- The Worker and the webhook still differ, safely, on two resume spellings found by the fuzz: `/cluster-resume azure` and `/cluster-resume` with a leading non-breaking space relay `az` or `aws`, which the Events handler refuses; both land on a sandbox provider and the API takes only the exact provider the Worker sends.
+- Mutants of rev 6: M5-57 (marker before the signal on the detached path) is dropped because the helper now writes the marker first on every path and the detached test cannot tell the orders apart; M5-49 is replaced by M5-76 and M5-77 (the shared check moved).
