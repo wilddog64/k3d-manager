@@ -743,6 +743,14 @@ appears; the count resets when the doc is next committed. See [Keep docs current
 for `covers:` rules and the on-demand `bin/k3dm-hermes docs-drift` report. Set
 `K3DM_HERMES_DOCS_DRIFT_ENABLED=0` to disable the weekly check.
 
+## Incident evidence capture
+
+Hermes can save bounded, read-only evidence after a failing public reachability reading. Set
+`K3DM_HERMES_INCIDENT_CAPTURE_ENABLED=0` to disable automatic capture. Set
+`K3DM_HERMES_INCIDENT_DIR` to change the private capture directory. The tunnel log paths can be
+overridden with `K3DM_HERMES_CAPTURE_TUNNEL_LOG`, `K3DM_HERMES_CAPTURE_SSH_LOG`, and
+`K3DM_HERMES_CAPTURE_SSH_VAULT_LOG`.
+
 ## Running the tests
 
 ```bash

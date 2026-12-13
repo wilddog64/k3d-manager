@@ -61,7 +61,8 @@ def _expired(proposal):
         return True
 
 
-VOLATILE_DATA_FIELDS = {"kine": frozenset(("last_compaction_ts", "state_db_bytes", "slow_sql_count"))}
+VOLATILE_DATA_FIELDS = {"kine": frozenset(("last_compaction_ts", "state_db_bytes", "slow_sql_count")),
+                        "reachability": frozenset(("hosts",))}
 
 
 def _records_digest(records, reads):

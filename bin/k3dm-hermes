@@ -29,6 +29,7 @@ from hermes.sensors import (ARGOCD_SERVICE, GITHUB_SERVICE, WEBHOOK_SERVICE,
                             HERMES_USER_AGENT,
                             _keychain_secret, alert_delivery, argocd, ci, eso, kine, kine_log_signals,
                             app_health, data_layer, hostnet_drift, vault_seal, node_pressure, reachability,
+                            configured_hosts,
                             stale_acg_registration, superseded_jobs,
                             status_checks, token_expiry_advisory, values_branch, vectordb,
                             slack_app_config, slack_relay_reachable)
@@ -43,6 +44,53 @@ from webhook.redact import scrub_credentials
 from hermes.prior_art import corpus_fingerprint
 
 QUOTA_RESET_TZ = ZoneInfo("America/Los_Angeles")
+
+
+def _utcnow():
+    return datetime.now(timezone.utc)
+
+
+def _CAPTURE_ROOT():
+    return Path(os.environ.get("K3DM_HERMES_INCIDENT_DIR", Path.home() / ".k3dm/hermes/incidents"))
+
+
+def _capture_sources(record):
+    from hermes import incident_capture
+    from host_status import probes as _host_probes
+
+    data = record.get("data")
+    sampled_at = record.get("sampled_at")
+    if record.get("status") == "unknown" or not isinstance(data, dict):
+        reach = None
+    elif data.get("verdict") in ("single-service", "edge-down"):
+        reach = {**data, "sampled_at": sampled_at}
+    else:
+        reach = {"verdict": "ok", "sampled_at": sampled_at}
+
+    def launchd():
+        facts = _host_probes._launchd("cloudflare-tunnel")
+        return None if facts.get("launchd_status") == "unavailable" else facts
+
+    def connector():
+        status, payload_status, ready = _host_probes._connector()
+        if status is None:
+            return None
+        if status == "invalid":
+            raise ValueError("invalid connector")
+        return {"connector_status": status, "ready_payload_status": payload_status,
+                "ready_connections": ready}
+
+    def log_source(env_name, default):
+        return lambda: incident_capture.log_facts(
+            os.path.expanduser(os.environ.get(env_name, default)))
+
+    return [("reachability", lambda: reach), ("tunnel_launchd", launchd),
+            ("tunnel_ready", connector),
+            ("tunnel_log", log_source("K3DM_HERMES_CAPTURE_TUNNEL_LOG",
+                                       "~/.local/share/k3d-manager/k3s-aws/logs/cloudflare-tunnel.log")),
+            ("ssh_tunnel_log", log_source("K3DM_HERMES_CAPTURE_SSH_LOG", "/tmp/k3d-manager-tunnel.err")),
+            ("ssh_tunnel_vault_log", log_source("K3DM_HERMES_CAPTURE_SSH_VAULT_LOG",
+                                                  "/tmp/k3d-manager-tunnel-vault.err"))]
 
 
 def _next_quota_reset(now):
@@ -217,7 +265,7 @@ def _alert_delivery_run(command, _additions):
 
 
 def _run_cycle(state, status_runner=None, may_rotate=False, now=None, state_path=None,
-               withdraw_on_resolve=False):
+               withdraw_on_resolve=False, capture=True):
     """Sample the Phase 1 sensors and propose, but never execute, repairs."""
     webhook = _keychain_secret(WEBHOOK_SERVICE)
     argo_token = _keychain_secret(ARGOCD_SERVICE)
@@ -233,11 +281,24 @@ def _run_cycle(state, status_runner=None, may_rotate=False, now=None, state_path
     def github_fetch(path, headers):
         return _http_json(f"https://api.github.com{path}", headers)
 
+    reach = reachability(_probe_run, state)
+    if capture:
+        try:
+            from hermes import incident_capture
+            if incident_capture.enabled(os.environ):
+                before = json.dumps(state.get("incident_capture"), sort_keys=True)
+                incident_capture.capture_advisory([reach], state, _utcnow().timestamp(),
+                                                  lambda: _capture_sources(reach), _CAPTURE_ROOT(),
+                                                  os.environ, configured_hosts())
+                if state_path is not None and json.dumps(state.get("incident_capture"), sort_keys=True) != before:
+                    _save_state(state_path, state)
+        except Exception as exc:
+            print(f"[k3dm-hermes] incident capture skipped: {type(exc).__name__}", file=sys.stderr, flush=True)
     records = [
         eso(webhook_fetch, state, token=webhook),
         argocd(_argocd_run, state, token=argo_token),
         values_branch(_probe_run, _argocd_run, state, token=argo_token),
-        reachability(_probe_run, state),
+        reach,
         node_pressure(_probe_run, state),
         data_layer(webhook_fetch, state, token=webhook),
         hostnet_drift(_probe_run, state),
@@ -330,7 +391,7 @@ def _drain_approvals(state, relay, drain_url):
             delete_approval(drain_url, token, action_id)
             outcomes.append({"action_id": action_id, "outcome": "dropped: stale or unknown approval"})
             continue
-        records_now, _event = _run_cycle(state)
+        records_now, _event = _run_cycle(state, capture=False)
         outcome = repairs.approve(action_id, state, records_now, _repair_runner)
         delete_approval(drain_url, token, action_id)
         result = outcome.get("outcome", "unknown outcome")
@@ -1109,7 +1170,7 @@ def _poll(state, state_path, now=None, status_runner=_status_run):
 
 
 def _usage():
-    print("Usage: k3dm-hermes [approve <action-id>|list|preflight|audit|docs-drift [--post]|e2e <slot|now>|status]", file=sys.stderr)
+    print("Usage: k3dm-hermes [approve <action-id>|list|preflight|audit|docs-drift [--post]|incident-capture|e2e <slot|now>|status]", file=sys.stderr)
 
 
 def _docs_git(args):
@@ -1134,6 +1195,23 @@ def main():
         time.sleep(random.uniform(0, 30))
     state_path = Path(os.environ.get("K3DM_HERMES_STATE", Path.home() / ".k3dm/hermes/state.json"))
     state = _load_state(state_path)
+    if args == ["incident-capture"]:
+        try:
+            from hermes import incident_capture
+            reach = reachability(_probe_run, {}, threshold=0)
+            now = _utcnow().timestamp()
+            trigger = {"sensor": "manual", "status": reach.get("status"),
+                       "verdict": reach.get("data", {}).get("verdict")}
+            capture_id = incident_capture.capture_once(
+                _CAPTURE_ROOT(), now, trigger, _capture_sources(reach), configured_hosts())
+            path = _CAPTURE_ROOT() / capture_id
+            bundle = json.loads((path / "bundle.json").read_text(encoding="utf-8"))
+            summary = bundle["summary"]
+            print(json.dumps({"capture_id": capture_id, "path": str(path), "summary": summary}, sort_keys=True))
+            return 0
+        except Exception as exc:
+            print(type(exc).__name__, file=sys.stderr)
+            return 1
     if args and args[0] == "status" and len(args) == 1:
         print(json.dumps(status_checks(_status_run, state), sort_keys=True))
         return 0
@@ -1186,10 +1264,10 @@ def main():
     if args:
         action_id = args[1]
         proposal = state.get("pending_repairs", {}).get(action_id, {})
-        records_now, _event = _run_cycle(state)
+        records_now, _event = _run_cycle(state, capture=False)
         outcome = repairs.approve(action_id, state, records_now, _repair_runner)
         if outcome.get("outcome") == "executed":
-            records_after, _event = _run_cycle(state)
+            records_after, _event = _run_cycle(state, capture=False)
             repair = repairs.REPAIRS.get(proposal.get("key"))
             if repair:
                 outcome["post_repair_precondition_cleared"] = not repair["precondition"](

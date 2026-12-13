@@ -6,6 +6,7 @@ import json
 import inspect
 import re
 import sys
+import pytest
 from urllib.error import HTTPError, URLError
 from types import SimpleNamespace
 from datetime import datetime, timezone, timedelta
@@ -1244,6 +1245,470 @@ def test_reachability_healthy_degraded_unknown_and_debounce():
     assert "grafana.3ai-talk.org" in reachability(lambda *_: (2, bad), {})["evidence"]
     assert reachability(lambda *_: (3, "{}"), {})["status"] == "unknown"
 
+
+def test_reachability_hosts_checked_against_config(tmp_path):
+    from hermes.sensors import configured_hosts
+    listed = sorted(configured_hosts())
+    assert listed and isinstance(listed[0], str)
+    host = listed[0]
+    payload = {"verdict": "single-service", "hosts": [
+        {"host": host, "healthy": False, "codes": ["502", "20x"]},
+        {"host": "https://user:pw@evil.example/x?y", "healthy": False},
+        {"name": "x.example.test", "healthy": False},
+        {"host": "other.example.test", "healthy": False}]}
+    result = reachability(lambda *_: (2, json.dumps(payload)), {}, allowed_hosts=frozenset({host}))
+    assert result["data"]["failed_hosts"] == [host, "<unlisted>", "<unlisted>", "<unlisted>"]
+    assert result["evidence"] == f"single-service 4/4 hosts failing: {host}, <unlisted>, <unlisted>, <unlisted>"
+    assert result["data"]["hosts"][0] == {"host": host, "healthy": False, "codes": ["502", "?"]}
+    pending_state = {}
+    pending = reachability(lambda *_: (2, json.dumps(payload)), pending_state,
+                           allowed_hosts=frozenset({host}))
+    assert pending["status"] == "healthy"
+    assert (pending["data"], pending["evidence"]) == (result["data"], result["evidence"])
+    other = reachability(lambda *_: (2, json.dumps(payload)), {},
+                         allowed_hosts=frozenset({"other.example.test"}))
+    assert other["data"]["failed_hosts"] == ["<unlisted>", "<unlisted>", "<unlisted>", "other.example.test"]
+    assert reachability(lambda *_: (2, json.dumps(payload)), {})["data"]["failed_hosts"][0] == host
+    order = {"verdict": "single-service", "hosts": [
+        {"host": "b.example.test", "healthy": True},
+        {"host": "a.example.test", "healthy": False}]}
+    ordered = reachability(lambda *_: (2, json.dumps(order)), {},
+                           allowed_hosts=frozenset({"a.example.test", "b.example.test"}))
+    assert ordered["data"]["hosts"] == [
+        {"host": "a.example.test", "healthy": False, "codes": []},
+        {"host": "b.example.test", "healthy": True, "codes": []}]
+    many_hosts = [{"host": host, "healthy": False, "codes": ["200"] * 12} for _ in range(25)]
+    many = reachability(lambda *_: (2, json.dumps({"verdict": "edge-down", "hosts": many_hosts})),
+                        {}, allowed_hosts=frozenset({host}))
+    assert len(many["data"]["hosts"]) == 20 and len(many["data"]["hosts"][0]["codes"]) == 10
+    non_list = reachability(lambda *_: (2, json.dumps({"verdict": "edge-down", "hosts": [
+        {"host": host, "healthy": False, "codes": "502"}]})), {}, allowed_hosts=frozenset({host}))
+    assert non_list["data"]["hosts"][0]["codes"] == []
+    long_names = ["n" * 82, "m" * 82, "p" * 23]
+    boundary = {"verdict": "single-service", "hosts": [{"host": name, "healthy": False} for name in long_names]}
+    value = reachability(lambda *_: (2, json.dumps(boundary)), {}, allowed_hosts=frozenset(long_names))
+    assert value["evidence"] == "single-service 3/3 hosts failing: " + long_names[0] + ", " + long_names[1]
+    assert len(value["evidence"]) == 200
+    long_name = "q" + "a" * 251 + "z"
+    too_long = {"verdict": "single-service", "hosts": [{"host": long_name, "healthy": False}]}
+    value = reachability(lambda *_: (2, json.dumps(too_long)), {}, allowed_hosts=frozenset({long_name}))
+    assert value["evidence"] == "single-service 1/1 hosts failing"
+    assert value["data"]["failed_hosts"] == [long_name]
+    cfg = tmp_path / "config.yml"
+    cfg.write_text("- hostname: a.example.test\n- hostname: a.example.test # note\n- hostname: bad host\n- service: http_status:404\n")
+    assert configured_hosts(cfg) == frozenset({"a.example.test"})
+    assert configured_hosts(tmp_path / "missing") == frozenset()
+    assert reachability(lambda *_: (0, json.dumps({"verdict": "ok", "hosts": []})), {},
+                        allowed_hosts=frozenset({host}))["data"] == {}
+
+
+def test_capture_sources_documented_set_and_mapping(monkeypatch, tmp_path):
+    import os
+    import socket
+    import subprocess
+    from hermes import incident_capture
+    from host_status import probes
+
+    for key, filename in (("K3DM_HERMES_CAPTURE_TUNNEL_LOG", "tunnel.log"),
+                          ("K3DM_HERMES_CAPTURE_SSH_LOG", "ssh.log"),
+                          ("K3DM_HERMES_CAPTURE_SSH_VAULT_LOG", "vault.log")):
+        path = tmp_path / filename
+        path.write_text("Connection refused\n")
+        monkeypatch.setenv(key, str(path))
+    healthy = {"status": "healthy", "sampled_at": "2026-12-12T00:00:00Z", "data": {"verdict": "ok"}}
+    sources = k3dm_hermes._capture_sources(healthy)
+    assert [name for name, _ in sources] == ["reachability", "tunnel_launchd", "tunnel_ready",
+                                            "tunnel_log", "ssh_tunnel_log", "ssh_tunnel_vault_log"]
+    assert sources[0][1]() == {"verdict": "ok", "sampled_at": healthy["sampled_at"]}
+    for _name, source in sources[3:]:
+        assert source()["matches"]["connection_refused"] == 1
+
+    monkeypatch.delenv("K3DM_HERMES_CAPTURE_TUNNEL_LOG")
+    default_path = tmp_path / ".local/share/k3d-manager/k3s-aws/logs/cloudflare-tunnel.log"
+    default_path.parent.mkdir(parents=True)
+    default_path.write_text("Connection refused\n")
+    monkeypatch.setenv("HOME", str(tmp_path))
+    assert k3dm_hermes._capture_sources(healthy)[3][1]()["matches"]["connection_refused"] == 1
+
+    monkeypatch.setattr(probes, "_launchd", lambda _name: {
+        "launchd_status": "loaded", "state": "running", "pid": 12, "last_exit_code": 0})
+    launchd = k3dm_hermes._capture_sources(healthy)[1][1]
+    assert launchd() == {"launchd_status": "loaded", "state": "running", "pid": 12, "last_exit_code": 0}
+    monkeypatch.setattr(probes, "_launchd", lambda _name: {
+        "launchd_status": "not_loaded", "state": None, "pid": None, "last_exit_code": None})
+    assert k3dm_hermes._capture_sources(healthy)[1][1]() is not None
+    monkeypatch.setattr(probes, "_launchd", lambda _name: {
+        "launchd_status": "unavailable", "state": None, "pid": None, "last_exit_code": None})
+    assert k3dm_hermes._capture_sources(healthy)[1][1]() is None
+    for result, expected in ((('ready', 200, 2), {"connector_status": "ready", "ready_payload_status": 200,
+                                                   "ready_connections": 2}),
+                            (('zero', 200, 0), {"connector_status": "zero", "ready_payload_status": 200,
+                                                 "ready_connections": 0}),
+                            ((None, None, None), None)):
+        monkeypatch.setattr(probes, "_connector", lambda result=result: result)
+        assert k3dm_hermes._capture_sources(healthy)[2][1]() == expected
+    monkeypatch.setattr(probes, "_connector", lambda: ("invalid", None, None))
+    rows = incident_capture.collect(k3dm_hermes._capture_sources(healthy)[2:3], 1, frozenset())
+    assert rows[0]["collection_result"] == "error" and rows[0]["error_class"] == "ValueError"
+    assert k3dm_hermes._capture_sources({"status": "unknown", "data": {}})[0][1]() is None
+    failing = {"status": "healthy", "sampled_at": healthy["sampled_at"],
+               "data": {"verdict": "single-service", "failed_hosts": ["x.example.test"]}}
+    assert k3dm_hermes._capture_sources(failing)[0][1]() == {**failing["data"], "sampled_at": healthy["sampled_at"]}
+
+    def forbidden(*_args, **_kwargs):
+        raise AssertionError("source started a process or socket")
+    monkeypatch.setattr(subprocess, "run", forbidden)
+    monkeypatch.setattr(subprocess, "Popen", forbidden)
+    monkeypatch.setattr(os, "system", forbidden)
+    monkeypatch.setattr(socket, "socket", forbidden)
+    sources = k3dm_hermes._capture_sources(healthy)
+    assert sources[0][1]() and sources[3][1]()
+    monkeypatch.setattr(probes, "_launchd", lambda _name: subprocess.run([]))
+    rows = incident_capture.collect(k3dm_hermes._capture_sources(healthy)[1:2], 1, frozenset())
+    assert rows[0]["collection_result"] == "error" and rows[0]["error_class"] == "AssertionError"
+
+
+def test_published_record_poll_line_and_exporter_inputs_carry_only_listed_hosts(monkeypatch, tmp_path, capsys):
+    from hermes.sensors import configured_hosts
+    listed = sorted(configured_hosts())
+    assert listed
+    host = listed[0]
+    bad = json.dumps({"verdict": "single-service", "hosts": [
+        {"host": host, "healthy": False, "codes": ["502", "20x"]},
+        {"host": "https://user:pw@evil.example/x?y", "healthy": False},
+        {"name": "x.example.test", "healthy": False},
+        {"host": "other.example.test", "healthy": False}]})
+    rec = reachability(lambda *_: (2, bad), {}, allowed_hosts=frozenset({host}))
+    checker = lambda item: (
+        all(value in configured_hosts() or value == "<unlisted>" for value in item["data"]["failed_hosts"])
+        and re.fullmatch(r"(single-service|edge-down) \d+/\d+ hosts failing(: .*)?", item["evidence"])
+        and all(part in configured_hosts() or part == "<unlisted>"
+                for part in item["evidence"].partition(": ")[2].split(", ") if part)
+        and all(host_row["host"] in configured_hosts() or host_row["host"] == "<unlisted>"
+                for host_row in item["data"]["hosts"])
+        and all(code == "?" or re.fullmatch(r"\d{3}", code)
+                for host_row in item["data"]["hosts"] for code in host_row["codes"]))
+    assert checker(rec)
+    assert not checker({"evidence": "single-service 1/1 hosts failing: https://user:pw@evil.example/x?y",
+                        "data": {"failed_hosts": ["https://user:pw@evil.example/x?y"], "hosts": []}})
+
+    captured = {}
+    def run(cmd, **kwargs):
+        if "create" in cmd:
+            captured["create"] = cmd
+            return SimpleNamespace(returncode=0, stdout='{"kind":"ConfigMap","data":{}}', stderr="")
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+    monkeypatch.setattr(k3dm_hermes.subprocess, "run", run)
+    assert k3dm_hermes._publish_status([rec], {})
+    value = next(part[len("--from-literal=status.json="):] for part in captured["create"]
+                 if part.startswith("--from-literal=status.json="))
+    published = json.loads(value)["records"][0]
+    assert checker(published)
+
+    calls, runner = _stub_status_poll(monkeypatch, bad)
+    monkeypatch.setattr(k3dm_hermes, "reachability", lambda *_args, **_kwargs: rec)
+    monkeypatch.setattr(k3dm_hermes, "app_health", lambda *_args, **_kwargs: sensor("app_health", "healthy"))
+    monkeypatch.setattr(k3dm_hermes, "_publish_status", lambda records, _state: captured.update(poll=records) or True)
+    monkeypatch.setattr(k3dm_hermes, "_publish_orbstack_metrics", lambda *_: None)
+    monkeypatch.setattr(k3dm_hermes, "_orbstack_notice", lambda *_: None)
+    monkeypatch.setattr(k3dm_hermes, "_publish_pr_checks", lambda: None)
+    for name in ("health_events", "security_events", "job_events"):
+        monkeypatch.setattr(k3dm_hermes.pager, name, lambda *_: [])
+    monkeypatch.setattr(k3dm_hermes, "_file_app_health_bugs", lambda *_: None)
+    monkeypatch.setattr(k3dm_hermes, "_publish_inventory", lambda *_: None)
+    monkeypatch.setattr(k3dm_hermes, "_push_kine_metrics", lambda *_: None)
+    monkeypatch.setattr(k3dm_hermes, "_publish_cni_ipam_metrics", lambda: None)
+    monkeypatch.setattr(k3dm_hermes, "_write_heartbeat_marker", lambda *_: None)
+    monkeypatch.setattr(k3dm_hermes, "_save_state", lambda *_: None)
+    monkeypatch.setattr(k3dm_hermes, "_keychain_secret", lambda *_: "")
+    monkeypatch.setattr(k3dm_hermes, "_refresh_index", lambda *_: None)
+    monkeypatch.setattr(k3dm_hermes, "_publish_health_metrics", lambda *_: None)
+    monkeypatch.setattr(k3dm_hermes, "_publish_disk_metrics", lambda: None, raising=False)
+    monkeypatch.setattr(k3dm_hermes, "_publish_cni_ipam_metrics", lambda: None)
+    monkeypatch.setattr(k3dm_hermes, "_schedule_e2e", lambda *_: None)
+    k3dm_hermes._poll({}, tmp_path / "state.json", now=1_000, status_runner=runner)
+    line = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+    poll_record = next(item for item in line["records"] if item["sensor"] == "reachability")
+    assert checker(poll_record) and checker(next(item for item in captured["poll"] if item["sensor"] == "reachability"))
+
+
+def test_run_cycle_captures_first_before_other_sensors_and_repairs(monkeypatch, tmp_path):
+    import os
+    from hermes import incident_capture
+    from hermes.records import record
+    from datetime import datetime, timezone
+
+    monkeypatch.setenv("K3DM_HERMES_INCIDENT_CAPTURE_ENABLED", "1")
+    assert os.environ["K3DM_HERMES_INCIDENT_CAPTURE_ENABLED"] == "1"
+    assert incident_capture.enabled(os.environ)
+    monkeypatch.setenv("K3DM_HERMES_INCIDENT_DIR", str(tmp_path / "incidents"))
+    monkeypatch.setattr(k3dm_hermes, "_keychain_secret", lambda *_: "")
+    log = []
+    sensors = ("eso", "argocd", "values_branch", "node_pressure", "data_layer", "hostnet_drift",
+               "vault_seal", "superseded_jobs", "kine", "vectordb", "alert_delivery", "ci", "app_health")
+    for name in sensors:
+        def sample(*_args, sensor_name=name, **_kwargs):
+            log.append(sensor_name)
+            return record(sensor_name, "healthy", "fixture")
+        monkeypatch.setattr(k3dm_hermes, name, sample)
+    def reach(*_args, **_kwargs):
+        log.append("reachability")
+        return record("reachability", "healthy", "first failing sample", data={
+            "verdict": "single-service", "failed_hosts": ["a.example.test"], "hosts": []})
+    monkeypatch.setattr(k3dm_hermes, "reachability", reach)
+    def slack(*_args, **_kwargs):
+        log.append("slack_app_config")
+        return record("slack_app_config", "healthy", "fixture")
+    monkeypatch.setattr(k3dm_hermes, "slack_app_config", slack)
+    monkeypatch.setattr(k3dm_hermes, "slack_relay_reachable",
+                        lambda *_args, **_kwargs: record("slack_relay_reachable", "healthy", "fixture"))
+    monkeypatch.setattr(k3dm_hermes.repairs, "propose", lambda *_args, **_kwargs: log.append("repair proposal") or [])
+    monkeypatch.setattr(k3dm_hermes.repairs, "auto_remediate_kine",
+                        lambda *_args, **_kwargs: log.append("Kine guard") or None)
+    monkeypatch.setattr(k3dm_hermes.Correlator, "process", lambda *_args, **_kwargs: None)
+    def source_factory(_record):
+        log.append("capture")
+        return [("reachability", lambda: {"verdict": "single-service", "failed_hosts": ["a.example.test"], "hosts": []}),
+                *[(name, lambda: None) for name in ("tunnel_launchd", "tunnel_ready", "tunnel_log", "ssh_tunnel_log", "ssh_tunnel_vault_log")]]
+    monkeypatch.setattr(k3dm_hermes, "_capture_sources", source_factory)
+    captured_at = datetime(2026, 12, 12, 5, 30, tzinfo=timezone.utc)
+    monkeypatch.setattr(k3dm_hermes, "_utcnow", lambda: captured_at)
+    state_file = tmp_path / "state.json"
+    state = {}
+    k3dm_hermes._run_cycle(state, now=1000.0, state_path=state_file)
+    assert log[:2] == ["reachability", "capture"]
+    assert log.index("capture") < log.index("eso") and log.index("capture") < log.index("slack_app_config")
+    assert log.index("capture") < log.index("repair proposal") and log.index("capture") < log.index("Kine guard")
+    assert json.loads(state_file.read_text())["incident_capture"]["captures"] == 1
+    assert list((tmp_path / "incidents").iterdir()), state["incident_capture"]
+    capdir = tmp_path / "incidents" / "cap-20261212T053000Z"
+    bundle = json.loads((capdir / "bundle.json").read_text())
+    assert bundle["captured_at"] == "2026-12-12T05:30:00Z"
+    assert state["incident_capture"]["last_capture_at"] == captured_at.timestamp()
+    before = len(list((tmp_path / "incidents").glob("cap-*")))
+    k3dm_hermes._run_cycle(state, now=2000.0, state_path=state_file)
+    assert len(list((tmp_path / "incidents").glob("cap-*"))) == before
+    log.clear()
+    k3dm_hermes._run_cycle({}, now=1000.0, state_path=None, capture=False)
+    assert "capture" not in log
+    assert len(list((tmp_path / "incidents").glob("cap-*"))) == before
+    log.clear()
+    real_advisory = incident_capture.capture_advisory
+    monkeypatch.setattr(incident_capture, "capture_advisory",
+                        lambda *args, **kwargs: log.append("advisory") or real_advisory(*args, **kwargs))
+    monkeypatch.setenv("K3DM_HERMES_INCIDENT_CAPTURE_ENABLED", "0")
+    k3dm_hermes._run_cycle({}, now=1000.0, state_path=None)
+    assert "capture" not in log and "advisory" not in log
+    monkeypatch.setenv("K3DM_HERMES_INCIDENT_CAPTURE_ENABLED", "1")
+    k3dm_hermes._run_cycle(state, now=3000.0, state_path=None)
+    assert log.count("advisory") == 1
+    monkeypatch.setenv("K3DM_HERMES_INCIDENT_CAPTURE_ENABLED", "0")
+    assert len(list((tmp_path / "incidents").glob("cap-*"))) == before
+
+    import pytest
+    seen = []
+    class StopCycle(Exception):
+        pass
+    def stop_cycle(*args, **kwargs):
+        seen.append(kwargs)
+        raise StopCycle
+    monkeypatch.setattr(k3dm_hermes, "_refresh_index", lambda *_: None)
+    monkeypatch.setattr(k3dm_hermes, "_run_cycle", stop_cycle)
+    with pytest.raises(StopCycle):
+        k3dm_hermes._poll_cycle({}, tmp_path / "poll-state", now=1000)
+    assert "capture" not in seen[-1]
+
+    seen.clear()
+    monkeypatch.setattr(k3dm_hermes, "fetch_approvals", lambda *_: [{"action_id": "a", "nonce": "n",
+                                                                        "approved_by": "u"}])
+    monkeypatch.setattr(k3dm_hermes, "_keychain_secret", lambda *_: "token")
+    monkeypatch.setattr(k3dm_hermes, "delete_approval", lambda *_: None)
+    monkeypatch.setattr(k3dm_hermes.repairs, "approve", lambda *_: {"outcome": "executed"})
+    with pytest.raises(StopCycle):
+        k3dm_hermes._drain_approvals({"incident_nonce": "n", "pending_repairs": {"a": {"name": "repair"}}},
+                                     "relay", "url")
+    assert seen == [{"capture": False}]
+
+    seen.clear()
+    monkeypatch.setattr(k3dm_hermes, "_load_state", lambda _path: {"pending_repairs": {}, "incident_nonce": "n"})
+    monkeypatch.setattr(k3dm_hermes, "_save_state", lambda *_: None)
+    monkeypatch.setattr(k3dm_hermes, "_usage", lambda: None)
+    monkeypatch.setattr(sys, "argv", ["k3dm-hermes", "approve", "a"])
+    with pytest.raises(StopCycle):
+        k3dm_hermes.main()
+    assert seen == [{"capture": False}]
+
+    seen.clear()
+    monkeypatch.setattr(k3dm_hermes, "_run_cycle", lambda *_args, **kwargs: seen.append(kwargs) or ([], None))
+    k3dm_hermes.main()
+    assert seen == [{"capture": False}, {"capture": False}]
+
+
+def _stub_capture_run_cycle(monkeypatch, incident_capture, tmp_path):
+    from hermes.records import record
+
+    monkeypatch.setenv("K3DM_HERMES_INCIDENT_CAPTURE_ENABLED", "1")
+    monkeypatch.setenv("K3DM_HERMES_INCIDENT_DIR", str(tmp_path / "incidents"))
+    monkeypatch.setattr(k3dm_hermes, "_keychain_secret", lambda *_: "")
+    for name in ("eso", "argocd", "values_branch", "node_pressure", "data_layer", "hostnet_drift",
+                 "vault_seal", "superseded_jobs", "kine", "vectordb", "alert_delivery", "ci", "app_health",
+                 "slack_app_config", "slack_relay_reachable"):
+        monkeypatch.setattr(k3dm_hermes, name,
+                            lambda *_args, _sensor=name, **_kwargs: record(_sensor, "healthy", "fixture"))
+    monkeypatch.setattr(k3dm_hermes, "reachability", lambda *_args, **_kwargs: record(
+        "reachability", "healthy", "fixture", data={"verdict": "single-service", "failed_hosts": [], "hosts": []}))
+    monkeypatch.setattr(k3dm_hermes, "_capture_sources", lambda _record: [
+        ("reachability", lambda: {"verdict": "single-service", "failed_hosts": [], "hosts": []}),
+        *[(name, lambda: None) for name in ("tunnel_launchd", "tunnel_ready", "tunnel_log",
+                                            "ssh_tunnel_log", "ssh_tunnel_vault_log")]])
+    monkeypatch.setattr(k3dm_hermes.Correlator, "process", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(k3dm_hermes.repairs, "propose", lambda *_args, **_kwargs: [])
+    monkeypatch.setattr(k3dm_hermes.repairs, "auto_remediate_kine", lambda *_args, **_kwargs: None)
+    return {}
+
+
+@pytest.mark.parametrize("failure,expected", [
+    ("advisory", "RuntimeError"),
+    ("root", "RuntimeError"),
+    ("save", "OSError"),
+    ("import", "ModuleNotFoundError"),
+])
+def test_run_cycle_survives_capture_failure(monkeypatch, tmp_path, capsys, failure, expected):
+    import sys
+    import hermes
+    from hermes import incident_capture
+
+    state = _stub_capture_run_cycle(monkeypatch, incident_capture, tmp_path)
+    state_file = tmp_path / "state.json"
+    if failure == "advisory":
+        def broken(*_args, **_kwargs):
+            raise RuntimeError("private detail")
+        monkeypatch.setattr(incident_capture, "capture_advisory", broken)
+    elif failure == "root":
+        monkeypatch.setattr(k3dm_hermes, "_CAPTURE_ROOT",
+                            lambda: (_ for _ in ()).throw(RuntimeError("private detail")))
+    elif failure == "save":
+        def changed(*_args, **_kwargs):
+            state["incident_capture"] = {"captures": 1}
+            return "captured"
+        monkeypatch.setattr(incident_capture, "capture_advisory", changed)
+        monkeypatch.setattr(k3dm_hermes, "_save_state",
+                            lambda *_args, **_kwargs: (_ for _ in ()).throw(OSError("private detail")))
+    else:
+        monkeypatch.setitem(sys.modules, "hermes.incident_capture", None)
+        monkeypatch.delattr(hermes, "incident_capture")
+
+    records, _event = k3dm_hermes._run_cycle(state, now=1000, state_path=state_file)
+    assert records and any(item["sensor"] == "reachability" for item in records)
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err == f"[k3dm-hermes] incident capture skipped: {expected}\n"
+
+
+def test_run_cycle_prints_nothing_when_capture_works(monkeypatch, tmp_path, capsys):
+    from hermes import incident_capture
+
+    state = _stub_capture_run_cycle(monkeypatch, incident_capture, tmp_path)
+    records, _event = k3dm_hermes._run_cycle(state, now=1000, state_path=tmp_path / "state.json")
+    assert records and any(item["sensor"] == "reachability" for item in records)
+    captured = capsys.readouterr()
+    assert "incident capture skipped" not in captured.err
+    folders = list((tmp_path / "incidents").glob("cap-*/bundle.json"))
+    assert len(folders) == 1
+
+
+def test_incident_capture_subcommand_threshold_zero_and_no_side_effects(monkeypatch, tmp_path, capsys):
+    import json
+    from datetime import datetime, timezone
+    from host_status import probes
+    from hermes import incident_capture
+
+    root = tmp_path / "incidents"
+    state_file = tmp_path / "state.json"
+    original_state = '{"sentinel":"untouched"}\n'
+    state_file.write_text(original_state)
+    monkeypatch.setenv("K3DM_HERMES_STATE", str(state_file))
+    monkeypatch.setenv("K3DM_HERMES_INCIDENT_DIR", str(root))
+    monkeypatch.setenv("K3DM_HERMES_INCIDENT_CAPTURE_ENABLED", "0")
+    frozen = datetime(2026, 12, 12, 5, 30, tzinfo=timezone.utc)
+    monkeypatch.setattr(k3dm_hermes, "_utcnow", lambda: frozen)
+    responses = [json.dumps({"verdict": "edge-down", "hosts": []}),
+                 json.dumps({"verdict": "ok", "hosts": []}),
+                 json.dumps({"verdict": "ok", "hosts": []}),
+                 json.dumps({"verdict": "ok", "hosts": []})]
+    monkeypatch.setattr(k3dm_hermes, "_probe_run", lambda *_args: (2, responses.pop(0)))
+    monkeypatch.setattr(probes, "_launchd", lambda _name: {
+        "launchd_status": "not_loaded", "state": None, "pid": None, "last_exit_code": None})
+    monkeypatch.setattr(probes, "_connector", lambda: ("zero", 200, 0))
+    for name, filename in (("K3DM_HERMES_CAPTURE_TUNNEL_LOG", "tunnel.log"),
+                           ("K3DM_HERMES_CAPTURE_SSH_LOG", "ssh.log"),
+                           ("K3DM_HERMES_CAPTURE_SSH_VAULT_LOG", "vault.log")):
+        monkeypatch.setenv(name, str(tmp_path / filename))
+    monkeypatch.setattr(k3dm_hermes, "post_summary", lambda *_: pytest.fail("manual capture must not post"))
+    monkeypatch.setattr(k3dm_hermes, "post_interactive", lambda *_: pytest.fail("manual capture must not post"))
+    monkeypatch.setattr(sys, "argv", ["k3dm-hermes", "incident-capture"])
+
+    assert k3dm_hermes.main() == 0
+    first_out = capsys.readouterr()
+    assert first_out.err == "" and len(first_out.out.splitlines()) == 1
+    first = json.loads(first_out.out)
+    assert set(first) == {"capture_id", "path", "summary"}
+    assert first["capture_id"] == "cap-20261212T053000Z"
+    assert first["path"] == str(root / first["capture_id"])
+    first_bundle = json.loads((Path(first["path"]) / "bundle.json").read_text())
+    assert first_bundle["trigger"] == {"sensor": "manual", "status": "degraded", "verdict": "edge-down"}
+    assert state_file.read_text() == original_state
+
+    assert k3dm_hermes.main() == 0
+    second_out = capsys.readouterr()
+    second = json.loads(second_out.out)
+    assert second["capture_id"] == "cap-20261212T053000Z-2"
+    second_bundle = json.loads((Path(second["path"]) / "bundle.json").read_text())
+    assert second_bundle["trigger"]["status"] == "healthy"
+    reach_source = next(row for row in second_bundle["sources"] if row["name"] == "reachability")
+    assert reach_source["collection_result"] == "ok" and reach_source["data"]["verdict"] == "ok"
+    assert state_file.read_text() == original_state
+
+    assert k3dm_hermes.main() == 0
+    third_out = capsys.readouterr()
+    assert json.loads(third_out.out)["capture_id"] == "cap-20261212T053000Z-3"
+    assert state_file.read_text() == original_state
+
+    monkeypatch.setattr(incident_capture, "capture_once",
+                        lambda *_args, **_kwargs: (_ for _ in ()).throw(RuntimeError("private detail")))
+    assert k3dm_hermes.main() == 1
+    failed = capsys.readouterr()
+    assert failed.out == "" and failed.err == "RuntimeError\n"
+    assert state_file.read_text() == original_state
+
+
+def test_conftest_disables_incident_capture_by_default(tmp_path, monkeypatch):
+    import os
+    from hermes import incident_capture
+
+    assert not incident_capture.enabled(os.environ)
+    assert k3dm_hermes._CAPTURE_ROOT() == tmp_path / "incidents"
+    for key, filename in (("K3DM_HERMES_CAPTURE_TUNNEL_LOG", "tunnel.log"),
+                          ("K3DM_HERMES_CAPTURE_SSH_LOG", "ssh.log"),
+                          ("K3DM_HERMES_CAPTURE_SSH_VAULT_LOG", "ssh-vault.log")):
+        assert Path(os.environ[key]) == tmp_path / filename
+    state = {}
+    record = {"sensor": "reachability", "status": "degraded", "sampled_at": "2026-12-12T05:30:00Z",
+              "data": {"verdict": "single-service", "failed_hosts": [], "hosts": []}}
+    called = []
+    assert incident_capture.capture_advisory([record], state, 1_800_000_000,
+                                             lambda: called.append(True), k3dm_hermes._CAPTURE_ROOT(),
+                                             os.environ, frozenset()) == "disabled"
+    assert called == []
+
+    monkeypatch.setenv("K3DM_HERMES_INCIDENT_CAPTURE_ENABLED", "1")
+    sources = lambda: [("reachability", lambda: {"verdict": "single-service", "failed_hosts": [], "hosts": []}),
+                       *[(name, lambda: None) for name in ("tunnel_launchd", "tunnel_ready", "tunnel_log",
+                                                           "ssh_tunnel_log", "ssh_tunnel_vault_log")]]
+    assert incident_capture.capture_advisory([record], {}, 1_800_000_000,
+                                             lambda: called.append(True) or sources(),
+                                             k3dm_hermes._CAPTURE_ROOT(), os.environ, frozenset()) == "captured"
+    assert called == [True]
 
 def test_node_pressure_and_data_layer_ignore_unrelated_webhook_failures():
     runner = lambda _command, _env: (0, nodes_payload())

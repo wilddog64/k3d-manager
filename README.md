@@ -314,6 +314,7 @@ docs/
 **Networking**
 - **[SSH Tunnel](docs/howto/tunnel.md)** — autossh setup, launchd boot persistence, app cluster access
 - **[Public Endpoint Alerts](docs/howto/public-endpoint-alerts.md)** — Blackbox probes for the seven Cloudflare public hostnames, the UI vs authenticated module split, and the endpoint-failure / full-tunnel-failure / probe-silence alerts
+- **[Incident Evidence Capture](docs/howto/incident-evidence-capture.md)** — Read-only Hermes evidence captured after a failing public check
 
 **LDAP / Directory**
 - **[LDAP Bulk User Import](docs/howto/ldap-bulk-user-import.md)** — Import users from a CSV into OpenLDAP

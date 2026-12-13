@@ -94,6 +94,30 @@ def test_r2_refuses_changed_command_and_runs_unchanged_proposal(monkeypatch):
     assert outcome["outcome"] == "executed" and len(calls) == 1
 
 
+def test_reachability_hosts_codes_do_not_change_the_records_digest(monkeypatch):
+    monkeypatch.setattr(repairs, "_git_revision", lambda _ref: "code-revision")
+    proposed = r2_records()
+    proposed[0]["data"]["hosts"] = [{"host": "prometheus.3ai-talk.org", "healthy": False, "codes": ["502"]}]
+    current = state()
+    proposal = repairs.propose(proposed, current)[0]
+    later = copy.deepcopy(proposed)
+    later[0]["data"]["hosts"] = [{"host": "prometheus.3ai-talk.org", "healthy": True, "codes": ["200"]}]
+    assert repairs._records_digest(proposed, ("reachability",)) == repairs._records_digest(later, ("reachability",))
+    changed_verdict = copy.deepcopy(later)
+    changed_verdict[0]["data"]["verdict"] = "edge-down"
+    changed_host = copy.deepcopy(later)
+    changed_host[0]["data"]["failed_hosts"] = ["elsewhere.example.test"]
+    assert repairs._records_digest(proposed, ("reachability",)) != repairs._records_digest(changed_verdict, ("reachability",))
+    assert repairs._records_digest(proposed, ("reachability",)) != repairs._records_digest(changed_host, ("reachability",))
+    calls = []
+    outcome = repairs.approve(proposal["action_id"], current, later,
+                              lambda *args: calls.append(args) or (0, "done"))
+    assert outcome["outcome"] == "executed" and len(calls) == 1
+    kine_a = [record("kine", "healthy", data={"state_db_bytes": 1, "slow_sql_count": 2})]
+    kine_b = [record("kine", "healthy", data={"state_db_bytes": 2, "slow_sql_count": 3})]
+    assert repairs._records_digest(kine_a, ("kine",)) == repairs._records_digest(kine_b, ("kine",))
+
+
 def test_r4_refuses_changed_run_target(monkeypatch):
     monkeypatch.setattr(repairs, "_keychain_secret", lambda _service: "token")
     current, calls = state(), []

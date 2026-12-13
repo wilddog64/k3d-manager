@@ -10,6 +10,7 @@
 ### Added
 
 - Add architecture `covers:` checks and a weekly Hermes docs drift digest.
+- Wire bounded, read-only incident evidence capture into Hermes reachability polling.
 
 ### Fixed
 

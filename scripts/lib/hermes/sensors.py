@@ -29,6 +29,34 @@ SLACK_CONFIG_REFRESH_SERVICE = "k3dm-slack-config-refresh-token"
 SLACK_RELAY_NAMED_ROUTES = ("/slack/interactivity", "/slack/events", "/hermes/")
 SLACK_REQUIRED_COMMANDS = ("/hermes-auth",)
 HERMES_USER_AGENT = "k3dm-hermes/1"
+CLOUDFLARED_CONFIG = Path(__file__).resolve().parents[2] / "etc" / "cloudflared" / "config.yml"
+UNLISTED_HOST = "<unlisted>"
+_CONFIG_HOST_LINE = re.compile(r"^\s*-\s*hostname:\s*(\S+)\s*$")
+_CONFIG_HOST = re.compile(r"[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?")
+
+
+def configured_hosts(config=None):
+    path = CLOUDFLARED_CONFIG if config is None else Path(config)
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return frozenset()
+    hosts = set()
+    for line in lines:
+        match = _CONFIG_HOST_LINE.fullmatch(line)
+        if match and _CONFIG_HOST.fullmatch(match.group(1)):
+            hosts.add(match.group(1))
+    return frozenset(hosts)
+
+
+def _failing_evidence(verdict, failed, total, names):
+    text = f"{verdict} {failed}/{total} hosts failing"
+    for index, name in enumerate(names[:5]):
+        candidate = (": " if index == 0 else ", ") + name
+        if len(text) + len(candidate) > 200:
+            break
+        text += candidate
+    return text
 
 
 class _SlackKeychainStore:
@@ -532,7 +560,7 @@ def values_branch(run, argocd_run, state, token=None, expected=None, threshold=3
         return record("values_branch", "unknown", "ArgoCD status source unavailable")
 
 
-def reachability(run, state, threshold=2):
+def reachability(run, state, threshold=2, allowed_hosts=None):
     try:
         code, output = run(["bin/public-endpoint-probe", "--json"], {})
         payload = json.loads(output) if output else {}
@@ -542,17 +570,26 @@ def reachability(run, state, threshold=2):
         if verdict == "ok":
             _debounced("reachability", False, threshold, state)
             return record("reachability", "healthy", "public endpoints healthy")
+        allowed = configured_hosts() if allowed_hosts is None else allowed_hosts
         hosts = payload.get("hosts", [])
         failed = sum(1 for host in hosts if not host.get("healthy"))
-        failed_hosts = [host.get("host") or host.get("name") or host.get("url")
-                        for host in hosts if not host.get("healthy")]
+        def checked_host(entry):
+            value = entry.get("host")
+            return value if isinstance(value, str) and value in allowed else UNLISTED_HOST
+        failed_hosts = [checked_host(host) for host in hosts if not host.get("healthy")]
         status = "degraded" if _debounced("reachability", True, threshold, state) else "healthy"
-        evidence = f"{verdict} {failed}/{len(hosts)} hosts failing"
-        if failed_hosts:
-            evidence += ": " + ", ".join(str(host) for host in failed_hosts[:5])
+        evidence = _failing_evidence(verdict, failed, len(hosts), failed_hosts)
+        checked = []
+        ordered = [entry for entry in hosts if not entry.get("healthy")] + [
+            entry for entry in hosts if entry.get("healthy")]
+        for entry in ordered[:20]:
+            codes = entry.get("codes")
+            checked.append({"host": checked_host(entry), "healthy": bool(entry.get("healthy")),
+                            "codes": [code if isinstance(code, str) and re.fullmatch(r"\d{3}", code) else "?"
+                                      for code in codes[:10]] if isinstance(codes, list) else []})
         return record("reachability", status, evidence,
                       data={"verdict": verdict,
-                            "failed_hosts": [host for host in failed_hosts if host]})
+                            "failed_hosts": failed_hosts, "hosts": checked})
     except Exception:
         return record("reachability", "unknown", "public probe source unavailable")
 
