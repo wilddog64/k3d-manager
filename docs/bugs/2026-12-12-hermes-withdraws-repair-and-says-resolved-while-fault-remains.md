@@ -5,7 +5,8 @@
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-12
+**Triage:** patch → v1.50.0 (operator, 2026-12-12)
+**Branch:** `k3d-manager-v1.50.0`
 **Prior art:** `docs/bugs/2026-11-18-hermes-resolve-during-approval-resample-skips-withdraw.md`, `docs/bugs/2026-11-08-hermes-resolved-message-names-no-sensors.md` (grep on "withdraw") — same area, different cause from their titles, not read in full; `make find-similar-docs` not run
 
 ## What happened
@@ -38,3 +39,11 @@ the same 2 pods in every reading from 2026-12-10 20:09Z to 2026-12-12 about 12:0
 1. On resolve, withdraw only repairs whose own condition no longer holds; keep the others open, and name in the message what is still degraded.
 2. Offer an allowlisted repair as soon as its own sensor has been degraded past its debounce, without waiting for a second, unrelated sensor. This changes the documented
    two-sensor rule for repairs only; ordinary single-sensor problems stay silent.
+
+## Operator decision (2026-12-12)
+
+Claude asked: "Do you want me to write the fix spec for this Hermes bug with both changes, include it in v1.50.0, get it reviewed by Fable
+and Astra, and send you the intents?" Operator: "approved. for such approval happen can we delivere a text message to me?"
+
+This approves writing the spec with both fix options. It does not approve the evidence intents or a dispatch. The text message is a new
+request; its policy choices (route, night hours, reminders) are asked before that part is specified.
