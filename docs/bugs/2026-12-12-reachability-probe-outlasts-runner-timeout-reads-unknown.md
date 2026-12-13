@@ -1,6 +1,6 @@
 # Hermes reachability reads "unknown" instead of degraded when every public host times out
 
-**Status:** OPEN — fix spec rev 2 DRAFT, 2026-12-12 (Claude); blind reviews Fable (READY WITH FIXES, 1 blocking / 1 should / 1 nit) and Astra (NOT READY, 2 blocking / 3 should) folded; intents pending
+**Status:** OPEN — fix spec rev 2 READY, 2026-12-12 (Claude); blind reviews Fable (READY WITH FIXES, 1 blocking / 1 should / 1 nit) and Astra (NOT READY, 2 blocking / 3 should) folded; intents approved
 **Priority:** P2 (proposed; Neon classifies)
 **Introduced by:** pre-existing
 **Should have been caught by:** review
@@ -9,9 +9,9 @@
 **Branch:** `k3d-manager-v1.50.0`
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch`
 **Risk:** low (one read-only probe script; same output shape, same exit codes)
-**Intent approval words:** pending
-**Intent approved:** pending
-**Waiting on:** operator decision — since 2026-12-12
+**Intent approval words:** "yes to all" (2026-12-12, to Claude's question whether the checks for the Hermes outage check, incident capture, alert intake and paper-cut loop are approved with the recommended choices; full intent texts had been sent earlier the same day)
+**Intent approved:** operator, 2026-12-12
+**Waiting on:** dispatch — since 2026-12-12
 **Prior art:** `docs/bugs/2026-09-20-hermes-correlator-never-re-pages-after-incident-latches.md` (grep match on `public-endpoint-probe`) — read, different root cause (401 treated as unhealthy); `make find-similar-docs` not run
 
 ## What happened

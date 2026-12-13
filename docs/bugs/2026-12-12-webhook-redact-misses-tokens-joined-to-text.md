@@ -5,7 +5,8 @@
 **Introduced by:** pre-existing
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-12
+**Triage:** patch → v1.50.0, security track (operator, 2026-12-12: "yes to all", writing and reviewing the fix spec)
+**Branch:** `k3d-manager-v1.50.0`
 **Prior art:** `docs/bugs/2026-12-12-webhook-redact-misses-slack-token-shapes.md` — read, same file, different cause (that one adds missing Slack shapes and already avoids this gap for Slack tokens; it does not change the older patterns)
 
 ## What happened
