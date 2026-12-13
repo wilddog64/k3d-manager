@@ -501,3 +501,14 @@ def test_the_command_line_says_cleared_only_for_a_clean_healthy_reading_after_th
     assert hermes.main() == 0
     outcome = json.loads(capsys.readouterr().out)
     assert outcome["post_repair_fault"] == fault and outcome["post_repair_precondition_cleared"] is cleared
+
+
+def test_an_offer_from_before_the_change_without_stored_readings_is_not_kept_unconfirmed(monkeypatch, tmp_path):
+    world, state = World(monkeypatch, tmp_path), {}
+    world.apply(ALONE["r8"][0])
+    world.poll(state)
+    offer = state["pending_repairs"][world.pending(state, "r8")["action_id"]]
+    offer.pop("readings")
+    world.set("hostnet_drift", "unknown", "no data")
+    world.poll(state)
+    assert not world.has(state, "r8")

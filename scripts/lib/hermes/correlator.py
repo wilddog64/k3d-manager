@@ -42,17 +42,21 @@ class Correlator:
             notified = sorted(set(notified or []))
             degraded_now = sorted(sensor for sensor, statuses in current.items()
                                   if "degraded" in statuses)
+            running = sorted(item["sensor"] for item in records if item["sensor"] in notified
+                             and item["status"] == "healthy" and ((item.get("data") or {}).get("pending") or
+                                                                  state.get("debounce", {}).get(item["sensor"])))
             cleared = sorted(sensor for sensor in notified
                              if "healthy" in current.get(sensor, set())
-                             and sensor not in degraded_now)
+                             and sensor not in degraded_now and sensor not in running)
             no_data = sorted(sensor for sensor in notified
-                             if sensor not in cleared and sensor not in degraded_now)
+                             if sensor not in cleared and sensor not in degraded_now and sensor not in running)
             if notified:
                 header = f"Hermes correlated incident resolved ({' + '.join(notified)})."
             else:
                 header = "Hermes correlated incident resolved (sensors not recorded)."
             display = lambda items: ", ".join(items) if items else "none"
-            text = (f"{header} Cleared: {display(cleared)}. "
+            text = (f"{header} " + (f"Cleared: {display(cleared)}. " if cleared or not running else "") +
+                    (f"Still running: {display(running)}. " if running else "") +
                     f"Still degraded: {display(degraded_now)}. No data: {display(no_data)}.")
             state["incident_active"] = False
             state["incident_sensors"] = []

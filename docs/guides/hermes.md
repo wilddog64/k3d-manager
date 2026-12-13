@@ -77,11 +77,15 @@ holds, and `approve` takes a fresh sensor cycle before executing it.
 | R9 | Reapply ApplicationSets pinned to deploy/hub | `values_branch` degraded with stale references | `./scripts/k3d-manager deploy_argocd_applicationsets --confirm` with `K3D_MANAGER_BRANCH=deploy/hub` |
 | R10 | Delete failed Jobs superseded by a newer CronJob spec | A failed, inactive CronJob-owned Job in `identity`, `monitoring`, or `cicd` has a different runnable template (image/command/args); never automatic | `kubectl ... delete job --wait=false -- <pinned Job names>`; the allowlisted namespace and exact target set are rechecked and pinned at approval time |
 
+Hermes records an attempt and saves it before it runs the repair. If Hermes dies while running one, the next check says so once and the repair waits for a person; it is never rerun by itself.
+
+Hermes takes one lock file next to its state file for a check or a command line approval. A check that finds it taken skips its round; an approval waits up to 30 seconds, then says it ran nothing.
+
 ## Slack approvals (opt-in)
 
 The relay worker records approval intent in Cloudflare KV; Hermes drains it on its next normal poll,
 up to ~5 minutes later. Every drained action still passes through `approve()`, which re-validates
-the precondition and preserves the one-attempt-per-incident invariant. Approvers are allowlisted by
+the precondition and refuses a repair whose attempt is still outstanding (an attempt ends when its fault reports a clean healthy reading; the automatic Kine guard runs once per incident). Approvers are allowlisted by
 Slack user ID, separately from slash-command roles. `/hermes-auth` grants a 10-minute re-auth for one
 Approve or Deny decision. Enforce MFA at the Slack workspace or channel level. Deny dismisses only and writes no approval; the offer stays open, without a working button, until the readings, the Hermes revision or its age change. Each repair offer is a fixed snapshot with its own random nonce. It stays valid while every reading Hermes has still matches, the Hermes revision and (r9) the deploy ref are unchanged; any change, a cleared fault, or for r5, r6, r9 and r10 an age of 12 hours ends it and a fresh offer starts (a new card with a new 12 hours). A press is checked against the offer that was shown; an old button is answered with the reason and the current offer.
 

@@ -1157,6 +1157,7 @@ def ci(fetch, state, repos=None, token=None, threshold=1, max_age_seconds=3600, 
     failed = []
     first_bad = {}
     rerunnable = {}
+    pending = 0
     for repo_name in repos:
         try:
             run = fetch(f"/repos/{repo_name}/actions/runs", {"Authorization": f"token {token}"})
@@ -1170,6 +1171,8 @@ def ci(fetch, state, repos=None, token=None, threshold=1, max_age_seconds=3600, 
                 raise ValueError("invalid checks")
             wf_name = latest.get("name") or "CI"
             branch = latest.get("head_branch") or "unknown-branch"
+            if not checks.get("check_runs"):
+                raise ValueError("no checks")
             for check in checks.get("check_runs", []):
                 conclusion = None
                 check_name = check.get("name") or "check"
@@ -1181,6 +1184,7 @@ def ci(fetch, state, repos=None, token=None, threshold=1, max_age_seconds=3600, 
                     conclusion = "stuck"
                     bad.append(f"{repo_name} {wf_name}@{branch} {check_name} stuck")
                 if conclusion is None:
+                    pending += check.get("conclusion") is None
                     continue
                 candidate = {"repo": repo_name, "run_id": latest["id"],
                              "run_url": latest.get("html_url", ""),
@@ -1203,6 +1207,8 @@ def ci(fetch, state, repos=None, token=None, threshold=1, max_age_seconds=3600, 
     if failed:
         return record("ci", "unknown", "; ".join(failed[:3]))
     _debounced("ci", False, threshold, state)
+    if pending:
+        return record("ci", "healthy", f"{pending} CI checks still running", data={"pending": pending})
     return record("ci", "healthy", "required CI checks successful")
 
 

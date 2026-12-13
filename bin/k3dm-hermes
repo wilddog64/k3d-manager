@@ -2,6 +2,7 @@
 """Hermes Phase 2: off-hub monitoring with human-approved repairs only."""
 
 import copy
+import fcntl
 import json
 import os
 import random
@@ -110,8 +111,33 @@ def _load_state(path):
 
 def _save_state(path, state):
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    path.write_text(json.dumps(state, sort_keys=True))
-    path.chmod(0o600)
+    temporary = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    try:
+        temporary.write_text(json.dumps(state, sort_keys=True))
+        temporary.chmod(0o600)
+        os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+STATE_LOCK_WAIT = 30
+
+
+def _lock_state(path, wait):
+    """Lock a file beside the state file for this process's life (never deleted, not inherited by child processes); None if not free within `wait` seconds."""
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    fd = os.open(path.with_name(path.name + ".lock"), os.O_RDWR | os.O_CREAT, 0o600)
+    os.fchmod(fd, 0o600)
+    deadline = time.monotonic() + wait
+    while True:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return fd
+        except BlockingIOError:
+            if time.monotonic() >= deadline:
+                os.close(fd)
+                return None
+            time.sleep(0.1)
 
 
 def _write_heartbeat_marker(timestamp):
@@ -344,16 +370,27 @@ def _run_cycle(state, status_runner=None, may_rotate=False, now=None, state_path
         ran = list(dict.fromkeys(item["key"] for item in state.get("repair_audit", [])
                                  if opened and item.get("approved_at", "") >= opened))
         tail = (" after repair " + ", ".join(ran) if ran else " without a repair") if opened else ""
+        lost = list(dict.fromkeys(item["key"] for item in [state.get("running") or {}, *state.pop("unknown_results", [])]
+                                  if item.get("key") and item.get("started_at", opened) >= opened))
+        if opened and lost:
+            tail = (" after repair " + ", ".join(ran) if ran else "") + f"; the result of an interrupted repair ({', '.join(lost)}) is unknown"
         event["text"] += f" It resolved at {timestamp()[11:16]}Z{tail}."
-        state["repairs_attempted_this_incident"] = []
+        attempted = state.get("repairs_attempted_this_incident", [])
+        ended = repairs._automatic_attempts(state)
+        state["repairs_attempted_this_incident"] = [key for key in attempted if key not in ended]
+        state["automatic_attempts"] = []
     automatic = repairs.auto_remediate_kine(
         records, state, _repair_runner,
-        enabled=os.environ.get("K3DM_HERMES_AUTO_KINE_GUARD") == "1")
-    repairs.propose(records, state)
+        enabled=os.environ.get("K3DM_HERMES_AUTO_KINE_GUARD") == "1",
+        save=(lambda: _save_state(state_path, state)) if state_path is not None else None)
     if automatic:
         state["auto_unsent"] = {"outcome": automatic["outcome"]}
     if event:
         state["incident_unsent"] = event["kind"]
+    if automatic and state_path is not None:
+        _save_state(state_path, state)
+    repairs.end_cleared_attempts(state, records)
+    repairs.propose(records, state)
     return records, event
 
 
@@ -374,7 +411,7 @@ def _repair_runner(argv, env, cwd):
     return result.returncode, result.stdout + result.stderr
 
 
-def _drain_approvals(state, relay, drain_url):
+def _drain_approvals(state, relay, drain_url, state_path=None):
     """Apply Slack-approved repairs through the unchanged repairs.approve() path."""
     if not drain_url:
         return []
@@ -393,7 +430,10 @@ def _drain_approvals(state, relay, drain_url):
             outcomes.append({"action_id": action_id, "outcome": "dropped: stale or unknown approval"})
             continue
         records_now = _sample(state)
-        outcome = repairs.approve(action_id, state, records_now, _repair_runner)
+        outcome = repairs.approve(action_id, state, records_now, _repair_runner,
+                                  (lambda: _save_state(state_path, state)) if state_path is not None else None)
+        if state_path is not None:
+            _save_state(state_path, state)
         delete_approval(drain_url, token, action_id)
         result = outcome.get("outcome", "unknown outcome")
         if result.startswith("refused:"):
@@ -1095,7 +1135,9 @@ def _incident_text(state, records, event):
         text = f"Hermes incident open ({' + '.join(state.get('incident_sensors', []))}). {evidence}"
     else:
         still = [item["sensor"] for item in records if item["status"] == "degraded"]
-        text = "Hermes incident resolved." + (f" Still degraded: {', '.join(still)}." if still else "")
+        running = [item["sensor"] for item in records if (item.get("data") or {}).get("pending")]
+        text = ("Hermes incident resolved." + (f" Still running: {', '.join(running)}." if running else "") +
+                (f" Still degraded: {', '.join(still)}." if still else ""))
     offers = list(state.get("pending_repairs", {}).values())
     sure = [item for item in offers if item.get("confirmed", True)]
     unsure = [item for item in offers if not item.get("confirmed", True)]
@@ -1138,6 +1180,15 @@ def _post_notices(state, records, event, relay, drain_url):
         text = f"{head}: {offer['action_id']} ({offer['name']}). {offer.get('evidence', '')}\n"
         text += _offer_lines([offer])
         send(text, offer)
+    if state.get("running") and send(
+            f"Hermes stopped while running repair {state['running']['action_id']}. It will not run it, or offer it, "
+            "again until it sees the fault clear; a person should check the result."):
+        state.setdefault("interrupted", []).append(state["running"])
+        state.setdefault("unknown_results", []).append(state.pop("running"))
+    for key, action_id in repairs.unfixed_attempts(state, records):
+        if send(f"Hermes repair {action_id} ran at least 15 minutes ago and the fault still holds. "
+                "It will not be offered again until the fault clears and returns."):
+            state["unfixed_told"].append(action_id)
     if state.get("auto_unsent") and send("Automatic Kine guard: " + state["auto_unsent"]["outcome"]):
         state.pop("auto_unsent", None)
 
@@ -1159,7 +1210,7 @@ def _poll_cycle(state, state_path, now=None, status_runner=_status_run):
         drain_url = ""
     _post_notices(state, records, event, relay, drain_url)
     _save_state(state_path, state)
-    approvals = _drain_approvals(state, relay, drain_url)
+    approvals = _drain_approvals(state, relay, drain_url, state_path)
     warn_days = int(os.environ.get("K3DM_HERMES_TOKEN_WARN_DAYS", "14"))
     advisory = token_expiry_advisory(_github_headers, state, timestamp()[:10], warn_days=warn_days)
     if advisory:
@@ -1256,6 +1307,19 @@ def main():
     if not args and os.environ.get("K3DM_HERMES_JITTER"):
         time.sleep(random.uniform(0, 30))
     state_path = Path(os.environ.get("K3DM_HERMES_STATE", Path.home() / ".k3dm/hermes/state.json"))
+    if args and args[0] == "approve" and len(args) == 2 or not args:
+        lock = _lock_state(state_path, STATE_LOCK_WAIT if args else 0)
+        if lock is None:
+            print(json.dumps({"outcome": ("refused" if args else "skipped") + ": another Hermes run is using the state; nothing was run"}))
+            return 1 if args else 0
+        try:
+            return _main(args, state_path)
+        finally:
+            os.close(lock)
+    return _main(args, state_path)
+
+
+def _main(args, state_path):
     state = _load_state(state_path)
     if args == ["incident-capture"]:
         try:
@@ -1327,7 +1391,8 @@ def main():
         action_id = args[1]
         proposal = state.get("pending_repairs", {}).get(action_id, {})
         records_now = _sample(state)
-        outcome = repairs.approve(action_id, state, records_now, _repair_runner)
+        outcome = repairs.approve(action_id, state, records_now, _repair_runner,
+                                  lambda: _save_state(state_path, state))
         if outcome.get("outcome") == "executed":
             records_after = _sample(state)
             repair = repairs.REPAIRS.get(proposal.get("key"))

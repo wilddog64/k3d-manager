@@ -524,14 +524,14 @@ def test_r4_business_logic_403_is_not_misclassified_as_missing_scope(monkeypatch
     assert outcome["outcome"] == "failed"
 
 
-def test_approve_refuses_second_action_for_already_attempted_key():
+def test_approve_refuses_second_run_of_the_same_action_already_attempted():
     current = state()
     proposed_records = r2_records()
     proposal = repairs.propose(proposed_records, current)[0]
     assert repairs.approve(proposal["action_id"], current, next_cycle(proposed_records),
                            lambda *_: (0, "done"))["outcome"] == "executed"
-    current["pending_repairs"]["r2-stale"] = {**proposal, "action_id": "r2-stale"}
-    outcome = repairs.approve("r2-stale", current, r2_records(), lambda *_: (0, "done"))
+    current["pending_repairs"][proposal["action_id"]] = proposal
+    outcome = repairs.approve(proposal["action_id"], current, r2_records(), lambda *_: (0, "done"))
     assert outcome["outcome"] == "refused: repair already attempted this incident"
 
 
@@ -637,3 +637,14 @@ def test_r5_approval_survives_kine_counters_moving_between_cycles(monkeypatch):
                               lambda *args: calls.append(args) or (0, "done"))
     assert outcome["outcome"] == "refused: sensor records changed since proposal"
     assert calls == []
+
+
+def test_approve_refuses_the_same_command_under_another_action_id_after_it_ran():
+    current = state()
+    proposed_records = r2_records()
+    proposal = repairs.propose(proposed_records, current)[0]
+    assert repairs.approve(proposal["action_id"], current, next_cycle(proposed_records),
+                           lambda *_: (0, "done"))["outcome"] == "executed"
+    current["pending_repairs"]["r2-stale"] = {**proposal, "action_id": "r2-stale"}
+    outcome = repairs.approve("r2-stale", current, r2_records(), lambda *_: (0, "done"))
+    assert outcome["outcome"] == "refused: repair already attempted this incident"
