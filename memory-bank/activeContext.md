@@ -19,6 +19,7 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 
 ## Log
 
+- 2026-12-13 ~22:20Z — Operator: focus only on the current v1.50.0 work and the tw-stock realtime test from 17:00 PST today; t-rex stays on hold until Thursday 14:00 PST. Claude weekly use 59%, about 10% a day left.
 - 2026-12-13 ~22:12Z — Operator: "approved": the seeder overwrite fix (both intents, and stop when the source Vault cannot be reached). Dispatch it as soon as a1 lands, then the root token fix.
 - 2026-12-13 ~22:10Z — Operator: "go ahead to fix it in v1.50.0" (seeder overwrites a password it cannot read). Spec written, HTTP codes proved on a throwaway Vault; waits for the two intents. Order after a1 lands: this fix, then the root token fix. No sandbox start before this fix is in.
 - 2026-12-13 ~22:08Z — Vault login a1 round 3 step 1 checked by Claude: 81 tests green, 7 of 8 undo checks caught (M7 cannot be reached there, moved to step 2), one test passed for the wrong reason. Step 2 sent (brief kept `vault-login-a1/round3-step2.md`). New older bug found on the way: the sandbox seeder overwrites an existing Vault password when it cannot read it (`docs/bugs/2026-12-13-seeder-overwrites-existing-password-when-read-fails.md`, P2 proposed, operator to decide when).
