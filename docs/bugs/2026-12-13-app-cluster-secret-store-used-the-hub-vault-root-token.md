@@ -1,0 +1,29 @@
+# App clusters were given the hub Vault root token
+
+**Status:** OPEN — contained on Hostinger 2026-12-13 18:08Z (operator ran a one-off swap); the code still does it
+**Priority:** P1 (security)
+**Introduced by:** 1a8307c6
+**Should have been caught by:** review
+**Introducing change reviewed:** unknown
+**Waiting on:** operator decision — since 2026-12-13
+**Branch:** `k3d-manager-v1.50.0`
+**Prior art:** `docs/bugs/2026-07-12-vault-per-context-auth-mount-phase1.md` (exact-slug pass and grep; similarity search not available on this Mac) — wrote the read-only policy this store never used
+
+## What happened
+
+`shopping_cart_apply_vault_token_and_cluster_secret_store` (`scripts/plugins/shopping_cart.sh:602-612`) copied the hub's root token into
+`secrets/vault-token` on the app cluster, because `HUB_VAULT_CSS_AUTH` defaults to `token`. Whoever could read Secrets there controlled the whole hub Vault.
+The same code runs for ACG sandboxes. Found while answering "what hinder vault root token rotation?" (operator).
+
+## Containment (live evidence, `ubuntu-hostinger`)
+
+- The stored token is now a read-only orphan token (policy `app-cluster-reader`, 32 days). The Secret was replaced, so no copy is left in its annotations.
+- `cosign/signing` also holds the private signing key, and Vault grants whole entries. The public key now has its own entry, `cosign/public`.
+- 18:09Z: 20 of 20 ExternalSecrets synced after the switch; the store is `Valid`.
+- **Until part a is live on the hub:** no Hostinger refresh (terminal or Slack), no sandbox start, no Vault profile failback. Each would copy the root token
+  again or reset the policy.
+
+## Fix
+
+Part a: [`v1.50.0-security-app-cluster-vault-login-a.md`](../plans/v1.50.0-security-app-cluster-vault-login-a.md). Part b: daily renewal, metric and alert, due well before
+2027-01-14, when the contained token expires. Then: replace the root token, and plan the replacement of the signing key, which the root token could read.
