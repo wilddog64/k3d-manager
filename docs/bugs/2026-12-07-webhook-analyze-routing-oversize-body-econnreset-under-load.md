@@ -1,11 +1,13 @@
 # test_webhook_analyze_routing oversize-body test fails with ECONNRESET under load
 
-**Status:** OPEN — captured, not triaged
+**Status:** OPEN — captured, triaged 2026-12-13
 **Priority:** P3 (proposed; test-only flake)
 **Introduced by:** unknown
 **Should have been caught by:** unknown
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-07
+**Triage:** carry → v1.51.0 — operator, groom 2026-12-13 ("go with your suggestion")
+**Branch:** k3d-manager-v1.51.0
+**Waiting on:** dispatch — since 2026-12-13
 **Prior art:** not run (embeddings credential unavailable from this session); exact-slug pass on `analyze` finds only the
 three 2026-11-06 analyze bugs (body limit, Slack post, unbounded LLM call), all different root causes.
 

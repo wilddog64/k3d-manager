@@ -20,6 +20,7 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 
 ## Log
 
+- 2026-12-13 ~20:30Z — Groom part 1 recorded (operator: "go with your suggestion"): 47 bugs triaged (10 to v1.50.0, 12 to v1.50.1, 16 to v1.51.0, 4 operator actions, 2 other repos, 1 backlog, 2 closed); v1.51.0 and v1.52.0 back to five plans; planning-load rule written. Record: docs/grooming/2026-12-13.md. Ideas follow in the same session.
 - 2026-12-13 ~19:52Z — Hermes child C LANDED 4625d681 (offline_tested: 733 pass, 75 red on the old code, 33 of 33 mutants, 2,000 random histories clean); A, B and C may go to the hub together. Vault login a1: Claude's review found 13 defects in Luna's first build, sent back as round 1 of 2. Operator: groom today in a new session, a Duet blind review of a1 when it is pushed.
 - 2026-12-13 ~19:06Z — Duet reviewed the agent page spec: 25 findings, 24 stand (1 blocking: a squash merge keeps the approved commit out of the tag), 1 outdated. Verdicts in docs/reviews/2026-12-13-agent-page-spec-rev1-duet.md; rev 2 after the weekly quota resets.
 - 2026-12-13 ~18:58Z — Operator: page check takes the bug-count plan's v1.51.0 slot (roadmap updated; v1.52.0 is over five plans, next groom orders it). From 17:00 PST today the focus is tw-stock realtime; only finished Luna work (a1, Hermes C) is verified around it.

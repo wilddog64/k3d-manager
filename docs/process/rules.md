@@ -52,6 +52,10 @@ moved and are not copied here.
   fired (2026-12-05: 70 `inbox` rows never decided, no row past `kept (2×)`). Each grooming increments every kept
   row's count, gives every `inbox` row a decision, and checks before committing that no `inbox` row older than the
   grooming remains and no `kept (4×)` row survives without a new reason written into the row.
+- **Planning load (operator, 2026-12-13: "go with your suggestion").** Plan at most one heavy and one medium piece of
+  work at a time, and keep only one project in design at a time. Any plan moved into a release names the plan it moves
+  out, in the same edit. Why: on 2026-12-13 v1.51.0 held six plans and v1.52.0 seven, from "moved in" notes that
+  displaced nothing.
 
 **Blocked on (operator, 2026-11-12):** each grooming records, per open-release plan and queued bug batch, what it is blocked on (`nothing`, `intent`, `dependency`, `file overlap`, `operator input`, `review`) and batches every operator ask into one list, so asks are answered at grooming instead of mid-week. Steps in `/release-groom`.
 

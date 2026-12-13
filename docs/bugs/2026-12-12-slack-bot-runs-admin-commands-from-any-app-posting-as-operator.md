@@ -5,7 +5,9 @@
 **Introduced by:** pre-existing (Slack Events command path; predates agents that post with the operator's identity)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-12 (intent approval of child 1, one test-removal approval, child 1 open questions)
+**Triage:** fix now → v1.50.0 — operator, groom 2026-12-13 ("go with your suggestion")
+**Branch:** k3d-manager-v1.50.0
+**Waiting on:** dispatch — since 2026-12-13 (child 1 live-verified 2026-12-13; child 2 needs its spec finished and intents approved)
 **Classified:** P1 by Fable, 2026-12-12 (Neon quota exhausted until ~03:04Z; doc-only read). Noted: drops to P2 for the main path if Slack sets `bot_id` on user-token app posts; the Hostinger no-confirm path stays either way.
 **Prior art:** `docs/bugs/2026-10-18-slack-thread-broadcast-reply-silently-ignored.md` (grep: `_slack_message_is_command_candidate`) — read, different root cause (broadcast subtype); `docs/plans/v1.47.0-slack-agent-dispatch-a3-hub-parser-claim.md` (grep: `bot_id`) — read, about the Worker relay, not authorship; `make find-similar-docs` not run
 

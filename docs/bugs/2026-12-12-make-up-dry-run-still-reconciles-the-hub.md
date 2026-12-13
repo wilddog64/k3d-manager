@@ -1,11 +1,13 @@
 # A dry run of make up still applies the hub's monitoring and platform settings
 
-**Status:** OPEN — captured, not triaged
+**Status:** OPEN — captured, triaged 2026-12-13
 **Priority:** P2 (proposed; Neon classifies)
 **Introduced by:** unknown
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-12
+**Triage:** patch → v1.50.1 — operator, groom 2026-12-13 ("go with your suggestion")
+**Branch:** k3d-manager-v1.50.1
+**Waiting on:** dispatch — since 2026-12-13
 **Prior art:** `docs/bugs/v1.25.0-bugfix-dry-run-phase4-slack-cluster-commands.md` (exact-word search, not scored) — read, different root cause: it wired `DRY_RUN` into Slack and relied on the scripts' own guards; similarity search not run
 
 ## What happened

@@ -1,11 +1,13 @@
 # DRDrillStale and DRDrillFailed go silent when the hub Pushgateway loses the drill series
 
-**Status:** OPEN — captured, not triaged
+**Status:** OPEN — captured, triaged 2026-12-13
 **Priority:** P3 (proposed; Neon classifies) — redundant alerting: the data repo's drill-freshness workflow is an independent backstop and did report both stale periods
 **Introduced by:** `edfc9a5c` (v1.43.0, `dr.alerts` rule group)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-08
+**Triage:** carry → v1.51.0 — operator, groom 2026-12-13 ("go with your suggestion")
+**Branch:** k3d-manager-v1.51.0
+**Waiting on:** dispatch — since 2026-12-13
 **Prior art:** docs/bugs/2026-10-05-nightly-test-metrics-push-failure-is-silent.md (0.770) — read, different producer; same class as docs/bugs/2026-10-16-hub-rebuild-loses-e2e-results.md (fixed for e2e with `absent()`), not a recurrence
 
 ## What happened

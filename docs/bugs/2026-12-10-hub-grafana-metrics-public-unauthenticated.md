@@ -6,6 +6,8 @@ internal counters to anyone, which narrows CVE targeting; no credential or data 
 **Introduced by:** unknown
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
+**Triage:** patch → v1.50.1 — operator, groom 2026-12-13 ("go with your suggestion")
+**Branch:** k3d-manager-v1.50.1
 **Waiting on:** investigation — since 2026-12-10
 **Prior art:** not run (embeddings store unreachable); grep of docs/bugs and docs/security for public Grafana metrics
 found no match

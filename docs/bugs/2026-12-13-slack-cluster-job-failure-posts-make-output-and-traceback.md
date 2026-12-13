@@ -1,11 +1,13 @@
 # A failed cluster job posts raw make output and a Python traceback to Slack
 
-**Status:** OPEN — captured, not triaged
+**Status:** OPEN — captured, triaged 2026-12-13
 **Priority:** P2 (proposed)
 **Introduced by:** pre-existing
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-13
+**Triage:** fix now → v1.50.0 — operator, groom 2026-12-13 ("go with your suggestion")
+**Branch:** k3d-manager-v1.50.0
+**Waiting on:** dispatch — since 2026-12-13
 **Prior art:** `docs/bugs/2026-10-15-cluster-down-short-job-no-slack-output.md` — read, the opposite complaint (no output at all): the plain line must still say how it ended
 
 ## What happened

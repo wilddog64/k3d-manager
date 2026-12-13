@@ -1,11 +1,13 @@
 # codex_dispatch_project.bats P2 and P4 fail under /bin/bash 3.2 (pass under bash 5)
 
-**Status:** OPEN — captured, not triaged
+**Status:** OPEN — captured, triaged 2026-12-13
 **Priority:** P3 (proposed; Neon classifies) — test-only; CI runs bash 5
 **Introduced by:** unknown (file last changed by 2245f70f, advisory prior-art lookup)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-07
+**Triage:** patch → v1.50.1 — operator, groom 2026-12-13 ("go with your suggestion")
+**Branch:** k3d-manager-v1.50.1
+**Waiting on:** dispatch — since 2026-12-13
 **Prior art:** not run (Pass 2 identifier grep `codex_dispatch_project` found no doc)
 
 ## What happened

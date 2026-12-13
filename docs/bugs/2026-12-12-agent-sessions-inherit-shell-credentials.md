@@ -1,11 +1,13 @@
 # Agent sessions inherit credentials from the login shell, so one failing test can print them
 
-**Status:** OPEN — captured, not triaged
+**Status:** OPEN — captured, triaged 2026-12-13
 **Priority:** P2 (proposed; security, never below P2)
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-12
+**Triage:** patch → v1.50.1 — operator, groom 2026-12-13 ("go with your suggestion")
+**Branch:** k3d-manager-v1.50.1
+**Waiting on:** dispatch — since 2026-12-13
 **Prior art:** not run on the hub index (operator away); exact slug: none; grep for inherited credentials in the environment read for overlap at triage
 
 ## What happened

@@ -5,6 +5,7 @@
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
+**Triage:** fix now → v1.50.0 — operator, groom 2026-12-13 ("go with your suggestion")
 **Waiting on:** dispatch — after child 1 lands and intent is approved
 **Prior art:** the parent doc (rev 2 held this child) — read, same root cause
 

@@ -2,7 +2,9 @@
 
 **Status:** OPEN
 **Priority:** P3 (proposed)
-**Waiting on:** operator decision — since 2026-12-13
+**Triage:** patch → v1.50.1 — operator, groom 2026-12-13 ("go with your suggestion")
+**Branch:** k3d-manager-v1.50.1
+**Waiting on:** dispatch — since 2026-12-13
 **Introduced by:** unknown
 **Should have been caught by:** none
 **Introducing change reviewed:** unknown

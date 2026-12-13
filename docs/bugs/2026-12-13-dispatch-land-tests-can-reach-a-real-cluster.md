@@ -1,11 +1,13 @@
 # The land test command can reach a real cluster
 
-**Status:** OPEN — captured, not triaged
+**Status:** OPEN — captured, triaged 2026-12-13
 **Priority:** P2 (proposed; security track)
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-13
+**Triage:** fix now → v1.50.0 — operator, groom 2026-12-13 ("go with your suggestion")
+**Branch:** k3d-manager-v1.50.0
+**Waiting on:** dispatch — since 2026-12-13
 **Prior art:** `docs/bugs/2026-11-12-test-hygiene-batch-tripwire-host-writes-and-fresh-clone.md` — read, different root cause (tests that wrote to the host; here the runner that has no guard)
 
 ## What happened

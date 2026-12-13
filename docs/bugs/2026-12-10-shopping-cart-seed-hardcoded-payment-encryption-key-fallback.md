@@ -5,7 +5,9 @@
 **Introduced by:** 6ce5ef1f (2026-04-04, `bin/acg-up` seed); carried into `scripts/plugins/shopping_cart.sh` (f8bad52d, 2026-05-28); kept as the fallback branch by f28a4539 (the 2026-09-20 fix)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-10
+**Triage:** patch → v1.50.1 — operator, groom 2026-12-13 ("go with your suggestion")
+**Branch:** k3d-manager-v1.50.1
+**Waiting on:** dispatch — since 2026-12-13
 **Prior art:** docs/bugs/2026-09-20-seed-clobbers-real-payment-secrets.md (exact-slug + manual read; find-similar-docs not run: embeddings credential unavailable, Keychain rc 36) — read, same line named at :72-75 as "hardcoded shared secret"; that fix stopped the overwrite but kept the literal as the fallback
 
 ## Finding (Claude, adversary-checks slice 1 triage, m4, 2026-12-10)

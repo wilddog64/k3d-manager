@@ -1,11 +1,13 @@
 # codex_dispatch_ledger.bats "S1 open advisory gates do not block resume, land, or a new task" fails under load
 
-**Status:** OPEN — captured, not triaged
+**Status:** OPEN — captured, triaged 2026-12-13
 **Priority:** P3 (proposed; Neon classifies at triage) — test-only flake
 **Introduced by:** unknown
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-11
+**Triage:** patch → v1.50.1 — operator, groom 2026-12-13 ("go with your suggestion")
+**Branch:** k3d-manager-v1.50.1
+**Waiting on:** dispatch — since 2026-12-13
 **Prior art:** `docs/issues/2026-11-07-copilot-pr156-review-findings.md:48` (grep) — read, different failure (commit at line 384 then)
 
 ## What happened

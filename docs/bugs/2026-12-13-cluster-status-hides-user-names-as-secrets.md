@@ -1,11 +1,13 @@
 # Cluster status hides ordinary words such as a user name as if they were secrets
 
-**Status:** OPEN — captured, not triaged
+**Status:** OPEN — captured, triaged 2026-12-13
 **Priority:** P3 (proposed)
 **Introduced by:** pre-existing
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-13
+**Triage:** carry → v1.51.0 — operator, groom 2026-12-13 ("go with your suggestion")
+**Branch:** k3d-manager-v1.51.0
+**Waiting on:** dispatch — since 2026-12-13
 **Prior art:** `docs/bugs/2026-10-07-ask-docs-redacts-iso-dates-as-phone.md` — read, different root cause (a pattern, not a registered value)
 
 ## What happened

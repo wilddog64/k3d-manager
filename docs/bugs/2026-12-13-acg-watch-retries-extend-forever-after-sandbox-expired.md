@@ -1,11 +1,13 @@
 # The hub tries to extend an expired sandbox every 30 minutes
 
-**Status:** OPEN — captured, not triaged
+**Status:** OPEN — captured, triaged 2026-12-13
 **Priority:** P3 (proposed)
 **Introduced by:** pre-existing
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-13
+**Triage:** carry → v1.51.0 — operator, groom 2026-12-13 ("go with your suggestion")
+**Branch:** k3d-manager-v1.51.0
+**Waiting on:** dispatch — since 2026-12-13
 **Prior art:** `docs/bugs/2026-11-18-federate-acg-targetdown-fires-for-days-after-sandbox-gone.md` (mentions the same files) and `docs/bugs/2026-12-01-acg-extend-swallows-cdp-error-launches-doomed-second-chrome.md` — read, different root cause
 
 ## What happened

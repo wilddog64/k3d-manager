@@ -1,10 +1,12 @@
 # Codex /ask commands bypass the wrapper, so they leave no audit record
 
-**Status:** OPEN — captured, not triaged (security standing track)
+**Status:** OPEN — captured, triaged 2026-12-13 (security standing track)
 **Priority:** P2 (proposed; security finding, never below P2; Neon classifies)
 **Introduced by:** pre-existing
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
+**Triage:** patch → v1.50.1 — operator, groom 2026-12-13 ("go with your suggestion")
+**Branch:** k3d-manager-v1.50.1
 **Waiting on:** investigation — since 2026-12-07 (prove `codex exec --json` event output on the deployed codex version)
 **Prior art:** docs/bugs/2026-12-07-ask-allowed-commands-not-audited.md (read) — same gap for the claude agent; its fix
 spec (`docs/plans/v1.49.0-fix-ask-command-audit-log.md`) logs every command the wrapper sees, but codex never calls the

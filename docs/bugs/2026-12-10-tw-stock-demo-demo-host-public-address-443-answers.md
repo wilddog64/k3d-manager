@@ -5,6 +5,7 @@
 **Introduced by:** unknown
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown
+**Triage:** operator action, no release — operator, groom 2026-12-13 ("go with your suggestion")
 **Waiting on:** operator decision — since 2026-12-10
 **Prior art:** none above threshold (exact-slug glob; find-similar-docs not run: Keychain rc 36 in this shell)
 

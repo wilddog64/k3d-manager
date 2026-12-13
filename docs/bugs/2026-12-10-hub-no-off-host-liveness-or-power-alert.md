@@ -5,6 +5,8 @@
 **Introduced by:** pre-existing
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
+**Triage:** patch → v1.50.1 — operator, groom 2026-12-13 ("go with your suggestion")
+**Branch:** k3d-manager-v1.50.1
 **Waiting on:** investigation — since 2026-12-10
 **Prior art:** not run (embeddings credential unavailable this session; exact-slug glob found no match)
 

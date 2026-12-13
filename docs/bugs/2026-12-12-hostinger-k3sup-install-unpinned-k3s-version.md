@@ -5,6 +5,8 @@
 **Introduced by:** pre-existing (`_hostinger_k3sup_install`, never pinned)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
+**Triage:** fix now → v1.50.0 — operator, groom 2026-12-13 ("go with your suggestion")
+**Branch:** k3d-manager-v1.50.0
 **Waiting on:** dispatch — since 2026-12-12
 **Prior art:** docs/bugs/archive/2026-08-20-pre-v1.26/2026-07-19-k3sup-pin-k3s-version-channel-resolver-outage.md (grep `k3s-version`) — read, same fix pinned only the ACG path (`shopping_cart.sh`)
 **Fix spec:** [`v1.50.0-security-public-exposure-c2-api-via-ssh-tunnel.md`](../plans/v1.50.0-security-public-exposure-c2-api-via-ssh-tunnel.md) (Change item 1)

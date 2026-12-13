@@ -6,7 +6,9 @@ unplug, low-battery or iMessage notice; workaround: promote a ref that contains 
 **Introduced by:** 2026-12-10 install on m5 from an unpromoted checkout (power watch E3, ~17:40 PST)
 **Should have been caught by:** deploy step
 **Introducing change reviewed:** no
-**Waiting on:** operator decision — since 2026-12-10 (promote now, or uninstall on m5 until the release promotes)
+**Triage:** fix now → v1.50.0 — operator, groom 2026-12-13 ("go with your suggestion")
+**Branch:** k3d-manager-v1.50.0
+**Waiting on:** live check — since 2026-12-13 (the hub checkout at 3c01b48d contains the watcher; confirm the agent runs)
 **Prior art:** not run (embeddings store unreachable: context `k3d-k3d-cluster` missing); exact-slug glob and a grep of
 docs/bugs for deploy/hub + LaunchAgent found no match
 

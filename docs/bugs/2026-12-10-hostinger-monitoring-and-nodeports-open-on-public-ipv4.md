@@ -8,6 +8,8 @@ operator's home network; P0 stands unless a second vantage point shows a provide
 `shopping-cart-infra/data-layer/minio/service.yaml`, the `shopping-cart-order` and `shopping-cart-product-catalog` apps)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
+**Triage:** fix now → v1.50.0 — operator, groom 2026-12-13 ("go with your suggestion")
+**Branch:** k3d-manager-v1.50.0
 **Waiting on:** dispatch — since 2026-12-11
 **Blockers:** child c1 (tunnels on loopback) and c2 (route via tunnel; needs a k3s tls-san change by the operator) — Claude, then Luna; MinIO credential rotation — operator. Done: children a, b1-b3 LIVE-VERIFIED incl. cloudflared E2.
 **Prior art:** not run (embeddings store unreachable); grep of docs/bugs, docs/security and docs/issues for the NodePort

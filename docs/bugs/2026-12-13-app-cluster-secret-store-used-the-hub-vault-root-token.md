@@ -5,7 +5,8 @@
 **Introduced by:** 1a8307c6
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-13
+**Triage:** fix now → v1.50.0 — operator, groom 2026-12-13 ("go with your suggestion")
+**Waiting on:** fix running — since 2026-12-13
 **Branch:** `k3d-manager-v1.50.0`
 **Prior art:** `docs/bugs/2026-07-12-vault-per-context-auth-mount-phase1.md` (exact-slug pass and grep; similarity search not available on this Mac) — wrote the read-only policy this store never used
 

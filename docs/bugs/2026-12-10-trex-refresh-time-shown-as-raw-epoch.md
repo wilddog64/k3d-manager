@@ -5,6 +5,7 @@
 **Introduced by:** t-rex@b92ed096 (child B)
 **Should have been caught by:** spec
 **Introducing change reviewed:** yes (Neon)
+**Triage:** t-rex, next release — operator, groom 2026-12-13 ("go with your suggestion")
 **Waiting on:** operator decision — since 2026-12-10
 **Prior art:** not run (embeddings credential unavailable this session; exact-slug glob found no match)
 

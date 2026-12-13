@@ -5,6 +5,7 @@
 **Introduced by:** unknown (the m4 Keychain item `k3dm-slack-webhook` holds a URL Slack rejects; first seen 2026-11-17)
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown
+**Triage:** operator action, no release — operator, groom 2026-12-13 ("go with your suggestion")
 **Waiting on:** operator decision — since 2026-12-08 (re-seed the m4 Keychain item; Claude never reads or enters it)
 **Prior art:** `docs/bugs/2026-11-06-hermes-slack-webhook-item-still-holds-revoked-url.md` (manual) — same `no_service` reply on the hub's item; `docs/bugs/2026-11-14-dispatch-stall-a-detector.md` (manual) — the detector this notice belongs to; `make find-similar-docs` not run
 

@@ -5,6 +5,7 @@
 **Introduced by:** pre-existing (README tailnet-policy step since child A; tag:k3dm-mac from k3d-manager v1.46.0 break-glass policy)
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
+**Triage:** tw-stock-demo, next release — operator, groom 2026-12-13 ("go with your suggestion")
 **Waiting on:** operator decision — since 2026-12-10
 **Prior art:** none above threshold (exact-slug glob; find-similar-docs not run: embeddings credential unavailable, Keychain rc 36)
 

@@ -1,11 +1,11 @@
 # Model price file still holds Argon's pre-2026-12-01 rate
 
-**Status:** OPEN — captured, not triaged
+**Status:** CLOSED — won't-fix, the feature or model is retired (operator, groom 2026-12-13 ("go with your suggestion")); reopen with a Recurrence section if it matters again
 **Priority:** P3 (proposed) — Argon is retired (2026-12-01), so only cost figures for any Argon run after that date are low
 **Introduced by:** pre-existing (the file's own note records the change date; nobody applied it)
 **Should have been caught by:** none
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-08
+**Triage:** close, won't-fix — operator, groom 2026-12-13 ("go with your suggestion")
 **Prior art:** exact-slug and identifier greps (docs/bugs, docs/issues): none; `make find-similar-docs` not run (m4, no local index)
 **Filed:** 2026-12-08
 

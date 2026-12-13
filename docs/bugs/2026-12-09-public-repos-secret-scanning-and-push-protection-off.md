@@ -5,6 +5,7 @@
 **Introduced by:** pre-existing (repo defaults; scanning was turned on repo by repo, never across the account)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
+**Triage:** operator action, no release — operator, groom 2026-12-13 ("go with your suggestion")
 **Waiting on:** operator decision — since 2026-12-09 (approve enabling scanning + push protection on every public repo; repo settings change)
 **Prior art:** none by exact slug (`*secret-scan*`, `*push-protection*`); related: ideas row 2026-12-07 "Trust inventory and blast-radius review" (zero-trust step 1). Similarity pass not run (embeddings credential rc 36).
 **Category:** security, OWASP A02 / A05; zero-trust track step 1

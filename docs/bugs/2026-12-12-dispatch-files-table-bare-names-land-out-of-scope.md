@@ -1,11 +1,13 @@
 # Dispatch accepts bare file names in a spec's `## Files` table, then land refuses them as out of scope
 
-**Status:** OPEN — captured, not triaged
+**Status:** OPEN — captured, triaged 2026-12-13
 **Priority:** P3 (proposed; Neon classifies)
 **Introduced by:** pre-existing
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-12
+**Triage:** patch → v1.50.1 — operator, groom 2026-12-13 ("go with your suggestion")
+**Branch:** k3d-manager-v1.50.1
+**Waiting on:** dispatch — since 2026-12-13
 **Prior art:** not run (identifier grep: no doc on bare names in `## Files`; memory note `reference_dispatch_land_start_resume_gotchas.md` records the 2026-11-18 dirused occurrence)
 
 ## What happened
