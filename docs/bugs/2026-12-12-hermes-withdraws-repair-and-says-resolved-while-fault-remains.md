@@ -1,6 +1,6 @@
 # Hermes says "resolved" and withdraws a repair while the fault is still there
 
-**Status:** OPEN — fix spec rev 7 DRAFT, 2026-12-13 (Claude); rev 6 failed blind review again (Astra: B and C not ready; Fable: B and C ready with fixes), rev 7 turns every reproduced finding into a permanent test and fixes it; the rev 3 review: rev 3 failed blind review (Astra: A, B and C not ready; Fable: A and B ready with fixes, C not ready), rev 4 turned every reproduced failure into a permanent test; proven offline on a prototype (three children, 144 net new cases, 83 mutants); evidence intents not yet approved
+**Status:** OPEN — fix spec rev 8 DRAFT, 2026-12-13 (Claude); rev 7 failed blind review (Astra: A ready with fixes, B and C not ready; every reproduced sequence is now a permanent test and fixed except the four listed under Known limits); rev 6 failed blind review again (Astra: B and C not ready; Fable: B and C ready with fixes); the rev 3 review: rev 3 failed blind review (Astra: A, B and C not ready; Fable: A and B ready with fixes, C not ready), rev 4 turned every reproduced failure into a permanent test; proven offline on a prototype (three children, 166 net new cases); evidence intents not yet approved
 **Priority:** P2 (proposed; Neon classifies)
 **Introduced by:** pre-existing
 **Should have been caught by:** review
@@ -82,6 +82,24 @@ Rev 3 kept that design, and its review found the defects below: a 12 hour limit 
 | Fable N7: A "safe in the repo" depends on where Hermes runs | stated: do not hub-deploy A without B, or B without C | none |
 | Astra, Fable: the closing notes bookkeeping | coordinator cut it (ruling): closing notes, replacement mark, ten entry limit | none |
 
+## Findings of the rev 7 review (Astra) and the test that now covers each
+
+| Finding | Closed by | Test |
+|---|---|---|
+| 1 BLOCKING: a known change leaves the first button usable (r7: another key missing in between; r6: slow SQL one, none, one) | A: the snapshot carries `slow_sql`, `db_large`, `cosign_missing`, `few_unsynced`; all ten preconditions checked | A test 22; B tests 13 |
+| 2 BLOCKING: a failed save right after a replacement card revives the older card | not fixed: known limit (the older card runs only if the readings match it again) | none |
+| 3 BLOCKING: an interrupted guard runs again when the incident resolves | C: interrupted attempts are remembered separately and released only by a clean healthy reading | C tests 13, 14, 15 |
+| 4 BLOCKING: a command line approval and a poll overlap and run the repair twice | C: one lock, taken before the state is loaded | C test 19 |
+| 5 BLOCKING: a new repair erases the interrupted record | C: reported first, never overwritten, a press meanwhile refused | C test 16 |
+| SHOULD: CI listed as cleared in its first failing polls | C: the correlator counts a debouncing sensor as still running | C test 18 |
+| SHOULD: r10's attempt can end when a namespace was unreadable | not fixed: known limit | none |
+| SHOULD: false attribution after an interrupted repair; older attempt's time for the 15 minute note | C: result unknown; no note for an interrupted attempt | C test 17 |
+| SHOULD: a stopped notice can repeat if the save after it fails | not fixed: known limit (the repair is never rerun) | C test 20 |
+| SHOULD: the relay can discard a newer press for the same action id | existing Worker behaviour, outside this change: to be filed as its own bug | none |
+| SHOULD: the command line overstates recovery | B: `post_repair_fault`; cleared only for a positive reading | B test 14 |
+| SHOULD: the missing-nonce test bypasses the real fetch | A: the test reads through `fetch_approvals`; M11 narrowed | A test 7 |
+| Crash matrix: 13 of 24 save-point cases never hit their failure, and the test could not tell | C: every case asserts its failure fired; non-existent save points removed; process death separated from a failed save; a failure right after a delivered notice added | C test 6, 20 |
+
 ## Findings of the rev 2 reviews, and where each is closed
 
 (Unchanged from rev 4; tests in the child docs that still exist keep their numbers where the test was kept.)
@@ -94,38 +112,40 @@ Rev 3 kept that design, and its review found the defects below: a 12 hour limit 
 | r2 | reachability `verdict`, `failed_hosts`; node_pressure `problems`; data_layer status | `failed_hosts` order and set are stable for one fault; node_pressure `unreadable` flips on a transient context failure; incident capture A2 adds per-host `hosts` (codes, latency) | `verdict`, `failed_hosts` (picks the r2 target), `problems` | node_pressure `unreadable`, reachability `hosts` | cases `node_pressure unreadable`, `reachability hosts` (volatile), `failed host identity` (identity) |
 | r3 | reachability | as r2 | `verdict`, `failed_hosts` | `hosts` | same cases |
 | r4 | ci `repo`, `run_id`, `run_url`, `conclusion` | a new run is a new fault; for the same run they do not change | all | none | the run 7 then 8 then 7 sequence |
-| r5, r6 | kine | `state_db_bytes`, `slow_sql_count`, `last_compaction_ts` change on every poll; `compaction_failed`, `stale_acg_registration` are the fault; `compaction_recent` can flip, but an existing test (`test_r5_approval_survives_kine_counters_moving_between_cycles`) pins it in the digest | `compaction_failed`, `stale_acg_registration`, `compaction_recent` | the three counters (already excluded before this change) | cases `kine counters` (volatile), `compaction flag` (identity) |
-| r7 | eso (status), vault_seal `pods` | `name`, `sealed`, `initialized` are the fault; `active` (leader) flips on election | `name`, `sealed`, `initialized` | `active` | case `vault leader flag` |
+| r5, r6 | kine | `state_db_bytes`, `slow_sql_count`, `last_compaction_ts` change on every poll; `compaction_failed`, `stale_acg_registration` are the fault; `compaction_recent` can flip, but an existing test (`test_r5_approval_survives_kine_counters_moving_between_cycles`) pins it in the digest | `compaction_failed`, `stale_acg_registration`, `compaction_recent`, and (rev 8) the yes/no facts `slow_sql` and `db_large` | the numbers of the three counters | cases `kine counters` (volatile), `compaction flag` (identity), A test 22 (facts) |
+| r7 | eso (status and, rev 8, two facts from its evidence), vault_seal `pods` | `name`, `sealed`, `initialized` are the fault; `active` (leader) flips on election | `name`, `sealed`, `initialized`, `cosign_missing`, `few_unsynced` | `active`; the unsynced count and the other key names | case `vault leader flag`, A test 22, B test 13 |
 | r8 | hostnet_drift `drifted` items | `namespace`, `pod`, `pod_ip`, `node_ip`, `owner_kind` are the fault and the repair target; order can vary, so lists are sorted | all | none (order only) | cases `hostnet pod identity`, and the pods-changed sequence |
 | r9 | values_branch `expected`, `stale` (app, revision) | `checked`, `tracking_head`, `stale_apps` are counts or derived values that move when an app is added or a head moves; `stale` order can vary | `expected`, `stale` | `checked`, `tracking_head`, `stale_apps` | cases `values_branch counts`, `values_branch order`, `stale app identity` |
 | r10 | superseded_jobs `context`, `jobs` (namespace, name, cronjob) | `failed_at` is a timestamp; `unreadable` flips on a transient failure | `context`, `jobs` identity | `failed_at`, `unreadable` | cases `superseded job failed_at`, `superseded job identity` |
 
+Rev 8: every precondition of the ten repairs was checked once against the snapshot (table in child A, under its field stability section). Only r5 (database size), r6 (slow SQL count) and r7 (missing key, from free text) tested a fact the digest dropped; each is now a yes/no fact in the digest.
+
 ## Evidence
 
-Prototype: `/private/tmp/claude-501/s/637390814052/scratchpad/v5/` (`base` = `e04a6aac`, tags `rA7`, `rB7`, `rC7`). All in git-initialised clones, run one at a time with `nice`, `PYTHONDONTWRITEBYTECODE=1` and the three credential variables unset:
+Prototype: `/private/tmp/claude-501/s/637390814052/scratchpad/h8/` (`base` = `e04a6aac`, tags `rA8`, `rB8`, `rC8`; the rev 7 tags are in the older clone `v5`). All in git-initialised clones, run one at a time with `nice`, `PYTHONDONTWRITEBYTECODE=1` and the three credential variables unset:
 
 | Stage | Hermes suite plus `test_host_status.py` and `test_cloud_approval.py` (one pytest process) | Net new cases | New cases red pre-fix (previous revision tag plus the new test files) | Mutants |
 |---|---|---|---|---|
 | base e04a6aac | 595 passed | | | |
-| A | 628 passed | 33 | 3 red | 2 new; 15 older still red |
-| B | 663 passed | 35 | 12 red (9 B, 3 A) | 11 new; 22 older still red |
-| C | 739 passed | 76 | 31 red; 6 of the 27 crash matrix cases red, the rest are controls | 17 new; 16 older still red |
+| A | 629 passed | 34 | 1 red (the snapshot test) | 6 new; 17 older still red |
+| B | 670 passed | 41 | 7 red (6 B cases and A's snapshot test) | 1 new; the rev 7 B mutants still red (B2 equivalent) |
+| C | 761 passed | 91 | 23 red on `rC7` (16 C cases, the 6 B cases and A's snapshot test); the crash matrix cases are controls or rewrites | 16 new; the rev 7 C mutants still red |
 
-Mutants: 30 new rev 7 mutants (29 red, B2 equivalent) and 53 of the 75 rev 6 mutants still apply and are red; 22 no longer apply (their code was removed with the closing notes, the migration seed and the special cases: B2, B4, B5, B6, B9, B10, B11, B12, C1, C3, C4, C7, D8 to D16, D22).
+Mutants: 23 new rev 8 mutants (6 in A, 1 in B, 16 in C), one at a time on the rev 8 tree: all red. The 30 rev 7 mutants were rerun on the rev 8 tree: 29 red, B2 equivalent (B8 was re-anchored to the new notice code). The older rev 6 mutants (53 of 75 still applied in rev 7) were not rerun in rev 8.
 
-**Fuzzer** (Fable's random history fuzzer, extended to rev 7: it checks the button rule, that no press runs twice, a new nonce after a refused press, message truth, ruling 9, delivery bookkeeping, and the crash profile): 2,000 histories on C: zero violations. Hits found on the way and how each ended: a refused press that cleared the card marks made an offer vanish without a trace, which was a real defect in my first rev 7 code, fixed (`approve` changes only the nonce); five GUARD_RAN_TWICE_WITHOUT_RESOLVE hits were checked one by one: the oracle did not know ruling 9, and in each case the fault was clean healthy with no incident open between the two runs (the oracle now requires exactly that; continued state from older stages needs the migrated attempt to end on a clean reading); the closing-note rules (565 mismatches) were removed from the oracle with the notes. Stage runs, 300 histories each: A shows only rules owned by later stages (offers not shown and duplicate cards belong to B, repeated runs and "cleared while a rerun runs" to C); B shows only the rules owned by C; both are why A must not be deployed without B, or B without C. Continuing state from base, A and B, 150 histories each on C: zero violations. The oracle wrongly flags nothing now; the one oracle correction for imported state (a pre-upgrade automatic attempt is a human attempt with no action ids) is written in the fuzzer. Deliberate breakages caught by the fuzzer (300 histories each): button rule always matches (8 violations), no stale-nonce drop (1,200), attempt never holds back (2,340), refused press keeps nonce (325 in 600 histories, after I added that rule). Not caught by the fuzzer, only by tests: no save before run (the crash matrix test), ci pending (the fuzzer mocks the sensors), the guard locked forever (unit test).
+**Fuzzer** (Fable's random history fuzzer, extended to rev 7: it checks the button rule, that no press runs twice, a new nonce after a refused press, message truth, ruling 9, delivery bookkeeping, and the crash profile): 1,000 histories on C (default profile; rev 8 run: 9,553 repair runs, 328 automatic, 27,066 cards): zero violations; the rev 7 run was 2,000. Hits found on the way and how each ended: a refused press that cleared the card marks made an offer vanish without a trace, which was a real defect in my first rev 7 code, fixed (`approve` changes only the nonce); five GUARD_RAN_TWICE_WITHOUT_RESOLVE hits were checked one by one: the oracle did not know ruling 9, and in each case the fault was clean healthy with no incident open between the two runs (the oracle now requires exactly that; continued state from older stages needs the migrated attempt to end on a clean reading); the closing-note rules (565 mismatches) were removed from the oracle with the notes. Stage runs, 300 histories each: A shows only rules owned by later stages (offers not shown and duplicate cards belong to B, repeated runs and "cleared while a rerun runs" to C); B shows only the rules owned by C; both are why A must not be deployed without B, or B without C. Continuing state from base, A and B, 150 histories each on C: zero violations. The oracle wrongly flags nothing now; the one oracle correction for imported state (a pre-upgrade automatic attempt is a human attempt with no action ids) is written in the fuzzer. Deliberate breakages caught by the fuzzer (300 histories each): button rule always matches (8 violations), no stale-nonce drop (1,200), attempt never holds back (2,340), refused press keeps nonce (325 in 600 histories, after I added that rule). Not caught by the fuzzer, only by tests: no save before run (the crash matrix test), ci pending (the fuzzer mocks the sensors), the guard locked forever (unit test).
 
-A third profile that kills the process at every save point of a poll (`FUZZ_PROFILE=savecrash`) is NOT triaged to zero: its oracle does not yet model a poll that died after a repair ran (it collapses two outcomes of one action id, and does not record runs of a crashed poll), so its hits (for example 48 `UNFIXED_NOTE_*` and 7 `GUARD_RAN_TWICE` in 600 histories) are oracle gaps I checked in two seeds (0 and 20) and did not check further. The crash property is instead proved exhaustively by `test_crash_matrix` (27 cases: every save point 1 to 8 and the death between start and result, for Slack, the command line and the guard). The plain crash profile (death before the final save) is clean: 500 histories, zero hits.
+The crash profile (`FUZZ_PROFILE=savecrash`) had an untriaged oracle; rev 8 replaces it by `test_direct`, which records every repair start from inside the runner (what is on disk at that moment) and checks: saved first; never started over an unreported interrupted record; started again only after a clean healthy reading since the first start, with no exemption after an interrupted start. 1,000 histories: 8,929 starts, 1,886 of them a repeat start of the same repair, 6,382 simulated crashes, zero violations. It is red on `rC7` (10 and 7 hits in 60 histories for the two interrupted-attempt rules). `test_fuzz` skips that profile now. The crash property is also proved by the crash matrix (25 cases, each asserting that its failure fired) and the dedicated test of a death right after the stopped notice. State written by the base, A and B (r8 attempted, r6 open) was loaded by C: r8 held, r6 renewed, r8 released after a clean reading and offered again when the fault returned (3 shapes, each run once; the 150-history continued-state fuzz of rev 7 was not rerun).
 
-The permanent fixed-seed version is `test_offer_fuzz.py` (100 histories, about 5 seconds). Real code size (production files only, net added lines over the base, `git diff --numstat` of `bin` and `scripts/lib`): rev 7 is +370 added and 86 removed, net 284 (A 58, A+B 154, A+B+C 284); rev 6 was 283.
+The permanent fixed-seed versions are `test_offer_fuzz.py::test_fuzz` (100 histories, about 5 seconds) and `test_direct` (60 histories, about 4 seconds). Real code size (production files only, net added lines over the base, `git diff --numstat` of `bin` and `scripts/lib`): rev 8 is +440 added and 90 removed, net 350 (A 70, A+B 167, A+B+C 350); rev 7 was 284 (58, 154, 284).
 
 ## Fresh-copy check
 
-The blocks of each child were re-applied in order on a fresh git-initialised copy of `e04a6aac`, with the three credential variables unset: child A 28 edits and files, 628 passed, ruff clean, tree byte-identical to tag `rA7`; child B 16 more, 663 passed, ruff clean, identical to `rB7`; child C 30 more, 739 passed, ruff clean, identical to `rC7`.
+The blocks of each child were re-applied in order on a fresh git-initialised copy of `e04a6aac`, with the three credential variables unset: child A 27 edits and 2 new files, 629 passed, ruff clean, tree byte-identical to tag `rA8`; child B 16 more edits and 1 new file, 670 passed, ruff clean, identical to `rB8`; child C 31 more edits and 2 new files, 761 passed (run on the final copy), ruff clean, identical to `rC8`. The check parses the doc's own blocks, so a block that no longer matches fails it.
 
 ## Existing tests changed
 
-Child A: three drain tests, `test_recommended_line_on_text_card`, `test_drain_unknown_action_drops_and_deletes` (stubs the summary post), the foreign-nonce test of its own file. Child B: removes `test_resolved_lists_withdrawn_and_clears` and `test_resolved_poll_ends_an_offer_whose_fault_cleared_and_records_it_once`; two resolved-text tests compare with `startswith`; A's r2 test expects `refused`. Child C: renames `test_approve_refuses_second_action_for_already_attempted_key` and adds one test to `test_repairs.py`.
+Child A: the foreign-nonce test of its own file now reads through the real fetch, three drain tests, `test_recommended_line_on_text_card`, `test_drain_unknown_action_drops_and_deletes` (stubs the summary post), the foreign-nonce test of its own file. Child B: removes `test_resolved_lists_withdrawn_and_clears` and `test_resolved_poll_ends_an_offer_whose_fault_cleared_and_records_it_once`; two resolved-text tests compare with `startswith`; A's r2 test expects `refused`. Child C: renames `test_approve_refuses_second_action_for_already_attempted_key` and adds one test to `test_repairs.py`; the rev 7 crash matrix is rewritten (its assertion is kept in a stronger form).
 
 ## Operator answers (recorded 2026-12-12)
 
@@ -135,33 +155,35 @@ Child A: three drain tests, `test_recommended_line_on_text_card`, `test_drain_un
 - Buttons of a still-open repair keep working.
 - High-impact repairs (r5, r6, r9, r10) stop accepting a button 12 hours after the first offer.
 
-## Behaviours the operator has not explicitly decided
+## Questions for the operator
 
-Plain words; each ships as the recommendation and is one rule.
+Twelve rules. Each ships as its recommended answer; the operator confirms or changes it. Plain words, one rule each.
 
-1. A repair attempt covers one target (one CI run, one host); running a second target does not release the first. r8 fixes every drifted pod with one command, so a different pod is not offered either until the sensor is healthy again.
-2. Any change in what was shown (pods, CI run, host, label) ends the old button; the new offer gets a new card. A set that changes on every check gives a card on every check, up to 12 an hour.
-3. A gap of more than 30 minutes between checks, or a new Hermes build, or (for r9) a moved deploy branch, ends the old button. At 12 hours the old button of the four high-impact repairs (r5, r6, r9, r10) stops and a new card with a new 12 hours follows while the fault stands.
-4. Two repairs that qualify together get two cards; a Slack press replaces the whole message.
-5. Nothing is said when an old card ends. The old card stops working; a press on it is answered with why and with the current offer (or that none is open). A fault that cleared outside an incident leaves the old card on screen; a press is refused, which is enough even for the high-impact repairs.
-6. Missing data: an offer whose sensor has no data stays without buttons and is never called cleared. It does not renew its time, so it still ends at 30 minutes (12 hours for the high-impact ones). A press on it is refused, uses up the Slack button, and the offer gets a new button and card once the data is back. If another reading proves the fault ended, the old approval is dead for good, even while a sensor is still missing.
-7. "Recovered" means every sensor of the repair's fault reported a clean healthy reading; unknown, still-debouncing or different readings never count, and a CI rerun still running counts as not recovered.
-8. A human attempt survives the resolve of an unrelated incident; the automatic Kine guard's attempt ends when the incident resolves, or on a clean healthy reading when no incident is open. The command line is refused for a held-back repair the same way.
-9. The "did not fix it" note comes once, 15 minutes after an attempt, as text, only while the fault still holds, and again next check if the post failed. Without it a repair that did nothing would leave a broken system and nobody told.
-10. The automatic Kine guard runs at most once per incident. Whether it may run again right after an incident resolves while the fault stands (it does today) is not decided; with a clean healthy reading outside an incident it may run again (rev 7).
-11. A press only reads: it never opens or resolves an incident, runs the guard or posts anything but its own result.
-12. If the interactive card cannot be posted, or no approval drain is set up, the offer is posted once as plain text with the command line approve step; no card follows for that offer.
-13. The command line approves the current offer for an id, not the card it was printed on; an old command line can approve a newer snapshot with the same id (the id only encodes the command).
-14. Slack Deny leaves the offer with no button until something changes; so does any refused press other than the no-data one.
-15. Every Hermes deploy ends every open button and posts new cards.
-16. If a repair is interrupted by a crash, it waits for a person: Hermes says once that it stopped while running it and never reruns it by itself. Rule to confirm.
-17. r1 and r4 offers exist silently outside an incident and can be approved from the command line; they get no card outside an incident, and a change after an incident resolved is silent.
-18. No follow-up is sent when the automatic repair fails or does not help beyond the one "Automatic Kine guard: failed" note.
-19. Two kinds of state from before the upgrade: an offer without stored readings is not kept; an attempted repair with no recorded ids holds back every offer of that key until clean.
+1. After a repair has been run, should Hermes hold back that same repair for the same target (the same CI run, host or set of pods) until the fault has cleared and come back, even when an unrelated incident ends in between? Recommended: yes. The pod-restart repair fixes every drifted pod with one command, so a different pod waits too.
+2. Should any change in what a card showed (other pods, another CI run or host, another missing key, slow database queries starting or stopping) end the old button and give a new card? Recommended: yes. A set that changes on every check gives a card on every check, up to 12 an hour.
+3. Should an old button also end after a gap of more than 30 minutes between checks, after any new Hermes version, and after the deploy branch moves; and for the four high-impact repairs (pausing the GitOps controller, restarting the hub, re-applying the application sets, deleting old failed jobs) 12 hours after the first offer, with a new card and a fresh 12 hours while the fault stands? Recommended: yes.
+4. When two repairs qualify together, should each get its own card, knowing that a button press in Slack replaces the whole message? Recommended: yes; the other repair stays valid and can be approved from the command line.
+5. When an old card ends, should Hermes say nothing? The old card stops working, and pressing it explains why and names the current offer or says none is open; a fault that cleared on its own leaves the dead card on screen. Recommended: yes, stay silent, because a note per ended card would be noisy.
+6. When an offer's readings go missing, should it stay without buttons, never be called cleared, and keep its time unrenewed, so it still ends after 30 minutes (and, for the four high-impact repairs, at the latest 12 hours after the first offer)? A press on it is refused and uses up the Slack button; a new button and card come when the data returns. Recommended: yes.
+7. Should "recovered" mean that every reading of the repair's fault is clean and healthy, so that missing data, readings still settling, a different fault or a CI rerun still running never count? Recommended: yes.
+8. May the optional automatic Kine guard that already ran run again when the incident it belonged to ends while the fault still stands, and after any clean healthy reading outside an incident? That is what happens today. Recommended: yes, at most once per incident.
+9. When a repair was interrupted by a crash, should Hermes say once that it stopped while running it and a person should check, never rerun it by itself, and not offer it again until it has seen the fault clean and healthy, even when the incident ended in between? Recommended: yes.
+10. Should the "did not fix it" note come once, 15 minutes after a repair was run, only while the fault still holds, as text? Recommended: yes; without it a repair that did nothing would leave a broken system and nobody told.
+11. Should Slack Deny leave the offer without a button until something changes, while any other refusal uses up that pending offer so that a later check that still qualifies can offer a new card? Recommended: yes.
+12. Should the command line approve the current offer for an id rather than the card it was printed on, so an old command line can approve a newer offer for the same command? Recommended: yes. The command line reads everything again before it runs; the alternative is to refuse an old command line whenever the offer changed.
+
+## Implementation guarantees (no operator answer needed)
+
+- A button press only reads: it never opens or resolves an incident, runs the guard or posts anything but its own result.
+- State from before the upgrade: an offer without stored readings is not kept; an attempted repair with no recorded ids holds back every offer of that key until its fault is clean; an offer stored by rev 7 is replaced at the next poll; states written by the base, A and B load (tested).
+- A repair is recorded and saved before it runs; if that save fails it does not run. One lock file covers the poll and the command line approval, so two of them can never run the same repair; a poll that finds it taken skips its round, and an approval waits at most 30 seconds, then refuses and runs nothing.
+- An interrupted repair is reported before anything new may start and is never overwritten; its result is called unknown in the resolved message.
+- The twelve hour limit and the expiry are checked last, right before the repair is recorded.
+- A press only runs against the offer that was shown; every repair still needs a human press and the same checks as before (apart from the opt-in guard).
 
 ## Policy questions
 
-Two choices in rev 7 were made by the coordinator and are recorded, not asked: closing notes are cut (an old card just stops working and a press is answered with the current offer), and a repair interrupted by a crash waits for a person. The operator should still confirm both; they are items 5 and 16 in the plain list above. Two behaviours differ from rev 2 and are shown in the intents rather than asked: an incident message lists already-shown offers as text without repeating their buttons, and two repairs that qualify together get two cards (a Slack button press replaces the whole message).
+Two choices in rev 7 were made by the coordinator and are recorded, not asked: closing notes are cut (an old card just stops working and a press is answered with the current offer), and a repair interrupted by a crash waits for a person. The operator should still confirm both; they are items 5 and 9 in the list above. Two behaviours differ from rev 2 and are shown in the intents rather than asked: an incident message lists already-shown offers as text without repeating their buttons, and two repairs that qualify together get two cards (a Slack button press replaces the whole message).
 
 ## Rulings I think are wrong or incomplete (with evidence)
 
@@ -180,8 +202,13 @@ Two choices in rev 7 were made by the coordinator and are recorded, not asked: c
 - A resolved message retried later uses the short form.
 - A sealed-Vault incident text still says "nothing to approve unless Vault is still sealed" next to an r8 card; the text comes from the correlator.
 - r3's failing host set is part of its card identity, so a changing set re-cards r3.
+- A save that fails right after a replacement card was delivered can leave the older card usable after a restart; it runs only if the readings match that older offer again (Astra finding 2, not fixed).
+- A stopped notice can repeat once if the save right after it fails; the repair is never rerun.
+- The attempt of r10 (deleting superseded jobs) can end when one namespace was unreadable, so the same repair can be offered again when it returns (not fixed).
+- The Slack relay deletes an approval by action id only, so a newer press for the same id that arrives between its list and its delete can be lost with the stale one. This is existing Worker behaviour, outside this change, and will be filed as its own bug.
+- A poll that holds the lock for a long time makes a command line approval refuse after 30 seconds; it can be tried again.
 - Do not hub-deploy A without B, or B without C: A alone leaves offers without their cards, B alone repeats repairs.
 
 ## What was run
 
-All commands were run on the Mac in the scratchpad prototype; none touched the hub, Slack or the network. Every command was started with the three credential variables unset. The stage suites, the pre-fix runs and all 75 mutants were run one at a time under `nice -n 15` with `PYTHONDONTWRITEBYTECODE=1`; each mutant was run against six Hermes test files (the three offer files, `test_approvals`, `test_repairs`, `test_hermes`), the stage suites against `scripts/tests/hermes`, `test_host_status.py` and `test_cloud_approval.py` in one process.
+All commands were run on the Mac in the scratchpad prototype; none touched the hub, Slack or the network. Every command was started with the three credential variables unset. The stage suites, the pre-fix runs and all mutants were run one at a time under `nice -n 15` with `PYTHONDONTWRITEBYTECODE=1`; each mutant was run against six Hermes test files (the three offer files, `test_approvals`, `test_repairs`, `test_hermes`), the stage suites against `scripts/tests/hermes`, `test_host_status.py` and `test_cloud_approval.py` in one process.
