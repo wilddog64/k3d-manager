@@ -1,5 +1,6 @@
 ## Handoff — 2026-12-11 evening PST — START HERE
 
+2026-12-13 ~14:35Z — Slack token scrub fix (`2026-12-12-webhook-redact-misses-slack-token-shapes.md`): operator approved intents E1 and E2; dispatching to Luna.
 2026-12-13 ~14:32Z — v1.51.0 CVE rescan plan amended (operator: yes): table columns for published, fix first seen, patch live, our delay and total exposure; plus what a by-hand check of last night's payment patch showed (same digest, fresh scan 99 s after start, none of the three CVEs listed).
 2026-12-13 ~14:03Z — Astra reviews saved: t-rex rev 8 NOT READY (last output can be lost, early goodbye; rev 9 being written by a new helper) and Hermes rev 7 NOT READY (an interrupted guard can run again, command line and Slack can run one repair twice). Last review round for both: Claude verifies the fixes against Astra's own sequences.
 2026-12-13 ~13:55Z — Hermes repair offers rev 7 (one button rule, record before run, closing notes cut; 284 net production lines): Claude reran it (628/663/739 pass) and checked 1,500 random crash histories directly: no repeated run, none unsaved; the check fails on two broken versions. Last Astra review dispatched.

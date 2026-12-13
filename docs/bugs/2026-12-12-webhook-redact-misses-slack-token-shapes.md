@@ -5,9 +5,9 @@
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-12
-**Intent approval words:** pending
-**Intent approved:** pending
+**Waiting on:** dispatch — since 2026-12-13
+**Intent approval words:** "yes" (2026-12-13, answering: "Are you OK with the two checks, one on this Mac and one on m5 after the next hub update, both using made-up passwords? If so, Luna can start on it.")
+**Intent approved:** operator, 2026-12-13
 **Prior art:** grep `xox` docs/bugs — `2026-10-25-dispatch-run-log-not-viewable-from-grafana.md` (read, different component: the dispatch run-log scrubber already has `xox[abpr]-[A-Za-z0-9-]{6,}`; `webhook/redact.py` never got it); `make find-similar-docs` not run
 
 ## What happened
