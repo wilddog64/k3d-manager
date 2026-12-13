@@ -61,3 +61,7 @@ Test: a traceback line with the real `$HOME` in `output` -> posted excerpt has `
 four Fix items; 38/38 in the two suites; in a scratch worktree with the old lib, tests 1–5 all red (test 3 run by
 name: the spec's E1 `-k` missed it, fixed in `a13d173c`); mutations re-run by Claude: `:205` unsanitized → test 4 red,
 no lookbehind → test 2 red. Land gate (4 webhook suites) green. Live: after promote + webhook restart.
+
+## Live check, 2026-12-13
+
+The failed `cluster-down gcp` job's Slack post shows `~/src/...`, so the cluster excerpt half works on the hub. The make-job posts were not exercised.

@@ -1,5 +1,21 @@
-## Handoff — 2026-12-11 evening PST — START HERE
+## Handoff — 2026-12-13 morning PST — START HERE
 
+**Budget (operator approved, until Thu 2026-12-17 14:00 PST):** order = v1.50.0 Slack fix, alert intake, Hermes A, B, C; tw-stock probe; Hostinger check waits for the provider's answer; t-rex stage 1 only. No big Claude reviews. At 70% weekly Claude pause t-rex and the Hostinger check; at 80% warn and do v1.50.0 only. Now: Claude 56% week, Codex 51% week.
+**Kept files (m4, not in git):** `~/.local/share/k3d-manager/keep/2026-12-13/` (t-rex rev 9 docs and git bundle, Hermes prototype `hermes-h8.tgz`, check scripts, land script with the safe `--test` wrapper).
+
+1. **Hermes child A** (`hermes-offers-a-snapshot`): Luna is done, NOT verified. Luna did not run the pre-fix check or the mutants. Compare with the prototype (h8 holds A+B+C), run the spec's 15 + 2 + 6 mutants, then land, push, mark. Then B, then C. Never hub-deploy A without B, or B without C.
+2. **Every `--test` at land:** `KUBECONFIG=/dev/null bash scripts/tests/tripwire.sh bash -c "..."` (bug `2026-12-13-dispatch-land-tests-can-reach-a-real-cluster`, P2, fix spec to write). m4 has no current kube context any more (operator, 2026-12-13): always name `--context`.
+3. **Slack child 2:** final spec, intents, operator approval. Fold in the P2 plain-message bug; confirm the wording with the operator first.
+4. **t-rex rev 9:** tips `r9-a` 3732063, `r9-b` 322b9bd, `r9-c` 8f11a6b in the bundle; helper reports 48 test lines at 25 of 25. Claude still has to verify stage a, publish the specs with OQ2 = 30 s at shutdown, send plain intents plus the three-stage split, then Luna for stage 1 only.
+5. **tw-stock, tonight 17:05 PST:** the operator runs the KGI login test in their own Terminal (never here): `ssh -t kgi-vm 'sudo bash ~/kgi-probe/run-login.sh'`, then pastes the masked output. `INDEX` lines: find the index code, write the live-candle plan. Login works without `INDEX`: ask KGI. Login fails: no retry, read the code first. Afterwards, optional: 15-minute idle logout on that VM (operator, tell the friend).
+6. **adversary-checks slice 3:** landed on the private branch `slice-3` (`1d3836a`); PR to main owed. No run against the provider before its support agrees and the operator says go.
+7. **Alert intake B**, paper-cut A to D (A needs the operator's temporary entry), P2 land-test bug, then the release PR. v1.50.0 is not expected before Thursday.
+8. **Today if time allows:** `/release-groom` (dashboard row for tokens per project, the bugs captured today, CLAUDE.md and MEMORY.md over budget).
+9. GitGuardian: both alerts on `07b54699` were made-up test passwords; the operator closed them as test credentials. Build fake passwords from pieces in new tests.
+
+## Log
+
+2026-12-13 ~17:15Z — Hub updated by the operator to `3c01b48d` (webhook restarted 17:01Z). Live checks passed: Slack admin child 1 E2/E3 webhook half, scrubber E2, incident capture A2 E2, probe timing. Captured: P2 slack-cluster-job-failure-posts-make-output-and-traceback (operator), P3 cluster-status-hides-user-names-as-secrets, P3 acg-watch-retries-extend-forever-after-sandbox-expired.
 2026-12-13 ~16:40Z — LANDED: Slack admin child 1 `00c82d56`, alert intake A `07b54699` (both offline_tested, not live), adversary-checks slice 3 `1d3836a` on its private slice-3 branch. Captured P2 2026-12-13-dispatch-land-tests-can-reach-a-real-cluster (one refused write attempt, nothing written; operator told). Next: CI green, then one hub update with Slack E2/E3, scrub E2 and incident capture A2 live checks; then Hermes child A to Luna. Release branch frozen until the hub update.
 2026-12-13 ~16:18Z — Promote-waiting alert bug triaged to v1.50.1 (operator: "find a good time to have it fix"), one batch with the two older open bin/k3dm-repo-sync bugs.
 2026-12-13 ~16:16Z — Captured P3 2026-12-13-promote-waiting-alert-reads-as-release-ready. Operator told: v1.50.0 is not ready; suggested one hub update after Slack admin child 1 lands. adversary-checks slice 3 in its last test round; alert intake A in its second half.
@@ -119,7 +135,7 @@ compress.
 ## Dispatcher task closeout (standing workflow)
 On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confirm worker exited; (2) run focused tests + regressions, lint, `git diff --check`, `_agent_audit`; (3) commit reviewed uncommitted changes on the task branch; (4) `bin/k3dm-codex-dispatch land --slug <slug> --test '<gates>'` (`--allow-out-of-scope` only if explicitly allowed); (5) push release branch; (6) set bug + memory-bank to `VERIFIED` with SHA and real test results; (7) stop short of `LIVE-VERIFIED` until operator evidence; give the exact safe live check. If a local-server suite fails only because the sandbox cannot bind localhost, report that and rerun with approved permission. Never infer live success from offline tests.
 
-## Log
+## Older log
 - 2026-12-12 — Incident capture policy answered: keep newest 20 within 14 days ("yes"); no Slack post ("go with your recommendation"). Rev 3 (A1+A2) under Astra review as review-incident-capture-r3-astra. Hostinger terms read (ToS 2026-09-29, hosting agreement 2026-08-28, abuse policy 2026-09-09): self-checks not addressed; acceptable-use page 404.
 - 2026-12-12 — adversary-checks strict-replies landed c9cf29c, LIVE-VERIFIED; PR #5 MERGED by the operator 2026-12-12 (main 00e1b44). Slice 2 done. Next there: Hostinger outside-in check spec (provider's scanning terms first), then Wi-Fi. t-rex 2a: Luna's code accepted with 3 corrections, unit tests in two batches (U1-U15 running, then U16-U30 and mutants). Lesson: Luna skips long test lists; batch them.
 - 2026-12-12 — Astra rev 2 of v1.50.0 plans 3-5: all NOT READY (saved as docs/assets/2026-12-12-{paper-cut-loop,alert-intake,incident-capture}-r2-astra-review.md). Rev 3 being written by three agents, simplifying first; paper-cut stores fixed categories plus a pointer to the local transcript, no raw text. Then a recheck, then intents. adc-slice2-strict-replies: Luna resumed for missing tests/mutants.

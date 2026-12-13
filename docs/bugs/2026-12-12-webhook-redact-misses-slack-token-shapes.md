@@ -1,11 +1,10 @@
 # `scrub_credentials` does not redact Slack tokens or Slack webhook URLs
 
-**Status:** LANDED — 5bdb0a13, 2026-12-13 (Luna built it, Claude verified offline evidence E1); E2 on the hub is still to do
+**Status:** LANDED — 5bdb0a13, 2026-12-13 (Luna built it, Claude verified offline evidence E1); E2 passed on the hub 2026-12-13 (see the end)
 **Priority:** P2 (proposed; security finding, standing track: never parked below P2)
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** live check — since 2026-12-13
 **Intent approval words:** "yes" (2026-12-13, answering: "Are you OK with the two checks, one on this Mac and one on m5 after the next hub update, both using made-up passwords? If so, Luna can start on it.")
 **Intent approved:** operator, 2026-12-13
 **Prior art:** grep `xox` docs/bugs — `2026-10-25-dispatch-run-log-not-viewable-from-grafana.md` (read, different component: the dispatch run-log scrubber already has `xox[abpr]-[A-Za-z0-9-]{6,}`; `webhook/redact.py` never got it); `make find-similar-docs` not run
@@ -417,3 +416,7 @@ scrubbers onto `scrub_credentials` so a Slack shape is defined once.
    with a regression test and a positive control; check whether lib-foundation carries a copy that needs the same change
    upstream first.
 2. Leave it and document the supported shapes (not recommended: security track).
+
+## Live check, 2026-12-13
+
+E2, hub checkout `3c01b48d`: a made-up bot token and a made-up hooks URL were both hidden by `scrub_credentials`; plain text was kept.

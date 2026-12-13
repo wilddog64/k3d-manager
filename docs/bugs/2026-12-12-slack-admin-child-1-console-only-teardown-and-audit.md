@@ -5,7 +5,7 @@
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** live check — since 2026-12-13
+**Waiting on:** live check — since 2026-12-13 (only the Cloudflare Worker half of E2, after the v1.50.0 merge)
 **Prior art:** `docs/bugs/2026-12-12-slack-bot-runs-admin-commands-from-any-app-posting-as-operator.md` (parent; rev 2 of this child was inside it) — read, same root cause
 
 **Status of this spec:** rev 6, READY; lands alone, before child 2
@@ -7166,3 +7166,12 @@ Largest droppable pieces if the cap were lower:
 - `DRY_RUN=0` and `K3DM_DEPLOY_DRY_RUN=0` are now allowed through the guard (rev 5 refused any non-empty value); the scripts treat only `1` as a preview, and the hub's own snapshot code sets both to `0`.
 - The Worker and the webhook still differ, safely, on two resume spellings found by the fuzz: `/cluster-resume azure` and `/cluster-resume` with a leading non-breaking space relay `az` or `aws`, which the Events handler refuses; both land on a sandbox provider and the API takes only the exact provider the Worker sends.
 - Mutants of rev 6: M5-57 (marker before the signal on the detached path) is dropped because the helper now writes the marker first on every path and the detached test cannot tell the orders apart; M5-49 is replaced by M5-76 and M5-77 (the shared check moved).
+
+## Live check, 2026-12-13 (hub on `3c01b48d`, operator in Slack, Claude read-only on the hub)
+
+E2 and E3 passed for the webhook half. Refused, no job started, one `denied` audit line each: `cluster-up hostiger` (typo, `usage`),
+`cluster-up hostinger` and `cluster-down hostinger` in a thread, `/cluster-up hostinger` and `/cluster-down hostinger` (the old Worker still posts its
+"Tearing down" text first, then the webhook's refusal), `cluster-up gcp dry-run` and `cluster-down gcp dry-run`. Then `cluster-down gcp` (operator:
+"yes" to losing that sandbox) ran as `make down KEEP_LOCAL=1 CLUSTER_PROVIDER=k3s-gcp`, with one `allowed` line naming gcp, and stopped at
+"GCP_PROJECT is not set": no sandbox is configured there. The hub's agents, nodes, applications and public sites were identical before and after.
+The audit folder is now `0700` and the file `0600` (it was `0755` and `0644` before the update).

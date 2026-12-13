@@ -363,3 +363,8 @@ Reviews: `docs/assets/2026-12-12-reachability-timeout-fable-review.md`, `docs/as
 | Astra 4: parallel only in round 1 was not caught | applied: test 1 covers all five rounds, M7. The 0.3 s gaps in test 3 stay: a slow machine can only make that test weaker, never fail it |
 | Astra 5: stub source and target check | applied in `setup` |
 | Fable NIT: the existing test hardcodes `bash` | applied: 3.2 run through `PATH` |
+
+## Live check, 2026-12-13
+
+Hub checkout `3c01b48d`: the probe finished in 9.2 s, verdict `ok`, 7 of 7 hosts healthy with 5 of 5 samples. Still owed: Hermes's own next
+reachability record.
