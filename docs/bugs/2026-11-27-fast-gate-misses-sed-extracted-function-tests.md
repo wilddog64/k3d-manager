@@ -7,8 +7,8 @@
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
 **Waiting on:** dispatch — since 2026-11-29
-**Branch:** `k3d-manager-v1.48.0`
-**Triage:** carry → v1.48.0 — operator, grooming 2026-11-29
+**Branch:** `k3d-manager-v1.50.2`
+**Triage:** patch → v1.50.2 — operator, 2026-12-13 ("yes"); was v1.48.0, not fixed there
 **Prior art:** exact-slug glob: none; `make find-similar-docs` unavailable on m4 (no k3d-k3d-cluster context) — not run
 **Filed:** 2026-11-27, Claude, from CI red on `6fa6560a`
 

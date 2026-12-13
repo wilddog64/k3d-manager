@@ -7,8 +7,8 @@
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
 **Waiting on:** dispatch — since 2026-11-29
-**Branch:** `k3d-manager-v1.47.0`
-**Triage:** carry → v1.47.0 — operator, grooming 2026-11-29
+**Branch:** `k3d-manager-v1.50.2`
+**Triage:** patch → v1.50.2 — operator, 2026-12-13 ("yes"); was v1.47.0, not fixed there
 **Prior art:** `docs/bugs/2026-11-10-dispatch-table-shows-flash-and-fable-as-other.md`, `docs/bugs/2026-11-12-agent-cost-dashboard-misses-fable-5-2.md`, `docs/bugs/2026-11-18-dispatch-metrics-astra-model-unknown-and-unpriced.md` (manual grep; `make find-similar-docs` unavailable, embeddings key in locked Keychain) — each fixed by adding names by hand; same root cause, so this doc proposes the class fix
 
 ## What happened

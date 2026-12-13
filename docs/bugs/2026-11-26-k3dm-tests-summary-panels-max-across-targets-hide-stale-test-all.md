@@ -6,8 +6,8 @@
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
 **Waiting on:** dispatch — since 2026-11-29
-**Branch:** `k3d-manager-v1.48.0`
-**Triage:** carry → v1.48.0 — operator, grooming 2026-11-29
+**Branch:** `k3d-manager-v1.50.2`
+**Triage:** patch → v1.50.2 — operator, 2026-12-13 ("yes"); was v1.48.0, not fixed there
 **Classified:** P3 by gemini-4-argon-medium, 2026-11-29 — Test-only observability cosmetic bug where dashboard panels aggregate across test targets and a test staleness alert renders an empty target label.
 **Prior art:** exact-slug glob: none; `docs/bugs/2026-10-06-k3dm-tests-dashboard-no-data.md` (different symptom); `make find-similar-docs` not run
 **Severity:** low — the panels can look current while the nightly `test-all` is days old; the OfflineSuiteStale alert annotation prints an empty target

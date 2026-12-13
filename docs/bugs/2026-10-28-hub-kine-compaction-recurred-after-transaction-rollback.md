@@ -1,11 +1,10 @@
 # Hub Kine compaction stops again after revision-record transaction rollback
 
-**Status:** OPEN — live recurrence confirmed 2026-10-28; recovery = M5 new-hub build (operator decision 2026-10-29)
+**Status:** VERIFIED — recovered by the M5 hub build (operator decision 2026-10-29); live read 2026-12-13
 **Priority:** P2 — retention is stalled with a controlled rebuild workaround; API remains ready
 **Classified:** P2 by gemini-4-argon-medium, 2026-11-12 (Kine compaction and retention are degraded while the cluster API and nodes remain ready (no current outage), and a documented recovery workaround exists via rebuilding the hub from backup/snapshot); Claude proposed P2. Agreed.
 **Triage:** carry → v1.46.0 — grooming 2026-11-22, operator (second carry, operator); was: carry → v1.44.0 (investigation) — grooming 2026-11-12, operator.
 **Re-triage:** 2026-11-27 — move → v1.46.1 patch (unrelated to the v1.46.0 goal; operator 2026-11-27)
-**Waiting on:** investigation — since 2026-11-12
 **Filed:** 2026-10-28
 **Release:** v1.43.9 bug; no new enhancement plan
 **Branch:** `k3d-manager-v1.46.1`
@@ -157,3 +156,9 @@ Operator: "let's build kine as we move to 5 then repurpose M4". The M4 hub will 
 - The M4 hub stays as-is until cutover. It must not be restarted as a remedy, as before. `HubKineCompactionStalled` keeps firing on the M4 until then. This is a known and accepted state, not new noise.
 - Acceptance is unchanged, but measured on the M5 hub: at least 30 min of consecutive `COMPACT deleted` cycles, alert resolution, and datastore/WAL values. The M5 spec must carry this as live evidence.
 - Status stays OPEN until that evidence passes on the M5.
+
+## Live check on the M5 hub — 2026-12-13 21:25Z (Claude, read-only, operator: "yes")
+
+- Cleanup cycles in the last 6 hours: 72 `COMPACT deleted`, one every 5 minutes, 0 failures. The acceptance asked for 30 minutes.
+- `state.db` 114 MB, WAL 17 MB.
+- `HubKineCompactionStalled` is not firing and has no alert samples in the last 14 days; a control query returned 54 other alerts.

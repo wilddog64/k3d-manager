@@ -2,8 +2,8 @@
 
 **Status:** OPEN — captured, not triaged
 **Priority:** P3 (Neon 2026-12-05; was: P3 (proposed; Argon classifies))
-**Triage:** v1.49.0 hub-deploy batch (with keychain-locked ok) — operator, 2026-12-05 ("approved"; Neon classification docs/reviews/2026-12-05-v149-bug-triage-neon-classification.md)
-**Branch:** k3d-manager `k3d-manager-v1.49.0`
+**Triage:** patch → v1.50.2 — operator, 2026-12-13 ("yes"); was v1.49.0, not fixed there
+**Branch:** `k3d-manager-v1.50.2`
 **Classified:** P3 by Fable (claude-fable, blind; agy unusable: login keychain locked), 2026-12-01
 **Introduced by:** unknown (the `_run_command --soft -- git diff --quiet` lines in `bin/k3dm-hub-deploy` arrived by v1.44.0, `46ec5b36`)
 **Should have been caught by:** review

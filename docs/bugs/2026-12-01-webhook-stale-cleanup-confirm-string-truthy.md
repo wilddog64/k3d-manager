@@ -2,8 +2,8 @@
 
 **Status:** OPEN — captured, not triaged
 **Priority:** P3 (Neon 2026-12-05; was: P3 (proposed; not reached today — the only caller sends a real JSON boolean))
-**Triage:** v1.49.0 webhook batch, after plan 1 lands — operator, 2026-12-05 ("approved"; Neon classification docs/reviews/2026-12-05-v149-bug-triage-neon-classification.md)
-**Branch:** k3d-manager `k3d-manager-v1.49.0`
+**Triage:** patch → v1.50.2 — operator, 2026-12-13 ("yes"); was v1.49.0, not fixed there
+**Branch:** `k3d-manager-v1.50.2`
 **Classified:** P3 by Fable (blind, doc only), 2026-12-01 — latent input-validation gap on a destructive route no current caller reaches; needs an authenticated caller with the route's capability; hardening plus a missing offline test
 **Introduced by:** unknown
 **Should have been caught by:** offline test
