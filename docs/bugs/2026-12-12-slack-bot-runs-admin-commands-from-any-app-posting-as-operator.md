@@ -63,6 +63,8 @@ removal checks `_dry_run_active` first. Azure (`scripts/lib/providers/k3s-az.sh:
 run through `_dry_guard`; the context removal is guarded the same way. `_dry_guard`
 (`scripts/lib/foundation/scripts/lib/system.sh:2183-2191`) logs "DRY_RUN: would ..." and returns 0 when `DRY_RUN=1`.
 The webhook sets `DRY_RUN=1` in the job environment for a dry run (`scripts/lib/webhook/lifecycle.py:386-387`).
+**Superseded by child 1 rev 5 (2026-12-13, proposed, operator question 1):** no preview runs from Slack or the API, so the next paragraph no longer applies.
+
 **Constraint on child 1:** the environment scrub must keep `DRY_RUN` (and `K3DM_DEPLOY_DRY_RUN`); a test asserts a dry-run
 job's environment still carries `DRY_RUN=1` after the scrub, paired with a control that a non-dry-run job does not.
 
