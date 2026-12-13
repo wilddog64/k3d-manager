@@ -9,6 +9,7 @@
 
 ### Added
 
+- Add private bug-draft intake and an operator command to review and promote drafts.
 - Add architecture `covers:` checks and a weekly Hermes docs drift digest.
 - Wire bounded, read-only incident evidence capture into Hermes reachability polling.
 
