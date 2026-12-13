@@ -19,6 +19,7 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 
 ## Log
 
+- 2026-12-13 ~20:57Z — Keychain-locked hub-deploy bug moved to v1.50.1 (operator: "go ahead"). Second Hermes cycle on the new code: all checks healthy.
 - 2026-12-13 ~20:50Z — Hub updated by the operator to `82c92514`: Hermes A, B and C are on the hub; first full cycle on the new code had no errors and no open repair. Live check of the offers waits for a real fault. Power watch runs on m5 (bug VERIFIED). Deploy again skipped four Secrets with the Keychain locked; rerun clean.
 - 2026-12-13 ~21:20Z — Groom corrections: m4 Slack webhook, public-repo secret scanning and the payment key fallback were already fixed (stale headers). Owed by the operator: run the kept `check-old-credentials.py` against Hostinger; ask the tw-stock host owner about ports 443 and 3000.
 - 2026-12-13 ~21:00Z — Groom finished (operator: "approved"): no inbox idea left; rules adopted (review cap, flaky tests, warn-first checks except security), required reviews still ask first; find-similar-docs bug reopened for v1.50.1 (the make target never worked on m4; workaround `python3 scripts/lib/prior_art_client.py`).
