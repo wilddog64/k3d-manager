@@ -1,12 +1,12 @@
 # t-rex v0.0.2 child A1b-2b-2 — row updates (rev 5)
 
-**Status:** DRAFT — rev 5, 2026-12-12 (Claude). Second half of the A1b-2b rev 3.3 spec after Neon's review of it, Claude's cut into two child specs (not yet put to the operator) and Fable's and Astra's reviews of rev 4. This child adds the row diff on top of [`t-rex-v0.0.2-child-a1b2b1-subscribe-resync.md`](t-rex-v0.0.2-child-a1b2b1-subscribe-resync.md) (2b-1), which must land first and whose landed contract (rev 5, **built and tested in a scratch clone**) is inlined below. It replaces 2b-1's interim rule ("a changed screen means resync") with `rows` pushes. **One open question, inherited from 2b-1: OQ2 (shutdown while a slow snapshot holds the sequencing lock); not settled.** Intents pending. **Nothing in this child has been built or run:** the prototype stopped after 2b-1 (the warm Mac, one cargo command at a time), so every test, mutant and code shape here is specified, not proved; the "Proven" section lists the few earlier scratch results that apply.
+**Status:** DRAFT — rev 5, 2026-12-12 (Claude). Second half of the A1b-2b rev 3.3 spec after Neon's review of it, Claude's cut into two child specs (not yet put to the operator) and Fable's and Astra's reviews of rev 4. This child adds the row diff on top of [`t-rex-v0.0.2-child-a1b2b1-subscribe-resync.md`](t-rex-v0.0.2-child-a1b2b1-subscribe-resync.md) (2b-1), which must land first and whose landed contract (rev 5, **built and tested in a scratch clone**) is inlined below. It replaces 2b-1's interim rule ("a changed screen means resync") with `rows` pushes. **One open question, inherited from 2b-1: OQ2 (how long shutdown may wait for a slow client that is still receiving; reworded in 2b-1 rev 6, 30 s proposed); not settled.** **PARKED (coordinator, 2026-12-12): this child is revised and prototyped on the landed part 1 (2b-1), after part 1 has landed; it is not revised in 2b-1's rev 6. Astra's review of rev 5 (NOT READY) is recorded below as OPEN findings only.** **Stale until then:** this file's inlined copy of 2b-1's contract and OQ2 text still say `UPDATER_WAIT` 6 s and the 500 ms writer wait; 2b-1 rev 6 replaces both with the single `SHUTDOWN_DRAIN`. Intents pending. **Nothing in this child has been built or run:** the prototype stopped after 2b-1 (the warm Mac, one cargo command at a time), so every test, mutant and code shape here is specified, not proved; the "Proven" section lists the few earlier scratch results that apply.
 **Intent approval words:** pending
 **Intent approved:** pending
 **Waiting on:** operator decision
 **Parent:** [`t-rex-v0.0.2-panes.md`](t-rex-v0.0.2-panes.md) (Children table: A1b-2 — pushed `rows` updates, 16 ms coalescing, per-client row hashes, bounded update queue, slow-client recovery)
 **Split from:** [`t-rex-v0.0.2-child-a1b2b-live-updates.md`](t-rex-v0.0.2-child-a1b2b-live-updates.md) (status SPLIT; rev 3.3 history)
-**Depends on:** A1b-2b-1 LANDED (on A1b-2a LANDED, on A1b-1 LIVE-VERIFIED)
+**Depends on:** A1b-2b-1a LANDED and A1b-2b-1b LANDED (rev 7 split of the former 2b-1 into [`t-rex-v0.0.2-child-a1b2b1a-subscribe-shutdown.md`](t-rex-v0.0.2-child-a1b2b1a-subscribe-shutdown.md) and [`t-rex-v0.0.2-child-a1b2b1b-final-screen.md`](t-rex-v0.0.2-child-a1b2b1b-final-screen.md); wherever this file says "2b-1" it means the two together, and its "landed contract" text is rev 5 and stale); on A1b-2a LANDED, on A1b-1 LIVE-VERIFIED. **README (rev 7, coordinator 2026-12-12): this child writes the README line for the whole live-updates feature (2b-1a and 2b-1b add none); the exception is recorded in the parent.** **Astra's S5 (rows child) stays OPEN here; 2b-1b's protocol text already keeps the displayed screen on `resync` (mark stale, keep showing until the replacement arrives).**
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2` after 2b-1 lands; the worker leaves its changes uncommitted
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project t-rex`
 **Approval:** operator 2026-12-12: "can you spec out A1b-2 and have Fable/Astra/Neon (if possible) reviewed. after that send me intents"; operator decision 2026-12-12, words "go with your recommendation", on the last-screen policy (F); operator answer 2026-12-12, "Yes", on OQ1
@@ -514,6 +514,26 @@ carries the finding.
 | Fable S4 | I9 could pass on its READY marker | 2b-2 | applied: `ENDING_READY` and `LASTWORDS` |
 | Fable S6 | M4 claimed more than tested | 2b-2 | applied: M4 and the intent say what I8, U21 and U31 show |
 | Fable nits | U12 wording; M-h single site; cited ids; `None` cell; size clamp | 2b-2 | applied |
+
+### Astra, review of rev 5 (2b-2 part: 4 blocking, 5 should, 3 nit) — OPEN, not applied
+
+Recorded on 2026-12-12 from Astra's review of rev 5 (NOT READY). Nothing below is applied: this child is revised and
+prototyped on the landed part 1.
+
+| Id | Finding (short) | Child | Disposition |
+|---|---|---|---|
+| Astra B1 | a caught-up pane's exit can starve under rotation: a low-id pane that keeps changing wins every one-slot pass, the high-id pane's failed exit admission resets rotation, and the live pane keeps the daemon up | 2b-2 | OPEN |
+| Astra B2 | a deferred pane's priority is saved as an index and moves to another pane when the map changes (U9, U31 do not remove a lower-id pane during the deferring pass) | 2b-2 | OPEN |
+| Astra B3 | I15 cannot reach its completion marker: `full-screen.pl` prints `WIDE_READY`, blocks on stdin, and the landed `tests/pane.rs:505-514` sends `refill\r`; I15 never does | 2b-2 | OPEN |
+| Astra B4 | snapshot hashing has no path to the attachment's `RandomState`: `snapshot_stream`, `send_snapshot_marked`, `final_screen` and `PaneSent::blank` take no hasher, so a cursor-only change can resend every row | 2b-2 | OPEN |
+| Astra S1 | the deferred-phase stop rule leaves a later small `resync` free to consume capacity while a large update waits | 2b-2 | OPEN |
+| Astra S2 | the list of 2b-1 edits is incomplete: `Mark` gains fields (U27 constructs it), the attachment key passes through inherited helpers, and `offer_update`'s `Baseline` argument has no field in the flat `PaneSent` | 2b-2 | OPEN |
+| Astra S3 | mutants M-h, M-k, M-ar and the N4 frame limit do not establish their protections (U5 calls keyed hashing directly; M-k's prefix is not over a 4 MiB reservation; M-ar has no single compiling site; no mutant produces an oversized wire frame) | 2b-2 | OPEN |
+| Astra S4 | I8 can pass without backpressure if `DONE` is reached before the first sample and the changes coalesce into updates that fit the socket buffers | 2b-2 | OPEN |
+| Astra S5 | `resync` recovery conflicts with decision F: the client discards its screen on `resync`, then an oversized final screen cannot be sent, so "keep the last screen" has nothing to keep (fix: invalidate the baseline, keep the displayed screen until a complete replacement arrives) | 2b-1 + 2b-2 | OPEN (decision F wording and protocol doc, both children) |
+| Astra N1 | I9's `ENDING_READY` and `LASTWORDS` share characters; the full strings are distinct, which is enough | 2b-2 | OPEN (no change needed) |
+| Astra N2 | the opening integration rule requires a READY snapshot per test but I9 exercises a new pane with none | 2b-2 | OPEN (state the exception) |
+| Astra N3 | the intent promises each screen change as it happens; coalescing can suppress intermediate changes (say "the latest visible state at each update") | 2b-2 | OPEN |
 
 ### Neon, review of rev 3.3 — this child's share
 

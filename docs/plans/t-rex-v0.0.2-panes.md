@@ -149,6 +149,8 @@ v0.0.1's guards forbid what panes need. A1a edits them, narrowly, in the same co
 Order: Z (landed) → A1a → A1b-1 → A1b-2 → A2 → B1 → C → B2 (C and B2 share the client input handler, renderer and protocol, so
 they run one after the other; C first, because rule 4 matters more than copy mode). One dispatch per file. Each child
 updates `README.md` and `CHANGELOG.md` for its own change; A2 bumps the version.
+README exception (Claude, 2026-12-12): A1b-2b-1a and A1b-2b-1b add protocol features with no command-line surface and write no
+README line. The rows child (A1b-2b-2) writes one README line for the whole live-updates feature.
 
 ## Moved to v0.0.3: agent input (former child D; decision 4, operator 2026-12-11)
 
