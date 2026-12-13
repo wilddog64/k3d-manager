@@ -1,0 +1,21 @@
+# The hub-to-app-cluster secret copy puts secret values in process arguments
+
+**Status:** OPEN — captured 2026-12-13
+**Priority:** P2 (proposed; security, so not parked below P2)
+**Introduced by:** pre-existing
+**Should have been caught by:** review
+**Introducing change reviewed:** unknown
+**Waiting on:** operator decision — since 2026-12-13
+**Prior art:** `docs/bugs/2026-11-23-app-cluster-token-in-kubectl-argv.md` (exact-slug pass only; similarity search not available on this Mac) — same class, different call sites
+
+## What happens (from the code, not seen live)
+
+- `scripts/plugins/vault.sh:1234` passes each secret's JSON to `curl -d`.
+- `scripts/plugins/vault.sh:1247-1254` passes all 14 to `kubectl create secret --from-literal`.
+- `scripts/plugins/shopping_cart.sh:679` (`_vault_kv_put`) passes the payload to `curl -d`.
+
+While these run, any process of the same Mac can read the values with `ps`. The Vault tokens are already kept out of the arguments.
+
+## Fix direction
+
+Send the payloads through stdin (`curl --data-binary @-`, `kubectl apply -f -` with a Secret built by `jq` from stdin).
