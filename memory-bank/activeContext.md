@@ -1,5 +1,6 @@
 ## Handoff — 2026-12-11 evening PST — START HERE
 
+2026-12-13 ~02:17Z — Hermes false-"resolved" spec rev 2 written, split into child A (approval bound to the offer, offer lifetime) and child B (resolve and offer behaviour); Claude reran the prototype suites at both stages; blind reviews by Fable and Astra starting. Incident capture A1 verified by Claude (27 tests, 23/23 mutants), landing next.
 2026-12-13 ~01:16Z — Hermes outage check LANDED `e6a6499e`, offline_tested mark saved (7/7 bats in both shells, 9/9 mutants, 492 Hermes tests, nine silent addresses: unknown after 60 s before, edge-down in 23 s after). Live check E2 owed after a hub update.
 2026-12-13 ~01:03Z — Hermes false-"resolved" spec rev 1 reviews: Fable READY WITH FIXES (8 should), Astra NOT READY (6 blocking). Claude confirmed on base code that an expired approval still runs (known P3 from 2026-11-18, now folded in). Rev 2 being written.
 2026-12-13 ~00:49Z — Operator "yes to all": intents and policy answers approved for the Hermes outage check, incident capture A1/A2, alert intake A/B and paper-cut A-D; scrubber-gap fix spec may be written. Dispatching the outage check and incident capture A1 to Luna. Gated: A2 on A1; alert intake and paper-cut C/D on the Slack scrub fix; paper-cut A on the operator's temporary capture entry.
