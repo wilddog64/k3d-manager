@@ -1,6 +1,6 @@
 # `/ask` Claude answer reasons from a stale failed job, guesses the wrong Vault namespace and suggests `kubectl exec`
 
-**Status:** OPEN — triaged operator, groom 2026-12-06
+**Status:** LANDED — `31a894e2`, `b03869c4`, `495308fd` (v1.50.0)
 **Priority:** P2
 **Classified:** P2 by Neon (gemini-4-neon-medium), 2026-12-06 — stale context, wrong namespace, unsafe suggestion; raised from P3 (operator accepted)
 **Triage:** fix now → v1.49.0 (operator, groom 2026-12-06)
@@ -8,7 +8,7 @@
 **Introduced by:** unknown
 **Should have been caught by:** unknown
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-12-06
+**Waiting on:** live check — since 2026-12-13
 **Prior art:** `docs/bugs/2026-12-05-ask-claude-not-logged-in-on-hub.md` (same session, the fix that preceded this) — different root cause
 
 ## Evidence (Slack, 2026-12-05, first `/ask` after the m5 re-login)
@@ -34,3 +34,8 @@
 - Do not feed the previous failed job's output as current state unless the question is about that job.
 - Record the sandbox's blocked command in the job dir so a refusal can be diagnosed; anchor the read-mode verb
   pattern to `kubectl <verb>` so substrings of read flags do not match.
+
+## Check — 2026-12-13 (Claude, read-only)
+
+The prompt names the Vault namespace and the read-only seal command, forbids `kubectl exec`, and adds job context only when asked
+(`scripts/lib/webhook/agent.py:51`); refusals are recorded in the job folder. Live proof: ask `/ask what is the vault status on the hub?` once.

@@ -1,6 +1,6 @@
 # ACG Node tooling pins cross-spawn 7.0.6 and glob below their fixes: 1 critical, 2 high, 1 moderate Dependabot alert
 
-**Status:** OPEN — triaged operator, groom 2026-12-06
+**Status:** VERIFIED — fixed by `a34af283` (lib-foundation v0.5.15)
 **Priority:** P2
 **Classified:** P3 by Neon (gemini-4-neon-medium), 2026-12-06 — Windows-only advisories on a dev-only path; doc P2 stands (operator)
 **Triage:** fix now → v1.49.0 (fix landed `lf-v0515-cross-spawn`; live check owed; operator, groom 2026-12-06)
@@ -8,7 +8,6 @@
 **Introduced by:** pre-existing (advisories published; alerts opened 2026-12-05)
 **Should have been caught by:** none
 **Introducing change reviewed:** unknown
-**Waiting on:** live check — since 2026-12-06
 **Prior art:** `lib-foundation/docs/bugs/2026-09-12-acg-npm-audit-brace-expansion-js-yaml.md` (same class, different packages, read); exact-slug glob `*cross-spawn*`, `*dependabot*`: no match for these advisories
 
 ## What happened
@@ -44,3 +43,7 @@ spec review (2026-12-05) judged P1 over-classified and cited `lib-foundation/doc
 lib-foundation PR #101 merged (`a4a55f8e`, operator), tagged `v0.5.15`; subtree-pulled into `k3d-manager-v1.49.0` as
 `a34af283` (subtree blob-for-blob equal to the tag; lock cross-spawn 7.1.2). Alerts #18-#20 (and #21 glob, accepted)
 are raised on the default branch `main`, so E2 is read after the v1.49.0 release PR merges.
+
+## Check — 2026-12-13 (Claude, read-only)
+
+The lockfile has cross-spawn 7.1.2. GitHub marks alerts 18, 19 and 20 fixed (2026-12-10). Alert 21 (glob, medium) is still open and tracked separately.
