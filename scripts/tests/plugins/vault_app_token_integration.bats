@@ -61,9 +61,9 @@ SH
 printf '<%s>' "$@" >> "$BATS_TEST_TMPDIR/curl.args"; printf '\n' >> "$BATS_TEST_TMPDIR/curl.args"
 url="${*: -1}"; path="${url#*/v1/secret/data/}"
 case "$url" in *api.github.com/user*) printf 200; exit 0 ;; *ghcr.io/token*) echo '{"token":"ghcr-test-token"}'; exit 0 ;; *ghcr.io/v2/*) printf 200; exit 0 ;; esac
-body=""; post=0
+body=""; post=0; status_mode=0; source_mode=0; failed=0; output_null=0
 while [ "$#" -gt 0 ]; do
-  case "$1" in -X) [ "$2" = POST ] && post=1; shift 2 ;; -d|--data) body="$2"; shift 2 ;; *) shift ;; esac
+  case "$1" in -sf|-fs) failed=1; shift ;; -f) failed=1; shift ;; -s|-S) shift ;; -w) status_mode=1; case "$2" in $'\n'* ) source_mode=1 ;; esac; shift 2 ;; -o) [ "$2" = /dev/null ] && { source_mode=0; output_null=1; }; shift 2 ;; -X) [ "$2" = POST ] && post=1; shift 2 ;; -d|--data) body="$2"; shift 2 ;; *) shift ;; esac
 done
 prefix=vault; case "$url" in http://source.test/*) prefix=source ;; esac
 file="$BATS_TEST_TMPDIR/${prefix}-${path//\//_}.json"
@@ -76,10 +76,25 @@ fi
 if [ "$post" = 0 ]; then
   count_file="$BATS_TEST_TMPDIR/get-${path//\//_}.count"; count=0; [ ! -f "$count_file" ] || count="$(cat "$count_file")"; count=$((count+1)); printf '%s' "$count" > "$count_file"
 fi
-[ "${FAIL_GET_PATH:-}" != "$path" ] || exit 22
-if [ "${FAIL_GET_AFTER_FIRST:-}" = "$path" ] && [ "$count" -gt 1 ]; then exit 22; fi
-[ -f "$file" ] || exit 22
+if [ "${FAIL_GET_PATH:-}" = "$path" ] || { [ "${FAIL_GET_AFTER_FIRST:-}" = "$path" ] && [ "$count" -gt 1 ]; }; then
+  if [ "$status_mode" = 1 ]; then [ "$source_mode" = 1 ] && printf '\n'; printf 000; fi
+  exit 7
+fi
+if [ "${STUB_HTTP_PATH:-}" = "$path" ] && [ -n "${STUB_HTTP_CODE:-}" ]; then code="$STUB_HTTP_CODE"
+elif [ -f "$file" ]; then code=200
+else code=404
+fi
+if [ "$code" = 000 ]; then
+  if [ "$status_mode" = 1 ]; then [ "$source_mode" = 1 ] && printf '\n'; printf 000; fi
+  exit 7
+fi
+if [ "$code" -ge 400 ]; then
+  if [ "$status_mode" = 1 ]; then [ "$source_mode" = 1 ] && printf '\n'; printf '%s' "$code"; fi
+  [ "$failed" = 1 ] && exit 22
+  exit 0
+fi
 jq -c --arg path "$path" '{data:{data:.}}' "$file"
+if [ "$status_mode" = 1 ]; then [ "$source_mode" = 1 ] && printf '\n'; printf '%s' "$code"; fi
 SH
   cat > "$STUB_BIN/ssh" <<'SH'
 #!/bin/bash

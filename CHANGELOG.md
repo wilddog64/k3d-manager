@@ -18,6 +18,7 @@
 
 ### Fixed
 
+- Sandbox Vault seeding now stops on unreadable target or source keys instead of overwriting them or creating fallback values.
 - **A repair is recorded before it runs, so a failed save or a crash cannot run it twice.**
 - **Hermes no longer says 'resolved' and withdraws a repair whose fault is still there.** Offers end when their readings change, repairs that qualify on their own are offered without an incident, and a failed message is composed again from current state.
 - **Hermes reports a full public outage as an outage.** The public check asked each address in turn and ran out of time when none answered, so it read `unknown`; it now asks all of them at once.

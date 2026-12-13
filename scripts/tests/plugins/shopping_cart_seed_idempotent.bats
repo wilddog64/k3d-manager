@@ -1,6 +1,12 @@
 #!/usr/bin/env bats
 
 setup() {
+  unset TEST_HTTP_PATH TEST_HTTP_CODE TEST_SOURCE_HTTP_PATH TEST_SOURCE_HTTP_CODE TEST_NO_CONNECTION_PATH TEST_TOKEN_EXPECT
+  unset TEST_REDIS_CART_EXISTS TEST_REDIS_ORDERS_EXISTS TEST_RABBITMQ_EXISTS TEST_MINIO_EXISTS
+  unset TEST_PAYMENT_ENCRYPTION_EXISTS TEST_PAYMENT_STRIPE_EXISTS TEST_PAYMENT_PAYPAL_EXISTS
+  unset TEST_SRC_REDIS_CART_EXISTS TEST_SRC_MINIO_EXISTS TEST_SRC_PAYMENT_ENCRYPTION_EXISTS
+  unset TEST_SRC_PAYMENT_STRIPE_EXISTS TEST_SRC_PAYMENT_PAYPAL_EXISTS TEST_PUT_HTTP_CODE TEST_SOURCE_ADDR
+  unset SEED_VAULT_ADDR SEED_VAULT_SOURCE_ADDR SEED_VAULT_TOKEN _vault_root_token
   CURL_LOG="$BATS_TEST_TMPDIR/curl.log"
   : >"$CURL_LOG"
   : >"$BATS_TEST_TMPDIR/openssl.log"
@@ -20,94 +26,106 @@ setup() {
 
   curl() {
     printf '%s\n' "$*" >>"$CURL_LOG"
-    local url="${*: -1}"
-    local path="${url#*/v1/secret/data/}"
-
-    if [[ "$*" == *"-X POST"* ]]; then
-      # Emulate curl -w '\n%{http_code}': body then newline then status.
-      # TEST_PUT_HTTP_CODE lets a test force a failure status for one run.
-      printf '\n%s' "${TEST_PUT_HTTP_CODE:-200}"
+    local url="${*: -1}" path="" source=0 put=0 failed=0 fmt=0 output_null=0 cfg="" code="" body="" exists_var=""
+    path="${url#*/v1/secret/data/}"
+    if [[ "$url" == *source.test* || ( -n "${TEST_SOURCE_ADDR:-}" && "$url" == "${TEST_SOURCE_ADDR}"* ) ]]; then source=1; fi
+    [[ "$*" != *"-X POST"* ]] || put=1
+    [[ "$*" != *"-f"* && "$*" != *"-sf"* ]] || failed=1
+    [[ "$*" != *"-w"* ]] || fmt=1
+    [[ "$*" != *"-o /dev/null"* ]] || output_null=1
+    [[ "$fmt" != 1 || "$output_null" == 1 ]] || source=1
+    local prev=""
+    for arg in "$@"; do
+      if [[ "$prev" == "--config" ]]; then cfg="$arg"; fi
+      if [[ "$prev" == "-w" ]]; then :; fi
+      prev="$arg"
+    done
+    if [[ "$put" == 1 ]]; then
+      code="${TEST_PUT_HTTP_CODE:-200}"
+      printf '%s\n' "$path" >>"$BATS_TEST_TMPDIR/put-paths"
+      if [[ "$code" == 2* ]]; then
+        body="{}"
+      else
+        printf '\n%s' "$code"
+        [[ "$failed" == 1 && "$code" -ge 400 ]] && return 22
+        return 0
+      fi
+      printf '%s\n' "$body" | command jq -c '.data' >"$BATS_TEST_TMPDIR/put.json" 2>/dev/null || true
+      printf '\n%s' "$code"
       return 0
     fi
-
-    if [[ -n "${TEST_SOURCE_ADDR:-}" && "$url" == "${TEST_SOURCE_ADDR}"* ]]; then
+    if [[ "$source" == 0 && "$output_null" == 0 && "${TEST_HTTP_PATH:-}" == "$path" && -n "${TEST_HTTP_CODE:-}" ]]; then
+      code="$TEST_HTTP_CODE"
+      if [[ "${TEST_NO_CONNECTION_PATH:-}" == "$path" ]]; then
+        [[ "$fmt" == 1 ]] && printf '%s' "$code"
+        return 7
+      fi
+      if [[ "$failed" == 1 && "$code" -ge 400 ]]; then return 22; fi
+      [[ "$fmt" != 1 ]] || printf '%s' "$code"
+      return 0
+    fi
+    if [[ "$output_null" == 1 ]]; then
+      if [[ -n "${TEST_TOKEN_EXPECT:-}" ]] && ! grep -qF "X-Vault-Token: ${TEST_TOKEN_EXPECT}" "$cfg"; then code=403
+      elif [[ "${TEST_HTTP_PATH:-}" == "$path" && -n "${TEST_HTTP_CODE:-}" ]]; then code="$TEST_HTTP_CODE"
+      else
+        case "$path" in
+          redis/cart) exists_var="${TEST_REDIS_CART_EXISTS:-0}" ;;
+          redis/orders-cache) exists_var="${TEST_REDIS_ORDERS_EXISTS:-0}" ;;
+          postgres/orders|postgres/products|postgres/payment|ldap/admin|keycloak/admin|keycloak/clients) exists_var=1 ;;
+          payment/encryption) exists_var="${TEST_PAYMENT_ENCRYPTION_EXISTS:-0}" ;;
+          payment/stripe) exists_var="${TEST_PAYMENT_STRIPE_EXISTS:-0}" ;;
+          payment/paypal) exists_var="${TEST_PAYMENT_PAYPAL_EXISTS:-0}" ;;
+          rabbitmq/default) exists_var="${TEST_RABBITMQ_EXISTS:-0}" ;;
+          minio/credentials) exists_var="${TEST_MINIO_EXISTS:-1}" ;;
+          keycloak/e2e) exists_var=0 ;;
+          *) exists_var=0 ;;
+        esac
+        [[ "$exists_var" == 1 ]] && code=200 || code=404
+      fi
+      printf '%s' "$code"
+      [[ "${TEST_NO_CONNECTION_PATH:-}" == "$path" ]] && return 7
+      return 0
+    fi
+    if [[ "$source" == 1 ]]; then
       case "$path" in
-        redis/cart)
-          [[ "${TEST_SRC_REDIS_CART_EXISTS:-0}" == "1" ]] || return 1
-          printf '{"data":{"data":{"password":"cart-from-source"}}}\n'
-          ;;
-        minio/credentials)
-          [[ "${TEST_SRC_MINIO_EXISTS:-0}" == "1" ]] || return 1
-          printf '{"data":{"data":{"root-user":"src-minio-user","root-password":"src-minio-pass"}}}\n'
-          ;;
-        payment/encryption)
-          [[ "${TEST_SRC_PAYMENT_ENCRYPTION_EXISTS:-0}" == "1" ]] || return 1
-          printf '{"data":{"data":{"key":"encryption-from-source"}}}\n'
-          ;;
-        payment/stripe)
-          [[ "${TEST_SRC_PAYMENT_STRIPE_EXISTS:-0}" == "1" ]] || return 1
-          printf '{"data":{"data":{"api_key":"stripe-from-source","webhook_secret":"webhook-from-source"}}}\n'
-          ;;
-        payment/paypal)
-          [[ "${TEST_SRC_PAYMENT_PAYPAL_EXISTS:-0}" == "1" ]] || return 1
-          printf '{"data":{"data":{"client_id":"paypal-from-source","client_secret":"paypal-secret-from-source"}}}\n'
-          ;;
-        *) return 1 ;;
+        redis/cart) exists_var="${TEST_SRC_REDIS_CART_EXISTS:-0}"; body='{"data":{"data":{"password":"cart-from-source"}}}' ;;
+        minio/credentials) exists_var="${TEST_SRC_MINIO_EXISTS:-0}"; body='{"data":{"data":{"root-user":"src-minio-user","root-password":"src-minio-pass"}}}' ;;
+        payment/encryption) exists_var="${TEST_SRC_PAYMENT_ENCRYPTION_EXISTS:-0}"; body='{"data":{"data":{"key":"encryption-from-source"}}}' ;;
+        payment/stripe) exists_var="${TEST_SRC_PAYMENT_STRIPE_EXISTS:-0}"; body='{"data":{"data":{"api_key":"stripe-from-source","webhook_secret":"webhook-from-source"}}}' ;;
+        payment/paypal) exists_var="${TEST_SRC_PAYMENT_PAYPAL_EXISTS:-0}"; body='{"data":{"data":{"client_id":"paypal-from-source","client_secret":"paypal-secret-from-source"}}}' ;;
+        *) exists_var=0 ;;
       esac
+      if [[ "${TEST_SOURCE_HTTP_CODE:-}" != "" && "${TEST_SOURCE_HTTP_PATH:-$path}" == "$path" ]]; then code="$TEST_SOURCE_HTTP_CODE"
+      elif [[ "$exists_var" == 1 ]]; then code=200
+      else code=404; fi
+      [[ "${TEST_NO_CONNECTION_PATH:-}" != "$path" ]] || { printf '\n000'; return 7; }
+      if [[ "$fmt" == 1 ]]; then
+        [[ "$code" == 200 ]] && printf '%s' "$body"
+        printf '\n%s' "$code"
+        return 0
+      fi
+      if [[ "$failed" == 1 && "$code" -ge 400 ]]; then return 22; fi
+      [[ "$code" == 200 ]] && printf '%s\n' "$body"
       return 0
     fi
-
+    # Field reads from the target Vault.
     case "$path" in
-      redis/cart)
-        [[ "${TEST_REDIS_CART_EXISTS:-0}" == "1" ]] || return 1
-        printf '{"data":{"data":{"password":"cart-existing"}}}\n'
-        ;;
-      redis/orders-cache)
-        [[ "${TEST_REDIS_ORDERS_EXISTS:-0}" == "1" ]] || return 1
-        printf '{"data":{"data":{"password":"orders-existing"}}}\n'
-        ;;
-      rabbitmq/default)
-        [[ "${TEST_RABBITMQ_EXISTS:-0}" == "1" ]] || return 1
-        printf '{"data":{"data":{"password":"rabbit-existing"}}}\n'
-        ;;
-      postgres/orders)
-        printf '{"data":{"data":{"password":"pg-orders"}}}\n'
-        ;;
-      postgres/products)
-        printf '{"data":{"data":{"password":"pg-products"}}}\n'
-        ;;
-      postgres/payment)
-        printf '{"data":{"data":{"password":"pg-payment"}}}\n'
-        ;;
-      minio/credentials)
-        [[ "${TEST_MINIO_EXISTS:-1}" == "1" ]] || return 1
-        printf '{"data":{"data":{"root-user":"minioadmin","root-password":"minio-pass"}}}\n'
-        ;;
-      payment/encryption)
-        [[ "${TEST_PAYMENT_ENCRYPTION_EXISTS:-0}" == "1" ]] || return 1
-        printf '{"data":{"data":{"key":"encryption-existing"}}}\n'
-        ;;
-      payment/stripe)
-        [[ "${TEST_PAYMENT_STRIPE_EXISTS:-0}" == "1" ]] || return 1
-        printf '{"data":{"data":{"api_key":"stripe-existing","webhook_secret":"webhook-existing"}}}\n'
-        ;;
-      payment/paypal)
-        [[ "${TEST_PAYMENT_PAYPAL_EXISTS:-0}" == "1" ]] || return 1
-        printf '{"data":{"data":{"client_id":"paypal-existing","client_secret":"paypal-secret-existing"}}}\n'
-        ;;
-      ldap/admin)
-        printf '{"data":{"data":{"admin_password":"ldap-admin","readonly_password":"ldap-readonly"}}}\n'
-        ;;
-      keycloak/admin)
-        printf '{"data":{"data":{"admin_password":"kc-admin","db_password":"kc-db"}}}\n'
-        ;;
-      keycloak/clients)
-        printf '{"data":{"data":{"argocd_client_secret":"argo","order_service_client_secret":"order","product_catalog_client_secret":"product","grafana_client_secret":"grafana"}}}\n'
-        ;;
-      *)
-        return 1
-        ;;
+      redis/cart) [[ "${TEST_REDIS_CART_EXISTS:-0}" == 1 ]] || return 22; body='{"data":{"data":{"password":"cart-existing"}}}' ;;
+      redis/orders-cache) [[ "${TEST_REDIS_ORDERS_EXISTS:-0}" == 1 ]] || return 22; body='{"data":{"data":{"password":"orders-existing"}}}' ;;
+      rabbitmq/default) [[ "${TEST_RABBITMQ_EXISTS:-0}" == 1 ]] || return 22; body='{"data":{"data":{"password":"rabbit-existing"}}}' ;;
+      postgres/orders) body='{"data":{"data":{"password":"pg-orders"}}}' ;;
+      postgres/products) body='{"data":{"data":{"password":"pg-products"}}}' ;;
+      postgres/payment) body='{"data":{"data":{"password":"pg-payment"}}}' ;;
+      minio/credentials) body='{"data":{"data":{"root-user":"minioadmin","root-password":"minio-pass"}}}' ;;
+      payment/encryption) body='{"data":{"data":{"key":"encryption-existing"}}}' ;;
+      payment/stripe) body='{"data":{"data":{"api_key":"stripe-existing","webhook_secret":"webhook-existing"}}}' ;;
+      payment/paypal) body='{"data":{"data":{"client_id":"paypal-existing","client_secret":"paypal-secret-existing"}}}' ;;
+      ldap/admin) body='{"data":{"data":{"admin_password":"ldap-admin","readonly_password":"ldap-readonly"}}}' ;;
+      keycloak/admin) body='{"data":{"data":{"admin_password":"kc-admin","db_password":"kc-db"}}}' ;;
+      keycloak/clients) body='{"data":{"data":{"argocd_client_secret":"argo","order_service_client_secret":"order","product_catalog_client_secret":"product","grafana_client_secret":"grafana"}}}' ;;
+      *) return 22 ;;
     esac
+    printf '%s\n' "$body"
   }
 
   jq() {
@@ -199,6 +217,97 @@ setup() {
 
   # shellcheck disable=SC1090
   source "${BATS_TEST_DIRNAME}/../../plugins/shopping_cart.sh"
+}
+
+@test "an unknown answer for an existing key stops the seeder and writes nothing" {
+  export _vault_local_port=8200 _vault_root_token=root-token TEST_REDIS_CART_EXISTS=1 TEST_REDIS_ORDERS_EXISTS=1
+  export TEST_PAYMENT_ENCRYPTION_EXISTS=1 TEST_PAYMENT_STRIPE_EXISTS=1 TEST_PAYMENT_PAYPAL_EXISTS=1
+  export TEST_RABBITMQ_EXISTS=1 TEST_MINIO_EXISTS=1
+  for spec in "redis/cart:403" "payment/stripe:503" "ldap/admin:000"; do
+    path=${spec%%:*}; code=${spec##*:}
+    : >"$CURL_LOG"
+    export TEST_HTTP_PATH="$path" TEST_HTTP_CODE="$code"
+    [[ "$code" != 000 ]] || export TEST_NO_CONNECTION_PATH="$path"
+    run shopping_cart_seed_sandbox_vault_kv
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"$path"* ]]
+    [[ "$output" == *"$code"* ]]
+    if grep -q 'POST ' "$CURL_LOG"; then return 1; fi
+    unset TEST_NO_CONNECTION_PATH
+  done
+  : >"$CURL_LOG"
+  mktemp() {
+    local count=0
+    [[ ! -f "$BATS_TEST_TMPDIR/mktemp.count" ]] || count=$(cat "$BATS_TEST_TMPDIR/mktemp.count")
+    count=$((count + 1))
+    printf '%s' "$count" >"$BATS_TEST_TMPDIR/mktemp.count"
+    [ "$count" -ne 2 ] || return 1
+    command mktemp "$@"
+  }
+  export -f mktemp
+  run shopping_cart_seed_sandbox_vault_kv
+  [ "$status" -eq 1 ]
+  if grep -q 'POST ' "$CURL_LOG"; then return 1; fi
+}
+
+@test "a missing key is still created and a found key is still reused" {
+  export _vault_local_port=8200 TEST_REDIS_CART_EXISTS=0 TEST_REDIS_ORDERS_EXISTS=1 TEST_RABBITMQ_EXISTS=1
+  unset SEED_VAULT_TOKEN _vault_root_token
+  kubectl() { printf '%s' "$(printf root-token | base64)"; }
+  export -f kubectl
+  export TEST_TOKEN_EXPECT=root-token
+  export TEST_REDIS_CART_EXISTS=1
+  run _vault_kv_exists redis/cart
+  [ "$status" -eq 0 ]
+  export TEST_REDIS_CART_EXISTS=0
+  run shopping_cart_seed_sandbox_vault_kv
+  [ "$status" -eq 0 ]
+  grep -q 'POST .*redis/cart$' "$CURL_LOG"
+  if grep -q 'POST .*redis/orders-cache$' "$CURL_LOG"; then return 1; fi
+  if grep -q 'POST .*rabbitmq/default$' "$CURL_LOG"; then return 1; fi
+}
+
+@test "an unreachable source Vault stops the seeder instead of making a new password or a Stripe placeholder" {
+  export _vault_local_port=8200 _vault_root_token=root-token SEED_VAULT_SOURCE_ADDR=http://source.test
+  export TEST_HTTP_PATH=redis/cart TEST_HTTP_CODE=404 TEST_SOURCE_HTTP_PATH=redis/cart TEST_SOURCE_HTTP_CODE=503
+  run shopping_cart_seed_sandbox_vault_kv
+  [ "$status" -eq 1 ]
+  [[ "$output" == *'redis/cart'* && "$output" == *503* ]]
+  if grep -q 'POST .*redis/cart$' "$CURL_LOG"; then return 1; fi
+  if grep -q 'POST .*payment/stripe$' "$CURL_LOG"; then return 1; fi
+  : >"$CURL_LOG"
+  export TEST_HTTP_PATH=payment/stripe TEST_SOURCE_HTTP_PATH=payment/stripe
+  run shopping_cart_seed_sandbox_vault_kv
+  [ "$status" -eq 1 ]
+  [[ "$output" == *'payment/stripe'* && "$output" == *503* ]]
+  grep -q 'POST .*redis/cart$' "$CURL_LOG"
+  if grep -q 'POST .*payment/stripe$' "$CURL_LOG"; then return 1; fi
+}
+
+@test "a source Vault that does not have the key still falls back as before" {
+  export _vault_local_port=8200 _vault_root_token=root-token SEED_VAULT_SOURCE_ADDR=http://source.test
+  export TEST_HTTP_PATH=redis/cart TEST_HTTP_CODE=404 TEST_SRC_REDIS_CART_EXISTS=0
+  run shopping_cart_seed_sandbox_vault_kv
+  [ "$status" -eq 0 ]
+  grep -q 'POST .*redis/cart$' "$CURL_LOG"
+}
+
+@test "every caller of the existence check handles the unknown answer" {
+  local planted="$BATS_TEST_TMPDIR/planted.sh"
+  unguarded() {
+    awk '
+      /if _vault_kv_exists / { inside = 1; calls++ }
+      first { if ($0 !~ /\[\[ \$\? -eq 1 \]\] \|\| return 1/) bad++; first = 0 }
+      inside && /^ *else$/ { first = 1; inside = 0 }
+      /=\$\(_shopping_cart_seed_source_data / { reads++; if ($0 !~ /\|\| return 1$/) bad++ }
+      END { printf "%d %d %d", calls, reads, bad }
+    ' "$1"
+  }
+  [ "$(unguarded scripts/plugins/shopping_cart.sh)" = "14 14 0" ]
+  sed '/if _vault_kv_exists "payment\/stripe"/,/fi/{/-eq 1 /d;}' scripts/plugins/shopping_cart.sh >"$planted"
+  [ "$(unguarded "$planted")" = "14 14 1" ]
+  sed 's/data "payment\/stripe") || return 1/data "payment\/stripe")/' scripts/plugins/shopping_cart.sh >"$planted"
+  [ "$(unguarded "$planted")" = "14 14 1" ]
 }
 
 @test "reuses existing redis and rabbitmq secrets without PUT for those paths" {

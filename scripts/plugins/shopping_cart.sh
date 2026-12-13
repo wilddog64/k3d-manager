@@ -838,18 +838,21 @@ function _vault_kv_exists() {
 }
 
 function _vault_kv_exists_impl() {
-  _shopping_cart_seed_token_ensure || return 1
   local _path="${1:?vault path required}"
+  _shopping_cart_seed_token_ensure || { printf '[acg-up] Vault KV existence check for %s failed: HTTP 000\n' "${_path}" >&2; return 2; }
+  local _seed_hdr="" _code=""
   local _seed_addr="${SEED_VAULT_ADDR:-http://localhost:${_vault_local_port}}"
   local _seed_token="${SEED_VAULT_TOKEN:-${_vault_root_token}}"
-  local _seed_hdr=""
-  _seed_hdr=$(_seed_vault_header_file "${_seed_token}") || { printf '[acg-up] could not create temp header file\n' >&2; return 1; }
-  curl -sf \
+  _seed_hdr=$(_seed_vault_header_file "${_seed_token}") || { printf '[acg-up] could not create temp header file for %s (HTTP 000)\n' "${_path}" >&2; return 2; }
+  _code=$(curl -s -o /dev/null -w '%{http_code}' \
     --config "${_seed_hdr}" \
-    "${_seed_addr}/v1/secret/data/${_path}" >/dev/null 2>&1
-  local _rc=$?
+    "${_seed_addr}/v1/secret/data/${_path}" 2>/dev/null) || true
   rm -f "${_seed_hdr}" 2>/dev/null || true
-  return "${_rc}"
+  case "${_code}" in
+    200) return 0 ;;
+    404) return 1 ;;
+    *) printf '[acg-up] Vault KV existence check for %s failed: HTTP %s\n' "${_path}" "${_code:-000}" >&2; return 2 ;;
+  esac
 }
 
 function _vault_kv_get_field() {
@@ -912,9 +915,15 @@ function shopping_cart_seed_sandbox_vault_kv_impl() {
 }
 
 function _shopping_cart_seed_source_data() {
-  local path="$1"
-  curl -sf --config "${_src_hdr}" "${_src_addr}/v1/secret/data/${path}" \
-    | jq -c '.data.data // empty' 2>/dev/null || true
+  local path="$1" _code="" _body=""
+  _body=$(curl -s -w $'\n%{http_code}' --config "${_src_hdr}" "${_src_addr}/v1/secret/data/${path}" 2>/dev/null) || _body=$'\n000'
+  _code="${_body##*$'\n'}"
+  _body="${_body%$'\n'*}"
+  case "${_code}" in
+    200) printf '%s\n' "${_body}" | jq -c '.data.data // empty' 2>/dev/null ;;
+    404) return 0 ;;
+    *) printf '[acg-up] source Vault read for %s failed: HTTP %s\n' "${path}" "${_code:-000}" >&2; return 1 ;;
+  esac
 }
 
 function _shopping_cart_seed_group_redis_postgres_payment() {
@@ -929,7 +938,8 @@ function _shopping_cart_seed_group_redis() {
     _info "[acg-up] Reusing existing Vault secret redis/cart"
     _redis_pass_cart=$(_vault_kv_get_field "redis/cart" "password") || return 1
   else
-    _src_json=$(_shopping_cart_seed_source_data "redis/cart")
+    [[ $? -eq 1 ]] || return 1
+    _src_json=$(_shopping_cart_seed_source_data "redis/cart") || return 1
     if [[ -n "${_src_json}" ]]; then
       _info "[acg-up] Copying redis/cart from canonical source Vault"
       _vault_kv_put "${_src_json}" redis/cart || return 1
@@ -945,7 +955,8 @@ function _shopping_cart_seed_group_redis() {
     _info "[acg-up] Reusing existing Vault secret redis/orders-cache"
     _redis_pass_orders=$(_vault_kv_get_field "redis/orders-cache" "password") || return 1
   else
-    _src_json=$(_shopping_cart_seed_source_data "redis/orders-cache")
+    [[ $? -eq 1 ]] || return 1
+    _src_json=$(_shopping_cart_seed_source_data "redis/orders-cache") || return 1
     if [[ -n "${_src_json}" ]]; then
       _info "[acg-up] Copying redis/orders-cache from canonical source Vault"
       _vault_kv_put "${_src_json}" redis/orders-cache || return 1
@@ -964,7 +975,8 @@ function _shopping_cart_seed_group_postgres() {
     _info "[acg-up] Reusing existing Vault secret postgres/orders"
     _pg_pass_orders=$(_vault_kv_get_field "postgres/orders" "password") || return 1
   else
-    _src_json=$(_shopping_cart_seed_source_data "postgres/orders")
+    [[ $? -eq 1 ]] || return 1
+    _src_json=$(_shopping_cart_seed_source_data "postgres/orders") || return 1
     if [[ -n "${_src_json}" ]]; then
       _info "[acg-up] Copying postgres/orders from canonical source Vault"
       _vault_kv_put "${_src_json}" postgres/orders || return 1
@@ -980,7 +992,8 @@ function _shopping_cart_seed_group_postgres() {
     _info "[acg-up] Reusing existing Vault secret postgres/products"
     _pg_pass_products=$(_vault_kv_get_field "postgres/products" "password") || return 1
   else
-    _src_json=$(_shopping_cart_seed_source_data "postgres/products")
+    [[ $? -eq 1 ]] || return 1
+    _src_json=$(_shopping_cart_seed_source_data "postgres/products") || return 1
     if [[ -n "${_src_json}" ]]; then
       _info "[acg-up] Copying postgres/products from canonical source Vault"
       _vault_kv_put "${_src_json}" postgres/products || return 1
@@ -996,7 +1009,8 @@ function _shopping_cart_seed_group_postgres() {
     _info "[acg-up] Reusing existing Vault secret postgres/payment"
     _pg_pass_payment=$(_vault_kv_get_field "postgres/payment" "password") || return 1
   else
-    _src_json=$(_shopping_cart_seed_source_data "postgres/payment")
+    [[ $? -eq 1 ]] || return 1
+    _src_json=$(_shopping_cart_seed_source_data "postgres/payment") || return 1
     if [[ -n "${_src_json}" ]]; then
       _info "[acg-up] Copying postgres/payment from canonical source Vault"
       _vault_kv_put "${_src_json}" postgres/payment || return 1
@@ -1014,7 +1028,8 @@ function _shopping_cart_seed_group_payment_encryption() {
   if _vault_kv_exists "payment/encryption"; then
     _info "[acg-up] Reusing existing Vault secret payment/encryption"
   else
-    _src_json=$(_shopping_cart_seed_source_data "payment/encryption")
+    [[ $? -eq 1 ]] || return 1
+    _src_json=$(_shopping_cart_seed_source_data "payment/encryption") || return 1
     if [[ -n "${_src_json}" ]]; then
       _info "[acg-up] Copying payment/encryption from canonical source Vault"
       _vault_kv_put "${_src_json}" payment/encryption || return 1
@@ -1034,7 +1049,8 @@ function _shopping_cart_seed_group_stripe() {
   if _vault_kv_exists "payment/stripe"; then
     _info "[acg-up] Reusing existing Vault secret payment/stripe"
   else
-    _src_json=$(_shopping_cart_seed_source_data "payment/stripe")
+    [[ $? -eq 1 ]] || return 1
+    _src_json=$(_shopping_cart_seed_source_data "payment/stripe") || return 1
     if [[ -z "${_src_json}" ]]; then
       _stripe_sk="$(_no_trace security find-generic-password -s k3dm-stripe-sk-test -w 2>/dev/null || true)"
       if [[ -n "${_stripe_sk}" ]]; then
@@ -1056,7 +1072,8 @@ function _shopping_cart_seed_group_other_payments() {
   if _vault_kv_exists "payment/paypal"; then
     _info "[acg-up] Reusing existing Vault secret payment/paypal"
   else
-    _src_json=$(_shopping_cart_seed_source_data "payment/paypal")
+    [[ $? -eq 1 ]] || return 1
+    _src_json=$(_shopping_cart_seed_source_data "payment/paypal") || return 1
     if [[ -n "${_src_json}" ]]; then
       _info "[acg-up] Copying payment/paypal from canonical source Vault"
       _vault_kv_put "${_src_json}" payment/paypal || return 1
@@ -1068,7 +1085,8 @@ function _shopping_cart_seed_group_other_payments() {
     _info "[acg-up] Reusing existing Vault secret rabbitmq/default"
     _rabbitmq_pass=$(_vault_kv_get_field "rabbitmq/default" "password") || return 1
   else
-    _src_json=$(_shopping_cart_seed_source_data "rabbitmq/default")
+    [[ $? -eq 1 ]] || return 1
+    _src_json=$(_shopping_cart_seed_source_data "rabbitmq/default") || return 1
     if [[ -n "${_src_json}" ]]; then
       _info "[acg-up] Copying rabbitmq/default from canonical source Vault"
       _vault_kv_put "${_src_json}" rabbitmq/default || return 1
@@ -1085,7 +1103,8 @@ function _shopping_cart_seed_group_other_payments() {
     _minio_root_user=$(_vault_kv_get_field "minio/credentials" "root-user") || return 1
     _minio_root_password=$(_vault_kv_get_field "minio/credentials" "root-password") || return 1
   else
-    _src_json=$(_shopping_cart_seed_source_data "minio/credentials")
+    [[ $? -eq 1 ]] || return 1
+    _src_json=$(_shopping_cart_seed_source_data "minio/credentials") || return 1
     if [[ -n "${_src_json}" ]]; then
       _info "[acg-up] Copying minio/credentials from canonical source Vault"
       _vault_kv_put "${_src_json}" minio/credentials || return 1
@@ -1113,7 +1132,8 @@ function _shopping_cart_seed_group_ldap() {
     _ldap_admin_pass=$(_vault_kv_get_field "ldap/admin" "admin_password") || return 1
     _ldap_readonly_pass=$(_vault_kv_get_field "ldap/admin" "readonly_password") || return 1
   else
-    _src_json=$(_shopping_cart_seed_source_data "ldap/admin")
+    [[ $? -eq 1 ]] || return 1
+    _src_json=$(_shopping_cart_seed_source_data "ldap/admin") || return 1
     if [[ -n "${_src_json}" ]]; then
       _info "[acg-up] Copying ldap/admin from canonical source Vault"
       _vault_kv_put "${_src_json}" ldap/admin || return 1
@@ -1139,7 +1159,8 @@ function _shopping_cart_seed_group_keycloak_admin() {
       _acg_fail "[acg-up] Vault secret keycloak/admin is missing admin_password or db_password — restore the secret before continuing"
     fi
   else
-    _src_json=$(_shopping_cart_seed_source_data "keycloak/admin")
+    [[ $? -eq 1 ]] || return 1
+    _src_json=$(_shopping_cart_seed_source_data "keycloak/admin") || return 1
     if [[ -n "${_src_json}" ]]; then
       _info "[acg-up] Copying keycloak/admin from canonical source Vault"
       _vault_kv_put "${_src_json}" keycloak/admin || return 1
@@ -1167,7 +1188,8 @@ function _shopping_cart_seed_group_keycloak_clients() {
     _product_client_secret=$(_vault_kv_get_field "keycloak/clients" "product_catalog_client_secret") || return 1
     _grafana_client_secret=$(_vault_kv_get_field "keycloak/clients" "grafana_client_secret") || return 1
   else
-    _src_json=$(_shopping_cart_seed_source_data "keycloak/clients")
+    [[ $? -eq 1 ]] || return 1
+    _src_json=$(_shopping_cart_seed_source_data "keycloak/clients") || return 1
     if [[ -n "${_src_json}" ]]; then
       _info "[acg-up] Copying keycloak/clients from canonical source Vault"
       _vault_kv_put "${_src_json}" keycloak/clients || return 1
@@ -1193,7 +1215,8 @@ function _shopping_cart_seed_group_keycloak_clients() {
     _e2e_kc_client_secret=$(_vault_kv_get_field "keycloak/e2e" "client_secret") || return 1
     _e2e_kc_user_password=$(_vault_kv_get_field "keycloak/e2e" "user_password") || return 1
   else
-    _src_json=$(_shopping_cart_seed_source_data "keycloak/e2e")
+    [[ $? -eq 1 ]] || return 1
+    _src_json=$(_shopping_cart_seed_source_data "keycloak/e2e") || return 1
     if [[ -n "${_src_json}" ]]; then
       _info "[acg-up] Copying keycloak/e2e from canonical source Vault"
       _vault_kv_put "${_src_json}" keycloak/e2e || return 1
