@@ -1,6 +1,6 @@
 # `scrub_credentials` does not redact Slack tokens or Slack webhook URLs
 
-**Status:** OPEN — fix spec rev 2 DRAFT (Fable + Astra rev 1 reviews folded), 2026-12-12 (Claude); security track (no triage slot needed)
+**Status:** OPEN — fix spec rev 3 (Fable + Astra rev 1 and Neon rev 2 reviews folded; run by Claude on a clone), 2026-12-12 (Claude); security track (no triage slot needed)
 **Priority:** P2 (proposed; security finding, standing track: never parked below P2)
 **Introduced by:** pre-existing
 **Should have been caught by:** review
@@ -45,7 +45,7 @@ $ python3 -I -c '... print(repr(s(x))) for x in [hooks URL, xapp-…, xoxe.xoxp-
 '<xoxp user token>'
 ```
 
-## Fix spec (rev 2)
+## Fix spec (rev 3)
 
 ### Before You Start
 
@@ -58,8 +58,8 @@ of `scripts/lib/foundation`, 2026-12-12), so there is no upstream-first step.
 1. Add two patterns after `_KUBECONFIG_DATA_RE` (line 27), before `_PEM_PRIVATE_KEY_RE`:
 
 ```python
-_SLACK_TOKEN_RE = re.compile(r"(?:xox[a-z](?:\.xox[a-z])?-|\bxapp-\d+-)[A-Za-z0-9%-]{6,}")
-_SLACK_WEBHOOK_RE = re.compile(r"(?i)(hooks\.slack(?:-gov)?\.com(?::\d+)?(?:\\?/|%2F)+)[^\s\"'<>|)]+")
+_SLACK_TOKEN_RE = re.compile(r"(?:xox[a-z](?:\.xox[a-z])?-|xapp-\d+-)[A-Za-z0-9%-]{6,}")
+_SLACK_WEBHOOK_RE = re.compile(r"(?i)(hooks\.slack(?:-gov)?\.com(?::\d+)?(?:\\?/|%2F)+)(?:\\/|[^\s\"'<>|)\\])+")
 ```
 
 2. Append both to the end of the `patterns` tuple (`redact.py:76-79`), token first:
@@ -73,14 +73,14 @@ _SLACK_WEBHOOK_RE = re.compile(r"(?i)(hooks\.slack(?:-gov)?\.com(?::\d+)?(?:\\?/
 What the patterns cover:
 
 - `_SLACK_TOKEN_RE`: `xox` plus one letter then `-` (bot, user, legacy, refresh, `xoxe-`, `xoxd-`, `xoxc-` and so on), the
-  rotating `xoxe.xoxp-` form, and `xapp-<digits>-` app tokens. There is no `\b` before `xox`, so a token glued to a prefix
+  rotating `xoxe.xoxp-` form, and `xapp-<digits>-` app tokens. There is no `\b` before `xox` or `xapp`, so a token glued to a prefix
   (`SLACK_`, `%20`, a literal `\n`, an ANSI colour code) is still caught. The tail class includes `%`, so a
   percent-encoded `xoxd-` cookie is redacted whole. The tail floor is 6 characters: a 5-character tail stays, a
-  6-character tail goes. `xapp-` needs digits and keeps a `\b`, so `xapp-launcher` and `mxapp-1-...` stay.
+  6-character tail goes. `xapp-` needs digits, so `xapp-launcher` and `xapp-store-release` stay.
 - `_SLACK_WEBHOOK_RE`: every `hooks.slack.com` path (services, workflows, triggers, commands, actions, app), any
   case, an optional `:port`, `hooks.slack-gov.com`, and the escaped separators `\/` and `%2F`. Whatever follows the
-  host and one or more separators, up to whitespace or one of `"` `'` `<` `>` `|` `)`, is the secret and is replaced; the
-  host stays so a log still says a Slack post failed. The stop set keeps JSON, JUnit XML, Slack `<url|label>` links and
+  host and one or more separators, up to whitespace or one of `"` `'` `<` `>` `|` `)` or a backslash that is not part of `\/`, is the secret and is replaced; the
+  host stays so a log still says a Slack post failed. The stop set keeps JSON (also JSON inside a JSON string), JUnit XML, Slack `<url|label>` links and
   parenthesised text parseable. A bare `hooks.slack.com` mention, or the host followed by a slash and a space, is not a
   credential and is left alone.
 
@@ -92,13 +92,13 @@ Every canary token and URL is assembled at runtime from pieces (module constants
 `_BOT`, `_HOOK_URL`, `_MARKER`): no token-shaped literal appears in the file or in this spec, so GitHub push
 protection has nothing to flag. Existing tests stay green unchanged.
 
-1. `test_credential_shapes_are_scrubbed` gains 27 parameters (labels in the first word of each): tokens `bot`, `user`,
-   `refresh`, `rotating`, `app`, `cookie` (percent-encoded `xoxd-`), `floor` (6-character tail), `text=hello%20`, `json`
+1. `test_credential_shapes_are_scrubbed` gains 29 parameters (labels in the first word of each): tokens `bot`, `user`,
+   `refresh`, `rotating`, `app`, `appjson` and `appansi` (an app token after a literal `\n` and after an ANSI code), `cookie` (percent-encoded `xoxd-`), `floor` (6-character tail), `text=hello%20`, `json`
    (literal `\n` before the token), `SLACK_`, `ansi`; webhooks `post`, `wf` (workflows), `trig` (triggers), `cmd`
    (commands), `act` (actions), `app` (app path), `upper`, `angle` (`<url>`), `quote` (single-quoted), `port`, `gov`,
    `jsonesc` (`\/`), `urlenc` (`%2F`), the JSON object, `(see url).` and `<url|relay>`; each with exact expected output.
-2. `test_non_credentials_are_unchanged` gains 8 parameters: `xoxo-hugs`, the 5-character-tail control (`xoxo-hello`),
-   `xapp-launcher`, `xapp-store-release`, `mxapp-1-abcdefgh`, the Slack docs link, the bare host mention, and the host
+2. `test_non_credentials_are_unchanged` gains 7 parameters: `xoxo-hugs`, the 5-character-tail control (`xoxo-hello`),
+   `xapp-launcher`, `xapp-store-release`, the Slack docs link, the bare host mention, and the host
    plus slash and space. Positive controls for each: the `floor`, `app`, `bot` and webhook parameters of test 1 (the same
    patterns redact the 6-character, digit-bearing and slashed shapes).
 3. `test_tier2_secrets_are_redacted_across_output_surfaces` gains the bot token and the webhook URL (they must vanish
@@ -108,14 +108,15 @@ protection has nothing to flag. Existing tests stay green unchanged.
    surface the webhook parameters are already green before the fix (`lifecycle.py:98` masks them on its own); they go
    red on the `job_output` and Hermes surfaces. The lifecycle surface is kept as a regression guard only.
 5. New `test_slack_webhook_redaction_keeps_json_and_xml_parseable`: a JSON object and a JUnit-style XML document
-   containing the webhook URL are scrubbed, still parse, and keep their neighbouring fields (`"next"`, the second
+   containing the webhook URL (in an attribute and in an element body), and a JSON object held as a string inside another, are scrubbed, still parse, and keep their neighbouring fields (`"next"`, the second
    `testcase`).
 
-The full added test code (diff against the current file; run from a scratch copy 2026-12-12, 82 passed fixed, 33 failed
+The full added test code (diff against the current file; run on a clone of `4660b965`, 83 passed fixed, 35 failed
 pre-fix):
 
 ```diff
-@@ -14,2 +14,11 @@ from webhook import job_output, lifecycle
+@@ -13,4 +13,13 @@ from webhook import job_output, lifecycle
+ 
  
 +_XOX = "xo" + "x"
 +_XAPP = "xa" + "pp"
@@ -127,13 +128,17 @@ pre-fix):
 +
 +
  def test_tildify_home_replaces_home_prefix(monkeypatch):
-@@ -69,2 +78,31 @@ def test_tildify_home_keeps_other_paths(monkeypatch):
+     monkeypatch.setenv("HOME", "/Users/k3dm-fake-home")
+@@ -68,4 +77,35 @@ def test_tildify_home_keeps_other_paths(monkeypatch):
+     ("GitHub ghp_githubvalue", "GitHub ***REDACTED***"),
      ("GitHub github_pat_githubvalue", "GitHub ***REDACTED***"),
 +    ("bot " + _BOT, "bot " + _MARKER),
 +    ("user " + _XOX + "p-12-34-EXAMPLE" + "abc", "user " + _MARKER),
 +    ("refresh " + _XOX + "e-1-EXAMPLE" + "abcdef", "refresh " + _MARKER),
 +    ("rotating " + _XOX + "e." + _XOX + "p-1-EXAMPLE" + "abc", "rotating " + _MARKER),
 +    ("app " + _XAPP + "-1-A0EXAMPLE-1234-abcdef", "app " + _MARKER),
++    ('appjson "line1\\n' + _XAPP + '-1-A0EXAMPLE-1234-abcdef"', 'appjson "line1\\n' + _MARKER + '"'),
++    ("appansi \x1b[31m" + _XAPP + "-1-A0EXAMPLE-1234-abcdef\x1b[0m", "appansi \x1b[31m" + _MARKER + "\x1b[0m"),
 +    ("cookie " + _XOX + "d-abc%2BSECRETTAIL" + "SECRETTAIL", "cookie " + _MARKER),
 +    ("floor " + _XOX + "b-abcdef", "floor " + _MARKER),
 +    ("text=hello%20" + _BOT, "text=hello%20" + _MARKER),
@@ -159,22 +164,27 @@ pre-fix):
 +    ("(see " + _HOOK_URL + ").", "(see https://" + _HOOKS + "/" + _MARKER + ")."),
 +    ("<" + _HOOK_URL + "|relay> down", "<https://" + _HOOKS + "/" + _MARKER + "|relay> down"),
  ])
-@@ -81,2 +119,10 @@ def test_credential_shapes_are_scrubbed(line, expected):
+ def test_credential_shapes_are_scrubbed(line, expected):
+@@ -80,4 +120,11 @@ def test_credential_shapes_are_scrubbed(line, expected):
+     "secretName: app-tls",
      "items.abcdefghijklmnopqrstuvwxyz0123",
 +    _XOX + "o-hugs",
 +    _XOX + "o-hello",
 +    "the " + _XAPP + "-launcher binary",
 +    _XAPP + "-store-release",
-+    "m" + _XAPP + "-1-abcdefgh",
 +    "see https://api.slack.com/messaging/webhooks",
 +    _HOOKS + " is the relay host",
 +    "https://" + _HOOKS + "/ is up",
  ])
-@@ -92,2 +138,3 @@ def test_non_credentials_are_unchanged(line):
+ def test_non_credentials_are_unchanged(line):
+@@ -91,4 +138,5 @@ def test_non_credentials_are_unchanged(line):
+     "client-key-data: abc123", "client-certificate-data: abc123",
      "-----BEGIN RSA PRIVATE KEY-----\nabc123\n-----END RSA PRIVATE KEY-----",
 +    _BOT, _HOOK_URL,
  ])
-@@ -113,2 +160,46 @@ def test_tier2_secrets_are_redacted_across_output_surfaces(tmp_path, secret):
+ def test_tier2_secrets_are_redacted_across_output_surfaces(tmp_path, secret):
+@@ -112,4 +160,53 @@ def test_tier2_secrets_are_redacted_across_output_surfaces(tmp_path, secret):
+ 
  
 +@pytest.mark.parametrize("secret, tail", [
 +    (_BOT, "EXAMPLE" + "abc"),
@@ -209,8 +219,13 @@ pre-fix):
 +    assert _PATH not in cleaned
 +    assert json.loads(cleaned) == {"url": "https://" + _HOOKS + "/" + _MARKER, "ok": True, "next": "keepme"}
 +
++    nested = json.dumps({"log": payload, "next": "keepme"})
++    cleaned = redact.scrub_credentials(nested)
++    assert _PATH not in cleaned
++    assert json.loads(json.loads(cleaned)["log"])["next"] == "keepme"
++
 +    document = (
-+        '<testsuite><testcase name="a"><failure message="POST ' + _HOOK_URL + '">body</failure></testcase>'
++        '<testsuite><testcase name="a"><failure message="POST ' + _HOOK_URL + '">POST ' + _HOOK_URL + '</failure></testcase>'
 +        '<testcase name="b"/></testsuite>'
 +    )
 +    assert _PATH in document
@@ -221,6 +236,7 @@ pre-fix):
 +
 +
  def test_sensitive_key_vocabulary_tracks_shell_sensitive_flags():
+     assert "password" in redact.SENSITIVE_KEY_WORDS
 ```
 
 ### Files
@@ -235,7 +251,7 @@ pre-fix):
 `scrub_credentials` is a shared display and log scrubber. Direct callers (grep 2026-12-12, 16 non-test call sites; none
 feeds the scrubbed text back as a URL or token): `scripts/lib/hermes/e2e_triage.py:70`, `scripts/lib/acceptance/runner.py:57`,
 `bin/k3dm-cloud-bridge:499` (scrubs a whole `junit.xml`, then uploads it: this is why the match must stop before
-quotes and angle brackets), `:666`, `:733`, `bin/k3dm-hermes:601`, `:1004`, `scripts/lib/webhook/ask_docs.py:59`,
+quotes and angle brackets), `:666`, `:733`, `bin/k3dm-hermes:662`, `:1065`, `scripts/lib/webhook/ask_docs.py:59`,
 `scripts/lib/test_runs.py:21`, `scripts/lib/webhook/agent.py:885`, `:1166` (its output then goes to
 `_parse_gemini_observations`, which reads observation lines, not URLs), `scripts/lib/webhook/failure_notes.py:21`,
 `scripts/lib/webhook/job_output.py:54`, `scripts/lib/webhook/lifecycle.py:103`, `scripts/lib/webhook/status.py:472`,
@@ -243,7 +259,7 @@ quotes and angle brackets), `:666`, `:733`, `bin/k3dm-hermes:601`, `:1004`, `scr
 `***REDACTED***` (the URL keeps its host and slash).
 
 Indirect callers (through `hermes.e2e_triage.redact`, which calls `scrub_credentials` at `e2e_triage.py:70`; it
-converts the marker to `<redacted>`): `bin/k3dm-dispatch-logs:17`, `:83`; `bin/k3dm-dispatch-metrics:29`, `:870`;
+converts the marker to `<redacted>`): `bin/k3dm-hermes` (its `e2e_triage.redact` calls), `bin/k3dm-dispatch-logs:17`, `:83`; `bin/k3dm-dispatch-metrics:29`, `:870`;
 `scripts/plugins/e2e.sh:1001`; `scripts/plugins/e2e_remote.sh:572`; `scripts/lib/hermes/e2e_bugs.py:8`,
 `sensors.py:19`, `docs_drift.py:68`, `status_triage.py:5`, `app_health_triage.py:3`. Through `acceptance.runner.redact`
 (`runner.py:57`): `scripts/lib/acceptance/drafts.py:10`, `scripts/lib/acceptance/scenarios/k3dm_tests.py:40`. No change
@@ -253,7 +269,7 @@ scrubbed bytes outside logs is `bin/k3dm-cloud-bridge:499`, whose XML stays pars
 Other Slack scrubbers (not changed here): `scripts/lib/acceptance/runner.py:46` and `scripts/lib/webhook/lifecycle.py:98`
 run after the shared scrubber and still match an already-redacted URL harmlessly; `bin/k3dm-dispatch-logs:22`,
 `bin/k3dm-dispatch-metrics:871` call Hermes redaction first and so inherit this fix; `bin/k3dm-dispatch-stall-diagnose:42`
-and `bin/k3dm-ask-bash:34` are separate processes with their own rules (`xox[abpr]` misses `xoxe`, `xoxs`, `xapp`).
+and `bin/k3dm-ask-bash:34` are separate processes with their own rules (the first's `xox[abpr]` misses `xoxe`, `xoxs`, `xapp`; the second has `xox[a-z]-` and `xapp-` but no webhook URL, no `xoxe.` prefix and no `%` in `xoxd-`).
 
 ### Known limits (recorded, not fixed here)
 
@@ -262,8 +278,7 @@ and `bin/k3dm-ask-bash:34` are separate processes with their own rules (`xox[abp
   tail before scrubbing, so a secret cut at the boundary can lose its identifying prefix and pass. Fixing the order is a
   separate change.
 - Accepted over-redaction: prose such as `xoxo-kisses`, `xoxb-your-token-here` or a branch named `fix/xoxa-rotation-handling`
-  becomes `***REDACTED***` (no tracked file, branch or commit subject matches today).
-- `xapp-` directly after a word character (`SLACK_xapp-1-...`) is not caught (the `\b` that keeps `mxapp-` out).
+  and a word that ends in `xapp-<digits>-` becomes `***REDACTED***` (no tracked file, branch or commit subject matches today).
 - Other token families not enumerated (for example `xwfp-` workflow tokens) are not covered until verified against
   Slack's documentation, which this offline review could not do.
 - Uppercase `XOXB-` and `xoxb_` are not real shapes and are left alone.
@@ -273,9 +288,9 @@ and `bin/k3dm-ask-bash:34` are separate processes with their own rules (`xox[abp
 Run, from the repository root (a scratch HOME is fine):
 `python3 -m pytest scripts/tests/bin/test_redact.py scripts/tests/hermes/ scripts/tests/bin/test_dispatch_logs.py scripts/tests/bin/test_operator_acceptance.py scripts/tests/bin/test_cloud_bridge.py scripts/tests/bin/test_slack_bot_post_logging.py scripts/tests/bin/test_host_status.py scripts/tests/bin/test_describe_pod_env_masking.py scripts/tests/bin/test_diagnostics_job_id.py scripts/tests/bin/test_webhook_*.py -q`
 and `python3 -m unittest webhook_lifecycle` from `scripts/tests/bin/`; then `make lint-python`; LF only; no other file.
-On a scratch copy of `bin/`, `scripts/` and `Makefile` (no `docs/`, no `.git`) the wider set gave 19 failures both before and
-after the fix (the same 19: `test_operator_acceptance.py` 3, `scripts/tests/hermes/` 16), 1360 passed after; compare against a
-baseline from the same checkout, do not expect zero.
+On a clone (2026-12-12) this set gave 36 failures before the fix (35 new ones in `test_redact.py` plus one) and 1 after, 1418 passed.
+The one is `test_repairs.py::test_r9_requires_stale_values_branch_and_pins_deploy_hub`, which needs `refs/remotes/origin/deploy/hub`: a plain
+clone lacks that ref, the main checkout has it. `webhook_lifecycle`: 22 OK. `make lint-python`: clean.
 
 ### What NOT to do
 
@@ -289,17 +304,17 @@ must:
   - id: M1
     text: scrub_credentials redacts Slack bot, user, refresh, rotating, cookie and app tokens, even when glued to a prefix, and the secret path of every hooks.slack.com or hooks.slack-gov.com URL (any path, any case, optional port, plain, backslash-escaped or percent-encoded), keeping the host, for every caller.
   - id: M2
-    text: Scrubbing a JSON document or a JUnit XML document that holds a Slack webhook URL leaves it parseable with its neighbouring fields intact.
+    text: Scrubbing a JSON document (also one held as a string inside another) or a JUnit XML document that holds a Slack webhook URL leaves it parseable with its neighbouring fields intact.
 must_not:
   - id: N1
-    text: A Slack token or Slack webhook path survives scrub_credentials, job output, the lifecycle Slack tail or Hermes triage redaction, in whole or in part.   # red on pre-fix: 33 parameters and tests of the new set; mutants below
+    text: A Slack token or Slack webhook path survives scrub_credentials, job output, the lifecycle Slack tail or Hermes triage redaction, in whole or in part.   # red on pre-fix: 35 parameters and tests of the new set; mutants below
   - id: N2
-    text: Ordinary text such as xoxo-hugs, a 5-character-tail xoxo word, xapp-launcher, a Slack docs link, a bare hooks.slack.com mention or the host with a slash and a space is altered.   # green on pre-fix (invariant); proved by mutants M-e, M-e2, M-g, M-h, M-p
+    text: Ordinary text such as xoxo-hugs, a 5-character-tail xoxo word, xapp-launcher, a Slack docs link, a bare hooks.slack.com mention or the host with a slash and a space is altered.   # green on pre-fix (invariant); proved by mutants M-e, M-e2, M-g, M-p
 evidence:
   - id: E1
     kind: offline
     proves: [M1, M2, N1, N2]
-    command: by Claude on m4 - the Rules command set in a scratch copy, pre-fix red (33 failed), fixed green (82 passed), each mutant below applied with count==1 and red on exactly the tests listed, make lint-python
+    command: by Claude on m4 - the Rules command set in a scratch copy, pre-fix red (35 failed), fixed green (83 passed), each mutant below applied with count==1 and red on exactly the tests listed, make lint-python
     intent: "On my Mac, Claude shows that Slack bot tokens and Slack webhook addresses of every kind are hidden in every log, Slack post and report that uses the shared scrubber, that JSON and test-report files still open afterwards, that ordinary words and Slack help links are left alone, and that each deliberately broken copy of the new rules is caught by a test."
   - id: E2
     kind: live
@@ -310,40 +325,44 @@ interface:
   - scripts/lib/webhook/redact.py scrub_credentials (same signature; more shapes redacted)
 ```
 
-### Mutants (each verified 2026-12-12 on a scratch copy, count==1, BSD python3.14 HOME scratch; "red" lists every failing test)
+### Mutants (run by Claude 2026-12-12 on the fixed file, count==1, Python bytecode caching off)
 
-Pre-fix code: 33 red (the 27 new parameters of test 1, the 2 new tier2 parameters, the 3 tails parameters, the parseable
-test); the 8 new test 2 parameters are green (invariants, proved by the mutants).
+Bytecode caching must be off (`PYTHONDONTWRITEBYTECODE=1`): several mutants have the same file size, and Python reuses the
+previous mutant's cached module when both are written within one second, which reports the wrong test. Pre-fix code: 35
+red; the 7 new test 2 parameters are green (invariants, proved by the mutants).
 
-| Id | Exact before -> after in `redact.py` | Red tests (all of them) |
+| Id | Change in `redact.py` | Red tests |
 |---|---|---|
-| M-a | tuple `_SLACK_TOKEN_RE, _SLACK_WEBHOOK_RE,` -> `_SLACK_WEBHOOK_RE,` | 13: test 1 `bot` `user` `refresh` `rotating` `app` `cookie` `floor` `text=hello%20` `json` `SLACK_` `ansi`; tier2 bot; tails bot |
-| M-b | same tuple -> `_SLACK_TOKEN_RE,` | 20: test 1 `post` `wf` `trig` `cmd` `act` `app`(path) `upper` `angle` `quote` `port` `gov` `jsonesc` `urlenc` JSON `(see` `<url|`; tier2 URL; tails services and commands; parseable |
+| M-a | tuple without `_SLACK_TOKEN_RE` | 15: token parameters of test 1, tier2 and tails for the bot token |
+| M-b | tuple without `_SLACK_WEBHOOK_RE` | 20: webhook parameters of test 1, tier2, tails, parseable |
 | M-c | `xox[a-z](?:\.xox[a-z])?-` -> `xox[abpr](?:\.xox[abpr])?-` | 3: `refresh` `rotating` `cookie` |
-| M-d | delete `(?:\.xox[a-z])?` | 1: `rotating` (output keeps the `xoxe.` prefix) |
+| M-d | delete `(?:\.xox[a-z])?` | 1: `rotating` |
 | M-e | `{6,}` -> `{5,}` | 1: `xoxo-hello` control |
-| M-e2 | `{6,}` -> `+` | 2: `xoxo-hugs`, `xoxo-hello` |
-| M-f | delete `\|\bxapp-\d+-` | 1: `app` (token) |
-| M-g | `\bxapp-\d+-` -> `\bxapp-` | 2: `xapp-launcher`, `xapp-store-release` |
-| M-h | `\bxapp` -> `xapp` | 1: `mxapp-1-abcdefgh` |
-| M-i | `[A-Za-z0-9%-]` -> `[A-Za-z0-9-]` | 1: `cookie` |
+| M-e2 | `{6,}` -> `+` | 2: `xoxo-hugs` `xoxo-hello` |
+| M-f | delete the `xapp-\d+-` alternative | 3: `app` `appjson` `appansi` |
+| M-g | `xapp-\d+-` -> `xapp-` | 2: `xapp-launcher` `xapp-store-release` |
+| M-h | put `\b` back before `xapp` | 2: `appjson` `appansi` |
+| M-i | drop `%` from the token tail class | 1: `cookie` |
 | M-j | delete `(?i)` in the webhook pattern | 1: `upper` |
 | M-k | delete `(?:-gov)?` | 1: `gov` |
 | M-l | delete `(?::\d+)?` | 1: `port` |
-| M-m | `(?:\\?/\|%2F)+` -> `(?:/\|%2F)+` | 1: `jsonesc` |
-| M-n | `(?:\\?/\|%2F)+` -> `(?:\\?/)+` | 1: `urlenc` |
-| M-o | tail `[^\s\"'<>\|)]+` -> `\S+` | 6: `angle` `quote` JSON `(see` `<url|` parseable |
-| M-p | separator `+` -> `*` (host alone matches) | 1: host plus slash and space control |
-| M-q | line 79 condition back to `pattern is _KUBECONFIG_DATA_RE` | 17: the 16 webhook parameters of test 1 plus parseable |
-| M-r | rev 1 shape: tail -> `(?:services\|workflows\|triggers)/\S+` | 12: `cmd` `act` `app`(path) `angle` `quote` `jsonesc` `urlenc` JSON `(see` `<url|` tails commands, parseable |
-| M-s | drop `)` from the tail stop set | 1: `(see` |
-| M-t | drop `>` from the stop set | 1: `angle` |
-| M-u | drop `\|` from the stop set | 1: `<url|relay>` |
-| M-v | drop `"` from the stop set | 2: JSON parameter, parseable |
-| M-w | drop `'` from the stop set | 1: `quote` |
+| M-m | separator without the escaped `\/` | 1: `jsonesc` |
+| M-n | separator without `%2F` | 1: `urlenc` |
+| M-o | webhook tail -> `\S+` | 6: `angle` `quote` JSON `(see` link with label, parseable |
+| M-p | separator `+` -> `*` | 1: host plus slash and space control |
+| M-q | replacement condition back to `pattern is _KUBECONFIG_DATA_RE` | 17: the 16 webhook parameters of test 1, parseable |
+| M-r | webhook tail -> `(?:services, workflows or triggers)/\S+` | 12: `cmd` `act` `app` (path) and the delimiter shapes, tails commands, parseable |
+| M-s | drop `)` from the stop set | 1: `(see` |
+| M-t | drop `>` | 1: `angle` |
+| M-u | drop the pipe | 1: link with label |
+| M-v | drop `"` | 2: JSON parameter, parseable |
+| M-w | drop `'` | 1: `quote` |
+| M-x | drop `<` | 1: parseable (element body) |
+| M-y | rev 2 tail (a backslash before `"` is swallowed) | 1: parseable (JSON in JSON) |
+| M-z | stop at every backslash (no `\/` alternative) | 1: `jsonesc` |
 
 Note: the test 2 control `see https://api.slack.com/messaging/webhooks` cannot go red under any mutant of these two
-patterns; it documents intent only and is not counted as a proof.
+patterns; it documents intent only and is not counted as a proof. The same holds for the bare host mention (the space after it already stops the match).
 
 ## Review findings folded in (rev 1 -> rev 2)
 
@@ -376,6 +395,16 @@ path, any case, port, slack-gov, `\/` and `%2F`; stop set `[\s"'<>|)]`; host kep
 | Astra S3 | cross-surface tests overstate coverage; only whole-string absence checked | applied: test 4 asserts the tail is absent on each surface; lifecycle-already-masks noted |
 | Astra S4 | caller inventory and display-only claim | applied: count, XML producer (`k3dm-cloud-bridge:499`) and `agent.py:1166` parser noted; four-scrubber table replaced by the six-scrubber list |
 | Astra N1 | stale source references | applied (`dispatch-metrics:871`, `ask-bash:34`) |
+
+Rev 2 -> rev 3 (Neon, blind, READY WITH FIXES; `docs/assets/2026-12-12-slack-scrub-fix-neon-review.md`):
+
+| Neon id | Finding | Done in rev 3 |
+|---|---|---|
+| B1 | an app token glued to a literal `\n`, `%20`, an ANSI code or `SLACK_` leaks | applied: no `\b` before `xapp`; `appjson`, `appansi`; M-h reversed; the contrived `mxapp-` control dropped |
+| S1 | nothing tests `<` in the stop set | applied: URL in an element body; M-x |
+| S2 | JSON inside a JSON string is corrupted | applied: tail stops at a backslash unless it is `\/`; nested JSON check; M-y, M-z |
+| N1 | stale line numbers, missing indirect callers, wrong note on `k3dm-ask-bash` | applied |
+| N2 | bare host control proves nothing | applied: noted beside the docs link |
 
 Proposed `docs/ideas.md` row (for the operator and `/release-groom`, not yet added): consolidate the six other Slack
 scrubbers onto `scrub_credentials` so a Slack shape is defined once.
