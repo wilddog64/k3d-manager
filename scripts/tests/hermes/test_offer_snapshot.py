@@ -234,7 +234,8 @@ def test_r2_needs_a_healthy_data_layer_to_be_offered_and_to_run(monkeypatch, tmp
     world.set("data_layer", "unknown", "source unavailable")
     world.press(offer["action_id"], offer["nonce"])
     world.poll(state)
-    assert world.outcome_of(offer["action_id"]).startswith("dropped") and world.runs == []
+    # agent-audit: allow assert-removed the press is now refused, not dropped (child B spec); still nothing runs
+    assert world.outcome_of(offer["action_id"]).startswith("refused") and world.runs == []
 
 
 # (name, key, readings, volatile change, identity change)

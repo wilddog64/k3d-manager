@@ -337,34 +337,23 @@ def _run_cycle(state, status_runner=None, may_rotate=False, now=None, state_path
         provider=os.environ.get("K3DM_HERMES_LLM_PROVIDER", "gemini"),
     )
     event = correlator.process(records, state)
+    if event and event["kind"] == "incident":
+        state["incident_opened_at"] = timestamp()
     if event and event["kind"] == "resolved":
-        attempted = list(state.get("repairs_attempted_this_incident", []))
+        opened = state.pop("incident_opened_at", "")
+        ran = list(dict.fromkeys(item["key"] for item in state.get("repair_audit", [])
+                                 if opened and item.get("approved_at", "") >= opened))
+        tail = (" after repair " + ", ".join(ran) if ran else " without a repair") if opened else ""
+        event["text"] += f" It resolved at {timestamp()[11:16]}Z{tail}."
         state["repairs_attempted_this_incident"] = []
     automatic = repairs.auto_remediate_kine(
         records, state, _repair_runner,
         enabled=os.environ.get("K3DM_HERMES_AUTO_KINE_GUARD") == "1")
-    withdrawn = []
-    if event and event["kind"] == "resolved":
-        withdrawn = [item for item in state.get("pending_repairs", {}).values()
-                     if not repairs._expired(item)]
-        state["pending_repairs"] = {}
-        proposals = []
-        if withdrawn:
-            names = ", ".join(f"{item['action_id']} ({item['name']})" for item in withdrawn)
-            tail = "after repair " + ", ".join(attempted) if attempted else "without a repair"
-            event["text"] = (f"Hermes incident resolved at {timestamp()[11:16]}Z {tail}. "
-                             f"Withdrawn: {names}. Nothing to approve; old buttons are refused.")
-    else:
-        proposals = repairs.propose(records, state)
+    repairs.propose(records, state)
     if automatic:
-        event = event or {"kind": "incident", "sensors": ["kine"], "text": "Hermes Kine guard"}
-        event["text"] += "\nAutomatic Kine guard: " + automatic["outcome"]
-    if event and event["kind"] in ("incident", "escalation") and proposals:
-        lines = [f"Approve with: bin/k3dm-hermes approve {item['action_id']} ({item['command']})\n"
-                 f"Recommended: Approve — {item['approve_when']}. If you do nothing: {item['if_ignored']}."
-                 for item in proposals]
-        event["text"] += "\nPending allowlisted repairs:\n" + "\n".join(lines)
-        event["proposals"] = proposals
+        state["auto_unsent"] = {"outcome": automatic["outcome"]}
+    if event:
+        state["incident_unsent"] = event["kind"]
     return records, event
 
 
@@ -1087,6 +1076,72 @@ def _publish_pr_checks(now=None):
     return ok
 
 
+def _offer_lines(offers):
+    return "\n".join(f"Approve with: bin/k3dm-hermes approve {item['action_id']} ({item['command']})\n"
+                     f"Recommended: Approve — {item['approve_when']}. If you do nothing: {item['if_ignored']}."
+                     for item in offers)
+
+
+def _names(offers):
+    return ", ".join(f"{item['action_id']} ({item['name']})" for item in offers)
+
+
+def _incident_text(state, records, event):
+    if event:
+        text = event["text"]
+    elif state.get("incident_active"):
+        evidence = "; ".join(f"{item['sensor']}: {item['evidence']}" for item in records
+                             if item["sensor"] in state.get("incident_sensors", []))
+        text = f"Hermes incident open ({' + '.join(state.get('incident_sensors', []))}). {evidence}"
+    else:
+        still = [item["sensor"] for item in records if item["status"] == "degraded"]
+        text = "Hermes incident resolved." + (f" Still degraded: {', '.join(still)}." if still else "")
+    offers = list(state.get("pending_repairs", {}).values())
+    sure = [item for item in offers if item.get("confirmed", True)]
+    unsure = [item for item in offers if not item.get("confirmed", True)]
+    if sure:
+        text += f"\nOpen repair offers (use its card or bin/k3dm-hermes approve <id>): {_names(sure)}."
+    if unsure:
+        quiet = sorted({n for item in unsure for n in repairs.REPAIRS[item["key"]]["reads"]
+                        if repairs._status(records, n) == "unknown"})
+        text += (f"\nCannot confirm cleared, {'no data from ' + ', '.join(quiet) if quiet else 'readings still settling'}: "
+                 f"{_names(unsure)}. Kept without buttons; each expires at its stored time.")
+    if not offers and not state.get("incident_active"):
+        text += "\nNothing to approve; old buttons are refused."
+    return text
+
+
+def _post_notices(state, records, event, relay, drain_url):
+    """Compose from current state what the operator should hear, post it and record each delivery."""
+    def send(text, offer=None):
+        if drain_url and offer:
+            if post_interactive(relay, text, interactive_blocks(text, [offer], "")):
+                offer["carded"] = offer["nonce"]
+                return True
+            if post_summary(relay, text):
+                offer["texted"] = offer["nonce"]
+            return False
+        if post_summary(relay, text):
+            if offer:
+                offer["texted"] = offer["nonce"]
+            return True
+        return False
+
+    if state.get("incident_unsent") and send(_incident_text(state, records, event)):
+        state.pop("incident_unsent", None)
+    offers = [item for item in state.get("pending_repairs", {}).values() if item.get("confirmed", True)]
+    due = [item for item in offers if item["nonce"] not in (item.get("carded"), item.get("texted")) and
+           (item["key"] in repairs.STANDALONE or state.get("incident_active"))]
+    for offer in due:
+        head = (f"Hermes incident open ({' + '.join(state.get('incident_sensors', []))}): repair offered"
+                if state.get("incident_active") else "Hermes repair offered, no incident open")
+        text = f"{head}: {offer['action_id']} ({offer['name']}). {offer.get('evidence', '')}\n"
+        text += _offer_lines([offer])
+        send(text, offer)
+    if state.get("auto_unsent") and send("Automatic Kine guard: " + state["auto_unsent"]["outcome"]):
+        state.pop("auto_unsent", None)
+
+
 def _poll_cycle(state, state_path, now=None, status_runner=_status_run):
     now = time.time() if now is None else now
     _refresh_index(state, now)
@@ -1102,18 +1157,8 @@ def _poll_cycle(state, state_path, now=None, status_runner=_status_run):
     drain_url = os.environ.get("K3DM_HERMES_APPROVAL_DRAIN_URL", "")
     if drain_url and not _keychain_secret(APPROVAL_DRAIN_SERVICE):
         drain_url = ""
-    if event:
-        if drain_url and event.get("proposals"):
-            blocks = interactive_blocks(event["text"], event["proposals"], "")
-            if post_interactive(relay, event["text"], blocks):
-                for item in event["proposals"]:
-                    entry = state.get("pending_repairs", {}).get(item["action_id"])
-                    if entry:
-                        entry["carded"] = entry["nonce"]
-            else:
-                post_summary(relay, event["text"])
-        else:
-            post_summary(relay, event["text"])
+    _post_notices(state, records, event, relay, drain_url)
+    _save_state(state_path, state)
     approvals = _drain_approvals(state, relay, drain_url)
     warn_days = int(os.environ.get("K3DM_HERMES_TOKEN_WARN_DAYS", "14"))
     advisory = token_expiry_advisory(_github_headers, state, timestamp()[:10], warn_days=warn_days)
@@ -1287,8 +1332,9 @@ def main():
             records_after = _sample(state)
             repair = repairs.REPAIRS.get(proposal.get("key"))
             if repair:
-                outcome["post_repair_precondition_cleared"] = not repair["precondition"](
-                    records_after, state.get("correlation_history", []), state)
+                fault = repairs.fault_state(proposal["key"], records_after, state.get("correlation_history", []), state)
+                outcome["post_repair_fault"] = fault
+                outcome["post_repair_precondition_cleared"] = fault == "cleared"
         _save_state(state_path, state)
         print(json.dumps(outcome, sort_keys=True))
         return 0 if outcome.get("outcome") == "executed" else 1

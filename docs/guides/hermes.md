@@ -319,9 +319,9 @@ Unknowns never count toward the two-signal threshold. Single-sensor flaps stay s
   like any sensor, `vault_seal` needs a second degraded sensor (usually `eso`, which can take several minutes to degrade).
 - **Recommended** — every repair card, with or without buttons, carries
   `Recommended: Approve — <when>. If you do nothing: <what>.` Read it before pressing anything.
-- **Withdrawn** — when an incident resolves while proposals are still pending, the resolved note reads
-  `Hermes incident resolved at HH:MMZ without a repair` (or `after repair <ids>`), lists each withdrawn proposal, and
-  says nothing needs approving; buttons on the old cards are refused.
+- **Open offers** — when an incident resolves, the resolved note reads `Hermes incident resolved at HH:MMZ` followed by `after repair <ids>` (the repairs recorded since the incident opened) or `without a repair` (only when none ran and the opening time is known), lists the offers still open as `use its card or bin/k3dm-hermes approve <id>`, and says `Still running: ci` while a CI rerun is running. Nothing is posted when an old card ends; pressing it is answered with the reason and the current offer.
+
+Hermes posts one card per repair offer (the eight standalone repairs at any time; r1 and r4 only during an incident). A failed post is composed again from the current readings on the next poll.
 
 No LLM is called today: `bin/k3dm-hermes` calls `correlator.process` without an `llm` callable, so the summary is
 always the deterministic template. The correlator keeps a hook to phrase the summary on an incident trip — never for

@@ -57,7 +57,7 @@ ALONE = {
 
 
 class World:
-    def __init__(self, monkeypatch, tmp_path):
+    def __init__(self, monkeypatch, tmp_path, drain_mode="url"):
         self.monkeypatch = monkeypatch
         self.path = tmp_path / "state.json"
         self.readings = {}
@@ -70,10 +70,14 @@ class World:
         self.outcomes = []
         self.stale_revision = {"HEAD": "rev-a", "refs/remotes/origin/deploy/hub": "deploy-a"}
         self.now = datetime(2026, 12, 12, 0, 0, 0, tzinfo=timezone.utc)
-        monkeypatch.setenv("K3DM_HERMES_APPROVAL_DRAIN_URL", "https://drain")
+        if drain_mode == "unset":
+            monkeypatch.delenv("K3DM_HERMES_APPROVAL_DRAIN_URL", raising=False)
+        else:
+            monkeypatch.setenv("K3DM_HERMES_APPROVAL_DRAIN_URL", "https://drain")
         for name in SENSORS:
             monkeypatch.setattr(hermes, name, lambda *a, __n=name, **kw: self.record(__n))
-        monkeypatch.setattr(hermes, "_keychain_secret", lambda *_: "tok")
+        monkeypatch.setattr(hermes, "_keychain_secret", lambda service: (
+            "" if drain_mode == "nosecret" and service == hermes.APPROVAL_DRAIN_SERVICE else "tok"))
         monkeypatch.setattr(repairs, "_keychain_secret", lambda *_: "stub-credential")
         for name in ("_refresh_index", "_publish_status", "_push_kine_metrics", "_publish_health_metrics",
                      "_publish_disk_metrics", "_publish_orbstack_metrics", "_orbstack_notice",

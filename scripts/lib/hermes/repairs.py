@@ -37,6 +37,10 @@ PROPOSAL_TTL = timedelta(minutes=30)
 KINE_DB_LARGE = 8 * 1024 * 1024 * 1024
 HIGH_IMPACT = frozenset(("r5", "r6", "r9", "r10"))
 HIGH_IMPACT_MAX_OFFER_AGE = timedelta(hours=12)
+STANDALONE = frozenset(("r2", "r3", "r5", "r6", "r7", "r8", "r9", "r10"))
+FAULT_SENSORS = {"r1": ("eso", "data_layer"), "r2": ("reachability",), "r3": ("reachability",), "r4": ("ci",),
+                 "r5": ("kine",), "r6": ("kine",), "r7": ("eso",), "r8": ("hostnet_drift",),
+                 "r9": ("values_branch",), "r10": ("superseded_jobs",)}
 
 
 def _git_revision(ref):
@@ -390,8 +394,36 @@ def _too_old(offer):
         return True
 
 
+def fault_state(key, records, history, state):
+    """holds: the condition is true. unknown: a sensor the repair reads has no data. cleared: its fault sensors are healthy. changed: else."""
+    if REPAIRS[key]["precondition"](records, history, state):
+        return "holds"
+    if any(_status(records, name) == "unknown" for name in REPAIRS[key]["reads"]):
+        return "unknown"
+    return "cleared" if all(_status(records, name) == "healthy" for name in FAULT_SENSORS[key]) else "changed"
+
+
+def _deploy_revision(key):
+    return _git_revision("refs/remotes/origin/deploy/hub") if key == "r9" else ""
+
+
+def _reading_matches(old, records, state):
+    """One button rule: an offer's nonce lives while every reading Hermes has still equals the card's.
+
+    A missing or still-debouncing reading counts neither way; a known one that differs ends the nonce for good.
+    """
+    stored = old.get("readings") or {}
+    for name in REPAIRS[old["key"]]["reads"]:
+        item = _rec(records, name)
+        if not item or item["status"] == "unknown" or (item["status"] == "healthy" and state.get("debounce", {}).get(name)):
+            continue
+        if stored.get(name) != _records_digest(records, (name,)):
+            return False
+    return bool(stored)
+
+
 def propose(records, state):
-    """Build the current offers: an unchanged offer is renewed, any other change starts a new offer."""
+    """Build current offers; unconfirmed offers stay only while every known reading still matches."""
     _update_r1_debounce(records, state)
     history = state.setdefault("correlation_history", [])
     pending = state.setdefault("pending_repairs", {})
@@ -406,7 +438,7 @@ def propose(records, state):
         proposed_at = timestamp()
         action_id = f"{key}-" + hashlib.sha1((key + command).encode()).hexdigest()[:8]
         digest = _records_digest(records, repair["reads"])
-        deploy = _git_revision("refs/remotes/origin/deploy/hub") if key == "r9" else ""
+        deploy = _deploy_revision(key)
         earlier = pending.get(action_id) or {}
         same = bool(earlier.get("nonce")) and not (
             _expired(earlier) or _too_old(earlier) or earlier.get("records_digest") != digest or
@@ -422,9 +454,22 @@ def propose(records, state):
                               "proposed_at": proposed_at, "first_offered_at": proposed_at,
                               "expires_at": expires_at, "records_digest": digest,
                               "hermes_revision": revision, "deploy_hub_revision": deploy,
+                              "readings": {name: _records_digest(records, (name,)) for name in repair["reads"]},
                               "nonce": secrets.token_hex(8), "carded": "", "evidence": evidence}
+    for offer in current.values():
+        offer["confirmed"] = True
+    for action_id, old in pending.items():
+        if (current.get(action_id) or {}).get("nonce") == old.get("nonce") or old.get("key") not in REPAIRS:
+            continue
+        if old["key"] in attempted:
+            continue
+        ended = _expired(old) or _too_old(old)
+        usable = bool(old.get("nonce")) and not ended and old.get("hermes_revision") == revision and \
+            old.get("deploy_hub_revision", "") == _deploy_revision(old["key"])
+        if action_id not in current and usable and _reading_matches(old, records, state):
+            current[action_id] = dict(old, confirmed=False)
     state["pending_repairs"] = current
-    return list(current.values())
+    return [offer for offer in current.values() if offer["confirmed"]]
 
 
 def _webhook_agent_present():
@@ -441,6 +486,9 @@ def approve(action_id, state, records_now, runner):
     proposal = state.setdefault("pending_repairs", {}).get(action_id)
     if not proposal:
         return {"outcome": "refused: unknown action-id", "action_id": action_id}
+    if proposal.get("confirmed") is False:
+        proposal["nonce"] = secrets.token_hex(8)
+        return {"outcome": "refused: a sensor has no data, so the fault cannot be confirmed", "action_id": action_id}
     state["pending_repairs"].pop(action_id, None)
     key = proposal.get("key")
     repair = REPAIRS.get(key)
@@ -453,7 +501,7 @@ def approve(action_id, state, records_now, runner):
         return {"outcome": "refused: Hermes code revision changed", "action_id": action_id}
     if key == "r9":
         stored_deploy = proposal.get("deploy_hub_revision", "")
-        current_deploy = _git_revision("refs/remotes/origin/deploy/hub")
+        current_deploy = _deploy_revision("r9")
         if not stored_deploy or not current_deploy:
             return {"outcome": "refused: deploy-ref-unknown", "action_id": action_id}
         if stored_deploy != current_deploy:

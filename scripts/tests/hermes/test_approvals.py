@@ -118,9 +118,12 @@ def _stub_approval_poll(monkeypatch, tmp_path, token):
                         lambda service: token if service == k3dm_hermes.APPROVAL_DRAIN_SERVICE else "relay")
     monkeypatch.setattr(k3dm_hermes, "_refresh_index", lambda *_: None)
     monkeypatch.setattr(k3dm_hermes, "_status_due", lambda *_: False)
-    monkeypatch.setattr(k3dm_hermes, "_run_cycle", lambda *_, **__: ([], {
-        "text": "proposal", "proposals": [{"action_id": "r2-0123abcd", "name": "repair", "blast_radius": "low"}],
-        "nonce": "0123456789abcdef"}))
+    def cycle(state, *_args, **_kwargs):
+        state["pending_repairs"] = {"r2-0123abcd": {
+            "action_id": "r2-0123abcd", "key": "r2", "name": "repair", "blast_radius": "low", "command": "run",
+            "approve_when": "now", "if_ignored": "nothing", "nonce": "0123456789abcdef", "confirmed": True}}
+        return [], None
+    monkeypatch.setattr(k3dm_hermes, "_run_cycle", cycle)
     interactive = []
     monkeypatch.setattr(k3dm_hermes, "post_interactive", lambda *_: interactive.append(True) or True)
     summaries = []
