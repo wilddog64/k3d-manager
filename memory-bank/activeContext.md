@@ -1,5 +1,6 @@
 ## Handoff — 2026-12-11 evening PST — START HERE
 
+2026-12-13 ~00:02Z — P2 captured: docs/bugs/2026-12-12-hermes-withdraws-repair-and-says-resolved-while-fault-remains.md (operator asked about two missed Slack requests; drift lasted 40 h through two false "resolved" posts; r8 executed 12-12 12:01Z, drift now 0). Paper-cut rev 5 intents + 21 choices sent; all three plans 3-5 await approval.
 2026-12-12 ~23:55Z — Paper-cut loop rev 5: Astra's rev 4 rebuild (real dispatcher, webhook, Worker) folded; writer reran all children; intents and policy questions go to the operator after Claude's delta check.
 2026-12-12 ~23:34Z — Alert intake rev 5: Astra rebuilt rev 4 (26 tests, 55 mutants caught), six small findings folded, Claude checked the delta; intents A E1-E2, B E1-E3 and ten policy questions sent to the operator. Paper-cut rev 4 with Astra next. Still owed: reachability + incident-capture approvals, scrubber-gap go.
 2026-12-12 ~22:44Z — Security P2 captured: docs/bugs/2026-12-12-webhook-redact-misses-tokens-joined-to-text.md (scrubber misses GitHub/Vault/Stripe/AWS/JWT/Bearer after an escaped newline; made-up values, no leak known); fix after the Slack scrub fix (same file). Alert intake rev 4 sent to Astra.
