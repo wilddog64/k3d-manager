@@ -20,6 +20,7 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 
 ## Log
 
+- 2026-12-13 ~20:55Z — Hermes child B LANDED 764e58f6 (operator approved the `offer_world.py` scope exception), marked offline_tested; not for the hub before child C. Public agent page live in both languages (bytes compared). Spec `v1.51.0-agent-page-stays-current` rev 1 DRAFT; slot decision open. Next: dispatch security part a1 and Hermes child C.
 - 2026-12-13 ~20:30Z — Operator "yes" to three things: land Hermes child B with `offer_world.py` as a scope exception, publish the corrected agent page (done, `gh-pages`), and build security part a1 rev 3 with Luna, then an Astra code review. Landing B, then dispatching a1.
 - 2026-12-13 ~20:10Z — Hermes child B NOT landed: committed in its worktree (0a6ae343), land refused as out of scope for `scripts/tests/hermes/offer_world.py`. The spec prescribes both edits to that file but its Files table omitted it (spec defect); waiting on the operator's scope approval. Child C's table had the same gap (`test_offer_messages.py`), fixed before dispatch.
 - 2026-12-13 ~19:50Z — Public agent page corrected in English and Chinese (source only; publishing to `gh-pages` waits for the operator). Hermes child B verified by Claude: 642 tests pass, 42 red on the old code, 11 of 12 mutants caught; R4 is caught by a test that child C adds (B's spec named it without its code). Landing B now; C next.
