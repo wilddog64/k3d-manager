@@ -1,16 +1,16 @@
 # Child 1 (rev 6): Slack teardown of Hostinger and the hub is console-only, Hostinger bring-up is console-only, no preview from Slack, every Slack lifecycle attempt that reaches the webhook is audited
 
-**Status:** OPEN — spec drafted, not dispatched (security track)
+**Status:** OPEN — rev 6 approved, dispatching (security track)
 **Priority:** P1 (child 1 of the bug `docs/bugs/2026-12-12-slack-bot-runs-admin-commands-from-any-app-posting-as-operator.md`; blocks the v1.50.0 release)
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-12 (intent approval and the operator questions at the end; question 1 is a policy question)
+**Waiting on:** fix running — since 2026-12-13
 **Prior art:** `docs/bugs/2026-12-12-slack-bot-runs-admin-commands-from-any-app-posting-as-operator.md` (parent; rev 2 of this child was inside it) — read, same root cause
 
-**Status of this spec:** draft rev 6, not dispatched; lands alone, before child 2
-**Intent approval words:** pending
-**Intent approved:** pending
+**Status of this spec:** rev 6, READY; lands alone, before child 2
+**Intent approval words:** "approved" (2026-12-13, to: "Do you approve the three Slack checks and my advice on all five questions, so Luna can build the Slack fix?"; the operator was told that `cluster-down gcp` in E2 really runs and is only sent when that sandbox is already gone or may be lost)
+**Intent approved:** operator, 2026-12-13
 **Approval:** operator, 2026-12-12, verbatim, in the parent doc:
 1. "cluster_down hostiger or hub should be execute from console (my labtop) never from slack". Hard rule (layer 2): tearing down Hostinger or the hub is refused on every Slack path, with or without an Approve click.
 2. "if someone or agent execute /cluster down from slack then we should record down and identify who issues command for security audit". Every Slack-originated lifecycle attempt, allowed or refused, writes one audit line naming who sent it.
@@ -18,7 +18,7 @@
 4. "of cause this will change if we have real Cloud from those provider but for now it is like this". The allowed set is one named constant.
 5. Child-2 answers (2026-12-12), items that belong to this child: "4. if we only allow cluster-down hostiger from laptop console tthen is there a chance we need to run cluster-up from slack? does cluster-fresh can damnage hostiger?" and "those three go with your recommendation". Resolved as: `cluster-up hostinger` is refused from Slack with the console command in the text; `cluster-refresh hostinger` and the aws, gcp, az forms stay on Slack. Decision 6 ("ACG cluster-up/down/resume and kill run without a card, each with one audit line") puts an allowed audit line on `cluster-up`, `cluster-resume` and `kill`.
 
-**Rev 6 rulings.** Rev 5 was reviewed once more (`docs/assets/2026-12-13-slack-admin-child-1-r5-astra-review.md`, NOT READY: no teardown route for Hostinger or the hub was found, five smaller promises broke). The rulings below came from the spec owner's brief for this revision. They are not operator approvals; the operator has not seen rev 6, and nothing here records an approval that was not given. Every rev 5 ruling (no preview, deploy order, audit gaps, one token rule, refusal route) still holds and is described in the sections below.
+**Rev 6 rulings.** Rev 5 was reviewed once more (`docs/assets/2026-12-13-slack-admin-child-1-r5-astra-review.md`, NOT READY: no teardown route for Hostinger or the hub was found, five smaller promises broke). The rulings below came from the spec owner's brief for this revision. They are not operator approvals; the operator approved the intents and the five questions on 2026-12-13 from a plain summary. Every rev 5 ruling (no preview, deploy order, audit gaps, one token rule, refusal route) still holds and is described in the sections below.
 
 1. `dry_run` present with any value other than `false` is one shared check, an audited 400 before anything starts, for `/api/v1/cluster` (kill included), `/api/v1/cluster-resume` and `/api/v1/argocd-upgrade`.
 2. Events `cluster-resume` uses the same token parser as up and down and accepts exactly one of `aws`, `gcp`, `az`; `cluster-resume aws hostinger` and `cluster-resume aws dry-run` are refused and audited. The rev 5 note that said otherwise is gone.
@@ -6791,7 +6791,7 @@ New:
 ````
 
 
-## Child 1 Acceptance
+## Acceptance
 
 ```yaml
 must:
@@ -6928,7 +6928,9 @@ Found by grep at `6be73197`; each says what changes. A reader found after dispat
 - Docs and doc tests: `docs/howto/slack-slash-commands.md`, `docs/howto/makefile.md`, `docs/howto/webhook-operations.md`, `docs/architecture/cloudflare-slack-relay.md`, `docs/architecture/webhook-server.md`; bats `slack_slash_commands.bats` (doc-example test and test 7).
 - Deploy: the Worker deploys on push to `main` only; webhook-side changes are live after `make hub-deploy REF=<commit-ish>` (operator). The live Slack manifest usage hints (`/cluster-up` and `/cluster-down`) are edited by hand by the operator; the repo's doc is the reference (open question 8).
 
-## Files (one full repo path per row; existing tests that change are named)
+## Files
+
+One full repo path per row; existing tests that change are named.
 
 | Path | Kind | Role |
 |---|---|---|
@@ -7140,13 +7142,13 @@ Largest droppable pieces if the cap were lower:
 - A lowercase shape-valid free word in the `action` label still passes (documented limit).
 
 
-## Child 1 Operator questions (these need a word from the operator; recommendation first)
+## Child 1 Operator questions (answered 2026-12-13)
 
-1. **Remove the preview from Slack.** Today `cluster-up aws dry-run` and `cluster-down aws dry-run` work from Slack, and the HTTP API takes `"dry_run": true`. This revision removes both: a dry-run word is refused with the console command, and the API refuses any `dry_run` that is not `false` (on cluster, kill, resume and the ACG upgrade). The reason: `make up` goes on to `make observability` and `make platform-ops` after the bring-up script's dry run, so a preview of `up` changes the cluster for real; and a webhook environment that carries `DRY_RUN` is refused rather than scrubbed. Recommend: yes, remove it. Answer pending.
-2. **Refusal records that can be lost.** A refusal the Worker makes is recorded only if its report reaches the webhook; if the webhook is down, the refusal is answered and not recorded. More than 60 reports in a window are also dropped, and a bearer-token holder can name any account in a report (no signing). New in rev 6, stated plainly: a request the rate limiter refuses has no audit line, and a top-level `/down hub` message is not a known command, so nothing runs and nothing is recorded. Recommend: accept; no `console.log` fallback. Answer pending.
-3. **Audit file without rotation or off-host copy, for now.** The file is local to the hub host, has no reader in the repo, no rotation, and is writable by the webhook's own user and by anything that runs as that user, including agents. Recommend: accept; rotation and an off-host copy belong to the zero-trust track. Answer pending.
-4. **Account-level identity.** On Events the line names the Slack account that posted; on the API it is the account the bearer-token holder put in the body. Is "which Slack account" enough for "identify who issues command"? Recommend: yes. Answer pending.
-5. **The API refuses Hostinger for every caller.** `cluster-up hostinger` and `cluster-down hostinger` or `hub` are refused over the API for everyone, including an operator `curl` with the bearer token. Recommend: keep; the console is the operator's path. Answer pending.
+1. **Remove the preview from Slack.** Today `cluster-up aws dry-run` and `cluster-down aws dry-run` work from Slack, and the HTTP API takes `"dry_run": true`. This revision removes both: a dry-run word is refused with the console command, and the API refuses any `dry_run` that is not `false` (on cluster, kill, resume and the ACG upgrade). The reason: `make up` goes on to `make observability` and `make platform-ops` after the bring-up script's dry run, so a preview of `up` changes the cluster for real; and a webhook environment that carries `DRY_RUN` is refused rather than scrubbed. Recommend: yes, remove it. **Answer (operator, 2026-12-13, "approved" to the recommendation): yes, remove it.**
+2. **Refusal records that can be lost.** A refusal the Worker makes is recorded only if its report reaches the webhook; if the webhook is down, the refusal is answered and not recorded. More than 60 reports in a window are also dropped, and a bearer-token holder can name any account in a report (no signing). New in rev 6, stated plainly: a request the rate limiter refuses has no audit line, and a top-level `/down hub` message is not a known command, so nothing runs and nothing is recorded. Recommend: accept; no `console.log` fallback. **Answer (operator, 2026-12-13, "approved" to the recommendation): accept.**
+3. **Audit file without rotation or off-host copy, for now.** The file is local to the hub host, has no reader in the repo, no rotation, and is writable by the webhook's own user and by anything that runs as that user, including agents. Recommend: accept; rotation and an off-host copy belong to the zero-trust track. **Answer (operator, 2026-12-13, "approved" to the recommendation): accept; rotation and an off-host copy go to the zero-trust track.**
+4. **Account-level identity.** On Events the line names the Slack account that posted; on the API it is the account the bearer-token holder put in the body. Is "which Slack account" enough for "identify who issues command"? Recommend: yes. **Answer (operator, 2026-12-13, "approved" to the recommendation): yes.**
+5. **The API refuses Hostinger for every caller.** `cluster-up hostinger` and `cluster-down hostinger` or `hub` are refused over the API for everyone, including an operator `curl` with the bearer token. Recommend: keep; the console is the operator's path. **Answer (operator, 2026-12-13, "approved" to the recommendation): keep.**
 
 ## Child 1 Notes (decided here; not operator questions)
 
