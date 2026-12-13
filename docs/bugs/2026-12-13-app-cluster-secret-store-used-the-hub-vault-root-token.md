@@ -23,6 +23,10 @@ The same code runs for ACG sandboxes. Found while answering "what hinder vault r
 - **Until part a is live on the hub:** no Hostinger refresh (terminal or Slack), no sandbox start, no Vault profile failback. Each would copy the root token
   again or reset the policy.
 
+- **The failback can happen without anyone (corrected 18:11Z):** LaunchAgent `com.k3d-manager.vault-failover` is loaded on the hub Mac and runs every 300 s. Its log shows
+  4 automatic switches, 2 of them hostinger to laptop, the last on 2026-12-10; that direction runs the same code and would store the root token again.
+  Current profile: laptop, healthy. The containment holds only while the watchdog does not fail back, so it should be paused until part a is live (operator).
+
 ## Fix
 
 Part a: [`v1.50.0-security-app-cluster-vault-login-a.md`](../plans/v1.50.0-security-app-cluster-vault-login-a.md). Part b: daily renewal, metric and alert, due well before

@@ -20,6 +20,7 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 
 ## Log
 
+- 2026-12-13 ~18:15Z — CORRECTION: the Vault failback is not only manual. The hub's failover watchdog runs every 5 minutes and has failed back by itself twice (last 2026-12-10), which would undo the Hostinger containment. Pausing it until part a is live waits for the operator; spec part a gained test 12 for this path.
 - 2026-12-13 ~18:20Z — P1 security: app clusters were given the hub Vault root token. Hostinger CONTAINED by the operator (read-only token, 20 of 20 secrets synced, expires 2027-01-14). Until the fix is live: no Hostinger refresh (terminal or Slack), no sandbox start, no Vault failback. Spec part a written (intents approved), security review owed; part b (renewal, alert) and the root token and signing key replacement follow.
 - 2026-12-13 ~19:05Z — Credential rotation dashboard added to the plan (operator); its first version ships with d1a. A private security fix is prepared and waits for an operator run on the hub; details are in the private kept files.
 - 2026-12-13 ~18:50Z — Rotation plan widened to every service account (operator): four groups (rotated already, ours and not yet rotated, issued by others, never on a schedule) and waves d1a to d5, one registry. Proposed: v1.50.0 waits only for d1a (registry, job, Slack report, MinIO).
