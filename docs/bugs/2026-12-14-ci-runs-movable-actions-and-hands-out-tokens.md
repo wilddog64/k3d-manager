@@ -1,13 +1,15 @@
 # CI runs movable action versions and leaves tokens where later steps can read them
 
-**Status:** OPEN — spec written; checks need the operator's approval before dispatch
+**Status:** OPEN — fix spec ready, checks approved
 **Priority:** P2
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-14
+**Waiting on:** fix running — since 2026-12-14
 **Branch:** `k3d-manager-v1.50.0`
-**Approval:** operator, 2026-12-14: "Go with you advice", to: do the two CI security changes (exact commits, checkout token) first. Change 3 was found while writing this spec and is asked separately.
+**Approval:** operator, 2026-12-14: "Go with you advice", to: do the two CI security changes (exact commits, checkout token) first. Change 3: operator, 2026-12-14: "Approved 1 and 2" (2 = the Copilot token and its installer leave CI).
+**Intent approved:** operator, 2026-12-14
+**Intent approval words:** "Approved 1 and 2", to: tests that read our CI files and fail on an action without its exact commit, a checkout that keeps its token, or the Copilot token (and fail on today's files); and the next CI run passes every check, the Cloudflare deploy being checked at the next deploy
 **Risk:** low (same action versions as today, only named exactly; CI itself proves it)
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch`
 **Prior art:** not run (similarity search is not available on this Mac); by name, `docs/security/zero-trust.md` row 7 (waiting period for new versions) is the sibling step
@@ -34,7 +36,7 @@ No step after a checkout talks to our remote with the token: `ci.yml` uses `orig
 
 1. Every `uses:` of an outside action in `.github/workflows/*.yml` and `.github/actions/*/action.yml` becomes `<action>@<commit from the table> # <exact version from the table>`. Local actions (`./…`) stay. No version changes.
 2. Every `actions/checkout` step gets `persist-credentials: false` under `with:`.
-3. **(needs the operator's yes)** In `ci.yml` remove the two `Install Copilot CLI` steps, and `COPILOT_GITHUB_TOKEN` and `K3DM_COPILOT_LIVE_TESTS` from the two test steps. `K3DM_ENABLE_AI` stays. The live test stays in `ensure_copilot_cli.bats` for a Mac and is skipped in CI. In `test_test_shard.py` the assertions that the Copilot step and the token exist become assertions that they do not, with the comment `# agent-audit: allow assert-removed Copilot token leaves CI`.
+3. In `ci.yml` remove the two `Install Copilot CLI` steps, and `COPILOT_GITHUB_TOKEN` and `K3DM_COPILOT_LIVE_TESTS` from the two test steps. `K3DM_ENABLE_AI` stays. The live test stays in `ensure_copilot_cli.bats` for a Mac and is skipped in CI. In `test_test_shard.py` the assertions that the Copilot step and the token exist become assertions that they do not, with the comment `# agent-audit: allow assert-removed Copilot token leaves CI`.
 4. The rule text "Actions pinned to a tag (`@v4`)" becomes "Actions pinned to a full commit with the version in a comment" in `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` (the same words in all three; `bin/k3dm-check-agent-docs` checks it) and, if it says the same, in `docs/process/rules.md`. No other words of these files change.
 5. `CHANGELOG.md`: one line under Fixed.
 
@@ -55,7 +57,7 @@ A small checker in the test file takes a directory, so that the same code runs o
 
 1. `test_outside_actions_name_a_full_commit`: every outside `uses:` is `@` plus 40 hex characters plus ` # v` and three numbers. It first asserts that it found at least 8 outside `uses:` lines and both folders. Controls on made-up files: `@v4`, `@main`, a 12-character commit and a full commit without the comment are each reported; a local action is not; a `uses:` in quotes and one that starts a list item are both seen.
 2. `test_every_checkout_drops_its_token`: every checkout step, read with a YAML parser, has `persist-credentials` equal to `false` (the boolean). It first asserts that it found 5. Controls: missing, `true` and the text `"false "` are reported.
-3. `test_ci_has_no_copilot_token_and_no_piped_installer`: no job, step or workflow of `ci.yml` names `COPILOT_TOKEN`, and no `run` contains `copilot-install`; control: today's text (kept as a short fixture) is reported. (Only with change 3.)
+3. `test_ci_has_no_copilot_token_and_no_piped_installer`: no job, step or workflow of `ci.yml` names `COPILOT_TOKEN`, and no `run` contains `copilot-install`; control: today's text (kept as a short fixture) is reported.
 
 ## Contract readers
 
