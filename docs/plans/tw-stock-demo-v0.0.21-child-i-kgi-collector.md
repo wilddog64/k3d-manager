@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.21 child I — KGI collector on the demo host
 
-**Status:** APPROVED — rev 2, 2026-12-13 (Claude); Neon and Fable blind reviews of rev 1 folded in; intents approved
+**Status:** LANDED — tw-stock-demo@17575485 (auto: land 2026-12-13; verify pending); rev 2, 2026-12-13 (Claude); Neon and Fable blind reviews of rev 1 folded in; intents approved
 **Parent:** `docs/plans/tw-stock-demo-v0.0.21-realtime-intraday-demo.md` (market-hours proof, harness design, accepted mock-up); siblings: child J (writer and gap filling), child K (chart)
 **Approval:** the friend accepted the mock-up and asked to start (relayed by the operator, 2026-12-13: "my friend confirm everything looks right so we can get started")
 **Intent approval words:** "yes" (2026-12-13, to: "Do you approve those three checks so Luna can start building the KGI program?", with KC-E1, KC-E2 and KC-E3 listed in plain words; server and security part, the operator's to approve)
