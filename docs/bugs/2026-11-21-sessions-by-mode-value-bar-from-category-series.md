@@ -38,3 +38,7 @@ Ignore the "Value" bar.
 Smallest: panel 55 selects `mode!=""` (`sum by (mode) (k3dm_codex_sessions{window="$window",mode!=""})`) plus a bats assertion that every
 `sum by (<label>)` over a metric with mixed series shapes filters that label non-empty. Larger, a contract change: rename the category
 series to their own metric (readers: agent-cost :377, exporter tests).
+
+## Recurrence
+
+2026-12-13, operator asked "what does value mean?" (screenshot, Agent Activity, "Codex sessions by mode"): Value 691, headless 689, interactive 2. Same cause; the query is still unfiltered (now line 522).
