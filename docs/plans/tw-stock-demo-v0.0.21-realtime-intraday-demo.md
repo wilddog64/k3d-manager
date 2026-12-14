@@ -232,3 +232,16 @@ Design, for the friend's single x86_64 VM (2 CPUs, 32 GB, k3s):
 
 This is the same zero-trust pattern as the k3d-manager `/ask` agents: confine the component at the OS and network
 level, give it the fewest credentials, and check everything it outputs.
+
+## Market-hours proof (2026-12-13, 17:06, 17:12 and 17:20 PST; three operator runs on the demo VM, Mono x86_64)
+
+1. `SubQuotesNewIndex` streams every index once per 5 seconds: class `PI31021`, type `31021` (TWSE, 183 codes) and `32021` (OTC). Fields `IndexNo`, `IndexTime` (HHMMSS), `LatestIndex` (Int32, x100).
+2. 加權指數 is `IX0001`: 37,568.69 at 09:12:05 against 37,574.26 at 09:12:00 on the exchange's public page; 37,623.55 at 09:20:05 against 37,624.75 at 09:20:00. The OTC index is `IX0043` by value.
+3. `pkg.DT` prints as a number. Match messages by class or number, and report every type that is not recognised.
+4. The `RetriveLastNewIndex` reply (`PI31036`, type `31036`) carries wrong labels with the DLL we have: `RefIndex` 0, `OpenIndex` = the previous close (36,814.39), `DayHighIndex` 0, `DayLowIndex` = today's open
+   (37,321.96, also the low at that moment). Only `LastIndex` is right. Do not build the candle from it. Cause not known; a newer DLL from KGI may fix it.
+5. The 5-second values are enough for the candle: from the exchange's own 5-second file for 2026-12-11 (3,240 values), open, high, low and close equal the official daily bar exactly, if the 09:00:00 row is
+   skipped. That row is the previous close, and keeping it would have set that day's high more than 1,100 points too high.
+
+Consequences for the design: the collector keeps open, high and low itself, skips the 09:00:00 value, stores its state so a restart keeps the day's high and low, and shows a gap honestly when it started late
+or lost the connection. What to show in that case is an open decision. Mock-up (public data, replay of 2026-12-11): operator's private page, source in the operator's kept files.

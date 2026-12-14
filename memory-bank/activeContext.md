@@ -19,6 +19,7 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 
 ## Log
 
+- 2026-12-14 ~01:35Z — tw-stock: KGI's day open/high/low reply has wrong labels, so the candle is built from the 5-second values (proven equal to the official bar for 12-11). Live-candle mock-up made from public data and published privately; waiting for the operator's opinion before the plan is written.
 - 2026-12-14 ~01:15Z — tw-stock: live index data from KGI proven on the demo VM (two operator runs in market hours): every index once per 5 s, TAIEX = `IX0001`, values x100. Probe counting mistake fixed (types arrive as numbers). Next: one short run for the day open/high/low reply, then the live-candle mock-up.
 - 2026-12-14 ~00:50Z — Friend's router: port 443 was the SSL VPN page, moved to another port by the owner; 443, 80 and 3000 no longer answer from outside (checked once). Bug doc VERIFIED; suggested an unused WAN interface for the VPN page. CI green on the root token fix.
 - 2026-12-14 ~00:30Z — Infinitary repo read (docs only, nothing installed): card kinds, quota pace wording, "why only you" and a line for heavy runs kept as one ideas row for the t-rex mock-up after Thursday.
