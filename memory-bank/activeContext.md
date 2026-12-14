@@ -19,6 +19,7 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 
 ## Log
 
+- 2026-12-14 ~12:30Z — friend answered: storing the KGI login on the VM "可以"; KGI password "還沒" changed (change it before the live test); no KGI screenshot, "用常用參數即可" (common indicator settings are final); yearly renewal = certificate only. Both Luna dispatches running (`vault-timer-kill-luna`, `child-j-index-writer-luna`).
 - 2026-12-14 ~12:15Z — operator "approved" the Vault timer fix and child J's four infra/security checks; both being dispatched to Luna. CI on `3465535c` green (all jobs).
 - 2026-12-14 ~06:00Z — CI red on `3cec2cda` (3 Vault switch tests, docs-only commit): real race in `_vault_app_limited`, lost TERM to the timer, reproduced (35 of 4,000 pipe calls under bats, 0 of 8,000 with KILL). Bug `docs/bugs/2026-12-13-vault-call-limit-timer-survives-cancel.md`, P2, fix spec ready, waits for the operator's intent approval. tw-stock-demo CI on `1757548` green.
 - 2026-12-14 ~05:30Z — tw-stock child I (KGI collector) landed and pushed as tw-stock-demo `17575485`, offline_tested: 20 program tests, 189 project tests, real KGI library compile, 34 of 35 broken rules caught (the last one goes to child J). First landing stopped at lint: a duplicate test name had hidden the default-deny check. Live check needs the friend's two answers. Child J waits for the operator's approval of its infra/security checks.
