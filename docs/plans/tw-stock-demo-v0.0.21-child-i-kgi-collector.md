@@ -1,9 +1,10 @@
 # tw-stock-demo v0.0.21 child I — KGI collector on the demo host
 
-**Status:** DRAFT — rev 2, 2026-12-13 (Claude); Neon and Fable blind reviews of rev 1 folded in; intents pending
+**Status:** APPROVED — rev 2, 2026-12-13 (Claude); Neon and Fable blind reviews of rev 1 folded in; intents approved
 **Parent:** `docs/plans/tw-stock-demo-v0.0.21-realtime-intraday-demo.md` (market-hours proof, harness design, accepted mock-up); siblings: child J (writer and gap filling), child K (chart)
 **Approval:** the friend accepted the mock-up and asked to start (relayed by the operator, 2026-12-13: "my friend confirm everything looks right so we can get started")
-**Intent approved:** (pending)
+**Intent approval words:** "yes" (2026-12-13, to: "Do you approve those three checks so Luna can start building the KGI program?", with KC-E1, KC-E2 and KC-E3 listed in plain words; server and security part, the operator's to approve)
+**Intent approved:** operator, 2026-12-13
 **Repo / branch:** `wilddog64/tw-stock-demo`, `v0.0.21`
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project tw-stock-demo`
 **Risk:** high (holds the customer's broker login; security track)
@@ -130,6 +131,11 @@ README section "KGI live index" (what is stored where, the commands, what `refus
 | Secrets `kgi-login`, `kgi-library-a`, `kgi-library-b` | writer: `bootstrap.sh`; reader: the collector pod only |
 | `app: stock-demo-index-live` label | set by child J; read by the ingress rule here |
 | `$BACKUP_DIR/k3s-*Z` | writer: `backup_k3s_datastore`; new remover: `kgi-logout` |
+
+## Reference (read-only, on m4)
+
+`/Users/cliang/.local/share/k3d-manager/keep/2026-12-13/tw-index/twse5s.json`: the exchange's public 5-second file of 2026-12-11 (`data` rows: time, then 加權指數 in the second column, with thousands commas). The fixture keeps only those two columns, all 3,241
+rows. Not readable: stop and report; never invent values. If Docker is not reachable from the worker's sandbox, say so plainly and list which C# tests did not run; Claude runs them before landing.
 
 ## Files
 
