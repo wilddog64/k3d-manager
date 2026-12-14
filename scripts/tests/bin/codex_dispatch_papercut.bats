@@ -79,13 +79,16 @@ poll_recorder() {
   dispatch start --parent paper-parent --role review --spec docs/plans/v9.9.9-demo.md --slug paper-review >/dev/null
   grep -q 'Papercuts:' "$K3DM_WORKTREE_ROOT/v9.9.9/paper-review.run/prompt.md"
   dispatch start --agent agy --spec docs/plans/v9.9.9-demo.md --slug paper-agy >/dev/null
-  ! grep -q 'Papercuts:' "$K3DM_WORKTREE_ROOT/v9.9.9/paper-agy.run/prompt.md" || false
+  run grep -q 'Papercuts:' "$K3DM_WORKTREE_ROOT/v9.9.9/paper-agy.run/prompt.md"
+  [ "$status" -eq 1 ]
   dispatch start --repo "$FOREIGN" --branch paper-branch --spec docs/plans/v9.9.9-demo.md --slug paper-foreign >/dev/null
-  ! grep -q 'Papercuts:' "$K3DM_WORKTREE_ROOT/v0.0.0/paper-foreign.run/prompt.md" || false
+  run grep -q 'Papercuts:' "$K3DM_WORKTREE_ROOT/v9.9.9/paper-foreign.run/prompt.md"
+  [ "$status" -eq 1 ]
   printf 'foreign|%s|wilddog64/foreign|branch|main\n' "$FOREIGN" >"$BATS_TEST_TMPDIR/projects.list"
   export K3DM_PROJECTS_LIST="$BATS_TEST_TMPDIR/projects.list"
   dispatch start --project foreign --branch paper-branch --spec docs/plans/v9.9.9-demo.md --slug paper-project >/dev/null
-  ! grep -q 'Papercuts:' "$K3DM_WORKTREE_ROOT/v0.0.0/paper-project.run/prompt.md" || false
+  run grep -q 'Papercuts:' "$K3DM_WORKTREE_ROOT/main/paper-project.run/prompt.md"
+  [ "$status" -eq 1 ]
 }
 
 @test "codex exit harvests after ledger attempt and does not wait or alter exit" {
@@ -101,7 +104,8 @@ poll_recorder() {
   poll_recorder
   run_dir="$K3DM_WORKTREE_ROOT/v9.9.9/paper-noisy.run"
   [ "$(cat "$run_dir/exit")" = 7 ]
-  ! grep -R -q 'STUBTEXT' "$run_dir" || false
+  run grep -R -q 'STUBTEXT' "$run_dir"
+  [ "$status" -eq 1 ]
   rm -f "$RECORDER_LOG"
   export RECORDER_RC=0 RECORDER_NOISY=0 RECORDER_SLEEP=30
   dispatch start --spec docs/plans/v9.9.9-demo.md --slug paper-slow >/dev/null
@@ -134,6 +138,11 @@ poll_recorder() {
   sleep 1
   [ ! -e "$RECORDER_LOG" ]
   dispatch start --repo "$FOREIGN" --branch paper-branch --spec docs/plans/v9.9.9-demo.md --slug paper-repo >/dev/null
+  sleep 1
+  [ ! -e "$RECORDER_LOG" ]
+  printf 'foreign|%s|wilddog64/foreign|branch|main\n' "$FOREIGN" >"$BATS_TEST_TMPDIR/projects.list"
+  ( export K3DM_PROJECTS_LIST="$BATS_TEST_TMPDIR/projects.list"; dispatch start --project foreign --branch paper-branch --spec docs/plans/v9.9.9-demo.md --slug paper-skip >/dev/null )
+  [ -f "$K3DM_WORKTREE_ROOT/main/paper-skip.run/prompt.md" ]
   sleep 1
   [ ! -e "$RECORDER_LOG" ]
   ( export K3DM_PAPERCUT_ENABLED=1; dispatch start --spec docs/plans/v9.9.9-demo.md --slug paper-enabled >/dev/null )
