@@ -19,6 +19,7 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 
 ## Log
 
+- 2026-12-14 ~06:00Z — CI red on `3cec2cda` (3 Vault switch tests, docs-only commit): real race in `_vault_app_limited`, lost TERM to the timer, reproduced (34 of 4,000 pipe calls under bats, 0 of 8,000 with KILL). Bug `docs/bugs/2026-12-13-vault-call-limit-timer-survives-cancel.md`, P2, fix spec ready, waits for the operator's intent approval. tw-stock-demo CI on `1757548` green.
 - 2026-12-14 ~05:30Z — tw-stock child I (KGI collector) landed and pushed as tw-stock-demo `17575485`, offline_tested: 20 program tests, 189 project tests, real KGI library compile, 34 of 35 broken rules caught (the last one goes to child J). First landing stopped at lint: a duplicate test name had hidden the default-deny check. Live check needs the friend's two answers. Child J waits for the operator's approval of its infra/security checks.
 - 2026-12-14 ~04:45Z — dashboard label fix landed `129255ca` (one "other" bar, no "Value"); Claude proved 5 of 6 tests red on the old queries after two test corrections. Live check with the next hub update. tw-stock child I: round 2 had 2 defects in `check` and 7 weak tests; round 3 fixes both, all 16 shell mutants caught; C# mutants and landing next.
 - 2026-12-14 ~04:10Z — dashboard label bugs ("Value", two "other" bars) specced in one doc and dispatched to Luna on the operator's order (`agent-activity-bar-names-luna`).
