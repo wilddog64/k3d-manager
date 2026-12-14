@@ -1,0 +1,48 @@
+#!/usr/bin/env python3
+"""Read locally captured, schema-limited papercut records."""
+
+import argparse
+import json
+import os
+import sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "lib"))
+import papercut
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="k3dm-papercut")
+    sub = parser.add_subparsers(dest="command", required=True)
+    listing = sub.add_parser("list")
+    listing.add_argument("--days", type=int, default=14)
+    listing.add_argument("--json", action="store_true")
+    args = parser.parse_args(argv)
+    if args.days < 0:
+        parser.error("--days must be nonnegative")
+    directory = papercut.store_dir(os.environ, create=False)
+    if directory is None:
+        records, skipped = [], 0
+    else:
+        records, skipped = papercut.read_records(directory)
+    cutoff = datetime.now(timezone.utc) - timedelta(days=args.days)
+    records = [r for r in records if datetime.strptime(r["ts"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc) >= cutoff]
+    if args.json:
+        print(json.dumps({"notice": papercut.BANNER, "records": records}, separators=(",", ":")))
+    else:
+        if not records:
+            print(papercut.BANNER)
+            print("no papercuts")
+        else:
+            recs = records
+            print(papercut.BANNER)
+            for r in recs:
+                print("{} {} {} {} {} exit={} n={} session={} call={} run={}".format(r["ts"], r["source"], r["tool"], r["sub"] or "-", r["cat"], r["exit"] if r["exit"] is not None else "-", r["n"], r["session"] or "-", r["call"] or "-", r["run"] or "-"))
+    if skipped:
+        print("skipped {} unreadable lines".format(skipped), file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
