@@ -1,8 +1,10 @@
 # Review brief — tw-stock-demo v0.0.21 children I, J, K, plans (blind, read-only)
 
 **Status:** READY — 2026-12-13 (Claude)
-**Reviewer:** Neon (`gemini-4-neon-high`). Do not read another review's output, `docs/assets/` or `memory-bank/`.
-**Intent approved:** (pending)
+**Reviewers:** Neon (`gemini-4-neon-high`) and Fable, each blind. Do not read another review's output, `docs/assets/` or `memory-bank/`.
+**Approval:** operator, 2026-12-13
+**Intent approval words:** "yes, add Fable too" (2026-12-13, this review only)
+**Intent approved:** operator, 2026-12-13
 **Intent:** An independent reviewer looks for a way the live chart plan can leak or lock the customer's broker login, or show a wrong price as live, before anything is built.
 
 ## What to review
