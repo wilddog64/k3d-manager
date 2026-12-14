@@ -19,6 +19,7 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 
 ## Log
 
+- 2026-12-14 ~01:52Z — tw-stock: operator created a separate Slack workspace for the friend's project and invited the friend. Blind reviews of the three live candle plans started (Neon and Fable; operator: "yes, add Fable too").
 - 2026-12-14 ~01:50Z — tw-stock: plans written for the live candle: child I (KGI collector), J (writer, gap filling), K (chart). Operator answers: login stored as a Kubernetes Secret on the friend's VM, stop after one refused login, gaps filled from the public page with a note. Owed: the friend's OK to store the login; blind review; intents.
 - 2026-12-14 ~01:37Z — tw-stock: the friend accepted the mock-up ("we can get started"); accepted look recorded in the v0.0.21 plan. Next: the operator's answers on gaps, stored login and failed login, then the spec. Vault review fixes: Luna's round 2 checked, 1,155 tests green, break-each-fix check running.
 - 2026-12-14 ~01:35Z — tw-stock: KGI's day open/high/low reply has wrong labels, so the candle is built from the 5-second values (proven equal to the official bar for 12-11). Live-candle mock-up made from public data and published privately; waiting for the operator's opinion before the plan is written.

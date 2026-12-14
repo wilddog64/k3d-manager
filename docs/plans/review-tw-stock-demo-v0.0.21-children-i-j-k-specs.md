@@ -21,6 +21,15 @@
 
 Report only findings that make a plan wrong, unsafe or not buildable, each with the section and a way to show it.
 
+## Files
+
+- `docs/plans/tw-stock-demo-v0.0.21-child-i-kgi-collector.md`
+- `docs/plans/tw-stock-demo-v0.0.21-child-j-index-live-writer.md`
+- `docs/plans/tw-stock-demo-v0.0.21-child-k-live-kline-dashboard.md`
+- `docs/plans/tw-stock-demo-v0.0.21-realtime-intraday-demo.md`
+
+The code is in the sibling checkout `/Users/cliang/src/gitrepo/personal/tw-stock-demo`, branch `v0.0.21` (read with `git -C`).
+
 ## Rules
 
 Read-only: no file edits, commits, network calls, Keychain, live clusters or hosts. Use made-up secrets only. Never print an environment. One test command at a time, started with `nice -n 15`.
