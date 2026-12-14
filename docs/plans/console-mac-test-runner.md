@@ -1,6 +1,6 @@
 # Run one light test job at a time on the console Mac (M2)
 
-**Status:** PLANNED for v1.51.0 — policy questions open, full spec and proofs to follow; not reviewed, not dispatched
+**Status:** PLANNED for v1.51.0 — policy answered, full spec and proofs to follow; not reviewed, not dispatched
 **Priority:** P2 (operator, 2026-12-14: lower the load on the M4 earlier)
 **Release:** v1.51.0 (operator, 2026-12-14: "yes"; the Engineering Decision Digest moved to v1.53.0)
 **Approval:** operator, 2026-12-12: "yes" to writing this plan. Nothing on the M2 is changed before the operator approves the design
@@ -60,11 +60,11 @@ The web console lowers how often the M2 travels. It does not remove the need: a 
 - How much heat this saves. Measure the M4's load during one mutant run with and without the M2.
 - Whether a forced command or a separate account is needed on the M2, so that the M4's key can only submit a test job.
 
-## Policy questions for the operator (before a full spec)
+## Policy answers (operator, 2026-12-14)
 
-1. May the M2 run AI-written tests at all, inside the container above? Recommendation: yes, only in the container.
-2. Should the M4's access for this be limited to submitting a test job? Recommendation: yes, with its own key and a forced command.
-3. May it run while you are using the M2? Recommendation: yes, one job with the limits above, and a one-word way to turn it off.
+1. May the M2 run AI-written tests at all? "yes". Asked as: only inside the sealed container.
+2. Should the M4 only be allowed to send test jobs to the M2, with its own key? "sounds good to me". It limits the key used for tests, not the operator's own login.
+3. May it run while the operator uses the M2? "yes". Asked as: one job at a time, at most 2 processor cores and 2 GB, with a simple off switch.
 
 ## Draft Acceptance
 
