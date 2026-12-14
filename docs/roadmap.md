@@ -860,6 +860,8 @@ the automatic paper-cut loop (spec to come: `docs/plans/v1.50.0-paper-cut-loop.m
 
 **Scope change (operator, 2026-12-12: "ok, go with your suggestion"):** the automatic paper-cut loop (ideas row 2026-12-12) takes plan 3's slot, because session friction that is not captured when it happens is lost; the node-tunnel fault drill moves to v1.51.0 (rev 2 redesign of the fault in progress, after the k3s source at v1.32.0+k3s1 showed the rev 1 fault cannot hit the incident's dial path).
 
+**Confirmed (operator, 2026-12-14):** the paper-cut loop stays in v1.50.0: "we should complete this in v1.50.0. if we move to v1.51.0 then 5 plans there will be affect. we can slow on v1.50.0 release as right now we have multiple projects going on". No release date pressure.
+
 ### Candidate milestone — v1.51.0
 
 Moved to v1.53.0 (operator, groom 2026-12-13): the node-tunnel fault drill; it had come in on 2026-12-12 while this release was full.
