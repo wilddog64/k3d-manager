@@ -5,7 +5,7 @@
 **Approval:** the friend confirmed the mock-up (2026-12-13)
 **Customer approval (stock part):** the friend, 2026-12-13 18:07 PST, "可以", to four points in Chinese: the saved day must equal the exchange's numbers; older than 30 seconds shows 連線中斷; a missing closing value is filled from the exchange with a note; the finished chart looks like the accepted one and is compared with their own KGI software on the first trading day
 **Intent approved:** (pending: operator, infra and security part)
-**Repo / branch:** `wilddog64/tw-stock-demo`, `v0.0.21` (base: child J's landed head)
+**Repo / branch:** `wilddog64/tw-stock-demo`, `v0.0.21` (base: the landed heads of children J and L)
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project tw-stock-demo`
 **Risk:** medium
 
@@ -19,7 +19,7 @@ On the private demo site a dashboard that looks like the accepted mock-up: 60 tr
 |---|---|
 | Fill missing data from the exchange's page? | "1.補資料": yes, with the note |
 | Averages with today's value? | "2.即時": yes, they move during the day |
-| Which averages? | "3.等我問一下": **open**. Built with 5, 20, 60, 120 from their own chart; the list is one constant, so another answer is a one-line change |
+| Which averages? | "均線我用的是5、10、21、60、120、240": these six (the accepted picture had 5, 20, 60, 120) |
 
 ## Change
 
@@ -27,17 +27,17 @@ On the private demo site a dashboard that looks like the accepted mock-up: 60 tr
 
 One full-width ECharts panel, 24 x 20, `refresh: 5s`, time picker hidden, timezone `Asia/Taipei`, data source `tw-stock-pg`. It becomes the demo site's home dashboard; the delayed TAIEX dashboard stays available.
 
-Query (time filter not used): official bars (`index_bar`, `TAIEX`) plus the `index_live` row only when its date is today in Taipei **and** later than the newest official bar; the last 300 rows, oldest first, columns `trade_date` (text), `open`, `high`,
+Query (time filter not used): official bars (`index_bar`, `TAIEX`) plus the `index_live` row only when its date is today in Taipei **and** later than the newest official bar; the last 300 rows, oldest first (240 days of average for the first of 60 drawn days need 299; child L loads them), columns `trade_date` (text), `open`, `high`,
 `low`, `close`, `is_live`. On every row also: `display` = `index_live_display('TAIEX', now())`, `last_time` and `coverage` of the live row, both null when the last row is not live.
 
 All decisions about time and age are the database's. The script never reads the viewer's clock: the operator is 16 hours behind Taipei.
 
 ### §2 `dashboards/echarts/kline-live.js` (the panel's `getOption`, embedded like `kline.js`)
 
-`const AVERAGES = [5, 20, 60, 120]` with the mock-up's colours is the only place that names them. Averages are computed over all rows received, null until enough exist; then the last 60 rows are drawn. Change and percent are against the close of the
+`const AVERAGES = [5, 10, 21, 60, 120, 240]` with one colour each (the mock-up's four for 5, 21, 60, 120; two new ones for 10 and 240, clearly different from the others, red and green on the dark background) is the only place that names them. Averages are computed over all rows received, null until enough exist; then the last 60 rows are drawn. Change and percent are against the close of the
 row **before the last drawn one** (so also right after 20:30 and on weekends).
 
-As in the mock-up: dark background; red up, green down; averages with a legend; 最高 and 最低 with dates; dashed line and label at the current value; tooltip with 開 高 低 收 and the averages. Heading: the current value large, change in points and
+As in the mock-up: dark background; red up, green down; six averages with a legend; 最高 and 最低 with dates; dashed line and label at the current value; tooltip with 開 高 低 收 and the averages. Heading: the current value large, change in points and
 percent, 開 高 低 昨收, and the status:
 
 | `display` | Text |
@@ -57,7 +57,7 @@ file; `GF_USERS_DEFAULT_THEME=dark`. README line without that setting's name or 
 
 ## Reference (read-only, on m4, Claude's files)
 
-`/Users/cliang/.local/share/k3d-manager/keep/2026-12-13/tw-index/`: `mock.tpl.html` and `build2.py` (the accepted look), `mock-data.json` (public exchange data behind it). Not readable: stop and report. Do not copy the HTML into the repo.
+`/Users/cliang/.local/share/k3d-manager/keep/2026-12-13/tw-index/`: `mock.tpl.html` and `build2.py` (the accepted look), `mock-data.json` (public exchange data behind it), `taiex-daily.json` (the exchange's official daily rows from June 2025 on: date, open, high, low, close). Not readable: stop and report. Do not copy the HTML into the repo.
 
 ## Files
 
@@ -65,7 +65,7 @@ file; `GF_USERS_DEFAULT_THEME=dark`. README line without that setting's name or 
 |---|---|
 | `dashboards/tw-stock-taiex-live.json`, `dashboards/echarts/kline-live.js` | new |
 | `deploy/demo-host/app/kustomization.yaml`, `deploy/demo-host/app/grafana.yaml`, `deploy/demo-host/README.md`, `CHANGELOG.md` | §3 |
-| `tests/test_live_dashboard.py`, `tests/fixtures/taiex_mockup_20261214.json` | new (the rows of `mock-data.json`; source in `tests/fixtures/README.md`) |
+| `tests/test_live_dashboard.py`, `tests/fixtures/taiex_mockup_20261214.json` | new (the last 299 rows of `taiex-daily.json` up to 2026-12-11 and the 12/14 candle of `mock-data.json`; source in `tests/fixtures/README.md`) |
 | `tests/fixtures/README.md` | one line |
 | `tests/test_sql.py`, `tests/sql/`, `tests/test_echarts_scripts.py` | new cases only |
 | `tests/test_demo_host.py` | only where it lists the overlay's ConfigMaps, the dashboard volume or Grafana settings |
@@ -75,7 +75,7 @@ file; `GF_USERS_DEFAULT_THEME=dark`. README line without that setting's name or 
 ## Tests (each by this name)
 
 `tests/test_live_dashboard.py` (Node, as the existing script tests):
-1 `test_live_chart_matches_mockup_numbers` (high 49,968.92 on 10/06, low 35,442.41 on 11/23, last candle 12/14, and the four averages at the last point against values computed in the test) · 2 `test_status_text_table` (each row above, unknown and
+1 `test_live_chart_matches_mockup_numbers` (high 49,968.92 on 10/06, low 35,442.41 on 11/23, last candle 12/14, and the six averages at the first and last drawn point against values computed in the test) · 2 `test_status_text_table` (each row above, unknown and
 missing `display`, with and without a live row) · 3 `test_viewer_clock_changes_nothing` (same output with `TZ` Los Angeles and Taipei and another system date) · 4 `test_sixty_of_three_hundred_rows_and_averages_null_until_enough` · 5
 `test_averages_come_from_one_list` (a changed list changes legend, lines and tooltip) · 6 `test_change_is_against_the_row_before` · 7 `test_narrow_rules` · 8 `test_empty_and_one_row_do_not_throw` · 9 `test_dashboard_settings` (refresh, hidden picker, time
 zone, uid) · 10 `test_dashboard_is_on_the_demo_host_only` (root kustomization and public files do not contain it; control: the overlay does) · 11 `test_grafana_mounts_both_dashboards_and_home`.
@@ -130,5 +130,4 @@ interface:
 
 ## Next step, not in this plan
 
-The friend asked on 2026-12-13 for longer history and said MACD could not be computed earlier for lack of data. Facts: the Job loads 11 months (`deploy/jobs.yaml`, `--months 11`); the exchange's `MI_5MINS_HIST` answers back to January 1999 (checked
-2026-12-13 18:10 PST). Open questions to the friend: how many years, MACD 12/26/9, index or single shares. Its own small plan after this one.
+MACD 12/26/9 on the index (friend, 2026-12-13: "2. 是"; "3. 大盤計畫時無法加入"), drag and zoom over the full history, and any other indicators the friend names. Its own plan after this one; child L loads the history for it.
