@@ -1,11 +1,10 @@
 # A finished Vault call can wait its full 60 seconds, and then fails the app-cluster login switch
 
-**Status:** LANDED — 2026-12-14, `03b284db`; offline tests pass in both shells, the new tests fail on the old line
+**Status:** VERIFIED — 2026-12-14, `03b284db`; offline tests pass in both shells, the new tests fail on the old line, and CI run 49295708533 is green on every check (test shard 1: 904 s before, 504 s after)
 **Priority:** P2 (proposed; security track: the code stores the app clusters' Vault login; it fails before any change)
 **Introduced by:** 34f29e76
 **Should have been caught by:** offline test
 **Introducing change reviewed:** yes (both)
-**Waiting on:** scheduled run — since 2026-12-14 (CI on the pushed branch)
 **Fix commit:** `03b284db378dbf58b1e30eae65c06be22e896bc9`
 **Branch:** `k3d-manager-v1.50.0`
 **Intent approved:** operator, 2026-12-14
