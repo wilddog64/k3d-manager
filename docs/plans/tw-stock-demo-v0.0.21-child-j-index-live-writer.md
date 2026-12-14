@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.21 child J — today's live TAIEX row: writer and gap filling
 
-**Status:** APPROVED — rev 2, 2026-12-13 (Claude); Neon and Fable blind reviews of rev 1 folded in; dispatched to Luna 2026-12-14
+**Status:** LANDED — tw-stock-demo@e1dafcf7 (auto: land 2026-12-14; verify pending); rev 2, 2026-12-13 (Claude); Neon and Fable blind reviews of rev 1 folded in; dispatched to Luna 2026-12-14
 **Parent:** `docs/plans/tw-stock-demo-v0.0.21-realtime-intraday-demo.md`; **contract:** child I (`GET /state`); consumer: child K
 **Approval:** as child I
 **Customer approval (stock part):** the friend, 2026-12-13 18:07 PST, "可以", to four points in Chinese: the saved day must equal the exchange's numbers; older than 30 seconds shows 連線中斷; a missing closing value is filled from the exchange with a note; the finished chart looks like the accepted one and is compared with their own KGI software on the first trading day
