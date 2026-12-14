@@ -1,6 +1,6 @@
 # App-cluster Vault login: gaps found by the code review
 
-**Status:** OPEN — spec and intents approved 2026-12-13; starts when the root token fix is merged to the branch (same file `vault.sh`)
+**Status:** OPEN — spec and intents approved 2026-12-13; dispatched to Luna
 **Priority:** P2 (security track; none is reachable with today's settings and policy, but each weakens a promise of the plan)
 **Introduced by:** `768edec7`; the mode fallback in finding 1 is pre-existing
 **Should have been caught by:** spec
@@ -8,7 +8,7 @@
 **Branch:** `k3d-manager-v1.50.0`
 **Depends on:** the seeder overwrite fix landed (same file)
 **Blocks:** the hub update that makes the limited login live
-**Waiting on:** dispatch — since 2026-12-13
+**Waiting on:** fix running — since 2026-12-13
 **Intent approval words:** "approved" (2026-12-13, to: "do you approve leaving the old login with a warning, the two checks for the Vault login review fixes, and landing the root token fix with the one extra test file?")
 **Intent approved:** operator, 2026-12-13
 **Prior art:** `docs/plans/v1.50.0-security-app-cluster-vault-login-a.md` (the plan under review)

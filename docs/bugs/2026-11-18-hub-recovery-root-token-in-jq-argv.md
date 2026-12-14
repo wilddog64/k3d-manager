@@ -1,6 +1,6 @@
 # The hub's Vault root token and unseal keys are passed as process arguments
 
-**Status:** OPEN — spec written and intents approved 2026-12-13; dispatched to Luna
+**Status:** LANDED `bda9c334` on `k3d-manager-v1.50.0` (2026-12-13) — 1,070 tests in 52 files green, 8 of 8 new tests red on the old code, 12 of 12 deliberate breakages caught, unsealing checked on a real throwaway Vault; the recovery drill is owed
 **Priority:** P2
 **Triage:** fix now → v1.50.0, security track, no release slot — operator, 2026-12-13 ("yes"); was v1.47.1, not fixed there
 **Branch:** `k3d-manager-v1.50.0`
@@ -8,7 +8,7 @@
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
 **Classified:** P3 by gemini-4-argon-medium, 2026-11-22; raised to P2 on 2026-12-13 (a security finding is never parked below P2)
-**Waiting on:** fix running — since 2026-12-13
+**Waiting on:** live check — since 2026-12-13
 **Intent approval words:** "approve both" (2026-12-13, to: "Do you approve the two checks for the root token fix from my last message?")
 **Intent approved:** operator, 2026-12-13
 **Depends on:** `docs/plans/v1.50.0-security-app-cluster-vault-login-a.md` landed (it changes `scripts/plugins/vault.sh` too)
@@ -121,3 +121,8 @@ No bats line starts with `! `. Before finishing, restore the pre-fix `vault.sh` 
 - No live cluster commands, no Keychain reads, no real token in a test.
 - Do not change Secret names, keys or the order of the steps.
 - Do not touch `hub_data.sh`, the unseal watchdog or the seeders.
+
+## Who wrote what
+
+Luna wrote the production change in two rounds. Both rounds came without tests that run it (round 2: eight names with bodies that never call the functions), so Claude wrote
+`vault_secrets_no_argv.bats` as the independent check.
