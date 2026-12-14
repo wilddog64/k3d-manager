@@ -56,6 +56,7 @@ Use the two forms that `scripts/plugins/hub_data.sh` already uses:
 | `scripts/plugins/vault.sh` | two Secrets and two unseal calls through stdin |
 | `scripts/tests/plugins/vault_secrets_no_argv.bats` (new) | tests 1 to 8 |
 | `scripts/tests/plugins/vault.bats` | stubs at `:136`, `:152`, `:728`, `:733` follow the new form |
+| `scripts/tests/plugins/vault_dr_shards.bats` | the stubs of one test: `_no_trace` dropped every command and `_kubectl` failed every write, which the old code ignored (added by operator approval, 2026-12-13: "approved") |
 | `CHANGELOG.md` | one line |
 
 ## Contract readers

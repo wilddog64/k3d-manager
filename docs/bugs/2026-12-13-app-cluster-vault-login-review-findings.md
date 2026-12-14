@@ -1,6 +1,6 @@
 # App-cluster Vault login: gaps found by the code review
 
-**Status:** OPEN — spec rev 1 written 2026-12-13 from the reviews of `768edec7` by Astra and Duet; waits for intents and one policy answer
+**Status:** OPEN — spec and intents approved 2026-12-13; starts when the root token fix is merged to the branch (same file `vault.sh`)
 **Priority:** P2 (security track; none is reachable with today's settings and policy, but each weakens a promise of the plan)
 **Introduced by:** `768edec7`; the mode fallback in finding 1 is pre-existing
 **Should have been caught by:** spec
@@ -8,7 +8,9 @@
 **Branch:** `k3d-manager-v1.50.0`
 **Depends on:** the seeder overwrite fix landed (same file)
 **Blocks:** the hub update that makes the limited login live
-**Waiting on:** operator decision — since 2026-12-13
+**Waiting on:** dispatch — since 2026-12-13
+**Intent approval words:** "approved" (2026-12-13, to: "do you approve leaving the old login with a warning, the two checks for the Vault login review fixes, and landing the root token fix with the one extra test file?")
+**Intent approved:** operator, 2026-12-13
 **Prior art:** `docs/plans/v1.50.0-security-app-cluster-vault-login-a.md` (the plan under review)
 
 | # | Finding | Checked by Claude | Decision |
@@ -34,7 +36,7 @@ It agrees that no path writes the root token into `vault-token`, and that a roll
 | a failed revoke is silent | same as finding 2 | fix |
 | no time limit on `kubectl get`, `create`, `replace` and `exec` in the switch (`vault_app_token.sh:41, 43, 193, 235, 253, 299-310`) | confirmed: only the ExternalSecret reads have one | fix with an own time limit: `--request-timeout` does not cover `exec` (proof below) |
 | a failure before the store step leaves an old root token in place | true, and what the plan's table says ("unchanged"); replacing it blindly would stop every sync | keep |
-| Kubernetes mode never removes an old `vault-token` | true; but it is the default only under the `hostinger` profile, not for Hostinger in general (`scripts/etc/vault/vars.sh:88-98`); the laptop profile uses the limited token | open policy question 1 |
+| Kubernetes mode never removes an old `vault-token` | true; but it is the default only under the `hostinger` profile, not for Hostinger in general (`scripts/etc/vault/vars.sh:88-98`); the laptop profile uses the limited token | leave it and warn (policy question 1) |
 | the writer test misses more forms | same as finding 8 | fix |
 | test 9 removes `readback.fail` at once | the stub sets it again when the write is attempted (`vault_app_token.bats:103`), so the case is real; the line does nothing | remove the line |
 | an empty refresh time shifts the fields (`IFS` tab) | confirmed by reading; needs a Ready rule without a refresh time | fix: print the Ready field first |
@@ -43,12 +45,12 @@ It agrees that no path writes the root token into `vault-token`, and that a roll
 | sync check passes when no rule is Ready; `_err` exits | by design: a new cluster has none; callers expect the exit | keep |
 | older leaks: temp `curl` config, no trace guard at `shopping_cart.sh:342`, `--from-literal` in the seed helpers | the config file is mode 600 and removed; the rest is in `2026-12-13-vault-seed-puts-secret-values-in-argv.md` | not here |
 
-## Open policy question
+## Policy question (answered)
 
 1. **An old `vault-token` in Kubernetes mode** (`shopping_cart.sh:753-763` never looks at it). Not in use today: the hub's saved profile for Hostinger is `laptop` (read 2026-12-13), and the first
    refresh after the hub update replaces the old value there. Options: (a) leave it and print a warning that names the Secret and how to remove it (recommended: an automatic failover
    must not delete a Secret while the hub Vault is down and the token cannot be checked); (b) remove it after the new store syncs.
-   Answer: pending.
+   Answer: (a), leave it and warn (operator, 2026-12-13: "approved").
 
 ## Proven before dispatch (2026-12-13, m4, kubectl v1.37.4, fake API server that accepts and never answers)
 
@@ -74,7 +76,10 @@ It agrees that no path writes the root token into `vault-token`, and that a roll
 7. **Nothing switched, nothing saved.** When the External Secrets CRD or deployment is absent, `_hostinger_reconcile_vault_cluster_store` still returns 0 for a refresh, and sets
    `_HOSTINGER_STORE_SKIPPED=1` (0 otherwise). The failover (`vault.sh:1383-1397`) then says that nothing was switched, keeps the saved profile and returns 1.
 8. **Trace guard.** `_shopping_cart_seed_token_ensure` turns tracing off before its first line, not after it.
-9. **Tests.** The writer test also finds `kubectl -n secrets create secret`, options before the verb, `apply`, `_kubectl`, and a manifest with `kind: Secret` and `name: vault-token`.
+9. **Kubernetes mode.** After a successful switch in this mode, look whether `secrets/vault-token` exists on the app cluster. If it does, print
+   `[acg-up] WARNING: Secret secrets/vault-token is still on <context> and no longer used; remove it with: kubectl --context <context> -n secrets delete secret vault-token`.
+   Never read its value, never delete it; a failed lookup is a warning too, and the return code stays 0.
+10. **Tests.** The writer test also finds `kubectl -n secrets create secret`, options before the verb, `apply`, `_kubectl`, and a manifest with `kind: Secret` and `name: vault-token`.
    Remove the line in `vault_app_token.bats:398` that does nothing.
 
 ## Files
@@ -82,10 +87,10 @@ It agrees that no path writes the root token into `vault-token`, and that a roll
 | File | Change |
 |---|---|
 | `scripts/plugins/vault_app_token.sh` | 1, 2, 4, 5, 6 |
-| `scripts/plugins/shopping_cart.sh` | 1, 2, 3, 8 and policy question 1 |
+| `scripts/plugins/shopping_cart.sh` | 1, 2, 3, 8, 9 |
 | `scripts/lib/providers/k3s-hostinger.sh` | 7 |
 | `scripts/plugins/vault.sh` | 7 |
-| `scripts/tests/plugins/vault_app_token.bats` | 9, tests 1 to 8 |
+| `scripts/tests/plugins/vault_app_token.bats` | 10, tests 1 to 8 and 12 |
 | `scripts/tests/plugins/vault_app_token_integration.bats` | tests 9 and 10 |
 | `scripts/tests/plugins/vault_failover.bats` | test 11 |
 | `CHANGELOG.md` | one line |
@@ -109,6 +114,7 @@ It agrees that no path writes the root token into `vault-token`, and that a roll
 9. `the seed credential loader shows no token when called by itself under set -x`
 10. `a refresh without External Secrets still returns 0 and marks that nothing was switched`
 11. `a failover that switched nothing keeps the saved profile and returns 1`
+12. `a switch in kubernetes mode warns about a left-over vault-token and does not read or delete it` (control: no warning when the Secret is absent)
 
 The writer test keeps its name and gets one planted writer per form. Stubs run the command they receive and compare by position.
 
@@ -134,7 +140,7 @@ evidence:
     proves: [RF-M1, RF-M2, RF-M3, RF-N1, RF-N2, RF-N3]
     kind: offline
     intent: "Shows that the Vault login switch never hangs, never claims something it did not do, and refuses a login that can do more than read the needed secrets."
-    text: "Tests 1 to 11 in bash 5 and, for vault_app_token.bats, bash 3.2; red on pre-fix; one mutant per change; and the switch against a throwaway Vault 1.18.3, with one failed cancel."
+    text: "Tests 1 to 12 in bash 5 and, for vault_app_token.bats, bash 3.2; red on pre-fix; one mutant per change; and the switch against a throwaway Vault 1.18.3, with one failed cancel."
   - id: RF-E2
     proves: [RF-M1, RF-M2]
     kind: live
@@ -149,7 +155,7 @@ interface:
 
 ## Rules for the worker
 
-Write the 11 named tests first. Run only the three bats files above, `shopping_cart.bats`, `shopping_cart_seed_idempotent.bats`, `provider_contract.bats`, `bats_negation_lint.bats` and
+Write the 12 named tests first, with bodies that run the changed functions; a test that does not call them does not count. Run only the three bats files above, `shopping_cart.bats`, `shopping_cart_seed_idempotent.bats`, `provider_contract.bats`, `bats_negation_lint.bats` and
 `shellcheck -S warning` on the four scripts; not `make test` or `make test-pytest`. No bats line starts with `! `. At the end restore the pre-fix scripts once and list the red tests.
 
 ## What NOT to do
