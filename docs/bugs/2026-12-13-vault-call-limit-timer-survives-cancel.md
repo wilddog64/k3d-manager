@@ -29,6 +29,9 @@ Measured 2026-12-13 on the m4, container `ubuntu:24.04`, bash 5.2.21 (as CI), 16
 | now (`kill`) | 35 of 4,000 | 7 of 4,000 |
 | `kill -KILL` | 0 of 8,000 | 0 of 8,000 |
 
+**Not rare in CI (2026-12-14).** `provider_contract.bats` test 64 lost whole minutes in every run looked at, the green ones too: 180, 240, 120 s (green), 420 s (red, `3cec2cda` and run 49282411590). There `kubectl` is a shell function that ends faster than any program, so most of its
+limited calls lose the race. Same test in `ubuntu:24.04`, limit 5 s: 30 to 40 s with the old line, 0 to 1 s with `kill -KILL`. The fix also makes CI a few minutes shorter.
+
 Outside bats: 0 slow in 7,200 single calls and 0 failed in 2,400 pipe calls. So a live switch is unlikely to hit it. If it does, a call takes 60 s longer, or the switch stops with an error before it changes anything (namespace step) or in the store step, which has its own rollback.
 
 ## Change
