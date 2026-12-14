@@ -145,4 +145,15 @@ Friend, 2026-12-14: first "無法提供, 用常用參數即可", then sent a pic
 | averages | 5, 20, 60, 120 days | not used: the friend, 2026-12-14, asked which set: "用之前說的", so 5, 10, 21, 60, 120, 240 stays |
 | 成交金額 | with averages 5, 20, 60, 120 | not asked for |
 
-Proof for that plan: values worked out independently from the published formulas for past days, and KGI's own numbers for one past day once the friend sends a picture that shows them (asked 2026-12-14). Also to settle there: drag and zoom over the full history, and how many indicator panels show at once.
+**Formulas proven against KGI's own numbers** for 2026-12-11 (friend's picture, 2026-12-14; our 376 exchange days from 2025-06-02). Each of the 15 values below equals KGI's to the two decimals shown:
+
+| Value | Formula | Result |
+|---|---|---|
+| averages 5, 20, 60, 120 | plain mean of the closes | 38,438.18 · 39,424.29 · 44,014.85 · 44,617.84 |
+| 布林通道 | 20-day mean, 2 times the **population** standard deviation (the sample one is 85 points off) | 42,686.05 · 39,424.29 · 36,162.54 |
+| DIF, MACD | EMA 12 minus EMA 26 of **(high + low + 2 x close) / 4**, then EMA 9 of it (with the plain close DIF is 23 points off) | -1,183.25 · -1,160.79 |
+| 乖離率 5, 10, 20 | (close / mean - 1) x 100 | -4.22 · -7.76 · -6.62 |
+| 威廉指標 14 | -100 x (highest - close) / (highest - lowest) | -97.78 |
+| its signal line 9 | **plain** mean of 9 values (an EMA gives -57.80) | -46.61 |
+
+These values are that plan's test fixture: computed from exchange data, compared with numbers the friend showed us; the picture itself stays out of the repository. Also to settle there: drag and zoom over the full history, and how many indicator panels show at once.
