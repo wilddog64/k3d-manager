@@ -1,11 +1,13 @@
 # Each dispatch event keeps a processor core busy for 2 to 4 minutes
 
-**Status:** OPEN — cause proven by a profile; fix spec ready, intents wait for the operator
+**Status:** OPEN — cause proven by a profile; fix spec ready, intents approved
 **Priority:** P2
 **Introduced by:** 401e4eca (v1.43.5, cost per scope) and 82c1d9c8 (v1.43.14, release loop)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-14
+**Waiting on:** fix running — since 2026-12-14
+**Intent approved:** operator, 2026-12-14
+**Intent approval words:** "Approved two checks", to: same numbers with at most a quarter of the processor time on our real history, and shared costs stay right and a changed document is noticed by the next run
 **Branch:** `k3d-manager-v1.50.0`
 **Risk:** low (same numbers, computed once; proven by comparing the full output)
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch`

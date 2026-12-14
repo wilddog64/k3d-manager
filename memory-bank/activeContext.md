@@ -19,6 +19,7 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 
 ## Log
 
+- 2026-12-14: paper-cut B landed and marked offline_tested (its checks for other projects first looked at folders that do not exist; corrected, 5 extra faults caught); web console connect-before-listen test race fixed (operator "Yes"); operator approved the two checks of the dispatch metrics fix ("Approved two checks"), dispatched as `dispatch-metrics-once-luna`.
 - 2026-12-14: paper-cut B verified (16 of 16 planted faults, 198 dispatch bats by Luna), landing; found and fixed a flaky test of part A (git's background maintenance deleted the fixture's worktree folders, 72 of 80; `docs/bugs/2026-12-14-papercut-worktree-limit-test-races-git-maintenance.md`).
 - 2026-12-14: bug filed `docs/bugs/2026-12-14-dispatch-metrics-recomputes-all-history-for-every-scope.md` (P2): each dispatch event costs 2-4 minutes of one core on m4 (profiled); fix spec ready, two intents wait for the operator.
 - 2026-12-14: Hermes lsof fix landed 82da7647 (726 tests; real lsof found with the scheduled path, not found by the old code), marked offline_tested; owed: CHANGELOG line after paper-cut B lands (B holds the file), one hub capture after the next hub update.

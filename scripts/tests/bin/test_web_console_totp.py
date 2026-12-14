@@ -39,6 +39,18 @@ def load_module(name, path):
     spec.loader.exec_module(mod)
     return mod
 
+def wait_listening(sock_path, timeout=5):
+    """The socket file exists from bind() on, but connects are refused until listen()."""
+    deadline = time.monotonic() + timeout
+    while True:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as probe:
+            result = probe.connect_ex(sock_path)
+        if result == 0:
+            return
+        if result not in (errno.ECONNREFUSED, errno.ENOENT) or time.monotonic() > deadline:
+            raise AssertionError("totpd is not listening: " + errno.errorcode.get(result, str(result)))
+        time.sleep(0.05)
+
 @pytest.fixture(autouse=True)
 def runtime_modules():
     global totpd, totpctl, gate
@@ -192,10 +204,7 @@ def test_N1_and_M2_totp_vectors_and_replay():
         )
         server_thread.start()
         sock_path = os.path.join(run_dir, "totp.sock")
-        for _ in range(50):
-            if os.path.exists(sock_path):
-                break
-            time.sleep(0.05)
+        wait_listening(sock_path)
         def send_verify(c):
             s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
             s.connect(sock_path)
@@ -283,10 +292,7 @@ def test_N1_and_M2_lockout_and_hmac_calls():
         )
         server_thread.start()
         sock_path = os.path.join(run_dir, "totp.sock")
-        for _ in range(50):
-            if os.path.exists(sock_path):
-                break
-            time.sleep(0.05)
+        wait_listening(sock_path)
         def send_verify(c):
             s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
             s.connect(sock_path)
@@ -385,10 +391,7 @@ def test_N10_and_E1_commit_failure_and_crash_safety():
         )
         server_thread.start()
         sock_path = os.path.join(run_dir, "totp.sock")
-        for _ in range(50):
-            if os.path.exists(sock_path):
-                break
-            time.sleep(0.05)
+        wait_listening(sock_path)
         assert not os.path.exists(leftover)
     finally:
         stop_event.set()
@@ -428,10 +431,7 @@ def test_N1_and_E1_wire_rejections():
         )
         server_thread.start()
         sock_path = os.path.join(run_dir, "totp.sock")
-        for _ in range(50):
-            if os.path.exists(sock_path):
-                break
-            time.sleep(0.05)
+        wait_listening(sock_path)
         bad_payloads = [
             b"A" * 33 + b"\n",
             b"VERIFY 12345\n",
