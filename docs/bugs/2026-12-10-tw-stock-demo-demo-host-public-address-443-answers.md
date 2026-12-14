@@ -66,3 +66,8 @@ purpose of 3000 is not known (the operator assumes vendor communication, unconfi
 Same day, 16:08 PST: the host owner says 443 was never allowed and their own port scan shows it closed. Rechecked once from m4 (en0, no VPN or exit node; address from `tailscale netcheck`
 on the VM): TCP 443 accepts, TLS 1.2 with subject and issuer `O=DrayTek Corp., CN=Vigor Router`, `302 Location: /weblogin.htm`. Still open. A scan of the VM, of an inside address or from inside
 the site would not show it, and router management is a separate setting from the port-forwarding list. Evidence and a phone test (mobile data, `https://<public address>/`) sent through the operator.
+
+Same day, 16:25 PST, host owner: management from the internet is off, `http://` to the public address does not connect (that is port 80, not 443), 80 is used inside for the router page, 3000 was
+opened for our web application, and they will ask the vendor. Their address is the one probed here. Not checked: on DrayTek routers the SSL VPN service can use 443 as well, so the page may come from
+there with management off. Our site needs no open port: it is published by cloudflared from inside (`deploy/demo-host/README.md:55`), and `install-remote.sh:115` checks that 80, 443 and 3000 are
+closed from outside. Suggested to the owner: ask the vendor about 443 (management and SSL VPN), and remove the 3000 forward.
