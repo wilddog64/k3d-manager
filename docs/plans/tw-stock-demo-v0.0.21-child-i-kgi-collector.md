@@ -49,7 +49,7 @@ The writer asks; the collector only answers. So the pod with the KGI library has
 | P4 | Only endpoint seen: `210.61.188.21:8000` | parent fact 11 and the three runs |
 | P5 | The public image index is `mono:6.12.0.182@sha256:34d816779b1248b5cfd095770b64ecbaf1798e2aca693a91c11a018dce9c7ad5`; it contains `mcs`; `linux/amd64` aborts under emulation on Apple silicon, `linux/arm64` works | m4, 2026-12-13 17:09 PST |
 | P6 | The four DLLs are 879 KB together; a ConfigMap holds at most 1 MiB, and they are not ours to publish | sizes on the VM 2026-12-13 (196,608 + 515,808 + 41,856 + 124,128) |
-| P7 | The friend's own KGI software was not logged out during our runs | friend, relayed 2026-12-13 |
+| P7 | The friend's own KGI software was not logged out during our runs. KGI's trading software allows one login at a time; the API "should not" count against it (應該不影響: expected, not certain) | friend, who asked KGI, screenshot relayed 2026-12-13 17:39 PST |
 
 ## Change
 
@@ -63,6 +63,8 @@ The writer asks; the collector only answers. So the pod with the KGI library has
 - **Crash guard:** before each login append a line to `/run/kgi/attempts-<date>`. More than 20 logins in one day = treat as refused. This also limits a crash loop.
 - **Lost:** `DISCONNECTED`, `CONNECT_FAIL`, or no accepted tick for 60 s between 09:01 and 13:25: `lost`, then `Logout`, `Dispose`, and a new connection after 5, 10, 20, 40, then every 60 s. Ticks already held stay.
   A silent market holiday also looks like this; after 3 reconnects with no tick at all that day, wait 15 minutes between tries.
+- **Pushed out:** three times in a row disconnected within 60 s of a good login: another login is probably taking the place. Wait 15 minutes between tries instead of fighting it, so the owner's own software is never
+  logged out again and again by us. `/state` stays `lost`.
 - **Ticks:** accept only class `PI31021` with `(int)DT == 31021`, trimmed `IndexNo == "IX0001"`, time from 090005 to 133500 (090000 is the previous close and is skipped) with valid minutes and seconds, value above 0 and within
   15% of the previous accepted value when there is one. Others of a known type are counted in `dropped`; a class never seen in our runs is counted in `unknown_types` and its class name logged once.
 - **New day:** at login on a new date the list is emptied.
@@ -122,7 +124,7 @@ C# through `make test-collector`: 1 `a tick is accepted only for 31021 IX0001` (
 (fixture: the exchange's 5-second file for 2026-12-11; open, high, low, last equal 37758.85, 37758.85, 36743.82, 36814.39) · 3 `one refusal stops every later login` (also after a restart with the same `/run/kgi`; control: with an empty
 one it logs in) · 4 `a lost connection reconnects with the stated waits and keeps the ticks` · 5 `twenty-one logins in a day count as refused` · 6 `outside the session there is no connection` (Saturday, 08:44:59, 13:40:00) ·
 7 `SIGTERM logs out` · 8 `nothing secret is printed or served` (marker ID, password, topic and status text in every stub callback and exception; searched in the log, `/state` and the process arguments; control: the search finds a
-planted marker) · 9 `a wrong library hash is not run`.
+planted marker) · 9 `a wrong library hash is not run` · 16 `three quick disconnects after a good login wait fifteen minutes` (control: a disconnect 61 s after login uses the normal waits).
 Python: 10 `test_collector_manifest_is_locked_down` · 11 `test_collector_network_policy` (exact peers; AND, not OR) · 12 `test_kgi_login_never_puts_values_in_arguments` (recording stubs, positive control) · 13
 `test_kgi_login_refuses_bad_input_before_kubectl` · 14 `test_kgi_library_refuses_wrong_hash_or_extra_file` · 15 `test_no_kgi_binary_or_token_in_repo`.
 
@@ -130,6 +132,7 @@ Python: 10 `test_collector_manifest_is_locked_down` · 11 `test_collector_networ
 
 - No order, certificate or signing code; never reference `KGICGCAPIATLLib`. No DLL, sample token, account name, hostname or topic in the repo.
 - No database address or password in this pod. No retry after a refusal. No use of `RetriveLastNewIndex` (its labels are wrong, parent proof 4).
+- Never run the hand probe (`run-login.sh`) while the collector is logged in: two API logins at once are untested.
 - No live login, no `kubectl` against a real cluster, no change to the public demo.
 
 ## Acceptance
