@@ -156,4 +156,4 @@ Friend, 2026-12-14: first "無法提供, 用常用參數即可", then sent a pic
 | 威廉指標 14 | -100 x (highest - close) / (highest - lowest) | -97.78 |
 | its signal line 9 | **plain** mean of 9 values (an EMA gives -57.80) | -46.61 |
 
-These values are that plan's test fixture: computed from exchange data, compared with numbers the friend showed us; the picture itself stays out of the repository. Also to settle there: drag and zoom over the full history, and how many indicator panels show at once.
+These values are that plan's test fixture: computed from exchange data, compared with numbers the friend showed us; the picture itself stays out of the repository (the friend also sent it in original quality, 2026-12-14; same numbers). Also to settle there: drag and zoom over the full history, and how many indicator panels show at once.

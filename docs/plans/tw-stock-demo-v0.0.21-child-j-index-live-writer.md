@@ -59,8 +59,10 @@ So a connection that died at 13:15 stays `lost` after the close until the last v
 
 ### §2 `stockdemo/index_live.py` (Python standard library only)
 
+- **What the collector sends** (child I, landed; `collector/Core.cs`, `tests/test_kgi_collector.py`): `{"v":1,"code":"IX0001","date":"2026-12-14","state":"live","unknown_types":0,"dropped":0,"ticks":[[90005,3732196],[90010,3740112]]}`. A tick is two
+  whole numbers: the time as HHMMSS without a leading zero (90005 is 09:00:05) and the value times 100. States: `off`, `connecting`, `live`, `lost`, `stopped`, `refused`, `no_library`. At most 4,000 ticks.
 - **Asking.** Every 2 s: `GET http://kgi-collector.kgi-collector.svc.cluster.local:8080/state`, timeout 3 s, at most 256 KB read. The answer is untrusted. The whole answer is refused when version, code, types or `state` are wrong or `date` is not
-  today in Taipei. Within a good answer a single tick is skipped and counted when its time is not a valid time from 090005 to 133500, its value is more than 15% away from the **previous close**, or it contradicts a value already kept for that
+  today in Taipei. Within a good answer a single tick is skipped and counted when its time is not a valid time from 090005 to 133500, its value is more than 15% away from the **previous close**, it lies more than 30 s in the future, or it contradicts a value already kept for that
   time. One bad tick never blocks the others. A change of the refusal reason is logged once, not every round.
 - **Previous close.** From `/work/prev.csv` (§3): the newest `index_bar` close before today. Without it no row is written and the state is `lost`.
 - **Keeping.** Ticks are merged into the program's own list for today, keyed by time, and saved with the filled values in `/work/day.json` (write, rename), so a restart of either program keeps the morning. A new Taipei date starts empty.
