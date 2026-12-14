@@ -1,8 +1,8 @@
 # Run one light test job at a time on the console Mac (M2)
 
-**Status:** PROPOSED — for release grooming, not reviewed, not dispatched
-**Priority:** P3 (comfort: the worker Mac runs warm during verification)
-**Release:** none yet; grooming decides
+**Status:** PLANNED for v1.51.0 — policy questions open, full spec and proofs to follow; not reviewed, not dispatched
+**Priority:** P2 (operator, 2026-12-14: lower the load on the M4 earlier)
+**Release:** v1.51.0 (operator, 2026-12-14: "yes"; the Engineering Decision Digest moved to v1.53.0)
 **Approval:** operator, 2026-12-12: "yes" to writing this plan. Nothing on the M2 is changed before the operator approves the design
 **Related:** `docs/plans/v1.43.11-two-machine-work-distribution.md` (the full design; its D2b already gives the M2 light work only) and the 2026-12-12 "Multi-machine dispatch" row in `docs/ideas.md`. This plan is a small first step and can be dropped if step 0 is enough
 
@@ -18,7 +18,10 @@ The models run on their vendors' servers, so moving a review or a chat moves alm
 One heavy test run at a time on the M4, at background priority (`nice -n 15`, `taskpolicy -b`), for Claude and for every agent Claude starts. Mutants run only the affected test files. Full suites that CI already runs on
 the pushed commit are not repeated locally unless a gate (`land`) needs them.
 
-**Go on to step 1 only if the operator still finds the M4 warm after a week of step 0.**
+Step 0 stays in force. The week of waiting was dropped by the operator on 2026-12-14.
+
+Measured 2026-12-14 ~13:37Z, nothing heavy running: M4 load 1.8 to 3.3, 26% memory free (41% after the dirused VM was shut down); M2 load 2.3, 53% free; M5 load 3.1, 85% free. Codex, bats,
+shellcheck and Docker are installed on all three.
 
 ## Step 1: one test job on the M2
 
@@ -52,7 +55,7 @@ The web console lowers how often the M2 travels. It does not remove the need: a 
 
 ## Not proven yet
 
-- The M4 could not reach the M2 on 2026-12-12 (connection timed out; the operator was away). Cause unknown: asleep, another network, or remote login off.
+- The M4 could not reach the M2 on 2026-12-12 (connection timed out; the operator was away). It could on 2026-12-14 from home. Both cases must work.
 - That the Hermes suite passes in a container with no network, a non-root user and 2 GB. It passes on GitHub's Linux runners, which have network.
 - How much heat this saves. Measure the M4's load during one mutant run with and without the M2.
 - Whether a forced command or a separate account is needed on the M2, so that the M4's key can only submit a test job.

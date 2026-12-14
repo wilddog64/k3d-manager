@@ -892,15 +892,10 @@ the page no longer matches the repository, in either language; the operator appr
 
 Moved to v1.52.0 (2026-12-13, displaced by the agent page check): the bug-count questions plan.
 
-**Engineering Decision Digest** (operator, 2026-10-11). One digest answers: what did I request,
-which requests became specs, what did Claude and Codex complete, what changed without my explicit
-approval, and which decisions wait on me. Approval is recorded **in the spec** (`**Approval:**
-explicit|standing|pending` header) and on agent commits (`Approval:` trailer, or `spec <path>` to
-inherit an approved spec), enforced by a new `commit-msg` hook and derived from git by
-`scripts/decision-digest.py`. Surfaces: `make decision-digest`, a "k3dm Decision Digest" Grafana
-dashboard (incl. spec approval by release) and an `/ask-docs` fast path. Scope:
-[`v1.51.0-engineering-decision-digest.md`](plans/v1.51.0-engineering-decision-digest.md).
-
+**One test job at a time on the M2** (operator, 2026-12-14: "I think we should plan dispatch task to mult-node earlier (m2, m4, and m5) so we can lower the burndon of m4", then "yes" to this slot). Test
+runs and planted-fault runs go to the M2 in a sealed container, and back to the M4 when the M2 is away. First step of running work on several Macs; the M5 and whole worker tasks follow once this is proven. Scope:
+[`console-mac-test-runner`](plans/console-mac-test-runner.md) (was ordered backlog position 25).
+Moved to v1.53.0 (operator, 2026-12-14, displaced by the M2 test runner): the Engineering Decision Digest.
 Moved to the ordered backlog, position 23 (operator, groom 2026-12-13; via v1.52.0): [`codex-model-routing-and-efficiency`](plans/codex-model-routing-and-efficiency.md).
 
 Also queued: [`v1.51.0-cve-post-remediation-rescan-verification.md`](plans/v1.51.0-cve-post-remediation-rescan-verification.md) — correlate each deployed immutable digest and targeted CVE list with a fresh post-deployment scan; distinguish “applied and healthy” from “CVE eliminated” in Grafana. Coordinate with v1.50.0 terminal notifications.
@@ -970,10 +965,19 @@ Constraints:
 - Agent sandboxes (the Codex seatbelt and the ssh-config guard) are kept, not replaced.
 
 Deliverables: a `docs/guides/` page for Mac workstation protection, and one plan doc. v1.53.0
-holds **2 of 5 plans** (this one, spec not yet written, and the fault drill below). Branch `k3d-manager-v1.53.0` is cut from `main`
+holds **3 of 5 plans** (this one, spec not yet written, the fault drill and the Decision Digest below). Branch `k3d-manager-v1.53.0` is cut from `main`
 after v1.52.0 merges.
 
 **Node-tunnel fault drill** (moved from v1.51.0, operator, groom 2026-12-13; DRAFT rev 2, intents pending): [`v1.50.0-node-tunnel-fault-drill.md`](plans/v1.50.0-node-tunnel-fault-drill.md) and its two children. File names keep the v1.50.0 prefix until the spec is final.
+
+(Moved from v1.51.0, operator, 2026-12-14.) **Engineering Decision Digest** (operator, 2026-10-11). One digest answers: what did I request,
+which requests became specs, what did Claude and Codex complete, what changed without my explicit
+approval, and which decisions wait on me. Approval is recorded **in the spec** (`**Approval:**
+explicit|standing|pending` header) and on agent commits (`Approval:` trailer, or `spec <path>` to
+inherit an approved spec), enforced by a new `commit-msg` hook and derived from git by
+`scripts/decision-digest.py`. Surfaces: `make decision-digest`, a "k3dm Decision Digest" Grafana
+dashboard (incl. spec approval by release) and an `/ask-docs` fast path. Scope:
+[`v1.51.0-engineering-decision-digest.md`](plans/v1.51.0-engineering-decision-digest.md).
 
 ### Candidate milestone — v1.54.0
 
@@ -1784,7 +1788,7 @@ when a release has room; a new idea may be groomed in ahead of them, displacing 
 22. **v1.48.0 plan 6 children A2, A3, B and C** (agent behaviour records), parked at the groom 2026-12-06 (operator): left out of v1.48.0 by the 2026-12-04 release scope; child A1 shipped (`17ee02e6`).
 23. [`codex-model-routing-and-efficiency`](plans/codex-model-routing-and-efficiency.md), was v1.52.0 (operator, groom 2026-12-13; over the cap, optional): operator-approved Luna/Astra model routing for Codex and per-task efficiency metrics; no automatic escalation.
 24. **Scheduled outside exposure check with an alert** (idea 2026-12-10, promoted by the operator, groom 2026-12-13; plan not yet written). Security track, so it needs no slot and may start ahead of this order: probe the public addresses from outside on a schedule and alert when a port answers that should not. Prompted by the P0 `2026-12-10-hostinger-monitoring-and-nodeports-open-on-public-ipv4`.
-25. [`console-mac-test-runner`](plans/console-mac-test-runner.md) (idea 2026-12-12, promoted by the operator, groom 2026-12-13): one light test job at a time on the M2, only if the M4 still runs warm.
+25. (taken into v1.51.0, operator, 2026-12-14: `console-mac-test-runner`)
 
 
 These are the vision items still unshipped. No version numbers committed — a theme becomes a
