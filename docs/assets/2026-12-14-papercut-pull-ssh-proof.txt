@@ -1,0 +1,7 @@
+Paper-cut loop child D, proof PD1 (read only, run by Claude)
+date: 2026-12-14 10:25 PST
+from: worker Mac, to: hub Mac (names left out on purpose)
+ssh client: OpenSSH_10.2p1, LibreSSL 3.3.6
+command: /usr/bin/ssh -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=yes -o ForwardAgent=no -o ClearAllForwardings=yes -T -- <hub> 'test -d ~/src/gitrepo/personal/k3d-manager && python3 -c "import sys; print(sys.version_info[0], sys.version_info[1])"'
+exit status: 0
+python3 on the hub, not interactive: 3 15
