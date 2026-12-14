@@ -1,11 +1,11 @@
 # t-rex v0.0.2 — local panes
 
 **Status:** DRAFT — rev 4, 2026-12-11 (Claude); Fable blind review of rev 2 (NOT READY, 7 blocking) and Neon blind
-**Paused:** operator, 2026-12-14 ("Yes", to: pause the panes and plan the phone-friendly "waiting on you" version first). Work already landed stays; no new pane child is dispatched until that version is in daily use.
 review of rev 3a (READY WITH FIXES, 7 blocking, 7 SHOULD, 5 NIT) folded in; operator decisions 2026-12-11 (rev 2:
 prefix, copy/paste, image paste, decisions 2-5 "approved"; rev 3: D to v0.0.3, `t-rex attach`, pane clipboard write
 off by default, children split; rev 3a: Ctrl+Shift+V image paste on Windows; rev 4: drop `tui-term`, A1 split into
 A1a/A1b, "approved for both"); A1a crate proofs done (two findings folded in); A1a spec next; intents come with each child spec
+**Paused:** operator, 2026-12-14 ("Yes", to: pause the panes and plan the phone-friendly "waiting on you" version first). Work already landed stays; no new pane child is dispatched until that version is in daily use.
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2` cut from `main` at `72edd30` (v0.0.1 merged 2026-12-11, PR #1)
 **Previous:** [`t-rex-v0.0.1-live-agent-view.md`](t-rex-v0.0.1-live-agent-view.md) (Later releases section is the source of
 this plan; operator quotes there, 2026-12-10)
