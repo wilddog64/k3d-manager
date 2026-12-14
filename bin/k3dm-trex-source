@@ -35,13 +35,15 @@ def run_command(command, timeout):
         result = subprocess.run(command, capture_output=True, text=True, timeout=timeout, check=False)
     except subprocess.TimeoutExpired:
         return None, "timeout"
+    except UnicodeDecodeError:
+        return None, "invalid json"
     except OSError:
         return None, "spawn failed"
     if result.returncode:
         return None, f"exit {result.returncode}"
     try:
         data = json.loads(result.stdout)
-    except (ValueError, TypeError):
+    except (ValueError, TypeError, UnicodeDecodeError):
         return None, "invalid json"
     if not isinstance(data, list) or any(not isinstance(item, dict) for item in data):
         return None, "invalid json"
@@ -66,11 +68,15 @@ def main():
     offline = args == ["--offline"]
     root = Path(__file__).resolve().parent.parent
     waiting_command = [str(root / "bin/k3dm-waiting"), "--json"] + (["--offline"] if offline else [])
-    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+    papercut_path = root / "bin/k3dm-papercut"
+    commands = 3 if papercut_path.exists() else 2
+    with concurrent.futures.ThreadPoolExecutor(max_workers=commands) as pool:
         dispatch_future = pool.submit(run_command, [str(root / "bin/k3dm-codex-dispatch"), "open", "--json"], 10)
         waiting_future = pool.submit(run_command, waiting_command, timeout_value())
+        papercut_future = pool.submit(run_command, [str(papercut_path), "trex-items"], 6) if commands == 3 else None
         dispatch_rows, dispatch_error = dispatch_future.result()
         waiting_rows, waiting_error = waiting_future.result()
+        papercut_rows, papercut_error = papercut_future.result() if papercut_future else ([], None)
     rows = []
     if dispatch_error:
         rows.append(item(id="source-error/dispatch", kind="attention", state="error", title=f"k3d-manager dispatch unavailable: {dispatch_error}"))
@@ -103,6 +109,15 @@ def main():
             rows.append(item(id=f"waiting/{index}", parent=None, kind="attention", state="error" if unknown else "blocked",
                              blocked_kind=None if unknown else "review", title=row.get("action") or f"{source}: {status}",
                              project=None, agent=None, detail=source, since_ts=None, progress=None))
+    if papercut_future:
+        try:
+            sys.path.insert(0, str(root / "scripts" / "lib"))
+            import papercut_display
+            if papercut_error:
+                raise ValueError("papercut command failed")
+            rows.extend(papercut_display.valid_rows(papercut_rows))
+        except Exception:
+            rows.append(item(id="source-error/papercut", kind="attention", state="error", title="k3d-manager paper-cut display unavailable"))
     rows = rows[:500]
     document = {"schema": "t-rex/v1", "generated_ts": int(time.time()), "items": rows}
     print(json.dumps(document, separators=(",", ":")))

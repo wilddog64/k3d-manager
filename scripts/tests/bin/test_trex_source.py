@@ -2,6 +2,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -18,6 +19,13 @@ def harness(tmp_path, dispatch_rows=None, waiting_rows=None, dispatch_script=Non
     for path in (repo / "bin/k3dm-codex-dispatch", repo / "bin/k3dm-waiting", repo / "bin/k3dm-trex-source"):
         path.chmod(0o755)
     return repo
+
+
+def add_papercut_library(repo):
+    library = repo / "scripts" / "lib"
+    library.mkdir(parents=True, exist_ok=True)
+    for name in ("papercut.py", "papercut_group.py", "papercut_display.py"):
+        shutil.copyfile(ROOT / "scripts" / "lib" / name, library / name)
 
 
 def invoke(repo, *args, env=None):
@@ -100,3 +108,95 @@ def test_no_shell_and_caps(tmp_path):
     assert all(len(x["id"]) <= 200 and len(x["title"]) == 1000 for x in doc["items"])
     rows = [dict(rows[0], slug=str(i)) for i in range(600)]
     assert len(json.loads(invoke(harness(tmp_path / "many", rows)).stdout)["items"]) == 500
+
+
+def test_trex_source_validates_and_isolates(tmp_path):
+    sys_path = str(ROOT / "scripts" / "lib")
+    sys.path.insert(0, sys_path)
+    import papercut_display
+
+    group = {"id": "papercut/" + "a" * 12, "parent": None, "kind": "attention", "state": "blocked",
+             "blocked_kind": "review", "title": "Paper cut repeated: make none no-such-target", "project": None,
+             "agent": None, "detail": "count 3, sessions 2, last 2026-12-14", "since_ts": 1797242400, "progress": None}
+    weekly = {"id": "papercut/weekly", "parent": None, "kind": "attention", "state": "idle", "blocked_kind": None,
+              "title": "Paper cuts this week: 2, phone notes: 1", "project": None, "agent": None, "detail": None,
+              "since_ts": None, "progress": None}
+    rebuilt = papercut_display.valid_rows([group, weekly])
+    assert rebuilt == [group, weekly] and rebuilt[0] is not group and rebuilt[1] is not weekly
+    invalid_rows = []
+    for key in ("project", "agent", "progress"):
+        invalid_rows.append(dict(group, **{key: "canary-" + key}))
+    for title in ("Paper cut repeated: arbitrary private words",
+                  "Paper cut repeated: make none other-word",
+                  "Paper cut repeated: make commit no-such-target",
+                  "Paper cut repeated: secretword none no-such-target"):
+        invalid_rows.append(dict(group, title=title))
+    invalid_rows.extend([
+        dict(group, extra="x"),
+        dict(group, id="papercut/outside"),
+        dict(group, id="papercut/" + "a" * 12 + "-extra"),
+        dict(group, kind="run"),
+        dict(group, detail="free text"),
+        dict(group, since_ts="x"),
+        dict(group, since_ts=True),
+        dict(group, state="idle"),
+        dict(group, detail=None),
+        dict(group, parent="x"),
+        dict(group, state="blocked", title=weekly["title"]),
+        dict(group, blocked_kind="question"),
+        dict(group, blocked_kind=None),
+    ])
+    invalid_weekly = [dict(weekly, detail="fixed extra"), dict(weekly, since_ts=1797242400),
+                      dict(weekly, title=weekly["title"] + " private words"),
+                      dict(weekly, state="blocked"), dict(weekly, blocked_kind="review")]
+    for bad in invalid_rows + invalid_weekly:
+        assert papercut_display.valid_rows([bad]) == []
+    assert papercut_display.valid_rows([group, dict(group)]) == [group]
+    six = [dict(group, id="papercut/{:012x}".format(i)) for i in range(6)]
+    assert len(papercut_display.valid_rows(six)) == 5
+    assert len(papercut_display.valid_rows(six[:5] + [weekly])) == 6
+    assert papercut_display.valid_rows({"rows": [group]}) == []
+
+    valid_json = json.dumps([group], separators=(",", ":"))
+    open_dispatch = [{"version": "v1.0.0", "slug": "build", "project": "k3d-manager", "role": "", "agent": "codex",
+                      "exited": False, "exit_rc": None, "last_event": "start", "started_ts": 1}]
+    scenarios = [
+        ("valid", "#!/usr/bin/env python3\nprint(" + repr(valid_json) + ")\n", True),
+        ("exit", "#!/bin/sh\nexit 1\n", False),
+        ("timeout", "#!/usr/bin/env python3\nimport time\ntime.sleep(7)\nprint(" + repr(valid_json) + ")\n", False),
+        ("json", "#!/bin/sh\nprintf 'bad json\\n'\n", False),
+        ("utf8", "#!/usr/bin/env python3\nimport sys\nsys.stdout.buffer.write(bytes([255]))\n", False),
+    ]
+    for name, script, succeeds in scenarios:
+        repo = harness(tmp_path / name, dispatch_rows=open_dispatch, waiting_rows=[{"source": "ci", "status": "waiting", "action": "wait"}])
+        add_papercut_library(repo)
+        (repo / "bin/k3dm-papercut").write_text(script)
+        (repo / "bin/k3dm-papercut").chmod(0o755)
+        doc = json.loads(invoke(repo).stdout)
+        ids = [row["id"] for row in doc["items"]]
+        assert "waiting/0" in ids and "dispatch/v1.0.0/build" in ids
+        if succeeds:
+            assert group["id"] in ids and "source-error/papercut" not in ids
+        else:
+            assert "source-error/papercut" in ids
+    canary_row = dict(group, title="Paper cut repeated: private-canary make no-such-target")
+    valid_and_canary = json.dumps([group, canary_row], separators=(",", ":"))
+    repo = harness(tmp_path / "valid-and-canary", dispatch_rows=open_dispatch,
+                   waiting_rows=[{"source": "ci", "status": "waiting", "action": "wait"}])
+    add_papercut_library(repo)
+    (repo / "bin/k3dm-papercut").write_text("#!/usr/bin/env python3\nprint(" + repr(valid_and_canary) + ")\n")
+    (repo / "bin/k3dm-papercut").chmod(0o755)
+    canary_doc = invoke(repo).stdout
+    canary_ids = [row["id"] for row in json.loads(canary_doc)["items"]]
+    assert group["id"] in canary_ids and "private-canary" not in canary_doc and "source-error/papercut" not in canary_ids
+    repo = harness(tmp_path / "no-command", waiting_rows=[{"source": "ci", "status": "waiting", "action": "wait"}])
+    assert "source-error/papercut" not in invoke(repo).stdout
+    repo = harness(tmp_path / "missing-library", dispatch_rows=open_dispatch,
+                   waiting_rows=[{"source": "ci", "status": "waiting", "action": "wait"}])
+    (repo / "bin/k3dm-papercut").write_text("#!/usr/bin/env python3\nprint('[]')\n")
+    (repo / "bin/k3dm-papercut").chmod(0o755)
+    missing_library = json.loads(invoke(repo).stdout)
+    missing_ids = [row["id"] for row in missing_library["items"]]
+    assert "source-error/papercut" in missing_ids and "waiting/0" in missing_ids and "dispatch/v1.0.0/build" in missing_ids
+    source = (ROOT / "bin/k3dm-trex-source").read_text()
+    assert all(name not in source for name in ("k3dm-papercut-pull", "osascript", "ssh"))

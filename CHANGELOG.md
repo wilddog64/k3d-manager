@@ -2,7 +2,7 @@
 
 ## [Unreleased] — v1.50.0
 
-- Add admin-only Slack phone notes, a validated laptop pull, and optional fixed-text popup notices for the paper-cut loop.
+- Add admin-only Slack phone notes, a validated laptop pull, optional fixed-text popup notices, and bounded t-rex paper-cut display items for the paper-cut loop.
 
 ### Security
 - App-cluster Vault login switches now time out cluster calls, reject unknown auth modes, and warn when token cancellation or Kubernetes-mode cleanup checks fail.

@@ -40,6 +40,8 @@ def main(argv=None, now=None):
     sub.add_parser("note-export")
     notes_cmd = sub.add_parser("notes")
     notes_cmd.add_argument("--days", type=int, default=30)
+    trex_cmd = sub.add_parser("trex-items")
+    trex_cmd.add_argument("--days", type=int, default=14)
     args = parser.parse_args(argv)
     a = args
     now = now or datetime.now(timezone.utc)
@@ -71,6 +73,21 @@ def main(argv=None, now=None):
                 print("no notes")
         except Exception:
             print("no notes")
+        return 0
+    if args.command == "trex-items":
+        try:
+            import papercut_display
+            import papercut_group
+            import papercut_notes
+            if args.days < 0:
+                parser.error("--days must be nonnegative")
+            store = papercut.store_dir(os.environ, create=False)
+            records = papercut.read_records(store)[0] if store else []
+            notes = papercut_notes.read_notes(store, time.time()) if store else []
+            rows = papercut_display.trex_items(records, notes, now, window_days=args.days)
+            print(json.dumps(rows, separators=(",", ":")))
+        except Exception:
+            print("[]")
         return 0
     if args.command in ("groups", "draft", "prune"):
         import papercut_group

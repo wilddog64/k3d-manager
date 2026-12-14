@@ -10,7 +10,9 @@ Set `K3DM_PAPERCUT_NOTIFY=1` to enable one popup when a pull stores a new phone 
 
 LaunchAgent template: `<key>ProgramArguments</key><array><string>&lt;repo&gt;/bin/k3dm-papercut-pull</string></array><key>EnvironmentVariables</key><dict><key>K3DM_HUB_HOST</key><string>&lt;host&gt;</string></dict>`.
 
-Register `/papercut` in the Slack app and deploy the Worker, then deploy the hub checkout and restart the webhook before live use. The t-rex display items belong to the next dispatch.
+Register `/papercut` in the Slack app and deploy the Worker, then deploy the hub checkout and restart the webhook before live use.
+
+`bin/k3dm-papercut trex-items` reads the local store without creating it. The t-rex panel can show up to five repeated snags as `Paper cut repeated: <tool> <subcommand> <category>` and one weekly count as `Paper cuts this week: N, phone notes: M`. These rows contain fixed text only; phone-note text and report pointers are not displayed. A pull away from the hub, or before the hub checkout is redeployed, may silently miss new notes.
 
 The hook stores only fixed schema fields, a keyed signature and validated Claude Code session and tool-use ids. It does not store command text or output. Its default store is `~/.local/share/k3d-manager/papercuts/`; set `K3DM_PAPERCUT_DIR` to choose another safe path. Set `K3DM_PAPERCUT_ENABLED=0` to disable capture. The store caps the current JSONL file at 2 MiB and retains one older generation. `bin/k3dm-papercut prune` removes valid records older than 90 days; unreadable lines are retained.
 
