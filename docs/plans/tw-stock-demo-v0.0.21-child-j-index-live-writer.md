@@ -5,7 +5,7 @@
 **Approval:** as child I
 **Customer approval (stock part):** the friend, 2026-12-13 18:07 PST, "可以", to four points in Chinese: the saved day must equal the exchange's numbers; older than 30 seconds shows 連線中斷; a missing closing value is filled from the exchange with a note; the finished chart looks like the accepted one and is compared with their own KGI software on the first trading day
 **Intent approved:** (pending: operator, infra and security part)
-**Repo / branch:** `wilddog64/tw-stock-demo`, `v0.0.21` (base: child I's landed head)
+**Repo / branch:** `wilddog64/tw-stock-demo`, `v0.0.21` (base: child I's landed head `17575485`)
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project tw-stock-demo`
 **Risk:** medium
 
@@ -108,7 +108,7 @@ escalation, drop ALL; emptyDirs `/work` and `/tmp`; small limits. AppArmor comes
 | `tests/test_index_live.py`, `tests/fixtures/mis_taiex_20261214.json` | new (public data, source in `tests/fixtures/README.md`); the day file is child I's |
 | `tests/test_sql.py`, `tests/sql/` | new cases only |
 | `tests/test_demo_host_apparmor.py` | only `test_every_demo_pod_template_uses_profile`: the new file and the new name in `seen` |
-| `tests/test_demo_host.py` | only the lists of the overlay's workloads and ConfigMap files, and the restore tests' expected calls |
+| `tests/test_demo_host.py` | only the lists of the overlay's workloads and ConfigMap files, and the restore tests' expected calls; `test_kgi_collector_netpol`: compare the whole `egress` list of `allow-dns`, so that a second rule fails (gap found by the child I check) |
 | `docs/data-model.md`, `docs/data-sources.md`, `CHANGELOG.md`, `tests/fixtures/README.md` | the two tables, the private boundary, the filling rule |
 
 Any other existing test that needs a change: stop and report.
