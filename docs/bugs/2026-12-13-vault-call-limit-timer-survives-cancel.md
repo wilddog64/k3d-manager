@@ -25,7 +25,7 @@ Measured 2026-12-13 on the m4, container `ubuntu:24.04`, bash 5.2.21 (as CI), 16
 
 | Version | Pipe calls that failed | Single calls that took the full limit |
 |---|---|---|
-| now (`kill`) | 34 of 4,000 | 7 of 4,000 |
+| now (`kill`) | 35 of 4,000 | 7 of 4,000 |
 | `kill -KILL` | 0 of 8,000 | 0 of 8,000 |
 
 Outside bats: 0 slow in 7,200 single calls and 0 failed in 2,400 pipe calls. So a live switch is unlikely to hit it. If it does, a call takes 60 s longer, or the switch stops with an error before it changes anything (namespace step) or in the store step, which has its own rollback.
