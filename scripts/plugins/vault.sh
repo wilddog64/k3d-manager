@@ -571,6 +571,10 @@ function _vault_clear_cached_shards() {
 }
 
 function _vault_replay_cached_unseal() {
+   _no_trace _vault_replay_cached_unseal_untraced "$@"
+}
+
+function _vault_replay_cached_unseal_untraced() {
    local cluster_ns="${1:-${VAULT_NS:-${VAULT_NS_DEFAULT:-vault}}}"
    local cluster_release="${2:-${VAULT_RELEASE:-${VAULT_RELEASE_DEFAULT:-vault}}}"
    local clear_after="${3:-0}"
@@ -630,10 +634,10 @@ function _vault_replay_cached_unseal() {
    local shard unsealed=0 invalid_key=0
    for shard in "${shards[@]}"; do
       local unseal_output="" unseal_rc=0
-      unseal_output=$(_no_trace _vault_exec_stream --no-exit --pod "$pod" "$cluster_ns" "$cluster_release" -- vault operator unseal "$shard" 2>&1) || unseal_rc=$?
+      unseal_output=$(printf '%s\n' "$shard" | _no_trace _vault_exec_stream --no-exit --stdin --pod "$pod" "$cluster_ns" "$cluster_release" -- sh -lc 'read -r SHARD; printf "%s" "$SHARD" | vault write -format=json sys/unseal key=-' 2>&1) || unseal_rc=$?
       (( unseal_rc != 0 )) && {
          _warn "[vault] unseal command returned rc=${unseal_rc}; output:"
-         printf '%s\n' "$unseal_output" >&2
+         printf '%s\n' "$unseal_output" | while IFS= read -r line; do [[ "$line" == *"$shard"* ]] || printf '%s\n' "$line" >&2; done
       }
 
       [[ "$unseal_output" == *"invalid key"* || "$unseal_output" == *"failed to decrypt keys from storage"* ]] && {
@@ -1726,6 +1730,10 @@ function _vault_operator_init() {
 }
 
 function _vault_process_init_artifacts() {
+   _no_trace _vault_process_init_artifacts_untraced "$@"
+}
+
+function _vault_process_init_artifacts_untraced() {
    local ns="${1:-$VAULT_NS_DEFAULT}" release="${2:-$VAULT_RELEASE_DEFAULT}" jsonfile="${3:?json file required}"
 
    local root_token
@@ -1760,19 +1768,19 @@ function _vault_process_init_artifacts() {
    fi
 
    _kubectl --no-exit -n "$ns" delete secret vault-root >/dev/null 2>&1 || true
-   _no_trace _kubectl -n "$ns" create secret generic vault-root \
-      --from-literal=root_token="$root_token"
-
-   local -a shard_literals=(
-      "--from-literal=key-shares=${key_shares}"
-      "--from-literal=key-threshold=${key_threshold}"
-   )
-   local shard_idx
-   for (( shard_idx=0; shard_idx<${#unseal_keys[@]}; shard_idx++ )); do
-      shard_literals+=("--from-literal=shard-$((shard_idx+1))=${unseal_keys[$shard_idx]}")
-   done
+   local secret_json=""
+   if ! secret_json=$(printf '%s' "$root_token" | jq -Rs --arg ns "$ns" '{apiVersion:"v1",kind:"Secret",metadata:{name:"vault-root",namespace:$ns},type:"Opaque",stringData:{root_token:.}}'); then
+      _err '[vault] failed to write Secret vault-root'
+      return 1
+   fi
+   printf '%s\n' "$secret_json" | _kubectl --no-exit -n "$ns" create -f - || { _err '[vault] failed to write Secret vault-root'; return 1; }
+   secret_json=""
    _kubectl --no-exit -n "$ns" delete secret vault-unseal >/dev/null 2>&1 || true
-   _no_trace _kubectl -n "$ns" create secret generic vault-unseal "${shard_literals[@]}"
+   if ! secret_json=$(printf '%s\n' "$key_shares" "$key_threshold" "${unseal_keys[@]}" | jq -Rn --arg ns "$ns" '[inputs] as $v | {apiVersion:"v1",kind:"Secret",metadata:{name:"vault-unseal",namespace:$ns},type:"Opaque",stringData:({"key-shares":$v[0],"key-threshold":$v[1]} + ([$v[2:] | to_entries[] | {key:("shard-" + ((.key + 1)|tostring)),value:.value}] | from_entries))}'); then
+      _err '[vault] failed to write Secret vault-unseal'
+      return 1
+   fi
+   printf '%s\n' "$secret_json" | _kubectl --no-exit -n "$ns" create -f - || { _err '[vault] failed to write Secret vault-unseal'; return 1; }
    if [[ "${DR_DRILL_MODE:-0}" != 1 ]]; then
       vault_dr_shards_save "$ns" "$release" >/dev/null ||
          _warn "[vault] unable to save durable DR unseal shards"
@@ -1785,8 +1793,8 @@ function _vault_process_init_artifacts() {
       pod="${pod#pod/}"
       for (( i=0; i<threshold; i++ )); do
          shard="${unseal_keys[$i]}"
-         _no_trace _vault_exec_stream --no-exit --pod "$pod" "$ns" "$release" -- \
-            sh -lc "vault operator unseal $shard" >/dev/null 2>&1 || true
+         printf '%s\n' "$shard" | _no_trace _vault_exec_stream --no-exit --stdin --pod "$pod" "$ns" "$release" -- \
+            sh -lc 'read -r SHARD; printf "%s" "$SHARD" | vault write -format=json sys/unseal key=-' >/dev/null 2>&1 || true
       done
       _info "[vault] unsealed $pod"
    done

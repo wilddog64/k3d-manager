@@ -18,6 +18,7 @@
 
 ### Fixed
 
+- Vault root-token and unseal-key Secret writes and unseal requests now pass values through stdin without exposing them in process arguments or traces.
 - Sandbox Vault seeding now stops on unreadable target or source keys instead of overwriting them or creating fallback values.
 - **A repair is recorded before it runs, so a failed save or a crash cannot run it twice.**
 - **Hermes no longer says 'resolved' and withdraws a repair whose fault is still there.** Offers end when their readings change, repairs that qualify on their own are offered without an incident, and a failed message is composed again from current state.

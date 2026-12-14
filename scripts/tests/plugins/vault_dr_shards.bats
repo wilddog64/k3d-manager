@@ -109,8 +109,8 @@ setup() {
 @test "vault DR shards: drill init does not save durable shards" {
   vault_dr_shards_save() { printf called >> "$BATS_TEST_TMPDIR/save-called"; }
   printf '%s\n' '{"root_token":"root","key_shares":2,"key_threshold":1,"unseal_keys_b64":[]}' > "$BATS_TEST_TMPDIR/init.json"
-  _kubectl() { [[ "$*" == *'get pod '* ]] && printf ''; }
-  _no_trace() { :; }
+  _kubectl() { return 0; }
+  _no_trace() { "$@"; }
   _vault_cache_unseal_keys() { :; }
   _is_vault_health() { return 0; }
   export DR_DRILL_MODE=1

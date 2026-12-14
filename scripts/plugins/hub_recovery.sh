@@ -49,6 +49,10 @@ function _hub_recovery_frontend_origin_provider() {
 }
 
 function _hub_recovery_sync_vault_root_token() {
+  _no_trace _hub_recovery_sync_vault_root_token_untraced "$@"
+}
+
+function _hub_recovery_sync_vault_root_token_untraced() {
   local hub_context="$1" root_token="" readback_token=""
   if ! _is_mac; then
     _info "[hub-recovery] Vault root token Keychain sync skipped (macOS only)"
@@ -72,7 +76,12 @@ function _hub_recovery_sync_vault_root_token() {
     _err "[hub-recovery] Vault root token is absent from both cluster and Keychain"
     return 1
   fi
-  jq -n --arg root_token "$root_token" '{apiVersion:"v1",kind:"Secret",metadata:{name:"vault-root",namespace:"secrets"},type:"Opaque",stringData:{root_token:$root_token}}' | _kubectl -- --context "$hub_context" apply -f -
+  local secret_json=""
+  if ! secret_json=$(printf '%s' "$root_token" | jq -Rs '{apiVersion:"v1",kind:"Secret",metadata:{name:"vault-root",namespace:"secrets"},type:"Opaque",stringData:{root_token:.}}'); then
+    _err '[hub-recovery] failed to write Secret vault-root'
+    return 1
+  fi
+  printf '%s\n' "$secret_json" | _kubectl -- --context "$hub_context" apply -f - || { _err '[hub-recovery] failed to write Secret vault-root'; return 1; }
 }
 
 function _hub_recovery_ensure_eso_apps_role() {
