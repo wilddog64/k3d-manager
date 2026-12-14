@@ -1,11 +1,11 @@
 # Each dispatch event keeps a processor core busy for 2 to 4 minutes
 
-**Status:** OPEN — cause proven by a profile; fix spec ready, intents approved
+**Status:** LANDED — `30cc580b`, 2026-12-14; same numbers on real history, 16% of the processor time; next real updates on m4 not yet watched
 **Priority:** P2
 **Introduced by:** 401e4eca (v1.43.5, cost per scope) and 82c1d9c8 (v1.43.14, release loop)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** fix running — since 2026-12-14
+**Waiting on:** live check — since 2026-12-14
 **Intent approved:** operator, 2026-12-14
 **Intent approval words:** "Approved two checks", to: same numbers with at most a quarter of the processor time on our real history, and shared costs stay right and a changed document is noticed by the next run
 **Branch:** `k3d-manager-v1.50.0`
@@ -83,3 +83,17 @@ evidence:
 interface:
   - bin/k3dm-dispatch-metrics --dry-run
 ```
+
+## Result (Claude, m4, 2026-12-14)
+
+| Check | Result |
+|---|---|
+| Old and new program on the same frozen copy of the real history (364 Claude logs), fixed clock | identical, 5,830,941 bytes; the 7 live `k3dm_claude_quota_` lines were left out |
+| Processor time, children included | 280.8 s before, 45.2 s after (16%; the goal was 25%) |
+| The old program against the new tests | `test_shared_work_is_done_once` red |
+| Planted faults | 5 of 6 caught |
+| Landing gate (metrics tests, `make lint-python`) | passed |
+
+**Test gap:** the fault not caught stores the overlaps under the number of tasks instead of under the task list itself. No test gives one run two different task lists of the same length. The delivered code uses the list itself, so the published numbers are not affected.
+
+An earlier comparison showed differences in the one-day window. Its inputs were copied separately for each program; with frozen inputs there are none.

@@ -23,6 +23,7 @@
 
 ### Fixed
 
+- The dispatch dashboard update does its shared work once per run instead of once per time window and release: the same numbers for about a sixth of the processor time.
 - Scheduled Hermes captures find `lsof` by its full path, so the tunnel's health is read instead of reported as unknown.
 - Finished limited Vault calls now cancel their timer immediately, including when the timer ignores TERM.
 - Agent Activity now shows a single remainder bar for repo totals and omits the unnamed category series from Codex sessions by mode.

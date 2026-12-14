@@ -32,6 +32,11 @@ If it runs late the alerts are dropped first. Panes, approval buttons and Chines
 
 Orca and t3code (docs read 2026-12-14, neither run; the operator does not plan to use them). t-rex does not compete as a workbench; its part is "what needs me, and is it proven". Earlier positioning: `docs/plans/t-rex-v0.0.1-stub.md`. Card ideas: the agentic inbox row (2026-12-10) and the Infinitary row (2026-12-13) in `docs/ideas.md`.
 
+## Keep it lightweight (operator, 2026-12-14)
+
+- "I like ours better. Keep it lightweight": one small program inside the terminal the operator already has, few pinned libraries, no vendor cloud.
+- "I'd prefer some lightweight mix functions instead depending on tmux": t-rex does not depend on tmux. It gets a small set of built-in functions. The set is not decided yet; the phone page still comes first, and the pane work already landed may serve as the base.
+
 ## To decide on Thursday
 
-Who serves the page (t-rex or the hub), how a question asked in chat gets onto the list, which app sends the alert, and the version number.
+Who serves the page (t-rex or the hub), how a question asked in chat gets onto the list, which app sends the alert, which small built-in functions t-rex gets in the terminal (and which it does not), and the version number.
