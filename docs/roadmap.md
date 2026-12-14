@@ -895,7 +895,7 @@ Moved to v1.52.0 (2026-12-13, displaced by the agent page check): the bug-count 
 **One test job at a time on the M2** (operator, 2026-12-14: "I think we should plan dispatch task to mult-node earlier (m2, m4, and m5) so we can lower the burndon of m4", then "yes" to this slot). Test
 runs and planted-fault runs go to the M2 in a sealed container, and back to the M4 when the M2 is away. First step of running work on several Macs; the M5 and whole worker tasks follow once this is proven. Scope:
 [`console-mac-test-runner`](plans/console-mac-test-runner.md) (was ordered backlog position 25).
-Moved to v1.53.0 (operator, 2026-12-14, displaced by the M2 test runner): the Engineering Decision Digest.
+Moved to v1.52.0 (operator, 2026-12-14, displaced by the M2 test runner): the Engineering Decision Digest.
 Moved to the ordered backlog, position 23 (operator, groom 2026-12-13; via v1.52.0): [`codex-model-routing-and-efficiency`](plans/codex-model-routing-and-efficiency.md).
 
 Also queued: [`v1.51.0-cve-post-remediation-rescan-verification.md`](plans/v1.51.0-cve-post-remediation-rescan-verification.md) — correlate each deployed immutable digest and targeted CVE list with a fresh post-deployment scan; distinguish “applied and healthy” from “CVE eliminated” in Grafana. Coordinate with v1.50.0 terminal notifications.
@@ -908,7 +908,7 @@ v1.51.0 is now **full at 5 of 5 plans** (checked operator, groom 2026-12-13: web
 
 ### Candidate milestone — v1.52.0
 
-**Full at 5 of 5 plans** (operator, groom 2026-12-13): bug-count questions, index provenance dashboard, engineering work tracking, Gemini embedding usage, selective memory-bank indexing. Moved out at that groom: per-suite test metrics (to v1.54.0) and Codex model routing (to the ordered backlog). The counts inside the paragraphs below are from 2026-10-15.
+**Full at 5 of 5 plans** (operator, groom 2026-12-13): bug-count questions, index provenance dashboard, Engineering Decision Digest (since 2026-12-14, operator "yes"; engineering work tracking moved to v1.53.0), Gemini embedding usage, selective memory-bank indexing. Moved out at that groom: per-suite test metrics (to v1.54.0) and Codex model routing (to the ordered backlog). The counts inside the paragraphs below are from 2026-10-15.
 
 **Bug-count questions in plain English.** Slack count questions that miss the regex router are
 translated by the model into a small query object (releases, priority, state, Filed date range),
@@ -922,9 +922,14 @@ v1.50.0 is at its five-plan cap (Claude, 2026-10-10); it also needs the v1.46.0 
 **VectorDB indexing provenance and freshness dashboard** (operator, 2026-10-15): distinguish last attempt, last successful indexing, runtime duration, tracked/fetched Git SHA and last fully indexed SHA; do not infer successful indexing from `noop` or zero backlog. Scope: [`v1.52.0-vectordb-index-provenance-dashboard.md`](plans/v1.52.0-vectordb-index-provenance-dashboard.md). Complements v1.46.0 bounded read-only index diagnostics. v1.52.0 had **2 of 5 plans** before the Gemini usage proposal.
 
 
-**Engineering Work Tracking / spec lifecycle** (operator, 2026-10-14). v1.51.0 already has a full five-spec load and ships the Decision Digest approval metrics. Extend that existing collector and dashboard with an **independent implementation status**, verified completion, and per-release five-spec capacity, without mixing bug counts with feature specs. Link from Bug Tracking to the spec view. Specification authored on the current v1.43.2 branch; implementation after v1.51.0 lands. Scope: [`v1.52.0-engineering-work-tracking.md`](plans/v1.52.0-engineering-work-tracking.md). v1.52.0 currently has **1 of 5 plans**.
-
-
+(Moved from v1.51.0, operator, 2026-12-14; Work Tracking needs it, so it comes first.) **Engineering Decision Digest** (operator, 2026-10-11). One digest answers: what did I request,
+which requests became specs, what did Claude and Codex complete, what changed without my explicit
+approval, and which decisions wait on me. Approval is recorded **in the spec** (`**Approval:**
+explicit|standing|pending` header) and on agent commits (`Approval:` trailer, or `spec <path>` to
+inherit an approved spec), enforced by a new `commit-msg` hook and derived from git by
+`scripts/decision-digest.py`. Surfaces: `make decision-digest`, a "k3dm Decision Digest" Grafana
+dashboard (incl. spec approval by release) and an `/ask-docs` fast path. Scope:
+[`v1.51.0-engineering-decision-digest.md`](plans/v1.51.0-engineering-decision-digest.md).
 **Gemini embedding API usage and quota visibility** (operator, 2026-10-15): instrument actual embedding HTTP attempts including retries and 429s, cache reuse, durable Pacific-day totals, and optional operator-configured daily cap; show trends and unknown quota explicitly in existing VectorDB dashboard. Scope: [`v1.52.0-gemini-embedding-usage-quota-visibility.md`](plans/v1.52.0-gemini-embedding-usage-quota-visibility.md). v1.52.0 is now **3 of 5 plans**.
 
 **Selective memory-bank RAG indexing** (operator, 2026-10-15): index allowlisted current `memory-bank/` context as stable, content-hashed chunks with source provenance, safety exclusions, advisory retrieval semantics, and correct file-vs-chunk metrics. Complements the same-release index provenance and Gemini quota specs. Scope: [`v1.52.0-memory-bank-selective-vector-indexing.md`](plans/v1.52.0-memory-bank-selective-vector-indexing.md). v1.52.0 is now **4 of 5 plans**; scheduling remains subject to operator triage.
@@ -965,19 +970,12 @@ Constraints:
 - Agent sandboxes (the Codex seatbelt and the ssh-config guard) are kept, not replaced.
 
 Deliverables: a `docs/guides/` page for Mac workstation protection, and one plan doc. v1.53.0
-holds **3 of 5 plans** (this one, spec not yet written, the fault drill and the Decision Digest below). Branch `k3d-manager-v1.53.0` is cut from `main`
+holds **3 of 5 plans** (this one, spec not yet written, the fault drill and Engineering Work Tracking below). Branch `k3d-manager-v1.53.0` is cut from `main`
 after v1.52.0 merges.
 
 **Node-tunnel fault drill** (moved from v1.51.0, operator, groom 2026-12-13; DRAFT rev 2, intents pending): [`v1.50.0-node-tunnel-fault-drill.md`](plans/v1.50.0-node-tunnel-fault-drill.md) and its two children. File names keep the v1.50.0 prefix until the spec is final.
 
-(Moved from v1.51.0, operator, 2026-12-14.) **Engineering Decision Digest** (operator, 2026-10-11). One digest answers: what did I request,
-which requests became specs, what did Claude and Codex complete, what changed without my explicit
-approval, and which decisions wait on me. Approval is recorded **in the spec** (`**Approval:**
-explicit|standing|pending` header) and on agent commits (`Approval:` trailer, or `spec <path>` to
-inherit an approved spec), enforced by a new `commit-msg` hook and derived from git by
-`scripts/decision-digest.py`. Surfaces: `make decision-digest`, a "k3dm Decision Digest" Grafana
-dashboard (incl. spec approval by release) and an `/ask-docs` fast path. Scope:
-[`v1.51.0-engineering-decision-digest.md`](plans/v1.51.0-engineering-decision-digest.md).
+(Moved from v1.52.0, operator, 2026-12-14: it is built on the Decision Digest.) **Engineering Work Tracking / spec lifecycle** (operator, 2026-10-14). v1.51.0 already has a full five-spec load and ships the Decision Digest approval metrics. Extend that existing collector and dashboard with an **independent implementation status**, verified completion, and per-release five-spec capacity, without mixing bug counts with feature specs. Link from Bug Tracking to the spec view. Specification authored on the current v1.43.2 branch; implementation after v1.51.0 lands. Scope: [`v1.52.0-engineering-work-tracking.md`](plans/v1.52.0-engineering-work-tracking.md). v1.52.0 currently has **1 of 5 plans**.
 
 ### Candidate milestone — v1.54.0
 

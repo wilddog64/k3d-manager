@@ -2,7 +2,7 @@
 
 **Status:** PLANNED for v1.51.0 — policy answered, full spec and proofs to follow; not reviewed, not dispatched
 **Priority:** P2 (operator, 2026-12-14: lower the load on the M4 earlier)
-**Release:** v1.51.0 (operator, 2026-12-14: "yes"; the Engineering Decision Digest moved to v1.53.0)
+**Release:** v1.51.0 (operator, 2026-12-14: "yes"; the Engineering Decision Digest moved to v1.52.0, Work Tracking to v1.53.0)
 **Approval:** operator, 2026-12-12: "yes" to writing this plan. Nothing on the M2 is changed before the operator approves the design
 **Related:** `docs/plans/v1.43.11-two-machine-work-distribution.md` (the full design; its D2b already gives the M2 light work only) and the 2026-12-12 "Multi-machine dispatch" row in `docs/ideas.md`. This plan is a small first step and can be dropped if step 0 is enough
 

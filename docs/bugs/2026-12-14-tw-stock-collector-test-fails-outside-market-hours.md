@@ -1,11 +1,10 @@
 # tw-stock-demo: the collector's tests pass only while Taiwan's market is open
 
-**Status:** OPEN — cause proven, fix dispatched to Luna 2026-12-14
+**Status:** VERIFIED — 2026-12-14, tw-stock-demo `5a4d162`: all 20 collector tests pass at 21:44 Taipei time (market closed); `collector/` and `deploy/` unchanged
 **Priority:** P2
 **Introduced by:** 17575485 (tw-stock-demo)
 **Should have been caught by:** review
 **Introducing change reviewed:** yes (Neon)
-**Waiting on:** fix running — since 2026-12-14
 **Repo / branch:** `wilddog64/tw-stock-demo`, `v0.0.21`
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project tw-stock-demo`
 **Intent approved:** operator, 2026-12-14
