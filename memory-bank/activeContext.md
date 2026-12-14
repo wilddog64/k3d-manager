@@ -19,6 +19,7 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 
 ## Log
 
+- 2026-12-14: paper-cut C plan rev 6: checked against landed A, B and the bug-draft helper (2,700 titles and bodies unchanged by it); prune may not treat a failed read as an empty store, a missing store is fine, 17 planted faults and the fault tool go to Luna; operator: dispatch C once Luna is free. 10 old SSH keys more handled: 7 deploy keys removed on GitHub, 3 local keys deleted (operator approved).
 - 2026-12-14: operator asked to verify and delete unused SSH keys: 12 of the 16 listed had no use and were deleted on m4, m2 and m5 (private list in keep/2026-12-14/ssh-keys-deleted.txt), 4 kept because something still names them; logins retested. Open: remove the matching write deploy keys on GitHub, the GitHub login tokens to Keychain (operator at home), SIP on m4.
 - 2026-12-14: operator "Yes": after Thursday 2026-12-17 plan zero-trust step 3 (private ingress) first, and a 7-day waiting period for new package versions as a small step beside it (`docs/security/zero-trust.md`).
 - 2026-12-14: paper-cut B landed and marked offline_tested (its checks for other projects first looked at folders that do not exist; corrected, 5 extra faults caught); web console connect-before-listen test race fixed (operator "Yes"); operator approved the two checks of the dispatch metrics fix ("Approved two checks"), dispatched as `dispatch-metrics-once-luna`.
