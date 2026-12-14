@@ -4,7 +4,8 @@
 **Parent:** `docs/plans/tw-stock-demo-v0.0.21-realtime-intraday-demo.md`; **contract:** child I (`GET /state`); consumer: child K
 **Approval:** as child I
 **Customer approval (stock part):** the friend, 2026-12-13 18:07 PST, "可以", to four points in Chinese: the saved day must equal the exchange's numbers; older than 30 seconds shows 連線中斷; a missing closing value is filled from the exchange with a note; the finished chart looks like the accepted one and is compared with their own KGI software on the first trading day
-**Intent approved:** operator (infra and security part), 2026-12-14: "approved", to: KGI prices stay private, bad data does no damage, a restart loses nothing, and backups still work; stock part: see the customer approval above
+**Intent approved:** operator, 2026-12-14
+**Intent approval words:** "approved", to: KGI prices stay private, bad data does no damage, a restart loses nothing, and backups still work; stock part: see the customer approval above
 **Repo / branch:** `wilddog64/tw-stock-demo`, `v0.0.21` (base: child I's landed head `17575485`)
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project tw-stock-demo`
 **Risk:** medium

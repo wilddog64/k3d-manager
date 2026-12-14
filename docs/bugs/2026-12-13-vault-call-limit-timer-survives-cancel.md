@@ -7,7 +7,8 @@
 **Introducing change reviewed:** yes (both)
 **Waiting on:** fix running — since 2026-12-14
 **Branch:** `k3d-manager-v1.50.0`
-**Intent approved:** operator, 2026-12-14: "approved", to: a finished command returns at once even if its timer refuses to stop, and a command that really hangs is still cut off; no cluster is touched
+**Intent approved:** operator, 2026-12-14
+**Intent approval words:** "approved", to: a finished command returns at once even if its timer refuses to stop, and a command that really hangs is still cut off; no cluster is touched
 **Prior art:** none by name (`ls docs/bugs`, 2026-12-13); similarity search not run (not available on this Mac)
 
 ## Symptom
