@@ -25,6 +25,7 @@
 
 ### Fixed
 
+- **Hermes saves evidence for every outage.** It now notices when an outage ends, so later outages are captured too instead of stopping after three.
 - The dispatch dashboard update does its shared work once per run instead of once per time window and release: the same numbers for about a sixth of the processor time.
 - **CI Actions now pin full commits, checkout credentials are not persisted, and test jobs no longer receive the Copilot token or install its CLI.**
 - Scheduled Hermes captures find `lsof` by its full path, so the tunnel's health is read instead of reported as unknown.
