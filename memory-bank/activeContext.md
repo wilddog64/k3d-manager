@@ -19,6 +19,7 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 
 ## Log
 
+- 2026-12-14: CI security changes: first CI run green (49356198177, 7 of 7). Operator told it is safe to delete the `COPILOT_TOKEN` secret and the token behind it; waiting for them to say it is done. Still open: the next Cloudflare deploy.
 - 2026-12-14: macOS updates: operator chose option A ("Ok. Go for option A"): password typed once in the evening, held in memory only until the install; the login password never goes in Keychain. Plan after Thursday, proven on m2 first.
 - 2026-12-14: idea captured: macOS updates (daily check, 7-day wait, phone alert, checks before and after; the operator types the password); m2 first, m4 and m5 at agreed times (`docs/ideas.md`); no Mac is updated before Thursday 2026-12-17 14:00.
 - 2026-12-14: idea captured: Windows update automation, tested on a VM, then ACG, then one family PC after its owner agrees (`docs/ideas.md`); not before Thursday 2026-12-17.

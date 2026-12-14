@@ -1,6 +1,6 @@
 # CI runs movable action versions and leaves tokens where later steps can read them
 
-**Status:** LANDED — `95bb5217`, 2026-12-14; the first CI run with it and the next Cloudflare deploy are still to be checked
+**Status:** LANDED — `95bb5217`, 2026-12-14; first CI run green (run 49356198177, all 7 jobs); the next Cloudflare deploy is still to be checked
 **Priority:** P2
 **Introduced by:** pre-existing
 **Should have been caught by:** review
@@ -107,3 +107,5 @@ interface:
 - Round 1 had the right workflow files but thin tests: 6 of 12 planted faults were missed (a new `.yaml` file, a one-line step, a checkout inside a composite action, and a checkout check without controls). After rounds 2 and 3, 21 of 21 are caught by the named test. The new tests fail on the old workflow files.
 - The four commits match their version tags on GitHub.
 - The landing gate stopped the first attempt: the pinned `wrangler-action` line is longer than 80 characters and `yamllint` in CI would have failed. Claude added one `yamllint disable-line` comment above it in `deploy-worker.yml`.
+- Live, CI part of CI-E2: run 49356198177 on `f619de50`, all 7 jobs passed; its log shows `actions/checkout` and `actions/setup-go` downloaded by the pinned commits, and the live Copilot test skipped. `wrangler-action` runs only in the deploy job, so it is checked at the next merge to main that touches `workers/slack-relay`.
+- `COPILOT_TOKEN` has no reader left on this branch, and no other repo of ours has the secret. `main` still has the old `ci.yml` until the release merge; without the token its live test skips itself.
