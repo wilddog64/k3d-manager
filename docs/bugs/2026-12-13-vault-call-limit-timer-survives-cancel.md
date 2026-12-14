@@ -1,13 +1,13 @@
 # A finished Vault call can wait its full 60 seconds, and then fails the app-cluster login switch
 
-**Status:** OPEN — cause proven, fix spec ready, not dispatched
+**Status:** OPEN — cause proven, fix dispatched to Luna 2026-12-14
 **Priority:** P2 (proposed; security track: the code stores the app clusters' Vault login; it fails before any change)
 **Introduced by:** 34f29e76
 **Should have been caught by:** offline test
 **Introducing change reviewed:** yes (both)
-**Waiting on:** dispatch — since 2026-12-13
+**Waiting on:** fix running — since 2026-12-14
 **Branch:** `k3d-manager-v1.50.0`
-**Intent approved:** (pending: operator)
+**Intent approved:** operator, 2026-12-14: "approved", to: a finished command returns at once even if its timer refuses to stop, and a command that really hangs is still cut off; no cluster is touched
 **Prior art:** none by name (`ls docs/bugs`, 2026-12-13); similarity search not run (not available on this Mac)
 
 ## Symptom
