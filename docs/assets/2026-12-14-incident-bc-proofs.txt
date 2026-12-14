@@ -29,3 +29,6 @@ Claude, host m4, macOS 26.5.2, 2026-12-14 19:31-19:40 UTC. No live cluster was r
 4. Six separate outages one day apart, each followed by three healthy readings over two hours, replayed through the landed
    sensors.reachability and incident_capture.capture_advisory:
    outage 1 captured, 2 captured, 3 captured, 4 budget, 5 budget, 6 budget; "active" stays True and "ok_since" is never set.
+
+5. promtool test rules (m4) on the planned rule PublicEndpointRedirectLoop: silent after 5 min of a loop, fires for the looping
+   site only after 20 min, silent again once the last check is older than 20 min although the loop value is still there.

@@ -19,6 +19,7 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 
 ## Log
 
+- 2026-12-14: Neon's review: capture fix READY, B READY WITH FIXES, C NOT READY (2 blocking); all findings folded (rev 2). Added to C: its own alert rule for a looping site, because Hermes posts only when two or more checks fail and the blackbox check does not follow redirects. Intents of all three pending with the operator.
 - 2026-12-14: incident investigation B and C specs drafted (rev 1) after the operator's "Get B and C Started"; Neon review next, intents to ask, C has one policy question (redirect loop counts as down). New P2 found while reading A: capture stops for good after three outages (`docs/bugs/2026-12-14-hermes-incident-capture-never-sees-an-outage-end.md`); order: fix, B, C.
 - 2026-12-14: operator: incident investigation children B and C stay in v1.50.0 ("Finishing at this release so we don't have any burden"); specs to write. P0 port 6443 (c2), P0 MinIO rotation (d1a) and P1 Slack cards (child 2) go after Thursday 12-17; c2 spec refresh and blind review first. MinIO minor/significant split still unanswered.
 - 2026-12-14: operator: promotion approval from Slack in January is fine ("Jan I'd fine"); it is the v1.51.0 plan "Slack promote path" (3a, 3b), after Slack admin child 2. Paper-cut D half 1: round 2 (tests) with Luna.
