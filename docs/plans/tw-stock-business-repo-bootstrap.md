@@ -158,3 +158,6 @@ Operator: "as the cert password change yearly we should have an interface to han
 - **Later, a web page (proposal):** the friend enters the new value, so it never passes through the operator, Claude or Slack; write-only, never shows a stored value; own sign-in; stored in the friend's Vault; one test login with a plain result;
   a reminder about 30 days before the expiry date. The collector reads files, so it does not change.
 - **Open, for the friend:** is it the login password, the certificate, or both, and when is the next expiry? **Open, for the operator:** who may open the page, and from where.
+- **Treated as a service account with a manual update (operator, 2026-12-13):** "we can great kgi crendental as a service account except this one need a manual update intead auto rotation". Same shape as group 3 ("issued by someone else") of
+  `docs/plans/v1.50.0-security-public-exposure-d-credential-rotation.md`: one registry row with owner (the friend), where it lives, how it is updated, how a login is tested, who reads it, last change and expiry; a reminder and a dashboard line, never an
+  automatic change. The row lives in the business repo and on the friend's host, not in our hub: it is the customer's account.
