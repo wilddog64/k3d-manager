@@ -79,7 +79,7 @@ tunnel:
 
 ```js
 '/cluster-up' '/cluster-down' '/cluster-status' '/cluster-diagnose' '/cluster-refresh'
-'/cluster-resume' '/cleanup-stale-sandbox' '/argocd-upgrade' '/ask-docs'
+'/cluster-resume' '/cleanup-stale-sandbox' '/argocd-upgrade' '/ask-docs' '/papercut'
 '/hermes-auth' '/k3dm' '/ask' '/claude' '/gemini' '/codex'
 ```
 
@@ -140,6 +140,7 @@ target's own `min_role`). A request below the floor is a 403 **and** an audit re
 | `POST` | `/api/v1/argocd-upgrade` | `admin` | ArgoCD label-patch workflow (`chart_version`, stage: `acg` \| `infra`) |
 | `POST` | `/api/v1/ask` | `reader` | AI agent question (claude / gemini / codex) → Slack |
 | `POST` | `/api/v1/ask-docs` | `reader` | Bounded documentation Q&A → Slack |
+| `POST` | `/api/v1/papercut` | `admin` | Store a cleaned phone note; generic confirmation |
 | `POST` | `/slack/events` | (Slack-signed) | Slack Events API — thread replies, URL verification |
 | `GET`  | `/api/v1/health` | `reader` | JSON smoke-test report (used by `bin/cluster-status`) — includes Pushgateway |
 | `GET`  | `/api/v1/test-runs/latest` | `reader` | latest recorded test run |

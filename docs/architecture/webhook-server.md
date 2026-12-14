@@ -98,7 +98,7 @@ imports.
 | `webhook/log.py` | 35 | Small, redaction-safe logging facade for the webhook processes. | - |
 | `webhook/make_targets.py` | 127 | Allowlisted Makefile targets reachable from the Slack ``/k3dm`` command. | - |
 | `webhook/notify_routes.py` | 75 | Parse and load the operator's Slack notification route allowlist. | `auth`, `cloud_actions` |
-| `webhook/policy.py` | 284 | Authorization, audit, and request-rate policy for k3dm-webhook. | `audit_vocab`, `config`, `log`, `make_targets` |
+| `webhook/policy.py` | 285 | Authorization, audit, and request-rate policy for k3dm-webhook. | `audit_vocab`, `config`, `log`, `make_targets` |
 | `webhook/proc.py` | 90 | Fork-safe subprocess primitive for k3dm-webhook. | - |
 | `webhook/redact.py` | 115 | Scrub credential-shaped values from untrusted command output. | - |
 | `webhook/render.py` | 144 | Slack response/rendering helpers for k3dm-webhook. | `config`, `log`, `redact` |
@@ -202,6 +202,7 @@ outside these route tables.
 | POST | `/api/v1/diagnostics` | reader |
 | POST | `/api/v1/hostinger-status` | reader |
 | POST | `/api/v1/make` | reader; _action_policy resolves from MAKE_TARGETS[target]['min_role'] |
+| POST | `/api/v1/papercut` | admin |
 | POST | `/api/v1/slack-refusal` | reader |
 | GET | `/api/v1/health` | reader |
 | GET | `/api/v1/status/` | reader |
@@ -213,7 +214,7 @@ outside these route tables.
 ## What still lives in the monolith
 
 <!-- generated:webhook-monolith-size -->
-`bin/k3dm-webhook` is 3581 lines.
+`bin/k3dm-webhook` is 3599 lines.
 <!-- /generated:webhook-monolith-size -->
 
 The extracted package owns the concerns described above; the entrypoint still contains these definitions:

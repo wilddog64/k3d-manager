@@ -1,5 +1,17 @@
 # Paper-cut loop: capture and review
 
+## Slack and display
+
+An admin-mapped Slack account can use `/papercut <text>` to save a phone note. The hub checks the Slack user id named in the request against its role map; this does not prove that account typed the request because a holder of the hub admin token can name an id. The note is best-effort cleaned, masked for known secret shapes and limited to 300 characters. Do not type secrets. The cleaned note and a generated id and timestamp are stored in owner-only note files on the hub and laptop, retained for 30 days, and shown only by `bin/k3dm-papercut notes`. Slack also retains its command text. Notes are never copied into drafts, searches, popups, t-rex items or replies. The existing remote-operator audit still records the actor for every route.
+
+Pull notes on the laptop with `bin/k3dm-papercut-pull` after setting `K3DM_HUB_HOST`; the command has no default host. It uses one fixed SSH command. `--dry-run` reports the number of new notes without writing. If the hub is unreachable or the reply is late, check again later. A `papercut: not confirmed` reply at the two-and-a-half-second edge may still have stored the note; check `notes` before retyping.
+
+Set `K3DM_PAPERCUT_NOTIFY=1` to enable one popup when a pull stores a new phone note. The fixed sentence is “A paper-cut note arrived from your phone”. Popups are limited to about once an hour; delivery accounting is best effort. `K3DM_PAPERCUT_NOTIFY` defaults off. Background-job popup visibility has not been proven; if a LaunchAgent cannot show it, run the pull from a Terminal-launched job. A LaunchAgent can use this template after replacing the host placeholder:
+
+LaunchAgent template: `<key>ProgramArguments</key><array><string>&lt;repo&gt;/bin/k3dm-papercut-pull</string></array><key>EnvironmentVariables</key><dict><key>K3DM_HUB_HOST</key><string>&lt;host&gt;</string></dict>`.
+
+Register `/papercut` in the Slack app and deploy the Worker, then deploy the hub checkout and restart the webhook before live use. The t-rex display items belong to the next dispatch.
+
 The hook stores only fixed schema fields, a keyed signature and validated Claude Code session and tool-use ids. It does not store command text or output. Its default store is `~/.local/share/k3d-manager/papercuts/`; set `K3DM_PAPERCUT_DIR` to choose another safe path. Set `K3DM_PAPERCUT_ENABLED=0` to disable capture. The store caps the current JSONL file at 2 MiB and retains one older generation. `bin/k3dm-papercut prune` removes valid records older than 90 days; unreadable lines are retained.
 
 ## Install the hook templates

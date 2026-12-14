@@ -237,6 +237,97 @@ test('cluster-status still relays and events GET is missing', async () => {
   assert.equal((await worker.dispatch(new Request('https://relay.test/slack/events'))).status, 404)
 })
 
+test('/papercut relays the note cut to 600 characters with the signed user id and replies ephemerally without echo', async () => {
+  let requestBody
+  let requestRole
+  let replyTimerScheduled = false
+  let webhookCalls = 0
+  const worker = loadWorker({
+    setTimeout: fn => { replyTimerScheduled = true; return { callback: fn } },
+    fetch: async (url, init) => {
+      webhookCalls += 1
+      if (String(url).includes('/api/v1/papercut')) {
+        requestBody = JSON.parse(init.body)
+        requestRole = new Headers(init.headers).get('X-K3DM-Role')
+      }
+      return new Response(JSON.stringify({ recorded: true }), { status: 200 })
+    },
+  })
+  const canary = 'private-note-canary'
+  const note = canary + 'x'.repeat(700 - canary.length)
+  const body = 'command=/papercut&text=' + encodeURIComponent(note) + '&user_id=UADMIN1&response_url=https%3A%2F%2Fhooks.slack.test%2Fresp'
+  const response = await worker.dispatch(signed('/slack/commands', body))
+  const reply = await response.json()
+  assert.equal(requestBody.text.length, 600)
+  assert.equal(requestBody.text, note.slice(0, 600))
+  assert.equal(requestBody.slack_user_id, 'UADMIN1')
+  assert.equal(requestRole, 'admin')
+  assert.equal(reply.text, 'papercut: recorded')
+  assert.equal(reply.response_type, 'ephemeral')
+  assert.equal(JSON.stringify(reply).includes(canary), false)
+  assert.equal('thread_ts' in reply, false)
+  assert.equal(replyTimerScheduled, true)
+  assert.equal(webhookCalls, 1)
+  const empty = await worker.dispatch(signed('/slack/commands', 'command=/papercut&user_id=UADMIN1'))
+  assert.equal((await empty.json()).text, 'Usage: /papercut <what snagged>')
+  assert.equal(webhookCalls, 1)
+})
+
+test('/papercut says not confirmed when the webhook refuses, fails or hangs', async () => {
+  for (const [status, payload] of [[403, { error: 'forbidden' }], [500, { error: 'failure' }], [200, { recorded: false }]]) {
+    let timerFired = false
+    let timerScheduled = false
+    let webhookCalls = 0
+    const worker = loadWorker({
+      setTimeout: fn => { timerScheduled = true; return { callback: () => { timerFired = true; fn() } } },
+      fetch: async () => { webhookCalls += 1; return new Response(JSON.stringify(payload), { status }) },
+    })
+    const response = await worker.dispatch(signed('/slack/commands', 'command=/papercut&text=private-note-canary&user_id=UADMIN1'))
+    const reply = await response.json()
+    assert.equal(reply.text, 'papercut: not confirmed')
+    assert.equal(reply.response_type, 'ephemeral')
+    assert.equal('thread_ts' in reply, false)
+    assert.equal(JSON.stringify(reply).includes('private-note-canary'), false)
+    assert.equal(timerFired, false)
+    assert.equal(timerScheduled, true)
+    assert.equal(webhookCalls, 1)
+  }
+
+  let recordedTimerFired = false
+  let recordedCalls = 0
+  const recorded = loadWorker({
+    setTimeout: fn => ({ callback: () => { recordedTimerFired = true; fn() } }),
+    fetch: async () => { recordedCalls += 1; return new Response('{"recorded":true}', { status: 200 }) },
+  })
+  const recordedResponse = await recorded.dispatch(signed('/slack/commands', 'command=/papercut&text=recorded-note-canary&user_id=UADMIN1'))
+  const recordedReply = await recordedResponse.json()
+  assert.equal(recordedReply.text, 'papercut: recorded')
+  assert.equal(recordedReply.response_type, 'ephemeral')
+  assert.equal('thread_ts' in recordedReply, false)
+  assert.equal(JSON.stringify(recordedReply).includes('recorded-note-canary'), false)
+  assert.equal(recordedTimerFired, false)
+  assert.equal(recordedCalls, 1)
+
+  let timerFired = false
+  let webhookCalls = 0
+  const hanging = loadWorker({
+    setTimeout: fn => { timerFired = true; fn(); return 1 },
+    fetch: async () => { webhookCalls += 1; return new Promise(() => {}) },
+  })
+  const dispatch = hanging.dispatch(signed('/slack/commands', 'command=/papercut&text=hanging-note-canary&user_id=UADMIN1'))
+  const response = await Promise.race([
+    dispatch,
+    new Promise((_, reject) => setTimeout(() => reject(new Error('outer test deadline expired')), 1500)),
+  ])
+  const reply = await response.json()
+  assert.equal(timerFired, true)
+  assert.equal(reply.text, 'papercut: not confirmed')
+  assert.equal(reply.response_type, 'ephemeral')
+  assert.equal('thread_ts' in reply, false)
+  assert.equal(JSON.stringify(reply).includes('hanging-note-canary'), false)
+  assert.equal(webhookCalls, 1)
+})
+
 test('/cluster-refresh requires an explicit valid cluster while status keeps its default', async () => {
   const worker = loadWorker()
   for (const text of ['', 'not-a-cluster']) {

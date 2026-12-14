@@ -2,7 +2,7 @@
 
 Slack slash commands (`/cluster-up`, `/cluster-down`, `/cluster-status`, `/cluster-diagnose`, `/cluster-refresh`,
 `/cluster-resume`, `/cleanup-stale-sandbox`, `/k3dm`, `/ask`, `/ask-docs`, `/claude`, `/gemini`, `/codex`, `/argocd-upgrade`,
-`/hermes-auth`)
+`/hermes-auth`, `/papercut`)
 that control the k3d-manager cluster from any Slack channel, plus thread-based AI troubleshooting
 and job control via thread replies.
 
@@ -70,7 +70,7 @@ remote-operator role. The webhook enforces that role before it queues work.
 |------|------------------|
 | `reader` | `/cluster-status`, `/cluster-diagnose`, `/ask`, `/ask-docs`, `/claude`, `/gemini`, `/codex` |
 | `operator` | `/cluster-refresh`, `/k3dm smoke` plus everything in `reader` |
-| `admin` | `/cluster-up`, `/cluster-down`, `/cluster-resume`, `/argocd-upgrade`, `/cleanup-stale-sandbox`, `/hermes-auth` plus everything in `operator` |
+| `admin` | `/cluster-up`, `/cluster-down`, `/cluster-resume`, `/argocd-upgrade`, `/cleanup-stale-sandbox`, `/hermes-auth`, `/papercut` plus everything in `operator` |
 
 `/k3dm <target>` runs an allowlisted Makefile target (`scripts/lib/webhook/make_targets.py`). The relay stamps it `admin`; the webhook caps that at the caller's `K3DM_SLACK_ROLE_MAP` role (unmapped users are `reader`), then applies the target's own minimum role. Destructive targets also require the `confirm` token. The webhook reads `K3DM_SLACK_ROLE_MAP` or the Keychain item `k3dm-slack-role-map` (account `k3dm`) at startup; restart the webhook after changing the map.
 
@@ -363,6 +363,7 @@ bin/k3dm-webhook-setup --uninstall
 | `/cluster-refresh <aws\|gcp\|az\|hostinger>` | Restore tunnel + credentials | `/cluster-refresh hostinger` | Re-establishes SSH tunnel, refreshes kubeconfig |
 | `/cluster-resume <aws\|gcp\|az>` | Resume provision from last checkpoint | `/cluster-resume aws` | Skips completed steps |
 | `/ask-docs [--sources] <question>` | Search the documentation corpus | `/ask-docs --sources how is retrieval evaluated?` | Reader-only; answers are advisory and include sources |
+| `/papercut <what snagged>` | Save a cleaned phone note for later laptop review | `/papercut the release check failed` | Admin-only; ephemeral confirmation never repeats the note |
 | `/argocd-upgrade <chart-version> [acg\|infra] [confirm]` | Upgrade the ArgoCD Helm chart | `/argocd-upgrade 7.9.1 acg` | Admin-only; the stage defaults to `infra`; `acg` runs `make up` first, `infra` patches the infra label directly and is refused without `confirm` |
 | `/cleanup-stale-sandbox [confirm]` | Clean expired k3s-aws sandbox state and the dead sandbox's ArgoCD ApplicationSet | `/cleanup-stale-sandbox` | Admin-only; dry-run by default, `confirm` applies |
 | `/k3dm <target> [KEY=value …] [confirm]` | Run an allowlisted make target | `/k3dm fix-status NS=cicd` | Role per target; `/k3dm help` lists yours; one job at a time |

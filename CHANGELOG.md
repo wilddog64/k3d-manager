@@ -2,6 +2,8 @@
 
 ## [Unreleased] — v1.50.0
 
+- Add admin-only Slack phone notes, a validated laptop pull, and optional fixed-text popup notices for the paper-cut loop.
+
 ### Security
 - App-cluster Vault login switches now time out cluster calls, reject unknown auth modes, and warn when token cancellation or Kubernetes-mode cleanup checks fail.
 - App-cluster Vault refresh now provisions a capability-checked limited orphan token, protects token handling from shell tracing, verifies secret refreshes, and retries failover after reconciliation errors.

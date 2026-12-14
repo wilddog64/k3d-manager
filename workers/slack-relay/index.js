@@ -1,4 +1,6 @@
-const ALLOWED_COMMANDS = new Set(['/cluster-up', '/cluster-down', '/cluster-status', '/cluster-diagnose', '/cluster-refresh', '/cluster-resume', '/cleanup-stale-sandbox', '/ask', '/ask-docs', '/claude', '/gemini', '/codex', '/argocd-upgrade', '/hermes-auth', '/k3dm'])
+const ALLOWED_COMMANDS = new Set(['/cluster-up', '/cluster-down', '/cluster-status', '/cluster-diagnose', '/cluster-refresh', '/cluster-resume', '/cleanup-stale-sandbox', '/ask', '/ask-docs', '/papercut', '/claude', '/gemini', '/codex', '/argocd-upgrade', '/hermes-auth', '/k3dm'])
+const PAPERCUT_USAGE = 'Usage: /papercut <what snagged>'
+const PAPERCUT_REPLY_MS = 2500
 const APPROVAL_TTL_SECONDS = 3600
 const REAUTH_TTL_SECONDS   = 600
 const HERMES_ACTION_ID_RE  = /^[rdcs][0-9]+-[0-9a-f]{8}$/
@@ -38,6 +40,7 @@ const COMMAND_ROLES     = Object.freeze({
   '/hermes-auth': 'admin',
   '/ask': 'reader',
   '/ask-docs': 'reader',
+  '/papercut': 'admin',
   '/claude': 'reader',
   '/gemini': 'reader',
   '/codex': 'reader',
@@ -637,6 +640,13 @@ async function handle(req, event) {
       else if (!ok) await postResponseUrl(responseUrl, '❌ Webhook unreachable — try again in a moment')
     })())
     return jsonReply('📚 Searching the docs…', threadTs, true)
+  }
+
+  if (command === '/papercut') {
+    if (!text) return jsonReply(PAPERCUT_USAGE, threadTs, true)
+    const result = await Promise.race([relay('/api/v1/papercut', { text: text.slice(0, 600) }, meta), new Promise(resolve => setTimeout(() => resolve({ ok: false }), PAPERCUT_REPLY_MS))])
+    const recorded = result.ok && result.data && result.data.recorded === true
+    return jsonReply(recorded ? 'papercut: recorded' : 'papercut: not confirmed', threadTs, true)
   }
 
   if (command === '/argocd-upgrade') {

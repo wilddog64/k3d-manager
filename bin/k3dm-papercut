@@ -5,6 +5,7 @@ import argparse
 import json
 import os
 import sys
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -36,9 +37,41 @@ def main(argv=None, now=None):
     adding.add_argument("--tool", required=True)
     adding.add_argument("--sub", default="")
     adding.add_argument("--cat", required=True)
+    sub.add_parser("note-export")
+    notes_cmd = sub.add_parser("notes")
+    notes_cmd.add_argument("--days", type=int, default=30)
     args = parser.parse_args(argv)
     a = args
     now = now or datetime.now(timezone.utc)
+    if args.command == "note-export":
+        try:
+            import papercut_notes
+            stamp = time.time()
+            store = papercut_notes.hub_dir(os.environ, create=False)
+            if store:
+                for note in papercut_notes.read_notes(store, stamp):
+                    print(json.dumps(note, separators=(",", ":"), ensure_ascii=True))
+        except Exception:
+            pass
+        return 0
+    if args.command == "notes":
+        if args.days < 0:
+            parser.error("--days must be nonnegative")
+        import papercut_notes
+        print(papercut.BANNER)
+        try:
+            store = papercut.store_dir(os.environ, create=False)
+            rows = papercut_notes.read_notes(store, time.time()) if store else []
+            cutoff = datetime.now(timezone.utc) - timedelta(days=args.days)
+            rows = [n for n in rows if datetime.strptime(n["ts"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc) >= cutoff]
+            if rows:
+                for note in rows:
+                    print("{} {} {}".format(note["ts"], note["id"][:8], note["text"]))
+            else:
+                print("no notes")
+        except Exception:
+            print("no notes")
+        return 0
     if args.command in ("groups", "draft", "prune"):
         import papercut_group
         try:

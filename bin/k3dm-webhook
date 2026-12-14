@@ -2728,6 +2728,7 @@ _POST_ROUTES = {
     "/api/v1/analyze": {"handler": "analyze", "min_role": "operator", "action_name": "analyze"},
     "/api/v1/ask": {"handler": "ask", "min_role": "reader", "action_name": "ask"},
     "/api/v1/ask-docs": {"handler": "ask_docs", "min_role": "reader", "action_name": "ask-docs"},
+    "/api/v1/papercut": {"handler": "papercut", "min_role": "admin", "action_name": "papercut"},
 }
 _GET_ROUTES = {
     "/api/v1/health": {"handler": "health", "min_role": "reader", "action_name": "health"},
@@ -3440,6 +3441,23 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                 daemon=True,
             ).start()
             self._json(202, {"job_id": job_id, "status": "queued"})
+            return
+
+        if route["handler"] == "papercut":
+            uid = str(body.get("slack_user_id", ""))
+            try:
+                import papercut_notes
+                status, reply = papercut_notes.handle_phone(
+                    body.get("text"), uid=uid,
+                    allowlisted=_slack_user_is_allowlisted(uid),
+                    role=_slack_user_role(uid),
+                    directory=papercut_notes.hub_dir(os.environ, create=True),
+                    now=time.time(),
+                )
+            except Exception as exc:
+                _LOG.error("papercut failed: %s", type(exc).__name__)
+                status, reply = 200, {"recorded": False}
+            self._json(status, reply)
             return
 
         self._json(404, {"error": "not found"})

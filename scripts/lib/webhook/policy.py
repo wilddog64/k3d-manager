@@ -87,6 +87,7 @@ _ACTION_POLICY = {
     "/api/v1/analyze": {"name": "analyze", "min_role": "operator"},
     "/api/v1/ask": {"name": "ask", "min_role": "reader"},
     "/api/v1/ask-docs": {"name": "ask-docs", "min_role": "reader"},
+    "/api/v1/papercut": {"name": "papercut", "min_role": "admin"},
 }
 
 _THREAD_COMMAND_MIN_ROLE = {

@@ -189,6 +189,19 @@ WORKER="${BATS_TEST_DIRNAME}/../../../workers/slack-relay/index.js"
   [ "${status}" -eq 0 ]
 }
 
+@test "slack relay allows /papercut with the admin role and the docs list it" {
+  run grep -F -- "'/papercut'" "${WORKER}"
+  [ "${status}" -eq 0 ]
+  run grep -F -- "'/papercut': 'admin'" "${WORKER}"
+  [ "${status}" -eq 0 ]
+  run grep -F -- '/papercut' "${BATS_TEST_DIRNAME}/../../../docs/howto/slack-slash-commands.md"
+  [ "${status}" -eq 0 ]
+  run grep -F -- '/api/v1/papercut' "${BATS_TEST_DIRNAME}/../../../docs/architecture/cloudflare-slack-relay.md"
+  [ "${status}" -eq 0 ]
+  run grep -F -- "'/ask-docs': 'reader'" "${WORKER}"
+  [ "${status}" -eq 0 ]
+}
+
 @test "slack relay forwards remote-operator metadata headers" {
   run grep -F -- "'X-K3DM-Role': meta.role || 'reader'" "${WORKER}"
   [ "${status}" -eq 0 ]
