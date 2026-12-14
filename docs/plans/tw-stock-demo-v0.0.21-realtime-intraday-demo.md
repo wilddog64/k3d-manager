@@ -245,3 +245,9 @@ level, give it the fewest credentials, and check everything it outputs.
 
 Consequences for the design: the collector keeps open, high and low itself, skips the 09:00:00 value, stores its state so a restart keeps the day's high and low, and shows a gap honestly when it started late
 or lost the connection. What to show in that case is an open decision. Mock-up (public data, replay of 2026-12-11): operator's private page, source in the operator's kept files.
+
+## Mock-up accepted (2026-12-13)
+
+The friend looked at a screenshot of the mock-up with today's candle and confirmed it (relayed by the operator: "my friend confirm everything looks right so we can get started"). What was shown, and is therefore the
+target: dark background; the last 60 trading days with today as the last candle; red up, green down; averages of 5, 20, 60 and 120 days; 最高 and 最低 labels with dates; above the chart the current value, the change
+in points and percent against the previous close, and 開, 高, 低, 昨收; a status with the time of the last value; a clear "連線中斷" state with the time of the last update. The moving averages include today's value.
