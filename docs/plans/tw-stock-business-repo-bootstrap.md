@@ -139,6 +139,9 @@ the plan with his words, name and time → only then is it built. After the buil
 | Infrastructure and security: how it is built, deploys, the host, access, where the login is kept | not asked | approves |
 | A plan with both | approves the stock intents | approves the infrastructure and security intents; built only when both are given |
 
+Reason (operator, same day): "I don't want to make a wrong decison for stock plan (I am not an expert on that)". The same holds for Claude: a stock choice in a plan is listed as a question for the customer, never settled by a
+technical default.
+
 Each intent in a plan is marked `stock` or `infra/security`; when in doubt it is `infra/security`, so nothing security-related passes as a stock question. This replaces the 2026-12-07 rule that only the operator's button counts, for stock
 intents only. Orders stay out of scope; who approves them is decided if they ever come in.
 
