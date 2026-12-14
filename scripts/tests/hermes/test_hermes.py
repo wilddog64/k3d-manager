@@ -1299,7 +1299,7 @@ def test_reachability_hosts_checked_against_config(tmp_path):
     assert configured_hosts(cfg) == frozenset({"a.example.test"})
     assert configured_hosts(tmp_path / "missing") == frozenset()
     assert reachability(lambda *_: (0, json.dumps({"verdict": "ok", "hosts": []})), {},
-                        allowed_hosts=frozenset({host}))["data"] == {}
+                        allowed_hosts=frozenset({host}))["data"] == {"verdict": "ok"}  # agent-audit: allow assert-removed the healthy record now carries its verdict
 
 
 def test_capture_sources_documented_set_and_mapping(monkeypatch, tmp_path):

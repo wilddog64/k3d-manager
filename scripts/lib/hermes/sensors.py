@@ -569,7 +569,8 @@ def reachability(run, state, threshold=2, allowed_hosts=None):
             raise ValueError("invalid probe output")
         if verdict == "ok":
             _debounced("reachability", False, threshold, state)
-            return record("reachability", "healthy", "public endpoints healthy")
+            return record("reachability", "healthy", "public endpoints healthy",
+                          data={"verdict": "ok"})
         allowed = configured_hosts() if allowed_hosts is None else allowed_hosts
         hosts = payload.get("hosts", [])
         failed = sum(1 for host in hosts if not host.get("healthy"))

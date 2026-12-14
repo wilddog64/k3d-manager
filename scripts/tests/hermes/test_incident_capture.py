@@ -13,6 +13,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
 from hermes import incident_capture as ic
+from hermes import sensors
 
 T0 = 1797044400.0
 ALLOWED = {"a.example.test", "b.example.test"}
@@ -277,6 +278,61 @@ def test_advisory_clear_cooldown_resume(tmp_path):
     assert call(fail_record(), 4700) == "captured"
     assert state["incident_capture"]["incident_id"] != first_incident
     assert state["incident_capture"]["captures"] == 1
+
+
+def real_reachability(verdict):
+    payload = {"verdict": verdict, "hosts": []}
+    code = 0 if verdict == "ok" else 2
+    return sensors.reachability(lambda *_args: (code, json.dumps(payload)), {},
+                                allowed_hosts=ALLOWED)
+
+
+def test_separate_outages_each_get_their_own_capture(tmp_path):
+    env = {"K3DM_HERMES_INCIDENT_CAPTURE_ENABLED": "1"}
+    root = tmp_path / "scratch-captures"
+    assert root.parent == tmp_path and not root.exists()
+    state = {}
+    sensor_state = {}
+    incident_ids = []
+    for day in range(6):
+        start = T0 + day * 86400
+        for offset, verdict in ((0, "edge-down"), (300, "ok"), (600, "ok"), (7200, "ok")):
+            reading = sensors.reachability(
+                lambda *_args, v=verdict: (0 if v == "ok" else 2,
+                                            json.dumps({"verdict": v, "hosts": []})),
+                sensor_state, allowed_hosts=ALLOWED)
+            result = ic.capture_advisory([reading], state, start + offset, sources,
+                                         root, env, ALLOWED)
+            if offset == 0:
+                assert result == "captured"
+                incident_ids.append(state["incident_capture"]["incident_id"])
+    assert len(set(incident_ids)) == 6
+    assert len(list(root.glob("cap-*/bundle.json"))) == 6
+
+
+def test_healthy_reading_from_the_real_sensor_starts_the_cooldown(tmp_path):
+    env = {"K3DM_HERMES_INCIDENT_CAPTURE_ENABLED": "1"}
+    root = tmp_path / "scratch-captures"
+    assert root.parent == tmp_path and not root.exists()
+
+    def run_boundary(failure_offset):
+        state = {}
+        assert ic.capture_advisory([real_reachability("edge-down")], state, T0,
+                                  sources, root, env, ALLOWED) == "captured"
+        first_id = state["incident_capture"]["incident_id"]
+        healthy_at = T0 + 300
+        healthy = real_reachability("ok")
+        assert ic.capture_advisory([healthy], state, healthy_at, sources, root, env,
+                                  ALLOWED) == "idle"
+        assert state["incident_capture"]["ok_since"] == healthy_at
+        result = ic.capture_advisory([real_reachability("edge-down")], state,
+                                     T0 + failure_offset, sources, root, env, ALLOWED)
+        return result, first_id, state["incident_capture"]["incident_id"]
+
+    result, old_id, same_id = run_boundary(300 + 3599)
+    assert result == "captured" and same_id == old_id
+    result, old_id, new_id = run_boundary(300 + 3600)
+    assert result == "captured" and new_id != old_id
 
 @pytest.mark.parametrize("case", ["factory", "root_file", "capture_list", "captures_string", "nan_time", "records_none", "missing_status", "state_none"])
 def test_advisory_never_raises_and_failures_count(tmp_path, case):
