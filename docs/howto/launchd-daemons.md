@@ -275,3 +275,13 @@ launchctl bootstrap "gui/$(id -u)" ~/Library/LaunchAgents/com.k3d-manager.<label
 `127.0.0.3` (sandbox frontend) uses the loopback alias managed by `com.k3d-manager.sandbox.loopback-alias.plist`.
 `127.0.0.2` is Hostinger's frontend address, the target of the Cloudflare route `frontend.3ai-talk.org`, and
 keeps its alias in `com.k3d-manager.loopback-alias.plist`. A sandbox never binds or removes it.
+
+## Pausing the Vault failover watchdog
+
+On the hub only (every other Mac is refused, also one that was the hub before):
+
+    make vault-watchdog-status   # on or off, and the last result
+    make vault-watchdog-off      # pause; stays off after a login or restart
+    make vault-watchdog-on       # resume
+
+While it is off, nothing points Hostinger to its own secrets if the hub's Vault goes down.

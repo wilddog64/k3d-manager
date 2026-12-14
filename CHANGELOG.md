@@ -12,6 +12,7 @@
 - **A fresh sandbox Vault gets its own random payment encryption key** instead of a fixed value published in this repo; setup stops rather than writing a malformed key, the key never appears in output or xtrace, and an existing key is kept. Two docs had credential values redacted (P2).
 
 ### Added
+- `make vault-watchdog-on`, `vault-watchdog-off` and `vault-watchdog-status` turn the hub's Vault failover watchdog on or off and show its last result; refused on every Mac but the hub.
 
 - Add private bug-draft intake and an operator command to review and promote drafts.
 - Add architecture `covers:` checks and a weekly Hermes docs drift digest.

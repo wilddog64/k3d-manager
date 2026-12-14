@@ -99,6 +99,15 @@ uninstall-repo-sync:
 	@rm -f "$(HOME)/Library/LaunchAgents/com.k3d-manager.repo-sync.plist"
 	@echo "uninstall-repo-sync: OK, com.k3d-manager.repo-sync unloaded and plist removed"
 
+.PHONY: vault-watchdog-on vault-watchdog-off vault-watchdog-status
+## Hub only: turn the Vault failover watchdog on, off, or show its state and last result
+vault-watchdog-on:
+	@bin/k3dm-vault-watchdog on
+vault-watchdog-off:
+	@bin/k3dm-vault-watchdog off
+vault-watchdog-status:
+	@bin/k3dm-vault-watchdog status
+
 install-dispatch-stall-watch:
 	@mkdir -p "$(HOME)/Library/LaunchAgents" "$(HOME)/.local/share/k3d-manager/logs"
 	@sed -e "s|{{REPO_ROOT}}|$$(pwd)|g" -e "s|{{HOME}}|$(HOME)|g" scripts/etc/launchd/com.k3d-manager.dispatch-stall-watch.plist.tmpl > "$(HOME)/Library/LaunchAgents/com.k3d-manager.dispatch-stall-watch.plist" || { echo "install-dispatch-stall-watch: FAILED to write $(HOME)/Library/LaunchAgents/com.k3d-manager.dispatch-stall-watch.plist" >&2; exit 1; }
@@ -2522,6 +2531,7 @@ help:
 	@echo "    make promote REF=...       hub-promote, then appsets-check and platform-ops (stops at first failure)"
 	@echo "    make hub-rollback          Return deploy/hub to the state before the last promotion"
 	@echo "    make hub-promote-status    Show deploy/hub SHA, recent tags, and release ahead count"
+	@echo "    make vault-watchdog-status Show the hub Vault failover watchdog (vault-watchdog-on / -off)"
 	@echo "    make dev-hub-up             Create the isolated development vCluster (hub role only)"
 	@echo "    make dev-hub-down           Remove the isolated development vCluster (hub role only)"
 	@echo "    make dev-hub-status         Show development vCluster and quota status (hub role only)"
