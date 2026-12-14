@@ -133,13 +133,16 @@ interface:
 Friend, 2026-12-13 18:36 PST: "加上 MACD 外, 再加乖離率, 威廉指標, 布林通道, 參數就用常見的": besides MACD also 乖離率 (BIAS), 威廉指標 (Williams %R) and 布林通道 (Bollinger Bands). Earlier: MACD 12/26/9, "大盤計畫時無法加入". Own plan after this one; all four need only
 the daily open, high, low, close, which child L loads back to 1999.
 
-Friend, 2026-12-14, asked for a screenshot of these in their KGI software: "無法提供, 用常用參數即可" (cannot provide it; use the common settings). The settings below are therefore final; the chart names them.
+Friend, 2026-12-14: first "無法提供, 用常用參數即可", then sent a picture of these on a KGI daily chart (May to December 2026). The settings are read from its labels; the picture stays out of the repository. Its highest (49,968.92, 10/6) and lowest (35,442.41,
+11/23) values equal the exchange's numbers we hold.
 
-| Indicator | Setting | Note |
+| Indicator | Setting in the picture | Note |
 |---|---|---|
-| MACD | 12, 26, 9 | confirmed |
-| 布林通道 | 20 days, 2 standard deviations | 20, although their own average is 21 |
-| 乖離率 | 6, 12, 24 days | programs differ (also 5, 10, 20) |
-| 威廉指標 | 14 days | programs differ in days and in scale (0 to 100, or 0 to -100) |
+| MACD | DIF 12, 26; MACD 9 | no histogram visible |
+| 布林通道 | 20 days, 2 standard deviations | drawn over the candles |
+| 乖離率 | 5, 10, 20 days | replaces our proposal of 6, 12, 24 |
+| 威廉指標 | 14 days, signal line 9 | scale 0 to -100; coloured when very high or very low; the limits look like -20 and -80, to confirm |
+| averages | 5, 20, 60, 120 days | differs from the friend's list of 5, 10, 21, 60, 120, 240, which stays until they say otherwise |
+| 成交金額 | with averages 5, 20, 60, 120 | not asked for |
 
-Proof for that plan: no KGI screen is available, so our numbers must match values worked out independently from the published formulas for past days. Also to settle there: drag and zoom over the full history, and how many indicator panels show at once.
+Proof for that plan: values worked out independently from the published formulas for past days, and KGI's own numbers for one past day once the friend sends a picture that shows them (asked 2026-12-14). Also to settle there: drag and zoom over the full history, and how many indicator panels show at once.
