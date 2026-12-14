@@ -19,6 +19,7 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 
 ## Log
 
+- 2026-12-14 ~03:25Z — tw-stock child I: round 1 good (15 of 15 program tests pass in the pinned image); real KGI library compile found one wrong signature, from a gap in the spec (P9, fixed). Round 2 running: shell commands, network check, behavioural tests.
 - 2026-12-14 ~03:00Z — `make vault-watchdog-on|off|status` added (operator: "can you build a make target for those command?"), hub only; reaches the m5 with the next hub update. tw-stock child I: Luna's first result refused (no host passed, invented token, statuses after login stop the day, 2 of 13 program tests); correction round 1 of 2 running.
 - 2026-12-14 ~02:49Z — vault-failover watchdog on the m5 turned back on by Claude at the operator's request ("can you turn it on m5?"); a probe-only run first said healthy, profile laptop; first scheduled run being checked.
 - 2026-12-14 ~02:50Z — Vault limited login LIVE on Hostinger: hub-deploy to `2fc359c6`, operator refresh rc 0, 20/20 ExternalSecrets synced, no unhealthy pod. Hold lifted for Hostinger refresh, failback and sandbox start; `deploy_image_signing --app-cluster` stays on hold until a2. The vault-failover watchdog on the m5 is still disabled; re-enabling it is the operator's step. tw-stock: friend wants MACD, BIAS, Williams %R, Bollinger as the next plan.
