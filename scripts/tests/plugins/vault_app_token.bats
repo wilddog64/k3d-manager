@@ -280,6 +280,131 @@ _run_switch_ok() {
   [[ "$output" == *"command timed out after 1s"* ]] || return 1
 }
 
+@test "a finished command does not wait for its timer, even when the timer ignores TERM" {
+  cat > "$STUB_BIN/perl" <<'SH'
+#!/bin/bash
+trap '' TERM
+for target_pid do :; done
+printf '%s %s\n' "$target_pid" "$$" >> "$BATS_TEST_TMPDIR/timer.pids"
+exec /bin/sleep 20
+SH
+  chmod +x "$STUB_BIN/perl"
+  cat > "$STUB_BIN/wait-for-own-timer" <<'SH'
+#!/bin/bash
+printf '%s\n' "$$" >> "$BATS_TEST_TMPDIR/command.pids"
+attempt=0
+timer_pid=""
+while [ "$attempt" -lt 50 ]; do
+  while read target found_timer; do
+    if [ "$target" = "$$" ]; then timer_pid="$found_timer"; break; fi
+  done < "$BATS_TEST_TMPDIR/timer.pids"
+  [ -n "$timer_pid" ] && break
+  /bin/sleep 0.1
+  attempt=$((attempt + 1))
+done
+[ -n "$timer_pid" ] || exit 9
+if [ "${1:-}" = check-alive ]; then
+  if kill -0 "$timer_pid" 2>/dev/null; then : > "$BATS_TEST_TMPDIR/timer-was-alive"; else exit 9; fi
+fi
+if [ "${1:-}" = copy ]; then cat; else printf 'left\n'; fi
+SH
+  chmod +x "$STUB_BIN/wait-for-own-timer"
+  : > "$BATS_TEST_TMPDIR/timer.pids"
+  : > "$BATS_TEST_TMPDIR/command.pids"
+  export VAULT_APP_CALL_LIMIT=20
+  cleanup_stubs() {
+    if [ -s "$BATS_TEST_TMPDIR/timer.pids" ]; then
+      while read target_pid timer_pid; do kill -KILL "$timer_pid" 2>/dev/null || true; done < "$BATS_TEST_TMPDIR/timer.pids"
+    fi
+    if [ -s "$BATS_TEST_TMPDIR/command.pids" ]; then
+      while read command_pid; do kill -KILL "$command_pid" 2>/dev/null || true; done < "$BATS_TEST_TMPDIR/command.pids"
+    fi
+    if [ "${call_pid:-}" ]; then kill -KILL "$call_pid" 2>/dev/null || true; wait "$call_pid" 2>/dev/null || true; call_pid=""; fi
+  }
+  single_status=""
+  ( if _vault_app_limited "$STUB_BIN/wait-for-own-timer"; then printf '0\n' > "$BATS_TEST_TMPDIR/single.status"; else printf '%s\n' "$?" > "$BATS_TEST_TMPDIR/single.status"; fi ) &
+  call_pid=$!
+  attempt=0
+  while [ ! -f "$BATS_TEST_TMPDIR/single.status" ] && [ "$attempt" -lt 100 ]; do /bin/sleep 0.1; attempt=$((attempt + 1)); done
+  single_elapsed="$attempt"
+  if [ -f "$BATS_TEST_TMPDIR/single.status" ]; then single_status="$(cat "$BATS_TEST_TMPDIR/single.status")"; wait "$call_pid" 2>/dev/null; call_pid=""; else single_status=timeout; fi
+  cleanup_stubs
+
+  : > "$BATS_TEST_TMPDIR/timer.pids"
+  : > "$BATS_TEST_TMPDIR/command.pids"
+  ( if (set -o pipefail; _vault_app_limited "$STUB_BIN/wait-for-own-timer" | _vault_app_limited "$STUB_BIN/wait-for-own-timer" copy > "$BATS_TEST_TMPDIR/pipe.output"); then printf '0\n' > "$BATS_TEST_TMPDIR/pipe.status"; else printf '%s\n' "$?" > "$BATS_TEST_TMPDIR/pipe.status"; fi ) &
+  call_pid=$!
+  attempt=0
+  while [ ! -f "$BATS_TEST_TMPDIR/pipe.status" ] && [ "$attempt" -lt 100 ]; do /bin/sleep 0.1; attempt=$((attempt + 1)); done
+  pipe_elapsed="$attempt"
+  if [ -f "$BATS_TEST_TMPDIR/pipe.status" ]; then pipe_status="$(cat "$BATS_TEST_TMPDIR/pipe.status")"; wait "$call_pid" 2>/dev/null; call_pid=""; else pipe_status=timeout; fi
+  cleanup_stubs
+  [ "$single_status" = 0 ] || return 1
+  [ "$single_elapsed" -lt 100 ] || return 1
+  [ "$pipe_status" = 0 ] || return 1
+  [ "$pipe_elapsed" -lt 100 ] || return 1
+  [ "$(cat "$BATS_TEST_TMPDIR/pipe.output")" = left ]
+}
+
+@test "no timer process is left after a limited call" {
+  cat > "$STUB_BIN/perl" <<'SH'
+#!/bin/bash
+trap '' TERM
+for target_pid do :; done
+printf '%s %s\n' "$target_pid" "$$" >> "$BATS_TEST_TMPDIR/timer.pids"
+exec /bin/sleep 20
+SH
+  chmod +x "$STUB_BIN/perl"
+  cat > "$STUB_BIN/wait-for-own-timer" <<'SH'
+#!/bin/bash
+printf '%s\n' "$$" >> "$BATS_TEST_TMPDIR/command.pids"
+attempt=0
+timer_pid=""
+while [ "$attempt" -lt 50 ]; do
+  while read target found_timer; do
+    if [ "$target" = "$$" ]; then timer_pid="$found_timer"; break; fi
+  done < "$BATS_TEST_TMPDIR/timer.pids"
+  [ -n "$timer_pid" ] && break
+  /bin/sleep 0.1
+  attempt=$((attempt + 1))
+done
+[ -n "$timer_pid" ] || exit 9
+if kill -0 "$timer_pid" 2>/dev/null; then : > "$BATS_TEST_TMPDIR/timer-was-alive"; else exit 9; fi
+SH
+  chmod +x "$STUB_BIN/wait-for-own-timer"
+  export VAULT_APP_CALL_LIMIT=20
+  : > "$BATS_TEST_TMPDIR/timer.pids"
+  : > "$BATS_TEST_TMPDIR/command.pids"
+  cleanup_stubs() {
+    if [ -s "$BATS_TEST_TMPDIR/timer.pids" ]; then
+      while read target_pid timer_pid; do kill -KILL "$timer_pid" 2>/dev/null || true; done < "$BATS_TEST_TMPDIR/timer.pids"
+    fi
+    if [ -s "$BATS_TEST_TMPDIR/command.pids" ]; then
+      while read command_pid; do kill -KILL "$command_pid" 2>/dev/null || true; done < "$BATS_TEST_TMPDIR/command.pids"
+    fi
+    if [ "${call_pid:-}" ]; then kill -KILL "$call_pid" 2>/dev/null || true; wait "$call_pid" 2>/dev/null || true; call_pid=""; fi
+  }
+  call_status=""
+  started="$(date +%s)"
+  ( if _vault_app_limited "$STUB_BIN/wait-for-own-timer"; then printf '0\n' > "$BATS_TEST_TMPDIR/call.status"; else printf '%s\n' "$?" > "$BATS_TEST_TMPDIR/call.status"; fi ) &
+  call_pid=$!
+  attempt=0
+  while [ ! -f "$BATS_TEST_TMPDIR/call.status" ] && [ "$attempt" -lt 100 ]; do /bin/sleep 0.1; attempt=$((attempt + 1)); done
+  elapsed=$(( $(date +%s) - started ))
+  if [ -f "$BATS_TEST_TMPDIR/call.status" ]; then call_status="$(cat "$BATS_TEST_TMPDIR/call.status")"; wait "$call_pid" 2>/dev/null; call_pid=""; else call_status=timeout; fi
+  timer_was_alive=0
+  [ -f "$BATS_TEST_TMPDIR/timer-was-alive" ] && timer_was_alive=1
+  timer_gone=1
+  if [ -s "$BATS_TEST_TMPDIR/timer.pids" ]; then
+    while read target_pid timer_pid; do if kill -0 "$timer_pid" 2>/dev/null; then timer_gone=0; fi; done < "$BATS_TEST_TMPDIR/timer.pids"
+  fi
+  cleanup_stubs
+  [ "$call_status" = 0 ] || return 1
+  [ "$elapsed" -lt 10 ] || return 1
+  [ "$timer_was_alive" -eq 1 ] || return 1
+  [ "$timer_gone" -eq 1 ]
+}
+
 @test "a switch that works but cannot cancel the old token returns 0 and warns with its accessor" {
   _set_previous limited
   touch "$BATS_TEST_TMPDIR/revoke.fail.old"

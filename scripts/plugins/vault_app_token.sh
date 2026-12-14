@@ -37,7 +37,7 @@ function _vault_app_limited() {
   (( had_monitor )) || set +m
   perl -e 'sleep shift; kill "TERM", -shift' "${VAULT_APP_CALL_LIMIT:-60}" "$pid" </dev/null >/dev/null 2>&1 & timer=$!
   wait "$pid" || rc=$?
-  kill "$timer" 2>/dev/null || true
+  kill -KILL "$timer" 2>/dev/null || true
   wait "$timer" 2>/dev/null || true
   [[ "$rc" -eq 143 ]] && rc=124
   if [[ "$rc" -eq 124 ]]; then printf '[vault] command timed out after %ss: %s\n' "${VAULT_APP_CALL_LIMIT:-60}" "${1:-command}" >&2; fi
