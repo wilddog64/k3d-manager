@@ -1,12 +1,13 @@
 # App clusters were given the hub Vault root token
 
-**Status:** OPEN — contained on Hostinger 2026-12-13 18:08Z (operator ran a one-off swap); the code still does it
+**Status:** LIVE-VERIFIED 2026-12-14 — a full Hostinger refresh now issues and stores the limited login by itself; the sandbox path is tested offline only and is seen at the next sandbox start
+**Fix commit:** `34f29e76`
+**Live evidence:** 2026-12-14 · run make-refresh-20261214T0240Z · env hub-m5-to-ubuntu-hostinger · scenario refresh-limited-login-20-externalsecrets-synced · commit 34f29e76b691fb2003a29585f471536226ec027d · proves E2
 **Priority:** P1 (security)
 **Introduced by:** 1a8307c6
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
 **Triage:** fix now → v1.50.0 — operator, groom 2026-12-13 ("go with your suggestion")
-**Waiting on:** fix running — since 2026-12-13
 **Branch:** `k3d-manager-v1.50.0`
 **Prior art:** `docs/bugs/2026-07-12-vault-per-context-auth-mount-phase1.md` (exact-slug pass and grep; similarity search not available on this Mac) — wrote the read-only policy this store never used
 

@@ -1,12 +1,12 @@
 # The Vault failover saves the new profile before the switch has worked
 
-**Status:** OPEN — found 2026-12-13 by Astra's review of the app-cluster Vault login plan; reproduced by Astra in a stubbed prototype the same day
+**Status:** LANDED — `768edec7`, `34f29e76`; offline tested; seen live only at the next real failover
 **Priority:** P2 (proposed)
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
 **Triage:** fix now → v1.50.0 — operator, groom 2026-12-13 ("go with your suggestion")
-**Waiting on:** fix running — since 2026-12-13
+**Waiting on:** live check — since 2026-12-14
 **Branch:** `k3d-manager-v1.50.0`, fixed by `docs/plans/v1.50.0-security-app-cluster-vault-login-a.md` change 6
 **Prior art:** exact-slug pass only, no match; similarity search not run (not available on this Mac)
 
