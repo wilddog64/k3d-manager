@@ -1,13 +1,13 @@
 # Bug: Agent Activity "Sessions by mode" shows a "Value" bar that sums the category series
 
-**Status:** OPEN — captured 2026-11-21
+**Status:** LANDED — 129255ca, fixed with `docs/bugs/2026-12-13-tokens-by-repo-shows-two-other-bars.md`
 **Priority:** P3 (cosmetic but misleading: an extra bar roughly equal to the exec count; exec and interactive bars are right)
 **Triage:** backlog — pull into a release that already touches `grafana-dashboard-agent-activity.yaml` (operator, 2026-11-25); Argon blind classification, Claude verified
 **Introduced by:** aa1196ed (v1.43.15 added `k3dm_codex_sessions{window,category}` under the same metric name the v1.43.6 panel groups by `mode`)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
 **Classified:** P3 by gemini-4-argon-medium, 2026-11-22 (Cosmetic Grafana query defect where `sum by (mode)` includes mode-less category series as an extra "Value" bar on the Agent Activity dashboard.)
-**Waiting on:** fix running — since 2026-12-13 (with `docs/bugs/2026-12-13-tokens-by-repo-shows-two-other-bars.md`)
+**Waiting on:** live check — since 2026-12-13
 **Prior art:** exact-slug glob none; `ls docs/bugs | grep -iE 'sessions-by-mode|value-bar|codex-sessions'` none; `make find-similar-docs` not run (vector store unavailable on the M4 earlier today)
 **Branch:** `k3d-manager-v1.45.0` (target set at triage)
 

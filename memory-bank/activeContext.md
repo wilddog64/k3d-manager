@@ -19,6 +19,7 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 
 ## Log
 
+- 2026-12-14 ~04:45Z — dashboard label fix landed `129255ca` (one "other" bar, no "Value"); Claude proved 5 of 6 tests red on the old queries after two test corrections. Live check with the next hub update. tw-stock child I: round 2 had 2 defects in `check` and 7 weak tests; round 3 fixes both, all 16 shell mutants caught; C# mutants and landing next.
 - 2026-12-14 ~04:10Z — dashboard label bugs ("Value", two "other" bars) specced in one doc and dispatched to Luna on the operator's order (`agent-activity-bar-names-luna`).
 - 2026-12-14 ~04:00Z — v1.50.0 order agreed (operator: "go with you recommendation"): P0 rest and P1 first, then live checks and alert intake B. Paper-cut loop to v1.51.0 NOT decided: "live check might happen tomorrow morning when I woke up then we can decide". Morning checks 2026-12-14, all code already on the hub: (1) docs drift B E2 `docs-drift` read-only on the m5, then E3 `docs-drift --post` by the operator; (2) incident evidence A2 E2, one `bin/k3dm-hermes incident-capture` on the m5, labels only; (3) alert intake A E2 `k3dm-bugdraft promote` in scratch folders on the m4 by Claude; (4) Hermes offers A to C: no live check in their plans, only seen at a real fault.
 - 2026-12-14 ~03:25Z — tw-stock child I: round 1 good (15 of 15 program tests pass in the pinned image); real KGI library compile found one wrong signature, from a gap in the spec (P9, fixed). Round 2 running: shell commands, network check, behavioural tests.

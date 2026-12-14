@@ -1,12 +1,12 @@
 # Agent Activity: two bars named "other", and a "Value" bar that is the total
 
-**Status:** OPEN — fix spec ready, dispatched to Luna 2026-12-13
+**Status:** LANDED — 129255ca, offline tested by Claude 2026-12-13; live check after the next hub update
 **Priority:** P3 (cosmetic; the numbers are right)
 **Introduced by:** unknown
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
 **Triage:** fix now → v1.50.0 — operator, 2026-12-13 ("so can you kick off bug fixing dispatch?")
-**Waiting on:** fix running — since 2026-12-13
+**Waiting on:** live check — since 2026-12-13
 **Branch:** `k3d-manager-v1.50.0`
 **Intent approval words:** "so can you kick off bug fixing dispatch?" (2026-12-13, after Claude described the fix: remove "Value", merge the two "other" bars, add a test so no chart can show the same name twice)
 **Intent approved:** operator, 2026-12-13
