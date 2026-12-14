@@ -1,12 +1,11 @@
 # tw-stock-demo demo host: the site's public address answers on TCP 443, though the VM listens on 443 only on tailscale0
 
-**Status:** OPEN
+**Status:** VERIFIED — 2026-12-13 16:48 PST: 443, 80 and 3000 on the public address do not answer from outside; the exit condition is met (a rest risk is named at the end)
 **Priority:** P2 (the host site's router admin page is reachable from the internet; the VM itself is not listening publicly)
 **Introduced by:** unknown
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown
 **Triage:** operator action, no release — operator, groom 2026-12-13 ("go with your suggestion")
-**Waiting on:** operator decision — since 2026-12-10 (ask the host owner about 443 and 3000)
 **Prior art:** none above threshold (exact-slug glob; find-similar-docs not run: Keychain rc 36 in this shell)
 
 ## Finding (Claude, m4, 2026-12-10 ~04:50Z)
@@ -71,3 +70,12 @@ Same day, 16:25 PST, host owner: management from the internet is off, `http://` 
 opened for our web application, and they will ask the vendor. Their address is the one probed here. Not checked: on DrayTek routers the SSL VPN service can use 443 as well, so the page may come from
 there with management off. Our site needs no open port: it is published by cloudflared from inside (`deploy/demo-host/README.md:55`), and `install-remote.sh:115` checks that 80, 443 and 3000 are
 closed from outside. Suggested to the owner: ask the vendor about 443 (management and SSL VPN), and remove the 3000 forward.
+
+## Outcome (2026-12-13)
+
+The host owner saw the login page on `https://` too and could not log in with the admin account. Cause confirmed by them: the router's SSL VPN service. Their words: it cannot be turned off, only moved
+to another WAN or port; they moved it to another port, closed 3000, and there is no newer firmware. Checked once from m4 at 16:48 PST: 443, 80 and 3000 time out (control request to another site
+answered). The earlier diagnosis "WAN-side management is enabled" was wrong about the service, right about the device.
+
+Rest risk, the owner's decision: the SSL VPN page still answers on another port, which a port scan finds. Suggested: move it to an unused WAN interface if the router has one. We did not look for the new
+port. Not known: router model, and whether it still gets security updates.
