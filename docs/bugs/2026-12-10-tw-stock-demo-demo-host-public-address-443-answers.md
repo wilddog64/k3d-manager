@@ -62,3 +62,7 @@ asking the host owner what the router exposes. Read-only; no change to the route
 
 Operator, 2026-12-13: the host owner named ports 22 and 3000 as the open ones; 22 is closed now and replaced by Tailscale. The
 purpose of 3000 is not known (the operator assumes vendor communication, unconfirmed). Neither is the router page on 443 found here.
+
+Same day, 16:08 PST: the host owner says 443 was never allowed and their own port scan shows it closed. Rechecked once from m4 (en0, no VPN or exit node; address from `tailscale netcheck`
+on the VM): TCP 443 accepts, TLS 1.2 with subject and issuer `O=DrayTek Corp., CN=Vigor Router`, `302 Location: /weblogin.htm`. Still open. A scan of the VM, of an inside address or from inside
+the site would not show it, and router management is a separate setting from the port-forwarding list. Evidence and a phone test (mobile data, `https://<public address>/`) sent through the operator.
