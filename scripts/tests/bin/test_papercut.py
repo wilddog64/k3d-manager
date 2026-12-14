@@ -117,6 +117,7 @@ def _git(env, *args):
 def _repo(path, env):
     path.mkdir(parents=True)
     _git(env, "init", str(path))
+    _git(env, "-C", str(path), "config", "maintenance.auto", "false")
     (path / "seed").write_text("seed")
     _git(env, "-C", str(path), "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "add", "seed")
     _git(env, "-C", str(path), "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-m", "seed")
