@@ -1,13 +1,14 @@
 # Scheduled Hermes cannot read the tunnel's health: `lsof` is not in its path
 
-**Status:** OPEN — cause proven on the hub, fix spec ready, intent pending
+**Status:** OPEN — cause proven on the hub, fix spec ready, intents approved
 **Priority:** P2
 **Introduced by:** e04a6aac
 **Should have been caught by:** spec
 **Introducing change reviewed:** yes (both)
-**Waiting on:** operator decision — since 2026-12-14
+**Waiting on:** dispatch — since 2026-12-14
 **Branch:** `k3d-manager-v1.50.0`
-**Intent approved:** (pending: operator)
+**Intent approved:** operator, 2026-12-14
+**Intent approval words:** "approved both", to: the tunnel reading works with the path scheduled Hermes has (no hub touched), and one more capture after the next hub update
 **Prior art:** `docs/bugs/2026-12-06-component-inventory-cloudflared-running-reads-upgraded-binary.md` (by grep) — read, different root cause; that code already calls `/usr/sbin/lsof`
 
 ## Symptom
@@ -36,7 +37,8 @@ So every capture that Hermes starts by itself lacks the tunnel's health, the rea
 |---|---|
 | `scripts/lib/host_status/probes.py` | above |
 | `scripts/tests/bin/test_host_status.py` | the expected command, one new test |
-| `CHANGELOG.md` | one line |
+
+The changelog line is added by Claude after landing, because paper-cut A holds that file. Do not edit it.
 
 ## Tests
 
