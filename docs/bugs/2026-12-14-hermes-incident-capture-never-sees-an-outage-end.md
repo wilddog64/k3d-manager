@@ -1,11 +1,11 @@
 # Hermes stops saving incident evidence after three outages, because it never sees one end
 
-**Status:** OPEN — reproduced offline 2026-12-14 on the code that is live on the hub; fix specified below
+**Status:** LANDED — `3ed550a2`, 2026-12-14 (Luna; checked by Claude, five planted faults caught); live once the hub is updated
 **Priority:** P2
 **Introduced by:** e04a6aac (v1.50.0, incident investigation child A2)
 **Should have been caught by:** spec
 **Introducing change reviewed:** yes (Fable)
-**Waiting on:** dispatch — since 2026-12-14
+**Waiting on:** live check — since 2026-12-14 (the next two real outages each save their own evidence)
 **Prior art:** none by exact slug; semantic search not run (no hub context on m4)
 **Triage:** fix now → v1.50.0 (P2, fixed as found)
 **Parent:** `docs/plans/v1.50.0-autonomous-incident-investigation.md` (enabling work: children B and C build on it)

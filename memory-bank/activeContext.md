@@ -19,6 +19,7 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 
 ## Log
 
+- 2026-12-14: capture fix LANDED `3ed550a2` (every outage gets its own evidence; live check after the hub update). Incident child B goes to Luna. Paper-cut D half 2 is back from Luna, to verify.
 - 2026-12-14: paper-cut D half 1 LANDED `8f384ea8` (phone notes: Slack route, hub store, laptop pull, popup rule); 65 of 65 planted faults caught after four rounds. Half 2 (t-rex display) goes to Luna now. Capture fix dispatched (`incident-capture-end-luna`); B after it lands.
 - 2026-12-14: operator "Yes for all": intents of the capture fix, B and C approved; a redirect loop counts as down and alerts; Hermes may read Hostinger during an outage; v1.50.0 is closed to new work except urgent and security; MinIO minor/significant split approved (d1a can be written). Capture fix goes to Luna first, then B, then C.
 - 2026-12-14: Neon's review: capture fix READY, B READY WITH FIXES, C NOT READY (2 blocking); all findings folded (rev 2). Added to C: its own alert rule for a looping site, because Hermes posts only when two or more checks fail and the blackbox check does not follow redirects. Intents of all three pending with the operator.
