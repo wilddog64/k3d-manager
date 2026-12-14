@@ -1,6 +1,6 @@
 # App-cluster Vault login: gaps found by the code review
 
-**Status:** OPEN — spec and intents approved 2026-12-13; dispatched to Luna
+**Status:** LANDED — `34f29e76`, 2026-12-13; checked offline in bash 5 and 3.2 and against a real Vault 1.18.3; not live
 **Priority:** P2 (security track; none is reachable with today's settings and policy, but each weakens a promise of the plan)
 **Introduced by:** `768edec7`; the mode fallback in finding 1 is pre-existing
 **Should have been caught by:** spec
@@ -8,7 +8,7 @@
 **Branch:** `k3d-manager-v1.50.0`
 **Depends on:** the seeder overwrite fix landed (same file)
 **Blocks:** the hub update that makes the limited login live
-**Waiting on:** fix running — since 2026-12-13
+**Waiting on:** live check — since 2026-12-13
 **Intent approval words:** "approved" (2026-12-13, to: "do you approve leaving the old login with a warning, the two checks for the Vault login review fixes, and landing the root token fix with the one extra test file?")
 **Intent approved:** operator, 2026-12-13
 **Prior art:** `docs/plans/v1.50.0-security-app-cluster-vault-login-a.md` (the plan under review)
@@ -164,3 +164,10 @@ new tests, list which go red, then restore your fixed scripts. The final state i
 - No live cluster commands, no Keychain reads, no real token in a test.
 - Do not change the policy text, the fixed key list, the token period, the failover thresholds or the seeded values.
 - Do not remove an old root token when a step before the store fails: the cluster would lose every secret sync.
+
+## Fix record
+
+**Fix commit:** `34f29e76` (Luna, two rounds; Claude replaced the time-limit helper with a simpler one).
+Checks by Claude, m4, 2026-12-13: 59 test files in bash 5, 1,155 ok, 0 failed; 12 of 12 new tests red on the code before the fix; each change broken on purpose was caught, except one break that changes nothing; a throwaway Vault 1.18.3 with a working
+cancel, a refused cancel (warning, switch completes), a hanging call (stops after the limit, old login stays) and an unknown mode. `vault.sh` cannot be loaded by bash 3.2 (`declare -A`), before and after this fix, so two of the test files run
+in bash 5 only.

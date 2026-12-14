@@ -19,6 +19,7 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 
 ## Log
 
+- 2026-12-14 ~02:15Z — Vault login review fixes landed (`34f29e76`; offline in both shells and against a real Vault 1.18.3; live check on Hostinger still owed). tw-stock children I, J, K rev 2 after the Neon and Fable reviews; friend approved the stock points ("可以"), answered fill = yes, averages live, which averages = open, and asked for longer history and MACD (next step, questions sent via operator). Waiting: operator approval of the server and security checks, then Luna builds child I.
 - 2026-12-14 ~01:55Z — tw-stock: operator's goal for the new Slack workspace recorded in the business repo stub: the friend reviews and approves stock-related intents there, built after the deal is signed.
 - 2026-12-14 ~01:52Z — tw-stock: operator created a separate Slack workspace for the friend's project and invited the friend. Blind reviews of the three live candle plans started (Neon and Fable; operator: "yes, add Fable too").
 - 2026-12-14 ~01:50Z — tw-stock: plans written for the live candle: child I (KGI collector), J (writer, gap filling), K (chart). Operator answers: login stored as a Kubernetes Secret on the friend's VM, stop after one refused login, gaps filled from the public page with a note. Owed: the friend's OK to store the login; blind review; intents.

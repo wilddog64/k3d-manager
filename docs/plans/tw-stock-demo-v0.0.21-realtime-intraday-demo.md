@@ -255,3 +255,8 @@ in points and percent against the previous close, and 開, 高, 低, 昨收; a s
 
 **Two logins at once (friend, relayed by the operator, 2026-12-13):** asked whether his own KGI software was logged out during our runs (09:06 to 09:20 Taipei), "he said no". So a short API login beside his own
 software is fine; a whole trading day is not yet observed, so the first live day checks it again.
+
+## Reviews of children I, J, K (2026-12-13)
+
+Neon: not ready, 21 findings. Fable: design holds, 4 blocking, 9 should-fix. Rev 2 of all three answers them. Biggest changes: a login that did not succeed blocks further logins across crashes and new pods; the age of the last price decides what may be
+called live, in the database; every price is checked against the previous close, so one bad value cannot block the day.
