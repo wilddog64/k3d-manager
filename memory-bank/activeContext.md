@@ -19,6 +19,7 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 
 ## Log
 
+- 2026-12-14: paper-cut A landed 9be208c4 (16 tests, 26 of 26 planted faults caught, real hook run), marked offline_tested; part B going to Luna with the fault-checking tool in its Definition of Done. tw-stock: the VM password was already changed by the operator earlier, so nothing to change or send; the friend can reset it from the VMware console.
 - 2026-12-14: tw-stock: child J (database writer) landed tw-stock-demo@e1dafcf7, CI green, marked offline_tested; demo VM updated to it by the operator (checkout, install, deploy, status PASS); writer runs and reaches the database. New bug `docs/bugs/2026-12-14-tw-stock-live-writer-refuses-the-exchange-page-after-close.md` (P2): page shows 13:33 after the close; a recording runs on m4 21:20-21:50 PST. KGI files for tonight prepared by a tested script for m2 (not run for real yet). Hermes lsof fix dispatched (`hermes-lsof-luna`).
 - 2026-12-14 — tw-stock collector test fix landed and pushed (`5a4d162`, offline_tested); writer child J landing after CI. Hermes lsof fix dispatched (`hermes-lsof-luna`). Roadmap order fixed: Decision Digest v1.52.0, Work Tracking v1.53.0 (operator "yes").
 - 2026-12-14 — M2 test runner taken into v1.51.0, Decision Digest moved to v1.53.0 (operator "yes"); three policy questions asked. dirused VM destroyed (operator; repo rebuilds it, 22 GB back). tw-stock VM not shut down: only `kgi-vm` runs, needed for the 17:00 PST KGI test; asked.
