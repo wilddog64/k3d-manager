@@ -123,3 +123,23 @@ day-one design requirements, not later hardening:
 - License wording and code ownership (friend + lawyer).
 - Notification channel the friend and operator both use.
 - Whether the workflow view is one shared page (k3d-manager dispatches + the friend's issues) or two.
+
+## Customer approval in Slack (operator, 2026-12-13; build after the deal is signed)
+
+Operator: "mainly is to build a workflow for this project so that he can review any stock related intent and approve it after we sign the deal". The separate workspace exists (free plan, the friend is invited).
+
+**Flow:** a plan is written and reviewed → its intents are posted in his Slack in Traditional Chinese, in plain words, with a picture when it changes a screen → he presses 同意, 想修改 (and says what) or 先不要 → the answer is written into
+the plan with his words, name and time → only then is it built. After the build he gets the result with a picture to accept.
+
+**Who approves what (proposal, to settle in the contract):**
+
+| Topic | Approver |
+|---|---|
+| What the app shows, calculates or alerts; use of his KGI account; cost he pays | customer |
+| How it is built, security, deploys, the host | operator |
+| Anything that could place an order | both, each time, and never by a button alone |
+
+**Rules to carry into the spec:** the button counts only from his Slack user ID; the approval is tied to the exact text (hash), so a changed plan asks again; silence is never approval; the operator approves first, so he sees only plans that
+are ready; no secret, account detail or live price feed goes into Slack; its own bot and tokens, not Hermes; the record lives in the repo, because the free plan hides messages after about 90 days.
+
+**Until the deal:** the operator relays by hand, and the reviewed intents of the live candle plans are the first trial of the Chinese wording.
