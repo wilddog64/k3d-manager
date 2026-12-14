@@ -1,13 +1,14 @@
 # CI runs movable action versions and leaves tokens where later steps can read them
 
-**Status:** OPEN — fix spec ready, checks approved
+**Status:** LANDED — `95bb5217`, 2026-12-14; the first CI run with it and the next Cloudflare deploy are still to be checked
 **Priority:** P2
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** fix running — since 2026-12-14
+**Waiting on:** live check — since 2026-12-14
 **Branch:** `k3d-manager-v1.50.0`
 **Approval:** operator, 2026-12-14: "Go with you advice", to: do the two CI security changes (exact commits, checkout token) first. Change 3: operator, 2026-12-14: "Approved 1 and 2" (2 = the Copilot token and its installer leave CI).
+**Rule file approval:** operator, 2026-12-14: "Yes", to: land the CI changes with the one-phrase edit to `CLAUDE.md`, `AGENTS.md` and `GEMINI.md`
 **Intent approved:** operator, 2026-12-14
 **Intent approval words:** "Approved 1 and 2", to: tests that read our CI files and fail on an action without its exact commit, a checkout that keeps its token, or the Copilot token (and fail on today's files); and the next CI run passes every check, the Cloudflare deploy being checked at the next deploy
 **Risk:** low (same action versions as today, only named exactly; CI itself proves it)
@@ -100,3 +101,9 @@ interface:
 ## Other repos (not in this change)
 
 `lib-foundation` (4 tag-named uses), `t-rex` (3) and `tw-stock-demo` (2, its one checkout already drops the token) need the same; each in its own repo after 2026-12-17.
+
+## Result (Claude, m4, 2026-12-14)
+
+- Round 1 had the right workflow files but thin tests: 6 of 12 planted faults were missed (a new `.yaml` file, a one-line step, a checkout inside a composite action, and a checkout check without controls). After rounds 2 and 3, 21 of 21 are caught by the named test. The new tests fail on the old workflow files.
+- The four commits match their version tags on GitHub.
+- The landing gate stopped the first attempt: the pinned `wrangler-action` line is longer than 80 characters and `yamllint` in CI would have failed. Claude added one `yamllint disable-line` comment above it in `deploy-worker.yml`.

@@ -19,6 +19,7 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 
 ## Log
 
+- 2026-12-14: CI security changes LANDED `95bb5217` (`ci-supply-chain-luna`, 3 rounds, 21/21 planted faults): actions by full commit, checkouts drop their token, no Copilot token or installer in CI; operator approved the rule-file phrase ("Yes"). Next: first CI run green, then tell the operator the `COPILOT_TOKEN` secret can be deleted and the token revoked; Cloudflare deploy checked at the next merge touching `workers/slack-relay`. Then paper-cut D.
 - 2026-12-14: dashboard fix LANDED `30cc580b` (`dispatch-metrics-once-luna`): output identical on frozen real history, processor time 281 s to 45 s (16%); 5 of 6 planted faults caught, the gap is written in the bug doc; live check = watch the next real updates on m4.
 - 2026-12-14: t-rex, operator: "I like ours better. Keep it lightweight" and "I'd prefer some lightweight mix functions instead depending on tmux": no tmux dependency, a small built-in set, which functions to be asked on Thursday (`docs/plans/t-rex-waiting-on-you-stub.md`).
 - 2026-12-14: operator "Yes": t-rex usable by 2026-12-31 means a read-only "waiting on you" phone page over Tailscale with proof lines and one alert per item; panes (v0.0.2) paused; planning Thursday 2026-12-17 after 14:00 (`docs/plans/t-rex-waiting-on-you-stub.md`). If work collides, paper-cut D waits. Operator does not plan to use Orca or t3code.
