@@ -161,3 +161,5 @@ Operator: "as the cert password change yearly we should have an interface to han
 - **Treated as a service account with a manual update (operator, 2026-12-13):** "we can great kgi crendental as a service account except this one need a manual update intead auto rotation". Same shape as group 3 ("issued by someone else") of
   `docs/plans/v1.50.0-security-public-exposure-d-credential-rotation.md`: one registry row with owner (the friend), where it lives, how it is updated, how a login is tested, who reads it, last change and expiry; a reminder and a dashboard line, never an
   automatic change. The row lives in the business repo and on the friend's host, not in our hub: it is the customer's account.
+- **One page for both (operator, 2026-12-13):** "or there can be an interface to allow enter this info". The page also takes the registry facts: new value and expiry date in one form. A certificate's expiry is read from the file itself; a password's
+  date is typed. The page shows only dates and the last test result.
