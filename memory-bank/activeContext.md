@@ -19,6 +19,7 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 
 ## Log
 
+- 2026-12-14: operator: incident investigation children B and C stay in v1.50.0 ("Finishing at this release so we don't have any burden"); specs to write. P0 port 6443 (c2), P0 MinIO rotation (d1a) and P1 Slack cards (child 2) go after Thursday 12-17; c2 spec refresh and blind review first. MinIO minor/significant split still unanswered.
 - 2026-12-14: operator: promotion approval from Slack in January is fine ("Jan I'd fine"); it is the v1.51.0 plan "Slack promote path" (3a, 3b), after Slack admin child 2. Paper-cut D half 1: round 2 (tests) with Luna.
 - 2026-12-14: paper-cut D: plan checked against the landed code, PD1 proven (`docs/assets/2026-12-14-papercut-pull-ssh-proof.txt`), cut into two halves; half 1 (phone notes from Slack, pull, popup; 13 tests) dispatched to Luna as `paper-cut-d1-notes-luna`; half 2 (t-rex rows) after it lands.
 - 2026-12-14: CI security changes: first CI run green (49356198177, 7 of 7). Operator told it is safe to delete the `COPILOT_TOKEN` secret and the token behind it; waiting for them to say it is done. Still open: the next Cloudflare deploy.
