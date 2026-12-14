@@ -347,7 +347,7 @@ Full text (moved from the shared block 2026-11-14; the agent files carry a summa
 - New Helm chart installations must pin chart versions explicitly — no floating `latest`.
 
 **Supply Chain Integrity (OWASP A08)**
-- GitHub Actions steps must pin to a version tag (`@v4`) — never `@main` or `@latest`.
+- GitHub Actions steps must pin to a full commit with the version in a comment — never `@main` or `@latest`.
 - New container image references in `*.yaml.tmpl` must use a pinned tag, not `latest`.
 - **Pins get reviewed, not only set (operator, 2026-11-07).** A pinned chart or image never moves by itself: the
   observability stack sat at kube-prometheus-stack `67.9.0` (Grafana 11.4.0) for nearly two years. Severity sets the
