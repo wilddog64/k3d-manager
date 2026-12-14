@@ -62,6 +62,24 @@ setup() {
   [ "$(cat "$HUB_VAULT_PROFILE_STATE_FILE")" = hostinger ]
 }
 
+@test "a failover that switched nothing keeps the saved profile and returns 1" {
+  export HUB_VAULT_PROFILE=laptop HUB_VAULT_FAILOVER_THRESHOLD=1 HUB_VAULT_FAILOVER_INTERVAL=0
+  HUB_VAULT_PROFILE_STATE_FILE="${BATS_TEST_TMPDIR}/hub-vault-profile-skipped"
+  printf 'laptop\n' > "$HUB_VAULT_PROFILE_STATE_FILE"
+  _vault_probe_hub_endpoint() { return 1; }
+  vault_seed_hub_into_context() { return 0; }
+  _hostinger_reconcile_vault_cluster_store() { _HOSTINGER_STORE_SKIPPED=1; return 0; }
+  run vault_failover_hub_into_context k3d-k3d-cluster
+  [ "$status" -eq 1 ] || return 1
+  [ "$(cat "$HUB_VAULT_PROFILE_STATE_FILE")" = laptop ] || return 1
+  [[ "$output" == *"switched nothing because External Secrets is absent"* ]] || return 1
+
+  _hostinger_reconcile_vault_cluster_store() { _HOSTINGER_STORE_SKIPPED=0; return 0; }
+  run vault_failover_hub_into_context k3d-k3d-cluster
+  [ "$status" -eq 0 ] || return 1
+  [ "$(cat "$HUB_VAULT_PROFILE_STATE_FILE")" = hostinger ] || return 1
+}
+
 @test "_vault_health_status_ok accepts 200/429/472/473, rejects others" {
   for code in 200 429 472 473; do
     run _vault_health_status_ok "$code"

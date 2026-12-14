@@ -606,7 +606,7 @@ TOKENAUTH
 function _shopping_cart_app_webhook_wait() {
   local ctx="$1" ip=""
   for _ in $(seq 1 18); do
-    ip=$(kubectl get endpoints external-secrets-webhook -n secrets --context "$ctx" -o jsonpath='{.subsets[0].addresses[0].ip}' 2>/dev/null || true)
+    ip=$(_vault_app_limited kubectl get endpoints external-secrets-webhook -n secrets --context "$ctx" -o jsonpath='{.subsets[0].addresses[0].ip}' 2>/dev/null || true)
     [[ -n "$ip" ]] && return 0
     sleep 10
   done
@@ -616,7 +616,7 @@ function _shopping_cart_app_webhook_wait() {
 
 function _shopping_cart_app_namespace_ensure() {
   local ctx="$1"
-  kubectl create namespace secrets --context "$ctx" --dry-run=client -o yaml | kubectl apply --context "$ctx" -f - >/dev/null
+  _vault_app_limited kubectl create namespace secrets --context "$ctx" --dry-run=client -o yaml | _vault_app_limited kubectl apply --context "$ctx" -f - >/dev/null
 }
 
 function _shopping_cart_app_previous_read() {
@@ -624,7 +624,7 @@ function _shopping_cart_app_previous_read() {
   [[ "$-" == *x* ]] && had_xtrace=1
   set +x
   error_file=$(mktemp "${TMPDIR:-/tmp}/vault-app-prev-error.XXXXXX") || { if (( had_xtrace )); then set -x; fi; return 1; }
-  if encoded=$(kubectl get secret vault-token -n secrets --context "$ctx" -o jsonpath='{.data.token}' 2>"$error_file" ); then
+  if encoded=$(_vault_app_limited kubectl get secret vault-token -n secrets --context "$ctx" -o jsonpath='{.data.token}' 2>"$error_file" ); then
     token=$(printf '%s' "$encoded" | base64 -d 2>/dev/null) || token=""
     state=present; present=yes
   else
@@ -651,7 +651,7 @@ function _shopping_cart_app_switch_write_token() {
     _vault_app_store_readback "$ctx" "$newvar" store_state "$previous_encodedvar" "$previous_present" || true
     case "$store_state" in
       new) rc=0 ;;
-      old|absent) _vault_app_token_revoke "$newvar"; printf '[acg-up] vault-token write failed; previous value remains unchanged\n' >&2; rc=1 ;;
+      old|absent) _vault_app_token_revoke "$newvar" new || true; printf '[acg-up] vault-token write failed; previous value remains unchanged\n' >&2; rc=1 ;;
       *) _shopping_cart_app_print_both_accessors "$newvar" "$previousvar"; rc=2 ;;
     esac
   fi
@@ -663,7 +663,7 @@ function _shopping_cart_app_apply_css() {
   local ctx="$1" mode="$2" css_server="${HUB_VAULT_CSS_SERVER:-http://vault-bridge.secrets.svc.cluster.local:8201}" mount="" auth_block="" stamp=""
   mount=$(_vault_app_auth_mount "$ctx") || return 1
   auth_block=$(APP_K8S_AUTH_MOUNT="$mount" _shopping_cart_css_auth_block "$mode") || return 1
-  kubectl apply --context "$ctx" -f - <<CSSEOF >/dev/null || return 1
+  _vault_app_limited kubectl apply --context "$ctx" -f - <<CSSEOF >/dev/null || return 1
 apiVersion: external-secrets.io/v1
 kind: ClusterSecretStore
 metadata:
@@ -678,7 +678,7 @@ spec:
 ${auth_block}
 CSSEOF
   stamp=$(date -u +%Y%m%dT%H%M%SZ) || return 1
-  kubectl annotate clustersecretstore vault-backend --context "$ctx" "k3d-manager/reconcile-at=$stamp" --overwrite >/dev/null
+  _vault_app_limited kubectl annotate clustersecretstore vault-backend --context "$ctx" "k3d-manager/reconcile-at=$stamp" --overwrite >/dev/null
 }
 
 function _shopping_cart_app_print_both_accessors() {
@@ -700,8 +700,11 @@ function _shopping_cart_app_rollback() {
     printf '[acg-up] previous token restored, but secrets are not syncing\n' >&2
     return 1
   fi
-  _vault_app_token_revoke "$newvar"
-  printf '[acg-up] previous login was restored and the new one revoked\n' >&2
+  if _vault_app_token_revoke "$newvar" new; then
+    printf '[acg-up] previous login was restored and the new one revoked\n' >&2
+  else
+    printf '[acg-up] previous login was restored, but the new token could not be cancelled\n' >&2
+  fi
 }
 
 function _shopping_cart_app_switch_token() {
@@ -736,17 +739,18 @@ function _shopping_cart_app_switch_finish() {
   if (( finish_rc != 0 )) && [[ "$mode" == token ]]; then
     if (( write_rc == 2 )); then :
     elif (( stored )); then _shopping_cart_app_rollback "$ctx" "$oldvar" "$newvar" "$snapshot" || finish_rc=1
-    elif [[ -n "${!newvar:-}" && "$write_rc" == 0 ]]; then _vault_app_token_revoke "$newvar"
+    elif [[ -n "${!newvar:-}" && "$write_rc" == 0 ]]; then _vault_app_token_revoke "$newvar" new || true
     fi
   elif [[ "$mode" == token && -n "${!oldvar:-}" && "${!oldvar:-}" != "${!newvar:-}" ]]; then
-    if _vault_app_token_is_limited "$oldvar"; then _vault_app_token_revoke "$oldvar"; fi
+    if _vault_app_token_is_limited "$oldvar"; then _vault_app_token_revoke "$oldvar" previous || true; fi
   fi
   printf -v "$resultvar" '%s' "$finish_rc"
 }
 
 function shopping_cart_apply_vault_token_and_cluster_secret_store() {
   # shellcheck disable=SC2034 # These are output variables set through Bash dynamic scope.
-  local ctx="" mode="${HUB_VAULT_CSS_AUTH:-token}" had_xtrace=0 rc=0 previous_encoded="" previous="" previous_present=no previous_state="" new="" snapshot="__EMPTY__" write_rc=0 stored=0
+  local ctx="" mode="${HUB_VAULT_CSS_AUTH:-token}" had_xtrace=0 rc=0 lookup="" previous_encoded="" previous="" previous_present=no previous_state="" new="" snapshot="__EMPTY__" write_rc=0 stored=0
+  case "$mode" in token|kubernetes) ;; *) printf '[acg-up] invalid HUB_VAULT_CSS_AUTH=%s; allowed values are token or kubernetes\n' "$mode" >&2; return 1 ;; esac
   ctx=$(_shopping_cart_resolve_app_context) || return 1
   [[ "$-" == *x* ]] && had_xtrace=1
   set +x
@@ -757,6 +761,13 @@ function shopping_cart_apply_vault_token_and_cluster_secret_store() {
     if (( rc == 0 )); then _shopping_cart_app_webhook_wait "$ctx"; fi
   fi
   _shopping_cart_app_switch_finish "$ctx" "$mode" "$snapshot" previous new "$write_rc" "$stored" rc "$rc"
+  if (( rc == 0 )) && [[ "$mode" == kubernetes ]]; then
+    if lookup=$(_vault_app_limited kubectl get secret vault-token -n secrets --context "$ctx" 2>&1 >/dev/null); then
+      printf '[acg-up] WARNING: Secret secrets/vault-token is still on %s and no longer used; remove it with: kubectl --context %s -n secrets delete secret vault-token\n' "$ctx" "$ctx" >&2
+    else
+      case "$lookup" in *NotFound*) ;; *) printf '[acg-up] WARNING: could not check whether Secret secrets/vault-token remains on %s\n' "$ctx" >&2 ;; esac
+    fi
+  fi
   if (( had_xtrace )); then set -x; fi
   if (( rc == 0 )); then
     _info "[acg-up] vault-token secret + ClusterSecretStore applied"
@@ -786,16 +797,19 @@ function _seed_vault_header_file() {
 }
 
 function _shopping_cart_seed_token_ensure() {
-  [[ -n "${SEED_VAULT_TOKEN:-}" || -n "${_vault_root_token:-}" ]] && return 0
-  local _context="${HUB_VAULT_CONTEXT:-k3d-k3d-cluster}" _had_xtrace=0
+  local _had_xtrace=0
   [[ "$-" == *x* ]] && _had_xtrace=1
   set +x
+  local _context="${HUB_VAULT_CONTEXT:-k3d-k3d-cluster}"
+  [[ -n "${SEED_VAULT_TOKEN:-}" || -n "${_vault_root_token:-}" ]] && { [[ "$_had_xtrace" == 1 ]] && set -x; return 0; }
   _vault_root_token=$(kubectl get secret vault-root -n secrets --context "${_context}" -o jsonpath='{.data.root_token}' 2>/dev/null | base64 -d 2>/dev/null) || _vault_root_token=""
-  [[ "$_had_xtrace" == 1 ]] && set -x
   if [[ -z "${_vault_root_token}" ]]; then
+    [[ "$_had_xtrace" == 1 ]] && set -x
     _err "[acg-up] Could not load hub Vault credential for sandbox seeding"
     return 1
   fi
+  [[ "$_had_xtrace" == 1 ]] && set -x
+  return 0
 }
 
 function _vault_kv_put() {

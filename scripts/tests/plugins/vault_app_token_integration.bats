@@ -16,6 +16,7 @@ case "$*" in
   *'get endpoints external-secrets-webhook'*) echo 10.0.0.4; exit 0 ;;
   *'get externalsecrets.external-secrets.io'*) echo '{"items":[]}'; exit 0 ;;
   *'get secret vault-token'*)
+    if [ "${LOOKUP_SECRET_CASE:-}" = error ]; then echo 'service unavailable' >&2; exit 1; fi
     if [ -s "$BATS_TEST_TMPDIR/stored-token" ]; then cat "$BATS_TEST_TMPDIR/stored-token"; exit 0; fi
     echo 'Error from server (NotFound): not found' >&2; exit 1 ;;
   *'create namespace secrets'*) printf 'kind: Namespace\nmetadata:\n  name: secrets\n'; exit 0 ;;
@@ -240,6 +241,74 @@ scan_integration_token_leaks() {
   printf '%s\n' cm9vdC1tYXN0ZXI= > "$BATS_TEST_TMPDIR/planted"
   if scan_integration_token_leaks "$BATS_TEST_TMPDIR/planted"; then return 1; fi
   ( set -x; : trace-restored-control; [[ "$-" == *x* ]] ) 2> "$BATS_TEST_TMPDIR/xtrace-control" || return 1
+}
+
+@test "the seed credential loader shows no token when called by itself under set -x" {
+  already_set='seed-already-set-credential'
+  _vault_root_token="$already_set"
+  SEED_VAULT_TOKEN=""
+  exec 9>"$BATS_TEST_TMPDIR/seed-loader.trace"
+  BASH_XTRACEFD=9; export BASH_XTRACEFD
+  set -x
+  _shopping_cart_seed_token_ensure
+  [[ "$-" == *x* ]] || return 1
+  set +x
+  exec 9>&-
+  if grep -qF -- "$already_set" "$BATS_TEST_TMPDIR/seed-loader.trace"; then return 1; fi
+
+  _vault_root_token=""
+  exec 9>>"$BATS_TEST_TMPDIR/seed-loader.trace"
+  BASH_XTRACEFD=9; export BASH_XTRACEFD
+  set -x
+  _shopping_cart_seed_token_ensure
+  [[ "$-" == *x* ]] || return 1
+  set +x
+  exec 9>&-
+  [ "$_vault_root_token" = "$ROOT_TOKEN" ] || return 1
+  if grep -qF -- "$ROOT_TOKEN" "$BATS_TEST_TMPDIR/seed-loader.trace"; then return 1; fi
+
+  printf '%s\n' "$ROOT_TOKEN" > "$BATS_TEST_TMPDIR/planted-token"
+  grep -qF -- "$ROOT_TOKEN" "$BATS_TEST_TMPDIR/planted-token" || return 1
+}
+
+@test "a refresh without External Secrets still returns 0 and marks that nothing was switched" {
+  export LOOKUP_CASE=crd-absent
+  if _hostinger_reconcile_vault_cluster_store; then rc=0; else rc=$?; fi
+  [ "$rc" -eq 0 ] || return 1
+  [ "${_HOSTINGER_STORE_SKIPPED:-0}" -eq 1 ] || return 1
+
+  export LOOKUP_CASE=deploy-absent
+  if _hostinger_reconcile_vault_cluster_store; then rc=0; else rc=$?; fi
+  [ "$rc" -eq 0 ] || return 1
+  [ "${_HOSTINGER_STORE_SKIPPED:-0}" -eq 1 ] || return 1
+
+  unset LOOKUP_CASE
+  shopping_cart_apply_vault_token_and_cluster_secret_store() { return 0; }
+  vault_seed_hub_into_context() { return 0; }
+  shopping_cart_force_vault_secret_reconcile() { return 0; }
+  shopping_cart_provision_ghcr_pull_secret() { return 0; }
+  if _hostinger_reconcile_vault_cluster_store; then rc=0; else rc=$?; fi
+  [ "$rc" -eq 0 ] || return 1
+  [ "${_HOSTINGER_STORE_SKIPPED:-0}" -eq 0 ] || return 1
+}
+
+@test "a switch in kubernetes mode warns about a left-over vault-token and does not read or delete it" {
+  _shopping_cart_resolve_app_context() { printf '%s\n' app-context; }
+  printf 'must-not-be-read-token' > "$BATS_TEST_TMPDIR/stored-token"
+  HUB_VAULT_CSS_AUTH=kubernetes run shopping_cart_apply_vault_token_and_cluster_secret_store
+  [ "$status" -eq 0 ] || return 1
+  [[ "$output" == *"WARNING: Secret secrets/vault-token is still on app-context"* ]] || return 1
+  if grep -qF '<delete>' "$BATS_TEST_TMPDIR/kubectl.args" || grep -qF 'jsonpath={.data.token}' "$BATS_TEST_TMPDIR/kubectl.args" || grep -qE '<get><secret><vault-token>.*<-o><json>' "$BATS_TEST_TMPDIR/kubectl.args"; then return 1; fi
+  if grep -qF 'must-not-be-read-token' <<< "$output"; then return 1; fi
+
+  rm -f "$BATS_TEST_TMPDIR/stored-token" "$BATS_TEST_TMPDIR/kubectl.args"
+  HUB_VAULT_CSS_AUTH=kubernetes run shopping_cart_apply_vault_token_and_cluster_secret_store
+  [ "$status" -eq 0 ] || return 1
+  [[ "$output" != *"WARNING: Secret secrets/vault-token is still"* ]] || return 1
+
+  LOOKUP_SECRET_CASE=error HUB_VAULT_CSS_AUTH=kubernetes run shopping_cart_apply_vault_token_and_cluster_secret_store
+  [ "$status" -eq 0 ] || return 1
+  [[ "$output" == *"WARNING: could not check whether Secret secrets/vault-token remains on app-context"* ]] || return 1
 }
 
 @test "a failed CRD or deployment lookup fails the reconcile, and an absent one does not" {

@@ -1388,6 +1388,10 @@ function vault_failover_hub_into_context() {
     _info "[vault] re-running Hostinger reconcile to repoint CSS (profile=${_fallback})"
     _hostinger_reconcile_vault_cluster_store \
       || { _err "[vault] reconcile failed after failover to ${_fallback}"; return 1; }
+    if [[ "${_HOSTINGER_STORE_SKIPPED:-0}" == 1 ]]; then
+      _err "[vault] failover to ${_fallback} switched nothing because External Secrets is absent; saved profile remains ${_active}"
+      return 1
+    fi
   else
     _err "[vault] _hostinger_reconcile_vault_cluster_store not loaded — CSS was not repointed; profile remains ${_active}"
     return 1

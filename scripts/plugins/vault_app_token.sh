@@ -28,19 +28,35 @@ HCL
 
 function _vault_app_hub_context() { printf '%s\n' "${HUB_VAULT_CONTEXT:-k3d-k3d-cluster}"; }
 
+function _vault_app_limited() {
+  local pid timer rc=0 had_monitor=0
+  command -v perl >/dev/null 2>&1 || { printf '[vault] perl is needed to limit how long a command may run\n' >&2; return 1; }
+  [[ "$-" == *m* ]] && had_monitor=1
+  set -m
+  "$@" <&0 & pid=$!
+  (( had_monitor )) || set +m
+  perl -e 'sleep shift; kill "TERM", -shift' "${VAULT_APP_CALL_LIMIT:-60}" "$pid" </dev/null >/dev/null 2>&1 & timer=$!
+  wait "$pid" || rc=$?
+  kill "$timer" 2>/dev/null || true
+  wait "$timer" 2>/dev/null || true
+  [[ "$rc" -eq 143 ]] && rc=124
+  if [[ "$rc" -eq 124 ]]; then printf '[vault] command timed out after %ss: %s\n' "${VAULT_APP_CALL_LIMIT:-60}" "${1:-command}" >&2; fi
+  return "$rc"
+}
+
 # Capture command traces before handling any credentials. Only policy write consumes stdin.
 function _vault_app_exec() {
   local context="$1" outvar="$2" token="" exec_output="" rc=0 command_name="" had_xtrace=0
   shift 2
   [[ "$-" == *x* ]] && had_xtrace=1
   set +x
-  token=$(kubectl get secret vault-root -n secrets --context "$context" -o jsonpath='{.data.root_token}' 2>/dev/null | base64 -d 2>/dev/null) || rc=1
+  token=$(_vault_app_limited kubectl get secret vault-root -n secrets --context "$context" -o jsonpath='{.data.root_token}' 2>/dev/null | base64 -d 2>/dev/null) || rc=1
   if (( rc == 0 )) && [[ -z "$token" ]]; then rc=1; fi
   command_name="${1:-} ${2:-} ${3:-}"
   if (( rc == 0 )) && [[ "$command_name" == "vault policy write" ]]; then
-    exec_output=$({ printf '%s\n' "$token"; cat; } | kubectl exec -i vault-0 -n secrets --context "$context" -- sh -c 'IFS= read -r VAULT_TOKEN; export VAULT_TOKEN; exec "$@"' sh "$@") || rc=$?
+    exec_output=$({ printf '%s\n' "$token"; cat; } | _vault_app_limited kubectl exec -i vault-0 -n secrets --context "$context" -- sh -c 'IFS= read -r VAULT_TOKEN; export VAULT_TOKEN; exec "$@"' sh "$@") || rc=$?
   elif (( rc == 0 )); then
-    exec_output=$(printf '%s\n' "$token" | kubectl exec -i vault-0 -n secrets --context "$context" -- sh -c 'IFS= read -r VAULT_TOKEN; export VAULT_TOKEN; exec "$@"' sh "$@") || rc=$?
+    exec_output=$(printf '%s\n' "$token" | _vault_app_limited kubectl exec -i vault-0 -n secrets --context "$context" -- sh -c 'IFS= read -r VAULT_TOKEN; export VAULT_TOKEN; exec "$@"' sh "$@") || rc=$?
   fi
   token=""
   if (( rc == 0 )); then printf -v "$outvar" '%s' "$exec_output"; fi
@@ -67,7 +83,7 @@ function _vault_app_required_keys() {
   [[ "$-" == *x* ]] && had_xtrace=1
   set +x
   fixed=$(printf '%s\n' postgres/orders postgres/products postgres/payment rabbitmq/default redis/cart redis/orders-cache minio/credentials payment/encryption payment/stripe payment/paypal github/pat)
-  rules=$(kubectl get externalsecrets.external-secrets.io -A --context "$ctx" -o json) || {
+  rules=$(_vault_app_limited kubectl get externalsecrets.external-secrets.io -A --context "$ctx" -o json) || {
     printf '[vault] failed to list ExternalSecrets on %s while discovering app token keys\n' "$ctx" >&2
     (( had_xtrace )) && set -x
     return 1
@@ -105,9 +121,9 @@ function _vault_app_token_build() {
   set +x
   if (( rc == 0 )); then _vault_app_write_policy || { printf '[vault] failed to write app-cluster-reader policy\n' >&2; rc=1; }; fi
   if (( rc == 0 )); then _vault_app_create_token token_json || { printf '[vault] failed to create app-cluster token\n' >&2; rc=1; }; fi
-  if (( rc == 0 )); then _vault_app_parse_token token_json built_token built_accessor || { printf '[vault] token response lacked token/accessor; any created token was revoked\n' >&2; rc=1; }; fi
+  if (( rc == 0 )); then _vault_app_parse_token token_json built_token built_accessor || { printf '[vault] token response lacked token/accessor; cancellation was attempted\n' >&2; rc=1; }; fi
   if (( rc != 0 )); then
-    if [[ -n "$built_token" ]]; then _vault_app_revoke_raw built_token; fi
+    if [[ -n "$built_token" ]]; then _vault_app_token_revoke built_token new || true; fi
     built_token=""; built_accessor=""; token_json=""
     if (( had_xtrace )); then set -x; fi
     return 1
@@ -122,14 +138,28 @@ function _vault_app_token_build() {
 }
 
 function _vault_app_token_validate() {
-  local tokenvar="$1" keys="$2" key="" rc=0
-  for key in $keys; do
-    if ! _vault_app_check_read "$tokenvar" "secret/data/$key"; then printf '[vault] app token cannot read %s\n' "$key" >&2; rc=1; break; fi
-  done
+  local tokenvar="$1" keys="$2" key="" caps="" rc=0
+  while IFS= read -r key; do
+    [[ -n "$key" ]] || continue
+    if ! _vault_app_capabilities "$tokenvar" "secret/data/$key" caps || ! _vault_app_caps_read_only "$caps"; then printf '[vault] app token does not have read-only access to %s\n' "$key" >&2; rc=1; break; fi
+  done <<EOF
+$keys
+EOF
   if (( rc == 0 )) && ! _vault_app_check_denied "$tokenvar" secret/data/argocd/admin; then printf '[vault] app token can read argocd/admin\n' >&2; rc=1; fi
   if (( rc == 0 )) && ! _vault_app_check_denied "$tokenvar" secret/data/cosign/signing; then printf '[vault] app token can read cosign/signing\n' >&2; rc=1; fi
-  if (( rc == 0 )) && ! _vault_app_check_no_write "$tokenvar" secret/data/minio/credentials; then printf '[vault] app token can write minio/credentials\n' >&2; rc=1; fi
   return "$rc"
+}
+
+function _vault_app_caps_read_only() {
+  local caps="$1" word="" count=0 has_read=0
+  while IFS= read -r word; do
+    [[ -n "$word" ]] || continue
+    count=$((count + 1))
+    case "$word" in read) has_read=1 ;; list) ;; *) return 1 ;; esac
+  done <<EOF
+$(printf '%s' "$caps" | tr ', ' '\n\n')
+EOF
+  (( count > 0 && has_read == 1 ))
 }
 
 function _vault_app_token_issue() {
@@ -139,7 +169,7 @@ function _vault_app_token_issue() {
   keys=$(_vault_app_required_keys "$ctx") || rc=1
   if (( rc == 0 )); then _vault_app_token_build "$ctx" "$keys" issued_token issued_accessor || rc=1; fi
   if (( rc == 0 )); then printf '[vault] new app-cluster token accessor: %s\n' "$issued_accessor" >&2; fi
-  if (( rc == 0 )); then _vault_app_token_validate issued_token "$keys" || { _vault_app_revoke_raw issued_token; rc=1; }; fi
+  if (( rc == 0 )); then _vault_app_token_validate issued_token "$keys" || { _vault_app_token_revoke issued_token new || true; rc=1; }; fi
   if (( rc == 0 )); then printf -v "$outvar" '%s' "$issued_token"; fi
   issued_token=""
   if (( had_xtrace )); then set -x; fi
@@ -172,7 +202,7 @@ function _vault_app_parse_token() {
   parsed_token=$(printf '%s' "$json" | jq -r '.auth.client_token // empty' 2>/dev/null) || parsed_token=""
   accessor=$(printf '%s' "$json" | jq -r '.auth.accessor // empty' 2>/dev/null) || accessor=""
   if [[ -z "$parsed_token" || -z "$accessor" ]]; then
-    if [[ -n "$parsed_token" ]]; then _vault_app_revoke_raw parsed_token; fi
+    if [[ -n "$parsed_token" ]]; then _vault_app_token_revoke parsed_token new || true; fi
     (( had_xtrace )) && set -x
     return 1
   fi
@@ -190,7 +220,7 @@ function _vault_app_capabilities() {
   secret_value="${!tokenvar:-}"
   [[ -n "$secret_value" ]] || rc=1
   if (( rc == 0 )); then
-    output=$(printf '%s\n' "$secret_value" | kubectl exec -i vault-0 -n secrets --context "$(_vault_app_hub_context)" -- sh -c 'IFS= read -r VAULT_TOKEN; export VAULT_TOKEN; exec vault token capabilities "$1"' sh "$path" 2>/dev/null) || rc=$?
+    output=$(printf '%s\n' "$secret_value" | _vault_app_limited kubectl exec -i vault-0 -n secrets --context "$(_vault_app_hub_context)" -- sh -c 'IFS= read -r VAULT_TOKEN; export VAULT_TOKEN; exec vault token capabilities "$1"' sh "$path" 2>/dev/null) || rc=$?
   fi
   secret_value=""
   if (( rc == 0 )); then printf -v "$outvar" '%s' "$output"; fi
@@ -232,15 +262,22 @@ function _vault_app_revoke_raw() {
   set +x
   secret_value="${!tokenvar:-}"
   if [[ -n "$secret_value" ]]; then
-    printf '%s\n' "$secret_value" | kubectl exec -i vault-0 -n secrets --context "$(_vault_app_hub_context)" -- sh -c 'IFS= read -r VAULT_TOKEN; export VAULT_TOKEN; exec vault token revoke -self' sh >/dev/null 2>&1 || true
+    printf '%s\n' "$secret_value" | _vault_app_limited kubectl exec -i vault-0 -n secrets --context "$(_vault_app_hub_context)" -- sh -c 'IFS= read -r VAULT_TOKEN; export VAULT_TOKEN; exec vault token revoke -self' sh >/dev/null 2>&1 || { local revoke_rc=$?; secret_value=""; (( had_xtrace )) && set -x; return "$revoke_rc"; }
+  else
+    secret_value=""
+    (( had_xtrace )) && set -x
+    return 1
   fi
   secret_value=""
   if (( had_xtrace )); then set -x; fi
 }
 
 function _vault_app_token_revoke() {
-  local tokenvar="$1"
-  _vault_app_revoke_raw "$tokenvar"
+  local tokenvar="$1" which="${2:-app-cluster}" revoked_accessor="unknown"
+  if _vault_app_revoke_raw "$tokenvar"; then return 0; fi
+  _vault_app_token_accessor "$tokenvar" revoked_accessor || revoked_accessor=unknown
+  printf '[vault] WARNING: could not cancel the %s app-cluster token (accessor %s); it is read-only and ends by itself within 32 days\n' "$which" "$revoked_accessor" >&2
+  return 1
 }
 
 function _vault_app_token_lookup() {
@@ -250,7 +287,7 @@ function _vault_app_token_lookup() {
   token="${!tokenvar:-}"
   [[ -n "$token" ]] || rc=1
   if (( rc == 0 )); then
-    output=$(printf '%s\n' "$token" | kubectl exec -i vault-0 -n secrets --context "$(_vault_app_hub_context)" -- sh -c 'IFS= read -r VAULT_TOKEN; export VAULT_TOKEN; exec vault token lookup -format=json' sh 2>/dev/null) || rc=$?
+    output=$(printf '%s\n' "$token" | _vault_app_limited kubectl exec -i vault-0 -n secrets --context "$(_vault_app_hub_context)" -- sh -c 'IFS= read -r VAULT_TOKEN; export VAULT_TOKEN; exec vault token lookup -format=json' sh 2>/dev/null) || rc=$?
   fi
   token=""
   if (( rc == 0 )); then printf -v "$outvar" '%s' "$output"; fi
@@ -260,13 +297,14 @@ function _vault_app_token_lookup() {
 }
 
 function _vault_app_token_is_limited() {
-  local tokenvar="$1" lookup="" policies="" had_xtrace=0 rc=0
+  local tokenvar="$1" lookup="" policies="" identity_policies="" had_xtrace=0 rc=0
   [[ "$-" == *x* ]] && had_xtrace=1
   set +x
   _vault_app_token_lookup "$tokenvar" lookup || rc=1
   if (( rc == 0 )); then policies=$(printf '%s' "$lookup" | jq -r '.data.policies | sort | join(",")' 2>/dev/null) || rc=1; fi
-  if (( rc == 0 )) && [[ "$policies" != app-cluster-reader,default ]]; then rc=1; fi
-  lookup=""; policies=""
+  if (( rc == 0 )); then identity_policies=$(printf '%s' "$lookup" | jq -r '.data.identity_policies // [] | map(select(length > 0)) | length' 2>/dev/null) || rc=1; fi
+  if (( rc == 0 )) && { [[ "$policies" != app-cluster-reader,default ]] || [[ "$identity_policies" != 0 ]]; }; then rc=1; fi
+  lookup=""; policies=""; identity_policies=""
   if (( had_xtrace )); then set -x; fi
   return "$rc"
 }
@@ -295,7 +333,7 @@ function _vault_app_token_store() {
     error_file=$(mktemp "${TMPDIR:-/tmp}/vault-app-token-get-error.XXXXXX") || rc=1
   fi
   if (( rc == 0 )); then
-    if kubectl get secret vault-token -n secrets --context "$ctx" >/dev/null 2>"$error_file"; then
+    if _vault_app_limited kubectl get secret vault-token -n secrets --context "$ctx" >/dev/null 2>"$error_file"; then
       exists=yes
     else
       err=$(cat "$error_file" 2>/dev/null || true)
@@ -306,8 +344,8 @@ function _vault_app_token_store() {
   if (( rc == 0 )); then
     manifest=$(printf 'apiVersion: v1\nkind: Secret\nmetadata:\n  name: vault-token\n  namespace: secrets\ntype: Opaque\ndata:\n  token: %s\n' "$encoded") || rc=1
   fi
-  if (( rc == 0 )) && [[ "$exists" == yes ]]; then printf '%s\n' "$manifest" | kubectl replace -f - --context "$ctx" >/dev/null || rc=$?; fi
-  if (( rc == 0 )) && [[ "$exists" == no ]]; then printf '%s\n' "$manifest" | kubectl create -f - --context "$ctx" >/dev/null || rc=$?; fi
+  if (( rc == 0 )) && [[ "$exists" == yes ]]; then printf '%s\n' "$manifest" | _vault_app_limited kubectl replace -f - --context "$ctx" >/dev/null || rc=$?; fi
+  if (( rc == 0 )) && [[ "$exists" == no ]]; then printf '%s\n' "$manifest" | _vault_app_limited kubectl create -f - --context "$ctx" >/dev/null || rc=$?; fi
   token=""; encoded=""; manifest=""
   if (( had_xtrace )); then set -x; fi
   return "$rc"
@@ -319,7 +357,7 @@ function _vault_app_store_readback() {
   set +x
   old_encoded="${!previous_encodedvar:-}"
   error_file=$(mktemp "${TMPDIR:-/tmp}/vault-app-token-readback-error.XXXXXX") || { if (( had_xtrace )); then set -x; fi; return 1; }
-  if encoded=$(kubectl get secret vault-token -n secrets --context "$ctx" -o jsonpath='{.data.token}' 2>"$error_file" ); then
+  if encoded=$(_vault_app_limited kubectl get secret vault-token -n secrets --context "$ctx" -o jsonpath='{.data.token}' 2>"$error_file" ); then
     if [[ "$encoded" == "$(printf '%s' "${!tokenvar:-}" | base64 | tr -d '\n')" ]]; then state=new
     elif [[ "$previous_present" == no && -z "$encoded" ]]; then state=old
     elif [[ "$encoded" == "$old_encoded" ]]; then state=old
@@ -341,7 +379,7 @@ function _vault_app_sync_filter() {
 
 function _vault_app_sync_snapshot() {
   local ctx="$1" json="" output="" rc=0 filter=""
-  json=$(kubectl get externalsecrets.external-secrets.io -A --context "$ctx" -o json) || {
+  json=$(_vault_app_limited kubectl get externalsecrets.external-secrets.io -A --context "$ctx" -o json) || {
     printf '[vault] failed to snapshot ExternalSecrets on %s before the app token switch\n' "$ctx" >&2
     return 1
   }
@@ -367,7 +405,7 @@ function _vault_app_sync_verify() {
 $snapshot
 EOF
   ((${#snapshot_rules[@]} == 0)) && return 0
-  json=$(kubectl get externalsecrets.external-secrets.io -A --context "$ctx" --request-timeout=15s -o json) || {
+  json=$(_vault_app_limited kubectl get externalsecrets.external-secrets.io -A --context "$ctx" --request-timeout=15s -o json) || {
     printf '[vault] failed to read store-backed ExternalSecrets before force-sync on %s\n' "$ctx" >&2
     return 1
   }
@@ -380,11 +418,12 @@ EOF
     store_rules+=("$ns/$name|$initial_ready|$current_stamp")
     if [[ "$initial_ready" == true ]]; then ready+=("$ns/$name|$current_stamp"); fi
   done
+  sleep 1
   stamp=$(date -u +%Y%m%dT%H%M%SZ) || return 1
   _vault_app_sync_annotate "$ctx" "$stamp" "${store_rules[@]}" || return 1
   ((${#ready[@]} == 0)) && return 0
   while (( SECONDS - start < 120 )); do
-    json=$(kubectl get externalsecrets.external-secrets.io -A --context "$ctx" --request-timeout=15s -o json) || {
+    json=$(_vault_app_limited kubectl get externalsecrets.external-secrets.io -A --context "$ctx" --request-timeout=15s -o json) || {
       printf '[vault] failed to list ExternalSecrets while waiting for app token sync on %s\n' "$ctx" >&2
       return 1
     }
@@ -405,7 +444,7 @@ function _vault_app_sync_annotate() {
   shift 2
   for state in "$@"; do
     ns=${state%%/*}; name=${state#*/}; was_ready=${name#*|}; name=${name%%|*}; was_ready=${was_ready%%|*}
-    if ! kubectl annotate externalsecret "$name" -n "$ns" --context "$ctx" "force-sync=$stamp" --overwrite >/dev/null; then
+    if ! _vault_app_limited kubectl annotate externalsecret "$name" -n "$ns" --context "$ctx" "force-sync=$stamp" --overwrite >/dev/null; then
       if [[ "$was_ready" == true ]]; then
         printf '[vault] failed to force-sync ready ExternalSecret %s/%s\n' "$ns" "$name" >&2
         return 1
@@ -418,9 +457,9 @@ function _vault_app_sync_annotate() {
 function _vault_app_sync_rule_state() {
   local json="$1" ns="$2" name="$3" readyvar="$4" stampvar="$5" filter="" row="" ready_value="" stamp_value=""
   filter=$(_vault_app_sync_filter)
-  row=$(printf '%s' "$json" | jq -r --arg ns "$ns" --arg name "$name" "[$filter | select(.rule.metadata.namespace==\$ns and .rule.metadata.name==\$name)] | unique_by([.rule.metadata.namespace,.rule.metadata.name])[] | [.rule.status.refreshTime // \"\",([.rule.status.conditions[]? | select(.type==\"Ready\" and .status==\"True\")] | length > 0)] | @tsv") || return 1
+  row=$(printf '%s' "$json" | jq -r --arg ns "$ns" --arg name "$name" "[$filter | select(.rule.metadata.namespace==\$ns and .rule.metadata.name==\$name)] | unique_by([.rule.metadata.namespace,.rule.metadata.name])[] | [([.rule.status.conditions[]? | select(.type==\"Ready\" and .status==\"True\")] | length > 0),(.rule.status.refreshTime // \"\")] | @tsv") || return 1
   [[ -n "$row" ]] || return 1
-  IFS=$'\t' read -r stamp_value ready_value <<EOF
+  IFS=$'\t' read -r ready_value stamp_value <<EOF
 $row
 EOF
   printf -v "$readyvar" '%s' "$ready_value"

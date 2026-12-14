@@ -983,6 +983,7 @@ function _hostinger_ensure_vault_unseal_watchdog() {
 
 function _hostinger_reconcile_vault_cluster_store() {
   local _had_xtrace=0 _rc=0
+  _HOSTINGER_STORE_SKIPPED=0
   [[ "$-" == *x* ]] && _had_xtrace=1
   set +x
   _hostinger_reconcile_vault_cluster_store_impl || _rc=$?
@@ -997,13 +998,13 @@ function _hostinger_reconcile_vault_cluster_store_impl() {
 
   local _lookup=""
   if ! _lookup=$(kubectl --context "${_HOSTINGER_KUBE_CONTEXT}" get crd clustersecretstores.external-secrets.io 2>&1); then
-    [[ "${_lookup}" == *NotFound* ]] && return 0
+    [[ "${_lookup}" == *NotFound* ]] && { _HOSTINGER_STORE_SKIPPED=1; return 0; }
     printf '[k3s-hostinger] failed to look up ClusterSecretStore CRD: %s\n' "${_lookup}" >&2
     return 1
   fi
 
   if ! _lookup=$(kubectl --context "${_HOSTINGER_KUBE_CONTEXT}" -n secrets get deploy external-secrets 2>&1); then
-    [[ "${_lookup}" == *NotFound* ]] && return 0
+    [[ "${_lookup}" == *NotFound* ]] && { _HOSTINGER_STORE_SKIPPED=1; return 0; }
     printf '[k3s-hostinger] failed to look up External Secrets deployment: %s\n' "${_lookup}" >&2
     return 1
   fi
