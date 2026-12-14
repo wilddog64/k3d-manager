@@ -19,6 +19,7 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 
 ## Log
 
+- 2026-12-14 ~02:35Z — tw-stock child I (KGI collector) approved by the operator ("yes") and dispatched to Luna (`child-i-kgi-collector-luna`, v0.0.21). Yearly KGI password/certificate renewal page noted in the business repo stub (idea, after the deal). Waiting on the friend: years of history, MACD settings, averages, what expires yearly, OK to store the login.
 - 2026-12-14 ~02:15Z — Vault login review fixes landed (`34f29e76`; offline in both shells and against a real Vault 1.18.3; live check on Hostinger still owed). tw-stock children I, J, K rev 2 after the Neon and Fable reviews; friend approved the stock points ("可以"), answered fill = yes, averages live, which averages = open, and asked for longer history and MACD (next step, questions sent via operator). Waiting: operator approval of the server and security checks, then Luna builds child I.
 - 2026-12-14 ~01:55Z — tw-stock: operator's goal for the new Slack workspace recorded in the business repo stub: the friend reviews and approves stock-related intents there, built after the deal is signed.
 - 2026-12-14 ~01:52Z — tw-stock: operator created a separate Slack workspace for the friend's project and invited the friend. Blind reviews of the three live candle plans started (Neon and Fable; operator: "yes, add Fable too").

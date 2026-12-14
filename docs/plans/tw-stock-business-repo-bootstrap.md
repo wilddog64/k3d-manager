@@ -149,3 +149,12 @@ intents only. Orders stay out of scope; who approves them is decided if they eve
 done; the operator sees every stock intent and answer but is not asked; no secret, account detail or live price feed goes into Slack; its own bot and tokens, not Hermes; the record lives in the repo, because the free plan hides messages after about 90 days.
 
 **Until the deal:** the operator relays by hand, and the reviewed intents of the live candle plans are the first trial of the Chinese wording.
+
+## Renewing the KGI password or certificate (operator idea, 2026-12-13; not decided, only if the deal is signed)
+
+Operator: "as the cert password change yearly we should have an interface to handle this, assuming we we ill design a web interface to manage this but I am not sure as we haven't sign the deal yet".
+
+- **Today:** quotes need only the login (no certificate was used in the 2026-12-13 runs). A new password is typed with `bootstrap.sh kgi-login`; an expired one stops the collector after one refusal.
+- **Later, a web page (proposal):** the friend enters the new value, so it never passes through the operator, Claude or Slack; write-only, never shows a stored value; own sign-in; stored in the friend's Vault; one test login with a plain result;
+  a reminder about 30 days before the expiry date. The collector reads files, so it does not change.
+- **Open, for the friend:** is it the login password, the certificate, or both, and when is the next expiry? **Open, for the operator:** who may open the page, and from where.
