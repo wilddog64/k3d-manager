@@ -19,6 +19,7 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 
 ## Log
 
+- 2026-12-14 — tw-stock collector tests fail outside market hours (test's fault; collector fine, proven with a shifted clock); fix approved, spec `docs/bugs/2026-12-14-tw-stock-collector-test-fails-outside-market-hours.md`. Writer child J: 216 + 11 database tests pass after Claude corrected four test mistakes; 13 of 15 planted faults checked, one test tightened. Tax: build start Jan 4 confirmed ("sure"); 1099s = mainly 401K, stock only when sold. Hermes lsof fix approved, starts after CI.
 - 2026-12-14 — Vault timer fix landed and pushed (`03b284db`, offline_tested marked); CI on it being watched. Paper-cut A (`paper-cut-a-hook-luna`) started after it (first start refused: both edit CHANGELOG.md). B after A lands.
 - 2026-12-14 — tax-returns: operator wants to start in January; local model no-egress proof moved from k3d-manager to tax-returns (`33b7a6a`), scripts 12-18..23, operator run on m2 12-26..31, no k3d-manager release slot. Open: forms, federal only, Jan 4 dates, blocking Claude from the tax document folders.
 - 2026-12-14 ~13:35Z — paper-cut loop started (operator: "please dispatch them accordingly"; A, then B, C, D, one after another, they share files). Proof P1 done in a throwaway session without touching the operator's settings: one event per call, `"async": true` adds no delay; child A rev 5.1 being dispatched. tw-stock writer round 2 good (16 tests); round 3 = 3 small fixes, loader, SQL and restore tests.
