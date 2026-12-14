@@ -130,7 +130,7 @@ interface:
 
 ## Next step, not in this plan: indicators
 
-Friend, 2026-12-13 18:36 PST (screenshot, left edge cut off): besides MACD also 乖離率 (BIAS), 威廉指標 (Williams %R) and 布林通道 (Bollinger Bands), "參數就用常見的". Earlier: MACD 12/26/9, "大盤計畫時無法加入". Own plan after this one; all four need only
+Friend, 2026-12-13 18:36 PST: "加上 MACD 外, 再加乖離率, 威廉指標, 布林通道, 參數就用常見的": besides MACD also 乖離率 (BIAS), 威廉指標 (Williams %R) and 布林通道 (Bollinger Bands). Earlier: MACD 12/26/9, "大盤計畫時無法加入". Own plan after this one; all four need only
 the daily open, high, low, close, which child L loads back to 1999.
 
 | Indicator | Proposed setting | To confirm with the friend |
