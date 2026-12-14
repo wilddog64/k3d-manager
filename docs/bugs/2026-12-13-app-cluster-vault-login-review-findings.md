@@ -156,7 +156,8 @@ interface:
 ## Rules for the worker
 
 Write the 12 named tests first, with bodies that run the changed functions; a test that does not call them does not count. Run only the three bats files above, `shopping_cart.bats`, `shopping_cart_seed_idempotent.bats`, `provider_contract.bats`, `bats_negation_lint.bats` and
-`shellcheck -S warning` on the four scripts; not `make test` or `make test-pytest`. No bats line starts with `! `. At the end restore the pre-fix scripts once and list the red tests.
+`shellcheck -S warning` on the four scripts; not `make test` or `make test-pytest`. No bats line starts with `! `. At the end put the pre-fix scripts back temporarily, run the
+new tests, list which go red, then restore your fixed scripts. The final state is the fix.
 
 ## What NOT to do
 
