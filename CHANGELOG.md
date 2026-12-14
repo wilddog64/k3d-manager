@@ -20,6 +20,7 @@
 
 ### Fixed
 
+- Agent Activity now shows a single remainder bar for repo totals and omits the unnamed category series from Codex sessions by mode.
 - Vault root-token and unseal-key Secret writes and unseal requests now pass values through stdin without exposing them in process arguments or traces.
 - Sandbox Vault seeding now stops on unreadable target or source keys instead of overwriting them or creating fallback values.
 - **A repair is recorded before it runs, so a failed save or a crash cannot run it twice.**
