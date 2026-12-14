@@ -251,3 +251,6 @@ or lost the connection. What to show in that case is an open decision. Mock-up (
 The friend looked at a screenshot of the mock-up with today's candle and confirmed it (relayed by the operator: "my friend confirm everything looks right so we can get started"). What was shown, and is therefore the
 target: dark background; the last 60 trading days with today as the last candle; red up, green down; averages of 5, 20, 60 and 120 days; 最高 and 最低 labels with dates; above the chart the current value, the change
 in points and percent against the previous close, and 開, 高, 低, 昨收; a status with the time of the last value; a clear "連線中斷" state with the time of the last update. The moving averages include today's value.
+
+**Two logins at once (friend, relayed by the operator, 2026-12-13):** asked whether his own KGI software was logged out during our runs (09:06 to 09:20 Taipei), "he said no". So a short API login beside his own
+software is fine; a whole trading day is not yet observed, so the first live day checks it again.
