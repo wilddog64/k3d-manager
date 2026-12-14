@@ -18,7 +18,42 @@ def main(argv=None):
     listing = sub.add_parser("list")
     listing.add_argument("--days", type=int, default=14)
     listing.add_argument("--json", action="store_true")
+    harvesting = sub.add_parser("harvest")
+    harvesting.add_argument("--run", required=True)
+    harvesting.add_argument("--n", required=True)
+    adding = sub.add_parser("add")
+    adding.add_argument("--tool", required=True)
+    adding.add_argument("--sub", default="")
+    adding.add_argument("--cat", required=True)
     args = parser.parse_args(argv)
+    if args.command == "harvest":
+        try:
+            directory = papercut.store_dir(os.environ, create=False)
+            try:
+                run_number = int(args.n)
+            except ValueError:
+                run_number = 0
+            result = 0 if directory is None else papercut.harvest(args.run, run_number, directory, now=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), own_root=os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
+        except Exception:
+            result = 0
+        print("harvested {}".format(result))
+        return 0
+    if args.command == "add":
+        cat = args.cat
+        if cat not in papercut.CATS + papercut.SKILL_CATS:
+            print("invalid value")
+            return 2
+        if args.tool not in papercut.TOOLS or args.sub not in papercut.SUBS.get(args.tool, ()) + ("",):
+            print("invalid value")
+            return 2
+        try:
+            directory = papercut.store_dir(os.environ, create=True)
+            rec = papercut.build_record(v=1, ts=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), source="skill", repo="k3d-manager", tool=args.tool, sub=args.sub, cat=args.cat, exit=None, n=1, sig="", session=papercut.valid_id(os.environ.get("CLAUDE_CODE_SESSION_ID", "")), call="", run="")
+            result = "failed" if directory is None or rec is None else papercut.append(papercut.dumps(rec), directory, wait=5.0)
+        except Exception:
+            result = "failed"
+        print("papercut recorded" if result == "written" else "papercut not recorded")
+        return 0
     if args.days < 0:
         parser.error("--days must be nonnegative")
     directory = papercut.store_dir(os.environ, create=False)

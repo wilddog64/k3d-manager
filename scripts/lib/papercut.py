@@ -375,6 +375,79 @@ def append(line, directory, *, wait=0.05, dup_of=None):
         if fd is not None:
             os.close(fd)
 
+
+def count_papercuts(text):
+    heads = list(re.finditer(r"^Papercuts:[ \t]*(.*)$", text, re.M | re.I))
+    if not heads or heads[-1].group(1).strip().lower() == "none":
+        return 0
+    n = 0
+    for line in text[heads[-1].end():].split("\n")[1:]:
+        if not line.startswith("- "):
+            break
+        n += 1
+    return min(n, 5)
+
+
+def read_tail(path, max_bytes=80000):
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as f:
+        st = os.fstat(f.fileno())
+        if not stat.S_ISREG(st.st_mode):
+            return ""
+        start = max(0, st.st_size - max_bytes)
+        f.seek(max(0, start - 1))
+        data = f.read(max_bytes + 1)
+        if start:
+            if data[:1] == b"\n":
+                data = data[1:]
+            else:
+                cut = data.find(b"\n")
+                data = data[cut + 1:] if cut >= 0 else b""
+        try:
+            return data.decode("utf-8")
+        except UnicodeDecodeError:
+            return ""
+
+
+def _first_line(path):
+    data = _read_small(path)
+    return data.splitlines()[0] if data and data.splitlines() else ""
+
+
+def harvest(run_dir, n, directory, *, now, own_root):
+    try:
+        if os.path.exists(os.path.join(run_dir, "project")) or os.path.exists(os.path.join(run_dir, "spec.md")):
+            return 0
+        repo_path = _first_line(os.path.join(run_dir, "repo"))
+        if not repo_path or not is_ours(repo_path, own_root):
+            return 0
+        parts = os.path.normpath(run_dir).split(os.sep)
+        if len(parts) < 2 or not parts[-1].endswith(".run"):
+            return 0
+        version, slug = parts[-2], parts[-1][:-4]
+        if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", version) or not re.fullmatch(r"[A-Za-z0-9._-]{1,200}", slug) or ".." in slug:
+            return 0
+        if type(n) is not int or n < 1 or n > 999:
+            return 0
+        name = "last-message.md" if n == 1 else "last-message-{}.md".format(n)
+        count = count_papercuts(read_tail(os.path.join(run_dir, name)))
+        if count == 0:
+            return 0
+        if not os.path.isdir(directory):
+            safe_directory = store_dir(os.environ, create=True, own_root=own_root)
+            if safe_directory is None or os.path.abspath(safe_directory) != os.path.abspath(directory):
+                return 0
+            directory = safe_directory
+        run = "{}/{}".format(version, slug)
+        call = "lastmessage-%d" % n
+        rec = build_record(v=1, ts=now, source="report", repo="k3d-manager", tool="other", sub="", cat="reported", exit=None, n=count, sig="", session="", call=call, run=run)
+        if rec is None:
+            return 0
+        result = append(dumps(rec), directory, wait=5.0, dup_of={"source": "report", "run": run, "call": call})
+        return 1 if result == "written" else 0
+    except Exception:
+        return 0
+
 def read_records(directory):
     records, skipped = [], 0
     for name in (DATA_NAME + ".1", DATA_NAME):

@@ -13,6 +13,7 @@
 
 ### Added
 - **Paper-cut capture hook and local list.** Watched command failures and refusal markers are stored as validated, schema-only records outside the checkout; `bin/k3dm-papercut list` reads them without creating the store.
+- **Dispatch paper-cut harvest and `log-papercut` skill.** Codex worker reports store only the number of listed snags and a report pointer; fixed-word skill entries capture snags at the moment they happen.
 - `make vault-watchdog-on`, `vault-watchdog-off` and `vault-watchdog-status` turn the hub's Vault failover watchdog on or off and show its last result; refused on every Mac but the hub.
 
 - Add private bug-draft intake and an operator command to review and promote drafts.

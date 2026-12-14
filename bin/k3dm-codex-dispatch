@@ -464,6 +464,9 @@ _dispatch_worker() {
       _dispatch_log "$run" "Codex bookkeeping failed after exit code ${exit_code} was recorded"
     fi
     _dispatch_codex_usage "$log" "$version" "$slug" || true
+    if [[ ! -e "$run/project" && ! -e "$run/spec.md" && "${K3DM_PAPERCUT_ENABLED:-1}" != 0 ]]; then
+      ( "${K3DM_PAPERCUT_BIN:-$_dispatch_script_dir/k3dm-papercut}" harvest --run "$run" --n "$run_number" >/dev/null 2>&1 </dev/null & ) || true
+    fi
   fi
   return "$exit_code"
 }
@@ -1290,6 +1293,9 @@ Do not touch memory-bank/.
 Do not unset or override the K3DM_* and TMPDIR variables you were given. They keep this task's state away from the live webhook and from other tasks.
 Your last message must list every file you changed.
 EOF
+  if [[ -z "$repo" && -z "$project" && "$agent" != agy ]]; then
+    printf '%s\n' 'If you hit a snag with our own tooling, spec or gates, end your last message with a "Papercuts:" section: one line per snag, each starting "- ". Write "Papercuts: none" if there was none. Only the number of lines is recorded; do not include secrets or command output.' >>"$run/prompt.md"
+  fi
   _dispatch_prior_art "$run" "$version" "$slug" "$spec" "$role" || true
   _dispatch_detach_worker "$run" start "$worktree" "$run" "$version" "$slug" "$network" "" "" "$agent" "$model" "$model_source" </dev/null
   _dispatch_wait_for_start "$run" || _dispatch_log "$run" "worker did not acknowledge startup"

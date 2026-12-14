@@ -41,3 +41,29 @@ Use `bin/k3dm-papercut list [--days N] [--json]` to review records. Its banner m
 Capture is best effort. Nothing is recorded for stdin over 1 MiB, a lock held longer than 50 ms, another project's calls, an unusable/refused store, malformed signature key, or a command/output prefix that does not include a recognized failure or refusal. Piped commands can hide an earlier stage's exit code. A watched word inside a quoted string can cause a false record. Excluded commands are recognized at a line start (optionally indented) or after `;`, `&`, `|` or `(`; a word hidden in `$(...)`, backticks, `xargs`, `time` or a quoted `sh -c` string may be recorded.
 
 The hook inspects at most 4,096 command characters and 65,536 output characters. Claude Code may truncate displayed output after 30,000 characters; a refusal later in the output, later output from a background call, or a snag that exits 0 and prints nothing is not captured. The hook does not inspect transcripts.
+
+## Dispatch report harvest and skill
+
+A k3d-manager codex worker or reviewer can end its report with `Papercuts:` and one `- ` line per snag, or `Papercuts: none`. Harvest stores only the count (capped at five) and a pointer to the report, never its text. Reports live at `~/.local/share/k3d-manager/worktrees/<version>/<slug>.run/last-message.md` or `last-message-N.md`. Other project runs and agy runs are not harvested. Items inside fenced blocks are counted too; the pointer is the evidence to inspect locally. Harvest is best effort and the worker does not wait for it.
+
+The report parser reads at most 80,001 bytes from the end of the report, discards a partial first line at the byte boundary, and counts the last `Papercuts:` heading. Invalid UTF-8 reports are ignored.
+
+Subcommands `add` accepts: for `k3dm-codex-dispatch` `start resume land close status verify abandon prune handoff stalled open`; for `git` `commit push merge rebase pull am cherry-pick`. The other tools have none: leave `--sub` out.
+
+Install this skill with the `build-skill` flow, replacing `<repo>` with the operator's checkout:
+
+```markdown
+---
+name: log-papercut
+description: Record one snag in our own tooling, specs or gates (a command refused, a gate surprised us, a workaround was needed, a tool did something unasked) in the paper-cut store as fixed words only. Use the moment it happens, before working around it. Not for bugs to fix now (use bugfix).
+---
+## What NOT to do
+- Do not type free text, output, tokens, command arguments or file contents: the command accepts only the listed words and refuses anything else.
+- Do not fix the snag silently first. Record, then continue.
+- Do not use this instead of /bugfix when the snag is a defect you will file now.
+## Steps
+Pick the tool (k3d-manager, k3dm-codex-dispatch, k3dm-hub-deploy, k3dm-hub-promote, k3dm-repo-sync, k3dm-cloud-request, make, git, other), the subcommand if it has one (listed in the howto), and one category (refused-by-tool, pre-commit-refusal, push-protection, remote-rejected, no-such-target, command-not-found, permission-denied, file-not-found, other-failure, unexpected-effect, workaround-needed, stale-doc-or-spec). Run:
+"<repo>/bin/k3dm-papercut" add --tool <tool> --sub <subcommand-or-omit> --cat <category>
+```
+
+The skill records the Claude Code session pointer when available; it cannot say what happened. agy reports are not captured until their report path is proven.
