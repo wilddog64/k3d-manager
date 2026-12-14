@@ -128,6 +128,16 @@ interface:
   - Grafana dashboard uid tw-stock-taiex-live on the demo host
 ```
 
-## Next step, not in this plan
+## Next step, not in this plan: indicators
 
-MACD 12/26/9 on the index (friend, 2026-12-13: "2. 是"; "3. 大盤計畫時無法加入"), drag and zoom over the full history, and any other indicators the friend names. Its own plan after this one; child L loads the history for it.
+Friend, 2026-12-13 18:36 PST (screenshot, left edge cut off): besides MACD also 乖離率 (BIAS), 威廉指標 (Williams %R) and 布林通道 (Bollinger Bands), "參數就用常見的". Earlier: MACD 12/26/9, "大盤計畫時無法加入". Own plan after this one; all four need only
+the daily open, high, low, close, which child L loads back to 1999.
+
+| Indicator | Proposed setting | To confirm with the friend |
+|---|---|---|
+| MACD | 12, 26, 9 | confirmed |
+| 布林通道 | 20 days, 2 standard deviations | 20, although their own average is 21 |
+| 乖離率 | 6, 12, 24 days | programs differ (also 5, 10, 20) |
+| 威廉指標 | 14 days | programs differ in days and in scale (0 to 100, or 0 to -100) |
+
+Proof for that plan: the friend's KGI screen for one past day, with the four indicators and their settings visible; our numbers must match it. Also to settle there: drag and zoom over the full history, and how many indicator panels show at once.
