@@ -16,7 +16,7 @@ A small program on the friend's VM logs in to KGI before the market opens, recei
 ## Policy answers
 
 1. **Storing the login (operator, 2026-12-13, "sounds good"):** typed once by the operator at a hidden prompt on the VM and kept as a Kubernetes Secret (`secrets-encryption: true`), mounted as files into this pod only. The friend's own
-   Vault comes with the product stack after a contract; the program reads files, so only their source changes then. Never our hub's Vault. **The friend's OK (2026-12-14): "可以".** KGI password, once the same as the VM's, not changed yet ("還沒"); it is changed before the live step, so it is typed once.
+   Vault comes with the product stack after a contract; the program reads files, so only their source changes then. Never our hub's Vault. **The friend's OK (2026-12-14): "可以".** KGI password, once the same as the VM's, stays: the friend, 2026-12-14, "凱基密碼不好改, 可以改 VM 登入密碼嗎?" (hard to change). The VM account's password is changed instead, before the live step, so the two differ.
 2. **Refused login (operator, same answer):** stop after one refusal and wait for a person. A lost network keeps reconnecting.
 3. **Gaps (friend, 2026-12-13, "補資料"):** filled from the exchange's public page, with a note (child J).
 

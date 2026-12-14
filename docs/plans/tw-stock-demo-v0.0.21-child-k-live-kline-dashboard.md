@@ -142,7 +142,7 @@ Friend, 2026-12-14: first "無法提供, 用常用參數即可", then sent a pic
 | 布林通道 | 20 days, 2 standard deviations | drawn over the candles |
 | 乖離率 | 5, 10, 20 days | replaces our proposal of 6, 12, 24 |
 | 威廉指標 | 14 days, signal line 9 | scale 0 to -100; coloured when very high or very low; the limits look like -20 and -80, to confirm |
-| averages | 5, 20, 60, 120 days | differs from the friend's list of 5, 10, 21, 60, 120, 240, which stays until they say otherwise |
+| averages | 5, 20, 60, 120 days | not used: the friend, 2026-12-14, asked which set: "用之前說的", so 5, 10, 21, 60, 120, 240 stays |
 | 成交金額 | with averages 5, 20, 60, 120 | not asked for |
 
 Proof for that plan: values worked out independently from the published formulas for past days, and KGI's own numbers for one past day once the friend sends a picture that shows them (asked 2026-12-14). Also to settle there: drag and zoom over the full history, and how many indicator panels show at once.
