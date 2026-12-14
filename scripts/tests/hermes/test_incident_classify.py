@@ -1,4 +1,5 @@
 from hermes import incident_classify as ic
+import json
 
 
 def source(name, data=None, result="ok"):
@@ -71,6 +72,83 @@ def test_every_rule_of_every_cause():
     assert verdicts(bundle(source("app_workloads")))['app_not_ready'] == "insufficient_evidence"
 
 
+def test_redirect_loop_and_login_only_rules():
+    valid = ("page", "login", "redirect-page", "redirect-login", "redirect-loop", "redirect-broken", "down")
+    for answer in valid:
+        result = verdicts(bundle(source("reachability", {"hosts": [{"host": "a", "healthy": False,
+                                                                          "answer": answer}]}), version=3))
+        assert result["redirect_loop"] == ("supported" if answer == "redirect-loop" else "contradicted")
+        assert result["login_only"] == ("possible" if answer in ("login", "redirect-login") else "contradicted")
+    for row in ({"host": "a", "healthy": False, "answer": "unknown"},
+                {"host": "a", "healthy": False}):
+        result = verdicts(bundle(source("reachability", {"hosts": [row]}), version=3))
+        assert result["redirect_loop"] == result["login_only"] == "insufficient_evidence"
+    no_rows = verdicts(bundle(source("reachability", {"hosts": []}), version=3))
+    assert no_rows["redirect_loop"] == no_rows["login_only"] == "insufficient_evidence"
+
+    def mixed(loop_only=False, other_status=None):
+        hosts = [{"host": "loop", "healthy": False, "answer": "redirect-loop"}]
+        sources = [source("reachability", {"verdict": "single-service", "hosts": hosts})]
+        if not loop_only:
+            hosts.append({"host": "other", "healthy": False, "answer": "down"})
+            code = "200" if other_status == "up" else "503"
+            sources.append(source("local_origins", {"hosts": [{"host": "other", "code": code,
+                "transport_result": "answered"}]}))
+            sources.append(source("tunnel_ready", {"connector_status": "ready"}))
+        return bundle(*sources, version=3)
+    up = verdicts(mixed(other_status="up"))
+    assert up["redirect_loop"] == "supported" and up["tunnel_or_edge"] == "supported"
+    assert up["service_behind"] == "contradicted"
+    down = verdicts(mixed(other_status="down"))
+    assert down["redirect_loop"] == "supported" and down["tunnel_or_edge"] == "contradicted"
+    assert down["service_behind"] == "supported"
+    alone = verdicts(mixed(loop_only=True))
+    assert alone["redirect_loop"] == "supported"
+    assert alone["tunnel_or_edge"] == alone["service_behind"] == "contradicted"
+    empty_f = verdicts(bundle(source("reachability", {"hosts": [{"host": "a", "healthy": True,
+        "answer": "page"}]}), version=3))
+    assert empty_f["tunnel_or_edge"] == empty_f["service_behind"] == "insufficient_evidence"
+    assert ic.scope(bundle(source("reachability", {"verdict": "ok", "hosts": []}), version=2)) == "no_site"
+    for invalid in (1, 4):
+        rows = ic.classify(bundle(source("reachability", {"hosts": []}), version=invalid))
+        assert len(rows) == 7 and all(row["verdict"] == "insufficient_evidence" for row in rows)
+
+
+def test_six_kinds_of_failure_read_differently():
+    def complete(reach, origins, ready="ready"):
+        return bundle(source("reachability", reach), source("local_origins", {"hosts": origins}),
+                      source("tunnel_ready", {"connector_status": ready}),
+                      source("app_api", {"transport_result": "answered"}),
+                      source("app_workloads", {"total": 1, "not_ready": 0}), version=3)
+    cases = [
+        complete({"verdict": "edge-down", "hosts": [{"host": h, "healthy": False, "answer": "down"}
+            for h in ("a", "b")]}, [{"host": h, "code": "200", "transport_result": "answered"}
+            for h in ("a", "b")]),
+        complete({"verdict": "single-service", "hosts": [{"host": "a", "healthy": False, "answer": "down"}]},
+                 [{"host": "a", "code": "200", "transport_result": "answered"}]),
+        complete({"verdict": "single-service", "hosts": [{"host": "a", "healthy": False, "answer": "down"}]},
+                 [{"host": "a", "code": "503", "transport_result": "answered"}]),
+        complete({"verdict": "single-service", "hosts": [{"host": "a", "healthy": False, "answer": "redirect-loop"}]}, []),
+        complete({"verdict": "ok", "hosts": [{"host": "a", "healthy": True, "answer": "login"}]}, []),
+        bundle(source("local_origins", {"hosts": []}), source("tunnel_ready", {"connector_status": "ready"}),
+               source("app_api", {"transport_result": "answered"}),
+               source("app_workloads", {"total": 1, "not_ready": 0}), version=3),
+    ]
+    expected = [
+        ("all_sites", ["contradicted", "supported", "contradicted", "contradicted", "contradicted", "contradicted", "contradicted"]),
+        ("some_sites", ["contradicted", "supported", "contradicted", "contradicted", "contradicted", "contradicted", "contradicted"]),
+        ("some_sites", ["contradicted", "contradicted", "supported", "contradicted", "contradicted", "contradicted", "contradicted"]),
+        ("some_sites", ["contradicted", "contradicted", "contradicted", "contradicted", "contradicted", "supported", "contradicted"]),
+        ("no_site", ["contradicted", "insufficient_evidence", "insufficient_evidence", "contradicted", "contradicted", "contradicted", "possible"]),
+        ("unknown", ["supported", "insufficient_evidence", "insufficient_evidence", "contradicted", "contradicted", "insufficient_evidence", "insufficient_evidence"]),
+    ]
+    observed = []
+    for item in cases:
+        findings = ic.classify(item)
+        observed.append((ic.scope(item), [row["verdict"] for row in findings]))
+    assert observed == expected
+    assert len({json.dumps(value, sort_keys=True) for value in observed}) == 6
+
 def test_all_sites_one_site_bad_origin_and_missing_check_read_differently():
     all_down = bundle(
         source("reachability", {"verdict": "edge-down", "hosts": [
@@ -99,16 +177,16 @@ def test_all_sites_one_site_bad_origin_and_missing_check_read_differently():
     expected = [
         ("all_sites", {"check_missing": "contradicted", "tunnel_or_edge": "supported",
                        "service_behind": "contradicted", "app_cluster_unreachable": "contradicted",
-                       "app_not_ready": "contradicted"}),
+                       "app_not_ready": "contradicted", "redirect_loop": "insufficient_evidence", "login_only": "insufficient_evidence"}),
         ("some_sites", {"check_missing": "contradicted", "tunnel_or_edge": "supported",
                          "service_behind": "contradicted", "app_cluster_unreachable": "contradicted",
-                         "app_not_ready": "contradicted"}),
+                         "app_not_ready": "contradicted", "redirect_loop": "insufficient_evidence", "login_only": "insufficient_evidence"}),
         ("some_sites", {"check_missing": "contradicted", "tunnel_or_edge": "contradicted",
                          "service_behind": "supported", "app_cluster_unreachable": "contradicted",
-                         "app_not_ready": "contradicted"}),
+                         "app_not_ready": "contradicted", "redirect_loop": "insufficient_evidence", "login_only": "insufficient_evidence"}),
         ("unknown", {"check_missing": "supported", "tunnel_or_edge": "insufficient_evidence",
                      "service_behind": "insufficient_evidence", "app_cluster_unreachable": "contradicted",
-                     "app_not_ready": "contradicted"}),
+                     "app_not_ready": "contradicted", "redirect_loop": "insufficient_evidence", "login_only": "insufficient_evidence"}),
     ]
     observed = [(ic.scope(item), verdicts(item)) for item in (all_down, one_up, one_down, no_check)]
     assert observed == expected
@@ -154,7 +232,8 @@ def test_totals_and_junk_give_no_cause():
               {"schema_version": 2, "totals": buckets, "total": 160, "reported_total": 7360},
               {"schema_version": 1, "sources": complete}, {"schema_version": 99, "sources": complete}]
     expected_missing = (("reachability",), ("reachability", "local_origins", "tunnel_ready"),
-                        ("reachability", "local_origins"), ("app_api",), ("app_workloads",))
+                        ("reachability", "local_origins"), ("app_api",), ("app_workloads",),
+                        ("reachability",), ("reachability",))
     for value in values:
         rows = ic.classify(value)
         assert all(row["verdict"] == "insufficient_evidence" for row in rows)

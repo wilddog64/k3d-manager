@@ -103,7 +103,14 @@ def _facts(sensor, item):
     if sensor == "eso":
         match = re.match(r"(\d+)/(\d+) not synced", evidence)
         return {"cosign_missing": "cosign-public-key" in evidence.lower(), "few_unsynced": bool(match) and int(match.group(1)) <= 2}
+    if sensor == "reachability":
+        return {"redirect_loop": _has_redirect_loop(item)}
     return {}
+
+
+def _has_redirect_loop(item):
+    return any(isinstance(row, dict) and row.get("healthy") is False and row.get("answer") == "redirect-loop"
+               for row in (item.get("data", {}).get("hosts", []) if isinstance(item.get("data"), dict) else []))
 
 
 def _records_digest(records, reads):
@@ -158,7 +165,7 @@ def _r2_label(records):
 
 def _r2_precondition(records, _history, _state):
     reachability = _rec(records, "reachability") or {}
-    return (_status(records, "reachability") == "degraded" and
+    return (not _has_redirect_loop(reachability) and _status(records, "reachability") == "degraded" and
             reachability.get("data", {}).get("verdict") == "single-service" and
             _status(records, "node_pressure") == "healthy" and
             _status(records, "data_layer") == "healthy" and bool(_r2_label(records)))
@@ -166,7 +173,7 @@ def _r2_precondition(records, _history, _state):
 
 def _r3_precondition(records, history, _state):
     reachability = _rec(records, "reachability") or {}
-    return (_status(records, "reachability") == "degraded" and
+    return (not _has_redirect_loop(reachability) and _status(records, "reachability") == "degraded" and
             reachability.get("data", {}).get("verdict") == "edge-down" and
             _sustained(history, lambda cycle: "reachability" in cycle, 2))
 

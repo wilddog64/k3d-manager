@@ -1259,7 +1259,7 @@ def test_reachability_hosts_checked_against_config(tmp_path):
     result = reachability(lambda *_: (2, json.dumps(payload)), {}, allowed_hosts=frozenset({host}))
     assert result["data"]["failed_hosts"] == [host, "<unlisted>", "<unlisted>", "<unlisted>"]
     assert result["evidence"] == f"single-service 4/4 hosts failing: {host}, <unlisted>, <unlisted>, <unlisted>"
-    assert result["data"]["hosts"][0] == {"host": host, "healthy": False, "codes": ["502", "?"]}
+    assert result["data"]["hosts"][0] == {"host": host, "healthy": False, "codes": ["502", "?"], "answer": "unknown", "redirects": 0}  # agent-audit: allow assert-removed rows also carry answer and redirects
     pending_state = {}
     pending = reachability(lambda *_: (2, json.dumps(payload)), pending_state,
                            allowed_hosts=frozenset({host}))
@@ -1275,8 +1275,8 @@ def test_reachability_hosts_checked_against_config(tmp_path):
     ordered = reachability(lambda *_: (2, json.dumps(order)), {},
                            allowed_hosts=frozenset({"a.example.test", "b.example.test"}))
     assert ordered["data"]["hosts"] == [
-        {"host": "a.example.test", "healthy": False, "codes": []},
-        {"host": "b.example.test", "healthy": True, "codes": []}]
+        {"host": "a.example.test", "healthy": False, "codes": [], "answer": "unknown", "redirects": 0},
+        {"host": "b.example.test", "healthy": True, "codes": [], "answer": "unknown", "redirects": 0}]
     many_hosts = [{"host": host, "healthy": False, "codes": ["200"] * 12} for _ in range(25)]
     many = reachability(lambda *_: (2, json.dumps({"verdict": "edge-down", "hosts": many_hosts})),
                         {}, allowed_hosts=frozenset({host}))
@@ -1299,7 +1299,59 @@ def test_reachability_hosts_checked_against_config(tmp_path):
     assert configured_hosts(cfg) == frozenset({"a.example.test"})
     assert configured_hosts(tmp_path / "missing") == frozenset()
     assert reachability(lambda *_: (0, json.dumps({"verdict": "ok", "hosts": []})), {},
-                        allowed_hosts=frozenset({host}))["data"] == {"verdict": "ok"}  # agent-audit: allow assert-removed the healthy record now carries its verdict
+                        allowed_hosts=frozenset({host}))["data"] == {"verdict": "ok", "hosts": []}
+
+
+def test_reachability_rows_carry_answer_and_redirects_for_both_verdicts():
+    answers = ("page", "login", "redirect-page", "redirect-login", "redirect-loop", "redirect-broken", "down")
+    hosts = [f"site-{index}.example.test" for index in range(7)]
+    allowed = frozenset(hosts)
+    redirects = (True, -1, 6, "2", None, 2, 0)
+    rows = [{"host": host, "healthy": answer != "down", "codes": ["200", "bad"],
+             "answer": answer, "redirects": redirects[index]}
+            for index, (host, answer) in enumerate(zip(hosts, answers))]
+    rows[5]["answer"] = "private words"
+    rows.append("not an object")
+    expected_hosts = [
+        {"host": hosts[0], "healthy": True, "codes": ["200", "?"], "answer": "page", "redirects": 0},
+        {"host": hosts[1], "healthy": True, "codes": ["200", "?"], "answer": "login", "redirects": 0},
+        {"host": hosts[2], "healthy": True, "codes": ["200", "?"], "answer": "redirect-page", "redirects": 0},
+        {"host": hosts[3], "healthy": True, "codes": ["200", "?"], "answer": "redirect-login", "redirects": 0},
+        {"host": hosts[4], "healthy": True, "codes": ["200", "?"], "answer": "redirect-loop", "redirects": 0},
+        {"host": hosts[5], "healthy": True, "codes": ["200", "?"], "answer": "unknown", "redirects": 2},
+        {"host": hosts[6], "healthy": False, "codes": ["200", "?"], "answer": "down", "redirects": 0},
+        {"host": "<unlisted>", "healthy": False, "codes": [], "answer": "unknown", "redirects": 0},
+    ]
+    for verdict, exit_code in (("ok", 0), ("single-service", 1)):
+        payload_rows = json.loads(json.dumps(rows))
+        payload_rows[4]["healthy"] = verdict == "ok"
+        expected_verdict_hosts = json.loads(json.dumps(expected_hosts))
+        expected_verdict_hosts[4]["healthy"] = verdict == "ok"
+        if verdict != "ok":
+            expected_verdict_hosts = [expected_verdict_hosts[index] for index in (4, 6, 7, 0, 1, 2, 3, 5)]
+        result = reachability(lambda *_: (exit_code, json.dumps({"verdict": verdict, "hosts": payload_rows})),
+                              {}, threshold=0, allowed_hosts=allowed)
+        assert result["data"]["hosts"] == expected_verdict_hosts
+        if verdict == "ok":
+            assert result["data"] == {"verdict": "ok", "hosts": expected_verdict_hosts}
+        else:
+            assert result["data"]["failed_hosts"] == [hosts[4], hosts[6], "<unlisted>"]
+    one_loop = {"verdict": "single-service", "hosts": [{"host": hosts[0], "healthy": False,
+                                                             "answer": "redirect-loop"}]}
+    evidence = reachability(lambda *_: (1, json.dumps(one_loop)), {}, threshold=0, allowed_hosts=allowed)["evidence"]
+    assert evidence.endswith(f"{hosts[0]} (redirect loop)") and len(evidence) <= 200
+    seven_loops = {"verdict": "edge-down", "hosts": [{"host": host, "healthy": False,
+                                                           "answer": "redirect-loop"} for host in hosts]}
+    evidence = reachability(lambda *_: (2, json.dumps(seven_loops)), {}, threshold=0, allowed_hosts=allowed)["evidence"]
+    assert len(evidence) <= 200 and " (redirect loop)" in evidence
+    assert evidence == "edge-down 7/7 hosts failing: " + ", ".join(f"{host} (redirect loop)" for host in hosts[:4])
+    nested = {"verdict": "single-service", "hosts": [
+        {"host": "a.x.example.test", "healthy": False, "answer": "down"},
+        {"host": "x.example.test", "healthy": False, "answer": "redirect-loop"},
+        {"host": "b.x.example.test", "healthy": True, "answer": "redirect-loop"}]}
+    evidence = reachability(lambda *_: (1, json.dumps(nested)), {}, threshold=0, allowed_hosts=frozenset(
+        {"a.x.example.test", "x.example.test", "b.x.example.test"}))["evidence"]
+    assert evidence == "single-service 2/3 hosts failing: a.x.example.test, x.example.test (redirect loop)"
 
 
 def test_capture_sources_documented_set_and_mapping(monkeypatch, tmp_path):
@@ -1457,6 +1509,7 @@ def test_published_record_poll_line_and_exporter_inputs_carry_only_listed_hosts(
     monkeypatch.setattr(k3dm_hermes, "_file_app_health_bugs", lambda *_: None)
     monkeypatch.setattr(k3dm_hermes, "_publish_inventory", lambda *_: None)
     monkeypatch.setattr(k3dm_hermes, "_push_kine_metrics", lambda *_: None)
+    monkeypatch.setattr(k3dm_hermes, "_push_public_endpoints", lambda *_: None)
     monkeypatch.setattr(k3dm_hermes, "_publish_cni_ipam_metrics", lambda: None)
     monkeypatch.setattr(k3dm_hermes, "_write_heartbeat_marker", lambda *_: None)
     monkeypatch.setattr(k3dm_hermes, "_save_state", lambda *_: None)
@@ -2192,6 +2245,105 @@ def test_kine_metrics_use_dedicated_put_endpoint_and_skip_unavailable(monkeypatc
     k3dm_hermes._push_kine_metrics({"status": "unknown"})
     assert len(requests) == 1
 
+
+def test_public_endpoint_metrics_body_and_unknown_record(monkeypatch):
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    import threading
+    seen = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_PUT(self):
+            body = self.rfile.read(int(self.headers["Content-Length"]))
+            seen.append((self.command, self.path, body.decode()))
+            self.send_response(202)
+            self.end_headers()
+        def log_message(self, *_args):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    assert server.server_address[0] == "127.0.0.1", "test server must bind loopback"
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        monkeypatch.setattr(k3dm_hermes, "configured_hosts", lambda: frozenset({"listed.example.test"}))
+        monkeypatch.setattr(k3dm_hermes.time, "time", lambda: 1234)
+        monkeypatch.setenv("K3DM_VECTORDB_PUSHGATEWAY_URL", f"http://127.0.0.1:{server.server_port}/root")
+        rec = {"status": "healthy", "data": {"hosts": [
+            {"host": "listed.example.test", "answer": "login"},
+            {"host": "unlisted.example.test", "answer": "page"},
+            {"host": "listed.example.test", "answer": "unknown"}]}}
+        k3dm_hermes._push_public_endpoints(rec)
+        assert seen == [("PUT", "/root/metrics/job/k3dm-public-endpoints",
+                        'k3dm_public_endpoint_answer{host="listed.example.test",answer="login"} 1\n'
+                        'k3dm_public_endpoint_last_check_timestamp_seconds 1234\n')]
+        k3dm_hermes._push_public_endpoints({"status": "unknown", "data": rec["data"]})
+        k3dm_hermes._push_public_endpoints(None)
+        k3dm_hermes._push_public_endpoints("not a record")
+        assert len(seen) == 1
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
+def test_public_endpoint_push_failure_does_not_fail_the_poll(monkeypatch, capsys):
+    monkeypatch.setattr(k3dm_hermes, "configured_hosts", lambda: frozenset({"listed.example.test"}))
+    monkeypatch.setattr(k3dm_hermes.time, "time", lambda: 1234)
+    monkeypatch.setenv("K3DM_VECTORDB_PUSHGATEWAY_URL", "http://127.0.0.1:9")
+    monkeypatch.setattr(k3dm_hermes.urllib.request, "urlopen",
+                        lambda *_a, **_k: (_ for _ in ()).throw(OSError("refused")))
+    k3dm_hermes._push_public_endpoints({"status": "healthy", "data": {"hosts": "bad"}})
+    assert "non-fatal" in capsys.readouterr().err
+    monkeypatch.setattr(k3dm_hermes, "configured_hosts",
+                        lambda: (_ for _ in ()).throw(RuntimeError("config unavailable")))
+    k3dm_hermes._push_public_endpoints({"status": "healthy", "data": {"hosts": []}})
+    assert "non-fatal" in capsys.readouterr().err
+
+
+def test_public_endpoint_push_refusal_does_not_fail_poll_cycle(monkeypatch, tmp_path, capsys):
+    from hermes import audit
+    from hermes import docs_drift
+    # Explicit local refused endpoint; the real poll cycle calls the real push function.
+    monkeypatch.setenv("K3DM_VECTORDB_PUSHGATEWAY_URL", "http://127.0.0.1:9")
+    reach = {"sensor": "reachability", "status": "healthy", "evidence": "healthy",
+             "data": {"verdict": "ok", "hosts": "malformed"}}
+    monkeypatch.setattr(k3dm_hermes, "_refresh_index", lambda *_: None)
+    monkeypatch.setattr(k3dm_hermes, "_status_due", lambda *_: False)
+    monkeypatch.setattr(k3dm_hermes, "_run_cycle", lambda *_a, **_k: ([reach], None))
+    monkeypatch.setattr(k3dm_hermes, "_keychain_secret", lambda *_: "")
+    monkeypatch.setattr(k3dm_hermes, "_drain_approvals", lambda *_: {})
+    monkeypatch.setattr(k3dm_hermes, "token_expiry_advisory", lambda *_a, **_k: None)
+    monkeypatch.setattr(audit, "monthly_audit_advisory", lambda *_a, **_k: None)
+    monkeypatch.setattr(docs_drift, "weekly_docs_drift_advisory", lambda *_a, **_k: "quiet")
+    monkeypatch.setattr(k3dm_hermes.pager, "health_events", lambda *_: [])
+    monkeypatch.setattr(k3dm_hermes.pager, "security_events", lambda *_: [])
+    monkeypatch.setattr(k3dm_hermes.pager, "job_events", lambda *_: [])
+    monkeypatch.setattr(k3dm_hermes, "_page", lambda *_: None)
+    monkeypatch.setattr(k3dm_hermes, "_publish_status", lambda *_: True)
+    monkeypatch.setattr(k3dm_hermes, "_push_kine_metrics", lambda *_: None)
+    monkeypatch.setattr(k3dm_hermes, "_publish_health_metrics", lambda *_: None)
+    monkeypatch.setattr(k3dm_hermes, "_publish_disk_metrics", lambda: None)
+    monkeypatch.setattr(k3dm_hermes, "_publish_orbstack_metrics", lambda *_: None)
+    monkeypatch.setattr(k3dm_hermes, "_orbstack_notice", lambda *_: None)
+    monkeypatch.setattr(k3dm_hermes, "_publish_cni_ipam_metrics", lambda: None)
+    monkeypatch.setattr(k3dm_hermes, "_publish_pr_checks", lambda: None)
+    monkeypatch.setattr(k3dm_hermes, "_publish_inventory", lambda *_: None)
+    monkeypatch.setattr(k3dm_hermes, "_schedule_e2e", lambda *_: None)
+    monkeypatch.setattr(k3dm_hermes, "_save_state", lambda *_: None)
+    monkeypatch.setattr(k3dm_hermes, "_write_heartbeat_marker", lambda *_: None)
+    monkeypatch.setattr(k3dm_hermes, "_file_app_health_bugs", lambda *_: None)
+    monkeypatch.setattr(k3dm_hermes, "_drain_approvals", lambda *_: {})
+    assert k3dm_hermes._poll_cycle({}, tmp_path / "state.json", now=1000) == 0
+    assert "non-fatal" in capsys.readouterr().err
+
+    monkeypatch.setattr(k3dm_hermes, "configured_hosts",
+                        lambda: (_ for _ in ()).throw(RuntimeError("config unavailable")))
+    assert k3dm_hermes._poll_cycle({}, tmp_path / "state-config.json", now=1001) == 0
+    assert "non-fatal" in capsys.readouterr().err
+
+    monkeypatch.setattr(k3dm_hermes, "configured_hosts", lambda: frozenset())
+    assert k3dm_hermes._poll_cycle({}, tmp_path / "state-hosts.json", now=1002) == 0
+    assert "non-fatal" in capsys.readouterr().err
 
 def test_stale_acg_registration_decodes_base64_secret_data():
     def secret(server):

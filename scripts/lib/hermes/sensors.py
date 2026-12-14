@@ -560,6 +560,22 @@ def values_branch(run, argocd_run, state, token=None, expected=None, threshold=3
         return record("values_branch", "unknown", "ArgoCD status source unavailable")
 
 
+def _reachability_host_row(entry, allowed):
+    answers = ("page", "login", "redirect-page", "redirect-login", "redirect-loop", "redirect-broken", "down")
+    if not isinstance(entry, dict):
+        return {"host": UNLISTED_HOST, "healthy": False, "codes": [], "answer": "unknown", "redirects": 0}
+    value = entry.get("host")
+    host = value if isinstance(value, str) and value in allowed else UNLISTED_HOST
+    codes = entry.get("codes")
+    clean_codes = ([code if isinstance(code, str) and re.fullmatch(r"\d{3}", code) else "?"
+                    for code in codes[:10]] if isinstance(codes, list) else [])
+    redirects = entry.get("redirects")
+    redirects = redirects if isinstance(redirects, int) and not isinstance(redirects, bool) and 0 <= redirects <= 5 else 0
+    answer = entry.get("answer") if entry.get("answer") in answers else "unknown"
+    return {"host": host, "healthy": bool(entry.get("healthy")), "codes": clean_codes,
+            "answer": answer, "redirects": redirects}
+
+
 def reachability(run, state, threshold=2, allowed_hosts=None):
     try:
         code, output = run(["bin/public-endpoint-probe", "--json"], {})
@@ -567,30 +583,21 @@ def reachability(run, state, threshold=2, allowed_hosts=None):
         verdict = payload.get("verdict")
         if code == 3 or verdict not in ("ok", "single-service", "edge-down"):
             raise ValueError("invalid probe output")
+        allowed = configured_hosts() if allowed_hosts is None else allowed_hosts
+        raw_hosts = payload.get("hosts", [])
+        hosts = [_reachability_host_row(entry, allowed) for entry in raw_hosts[:20]] if isinstance(raw_hosts, list) else []
         if verdict == "ok":
             _debounced("reachability", False, threshold, state)
             return record("reachability", "healthy", "public endpoints healthy",
-                          data={"verdict": "ok"})
-        allowed = configured_hosts() if allowed_hosts is None else allowed_hosts
-        hosts = payload.get("hosts", [])
-        failed = sum(1 for host in hosts if not host.get("healthy"))
-        def checked_host(entry):
-            value = entry.get("host")
-            return value if isinstance(value, str) and value in allowed else UNLISTED_HOST
-        failed_hosts = [checked_host(host) for host in hosts if not host.get("healthy")]
+                          data={"verdict": "ok", "hosts": hosts})
+        hosts = [row for row in hosts if not row["healthy"]] + [row for row in hosts if row["healthy"]]
+        failed_hosts = [host["host"] for host in hosts if not host["healthy"]]
         status = "degraded" if _debounced("reachability", True, threshold, state) else "healthy"
-        evidence = _failing_evidence(verdict, failed, len(hosts), failed_hosts)
-        checked = []
-        ordered = [entry for entry in hosts if not entry.get("healthy")] + [
-            entry for entry in hosts if entry.get("healthy")]
-        for entry in ordered[:20]:
-            codes = entry.get("codes")
-            checked.append({"host": checked_host(entry), "healthy": bool(entry.get("healthy")),
-                            "codes": [code if isinstance(code, str) and re.fullmatch(r"\d{3}", code) else "?"
-                                      for code in codes[:10]] if isinstance(codes, list) else []})
+        names = [row["host"] + (" (redirect loop)" if row["answer"] == "redirect-loop" else "")
+                 for row in hosts if not row["healthy"]]
+        evidence = _failing_evidence(verdict, len(failed_hosts), len(hosts), names)
         return record("reachability", status, evidence,
-                      data={"verdict": verdict,
-                            "failed_hosts": failed_hosts, "hosts": checked})
+                      data={"verdict": verdict, "failed_hosts": failed_hosts, "hosts": hosts})
     except Exception:
         return record("reachability", "unknown", "public probe source unavailable")
 

@@ -67,7 +67,7 @@ def _capture_sources(record):
     elif data.get("verdict") in ("single-service", "edge-down"):
         reach = {**data, "sampled_at": sampled_at}
     else:
-        reach = {"verdict": "ok", "sampled_at": sampled_at}
+        reach = {"verdict": "ok", "sampled_at": sampled_at, **({"hosts": data["hosts"]} if isinstance(data.get("hosts"), list) else {})}
 
     def launchd():
         facts = _host_probes._launchd("cloudflare-tunnel")
@@ -774,6 +774,27 @@ def _push_kine_metrics(record):
         print(f"Kine metrics push skipped (non-fatal): {exc}", file=sys.stderr)
 
 
+def _push_public_endpoints(record):
+    if not isinstance(record, dict) or record.get("status") == "unknown":
+        return
+    try:
+        allowed = configured_hosts()
+        valid = {"page", "login", "redirect-page", "redirect-login", "redirect-loop", "redirect-broken", "down"}
+        data = record.get("data")
+        rows = data.get("hosts", []) if isinstance(data, dict) else []
+        lines = [f'k3dm_public_endpoint_answer{{host="{row["host"]}",answer="{row["answer"]}"}} 1'
+                 for row in rows if isinstance(rows, list) and isinstance(row, dict) and
+                 row.get("host") in allowed and row.get("answer") in valid]
+        lines.append(f"k3dm_public_endpoint_last_check_timestamp_seconds {time.time()}")
+        body = ("\n".join(lines) + "\n").encode()
+        base = os.environ.get("K3DM_VECTORDB_PUSHGATEWAY_URL", "http://localhost:19094").rstrip("/")
+        request = urllib.request.Request(f"{base}/metrics/job/k3dm-public-endpoints", data=body,
+                                         method="PUT", headers={"Content-Type": "text/plain; charset=utf-8"})
+        urllib.request.urlopen(request, timeout=5).close()
+    except Exception as exc:
+        print(f"Public endpoint metrics push skipped (non-fatal): {exc}", file=sys.stderr)
+
+
 _INDEX_RESULTS = ("success", "noop", "paused", "failed")
 
 
@@ -1276,6 +1297,7 @@ def _poll_cycle(state, state_path, now=None, status_runner=_status_run):
             ) + "; " + app_health_filed.get("push", "")))
     _publish_status(records, state)
     _push_kine_metrics(next((item for item in records if item.get("sensor") == "kine"), None))
+    _push_public_endpoints(next((item for item in records if item.get("sensor") == "reachability"), None))
     _publish_health_metrics(state.get("index_ref"))
     _publish_disk_metrics()
     _publish_orbstack_metrics(state, now)

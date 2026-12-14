@@ -67,3 +67,28 @@
   run grep -F -- 'return "${_acg_rules_failed}"' "${plugin}"
   [ "${status}" -eq 0 ]
 }
+
+@test "one looping site has its own ten-minute alert and stale values cannot fire it" {
+  rules="${BATS_TEST_DIRNAME}/../../etc/prometheus/rules/public-endpoints.yaml"
+  [ -f "${rules}" ]
+  python3 - "${rules}" <<'PY'
+import sys
+import yaml
+path = sys.argv[1]
+with open(path, encoding="utf-8") as stream:
+    current = yaml.safe_load(stream)
+def rules(doc):
+    return [rule for group in doc["spec"]["groups"] for rule in group["rules"]]
+current_rules = {rule["alert"]: rule for rule in rules(current)}
+loop = current_rules["PublicEndpointRedirectLoop"]
+assert loop["expr"] == 'k3dm_public_endpoint_answer{answer="redirect-loop"} == 1 and on() (time() - k3dm_public_endpoint_last_check_timestamp_seconds) < 1200'
+assert loop["for"] == "10m"
+assert loop["labels"] == {"severity": "critical", "cluster": "hub"}
+assert "{{ $labels.host }}" in loop["annotations"]["summary"]
+assert "redirect loop" in loop["annotations"]["summary"]
+down = current_rules["PublicEndpointDown"]
+assert (down["expr"], down["for"], down["labels"]) == (
+    'probe_success{job=~".*blackbox.*"} == 0', "5m", {"severity": "critical", "cluster": "hub"})
+assert "on()" in loop["expr"] and "< 1200" in loop["expr"]
+PY
+}

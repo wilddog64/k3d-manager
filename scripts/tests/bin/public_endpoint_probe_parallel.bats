@@ -65,7 +65,7 @@ case "$h" in h1.test) /bin/sleep 0.6; printf 200;; h2.test) /bin/sleep 0.3; prin
 B
   _probe --samples 2 --min-ok 2 --json
   [ "$status" -eq 1 ]
-  [ "$output" = '{"verdict":"single-service","samples":2,"min_ok":2,"hosts":[{"host":"h1.test","ok":2,"total":2,"codes":["200","200"],"healthy":true},{"host":"h2.test","ok":0,"total":2,"codes":["502","502"],"healthy":false},{"host":"h3.test","ok":2,"total":2,"codes":["403","403"],"healthy":true}]}' ]
+  [ "$output" = '{"verdict":"single-service","samples":2,"min_ok":2,"hosts":[{"host":"h1.test","ok":2,"total":2,"codes":["200","200"],"healthy":true,"answer":"page","redirects":0},{"host":"h2.test","ok":0,"total":2,"codes":["502","502"],"healthy":false,"answer":"down","redirects":0},{"host":"h3.test","ok":2,"total":2,"codes":["403","403"],"healthy":true,"answer":"login","redirects":0}]}' ]
 }
 
 @test "a failed, silent or cut short request is one 000 and all hosts failing is edge-down" {
@@ -75,7 +75,7 @@ case "$h" in h1.test) printf 000; exit 28;; h2.test) exit 6;; h3.test) printf 20
 B
   _probe --samples 2 --min-ok 1 --json
   [ "$status" -eq 2 ]
-  [ "$output" = '{"verdict":"edge-down","samples":2,"min_ok":1,"hosts":[{"host":"h1.test","ok":0,"total":2,"codes":["000","000"],"healthy":false},{"host":"h2.test","ok":0,"total":2,"codes":["000","000"],"healthy":false},{"host":"h3.test","ok":0,"total":2,"codes":["000","000"],"healthy":false},{"host":"h4.test","ok":0,"total":2,"codes":["000","000"],"healthy":false}]}' ]
+  [ "$output" = '{"verdict":"edge-down","samples":2,"min_ok":1,"hosts":[{"host":"h1.test","ok":0,"total":2,"codes":["000","000"],"healthy":false,"answer":"down","redirects":0},{"host":"h2.test","ok":0,"total":2,"codes":["000","000"],"healthy":false,"answer":"down","redirects":0},{"host":"h3.test","ok":0,"total":2,"codes":["000","000"],"healthy":false,"answer":"down","redirects":0},{"host":"h4.test","ok":0,"total":2,"codes":["000","000"],"healthy":false,"answer":"down","redirects":0}]}' ]
 }
 
 @test "a request that never reports is a probe failure, not an outage" {

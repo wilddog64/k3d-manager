@@ -63,6 +63,34 @@ data:
           "fieldConfig": { "defaults": { "custom": { "drawStyle": "stepped", "spanNulls": true }, "min": 0, "max": 2 }, "overrides": [] },
           "options": { "legend": { "displayMode": "list", "placement": "right" }, "tooltip": { "mode": "multi" } },
           "targets": [ { "expr": "hermes_sensor_status", "legendFormat": "{{sensor}} ({{status}}): {{evidence}}", "refId": "A" } ]
+        },
+        {
+          "id": 7, "type": "table", "title": "What each public site answers",
+          "gridPos": { "h": 8, "w": 16, "x": 0, "y": 24 },
+          "fieldConfig": { "defaults": {}, "overrides": [
+            { "matcher": { "id": "byName", "options": "Answer" }, "properties": [
+              { "id": "custom.cellOptions", "value": { "type": "color-text" } },
+              { "id": "mappings", "value": [ { "type": "value", "options": {
+                "page": { "text": "Page", "color": "green" },
+                "login": { "text": "Asks for login (service behind not proven)", "color": "gray" },
+                "redirect-page": { "text": "Redirects to page", "color": "green" },
+                "redirect-login": { "text": "Redirects to a login (service behind not proven)", "color": "gray" },
+                "redirect-loop": { "text": "Redirect loop", "color": "red" },
+                "redirect-broken": { "text": "Redirect ends badly", "color": "orange" },
+                "down": { "text": "Down", "color": "red" }
+              } } ] }
+            ] }
+          ] },
+          "options": { "showHeader": true },
+          "targets": [ { "expr": "max by (host, answer) (k3dm_public_endpoint_answer)", "format": "table", "instant": true, "refId": "A" } ],
+          "transformations": [ { "id": "organize", "options": { "renameByName": { "host": "Site", "answer": "Answer" }, "excludeByName": { "Time": true, "Value": true, "__name__": true, "job": true, "instance": true } } } ]
+        },
+        {
+          "id": 8, "type": "stat", "title": "Minutes since the last public check",
+          "gridPos": { "h": 8, "w": 8, "x": 16, "y": 24 },
+          "fieldConfig": { "defaults": { "unit": "m", "color": { "mode": "thresholds" }, "thresholds": { "steps": [ { "color": "green", "value": null }, { "color": "orange", "value": 45 }, { "color": "red", "value": 90 } ] } }, "overrides": [] },
+          "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "colorMode": "value", "graphMode": "none" },
+          "targets": [ { "expr": "max((time() - k3dm_public_endpoint_last_check_timestamp_seconds) / 60)", "instant": true, "refId": "A" } ]
         }
       ]
     }

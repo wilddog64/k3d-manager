@@ -519,3 +519,46 @@ PY
   echo "$output"; [ "${status}" -eq 0 ]
   [[ "${output}" == *"ok"* ]]
 }
+
+@test "Hermes dashboard panels 7 and 8 show public answers and check age without changing panels 1-6" {
+  dashboard="${BATS_TEST_DIRNAME}/../../etc/argocd/platform-ops/grafana-dashboard-hermes.yaml"
+  [ -f "${dashboard}" ]
+  python3 - "${dashboard}" <<'PY'
+import json
+import sys
+import yaml
+path = sys.argv[1]
+with open(path, encoding="utf-8") as stream:
+    current_doc = yaml.safe_load(stream)
+current = json.loads(current_doc["data"]["hermes.json"])
+panels = {panel["id"]: panel for panel in current["panels"]}
+assert set(panels) == set(range(1, 9))
+assert len(panels) == len(current["panels"])
+before = [
+    [1, "stat", "Active incident", [0, 0, 6, 5], ["sum(hermes_incident_active) or vector(0)"]],
+    [2, "stat", "Minutes since last poll", [6, 0, 6, 5], ["max((time() - hermes_last_poll_timestamp_seconds) / 60)"]],
+    [3, "stat", "Degraded sensors", [12, 0, 6, 5], ["count(hermes_sensor_status{status=\"degraded\"}) or vector(0)"]],
+    [4, "stat", "Unknown sensors", [18, 0, 6, 5], ["count(hermes_sensor_status{status=\"unknown\"}) or vector(0)"]],
+    [5, "table", "Current Hermes findings", [0, 5, 24, 10], ["hermes_sensor_status"]],
+    [6, "timeseries", "Sensor status history", [0, 15, 24, 9], ["hermes_sensor_status"]],
+]
+assert [[panel["id"], panel["type"], panel["title"], [panel["gridPos"][key] for key in "xywh"],
+         [target["expr"] for target in panel["targets"]]] for panel in current["panels"][:6]] == before
+assert panels[7]["targets"][0]["expr"] == "max by (host, answer) (k3dm_public_endpoint_answer)"
+assert panels[8]["targets"][0]["expr"] == "max((time() - k3dm_public_endpoint_last_check_timestamp_seconds) / 60)"
+for panel_id in (2, 8):
+    assert panels[panel_id]["fieldConfig"]["defaults"]["thresholds"] == {"steps": [
+        {"color": "green", "value": None}, {"color": "orange", "value": 45}, {"color": "red", "value": 90}]}
+override = next(item for item in panels[7]["fieldConfig"]["overrides"]
+                if item["matcher"] == {"id": "byName", "options": "Answer"})
+props = {item["id"]: item["value"] for item in override["properties"]}
+assert props["custom.cellOptions"] == {"type": "color-text"}
+mapping = props["mappings"][0]["options"]
+expected = {"page": ("Page", "green"), "login": ("Asks for login (service behind not proven)", "gray"),
+            "redirect-page": ("Redirects to page", "green"),
+            "redirect-login": ("Redirects to a login (service behind not proven)", "gray"),
+            "redirect-loop": ("Redirect loop", "red"), "redirect-broken": ("Redirect ends badly", "orange"),
+            "down": ("Down", "red")}
+assert {key: (mapping[key]["text"], mapping[key]["color"]) for key in expected} == expected
+PY
+}

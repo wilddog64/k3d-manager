@@ -42,6 +42,37 @@ def test_failure_schema_is_one_shape():
     assert "hunter2" not in json.dumps(rows)
 
 
+def test_answer_is_kept_and_junk_dropped_in_the_bundle(tmp_path, monkeypatch):
+    hosts = [{"host": "a.example.test", "healthy": False, "answer": "redirect-loop", "redirects": 5},
+             {"host": "b.example.test", "healthy": True, "answer": "private words", "redirects": 6},
+             {"host": "a.example.test", "healthy": True, "answer": "login", "redirects": True}]
+    source = [("reachability", lambda: {"verdict": "single-service", "hosts": hosts})]
+    capture_id = ic.capture_once(tmp_path / "captures", T0,
+                                 {"sensor": "manual", "status": "unknown", "verdict": None},
+                                 source, ALLOWED)
+    folder = tmp_path / "captures" / capture_id
+    bundle = json.loads((folder / "bundle.json").read_text())
+    reach = next(row for row in bundle["sources"] if row["name"] == "reachability")
+    assert bundle["schema_version"] == 3
+    assert reach["data"]["hosts"] == [
+        {"host": "a.example.test", "healthy": False, "answer": "redirect-loop", "redirects": 5},
+        {"host": "b.example.test", "healthy": True},
+        {"host": "a.example.test", "healthy": True, "answer": "login"}]
+    report = (folder / "report.md").read_text()
+    assert "- a.example.test (redirect loop):" in report
+
+    # A healthy manual capture must carry its public host rows through _capture_sources.
+    import importlib.machinery
+    import importlib.util
+    root = Path(__file__).resolve().parents[3]
+    loader = importlib.machinery.SourceFileLoader("k3dm_hermes_capture_test", str(root / "bin" / "k3dm-hermes"))
+    spec = importlib.util.spec_from_loader("k3dm_hermes_capture_test", loader)
+    module = importlib.util.module_from_spec(spec)
+    loader.exec_module(module)
+    healthy = {"status": "healthy", "sampled_at": "2026-12-14T00:00:00Z",
+               "data": {"verdict": "ok", "hosts": [hosts[1]]}}
+    assert module._capture_sources(healthy)[0][1]() == {
+        "verdict": "ok", "sampled_at": "2026-12-14T00:00:00Z", "hosts": [hosts[1]]}
 def test_validators_drop_unlisted_values():
     row = ic.collect([("reachability", lambda: {"verdict": "edge-down\nx", "hosts": [
         {"host": "a.example.test", "healthy": False, "codes": ["200", "20x", "503"]},
@@ -439,8 +470,8 @@ def test_bundle_and_report_carry_causes_and_drop_unlisted_values(monkeypatch, tm
                              {"sensor": "manual", "status": "unknown", "verdict": None},
                              ic.collect([(name, lambda data=data: data) for name, data in raw_sources],
                                         1797206400, {"listed.example.test"}), 1797206400)
-    assert bundle["schema_version"] == 2 and bundle["scope"] == "some_sites"
-    assert len(bundle["findings"]) == 5
+    assert bundle["schema_version"] == 3 and bundle["scope"] == "some_sites"
+    assert len(bundle["findings"]) == 7  # agent-audit: allow assert-removed schema 3 has seven causes
     rows_by_name = {}
     for row in bundle["sources"]:
         rows_by_name.setdefault(row["name"], []).append(row["data"])
@@ -468,7 +499,9 @@ def test_bundle_and_report_carry_causes_and_drop_unlisted_values(monkeypatch, tm
         "- tunnel_or_edge: insufficient_evidence (not checked: local_origins, tunnel_ready)\n"
         "- service_behind: insufficient_evidence (not checked: local_origins)\n"
         "- app_cluster_unreachable: insufficient_evidence (not checked: app_api)\n"
-        "- app_not_ready: insufficient_evidence (not checked: app_workloads)\n")
+        "- app_not_ready: insufficient_evidence (not checked: app_workloads)\n"
+        "- redirect_loop: insufficient_evidence\n"
+        "- login_only: insufficient_evidence\n")
     assert report.endswith(expected_report_end)
     assert report.index("- reachability: ok") < report.index("## Likely causes")
     schema_one = dict(report_bundle, schema_version=1)

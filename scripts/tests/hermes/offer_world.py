@@ -79,7 +79,7 @@ class World:
         monkeypatch.setattr(hermes, "_keychain_secret", lambda service: (
             "" if drain_mode == "nosecret" and service == hermes.APPROVAL_DRAIN_SERVICE else "tok"))
         monkeypatch.setattr(repairs, "_keychain_secret", lambda *_: "stub-credential")
-        for name in ("_refresh_index", "_publish_status", "_push_kine_metrics", "_publish_health_metrics",
+        for name in ("_refresh_index", "_publish_status", "_push_kine_metrics", "_push_public_endpoints", "_publish_health_metrics",
                      "_publish_disk_metrics", "_publish_orbstack_metrics", "_orbstack_notice",
                      "_publish_cni_ipam_metrics", "_publish_pr_checks", "_publish_inventory",
                      "_schedule_e2e", "_write_heartbeat_marker", "_slack_config_notification",

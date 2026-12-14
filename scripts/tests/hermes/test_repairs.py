@@ -62,6 +62,37 @@ def test_r2_fires_on_single_service_with_healthy_substrate():
     assert repairs.propose(r2_records("edge-down"), state()) == []
 
 
+def test_no_restart_is_offered_for_a_redirect_loop():
+    r2_control = r2_records()
+    r2_control[0]["data"]["hosts"] = [{"host": "prometheus.3ai-talk.org", "healthy": False,
+                                          "answer": "redirect-broken"}]
+    r2_loop = copy.deepcopy(r2_control)
+    r2_loop[0]["data"]["hosts"][0]["answer"] = "redirect-loop"
+    assert [offer["key"] for offer in repairs.propose(r2_control, state())] == ["r2"]
+    r2_state = state()
+    r2_offer = repairs.propose(r2_control, r2_state)[0]
+    assert repairs.propose(r2_loop, r2_state) == []
+    assert r2_offer["action_id"] not in r2_state["pending_repairs"]
+    healthy_loop = copy.deepcopy(r2_control)
+    healthy_loop[0]["data"]["hosts"][0] = {"host": "prometheus.3ai-talk.org", "healthy": True,
+                                             "answer": "redirect-loop"}
+    assert [offer["key"] for offer in repairs.propose(healthy_loop, state())] == ["r2"]
+
+    r3_control = [record("reachability", "degraded", data={"verdict": "edge-down",
+        "failed_hosts": [], "hosts": [{"host": "a.example.test", "healthy": False, "answer": "redirect-broken"}]})]
+    history = [["reachability"], ["reachability"]]
+    r3_state = state(history)
+    r3_offer = repairs.propose(r3_control, r3_state)[0]
+    assert r3_offer["key"] == "r3"
+    r3_loop = copy.deepcopy(r3_control)
+    r3_loop[0]["data"]["hosts"][0]["answer"] = "redirect-loop"
+    assert repairs.propose(r3_loop, r3_state) == []
+    assert r3_offer["action_id"] not in r3_state["pending_repairs"]
+    healthy_loop = copy.deepcopy(r3_control)
+    healthy_loop[0]["data"]["hosts"][0] = {"host": "a.example.test", "healthy": True,
+                                             "answer": "redirect-loop"}
+    assert [offer["key"] for offer in repairs.propose(healthy_loop, state(history))] == ["r3"]
+
 def test_r2_command_uses_the_ingress_label_mapping():
     host = "prometheus.3ai-talk.org"
     original = repairs.PORT_FORWARD_LABELS[host]

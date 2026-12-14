@@ -66,6 +66,9 @@ Exit codes:
   1  some, but not all, hosts unhealthy (verdict: single-service)
   2  all hosts unhealthy (verdict: edge-down)
   3  usage/config error
+
+Answers:
+  page, login, redirect-page, redirect-login, redirect-loop, redirect-broken, down
 EOF
 }
 
@@ -127,13 +130,49 @@ fi
 
 declare -a _pep_host_ok=()
 declare -a _pep_host_codes=()
+declare -a _pep_host_answer=()
+declare -a _pep_host_redirects=()
 
 _pep_h_idx=0
 for _pep_host in "${_pep_hosts[@]}"; do
   _pep_host_ok[_pep_h_idx]=0
   _pep_host_codes[_pep_h_idx]=""
+  _pep_host_answer[_pep_h_idx]=down
+  _pep_host_redirects[_pep_h_idx]=0
   _pep_h_idx=$((_pep_h_idx + 1))
 done
+
+function _public_endpoint_probe_follow() {
+  local idx="$1" host="$2" output rc=0 code redirects answer
+  output="$(curl -s -L --max-redirs 5 --proto '=https' --proto-redir '=https' --max-time 5 -o /dev/null -w '%{http_code} %{num_redirects}' -- "https://${host}/" 2>/dev/null)" || rc=$?
+  code="${output%% *}"
+  redirects="${output#* }"
+  [[ "${code}" =~ ^[0-9]{3}$ ]] || code=000
+  [[ "${redirects}" =~ ^[0-5]$ ]] || redirects=0
+  case "$rc:$code" in
+    47:*) answer=redirect-loop ;;
+    0:2??) answer=redirect-page ;;
+    0:401|0:403) answer=redirect-login ;;
+    *) answer=redirect-broken ;;
+  esac
+  printf '%s %s %s %s %s\n' "$idx" "$rc" "$code" "$redirects" "$answer"
+}
+
+function _public_endpoint_probe_follow_round() {
+  local idx=0 host
+  for host in "${_pep_hosts[@]}"; do
+    if [[ "${_pep_follow_indexes[$idx]:-}" == 1 ]]; then
+      _public_endpoint_probe_follow "$idx" "$host" &
+    fi
+    idx=$((idx + 1))
+  done
+  wait
+}
+
+function _public_endpoint_probe_is_healthy() {
+  local idx="$1"
+  [[ "${_pep_host_ok[$idx]}" -ge "${_pep_min_ok}" && "${_pep_host_answer[$idx]}" != redirect-loop ]]
+}
 
 function _public_endpoint_probe_sample() {
   local code
@@ -169,13 +208,44 @@ for ((_pep_s = 1; _pep_s <= _pep_samples; _pep_s++)); do
   fi
 done
 
+# Follow healthy hosts whose last successful sample was a redirect.
+declare -a _pep_follow_indexes=()
+_pep_h_idx=0
+for _pep_host in "${_pep_hosts[@]}"; do
+  if [[ "${_pep_host_ok[$_pep_h_idx]}" -ge "${_pep_min_ok}" ]]; then
+    _pep_last_ok="$(printf '%s' "${_pep_host_codes[$_pep_h_idx]}" | awk -F, '{for(i=NF;i>0;i--) if($i ~ /^(2[0-9][0-9]|3[0-9][0-9]|401|403)$/){print $i; exit}}')"
+    case "${_pep_last_ok}" in
+      2??) _pep_host_answer[_pep_h_idx]=page ;;
+      401|403) _pep_host_answer[_pep_h_idx]=login ;;
+      3??) _pep_follow_indexes[_pep_h_idx]=1 ;;
+    esac
+  fi
+  _pep_h_idx=$((_pep_h_idx + 1))
+done
+_pep_follow_expected=0
+for ((_pep_h_idx = 0; _pep_h_idx < ${#_pep_hosts[@]}; _pep_h_idx++)); do
+  [[ "${_pep_follow_indexes[$_pep_h_idx]:-}" == 1 ]] && _pep_follow_expected=$((_pep_follow_expected + 1))
+done
+if [[ "${_pep_follow_expected}" -gt 0 ]]; then
+  _pep_follow_answers=0
+  while read -r _pep_fidx _pep_frc _pep_fcode _pep_fredirects _pep_fanswer; do
+    _pep_follow_answers=$((_pep_follow_answers + 1))
+    _pep_host_answer[_pep_fidx]="${_pep_fanswer}"
+    _pep_host_redirects[_pep_fidx]="${_pep_fredirects}"
+  done < <(_public_endpoint_probe_follow_round)
+  if [[ "${_pep_follow_answers}" -ne "${_pep_follow_expected}" ]]; then
+    echo "incomplete redirect follow: ${_pep_follow_answers} of ${_pep_follow_expected} requests reported" >&2
+    exit 3
+  fi
+fi
+
 _pep_healthy_count=0
 _pep_unhealthy_count=0
 declare -a _pep_unhealthy_hosts=()
 
 _pep_h_idx=0
 for _pep_host in "${_pep_hosts[@]}"; do
-  if [[ "${_pep_host_ok[_pep_h_idx]}" -ge "${_pep_min_ok}" ]]; then
+  if _public_endpoint_probe_is_healthy "${_pep_h_idx}"; then
     _pep_healthy_count=$((_pep_healthy_count + 1))
   else
     _pep_unhealthy_count=$((_pep_unhealthy_count + 1))
@@ -202,8 +272,8 @@ if [[ "${_pep_json}" -eq 1 ]]; then
     [[ "${_pep_h_idx}" -gt 0 ]] && _pep_out+=","
     _pep_codes_json="$(printf '%s' "${_pep_host_codes[_pep_h_idx]}" | awk -F, '{for(i=1;i<=NF;i++){printf (i>1?",":"") "\"" $i "\""}}')"
     _pep_host_healthy=false
-    [[ "${_pep_host_ok[_pep_h_idx]}" -ge "${_pep_min_ok}" ]] && _pep_host_healthy=true
-    _pep_out+="{\"host\":\"${_pep_host}\",\"ok\":${_pep_host_ok[_pep_h_idx]},\"total\":${_pep_samples},\"codes\":[${_pep_codes_json}],\"healthy\":${_pep_host_healthy}}"
+    _public_endpoint_probe_is_healthy "${_pep_h_idx}" && _pep_host_healthy=true
+    _pep_out+="{\"host\":\"${_pep_host}\",\"ok\":${_pep_host_ok[_pep_h_idx]},\"total\":${_pep_samples},\"codes\":[${_pep_codes_json}],\"healthy\":${_pep_host_healthy},\"answer\":\"${_pep_host_answer[_pep_h_idx]}\",\"redirects\":${_pep_host_redirects[_pep_h_idx]}}"
     _pep_h_idx=$((_pep_h_idx + 1))
   done
   _pep_out+="]}"
@@ -212,10 +282,10 @@ else
   echo "=== Public endpoint probe (${_pep_samples} samples, min-ok ${_pep_min_ok}, interval ${_pep_interval}s) ==="
   _pep_h_idx=0
   for _pep_host in "${_pep_hosts[@]}"; do
-    if [[ "${_pep_host_ok[_pep_h_idx]}" -ge "${_pep_min_ok}" ]]; then
-      printf '  OK   %-32s %d/%d  [%s]\n' "${_pep_host}" "${_pep_host_ok[_pep_h_idx]}" "${_pep_samples}" "${_pep_host_codes[_pep_h_idx]}"
+    if _public_endpoint_probe_is_healthy "${_pep_h_idx}"; then
+      printf '  OK   %-32s %d/%d  [%s] %s\n' "${_pep_host}" "${_pep_host_ok[_pep_h_idx]}" "${_pep_samples}" "${_pep_host_codes[_pep_h_idx]}" "${_pep_host_answer[_pep_h_idx]}"
     else
-      printf '  FAIL %-32s %d/%d  [%s]\n' "${_pep_host}" "${_pep_host_ok[_pep_h_idx]}" "${_pep_samples}" "${_pep_host_codes[_pep_h_idx]}"
+      printf '  FAIL %-32s %d/%d  [%s] %s\n' "${_pep_host}" "${_pep_host_ok[_pep_h_idx]}" "${_pep_samples}" "${_pep_host_codes[_pep_h_idx]}" "${_pep_host_answer[_pep_h_idx]}"
     fi
     _pep_h_idx=$((_pep_h_idx + 1))
   done

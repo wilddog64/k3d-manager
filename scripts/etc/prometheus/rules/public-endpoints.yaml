@@ -10,6 +10,15 @@ spec:
     - name: public.endpoints
       interval: 60s
       rules:
+        - alert: PublicEndpointRedirectLoop
+          expr: k3dm_public_endpoint_answer{answer="redirect-loop"} == 1 and on() (time() - k3dm_public_endpoint_last_check_timestamp_seconds) < 1200
+          for: 10m
+          labels:
+            severity: critical
+            cluster: hub
+          annotations:
+            summary: "Public endpoint {{ $labels.host }} is stuck in a redirect loop"
+            description: "{{ $labels.host }} has redirected repeatedly for 10 minutes; visitors cannot open the site."
         - alert: PublicEndpointDown
           expr: probe_success{job=~".*blackbox.*"} == 0
           for: 5m

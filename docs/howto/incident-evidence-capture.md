@@ -38,5 +38,7 @@ and `/tmp/k3d-manager-tunnel-vault.err`. Override them with `K3DM_HERMES_CAPTURE
 `K3DM_HERMES_CAPTURE_SSH_LOG`, and `K3DM_HERMES_CAPTURE_SSH_VAULT_LOG`. Set
 `K3DM_HERMES_INCIDENT_DIR` to change the capture root.
 
-Capture is read-only apart from writing its private evidence folder. Redirect chains belong to
-later investigation work (C).
+Capture is read-only apart from writing its private evidence folder. Schema 3 also keeps
+what each public site answered and how many redirects it made, names redirect loops in the report, and adds
+two causes: `redirect_loop` means a public site redirects without end, and `login_only` means a site
+only asked for a login, so the service behind it is not proven. Schema 2 bundles remain readable.

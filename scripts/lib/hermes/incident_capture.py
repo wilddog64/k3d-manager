@@ -7,7 +7,7 @@ import os
 import re
 import stat
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 MAX_CAPTURES = 3
 FOLLOWUP_SECONDS = 900
 COOLDOWN_SECONDS = 3600
@@ -79,6 +79,10 @@ def _schema(name, data, allowed):
                 row = {"host": host}
                 if isinstance(item.get("healthy"), bool):
                     row["healthy"] = item["healthy"]
+                if item.get("answer") in ("page", "login", "redirect-page", "redirect-login", "redirect-loop", "redirect-broken", "down"):
+                    row["answer"] = item["answer"]
+                if _integer(item.get("redirects"), 0, 5):
+                    row["redirects"] = item["redirects"]
                 codes = item.get("codes")
                 if isinstance(codes, list):
                     row["codes"] = [c if isinstance(c, str) and re.fullmatch(r"\d{3}", c) else "?" for c in codes[:10]]
@@ -221,7 +225,8 @@ def render_report(bundle):
         lines.append(f"- {row['name']}: {row['collection_result']}{suffix}")
         for host in row.get("data", {}).get("hosts", []):
             if host.get("healthy") is False:
-                lines.append(f"  - {host['host']}: {', '.join(host.get('codes', []))}")
+                suffix = " (redirect loop)" if host.get("answer") == "redirect-loop" else ""
+                lines.append(f"  - {host['host']}{suffix}: {', '.join(host.get('codes', []))}")
     lines.extend(["", "## Likely causes", f"Scope: {bundle.get('scope', 'unknown')}"])
     for finding in bundle.get("findings", []):
         line = f"- {finding.get('cause', 'unknown')}: {finding.get('verdict', 'insufficient_evidence')}"
