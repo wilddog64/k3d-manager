@@ -56,7 +56,6 @@ approved after it is refused once and offered again).
 - `scripts/lib/hermes/sensors.py`
 - `scripts/tests/hermes/test_hermes.py`
 - `scripts/tests/hermes/test_incident_capture.py`
-- `CHANGELOG.md`
 
 ## Acceptance
 
@@ -78,7 +77,7 @@ interface:
 
 ## Definition of Done
 
-Both tests green and red on the unfixed `sensors.py`; `scripts/tests/hermes/` green; `make lint-python` green; CHANGELOG line under v1.50.0.
+Both tests green and red on the unfixed `sensors.py`; `scripts/tests/hermes/` green; `make lint-python` green. The coordinator adds the CHANGELOG line after landing (the file is in another open dispatch).
 
 ## What NOT to Do
 
