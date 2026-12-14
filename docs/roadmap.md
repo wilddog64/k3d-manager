@@ -864,6 +864,8 @@ the automatic paper-cut loop (spec to come: `docs/plans/v1.50.0-paper-cut-loop.m
 
 **Confirmed (operator, 2026-12-14):** incident investigation children B and C also stay in v1.50.0, not a later release: "We don't want to keep delaying plans. Finishing at this release so we don't have any burden".
 
+**Scope closed (operator, 2026-12-14: "Yes for all"):** no new work enters v1.50.0 from this date, except urgent (P0, P1) and security bugs and fixes that an in-flight plan needs.
+
 ### Candidate milestone — v1.51.0
 
 Moved to v1.53.0 (operator, groom 2026-12-13): the node-tunnel fault drill; it had come in on 2026-12-12 while this release was full.

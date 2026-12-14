@@ -11,8 +11,8 @@
 **Parent:** `docs/plans/v1.50.0-autonomous-incident-investigation.md` (enabling work: children B and C build on it)
 **Repo / branch:** `k3d-manager`, `k3d-manager-v1.50.0`
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch`
-**Intent approval words:** pending
-**Intent approved:** pending
+**Intent approval words:** "Yes for all" (2026-12-14, to Claude's numbered list: the checks for the capture fix, B and C including the new redirect alert; an endless redirect counts as down with that alert; Hermes may read from Hostinger whether Kubernetes answers and how many apps are not ready, up to three times per outage)
+**Intent approved:** operator, 2026-12-14
 
 ## Symptom
 
