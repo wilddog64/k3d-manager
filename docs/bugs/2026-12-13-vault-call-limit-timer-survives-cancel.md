@@ -1,11 +1,12 @@
 # A finished Vault call can wait its full 60 seconds, and then fails the app-cluster login switch
 
-**Status:** OPEN — cause proven, fix dispatched to Luna 2026-12-14
+**Status:** LANDED — 2026-12-14, `03b284db`; offline tests pass in both shells, the new tests fail on the old line
 **Priority:** P2 (proposed; security track: the code stores the app clusters' Vault login; it fails before any change)
 **Introduced by:** 34f29e76
 **Should have been caught by:** offline test
 **Introducing change reviewed:** yes (both)
-**Waiting on:** fix running — since 2026-12-14
+**Waiting on:** scheduled run — since 2026-12-14 (CI on the pushed branch)
+**Fix commit:** `03b284db378dbf58b1e30eae65c06be22e896bc9`
 **Branch:** `k3d-manager-v1.50.0`
 **Intent approved:** operator, 2026-12-14
 **Intent approval words:** "approved", to: a finished command returns at once even if its timer refuses to stop, and a command that really hangs is still cut off; no cluster is touched
