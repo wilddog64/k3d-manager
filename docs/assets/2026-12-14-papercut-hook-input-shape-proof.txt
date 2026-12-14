@@ -1,0 +1,168 @@
+Paper-cut loop, owed proof P1: Claude Code hook input shape (structure only, no values)
+
+host: m4 (macOS 26), 2026-12-14, Claude Code 2.1.346, model claude-haiku-5-5, print mode (claude -p), by Claude
+how: a temporary hook loaded with --settings from a scratch file (no user, project or local settings: --setting-sources ''), scratch git folder.
+     ~/.claude/settings.json was not changed, so nothing had to be installed or removed by the operator.
+     The hook wrote key paths, types, string lengths and yes/no answers. 'probe' is the label of a fixed test command.
+
+1. One event per call (one Bash matcher on PostToolUse and on PostToolUseFailure):
+   true           PostToolUse         stdin bytes 760
+   false          PostToolUseFailure  stdin bytes 707
+   make_missing   PostToolUseFailure  stdin bytes 794
+   refusal_exit0  PostToolUse         stdin bytes 845
+   refusal_exit1  PostToolUseFailure  stdin bytes 813
+   background     PostToolUse         stdin bytes 1027
+   big_output     PostToolUse         stdin bytes 31037
+   timeout        PostToolUseFailure  stdin bytes 766
+   subagent       PostToolUse         stdin bytes 863
+   9 calls, 9 events. A call that exits non-zero fires only PostToolUseFailure; exit 0 fires only PostToolUse.
+
+2. Keys (path type length):
+   PostToolUse / true
+     context_window.context_window_size int
+     cwd str 71
+     duration_ms int
+     effort.level str 6
+     hook_event_name str 11
+     model str 16
+     permission_mode str 7
+     prompt_id str 36
+     session_id str 36
+     tool_input.command str 4
+     tool_input.description str 8
+     tool_name str 4
+     tool_response.interrupted bool
+     tool_response.isImage bool
+     tool_response.noOutputExpected bool
+     tool_response.stderr str 0
+     tool_response.stdout str 0
+     tool_use_id str 30
+     transcript_path str 145
+   PostToolUseFailure / false
+     context_window.context_window_size int
+     cwd str 71
+     duration_ms int
+     effort.level str 6
+     error str 11
+     hook_event_name str 18
+     is_interrupt bool
+     model str 16
+     permission_mode str 7
+     prompt_id str 36
+     session_id str 36
+     tool_input.command str 5
+     tool_input.description str 9
+     tool_name str 4
+     tool_use_id str 30
+     transcript_path str 145
+   PostToolUse / background
+     context_window.context_window_size int
+     cwd str 71
+     duration_ms int
+     effort.level str 6
+     hook_event_name str 11
+     model str 16
+     permission_mode str 7
+     prompt_id str 36
+     session_id str 36
+     tool_input.command str 16
+     tool_input.description str 29
+     tool_input.run_in_background bool
+     tool_name str 4
+     tool_response.backgroundOutputPath str 155
+     tool_response.backgroundTaskId str 9
+     tool_response.interrupted bool
+     tool_response.isImage bool
+     tool_response.noOutputExpected bool
+     tool_response.stderr str 0
+     tool_response.stdout str 0
+     tool_use_id str 30
+     transcript_path str 145
+   PostToolUse / big_output
+     context_window.context_window_size int
+     cwd str 71
+     duration_ms int
+     effort.level str 6
+     hook_event_name str 11
+     model str 16
+     permission_mode str 7
+     prompt_id str 36
+     session_id str 36
+     tool_input.command str 31
+     tool_input.description str 37
+     tool_name str 4
+     tool_response.interrupted bool
+     tool_response.isImage bool
+     tool_response.noOutputExpected bool
+     tool_response.persistedOutputPath str 166
+     tool_response.persistedOutputSize int
+     tool_response.stderr str 0
+     tool_response.stdout str 30000
+     tool_use_id str 30
+     transcript_path str 145
+   PostToolUseFailure / timeout
+     context_window.context_window_size int
+     cwd str 71
+     duration_ms int
+     effort.level str 6
+     error str 40
+     hook_event_name str 18
+     is_interrupt bool
+     model str 16
+     permission_mode str 7
+     prompt_id str 36
+     session_id str 36
+     tool_input.command str 7
+     tool_input.description str 19
+     tool_input.timeout int
+     tool_name str 4
+     tool_use_id str 30
+     transcript_path str 145
+   PostToolUse / subagent
+     agent_id str 17
+     agent_type str 15
+     context_window.context_window_size int
+     cwd str 71
+     duration_ms int
+     effort.level str 6
+     hook_event_name str 11
+     model str 16
+     permission_mode str 7
+     prompt_id str 36
+     session_id str 36
+     tool_input.command str 18
+     tool_input.description str 24
+     tool_name str 4
+     tool_response.interrupted bool
+     tool_response.isImage bool
+     tool_response.noOutputExpected bool
+     tool_response.stderr str 0
+     tool_response.stdout str 13
+     tool_use_id str 30
+     transcript_path str 145
+
+3. Yes/no answers:
+   error_first_line_is_Exit_code_N: true=no, false=yes, make_missing=yes, refusal_exit0=no, refusal_exit1=yes, background=no, big_output=no, timeout=yes, subagent=no
+   session_id_shape: true=yes, false=yes, make_missing=yes, refusal_exit0=yes, refusal_exit1=yes, background=yes, big_output=yes, timeout=yes, subagent=yes
+   tool_use_id_shape: true=yes, false=yes, make_missing=yes, refusal_exit0=yes, refusal_exit1=yes, background=yes, big_output=yes, timeout=yes, subagent=yes
+   session_id_equals_env: true=yes, false=yes, make_missing=yes, refusal_exit0=yes, refusal_exit1=yes, background=yes, big_output=yes, timeout=yes, subagent=yes
+   cwd_in_checkout: true=yes, false=yes, make_missing=yes, refusal_exit0=yes, refusal_exit1=yes, background=yes, big_output=yes, timeout=yes, subagent=yes
+   interrupted_key: true=yes, false=no, make_missing=no, refusal_exit0=yes, refusal_exit1=no, background=yes, big_output=yes, timeout=no, subagent=yes
+   agent_id_key: true=no, false=no, make_missing=no, refusal_exit0=no, refusal_exit1=no, background=no, big_output=no, timeout=no, subagent=yes
+   refusal_in_stdout: true=no, false=no, make_missing=no, refusal_exit0=yes, refusal_exit1=no, background=no, big_output=no, timeout=no, subagent=no
+   refusal_in_error: true=no, false=no, make_missing=no, refusal_exit0=no, refusal_exit1=yes, background=no, big_output=no, timeout=no, subagent=no
+
+4 and 5. Delay (seconds from the tool call to its result, calls 2 and 3 of three; the first call has about 4 s of start-up in every run):
+   hook 'exit 0' without reading stdin      0.07  0.07   no error shown
+   hook that sleeps 6 s, normal             6.10  6.10   the call WAITS for the hook
+   hook that sleeps 20 s, "timeout": 3      3.09  3.10   cut off at the timeout, call result normal, no error shown
+   hook that sleeps 6 s, "async": true      0.05  0.07   the call does NOT wait; the hook still got its input
+
+6. A hook that exits at once without reading stdin: calls normal, no error shown, also for the 1.5 MiB output call.
+7. Background call: PostToolUse at once, with tool_response.backgroundTaskId; its later output is not in the hook input.
+   Interrupted call: NOT probed (print mode cannot be interrupted by hand). Key names seen: tool_response.interrupted (success), is_interrupt (failure), both bool.
+8. A subagent's Bash call carries the parent's session_id (same tag) and has agent_id and agent_type.
+9. 1.5 MiB output: stdin was 31037 bytes, tool_response.stdout cut to 30,000 characters, the rest in a file named by tool_response.persistedOutputPath; the call did not fail.
+   python3 in the hook's PATH was not the pyenv shim in this run (it depends on how Claude is started, so the template keeps the real interpreter path).
+
+Limits: print mode, one machine, one version. The interactive session is checked by child A's live check E2.

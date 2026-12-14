@@ -19,6 +19,7 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 
 ## Log
 
+- 2026-12-14 ~13:35Z — paper-cut loop started (operator: "please dispatch them accordingly"; A, then B, C, D, one after another, they share files). Proof P1 done in a throwaway session without touching the operator's settings: one event per call, `"async": true` adds no delay; child A rev 5.1 being dispatched. tw-stock writer round 2 good (16 tests); round 3 = 3 small fixes, loader, SQL and restore tests.
 - 2026-12-14 ~13:05Z — operator decided: the paper-cut loop (A to D) stays in v1.50.0 and the release may take longer ("we can slow on v1.50.0 release"). Order unchanged: after Thursday, security rest first, then alert intake B, then paper-cut A to D. Hermes lsof fix: intent approval still open.
 - 2026-12-14 ~13:00Z — docs drift B E3 PASSED: one Slack message from the hub; plan marked live_verified. Open decisions: paper-cut to v1.51.0, Hermes lsof fix intent.
 - 2026-12-14 ~13:10Z — v1.50.0 live checks ("start checks"): bug draft helper PASSED (marked live_verified); docs drift E2 PASSED (E3, one Slack post, is the operator's); incident capture E2 works but found a P2: scheduled Hermes has no `/usr/sbin` in its path, so automatic captures lack the tunnel's health (`docs/bugs/2026-12-14-hermes-capture-cannot-find-lsof-on-its-schedule.md`, spec ready, intent pending). Repair offers A to C wait for a real fault.
