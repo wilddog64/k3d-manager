@@ -1,0 +1,31 @@
+Proofs for incident investigation children B and C, and for the capture-never-closes bug.
+Claude, host m4, macOS 26.5.2, 2026-12-14 19:31-19:40 UTC. No live cluster was read. The public sites got one ordinary GET each.
+
+1. /usr/bin/curl 8.7.1 against a local stub:
+   curl -s -L --max-redirs 5 -o /dev/null -w '%{http_code} %{num_redirects} %{exitcode}'
+   self loop          302 5 47   rc=47
+   two-address loop   302 5 47   rc=47
+   one hop, then 200  200 1 0    rc=0
+   direct 200         200 0 0    rc=0
+   direct 401         401 0 0    rc=0
+   one hop, then 502  502 1 0    rc=0
+   redirect to file:// with --proto-redir =https,http   302 1 1   rc=1
+
+2. kubectl v1.37.4 with --request-timeout=5s, a scratch kubeconfig and a made-up token:
+   server               get --raw /readyz                      get deployments -A -o json
+   203.0.113.1 (none)   rc=1  5 s  "Unable to connect to the server: context deadline exceeded"   rc=1 25 s
+   closed local port    rc=1  0 s  "The connection to the server 127.0.0.1:18879 was refused - did you specify the right host or port?"
+   stub answering 401   rc=1  0 s  "error: You must be logged in to the server (the server has asked for the client to provide credentials)"
+   stub answering 500   rc=1  0 s  "Error from server (InternalError): an error on the server ("") has prevented the request from succeeding"
+   unknown name         rc=1  0 s  "Unable to connect to the server: dial tcp: lookup nothing.invalid: no such host"
+   unknown context      rc=1  0 s  "error: context "missing" does not exist"
+   stdout was empty every time, and every failure exits 1. "kubectl get <kind>" retries discovery five times, so it takes
+   25 s where "get --raw" takes 5 s: B uses --raw only.
+
+3. Public sites, plain answer -> answer after redirects:
+   grafana 302 -> 200 (1 redirect); keycloak 302 -> 200 (2); argocd 200; frontend 200;
+   prometheus 401; alertmanager 401; webhook 401. No site loops today.
+
+4. Six separate outages one day apart, each followed by three healthy readings over two hours, replayed through the landed
+   sensors.reachability and incident_capture.capture_advisory:
+   outage 1 captured, 2 captured, 3 captured, 4 budget, 5 budget, 6 budget; "active" stays True and "ok_since" is never set.
