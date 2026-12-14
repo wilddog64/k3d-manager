@@ -19,6 +19,7 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 
 ## Log
 
+- 2026-12-14 ~01:15Z — tw-stock: live index data from KGI proven on the demo VM (two operator runs in market hours): every index once per 5 s, TAIEX = `IX0001`, values x100. Probe counting mistake fixed (types arrive as numbers). Next: one short run for the day open/high/low reply, then the live-candle mock-up.
 - 2026-12-14 ~00:50Z — Friend's router: port 443 was the SSL VPN page, moved to another port by the owner; 443, 80 and 3000 no longer answer from outside (checked once). Bug doc VERIFIED; suggested an unused WAN interface for the VPN page. CI green on the root token fix.
 - 2026-12-14 ~00:30Z — Infinitary repo read (docs only, nothing installed): card kinds, quota pace wording, "why only you" and a line for heavy runs kept as one ideas row for the t-rex mock-up after Thursday.
 - 2026-12-14 ~00:22Z — Root token argv fix LANDED `bda9c334` (1,070 tests green, 12 of 12 breakages caught, real Vault unsealed; Claude wrote the tests, Luna's two rounds had none that ran the code). CI green on the seeder overwrite fix. Operator approved the Vault login review fixes (old login in Kubernetes mode: leave and warn): dispatched to Luna, blocks the hub update. Friend says 443 is closed; rechecked 16:08 PST, the DrayTek login page still answers; 3000 does not. Ideas: t-rex limits trend, machines panel, "your turn" card, separate Slack workspace with the friend.
