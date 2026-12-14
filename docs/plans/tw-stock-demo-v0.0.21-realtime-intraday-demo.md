@@ -14,6 +14,7 @@ start (Mono's real x86_64 test runs there first; 2 CPUs: keep the stack lean, e.
 **Operator decision (2026-12-08):** "yes, do that in tw-stock-demo but keep the orignal non-realtime." (OOB project: plan
 stub, no ideas row)
 **Intent approved:** (pending)
+**Live candle children (2026-12-13):** I `tw-stock-demo-v0.0.21-child-i-kgi-collector.md`, J `tw-stock-demo-v0.0.21-child-j-index-live-writer.md`, K `tw-stock-demo-v0.0.21-child-k-live-kline-dashboard.md`; built in that order
 **Repo / branch:** `wilddog64/tw-stock-demo`; branch `v0.0.21` from `main` after v0.0.20 merges
 **Parent idea:** Stage 1 of tw-stock-demo `docs/future-broker-integration.md` (broker API as a market-data source,
 read-only)
