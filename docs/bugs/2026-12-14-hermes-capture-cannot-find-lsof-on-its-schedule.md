@@ -1,11 +1,11 @@
 # Scheduled Hermes cannot read the tunnel's health: `lsof` is not in its path
 
-**Status:** OPEN — cause proven on the hub, fix spec ready, intents approved
+**Status:** LANDED 82da7647 (2026-12-14); offline checks done, one capture on the hub owed after its next update
 **Priority:** P2
 **Introduced by:** e04a6aac
 **Should have been caught by:** spec
 **Introducing change reviewed:** yes (both)
-**Waiting on:** dispatch — since 2026-12-14
+**Waiting on:** live check — since 2026-12-14
 **Branch:** `k3d-manager-v1.50.0`
 **Intent approved:** operator, 2026-12-14
 **Intent approval words:** "approved both", to: the tunnel reading works with the path scheduled Hermes has (no hub touched), and one more capture after the next hub update
