@@ -57,6 +57,7 @@ def _CAPTURE_ROOT():
 
 def _capture_sources(record):
     from hermes import incident_capture
+    from hermes import incident_sources
     from host_status import probes as _host_probes
 
     data = record.get("data")
@@ -85,13 +86,29 @@ def _capture_sources(record):
         return lambda: incident_capture.log_facts(
             os.path.expanduser(os.environ.get(env_name, default)))
 
+    context = os.environ.get("K3DM_HERMES_APP_CONTEXT", "")
     return [("reachability", lambda: reach), ("tunnel_launchd", launchd),
             ("tunnel_ready", connector),
             ("tunnel_log", log_source("K3DM_HERMES_CAPTURE_TUNNEL_LOG",
                                        "~/.local/share/k3d-manager/k3s-aws/logs/cloudflare-tunnel.log")),
             ("ssh_tunnel_log", log_source("K3DM_HERMES_CAPTURE_SSH_LOG", "/tmp/k3d-manager-tunnel.err")),
             ("ssh_tunnel_vault_log", log_source("K3DM_HERMES_CAPTURE_SSH_VAULT_LOG",
-                                                  "/tmp/k3d-manager-tunnel-vault.err"))]
+                                                  "/tmp/k3d-manager-tunnel-vault.err")),
+            ("local_origins", lambda: incident_sources.local_origins(
+                _origin_run, record, incident_sources.origins())),
+            ("app_api", lambda: incident_sources.app_api(_origin_run, context)),
+            ("app_workloads", lambda: incident_sources.app_workloads(_origin_run, context))]
+
+
+def _origin_run(command, timeout):
+    """Run bounded incident reads with the configured app-cluster kubeconfig."""
+    env = os.environ.copy()
+    kubeconfig = os.environ.get("K3DM_HERMES_APP_KUBECONFIG")
+    if kubeconfig:
+        env["KUBECONFIG"] = kubeconfig
+    result = subprocess.run(command, capture_output=True, text=True, env=env,
+                            timeout=timeout, check=False, stdin=subprocess.DEVNULL)
+    return result.returncode, result.stdout, result.stderr
 
 
 def _next_quota_reset(now):

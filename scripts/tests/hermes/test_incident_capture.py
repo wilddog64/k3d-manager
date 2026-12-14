@@ -414,6 +414,80 @@ def test_post_write_prune_failure_reaches_state(tmp_path, monkeypatch):
     assert "prune_warning" not in state["incident_capture"] and len(os.listdir(root)) == 20
 
 
+def test_bundle_and_report_carry_causes_and_drop_unlisted_values(monkeypatch, tmp_path):
+    hosts = [{"host": "listed.example.test", "healthy": False}]
+    local_rows = [{"host": "secret.example.test", "code": "200", "exit_status": 0,
+                   "transport_result": "answered"},
+                  {"host": "listed.example.test", "code": "abcd", "exit_status": 0,
+                   "transport_result": "private error", "text": "private error"}]
+    local_rows.extend({"host": "listed.example.test", "code": "200", "exit_status": 0,
+                       "transport_result": "answered"} for _ in range(23))
+    raw_sources = [
+        ("reachability", {"verdict": "single-service", "hosts": hosts}),
+        ("local_origins", {"hosts": local_rows}),
+        ("app_api", {"exit_status": 0, "transport_result": "answered", "stderr": "private"}),
+        ("app_workloads", {"exit_status": 0, "transport_result": "answered", "total": 100001,
+                            "not_ready": 0, "text": "private"}),
+        ("app_workloads", {"exit_status": 0, "transport_result": "answered", "total": True,
+                            "not_ready": 0}),
+        ("app_workloads", {"exit_status": 0, "transport_result": "answered", "total": 1,
+                            "not_ready": -1}),
+        ("app_workloads", {"exit_status": 0, "transport_result": "private error", "total": 100000,
+                            "not_ready": 0}),
+    ]
+    bundle = ic.build_bundle("cap-20261214T000000Z", "cap-20261214T000000Z", 1,
+                             {"sensor": "manual", "status": "unknown", "verdict": None},
+                             ic.collect([(name, lambda data=data: data) for name, data in raw_sources],
+                                        1797206400, {"listed.example.test"}), 1797206400)
+    assert bundle["schema_version"] == 2 and bundle["scope"] == "some_sites"
+    assert len(bundle["findings"]) == 5
+    rows_by_name = {}
+    for row in bundle["sources"]:
+        rows_by_name.setdefault(row["name"], []).append(row["data"])
+    assert rows_by_name["app_api"] == [{"exit_status": 0, "transport_result": "answered"}]
+    assert rows_by_name["app_workloads"] == [
+        {"exit_status": 0, "transport_result": "answered", "not_ready": 0},
+        {"exit_status": 0, "transport_result": "answered", "not_ready": 0},
+        {"exit_status": 0, "transport_result": "answered", "total": 1},
+        {"exit_status": 0, "total": 100000, "not_ready": 0}]
+    local_data = rows_by_name["local_origins"][0]
+    assert len(local_data["hosts"]) == 20
+    assert local_data["hosts"][0] == {"host": "<unlisted>", "code": "200", "exit_status": 0,
+                                      "transport_result": "answered"}
+    assert local_data["hosts"][1] == {"host": "listed.example.test", "code": "?", "exit_status": 0}
+    assert "secret.example.test" not in str(bundle) and "private error" not in str(bundle)
+
+    report_sources = ic.collect([("reachability", lambda: {"verdict": "single-service",
+        "hosts": [{"host": "listed.example.test", "healthy": False}]})], 1797206400,
+        {"listed.example.test"})
+    report_bundle = ic.build_bundle("cap-20261214T000002Z", "cap-20261214T000002Z", 1,
+        {"sensor": "manual", "status": "unknown", "verdict": None}, report_sources, 1797206400)
+    report = ic.render_report(report_bundle)
+    expected_report_end = ("## Likely causes\nScope: some_sites\n"
+        "- check_missing: contradicted\n"
+        "- tunnel_or_edge: insufficient_evidence (not checked: local_origins, tunnel_ready)\n"
+        "- service_behind: insufficient_evidence (not checked: local_origins)\n"
+        "- app_cluster_unreachable: insufficient_evidence (not checked: app_api)\n"
+        "- app_not_ready: insufficient_evidence (not checked: app_workloads)\n")
+    assert report.endswith(expected_report_end)
+    assert report.index("- reachability: ok") < report.index("## Likely causes")
+    schema_one = dict(report_bundle, schema_version=1)
+    schema_one.pop("scope")
+    schema_one.pop("findings")
+    assert "Scope: unknown" in ic.render_report(schema_one)
+
+    monkeypatch.setattr("hermes.incident_classify.classify", lambda _bundle: (_ for _ in ()).throw(RuntimeError()))
+    root = tmp_path / "captures"
+    capture_id = ic.capture_once(root, 1797206400,
+        {"sensor": "manual", "status": "unknown", "verdict": None},
+        [("reachability", lambda: {"verdict": "ok", "hosts": []})],
+        {"listed.example.test"})
+    capture_dir = root / capture_id
+    assert (capture_dir / "bundle.json").is_file() and (capture_dir / "report.md").is_file()
+    saved = json.loads((capture_dir / "bundle.json").read_text())
+    assert saved["findings"] == [] and saved["scope"] == "unknown"
+
+
 @pytest.mark.parametrize("initial, offsets, expected", [
     ({"captures": -2}, [0, 900, 1800, 2700], ["captured", "captured", "captured", "budget"]),
     ({"captures": 99}, [0], ["budget"]),

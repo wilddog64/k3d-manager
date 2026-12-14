@@ -1318,9 +1318,33 @@ def test_capture_sources_documented_set_and_mapping(monkeypatch, tmp_path):
     healthy = {"status": "healthy", "sampled_at": "2026-12-12T00:00:00Z", "data": {"verdict": "ok"}}
     sources = k3dm_hermes._capture_sources(healthy)
     assert [name for name, _ in sources] == ["reachability", "tunnel_launchd", "tunnel_ready",
-                                            "tunnel_log", "ssh_tunnel_log", "ssh_tunnel_vault_log"]
+                                            "tunnel_log", "ssh_tunnel_log", "ssh_tunnel_vault_log",
+                                            "local_origins", "app_api", "app_workloads"]
+    source_calls = []
+    def record_origin(argv, timeout):
+        source_calls.append((argv, timeout))
+        if "/readyz" in argv:
+            return 0, "ok", ""
+        return 0, '{"items":[]}', ""
+    monkeypatch.setattr(k3dm_hermes, "_origin_run", record_origin)
+    monkeypatch.setenv("K3DM_HERMES_APP_CONTEXT", "ubuntu-hostinger")
+    mapped = dict(k3dm_hermes._capture_sources(healthy))
+    assert mapped["app_api"]() == {"exit_status": 0, "transport_result": "answered"}
+    assert mapped["app_workloads"]() == {"exit_status": 0, "transport_result": "answered",
+                                         "total": 0, "not_ready": 0}
+    assert source_calls == [
+        (["kubectl", "--context", "ubuntu-hostinger", "get", "--raw", "/readyz",
+          "--request-timeout=5s"], 8),
+        (["kubectl", "--context", "ubuntu-hostinger", "get", "--raw",
+          "/apis/apps/v1/namespaces/shopping-cart-apps/deployments?limit=100",
+          "--request-timeout=5s"], 8)]
+    monkeypatch.delenv("K3DM_HERMES_APP_CONTEXT")
+    source_calls.clear()
+    mapped = dict(k3dm_hermes._capture_sources(healthy))
+    assert mapped["app_api"]() is None and mapped["app_workloads"]() is None
+    assert source_calls == []
     assert sources[0][1]() == {"verdict": "ok", "sampled_at": healthy["sampled_at"]}
-    for _name, source in sources[3:]:
+    for _name, source in sources[3:6]:
         assert source()["matches"]["connection_refused"] == 1
 
     monkeypatch.delenv("K3DM_HERMES_CAPTURE_TUNNEL_LOG")
@@ -1366,6 +1390,22 @@ def test_capture_sources_documented_set_and_mapping(monkeypatch, tmp_path):
     monkeypatch.setattr(probes, "_launchd", lambda _name: subprocess.run([]))
     rows = incident_capture.collect(k3dm_hermes._capture_sources(healthy)[1:2], 1, frozenset())
     assert rows[0]["collection_result"] == "error" and rows[0]["error_class"] == "AssertionError"
+
+
+def test_origin_run_uses_private_kubeconfig_and_bounded_process(monkeypatch):
+    import subprocess
+    calls = []
+    monkeypatch.setenv("K3DM_HERMES_APP_KUBECONFIG", "/private/kubeconfig")
+    def fake_run(command, **kwargs):
+        calls.append((command, kwargs))
+        return SimpleNamespace(returncode=1, stdout="", stderr="refused")
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    assert k3dm_hermes._origin_run(["kubectl", "get", "--raw", "/readyz"], 8) == (1, "", "refused")
+    command, kwargs = calls[0]
+    assert command == ["kubectl", "get", "--raw", "/readyz"]
+    assert kwargs["env"]["KUBECONFIG"] == "/private/kubeconfig"
+    assert kwargs["timeout"] == 8 and kwargs["capture_output"] and kwargs["text"]
+    assert kwargs["check"] is False and kwargs["stdin"] == subprocess.DEVNULL
 
 
 def test_published_record_poll_line_and_exporter_inputs_carry_only_listed_hosts(monkeypatch, tmp_path, capsys):

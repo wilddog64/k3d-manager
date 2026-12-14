@@ -7,7 +7,7 @@ import os
 import re
 import stat
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 MAX_CAPTURES = 3
 FOLLOWUP_SECONDS = 900
 COOLDOWN_SECONDS = 3600
@@ -101,6 +101,29 @@ def _schema(name, data, allowed):
         if data.get("connector_status") in ("ready", "zero"): out["connector_status"] = data["connector_status"]
         if _integer(data.get("ready_payload_status"), 0, 999): out["ready_payload_status"] = data["ready_payload_status"]
         if _integer(data.get("ready_connections"), 0, 100000): out["ready_connections"] = data["ready_connections"]
+    elif name in ("app_api", "app_workloads"):
+        if data.get("exit_status") is None or _integer(data.get("exit_status"), -255, 255):
+            if "exit_status" in data: out["exit_status"] = data["exit_status"]
+        if data.get("transport_result") in ("answered", "not_configured", "refused", "timed_out",
+                                                "not_resolved", "unauthorised", "server_error", "other"):
+            out["transport_result"] = data["transport_result"]
+        for key in ("total", "not_ready"):
+            if _integer(data.get(key), 0, 100000): out[key] = data[key]
+    elif name == "local_origins":
+        hosts = data.get("hosts")
+        if isinstance(hosts, list):
+            clean = []
+            for item in hosts[:20]:
+                if not isinstance(item, dict): continue
+                row = {"host": _host(item.get("host"), allowed)}
+                code = item.get("code")
+                row["code"] = code if isinstance(code, str) and re.fullmatch(r"\d{3}", code) else "?"
+                if item.get("exit_status") is None or _integer(item.get("exit_status"), -255, 255):
+                    if "exit_status" in item: row["exit_status"] = item["exit_status"]
+                if item.get("transport_result") in ("answered", "refused", "timed_out", "other"):
+                    row["transport_result"] = item["transport_result"]
+                clean.append(row)
+            if clean: out["hosts"] = clean
     elif name in ("tunnel_log", "ssh_tunnel_log", "ssh_tunnel_vault_log"):
         for key, lo, hi in (("size_bytes", 0, 2**63 - 1), ("scanned_bytes", 0, LOG_SCAN_BYTES)):
             if _integer(data.get(key), lo, hi): out[key] = data[key]
@@ -172,14 +195,21 @@ def build_bundle(capture_id, incident_id, number, trigger, results, now):
     counts = {x: 0 for x in RESULTS}
     for row in results:
         if not isinstance(row, dict) or row.get("collection_result") not in RESULTS: continue
-        name = row.get("name") if row.get("name") in ("reachability", "tunnel_launchd", "tunnel_ready", "tunnel_log", "ssh_tunnel_log", "ssh_tunnel_vault_log") else "unknown"
+        name = row.get("name") if row.get("name") in ("reachability", "tunnel_launchd", "tunnel_ready", "tunnel_log", "ssh_tunnel_log", "ssh_tunnel_vault_log", "local_origins", "app_api", "app_workloads") else "unknown"
         result = row["collection_result"]; counts[result] += 1
         source_rows.append({"name": name, "collection_result": result, "observed_at": row.get("observed_at") if _utc(row.get("observed_at")) else _iso(now),
                             "data": row.get("data", {}) if result == "ok" and isinstance(row.get("data"), dict) else {},
                             "error_class": row.get("error_class") if result == "error" and isinstance(row.get("error_class"), str) and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", row["error_class"]) else ("InvalidData" if result == "error" else None)})
     counts["total"] = len(source_rows)
+    try:
+        from hermes import incident_classify
+        classified_scope = incident_classify.scope({"schema_version": SCHEMA_VERSION, "sources": source_rows})
+        findings = incident_classify.classify({"schema_version": SCHEMA_VERSION, "sources": source_rows})
+    except Exception:
+        classified_scope, findings = "unknown", []
     return {"schema_version": SCHEMA_VERSION, "capture_id": capture_id, "incident_id": incident_id,
-            "capture_number": number if _integer(number, 1, MAX_CAPTURES) else 1, "captured_at": _iso(now), "trigger": trig, "sources": source_rows, "summary": counts}
+            "capture_number": number if _integer(number, 1, MAX_CAPTURES) else 1, "captured_at": _iso(now), "trigger": trig, "sources": source_rows, "summary": counts,
+            "scope": classified_scope, "findings": findings}
 
 
 def render_report(bundle):
@@ -192,6 +222,12 @@ def render_report(bundle):
         for host in row.get("data", {}).get("hosts", []):
             if host.get("healthy") is False:
                 lines.append(f"  - {host['host']}: {', '.join(host.get('codes', []))}")
+    lines.extend(["", "## Likely causes", f"Scope: {bundle.get('scope', 'unknown')}"])
+    for finding in bundle.get("findings", []):
+        line = f"- {finding.get('cause', 'unknown')}: {finding.get('verdict', 'insufficient_evidence')}"
+        missing = finding.get("missing", [])
+        if missing: line += f" (not checked: {', '.join(missing)})"
+        lines.append(line)
     return "\n".join(lines) + "\n"
 
 
