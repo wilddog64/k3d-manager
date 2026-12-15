@@ -1,11 +1,11 @@
 # Bug: `make hub-promote` always says "next: make appsets-check, then make platform-ops", whatever changed
 
-**Status:** OPEN — spec rev 2, 2026-12-15 (Claude). Rev 2 folds the blind Neon review of rev 1 (NOT READY: 4 blocking, 5 should, 3 nits; `docs/assets/2026-12-15-hub-promote-hint-neon-review.md`): four more cluster steps and the hub-host steps are mapped, a missing or bad marker fails closed, the fixture copies the table, the bash 3.2 gate runs the new tests only, and H-7..H-11 are added.
+**Status:** OPEN — spec rev 3, 2026-12-15 (Claude). Rev 3 folds the blind Neon review of rev 2 (READY WITH FIXES: 2 blocking, 3 should, 3 nits; `docs/assets/2026-12-15-hub-promote-hint-rev2-neon-review.md`): the observability row covers the whole folder (promtail.yaml), H-3 and H-6 set the marker, output is computed before printing, a malformed marker prints `marker`, file reads are guarded and the function returns 0. Nit 3 (root LaunchDaemon templates stay out of the table) needs no change. Rev 2 folded the Neon review of rev 1 (NOT READY; `docs/assets/2026-12-15-hub-promote-hint-neon-review.md`).
 **Priority:** P3 (misleading operator hint; running the named steps when nothing changed only re-applies identical config, but it teaches the operator to run cluster steps by rote and never names `appsets-reapply` when it IS needed)
 **Introduced by:** pre-existing (the fixed line at `bin/k3dm-hub-promote:439`)
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
-**Waiting on:** investigation — since 2026-12-15 (Neon re-review of rev 2 running; intents re-confirmed)
+**Waiting on:** dispatch — since 2026-12-15
 **Prior art:** none found (`ls docs/bugs/*hub-promote*`, `make find-similar-docs Q="hub-promote next step hint appsets-check platform-ops"`) — new doc
 **Approval:** operator, 2026-12-15: "then can we make that hint more prciese to avoid accidentially running the wrong command (more dynamic)" (a P3 fixed now on the operator's direct word, not left for triage)
 **Intent approved:** operator, 2026-12-15
@@ -37,14 +37,17 @@ uses neither.
    | `scripts/etc/ldap/ldap-password-rotator.yaml.tmpl` | `platform-ops` | applied by `make platform-ops` via `scripts/plugins/argocd.sh:2042,2166` → `scripts/plugins/ldap.sh:917` |
    | `scripts/etc/prometheus/rules/public-endpoint-probes.yaml` | `prometheus-rules` | excluded from sync at `scripts/etc/argocd/applicationsets/prometheus-rules-hub.yaml:35`; `Makefile:1539` |
    | `scripts/etc/prometheus/alertmanager.yaml.tmpl` | `alertmanager-config` | not synced; `Makefile:1548`, `scripts/plugins/observability.sh:127-149` |
-   | `scripts/etc/observability/istio.yaml` | `observability` | applied by `make observability`, `scripts/plugins/observability.sh:82-86`; `Makefile:1516` |
+   | `scripts/etc/observability/` | `observability` | applied by `make observability`: `istio.yaml` at `scripts/plugins/observability.sh:82-86`, `promtail.yaml` at `:51` → `:815-818`; no ApplicationSet syncs the folder (grep, 2026-12-15); `Makefile:1516` (rev 3, Neon B1) |
    | `bin/k3dm-cloud-bridge` | `agent-restart` | watched by `bin/k3dm-hub-deploy:312` |
    | `scripts/lib/hermes/` | `agent-restart` | watched by `bin/k3dm-hub-deploy:312` |
    | `scripts/etc/launchd/` | `launchd-reinstall` | reinstalled by `bin/k3dm-hub-deploy:225-258` |
 
 2. **`bin/k3dm-hub-promote`:** replace line 439 with `print_next_steps "$old" "$new"`. The function is bash 3.2 compatible
    (no `declare -A`, no `mapfile`, no `[[ -v ]]`; empty arrays guarded under `set -u`) and never makes the promote exit
-   non-zero: every `git_cmd diff` runs as `if ! out="$(git_cmd diff …)"; then <fallback>; fi`.
+   non-zero: every `git_cmd diff` runs as `if ! out="$(git_cmd diff …)"; then <fallback>; fi`; every file read (`deploy-paths.tsv`,
+   `deployed-platform-ops`) is guarded (`[[ -f … && -r … ]]`, or `if ! … < file`), counters never use a bare `(( n++ ))` from 0, no
+   statement ends in a bare `[[ … ]] && …`, and the function ends with `return 0` (rev 3, Neon S3: under `set -euo pipefail` any of
+   these would exit the promote non-zero after `deploy/hub` already moved).
    - **Bootstrap first.** When `$old` is all zeros, print exactly
      `[hub-promote] next: bootstrap promote; run the full sequence: make appsets-reapply, make appsets-check, make platform-ops`
      and return. No marker read, no `git diff`.
@@ -59,6 +62,8 @@ uses neither.
      - present but unreadable, or not 40/64 hex after trimming one trailing newline → fallback (a comparison failure, never `$old`).
      - valid → `git diff --no-renames --name-only <marker> "$new"` for the `platform-ops` rows only.
    - **Every other step** compares `git diff --no-renames --name-only "$old" "$new"`.
+   - **Compute first, then print** (rev 3, Neon S1): table validation, marker validation and every `git_cmd diff` run to
+     completion before any `next:`/`then:`/`note:` line is printed, so a fallback is never preceded by partial output.
    - Print, in this order and only for steps that matched (`<paths>` = up to 3 paths, then `, … (+N more)`):
      - `appsets-reapply` → `[hub-promote] next: make appsets-reapply  (ApplicationSet manifests changed: <paths>)`
      - `platform-ops` → `[hub-promote] next: make platform-ops  (platform-ops manifests changed since <marker7>: <paths>)`
@@ -66,15 +71,17 @@ uses neither.
      - `alertmanager-config` → `[hub-promote] next: make alertmanager-config  (not synced by ArgoCD: <paths>)`
      - `observability` → `[hub-promote] next: make observability  (not synced by ArgoCD: <paths>)`
      - `webhook-restart`, `agent-restart` → `[hub-promote] note: hub agent code changed (<paths>); make hub-deploy restarts the agents, a manual promote does not: run make restart-webhook`
+       (one line for both steps: their paths are merged under the same 3-path cap; rev 3, Neon N1)
      - `launchd-reinstall` → `[hub-promote] note: LaunchAgent templates changed (<paths>); make hub-deploy reinstalls them, a manual promote does not`
    - If any `next:` line above was printed: also `[hub-promote] then: make appsets-check  (read-only)`.
    - If no `next:` line was printed (no cluster step matched; `note:` lines may still be printed):
-     `[hub-promote] next: nothing to apply on the cluster (no path in deploy-paths.tsv changed: applicationsets since <old7>, platform-ops since <marker7>); optional read-only check: make appsets-check`
+     `[hub-promote] next: nothing to apply on the cluster (no cluster path in deploy-paths.tsv changed: applicationsets since <old7>, platform-ops since <marker7>); optional read-only check: make appsets-check`
      (when marker equals `$old`, `since <old7>` once).
    - **Fallback** (table unusable, bad marker, or any `git diff` fails): print only
      `[hub-promote] next: could not compare <base7>..<new7>; run the full sequence: make appsets-reapply, make appsets-check, make platform-ops`
-     where `<base7>` is the base whose diff failed (`<old7>` for a table failure, the marker's first 7 characters, or
-     `marker` when it is unreadable), and exit 0 (the promote itself already succeeded).
+     where `<base7>` is the base whose diff failed: `<old7>` for a table failure or a failed `$old` diff; the literal word
+     `marker` when the marker is unreadable or malformed (rev 3, Neon S2: never print its raw bytes); the marker's first 7
+     characters only when it is valid 40/64 hex and its diff failed. Then exit 0 (the promote itself already succeeded).
    - Paths and SHAs are printed with `printf '%s'` only (no `echo -e`, no `eval`).
 3. **`docs/howto/hub-promote.md`:** in "Promote (manual sequence)" (lines 89-106) replace the fixed two-command block with
    one sentence: the promote prints exactly the steps this promote needs (cluster steps as `next:`, hub-host steps as
@@ -111,7 +118,7 @@ readers: `bin/k3dm-hub-deploy:214`, `bin/k3dm-repo-sync:488`, new reader `bin/k3
 - **H-2** `hint: a platform-ops manifest change names make platform-ops and appsets-check` — marker = `$old`; the commit adds
   `scripts/etc/argocd/platform-ops/x.yaml`; output has `next: make platform-ops`, the path and `then: make appsets-check`;
   no `make appsets-reapply`, no `nothing to apply`.
-- **H-3** `hint: an ApplicationSet change names make appsets-reapply` — commit adds
+- **H-3** `hint: an ApplicationSet change names make appsets-reapply` — marker = `$old`; commit adds
   `scripts/etc/argocd/applicationsets/x.yaml`; output has `next: make appsets-reapply`, the path and
   `then: make appsets-check`; no `make platform-ops`.
 - **H-4** `hint: an unapplied earlier platform-ops change is still named` — the marker holds a commit before an earlier
@@ -120,7 +127,7 @@ readers: `bin/k3dm-hub-deploy:214`, `bin/k3dm-repo-sync:488`, new reader `bin/k3
   commit (a re-promote of the same SHA stops at `bin/k3dm-hub-promote:413-416`); it prints `nothing to apply`.
 - **H-5** `hint: a failed comparison falls back to the full sequence` — the marker holds a well-formed SHA absent from the
   repo; output has `could not compare` and all three commands, no `nothing to apply`; status 0; `deploy/hub` moved.
-- **H-6** `hint: more than three changed paths are summarised` — five platform-ops files; output names three and `(+2 more)`.
+- **H-6** `hint: more than three changed paths are summarised` — marker = `$old`; five platform-ops files; output names three and `(+2 more)`.
 - **H-7** `hint: an unusable deploy-paths table falls back` — three cases in one test: table removed; table with only a
   comment line; table without an `appsets-reapply` row. Each: `could not compare`, the full sequence, no `nothing to apply`, status 0.
 - **H-8** `hint: a bad or missing marker never compares from old` — (a) marker `not-a-sha` → `could not compare`; (b) marker
