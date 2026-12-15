@@ -5,11 +5,11 @@
 **Introduced by:** pre-existing (the fixed line at `bin/k3dm-hub-promote:439`)
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-15 (re-confirm E1/E2 after the rev 2 scope change; Neon re-review of rev 2 running)
+**Waiting on:** investigation — since 2026-12-15 (Neon re-review of rev 2 running; intents re-confirmed)
 **Prior art:** none found (`ls docs/bugs/*hub-promote*`, `make find-similar-docs Q="hub-promote next step hint appsets-check platform-ops"`) — new doc
 **Approval:** operator, 2026-12-15: "then can we make that hint more prciese to avoid accidentially running the wrong command (more dynamic)" (a P3 fixed now on the operator's direct word, not left for triage)
-**Intent approved:** pending re-confirmation (rev 1 approved conditionally 2026-12-15; rev 2 changes the scope)
-**Intent approval words:** "I will approve E1 and E2 first but if review change dramically then prompt me again" (conditional: re-ask if the Neon review changes the spec dramatically)
+**Intent approved:** operator, 2026-12-15 (rev 1 conditionally; rev 2 re-confirmed)
+**Intent approval words:** "I will approve E1 and E2 first but if review change dramically then prompt me again" (conditional: re-ask if the Neon review changes the spec dramatically); rev 2 re-confirmation 2026-12-15: "approved"
 
 ## Symptom
 
