@@ -19,6 +19,7 @@ On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confi
 
 ## Log
 
+- 2026-12-14: alert intake child B LANDED `ac8e4612` (76/76 planted faults after Claude's test additions; offline tested). Umbrella plans alert intake and paper-cut loop set LANDED; public exposure set IN PROGRESS (c2, d after Thursday). Four bug Waiting on lines fixed so the dashboard reads them. v1.50.0 now waits on: hub update + live checks (incident B/C, capture fix, alert intake E2), then the release PR.
 - 2026-12-14: hub off-host watch (P2, drafted 12-10) stalled: Neon's 12-10 review (9 blocking, 12 should, 2 nit) was never folded; saved as `docs/assets/2026-12-10-hub-offsite-watch-neon-review.md`. Operator said yes (16:18) to the suggestion: rev 2 of parent + children a/b right after Thursday's quota reset, then a fresh review and intents; dispatch beside c2 and d. Also check overlap with `v1.55.0-hostinger-offsite-hub-watch.md`.
 - 2026-12-14: incident child C landed `f8753256` (redirect loops count as down with their own alert; every public site shows what it answers); 53 of 53 planted faults caught; live check after the next hub update. Alert intake child B: 76 of 76 faults caught, gate running, lands next. `adversary-checks` has a new `DEFENSES.md` (name what holds each rule up, then break it).
 - 2026-12-14: operator: "We have codex credit to use" (Codex weekly 68%, one reset credit good until 2026-12-25), so alert intake child B goes to Luna now beside incident child C instead of after Thursday. Claude weekly 66%.

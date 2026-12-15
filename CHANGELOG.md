@@ -28,6 +28,7 @@
 
 - **Hermes saves evidence for every outage.** It now notices when an outage ends, so later outages are captured too instead of stopping after three.
 - **Outage evidence names the likely causes.** A capture now checks the failing sites' own services, the app cluster's API and how many apps are not ready, then lists likely causes by fixed rules and every check that could not run.
+- **A site stuck in a redirect loop counts as down.** Hermes now records what each public site answers (a page, a login, a redirect, a loop), raises its own alert for a loop that lasts ten minutes, and shows every site's answer on the Hermes dashboard.
 - The dispatch dashboard update does its shared work once per run instead of once per time window and release: the same numbers for about a sixth of the processor time.
 - **CI Actions now pin full commits, checkout credentials are not persisted, and test jobs no longer receive the Copilot token or install its CLI.**
 - Scheduled Hermes captures find `lsof` by its full path, so the tunnel's health is read instead of reported as unknown.
