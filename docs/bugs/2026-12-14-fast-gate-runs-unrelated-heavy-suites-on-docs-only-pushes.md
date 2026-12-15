@@ -28,7 +28,9 @@ mention those names as fixtures or strings.
 
 ## Change
 
-**Reviews:** Fable (blind, 2026-12-14): READY WITH FIXES, B1-B4 and S1-S5 folded in below; Neon: pending.
+**Reviews:** Fable (blind, 2026-12-14): READY WITH FIXES, B1-B4 and S1-S5 folded in below. Neon (blind, dispatch
+`fast-gate-docs-review-neon`, 2026-12-14): READY WITH FIXES, 0 blocking; it rechecked coverage over all tracked docs and
+found no dropped reader; its 2 SHOULD and 3 NIT are folded into Tests and FG-4/FG-E2.
 
 ### 1. Pattern loop (`scripts/ci/fast_gate.sh:179-182`)
 
@@ -117,7 +119,7 @@ reference: CI runs the full suites. Writers of `doc-tests.list`: this change onl
 
 ## Tests (new, in `scripts/tests/lib/fast_gate.bats`, using the existing fixture)
 
-For tests 1 and 2, also copy `scripts/check-doc-links.py` (standard library only) into the fixture, since a changed
+For tests 1, 2 and 3 (every test that commits a `*.md` file), also copy `scripts/check-doc-links.py` (standard library only) into the fixture, since a changed
 `*.md` queues the doc-links check (`fast_gate.sh:68,225-228`), and assert its `PASS doc-links (1 files)` line.
 
 1. `fast gate: a nested markdown change selects tests by full path only`: commit `docs/sub/thing.md`; a fixture test
@@ -130,10 +132,15 @@ For tests 1 and 2, also copy `scripts/check-doc-links.py` (standard library only
    `joiner.bats` does not contain `joined.md`; commit `docs/sub/joined.md`; `joiner.bats` runs.
 4. `fast gate: a table entry naming a missing test fails`: row naming a missing file; output has
    `FAIL <path> 0s (doc-tests entry missing)` and the gate exits non-zero, even when the row's doc did not change.
-5. `fast gate: a code change still selects tests by bare file name` (positive control): commit `scripts/lib/thing.sh`;
-   a fixture test containing only `thing.sh` runs.
+   Second case in the same test: a row naming an existing non-test file (`scripts/tests/host/probe.bats`); output has
+   `FAIL <path> 0s (doc-tests entry not a test)` and the gate exits non-zero.
+5. `fast gate: a code change still selects tests by bare file name` (positive control): commit `scripts/lib/thing.sh`
+   (valid shell, for example `#!/usr/bin/env bash` then `: ok`, since a changed `*.sh` also queues shellcheck); a
+   fixture test containing only `thing.sh` runs.
 6. `fast gate: no doc-tests table behaves as an empty table`: fixture without the table; a non-doc change passes as
    today.
+7. `fast gate: every row of the real doc-tests table names an existing doc and test`: reads the repository's own
+   `scripts/etc/fast-gate/doc-tests.list` (not a fixture) and asserts each `<doc>` and `<test>` exists.
 
 ## What NOT to do
 
@@ -153,7 +160,7 @@ must:
   - id: FG-3
     text: A changed code file still selects tests that name it only by bare file name.
   - id: FG-4
-    text: A doc-tests.list row naming a missing test fails the gate whether or not its doc changed.
+    text: A doc-tests.list row naming a missing or non-test file fails the gate whether or not its doc changed, and every row of the real table names an existing doc and test.
 must_not:
   - id: FG-N1
     text: A docs-only change selects a test that names the changed file only by its bare file name and is not listed for it in doc-tests.list.
@@ -168,11 +175,12 @@ evidence:
   - id: FG-E2
     proves: [FG-1, FG-N1]
     kind: live
-    intent: The next docs-only push from m4 runs only the doc-link check, the static suites and the tests tied to the changed docs, and Claude shows that list next to the 14 suites tonight's push ran.
+    intent: The next docs-only push from m4 that touches memory-bank/ or a nested README.md runs only the doc-link check, the static suites and the tests tied to the changed docs; Claude shows that list with the files that changed, next to the 14 suites tonight's push ran.
     command: by Claude, the pre-push output of the first docs-only push after landing, compared with this doc's 14-suite list
 interface:
   - scripts/ci/fast_gate.sh
   - scripts/etc/fast-gate/doc-tests.list
 ```
 
-**Intent approved:** pending
+**Intent approved:** operator, 2026-12-14 (conditional on Neon not differing much from Fable; met: Neon 0 blocking, minor test-spec points folded in)
+**Approval:** operator 2026-12-14 ~21:00 PST, verbatim: "if Neon return same as Fable then you have my approval to dispatch tasks; if they are different, depending on how different they are, dispatch work if minor difference. send to me if huge difference. I will review those in the morning"
