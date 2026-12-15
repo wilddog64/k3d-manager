@@ -67,5 +67,4 @@ Homebrew 3.15.2 and system 3.9.6 interpreters, neither of which has `yaml`. So t
 test-metrics agent, not the webhook `make test-all` path. Remaining 37 failures (17 `hub snapshot:` cases 1700–1732,
 371, 2152–2153, 24 and others) not yet read; they may be the same environment or real. The m5 working checkout is
 `k3d-manager-v1.46.0` at `d5c16fb08` (behind origin by 282); which tree the webhook job ran is not confirmed.
-**Waiting on:** operator decision (export `K3DM_TEST_PYTHON3` to the venv python in the webhook job env, or put the
-venv first on its PATH; then rerun and read the 37).
+**Waiting on:** operator decision — since 2026-11-06 (export `K3DM_TEST_PYTHON3` to the venv python in the webhook job env, or put the venv first on its PATH; then rerun and read the 37)

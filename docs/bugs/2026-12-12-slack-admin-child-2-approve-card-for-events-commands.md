@@ -6,7 +6,8 @@
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
 **Triage:** fix now → v1.50.0 — operator, groom 2026-12-13 ("go with your suggestion")
-**Waiting on:** dispatch — after child 1 lands and intent is approved
+**Waiting on:** dispatch — since 2026-12-12
+**Dispatch gate:** after child 1 lands and the intent is approved
 **Prior art:** the parent doc (rev 2 held this child) — read, same root cause
 
 **Status of this spec:** draft rev 3. Design, test names, mutants and Acceptance are final in shape; unlike child 1 it carries NO exact old/new code blocks and no scratch-copy proof run (see "What is not done in this rev"). It must not be dispatched until those exist.

@@ -7,7 +7,7 @@
 **Introducing change reviewed:** unknown
 **Triage:** patch → v1.50.1 (operator, 2026-12-13: "go ahead to file this small bug, and find a good time to have it fix"; Claude chose the release)
 **Branch:** k3d-manager-v1.50.1
-**Waiting on:** dispatch — after v1.50.0 ships
+**Waiting on:** dispatch — since 2026-12-13 (after v1.50.0 ships)
 **Prior art:** `docs/bugs/2026-11-13-deploy-hub-behind-counts-docs-only-commits.md` — appended Recurrence (it covers fix option 2); `docs/bugs/2026-11-15-promote-waiting-alert-names-hub-promote-not-hub-deploy.md`, `docs/bugs/2026-11-17-promote-waiting-stuck-on-squash-merged-release-branch.md` — exact identifier grep, different root causes; similarity search not run
 
 ## What happened
