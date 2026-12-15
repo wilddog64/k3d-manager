@@ -1,3 +1,4 @@
+- 2026-12-15 — zshdotfiles PR #20 merged (00b23879); live ~/.zsh back on main with the guard.
 - 2026-12-15 16:0x PST — zshdotfiles PR #20: sync-agent-state refuses main/master (tested 4 cases incl. pre-fix control).
 - 2026-12-15 15:5x PST — live ~/.claude moved to claude-settings main (b528612b); memory sync PR owed.
 - 2026-12-15 15:4x PST — M2 runner intents confirmed approved (41d0e56b); claude-settings PR #9 merged.
