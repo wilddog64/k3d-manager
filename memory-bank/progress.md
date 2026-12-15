@@ -7,6 +7,7 @@
 - 2026-12-14: fast-gate docs fix (P2) reviewed by Fable and Neon, intents approved on operator's condition, Luna dispatched `fast-gate-docs-luna`.
 - 2026-12-14: dispatch-prune bug proposed P2 (start crashes on an open row whose release branch is deleted).
 - 2026-12-15: hub promote 6fbb5f5d done. Agent page dispatched to Luna (agent-page-luna). Neon reviews running: promote 3a rev 3, hub-promote hint fix.
+- 2026-12-15: promote 3a rev 4 (3cc30ffc) folds Neon re-review READY WITH FIXES; intents next. Hub-promote hint rev 2 (37ccafe2) folds Neon NOT READY; re-review running; E1/E2 re-confirmation asked.
 - 2026-12-15: v1.51.0 specs folded after blind review; all open questions answered; agent page intents approved (ready to dispatch). Hub promote of 6fbb5f5d pending CI.
 - 2026-12-14: **v1.50.0 RELEASED.** PR #173 merged `decd29f0`, tag `v1.50.0`, GitHub release Latest; CHANGELOG/releases/README recorded on k3d-manager-v1.51.0; retro `docs/retro/2026-12-14-v1.50.0-retrospective.md`; 27 finished review runs closed; enforce_admins restored. Next branch: `k3d-manager-v1.51.0`. PRs open: none.
 - 2026-12-14: CodeQL fix LIVE-VERIFIED on PR #173 (alerts 44/45 fixed).
