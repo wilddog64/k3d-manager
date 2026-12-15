@@ -870,6 +870,8 @@ the automatic paper-cut loop (spec to come: `docs/plans/v1.50.0-paper-cut-loop.m
 
 Moved to v1.53.0 (operator, groom 2026-12-13): the node-tunnel fault drill; it had come in on 2026-12-12 while this release was full.
 
+**Status 2026-12-15 (Claude):** no plan dispatched yet; every spec has had its blind reviews folded in ([spec review loop](process/verification-and-review.md#spec-review-loop-from-draft-to-dispatch)). Web console B: the c8 capture fix already shipped in v1.47.0 (`bca42756`); waits on an operator capture sitting. Promote 3a: rev 3, Q3a/Q3b/Q6r answered 2026-12-15; one Neon re-review, then intents. Agent page: rev 3, intents approved 2026-12-15, ready to dispatch. M2 runner: rev 2, Q3/Q4 answered 2026-12-15; captures C1-C8, then intents. CVE re-scan: rev 2 rebuilt on the daily full Trivy scan, Q6-Q8 answered 2026-12-15; CAP-4 (operator) and CAP-5, one Neon re-review, then intents.
+
 **Lead item (operator, 2026-12-10: "yes, that's a good to do", choosing option (a) "web console part B first in
 v1.51.0"): finish the browser SSH console.** Part B of
 [`v1.45.0-web-console-ssh-behind-cloudflare-access`](plans/v1.45.0-web-console-ssh-behind-cloudflare-access.md)
@@ -885,7 +887,7 @@ Displaced to keep the cap (Claude, 2026-12-10): `codex-model-routing-and-efficie
 parts 3a and 3b of [`v1.45.0-remote-promote-approval`](plans/v1.45.0-remote-promote-approval.md): the Slack request card
 ([`v1.51.0-remote-promote-3a-cloud-request-card`](plans/v1.51.0-remote-promote-3a-cloud-request-card.md)) and the TOTP-signed relay
 approval ([`remote-promote-3b-relay-totp-signed-approval`](plans/remote-promote-3b-relay-totp-signed-approval.md)),
-both DRAFT v1 since 2026-11-22, unreviewed; then the operator installs and enrols the promote-authority daemon at the hub
+3a rev 3 (2026-12-15, reviews folded), 3b DRAFT v1 since 2026-11-22, unreviewed; then the operator installs and enrols the promote-authority daemon at the hub
 console ([`promote-authority`](howto/promote-authority.md)) and one live trial promote. Parts 2a-2e are verified offline
 (2b live). Found 2026-12-10: the Slack card path assumed to exist did not. Displaced to keep the cap (Claude,
 2026-12-10): `v1.54.0-per-suite-test-metrics` moves to v1.52.0 (not started); the next groom confirms.
@@ -1765,7 +1767,7 @@ Plans already written but not in the open or next release. Release grooming orde
 when a release has room; a new idea may be groomed in ahead of them, displacing a not-started plan (5 plans per release).
 
 1. [`acceptance-verification-runner`](plans/acceptance-verification-runner.md) (PROPOSED, plan stub; groom 2026-12-06, operator: idea L236 at backlog position 1, merging L156, L149 and L121): one command runs the mechanical half of `/verify-dispatch` from a spec's `## Acceptance` and a dispatch worktree. That covers the gate under bash 5 and 3.2, lint inside the worktree, red-on-pre-fix for each `must_not` and the named mutants with application proof, and it records the verdicts. Fable ranked it first: Claude's hand verification, not worker slots, limits dispatch throughput.
-2. [`v1.51.0-remote-promote-3a-cloud-request-card`](plans/v1.51.0-remote-promote-3a-cloud-request-card.md) (rev 2, 2026-12-15: Q1 = A, Q2 = 3c, Q3-Q9 answered; new Q3a/Q3b block dispatch): a cloud session asks for a promote through a request card.
+2. [`v1.51.0-remote-promote-3a-cloud-request-card`](plans/v1.51.0-remote-promote-3a-cloud-request-card.md) (now v1.51.0 plan 2; rev 3, 2026-12-15: all questions answered, Neon re-review then intents): a cloud session asks for a promote through a request card.
 3. [`remote-promote-3b-relay-totp-signed-approval`](plans/remote-promote-3b-relay-totp-signed-approval.md) (DRAFT, not reviewed; grooming 2026-11-22, operator): the relay accepts a TOTP-signed approval. 11 open questions (key hex-decode, id regex keeps `d`, skew window).
 4. ~~[`v1.51.0-web-console-b-captures`](plans/v1.51.0-web-console-b-captures.md) part B~~ — now v1.47.0 plan 5 (groom 2026-11-29); carried out of v1.45.0 (operator, 2026-11-22; grooming 2026-11-22, operator): captures C1–C10 (agent-only C2, C6, C8, C10 done), then its spec; part C E10–E11 stay live-owed until B exists.
 5. [`v1.45.0-make-up-app-none`](plans/v1.45.0-make-up-app-none.md), carried out of v1.45.0 (grooming 2026-11-22, operator).
