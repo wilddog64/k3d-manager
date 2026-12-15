@@ -1,0 +1,30 @@
+artifact: deploy/hub cc6f1f7a (hub-promote/20261215T011227Z)
+environment: m5 hub, live, read only
+command: K3DM_HERMES_APP_CONTEXT=ubuntu-hostinger bin/k3dm-hermes incident-capture (Hermes' own LaunchAgent value)
+rc: 0
+---
+context=ubuntu-hostinger kubeconfig_set=no
+{"capture_id": "cap-20261215T011732Z", "path": "/Users/cliang/.k3dm/hermes/incidents/cap-20261215T011732Z", "summary": {"error": 0, "ok": 8, "timeout": 0, "total": 9, "unavailable": 1}}
+schema 3 scope no_site
+  local_origins unavailable {}
+  app_api ok {"exit_status": 0, "transport_result": "answered"}
+  app_workloads ok {"exit_status": 0, "not_ready": 0, "total": 4, "transport_result": "answered"}
+  check_missing contradicted []
+  tunnel_or_edge insufficient_evidence ['local_origins']
+  service_behind insufficient_evidence ['local_origins']
+  app_cluster_unreachable contradicted []
+  app_not_ready contradicted []
+  redirect_loop contradicted []
+  login_only possible []
+## Likely causes
+Scope: no_site
+- check_missing: contradicted
+- tunnel_or_edge: insufficient_evidence (not checked: local_origins)
+- service_behind: insufficient_evidence (not checked: local_origins)
+- app_cluster_unreachable: contradicted
+- app_not_ready: contradicted
+- redirect_loop: contradicted
+- login_only: possible
+17:17
+
+[exited with code 0]

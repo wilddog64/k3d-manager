@@ -1,3 +1,4 @@
+- 2026-12-14: hub at `cc6f1f7a`; incident B and C LIVE-VERIFIED.
 - 2026-12-14: alert intake child B LANDED `ac8e4612`, offline tested; incident C CHANGELOG line added.
 - 2026-12-14: incident child C LANDED `f8753256`, offline tested; live check waits for the next hub update. CHANGELOG line follows after alert intake child B lands.
 - 2026-12-14: operator: "We have codex credit to use" (Codex weekly 68%, one reset credit good until 2026-12-25), so alert intake child B goes to Luna now beside incident child C instead of after Thursday. Claude weekly 66%.
