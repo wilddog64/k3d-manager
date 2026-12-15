@@ -289,6 +289,8 @@ def test_cluster_up_progress_and_terminal_payloads_keep_parent_thread(
     monkeypatch.setattr(wh.os, "waitpid", lambda pid, options: (pid, exit_status))
     monkeypatch.setitem(lifecycle_globals, "_run_cleanup", lambda *args: None)
     monkeypatch.setitem(lifecycle_globals, "_analyze_failure", lambda lines: "")
+    recorded = []
+    monkeypatch.setitem(lifecycle_globals, "_record_acg_state", recorded.append)
 
     class OneProgressTimer:
         count = 0
@@ -306,8 +308,9 @@ def test_cluster_up_progress_and_terminal_payloads_keep_parent_thread(
             return None
 
     monkeypatch.setattr(wh.threading, "Timer", OneProgressTimer)
-    wh._run_cluster(child_id, "up", "aws", dry_run=True)
+    wh._run_cluster(child_id, "up", "aws")
 
+    assert recorded == (["aws"] if exit_status == 0 else [])
     assert len(payloads) == (3 if exit_status == 0 else 4)
     assert all(payload["channel"] == "C-PARENT" for payload in payloads)
     assert all(payload["thread_ts"] == "1700000000.000001" for payload in payloads)

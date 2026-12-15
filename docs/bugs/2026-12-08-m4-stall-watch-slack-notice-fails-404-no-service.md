@@ -1,11 +1,11 @@
 # m4 dispatch stall-watch: every Slack notice fails `404 no_service`; stalls are detected but never reported
 
-**Status:** OPEN — captured 2026-12-08 by Claude while answering "did our stall check capture it?"
+**Status:** VERIFIED — the m4 Keychain item was replaced 2026-11-17T03:14:32Z, three minutes after the last failed notice
 **Priority:** P2 (alerting silently degraded; a stalled dispatch on m4 is logged but the operator is never told)
 **Introduced by:** unknown (the m4 Keychain item `k3dm-slack-webhook` holds a URL Slack rejects; first seen 2026-11-17)
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-08 (re-seed the m4 Keychain item; Claude never reads or enters it)
+**Triage:** none needed, already fixed (corrected 2026-12-13)
 **Prior art:** `docs/bugs/2026-11-06-hermes-slack-webhook-item-still-holds-revoked-url.md` (manual) — same `no_service` reply on the hub's item; `docs/bugs/2026-11-14-dispatch-stall-a-detector.md` (manual) — the detector this notice belongs to; `make find-similar-docs` not run
 
 ## What
@@ -36,3 +36,10 @@ mistake; memory note updated). Not a defect in the watcher; noted so the scope i
 2. Then a live check: the toy-stall drill from the detector's E8 on m4, and the notice arrives in Slack.
 3. Consider: the watcher's notice failure is only in a log file nobody reads. A failed notice could also raise a
    Prometheus/Alertmanager alert or a dashboard flag, so a broken alert path is itself visible.
+
+## Update — 2026-12-13 (Claude, m4)
+
+The Keychain item `k3dm-slack-webhook` on m4 was last changed 2026-11-17T03:14:32Z (attributes only, no value read). The last
+`no_service` line is from 19:11 PST the same evening, three minutes earlier. On 2026-12-10 two notices sent from m4 through the
+same script and item arrived in Slack (`docs/assets/2026-12-10-v150-power-watch-e2-live.txt`). The bug was already fixed when it was
+captured. Fix direction 3 (a failed notice is visible somewhere) stays open as an idea, not a bug.

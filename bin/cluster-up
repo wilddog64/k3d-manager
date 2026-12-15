@@ -1279,6 +1279,10 @@ else
       if _vault_kv_exists "${_ldap_user_vault_path}"; then
         _ldap_user_pass=$(_vault_kv_get_field "${_ldap_user_vault_path}" "password")
       else
+        if [[ $? -ne 1 ]]; then
+          _err "[acg-up] Vault KV existence check for ${_ldap_user_vault_path} failed; refusing to change LDAP password"
+          exit 1
+        fi
         _ldap_user_pass=$(openssl rand -base64 18 | tr -d '=+/')
         _vault_kv_put "{\"username\":\"${_ldap_user}\",\"password\":\"${_ldap_user_pass}\"}" "${_ldap_user_vault_path}"
       fi

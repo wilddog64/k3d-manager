@@ -77,15 +77,17 @@ holds, and `approve` takes a fresh sensor cycle before executing it.
 | R9 | Reapply ApplicationSets pinned to deploy/hub | `values_branch` degraded with stale references | `./scripts/k3d-manager deploy_argocd_applicationsets --confirm` with `K3D_MANAGER_BRANCH=deploy/hub` |
 | R10 | Delete failed Jobs superseded by a newer CronJob spec | A failed, inactive CronJob-owned Job in `identity`, `monitoring`, or `cicd` has a different runnable template (image/command/args); never automatic | `kubectl ... delete job --wait=false -- <pinned Job names>`; the allowlisted namespace and exact target set are rechecked and pinned at approval time |
 
+Hermes records an attempt and saves it before it runs the repair. If Hermes dies while running one, the next check says so once and the repair waits for a person; it is never rerun by itself.
+
+Hermes takes one lock file next to its state file for a check or a command line approval. A check that finds it taken skips its round; an approval waits up to 30 seconds, then says it ran nothing.
+
 ## Slack approvals (opt-in)
 
 The relay worker records approval intent in Cloudflare KV; Hermes drains it on its next normal poll,
 up to ~5 minutes later. Every drained action still passes through `approve()`, which re-validates
-the precondition and preserves the one-attempt-per-incident invariant. Approvers are allowlisted by
+the precondition and refuses a repair whose attempt is still outstanding (an attempt ends when its fault reports a clean healthy reading; the automatic Kine guard runs once per incident). Approvers are allowlisted by
 Slack user ID, separately from slash-command roles. `/hermes-auth` grants a 10-minute re-auth for one
-Approve or Deny decision. Enforce MFA at the Slack workspace or channel level. Deny dismisses only and
-writes no approval, so Hermes may re-propose the repair. Each incident carries a random nonce, and
-buttons from a previous incident are dropped.
+Approve or Deny decision. Enforce MFA at the Slack workspace or channel level. Deny dismisses only and writes no approval; the offer stays open, without a working button, until the readings, the Hermes revision or its age change. Each repair offer is a fixed snapshot with its own random nonce. It stays valid while every reading Hermes has still matches, the Hermes revision and (r9) the deploy ref are unchanged; any change, a cleared fault, or for r5, r6, r9 and r10 an age of 12 hours ends it and a fresh offer starts (a new card with a new 12 hours). A press is checked against the offer that was shown; an old button is answered with the reason and the current offer.
 
 Operator setup (run in Terminal.app):
 
@@ -205,8 +207,9 @@ flap does not trip it). Sensors are read-only except that the Slack config senso
    using the read-only `hermes` API token (get-only). The webhook JSON does not expose per-app state,
    which is the one reason Hermes holds an ArgoCD token at all.
 3. **`reachability`** — wraps the already-shipped [`bin/public-endpoint-probe --json`](../../bin/public-endpoint-probe)
-   (v1.28.0), which discriminates edge-down from single-service failures. Probe "source unavailable"
-   exit → `unknown`.
+   (v1.28.0), which discriminates edge-down from single-service failures. All hosts are asked at the
+   same time, so a check in which nothing answers ends in about 23 seconds, inside the 60-second limit,
+   and is seen as a failure and not as `unknown`. Probe "source unavailable" exit → `unknown`.
 4. **`node_pressure`** — reads `Ready`, `MemoryPressure`, `DiskPressure` and `PIDPressure` directly
    from the hub and app-cluster nodes with read-only `kubectl`; unreadable contexts are reported
    separately and do not make a readable, clean context degraded.
@@ -320,9 +323,9 @@ Unknowns never count toward the two-signal threshold. Single-sensor flaps stay s
   like any sensor, `vault_seal` needs a second degraded sensor (usually `eso`, which can take several minutes to degrade).
 - **Recommended** — every repair card, with or without buttons, carries
   `Recommended: Approve — <when>. If you do nothing: <what>.` Read it before pressing anything.
-- **Withdrawn** — when an incident resolves while proposals are still pending, the resolved note reads
-  `Hermes incident resolved at HH:MMZ without a repair` (or `after repair <ids>`), lists each withdrawn proposal, and
-  says nothing needs approving; buttons on the old cards are refused.
+- **Open offers** — when an incident resolves, the resolved note reads `Hermes incident resolved at HH:MMZ` followed by `after repair <ids>` (the repairs recorded since the incident opened) or `without a repair` (only when none ran and the opening time is known), lists the offers still open as `use its card or bin/k3dm-hermes approve <id>`, and says `Still running: ci` while a CI rerun is running. Nothing is posted when an old card ends; pressing it is answered with the reason and the current offer.
+
+Hermes posts one card per repair offer (the eight standalone repairs at any time; r1 and r4 only during an incident). A failed post is composed again from the current readings on the next poll.
 
 No LLM is called today: `bin/k3dm-hermes` calls `correlator.process` without an `llm` callable, so the summary is
 always the deterministic template. The correlator keeps a hook to phrase the summary on an incident trip — never for
@@ -551,6 +554,8 @@ Keychain. A successful result prints the branch ref and its commit; it never pri
 | `K3DM_HERMES_E2E_SCHEDULE` | `wed,sat@02:00` | Strict local-time E2E schedule |
 | `K3DM_HERMES_INVENTORY_ENABLED` | (enabled) | Set to `0` to disable the scheduled component inventory push |
 | `K3DM_HERMES_INVENTORY_INTERVAL_MIN` | `360` | Inventory push interval in minutes (minimum 60) |
+| `K3DM_HERMES_DOCS_DRIFT_ENABLED` | (enabled) | Set to `0` to disable the weekly docs drift digest |
+| `K3DM_HERMES_DOCS_DRIFT_THRESHOLD` | `10` | Minimum covered-path commits behind before a doc appears in the digest |
 | `K3DM_HERMES_APP_HEALTH_ENABLED` | (disabled) | Set to `1` to enable aggregate/probe health-delta sampling |
 | `K3DM_HERMES_APP_CONTEXT` | (unset) | Kubernetes context for the app-cluster service proxy |
 | `K3DM_HERMES_APP_KUBECONFIG` | (unset) | Optional kubeconfig path used by app-health kubectl calls |
@@ -731,6 +736,22 @@ poll continues. `bin/k3dm-hermes-setup` prints a non-fatal note when it is missi
 installer preflights only the four required credentials, never this one).
 
 ---
+
+## Weekly docs drift digest
+
+Hermes checks covered architecture docs once per ISO week and posts a digest when a doc is at least
+`K3DM_HERMES_DOCS_DRIFT_THRESHOLD` non-merge commits behind its covered code. Rewrite the doc when it
+appears; the count resets when the doc is next committed. See [Keep docs current](../howto/keep-docs-current.md)
+for `covers:` rules and the on-demand `bin/k3dm-hermes docs-drift` report. Set
+`K3DM_HERMES_DOCS_DRIFT_ENABLED=0` to disable the weekly check.
+
+## Incident evidence capture
+
+Hermes can save bounded, read-only evidence after a failing public reachability reading. Set
+`K3DM_HERMES_INCIDENT_CAPTURE_ENABLED=0` to disable automatic capture. Set
+`K3DM_HERMES_INCIDENT_DIR` to change the private capture directory. The tunnel log paths can be
+overridden with `K3DM_HERMES_CAPTURE_TUNNEL_LOG`, `K3DM_HERMES_CAPTURE_SSH_LOG`, and
+`K3DM_HERMES_CAPTURE_SSH_VAULT_LOG`.
 
 ## Running the tests
 

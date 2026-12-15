@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.21 — TAIEX daily K-line with today's candle live (first demo); intraday panels later
 
-**Status:** DRAFT — plan stub, 2026-12-08. Nothing built; not reviewed; no intents. **Waiting on:** a market-hours `SUBINDEX`/`LASTINDEX`
+**Status:** DRAFT — plan stub, 2026-12-08; host = friend's demo VM (operator, 2026-12-11: "our goal is to running this on his demo site"). Nothing built; not reviewed; no intents. **Waiting on:** a market-hours `SUBINDEX`/`LASTINDEX`
 test (source settled: KGI) and the hosting talk; the friend's first request is in Goal. Earlier: the friend's list of
 what the demos must show, and where to host them (operator, 2026-12-08: "we just wait until he coolect all his info").
 **Engagement (operator, 2026-12-08):** the friend is collecting what he needs to see; a few demos within about a month;
@@ -14,6 +14,7 @@ start (Mono's real x86_64 test runs there first; 2 CPUs: keep the stack lean, e.
 **Operator decision (2026-12-08):** "yes, do that in tw-stock-demo but keep the orignal non-realtime." (OOB project: plan
 stub, no ideas row)
 **Intent approved:** (pending)
+**Live candle children (2026-12-13):** I `tw-stock-demo-v0.0.21-child-i-kgi-collector.md`, J `tw-stock-demo-v0.0.21-child-j-index-live-writer.md`, K `tw-stock-demo-v0.0.21-child-k-live-kline-dashboard.md`; built in that order
 **Repo / branch:** `wilddog64/tw-stock-demo`; branch `v0.0.21` from `main` after v0.0.20 merges
 **Parent idea:** Stage 1 of tw-stock-demo `docs/future-broker-integration.md` (broker API as a market-data source,
 read-only)
@@ -87,6 +88,30 @@ Later demos (from the earlier screenshot, not requested yet): 分時走勢, 均�
    `Dispose`, Mono aborts at process exit (`mono_os_mutex_trylock: ... Invalid argument (22)`, core dumped) — shutdown
    only, after all work; a long-running collector meets it only on restart. To check before the spec: exit by returning
    from `Main` instead of `Environment.Exit(0)`, and whether the KGI background threads need stopping first.
+10. **Mono runs it on the friend's demo VM** (operator ran `sudo bash ~/kgi-probe/run.sh`, staged by Claude, demo VM
+   Ubuntu 26.04.1 x86_64, 2026-12-11 ~12:50Z): `mono:6.12.0.182` in a throwaway containerd namespace, uid 65534, own
+   netns with loopback only (`net interfaces: lo`), the four quote DLLs (sha256 equal to the m2 copies; the signing
+   Interop DLL not copied): `COMPILE ok`, cp950 round-trip, `CTOR ok`, `CONNECT_FAIL (1)` then `DISCONNECTED (2)`,
+   `DISPOSE ok`, **`mono exit=0`** (no exit-time abort, unlike fact 9). Status `msg` bytes decode as UTF-8, not cp950.
+   Namespace, image, snapshots and staged files removed. The demo VM kubeconfig is the `stock-demo` deployer service
+   account only (no rights in `kgi-collector`); running there needs the operator's sudo or a deploy-time manifest.
+   Still to prove: real login and `LASTINDEX`/`SUBINDEX` (friend types credentials; egress to KGI only).
+11. **Live login works on the demo VM** (friend's production account, typed at a hidden prompt by its holder;
+   `run-login.sh` staged by Claude; 2026-12-11 21:01 Taipei, market closed): Mono on Linux x86_64, host network,
+   `CONNECT_READY`, `LOGIN_READY`, subscriptions `TW.INFO` and `TW.NEWINDEX` accepted, `UNSUBINDEX`, `LOGOUT`,
+   `DISPOSE` clean, `mono exit=0`; **no CA certificate and no Windows needed for quotes**. Only KGI endpoint seen:
+   `210.61.188.21:8000` (collector egress allowlist; re-check on Monday). Off-hours, no reply to `LASTINDEX` for
+   `001`, `0001`, `1`, `000`, `0000`, `TAIEX`, and no `SUBINDEX` packets in 20 s: the index ID is still unknown. The probe now runs
+   `SUBINDEX` first (60 s) and queries `LASTINDEX` for every `IndexNo` it sees; next run in market hours (Monday
+   17:00 Pacific). An account-specific topic appears in the status lines: never recorded.
+12. **Python drives QuoteCom on Linux Mono** (Claude, m2 Docker, offline `--network none`, 2026-12-11):
+   `debian:bookworm-slim` + `mono-complete` 6.8.0.105 + Python 3.11.2 + `pythonnet==3.0.5` (`load("mono")`):
+   the three DLLs load, cp950 round-trip, `QuoteCom` ctor, events attach from Python, enums compare as `int`,
+   `CONNECT_FAIL` then `DISCONNECTED`, `Logout`/`Dispose` clean, exit 0. Two traps: the slim `mono-runtime` packages
+   abort (`netstandard 2.0` missing: pythonnet needs `mono-complete`, or at least the facades); `clr_loader` warns
+   below Mono 6.12. The `mono:6.12` image cannot apt-install (archived buster). Repeated on the demo VM (operator ran
+   `run-pynet.sh`, 2026-12-11): x86_64, same versions, same results, `python exit=0`; container had network only for
+   the installs, probe as uid 65534 against a closed loopback port; all removed. **The collector can be all Python.**
 
 ## Alternative source: KGI SuperPy (`kgisuperpy`), suggested by KGI customer service 2026-12-08
 
@@ -208,3 +233,30 @@ Design, for the friend's single x86_64 VM (2 CPUs, 32 GB, k3s):
 
 This is the same zero-trust pattern as the k3d-manager `/ask` agents: confine the component at the OS and network
 level, give it the fewest credentials, and check everything it outputs.
+
+## Market-hours proof (2026-12-13, 17:06, 17:12 and 17:20 PST; three operator runs on the demo VM, Mono x86_64)
+
+1. `SubQuotesNewIndex` streams every index once per 5 seconds: class `PI31021`, type `31021` (TWSE, 183 codes) and `32021` (OTC). Fields `IndexNo`, `IndexTime` (HHMMSS), `LatestIndex` (Int32, x100).
+2. 加權指數 is `IX0001`: 37,568.69 at 09:12:05 against 37,574.26 at 09:12:00 on the exchange's public page; 37,623.55 at 09:20:05 against 37,624.75 at 09:20:00. The OTC index is `IX0043` by value.
+3. `pkg.DT` prints as a number. Match messages by class or number, and report every type that is not recognised.
+4. The `RetriveLastNewIndex` reply (`PI31036`, type `31036`) carries wrong labels with the DLL we have: `RefIndex` 0, `OpenIndex` = the previous close (36,814.39), `DayHighIndex` 0, `DayLowIndex` = today's open
+   (37,321.96, also the low at that moment). Only `LastIndex` is right. Do not build the candle from it. Cause not known; a newer DLL from KGI may fix it.
+5. The 5-second values are enough for the candle: from the exchange's own 5-second file for 2026-12-11 (3,240 values), open, high, low and close equal the official daily bar exactly, if the 09:00:00 row is
+   skipped. That row is the previous close, and keeping it would have set that day's high more than 1,100 points too high.
+
+Consequences for the design: the collector keeps open, high and low itself, skips the 09:00:00 value, stores its state so a restart keeps the day's high and low, and shows a gap honestly when it started late
+or lost the connection. What to show in that case is an open decision. Mock-up (public data, replay of 2026-12-11): operator's private page, source in the operator's kept files.
+
+## Mock-up accepted (2026-12-13)
+
+The friend looked at a screenshot of the mock-up with today's candle and confirmed it (relayed by the operator: "my friend confirm everything looks right so we can get started"). What was shown, and is therefore the
+target: dark background; the last 60 trading days with today as the last candle; red up, green down; averages of 5, 20, 60 and 120 days; 最高 and 最低 labels with dates; above the chart the current value, the change
+in points and percent against the previous close, and 開, 高, 低, 昨收; a status with the time of the last value; a clear "連線中斷" state with the time of the last update. The moving averages include today's value.
+
+**Two logins at once (friend, relayed by the operator, 2026-12-13):** asked whether his own KGI software was logged out during our runs (09:06 to 09:20 Taipei), "he said no". So a short API login beside his own
+software is fine; a whole trading day is not yet observed, so the first live day checks it again.
+
+## Reviews of children I, J, K (2026-12-13)
+
+Neon: not ready, 21 findings. Fable: design holds, 4 blocking, 9 should-fix. Rev 2 of all three answers them. Biggest changes: a login that did not succeed blocks further logins across crashes and new pods; the age of the last price decides what may be
+called live, in the database; every price is checked against the previous close, so one bad value cannot block the day.

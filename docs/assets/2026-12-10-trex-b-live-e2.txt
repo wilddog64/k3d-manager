@@ -1,0 +1,24 @@
+artifact: t-rex@b92ed096 release build (target/release/t-rex, built 2026-12-10 11:42 PST)
+environment: m4, macOS 26.5.2; config ~/.config/t-rex/sources.json (source k3d-manager -> bin/k3dm-trex-source, interval 30 s)
+command: ~/src/gitrepo/personal/t-rex/target/release/t-rex --once (part 1 by the operator ~20:59Z while trex-d-config-init ran; part 2 by Claude 21:23:20Z after it landed)
+rc: 0
+---
+part 1 (operator, screenshot in session):
+Agents
+k3d-manager
+  t-rex
+    [working] trex-d-config-init (v0.0.1)
+Needs you
+nothing waiting
+k3d-manager: refreshed 1796937196
+
+part 2 (Claude):
+Agents
+k3d-manager
+nothing running
+Needs you
+nothing waiting
+k3d-manager: refreshed 1796937804
+exit=0
+
+Result: a real dispatch appears with its state, and disappears once it lands (dispatch -> k3dm-trex-source -> t-rex/v1 -> view).

@@ -54,6 +54,7 @@ _CLUSTER_FACTS = (
     "there is no namespace named `vault`.\n"
     "  - Read Vault seal state without exec: "
     "kubectl --context k3d-k3d-cluster get --raw /api/v1/namespaces/secrets/services/vault:8200/proxy/v1/sys/seal-status\n"
+    "    Run that command exactly as written and on its own: no other command, pipe or ; on the same line.\n"
     "  - Never use kubectl exec to read Vault status.\n"
     "  - If you do not know a namespace, run kubectl --context k3d-k3d-cluster get pods -A first.\n"
     "  - Past job output (webhook-jobs directories, earlier Slack messages) describes the past, not the current "

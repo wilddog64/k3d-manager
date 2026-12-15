@@ -3,7 +3,13 @@
 
 .DEFAULT_GOAL := help
 
-.PHONY: lint-python component-inventory component-inventory-push
+.PHONY: lint-python component-inventory component-inventory-push docs-regen docs-check
+
+docs-regen:
+	python3 scripts/docs-regen.py
+
+docs-check:
+	python3 scripts/docs-regen.py --check
 
 component-inventory:
 	@bin/k3dm-component-inventory --report
@@ -43,7 +49,7 @@ K3DM_MANAGER_BIN ?= ./scripts/k3d-manager
 
 .PHONY: appsets-reapply appsets-check codex-dispatch codex-status codex-land codex-land-pending codex-resume codex-abandon codex-prune codex-release-merged dispatch-metrics agy-wrapper-install agy-wrapper-uninstall bug-tally vault-dr-shards-save vault-dr-shards-export vault-dr-shards-import hub-data-export hub-data-export-setup hub-data-export-schedule hub-data-export-unschedule hub-data-prune dr-drill dr-drill-publish snapshot-schedule snapshot-unschedule orbstack-upgrade
 .PHONY: trust-vault-ca
-.PHONY: promote hub-promote hub-deploy hub-rollback hub-promote-status install-repo-sync uninstall-repo-sync install-dispatch-stall-watch uninstall-dispatch-stall-watch install-dispatch-metrics uninstall-dispatch-metrics
+.PHONY: promote hub-promote hub-deploy hub-rollback hub-promote-status install-repo-sync uninstall-repo-sync install-dispatch-stall-watch uninstall-dispatch-stall-watch install-power-watch uninstall-power-watch install-dispatch-metrics uninstall-dispatch-metrics
 .PHONY: e2e-sandbox-provision-preview
 .PHONY: vuln-scan-report
 
@@ -93,6 +99,15 @@ uninstall-repo-sync:
 	@rm -f "$(HOME)/Library/LaunchAgents/com.k3d-manager.repo-sync.plist"
 	@echo "uninstall-repo-sync: OK, com.k3d-manager.repo-sync unloaded and plist removed"
 
+.PHONY: vault-watchdog-on vault-watchdog-off vault-watchdog-status
+## Hub only: turn the Vault failover watchdog on, off, or show its state and last result
+vault-watchdog-on:
+	@bin/k3dm-vault-watchdog on
+vault-watchdog-off:
+	@bin/k3dm-vault-watchdog off
+vault-watchdog-status:
+	@bin/k3dm-vault-watchdog status
+
 install-dispatch-stall-watch:
 	@mkdir -p "$(HOME)/Library/LaunchAgents" "$(HOME)/.local/share/k3d-manager/logs"
 	@sed -e "s|{{REPO_ROOT}}|$$(pwd)|g" -e "s|{{HOME}}|$(HOME)|g" scripts/etc/launchd/com.k3d-manager.dispatch-stall-watch.plist.tmpl > "$(HOME)/Library/LaunchAgents/com.k3d-manager.dispatch-stall-watch.plist" || { echo "install-dispatch-stall-watch: FAILED to write $(HOME)/Library/LaunchAgents/com.k3d-manager.dispatch-stall-watch.plist" >&2; exit 1; }
@@ -111,6 +126,28 @@ uninstall-dispatch-stall-watch:
 	@launchctl bootout "gui/$$(id -u)/com.k3d-manager.dispatch-stall-watch" 2>/dev/null || true
 	@rm -f "$(HOME)/Library/LaunchAgents/com.k3d-manager.dispatch-stall-watch.plist"
 	@echo "uninstall-dispatch-stall-watch: OK, com.k3d-manager.dispatch-stall-watch unloaded and plist removed"
+
+## Install the per-laptop power watch with PROFILE=stationary|mobile|off.
+install-power-watch:
+	$(if $(if $(filter 1,$(words $(PROFILE))),$(filter stationary mobile off,$(PROFILE))),,$(error usage: make install-power-watch PROFILE=stationary|mobile|off))
+	@mkdir -p "$(HOME)/Library/LaunchAgents" "$(HOME)/.local/share/k3d-manager/logs"
+	@sed -e "s|{{REPO_ROOT}}|$$(pwd)|g" -e "s|{{HOME}}|$(HOME)|g" -e "s|{{PROFILE}}|$(PROFILE)|g" scripts/etc/launchd/com.k3d-manager.power-watch.plist.tmpl > "$(HOME)/Library/LaunchAgents/com.k3d-manager.power-watch.plist" || { echo "install-power-watch: FAILED to write $(HOME)/Library/LaunchAgents/com.k3d-manager.power-watch.plist" >&2; exit 1; }
+	@if [ "$(K3DM_AGENT_LOAD)" = 0 ]; then \
+	  echo "install-power-watch: plist written, agent not loaded (K3DM_AGENT_LOAD=0)"; \
+	else \
+	  launchctl bootout "gui/$$(id -u)/com.k3d-manager.power-watch" 2>/dev/null || true; \
+	  if launchctl bootstrap "gui/$$(id -u)" "$(HOME)/Library/LaunchAgents/com.k3d-manager.power-watch.plist"; then \
+	    echo "install-power-watch: OK, com.k3d-manager.power-watch loaded; log: $(HOME)/.local/share/k3d-manager/logs/power-watch.log"; \
+	  else \
+	    echo "install-power-watch: FAILED, launchctl bootstrap of com.k3d-manager.power-watch did not load the agent" >&2; exit 1; \
+	  fi; \
+	fi
+
+## Remove the per-laptop power watch.
+uninstall-power-watch:
+	@if [ "$(K3DM_AGENT_LOAD)" != 0 ]; then launchctl bootout "gui/$$(id -u)/com.k3d-manager.power-watch" 2>/dev/null || true; fi
+	@rm -f "$(HOME)/Library/LaunchAgents/com.k3d-manager.power-watch.plist"
+	@echo "uninstall-power-watch: OK, com.k3d-manager.power-watch unloaded and plist removed"
 
 install-dispatch-metrics:
 	@mkdir -p "$(HOME)/Library/LaunchAgents" "$(HOME)/.local/share/k3d-manager/logs"
@@ -168,7 +205,7 @@ install-test-metrics:
 	fi
 
 .PHONY: install-web-console-sshd uninstall-web-console-sshd revoke-web-console-sshd web-console-sshd-check install-web-console-totp uninstall-web-console-totp web-console-totp-enroll web-console-totp-rotate web-console-totp-status
-.PHONY: check-agent-docs fast-gate up hub-up hub-restore hub-recover argocd-admin-resync down refresh fleet-render fleet-validate fleet-plan fleet-up cleanup-stale-sandbox cleanup-stale-clusters cleanup-stale-registration cleanup-stale-resources status status-full status-json status-public preflight creds chrome-cdp chrome-cdp-stop acg-watch acg-watch-stop acg-watch-check acg-restart acg-recover argocd-registration sync-apps sync-branch sync-main ssm provision install-sudoers setup-worker deploy-worker gh-secret gh-secret-sync-relay cloudflared-backup cloudflared-config alertmanager-secret alertmanager-config restore-google-app-password argocd-hermes-token hermes-approvals-kv hermes-drain-token hermes-approvers hermes-approvals-setup signing-restore backup restore test test-bin test-host test-python-unit test-pytest test-alertmanager-behaviour check-doc-links check-release-milestones validate-manifests index-docs embed-cache-backup embed-cache-seed embed-cache-stats embed-cache-prune embed-cache-restore find-similar-docs check-repo-root test-python test-all test-metrics e2e e2e-sandbox e2e-sandbox-provision help observability platform-ops observability-acg observability-status monitoring-pause monitoring-resume vuln-scan trivy-scan-report app-cve-scan show-service-passwords shopping-cart-credential-drift update-webhook-slack update-webhook-slack-roles update-webhook-slack-secret webhook-log-level job-log harvest-job-failures restart-webhook restart-cloud-bridge install-vault-port-forward uninstall-vault-port-forward install-prometheus-port-forward uninstall-prometheus-port-forward install-hub-pushgateway-port-forward uninstall-hub-pushgateway-port-forward install-hub-loki-port-forward uninstall-hub-loki-port-forward dispatch-logs install-node-health-watch uninstall-node-health-watch install-sandbox-reaper uninstall-sandbox-reaper init-cloud-requests install-cloud-bridge uninstall-cloud-bridge clean-tmp e2e-remote e2e-runner-health e2e-replay e2e-republish e2e-runner-unlock refresh-registration vault-dr-shards-save vault-dr-shards-export vault-dr-shards-import hub-data-export dr-drill dr-drill-publish
+.PHONY: check-hidden-text check-agent-docs fast-gate up hub-up hub-restore hub-recover argocd-admin-resync down refresh fleet-render fleet-validate fleet-plan fleet-up cleanup-stale-sandbox cleanup-stale-clusters cleanup-stale-registration cleanup-stale-resources status status-full status-json status-public preflight creds chrome-cdp chrome-cdp-stop acg-watch acg-watch-stop acg-watch-check acg-restart acg-recover argocd-registration sync-apps sync-branch sync-main ssm provision install-sudoers setup-worker deploy-worker gh-secret gh-secret-sync-relay cloudflared-backup cloudflared-config alertmanager-secret alertmanager-config restore-google-app-password argocd-hermes-token hermes-approvals-kv hermes-drain-token hermes-approvers hermes-approvals-setup signing-restore backup restore test test-bin test-host test-python-unit test-pytest test-alertmanager-behaviour check-doc-links check-release-milestones validate-manifests index-docs embed-cache-backup embed-cache-seed embed-cache-stats embed-cache-prune embed-cache-restore find-similar-docs check-repo-root test-python test-all test-metrics e2e e2e-sandbox e2e-sandbox-provision help observability platform-ops observability-acg observability-status monitoring-pause monitoring-resume vuln-scan trivy-scan-report app-cve-scan show-service-passwords shopping-cart-credential-drift update-webhook-slack update-webhook-slack-roles update-webhook-slack-secret webhook-log-level job-log harvest-job-failures restart-webhook restart-cloud-bridge install-vault-port-forward uninstall-vault-port-forward install-prometheus-port-forward uninstall-prometheus-port-forward install-hub-pushgateway-port-forward uninstall-hub-pushgateway-port-forward install-hub-loki-port-forward uninstall-hub-loki-port-forward dispatch-logs install-node-health-watch uninstall-node-health-watch install-sandbox-reaper uninstall-sandbox-reaper init-cloud-requests install-cloud-bridge uninstall-cloud-bridge clean-tmp e2e-remote e2e-runner-health e2e-replay e2e-republish e2e-runner-unlock refresh-registration vault-dr-shards-save vault-dr-shards-export vault-dr-shards-import hub-data-export dr-drill dr-drill-publish
 .PHONY: test-operator-acceptance test-operator-acceptance-live
 
 ## Export Hub Vault PKI root CA and trust it in macOS System Keychain (local GUI session required)
@@ -1107,6 +1144,12 @@ cloudflared-backup:
 	curl -sf -X POST -H @<(printf 'X-Vault-Token: %s\n' "$$_tok") -H "Content-Type: application/json" \
 	  "http://127.0.0.1:18200/v1/secret/data/k3d-manager/cloudflared" --data-binary @- >/dev/null; \
 	echo "[cloudflared-backup] Vault updated"
+
+.PHONY: exposure-check
+
+## Check public TCP ports from an outside host
+exposure-check:
+	@./bin/k3dm-exposure-check $(if $(filter undefined,$(origin CONTEXT)),,--context "$(CONTEXT)") $(if $(filter undefined,$(origin ALLOW_FILE)),,--allow-file "$(ALLOW_FILE)") $(if $(filter undefined,$(origin EXTRA_PORTS)),,--extra-ports "$(EXTRA_PORTS)") $(if $(filter undefined,$(origin TIMEOUT)),,--timeout "$(TIMEOUT)")
 
 ## Render, check, or install the repo-managed Cloudflare tunnel config (APPLY=1 installs)
 cloudflared-config:
@@ -2488,6 +2531,7 @@ help:
 	@echo "    make promote REF=...       hub-promote, then appsets-check and platform-ops (stops at first failure)"
 	@echo "    make hub-rollback          Return deploy/hub to the state before the last promotion"
 	@echo "    make hub-promote-status    Show deploy/hub SHA, recent tags, and release ahead count"
+	@echo "    make vault-watchdog-status Show the hub Vault failover watchdog (vault-watchdog-on / -off)"
 	@echo "    make dev-hub-up             Create the isolated development vCluster (hub role only)"
 	@echo "    make dev-hub-down           Remove the isolated development vCluster (hub role only)"
 	@echo "    make dev-hub-status         Show development vCluster and quota status (hub role only)"
@@ -2619,3 +2663,6 @@ ask-readonly-refresh: ## Refresh the /ask read-only kubeconfig
 
 ask-readonly-status: ## Show the /ask read-only kubeconfig status
 	./bin/k3dm-ask-kubeconfig status
+
+check-hidden-text:
+	@python3 scripts/check-hidden-text.py --all

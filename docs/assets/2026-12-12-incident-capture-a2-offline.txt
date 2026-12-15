@@ -1,0 +1,41 @@
+artifact: e04a6aac5312676a1f6bd67b379248db7c4a70af
+environment: m4, macOS, Homebrew python3
+command: pytest scripts/tests/hermes scripts/tests/bin/test_host_status.py, make lint-python, 16 mutants, land gates
+rc: 0
+---
+Full run on the final tree:
+559 passed in 37.96s
+All checks passed!
+
+Mutants, first run (numbers = test number in the spec; X1 to X3 are Claude's extras):
+M1 red [1, 2] others [] ok
+M2 red [1, 2] others [] ok
+M3 red [3] others [] ok
+M4 red [4] others [] ok
+M5 red [4] others [] ok
+M6 red [5] others [] ok
+M7 red [6] others [] ok
+M8 red [8] others [] ok
+M9 red [9] others [] ok
+M10 red [5] others [] ok
+M11 red [] others [] DIFFERS want [5]
+M12 red [1] others [] ok
+M13 red [5] others [] ok
+X1 after-repair reading captures red [5] others [] ok
+M11 survived here. Claude strengthened test 5; the rerun on the final tree:
+M5 red [4] others [] ok
+M6 red [5] others [] ok
+M9 red [9] others [] ok
+M10 red [5] others [] ok
+M11 red [5] others [] ok
+M13 red [5] others [] ok
+X1 after-repair reading captures red [5] others [] ok
+X3 datetime as the spec wrote it red [5, 7] others [] ok
+X2 did not run in the first script (its anchor matched twice). Run separately on the landed commit: red on test 8 only; unchanged code 127 passed.
+
+Test order: two host-status tests failed after the Hermes tests in one process (2 failed, 28 passed); after the conftest fixture 30 passed.
+
+Land:
+TOTAL 295s
+landed: incident-capture-a2
+land rc=0

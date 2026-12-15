@@ -25,6 +25,8 @@ _AWS_CREDENTIAL_RE = re.compile(
     r"(?i)(\baws_(?:secret_access_key|session_token)\s*[:=]\s*)(?:\"([^\"]*)\"|'([^']*)'|(\S+))"
 )
 _KUBECONFIG_DATA_RE = re.compile(r"(?im)^(\s*(?:client-key-data|client-certificate-data):\s*)\S+")
+_SLACK_TOKEN_RE = re.compile(r"(?:xox[a-z](?:\.xox[a-z])?-|xapp-\d+-)[A-Za-z0-9%-]{6,}")
+_SLACK_WEBHOOK_RE = re.compile(r"(?i)(hooks\.slack(?:-gov)?\.com(?::\d+)?(?:\\?/|%2F)+)(?:\\/|[^\s\"'<>|)\\])+")
 _PEM_PRIVATE_KEY_RE = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----", re.S)
 _ENV_HEADER_RE = re.compile(r"^(\s*)Environment:")
 _ENV_ENTRY_RE = re.compile(r"^(\s*)([A-Za-z_][A-Za-z0-9_.-]*)(:\s*)(.*)$")
@@ -74,9 +76,10 @@ def scrub_credentials(text):
     patterns = (
         _JWT_RE, _VAULT_RE, _STRIPE_RE, _WEBHOOK_SECRET_RE, _GITHUB_RE,
         _AWS_ACCESS_KEY_RE, _KUBECONFIG_DATA_RE, _PEM_PRIVATE_KEY_RE,
+        _SLACK_TOKEN_RE, _SLACK_WEBHOOK_RE,
     )
     for pattern in patterns:
-        replacement = (lambda match: match.group(1) + _MARKER) if pattern is _KUBECONFIG_DATA_RE else _MARKER
+        replacement = (lambda match: match.group(1) + _MARKER) if pattern in (_KUBECONFIG_DATA_RE, _SLACK_WEBHOOK_RE) else _MARKER
         text = pattern.sub(replacement, text)
     return text
 

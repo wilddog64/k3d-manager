@@ -1,0 +1,29 @@
+#!/bin/bash
+set -euo pipefail
+
+message=$(cat)
+if [[ -z "$message" ]]; then
+  printf '%s\n' 'k3dm-imessage-notify: empty message' >&2
+  exit 2
+fi
+
+if ! recipient=$(security find-generic-password -s k3dm-imessage-recipient -w 2>/dev/null) || [[ -z "$recipient" ]]; then
+  printf '%s\n' 'k3dm-imessage-notify: recipient not configured' >&2
+  exit 1
+fi
+
+if ! K3DM_IMSG_TO="$recipient" "${K3DM_OSASCRIPT_BIN:-/usr/bin/osascript}" - "$message" >/dev/null 2>&1 <<'OSA'
+on run argv
+  set toAddr to system attribute "K3DM_IMSG_TO"
+  with timeout of 30 seconds
+    tell application "Messages"
+      set svc to 1st account whose service type = iMessage
+      send (item 1 of argv) to participant toAddr of svc
+    end tell
+  end timeout
+end run
+OSA
+then
+  printf '%s\n' 'k3dm-imessage-notify: send failed' >&2
+  exit 1
+fi

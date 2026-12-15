@@ -3,6 +3,11 @@ set -euo pipefail
 
 # shellcheck source=/dev/null
 source "${SCRIPT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}/lib/foundation/scripts/lib/ssh_fragment.sh"
+# shellcheck source=/dev/null
+_shopping_cart_plugin_dir="${BASH_SOURCE[0]%/*}"
+[[ "${_shopping_cart_plugin_dir}" == "${BASH_SOURCE[0]}" ]] && _shopping_cart_plugin_dir="."
+# shellcheck disable=SC1091
+source "${_shopping_cart_plugin_dir}/vault_app_token.sh"
 
 : "${_vault_local_port:=}"
 
@@ -153,7 +158,7 @@ function deploy_shopping_cart_data() {
 }
 
 function shopping_cart_sync_vault_backed_secrets() {
-  local repo_root
+  local repo_root _reconcile_output=""
   if ! repo_root=$(git rev-parse --show-toplevel 2>/dev/null); then
     _err "[shopping_cart] Unable to determine repository root"
     return 1
@@ -167,7 +172,7 @@ function shopping_cart_sync_vault_backed_secrets() {
   fi
 
   local _app_context
-  _app_context="$(_shopping_cart_resolve_app_context)"
+  _app_context="$(_shopping_cart_resolve_app_context)" || { _err "[acg-up] Could not resolve app-cluster context"; return 1; }
 
   _info "[shopping_cart] Waiting for ClusterSecretStore vault-backend to be Ready on ${_app_context}..."
   local _css_ready=0
@@ -187,14 +192,22 @@ function shopping_cart_sync_vault_backed_secrets() {
   fi
 
   _info "[shopping_cart] Applying Vault-backed ExternalSecrets for data, app, payment, and MinIO..."
-  _run_command -- kubectl apply --context "${_app_context}" -f "${infra_root}/secrets/"
+  _run_command -- kubectl apply --context "${_app_context}" -f "${infra_root}/secrets/" || return 1
   if [[ -f "${infra_root}/minio/secret.yaml" ]]; then
-    _run_command -- kubectl apply --context "${_app_context}" -f "${infra_root}/minio/secret.yaml"
+    _run_command -- kubectl apply --context "${_app_context}" -f "${infra_root}/minio/secret.yaml" || return 1
   fi
 
   _info "[shopping_cart] Waiting for Vault-backed ExternalSecrets to become Ready..."
   local -a _existing_es=()
-  mapfile -t _existing_es < <(shopping_cart_force_vault_secret_reconcile "${_app_context}")
+  _reconcile_output=$(shopping_cart_force_vault_secret_reconcile "${_app_context}") || {
+    printf '[shopping_cart] failed to list/force-sync Vault-backed ExternalSecrets\n' >&2
+    return 1
+  }
+  local _existing_es_file
+  _existing_es_file=$(mktemp "${TMPDIR:-/tmp}/shopping-cart-es-list.XXXXXX") || return 1
+  printf '%s\n' "${_reconcile_output}" > "${_existing_es_file}"
+  mapfile -t _existing_es < "${_existing_es_file}" || { rm -f "${_existing_es_file}"; return 1; }
+  rm -f "${_existing_es_file}"
 
   for externalsecret in "${_existing_es[@]}"; do
     namespace="${externalsecret%%/*}"
@@ -590,44 +603,67 @@ TOKENAUTH
   fi
 }
 
-function shopping_cart_apply_vault_token_and_cluster_secret_store() {
-  local _app_context
-  _app_context="$(_shopping_cart_resolve_app_context)"
-
-  local _css_auth="${HUB_VAULT_CSS_AUTH:-token}"
-
-  kubectl create namespace secrets --context "${_app_context}" \
-    --dry-run=client -o yaml | kubectl apply --context "${_app_context}" -f - >/dev/null
-
-  if [[ "${_css_auth}" == "token" ]]; then
-    _vault_root_token=$(kubectl get secret vault-root -n secrets --context k3d-k3d-cluster \
-      -o jsonpath='{.data.root_token}' 2>/dev/null | base64 -d 2>/dev/null || true)
-    if [[ -z "${_vault_root_token}" ]]; then
-      _err "[acg-up] Could not read vault-root token from k3d-k3d-cluster — is Vault running?"
-      return 1
-    fi
-    kubectl create secret generic vault-token \
-      -n secrets --context "${_app_context}" \
-      --from-literal=token="${_vault_root_token}" \
-      --dry-run=client -o yaml | kubectl apply --context "${_app_context}" -f -
-  fi
-  _info "[acg-up] Waiting for ESO webhook to be ready on ${_app_context}..."
-  for i in $(seq 1 18); do
-    _wh_ip=$(kubectl get endpoints external-secrets-webhook -n secrets --context "${_app_context}" \
-      -o jsonpath='{.subsets[0].addresses[0].ip}' 2>/dev/null || true)
-    if [[ -n "${_wh_ip}" ]]; then
-      _info "[acg-up] ESO webhook ready (${_wh_ip})"
-      break
-    fi
-    _info "[acg-up] ESO webhook not ready yet (attempt ${i}/18) — waiting 10s..."
+function _shopping_cart_app_webhook_wait() {
+  local ctx="$1" ip=""
+  for _ in $(seq 1 18); do
+    ip=$(_vault_app_limited kubectl get endpoints external-secrets-webhook -n secrets --context "$ctx" -o jsonpath='{.subsets[0].addresses[0].ip}' 2>/dev/null || true)
+    [[ -n "$ip" ]] && return 0
     sleep 10
   done
-  local _css_vault_server="${HUB_VAULT_CSS_SERVER:-http://vault-bridge.secrets.svc.cluster.local:8201}"
-  local _app_mount
-  _app_mount="$(_vault_app_auth_mount "${_app_context}")"
-  local _css_auth_block
-  _css_auth_block="$(APP_K8S_AUTH_MOUNT="${_app_mount}" _shopping_cart_css_auth_block "${_css_auth}")"
-  kubectl apply --context "${_app_context}" -f - <<CSSEOF
+  _warn "[acg-up] ESO webhook is not ready on ${ctx}; continuing to the store operation"
+  return 0
+}
+
+function _shopping_cart_app_namespace_ensure() {
+  local ctx="$1"
+  _vault_app_limited kubectl create namespace secrets --context "$ctx" --dry-run=client -o yaml | _vault_app_limited kubectl apply --context "$ctx" -f - >/dev/null
+}
+
+function _shopping_cart_app_previous_read() {
+  local ctx="$1" encodedvar="$2" tokenvar="$3" presentvar="$4" statusvar="$5" encoded="" token="" err="" error_file="" state=error present=no had_xtrace=0
+  [[ "$-" == *x* ]] && had_xtrace=1
+  set +x
+  error_file=$(mktemp "${TMPDIR:-/tmp}/vault-app-prev-error.XXXXXX") || { if (( had_xtrace )); then set -x; fi; return 1; }
+  if encoded=$(_vault_app_limited kubectl get secret vault-token -n secrets --context "$ctx" -o jsonpath='{.data.token}' 2>"$error_file" ); then
+    token=$(printf '%s' "$encoded" | base64 -d 2>/dev/null) || token=""
+    state=present; present=yes
+  else
+    err=$(cat "$error_file" 2>/dev/null || true)
+    case "$err" in *NotFound*) state=absent ;; *) state=error ;; esac
+  fi
+  rm -f "$error_file" 2>/dev/null || true
+  printf -v "$encodedvar" '%s' "$encoded"
+  printf -v "$tokenvar" '%s' "$token"
+  printf -v "$presentvar" '%s' "$present"
+  printf -v "$statusvar" '%s' "$state"
+  encoded=""; token=""
+  (( had_xtrace )) && set -x
+  if [[ "$state" == error ]]; then printf '[acg-up] Could not read existing vault-token Secret\n' >&2; fi
+  [[ "$state" != error ]]
+}
+
+function _shopping_cart_app_switch_write_token() {
+  local ctx="$1" newvar="$2" previousvar="$3" previous_encodedvar="$4" previous_present="$5" store_state="" had_xtrace=0 rc=0
+  [[ "$-" == *x* ]] && had_xtrace=1
+  set +x
+  if _vault_app_token_store "$ctx" "$newvar"; then rc=0
+  else
+    _vault_app_store_readback "$ctx" "$newvar" store_state "$previous_encodedvar" "$previous_present" || true
+    case "$store_state" in
+      new) rc=0 ;;
+      old|absent) _vault_app_token_revoke "$newvar" new || true; printf '[acg-up] vault-token write failed; previous value remains unchanged\n' >&2; rc=1 ;;
+      *) _shopping_cart_app_print_both_accessors "$newvar" "$previousvar"; rc=2 ;;
+    esac
+  fi
+  (( had_xtrace )) && set -x
+  return "$rc"
+}
+
+function _shopping_cart_app_apply_css() {
+  local ctx="$1" mode="$2" css_server="${HUB_VAULT_CSS_SERVER:-http://vault-bridge.secrets.svc.cluster.local:8201}" mount="" auth_block="" stamp=""
+  mount=$(_vault_app_auth_mount "$ctx") || return 1
+  auth_block=$(APP_K8S_AUTH_MOUNT="$mount" _shopping_cart_css_auth_block "$mode") || return 1
+  _vault_app_limited kubectl apply --context "$ctx" -f - <<CSSEOF >/dev/null || return 1
 apiVersion: external-secrets.io/v1
 kind: ClusterSecretStore
 metadata:
@@ -635,16 +671,109 @@ metadata:
 spec:
   provider:
     vault:
-      server: "${_css_vault_server}"
+      server: "${css_server}"
       path: "secret"
       version: "v2"
       auth:
-${_css_auth_block}
+${auth_block}
 CSSEOF
-  kubectl annotate clustersecretstore vault-backend --context "${_app_context}" \
-    "k3d-manager/reconcile-at=$(date -u +%Y%m%dT%H%M%SZ)" \
-    --overwrite >/dev/null
-  _info "[acg-up] vault-token secret + ClusterSecretStore applied"
+  stamp=$(date -u +%Y%m%dT%H%M%SZ) || return 1
+  _vault_app_limited kubectl annotate clustersecretstore vault-backend --context "$ctx" "k3d-manager/reconcile-at=$stamp" --overwrite >/dev/null
+}
+
+function _shopping_cart_app_print_both_accessors() {
+  local newvar="$1" oldvar="$2" new_accessor="" old_accessor=""
+  _vault_app_token_accessor "$newvar" new_accessor || new_accessor=unknown
+  if [[ -n "${!oldvar:-}" ]]; then _vault_app_token_accessor "$oldvar" old_accessor || old_accessor=unknown; else old_accessor=absent; fi
+  printf '[acg-up] retained token accessors: previous=%s, new=%s\n' "$old_accessor" "$new_accessor" >&2
+}
+
+function _shopping_cart_app_rollback() {
+  local ctx="$1" oldvar="$2" newvar="$3" snapshot="$4"
+  if ! _vault_app_token_is_limited "$oldvar"; then
+    printf '[acg-up] secrets are not syncing; previous token is absent or not proven limited\n' >&2
+    return 1
+  fi
+  if ! _vault_app_token_store "$ctx" "$oldvar"; then _shopping_cart_app_print_both_accessors "$newvar" "$oldvar"; return 1; fi
+  if ! _vault_app_sync_verify "$ctx" "$snapshot"; then
+    _shopping_cart_app_print_both_accessors "$newvar" "$oldvar"
+    printf '[acg-up] previous token restored, but secrets are not syncing\n' >&2
+    return 1
+  fi
+  if _vault_app_token_revoke "$newvar" new; then
+    printf '[acg-up] previous login was restored and the new one revoked\n' >&2
+  else
+    printf '[acg-up] previous login was restored, but the new token could not be cancelled\n' >&2
+  fi
+}
+
+function _shopping_cart_app_switch_token() {
+  local ctx="$1" snapshot_out="$2" previous_encoded_out="$3" previous_out="$4" present_out="$5" new_out="$6" write_rc_out="$7" stored_out="$8"
+  # shellcheck disable=SC2034 # token_previous_state is set by indirect output only.
+  local token_snapshot="__EMPTY__" encoded_previous="" old_token="" old_present=no token_previous_state="" new_token="" write_result=0 was_stored=0 rc=0
+  _shopping_cart_app_webhook_wait "$ctx"
+  token_snapshot=$(_vault_app_sync_snapshot "$ctx") || rc=1
+  [[ -n "$token_snapshot" ]] || token_snapshot=__EMPTY__
+  if (( rc == 0 )); then _shopping_cart_app_previous_read "$ctx" encoded_previous old_token old_present token_previous_state || rc=1; fi
+  if (( rc == 0 )); then _vault_app_token_issue "$ctx" new_token || rc=1; fi
+  if (( rc == 0 )); then _shopping_cart_app_namespace_ensure "$ctx" || { printf '[acg-up] failed to create secrets namespace\n' >&2; rc=1; }; fi
+  if (( rc == 0 )); then
+    if _shopping_cart_app_switch_write_token "$ctx" new_token old_token encoded_previous "$old_present"; then was_stored=1
+    else write_result=$?; rc=1
+    fi
+  fi
+  printf -v "$snapshot_out" '%s' "$token_snapshot"
+  printf -v "$previous_encoded_out" '%s' "$encoded_previous"
+  printf -v "$previous_out" '%s' "$old_token"
+  printf -v "$present_out" '%s' "$old_present"
+  printf -v "$new_out" '%s' "$new_token"
+  printf -v "$write_rc_out" '%s' "$write_result"
+  printf -v "$stored_out" '%s' "$was_stored"
+  return "$rc"
+}
+
+function _shopping_cart_app_switch_finish() {
+  local ctx="$1" mode="$2" snapshot="$3" oldvar="$4" newvar="$5" write_rc="$6" stored="$7" resultvar="$8" finish_rc="$9"
+  if (( finish_rc == 0 )); then _shopping_cart_app_apply_css "$ctx" "$mode" || { printf '[acg-up] failed to apply or annotate vault-backend ClusterSecretStore\n' >&2; finish_rc=1; }; fi
+  if (( finish_rc == 0 )) && [[ "$mode" == token ]]; then _vault_app_sync_verify "$ctx" "$snapshot" || finish_rc=1; fi
+  if (( finish_rc != 0 )) && [[ "$mode" == token ]]; then
+    if (( write_rc == 2 )); then :
+    elif (( stored )); then _shopping_cart_app_rollback "$ctx" "$oldvar" "$newvar" "$snapshot" || finish_rc=1
+    elif [[ -n "${!newvar:-}" && "$write_rc" == 0 ]]; then _vault_app_token_revoke "$newvar" new || true
+    fi
+  elif [[ "$mode" == token && -n "${!oldvar:-}" && "${!oldvar:-}" != "${!newvar:-}" ]]; then
+    if _vault_app_token_is_limited "$oldvar"; then _vault_app_token_revoke "$oldvar" previous || true; fi
+  fi
+  printf -v "$resultvar" '%s' "$finish_rc"
+}
+
+function shopping_cart_apply_vault_token_and_cluster_secret_store() {
+  # shellcheck disable=SC2034 # These are output variables set through Bash dynamic scope.
+  local ctx="" mode="${HUB_VAULT_CSS_AUTH:-token}" had_xtrace=0 rc=0 lookup="" previous_encoded="" previous="" previous_present=no previous_state="" new="" snapshot="__EMPTY__" write_rc=0 stored=0
+  case "$mode" in token|kubernetes) ;; *) printf '[acg-up] invalid HUB_VAULT_CSS_AUTH=%s; allowed values are token or kubernetes\n' "$mode" >&2; return 1 ;; esac
+  ctx=$(_shopping_cart_resolve_app_context) || return 1
+  [[ "$-" == *x* ]] && had_xtrace=1
+  set +x
+  if [[ "$mode" == token ]]; then
+    _shopping_cart_app_switch_token "$ctx" snapshot previous_encoded previous previous_present new write_rc stored || rc=1
+  else
+    _shopping_cart_app_namespace_ensure "$ctx" || { printf '[acg-up] failed to create secrets namespace\n' >&2; rc=1; }
+    if (( rc == 0 )); then _shopping_cart_app_webhook_wait "$ctx"; fi
+  fi
+  _shopping_cart_app_switch_finish "$ctx" "$mode" "$snapshot" previous new "$write_rc" "$stored" rc "$rc"
+  if (( rc == 0 )) && [[ "$mode" == kubernetes ]]; then
+    if lookup=$(_vault_app_limited kubectl get secret vault-token -n secrets --context "$ctx" 2>&1 >/dev/null); then
+      printf '[acg-up] WARNING: Secret secrets/vault-token is still on %s and no longer used; remove it with: kubectl --context %s -n secrets delete secret vault-token\n' "$ctx" "$ctx" >&2
+    else
+      case "$lookup" in *NotFound*) ;; *) printf '[acg-up] WARNING: could not check whether Secret secrets/vault-token remains on %s\n' "$ctx" >&2 ;; esac
+    fi
+  fi
+  if (( had_xtrace )); then set -x; fi
+  if (( rc == 0 )); then
+    _info "[acg-up] vault-token secret + ClusterSecretStore applied"
+    return 0
+  fi
+  _err "[acg-up] failed to switch app-cluster Vault login or verify secret sync"
 }
 
 function _shopping_cart_resolve_app_context() {
@@ -667,47 +796,95 @@ function _seed_vault_header_file() {
   printf '%s\n' "${_hdr}"
 }
 
+function _shopping_cart_seed_token_ensure() {
+  local _had_xtrace=0
+  [[ "$-" == *x* ]] && _had_xtrace=1
+  set +x
+  local _context="${HUB_VAULT_CONTEXT:-k3d-k3d-cluster}"
+  [[ -n "${SEED_VAULT_TOKEN:-}" || -n "${_vault_root_token:-}" ]] && { [[ "$_had_xtrace" == 1 ]] && set -x; return 0; }
+  _vault_root_token=$(kubectl get secret vault-root -n secrets --context "${_context}" -o jsonpath='{.data.root_token}' 2>/dev/null | base64 -d 2>/dev/null) || _vault_root_token=""
+  if [[ -z "${_vault_root_token}" ]]; then
+    [[ "$_had_xtrace" == 1 ]] && set -x
+    _err "[acg-up] Could not load hub Vault credential for sandbox seeding"
+    return 1
+  fi
+  [[ "$_had_xtrace" == 1 ]] && set -x
+  return 0
+}
+
 function _vault_kv_put() {
+  local _had_xtrace=0 _rc=0
+  [[ "$-" == *x* ]] && _had_xtrace=1
+  set +x
+  _vault_kv_put_impl "$@" || _rc=$?
+  [[ "$_had_xtrace" == 1 ]] && set -x
+  return "$_rc"
+}
+
+function _vault_kv_put_impl() {
+  _shopping_cart_seed_token_ensure || return 1
   local _payload="${1:?vault payload required}" _kv_path="${2:?vault path required}"
   local _seed_addr="${SEED_VAULT_ADDR:-http://localhost:${_vault_local_port}}"
   local _seed_token="${SEED_VAULT_TOKEN:-${_vault_root_token}}"
   local _seed_hdr="" _kv_out="" _kv_code="" _kv_body="" _rc=0
-  _seed_hdr=$(_seed_vault_header_file "${_seed_token}") || { _err "[acg-up] could not create temp header file"; return 1; }
-  _kv_out=$(curl -s -w $'\n%{http_code}' -X POST \
+  _seed_hdr=$(_seed_vault_header_file "${_seed_token}") || { printf '[acg-up] could not create temp header file\n' >&2; return 1; }
+  if _kv_out=$(curl -s -w $'\n%{http_code}' -X POST \
     --config "${_seed_hdr}" \
     -H "Content-Type: application/json" \
     -d "{\"data\":${_payload}}" \
-    "${_seed_addr}/v1/secret/data/${_kv_path}") || _kv_out=$'\n000'
-  _rc=$?
+    "${_seed_addr}/v1/secret/data/${_kv_path}"); then _rc=0; else _rc=$?; _kv_out=$'\n000'; fi
   rm -f "${_seed_hdr}" 2>/dev/null || true
   _kv_code="${_kv_out##*$'\n'}"
   _kv_body="${_kv_out%$'\n'*}"
   if (( _rc != 0 )) || [[ "${_kv_code}" != 2* ]]; then
-    _err "[acg-up] Vault KV write to ${_kv_path} failed: HTTP ${_kv_code} (addr ${_seed_addr}) — ${_kv_body:-<empty response>}"
+    printf '[acg-up] Vault KV write to %s failed: HTTP %s (addr %s) — %s\n' "${_kv_path}" "${_kv_code}" "${_seed_addr}" "${_kv_body:-<empty response>}" >&2
     return 1
   fi
 }
 
 function _vault_kv_exists() {
+  local _had_xtrace=0 _rc=0
+  [[ "$-" == *x* ]] && _had_xtrace=1
+  set +x
+  _vault_kv_exists_impl "$@" || _rc=$?
+  [[ "$_had_xtrace" == 1 ]] && set -x
+  return "$_rc"
+}
+
+function _vault_kv_exists_impl() {
   local _path="${1:?vault path required}"
+  _shopping_cart_seed_token_ensure || { printf '[acg-up] Vault KV existence check for %s failed: HTTP 000\n' "${_path}" >&2; return 2; }
+  local _seed_hdr="" _code=""
   local _seed_addr="${SEED_VAULT_ADDR:-http://localhost:${_vault_local_port}}"
   local _seed_token="${SEED_VAULT_TOKEN:-${_vault_root_token}}"
-  local _seed_hdr=""
-  _seed_hdr=$(_seed_vault_header_file "${_seed_token}") || { _err "[acg-up] could not create temp header file"; return 1; }
-  curl -sf \
+  _seed_hdr=$(_seed_vault_header_file "${_seed_token}") || { printf '[acg-up] could not create temp header file for %s (HTTP 000)\n' "${_path}" >&2; return 2; }
+  _code=$(curl -s -o /dev/null -w '%{http_code}' \
     --config "${_seed_hdr}" \
-    "${_seed_addr}/v1/secret/data/${_path}" >/dev/null 2>&1
-  local _rc=$?
+    "${_seed_addr}/v1/secret/data/${_path}" 2>/dev/null) || true
   rm -f "${_seed_hdr}" 2>/dev/null || true
-  return "${_rc}"
+  case "${_code}" in
+    200) return 0 ;;
+    404) return 1 ;;
+    *) printf '[acg-up] Vault KV existence check for %s failed: HTTP %s\n' "${_path}" "${_code:-000}" >&2; return 2 ;;
+  esac
 }
 
 function _vault_kv_get_field() {
+  local _had_xtrace=0 _rc=0
+  [[ "$-" == *x* ]] && _had_xtrace=1
+  set +x
+  _vault_kv_get_field_impl "$@" || _rc=$?
+  [[ "$_had_xtrace" == 1 ]] && set -x
+  return "$_rc"
+}
+
+function _vault_kv_get_field_impl() {
+  _shopping_cart_seed_token_ensure || return 1
   local _path="${1:?vault path required}" _field="${2:?vault field required}"
   local _seed_addr="${SEED_VAULT_ADDR:-http://localhost:${_vault_local_port}}"
   local _seed_token="${SEED_VAULT_TOKEN:-${_vault_root_token}}"
   local _seed_hdr="" _output=""
-  _seed_hdr=$(_seed_vault_header_file "${_seed_token}") || { _err "[acg-up] could not create temp header file"; return 1; }
+  _seed_hdr=$(_seed_vault_header_file "${_seed_token}") || { printf '[acg-up] could not create temp header file\n' >&2; return 1; }
   _output=$(curl -sf \
     --config "${_seed_hdr}" \
     "${_seed_addr}/v1/secret/data/${_path}" \
@@ -718,114 +895,176 @@ function _vault_kv_get_field() {
   return "${_rc}"
 }
 
+function _shopping_cart_seed_payment_key() {
+  local _enc_key=""
+  _enc_key=$(openssl rand -base64 32) || { printf '[acg-up] could not generate payment/encryption key\n' >&2; return 1; }
+  [ -n "${_enc_key}" ] || { printf '[acg-up] could not generate payment/encryption key\n' >&2; return 1; }
+  [[ "${_enc_key}" =~ ^[A-Za-z0-9+/]{43}=$ ]] || { _err "[acg-up] generated payment/encryption key has the wrong shape"; return 1; }
+  _vault_kv_put "{\"key\":\"${_enc_key}\"}" payment/encryption || return 1
+}
+
 function shopping_cart_seed_sandbox_vault_kv() {
+  local _had_xtrace=0 _rc=0
+  [[ "$-" == *x* ]] && _had_xtrace=1
+  set +x
+  shopping_cart_seed_sandbox_vault_kv_impl || _rc=$?
+  [[ "$_had_xtrace" == 1 ]] && set -x
+  return "$_rc"
+}
+
+function shopping_cart_seed_sandbox_vault_kv_impl() {
+  _shopping_cart_seed_token_ensure || return 1
   _info "[acg-up] Seeding Vault KV with sandbox static secrets..."
   local _seed_addr="${SEED_VAULT_ADDR:-http://localhost:${_vault_local_port}}"
   local _seed_token="${SEED_VAULT_TOKEN:-${_vault_root_token}}"
   local _src_addr="${SEED_VAULT_SOURCE_ADDR:-${_seed_addr}}"
   local _src_token="${SEED_VAULT_SOURCE_TOKEN:-${_seed_token}}"
   local _src_hdr="" _src_json="" _stripe_sk=""
-  _src_hdr=$(_seed_vault_header_file "${_src_token}") || { _err "[acg-up] could not create temp header file"; return 1; }
-  # Canonical source reader (Vault = source of truth). Returns the raw KV-v2 data object as JSON,
-  # empty string if the key is absent in the source Vault.
-  _seed_source_data() {
-    local path="$1"
-    curl -sf \
-      --config "${_src_hdr}" \
-      "${_src_addr}/v1/secret/data/${path}" \
-      | jq -c '.data.data // empty' 2>/dev/null || true
-  }
+  _src_hdr=$(_seed_vault_header_file "${_src_token}") || { printf '[acg-up] could not create temp header file\n' >&2; return 1; }
   trap 'rm -f "'"${_src_hdr}"'" 2>/dev/null || true' RETURN
+  _shopping_cart_seed_group_redis_postgres_payment || return 1
+  _shopping_cart_seed_group_payments || return 1
+  _shopping_cart_seed_group_identity || return 1
+  _info "[acg-up] Vault KV seeded (redis, postgres, payment, rabbitmq, minio, ldap, keycloak sandbox secrets)"
+}
+
+function _shopping_cart_seed_source_data() {
+  local path="$1" _code="" _body=""
+  _body=$(curl -s -w $'\n%{http_code}' --config "${_src_hdr}" "${_src_addr}/v1/secret/data/${path}" 2>/dev/null) || _body=$'\n000'
+  _code="${_body##*$'\n'}"
+  _body="${_body%$'\n'*}"
+  case "${_code}" in
+    200) printf '%s\n' "${_body}" | jq -c '.data.data // empty' 2>/dev/null ;;
+    404) return 0 ;;
+    *) printf '[acg-up] source Vault read for %s failed: HTTP %s\n' "${path}" "${_code:-000}" >&2; return 1 ;;
+  esac
+}
+
+function _shopping_cart_seed_group_redis_postgres_payment() {
+  _shopping_cart_seed_group_redis || return 1
+  _shopping_cart_seed_group_postgres || return 1
+  _shopping_cart_seed_group_payment_encryption || return 1
+}
+
+function _shopping_cart_seed_group_redis() {
+  local _src_json=""
   if _vault_kv_exists "redis/cart"; then
     _info "[acg-up] Reusing existing Vault secret redis/cart"
-    _redis_pass_cart=$(_vault_kv_get_field "redis/cart" "password")
+    _redis_pass_cart=$(_vault_kv_get_field "redis/cart" "password") || return 1
   else
-    _src_json=$(_seed_source_data "redis/cart")
+    [[ $? -eq 1 ]] || return 1
+    _src_json=$(_shopping_cart_seed_source_data "redis/cart") || return 1
     if [[ -n "${_src_json}" ]]; then
       _info "[acg-up] Copying redis/cart from canonical source Vault"
-      _vault_kv_put "${_src_json}" redis/cart
+      _vault_kv_put "${_src_json}" redis/cart || return 1
       _redis_pass_cart=$(printf '%s' "${_src_json}" | jq -r '.password // empty')
     else
-      _redis_pass_cart=$(openssl rand -base64 24 | tr -d '=+/')
-      _vault_kv_put "{\"password\":\"${_redis_pass_cart}\"}"                                         redis/cart
+      _redis_pass_cart=$(openssl rand -base64 24 | tr -d '=+/') || return 1
+      [ -n "${_redis_pass_cart}" ] || return 1
+      _vault_kv_put "{\"password\":\"${_redis_pass_cart}\"}"                                         redis/cart || return 1
     fi
   fi
 
   if _vault_kv_exists "redis/orders-cache"; then
     _info "[acg-up] Reusing existing Vault secret redis/orders-cache"
-    _redis_pass_orders=$(_vault_kv_get_field "redis/orders-cache" "password")
+    _redis_pass_orders=$(_vault_kv_get_field "redis/orders-cache" "password") || return 1
   else
-    _src_json=$(_seed_source_data "redis/orders-cache")
+    [[ $? -eq 1 ]] || return 1
+    _src_json=$(_shopping_cart_seed_source_data "redis/orders-cache") || return 1
     if [[ -n "${_src_json}" ]]; then
       _info "[acg-up] Copying redis/orders-cache from canonical source Vault"
-      _vault_kv_put "${_src_json}" redis/orders-cache
+      _vault_kv_put "${_src_json}" redis/orders-cache || return 1
       _redis_pass_orders=$(printf '%s' "${_src_json}" | jq -r '.password // empty')
     else
-      _redis_pass_orders=$(openssl rand -base64 24 | tr -d '=+/')
-      _vault_kv_put "{\"password\":\"${_redis_pass_orders}\"}"                                       redis/orders-cache
+      _redis_pass_orders=$(openssl rand -base64 24 | tr -d '=+/') || return 1
+      [ -n "${_redis_pass_orders}" ] || return 1
+      _vault_kv_put "{\"password\":\"${_redis_pass_orders}\"}"                                       redis/orders-cache || return 1
     fi
   fi
+}
 
+function _shopping_cart_seed_group_postgres() {
+  local _src_json=""
   if _vault_kv_exists "postgres/orders"; then
     _info "[acg-up] Reusing existing Vault secret postgres/orders"
-    _pg_pass_orders=$(_vault_kv_get_field "postgres/orders" "password")
+    _pg_pass_orders=$(_vault_kv_get_field "postgres/orders" "password") || return 1
   else
-    _src_json=$(_seed_source_data "postgres/orders")
+    [[ $? -eq 1 ]] || return 1
+    _src_json=$(_shopping_cart_seed_source_data "postgres/orders") || return 1
     if [[ -n "${_src_json}" ]]; then
       _info "[acg-up] Copying postgres/orders from canonical source Vault"
-      _vault_kv_put "${_src_json}" postgres/orders
+      _vault_kv_put "${_src_json}" postgres/orders || return 1
       _pg_pass_orders=$(printf '%s' "${_src_json}" | jq -r '.password // empty')
     else
-      _pg_pass_orders=$(openssl rand -base64 24 | tr -d '=+/')
-      _vault_kv_put "{\"username\":\"postgres\",\"password\":\"${_pg_pass_orders}\"}"                postgres/orders
+      _pg_pass_orders=$(openssl rand -base64 24 | tr -d '=+/') || return 1
+      [ -n "${_pg_pass_orders}" ] || return 1
+      _vault_kv_put "{\"username\":\"postgres\",\"password\":\"${_pg_pass_orders}\"}"                postgres/orders || return 1
     fi
   fi
 
   if _vault_kv_exists "postgres/products"; then
     _info "[acg-up] Reusing existing Vault secret postgres/products"
-    _pg_pass_products=$(_vault_kv_get_field "postgres/products" "password")
+    _pg_pass_products=$(_vault_kv_get_field "postgres/products" "password") || return 1
   else
-    _src_json=$(_seed_source_data "postgres/products")
+    [[ $? -eq 1 ]] || return 1
+    _src_json=$(_shopping_cart_seed_source_data "postgres/products") || return 1
     if [[ -n "${_src_json}" ]]; then
       _info "[acg-up] Copying postgres/products from canonical source Vault"
-      _vault_kv_put "${_src_json}" postgres/products
+      _vault_kv_put "${_src_json}" postgres/products || return 1
       _pg_pass_products=$(printf '%s' "${_src_json}" | jq -r '.password // empty')
     else
-      _pg_pass_products=$(openssl rand -base64 24 | tr -d '=+/')
-      _vault_kv_put "{\"username\":\"postgres\",\"password\":\"${_pg_pass_products}\"}"              postgres/products
+      _pg_pass_products=$(openssl rand -base64 24 | tr -d '=+/') || return 1
+      [ -n "${_pg_pass_products}" ] || return 1
+      _vault_kv_put "{\"username\":\"postgres\",\"password\":\"${_pg_pass_products}\"}"              postgres/products || return 1
     fi
   fi
 
   if _vault_kv_exists "postgres/payment"; then
     _info "[acg-up] Reusing existing Vault secret postgres/payment"
-    _pg_pass_payment=$(_vault_kv_get_field "postgres/payment" "password")
+    _pg_pass_payment=$(_vault_kv_get_field "postgres/payment" "password") || return 1
   else
-    _src_json=$(_seed_source_data "postgres/payment")
+    [[ $? -eq 1 ]] || return 1
+    _src_json=$(_shopping_cart_seed_source_data "postgres/payment") || return 1
     if [[ -n "${_src_json}" ]]; then
       _info "[acg-up] Copying postgres/payment from canonical source Vault"
-      _vault_kv_put "${_src_json}" postgres/payment
+      _vault_kv_put "${_src_json}" postgres/payment || return 1
       _pg_pass_payment=$(printf '%s' "${_src_json}" | jq -r '.password // empty')
     else
-      _pg_pass_payment=$(openssl rand -base64 24 | tr -d '=+/')
-      _vault_kv_put "{\"username\":\"postgres\",\"password\":\"${_pg_pass_payment}\"}"               postgres/payment
+      _pg_pass_payment=$(openssl rand -base64 24 | tr -d '=+/') || return 1
+      [ -n "${_pg_pass_payment}" ] || return 1
+      _vault_kv_put "{\"username\":\"postgres\",\"password\":\"${_pg_pass_payment}\"}"               postgres/payment || return 1
     fi
   fi
+}
+
+function _shopping_cart_seed_group_payment_encryption() {
+  local _src_json=""
   if _vault_kv_exists "payment/encryption"; then
     _info "[acg-up] Reusing existing Vault secret payment/encryption"
   else
-    _src_json=$(_seed_source_data "payment/encryption")
+    [[ $? -eq 1 ]] || return 1
+    _src_json=$(_shopping_cart_seed_source_data "payment/encryption") || return 1
     if [[ -n "${_src_json}" ]]; then
       _info "[acg-up] Copying payment/encryption from canonical source Vault"
-      _vault_kv_put "${_src_json}" payment/encryption
+      _vault_kv_put "${_src_json}" payment/encryption || return 1
     else
-      _vault_kv_put '{"key":"dmF1bHQtZGV2LXNhbmRib3gtZW5jcnlwdGlvbg=="}' payment/encryption
+      _no_trace _shopping_cart_seed_payment_key || return 1
     fi
   fi
+}
 
+function _shopping_cart_seed_group_payments() {
+  _shopping_cart_seed_group_stripe || return 1
+  _shopping_cart_seed_group_other_payments || return 1
+}
+
+function _shopping_cart_seed_group_stripe() {
+  local _src_json="" _stripe_sk=""
   if _vault_kv_exists "payment/stripe"; then
     _info "[acg-up] Reusing existing Vault secret payment/stripe"
   else
-    _src_json=$(_seed_source_data "payment/stripe")
+    [[ $? -eq 1 ]] || return 1
+    _src_json=$(_shopping_cart_seed_source_data "payment/stripe") || return 1
     if [[ -z "${_src_json}" ]]; then
       _stripe_sk="$(_no_trace security find-generic-password -s k3dm-stripe-sk-test -w 2>/dev/null || true)"
       if [[ -n "${_stripe_sk}" ]]; then
@@ -834,143 +1073,178 @@ function shopping_cart_seed_sandbox_vault_kv() {
       fi
     fi
     if [[ -n "${_src_json}" ]]; then
-      _vault_kv_put "${_src_json}" payment/stripe
+      _vault_kv_put "${_src_json}" payment/stripe || return 1
     else
       _warn "[acg-up] no Stripe key available — writing placeholder; Stripe calls will fail"
-      _vault_kv_put '{"api_key":"sk_test_placeholder","webhook_secret":"whsec_placeholder"}' payment/stripe
+      _vault_kv_put '{"api_key":"sk_test_placeholder","webhook_secret":"whsec_placeholder"}' payment/stripe || return 1
     fi
   fi
+}
 
+function _shopping_cart_seed_group_other_payments() {
+  local _src_json=""
   if _vault_kv_exists "payment/paypal"; then
     _info "[acg-up] Reusing existing Vault secret payment/paypal"
   else
-    _src_json=$(_seed_source_data "payment/paypal")
+    [[ $? -eq 1 ]] || return 1
+    _src_json=$(_shopping_cart_seed_source_data "payment/paypal") || return 1
     if [[ -n "${_src_json}" ]]; then
       _info "[acg-up] Copying payment/paypal from canonical source Vault"
-      _vault_kv_put "${_src_json}" payment/paypal
+      _vault_kv_put "${_src_json}" payment/paypal || return 1
     else
-      _vault_kv_put '{"client_id":"paypal_sandbox_client_id","client_secret":"paypal_sandbox_client_secret"}' payment/paypal
+      _vault_kv_put '{"client_id":"paypal_sandbox_client_id","client_secret":"paypal_sandbox_client_secret"}' payment/paypal || return 1
     fi
   fi
   if _vault_kv_exists "rabbitmq/default"; then
     _info "[acg-up] Reusing existing Vault secret rabbitmq/default"
-    _rabbitmq_pass=$(_vault_kv_get_field "rabbitmq/default" "password")
+    _rabbitmq_pass=$(_vault_kv_get_field "rabbitmq/default" "password") || return 1
   else
-    _src_json=$(_seed_source_data "rabbitmq/default")
+    [[ $? -eq 1 ]] || return 1
+    _src_json=$(_shopping_cart_seed_source_data "rabbitmq/default") || return 1
     if [[ -n "${_src_json}" ]]; then
       _info "[acg-up] Copying rabbitmq/default from canonical source Vault"
-      _vault_kv_put "${_src_json}" rabbitmq/default
+      _vault_kv_put "${_src_json}" rabbitmq/default || return 1
       _rabbitmq_pass=$(printf '%s' "${_src_json}" | jq -r '.password // empty')
     else
-      _rabbitmq_pass=$(openssl rand -base64 24 | tr -d '=+/')
-      _vault_kv_put "{\"username\":\"rabbitmq\",\"password\":\"${_rabbitmq_pass}\"}"                 rabbitmq/default
+      _rabbitmq_pass=$(openssl rand -base64 24 | tr -d '=+/') || return 1
+      [ -n "${_rabbitmq_pass}" ] || return 1
+      _vault_kv_put "{\"username\":\"rabbitmq\",\"password\":\"${_rabbitmq_pass}\"}"                 rabbitmq/default || return 1
     fi
   fi
 
   if _vault_kv_exists "minio/credentials"; then
     _info "[acg-up] Reusing existing Vault secret minio/credentials"
-    _minio_root_user=$(_vault_kv_get_field "minio/credentials" "root-user")
-    _minio_root_password=$(_vault_kv_get_field "minio/credentials" "root-password")
+    _minio_root_user=$(_vault_kv_get_field "minio/credentials" "root-user") || return 1
+    _minio_root_password=$(_vault_kv_get_field "minio/credentials" "root-password") || return 1
   else
-    _src_json=$(_seed_source_data "minio/credentials")
+    [[ $? -eq 1 ]] || return 1
+    _src_json=$(_shopping_cart_seed_source_data "minio/credentials") || return 1
     if [[ -n "${_src_json}" ]]; then
       _info "[acg-up] Copying minio/credentials from canonical source Vault"
-      _vault_kv_put "${_src_json}" minio/credentials
+      _vault_kv_put "${_src_json}" minio/credentials || return 1
       _minio_root_user=$(printf '%s' "${_src_json}" | jq -r '.["root-user"] // empty')
       _minio_root_password=$(printf '%s' "${_src_json}" | jq -r '.["root-password"] // empty')
     else
       _minio_root_user="minioadmin"
-      _minio_root_password=$(openssl rand -base64 24 | tr -d '=+/')
-      _vault_kv_put "{\"root-user\":\"${_minio_root_user}\",\"root-password\":\"${_minio_root_password}\"}" minio/credentials
+      _minio_root_password=$(openssl rand -base64 24 | tr -d '=+/') || return 1
+      [ -n "${_minio_root_password}" ] || return 1
+      _vault_kv_put "{\"root-user\":\"${_minio_root_user}\",\"root-password\":\"${_minio_root_password}\"}" minio/credentials || return 1
     fi
   fi
+}
 
+function _shopping_cart_seed_group_identity() {
+  _shopping_cart_seed_group_ldap || return 1
+  _shopping_cart_seed_group_keycloak_admin || return 1
+  _shopping_cart_seed_group_keycloak_clients || return 1
+}
+
+function _shopping_cart_seed_group_ldap() {
+  local _src_json=""
   if _vault_kv_exists "ldap/admin"; then
     _info "[acg-up] Reusing existing Vault secret ldap/admin"
-    _ldap_admin_pass=$(_vault_kv_get_field "ldap/admin" "admin_password")
-    _ldap_readonly_pass=$(_vault_kv_get_field "ldap/admin" "readonly_password")
+    _ldap_admin_pass=$(_vault_kv_get_field "ldap/admin" "admin_password") || return 1
+    _ldap_readonly_pass=$(_vault_kv_get_field "ldap/admin" "readonly_password") || return 1
   else
-    _src_json=$(_seed_source_data "ldap/admin")
+    [[ $? -eq 1 ]] || return 1
+    _src_json=$(_shopping_cart_seed_source_data "ldap/admin") || return 1
     if [[ -n "${_src_json}" ]]; then
       _info "[acg-up] Copying ldap/admin from canonical source Vault"
-      _vault_kv_put "${_src_json}" ldap/admin
+      _vault_kv_put "${_src_json}" ldap/admin || return 1
       _ldap_admin_pass=$(printf '%s' "${_src_json}" | jq -r '.admin_password // empty')
       _ldap_readonly_pass=$(printf '%s' "${_src_json}" | jq -r '.readonly_password // empty')
     else
-      _ldap_admin_pass=$(openssl rand -base64 24 | tr -d '=+/')
-      _ldap_readonly_pass=$(openssl rand -base64 24 | tr -d '=+/')
-      _vault_kv_put "{\"admin_password\":\"${_ldap_admin_pass}\",\"readonly_password\":\"${_ldap_readonly_pass}\"}" ldap/admin
+      _ldap_admin_pass=$(openssl rand -base64 24 | tr -d '=+/') || return 1
+      [ -n "${_ldap_admin_pass}" ] || return 1
+      _ldap_readonly_pass=$(openssl rand -base64 24 | tr -d '=+/') || return 1
+      [ -n "${_ldap_readonly_pass}" ] || return 1
+      _vault_kv_put "{\"admin_password\":\"${_ldap_admin_pass}\",\"readonly_password\":\"${_ldap_readonly_pass}\"}" ldap/admin || return 1
     fi
   fi
+}
 
+function _shopping_cart_seed_group_keycloak_admin() {
+  local _src_json=""
   if _vault_kv_exists "keycloak/admin"; then
     _info "[acg-up] Reusing existing Vault secret keycloak/admin"
-    _kc_admin_pass=$(_vault_kv_get_field "keycloak/admin" "admin_password")
-    _kc_db_pass=$(_vault_kv_get_field "keycloak/admin" "db_password")
+    _kc_admin_pass=$(_vault_kv_get_field "keycloak/admin" "admin_password") || return 1
+    _kc_db_pass=$(_vault_kv_get_field "keycloak/admin" "db_password") || return 1
     if [[ -z "${_kc_admin_pass}" || -z "${_kc_db_pass}" ]]; then
       _acg_fail "[acg-up] Vault secret keycloak/admin is missing admin_password or db_password — restore the secret before continuing"
     fi
   else
-    _src_json=$(_seed_source_data "keycloak/admin")
+    [[ $? -eq 1 ]] || return 1
+    _src_json=$(_shopping_cart_seed_source_data "keycloak/admin") || return 1
     if [[ -n "${_src_json}" ]]; then
       _info "[acg-up] Copying keycloak/admin from canonical source Vault"
-      _vault_kv_put "${_src_json}" keycloak/admin
+      _vault_kv_put "${_src_json}" keycloak/admin || return 1
       _kc_admin_pass=$(printf '%s' "${_src_json}" | jq -r '.admin_password // empty')
       _kc_db_pass=$(printf '%s' "${_src_json}" | jq -r '.db_password // empty')
       if [[ -z "${_kc_admin_pass}" || -z "${_kc_db_pass}" ]]; then
         _acg_fail "[acg-up] Vault secret keycloak/admin is missing admin_password or db_password — restore the secret before continuing"
       fi
     else
-      _kc_admin_pass=$(openssl rand -base64 24 | tr -d '=+/')
-      _kc_db_pass=$(openssl rand -base64 24 | tr -d '=+/')
-      _vault_kv_put "{\"admin_password\":\"${_kc_admin_pass}\",\"db_password\":\"${_kc_db_pass}\"}" keycloak/admin
+      _kc_admin_pass=$(openssl rand -base64 24 | tr -d '=+/') || return 1
+      [ -n "${_kc_admin_pass}" ] || return 1
+      _kc_db_pass=$(openssl rand -base64 24 | tr -d '=+/') || return 1
+      [ -n "${_kc_db_pass}" ] || return 1
+      _vault_kv_put "{\"admin_password\":\"${_kc_admin_pass}\",\"db_password\":\"${_kc_db_pass}\"}" keycloak/admin || return 1
     fi
   fi
+}
 
+function _shopping_cart_seed_group_keycloak_clients() {
+  local _src_json=""
   if _vault_kv_exists "keycloak/clients"; then
     _info "[acg-up] Reusing existing Vault secret keycloak/clients"
-    _argocd_client_secret=$(_vault_kv_get_field "keycloak/clients" "argocd_client_secret")
-    _order_client_secret=$(_vault_kv_get_field "keycloak/clients" "order_service_client_secret")
-    _product_client_secret=$(_vault_kv_get_field "keycloak/clients" "product_catalog_client_secret")
-    _grafana_client_secret=$(_vault_kv_get_field "keycloak/clients" "grafana_client_secret")
+    _argocd_client_secret=$(_vault_kv_get_field "keycloak/clients" "argocd_client_secret") || return 1
+    _order_client_secret=$(_vault_kv_get_field "keycloak/clients" "order_service_client_secret") || return 1
+    _product_client_secret=$(_vault_kv_get_field "keycloak/clients" "product_catalog_client_secret") || return 1
+    _grafana_client_secret=$(_vault_kv_get_field "keycloak/clients" "grafana_client_secret") || return 1
   else
-    _src_json=$(_seed_source_data "keycloak/clients")
+    [[ $? -eq 1 ]] || return 1
+    _src_json=$(_shopping_cart_seed_source_data "keycloak/clients") || return 1
     if [[ -n "${_src_json}" ]]; then
       _info "[acg-up] Copying keycloak/clients from canonical source Vault"
-      _vault_kv_put "${_src_json}" keycloak/clients
+      _vault_kv_put "${_src_json}" keycloak/clients || return 1
       _argocd_client_secret=$(printf '%s' "${_src_json}" | jq -r '.argocd_client_secret // empty')
       _order_client_secret=$(printf '%s' "${_src_json}" | jq -r '.order_service_client_secret // empty')
       _product_client_secret=$(printf '%s' "${_src_json}" | jq -r '.product_catalog_client_secret // empty')
       _grafana_client_secret=$(printf '%s' "${_src_json}" | jq -r '.grafana_client_secret // empty')
     else
-      _argocd_client_secret=$(openssl rand -base64 24 | tr -d '=+/')
-      _order_client_secret=$(openssl rand -base64 24 | tr -d '=+/')
-      _product_client_secret=$(openssl rand -base64 24 | tr -d '=+/')
-      _grafana_client_secret=$(openssl rand -base64 24 | tr -d '=+/')
-      _vault_kv_put "{\"argocd_client_secret\":\"${_argocd_client_secret}\",\"order_service_client_secret\":\"${_order_client_secret}\",\"product_catalog_client_secret\":\"${_product_client_secret}\",\"grafana_client_secret\":\"${_grafana_client_secret}\"}" keycloak/clients
+      _argocd_client_secret=$(openssl rand -base64 24 | tr -d '=+/') || return 1
+      [ -n "${_argocd_client_secret}" ] || return 1
+      _order_client_secret=$(openssl rand -base64 24 | tr -d '=+/') || return 1
+      [ -n "${_order_client_secret}" ] || return 1
+      _product_client_secret=$(openssl rand -base64 24 | tr -d '=+/') || return 1
+      [ -n "${_product_client_secret}" ] || return 1
+      _grafana_client_secret=$(openssl rand -base64 24 | tr -d '=+/') || return 1
+      [ -n "${_grafana_client_secret}" ] || return 1
+      _vault_kv_put "{\"argocd_client_secret\":\"${_argocd_client_secret}\",\"order_service_client_secret\":\"${_order_client_secret}\",\"product_catalog_client_secret\":\"${_product_client_secret}\",\"grafana_client_secret\":\"${_grafana_client_secret}\"}" keycloak/clients || return 1
     fi
   fi
 
   if _vault_kv_exists "keycloak/e2e"; then
     _info "[acg-up] Reusing existing Vault secret keycloak/e2e"
-    _e2e_kc_client_secret=$(_vault_kv_get_field "keycloak/e2e" "client_secret")
-    _e2e_kc_user_password=$(_vault_kv_get_field "keycloak/e2e" "user_password")
+    _e2e_kc_client_secret=$(_vault_kv_get_field "keycloak/e2e" "client_secret") || return 1
+    _e2e_kc_user_password=$(_vault_kv_get_field "keycloak/e2e" "user_password") || return 1
   else
-    _src_json=$(_seed_source_data "keycloak/e2e")
+    [[ $? -eq 1 ]] || return 1
+    _src_json=$(_shopping_cart_seed_source_data "keycloak/e2e") || return 1
     if [[ -n "${_src_json}" ]]; then
       _info "[acg-up] Copying keycloak/e2e from canonical source Vault"
-      _vault_kv_put "${_src_json}" keycloak/e2e
+      _vault_kv_put "${_src_json}" keycloak/e2e || return 1
       _e2e_kc_client_secret=$(printf '%s' "${_src_json}" | jq -r '.client_secret // empty')
       _e2e_kc_user_password=$(printf '%s' "${_src_json}" | jq -r '.user_password // empty')
     else
-      _e2e_kc_client_secret=$(openssl rand -base64 36 | tr -d '=+/')
-      _e2e_kc_user_password=$(openssl rand -base64 36 | tr -d '=+/')
-      _vault_kv_put "{\"client_secret\":\"${_e2e_kc_client_secret}\",\"user_password\":\"${_e2e_kc_user_password}\"}" keycloak/e2e
+      _e2e_kc_client_secret=$(openssl rand -base64 36 | tr -d '=+/') || return 1
+      [ -n "${_e2e_kc_client_secret}" ] || return 1
+      _e2e_kc_user_password=$(openssl rand -base64 36 | tr -d '=+/') || return 1
+      [ -n "${_e2e_kc_user_password}" ] || return 1
+      _vault_kv_put "{\"client_secret\":\"${_e2e_kc_client_secret}\",\"user_password\":\"${_e2e_kc_user_password}\"}" keycloak/e2e || return 1
     fi
   fi
-  _info "[acg-up] Vault KV seeded (redis, postgres, payment, rabbitmq, minio, ldap, keycloak sandbox secrets)"
 }
-
 function shopping_cart_prepare_infra_bootstrap() {
   _info "[acg-up] Step 5/12 — Creating ghcr-pull-secret in all app namespaces..."
   shopping_cart_resolve_ghcr_pat
@@ -980,12 +1254,21 @@ function shopping_cart_prepare_infra_bootstrap() {
 }
 
 function shopping_cart_prepare_cluster_secrets_and_seed() {
+  local _had_xtrace=0 _rc=0
+  [[ "$-" == *x* ]] && _had_xtrace=1
+  set +x
+  shopping_cart_prepare_cluster_secrets_and_seed_impl || _rc=$?
+  [[ "$_had_xtrace" == 1 ]] && set -x
+  return "$_rc"
+}
+
+function shopping_cart_prepare_cluster_secrets_and_seed_impl() {
   _info "[acg-up] Step 8/12 — Installing helm + ESO on remote cluster..."
-  shopping_cart_install_helm_and_eso
+  shopping_cart_install_helm_and_eso || return 1
   _info "[acg-up] Step 9/12 — Applying vault-token secret + ClusterSecretStore on remote cluster..."
-  shopping_cart_apply_vault_token_and_cluster_secret_store
-  shopping_cart_seed_sandbox_vault_kv
-  shopping_cart_sync_vault_backed_secrets
+  shopping_cart_apply_vault_token_and_cluster_secret_store || return 1
+  shopping_cart_seed_sandbox_vault_kv || return 1
+  shopping_cart_sync_vault_backed_secrets || return 1
 }
 
 function shopping_cart_reconcile_product_catalog() {

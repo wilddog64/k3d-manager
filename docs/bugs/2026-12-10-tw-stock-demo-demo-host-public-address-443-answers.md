@@ -1,11 +1,11 @@
 # tw-stock-demo demo host: the site's public address answers on TCP 443, though the VM listens on 443 only on tailscale0
 
-**Status:** OPEN
+**Status:** VERIFIED — 2026-12-13 16:48 PST: 443, 80 and 3000 on the public address do not answer from outside; the exit condition is met (a rest risk is named at the end)
 **Priority:** P2 (the host site's router admin page is reachable from the internet; the VM itself is not listening publicly)
 **Introduced by:** unknown
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-10
+**Triage:** operator action, no release — operator, groom 2026-12-13 ("go with your suggestion")
 **Prior art:** none above threshold (exact-slug glob; find-similar-docs not run: Keychain rc 36 in this shell)
 
 ## Finding (Claude, m4, 2026-12-10 ~04:50Z)
@@ -56,3 +56,26 @@ source); recorded as a read-only probe with date, then this doc moves to VERIFIE
 
 Child C E3 public probe (`PUBLIC_ADDR=<addr>`) from a non-m4 vantage point, outside market hours; plus the operator
 asking the host owner what the router exposes. Read-only; no change to the router without the owner.
+
+## Update — 2026-12-13 (Claude, m4)
+
+Operator, 2026-12-13: the host owner named ports 22 and 3000 as the open ones; 22 is closed now and replaced by Tailscale. The
+purpose of 3000 is not known (the operator assumes vendor communication, unconfirmed). Neither is the router page on 443 found here.
+
+Same day, 16:08 PST: the host owner says 443 was never allowed and their own port scan shows it closed. Rechecked once from m4 (en0, no VPN or exit node; address from `tailscale netcheck`
+on the VM): TCP 443 accepts, TLS 1.2 with subject and issuer `O=DrayTek Corp., CN=Vigor Router`, `302 Location: /weblogin.htm`. Still open. A scan of the VM, of an inside address or from inside
+the site would not show it, and router management is a separate setting from the port-forwarding list. Evidence and a phone test (mobile data, `https://<public address>/`) sent through the operator.
+
+Same day, 16:25 PST, host owner: management from the internet is off, `http://` to the public address does not connect (that is port 80, not 443), 80 is used inside for the router page, 3000 was
+opened for our web application, and they will ask the vendor. Their address is the one probed here. Not checked: on DrayTek routers the SSL VPN service can use 443 as well, so the page may come from
+there with management off. Our site needs no open port: it is published by cloudflared from inside (`deploy/demo-host/README.md:55`), and `install-remote.sh:115` checks that 80, 443 and 3000 are
+closed from outside. Suggested to the owner: ask the vendor about 443 (management and SSL VPN), and remove the 3000 forward.
+
+## Outcome (2026-12-13)
+
+The host owner saw the login page on `https://` too and could not log in with the admin account. Cause confirmed by them: the router's SSL VPN service. Their words: it cannot be turned off, only moved
+to another WAN or port; they moved it to another port, closed 3000, and there is no newer firmware. Checked once from m4 at 16:48 PST: 443, 80 and 3000 time out (control request to another site
+answered). The earlier diagnosis "WAN-side management is enabled" was wrong about the service, right about the device.
+
+Rest risk, the owner's decision: the SSL VPN page still answers on another port, which a port scan finds. Suggested: move it to an unused WAN interface if the router has one. We did not look for the new
+port. Not known: router model, and whether it still gets security updates.

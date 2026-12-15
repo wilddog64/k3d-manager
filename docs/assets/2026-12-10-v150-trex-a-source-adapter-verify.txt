@@ -1,0 +1,29 @@
+artifact: offline verification of v150-trex-a-source-adapter (t-rex v0.0.1 child A)
+environment: m4 macOS arm64, outside the worker sandbox, env -i; bats; bash 5 and /bin/bash 3.2 via PATH shim; pytest; shellcheck 0.12.0; ruff; 2026-12-10T17:18:07Z
+command: bats codex_dispatch{,_abandon,_close,_one_per_file,_project}.bats (bash 5 full; 3.2 with --filter 'project P1|project P3|project P5|project P6|project P7|registry R1' on project and full on the others); pytest test_trex_source.py test_waiting_queue.py; shellcheck -S warning bin/k3dm-codex-dispatch; ruff; pre-fix in a scratch worktree at 62eff048; mutants via scratchpad a_mutants.py (python replace, count==1 asserted, files restored)
+rc: 0
+---
+diff: 7 files in scope (bin/k3dm-codex-dispatch, bin/k3dm-trex-source new, scripts/lib/waiting_queue.py, scripts/etc/projects.list, three test files); matches spec Changes 1-4
+coordinator test fixes (test files only, in Files table): test 2 'open --json filters by --project and --version like text' was folded into test 1 by the worker -> split out under its exact name; test 1 renamed to the exact spec name and given the closed review task; '|| false' added to non-final [[ ]] in test 4 and R1 (bash 3.2 does not fail on them); R1 asserts no new directory; test 9 timing made able to catch sequential halves (dispatch stub sleeps 2 s, bound 3.5 s; 5 runs at 2.33-2.43 s)
+bash 5: 57/57 (5 dispatch suites) before the test edits; project file after edits 13/13
+bash 3.2: project filtered 11/11; other four suites 1..45, 0 not ok
+pytest: 21 passed
+shellcheck: clean; ruff: All checks passed
+pre-fix: P7j tests 1-4 and R1 not ok; test 5 ok (invariant N1, as specified); test_trex_source 5/5 failed (no script); test_prs_one_failing_repo_keeps_others failed
+mutants:
+M-a applied in bin/k3dm-codex-dispatch -> not ok 1/1  [text open output is unchanged]
+M-b applied in bin/k3dm-codex-dispatch -> not ok 1/1  [rows, keys, types, defaults and order]
+M-c applied in bin/k3dm-codex-dispatch -> not ok 1/1  [rows, keys, types, defaults and order]
+M-d applied in bin/k3dm-codex-dispatch -> not ok 1/1  [rows, keys, types, defaults and order]
+M-e applied in bin/k3dm-codex-dispatch -> not ok 1/1  [rows, keys, types, defaults and order]
+M-f applied in bin/k3dm-codex-dispatch -> not ok 1/1  [refuses --count in either order]
+M-g applied in bin/k3dm-trex-source -> pytest rc 1 (1 failed in 0.07s)  [test_state_mapping]
+M-h applied in bin/k3dm-trex-source -> pytest rc 1 (1 failed in 0.30s)  [test_one_failed_half_still_emits]
+M-i applied in bin/k3dm-trex-source -> pytest rc 1 (1 failed in 0.03s)  [test_no_shell_and_caps]
+M-j applied in bin/k3dm-codex-dispatch -> not ok 1/1  [rows, keys, types, defaults and order]
+M-k applied in bin/k3dm-codex-dispatch -> not ok 1/1  [rows, keys, types, defaults and order]
+M-l applied in bin/k3dm-trex-source -> pytest rc 1 (1 failed in 0.07s)  [test_state_mapping]
+M-n applied in bin/k3dm-trex-source -> pytest rc 1 (1 failed in 0.07s)  [test_no_shell_and_caps]
+M-m applied in bin/k3dm-trex-source -> pytest rc 1 (1 failed in 4.16s)  [test_one_failed_half_still_emits]
+(M-m first run survived: test 9's dispatch stub returned instantly, so sequential halves still met the bound; test strengthened, now red)
+files restored after each mutant: True

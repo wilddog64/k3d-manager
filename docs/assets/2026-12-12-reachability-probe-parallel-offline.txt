@@ -1,0 +1,77 @@
+artifact: e6a6499ea37d05366f251ec9e7ca2810bc1478c4
+environment: m4, macOS, bash 5.3.20 and 3.2.57, curl 8.7.1
+command: both bats files in both shells, pre-fix run, nine mutants per shell, Hermes suite, real sensor with nine addresses that never answer
+rc: 0
+---
+Nine silent addresses through the real sensor (TEST-NET, 60 s limit):
+before reading 1 unknown | public probe source unavailable | 60.0s
+after reading 1 healthy | edge-down 9/9 hosts failing: 192.0.2.1, 192.0.2.2, 192.0.2.3, 192.0.2.4, 192.0.2.5 | 23.2s
+after reading 2 healthy | edge-down 9/9 hosts failing: 192.0.2.1, 192.0.2.2, 192.0.2.3, 192.0.2.4, 192.0.2.5 | 23.3s
+after reading 3 degraded | edge-down 9/9 hosts failing: 192.0.2.1, 192.0.2.2, 192.0.2.3, 192.0.2.4, 192.0.2.5 | 23.4s
+
+== scope
+ M CHANGELOG.md
+ M bin/public-endpoint-probe
+ M docs/guides/hermes.md
+ M scripts/tests/bin/public_endpoint_probe_hosts.bats
+?? scripts/tests/bin/public_endpoint_probe_parallel.bats
+script block exact: True | test file exact: True
+== bash 5
+GNU bash, version 5.3.20(1)-release (aarch64-apple-darwin25.6.0)
+1..7
+ok 1 public-endpoint-probe lists each hostname once
+ok 2 all hosts are requested at the same time in every round
+ok 3 default time budget is five rounds of three seconds plus four pauses of two
+ok 4 each result stays with its host when answers arrive in reverse order
+ok 5 a failed, silent or cut short request is one 000 and all hosts failing is edge-down
+ok 6 a request that never reports is a probe failure, not an outage
+ok 7 three good answers out of five are healthy and two are not
+== bash 3.2
+GNU bash, version 3.2.57(1)-release (arm64-apple-darwin25)
+1..7
+ok 1 public-endpoint-probe lists each hostname once
+ok 2 all hosts are requested at the same time in every round
+ok 3 default time budget is five rounds of three seconds plus four pauses of two
+ok 4 each result stays with its host when answers arrive in reverse order
+ok 5 a failed, silent or cut short request is one 000 and all hosts failing is edge-down
+ok 6 a request that never reports is a probe failure, not an outage
+ok 7 three good answers out of five are healthy and two are not
+== shellcheck
+ok
+== pre-fix
+not ok 1 all hosts are requested at the same time in every round
+ok 2 default time budget is five rounds of three seconds plus four pauses of two
+ok 3 each result stays with its host when answers arrive in reverse order
+not ok 4 a failed, silent or cut short request is one 000 and all hosts failing is edge-down
+not ok 5 a request that never reports is a probe failure, not an outage
+ok 6 three good answers out of five are healthy and two are not
+== mutants
+/opt/homebrew/bin/bash M1 RED [1, 5] ok
+/opt/homebrew/bin/bash M2 RED [2] ok
+/opt/homebrew/bin/bash M3 RED [1, 2, 3, 4, 6] ok
+/opt/homebrew/bin/bash M4 RED [4] ok
+/opt/homebrew/bin/bash M5 RED [3, 4, 6] ok
+/opt/homebrew/bin/bash M6 RED [2] ok
+/opt/homebrew/bin/bash M7 RED [1] ok
+/opt/homebrew/bin/bash M8 RED [5] ok
+/opt/homebrew/bin/bash M9 RED [4] ok
+/bin/bash M1 RED [1] ok
+/bin/bash M2 RED [2] ok
+/bin/bash M3 RED [1, 2, 3, 4, 6] ok
+/bin/bash M4 RED [4] ok
+/bin/bash M5 RED [3, 4, 6] ok
+/bin/bash M6 RED [2] ok
+/bin/bash M7 RED [1] ok
+/bin/bash M8 RED [5] ok
+/bin/bash M9 RED [4] ok
+== hermes
+............................................................             [100%]Hermes hermetic guard hits: 0
+
+492 passed in 30.21s
+ M CHANGELOG.md
+ M bin/public-endpoint-probe
+ M docs/guides/hermes.md
+ M scripts/tests/bin/public_endpoint_probe_hosts.bats
+?? scripts/tests/bin/public_endpoint_probe_parallel.bats
+
+Worker saw test 5 fail once in both shells. 150 stress runs under load: 0 failures. Same failure reproduced by blocking /bin/ps, which the test uses.

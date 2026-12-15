@@ -39,6 +39,7 @@ from webhook.config import (  # noqa: E402
     _PUSHGATEWAY_PUSH_RETRIES,
     _PUSHGATEWAY_PUSH_SLEEP_SECS,
     _ACTIVE_PROVIDER_FILE,
+    REPO_ROOT,
     _safe_job_dir,
 )
 from webhook.render import (  # noqa: E402
@@ -60,7 +61,10 @@ from webhook.agent import (  # noqa: E402
 from webhook.untrusted import fence, filter_suggestion, validate_failure_reply  # noqa: E402
 from webhook import ask_docs  # noqa: E402
 from webhook import commands  # noqa: E402
+from webhook import console_only  # noqa: E402
+from webhook.audit_vocab import provenance_from_event  # noqa: E402
 from webhook import notify_routes  # noqa: E402
+from webhook import alert_intake  # noqa: E402
 from webhook.lifecycle import (  # noqa: E402
     _run_make_target, _run_upgrade, _run_cluster,
     _run_cluster_resume, _run_cluster_refresh, _run_hostinger_refresh,
@@ -105,6 +109,7 @@ from webhook.policy import (  # noqa: E402
     _request_role,
     _role_allows,
     strictest_role,  # noqa: F401 -- re-exported; webhook_policy.py calls wh.strictest_role
+    _THREAD_COMMAND_MIN_ROLE,
     _thread_command_min_role,
 )
 import webhook.policy as _policy  # noqa: E402
@@ -623,22 +628,6 @@ def _read_job_tail(output_path, n=3):
         return []
 
 
-_DRY_RUN_TOKENS = {"dry", "dry-run", "--dry-run", "dryrun"}
-_PROVIDER_TOKENS = {"aws", "gcp", "az", "hostinger"}
-
-
-def _parse_cluster_args(command):
-    """Return (provider, dry_run) from a cluster-up/down Slack command.
-
-    Provider and dry-run tokens may appear in any order after the command word.
-    A missing provider is returned as None so mutating callers can refuse it.
-    """
-    parts = command.strip().split()[1:]
-    dry_run = any(p.lower() in _DRY_RUN_TOKENS for p in parts)
-    provider = next((p.lower() for p in parts if p.lower() in _PROVIDER_TOKENS), None)
-    return provider, dry_run
-
-
 _TRUST_VAULT_CA_TOKENS = {"--trust-vault-ca", "trust-vault-ca"}
 
 
@@ -906,6 +895,18 @@ def _run_upgrade_thread_job(job_id, chart_version, stage):
         text += f"\n```{output}```"
     _notify_job(job_id, text)
 
+_AUDIT_CTX = threading.local()
+
+
+def _audit_slack_attempt(action_name, role, user_id, decision, reason="", provider="", channel_id=""):
+    ctx = getattr(_AUDIT_CTX, "value", None) or {}
+    _audit_remote_action(
+        "/slack/events", action_name, f"slack-thread:{user_id or role}", role, decision == "allowed",
+        reason=reason, decision=decision, slack_user_id=user_id, channel_id=channel_id or ctx.get("channel_id", ""),
+        source_id=ctx.get("source_id", ""), provider=provider, provenance=ctx.get("provenance"),
+    )
+
+
 def _handle_thread_command(job_id, command, role="admin", channel_id="", user_id=""):
     """Dispatch a thread command for job_id. Runs in a background thread."""
     cmd = command.strip().lstrip("/").lower().split()[0] if command.strip() else ""
@@ -916,16 +917,21 @@ def _handle_thread_command(job_id, command, role="admin", channel_id="", user_id
         (JOB_DIR / job_id / "channel_id").write_text(channel_id)
     required = _thread_command_min_role(command)
     if cmd != "k3dm" and not _role_allows(role, required):
-        _audit_remote_action(
-            "/slack/events", f"thread-{cmd or 'unknown'}", actor, role, False,
-            reason=f"requires {required}",
+        _audit_slack_attempt(
+            f"thread-{cmd if cmd in _THREAD_COMMAND_MIN_ROLE else 'other'}", role, user_id, "denied",
+            f"requires {required}", channel_id=channel_id,
         )
         _notify_job(job_id, f"⛔ `{cmd or command.strip()}` requires role *{required}* — you have *{_normalize_actor_role(role)}*.")
         return
+    def _audit(decision, name, reason="", provider=""):
+        _audit_slack_attempt(name, role, user_id, decision, reason, provider, channel_id)
+
     delivery_job_id = job_id
     if cmd in {"kill", "diagnosis", "status", "logs"}:
         target_id, error = _resolve_thread_job_target(delivery_job_id, command, channel_id)
         if error:
+            if cmd == "kill":
+                _audit("denied", "kill", "usage" if error.startswith("Usage") else "no-such-job")
             _notify_job(delivery_job_id, error)
             return
         _copy_thread_context(delivery_job_id, target_id, channel_id)
@@ -1031,12 +1037,14 @@ def _handle_thread_command(job_id, command, role="admin", channel_id="", user_id
         version = args[0] if args else ""
         stage = args[1] if len(args) > 1 else "infra"
         if not version or stage not in {"acg", "infra"} or len(args) > 2 or (stage == "infra" and not confirm):
+            _audit("denied", "argocd-upgrade", "usage")
             _notify_job(job_id, "Usage: `argocd-upgrade <chart-version> [acg|infra] [confirm]` — infra requires `confirm`")
             return
         new_job_id = str(uuid.uuid4())[:8]
         new_job_dir = JOB_DIR / new_job_id
         new_job_dir.mkdir(parents=True, exist_ok=True)
         commands.set_status(new_job_dir, "queued")
+        _audit("allowed", "argocd-upgrade")
         thread_ts = _thread_ts_for_job(job_id)
         if thread_ts:
             (new_job_dir / "thread_ts").write_text(thread_ts)
@@ -1053,24 +1061,26 @@ def _handle_thread_command(job_id, command, role="admin", channel_id="", user_id
         with _running_procs_lock:
             proc = _running_procs.get(job_id)
         if proc:
-            kill_marker = JOB_DIR / job_id / "kill_requested"
-            kill_marker.write_text(str(time.time()))
-            kill_marker.chmod(0o600)
             try:
-                _pid = proc if isinstance(proc, int) else proc.pid
-                os.killpg(_pid, signal.SIGTERM)
+                _signal_job(JOB_DIR / job_id, proc if isinstance(proc, int) else proc.pid)
             except Exception:
-                pass
+                _audit("denied", "kill", "signal-failed")
+                _notify_job(job_id, f"Kill not sent: job `{job_id}` could not be signalled")
+                return
+            _audit("allowed", "kill")
             _notify_job(job_id, f"🛑 *Kill requested* — job `{job_id}` signal sent; status changes after process exit")
         else:
             job_dir = JOB_DIR / job_id
             if job_dir.is_dir() and (job_dir / "status").is_file() and (job_dir / "status").read_text().strip() == "detached":
                 code, payload = _request_detached_kill(job_dir)
+                _decision, _why = _detached_kill_audit(code, payload)
+                _audit(_decision, "kill", _why)
                 if code == 202:
                     _notify_job(job_id, "🛑 Kill sent; the job stays detached until its process exits")
                 else:
                     _notify_job(job_id, f"⚠️ Kill not sent: {payload['error']}")
             else:
+                _audit("denied", "kill", "no-such-job")
                 _notify_job(job_id, f"⚠️ Job `{job_id}` is not running — nothing to kill")
 
     elif cmd == "diagnosis":
@@ -1162,13 +1172,14 @@ def _handle_thread_command(job_id, command, role="admin", channel_id="", user_id
         _notify_job(job_id, f"🔄 *cluster-refresh* queued — job `{new_job_id}`")
 
     elif cmd in ("cluster-resume", "resume"):
-        _resume_parts = command.strip().split()
-        _resume_provider = _resume_parts[1].lower() if len(_resume_parts) > 1 else None
-        if _resume_provider not in ("aws", "gcp", "az"):
+        _resume_provider, _resume_seen = console_only.resume_provider(console_only.command_args(command))
+        if _resume_provider is None:
+            _audit("denied", "cluster-resume", "usage", _resume_seen)
             _notify_job(job_id, "Name the cluster: `cluster-resume <aws|gcp|az>`")
             return
         running = _running_cluster_job()
         if running:
+            _audit("denied", "cluster-resume", "job-running", _resume_provider)
             _notify_job(job_id, f"⚠️ Cluster job already running: `{running[0]}` ({running[1]}) — wait for it to finish")
             return
         new_job_id = str(uuid.uuid4())[:8]
@@ -1177,6 +1188,7 @@ def _handle_thread_command(job_id, command, role="admin", channel_id="", user_id
         (new_job_dir / "action").write_text("resume")
         (new_job_dir / "provider").write_text(_resume_provider)
         commands.set_status(new_job_dir, "queued", action="cluster-resume", provider=_resume_provider, submitter_role=role)
+        _audit("allowed", "cluster-resume", "", _resume_provider)
         thread_ts_file = JOB_DIR / job_id / "thread_ts"
         _copy_thread_context(job_id, new_job_id, channel_id)
         threading.Thread(
@@ -1187,12 +1199,14 @@ def _handle_thread_command(job_id, command, role="admin", channel_id="", user_id
         _notify_job(job_id, f"🔄 *cluster-resume* ({_resume_provider}) queued — job `{new_job_id}`")
 
     elif cmd in ("cluster-down", "down"):
-        _down_provider, _down_dry = _parse_cluster_args(command)
-        if _down_provider not in _PROVIDER_TOKENS:
-            _notify_job(job_id, "Name the cluster: `cluster-down <aws|gcp|az|hostinger>`")
+        _down_kind, _down_provider = console_only.classify_down(console_only.command_args(command))
+        if _down_kind != "ok":
+            _audit("denied", "cluster-down", console_only.REASONS[_down_kind], _down_provider)
+            _notify_job(job_id, console_only.refusal_text(_down_kind, _down_provider, "cluster-down"))
             return
         running = _running_cluster_job()
         if running:
+            _audit("denied", "cluster-down", "job-running", _down_provider)
             _notify_job(job_id, f"⚠️ Cluster job already running: `{running[0]}` ({running[1]}) — wait for it to finish")
             return
         new_job_id = str(uuid.uuid4())[:8]
@@ -1201,16 +1215,15 @@ def _handle_thread_command(job_id, command, role="admin", channel_id="", user_id
         (new_job_dir / "action").write_text("down")
         (new_job_dir / "provider").write_text(_down_provider)
         commands.set_status(new_job_dir, "queued", action="cluster-down", provider=_down_provider, submitter_role=role)
+        _audit("allowed", "cluster-down", "", _down_provider)
         thread_ts_file = JOB_DIR / job_id / "thread_ts"
         _copy_thread_context(job_id, new_job_id, channel_id)
         threading.Thread(
             target=_run_cluster,
             args=(new_job_id, "down", _down_provider),
-            kwargs={"dry_run": _down_dry},
             daemon=True,
         ).start()
-        _down_tag = " — DRY_RUN preview" if _down_dry else ""
-        _notify_job(job_id, f"⬇️ *cluster-down* ({_down_provider}){_down_tag} — lab sandbox only — queued — job `{new_job_id}`")
+        _notify_job(job_id, f"⬇️ *cluster-down* ({_down_provider}) — ACG lab sandbox (Hostinger and the hub are not affected) — queued — job `{new_job_id}`")
 
     elif cmd == "cleanup-stale-sandbox":
         _parts = command.strip().split()
@@ -1228,16 +1241,22 @@ def _handle_thread_command(job_id, command, role="admin", channel_id="", user_id
         _notify_job(job_id, f"🧹 *cleanup-stale-sandbox* ({_tag}) queued")
 
     elif cmd in ("cluster-up", "up"):
-        _up_provider, _up_dry = _parse_cluster_args(command)
-        _trust_flag = _has_trust_vault_ca_flag(command)
-        if _up_provider is None and not _trust_flag:
-            _notify_job(job_id, "Name the cluster: `cluster-up <aws|gcp|az|hostinger>`")
+        _up_kind, _up_provider = console_only.classify_up(console_only.command_args(command))
+        _trust_flag = _up_kind == "trust"
+        _up_where = (
+            "Vault CA trust on the hub Mac only (no cluster is brought up)" if _trust_flag
+            else f"ACG lab sandbox ({_up_provider})"
+        )
+        if _up_kind not in ("ok", "trust"):
+            _audit("denied", "cluster-up", console_only.REASONS[_up_kind], _up_provider)
+            _notify_job(job_id, console_only.refusal_text(_up_kind, _up_provider, "cluster-up"))
             return
         running = _running_cluster_job()
         if running:
+            _audit("denied", "cluster-up", "job-running", _up_provider)
             _notify_job(job_id, f"⚠️ Cluster job already running: `{running[0]}` ({running[1]}) — wait for it to finish")
             return
-        _up_provider = _up_provider or "hostinger"
+        _up_provider = _up_provider or "trust-vault-ca"
         new_job_id = str(uuid.uuid4())[:8]
         new_job_dir = JOB_DIR / new_job_id
         new_job_dir.mkdir(parents=True, exist_ok=True)
@@ -1245,16 +1264,16 @@ def _handle_thread_command(job_id, command, role="admin", channel_id="", user_id
         if _up_provider:
             (new_job_dir / "provider").write_text(_up_provider)
         commands.set_status(new_job_dir, "queued", action="cluster-up", provider=_up_provider, submitter_role=role)
+        _audit("allowed", "cluster-up", "", "" if _trust_flag else _up_provider)
         thread_ts_file = JOB_DIR / job_id / "thread_ts"
         _copy_thread_context(job_id, new_job_id, channel_id)
         threading.Thread(
             target=_run_cluster,
             args=(new_job_id, "up", _up_provider),
-            kwargs={"dry_run": _up_dry, "trust_vault_ca": _has_trust_vault_ca_flag(command)},
+            kwargs={"trust_vault_ca": _trust_flag},
             daemon=True,
         ).start()
-        _up_tag = " — DRY_RUN preview" if _up_dry else ""
-        _notify_job(job_id, f"🚀 *cluster-up* ({_up_provider}){_up_tag} — lab sandbox only — queued — job `{new_job_id}`")
+        _notify_job(job_id, f"🚀 *cluster-up* ({_up_provider}) — {_up_where} — queued — job `{new_job_id}`")
 
     elif cmd == "ask":
         _VALID_AGENTS = {"claude", "gemini", "codex"}
@@ -1347,12 +1366,13 @@ def _handle_thread_command(job_id, command, role="admin", channel_id="", user_id
     else:
         _notify_job(
             job_id,
-            f"❓ Unknown command `{command.strip()}` — available: `kill`, `diagnosis`, `status`, `logs`, `ask`, `ask-docs`, `/claude`, `/gemini`, `/codex`, `cluster-up <provider> [dry-run]`, `cluster-down <provider> [dry-run]`, `cluster-status`, `cluster-refresh <provider>`, `cluster-resume <provider>`, `cleanup-stale-sandbox [confirm]` (admin)",
+            f"❓ Unknown command `{command.strip()}` — available: `kill`, `diagnosis`, `status`, `logs`, `ask`, `ask-docs`, `/claude`, `/gemini`, `/codex`, `cluster-up <provider>`, `cluster-down <provider>`, `cluster-status`, `cluster-refresh <provider>`, `cluster-resume <provider>`, `cleanup-stale-sandbox [confirm]` (admin)",
         )
 
 
-def _run_thread_command_guarded(job_id, command, role, channel_id, user_id=""):
+def _run_thread_command_guarded(job_id, command, role, channel_id, user_id="", audit_ctx=None):
     """Keep daemon worker exceptions correlated with the acknowledged Slack event."""
+    _AUDIT_CTX.value = dict(audit_ctx or {})
     try:
         _handle_thread_command(job_id, command, role, channel_id, user_id=user_id)
     except Exception as exc:
@@ -1362,6 +1382,8 @@ def _run_thread_command_guarded(job_id, command, role, channel_id, user_id=""):
                        thread_ts or "missing", type(exc).__name__)
         _record_notification_delivery(job_id, "handler", channel_id, thread_ts, False,
                                       f"handler_{type(exc).__name__}")
+    finally:
+        _AUDIT_CTX.value = {}
 
 
 def _archive_acg_screenshot(screenshot_path):
@@ -2018,6 +2040,30 @@ def _start_detached_watcher():
     thread.start()
 
 
+def _detached_kill_audit(code, payload):
+    if code == 202:
+        return ("denied", "already-requested") if payload.get("already_requested") else ("allowed", "")
+    return "denied", "already-gone" if payload.get("error") == "process is already gone" else "signal-failed"
+
+
+def _signal_job(job_dir, pid):
+    """SIGTERM a job group. The kill marker goes first (the runner of a running job reads it at exit) and is removed again if the signal fails."""
+    marker = job_dir / "kill_requested"
+    fresh = not marker.exists()
+    if fresh:
+        try:
+            marker.write_text(str(time.time()))
+            marker.chmod(0o600)
+        except OSError:
+            _LOG.error("kill_requested marker for job %s could not be written; a retry may signal again", job_dir.name)
+    try:
+        os.killpg(pid, signal.SIGTERM)
+    except Exception:
+        if fresh:
+            marker.unlink(missing_ok=True)
+        raise
+
+
 def _request_detached_kill(job_dir):
     """Validate process identity and request a detached child stop atomically."""
     with _JOB_OVERLAP_LOCK:
@@ -2030,15 +2076,14 @@ def _request_detached_kill(job_dir):
         if result != "ok" or not record:
             return 409, {"error": "pid no longer matches the job"}
         requested = job_dir / "kill_requested"
-        if not requested.exists():
-            requested.write_text(str(time.time()))
-            requested.chmod(0o600)
-            try:
-                os.killpg(int(record["pid"]), signal.SIGTERM)
-            except ProcessLookupError:
-                pass
-            except OSError:
-                return 503, {"error": "could not signal detached process"}
+        if requested.exists():
+            return 202, {"status": "detached", "kill_requested": True, "already_requested": True, "job_id": job_dir.name}
+        try:
+            _signal_job(job_dir, int(record["pid"]))
+        except ProcessLookupError:
+            return 409, {"error": "process is already gone"}
+        except OSError:
+            return 503, {"error": "could not signal detached process"}
         _DETACHED_WATCH_EVENT.set()
         return 202, {"status": "detached", "kill_requested": True, "job_id": job_dir.name}
 
@@ -2169,7 +2214,7 @@ Local port-forwards (Mac → app-specific endpoints, managed by LaunchAgents):
   - ArgoCD UI: localhost:18080 → cicd/argocd-server:80
   - Frontend:  frontend.shopping-cart.local on ACG, frontend.3ai-talk.org on Hostinger
   - Prometheus: hub localhost:19090 (prometheus.3ai-talk.org); app cluster localhost:19190+provider offset → monitoring/prometheus-operated:9090 (NOT on ubuntu-k3s ingress)
-  - Grafana: grafana.3ai-talk.org → monitoring/grafana via Cloudflare tunnel; only root path "/" is exposed
+  - Grafana: grafana.3ai-talk.org → monitoring/grafana via Cloudflare tunnel; Grafana is exposed through the tunnel with /metrics blocked
 
 Local-only services (NOT on ubuntu-k3s, only on k3d-k3d-cluster):
   - Keycloak: keycloak.shopping-cart.local on ACG, keycloak.3ai-talk.org on Hostinger
@@ -2453,6 +2498,21 @@ def _store_summary(store_out, store_timeout):
         return "ClusterSecretStore vault-backend: state unavailable"
 
 
+def _intake_alert(job_id, alert, diagnostics, analysis):
+    try:
+        result = alert_intake.intake_alert(
+            alert, diagnostics, analysis,
+            intake_dir=Path(os.environ.get("K3DM_BUGDRAFT_DIR", Path.home() / ".local/share/k3d-manager/intake")),
+            repo_root=Path(REPO_ROOT), now=datetime.datetime.now(datetime.timezone.utc), env=os.environ,
+            extra_redact=_redact_secrets)
+        if result.reason == "draft-limit":
+            _LOG.warning("intake draft-limit job=%s", job_id)
+        return result.note
+    except Exception as exc:
+        _LOG.warning("intake skipped: %s job=%s", type(exc).__name__, job_id)
+        return ""
+
+
 def _run_analyze(job_id, alert_payload, response_url=""):
     """Gather kubectl diagnostics for firing alerts; call Claude; post to Slack."""
     job_dir = JOB_DIR / job_id
@@ -2505,6 +2565,7 @@ def _run_analyze(job_id, alert_payload, response_url=""):
             alert_name = labels.get("alertname", "unknown")
             _log(f"=== {alert_name}: {display_name} ===\n")
 
+            diagnostics_text = ""
             if vault_sealed:
                 sealed_names = ", ".join(sealed_pods)
                 analysis = (
@@ -2534,6 +2595,7 @@ def _run_analyze(job_id, alert_payload, response_url=""):
                 diag_parts.append(f"Vault and ESO:\n{vault_line}\n{store_line}")
 
                 diagnostics = "\n\n".join(diag_parts)
+                diagnostics_text = "\n\n".join(p for p in diag_parts if not p.startswith("ArgoCD Application:\n"))
                 prompt = (
                     f"You are a Kubernetes operations expert. Analyze this alert and give a "
                     f"concise diagnosis (2-3 sentences) and the single most likely fix.\n\n"
@@ -2543,7 +2605,8 @@ def _run_analyze(job_id, alert_payload, response_url=""):
                 analysis = filter_suggestion(_call_gemini(prompt))
                 _log(analysis + "\n")
 
-            message = f"🔍 *{alert_name}* — `{display_name}`\n{analysis}"
+            note = _intake_alert(job_id, alert, diagnostics_text, analysis)
+            message = f"🔍 *{alert_name}* — `{display_name}`\n{analysis}" + (f"\n{note}" if note else "")
             route = "none"
             posted = False
             reason = "no_route_configured"
@@ -2660,6 +2723,13 @@ def _run_ask_docs(job_id, question, response_url="", thread_ts=None, channel_id=
         _LOG.error("ask-docs job failed: %s", type(exc).__name__)
 
 
+_RESPONSE_AUDITED = ("argocd_upgrade", "cluster", "cluster_resume")
+
+
+def _utf8_text(value):
+    return isinstance(value, str) and value == value.encode("utf-8", "replace").decode("utf-8")
+
+
 # min_role is the floor that applies when no dynamic policy resolves.
 _POST_ROUTES = {
     "/api/v1/argocd-upgrade": {"handler": "argocd_upgrade", "min_role": "admin", "action_name": "argocd-upgrade"},
@@ -2672,11 +2742,13 @@ _POST_ROUTES = {
     "/api/v1/cluster-refresh": {"handler": "cluster_refresh", "min_role": "operator", "action_name": "cluster-refresh"},
     "/api/v1/cluster-resume": {"handler": "cluster_resume", "min_role": "admin", "action_name": "cluster-resume"},
     "/api/v1/cleanup-stale-sandbox": {"handler": "cleanup_stale_sandbox", "min_role": "admin", "action_name": "cleanup-stale-sandbox"},
+    "/api/v1/slack-refusal": {"handler": "slack_refusal", "min_role": "reader", "action_name": "slack-refusal"},
     "/api/v1/make": {"handler": "make", "min_role": "reader", "action_name": "make",
                      "dynamic": "_action_policy resolves from MAKE_TARGETS[target]['min_role']"},
     "/api/v1/analyze": {"handler": "analyze", "min_role": "operator", "action_name": "analyze"},
     "/api/v1/ask": {"handler": "ask", "min_role": "reader", "action_name": "ask"},
     "/api/v1/ask-docs": {"handler": "ask_docs", "min_role": "reader", "action_name": "ask-docs"},
+    "/api/v1/papercut": {"handler": "papercut", "min_role": "admin", "action_name": "papercut"},
 }
 _GET_ROUTES = {
     "/api/v1/health": {"handler": "health", "min_role": "reader", "action_name": "health"},
@@ -2751,7 +2823,8 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             ev_ts = ev.get("ts", "")
             ev_bot_id = ev.get("bot_id", "")
             ev_subtype = ev.get("subtype", "")
-            ev_text = ev.get("text", "").strip()
+            ev_raw = ev.get("text", "")
+            ev_text = ev_raw.strip()
             ev_user = ev.get("user", "")
             if ev_type == "message" and ev_subtype not in ("", "thread_broadcast"):
                 _LOG.info("slack message ignored subtype=%s", ev_subtype)
@@ -2759,6 +2832,15 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                 _LOG.warning("slack event ignored type=%r user=%r reason=unallowlisted", ev_type, ev_user)
                 if _slack_message_is_command_candidate(ev):
                     _event_command = ev_text.lstrip("/").lower().split()[0]
+                    if _event_command in (_THREAD_COMMANDS | _STANDALONE_CMDS) or (
+                        ev_text.startswith("/") and _event_command in ("down", "up", "resume")
+                    ):
+                        _audit_remote_action(
+                            "/slack/events", f"thread-{_event_command}", f"slack-thread:{ev_user}",
+                            "reader", False, reason="unallowlisted", decision="denied",
+                            slack_user_id=ev_user, channel_id=ev.get("channel", ""),
+                            source_id=event_id, provenance=provenance_from_event(ev),
+                        )
                     if _event_command in (_THREAD_COMMANDS | _STANDALONE_CMDS):
                         feedback = _post_slack_bot(
                             "⛔ This Slack account is not authorized for webhook commands. "
@@ -2775,10 +2857,14 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                        ev_type, ev_thread_ts, ev_ts, ev_bot_id, ev_subtype, ev_user, slack_role)
             if _slack_message_is_command_candidate(ev):
                 ev_channel_id = ev.get("channel", "")
+                _audit_ctx = {"source_id": event_id, "provenance": provenance_from_event(ev),
+                              "channel_id": ev_channel_id}
                 is_thread_reply = bool(ev_thread_ts and ev_thread_ts != ev_ts)
                 thread_ts = ev_thread_ts if is_thread_reply else None
                 text = ev_text
                 cmd = text.lstrip("/").lower().split()[0] if text else ""
+                if cmd in ("cluster-down", "down", "cluster-up", "up", "cluster-resume", "resume"):
+                    text = ev_raw
                 if is_thread_reply:
                     job_id = _find_job_by_thread_ts(thread_ts, ev_channel_id)
                     _LOG.debug("slack thread reply thread_ts=%r job_id=%r cmd=%r", thread_ts, job_id, cmd)
@@ -2786,7 +2872,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                         threading.Thread(
                             target=_run_thread_command_guarded,
                             args=(job_id, text, slack_role, ev_channel_id),
-                            kwargs={"user_id": ev_user},
+                            kwargs={"user_id": ev_user, "audit_ctx": _audit_ctx},
                             daemon=True,
                         ).start()
                     elif cmd in _STANDALONE_CMDS:
@@ -2803,7 +2889,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                         threading.Thread(
                             target=_run_thread_command_guarded,
                             args=(anchor_id, text, slack_role, ev_channel_id),
-                            kwargs={"user_id": ev_user},
+                            kwargs={"user_id": ev_user, "audit_ctx": _audit_ctx},
                             daemon=True,
                         ).start()
                 elif cmd in _STANDALONE_CMDS:
@@ -2821,7 +2907,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                     threading.Thread(
                         target=_run_thread_command_guarded,
                         args=(anchor_id, text, slack_role, ev_channel_id),
-                        kwargs={"user_id": ev_user},
+                        kwargs={"user_id": ev_user, "audit_ctx": _audit_ctx},
                         daemon=True,
                     ).start()
             self._json(200, {"ok": True})
@@ -2833,7 +2919,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         if self.path.startswith("/api/") and not self.path.startswith("/api/v1/"):
             self._json(400, {"error": "invalid api path"})
             return
-        if _rate_limited("api"):
+        if self.path != "/api/v1/slack-refusal" and _rate_limited("api"):
             self._json(429, {"error": "rate limited"})
             return
 
@@ -2855,6 +2941,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         if not isinstance(body, dict):
             self._json(400, {"error": "body must be a JSON object"})
             return
+        _client_keys = frozenset(body)
         body["_source_command"] = _request_source_command(self.headers)
         route = _POST_ROUTES.get(self.path)
         if route is None:
@@ -2876,14 +2963,50 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             )
             self._json(403, {"error": f"forbidden: {policy['name']} requires role {policy['min_role']}"})
             return
-        _audit_remote_action(
-            self.path,
-            policy["name"],
-            request_actor,
-            request_role,
-            True,
-            body=body,
-        )
+        _audit_why = ""
+        if route["handler"] in _RESPONSE_AUDITED:
+            _reply = self._json
+
+            def _json_audited(code, payload):
+                reason = _audit_why or (
+                    {400: "invalid-request", 404: "no-such-job", 409: "job-running"}.get(code, "signal-failed")
+                    if code >= 300 else ""
+                )
+                _audit_remote_action(self.path, policy["name"], request_actor, request_role, not reason,
+                                     body=body, reason=reason)
+                _reply(code, payload)
+
+            self._json = _json_audited
+            if not all(_utf8_text(body.get(key, "")) for key in ("job_id", "response_url", "channel_id", "thread_ts", "chart_version", "slack_user_id")):
+                self._json(400, {"error": "job_id, response_url, channel_id, thread_ts, chart_version and slack_user_id must be strings of valid UTF-8 text"})
+                return
+            if body.get("dry_run", False) is not False:
+                self._json(400, {"error": "dry_run is not available from the API; run any preview from the operator's laptop console"})
+                return
+        elif route["handler"] != "slack_refusal":
+            _audit_remote_action(
+                self.path,
+                policy["name"],
+                request_actor,
+                request_role,
+                True,
+                body=body,
+            )
+        if route["handler"] == "slack_refusal":
+            if _rate_limited("slack-refusal"):
+                self._json(429, {"error": "rate limited"})
+                return
+            report = {key: value for key, value in body.items() if key in _client_keys}
+            if not console_only.worker_refusal_valid(report):
+                self._json(400, {"error": "invalid refusal report"})
+                return
+            _audit_remote_action(
+                "/slack/commands", report["command"].lstrip("/"), request_actor, request_role, False,
+                body={"provider": report["provider"], "_source_command": body["_source_command"]}, reason=report["reason"],
+                slack_user_id=report["slack_user_id"], channel_id=report["channel_id"],
+            )
+            self._json(200, {"ok": True})
+            return
         if route["handler"] == "argocd_upgrade":
             chart_version = body.get("chart_version", "")
             stage = body.get("stage", "")
@@ -2974,20 +3097,17 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                 with _running_procs_lock:
                     proc = _running_procs.get(job_id)
                 if proc:
-                    job_dir = _safe_job_dir(job_id)
-                    requested = job_dir / "kill_requested"
-                    requested.write_text(str(time.time()))
-                    requested.chmod(0o600)
                     try:
-                        _pid = proc if isinstance(proc, int) else proc.pid
-                        os.killpg(_pid, signal.SIGTERM)
+                        _signal_job(_safe_job_dir(job_id), proc if isinstance(proc, int) else proc.pid)
                     except Exception:
-                        pass
+                        self._json(500, {"error": "could not signal process", "job_id": job_id})
+                        return
                     self._json(200, {"status": "running", "kill_requested": True, "job_id": job_id})
                 else:
                     job_dir = _safe_job_dir(job_id)
                     if job_dir.is_dir() and (job_dir / "status").is_file() and (job_dir / "status").read_text().strip() == "detached":
                         code, payload = _request_detached_kill(job_dir)
+                        _audit_why = _detached_kill_audit(code, payload)[1]
                         self._json(code, payload)
                     else:
                         self._json(404, {"error": "no running job", "job_id": job_id})
@@ -2996,9 +3116,15 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                 self._json(400, {"error": "action (up|down|kill) required"})
                 return
             provider = body.get("provider")
-            if not trust_vault_ca and provider not in ("aws", "gcp", "az", "hostinger"):
-                self._json(400, {"error": "provider is required: one of aws, gcp, az, hostinger"})
+            _refusal = console_only.api_cluster_refusal(action, provider, trust_vault_ca)
+            if _refusal is not None:
+                _audit_why = _refusal[0]
+                self._json(400, {"error": _refusal[1]})
                 return
+            if action == "down" and trust_vault_ca:
+                self._json(400, {"error": "trust_vault_ca is for action=up only"})
+                return
+            provider = provider or "trust-vault-ca"
             with _JOB_OVERLAP_LOCK:
                 if request_role == "cloud-runner":
                     tier2 = _active_tier2_job()
@@ -3335,6 +3461,23 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                 daemon=True,
             ).start()
             self._json(202, {"job_id": job_id, "status": "queued"})
+            return
+
+        if route["handler"] == "papercut":
+            uid = str(body.get("slack_user_id", ""))
+            try:
+                import papercut_notes
+                status, reply = papercut_notes.handle_phone(
+                    body.get("text"), uid=uid,
+                    allowlisted=_slack_user_is_allowlisted(uid),
+                    role=_slack_user_role(uid),
+                    directory=papercut_notes.hub_dir(os.environ, create=True),
+                    now=time.time(),
+                )
+            except Exception as exc:
+                _LOG.error("papercut failed: %s", type(exc).__name__)
+                status, reply = 200, {"recorded": False}
+            self._json(status, reply)
             return
 
         self._json(404, {"error": "not found"})

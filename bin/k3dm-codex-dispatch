@@ -464,6 +464,9 @@ _dispatch_worker() {
       _dispatch_log "$run" "Codex bookkeeping failed after exit code ${exit_code} was recorded"
     fi
     _dispatch_codex_usage "$log" "$version" "$slug" || true
+    if [[ ! -e "$run/project" && ! -e "$run/spec.md" && "${K3DM_PAPERCUT_ENABLED:-1}" != 0 ]]; then
+      ( "${K3DM_PAPERCUT_BIN:-$_dispatch_script_dir/k3dm-papercut}" harvest --run "$run" --n "$run_number" >/dev/null 2>&1 </dev/null & ) || true
+    fi
   fi
   return "$exit_code"
 }
@@ -490,7 +493,7 @@ Usage:
   bin/k3dm-codex-dispatch start --spec PATH [--project NAME] [--version vX.Y.Z] [--slug SLUG] [--agent codex|agy] [--model ID] [--coordinator VENDOR/MODEL] [--primary-coordinator VENDOR/MODEL] [--network] [--repo PATH --branch NAME] [--allow-overlap REASON]
   bin/k3dm-codex-dispatch status [SLUG]
   bin/k3dm-codex-dispatch stalled [--live]
-  bin/k3dm-codex-dispatch open [--version vX.Y.Z] [--project NAME] [--count]
+  bin/k3dm-codex-dispatch open [--version vX.Y.Z] [--project NAME] [--count | --json]
   bin/k3dm-codex-dispatch land --slug SLUG [--version vX.Y.Z] (--test CMD|--no-test) [--landing-actor ACTOR] [--landing-model VENDOR/MODEL] [--review-pending] [--allow-out-of-scope] [--allow-instruction-files]
   bin/k3dm-codex-dispatch resume --slug SLUG [--version vX.Y.Z] --prompt-file PATH --reason continue_prompt|clarification|correction|other [--model ID] [--coordinator VENDOR/MODEL]
   bin/k3dm-codex-dispatch handoff --slug SLUG [--version vX.Y.Z] --acting-coordinator VENDOR/MODEL [--reason ENUM] [--provenance declared|runtime-reported]
@@ -1290,6 +1293,9 @@ Do not touch memory-bank/.
 Do not unset or override the K3DM_* and TMPDIR variables you were given. They keep this task's state away from the live webhook and from other tasks.
 Your last message must list every file you changed.
 EOF
+  if [[ -z "$repo" && -z "$project" && "$agent" != agy ]]; then
+    printf '%s\n' 'If you hit a snag with our own tooling, spec or gates, end your last message with a "Papercuts:" section: one line per snag, each starting "- ". Write "Papercuts: none" if there was none. Only the number of lines is recorded; do not include secrets or command output.' >>"$run/prompt.md"
+  fi
   _dispatch_prior_art "$run" "$version" "$slug" "$spec" "$role" || true
   _dispatch_detach_worker "$run" start "$worktree" "$run" "$version" "$slug" "$network" "" "" "$agent" "$model" "$model_source" </dev/null
   _dispatch_wait_for_start "$run" || _dispatch_log "$run" "worker did not acknowledge startup"
@@ -1518,7 +1524,7 @@ _dispatch_status() {
 }
 
 _dispatch_land() {
-  local slug="" explicit_version="" allow=0 allow_instruction_files=0 test_set=0 no_test=0 review_pending=0 test_cmd="" landing_actor=unknown landing_model="" landing_vendor=unknown rel version task run spec current land_lock verifier_lines wait_seconds land_ts codex_ts target repo_path base instruction_from target_sha task_before target_count=0 instruction_files="" instruction_path prior_slug prior_run unnamed_prior="" superseding_slug superseding_match
+  local slug="" explicit_version="" allow=0 allow_instruction_files=0 test_set=0 no_test=0 review_pending=0 test_cmd="" landing_actor=unknown landing_model="" landing_vendor=unknown rel version task run spec current land_lock verifier_lines wait_seconds land_ts codex_ts target repo_path base instruction_from target_sha task_before target_count=0 instruction_files="" instruction_path prior_slug prior_run unnamed_prior="" superseding_slug superseding_match scanner_status
   local -a superseding=()
   local _landing_parts=""
   while (($#)); do
@@ -1580,6 +1586,19 @@ _dispatch_land() {
     _dispatch_error "instruction files require --allow-instruction-files"
   fi
   [[ -z "$(git -C "$task" status --porcelain)" ]] || _dispatch_error "worktree has uncommitted changes"
+  if python3 "$_dispatch_script_dir/../scripts/check-hidden-text.py" --repo "$task" --range "$instruction_from..HEAD"; then
+    :
+  else
+    scanner_status=$?
+    if (( scanner_status == 1 )); then
+      _dispatch_ledger_event_best_effort land_refused "$version" "$slug" --arg reason hidden_text --arg error 'hidden text found' '.reason=$reason|.error=$error'
+      _dispatch_schedule_metrics
+      _dispatch_error "hidden text found"
+    fi
+    _dispatch_ledger_event_best_effort land_refused "$version" "$slug" --arg reason hidden_text --arg detail scanner_error '.reason=$reason|.detail=$detail'
+    _dispatch_schedule_metrics
+    _dispatch_error "hidden text scanner failed"
+  fi
   [[ "$(git -C "$task" rev-list --count "origin/$target..HEAD")" -gt 0 ]] || _dispatch_error "task branch has no commits ahead of origin/$target"
   for prior_run in "$_dispatch_worktree_root/$version"/*.run; do
     [[ -f "$prior_run/landed" ]] || continue
@@ -1834,18 +1853,20 @@ _dispatch_release_land_lock() {
 }
 
 _dispatch_open() {
-  local version="" project_filter="" count=0 ledger="$_dispatch_worktree_root/ledger.jsonl"
+  local version="" project_filter="" count=0 json=0 ledger="$_dispatch_worktree_root/ledger.jsonl"
   while (($#)); do
     case "$1" in
       --version) (($# >= 2)) || _dispatch_error "--version requires a value"; version="$2"; shift 2 ;;
       --project) (($# >= 2)) || _dispatch_error "--project requires a name"; project_filter="$2"; shift 2 ;;
       --count) count=1; shift ;;
+      --json) json=1; shift ;;
       *) _dispatch_error "unknown open option: $1" ;;
     esac
   done
+  [[ "$json" -eq 0 || "$count" -eq 0 ]] || _dispatch_error "--json and --count cannot be combined"
   [[ -z "$version" || "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || _dispatch_error "invalid version"
-  [[ -f "$ledger" ]] || { [[ "$count" -eq 0 ]] || printf "all 0/%s\n" "${K3DM_DISPATCH_WIP_GLOBAL:-6}"; return 0; }
-  python3 - "$ledger" "$version" "$project_filter" "$count" "${K3DM_DISPATCH_WIP_GLOBAL:-6}" <<'PYOPEN'
+  [[ -f "$ledger" ]] || { if [[ "$json" -eq 1 ]]; then printf '[]\n'; elif [[ "$count" -eq 1 ]]; then printf "all 0/%s\n" "${K3DM_DISPATCH_WIP_GLOBAL:-6}"; fi; return 0; }
+  python3 - "$ledger" "$version" "$project_filter" "$count" "${K3DM_DISPATCH_WIP_GLOBAL:-6}" "$json" <<'PYOPEN'
 import json, sys, time
 from collections import defaultdict
 
@@ -1859,6 +1880,7 @@ with open(sys.argv[1]) as ledger:
         if isinstance(event, dict) and event.get("version") and event.get("slug"):
             tasks[(event["version"], event["slug"])].append(event)
 found = False
+json_rows = []
 counts=defaultdict(int)
 for (version, slug), events in sorted(tasks.items()):
     if sys.argv[2] and version != sys.argv[2]:
@@ -1869,14 +1891,24 @@ for (version, slug), events in sorted(tasks.items()):
     project = next((e.get("project") for e in events if e.get("project")), "k3d-manager")
     if sys.argv[3] and project != sys.argv[3]: continue
     role = starts[0].get("role", "")
-    age = max(0, int((time.time() - starts[0].get("ts", 0)) // 86400))
+    if sys.argv[6] == "1": role = next((e.get("role") for e in reversed(events) if e.get("event") in ("start", "link") and e.get("role")), "")
+    age = max(0, int((time.time() - starts[0].get("ts", 0)) // 86400)) if sys.argv[6] != "1" else max(0, int((time.time() - int(starts[0].get("ts") or 0)) // 86400))
     if sys.argv[4] == "1":
         if role != "review": counts[project] += 1
+        continue
+    if sys.argv[6] == "1":
+        lifecycle = [e for e in events if e.get("event") in ("start", "resume", "codex_exit", "agent_exit")]
+        exited = bool(lifecycle and lifecycle[-1].get("event") in ("codex_exit", "agent_exit"))
+        exit_event = lifecycle[-1] if exited else {}
+        started_ts = int(starts[0].get("ts") or 0)
+        json_rows.append({"version": str(version), "slug": str(slug), "project": str(project), "role": str(role or ""), "agent": str(starts[0].get("agent") or "codex"), "age_days": max(0, int((time.time() - started_ts) // 86400)), "last_event": str(events[-1].get("event") or "unknown"), "started_ts": started_ts, "exited": exited, "exit_rc": exit_event.get("exit") if isinstance(exit_event.get("exit"), int) else None})
         continue
     suffix = f" [{project}]" if project != "k3d-manager" else ""
     print(f"{version} {slug} {age}d {events[-1].get('event', 'unknown')}{suffix}")
     found = True
-if sys.argv[4] == "1":
+if sys.argv[6] == "1":
+    print(json.dumps(json_rows, separators=(",", ":")))
+elif sys.argv[4] == "1":
     ceiling=int(sys.argv[5])
     for project in sorted(counts): print(f"{project} {counts[project]}/3")
     print(f"all {sum(counts.values())}/{ceiling}")

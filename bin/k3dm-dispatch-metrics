@@ -17,6 +17,7 @@ import sqlite3
 import tempfile
 import time
 import datetime
+from functools import lru_cache
 import urllib.error
 import urllib.request
 from collections import defaultdict
@@ -37,6 +38,7 @@ RESULTS = ("landed", "tests", "scope", "rebase")
 REWORK_CAUSES = ("rerun", "tests", "claude_edit", "review", "any")
 TASK_CAP = 50
 RUN_CAP = 20
+_LIVE_STATUS_CACHE = None
 VERSION_RE = re.compile(r"^v?[0-9]+\.[0-9]+\.[0-9]+$")
 SLUG_RE = re.compile(r"^[A-Za-z0-9._-]{1,120}$")
 PLAN_STEM_RE = re.compile(r"^v\d+\.\d+\.\d+-[a-z0-9][a-z0-9-]*$")
@@ -492,10 +494,46 @@ def _claude_cost(record, prices):
 
 
 def _render_claude(lines, window, records, rates, landed, now, cutoff=None, tasks=None,
-                   all_tasks=None, time_scope=False, shown_keys=None, agent_by_key=None):
+                   all_tasks=None, time_scope=False, shown_keys=None, agent_by_key=None,
+                   overlap_cache=None):
     task_scoped = not time_scope
     selected_tasks = tasks or []
     overlap_tasks = all_tasks or selected_tasks
+    by_ts = overlap_cache.setdefault(tuple(overlap_tasks), {}) if overlap_cache is not None else {}
+
+    class _TaskRef:
+        """Identity-hashed view so set membership does not rehash task slugs per record."""
+
+        __slots__ = ("task", "group")
+
+        def __init__(self, task, group):
+            self.task = task
+            self.group = group
+
+        def __getitem__(self, index):
+            return self.task[index]
+
+        def __iter__(self):
+            return iter(self.task)
+
+    class _TaskGroup:
+        __slots__ = ()
+
+    task_ref_by_value = {}
+    task_refs_by_index = []
+    group_by_key = {}
+    for task in overlap_tasks:
+        ref = task_ref_by_value.get(task)
+        if ref is None:
+            group_key = (task[2], task[3])
+            group = group_by_key.get(group_key)
+            if group is None:
+                group = _TaskGroup()
+                group_by_key[group_key] = group
+            ref = _TaskRef(task, group)
+            task_ref_by_value[task] = ref
+        task_refs_by_index.append(ref)
+    selected_set = {task_ref_by_value[task] for task in selected_tasks}
     cost = 0.0
     cost_by_kind = defaultdict(float)
     unpriced = 0.0
@@ -505,10 +543,18 @@ def _render_claude(lines, window, records, rates, landed, now, cutoff=None, task
         timestamp = _timestamp(record.get("ts"))
         if not task_scoped and cutoff is not None and timestamp < cutoff:
             continue
-        overlaps = [task for task in overlap_tasks if task[0] <= timestamp <= task[1]]
+        overlap_indices = by_ts.get(timestamp)
+        if overlap_indices is not None:
+            overlap_refs_for_record = [task_refs_by_index[index] for index in overlap_indices]
+        else:
+            overlap_indices = tuple(index for index, task in enumerate(overlap_tasks)
+                                    if task[0] <= timestamp <= task[1])
+            by_ts[timestamp] = overlap_indices
+            overlap_refs_for_record = [task_refs_by_index[index] for index in overlap_indices]
+        overlaps = overlap_refs_for_record
         if task_scoped and not overlaps:
             continue
-        selected_n = sum(1 for task in overlaps if task in selected_tasks) if task_scoped else 0
+        selected_n = sum(1 for task in overlap_refs_for_record if task in selected_set) if task_scoped else 0
         if task_scoped and not selected_n:
             continue
         share = selected_n / len(overlaps) if task_scoped else 1
@@ -538,9 +584,9 @@ def _render_claude(lines, window, records, rates, landed, now, cutoff=None, task
                     value = record.get(source, 0) or 0
                     cost_by_kind[kind] += float(value) * float(model_rates[ratekey]) / 1_000_000 * share
         if amount is not None:
-            for task in selected_tasks:
-                if task[0] <= timestamp <= task[1]:
-                    task_costs[(task[2], task[3])] += amount / len(overlaps)
+            for task in overlap_refs_for_record:
+                if task in selected_set:
+                    task_costs[task.group] += amount / len(overlaps)
     lines.append(f'k3dm_dispatch_claude_api_cost_usd{{window="{window}"}} {cost}')
     for kind in ("input", "cache_write", "cache_read", "output"):
         lines.append(f'k3dm_dispatch_claude_api_cost_by_kind_usd{{window="{window}",kind="{kind}"}} {cost_by_kind[kind]}')
@@ -564,7 +610,7 @@ def _render_claude(lines, window, records, rates, landed, now, cutoff=None, task
             if not (isinstance(version, str) and VERSION_RE.fullmatch(version)
                     and isinstance(slug, str) and SLUG_RE.fullmatch(slug)):
                 continue
-            amount = task_costs[(version, slug)]
+            amount = task_costs[task_ref_by_value[task].group]
             repo = task[4] if len(task) > 4 and isinstance(task[4], str) else "k3d-manager"
             if not re.fullmatch(r"[A-Za-z0-9._-]{1,64}", repo):
                 repo = "k3d-manager"
@@ -1304,6 +1350,9 @@ def _verification_metrics(events, landed, repo_root, cutoff=None, release=None):
 
 
 def _live_status_commit_timestamp(repo_root, spec):
+    cache_key = (str(repo_root), spec)
+    if _LIVE_STATUS_CACHE is not None and cache_key in _LIVE_STATUS_CACHE:
+        return _LIVE_STATUS_CACHE[cache_key]
     try:
         commits = subprocess.run(["git", "-C", str(repo_root), "log", "--format=%H %ct", "--", spec],
                                  capture_output=True, text=True, check=True).stdout.splitlines()
@@ -1315,9 +1364,12 @@ def _live_status_commit_timestamp(repo_root, spec):
             if doc_verification(content) != "live":
                 break
             last_live = int(timestamp)
-        return last_live
+        result = last_live
     except (OSError, ValueError, subprocess.CalledProcessError):
-        return None
+        result = None
+    if _LIVE_STATUS_CACHE is not None:
+        _LIVE_STATUS_CACHE[cache_key] = result
+    return result
 
 
 def _run_spec_url(version, launches, launch):
@@ -1712,7 +1764,7 @@ def _render_release_duration(lines, window, events):
 
 
 def _render_scope(lines, window, metrics, events=None, prices=None, coverage=None, time_scope=False, now=None,
-                  claude_records=None, claude_prices=None, cutoff=None):
+                  claude_records=None, claude_prices=None, cutoff=None, overlap_cache=None):
     verification = metrics["verification"]
     lines.append(f'k3dm_dispatch_delivered{{window="{window}"}} {verification["delivered"]}')
     if verification["delivered_tokens"] is not None:
@@ -2012,17 +2064,25 @@ def _render_scope(lines, window, metrics, events=None, prices=None, coverage=Non
             shown_keys.add((_normalize_version(task[1]) or task[1], task[2]))
         _render_claude(lines, window, claude_records, claude_prices or {}, metrics["landed"], now,
                        cutoff=cutoff, tasks=scoped_tasks, all_tasks=all_tasks,
-                       time_scope=time_scope, shown_keys=shown_keys, agent_by_key=agent_by_key)
+                       time_scope=time_scope, shown_keys=shown_keys, agent_by_key=agent_by_key,
+                       overlap_cache=overlap_cache)
 
 
-def _timestamp(value):
-    if isinstance(value, (int, float)) and not isinstance(value, bool):
-        return float(value)
+@lru_cache(maxsize=262144)
+def _timestamp_text(value):
     try:
         from datetime import datetime
         return datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp()
     except (ValueError, TypeError, AttributeError):
         return 0
+
+
+def _timestamp(value):
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return float(value)
+    if not isinstance(value, str):
+        return 0
+    return _timestamp_text(value)
 
 
 def _coverage_event(item):
@@ -3103,6 +3163,9 @@ def _render_dispatch_gates(lines, events):
 def render(events, bad_lines, now=None, prices=None, subscriptions=None, checked=None,
            codex_home=None, claude_records=None, claude_prices=None, claude_context=None, repo_root=None,
            claude_usage_cache=None, agy_repo_cache=None):
+    global _LIVE_STATUS_CACHE
+    _LIVE_STATUS_CACHE = {}
+    overlap_cache = {}
     now = time.time() if now is None else now
     events, bad_stall = _prepare_stall_events(events)
     bad_lines += bad_stall
@@ -3113,10 +3176,12 @@ def render(events, bad_lines, now=None, prices=None, subscriptions=None, checked
     lines = [f"k3dm_dispatch_ledger_bad_lines {bad_lines}", _stall_all_versions_cost(events)]
     for window, seconds in WINDOWS.items():
         _render_scope(lines, window, _window_metrics(events, now, seconds, prices, doc_root), events,
-                      prices, coverage, True, now, claude_records, claude_prices, now-seconds)
+                      prices, coverage, True, now, claude_records, claude_prices, now-seconds,
+                      overlap_cache=overlap_cache)
     for release in _releases(events):
         _render_scope(lines, release, _release_metrics(events, release, prices, doc_root, now), events, prices,
-                      now=now, claude_records=claude_records, claude_prices=claude_prices)
+                      now=now, claude_records=claude_records, claude_prices=claude_prices,
+                      overlap_cache=overlap_cache)
     if claude_records is not None:
         if claude_records:
             lines.append(f'k3dm_dispatch_claude_coverage_start_timestamp_seconds {min(_timestamp(r["ts"]) for r in claude_records)}')
@@ -3201,13 +3266,32 @@ def render(events, bad_lines, now=None, prices=None, subscriptions=None, checked
                 release = _normalize_version(key[0])
                 if starts and lands and release:
                     task_windows[release].append((min(starts), max(lands)))
+            from bisect import bisect_right
             for release, intervals in task_windows.items():
-                selected_turns = [turn for turn in all_turns if any(start <= _timestamp(turn.get("ts")) <= end
-                                  for start, end in intervals)]
+                merged = []
+                for start, end in sorted(intervals):
+                    if merged and start <= merged[-1][1]:
+                        merged[-1] = (merged[-1][0], max(merged[-1][1], end))
+                    else:
+                        merged.append((start, end))
+                interval_starts = [start for start, _ in merged]
+
+                def is_in_task_window(timestamp):
+                    index = bisect_right(interval_starts, timestamp) - 1
+                    return index >= 0 and timestamp <= merged[index][1]
+
+                selected_turns = []
+                for turn in all_turns:
+                    turn_ts = _timestamp(turn.get("ts"))
+                    if is_in_task_window(turn_ts):
+                        selected_turns.append(turn)
                 if not selected_turns:
                     continue
-                selected_boundaries = [boundary for boundary in all_boundaries if any(
-                    start <= _timestamp(boundary.get("ts")) <= end for start, end in intervals)]
+                selected_boundaries = []
+                for boundary in all_boundaries:
+                    boundary_ts = _timestamp(boundary.get("ts"))
+                    if is_in_task_window(boundary_ts):
+                        selected_boundaries.append(boundary)
                 release_context = {"turns": selected_turns, "boundaries": selected_boundaries,
                                    "rates": claude_prices or {}}
                 _render_claude_context(lines, now, release_context, repo_root,
@@ -3224,6 +3308,7 @@ def render(events, bad_lines, now=None, prices=None, subscriptions=None, checked
     _agy_metrics(lines, os.environ.get("K3DM_AGENT_LEDGER_DIR", str(Path.home() / ".local/share/k3d-manager/agent-sessions")) + "/agy.jsonl", now, events=events, agy_repo_cache=agy_repo_cache)
     _render_dispatch_gates(lines, events)
     lines.append(f"k3dm_dispatch_ledger_timestamp_seconds {now}")
+    _LIVE_STATUS_CACHE = None
     return "\n".join(lines) + "\n"
 
 

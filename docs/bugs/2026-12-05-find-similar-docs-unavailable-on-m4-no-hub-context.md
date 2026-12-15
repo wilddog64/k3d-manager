@@ -1,10 +1,11 @@
 # `find-similar-docs` retrieval is unavailable on m4: the hub context it needs no longer exists there
 
-**Status:** LIVE-VERIFIED — 2026-12-06 by Claude: the m4 lookup works through the plan 3 A0 transport (webhook forward 19443 + `scripts/lib/prior_art_client.py`); closed at groom 2026-12-06
+**Status:** OPEN — reopened 2026-12-13: the dispatcher's own lookup works from m4, but `make find-similar-docs`, the command the dedup rule names, still fails there
 **Priority:** P2
 **Classified:** P2 by Neon (gemini-4-neon-medium), 2026-12-06
-**Triage:** close — fixed by plan 3 A0 (m4 webhook forward + lookup client, LIVE-VERIFIED 2026-12-06; operator, groom 2026-12-06)
-**Branch:** `k3d-manager-v1.49.0`
+**Waiting on:** dispatch — since 2026-12-13
+**Triage:** patch → v1.50.1 (operator, groom 2026-12-13: "approved")
+**Branch:** k3d-manager-v1.50.1
 **Introduced by:** unknown (the hub cluster moved to m5; m4's kubeconfig kept only `ubuntu-hostinger` and `ubuntu-k3s`)
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown
@@ -39,3 +40,17 @@ dispatch host).
 **Fix commit:** ac78c5cb (A0c lookup client, landed head; transport A0b `f6e8b100`)
 **Live evidence:** 2026-12-06 · run operator-m4-prior-art-client · env m4-m5 · scenario m4-lookup-through-webhook-forward · commit ac78c5cb · proves E2
 Details: plan 3 A0c live check — from m4, `scripts/lib/prior_art_client.py` returned `state: ok` with 5 results through the 19443 forward (hub job 54835933, quiet).
+
+## Recurrence — 2026-12-13 (Claude, m4)
+
+- `make find-similar-docs Q="one slack thread per hermes incident"` → `retrieval unavailable — vector store error: error:
+  context "k3d-k3d-cluster" does not exist`. `Makefile:1754` runs `scripts/find-similar-docs.py`, which reads the store
+  through the kube context.
+- Same Mac, same query: `python3 scripts/lib/prior_art_client.py "<symptom>"` → `"state": "ok"` with ranked results.
+  Only `bin/k3dm-codex-dispatch:126` calls it.
+- Cost: of 431 bug docs dated 2026-11-08 or later, 328 say the similarity pass was not run or not reachable
+  (86 of them in December).
+- Why the close was wrong: the live evidence covered the new client, not the command in the symptom.
+
+Fix: `make find-similar-docs` uses the client when the hub context is absent, with the same output and exit codes.
+Acceptance must run the make target itself on m4. Workaround until then: call the client directly.

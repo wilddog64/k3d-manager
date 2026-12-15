@@ -52,3 +52,5 @@ install-pytest-venv|operator-run on the hub: make install-pytest-venv installs p
 capture-sshd|not installed by setup: scratch LaunchDaemon bootstrapped from /private/var/db/k3dm-capture-<date>/ by bin/k3dm-wcb-capture during part B captures, removed by its down (docs/plans/web-console-b-capture-kit.md)
 plan2-probe|not installed by setup: one-shot LaunchAgent written, bootstrapped and removed by bin/k3dm-plan2-probe p4 for plan 2 proof P4 (docs/plans/v1.47.0-slack-agent-dispatch-first-slice.md)
 plan2-probe-p4b|not installed by setup: one-shot LaunchAgent written, bootstrapped and removed by bin/k3dm-plan2-probe p4b for plan 2 proof P4b (docs/plans/v1.47.0-slack-agent-dispatch-0b-p4b-probe.md)
+install-power-watch|operator-run per laptop: make install-power-watch PROFILE=stationary (m4, m5) or PROFILE=mobile (m2) (docs/howto/laptop-power-watch.md)
+power-watch|operator-run LaunchAgent on each laptop, loaded by make install-power-watch PROFILE=...

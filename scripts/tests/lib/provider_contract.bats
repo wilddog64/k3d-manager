@@ -1454,3 +1454,51 @@ setup_hostinger_browser_correction() {
   source "${PROVIDERS_DIR}/orbstack.sh"
   declare -f "_provider_orbstack_expose_ingress" >/dev/null
 }
+
+@test "provider contract: real app-cluster Vault switch stores the limited token" {
+  REPO_ROOT="$(cd "${BATS_TEST_DIRNAME}/../../.." && pwd)"
+  SCRIPT_DIR="$REPO_ROOT/scripts"; export SCRIPT_DIR
+  source "$SCRIPT_DIR/lib/foundation/scripts/lib/system.sh"
+  source "$SCRIPT_DIR/lib/core.sh"
+  source "$SCRIPT_DIR/plugins/shopping_cart.sh"
+  ROOT_TOKEN='contract-root-token'
+  NEW_TOKEN='contract-limited-token'
+  STUB_BIN="$BATS_TEST_TMPDIR/vault-bin"; mkdir -p "$STUB_BIN"; export STUB_BIN
+  cat > "$STUB_BIN/vault" <<'SH'
+#!/bin/bash
+if [ "$1" = policy ] && [ "$2" = write ] && [ "$3" = app-cluster-reader ] && [ "$4" = - ]; then cat >/dev/null; exit 0; fi
+if [ "$1" = token ] && [ "$2" = create ] && [ "$3" = -format=json ] && [ "$4" = -orphan ] && [ "$5" = -policy=app-cluster-reader ] && [ "$6" = -period=768h ]; then printf '{"auth":{"client_token":"%s","accessor":"contract-accessor"}}' "$NEW_TOKEN"; exit 0; fi
+if [ "$1" = token ] && [ "$2" = capabilities ] && [ "$#" -eq 3 ]; then case "$3" in secret/data/argocd/admin|secret/data/cosign/signing) echo deny ;; *) echo read ;; esac; exit 0; fi
+if [ "$1" = token ] && [ "$2" = lookup ] && [ "$3" = -format=json ] && [ "$#" -eq 3 ]; then printf '{"data":{"id":"%s","policies":["default","app-cluster-reader"],"accessor":"contract-accessor"}}' "$VAULT_TOKEN"; exit 0; fi
+if [ "$1" = token ] && [ "$2" = revoke ] && [ "$3" = -self ] && [ "$#" -eq 3 ]; then exit 0; fi
+echo usage >&2; exit 127
+SH
+  chmod +x "$STUB_BIN/vault"
+  PATH="$STUB_BIN:$PATH"; export PATH
+  ROOT_ENCODED="$(printf '%s' "$ROOT_TOKEN" | base64 | tr -d '\n')"
+  kubectl() {
+    case "$*" in
+      *'get endpoints external-secrets-webhook'*) printf 10.0.0.4 ;;
+      *'get externalsecrets.external-secrets.io'*) printf '{"items":[]}' ;;
+      *'get secret vault-root'*) printf '%s' "$ROOT_ENCODED" ;;
+      *'get secret vault-token'*) printf 'NotFound' >&2; return 1 ;;
+      *'create namespace secrets'*) printf 'kind: Namespace\nmetadata:\n  name: secrets\n' ;;
+      *'apply'*'-f -'*) cat >/dev/null; printf 'clustersecretstore.external-secrets.io/vault-backend configured\n' ;;
+      *'create -f -'*|*'replace -f -'*) cat > "$BATS_TEST_TMPDIR/contract-secret.yaml"; printf 'secret/vault-token created\n' ;;
+      *'annotate clustersecretstore'*) printf 'clustersecretstore.external-secrets.io/vault-backend annotated\n' ;;
+      *'exec -i vault-0'*)
+        while [ "$#" -gt 0 ] && [ "$1" != -- ]; do shift; done
+        [ "$#" -gt 0 ] || return 127
+        shift
+        "$@" ;;
+      *) return 0 ;;
+    esac
+  }
+  _info() { :; }; _warn() { :; }
+  export ROOT_TOKEN NEW_TOKEN ROOT_ENCODED
+  run shopping_cart_apply_vault_token_and_cluster_secret_store
+  [ "$status" -eq 0 ] || return 1
+  encoded="$(sed -n 's/^  token: //p' "$BATS_TEST_TMPDIR/contract-secret.yaml")"
+  [ "$(printf '%s' "$encoded" | base64 -d)" = "$NEW_TOKEN" ] || return 1
+  if grep -qF "$ROOT_TOKEN" "$BATS_TEST_TMPDIR/contract-secret.yaml"; then return 1; fi
+}

@@ -1,0 +1,11 @@
+artifact: 094fea041cade5dbc2037bd731f0f2cbaed8dc9f bin/install-sudoers.sh (Defaults:%admin pwfeedback)
+environment: m4 (m4-air), macOS, sudo 1.9.17p2, 2026-12-10 ~18:21 PST; operator-run, checks by Claude
+command: make install-sudoers; sudo -k; sudo true
+rc: 0
+---
+E2 live — sudo password feedback, m4, 2026-12-10.
+make install-sudoers (operator): "/tmp/k3d-manager-sudoers.*: parsed OK", installed /etc/sudoers.d/k3d-manager
+  (-r--r----- root wheel, 910 B, 18:21; was 882 B before pwfeedback).
+sudo -k; sudo true (operator screenshot): "Password:" prompt showed one * per keystroke.
+sudo -n -l Matching Defaults (Claude): pwfeedback x1, timestamp_timeout=60 x1; no authenticate/targetpw/rootpw entries.
+Verdict: E2 LIVE-VERIFIED on m4. Not yet: m5, m2 (rerun make install-sudoers there).

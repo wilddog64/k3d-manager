@@ -12,7 +12,7 @@ fi
 
 : "${TUNNEL_SSH_HOST:=ubuntu}"
 : "${TUNNEL_REMOTE_PORT:=6443}"
-: "${TUNNEL_BIND_ADDR:=0.0.0.0}"
+: "${TUNNEL_BIND_ADDR:=127.0.0.1}"
 : "${TUNNEL_VAULT_REMOTE_PORT:=${TUNNEL_VAULT_PORT:-8200}}"
 : "${TUNNEL_VAULT_LOCAL_PORT:=18200}"
 
@@ -41,6 +41,12 @@ _tunnel_forward_pattern() {
   printf 'autossh .* -N %s$' "$(_tunnel_regex_escape "${TUNNEL_SSH_HOST}")"
 }
 
+_tunnel_bind_forward_pattern() {
+  printf 'autossh .* -L %s:%s:localhost:.* -N %s$' \
+    "$(_tunnel_regex_escape "${TUNNEL_BIND_ADDR}")" "${_TUNNEL_LOCAL_PORT}" \
+    "$(_tunnel_regex_escape "${TUNNEL_SSH_HOST}")"
+}
+
 _tunnel_vault_pattern() {
   printf 'ssh -N .*-R %s:127\\.0\\.0\\.1:%s %s$' "${TUNNEL_VAULT_REMOTE_PORT}" "${TUNNEL_VAULT_LOCAL_PORT}" \
     "$(_tunnel_regex_escape "${TUNNEL_SSH_HOST}")"
@@ -48,6 +54,33 @@ _tunnel_vault_pattern() {
 
 _tunnel_is_running() {
   pgrep -f "$(_tunnel_forward_pattern)" >/dev/null 2>&1
+}
+
+_tunnel_validate_bind() {
+  local bind_regex='^([0-9]{1,3}\.){3}[0-9]{1,3}$|^localhost$'
+  if [[ -z "${TUNNEL_BIND_ADDR:-}" ]]; then
+    TUNNEL_BIND_ADDR="127.0.0.1"
+  fi
+  if [[ ! "${TUNNEL_BIND_ADDR}" =~ ${bind_regex} ]]; then
+    echo "[tunnel] invalid TUNNEL_BIND_ADDR: ${TUNNEL_BIND_ADDR}" >&2
+    return 1
+  fi
+  if [[ "${TUNNEL_BIND_ADDR}" == "0.0.0.0" ]]; then
+    echo "[tunnel] warning: TUNNEL_BIND_ADDR=0.0.0.0 exposes the tunnel on every interface" >&2
+  fi
+}
+
+_tunnel_bind_differs() {
+  if pgrep -f "$(_tunnel_bind_forward_pattern)" >/dev/null 2>&1; then
+    return 1
+  fi
+  return 0
+}
+
+_tunnel_stop_if_bind_differs() {
+  if _tunnel_is_running && _tunnel_bind_differs; then
+    tunnel_stop
+  fi
 }
 
 _tunnel_launchd_loaded() {
@@ -106,6 +139,7 @@ _tunnel_autossh_path() {
 }
 
 _tunnel_write_plist() {
+  _tunnel_validate_bind || return 1
   _tunnel_resolve_scope
   mkdir -p "$(dirname "${_TUNNEL_PLIST_PATH}")"
   _tunnel_write_forward_agent
@@ -192,12 +226,14 @@ Config (override via env or scripts/etc/tunnel/vars.sh):
   TUNNEL_LOCAL_PORT  Local port        (default: 6443; 16443 with TUNNEL_SCOPE=sandbox)
   TUNNEL_SCOPE       sandbox → com.k3d-manager.sandbox.* agents (default: unscoped)
   TUNNEL_REMOTE_PORT Remote port       (default: 6443)
-  TUNNEL_BIND_ADDR   Bind address      (default: 0.0.0.0)
+  TUNNEL_BIND_ADDR   Bind address      (default: 127.0.0.1)
   TUNNEL_VAULT_REMOTE_PORT  Remote Vault reverse port (default: 8200)
   TUNNEL_VAULT_LOCAL_PORT   Local Vault port-forward port (default: 18200)
 EOF
     return 0
   fi
+
+  _tunnel_validate_bind || return 1
 
   if [[ "${TUNNEL_SCOPE:-}" != "sandbox" ]]; then
     if [[ -z "${_TUNNEL_SSH_HOST_EXPLICIT}" && "${TUNNEL_SSH_HOST}" == "ubuntu" ]]; then
@@ -221,7 +257,9 @@ EOF
     return 1
   fi
 
-  if _tunnel_is_running && ! _tunnel_plist_has_reverse && _tunnel_vault_launchd_loaded; then
+  _tunnel_stop_if_bind_differs
+
+  if _tunnel_is_running && ! _tunnel_bind_differs && ! _tunnel_plist_has_reverse && _tunnel_vault_launchd_loaded; then
     echo "[tunnel] already running"
     return 0
   fi

@@ -1,0 +1,12 @@
+artifact: live E2 of v150-docs-drift-a (v1.50.0 docs-drift child A): CI step "Check generated doc blocks" on GitHub Actions
+environment: GitHub Actions ubuntu-latest, wilddog64/k3d-manager, workflow CI job lint; 2026-12-10T18:4xZ; by Claude with the operator's go ("Yes, ensure you delete it after CI")
+command: pass - push of k3d-manager-v1.50.0 at 2f61ec75 (contains the landed 031ba4f7), run 48617852364; fail - throwaway branch k3d-manager-v1.50.0-e2-docs-fail at da05464c (2f61ec75 plus one hand-edited generated row: monolith size 3476 -> 3400, committed with K3DM_SKIP_DOCS_CHECK=1), run 48620398817
+rc: 0
+---
+pass: run 48617852364 job lint step "Check generated doc blocks" = success on 2f61ec75
+fail: run 48620398817 job lint step "Check generated doc blocks" = failure; log:
+  python3 scripts/docs-regen.py --check
+  docs/architecture/webhook-server.md: block webhook-monolith-size is stale
+  make: *** [Makefile:12: docs-check] Error 1
+  ##[error]Process completed with exit code 2.
+cleanup: run 48620398817 cancelled after the lint job; remote branch deleted (git ls-remote empty); scratch worktree removed; remote-tracking ref pruned

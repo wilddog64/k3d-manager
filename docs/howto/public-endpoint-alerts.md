@@ -35,3 +35,9 @@ Alertmanager, or the webhook backend is serving data.
 The absent alert cannot detect the hub being down, because the probes run inside the hub. The
 operator must also reapply the hub ApplicationSets after a release so ArgoCD reads the new chart,
 Probe resources, and rules.
+
+## Hermes answers and redirect alert
+
+Hermes reports one of seven answers for each configured public site: `page`, `login`, `redirect-page`, `redirect-login`, `redirect-loop`, `redirect-broken`, or `down`. Sample failures that miss the configured healthy threshold count as down; a redirect loop also counts as down. A login challenge (401 or 403) only proves that the site requests login. It does not prove the service behind that page works.
+
+`PublicEndpointRedirectLoop` fires after ten minutes for a loop reported by Hermes. Its summary names the affected host. Healthy pages, login challenges, and redirects that end in a page, login, or other error do not trigger this alert.

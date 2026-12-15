@@ -459,12 +459,12 @@ data:
           },
           "targets": [
             {
-              "expr": "topk(8, sum by (repo, mode) (k3dm_codex_untracked_sessions{window=\"$window\"}))",
+              "expr": "topk(8, sum by (repo, mode) (k3dm_codex_untracked_sessions{window=\"$window\",repo!=\"other\"}))",
               "instant": true,
               "legendFormat": "{{repo}} {{mode}}"
             },
             {
-              "expr": "(sum(sum by (repo, mode) (k3dm_codex_untracked_sessions{window=\"$window\"})) - sum(topk(8, sum by (repo, mode) (k3dm_codex_untracked_sessions{window=\"$window\"})))) > 0",
+              "expr": "(sum(k3dm_codex_untracked_sessions{window=\"$window\"}) - (sum(topk(8, sum by (repo, mode) (k3dm_codex_untracked_sessions{window=\"$window\",repo!=\"other\"}))) or vector(0))) > 0",
               "instant": true,
               "legendFormat": "other"
             }
@@ -519,7 +519,7 @@ data:
           },
           "targets": [
             {
-              "expr": "sum by (mode) (k3dm_codex_sessions{window=\"$window\"})",
+              "expr": "sum by (mode) (k3dm_codex_sessions{window=\"$window\",mode!=\"\"})",
               "instant": true,
               "legendFormat": "{{mode}}"
             }
@@ -574,12 +574,12 @@ data:
           },
           "targets": [
             {
-              "expr": "topk(8, sum by (repo) (k3dm_codex_tokens{window=\"$window\"}))",
+              "expr": "topk(8, sum by (repo) (k3dm_codex_tokens{window=\"$window\",repo!=\"other\"}))",
               "instant": true,
               "legendFormat": "{{repo}}"
             },
             {
-              "expr": "(sum(sum by (repo) (k3dm_codex_tokens{window=\"$window\"})) - sum(topk(8, sum by (repo) (k3dm_codex_tokens{window=\"$window\"})))) > 0",
+              "expr": "(sum(k3dm_codex_tokens{window=\"$window\"}) - (sum(topk(8, sum by (repo) (k3dm_codex_tokens{window=\"$window\",repo!=\"other\"}))) or vector(0))) > 0",
               "instant": true,
               "legendFormat": "other"
             }

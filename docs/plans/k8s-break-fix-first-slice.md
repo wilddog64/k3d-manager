@@ -27,6 +27,13 @@ the operator finds and fixes it with ordinary tools, and a check script says whe
   Hostinger or the ACG sandbox.
 - One make target per step (`break-fix-new`, `break-fix-check`, `break-fix-reset`); a local score file, no web UI, no
   browser terminal, no multi-user.
+- **Guided mode, never the answer (operator 2026-12-11, "yes", from Google's Guided Learning):**
+  - *Hint ladder:* each scenario carries `hints` with three tiers written from its bug doc — where to look, the kind
+    of fault, the command that shows it. `make break-fix-hint` unlocks the next tier and costs score.
+  - *Socratic coach:* a `/break-fix-coach` skill that answers with questions. It is given only the symptom brief, the
+    unlocked hints and the operator's commands; the hidden write-up and the original bug doc are kept out of its
+    context (a structural guarantee, not a "don't tell" instruction). `break-fix-check` alone decides when it is fixed.
+  - Groom decides whether this rides in the first slice or the next.
 
 ## Later (not this slice)
 

@@ -2,8 +2,8 @@
 
 **Status:** OPEN — captured 2026-11-18 from Argon's blind review of PR #163 (v1.44.2), verified by Claude
 **Priority:** P3 — metrics only
-**Triage:** carry → v1.47.0 — triage 2026-11-25, operator ("go with your recommendation"); was: backlog — pull into a release that already touches `bin/k3dm-codex-dispatch` (operator, 2026-11-25); Argon blind classification, Claude verified
-**Branch:** `k3d-manager-v1.47.0`
+**Triage:** patch → v1.50.2 — operator, 2026-12-13 ("yes"); was v1.47.0, not fixed there
+**Branch:** `k3d-manager-v1.50.2`
 **Introduced by:** pre-existing (cross-repo dispatch; the same line is on `main` at `bin/k3dm-codex-dispatch:1380`)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown

@@ -163,19 +163,24 @@ def prs():
         repo = fields[2].strip()
         if not REPO_RE.fullmatch(repo):
             raise ValueError("invalid repo")
-        response = _run(["gh", "pr", "list", "-R", repo, "--state", "open", "--json",
-                         "number,title,url,isDraft,headRefName"])
-        pulls = json.loads(response.stdout)
-        if not isinstance(pulls, list):
-            raise ValueError("invalid PR response")
-        for pull in pulls:
-            head = str(pull.get("headRefName", ""))
-            if pull.get("isDraft") or not RELEASE_HEAD_RE.fullmatch(head):
-                continue
-            number = int(pull["number"])
-            result.append({"source": "prs", "status": "waiting", "repo": clean(repo), "number": number,
-                           "title": clean(pull.get("title", "")), "url": str(pull.get("url", "")),
-                           "action": f"merge {clean(repo)}#{number}"})
+        try:
+            response = _run(["gh", "pr", "list", "-R", repo, "--state", "open", "--json",
+                             "number,title,url,isDraft,headRefName"])
+            pulls = json.loads(response.stdout)
+            if not isinstance(pulls, list):
+                raise ValueError("invalid PR response")
+            for pull in pulls:
+                head = str(pull.get("headRefName", ""))
+                if pull.get("isDraft") or not RELEASE_HEAD_RE.fullmatch(head):
+                    continue
+                number = int(pull["number"])
+                result.append({"source": "prs", "status": "waiting", "repo": clean(repo), "number": number,
+                               "title": clean(pull.get("title", "")), "url": str(pull.get("url", "")),
+                               "action": f"merge {clean(repo)}#{number}"})
+        except (subprocess.SubprocessError, OSError, ValueError, TypeError, KeyError, AttributeError) as error:
+            error_type = type(error).__name__
+            result.append({"source": "prs", "status": "unknown", "repo": repo, "error": error_type,
+                           "action": f"unknown prs for {repo}: {error_type}"})
     return result
 
 

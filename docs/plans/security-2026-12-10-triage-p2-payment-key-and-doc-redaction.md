@@ -1,6 +1,6 @@
 # Security track — adversary-checks triage P2 fixes: generated payment-key fallback and redacted doc credentials
 
-**Status:** READY — rev 2, 2026-12-10 (Claude); Fable + Neon blind reviews folded in; intents approved; branch k3d-manager-v1.50.0 (operator, 2026-12-10)
+**Status:** LANDED — 8c953fde (auto: land 2026-12-10; verify pending); rev 2, 2026-12-10 (Claude); Fable + Neon blind reviews folded in; intents approved; branch k3d-manager-v1.50.0 (operator, 2026-12-10)
 **Bugs:** `docs/bugs/2026-12-10-shopping-cart-seed-hardcoded-payment-encryption-key-fallback.md` (P2),
 `docs/bugs/2026-12-10-committed-docs-contain-real-credential-values.md` (P2)
 **Source:** `docs/security/2026-12-10-adversary-checks-k3d-manager-triage.md`

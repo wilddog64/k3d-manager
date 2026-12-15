@@ -79,9 +79,13 @@ next step, such as `cluster-resume aws` after an interrupted AWS bring-up. Launc
 with five compressed generations retained.
 
 Mutating cluster requests must name a provider: `/api/v1/cluster` accepts
-`aws`, `gcp`, `az`, or `hostinger`; `/api/v1/cluster-resume` accepts `aws`,
-`gcp`, or `az`; and `/api/v1/cluster-refresh` accepts all four. Read-only
-status requests keep their defaults.
+`aws`, `gcp`, or `az` (`action=up` or `down` for `hostinger` or `hub` is refused with
+HTTP 400 and the console command; providers are exact values, with no case folding or splitting; `trust-vault-ca` needs no provider; `down` with `trust_vault_ca` is refused);
+`dry_run` is refused with HTTP 400 unless it is `false`, on `/api/v1/cluster` (kill included), `/api/v1/cluster-resume` and `/api/v1/argocd-upgrade`; text fields (`job_id`, `response_url`, `channel_id`, `thread_ts`, `chart_version`, `slack_user_id`) must be strings that can be encoded as UTF-8, or the request gets an audited 400 before any job exists;
+`/api/v1/slack-refusal` takes exactly the Worker's five fields (command, reason, provider, channel, Slack account; account and channel must look like Slack ids, anything else is a 400 with no line), has its own rate bucket, and writes one denied audit line;
+`/api/v1/cluster-resume` accepts `aws`, `gcp`, or `az`; and
+`/api/v1/cluster-refresh` accepts all four. Read-only status requests keep
+their defaults.
 
 The command ledger is `${K3DM_COMMAND_LEDGER}` or `commands.jsonl` beside the
 job directory. It contains only UTC timestamps, job IDs, enumerated events,

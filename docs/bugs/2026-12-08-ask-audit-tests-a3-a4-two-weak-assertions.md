@@ -5,7 +5,9 @@
 **Introduced by:** 592b6e29
 **Should have been caught by:** review
 **Introducing change reviewed:** yes (Neon)
-**Waiting on:** operator decision — since 2026-12-08 (triage; batch with other `ask_bash_scope.bats` P3s)
+**Triage:** carry → v1.51.0 — operator, groom 2026-12-13 ("go with your suggestion")
+**Branch:** k3d-manager-v1.51.0
+**Waiting on:** dispatch — since 2026-12-13 (batch with other `ask_bash_scope.bats` P3s)
 **Prior art:** not run (`make find-similar-docs` needs the embeddings key; Keychain unavailable in this session); exact-slug pass: none
 
 ## Findings (Neon, checked against the test text by Claude)

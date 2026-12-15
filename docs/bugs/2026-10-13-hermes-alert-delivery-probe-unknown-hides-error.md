@@ -2,12 +2,11 @@
 
 **Filed:** 2026-10-13, operator screenshot
 **Branch:** `k3d-manager-v1.46.1`
-**Status:** OPEN — cause confirmed live on the M5 2026-11-08: no PyYAML for the probe's `python3`; fix not specced
+**Status:** VERIFIED — fixed by `aa1196ed` (v1.43.15)
 **Priority:** P2 — alert delivery monitoring unavailable; manual read-only probe is a workaround
 **Classified:** P2 by gemini-4-argon-medium, 2026-11-12 (The `alert_delivery` health sensor is degraded (`unknown` status with masked probe errors due to missing `PyYAML` in launchd `PATH` and broad exception handling), while actual alert delivery is unaffected and operator…); Claude proposed P2. Agreed.
 **Triage:** carry → v1.46.0 — grooming 2026-11-22, operator; was: passed over, 1st — grooming 2026-11-12, operator.
 **Re-triage:** 2026-11-27 — move → v1.46.1 patch (unrelated to the v1.46.0 goal; operator 2026-11-27)
-**Waiting on:** operator decision — since 2026-11-12
 **Release:** v1.46.0 (bug fix carried per docs/roadmap.md) (backlog triage, Claude, 2026-10-22)
 **Severity:** Medium — blind spot in monitoring the alert delivery path; **not evidence of an actual alert blackout**
 **Component:** `scripts/lib/hermes/sensors.py` (`alert_delivery`); `bin/k3dm-alert-delivery-status`; Hermes dashboard
@@ -93,3 +92,8 @@ The script's route-shape step (`bin/k3dm-alert-delivery-status:50`) does `import
 - `bin/k3dm-machine-setup:109,264` installs PyYAML only into a virtualenv this probe does not use. Homebrew has no `pyyaml` formula. Fix specced in `docs/bugs/2026-11-08-hermes-alert-delivery-probe-uses-python-without-pyyaml.md`: the probe puts that virtualenv first on its own PATH.
 - Not an observed delivery failure: the probe never reached its route check, so delivery is unknown, not broken.
 - The reason-code work under Required behavior is still open and separate.
+
+## Check — 2026-12-13 (Claude, read-only)
+
+The probe puts the k3d-manager venv, which has PyYAML, first in `PATH` (`bin/k3dm-alert-delivery-status:5-8`). Live: the Hermes cycle on the M5 at
+20:53Z today reported all 16 checks healthy, `alert_delivery` included.

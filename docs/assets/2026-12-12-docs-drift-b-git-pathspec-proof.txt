@@ -1,0 +1,22 @@
+host: m4 (m4-air); date: 2026-12-12T13:10:48Z; git version 2.56.1
+hub version refs/heads/master; repo HEAD 45456ffe
+hub m5 (read-only ssh, same date): git version 2.56.1; checkout not shallow (rev-parse --is-shallow-repository=false); 2546 commits; HEAD ff5f680f
+
+$ git ls-files -- "scripts/lib/webhook/**" | wc -l   # default pathspec: * and ** cross /
+24
+$ git ls-files -- "scripts/lib/nosuchdir/**" | wc -l ; echo rc=$?   # no match: empty output, rc 0
+0
+
+$ git log -1 --format='%h %cs' -- docs/architecture/webhook-server.md
+031ba4f7 2026-12-10
+$ git log -1 --format='%h %cs' -- docs/architecture/cloud-bridge.md
+afa129ac 2026-12-05
+$ git log -1 --format='%h %cs' -- docs/architecture/vector-store.md
+9f4a1cca 2026-12-08
+$ git log -1 --format='%h %cs' -- docs/architecture/hermes-phase1-monitoring-scope.md
+46d9f2e7 2026-09-04
+
+$ git log --no-merges --format="%h %s" 46d9f2e7..HEAD -- bin/k3dm-hermes scripts/lib/hermes/sensors.py scripts/lib/hermes/pager.py | wc -l
+26
+$ same without --no-merges
+26

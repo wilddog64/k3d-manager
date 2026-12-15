@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
 """Hermes Phase 2: off-hub monitoring with human-approved repairs only."""
 
+import copy
+import fcntl
 import json
 import os
 import random
 import re
-import secrets
 import subprocess
 import sys
 import time
 import urllib.request
 import urllib.parse
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -29,6 +30,7 @@ from hermes.sensors import (ARGOCD_SERVICE, GITHUB_SERVICE, WEBHOOK_SERVICE,
                             HERMES_USER_AGENT,
                             _keychain_secret, alert_delivery, argocd, ci, eso, kine, kine_log_signals,
                             app_health, data_layer, hostnet_drift, vault_seal, node_pressure, reachability,
+                            configured_hosts,
                             stale_acg_registration, superseded_jobs,
                             status_checks, token_expiry_advisory, values_branch, vectordb,
                             slack_app_config, slack_relay_reachable)
@@ -43,6 +45,70 @@ from webhook.redact import scrub_credentials
 from hermes.prior_art import corpus_fingerprint
 
 QUOTA_RESET_TZ = ZoneInfo("America/Los_Angeles")
+
+
+def _utcnow():
+    return datetime.now(timezone.utc)
+
+
+def _CAPTURE_ROOT():
+    return Path(os.environ.get("K3DM_HERMES_INCIDENT_DIR", Path.home() / ".k3dm/hermes/incidents"))
+
+
+def _capture_sources(record):
+    from hermes import incident_capture
+    from hermes import incident_sources
+    from host_status import probes as _host_probes
+
+    data = record.get("data")
+    sampled_at = record.get("sampled_at")
+    if record.get("status") == "unknown" or not isinstance(data, dict):
+        reach = None
+    elif data.get("verdict") in ("single-service", "edge-down"):
+        reach = {**data, "sampled_at": sampled_at}
+    else:
+        reach = {"verdict": "ok", "sampled_at": sampled_at, **({"hosts": data["hosts"]} if isinstance(data.get("hosts"), list) else {})}
+
+    def launchd():
+        facts = _host_probes._launchd("cloudflare-tunnel")
+        return None if facts.get("launchd_status") == "unavailable" else facts
+
+    def connector():
+        status, payload_status, ready = _host_probes._connector()
+        if status is None:
+            return None
+        if status == "invalid":
+            raise ValueError("invalid connector")
+        return {"connector_status": status, "ready_payload_status": payload_status,
+                "ready_connections": ready}
+
+    def log_source(env_name, default):
+        return lambda: incident_capture.log_facts(
+            os.path.expanduser(os.environ.get(env_name, default)))
+
+    context = os.environ.get("K3DM_HERMES_APP_CONTEXT", "")
+    return [("reachability", lambda: reach), ("tunnel_launchd", launchd),
+            ("tunnel_ready", connector),
+            ("tunnel_log", log_source("K3DM_HERMES_CAPTURE_TUNNEL_LOG",
+                                       "~/.local/share/k3d-manager/k3s-aws/logs/cloudflare-tunnel.log")),
+            ("ssh_tunnel_log", log_source("K3DM_HERMES_CAPTURE_SSH_LOG", "/tmp/k3d-manager-tunnel.err")),
+            ("ssh_tunnel_vault_log", log_source("K3DM_HERMES_CAPTURE_SSH_VAULT_LOG",
+                                                  "/tmp/k3d-manager-tunnel-vault.err")),
+            ("local_origins", lambda: incident_sources.local_origins(
+                _origin_run, record, incident_sources.origins())),
+            ("app_api", lambda: incident_sources.app_api(_origin_run, context)),
+            ("app_workloads", lambda: incident_sources.app_workloads(_origin_run, context))]
+
+
+def _origin_run(command, timeout):
+    """Run bounded incident reads with the configured app-cluster kubeconfig."""
+    env = os.environ.copy()
+    kubeconfig = os.environ.get("K3DM_HERMES_APP_KUBECONFIG")
+    if kubeconfig:
+        env["KUBECONFIG"] = kubeconfig
+    result = subprocess.run(command, capture_output=True, text=True, env=env,
+                            timeout=timeout, check=False, stdin=subprocess.DEVNULL)
+    return result.returncode, result.stdout, result.stderr
 
 
 def _next_quota_reset(now):
@@ -62,8 +128,33 @@ def _load_state(path):
 
 def _save_state(path, state):
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    path.write_text(json.dumps(state, sort_keys=True))
-    path.chmod(0o600)
+    temporary = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    try:
+        temporary.write_text(json.dumps(state, sort_keys=True))
+        temporary.chmod(0o600)
+        os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+STATE_LOCK_WAIT = 30
+
+
+def _lock_state(path, wait):
+    """Lock a file beside the state file for this process's life (never deleted, not inherited by child processes); None if not free within `wait` seconds."""
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    fd = os.open(path.with_name(path.name + ".lock"), os.O_RDWR | os.O_CREAT, 0o600)
+    os.fchmod(fd, 0o600)
+    deadline = time.monotonic() + wait
+    while True:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return fd
+        except BlockingIOError:
+            if time.monotonic() >= deadline:
+                os.close(fd)
+                return None
+            time.sleep(0.1)
 
 
 def _write_heartbeat_marker(timestamp):
@@ -217,8 +308,12 @@ def _alert_delivery_run(command, _additions):
 
 
 def _run_cycle(state, status_runner=None, may_rotate=False, now=None, state_path=None,
-               withdraw_on_resolve=False):
-    """Sample the Phase 1 sensors and propose, but never execute, repairs."""
+               withdraw_on_resolve=False, capture=True):
+    """Sample the Phase 1 sensors; only a normal poll (the flag) also correlates, proposes and runs the guard.
+
+    The flag keeps its old name so the poll call does not change. Without it this is a read-only
+    sample for an approval: no incident opens or resolves, no offer changes, nothing automatic runs.
+    """
     webhook = _keychain_secret(WEBHOOK_SERVICE)
     argo_token = _keychain_secret(ARGOCD_SERVICE)
     github = _keychain_secret(GITHUB_SERVICE)
@@ -233,11 +328,24 @@ def _run_cycle(state, status_runner=None, may_rotate=False, now=None, state_path
     def github_fetch(path, headers):
         return _http_json(f"https://api.github.com{path}", headers)
 
+    reach = reachability(_probe_run, state)
+    if capture:
+        try:
+            from hermes import incident_capture
+            if incident_capture.enabled(os.environ):
+                before = json.dumps(state.get("incident_capture"), sort_keys=True)
+                incident_capture.capture_advisory([reach], state, _utcnow().timestamp(),
+                                                  lambda: _capture_sources(reach), _CAPTURE_ROOT(),
+                                                  os.environ, configured_hosts())
+                if state_path is not None and json.dumps(state.get("incident_capture"), sort_keys=True) != before:
+                    _save_state(state_path, state)
+        except Exception as exc:
+            print(f"[k3dm-hermes] incident capture skipped: {type(exc).__name__}", file=sys.stderr, flush=True)
     records = [
         eso(webhook_fetch, state, token=webhook),
         argocd(_argocd_run, state, token=argo_token),
         values_branch(_probe_run, _argocd_run, state, token=argo_token),
-        reachability(_probe_run, state),
+        reach,
         node_pressure(_probe_run, state),
         data_layer(webhook_fetch, state, token=webhook),
         hostnet_drift(_probe_run, state),
@@ -264,45 +372,48 @@ def _run_cycle(state, status_runner=None, may_rotate=False, now=None, state_path
     ])
     if status_runner is not None:
         records.append(status_checks(status_runner, state))
+    if not withdraw_on_resolve:
+        return records, None
     correlator = Correlator(
         correlation_window=int(os.environ.get("K3DM_HERMES_CORRELATION_WINDOW", "3")),
         daily_budget=int(os.environ.get("K3DM_HERMES_LLM_DAILY_BUDGET", "10")),
         provider=os.environ.get("K3DM_HERMES_LLM_PROVIDER", "gemini"),
     )
     event = correlator.process(records, state)
-    if event and event["kind"] in ("incident", "escalation"):
-        state["incident_nonce"] = secrets.token_hex(8)
+    if event and event["kind"] == "incident":
+        state["incident_opened_at"] = timestamp()
     if event and event["kind"] == "resolved":
-        attempted = list(state.get("repairs_attempted_this_incident", []))
-        state["repairs_attempted_this_incident"] = []
-        state.pop("incident_nonce", None)
-    withdrawn = []
-    if event and event["kind"] == "resolved" and withdraw_on_resolve:
-        withdrawn = [item for item in state.get("pending_repairs", {}).values()
-                     if not repairs._expired(item)]
-        state["pending_repairs"] = {}
-        proposals = []
-        if withdrawn:
-            names = ", ".join(f"{item['action_id']} ({item['name']})" for item in withdrawn)
-            tail = "after repair " + ", ".join(attempted) if attempted else "without a repair"
-            event["text"] = (f"Hermes incident resolved at {timestamp()[11:16]}Z {tail}. "
-                             f"Withdrawn: {names}. Nothing to approve; old buttons are refused.")
-    else:
-        proposals = repairs.propose(records, state)
+        opened = state.pop("incident_opened_at", "")
+        ran = list(dict.fromkeys(item["key"] for item in state.get("repair_audit", [])
+                                 if opened and item.get("approved_at", "") >= opened))
+        tail = (" after repair " + ", ".join(ran) if ran else " without a repair") if opened else ""
+        lost = list(dict.fromkeys(item["key"] for item in [state.get("running") or {}, *state.pop("unknown_results", [])]
+                                  if item.get("key") and item.get("started_at", opened) >= opened))
+        if opened and lost:
+            tail = (" after repair " + ", ".join(ran) if ran else "") + f"; the result of an interrupted repair ({', '.join(lost)}) is unknown"
+        event["text"] += f" It resolved at {timestamp()[11:16]}Z{tail}."
+        attempted = state.get("repairs_attempted_this_incident", [])
+        ended = repairs._automatic_attempts(state)
+        state["repairs_attempted_this_incident"] = [key for key in attempted if key not in ended]
+        state["automatic_attempts"] = []
     automatic = repairs.auto_remediate_kine(
         records, state, _repair_runner,
-        enabled=os.environ.get("K3DM_HERMES_AUTO_KINE_GUARD") == "1")
+        enabled=os.environ.get("K3DM_HERMES_AUTO_KINE_GUARD") == "1",
+        save=(lambda: _save_state(state_path, state)) if state_path is not None else None)
     if automatic:
-        event = event or {"kind": "incident", "sensors": ["kine"], "text": "Hermes Kine guard"}
-        event["text"] += "\nAutomatic Kine guard: " + automatic["outcome"]
-    if event and event["kind"] in ("incident", "escalation") and proposals:
-        lines = [f"Approve with: bin/k3dm-hermes approve {item['action_id']} ({item['command']})\n"
-                 f"Recommended: Approve — {item['approve_when']}. If you do nothing: {item['if_ignored']}."
-                 for item in proposals]
-        event["text"] += "\nPending allowlisted repairs:\n" + "\n".join(lines)
-        event["proposals"] = proposals
-        event["nonce"] = state.setdefault("incident_nonce", secrets.token_hex(8))
+        state["auto_unsent"] = {"outcome": automatic["outcome"]}
+    if event:
+        state["incident_unsent"] = event["kind"]
+    if automatic and state_path is not None:
+        _save_state(state_path, state)
+    repairs.end_cleared_attempts(state, records)
+    repairs.propose(records, state)
     return records, event
+
+
+def _sample(state):
+    """Read the sensors for an approval on a copy, so the poll's own debounce counters stay as they were."""
+    return _run_cycle(copy.deepcopy(state), capture=False)[0]
 
 
 def _bats_run(argv):
@@ -317,7 +428,7 @@ def _repair_runner(argv, env, cwd):
     return result.returncode, result.stdout + result.stderr
 
 
-def _drain_approvals(state, relay, drain_url):
+def _drain_approvals(state, relay, drain_url, state_path=None):
     """Apply Slack-approved repairs through the unchanged repairs.approve() path."""
     if not drain_url:
         return []
@@ -326,12 +437,20 @@ def _drain_approvals(state, relay, drain_url):
     for item in fetch_approvals(drain_url, token):
         action_id = item["action_id"]
         proposal = state.get("pending_repairs", {}).get(action_id)
-        if not proposal or item["nonce"] != state.get("incident_nonce"):
+        if not proposal or not proposal.get("nonce") or item["nonce"] != proposal["nonce"]:
             delete_approval(drain_url, token, action_id)
+            current = [other for other in state.get("pending_repairs", {}).values()
+                       if other.get("key") == action_id.split("-")[0] and other.get("confirmed", True)]
+            post_summary(relay, f"Hermes repair {action_id}: that button is no longer valid; nothing was run. " + (
+                f"The current offer is {current[0]['action_id']}: use its card or bin/k3dm-hermes approve "
+                f"{current[0]['action_id']}." if current else "No offer for it is open."))
             outcomes.append({"action_id": action_id, "outcome": "dropped: stale or unknown approval"})
             continue
-        records_now, _event = _run_cycle(state)
-        outcome = repairs.approve(action_id, state, records_now, _repair_runner)
+        records_now = _sample(state)
+        outcome = repairs.approve(action_id, state, records_now, _repair_runner,
+                                  (lambda: _save_state(state_path, state)) if state_path is not None else None)
+        if state_path is not None:
+            _save_state(state_path, state)
         delete_approval(drain_url, token, action_id)
         result = outcome.get("outcome", "unknown outcome")
         if result.startswith("refused:"):
@@ -653,6 +772,27 @@ def _push_kine_metrics(record):
         urllib.request.urlopen(request, timeout=5).close()
     except Exception as exc:
         print(f"Kine metrics push skipped (non-fatal): {exc}", file=sys.stderr)
+
+
+def _push_public_endpoints(record):
+    if not isinstance(record, dict) or record.get("status") == "unknown":
+        return
+    try:
+        allowed = configured_hosts()
+        valid = {"page", "login", "redirect-page", "redirect-login", "redirect-loop", "redirect-broken", "down"}
+        data = record.get("data")
+        rows = data.get("hosts", []) if isinstance(data, dict) else []
+        lines = [f'k3dm_public_endpoint_answer{{host="{row["host"]}",answer="{row["answer"]}"}} 1'
+                 for row in rows if isinstance(rows, list) and isinstance(row, dict) and
+                 row.get("host") in allowed and row.get("answer") in valid]
+        lines.append(f"k3dm_public_endpoint_last_check_timestamp_seconds {time.time()}")
+        body = ("\n".join(lines) + "\n").encode()
+        base = os.environ.get("K3DM_VECTORDB_PUSHGATEWAY_URL", "http://localhost:19094").rstrip("/")
+        request = urllib.request.Request(f"{base}/metrics/job/k3dm-public-endpoints", data=body,
+                                         method="PUT", headers={"Content-Type": "text/plain; charset=utf-8"})
+        urllib.request.urlopen(request, timeout=5).close()
+    except Exception as exc:
+        print(f"Public endpoint metrics push skipped (non-fatal): {exc}", file=sys.stderr)
 
 
 _INDEX_RESULTS = ("success", "noop", "paused", "failed")
@@ -1014,6 +1154,83 @@ def _publish_pr_checks(now=None):
     return ok
 
 
+def _offer_lines(offers):
+    return "\n".join(f"Approve with: bin/k3dm-hermes approve {item['action_id']} ({item['command']})\n"
+                     f"Recommended: Approve — {item['approve_when']}. If you do nothing: {item['if_ignored']}."
+                     for item in offers)
+
+
+def _names(offers):
+    return ", ".join(f"{item['action_id']} ({item['name']})" for item in offers)
+
+
+def _incident_text(state, records, event):
+    if event:
+        text = event["text"]
+    elif state.get("incident_active"):
+        evidence = "; ".join(f"{item['sensor']}: {item['evidence']}" for item in records
+                             if item["sensor"] in state.get("incident_sensors", []))
+        text = f"Hermes incident open ({' + '.join(state.get('incident_sensors', []))}). {evidence}"
+    else:
+        still = [item["sensor"] for item in records if item["status"] == "degraded"]
+        running = [item["sensor"] for item in records if (item.get("data") or {}).get("pending")]
+        text = ("Hermes incident resolved." + (f" Still running: {', '.join(running)}." if running else "") +
+                (f" Still degraded: {', '.join(still)}." if still else ""))
+    offers = list(state.get("pending_repairs", {}).values())
+    sure = [item for item in offers if item.get("confirmed", True)]
+    unsure = [item for item in offers if not item.get("confirmed", True)]
+    if sure:
+        text += f"\nOpen repair offers (use its card or bin/k3dm-hermes approve <id>): {_names(sure)}."
+    if unsure:
+        quiet = sorted({n for item in unsure for n in repairs.REPAIRS[item["key"]]["reads"]
+                        if repairs._status(records, n) == "unknown"})
+        text += (f"\nCannot confirm cleared, {'no data from ' + ', '.join(quiet) if quiet else 'readings still settling'}: "
+                 f"{_names(unsure)}. Kept without buttons; each expires at its stored time.")
+    if not offers and not state.get("incident_active"):
+        text += "\nNothing to approve; old buttons are refused."
+    return text
+
+
+def _post_notices(state, records, event, relay, drain_url):
+    """Compose from current state what the operator should hear, post it and record each delivery."""
+    def send(text, offer=None):
+        if drain_url and offer:
+            if post_interactive(relay, text, interactive_blocks(text, [offer], "")):
+                offer["carded"] = offer["nonce"]
+                return True
+            if post_summary(relay, text):
+                offer["texted"] = offer["nonce"]
+            return False
+        if post_summary(relay, text):
+            if offer:
+                offer["texted"] = offer["nonce"]
+            return True
+        return False
+
+    if state.get("incident_unsent") and send(_incident_text(state, records, event)):
+        state.pop("incident_unsent", None)
+    offers = [item for item in state.get("pending_repairs", {}).values() if item.get("confirmed", True)]
+    due = [item for item in offers if item["nonce"] not in (item.get("carded"), item.get("texted")) and
+           (item["key"] in repairs.STANDALONE or state.get("incident_active"))]
+    for offer in due:
+        head = (f"Hermes incident open ({' + '.join(state.get('incident_sensors', []))}): repair offered"
+                if state.get("incident_active") else "Hermes repair offered, no incident open")
+        text = f"{head}: {offer['action_id']} ({offer['name']}). {offer.get('evidence', '')}\n"
+        text += _offer_lines([offer])
+        send(text, offer)
+    if state.get("running") and send(
+            f"Hermes stopped while running repair {state['running']['action_id']}. It will not run it, or offer it, "
+            "again until it sees the fault clear; a person should check the result."):
+        state.setdefault("interrupted", []).append(state["running"])
+        state.setdefault("unknown_results", []).append(state.pop("running"))
+    for key, action_id in repairs.unfixed_attempts(state, records):
+        if send(f"Hermes repair {action_id} ran at least 15 minutes ago and the fault still holds. "
+                "It will not be offered again until the fault clears and returns."):
+            state["unfixed_told"].append(action_id)
+    if state.get("auto_unsent") and send("Automatic Kine guard: " + state["auto_unsent"]["outcome"]):
+        state.pop("auto_unsent", None)
+
+
 def _poll_cycle(state, state_path, now=None, status_runner=_status_run):
     now = time.time() if now is None else now
     _refresh_index(state, now)
@@ -1029,14 +1246,9 @@ def _poll_cycle(state, state_path, now=None, status_runner=_status_run):
     drain_url = os.environ.get("K3DM_HERMES_APPROVAL_DRAIN_URL", "")
     if drain_url and not _keychain_secret(APPROVAL_DRAIN_SERVICE):
         drain_url = ""
-    if event:
-        if drain_url and event.get("proposals"):
-            blocks = interactive_blocks(event["text"], event["proposals"], event["nonce"])
-            if not post_interactive(relay, event["text"], blocks):
-                post_summary(relay, event["text"])
-        else:
-            post_summary(relay, event["text"])
-    approvals = _drain_approvals(state, relay, drain_url)
+    _post_notices(state, records, event, relay, drain_url)
+    _save_state(state_path, state)
+    approvals = _drain_approvals(state, relay, drain_url, state_path)
     warn_days = int(os.environ.get("K3DM_HERMES_TOKEN_WARN_DAYS", "14"))
     advisory = token_expiry_advisory(_github_headers, state, timestamp()[:10], warn_days=warn_days)
     if advisory:
@@ -1052,6 +1264,13 @@ def _poll_cycle(state, state_path, now=None, status_runner=_status_run):
                                     bats_runner=_bats_run, run_bats=run_bats)
     if digest:
         post_summary(relay, digest)
+    from hermes import docs_drift
+    drift = docs_drift.weekly_docs_drift_advisory(
+        _docs_git, _read_doc, _covered_docs, state,
+        docs_drift.iso_week(datetime.now(timezone.utc)), os.environ,
+        (lambda text: post_summary(relay, text)) if relay else None)
+    if drift in ("posted", "quiet"):
+        _save_state(state_path, state)
     # Unknown status belongs to the webhook detector, including SMS escalation.
     app_health_default_off = os.environ.get("K3DM_HERMES_APP_HEALTH_ENABLED") != "1"
     texts = pager.health_events(
@@ -1078,6 +1297,7 @@ def _poll_cycle(state, state_path, now=None, status_runner=_status_run):
             ) + "; " + app_health_filed.get("push", "")))
     _publish_status(records, state)
     _push_kine_metrics(next((item for item in records if item.get("sensor") == "kine"), None))
+    _push_public_endpoints(next((item for item in records if item.get("sensor") == "reachability"), None))
     _publish_health_metrics(state.get("index_ref"))
     _publish_disk_metrics()
     _publish_orbstack_metrics(state, now)
@@ -1102,7 +1322,23 @@ def _poll(state, state_path, now=None, status_runner=_status_run):
 
 
 def _usage():
-    print("Usage: k3dm-hermes [approve <action-id>|list|preflight|audit|e2e <slot|now>|status]", file=sys.stderr)
+    print("Usage: k3dm-hermes [approve <action-id>|list|preflight|audit|docs-drift [--post]|incident-capture|e2e <slot|now>|status]", file=sys.stderr)
+
+
+def _docs_git(args):
+    env = dict(os.environ)
+    env.pop("GIT_LITERAL_PATHSPECS", None)
+    env.pop("GIT_GLOB_PATHSPECS", None)
+    return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True,
+                         timeout=30, check=True, env=env).stdout
+
+
+def _read_doc(rel):
+    return (ROOT / rel).read_text(encoding="utf-8")
+
+
+def _covered_docs():
+    return [path for path in _docs_git(["ls-files", "-z", "--", "docs/*.md", "docs/**/*.md"]).split("\0") if path]
 
 
 def main():
@@ -1110,7 +1346,37 @@ def main():
     if not args and os.environ.get("K3DM_HERMES_JITTER"):
         time.sleep(random.uniform(0, 30))
     state_path = Path(os.environ.get("K3DM_HERMES_STATE", Path.home() / ".k3dm/hermes/state.json"))
+    if args and args[0] == "approve" and len(args) == 2 or not args:
+        lock = _lock_state(state_path, STATE_LOCK_WAIT if args else 0)
+        if lock is None:
+            print(json.dumps({"outcome": ("refused" if args else "skipped") + ": another Hermes run is using the state; nothing was run"}))
+            return 1 if args else 0
+        try:
+            return _main(args, state_path)
+        finally:
+            os.close(lock)
+    return _main(args, state_path)
+
+
+def _main(args, state_path):
     state = _load_state(state_path)
+    if args == ["incident-capture"]:
+        try:
+            from hermes import incident_capture
+            reach = reachability(_probe_run, {}, threshold=0)
+            now = _utcnow().timestamp()
+            trigger = {"sensor": "manual", "status": reach.get("status"),
+                       "verdict": reach.get("data", {}).get("verdict")}
+            capture_id = incident_capture.capture_once(
+                _CAPTURE_ROOT(), now, trigger, _capture_sources(reach), configured_hosts())
+            path = _CAPTURE_ROOT() / capture_id
+            bundle = json.loads((path / "bundle.json").read_text(encoding="utf-8"))
+            summary = bundle["summary"]
+            print(json.dumps({"capture_id": capture_id, "path": str(path), "summary": summary}, sort_keys=True))
+            return 0
+        except Exception as exc:
+            print(type(exc).__name__, file=sys.stderr)
+            return 1
     if args and args[0] == "status" and len(args) == 1:
         print(json.dumps(status_checks(_status_run, state), sort_keys=True))
         return 0
@@ -1136,6 +1402,26 @@ def main():
         print(digest)
         print(json.dumps(report, sort_keys=True))
         return 0
+    if args and args[0] == "docs-drift" and args[1:] in ([], ["--post"]):
+        from hermes import docs_drift
+        if os.environ.get("K3DM_HERMES_DOCS_DRIFT_ENABLED", "1") == "0":
+            print("disabled")
+            return 0
+        try:
+            threshold = docs_drift.threshold_from_env(os.environ)
+            report = docs_drift.drift_report(_docs_git, _covered_docs(), _read_doc)
+            digest = docs_drift.render_digest(report, threshold,
+                                               docs_drift.iso_week(datetime.now(timezone.utc)))
+            print(json.dumps({"threshold": threshold, "docs": report}, sort_keys=True))
+            print(digest or "no docs over threshold")
+            if args[1:] == ["--post"]:
+                relay = _keychain_secret("k3dm-slack-webhook")
+                if not relay or (digest and not post_summary(relay, digest)):
+                    return 1
+            return 0
+        except Exception as exc:
+            print(type(exc).__name__, file=sys.stderr)
+            return 1
     if args and (args[0] != "approve" or len(args) != 2):
         _usage()
         return 2
@@ -1143,14 +1429,16 @@ def main():
     if args:
         action_id = args[1]
         proposal = state.get("pending_repairs", {}).get(action_id, {})
-        records_now, _event = _run_cycle(state)
-        outcome = repairs.approve(action_id, state, records_now, _repair_runner)
+        records_now = _sample(state)
+        outcome = repairs.approve(action_id, state, records_now, _repair_runner,
+                                  lambda: _save_state(state_path, state))
         if outcome.get("outcome") == "executed":
-            records_after, _event = _run_cycle(state)
+            records_after = _sample(state)
             repair = repairs.REPAIRS.get(proposal.get("key"))
             if repair:
-                outcome["post_repair_precondition_cleared"] = not repair["precondition"](
-                    records_after, state.get("correlation_history", []), state)
+                fault = repairs.fault_state(proposal["key"], records_after, state.get("correlation_history", []), state)
+                outcome["post_repair_fault"] = fault
+                outcome["post_repair_precondition_cleared"] = fault == "cleared"
         _save_state(state_path, state)
         print(json.dumps(outcome, sort_keys=True))
         return 0 if outcome.get("outcome") == "executed" else 1

@@ -36,6 +36,7 @@ _SUDOERS_CONTENT='# k3d-manager passwordless '"${_SUDO}"' rules
 
 # 60-minute credential cache — '"${_SUDO}"' -v prewarm at session start covers a full make up/down run
 Defaults:%admin  timestamp_timeout=60
+Defaults:%admin  pwfeedback
 %admin  ALL=(root) NOPASSWD: /usr/bin/true
 
 # /etc/hosts management — scoped helper only (no bare sh -c wildcard)
@@ -57,6 +58,11 @@ if [[ "$(uname -s)" == "Linux" ]]; then
 %admin  ALL=(root) NOPASSWD: /usr/bin/dnf *
 %admin  ALL=(root) NOPASSWD: /usr/bin/yum *
 %admin  ALL=(root) NOPASSWD: /usr/bin/microdnf *
+'
+elif [[ "$(uname -s)" == "Darwin" ]]; then
+  _SUDOERS_CONTENT+='# Low Power Mode for bin/k3dm-power-watch (exact arguments only)
+%admin  ALL=(root) NOPASSWD: /usr/bin/pmset -a lowpowermode 1
+%admin  ALL=(root) NOPASSWD: /usr/bin/pmset -c lowpowermode 0
 '
 fi
 

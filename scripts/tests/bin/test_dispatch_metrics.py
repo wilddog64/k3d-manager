@@ -1976,6 +1976,129 @@ def test_claude_release_sums_same_release_overlapping_task_shares():
     assert 'k3dm_dispatch_claude_tokens{window="v1.0.0",model="m",kind="input"} 2000000.0' in output
 
 
+def test_shared_work_is_done_once(monkeypatch):
+    texts = ["2026-12-14T00:00:00Z", "2026-12-14T00:00:01Z"]
+    dispatch_metrics._timestamp_text.cache_clear()
+    for _ in range(20):
+        for value in texts:
+            dispatch_metrics._timestamp(value)
+    assert dispatch_metrics._timestamp_text.cache_info().misses == len(texts)
+    # A run-local memo suppresses the duplicate callers but is discarded at run end.
+    calls = []
+    monkeypatch.setattr(dispatch_metrics.subprocess, "run", lambda *a, **k: calls.append(a[0]) or
+                        type("Result", (), {"stdout": "", "returncode": 0})())
+    dispatch_metrics._LIVE_STATUS_CACHE = {}
+    dispatch_metrics._live_status_commit_timestamp("/repo", "docs/bugs/example.md")
+    dispatch_metrics._live_status_commit_timestamp("/repo", "docs/bugs/example.md")
+    assert sum("log" in call for call in calls) == 1
+    dispatch_metrics._LIVE_STATUS_CACHE = None
+
+    class CountedSlug(str):
+        hashes = 0
+
+        def __hash__(self):
+            type(self).hashes += 1
+            return super().__hash__()
+
+    tasks = []
+    for release in range(8):
+        for index in range(5):
+            slug = CountedSlug(f"task-{release}-{index}")
+            tasks.extend((event(0, "start", slug, version=f"v{release + 1}.0.0"),
+                          event(3000, "land", slug, version=f"v{release + 1}.0.0")))
+
+    def measure(record_count):
+        CountedSlug.hashes = 0
+        records = [_claude_message(f"record-{i}", i, input=1) for i in range(record_count)]
+        dispatch_metrics.render(tasks, 0, now=3000, claude_records=records,
+                                claude_prices=_claude_rates())
+        return CountedSlug.hashes
+
+    hashes_500 = measure(500)
+    hashes_2000 = measure(2000)
+    assert hashes_500 < 20_000
+    assert hashes_2000 < 20_000
+    assert hashes_2000 <= hashes_500 * 1.5
+
+
+def test_overlap_costs_match_a_plain_reference():
+    tasks = [event(0, "start", "A", version="v1.0.0"), event(10, "land", "A", version="v1.0.0"),
+             event(5, "start", "B", version="v2.0.0"), event(15, "land", "B", version="v2.0.0")]
+    records = [_claude_message("none", 20, input=1_000_000), _claude_message("one", 2, input=1_000_000),
+               _claude_message("two", 7, input=1_000_000), _claude_message("start", 0, input=1_000_000),
+               _claude_message("end", 10, input=1_000_000),
+               _claude_message("unpriced", 7, model="unknown", input=1_000_000)]
+    output = dispatch_metrics.render(tasks, 0, 30, claude_records=records, claude_prices=_claude_rates())
+    # Plain reference: inclusive boundaries; shared records split across overlapping tasks.
+    expected_release_one = 3.0  # A owns t=0,2 and half each at t=7,10
+    assert _metric(output, "k3dm_dispatch_claude_api_cost_usd", "v1.0.0") == expected_release_one
+    assert _metric(output, "k3dm_dispatch_claude_api_cost_usd", "v2.0.0") == 1.0
+    moved = [dict(record, ts="1970-01-01T00:00:21Z") if record["id"] == "one" else record for record in records]
+    changed = dispatch_metrics.render(tasks, 0, 30, claude_records=moved, claude_prices=_claude_rates())
+    assert _metric(changed, "k3dm_dispatch_claude_api_cost_usd", "v1.0.0") != expected_release_one
+
+    import random
+    rng = random.Random(481516)
+    random_tasks = []
+    for i in range(60):
+        start = rng.randrange(0, 20)
+        end = start + rng.randrange(0, 10)
+        random_tasks.append((start, end, f"v{i % 3 + 1}.0.0", f"random-{i}", "k3d-manager"))
+    random_tasks.extend([(4, 12, "v1.0.0", "equal-start-a", "k3d-manager"),
+                         (4, 12, "v2.0.0", "equal-start-b", "k3d-manager"),
+                         (2, 12, "v3.0.0", "equal-end", "k3d-manager")])
+    random_records = [_claude_message(f"seed-{i}", rng.randrange(0, 30), input=rng.randrange(1, 1000))
+                      for i in range(180)]
+    random_records.extend([_claude_message("boundary-left", 4, input=77),
+                           _claude_message("boundary-right", 12, input=88)])
+    rates = _claude_rates()
+    for release in ("v1.0.0", "v2.0.0", "v3.0.0"):
+        selected = [task for task in random_tasks if task[2] == release]
+        actual_lines = []
+        dispatch_metrics._render_claude(actual_lines, release, random_records, rates, 1, 30,
+                                        tasks=selected, all_tasks=random_tasks)
+        reference_cost = 0.0
+        for record in random_records:
+            stamp = dispatch_metrics._timestamp(record["ts"])
+            overlaps = [task for task in random_tasks if task[0] <= stamp <= task[1]]
+            selected_count = sum(1 for task in overlaps if task in selected)
+            if selected_count:
+                amount = dispatch_metrics._claude_cost(record, rates)
+                if amount is not None:
+                    share = selected_count / len(overlaps)
+                    reference_cost += amount * share
+        assert actual_lines[0] == f'k3dm_dispatch_claude_api_cost_usd{{window="{release}"}} {reference_cost}'
+
+
+def test_live_status_is_not_kept_between_runs(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    subprocess.run(["git", "init", str(repo)], check=True, capture_output=True)
+    doc = repo / "docs/bugs/example.md"
+    doc.parent.mkdir(parents=True)
+    doc.write_text("**Status:** LIVE-VERIFIED\n**Live evidence:** 2026-12-14 · run test · env scratch · scenario changed · commit abcdef0 · proves E1\n## Acceptance\n- kind: live\n")
+    git_env = {**os.environ, "GIT_AUTHOR_NAME": "Test", "GIT_AUTHOR_EMAIL": "test@example.invalid",
+               "GIT_COMMITTER_NAME": "Test", "GIT_COMMITTER_EMAIL": "test@example.invalid",
+               "GIT_AUTHOR_DATE": "@100 +0000", "GIT_COMMITTER_DATE": "@100 +0000"}
+    subprocess.run(["git", "-C", str(repo), "add", "--", "docs/bugs/example.md"], check=True,
+                   capture_output=True, env=git_env)
+    subprocess.run(["git", "-C", str(repo), "commit", "-m", "initial"], check=True,
+                   capture_output=True, env=git_env)
+    rows = [event(1, "start", "example", spec="docs/bugs/example.md"),
+            event(2, "verify", "example", result="pass", evidence_sha256="a" * 64),
+            event(3, "land", "example", test_result="passed")]
+    dispatch_metrics.render(rows, 0, now=1_800_000_000, repo_root=repo)
+    assert dispatch_metrics._live_status_commit_timestamp(repo, "docs/bugs/example.md") == 100
+    doc.write_text(doc.read_text().replace("LIVE-VERIFIED", "LANDED"))
+    git_env.update({"GIT_AUTHOR_DATE": "@200 +0000", "GIT_COMMITTER_DATE": "@200 +0000"})
+    subprocess.run(["git", "-C", str(repo), "add", "--", "docs/bugs/example.md"], check=True,
+                   capture_output=True, env=git_env)
+    subprocess.run(["git", "-C", str(repo), "commit", "-m", "changed"], check=True,
+                   capture_output=True, env=git_env)
+    dispatch_metrics.render(rows, 0, now=1_800_000_001, repo_root=repo)
+    assert dispatch_metrics._live_status_commit_timestamp(repo, "docs/bugs/example.md") is None
+
+
 def test_claude_release_total_counts_specs_beyond_task_cap():
     count = dispatch_metrics.TASK_CAP + 5
     rows = []
@@ -4084,6 +4207,14 @@ def test_claude_context_metrics_follow_release_scoped_claude_turns():
                                      claude_context=context, repo_root=Path("/nonexistent"))
     assert 'k3dm_claude_context_tokens{window="v1.0.0",agent="main",quantile="0.5"} 123' in output
     assert 'k3dm_claude_context_turns{window="v1.0.0",agent="main"} 1' in output
+
+    boundary_turns = [{"id": f"edge-{stamp}", "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now + stamp)),
+                       "context": 50 + stamp, "session": "opaque", "subagent": False, "model": "m",
+                       "cache_5m": 0, "cache_1h": 0} for stamp in (-30, -10)]
+    boundary_context = {"turns": boundary_turns, "boundaries": [], "compactions": [], "reads": []}
+    boundary_output = dispatch_metrics.render(rows, 0, now, claude_records=[], claude_context=boundary_context,
+                                              repo_root=Path("/nonexistent"))
+    assert 'k3dm_claude_context_turns{window="v1.0.0",agent="main"} 2' in boundary_output
 
 
 def test_claude_context_warm_cache_equals_cold_cache_and_drops_no_series(tmp_path, monkeypatch):

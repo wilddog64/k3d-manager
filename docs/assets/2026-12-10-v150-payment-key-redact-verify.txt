@@ -1,0 +1,9 @@
+v150-payment-key-redact verify (Claude, m4, 2026-12-10T14:52:12Z)
+diff == spec Change 1 verbatim; docs: only credential values -> <REDACTED> + Redacted line after header block
+shellcheck -S warning: koalaman/shellcheck:v0.9.0 clean, local clean
+bash 5.3: shopping_cart_seed_idempotent + vault_seed_hub ok=23 notok=0
+bash 3.2: shopping_cart_seed_idempotent all ok (20); vault_seed_hub 3 not ok on base too (vault.sh declare -A, bash-4-only plugin; pre-existing; spec named it for 3.2 by mistake)
+pre-fix: 6 new tests not ok; reuse controls ok
+mutants (count==1): M-a literal -> tests 1,4,5 not ok; M-b -> 2; M-c -> 3; M-d tr -> 1; M-f _info key -> 1; M-g no _no_trace -> 6; M-e generate-before-exists -> reuse :280 + source-copy :311 not ok; scratch restored
+secret-exposure rerun on landed head 8c953fde6dd4b3ade0579b2c5b75a8daba10f8b6: literal payment key in tracked files: 1 files outside planning/evidence docs
+note: the retired literal still appears in 3 historical docs (docs/bugs/2026-09-20-seed-clobbers-real-payment-secrets.md, two archived pre-v1.26 plans); the plugin and tests no longer carry it; outside this spec's Files

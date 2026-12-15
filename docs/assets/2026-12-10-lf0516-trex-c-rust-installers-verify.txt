@@ -1,0 +1,26 @@
+artifact: offline verification of lf0516-trex-c-rust-installers (t-rex v0.0.1 child C, lib-foundation release/v0.5.16)
+environment: m4 macOS arm64, outside the worker sandbox, env -i; bats; bash 5 (homebrew) and /bin/bash 3.2 via PATH shim; shellcheck 0.12.0; 2026-12-10T16:58:47Z
+command: bats scripts/tests/lib/system.bats (both shells); shellcheck -S warning scripts/lib/system.sh scripts/tests/lib/system.bats; pre-fix: new tests vs base a4a55f8 system.sh; mutants via scratchpad lfc_mutants.py (python string replace, count asserted, file restored)
+rc: 0
+---
+diff: scripts/lib/system.sh +99, scripts/tests/lib/system.bats +184; matches spec Change 1-4 (scope: in-scope)
+bash 5: 92/92 ok, 0 not ok
+bash 3.2: 1..92, 0 not ok
+new tests 1-10 all ok (bash 5)
+shellcheck: one warning SC2337 at system.sh:890 (_install_promtool, pre-existing, present on base a4a55f8; not touched); new code clean
+pre-fix (base system.sh + new tests): tests 1-10 all not ok
+mutants (first run M-a/M-b hit the promtool copy of the checksum line, M-f removed only one of two equivalent branches; retargeted):
+M-a applied (count 3, occ 1) -> not ok 1/1  [refuses a checksum mismatch without running]
+M-b applied (count 3, occ 2) -> not ok 1/1  [cargo_deny refuses a checksum mismatch]
+M-c applied (count 1, occ 0) -> not ok 1/1  [verifies, runs the installer]
+M-d applied (count 1, occ 0) -> not ok 1/1  [verifies, runs the installer]
+M-e applied (count 1, occ 0) -> not ok 1/1  [verifies, runs the installer]
+M-f applied (count 1, occ 0) -> not ok 1/1  [verifies, runs the installer]
+M-g applied (count 1, occ 0) -> not ok 1/1  [installs the verified binary and skips]
+M-h applied (count 1, occ 0) -> not ok 1/1  [refuses a checksum mismatch without running]
+M-i applied (count 1, occ 0) -> not ok 1/1  [verifies, runs the installer]
+M-j applied (count 1, occ 0) -> not ok 1/1  [installs the verified binary and skips]
+M-k applied (count 1, occ 0) -> not ok 1/1  [installs the verified binary and skips]
+M-l applied (count 1, occ 0) -> not ok 1/1  [cargo_deny refuses a checksum mismatch]
+M-m applied (count 1, occ 0) -> not ok 1/1  [_cargo_deny_pinned_sha256 returns]
+file restored after each run: True

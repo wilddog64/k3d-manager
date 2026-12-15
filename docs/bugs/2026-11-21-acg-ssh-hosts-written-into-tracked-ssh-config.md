@@ -1,6 +1,6 @@
 # ACG sandbox SSH hosts are written into `~/.ssh/config`, which is a tracked dotfile
 
-**Status:** OPEN — captured 2026-11-21, not triaged.
+**Status:** LANDED — `f2a5f7a3` (v1.46.0, lib-foundation v0.5.12)
 **Priority:** P2 (Argon P2 accepted, grooming 2026-11-22, operator; was: P3)
 **Triage:** carry → v1.46.0 — grooming 2026-11-22, operator
 **Re-triage:** 2026-11-27 — check first in v1.46.0 — close if already resolved, else decide (operator 2026-11-27)
@@ -9,7 +9,7 @@
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
 **Classified:** P2 by gemini-4-argon-medium, 2026-11-22 (ACG sandbox setup mutates tracked `~/.ssh/config` in place with `StrictHostKeyChecking no` and stale host IPs, requiring manual `git checkout` cleanup.)
-**Waiting on:** dispatch — since 2026-11-27 (check: still present)
+**Waiting on:** live check — since 2026-12-13
 **Prior art:** not run (find-similar-docs: vector store unavailable); exact-slug glob found none. Read, different root cause: `docs/bugs/2026-10-22-ssh-config-lost-operator-host-aliases.md` (operator aliases lost on rewrite; fixed by `~/.ssh/config.d/operator` + guard).
 
 ## Symptom
@@ -42,3 +42,8 @@ positive control that `ssh -G -F <fake config> ubuntu` resolves the IP.
 Still present in code: `scripts/lib/foundation/scripts/lib/acg/acg.sh:18` `_ACG_SSH_CONFIG="${HOME}/.ssh/config"`;
 `scripts/lib/providers/k3s-gcp.sh:86,286` and `k3s-az.sh:88,287` `local ssh_config="${HOME}/.ssh/config"`. Not resolved →
 fix in v1.46.0, upstream in lib-foundation first, then subtree pull (spec, Fable + Neon review, dispatch).
+
+## Check — 2026-12-13 (Claude, read-only)
+
+The AWS, GCP and Azure providers write sandbox hosts through `ssh_fragment.sh` to `~/.ssh/k3dm-sandbox.conf`; none of them writes `~/.ssh/config`. The
+m4 config has the `Include` line. Live proof: the next sandbox start and stop leave the dotfiles repo clean (no sandbox start until Vault login a1 is live).

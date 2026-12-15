@@ -278,8 +278,8 @@ graph LR
     trivy --> exp --> prom --> prom2 --> bump --> verify
 ```
 
-- Trivy findings become Prometheus metrics/alerts; the promoter resolves a clean candidate image
-  and commits the bump into `services/<svc>`, which ArgoCD then syncs.
+- Trivy findings become Prometheus metrics/alerts; the promoter resolves a clean or strictly improved candidate image
+  and commits the bump into `services/<svc>`, which ArgoCD then syncs. By default, `APP_CVE_PROMOTE_IMPROVED=1` permits a different candidate only when its distinct fixable HIGH/CRITICAL vulnerability IDs are a proper subset of the deployed image’s; remaining IDs are recorded in the trigger.
 - `image_repository` label shape differs between the inventory (`org/repo`) and remediation
   (`ghcr.io/...`) series — joins must `label_replace` or silently no-op.
 - **v1.26.0 (scoped):** cosign sign+attest closes the loop — a Kyverno verify gate (staged

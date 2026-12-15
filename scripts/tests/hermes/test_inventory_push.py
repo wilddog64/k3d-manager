@@ -218,6 +218,7 @@ def _prepare_poll(monkeypatch):
     monkeypatch.setattr(k3dm_hermes, "_file_app_health_bugs", lambda *_: None)
     monkeypatch.setattr(k3dm_hermes, "_publish_status", lambda *_: None)
     monkeypatch.setattr(k3dm_hermes, "_push_kine_metrics", lambda *_: None)
+    monkeypatch.setattr(k3dm_hermes, "_push_public_endpoints", lambda *_: None)
     monkeypatch.setattr(k3dm_hermes, "_publish_health_metrics", lambda *_: None)
     monkeypatch.setattr(k3dm_hermes, "_publish_disk_metrics", lambda *_: None)
     monkeypatch.setattr(k3dm_hermes, "_publish_orbstack_metrics", lambda *_: None)

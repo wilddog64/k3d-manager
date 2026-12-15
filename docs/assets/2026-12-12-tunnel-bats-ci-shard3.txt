@@ -1,0 +1,12 @@
+artifact: k3d-manager@99ff79cbe6e6ca8f05c8fe6b1735c5e8ff3d768b (contains fix e40ad0d3)
+environment: github-actions ubuntu, CI run 48978661367 job test (3) (runner has no autossh)
+command: gh run view --job 150646041426 --log | grep tunnel.bats results
+rc: 0
+---
+test (3)	Run BATS shard	2026-12-12T13:24:06.8500687Z [shard 3/4] scripts/tests/plugins/tunnel.bats
+test (3)	Run BATS shard	2026-12-12T13:24:07.3414784Z ok 1 default bind is loopback via vars.sh
+test (3)	Run BATS shard	2026-12-12T13:24:07.4001729Z ok 2 default bind is loopback without vars.sh
+test (3)	Run BATS shard	2026-12-12T13:24:07.4508182Z ok 3 explicit TUNNEL_BIND_ADDR still wins
+test (3)	Run BATS shard	2026-12-12T13:24:07.4965066Z ok 4 invalid TUNNEL_BIND_ADDR is refused
+test (3)	Run BATS shard	2026-12-12T13:24:07.5481049Z ok 5 empty TUNNEL_BIND_ADDR falls back to loopback
+all 7 check-runs on 99ff79cbe6e6ca8f05c8fe6b1735c5e8ff3d768b: success (lint, test (1)-(4), test-python, alertmanager-behaviour)

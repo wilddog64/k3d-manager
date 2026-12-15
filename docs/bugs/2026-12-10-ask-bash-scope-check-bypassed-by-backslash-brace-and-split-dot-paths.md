@@ -5,7 +5,9 @@
 **Introduced by:** pre-existing (the token scope check from cc88386c, v1.42.0, `bin/k3dm-ask-bash:289-311`)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-10
+**Triage:** patch → v1.50.1 — operator, groom 2026-12-13 ("go with your suggestion")
+**Branch:** k3d-manager-v1.50.1
+**Waiting on:** dispatch — since 2026-12-13
 **Prior art:** `docs/bugs/2026-10-08-ask-bash-shell-string-bypasses-path-scope.md` (manual) — same check, earlier bypass (paths inside `-c` strings), fixed `b2c45ae3`; `make find-similar-docs` not run (embeddings credential unavailable in this session)
 **Category:** security, OWASP A01; zero-trust track
 

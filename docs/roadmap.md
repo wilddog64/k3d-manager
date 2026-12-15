@@ -854,11 +854,65 @@ edits a doc. Hermes also publishes per-doc drift to the hub Pushgateway for a ne
 
 Scope: [`v1.50.0-docs-drift-detection.md`](plans/v1.50.0-docs-drift-detection.md). Also queued for
 v1.50.0: [`v1.50.0-cve-remediation-terminal-notifications.md`](plans/v1.50.0-cve-remediation-terminal-notifications.md),
-[`v1.50.0-node-tunnel-fault-drill.md`](plans/v1.50.0-node-tunnel-fault-drill.md),
+the automatic paper-cut loop (spec to come: `docs/plans/v1.50.0-paper-cut-loop.md`; replaces the node-tunnel drill, see below),
 [`v1.50.0-alert-intake-draft-bugs.md`](plans/v1.50.0-alert-intake-draft-bugs.md) (a long-firing or recurring alert drafts a bug doc outside the repo for the operator to promote), and
 [`v1.50.0-autonomous-incident-investigation.md`](plans/v1.50.0-autonomous-incident-investigation.md) (advanced from v2.0.x). v1.50.0 is at its five-plan cap; test-metrics log retention moved to v1.54.0 on 2026-10-29.
 
+**Scope change (operator, 2026-12-12: "ok, go with your suggestion"):** the automatic paper-cut loop (ideas row 2026-12-12) takes plan 3's slot, because session friction that is not captured when it happens is lost; the node-tunnel fault drill moves to v1.51.0 (rev 2 redesign of the fault in progress, after the k3s source at v1.32.0+k3s1 showed the rev 1 fault cannot hit the incident's dial path).
+
+**Confirmed (operator, 2026-12-14):** the paper-cut loop stays in v1.50.0: "we should complete this in v1.50.0. if we move to v1.51.0 then 5 plans there will be affect. we can slow on v1.50.0 release as right now we have multiple projects going on". No release date pressure.
+
+**Confirmed (operator, 2026-12-14):** incident investigation children B and C also stay in v1.50.0, not a later release: "We don't want to keep delaying plans. Finishing at this release so we don't have any burden".
+
+**Scope closed (operator, 2026-12-14: "Yes for all"):** no new work enters v1.50.0 from this date, except urgent (P0, P1) and security bugs and fixes that an in-flight plan needs.
+
 ### Candidate milestone — v1.51.0
+
+Moved to v1.53.0 (operator, groom 2026-12-13): the node-tunnel fault drill; it had come in on 2026-12-12 while this release was full.
+
+**Lead item (operator, 2026-12-10: "yes, that's a good to do", choosing option (a) "web console part B first in
+v1.51.0"): finish the browser SSH console.** Part B of
+[`v1.45.0-web-console-ssh-behind-cloudflare-access`](plans/v1.45.0-web-console-ssh-behind-cloudflare-access.md)
+(Cloudflare Access + GitHub 2FA + per-machine tunnel; remaining captures in
+[`v1.45.0-web-console-b-captures`](plans/v1.45.0-web-console-b-captures.md), then its spec) and part C's live checks.
+Parts A (live-verified 2026-11-21) and C (verified offline 2026-11-22) are done. Why: the operator's iPad SSH app trial
+ended; promotes and demo-host steps need a terminal away from home. The iPad SSH plan
+[`v1.46.0-travel-bundle-ipad-ssh`](plans/v1.46.0-travel-bundle-ipad-ssh.md) follows once B and C are live-verified.
+Displaced to keep the cap (Claude, 2026-12-10): `codex-model-routing-and-efficiency` moves to v1.52.0
+(optional, not started); the next groom confirms.
+
+**Second item (operator, 2026-12-10: "yes" to adding it next to the web console): the Slack promote path.** Finish
+parts 3a and 3b of [`v1.45.0-remote-promote-approval`](plans/v1.45.0-remote-promote-approval.md): the Slack request card
+([`remote-promote-3a-cloud-request-card`](plans/remote-promote-3a-cloud-request-card.md)) and the TOTP-signed relay
+approval ([`remote-promote-3b-relay-totp-signed-approval`](plans/remote-promote-3b-relay-totp-signed-approval.md)),
+both DRAFT v1 since 2026-11-22, unreviewed; then the operator installs and enrols the promote-authority daemon at the hub
+console ([`promote-authority`](howto/promote-authority.md)) and one live trial promote. Parts 2a-2e are verified offline
+(2b live). Found 2026-12-10: the Slack card path assumed to exist did not. Displaced to keep the cap (Claude,
+2026-12-10): `v1.54.0-per-suite-test-metrics` moves to v1.52.0 (not started); the next groom confirms.
+
+**The public agent page stays current** (operator, 2026-12-13: "yes" to moving the bug-count plan and giving this its slot). A check fails the release PR when
+the page no longer matches the repository, in either language; the operator approves the text before it is published. Scope:
+[`v1.51.0-agent-page-stays-current.md`](plans/v1.51.0-agent-page-stays-current.md).
+
+Moved to v1.52.0 (2026-12-13, displaced by the agent page check): the bug-count questions plan.
+
+**One test job at a time on the M2** (operator, 2026-12-14: "I think we should plan dispatch task to mult-node earlier (m2, m4, and m5) so we can lower the burndon of m4", then "yes" to this slot). Test
+runs and planted-fault runs go to the M2 in a sealed container, and back to the M4 when the M2 is away. First step of running work on several Macs; the M5 and whole worker tasks follow once this is proven. Scope:
+[`console-mac-test-runner`](plans/console-mac-test-runner.md) (was ordered backlog position 25).
+Moved to v1.52.0 (operator, 2026-12-14, displaced by the M2 test runner): the Engineering Decision Digest.
+Moved to the ordered backlog, position 23 (operator, groom 2026-12-13; via v1.52.0): [`codex-model-routing-and-efficiency`](plans/codex-model-routing-and-efficiency.md).
+
+Also queued: [`v1.51.0-cve-post-remediation-rescan-verification.md`](plans/v1.51.0-cve-post-remediation-rescan-verification.md) — correlate each deployed immutable digest and targeted CVE list with a fresh post-deployment scan; distinguish “applied and healthy” from “CVE eliminated” in Grafana. Coordinate with v1.50.0 terminal notifications.
+
+Moved to v1.54.0 (operator, groom 2026-12-13; via v1.52.0): per-suite test metrics.
+
+Bug carried here (triage 2026-10-15): [`repeated-cve-remediation-needs-research`](bugs/2026-10-13-repeated-cve-remediation-needs-research.md) (P2 research), alongside the rescan spec.
+
+v1.51.0 is now **full at 5 of 5 plans** (checked operator, groom 2026-12-13: web console part B, Slack promote path, agent page check, Decision Digest, CVE rescan); branch `k3d-manager-v1.51.0` is cut from `main` after v1.50.0 merges.
+
+### Candidate milestone — v1.52.0
+
+**Full at 5 of 5 plans** (operator, groom 2026-12-13): bug-count questions, index provenance dashboard, Engineering Decision Digest (since 2026-12-14, operator "yes"; engineering work tracking moved to v1.53.0), Gemini embedding usage, selective memory-bank indexing. Moved out at that groom: per-suite test metrics (to v1.54.0) and Codex model routing (to the ordered backlog). The counts inside the paragraphs below are from 2026-10-15.
 
 **Bug-count questions in plain English.** Slack count questions that miss the regex router are
 translated by the model into a small query object (releases, priority, state, Filed date range),
@@ -869,7 +923,10 @@ and count replies list the docs they counted instead of `Sources: none`. Split i
 v1.50.0 is at its five-plan cap (Claude, 2026-10-10); it also needs the v1.46.0 Filed date. Scope:
 [`v1.51.0-bug-count-query-translation.md`](plans/v1.51.0-bug-count-query-translation.md).
 
-**Engineering Decision Digest** (operator, 2026-10-11). One digest answers: what did I request,
+**VectorDB indexing provenance and freshness dashboard** (operator, 2026-10-15): distinguish last attempt, last successful indexing, runtime duration, tracked/fetched Git SHA and last fully indexed SHA; do not infer successful indexing from `noop` or zero backlog. Scope: [`v1.52.0-vectordb-index-provenance-dashboard.md`](plans/v1.52.0-vectordb-index-provenance-dashboard.md). Complements v1.46.0 bounded read-only index diagnostics. v1.52.0 had **2 of 5 plans** before the Gemini usage proposal.
+
+
+(Moved from v1.51.0, operator, 2026-12-14; Work Tracking needs it, so it comes first.) **Engineering Decision Digest** (operator, 2026-10-11). One digest answers: what did I request,
 which requests became specs, what did Claude and Codex complete, what changed without my explicit
 approval, and which decisions wait on me. Approval is recorded **in the spec** (`**Approval:**
 explicit|standing|pending` header) and on agent commits (`Approval:` trailer, or `spec <path>` to
@@ -877,24 +934,6 @@ inherit an approved spec), enforced by a new `commit-msg` hook and derived from 
 `scripts/decision-digest.py`. Surfaces: `make decision-digest`, a "k3dm Decision Digest" Grafana
 dashboard (incl. spec approval by release) and an `/ask-docs` fast path. Scope:
 [`v1.51.0-engineering-decision-digest.md`](plans/v1.51.0-engineering-decision-digest.md).
-
-Also queued: [`v1.51.0-codex-model-routing-and-efficiency.md`](plans/v1.51.0-codex-model-routing-and-efficiency.md) — optional operator-approved Luna/Astra Codex model routing and per-task Grafana efficiency metrics; depends on v1.43.2 dispatch telemetry, no automatic escalation.
-
-Also queued: [`v1.51.0-cve-post-remediation-rescan-verification.md`](plans/v1.51.0-cve-post-remediation-rescan-verification.md) — correlate each deployed immutable digest and targeted CVE list with a fresh post-deployment scan; distinguish “applied and healthy” from “CVE eliminated” in Grafana. Coordinate with v1.50.0 terminal notifications.
-
-Also queued: [`v1.51.0-per-suite-test-metrics.md`](plans/v1.51.0-per-suite-test-metrics.md) — publish independent BATS/Python suite results with parent-child run correlation, prevent double-counting in Grafana, and preserve existing test exit-code semantics.
-
-Bug carried here (triage 2026-10-15): [`repeated-cve-remediation-needs-research`](bugs/2026-10-13-repeated-cve-remediation-needs-research.md) (P2 research), alongside the rescan spec.
-
-v1.51.0 is now **full at 5 of 5 plans**; branch `k3d-manager-v1.51.0` is cut from `main` after v1.50.0 merges.
-
-### Candidate milestone — v1.52.0
-**VectorDB indexing provenance and freshness dashboard** (operator, 2026-10-15): distinguish last attempt, last successful indexing, runtime duration, tracked/fetched Git SHA and last fully indexed SHA; do not infer successful indexing from `noop` or zero backlog. Scope: [`v1.52.0-vectordb-index-provenance-dashboard.md`](plans/v1.52.0-vectordb-index-provenance-dashboard.md). Complements v1.46.0 bounded read-only index diagnostics. v1.52.0 had **2 of 5 plans** before the Gemini usage proposal.
-
-
-**Engineering Work Tracking / spec lifecycle** (operator, 2026-10-14). v1.51.0 already has a full five-spec load and ships the Decision Digest approval metrics. Extend that existing collector and dashboard with an **independent implementation status**, verified completion, and per-release five-spec capacity, without mixing bug counts with feature specs. Link from Bug Tracking to the spec view. Specification authored on the current v1.43.2 branch; implementation after v1.51.0 lands. Scope: [`v1.52.0-engineering-work-tracking.md`](plans/v1.52.0-engineering-work-tracking.md). v1.52.0 currently has **1 of 5 plans**.
-
-
 **Gemini embedding API usage and quota visibility** (operator, 2026-10-15): instrument actual embedding HTTP attempts including retries and 429s, cache reuse, durable Pacific-day totals, and optional operator-configured daily cap; show trends and unknown quota explicitly in existing VectorDB dashboard. Scope: [`v1.52.0-gemini-embedding-usage-quota-visibility.md`](plans/v1.52.0-gemini-embedding-usage-quota-visibility.md). v1.52.0 is now **3 of 5 plans**.
 
 **Selective memory-bank RAG indexing** (operator, 2026-10-15): index allowlisted current `memory-bank/` context as stable, content-hashed chunks with source provenance, safety exclusions, advisory retrieval semantics, and correct file-vs-chunk metrics. Complements the same-release index provenance and Gemini quota specs. Scope: [`v1.52.0-memory-bank-selective-vector-indexing.md`](plans/v1.52.0-memory-bank-selective-vector-indexing.md). v1.52.0 is now **4 of 5 plans**; scheduling remains subject to operator triage.
@@ -935,8 +974,12 @@ Constraints:
 - Agent sandboxes (the Codex seatbelt and the ssh-config guard) are kept, not replaced.
 
 Deliverables: a `docs/guides/` page for Mac workstation protection, and one plan doc. v1.53.0
-holds **1 of 5 plans** (spec not yet written). Branch `k3d-manager-v1.53.0` is cut from `main`
+holds **3 of 5 plans** (this one, spec not yet written, the fault drill and Engineering Work Tracking below). Branch `k3d-manager-v1.53.0` is cut from `main`
 after v1.52.0 merges.
+
+**Node-tunnel fault drill** (moved from v1.51.0, operator, groom 2026-12-13; DRAFT rev 2, intents pending): [`v1.50.0-node-tunnel-fault-drill.md`](plans/v1.50.0-node-tunnel-fault-drill.md) and its two children. File names keep the v1.50.0 prefix until the spec is final.
+
+(Moved from v1.52.0, operator, 2026-12-14: it is built on the Decision Digest.) **Engineering Work Tracking / spec lifecycle** (operator, 2026-10-14). v1.51.0 already has a full five-spec load and ships the Decision Digest approval metrics. Extend that existing collector and dashboard with an **independent implementation status**, verified completion, and per-release five-spec capacity, without mixing bug counts with feature specs. Link from Bug Tracking to the spec view. Specification authored on the current v1.43.2 branch; implementation after v1.51.0 lands. Scope: [`v1.52.0-engineering-work-tracking.md`](plans/v1.52.0-engineering-work-tracking.md). v1.52.0 currently has **1 of 5 plans**.
 
 ### Candidate milestone — v1.54.0
 
@@ -948,6 +991,8 @@ Split 2026-10-29 by Claude: v1.50.0 and v1.52.0 each held six active plans. Over
 **Unified Engineering Knowledge Query + validated semantic plan cache** (operator, 2026-11-02): one LLM-first, read-only /ask-docs query layer over the entire indexed engineering corpus (bugs, issues, plans, retros, job failures, and selectively indexed context), with Git-revision-scoped complete enumeration for exact lists/counts, bounded semantic retrieval for exploratory questions, provenance, thread follow-ups, and parameterized plan-template caching in existing SQLite/pgvector. No natural-language regex gate; validated typed operations, RBAC and current-source execution remain deterministic. Depends on v1.51.0 bug-query groundwork and v1.52.0 index provenance; no replacement of those specs or automatic fixes. Scope: [`v1.54.0-unified-knowledge-query-and-plan-cache.md`](plans/v1.54.0-unified-knowledge-query-and-plan-cache.md). **v1.54.0 is now at 3 of 5 plans.** Specification only; implementation requires separate approval.
 
 **AI-assisted attack-surface and trust-boundary hardening** (operator request, 2026-11-03): inventory public ingress, cloud-bridge/webhook/Slack authorization, CI and credential boundaries; specify deterministic read-only versus privileged tool checks, untrusted-log/RAG/Slack regression fixtures, network reachability and independent alerting requirements. This is a P1 **documentation-only** hardening scope, not permission to deploy, mutate security policy or automate containment. Reuse v1.59.0 SHA-bound approvals, v1.62.0 Falco runtime detection, v2.2 identity/provenance enforcement, v1.53.0 Mac protection and v1.55.0 offsite watchdog; avoid parallel implementations. Scope: [`v1.54.0-ai-attack-surface-security-boundary-hardening.md`](plans/v1.54.0-ai-attack-surface-security-boundary-hardening.md). **v1.54.0 now has 4 of 5 plans assigned** (subject to release-branch reconciliation).
+
+**Per-suite test metrics** (moved from v1.52.0, operator, groom 2026-12-13): [`v1.54.0-per-suite-test-metrics.md`](plans/v1.54.0-per-suite-test-metrics.md) — publish independent BATS/Python suite results with parent-child run correlation, prevent double-counting in Grafana, and preserve existing test exit-code semantics. **v1.54.0 is now full at 5 of 5 plans.**
 
 ### Candidate milestone — v1.55.0
 
@@ -1743,6 +1788,9 @@ when a release has room; a new idea may be groomed in ahead of them, displacing 
 20. **Codex as coordinator** (spec not written), swapped out of v1.48.0 plan 4 at the 2026-11-29 groom (operator): rules and session setup for an interactive Codex coordinator period; groom it in after the coordinator rotation trial (v1.48.0 plan 5) has produced a week of data.
 21. **v1.48.0 plan 5, coordinator rotation trial** (see "Candidate milestone — v1.48.0" above), parked at the groom 2026-12-06 (operator): left out of v1.48.0 by the 2026-12-04 release scope.
 22. **v1.48.0 plan 6 children A2, A3, B and C** (agent behaviour records), parked at the groom 2026-12-06 (operator): left out of v1.48.0 by the 2026-12-04 release scope; child A1 shipped (`17ee02e6`).
+23. [`codex-model-routing-and-efficiency`](plans/codex-model-routing-and-efficiency.md), was v1.52.0 (operator, groom 2026-12-13; over the cap, optional): operator-approved Luna/Astra model routing for Codex and per-task efficiency metrics; no automatic escalation.
+24. **Scheduled outside exposure check with an alert** (idea 2026-12-10, promoted by the operator, groom 2026-12-13; plan not yet written). Security track, so it needs no slot and may start ahead of this order: probe the public addresses from outside on a schedule and alert when a port answers that should not. Prompted by the P0 `2026-12-10-hostinger-monitoring-and-nodeports-open-on-public-ipv4`.
+25. (taken into v1.51.0, operator, 2026-12-14: `console-mac-test-runner`)
 
 
 These are the vision items still unshipped. No version numbers committed — a theme becomes a

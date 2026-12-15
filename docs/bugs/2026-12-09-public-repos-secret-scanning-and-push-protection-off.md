@@ -1,11 +1,11 @@
 # Secret scanning and push protection are off on about 35 of our public GitHub repos
 
-**Status:** OPEN — captured; security track (scheduled like P1, never parked below P2)
+**Status:** VERIFIED — read 2026-12-13: scanning and push protection are on for all 12 public repos, 0 open alerts
 **Priority:** P2 (proposed; Neon classifies) — no known leak, but nothing has ever scanned these repos' history, and autonomous attackers now mine public GitHub for live secrets within minutes
 **Introduced by:** pre-existing (repo defaults; scanning was turned on repo by repo, never across the account)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-09 (approve enabling scanning + push protection on every public repo; repo settings change)
+**Triage:** none needed, already fixed (corrected 2026-12-13)
 **Prior art:** none by exact slug (`*secret-scan*`, `*push-protection*`); related: ideas row 2026-12-07 "Trust inventory and blast-radius review" (zero-trust step 1). Similarity pass not run (embeddings credential rc 36).
 **Category:** security, OWASP A02 / A05; zero-trust track step 1
 
@@ -45,3 +45,9 @@ Operator: "we only need k3d-manager and related repos to be public; others we sh
   shopping-cart-e2e-tests, tw-stock-demo (hub ApplicationSet pulls it), rabbitmq-client-java (order and payment pull
   its GitHub Packages artifact). Secret scanning and push protection are on for all 11.
 - The `delete_repo` scope was added to Claude's `gh` login for this step only; operator removes it afterwards.
+
+## Update — 2026-12-13 (Claude, m4)
+
+Read-only `gh api` on every public repo of the account: `secret_scanning` and `secret_scanning_push_protection` are `enabled` on
+all 12, and none has an open alert (types only, no values read). A standing check that flags a repo with scanning off (fix step 5)
+is not built.

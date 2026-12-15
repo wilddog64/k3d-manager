@@ -1,4 +1,6 @@
 # Architecture: Documentation Vector Store
+<!-- covers: scripts/index-docs.py scripts/find-similar-docs.py scripts/lib/hermes/prior_art.py scripts/lib/hermes/embed_cache.py scripts/etc/argocd/vectordb/** -->
+
 
 ## Purpose
 

@@ -10,6 +10,8 @@ Build dispatches look up similar prior plans and bug reports using the spec's `#
 
 Each lookup records a `prior_art` ledger event with `state`, `reason`, up to five `candidates` (`path`, `score`, and optional `title`), `corpus_indexed_at`, `k`, and `duration_ms`. Set `K3DM_DISPATCH_PRIOR_ART=0` to disable the lookup; this writes no `prior_art` event.
 
+After a codex worker's exit marker and ledger write attempt, dispatch starts a detached, best-effort paper-cut harvest of its final report; it does not wait for the recorder.
+
 If the lookup cannot access the Keychain, dispatch prints a `no_credential` hint. Keychain access requires starting tmux from a local Terminal; a tmux server started over SSH may not have access.
 
 Build starts check declared paths against open build dispatches in the same project or repository pool. A conflict

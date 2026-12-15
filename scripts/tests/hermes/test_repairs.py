@@ -62,6 +62,37 @@ def test_r2_fires_on_single_service_with_healthy_substrate():
     assert repairs.propose(r2_records("edge-down"), state()) == []
 
 
+def test_no_restart_is_offered_for_a_redirect_loop():
+    r2_control = r2_records()
+    r2_control[0]["data"]["hosts"] = [{"host": "prometheus.3ai-talk.org", "healthy": False,
+                                          "answer": "redirect-broken"}]
+    r2_loop = copy.deepcopy(r2_control)
+    r2_loop[0]["data"]["hosts"][0]["answer"] = "redirect-loop"
+    assert [offer["key"] for offer in repairs.propose(r2_control, state())] == ["r2"]
+    r2_state = state()
+    r2_offer = repairs.propose(r2_control, r2_state)[0]
+    assert repairs.propose(r2_loop, r2_state) == []
+    assert r2_offer["action_id"] not in r2_state["pending_repairs"]
+    healthy_loop = copy.deepcopy(r2_control)
+    healthy_loop[0]["data"]["hosts"][0] = {"host": "prometheus.3ai-talk.org", "healthy": True,
+                                             "answer": "redirect-loop"}
+    assert [offer["key"] for offer in repairs.propose(healthy_loop, state())] == ["r2"]
+
+    r3_control = [record("reachability", "degraded", data={"verdict": "edge-down",
+        "failed_hosts": [], "hosts": [{"host": "a.example.test", "healthy": False, "answer": "redirect-broken"}]})]
+    history = [["reachability"], ["reachability"]]
+    r3_state = state(history)
+    r3_offer = repairs.propose(r3_control, r3_state)[0]
+    assert r3_offer["key"] == "r3"
+    r3_loop = copy.deepcopy(r3_control)
+    r3_loop[0]["data"]["hosts"][0]["answer"] = "redirect-loop"
+    assert repairs.propose(r3_loop, r3_state) == []
+    assert r3_offer["action_id"] not in r3_state["pending_repairs"]
+    healthy_loop = copy.deepcopy(r3_control)
+    healthy_loop[0]["data"]["hosts"][0] = {"host": "a.example.test", "healthy": True,
+                                             "answer": "redirect-loop"}
+    assert [offer["key"] for offer in repairs.propose(healthy_loop, state(history))] == ["r3"]
+
 def test_r2_command_uses_the_ingress_label_mapping():
     host = "prometheus.3ai-talk.org"
     original = repairs.PORT_FORWARD_LABELS[host]
@@ -92,6 +123,30 @@ def test_r2_refuses_changed_command_and_runs_unchanged_proposal(monkeypatch):
     outcome = repairs.approve(proposal["action_id"], current, next_cycle(proposed_records),
                               lambda *args: calls.append(args) or (0, "done"))
     assert outcome["outcome"] == "executed" and len(calls) == 1
+
+
+def test_reachability_hosts_codes_do_not_change_the_records_digest(monkeypatch):
+    monkeypatch.setattr(repairs, "_git_revision", lambda _ref: "code-revision")
+    proposed = r2_records()
+    proposed[0]["data"]["hosts"] = [{"host": "prometheus.3ai-talk.org", "healthy": False, "codes": ["502"]}]
+    current = state()
+    proposal = repairs.propose(proposed, current)[0]
+    later = copy.deepcopy(proposed)
+    later[0]["data"]["hosts"] = [{"host": "prometheus.3ai-talk.org", "healthy": True, "codes": ["200"]}]
+    assert repairs._records_digest(proposed, ("reachability",)) == repairs._records_digest(later, ("reachability",))
+    changed_verdict = copy.deepcopy(later)
+    changed_verdict[0]["data"]["verdict"] = "edge-down"
+    changed_host = copy.deepcopy(later)
+    changed_host[0]["data"]["failed_hosts"] = ["elsewhere.example.test"]
+    assert repairs._records_digest(proposed, ("reachability",)) != repairs._records_digest(changed_verdict, ("reachability",))
+    assert repairs._records_digest(proposed, ("reachability",)) != repairs._records_digest(changed_host, ("reachability",))
+    calls = []
+    outcome = repairs.approve(proposal["action_id"], current, later,
+                              lambda *args: calls.append(args) or (0, "done"))
+    assert outcome["outcome"] == "executed" and len(calls) == 1
+    kine_a = [record("kine", "healthy", data={"state_db_bytes": 1, "slow_sql_count": 2})]
+    kine_b = [record("kine", "healthy", data={"state_db_bytes": 2, "slow_sql_count": 3})]
+    assert repairs._records_digest(kine_a, ("kine",)) == repairs._records_digest(kine_b, ("kine",))
 
 
 def test_r4_refuses_changed_run_target(monkeypatch):
@@ -500,14 +555,14 @@ def test_r4_business_logic_403_is_not_misclassified_as_missing_scope(monkeypatch
     assert outcome["outcome"] == "failed"
 
 
-def test_approve_refuses_second_action_for_already_attempted_key():
+def test_approve_refuses_second_run_of_the_same_action_already_attempted():
     current = state()
     proposed_records = r2_records()
     proposal = repairs.propose(proposed_records, current)[0]
     assert repairs.approve(proposal["action_id"], current, next_cycle(proposed_records),
                            lambda *_: (0, "done"))["outcome"] == "executed"
-    current["pending_repairs"]["r2-stale"] = {**proposal, "action_id": "r2-stale"}
-    outcome = repairs.approve("r2-stale", current, r2_records(), lambda *_: (0, "done"))
+    current["pending_repairs"][proposal["action_id"]] = proposal
+    outcome = repairs.approve(proposal["action_id"], current, r2_records(), lambda *_: (0, "done"))
     assert outcome["outcome"] == "refused: repair already attempted this incident"
 
 
@@ -613,3 +668,14 @@ def test_r5_approval_survives_kine_counters_moving_between_cycles(monkeypatch):
                               lambda *args: calls.append(args) or (0, "done"))
     assert outcome["outcome"] == "refused: sensor records changed since proposal"
     assert calls == []
+
+
+def test_approve_refuses_the_same_command_under_another_action_id_after_it_ran():
+    current = state()
+    proposed_records = r2_records()
+    proposal = repairs.propose(proposed_records, current)[0]
+    assert repairs.approve(proposal["action_id"], current, next_cycle(proposed_records),
+                           lambda *_: (0, "done"))["outcome"] == "executed"
+    current["pending_repairs"]["r2-stale"] = {**proposal, "action_id": "r2-stale"}
+    outcome = repairs.approve("r2-stale", current, r2_records(), lambda *_: (0, "done"))
+    assert outcome["outcome"] == "refused: repair already attempted this incident"

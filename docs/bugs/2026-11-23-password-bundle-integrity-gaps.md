@@ -3,8 +3,8 @@
 **Status:** OPEN — captured 2026-11-23
 **Priority:** P3
 **Classified:** P3 by gemini-4-argon-medium, 2026-11-25 — Hardening against same-uid local attacks and false freshness where a same-uid process can already read the passwords directly
-**Triage:** carry → v1.47.0 — triage 2026-11-25, operator ("go with your recommendation"); was: next-minor → v1.47.0 candidate at the next /release-groom (operator, 2026-11-25); Argon blind classification, Claude verified
-**Branch:** `k3d-manager-v1.47.0`
+**Triage:** patch → v1.50.2 — operator, 2026-12-13 ("yes"); was v1.47.0, not fixed there
+**Branch:** `k3d-manager-v1.50.2`
 **Introduced by:** v1.45.0 travel-bundle plan
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown

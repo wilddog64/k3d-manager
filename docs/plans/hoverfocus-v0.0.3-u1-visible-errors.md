@@ -5,7 +5,7 @@ review of rev 1 (2026-11-25, NEEDS FIXES: 4 blockers, 5 should-fix, 2 nits; all 
 confirmed in `AppCoordinator.swift:29-35`); not dispatched
 **Tracked:** hoverfocus (OOB repo), not a k3d-manager release.
 **Parent:** [`hoverfocus-v0.0.3-plan.md`](hoverfocus-v0.0.3-plan.md) (batch U1)
-**Repo / branch:** `wilddog64/hoverfocus`, task branch from `v0.0.3` **after L3 lands** (both edit
+**Repo / branch:** `wilddog64/hoverfocus-private`, task branch from `v0.0.3` **after L3 lands** (both edit
 `Sources/hoverfocus-selftest/main.swift`; one dispatch per file)
 **Risk:** low (menu and notification UI; one lifecycle change in `AppCoordinator.trustTick`)
 **Implementer:** Luna (`codex`, `gpt-6-luna`, logic). **Verifier:** Claude, from `## Acceptance` only.

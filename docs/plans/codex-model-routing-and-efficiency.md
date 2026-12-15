@@ -1,6 +1,6 @@
 # v1.51.0 — Codex model routing and end-to-end dispatch efficiency
 
-**Status:** PROPOSED — specification only; not dispatched
+**Status:** PROPOSED — specification only; not dispatched; moved out of v1.52.0 to the ordered backlog, position 23 (operator, groom 2026-12-13: over the cap, optional)
 **Approval:** Operator requested a spec on 2026-10-13; no approval to change the runtime model or enable automatic escalation.
 **Milestone:** v1.51.0 (third of five plan slots)
 **Branch for implementation:** `k3d-manager-v1.51.0`, cut from `main` after v1.50.0 merges; never implement on `main`.

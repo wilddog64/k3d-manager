@@ -142,16 +142,29 @@ case "${_last}" in
     _count=0
     ;;
 esac
-printf 'K3DM_SCAN_RESULT_%s\n' "${TEST_TRIVY_HEADER:-V2}"
+printf 'K3DM_SCAN_RESULT_%s\n' "${TEST_TRIVY_HEADER:-V3}"
 if [ -n "${TEST_TRIVY_OUTPUT+x}" ]; then
   printf '%s' "${TEST_TRIVY_OUTPUT}"
   exit 0
 fi
-_i=0
-while [ "${_i}" -lt "${_count}" ]; do
-  printf '%s|%s \n' "${TEST_LATEST_SEVERITY:-HIGH}" "${TEST_LATEST_SCORE:-8.5}"
-  _i=$((_i + 1))
-done
+ _ids_set=0
+case "${_last}" in
+  *shopping-cart-basket:sha-*) if [ "${TEST_LATEST_IDS_shopping_cart_basket+x}" = x ]; then _svcids="${TEST_LATEST_IDS_shopping_cart_basket}"; _ids_set=1; fi ;;
+  *shopping-cart-frontend:sha-*) if [ "${TEST_LATEST_IDS_shopping_cart_frontend+x}" = x ]; then _svcids="${TEST_LATEST_IDS_shopping_cart_frontend}"; _ids_set=1; fi ;;
+  *shopping-cart-order:sha-*) if [ "${TEST_LATEST_IDS_shopping_cart_order+x}" = x ]; then _svcids="${TEST_LATEST_IDS_shopping_cart_order}"; _ids_set=1; fi ;;
+  *shopping-cart-payment:sha-*) if [ "${TEST_LATEST_IDS_shopping_cart_payment+x}" = x ]; then _svcids="${TEST_LATEST_IDS_shopping_cart_payment}"; _ids_set=1; fi ;;
+  *shopping-cart-product-catalog:sha-*) if [ "${TEST_LATEST_IDS_shopping_cart_product_catalog+x}" = x ]; then _svcids="${TEST_LATEST_IDS_shopping_cart_product_catalog}"; _ids_set=1; fi ;;
+  *) _svcids= ;;
+esac
+if [ "${_ids_set}" -eq 1 ]; then
+  for _id in ${_svcids}; do printf '%s|%s|%s \n' "${_id}" "${TEST_LATEST_SEVERITY:-HIGH}" "${TEST_LATEST_SCORE:-8.5}"; done
+else
+  _i=0
+  while [ "${_i}" -lt "${_count}" ]; do
+    printf 'CVE-STUB-%s|%s|%s \n' "${_i}" "${TEST_LATEST_SEVERITY:-HIGH}" "${TEST_LATEST_SCORE:-8.5}"
+    _i=$((_i + 1))
+  done
+fi
 EOF
   chmod +x "${TEST_BIN_DIR}/trivy"
 
@@ -528,6 +541,136 @@ _run_basket_candidate_scan() {
   [[ "${output}" == *"no VulnerabilityReport found for ghcr.io/wilddog64/shopping-cart-basket"* ]]
   [[ "${output}" == *"ZERO VulnerabilityReports matched"* ]]
   [ ! -s "${WGET_LOG}" ]
+}
+
+@test "improved candidate (subset, fewer) is promoted with a partial trigger" {
+  export APP_SERVICES="shopping-cart-basket" GH_TOKEN="test-token" TEST_SHA_TAG="sha-new"
+  export TEST_LATEST_IDS_shopping_cart_basket="CVE-A"
+  export TEST_REPORT_JSON
+  TEST_REPORT_JSON="$(jq -cn '{items:[{metadata:{namespace:"shopping-cart-apps",name:"basket-report"},report:{artifact:{repository:"ghcr.io/wilddog64/shopping-cart-basket",tag:"sha-old",digest:"sha256:old"},vulnerabilities:[{severity:"HIGH",vulnerabilityID:"CVE-A",fixedVersion:"1"},{severity:"HIGH",vulnerabilityID:"CVE-B",fixedVersion:"1"},{severity:"CRITICAL",vulnerabilityID:"CVE-C",fixedVersion:"1"}]}}]}')"
+  run /bin/sh "${TEST_SCAN_SCRIPT}"
+  [ "${status}" -eq 0 ]
+  _assert_pinned shopping-cart-basket sha256:deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef
+  grep -q 'improves deployed image (3 → 1' <<<"${output}"
+  grep -q 'partial: 3→1;remaining=CVE-A;' "${NOTIFY_LOG}"
+  run grep -q 'actions/workflows/.*/dispatches' "${CURL_LOG}"
+  [ "${status}" -eq 1 ]
+}
+
+@test "candidate with a finding the deployed image lacks is not promoted" {
+  export APP_SERVICES="shopping-cart-basket" GH_TOKEN="test-token" TEST_SHA_TAG="sha-new"
+  export TEST_LATEST_IDS_shopping_cart_basket="CVE-A CVE-Z"
+  _make_report_fixture '[{"severity":"HIGH","vulnerabilityID":"CVE-A","fixedVersion":"1"},{"severity":"HIGH","vulnerabilityID":"CVE-B","fixedVersion":"1"},{"severity":"HIGH","vulnerabilityID":"CVE-C","fixedVersion":"1"}]'
+  run /bin/sh "${TEST_SCAN_SCRIPT}"
+  [ "${status}" -eq 0 ]
+  _assert_no_pin_write
+  [[ "${output}" == *'reason=new-finding'* ]]
+  grep -q 'actions/workflows/.*/dispatches' "${CURL_LOG}"
+}
+
+@test "candidate with the same finding set is not promoted" {
+  export APP_SERVICES="shopping-cart-basket" GH_TOKEN="test-token" TEST_SHA_TAG="sha-new"
+  export TEST_LATEST_IDS_shopping_cart_basket="CVE-A CVE-B"
+  _make_report_fixture '[{"severity":"HIGH","vulnerabilityID":"CVE-A","fixedVersion":"1"},{"severity":"CRITICAL","vulnerabilityID":"CVE-B","fixedVersion":"2"}]'
+  run /bin/sh "${TEST_SCAN_SCRIPT}"
+  [ "${status}" -eq 0 ]
+  _assert_no_pin_write
+  [[ "${output}" == *'reason=not-fewer'* ]]
+  grep -q 'actions/workflows/.*/dispatches' "${CURL_LOG}"
+}
+
+@test "candidate with the deployed tag is not promoted" {
+  export APP_SERVICES="shopping-cart-basket" GH_TOKEN="test-token"
+  export TEST_LATEST_IDS_shopping_cart_basket="CVE-A"
+  _make_report_fixture '[{"severity":"HIGH","vulnerabilityID":"CVE-A","fixedVersion":"1"},{"severity":"HIGH","vulnerabilityID":"CVE-B","fixedVersion":"2"}]' "sha-old"
+  export TEST_SHA_TAG="sha-old"
+  run /bin/sh "${TEST_SCAN_SCRIPT}"
+  [ "${status}" -eq 0 ]
+  _assert_no_pin_write
+  [[ "${output}" == *'reason=same-image'* ]]
+
+  export TEST_SHA_TAG="sha-new" TEST_LATEST_DIGEST="sha256:feedbeeffeedbeeffeedbeeffeedbeeffeedbeeffeedbeeffeedbeeffeedbeef"
+  _make_report_fixture '[{"severity":"HIGH","vulnerabilityID":"CVE-A","fixedVersion":"1"},{"severity":"HIGH","vulnerabilityID":"CVE-B","fixedVersion":"2"}]' "" "sha256:feedbeeffeedbeeffeedbeeffeedbeeffeedbeeffeedbeeffeedbeeffeedbeef"
+  run /bin/sh "${TEST_SCAN_SCRIPT}"
+  [ "${status}" -eq 0 ]
+  _assert_no_pin_write
+  [[ "${output}" == *'reason=same-image'* ]]
+
+  _make_report_fixture '[{"severity":"HIGH","vulnerabilityID":"CVE-A","fixedVersion":"1"},{"severity":"HIGH","vulnerabilityID":"CVE-B","fixedVersion":"2"}]' "v1.2.3" "sha256:feedbeeffeedbeeffeedbeeffeedbeeffeedbeeffeedbeeffeedbeeffeedbeef"
+  run /bin/sh "${TEST_SCAN_SCRIPT}"
+  [ "${status}" -eq 0 ]
+  _assert_no_pin_write
+  [[ "${output}" == *'reason=same-image'* ]]
+}
+
+@test "unfixed deployed findings do not count toward improvement" {
+  export APP_SERVICES="shopping-cart-basket" GH_TOKEN="test-token" TEST_SHA_TAG="sha-new"
+  export TEST_LATEST_IDS_shopping_cart_basket="CVE-A"
+  _make_report_fixture '[{"severity":"HIGH","vulnerabilityID":"CVE-A","fixedVersion":"1"},{"severity":"HIGH","vulnerabilityID":"CVE-X","fixedVersion":""}]'
+  run /bin/sh "${TEST_SCAN_SCRIPT}"
+  [ "${status}" -eq 0 ]
+  _assert_no_pin_write
+  [[ "${output}" == *'reason=not-fewer'* ]]
+  grep -q 'actions/workflows/.*/dispatches' "${CURL_LOG}"
+}
+
+@test "COSIGN_VERIFY=1 refuses an unsigned improved candidate" {
+  export APP_SERVICES="shopping-cart-basket" GH_TOKEN="test-token" TEST_SHA_TAG="sha-new"
+  export TEST_LATEST_IDS_shopping_cart_basket="CVE-A"
+  export COSIGN_VERIFY=1 COSIGN_PUBLIC_KEY_FILE="${TEST_COSIGN_PUB}" TEST_COSIGN_EXIT=1
+  _make_report_fixture '[{"severity":"HIGH","vulnerabilityID":"CVE-A","fixedVersion":"1"},{"severity":"HIGH","vulnerabilityID":"CVE-B","fixedVersion":"1"},{"severity":"HIGH","vulnerabilityID":"CVE-C","fixedVersion":"1"}]'
+  run /bin/sh "${TEST_SCAN_SCRIPT}"
+  [ "${status}" -eq 0 ]
+  [[ "${output}" == *'FAILED cosign verify — refusing to promote unsigned/unverified image'* ]]
+  grep -q 'warning|App CVE Promotion Blocked (unsigned): shopping-cart-basket|Improved candidate ' "${NOTIFY_LOG}"
+  _assert_no_pin_write
+}
+
+@test "COSIGN_VERIFY=1 signed improved candidate is promoted" {
+  export APP_SERVICES="shopping-cart-basket" GH_TOKEN="test-token" TEST_SHA_TAG="sha-new"
+  export TEST_LATEST_IDS_shopping_cart_basket="CVE-A"
+  export COSIGN_VERIFY=1 COSIGN_PUBLIC_KEY_FILE="${TEST_COSIGN_PUB}" TEST_COSIGN_EXIT=0
+  _make_report_fixture '[{"severity":"HIGH","vulnerabilityID":"CVE-A","fixedVersion":"1"},{"severity":"HIGH","vulnerabilityID":"CVE-B","fixedVersion":"1"},{"severity":"HIGH","vulnerabilityID":"CVE-C","fixedVersion":"1"}]'
+  run /bin/sh "${TEST_SCAN_SCRIPT}"
+  [ "${status}" -eq 0 ]
+  [[ "${output}" == *"SIGGATE shopping-cart-basket: candidate "*" cosign-verified"* ]]
+  _assert_pinned shopping-cart-basket sha256:deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef
+}
+
+@test "COSIGN_VERIFY_ATTESTATION=1 refuses an unattested improved candidate" {
+  export APP_SERVICES="shopping-cart-basket" GH_TOKEN="test-token" TEST_SHA_TAG="sha-new"
+  export TEST_LATEST_IDS_shopping_cart_basket="CVE-A"
+  export COSIGN_VERIFY=1 COSIGN_VERIFY_ATTESTATION=1 COSIGN_PUBLIC_KEY_FILE="${TEST_COSIGN_PUB}"
+  export TEST_COSIGN_EXIT=0 TEST_COSIGN_ATTEST_EXIT=1
+  _make_report_fixture '[{"severity":"HIGH","vulnerabilityID":"CVE-A","fixedVersion":"1"},{"severity":"HIGH","vulnerabilityID":"CVE-B","fixedVersion":"1"},{"severity":"HIGH","vulnerabilityID":"CVE-C","fixedVersion":"1"}]'
+  run /bin/sh "${TEST_SCAN_SCRIPT}"
+  [ "${status}" -eq 0 ]
+  [[ "${output}" == *'FAILED vuln-attestation verify — refusing to promote unattested image'* ]]
+  grep -q 'warning|App CVE Promotion Blocked (unattested): shopping-cart-basket|Improved, signed candidate ' "${NOTIFY_LOG}"
+  _assert_no_pin_write
+}
+
+@test "COSIGN_VERIFY_ATTESTATION=1 signed and attested improved candidate is promoted" {
+  export APP_SERVICES="shopping-cart-basket" GH_TOKEN="test-token" TEST_SHA_TAG="sha-new"
+  export TEST_LATEST_IDS_shopping_cart_basket="CVE-A"
+  export COSIGN_VERIFY=1 COSIGN_VERIFY_ATTESTATION=1 COSIGN_PUBLIC_KEY_FILE="${TEST_COSIGN_PUB}"
+  export TEST_COSIGN_EXIT=0 TEST_COSIGN_ATTEST_EXIT=0
+  _make_report_fixture '[{"severity":"HIGH","vulnerabilityID":"CVE-A","fixedVersion":"1"},{"severity":"HIGH","vulnerabilityID":"CVE-B","fixedVersion":"1"},{"severity":"HIGH","vulnerabilityID":"CVE-C","fixedVersion":"1"}]'
+  run /bin/sh "${TEST_SCAN_SCRIPT}"
+  [ "${status}" -eq 0 ]
+  [[ "${output}" == *"ATTESTGATE shopping-cart-basket: candidate "*" vuln-attestation verified"* ]]
+  _assert_pinned shopping-cart-basket sha256:deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef
+}
+
+@test "APP_CVE_PROMOTE_IMPROVED=0 restores clean-only" {
+  export APP_SERVICES="shopping-cart-basket" GH_TOKEN="test-token" TEST_SHA_TAG="sha-new"
+  export TEST_LATEST_IDS_shopping_cart_basket="CVE-A" APP_CVE_PROMOTE_IMPROVED=0
+  _make_report_fixture '[{"severity":"HIGH","vulnerabilityID":"CVE-A","fixedVersion":"1"},{"severity":"HIGH","vulnerabilityID":"CVE-B","fixedVersion":"1"}]'
+  run /bin/sh "${TEST_SCAN_SCRIPT}"
+  [ "${status}" -eq 0 ]
+  _assert_no_pin_write
+  [[ "${output}" == *'reason=disabled'* ]]
+  grep -q 'actions/workflows/.*/dispatches' "${CURL_LOG}"
 }
 
 @test "vulnerable deployed image with vulnerable latest dispatches rebuild instead of promotion" {
@@ -1180,34 +1323,48 @@ _run_basket_candidate_scan() {
   [ "${status}" -eq 1 ]
 }
 
-@test "candidate V2 parser normalizes UNKNOWN scores and rejects V1" {
+@test "candidate V3 parser prints count then distinct IDs and rejects V2 and bad IDs" {
   local functions="${BATS_TEST_TMPDIR}/app-cve-functions.sh"
   awk '/^# === MAIN ===/ { exit } { print }' "${TEST_SCAN_SCRIPT}" >"${functions}"
-  [ -s "${functions}" ]
   _scan_candidate() {
     local header="$1" lines="$2"
     TEST_TRIVY_HEADER="${header}" TEST_TRIVY_OUTPUT="${lines}" TRIVY_LOG="${TRIVY_LOG}" PATH="${PATH}" \
       /bin/sh -c '. "$1"; _scan_image ghcr.io/wilddog64/shopping-cart-basket:sha-test' _ "${functions}"
   }
-  run _scan_candidate V2 $'UNKNOWN|9.1 \n'
+  run _scan_candidate V3 $'CVE-1|UNKNOWN|9.1 \nCVE-1|HIGH|7.5 \nCVE-2|UNKNOWN|6.0 8.8 \nCVE-3|MEDIUM|9.9 \n'
   [ "${status}" -eq 0 ]
-  [ "${output}" = "1" ]
-  run _scan_candidate V2 $'UNKNOWN|\n'
-  [ "${status}" -eq 0 ]
-  [ "${output}" = "0" ]
-  run _scan_candidate V2 $'HIGH|7.5 \n'
-  [ "${status}" -eq 0 ]
-  [ "${output}" = "1" ]
-  run _scan_candidate V2 $'UNKNOWN|6.0 8.8 \n'
-  [ "${status}" -eq 0 ]
-  [ "${output}" = "1" ]
-  run _scan_candidate V2 $'MEDIUM|9.9 \n'
-  [ "${status}" -eq 0 ]
-  [ "${output}" = "0" ]
-  run _scan_candidate V1 $'UNKNOWN|9.1 \n'
+  [ "${output}" = $'3\nCVE-1\nCVE-2' ]
+  run _scan_candidate V3 $'CVE-1;rm|HIGH|7.5 \n'
+  [ "${status}" -eq 1 ]
+  [ "${output}" = "failure=invalid-output" ]
+  run _scan_candidate V3 $'|HIGH|7.5 \n'
+  [ "${status}" -eq 1 ]
+  [ "${output}" = "failure=invalid-output" ]
+  run _scan_candidate V2 $'CVE-1|HIGH|7.5 \n'
+  [ "${status}" -eq 1 ]
+  [ "${output}" = "failure=invalid-output" ]
+  run _scan_candidate V1 $'CVE-1|HIGH|7.5 \n'
   [ "${status}" -eq 1 ]
   [ "${output}" = "failure=invalid-output" ]
   grep -q -- '--severity UNKNOWN,HIGH,CRITICAL' "${TRIVY_LOG}"
+}
+
+@test "promotion gates refuse an empty digest" {
+  local functions="${BATS_TEST_TMPDIR}/app-cve-functions.sh"
+  awk '/^# === MAIN ===/ { exit } { print }' "${TEST_SCAN_SCRIPT}" >"${functions}"
+  [ -s "${functions}" ]
+  run /bin/sh -c '. "$1"; _promotion_gates shopping-cart-basket ghcr.io/wilddog64/shopping-cart-basket ghcr.io/wilddog64/shopping-cart-basket:sha-new "" improved' _ "${functions}"
+  [ "${status}" -eq 1 ]
+  [[ "${output}" == *'failed to resolve digest'* ]]
+  grep -q 'warning|App CVE Digest Missing: shopping-cart-basket|' "${NOTIFY_LOG}"
+  _assert_no_pin_write
+
+  : >"${NOTIFY_LOG}"
+  run /bin/sh -c '. "$1"; _promotion_gates shopping-cart-basket ghcr.io/wilddog64/shopping-cart-basket ghcr.io/wilddog64/shopping-cart-basket:sha-new "" clean' _ "${functions}"
+  [ "${status}" -eq 1 ]
+  [[ "${output}" == *'failed to resolve digest'* ]]
+  grep -q 'warning|App CVE Digest Missing: shopping-cart-basket|' "${NOTIFY_LOG}"
+  _assert_no_pin_write
 }
 
 @test "scanner normalization agrees with the exporter's real severity_for" {

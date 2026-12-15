@@ -156,3 +156,5 @@ kubectl -n platform-ops get jobs                    # scan/remediation jobs
 kubectl -n platform-ops logs job/<cve-auto-job>     # promotion decision logs
 tail -f ~/.k3dm/logs/k3dm-webhook.log               # cooldown & dispatch decisions
 ```
+
+Terminal-state Slack notices and retry behavior are documented in the [CVE remediation pipeline](../../architecture/cve-remediation-pipeline.md#notifications).

@@ -10,7 +10,7 @@ function _hub_recovery_render_cloudflared_config() {
     }
     /^[[:space:]]*-[[:space:]]*hostname:/ { host = $NF; print; next }
     /^[[:space:]]*service:/ {
-      if (host != "" && (host in origin)) sub(/service:.*/, "service: " origin[host])
+      if (host != "" && (host in origin) && $0 !~ /service:[[:space:]]*http_status:/) sub(/service:.*/, "service: " origin[host])
       host = ""; print; next
     }
     { print }

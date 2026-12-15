@@ -1,0 +1,11 @@
+v150-sudo-pwfeedback verification — Claude, m4, 2026-12-10, outside the worker sandbox
+Files: bin/install-sudoers.sh, scripts/tests/bin/install_sudoers.bats (exactly the spec Files table).
+Diff: one line `Defaults:%admin  pwfeedback` directly under `Defaults:%admin  timestamp_timeout=60`; the :132 expected
+  block gains the same line; new test "install-sudoers: password prompt shows feedback and nothing else about
+  authentication changes" (Darwin + Linux via uname stub; exact-line counts; no authenticate/targetpw/rootpw/runaspw
+  or other timestamp_timeout).
+bats install_sudoers + web_console_sshd, bash 5: 1..77, 0 not ok. Runner /bin/bash 3.2 install_sudoers: 1..16, 0 not ok.
+shellcheck -S warning: clean.
+Pre-fix (HEAD install-sudoers.sh): new test not ok; "dry-run preserves the remaining sudoers rules exactly" not ok.
+Mutants (count==1, restored): M-a line dropped, M-b `pwfeedback, !authenticate`, M-c timestamp_timeout=600 —
+  each not ok on the new test.

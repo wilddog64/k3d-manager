@@ -1,0 +1,23 @@
+artifact: k3d-manager ced370d2 (child a) rendered to m5 ~/.cloudflared/config.yml
+environment: m5 cloudflared tunnel (pid started 2026-12-10 19:58:19, same second as config mtime); public hostnames grafana/keycloak.3ai-talk.org
+command: operator make cloudflared-config APPLY=1 on m5 -> 'cloudflared config up to date (k3s-hostinger)'; Claude read-only: grep deny rules, curl --path-as-is from m4
+rc: 0
+---
+config deny rule: path ^/+(\./+)*metrics(/|$)|(^|/)\.\.(/|;|$) -> http_status:404 (3 http_status:404 entries incl. catch-all)
+https://grafana.3ai-talk.org/metrics             404
+https://grafana.3ai-talk.org//metrics            404
+https://grafana.3ai-talk.org/./metrics           404
+https://grafana.3ai-talk.org/x/../metrics        404
+https://grafana.3ai-talk.org/metrics/foo         404
+https://grafana.3ai-talk.org/a/../metrics        404
+https://keycloak.3ai-talk.org/metrics            404
+https://keycloak.3ai-talk.org//metrics           404
+https://keycloak.3ai-talk.org/./metrics          404
+https://keycloak.3ai-talk.org/x/../metrics       404
+https://keycloak.3ai-talk.org/metrics/foo        404
+https://grafana.3ai-talk.org/                    302
+https://grafana.3ai-talk.org/api/health          200
+https://keycloak.3ai-talk.org/realms/shopping-cart 200
+grafana /api/health body keys: ["database"] (no version/commit)
+note: spec E2 expected grafana /a/../metrics 302; it is 404 because the rule blocks any '..' segment (spec line 33) — stricter, accepted
+# result: E2 PASS; no tunnel restart needed (agent already running this config)

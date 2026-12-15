@@ -5,7 +5,9 @@
 **Introduced by:** pre-existing (`python3`); the dig/nslookup/ping part arrives with `docs/plans/v1.49.0-fix-ask-sandbox-network-egress.md`
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — triage (carry beside the egress fix, which makes the network tools fail)
+**Triage:** carry → v1.51.0 — operator, groom 2026-12-13 ("go with your suggestion")
+**Branch:** k3d-manager-v1.51.0
+**Waiting on:** operator decision — since 2026-12-08 (triage: carry beside the egress fix, which makes the network tools fail)
 **Prior art:** none above threshold (manual check of `docs/bugs/*ask*prompt*`); `make find-similar-docs` not run
 
 ## What

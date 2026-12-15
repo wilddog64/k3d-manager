@@ -7,8 +7,8 @@
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
 **Waiting on:** dispatch — since 2026-11-29
-**Branch:** `k3d-manager-v1.48.0`
-**Triage:** carry → v1.48.0 — operator, grooming 2026-11-29
+**Branch:** `k3d-manager-v1.50.2`
+**Triage:** patch → v1.50.2 — operator, 2026-12-13 ("yes"); was v1.48.0, not fixed there
 **Prior art:** `docs/bugs/2026-10-26-primary-coordinator-and-handoff-telemetry.md` (not scored: `make find-similar-docs` retrieval unavailable, cluster context missing) — read, same fields, different cause (that fix added capture; this is callers not passing the flags); `docs/bugs/2026-11-08-dispatch-dashboard-acting-coordinator-not-recorded-without-handoff.md` — read, Acting coordinator only, closed won't-fix
 **Severity:** low — attribution columns in the Agent Dispatch "Per spec" table are blank; worker, cost and landing outcome metrics are intact
 **Filed:** 2026-11-26, operator: "why land for this is not recorded?" (Per spec rows `m10b0b-windows-newline-tests`, `dirused-m10b4b-docs-drift`)

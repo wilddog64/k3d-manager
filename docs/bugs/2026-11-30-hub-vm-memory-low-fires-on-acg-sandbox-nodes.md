@@ -2,8 +2,8 @@
 
 **Status:** OPEN — captured 2026-11-30, not triaged
 **Priority:** P2 (Neon 2026-12-05; was: P3 — false warning email; the hub VM had ~11.7 GiB available throughout; workaround: check the `cluster` label before ac)
-**Triage:** v1.49.0 single (one-line rule) — operator, 2026-12-05 ("approved"; Neon classification docs/reviews/2026-12-05-v149-bug-triage-neon-classification.md)
-**Branch:** k3d-manager `k3d-manager-v1.49.0`
+**Triage:** patch → v1.50.1 — operator, 2026-12-13 ("yes"); was v1.49.0, not fixed there
+**Branch:** `k3d-manager-v1.50.1`
 **Introduced by:** unknown (rule `scripts/etc/argocd/platform-ops/prometheusrule.yaml:12-21` predates or ignores the ACG series that carry `cluster="ubuntu-k3s"` in the hub Prometheus)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown

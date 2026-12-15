@@ -1,0 +1,128 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+_pw_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=/dev/null
+source "$_pw_dir/../scripts/lib/system.sh"
+
+_pw_parse() {
+  local line plugged="" percent="" plugs=0 capacities=0 n
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    if [[ "$line" == *'"ExternalConnected"'* ]]; then
+      plugs=$((plugs + 1))
+      if [[ "$line" =~ ^[[:space:]]*\"ExternalConnected\"[[:space:]]*=[[:space:]]*(Yes|No)[[:space:]]*$ ]]; then
+        case "${BASH_REMATCH[1]}" in Yes) plugged=yes ;; No) plugged=no ;; esac
+      fi
+    fi
+    if [[ "$line" == *'"CurrentCapacity"'* ]]; then
+      capacities=$((capacities + 1))
+      if [[ "$line" =~ ^[[:space:]]*\"CurrentCapacity\"[[:space:]]*=[[:space:]]*([0-9]+)[[:space:]]*$ ]]; then
+        n="${BASH_REMATCH[1]}"
+        # Bound the input before arithmetic, including arbitrarily long numbers.
+        while [[ ${#n} -gt 1 && "$n" == 0* ]]; do n="${n#0}"; done
+        [[ -n "$n" ]] || n=0
+        if (( ${#n} <= 3 )) && (( 10#$n <= 100 )); then percent=$((10#$n)); fi
+      fi
+    fi
+  done
+  [[ "$plugs" == 1 && "$capacities" == 1 && -n "$plugged" && -n "$percent" ]] || return 1
+  printf '%s %s\n' "$plugged" "$percent"
+}
+
+_pw_write() {
+  local dir tmp
+  dir="$(dirname "$state")"
+  if [[ ! -d "$dir" ]]; then (umask 077; mkdir -p "$dir"); fi
+  tmp="$dir/.state.$$"
+  (umask 077; printf 'plugged=%s notified=%s texted=%s lpm=%s percent=%s\n' "$old_plugged" "$notified" "$texted" "$lpm" "$percent" > "$tmp")
+  mv "$tmp" "$state"
+  chmod 600 "$state"
+}
+_pw_slack() {
+  if printf '%s\n' "$1" | "${K3DM_SLACK_NOTIFY_BIN:-$_pw_dir/k3dm-slack-notify}" >/dev/null 2>&1; then return 0; fi
+  printf '%s\n' 'k3dm-power-watch: Slack notice failed; will retry' >&2
+  return 1
+}
+_pw_text() {
+  if printf '%s\n' "$1" | "${K3DM_IMESSAGE_NOTIFY_BIN:-$_pw_dir/k3dm-imessage-notify}" >/dev/null 2>&1; then return 0; fi
+  printf '%s\n' 'k3dm-power-watch: iMessage failed; will retry' >&2
+  return 1
+}
+_pw_lpm() {
+  if _run_command --soft --quiet --require-sudo -- "${K3DM_PMSET_BIN:-/usr/bin/pmset}" "$@" >/dev/null 2>&1; then return 0; fi
+  printf '%s\n' 'k3dm-power-watch: Low Power Mode change failed; will retry' >&2
+  return 1
+}
+main() {
+  local raw parsed plugged percent profile host state old_plugged notified texted lpm saved extra threshold candidate
+  if ! raw="$("${K3DM_IOREG_BIN:-/usr/sbin/ioreg}" -rn AppleSmartBattery 2>/dev/null)"; then
+    printf '%s\n' 'k3dm-power-watch: cannot read battery state' >&2; return 0
+  fi
+  [[ -n "$raw" ]] || return 0
+  if ! parsed="$(printf '%s\n' "$raw" | _pw_parse)"; then
+    printf '%s\n' 'k3dm-power-watch: cannot parse battery state' >&2; return 0
+  fi
+  read -r plugged percent <<< "$parsed"
+  profile="${K3DM_POWER_PROFILE:-}"
+  case "$profile" in
+    stationary|mobile|off) ;;
+    '') printf '%s\n' 'k3dm-power-watch: K3DM_POWER_PROFILE not set; treating as off' >&2; profile=off ;;
+    *) printf "k3dm-power-watch: unknown K3DM_POWER_PROFILE '%s'; treating as off\n" "$profile" >&2; profile=off ;;
+  esac
+  host="${K3DM_POWER_HOST:-}"
+  if [[ -z "$host" ]] && command -v scutil >/dev/null 2>&1; then host="$(scutil --get LocalHostName 2>/dev/null || true)"; fi
+  [[ -n "$host" ]] || host="$(hostname -s)"
+  state="${K3DM_POWER_STATE:-$HOME/.local/share/k3d-manager/power-watch/state}"
+  old_plugged=yes; notified=none; texted=no; lpm=no
+  if [[ -f "$state" ]]; then
+    saved="$(cat "$state")"
+    if [[ "$saved" =~ ^plugged=(yes|no)\ notified=(none|50|20|15|10)\ texted=(no|yes)\ lpm=(no|yes)\ percent=([0-9]+)$ ]]; then
+      extra="${BASH_REMATCH[5]}"
+      if (( ${#extra} <= 3 )) && (( 10#$extra <= 100 )); then
+        old_plugged="${BASH_REMATCH[1]}"; notified="${BASH_REMATCH[2]}"; texted="${BASH_REMATCH[3]}"; lpm="${BASH_REMATCH[4]}"
+      fi
+    fi
+  fi
+  if [[ "$old_plugged" == yes && "$plugged" == no ]]; then
+    if [[ "$profile" == stationary ]]; then
+      _pw_slack ":electric_plug: $host was unplugged ($percent%) - check its power cable" || return 0
+    fi
+    old_plugged=no; notified=none; _pw_write
+  elif [[ "$old_plugged" == no && "$plugged" == yes ]]; then
+    if [[ "$profile" != stationary ]] || _pw_slack ":white_check_mark: $host plugged back in ($percent%)"; then
+      old_plugged=yes; notified=none; texted=no; _pw_write
+    fi
+  fi
+  if [[ "$plugged" == no ]]; then
+    candidate=none
+    for threshold in 50 20 15 10; do
+      if (( percent <= threshold )) && { [[ "$notified" == none ]] || (( threshold < notified )); }; then candidate="$threshold"; fi
+    done
+    if [[ "$candidate" != none ]]; then
+      if [[ "$profile" == off || ( "$profile" == mobile && "$candidate" != 10 ) ]]; then
+        notified="$candidate"; _pw_write
+      else
+        if [[ "$candidate" == 10 ]]; then
+          saved=":rotating_light: $host battery $percent% - about to shut down"
+        else
+          saved=":warning: $host battery $percent% and still unplugged"
+        fi
+        if _pw_slack "$saved"; then notified="$candidate"; _pw_write; fi
+      fi
+    fi
+    if [[ "$profile" == stationary && "$texted" == no ]] && (( percent <= 15 )); then
+      if _pw_text "$host battery $percent% and unplugged - plug it in"; then texted=yes; _pw_write; fi
+    fi
+    if [[ "$profile" == stationary && "$lpm" == no ]] && (( percent <= 15 )); then
+      if _pw_lpm -a lowpowermode 1; then lpm=yes; _pw_write; fi
+    fi
+  elif [[ "$profile" == stationary && "$lpm" == yes ]] && (( percent >= 60 )); then
+    if _pw_lpm -c lowpowermode 0 && _pw_slack ":battery: $host charged to $percent% - Low Power Mode off"; then
+      lpm=no; _pw_write
+    fi
+  fi
+  _pw_write
+  return 0
+}
+
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then main "$@"; fi

@@ -177,6 +177,26 @@ def test_pr_source_filters_drafts_and_non_release_heads_and_fails_closed(monkeyp
         ("prs", "ValueError")]
 
 
+def test_prs_one_failing_repo_keeps_others(monkeypatch, tmp_path):
+    projects = tmp_path / "projects.list"
+    projects.write_text("one|.|org/one|tag|main\ntwo|.|org/two|tag|main\nthree|.|org/three|tag|main\n", encoding="utf-8")
+    monkeypatch.setenv("K3DM_PROJECTS_LIST", str(projects))
+
+    def run(args, **kwargs):
+        repo = args[4]
+        if repo == "org/one":
+            raise subprocess.CalledProcessError(1, args)
+        if repo == "org/two":
+            return subprocess.CompletedProcess(args, 0, "[1]", "")
+        return subprocess.CompletedProcess(args, 0, json.dumps([{"number": 9, "title": "release", "url": "https://github.com/org/three/pull/9",
+                                                                    "isDraft": False, "headRefName": "v1.2.3"}]), "")
+
+    monkeypatch.setattr(queue, "_run", run)
+    rows = queue.prs()
+    assert [(row["status"], row["repo"]) for row in rows] == [
+        ("unknown", "org/one"), ("unknown", "org/two"), ("waiting", "org/three")]
+
+
 def test_collect_render_has_three_exact_next_steps(monkeypatch, tmp_path):
     root = _ledger_root(tmp_path, "ledger-real.jsonl")
     ledger = root / "ledger.jsonl"

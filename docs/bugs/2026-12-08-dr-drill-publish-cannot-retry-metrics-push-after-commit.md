@@ -1,11 +1,13 @@
 # dr-drill-publish cannot retry a failed metrics push: the rerun refuses because the result is already committed
 
-**Status:** OPEN — captured, not triaged
+**Status:** OPEN — captured, triaged 2026-12-13
 **Priority:** P2 (proposed; Neon classifies) — after one failed push the drill alerts read a stale drill until the next monthly drill (`DRDrillStale` keeps firing on a passed drill); workaround: push the metrics by hand from the M4
 **Introduced by:** pre-existing (`bin/dr-drill-publish`: commit before push, and the `result already exists` refusal)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-08
+**Triage:** carry → v1.51.0 — operator, groom 2026-12-13 ("go with your suggestion")
+**Branch:** k3d-manager-v1.51.0
+**Waiting on:** dispatch — since 2026-12-13
 **Prior art:** docs/bugs/2026-12-08-dr-drill-alerts-silent-when-pushgateway-loses-series.md (exact-slug pass) — read, different root cause (the gateway losing series it had); docs/bugs/2026-11-04-dr-drill-publish-opaque-m2-ssh-auth-failure.md — read, different step (ssh to the M2). Similarity pass not run (embeddings credential rc 36).
 
 ## What happened

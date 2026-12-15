@@ -3,6 +3,7 @@ import importlib.util
 from importlib.machinery import SourceFileLoader
 import json
 import os
+import plistlib
 import subprocess
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -43,7 +44,7 @@ def _runner(monkeypatch, overrides=None, lsof=None):
 
     def run(argv, **_kwargs):
         calls.append(argv)
-        if argv[0] == "lsof":
+        if argv[0] == "/usr/sbin/lsof":
             return subprocess.CompletedProcess(argv, 0, lsof if lsof is not None else
                                                 (FIXTURES / "cloudflared-lsof.txt").read_text(), "")
         name = next(name for name, label in {
@@ -254,7 +255,8 @@ def test_snapshot_classifies_capture_and_reports_typed_sanitized_output(status_m
     assert "secret-id" not in report_path.read_text() + stdout
     assert "K3DM_WEBHOOK_TOKEN=" + planted in runner_with_sensitive_capture(
         ["launchctl", "print", "gui/501/com.k3d-manager.webhook"]).stdout
-    assert all(argv[0] in {"launchctl", "lsof"} for argv in calls)
+    # agent-audit: allow assert-removed same check, the expected command is now the absolute path
+    assert all(argv[0] in {"launchctl", "/usr/sbin/lsof"} for argv in calls)
 
 
 def test_connector_zero_and_webhook_origin_failure(status_module, monkeypatch, server):
@@ -384,6 +386,28 @@ def test_allowlist_redacts_and_connector_does_not_follow_redirect(status_module,
         f"TCP 127.0.0.1:{server.server_port} (LISTEN)", ""))[0] == "invalid"
     assert _Handler.request_paths == ["/ready"] and _Handler.proxy_hits == []
     _Handler.redirect_ready = False
+
+
+def test_connector_works_with_the_hermes_agent_path(status_module, monkeypatch, server):
+    probes = __import__("host_status.probes", fromlist=["_run", "_connector"])
+    template = ROOT / "scripts/etc/launchd/com.k3d-manager.hermes.plist.tmpl"
+    plist = plistlib.loads(template.read_bytes())
+    scheduled_path = plist["EnvironmentVariables"]["PATH"]
+    assert scheduled_path == "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
+    monkeypatch.setenv("PATH", scheduled_path)
+    calls = []
+
+    def runner(argv, **_kwargs):
+        calls.append(argv)
+        assert argv[0] == "/usr/sbin/lsof"
+        return subprocess.CompletedProcess(argv, 0,
+            f"TCP 127.0.0.1:{server.server_port} (LISTEN)", "")
+
+    monkeypatch.setattr(probes.os, "getuid", lambda: 501)
+    allowed = ["/usr/sbin/lsof", "-nP", "-iTCP", "-sTCP:LISTEN", "-a", "-c", "cloudflared"]
+    probes._run(allowed, runner)
+    assert probes._connector(runner=runner)[0] == "ready"
+    assert calls == [allowed, allowed]
 
 
 def test_plain_opener_positive_control_uses_proxy_and_follows_redirect(monkeypatch, server):

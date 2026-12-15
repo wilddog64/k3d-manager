@@ -29,6 +29,34 @@ SLACK_CONFIG_REFRESH_SERVICE = "k3dm-slack-config-refresh-token"
 SLACK_RELAY_NAMED_ROUTES = ("/slack/interactivity", "/slack/events", "/hermes/")
 SLACK_REQUIRED_COMMANDS = ("/hermes-auth",)
 HERMES_USER_AGENT = "k3dm-hermes/1"
+CLOUDFLARED_CONFIG = Path(__file__).resolve().parents[2] / "etc" / "cloudflared" / "config.yml"
+UNLISTED_HOST = "<unlisted>"
+_CONFIG_HOST_LINE = re.compile(r"^\s*-\s*hostname:\s*(\S+)\s*$")
+_CONFIG_HOST = re.compile(r"[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?")
+
+
+def configured_hosts(config=None):
+    path = CLOUDFLARED_CONFIG if config is None else Path(config)
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return frozenset()
+    hosts = set()
+    for line in lines:
+        match = _CONFIG_HOST_LINE.fullmatch(line)
+        if match and _CONFIG_HOST.fullmatch(match.group(1)):
+            hosts.add(match.group(1))
+    return frozenset(hosts)
+
+
+def _failing_evidence(verdict, failed, total, names):
+    text = f"{verdict} {failed}/{total} hosts failing"
+    for index, name in enumerate(names[:5]):
+        candidate = (": " if index == 0 else ", ") + name
+        if len(text) + len(candidate) > 200:
+            break
+        text += candidate
+    return text
 
 
 class _SlackKeychainStore:
@@ -532,27 +560,44 @@ def values_branch(run, argocd_run, state, token=None, expected=None, threshold=3
         return record("values_branch", "unknown", "ArgoCD status source unavailable")
 
 
-def reachability(run, state, threshold=2):
+def _reachability_host_row(entry, allowed):
+    answers = ("page", "login", "redirect-page", "redirect-login", "redirect-loop", "redirect-broken", "down")
+    if not isinstance(entry, dict):
+        return {"host": UNLISTED_HOST, "healthy": False, "codes": [], "answer": "unknown", "redirects": 0}
+    value = entry.get("host")
+    host = value if isinstance(value, str) and value in allowed else UNLISTED_HOST
+    codes = entry.get("codes")
+    clean_codes = ([code if isinstance(code, str) and re.fullmatch(r"\d{3}", code) else "?"
+                    for code in codes[:10]] if isinstance(codes, list) else [])
+    redirects = entry.get("redirects")
+    redirects = redirects if isinstance(redirects, int) and not isinstance(redirects, bool) and 0 <= redirects <= 5 else 0
+    answer = entry.get("answer") if entry.get("answer") in answers else "unknown"
+    return {"host": host, "healthy": bool(entry.get("healthy")), "codes": clean_codes,
+            "answer": answer, "redirects": redirects}
+
+
+def reachability(run, state, threshold=2, allowed_hosts=None):
     try:
         code, output = run(["bin/public-endpoint-probe", "--json"], {})
         payload = json.loads(output) if output else {}
         verdict = payload.get("verdict")
         if code == 3 or verdict not in ("ok", "single-service", "edge-down"):
             raise ValueError("invalid probe output")
+        allowed = configured_hosts() if allowed_hosts is None else allowed_hosts
+        raw_hosts = payload.get("hosts", [])
+        hosts = [_reachability_host_row(entry, allowed) for entry in raw_hosts[:20]] if isinstance(raw_hosts, list) else []
         if verdict == "ok":
             _debounced("reachability", False, threshold, state)
-            return record("reachability", "healthy", "public endpoints healthy")
-        hosts = payload.get("hosts", [])
-        failed = sum(1 for host in hosts if not host.get("healthy"))
-        failed_hosts = [host.get("host") or host.get("name") or host.get("url")
-                        for host in hosts if not host.get("healthy")]
+            return record("reachability", "healthy", "public endpoints healthy",
+                          data={"verdict": "ok", "hosts": hosts})
+        hosts = [row for row in hosts if not row["healthy"]] + [row for row in hosts if row["healthy"]]
+        failed_hosts = [host["host"] for host in hosts if not host["healthy"]]
         status = "degraded" if _debounced("reachability", True, threshold, state) else "healthy"
-        evidence = f"{verdict} {failed}/{len(hosts)} hosts failing"
-        if failed_hosts:
-            evidence += ": " + ", ".join(str(host) for host in failed_hosts[:5])
+        names = [row["host"] + (" (redirect loop)" if row["answer"] == "redirect-loop" else "")
+                 for row in hosts if not row["healthy"]]
+        evidence = _failing_evidence(verdict, len(failed_hosts), len(hosts), names)
         return record("reachability", status, evidence,
-                      data={"verdict": verdict,
-                            "failed_hosts": [host for host in failed_hosts if host]})
+                      data={"verdict": verdict, "failed_hosts": failed_hosts, "hosts": hosts})
     except Exception:
         return record("reachability", "unknown", "public probe source unavailable")
 
@@ -1120,6 +1165,7 @@ def ci(fetch, state, repos=None, token=None, threshold=1, max_age_seconds=3600, 
     failed = []
     first_bad = {}
     rerunnable = {}
+    pending = 0
     for repo_name in repos:
         try:
             run = fetch(f"/repos/{repo_name}/actions/runs", {"Authorization": f"token {token}"})
@@ -1133,6 +1179,8 @@ def ci(fetch, state, repos=None, token=None, threshold=1, max_age_seconds=3600, 
                 raise ValueError("invalid checks")
             wf_name = latest.get("name") or "CI"
             branch = latest.get("head_branch") or "unknown-branch"
+            if not checks.get("check_runs"):
+                raise ValueError("no checks")
             for check in checks.get("check_runs", []):
                 conclusion = None
                 check_name = check.get("name") or "check"
@@ -1144,6 +1192,7 @@ def ci(fetch, state, repos=None, token=None, threshold=1, max_age_seconds=3600, 
                     conclusion = "stuck"
                     bad.append(f"{repo_name} {wf_name}@{branch} {check_name} stuck")
                 if conclusion is None:
+                    pending += check.get("conclusion") is None
                     continue
                 candidate = {"repo": repo_name, "run_id": latest["id"],
                              "run_url": latest.get("html_url", ""),
@@ -1166,6 +1215,8 @@ def ci(fetch, state, repos=None, token=None, threshold=1, max_age_seconds=3600, 
     if failed:
         return record("ci", "unknown", "; ".join(failed[:3]))
     _debounced("ci", False, threshold, state)
+    if pending:
+        return record("ci", "healthy", f"{pending} CI checks still running", data={"pending": pending})
     return record("ci", "healthy", "required CI checks successful")
 
 

@@ -5,7 +5,7 @@
 **Approval:** explicit 2026-10-16 "another thing worth to is to write a resrach paper for what we
 are doing (not necessary right now) … plan for it" (operator)
 **Related:** `docs/roadmap.md` (Candidate theme — v2.x: model economics; Candidate major — v3.0.0),
-`docs/plans/v1.51.0-codex-model-routing-and-efficiency.md`,
+`docs/plans/codex-model-routing-and-efficiency.md`,
 `docs/plans/v1.58.0-human-effort-per-release.md`, `docs/howto/cloud-session-requests.md`
 
 This is a planning note, not a release spec. It takes no slot in any release's five-plan cap.

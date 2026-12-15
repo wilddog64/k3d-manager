@@ -725,12 +725,12 @@ JSON
       "-n ${TEST_NS} exec -i ${TEST_POD} "*"-- sh -c cat /tmp/k3dm-vault-init.json"*)
         printf '{"root_token":"root","unseal_keys_b64":["key"]}\n'
         return 0 ;;
-      "-n ${TEST_NS} create secret generic vault-root --from-literal=root_token=root")
+      "-n ${TEST_NS} create -f -")
         return 0 ;;
       "-n ${TEST_NS} get pod -l app.kubernetes.io/name=vault,app.kubernetes.io/instance=${TEST_RELEASE} -o name")
         echo "pod/${TEST_POD}"
         return 0 ;;
-      "-n ${TEST_NS} exec -i ${TEST_POD} -- sh -lc vault operator unseal key")
+      "-n ${TEST_NS} exec -i ${TEST_POD} "*"sh -lc read -r SHARD"*)
         return 0 ;;
       *)
         return 0 ;;

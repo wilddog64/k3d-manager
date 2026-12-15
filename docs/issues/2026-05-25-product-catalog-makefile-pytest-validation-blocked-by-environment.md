@@ -9,7 +9,7 @@
 
 ### `make test-unit`
 ```text
-[0;34mRunning unit tests...[0m 
+Running unit tests... 
 python3 -m pytest tests/unit/ -v
 /opt/homebrew/opt/python@3.14/bin/python3.14: No module named pytest
 make: *** [test-unit] Error 1

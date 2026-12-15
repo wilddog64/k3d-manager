@@ -1,7 +1,7 @@
 # Argon blind review of hoverfocus PR #1 (M1 prototype, v0.0.1)
 
 **Date:** 2026-11-23
-**PR:** wilddog64/hoverfocus#1 (`m1-base` → `main`, head a4d9abb)
+**PR:** wilddog64/hoverfocus-private#1 (`m1-base` → `main`, head a4d9abb)
 **Reviewer:** Argon (agy, `gemini-4-argon-medium`), role review, spec `docs/plans/review-hoverfocus-pr1-v0.0.1.md`
 **Verified by:** Claude, against the code at a4d9abb
 **Disposition:** none block v0.0.1 (operator, 2026-11-23: "ship v0.0.1 and fix bugs in v0.0.2"); confirmed ones carry to v0.0.2

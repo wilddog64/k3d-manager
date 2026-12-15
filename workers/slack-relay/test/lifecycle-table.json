@@ -1,0 +1,548 @@
+{
+ "comment": "One table of inputs and outcomes, run against the Python policy module and against the Worker. 'js' differs from 'python' only in the rows that carry a note, and the test names exactly those rows. A row's text writes a non-ASCII character as <U+XXXX>; both loaders turn it back.",
+ "texts": {
+  "/cluster-down": {
+   "usage": "Name the cluster: `/cluster-down <aws|gcp|az>`. Hostinger and the hub are torn down from the operator's laptop console only, never from Slack.",
+   "console:hostinger": "`/cluster-down hostinger` is not available from Slack. Tear down Hostinger from the operator's laptop console: `make down CLUSTER_PROVIDER=k3s-hostinger`.",
+   "console:hub": "`/cluster-down hub` is not available from Slack. Tear down the hub from the operator's laptop console: `make down CLUSTER_PROVIDER=k3d` (this deletes only the hub).",
+   "unavailable": "`/cluster-down` from Slack accepts exactly one of `aws`, `gcp`, `az`. Any other cluster is torn down from the operator's laptop console, not from Slack."
+  },
+  "/cluster-up": {
+   "usage": "Name the cluster: `/cluster-up <aws|gcp|az>`. Hostinger is brought up from the operator's laptop console only, never from Slack.",
+   "console:hostinger": "`/cluster-up hostinger` is not available from Slack. Bring up Hostinger from the operator's laptop console: `make up CLUSTER_PROVIDER=k3s-hostinger`."
+  }
+ },
+ "rows": [
+  {
+   "command": "/cluster-down",
+   "text": "aws",
+   "python": "ok:aws",
+   "js": "ok:aws"
+  },
+  {
+   "command": "/cluster-up",
+   "text": "aws",
+   "python": "ok:aws",
+   "js": "ok:aws"
+  },
+  {
+   "command": "/cluster-down",
+   "text": "gcp",
+   "python": "ok:gcp",
+   "js": "ok:gcp"
+  },
+  {
+   "command": "/cluster-up",
+   "text": "gcp",
+   "python": "ok:gcp",
+   "js": "ok:gcp"
+  },
+  {
+   "command": "/cluster-down",
+   "text": "az",
+   "python": "ok:az",
+   "js": "ok:az"
+  },
+  {
+   "command": "/cluster-up",
+   "text": "az",
+   "python": "ok:az",
+   "js": "ok:az"
+  },
+  {
+   "command": "/cluster-down",
+   "text": "AWS",
+   "python": "ok:aws",
+   "js": "ok:aws"
+  },
+  {
+   "command": "/cluster-up",
+   "text": "AWS",
+   "python": "ok:aws",
+   "js": "ok:aws"
+  },
+  {
+   "command": "/cluster-down",
+   "text": "aws dry-run",
+   "python": "refused:not-from-slack:",
+   "js": "refused:not-from-slack:",
+   "answer": "preview"
+  },
+  {
+   "command": "/cluster-up",
+   "text": "aws dry-run",
+   "python": "refused:not-from-slack:",
+   "js": "refused:not-from-slack:",
+   "answer": "preview"
+  },
+  {
+   "command": "/cluster-down",
+   "text": "dry az",
+   "python": "refused:not-from-slack:",
+   "js": "refused:not-from-slack:",
+   "answer": "preview"
+  },
+  {
+   "command": "/cluster-up",
+   "text": "dry az",
+   "python": "refused:not-from-slack:",
+   "js": "refused:not-from-slack:",
+   "answer": "preview"
+  },
+  {
+   "command": "/cluster-down",
+   "text": "gcp --dry-run dryrun",
+   "python": "refused:not-from-slack:",
+   "js": "refused:not-from-slack:",
+   "answer": "preview"
+  },
+  {
+   "command": "/cluster-up",
+   "text": "gcp --dry-run dryrun",
+   "python": "refused:not-from-slack:",
+   "js": "refused:not-from-slack:",
+   "answer": "preview"
+  },
+  {
+   "command": "/cluster-down",
+   "text": "dry dry aws",
+   "python": "refused:not-from-slack:",
+   "js": "refused:not-from-slack:",
+   "answer": "preview"
+  },
+  {
+   "command": "/cluster-up",
+   "text": "dry dry aws",
+   "python": "refused:not-from-slack:",
+   "js": "refused:not-from-slack:",
+   "answer": "preview"
+  },
+  {
+   "command": "/cluster-down",
+   "text": "azure",
+   "python": "refused:not-from-slack:",
+   "js": "ok:az",
+   "note": "the Worker keeps its old azure alias; the Events path never had one"
+  },
+  {
+   "command": "/cluster-up",
+   "text": "azure",
+   "python": "refused:usage:",
+   "js": "ok:az",
+   "note": "the Worker keeps its old azure alias; the Events path never had one"
+  },
+  {
+   "command": "/cluster-down",
+   "text": "hostinger",
+   "python": "refused:console-only:hostinger",
+   "js": "refused:console-only:hostinger"
+  },
+  {
+   "command": "/cluster-up",
+   "text": "hostinger",
+   "python": "refused:console-only:hostinger",
+   "js": "refused:console-only:hostinger"
+  },
+  {
+   "command": "/cluster-down",
+   "text": "k3s-hostinger",
+   "python": "refused:console-only:hostinger",
+   "js": "refused:console-only:hostinger"
+  },
+  {
+   "command": "/cluster-up",
+   "text": "k3s-hostinger",
+   "python": "refused:console-only:hostinger",
+   "js": "refused:console-only:hostinger"
+  },
+  {
+   "command": "/cluster-down",
+   "text": "HOSTINGER",
+   "python": "refused:console-only:hostinger",
+   "js": "refused:console-only:hostinger"
+  },
+  {
+   "command": "/cluster-up",
+   "text": "HOSTINGER",
+   "python": "refused:console-only:hostinger",
+   "js": "refused:console-only:hostinger"
+  },
+  {
+   "command": "/cluster-down",
+   "text": "aws hostinger",
+   "python": "refused:console-only:hostinger",
+   "js": "refused:console-only:hostinger"
+  },
+  {
+   "command": "/cluster-up",
+   "text": "aws hostinger",
+   "python": "refused:console-only:hostinger",
+   "js": "refused:console-only:hostinger"
+  },
+  {
+   "command": "/cluster-down",
+   "text": "hostinger aws dry-run",
+   "python": "refused:console-only:hostinger",
+   "js": "refused:console-only:hostinger"
+  },
+  {
+   "command": "/cluster-up",
+   "text": "hostinger aws dry-run",
+   "python": "refused:console-only:hostinger",
+   "js": "refused:console-only:hostinger"
+  },
+  {
+   "command": "/cluster-down",
+   "text": "aws<U+00A0>hostinger",
+   "python": "refused:not-from-slack:",
+   "js": "refused:not-from-slack:"
+  },
+  {
+   "command": "/cluster-up",
+   "text": "aws<U+00A0>hostinger",
+   "python": "refused:usage:",
+   "js": "refused:usage:"
+  },
+  {
+   "command": "/cluster-down",
+   "text": "hub",
+   "python": "refused:console-only:hub",
+   "js": "refused:console-only:hub"
+  },
+  {
+   "command": "/cluster-down",
+   "text": "k3d",
+   "python": "refused:console-only:hub",
+   "js": "refused:console-only:hub"
+  },
+  {
+   "command": "/cluster-down",
+   "text": "hub gcp",
+   "python": "refused:console-only:hub",
+   "js": "refused:console-only:hub"
+  },
+  {
+   "command": "/cluster-down",
+   "text": "aws hub",
+   "python": "refused:console-only:hub",
+   "js": "refused:console-only:hub"
+  },
+  {
+   "command": "/cluster-down",
+   "text": "aws gcp",
+   "python": "refused:not-from-slack:",
+   "js": "refused:not-from-slack:"
+  },
+  {
+   "command": "/cluster-down",
+   "text": "aws aws",
+   "python": "refused:not-from-slack:",
+   "js": "refused:not-from-slack:"
+  },
+  {
+   "command": "/cluster-down",
+   "text": "aws trust-vault-ca",
+   "python": "refused:not-from-slack:",
+   "js": "refused:not-from-slack:"
+  },
+  {
+   "command": "/cluster-down",
+   "text": "k3s-oci",
+   "python": "refused:not-from-slack:",
+   "js": "refused:not-from-slack:"
+  },
+  {
+   "command": "/cluster-down",
+   "text": "k3s-aws",
+   "python": "refused:not-from-slack:",
+   "js": "refused:not-from-slack:"
+  },
+  {
+   "command": "/cluster-down",
+   "text": "aws CANARY-lemon-42",
+   "python": "refused:not-from-slack:",
+   "js": "refused:not-from-slack:"
+  },
+  {
+   "command": "/cluster-up",
+   "text": "hub",
+   "python": "refused:usage:",
+   "js": "refused:usage:"
+  },
+  {
+   "command": "/cluster-up",
+   "text": "k3d",
+   "python": "refused:usage:",
+   "js": "refused:usage:"
+  },
+  {
+   "command": "/cluster-up",
+   "text": "aws gcp",
+   "python": "refused:usage:",
+   "js": "refused:usage:"
+  },
+  {
+   "command": "/cluster-up",
+   "text": "aws aws",
+   "python": "refused:usage:",
+   "js": "refused:usage:"
+  },
+  {
+   "command": "/cluster-up",
+   "text": "aws dry_run",
+   "python": "refused:usage:",
+   "js": "refused:usage:"
+  },
+  {
+   "command": "/cluster-up",
+   "text": "aws dryrun2",
+   "python": "refused:usage:",
+   "js": "refused:usage:"
+  },
+  {
+   "command": "/cluster-up",
+   "text": "k3s-oci",
+   "python": "refused:usage:",
+   "js": "refused:usage:"
+  },
+  {
+   "command": "/cluster-up",
+   "text": "k3s-aws",
+   "python": "refused:usage:",
+   "js": "refused:usage:"
+  },
+  {
+   "command": "/cluster-up",
+   "text": "aws CANARY-lemon-42",
+   "python": "refused:usage:",
+   "js": "refused:usage:"
+  },
+  {
+   "command": "/cluster-down",
+   "text": "",
+   "python": "refused:usage:",
+   "js": "refused:usage:"
+  },
+  {
+   "command": "/cluster-up",
+   "text": "",
+   "python": "refused:usage:",
+   "js": "refused:usage:"
+  },
+  {
+   "command": "/cluster-down",
+   "text": "dry-run",
+   "python": "refused:not-from-slack:",
+   "js": "refused:not-from-slack:",
+   "answer": "preview"
+  },
+  {
+   "command": "/cluster-up",
+   "text": "dry-run",
+   "python": "refused:not-from-slack:",
+   "js": "refused:not-from-slack:",
+   "answer": "preview"
+  },
+  {
+   "command": "/cluster-down",
+   "text": "dry dry",
+   "python": "refused:not-from-slack:",
+   "js": "refused:not-from-slack:",
+   "answer": "preview"
+  },
+  {
+   "command": "/cluster-up",
+   "text": "dry dry",
+   "python": "refused:not-from-slack:",
+   "js": "refused:not-from-slack:",
+   "answer": "preview"
+  },
+  {
+   "command": "/cluster-up",
+   "text": "--trust-vault-ca",
+   "python": "trust",
+   "js": "refused:usage:",
+   "note": "the Worker never relays a trust-only bring-up"
+  },
+  {
+   "command": "/cluster-up",
+   "text": "aws --trust-vault-ca",
+   "python": "refused:usage:",
+   "js": "refused:usage:"
+  },
+  {
+   "command": "/cluster-down",
+   "text": "aws --trust-vault-ca",
+   "python": "refused:not-from-slack:",
+   "js": "refused:not-from-slack:"
+  },
+  {
+   "command": "/cluster-down",
+   "text": "aws<U+FEFF>hostinger",
+   "python": "refused:not-from-slack:",
+   "js": "refused:not-from-slack:"
+  },
+  {
+   "command": "/cluster-down",
+   "text": "aws<U+FEFF>",
+   "python": "refused:not-from-slack:",
+   "js": "refused:not-from-slack:"
+  },
+  {
+   "command": "/cluster-down",
+   "text": "aws<U+001F>hostinger",
+   "python": "refused:not-from-slack:",
+   "js": "refused:not-from-slack:"
+  },
+  {
+   "command": "/cluster-down",
+   "text": "aws<U+0085>hub",
+   "python": "refused:not-from-slack:",
+   "js": "refused:not-from-slack:"
+  },
+  {
+   "command": "/cluster-down",
+   "text": "aws<U+2028>hostinger",
+   "python": "refused:not-from-slack:",
+   "js": "refused:not-from-slack:"
+  },
+  {
+   "command": "/cluster-down",
+   "text": "aws<U+00A0>",
+   "python": "refused:not-from-slack:",
+   "js": "refused:not-from-slack:"
+  },
+  {
+   "command": "/cluster-down",
+   "text": "aws<U+200B>",
+   "python": "refused:not-from-slack:",
+   "js": "refused:not-from-slack:"
+  },
+  {
+   "command": "/cluster-down",
+   "text": "aws\tgcp",
+   "python": "refused:not-from-slack:",
+   "js": "refused:not-from-slack:"
+  },
+  {
+   "command": "/cluster-down",
+   "text": "aws<U+000B>gcp",
+   "python": "refused:not-from-slack:",
+   "js": "refused:not-from-slack:"
+  },
+  {
+   "command": "/cluster-down",
+   "text": "gcp dry",
+   "python": "refused:not-from-slack:",
+   "js": "refused:not-from-slack:",
+   "answer": "preview"
+  },
+  {
+   "command": "/cluster-down",
+   "text": "dry",
+   "python": "refused:not-from-slack:",
+   "js": "refused:not-from-slack:",
+   "answer": "preview"
+  },
+  {
+   "command": "/cluster-down",
+   "text": "az dry-run hostinger",
+   "python": "refused:console-only:hostinger",
+   "js": "refused:console-only:hostinger"
+  },
+  {
+   "command": "/cluster-down",
+   "text": "hostinger dryrun",
+   "python": "refused:console-only:hostinger",
+   "js": "refused:console-only:hostinger"
+  },
+  {
+   "command": "/cluster-up",
+   "text": "aws<U+FEFF>hostinger",
+   "python": "refused:usage:",
+   "js": "refused:usage:"
+  },
+  {
+   "command": "/cluster-up",
+   "text": "aws<U+FEFF>",
+   "python": "refused:usage:",
+   "js": "refused:usage:"
+  },
+  {
+   "command": "/cluster-up",
+   "text": "aws<U+001F>hostinger",
+   "python": "refused:usage:",
+   "js": "refused:usage:"
+  },
+  {
+   "command": "/cluster-up",
+   "text": "aws<U+0085>hub",
+   "python": "refused:usage:",
+   "js": "refused:usage:"
+  },
+  {
+   "command": "/cluster-up",
+   "text": "aws<U+2028>hostinger",
+   "python": "refused:usage:",
+   "js": "refused:usage:"
+  },
+  {
+   "command": "/cluster-up",
+   "text": "aws<U+00A0>",
+   "python": "refused:usage:",
+   "js": "refused:usage:"
+  },
+  {
+   "command": "/cluster-up",
+   "text": "aws<U+200B>",
+   "python": "refused:usage:",
+   "js": "refused:usage:"
+  },
+  {
+   "command": "/cluster-up",
+   "text": "aws\tgcp",
+   "python": "refused:usage:",
+   "js": "refused:usage:"
+  },
+  {
+   "command": "/cluster-up",
+   "text": "aws<U+000B>gcp",
+   "python": "refused:usage:",
+   "js": "refused:usage:"
+  },
+  {
+   "command": "/cluster-up",
+   "text": "gcp dry",
+   "python": "refused:not-from-slack:",
+   "js": "refused:not-from-slack:",
+   "answer": "preview"
+  },
+  {
+   "command": "/cluster-up",
+   "text": "dry",
+   "python": "refused:not-from-slack:",
+   "js": "refused:not-from-slack:",
+   "answer": "preview"
+  },
+  {
+   "command": "/cluster-up",
+   "text": "az dry-run hostinger",
+   "python": "refused:console-only:hostinger",
+   "js": "refused:console-only:hostinger"
+  },
+  {
+   "command": "/cluster-up",
+   "text": "hostinger dryrun",
+   "python": "refused:console-only:hostinger",
+   "js": "refused:console-only:hostinger"
+  },
+  {
+   "command": "/cluster-up",
+   "text": "--trust-vault-ca dry",
+   "python": "refused:not-from-slack:",
+   "js": "refused:not-from-slack:",
+   "answer": "preview"
+  }
+ ],
+ "preview_text": "A dry-run word is not available from Slack: a preview of `up` still changes the cluster (`make up` goes on to the observability and platform-ops steps). Run any preview from the operator's laptop console."
+}

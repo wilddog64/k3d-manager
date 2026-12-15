@@ -1,0 +1,53 @@
+# docs drift child B offline verification — Claude, m4 (Darwin 25.5.0), 2026-12-12
+# landed 2c7f44d9 + dc6fa9b5 (identical to verified d1eedfb3; diff 0 lines); base 43ed32d5
+# round 1 skipped tests 17/21; round 2 M-n, M-o survived (tests 8/10/11/13/21 weaker than spec); round 3 below
+
+== 1. full suites (bash5 PATH)
+.............                                                            [100%]Hermes hermetic guard hits: 0
+
+517 passed in 26.20s
+rc=0
+== bats bash5
+1..3
+ok 1 pre-commit docs-check blocks a staged doc whose covers glob matches nothing
+ok 2 pre-commit docs-check blocks a stale block when a source or generated doc is staged
+ok 3 pre-commit docs-check skips unrelated commits and honours the bypass
+== bats bash3.2
+GNU bash, version 3.2.57(1)-release (arm64-apple-darwin25)
+1..3
+ok 1 pre-commit docs-check blocks a staged doc whose covers glob matches nothing
+ok 2 pre-commit docs-check blocks a stale block when a source or generated doc is staged
+ok 3 pre-commit docs-check skips unrelated commits and honours the bypass
+== docs-check/lint/shellcheck
+docs-check OK
+All checks passed!
+shellcheck OK
+== 2. pre-fix
+ERROR scripts/tests/hermes/test_docs_drift.py
+not ok 1 pre-commit docs-check blocks a staged doc whose covers glob matches nothing
+ok 2 pre-commit docs-check blocks a stale block when a source or generated doc is staged
+ok 3 pre-commit docs-check skips unrelated commits and honours the bypass
+== 3. mutants
+M-a applied count=1; test_weekly_advisory_once_per_week=RED
+M-b applied count=1; test_weekly_advisory_post_failure_not_stamped=RED
+M-c applied count=1; test_weekly_advisory_errors_record_warning_and_never_raise=RED
+M-d applied count=1; test_drift_report_real_git=RED
+M-e applied count=1; test_drift_report_real_git=RED
+M-f applied count=1; test_render_digest_threshold_boundary_and_order=RED
+M-g applied count=1; test_render_digest_redacts_and_escapes=RED
+M-h applied count=1; test_render_digest_redacts_and_escapes=RED
+M-i applied count=1; test_covers_glob_matching_nothing_exits_2=RED; covers glob matches nothing=RED
+M-j applied count=1; test_weekly_advisory_disabled=RED
+M-k applied count=1; test_poll_saves_week_stamp_before_later_steps=RED
+M-l applied count=1; test_iso_week_uses_iso_year=RED
+M-m applied count=1; test_misplaced_or_malformed_covers_line_exits_2=RED
+M-n applied count=1; test_weekly_advisory_errors_record_warning_and_never_raise=RED
+M-o applied count=1; test_poll_saves_week_stamp_before_later_steps=RED
+M  scripts/tests/hermes/test_docs_drift.py
+M  scripts/tests/hermes/test_hermes.py
+
+== pre-fix per file (43ed32d5 + worker tests)
+test_docs_drift.py: collection ERROR (no hermes.docs_drift) -> tests 1-13, 18 red
+test_docs_regen.py: 10 failed (tests 14, 15, 20 params), 15 passed (16 is the positive control)
+test_hermes.py: 2 failed (tests 17, 21), 114 passed
+precommit_docs_check.bats: not ok 1 (test 19); ok 2, 3

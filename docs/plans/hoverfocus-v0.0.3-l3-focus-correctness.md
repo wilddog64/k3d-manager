@@ -4,7 +4,7 @@
 review of rev 2 (2026-11-25, NEEDS FIXES: 4 blockers, 5 should-fix, 2 nits; all applied); not dispatched
 **Tracked:** hoverfocus (OOB repo), not a k3d-manager release.
 **Parent:** [`hoverfocus-v0.0.3-plan.md`](hoverfocus-v0.0.3-plan.md) (batch L3)
-**Repo / branch:** `wilddog64/hoverfocus`, task branch from `v0.0.3`, which Claude cuts from `main` at `d2cdb00` (the
+**Repo / branch:** `wilddog64/hoverfocus-private`, task branch from `v0.0.3`, which Claude cuts from `main` at `d2cdb00` (the
 v0.0.2 merge) and pushes before dispatch
 **Risk:** medium (private SkyLight event records on the focus path; a wrong record silently sends keys nowhere)
 **Implementer:** Luna (`codex`, `gpt-6-luna`, logic). Runs in parallel with F2 (no shared file). U1 waits for L3 to land

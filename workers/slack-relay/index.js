@@ -1,10 +1,32 @@
-const ALLOWED_COMMANDS = new Set(['/cluster-up', '/cluster-down', '/cluster-status', '/cluster-diagnose', '/cluster-refresh', '/cluster-resume', '/cleanup-stale-sandbox', '/ask', '/ask-docs', '/claude', '/gemini', '/codex', '/argocd-upgrade', '/hermes-auth', '/k3dm'])
+const ALLOWED_COMMANDS = new Set(['/cluster-up', '/cluster-down', '/cluster-status', '/cluster-diagnose', '/cluster-refresh', '/cluster-resume', '/cleanup-stale-sandbox', '/ask', '/ask-docs', '/papercut', '/claude', '/gemini', '/codex', '/argocd-upgrade', '/hermes-auth', '/k3dm'])
+const PAPERCUT_USAGE = 'Usage: /papercut <what snagged>'
+const PAPERCUT_REPLY_MS = 2500
 const APPROVAL_TTL_SECONDS = 3600
 const REAUTH_TTL_SECONDS   = 600
 const HERMES_ACTION_ID_RE  = /^[rdcs][0-9]+-[0-9a-f]{8}$/
 const HERMES_NONCE_RE      = /^[0-9a-f]{16}$/
 const VALID_PROVIDERS   = new Set(['aws', 'gcp', 'az'])
 const ALL_PROVIDERS     = new Set(['aws', 'gcp', 'az', 'hostinger'])
+const SLACK_TEARDOWN_PROVIDERS = new Set(['aws', 'gcp', 'az'])
+const DRY_RUN_TOKENS = new Set(['dry', 'dry-run', '--dry-run', 'dryrun'])
+const DOWN_CONSOLE_WORDS = { 'hostinger': 'hostinger', 'k3s-hostinger': 'hostinger', 'hub': 'hub', 'k3d': 'hub' }
+const UP_CONSOLE_WORDS = { 'hostinger': 'hostinger', 'k3s-hostinger': 'hostinger' }
+const LIFECYCLE_TEXTS = Object.freeze({
+  '/cluster-down': {
+    usage: "Name the cluster: `/cluster-down <aws|gcp|az>`. Hostinger and the hub are torn down from the operator's laptop console only, never from Slack.",
+    hostinger: "`/cluster-down hostinger` is not available from Slack. Tear down Hostinger from the operator's laptop console: `make down CLUSTER_PROVIDER=k3s-hostinger`.",
+    hub: "`/cluster-down hub` is not available from Slack. Tear down the hub from the operator's laptop console: `make down CLUSTER_PROVIDER=k3d` (this deletes only the hub).",
+    unavailable: "`/cluster-down` from Slack accepts exactly one of `aws`, `gcp`, `az`. Any other cluster is torn down from the operator's laptop console, not from Slack.",
+  },
+  '/cluster-up': {
+    usage: "Name the cluster: `/cluster-up <aws|gcp|az>`. Hostinger is brought up from the operator's laptop console only, never from Slack.",
+    hostinger: "`/cluster-up hostinger` is not available from Slack. Bring up Hostinger from the operator's laptop console: `make up CLUSTER_PROVIDER=k3s-hostinger`.",
+  },
+})
+const REFUSAL_REASONS = Object.freeze({ console: 'console-only', unavailable: 'not-from-slack', preview: 'not-from-slack', usage: 'usage' })
+const PREVIEW_TEXT = 'A dry-run word is not available from Slack: a preview of `up` still changes the cluster (`make up` goes on to the observability and platform-ops steps). Run any preview from the operator\'s laptop console.'
+const NON_ASCII_SPACE_RE = /(?![ \t\n\r\v\f])[\s\p{Cc}\p{Cf}\p{Zs}\p{Zl}\p{Zp}]/u
+const ASCII_SPACE_RE = /[ \t\n\r\v\f]+/
 const PROVIDER_ALIASES  = { azure: 'az' }
 const COMMAND_ROLES     = Object.freeze({
   '/cluster-status': 'reader',
@@ -18,6 +40,7 @@ const COMMAND_ROLES     = Object.freeze({
   '/hermes-auth': 'admin',
   '/ask': 'reader',
   '/ask-docs': 'reader',
+  '/papercut': 'admin',
   '/claude': 'reader',
   '/gemini': 'reader',
   '/codex': 'reader',
@@ -36,6 +59,32 @@ function resolveProviderStrict(text) {
   const p = PROVIDER_ALIASES[t] || t
   if (!ALL_PROVIDERS.has(p)) return { error: `unknown cluster \`${t}\`` }
   return { provider: p }
+}
+
+function hasOtherSpace(text) {
+  return NON_ASCII_SPACE_RE.test(text)
+}
+
+function classifyLifecycle(text, up) {
+  const lowered = (text || '').toLowerCase()
+  if (hasOtherSpace(lowered)) return { kind: up ? 'usage' : 'unavailable' }
+  const tokens = lowered.split(ASCII_SPACE_RE).filter(Boolean).map(t => PROVIDER_ALIASES[t] || t)
+  const words = up ? UP_CONSOLE_WORDS : DOWN_CONSOLE_WORDS
+  for (const t of tokens) if (words[t]) return { kind: 'console', value: words[t] }
+  if (tokens.some(t => DRY_RUN_TOKENS.has(t))) return { kind: 'preview' }
+  if (tokens.length === 1 && SLACK_TEARDOWN_PROVIDERS.has(tokens[0])) return { kind: 'ok', provider: tokens[0] }
+  return { kind: tokens.length && !up ? 'unavailable' : 'usage' }
+}
+
+function reportRefusal(event, meta, command, reason, provider, channelId) {
+  event.waitUntil(relay('/api/v1/slack-refusal', { command, reason, provider, channel_id: channelId }, meta))
+}
+
+function refuseLifecycle(event, meta, command, { kind, value }, channelId, threadTs) {
+  const texts = LIFECYCLE_TEXTS[command]
+  reportRefusal(event, meta, command, REFUSAL_REASONS[kind], kind === 'console' ? value : '', channelId)
+  if (kind === 'preview') return jsonReply(PREVIEW_TEXT, threadTs, true)
+  return jsonReply(kind === 'usage' ? `no cluster named\n${texts.usage}` : texts[kind === 'console' ? value : kind], threadTs, true)
 }
 
 const CLUSTER_ARG_USAGE = '`hostinger` is the permanent app cluster; `aws`, `gcp` and `az` are ephemeral lab sandboxes.'
@@ -413,6 +462,7 @@ async function handle(req, event) {
   const p           = new URLSearchParams(body)
   const command     = p.get('command')    || ''
   const text        = (p.get('text')      || '').trim()
+  const rawText     = p.get('text')       || ''
   const responseUrl = p.get('response_url') || ''
   const threadTs    = p.get('thread_ts')  || ''
   const channelId   = p.get('channel_id')  || ''
@@ -433,7 +483,9 @@ async function handle(req, event) {
   }
 
   if (command === '/cluster-up') {
-    const { provider, error } = resolveProviderStrict(text)
+    const upClass = classifyLifecycle(rawText, true)
+    if (upClass.kind !== 'ok') return refuseLifecycle(event, meta, command, upClass, channelId, threadTs)
+    const { provider, error } = resolveProviderStrict(upClass.provider)
     if (error) return jsonReply(`⚠️ ${error}\nUsage: ${command} <cluster>\nClusters: aws, gcp, az, hostinger\nExample: ${command} aws\n${CLUSTER_ARG_USAGE}`, threadTs, true)
     const payload = { action: 'up', provider, response_url: responseUrl, channel_id: channelId }
     if (threadTs) payload.thread_ts = threadTs
@@ -449,7 +501,9 @@ async function handle(req, event) {
   }
 
   if (command === '/cluster-down') {
-    const { provider, error } = resolveProviderStrict(text)
+    const downClass = classifyLifecycle(rawText, false)
+    if (downClass.kind !== 'ok') return refuseLifecycle(event, meta, command, downClass, channelId, threadTs)
+    const { provider, error } = resolveProviderStrict(downClass.provider)
     if (error) return jsonReply(`⚠️ ${error}\nUsage: ${command} <cluster>\nClusters: aws, gcp, az, hostinger\nExample: ${command} aws\n${CLUSTER_ARG_USAGE}`, threadTs, true)
     const payload = { action: 'down', provider, response_url: responseUrl, channel_id: channelId }
     if (threadTs) payload.thread_ts = threadTs
@@ -509,6 +563,7 @@ async function handle(req, event) {
   if (command === '/cluster-resume') {
     const provider = resolveProvider(text, '')
     if (!VALID_PROVIDERS.has(provider)) {
+      reportRefusal(event, meta, command, 'usage', '', channelId)
       return jsonReply(CLUSTER_RESUME_USAGE, threadTs)
     }
     const payload = { provider, response_url: responseUrl, channel_id: channelId }
@@ -587,6 +642,13 @@ async function handle(req, event) {
     return jsonReply('📚 Searching the docs…', threadTs, true)
   }
 
+  if (command === '/papercut') {
+    if (!text) return jsonReply(PAPERCUT_USAGE, threadTs, true)
+    const result = await Promise.race([relay('/api/v1/papercut', { text: text.slice(0, 600) }, meta), new Promise(resolve => setTimeout(() => resolve({ ok: false }), PAPERCUT_REPLY_MS))])
+    const recorded = result.ok && result.data && result.data.recorded === true
+    return jsonReply(recorded ? 'papercut: recorded' : 'papercut: not confirmed', threadTs, true)
+  }
+
   if (command === '/argocd-upgrade') {
     const parts = text.split(/\s+/).filter(Boolean)
     const confirm = parts.includes('confirm')
@@ -594,17 +656,19 @@ async function handle(req, event) {
     const version = args[0] || ''
     const stage = args[1] || 'infra'
     if (!version) {
+      reportRefusal(event, meta, command, 'usage', '', channelId)
       const threaded = threadOnlyReply(event, responseUrl, ARGOCD_UPGRADE_USAGE, threadTs)
       return threaded || jsonReply(ARGOCD_UPGRADE_USAGE, threadTs)
     }
     if (!['acg', 'infra'].includes(stage) || args.length > 2 || (stage === 'infra' && !confirm)) {
       const usage = `${ARGOCD_UPGRADE_USAGE}\nStage must be acg or infra; infra also requires confirm.`
+      reportRefusal(event, meta, command, 'usage', '', channelId)
       const threaded = threadOnlyReply(event, responseUrl, usage, threadTs)
       return threaded || jsonReply(usage, threadTs)
     }
     event.waitUntil((async () => {
       const { ok } = await relay('/api/v1/argocd-upgrade',
-        { chart_version: version, stage, confirm, response_url: responseUrl }, meta)
+        { chart_version: version, stage, confirm, response_url: responseUrl, channel_id: channelId }, meta)
       if (!ok) await postResponseUrl(responseUrl, '❌ Webhook unreachable — try again in a moment')
     })())
     return jsonReply(`⏳ Upgrading ArgoCD to chart ${version} on ${stage}…`, threadTs, true)

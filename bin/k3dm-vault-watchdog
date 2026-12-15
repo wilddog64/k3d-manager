@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Pause, resume or show the hub's Vault failover watchdog (LaunchAgent, every 5 minutes).
+# Usage: bin/k3dm-vault-watchdog {on|off|status}
+set -euo pipefail
+
+LABEL=com.k3d-manager.vault-failover
+PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
+LOG="$HOME/Library/Logs/k3dm-vault-failover.log"
+DOMAIN="gui/$(id -u)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+loaded() { launchctl print "$DOMAIN/$LABEL" >/dev/null 2>&1; }
+
+disabled() {
+  launchctl print-disabled "$DOMAIN" 2>/dev/null | grep -E "\"$LABEL\" => (disabled|true)" >/dev/null
+}
+
+require_hub() {
+  if ! "$REPO_ROOT/bin/k3dm-require-role" hub 2>/dev/null; then
+    echo "vault-watchdog: only for the hub; this Mac is not the hub, nothing was changed" >&2
+    exit 1
+  fi
+  [[ -f "$PLIST" ]] && return 0
+  echo "vault-watchdog: not installed on this Mac; run this on the hub" >&2
+  exit 1
+}
+
+show() {
+  if loaded && ! disabled; then
+    echo "vault-watchdog: ON, checks Vault every 5 minutes"
+  elif loaded; then
+    echo "vault-watchdog: ON now, but OFF after the next login; run: make vault-watchdog-on"
+  else
+    echo "vault-watchdog: OFF, nothing switches over if Vault goes down; run: make vault-watchdog-on"
+  fi
+  local last=""
+  [[ ! -f "$LOG" ]] || last="$(grep -E '\[vault\]' "$LOG" | tail -n 1 || true)"
+  echo "vault-watchdog: last result ($(date -r "$LOG" '+%Y-%m-%d %H:%M' 2>/dev/null || echo never)): ${last:-none}"
+}
+
+turn_on() {
+  launchctl enable "$DOMAIN/$LABEL"
+  loaded || launchctl bootstrap "$DOMAIN" "$PLIST" || true
+  loaded || { echo "vault-watchdog: FAILED, the watchdog did not start" >&2; exit 1; }
+}
+
+turn_off() {
+  launchctl disable "$DOMAIN/$LABEL"
+  ! loaded || launchctl bootout "$DOMAIN/$LABEL" || true
+  for _ in 1 2 3 4 5; do
+    loaded || return 0
+    sleep "${K3DM_WATCHDOG_WAIT:-1}"
+  done
+  echo "vault-watchdog: FAILED, the watchdog is still running" >&2
+  exit 1
+}
+
+case "${1:-}" in
+  on) require_hub; turn_on; show ;;
+  off) require_hub; turn_off; show ;;
+  status) require_hub; show ;;
+  *) echo "usage: bin/k3dm-vault-watchdog {on|off|status}" >&2; exit 2 ;;
+esac

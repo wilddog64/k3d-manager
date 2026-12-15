@@ -147,3 +147,82 @@ EOF
   run dispatch open --count
   [ "$status" -eq 0 ]; [[ "$output" == *'k3d-manager 1/3'* && "$output" == *'dirused 2/3'* && "$output" == *'all 3/6'* ]]
 }
+
+@test "project P7j: open --json rows, keys, types, defaults and order" {
+  cat >"$K3DM_WORKTREE_ROOT/ledger.jsonl" <<'EOF'
+{"event":"start","version":"v1.44.2","slug":"float","ts":1700000000.5,"project":"dirused","agent":"codex"}
+{"event":"codex_usage","version":"v1.44.2","slug":"float"}
+{"event":"start","version":"v0.0.5","slug":"linked","project":"dirused"}
+{"event":"link","version":"v0.0.5","slug":"linked","role":"review"}
+{"event":"start","version":"v0.0.5","slug":"resumed","project":"dirused"}
+{"event":"codex_exit","version":"v0.0.5","slug":"resumed","exit":1}
+{"event":"resume","version":"v0.0.5","slug":"resumed"}
+{"event":"start","version":"v0.0.5","slug":"agent-exit","project":"dirused","role":"review","agent":"agy"}
+{"event":"agent_exit","version":"v0.0.5","slug":"agent-exit","exit":0}
+{"event":"start","version":"v0.0.5","slug":"defaults","ts":null,"role":null}
+{"event":"start","version":"v0.0.5","slug":"landed","project":"dirused"}
+{"event":"land","version":"v0.0.5","slug":"landed"}
+{"event":"start","version":"v0.0.5","slug":"closed","project":"dirused","role":"review"}
+{"event":"close","version":"v0.0.5","slug":"closed"}
+EOF
+  run dispatch open --json
+  [ "$status" -eq 0 ]
+  python3 -c 'import json,sys; d=json.loads(sys.stdin.read()); keys={"version","slug","project","role","agent","age_days","last_event","started_ts","exited","exit_rc"}; assert [x["slug"] for x in d]==["agent-exit","defaults","linked","resumed","float"]; assert all(set(x)==keys for x in d); assert all(type(x["age_days"]) is int and type(x["started_ts"]) is int and type(x["exited"]) is bool for x in d); assert d[0]["exit_rc"]==0 and d[1]["started_ts"]==0 and d[1]["project"]=="k3d-manager" and d[1]["agent"]=="codex" and d[1]["role"]=="" and d[1]["exited"] is False and d[2]["role"]=="review" and d[3]["exited"] is False and d[4]["started_ts"]==1700000000 and d[4]["last_event"]=="codex_usage" and d[4]["agent"]=="codex"' <<<"$output"
+}
+
+@test "project P7j: open --json filters by --project and --version like text" {
+  cat >"$K3DM_WORKTREE_ROOT/ledger.jsonl" <<'EOF'
+{"event":"start","version":"v1.44.2","slug":"manager","ts":1}
+{"event":"start","version":"v1.44.2","slug":"dir-old","ts":1,"project":"dirused"}
+{"event":"start","version":"v0.0.5","slug":"dir-a","ts":1,"project":"dirused"}
+{"event":"start","version":"v0.0.5","slug":"dir-b","ts":1,"project":"dirused"}
+EOF
+  run dispatch open --json --project dirused --version v0.0.5
+  [ "$status" -eq 0 ]
+  python3 -c 'import json,sys; d=json.loads(sys.stdin.read()); assert [x["slug"] for x in d]==["dir-a","dir-b"]' <<<"$output"
+  run dispatch open --json --project k3d-manager
+  [ "$status" -eq 0 ]
+  python3 -c 'import json,sys; d=json.loads(sys.stdin.read()); assert [x["slug"] for x in d]==["manager"]' <<<"$output"
+  run dispatch open --project dirused --version v0.0.5
+  [ "$(wc -l <<<"$output" | tr -d ' ')" -eq 2 ]
+}
+
+@test "project P7j: open --json prints [] with nothing open or no ledger" {
+  printf '' >"$K3DM_WORKTREE_ROOT/ledger.jsonl"
+  run dispatch open --json
+  [ "$status" -eq 0 ]; [ "$output" = '[]' ]
+  rm "$K3DM_WORKTREE_ROOT/ledger.jsonl"
+  run dispatch open --json
+  [ "$status" -eq 0 ]; [ "$output" = '[]' ]
+}
+
+@test "project P7j: open --json refuses --count in either order, even with no ledger" {
+  for presence in present absent; do
+    if [ "$presence" = absent ]; then rm -f "$K3DM_WORKTREE_ROOT/ledger.jsonl"; else printf '' >"$K3DM_WORKTREE_ROOT/ledger.jsonl"; fi
+    for flags in '--json --count' '--count --json'; do
+      run dispatch open $flags
+      [ "$status" -ne 0 ]; [[ "$output" == *'cannot be combined'* ]] || false
+    done
+  done
+}
+
+@test "project P7j: text open output is unchanged" {
+  cat >"$K3DM_WORKTREE_ROOT/ledger.jsonl" <<'EOF'
+{"event":"start","version":"v1.44.2","slug":"plain","ts":1}
+{"event":"start","version":"v0.0.5","slug":"tagged","ts":1,"project":"dirused"}
+EOF
+  run dispatch open
+  [ "$status" -eq 1 ]; [ "$(wc -l <<<"$output" | tr -d ' ')" -eq 2 ]
+  while IFS= read -r line; do [[ "$line" =~ ^v[0-9.]+\ [A-Za-z0-9._-]+\ [0-9]+d\ [a-z_]+(\ \[[a-z0-9-]+\])?$ ]] || false; done <<<"$output"
+}
+
+@test "registry R1: t-rex row is well formed and resolvable" {
+  registry="$BATS_TEST_DIRNAME/../../../scripts/etc/projects.list"
+  [ "$(grep -Fxc 't-rex|~/src/gitrepo/personal/t-rex|wilddog64/t-rex|tag|main' "$registry")" -eq 1 ]
+  export K3DM_PROJECTS_LIST="$registry"
+  run dispatch start --project t-rex --branch v0.0.1 --spec "$BATS_TEST_TMPDIR/missing.md"
+  [ "$status" -ne 0 ]; [[ "$output" != *'unknown or invalid project'* ]] || false
+  run dispatch start --project nope --branch v0.0.1 --spec "$BATS_TEST_TMPDIR/missing.md"
+  [ "$status" -ne 0 ]; [[ "$output" == *'unknown or invalid project'* ]] || false
+  [ -z "$(find "$K3DM_WORKTREE_ROOT" -mindepth 1 -type d)" ]
+}

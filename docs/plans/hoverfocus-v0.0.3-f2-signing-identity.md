@@ -5,7 +5,7 @@ test line 5, snapshot logs), 3 should-fix, 1 nit; all applied); Neon blind revie
 6 blockers, 5 should-fix, 5 nits; overlaps with Argon already fixed in rev 2, the rest applied); not dispatched
 **Tracked:** hoverfocus (OOB repo), not a k3d-manager release.
 **Parent:** [`hoverfocus-v0.0.3-plan.md`](hoverfocus-v0.0.3-plan.md) (batch F2)
-**Repo / branch:** `wilddog64/hoverfocus`, task branch from `v0.0.3` (cut from `main` at `d2cdb00`)
+**Repo / branch:** `wilddog64/hoverfocus-private`, task branch from `v0.0.3` (cut from `main` at `d2cdb00`)
 **Risk:** low-medium (install path and the login Keychain; the identity is created only by an operator-run target)
 **Implementer:** Flash (`agy`, `gemini-3.8-flash-medium`, Makefile/docs). Runs in parallel with L3 (no shared file).
 **Verifier:** Claude, from `## Acceptance` only.

@@ -5,7 +5,7 @@
 gate closed; not dispatched
 **Tracked:** hoverfocus (OOB repo), not a k3d-manager release.
 **Parent:** [`hoverfocus-v0.0.2-bug-batches.md`](hoverfocus-v0.0.2-bug-batches.md) (batch F1)
-**Repo / branch:** `wilddog64/hoverfocus`, task branch from `v0.0.2` (cut from `main` at `d426f18`, tag `v0.0.1`)
+**Repo / branch:** `wilddog64/hoverfocus-private`, task branch from `v0.0.2` (cut from `main` at `d426f18`, tag `v0.0.1`)
 **Risk:** low (user LaunchAgent install; never `sudo`, only prints a `sudo` command). Tests run install only against a
 scratch root with `launchctl` stubbed.
 **Implementer:** Flash (`agy`; Makefile, shell, docs). Runs in parallel with L1 (no shared file). **Verifier:** Claude,

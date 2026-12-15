@@ -1,0 +1,6 @@
+artifact: deploy/hub cc6f1f7a (hub-promote/20261215T011227Z)
+environment: m5 hub, live, read only
+command: Hermes poll 01:13:53Z log record, Pushgateway metrics, kubectl get prometheusrules, Grafana dashboard ConfigMap
+rc: 0
+---
+7 sites: argocd, frontend page; grafana, keycloak redirect-page (1, 2 redirects); prometheus, alertmanager, webhook login; all healthy; k3dm_public_endpoint_answer for all 7 and last_check timestamp present; PublicEndpointRedirectLoop for 10m loaded; dashboard panels 1-8 incl. 'What each public site answers' and 'Minutes since the last public check'; capture cap-20261215T011657Z schema 3 with redirect_loop contradicted, login_only possible

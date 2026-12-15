@@ -2,7 +2,7 @@
 
 **Status:** review brief, 2026-11-28
 **Tracked:** hoverfocus (OOB repo), not a k3d-manager release.
-**Repo / branch:** `wilddog64/hoverfocus`, `v0.0.3` (head `4a9bb6e`), read only
+**Repo / branch:** `wilddog64/hoverfocus-private`, `v0.0.3` (head `4a9bb6e`), read only
 **Intent approved:** operator, 2026-11-28
 **Intent approval words:** "can you have Fable/Neon review docs/bugs/2026-11-28-universal-control-keyboard-does-not-follow-hover.md then provide intents to me for approval"
 **Reviewer role:** blind, read-only; do not read other reviewers' output

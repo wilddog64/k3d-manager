@@ -6,7 +6,7 @@ NEEDS FIXES, folded in below, plus Claude's control and profiles (2026-11-27). I
 **Parent:** [`hoverfocus-v0.0.3-plan.md`](hoverfocus-v0.0.3-plan.md); fixes
 [`2026-11-27-hoverfocus-idle-cpu-57-percent-from-50ms-indicator-redraw.md`](../hoverfocus/bugs/2026-11-27-hoverfocus-idle-cpu-57-percent-from-50ms-indicator-redraw.md)
 (proposed P1: shipped since v0.0.1; the only workaround is quitting the app; blocks the v0.0.3 tag).
-**Repo / branch:** `wilddog64/hoverfocus`, task branch from `v0.0.3` (head `a4244b6`)
+**Repo / branch:** `wilddog64/hoverfocus-private`, task branch from `v0.0.3` (head `a4244b6`)
 **Risk:** medium (main-thread timing of focus, border and menu bar; no install or signing change)
 **Implementer:** Luna (codex, `gpt-6-luna`).
 **Verifier:** Claude, from `## Acceptance` only; live budget measured by Claude on m4, behaviour checks by the operator.

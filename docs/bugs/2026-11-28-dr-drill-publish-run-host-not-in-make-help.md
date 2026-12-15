@@ -7,11 +7,11 @@
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
 **Waiting on:** dispatch — since 2026-11-29
-**Triage:** carry → v1.48.0 — operator, grooming 2026-11-29
+**Triage:** patch → v1.50.2 — operator, 2026-12-13 ("yes"); was v1.48.0, not fixed there
 **Prior art:** `docs/bugs/2026-11-04-dr-drill-publish-opaque-m2-ssh-auth-failure.md` (exact-slug glob; `make find-similar-docs` unavailable: vector store context `k3d-k3d-cluster` missing) — read, different root cause (stale key on the peer, not the wrong host)
 **Filed:** 2026-11-28
 **Detected by:** operator, running `make dr-drill-publish` on m2 right after `make dr-drill` passed there
-**Branch:** `k3d-manager-v1.48.0`
+**Branch:** `k3d-manager-v1.50.2`
 
 ## Evidence
 

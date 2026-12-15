@@ -118,9 +118,12 @@ def _stub_approval_poll(monkeypatch, tmp_path, token):
                         lambda service: token if service == k3dm_hermes.APPROVAL_DRAIN_SERVICE else "relay")
     monkeypatch.setattr(k3dm_hermes, "_refresh_index", lambda *_: None)
     monkeypatch.setattr(k3dm_hermes, "_status_due", lambda *_: False)
-    monkeypatch.setattr(k3dm_hermes, "_run_cycle", lambda *_, **__: ([], {
-        "text": "proposal", "proposals": [{"action_id": "r2-0123abcd", "name": "repair", "blast_radius": "low"}],
-        "nonce": "0123456789abcdef"}))
+    def cycle(state, *_args, **_kwargs):
+        state["pending_repairs"] = {"r2-0123abcd": {
+            "action_id": "r2-0123abcd", "key": "r2", "name": "repair", "blast_radius": "low", "command": "run",
+            "approve_when": "now", "if_ignored": "nothing", "nonce": "0123456789abcdef", "confirmed": True}}
+        return [], None
+    monkeypatch.setattr(k3dm_hermes, "_run_cycle", cycle)
     interactive = []
     monkeypatch.setattr(k3dm_hermes, "post_interactive", lambda *_: interactive.append(True) or True)
     summaries = []
@@ -163,10 +166,12 @@ def test_drain_empty_url_does_not_read_keychain(monkeypatch):
 
 def test_drain_stale_nonce_drops_and_deletes(monkeypatch):
     calls, item = [], valid_item()
-    state = {"pending_repairs": {item["action_id"]: {"name": "repair"}}, "incident_nonce": "ffffffffffffffff"}
+    state = {"pending_repairs": {item["action_id"]: {"name": "repair", "nonce": "ffffffffffffffff"}}}
     monkeypatch.setattr(k3dm_hermes, "_keychain_secret", lambda *_args: "tok")
     monkeypatch.setattr(k3dm_hermes, "fetch_approvals", lambda *_args: [item])
     monkeypatch.setattr(k3dm_hermes, "delete_approval", lambda *_args: calls.append("delete"))
+    monkeypatch.setattr(k3dm_hermes, "post_summary", lambda *_args: None)
+    monkeypatch.setattr(k3dm_hermes, "_run_cycle", lambda *_a, **_k: (_ for _ in ()).throw(AssertionError()))
     monkeypatch.setattr(k3dm_hermes.repairs, "approve", lambda *_args: (_ for _ in ()).throw(AssertionError()))
     outcome = k3dm_hermes._drain_approvals(state, "relay", "https://drain")
     assert calls == ["delete"] and outcome[0]["outcome"].startswith("dropped")
@@ -177,6 +182,7 @@ def test_drain_unknown_action_drops_and_deletes(monkeypatch):
     monkeypatch.setattr(k3dm_hermes, "_keychain_secret", lambda *_args: "tok")
     monkeypatch.setattr(k3dm_hermes, "fetch_approvals", lambda *_args: [item])
     monkeypatch.setattr(k3dm_hermes, "delete_approval", lambda *_args: calls.append("delete"))
+    monkeypatch.setattr(k3dm_hermes, "post_summary", lambda *_args: None)
     monkeypatch.setattr(k3dm_hermes.repairs, "approve", lambda *_args: (_ for _ in ()).throw(AssertionError()))
     assert k3dm_hermes._drain_approvals({"pending_repairs": {}, "incident_nonce": item["nonce"]}, "relay", "https://drain")[0]["outcome"].startswith("dropped")
     assert calls == ["delete"]
@@ -184,7 +190,7 @@ def test_drain_unknown_action_drops_and_deletes(monkeypatch):
 
 def test_drain_happy_path_approves_deletes_and_posts(monkeypatch):
     calls, item = [], valid_item()
-    state = {"pending_repairs": {item["action_id"]: {"name": "repair"}}, "incident_nonce": item["nonce"]}
+    state = {"pending_repairs": {item["action_id"]: {"name": "repair", "nonce": item["nonce"]}}}
     monkeypatch.setattr(k3dm_hermes, "_keychain_secret", lambda *_args: "tok")
     monkeypatch.setattr(k3dm_hermes, "fetch_approvals", lambda *_args: [item])
     monkeypatch.setattr(k3dm_hermes, "_run_cycle", lambda *_args, **_kwargs: ([], None))
@@ -198,8 +204,7 @@ def test_drain_happy_path_approves_deletes_and_posts(monkeypatch):
 
 def test_drain_posts_refusal_reason(monkeypatch):
     calls, item = [], valid_item()
-    state = {"pending_repairs": {item["action_id"]: {"name": "repair"}},
-             "incident_nonce": item["nonce"]}
+    state = {"pending_repairs": {item["action_id"]: {"name": "repair", "nonce": item["nonce"]}}}
     monkeypatch.setattr(k3dm_hermes, "_keychain_secret", lambda *_args: "tok")
     monkeypatch.setattr(k3dm_hermes, "fetch_approvals", lambda *_args: [item])
     monkeypatch.setattr(k3dm_hermes, "_run_cycle", lambda *_args, **_kwargs: ([], None))

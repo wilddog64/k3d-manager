@@ -1,6 +1,6 @@
 # hub-deploy leaves the webhook (and other long-running agents) on the old code
 
-**Status:** OPEN — filed 2026-11-22
+**Status:** VERIFIED — fixed by `f2a5f7a3` (v1.46.0)
 **Priority:** P2 (a promoted fix silently does not take effect; workaround `make restart-webhook`)
 **Classified:** P2 by gemini-4-argon-medium, 2026-11-29 — `hub-deploy` leaves long-running agents running stale code when only code paths change, degrading deployments, though `make restart-webhook` provides a manual workaround.
 **Triage:** carry → v1.46.0 — grooming 2026-11-22, operator
@@ -9,7 +9,6 @@
 **Introduced by:** pre-existing (`bin/k3dm-hub-deploy` launchd reconcile, lines 186-222, keys only on plist template changes)
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-11-22
 **Prior art:** docs/bugs/2026-10-01-restart-webhook-leaves-cloud-bridge-on-stale-code.md (exact-slug pass) — read, different root cause (that one is `restart-webhook` not restarting the cloud bridge; this one is `hub-deploy` not restarting anything when only code changes)
 
 ## Symptom
@@ -54,3 +53,8 @@ of its `delivery.jsonl`), the pre-fix shape: the webhook process was still runni
 live check only worked because `make update-webhook-slack-routes` restarts the webhook. Workaround again:
 `make restart-webhook` on the hub, then re-probe. This bug now blocks live verification of every webhook fix in
 v1.46.0.
+
+## Check — 2026-12-13 (Claude, read-only)
+
+`bin/k3dm-hub-deploy` restarts the webhook when the promoted range changes its code. Live: today's `make hub-deploy REF=82c92514` restarted the webhook
+and the cloud bridge.

@@ -3,7 +3,8 @@
 **Status:** OPEN
 **Priority:** P3 — hygiene; the supported path (`k3dm-verified-stage run`, R2) scrubs the environment, this covers direct runs only
 **Classified:** P2 by gemini-4-argon-medium, 2026-11-29 — Direct execution or Makefile targets skip environment scrubbing and retain sudo tickets, though running via `k3dm-verified-stage run` provides a safe workaround.
-**Triage:** next-minor → v1.47.0 candidate at the next /release-groom (operator, 2026-11-25); Argon blind classification, Claude verified
+**Triage:** patch → v1.50.2 — operator, 2026-12-13 ("yes"); was v1.47.0, not fixed there
+**Branch:** `k3d-manager-v1.50.2`
 **Introduced by:** v1.45.0 plans 2c, web-console A and C
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown

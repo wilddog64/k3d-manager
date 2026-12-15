@@ -1,0 +1,13 @@
+Child c (LaunchAgent template, make install-power-watch, classification, howto) verification — Claude, m4, 2026-12-10
+Files: the 8 in the spec Files table, nothing else.
+Diff review: PROFILE guard is the one-word form $(if $(if $(filter 1,$(words ..)),$(filter stationary mobile off,..)),,$(error usage..))
+  evaluated only in this target's recipe; hub-deploy exclusion, two not-installed.list lines, hub_deploy.bats expected
+  + loop, bug-doc Direction link, plist (Label, ProgramArguments, StartInterval 60, RunAtLoad, PROFILE env, logs).
+bats outside sandbox, power_watch_install + agent_classification + machine_setup + machine_setup_acceptance +
+  hub_deploy + dispatch_metrics_install: 231/231 ok, runner bash 5 and runner /bin/bash 3.2.
+make check-doc-links: 3774 files OK; make docs-check: clean.
+Pre-fix (HEAD Makefile): "install target renders the plist and refuses a bad profile" not ok.
+Mutants (count==1, restored): M-y bare $(filter ...) guard -> install test not ok; M-z power-watch dropped from
+  hub-deploy case -> hub_deploy "P1 launchd table covers..." not ok; M-z2 power-watch| line dropped from
+  not-installed.list -> agent_classification "M4: every launchd template label..." not ok.
+Worker's in-sandbox make test/pytest failures were sandbox-only (PyYAML, permissions).

@@ -123,3 +123,43 @@ day-one design requirements, not later hardening:
 - License wording and code ownership (friend + lawyer).
 - Notification channel the friend and operator both use.
 - Whether the workflow view is one shared page (k3d-manager dispatches + the friend's issues) or two.
+
+## Customer approval in Slack (operator, 2026-12-13; build after the deal is signed)
+
+Operator: "mainly is to build a workflow for this project so that he can review any stock related intent and approve it after we sign the deal". The separate workspace exists (free plan, the friend is invited).
+
+**Flow:** a plan is written and reviewed → its intents are posted in his Slack in Traditional Chinese, in plain words, with a picture when it changes a screen → he presses 同意, 想修改 (and says what) or 先不要 → the answer is written into
+the plan with his words, name and time → only then is it built. After the build he gets the result with a picture to accept.
+
+**Who approves what (decided, operator, 2026-12-13):** "I only need to have view only for stock relate intent and approval. I review and approve anything relate to infra and secureity"
+
+| Topic | Customer | Operator |
+|---|---|---|
+| Stock: what the app shows, calculates or alerts | approves | view only |
+| Infrastructure and security: how it is built, deploys, the host, access, where the login is kept | not asked | approves |
+| A plan with both | approves the stock intents | approves the infrastructure and security intents; built only when both are given |
+
+Reason (operator, same day): "I don't want to make a wrong decison for stock plan (I am not an expert on that)". The same holds for Claude: a stock choice in a plan is listed as a question for the customer, never settled by a
+technical default.
+
+Each intent in a plan is marked `stock` or `infra/security`; when in doubt it is `infra/security`, so nothing security-related passes as a stock question. This replaces the 2026-12-07 rule that only the operator's button counts, for stock
+intents only. Orders stay out of scope; who approves them is decided if they ever come in.
+
+**Rules to carry into the spec:** the button counts only from his Slack user ID; the approval is tied to the exact text (hash), so a changed plan asks again; silence is never approval; a plan is sent only after its reviews are
+done; the operator sees every stock intent and answer but is not asked; no secret, account detail or live price feed goes into Slack; its own bot and tokens, not Hermes; the record lives in the repo, because the free plan hides messages after about 90 days.
+
+**Until the deal:** the operator relays by hand, and the reviewed intents of the live candle plans are the first trial of the Chinese wording.
+
+## Renewing the KGI password or certificate (operator idea, 2026-12-13; not decided, only if the deal is signed)
+
+Operator: "as the cert password change yearly we should have an interface to handle this, assuming we we ill design a web interface to manage this but I am not sure as we haven't sign the deal yet".
+
+- **Today:** quotes need only the login (no certificate was used in the 2026-12-13 runs). A new password is typed with `bootstrap.sh kgi-login`; an expired one stops the collector after one refusal.
+- **Later, a web page (proposal):** the friend enters the new value, so it never passes through the operator, Claude or Slack; write-only, never shows a stored value; own sign-in; stored in the friend's Vault; one test login with a plain result;
+  a reminder about 30 days before the expiry date. The collector reads files, so it does not change.
+- **Answered by the friend (2026-12-14):** "憑證", only the certificate is renewed yearly. **Open, for the friend:** when is the next expiry? **Open, for the operator:** who may open the page, and from where.
+- **Treated as a service account with a manual update (operator, 2026-12-13):** "we can great kgi crendental as a service account except this one need a manual update intead auto rotation". Same shape as group 3 ("issued by someone else") of
+  `docs/plans/v1.50.0-security-public-exposure-d-credential-rotation.md`: one registry row with owner (the friend), where it lives, how it is updated, how a login is tested, who reads it, last change and expiry; a reminder and a dashboard line, never an
+  automatic change. The row lives in the business repo and on the friend's host, not in our hub: it is the customer's account.
+- **One page for both (operator, 2026-12-13):** "or there can be an interface to allow enter this info". The page also takes the registry facts: new value and expiry date in one form. A certificate's expiry is read from the file itself; a password's
+  date is typed. The page shows only dates and the last test result.

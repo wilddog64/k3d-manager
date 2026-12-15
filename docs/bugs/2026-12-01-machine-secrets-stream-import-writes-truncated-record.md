@@ -2,8 +2,8 @@
 
 **Status:** OPEN — captured, not triaged
 **Priority:** P2 (Neon 2026-12-05; was: P3 (proposed; needs an ssh drop mid-stream at a line position that leaves an even hex length))
-**Triage:** v1.49.0 single — operator, 2026-12-05 ("approved"; Neon classification docs/reviews/2026-12-05-v149-bug-triage-neon-classification.md)
-**Branch:** k3d-manager `k3d-manager-v1.49.0`
+**Triage:** patch → v1.50.1 — operator, 2026-12-13 ("yes"); was v1.49.0, not fixed there
+**Branch:** `k3d-manager-v1.50.1`
 **Classified:** P2 by Fable (blind, doc only), 2026-12-01 — the live `pull` path can write a truncated secret when ssh drops mid-record: a real integrity defect, rare and not reproduced; re-running `pull` is the workaround. Higher priority (P2) stands until the operator decides
 **Introduced by:** pre-existing (`bin/k3dm-machine-secrets` `pull` / `import --in -`)
 **Should have been caught by:** review

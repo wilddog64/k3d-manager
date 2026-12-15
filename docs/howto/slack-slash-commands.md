@@ -2,7 +2,7 @@
 
 Slack slash commands (`/cluster-up`, `/cluster-down`, `/cluster-status`, `/cluster-diagnose`, `/cluster-refresh`,
 `/cluster-resume`, `/cleanup-stale-sandbox`, `/k3dm`, `/ask`, `/ask-docs`, `/claude`, `/gemini`, `/codex`, `/argocd-upgrade`,
-`/hermes-auth`)
+`/hermes-auth`, `/papercut`)
 that control the k3d-manager cluster from any Slack channel, plus thread-based AI troubleshooting
 and job control via thread replies.
 
@@ -70,13 +70,19 @@ remote-operator role. The webhook enforces that role before it queues work.
 |------|------------------|
 | `reader` | `/cluster-status`, `/cluster-diagnose`, `/ask`, `/ask-docs`, `/claude`, `/gemini`, `/codex` |
 | `operator` | `/cluster-refresh`, `/k3dm smoke` plus everything in `reader` |
-| `admin` | `/cluster-up`, `/cluster-down`, `/cluster-resume`, `/argocd-upgrade`, `/cleanup-stale-sandbox`, `/hermes-auth` plus everything in `operator` |
+| `admin` | `/cluster-up`, `/cluster-down`, `/cluster-resume`, `/argocd-upgrade`, `/cleanup-stale-sandbox`, `/hermes-auth`, `/papercut` plus everything in `operator` |
 
 `/k3dm <target>` runs an allowlisted Makefile target (`scripts/lib/webhook/make_targets.py`). The relay stamps it `admin`; the webhook caps that at the caller's `K3DM_SLACK_ROLE_MAP` role (unmapped users are `reader`), then applies the target's own minimum role. Destructive targets also require the `confirm` token. The webhook reads `K3DM_SLACK_ROLE_MAP` or the Keychain item `k3dm-slack-role-map` (account `k3dm`) at startup; restart the webhook after changing the map.
 
+### Console-only clusters and the audit trail
+
+Hostinger and the hub are operated from the operator's laptop console only. Slack refuses `cluster-down hostinger`, `cluster-down hub` and `cluster-up hostinger` on every path (Slack Events messages, the slash commands, the HTTP API) and replies with the console command. `cluster-refresh hostinger` and the ACG providers (`aws`, `gcp`, `az`) stay available from Slack. The allowed teardown providers are one constant, `SLACK_TEARDOWN_PROVIDERS` in `scripts/lib/webhook/console_only.py`; edit it deliberately if a real cloud account is ever attached to one of them.
+
+Every Slack-originated `cluster-down`, `cluster-up`, `cluster-resume`, `kill` and `argocd-upgrade` attempt, allowed or refused, writes exactly one line, when the outcome is known, to `~/.local/share/k3d-manager/audit/remote-operator.jsonl` (directory `0700`, file `0600`) with the Slack account (user id) the command came from, the channel, the Slack event id, the decision (`allowed` only when a job was queued or a signal sent; otherwise `denied` with a reason such as `usage`, `console-only`, `not-from-slack`, `job-running`, `invalid-request`, `no-such-job`, `signal-failed`), the provider (a fixed vocabulary, never raw text) and presence-only provenance flags. The message text is never written. Slash-command refusals made by the Worker are reported to the webhook and recorded the same way. The HTTP API takes the Slack account from the Worker's headers: it names which Slack account the request claims, not a verified person. A failed audit write never blocks a command or a refusal. Two things are not recorded: a request the rate limiter refused (HTTP 429) has no line, and a top-level message such as `/down hub` from an allowlisted person is not a known command, so nothing runs and nothing is written.
+
 ### Confirming a mutating command
 
-`confirm` is the only confirmation keyword on Slack. The HTTP API uses `"confirm": true`, and Make uses `CONFIRM=1`. `/cluster-up` and `/cluster-down` are out of scope: they run by default and take `dry-run`.
+`confirm` is the only confirmation keyword on Slack. The HTTP API uses `"confirm": true`, and Make uses `CONFIRM=1`. `/cluster-up` and `/cluster-down` are out of scope: they run by default, and Slack refuses a dry-run word for them.
 
 Every relayed command is capped at the caller's mapped Slack role; unmapped users receive the `reader` role.
 
@@ -127,14 +133,14 @@ Run once per machine. Safe to re-run.
         "command": "/cluster-up",
         "url": "https://k3dm-slack-relay.k3dm.workers.dev/slack/commands",
         "description": "Start the lab sandbox cluster",
-        "usage_hint": "<aws|gcp|az|hostinger>  e.g. hostinger",
+        "usage_hint": "<aws|gcp|az>  e.g. aws",
         "should_escape": false
       },
       {
         "command": "/cluster-down",
         "url": "https://k3dm-slack-relay.k3dm.workers.dev/slack/commands",
         "description": "Stop the lab sandbox cluster",
-        "usage_hint": "<aws|gcp|az|hostinger>  e.g. hostinger",
+        "usage_hint": "<aws|gcp|az>  e.g. aws",
         "should_escape": false
       },
       {
@@ -350,13 +356,14 @@ bin/k3dm-webhook-setup --uninstall
 
 | Command | Action | Example | Notes |
 |---------|--------|---------|-------|
-| `/cluster-up <aws\|gcp\|az\|hostinger>` | Provision cluster | `/cluster-up hostinger` | Cluster is **required** — there is no default. Hostinger is the permanent app cluster; others are lab sandboxes |
-| `/cluster-down <aws\|gcp\|az\|hostinger>` | Tear down cluster | `/cluster-down hostinger` | Cluster is **required** — there is no default. An unrecognized name is rejected, never resolved to a fallback |
+| `/cluster-up <aws\|gcp\|az>` | Provision a lab sandbox | `/cluster-up aws` | Cluster is **required** — there is no default. Hostinger is never brought up from Slack: run `make up CLUSTER_PROVIDER=k3s-hostinger` from the operator's laptop console |
+| `/cluster-down <aws\|gcp\|az>` | Tear down a lab sandbox | `/cluster-down aws` | Cluster is **required** — there is no default, and exactly one name is accepted. Hostinger and the hub are never torn down from Slack: run `make down CLUSTER_PROVIDER=k3s-hostinger` (Hostinger) or `make down CLUSTER_PROVIDER=k3d` (hub only) from the operator's laptop console |
 | `/cluster-status [aws\|gcp\|az\|hostinger]` | Check cluster health | `/cluster-status hostinger` | kubectl nodes + ArgoCD app status + smoke test. Hostinger status: `/cluster-status hostinger` (`/hostinger-status` was retired 2026-11-08). |
 | `/cluster-diagnose [hostinger\|aws\|gcp\|az\|hub] ...` | Run read-only diagnostics | `/cluster-diagnose hostinger pods shopping-cart-apps` | `pods`, `describe-pod`, `logs`, `apps`, `app`, `appsets` only |
 | `/cluster-refresh <aws\|gcp\|az\|hostinger>` | Restore tunnel + credentials | `/cluster-refresh hostinger` | Re-establishes SSH tunnel, refreshes kubeconfig |
 | `/cluster-resume <aws\|gcp\|az>` | Resume provision from last checkpoint | `/cluster-resume aws` | Skips completed steps |
 | `/ask-docs [--sources] <question>` | Search the documentation corpus | `/ask-docs --sources how is retrieval evaluated?` | Reader-only; answers are advisory and include sources |
+| `/papercut <what snagged>` | Save a cleaned phone note for later laptop review | `/papercut the release check failed` | Admin-only; ephemeral confirmation never repeats the note |
 | `/argocd-upgrade <chart-version> [acg\|infra] [confirm]` | Upgrade the ArgoCD Helm chart | `/argocd-upgrade 7.9.1 acg` | Admin-only; the stage defaults to `infra`; `acg` runs `make up` first, `infra` patches the infra label directly and is refused without `confirm` |
 | `/cleanup-stale-sandbox [confirm]` | Clean expired k3s-aws sandbox state and the dead sandbox's ArgoCD ApplicationSet | `/cleanup-stale-sandbox` | Admin-only; dry-run by default, `confirm` applies |
 | `/k3dm <target> [KEY=value …] [confirm]` | Run an allowlisted make target | `/k3dm fix-status NS=cicd` | Role per target; `/k3dm help` lists yours; one job at a time |

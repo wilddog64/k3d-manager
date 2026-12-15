@@ -1,6 +1,47 @@
 # Changelog
 
-## [Unreleased] — v1.49.0
+## [Unreleased] — v1.50.0
+
+- Add admin-only Slack phone notes, a validated laptop pull, optional fixed-text popup notices, and bounded t-rex paper-cut display items for the paper-cut loop.
+
+### Security
+- App-cluster Vault login switches now time out cluster calls, reject unknown auth modes, and warn when token cancellation or Kubernetes-mode cleanup checks fail.
+- App-cluster Vault refresh now provisions a capability-checked limited orphan token, protects token handling from shell tracing, verifies secret refreshes, and retries failover after reconciliation errors.
+- **Hermes approvals are bound to the offer that was shown.** A button pressed after its offer expired, after the readings or the Hermes revision changed, or after the fault cleared and returned is refused; before, a pre-approval re-sample renewed the offer and the checks passed. High-impact repairs (r5, r6, r9, r10) also stop accepting a button 12 hours after the first offer.
+
+- **Hostinger and the hub can no longer be torn down from Slack.** Those commands are refused on every Slack path and name the console command to use; sandbox teardown still works. Every Slack lifecycle attempt that reaches the webhook is recorded with who sent it. The Slack preview option is removed
+- **`/ask` can read the Vault seal status again.** The wrapper allows exactly one command, the seal-status read its instructions name, when it is run as written and on its own; every other `--raw` path, altered spelling, chain or wrapper is still refused (P2).
+- **A fresh sandbox Vault gets its own random payment encryption key** instead of a fixed value published in this repo; setup stops rather than writing a malformed key, the key never appears in output or xtrace, and an existing key is kept. Two docs had credential values redacted (P2).
+
+### Added
+- Weekly paper-cut grouping, 90-day retention, and private repeat-offender drafts.
+- **Paper-cut capture hook and local list.** Watched command failures and refusal markers are stored as validated, schema-only records outside the checkout; `bin/k3dm-papercut list` reads them without creating the store.
+- **Dispatch paper-cut harvest and `log-papercut` skill.** Codex worker reports store only the number of listed snags and a report pointer; fixed-word skill entries capture snags at the moment they happen.
+- `make vault-watchdog-on`, `vault-watchdog-off` and `vault-watchdog-status` turn the hub's Vault failover watchdog on or off and show its last result; refused on every Mac but the hub.
+
+- Add private bug-draft intake and an operator command to review and promote drafts.
+- Draft a private bug doc when an alert fires long enough or recurs, and link it from analyze notifications.
+- Add architecture `covers:` checks and a weekly Hermes docs drift digest.
+- Wire bounded, read-only incident evidence capture into Hermes reachability polling.
+
+### Fixed
+
+- **Hermes saves evidence for every outage.** It now notices when an outage ends, so later outages are captured too instead of stopping after three.
+- **Outage evidence names the likely causes.** A capture now checks the failing sites' own services, the app cluster's API and how many apps are not ready, then lists likely causes by fixed rules and every check that could not run.
+- **A site stuck in a redirect loop counts as down.** Hermes now records what each public site answers (a page, a login, a redirect, a loop), raises its own alert for a loop that lasts ten minutes, and shows every site's answer on the Hermes dashboard.
+- The dispatch dashboard update does its shared work once per run instead of once per time window and release: the same numbers for about a sixth of the processor time.
+- **CI Actions now pin full commits, checkout credentials are not persisted, and test jobs no longer receive the Copilot token or install its CLI.**
+- Scheduled Hermes captures find `lsof` by its full path, so the tunnel's health is read instead of reported as unknown.
+- Finished limited Vault calls now cancel their timer immediately, including when the timer ignores TERM.
+- Agent Activity now shows a single remainder bar for repo totals and omits the unnamed category series from Codex sessions by mode.
+- Vault root-token and unseal-key Secret writes and unseal requests now pass values through stdin without exposing them in process arguments or traces.
+- Sandbox Vault seeding now stops on unreadable target or source keys instead of overwriting them or creating fallback values.
+- **A repair is recorded before it runs, so a failed save or a crash cannot run it twice.**
+- **Hermes no longer says 'resolved' and withdraws a repair whose fault is still there.** Offers end when their readings change, repairs that qualify on their own are offered without an incident, and a failed message is composed again from current state.
+- **Hermes reports a full public outage as an outage.** The public check asked each address in turn and ran out of time when none answered, so it read `unknown`; it now asks all of them at once.
+- **Tests:** the ask-docs date-mode test no longer fails on a release branch whose name contains `0.`.
+
+## [1.49.0] - 2026-12-10
 
 ### Security
 

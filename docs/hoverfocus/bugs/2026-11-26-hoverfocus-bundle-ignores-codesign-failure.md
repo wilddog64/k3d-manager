@@ -7,7 +7,7 @@
 **Introducing change reviewed:** yes (Argon)
 **Classified:** Argon + Fable blind reviews 2026-11-26: confirmed, P2
 **Live evidence:** 2026-11-26 · run operator-m2-make-install-ssh-and-keyboard · env m2 · scenario ssh-install-refuses-keyboard-install-keeps-grant · commit a4244b6 · proves fix
-**Fix commit:** a4244b6 (wilddog64/hoverfocus, branch v0.0.3)
+**Fix commit:** a4244b6 (wilddog64/hoverfocus-private, branch v0.0.3)
 **Prior art:** none (exact-slug glob: no `docs/bugs/*hoverfocus*`; `docs/issues/2026-11-23-argon-hoverfocus-pr1-review-findings.md` is unrelated; `make find-similar-docs` retrieval unavailable, cluster context missing)
 **Severity:** medium — defeats F2's purpose: every install from SSH silently produces an ad-hoc build, the Accessibility grant stops matching, HoverFocus stops working, and the reset hint is suppressed
 **Filed:** 2026-11-26, operator: "I consider these are bugs. the installation should handle application smoothly" (U2 E2 setup on m2)

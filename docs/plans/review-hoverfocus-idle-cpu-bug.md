@@ -1,7 +1,7 @@
 # Review: HoverFocus idle CPU bug (blind spec review)
 
 **Filed:** 2026-11-27
-**Repo / branch:** `wilddog64/hoverfocus` / `v0.0.3` (head `a4244b6`)
+**Repo / branch:** `wilddog64/hoverfocus-private` / `v0.0.3` (head `a4244b6`)
 **Status:** ready for dispatch
 **Risk:** low (review only; no code changes)
 **Agent:** Neon (agy, `gemini-4-neon-high`), role review; Fable reviews the same text separately

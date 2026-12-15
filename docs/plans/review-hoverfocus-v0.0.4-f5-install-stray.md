@@ -2,7 +2,7 @@
 
 **Status:** REVIEW BRIEF — 2026-11-29 · reviewers: Fable, Neon (independent, blind)
 **Tracked:** hoverfocus (OOB repo), not a k3d-manager release.
-**Repo / branch:** `wilddog64/hoverfocus`, `main` (head `f6f4092`), read only
+**Repo / branch:** `wilddog64/hoverfocus-private`, `main` (head `f6f4092`), read only
 **Intent approved:** operator, 2026-11-29
 **Intent approval words:** "for 2 you can triage make install bug then have Fable and Neon review. after that have me to review intents"
 **Role:** review — change no files, run nothing that signals a process; your last message is the review. Do not read other reviewers' output.
@@ -54,7 +54,7 @@ FIXES). Under 500 words.
 **Tracked:** hoverfocus (OOB repo), not a k3d-manager release.
 **Fixes:** [`2026-11-25-hoverfocus-make-install-leaves-hand-started-copy-running.md`](../hoverfocus/bugs/2026-11-25-hoverfocus-make-install-leaves-hand-started-copy-running.md) (P2)
 **Approval:** operator 2026-11-29 — "for 2 you can triage make install bug then have Fable and Neon review. after that have me to review intents"
-**Repo / branch:** `wilddog64/hoverfocus`, task branch from a new `v0.0.4` branch cut from `main` (head `f6f4092`)
+**Repo / branch:** `wilddog64/hoverfocus-private`, task branch from a new `v0.0.4` branch cut from `main` (head `f6f4092`)
 **Risk:** low-medium (install path only; it signals a user process, so the pid selection must be exact)
 **Implementer:** Luna (codex, `gpt-6-luna`). **Verifier:** Claude, from `## Acceptance` only.
 **Filed:** 2026-11-29

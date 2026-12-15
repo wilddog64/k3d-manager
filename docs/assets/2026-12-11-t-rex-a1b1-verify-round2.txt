@@ -1,0 +1,55 @@
+# t-rex A1b-1 verify round 2 (Claude, m4-air, 2026-12-11) — candidate after correction resume 3, task commit b7af761c
+
+## Gates (clean env)
+== host m4-air.local Fri Dec 11 14:57:31 PST 2026 rustc 1.100.1 (20ddd0171 2026-11-25)
+fmt rc=0
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.21s
+clippy rc=0
+     Running unittests src/lib.rs (target/debug/build/t-rex/5999901d074c1670/out/t_rex-5999901d074c1670)
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+     Running unittests src/main.rs (target/debug/build/t-rex/9e31f19555a24430/out/t_rex-9e31f19555a24430)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/init.rs (target/debug/build/t-rex/a446be7ea8527c9a/out/init-a446be7ea8527c9a)
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+     Running tests/once.rs (target/debug/build/t-rex/56ab0dc3c989859b/out/once-56ab0dc3c989859b)
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.19s
+     Running tests/pane.rs (target/debug/build/t-rex/78ccbcdd69e76f4f/out/pane-78ccbcdd69e76f4f)
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 20.03s
+     Running tests/runtime.rs (target/debug/build/t-rex/a310c237f3d46403/out/runtime-a310c237f3d46403)
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/socket.rs (target/debug/build/t-rex/cb8f1ca731ad4ca2/out/socket-cb8f1ca731ad4ca2)
+test client_refuses_unsafe_dir_before_connecting ... FAILED
+test listen_creates_owner_only_socket_and_restores_umask ... FAILED
+thread 'client_refuses_unsafe_dir_before_connecting' (260747418) panicked at tests/socket.rs:102:5:
+thread 'listen_creates_owner_only_socket_and_restores_umask' (260747420) panicked at tests/socket.rs:29:32:
+test result: FAILED. 7 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+test rc=101
+advisories ok, bans ok, licenses ok, sources ok
+deny rc=0
+
+socket.rs 2 failures above = pre-existing A1a race (base 361b1b1 1/30, candidate 4/30; 6 clean reruns); docs/bugs/2026-12-11-trex-socket-test-counter-read-races-accept-thread.md
+
+## Mutants (18 checks, 16 mutants)
+CAUGHT                   N1a input written on connection thread :: stalled_pane_input_does_not_block_others applied=True ["thread 'stalled_pane_input_does_not_block_others' (260748897) panicked at tests/pane.rs:126:79:", 'error: test failed, to rerun pass `--t
+CAUGHT                   N1b lifecycle blocking send for pane_exited :: stalled_client_does_not_stall_reaping applied=True ["thread 'stalled_client_does_not_stall_reaping' (260758178) panicked at tests/pane.rs:391:5:", 'error: test failed, to rerun pass `--tes
+CAUGHT                   N1c unbounded writer channel :: stalled_client_does_not_stall_reaping applied=True ["thread 'stalled_client_does_not_stall_reaping' (260761207) panicked at tests/pane.rs:393:5:", 'error: test failed, to rerun pass `--test pane`']
+CAUGHT                   N1d omit closer on write timeout :: stalled_client_evicted_and_new_client_attaches applied=True ["thread 'stalled_client_evicted_and_new_client_attaches' (260764433) panicked at tests/pane.rs:126:79:", 'error: test failed, to rerun pas
+CAUGHT                   N2a whole snapshot in one frame :: snapshot_frames_never_exceed_max_frame applied=True ["thread 'snapshot_frames_never_exceed_max_frame' (260765072) panicked at tests/pane.rs:129:52:", 'error: test failed, to rerun pass `--test pane`']
+CAUGHT                   N2b input bytes to stderr :: pane_echoes_input applied=True ["thread 'pane_echoes_input' (260765914) panicked at tests/pane.rs:250:5:", 'error: test failed, to rerun pass `--test pane`']
+CAUGHT                   N2c echo payload in error msg :: unknown_and_malformed_messages_answered_not_fatal applied=True ["thread 'unknown_and_malformed_messages_answered_not_fatal' (260766603) panicked at tests/pane.rs:743:5:", 'error: test failed, to rerun p
+CAUGHT                   N3 vt100 default features on :: server::session::tests::osc_buffer_capped_at_1024 applied=True ["thread 'server::session::tests::osc_buffer_capped_at_1024' (260766950) panicked at src/server/session.rs:1037:9:", 'error: test failed, to
+CAUGHT                   N4a SIGUSR1 blocked in spawner thread :: child_signal_mask_empty_sigpipe_and_sighup_default applied=True ["thread 'child_signal_mask_empty_sigpipe_and_sighup_default' (260767477) panicked at tests/pane.rs:157:13:", 'error: test failed,
+CAUGHT                   N4b SIGHUP set to SIG_IGN :: child_signal_mask_empty_sigpipe_and_sighup_default applied=True ["thread 'child_signal_mask_empty_sigpipe_and_sighup_default' (260768016) panicked at tests/pane.rs:157:13:", 'error: test failed, to rerun pa
+CAUGHT                   N4c CLOEXEC cleared on listener :: child_sees_only_fds_0_to_2 applied=True ["thread 'child_sees_only_fds_0_to_2' (260768720) panicked at tests/pane.rs:157:13:", 'error: test failed, to rerun pass `--test pane`']
+CAUGHT                   N4d omit env_clear :: pane_env_fixed_and_scrubbed applied=True ["thread 'pane_env_fixed_and_scrubbed' (260769439) panicked at tests/pane.rs:157:13:", 'error: test failed, to rerun pass `--test pane`']
+CAUGHT                   N4e accept a second client :: second_client_refused applied=True ["thread 'second_client_refused' (260770085) panicked at tests/pane.rs:663:5:", 'error: test failed, to rerun pass `--test pane`']
+CAUGHT                   N5a skip SIGKILL escalation (t19) :: close_pane_escalates_to_sigkill applied=True ["thread 'close_pane_escalates_to_sigkill' (260774956) panicked at tests/pane.rs:624:5:", 'error: test failed, to rerun pass `--test pane`']
+CAUGHT                   N5a skip SIGKILL escalation (t20) :: sigterm_hangs_up_panes_and_cleans_up applied=True ["thread 'sigterm_hangs_up_panes_and_cleans_up' (260776204) panicked at tests/pane.rs:644:5:", 'error: test failed, to rerun pass `--test pane`']
+CAUGHT                   N5b skip reaping :: exited_pane_reaped_while_server_runs applied=True ["thread 'exited_pane_reaped_while_server_runs' (260777226) panicked at tests/pane.rs:607:5:", 'error: test failed, to rerun pass `--test pane`']
+CAUGHT                   N5c skip socket removal (t16) :: server_exits_after_last_pane_closes applied=True ["thread 'server_exits_after_last_pane_closes' (260778348) panicked at tests/pane.rs:584:5:", 'error: test failed, to rerun pass `--test pane`']
+CAUGHT                   N5c skip socket removal (t17) :: server_exits_when_idle_without_panes applied=True ["thread 'server_exits_when_idle_without_panes' (260778974) panicked at tests/pane.rs:590:5:", 'error: test failed, to rerun pass `--test pane`']
+tree restored: True
+
+## Pre-fix: base 361b1b1 't-rex serve' -> usage line rc=2; tests/pane.rs absent at base
+
+## Land: refused out-of-scope, only tests/fixtures/* (14 files; spec Files row is the directory 'tests/fixtures/', land needs full paths)

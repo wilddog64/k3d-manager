@@ -4,7 +4,7 @@
 **Tracked:** hoverfocus (OOB repo), not a k3d-manager release.
 **Source:** `docs/hoverfocus/ideas.md` row 2026-11-27 ("Restart HoverFocus" menu item)
 **Approval:** operator 2026-12-06 — "go with that" (to: "ship it in v0.0.4 with F5 and U3, dispatched right after U3 lands ... I'll write the spec, review it myself, and bring you its intents")
-**Repo / branch:** `wilddog64/hoverfocus`, task branch from `v0.0.4` (after U3 lands)
+**Repo / branch:** `wilddog64/hoverfocus-private`, task branch from `v0.0.4` (after U3 lands)
 **Risk:** low (new menu action; no change to focus, tap, install or launchd plist)
 **Implementer:** Luna (codex, `gpt-6-luna`). **Verifier:** Claude, from `## Acceptance` only.
 **Filed:** 2026-12-06

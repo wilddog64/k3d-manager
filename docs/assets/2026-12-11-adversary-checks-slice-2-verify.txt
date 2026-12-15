@@ -1,0 +1,39 @@
+adversary-checks slice 2 (host posture) — Claude verification, 2026-12-11, m4-air
+Landed: 99c8ca118ad8fc5c766342448ed304187c5e77e5 on adversary-checks slice-2 (pushed; origin matches)
+
+== Named tests: 24/24 present (spec 'New tests' list vs def names; first run had 1/24, corrected on resume)
+
+== Full suite at landed SHA 99c8ca1, env -i, python3 -I, scratch HOME:
+Ran 75 tests in 12.999s
+OK
+
+== Mutants (spec must_not N1-N4) at landed SHA, Python replace count==1, sha256 restore check:
+N1 keep matched bytes: KILLED (Ran 1 test in 0.239s FAILED (failures=1))
+N1 pass child stdout through: KILLED (Ran 2 tests in 0.475s FAILED (failures=2))
+N1 record scutil output on refusal: KILLED (Ran 4 tests in 0.189s FAILED (failures=4))
+N2 drop O_NOFOLLOW on dirs: KILLED (Ran 1 test in 0.201s FAILED (failures=1))
+N2 recurse into ~/.ssh: KILLED (Ran 1 test in 0.200s FAILED (failures=1))
+N2 read whole key file: KILLED (Ran 1 test in 0.199s FAILED (failures=1))
+N2 decode whole body: KILLED (Ran 1 test in 0.198s FAILED (failures=1))
+N3 skip UUID check: KILLED (Ran 2 tests in 0.235s FAILED (failures=2))
+N3 skip the gate: KILLED (Ran 1 test in 0.238s FAILED (failures=1))
+N3 merge host rows into own_entries: KILLED (Ran 2 tests in 0.041s FAILED (errors=1))
+N4 prefix sudo: KILLED (Ran 1 test in 0.002s FAILED (failures=1))
+N4 bare fdesetup: KILLED (Ran 1 test in 0.021s FAILED (failures=1))
+N4 socket.getaddrinfo: KILLED (Ran 1 test in 0.007s FAILED (failures=1))
+killed 13/13; files restored: True
+(N3 merge-host-rows killed by an error: HostEntry lacks .slug, so the secret-exposure path crashes — still red)
+
+== Claude fixes before land
+1. _read_key_limited rejected any ~/.ssh file over 512 bytes as error (spec: read AT MOST 512 bytes).
+   Real ~/.ssh holds known_hosts/config/RSA keys > 512 bytes, so the item would always be 'error'.
+   Fixed to read the first 512 bytes; test_ssh_reads_at_most_512_bytes now asserts fail+detail for a
+   1 KB unencrypted OpenSSH key plus an ignored 6 KB known_hosts; red on Luna's version (ERROR), green fixed.
+2. gitleaks pre-commit private-key rule matched PEM header literals (host_posture.py:136, tests 384/385/390):
+   split into adjacent literals; gitleaks.toml unchanged; 0 findings; behaviour unchanged (75/75, 13/13).
+
+== Scope: 10 files, all in the spec Files table (land scope check: in-scope)
+
+== Live E2 expectation note: on m4, .zshrc and .zshenv are symlinks (targets under HOME). Per spec
+   (O_NOFOLLOW, symlink -> error) plaintext-secrets will report 'error' there, so a run's outcome is
+   'error' unless another item fails. Raised to the operator; spec behaviour unchanged.

@@ -71,7 +71,7 @@ flowchart LR
 
 There are two inbound paths from Slack to the webhook:
 
-- **Slash commands** — user types `/cluster-up` etc. in any channel; Slack sends a form POST to the Cloudflare Worker which verifies and forwards.
+- **Slash commands** — user types `/cluster-up` etc. in any channel; Slack sends a form POST to the Cloudflare Worker which verifies and forwards. The Worker itself refuses `/cluster-down hostinger`, `/cluster-down hub`, `/cluster-up hostinger` and any `/cluster-resume` that is not exactly one of `aws`, `gcp`, `az` (ephemeral reply with the console command, nothing relayed). Each refusal is also reported, best effort and without waiting, to the webhook route `/api/v1/slack-refusal`, which can only write one denied audit line (command, reason code, provider word, channel and the Slack account); the typed text is never sent. If the report fails, the refusal reply is unchanged and no line is written. An older webhook answers 404 to the report and runs nothing, so either side may deploy first.
 - **Thread replies** — user types in an active job thread; Slack sends a `message` event via the Events API; the Worker forwards it to `/slack/events` on the webhook.
 
 The Worker's `ALLOWED_COMMANDS` set is the outer gate — anything else never reaches the
@@ -79,7 +79,7 @@ tunnel:
 
 ```js
 '/cluster-up' '/cluster-down' '/cluster-status' '/cluster-diagnose' '/cluster-refresh'
-'/cluster-resume' '/cleanup-stale-sandbox' '/argocd-upgrade' '/ask-docs'
+'/cluster-resume' '/cleanup-stale-sandbox' '/argocd-upgrade' '/ask-docs' '/papercut'
 '/hermes-auth' '/k3dm' '/ask' '/claude' '/gemini' '/codex'
 ```
 
@@ -140,6 +140,7 @@ target's own `min_role`). A request below the floor is a 403 **and** an audit re
 | `POST` | `/api/v1/argocd-upgrade` | `admin` | ArgoCD label-patch workflow (`chart_version`, stage: `acg` \| `infra`) |
 | `POST` | `/api/v1/ask` | `reader` | AI agent question (claude / gemini / codex) → Slack |
 | `POST` | `/api/v1/ask-docs` | `reader` | Bounded documentation Q&A → Slack |
+| `POST` | `/api/v1/papercut` | `admin` | Store a cleaned phone note; generic confirmation |
 | `POST` | `/slack/events` | (Slack-signed) | Slack Events API — thread replies, URL verification |
 | `GET`  | `/api/v1/health` | `reader` | JSON smoke-test report (used by `bin/cluster-status`) — includes Pushgateway |
 | `GET`  | `/api/v1/test-runs/latest` | `reader` | latest recorded test run |

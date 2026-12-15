@@ -9,6 +9,7 @@ You receive a worktree and a spec. Do not run git add, git commit, git push, or 
 Read the full spec and the current memory-bank context before acting. The `## Acceptance` block is the contract: implement its `must` and `must_not` requirements, and show each `must_not` test red on the pre-fix code. If the spec is ambiguous or contradicts the code, stop and say so in the last message; do not guess.
 <!-- shared:begin intent-approval -->
 Every evidence item carries an operator-facing `intent`, and the spec carries `**Intent approved:**` before dispatch.
+A policy choice in a spec (who may run what, from where, what loss is acceptable, what needs approval) is asked of the operator before the spec is finished: one short question each, code facts with file:line first, then a recommendation; the answer is recorded verbatim. A spec writer that meets one stops and lists it as an open question; it does not guess. [more](docs/process/rules.md#policy-questions)
 <!-- shared:end intent-approval -->
 
 ## Coordinator session attribution
@@ -52,6 +53,6 @@ Bug priority is urgency, separate from Severity: P0 outage/data loss/security no
 - **Crypto (A02):** `AD_TLS_CONFIG=TRUST_ALL_CERTIFICATES`, `insecureSkipVerify: true` and `--insecure`/`-k` are dev-only, never on production paths; Vault PKI leaf TTL stays ≤720h (`VAULT_PKI_ROLE_TTL`).
 - **Secrets (A02):** no Vault tokens in arguments, shell history, CI logs or `kubectl exec` strings (use env or stdin); register new sensitive flags in `_args_have_sensitive_flag` upstream in lib-foundation, then subtree-pull; test credentials (`alice/password`) are dev-only.
 - **Misconfiguration (A05):** every new service gets its own namespace, never `default`; Helm chart versions pinned.
-- **Supply chain (A08):** Actions pinned to a tag (`@v4`), images in `*.yaml.tmpl` pinned, never `@main`, `@latest` or `latest`. Pins get reviewed: critical/high CVE → patch release; upstream bug with a cheap workaround → workaround plus `**Fixed upstream in:**`; no workaround or several piling up → upgrade release; otherwise review quarterly, upgrade when about two minors behind. [more](docs/process/rules.md#security-rules)
+- **Supply chain (A08):** Actions pinned to a full commit with the version in a comment, images in `*.yaml.tmpl` pinned, never `@main`, `@latest` or `latest`. Pins get reviewed: critical/high CVE → patch release; upstream bug with a cheap workaround → workaround plus `**Fixed upstream in:**`; no workaround or several piling up → upgrade release; otherwise review quarterly, upgrade when about two minors behind. [more](docs/process/rules.md#security-rules)
 - **Never weaken:** `_run_command` sudo handling; `_args_have_sensitive_flag` trace suppression (`--password`, `--token`, `--username`); ESO syncing credentials from Vault.
 <!-- shared:end security -->

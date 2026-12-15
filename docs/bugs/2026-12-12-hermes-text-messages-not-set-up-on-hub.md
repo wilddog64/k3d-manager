@@ -1,0 +1,48 @@
+# Hermes cannot send any text message from the hub, and says nothing about it
+
+**Status:** OPEN — captured, not triaged
+**Priority:** P2 (proposed; Neon classifies)
+**Introduced by:** unknown
+**Should have been caught by:** live check
+**Introducing change reviewed:** unknown
+**Triage:** patch → v1.50.0 (Claude's reading of the answers below; the operator did not name the release)
+**Branch:** `k3d-manager-v1.50.0`
+**Prior art:** `docs/plans/v1.34.0-hermes-sms-pager.md` (grep) — the feature's plan; no bug doc found by slug or keyword; `make find-similar-docs` not run
+
+## What happened
+
+Found 2026-12-12 while answering the operator's question about a text for repair requests. Read-only presence checks on the hub, no values read.
+
+- The two text-message items that `docs/guides/hermes.md` (SMS pager) says must be added by hand are absent on the hub. Control: the other Hermes
+  items checked the same way, such as the approval and audit ones, are present. The shared mail password is present.
+- `send_sms` (`scripts/lib/hermes/pager.py:27-33`) returns `False` when any item is missing. `deliver` then drops the text, but it has already
+  counted it against the daily budget. Nothing is logged.
+- The guide documents that the pager is off until the items exist. Nothing reports that it is off.
+- No page was lost in the hub log that is still kept: 0 polls had a page to send.
+
+Effect: a dead webhook, a stuck sensor, a failing Hermes job or a new critical security alert would reach Slack only.
+
+## Fix options (for triage)
+
+1. Operator adds the two items at the hub's prompt (guide, SMS pager).
+2. Use the iMessage helper that power watch uses (`bin/k3dm-imessage-notify`); its recipient item is present on the hub. Not proven from Hermes on
+   the hub: macOS may ask for permission first.
+3. Report once in Slack when a text could not be sent.
+
+## Operator decisions (2026-12-12)
+
+Asked by Claude, with recommendations: (1) iMessage or the email-to-text route; (2) no texts 11 PM to 7 AM, a repair still waiting at 7 is texted
+then, with hub-restart and webhook repairs texting at any hour; (3) one text when a repair is offered, one reminder after 4 hours, then no more;
+(4) Hermes's other urgent alerts (webhook down, stuck check, Hermes job failing, new security alerts) use the same route.
+
+Operator, verbatim: "1. iMessage for sure 2. Only day time 3, and 4 as you recommeded"
+
+Reading for the spec:
+
+- Route: iMessage only.
+- **No text of any kind from 11 PM to 7 AM hub local time.** "Only day time" replaces the recommended exceptions for hub-restart and webhook repairs,
+  and it also covers the urgent alerts of point 4. At 7 AM, what is still open is texted; what has cleared is not. Slack is unchanged at night.
+- One text per offered repair and one reminder 4 hours later if it is still waiting. Approval stays in Slack; a reply to a text is never an approval.
+
+The spec is written after the fix in `2026-12-12-hermes-withdraws-repair-and-says-resolved-while-fault-remains.md` is specified, because both change
+`bin/k3dm-hermes`. These answers do not approve evidence intents or a dispatch.

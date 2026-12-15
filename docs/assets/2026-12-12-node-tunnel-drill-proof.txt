@@ -1,0 +1,85 @@
+# Node-tunnel drill proofs P1-P3 — captured by Claude, read-only, on the hub (m5-air.local), 2026-12-12T15:01Z
+# Fields selected explicitly: `k3d cluster list -o json` and a full `docker inspect` both carry each node's env,
+# which holds the k3s join token. Never print either raw.
+
+== P1 k3d version / docker
+k3d version v5.9.0
+k3s version v1.35.5-k3s1 (default)        # k3d's default image; the drill pins rancher/k3s:v1.32.0-k3s1 instead
+docker server 29.8.2
+
+== P1 `k3d cluster create --help` (flags the drill uses)
+ -a, --agents int Specify how many agents you want to create
+ -i, --image string Specify k3s image that you want to use for the nodes
+ --k3s-arg ARG@NODEFILTER[;@NODEFILTER] Additional args passed to k3s command (Format: ARG@NODEFILTER[;@NODEFILTER])
+ --kubeconfig-switch-context Directly switch the default kubeconfig's current-context to the new cluster's context (requires --kubeconfig-update-default) (default true)
+ --kubeconfig-update-default Directly update the default kubeconfig with the new cluster's context (default true)
+ --no-lb Disable the creation of a LoadBalancer in front of the server nodes
+ -s, --servers int Specify how many servers you want to create
+ --timeout duration Rollback changes if cluster couldn't be created in specified duration.
+ --wait Wait for the server(s) to be ready before returning. Use '--timeout DURATION' to not wait forever. (default true)
+# Both kubeconfig flags default to TRUE: the drill must pass =false for both (child A item 1 does).
+
+== P2 `k3d cluster list -o json` shape (keys only; values other than names omitted)
+top level: JSON array of clusters
+cluster keys: ['InitNode', 'agentsCount', 'agentsRunning', 'hasLoadbalancer', 'imageVolume', 'name', 'network', 'nodes', 'serversCount', 'serversRunning']
+name: k3d-cluster serversRunning: 1 agentsRunning: 3
+node keys (first 12): ['Cmd', 'ExtraHosts', 'GPURequest', 'IP', 'K3dEntrypoint', 'Memory', 'Networks', 'State', 'agentOpts', 'created', 'env', 'image']
+node names: k3d-k3d-cluster-serverlb (role loadbalancer), k3d-k3d-cluster-agent-{0,1,2} (agent), k3d-k3d-cluster-server-0 (server)
+# `.[].name` is the cluster name, so `jq -e --arg n "$drill_cluster" 'any(.[]; .name == $n)'` is correct.
+# Container naming: k3d-<cluster>-agent-<n> / -server-<n> / -serverlb.
+
+== P3 docker inspect (selected fields) on k3d-k3d-cluster-agent-0
+name=/k3d-k3d-cluster-agent-0 image=rancher/k3s:v1.32.0-k3s1 label.k3d.cluster=k3d-cluster label.k3d.role=agent startedAt=2026-12-10T19:54:51.36081796Z restartPolicy=unless-stopped
+
+== P5 k3s source at the pinned tag: how the server reaches an agent's kubelet
+# Fetched by Claude 2026-12-12: gh api repos/k3s-io/k3s/contents/pkg/daemons/control/tunnel.go?ref=v1.32.0+k3s1 (289 lines)
+# dialBackend (:194-260), excerpts:
+#   if n.IsReservedPort(port) { toKubelet = true; useTunnel = true }          # kubelet port on a node CIDR (:205-208)
+#   } else if toKubelet {
+#       // Dial remote kubelet via the loopback address, the remotedialer client
+#       // will ensure that it hits the right local address.
+#       addr = net.JoinHostPort(t.config.Loopback(false), port)               # :232-235
+#   if conn, err := dialContext(ctx, "tcp", addr); err != nil {
+#       if toKubelet && strings.HasPrefix(err.Error(), "failed to find Session for client") {
+#           // Don't have a session ... reject the connection.
+#           return conn, err                                                   # :244-247
+#       }
+#       // any other error is ignored; fall back to to dialing directly.
+#   return defaultDialer.DialContext(ctx, "tcp", addr)                        # :259 (addr is now the SERVER's loopback)
+# Consequences for the drill:
+#  1. The agent-side dial is to 127.0.0.1:<kubelet port> inside the agent, never to the InternalIP: an agent OUTPUT
+#     rule on -d <InternalIP> --dport 10250 cannot match (Fable review A-B3, confirmed).
+#  2. A reject at the agent's loopback is "any other error": the server falls back to dialing 127.0.0.1:10250 on
+#     ITSELF, i.e. the server node's own kubelet, so /healthz through the proxy may succeed (false healthy).
+#  3. Only a missing tunnel session ("failed to find Session for client") is rejected without fallback; that is the
+#     dead-tunnel incident shape. A faithful fault removes the agent's tunnel session, not the kubelet port.
+# Final proof of the chosen fault is the live drill run (E2); the fidelity gate returns INCONCLUSIVE if it is wrong.
+
+== P6 k3s agent tunnel, server tunnel and remotedialer at the pinned tag: what a faithful "dead tunnel, Ready node" fault must do
+# Fetched by Claude 2026-12-12 (public source, read-only): gh api 'repos/k3s-io/k3s/contents/<path>?ref=v1.32.0%2Bk3s1' -q .content | base64 -d
+# 6a. pkg/agent/tunnel/tunnel.go @ v1.32.0+k3s1
+#   :408   wsURL := fmt.Sprintf("wss://%s/v1-"+version.Program+"/connect", address)          # the tunnel is ONE websocket from the agent to the SUPERVISOR address
+#   :490-496 for _, address := range proxy.SupervisorAddresses() { ... a.connect(ctx, wg, address, tlsConfig) }   # supervisor = the server, port 6443 (same port the apiserver answers on)
+#   :433-451 for { err := remotedialer.ConnectToProxyWithDialer(...); ... if err != nil && !errors.Is(err, context.Canceled) { logrus...Error("Remotedialer proxy error; reconnecting..."); time.Sleep(endpointDebounceDelay) } ... }
+#   :41    endpointDebounceDelay = time.Second                                              # the agent re-dials every ~1 s, so a fault must keep refusing new connections, not just drop the old one
+#   :461-478 isKubeletOrStreamPort / dialContext: a request for 127.0.0.1:<kubelet port> is dialled at the agent's own kubelet bind address   # the agent side never dials the InternalIP (confirms P5)
+# 6b. pkg/daemons/control/tunnel.go @ v1.32.0+k3s1
+#   :45-56 authorizer: clientKey = TrimPrefix(user.GetName(), "system:node:")                # the session key is the node name
+#   :238-247 dialContext := t.server.Dialer(nodeName); on error "failed to find Session for client" and toKubelet: return conn, err   # no session -> rejected, no fallback -> serveConnect :166-171 -> SendError(..., 502)  (the incident text)
+# 6c. rancher/remotedialer v0.4.1 (k3s go.mod:127 at the tag)
+#   session_manager.go:87  fmt.Errorf("failed to find Session for client %s", clientKey)
+#   types.go:6-7           PingWaitDuration = 60s ; PingWriteInterval = 5s                  # the server pings each session every 5 s; an unanswered/lost session can linger up to 60 s
+#   client.go:60,68        defer ws.Close() ; defer session.Close()                         # the agent drops its session when its websocket errors
+# 6d. The Ready condition. pkg/daemons/control/server.go:98-138 (@ same tag): the controller-manager args are a fixed map plus cfg.ExtraControllerArgs; k3s sets no node-monitor-grace-period.
+#     pkg/cli/cmds/server.go:171 flag name "kube-controller-manager-arg" (passed with k3d as --k3s-arg '--kube-controller-manager-arg=...@server:0').
+#     kubernetes v1.32.0 cmd/kube-controller-manager/app/options/nodelifecyclecontroller.go:41 flag "node-monitor-grace-period" (how long a silent node keeps its last Ready status before the controller marks it Unknown).
+# Conclusions the fault design rests on:
+#  1. The tunnel session and the kubelet's API heartbeats both end at server:6443. No port, address or path separates them on the wire (TLS), so there is no selective network cut. Cutting agent -> server:6443 removes the session AND stops the heartbeats.
+#  2. A node whose heartbeats stop keeps Ready=True only until the controller-manager's grace period passes. The drill therefore starts its throwaway cluster with node-monitor-grace-period=15m on the server, so the node stays Ready for the whole run (it is a stale Ready, not a live one; the watchdog reads only the status).
+#  3. Cutting with REJECT --reject-with tcp-reset on the agent's OUTPUT to <server InternalIP>:6443, but letting RST packets through (! --tcp-flags RST RST): new dials are refused, the established websocket is reset locally on its next write, and the agent kernel's RST in answer to the server's next ping (<= 5 s, types.go:7) reaches the server and ends the session. If an RST did not get through, the session would linger up to 60 s (types.go:6) and a dial would hang (healthz "slow", not the 502), which the fidelity gate would catch as INCONCLUSIVE.
+# NOT proven by source (owed to the live run E2, each caught by the fidelity gate as INCONCLUSIVE or by the drill as FAIL): that REJECT in OUTPUT resets the local socket as described; that iptables exists and works in the agent container (P4); that docker restart discards the rule.
+
+== P7 k3d cluster create --help, --api-port (read-only local CLI help; NOT the P1 host)
+# Captured by Claude 2026-12-12 on m4-air.local, k3d v5.8.3 (P1 was m5-air.local, k3d v5.9.0); re-confirm on the machine that runs the drill:
+#       --api-port [HOST:]HOSTPORT   Specify the Kubernetes API server port exposed on the LoadBalancer (Format: [HOST:]HOSTPORT)   Example: `k3d cluster create --servers 3 --api-port 0.0.0.0:6550`
+# The drill uses --api-port 127.0.0.1:6559 so the throwaway API is not published on all interfaces (the hub template pins hostIP 127.0.0.1, scripts/etc/cluster.yaml.tmpl:9).

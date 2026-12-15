@@ -24,12 +24,13 @@ MARKERS = {"hermes": Path.home() / ".k3dm/hermes/heartbeat.timestamp",
 WEBHOOK_URL = "http://127.0.0.1:7443/api/v1/health?quick=1"
 WEBHOOK_TIMEOUT_SECONDS = 15
 LISTENER_RE = re.compile(r"(127\.0\.0\.1|\[::1\]):(\d+) \(LISTEN\)")
+LSOF = "/usr/sbin/lsof"
 
 
 def _run(argv, runner=subprocess.run):
     uid = str(os.getuid())
     allowed = [["launchctl", "print", f"gui/{uid}/{label}"] for label in LABELS.values()]
-    allowed.append(["lsof", "-nP", "-iTCP", "-sTCP:LISTEN", "-a", "-c", "cloudflared"])
+    allowed.append([LSOF, "-nP", "-iTCP", "-sTCP:LISTEN", "-a", "-c", "cloudflared"])
     if argv not in allowed:
         raise ValueError("command is not allowlisted")
     return runner(argv, capture_output=True, text=True, timeout=5, check=False)
@@ -83,7 +84,7 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 def _connector(runner=_run, opener=None):
     try:
-        result = runner(["lsof", "-nP", "-iTCP", "-sTCP:LISTEN", "-a", "-c", "cloudflared"])
+        result = runner([LSOF, "-nP", "-iTCP", "-sTCP:LISTEN", "-a", "-c", "cloudflared"])
     except (subprocess.TimeoutExpired, OSError):
         return None, None, None
     if result.returncode:

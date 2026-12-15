@@ -29,3 +29,21 @@
 2. An Alertmanager inhibit rule: TargetDown{job="federate-acg"} inhibited while a "no sandbox" signal is present.
 3. Teardown and expiry create a silence for it; `acg-up` expires that silence. (Weakest: missed when a sandbox
    expires on its own.)
+
+## Recurrence — 2026-12-11 (Claude, read-only, hub m5-air, ~03:50-04:00Z 12-12)
+
+Operator forwarded the Alertmanager email (Dec 11 6:16 PM PT): every `federate-acg` target down since Dec 10 12:06 PM PT.
+Same cause as above: the ACG sandbox is gone, the federation link is only the first thing to notice.
+
+- Prometheus target `federate-acg` `http://host.internal:19190/federate`: `down`, last error
+  `dial tcp 0.250.250.254:19190: connect: connection refused` (m5's address as seen from OrbStack; nothing listens on
+  19190, the `bin/cluster-up` port-forward died with the sandbox). No ServiceMonitor or Probe exists for it: the job is
+  in `additional-scrape-configs.yaml` (`kube-prometheus-stack-values.yaml:47-60`), so the suggested
+  `get servicemonitor,probe` and log greps return nothing; Prometheus does not log failed scrapes.
+- `kubectl --context ubuntu-k3s get nodes`: client timeout awaiting headers (API server address does not answer).
+- Sandbox SSH port 22: no answer; local sandbox tunnel `127.0.0.1:16443` (autossh still running): no answer.
+- `acg-extend-failure-*-missing_extend_button.png` every ~30 min from Dec 10 21:55 PT: the extend watcher found no
+  sandbox to extend.
+
+Second episode of the same daily email (first 2026-11-11 to 11-18+). Still P3 by its own terms; the fix options above
+stand. The email arriving 30 h after the outage is the 24 h `repeat_interval`, not a new event.

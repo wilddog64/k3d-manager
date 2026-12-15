@@ -647,6 +647,28 @@ STUB
   [[ "$output" == *'_vault_kv_exists "ldap/admin"'* ]]
 }
 
+@test "the LDAP user step stops on an unknown answer and does not change a password" {
+  local helper="${BATS_TEST_TMPDIR}/ldap-vault-branch.sh" puts="${BATS_TEST_TMPDIR}/ldap-password-writes" continued="${BATS_TEST_TMPDIR}/ldap-continued"
+  [[ "${BATS_TEST_TMPDIR}" == *"bats"* || -n "${BATS_TEST_TMPDIR}" ]]
+  sed -n '/^      if _vault_kv_exists .*_ldap_user_vault_path/,/^      if printf/p' "${CLUSTER_UP_FILE:-bin/cluster-up}" | sed '$d' >"${helper}"
+  [ -s "${helper}" ]
+  [[ "${helper}" == "${BATS_TEST_TMPDIR}"/* ]]
+  run env LDAP_PUT_LOG="${puts}" LDAP_CONTINUED="${continued}" bash -c '
+    _ldap_user_vault_path=keycloak/users/admin
+    _vault_kv_exists() { return 2; }
+    _err() { printf "%s\\n" "$*" >&2; }
+    _vault_kv_get_field() { printf old-password; }
+    openssl() { printf new-password; }
+    _vault_kv_put() { printf "%s\\n" "$*" >>"$LDAP_PUT_LOG"; }
+    source "$1"
+    printf continued >"$LDAP_CONTINUED"
+  ' bash "${helper}"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"keycloak/users/admin"* ]]
+  [ ! -e "${puts}" ]
+  [ ! -e "${continued}" ]
+}
+
 @test "acg-up verifies every LDAP password before checkpointing the seed" {
   run grep -nF 'ldapwhoami -x -H ldap://localhost:1389' bin/cluster-up
   [ "$status" -eq 0 ]

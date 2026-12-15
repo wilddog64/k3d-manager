@@ -810,6 +810,7 @@ def test_slack_config_notification_is_called_by_poll_cycle(monkeypatch, tmp_path
     monkeypatch.setattr(module, "_file_app_health_bugs", lambda *_: None)
     monkeypatch.setattr(module, "_publish_status", lambda *_: None)
     monkeypatch.setattr(module, "_push_kine_metrics", lambda *_: None)
+    monkeypatch.setattr(module, "_push_public_endpoints", lambda *_: None)
     monkeypatch.setattr(module, "_publish_health_metrics", lambda *_: None)
     command_attempts = []
     def blocked_command(args, *_args, **_kwargs):

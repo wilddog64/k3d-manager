@@ -234,6 +234,10 @@ _DIAG_PATHS=(
   /opt/homebrew
 )
 
+_ASK_RAW_API_PATHS=(
+  /api/v1/namespaces/secrets/services/vault:8200/proxy/v1/sys/seal-status
+)
+
 _canon() {
   local candidate="$1" resolved
   if resolved="$(realpath -m -- "$candidate" 2>/dev/null && printf '\034')"; then
@@ -286,7 +290,17 @@ for _p in "${K3DM_REPO}" "${SHOPPING_CARTS_ROOT}" /tmp /var/tmp /proc /sys "${_D
   fi
 done
 
-_scope_text="$(printf '%s' "$CMD" | tr '\n\r' '  ' | sed "s/[;|&()<>\"'=]/ /g")"
+_ask_raw_cmd=""
+if [[ $# -eq 2 && "$1" == "-c" ]]; then
+  _ask_raw_cmd="$2"
+fi
+_scope_src="$CMD"
+for _raw_path in "${_ASK_RAW_API_PATHS[@]}"; do
+  if [[ "$_ask_raw_cmd" == "kubectl get --raw $_raw_path" || "$_ask_raw_cmd" == "kubectl --context k3d-k3d-cluster get --raw $_raw_path" ]]; then
+    _scope_src="-c"
+  fi
+done
+_scope_text="$(printf '%s' "$_scope_src" | tr '\n\r' '  ' | sed "s/[;|&()<>\"'=]/ /g")"
 read -r -a _tokens <<< "$_scope_text"
 for _token in "${_tokens[@]}"; do
   if [[ "$_token" == ~* ]]; then

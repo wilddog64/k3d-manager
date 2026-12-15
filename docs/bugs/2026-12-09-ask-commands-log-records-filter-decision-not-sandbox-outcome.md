@@ -1,11 +1,13 @@
 # ask-commands.log records the filter's decision, not the outcome: sandbox-denied commands show as `allowed`
 
-**Status:** OPEN — captured, not triaged
+**Status:** OPEN — captured, triaged 2026-12-13
 **Priority:** P3 (proposed; Neon classifies) — audit accuracy (A09); the sandbox still denies, the log just does not say so
 **Introduced by:** 592b6e29 (the /ask command audit log; it logs before exec by design)
 **Should have been caught by:** spec
 **Introducing change reviewed:** yes (Neon)
-**Waiting on:** operator decision — since 2026-12-09
+**Triage:** carry → v1.51.0 — operator, groom 2026-12-13 ("go with your suggestion")
+**Branch:** k3d-manager-v1.51.0
+**Waiting on:** dispatch — since 2026-12-13
 **Prior art:** docs/bugs/2026-12-07-ask-allowed-commands-not-audited.md (grep of docs/bugs for ask-commands.log + outcome/exit code) — read, the fix that created the log (LIVE-VERIFIED); this is a gap in what it records, not a recurrence. Similarity pass not run (embeddings credential rc 36).
 
 ## What happened

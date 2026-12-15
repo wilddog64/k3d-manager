@@ -1,7 +1,7 @@
 # Bug: HoverFocus uses ~55% CPU while idle — the menu-bar icon's appearance observer and its redraw feed each other
 
 **Status:** LIVE-VERIFIED — hoverfocus `6bd845c` (C1, Claude-verified offline); live idle budget PASS on m4 2026-11-27 (C-E2); C-E3 PASS, light/dark icon check PASS 2026-11-29 (operator: icon clearly visible in Light and in Dark)
-**Fix commit:** 6bd845c (wilddog64/hoverfocus, branch v0.0.3)
+**Fix commit:** 6bd845c (wilddog64/hoverfocus-private, branch v0.0.3)
 **Live evidence:** 2026-11-29 · run operator-c-e3-icon · env m4-air-macos-26.5.2 · scenario light-dark-icon-switch · commit 6bd845c · proves fix
 **Priority:** P1 (proposed after control; reviews Fable + Neon: release blocker — degraded battery/heat; no workaround except quitting HoverFocus — `focusIndicator` off and a relaunch do not help)
 **Introduced by:** hoverfocus `87322d6` (M1b app shell, 2026-11-22: `effectiveAppearance` observer → `updateIcon`), shipped in v0.0.1 and v0.0.2; secondary cost from the M1a 50 ms tick `4cbd377`

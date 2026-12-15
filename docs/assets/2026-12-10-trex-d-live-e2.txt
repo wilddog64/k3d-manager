@@ -1,0 +1,31 @@
+artifact: t-rex@654e87e2 release build (cargo build --release --locked, 2026-12-10 13:26 PST)
+environment: m4, macOS 26.5.2, umask 022; real config moved aside and restored by an EXIT trap
+command: bash scratchpad/trex-d-live.sh (operator, ~21:26Z): --once, init, cat, init again, --once; mode recheck by Claude: t-rex init --config $TMP/new/t-rex/sources.json then /usr/bin/stat -f '%Lp'
+rc: 0
+---
+== 1. t-rex --once with no config
+Agents
+nothing running
+Needs you
+nothing waiting
+No sources configured. Run 't-rex init' to create /Users/<user>/.config/t-rex/sources.json, then add a source.
+exit=0
+== 2. t-rex init
+Created /Users/<user>/.config/t-rex/sources.json
+Next: add a source (see README "Write a source"), e.g. {"name":"example","argv":["/absolute/path/to/source"]}
+exit=0
+== 3. mode (script used GNU stat by PATH order and printed fs info; redone below)
+== 4. content
+{"sources":[]}
+== 5. t-rex init again
+init: /Users/<user>/.config/t-rex/sources.json already exists; not changed
+exit=1
+== 6. t-rex --once with the empty config
+Agents
+nothing running
+Needs you
+nothing waiting
+No sources configured. Add a source to /Users/<user>/.config/t-rex/sources.json.
+exit=0
+== restored your config   (afterwards: -rw------- sources.json, source k3d-manager intact)
+mode recheck (Claude, same build, umask 022): 700 new, 700 new/t-rex, 600 new/t-rex/sources.json

@@ -530,7 +530,7 @@ for filename,key in (("grafana-dashboard-agent-dispatch.yaml","agent-dispatch.js
       if field=="options" and panel["id"]==48:
         continue
       # agent-audit: allow panel 58 targets exempt; the category!="" filter is pinned in the Codex API cost test
-      if panel["id"]==12 or (field=="targets" and panel["id"] in (54,56,58)):
+      if panel["id"]==12 or (field=="targets" and panel["id"] in (54,55,56,58)):
         continue
       if field=="options" and panel["type"]=="bargauge":
         new={k:v for k,v in (new or {}).items() if k not in ("orientation","namePlacement","minVizHeight","text")} or None
@@ -560,11 +560,11 @@ for panel_id in (54,56):
     assert p["options"]["minVizHeight"]>=36,p["options"]
     assert p["options"]["namePlacement"]=="top"
     expected={54:[
-      'topk(8, sum by (repo, mode) (k3dm_codex_untracked_sessions{window="$window"}))',
-      '(sum(sum by (repo, mode) (k3dm_codex_untracked_sessions{window="$window"})) - sum(topk(8, sum by (repo, mode) (k3dm_codex_untracked_sessions{window="$window"})))) > 0'],
+      'topk(8, sum by (repo, mode) (k3dm_codex_untracked_sessions{window="$window",repo!="other"}))',
+      '(sum(k3dm_codex_untracked_sessions{window="$window"}) - (sum(topk(8, sum by (repo, mode) (k3dm_codex_untracked_sessions{window="$window",repo!="other"}))) or vector(0))) > 0'],
       56:[
-      'topk(8, sum by (repo) (k3dm_codex_tokens{window="$window"}))',
-      '(sum(sum by (repo) (k3dm_codex_tokens{window="$window"})) - sum(topk(8, sum by (repo) (k3dm_codex_tokens{window="$window"})))) > 0']}[panel_id]
+      'topk(8, sum by (repo) (k3dm_codex_tokens{window="$window",repo!="other"}))',
+      '(sum(k3dm_codex_tokens{window="$window"}) - (sum(topk(8, sum by (repo) (k3dm_codex_tokens{window="$window",repo!="other"}))) or vector(0))) > 0']}[panel_id]
     assert [t["expr"] for t in p["targets"]]==expected
     assert p["targets"][1]["legendFormat"]=="other"
 row=[by_id[i] for i in (54,55,56,57)]
@@ -1210,10 +1210,11 @@ panels=json.loads("\n".join(line[4:] for line in text.split("  agent-activity.js
 by_title={p["title"]:p for p in panels}
 for title,group,metric,legend in (("Codex untracked by repo","repo, mode","k3dm_codex_untracked_sessions","{{repo}} {{mode}}"),("Tokens by repo","repo","k3dm_codex_tokens","{{repo}}")):
     panel=by_title[title]
-    base=f'sum by ({group}) ({metric}{{window="$window"}})'
+    base=f'sum by ({group}) ({metric}{{window="$window",repo!="other"}})'
     named,other=panel["targets"]
     assert named["expr"]==f'topk(8, {base})' and named["legendFormat"]==legend and named["instant"]
-    assert other["expr"]==f'(sum({base}) - sum(topk(8, {base}))) > 0'
+    raw=f'{metric}{{window="$window"}}'
+    assert other["expr"]==f'(sum({raw}) - (sum(topk(8, {base})) or vector(0))) > 0'
     assert other["legendFormat"]=="other" and other["instant"]
     assert panel["gridPos"]["h"]>=5 and panel["options"]["namePlacement"]=="top"
 PYTEST
@@ -1698,7 +1699,7 @@ for panel in panels:
         normalized.pop('transformations', None)
     content.append(normalized)
 digest = hashlib.sha256(json.dumps(content, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
-assert digest == '0c9000fd40a49743831a416aca47f0e9e6674280b3882bf23d8e819b69cc1d7f', 'panel content changed'
+assert digest == '31dd0e9674b3e49832485bfa14144e58471feef2a6dd998900bb4282157df0e6', 'panel content changed'
 by_id = {panel['id']: panel for panel in panels}
 for pid, x in ((53, 0), (58, 8), (83, 16)):
     assert by_id[pid]['gridPos'] == {'h': 6, 'w': 8, 'x': x, 'y': 20}, (pid, by_id[pid]['gridPos'])

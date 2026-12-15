@@ -52,6 +52,14 @@ moved and are not copied here.
   fired (2026-12-05: 70 `inbox` rows never decided, no row past `kept (2×)`). Each grooming increments every kept
   row's count, gives every `inbox` row a decision, and checks before committing that no `inbox` row older than the
   grooming remains and no `kept (4×)` row survives without a new reason written into the row.
+- **Planning load (operator, 2026-12-13: "go with your suggestion").** Plan at most one heavy and one medium piece of
+  work at a time, and keep only one project in design at a time. Any plan moved into a release names the plan it moves
+  out, in the same edit. Why: on 2026-12-13 v1.51.0 held six plans and v1.52.0 seven, from "moved in" notes that
+  displaced nothing.
+- **Review rounds are capped (operator, 2026-12-13: "approved").** After two failed reviews of one spec, stop. Claude lists
+  what is still open, and the operator decides each item (fix now, accept, or a follow-up spec), or Claude splits the
+  spec. After three worker stops on one dispatch, Claude rechecks the whole spec against the current code before the next
+  resume. One spec-writing helper at a time unless the work is urgent.
 
 **Blocked on (operator, 2026-11-12):** each grooming records, per open-release plan and queued bug batch, what it is blocked on (`nothing`, `intent`, `dependency`, `file overlap`, `operator input`, `review`) and batches every operator ask into one list, so asks are answered at grooming instead of mid-week. Steps in `/release-groom`.
 
@@ -203,6 +211,21 @@ The whole ladder (spec, worker, gate rerun, pre-fix red, verifier, blind review,
 
 Kept verbatim in `CLAUDE.md` (shared `intent-approval` block).
 
+<a id="policy-questions"></a>
+### Policy questions before the spec is finished
+
+- **Ask policy first (operator, 2026-12-12).** When a spec contains a policy choice (who may run a command, from which
+  surface, what is throwaway versus durable, what loss is acceptable, which actions need an approval click), Claude asks
+  the operator before finishing the spec: one short question per choice, the code facts first (file:line, what the
+  command actually does), then a recommendation. The operator's answer is recorded verbatim on the spec. A writer or
+  reviewer agent that meets an unanswered policy choice lists it under open questions and does not guess. Specs whose
+  policy is already settled (regexes, test fixes, docs) keep the usual intent-only approval.
+- Precedent: the Slack admin-command P1 fix (`docs/bugs/2026-12-12-slack-bot-runs-admin-commands-from-any-app-posting-as-operator.md`).
+  Seven questions answered with code facts (what `kill` can stop, what Hostinger `cluster-up` and `cluster-refresh` do, ACG
+  is throwaway, the Cloudflare Free plan) shrank the design from an Approve card on every destructive command to three
+  command classes. Operator: "this time, we have more interactive than bline approval" and "that's a good pattern we
+  should execurise".
+
 <a id="contract-readers"></a>
 ### Contract readers and writers
 
@@ -234,6 +257,14 @@ dispatched tests:
   repo root rather than the real tree, a stub endpoint rather than the live hub, a scratch HOME
   rather than `~/Library/LaunchAgents`. Code under test resolves paths from its own root, never
   from the caller's current directory.
+
+**Flaky tests (operator, 2026-12-13: "approved"):** no sleeps, skips or retries to hide a flake. Find the cause, or
+delete the test and write down why. A bounded wait that checks something did not happen is not a sleep for stability.
+
+**New blocking checks start as warnings (operator, 2026-12-13: "approved"):** a new pre-commit hook or a new refusal in
+`codex-dispatch` ships warn-only, is replayed over recent history (about 200 commits, or the dispatch ledger) to count
+false blocks, and blocks only after a clean replay. Security checks are excepted: they may block from the start.
+
 
 <a id="bug-and-issue-folders"></a>
 ### docs/bugs and docs/issues
@@ -316,7 +347,7 @@ Full text (moved from the shared block 2026-11-14; the agent files carry a summa
 - New Helm chart installations must pin chart versions explicitly — no floating `latest`.
 
 **Supply Chain Integrity (OWASP A08)**
-- GitHub Actions steps must pin to a version tag (`@v4`) — never `@main` or `@latest`.
+- GitHub Actions steps must pin to a full commit with the version in a comment — never `@main` or `@latest`.
 - New container image references in `*.yaml.tmpl` must use a pinned tag, not `latest`.
 - **Pins get reviewed, not only set (operator, 2026-11-07).** A pinned chart or image never moves by itself: the
   observability stack sat at kube-prometheus-stack `67.9.0` (Grafana 11.4.0) for nearly two years. Severity sets the

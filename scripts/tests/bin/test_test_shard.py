@@ -114,8 +114,8 @@ def test_e3_workflow_contract():
         assert "_install_promtool" in commands(job)
         assert "pytest==9.1.1 ruff==0.15.8" in commands(job)
         assert any(step.get("uses") == "./.github/actions/setup" for step in steps)
-        assert any(step.get("name") == "Install Copilot CLI" for step in steps)
+        assert not any(step.get("name") == "Install Copilot CLI" for step in steps)
         envs = [step.get("env", {}) for step in steps]
-        assert any(env.get("COPILOT_GITHUB_TOKEN") == "${{ secrets.COPILOT_TOKEN }}"
-                   and env.get("K3DM_ENABLE_AI") == "1"
-                   and env.get("K3DM_COPILOT_LIVE_TESTS") == "1" for env in envs)
+        assert not any("COPILOT_GITHUB_TOKEN" in env or "K3DM_COPILOT_LIVE_TESTS" in env
+                       for env in envs)  # agent-audit: allow assert-removed Copilot token leaves CI
+        assert any(env.get("K3DM_ENABLE_AI") == "1" for env in envs)

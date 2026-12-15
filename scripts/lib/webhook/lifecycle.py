@@ -17,6 +17,7 @@ from webhook.failure_notes import write_failure_note
 from webhook import notify_routes
 from webhook.redact import mask_env_values, scrub_credentials, tildify_home
 from webhook import commands
+from webhook import console_only
 
 __all__ = [
     "_run_cleanup", "_run_make_target", "_run_upgrade", "_run_cluster",
@@ -269,8 +270,11 @@ def _run_upgrade(job_id, chart_version, stage):
             return
 
         if stage == "acg":
+            if _inherited_preview_text():
+                raise RuntimeError(_inherited_preview_text())
             _write_log("Running make up...")
-            pid = _posix_spawn_job(["make", "up"], _out_file, cwd=REPO_ROOT)
+            pid = _posix_spawn_job(["make", "up", "CLUSTER_PROVIDER=k3s-aws"], _out_file, cwd=REPO_ROOT,
+                                   env=console_only.scrub_env(dict(os.environ)))
             _, _status = os.waitpid(pid, 0)
             _rc = os.WEXITSTATUS(_status) if os.WIFEXITED(_status) else -os.WTERMSIG(_status)
             try:
@@ -292,7 +296,23 @@ def _run_upgrade(job_id, chart_version, stage):
     except Exception as exc:
         _write_log(f"ERROR: {exc}")
         _finish("failed")
-def _run_cluster(job_id, action, provider="aws", dry_run=False, trust_vault_ca=False):
+
+
+def _inherited_preview_text():
+    for name in ("DRY_RUN", "K3DM_DEPLOY_DRY_RUN"):
+        if os.environ.get(name, "") not in ("", "0"):
+            return f"{name} is set in the webhook's environment, so this command would run as a preview and still change the cluster; nothing ran. Unset {name} and restart the webhook."
+    return None
+
+
+def _run_cluster(job_id, action, provider="aws", trust_vault_ca=False):
+    _refusal = console_only.cluster_refusal(action, provider, trust_vault_ca) or _inherited_preview_text()
+    if _refusal is not None:
+        commands.set_status(JOB_DIR / job_id, "refused")
+        _notify_job(job_id, _refusal)
+        return
+    if action == "down":
+        trust_vault_ca = False
     running = _helpers["running_cluster_job"]()
     if running and running[0] != job_id:
         _notify_job(job_id, f"⚠️ Cluster job already running: `{running[0]}` ({running[1]}) — wait for it to finish")
@@ -356,8 +376,7 @@ def _run_cluster(job_id, action, provider="aws", dry_run=False, trust_vault_ca=F
         emoji = "✅" if status == "success" else "❌"
         elapsed_secs = int(datetime.datetime.now(datetime.timezone.utc).timestamp() - _start)
         elapsed = elapsed_secs // 60
-        _dry_tag = " — DRY_RUN preview" if dry_run else ""
-        summary = f"{emoji} *cluster-{action}* ({provider}) — {status} in {elapsed}m{_dry_tag} — job `{job_id}`"
+        summary = f"{emoji} *cluster-{action}* ({provider}) — {status} in {elapsed}m — job `{job_id}`"
         summary += f"\nCommand exit: {_exit_status}."
         excerpt = _cluster_output_excerpt(_out_file, _redact_secrets)
         if action == "down" and status == "success":
@@ -369,7 +388,7 @@ def _run_cluster(job_id, action, provider="aws", dry_run=False, trust_vault_ca=F
         if excerpt:
             summary += f"\n```{excerpt}```"
         _notify_job(job_id, summary)
-        if not dry_run and not trust_vault_ca:
+        if not trust_vault_ca:
             _push_metrics(action, provider, status, elapsed_secs, job_id)
 
     try:
@@ -377,14 +396,12 @@ def _run_cluster(job_id, action, provider="aws", dry_run=False, trust_vault_ca=F
             cmd = ["./bin/cluster-up", "--trust-vault-ca"]
         elif action == "up":
             cmd = ["make", "up", f"CLUSTER_PROVIDER={_cluster_provider}"]
-        elif _cluster_provider == "k3s-hostinger":
-            cmd = ["make", "down", f"CLUSTER_PROVIDER={_cluster_provider}"]
         else:
-            cmd = ["make", "down", "KEEP_LOCAL=1"]
-        _write_log(f"DRY_RUN: would {' '.join(cmd)}" if dry_run else f"Running {' '.join(cmd)}...")
+            cmd = console_only.down_argv(provider)
+        _write_log(f"Running {' '.join(cmd)}...")
         _spawn_env = dict(os.environ)
-        if dry_run:
-            _spawn_env["DRY_RUN"] = "1"
+        if action == "down":
+            _spawn_env = console_only.scrub_env(_spawn_env)
         if trust_vault_ca:
             _spawn_env["K3DM_ALLOW_GUI_SECURITY_AGENT"] = "1"
         pid = _posix_spawn_job(cmd, _out_file, cwd=REPO_ROOT, env=_spawn_env)
@@ -432,7 +449,7 @@ def _run_cluster(job_id, action, provider="aws", dry_run=False, trust_vault_ca=F
         if _rc != 0:
             raise RuntimeError(f"{' '.join(cmd)} exited {_rc}")
         _write_log(f"{action} complete")
-        if action == "up" and not dry_run and not trust_vault_ca:
+        if action == "up" and not trust_vault_ca:
             _record_acg_state(provider)
             threading.Thread(
                 target=_run_post_provision_check,
@@ -461,6 +478,11 @@ def _run_cluster(job_id, action, provider="aws", dry_run=False, trust_vault_ca=F
             ).start()
 def _run_cluster_resume(job_id, provider="aws"):
     """Re-run make up with K3DM_RESUME=1 to skip completed checkpoints."""
+    _refusal = console_only.cluster_refusal("resume", provider) or _inherited_preview_text()
+    if _refusal is not None:
+        commands.set_status(JOB_DIR / job_id, "refused")
+        _notify_job(job_id, _refusal)
+        return
     job_dir = JOB_DIR / job_id
     _out_file = job_dir / "output"
     _provider_map = {"aws": "k3s-aws", "gcp": "k3s-gcp", "az": "k3s-az", "hostinger": "k3s-hostinger"}

@@ -1,0 +1,41 @@
+artifact: k3d-manager deploy/hub 08226f61 (child a ced370d2); shopping-cart-infra 421be493, shopping-cart-order 9487293f, shopping-cart-product-catalog c8472329
+environment: Hostinger app cluster (ubuntu-hostinger) and hub (m5-air), read from m4-air, 2026-12-11 ~17:20Z
+command: kubectl get svc/endpointslices/pods (read-only), ArgoCD application status on hub, curl -s --path-as-is https://keycloak.3ai-talk.org<paths>
+rc: 0
+---
+# Hostinger public exposure fix — live check (Claude, read-only), 2026-12-11 ~17:20Z
+# Host: m4-air (kubectl context ubuntu-hostinger; hub reads via ssh m5-air.local)
+# Promote: deploy/hub -> 08226f610ad388d00eaaf3a9aa4fc51d6ccfda7f at 17:12:19Z (operator make hub-deploy)
+# App PRs squash-merged 17:10Z: infra #116 421be493 (landed c37af8e9 + 81cc7eb), order #112 9487293f (landed 592830a6),
+#   catalog #71 c8472329 (landed 3596cb3b)
+# Operator-approved actions by Claude: deleted svc shopping-cart-data/minio-nodeport (data layer prune:false);
+#   hard refresh of ubuntu-hostinger-shopping-cart-order, -product-catalog, -acg-kube-prometheus-stack
+
+## NodePort / LoadBalancer services on Hostinger after refresh
+(none)   # before: monitoring alertmanager 30093/30382, grafana 30030, prometheus 30090/31316,
+         #         apps order-service-nodeport 30081, product-catalog-nodeport 30082, data minio-nodeport 30900/30901
+
+## ArgoCD (hub) after hard refresh
+ubuntu-hostinger-shopping-cart-order           Synced Healthy 08226f61... Succeeded (prune=true)
+ubuntu-hostinger-shopping-cart-product-catalog Synced Healthy 08226f61... Succeeded (prune=true)
+ubuntu-hostinger-acg-kube-prometheus-stack     Synced Healthy (operation Running at read time)
+ubuntu-hostinger-data-layer                    Synced Healthy 421be493...
+
+## ClusterIP services and endpoints intact
+monitoring/acg-kube-prometheus-stack-{alertmanager,grafana,prometheus} ClusterIP
+shopping-cart-apps/order-service ClusterIP  endpoint 10.42.0.17 ready=true
+shopping-cart-apps/product-catalog ClusterIP endpoint 10.42.0.20 ready=true
+shopping-cart-data/minio ClusterIP 9000,9001 endpoint 10.42.0.2
+
+## Keycloak (hub, ns identity)
+keycloak-69fb6f6b7b-q6gzm ready=true started 2026-12-11T17:10:34Z; prometheus.io annotations: 0; KC_METRICS_ENABLED: unset
+curl -s --path-as-is https://keycloak.3ai-talk.org<path>:
+/metrics             404  # HELP lines=0
+//metrics            404  # HELP lines=0
+/./metrics           404  # HELP lines=0
+/metrics/x           404  # HELP lines=0
+/x/../metrics        404  # HELP lines=0
+/realms/../metrics   404  # HELP lines=0
+/health/ready        200
+
+## Not yet done (child a E2, operator): make cloudflared-config APPLY=1 on m5 + tunnel agent restart.
