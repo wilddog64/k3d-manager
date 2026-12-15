@@ -1,12 +1,12 @@
 # Fast gate runs unrelated heavy suites on every docs-only push
 
-**Status:** LANDED — 2026-12-14 `64d0e205` (offline tested: 46/46 bash 5 and 3.2, must_not red on pre-fix, 4 of 4 mutants caught)
+**Status:** LIVE-VERIFIED — 2026-12-14 (FG-E2: memory-bank docs push ran 3 static + doc-links + 2 path-named suites, gate 5 s; was 14 extra suites, ~15 min)
 **Fix commit:** 64d0e205
+**Live evidence:** 2026-12-14 · run prepush-4c94586f · env m4-air-k3d-manager-v1.51.0 · scenario memory-bank-docs-push-5s-6-checks · commit 64d0e20588fc46e3a42352242ecb0c5352b8cf2f · proves fix
 **Priority:** P2 (every push and land on m4 is degraded; workaround: wait 10-15 minutes)
 **Introduced by:** abcde772 (v1.43.13, file-name patterns in `scripts/ci/fast_gate.sh`)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** live check — since 2026-12-14
 **Prior art:** `docs/bugs/2026-11-24-fast-gate-sshd-suite-exceeds-900s-under-load.md` (by name) — read, different root cause (that suite is slow under load; this bug is why it is selected at all for docs pushes)
 
 ## Symptom

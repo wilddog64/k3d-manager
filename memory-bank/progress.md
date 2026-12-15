@@ -1,3 +1,4 @@
+- 2026-12-14: fast-gate docs fix LIVE-VERIFIED (docs pushes: ~15 min -> 5 s).
 - 2026-12-14: fast-gate docs fix LANDED `64d0e205`, offline tested; live check (FG-E2) on the next docs push.
 - 2026-12-14: fast-gate docs fix (P2) reviewed by Fable and Neon, intents approved on operator's condition, Luna dispatched `fast-gate-docs-luna`.
 - 2026-12-14: dispatch-prune bug proposed P2 (start crashes on an open row whose release branch is deleted).
