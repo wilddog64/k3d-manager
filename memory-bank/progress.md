@@ -348,3 +348,4 @@
 - 2026-12-15 — agent page: correction round 3 (race-test hook skipped by global core.hooksPath).
 - 2026-12-15 — hint spec rev 3, dispatched hub-promote-hint-luna; agent page correction round 4; promote 3a child a verification in progress.
 - 2026-12-15 — promote 3a child a landed ff06f1ff; agent page verified, land waits on --allow-instruction-files (operator).
+- 2026-12-15 — agent page landed e2b9d95b (v1.51.0 plan).
