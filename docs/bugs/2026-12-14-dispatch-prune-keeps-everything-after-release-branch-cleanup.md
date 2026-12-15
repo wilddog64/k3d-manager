@@ -1,7 +1,7 @@
 # Dispatch prune keeps every task after post-merge deletes the release branches
 
 **Status:** OPEN — captured 2026-12-14, not triaged
-**Priority:** P2 (proposed by Claude 2026-12-14 ~21:45 PST, was P3: `start` also breaks, see second symptom; workaround: abandon or close the stale row by hand)
+**Priority:** P2 (proposed by Claude 2026-12-14 ~20:45 PST, was P3: `start` also breaks, see second symptom; workaround: abandon or close the stale row by hand)
 **Introduced by:** pre-existing
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
@@ -14,7 +14,7 @@ v1.50.0 post-merge, 2026-12-14: Step 8 (every fifth release) archived and delete
 `k3d-manager-v1.45.0` to `v1.50.0`. `bin/k3dm-codex-dispatch prune` then kept all 147 task worktrees with
 `no release branch`, because it compares each task with `origin/k3d-manager-<version>`.
 
-Second symptom, same night (~21:30 PST): `bin/k3dm-codex-dispatch start` for an unrelated new review refused with a
+Second symptom, same night (~20:38 PST): `bin/k3dm-codex-dispatch start` for an unrelated new review refused with a
 Python traceback, `git ls-tree -r --name-only origin/k3d-manager-v1.50.0` exit 128, then
 `[codex-dispatch] ERROR: could not inspect open dispatch specs` (`bin/k3dm-codex-dispatch:1227`). The open-spec check
 reads every open row's spec from its release branch; one open row (`review-tw-live-candle-neon`, a finished Neon review
