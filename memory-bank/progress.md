@@ -351,3 +351,4 @@
 - 2026-12-15 — agent page landed e2b9d95b (v1.51.0 plan).
 - 2026-12-15 — promote 3a child b: go given; waits for hint fix to land (shared hub-promote.md).
 - 2026-12-15 — hint fix: correction round 1 (H-4 mutant M-b survives).
+- 2026-12-15 — hint fix landed 46a7a972 (VERIFIED, live pending); promote 3a child b dispatched.
