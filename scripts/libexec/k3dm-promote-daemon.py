@@ -41,6 +41,7 @@ OPS = {
     "approve": "id nonce approver totp check at sig",
     "deny": "id nonce approver",
     "promote": "id sha",
+    "evaluate": "sha",
     "status": "",
 }
 OID = r"(?:[0-9a-f]{40}|[0-9a-f]{64})"
@@ -335,6 +336,8 @@ def serve(
                             result = promote_mover.promote(
                                 engine, mover_factory(config, fs.root), req["id"], req["sha"], monotonic() + 120
                             )
+                        elif op == "evaluate":
+                            result = mover_factory(config, fs.root).evaluate(req["sha"], monotonic() + 10)
                         else:
                             result = getattr(engine, op)(**req)
                     except (hub_approval.Refused, hub_approval.Unknown) as exc:

@@ -13,6 +13,7 @@ OPS = {
     "show": "id",
     "promote": "id sha",
     "status": "",
+    "evaluate": "sha",
     "approve": "id nonce approver totp check at sig",
     "deny": "id nonce approver",
 }
@@ -29,6 +30,7 @@ KEYS = {
     "status": "daemon configured pending state ruleset audit",
     "show": "id state sha branch channel requested_by created expires approver approved_at reason refusals push_at old new tag check",
     "promote": "outcome old new tag",
+    "evaluate": "branch old subject ahead ahead_count",
 }
 
 
@@ -119,6 +121,25 @@ def valid(resp, req):
             and all(re.fullmatch("[0-9a-f]{40}|[0-9a-f]{64}", data[k]) for k in ("old", "new"))
             and data["new"] == req["sha"]
             and re.fullmatch(r"hub-promote/[0-9]{8}T[0-9]{6}Z", data["tag"])
+        )
+    if op == "evaluate":
+        return (
+            isinstance(data["branch"], str)
+            and re.fullmatch(r"k3d-manager-v[0-9]+\.[0-9]+\.[0-9]+", data["branch"])
+            and isinstance(data["old"], str)
+            and re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", data["old"])
+            and isinstance(data["subject"], str)
+            and len(data["subject"]) <= 120
+            and all(ord(char) >= 0x20 and ord(char) != 0x7f for char in data["subject"])
+            and isinstance(data["ahead"], list)
+            and len(data["ahead"]) <= 5
+            and all(
+                isinstance(item, str)
+                and re.fullmatch(r"[0-9a-f]{7} [^\x00-\x1f\x7f]{0,120}", item)
+                for item in data["ahead"]
+            )
+            and type(data["ahead_count"]) is int
+            and data["ahead_count"] >= max(1, len(data["ahead"]))
         )
     return True
 
