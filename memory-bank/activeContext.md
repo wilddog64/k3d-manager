@@ -10,7 +10,7 @@
 4. **M2 runner** (rev 2, parent + A, B): all 6 intents APPROVED 2026-12-15 06:15 (41d0e56b); next: captures C1-C8 (C1, C6 done; C2 needs the operator's go), then dispatch.
 5. **CVE re-scan** (rev 2): CAP-4 (operator runs the scan), CAP-5 (Claude reads Trivy v0.63.0 source), Neon re-review, then intents.
 6. **Web console B:** c8 fix shipped (`bca42756`); waits on an operator capture sitting.
-7. **claude-settings:** PR #9 MERGED (operator, 12-15); next: ask before moving the live `~/.claude` checkout off the #5 branch.
+7. **claude-settings:** PR #9 merged; live `~/.claude` moved to `main` b528612b (operator "yes", 12-15): HEAD repointed without checkout, main's .gitignore/hooks/18 skills taken, settings.json 3-way merged (adds block-manual-release-pr hook). Backup ref `refs/backup/pre-main-switch-20261215`. Left uncommitted: 195 memory files (main holds a PRE-prune snapshot; disk is truth) - needs a memory sync PR; something had staged ~21k runtime files (unstaged).
 8. **Bugs to capture:** dispatch-prune (proposed P2), CVE GC sorts by random name. Captured 12-15 (P3, triage Sunday): retro embeddings carry little topic text; promote_authority.bats bash 3.2 stub failure (batch with the hub_promote bash 3.2 P3).
 
 - **Dispatches:** 1 open in v1.51.0 (`promote-3a-b-luna`, running) against WIP 3; `review-adc-slice3-rev2-neon` (adversary-checks, paused) left as is.

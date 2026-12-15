@@ -1,3 +1,4 @@
+- 2026-12-15 15:5x PST — live ~/.claude moved to claude-settings main (b528612b); memory sync PR owed.
 - 2026-12-15 15:4x PST — M2 runner intents confirmed approved (41d0e56b); claude-settings PR #9 merged.
 - 2026-12-15 15:3x PST — session resumed; session crons re-created (PC-E2 e4f3d161 21:37 today; macOS reminder 427392cc Thu 13:52).
 - 2026-12-15 15:45 PST — session handoff; prior sections archived to memory-bank/archive/activeContext-2026-12-15.md.
