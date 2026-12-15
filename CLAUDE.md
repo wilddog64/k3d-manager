@@ -12,10 +12,10 @@ identical in `AGENTS.md` and `GEMINI.md`; `bin/k3dm-check-agent-docs` (run by `m
 
 ## Claude Session Rules
 
-- **Memory-bank update is mandatory and immediate** — after every completed action (spec written, PR created, agent assigned, merge done, task status changed), update `memory-bank/activeContext.md` and `memory-bank/progress.md` before anything else, unasked.
-- **PR merge gate** — open the release PR as a normal PR (never draft); Copilot reviews only k3d-manager/lib-foundation release PRs and shopping-cart-payment, once per PR, others get a blind Neon review; no merge until CI green, Copilot comments addressed, and Claude's read-only hub smoke test and scope check pass. [more](docs/process/rules.md#pr-creation-gate)
+- **Memory-bank update is mandatory and immediate** — after every completed action (spec written, PR opened, dispatch, merge, status change), update `memory-bank/activeContext.md` and `memory-bank/progress.md` before anything else, unasked.
+- **PR merge gate** — release PR as a normal PR (never draft); Copilot only on k3d-manager/lib-foundation release PRs and shopping-cart-payment, once; others a blind Neon review; merge after CI green, Copilot addressed, Claude's read-only hub smoke and scope check. [more](docs/process/rules.md#pr-creation-gate)
 - **Prove external behaviour before dispatch** — a fix that depends on how an outside tool behaves carries proof from the deployed version (read-only capture, upstream source at the tag, or live probe; host, date, version) before dispatch. [more](docs/process/rules.md#prove-external-behaviour)
-- **Ideas backlog and release grooming** — a new idea is one row in `docs/ideas.md`; `/release-groom` (Sundays and each cut) orders bugs, dispatches, releases (5 plans each) and the roadmap; new work enters only by displacing a not-started plan, plus up to 2 small evidence-tied ideas per groom. [more](docs/process/rules.md#ideas-backlog-and-release-grooming)
+- **Ideas backlog and release grooming** — a new idea is one `docs/ideas.md` row; `/release-groom` (Sundays, each cut) orders bugs, dispatches, releases (5 plans each), roadmap; new work only displaces a not-started plan, plus up to 2 small evidence-tied ideas per groom. [more](docs/process/rules.md#ideas-backlog-and-release-grooming)
 - **Dispatch WIP limit and P3 batching** — at most 3 open dispatches (running, or exited and not landed) and one per file; P0/P1 may exceed; a `--role review` child does not count; triaged P3s are batched by file. [more](docs/process/rules.md#dispatch-wip-limit)
 - **Enabling work rides with its parent** — work spawned by an in-flight plan is classified in the same turn: a child spec of that plan (no slot, no cap, never parked) or an ideas row. [more](docs/process/rules.md#enabling-work)
 - **Verify before trust** — never trust an agent's commit SHA, BATS result or "done" report without checking via `gh api`, `gh run view` or `git log`.
@@ -58,18 +58,18 @@ Bug priority is urgency, separate from Severity: P0 outage/data loss/security no
 <!-- shared:end bug-priority -->
 
 - **Waiting on line** — an open bug's header carries `**Waiting on:** <word>` (optionally `— since YYYY-MM-DD`), one of `dispatch`, `fix running`, `live check`, `scheduled run`, `investigation`, `operator decision`; update it as the bug moves, omit rather than guess. [more](docs/process/rules.md#waiting-on-line)
-- **Status first word (operator, 2026-11-06)** — `OPEN`, `LANDED`, `VERIFIED` or `LIVE-VERIFIED`; `.githooks/pre-commit` (`scripts/check-bug-status.py`) refuses an `OPEN` Status that says the fix landed.
+- **Status first word** — `OPEN`, `LANDED`, `VERIFIED` or `LIVE-VERIFIED`; enforced by `scripts/check-bug-status.py` (pre-commit). [more](docs/process/rules.md#status-first-word)
 - **Acceptance block** — a dispatched spec carries `## Acceptance` YAML (`must`, `must_not`, `evidence` with `proves` and offline/live, `interface`); every `must_not` red on pre-fix code; an independent verifier tests from Acceptance only; live evidence by operator or Claude, never Gemini. [more](docs/process/rules.md#acceptance-block)
 <!-- shared:begin intent-approval -->
 Every evidence item carries an operator-facing `intent`, and the spec carries `**Intent approved:**` before dispatch.
 A policy choice in a spec (who may run what, from where, what loss is acceptable, what needs approval) is asked of the operator before the spec is finished: one short question each, code facts with file:line first, then a recommendation; the answer is recorded verbatim. A spec writer that meets one stops and lists it as an open question; it does not guess. [more](docs/process/rules.md#policy-questions)
 <!-- shared:end intent-approval -->
-  Enforced at `codex-dispatch start` by `scripts/lib/spec_intent.py` (called from `bin/k3dm-codex-dispatch`).
+  Enforced by `scripts/lib/spec_intent.py` at `codex-dispatch start`.
 - **Contract readers and writers** — a spec changing a shared contract (ref, Keychain item, webhook, port, env var, path) lists every reader and every `writer` under `## Contract readers`, by grep with file:line, saying what changes; one found after dispatch is a spec defect. [more](docs/process/rules.md#contract-readers)
 - **Test controls** — pair every "X has no effect" test with a positive control; stub external tools from a real read-only capture (host, date in a comment); fixtures assert their target (fake root, stub endpoint, scratch HOME) first. [more](docs/process/rules.md#test-controls)
 - **`docs/bugs/`** — unplanned bug fix specs; **`docs/issues/`** — Copilot PR findings and post-incident notes.
 - **Dedup before filing — two passes** — exact slug, `ls docs/bugs/*-<slug>.md` / `docs/issues/` (authoritative; reuse a match), then `make find-similar-docs Q="<symptom>"` (advisory): read a high-scoring file first. [more](docs/process/rules.md#dedup-before-filing)
-- **Record the result (operator, 2026-11-08)** — every new bug doc carries `**Prior art:** <path> (<score>) — <what was done>` (`read, different root cause`, `appended Recurrence`, `none above threshold`, or `not run`); review at the first grooming after 2026-12-08.
+- **Record the result** — every new bug doc carries `**Prior art:** <path> (<score>) — <outcome>`. [more](docs/process/rules.md#dedup-before-filing)
 
 <!-- shared:begin security -->
 ## Security Rules (violations are bugs — catch before commit)
