@@ -84,7 +84,7 @@ collector, the SQL, `index_live_load.sh`, the dashboard and the deploy files.
 | File | Change |
 |---|---|
 | `stockdemo/index_live.py` | sections 1 and 2 |
-| `tests/test_index_live.py` | new tests below; `test_stop_at_1315_stays_incomplete_until_the_close_is_filled` (`:238-262`) changes its two `page_body(CLOSE)` pages to `page_body(seconds(13, 33))` (same assertions) |
+| `tests/test_index_live.py` | new tests below; `test_stop_at_1315_stays_incomplete_until_the_close_is_filled` (`:231-262`) changes its two `page_body(CLOSE)` pages to `page_body(seconds(13, 33))` (same assertions) |
 | `tests/fixtures/twse_mis_index_close.json` | new: the 8 distinct recorded pages of 2026-12-15 and the 13:33:00 page of 2026-12-14, each as the exchange's `msgArray` row, with a `_source` key naming host m4, the URL, the dates and this doc |
 
 ## Contract readers
@@ -151,6 +151,6 @@ interface:
 ## Open point for review
 
 Upper bound on the page time: the spec accepts any same-day time after 13:30:00. Recorded: 13:33:00 from 13:34:07 to
-at least 22:08 Taipei (2026-12-14). No later time was seen; if the exchange ever posts a later page with another `z`,
-it would replace the close (the newest `until == CLOSE` page is ignored by `:348`, so in fact the first after-close page
-wins).
+at least 22:08 Taipei (2026-12-14). No later time was seen. If the exchange ever posted a later page with another `z`,
+it would not replace the close: once a fill has `until == CLOSE`, `:348` ignores every later page, so the first
+after-close page wins.
