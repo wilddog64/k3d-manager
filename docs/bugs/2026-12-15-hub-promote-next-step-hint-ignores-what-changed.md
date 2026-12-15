@@ -8,7 +8,8 @@
 **Waiting on:** investigation — since 2026-12-15 (Neon spec review, then intents)
 **Prior art:** none found (`ls docs/bugs/*hub-promote*`, `make find-similar-docs Q="hub-promote next step hint appsets-check platform-ops"`) — new doc
 **Approval:** operator, 2026-12-15: "then can we make that hint more prciese to avoid accidentially running the wrong command (more dynamic)" (a P3 fixed now on the operator's direct word, not left for triage)
-**Intent approved:** pending
+**Intent approved:** operator, 2026-12-15
+**Intent approval words:** "I will approve E1 and E2 first but if review change dramically then prompt me again" (conditional: re-ask if the Neon review changes the spec dramatically)
 
 ## Symptom
 
