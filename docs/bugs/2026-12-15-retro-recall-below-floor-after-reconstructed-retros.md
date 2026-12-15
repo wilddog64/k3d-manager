@@ -1,11 +1,12 @@
 # VectorDB retro recall@5 fell from 1.0 to 0.6 after the reconstructed v1.47.0/v1.48.0 retros were indexed
 
-**Status:** OPEN — captured, not triaged
+**Status:** LANDED — 2026-12-15, fix in the three rebuilt retros (lead paragraph); waiting for the hub index and probe
 **Priority:** P3 (proposed; Neon classifies)
 **Introduced by:** 90ffd93f (2026-12-14, "reconstruct missing v1.47.0, v1.48.0, v1.49.0 retrospectives from the ledger")
 **Should have been caught by:** live check (the daily retrieval probe did catch it, at its first run after the commit)
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-15
+**Waiting on:** live check — since 2026-12-15 (next Hermes index of `k3d-manager-v1.51.0`, then the daily probe or a replay)
+**Approval:** operator, 2026-12-15: "Go for 2" (fix now by rewriting the rebuilt retros; a P3 fixed on the operator's word, not left for triage)
 **Prior art:** docs/plans/v1.43.9-vectordb-retrieval-quality-probe.md (0.740) — the plan that built this probe, not a bug; docs/bugs/2026-10-09-index-docs-never-prunes-under-limit.md (0.732) — read, different root cause (deleted docs; here `deleted_hits` is 0)
 
 ## What happened
@@ -38,7 +39,24 @@ Not a store or freshness fault: the index is current and the probe found no stal
 Note for whoever replays this: querying with the raw file text instead of the corpus text gives a different, wrong top 5
 (0/5); use `iter_corpus` as `retrieval_eval.probe` does.
 
-## Fix options (for triage)
+## Root cause (2026-12-15, after capture)
+
+`prior_art.doc_embed_text` (`scripts/lib/hermes/prior_art.py:451`) embeds only the title, the first prose paragraph and the
+`##` headings. Retros have no prose before their first heading and their bullets are skipped (`_SKIP_LINE`, `:105`), so the
+"lead" of every retro is the first sentence under `## Process Rules Added`. The rebuilt retros' sentence there, "See `git
+log vX..vY -- CLAUDE.md docs/process/rules.md`; not reconstructed here", reads like v1.4.11's "No new rules added to
+CLAUDE.md", so they scored as near neighbours of the May retros.
+
+## Fix
+
+Each rebuilt retro (v1.47.0, v1.48.0, v1.49.0) gets its own existing `## Theme` text as a lead paragraph under the metadata.
+No new claim: the text is already in the doc. Simulated on m5 before the edit (candidate texts embedded with
+`doc_embed_text` + `embed_batch`, scored by cosine against each query's live top 16, nothing written to the store): retro
+recall 0.6 → 1.0, rebuilt retros now score 0.78-0.81, below every top-5 entry. Thin margin: v1.4.6 → v1.6.2 is rank 5.
+The wider problem (every retro embeds mostly template text) is captured separately:
+`docs/bugs/2026-12-15-retro-embeddings-carry-almost-no-topic-text.md`.
+
+## Fix options considered (for triage)
 
 1. Make the reconstructed retros (v1.47.0, v1.48.0, v1.49.0) more specific: plans, bugs and numbers per release, less
    shared template text; re-index and re-probe.
