@@ -4,7 +4,7 @@
 
 This guide walks the operator through running the remaining Web Console Part B captures (C1–C5, C7–C9, C13(c), C14 plain, C15) using the guided capture tool `bin/k3dm-wcb-capture`.
 
-Parent capture plan: [`docs/plans/v1.45.0-web-console-b-captures.md`](../plans/v1.45.0-web-console-b-captures.md).
+Parent capture plan: [`docs/plans/v1.51.0-web-console-b-captures.md`](../plans/v1.51.0-web-console-b-captures.md).
 Kit design and specification: [`docs/plans/web-console-b-capture-kit.md`](../plans/web-console-b-capture-kit.md).
 
 ---

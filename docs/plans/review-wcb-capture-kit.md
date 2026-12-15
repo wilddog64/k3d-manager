@@ -9,7 +9,7 @@
 ## Task
 
 Review [`web-console-b-capture-kit.md`](web-console-b-capture-kit.md) against the capture plan it implements,
-[`v1.45.0-web-console-b-captures.md`](v1.45.0-web-console-b-captures.md), and the code and capture files on this
+[`v1.51.0-web-console-b-captures.md`](v1.51.0-web-console-b-captures.md), and the code and capture files on this
 branch. You get the specs and the repository, nothing else. Do not edit any file; write your review as your final answer.
 No network calls; never read Keychain values; do not run `sudo`, `launchctl`, `sshd`, `cloudflared` or `security`.
 
@@ -36,7 +36,7 @@ Answer:
 | File | Change |
 |---|---|
 | `docs/plans/web-console-b-capture-kit.md` | read only (start here) |
-| `docs/plans/v1.45.0-web-console-b-captures.md` | read only |
+| `docs/plans/v1.51.0-web-console-b-captures.md` | read only |
 | `docs/plans/v1.45.0-web-console-ssh-behind-cloudflare-access.md` | read only |
 | `docs/captures/2026-11-19-web-console/`, `docs/captures/2026-11-19-web-console-c/`, `docs/captures/2026-11-21-web-console-a-live/` | read only |
 | `scripts/lib/web_console_common.sh`, `bin/k3dm-web-console-sshd` | read only |

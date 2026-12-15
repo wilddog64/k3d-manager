@@ -10,7 +10,7 @@
 
 The spec `docs/plans/web-console-b-capture-kit-d-c8-probe.md`, against the code in `scripts/lib/wcb_capture/` (mainly
 `c8c9.py`, `isolation.py`, `filters.py`, `scan.py`, `requests.py`, `rootd.py`), the tests in `scripts/tests/bin/test_wcb_capture_*.py`,
-the parent `docs/plans/web-console-b-capture-kit.md` §8, the capture plan `docs/plans/v1.45.0-web-console-b-captures.md` C8, and
+the parent `docs/plans/web-console-b-capture-kit.md` §8, the capture plan `docs/plans/v1.51.0-web-console-b-captures.md` C8, and
 the bug `docs/bugs/2026-11-28-wcb-capture-c8-cannot-send-a-request-without-a-jwt.md`. Answer:
 
 1. Does the design make C8 answer its question (does the connector itself refuse a request without a valid Access JWT for

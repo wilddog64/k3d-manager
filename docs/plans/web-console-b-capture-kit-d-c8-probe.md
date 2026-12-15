@@ -1,7 +1,7 @@
 # Web Console B capture kit — child d: c8 sends real no-JWT requests (no-login probe, uncovered second hostname)
 
 **Status:** LANDED — bca42756 (auto: land 2026-11-30; verify pending); Luna `v1470-wcb-c8probe`; Fable and Neon reviews adjudicated (see `## Review log`)
-**Parent:** [`web-console-b-capture-kit.md`](web-console-b-capture-kit.md) §8 (enabling work of v1.47.0 plan 5, [`v1.45.0-web-console-b-captures.md`](v1.45.0-web-console-b-captures.md) C8; no release slot)
+**Parent:** [`web-console-b-capture-kit.md`](web-console-b-capture-kit.md) §8 (enabling work of v1.47.0 plan 5, [`v1.51.0-web-console-b-captures.md`](v1.51.0-web-console-b-captures.md) C8; no release slot)
 **Bug:** [`docs/bugs/2026-11-28-wcb-capture-c8-cannot-send-a-request-without-a-jwt.md`](../bugs/2026-11-28-wcb-capture-c8-cannot-send-a-request-without-a-jwt.md) (P2; Argon classified P1)
 **Branch:** task branch from `k3d-manager-v1.47.0`
 **Risk:** high — decides whether origin JWT validation is a shown control for the web console (plan C8; outline item 3 is withdrawn on `fail` or all-`void`), and briefly exposes the scratch sshd on a hostname with no Access app during request (c)
@@ -138,7 +138,7 @@ Only regular files directly inside `<cfhome>/.cloudflared/` whose names end in `
 ### 6. Redaction before `_write_safe`
 
 Artifacts must not hold a token, an AUD tag, the team name, or H1/H2/H3 (capture plan safety rule,
-`docs/plans/v1.45.0-web-console-b-captures.md:39`). In `c8c9.py`, every text passed to `_write_safe` first goes through
+`docs/plans/v1.51.0-web-console-b-captures.md:39`). In `c8c9.py`, every text passed to `_write_safe` first goes through
 `_scrub(text, hosts)`: each of H1/H2/H3 → `<h1>`/`<h2>`/`<h3>`; `Invalid token in jwt: [...]` →
 `Invalid token in jwt: [<redacted:aud>]`; `"audTag":[...]` and `audTag=...` → redacted; any
 `<label>.cloudflareaccess.com` → `<team>.cloudflareaccess.com`; any full JWT `eyJ…\.…\.…` (all three segments) →
@@ -179,7 +179,7 @@ staged into the root scratch with a checksum (`stage.py:24`, `rootd.py:22`), the
 
 - Parent `web-console-b-capture-kit.md` §1 argv list (`:94-98`) gains the `access token --app` shape; §8 is rewritten to
   §1-§7 above in short form.
-- Capture plan `docs/plans/v1.45.0-web-console-b-captures.md` C8 (`:94`): (a)/(c)/(d) on H2 via the probe, (b2), the
+- Capture plan `docs/plans/v1.51.0-web-console-b-captures.md` C8 (`:94`): (a)/(c)/(d) on H2 via the probe, (b2), the
   H2-created-at-(a) sequence; the Validity rule now names (b2).
 - `docs/howto/web-console-b-captures.md` §3 (`:179-195`) and clean-up (`:266-279`), and the card (`:76-78`, `:93`): re-run
   `stage`; H2 created at (a) with Access ON; H3 app plus `http_status:404` route; the second-window `access login` at (d);
@@ -197,7 +197,7 @@ staged into the root scratch with a checksum (`stage.py:24`, `rootd.py:22`), the
 | `scripts/tests/bin/test_wcb_capture_browser.py` | replace the c8 tests (`:32-91`) |
 | `scripts/tests/bin/test_wcb_capture_root.py` | allowlist tests next to `:50-57`, `:752-766` |
 | `scripts/tests/bin/test_wcb_capture_e2e.py` | c8 stubs: distinct hostnames (`:171-172`), monkeypatch `c8probe.probe` and `_wait_reload` (`:173`), (d) prompt text, argv assertion (`:230-233`); expected c8 exit stays 3 (`:221`) |
-| `docs/plans/web-console-b-capture-kit.md`, `docs/plans/v1.45.0-web-console-b-captures.md` | §9 |
+| `docs/plans/web-console-b-capture-kit.md`, `docs/plans/v1.51.0-web-console-b-captures.md` | §9 |
 | `docs/howto/web-console-b-captures.md`, `docs/howto/web-console-b-captures-card.md` | §9 |
 | `docs/bugs/2026-11-28-wcb-capture-c8-cannot-send-a-request-without-a-jwt.md` | `**Fix:**` line |
 

@@ -82,7 +82,7 @@
    only; that land is also P2 `ffc6f3ed`'s E2 (no instruction-file refusal, empty `instruction_files`).
    SSH on m4: use the launchd agent socket (zshdotfiles #8 restores it for new shells).
 2. **2b and web-console B** (`docs/plans/v1.45.0-remote-promote-2b-promote-wiring.md`,
-   `docs/plans/v1.45.0-web-console-b-captures.md`) — 2c has landed, so both can dispatch now (WIP ≤ 3, one per file;
+   `docs/plans/v1.51.0-web-console-b-captures.md`) — 2c has landed, so both can dispatch now (WIP ≤ 3, one per file;
    check file overlap with C r2: Makefile).
 3. **Red-team gate** (`docs/plans/v1.45.0-red-team-gate.md`, intents approved) after 2b, B, C land; then the release PR
    (Copilot capped until 12-01, Argon reviews).
@@ -112,7 +112,7 @@ agy/Codex report green suites they did not run; worker cd failures can delete un
 - P3 `docs/bugs/2026-11-21-agy-transcript-sessions-always-unknown-repo-and-mode.md` filed and dispatched to Flash on operator instruction, intents explicitly approved 2026-11-21 (repo from conversation DB `trajectory_metadata_blob` field 1.3.1, mode from history.jsonl); plan agy-quota-dashboard now reuses its reader.
 - New DRAFT `docs/plans/agy-quota-dashboard.md` (parent + Luna reader child + Flash dashboard child): place in backlog, approve intents, answer its 5 open questions (esp. which machines run agy). Revised same evening: brain transcripts carry per-step time+model+tokens; Agent Activity agy row exists but repo/mode are always `unknown` — plan now fills them and adds tokens by repo/model. Note Argon API rate rises 2026-12-01 (price file single-rate).
 - Offline test-all P2 (`2026-11-09-offline-test-all-red-on-m4-four-root-causes.md`): close C3/C4; C1/C2 → one P3 or close. agy usage reader + calibrated % gauge into argon-bug-classifier plan. hub_deploy.bats race P3: v1.45.0 or later (10-P3 cap).
-- Pull `docs/plans/v1.51.0-bug-count-query-translation.md` forward into the next open minor, displacing a not-started plan (operator 2026-11-17 "sounds good"); triage `docs/bugs/2026-11-17-ask-docs-list-wording-answers-old-release.md` with it.
+- Pull `docs/plans/v1.52.0-bug-count-query-translation.md` forward into the next open minor, displacing a not-started plan (operator 2026-11-17 "sounds good"); triage `docs/bugs/2026-11-17-ask-docs-list-wording-answers-old-release.md` with it.
 - Ideas rows 2026-11-17 (Task Forest): dispatch-ledger reconcile + review-child folding; one "needs you" view.
 - Ideas rows 2026-11-16/17: Claude-API reviewer, Claude-API Hermes writer.
 - How to manage out-of-band repos (dirused and other work-environment tools): no ideas backlog, direct spec + dispatch for now; decide tracking, ledger and dispatch home (operator 2026-11-17). Add: per-project workload/quota metrics (agent tokens per repo from session logs + dispatch ledger), since dirused shares the weekly quota and was hand-counted (operator 2026-11-19 "yes").

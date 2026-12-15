@@ -41,4 +41,4 @@ fails two.
 
 The router is still regex. Count questions phrased another way ("bugs we closed since August")
 fall through to similarity search. Planned for v1.51.0:
-[`v1.51.0-bug-count-query-translation.md`](../plans/v1.51.0-bug-count-query-translation.md).
+[`v1.52.0-bug-count-query-translation.md`](../plans/v1.52.0-bug-count-query-translation.md).

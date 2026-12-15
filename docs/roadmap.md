@@ -723,7 +723,7 @@ makes the task unlandable, and side-by-side runs of one spec land only one. `gem
 models from `agy models` instead of a stale hardcoded list.
 
 Plan 5 (operator, 2026-11-29 `/release-groom`: "Go as you suggested"): **web console part B**,
-[`v1.45.0-web-console-b-captures`](plans/v1.45.0-web-console-b-captures.md) — Cloudflare Access and the per-machine tunnel,
+[`v1.51.0-web-console-b-captures`](plans/v1.51.0-web-console-b-captures.md) — Cloudflare Access and the per-machine tunnel,
 capture plan then outline (6 captures done, 5 partial, 6 not started; the rest need the Cloudflare Access dashboard, walked
 through with `/wizard`). It displaces the coordinator rotation trial, which moved to v1.48.0 plan 5.
 
@@ -874,7 +874,7 @@ Moved to v1.53.0 (operator, groom 2026-12-13): the node-tunnel fault drill; it h
 v1.51.0"): finish the browser SSH console.** Part B of
 [`v1.45.0-web-console-ssh-behind-cloudflare-access`](plans/v1.45.0-web-console-ssh-behind-cloudflare-access.md)
 (Cloudflare Access + GitHub 2FA + per-machine tunnel; remaining captures in
-[`v1.45.0-web-console-b-captures`](plans/v1.45.0-web-console-b-captures.md), then its spec) and part C's live checks.
+[`v1.51.0-web-console-b-captures`](plans/v1.51.0-web-console-b-captures.md), then its spec) and part C's live checks.
 Parts A (live-verified 2026-11-21) and C (verified offline 2026-11-22) are done. Why: the operator's iPad SSH app trial
 ended; promotes and demo-host steps need a terminal away from home. The iPad SSH plan
 [`v1.46.0-travel-bundle-ipad-ssh`](plans/v1.46.0-travel-bundle-ipad-ssh.md) follows once B and C are live-verified.
@@ -883,7 +883,7 @@ Displaced to keep the cap (Claude, 2026-12-10): `codex-model-routing-and-efficie
 
 **Second item (operator, 2026-12-10: "yes" to adding it next to the web console): the Slack promote path.** Finish
 parts 3a and 3b of [`v1.45.0-remote-promote-approval`](plans/v1.45.0-remote-promote-approval.md): the Slack request card
-([`remote-promote-3a-cloud-request-card`](plans/remote-promote-3a-cloud-request-card.md)) and the TOTP-signed relay
+([`v1.51.0-remote-promote-3a-cloud-request-card`](plans/v1.51.0-remote-promote-3a-cloud-request-card.md)) and the TOTP-signed relay
 approval ([`remote-promote-3b-relay-totp-signed-approval`](plans/remote-promote-3b-relay-totp-signed-approval.md)),
 both DRAFT v1 since 2026-11-22, unreviewed; then the operator installs and enrols the promote-authority daemon at the hub
 console ([`promote-authority`](howto/promote-authority.md)) and one live trial promote. Parts 2a-2e are verified offline
@@ -898,7 +898,7 @@ Moved to v1.52.0 (2026-12-13, displaced by the agent page check): the bug-count 
 
 **One test job at a time on the M2** (operator, 2026-12-14: "I think we should plan dispatch task to mult-node earlier (m2, m4, and m5) so we can lower the burndon of m4", then "yes" to this slot). Test
 runs and planted-fault runs go to the M2 in a sealed container, and back to the M4 when the M2 is away. First step of running work on several Macs; the M5 and whole worker tasks follow once this is proven. Scope:
-[`console-mac-test-runner`](plans/console-mac-test-runner.md) (was ordered backlog position 25).
+[`v1.51.0-console-mac-test-runner`](plans/v1.51.0-console-mac-test-runner.md) (was ordered backlog position 25).
 Moved to v1.52.0 (operator, 2026-12-14, displaced by the M2 test runner): the Engineering Decision Digest.
 Moved to the ordered backlog, position 23 (operator, groom 2026-12-13; via v1.52.0): [`codex-model-routing-and-efficiency`](plans/codex-model-routing-and-efficiency.md).
 
@@ -921,7 +921,7 @@ produces a number, and every reply states what was counted. Amended 2026-10-12 (
 Slack thread (`ask-docs how about v1.43.2`) reuses the thread's query with the named field changed,
 and count replies list the docs they counted instead of `Sources: none`. Split into a patch release because
 v1.50.0 is at its five-plan cap (Claude, 2026-10-10); it also needs the v1.46.0 Filed date. Scope:
-[`v1.51.0-bug-count-query-translation.md`](plans/v1.51.0-bug-count-query-translation.md).
+[`v1.52.0-bug-count-query-translation.md`](plans/v1.52.0-bug-count-query-translation.md).
 
 **VectorDB indexing provenance and freshness dashboard** (operator, 2026-10-15): distinguish last attempt, last successful indexing, runtime duration, tracked/fetched Git SHA and last fully indexed SHA; do not infer successful indexing from `noop` or zero backlog. Scope: [`v1.52.0-vectordb-index-provenance-dashboard.md`](plans/v1.52.0-vectordb-index-provenance-dashboard.md). Complements v1.46.0 bounded read-only index diagnostics. v1.52.0 had **2 of 5 plans** before the Gemini usage proposal.
 
@@ -933,7 +933,7 @@ explicit|standing|pending` header) and on agent commits (`Approval:` trailer, or
 inherit an approved spec), enforced by a new `commit-msg` hook and derived from git by
 `scripts/decision-digest.py`. Surfaces: `make decision-digest`, a "k3dm Decision Digest" Grafana
 dashboard (incl. spec approval by release) and an `/ask-docs` fast path. Scope:
-[`v1.51.0-engineering-decision-digest.md`](plans/v1.51.0-engineering-decision-digest.md).
+[`v1.52.0-engineering-decision-digest.md`](plans/v1.52.0-engineering-decision-digest.md).
 **Gemini embedding API usage and quota visibility** (operator, 2026-10-15): instrument actual embedding HTTP attempts including retries and 429s, cache reuse, durable Pacific-day totals, and optional operator-configured daily cap; show trends and unknown quota explicitly in existing VectorDB dashboard. Scope: [`v1.52.0-gemini-embedding-usage-quota-visibility.md`](plans/v1.52.0-gemini-embedding-usage-quota-visibility.md). v1.52.0 is now **3 of 5 plans**.
 
 **Selective memory-bank RAG indexing** (operator, 2026-10-15): index allowlisted current `memory-bank/` context as stable, content-hashed chunks with source provenance, safety exclusions, advisory retrieval semantics, and correct file-vs-chunk metrics. Complements the same-release index provenance and Gemini quota specs. Scope: [`v1.52.0-memory-bank-selective-vector-indexing.md`](plans/v1.52.0-memory-bank-selective-vector-indexing.md). v1.52.0 is now **4 of 5 plans**; scheduling remains subject to operator triage.
@@ -1347,7 +1347,7 @@ be validated by deterministic code and existing policy gates before any executio
 - **Provider-independent:** reuse the v2.x MCP gateway and provider adapter; start read-only,
   measure correctness on fixed ambiguous/negative query fixtures, and fail closed for unsupported,
   expensive or destructive requests.
-- **Reuse existing work:** `v1.51.0-bug-count-query-translation.md` is a narrow predecessor
+- **Reuse existing work:** `v1.52.0-bug-count-query-translation.md` is a narrow predecessor
   (natural language to a validated bug-count query object); do not duplicate it. Build on
   /ask-docs retrieval improvements and the established Git-backed spec/memory-bank conventions.
 
@@ -1763,9 +1763,9 @@ Plans already written but not in the open or next release. Release grooming orde
 when a release has room; a new idea may be groomed in ahead of them, displacing a not-started plan (5 plans per release).
 
 1. [`acceptance-verification-runner`](plans/acceptance-verification-runner.md) (PROPOSED, plan stub; groom 2026-12-06, operator: idea L236 at backlog position 1, merging L156, L149 and L121): one command runs the mechanical half of `/verify-dispatch` from a spec's `## Acceptance` and a dispatch worktree. That covers the gate under bash 5 and 3.2, lint inside the worktree, red-on-pre-fix for each `must_not` and the named mutants with application proof, and it records the verdicts. Fable ranked it first: Claude's hand verification, not worker slots, limits dispatch throughput.
-2. [`remote-promote-3a-cloud-request-card`](plans/remote-promote-3a-cloud-request-card.md) (DRAFT, not reviewed; grooming 2026-11-22, operator: drafts at the top of the backlog, no swap into v1.46.0): a cloud session asks for a promote through a request card. Q1 (where the early policy check lives) blocks dispatch.
+2. [`v1.51.0-remote-promote-3a-cloud-request-card`](plans/v1.51.0-remote-promote-3a-cloud-request-card.md) (DRAFT, not reviewed; grooming 2026-11-22, operator: drafts at the top of the backlog, no swap into v1.46.0): a cloud session asks for a promote through a request card. Q1 (where the early policy check lives) blocks dispatch.
 3. [`remote-promote-3b-relay-totp-signed-approval`](plans/remote-promote-3b-relay-totp-signed-approval.md) (DRAFT, not reviewed; grooming 2026-11-22, operator): the relay accepts a TOTP-signed approval. 11 open questions (key hex-decode, id regex keeps `d`, skew window).
-4. ~~[`v1.45.0-web-console-b-captures`](plans/v1.45.0-web-console-b-captures.md) part B~~ — now v1.47.0 plan 5 (groom 2026-11-29); carried out of v1.45.0 (operator, 2026-11-22; grooming 2026-11-22, operator): captures C1–C10 (agent-only C2, C6, C8, C10 done), then its spec; part C E10–E11 stay live-owed until B exists.
+4. ~~[`v1.51.0-web-console-b-captures`](plans/v1.51.0-web-console-b-captures.md) part B~~ — now v1.47.0 plan 5 (groom 2026-11-29); carried out of v1.45.0 (operator, 2026-11-22; grooming 2026-11-22, operator): captures C1–C10 (agent-only C2, C6, C8, C10 done), then its spec; part C E10–E11 stay live-owed until B exists.
 5. [`v1.45.0-make-up-app-none`](plans/v1.45.0-make-up-app-none.md), carried out of v1.45.0 (grooming 2026-11-22, operator).
 6. [`v1.45.0-multi-project-records`](plans/v1.45.0-multi-project-records.md) parts M3 and M4, carried out of v1.45.0 (M1, M2 landed; grooming 2026-11-22, operator).
 7. [`v1.45.0-dispatch-stall-recovery`](plans/v1.45.0-dispatch-stall-recovery.md) parts 1, 3 and 5, carried out of v1.45.0 (grooming 2026-11-22, operator).
@@ -1790,7 +1790,7 @@ when a release has room; a new idea may be groomed in ahead of them, displacing 
 22. **v1.48.0 plan 6 children A2, A3, B and C** (agent behaviour records), parked at the groom 2026-12-06 (operator): left out of v1.48.0 by the 2026-12-04 release scope; child A1 shipped (`17ee02e6`).
 23. [`codex-model-routing-and-efficiency`](plans/codex-model-routing-and-efficiency.md), was v1.52.0 (operator, groom 2026-12-13; over the cap, optional): operator-approved Luna/Astra model routing for Codex and per-task efficiency metrics; no automatic escalation.
 24. **Scheduled outside exposure check with an alert** (idea 2026-12-10, promoted by the operator, groom 2026-12-13; plan not yet written). Security track, so it needs no slot and may start ahead of this order: probe the public addresses from outside on a schedule and alert when a port answers that should not. Prompted by the P0 `2026-12-10-hostinger-monitoring-and-nodeports-open-on-public-ipv4`.
-25. (taken into v1.51.0, operator, 2026-12-14: `console-mac-test-runner`)
+25. (taken into v1.51.0, operator, 2026-12-14: `v1.51.0-console-mac-test-runner`)
 
 
 These are the vision items still unshipped. No version numbers committed — a theme becomes a
