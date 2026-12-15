@@ -1,11 +1,13 @@
 # Scheduled Hermes cannot read the tunnel's health: `lsof` is not in its path
 
-**Status:** LANDED 82da7647 (2026-12-14); offline checks done, one capture on the hub owed after its next update
+**Status:** LIVE-VERIFIED — `82da7647`; live check passed 2026-12-15 01:19Z, hub at deploy/hub `cc6f1f7a`. Earlier: LANDED 82da7647 (2026-12-14); offline checks done, one capture on the hub owed after its next update
+**Fix commit:** `82da7647`
+**Live evidence:** 2026-12-15 · run cap-20261215T011946Z · env hub-m5-deploy-cc6f1f7a · scenario scheduled-path-capture-six-sources-ok · commit 82da7647 · proves E2
+**Live evidence notes:** Claude, 2026-12-15 01:19Z, hub at deploy/hub `cc6f1f7a`: one manual capture with the scheduled Hermes' PATH (from its LaunchAgent) read all six original sources ok, tunnel_launchd included (capture cap-20261215T011946Z; labels only).
 **Priority:** P2
 **Introduced by:** e04a6aac
 **Should have been caught by:** spec
 **Introducing change reviewed:** yes (both)
-**Waiting on:** live check — since 2026-12-14
 **Branch:** `k3d-manager-v1.50.0`
 **Intent approved:** operator, 2026-12-14
 **Intent approval words:** "approved both", to: the tunnel reading works with the path scheduled Hermes has (no hub touched), and one more capture after the next hub update
