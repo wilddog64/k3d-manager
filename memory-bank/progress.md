@@ -11,6 +11,7 @@
 - 2026-12-15: intents approved for promote 3a rev 4 and hint rev 2. Promote 3a waits on the dispatch go.
 - 2026-12-15: promote 3a child a dispatched (promote-3a-a-luna). agent-page-luna exited, verifying.
 - 2026-12-15: agent-page-luna run 1 rejected at verification (grep-only publish tests); correction resume running.
+- 2026-12-15: retro recall alert fixed (7b5bdf27, lead paragraphs in rebuilt retros); live check pending. Captured P3 retro embeddings carry almost no topic text.
 - 2026-12-15: v1.51.0 specs folded after blind review; all open questions answered; agent page intents approved (ready to dispatch). Hub promote of 6fbb5f5d pending CI.
 - 2026-12-14: **v1.50.0 RELEASED.** PR #173 merged `decd29f0`, tag `v1.50.0`, GitHub release Latest; CHANGELOG/releases/README recorded on k3d-manager-v1.51.0; retro `docs/retro/2026-12-14-v1.50.0-retrospective.md`; 27 finished review runs closed; enforce_admins restored. Next branch: `k3d-manager-v1.51.0`. PRs open: none.
 - 2026-12-14: CodeQL fix LIVE-VERIFIED on PR #173 (alerts 44/45 fixed).
