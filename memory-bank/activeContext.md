@@ -12,13 +12,14 @@
 5. **Web console B:** the c8 fix already shipped (`bca42756`, v1.47.0); waits on an operator capture sitting (Access app and tunnel rebuilt first).
 6. **tw-stock:** post-close fix `960e1d5c` deployed on kgi-vm; PC-E2 live check after 13:37 Taipei on 2026-12-16, then mark live_verified. Repo is PRIVATE: VM deploys need a read-only deploy key (next tw-stock release, ArgoCD plan stub offered, not approved).
 7. **claude-settings:** PR #9 open for the operator to merge; then ask before moving the live `~/.claude` checkout off the #5 branch.
-8. **Bugs to capture:** dispatch-prune (proposed P2), CVE GC sorts by random name (Fable nit).
+8. **Bugs to capture:** dispatch-prune (proposed P2), CVE GC sorts by random name (Fable nit). Captured 12-15: retro recall below floor (P3).
 9. **Reminder:** Thu 2026-12-17 13:52 PST macOS 26.7.4 upgrade, m4 then m5 (session cron 3a3c82c0, re-created 2026-12-15; re-create if the session restarts).
 
 ## Dispatcher task closeout (standing workflow)
 On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confirm worker exited; (2) run focused tests + regressions, lint, `git diff --check`, `_agent_audit`; (3) commit reviewed uncommitted changes on the task branch; (4) `bin/k3dm-codex-dispatch land --slug <slug> --test '<gates>'` (`--allow-out-of-scope` only if explicitly allowed); (5) push release branch; (6) set bug + memory-bank to `VERIFIED` with SHA and real test results; (7) stop short of `LIVE-VERIFIED` until operator evidence; give the exact safe live check. If a local-server suite fails only because the sandbox cannot bind localhost, report that and rerun with approved permission. Never infer live success from offline tests.
 
 ## Log
+- 2026-12-15 — operator alert VectorDBRetrievalRecallBelowFloor (retro 0.6 < 0.8): replay on m5 shows reconstructed v1.47.0/v1.48.0 retros (90ffd93f) displace expected neighbours; index current. Captured P3 `docs/bugs/2026-12-15-retro-recall-below-floor-after-reconstructed-retros.md`, waits for triage (alert keeps firing until fixed).
 - 2026-12-15 — agent-page-luna run 1 verified: tool sound, E1 v1.49.0 check fails correctly, but publish/rollback tests are source greps (N5a mutant survives); resumed for correction round 1.
 - 2026-12-15 — operator "Yes": promote 3a child a dispatched to Luna `promote-3a-a-luna` (intent lines reformatted for spec_intent first). agent-page-luna exited; verification next.
 - 2026-12-15 — operator "approved": promote 3a rev 4 intents (all five) and hint rev 2 E1/E2. Promote 3a waits on the hub-critical dispatch go; hint waits on the Neon rev 2 re-review.
