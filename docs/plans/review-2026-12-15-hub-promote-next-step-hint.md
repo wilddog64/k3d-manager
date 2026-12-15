@@ -24,6 +24,12 @@ the `Makefile` targets `appsets-reapply`, `appsets-check`, `platform-ops`, `hub-
    Is every must_not either red on pre-fix or a stated invariant?
 6. Anything in "What NOT to do" or Acceptance that a worker could misread.
 
+## Files
+
+- `docs/bugs/2026-12-15-hub-promote-next-step-hint-ignores-what-changed.md`
+- Code: `bin/k3dm-hub-promote`, `scripts/etc/machine/deploy-paths.tsv`, `bin/k3dm-repo-sync`, `bin/k3dm-hub-deploy`,
+  `Makefile`, `docs/howto/hub-promote.md`, `scripts/tests/bin/hub_promote.bats`
+
 ## Output
 
 Verdict first (READY / READY WITH FIXES / NOT READY), then findings as Blocking / Should / Nit, each with file:line and a
