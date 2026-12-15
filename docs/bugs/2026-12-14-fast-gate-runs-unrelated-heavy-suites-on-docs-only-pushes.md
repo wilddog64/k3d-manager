@@ -1,11 +1,12 @@
 # Fast gate runs unrelated heavy suites on every docs-only push
 
-**Status:** OPEN — captured 2026-12-14
+**Status:** LANDED — 2026-12-14 `64d0e205` (offline tested: 46/46 bash 5 and 3.2, must_not red on pre-fix, 4 of 4 mutants caught)
+**Fix commit:** 64d0e205
 **Priority:** P2 (every push and land on m4 is degraded; workaround: wait 10-15 minutes)
 **Introduced by:** abcde772 (v1.43.13, file-name patterns in `scripts/ci/fast_gate.sh`)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-12-14
+**Waiting on:** live check — since 2026-12-14
 **Prior art:** `docs/bugs/2026-11-24-fast-gate-sshd-suite-exceeds-900s-under-load.md` (by name) — read, different root cause (that suite is slow under load; this bug is why it is selected at all for docs pushes)
 
 ## Symptom

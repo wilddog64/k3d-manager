@@ -1,3 +1,4 @@
+- 2026-12-14: fast-gate docs fix LANDED `64d0e205`, offline tested; live check (FG-E2) on the next docs push.
 - 2026-12-14: fast-gate docs fix (P2) reviewed by Fable and Neon, intents approved on operator's condition, Luna dispatched `fast-gate-docs-luna`.
 - 2026-12-14: dispatch-prune bug proposed P2 (start crashes on an open row whose release branch is deleted).
 - 2026-12-14: **v1.50.0 RELEASED.** PR #173 merged `decd29f0`, tag `v1.50.0`, GitHub release Latest; CHANGELOG/releases/README recorded on k3d-manager-v1.51.0; retro `docs/retro/2026-12-14-v1.50.0-retrospective.md`; 27 finished review runs closed; enforce_admins restored. Next branch: `k3d-manager-v1.51.0`. PRs open: none.
