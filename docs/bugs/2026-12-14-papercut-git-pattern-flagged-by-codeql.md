@@ -1,11 +1,13 @@
 # Paper-cut git pattern is flagged by CodeQL as a slow regular expression
 
-**Status:** OPEN — spec rev 2, 2026-12-14 (Neon READY WITH FIXES folded: both CodeQL shapes inlined, helper reuses `SUBS["git"]`); waiting for intent approval
+**Status:** OPEN — spec rev 2, 2026-12-14 (Neon READY WITH FIXES folded: both CodeQL shapes inlined, helper reuses `SUBS["git"]`); intents approved, dispatched to Luna
 **Priority:** P2 (security scanner finding, rated high by CodeQL; measured impact is negligible, see Cause)
 **Introduced by:** 9be208c4
 **Should have been caught by:** review
 **Introducing change reviewed:** yes (Neon)
-**Waiting on:** operator decision — since 2026-12-14 (intent approval)
+**Waiting on:** fix running — since 2026-12-14
+**Intent approved:** operator, 2026-12-14
+**Intent approval words:** "go ahead", to: offline, same classifier results for every tested command and the flagged pattern gone; on GitHub, CodeQL green with alerts 44 and 45 fixed, not dismissed
 **Branch:** `k3d-manager-v1.50.0`
 **Parent:** `docs/plans/v1.50.0-paper-cut-loop-a-capture-hook.md` (enabling work for the v1.50.0 release PR #173; no new plan slot)
 **Triage:** fix now → v1.50.0 — operator, 2026-12-14 ("yes", to writing the fix spec and sending it to Luna)
