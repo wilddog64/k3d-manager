@@ -346,3 +346,4 @@
 
 - 2026-12-15 — agent page: correction round 2 (test fixture served cwd; 7 loopback tests never passed).
 - 2026-12-15 — agent page: correction round 3 (race-test hook skipped by global core.hooksPath).
+- 2026-12-15 — hint spec rev 3, dispatched hub-promote-hint-luna; agent page correction round 4; promote 3a child a verification in progress.
