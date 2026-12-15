@@ -1,11 +1,11 @@
 # Paper-cut git pattern is flagged by CodeQL as a slow regular expression
 
-**Status:** OPEN — spec rev 2, 2026-12-14 (Neon READY WITH FIXES folded: both CodeQL shapes inlined, helper reuses `SUBS["git"]`); intents approved, dispatched to Luna
+**Status:** VERIFIED — landed `6493b65d` 2026-12-14 (offline: PG-N1 red on pre-fix, 3 mutants caught); CodeQL alerts 44/45 fixed-state is the live check (PG-E2)
 **Priority:** P2 (security scanner finding, rated high by CodeQL; measured impact is negligible, see Cause)
 **Introduced by:** 9be208c4
 **Should have been caught by:** review
 **Introducing change reviewed:** yes (Neon)
-**Waiting on:** fix running — since 2026-12-14
+**Waiting on:** live check — since 2026-12-14
 **Intent approved:** operator, 2026-12-14
 **Intent approval words:** "go ahead", to: offline, same classifier results for every tested command and the flagged pattern gone; on GitHub, CodeQL green with alerts 44 and 45 fixed, not dismissed
 **Branch:** `k3d-manager-v1.50.0`
