@@ -40,9 +40,19 @@ def signature(line, key):
 
 _POS = r"(?:^[ \t]*|[;&|(]\s*)(?:[A-Za-z_][A-Za-z0-9_]*=[^\s;&|]*\s+)*(?:[^\s;&|()]*/)?"
 _WATCH = re.compile(_POS + r"(k3d-manager|k3dm-[a-z0-9-]+|make|git)(?=\s|$)([^;&|\n]*)", re.M)
-_GIT_SUB = re.compile(r"^(?:\s+-[Cc]\s+\S+)*\s+(commit|push|merge|rebase|pull|am|cherry-pick)(?=\s|$)")
 _END = r"(?=[\s;&|)]|$)"
 _EXCLUDED = re.compile(_POS + r"(?:k3dm-papercut[a-z0-9-]*|k3dm-bugdraft|pytest|bats)" + _END + "|" + _POS + r"make[ \t]+(?:[^\s;&|()]+[ \t]+)*?test[A-Za-z0-9_.-]*" + _END, re.M)
+
+
+def _git_subcommand(rest):
+    words = rest.split()
+    index = 0
+    while index + 1 < len(words) and words[index] in ("-C", "-c"):
+        index += 2
+    if index < len(words) and words[index] in SUBS["git"]:
+        return words[index]
+    return None
+
 
 def classify(command):
     command = command[:4096]
@@ -51,9 +61,9 @@ def classify(command):
     for m in _WATCH.finditer(command):
         word, rest = m.group(1), m.group(2)
         if word == "git":
-            g = _GIT_SUB.match(rest)
-            if g:
-                return ("git", g.group(1))
+            sub = _git_subcommand(rest)
+            if sub:
+                return ("git", sub)
             continue
         if word.startswith("k3dm-") and word not in TOOLS:
             return ("other", "")

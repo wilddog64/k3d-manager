@@ -91,6 +91,41 @@ def test_classify_command_without_a_shell_parser():
         assert papercut.classify(command) is None, command
 
 
+def test_git_options_before_subcommand():
+    cases = {
+        "git -C /p commit": ("git", "commit"),
+        "git -c a=b push": ("git", "push"),
+        "git -C a -C b rebase -i": ("git", "rebase"),
+        "git -C /p status": None,
+        "git -C": None,
+        "git -Cx commit": None,
+        "git -C /p": None,
+        "git\t-C\t/p\tcommit": ("git", "commit"),
+    }
+    for command, expected in cases.items():
+        assert papercut.classify(command) == expected, command
+
+
+def test_git_pattern_has_no_nested_repeat():
+    source = (ROOT / "scripts/lib/papercut.py").read_text()
+    assert r"(?:\s+-[Cc]\s+\S+)*" not in source
+
+
+def test_classify_crafted_long_input_is_fast():
+    """This bounded-time invariant is green on the pre-fix classifier too."""
+    commands = (
+        ("git" + "\t-C" + "\tx22!\t-C" * 1000)[:4096],
+        ("git" + "\t-C\t" + "!x22-Cx22" * 1000)[:4096],
+    )
+    for command in commands:
+        assert papercut.classify(command) is None
+    started = time.monotonic()
+    for _ in range(200):
+        for command in commands:
+            assert papercut.classify(command) is None
+    assert time.monotonic() - started < 1
+
+
 def test_decide_category_exact_rules():
     positives = (
         ("[codex-dispatch] ERROR: x", "refused-by-tool"),
