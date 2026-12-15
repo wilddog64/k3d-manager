@@ -1,6 +1,8 @@
 # Changelog
 
-## [Unreleased] — v1.50.0
+## [Unreleased] — v1.51.0
+
+## [1.50.0] - 2026-12-14
 
 - Add admin-only Slack phone notes, a validated laptop pull, optional fixed-text popup notices, and bounded t-rex paper-cut display items for the paper-cut loop.
 
