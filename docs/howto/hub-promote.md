@@ -97,13 +97,13 @@ make hub-promote REF=k3d-manager-v1.43.15
 
 The command prints the old and new hub revisions and up to 30 intervening
 commit subjects. Type `promote` at its terminal prompt to update the branch and
-record an annotated `hub-promote/<UTC timestamp>` tag. Then check the rendered
-ApplicationSets and apply platform resources:
-
-```sh
-make appsets-check
-make platform-ops
-```
+record an annotated `hub-promote/<UTC timestamp>` tag. The promote prints the
+exact cluster steps this change needs as `next:` lines and hub-host steps as
+`note:` lines; if it cannot compare, it prints the full sequence. If this
+machine has no `deployed-platform-ops` marker, the hint names `make platform-ops`
+because the hub's applied state is unknown. The hint runs from the pre-promote
+copy of `bin/k3dm-hub-promote`, so the new hint appears after the promote that
+delivers it.
 
 `make hub-promote` verifies that `deploy/hub` does not contain commits missing
 from the target ref (such as image-pin commits written to `deploy/hub` by the CVE
