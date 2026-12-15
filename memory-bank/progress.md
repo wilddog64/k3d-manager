@@ -345,3 +345,4 @@
 - 2026-12-13 ~19:52Z — Hermes child C LANDED 4625d681 (offline_tested: 733 pass, 75 red on the old code, 33 of 33 mutants, 2,000 random histories clean); A, B and C may go to the hub together. Vault login a1: Claude's review found 13 defects in Luna's first build, sent back as round 1 of 2. Operator: groom today in a new session, a Duet blind review of a1 when it is pushed.
 
 - 2026-12-15 — agent page: correction round 2 (test fixture served cwd; 7 loopback tests never passed).
+- 2026-12-15 — agent page: correction round 3 (race-test hook skipped by global core.hooksPath).
