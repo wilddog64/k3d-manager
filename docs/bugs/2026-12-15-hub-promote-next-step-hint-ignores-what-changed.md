@@ -1,11 +1,12 @@
 # Bug: `make hub-promote` always says "next: make appsets-check, then make platform-ops", whatever changed
 
-**Status:** OPEN — spec rev 3, 2026-12-15 (Claude). Rev 3 folds the blind Neon review of rev 2 (READY WITH FIXES: 2 blocking, 3 should, 3 nits; `docs/assets/2026-12-15-hub-promote-hint-rev2-neon-review.md`): the observability row covers the whole folder (promtail.yaml), H-3 and H-6 set the marker, output is computed before printing, a malformed marker prints `marker`, file reads are guarded and the function returns 0. Nit 3 (root LaunchDaemon templates stay out of the table) needs no change. Rev 2 folded the Neon review of rev 1 (NOT READY; `docs/assets/2026-12-15-hub-promote-hint-neon-review.md`).
+**Status:** VERIFIED — fix landed 46a7a972 (2026-12-15), offline-verified by Claude: 219/219 bash 5, 11 hint tests on bash 3.2, 11/11 red on pre-fix, mutants M-a..M-h 8/8 (one correction round: H-4 now promotes the earlier platform-ops change first). Spec rev 3 history: Neon rev 1 NOT READY, rev 2 READY WITH FIXES (`docs/assets/2026-12-15-hub-promote-hint-rev2-neon-review.md`).
 **Priority:** P3 (misleading operator hint; running the named steps when nothing changed only re-applies identical config, but it teaches the operator to run cluster steps by rote and never names `appsets-reapply` when it IS needed)
 **Introduced by:** pre-existing (the fixed line at `bin/k3dm-hub-promote:439`)
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-12-15
+**Waiting on:** live check — since 2026-12-15 (E2: the hint at the next real promote after this reaches the hub; the hint runs from the pre-promote copy, so it shows from the promote after the one that delivers it)
+**Fix commit:** 46a7a97256d47bb5d477ded2cf1a82224ad8ae72
 **Prior art:** none found (`ls docs/bugs/*hub-promote*`, `make find-similar-docs Q="hub-promote next step hint appsets-check platform-ops"`) — new doc
 **Approval:** operator, 2026-12-15: "then can we make that hint more prciese to avoid accidentially running the wrong command (more dynamic)" (a P3 fixed now on the operator's direct word, not left for triage)
 **Intent approved:** operator, 2026-12-15
