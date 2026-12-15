@@ -20,6 +20,109 @@ setup() {
   base=$(git -C "$fixture" rev-parse HEAD)
 }
 
+_add_doc_links_checker() {
+  cp "$root/scripts/check-doc-links.py" "$fixture/scripts/"
+}
+
+@test "fast gate: a nested markdown change selects tests by full path only" {
+  _add_doc_links_checker
+  mkdir -p "$fixture/docs/sub"
+  printf 'doc\n' > "$fixture/docs/sub/thing.md"
+  printf '#!/usr/bin/env bats\n# thing.md\n@test "bare name" { touch bare-ran; }\n' > "$fixture/scripts/tests/lib/bare.bats"
+  printf '#!/usr/bin/env bats\n# docs/sub/thing.md\n@test "full path" { touch full-ran; }\n' > "$fixture/scripts/tests/lib/full.bats"
+  git -C "$fixture" add scripts/tests/lib/bare.bats scripts/tests/lib/full.bats
+  git -C "$fixture" commit -qm reader-fixtures
+  base=$(git -C "$fixture" rev-parse HEAD)
+  git -C "$fixture" add docs/sub/thing.md
+  git -C "$fixture" commit -qm nested-doc
+  run bash -c 'cd "$1" && scripts/ci/fast_gate.sh "$2"' _ "$fixture" "$base"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *'PASS scripts/tests/lib/full.bats'* && "$output" != *'bare.bats'* ]]
+  [[ "$output" == *'PASS doc-links (1 files)'* ]]
+}
+
+@test "fast gate: a top-level markdown change selects only its table entries" {
+  _add_doc_links_checker
+  printf 'README.md scripts/tests/lib/readme_reader.bats\n' > "$fixture/scripts/etc/fast-gate/doc-tests.list"
+  printf 'doc\n' > "$fixture/README.md"
+  printf '#!/usr/bin/env bats\n@test "reader" { touch reader-ran; }\n' > "$fixture/scripts/tests/lib/readme_reader.bats"
+  printf '#!/usr/bin/env bats\n# README.md\n@test "unlisted mention" { true; }\n' > "$fixture/scripts/tests/lib/unlisted.bats"
+  git -C "$fixture" add scripts/tests/lib/readme_reader.bats scripts/tests/lib/unlisted.bats
+  git -C "$fixture" commit -qm reader-fixtures
+  base=$(git -C "$fixture" rev-parse HEAD)
+  git -C "$fixture" add README.md
+  git -C "$fixture" commit -qm readme
+  run bash -c 'cd "$1" && scripts/ci/fast_gate.sh "$2"' _ "$fixture" "$base"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *'PASS scripts/tests/lib/readme_reader.bats'* && "$output" != *'unlisted.bats'* ]]
+  [[ "$output" == *'PASS doc-links (1 files)'* ]]
+}
+
+@test "fast gate: a nested doc listed in the table selects its test" {
+  _add_doc_links_checker
+  mkdir -p "$fixture/docs/sub"
+  printf 'docs/sub/joined.md scripts/tests/lib/joiner.bats\n' > "$fixture/scripts/etc/fast-gate/doc-tests.list"
+  printf 'doc\n' > "$fixture/docs/sub/joined.md"
+  printf '#!/usr/bin/env bats\n@test "joined reader" { true; }\n' > "$fixture/scripts/tests/lib/joiner.bats"
+  git -C "$fixture" add scripts/tests/lib/joiner.bats scripts/etc/fast-gate/doc-tests.list
+  git -C "$fixture" commit -qm reader-fixture
+  base=$(git -C "$fixture" rev-parse HEAD)
+  git -C "$fixture" add docs/sub/joined.md
+  git -C "$fixture" commit -qm joined-doc
+  run bash -c 'cd "$1" && scripts/ci/fast_gate.sh "$2"' _ "$fixture" "$base"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *'PASS scripts/tests/lib/joiner.bats'* ]]
+  [[ "$output" == *'PASS doc-links (1 files)'* ]]
+}
+
+@test "fast gate: invalid doc-tests entries fail whether or not the doc changed" {
+  printf 'absent.md scripts/tests/lib/missing.bats\n' > "$fixture/scripts/etc/fast-gate/doc-tests.list"
+  printf 'change\n' >> "$fixture/thing.txt"
+  git -C "$fixture" add thing.txt scripts/etc/fast-gate/doc-tests.list
+  git -C "$fixture" commit -qm missing-entry
+  run bash -c 'cd "$1" && scripts/ci/fast_gate.sh "$2"' _ "$fixture" "$base"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *'FAIL scripts/tests/lib/missing.bats 0s (doc-tests entry missing)'* ]]
+
+  base=$(git -C "$fixture" rev-parse HEAD)
+  mkdir -p "$fixture/scripts/tests/host"
+  printf '#!/usr/bin/env bats\n@test "host" { true; }\n' > "$fixture/scripts/tests/host/probe.bats"
+  printf 'absent.md scripts/tests/host/probe.bats\n' > "$fixture/scripts/etc/fast-gate/doc-tests.list"
+  git -C "$fixture" add scripts/tests/host/probe.bats scripts/etc/fast-gate/doc-tests.list
+  git -C "$fixture" commit -qm host-entry
+  printf 'change\n' >> "$fixture/thing.txt"
+  git -C "$fixture" commit -qam unrelated-change
+  run bash -c 'cd "$1" && scripts/ci/fast_gate.sh "$2"' _ "$fixture" "$base"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *'FAIL scripts/tests/host/probe.bats 0s (doc-tests entry not a test)'* ]]
+}
+
+@test "fast gate: a code change still selects tests by bare file name" {
+  printf '#!/usr/bin/env bash\n: ok\n' > "$fixture/scripts/lib-thing.sh"
+  printf '#!/usr/bin/env bats\n# lib-thing.sh\n@test "code mention" { true; }\n' > "$fixture/scripts/tests/lib/code.bats"
+  git -C "$fixture" add scripts/lib-thing.sh scripts/tests/lib/code.bats
+  git -C "$fixture" commit -qm code-change
+  run bash -c 'cd "$1" && scripts/ci/fast_gate.sh "$2"' _ "$fixture" "$base"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *'PASS scripts/tests/lib/code.bats'* ]]
+}
+
+@test "fast gate: no doc-tests table behaves as an empty table" {
+  printf 'change\n' >> "$fixture/thing.txt"
+  git -C "$fixture" commit -qam ordinary-change
+  run bash -c 'cd "$1" && scripts/ci/fast_gate.sh "$2"' _ "$fixture" "$base"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *'PASS scripts/tests/lib/static.bats'* ]]
+}
+
+@test "fast gate: every real doc-tests row names an existing doc and test" {
+  while IFS=' ' read -r doc test _ || [[ -n "$doc" ]]; do
+    [[ -z "$doc" || "$doc" == \#* ]] && continue
+    [ -f "$doc" ]
+    [ -f "$test" ]
+  done < "$root/scripts/etc/fast-gate/doc-tests.list"
+}
+
 @test "fast gate: refuses a preexisting local fixture identity commit" {
   [ "$fixture" != "$root" ]
   printf 'new\n' >> "$fixture/thing.txt"

@@ -174,11 +174,37 @@ while IFS= read -r file || [[ -n "$file" ]]; do
     add_test "$file"
   fi
 done < scripts/etc/fast-gate/static.list
+if [[ -f scripts/etc/fast-gate/doc-tests.list ]]; then
+  while IFS=' ' read -r doc test _ || [[ -n "${doc:-}" ]]; do
+    [[ -z "${doc:-}" || "$doc" == \#* ]] && continue
+    if [[ ! -f "$test" ]]; then
+      printf 'FAIL %s 0s (doc-tests entry missing)\n' "$test"
+      failed=1
+      continue
+    fi
+    case "$test" in
+      scripts/tests/host/*)
+        printf 'FAIL %s 0s (doc-tests entry not a test)\n' "$test"
+        failed=1
+        continue ;;
+      scripts/tests/*.bats|scripts/tests/test_*.py|scripts/tests/*/test_*.py) ;;
+      *)
+        printf 'FAIL %s 0s (doc-tests entry not a test)\n' "$test"
+        failed=1
+        continue ;;
+    esac
+    if grep -qxF -- "$doc" "$work/changed"; then add_test "$test"; fi
+  done < scripts/etc/fast-gate/doc-tests.list
+fi
 while IFS= read -r file; do add_test "$file"; done < "$work/changed"
 : > "$work/patterns"
 while IFS= read -r file; do
   case "$file" in scripts/tests/*.bats|scripts/tests/test_*.py|scripts/tests/*/test_*.py) continue ;; esac
-  printf '%s\n%s\n' "$file" "${file##*/}" >> "$work/patterns"
+  case "$file" in
+    */*.md) printf '%s\n' "$file" >> "$work/patterns" ;;
+    *.md) ;;
+    *) printf '%s\n%s\n' "$file" "${file##*/}" >> "$work/patterns" ;;
+  esac
 done < "$work/changed"
 : > "$work/matched"
 if [[ -s "$work/patterns" ]]; then
