@@ -182,5 +182,6 @@ interface:
   - scripts/etc/fast-gate/doc-tests.list
 ```
 
-**Intent approved:** operator, 2026-12-14 (conditional on Neon not differing much from Fable; met: Neon 0 blocking, minor test-spec points folded in)
+**Intent approved:** operator, 2026-12-14
+**Approval condition:** Neon not differing much from Fable; met (Neon 0 blocking, minor test-spec points folded in).
 **Approval:** operator 2026-12-14 ~21:00 PST, verbatim: "if Neon return same as Fable then you have my approval to dispatch tasks; if they are different, depending on how different they are, dispatch work if minor difference. send to me if huge difference. I will review those in the morning"
