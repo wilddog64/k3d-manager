@@ -343,3 +343,5 @@
 - 2026-12-11 — A1b-1 land failed (socket path > 103 B under land TMPDIR; P3 bug captured). Operator: fix first; correction 2 (resume 4) folds both trex P3 test bugs.
 - 2026-12-11 15:4x — t-rex A1b-1 LANDED t-rex v0.0.2@04dc0a2 (operator-approved out-of-scope: fixtures + socket.rs), pushed, mark offline_tested; trex socket race + long-TMPDIR test bugs fixed in same land. CI pending.
 - 2026-12-13 ~19:52Z — Hermes child C LANDED 4625d681 (offline_tested: 733 pass, 75 red on the old code, 33 of 33 mutants, 2,000 random histories clean); A, B and C may go to the hub together. Vault login a1: Claude's review found 13 defects in Luna's first build, sent back as round 1 of 2. Operator: groom today in a new session, a Duet blind review of a1 when it is pushed.
+
+- 2026-12-15 — agent page: correction round 2 (test fixture served cwd; 7 loopback tests never passed).
