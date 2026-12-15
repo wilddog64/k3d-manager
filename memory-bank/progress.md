@@ -1,3 +1,4 @@
+- 2026-12-15 — zshdotfiles PR #21 merged (fb60b7c3); ~/.zsh back on main.
 - 2026-12-15 — zshdotfiles PR #21 opened: sync.allowDefaultBranch opt-in (5 cases tested); set for claude/codex/gemini on m4.
 - 2026-12-15 — zshdotfiles PR #20 merged (00b23879); live ~/.zsh back on main with the guard.
 - 2026-12-15 16:0x PST — zshdotfiles PR #20: sync-agent-state refuses main/master (tested 4 cases incl. pre-fix control).
