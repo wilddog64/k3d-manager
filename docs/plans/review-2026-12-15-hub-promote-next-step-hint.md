@@ -1,6 +1,6 @@
 # Review brief — hub-promote next-step hint (blind, read-only)
 
-**Status:** READY — 2026-12-15 (Claude)
+**Status:** READY — 2026-12-15 (Claude); round 2: review spec rev 2 (blind, as round 1)
 **Reviewers:** Neon (`gemini-4-neon-medium`), blind. Do not read `docs/assets/`, `docs/reviews/` or `memory-bank/`.
 **Approval:** operator, 2026-12-15
 **Intent approval words:** "next review just go to fable/neo and send intents back to me. this does not need to ask approval" (2026-12-15; this review only)
@@ -23,6 +23,10 @@ the `Makefile` targets `appsets-reapply`, `appsets-check`, `platform-ops`, `hub-
 5. Are tests H-1..H-6 buildable against the existing `hub_promote.bats` fixtures, and does each named mutant get caught?
    Is every must_not either red on pre-fix or a stated invariant?
 6. Anything in "What NOT to do" or Acceptance that a worker could misread.
+7. (Rev 2) Is every row in the spec's new `deploy-paths.tsv` table right (each prefix really applied by the named step, and
+   no row inert-breaks `bin/k3dm-repo-sync`)? Is any manual cluster step still missing?
+8. (Rev 2) Are tests H-7..H-11 and mutants M-e..M-h buildable against the fixture, and is every test red on pre-fix as claimed?
+9. (Rev 2) Can `print_next_steps` as specified be written bash 3.2 compatible, and can any branch of it make the promote exit non-zero?
 
 ## Files
 
