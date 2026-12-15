@@ -1,3 +1,4 @@
+- 2026-12-14: **v1.50.0 RELEASED.** PR #173 merged `decd29f0`, tag `v1.50.0`, GitHub release Latest; CHANGELOG/releases/README recorded on k3d-manager-v1.51.0; retro `docs/retro/2026-12-14-v1.50.0-retrospective.md`; 27 finished review runs closed; enforce_admins restored. Next branch: `k3d-manager-v1.51.0`. PRs open: none.
 - 2026-12-14: CodeQL fix LIVE-VERIFIED on PR #173 (alerts 44/45 fixed).
 - 2026-12-14: CodeQL fix (paper-cut git pattern) LANDED `6493b65d`, offline tested, bug VERIFIED; live check = alerts 44/45 fixed on PR #173. P3 filed: paper-cut hook timing test fails on loaded m4.
 - 2026-12-14: hub at `cc6f1f7a`; incident B and C LIVE-VERIFIED.
