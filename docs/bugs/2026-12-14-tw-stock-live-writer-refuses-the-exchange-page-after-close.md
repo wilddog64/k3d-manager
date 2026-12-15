@@ -1,13 +1,14 @@
 # tw-stock-demo: the live writer refuses the exchange's page after the close
 
-**Status:** OPEN — spec rev 2, 2026-12-15: Neon (NOT READY, 1 blocking) and Fable (READY WITH FIXES) blind reviews folded in; waiting for operator intents
+**Status:** OPEN — spec rev 2, 2026-12-15: Neon (NOT READY, 1 blocking) and Fable (READY WITH FIXES) blind reviews folded in; intents approved 2026-12-15, dispatched to Luna
 **Priority:** P2
 **Introduced by:** e1dafcf7 (tw-stock-demo)
 **Should have been caught by:** spec
 **Introducing change reviewed:** yes (both, the spec)
-**Waiting on:** operator decision — since 2026-12-15
+**Waiting on:** fix running — since 2026-12-15
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project tw-stock-demo --version v0.0.21`
-**Intent approved:** pending
+**Intent approved:** operator, 2026-12-15
+**Intent approval words:** "PC E1, and E2 approved" (2026-12-15)
 **Repo / branch:** `wilddog64/tw-stock-demo`, `v0.0.21`
 **Prior art:** none by name (`ls docs/bugs`, 2026-12-14); similarity search not run (not available on this Mac)
 
