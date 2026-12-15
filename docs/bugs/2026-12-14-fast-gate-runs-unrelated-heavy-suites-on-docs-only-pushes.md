@@ -14,109 +14,161 @@
 commits changed only `docs/`, `memory-bank/`, `README.md` and agent docs. The push of 39 changed docs files ran 14
 selected suites plus the 3 static ones, among them `test_vectordb_bug_metrics.py` (2,350 lines, pulled in by
 `progress.md`), `web_console_sshd.bats` (1,823 lines, by `docs/roadmap.md`), `test_promote_mover.py` (by one bug doc's
-path) and `machine_setup_acceptance.bats` (clones the whole repository per test, by `README.md`). None of them tests
+path) and `machine_setup_acceptance.bats` (clones the whole repository per test, by `README.md`: the changed files were
+`docs/captures/*/README.md`, no top-level README). None of them tests
 anything those commits changed. Pushes queued behind each other, so memory-bank commits were held back and the
 operator waited on the dashboard.
 
 ## Cause
 
-`scripts/ci/fast_gate.sh:181-187` adds both the path and the bare file name (`${file##*/}`) of every changed file to
-a `grep -F` pattern list and runs every test whose text contains any of them, up to 40 extra. Common names
+`scripts/ci/fast_gate.sh:179-182` adds both the path and the bare file name (`${file##*/}`) of every changed file to
+a `grep -F` pattern list, and `:184-187` runs every test whose text contains any of them, up to 40 extra. Common names
 (`README.md` in 6 tests, `CLAUDE.md` 6, `roadmap.md` 3, `progress.md` 2, `activeContext.md` 1) match tests that only
 mention those names as fixtures or strings.
 
 ## Change
 
-In `scripts/ci/fast_gate.sh`, the loop that builds `$work/patterns` (lines 181-184) treats a changed `*.md` file
-differently from code:
+**Reviews:** Fable (blind, 2026-12-14): READY WITH FIXES, B1-B4 and S1-S5 folded in below; Neon: pending.
 
-- a changed `*.md` whose path contains `/` (for example `docs/roadmap.md`, `memory-bank/progress.md`) adds only its
-  full path to the patterns, never its bare file name;
-- a changed top-level `*.md` (`README.md`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `CHANGELOG.md` and any other) adds
-  no pattern; instead each test listed for it in the new table `scripts/etc/fast-gate/doc-tests.list` is added to
-  `$work/tests` through `add_test` (so a missing test file is still reported like the static list);
-- every other changed file keeps both its path and its bare file name, as today.
+### 1. Pattern loop (`scripts/ci/fast_gate.sh:179-182`)
 
-`scripts/etc/fast-gate/doc-tests.list`, one `<top-level file> <test path>` pair per line, `#` comments allowed:
+Replace the single `printf` with a `case` on the changed file, in this order (the test-file `continue` at `:180` stays
+first; in bash `case`, `*` also matches `/`, so `*/*.md` must come before `*.md`):
+
+```
+*/*.md) printf '%s\n' "$file" >> "$work/patterns" ;;   # full path only, never the bare name
+*.md)   ;;                                              # top-level doc: no pattern
+*)      printf '%s\n%s\n' "$file" "${file##*/}" >> "$work/patterns" ;;   # unchanged
+```
+
+### 2. Doc-tests table (`scripts/etc/fast-gate/doc-tests.list`, new)
+
+Lists tests that read a real repository doc but do not contain its full path as one literal string (they join it from
+parts, or the doc is top-level). Format: one `<doc path> <test path>` pair per line, single spaces, blank lines and lines
+starting with `#` ignored, several rows per doc allowed. Contents:
 
 ```
 README.md scripts/tests/bin/machine_setup_acceptance.bats
 CLAUDE.md scripts/tests/bin/test_check_agent_docs.py
+CLAUDE.md scripts/tests/bin/hub_deploy.bats
 AGENTS.md scripts/tests/bin/test_check_agent_docs.py
 GEMINI.md scripts/tests/bin/test_check_agent_docs.py
+docs/architecture/webhook-server.md scripts/tests/hermes/test_docs_drift.py
+docs/architecture/cloud-bridge.md scripts/tests/hermes/test_docs_drift.py
+docs/architecture/vector-store.md scripts/tests/hermes/test_docs_drift.py
+docs/architecture/hermes-phase1-monitoring-scope.md scripts/tests/hermes/test_docs_drift.py
+docs/guides/grafana-dashboards/shared-operations.md scripts/tests/bin/test_cni_ipam_dashboard.py
+docs/guides/grafana-dashboards/k3dm-host-cni-ipam.md scripts/tests/bin/test_cni_ipam_dashboard.py
 ```
 
-These are the only tests that read the real top-level file (checked 2026-12-14: `machine_setup_acceptance.bats:382-384`
-greps `$SRC/README.md`; `test_check_agent_docs.py` checks the shared blocks). The other tests that name `README.md`
-write a fixture file of that name (`ask_bash_scope.bats:10`, `test_prior_art.py:122`, `test_check_plan_status.py:46`,
-`precommit_bug_priority.bats:11`) or name a different README (`test_skill_usage.py:98`).
+Evidence for each row, checked 2026-12-14: `machine_setup_acceptance.bats:382-384` greps `$SRC/README.md`;
+`test_check_agent_docs.py:17-18` reads the three agent docs; `hub_deploy.bats:716` greps `$REPO/CLAUDE.md`;
+`test_docs_drift.py:62-64` builds `docs/architecture/{doc}`; `test_cni_ipam_dashboard.py:90,147` joins
+`GUIDE_PATH.parent / "grafana-dashboards" / <name>`. Every other test that names `README.md`, `progress.md` or
+`activeContext.md` writes a fixture file of that name (`ask_bash_scope.bats:10`, `test_prior_art.py:122`,
+`test_check_plan_status.py:46`, `precommit_bug_priority.bats:11`) or names a different file.
 
-The doc-links check for changed `*.md` files is unchanged. The 40-test cap, static list, timeouts and worker code are
-unchanged.
+### 3. Reading the table (in `fast_gate.sh`, after the static list loop at `:168-175`)
 
-Measured on the 2026-12-14 push of 39 docs files (`2ad76cb9..c3b96263`): 14 selected suites today, 6 with this change
-(each of them names the changed doc by full path: `web_console_sshd.bats:126` greps `docs/roadmap.md`,
-`codex_land_pending.bats`, `test_ask_docs.py`, `test_check_agent_docs.py`, `test_release_milestones_drift.py`,
-`test_promote_mover.py`).
+- If `scripts/etc/fast-gate/doc-tests.list` does not exist, there are no entries and nothing fails (existing fixtures
+  copy only `fast_gate.sh`).
+- Otherwise read it with `while IFS=' ' read -r doc test _ || [[ -n "$doc" ]]`, skipping blank and `#` lines. For
+  **every** row (not only changed docs, so a stale row is caught at once): if `$test` is not an existing file, print
+  `FAIL <test> 0s (doc-tests entry missing)` and set `failed=1`; if it exists but `add_test` would not accept it (outside
+  `scripts/tests/*.bats|scripts/tests/test_*.py|scripts/tests/*/test_*.py`, or under `scripts/tests/host/`), print
+  `FAIL <test> 0s (doc-tests entry not a test)` and set `failed=1`.
+- For a row whose `$doc` equals a line of `$work/changed` (exact string match), call `add_test "$test"`.
+- bash 3.2: no associative arrays and no `mapfile`; a nested `while read` or `grep -qxF -- "$doc" "$work/changed"` is fine.
+
+### 4. Unchanged
+
+The doc-links check for changed `*.md` files, the 40-test cap, `static.list`, timeouts, worker code, output line formats
+and the pre-push refs logic. A changed top-level doc with no row (for example `CHANGELOG.md`) gets the doc-links check
+only; that is intended.
+
+### Accepted limits (CI runs every suite, so none is a loss of coverage overall)
+
+- A moved doc (`--diff-filter=ACMR`) no longer selects tests that grep its old path by bare name; deleted docs were never
+  selected.
+- Tests that glob a directory of docs (`test_release_milestones_drift.py:35` `docs/plans/v*.md`, `test_ask_docs.py:30`)
+  are not selected by a doc change today either.
+- `codex_land_pending.bats` and `test_ask_docs.py` name `memory-bank/progress.md` / `activeContext.md` as fixture paths
+  and are still selected on memory-bank pushes; `web_console_sshd.bats:126` reads `docs/roadmap.md` for real and is still
+  selected when the roadmap changes. Narrowing those is out of scope.
+
+Measured on the 2026-12-14 push `2ad76cb9..c3b96263` (39 docs files): 14 selected suites today, 6 with this change
+(simulated by Claude and by Fable).
 
 ## Files
 
 | File | Change |
 |---|---|
-| `scripts/ci/fast_gate.sh` | pattern loop as above; read `doc-tests.list` for changed top-level `*.md` |
-| `scripts/etc/fast-gate/doc-tests.list` | new, the four lines above |
+| `scripts/ci/fast_gate.sh` | pattern loop (section 1); table reading (section 3) |
+| `scripts/etc/fast-gate/doc-tests.list` | new, the rows in section 2 |
 | `scripts/tests/lib/fast_gate.bats` | the new tests below; existing tests unchanged |
+| `docs/howto/fast-gate.md` | line 5: say markdown matches by full path only, and top-level or path-joined docs use `doc-tests.list` |
 
 ## Contract readers
 
 `scripts/ci/fast_gate.sh` (its test selection) is read by `.githooks/pre-push:71,73`, `Makefile:1780` (`make
 fast-gate`) and `bin/k3dm-codex-dispatch:1704-1706` (land fast gate). None of them parses the selection; each only
-runs the script and reads its exit code and output lines, which keep their format. CI (`.github/workflows`) does not
-call the fast gate; it runs the full suites, so a test the fast gate no longer selects for a docs change still runs in CI.
+runs the script and reads its exit code and output lines, which keep their format. `.github/` has no fast-gate
+reference: CI runs the full suites. Writers of `doc-tests.list`: this change only. Readers: `fast_gate.sh` only.
 
 ## Tests (new, in `scripts/tests/lib/fast_gate.bats`, using the existing fixture)
 
-1. `fast gate: a nested markdown change selects tests by full path only`: change `docs/sub/thing.md`; a fixture test
-   that contains only `thing.md` does not run; one that contains `docs/sub/thing.md` runs; the doc-links check runs.
-2. `fast gate: a top-level markdown change selects only its table entries`: change `README.md`; a fixture test that
-   contains `README.md` but is not in `doc-tests.list` does not run; the test the table names for `README.md` runs.
-3. `fast gate: a table entry naming a missing test fails like the static list`: table names a missing file; output has
-   `FAIL <path> 0s (static suite missing)` and the gate exits non-zero.
-4. `fast gate: a code change still selects tests by bare file name` (positive control): change `scripts/lib/thing.sh`;
-   a fixture test that contains only `thing.sh` runs.
+For tests 1 and 2, also copy `scripts/check-doc-links.py` (standard library only) into the fixture, since a changed
+`*.md` queues the doc-links check (`fast_gate.sh:68,225-228`), and assert its `PASS doc-links (1 files)` line.
+
+1. `fast gate: a nested markdown change selects tests by full path only`: commit `docs/sub/thing.md`; a fixture test
+   containing only `thing.md` does not run; one containing `docs/sub/thing.md` runs; doc-links passes.
+2. `fast gate: a top-level markdown change selects only its table entries`: fixture table row
+   `README.md scripts/tests/lib/readme_reader.bats`, where `readme_reader.bats` does **not** contain the string
+   `README.md`; commit `README.md`; `readme_reader.bats` runs; a fixture test containing `README.md` but not in the table
+   does not run.
+3. `fast gate: a nested doc listed in the table selects its test`: row `docs/sub/joined.md scripts/tests/lib/joiner.bats`,
+   `joiner.bats` does not contain `joined.md`; commit `docs/sub/joined.md`; `joiner.bats` runs.
+4. `fast gate: a table entry naming a missing test fails`: row naming a missing file; output has
+   `FAIL <path> 0s (doc-tests entry missing)` and the gate exits non-zero, even when the row's doc did not change.
+5. `fast gate: a code change still selects tests by bare file name` (positive control): commit `scripts/lib/thing.sh`;
+   a fixture test containing only `thing.sh` runs.
+6. `fast gate: no doc-tests table behaves as an empty table`: fixture without the table; a non-doc change passes as
+   today.
 
 ## What NOT to do
 
 - Do not change matching for non-markdown files, the 40-test cap, `static.list`, timeouts, worker code or the
   pre-push refs logic.
 - Do not skip the doc-links check, and do not add a bypass variable.
-- Do not add tests to `doc-tests.list` beyond the four lines above without the spec changing.
+- Do not add rows to `doc-tests.list` beyond section 2 without the spec changing.
 
 ## Acceptance
 
 ```yaml
 must:
   - id: FG-1
-    text: A changed markdown file under a directory selects only tests that name its full path, and the doc-links check still runs.
+    text: A changed markdown file under a directory selects tests that name its full path and the tests doc-tests.list lists for it, and the doc-links check still runs.
   - id: FG-2
-    text: A changed top-level markdown file selects exactly the tests doc-tests.list names for it.
+    text: A changed top-level markdown file selects exactly the tests doc-tests.list lists for it.
   - id: FG-3
     text: A changed code file still selects tests that name it only by bare file name.
+  - id: FG-4
+    text: A doc-tests.list row naming a missing test fails the gate whether or not its doc changed.
 must_not:
   - id: FG-N1
-    text: A docs-only change selects a test that names the changed file only by its bare file name.
+    text: A docs-only change selects a test that names the changed file only by its bare file name and is not listed for it in doc-tests.list.
   - id: FG-N2
     text: A changed top-level README.md selects a test that is not listed for it in doc-tests.list.
 evidence:
   - id: FG-E1
-    proves: [FG-1, FG-2, FG-3, FG-N1, FG-N2]
+    proves: [FG-1, FG-2, FG-3, FG-4, FG-N1, FG-N2]
     kind: offline
-    intent: A push that changes only docs runs the doc-link check and the few tests that really read those docs, not every test that happens to mention a file with the same name; code changes still run every test that names them.
+    intent: A push that changes only docs runs the doc-link check plus the tests that really read those docs, not every test that happens to mention a file with the same name; a code change still runs every test that names it; a broken entry in the new table fails the gate instead of being skipped.
     command: bats scripts/tests/lib/fast_gate.bats (bash 5 and bash 3.2)
   - id: FG-E2
     proves: [FG-1, FG-N1]
     kind: live
-    intent: The next docs-only push from m4 finishes its pre-push gate in a few minutes and lists only the doc-link check, the static suites and the tests that name the changed docs by path.
+    intent: The next docs-only push from m4 runs only the doc-link check, the static suites and the tests tied to the changed docs, and Claude shows that list next to the 14 suites tonight's push ran.
     command: by Claude, the pre-push output of the first docs-only push after landing, compared with this doc's 14-suite list
 interface:
   - scripts/ci/fast_gate.sh
