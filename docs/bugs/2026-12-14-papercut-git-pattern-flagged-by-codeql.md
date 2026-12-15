@@ -1,6 +1,6 @@
 # Paper-cut git pattern is flagged by CodeQL as a slow regular expression
 
-**Status:** OPEN — spec written 2026-12-14, waiting for intent approval
+**Status:** OPEN — spec rev 2, 2026-12-14 (Neon READY WITH FIXES folded: both CodeQL shapes inlined, helper reuses `SUBS["git"]`); waiting for intent approval
 **Priority:** P2 (security scanner finding, rated high by CodeQL; measured impact is negligible, see Cause)
 **Introduced by:** 9be208c4
 **Should have been caught by:** review
@@ -22,7 +22,8 @@ on `scripts/lib/papercut.py:43`, the pattern `_GIT_SUB`:
 ^(?:\s+-[Cc]\s+\S+)*\s+(commit|push|merge|rebase|pull|am|cherry-pick)(?=\s|$)
 ```
 
-CodeQL reports possible exponential backtracking on input starting with `\t-C` followed by many `\tx22!\t-C`.
+CodeQL reports possible exponential backtracking on two shapes: alert 44, input starting with `\t-C` followed by
+many `\tx22!\t-C`; alert 45, input starting with `\t-C\t` followed by many `!x22-Cx22`.
 The failing check blocks the merge gate.
 
 ## Cause
@@ -40,7 +41,7 @@ In `scripts/lib/papercut.py`, replace `_GIT_SUB` with a small word-based helper,
 
 - split `rest` on whitespace;
 - while the next word is exactly `-C` or `-c` and a word follows it, skip both;
-- if the next word is one of `commit push merge rebase pull am cherry-pick`, return it; otherwise return nothing.
+- if the next word is in `SUBS["git"]` (the existing tuple; do not copy the list), return it; otherwise return `None`.
 
 `classify()` must return exactly what it returns today for every command (the existing positive and negative tables
 in `scripts/tests/bin/test_papercut.py` stay unchanged and green). No other regular expression changes.
@@ -60,8 +61,8 @@ in `scripts/tests/bin/test_papercut.py` stay unchanged and green). No other regu
    `git\t-C\t/p\tcommit` → `("git","commit")`.
 2. `test_git_pattern_has_no_nested_repeat`: reads `scripts/lib/papercut.py` and asserts the text
    `(?:\s+-[Cc]\s+\S+)*` does not occur (red on pre-fix; it guards against reintroducing the flagged pattern).
-3. `test_classify_crafted_long_input_is_fast`: for both CodeQL example shapes repeated to 4,096 characters, with
-   `git` in front, `classify()` returns `None` and the loop of 200 calls finishes in under 1 second. This is an
+3. `test_classify_crafted_long_input_is_fast`: for the two inputs
+   `("git" + "\t-C" + "\tx22!\t-C" * 1000)[:4096]` and `("git" + "\t-C\t" + "!x22-Cx22" * 1000)[:4096]`, `classify()` returns `None` and the loop of 200 calls finishes in under 1 second. This is an
    invariant (green on pre-fix too, by the measurement above); say so in the test's docstring.
 
 ## What NOT to do
