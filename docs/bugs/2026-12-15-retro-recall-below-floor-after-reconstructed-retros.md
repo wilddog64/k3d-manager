@@ -1,11 +1,12 @@
 # VectorDB retro recall@5 fell from 1.0 to 0.6 after the reconstructed v1.47.0/v1.48.0 retros were indexed
 
-**Status:** LANDED — 2026-12-15, fix in the three rebuilt retros (lead paragraph); waiting for the hub index and probe
+**Status:** VERIFIED — 2026-12-15, live replay on the re-indexed hub store gives retro recall@5 1.0; LIVE-VERIFIED when the daily probe publishes it and the alert resolves
 **Priority:** P3 (proposed; Neon classifies)
 **Introduced by:** 90ffd93f (2026-12-14, "reconstruct missing v1.47.0, v1.48.0, v1.49.0 retrospectives from the ledger")
 **Should have been caught by:** live check (the daily retrieval probe did catch it, at its first run after the commit)
 **Introducing change reviewed:** unknown
-**Waiting on:** live check — since 2026-12-15 (next Hermes index of `k3d-manager-v1.51.0`, then the daily probe or a replay)
+**Waiting on:** scheduled run — since 2026-12-15 (the next daily retrieval probe)
+**Fix commit:** 7b5bdf27
 **Approval:** operator, 2026-12-15: "Go for 2" (fix now by rewriting the rebuilt retros; a P3 fixed on the operator's word, not left for triage)
 **Prior art:** docs/plans/v1.43.9-vectordb-retrieval-quality-probe.md (0.740) — the plan that built this probe, not a bug; docs/bugs/2026-10-09-index-docs-never-prunes-under-limit.md (0.732) — read, different root cause (deleted docs; here `deleted_hits` is 0)
 
@@ -55,6 +56,13 @@ No new claim: the text is already in the doc. Simulated on m5 before the edit (c
 recall 0.6 → 1.0, rebuilt retros now score 0.78-0.81, below every top-5 entry. Thin margin: v1.4.6 → v1.6.2 is rank 5.
 The wider problem (every retro embeds mostly template text) is captured separately:
 `docs/bugs/2026-12-15-retro-embeddings-carry-almost-no-topic-text.md`.
+
+## Verification (2026-12-15)
+
+Hermes indexed `k3d-manager-v1.51.0` at 1797352533 (2026-12-15 ~16:35Z): `last_result="success"`, `embedded_last 5` (the
+three retros and two bug docs). Replay on m5 through the probe's path (`iter_corpus` text, `search(k=6)`, query dropped,
+top 5), against the live store: 5/5 hits, recall@5 1.0, top 5s identical to the pre-edit simulation; v1.4.6 → v1.6.2 is
+still rank 5 (thin margin).
 
 ## Fix options considered (for triage)
 
