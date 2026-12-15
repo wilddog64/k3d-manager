@@ -908,7 +908,7 @@ Moved to v1.54.0 (operator, groom 2026-12-13; via v1.52.0): per-suite test metri
 
 Bug carried here (triage 2026-10-15): [`repeated-cve-remediation-needs-research`](bugs/2026-10-13-repeated-cve-remediation-needs-research.md) (P2 research), alongside the rescan spec.
 
-v1.51.0 is now **full at 5 of 5 plans** (checked operator, groom 2026-12-13: web console part B, Slack promote path, agent page check, Decision Digest, CVE rescan); branch `k3d-manager-v1.51.0` is cut from `main` after v1.50.0 merges.
+v1.51.0 is **full at 5 of 5 plans**: web console part B, Slack promote path, agent page check, M2 test runner (replaced the Decision Digest, operator 2026-12-14), CVE rescan. Branch `k3d-manager-v1.51.0` cut from `main` at `decd29f0` on 2026-12-14.
 
 ### Candidate milestone — v1.52.0
 
