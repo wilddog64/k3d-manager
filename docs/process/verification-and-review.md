@@ -11,8 +11,8 @@ Which of these steps need the operator, and which do not, is in [`operator-atten
 | # | Stage | Who | Sees | Produces | Catches |
 |---|---|---|---|---|---|
 | 1 | Spec with `## Acceptance` | Claude writes; operator approves intent | the bug, the code | `must` / `must_not` / `evidence` / `interface`, mutants | vague "fixed" criteria |
-| 2 | Spec review | Neon (low risk); Fable **and** Astra blind (medium/high risk; Carbon optional extra; Argon + Fable until 2026-11-18) | spec + code, not each other | findings with file:line | contradictions, missing contract readers |
-| 3 | Implementation | dispatched worker (Codex, Sol, agy) in a worktree | spec + code | uncommitted diff + full gate output | — (stops on a spec contradiction) |
+| 2 | Spec review | Neon (low risk); Fable **and** Astra blind (medium/high risk) | spec + code, not each other | findings with file:line | contradictions, missing contract readers |
+| 3 | Implementation | dispatched worker (Luna via codex) in a worktree | spec + code | uncommitted diff + full gate output | — (stops on a spec contradiction) |
 | 4 | Gate rerun | Claude, outside the worker sandbox | the diff | `make test`, `make test-pytest`, targeted suites | sandbox-only reds and sandbox-only greens |
 | 5 | Pre-fix red | Claude | new tests + old code | which tests fail before the fix | tests that cannot fail |
 | 6 | Independent verifier | a separate agent | **Acceptance block only** — never the diff or the worker's report | its own tests, mutant results, every error | a fix that passes its own tests but not the contract |
@@ -84,17 +84,15 @@ operator is about to promote ([freeze before promote](rules.md#hub-reads-deploy-
 
 ## Model tiering
 
-| Role | Default | Escalate to |
-|---|---|---|
-| Implementation | Codex / Sol via `make codex-dispatch` | — |
-| Spec and diff review | Neon (`gemini-4-neon-medium` via agy, read-only; Argon until 2026-12-01) | Fable, for high-risk land calls or a blocker Claude and Neon disagree on |
-| Independent verifier | Sonnet | Opus when mutant hunting matters |
-| Live check | operator or Claude | — |
+| Role | Default | Vendor / runner | Escalate to |
+|---|---|---|---|
+| Implementation | Luna | OpenAI `gpt-6-luna` via `bin/k3dm-codex-dispatch` | — |
+| Blind review | Fable (Anthropic), Neon (Google), Astra (OpenAI), Copilot (GitHub) | Neon `gemini-4-neon-medium` via agy; Astra `gpt-6.3-astra`; Fable via Claude; Copilot on release PRs only | — |
+| Independent verifier | Sonnet | Anthropic | Opus when mutant hunting matters |
+| Live check | operator or Claude | — | — |
 
-Argon draws on a separate Gemini quota; Fable reviews were the largest extra Claude-quota cost in the week of
-2026-11-12. Whether Argon-first loses review quality is being measured, not assumed:
-[`../reviews/reviewer-trial-fable-vs-argon.md`](../reviews/reviewer-trial-fable-vs-argon.md) logs every blind pair and
-scores each finding as confirmed, refuted, unverified or style. Judgement after about six pairs or at v1.45.0 grooming.
+Argon was retired on 2026-12-01. The trial log
+(`../reviews/reviewer-trial-fable-vs-argon.md`) is kept as history.
 
 ## Worked example: hub-promote containment (2026-11-15)
 

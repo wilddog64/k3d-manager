@@ -1,0 +1,359 @@
+#!/usr/bin/env python3
+"""Validate, preview, publish, and roll back the public agent pages."""
+import argparse
+import hashlib
+import html
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+PAGES = ("index.html", "zh-tw.html")
+DEFAULT_ROOT = Path(__file__).resolve().parent.parent
+
+
+def fail(message):
+    print(message, file=sys.stderr)
+
+
+def run(args, cwd=None, check=True, capture=True):
+    try:
+        return subprocess.run(args, cwd=cwd, check=check, text=True,
+                              stdout=subprocess.PIPE if capture else None,
+                              stderr=subprocess.PIPE if capture else None)
+    except (OSError, subprocess.CalledProcessError) as exc:
+        detail = getattr(exc, "stderr", "") or str(exc)
+        raise RuntimeError(f"{' '.join(args)}: {detail.strip()}") from exc
+
+
+def content_hash(contents):
+    digest = hashlib.sha256()
+    for name, body in zip(PAGES, contents):
+        if name == PAGES[0]:
+            digest.update(name.encode() + b"\0")
+        else:
+            digest.update(b"\0" + name.encode() + b"\0")
+        digest.update(body)
+    return digest.hexdigest()
+
+
+def version_from_changelog(root):
+    path = root / "CHANGELOG.md"
+    try:
+        first = next(line for line in path.read_text(encoding="utf-8").splitlines() if line.startswith("## "))
+    except (OSError, StopIteration):
+        raise ValueError("CHANGELOG.md: missing first version heading")
+    match = re.search(r"v?(\d+\.\d+\.\d+)", first)
+    if not match:
+        raise ValueError("CHANGELOG.md: first heading has no version")
+    return match.group(1)
+
+
+def page_text(path):
+    return html.unescape(path.read_text(encoding="utf-8")).replace("\\'", "'")
+
+
+def read_facts(root, errors):
+    path = root / "docs/artifacts/agent-line/facts.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        errors.append(f"{path}: {exc}")
+        return None
+    facts = data.get("facts") if isinstance(data, dict) else None
+    if not isinstance(facts, list) or not facts:
+        errors.append("facts.json: facts must be a non-empty list")
+        return None
+    for item in facts:
+        fid = item.get("id", "<missing id>") if isinstance(item, dict) else "<invalid fact>"
+        if not isinstance(item, dict) or not isinstance(item.get("id"), str) or not item.get("id") or not isinstance(item.get("source"), dict) or not all(k in item["source"] for k in ("file", "pattern", "value")) or not all(isinstance(item["source"].get(k), str) for k in ("file", "pattern", "value")):
+            errors.append(f"fact {fid}: missing source file, pattern, or value")
+            continue
+        pages = item.get("pages")
+        if not isinstance(pages, dict):
+            errors.append(f"fact {fid}: missing pages")
+            continue
+        for name in PAGES:
+            spec = pages.get(name)
+            if not isinstance(spec, dict) or not isinstance(spec.get("says"), list) or not spec["says"] or not all(isinstance(x, str) for x in spec["says"]):
+                errors.append(f"fact {fid}: {name} must have non-empty says")
+            elif not isinstance(spec.get("not", []), list) or not all(isinstance(x, str) for x in spec.get("not", [])):
+                errors.append(f"fact {fid}: {name} not must be a list of strings")
+    structure = data.get("structure", {})
+    if not isinstance(structure, dict) or not isinstance(structure.get("zh_only_sections"), list):
+        errors.append("facts.json: structure.zh_only_sections must be a list")
+    return data
+
+
+def section_metrics(page, errors):
+    label = page.name
+    try:
+        lines = page.read_text(encoding="utf-8").splitlines()
+    except OSError as exc:
+        errors.append(f"{label}: cannot read page: {exc}")
+        return None
+    try:
+        start = next(i for i, line in enumerate(lines) if line == "const F={")
+        end = next(i for i in range(start + 1, len(lines)) if lines[i] == "};")
+    except StopIteration:
+        errors.append(f"{label}: unreadable or missing const F data block")
+        return None
+    data = lines[start + 1:end]
+    starts = [i for i, line in enumerate(data) if re.match(r"^(\w+):\{h:", line)]
+    if not starts:
+        errors.append(f"{label}: no sections in data block")
+        return None
+    sections = {}
+    for n, idx in enumerate(starts):
+        name = re.match(r"^(\w+):\{h:", data[idx]).group(1)
+        block = data[idx: starts[n + 1] if n + 1 < len(starts) else len(data)]
+        def unique(pattern, desc):
+            found = [re.search(pattern, line) for line in block for _ in [0] if re.search(pattern, line)]
+            if len(found) != 1:
+                errors.append(f"{label} section {name}: expected one {desc}, found {len(found)}")
+                return None
+            return found[0]
+        stations = sum(bool(re.match(r"^ \{n:", line)) for line in block)
+        if stations < 1: errors.append(f"{label} section {name}: missing stations")
+        loops_match = unique(r"^ loops:(.*)$", "loops")
+        loop_pairs = re.findall(r"\[(\d+),(\d+),", loops_match.group(1)) if loops_match else None
+        start_match = unique(r"\bstart:(\d+)", "start")
+        seq_match = unique(r"^ seq:(.*)$", "seq")
+        seq = re.findall(r"\[(\d+),", seq_match.group(1)) if seq_match else None
+        rule_match = unique(r"^ rules:\[(.*)$", "rules")
+        rule_count = len(re.findall(r"(?:rules:\[|\],)\s*\[['\"]", "rules:[" + rule_match.group(1))) if rule_match else None
+        roles_match = unique(r"^ roles:\{(.*)$", "roles")
+        roles = re.findall(r"[{,]([a-z]):['\"]", "{" + roles_match.group(1)) if roles_match else None
+        br_match = unique(r"\bbr:\{at:(\d+)", "br.at")
+        sections[name] = (stations, loop_pairs, start_match.group(1) if start_match else None, seq, rule_count, roles, br_match.group(1) if br_match else None)
+    script = lines[end + 1:]
+    m_line = next((line for line in script if line.startswith("const M=[")), None)
+    t_start = next((i for i, line in enumerate(script) if line == "const T=["), None)
+    if m_line is None: errors.append(f"{label}: missing const M array")
+    if t_start is None: errors.append(f"{label}: missing const T array")
+    m_count = len(re.findall(r"\['\w+',", m_line)) if m_line else None
+    t_count = 0
+    if t_start is not None:
+        for line in script[t_start + 1:]:
+            if line == "];": break
+            if re.match(r"^ \['", line): t_count += 1
+    else: t_count = None
+    return (list(sections.items()), m_count, t_count)
+
+
+def check_structure(root, errors, facts):
+    en, zh = [root / "docs/artifacts/agent-line" / p for p in PAGES]
+    em, zm = section_metrics(en, errors), section_metrics(zh, errors)
+    if em and zm:
+        if [k for k, _ in em[0]] != [k for k, _ in zm[0]]: errors.append("index.html / zh-tw.html: section order differs")
+        for (name, left), (other, right) in zip(em[0], zm[0]):
+            if name == other and left != right: errors.append(f"index.html / zh-tw.html section {name}: metrics differ")
+        if em[1:] != zm[1:]: errors.append("index.html / zh-tw.html: M or T array counts differ")
+    tab_sets = []
+    for page in (en, zh):
+        try: raw = page.read_text(encoding="utf-8")
+        except OSError: errors.append(f"{page.name}: cannot read page for tabs"); continue
+        nav = re.search(r'<nav class="tabs"[^>]*>(.*?)</nav>', raw, re.S)
+        if not nav: errors.append(f"{page.name}: tabs not found"); tab_sets.append([])
+        else: tab_sets.append(re.findall(r'data-f="([^"]+)"', nav.group(1)))
+    order = [x[0] for x in em[0]] if em else []
+    for i, page in enumerate(PAGES):
+        if i < len(tab_sets) and tab_sets[i] != order: errors.append(f"{page}: tabs do not match section order")
+    try:
+        page_sections = []
+        for page in (en, zh):
+            raw = page.read_text(encoding="utf-8")
+            raw = re.sub(r"<script\b.*?</script>", "", raw, flags=re.S)
+            sections = re.findall(r'<section class="([^"]*)"[^>]*>(.*?)</section>', raw, re.S)
+            if not sections: errors.append(f"{page.name}: no HTML sections found")
+            page_sections.append(sections)
+        exceptions = facts.get("structure", {}).get("zh_only_sections", []) if facts else []
+        for target in exceptions:
+            matches = [i for i, (cls, body) in enumerate(page_sections[1]) if cls == target or (re.search(r"<h2[^>]*>(.*?)</h2>", body, re.S) and re.sub(r"<[^>]+>", "", re.search(r"<h2[^>]*>(.*?)</h2>", body, re.S).group(1)).strip() == target)]
+            en_matches = [1 for cls, body in page_sections[0] if cls == target or (re.search(r"<h2[^>]*>(.*?)</h2>", body, re.S) and re.sub(r"<[^>]+>", "", re.search(r"<h2[^>]*>(.*?)</h2>", body, re.S).group(1)).strip() == target)]
+            if len(matches) != 1 or en_matches: errors.append(f"structure.zh_only_sections {target!r}: zh-tw.html must match once and index.html must not match")
+            elif matches: page_sections[1].pop(matches[0])
+        if [x[0] for x in page_sections[0]] != [x[0] for x in page_sections[1]]: errors.append("index.html / zh-tw.html: outside section classes differ")
+        for i, (left, right) in enumerate(zip(page_sections[0], page_sections[1])):
+            if len(re.findall(r"<li\b", left[1])) != len(re.findall(r"<li\b", right[1])): errors.append(f"page structure: HTML section {i + 1} list item counts differ")
+    except OSError: pass
+
+
+def do_check(root, release=False, only=None):
+    errors = []
+    facts = read_facts(root, errors)
+    if facts:
+        chosen = facts["facts"]
+        if only:
+            chosen = [f for f in chosen if f.get("id") == only]
+            if not chosen: errors.append(f"--only: unknown fact id {only}")
+        for fact in chosen:
+            fid = fact.get("id", "<missing id>")
+            src = fact.get("source", {})
+            try: source = (root / src["file"]).read_text(encoding="utf-8")
+            except (OSError, KeyError) as exc: errors.append(f"fact {fid}: source {src.get('file', '<missing>')}: {exc}"); source = None
+            if source is not None:
+                try: found = re.findall(src["pattern"], source, re.MULTILINE)
+                except (re.error, KeyError) as exc: errors.append(f"fact {fid}: invalid pattern: {exc}"); found = []
+                if len(found) != 1: errors.append(f"fact {fid}: source pattern matched {len(found)} times")
+                elif found[0] != src["value"]: errors.append(f"fact {fid}: source value is {found[0]!r}, expected {src['value']!r}")
+            for name in PAGES:
+                spec = fact.get("pages", {}).get(name, {})
+                path = root / "docs/artifacts/agent-line" / name
+                try: content = page_text(path)
+                except OSError as exc: errors.append(f"fact {fid} {name}: cannot read page: {exc}"); continue
+                for sentence in spec.get("says", []):
+                    if sentence not in content: errors.append(f"fact {fid} {name}: missing sentence {sentence!r}")
+                for sentence in spec.get("not", []):
+                    if sentence in content: errors.append(f"fact {fid} {name}: forbidden sentence present {sentence!r}")
+    check_structure(root, errors, facts)
+    if release:
+        try: version = version_from_changelog(root)
+        except ValueError as exc: errors.append(str(exc)); version = None
+        for name, pattern in ((PAGES[0], r"as of \d{4}-\d{2}-\d{2} \(v(\d+\.\d+\.\d+)\)"), (PAGES[1], r"截至 \d{4}-\d{2}-\d{2}（v(\d+\.\d+\.\d+)）")):
+            path = root / "docs/artifacts/agent-line" / name
+            try: raw = path.read_text(encoding="utf-8")
+            except OSError as exc: errors.append(f"{name}: cannot read release stamp: {exc}"); continue
+            matches = re.findall(pattern, raw)
+            if len(matches) != 1 or (version and matches[0] != version): errors.append(f"{name}: release stamp must carry v{version}; found {matches}")
+    for error in errors: fail(error)
+    return 1 if errors else 0
+
+
+def wait_for_site(contents):
+    base = os.environ.get("K3DM_AGENT_PAGE_URL", "https://wilddog64.github.io/k3d-manager/")
+    timeout = int(os.environ.get("K3DM_AGENT_PAGE_WAIT", "900"))
+    deadline = time.monotonic() + timeout
+    while True:
+        pending = []
+        for name, expected in zip(PAGES, contents):
+            try:
+                with urllib.request.urlopen(base + name, timeout=15) as response: body = response.read()
+                if hashlib.sha256(body).digest() != hashlib.sha256(expected).digest(): pending.append(f"{name}: stale body")
+            except (OSError, urllib.error.URLError) as exc: pending.append(f"{name}: fetch error ({exc})")
+        if not pending: return 0
+        if time.monotonic() >= deadline:
+            fail("push landed but the site still serves the old page; " + "; ".join(pending))
+            return 1
+        time.sleep(min(15, max(0, deadline - time.monotonic())))
+
+
+def git(cwd, *args): return run(["git", *args], cwd=cwd).stdout
+
+
+def publish(root, tag, approved):
+    if not re.fullmatch(r"v\d+\.\d+\.\d+", tag): fail("publish: invalid release tag"); return 1
+    try:
+        refs = git(root, "ls-remote", "--tags", "origin").splitlines()
+        tag_ref = f"refs/tags/{tag}"
+        entries = {line.split("\t", 1)[1]: line.split("\t", 1)[0] for line in refs if "\t" in line}
+        if tag_ref not in entries: fail(f"publish: {tag} does not exist on origin"); return 1
+        peel = entries.get(tag_ref + "^{}")
+        if not peel: fail(f"publish: {tag} is not an annotated tag"); return 1
+        numeric = lambda x: tuple(int(v) for v in re.fullmatch(r"v(\d+)\.(\d+)\.(\d+)", x).groups())
+        origin_tags = [name[len("refs/tags/"):] for name in entries if name.startswith("refs/tags/v") and re.fullmatch(r"v\d+\.\d+\.\d+", name[len("refs/tags/"):])]
+        if not origin_tags or numeric(tag) != max(map(numeric, origin_tags)): fail("publish: tag is not the highest release tag on origin"); return 1
+        run(["git", "fetch", "--no-tags", "origin", f"refs/tags/{tag}"], cwd=root)
+        commit = git(root, "rev-parse", "FETCH_HEAD^{commit}").strip()
+        if commit != peel: fail("publish: fetched tag commit differs from origin tag"); return 1
+        run(["git", "fetch", "--no-tags", "origin", "main"], cwd=root)
+        main = git(root, "rev-parse", "FETCH_HEAD").strip()
+        ancestry = run(["git", "merge-base", "--is-ancestor", commit, main], cwd=root, check=False)
+        if ancestry.returncode:
+            fail("publish: tag commit is not an ancestor of origin/main")
+            return 1
+        with tempfile.TemporaryDirectory(prefix="k3dm-agent-page-tag-") as temp:
+            wt = Path(temp) / "tag"
+            run(["git", "worktree", "add", "--detach", str(wt), commit], cwd=root)
+            try:
+                contents = [git_bytes(root, "show", f"{commit}:docs/artifacts/agent-line/{name}") for name in PAGES]
+                if content_hash(contents) != approved: fail("publish: tag page hash differs from approved hash"); return 1
+                release_env = os.environ.copy()
+                release_env["K3DM_AGENT_PAGE_ROOT"] = str(wt)
+                release_check = subprocess.run(
+                    [str(wt / "bin/k3dm-agent-page"), "check", "--release"],
+                    cwd=wt, env=release_env, text=True,
+                    stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                )
+                if release_check.returncode:
+                    fail(f"publish: release check failed at {tag}:\n{release_check.stderr.rstrip()}")
+                    return 1
+                if version_from_changelog(wt) != tag[1:]: fail("publish: CHANGELOG version does not match tag"); return 1
+                run(["git", "fetch", "--no-tags", "origin", "gh-pages"], cwd=root)
+                branch = git(root, "rev-parse", "FETCH_HEAD").strip()
+                pages_wt = Path(temp) / "pages"
+                run(["git", "worktree", "add", "--detach", str(pages_wt), branch], cwd=root)
+                try:
+                    for name, body in zip(PAGES, contents): (pages_wt / name).write_bytes(body)
+                    changed = run(["git", "diff", "--quiet"], cwd=pages_wt, check=False).returncode != 0
+                    if changed:
+                        run(["git", "add", "--", *PAGES], cwd=pages_wt)
+                        run(["git", "-c", "user.name=Agent Page Publisher", "-c", "user.email=agent-page@localhost", "commit", "-m", f"pages: agent-line page from {tag} ({approved[:12]})"], cwd=pages_wt)
+                        run(["git", "push", "origin", "HEAD:refs/heads/gh-pages"], cwd=pages_wt)
+                    else: print("publish: pages unchanged; push skipped")
+                finally: run(["git", "worktree", "remove", "--force", str(pages_wt)], cwd=root, check=False)
+            finally: run(["git", "worktree", "remove", "--force", str(wt)], cwd=root, check=False)
+        return wait_for_site(contents)
+    except (RuntimeError, ValueError) as exc: fail(f"publish: {exc}"); return 1
+
+
+def git_bytes(cwd, *args):
+    result = subprocess.run(["git", *args], cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if result.returncode: raise RuntimeError(result.stderr.decode(errors="replace"))
+    return result.stdout
+
+
+def rollback(root, yes):
+    if not yes: fail("rollback: requires --yes"); return 1
+    try:
+        run(["git", "fetch", "--no-tags", "origin", "gh-pages"], cwd=root)
+        latest = git(root, "log", "-1", "--format=%H", "origin/gh-pages", "--", *PAGES).strip()
+        if not latest: fail("rollback: no page-changing commit found"); return 1
+        parent = git(root, "rev-parse", f"{latest}^1").strip()
+        contents = [git_bytes(root, "show", f"{parent}:{name}") for name in PAGES]
+        print(f"rollback source commit: {parent}\ncontent hash: {content_hash(contents)}")
+        with tempfile.TemporaryDirectory(prefix="k3dm-agent-page-rollback-") as temp:
+            wt = Path(temp) / "pages"
+            run(["git", "worktree", "add", "--detach", str(wt), "origin/gh-pages"], cwd=root)
+            try:
+                for name, body in zip(PAGES, contents): (wt / name).write_bytes(body)
+                run(["git", "add", "--", *PAGES], cwd=wt)
+                if run(["git", "diff", "--cached", "--quiet"], cwd=wt, check=False).returncode:
+                    run(["git", "-c", "user.name=Agent Page Publisher", "-c", "user.email=agent-page@localhost", "commit", "-m", f"pages: rollback agent-line to {parent[:12]}"], cwd=wt)
+                    run(["git", "push", "origin", "HEAD:refs/heads/gh-pages"], cwd=wt)
+            finally: run(["git", "worktree", "remove", "--force", str(wt)], cwd=root, check=False)
+        return wait_for_site(contents)
+    except (RuntimeError, ValueError) as exc: fail(f"rollback: {exc}"); return 1
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    sub = parser.add_subparsers(dest="command", required=True)
+    check = sub.add_parser("check"); check.add_argument("--release", action="store_true"); check.add_argument("--only")
+    sub.add_parser("preview")
+    pub = sub.add_parser("publish"); pub.add_argument("--tag", required=True); pub.add_argument("--approved", required=True)
+    rb = sub.add_parser("rollback"); rb.add_argument("--yes", action="store_true")
+    args = parser.parse_args()
+    root = Path(os.environ.get("K3DM_AGENT_PAGE_ROOT", DEFAULT_ROOT)).resolve()
+    if args.command == "check": return do_check(root, args.release, args.only)
+    if args.command == "preview":
+        try:
+            contents = [(root / "docs/artifacts/agent-line" / name).read_bytes() for name in PAGES]
+            for name in PAGES:
+                if git(root, "diff", "HEAD", "--", f"docs/artifacts/agent-line/{name}") or git(root, "diff", "--cached", "HEAD", "--", f"docs/artifacts/agent-line/{name}"):
+                    fail(f"preview: {name} differs from HEAD"); return 1
+            print(f"{content_hash(contents)} v{version_from_changelog(root)}")
+            return 0
+        except (OSError, RuntimeError, ValueError) as exc: fail(f"preview: {exc}"); return 1
+    if args.command == "publish": return publish(root, args.tag, args.approved)
+    return rollback(root, args.yes)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
