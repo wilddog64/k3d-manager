@@ -4,7 +4,7 @@
 
 **Component:** `bin/k3dm-webhook` + `scripts/lib/webhook/`
 **Status:** The entrypoint still owns provider resolution, request validation, job
-coordination, Slack thread commands, diagnostics, failure analysis, metrics, HTTP routing,
+coordination, Slack thread commands, diagnostics, failure analysis, alert-to-bug-draft intake, metrics, HTTP routing,
 and server bootstrap. Extracted modules now cover configuration, rendering, subprocesses,
 logging, job output, authentication, policy, Make target validation, AI-agent support,
 documentation Q&A, lifecycle orchestration, status collection, smoke checks, redaction,
@@ -82,6 +82,7 @@ imports.
 | Module | Lines | Responsibility | Intra-package imports |
 |--------|------:|----------------|-----------------------|
 | `webhook/agent.py` | 1185 | AI agent invocation and question policy for k3dm-webhook. | `bug_count`, `codex_egress`, `commands`, `config`, `log`, `policy`, `proc`, `redact`, `render`, `status`, `untrusted` |
+| `webhook/alert_intake.py` | 221 | Alert-to-bug-draft intake for the analyze job. | - |
 | `webhook/ask_docs.py` | 328 | Read-only Slack Q&A over a bounded, redacted documentation corpus. | `agent`, `bug_count`, `redact` |
 | `webhook/audit_vocab.py` | 67 | Fixed vocabularies for audit lines: free text never reaches the audit file. | - |
 | `webhook/auth.py` | 160 | Authentication helpers for k3dm-webhook. | `config`, `log`, `proc` |
@@ -214,7 +215,7 @@ outside these route tables.
 ## What still lives in the monolith
 
 <!-- generated:webhook-monolith-size -->
-`bin/k3dm-webhook` is 3599 lines.
+`bin/k3dm-webhook` is 3619 lines.
 <!-- /generated:webhook-monolith-size -->
 
 The extracted package owns the concerns described above; the entrypoint still contains these definitions:

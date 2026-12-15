@@ -269,6 +269,7 @@ docs/
 
 **Workstations & dev workflow**
 - **[Bug drafts](docs/howto/bug-drafts.md)** — Review private intake drafts, carry one validated draft to a checkout, and promote it for operator triage
+- **[Incident alert intake](docs/howto/incident-intake.md)** — Understand alert thresholds, private draft review, and webhook activation
 - **[Development hub](docs/howto/dev-hub.md)** — Start, inspect and remove the isolated vCluster on the hub
 - **[One-command machine setup](docs/howto/machine-setup.md)** — Prepare hub, worker and console Macs from role manifests
 - **[M5 hub migration](docs/howto/m5-hub-migration.md)** — Build, cut over and roll back the single-instance hub agents

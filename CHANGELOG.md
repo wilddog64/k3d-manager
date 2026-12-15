@@ -20,6 +20,7 @@
 - `make vault-watchdog-on`, `vault-watchdog-off` and `vault-watchdog-status` turn the hub's Vault failover watchdog on or off and show its last result; refused on every Mac but the hub.
 
 - Add private bug-draft intake and an operator command to review and promote drafts.
+- Draft a private bug doc when an alert fires long enough or recurs, and link it from analyze notifications.
 - Add architecture `covers:` checks and a weekly Hermes docs drift digest.
 - Wire bounded, read-only incident evidence capture into Hermes reachability polling.
 

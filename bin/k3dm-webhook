@@ -39,6 +39,7 @@ from webhook.config import (  # noqa: E402
     _PUSHGATEWAY_PUSH_RETRIES,
     _PUSHGATEWAY_PUSH_SLEEP_SECS,
     _ACTIVE_PROVIDER_FILE,
+    REPO_ROOT,
     _safe_job_dir,
 )
 from webhook.render import (  # noqa: E402
@@ -63,6 +64,7 @@ from webhook import commands  # noqa: E402
 from webhook import console_only  # noqa: E402
 from webhook.audit_vocab import provenance_from_event  # noqa: E402
 from webhook import notify_routes  # noqa: E402
+from webhook import alert_intake  # noqa: E402
 from webhook.lifecycle import (  # noqa: E402
     _run_make_target, _run_upgrade, _run_cluster,
     _run_cluster_resume, _run_cluster_refresh, _run_hostinger_refresh,
@@ -2496,6 +2498,21 @@ def _store_summary(store_out, store_timeout):
         return "ClusterSecretStore vault-backend: state unavailable"
 
 
+def _intake_alert(job_id, alert, diagnostics, analysis):
+    try:
+        result = alert_intake.intake_alert(
+            alert, diagnostics, analysis,
+            intake_dir=Path(os.environ.get("K3DM_BUGDRAFT_DIR", Path.home() / ".local/share/k3d-manager/intake")),
+            repo_root=Path(REPO_ROOT), now=datetime.datetime.now(datetime.timezone.utc), env=os.environ,
+            extra_redact=_redact_secrets)
+        if result.reason == "draft-limit":
+            _LOG.warning("intake draft-limit job=%s", job_id)
+        return result.note
+    except Exception as exc:
+        _LOG.warning("intake skipped: %s job=%s", type(exc).__name__, job_id)
+        return ""
+
+
 def _run_analyze(job_id, alert_payload, response_url=""):
     """Gather kubectl diagnostics for firing alerts; call Claude; post to Slack."""
     job_dir = JOB_DIR / job_id
@@ -2548,6 +2565,7 @@ def _run_analyze(job_id, alert_payload, response_url=""):
             alert_name = labels.get("alertname", "unknown")
             _log(f"=== {alert_name}: {display_name} ===\n")
 
+            diagnostics_text = ""
             if vault_sealed:
                 sealed_names = ", ".join(sealed_pods)
                 analysis = (
@@ -2577,6 +2595,7 @@ def _run_analyze(job_id, alert_payload, response_url=""):
                 diag_parts.append(f"Vault and ESO:\n{vault_line}\n{store_line}")
 
                 diagnostics = "\n\n".join(diag_parts)
+                diagnostics_text = "\n\n".join(p for p in diag_parts if not p.startswith("ArgoCD Application:\n"))
                 prompt = (
                     f"You are a Kubernetes operations expert. Analyze this alert and give a "
                     f"concise diagnosis (2-3 sentences) and the single most likely fix.\n\n"
@@ -2586,7 +2605,8 @@ def _run_analyze(job_id, alert_payload, response_url=""):
                 analysis = filter_suggestion(_call_gemini(prompt))
                 _log(analysis + "\n")
 
-            message = f"🔍 *{alert_name}* — `{display_name}`\n{analysis}"
+            note = _intake_alert(job_id, alert, diagnostics_text, analysis)
+            message = f"🔍 *{alert_name}* — `{display_name}`\n{analysis}" + (f"\n{note}" if note else "")
             route = "none"
             posted = False
             reason = "no_route_configured"
