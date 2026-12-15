@@ -350,3 +350,4 @@
 - 2026-12-15 — promote 3a child a landed ff06f1ff; agent page verified, land waits on --allow-instruction-files (operator).
 - 2026-12-15 — agent page landed e2b9d95b (v1.51.0 plan).
 - 2026-12-15 — promote 3a child b: go given; waits for hint fix to land (shared hub-promote.md).
+- 2026-12-15 — hint fix: correction round 1 (H-4 mutant M-b survives).
