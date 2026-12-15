@@ -1,12 +1,14 @@
 # Agent Activity: two bars named "other", and a "Value" bar that is the total
 
-**Status:** LANDED — 129255ca, offline tested by Claude 2026-12-13; live check after the next hub update
+**Status:** LIVE-VERIFIED — `129255ca`; live check passed 2026-12-15 01:2xZ on the hub (deploy/hub `cc6f1f7a`). Earlier: LANDED — 129255ca, offline tested by Claude 2026-12-13; live check after the next hub update
+**Fix commit:** `129255ca`
+**Live evidence:** 2026-12-15 · run claude-prometheus-query-tokens-by-repo · env hub-m5-deploy-cc6f1f7a · scenario panel-queries-8-repos-one-other-no-value · commit 129255ca · proves E2
+**Live evidence notes:** the panel's two deployed queries on the hub Prometheus: window 7d gives 8 repos plus one other (288028), 30d gives 8 repos plus one other (3718836); every series has a repo label, so no Value bar; repos plus other equals sum(k3dm_codex_tokens) in both windows.
 **Priority:** P3 (cosmetic; the numbers are right)
 **Introduced by:** unknown
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
 **Triage:** fix now → v1.50.0 — operator, 2026-12-13 ("so can you kick off bug fixing dispatch?")
-**Waiting on:** live check — since 2026-12-13
 **Branch:** `k3d-manager-v1.50.0`
 **Intent approval words:** "so can you kick off bug fixing dispatch?" (2026-12-13, after Claude described the fix: remove "Value", merge the two "other" bars, add a test so no chart can show the same name twice)
 **Intent approved:** operator, 2026-12-13
