@@ -7,13 +7,13 @@
 1. **Agent page** (`v1.51.0-agent-page-stays-current.md` rev 3): DISPATCHED to Luna `agent-page-luna` 2026-12-15. Next: /verify-dispatch when it exits.
 2. **Promote 3a** (rev 3, parent + children a, b): Q3a one limit for all cloud sessions, Q3b 1800 s, Q6r private watch file (all 2026-12-15). Neon re-review `review-promote-3a-rev3-neon` RUNNING. Next: fold, then intents.
 2b. **Hub-promote hint fix** (P3, `docs/bugs/2026-12-15-hub-promote-next-step-hint-ignores-what-changed.md`, operator asked to fix now): intents E1/E2 approved conditionally (re-ask if the review changes the spec dramatically). Neon review `review-hub-promote-hint-neon` RUNNING (linked to future build `hub-promote-hint-luna`). Next: fold, then dispatch to Luna.
-3. **M2 runner** (rev 2, parent + children A, B): Q3 (a) client refuses under land (`K3DM_LAND=1`), Q4 (a) dedicated clone `~/.k3dm/remote-test-src`. Next: send the 6 intents; captures C1-C8 (C2 needs the operator's go).
+3. **M2 runner** (rev 2, parent + children A, B): Q3 (a) client refuses under land (`K3DM_LAND=1`), Q4 (a) dedicated clone `~/.k3dm/remote-test-src`. 6 intents SENT 2026-12-15 (E1-E4, A-E1, B-E1), awaiting answer; captures C1-C8 (C2 needs the operator's go).
 4. **CVE re-scan** (rev 2, parent + A, B, built on the daily full Trivy scan, 01:00 Pacific, Trivy 0.63.0): Q6 drop the report as evidence, Q7 72 h database age, Q8 defaults as written. Next: CAP-4 (operator runs the scan), CAP-5 (Claude reads Trivy v0.63.0 source), one Neon re-review, then intents.
 5. **Web console B:** the c8 fix already shipped (`bca42756`, v1.47.0); waits on an operator capture sitting (Access app and tunnel rebuilt first).
 6. **tw-stock:** post-close fix `960e1d5c` deployed on kgi-vm; PC-E2 live check after 13:37 Taipei on 2026-12-16, then mark live_verified. Repo is PRIVATE: VM deploys need a read-only deploy key (next tw-stock release, ArgoCD plan stub offered, not approved).
 7. **claude-settings:** PR #9 open for the operator to merge; then ask before moving the live `~/.claude` checkout off the #5 branch.
 8. **Bugs to capture:** dispatch-prune (proposed P2), CVE GC sorts by random name (Fable nit).
-9. **Reminder:** Thu 2026-12-17 13:52 PST macOS 26.7.4 upgrade, m4 then m5.
+9. **Reminder:** Thu 2026-12-17 13:52 PST macOS 26.7.4 upgrade, m4 then m5 (session cron 8b1b8149; re-create if the session restarts).
 
 ## Dispatcher task closeout (standing workflow)
 On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confirm worker exited; (2) run focused tests + regressions, lint, `git diff --check`, `_agent_audit`; (3) commit reviewed uncommitted changes on the task branch; (4) `bin/k3dm-codex-dispatch land --slug <slug> --test '<gates>'` (`--allow-out-of-scope` only if explicitly allowed); (5) push release branch; (6) set bug + memory-bank to `VERIFIED` with SHA and real test results; (7) stop short of `LIVE-VERIFIED` until operator evidence; give the exact safe live check. If a local-server suite fails only because the sandbox cannot bind localhost, report that and rerun with approved permission. Never infer live success from offline tests.
