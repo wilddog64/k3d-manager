@@ -126,3 +126,16 @@ Marks: `live_verified` recorded for `v149-ask-audit-log` (592b6e29) and `v149-as
 - Priority stays P2 (workaround `/ask gemini`). Next: capture the full untruncated 2.1.347 calls (as "probe A" did) before
   any fix spec, per the prove-external-behaviour rule; consider pinning the Claude Code cask version on the hub so the
   wrapper is not broken by a silent update.
+
+### Prelude captured untruncated, 2026-12-16 (probe A again: `SHELL`/`CLAUDE_CODE_SHELL` = a logger named `probe-bash` that execs `/bin/bash`; a logger not named like bash or zsh is never called)
+
+**m5-air, Claude Code 2.1.347** (the hub; run by Claude in the operator's pane; command ran, `PROBE_MARK_45`):
+
+```
+source <home>/.claude/shell-snapshots/snapshot-bash-N-ID.sh 2>/dev/null || true && \builtin shopt -u extglob failglob 2>/dev/null || true && { \builtin unalias -- 'which'; \builtin unset -f -- 'which'; } >/dev/null 2>&1 || true && { \builtin unalias -- 'unsetenv'; \builtin unset -f -- 'unsetenv'; } >/dev/null 2>&1 || true && { { \builtin test -x <home>/.claude/rm-guard/d019654d9b7b0a85adb991880ba39c57/rm && \builtin test -r <home>/.claude/rm-guard/d019654d9b7b0a85adb991880ba39c57/rm && \builtin test -x /bin/sh && \builtin export PATH=<home>/.claude/rm-guard/d019654d9b7b0a85adb991880ba39c57"${PATH:+:$PATH}" && \builtin shopt -s checkhash; } 2>/dev/null || :; } && eval 'echo PROBE_MARK_45' < /dev/null && pwd -P >| /tmp/claude-HEX-cwd
+```
+
+**m4-air, Claude Code 2.1.348** (one version later; `PROBE_MARK_44`): the rm-guard block differs again — the second test is
+`PATH="/bin:${PATH-}" <home>/.claude/rm-guard/<hash>/rm -f >/dev/null` instead of `\builtin test -r <…>/rm`.
+
+Cause: Claude Code's new **rm-guard** block (`{ { … export PATH=<home>/.claude/rm-guard/<hash>"${PATH:+:$PATH}" && \builtin shopt -s checkhash; } 2>/dev/null || :; }`) now sits between the `unsetenv` group and `eval`; `_ask_cc_re` (`bin/k3dm-ask-bash:57`) expects `eval` right after `unsetenv`. The block changed between two consecutive versions (2.1.347 → 2.1.348), so a pattern written for one version can break on the next: the operator is asked whether to pin the hub's Claude Code (2026-12-16).
