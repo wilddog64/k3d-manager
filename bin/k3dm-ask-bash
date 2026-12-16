@@ -53,14 +53,30 @@ _deny_scope() {
   exit 1
 }
 
-_ask_cc_q="([^']|'\\\\'')*"
+_ask_cc_q="([^']|'\"'\"')*"
 _ask_cc_re="^(source /[A-Za-z0-9._/+-]+/shell-snapshots/snapshot-(bash|zsh)-[0-9]+-[a-z0-9]+\\.sh 2>/dev/null \\|\\| true && )?\\\\builtin shopt -u extglob( failglob)? 2>/dev/null \\|\\| true && \\{ \\\\builtin unalias -- 'which'; \\\\builtin unset -f -- 'which'; \\} >/dev/null 2>&1 \\|\\| true && \\{ \\\\builtin unalias -- 'unsetenv'; \\\\builtin unset -f -- 'unsetenv'; \\} >/dev/null 2>&1 \\|\\| true && eval '(${_ask_cc_q})' < /dev/null && pwd -P >\\| /tmp/claude-[0-9a-f]+-cwd\$"
 if [[ "${1-}" == "-c" ]]; then
   _ask_cc_p=""
   if [[ $# -eq 2 ]]; then _ask_cc_p="$2"; elif [[ $# -eq 3 && "$2" == "-l" ]]; then _ask_cc_p="$3"; fi
+  _ask_cc_head="'unsetenv'; } >/dev/null 2>&1 || true && "
+  if [[ -n "$_ask_cc_p" && "$_ask_cc_p" == *"$_ask_cc_head"* ]]; then
+    _ask_cc_pre="${_ask_cc_p%%"$_ask_cc_head"*}$_ask_cc_head"
+    _ask_cc_rest="${_ask_cc_p#*"$_ask_cc_head"}"
+    _ask_cc_gre='^\{ \{ \\builtin test -x (/[A-Za-z0-9._/+-]+/\.claude/rm-guard/[0-9a-f]{32})/rm && '
+    if [[ "$_ask_cc_rest" =~ $_ask_cc_gre ]]; then
+      _ask_cc_g="${BASH_REMATCH[1]}"
+      _ask_cc_b='{ { \builtin test -x '"$_ask_cc_g"'/rm && \builtin test -r '"$_ask_cc_g"'/rm && \builtin test -x /bin/sh && \builtin export PATH='"$_ask_cc_g"'"${PATH:+:$PATH}" && \builtin shopt -s checkhash; } 2>/dev/null || :; } && '
+      _ask_cc_b2='{ { \builtin test -x '"$_ask_cc_g"'/rm && PATH="/bin:${PATH-}" '"$_ask_cc_g"'/rm -f >/dev/null && \builtin test -x /bin/sh && \builtin export PATH='"$_ask_cc_g"'"${PATH:+:$PATH}" && \builtin shopt -s checkhash; } 2>/dev/null || :; } && '
+      if [[ "$_ask_cc_rest" == "$_ask_cc_b"* ]]; then
+        _ask_cc_p="$_ask_cc_pre${_ask_cc_rest#"$_ask_cc_b"}"
+      elif [[ "$_ask_cc_rest" == "$_ask_cc_b2"* ]]; then
+        _ask_cc_p="$_ask_cc_pre${_ask_cc_rest#"$_ask_cc_b2"}"
+      fi
+    fi
+  fi
   if [[ -n "$_ask_cc_p" && "$_ask_cc_p" =~ $_ask_cc_re ]]; then
     _ask_cc_inner="${BASH_REMATCH[4]}"
-    _ask_cc_esc="'\\''"
+    _ask_cc_esc="'\"'\"'"
     _ask_cc_sq="'"
     _ask_cc_inner="${_ask_cc_inner//"$_ask_cc_esc"/$_ask_cc_sq}"
     set -- -c "$_ask_cc_inner"
