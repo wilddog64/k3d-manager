@@ -1,4 +1,4 @@
-# Blind spec review — roadmap Plans line fix (read-only, change no files)
+# Blind spec review — roadmap Plans line fix rev 2 (read-only, change no files)
 
 **Status:** READY — 2026-12-16 (Claude)
 **Reviewer:** Neon (`gemini-4-neon-medium`), blind. Do not read `docs/reviews/`, `docs/assets/` or `memory-bank/`.
@@ -7,7 +7,7 @@
 **Intent approved:** operator, 2026-12-15
 **Intent:** An independent reviewer checks the fix that makes release plan counts come from one roadmap line before Luna builds it.
 
-Review the "Fix spec" section of `docs/bugs/2026-12-16-roadmap-plan-files-drift-unchecked.md` against this repo
+Review the "Fix spec (rev 2)" section of `docs/bugs/2026-12-16-roadmap-plan-files-drift-unchecked.md` against this repo
 (read-only): `docs/roadmap.md`, `docs/plans/`, `bin/k3dm-vectordb-metrics` (`_plan_metrics`, `_PLAN_FILE_RE`),
 `scripts/tests/bin/test_release_milestones_drift.py`, `.githooks/pre-commit`, `Makefile` (`check-release-milestones`),
 `scripts/etc/argocd/platform-ops/grafana-dashboard-bugs.yaml`, and the tests of `_plan_metrics`.
