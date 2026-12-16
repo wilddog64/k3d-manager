@@ -21,6 +21,7 @@
 On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confirm worker exited; (2) run focused tests + regressions, lint, `git diff --check`, `_agent_audit`; (3) commit reviewed uncommitted changes on the task branch; (4) `bin/k3dm-codex-dispatch land --slug <slug> --test '<gates>'` (`--allow-out-of-scope` only if explicitly allowed); (5) push release branch; (6) set bug + memory-bank to `VERIFIED` with SHA and real test results; (7) stop short of `LIVE-VERIFIED` until operator evidence; give the exact safe live check. If a local-server suite fails only because the sandbox cannot bind localhost, report that and rerun with approved permission. Never infer live success from offline tests.
 
 ## Log
+- 2026-12-16 — tw-stock M/L/N/K READY (c6506472). Dispatched child-m-deploy-key-luna (tw-stock-demo v0.0.21). Open: plans-line-luna, child-m. L+N after M (WIP 3 incl. adc review); K last.
 - 2026-12-16 — Operator "approved" intents for tw-stock children M, L, N, K. Dispatch order M → L+N → K.
 - 2026-12-16 — plans-line-luna stopped (no changes): rule 5(c) vs unversioned capture-kit children of v1.51.0-web-console-b-captures. Spec rev 4: unversioned children inherit, keep names. Resuming Luna.
 - 2026-12-16 — Thread-context fix LANDED 5ecd040a (correction round 1; Claude removed vacuous test; scope "yes"). Live TC-E2 + ZT-E2 after next hub promote. Starting plans-line-luna. Spec lesson: name generated webhook-server.md in Files; every new test must fail pre-fix or be named an invariant.
