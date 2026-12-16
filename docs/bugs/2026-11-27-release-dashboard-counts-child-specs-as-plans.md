@@ -6,7 +6,7 @@
 **Introduced by:** pre-existing (child-spec header conventions drifted from what the parser reads)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-16 (rev 2 intents)
+**Waiting on:** fix running — since 2026-12-16
 **Branch:** `k3d-manager-v1.51.0`
 **Triage:** carry → v1.51.0, fix now — operator, 2026-12-16 ("I think that this dashboard has been long in this state. I'd like it to be fixed quickly, maybe in this release instead of push off"); earlier: patch → v1.50.2 (2026-12-13), v1.48.0 — not fixed in either
 **Prior art:** `docs/bugs/2026-11-19-plan-dashboard-counts-child-specs-as-plans.md` (by name, 2026-12-16) — LANDED d1bc155f, added the `Parent plan:` and `plan N part` forms this doc extends; vector search not run (k3d context absent)
@@ -66,7 +66,8 @@ Causes in `bin/k3dm-vectordb-metrics` (read 2026-12-16 on the branch):
 **Policy answers (operator, 2026-12-16, verbatim "Q1. (b) Q2. (b)"):**
 - Q1 "Should a parent show done just because all its child files have landed?" → **(b) yes, show it as done automatically** (accepted: about 8 parents with unwritten or split-off parts read done today).
 - Q2 "Once children fold under their parent … where should you see them?" → **(b) children keep their own rows as well, shown indented under the parent.**
-**Intent approved:** pending (rev 1 intents were approved, but rev 2 changes what E1 and E2 show; re-sent 2026-12-16)
+**Intent approved:** operator, 2026-12-16
+**Intent approval words:** "approved" (to rev 2 E1 and E2 as written; rev 1 intents superseded)
 **Descoped from the original outline:** item 2 (a check refusing non-canonical parent headers) is left for an ideas row; item 3 (plan dependencies) already shipped (`Depends on` column, `bin/k3dm-vectordb-metrics:398-404`).
 
 ### Definitions
