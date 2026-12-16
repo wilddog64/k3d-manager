@@ -84,3 +84,12 @@ interface:
 ## Customer question sent, 2026-12-16
 
 Sent by the operator to the friend via LINE, 2026-12-16 (text drafted by Claude): which period the past statistics in panels 3 (均線趨勢 MA5) and 5 (多空訊號與過去準確率) use once history reaches 1999: (a) the last ~250 trading days (recommended) or (b) all of 1999 to today (~7,000 days). Also shown, for approval: history starts 1999-01-05 and saved prices are never changed; during market hours today's candle moves and data older than 30 s shows 連線中斷. Answer: pending (record verbatim when the operator relays it).
+
+**Answer (customer, via LINE, 2026-12-16 06:20 PST, relayed by the operator as a screenshot):** first "a" (06:18), then
+"用 b 好了" (06:20) — **final answer (b): use the whole history, 1999 to today (about 7,000 trading days)** for the
+past statistics in panels 3 (均線趨勢 MA5) and 5 (多空訊號與過去準確率). He accepted the trade-off stated in the question
+(samples span very different eras; the panels render somewhat slower).
+
+Consequences for rev 2: panels 3 and 5 compute over the full stored history, not a 250-day window; rev 2 must bound the
+render cost (for example precompute the statistics once per day after close, or limit the query to the columns needed)
+and state a load-time target in Acceptance, since "slower" was accepted, not "unbounded".
