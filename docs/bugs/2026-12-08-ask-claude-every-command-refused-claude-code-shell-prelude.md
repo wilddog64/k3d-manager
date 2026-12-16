@@ -1,8 +1,9 @@
 # /ask claude: every command refused — the wrapper rejects Claude Code's own shell prelude (pre-existing, found in the 592b6e29 live checks)
 
-**Status:** LIVE-VERIFIED — fix 44cb7e5a; live 2026-12-08 on hub 4c801d4d (Slack asks, logs read by Claude)
+**Status:** OPEN — recurred 2026-12-16 (Claude Code 2.1.347 prelude not matched); was LIVE-VERIFIED — fix 44cb7e5a; live 2026-12-08 on hub 4c801d4d (Slack asks, logs read by Claude)
 **Live evidence:** 2026-12-08 · run ac4d15b2 · env hub-m5-air-deploy/hub-4c801d4d · scenario slack-ask-pods-in-cicd · commit 4c801d4d · proves E2
 **Fix commit:** 44cb7e5a
+**Waiting on:** investigation — since 2026-12-16
 **Priority:** P2 (`/ask claude` runs no command; workaround `/ask gemini`). Enabling work for the v1.49.0 /ask audit P1: its live E2-E4 cannot pass until Claude can run a command.
 **Introduced by:** pre-existing (since the wrapper became the claude child's `SHELL`; 592b6e29 kept the same behaviour by pinning `CLAUDE_CODE_SHELL`)
 **Should have been caught by:** live check (no live check ever ran a command through `/ask claude` and checked that it ran)
@@ -105,3 +106,23 @@ operator asked in Slack, and Claude read the hub read-only over ssh:
   `git add docs/issues/…`.
 
 Marks: `live_verified` recorded for `v149-ask-audit-log` (592b6e29) and `v149-ask-prelude` (44cb7e5a).
+
+## Recurrence, 2026-12-16 (after `make hub-deploy REF=38e092f8`)
+
+- Operator's `/ask` at 06:40 PST (job `1fe10537`, hub m5-air, deploy/hub 38e092f8): the claude agent answered that every
+  command was blocked, including `grep` and `git log`. It also wrote an untracked
+  `docs/bugs/2026-12-16-ask-guard-blocks-allowed-read-only-tools.md` in the m5 checkout (not committed; this section
+  supersedes it).
+- `ask-commands.log` of the job (read by Claude in the operator's m5 pane, read-only): every line `blocked`; the first is
+  `-c env`, then `-c -l SNAPSHOT_FILE=…/shell-snapshots/snapshot-bash-…` and three `-c -l \builtin shopt -u extglob
+  failglob … && eval '<the real command>' < /dev/null && pwd -P >| /tmp/claude-…-cwd` lines. The log truncates the
+  middle (307 chars); the tail now ends `…"${PATH:+:$PATH}" && \builtin shopt -s checkhash; } 2>/dev/null || :; }`
+  before the `eval`.
+- m5 Claude Code is **2.1.347** (`/opt/homebrew/Caskroom/claude-code@latest/2.1.347`, linked 2026-12-14 16:57; the cask is
+  `@latest`, so it updates itself). The wrapper's `_ask_cc_re` (`bin/k3dm-ask-bash:57`) matches the prelude captured on
+  2026-12-08 from an older version; the prefix still matches, so the change is in the middle or tail of the prelude
+  (PATH setup / `shopt -s checkhash`) or in the new `-c env` and `SNAPSHOT_FILE=` calls.
+- Not caused by the 38e092f8 promote: `bin/k3dm-ask-bash` last changed in v1.50.0 (`decd29f0`).
+- Priority stays P2 (workaround `/ask gemini`). Next: capture the full untruncated 2.1.347 calls (as "probe A" did) before
+  any fix spec, per the prove-external-behaviour rule; consider pinning the Claude Code cask version on the hub so the
+  wrapper is not broken by a silent update.
