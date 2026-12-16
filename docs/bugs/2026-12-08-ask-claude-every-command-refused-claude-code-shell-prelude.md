@@ -3,7 +3,7 @@
 **Status:** OPEN — recurred 2026-12-16 (Claude Code 2.1.347 prelude not matched); was LIVE-VERIFIED — fix 44cb7e5a; live 2026-12-08 on hub 4c801d4d (Slack asks, logs read by Claude)
 **Live evidence:** 2026-12-08 · run ac4d15b2 · env hub-m5-air-deploy/hub-4c801d4d · scenario slack-ask-pods-in-cicd · commit 4c801d4d · proves E2
 **Fix commit:** 44cb7e5a
-**Waiting on:** dispatch — since 2026-12-16 (specs to write: wrapper fix + m4-canary pin)
+**Waiting on:** fix running — since 2026-12-16 (dispatch `ask-guard-rmguard-quote-luna`)
 **Priority:** P2 (`/ask claude` runs no command; workaround `/ask gemini`). Enabling work for the v1.49.0 /ask audit P1: its live E2-E4 cannot pass until Claude can run a command.
 **Introduced by:** pre-existing (since the wrapper became the claude child's `SHELL`; 592b6e29 kept the same behaviour by pinning `CLAUDE_CODE_SHELL`)
 **Should have been caught by:** live check (no live check ever ran a command through `/ask claude` and checked that it ran)
