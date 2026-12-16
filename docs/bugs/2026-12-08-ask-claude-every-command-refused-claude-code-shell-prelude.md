@@ -159,8 +159,10 @@ pinned version exactly (strict, not a looser pattern); (2) **pin child spec** (e
 
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch`
 **Risk:** medium (the wrapper is the /ask security boundary: it decides which text is Claude Code boilerplate and which is the command to run)
-**Intent approved:** pending
+**Intent approved:** operator, 2026-12-16
+**Intent approval words:** "E1 and E2 approved" (rev 1 intents as written)
 **Open question Q1 (operator):** accept the rm-guard block of **2.1.347 and 2.1.348** (both captured today; m4 already runs 2.1.348, so the m4-canary flow will want it next — recommended), or **2.1.347 only** (the hub's version; 2.1.348 gets its own fix when the hub moves)?
+**Answer (operator, 2026-12-16, verbatim):** "Q1. yes for now. once we have our workflow then we follow." → accept both 2.1.347 and 2.1.348; once the canary workflow exists, new versions follow it.
 
 ### Change (`bin/k3dm-ask-bash`, `_ask_cc_re` at :56-57 and the match at :58-66 only)
 
@@ -241,3 +243,10 @@ evidence:
     command: after the operator's next hub promote, the operator runs one /ask that needs a repo read (for example "which bug doc covers the plans table?"); Claude reads the job's ask-commands.log read-only
     intent: "After the next hub update, you ask /ask a question that needs it to look something up in the repo; it runs its commands and answers, and its command log shows them as allowed."
 ```
+
+### Operator refinement of the canary order, 2026-12-16
+
+Verbatim: "I think another solution is I upgrade m2 first, and let you know. you can verify there then we upgrade m4. m5
+only happen when we want to". Order for the pin child spec: **m2 first** (operator upgrades and tells Claude; Claude runs
+the prelude probe there) → **m4** → **m5 only on the operator's decision** (`make hub-claude-upgrade VERSION=`, only for a
+version proven on m2/m4). The m2 Claude Code login/settings setup is a prerequisite to check in that spec.
