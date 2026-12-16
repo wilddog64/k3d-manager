@@ -18,7 +18,8 @@ and the tw-stock customer use Traditional Chinese as written in Taiwan.
 ## Fix spec (rev 2, 2026-12-16, Claude; intents pending)
 
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch` · **Release:** v1.51.0 (bug fix; no plan slot)
-**Intent approved:** operator, 2026-12-16 — "approved" (ZT-E1 and ZT-E2 as written below, sent in chat verbatim)
+**Intent approved:** operator, 2026-12-16
+**Intent approval words:** "approved" (ZT-E1 and ZT-E2 as written below, sent in chat verbatim)
 
 ### Facts
 
