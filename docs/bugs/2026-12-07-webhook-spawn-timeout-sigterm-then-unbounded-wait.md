@@ -1,6 +1,8 @@
 # Webhook agent spawn timeout sends SIGTERM, then waits without bound
 
-**Status:** LANDED — `47278c06`, 2026-12-16 (Luna `spawn-timeout-luna`; verified by Claude: pre-fix red 3/3, mutants 7/7, 1303 caller tests; `docs/assets/2026-12-16-spawn-timeout-offline.txt`); live check E2 after the next hub promote. The second paragraph (agent background children on normal exit) stays open as a follow-up (Q1).
+**Status:** LIVE-VERIFIED — fix 47278c06; live 2026-12-16 on hub 38e092f8 (/ask and /k3dm answered, 0 timeouts in the webhook log). The second paragraph (agent background children on normal exit) stays open as a follow-up (Q1).
+**Live evidence:** 2026-12-16 · run 1fe10537 · env hub-m5-air-deploy/hub-38e092f8 · scenario slack-ask-and-k3dm · commit 38e092f8 · proves E2
+**Live evidence file:** `docs/assets/2026-12-16-spawn-timeout-live.txt`
 **Fix commit:** `47278c06`
 **Priority:** P2 (proposed; Neon classifies)
 **Introduced by:** pre-existing
@@ -8,7 +10,6 @@
 **Introducing change reviewed:** unknown
 **Triage:** carry → v1.51.0 — operator, groom 2026-12-13 ("go with your suggestion")
 **Branch:** k3d-manager-v1.51.0
-**Waiting on:** live check — since 2026-12-16
 **Prior art:** none above threshold — `waitpid`/`SIGTERM` identifier pass hits only unrelated docs (ACG keychain stall, ask subprocess SIGSEGV, agy OAuth URL, sandbox node hang); similarity pass not run (m4)
 
 ## What happened

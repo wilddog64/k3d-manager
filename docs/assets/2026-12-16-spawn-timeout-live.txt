@@ -1,0 +1,13 @@
+artifact: deploy/hub 38e092f81b6c453aa698338f41b8ab75f31c6f66 (fix 47278c06)
+environment: hub m5-air, webhook pid 31758, Claude Code 2.1.347
+command: Slack /ask (job 1fe10537) and /k3dm by the operator; grep -ciE 'timed out|timeout' on ~/Library/Logs/k3dm-webhook.log lines 2026-12-16T14:30Z-14:59Z by Claude (read-only)
+rc: 0
+---
+# Webhook spawn timeout fix — live check E2, 2026-12-16
+host: m5-air (hub), deploy/hub 38e092f81b6c453aa698338f41b8ab75f31c6f66 (make hub-deploy by the operator, ~06:35 PST);
+webhook restarted pid 31758.
+- /ask (operator, Slack, 06:40 PST, job 1fe10537): answered within about a minute; job status file written; no hang.
+  (Its commands were all refused by the /ask guard — a separate regression, docs/bugs/2026-12-08-ask-claude-every-command-refused-claude-code-shell-prelude.md, Claude Code 2.1.347.)
+- /k3dm (operator, Slack): answered at once ("unknown target status — try /k3dm help"; no status command exists — the spec's
+  "Slack status command" was Claude's wrong assumption; any /k3dm reply proves the webhook thread is free).
+- ~/Library/Logs/k3dm-webhook.log lines 2026-12-16T14:30Z-14:59Z matching "timed out|timeout": 0 (read by Claude in the operator's m5 pane, read-only).
