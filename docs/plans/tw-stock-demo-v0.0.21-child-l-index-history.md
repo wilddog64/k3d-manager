@@ -1,9 +1,10 @@
 # tw-stock-demo v0.0.21 child L — full public history of 加權指數
 
-**Status:** DRAFT — rev 3, 2026-12-16 (Claude); rev 2 folded Fable and Neon rev 1 (`docs/reviews/2026-12-16-tw-stock-child-l-m-rev1-fable-neon.md`) and the customer's answer (b); rev 3 folds Neon rev 2 (`docs/reviews/2026-12-16-tw-stock-child-l-rev2-n-rev1-neon.md`, 2 blockers, code facts re-checked by Claude); intents pending
+**Status:** READY (intents approved 2026-12-16) — rev 3, 2026-12-16 (Claude); rev 2 folded Fable and Neon rev 1 (`docs/reviews/2026-12-16-tw-stock-child-l-m-rev1-fable-neon.md`) and the customer's answer (b); rev 3 folds Neon rev 2 (`docs/reviews/2026-12-16-tw-stock-child-l-rev2-n-rev1-neon.md`, 2 blockers, code facts re-checked by Claude); intents pending
 **Parent:** `docs/plans/tw-stock-demo-v0.0.21-realtime-intraday-demo.md`; consumers: child K (240-day average), later MACD; **sibling:** child N (`docs/plans/tw-stock-demo-v0.0.21-child-n-full-history-panel-speed.md`) keeps panels 3 and 5 fast once this history exists — **L and N deploy together**
 **Approval:** friend, 2026-12-13, on how many years: "1. 能補多久就補多久"; 2026-12-16 panels 3/5 period: "用 b 好了" (full history)
-**Intent approved:** (pending)
+**Intent approved:** operator, 2026-12-16
+**Intent approval words:** "approved" (all evidence intents as listed in chat, verbatim from this spec)
 **Repo / branch:** `wilddog64/tw-stock-demo`, `v0.0.21` (base: `960e1d5c`, child J landed)
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project tw-stock-demo`
 **Risk:** low-medium (new nightly job against the exchange; insert-only into an existing table)

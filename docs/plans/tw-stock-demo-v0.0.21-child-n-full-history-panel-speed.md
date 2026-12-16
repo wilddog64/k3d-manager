@@ -1,9 +1,10 @@
 # tw-stock-demo v0.0.21 child N — panels 3 and 5 stay fast with the full history
 
-**Status:** DRAFT — rev 3, 2026-12-16 (Claude); rev 2 folded Neon rev 1 (`docs/reviews/2026-12-16-tw-stock-child-l-rev2-n-rev1-neon.md`); rev 3 folds Neon rev 2 (`docs/reviews/2026-12-16-tw-stock-child-n-rev2-neon.md`: ready after fixes, 2 blockers, both re-checked by Claude); intents pending
+**Status:** READY (intents approved 2026-12-16) — rev 3, 2026-12-16 (Claude); rev 2 folded Neon rev 1 (`docs/reviews/2026-12-16-tw-stock-child-l-rev2-n-rev1-neon.md`); rev 3 folds Neon rev 2 (`docs/reviews/2026-12-16-tw-stock-child-n-rev2-neon.md`: ready after fixes, 2 blockers, both re-checked by Claude); intents pending
 **Parent:** `docs/plans/tw-stock-demo-v0.0.21-realtime-intraday-demo.md`; **sibling:** child L (`docs/plans/tw-stock-demo-v0.0.21-child-l-index-history.md`) — L and N deploy together (enabling work for L: L's history alone slows these panels)
 **Approval:** customer 2026-12-16 "用 b 好了" (panels 3 and 5 use the full history); operator 2026-12-16 "sounds good" to: a measured load-time target, the K-line chart opening on a recent window (already true: `now-6M`, F4), and the operator previewing before the customer is told
-**Intent approved:** (pending)
+**Intent approved:** operator, 2026-12-16
+**Intent approval words:** "approved" (all evidence intents as listed in chat, verbatim from this spec)
 **Repo / branch:** `wilddog64/tw-stock-demo`, `v0.0.21` (base: child L's landed head)
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project tw-stock-demo`
 **Risk:** medium (changes how two customer-approved panels compute their numbers; the numbers must not change)

@@ -1,10 +1,11 @@
 # tw-stock-demo v0.0.21 child K — the accepted chart: daily K-line with today's candle live
 
-**Status:** DRAFT — rev 2, 2026-12-13 (Claude); Neon and Fable blind reviews of rev 1 folded in; re-checked 2026-12-16 against J's landed head `960e1d5c` (columns, `index_live_display` values, `coverage` values, `grafana.yaml` volume all as assumed); intents pending
+**Status:** READY (intents approved 2026-12-16) — rev 2, 2026-12-13 (Claude); Neon and Fable blind reviews of rev 1 folded in; re-checked 2026-12-16 against J's landed head `960e1d5c` (columns, `index_live_display` values, `coverage` values, `grafana.yaml` volume all as assumed); intents pending
 **Parent:** `docs/plans/tw-stock-demo-v0.0.21-realtime-intraday-demo.md`, section "Mock-up accepted"; **data:** child J's tables and function
 **Approval:** the friend confirmed the mock-up (2026-12-13)
 **Customer approval (stock part):** the friend, 2026-12-13 18:07 PST, "可以", to four points in Chinese: the saved day must equal the exchange's numbers; older than 30 seconds shows 連線中斷; a missing closing value is filled from the exchange with a note; the finished chart looks like the accepted one and is compared with their own KGI software on the first trading day
-**Intent approved:** (pending: operator, infra and security part)
+**Intent approved:** operator, 2026-12-16
+**Intent approval words:** "approved" (all evidence intents as listed in chat, verbatim from this spec)
 **Repo / branch:** `wilddog64/tw-stock-demo`, `v0.0.21` (base: the landed heads of children J, L and N; L gives the 300 official rows the 240-day average needs)
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project tw-stock-demo`
 **Risk:** medium
