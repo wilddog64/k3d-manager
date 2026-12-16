@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.21 child M — deploy from the private repo with a read-only deploy key
 
-**Status:** READY (intents approved 2026-12-16) — rev 3, 2026-12-16 (Claude); rev 2 folded Fable and Neon (`docs/reviews/2026-12-16-tw-stock-child-l-m-rev1-fable-neon.md`); rev 3 folds Duet's rev 2 review (`docs/reviews/2026-12-16-tw-stock-child-m-rev2-duet.md`, 1 blocker confirmed on m4); intents pending
+**Status:** READY (intents approved 2026-12-16; rev 4 2026-12-16: Files adds the `core.sshcommand` allow-list entry, found by Luna's first run) — rev 3, 2026-12-16 (Claude); rev 2 folded Fable and Neon (`docs/reviews/2026-12-16-tw-stock-child-l-m-rev1-fable-neon.md`); rev 3 folds Duet's rev 2 review (`docs/reviews/2026-12-16-tw-stock-child-m-rev2-duet.md`, 1 blocker confirmed on m4); intents pending
 **Parent:** `docs/plans/tw-stock-demo-v0.0.21-realtime-intraday-demo.md` (enabling work: no deploy reaches kgi-vm since the repo went private on 2026-12-15)
 **Track:** security (zero-trust standing track)
 **Approval:** operator, 2026-12-16: "readonly deploy key is fine"; key generation location answered by Claude (on the VM, never leaves it), operator generated it; registration "yes"; "so the at leas there a make <target> to execute rotation and registration"
@@ -139,6 +139,7 @@ key on GitHub. No machine names. One CHANGELOG line.
 | `CHANGELOG.md` | one line |
 | `tests/test_deploy_key.py` | new, tests 1-19 |
 | `tests/test_demo_host_install_remote.py` | tests 20-23 (existing tests unchanged and green) |
+| `tests/test_demo_host.py` | rev 4: add the git config key `core.sshcommand` to `allowed_hosts` in `test_demo_host_files_have_no_host_identifiers` (`:1002`); it is a false positive of the hostname pattern, not a host. Same entry in the `:346` scan of `tests/test_demo_host_install_remote.py` if it flags it. No other test change. |
 
 ## Tests
 
