@@ -263,3 +263,11 @@ version proven on m2/m4). The m2 Claude Code login/settings setup is a prerequis
 - Fable review of rev 1: `docs/reviews/2026-12-16-ask-rm-guard-fix-rev1-fable.md` (ready after fixes).
 
 - Pin child spec, add (Duet review 2026-12-16, nit 8): when a prelude is not recognised, log it with a distinct kind (e.g. `prelude-unrecognised`) so the next Claude Code prelude drift is visible at once.
+
+### Canary run 1, 2026-12-16 08:1x (m4, Claude Code 2.1.349)
+
+m4's own updater installed 2.1.349 at about 08:08 without the operator (m2 still on 2.1.345) — the auto-update gap the pin
+spec must close. Claude probed it headlessly (`~/.local/share/claude/versions/2.1.349 -p`, logging probe shell, haiku):
+the prelude after the source prefix is **byte-identical to the 2.1.348 fixture** (marker aside), and the rev 2 design
+prototype accepts it in bash 3.2 and 5. So the fix in dispatch `ask-guard-rmguard-quote-luna` covers 2.1.349; no new
+fixture needed. Probe files deleted.
