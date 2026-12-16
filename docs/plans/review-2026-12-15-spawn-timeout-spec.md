@@ -1,5 +1,12 @@
 # Blind spec review — webhook spawn timeout fix (read-only, change no files)
 
+**Status:** READY — 2026-12-15 (Claude)
+**Reviewers:** Neon (`gemini-4-neon-medium`) and Fable, each blind. Do not read another review's output, `docs/assets/` or `memory-bank/`.
+**Approval:** operator, standing rule for review runs
+**Intent approval words:** "next review just go to fable/neo and send intents back to me. this does not need to ask approval" (2026-12-15)
+**Intent approved:** operator, 2026-12-15
+**Intent:** An independent reviewer checks that the fix for stuck webhook commands is correct and bounded, its tests really fail on today's code, and no caller is missed, before anything is built.
+
 Review the fix spec in `docs/bugs/2026-12-07-webhook-spawn-timeout-sigterm-then-unbounded-wait.md` (sections from
 "Proof of external behaviour" to the end) against the code in `scripts/lib/webhook/proc.py` and its callers. You have
 only the doc and the repo; judge them yourself.
