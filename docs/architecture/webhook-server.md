@@ -100,7 +100,7 @@ imports.
 | `webhook/make_targets.py` | 127 | Allowlisted Makefile targets reachable from the Slack ``/k3dm`` command. | - |
 | `webhook/notify_routes.py` | 75 | Parse and load the operator's Slack notification route allowlist. | `auth`, `cloud_actions` |
 | `webhook/policy.py` | 285 | Authorization, audit, and request-rate policy for k3dm-webhook. | `audit_vocab`, `config`, `log`, `make_targets` |
-| `webhook/proc.py` | 90 | Fork-safe subprocess primitive for k3dm-webhook. | - |
+| `webhook/proc.py` | 114 | Fork-safe subprocess primitive for k3dm-webhook. | - |
 | `webhook/promote_watch.py` | 83 | Private durable state for cloud promote requests. | - |
 | `webhook/redact.py` | 115 | Scrub credential-shaped values from untrusted command output. | - |
 | `webhook/render.py` | 144 | Slack response/rendering helpers for k3dm-webhook. | `config`, `log`, `redact` |
