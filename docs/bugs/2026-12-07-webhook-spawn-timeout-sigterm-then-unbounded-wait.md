@@ -215,3 +215,7 @@ interface:
 | no test for the SIGTERM grace or normal-exit pin mutant | Fable | test 7; mutants X6, X7 |
 | indirect reader, log line change | Fable | Contract readers |
 | E1 intent overclaim | Fable | "own process group" |
+
+## Scope exception at land
+
+`docs/architecture/webhook-server.md`, generated `webhook-modules` block only (`proc.py` line count 90 → 114, `make docs-regen`; the pre-commit docs-check refuses a stale block): approved by the operator, 2026-12-16, "1. yes" to Claude's question "Spec A land: approve the generated one-line change in webhook-server.md as out of scope?"
