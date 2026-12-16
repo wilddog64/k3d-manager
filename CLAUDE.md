@@ -22,7 +22,7 @@ identical in `AGENTS.md` and `GEMINI.md`; `bin/k3dm-check-agent-docs` (run by `m
 <!-- shared:begin plan-cap -->
 - **Versioning and release scope; bugs before features; capture first, triage later** — `X.0.0` breaking; `X.Y.0` at most 5 plans (a 6th goes to the next minor, never a patch); `X.Y.N` bug-fix only, from `docs/bugs/`. P0 fixed at once, P1 blocks the open release PR; any other bug is captured as a short `docs/bugs/` doc (`**Waiting on:** operator decision`), classified by Neon (`gemini-4-neon-medium`) from the doc alone, and triaged at 20 captured, 7 days old, or each Sunday-afternoon `/release-groom` (Claude says "triage due" at session start). [more](docs/process/rules.md#versioning-and-release-scope)
 <!-- shared:end plan-cap -->
-- **No network path out of a cloud session** — only the GitHub connection: never hunt for a token or tunnel, never ask for a credential. Read cluster state via the `cloud-requests` branch (`docs/howto/cloud-session-requests.md`). [more](docs/process/rules.md#no-network-path-out-of-a-cloud-session)
+- **No network path out of a cloud session** — only the GitHub connection: never hunt for a token or tunnel, never ask for a credential. Read cluster state via the `cloud-requests` branch. [more](docs/process/rules.md#no-network-path-out-of-a-cloud-session)
 - **The hub reads `deploy/hub`** — release-branch config is inert there until `make hub-deploy REF=<commit-ish>` (operator); check `make hub-promote-status` before asking for a live check. [more](docs/process/rules.md#hub-reads-deploy-hub)
 
 ## Environment Constraints
@@ -57,7 +57,7 @@ New plugins go in `scripts/plugins/`: public `mytool_do_something`, private `_my
 Bug priority is urgency, separate from Severity: P0 outage/data loss/security now; P1 broken without a workaround; P2 degraded with a workaround; P3 cosmetic, hygiene or test-only. Every new `docs/bugs/` file carries, directly under Status, `**Priority:**`, `**Introduced by:** <commit or release | pre-existing | unknown>` and `**Should have been caught by:**` (`spec`, `offline test`, `review`, `deploy step`, `live check` or `none`; `unknown` rather than a guess), plus `**Introducing change reviewed:**` (`yes (Neon|Fable|both)`, `no`, `unknown`). [more](docs/process/rules.md#bug-priority-and-escape-origin)
 <!-- shared:end bug-priority -->
 
-- **Waiting on line** — an open bug's header carries `**Waiting on:** <word>` (optionally `— since YYYY-MM-DD`), one of `dispatch`, `fix running`, `live check`, `scheduled run`, `investigation`, `operator decision`; update it as the bug moves, omit rather than guess. [more](docs/process/rules.md#waiting-on-line)
+- **Waiting on line** — an open bug's header carries `**Waiting on:** <word>` (optionally `— since YYYY-MM-DD`) from a fixed word list; update it as the bug moves, omit rather than guess. [more](docs/process/rules.md#waiting-on-line)
 - **Status first word** — `OPEN`, `LANDED`, `VERIFIED` or `LIVE-VERIFIED`; enforced by `scripts/check-bug-status.py` (pre-commit). [more](docs/process/rules.md#status-first-word)
 - **Acceptance block** — a dispatched spec carries `## Acceptance` YAML (`must`, `must_not`, `evidence` with `proves` and offline/live, `interface`); every `must_not` red on pre-fix code; an independent verifier tests from Acceptance only; live evidence by operator or Claude, never Gemini. [more](docs/process/rules.md#acceptance-block)
 <!-- shared:begin intent-approval -->
