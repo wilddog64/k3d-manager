@@ -1795,6 +1795,7 @@ when a release has room; a new idea may be groomed in ahead of them, displacing 
 23. [`codex-model-routing-and-efficiency`](plans/codex-model-routing-and-efficiency.md), was v1.52.0 (operator, groom 2026-12-13; over the cap, optional): operator-approved Luna/Astra model routing for Codex and per-task efficiency metrics; no automatic escalation.
 24. **Scheduled outside exposure check with an alert** (idea 2026-12-10, promoted by the operator, groom 2026-12-13; plan not yet written). Security track, so it needs no slot and may start ahead of this order: probe the public addresses from outside on a schedule and alert when a port answers that should not. Prompted by the P0 `2026-12-10-hostinger-monitoring-and-nodeports-open-on-public-ipv4`.
 25. (taken into v1.51.0, operator, 2026-12-14: `v1.51.0-console-mac-test-runner`)
+26. [`v1.52.0-gemini-operational-contract-verifier`](plans/v1.52.0-gemini-operational-contract-verifier.md) (PROPOSED, specification only; was in no release or backlog position — found 2026-12-16; placed here by the operator, 2026-12-16: "yes"). The prefix is stale: rename when the Plans-line fix lands.
 
 
 These are the vision items still unshipped. No version numbers committed — a theme becomes a
