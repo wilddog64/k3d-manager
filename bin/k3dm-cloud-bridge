@@ -23,7 +23,7 @@ sys.path.insert(0, str(ROOT / "scripts" / "lib"))
 from webhook import config as webhook_config
 from webhook import notify_routes
 from webhook.auth import _get_cloud_runner_token, _get_reader_token
-from webhook.cloud_actions import ACTION_ALLOWLIST, JOB_ID_RE
+from webhook.cloud_actions import ACTION_ALLOWLIST, JOB_ID_RE, LOCAL_ACTIONS
 from webhook.make_targets import MAKE_TARGETS
 from webhook.proc import _spawn_capture_text
 from webhook.redact import scrub_credentials, tildify_home
@@ -34,6 +34,8 @@ from hermes.slack import post_interactive
 from webhook.cloud_approval import (CLOUD_ACTION_ID_RE, StoreError, load as load_approvals,
                                     save as save_approvals, admit, remove, card,
                                     due_for_drain, decide)
+from webhook import promote_watch
+from hermes.promote_card import promote_card
 
 
 _LOG = get_logger("cloud-bridge")
@@ -44,6 +46,12 @@ MAX_PER_TICK = 10
 REQUEST_TTL_SECONDS = 30 * 60
 HTTP_TIMEOUT = min(float(os.environ.get("K3DM_CLOUD_BRIDGE_HTTP_TIMEOUT", "300")), REQUEST_TTL_SECONDS)
 ID_RE = re.compile(r"[0-9]{8}T[0-9]{6}Z-[a-z0-9][a-z0-9-]{0,63}")
+PROMOTE_ID_RE = re.compile(r"p[0-9]+-[0-9a-f]{8}")
+PROMOTE_NONCE_RE = re.compile(r"[0-9a-f]{16}")
+PROMOTE_CHECK_RE = re.compile(r"[0-9A-HJKMNP-TV-Z]{4}")
+PROMOTE_BRANCH_RE = re.compile(r"k3d-manager-v[0-9]+\.[0-9]+\.[0-9]+")
+PROMOTE_REQUEST_INTERVAL_SECONDS = 1800
+PROMOTE_REFUSAL_CODES = frozenset({"not_contained", "not_newest_branch", "not_green", "not_newest_green", "release_moved", "tag_exists", "deploy_moved", "witness_conflict", "malformed_id", "not_found", "integrity", "not_pending", "not_approved", "expired", "clock_backwards", "locked", "nonce", "approver", "check", "early_code", "totp", "too_many_codes", "sha_mismatch", "already_spent", "state_lost", "rate_limited", "bad_input", "signature", "envelope_stale"})
 FETCH_REFSPEC = "+refs/heads/cloud-requests:refs/heads/cloud-requests"
 REQUIRED_FIELDS = {"schema", "action", "args", "requested_by", "requested_at", "expires_at"}
 ARTIFACT_KEEP = max(1, int(os.environ.get("K3DM_CLOUD_ARTIFACT_KEEP", "50")))
@@ -63,6 +71,107 @@ def gated(action):
 
 def _approvals_path():
     return STATE_DIR / "approvals.json"
+
+
+def _promote_watch_path():
+    return STATE_DIR / "promote-watch.json"
+
+
+def _promote_client(root, op, *args, timeout):
+    return _spawn_capture_text([str(Path(root) / "bin" / "k3dm-promote-client"), op, *args], timeout=timeout)
+
+
+def _client_reply(output):
+    try:
+        first = output.splitlines()[0]
+        data = json.loads(first)
+        if not isinstance(data, dict) or set(data) != {"v", "result", "code", "message", "data"} or type(data["v"]) is not int or data["v"] != 1:
+            return None
+        return data
+    except (IndexError, ValueError, TypeError, json.JSONDecodeError):
+        return None
+
+
+def _clean_client_message(value):
+    return "".join(c for c in str(value) if ord(c) >= 32 and ord(c) != 127)[:200]
+
+
+def handle_promote_request(repo, ref, request_id, request, root, now):
+    """Evaluate and file one cloud-session promote request."""
+    try:
+        state = promote_watch.load(_promote_watch_path())
+        allowed = promote_watch.check_limit(state, now, PROMOTE_REQUEST_INTERVAL_SECONDS)
+        if allowed is not None:
+            stamp = datetime.fromtimestamp(allowed, timezone.utc).isoformat().replace("+00:00", "Z")
+            return ref, _response(request_id, "promote-request", "rejected", 0,
+                                  reason=f"promote-request limit: one per {PROMOTE_REQUEST_INTERVAL_SECONDS // 60} minutes across all cloud sessions; next allowed at {stamp}")
+        state["last_accepted"] = now
+        promote_watch.save(_promote_watch_path(), state)
+    except promote_watch.PromoteStateError:
+        return ref, _response(request_id, "promote-request", "error", 0,
+                              reason="promote state is unreadable on the bridge")
+    sha = request["args"]["sha"]
+    try:
+        rc, output, timed_out = _promote_client(root, "evaluate", "--sha", sha, timeout=25)
+    except OSError:
+        rc, output, timed_out = 75, "", False
+    reply = None if timed_out else _client_reply(output)
+    if rc == 1 and reply and re.fullmatch(r"[a-z_]{1,24}", str(reply.get("code", ""))):
+        return ref, _response(request_id, "promote-request", "rejected", 0,
+                              reason=f"{reply['code']}: {_clean_client_message(reply.get('message', ''))}")
+    if rc == 2:
+        return ref, _response(request_id, "promote-request", "error", 0, reason="authority rejected the request")
+    facts = reply.get("data") if rc == 0 and reply and reply.get("result") == "ok" else None
+    if (not isinstance(facts, dict) or not PROMOTE_BRANCH_RE.fullmatch(str(facts.get("branch", "")))
+            or not isinstance(facts.get("subject"), str) or not isinstance(facts.get("ahead"), list)
+            or type(facts.get("ahead_count")) is not int):
+        return ref, _response(request_id, "promote-request", "error", 0,
+                              reason="promote authority unavailable; retry later")
+    branch = facts["branch"]
+    try:
+        rc, output, timed_out = _promote_client(root, "request", "--sha", sha, "--branch", branch,
+                                                "--channel", "cloud-session", "--requested-by", "claude-cloud", timeout=20)
+    except OSError:
+        rc, output, timed_out = 75, "", False
+    reply = None if timed_out else _client_reply(output)
+    if rc == 1 and reply and re.fullmatch(r"[a-z_]{1,24}", str(reply.get("code", ""))):
+        return ref, _response(request_id, "promote-request", "rejected", 0,
+                              reason=f"{reply['code']}: {_clean_client_message(reply.get('message', ''))}")
+    if rc == 2:
+        return ref, _response(request_id, "promote-request", "error", 0, reason="authority rejected the request")
+    data = reply.get("data") if rc == 0 and reply and reply.get("result") == "ok" else None
+    if (not isinstance(data, dict) or set(data) != {"id", "nonce", "expires", "check"}
+            or not isinstance(data["id"], str) or not PROMOTE_ID_RE.fullmatch(data["id"])
+            or not isinstance(data["nonce"], str) or not PROMOTE_NONCE_RE.fullmatch(data["nonce"])
+            or type(data["expires"]) is not int or not isinstance(data["check"], str)
+            or not PROMOTE_CHECK_RE.fullmatch(data["check"])):
+        return ref, _response(request_id, "promote-request", "error", 0,
+                              reason="promote request outcome unknown; a record may be pending for up to 15 minutes; ask the operator to check")
+    entry = {"request_id": request_id, "approval_id": data["id"], "sha": sha, "branch": branch,
+             "expires": data["expires"], "card": "unposted", "notice_published": False}
+    state["entries"].append(entry)
+    try:
+        promote_watch.save(_promote_watch_path(), state)
+        slack_url = _keychain_secret("k3dm-slack-webhook")
+        message, blocks = promote_card(data["id"], data["nonce"], data["check"], data["expires"], sha, facts, now)
+        delivered = post_interactive(slack_url, message, blocks)
+    except Exception:
+        delivered = False
+    if not delivered:
+        return ref, _response(request_id, "promote-request", "error", 0,
+                              reason=f"card not delivered; record {data['id']} stays pending until {_iso_utc(data['expires'])}; ask the operator to cancel it")
+    entry["card"] = "posted"
+    promote_watch.save(_promote_watch_path(), state)
+    notice = _response(request_id, "promote-request", "ok", 202,
+                       body={"status": "approval-pending", "approval_id": data["id"], "sha": sha,
+                             "branch": branch, "expires_at": _iso_utc(data["expires"])})
+    try:
+        ref = _write_commit(repo, ref, request_id, notice, pending=True)
+        entry["notice_published"] = True
+        promote_watch.save(_promote_watch_path(), state)
+    except (RuntimeError, OSError):
+        _LOG.warning("promote pending notice commit failed")
+    return ref, None
 
 
 def _approval_config():
@@ -350,6 +459,8 @@ def _read_request(repo, ref, request_id):
 
 def _request_body(request):
     action = request["action"]
+    if action in LOCAL_ACTIONS:
+        raise ValueError("local action has no webhook request body")
     method, _, _, fixed = ACTION_ALLOWLIST[action]
     if method == "GET":
         return b""
@@ -366,6 +477,8 @@ def _request_body(request):
 
 def _call_webhook(request):
     action = request["action"]
+    if action in LOCAL_ACTIONS:
+        raise ValueError("local action cannot reach webhook")
     method, path_template, _, _ = ACTION_ALLOWLIST[action]
     path = path_template.format(**request["args"])
     token = _get_cloud_runner_token() if gated(action) else _get_reader_token()
@@ -694,15 +807,24 @@ def process_tick(repo, root, last_tip=None):
     claims = _claimed_ids()
     ref, processed_this_tick = _publish_outbox(repo, ref, processed)
     try:
+        promote_state = promote_watch.load(_promote_watch_path())
+        promote_state_error = False
+    except promote_watch.PromoteStateError:
+        promote_state = None
+        promote_state_error = True
+        _LOG.error("promote state is unreadable on the bridge")
+    try:
         approval_store = load_approvals(_approvals_path())
         approval_store_error = False
     except StoreError:
         approval_store = None
         approval_store_error = True
         _LOG.error("approval state is unreadable on the bridge")
+    pending_ids = (set(approval_store.pending) if approval_store else set())
+    if promote_state:
+        pending_ids.update(entry["request_id"] for entry in promote_state["entries"])
     ref, recovered_count = _recover_orphaned_claims(
-        repo, ref, processed, claims,
-        pending_ids=set(approval_store.pending) if approval_store else set()) if not approval_store_error else (ref, 0)
+        repo, ref, processed, claims, pending_ids=pending_ids) if not approval_store_error and not promote_state_error else (ref, 0)
     processed_this_tick += recovered_count
     for request_id, response in _completed_slow_requests():
         if request_id in processed:
@@ -782,6 +904,79 @@ def process_tick(repo, root, last_tip=None):
                 save_approvals(_approvals_path(), approval_store)
             except Exception:
                 pass
+    if promote_state is not None:
+        # Repair a crash after a final answer commit, or close a watched request whose card never posted.
+        for entry in list(promote_state["entries"]):
+            rid = entry["request_id"]
+            if rid in processed:
+                promote_state["entries"].remove(entry)
+                promote_watch.save(_promote_watch_path(), promote_state)
+                continue
+            if entry["card"] == "unposted":
+                response = _response(rid, "promote-request", "error", 0,
+                                     reason=f"card not delivered; record {entry['approval_id']} stays pending until {_iso_utc(entry['expires'])}; ask the operator to cancel it")
+                _store_outbox(rid, response)
+                ref = _write_commit(repo, ref, rid, response)
+                _remove_outbox(rid)
+                processed.add(rid)
+                processed_this_tick += 1
+                promote_state["entries"].remove(entry)
+                promote_watch.save(_promote_watch_path(), promote_state)
+        for entry in promote_state["entries"]:
+            if entry["card"] == "posted" and not entry["notice_published"] and entry["request_id"] not in processed:
+                notice = _response(entry["request_id"], "promote-request", "ok", 202,
+                                   body={"status": "approval-pending", "approval_id": entry["approval_id"],
+                                         "sha": entry["sha"], "branch": entry["branch"],
+                                         "expires_at": _iso_utc(entry["expires"])})
+                try:
+                    ref = _write_commit(repo, ref, entry["request_id"], notice, pending=True)
+                    entry["notice_published"] = True
+                    promote_watch.save(_promote_watch_path(), promote_state)
+                except (RuntimeError, OSError):
+                    _LOG.warning("promote pending notice commit failed")
+        for entry in list(promote_state["entries"][:MAX_PER_TICK]):
+            rid = entry["request_id"]
+            if entry["card"] != "posted" or rid in processed:
+                continue
+            if time.time() > entry["expires"] + 600:
+                status, reason, body = "error", "promote watch expired; ask the operator", None
+            else:
+                try:
+                    rc, output, timed_out = _promote_client(root, "show", "--id", entry["approval_id"], timeout=20)
+                    reply = None if timed_out else _client_reply(output)
+                except OSError:
+                    rc, reply = 75, None
+                data = reply.get("data") if rc == 0 and reply and reply.get("result") == "ok" else None
+                expected = {"id", "state", "sha", "branch", "channel", "requested_by", "created", "expires", "approver", "approved_at", "reason", "refusals", "push_at", "old", "new", "tag", "check"}
+                if (not isinstance(data, dict) or set(data) != expected or data.get("id") != entry["approval_id"]
+                        or data.get("sha") != entry["sha"] or data.get("state") not in {"pending", "approved", "denied", "expired", "refused", "consumed"}
+                        or (data.get("reason") is not None and (not isinstance(data["reason"], str) or not re.fullmatch(r"[a-z_]{1,24}", data["reason"])))
+                        or (data.get("approver") is not None and not isinstance(data["approver"], str))
+                        or any(data.get(key) is not None and (not isinstance(data[key], str) or not re.fullmatch(r"[0-9a-f]{40}", data[key])) for key in ("old", "new"))
+                        or (data.get("tag") is not None and (not isinstance(data["tag"], str) or not re.fullmatch(r"hub-promote/[0-9]{8}T[0-9]{6}Z", data["tag"])))):
+                    continue
+                state_name = data["state"]
+                if state_name in {"pending", "approved"}:
+                    continue
+                if state_name == "consumed" and data.get("new") == entry["sha"] and isinstance(data.get("tag"), str) and re.fullmatch(r"hub-promote/[0-9]{8}T[0-9]{6}Z", data["tag"]):
+                    status, reason, body = "ok", None, {"status": "promoted", "approval_id": entry["approval_id"], "sha": entry["sha"], "old": data.get("old"), "new": data["new"], "tag": data["tag"]}
+                elif state_name == "consumed":
+                    status, reason, body = "error", "authority reported an unexpected result", None
+                elif state_name == "denied":
+                    status, reason, body = "rejected", "cancelled by the operator" if data.get("reason") == "cancelled" else "denied by the operator", None
+                elif state_name == "expired":
+                    status, reason, body = "rejected", "not approved before it expired" if data.get("approver") is None else "approved but not deployed before it expired", None
+                else:
+                    reason_code = data.get("reason")
+                    status, reason, body = "rejected", f"refused: {reason_code}" if reason_code in PROMOTE_REFUSAL_CODES else "refused", None
+            response = _response(rid, "promote-request", status, 200 if status == "ok" else 0, body=body, reason=reason)
+            _store_outbox(rid, response)
+            ref = _write_commit(repo, ref, rid, response)
+            _remove_outbox(rid)
+            processed.add(rid)
+            processed_this_tick += 1
+            promote_state["entries"].remove(entry)
+            promote_watch.save(_promote_watch_path(), promote_state)
     if not changed:
         return ref, processed_this_tick
     for request_id in _request_ids(repo, ref):
@@ -799,6 +994,21 @@ def process_tick(repo, root, last_tip=None):
                 reason = _check_route(request)
                 if reason:
                     response = _response(request_id, request["action"], "rejected", 0, reason=reason)
+                elif request["action"] in LOCAL_ACTIONS:
+                    ref, response = handle_promote_request(repo, ref, request_id, request, root, time.time())
+                    if response is None:
+                        processed_this_tick += 1
+                        if processed_this_tick >= MAX_PER_TICK:
+                            return None, processed_this_tick
+                        continue
+                    _store_outbox(request_id, response)
+                    ref = _write_commit(repo, ref, request_id, response)
+                    _remove_outbox(request_id)
+                    processed.add(request_id)
+                    processed_this_tick += 1
+                    if processed_this_tick >= MAX_PER_TICK:
+                        return None, processed_this_tick
+                    continue
                 elif gated(request["action"]):
                     if approval_store_error:
                         response = _response(request_id, request["action"], "rejected", 0,

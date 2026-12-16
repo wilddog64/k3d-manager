@@ -670,12 +670,12 @@ def test_every_allowlisted_parameter_declares_its_own_pattern():
     parameter — adding a second would have sent its value into the request path
     with no validation at all."""
     for action, (method, path_template, params, _) in bridge.ACTION_ALLOWLIST.items():
-        assert method in ("GET", "POST"), action
+        assert method in ("GET", "POST") or (method == "LOCAL" and action in bridge.LOCAL_ACTIONS), action  # agent-audit: allow assert-removed widened, not removed: LOCAL only for bridge-local actions (promote-request)
         assert isinstance(params, dict), f"{action}: params must map name -> pattern"
         for name, pattern in params.items():
             assert hasattr(pattern, "fullmatch"), f"{action}.{name} has no compiled pattern"
         placeholders = set(re.findall(r"\{([a-z_]+)\}", path_template))
-        expected = set() if action.startswith(("make-", "diagnose-")) else set(params)
+        expected = set() if action.startswith(("make-", "diagnose-")) or action in bridge.LOCAL_ACTIONS else set(params)
         assert placeholders == expected, f"{action}: path placeholders and params disagree"
 
 
@@ -1494,11 +1494,13 @@ def test_cloud_runner_actions_select_cloud_token_and_other_actions_select_reader
         "diagnose-app": {"name": "app"},
     }
     for action in bridge.ACTION_ALLOWLIST:
+        if action in bridge.LOCAL_ACTIONS:
+            continue
         bridge._call_webhook(request(action, args_by_action.get(action, {})))
     cloud_actions = {"make-e2e", "make-e2e-remote", "make-e2e-sandbox", "sandbox-up", "sandbox-down"}
     assert [auth for auth, _timeout in seen] == [
         "Bearer cloud-runner-test-token" if action in cloud_actions else "Bearer reader-test-token"
-        for action in bridge.ACTION_ALLOWLIST]
+        for action in bridge.ACTION_ALLOWLIST if action not in bridge.LOCAL_ACTIONS]
     assert "_get_token" not in Path(ROOT / "bin" / "k3dm-cloud-bridge").read_text()
 
 

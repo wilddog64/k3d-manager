@@ -21,7 +21,8 @@ refused by policy, not by accident.
 What you *can* do is **leave a request on a git branch and come back for the answer.** A poller
 on the operator's machine reads the branch every 5 seconds while active, then every 60 seconds
 after 10 minutes idle, calls the webhook with a read-only credential you never see, and commits
-the response back.
+the response back. `promote-request` is the one action that is not read-only; it cannot change
+anything without the operator's approval, code and hub deploy.
 
 ```bash
 bin/k3dm-cloud-request cluster-status          # files the request, prints the id
@@ -62,6 +63,7 @@ is rejected by the bridge without being executed.
 
 | action | args | what you get back |
 |---|---|---|
+| `promote-request` | `sha` | `approval-pending`, then `promoted` or a rejection; operator approval is required |
 | `health` | none | per-service smoke results plus `all_ok` |
 | `cluster-status` | none | the hub/app cluster status summary |
 | `hostinger-status` | none | the hostinger cluster status |
@@ -162,7 +164,8 @@ cannot choose it, and an `action` key in `args` is rejected as an unexpected arg
   a credential in a shape nobody registered can still slip through both; treat logs as sensitive.
 
 **The boundary, in the operator's terms:** offline test targets and read-only diagnostics, yes.
-Creating, destroying or changing a cluster, a service, a pod or a cloud resource — never. That
+Creating, destroying or changing a cluster, a service, a pod or a cloud resource — never, except
+that `promote-request` can ask the operator to approve a hub promotion; it cannot deploy by itself. That
 is why there is no `make-cluster-*`, `fix-delete-pod`, `fix-force-sync` or
 `argocd-upgrade` action, and `test_no_lifecycle_or_mutating_target_is_reachable` keeps it so.
 
@@ -220,6 +223,11 @@ Either refusal consumes the approval; refiling the request requires a new operat
 A stale lock (for example from an ungraceful host crash or reboot where the holder PID is no longer alive) is never cleared automatically by code. The failure output prints the exact lock path and the `rm -rf` command needed to remove it. When operating remotely away from the host, the operator can clear the lock out-of-band via SSH over Tailscale as described in [`docs/howto/tailscale-break-glass.md`](tailscale-break-glass.md).
 
 ## Requests that need operator approval
+
+`promote-request` accepts only a commit `sha`. The bridge checks it with the promote authority,
+then posts an approval card; one promote request is allowed per 30 minutes across all cloud
+sessions. Use `bin/k3dm-cloud-request promote-request --arg sha=<40-hex-sha> --wait-final --timeout 1000`.
+Nothing changes unless the operator approves, supplies the current code and runs the hub deploy.
 
 Five cloud-runner actions require human operator approval before the bridge will execute them:
 - `sandbox-up`

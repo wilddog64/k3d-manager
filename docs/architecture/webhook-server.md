@@ -87,7 +87,7 @@ imports.
 | `webhook/audit_vocab.py` | 67 | Fixed vocabularies for audit lines: free text never reaches the audit file. | - |
 | `webhook/auth.py` | 160 | Authentication helpers for k3dm-webhook. | `config`, `log`, `proc` |
 | `webhook/bug_count.py` | 241 | Deterministic routing and formatting for bug-count questions. | `ask_docs`, `proc` |
-| `webhook/cloud_actions.py` | 56 | Shared cloud-session action definitions. | - |
+| `webhook/cloud_actions.py` | 59 | Shared cloud-session action definitions. | - |
 | `webhook/cloud_approval.py` | 216 | Pure state and Slack-card helpers for cloud request approval. | - |
 | `webhook/codex_egress.py` | 270 | Per-job CONNECT proxy for sandboxed Codex runs. | `log` |
 | `webhook/commands.py` | 182 | Status transitions and the privacy-preserving webhook command ledger. | `config`, `log` |
@@ -101,6 +101,7 @@ imports.
 | `webhook/notify_routes.py` | 75 | Parse and load the operator's Slack notification route allowlist. | `auth`, `cloud_actions` |
 | `webhook/policy.py` | 285 | Authorization, audit, and request-rate policy for k3dm-webhook. | `audit_vocab`, `config`, `log`, `make_targets` |
 | `webhook/proc.py` | 90 | Fork-safe subprocess primitive for k3dm-webhook. | - |
+| `webhook/promote_watch.py` | 83 | Private durable state for cloud promote requests. | - |
 | `webhook/redact.py` | 115 | Scrub credential-shaped values from untrusted command output. | - |
 | `webhook/render.py` | 144 | Slack response/rendering helpers for k3dm-webhook. | `config`, `log`, `redact` |
 | `webhook/smoke.py` | 741 | Browser-emulating SSO and service smoke client for k3dm-webhook. | `proc` |

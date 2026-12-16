@@ -13,9 +13,12 @@ PROVIDER_RE = re.compile(r"hostinger|aws|gcp|az|hub")
 VAULT_PROVIDER_RE = re.compile(r"hub|hostinger")
 # The webhook's _RESOURCE_NAME_RE without anchors (fullmatch anchors it here).
 NAME_RE = re.compile(r"[a-z0-9]([-.a-z0-9]*[a-z0-9])?")
+SHA40_RE = re.compile(r"[0-9a-f]{40}")
+LOCAL_ACTIONS = frozenset({"promote-request"})
 # The 4th element is the server-side fixed part of the request: a make target name, or for
 # diagnostics a dict merged over the args so request content can never choose the webhook action.
 ACTION_ALLOWLIST = {
+    "promote-request": ("LOCAL", "", {"sha": SHA40_RE}, None),
     "test-run-diagnostics": ("GET", "/api/v1/test-runs/latest", {}, None),
     "health": ("GET", "/api/v1/health", {}, None),
     "cluster-status": ("POST", "/api/v1/cluster-status", {}, None),

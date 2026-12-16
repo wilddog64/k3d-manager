@@ -77,6 +77,10 @@ kubectl -n platform-ops rollout status deploy/vulnerability-inventory-exporter -
 
 ### Approved promote
 
+A cloud-session `promote-request` posts a Slack card showing the evaluated commit and branch. The
+operator must approve it, use a fresh TOTP code, and run `bin/k3dm-hub-deploy <sha> --approval <id>`
+on the hub; the request alone never moves the promoted ref.
+
 Request an approval from the promote authority. The reply shows the approval id and four-character check value. Approve it with the TOTP code and check value shown on the card, then run:
 
 ```sh
