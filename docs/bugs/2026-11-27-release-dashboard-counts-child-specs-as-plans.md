@@ -62,7 +62,8 @@ Causes in `bin/k3dm-vectordb-metrics` (read 2026-12-16 on the branch):
 
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch`
 **Risk:** low (one metrics script; the dashboard JSON and its queries unchanged)
-**Intent approved:** pending
+**Intent approved:** operator, 2026-12-16
+**Intent approval words:** "approved" (to E1 and E2 as written in rev 1)
 
 ### Change (`bin/k3dm-vectordb-metrics`, plan section only)
 
