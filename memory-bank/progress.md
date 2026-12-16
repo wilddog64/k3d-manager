@@ -1,4 +1,5 @@
 - 2026-12-15 — promote 3a child b: 8 hollow tests found at verify; correction round 2 running.
+- 2026-12-16 15:10 PST — Session handoff written; prior handoff archived to memory-bank/archive/activeContext-2026-12-16.md.
 - 2026-12-16 05:40Z — tw-stock PC-E2 live check INCONCLUSIVE (read-only): fix deployed and log clean, row unreadable with deployer RBAC; exchange close 36866.52; not marked; operator to read row in Grafana.
 - 2026-12-15 — zshdotfiles #22 merged; P3 captured: webhook redacts non-secret usernames/realm in Slack.
 - 2026-12-15 — P3 captured: Tailscale policy file missing live tag:kgi rules; zshdotfiles PR #22 opened (m2 tailnet SSH aliases).
