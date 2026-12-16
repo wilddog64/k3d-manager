@@ -261,3 +261,5 @@ version proven on m2/m4). The m2 Claude Code login/settings setup is a prerequis
   after its upgrade; a Claude Code security release is fast-tracked; each probe result (version, pass/fail, prelude) is
   recorded in the repo so `hub-claude-upgrade` can check "proven".
 - Fable review of rev 1: `docs/reviews/2026-12-16-ask-rm-guard-fix-rev1-fable.md` (ready after fixes).
+
+- Pin child spec, add (Duet review 2026-12-16, nit 8): when a prelude is not recognised, log it with a distinct kind (e.g. `prelude-unrecognised`) so the next Claude Code prelude drift is visible at once.
