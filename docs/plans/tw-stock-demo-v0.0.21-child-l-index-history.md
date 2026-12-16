@@ -93,3 +93,8 @@ past statistics in panels 3 (均線趨勢 MA5) and 5 (多空訊號與過去準�
 Consequences for rev 2: panels 3 and 5 compute over the full stored history, not a 250-day window; rev 2 must bound the
 render cost (for example precompute the statistics once per day after close, or limit the query to the columns needed)
 and state a load-time target in Acceptance, since "slower" was accepted, not "unbounded".
+
+**Operator agreement, 2026-12-16 ("sounds good") — required in rev 2:**
+- Acceptance carries a measured load-time target with full history (proposed: page opens in under 2 s on the demo VM).
+- The K-line chart opens on a recent window; full history is a scroll/zoom away. Panels 3 and 5 statistics use all history.
+- Live check order: the operator opens and reviews the page first; only then is the customer told it is ready.
