@@ -80,3 +80,7 @@ evidence:
 interface:
   - CronJob stock-demo-index-history on the demo host
 ```
+
+## Customer question sent, 2026-12-16
+
+Sent by the operator to the friend via LINE, 2026-12-16 (text drafted by Claude): which period the past statistics in panels 3 (均線趨勢 MA5) and 5 (多空訊號與過去準確率) use once history reaches 1999: (a) the last ~250 trading days (recommended) or (b) all of 1999 to today (~7,000 days). Also shown, for approval: history starts 1999-01-05 and saved prices are never changed; during market hours today's candle moves and data older than 30 s shows 連線中斷. Answer: pending (record verbatim when the operator relays it).
