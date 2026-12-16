@@ -6,7 +6,7 @@
 **Should have been caught by:** unknown
 **Introducing change reviewed:** unknown
 **Waiting on:** operator decision — since 2026-12-15
-**Prior art:** docs/bugs/2026-12-10-tw-stock-demo-readme-grafana-grant-excludes-tagged-operator-devices.md (0.736) — read, different root cause (the tw-stock README's grant wording, not this file)
+**Prior art:** docs/plans/tw-stock-demo-v0.0.21-child-h-readme-tagged-device-note.md (0.759) and docs/bugs/2026-12-10-tw-stock-demo-readme-grafana-grant-excludes-tagged-operator-devices.md (0.736) — read, different root cause (the tw-stock README grant wording, not this file)
 
 ## What happened
 
