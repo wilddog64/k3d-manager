@@ -5,7 +5,7 @@
 **Introduced by:** e1dafcf7 (tw-stock-demo)
 **Should have been caught by:** spec
 **Introducing change reviewed:** yes (both, the spec)
-**Waiting on:** live check — since 2026-12-15
+**Waiting on:** live check — since 2026-12-15 (2026-12-16 attempt inconclusive: row not readable read-only; KGI delivered all day)
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project tw-stock-demo --version v0.0.21`
 **Intent approved:** operator, 2026-12-15
 **Fix commit:** 960e1d5c (tw-stock-demo)
@@ -220,3 +220,23 @@ interface:
 - Open after review, not in scope: a KGI collector tick at 13:30:00 replaces a page close (`:420`; Fable, simulated).
   The exchange's own 5-second file carries the close at 13:30:00 (`taiex_5s_20261211.json`), so KGI's 13:30:00 tick is
   likely the close, but it is unproven: record KGI's ticks around the close on the first live day.
+
+## Live check attempt, 2026-12-16 13:37-13:40 Taipei (Claude, read-only) — inconclusive
+
+Host kgi-vm (`mikeai`), `ssh -o BatchMode=yes`, deployer kubeconfig, nothing changed on the VM.
+
+- **Deployed code is the fix:** pod `stock-demo-index-live-5bd7cffcbd-pjs5q` (started 2026-12-15 12:22Z) mounts ConfigMap
+  `stock-demo-index-live-app-ffdd7tg9t4`; its `index_live.py` sha256 starts `e6c8eec1adf3b603`, equal to `960e1d5c`. The
+  older ConfigMap `…-5d5d766k92` hashes to the pre-fix file (`1e162a8e7a76ee36`).
+- **Writer log, last 6 h:** only `collector state: connecting` (00:45:00Z) and `collector state: live` (00:45:02Z); no
+  `index-live refused` line after the close.
+- **Exchange page** (read from m4 at 13:38:34 Taipei): `d 20261216 t 13:33:00 o 35875.92 h 36947.41 l 34847.88
+  z 36866.52 y 36102.06` (`y` equals the 2026-12-15 close 36102.06 recorded in the fixture).
+- **Not read: today's `index_live` row.** The deployer account cannot `exec` into `stock-demo-pg-0` (`pods/exec`
+  forbidden, correct least privilege), and Grafana is not reachable from the VM shell, with anonymous access off
+  (`deploy/demo-host/app/grafana.yaml:43`). No credential was looked for.
+- **E2's condition was probably not met:** the collector stayed `live` from 08:45 Taipei with no later state change, so
+  KGI likely delivered the whole day and the page-fill path was not needed.
+
+Still owed: the row's `last` and `coverage` compared with `36866.52` (operator in Grafana, or a read-only role), and a
+day on which KGI's feed ends before 13:30 for the fill path itself.
