@@ -21,7 +21,7 @@ and the tw-stock customer use Traditional Chinese as written in Taiwan.
 **Intent approved:** operator, 2026-12-16
 **Intent approval words:** "approved" (ZT-E1 and ZT-E2 as written below, sent in chat verbatim)
 
-### Facts
+## Facts
 
 | # | Fact | Proof |
 |---|---|---|
@@ -29,7 +29,7 @@ and the tw-stock customer use Traditional Chinese as written in Taiwan.
 | F3 | /ask settings are read from the webhook's environment in `scripts/lib/webhook/config.py` (e.g. `K3DM_ASK_MAX_TURNS`, `:35`). /ask runs on the hub and answers whoever asks in Slack, so no Mac's OS language is the asker's | code |
 | F2 | `scripts/tests/bin/test_webhook_ask_claude_argv.py:18,109` capture Claude's launched argv with a stubbed subprocess; `test_webhook_ask_codex_egress.py` and `test_webhook_ai_fallback.py` launch the other agents the same way | code |
 
-### Change
+## Change
 
 1. `config.py`: `ASK_CHINESE_SCRIPT = os.environ.get("K3DM_ASK_CHINESE_SCRIPT", "zh-TW")`; allowed values exactly
    `zh-TW` and `zh-CN`; anything else → `zh-TW` and one warning log line naming the bad value.
@@ -41,7 +41,7 @@ and the tw-stock customer use Traditional Chinese as written in Taiwan.
 4. README/guide line for the setting (`K3DM_ASK_CHINESE_SCRIPT`, values, default); CHANGELOG line. The hub keeps the
    default (no plist change).
 
-### Files
+## Files
 
 | File | Change |
 |---|---|
@@ -51,7 +51,7 @@ and the tw-stock customer use Traditional Chinese as written in Taiwan.
 | `scripts/tests/bin/test_webhook_ask_reply_script.py` | new |
 | `CHANGELOG.md` | one line |
 
-### Tests (each by this name; stubbed subprocess as `test_webhook_ask_claude_argv.py:18`)
+## Tests (each by this name; stubbed subprocess as `test_webhook_ask_claude_argv.py:18`)
 
 1. `test_claude_prompt_requires_traditional_chinese` (both Claude paths: plain and filing/fix).
 2. `test_gemini_prompt_requires_traditional_chinese`.
@@ -61,7 +61,7 @@ and the tw-stock customer use Traditional Chinese as written in Taiwan.
 6. `test_chinese_script_setting` (unset → zh-TW sentence; `zh-CN` → Simplified sentence in all prompts; `zh-tw`, `en`, empty → zh-TW plus one warning).
 7. `test_rule_lets_the_question_override` (both sentences contain the explicit-request exception).
 
-### Acceptance
+## Acceptance
 
 ```yaml
 must:
