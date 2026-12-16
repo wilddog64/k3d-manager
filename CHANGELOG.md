@@ -3,6 +3,7 @@
 ## [Unreleased] — v1.51.0
 
 - `/ask` replies use Traditional Chinese as written in Taiwan by default, configurable with `K3DM_ASK_CHINESE_SCRIPT` (`zh-TW` or `zh-CN`); an explicit request in the question takes precedence.
+- `/ask` thread context includes labelled earlier bot posts inside an untrusted-data fence, with per-post and total size limits.
 - Keep the public agent pages current with declared repository facts and approval-bound release publishing.
 
 ## [1.50.0] - 2026-12-14

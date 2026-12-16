@@ -81,7 +81,7 @@ imports.
 <!-- generated:webhook-modules -->
 | Module | Lines | Responsibility | Intra-package imports |
 |--------|------:|----------------|-----------------------|
-| `webhook/agent.py` | 1201 | AI agent invocation and question policy for k3dm-webhook. | `bug_count`, `codex_egress`, `commands`, `config`, `log`, `policy`, `proc`, `redact`, `render`, `status`, `untrusted` |
+| `webhook/agent.py` | 1206 | AI agent invocation and question policy for k3dm-webhook. | `bug_count`, `codex_egress`, `commands`, `config`, `log`, `policy`, `proc`, `redact`, `render`, `status`, `untrusted` |
 | `webhook/alert_intake.py` | 221 | Alert-to-bug-draft intake for the analyze job. | - |
 | `webhook/ask_docs.py` | 328 | Read-only Slack Q&A over a bounded, redacted documentation corpus. | `agent`, `bug_count`, `redact` |
 | `webhook/audit_vocab.py` | 67 | Fixed vocabularies for audit lines: free text never reaches the audit file. | - |
@@ -103,7 +103,7 @@ imports.
 | `webhook/proc.py` | 114 | Fork-safe subprocess primitive for k3dm-webhook. | - |
 | `webhook/promote_watch.py` | 83 | Private durable state for cloud promote requests. | - |
 | `webhook/redact.py` | 115 | Scrub credential-shaped values from untrusted command output. | - |
-| `webhook/render.py` | 144 | Slack response/rendering helpers for k3dm-webhook. | `config`, `log`, `redact` |
+| `webhook/render.py` | 161 | Slack response/rendering helpers for k3dm-webhook. | `config`, `log`, `redact` |
 | `webhook/smoke.py` | 741 | Browser-emulating SSO and service smoke client for k3dm-webhook. | `proc` |
 | `webhook/status.py` | 568 | Read-only cluster status collection and Slack formatting for k3dm-webhook. | `agent`, `commands`, `config`, `proc`, `redact`, `render`, `untrusted`, `vault_status` |
 | `webhook/untrusted.py` | 96 | Fencing and conservative filtering for model-visible untrusted diagnostics. | - |
