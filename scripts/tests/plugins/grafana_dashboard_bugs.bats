@@ -541,7 +541,14 @@ assert options['renameByName']['dispatch_approval']=='Dispatch approval'
 assert any(p['id']=='links' and '${__data.fields.depends_on_path}' in p['value'][0]['url']
            for o in table['fieldConfig']['overrides'] if o['matcher'].get('options')=='Depends on'
            for p in o['properties'])
-assert table['options']['sortBy']==[{'displayName':'Order','desc':False}]
+assert table['options']['sortBy']==[]
+assert options['excludeByName']['sort_key'] is True
+transforms=table['transformations']
+sort_transform=next(i for i,t in enumerate(transforms) if t['id']=='sortBy')
+organize_transform=next(i for i,t in enumerate(transforms) if t['id']=='organize')
+assert sort_transform < organize_transform
+assert transforms[sort_transform]['options']=={'fields':{},'sort':[{'field':'sort_key','desc':False}]}
+assert 'Intent approved' in table['description']
 overlap=next(p for p in data['panels'] if p['id']==108)
 assert overlap['title']=='Undeclared plan overlaps'
 assert 'k3dm_plan_undeclared_overlaps' in overlap['targets'][0]['expr']

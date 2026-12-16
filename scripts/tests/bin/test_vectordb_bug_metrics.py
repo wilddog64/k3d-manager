@@ -153,7 +153,7 @@ def test_plan_child_specs_fold_out_of_plan_rows(metrics, tmp_path):
     }
     output = metrics._plan_metrics(tmp_path, texts=docs)
     rows = [line for line in output.splitlines() if line.startswith("k3dm_plan_info{")]
-    assert len(rows) == 3
+    assert len(rows) == 4  # agent-audit: allow assert-removed changed, not removed: Parent plan children keep a row (operator Q2 b); dispatch_approval n/a under a blocker (spec change 7)
     assert 'k3dm_plan_child_docs{repo="k3d-manager",release="v1.58.0"} 3' in output
     assert 'k3dm_plan_info_skipped{repo="k3d-manager"} 0' in output
     release_doc_counts = [
@@ -161,6 +161,7 @@ def test_plan_child_specs_fold_out_of_plan_rows(metrics, tmp_path):
         for m in re.finditer(r'k3dm_plan_release_docs\{[^}]*release="v1\.58\.0"[^}]*\}\s+(\d+)', output)
     ]
     assert sum(release_doc_counts) == 3
+    assert any('plan="v1.58.0-child-m2"' in row and 'title="↳ Child M2"' in row for row in rows)
 
 
 def test_plan_waves_cycles_declared_waves_overlaps_and_dispatch(metrics, tmp_path):
@@ -187,7 +188,7 @@ def test_plan_waves_cycles_declared_waves_overlaps_and_dispatch(metrics, tmp_pat
     assert 'overlaps="plan 3: scripts/c.sh"' in rows["v1.50.0-g"]
     assert 'overlaps="-"' in rows["v1.50.0-h"]
     assert 'approval="approved",dispatch_approval="needed"' in rows["v1.50.0-g"]
-    assert 'dispatch_approval="unknown"' in rows["v1.50.0-h"]
+    assert 'dispatch_approval="n/a"' in rows["v1.50.0-h"]
     assert 'approval="approved",dispatch_approval="unknown"' not in rows["v1.50.0-h"]
     assert 'blocked_by="branch not cut"' in rows["v1.50.0-g"]
     assert len(re.search(r'wave_note="([^"]*)"', rows["v1.50.0-c"]).group(1)) <= 80
@@ -211,7 +212,7 @@ def test_plan_status_and_dispatch_headers_remain_independent(metrics, tmp_path):
     assert 'dispatch_approval="go"' in rows["v1.54.0-proposed"]
     assert 'dispatch_approval="needed"' in rows["v1.54.0-ready"]
     assert 'dispatch_approval="not required"' in rows["v1.54.0-progress"]
-    assert 'approval="approved",dispatch_approval="unknown"' in rows["v1.54.0-malformed"]
+    assert 'approval="approved",dispatch_approval="n/a"' in rows["v1.54.0-malformed"]
 
 
 def test_plan_operator_go_is_own_label_and_real_blockers_remain(metrics, tmp_path):
@@ -2348,3 +2349,266 @@ def test_vectordb_active_plans_skip_closed_task(metrics, tmp_path):
         f.write(json.dumps({"ts": 2, "event": "close", "version": "v9.9.9", "slug": "review"}) + "\n")
     assert "v9.9.9-test" not in metrics._open_plan_dispatches(tmp_path, ledger)
     assert 'blocked_by="dispatched"' not in metrics._plan_metrics(tmp_path, texts=texts, ledger=ledger)
+
+
+def _plan_test_repo(root, release="v1.58.0"):
+    (root / "docs/plans").mkdir(parents=True, exist_ok=True)
+    subprocess.run(["git", "init", "-q", "-b", f"k3d-manager-{release}", str(root)], check=True)
+    subprocess.run(["git", "-C", str(root), "config", "user.email", "test@example.invalid"], check=True)
+    subprocess.run(["git", "-C", str(root), "config", "user.name", "Test"], check=True)
+    (root / "seed").write_text("seed")
+    subprocess.run(["git", "-C", str(root), "add", "seed"], check=True)
+    subprocess.run(["git", "-C", str(root), "commit", "-qm", "seed"], check=True)
+
+
+def _plan_rows(metrics, root, docs):
+    output = metrics._plan_metrics(root, texts=docs)
+    return {re.search(r'plan="([^"]+)"', line).group(1): line
+            for line in output.splitlines() if line.startswith("k3dm_plan_info{")}, output
+
+
+def test_plan_child_header_forms_link_to_parent(metrics, tmp_path):
+    root = tmp_path / "fixture"
+    _plan_test_repo(root)
+    parent = "docs/plans/v1.58.0-parent.md"
+    docs = {parent: "# Parent\n**Status:** PROPOSED\n"}
+    for name, link in (("backtick", f"`{parent}`"), ("markdown", f"[parent]({parent})")):
+        docs[f"docs/plans/v1.58.0-{name}.md"] = f"# {name}\n**Parent:** {link}\n**Status:** LANDED\n"
+    docs["docs/plans/v1.58.0-parents.md"] = f"# Parents\n**Parents:** `{parent}` `docs/plans/v1.58.0-backtick.md`\n**Status:** LANDED\n"
+    docs["docs/plans/v1.58.0-status-child.md"] = f"# Status child\n**Status:** SPEC — child of [{parent}]({parent})\n"
+    docs["docs/plans/v1.58.0-alone.md"] = "# Alone\n**Status:** PROPOSED\n"
+    rows, output = _plan_rows(metrics, root, docs)
+    for name in ("backtick", "markdown", "parents", "status-child"):
+        row = rows[f"v1.58.0-{name}"]
+        assert 'title="↳ ' in row and 'sort_key="v1.58.0/v1.58.0-parent/' in row
+    assert 'title="Alone"' in rows["v1.58.0-alone"]
+    assert 'k3dm_plan_child_docs{repo="k3d-manager",release="v1.58.0"} 4' in output
+
+
+def test_parent_cycle_keeps_rows_and_top_rollup(metrics, tmp_path):
+    root = tmp_path / "fixture"
+    _plan_test_repo(root)
+    a, b = "docs/plans/v1.58.0-a.md", "docs/plans/v1.58.0-b.md"
+    docs = {a: f"# A\n**Status:** READY\n**Parent:** `{b}`\n",
+            b: f"# B\n**Status:** LANDED\n**Parent:** `{a}`\n",
+            "docs/plans/v1.58.0-top.md": "# Top\n**Status:** READY\n",
+            "docs/plans/v1.58.0-mid.md": "# Mid\n**Parent:** `docs/plans/v1.58.0-top.md`\n**Status:** LANDED\n",
+            "docs/plans/v1.58.0-leaf.md": "# Leaf\n**Parent:** `docs/plans/v1.58.0-mid.md`\n**Status:** LANDED\n"}
+    rows, _ = _plan_rows(metrics, root, docs)
+    assert 'title="A"' in rows["v1.58.0-a"] and 'title="B"' in rows["v1.58.0-b"]
+    assert 'title="↳ ↳ Leaf"' in rows["v1.58.0-leaf"]
+    assert 'sort_key="v1.58.0/v1.58.0-top/v1.58.0-mid/v1.58.0-leaf"' in rows["v1.58.0-leaf"]
+    assert 'execution="implemented"' in rows["v1.58.0-top"]
+
+
+def test_parent_uses_first_valid_plan_token_and_invalid_links_stay_rows(metrics, tmp_path):
+    root = tmp_path / "fixture"
+    _plan_test_repo(root)
+    parent = "docs/plans/v1.58.0-parent.md"
+    docs = {parent: "# Parent\n**Status:** PROPOSED\n",
+            "docs/plans/v1.58.0-sibling.md": "# Sibling\n**Status:** PROPOSED\n",
+            "docs/plans/v1.58.0-first-only.md": f"# First\n**Parent:** `{parent}` and `docs/plans/v1.58.0-sibling.md`\n",
+            "docs/plans/v1.58.0-bug-link.md": "# Bug\n**Parent:** `docs/bugs/2026-11-01-not-a-plan.md`\n",
+            "docs/plans/v1.58.0-bug-then-sibling.md": (
+                "# Bug then sibling\n**Parent:** `docs/bugs/2026-11-01-not-a-plan.md` and "
+                "`docs/plans/v1.58.0-sibling.md`\n"),
+            "docs/plans/v1.58.0-self-link.md": "# Self\n**Parent:** `docs/plans/v1.58.0-self-link.md`\n",
+            "docs/plans/v1.58.0-unknown.md": "# Unknown\n**Parent:** `docs/plans/v1.58.0-missing.md`\n"}
+    rows, output = _plan_rows(metrics, root, docs)
+    assert 'title="↳ First"' in rows["v1.58.0-first-only"]
+    for name in ("bug-link", "self-link", "unknown"):
+        assert 'title="↳ ' not in rows[f"v1.58.0-{name}"]
+    bug_then_sibling = rows["v1.58.0-bug-then-sibling"]
+    assert not re.search(r'title="↳ ', bug_then_sibling)
+    assert 'sort_key="v1.58.0/v1.58.0-bug-then-sibling"' in bug_then_sibling
+    assert 'title="Sibling"' in rows["v1.58.0-sibling"]
+    assert 'k3dm_plan_child_docs{repo="k3d-manager",release="v1.58.0"} 1' in output
+
+
+def test_plan_rollup_counts_open_cancelled_and_landed_children(metrics, tmp_path):
+    root = tmp_path / "fixture"
+    _plan_test_repo(root)
+    docs = {"docs/plans/v1.58.0-parent.md": "# Parent\n**Status:** READY\n",
+            "docs/plans/v1.58.0-landed.md": "# Landed\n**Parent:** `docs/plans/v1.58.0-parent.md`\n**Status:** LANDED\n",
+            "docs/plans/v1.58.0-open.md": "# Open\n**Parent:** `docs/plans/v1.58.0-parent.md`\n**Status:** PROPOSED\n",
+            "docs/plans/v1.58.0-cancelled.md": "# Cancelled\n**Parent:** `docs/plans/v1.58.0-parent.md`\n**Status:** CANCELLED\n"}
+    rows, output = _plan_rows(metrics, root, docs)
+    assert 'blocked_by="children: 1 of 2 landed"' in rows["v1.58.0-parent"]
+    assert 'dispatch_approval="n/a"' in rows["v1.58.0-parent"]
+    docs["docs/plans/v1.58.0-complete.md"] = "# Complete\n**Status:** READY\n"
+    docs["docs/plans/v1.58.0-complete-child.md"] = "# Complete child\n**Parent:** `docs/plans/v1.58.0-complete.md`\n**Status:** LANDED\n"
+    rows, output = _plan_rows(metrics, root, docs)
+    assert 'execution="implemented",verification="unknown"' in rows["v1.58.0-complete"]
+    assert 'blocked_by="-"' in rows["v1.58.0-complete"]
+    assert 'dispatch_approval="approved"' in rows["v1.58.0-complete"]
+    assert 'execution="implemented",verification="unknown"} 1' in output
+
+
+def test_intent_approval_and_waiting_on_blockers(metrics, tmp_path):
+    root = tmp_path / "fixture"
+    _plan_test_repo(root)
+    docs = {"docs/plans/v1.58.0-pending.md": "# Pending\n**Status:** PROPOSED\n**Filed:** 2026-10-13\n**Approval:** yes\n**Intent approved:** pending (operator)\n**Waiting on:** investigation — since today\n",
+            "docs/plans/v1.58.0-control.md": "# Control\n**Status:** PROPOSED\n**Waiting on:** dispatch\n",
+            "docs/plans/v1.58.0-fix.md": "# Fix\n**Status:** PROPOSED\n**Waiting on:** fix running — today\n",
+            "docs/plans/v1.58.0-scheduled.md": "# Scheduled\n**Status:** PROPOSED\n**Waiting on:** scheduled run — today\n",
+            "docs/plans/v1.58.0-body.md": "# Body\n**Status:** PROPOSED\n\n## Notes\n**Waiting on:** live check\n"}
+    rows, _ = _plan_rows(metrics, root, docs)
+    assert 'approval="pending"' in rows["v1.58.0-pending"]
+    assert 'blocked_by="intents need approval; waiting on investigation"' in rows["v1.58.0-pending"]
+    assert 'dispatch_approval="n/a"' in rows["v1.58.0-pending"]
+    assert 'blocked_by="ready on your go"' in rows["v1.58.0-control"]
+    assert 'blocked_by="waiting on fix running"' in rows["v1.58.0-fix"]
+    assert 'blocked_by="waiting on scheduled run"' in rows["v1.58.0-scheduled"]
+    assert 'blocked_by="ready on your go"' in rows["v1.58.0-body"]
+
+
+def test_real_v151_plan_headers(metrics, tmp_path):
+    root = tmp_path / "fixture"
+    _plan_test_repo(root, "v1.51.0")
+    headers = {
+        # copied verbatim from docs/plans/v1.51.0-remote-promote-3a-cloud-request-card.md on k3d-manager-v1.51.0, 2026-12-16
+        'v1.51.0-remote-promote-3a-cloud-request-card': '# v1.51.0 — Remote promote, part 3a: `promote-request` cloud action and the Slack approval card (parent)\n\n**Status:** READY rev 4 — 2026-12-15 (Claude); rev 1 (2026-11-22, in git at `11d9060b`) was never reviewed. Rev 2 applied the\noperator\'s Q1-Q9 answers, re-cited every line against `k3d-manager-v1.51.0` at `11d9060b`, and split the work into two children.\nRev 3 folds the blind Neon review of rev 2 (no Fable review this round; see "Reviews (2026-12-15)"); the operator\'s answers to Q1,\nQ2, Q3 and Q4-Q9 are unchanged. Q3a, Q3b and Q6r were answered 2026-12-15. Rev 4 folds Neon\'s re-review of rev 3 (READY WITH\nFIXES: `git log -z` in child a, poll expiry before `show` and next-tick removal in child b, this header), saved as\n`docs/assets/2026-12-15-promote-3a-rev3-neon-review.md`.\n**Priority:** P2\n**Release:** v1.51.0 plan 2 (Slack promote path, operator 2026-12-10; 3b is its second part) — Part 3a of the remote-promote\numbrella `docs/plans/v1.45.0-remote-promote-approval.md` ("Part 3 outline")\n**Branch:** `k3d-manager-v1.51.0`\n**Filed:** 2026-11-22 (rev 1); rev 2 and rev 3 2026-12-15\n**Children:**\n- [child a — the authority\'s read-only `evaluate` operation](v1.51.0-remote-promote-3a-child-a-evaluate-op.md) (Luna; Part 2\n  files: mover, root daemon, client)\n- [child b — the bridge action, its limit and the Slack card](v1.51.0-remote-promote-3a-child-b-bridge-card.md) (Luna, after\n  child a lands)\n**Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch`, one dispatch per child, child a first.\n**Verifier:** Claude, plus an independent verifier working from each child\'s `## Acceptance` only.\n**Intent approved:** operator, 2026-12-15\n**Intent approval words:** "approved" (rev 4: A-E1, A-E2, B-E1, B-E2, E-P1)\n**Waiting on:** operator decision — since 2026-12-15 (dispatch go: hub-critical; intents approved)\n**Risk:** hub, critical. Child a changes the root promote authority (`scripts/lib/promote_mover.py`,\n`scripts/libexec/k3dm-promote-daemon.py`, `bin/k3dm-promote-client`): the surface the v1.45.0 red-team gate reviewed\n(`docs/plans/v1.45.0-red-team-gate.md`, DONE 2026-11-23). Child b makes `bin/k3dm-cloud-bridge`, an always-on agent that reads a\nbranch any cloud session can write, call that authority and post to the operator\'s Slack channel. A mistake can (a) let\ncloud-session text reach Slack markup or a client argv, (b) leak the record\'s nonce onto the public `cloud-requests` branch,\n(c) let cloud sessions hold the engine\'s single pending slot so the operator\'s own request is refused (a lockout, never a\npromote), or (d) stall the daemon or the bridge. The approval itself stays out of this part: it needs the operator\'s Slack user\nid, a TOTP code and a Worker signature (Part 3b), none of which a cloud session holds.\n**Depends on:** Parts 1, 2a, 2c, 2d, 2e live on the hub; the approval-store fix `02adf89c` (v1.47.0), which made cancelled and\nunapproved-expired records free in the hourly budget (`scripts/lib/hub_approval.py:349`); v1.46.0 plan 1\'s pending contract\n(`responses/<id>.pending.json`, `bin/k3dm-cloud-bridge:629-631`). Part 3b (relay: `/hermes-totp`, the Worker-signed envelope,\naction-id pattern widened to `p`) is needed for the live end-to-end check E-P1 only; 3a is testable and mergeable without it.\n**Do not dispatch until** the operator gives the dispatch go (hub-critical; intents approved 2026-12-15; Q3a, Q3b and Q6r answered; rev 3 re-reviewed by Neon, folded in\nrev 4).\n\n',
+        # copied verbatim from docs/plans/v1.51.0-remote-promote-3a-child-a-evaluate-op.md on k3d-manager-v1.51.0, 2026-12-16
+        'v1.51.0-remote-promote-3a-child-a-evaluate-op': '# v1.51.0 — Remote promote 3a, child a: the authority\'s read-only `evaluate` operation\n\n**Status:** LANDED — ff06f1ff (auto: land 2026-12-15; verify pending); 2026-12-15 (Claude). Rev 4 folds Neon\'s re-review of rev 3 (`docs/assets/2026-12-15-promote-3a-rev3-neon-review.md`). Rev 2 had a blind Neon review (no blocking finding for this child); rev 3 folds it\n(see "Reviews (2026-12-15)" at the end).\n**Priority:** P2\n**Parent:** [`v1.51.0-remote-promote-3a-cloud-request-card.md`](v1.51.0-remote-promote-3a-cloud-request-card.md)\n**Release / branch:** v1.51.0 plan 2, `k3d-manager-v1.51.0`\n**Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch start --spec docs/plans/v1.51.0-remote-promote-3a-child-a-evaluate-op.md`\n**Verifier:** Claude, plus an independent verifier from `## Acceptance` only\n**Intent approved:** operator, 2026-12-15\n**Intent approval words:** "approved" (rev 4: A-E1, A-E2, B-E1, B-E2, E-P1)\n**Dispatch go:** operator, 2026-12-15 ("Yes", hub-critical)\n**Waiting on:** fix running — since 2026-12-15 (Luna `promote-3a-a-luna`)\n**Operator decision:** "Q1 - Slack promote path: go with A" (2026-12-15): the early policy check is a read-only daemon\noperation in the root authority, one policy implementation shared with `Mover.move`.\n**Risk:** critical. Changes the root daemon, the mover and the client: the v1.45.0 red-team surface. The new operation must\nnever create a record, a tag, a pending ref or a push, must apply exactly `move`\'s policy, and must not hold the serial daemon\nlonger than a stalled connection already can (10 s).\n\n',
+        # copied verbatim from docs/plans/v1.51.0-remote-promote-3a-child-b-bridge-card.md on k3d-manager-v1.51.0, 2026-12-16
+        'v1.51.0-remote-promote-3a-child-b-bridge-card': '# v1.51.0 — Remote promote 3a, child b: the `promote-request` bridge action, its limit and the Slack card\n\n**Status:** LANDED — 4a166123 (auto: land 2026-12-15; verify pending); 2026-12-15 (Claude). Rev 4 folds Neon\'s re-review of rev 3 (`docs/assets/2026-12-15-promote-3a-rev3-neon-review.md`). Rev 2 had a blind Neon review (verdict NOT READY: 5 blocking findings, all in this\nchild); rev 3 folds it (see "Reviews (2026-12-15)" at the end). Not yet re-reviewed.\n**Priority:** P2\n**Parent:** [`v1.51.0-remote-promote-3a-cloud-request-card.md`](v1.51.0-remote-promote-3a-cloud-request-card.md)\n**Depends on:** [child a](v1.51.0-remote-promote-3a-child-a-evaluate-op.md) landed (the client\'s `evaluate` op)\n**Release / branch:** v1.51.0 plan 2, `k3d-manager-v1.51.0`\n**Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch start --spec docs/plans/v1.51.0-remote-promote-3a-child-b-bridge-card.md`\n**Verifier:** Claude, plus an independent verifier from `## Acceptance` only\n**Intent approved:** operator, 2026-12-15\n**Intent approval words:** "approved" (rev 4: A-E1, A-E2, B-E1, B-E2, E-P1)\n**Dispatch go:** operator, 2026-12-15 ("Yes", hub-critical; child a landed ff06f1ff)\n**Waiting on:** fix running — since 2026-12-15 (Luna promote-3a-b-luna; dispatched after the hint fix landed 46a7a972)\n**Q3a, Q3b and Q6r answered 2026-12-15** (operator "yes" to the recommendations: one limit for all cloud sessions, 1800 s, private watch file); the `[tag]` lines below already carry those values. Every line of this spec that one of them can change carries\nthe tag `[Q3a]`, `[Q3b]` or `[Q6r]` at its start (see "Where the open answers land"); the rest does not move. The spec is written\nfor the recommended answers (Q3a one limit for all cloud sessions together, Q3b 30 minutes, Q6r private file).\n**Operator decisions:** Q1 "go with A" (the bridge asks the authority\'s `evaluate`); Q2 "go to 3c" (no Hermes change); Q3\n"approve to a per-session limit at bridge Q3"; Q4-Q9 "to defaults for Q4-Q9" (parent, "Operator decisions").\n**Risk:** critical. The bridge reads a public branch any cloud session can write and, after this child, files an approval\nrequest in the root authority and posts to the operator\'s Slack channel.\n\n',
+        # copied verbatim from docs/plans/v1.51.0-console-mac-test-runner.md on k3d-manager-v1.51.0, 2026-12-16
+        'v1.51.0-console-mac-test-runner': '# Run one light test job at a time on the console Mac (M2)\n\n**Status:** SPEC rev 2 — 2026-12-15 (Claude); two children; rev 1 reviewed blind by Fable and Neon (both NOT READY), every finding folded or rejected below; rev 2 waits for operator intents and answers to Open questions 3 and 4. Not dispatched\n**Priority:** P2 (operator, 2026-12-14: lower the load on the M4 earlier)\n**Release:** v1.51.0 (operator, 2026-12-14: "yes"; the Engineering Decision Digest moved to v1.52.0, Work Tracking to v1.53.0)\n**Approval:** operator, 2026-12-12: "yes" to writing this plan. Nothing on the M2 is changed before the operator approves the design. Operator, 2026-12-15: "please write spec and have fable/neon reviewed, send intent back"\n**Intent approved:** operator, 2026-12-15\n**Intent approval words:** "approved" (2026-12-15, to "Do you approve the six M2 runner intents (E1–E4, A-E1, B-E1) as written?", rev 2 intents)\n**Children (dispatch in this order):**\n1. [`v1.51.0-console-mac-test-runner-child-a-m2-job-server.md`](v1.51.0-console-mac-test-runner-child-a-m2-job-server.md): the M2 side (forced command, sealed container, image, key install, off switch).\n2. [`v1.51.0-console-mac-test-runner-child-b-m4-client.md`](v1.51.0-console-mac-test-runner-child-b-m4-client.md): the M4 side (send a job, read the result, fall back, rerun a lost job once).\n**Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch`, one child per dispatch\n**Repo / branch:** `k3d-manager`, `k3d-manager-v1.51.0`\n**Risk:** high (code written by a model runs on the operator\'s personal Mac; a new SSH key may run one command there)\n**Related:** `docs/plans/v1.43.11-two-machine-work-distribution.md` (the full design; its D2b already gives the M2 light work only), the 2026-12-12 "Multi-machine dispatch" row in `docs/ideas.md`, and the M2 E2E runner (`scripts/plugins/e2e_remote.sh`), whose SSH options, capacity probe and restricted-key installer this plan reuses as patterns\n\n',
+        # copied verbatim from docs/plans/v1.51.0-console-mac-test-runner-child-a-m2-job-server.md on k3d-manager-v1.51.0, 2026-12-16
+        'v1.51.0-console-mac-test-runner-child-a-m2-job-server': '# v1.51.0 M2 test runner child A — the M2 job server (forced command, sealed container, key, off switch)\n\n**Status:** SPEC rev 2 — 2026-12-15 (Claude); rev 1 reviewed blind by Fable and Neon (NOT READY), findings folded below; waiting for operator intents and Open questions 3 and 4 of the parent. Not dispatched\n**Parent:** [`v1.51.0-console-mac-test-runner.md`](v1.51.0-console-mac-test-runner.md) (job contract, result grammar, captures C1-C8, policy answers, open questions)\n**Depends on (dispatch gates):** captures C1, C2, C3, C6, C7 and C8 recorded in the parent, and parent Open question 4 (ANSWERED (a), 2026-12-15: dedicated clone `~/.k3dm/remote-test-src` that only the operator moves) (C4 and C5 come after this child lands, C5 needs the key)\n**Approval:** operator, 2026-12-15: "please write spec and have fable/neon reviewed, send intent back"\n**Intent approved:** operator, 2026-12-15\n**Intent approval words:** "approved" (2026-12-15, to "Do you approve the six M2 runner intents (E1–E4, A-E1, B-E1) as written?", rev 2 intents)\n**Repo / branch:** `k3d-manager`, `k3d-manager-v1.51.0`\n**Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch`\n**Risk:** high (runs model-written code on the operator\'s personal Mac; installs an SSH key line)\n\n',
+        # copied verbatim from docs/plans/v1.51.0-console-mac-test-runner-child-b-m4-client.md on k3d-manager-v1.51.0, 2026-12-16
+        'v1.51.0-console-mac-test-runner-child-b-m4-client': '# v1.51.0 M2 test runner child B — the M4 client (send, read the result, fall back, rerun a lost job once)\n\n**Status:** SPEC rev 2 — 2026-12-15 (Claude); rev 1 reviewed blind by Fable and Neon (NOT READY), findings folded below; intents approved 2026-12-15; capture C6 folded 2026-12-15 (`no_key` reason, test 16b; see `docs/captures/2026-12-15-m2-runner-c1-c6/README.md`). Not dispatched\n**Parent:** [`v1.51.0-console-mac-test-runner.md`](v1.51.0-console-mac-test-runner.md) (job contract, result grammar, captures, policy answers, open questions)\n**Depends on (dispatch gate):** child A LANDED (this child reads its result line grammar; it does not edit child A\'s files), and the operator\'s answer to parent Open question 3\n**Approval:** operator, 2026-12-15: "please write spec and have fable/neon reviewed, send intent back"\n**Intent approved:** operator, 2026-12-15\n**Intent approval words:** "approved" (2026-12-15, to "Do you approve the six M2 runner intents (E1–E4, A-E1, B-E1) as written?", rev 2 intents)\n**Repo / branch:** `k3d-manager`, `k3d-manager-v1.51.0`\n**Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch`\n**Risk:** medium (decides whether a remote run counts as passed; falls back to local runs)\n\n',
+        # copied verbatim from docs/plans/v1.51.0-cve-post-remediation-rescan-verification.md on k3d-manager-v1.51.0, 2026-12-16
+        'v1.51.0-cve-post-remediation-rescan-verification': '# v1.51.0 — Verify CVE elimination after an applied remediation\n\n**Status:** DRAFT rev 2 — 2026-12-15 (Claude): children A and B rewritten after the Fable and Neon reviews and the operator\'s answers to Q1–Q5 (the deciding evidence is now a daily full Trivy scan, Q2 (b)); C and D still outlined; not dispatched\n**Intent approved:** pending (A and B intents changed in rev 2; see "Intents to approve")\n**Started:** operator, 2026-12-15: "get CVE rescan spec written, and have fable/neon reviewed, and send intent back"\n**Filed:** 2026-10-13 at operator request\n**Approval:** explicit 2026-10-13 "can you file an enhancement spec for what you recommend" / "go ahead" in current conversation\n**Amended:** 2026-11-23, operator: "yes, go ahead to add those to v1.51.0" — adds the reintroduction guard (contract items 9–10). Intents for the new items still need operator approval before dispatch.\n**Amended:** 2026-12-13, operator, asking for columns that show "when was CVE show up and when is patch released, and the delta between our patch and fir cve release", then "yes" to adding them here (contract item 11). Intents for the new item still need operator approval before dispatch.\n**Milestone:** v1.51.0 (fourth of five allocated plan slots)\n**Implementation branch:** `k3d-manager-v1.51.0`\n**Depends on:** existing CVE inventory/exporter, remediation request records, `cve-remediation-verify.sh`; coordinate with `v1.50.0-cve-remediation-terminal-notifications.md` to avoid inconsistent final-state wording.\n**Scope:** Read-only, post-deployment vulnerability verification and truthful reporting in existing Grafana CVE Auto-Patch views. No new patch/remediation policy or automatic retries.\n\n',
+        # copied verbatim from docs/plans/v1.51.0-cve-rescan-a-post-deploy-verification.md on k3d-manager-v1.51.0, 2026-12-16
+        'v1.51.0-cve-rescan-a-post-deploy-verification': '# v1.51.0 CVE rescan — child A: check each applied remediation against a full Trivy scan of the deployed digest\n\n**Status:** DRAFT rev 2 — 2026-12-15 (Claude): rebuilt around the daily full scan (operator Q2 (b)) and the Fable and Neon reviews; not dispatched\n**Parent:** [`v1.51.0-cve-post-remediation-rescan-verification.md`](v1.51.0-cve-post-remediation-rescan-verification.md) (contract items 1–4, 6 (data side), 8)\n**Priority:** P2 (enhancement)\n**Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch`\n**Branch:** `k3d-manager-v1.51.0`\n**Intent approved:** pending (intents CR-AE1 and CR-AE2 changed in rev 2; send them back before dispatch)\n**Blocked on:** CAP-4 and CAP-5 (parent, "Proof of external behaviour") and operator answers to Q6 and Q7 (parent). Q1–Q5 are answered. Do not dispatch until CAP-4 and CAP-5 are recorded in the fixture and the parent.\n\n',
+        # copied verbatim from docs/plans/v1.51.0-cve-rescan-b-dashboard-and-notice.md on k3d-manager-v1.51.0, 2026-12-16
+        'v1.51.0-cve-rescan-b-dashboard-and-notice': '# v1.51.0 CVE rescan — child B: show the re-scan result next to "applied" in Grafana, and stop the Slack notice implying the CVEs are gone\n\n**Status:** DRAFT rev 2 — 2026-12-15 (Claude): follows child A rev 2 (daily full scan) and the Fable and Neon reviews; not dispatched\n**Parent:** [`v1.51.0-cve-post-remediation-rescan-verification.md`](v1.51.0-cve-post-remediation-rescan-verification.md) (contract items 5, 6, 7 first half)\n**Priority:** P2 (enhancement)\n**Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch`\n**Branch:** `k3d-manager-v1.51.0`\n**Depends on:** child A landed (it writes the `security_*` event keys read here)\n**Intent approved:** pending (intents CR-BE1 and CR-BE2 changed in rev 2; send them back before dispatch)\n\n',
+    }
+    docs = {f"docs/plans/{stem}.md": header for stem, header in headers.items()}
+    rows, _ = _plan_rows(metrics, root, docs)
+    expected = {
+        "v1.51.0-remote-promote-3a-cloud-request-card": ("implemented", "approved", "approved", "-", ""),
+        "v1.51.0-remote-promote-3a-child-a-evaluate-op": ("implemented", "approved", "approved", "-", "↳ "),
+        "v1.51.0-remote-promote-3a-child-b-bridge-card": ("implemented", "approved", "approved", "-", "↳ "),
+        "v1.51.0-console-mac-test-runner": ("proposed", "approved", "n/a", "children: 0 of 2 landed", ""),
+        "v1.51.0-console-mac-test-runner-child-a-m2-job-server": ("proposed", "approved", "unknown", "ready on your go", "↳ "),
+        "v1.51.0-console-mac-test-runner-child-b-m4-client": ("proposed", "approved", "unknown", "ready on your go", "↳ "),
+        "v1.51.0-cve-post-remediation-rescan-verification": ("proposed", "pending", "n/a", "children: 0 of 2 landed", ""),
+        "v1.51.0-cve-rescan-a-post-deploy-verification": ("proposed", "pending", "n/a", "spec not reviewed; intents need approval", "↳ "),
+        "v1.51.0-cve-rescan-b-dashboard-and-notice": ("proposed", "pending", "n/a", "spec not reviewed; intents need approval", "↳ "),
+    }
+    for stem, (execution, approval, dispatch, blocked, title_prefix) in expected.items():
+        row = rows[stem]
+        assert f'execution="{execution}"' in row, stem
+        assert f'approval="{approval}"' in row, stem
+        assert f'dispatch_approval="{dispatch}"' in row, stem
+        assert f'blocked_by="{blocked}"' in row, stem
+        title = re.search(r'title="([^"]+)"', row).group(1)
+        assert title.startswith(title_prefix), stem
+
+def test_grandchild_rollup_counts_each_descendant_once(metrics, tmp_path):
+    root = tmp_path / "fixture"
+    _plan_test_repo(root)
+    top = "docs/plans/v1.58.0-top.md"
+    mid = "docs/plans/v1.58.0-mid.md"
+    docs = {top: "# Top\n**Status:** READY\n",
+            mid: f"# Mid\n**Parent:** `{top}`\n**Status:** PROPOSED\n",
+            "docs/plans/v1.58.0-leaf.md": f"# Leaf\n**Parent:** `{mid}`\n**Status:** LANDED\n"}
+    rows, output = _plan_rows(metrics, root, docs)
+    assert 'blocked_by="children: 1 of 2 landed"' in rows["v1.58.0-top"]
+    assert 'k3dm_plan_child_docs{repo="k3d-manager",release="v1.58.0"} 2' in output
+
+
+def test_child_without_status_counts_as_not_landed(metrics, tmp_path):
+    root = tmp_path / "fixture"
+    _plan_test_repo(root)
+    parent = "docs/plans/v1.58.0-parent.md"
+    docs = {parent: "# Parent\n**Status:** READY\n",
+            "docs/plans/v1.58.0-landed.md": f"# Landed\n**Parent:** `{parent}`\n**Status:** LANDED\n",
+            "docs/plans/v1.58.0-unknown.md": f"# Unknown\n**Parent:** `{parent}`\n"}
+    rows, _ = _plan_rows(metrics, root, docs)
+    assert 'blocked_by="children: 1 of 2 landed"' in rows["v1.58.0-parent"]
+
+
+def test_finished_parent_execution_is_not_rewritten(metrics, tmp_path):
+    root = tmp_path / "fixture"
+    _plan_test_repo(root)
+    docs = {"docs/plans/v1.58.0-landed-parent.md": "# Landed parent\n**Status:** LANDED\n",
+            "docs/plans/v1.58.0-open-child.md": "# Open\n**Parent:** `docs/plans/v1.58.0-landed-parent.md`\n**Status:** PROPOSED\n",
+            "docs/plans/v1.58.0-cancelled-parent.md": "# Cancelled parent\n**Status:** CANCELLED\n",
+            "docs/plans/v1.58.0-landed-child.md": "# Landed\n**Parent:** `docs/plans/v1.58.0-cancelled-parent.md`\n**Status:** LANDED\n"}
+    rows, _ = _plan_rows(metrics, root, docs)
+    assert 'execution="implemented"' in rows["v1.58.0-landed-parent"]
+    assert 'execution="cancelled"' in rows["v1.58.0-cancelled-parent"]
+
+
+def test_release_docs_count_only_rolled_up_parent(metrics, tmp_path):
+    root = tmp_path / "fixture"
+    _plan_test_repo(root)
+    parent = "docs/plans/v1.58.0-parent.md"
+    docs = {parent: "# Parent\n**Status:** READY\n",
+            "docs/plans/v1.58.0-child-a.md": f"# A\n**Parent:** `{parent}`\n**Status:** LANDED\n",
+            "docs/plans/v1.58.0-child-b.md": f"# B\n**Parent:** `{parent}`\n**Status:** LANDED\n"}
+    _, output = _plan_rows(metrics, root, docs)
+    counts = [int(match.group(1)) for match in re.finditer(
+        r'k3dm_plan_release_docs\{[^}]*release="v1\.58\.0"[^}]*\}\s+(\d+)', output)]
+    assert sum(counts) == 1
+    assert 'execution="implemented"' in output
+
+
+def test_cross_release_child_rolls_up_to_parent(metrics, tmp_path):
+    root = tmp_path / "fixture"
+    _plan_test_repo(root, "v1.58.0")
+    parent = "docs/plans/v1.58.0-parent.md"
+    child = "docs/plans/v1.57.0-child.md"
+    docs = {parent: "# Parent\n**Status:** READY\n",
+            child: f"# Child\n**Parent:** `{parent}`\n**Status:** LANDED\n"}
+    rows, _ = _plan_rows(metrics, root, docs)
+    assert 'title="↳ ' in rows["v1.57.0-child"]
+    assert 'sort_key="v1.58.0/v1.58.0-parent/v1.57.0-child"' in rows["v1.57.0-child"]
+    assert 'blocked_by="-"' in rows["v1.58.0-parent"]
+
+
+def test_intent_approval_formats_and_header_scope(metrics, tmp_path):
+    root = tmp_path / "fixture"
+    _plan_test_repo(root)
+    docs = {"docs/plans/v1.58.0-date-no-comma.md": "# Date\n**Status:** PROPOSED\n**Intent approved:** operator 2026-11-17\n",
+            "docs/plans/v1.58.0-approval-only.md": "# Approval\n**Status:** PROPOSED\n**Approval:** yes\n",
+            "docs/plans/v1.58.0-body-intent.md": "# Body intent\n**Status:** PROPOSED\n**Approval:** yes\n\n## Notes\n**Intent approved:** pending\n"}
+    rows, _ = _plan_rows(metrics, root, docs)
+    assert 'approval="approved"' in rows["v1.58.0-date-no-comma"]
+    assert 'approval="approved"' in rows["v1.58.0-approval-only"]
+    assert 'approval="approved"' in rows["v1.58.0-body-intent"]
+
+
+def test_waiting_on_operator_decision_and_landed_are_not_blockers(metrics, tmp_path):
+    root = tmp_path / "fixture"
+    _plan_test_repo(root)
+    docs = {"docs/plans/v1.58.0-operator.md": "# Operator\n**Status:** PROPOSED\n**Waiting on:** operator decision — since 2026-12-15\n",
+            "docs/plans/v1.58.0-landed.md": "# Landed\n**Status:** LANDED\n**Waiting on:** live check\n"}
+    rows, _ = _plan_rows(metrics, root, docs)
+    assert 'blocked_by="ready on your go"' in rows["v1.58.0-operator"]
+    assert 'blocked_by="-"' in rows["v1.58.0-landed"]
+
+
+def test_blocker_order_includes_spec_stage_before_intent_and_waiting(metrics, tmp_path):
+    root = tmp_path / "fixture"
+    _plan_test_repo(root)
+    docs = {"docs/plans/v1.58.0-draft.md": "# Draft\n**Status:** DRAFT\n**Intent approved:** pending\n**Waiting on:** investigation\n"}
+    rows, _ = _plan_rows(metrics, root, docs)
+    assert 'blocked_by="spec not reviewed; intents need approval; waiting on investigation"' in rows["v1.58.0-draft"]
+
+
+def test_plans_panel_sorts_and_hides_sort_key(metrics):
+    dashboard = json.loads((ROOT / "scripts/etc/argocd/platform-ops/grafana-dashboard-bugs.yaml").read_text().split("  k3dm-bugs.json: |\n", 1)[1])
+    panel = next(panel for panel in dashboard["panels"] if panel["id"] == 107)
+    organize = next(item["options"] for item in panel["transformations"] if item["id"] == "organize")
+    transformations = panel["transformations"]
+    sort_index = next(i for i, item in enumerate(transformations) if item["id"] == "sortBy")
+    organize_index = next(i for i, item in enumerate(transformations) if item["id"] == "organize")
+    assert sort_index < organize_index
+    assert transformations[sort_index]["options"] == {"fields": {}, "sort": [{"field": "sort_key", "desc": False}]}
+    assert organize["excludeByName"]["sort_key"] is True
+    assert panel["options"]["sortBy"] == []
+    assert "Intent approved" in panel["description"]
