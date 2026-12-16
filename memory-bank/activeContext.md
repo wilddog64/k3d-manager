@@ -21,6 +21,7 @@
 On "dispatch a bug and verify/land it": (1) inspect accepted diff vs spec, confirm worker exited; (2) run focused tests + regressions, lint, `git diff --check`, `_agent_audit`; (3) commit reviewed uncommitted changes on the task branch; (4) `bin/k3dm-codex-dispatch land --slug <slug> --test '<gates>'` (`--allow-out-of-scope` only if explicitly allowed); (5) push release branch; (6) set bug + memory-bank to `VERIFIED` with SHA and real test results; (7) stop short of `LIVE-VERIFIED` until operator evidence; give the exact safe live check. If a local-server suite fails only because the sandbox cannot bind localhost, report that and rerun with approved permission. Never infer live success from offline tests.
 
 ## Log
+- 2026-12-16 — Release forecast panels are tag-cadence only (25th/75th pct of last 12 gaps); showed v1.51.0 12-19..12-24, Claude estimate 12-26..12-30. Ideas row added (work-left view), for 12-20 groom. Child M resumed batch 1 (rev 4, 06b4ab0f).
 - 2026-12-16 — tw-stock M/L/N/K READY (c6506472). Dispatched child-m-deploy-key-luna (tw-stock-demo v0.0.21). Open: plans-line-luna, child-m. L+N after M (WIP 3 incl. adc review); K last.
 - 2026-12-16 — Operator "approved" intents for tw-stock children M, L, N, K. Dispatch order M → L+N → K.
 - 2026-12-16 — plans-line-luna stopped (no changes): rule 5(c) vs unversioned capture-kit children of v1.51.0-web-console-b-captures. Spec rev 4: unversioned children inherit, keep names. Resuming Luna.
