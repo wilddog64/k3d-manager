@@ -81,7 +81,7 @@ imports.
 <!-- generated:webhook-modules -->
 | Module | Lines | Responsibility | Intra-package imports |
 |--------|------:|----------------|-----------------------|
-| `webhook/agent.py` | 1185 | AI agent invocation and question policy for k3dm-webhook. | `bug_count`, `codex_egress`, `commands`, `config`, `log`, `policy`, `proc`, `redact`, `render`, `status`, `untrusted` |
+| `webhook/agent.py` | 1201 | AI agent invocation and question policy for k3dm-webhook. | `bug_count`, `codex_egress`, `commands`, `config`, `log`, `policy`, `proc`, `redact`, `render`, `status`, `untrusted` |
 | `webhook/alert_intake.py` | 221 | Alert-to-bug-draft intake for the analyze job. | - |
 | `webhook/ask_docs.py` | 328 | Read-only Slack Q&A over a bounded, redacted documentation corpus. | `agent`, `bug_count`, `redact` |
 | `webhook/audit_vocab.py` | 67 | Fixed vocabularies for audit lines: free text never reaches the audit file. | - |
@@ -91,7 +91,7 @@ imports.
 | `webhook/cloud_approval.py` | 216 | Pure state and Slack-card helpers for cloud request approval. | - |
 | `webhook/codex_egress.py` | 270 | Per-job CONNECT proxy for sandboxed Codex runs. | `log` |
 | `webhook/commands.py` | 182 | Status transitions and the privacy-preserving webhook command ledger. | `config`, `log` |
-| `webhook/config.py` | 56 | Configuration constants and filesystem-path helpers for k3dm-webhook. | - |
+| `webhook/config.py` | 64 | Configuration constants and filesystem-path helpers for k3dm-webhook. | - |
 | `webhook/console_only.py` | 163 | Slack lifecycle policy: which clusters Slack may bring up or tear down, and what it says otherwise. | - |
 | `webhook/failure_notes.py` | 33 | Create small, redacted prior-art notes for failed local jobs. | `redact` |
 | `webhook/job_output.py` | 56 | Read bounded, redacted output from webhook job directories. | `redact` |

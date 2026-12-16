@@ -9,6 +9,7 @@ No command behavior changes.
 
 import os
 import re
+import logging
 from pathlib import Path
 
 PORT = int(os.environ.get("K3DM_WEBHOOK_PORT", "7443"))
@@ -33,6 +34,13 @@ SCREENSHOT_DIR = Path.home() / ".local" / "share" / "k3d-manager" / "screenshots
 AUDIT_DIR = Path.home() / ".local" / "share" / "k3d-manager" / "audit"
 RUN_DIR = Path(os.environ.get("K3DM_RUN_DIR", Path.home() / ".local/share/k3d-manager/run"))
 _ASK_MAX_TURNS_DEFAULT = int(os.environ.get("K3DM_ASK_MAX_TURNS", "10"))
+_ask_chinese_script = os.environ.get("K3DM_ASK_CHINESE_SCRIPT", "zh-TW")
+if _ask_chinese_script not in ("zh-TW", "zh-CN"):
+    logging.getLogger("webhook.config").warning(
+        "invalid K3DM_ASK_CHINESE_SCRIPT=%r; using zh-TW", _ask_chinese_script
+    )
+    _ask_chinese_script = "zh-TW"
+ASK_CHINESE_SCRIPT = _ask_chinese_script
 SLACK_WEBHOOK_URL = os.environ.get("K3DM_SLACK_WEBHOOK_URL", "")
 PUSHGATEWAY_URL = os.environ.get("K3DM_PUSHGATEWAY_URL", "http://localhost:9091")
 SLACK_BOT_TOKEN = os.environ.get("SLACK_BOT_TOKEN", "")
