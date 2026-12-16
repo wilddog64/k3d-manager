@@ -1,9 +1,10 @@
 # /ask claude: every command refused — the wrapper rejects Claude Code's own shell prelude (pre-existing, found in the 592b6e29 live checks)
 
-**Status:** LANDED — fix `dc244dc2` (2026-12-16, combined with the other /ask guard bug; offline-tested, `docs/assets/2026-12-16-ask-guard-offline.txt`); live check after the next hub promote
+**Status:** LIVE-VERIFIED — 2026-12-16 (hub ceca5d22, Claude Code 2.1.347; E2); fix `dc244dc2` LANDED fix `dc244dc2` (2026-12-16, combined with the other /ask guard bug; offline-tested, `docs/assets/2026-12-16-ask-guard-offline.txt`); live check after the next hub promote
 **Previous fix live evidence (44cb7e5a, pre-recurrence):** 2026-12-08 · run ac4d15b2 · env hub-m5-air-deploy/hub-4c801d4d · scenario slack-ask-pods-in-cicd · commit 4c801d4d · proves E2
 **Fix commit:** `dc244dc2` (previous fix 44cb7e5a, before the 2.1.347 recurrence)
-**Waiting on:** live check — since 2026-12-16 (needs `make hub-deploy REF=` past `dc244dc2`; hub Claude Code must still be 2.1.347/2.1.348/2.1.349)
+**Live evidence:** 2026-12-16 · run 933a7370,da15b74a · env hub-ceca5d22-claude-code-2.1.347 · scenario ask-claude-repo-and-cluster-questions · commit dc244dc2 · proves E2
+**Live evidence detail:** operator ran /ask claude questions in Slack after `make hub-deploy REF=ceca5d22`; hub Claude Code 2.1.347; jobs 933a7370 (repo read of bin/k3dm-ask-bash) and da15b74a (kubectl get/logs) logged the unwrapped inner commands as `allowed`; remaining `blocked` lines are policy (startup `env`, `2>&1`, interpreter). Log: `docs/assets/2026-12-16-ask-guard-live.txt`.
 **Priority:** P2 (`/ask claude` runs no command; workaround `/ask gemini`). Enabling work for the v1.49.0 /ask audit P1: its live E2-E4 cannot pass until Claude can run a command.
 **Introduced by:** pre-existing (since the wrapper became the claude child's `SHELL`; 592b6e29 kept the same behaviour by pinning `CLAUDE_CODE_SHELL`)
 **Should have been caught by:** live check (no live check ever ran a command through `/ask claude` and checked that it ran)

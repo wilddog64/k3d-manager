@@ -1,14 +1,15 @@
 # /ask claude: a command containing `'` is refused, because Claude Code escapes it as `'"'"'`, not `'\''`
 
-**Status:** LANDED — fix `dc244dc2` (2026-12-16, combined with the other /ask guard bug; offline-tested, `docs/assets/2026-12-16-ask-guard-offline.txt`); live check after the next hub promote
+**Status:** LIVE-VERIFIED — 2026-12-16 (hub ceca5d22, Claude Code 2.1.347; E4); fix `dc244dc2` LANDED fix `dc244dc2` (2026-12-16, combined with the other /ask guard bug; offline-tested, `docs/assets/2026-12-16-ask-guard-offline.txt`); live check after the next hub promote
 **Priority:** P2 (fails closed: commands with a single quote — awk programs, jsonpath — are refused; Claude retries simpler commands)
 **Introduced by:** 44cb7e5a (spec `docs/plans/v1.49.0-fix-ask-claude-shell-prelude.md` assumed the `'\''` escape)
 **Should have been caught by:** spec (the escape form was assumed from bash convention; the captured fixture's command had no quote, so it was never proven from the deployed version)
 **Introducing change reviewed:** yes (Neon, 2 rounds)
 **Triage:** carry → v1.51.0 — operator, groom 2026-12-13 ("go with your suggestion")
 **Branch:** k3d-manager-v1.51.0
-**Waiting on:** live check — since 2026-12-16 (needs `make hub-deploy REF=` past `dc244dc2`; hub Claude Code must still be 2.1.347/2.1.348/2.1.349)
 **Fix commit:** `dc244dc2`
+**Live evidence:** 2026-12-16 · run d679aab3 · env hub-ceca5d22-claude-code-2.1.347 · scenario ask-claude-kubectl-jsonpath-cicd-images · commit dc244dc2 · proves E4
+**Live evidence detail:** operator asked `/ask claude list the container images in cicd using kubectl jsonpath`; job d679aab3 logged the quoted `kubectl … -o jsonpath='{range …}'` command `allowed` and Slack showed the 7 cicd pods with their images. Log: `docs/assets/2026-12-16-ask-guard-live.txt`.
 **Prior art:** `docs/bugs/2026-12-08-ask-claude-every-command-refused-claude-code-shell-prelude.md` (manual) — the fix this follows; `make find-similar-docs` not run
 
 ## Evidence (hub, claude 2.1.337, 2026-12-08)

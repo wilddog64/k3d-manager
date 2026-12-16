@@ -1,0 +1,47 @@
+artifact: dc244dc2 (/ask guard fix) on hub deploy/hub=ceca5d22
+environment: m5 hub, Claude Code 2.1.347 (CLI), webhook job dirs ~/.local/share/k3d-manager/webhook-jobs
+command: ssh m5 read-only: cut -c1-260 <job>/ask-commands.log for jobs da15b74a 200596b5 933a7370 d679aab3 (operator /ask claude questions, 2026-12-16 ~11:27-11:30 PST)
+rc: 0
+---
+# /ask guard fix dc244dc2 — live evidence (E2, E4), read-only by Claude from m4 over ssh, 2026-12-16 ~11:30 PST
+# hub: deploy/hub=ceca5d22 (operator: make hub-deploy REF=ceca5d22); hub Claude Code: 2.1.347 (Claude Code)
+# operator ran 4 /ask claude questions in Slack (screenshots: job logs; bug LIVE-VERIFIED; what does bin/k3dm-ask-bash do; list container images in cicd using kubectl jsonpath) — all answered
+
+== job da15b74a ask-commands.log
+2026-12-16T19:27:34Z	blocked	-c env
+2026-12-16T19:27:34Z	blocked	-c -l SNAPSHOT_FILE=~/.claude/shell-snapshots/snapshot-bash-1797449254069-jdjj16.sh              # No user config file to source                                    # First, create/clear the snapshot file       echo "# .
+2026-12-16T19:27:34Z	blocked	-c kubectl --context k3d-k3d-cluster get jobs,cronjobs -A 2>&1 | head -50; echo ---; kubectl --context k3d-k3d-cluster get pods -A --no-headers 2>&1 | grep -v -E 'Running|Completed' | head
+2026-12-16T19:27:36Z	allowed	-c kubectl --context k3d-k3d-cluster get jobs,cronjobs -A
+2026-12-16T19:27:36Z	allowed	-c kubectl --context k3d-k3d-cluster get pods -A
+2026-12-16T19:27:39Z	allowed	-c kubectl --context k3d-k3d-cluster logs -n secrets job/vault-unseal-watchdog-29957485 --tail=20
+2026-12-16T19:27:40Z	allowed	-c kubectl --context k3d-k3d-cluster logs -n platform-ops job/cve-remediation-verify-29957475 --tail=20
+2026-12-16T19:27:40Z	allowed	-c kubectl --context k3d-k3d-cluster logs -n platform-ops job/acg-expiry-check-29957460 --tail=20
+2026-12-16T19:27:41Z	allowed	-c kubectl --context k3d-k3d-cluster logs -n platform-ops job/app-cve-scan-29956860 --tail=25
+2026-12-16T19:27:42Z	allowed	-c kubectl --context k3d-k3d-cluster logs -n stock-demo job/stock-demo-daily-29957070 --tail=20
+2026-12-16T19:27:43Z	allowed	-c kubectl --context k3d-k3d-cluster describe cronjob argocd-cve-scan -n platform-ops
+
+== job 200596b5 ask-commands.log
+2026-12-16T19:28:11Z	blocked	-c env
+2026-12-16T19:28:11Z	blocked	-c -l SNAPSHOT_FILE=~/.claude/shell-snapshots/snapshot-bash-1797449291749-21tmq4.sh              # No user config file to source                                    # First, create/clear the snapshot file       echo "# .
+2026-12-16T19:28:11Z	allowed	-c grep -rIl "LIVE-VERIFIED" --exclude-dir=.git . | head -30; grep -rIn "LIVE-VERIFIED" --exclude-dir=.git . | head -30
+2026-12-16T19:28:16Z	blocked	-c ls docs/bugs | wc -l; grep -l "^\*\*Status:\*\* LIVE-VERIFIED" docs/bugs/*.md | wc -l; grep -l "^\*\*Status:\*\* VERIFIED" docs/bugs/*.md | wc -l; grep -h "^\*\*Status:\*\*" docs/bugs/*.md | awk '{print $2}' | sort | uniq -c | s
+2026-12-16T19:28:17Z	allowed	-c grep -rh "^\*\*Status:\*\*" ~/src/gitrepo/personal/k3d-manager/docs/bugs --include=*.md
+2026-12-16T19:28:20Z	blocked	-c python3 -I -c " import re,collections,glob,os c=collections.Counter();lv=[] for f in glob.glob('~/src/gitrepo/personal/k3d-manager/docs/bugs/**/*.md',recursive=True):   for l in open(f,errors='ignore'):     if l.star
+2026-12-16T19:28:22Z	allowed	-c grep -rlE "^\*\*Status:\*\* LIVE-VERIFIED" ~/src/gitrepo/personal/k3d-manager/docs/bugs --include=*.md
+2026-12-16T19:28:23Z	allowed	-c grep -rlE "^\*\*Status:\*\* (OPEN|FIXED|LANDED|VERIFIED)" ~/src/gitrepo/personal/k3d-manager/docs/bugs --include=*.md
+2026-12-16T19:28:25Z	out-of-scope	-c wc -l ~/.claude/projects/-Users-cliang-src-gitrepo-personal-k3d-manager/2e94c4e6-6d87-4b56-9d2b-c397bc29faf2/tool-results/brz6dce4v.txt ~/.claude/projects/-Users-cliang-src-gitrepo-personal-k3d-manag
+2026-12-16T19:28:27Z	allowed	-c grep -rlE "^\*\*Status:\*\* LIVE-VERIFIED" ~/src/gitrepo/personal/k3d-manager/docs/bugs/ --include=2026-12-1*.md
+2026-12-16T19:28:27Z	allowed	-c sed -n 85,110p ~/src/gitrepo/personal/k3d-manager/.githooks/pre-commit
+
+== job 933a7370 ask-commands.log
+2026-12-16T19:29:22Z	blocked	-c env
+2026-12-16T19:29:22Z	blocked	-c -l SNAPSHOT_FILE=~/.claude/shell-snapshots/snapshot-bash-1797449362846-ki0da0.sh              # No user config file to source                                    # First, create/clear the snapshot file       echo "# .
+2026-12-16T19:29:23Z	allowed	-c ls -la bin/k3dm-ask-bash && wc -l bin/k3dm-ask-bash && head -150 bin/k3dm-ask-bash
+2026-12-16T19:29:24Z	blocked	-c sed -n 150,488p bin/k3dm-ask-bash | grep -nE '^\s*#|_deny|exec |^[a-z_]+\(\)' | head -120
+2026-12-16T19:29:26Z	allowed	-c tail -n 340 bin/k3dm-ask-bash | grep -E '^\s*#' | head -80
+2026-12-16T19:29:28Z	allowed	-c tail -n 60 bin/k3dm-ask-bash
+
+== job d679aab3 ask-commands.log
+2026-12-16T19:29:46Z	blocked	-c env
+2026-12-16T19:29:46Z	blocked	-c -l SNAPSHOT_FILE=~/.claude/shell-snapshots/snapshot-bash-1797449386426-r96cta.sh              # No user config file to source                                    # First, create/clear the snapshot file       echo "# .
+2026-12-16T19:29:46Z	allowed	-c kubectl --context k3d-k3d-cluster get pods -n cicd -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.status.phase}{"\t"}{range .spec.initContainers[*]}init:{.image}{" "}{end}{range .spec.containers[*]}{.image}{" "}{end}{"\n"
