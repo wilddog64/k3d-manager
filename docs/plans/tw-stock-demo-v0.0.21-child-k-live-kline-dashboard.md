@@ -1,11 +1,11 @@
 # tw-stock-demo v0.0.21 child K — the accepted chart: daily K-line with today's candle live
 
-**Status:** DRAFT — rev 2, 2026-12-13 (Claude); Neon and Fable blind reviews of rev 1 folded in; intents pending
+**Status:** DRAFT — rev 2, 2026-12-13 (Claude); Neon and Fable blind reviews of rev 1 folded in; re-checked 2026-12-16 against J's landed head `960e1d5c` (columns, `index_live_display` values, `coverage` values, `grafana.yaml` volume all as assumed); intents pending
 **Parent:** `docs/plans/tw-stock-demo-v0.0.21-realtime-intraday-demo.md`, section "Mock-up accepted"; **data:** child J's tables and function
 **Approval:** the friend confirmed the mock-up (2026-12-13)
 **Customer approval (stock part):** the friend, 2026-12-13 18:07 PST, "可以", to four points in Chinese: the saved day must equal the exchange's numbers; older than 30 seconds shows 連線中斷; a missing closing value is filled from the exchange with a note; the finished chart looks like the accepted one and is compared with their own KGI software on the first trading day
 **Intent approved:** (pending: operator, infra and security part)
-**Repo / branch:** `wilddog64/tw-stock-demo`, `v0.0.21` (base: the landed heads of children J and L)
+**Repo / branch:** `wilddog64/tw-stock-demo`, `v0.0.21` (base: the landed heads of children J, L and N; L gives the 300 official rows the 240-day average needs)
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project tw-stock-demo`
 **Risk:** medium
 
@@ -30,7 +30,7 @@ One full-width ECharts panel, 24 x 20, `refresh: 5s`, time picker hidden, timezo
 Query (time filter not used): official bars (`index_bar`, `TAIEX`) plus the `index_live` row only when its date is today in Taipei **and** later than the newest official bar; the last 300 rows, oldest first (240 days of average for the first of 60 drawn days need 299; child L loads them), columns `trade_date` (text), `open`, `high`,
 `low`, `close`, `is_live`. On every row also: `display` = `index_live_display('TAIEX', now())`, `last_time` and `coverage` of the live row, both null when the last row is not live.
 
-All decisions about time and age are the database's. The script never reads the viewer's clock: the operator is 16 hours behind Taipei.
+The live row's `last` is returned as `close`. All decisions about time and age are the database's. The script never reads the viewer's clock: the operator is 16 hours behind Taipei.
 
 ### §2 `dashboards/echarts/kline-live.js` (the panel's `getOption`, embedded like `kline.js`)
 
@@ -95,7 +95,8 @@ Claude renders the built panel in a browser at 1400 and 400 px and compares it w
 
 | Contract | Readers and writers |
 |---|---|
-| `index_live`, `index_live_display` | writer: child J; reader: §1's query |
+| `index_live`, `index_live_display` | writer: child J (`sql/index_live.sql` at `960e1d5c`); reader: §1's query |
+| `index_bar` TAIEX history | writers: backfill, daily, child L; readers: §1's query (last 300 rows), child N's views |
 | mount path of the dashboards | `grafana.yaml`, `dashboard-provider.yaml` (unchanged) |
 
 ## Acceptance
