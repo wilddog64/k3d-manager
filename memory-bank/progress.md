@@ -11,6 +11,7 @@
 - 2026-12-15 15:3x PST — session resumed; session crons re-created (PC-E2 e4f3d161 21:37 today; macOS reminder 427392cc Thu 13:52).
 - 2026-12-15 15:45 PST — session handoff; prior sections archived to memory-bank/archive/activeContext-2026-12-15.md.
 - 2026-12-14: tw-stock post-close fix spec written from the 2026-12-15 recording (also fixes a wrong-close path); waiting on Neon review and intents.
+- 2026-12-16: /ask guard fix LANDED dc244dc2 (rm-guard prelude 2.1.347-349 + '"'"' quote escape), offline_tested; live check pending hub promote. Webhook spawn timeout and plans-table fix LIVE-VERIFIED.
 - 2026-12-15: tw-stock post-close fix landed (960e1d5c, offline_tested); CVE rescan Q1-Q5 + CAP-1, M2 runner Q1-Q2, promote 3a Q1-Q9 answered; promote 3a rev 2 written.
 - 2026-12-15: tw-stock post-close spec rev 2 (both reviews folded); intents sent to operator.
 - 2026-12-15: tw-stock post-close spec → Neon + Fable blind review (operator: reviews need no approval; intents still go to operator).

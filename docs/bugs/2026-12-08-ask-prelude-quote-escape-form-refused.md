@@ -1,13 +1,14 @@
 # /ask claude: a command containing `'` is refused, because Claude Code escapes it as `'"'"'`, not `'\''`
 
-**Status:** OPEN — captured 2026-12-08 by Claude from the prelude fix's live check
+**Status:** LANDED — fix `dc244dc2` (2026-12-16, combined with the other /ask guard bug; offline-tested, `docs/assets/2026-12-16-ask-guard-offline.txt`); live check after the next hub promote
 **Priority:** P2 (fails closed: commands with a single quote — awk programs, jsonpath — are refused; Claude retries simpler commands)
 **Introduced by:** 44cb7e5a (spec `docs/plans/v1.49.0-fix-ask-claude-shell-prelude.md` assumed the `'\''` escape)
 **Should have been caught by:** spec (the escape form was assumed from bash convention; the captured fixture's command had no quote, so it was never proven from the deployed version)
 **Introducing change reviewed:** yes (Neon, 2 rounds)
 **Triage:** carry → v1.51.0 — operator, groom 2026-12-13 ("go with your suggestion")
 **Branch:** k3d-manager-v1.51.0
-**Waiting on:** fix running — since 2026-12-16 (dispatch `ask-guard-rmguard-quote-luna`)
+**Waiting on:** live check — since 2026-12-16 (needs `make hub-deploy REF=` past `dc244dc2`; hub Claude Code must still be 2.1.347/2.1.348/2.1.349)
+**Fix commit:** `dc244dc2`
 **Prior art:** `docs/bugs/2026-12-08-ask-claude-every-command-refused-claude-code-shell-prelude.md` (manual) — the fix this follows; `make find-similar-docs` not run
 
 ## Evidence (hub, claude 2.1.337, 2026-12-08)
