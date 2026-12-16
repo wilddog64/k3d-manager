@@ -250,3 +250,14 @@ Verbatim: "I think another solution is I upgrade m2 first, and let you know. you
 only happen when we want to". Order for the pin child spec: **m2 first** (operator upgrades and tells Claude; Claude runs
 the prelude probe there) → **m4** → **m5 only on the operator's decision** (`make hub-claude-upgrade VERSION=`, only for a
 version proven on m2/m4). The m2 Claude Code login/settings setup is a prerequisite to check in that spec.
+
+### Operator decisions, 2026-12-16 (after Fable's review of rev 1)
+
+- **Q2 (a):** "Q2. (a) ... and one combined dispatch as you recommended. intents approved" — the rm-guard fix and the
+  quote-escape fix (`docs/plans/v1.49.0-fix-ask-prelude-quote-escape.md`, rev 2, intents now approved) go to Luna as **one
+  dispatch** (same lines 56-66 of `bin/k3dm-ask-bash`, same test file). Rev 2 of this spec merges them.
+- **Canary flow (for the pin child spec):** operator agreed with Claude's additions — m4 and m5 automatic updates off
+  (m4's native updater moved it to 2.1.348 on 2026-12-15 unprompted); m2 is the first upgrade; the probe also runs on m4
+  after its upgrade; a Claude Code security release is fast-tracked; each probe result (version, pass/fail, prelude) is
+  recorded in the repo so `hub-claude-upgrade` can check "proven".
+- Fable review of rev 1: `docs/reviews/2026-12-16-ask-rm-guard-fix-rev1-fable.md` (ready after fixes).
