@@ -21,3 +21,8 @@ Report, each with file:line and a severity (blocker / should-fix / nit):
 5. Anything in Files, What NOT to do or the Acceptance intents that is wrong or missing.
 
 End with a one-line verdict: ready / ready after fixes / not ready.
+
+## Files
+
+- `docs/bugs/2026-12-07-webhook-spawn-timeout-sigterm-then-unbounded-wait.md`
+- `scripts/lib/webhook/proc.py`
