@@ -1,16 +1,17 @@
 # tw-stock-demo v0.0.21 child L — full public history of 加權指數
 
-**Status:** DRAFT — rev 1, 2026-12-13 (Claude); not reviewed; intents pending
-**Parent:** `docs/plans/tw-stock-demo-v0.0.21-realtime-intraday-demo.md`; consumer: child K (240-day average), later MACD
-**Approval:** friend, 2026-12-13, on how many years: "1. 能補多久就補多久"
+**Status:** DRAFT — rev 2, 2026-12-16 (Claude); folds Fable and Neon rev 1 reviews (`docs/reviews/2026-12-16-tw-stock-child-l-m-rev1-fable-neon.md`) and the customer's answer (b); intents pending
+**Parent:** `docs/plans/tw-stock-demo-v0.0.21-realtime-intraday-demo.md`; consumers: child K (240-day average), later MACD; **sibling:** child N (`docs/plans/tw-stock-demo-v0.0.21-child-n-full-history-panel-speed.md`) keeps panels 3 and 5 fast once this history exists — **L and N deploy together**
+**Approval:** friend, 2026-12-13, on how many years: "1. 能補多久就補多久"; 2026-12-16 panels 3/5 period: "用 b 好了" (full history)
 **Intent approved:** (pending)
-**Repo / branch:** `wilddog64/tw-stock-demo`, `v0.0.21` (base: child J's landed head; same kustomization and tests)
+**Repo / branch:** `wilddog64/tw-stock-demo`, `v0.0.21` (base: `960e1d5c`, child J landed)
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project tw-stock-demo`
-**Risk:** low
+**Risk:** low-medium (new nightly job against the exchange; insert-only into an existing table)
 
 ## Goal
 
-The demo host's database holds every official daily bar of 加權指數 the exchange publishes, from 1999-01-05 on. Public, delayed data only.
+The demo host's database holds every official daily bar of 加權指數 the exchange publishes, from 1999-01-05 on, filled
+by a polite nightly job that keeps its progress. Public, delayed data only.
 
 ## Proofs
 
@@ -18,42 +19,121 @@ The demo host's database holds every official daily bar of 加權指數 the exch
 |---|---|---|
 | P1 | `MI_5MINS_HIST` starts at 1999-01-05; earlier dates answer `查詢日期小於88年1月5日` | m4, 2026-12-13, for 1998-12 and 1999-01 |
 | P2 | Today only 11 months are loaded (about 220 trading days), too few for a 240-day average | `deploy/jobs.yaml`, `--months 11` |
-| P3 | The backfill Job cannot simply ask for more: it runs at every deploy, stops after 1,800 s, and asks per share too | `deploy/jobs.yaml`, `stockdemo/export.py`, `deploy/demo-host/deploy.sh` |
-| P4 | About 336 months at one request per 3 s take about 17 minutes | arithmetic; the pace is the existing one |
+| P3 | The backfill Job cannot simply ask for more: it runs at every deploy, stops after 1,800 s, and asks per share too | `deploy/jobs.yaml:56-63`, `stockdemo/export.py`, `deploy/demo-host/deploy.sh` |
+| P4 | 1999-01 to 2026-11 is 335 months; at one request per 5 s that is about 28 minutes | arithmetic |
+| P5 | Dates before 2011 come with a **two-digit** ROC year: a live 1999-01 capture has `" 88/01/05"` (21 rows); `roc_date` (`stockdemo/parse.py:6-12`) accepts only 7 or 8 digits and rejects them | Fable/Neon capture 2026-12-16; code at `960e1d5c` |
+| P6 | `fetch.get_json` retries once after 1 s by default (`stockdemo/fetch.py:7,17`), which would break the pace | code |
+| P7 | Child J's live writer runs two containers side by side sharing an `emptyDir` `/work` (python without the DB password, `postgres` loader with it), hardened (`runAsNonRoot` 65534, read-only root, drop ALL, seccomp, AppArmor patch in the overlay) | `deploy/demo-host/app/index-live.yaml:13-51`, `app/kustomization.yaml` patches |
+| P8 | `deploy.sh restore --to stockdemo` suspends `stock-demo-daily` and `stock-demo-pg-backup`, refuses while their Jobs run, and resumes them on exit | `deploy/demo-host/deploy.sh:132-152` |
+| P9 | The backfill asks the exchange every 3 s at deploy time; the daily job runs 12:30 UTC (20:30 Taipei) | `deploy/jobs.yaml:8-9`, `stockdemo/export.py` |
 
 ## Change
 
-1. `stockdemo/index_history.py` (standard library, uses `fetch` and `parse_taiex_hist`): reads `/work/have.csv` (months present in `index_bar`, with their number of rows), asks for every missing month from 1999-01 to last month, newest first, at least 3 s apart.
-   A month counts as missing when it has no row. Each finished month is written as its own file, so a stopped run keeps its progress. Three failures in a row end the run with a non-zero exit; a refused or odd answer never writes a row. Rows need
-   `0 < low <= open, close <= high` and a date inside the asked month.
-2. `deploy/demo-host/app/index-history.yaml`: CronJob `stock-demo-index-history`, daily 03:10 Taipei, `concurrencyPolicy: Forbid`, `activeDeadlineSeconds: 3600`, two containers as in child J (python without the database password; loader with it). Nothing
-   missing: ends within seconds and asks the exchange nothing. The loader inserts with `ON CONFLICT DO NOTHING`, so it never changes a row of the daily job; volume, value and trades stay null.
-3. `deploy.sh restore --to stockdemo` suspends this CronJob as it does `stock-demo-daily`. README: how to start it by hand once after the deploy.
+### 1. `stockdemo/parse.py` — `roc_date` (two-digit ROC years)
+
+Accept a 6-digit date (after removing `/` and spaces) as `YY MM DD` with year `YY + 1911`, only for `YY` 88-99
+(1999-2010). Everything else is unchanged: 7 and 8 digits as today; any other length or non-digit raises. All existing
+callers (`parse.py:41,51,70,107,116,125,130,142`) keep their behaviour for today's inputs.
+
+### 2. `stockdemo/index_history.py` (new; standard library; runs in the `fetch` container)
+
+- Waits up to 120 s for `/work/have.csv` (written by the loader); missing, empty or malformed (header
+  `month,rows`, `month` = `YYYY-MM`, rows a non-negative integer) → exit non-zero, **asks nothing**.
+- Months wanted: 1999-01 up to **last month in Taipei time** (fixed UTC+8; Taiwan has no DST). A month is present when it
+  has at least one row, **except** the oldest month present, which is always asked again (the backfill may have started
+  mid-month; this job loads whole months, so it creates no other partial months). Order: newest missing first.
+- Each request: `fetch.get_json(url, retries=0)`, then at least **5 s** before the next request, whatever the outcome
+  (with the 3 s backfill, at most 3 requests per 5 s if they overlap).
+- Result per month, each logged once: **ok** (rows parsed and every row passes `0 < low <= min(open, close)`,
+  `max(open, close) <= high`, date inside the asked month) → write `/work/month-YYYY-MM.csv.part`, then rename to
+  `.csv`; **refused** (the exchange's `stat` is not OK) or **odd** (shape or row check fails) → write nothing for that
+  month and go on to older months; **transport failure** (network/HTTP/JSON) → counts toward a limit of 3 in a row,
+  which ends the run.
+- At the end write `/work/END` with counts (ok, refused, odd, transport). Exit non-zero if any month was refused, odd,
+  or the transport limit was hit; zero otherwise (including "nothing missing": no request at all).
+- Never asks for a month before 1999-01.
+
+### 3. `stockdemo/index_history_load.sh` (new; runs in the `load` container)
+
+- Writes `/work/have.csv` from `index_bar` (`code='TAIEX'`, per month: `to_char(trade_date,'YYYY-MM'), count(*)`) via a
+  temp file and rename.
+- Loop: load every `/work/month-YYYY-MM.csv` whose name matches exactly `^month-[0-9]{4}-(0[1-9]|1[0-2])\.csv$` (other
+  names refused and logged), one transaction per file: `\copy` into a typed temp table (`trade_date date`, `open/high/low/close numeric`),
+  refuse more than 23 rows, insert into `index_bar` (`code='TAIEX'`, prices; `volume`, `value`, `trades` null,
+  `source='twse-hist'`) `ON CONFLICT (code, trade_date) DO NOTHING`; delete the file after commit.
+- Ends when `/work/END` exists and no month file is left (exit 0 if the fetcher's END says success, else its code);
+  if the fetcher exits without END, the loader exits non-zero after loading what is there.
+
+### 4. `deploy/demo-host/app/index-history.yaml` (new) and overlay
+
+CronJob `stock-demo-index-history`, label `app: stock-demo-index-history`, schedule `10 3 * * *` with
+`timeZone: Asia/Taipei`, `concurrencyPolicy: Forbid`, `successfulJobsHistoryLimit: 1`, `failedJobsHistoryLimit: 3`; Job
+`backoffLimit: 0`, `activeDeadlineSeconds: 3600`; pod `restartPolicy: Never`, two containers `fetch` and `load` exactly
+as `index-live.yaml`'s `build`/`load` (same pinned images, security contexts, resources, `app`/`work`/`tmp` volumes); the
+password only in `load`. ConfigMap `stock-demo-index-history-app` (overlay-only `configMapGenerator`) with
+`index_history.py`, `index_history_load.sh`, `parse.py`, `fetch.py`, `__init__.py`, `config.py`. Overlay:
+`resources` gains `index-history.yaml`; an AppArmor patch like `stock-demo-daily`'s. Not in the root kustomization.
+
+### 5. `deploy/demo-host/deploy.sh` — restore
+
+`restore --to stockdemo` treats `stock-demo-index-history` like `stock-demo-daily`: suspended first (`:144-146`), an
+active Job owned by it refuses the restore (`:151`), resumed in `restore_recover` (`:137`) only if this run suspended it.
+
+### 6. Docs
+
+README (demo host): the job, its schedule, starting it once by hand after the first deploy
+(`kubectl -n stock-demo create job --from=cronjob/stock-demo-index-history index-history-first`), and that rolling back
+the deploy removes the CronJob (rows already loaded stay). `docs/data-sources.md`: the history source and pace.
+CHANGELOG: one line.
 
 ## Contract readers
 
 | Contract | Readers and writers |
 |---|---|
-| `index_bar` (`TAIEX`) | writers: backfill, daily, new: this job (insert only); readers: the two existing dashboards (60 rows or a time range, unaffected by older rows: to be shown by a test), child J's previous close, child K |
+| `index_bar` (`TAIEX`) | writers: backfill, daily, **new: this job (insert only, `source='twse-hist'`)**; readers: the two existing dashboards (panels 1, 2, 4 windowed by time or `LIMIT`; panels 3 and 5 over **all** rows — child N), child J's previous close (`index_live_load.sh:41`), child K |
+| `roc_date` | callers `stockdemo/parse.py:41,51,70,107,116,125,130,142` (all 7/8-digit inputs today) |
+| restore's suspended-job list | `deploy.sh:132-152`; tests `tests/test_demo_host.py` restore cases |
+| overlay resources and AppArmor patches | `tests/test_demo_host.py:66-77` (`test_overlay_matches_root_inputs` — `index-history.yaml` joins `index-live.yaml` as overlay-only), `tests/test_demo_host_apparmor.py:48,58` (workload lists) |
 
 ## Files
 
 | File | Change |
 |---|---|
+| `stockdemo/parse.py` | `roc_date` only |
 | `stockdemo/index_history.py`, `stockdemo/index_history_load.sh`, `deploy/demo-host/app/index-history.yaml`, `tests/test_index_history.py` | new |
-| `deploy/demo-host/app/kustomization.yaml`, `deploy/demo-host/deploy.sh`, `deploy/demo-host/README.md`, `docs/data-sources.md`, `CHANGELOG.md` | as above |
-| `tests/test_sql.py`, `tests/sql/` | new cases only |
-| `tests/test_demo_host.py`, `tests/test_demo_host_apparmor.py` | only the lists of workloads and the restore tests' expected calls |
+| `deploy/demo-host/app/kustomization.yaml` | resource, configMapGenerator, AppArmor patch |
+| `deploy/demo-host/deploy.sh` | restore (section 5) |
+| `deploy/demo-host/README.md`, `docs/data-sources.md`, `CHANGELOG.md` | section 6 |
+| `tests/test_parse_roc_date.py` | new (no `roc_date` tests exist today) |
+| `tests/test_demo_host.py`, `tests/test_demo_host_apparmor.py` | the overlay/workload lists and the restore tests' expected calls only |
+| `tests/test_sql.py` | new cases (real Postgres) |
 
 ## Tests (each by this name)
 
-1 `test_asks_only_for_missing_months` · 2 `test_nothing_missing_asks_nothing` · 3 `test_pace_is_at_least_three_seconds` · 4 `test_stopped_run_keeps_its_months` · 5 `test_three_failures_end_the_run` · 6 `test_odd_answer_writes_nothing` (one case per
-kind; control: a good month is written) · 7 `test_never_asks_before_1999` · 8 `test_history_never_changes_existing_rows` (real Postgres) · 9 `test_existing_dashboards_unchanged_by_old_rows` (real Postgres) · 10
-`test_restore_suspends_the_history_job` · 11 `test_history_job_is_on_the_demo_host_only`.
+1. `test_roc_date_two_digit_years`: `" 88/01/05"` → 1999-01-05, `"99/12/31"` → 2010-12-31; `"87/12/31"`, `"00/01/01"`, `"8801"` raise; 7/8-digit cases unchanged.
+2. `test_asks_only_for_missing_months` (plus the oldest present month asked again).
+3. `test_nothing_missing_asks_nothing`: no request, exit 0, END written.
+4. `test_missing_or_bad_have_csv_asks_nothing` (missing, empty, bad header, bad month, negative rows; each non-zero, no request).
+5. `test_pace_is_at_least_five_seconds` (fake clock and sleeper; includes after failures).
+6. `test_no_hidden_retry` (`get_json` called with `retries=0`).
+7. `test_months_in_taipei_time` (2026-12-01 00:30 Taipei = 2026-11-30 16:30 UTC → last month is 2026-11).
+8. `test_never_asks_before_1999`.
+9. `test_refused_and_odd_months_skip_and_continue` (one case per kind; older months still asked; exit non-zero; control: a good month is written).
+10. `test_three_transport_failures_end_the_run` (and two in a row then success continues).
+11. `test_each_month_file_is_atomic` (`.part` then rename; a crash leaves no `.csv`).
+12. `test_loader_refuses_unexpected_file_names` (shell, real `sh`).
+13. `test_history_never_changes_existing_rows` (real Postgres; positive control: a `DO UPDATE` mutant changes them).
+14. `test_loader_keeps_progress_when_fetcher_stops` (real Postgres; fetcher killed after two months → those two months stay).
+15. `test_existing_dashboards_windowed_panels_unchanged_by_old_rows` (real Postgres; panels 1, 2, 4 return the same rows with and without 1999-2010 history).
+16. `test_restore_suspends_and_resumes_the_history_job` (and refuses while its Job runs).
+17. `test_history_job_is_on_the_demo_host_only` (overlay has it; root does not).
+18. `test_history_job_hardening` (backoffLimit 0, restartPolicy Never, timeZone, deadline, security contexts equal to index-live's, password only in `load`, AppArmor patch present).
 
 ## What NOT to do
 
-- No change to the backfill Job, `--months`, `schema.sql`, `load.sql` or the public demo. No share history. No live cluster access.
+- No change to the backfill Job, `--months`, `schema.sql`, `load.sql`, the dashboards (child N), or the public demo.
+- No share history. No live cluster access. No retry inside `get_json` for this job.
+- Do not write any machine name in files or tests (host-identifier scans).
 
 ## Acceptance
 
@@ -61,24 +141,31 @@ kind; control: a good month is written) · 7 `test_never_asks_before_1999` · 8 
 must:
   - id: IH-1
     text: After complete runs the database holds an official bar for every trading day the exchange publishes from 1999-01-05 to last month.
+  - id: IH-2
+    text: A run that is stopped (deadline, crash) keeps every month it finished; the next night continues.
 must_not:
   - id: IH-N1
-    text: The job changes or removes a bar that is already there.
+    text: The job changes or removes a bar that is already there.   # test 13 (DO UPDATE mutant red)
   - id: IH-N2
-    text: The job asks the exchange more often than once in 3 seconds, or for a month it already has.
+    text: The job asks the exchange more often than once in 5 seconds, or for a month it already has (other than the oldest).   # tests 2, 5, 6; mutants: 3 s sleep; retries=1; drop the have-check
+  - id: IH-N3
+    text: Dates before 2011 are rejected or misread.   # red on pre-fix: test 1
+  - id: IH-N4
+    text: A missing or malformed have.csv leads to requests.   # test 4; mutant: treat missing have.csv as empty
 evidence:
   - id: IH-E1
-    proves: [IH-1, IH-N1, IH-N2]
+    proves: [IH-1, IH-2, IH-N1, IH-N2, IH-N3, IH-N4]
     kind: offline
-    intent: Show that the history loader fills only what is missing, politely, and never touches prices already saved.
-    command: python3 -m pytest -q tests/test_index_history.py && make test-sql
+    intent: Show that the history loader fills only what is missing, politely, keeps its progress if stopped, reads the old two-digit dates correctly, and never touches prices already saved.
+    command: by Claude on m4 - python3 -m pytest -q tests/test_index_history.py tests/test_parse_roc_date.py tests/test_demo_host.py tests/test_demo_host_apparmor.py && make test-sql && make lint, shellcheck on index_history_load.sh, pre-fix red (test 1; tests 2-18 new), the named mutants
   - id: IH-E2
     proves: [IH-1]
     kind: live
     intent: On your friend's VM, show that the index history reaches back to January 1999.
-    command: select min(trade_date), count(*) from index_bar where code = 'TAIEX'
+    command: after L and N deploy and the first manual run completes - select min(trade_date), count(*) from index_bar where code = 'TAIEX' → min = 1999-01-05, count >= 6,900; and select count(*) from index_bar where code='TAIEX' and trade_date between '1999-01-01' and '1999-01-31' → 21
 interface:
   - CronJob stock-demo-index-history on the demo host
+  - stockdemo.parse.roc_date
 ```
 
 ## Customer question sent, 2026-12-16
