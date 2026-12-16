@@ -68,12 +68,15 @@ no caller misreads it today, but the tuple is wrong.
 ### Open question (policy, asked of the operator before the spec is finished)
 
 **Q1. Should a call that finishes normally also kill what the child left running in its process group?**
-Facts: every child runs in its own session (`proc.py:48`, `setsid=True`). The same helper runs `make` targets for Slack
-lifecycle commands (`scripts/lib/webhook/lifecycle.py:81`), and those targets may start long-lived background helpers on
-purpose: `lifecycle.py:160` later runs `pkill -f autossh`, which suggests tunnels started that way outlive the call. A
-group kill on normal exit could stop them. Recommendation: **no**, timeout path only in this fix; an agent's leftover
-background process (the bug's second paragraph) goes to a follow-up that applies the group kill only to agent spawns
-(`agent.py:392`).
+Facts (corrected 2026-12-15 after Fable's review, each checked by Claude): every child runs in its own session
+(`proc.py:48`, `setsid=True`). Slack's cluster refresh runs `bin/cluster-refresh` through this helper with a 300 s limit
+(`scripts/lib/webhook/lifecycle.py:81`, used for it at `:594-601`). `bin/cluster-refresh:62-65` starts a `kubectl`
+port-forward with `&` and `disown` on purpose, so it keeps running after the refresh ends. It stays in the child's process
+group, so a group kill on normal exit would stop it. (Rev 1 cited `pkill -f autossh` at `lifecycle.py:160`; that was weak
+evidence, because autossh is managed by launchd, `scripts/plugins/tunnel.sh:124-130`.) Make targets run through other
+paths (`lifecycle.py:165-193`) and are not affected. Recommendation: **no**, timeout path only in this fix; an agent's
+leftover background process (the bug's second paragraph) goes to a follow-up that applies the group kill only to agent
+spawns (`agent.py:392`), and this bug doc stays open for it. If the answer is yes, M2 and test 5 flip.
 
 ### Files
 
