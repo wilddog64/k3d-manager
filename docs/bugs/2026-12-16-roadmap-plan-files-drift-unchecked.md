@@ -35,129 +35,146 @@ spec of one), nor that every roadmap plan has a file.
 
 - Fix now, outside triage: "then we should have it fixed" (after Claude explained the dashboard's plan counts read
   file prefixes too).
-- Membership source, verbatim choice: "Roadmap Plans line (Recommended)" — one `**Plans (N of 5):**` line per release
-  section in `docs/roadmap.md`.
+- Membership source, verbatim choice: "Roadmap Plans line (Recommended)" — one Plans line per release in
+  `docs/roadmap.md` (format refined in rev 2-3 to `**Plans vX.Y.Z (N of 5):**`, one per open version).
 - Enforcement, verbatim choice: "Pre-commit + tests (Recommended)" — blocks the commit that introduces drift (only when
   `docs/plans` or `docs/roadmap.md` change); `make test-pytest` and CI also run it.
 
-## Fix spec (rev 2, 2026-12-16, Claude; intents pending)
+## Fix spec (rev 3, 2026-12-16, Claude; intents pending)
 
-Rev 1 was **not ready** from both reviewers: Neon (`docs/reviews/2026-12-16-roadmap-plans-line-fix-rev1-neon.md`) and
-Duet (`docs/reviews/2026-12-16-roadmap-plans-line-fix-rev1-duet.md`). It was written from how the roadmap is meant to
-look; rev 2 starts from a census of what is there (F6-F9, run on m4 at `04802bcf`).
+Rev 1: not ready (Neon, Duet). Rev 2 (census-based): ready after fixes from both — Neon
+(`docs/reviews/2026-12-16-roadmap-plans-line-fix-rev2-neon.md`, 6 blockers) and Duet
+(`docs/reviews/2026-12-16-roadmap-plans-line-fix-rev2-duet.md`, 1 blocker). Both blockers they share (the `v2.x` themes)
+and Neon's four repo-specific ones (test collection, archive pathspec, 2-part versions in the metric, prep gaps) were
+re-checked by Claude on m4 at `bf006a84` before this revision.
 
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch` · **Release:** v1.51.0 (bug fix; no plan slot)
 **Intent approved:** (pending)
 
-### Facts
+## Facts
 
 | # | Fact | Proof |
 |---|---|---|
-| F1 | `_plan_metrics` (`bin/k3dm-vectordb-metrics:382-470`) takes a plan's release from its file name (`_PLAN_FILE_RE`, `:30`, 3-part versions only, slug `[a-z0-9][a-z0-9-]*`); parents are read from `**Parent plan:**`, `**Parent:**`, `**Parents:**`, `**Status:** … child of …` (`:429-433`) and legacy `**Release:** … plan N part` (`:393-398`); `_release_order` (`:684-688`) feeds the dashboard's `$release` variable (`grafana-dashboard-bugs.yaml:64-66`) | code |
-| F2 | `make check-release-milestones` (`Makefile:1699-1714`) runs **only** `test_release_milestones_drift.py::test_release_milestones_stay_in_sync_with_roadmap`; pre-commit runs it on staged roadmap/milestones/plans changes (`.githooks/pre-commit:79-91`) in staged mode (`RELEASE_MILESTONES_STAGED=1`); "open" there means newer than the newest `vX.Y.Z` tag (`:27,38`) | code |
-| F3 | CI's pytest jobs check out with `fetch-depth: 0` (`.github/workflows/ci.yml:55,170,207`), so tags exist there | code |
-| F4 | Existing tests call `_plan_metrics(tmp_path, texts=…)` with no roadmap and no tags (`scripts/tests/bin/test_vectordb_bug_metrics.py`, about 20 tests; `scripts/tests/bin/test_dashboard_queries.py:130`); the drift test fixtures write sections with no Plans line (`test_release_milestones_drift.py:65,106,129`) | code |
-| F5 | Dashboard readers: `k3dm_plan_info`, `k3dm_plan_release_docs` (top-level plans per release), `k3dm_plan_child_docs`, `k3dm_plan_undeclared_overlaps` (`grafana-dashboard-bugs.yaml:1913-2193,3018`) | code |
-| F6 | Heading forms with a version: `Candidate milestone — vX.Y.Z` (35 incl. "(patch)"/"(special release…)"), `Candidate milestones — vA and vB` (1: v1.63.0 and v1.64.0), `Candidate major — vX.Y.Z` (2: v2.0.0, v3.0.0), `Patch release — vX.Y.Z` (4), `Candidate theme — …` (6, all ≤ v1.50.0), `Post-v3.0.0 candidate — …` (1). Two-part and `.x` versions: `v2.2`, `v2.7.x` | census |
-| F7 | Newest tag v1.50.0. Plan files for later versions: 51 (`v1.51.0` 12, `v1.52.0` 7, `v1.53.0` 1, `v1.54.0` 5, `v1.55.0` 5, `v1.56.0` 1, `v1.57.0` 1, `v1.58.0` 5, `v1.59.0` 3, `v1.60.0` 2, `v1.62.0` 1, `v1.63.0` 4, `v1.64.0` 1, `v2.0.0` 2, `v2.5.0` 1) plus 3 `v2.2-*.md`; **v1.60.0 and v1.62.0 have no section** | census |
-| F8 | In those files, parent headers are `**Parent:**` (6) — no `Parent plan`, no `Fixes` | census |
-| F9 | Some planned items have no file yet (v1.53.0: Mac workstation protection; v1.56.0: two items) | roadmap prose |
+| F1 | `_plan_metrics` (`bin/k3dm-vectordb-metrics:382-470`) takes a plan's release from its file name (`_PLAN_FILE_RE` `:30`, 3-part only; `:393` `"v"+".".join(groups()[:3])`, `:408` title strip and `:448` parent match also assume 3 parts); parents from `**Parent plan:**`, `**Parent:**`, `**Parents:**`, `**Status:** … child of …` (`:429-433`) and legacy `**Release:** … plan N part` (`:393-398`, no parent named); `_release_order` (`:684-688`) feeds `$release` (`grafana-dashboard-bugs.yaml:64-66`) | code |
+| F2 | `make check-release-milestones` (`Makefile:1699-1714`) runs only `test_release_milestones_drift.py::test_release_milestones_stay_in_sync_with_roadmap`; pre-commit runs it on staged `docs/roadmap.md`, `docs/release-milestones.json`, `docs/plans/*.md` (`.githooks/pre-commit:79-91`), staged mode `RELEASE_MILESTONES_STAGED=1`; "open" = newer than the newest `vX.Y.Z` tag (`:27,38`) | code |
+| F3 | `make test-pytest` collects only `scripts/tests/hermes` and `scripts/tests/bin/test_*.py` (`Makefile:1822`) | code |
+| F4 | `git ls-files -- 'docs/plans/*.md'` (used at `test_release_milestones_drift.py:32`) also lists 178 files under `docs/plans/archive/`; `':(glob)docs/plans/*.md'` lists none (as `.githooks/pre-commit:135` uses) | m4, 2026-12-16 |
+| F5 | CI pytest jobs use `fetch-depth: 0` (`.github/workflows/ci.yml:55,170,207`) | code |
+| F6 | Release heading forms: `Candidate milestone — vX.Y.Z` (incl. "(patch)", "(special release…)"), `Candidate milestones — vA and vB` (v1.63.0, v1.64.0), `Candidate major — vX.Y.Z` (v2.0.0, v3.0.0), `Patch release — vX.Y.Z`, two-part/`.x` milestones `v2.2` (`:1307`), `v2.7.x` (`:1500`). **Not releases:** six `Candidate theme — v2.x: …` (`:1260,1331,1550,1592,1618,1650`) and `Post-v3.0.0 candidate — …` | census; rev 2's F6 was wrong about the themes |
+| F7 | Newest tag v1.50.0. Open versions with a section: v1.51.0-v1.59.0, v1.63.0, v1.64.0, v2.0.0, v2.2.0, v2.5.0, v2.6.0, v2.7.0, v3.0.0. Open plan files: 51 versioned + 3 `v2.2-*.md`; v1.60.0 (2 files) and v1.62.0 (1) have no section; the two `v2.0.0-*.md` files are not mentioned anywhere in the roadmap | census |
+| F8 | Some planned items have no file (v1.53.0 Mac workstation protection; v1.56.0 two items) | roadmap prose |
 
-### Rules (one definition, shared by the check and the metric — a new module `scripts/lib/roadmap_plans.py`)
+## Rules (one module, `scripts/lib/roadmap_plans.py`, used by the check and the metric)
 
-1. **Versions.** `vX.Y` → `X.Y.0`; `vX.Y.x` → `X.Y.0`; `vX.Y.Z` as is. **Open** = greater than the newest `vX.Y.Z` tag.
-   No `vX.Y.Z` tag at all → the check fails with "no release tags: fetch tags (fetch-depth 0)"; the metric falls back to
-   today's file-name rule and emits `k3dm_plan_roadmap_unavailable 1`.
-2. **Release sections.** Every `### ` heading whose title before the first `:` contains one or more version tokens and does
-   not start with `Post-`; a section ends at the next `## ` or `### ` heading. A heading with two versions is one
-   section holding both.
-3. **Plans line.** In each section, for each **open** version it names, exactly one line
-   `**Plans vX.Y.Z (N of 5):** <entries>` where entries are comma-separated: a link
-   `[text](plans/<file>.md)` or `(unwritten) <title>`, or the single word `none` (N = 0). N = number of entries; entries
-   are unique; N ≤ 5 for a `.0` release. `Patch release` sections and `X.Y.N` (N ≥ 1) versions need no Plans line.
-4. **Plan file names.** One rule for check and metric: `^v\d+\.\d+(\.\d+)?-[a-z0-9][a-z0-9-]*\.md$`. A file in
-   `docs/plans/` that starts with `v<digit>` and fails it → fail ("bad plan file name").
-5. **Membership** of an open-version file, first match wins: (a) linked from a Plans line → that release; its prefix must
-   normalise to the same version, else fail "stale prefix: git mv"; (b) a child (any F1 parent form) of a plan with a
-   release → the parent's release; its prefix must match too; (c) linked from the Ordered backlog section (struck-through
-   `~~…~~` links ignored) → `backlog`, any prefix; (d) header (before the first `## `) has `**Fixes:**` with one or more
-   `docs/bugs/<file>.md` that exist → not a plan; (e) otherwise → fail "orphan plan file" / metric `unplaced`.
-   A file both on a Plans line and in the backlog → fail.
-6. **Links.** Every `](plans/<file>)` link anywhere in `docs/roadmap.md` resolves to an existing file (history links too).
-7. **Staged mode** reads the roadmap, the file list (`git ls-files`) and every file's header from the index.
+1. **Versions.** Token regex `\bv(\d+)\.(\d+)(?:\.(\d+|x))?\b`: `vX.Y` and `vX.Y.x` → `vX.Y.0`; `vX.Y.Z` as is. `v2.x`
+   (one number) is not a version token. Every release label and Plans line uses the normalised `vX.Y.Z`. **Open** =
+   greater than the newest `vX.Y.Z` tag. No such tag → the check fails "no release tags: fetch tags (fetch-depth 0)";
+   the metric emits `k3dm_plan_roadmap_unavailable{repo="…"} 1` and uses today's file-name rule for everything.
+   Roadmap present and readable: the series is `0`. No roadmap file at all (unit tests): series omitted, behaviour
+   exactly today's.
+2. **Release sections.** A `### ` heading whose text before the first `:` contains one or more version tokens and does
+   not start with `Candidate theme` or `Post-`. A section ends at the next `## ` or `### `. A heading with two versions
+   holds both. Each open version is named by exactly one section in the whole roadmap.
+3. **Plans line.** For each open `.0` version, its section holds exactly one line
+   `**Plans vX.Y.Z (N of 5):** <entries>`; the version must be one its heading names. Entries are separated by `; `:
+   a link `[text](plans/<file>.md)` (`#anchor` stripped) or `(unwritten) <title>` (no `;` in the title), or the single
+   word `none` (N = 0). N = number of entries; entries unique; N ≤ 5.
+4. **Plan file names.** One rule for check and metric: `^v\d+\.\d+(\.\d+)?-[a-z0-9][a-z0-9-]*\.md$`, applied to
+   top-level `docs/plans/*.md` files whose version is open and to every file linked from an open Plans line; a
+   `v<digit>`-named file among them that fails → "bad plan file name".
+5. **Membership**, first match wins, for every top-level `docs/plans` file that is open-versioned **or** linked from a
+   Plans line or the backlog:
+   (a) linked from a Plans line → that release; its name must carry that version (normalised), else "stale prefix:
+   git mv"; a file on two Plans lines → fail;
+   (b) linked from the Ordered backlog (spans `~~[^~\n]*~~` removed first) → `backlog`, any prefix, **for every
+   version, closed ones too** (a backlog plan never counts in a release); a file on a Plans line and in the backlog → fail;
+   (c) a child (any F1 parent form naming a file) → its parent's release (`backlog` if the parent is in the backlog),
+   and its name must carry that version; a legacy part line names no parent → its own file version;
+   (d) header (before the first `## `) has `**Fixes:**` with one or more existing `docs/bugs/<file>.md` (comma-separated)
+   → not a plan; an open **patch** version file (`vX.Y.N`, N ≥ 1) must be this kind (patches are bug-fix only);
+   (e) closed version → today's file-name rule (history unchanged);
+   (f) otherwise → fail "orphan plan file"; metric `unplaced`.
+6. **Links.** Every `](plans/<file>)` link anywhere in `docs/roadmap.md` (anchor stripped) resolves to an existing file.
+7. **Inputs.** Pure functions over (roadmap text, {top-level plan path: header text}, set of existing `docs/plans` and
+   `docs/bugs` paths, tag list). Staged mode builds them from the index: `git ls-files -- ':(glob)docs/plans/*.md'
+   ':(glob)docs/bugs/*.md'`, headers via `git cat-file --batch`; the metric from `ref` (`git show <ref>:…`, `git
+   ls-tree`), else the working tree.
 
-### Change
+## Change
 
-1. `scripts/lib/roadmap_plans.py` (new): parse sections, Plans lines, backlog, file names, membership; pure functions
-   over (roadmap text, {path: header text}, tag list).
-2. `test_release_milestones_drift.py::test_release_milestones_stay_in_sync_with_roadmap` calls it (so `make
-   check-release-milestones` and pre-commit run it; `Makefile` unchanged) and asserts no failures, listing each with its
-   fix. Existing fixtures gain Plans lines.
-3. `_plan_metrics`: when the roadmap is readable (from `ref` via `git show <ref>:docs/roadmap.md` when `ref` is set, else
-   the working tree), a plan's `release` comes from rule 5 for open versions (`backlog` and `unplaced` as values);
-   closed versions keep today's file-name rule; `**Fixes:**` files are skipped (not counted in `k3dm_plan_info_skipped`).
-   With no roadmap (all existing unit tests) behaviour is exactly today's. `_release_order`: `backlog` →
+1. `scripts/lib/roadmap_plans.py` (new), rules 1-7.
+2. `test_release_milestones_drift.py::test_release_milestones_stay_in_sync_with_roadmap` calls it and asserts no
+   failures, printing each with its fix (so `make check-release-milestones` and pre-commit run it). `_fixture_repo` also
+   copies `scripts/lib/roadmap_plans.py`; existing fixtures gain Plans lines.
+3. `.githooks/pre-commit:82`: add `docs/bugs/*.md` to the watched paths (a deleted bug doc can break a `**Fixes:**`).
+4. `_plan_metrics`: release from rule 5 (normalised labels, `backlog`, `unplaced`); `:393,408,448` normalise through the
+   module (2-part names no longer crash or lose children); `**Fixes:**` files are skipped and not counted in
+   `k3dm_plan_info_skipped`; `k3dm_plan_roadmap_unavailable{repo}` per rule 1. `_release_order`: `backlog` →
    `9999.9999.9998 backlog`, `unplaced` → `9999.9999.9999 unplaced` (`unassigned` unchanged).
-4. `docs/process/rules.md` (versioning): membership lives on the Plans line; moving a plan = edit two Plans lines and
-   `git mv` the file. CHANGELOG line.
+5. `docs/process/rules.md` (versioning): membership lives on the Plans line; moving a plan = edit two Plans lines and
+   `git mv` the file; patch files carry `**Fixes:**`. CHANGELOG line.
 
-### Prep before dispatch (Claude, docs only; the operator sees the diff)
+## Prep before dispatch (Claude, docs only; the operator sees the diff)
 
-- Plans lines for every open version (F7), from the roadmap prose; `(unwritten)` entries for F9.
-- Sections for v1.60.0 and v1.62.0 (minimal: heading + Plans line listing their files).
-- `git mv` stale files to their release's prefix with every link updated (Engineering Work Tracking, the node-tunnel
-  fault drill and its children → `v1.53.0-…`); `**Fixes:**` on `v1.51.0-fix-ask-guard-rm-guard-and-quote-escape.md`
-  (both bug docs).
-- Backlog: strike or remove entries now in a release (positions 2 and 4).
-- Run the new module from a scratch script on the prepared tree: zero failures before dispatch.
+- Plans lines for every open `.0` version in F7, from the roadmap prose, including `none` for v2.6.0, v2.7.0, v3.0.0 and
+  `(unwritten)` entries for F8.
+- v2.0.0's line lists both `v2.0.0-*.md` files explicitly (they are named nowhere today).
+- Sections for v1.60.0 and v1.62.0 (heading + Plans line listing their files).
+- `git mv` stale files with every roadmap link updated (Engineering Work Tracking, the node-tunnel fault drill and its
+  children → `v1.53.0-…`; the backlog Gemini contract verifier keeps its name — rule 5(b)).
+- `**Fixes:**` on `v1.51.0-fix-ask-guard-rm-guard-and-quote-escape.md` (both bug docs).
+- Backlog position 2 (`v1.51.0-remote-promote-3a-cloud-request-card`, now in v1.51.0) struck through.
+- A scratch run of a prototype of rules 1-7 on the prepared tree: zero failures.
 
-### Contract readers
+## Contract readers
 
 | Contract | Readers and writers |
 |---|---|
 | `**Plans vX.Y.Z (N of 5):**` line | writer: Claude at grooms and moves; readers: `roadmap_plans.py`, `_plan_metrics`, the drift test |
 | `**Fixes:**` header | writers: fix-spec authors; readers: `roadmap_plans.py`, `_plan_metrics` |
-| `release` label values `backlog`, `unplaced` | `grafana-dashboard-bugs.yaml:64-66` (`$release` via `release_order`), `:1913-2193,3018` |
-| `make check-release-milestones` | `Makefile:1699-1714`, `.githooks/pre-commit:79-91` (unchanged) |
-| plan-metric unit tests | `test_vectordb_bug_metrics.py`, `test_dashboard_queries.py:130` (unchanged; no-roadmap path) |
+| `release` label values (`vX.Y.Z` normalised, `backlog`, `unplaced`) | `grafana-dashboard-bugs.yaml:64-66,1913-2193,3018`; `scripts/tests/plugins/grafana_dashboard_bugs.bats:285,488,554`; `test_vectordb_bug_metrics.py:1040-1046` (`_release_order`) |
+| `k3dm_plan_roadmap_unavailable{repo}` | new; no reader yet |
+| `make check-release-milestones` | `Makefile:1699-1714` (unchanged), `.githooks/pre-commit:79-91` (Change 3) |
+| plan-metric unit tests | `test_vectordb_bug_metrics.py`, `test_dashboard_queries.py:130` (no-roadmap path, unchanged) |
 
-### Files
+## Files
 
 | File | Change |
 |---|---|
 | `scripts/lib/roadmap_plans.py` | new |
-| `scripts/tests/bin/test_release_milestones_drift.py` | call + fixtures + new tests |
-| `scripts/tests/lib/test_roadmap_plans.py` | new unit tests |
-| `bin/k3dm-vectordb-metrics` | Change 3 |
+| `scripts/tests/bin/test_roadmap_plans.py` | new (collected by `make test-pytest`, F3) |
+| `scripts/tests/bin/test_release_milestones_drift.py` | Change 2 + tests 14-15 |
+| `.githooks/pre-commit` | Change 3 |
+| `bin/k3dm-vectordb-metrics` | Change 4 |
 | `scripts/tests/bin/test_vectordb_bug_metrics.py` | new tests only |
-| `docs/process/rules.md`, `CHANGELOG.md` | Change 4 |
+| `docs/process/rules.md`, `CHANGELOG.md` | Change 5 |
 
-### Tests (each by this name)
+## Tests (each by this name)
 
-`scripts/tests/lib/test_roadmap_plans.py` (pure functions, inline texts):
-1. `test_versions_normalise` (`v2.2`, `v2.7.x`, `v1.63.0`; open vs closed against tags).
-2. `test_every_release_heading_form_is_a_section` (each F6 form; `Post-` excluded; section end).
-3. `test_plans_line_required_count_and_cap` (missing, two lines for one version, N ≠ entries, duplicate entry, N = 6 fails; N = 5 and `none` pass; patch section needs none).
+`scripts/tests/bin/test_roadmap_plans.py` (pure functions, inline texts):
+1. `test_versions_normalise` (`v2.2`, `v2.7.x`, `v1.63.0`; `v2.x` is not a token; open vs closed).
+2. `test_release_heading_forms` (each F6 form is a section; `Candidate theme — v2.x` and `Post-` are not; section end; an open version in two sections fails).
+3. `test_plans_line_rules` (missing; two lines for one version; version not in heading; N ≠ entries; duplicate entry; `;` splitting with a comma in an unwritten title; `#anchor`; N = 6 fails; N = 5 and `none` pass).
 4. `test_two_version_heading_needs_a_line_per_version`.
 5. `test_unwritten_entries_count_but_need_no_file`.
-6. `test_bad_plan_file_name` (`v1.53.0-Foo_bar.md` fails; unversioned names ignored).
-7. `test_stale_prefix_refused_for_plans_and_children` (control: renamed passes).
-8. `test_child_forms_inherit_parent_release` (`Parent:`, `Parent plan:`, `Parents:`, `Status … child of`, legacy part; grandchild; child of an unlisted plan is an orphan).
-9. `test_backlog_membership_and_both_refused` (struck links ignored).
-10. `test_fixes_header_exempts_only_when_valid` (in body → not exempt; missing bug doc → fail; two bugs pass).
-11. `test_orphan_plan_file_refused` (controls for each rule-5 branch).
+6. `test_bad_plan_file_name` (open `v1.53.0-Foo_bar.md` fails; closed oddly named file ignored; unversioned ignored unless linked).
+7. `test_stale_prefix_on_plans_line_and_children` (closed or unversioned file on an open Plans line fails; renamed passes).
+8. `test_child_forms` (`Parent:`, `Parent plan:`, `Parents:`, `Status … child of`, legacy part → own version; grandchild; child of a backlog plan → backlog; child of an unlisted plan → orphan).
+9. `test_backlog_membership` (struck spans ignored, including trailing text inside `~~…~~`; closed-version file in the backlog → backlog; on a Plans line and in the backlog → fail).
+10. `test_fixes_header` (in body → not exempt; missing bug doc → fail; two bugs pass; open patch file without it → fail, with it → pass).
+11. `test_orphan_plan_file` (a control for each rule-5 branch).
 12. `test_every_roadmap_plans_link_resolves`.
 13. `test_no_tags_fails_loudly`.
 
 `scripts/tests/bin/test_release_milestones_drift.py`:
-14. `test_precommit_blocks_plans_drift` (staged: `git mv` + Plans edit passes; `git mv` alone fails; file on disk only, unstaged, linked → fails; `**Fixes:**` removed in the index only → fails).
+14. `test_precommit_blocks_plans_drift` (staged: `git mv` + Plans edit passes; `git mv` alone fails; linked file on disk only fails; `**Fixes:**` removed in the index only fails; a deleted bug doc staged alone triggers the hook and fails; an archive file never counted; a 6th plan on a line fails — red on today's code).
 15. `test_real_roadmap_passes` (the repo after prep).
 
 `scripts/tests/bin/test_vectordb_bug_metrics.py`:
-16. `test_plan_release_from_roadmap` (moved file under its Plans release in `k3dm_plan_release_docs`; child inherits in `k3dm_plan_child_docs`; fix spec not a row; backlog/unplaced values and their `release_order`; roadmap read from `ref`, not a modified working tree).
-17. `test_plan_metric_without_roadmap_unchanged` (positive control for the ~20 existing tests: same output as before).
+16. `test_plan_release_from_roadmap` (moved file under its Plans release in `k3dm_plan_release_docs`; child inherits in `k3dm_plan_child_docs`; fix spec neither a row nor skipped; backlog and unplaced values with their `release_order`; `v2.2-*` file → `v2.2.0`, its child linked; closed-version plan keeps its file-name release; roadmap read from `ref`, not a modified working tree; `k3dm_plan_roadmap_unavailable` 1 with no tags, 0 when healthy, absent with no roadmap).
+17. `test_plan_metric_without_roadmap_unchanged` (positive control: byte-identical output to the pre-change code for the existing fixtures).
 
-### Acceptance
+## Acceptance
 
 ```yaml
 must:
@@ -165,27 +182,27 @@ must:
     text: Each open release's plan list is one roadmap line, and the dashboard, the check and Claude count from it.
 must_not:
   - id: PL-N1
-    text: A commit leaves a plan file outside every release list, or listed under a release its name contradicts.   # tests 7, 8, 11, 14; mutants: skip the orphan rule; skip the prefix rule; read staged headers from disk
+    text: A commit leaves a plan file outside every release list, or listed under a release its name contradicts.   # tests 7, 8, 11, 14; mutants: skip the orphan rule; skip the prefix rule for closed-prefix files; read staged headers from disk
   - id: PL-N2
-    text: The dashboard counts a moved plan, a child, a fix spec or a backlog plan under the wrong release.   # tests 16, 17; mutants: release from file name; children not inheriting; roadmap from disk instead of ref
+    text: The dashboard counts a moved plan, a child, a fix spec or a backlog plan under the wrong release.   # tests 16, 17; mutants: release from file name; children not inheriting; roadmap from disk instead of ref; backlog only for open versions
   - id: PL-N3
-    text: A release list holds more than 5 plans, or a release heading form escapes the check.   # tests 2, 3, 4; mutants: limit 6; heading regex without "milestones"
+    text: A release list holds more than 5 plans, or a release heading form escapes the check.   # tests 2, 3, 4, 14; mutants: limit 6; heading rule without "milestones"; themes treated as releases
   - id: PL-N4
-    text: A correct repository fails the check.   # test 15 and the positive controls of 3, 8-11; red on pre-fix by construction (new check)
+    text: A correct repository fails the check.   # test 15 and the positive controls of 3, 8-11
 evidence:
   - id: PL-E1
     proves: [PL-1, PL-N1, PL-N2, PL-N3, PL-N4]
     kind: offline
     intent: "On my Mac, Claude shows that a commit with a misplaced or orphan plan file is stopped with a message saying how to fix it, that our real roadmap passes, and that the plan counts come from the roadmap's plan lines."
-    command: by Claude on m4 - pytest scripts/tests/lib/test_roadmap_plans.py scripts/tests/bin/test_release_milestones_drift.py scripts/tests/bin/test_vectordb_bug_metrics.py scripts/tests/bin/test_dashboard_queries.py, make check-release-milestones, make test-pytest, make lint-python, pre-fix red, the named mutants
+    command: by Claude on m4 - pytest scripts/tests/bin/test_roadmap_plans.py scripts/tests/bin/test_release_milestones_drift.py scripts/tests/bin/test_vectordb_bug_metrics.py scripts/tests/bin/test_dashboard_queries.py, bats scripts/tests/plugins/grafana_dashboard_bugs.bats, make check-release-milestones, make test-pytest, make lint-python, pre-fix red, the named mutants
   - id: PL-E2
     proves: [PL-1]
     kind: live
     intent: "After the hub update, the release tracking dashboard shows the same plan counts as the roadmap's plan lines: v1.51.0 5, v1.52.0 5, v1.53.0 3 written plus 1 unwritten."
     command: after make hub-deploy, Claude reads sum by (release) (k3dm_plan_release_docs) from hub Prometheus read-only and compares with the Plans lines (written entries only)
 interface:
-  - docs/roadmap.md "**Plans vX.Y.Z (N of 5):**" line per open release version
-  - "**Fixes:** docs/bugs/<file>.md" header for fix specs in docs/plans
+  - docs/roadmap.md "**Plans vX.Y.Z (N of 5):**" line per open .0 release version
+  - "**Fixes:** docs/bugs/<file>.md" header (fix specs; required for open patch-version files)
   - scripts/lib/roadmap_plans.py
-  - k3dm_plan_info / k3dm_plan_release_docs release values "backlog", "unplaced"; k3dm_plan_roadmap_unavailable
+  - release label values normalised vX.Y.Z, "backlog", "unplaced"; k3dm_plan_roadmap_unavailable{repo}
 ```
