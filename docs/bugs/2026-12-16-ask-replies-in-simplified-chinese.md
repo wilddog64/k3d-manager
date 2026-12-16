@@ -1,11 +1,11 @@
 # /ask replies in Simplified Chinese; the operator and the tw-stock customer read Traditional (zh-TW)
 
-**Status:** OPEN — captured 2026-12-16 by Claude; fix spec below
+**Status:** LANDED `8762c4a6` 2026-12-16 — offline verified (ZT-E1); live check ZT-E2 after the next hub promote
 **Priority:** P3
 **Introduced by:** pre-existing (no /ask prompt names a Chinese script)
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-12-16
+**Waiting on:** hub promote — since 2026-12-16
 **Prior art:** none found (`grep -rliE "simplified|zh-TW|traditional chinese" docs/bugs docs/issues`, 2026-12-16)
 **Approval:** operator, 2026-12-16: "can we have claude use TW chinese?"; then "same for gemini and codex" — fix now, outside triage. Then "can we make it denpends on OS setting or when I prefer what" → policy answer (verbatim choice): "Setting + ask wins (Recommended)" — a hub setting picks the script (default zh-TW); a question that asks for the other script wins for that reply.
 
@@ -19,6 +19,7 @@ and the tw-stock customer use Traditional Chinese as written in Taiwan.
 
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch` · **Release:** v1.51.0 (bug fix; no plan slot)
 **Intent approved:** operator, 2026-12-16
+**Scope exception:** operator "Yes", 2026-12-16 — land with `docs/howto/slack-slash-commands.md` (the Change 4 guide, not named by path) and `docs/architecture/webhook-server.md` (generated table).
 **Intent approval words:** "approved" (ZT-E1 and ZT-E2 as written below, sent in chat verbatim)
 
 ## Facts
