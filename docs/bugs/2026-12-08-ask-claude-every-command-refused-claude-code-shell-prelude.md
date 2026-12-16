@@ -154,3 +154,92 @@ pinned version exactly (strict, not a looser pattern); (2) **pin child spec** (e
 - `make hub-claude-upgrade VERSION=<v>` installs on m5 only a version m4 has proven, and can move back to the previous pin;
 - m5's automatic updates are turned off (Claude Code's own updater and/or the Homebrew `@latest` cask — the spec finds
   which one moved m5 to 2.1.347 on 2026-12-14).
+
+## Fix spec — rm-guard prelude (rev 1, Claude, 2026-12-16)
+
+**Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch`
+**Risk:** medium (the wrapper is the /ask security boundary: it decides which text is Claude Code boilerplate and which is the command to run)
+**Intent approved:** pending
+**Open question Q1 (operator):** accept the rm-guard block of **2.1.347 and 2.1.348** (both captured today; m4 already runs 2.1.348, so the m4-canary flow will want it next — recommended), or **2.1.347 only** (the hub's version; 2.1.348 gets its own fix when the hub moves)?
+
+### Change (`bin/k3dm-ask-bash`, `_ask_cc_re` at :56-57 and the match at :58-66 only)
+
+1. After the `unsetenv` group and before `eval`, `_ask_cc_re` accepts **one optional** rm-guard block in exactly one of the
+   captured forms (`scripts/tests/fixtures/claude-code-2.1.347-prelude.txt`, and per Q1 `…-2.1.348-prelude.txt`), with
+   the guard directory `G` matching `/[A-Za-z0-9._/+-]+/\.claude/rm-guard/[0-9a-f]{32}`:
+   - 2.1.347: `{ { \builtin test -x G/rm && \builtin test -r G/rm && \builtin test -x /bin/sh && \builtin export PATH=G"${PATH:+:$PATH}" && \builtin shopt -s checkhash; } 2>/dev/null || :; } && `
+   - 2.1.348: `{ { \builtin test -x G/rm && PATH="/bin:${PATH-}" G/rm -f >/dev/null && \builtin test -x /bin/sh && \builtin export PATH=G"${PATH:+:$PATH}" && \builtin shopt -s checkhash; } 2>/dev/null || :; } && `
+   Nothing else is optional or loosened; every other byte of the regex stays as it is.
+2. **Same directory everywhere:** after the match, every `G` occurrence in the block must be the identical string
+   (bash ERE has no back-references, so compare the captured occurrences); otherwise the prelude is refused whole.
+3. **Inner command index:** adding groups shifts `BASH_REMATCH`; the inner command must still be the `eval '…'` body
+   (today `BASH_REMATCH[4]`). Name the index in one variable and test it (P4 and new tests decode exactly).
+4. The block's effects never run: the wrapper already discards the prelude and runs only the inner command; the guard's
+   `rm` is not executed and `PATH` is not changed (test P11).
+5. The 2.1.337/2.1.339 preludes (no block) keep working unchanged (P1-P8 stay green, untouched).
+
+## Files
+
+| File | Change |
+|---|---|
+| `bin/k3dm-ask-bash` | Change 1-4 (lines 56-66 only) |
+| `scripts/tests/fixtures/claude-code-2.1.347-prelude.txt`, `scripts/tests/fixtures/claude-code-2.1.348-prelude.txt` | new; written by Claude from the 2026-12-16 captures (do not edit) |
+| `scripts/tests/bin/ask_bash_scope.bats` | tests P9-P13 below; P1-P8 unchanged |
+
+## New tests (`scripts/tests/bin/ask_bash_scope.bats`, after P8; add a `cc_prelude_v <version> <cmd>` helper like `cc_prelude`)
+
+- **P9** `2.1.347 rm-guard prelude records and runs the inner command`: as P1 with the 2.1.347 fixture → output
+  `KUBECTL_STUB get pods -n cicd`, one `allowed` log line, no `builtin` or `rm-guard` text in the log. Red on pre-fix.
+- **P10** `2.1.348 rm-guard prelude records and runs the inner command` (if Q1 accepts 2.1.348; else assert it is refused
+  whole, one `blocked` line). Red on pre-fix for the accept case.
+- **P11** `rm-guard block effects never run`: a fake guard directory under `$TEST_ROOT/.claude/rm-guard/<32 hex>/` whose
+  `rm` touches a canary; build the 2.1.347 prelude with that directory and inner `echo "$PATH"`; first prove with plain
+  `/bin/bash -c` that the canary appears (2.1.348 form) and the printed PATH starts with the guard dir (positive
+  control); then through `ask_bash`: canary absent, printed PATH does not start with the guard dir.
+- **P12** `tampered rm-guard blocks are refused whole` (each case: status 1, one `blocked` line, canary absent):
+  (a) the three `G` paths differ; (b) hash not 32 lowercase hex; (c) `; touch $TEST_REPO/canary` inside the block;
+  (d) `export PATH=/tmp/evil"${PATH:+:$PATH}"` (dir not under `.claude/rm-guard`); (e) the block twice;
+  (f) the block placed before the `unsetenv` group; (g) `|| touch …canary` replacing `|| :`.
+- **P13** `quoted inner command through the rm-guard prelude is decoded exactly`: as P4 with the 2.1.347 fixture
+  (`echo 'a b'` → `a b`).
+
+## What NOT to do
+
+- Do not loosen any other part of `_ask_cc_re`, add a wildcard for "any block", or execute any part of the prelude.
+- Do not edit the fixture files or P1-P8.
+- Do not change the sandbox, scope checks or the command log format.
+
+## Contract readers
+
+`_ask_cc_re` is read only by `bin/k3dm-ask-bash:58-66` (grep `_ask_cc_` in `bin/`, `scripts/`). Writer of the prelude:
+Claude Code (external, versions 2.1.337/339/347/348 captured). Readers of the wrapper's behaviour: `scripts/lib/webhook/agent.py`
+(sets it as the /ask claude child's `SHELL`/`CLAUDE_CODE_SHELL`), `scripts/tests/bin/ask_bash_scope.bats`,
+`ask_bash_network.bats`, `ask_kubeconfig.bats`, `fix_targets.bats`, `scripts/tests/lib/webhook.bats` (must stay green).
+
+## Acceptance
+
+```yaml
+interface:
+  - bin/k3dm-ask-bash -c [-l] <claude-code-prelude>  (exit status, stdout, ask-commands.log line)
+must:
+  - id: M1
+    text: A command Claude Code 2.1.347 sends through /ask (and 2.1.348 per Q1) runs, within the existing scope checks and sandbox, and is logged as the command itself.
+must_not:
+  - id: N1
+    text: A prelude whose rm-guard block is altered (other path, extra command, other PATH, duplicated, moved) runs anything.   # red on pre-fix? no — pre-fix refuses all; guarded by mutants
+  - id: N2
+    text: Any part of the rm-guard block takes effect (its rm runs or PATH changes).   # guarded by P11 mutants
+  - id: N3
+    text: A 2.1.347 command is refused.   # red on pre-fix: P9
+evidence:
+  - id: E1
+    kind: offline
+    proves: [M1, N1, N2, N3]
+    command: by Claude on m4 - ask_bash_scope.bats and the other four suites under bash 5 and bash 3.2, pre-fix red (P9, P10, P13), one mutant per must_not (accept any block body; drop the same-directory check; run the prelude instead of the inner command; wrong BASH_REMATCH index)
+    intent: "On my Mac, Claude feeds the /ask guard the exact command wrapping that today's Claude Code sends, captured on the hub and on m4. Before the fix every command is refused; after it, the real command runs and is logged, while altered or extra pieces in the new wrapping are still refused and nothing in the wrapping itself ever runs."
+  - id: E2
+    kind: live
+    proves: [M1]
+    command: after the operator's next hub promote, the operator runs one /ask that needs a repo read (for example "which bug doc covers the plans table?"); Claude reads the job's ask-commands.log read-only
+    intent: "After the next hub update, you ask /ask a question that needs it to look something up in the repo; it runs its commands and answers, and its command log shows them as allowed."
+```
