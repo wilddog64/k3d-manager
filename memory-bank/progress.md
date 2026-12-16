@@ -1,4 +1,5 @@
 - 2026-12-15 — promote 3a child b: 8 hollow tests found at verify; correction round 2 running.
+- 2026-12-16 14:5x PST — session resumed; session crons re-created/added: macOS reminder 9772a7c8 (Thu 13:52), Taiwan-open nudge 6d3f73a1 (16:50 today), groom/triage + Codex credit 295463f5 (Sun 12-20 13:50). Codex 95% hook and deploy-key calendar event confirmed.
 - 2026-12-16 15:10 PST — Session handoff written; prior handoff archived to memory-bank/archive/activeContext-2026-12-16.md.
 - 2026-12-16 05:40Z — tw-stock PC-E2 live check INCONCLUSIVE (read-only): fix deployed and log clean, row unreadable with deployer RBAC; exchange close 36866.52; not marked; operator to read row in Grafana.
 - 2026-12-15 — zshdotfiles #22 merged; P3 captured: webhook redacts non-secret usernames/realm in Slack.
