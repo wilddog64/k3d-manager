@@ -158,3 +158,4 @@ interface:
 
 **Q1. Rotation reminder:** a calendar reminder each 2026-12-16 anniversary (recommended; first 2027-12-16), or only the
 README's event triggers?
+**Answer (operator, 2026-12-16):** "3. yes" — yearly reminder. Created by Claude: Google Calendar "Rotate tw-stock demo VM deploy key", yearly from 2027-12-16 10:00 PST, popup 10 min.

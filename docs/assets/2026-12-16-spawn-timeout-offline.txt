@@ -1,0 +1,33 @@
+# Webhook spawn timeout fix — offline verification, Claude, m4, 2026-12-16
+landed 47278c06 (worker commit b4768cea, merged onto the branch head with child b before regenerating docs)
+
+## Diff review: matches spec rev 2 Change steps a-e; files proc.py + new test file; generated docs line (approved out of scope)
+
+## Pre-fix red and mutants (PYTHONDONTWRITEBYTECODE=1, __pycache__ cleared each, restore by sha256)
+fixed proc.py 6286fab32a283171
+PRE-FIX RED   test_timeout_bounds_term_ignoring_child              1 failed in 10.07s
+PRE-FIX RED   test_timeout_kills_group_member_that_ignores_term    1 failed in 1.10s
+PRE-FIX RED   test_timeout_term_honouring_child_returns_promptly   1 failed in 1.12s
+PRE-FIX green test_normal_exit_unchanged                           1 passed in 0.13s
+PRE-FIX green test_normal_exit_leaves_background_child             1 passed in 0.14s
+KILLED   X1 no SIGKILL                  1 failed in 7.20s
+KILLED   X2 step b blocking             1 failed in 10.07s
+KILLED   X3 step d blocking             1 failed in 10.07s
+KILLED   X4 pid not group               1 failed in 3.23s
+KILLED   X5 rc not forced               1 failed in 1.23s
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/s/762502298325/scratchpad/mutants_a.py", line 35, in <module>
+    assert open(P).read().count(new) == n
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError
+fixed proc.py 6286fab32a283171
+KILLED   X6 SIGKILL at once             1 failed in 1.21s
+KILLED   X7 group kill on normal exit   1 failed in 0.15s
+restored 6286fab32a283171 == 6286fab32a283171
+
+## Suites (clean env)
+new + test_proc_spawn_fallback: 12 passed
+callers (test_webhook_*, bug_tally, redact, acceptance_live, cloud_bridge, proc tests): 1303 passed
+after merge with child b: 227 passed (timeout, bridge, promote, docs drift)
+make lint-python: all checks passed
+land gate: PASS
