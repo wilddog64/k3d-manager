@@ -3,7 +3,7 @@
 **Status:** OPEN — recurred 2026-12-16 (Claude Code 2.1.347 prelude not matched); was LIVE-VERIFIED — fix 44cb7e5a; live 2026-12-08 on hub 4c801d4d (Slack asks, logs read by Claude)
 **Live evidence:** 2026-12-08 · run ac4d15b2 · env hub-m5-air-deploy/hub-4c801d4d · scenario slack-ask-pods-in-cicd · commit 4c801d4d · proves E2
 **Fix commit:** 44cb7e5a
-**Waiting on:** investigation — since 2026-12-16
+**Waiting on:** dispatch — since 2026-12-16 (specs to write: wrapper fix + m4-canary pin)
 **Priority:** P2 (`/ask claude` runs no command; workaround `/ask gemini`). Enabling work for the v1.49.0 /ask audit P1: its live E2-E4 cannot pass until Claude can run a command.
 **Introduced by:** pre-existing (since the wrapper became the claude child's `SHELL`; 592b6e29 kept the same behaviour by pinning `CLAUDE_CODE_SHELL`)
 **Should have been caught by:** live check (no live check ever ran a command through `/ask claude` and checked that it ran)
@@ -139,3 +139,18 @@ source <home>/.claude/shell-snapshots/snapshot-bash-N-ID.sh 2>/dev/null || true 
 `PATH="/bin:${PATH-}" <home>/.claude/rm-guard/<hash>/rm -f >/dev/null` instead of `\builtin test -r <…>/rm`.
 
 Cause: Claude Code's new **rm-guard** block (`{ { … export PATH=<home>/.claude/rm-guard/<hash>"${PATH:+:$PATH}" && \builtin shopt -s checkhash; } 2>/dev/null || :; }`) now sits between the `unsetenv` group and `eval`; `_ask_cc_re` (`bin/k3dm-ask-bash:57`) expects `eval` right after `unsetenv`. The block changed between two consecutive versions (2.1.347 → 2.1.348), so a pattern written for one version can break on the next: the operator is asked whether to pin the hub's Claude Code (2026-12-16).
+
+### Operator decision, 2026-12-16: pin the hub's Claude Code, m4 as the canary
+
+Operator, verbatim: "are you able to aware of your upgrade? if you can then we can build this into hub-deploy and only
+deploy claude to m5 when we want to" and "the other solution is as I operate Claude on m4. so whenver I upgrade it, you
+can detect it then bind that into hub-deploy so we can decide when we want to have m5 upgrade".
+
+Direction for the fix (two specs, next session): (1) **wrapper fix** — `_ask_cc_re` accepts the rm-guard block of the
+pinned version exactly (strict, not a looser pattern); (2) **pin child spec** (enabling work, no release slot):
+- the repo records the hub's pinned Claude Code version; `hub-deploy` refuses when m5's installed version differs;
+- m4 is the canary: a session-start check notices a new `claude --version` on m4, runs the prelude probe against the
+  wrapper there, and records version, pass/fail and the captured prelude; Claude reports it at session start;
+- `make hub-claude-upgrade VERSION=<v>` installs on m5 only a version m4 has proven, and can move back to the previous pin;
+- m5's automatic updates are turned off (Claude Code's own updater and/or the Homebrew `@latest` cask — the spec finds
+  which one moved m5 to 2.1.347 on 2026-12-14).
