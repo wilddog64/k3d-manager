@@ -1,12 +1,13 @@
 # Bug: release tracking dashboard counts child specs as plans and shows no plan dependencies
 
-**Status:** OPEN — capture
+**Status:** LANDED — `fdfe7229`, 2026-12-16 (Luna `plans-table-luna`, verified by Claude: pre-fix red 13/13, mutants N1-N5 killed, real plans 511 rows no duplicates; `docs/assets/2026-12-16-plans-table-offline.txt`); live check E2 after the next hub promote
+**Fix commit:** `fdfe7229`
 **Priority:** P2 (raised 2026-12-16: the table asks the operator to approve dispatches that do not exist)
 **Classified:** P3 by gemini-4-argon-medium, 2026-11-29 — Cosmetic and hygiene issue in release tracking dashboard metrics; child specs overcount plans and plan dependencies are unparsed, with no runtime or functional impact.
 **Introduced by:** pre-existing (child-spec header conventions drifted from what the parser reads)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
-**Waiting on:** fix running — since 2026-12-16
+**Waiting on:** live check — since 2026-12-16
 **Branch:** `k3d-manager-v1.51.0`
 **Triage:** carry → v1.51.0, fix now — operator, 2026-12-16 ("I think that this dashboard has been long in this state. I'd like it to be fixed quickly, maybe in this release instead of push off"); earlier: patch → v1.50.2 (2026-12-13), v1.48.0 — not fixed in either
 **Prior art:** `docs/bugs/2026-11-19-plan-dashboard-counts-child-specs-as-plans.md` (by name, 2026-12-16) — LANDED d1bc155f, added the `Parent plan:` and `plan N part` forms this doc extends; vector search not run (k3d context absent)

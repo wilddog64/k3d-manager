@@ -1,0 +1,28 @@
+# Plans table fix — offline verification, Claude, m4, 2026-12-16
+landed fdfe7229 (Luna plans-table-luna, 3 runs: initial + 2 corrections)
+
+## Suites (clean env)
+pytest test_vectordb_bug_metrics.py + test_dashboard_queries.py: 168 passed (run 2); 163 vectordb after correction 2
+bats grafana_dashboard_bugs.bats: 49/49 bash 5, 49/49 bash 3.2
+make lint-python: clean (Claude removed unused order_label)
+
+## Pre-fix red: 13 new tests fail on HEAD bin + dashboard; 2 green by design (finished-parent and operator-decision controls); 3 existing tests changed as spec requires (Parent plan child row; n/a under blocker)
+
+## Mutants (PYTHONDONTWRITEBYTECODE=1, pycache cleared, sha256 restore)
+KILLED N1 children counted as release plans | 1 failed in 0.71s
+KILLED N2 parent with all children landed not rolled up | 1 failed in 0.65s
+KILLED N3 pending intent read as approved | 1 failed in 0.63s
+KILLED N4 waiting-on ignored | 1 failed in 0.36s
+SURVIVED N5 bug-doc parent hides the row (treated as child of next token) | 1 passed in 0.33s
+restored 478e41df632538b5
+SURVIVED N5b every token on a Parent line is a parent candidate (sibling after a bug-doc parent) | 1 passed in 0.35s
+KILLED (hang, 60 s timeout) N5c cycle not broken (rows on a cycle)
+restored 478e41df632538b5
+KILLED N5b every token on a Parent line is a parent candidate (sibling after a bug-doc parent) | 1 failed in 0.36s
+KILLED (hang, 60 s timeout) N5c cycle not broken (rows on a cycle)
+restored 478e41df632538b5
+N5a (docs/bugs check removed) equivalent: bug filenames never match the vX.Y.Z plan pattern
+
+## Real plans (all docs/plans): 519 plan files → 511 rows + 8 v1.45.0 'plan N part' folded, no duplicates; v1.51.0 rows equal the test 14 table
+
+## External behaviour: Grafana 11.4.0 (chart 67.9.0 → grafana 8.8.* → 11.4.x) reducer.ts:65-84 sortBy maps displayed columns only → sortBy transformation (sortBy.ts) before organize
