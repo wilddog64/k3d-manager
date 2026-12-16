@@ -5,7 +5,7 @@
 **Introduced by:** pre-existing (no /ask prompt names a Chinese script)
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
-**Waiting on:** intent approval — since 2026-12-16
+**Waiting on:** dispatch — since 2026-12-16
 **Prior art:** none found (`grep -rliE "simplified|zh-TW|traditional chinese" docs/bugs docs/issues`, 2026-12-16)
 **Approval:** operator, 2026-12-16: "can we have claude use TW chinese?"; then "same for gemini and codex" — fix now, outside triage. Then "can we make it denpends on OS setting or when I prefer what" → policy answer (verbatim choice): "Setting + ask wins (Recommended)" — a hub setting picks the script (default zh-TW); a question that asks for the other script wins for that reply.
 
@@ -18,7 +18,7 @@ and the tw-stock customer use Traditional Chinese as written in Taiwan.
 ## Fix spec (rev 2, 2026-12-16, Claude; intents pending)
 
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch` · **Release:** v1.51.0 (bug fix; no plan slot)
-**Intent approved:** (pending)
+**Intent approved:** operator, 2026-12-16 — "approved" (ZT-E1 and ZT-E2 as written below, sent in chat verbatim)
 
 ### Facts
 
