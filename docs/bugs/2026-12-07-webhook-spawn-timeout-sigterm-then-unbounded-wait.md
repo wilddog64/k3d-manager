@@ -91,7 +91,7 @@ paths (`lifecycle.py:165-193`) and are not affected. Recommendation: **no**, tim
 leftover background process (the bug's second paragraph) goes to a follow-up that applies the group kill only to agent
 spawns (`agent.py:392`), and this bug doc stays open for it. If the answer is yes, M2 and test 5 flip.
 
-### Files
+## Files
 
 | File | Change |
 |---|---|
@@ -144,7 +144,7 @@ Shared rules for every test:
 | X6 | SIGKILL sent at once (no SIGTERM, no grace) | 7 |
 | X7 | group SIGKILL also on normal exit | 5 |
 
-### Contract readers
+## Contract readers
 
 The signature and the `(rc, output, timed_out)` tuple are unchanged; only `rc` on a timeout changes (`0` → `124`). Every
 caller reads `timed_out` before or alongside `rc` (grep `_spawn_capture_text(`, 2026-12-15; confirmed independently by
