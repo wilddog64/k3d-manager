@@ -46,24 +46,35 @@ The polling `os.waitpid(child_pid, os.WNOHANG)` returns `(0, 0)` while the child
 and the result of the final blocking `waitpid` is thrown away. Every caller checks `timed_out` before `rc` (grep below), so
 no caller misreads it today, but the tuple is wrong.
 
-## Fix spec (rev 1, Claude, 2026-12-15)
+## Fix spec (rev 2, Claude, 2026-12-15; rev 1 reviewed blind by Neon and Fable)
 
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch`
 **Risk:** low (one helper; same signature and return tuple; normal-exit path unchanged)
+**Reviews:** `docs/reviews/2026-12-15-spawn-timeout-spec-rev1-fable.md` (Fable), Neon run `review-spawn-timeout-neon`;
+both "ready after fixes"; all findings folded in (table at the end).
 **Intent approved:** pending
 
 ### Change (`scripts/lib/webhook/proc.py`, `_spawn_capture_text` only)
 
-1. Add a module constant `_KILL_GRACE_SECONDS = 2`.
-2. Replace the timeout branch (`:63-72`): `killpg(child_pid, SIGTERM)`; poll `waitpid(child_pid, WNOHANG)` every 0.1 s
-   for up to `_KILL_GRACE_SECONDS`; if the child has not been reaped, `killpg(child_pid, SIGKILL)` and poll again for up
-   to `_KILL_GRACE_SECONDS`; then return whatever was reaped. `ProcessLookupError`/`OSError` from `killpg` and
-   `ChildProcessError` from `waitpid` are ignored as today. The call never blocks without a bound.
-3. After the child is reaped on the timeout path, also send `SIGKILL` to the group once (ignore errors), so a member that
-   ignored SIGTERM does not outlive the call.
-4. On a timeout the returned `rc` is `124`, whatever status was reaped. A child that exits by itself before the deadline
+1. Add a module constant `_KILL_GRACE_SECONDS = 2`. New wait loops use `time.monotonic()`; the existing main deadline
+   (`:51,54`) also moves to `time.monotonic()`.
+2. Replace the timeout branch (`:63-72`) with exactly this order:
+   a. `killpg(child_pid, SIGTERM)`.
+   b. Poll `waitpid(child_pid, WNOHANG)` every 0.1 s for up to `_KILL_GRACE_SECONDS`. A `ChildProcessError` ends the wait
+      as reaped.
+   c. `killpg(child_pid, SIGKILL)` **always**, whether or not the leader was reaped in b, so a group member that ignored
+      SIGTERM does not outlive the call.
+   d. If the leader is not reaped yet, poll again as in b for up to `_KILL_GRACE_SECONDS`.
+   e. If it is still not reaped, give up waiting: write one warning line to stderr and return. The call never blocks
+      without a bound.
+   `ProcessLookupError`/`OSError` from `killpg` is ignored at every step, as today.
+3. On a timeout the returned `rc` is `124`, whatever status was reaped. A child that exits by itself before the deadline
    keeps today's rc rules (`WEXITSTATUS`, `-WTERMSIG`, else 1).
-5. Normal exit (child finished before the deadline): **unchanged** pending open question Q1.
+4. Normal exit (child finished before the deadline): **unchanged** (Q1).
+
+Pid reuse (Neon finding): step c may run after the leader was reaped. A process group id stays reserved while any member
+lives, and an empty group answers `ESRCH`, which is ignored. Hitting another program would need the pid to wrap and be
+reused as a new group leader within microseconds; accepted as negligible (Fable agrees).
 
 ### Open question (policy, asked of the operator before the spec is finished)
 
@@ -82,66 +93,99 @@ spawns (`agent.py:392`), and this bug doc stays open for it. If the answer is ye
 
 | File | Change |
 |---|---|
-| `scripts/lib/webhook/proc.py` | Change 1-4 |
-| `scripts/tests/bin/test_webhook_proc_timeout.py` | new, tests 1-5 |
+| `scripts/lib/webhook/proc.py` | Change 1-3 |
+| `scripts/tests/bin/test_webhook_proc_timeout.py` | new, tests 1-7 |
+| `scripts/tests/bin/test_proc_spawn_fallback.py` | existing, unchanged; calls the helper on the timeout path (`:132`), must stay green |
 
 ### New tests (`scripts/tests/bin/test_webhook_proc_timeout.py`, pytest)
 
-Each call runs in a daemon thread joined with a watchdog (`join(10)`), and the test asserts the thread finished, so a hang
-is a failure, never a stuck suite. Children are `["/bin/bash", "-c", <script>]`, `timeout=1`. Each test kills its own
-leftovers by process group in a `finally`.
+Shared rules for every test:
+- Each call runs in a daemon thread joined with a watchdog (`join(10)`); the test asserts the thread finished, so a hang
+  is a failure, never a stuck suite.
+- The child's pid is recorded by wrapping `proc.os.posix_spawn` with a recorder that stores the returned pid (pattern:
+  `test_proc_spawn_fallback.py:37-47`). With `cwd` unset the pid is also the process group id.
+- "Group gone" is checked with a poll helper `_wait_group_gone(pgid, 2.0)`: every 0.05 s call `os.killpg(pgid, 0)`;
+  only `ProcessLookupError` counts as gone; `PermissionError` (a killed member still a zombie on macOS) counts as not yet
+  gone (pattern: `test_proc_spawn_fallback.py:18-32`).
+- Children are `["/bin/bash", "-c", <script>]`. A child that must ignore SIGTERM first writes a readiness file
+  (`READY`, under `tmp_path`, passed via `env`), and the test asserts the file exists after return, so the test cannot
+  pass because the trap was not set yet.
+- `finally`: `os.killpg(pid, SIGKILL)` (ignore errors), reap with the real `waitpid`, re-join the thread.
+- `G` below is `_KILL_GRACE_SECONDS`.
 
-1. `test_timeout_bounds_term_ignoring_child`: child `trap '' TERM; sleep 30`. Asserts: the call returns within
-   `1 + 2 * _KILL_GRACE_SECONDS + 1` s; `timed_out is True`; `rc == 124`; afterwards `os.killpg(pid, 0)` raises
-   `ProcessLookupError` (find the pid by having the child print `$$` first and reading it from the output).
-2. `test_timeout_kills_group_member_that_ignores_term`: child `(trap '' TERM; exec sleep 30) & echo $$; sleep 30`.
-   Asserts: returns in bound; `timed_out is True`; no process remains in the group (`os.killpg(pid, 0)` raises
-   `ProcessLookupError`).
-3. `test_timeout_term_honouring_child_returns_promptly` (positive control for 1): child `sleep 30`. Asserts: returns in
-   under `1 + _KILL_GRACE_SECONDS` s, `timed_out is True`, `rc == 124`.
-4. `test_normal_exit_unchanged`: child `echo hi; exit 3`. Asserts: `rc == 3`, `"hi" in output`, `timed_out is False`,
-   returns in under 1 s.
-5. `test_normal_exit_leaves_background_child` (pins Q1's "no"): child `(exec sleep 30) & echo $$; exit 0`. Asserts:
-   `timed_out is False`, and the group still exists right after return (`os.killpg(pid, 0)` does not raise); the
-   `finally` then kills it.
+1. `test_timeout_bounds_term_ignoring_child`: `timeout=1`; child `trap '' TERM; : > "$READY"; sleep 30`. Asserts: returns
+   within `1 + 2*G + 1` s; `timed_out is True`; `rc == 124`; `_wait_group_gone` true.
+2. `test_timeout_kills_group_member_that_ignores_term`: `timeout=1`; child
+   `(trap '' TERM; : > "$READY"; exec sleep 30) & sleep 30`. Asserts: returns in bound; `timed_out is True`;
+   `_wait_group_gone` true.
+3. `test_timeout_term_honouring_child_returns_promptly` (positive control for 1): `timeout=1`; child `sleep 30`. Asserts:
+   returns in under `1 + G + 1` s; `timed_out is True`; `rc == 124`.
+4. `test_normal_exit_unchanged`: `timeout=10`; child `echo hi; exit 3`. Asserts: `rc == 3`, `"hi" in output`,
+   `timed_out is False`, returns in under 5 s.
+5. `test_normal_exit_leaves_background_child` (pins Q1's "no"): `timeout=10`; child `(exec sleep 30) & exit 0`. Asserts:
+   `timed_out is False`, and right after return `os.killpg(pid, 0)` does not raise.
+6. `test_timeout_bounded_when_kill_has_no_effect`: `timeout=1`; child `sleep 30`; `proc.os.killpg` replaced by a
+   recorder that records the signal and does nothing. Asserts: returns within `1 + 2*G + 1` s; `timed_out is True`;
+   `rc == 124`; recorded signals start `[SIGTERM, SIGKILL]`. Cleanup uses the real `killpg` and `waitpid`.
+7. `test_timeout_gives_term_handler_its_grace`: `timeout=1`; child `trap 'echo cleaned; exit 0' TERM; sleep 30 & wait`.
+   Asserts: `"cleaned" in output`; `rc == 124`; returns in under `1 + G + 1` s.
+
+### Mutants (one per must_not and per pin; each applied with a counted string replace, run against its named test)
+
+| Id | Change in `proc.py` | Named test |
+|---|---|---|
+| X1 | no SIGKILL step (c removed) | 1 |
+| X2 | step b replaced by blocking `os.waitpid(child_pid, 0)` | 1, 6 |
+| X3 | step d replaced by blocking `os.waitpid(child_pid, 0)` | 6 |
+| X4 | `killpg` replaced by `os.kill` (pid only) | 2 |
+| X5 | rc not forced to 124 on timeout | 3 |
+| X6 | SIGKILL sent at once (no SIGTERM, no grace) | 7 |
+| X7 | group SIGKILL also on normal exit | 5 |
 
 ### Contract readers
 
 The signature and the `(rc, output, timed_out)` tuple are unchanged; only `rc` on a timeout changes (`0` → `124`). Every
-caller reads `timed_out` before or alongside `rc` (grep `_spawn_capture_text(`, 2026-12-15):
-`bin/k3dm-webhook:167,441,460,526,536,547,578,2179`; `bin/k3dm-cloud-request:27`; `bin/k3dm-cloud-bridge:298,452`;
-`scripts/lib/webhook/auth.py:24,41`; `bug_count.py:90,122,129`; `agent.py:132,392`; `lifecycle.py:81,160,161`;
-`status.py:140,490` (via `vault_status.collect`, which checks `timed_out` first, `vault_status.py:48,115,119`);
-`smoke.py:65`. Test stubs replace the function (`scripts/lib/acceptance/live.py:63-79`) and are unaffected.
-No writer besides `proc.py`.
+caller reads `timed_out` before or alongside `rc` (grep `_spawn_capture_text(`, 2026-12-15; confirmed independently by
+Neon and Fable): `bin/k3dm-webhook:167,441,460,526,536,547,578,2179`; `bin/k3dm-cloud-request:27`;
+`bin/k3dm-cloud-bridge:298,452`; `scripts/lib/webhook/auth.py:24,41`; `bug_count.py:90,122,129`; `agent.py:132,392`;
+`lifecycle.py:81,160,161`; `status.py:140,490` (via `vault_status.collect`, which checks `timed_out` first, about
+`vault_status.py:47,112-121`); `smoke.py:65`. Indirect rc reader: `status.py:549-565` (`include_exit_code=True`, checks
+`timed_out` first). Visible change: the log line at `agent.py:136-137` reads `rc=124 timed_out=True` instead of `rc=0`.
+`scripts/lib/acceptance/live.py:63-79` replaces the function at acceptance runtime and is unaffected. No writer besides
+`proc.py`.
 
 ### What NOT to do
 
 - Do not change the normal-exit path, the signature, the spawn flags or the output capture.
 - Do not use `subprocess` (the module exists to avoid `fork()` on macOS, `proc.py:17-19`).
 - Do not touch any caller.
+- Do not touch the two other copies of this pattern, `scripts/lib/webhook/lifecycle.py:186-194` (`_run_make_target._wait`)
+  and `bin/k3dm-webhook:1638-1646` (`_posix_spawn_capture`): they are captured separately.
+- Do not change `proc.py` to make a test's group check pass; if `_wait_group_gone` fails on correct code, report it.
 
 ## Acceptance
 
 ```yaml
 must:
   - id: M1
-    text: A spawned command that outlives its timeout and ignores SIGTERM is killed, and the call returns within timeout plus about four seconds, with timed_out true and rc 124.
+    text: A spawned command that outlives its timeout and ignores SIGTERM is killed, and the call returns within timeout plus about four seconds, with timed_out true and rc 124; even if killing has no effect, the call still returns within that bound.
   - id: M2
     text: A command that finishes before its timeout returns exactly as today (rc, output, timed_out false), and anything it left running in the background is left alone.
+  - id: M3
+    text: A timed-out command gets SIGTERM and a grace period before SIGKILL, so a command that cleans up on SIGTERM can do so.
 must_not:
   - id: N1
-    text: A call waits without a bound after its timeout.   # red on pre-fix: test 1
+    text: A call waits without a bound after its timeout.   # red on pre-fix: test 1; mutants X2, X3 (test 6)
   - id: N2
-    text: A process of a timed-out command's group survives the call.   # red on pre-fix: test 2
+    text: A process of a timed-out command's own process group survives the call.   # red on pre-fix: test 2; mutants X1, X4
   - id: N3
-    text: A timed-out call reports rc 0.   # red on pre-fix: test 3
+    text: A timed-out call reports rc 0.   # red on pre-fix: test 3; mutant X5
 evidence:
   - id: E1
     kind: offline
-    proves: [M1, M2, N1, N2, N3]
-    command: by Claude on m4 - the new test file and the existing webhook suites that stub or call the helper, pre-fix red for tests 1-3, mutants (no SIGKILL; blocking final waitpid; kill the pid instead of the group; rc not forced to 124)
-    intent: "On my Mac, Claude runs the webhook's command helper against small test programs that refuse to stop when asked. Before the fix the helper waits for them forever, which is how two stuck /ask commands can block every later /ask until the webhook restarts. After the fix it forces them to stop and returns within a few seconds of its time limit, and nothing they started is left running. Commands that finish normally behave exactly as today. No real /ask or hub command is involved."
+    proves: [M1, M2, M3, N1, N2, N3]
+    command: by Claude on m4 - test_webhook_proc_timeout.py and test_proc_spawn_fallback.py, pre-fix red for tests 1-3, mutants X1-X7 each proven applied
+    intent: "On my Mac, Claude runs the webhook's command helper against small test programs that refuse to stop when asked. Before the fix the helper waits for them forever, which is how two stuck /ask commands can block every later /ask until the webhook restarts. After the fix it forces them to stop and returns within a few seconds of its time limit, a program that tidies up when asked to stop still gets the chance, and nothing is left running in the command's own process group. Commands that finish normally behave exactly as today. No real /ask or hub command is involved."
   - id: E2
     kind: live
     proves: [M2]
@@ -150,3 +194,22 @@ evidence:
 interface:
   - scripts/lib/webhook/proc.py _spawn_capture_text (same signature and tuple; rc is 124 on every timeout)
 ```
+
+### Review findings folded in (rev 1 -> rev 2)
+
+| Finding | From | Folded |
+|---|---|---|
+| Group check right after return gives EPERM on macOS (blocker) | Fable (6/6 on prototype), Neon | `_wait_group_gone` poll, EPERM = not yet; What NOT to do |
+| Mutant "blocking final wait" not caught by tests 1-5 (blocker) | Neon, Fable | test 6; mutants X2, X3 split |
+| pid read from output unavailable when the call hangs | Neon, Fable | pid recorder on `posix_spawn` |
+| `timeout=1` and "under 1 s" flaky for tests 4-5 | Neon, Fable | `timeout=10`, bound 5 s |
+| test 2 vacuous if the trap is not set in time | Fable | readiness file |
+| Change 2-3 wording ambiguous | Fable | step order a-e |
+| `time.time()` in wait loops | Neon, Fable | `time.monotonic()` |
+| pid reuse after reap | Neon (Fable: safe in practice) | reasoning recorded under Change |
+| Q1 evidence wrong | Fable | facts corrected |
+| Same pattern in `lifecycle.py` and `bin/k3dm-webhook` | Neon, Fable | What NOT to do; captured as a follow-up bug |
+| `test_proc_spawn_fallback.py` not named | Fable | Files, E1 |
+| no test for the SIGTERM grace or normal-exit pin mutant | Fable | test 7; mutants X6, X7 |
+| indirect reader, log line change | Fable | Contract readers |
+| E1 intent overclaim | Fable | "own process group" |
