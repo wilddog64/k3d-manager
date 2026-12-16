@@ -1,0 +1,35 @@
+# promote-3a child b offline verification — Claude, m4, 2026-12-15
+landed 4a166123 (worker commit e980e512); base df0470b8
+
+## Mutants (PYTHONDONTWRITEBYTECODE=1, __pycache__ cleared each, restore by sha256)
+KILLED   B-N1 nonce in pending body             1 failed in 0.35s
+KILLED   B-N2 cloud requested_by to client      1 failed in 0.72s
+KILLED   B-N2 cwd passed to spawn               1 failed in 0.37s
+KILLED   B-N3 no < escape                       1 failed in 0.09s
+KILLED   B-N3 escape before cut                 1 failed in 0.08s
+KILLED   B-N4 retry request on 75               1 failed in 0.38s
+KILLED   B-N4 re-post card on failure           1 failed in 0.37s
+KILLED   B-N5 mismatched consumed promoted      1 failed in 0.40s
+KILLED   B-N5 cancel shown as deny              1 failed in 0.35s
+KILLED   B-N6 interval compare flipped          1 failed in 0.37s
+SURVIVED B-N6 clock-back refusal dropped        1 passed in 0.33s
+KILLED   B-N7 recovery ignores state error      1 failed in 0.60s
+KILLED   B-N7 cleanup processed skip dropped    1 failed in 0.46s
+KILLED   B-N7 never retry notice                1 failed in 0.35s
+KILLED   B-N7 remove entry before commit        1 failed in 0.37s
+sha256 bin/k3dm-cloud-bridge 336b12831c77fd4b
+sha256 scripts/lib/webhook/promote_watch.py 506d8e7d2cc20909
+sha256 scripts/lib/hermes/promote_card.py 9f75f0db7a63c499
+restore check, diff stat:  8 files changed, 245 insertions(+), 13 deletions(-)
+(clock-back mutant: equivalent — now-last<0 is still < interval; recorded in spec)
+
+## Suites
+pytest hermes + test_cloud_bridge_promote + test_cloud_bridge: 916 passed (clean env)
+hub_promote.bats bash 5.3.20: 89 ok, 0 not ok
+hub_promote.bats bash 3.2.57: 62 ok, 27 not ok — identical on branch 34ba18b1 without child b (known: docs/bugs/2026-12-03-hub-promote-bats-fails-27-under-macos-bash-3-2.md, mapfile)
+make lint-python: all checks passed (after removing one unused variable)
+land gate: PASS (TOTAL 179s)
+
+## Deviations
+- out of scope docs/architecture/webhook-server.md: operator approved 2026-12-15 (spec Scope exception)
+- test_cloud_bridge.py allowlist assert widened for LOCAL actions (agent-audit allow marker with reason)
