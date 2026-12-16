@@ -5,7 +5,7 @@
 **Introduced by:** pre-existing
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
-**Waiting on:** spec review — since 2026-12-16
+**Waiting on:** dispatch — since 2026-12-16
 **Prior art:** `docs/bugs/2026-11-19-plan-dashboard-counts-child-specs-as-plans.md` (not scored) — read, different defect (child specs counted as plans); `docs/bugs/2026-11-07-forecast-milestones-drift-and-folded-releases.md` (not scored) — read, different defect (milestones JSON vs roadmap headings; notes it ignores plan file names); `make find-similar-docs` not run (m4)
 
 ## What happened
@@ -40,7 +40,7 @@ spec of one), nor that every roadmap plan has a file.
 - Enforcement, verbatim choice: "Pre-commit + tests (Recommended)" — blocks the commit that introduces drift (only when
   `docs/plans` or `docs/roadmap.md` change); `make test-pytest` and CI also run it.
 
-## Fix spec (rev 3, 2026-12-16, Claude; intents pending)
+## Fix spec (rev 3, 2026-12-16, Claude; intents approved)
 
 Rev 1: not ready (Neon, Duet). Rev 2 (census-based): ready after fixes from both — Neon
 (`docs/reviews/2026-12-16-roadmap-plans-line-fix-rev2-neon.md`, 6 blockers) and Duet
@@ -49,7 +49,8 @@ and Neon's four repo-specific ones (test collection, archive pathspec, 2-part ve
 re-checked by Claude on m4 at `bf006a84` before this revision.
 
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch` · **Release:** v1.51.0 (bug fix; no plan slot)
-**Intent approved:** (pending)
+**Intent approved:** operator, 2026-12-16
+**Intent approval words:** "approved" (PL-E1 and PL-E2 as written below, sent in chat verbatim; prep diff shown and approved in the same message)
 
 ## Facts
 

@@ -5,7 +5,7 @@
 **Introduced by:** 2026-06-09 fix for `docs/bugs/archive/2026-08-20-pre-v1.26/2026-06-09-codex-thread-context-echoes-bot-replies.md` (bot-authored messages filtered out of thread context; carried into `scripts/lib/webhook/render.py` by `28f38058`)
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
-**Waiting on:** intent approval — since 2026-12-16
+**Waiting on:** dispatch — since 2026-12-16
 **Prior art:** `docs/bugs/archive/2026-08-20-pre-v1.26/2026-06-09-codex-thread-context-echoes-bot-replies.md` (exact-cause match) — read; that fix is the cause of this bug. `make find-similar-docs` not run (m4).
 
 ## What happened
@@ -39,11 +39,12 @@ untrusted data inside the prompt, as the user's own question already is.
 **Operator decision (2026-12-16, verbatim choice):** "Include, fenced (Recommended)" — pass the bot's posts in, each
 marked as an earlier post and as untrusted data; every agent uses them as context and does not repeat them.
 
-## Fix spec (rev 1, 2026-12-16, Claude; intents pending)
+## Fix spec (rev 1, 2026-12-16, Claude; intents approved)
 
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch` · **Release:** v1.51.0 (bug fix; no plan slot)
 **Dispatch after:** `ask-zh-tw-luna` lands (both change `scripts/lib/webhook/agent.py`; one dispatch per file)
-**Intent approved:** (pending)
+**Intent approved:** operator, 2026-12-16
+**Intent approval words:** "approved" (TC-E1 and TC-E2 as written below, sent in chat verbatim)
 
 ## Facts
 
