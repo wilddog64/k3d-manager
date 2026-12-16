@@ -6,10 +6,10 @@
 **Introduced by:** pre-existing (child-spec header conventions drifted from what the parser reads)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
-**Waiting on:** spec review — since 2026-12-16
+**Waiting on:** operator decision — since 2026-12-16 (rev 2 intents)
 **Branch:** `k3d-manager-v1.51.0`
 **Triage:** carry → v1.51.0, fix now — operator, 2026-12-16 ("I think that this dashboard has been long in this state. I'd like it to be fixed quickly, maybe in this release instead of push off"); earlier: patch → v1.50.2 (2026-12-13), v1.48.0 — not fixed in either
-**Prior art:** not run (`make find-similar-docs` vector store unavailable: k3d cluster context absent); exact-slug glob found none
+**Prior art:** `docs/bugs/2026-11-19-plan-dashboard-counts-child-specs-as-plans.md` (by name, 2026-12-16) — LANDED d1bc155f, added the `Parent plan:` and `plan N part` forms this doc extends; vector search not run (k3d context absent)
 **Filed:** 2026-11-27, Claude, from operator question ("why release tracking dashboard look to have more than 5 plans?")
 **Operator scope decision:** 2026-11-27 — "plan-level dependencies on the dashboard" (include part 3 below)
 
@@ -58,94 +58,134 @@ Causes in `bin/k3dm-vectordb-metrics` (read 2026-12-16 on the branch):
 - **C4:** a plan's own `**Waiting on:**` line (the bug-doc convention, used on plans since 2026-12) is never read, so a
   plan waiting on captures or an operator decision shows "ready on your go".
 
-## Fix spec (rev 1, Claude, 2026-12-16)
+## Fix spec (rev 2, Claude, 2026-12-16)
 
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch`
-**Risk:** low (one metrics script; the dashboard JSON and its queries unchanged)
-**Intent approved:** operator, 2026-12-16
-**Intent approval words:** "approved" (to E1 and E2 as written in rev 1)
+**Risk:** medium: child detection changes about 99 rows across all releases (Fable's count); one dashboard transformation added
+**Reviews:** rev 1 blind by Fable and Neon, both not ready: `docs/reviews/2026-12-16-plans-table-fix-spec-rev1-fable.md`, `docs/reviews/2026-12-16-plans-table-fix-spec-rev1-neon.md`. Rev 2 folds every blocker and should-fix (map at the end).
+**Policy answers (operator, 2026-12-16, verbatim "Q1. (b) Q2. (b)"):**
+- Q1 "Should a parent show done just because all its child files have landed?" → **(b) yes, show it as done automatically** (accepted: about 8 parents with unwritten or split-off parts read done today).
+- Q2 "Once children fold under their parent … where should you see them?" → **(b) children keep their own rows as well, shown indented under the parent.**
+**Intent approved:** pending (rev 1 intents were approved, but rev 2 changes what E1 and E2 show; re-sent 2026-12-16)
+**Descoped from the original outline:** item 2 (a check refusing non-canonical parent headers) is left for an ideas row; item 3 (plan dependencies) already shipped (`Depends on` column, `bin/k3dm-vectordb-metrics:398-404`).
 
-### Change (`bin/k3dm-vectordb-metrics`, plan section only)
+### Definitions
 
-1. **Child detection** (`:381-385`): a file is a child when it has `**Parent plan:**`, `**Parent:**` or `**Parents:**`
-   naming a `docs/plans/` file (backticked or a Markdown link), or a Status containing `child of`, or the existing
-   `**Release:** … plan N part`. Record the parent stem(s) it names.
-2. **Parent roll-up:** a plan with at least one child gets `children_total` and `children_landed` (child execution
-   `implemented`). Its row: when all children are implemented, `execution` is `implemented` and `blocked_by` is `-`;
-   otherwise it is not dispatchable and `blocked_by` is `children: <landed> of <total> landed`, `dispatch_approval`
-   `n/a`. A child naming an unknown parent stays its own row (as today) so nothing disappears.
-3. **Spec approval column:** when `**Intent approved:**` is present, the column is `approved` if it matches the existing
-   dated form (`_plan_intent_approved`) and `pending` otherwise; when absent, today's `**Approval:**` logic stays.
-4. **Intent blocker:** an `**Intent approved:**` line present and not approved counts as needing approval
-   (`intents need approval`), whatever the Filed date.
-5. **Waiting on:** a plan's `**Waiting on:** <words>` line, when its first word is not `dispatch`, is added to
-   `blocked_by` as `waiting on <words up to " — since">` (cleaned, 80 characters), and then "ready on your go" is not shown.
+- **Header block:** the lines before the first `## ` heading. `Parent`, `Parents`, `Parent plan`, `Intent approved` and `Waiting on` are read from the header block only (body lines such as templates are ignored).
+- **Child link:** a plan file is a child when its header block has `**Parent plan:**`, `**Parent:**` or `**Parents:**`, or its Status contains `child of`. Its parent is the **first** path token on that line (backticked path or Markdown link target; for `**Parents:**` every token, each counted), reduced to its basename and matched against the scanned plan files of any release. A token that is a `docs/bugs/` file, names the file itself, or matches no scanned plan file is not a parent: the file is **not** a child and keeps an ordinary row. `**Release:** … plan N part` files stay folded as today (no parent named, no roll-up).
+- **Top plan:** follow child links upward until a file that is not a child; that is the top plan. A cycle (a file reached twice) breaks the chain: every file on the cycle is treated as not a child (ordinary rows). Children are counted toward their top plan only.
 
-No new metric names, no label renamed; `k3dm_plan_child_docs` keeps counting children.
+### Change (`bin/k3dm-vectordb-metrics`, plan section, and one dashboard transformation)
+
+1. **Child rows (Q2):** a child keeps a `k3dm_plan_info` row. Its `title` starts with `↳ ` (one per level below the top plan), and the new label `sort_key` is `<top release>/<top plan stem>/<child path stems joined by />`; an ordinary or top plan has `sort_key="<release>/<stem>"`. A child is still counted in `k3dm_plan_child_docs` and **not** in `k3dm_plan_release_docs` (it is not a plan of its release). A child row's own blockers, dispatch state and approval are computed exactly as for any plan (it is the dispatch unit).
+2. **Top-plan roll-up (Q1):** for a top plan with at least one counted child, the children counted are its descendants whose execution is not `cancelled` or `deferred`; a child with no Status (`unknown`) counts as not landed.
+   - If the top plan's own execution is `implemented`, `cancelled` or `deferred`, it is never changed.
+   - Else if every counted child is `implemented`: `execution="implemented"`, `verification` = the weakest of the children (`unknown` < `verified` < `live_verified`), `blocked_by="-"`, `dispatch_approval="approved"`.
+   - Else: not dispatchable; `blocked_by="children: <landed> of <total> landed"`, `dispatch_approval="n/a"`; its own execution is kept.
+   - `k3dm_plan_release_docs` is counted **after** the roll-up.
+3. **Spec approval column:** when the header block has `**Intent approved:**`, `approval` is `pending` if the value starts with `pending`, `(pending)` or `no`; `approved` if it contains a `YYYY-MM-DD` date; otherwise today's `**Approval:**` logic. Without the line, today's logic (including `n/a` before v1.43.2) is unchanged.
+4. **Intent blocker:** an `**Intent approved:**` line whose `approval` (change 3) is `pending` adds `intents need approval`, whatever the Filed date.
+5. **Waiting on:** on a dispatchable row only (`proposed` or `ready`), a header-block `**Waiting on:**` whose first word is one of `fix running`, `live check`, `scheduled run`, `investigation` adds `waiting on <value up to the first " — ">` (cleaned, 80 characters). `dispatch` and `operator decision` add nothing (they mean "waiting for your go", which "ready on your go" already says).
+6. **Blocker order:** children roll-up (change 2) replaces all other blockers on a top plan. On any other dispatchable row, blockers are listed in this order and joined with `; `: spec stage, branch not cut, dependency, wave note, intents need approval, waiting on, file wait; `dispatched` still replaces all.
+7. **Dispatch approval under a blocker:** on a dispatchable row with any blocker other than `dispatched`, a `dispatch_approval` of `unknown` becomes `n/a`, so the table shows no "needs your decision" while something else must happen first.
+8. **Dashboard (`scripts/etc/argocd/platform-ops/grafana-dashboard-bugs.yaml`, Plans panel id 107):** add a `sortBy` on `sort_key` (ascending), hide `sort_key` in `organize`, and update the panel description's two sentences that become false ("Spec approval comes from the plan Approval header", "Execution … from plan Status only") to name the Intent approved header and the children roll-up. No other panel changes.
 
 ### Files
 
 | File | Change |
 |---|---|
-| `bin/k3dm-vectordb-metrics` | Change 1-5 |
-| `scripts/tests/bin/test_vectordb_bug_metrics.py` | tests 1-8 below; existing plan tests stay green |
+| `bin/k3dm-vectordb-metrics` | changes 1-7 |
+| `scripts/etc/argocd/platform-ops/grafana-dashboard-bugs.yaml` | change 8 only |
+| `scripts/tests/bin/test_vectordb_bug_metrics.py` | tests 1-14; existing plan tests stay green |
+| `scripts/tests/plugins/grafana_dashboard_bugs.bats` | test 15 (sortBy and hidden `sort_key`; description text) |
+| `scripts/tests/bin/test_dashboard_queries.py` | only if an existing assert reads the changed description |
 
-### New tests (`scripts/tests/bin/test_vectordb_bug_metrics.py`, fixtures inline as the existing plan tests do)
+### New tests
 
-1. `test_plan_child_header_forms_fold_under_parent`: `**Parent:**` (backticked), `**Parent:**` (Markdown link), `**Parents:**`,
-   and Status `SPEC — child of …` are each folded (no own row; `k3dm_plan_child_docs` counts them). Positive control: a
-   plan without any of these keeps its row. Red on pre-fix for the three new forms.
-2. `test_parent_with_all_children_landed_is_implemented`: parent `READY`, two `**Parent:**` children `LANDED` → parent row
-   `execution="implemented"`, `blocked_by="-"`, no "needs your decision". Red on pre-fix (the 3a case).
-3. `test_parent_with_open_children_reports_progress`: one of two landed → `blocked_by="children: 1 of 2 landed"`,
-   `dispatch_approval="n/a"`.
-4. `test_child_with_unknown_parent_keeps_its_row`.
-5. `test_spec_approval_reads_intent_approved`: `Intent approved: pending (…)` with an `**Approval:**` line → `approval="pending"`
-   (red on pre-fix: `approved`); `Intent approved: operator, 2026-12-15` → `approved`; no Intent line → today's result.
-6. `test_pending_intent_blocks_without_filed_date`: Filed 2026-10-13, `Intent approved: pending` → `intents need approval`
-   in `blocked_by` (red on pre-fix).
-7. `test_waiting_on_line_is_a_blocker`: `**Waiting on:** captures C1-C8 — since 2026-12-15` → `waiting on captures C1-C8`
-   and not "ready on your go" (red on pre-fix); `**Waiting on:** dispatch` → unchanged (control).
-8. `test_real_v151_plan_headers` (regression, from the 2026-12-16 branch): the header blocks of the 3a parent and both
-   children, the M2 parent and children, and the CVE parent copied verbatim as fixtures → the expectations of the table
-   in "Recurrence" above.
+Every test that asserts "ready on your go" or its absence builds the git-init fixture with a cut release branch, as `test_plan_intent_no_needs_approval_without_filed_date` does (`scripts/tests/bin/test_vectordb_bug_metrics.py:282-289`), so `branch not cut` cannot mask the result.
+
+1. `test_plan_child_header_forms_link_to_parent`: with the parent file present, `**Parent:**` (backticked), `**Parent:**` (Markdown link, relative), `**Parents:**` (two parents) and Status `SPEC — child of [..](x.md)` each give a child row (`↳ ` title, `sort_key` under the parent) and are counted in `k3dm_plan_child_docs`, not in `k3dm_plan_release_docs`. Control: a plan with none keeps an ordinary row. Red on pre-fix.
+2. `test_parent_line_first_plan_token_only`: a `**Parent:**` naming the parent then a sibling links to the parent only; a line whose first token is a `docs/bugs/` file, or the file itself, or an unknown file → ordinary row. Control: `**Parent plan:**` naming a known parent still links.
+3. `test_parent_cycle_keeps_rows`: A names B, B names A → both ordinary rows, no exception.
+4. `test_grandchild_rolls_up_to_top_plan`: top ← mid ← leaf; leaf counted under top, `sort_key` `rel/top/mid/leaf`, title `↳ ↳ `; mid's own children are not double-counted.
+5. `test_top_plan_with_all_children_landed_is_implemented`: parent `READY`, two children `LANDED` (one with a `verified` mark state in its Status, one `LANDED`) → parent `execution="implemented"`, `verification="unknown"`, `blocked_by="-"`, `dispatch_approval="approved"`. Red on pre-fix.
+6. `test_top_plan_with_open_children_reports_progress`: one of two landed → `blocked_by="children: 1 of 2 landed"`, `dispatch_approval="n/a"`; a third child `CANCELLED` is left out of the total; a child with no Status counts as not landed.
+7. `test_rollup_never_changes_finished_or_cancelled_parent`: parent `LANDED` with an open child stays `implemented`; parent `CANCELLED` stays `cancelled`.
+8. `test_release_docs_counted_after_rollup`: the rolled-up parent is counted in `k3dm_plan_release_docs{execution="implemented"}` and the children are not counted there.
+9. `test_cross_release_child_counts_under_parent`: a v1.44.2 child naming a v1.45.0 parent counts under the parent; its row's `sort_key` starts `v1.45.0/`.
+10. `test_spec_approval_reads_intent_approved`: `Intent approved: pending (…)` with an `**Approval:**` line → `approval="pending"` (red on pre-fix: `approved`); `operator, 2026-12-15` → `approved`; `operator 2026-11-17` (no comma) → `approved`; no Intent line → today's value; an Intent line only in the body → ignored.
+11. `test_pending_intent_blocks_and_clears_dispatch_decision`: Filed 2026-10-13, `Intent approved: pending`, branch cut → `blocked_by` contains `intents need approval`, `dispatch_approval="n/a"` (red on pre-fix: `unknown`).
+12. `test_waiting_on_line_is_a_blocker`: branch cut; `**Waiting on:** investigation — since 2026-12-15 (x)` → `blocked_by="waiting on investigation"`, `dispatch_approval="n/a"` (red on pre-fix); `**Waiting on:** dispatch` and `operator decision` → `ready on your go` (controls); a LANDED plan with `live check` → unchanged; a `**Waiting on:**` line only in the body → ignored.
+13. `test_blocker_order_and_join`: DRAFT plan with pending intents and a Waiting on line → `spec not reviewed; intents need approval; waiting on investigation`.
+14. `test_real_v151_plan_headers`: header blocks copied verbatim from the branch on 2026-12-16 into a scratch tree with the same file names (the 3a parent and both children; the M2 parent and both children; the CVE parent and both children), branch cut, empty ledger. Expected rows:
+
+| File | execution | approval | dispatch_approval | blocked_by | title prefix |
+|---|---|---|---|---|---|
+| `v1.51.0-remote-promote-3a-cloud-request-card` | `implemented` | `approved` | `approved` | `-` | none |
+| `…3a-child-a-evaluate-op`, `…3a-child-b-bridge-card` | `implemented` | `approved` | `approved` | `-` | `↳ ` |
+| `v1.51.0-console-mac-test-runner` | `proposed` | `approved` | `n/a` | `children: 0 of 2 landed` | none |
+| `…console-mac-test-runner-child-a-m2-job-server`, `…child-b-m4-client` | `proposed` | `approved` | `unknown` | `ready on your go` | `↳ ` |
+| `v1.51.0-cve-post-remediation-rescan-verification` | `proposed` | `pending` | `n/a` | `children: 0 of 2 landed` | none |
+| `v1.51.0-cve-rescan-a-…`, `v1.51.0-cve-rescan-b-…` | `proposed` | `pending` | `n/a` | `spec not reviewed; intents need approval` | `↳ ` |
+
+   (The 3a children's `approval` is `approved` from their `Intent approved` lines; the worker confirms each expected value against the copied headers before writing the test and stops if one differs.)
+15. bats `grafana_dashboard_bugs.bats`: the Plans panel has a `sortBy` on `sort_key` and hides it; its description names `Intent approved`.
 
 ### What NOT to do
 
-- Do not change the dashboard JSON (`grafana-dashboard-bugs.yaml`), metric names or label names.
-- Do not edit any plan file to make the parser pass.
+- Do not rename a metric or remove or rename a label; the only new label is `sort_key`.
+- Do not edit any plan file to make the parser or a test pass.
+- Do not change any dashboard panel other than id 107, and in it only change 8.
 
 ### Contract readers
 
-`k3dm_plan_info` labels `execution`, `approval`, `dispatch_approval`, `blocked_by` are read by the Release plans panel
-in `scripts/etc/argocd/platform-ops/grafana-dashboard-bugs.yaml` and asserted by `scripts/tests/bin/test_dashboard_queries.py`
-and `scripts/tests/plugins/grafana_dashboard_bugs.bats` (values only; no label is added or removed). Writers of the
-headers read: every `docs/plans/*.md` (Parent forms, Intent approved, Waiting on).
+| Reader | Reads | Change |
+|---|---|---|
+| Plans panel 107 (`grafana-dashboard-bugs.yaml`) | `k3dm_plan_info` labels | child rows return with `↳ ` titles; new `sort_key` (sorted, hidden); description updated |
+| "Status lags dispatch" stat (`grafana-dashboard-bugs.yaml:2140`) | `k3dm_plan_info{execution=~"proposed|ready|in_progress"}` joined to `k3dm_dispatch_plan_state` on `plan` | children are rows again, so their ledger state still joins; rolled-up parents leave this count |
+| Release stats panels 101-105 (`:1913-2092`), `$release` variable (`:64`) | `k3dm_plan_release_docs` | children not counted (as intended by this bug); rolled-up parents counted as implemented |
+| `k3dm_plan_child_docs` readers | count | now includes the `Parent:`, `Parents:` and "child of" forms |
+| `scripts/tests/bin/test_dashboard_queries.py`, `scripts/tests/plugins/grafana_dashboard_bugs.bats` | panel JSON and queries | must stay green; bats gains test 15 |
+
+Writers of the headers read: every `docs/plans/*.md` (Parent forms, Intent approved, Waiting on), and `bin/k3dm-codex-dispatch land`, which rewrites a plan's Status.
 
 ## Acceptance
 
 ```yaml
+interface:
+  - bin/k3dm-vectordb-metrics _plan_metrics(root, ref=None, texts=None, repo, ledger=None) -> Prometheus text
+  - k3dm_plan_info{...,title,execution,verification,approval,dispatch_approval,blocked_by,sort_key} 1
+  - k3dm_plan_release_docs, k3dm_plan_child_docs
+  - grafana-dashboard-bugs.yaml panel 107 transformations
 must:
   - id: M1
-    text: A parent plan shows its children's progress and is never offered for dispatch; when all its children have landed it shows as done.
+    text: A parent plan whose children have all landed shows as done, a parent with open children shows how many have landed and is not offered for dispatch, and each child still has its own row under its parent.
   - id: M2
-    text: The spec approval column and the blockers follow the plan's Intent approved line, and a plan's Waiting on line appears as its blocker.
+    text: The spec approval column follows the plan's Intent approved line; pending intents and a Waiting on line (other than dispatch or operator decision) block the row and clear "needs your decision".
 must_not:
   - id: N1
-    text: A child spec written with Parent, Parents or "child of" shows as a plan of its own.   # red on pre-fix: test 1
+    text: A child written with Parent, Parents or "child of" is counted as a plan of its release.   # red on pre-fix: tests 1, 8
   - id: N2
-    text: A plan whose intents are pending shows as approved or ready on your go.   # red on pre-fix: tests 5, 6
+    text: A parent whose children have all landed is offered for dispatch.   # red on pre-fix: tests 5, 14
   - id: N3
-    text: A plan waiting on something other than dispatch shows "ready on your go".   # red on pre-fix: test 7
+    text: A plan whose intents are pending shows as approved, or with "needs your decision".   # red on pre-fix: tests 10, 11
+  - id: N4
+    text: A plan waiting on investigation, a fix, a scheduled run or a live check shows "ready on your go".   # red on pre-fix: test 12
+  - id: N5
+    text: A plan-named file is neither a row nor a counted child.   # guards B1: tests 2, 3 (every scanned plan file appears as exactly one row)
 evidence:
   - id: E1
     kind: offline
-    proves: [M1, M2, N1, N2, N3]
-    command: by Claude on m4 - test_vectordb_bug_metrics.py, test_dashboard_queries.py and grafana_dashboard_bugs.bats (both shells), pre-fix red, mutants per must_not, and the script run against the real v1.51.0 plan files
-    intent: "On my Mac, Claude runs the dashboard's plan reader against small test plans and against today's real v1.51.0 plans. Before the fix, the remote-promote plan asks for your dispatch decision although both its parts have landed, the CVE plan shows as approved although its intents are pending, and the M2 runner shows as ready although it waits on captures. After the fix, the parent shows its parts as landed, the CVE plan shows its intents as pending, and the M2 runner shows what it is waiting on."
+    proves: [M1, M2, N1, N2, N3, N4, N5]
+    command: by Claude on m4 - test_vectordb_bug_metrics.py, test_dashboard_queries.py and grafana_dashboard_bugs.bats (bash 5 and bash 3.2), pre-fix red, one mutant per must_not, and the script run against all real docs/plans files (every plan file appears exactly once; the v1.51.0 rows as in test 14)
+    intent: "On my Mac, Claude runs the dashboard's plan reader against test plans and against all of today's real plans. Before the fix, the finished remote-promote parent asks for your dispatch decision and the CVE plan shows as approved although its intents are pending. After the fix, the remote-promote parent shows as done with its two parts indented under it, the M2 runner shows 0 of 2 parts landed with its two parts underneath, the CVE plan shows its intents as pending, and no plan file goes missing from the table."
   - id: E2
     kind: live
     proves: [M1, M2]
     command: after the operator's next hub promote, the operator or Claude opens the release plans table for v1.51.0
-    intent: "After the next hub update, the v1.51.0 plans table no longer asks you to approve the finished remote-promote parent, shows the CVE plan's intents as pending, and shows the M2 runner waiting on its captures."
+    intent: "After the next hub update, the v1.51.0 plans table shows the remote-promote parent as done with its parts indented under it, the M2 runner as 0 of 2 parts landed with its parts underneath, and the CVE plan with its intents pending; nothing asks you to approve a dispatch that is not ready."
 ```
+
+### Review map (rev 1 → rev 2)
+
+Fable B1 → Definitions (first token, bug-doc/self/unknown keep row), tests 2-3, N5. B2 → top plan, test 4. B3 → operator Q1 (b), change 2 guards (finished parents unchanged, cancelled/deferred children excluded, no-Status children not landed, verification weakest), tests 5-7. B4 / Neon E1-E2 and test 8 → intents rewritten, test 14 per-row table, Waiting-on words from the list. B5 → change 7, tests 11-12. S1 → change 6, test 13. S2 → operator Q2 (b), change 1. S3 → change 2, test 8. S4 → change 3, test 10. S5 → header block, tests 10, 12. S6 → change 5. S7 → git-init fixture rule. S8 → tests 2-9. S9 → `Parent plan:` follows the same resolution (test 2 control). S10 → Contract readers table. S11 → change 8. S12 → `interface`. Neon C2 must_not → N2. Nits: line refs updated; Waiting on word fixed; Prior art filled; outline items descoped.
