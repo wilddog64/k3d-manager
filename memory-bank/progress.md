@@ -1,3 +1,4 @@
+- 2026-12-15 — promote 3a child b: 8 hollow tests found at verify; correction round 2 running.
 - 2026-12-15 — zshdotfiles #22 merged; P3 captured: webhook redacts non-secret usernames/realm in Slack.
 - 2026-12-15 — P3 captured: Tailscale policy file missing live tag:kgi rules; zshdotfiles PR #22 opened (m2 tailnet SSH aliases).
 - 2026-12-15 — zshdotfiles PR #21 merged (fb60b7c3); ~/.zsh back on main.
