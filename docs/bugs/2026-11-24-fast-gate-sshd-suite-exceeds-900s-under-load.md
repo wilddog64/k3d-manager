@@ -34,3 +34,14 @@ step; it could sample them). Do not just raise the global default: it hides real
 ## Workaround
 
 Retry `land` when the host is quieter (no verifier or other workers running), or run the suite alone first.
+
+## Recurrence — 2026-12-16 (m4, branch k3d-manager-v1.51.0)
+
+Pushing `3e36f627` (docs only: `docs/roadmap.md`, plan renames) failed the pre-push fast gate twice with
+`SLOWEST scripts/tests/bin/web_console_sshd.bats 900s` (suite limit), m4 load average ~5; the third try passed at 719 s.
+Selected because the suite names `docs/roadmap.md` (`web_console_sshd.bats:126`, `grep -q 'Remote Login stays off'`),
+which the 2026-12-14 fast-gate fix keeps as a path-named suite. A direct run with `BATS_TEST_TIMEOUT=60` showed no hang:
+tests take 10-52 s each, and tests 27, 30 and 54 passed 60 s. Cost today: about 30 minutes of blocked pushes, and the
+roadmap Plans line fix (`docs/bugs/2026-12-16-roadmap-plan-files-drift-unchecked.md`) will make roadmap edits more
+frequent. Triage note (Claude): the cheapest cut is moving the one roadmap assertion at `:126` into a small pytest, so
+roadmap pushes stop selecting the 61-test installer suite; the suite-limit question stays separate.
