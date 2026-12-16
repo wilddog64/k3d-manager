@@ -1,3 +1,4 @@
+- 2026-12-15 — P3 captured: Tailscale policy file missing live tag:kgi rules; zshdotfiles PR #22 opened (m2 tailnet SSH aliases).
 - 2026-12-15 — zshdotfiles PR #21 merged (fb60b7c3); ~/.zsh back on main.
 - 2026-12-15 — zshdotfiles PR #21 opened: sync.allowDefaultBranch opt-in (5 cases tested); set for claude/codex/gemini on m4.
 - 2026-12-15 — zshdotfiles PR #20 merged (00b23879); live ~/.zsh back on main with the guard.
