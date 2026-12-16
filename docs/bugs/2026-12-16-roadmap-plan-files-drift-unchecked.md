@@ -40,7 +40,12 @@ spec of one), nor that every roadmap plan has a file.
 - Enforcement, verbatim choice: "Pre-commit + tests (Recommended)" — blocks the commit that introduces drift (only when
   `docs/plans` or `docs/roadmap.md` change); `make test-pytest` and CI also run it.
 
-## Fix spec (rev 3, 2026-12-16, Claude; intents approved)
+## Fix spec (rev 4, 2026-12-16, Claude; intents approved)
+
+Rev 4 (after Luna's first run stopped on it): rule 5(c) checks a child's name only when the name carries a
+version. The unversioned web console part B capture kit (`web-console-b-capture-kit.md` and its six children, parent
+`v1.51.0-web-console-b-captures.md`) inherits v1.51.0 and keeps its names. Rule 5's scope now names the children it
+reaches. Intents unchanged.
 
 Rev 1: not ready (Neon, Duet). Rev 2 (census-based): ready after fixes from both — Neon
 (`docs/reviews/2026-12-16-roadmap-plans-line-fix-rev2-neon.md`, 6 blockers) and Duet
@@ -83,14 +88,15 @@ re-checked by Claude on m4 at `bf006a84` before this revision.
 4. **Plan file names.** One rule for check and metric: `^v\d+\.\d+(\.\d+)?-[a-z0-9][a-z0-9-]*\.md$`, applied to
    top-level `docs/plans/*.md` files whose version is open and to every file linked from an open Plans line; a
    `v<digit>`-named file among them that fails → "bad plan file name".
-5. **Membership**, first match wins, for every top-level `docs/plans` file that is open-versioned **or** linked from a
-   Plans line or the backlog:
+5. **Membership**, first match wins, for every top-level `docs/plans` file that is open-versioned, linked from a
+   Plans line or the backlog, or a child (at any depth) of such a file:
    (a) linked from a Plans line → that release; its name must carry that version (normalised), else "stale prefix:
    git mv"; a file on two Plans lines → fail;
    (b) linked from the Ordered backlog (spans `~~[^~\n]*~~` removed first) → `backlog`, any prefix, **for every
    version, closed ones too** (a backlog plan never counts in a release); a file on a Plans line and in the backlog → fail;
-   (c) a child (any F1 parent form naming a file) → its parent's release (`backlog` if the parent is in the backlog),
-   and its name must carry that version; a legacy part line names no parent → its own file version;
+   (c) a child (any F1 parent form naming a file, followed through grandparents) → its parent's release (`backlog` if
+   the parent is in the backlog); a child whose name has a version prefix must carry that version (else "stale
+   prefix: git mv"), an unversioned child keeps its name; a legacy part line names no parent → its own file version;
    (d) header (before the first `## `) has `**Fixes:**` with one or more existing `docs/bugs/<file>.md` (comma-separated)
    → not a plan; an open **patch** version file (`vX.Y.N`, N ≥ 1) must be this kind (patches are bug-fix only);
    (e) closed version → today's file-name rule (history unchanged);
@@ -160,7 +166,7 @@ re-checked by Claude on m4 at `bf006a84` before this revision.
 5. `test_unwritten_entries_count_but_need_no_file`.
 6. `test_bad_plan_file_name` (open `v1.53.0-Foo_bar.md` fails; closed oddly named file ignored; unversioned ignored unless linked).
 7. `test_stale_prefix_on_plans_line_and_children` (closed or unversioned file on an open Plans line fails; renamed passes).
-8. `test_child_forms` (`Parent:`, `Parent plan:`, `Parents:`, `Status … child of`, legacy part → own version; grandchild; child of a backlog plan → backlog; child of an unlisted plan → orphan).
+8. `test_child_forms` (`Parent:`, `Parent plan:`, `Parents:`, `Status … child of`, legacy part → own version; grandchild; child of a backlog plan → backlog; child of an unlisted plan → orphan; an unversioned child and unversioned grandchild of a Plans-line plan → that release and no failure; a versioned child with another version → stale prefix).
 9. `test_backlog_membership` (struck spans ignored, including trailing text inside `~~…~~`; closed-version file in the backlog → backlog; on a Plans line and in the backlog → fail).
 10. `test_fixes_header` (in body → not exempt; missing bug doc → fail; two bugs pass; open patch file without it → fail, with it → pass).
 11. `test_orphan_plan_file` (a control for each rule-5 branch).
