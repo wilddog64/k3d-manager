@@ -224,18 +224,16 @@ interface:
 must:
   - id: M1
     text: A command Claude Code 2.1.347 sends through /ask (and 2.1.348 per Q1) runs, within the existing scope checks and sandbox, and is logged as the command itself.
+  - id: M2
+    text: A prelude whose rm-guard block is altered (other path, differing paths, extra command, other PATH, duplicated, moved) is refused whole, and no part of the block ever takes effect (its rm never runs, PATH unchanged). Invariant (the pre-fix wrapper refuses everything), guarded by tests P11-P12 and mutants.
 must_not:
   - id: N1
-    text: A prelude whose rm-guard block is altered (other path, extra command, other PATH, duplicated, moved) runs anything.   # red on pre-fix? no — pre-fix refuses all; guarded by mutants
-  - id: N2
-    text: Any part of the rm-guard block takes effect (its rm runs or PATH changes).   # guarded by P11 mutants
-  - id: N3
-    text: A 2.1.347 command is refused.   # red on pre-fix: P9
+    text: A command sent with the 2.1.347 prelude is refused.   # red on pre-fix: P9, P13
 evidence:
   - id: E1
     kind: offline
-    proves: [M1, N1, N2, N3]
-    command: by Claude on m4 - ask_bash_scope.bats and the other four suites under bash 5 and bash 3.2, pre-fix red (P9, P10, P13), one mutant per must_not (accept any block body; drop the same-directory check; run the prelude instead of the inner command; wrong BASH_REMATCH index)
+    proves: [M1, M2, N1]
+    command: by Claude on m4 - ask_bash_scope.bats and the other four suites under bash 5 and bash 3.2, pre-fix red (P9, P10, P13), mutants (accept any block body; drop the same-directory check; run the prelude instead of the inner command; wrong BASH_REMATCH index)
     intent: "On my Mac, Claude feeds the /ask guard the exact command wrapping that today's Claude Code sends, captured on the hub and on m4. Before the fix every command is refused; after it, the real command runs and is logged, while altered or extra pieces in the new wrapping are still refused and nothing in the wrapping itself ever runs."
   - id: E2
     kind: live
