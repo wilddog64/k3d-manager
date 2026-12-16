@@ -155,7 +155,7 @@ pinned version exactly (strict, not a looser pattern); (2) **pin child spec** (e
 - m5's automatic updates are turned off (Claude Code's own updater and/or the Homebrew `@latest` cask — the spec finds
   which one moved m5 to 2.1.347 on 2026-12-14).
 
-## Fix spec — rm-guard prelude (rev 1, Claude, 2026-12-16)
+## Fix spec — rm-guard prelude (rev 1, Claude, 2026-12-16) — SUPERSEDED by rev 2: `docs/plans/v1.51.0-fix-ask-guard-rm-guard-and-quote-escape.md`
 
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch`
 **Risk:** medium (the wrapper is the /ask security boundary: it decides which text is Claude Code boilerplate and which is the command to run)

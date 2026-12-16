@@ -7,7 +7,7 @@
 **Introducing change reviewed:** yes (Neon, 2 rounds)
 **Triage:** carry → v1.51.0 — operator, groom 2026-12-13 ("go with your suggestion")
 **Branch:** k3d-manager-v1.51.0
-**Waiting on:** dispatch — since 2026-12-08 (spec `docs/plans/v1.49.0-fix-ask-prelude-quote-escape.md` rev 1; Neon review, then intents)
+**Waiting on:** dispatch — since 2026-12-16 (combined spec `docs/plans/v1.51.0-fix-ask-guard-rm-guard-and-quote-escape.md`; intents approved 2026-12-16)
 **Prior art:** `docs/bugs/2026-12-08-ask-claude-every-command-refused-claude-code-shell-prelude.md` (manual) — the fix this follows; `make find-similar-docs` not run
 
 ## Evidence (hub, claude 2.1.337, 2026-12-08)
