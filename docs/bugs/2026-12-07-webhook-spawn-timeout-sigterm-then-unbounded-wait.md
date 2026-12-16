@@ -7,7 +7,7 @@
 **Introducing change reviewed:** unknown
 **Triage:** carry → v1.51.0 — operator, groom 2026-12-13 ("go with your suggestion")
 **Branch:** k3d-manager-v1.51.0
-**Waiting on:** operator decision — since 2026-12-15 (Q1, intents)
+**Waiting on:** dispatch — since 2026-12-15
 **Prior art:** none above threshold — `waitpid`/`SIGTERM` identifier pass hits only unrelated docs (ACG keychain stall, ask subprocess SIGSEGV, agy OAuth URL, sandbox node hang); similarity pass not run (m4)
 
 ## What happened
@@ -52,7 +52,8 @@ no caller misreads it today, but the tuple is wrong.
 **Risk:** low (one helper; same signature and return tuple; normal-exit path unchanged)
 **Reviews:** `docs/reviews/2026-12-15-spawn-timeout-spec-rev1-fable.md` (Fable), Neon run `review-spawn-timeout-neon`;
 both "ready after fixes"; all findings folded in (table at the end).
-**Intent approved:** pending
+**Intent approval words:** "approved intents, and yes" (2026-12-15, to Claude's question whether intents E1 and E2 are approved and whether commands that finish normally should leave their background programs running)
+**Intent approved:** operator, 2026-12-15
 
 ### Change (`scripts/lib/webhook/proc.py`, `_spawn_capture_text` only)
 
@@ -76,9 +77,10 @@ Pid reuse (Neon finding): step c may run after the leader was reaped. A process 
 lives, and an empty group answers `ESRCH`, which is ignored. Hitting another program would need the pid to wrap and be
 reused as a new group leader within microseconds; accepted as negligible (Fable agrees).
 
-### Open question (policy, asked of the operator before the spec is finished)
+### Q1 (policy, answered)
 
 **Q1. Should a call that finishes normally also kill what the child left running in its process group?**
+**Answer (operator, 2026-12-15):** "yes" to leaving them running — normal exit is unchanged (M2, test 5).
 Facts (corrected 2026-12-15 after Fable's review, each checked by Claude): every child runs in its own session
 (`proc.py:48`, `setsid=True`). Slack's cluster refresh runs `bin/cluster-refresh` through this helper with a 300 s limit
 (`scripts/lib/webhook/lifecycle.py:81`, used for it at `:594-601`). `bin/cluster-refresh:62-65` starts a `kubectl`
