@@ -978,7 +978,7 @@ Constraints:
 - Agent sandboxes (the Codex seatbelt and the ssh-config guard) are kept, not replaced.
 
 Deliverables: a `docs/guides/` page for Mac workstation protection, and one plan doc. v1.53.0
-holds **3 of 5 plans** (this one, spec not yet written, the fault drill and Engineering Work Tracking below). Branch `k3d-manager-v1.53.0` is cut from `main`
+holds **4 of 5 plans** (this one, spec not yet written, the fault drill, Engineering Work Tracking below, and Claude usage in one place — `docs/plans/v1.53.0-claude-usage-one-place.md`, operator 2026-12-16, **deadline landed by 2027-01-16**). Branch `k3d-manager-v1.53.0` is cut from `main`
 after v1.52.0 merges.
 
 **Node-tunnel fault drill** (moved from v1.51.0, operator, groom 2026-12-13; DRAFT rev 2, intents pending): [`v1.50.0-node-tunnel-fault-drill.md`](plans/v1.50.0-node-tunnel-fault-drill.md) and its two children. File names keep the v1.50.0 prefix until the spec is final.
