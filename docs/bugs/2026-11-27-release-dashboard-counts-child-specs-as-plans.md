@@ -91,7 +91,7 @@ Causes in `bin/k3dm-vectordb-metrics` (read 2026-12-16 on the branch):
 7. **Dispatch approval under a blocker:** on a dispatchable row with any blocker other than `dispatched`, a `dispatch_approval` of `unknown` becomes `n/a`, so the table shows no "needs your decision" while something else must happen first.
 8. **Dashboard (`scripts/etc/argocd/platform-ops/grafana-dashboard-bugs.yaml`, Plans panel id 107):** add a `sortBy` on `sort_key` (ascending), hide `sort_key` in `organize`, and update the panel description's two sentences that become false ("Spec approval comes from the plan Approval header", "Execution … from plan Status only") to name the Intent approved header and the children roll-up. No other panel changes.
 
-### Files
+## Files
 
 | File | Change |
 |---|---|
@@ -101,7 +101,7 @@ Causes in `bin/k3dm-vectordb-metrics` (read 2026-12-16 on the branch):
 | `scripts/tests/plugins/grafana_dashboard_bugs.bats` | test 15 (sortBy and hidden `sort_key`; description text) |
 | `scripts/tests/bin/test_dashboard_queries.py` | only if an existing assert reads the changed description |
 
-### New tests
+## New tests
 
 Every test that asserts "ready on your go" or its absence builds the git-init fixture with a cut release branch, as `test_plan_intent_no_needs_approval_without_filed_date` does (`scripts/tests/bin/test_vectordb_bug_metrics.py:282-289`), so `branch not cut` cannot mask the result.
 
@@ -132,13 +132,13 @@ Every test that asserts "ready on your go" or its absence builds the git-init fi
    (The 3a children's `approval` is `approved` from their `Intent approved` lines; the worker confirms each expected value against the copied headers before writing the test and stops if one differs.)
 15. bats `grafana_dashboard_bugs.bats`: the Plans panel has a `sortBy` on `sort_key` and hides it; its description names `Intent approved`.
 
-### What NOT to do
+## What NOT to do
 
 - Do not rename a metric or remove or rename a label; the only new label is `sort_key`.
 - Do not edit any plan file to make the parser or a test pass.
 - Do not change any dashboard panel other than id 107, and in it only change 8.
 
-### Contract readers
+## Contract readers
 
 | Reader | Reads | Change |
 |---|---|---|
