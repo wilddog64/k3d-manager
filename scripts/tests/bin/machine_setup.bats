@@ -1897,3 +1897,9 @@ SH
   run_machine --role worker --check
   [ "$(cat "$FIXHOME/.config/k3d-manager/machine-role")" = console ]
 }
+
+@test "test runner roles list coreutils" {
+  for role in hub worker control; do
+    grep -Fxq coreutils "$MACHINE_DIR/brew.$role.list"
+  done
+}

@@ -17,3 +17,4 @@ kubernetes-cli
 python@3
 dtach
 socat
+coreutils
