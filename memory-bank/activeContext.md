@@ -1,4 +1,12 @@
-## Handoff — 2026-12-16 15:10 PST — 2 dispatches running, 2 /ask fixes landed — START HERE
+## Handoff — 2026-12-16 17:50 PST — restart for Claude Code 2.1.350; read the UPDATE lines first — START HERE
+
+- **UPDATE 17:50 (supersedes older lines below where they differ):**
+  - **Crons to re-create:** 21:38 tonight PC-E2 read-only half (writer log + exchange 13:33 page; append to the PC bug doc); Thu 12-17 13:52 macOS upgrade m4 then m5; Sun 12-20 13:50 groom+triage. No morning wcb reminder (cancelled).
+  - **Web console B:** sitting moved to Thu 12-17 EVENING after the upgrade reboot (operator). The reboot wipes /private/tmp scratch, so start with `bin/k3dm-wcb-capture down` if status shows a root scratch, then `api` again (~2 min; account 8f5d5f94…, team raspy-water-f8c4), `stage`, then `~/.local/share/k3d-manager/captures-backup/wcb-sitting.sh s2`/`s3`/`end`. Dashboard objects (token, tunnel, app wcb-capture, policy, per-app CA) all exist.
+  - **tw-stock index_live close bug** (`docs/bugs/2026-12-17-tw-stock-live-writer-close-is-kgi-1330-tick-not-official-close.md`): fix now before K; Q1 = always official close. Q2/Q3 sent to the friend in zh-TW by the operator; spec waits for his verbatim answer. **Child K HOLD.** KC-E2 PASS / KC-E3 proven — still to record in the child I spec.
+  - **Dispatches:** `plans-line-luna` and `child-m-deploy-key-luna` both EXITED OK — /verify-dispatch each, then land. Then L + N.
+  - **Claude Code:** m4 auto-updated to 2.1.350 despite `autoUpdates: false`; m5 still 2.1.347. To do: probe 2.1.350 headless output before m5 gets it; capture P3 "autoUpdates false does not stop the updater".
+
 
 - **Focus (operator):** v1.51.0 and tw-stock only; adversary-checks and t-rex PAUSED. Remind when Codex reaches 95% (reset credit expires 2026-12-25).
 - **FIRST, after restart: re-create session crons** (they do not survive /clear): Thu 2026-12-17 13:52 PST reminder (macOS 26.7.4 upgrade m4 then m5; check no dispatch/make runs first; FileVault password after each reboot; m5 reboot = cold-boot DR drill, record in docs/issues/2026-12-10-hub-m5-power-loss-incident.md Follow-ups). Re-created 2026-12-16 14:5x as cron 9772a7c8. Also session crons: 6d3f73a1 (16:50 today, Taiwan open, I/J + PC-E2 operator checks) and 295463f5 (Sun 12-20 13:50, groom + triage + Codex credit unused check). Non-cron reminders OK: Codex 95% hook (threshold 95), Google Calendar yearly deploy-key rotation (from 2027-12-16).
