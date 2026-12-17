@@ -6,7 +6,7 @@
 **Should have been caught by:** spec (child J assumed KGI's 13:30:00 tick is the close; Fable flagged it as unproven in the PC fix review)
 **Introducing change reviewed:** yes (both)
 **Waiting on:** operator decision — since 2026-12-17
-**Prior art:** `docs/bugs/2026-12-14-tw-stock-live-writer-refuses-the-exchange-page-after-close.md` (identifier grep, pass 2) — read, different root cause (that bug: the writer refused the exchange page after the close; its "Open after review" item is this question, now answered); similarity pass 3 pending
+**Prior art:** `docs/bugs/2026-12-14-tw-stock-live-writer-refuses-the-exchange-page-after-close.md` (identifier grep, pass 2) — read, different root cause (that bug: the writer refused the exchange page after the close; its "Open after review" item is this question, now answered); similarity pass 3 (hub job 5ecf202e): same doc top at 0.767, no other bug doc
 
 ## What happened
 
