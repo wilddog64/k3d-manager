@@ -1,6 +1,6 @@
 # tw-stock-demo: the live writer saves KGI's 13:30:00 tick as the day's close, not the official closing-auction close
 
-**Status:** OPEN — fix spec rev 1, intents approved; Neon spec review next, then dispatch when a slot frees
+**Status:** OPEN — fix spec rev 2 (Neon rev 1 folded), intents approved; late-close reading to confirm with the operator; dispatch when a slot frees
 **Priority:** P2 (proposed; the customer sets tw-stock priority once a contract is signed — operator 2026-12-17) — wrong saved close, no viewer sees it yet; blocks child K
 **Introduced by:** tw-stock-demo `e1dafcf7` (v0.0.21 child J, index live writer); kept by `960e1d5c` (PC fix)
 **Should have been caught by:** spec (child J assumed KGI's 13:30:00 tick is the close; Fable flagged it as unproven in the PC fix review)
@@ -54,11 +54,14 @@ dispatched on top of this.**
     appears only when data is really missing (as recommended).
   - 問題 2 → (b): between 13:30 and the official close's arrival, show KGI's 13:30 price as the close with **no note**,
     then update to the official close when it arrives (not the recommended (a), which showed 「今日資料不完整」).
-  - Still open for the spec (ask the friend, not guessed): with (b), if the exchange page never gives a page timed
-    after 13:30:00 that day, the KGI price stays as the close with no note. How long to keep trying, and whether a
-    note appears after that.
+  - Late official close (was open): resolved from 問題 2 (b)'s own words, 「等官方收盤價出來再更新」 (update when the
+    official close arrives): keep asking, update whenever it arrives, never add a note. Operator 2026-12-16: "base on
+    this:" (re-sent the friend's answer instead of a follow-up question). Claude's reading; to be confirmed with the
+    operator before dispatch.
 
-## Fix spec (rev 1, 2026-12-16, Claude)
+## Fix spec (rev 2, 2026-12-16, Claude)
+
+Rev 2: Neon blind review of rev 1 READY WITH FIXES (3 blockers, 4 minor; `docs/reviews/2026-12-16-tw-stock-official-close-spec-rev1-neon.md`), all folded in after Claude checked each against tw-stock-demo `960e1d5c`: two existing tests named in Files (blockers 1-2), late-close decision recorded (blocker 3), high/low rule made explicit, line numbers, test 2 wording, test 5 high case.
 
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --repo tw-stock-demo` · **Release:** tw-stock-demo v0.0.21 (bug fix; before child K)
 **Intent approved:** operator, 2026-12-16
@@ -78,9 +81,9 @@ dispatched on top of this.**
 
 | # | Fact |
 |---|---|
-| F1 | `maybe_fill` asks the exchange page only when a hole ended and is not closed (`stockdemo/index_live.py:339-345`); on a day KGI's feed has every tick to 13:30:00, `holes()` returns none after `SESSION_END` (`:330-332`), so the page is never asked and `last` stays KGI's 13:30:00 tick (12-16: 36873.06 against the official 36866.52). |
-| F2 | `parse_page` already accepts only a same-day page timed after 13:30:00 as the close (`until == CLOSE`), and only once the writer's clock is past 13:30:00 (`:123-125,133`). |
-| F3 | `row_values` swaps in the page's `last` only when KGI's own last tick is before 13:30:00 (`:418-420`). |
+| F1 | `maybe_fill` asks the exchange page only when a hole ended and is not closed (`stockdemo/index_live.py:339-345`); on a day KGI's feed has every tick to 13:30:00, `holes()` returns none after `SESSION_END` (`:331-332`), so the page is never asked and `last` stays KGI's 13:30:00 tick (12-16: 36873.06 against the official 36866.52). |
+| F2 | `parse_page` already accepts only a same-day page timed after 13:30:00 as the close (`until == CLOSE`), and only once the writer's clock is past 13:30:00 (`:123-124,132`). A 13:30:00 page is not refused: it parses with `until` = 13:29:00 and is not the close. |
+| F3 | `row_values` swaps in the page's `last` only when KGI's own last tick is before 13:30:00 (`:422-424`); high/low take the page's intraday h/l whenever a fill exists (`:418-419`). |
 | F4 | `coverage` is `filled` whenever any of open/high/low/last differs from KGI's own values (`:426-428`); with F3 changed, every day would become `filled`. |
 | F5 | `request_page` throttles to one request per 60 s (600 s on a holiday) (`:233-238`). `CLOSE` = 13:30:00, `SESSION_END` = 13:30:30 (`:22-23`). |
 | F6 | Readers of `coverage`: `sql/index_live.sql:9` (CHECK `full`/`filled`/`incomplete`, unchanged); child K spec `docs/plans/tw-stock-demo-v0.0.21-child-k-live-kline-dashboard.md:50` (`filled` → note, `incomplete` → 「今日資料不完整」); `tests/test_sql.py:1070` (header only). No reader of `last` other than child K. |
@@ -92,9 +95,15 @@ dispatched on top of this.**
    the fill even when it closes no hole. Before `SESSION_END`, behaviour is unchanged (no page asks on a complete feed).
    Once a fill with `until == CLOSE` exists, no more page asks that day.
 2. `row_values`: after `SESSION_END`, when `self.fill["until"] == CLOSE`, `last` = the page's `last` and `last_time` =
-   `CLOSE`, whatever KGI's last tick time; high and low include the official close (max/min with it).
-3. `coverage`: `incomplete` if any hole is not closed; else `filled` if any hole existed (all closed by the page); else
-   `full`. A difference caused only by the official close (last, and high/low widened by it) does not make `filled`.
+   `CLOSE`, whatever KGI's last tick time. Let `close` be that `last` (KGI's own last before it arrives).
+   - **Hole-free day** (`holes()` empty): `high = max(own_high, close)`, `low = min(own_low, close)`; the page's
+     intraday h/l are not used (KGI's own ticks are complete). `opened` = KGI's own.
+   - **Day with a hole**: as today (`:415-419`, page h/l folded in), and high/low also include `close`.
+3. `coverage`: `incomplete` if any hole is not closed; else `filled` if the page changed a value KGI was missing, i.e.
+   `opened != own_open`, or `high != max(own_high, close)`, or `low != min(own_low, close)`, or (KGI's own last tick is
+   before 13:30:00 and `last`/`last_time` differ from KGI's own); else `full`. The official close alone (last, and
+   high/low widened by it) never makes `filled`. A hole the page closed without changing a value stays `full`
+   (`test_page_that_changes_nothing_keeps_full`, unchanged).
 
 ### What NOT to do
 
@@ -108,7 +117,7 @@ dispatched on top of this.**
 | File | Change |
 |---|---|
 | `stockdemo/index_live.py` | Change 1-3 |
-| `tests/test_index_live.py` | new tests 1-7; existing tests that asserted `filled` for an official-close-only difference are updated, each named in the worker's report |
+| `tests/test_index_live.py` | new tests 1-7. Existing `test_complete_day_never_reads_the_page` (`:277-296`): its after-close half (13:33, `late_page.calls == 0`, `:287-296`) is changed to the new rule (one page ask after 13:30:30; `last` = the page's close when the page is timed after 13:30:00), its before-close half kept. `test_page_that_changes_nothing_keeps_full` (`:219-228`) must stay unchanged and green (control for Change 3). Any other existing test the worker changes is named in its report with the reason. |
 
 ### Contract readers
 
@@ -120,10 +129,10 @@ dispatched on top of this.**
 ### Tests (each by this name, `tests/test_index_live.py`; fixtures from the 2026-12-15 recording and 12-16 values)
 
 1. `test_complete_feed_takes_the_official_close` — KGI ticks 09:00:05..13:30:00 with no hole, last 36873.06; page 13:33:00 z 36866.52 read at 13:34 → `last` 36866.52, `last_time` 13:30:00, `coverage` `full`. Red on pre-fix (last stays 36873.06).
-2. `test_kgi_tick_shown_until_the_official_close_arrives` — same feed, at 13:31 the page is still 13:30:00 (refused as the close) → `last` 36873.06, `coverage` `full` (no `incomplete`). Invariant for 問題 2 (b), green on pre-fix too; named as such.
+2. `test_kgi_tick_shown_until_the_official_close_arrives` — same feed, at 13:31 the page is still timed 13:30:00 (parsed with `until` 13:29:00, so not the close; not a refusal) → `last` 36873.06, `coverage` `full` (no `incomplete`). Invariant for 問題 2 (b), green on pre-fix too; named as such.
 3. `test_official_close_keeps_being_asked_after_failures` — complete feed, page fetch raises at 13:31, 13:32, 13:33, then a 13:33:00 page at 14:40 → page asked once per 60 s throughout, row updates at 14:40 to the official close, still `full`. Red on pre-fix (never asked).
 4. `test_no_page_asks_after_the_official_close` — after the 13:33 page is taken, a further hour of `ingest` makes no page request. Red on a mutant that keeps asking.
-5. `test_official_close_widens_high_and_low` — official close below KGI's low → `low` = official close, `coverage` `full`.
+5. `test_official_close_widens_high_and_low` — two cases: official close below KGI's low → `low` = official close; above KGI's high → `high` = official close; page intraday h/l wider still are ignored on a hole-free day; `coverage` `full` in both.
 6. `test_hole_day_is_still_filled` — positive control: a 10:00-10:05 hole closed by the page → `filled`; an unclosed hole → `incomplete`.
 7. `test_complete_feed_before_the_close_asks_no_page` — complete feed at 11:00 and 13:30:10 → no page request (unchanged behaviour; invariant, named as such).
 
@@ -139,7 +148,7 @@ must_not:
   - id: OC-N1
     text: KGI's 13:30 tick stays as the close after the official close is available.   # tests 1, 3; mutants: no page ask without a hole; row_values keeps the own_last_time < CLOSE condition
   - id: OC-N2
-    text: The note appears because only the official close differed from KGI.   # tests 1, 5 (+ control 6); mutant: coverage from "differs" as today
+    text: The note appears because only the official close differed from KGI.   # tests 1, 5 (+ controls 6 and test_page_that_changes_nothing_keeps_full); mutants: coverage from "differs" as today; page h/l used on a hole-free day
   - id: OC-N3
     text: The writer stops asking for the official close after failures, or keeps asking after it has it.   # tests 3, 4; mutants: give up after first refusal; no stop once until == CLOSE
 evidence:
