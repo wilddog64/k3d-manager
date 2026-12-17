@@ -1,11 +1,11 @@
 # `/ask codex` fails with 401 token_expired whenever the copied Codex login expires: the sandbox blocks the token refresh
 
-**Status:** OPEN — fix spec rev 1 written (below), intents pending; security track
+**Status:** OPEN — fix spec rev 1, intents approved; Neon review running; security track (may exceed WIP)
 **Priority:** P2 (proposed; Neon classifies at triage) — `/ask codex` is fully broken each time the access token expires; workaround: start Codex interactively on m5 (it refreshes `~/.codex/auth.json`), after which `/ask codex` works until the next expiry
 **Introduced by:** `9ed8ced0` (v1.49.0, `/ask` hardening: Codex runs in a sandbox with egress limited to `chatgpt.com`)
 **Should have been caught by:** live check (no probe covers an expired Codex token on the hub)
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-16
+**Waiting on:** dispatch — since 2026-12-16
 **Prior art:** docs/bugs/2026-12-05-ask-claude-not-logged-in-on-hub.md (0.733) — read, different root cause (Claude CLI login lapsed; fixed by re-login); hub job 975281de, next hits 0.70 unrelated
 
 ## What happened
@@ -64,7 +64,8 @@ server has already rotated, and the next refresh (the next job or the operator's
 ## Fix spec (rev 1, 2026-12-16, Claude)
 
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch` · **Release:** v1.51.0 (bug fix, security track; no plan slot)
-**Intent approved:** pending
+**Intent approved:** operator, 2026-12-16
+**Intent approval words:** "approved" (CR-E1 and CR-E2 as written below, sent in chat verbatim)
 
 ## Facts
 
