@@ -1,0 +1,1 @@
+{"action": "make-find-similar-docs", "args": {"Q": "pytest test fails after a fixed date: hard-coded dates fall out of the rolling 30-day bug open history window"}, "expires_at": "2026-12-17T02:02:22.322698Z", "requested_at": "2026-12-17T01:32:22.322698Z", "requested_by": "claude-cloud", "schema": 1}
