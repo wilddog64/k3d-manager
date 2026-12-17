@@ -1,11 +1,12 @@
 # Paper-cut hook timing test fails on a loaded m4 and blocks lands
 
 **Status:** OPEN — captured 2026-12-14, not triaged
-**Priority:** P3 (test-only; the hook itself is unchanged, but the test blocks a land gate)
+**Priority:** P1 — operator 2026-12-16 ("approved"): blocks every land and every push of the release branch from m4 (pre-push fast gate); was P3
+**Waiting on:** dispatch — since 2026-12-16
+**Approval:** operator 2026-12-16, "approved": one-off `K3DM_PAPERCUT_BUDGET_MS=80` for the plans-line-luna land and for the push of `35722737`; fix spec next (budget the hook's own cost: subtract a bare `python3 -I -S -c pass` start measured in the same test)
 **Introduced by:** 9be208c4
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-14
 **Prior art:** `make find-similar-docs` (not run: vector store unavailable, kube context missing); exact-slug glob — none above threshold
 
 ## Symptom

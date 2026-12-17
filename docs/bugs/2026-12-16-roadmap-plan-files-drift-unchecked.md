@@ -1,11 +1,11 @@
 # Release plan files drift from the roadmap unchecked: moved plans keep their old prefix, orphan specs go unnoticed
 
-**Status:** OPEN — captured, not triaged
+**Status:** LANDED — `35722737` (Luna, correction round 1; verified by Claude 2026-12-16: 214 pytest, bats 53/53 bash 5 + 3.2, lint, pre-fix red, 11/11 mutants; land fast gate with operator-approved K3DM_PAPERCUT_BUDGET_MS=80); PL-E2 live owed after the next hub promote; was: OPEN — captured, not triaged
 **Priority:** P3 (proposed; Neon classifies)
 **Introduced by:** pre-existing
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-12-16
+**Waiting on:** live check — since 2026-12-16
 **Prior art:** `docs/bugs/2026-11-19-plan-dashboard-counts-child-specs-as-plans.md` (not scored) — read, different defect (child specs counted as plans); `docs/bugs/2026-11-07-forecast-milestones-drift-and-folded-releases.md` (not scored) — read, different defect (milestones JSON vs roadmap headings; notes it ignores plan file names); `make find-similar-docs` not run (m4)
 
 ## What happened
