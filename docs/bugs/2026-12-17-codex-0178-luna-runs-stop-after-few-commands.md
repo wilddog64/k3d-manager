@@ -2,7 +2,7 @@
 
 **Status:** OPEN — captured; cause unknown. The Codex 0.177.3 pin (operator, ~04:00 PST) did NOT fix it (see Update)
 **Priority:** P1 (proposed; Neon to classify) — every Luna dispatch stalls since 2026-12-16 evening; no workaround known
-**Introduced by:** Codex CLI 0.178.0 (outside tool), installed on m4 overnight 2026-12-16/17 by an unknown updater
+**Introduced by:** unknown (outside: Codex service or model; not the CLI version — see Update)
 **Should have been caught by:** none (outside tool update); the "exited successfully" report with no diff should have been caught by the dispatcher
 **Introducing change reviewed:** no
 **Waiting on:** investigation — since 2026-12-17
