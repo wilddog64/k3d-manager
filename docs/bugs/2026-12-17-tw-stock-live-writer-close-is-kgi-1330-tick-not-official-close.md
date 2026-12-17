@@ -1,11 +1,11 @@
 # tw-stock-demo: the live writer saves KGI's 13:30:00 tick as the day's close, not the official closing-auction close
 
-**Status:** OPEN — fix spec rev 2 (Neon rev 1 folded), intents approved; late-close reading confirmed by the operator; dispatch when a slot frees
+**Status:** LANDED — tw-stock-demo@d8387268 (2026-12-17; gpt-6.1-terra after gpt-6-luna stalled; Claude verified: 43 unit + 11 SQL (make test-sql) pass, 6 named tests red on pre-fix, 6/6 mutants caught); OC-E2 live read owed after deploy
 **Priority:** P2 (proposed; the customer sets tw-stock priority once a contract is signed — operator 2026-12-17) — wrong saved close, no viewer sees it yet; blocks child K
 **Introduced by:** tw-stock-demo `e1dafcf7` (v0.0.21 child J, index live writer); kept by `960e1d5c` (PC fix)
 **Should have been caught by:** spec (child J assumed KGI's 13:30:00 tick is the close; Fable flagged it as unproven in the PC fix review)
 **Introducing change reviewed:** yes (both)
-**Waiting on:** dispatch — since 2026-12-16
+**Waiting on:** deploy — since 2026-12-17
 **Prior art:** `docs/bugs/2026-12-14-tw-stock-live-writer-refuses-the-exchange-page-after-close.md` (identifier grep, pass 2) — read, different root cause (that bug: the writer refused the exchange page after the close; its "Open after review" item is this question, now answered); similarity pass 3 (hub job 5ecf202e): same doc top at 0.767, no other bug doc
 
 ## What happened
