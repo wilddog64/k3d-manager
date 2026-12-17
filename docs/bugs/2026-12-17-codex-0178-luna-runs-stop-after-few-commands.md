@@ -50,3 +50,18 @@ unchanged since 2026-12-15 16:30. No rate-limit, quota or stream error in any ru
 model/service-side change for `gpt-6-luna` (output cut short), or the account's Codex usage limit (the operator's
 weekly limit read 19% left on 2026-12-16).
 
+## Update 2026-12-17 ~05:30 PST (Claude): what is ruled out
+
+- **Not the CLI version:** fails the same on 0.177.3.
+- **Not the usage limit:** operator's `/status` on m4: 5h 100% left, weekly 19% (resets 2026-12-18 20:31); no limit error.
+- **Not the prompt or memory bank:** the dispatch prompt is 1.6 KB and points at the spec; the memory-bank text seen
+  in a log was a file Luna chose to read.
+- **Not large reads/edits:** a child-o rerun told to read one file and patch one hunk at a time stopped after 2
+  commands and 1 patch ("only partially advanced", 66,801 tokens, no empty command).
+- **Luna works on a one-step task:** standalone `codex exec --model gpt-6-luna` (0.177.3, stdin closed) wrote a 300-line
+  file in one patch, ran it, and finished (1 command, 8,308 tokens).
+
+Remaining explanation: `gpt-6-luna` now ends its turn after one or two actions on multi-step work (model/service-side,
+since about 2026-12-16 20:00 PST; child-m round 5 at ~19:55 worked). Next test: the same child-o rerun on another
+model (`gpt-6.1-terra`).
+
