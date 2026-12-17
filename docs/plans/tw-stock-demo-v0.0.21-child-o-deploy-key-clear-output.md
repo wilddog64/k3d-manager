@@ -1,9 +1,10 @@
 # tw-stock-demo v0.0.21 child O — deploy-key tool says what it did; no stray terminal warning
 
-**Status:** OPEN — spec rev 1, 2026-12-16 (Claude); intents pending
+**Status:** OPEN — spec rev 1, 2026-12-16 (Claude); intents approved; Neon review running
 **Parent:** `docs/plans/tw-stock-demo-v0.0.21-child-m-private-repo-deploy-key.md` (enabling work found in child M's live run)
 **Approval:** operator, 2026-12-16: "we need to fix these confusing" (after the first live setup run)
-**Intent approved:** pending
+**Intent approved:** operator, 2026-12-16
+**Intent approval words:** "approved" (OE1 and OE2 as written below, sent in chat verbatim)
 **Repo / branch:** `wilddog64/tw-stock-demo`, `v0.0.21`
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project tw-stock-demo`
 **Risk:** low (messages and one ssh flag; key handling unchanged)
