@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.21 child M — deploy from the private repo with a read-only deploy key
 
-**Status:** LANDED — tw-stock-demo@9f9f576a (auto: land 2026-12-16; verify pending); (intents approved 2026-12-16; rev 4 2026-12-16: Files adds the `core.sshcommand` allow-list entry, found by Luna's first run) — rev 3, 2026-12-16 (Claude); rev 2 folded Fable and Neon (`docs/reviews/2026-12-16-tw-stock-child-l-m-rev1-fable-neon.md`); rev 3 folds Duet's rev 2 review (`docs/reviews/2026-12-16-tw-stock-child-m-rev2-duet.md`, 1 blocker confirmed on m4); intents pending
+**Status:** LIVE-VERIFIED — tw-stock-demo@9f9f576a; E3 rotate (2026-12-16) and E2 install over the deploy key (2026-12-17, deploy e4b5b118, FETCH_HEAD 14:21Z, origin github-tw-stock alias); evidence ~/.local/share/k3d-manager/evidence/2026-12-17-tw-stock-deploy-e4b5b118.txt
 **Parent:** `docs/plans/tw-stock-demo-v0.0.21-realtime-intraday-demo.md` (enabling work: no deploy reaches kgi-vm since the repo went private on 2026-12-15)
 **Track:** security (zero-trust standing track)
 **Scope exception:** operator, 2026-12-16: "yes" to land with `tests/test_demo_host.py` out of scope (frozen run spec was rev 3; rev 4 added the file after dispatch). Allow-list gained `core.sshcommand`, `user.name`, `user.email`, `core.hookspath` (same git-config false-positive class).
