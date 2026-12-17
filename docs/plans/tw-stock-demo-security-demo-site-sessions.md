@@ -28,7 +28,8 @@ An emailed code can be relayed by a look-alike login page, and anyone in either 
 ## Policy questions
 
 1. Sign-in method for the friend: passkey via Google/GitHub account, or keep the emailed code?
-   **Answer (operator, 2026-12-17, as security owner; the friend need not be asked):** "which one is more secure? Google or GitHub? Google is more common, Github is more for dev". Claude: equally secure when each account is protected the same way; Google recommended (the friend has one; Advanced Protection available); emailed code removed, not kept as fallback; GitHub optional as a second method for the operator. **Pending:** operator's pick.
+   **Answer (operator, 2026-12-17, as security owner; the friend need not be asked):** "which one is more secure? Google or GitHub? Google is more common, Github is more for dev". Claude: equally secure when each account is protected the same way; Google recommended (the friend has one; Advanced Protection available); emailed code removed, not kept as fallback; GitHub optional as a second method for the operator. **Decision (operator, 2026-12-17):** "let's do Google" — Cloudflare Access sign-in by Google only; the emailed one-time code is removed.
 2. How long a sign-in lasts before asking again (for example 8 h, 24 h, 7 days)?
    **Answer (operator, 2026-12-17):** "we should not keep login session too long. I would said default 1 hour but configurable". Spec: Access session 1 h by default from one setting; Grafana login lifetime no longer than the Access session. To prove before the spec: Cloudflare Access accepts a 1 h session duration (API value), host/date/version recorded.
 3. Keep Grafana's own login behind Access, or rely on Access alone?
+   Explained to the operator 2026-12-17 (they asked what "Access" is): A = keep Grafana's password login after Google; B (recommended) = Grafana verifies Cloudflare Access's signed identity token, one Google login, read-only per user. **Pending:** operator's pick.
