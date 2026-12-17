@@ -600,6 +600,86 @@ def test_plan_metrics_reads_git_ref_top_level_only(metrics, tmp_path):
     assert "nested" not in out
 
 
+def test_plan_release_from_roadmap(metrics, tmp_path):
+    root = tmp_path
+    plans = root / "docs/plans"
+    bugs = root / "docs/bugs"
+    plans.mkdir(parents=True)
+    _git_repo(root, {"seed.md": "seed\n"})
+    subprocess.run(["git", "tag", "v1.50.0"], cwd=root, check=True)
+    (plans / "v1.51.0-moved.md").write_text(
+        "# moved\n**Status:** READY\n**Release:** v1.52.0 (plan 1 of 5)\n")
+    (plans / "v2.2-parent.md").write_text("# Parent\n**Status:** READY\n")
+    (plans / "v2.2-child.md").write_text(
+        "# Child\n**Status:** READY\n**Parent:** [parent](v2.2-parent.md)\n")
+    (plans / "unversioned-grandchild.md").write_text(
+        "# Grandchild\n**Status:** READY\n**Parent:** [child](v2.2-child.md)\n")
+    (plans / "v1.51.0-fix.md").write_text(
+        "# Fix\n**Fixes:** docs/bugs/fix.md\n**Status:** READY\n")
+    (bugs / "fix.md").write_text("# Bug\n")
+    (plans / "v1.54.0-backlog.md").write_text("# Backlog\n")
+    (plans / "v1.50.0-backlog.md").write_text("# Closed backlog\n")
+    (plans / "v1.53.0-orphan.md").write_text("# Orphan\n")
+    (plans / "v1.50.0-closed.md").write_text("# Closed\n")
+    (root / "docs/roadmap.md").write_text("""### Candidate milestone — v1.51.0
+**Plans v1.51.0 (0 of 5):** none
+### Candidate milestone — v1.52.0
+**Plans v1.52.0 (1 of 5):** [moved](plans/v1.51.0-moved.md)
+### Candidate milestone — v1.53.0
+**Plans v1.53.0 (0 of 5):** none
+### Candidate milestone — v1.54.0
+**Plans v1.54.0 (0 of 5):** none
+### Candidate milestone — v2.2
+**Plans v2.2.0 (1 of 5):** [parent](plans/v2.2-parent.md)
+### Ordered backlog
+[backlog](plans/v1.54.0-backlog.md)
+[closed backlog](plans/v1.50.0-backlog.md)
+""")
+    docs = {f"docs/plans/{p.name}": p.read_text() for p in plans.glob("*.md")}
+    out = metrics._plan_metrics(root, texts=docs)
+    assert 'k3dm_plan_release_docs{repo="k3d-manager",release="v1.52.0"' in out
+    assert 'k3dm_plan_child_docs{repo="k3d-manager",release="v2.2.0"} 2' in out
+    assert 'release="v1.50.0"' in next(line for line in out.splitlines() if 'plan="v1.50.0-closed"' in line)
+    assert 'release="backlog"' in out and 'release="unplaced"' in out
+    assert any('plan="v1.50.0-backlog"' in line and 'release="backlog"' in line
+               for line in out.splitlines())
+    assert 'plan="v1.51.0-fix"' not in out
+    assert 'k3dm_plan_info_skipped{repo="k3d-manager"} 0' in out
+    assert 'k3dm_plan_roadmap_unavailable{repo="k3d-manager"} 0' in out
+    assert metrics._release_order("backlog") == "9999.9999.9998 backlog"
+    assert metrics._release_order("unplaced") == "9999.9999.9999 unplaced"
+    assert metrics._release_order("unassigned") == "9999.9999.9999 unassigned"
+
+    # The metric follows the requested Git ref, not an edited worktree roadmap.
+    subprocess.run(["git", "add", "docs"], cwd=root, check=True)
+    subprocess.run(["git", "commit", "-qm", "roadmap plan fixtures"], cwd=root, check=True)
+    (root / "docs/roadmap.md").write_text("### Candidate milestone — v1.51.0\n**Plans v1.51.0 (0 of 5):** none\n")
+    ref_out = metrics._plan_metrics(root, "HEAD", texts=docs)
+    assert 'release="v1.52.0"' in ref_out
+
+    # Missing tags is surfaced; missing roadmap keeps legacy output with no series.
+    subprocess.run(["git", "tag", "-d", "v1.50.0"], cwd=root, check=True, capture_output=True)
+    no_tags = metrics._plan_metrics(root, texts=docs)
+    assert 'k3dm_plan_roadmap_unavailable{repo="k3d-manager"} 1' in no_tags
+    (root / "docs/roadmap.md").unlink()
+    no_roadmap = metrics._plan_metrics(root, texts=docs)
+    assert 'k3dm_plan_roadmap_unavailable' not in no_roadmap
+
+
+def test_plan_metric_without_roadmap_unchanged(metrics, tmp_path, monkeypatch):
+    docs = {"docs/plans/v1.43.5-one.md": "# One\n**Status:** READY\n"}
+    script = tmp_path / "bin/k3dm-vectordb-metrics"
+    script.parent.mkdir(parents=True)
+    baseline = subprocess.run(["git", "show", "HEAD:bin/k3dm-vectordb-metrics"],
+                              cwd=ROOT, capture_output=True, check=True).stdout
+    script.write_bytes(baseline)
+    legacy = runpy.run_path(script)
+    monkeypatch.setattr(metrics.time, "time", lambda: 1234567890)
+    current_output = metrics._plan_metrics(tmp_path, texts=docs)
+    legacy_output = legacy["_plan_metrics"](tmp_path, texts=docs)
+    assert current_output == legacy_output
+
+
 def test_status_date_formats_status_dates(metrics):
     assert metrics._status_date("LIVE-VERIFIED — 2026-10-16T21:35:33Z: x") == "2026-10-16 21:35Z"
     assert metrics._status_date("LIVE-VERIFIED 2026-10-15 — x") == "2026-10-15"
@@ -1998,6 +2078,15 @@ def test_project_legacy_open_history(metrics, monkeypatch, tmp_path):
     registry.write_text(f"dirused|{clone}|wilddog64/dirused|tag|main\n")
     monkeypatch.setenv("K3DM_PROJECTS_LIST", str(registry))
     requests = _stub_push(metrics, monkeypatch)
+    orig = metrics._bug_open_history
+    frozen = datetime(2026, 11, 20, 12, 0, tzinfo=timezone.utc)
+
+    def frozen_bug_open_history(*args, **kwargs):
+        kwargs.setdefault("now", frozen)
+        return orig(*args, **kwargs)
+
+    monkeypatch.setattr(metrics, "_bug_open_history", frozen_bug_open_history)
+    monkeypatch.setitem(orig.__globals__, "_bug_open_history", frozen_bug_open_history)
     metrics._publish_registry_bugs(root, "HEAD")
     history = next(r.data.decode() for r in requests
                    if getattr(r, "data", None) and "/k3dm-bug-open-history/instance/dirused" in r.full_url)

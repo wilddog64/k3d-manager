@@ -5,6 +5,7 @@ setup() {
   init_test_env
   repo="${BATS_TEST_TMPDIR}/repo"
   mkdir -p "${repo}/docs/bugs"
+  printf 'check-release-milestones:\n\t@true\n' >"${repo}/Makefile"
   git -C "${repo}" init -q
   git -C "${repo}" config user.email test@example.invalid
   git -C "${repo}" config user.name Test
@@ -15,7 +16,7 @@ setup() {
 }
 
 run_hook() {
-  cd "${repo}"
+  cd "${repo}" || exit
   run env K3DM_ENABLE_AI=0 K3DM_SKIP_DOC_LINKS=1 K3DM_SKIP_ROOT_DEBRIS=1 bash "${hook}"
 }
 

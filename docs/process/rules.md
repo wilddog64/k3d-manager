@@ -58,6 +58,7 @@ moved and are not copied here.
   work at a time, and keep only one project in design at a time. Any plan moved into a release names the plan it moves
   out, in the same edit. Why: on 2026-12-13 v1.51.0 held six plans and v1.52.0 seven, from "moved in" notes that
   displaced nothing.
+- **Roadmap plan membership (operator, 2026-12-16).** Each open release has one `**Plans vX.Y.Z (N of 5):**` line in `docs/roadmap.md`; that line is the membership source for the dashboard and drift check. Moving a plan means editing both Plans lines and using `git mv` so its filename prefix matches. Fix specs in open patch releases carry `**Fixes:** docs/bugs/<file>.md` in the header.
 - **Review rounds are capped (operator, 2026-12-13: "approved").** After two failed reviews of one spec, stop. Claude lists
   what is still open, and the operator decides each item (fix now, accept, or a follow-up spec), or Claude splits the
   spec. After three worker stops on one dispatch, Claude rechecks the whole spec against the current code before the next
