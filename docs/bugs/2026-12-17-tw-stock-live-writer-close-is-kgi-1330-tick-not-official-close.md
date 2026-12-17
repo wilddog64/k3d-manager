@@ -1,6 +1,6 @@
 # tw-stock-demo: the live writer saves KGI's 13:30:00 tick as the day's close, not the official closing-auction close
 
-**Status:** OPEN — fix spec rev 2 (Neon rev 1 folded), intents approved; late-close reading to confirm with the operator; dispatch when a slot frees
+**Status:** OPEN — fix spec rev 2 (Neon rev 1 folded), intents approved; late-close reading confirmed by the operator; dispatch when a slot frees
 **Priority:** P2 (proposed; the customer sets tw-stock priority once a contract is signed — operator 2026-12-17) — wrong saved close, no viewer sees it yet; blocks child K
 **Introduced by:** tw-stock-demo `e1dafcf7` (v0.0.21 child J, index live writer); kept by `960e1d5c` (PC fix)
 **Should have been caught by:** spec (child J assumed KGI's 13:30:00 tick is the close; Fable flagged it as unproven in the PC fix review)
@@ -56,8 +56,8 @@ dispatched on top of this.**
     then update to the official close when it arrives (not the recommended (a), which showed 「今日資料不完整」).
   - Late official close (was open): resolved from 問題 2 (b)'s own words, 「等官方收盤價出來再更新」 (update when the
     official close arrives): keep asking, update whenever it arrives, never add a note. Operator 2026-12-16: "base on
-    this:" (re-sent the friend's answer instead of a follow-up question). Claude's reading; to be confirmed with the
-    operator before dispatch.
+    this:" (re-sent the friend's answer instead of a follow-up question). Confirmed by the operator 2026-12-16:
+    "yes" (to "a late official close never gets a note, and the chart updates whenever it arrives").
 
 ## Fix spec (rev 2, 2026-12-16, Claude)
 
