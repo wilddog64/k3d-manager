@@ -1,7 +1,7 @@
 # Luna dispatches stop after a few commands with work unfinished, reported as success (first blamed on Codex 0.178.0: disproved)
 
 **Status:** OPEN — captured; cause unknown. The Codex 0.177.3 pin (operator, ~04:00 PST) did NOT fix it (see Update)
-**Priority:** P1 (proposed; Neon to classify) — every Luna dispatch stalls since 2026-12-16 evening; no workaround known
+**Priority:** P1 (proposed; Neon to classify) — every Luna dispatch stalls since 2026-12-16 evening; workaround: dispatch on gpt-6.1-terra
 **Introduced by:** unknown (outside: Codex service or model; not the CLI version — see Update)
 **Should have been caught by:** none (outside tool update); the "exited successfully" report with no diff should have been caught by the dispatcher
 **Introducing change reviewed:** no
@@ -64,4 +64,11 @@ weekly limit read 19% left on 2026-12-16).
 Remaining explanation: `gpt-6-luna` now ends its turn after one or two actions on multi-step work (model/service-side,
 since about 2026-12-16 20:00 PST; child-m round 5 at ~19:55 worked). Next test: the same child-o rerun on another
 model (`gpt-6.1-terra`).
+
+## Update 2026-12-17 ~06:00 PST: another model finishes the same job
+
+Child-o resume 6 on `gpt-6.1-terra` (Codex 0.177.3, same worktree, same kind of prompt): 14 commands, 28 patches, 0
+empty, 153,362 tokens, all 6 Files-table files changed, the 5 named tests reported PASS (Claude verification pending).
+So the stall is specific to `gpt-6-luna`. Workaround: dispatch with `--model gpt-6.1-terra` until Luna recovers;
+recheck Luna with one small dispatch before switching back. Codex weekly limit before this run: 81% used.
 
