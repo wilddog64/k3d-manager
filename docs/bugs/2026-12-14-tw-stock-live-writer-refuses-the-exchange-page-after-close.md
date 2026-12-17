@@ -240,3 +240,15 @@ Host kgi-vm (`mikeai`), `ssh -o BatchMode=yes`, deployer kubeconfig, nothing cha
 
 Still owed: the row's `last` and `coverage` compared with `36866.52` (operator in Grafana, or a read-only role), and a
 day on which KGI's feed ends before 13:30 for the fill path itself.
+
+## Live check attempt — 2026-12-17 (Claude, read-only)
+
+- **Writer log** (kgi-vm, `kubectl --kubeconfig $HOME/.kube/config -n stock-demo logs deploy/stock-demo-index-live
+  --all-containers --timestamps --since=9h`, read 2026-12-17 05:38Z): one line only,
+  `2026-12-17T00:45:01Z collector state: live`. No state change and no `index-live refused` line through 05:38Z, so
+  the KGI feed did not end before 13:30 Taipei (05:30Z).
+- **Exchange page** (m4, 2026-12-17 05:38:15Z): `d 20261217`, `t 13:33:00`, `o 37487.85`, `h 38411.45`,
+  `l 37487.85`, `z 38267.23`, `y 36866.52`.
+- **Result: still inconclusive.** The after-close page path only runs when KGI's feed stops before 13:30, which did not
+  happen. Not live-verified. Today's numbers also feed
+  `docs/bugs/2026-12-17-tw-stock-live-writer-close-is-kgi-1330-tick-not-official-close.md` (official close 38267.23).
