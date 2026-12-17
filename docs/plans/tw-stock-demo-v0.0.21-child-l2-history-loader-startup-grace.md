@@ -4,7 +4,7 @@
 **Parent:** docs/plans/tw-stock-demo-v0.0.21-child-l-index-history.md (enabling work, rides with child L)
 **Branch:** tw-stock-demo `v0.0.21`, base `e4b5b118`
 **Deadline:** deployed by 2026-12-17 10:30 PST, else the CronJob is suspended before its 11:10 PST run (operator, 07:32)
-**Intent approved:** pending (L2-E1, L2-E2 sent to operator 2026-12-17 ~07:50 PST)
+**Intent approved:** L2-E1, L2-E2 — operator "Approved", 2026-12-17 ~07:55 PST
 
 ## Goal
 
