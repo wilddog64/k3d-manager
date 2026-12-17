@@ -1,11 +1,11 @@
 # tw-stock-demo: the index history loader exits "fetcher gone" one second after start, before the fetcher's first heartbeat
 
-**Status:** OPEN — captured; fix spec next (P1)
+**Status:** LANDED — tw-stock-demo@69df877 (child L2, gpt-6.1-terra; Claude verified: 17/17 make test-sql, pre-fix red, 2/2 mutants); live import check owed after deploy
 **Priority:** P1 (proposed) — child L's history import cannot load anything; the nightly run fails the same way; no workaround
 **Introduced by:** tw-stock-demo `8e34ede7` (v0.0.21 child L, index history backfill)
 **Should have been caught by:** offline test (no test starts the loader before the fetcher has written `alive`); spec (no startup grace defined for the loader)
 **Introducing change reviewed:** yes (Neon, spec only)
-**Waiting on:** fix — since 2026-12-17
+**Waiting on:** deploy — since 2026-12-17
 **Prior art:** none (exact slug and `fetcher gone` grep: no match; similarity search not run)
 
 ## What happened
