@@ -1,6 +1,6 @@
 # Review brief — adversary-checks slice 3 rev 2 and its landed code (blind, read-only)
 
-**Status:** READY — 2026-12-15 (Claude)
+**Status:** READY — 2026-12-15 (Claude); rerun 2026-12-17 after 14:00 PST read-only (operator "Yes", 2026-12-17)
 **Reviewers:** Neon (`gemini-4-neon-medium`) and Fable, each blind: judge the spec and the code, not any verdict. Do not read another review's output, `docs/assets/`, `memory-bank/` or `docs/plans/review-2026-12-13-adversary-checks-slice-3-spec.md`.
 **Approval:** operator, 2026-12-15
 **Intent approval words:** "can we ge review-adc-slic3-neon started?" and "send it to fable/neon to review and hand over inents to me" (2026-12-15, review run only)
@@ -26,7 +26,9 @@ the smallest fix, then a verdict: READY TO MERGE / READY WITH FIXES / NOT READY.
    only exception. Is scope checked before `outside_in` is imported?
 4. **Leaks:** the address in output, result files, file names, exceptions, tracebacks or the progress line.
 5. **Tests and mutants:** do the 23 named tests exist and can each go red; do M1-M13 each turn their named test red; do
-   all tests stay on loopback (audit hook)? One test run at a time, started with `nice -n 15`.
+   all tests stay on loopback (audit hook)? Judge this by reading the tests and code only: **do not run any test
+   suite, pytest, mutant or script** (rerun 2026-12-17: the 2026-12-15 Neon run hung for two days inside a pytest it
+   started).
 6. **Limits:** 50 new connections a second, 100 at once, 2 s timeout, about 22 minutes per address: true in the code?
 
 ## Files
