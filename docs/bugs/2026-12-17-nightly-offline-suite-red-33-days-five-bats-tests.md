@@ -53,3 +53,10 @@ Evidence ~/.local/share/k3d-manager/evidence/2026-12-17-nightly-five-on-m5.txt. 
 - Run each test on the nightly machine with `bats -f` to get its full output, then split into one fix per cause.
 - Test 3 is the 2026-11-30 Y-N3 fix option 1 (snapshot the real venv before and compare after), which seems not to
   have covered a venv created by a real `make install` on the nightly host.
+
+## Fix A landed — 2026-12-17
+
+`823a179c` (tests 1 and 5). Also seen while verifying: under bash 3.2 seven `provider_active_set.bats` tests
+(`_acg_resolve_provider uses the single live set member when offline`, `... back-compat ...`, and five
+`require-unambiguous-provider` cases) fail on the base too (`b58d76c4`); the nightly runs bash 5, so they are not part
+of this bug's five. Capture separately if confirmed.
