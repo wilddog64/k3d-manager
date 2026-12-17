@@ -22,3 +22,6 @@ and is posted as the answer; the exit status is not checked, so a failure is rep
 
 1. On a non-zero exit or a missing `last_message.txt`, post one `❌ codex failed: <short reason>` line (map known
    errors such as `token_expired`), and keep the full log in the job directory only.
+
+Also: the failed job is recorded as a success. On m5, `webhook-jobs/67fa9481/status` = `success` (read 2026-12-16
+18:45 PST, read-only), so the job record and any metric built on it count the failure as an answer.

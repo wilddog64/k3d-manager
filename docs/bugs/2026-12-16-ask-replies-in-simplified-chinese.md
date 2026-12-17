@@ -1,11 +1,13 @@
 # /ask replies in Simplified Chinese; the operator and the tw-stock customer read Traditional (zh-TW)
 
-**Status:** LANDED `8762c4a6` 2026-12-16 — offline verified (ZT-E1); deployed (deploy/hub `ccf913ee`, 17:43 PST); ZT-E2 partial (operator screenshots 2026-12-16 ~18:35 PST): `/ask claude` Traditional (job `97d7ce2e`), `/ask gemini` Traditional (這個討論串/記錄/搜尋/觸發), `/ask claude` asked for 簡體 answered in Simplified (这个讨论串/关键词/设置) — all pass; `/ask codex` not tested: Codex login on the hub expired (401 token_expired; `~/.codex/auth.json` last written 2026-12-01), retry after the operator re-logs in
+**Status:** LIVE-VERIFIED 2026-12-16 — ZT-E2 on the hub (deploy/hub `ccf913ee`): `/ask claude` (job `97d7ce2e`), `/ask gemini` and `/ask codex` (job `487e0a88`) answered a Chinese question in Traditional Chinese; `/ask claude` asked for 簡體 answered in Simplified (job `4f06debd`). The first codex try (job `67fa9481`) failed on the hub's expired Codex token (separate bug `docs/bugs/2026-12-17-ask-codex-sandbox-blocks-token-refresh.md`). Previously: LANDED `8762c4a6`, offline verified (ZT-E1)
+**Live evidence:** 2026-12-16 · run 487e0a88 · env hub-m5-ccf913ee · scenario ask-agents-chinese-and-simplified-request · commit 8762c4a6 · proves fix
+**Evidence file:** ~/.local/share/k3d-manager/evidence/2026-12-16-ask-zh-tw-zt-e2-live.txt
+**Fix commit:** 8762c4a6
 **Priority:** P3
 **Introduced by:** pre-existing (no /ask prompt names a Chinese script)
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
-**Waiting on:** live check — since 2026-12-16
 **Prior art:** none found (`grep -rliE "simplified|zh-TW|traditional chinese" docs/bugs docs/issues`, 2026-12-16)
 **Approval:** operator, 2026-12-16: "can we have claude use TW chinese?"; then "same for gemini and codex" — fix now, outside triage. Then "can we make it denpends on OS setting or when I prefer what" → policy answer (verbatim choice): "Setting + ask wins (Recommended)" — a hub setting picks the script (default zh-TW); a question that asks for the other script wins for that reply.
 
