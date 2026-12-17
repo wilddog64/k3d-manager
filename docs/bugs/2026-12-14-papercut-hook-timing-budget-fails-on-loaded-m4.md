@@ -27,3 +27,13 @@ operator.
 - Keep the 40 ms intent but measure the best of N runs instead of the median, or subtract a baseline of a bare
   `python3 -I -S -c pass` start measured in the same test.
 - Raise the default budget with a written reason.
+
+## Recurrence
+
+2026-12-16 18:0x-18:1x PST, m4: refused both land attempts of `plans-line-luna` (fast gate after rebase onto
+`k3d-manager-v1.51.0`; the dispatch's own `--test` gate passed). Medians 45.2 ms (land under `nice -n 15`, load ~6.4,
+`k3dm-dispatch-metrics` at ~95% CPU) and 50.5 ms (retry at normal priority after the metrics run exited, load ~5.7).
+The fast gate runs `hub_deploy.bats` (148 s) in the same gate, so the timing test now cannot pass on m4 during a land.
+Third and fourth refused lands overall; Claude proposes raising this to P2 (blocks every land with no workaround but an
+operator-approved `K3DM_PAPERCUT_BUDGET_MS` override).
+
