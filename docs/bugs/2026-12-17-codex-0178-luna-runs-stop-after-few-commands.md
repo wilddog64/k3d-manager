@@ -1,7 +1,7 @@
-# Codex CLI 0.178.0: Luna dispatches stop after a few commands with work unfinished, reported as success
+# Luna dispatches stop after a few commands with work unfinished, reported as success (first blamed on Codex 0.178.0: disproved)
 
-**Status:** OPEN — captured; workaround applied (Codex pinned to 0.177.3 on m4 by the operator, 2026-12-17 ~04:00 PST)
-**Priority:** P2 (proposed; Neon classifies at triage) — every dispatch stalls under 0.178.0; workaround: pin 0.177.3
+**Status:** OPEN — captured; cause unknown. The Codex 0.177.3 pin (operator, ~04:00 PST) did NOT fix it (see Update)
+**Priority:** P1 (proposed; Neon to classify) — every Luna dispatch stalls since 2026-12-16 evening; no workaround known
 **Introduced by:** Codex CLI 0.178.0 (outside tool), installed on m4 overnight 2026-12-16/17 by an unknown updater
 **Should have been caught by:** none (outside tool update); the "exited successfully" report with no diff should have been caught by the dispatcher
 **Introducing change reviewed:** no
@@ -37,3 +37,16 @@ No cron entry, LaunchAgent or repo script on m4 installs Codex; the updater is u
 2. Dispatcher: when a worker exits 0 with an empty diff, or its last message says the work is incomplete, report
    `exited (no changes)` / `exited (incomplete)` instead of success.
 3. Record the Codex version per run in `status` so a version change is visible.
+
+## Update 2026-12-17 ~04:30 PST (Claude): the version theory is wrong
+
+After the pin, all three reruns under **0.177.3** failed the same way: child-o round 4 (3 commands, 1 empty, no
+patch), codex-token-refresh round 4 (2 commands, +41 lines, stopped), official-close round 3 (5 commands, 1 empty;
+1 of 7 named tests still failing, gates not run). So the cause is not the CLI version.
+
+Observed instead: the empty command comes right after Luna reads a long file, at the point it should write a large
+edit; failed runs end at ~21-25k tokens, while child-m round 5 (worked) used 432,888. `~/.codex/config.toml` is
+unchanged since 2026-12-15 16:30. No rate-limit, quota or stream error in any run log. Hypotheses, untested: a
+model/service-side change for `gpt-6-luna` (output cut short), or the account's Codex usage limit (the operator's
+weekly limit read 19% left on 2026-12-16).
+
