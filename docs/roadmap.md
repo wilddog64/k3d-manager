@@ -942,7 +942,7 @@ inherit an approved spec), enforced by a new `commit-msg` hook and derived from 
 `scripts/decision-digest.py`. Surfaces: `make decision-digest`, a "k3dm Decision Digest" Grafana
 dashboard (incl. spec approval by release) and an `/ask-docs` fast path. Scope:
 [`v1.52.0-engineering-decision-digest.md`](plans/v1.52.0-engineering-decision-digest.md).
-**Gemini embedding API usage and quota visibility, widened 2026-12-17 to model quota across vendors (Claude, Codex, agy Gemini, agy Claude/GPT-OSS; operator "Yes"; landed by 2027-01-17)** (operator, 2026-10-15): instrument actual embedding HTTP attempts including retries and 429s, cache reuse, durable Pacific-day totals, and optional operator-configured daily cap; show trends and unknown quota explicitly in existing VectorDB dashboard. Scope: [`v1.52.0-gemini-embedding-usage-quota-visibility.md`](plans/v1.52.0-gemini-embedding-usage-quota-visibility.md). v1.52.0 is now **3 of 5 plans**.
+**Gemini embedding API usage and quota visibility** (operator, 2026-10-15): instrument actual embedding HTTP attempts including retries and 429s, cache reuse, durable Pacific-day totals, and optional operator-configured daily cap; show trends and unknown quota explicitly in existing VectorDB dashboard. Scope: [`v1.52.0-gemini-embedding-usage-quota-visibility.md`](plans/v1.52.0-gemini-embedding-usage-quota-visibility.md). v1.52.0 is now **3 of 5 plans**.
 
 **Selective memory-bank RAG indexing** (operator, 2026-10-15): index allowlisted current `memory-bank/` context as stable, content-hashed chunks with source provenance, safety exclusions, advisory retrieval semantics, and correct file-vs-chunk metrics. Complements the same-release index provenance and Gemini quota specs. Scope: [`v1.52.0-memory-bank-selective-vector-indexing.md`](plans/v1.52.0-memory-bank-selective-vector-indexing.md). v1.52.0 is now **4 of 5 plans**; scheduling remains subject to operator triage.
 
@@ -952,7 +952,9 @@ PR lifecycle history moved to v1.54.0 on 2026-10-29 (over the five-plan cap).
 
 ### Candidate milestone — v1.53.0
 
-**Plans v1.53.0 (4 of 5):** (unwritten) Mac workstation protection for the three operator MacBooks; [`v1.53.0-node-tunnel-fault-drill`](plans/v1.53.0-node-tunnel-fault-drill.md); [`v1.53.0-engineering-work-tracking`](plans/v1.53.0-engineering-work-tracking.md); [`v1.53.0-claude-usage-one-place`](plans/v1.53.0-claude-usage-one-place.md)
+**Plans v1.53.0 (5 of 5):** (unwritten) Mac workstation protection for the three operator MacBooks; [`v1.53.0-node-tunnel-fault-drill`](plans/v1.53.0-node-tunnel-fault-drill.md); [`v1.53.0-engineering-work-tracking`](plans/v1.53.0-engineering-work-tracking.md); [`v1.53.0-claude-usage-one-place`](plans/v1.53.0-claude-usage-one-place.md); [`v1.53.0-model-quota-planning-four-pools`](plans/v1.53.0-model-quota-planning-four-pools.md)
+
+**Weekly model quota planning across four pools** (operator, 2026-12-17: "Do A"; landed by 2027-01-17): one `make quota-status` table and pace alert for Claude, Codex, agy Gemini and agy Claude/GPT-OSS, building on the Claude usage plan; a manual four-pool table runs at each Sunday groom until then. Scope: [`v1.53.0-model-quota-planning-four-pools.md`](plans/v1.53.0-model-quota-planning-four-pools.md).
 
 **Mac workstation protection for the three operator MacBooks** (operator, 2026-10-23; three Macs since the M5 arrived, operator 2026-11-10). Everything
 security-related so far watches the cluster: Trivy, cosign and Kyverno at admission, and Falco
