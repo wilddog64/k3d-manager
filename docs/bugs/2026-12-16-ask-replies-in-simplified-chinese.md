@@ -1,6 +1,6 @@
 # /ask replies in Simplified Chinese; the operator and the tw-stock customer read Traditional (zh-TW)
 
-**Status:** LANDED `8762c4a6` 2026-12-16 — offline verified (ZT-E1); deployed (deploy/hub `ccf913ee`, 17:43 PST); ZT-E2 partial: `/ask claude` replied in Traditional Chinese (job `97d7ce2e`, 17:47); still owed: `/ask gemini`, `/ask codex` in Chinese, and one question asking for 简体
+**Status:** LANDED `8762c4a6` 2026-12-16 — offline verified (ZT-E1); deployed (deploy/hub `ccf913ee`, 17:43 PST); ZT-E2 partial (operator screenshots 2026-12-16 ~18:35 PST): `/ask claude` Traditional (job `97d7ce2e`), `/ask gemini` Traditional (這個討論串/記錄/搜尋/觸發), `/ask claude` asked for 簡體 answered in Simplified (这个讨论串/关键词/设置) — all pass; `/ask codex` not tested: Codex login on the hub expired (401 token_expired; `~/.codex/auth.json` last written 2026-12-01), retry after the operator re-logs in
 **Priority:** P3
 **Introduced by:** pre-existing (no /ask prompt names a Chinese script)
 **Should have been caught by:** spec
