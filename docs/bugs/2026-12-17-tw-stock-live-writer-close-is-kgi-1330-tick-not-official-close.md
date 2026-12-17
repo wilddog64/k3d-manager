@@ -1,7 +1,7 @@
 # tw-stock-demo: the live writer saves KGI's 13:30:00 tick as the day's close, not the official closing-auction close
 
 **Status:** OPEN — captured, not triaged
-**Priority:** P2 (proposed; Neon classifies) — wrong saved close, no viewer sees it yet; blocks child K
+**Priority:** P2 (proposed; the customer sets tw-stock priority once a contract is signed — operator 2026-12-17) — wrong saved close, no viewer sees it yet; blocks child K
 **Introduced by:** tw-stock-demo `e1dafcf7` (v0.0.21 child J, index live writer); kept by `960e1d5c` (PC fix)
 **Should have been caught by:** spec (child J assumed KGI's 13:30:00 tick is the close; Fable flagged it as unproven in the PC fix review)
 **Introducing change reviewed:** yes (both)
@@ -34,6 +34,20 @@ table in the PC bug doc: `z` changes from 36141.54 on the 13:30:00 page to the c
 `index_live_display` (`sql/index_live.sql:34`) reports `closed` once `index_bar` has the date. **After child K:** the
 day's candle would show the wrong close from 13:30 until the daily job loads the official bar. **Child K should not be
 dispatched on top of this.**
+
+## Decisions
+
+- **Fix now, before child K** (operator, 2026-12-17: "fix this now, before child K: yes please"). K is not dispatched
+  until this lands.
+- **Close source — always the official close** (operator, 2026-12-17, answer "Always official (Recommended)"): after
+  13:30 the writer reads the exchange page until a page timed after 13:30:00 appears and takes its close, also on a day
+  when KGI's feed is complete.
+- **Open, for the customer** (operator, 2026-12-17: "I think these questions belongs to my friend. so prep chinese
+  questions and I will send to him. also once conract sign (if any), then the bug priority will determind by my friend
+  as he hires us to work for him"):
+  - Q2: show the note 「部分資料由證交所公開資訊補上」 when only the close came from the exchange?
+  - Q3: what the row and chart say between 13:30 and the official close's arrival.
+  - The fix spec is written after these answers.
 
 ## Fix options (for triage)
 
