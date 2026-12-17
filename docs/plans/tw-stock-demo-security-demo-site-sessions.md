@@ -1,6 +1,6 @@
 # tw-stock-demo security — demo site login sessions (stub)
 
-**Status:** OPEN — stub, 2026-12-17 (Claude); policy questions before the spec
+**Status:** OPEN — stub, 2026-12-17 (Claude); all 3 policy questions answered (Google sign-in, 1 h sessions, Grafana trusts Access); next: prove Cloudflare/Grafana behaviour, then the spec
 **Track:** security (zero-trust step 2; no release slot) · **Target:** tw-stock-demo v0.0.21 if ready, else v0.0.22
 **Requested:** operator, 2026-12-17: "need to cover tw-stock-demo site too" (after the stolen-login-cookie video)
 **Sibling:** `docs/ideas.md` row 2026-12-17 "Agents cannot read browser sessions or token files"
@@ -32,4 +32,4 @@ An emailed code can be relayed by a look-alike login page, and anyone in either 
 2. How long a sign-in lasts before asking again (for example 8 h, 24 h, 7 days)?
    **Answer (operator, 2026-12-17):** "we should not keep login session too long. I would said default 1 hour but configurable". Spec: Access session 1 h by default from one setting; Grafana login lifetime no longer than the Access session. To prove before the spec: Cloudflare Access accepts a 1 h session duration (API value), host/date/version recorded.
 3. Keep Grafana's own login behind Access, or rely on Access alone?
-   Explained to the operator 2026-12-17 (they asked what "Access" is): A = keep Grafana's password login after Google; B (recommended) = Grafana verifies Cloudflare Access's signed identity token, one Google login, read-only per user. **Pending:** operator's pick.
+   Explained to the operator 2026-12-17 (they asked what "Access" is): A = keep Grafana's password login after Google; B (recommended) = Grafana verifies Cloudflare Access's signed identity token, one Google login, read-only per user. **Decision (operator, 2026-12-17):** "Let's do B" — Grafana's own password login is removed; Grafana verifies the Cloudflare Access signed token (JWT) and gives each verified user read-only access.
