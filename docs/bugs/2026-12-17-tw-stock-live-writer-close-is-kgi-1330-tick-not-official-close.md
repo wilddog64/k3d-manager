@@ -67,7 +67,7 @@ Rev 2: Neon blind review of rev 1 READY WITH FIXES (3 blockers, 4 minor; `docs/r
 **Intent approved:** operator, 2026-12-16
 **Intent approval words:** "approved" (OC-E1 and OC-E2 as written below, sent in chat verbatim)
 
-### Decisions this spec follows (recorded verbatim above)
+## Decisions this spec follows (recorded verbatim above)
 
 - Q1 (operator): the saved close is always the exchange's official close.
 - 問題 1 → (a): the official close alone never adds the 「部分資料由證交所公開資訊補上」 note; `coverage` is `filled` only when
@@ -77,7 +77,7 @@ Rev 2: Neon blind review of rev 1 READY WITH FIXES (3 blockers, 4 minor; `docs/r
   official close arrives"): keep asking the exchange page every 60 s for the rest of the day; never add a note for a late
   official close.
 
-### Facts (tw-stock-demo `960e1d5c`, read 2026-12-16 on m4)
+## Facts (tw-stock-demo `960e1d5c`, read 2026-12-16 on m4)
 
 | # | Fact |
 |---|---|
@@ -88,7 +88,7 @@ Rev 2: Neon blind review of rev 1 READY WITH FIXES (3 blockers, 4 minor; `docs/r
 | F5 | `request_page` throttles to one request per 60 s (600 s on a holiday) (`:233-238`). `CLOSE` = 13:30:00, `SESSION_END` = 13:30:30 (`:22-23`). |
 | F6 | Readers of `coverage`: `sql/index_live.sql:9` (CHECK `full`/`filled`/`incomplete`, unchanged); child K spec `docs/plans/tw-stock-demo-v0.0.21-child-k-live-kline-dashboard.md:50` (`filled` → note, `incomplete` → 「今日資料不完整」); `tests/test_sql.py:1070` (header only). No reader of `last` other than child K. |
 
-### Change (`stockdemo/index_live.py` only)
+## Change (`stockdemo/index_live.py` only)
 
 1. `maybe_fill`: after `SESSION_END`, while `self.fill` is None or `self.fill["until"] != CLOSE`, ask the page (through
    `request_page`, so the 60 s throttle holds) even when there is no hole, and accept a page whose `until == CLOSE` as
@@ -105,28 +105,28 @@ Rev 2: Neon blind review of rev 1 READY WITH FIXES (3 blockers, 4 minor; `docs/r
    high/low widened by it) never makes `filled`. A hole the page closed without changing a value stays `full`
    (`test_page_that_changes_nothing_keeps_full`, unchanged).
 
-### What NOT to do
+## What NOT to do
 
 - Do not change `parse_page`'s acceptance rules, the page URL, the 60 s throttle, the SQL table or its CHECK.
 - Do not add a note, a new `coverage` value or a time limit for a late official close (問題 2 (b)).
 - Do not edit `CHANGELOG.md` (held by dispatch `child-m-deploy-key-luna`; Claude adds the line at land).
 - Do not touch the collector, the KGI parsing or any other file.
 
-### Files
+## Files
 
 | File | Change |
 |---|---|
 | `stockdemo/index_live.py` | Change 1-3 |
 | `tests/test_index_live.py` | new tests 1-7. Existing `test_complete_day_never_reads_the_page` (`:277-296`): its after-close half (13:33, `late_page.calls == 0`, `:287-296`) is changed to the new rule (one page ask after 13:30:30; `last` = the page's close when the page is timed after 13:30:00), its before-close half kept. `test_page_that_changes_nothing_keeps_full` (`:219-228`) must stay unchanged and green (control for Change 3). Any other existing test the worker changes is named in its report with the reason. |
 
-### Contract readers
+## Contract readers
 
 | Contract | Readers and writers | What changes |
 |---|---|---|
 | `index_live.last` / `last_time` after 13:30:30 | writer: `Writer.row_values`; reader: child K (not yet built) | `last` = official close once it arrives (any day), not only after a hole |
 | `index_live.coverage` | writer: `Writer.row_values`; readers: `sql/index_live.sql:9` (CHECK unchanged), child K spec `:50` (note mapping), `tests/test_sql.py:1070` | same three values; `filled` now means "a hole was filled", never "the official close differed" |
 
-### Tests (each by this name, `tests/test_index_live.py`; fixtures from the 2026-12-15 recording and 12-16 values)
+## Tests (each by this name, `tests/test_index_live.py`; fixtures from the 2026-12-15 recording and 12-16 values)
 
 1. `test_complete_feed_takes_the_official_close` — KGI ticks 09:00:05..13:30:00 with no hole, last 36873.06; page 13:33:00 z 36866.52 read at 13:34 → `last` 36866.52, `last_time` 13:30:00, `coverage` `full`. Red on pre-fix (last stays 36873.06).
 2. `test_kgi_tick_shown_until_the_official_close_arrives` — same feed, at 13:31 the page is still timed 13:30:00 (parsed with `until` 13:29:00, so not the close; not a refusal) → `last` 36873.06, `coverage` `full` (no `incomplete`). Invariant for 問題 2 (b), green on pre-fix too; named as such.
@@ -136,7 +136,7 @@ Rev 2: Neon blind review of rev 1 READY WITH FIXES (3 blockers, 4 minor; `docs/r
 6. `test_hole_day_is_still_filled` — positive control: a 10:00-10:05 hole closed by the page → `filled`; an unclosed hole → `incomplete`.
 7. `test_complete_feed_before_the_close_asks_no_page` — complete feed at 11:00 and 13:30:10 → no page request (unchanged behaviour; invariant, named as such).
 
-### Acceptance
+## Acceptance
 
 ```yaml
 must:
