@@ -252,3 +252,10 @@ day on which KGI's feed ends before 13:30 for the fill path itself.
 - **Result: still inconclusive.** The after-close page path only runs when KGI's feed stops before 13:30, which did not
   happen. Not live-verified. Today's numbers also feed
   `docs/bugs/2026-12-17-tw-stock-live-writer-close-is-kgi-1330-tick-not-official-close.md` (official close 38267.23).
+- **Corroborated** (scheduled PC-E2 read, a second Claude session, read-only, 2026-12-17 13:38-13:39 Taipei):
+  per-container logs of pod `stock-demo-index-live-5bd7cffcbd-pjs5q` (2/2, 0 restarts, up 41h) since 05:30Z:
+  `build` 0 lines (last `00:45:01Z collector state: live`; whole day grep for refus/state/error: that line only),
+  `load` 0 lines (last line 2026-12-15 `index-live loader waiting for database`). Exchange page fetched **from the VM**
+  (the writer's own vantage point) at 13:38:49 Taipei: `rtcode 0000`, `t 13:33:00`, `z 38267.23`, `h 38411.45`,
+  `l 37487.85` — same as the m4 fetch. For comparison, 2026-12-16's `collector state: off` came at 05:40Z, after
+  this read. The stored `index_live` row was not read (operator Grafana or sudo read still owed); PC-E2 not passed.
