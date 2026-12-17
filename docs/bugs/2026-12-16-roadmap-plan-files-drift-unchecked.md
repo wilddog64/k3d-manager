@@ -55,6 +55,7 @@ re-checked by Claude on m4 at `bf006a84` before this revision.
 
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch` · **Release:** v1.51.0 (bug fix; no plan slot)
 **Intent approved:** operator, 2026-12-16
+**Scope exception:** operator 2026-12-16, "approved": one-line fixture stubs in `scripts/tests/bin/test_check_bug_status.py` and `scripts/tests/plugins/precommit_bug_priority.bats` (the hook now runs on `docs/bugs/*.md`); and the clock pin of `docs/bugs/2026-12-17-legacy-open-history-test-date-bombed.md` in `test_project_legacy_open_history` (correction round 1)
 **Intent approval words:** "approved" (PL-E1 and PL-E2 as written below, sent in chat verbatim; prep diff shown and approved in the same message)
 
 ## Facts

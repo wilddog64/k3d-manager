@@ -1,12 +1,12 @@
 # test_project_legacy_open_history fails from 2026-12-17 UTC: fixed commit dates fall out of the real-clock 30-day window
 
-**Status:** OPEN — captured; fix spec below, intents pending
+**Status:** OPEN — fix spec approved; riding in plans-line-luna correction round 1
 **Priority:** P1 (proposed; Neon classifies) — red on the release branch head and on every land or CI run that collects `scripts/tests/bin/test_vectordb_bug_metrics.py`; no workaround except deselecting the test, which needs the operator
 **Classified:** P1 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-16 — agrees: "deterministically fails on the release branch head and blocks every CI or land run collecting `test_vectordb_bug_metrics.py` with no allowed workaround"
 **Introduced by:** `0c27b830` (v1.45.0, the test was added there)
 **Should have been caught by:** review (a test with fixed commit dates asserted against a window computed from the real clock)
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-16
+**Waiting on:** worker — since 2026-12-16
 **Prior art:** docs/plans/v1.43.14-bug-open-history-from-git.md (0.739) — read: the plan that added the 30-day history, not a report of this failure; next four 0.72x hits are unrelated dashboard bugs. Exact-slug and identifier passes (`test_project_legacy_open_history`, `date bomb`): none.
 
 ## What happened
@@ -34,7 +34,9 @@ Every other open-history test passes `now=` explicitly (for example `:1708`), so
 ## Fix spec (rev 1, 2026-12-16, Claude)
 
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch` · **Release:** v1.51.0 (bug fix; no plan slot)
-**Intent approved:** pending
+**Intent approved:** operator, 2026-12-16
+**Intent approval words:** "approved" (DB-E1 as written)
+**Approval:** operator 2026-12-16, "go with your recommendation (a)": the pin rides in dispatch `plans-line-luna` as correction round 1 (same file, one dispatch per file); this bug is fixed by that land
 
 ### Change
 
