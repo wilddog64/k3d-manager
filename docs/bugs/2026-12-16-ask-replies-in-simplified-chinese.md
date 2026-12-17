@@ -1,11 +1,11 @@
 # /ask replies in Simplified Chinese; the operator and the tw-stock customer read Traditional (zh-TW)
 
-**Status:** LANDED `8762c4a6` 2026-12-16 — offline verified (ZT-E1); live check ZT-E2 after the next hub promote
+**Status:** LANDED `8762c4a6` 2026-12-16 — offline verified (ZT-E1); deployed (deploy/hub `ccf913ee`, 17:43 PST); ZT-E2 partial: `/ask claude` replied in Traditional Chinese (job `97d7ce2e`, 17:47); still owed: `/ask gemini`, `/ask codex` in Chinese, and one question asking for 简体
 **Priority:** P3
 **Introduced by:** pre-existing (no /ask prompt names a Chinese script)
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
-**Waiting on:** hub promote — since 2026-12-16
+**Waiting on:** live check — since 2026-12-16
 **Prior art:** none found (`grep -rliE "simplified|zh-TW|traditional chinese" docs/bugs docs/issues`, 2026-12-16)
 **Approval:** operator, 2026-12-16: "can we have claude use TW chinese?"; then "same for gemini and codex" — fix now, outside triage. Then "can we make it denpends on OS setting or when I prefer what" → policy answer (verbatim choice): "Setting + ask wins (Recommended)" — a hub setting picks the script (default zh-TW); a question that asks for the other script wins for that reply.
 

@@ -1,11 +1,13 @@
 # /ask in a Slack thread cannot see the bot's own messages, so "summarize this thread" finds nothing
 
-**Status:** LANDED `5ecd040a` 2026-12-16 — offline verified (TC-E1); live check TC-E2 after the next hub promote
+**Status:** LIVE-VERIFIED 2026-12-16 — TC-E2 on the hub (deploy/hub `ccf913ee`): operator asked 「claude 請用中文總結這個討論串」 in the thread of job `ac5d5934`; job `97d7ce2e` (17:47 PST) got thread_context_chars 2337 for an 11-char question (pre-fix control `c5f98fb7`: 36) and the reply summarized the bot's post (scores, conclusion). Previously: LANDED `5ecd040a`, offline verified (TC-E1)
+**Live evidence:** 2026-12-16 · run 97d7ce2e · env hub-m5-ccf913ee · scenario ask-claude-summarize-thread · commit 5ecd040a · proves fix
+**Evidence file:** ~/.local/share/k3d-manager/evidence/2026-12-16-ask-thread-ctx-tc-e2-live.txt
+**Fix commit:** 5ecd040a
 **Priority:** P2 (proposed; Neon classifies) — degraded: thread questions about earlier answers or alerts fail; workaround: paste the text
 **Introduced by:** 2026-06-09 fix for `docs/bugs/archive/2026-08-20-pre-v1.26/2026-06-09-codex-thread-context-echoes-bot-replies.md` (bot-authored messages filtered out of thread context; carried into `scripts/lib/webhook/render.py` by `28f38058`)
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
-**Waiting on:** hub promote — since 2026-12-16
 **Prior art:** `docs/bugs/archive/2026-08-20-pre-v1.26/2026-06-09-codex-thread-context-echoes-bot-replies.md` (exact-cause match) — read; that fix is the cause of this bug. `make find-similar-docs` not run (m4).
 
 ## What happened
