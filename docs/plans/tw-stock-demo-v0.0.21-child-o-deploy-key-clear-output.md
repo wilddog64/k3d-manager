@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.21 child O — deploy-key tool says what it did; no stray terminal warning
 
-**Status:** OPEN — spec rev 1, 2026-12-16 (Claude); intents approved; Neon review running
+**Status:** OPEN — spec rev 1, 2026-12-16 (Claude); rev 2 (Neon rev 1 folded in: `docs/reviews/2026-12-16-tw-stock-child-o-rev1-neon.md`, 2 blockers + 3 minor); intents approved
 **Parent:** `docs/plans/tw-stock-demo-v0.0.21-child-m-private-repo-deploy-key.md` (enabling work found in child M's live run)
 **Approval:** operator, 2026-12-16: "we need to fix these confusing" (after the first live setup run)
 **Intent approved:** operator, 2026-12-16
@@ -22,9 +22,9 @@ machine; and no misleading terminal warning appears.
 | F2 | The warning comes from `ssh -G` (print config, never connects) when stdin is not a terminal and stderr is one: OpenSSH with no remote command assumes an interactive login. Reproduced under a pseudo-terminal on the VM (OpenSSH_10.2p1 Ubuntu-2ubuntu3.8) between markers around `ssh -G -F ~/.ssh/tw_stock_deploy.ssh_config github-tw-stock`, and on m4 (OpenSSH_10.2p1, macOS) with `ssh -G -F /dev/null github.com </dev/null` | Claude, Python `pty.fork`, 2026-12-16 |
 | F3 | `ssh -G -T …` prints no warning; its output equals the plain `-G` output except `requesttty false`; still exactly one `identityfile` | same probe, VM and m4 |
 | F4 | `deploy-key.sh` calls `ssh -G` on the VM at `:76` (setup/alias config check) and `:141` (rotate new-key check); the local `remote()` ssh (`:15`) does not warn (probed under a pty) | read at 9f9f576a; pty probe |
-| F5 | On success, `setup` prints nothing (`finish_setup` `:52-86` sends every result to `/dev/null`); `rotate` prints only its final three lines (`:216`); `recover` prints nothing but orphan lines | read at 9f9f576a |
+| F5 | On success, `setup` prints nothing (`finish_setup` `:52-86` sends every result to `/dev/null`); `rotate` prints its final three lines (`:216`) **and**, uncaptured, the new public key line from the keygen step (`:114-120`, `printf` at `:119`; the same body is read again at `:121-125`); `recover` prints nothing but orphan lines | read at 9f9f576a |
 | F6 | `install-remote.sh:50` hint says `HOST=<ssh-host>` literally; the remote checkout script gets `ref url dir` (`:45`, `:47`); the test asserts that text (`tests/test_demo_host_install_remote.py:407`) | read at 9f9f576a |
-| F7 | The README "Deploy key" section (`deploy/demo-host/README.md:3-5`) does not say where to run the commands, or that setup comes before the first install; the operator ran install before setup and asked where to run them | chat, 2026-12-16 |
+| F7 | The README "Deploy key" section (`deploy/demo-host/README.md:3-5`) says setup comes before the first install, but not where to run the commands, the full order, or what success looks like; the operator ran install before setup and asked where to run them | chat, 2026-12-16 |
 
 ## Change
 
@@ -41,7 +41,12 @@ machine; and no misleading terminal warning appears.
      - recover: which case it found (`state: stopped before swap` / `stopped after swap` / `clean`), what it did, then
        setup's lines and `recover: PASS`.
    - Any failure ends with one stderr line `<action>: FAIL — <the existing reason>` and the existing exit code.
-   - Lines never contain key material, a key body, or a fingerprint other than the rotate summary's existing one.
+   - Lines never contain key material, a key body, or a fingerprint other than the rotate summary's existing one. The
+     keygen step's remote script stops printing the public key line (`:119`): its output is discarded or the line
+     removed; `new_pub` is still read at `:121-125` as today.
+   - Usage errors (`:5`, `:7`, exit 2, `usage:` text asserted at `tests/test_deploy_key.py:293`) stay exactly as they
+     are, with no FAIL line. Every other failure, local or inside a remote script, ends with the local
+     `<action>: FAIL — <reason>` line (the remote script's own message stays above it).
 2. **`deploy/demo-host/install-remote.sh`:** pass the validated `<ssh-host>` as a 4th argument to the checkout
    remote script (`:45`, `:47`, quoted as the others); the hint becomes
    `missing deploy-key setup: run make demo-host-deploy-key HOST=<that host> ACTION=setup on this Mac first`. Still
@@ -77,10 +82,10 @@ machine; and no misleading terminal warning appears.
 
 ## Tests (each by this name)
 
-1. `test_setup_prints_each_step_and_pass` — fake GitHub/VM rig (child M): stdout has the six setup lines in order and ends `setup: PASS — next: make demo-host-install HOST=<host>`; the rig's private key body appears nowhere in stdout/stderr.
-2. `test_rotate_and_recover_print_pass` — rotate happy path ends `rotate: PASS`; each recover case names its state and ends `recover: PASS`.
+1. `test_setup_prints_each_step_and_pass` — fake GitHub/VM rig (child M): stdout has the six setup lines in order and ends `setup: PASS — next: make demo-host-install HOST=<host>`; neither the private key body nor the VM `.pub` body appears in stdout/stderr.
+2. `test_rotate_and_recover_print_pass` — rotate happy path ends `rotate: PASS`; each recover case names its state and ends `recover: PASS`; no private key body and no `.pub` body (old or new) in stdout/stderr. Red on pre-fix (rotate prints the new `.pub` line, F5).
 3. `test_failure_prints_action_fail_line` — setup with a wrong meta fingerprint: last stderr line starts `setup: FAIL — `, exit code unchanged (non-zero).
-4. `test_no_pseudo_terminal_warning` — run setup and rotate under a pseudo-terminal (`pty.fork`, stdin not a terminal for the inner ssh, as in F2) with the rig's real `ssh -G`: the output never contains `Pseudo-terminal will not be allocated`. Red on pre-fix. Positive control in the same test: `ssh -G -F /dev/null github.com </dev/null` under the same pty **does** print it (skip with a reason if the local ssh does not, so the test can't pass vacuously).
+4. `test_no_pseudo_terminal_warning` — run setup and rotate under a pseudo-terminal (`pty.fork`; the child's fd 0 redirected to `/dev/null`, fds 1-2 on the pty, because the Rig's `gh` stub reads stdin to EOF, `tests/test_deploy_key.py:20`) with the rig's real `ssh -G`: the output never contains `Pseudo-terminal will not be allocated`. Red on pre-fix. Positive control in the same test: `ssh -G -F /dev/null github.com </dev/null` under the same pty **does** print it (skip with a reason if the local ssh does not, so the test can't pass vacuously).
 5. `test_install_remote_hint_names_the_host` — default URL, no deploy-key config: stderr contains `HOST=<the rig's host> ACTION=setup on this Mac first`, not `<ssh-host>`; still one checkout ssh call.
 
 ## Acceptance
@@ -95,7 +100,7 @@ must_not:
   - id: ON1
     text: The deploy-key tool prints the stray pseudo-terminal warning.   # test 4 red on pre-fix; mutant: drop -T at :76
   - id: ON2
-    text: Output contains key material.   # tests 1-2; mutant: print the VM .pub body in a progress line
+    text: Output contains key material.   # tests 1-2 (2 red on pre-fix); mutant: print the VM .pub body in a progress line
   - id: ON3
     text: The install hint shows a placeholder instead of the host.   # test 5 red on pre-fix
 evidence:
