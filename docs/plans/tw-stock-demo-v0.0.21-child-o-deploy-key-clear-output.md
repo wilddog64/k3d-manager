@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.21 child O — deploy-key tool says what it did; no stray terminal warning
 
-**Status:** OPEN — spec rev 1, 2026-12-16 (Claude); rev 2 (Neon rev 1 folded in: `docs/reviews/2026-12-16-tw-stock-child-o-rev1-neon.md`, 2 blockers + 3 minor); intents approved
+**Status:** LANDED — tw-stock-demo@6f2d1150 (2026-12-17; implemented on gpt-6.1-terra after gpt-6-luna stalled; Claude verified: 88 passed, 5 named tests red on pre-fix, 3/3 mutants caught); OE2 live run owed (operator)
 **Parent:** `docs/plans/tw-stock-demo-v0.0.21-child-m-private-repo-deploy-key.md` (enabling work found in child M's live run)
 **Approval:** operator, 2026-12-16: "we need to fix these confusing" (after the first live setup run)
 **Intent approved:** operator, 2026-12-16
