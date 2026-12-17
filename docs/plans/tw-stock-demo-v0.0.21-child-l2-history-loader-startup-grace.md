@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.21 child L2: the history loader waits for the fetcher's first heartbeat
 
-**Status:** OPEN — spec rev 2 (Claude, 2026-12-17; Neon rev 1 READY, findings 1-3 folded: docs/reviews/2026-12-17-tw-stock-child-l2-rev1-neon.md); P1 fix for docs/bugs/2026-12-17-tw-stock-index-history-loader-exits-before-fetcher-heartbeat.md
+**Status:** LIVE-VERIFIED — tw-stock-demo@69df877 (deploy 11fd63ec, 2026-12-17); L2-E2 PASS: import Complete, 326 months ok (evidence ~/.local/share/k3d-manager/evidence/2026-12-17-child-l2-live-import.txt)
 **Parent:** docs/plans/tw-stock-demo-v0.0.21-child-l-index-history.md (enabling work, rides with child L)
 **Branch:** tw-stock-demo `v0.0.21`, base `e4b5b118`
 **Deadline:** deployed by 2026-12-17 10:30 PST, else the CronJob is suspended before its 11:10 PST run (operator, 07:32)
