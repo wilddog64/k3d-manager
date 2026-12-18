@@ -5,7 +5,7 @@
 **Introduced by:** unknown
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown
-**Waiting on:** spec — since 2026-12-18
+**Waiting on:** operator — since 2026-12-18 (capture token Tunnel Write + DNS Write, then read-only GET proof, then dispatch)
 **Prior art:** docs/bugs/2026-11-28-wcb-capture-operator-path-papercuts.md (exact-slug and `wcb-capture` grep) — read, different items (that batch is LANDED); find-similar-docs not run
 
 ## What happened
@@ -78,7 +78,8 @@ least once.
 **Policy (operator, 2026-12-18, verbatim: "(b)"):** c8 makes the route changes itself through the API. The capture
 token gains **Cloudflare Tunnel Write** and **DNS Write** for the one zone, and nothing else (no Zone Read, no Access
 writes). The operator edits the token in the dashboard; the kit never creates or widens a token.
-**Intent approved:** pending
+**Intent approved:** operator, 2026-12-18
+**Intent approval words:** "approved" (CF-E1 and CF-E2 as written in rev 2)
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch`
 **Risk:** medium (writes to a throwaway tunnel's config and up to two CNAMEs on the real zone)
 **Parent plan:** `docs/plans/v1.51.0-web-console-b-captures.md` says the token and kit are read-only (`:34`, `:44`);
