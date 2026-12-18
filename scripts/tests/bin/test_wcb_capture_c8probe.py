@@ -69,7 +69,7 @@ def _flow(tmp_path, monkeypatch, *, reloads=(True, True, True), decision='y',
           hostnames=('h2.example.com', 'h3.example.com'), bypass_a=False, leftover=False,
           connector_running=True, log_lines=None, preconfig=None, records=None,
           leftover_answer='n', interrupt_at=None, fail_delete=False, fail_put_at=(), missing_log=False,
-          direct=False, probe_fn=None, ps_output=None):
+          direct=False, probe_fn=None, ps_output=None, on_submit=None):
     scratch, root = tmp_path / 'operator', tmp_path / 'root'
     scratch.mkdir(parents=True); root.mkdir()
     browser = scratch / 'browser'; browser.mkdir()
@@ -193,19 +193,21 @@ def _flow(tmp_path, monkeypatch, *, reloads=(True, True, True), decision='y',
             with sshd.open('ab') as stream: stream.write(b'Connection from positive-control\n')
         return {'status': status, 'access_login_redirect': False, 'cf_ray_present': True}
     monkeypatch.setattr(c8probe, 'probe', probe)
-    submissions = []
+    submissions, wait_args = [], []
     def submit(verb):
-        submissions.append(verb); events.append(('submit', verb)); return 0
+        submissions.append(verb); events.append(('submit', verb))
+        if on_submit: on_submit(verb, root)
+        return 0
     monkeypatch.setattr(c8c9.requests, 'submit', submit)
     try:
         call = c8c9._main_c8_impl if direct else c8c9.main_c8
         rc = call([], runner=runner, input_fn=input_fn, output=output.append,
-                  sleeper=lambda delay: sleep_calls.append(delay), wait_for=lambda *_a: True)
+                  sleeper=lambda delay: sleep_calls.append(delay), wait_for=lambda *a: wait_args.append(a) or True)
     except isolation.Refused:
         rc = 'refused'
     except KeyboardInterrupt:
         rc = 'interrupt'
-    return SimpleNamespace(rc=rc, calls=calls, probes=probes, written=written,
+    return SimpleNamespace(rc=rc, calls=calls, probes=probes, written=written, wait_args=wait_args,
                            output=output, prompts=prompts, submissions=submissions,
                            browser=browser, sshd=sshd, connector=connector,
                            api_calls=api_calls, events=events, sleep_calls=sleep_calls,
@@ -476,3 +478,27 @@ def test_token_cleanup_is_limited_and_refuses_symlink(tmp_path, monkeypatch):
     (store / 'linked-token').symlink_to(target)
     with pytest.raises(isolation.Refused): c8c9._delete_tokens(home)
     assert target.read_text() == 'x'
+
+
+def test_wait_line_ignores_a_matching_line_written_before_its_start(tmp_path):
+    steps = tmp_path / 'root-steps.log'
+    steps.write_text('[root 17:14:34] up c8\n')
+    start = steps.stat().st_size
+    assert c8c9._wait_line(steps, 'up c8', 0, timeout=0.2)
+    assert not c8c9._wait_line(steps, 'up c8', start, timeout=0.2)
+    with steps.open('a') as stream:
+        stream.write('[root 09:28:47] up c8\n')
+    assert c8c9._wait_line(steps, 'up c8', start, timeout=0.2)
+
+
+def test_c8_waits_for_up_c8_only_after_the_size_before_its_request(tmp_path, monkeypatch):
+    def root_answers(verb, root):
+        if verb == 'up-c8':
+            with (root / 'root-steps.log').open('a') as stream:
+                stream.write('up c8\n')
+    flow = _flow(tmp_path, monkeypatch, on_submit=root_answers)
+    path, needle, start = flow.wait_args[0]
+    assert (Path(path).name, needle) == ('root-steps.log', 'up c8')
+    assert start == len('up c8\n')
+    assert Path(path).read_text() == 'up c8\nup c8\n'
+

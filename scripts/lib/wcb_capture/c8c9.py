@@ -253,10 +253,11 @@ def _main_c8_impl(argv=None, runner=None, input_fn=input, output=print, sleeper=
             api_client.delete_record(row['id'])
     output('Close every iPad tab on the throwaway hostname before starting C8.')
     input_fn('After closing every matching iPad tab, press Return: ')
-    requests.submit('up-c8')
     _, root = isolation.scratch_dirs()
     steps, sshlog, connector = root / 'root-steps.log', root / 'sshd.log', scratch / 'connector.log'
-    if not (wait_for or _wait_line)(steps, 'up c8'):
+    steps_offset = steps.stat().st_size if steps.exists() else 0
+    requests.submit('up-c8')
+    if not (wait_for or _wait_line)(steps, 'up c8', steps_offset):
         requests.submit('down')
         raise isolation.Refused('root driver did not start c8')
     hosts = []
@@ -430,11 +431,11 @@ def _main_c8_impl(argv=None, runner=None, input_fn=input, output=print, sleeper=
                         output(('H2' if host == h2 else 'H3') + ' DNS record')
 
 
-def _wait_line(path, needle, timeout=60):
+def _wait_line(path, needle, start=0, timeout=60):
     import time
     until = time.monotonic() + timeout
     while time.monotonic() < until:
-        if Path(path).exists() and needle in Path(path).read_text(errors='replace'): return True
+        if needle.encode() in _slice_bytes(path, start, Path(path).stat().st_size if Path(path).exists() else 0): return True
         time.sleep(.1)
     return False
 

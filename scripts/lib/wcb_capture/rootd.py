@@ -219,6 +219,8 @@ class RootDriver:
             expected['authorizedprincipalsfile'] = 'none'
         if profile in ('c5', 'c5-notty'):
             expected['permittty'] = 'no' if profile == 'c5-notty' else 'yes'
+        if expected['authorizedkeysfile'] == 'none':
+            values.setdefault('authorizedkeysfile', 'none')
         return all((values.get(key, '').lower() == value.lower() if key == 'loglevel'
                     else values.get(key, '') == value) for key, value in expected.items())
 
