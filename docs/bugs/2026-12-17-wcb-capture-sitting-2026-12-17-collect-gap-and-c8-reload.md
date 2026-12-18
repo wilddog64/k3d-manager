@@ -5,7 +5,7 @@
 **Introduced by:** unknown
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown
-**Waiting on:** operator — since 2026-12-18 (capture token Tunnel Write + DNS Write, then read-only GET proof, then dispatch)
+**Waiting on:** dispatch — since 2026-12-18
 **Prior art:** docs/bugs/2026-11-28-wcb-capture-operator-path-papercuts.md (exact-slug and `wcb-capture` grep) — read, different items (that batch is LANDED); find-similar-docs not run
 
 ## What happened
@@ -108,8 +108,17 @@ this fix adds one line there pointing to policy (b) for c8 (in Files).
     `GET /zones/{zone_id}/dns_records?name.exact=`: DNS Read or Write.
   - `GET /zones?name=` needs `Zone Read`, which the token will not have: the zone id is asked for once.
   - `GET /accounts/{account_id}/access/apps/{app_id}` (AUD) is already within the token's read rights (`api.py` uses it).
-- **Not yet proven (capture before dispatch, operator + Claude, read-only):** after the operator widens the token, one
-  `GET …/configurations` through the kit's token path returns the version the connector last logged.
+- **Read with the widened token (operator ran, Claude wrote the script; m4-air, 2026-12-18 ~05:50 PST, read-only):**
+  token `wcb-capture-readonly` after the edit (account policy: Access reads, Cloudflare Tunnel Read + Edit; zone
+  policy `3ai-talk.org`: DNS Edit; expires **2026-12-23**). Token read from Keychain, sent on curl stdin only.
+  `GET …/cfd_tunnel/<tunnel>/configurations` → `version: 8`, `source: cloudflare`, rules
+  `['capture.3ai-talk.org', 'catch-all http_status:404']`, Access on none. The connector last logged version 5
+  (12:21:03Z) before it was stopped; the three dashboard saves after that (capture2 re-add, edit, delete) account for
+  6–8, so API versions continue the connector's sequence. `GET /accounts` returned 0 accounts and `GET
+  /zones?name=` gave no listing: the account id comes from `terms` and the zone id from the one prompt, as §1 says.
+  The exact-equality check (connector's next logged version = API version) runs as c8's pre-check at the next
+  sitting.
+- **Token expiry:** 2026-12-23. The remaining sittings finish before then or the operator extends it.
 
 ### Change
 
