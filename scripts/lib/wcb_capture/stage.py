@@ -33,6 +33,21 @@ def _run_command(argv, **kwargs):
     return subprocess.run(argv, check=True, **kwargs)
 
 
+def _write_rootd_line(path, line):
+    isolation.check_write(path)
+    if path.is_symlink():
+        raise isolation.Refused('unsafe rootd line')
+    tmp = path.with_name('.rootd-line-' + str(os.getpid()))
+    isolation.check_write(tmp)
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, 'O_NOFOLLOW', 0), 0o600)
+    try:
+        os.fchmod(fd, 0o600)
+        os.write(fd, (line + '\n').encode('utf-8'))
+    finally:
+        os.close(fd)
+    os.replace(tmp, path)
+
+
 def main(argv, runner=_run_command, prompt=input, owner=0):
     if argv:
         return 2
@@ -131,7 +146,9 @@ def main(argv, runner=_run_command, prompt=input, owner=0):
                 str(root / 'rootd.py'), '--scratch', str(first), '--login', login]
         for name, blob in blobs.items():
             line.extend(('--expect', name + '=' + blob))
-        print(' '.join(shlex.quote(part) for part in line))
+        rendered = ' '.join(shlex.quote(part) for part in line)
+        _write_rootd_line(first / 'rootd-line', rendered)
+        print(rendered)
         return 0
     except (isolation.Refused, OSError, subprocess.CalledProcessError) as exc:
         print('stage refused: ' + str(exc))

@@ -227,13 +227,13 @@ def test_all_cli_subcommands_use_recording_stubs_and_stay_in_scratch(campaign, m
     cli = _cli()
     monkeypatch.setattr(cli, '_ancestors', lambda: [])
     commands = ('stage', 'api', 'browser-up', 'c8', 'c9', 'root-checks', 'status', 'c14-plain', 'collect', 'down')
-    expected_codes = {'stage': 0, 'api': 0, 'browser-up': 0, 'c8': 3, 'c9': 0,
+    expected_codes = {'stage': 0, 'api': 0, 'browser-up': 0, 'c8': 2, 'c9': 0,
                       'root-checks': 0, 'status': 0, 'c14-plain': 0, 'collect': 0, 'down': 0}
     for command in commands:
         assert cli.main([command], runner=campaign.cli_runner) == expected_codes[command]
     # Catch any command-line construction that would broaden the capture.
     observed = {name for name, _argv in campaign.calls}
-    for required in ('launchctl', 'sudo', 'netstat', 'sshd', 'curl', 'security', 'cloudflared', 'ssh'):
+    for required in ('launchctl', 'sudo', 'netstat', 'sshd', 'curl', 'security', 'ssh'):
         assert required in observed, 'recording stub was not called: ' + required
     for name, argv in campaign.calls:
         assert '42722' not in argv
@@ -253,6 +253,55 @@ def test_all_cli_subcommands_use_recording_stubs_and_stay_in_scratch(campaign, m
                for path in campaign.written_paths)
     assert not campaign.operator.exists()  # down removed only the fake (1)
     assert not campaign.root.exists()
+
+
+def test_stage_writes_rootd_line(campaign, monkeypatch, capsys):
+    from wcb_capture import stage
+    line_path = campaign.operator / 'rootd-line'
+    assert stage.main([], runner=campaign.runner, prompt=lambda _prompt: 'yes', owner=os.getuid()) == 0
+    printed = capsys.readouterr().out.strip().splitlines()[-1]
+    assert line_path.read_text().rstrip('\n') == printed
+    assert line_path.stat().st_mode & 0o777 == 0o600
+    first = line_path.read_text()
+    first_inode = line_path.stat().st_ino
+    assert stage.main([], runner=campaign.runner, prompt=lambda _prompt: 'yes', owner=os.getuid()) == 0
+    assert line_path.read_text() == first
+    assert line_path.stat().st_ino != first_inode
+
+    target = campaign.operator / 'target'
+    target.write_text('keep me\n')
+    line_path.unlink(); line_path.symlink_to(target)
+    assert stage.main([], runner=campaign.runner, prompt=lambda _prompt: 'yes', owner=os.getuid()) == 2
+    assert target.read_text() == 'keep me\n'
+    assert line_path.is_symlink()
+
+
+def test_collect_filters_browser_files(campaign, monkeypatch):
+    from wcb_capture import api, collect, isolation, scan
+    monkeypatch.setattr(isolation, 'REPO', campaign.fake_repo)
+    monkeypatch.setattr(collect.filters.getpass, 'getuser', lambda: 'capture-login')
+    terms = campaign.operator / 'terms'
+    api.Api._write_terms(terms, ['a' * 32, 'b' * 32, 'c' * 32,
+                                 'capture.example.net', 'team-name'])
+    browser = campaign.operator / 'browser'
+    raw = browser / 'sshd-c5.txt'
+    payload = 'Accepted publickey for capture-login from 100.64.12.34 port 22\n'
+    raw.write_bytes(payload.encode())
+    marker = browser / 'done-c5'; marker.touch()
+    shown = []
+    assert collect.main_collect(input_fn=lambda _prompt: 'y', output_fn=shown.append) == 0
+    offered = '\n'.join(shown)
+    assert 'capture-login' not in offered and '100.64.12.34' not in offered
+    assert raw.read_bytes() == payload.encode()
+    assert any('browser marker: done-c5' == line for line in shown)
+    assert not any(line.startswith('--- browser/done-c5') for line in shown)
+    assert not list(campaign.operator.glob('.collect-*'))
+
+    original_scan = scan.scan_file
+    monkeypatch.setattr(scan, 'scan_file', lambda path, **kwargs:
+                        [scan.Hit('ipv4', 1)] if Path(path).name.startswith('.collect-') else original_scan(path, **kwargs))
+    assert collect.main_collect(input_fn=lambda _prompt: 'n', output_fn=lambda _line: None) == 0
+    assert not list(campaign.operator.glob('.collect-*'))
 
 
 @pytest.mark.parametrize('answer,expected_seen', [

@@ -5,11 +5,12 @@ import ssl
 import sys
 from pathlib import Path
 from types import SimpleNamespace
+# agent-audit: allow assert-removed c8 hand prompts ("After turning H2 protection ON", Protect-with-Access warning) are gone by spec rev 2; replaced by API cleanup, down-order and bare 'H2 IS STILL UNPROTECTED' asserts
 
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lib'))
-from wcb_capture import c8c9, c8probe, isolation
+from wcb_capture import api, c8c9, c8probe, isolation
 
 
 class FakeConnection:
@@ -65,13 +66,20 @@ def test_probe_without_jwt_sends_only_required_headers_and_records_status(status
 
 
 def _flow(tmp_path, monkeypatch, *, reloads=(True, True, True), decision='y',
-          hostnames=('h1.example.com', 'h2.example.com', 'h3.example.com'), bypass_a=False):
+          hostnames=('h2.example.com', 'h3.example.com'), bypass_a=False, leftover=False,
+          connector_running=True, log_lines=None, preconfig=None, records=None,
+          leftover_answer='n', interrupt_at=None, fail_delete=False, fail_put_at=(), missing_log=False,
+          direct=False, probe_fn=None, ps_output=None):
     scratch, root = tmp_path / 'operator', tmp_path / 'root'
-    scratch.mkdir(); root.mkdir()
+    scratch.mkdir(parents=True); root.mkdir()
     browser = scratch / 'browser'; browser.mkdir()
     (root / 'root-steps.log').write_text('up c8\n')
     sshd, connector = root / 'sshd.log', scratch / 'connector.log'
-    sshd.touch(); connector.touch()
+    sshd.touch(); connector.write_text(log_lines if log_lines is not None else '{"message":"Registered tunnel connection"}\n')
+    if missing_log: connector.unlink()
+    (scratch / 'terms').write_text('a' * 32 + '\n' + 'b' * 32 + '\n' + 'c' * 32 + '\nh1.example.com\nteam-name\n')
+    (scratch / 'terms').chmod(0o600)
+    (scratch / 'zone').write_text('d' * 32 + '\n'); (scratch / 'zone').chmod(0o600)
     monkeypatch.setattr(isolation, 'scratch_dirs', lambda **_kw: (scratch, root))
     monkeypatch.setattr(c8c9, '_capture_dir', lambda: (scratch, browser))
     monkeypatch.setattr(isolation, 'check_write', lambda *_a, **_kw: None)
@@ -80,22 +88,88 @@ def _flow(tmp_path, monkeypatch, *, reloads=(True, True, True), decision='y',
     monkeypatch.setattr(isolation, 'refuse_multiplexer', lambda *_a: None)
     monkeypatch.setattr(c8c9, '_settle', lambda paths, _s: tuple(Path(path).stat().st_size for path in paths))
     calls, probes, written, output, prompts = [], [], [], [], []
+    api_calls, api_instances, events = [], [], []
+    sleep_calls = []
     def safe(path, text, kind='recorder'):
         written.append((Path(path).name, text))
         Path(path).write_text(text)
         return True
     monkeypatch.setattr(c8c9, '_write_safe', safe)
     monkeypatch.setattr(c8c9, '_wait_line', lambda *_a, **_kw: True)
+    monkeypatch.setattr(api.Api, '_read_terms', lambda _self, _path: ['a' * 32, 'b' * 32, 'c' * 32, 'h1.example.com', 'team-name'])
+    class FakeTunnelAPI:
+        def __init__(self, **_kwargs):
+            self.team = 'team-name'; self.version = 1
+            if preconfig is not None:
+                self.config = preconfig
+            else:
+                self.config = {'ingress': [{'hostname': 'h1.example.com', 'service': 'ssh://127.0.0.1:42723'}]}
+                if leftover:
+                    self.config['ingress'].append({'hostname': 'h2.example.com', 'service': 'ssh://127.0.0.1:42723'})
+                self.config['ingress'].append({'service': 'http_status:404'})
+            self.records = list(records or [])
+            self.put_count = 0
+            api_instances.append(self)
+        def get_config(self):
+            api_calls.append(('get_config',))
+            events.append(('get_config',))
+            return {'version': self.version, 'config': self.config}
+        def put_config(self, config, expect_version):
+            assert expect_version == self.version
+            api_calls.append(('put_config', expect_version, config))
+            events.append(('put_config', expect_version))
+            self.put_count += 1
+            if self.put_count in fail_put_at:
+                raise ValueError('stub PUT failed')
+            if interrupt_at == 'put_config' and self.put_count == 1:
+                self.config = config; self.version += 1
+                raise KeyboardInterrupt()
+            self.version += 1; self.config = config; return self.version
+        def app_aud(self): api_calls.append(('app_aud',)); events.append(('app_aud',)); return 'f' * 64
+        def find_records(self, name):
+            api_calls.append(('find_records', name))
+            events.append(('find_records', name))
+            return [row for row in self.records if row.get('name') == name]
+        def create_cname(self, name):
+            api_calls.append(('create_cname', name))
+            events.append(('create_cname', name))
+            row = {'id': 'record-' + name, 'name': name, 'type': 'CNAME'}
+            self.records.append(row)
+            if interrupt_at == 'create_cname' and name == 'h2.example.com': raise KeyboardInterrupt()
+            return row['id']
+        def delete_record(self, record_id):
+            api_calls.append(('delete_record', record_id))
+            events.append(('delete_record', record_id))
+            if fail_delete: raise ValueError('delete failed')
+            self.records = [row for row in self.records if row['id'] != record_id]
+        def set_interrupt(self, operation): self.interrupt_at = operation
+    fake_tunnelapi = SimpleNamespace(TunnelAPI=FakeTunnelAPI)
+    monkeypatch.setitem(sys.modules, 'wcb_capture.tunnelapi', fake_tunnelapi)
+    monkeypatch.setattr(sys.modules['wcb_capture'], 'tunnelapi', fake_tunnelapi, raising=False)
     wait_values = iter(reloads)
-    monkeypatch.setattr(c8c9, '_wait_reload', lambda *_a, **_kw: next(wait_values))
+    def wait_version(*_args, **_kwargs):
+        if interrupt_at == 'wait_version' and not getattr(wait_version, 'interrupted', False):
+            wait_version.interrupted = True
+            raise KeyboardInterrupt()
+        return next(wait_values, True)
+    monkeypatch.setattr(c8c9, '_wait_version', wait_version, raising=False)
+    monkeypatch.setattr(c8c9, '_wait_reload', lambda *_args, **_kwargs: next(wait_values, True), raising=False)
     inputs = iter(hostnames)
     def input_fn(prompt):
         prompts.append(prompt)
         if 'hostname' in prompt.lower(): return next(inputs)
         if 'Run request (d)' in prompt: return decision
+        if 'left from an earlier run' in prompt: return leftover_answer
         return ''
     def runner(argv, **_kwargs):
         calls.append(list(argv))
+        if argv[:3] == ['/bin/ps', '-ww', '-axo']:
+            if ps_output is not None:
+                return SimpleNamespace(returncode=0, stdout=ps_output, stderr='')
+            uid = c8c9.os.getuid() if connector_running else c8c9.os.getuid() + 1
+            row = '%s cloudflared %s --token-file %s\n' % (
+                uid, 'verbose-argument ' * 7, scratch / 'tunnel-token')
+            return SimpleNamespace(returncode=0, stdout=row, stderr='')
         if argv[2] == 'ssh':
             with sshd.open('ab') as stream: stream.write(b'Connection from control\n')
             return SimpleNamespace(returncode=0, stdout='', stderr='')
@@ -103,6 +177,9 @@ def _flow(tmp_path, monkeypatch, *, reloads=(True, True, True), decision='y',
             return SimpleNamespace(returncode=0, stdout='eyJheader.eyJpayload.signature', stderr='')
         raise AssertionError(argv)
     def probe(hostname, jwt=None):
+        events.append(('probe', hostname, jwt))
+        if probe_fn is not None:
+            return probe_fn(hostname, jwt=jwt)
         probes.append((hostname, jwt))
         index = len(probes) - 1
         status = (403, 101, 101, 403)[index]
@@ -117,12 +194,166 @@ def _flow(tmp_path, monkeypatch, *, reloads=(True, True, True), decision='y',
         return {'status': status, 'access_login_redirect': False, 'cf_ray_present': True}
     monkeypatch.setattr(c8probe, 'probe', probe)
     submissions = []
-    monkeypatch.setattr(c8c9.requests, 'submit', lambda verb: submissions.append(verb) or 0)
-    rc = c8c9.main_c8([], runner=runner, input_fn=input_fn, output=output.append,
-                       sleeper=lambda _s: None, wait_for=lambda *_a: True)
+    def submit(verb):
+        submissions.append(verb); events.append(('submit', verb)); return 0
+    monkeypatch.setattr(c8c9.requests, 'submit', submit)
+    try:
+        call = c8c9._main_c8_impl if direct else c8c9.main_c8
+        rc = call([], runner=runner, input_fn=input_fn, output=output.append,
+                  sleeper=lambda delay: sleep_calls.append(delay), wait_for=lambda *_a: True)
+    except isolation.Refused:
+        rc = 'refused'
+    except KeyboardInterrupt:
+        rc = 'interrupt'
     return SimpleNamespace(rc=rc, calls=calls, probes=probes, written=written,
                            output=output, prompts=prompts, submissions=submissions,
-                           browser=browser, sshd=sshd, connector=connector)
+                           browser=browser, sshd=sshd, connector=connector,
+                           api_calls=api_calls, events=events, sleep_calls=sleep_calls,
+                           api=api_instances[-1] if api_instances else None)
+
+
+def test_c8_prechecks_before_up(tmp_path, monkeypatch):
+    cases = [
+        {'connector_running': False},
+        {'missing_log': True},
+        {'log_lines': '{"message":"Registered tunnel connection"}\n{"message":"Initiating graceful shutdown"}\n'},
+        {'preconfig': {'ingress': [{'service': 'http_status:404'}]}},
+        {'preconfig': {'ingress': [{'hostname': 'h1.example.com', 'service': 'ssh://127.0.0.1:42723'}, {'service': 'http_status:200'}]}},
+    ]
+    for index, options in enumerate(cases):
+        flow = _flow(tmp_path / str(index), monkeypatch, direct=True, **options)
+        assert flow.rc == 'refused'
+        assert 'up-c8' not in flow.submissions
+    positive = _flow(tmp_path / 'positive', monkeypatch)
+    assert 'up-c8' in positive.submissions
+
+
+def test_c8_connector_check_uses_wide_ps(tmp_path):
+    token_path = tmp_path / 'tunnel-token'
+    long_prefix = 'cloudflared ' + ('verbose-argument ' * 8)
+    line = str(c8c9.os.getuid()) + ' ' + long_prefix + '--token-file ' + str(token_path)
+    assert len(line) > 80
+    calls = []
+    def ps(argv, **_kwargs):
+        calls.append(argv)
+        return SimpleNamespace(returncode=0, stdout=line + '\n')
+    assert c8c9._connector_running(tmp_path, ps)
+    assert calls == [['/bin/ps', '-ww', '-axo', 'uid=,args=']]
+    def wrong_uid(argv, **_kwargs):
+        return SimpleNamespace(returncode=0, stdout=str(c8c9.os.getuid() + 1) + ' ' + line.split(' ', 1)[1] + '\n')
+    assert not c8c9._connector_running(tmp_path, wrong_uid)
+
+
+def test_c8_refuses_leftover_h2(tmp_path, monkeypatch):
+    rule = _flow(tmp_path / 'rule', monkeypatch, leftover=True, direct=True, leftover_answer='n')
+    assert rule.rc == 'refused'
+    assert not any(call[0] == 'put_config' for call in rule.api_calls)
+
+    cname = _flow(tmp_path / 'cname', monkeypatch, records=[
+        {'id': 'old-h2', 'name': 'h2.example.com', 'type': 'CNAME'}], leftover_answer='y')
+    assert 'up-c8' in cname.submissions
+    assert ('delete_record', 'old-h2') in cname.api_calls
+
+    other = _flow(tmp_path / 'other', monkeypatch, records=[
+        {'id': 'old-h2', 'name': 'h2.example.com', 'type': 'A'}], direct=True)
+    assert other.rc == 'refused'
+    assert not any('left from an earlier run' in prompt for prompt in other.prompts)
+
+
+def test_c8_waits_for_exact_put_version(tmp_path, monkeypatch):
+    import json
+    log = tmp_path / 'connector.log'
+    before = json.dumps({'message': 'Updated to new configuration', 'version': 9}) + '\n'
+    log.write_text(before)
+    offset = log.stat().st_size
+    assert not c8c9._wait_version(log, offset, 9, timeout=0)
+    with log.open('a') as stream:
+        stream.write(json.dumps({'message': 'Updated to new configuration', 'version': 8}) + '\n')
+        stream.write(json.dumps({'message': 'Updated to new configuration', 'version': 9}) + '\n')
+    assert c8c9._wait_version(log, offset, 9, timeout=0)
+    log.write_text(json.dumps({'message': 'Updated to new configuration', 'version': 10}) + '\n')
+    assert not c8c9._wait_version(log, 0, 9, timeout=0)
+
+    flow = _flow(tmp_path / 'flow', monkeypatch, reloads=(False,))
+    assert any(line == 'a: void: config not updated' for line in flow.output)
+
+
+def test_c8_cleanup_on_interrupt_removes_h2(tmp_path, monkeypatch):
+    for index, interrupt_at in enumerate(('put_config', 'create_cname', 'wait_version')):
+        flow = _flow(tmp_path / str(index), monkeypatch, interrupt_at=interrupt_at)
+        assert flow.rc == 'interrupt'
+        down_index = flow.events.index(('submit', 'down'))
+        first_cleanup_call = next(i for i, event in enumerate(flow.events[down_index + 1:], down_index + 1)
+                                  if event[0] in ('get_config', 'put_config', 'find_records', 'delete_record'))
+        assert first_cleanup_call > down_index
+        cleanup_puts = [call for call in flow.api_calls if call[0] == 'put_config']
+        if interrupt_at == 'create_cname':
+            assert not cleanup_puts
+            assert not any(row.get('hostname') == 'h2.example.com'
+                           for row in flow.api.config['ingress'] if isinstance(row, dict))
+            assert not any(row.get('name') == 'h2.example.com' for row in flow.api.records)
+            assert ('delete_record', 'record-h2.example.com') in flow.api_calls
+            continue
+        assert cleanup_puts
+        latest = cleanup_puts[-1]
+        assert latest[1] == flow.api.version - 1
+        assert not any(row.get('hostname') == 'h2.example.com'
+                       for row in latest[2]['ingress'] if isinstance(row, dict))
+        assert not any(row.get('name') == 'h2.example.com' for row in flow.api.records)
+
+
+def test_c8_cleanup_failure_names_what_is_left(tmp_path, monkeypatch):
+    failed_delete = _flow(tmp_path / 'delete', monkeypatch, fail_delete=True)
+    assert any('H2 DNS record' in line for line in failed_delete.output)
+
+    # (c) leaves the route unprotected; the turn-on PUT and cleanup PUT both fail.
+    failed_put = _flow(tmp_path / 'put', monkeypatch, fail_put_at=(3, 4))
+    assert any(line == 'H2 route' for line in failed_put.output), (failed_put.output, failed_put.api_calls)
+    assert any(line == 'H2 IS STILL UNPROTECTED' for line in failed_put.output)
+
+
+def test_c8_never_prompts_for_route_changes(tmp_path, monkeypatch):
+    flow = _flow(tmp_path, monkeypatch)
+    all_lines = flow.prompts + flow.output
+    for line in all_lines:
+        if line.startswith('Cleanup:') or line.startswith('Cleanup complete'):
+            continue
+        lowered = line.lower()
+        assert 'route' not in lowered
+        assert 'protect' not in lowered
+        assert 'dns' not in lowered
+        assert 'dashboard' not in lowered
+    login_lines = [line for line in flow.output if 'cloudflared access login' in line]
+    assert login_lines and all(line.endswith('> /dev/null') for line in login_lines)
+
+
+def test_c8_h3_route_by_api(tmp_path, monkeypatch):
+    flow = _flow(tmp_path, monkeypatch, decision='y')
+    assert flow.rc == 0, flow.output
+    route_puts = [call[2]['ingress'] for call in flow.api_calls if call[0] == 'put_config']
+    h3_rule = {'hostname': 'h3.example.com', 'service': 'http_status:404'}
+    assert any(h3_rule in ingress[:-1] and ingress[-1]['service'] == 'http_status:404' for ingress in route_puts)
+    assert ('create_cname', 'h3.example.com') in flow.api_calls
+    assert not any(row.get('hostname') in ('h2.example.com', 'h3.example.com')
+                   for row in flow.api.config['ingress'] if isinstance(row, dict))
+    assert not flow.api.records
+
+
+def test_c8_a_retries_gaierror(tmp_path, monkeypatch):
+    probes = iter([{'status': None, 'error': 'gaierror'}, {'status': 403}])
+    calls = []
+    def probe(*_args, **_kwargs):
+        calls.append('probe')
+        return next(probes, {'status': 403})
+    flow = _flow(tmp_path, monkeypatch, probe_fn=probe)
+    assert len(calls) >= 2
+    probe_indexes = [i for i, event in enumerate(flow.events) if event[0] == 'probe']
+    assert len(probe_indexes) >= 2
+    retry_events = flow.events[probe_indexes[0] + 1:probe_indexes[1]]
+    assert not any(event[0] in ('create_cname', 'delete_record') for event in retry_events)
+    assert flow.sleep_calls == [2]
+    assert sum(call[0] == 'create_cname' and call[1] == 'h2.example.com'
+               for call in flow.api_calls) == 1
 
 
 def test_flow_uses_token_positive_control_for_h2_and_reports_b2(tmp_path, monkeypatch):
@@ -158,8 +389,7 @@ def test_flow_uses_token_positive_control_for_h2_and_reports_b2(tmp_path, monkey
                    re.search(re.escape('team-name.cloudflareaccess.com'), arg)
                    for argv in flow.calls for arg in argv)
     assert not any(secret in '\n'.join(flow.output) for secret in (
-        'h1.example.com', 'h2.example.com', 'h3.example.com', 'AUD_VALUE',
-        'eyJheader.eyJpayload.signature', 'team-name.cloudflareaccess.com'))
+        'AUD_VALUE', 'eyJheader.eyJpayload.signature', 'team-name.cloudflareaccess.com'))
     assert flow.submissions == ['up-c8', 'down']
 
 
@@ -173,21 +403,20 @@ def test_probe_connection_on_a_is_bypass(tmp_path, monkeypatch):
 def test_c_not_sent_when_off_reload_missing(tmp_path, monkeypatch):
     flow = _flow(tmp_path, monkeypatch, reloads=(True, False), decision='n')
     assert not any(host == 'h2.example.com' and jwt is None for host, jwt in flow.probes[1:])
-    assert any('After turning H2 protection ON' in prompt for prompt in flow.prompts)
-    assert any('H2 IS STILL UNPROTECTED: turn Protect with Access ON for h2.example.com' in line
-               for line in flow.output)
+    assert not any('After turning H2 protection ON' in prompt for prompt in flow.prompts)
+    assert not any('H2 IS STILL UNPROTECTED' in line for line in flow.output)
     assert flow.submissions[-1] == 'down'
 
 
-def test_duplicate_h2_refused(tmp_path, monkeypatch):
-    flow = _flow(tmp_path, monkeypatch, hostnames=('same.example.com', 'same.example.com'))
+def test_leftover_h2_refused_before_up(tmp_path, monkeypatch):
+    flow = _flow(tmp_path, monkeypatch, leftover=True)
     assert flow.rc == 2
     assert flow.probes == []
-    assert flow.submissions == ['up-c8', 'down']
+    assert flow.submissions == []
 
 
 def test_duplicate_h3_refused(tmp_path, monkeypatch):
-    flow = _flow(tmp_path, monkeypatch, hostnames=('h1.example.com', 'h2.example.com', 'h1.example.com'))
+    flow = _flow(tmp_path, monkeypatch, hostnames=('h2.example.com', 'h2.example.com'))
     assert flow.rc == 2
     assert flow.submissions == ['up-c8', 'down']
 
@@ -207,7 +436,7 @@ def test_wait_reload_ignores_lines_before_offset(tmp_path):
     assert c8c9._wait_reload(log, 0, timeout=0)
 
 
-def test_refusal_after_off_prompt_runs_down_turn_on_prompt_and_warning(tmp_path, monkeypatch):
+def test_precheck_without_terms_refuses_before_up(tmp_path, monkeypatch):
     scratch, root = tmp_path / 'operator', tmp_path / 'root'
     scratch.mkdir(); root.mkdir(); (scratch / 'browser').mkdir()
     (root / 'root-steps.log').write_text('up c8\n'); (root / 'sshd.log').touch()
@@ -220,25 +449,18 @@ def test_refusal_after_off_prompt_runs_down_turn_on_prompt_and_warning(tmp_path,
     monkeypatch.setattr(isolation, 'refuse_multiplexer', lambda *_a: None)
     monkeypatch.setattr(c8c9, '_write_safe', lambda *_a, **_kw: True)
     monkeypatch.setattr(c8c9, '_wait_line', lambda *_a, **_kw: True)
-    waits = iter([True, True, False])
-    def wait_reload(*_a, **_kw):
-        if next(waits): return True
-        raise isolation.Refused('reload timeout')
-    monkeypatch.setattr(c8c9, '_wait_reload', wait_reload)
     monkeypatch.setattr(c8c9, '_settle', lambda paths, _s: tuple(0 for _p in paths))
     prompts, output, submissions = [], [], []
-    hosts = iter(['h1.example.com', 'h2.example.com'])
     def input_fn(prompt):
         prompts.append(prompt)
-        return next(hosts) if 'hostname' in prompt.lower() else ''
+        return ''
     def runner(argv, **_kwargs): return SimpleNamespace(returncode=0, stdout='eyJheader.eyJpayload.signature', stderr='')
     monkeypatch.setattr(c8probe, 'probe', lambda *_a, **_kw: {'status': 101})
     monkeypatch.setattr(c8c9.requests, 'submit', lambda verb: submissions.append(verb) or 0)
     assert c8c9.main_c8([], runner=runner, input_fn=input_fn, output=output.append,
                         sleeper=lambda _s: None, wait_for=lambda *_a: True) == 2
-    assert any('After turning H2 protection ON' in prompt for prompt in prompts)
-    assert any('H2 IS STILL UNPROTECTED: turn Protect with Access ON for h2.example.com' in line for line in output)
-    assert submissions == ['up-c8', 'down']
+    assert not prompts
+    assert submissions == []
 
 
 def test_token_cleanup_is_limited_and_refuses_symlink(tmp_path, monkeypatch):

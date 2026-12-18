@@ -120,6 +120,40 @@ def _wait_reload(path, offset, timeout):
         time.sleep(.1)
 
 
+def _wait_version(path, offset, version, timeout=120, sleeper=None):
+    import json
+    import time
+    sleeper = sleeper or time.sleep
+    deadline = time.monotonic() + timeout
+    while True:
+        if Path(path).exists():
+            with Path(path).open('rb') as stream:
+                stream.seek(offset)
+                for raw in stream:
+                    try:
+                        row = json.loads(raw)
+                    except (ValueError, TypeError):
+                        continue
+                    message = row.get('message') if isinstance(row, dict) else None
+                    seen = row.get('version') if isinstance(row, dict) else None
+                    if message == 'Updated to new configuration' and isinstance(seen, int):
+                        if seen > version:
+                            return False
+                        if seen == version:
+                            return True
+        if time.monotonic() >= deadline:
+            return False
+        sleeper(.1)
+
+
+def _connector_running(scratch, runner):
+    result = runner(['/bin/ps', '-ww', '-axo', 'uid=,args='], capture_output=True, text=True, check=False)
+    token_path = str(scratch / 'tunnel-token')
+    uid = str(os.getuid())
+    return any(uid in line.split(None, 1)[0:1] and 'cloudflared' in line and token_path in line
+               for line in (result.stdout or '').splitlines() if line.split())
+
+
 def _settle(paths, sleeper):
     import time
     sleeper = sleeper or time.sleep
@@ -180,6 +214,43 @@ def _main_c8_impl(argv=None, runner=None, input_fn=input, output=print, sleeper=
     isolation.refuse_multiplexer(os.environ, ())
     isolation.check_port(42723)
     if not isolation.port_free(42723): raise isolation.Refused('port busy')
+    from .api import Api
+    from . import tunnelapi
+    terms = Api()._read_terms(scratch / 'terms')
+    if not terms: raise isolation.Refused('terms missing; run api first')
+    zone_path = scratch / 'zone'
+    zone_id = None
+    if not zone_path.exists():
+        zone_id = input_fn("Zone id of %s (Overview page, right column): " % terms[3].split('.', 1)[-1]).strip()
+    cloudlog = scratch / 'connector.log'
+    if not _connector_running(scratch, runner): raise isolation.Refused('cloudflared connector is not running for this scratch')
+    if not cloudlog.is_file(): raise isolation.Refused('connector.log is missing')
+    logtext = cloudlog.read_text(errors='replace')
+    if 'Registered tunnel connection' not in logtext or logtext.rfind('Registered tunnel connection') < logtext.rfind('Initiating graceful shutdown'):
+        raise isolation.Refused('cloudflared connector is not registered')
+    api_client = tunnelapi.TunnelAPI(runner=runner, zone_id=zone_id)
+    current = api_client.get_config()
+    current_config = current.get('config', {}) if isinstance(current, dict) else {}
+    rules = current_config.get('ingress', []) if isinstance(current_config, dict) else []
+    if not any(isinstance(rule, dict) and rule.get('hostname') == terms[3] for rule in rules) or not rules or rules[-1].get('service') != 'http_status:404':
+        raise isolation.Refused('tunnel config must contain H1 and end with catch-all')
+    h2_candidate = input_fn('H2 hostname: ').strip().lower()
+    if h2_candidate == terms[3]: raise isolation.Refused('hostnames must differ')
+    old_rules = [r for r in rules if isinstance(r, dict) and r.get('hostname') == h2_candidate]
+    records = api_client.find_records(h2_candidate)
+    if old_rules or records:
+        if any(not isinstance(row, dict) or row.get('type') != 'CNAME' for row in records):
+            raise isolation.Refused('H2 has a non-CNAME DNS record')
+        if input_fn('H2 is left from an earlier run; c8 can remove it: y/N ').strip().lower() != 'y':
+            raise isolation.Refused('H2 left from an earlier run')
+        cleaned = dict(current_config)
+        cleaned['ingress'] = [r for r in rules if not (isinstance(r, dict) and r.get('hostname') == h2_candidate)]
+        offset = cloudlog.stat().st_size
+        version = api_client.put_config(cleaned, current.get('version'))
+        if not _wait_version(cloudlog, offset, version, 120, sleeper):
+            raise isolation.Refused('connector did not load cleanup config')
+        for row in records:
+            api_client.delete_record(row['id'])
     output('Close every iPad tab on the throwaway hostname before starting C8.')
     input_fn('After closing every matching iPad tab, press Return: ')
     requests.submit('up-c8')
@@ -196,12 +267,15 @@ def _main_c8_impl(argv=None, runner=None, input_fn=input, output=print, sleeper=
         if value in hosts: raise isolation.Refused('hostnames must differ')
         hosts.append(value); return value
     try:
-        h1 = hostname_prompt('H1 (Access app)')
+        h1 = terms[3]
+        hosts.append(h1)
         home = scratch / 'cfhome'; isolation.check_write(home); home.mkdir(mode=0o700, exist_ok=True)
     except BaseException:
         requests.submit('down')
         raise
     results, sshd_slices, connector_slices, attempts = {}, {}, {}, {}
+    h2, h3 = h2_candidate, None
+    hosts.append(h2)
     unprotected = False
     turn_on_prompted = False
     def reload_prompt(message):
@@ -237,17 +311,35 @@ def _main_c8_impl(argv=None, runner=None, input_fn=input, output=print, sleeper=
         attempts[key] = 'attempted'
         _store_c8(directory, key, client, sshd_slices[key], connector_slices[key], hosts, start, end)
     try:
-        h2 = None
-        output('Request (a): Add H2 route now, service ssh://127.0.0.1:42723, Protect with Access ON using H1 AUD.')
-        h2 = hostname_prompt('H2 (uncovered hostname)')
-        if not reload_prompt('Add the route, then wait for connector reload.'):
+        def change_h2(required):
+            before = api_client.get_config()
+            config = dict(before['config'])
+            ingress = list(config['ingress'])
+            ingress = [r for r in ingress if not (isinstance(r, dict) and r.get('hostname') == h2)]
+            ingress.insert(len(ingress) - 1, {'hostname': h2, 'service': 'ssh://127.0.0.1:42723',
+                           'originRequest': {'access': {'audTag': [api_client.app_aud()], 'teamName': api_client.team, 'required': required}}})
+            config['ingress'] = ingress
+            if not api_client.find_records(h2):
+                api_client.create_cname(h2)
+            offset = connector.stat().st_size
+            version = api_client.put_config(config, before['version'])
+            return _wait_version(connector, offset, version, 120, sleeper)
+        output('Request (a): c8 adds H2 (Access required) and waits for the connector.')
+        if not change_h2(True):
             attempts['a'] = 'void: config not updated'
             _store_c8(directory, 'a', 'status=None\nerror=config not updated', b'', b'', hosts)
             for key in ('b', 'b2', 'c', 'd'): attempts[key] = 'not run: config not updated'
         else:
             output('Request (a): send no-JWT WebSocket probe to H2.')
-            capture('a', lambda: c8probe.probe(h2))
-            output('Request (b): login with Access app H1; run access ssh to reach sshd.')
+            def probe_a():
+                deadline = __import__('time').monotonic() + 30
+                while True:
+                    result = c8probe.probe(h2)
+                    if result.get('error') != 'gaierror' or __import__('time').monotonic() >= deadline:
+                        return result
+                    (__import__('time').sleep if sleeper is None else sleeper)(2)
+            capture('a', probe_a)
+            output('Request (b): HOME=<cfhome> cloudflared access login https://' + h1 + ' > /dev/null')
             _delete_tokens(home); input_fn('Complete cloudflared access login for H1, then press Return: ')
             capture('b')
             output('Request (b2): send H1 app token as positive control to H2.')
@@ -260,27 +352,36 @@ def _main_c8_impl(argv=None, runner=None, input_fn=input, output=print, sleeper=
             if __import__('re').fullmatch(r'eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*', token): capture('b2', lambda: c8probe.probe(h2, jwt=token))
             else: attempts['b2'] = 'not run: no token'
             unprotected = True
-            output('Request (c): turn Protect with Access OFF on H2.')
-            if not reload_prompt('Turn H2 protection OFF.'):
+            output('Request (c): c8 switches H2 access to optional.')
+            if not change_h2(False):
                 attempts['c'] = 'void: config not updated'
                 attempts['d'] = 'not run: config not updated'
             else:
                 capture('c', lambda: c8probe.probe(h2))
-                turn_protection_on()
-                if reload_prompt('Turn H2 protection ON.'):
+                if change_h2(True):
                     unprotected = False
                     answer = input_fn('Run request (d) with a second app? y/n: ').strip().lower()
                     if answer == 'y':
                         h3 = hostname_prompt('H3 (second Access app)')
-                        output('Create the second Access app and http_status:404 route. In a second plain Terminal run: HOME=<cfhome> cloudflared access login https://H3')
+                        output('Create the H3 Access app. In a second Terminal run: HOME=<cfhome> cloudflared access login https://' + h3 + ' > /dev/null')
                         input_fn('After login, press Return: ')
-                        argv3 = ['cloudflared', 'access', 'token', '--app=https://' + h3]
-                        isolation.check_cloudflared(argv3, token_env)
-                        try: third = runner(argv3, env=token_env, capture_output=True, text=True, check=False)
-                        except Exception as exc: third = None; attempts['d'] = 'not run: ' + type(exc).__name__
-                        jwt = third.stdout.strip() if third and third.returncode == 0 else ''
-                        if __import__('re').fullmatch(r'eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*', jwt): capture('d', lambda: c8probe.probe(h2, jwt=jwt))
-                        else: attempts['d'] = 'not run: no token'
+                        before = api_client.get_config()
+                        cfg = dict(before['config']); ingress = list(cfg['ingress'])
+                        ingress.insert(len(ingress) - 1, {'hostname': h3, 'service': 'http_status:404'})
+                        cfg['ingress'] = ingress
+                        api_client.create_cname(h3)
+                        offset = connector.stat().st_size
+                        expected = api_client.put_config(cfg, before['version'])
+                        if not _wait_version(connector, offset, expected, 120, sleeper):
+                            attempts['d'] = 'void: config not updated'
+                        else:
+                            argv3 = ['cloudflared', 'access', 'token', '--app=https://' + h3]
+                            isolation.check_cloudflared(argv3, token_env)
+                            try: third = runner(argv3, env=token_env, capture_output=True, text=True, check=False)
+                            except Exception as exc: third = None; attempts['d'] = 'not run: ' + type(exc).__name__
+                            jwt = third.stdout.strip() if third and third.returncode == 0 else ''
+                            if __import__('re').fullmatch(r'eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*', jwt): capture('d', lambda: c8probe.probe(h2, jwt=jwt))
+                            else: attempts['d'] = 'not run: no token'
                     else: attempts['d'] = 'not run'
                 else: attempts['d'] = 'not run: config not updated'
         verdicts = classify_c8_v2(results, sshd_slices, connector_slices, attempts)
@@ -293,20 +394,40 @@ def _main_c8_impl(argv=None, runner=None, input_fn=input, output=print, sleeper=
             _write_safe(directory / ('c8-' + key + '-result.txt'), _scrub('result=' + value, hosts), 'recorder')
         _write_safe(directory / 'c8-summary.txt', _scrub('\n'.join('%s: %s' % (k, verdicts.get(k, attempts.get(k, 'void'))) for k in order) + '\n' + verdicts['summary'], hosts))
         output(verdicts['summary'])
-        output('Cleanup: delete H2 route, H3 route and H3 app.')
+        output('Cleanup: delete the H3 Access app.' if h3 else 'Cleanup complete.')
         return verdicts['exit']
     finally:
         try: requests.submit('down')
         finally:
             try: _delete_tokens(home)
             finally:
-                if unprotected:
-                    if not turn_on_prompted:
-                        try: turn_protection_on()
-                        except BaseException:
-                            output('H2 IS STILL UNPROTECTED: turn Protect with Access ON for %s or delete the route now' % h2)
-                            raise
-                    output('H2 IS STILL UNPROTECTED: turn Protect with Access ON for %s or delete the route now' % h2)
+                cleanup_route_hosts = []
+                cleanup_config_read = False
+                try:
+                    current_state = api_client.get_config()
+                    cleanup_config_read = True
+                    cfg = dict(current_state['config'])
+                    cleanup_route_hosts = [host for host in (h2, h3) if host and any(
+                        isinstance(row, dict) and row.get('hostname') == host for row in cfg.get('ingress', []))]
+                    ingress = [r for r in cfg.get('ingress', []) if not (isinstance(r, dict) and r.get('hostname') in (h2, h3))]
+                    cfg['ingress'] = ingress
+                    if cleanup_route_hosts:
+                        offset = connector.stat().st_size
+                        version = api_client.put_config(cfg, current_state['version'])
+                        if not _wait_version(connector, offset, version, 120, sleeper):
+                            raise ValueError('reload timeout')
+                except BaseException:
+                    left = cleanup_route_hosts if cleanup_config_read else [host for host in (h2, h3) if host]
+                    for host in left:
+                        output(('H2' if host == h2 else 'H3') + ' route')
+                    if unprotected: output('H2 IS STILL UNPROTECTED')
+                for host in (h2, h3):
+                    if not host: continue
+                    try:
+                        for record in api_client.find_records(host):
+                            if record.get('type') == 'CNAME': api_client.delete_record(record['id'])
+                    except BaseException:
+                        output(('H2' if host == h2 else 'H3') + ' DNS record')
 
 
 def _wait_line(path, needle, timeout=60):
