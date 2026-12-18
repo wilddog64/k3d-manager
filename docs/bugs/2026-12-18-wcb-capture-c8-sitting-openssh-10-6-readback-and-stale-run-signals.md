@@ -1,6 +1,6 @@
 # wcb-capture: root driver refuses c8 on OpenSSH 10.6, and c8 runs on with no root driver
 
-**Status:** LANDED — 2026-12-18 (items 1 and 2; Claude fix, operator exception; items 3 to 5 OPEN for triage)
+**Status:** OPEN — 2026-12-18: items 1 and 2 LANDED `d799732e`; fix rev 2 (items 3, 4a, 6, 7) built by Claude, intents pending; items 4b and 5 stay open (P3)
 **Priority:** P1 (item 1 blocks c8, c9 and sitting 3; items 2 P2, 3 and 4 P3)
 **Introduced by:** item 1: macOS 27.3 update (OpenSSH_10.6p1), 2026-12-17; items 2 to 4: pre-existing
 **Should have been caught by:** item 1: none (an OS change after the capture the tests stub from); item 2: offline test (fixtures start with an empty root log and an unset root counter)
@@ -34,6 +34,20 @@ c8 sitting, m4-air, 2026-12-18 09:07–09:35 PST, kit at `68b39c03` (the CF-E2 l
    (`tunnelapi.py:78-79`) although CF-N3 allows it.
 5. **Unexplained (P3).** Item 3's end-of-run route removal failure.
 
+Retry 3 (09:39–09:42 PST, kit `d799732e`): the root driver answered `up c8` and sshd listened, but the run was void:
+
+6. **A false `a: fail` (P1: it reports a security bypass that did not happen).** Request (a)'s probe never left the Mac
+   (`gaierror`, item 7), yet `a: fail` and "origin JWT validation bypassed" were printed. The sshd slice for (a) held
+   `Connection from UNKNOWN port 65535`, made by Claude's own `nc -z 127.0.0.1 42723` port check during the window.
+   `classify_c8_v2` called any `Connection from ` line a connection (`c8c9.py:13`) and never looked at whether the
+   probe was sent (`c8c9.py:34-41`).
+7. **H2 not found (P1: blocks every c8 run).** H2 is created seconds before the probe, but the Mac's resolver had
+   cached "no such name" for it from an earlier lookup; Cloudflare's negative TTL is the zone SOA minimum, 1800 s.
+   The 30 s gaierror retry (`c8c9.py:337-343`) cannot outlast that. Read-only proof 2026-12-18 09:50 PST on m4:
+   `dig +short @braelyn.ns.cloudflare.com` answers H1 with its two proxied addresses at once and H2 with nothing
+   (it had been deleted), so the zone's own name server is not behind the cache. Whether it serves a freshly created
+   record within the wait is unproven: the fix waits up to 60 s and calls the run void, not failed, if it does not.
+
 ## Fix (items 1 and 2)
 
 - `rootd._readback`: when the expected `authorizedkeysfile` is `none` and `sshd -T` printed no such line, treat it as
@@ -52,6 +66,40 @@ Tests (all named; the first six fail on `68b39c03`):
 `test_rootd_readback_missing_authorizedkeysfile_fails_when_a_path_is_expected`, `test_requests_without_a_root_sequence_start_at_one`.
 Mutants, each caught by one test: offset taken after submit; absence accepted for every profile; a bad counter read as 0.
 
+## Fix rev 2 (items 3, 4a, 6, 7)
+
+**Approval:** operator 2026-12-18 ~11:20 PST: "you can build c8 yourself first" (same exception as items 1-2: the
+capture token expires 2026-12-23 and Luna has no quota). **Intents:** pending.
+
+- Item 6: `_connection` ignores `Connection from UNKNOWN ` lines (a port check that closes before sshd reads the peer);
+  a real client through cloudflared is `Connection from 127.0.0.1 port N`. `classify_c8_v2` makes (a) and (d)
+  `void: request never sent (<error>)` when the probe's status is None and its error is `gaierror` or `no address`,
+  before looking at sshd. Any other client error with a connection seen stays `fail` (a security check does not
+  hide a possible bypass). Card rule for sittings: nothing touches port 42723 during a capture window.
+- Item 7: `_authoritative_address(h2)`: `dig +short NS <zone>` (validated name), then up to 30 tries 2 s apart of
+  `dig +short +norecurse @<ns> h2 A`, first public IPv4 wins. `c8probe.probe(..., address=)` connects to that address
+  with H2 as TLS server name and certificate name (verification unchanged). No address → (a), (b2), (c), (d) are
+  `void: request never sent (no address)`. The system-resolver retry loop is removed.
+- Item 3: "Cleanup complete." (or the H3 line) is printed after the route and DNS cleanup, and only if both
+  succeeded; a failure prints `H2 route left: <type>: <message>` or `H2 DNS record left: ...`.
+- Item 4a: a typed zone id equal to the account id (`terms[0]`) is refused before anything starts.
+
+Files: `scripts/lib/wcb_capture/c8c9.py`, `scripts/lib/wcb_capture/c8probe.py`,
+`scripts/tests/bin/test_wcb_capture_c8probe.py` (fixture: outputs recorded in the event list, a `dig` stub,
+`zone_answer`; `test_c8_a_retries_gaierror` removed with the loop it tested; `test_c8_cleanup_failure_names_what_is_left`
+now asserts the reason and that "Cleanup complete." is absent).
+
+Tests, all red on `d799732e` except where noted: `test_connection_ignores_a_port_probe_line_but_not_a_real_client`,
+`test_a_request_that_never_left_the_mac_is_void_not_fail`, `test_a_sent_request_with_a_connection_still_fails`
+(first two asserts are controls), `test_authoritative_address_asks_the_zone_name_server_until_the_record_appears`,
+`test_authoritative_address_gives_up_and_refuses_bad_name_servers`, `test_flow_probes_h2_at_the_name_server_address`,
+`test_flow_without_an_address_voids_h2_requests`, `test_cleanup_complete_is_printed_only_after_the_cleanup`,
+`test_a_zone_id_equal_to_the_account_id_is_refused_before_anything_starts`,
+`test_pinned_probe_connects_to_the_address_with_the_hostname_as_tls_name`, and the changed
+`test_c8_cleanup_failure_names_what_is_left`. Mutants, each caught: M1 count port-check lines, M2 drop the never-sent
+guard, M3 ask the local resolver, M4 accept private answers, M5 probe without the address, M6 TLS name = address,
+M7 "complete" despite a failure, M8 accept the account id. Result 2026-12-18: 34 passed; 243 across the kit; lint clean.
+
 ## Acceptance
 
 ```yaml
@@ -60,7 +108,13 @@ must:
     text: On OpenSSH 10.6 the root driver accepts a c8 config whose sshd -T output omits AuthorizedKeysFile because it is none, and starts sshd.
   - id: RB-2
     text: c8 counts only an up c8 line written after its own request, and its request is numbered above the root driver's counter.
+  - id: RB-3
+    text: c8 reaches a just-created H2 through the zone's own name server, and reports "Cleanup complete." only after a cleanup that worked.
 must_not:
+  - id: RB-N3
+    text: c8 reports a failure (a security bypass) for a request that never left the Mac, or counts a port check as a client connection.
+  - id: RB-N4
+    text: c8 accepts the account id as the zone id, or prints "Cleanup complete." when a route or DNS record was left.
   - id: RB-N1
     text: The readback accepts an AuthorizedKeysFile other than none, or a missing line for a profile that expects a path.
   - id: RB-N2
@@ -76,4 +130,14 @@ evidence:
     proves: [RB-1, RB-2]
     intent: "In the retried sitting the root driver logs 'up c8' for c8's own request and port 42723 is listening before the first login."
     command: operator re-stages and runs c8; Claude reads root-steps.log after the request offset and lsof on 42723
+  - id: RB-E3
+    kind: offline
+    proves: [RB-3, RB-N3, RB-N4]
+    intent: "On my Mac, tests show c8 no longer reports a bypass when its request never went out or when something only knocked on the port, finds H2 by asking Cloudflare's own name server instead of the Mac's cache, refuses the account id as a zone id, and says 'Cleanup complete.' only after the cleanup worked."
+    command: python3 -m pytest -q scripts/tests/bin/test_wcb_capture_c8probe.py, plus the eight mutants above
+  - id: RB-E4
+    kind: live
+    proves: [RB-3]
+    intent: "In the next sitting, request (a) reaches H2 within a minute of c8 creating it, every result is pass or reached, and the run ends with 'Cleanup complete.' with H2's route and DNS record gone."
+    command: operator runs c8 (logins only); Claude reads c8-summary.txt and, read-only via the API, the tunnel config and H2's DNS records
 ```
