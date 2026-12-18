@@ -1,0 +1,131 @@
+{
+  "_capture_header": {
+    "cloudflared": "unknown",
+    "date": "2026-12-16",
+    "host": "m4-air",
+    "macOS": "26.5.2",
+    "ssh": "unknown",
+    "sshd": "unknown"
+  },
+  "errors": [],
+  "messages": [],
+  "result": [
+    {
+      "allowed_idps": [
+        "dc3d13a0-b275-40f6-a3eb-7d9e71338fe7"
+      ],
+      "app_launcher_visible": true,
+      "aud": "<redacted:aud>",
+      "auto_redirect_to_identity": true,
+      "created_at": "2026-12-17T00:31:46Z",
+      "destinations": [
+        {
+          "type": "public",
+          "uri": "<redacted:term>"
+        }
+      ],
+      "domain": "<redacted:domain>",
+      "eager_redirect_cookie_setting": true,
+      "enable_binding_cookie": false,
+      "http_only_cookie_attribute": false,
+      "id": "<redacted:id>",
+      "name": "wcb-capture",
+      "options_preflight_bypass": false,
+      "policies": [
+        {
+          "connection_rules": {
+            "rdp": {}
+          },
+          "created_at": "2026-12-17T00:27:20Z",
+          "decision": "allow",
+          "exclude": [],
+          "id": "<redacted:id>",
+          "include": [
+            {
+              "email": "<redacted:email>"
+            }
+          ],
+          "name": "wcb-capture-allow",
+          "precedence": 1,
+          "require": [],
+          "reusable": true,
+          "session_duration": "6h",
+          "uid": "<redacted:uid>",
+          "updated_at": "2026-12-17T00:27:20Z"
+        }
+      ],
+      "self_hosted_domains": [
+        "<redacted:term>"
+      ],
+      "session_duration": "6h",
+      "skip_interstitial": true,
+      "tags": [],
+      "type": "ssh",
+      "uid": "<redacted:uid>",
+      "updated_at": "2026-12-17T00:33:20Z"
+    },
+    {
+      "allowed_idps": [
+        "dc3d13a0-b275-40f6-a3eb-7d9e71338fe7"
+      ],
+      "app_launcher_visible": true,
+      "aud": "<redacted:aud>",
+      "auto_redirect_to_identity": true,
+      "created_at": "2026-12-10T04:05:19Z",
+      "destinations": [
+        {
+          "type": "public",
+          "uri": "stock-demo.3ai-talk.org"
+        }
+      ],
+      "domain": "<redacted:domain>",
+      "eager_redirect_cookie_setting": true,
+      "enable_binding_cookie": false,
+      "http_only_cookie_attribute": false,
+      "id": "<redacted:id>",
+      "name": "stock-demo",
+      "options_preflight_bypass": false,
+      "policies": [
+        {
+          "connection_rules": {
+            "rdp": {}
+          },
+          "created_at": "2026-12-10T04:03:04Z",
+          "decision": "allow",
+          "exclude": [],
+          "id": "<redacted:id>",
+          "include": [
+            {
+              "email": "<redacted:email>"
+            },
+            {
+              "email": "<redacted:email>"
+            }
+          ],
+          "name": "stock-demo-two-viewers",
+          "precedence": 1,
+          "require": [],
+          "reusable": true,
+          "uid": "<redacted:uid>",
+          "updated_at": "2026-12-10T04:03:04Z"
+        }
+      ],
+      "self_hosted_domains": [
+        "stock-demo.3ai-talk.org"
+      ],
+      "session_duration": "24h",
+      "tags": [],
+      "type": "self_hosted",
+      "uid": "<redacted:uid>",
+      "updated_at": "2026-12-10T04:06:16Z"
+    }
+  ],
+  "result_info": {
+    "count": 2,
+    "page": 1,
+    "per_page": 1000,
+    "total_count": 2,
+    "total_pages": 1
+  },
+  "success": true
+}

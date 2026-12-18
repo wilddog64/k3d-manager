@@ -1,0 +1,74 @@
+{
+  "_capture_header": {
+    "cloudflared": "unknown",
+    "date": "2026-12-16",
+    "host": "m4-air",
+    "macOS": "26.5.2",
+    "ssh": "unknown",
+    "sshd": "unknown"
+  },
+  "errors": [],
+  "messages": [],
+  "result": [
+    {
+      "config": {
+        "redirect_url": "https://<redacted:term>.cloudflareaccess.com/cdn-cgi/access/callback",
+        "restrict_to_account_members": true
+      },
+      "id": "<redacted:id>",
+      "name": "",
+      "scim_config": {
+        "enabled": false,
+        "group_member_deprovision": false,
+        "seat_deprovision": false,
+        "user_deprovision": false
+      },
+      "type": "cloudflare",
+      "uid": "<redacted:uid>",
+      "version": "f30765984dd620ecf547f677afca7fdc"
+    },
+    {
+      "config": {
+        "client_id": "Ov23lijK5MZjj7lFYBIQ",
+        "redirect_url": "https://<redacted:term>.cloudflareaccess.com/cdn-cgi/access/callback"
+      },
+      "id": "<redacted:id>",
+      "name": "GitHub",
+      "scim_config": {
+        "enabled": false,
+        "group_member_deprovision": false,
+        "identity_update_behavior": "no_action",
+        "scim_base_url": "https://<redacted:term>.cloudflareaccess.com/scim/b62f96bc-13a5-4995-ab9e-6ace482260c0",
+        "seat_deprovision": false,
+        "user_deprovision": false
+      },
+      "type": "github",
+      "uid": "<redacted:uid>",
+      "version": "9e1fc4fd2ee1dd3ee5274b4fa4bc840e"
+    },
+    {
+      "config": {
+        "redirect_url": "https://<redacted:term>.cloudflareaccess.com/cdn-cgi/access/callback"
+      },
+      "id": "<redacted:id>",
+      "name": "",
+      "scim_config": {
+        "enabled": false,
+        "group_member_deprovision": false,
+        "seat_deprovision": false,
+        "user_deprovision": false
+      },
+      "type": "onetimepin",
+      "uid": "<redacted:uid>",
+      "version": "88aa30e6507d24dddd93574ebc7dc68c"
+    }
+  ],
+  "result_info": {
+    "count": 3,
+    "page": 1,
+    "per_page": 200,
+    "total_count": 3,
+    "total_pages": 1
+  },
+  "success": true
+}

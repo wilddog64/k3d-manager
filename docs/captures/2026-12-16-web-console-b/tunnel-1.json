@@ -1,0 +1,28 @@
+{
+  "_capture_header": {
+    "cloudflared": "unknown",
+    "date": "2026-12-16",
+    "host": "m4-air",
+    "macOS": "26.5.2",
+    "ssh": "unknown",
+    "sshd": "unknown"
+  },
+  "errors": [],
+  "messages": [],
+  "result": {
+    "account_tag": "<redacted:term>",
+    "config_src": "cloudflare",
+    "connections": [],
+    "conns_active_at": null,
+    "conns_inactive_at": "2026-12-17T00:12:10.061733Z",
+    "created_at": "2026-12-17T00:12:10.061733Z",
+    "deleted_at": null,
+    "id": "<redacted:id>",
+    "metadata": {},
+    "name": "k3dm-capture-tunnel",
+    "remote_config": true,
+    "status": "inactive",
+    "tun_type": "cfd_tunnel"
+  },
+  "success": true
+}

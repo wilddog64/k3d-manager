@@ -1,0 +1,35 @@
+{
+  "_capture_header": {
+    "cloudflared": "unknown",
+    "date": "2026-12-16",
+    "host": "m4-air",
+    "macOS": "26.5.2",
+    "ssh": "unknown",
+    "sshd": "unknown"
+  },
+  "errors": [],
+  "messages": [],
+  "result": {
+    "allow_authenticate_via_warp": false,
+    "auth_domain": "<redacted:term>.cloudflareaccess.com",
+    "cache_device_posture": true,
+    "created_at": "2026-11-28T19:16:14Z",
+    "deny_unmatched_requests": false,
+    "deny_unmatched_requests_exempted_zone_names": [],
+    "disable_end_user_app_creation": false,
+    "has_migrated_private_apps": true,
+    "is_ui_read_only": false,
+    "login_design": {},
+    "name": "<redacted:term>.cloudflareaccess.com",
+    "service_token_inactivity": {
+      "action": null,
+      "enabled": false,
+      "inactivity_threshold_days": null
+    },
+    "strict_service_token_auth": true,
+    "trusted_accounts": [],
+    "updated_at": "2026-11-28T19:16:14Z",
+    "warp_auth_non_browser_401": false
+  },
+  "success": true
+}
