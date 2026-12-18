@@ -2,7 +2,8 @@
 
 **Status:** review brief, 2026-12-18
 **Repo / branch:** `k3d-manager`, `k3d-manager-v1.51.0`, read only
-**Intent approved:** operator, 2026-12-18 (review only; the spec's own intents go to the operator after this review)
+**Intent approved:** operator, 2026-12-18
+**Note:** review only; the spec's own evidence intents go to the operator after this review.
 **Intent approval words:** "(b)" (operator's policy answer that this spec implements; spec reviews start without a separate go)
 **Reviewer role:** blind, read-only; do not read other reviewers' output; change no files
 
