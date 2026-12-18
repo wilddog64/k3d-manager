@@ -1,11 +1,11 @@
 # wcb-capture: collect skips browser results, and c8 never sees a dashboard save made before its prompt
 
-**Status:** OPEN — captured, not triaged
+**Status:** LANDED — 2026-12-18, `7d8867d5` + `fe868c8e` (offline tested; CF-E2 live check at the next sitting)
 **Priority:** P2 (proposed; Neon classifies)
 **Introduced by:** unknown
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-12-18
+**Waiting on:** live check — since 2026-12-18
 **Prior art:** docs/bugs/2026-11-28-wcb-capture-operator-path-papercuts.md (exact-slug and `wcb-capture` grep) — read, different items (that batch is LANDED); find-similar-docs not run
 
 ## What happened
