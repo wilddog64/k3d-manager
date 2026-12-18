@@ -1,3 +1,4 @@
+- 2026-12-17 20:22 PST — after the reboot: groom reminder re-created (cron); child K spec re-checked against tw-stock head `4bd20ac` (no stale assumptions) and dispatched to Luna (WIP 2/3).
 - 2026-12-15 — promote 3a child b: 8 hollow tests found at verify; correction round 2 running.
 - 2026-12-17 19:30 PST — friend's answer recorded (LINE 19:10, relayed): page opens <2 s (yes), signal ratios reasonable, but the indicators he asked for (child K MAs) have not appeared. Noted in the panel-5 bug doc; bug stays LANDED until the operator's query-inspector times. Session closed for the macOS update.
 - 2026-12-17 19:20 PST — session handoff written (pre-reboot; start child K); prior sections archived to memory-bank/archive/activeContext-2026-12-17.md.
