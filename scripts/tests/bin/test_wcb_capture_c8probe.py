@@ -125,6 +125,9 @@ def _flow(tmp_path, monkeypatch, *, reloads=(True, True, True), decision='y',
             self.put_count += 1
             if self.put_count in fail_put_at:
                 raise ValueError('stub PUT failed')
+            ingress = config.get('ingress') or [{}]
+            if ingress[-1].get('service') != 'http_status:404' or not any(r.get('hostname') == 'h1.example.com' for r in ingress):
+                raise ValueError('tunnel config must keep H1 and the catch-all')
             if interrupt_at == 'put_config' and self.put_count == 1:
                 self.config = config; self.version += 1
                 raise KeyboardInterrupt()
@@ -162,6 +165,7 @@ def _flow(tmp_path, monkeypatch, *, reloads=(True, True, True), decision='y',
     def input_fn(prompt):
         prompts.append(prompt); events.append(('input', prompt))
         if 'hostname' in prompt.lower(): return next(inputs)
+        assert prompts.count(prompt) < 5, 'c8 keeps asking: ' + prompt
         if 'Run request (d)' in prompt: return decision
         if 'left from an earlier run' in prompt: return leftover_answer
         if prompt.startswith('Zone id'): return zone_answer
@@ -658,3 +662,31 @@ def test_login_lines_give_the_real_cfhome_and_say_return_only(tmp_path, monkeypa
     assert all(('HOME=' + str(flow.scratch / 'cfhome') + ' cloudflared') in line for line in logins)
     login_prompts = [p for p in flow.prompts if 'login succeeds' in p]
     assert len(login_prompts) == 2 and all('press Return only (type nothing)' in p for p in login_prompts)
+
+
+@pytest.mark.parametrize('decision', ['n', 'y'])
+def test_cleanup_keeps_h1_and_the_catch_all_with_and_without_h3(tmp_path, monkeypatch, decision):
+    flow = _flow(tmp_path, monkeypatch, decision=decision)
+    assert flow.api.config['ingress'] == [
+        {'hostname': 'h1.example.com', 'service': 'ssh://127.0.0.1:42723'}, {'service': 'http_status:404'}]
+    assert flow.api.records == []
+    assert not any('route left' in line for line in flow.output)
+
+
+@pytest.mark.parametrize('decision', ['y', 'yes', ' YES '])
+def test_d_runs_on_y_or_yes(tmp_path, monkeypatch, decision):
+    flow = _flow(tmp_path, monkeypatch, decision=decision)
+    assert ('create_cname', 'h3.example.com') in flow.events
+
+
+def test_yes_no_question_asks_again_on_anything_else():
+    answers = iter(['', 'x', 'No'])
+    asked = []
+    assert c8c9._ask_yes_no(lambda prompt: asked.append(prompt) or next(answers), 'Q? ') is False
+    assert asked == ['Q? '] * 3
+
+
+@pytest.mark.parametrize('answer,removed', [('yes', True), ('y', True), ('', False), ('n', False)])
+def test_leftover_question_takes_yes_and_defaults_to_no(tmp_path, monkeypatch, answer, removed):
+    flow = _flow(tmp_path, monkeypatch, leftover=True, leftover_answer=answer)
+    assert any(e[0] == 'put_config' for e in flow.events) is removed

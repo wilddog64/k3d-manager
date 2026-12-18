@@ -22,6 +22,14 @@ def _never_sent(result):
     return result.get('status') is None and result.get('error') in NEVER_SENT
 
 
+def _ask_yes_no(input_fn, prompt):
+    """True for y/yes, False for n/no; asks again on anything else."""
+    while True:
+        answer = input_fn(prompt).strip().lower()
+        if answer in ('y', 'yes'): return True
+        if answer in ('n', 'no'): return False
+
+
 def _system_resolves(hostname, sleeper=None, tries=15):
     """True once this Mac's own resolver answers hostname (cloudflared access login uses it)."""
     import socket, time
@@ -289,7 +297,7 @@ def _main_c8_impl(argv=None, runner=None, input_fn=input, output=print, sleeper=
     if old_rules or records:
         if any(not isinstance(row, dict) or row.get('type') != 'CNAME' for row in records):
             raise isolation.Refused('H2 has a non-CNAME DNS record')
-        if input_fn('H2 is left from an earlier run; c8 can remove it: y/N ').strip().lower() != 'y':
+        if input_fn('H2 is left from an earlier run; c8 can remove it: y/N ').strip().lower() not in ('y', 'yes'):
             raise isolation.Refused('H2 left from an earlier run')
         cleaned = dict(current_config)
         cleaned['ingress'] = [r for r in rules if not (isinstance(r, dict) and r.get('hostname') == h2_candidate)]
@@ -406,8 +414,7 @@ def _main_c8_impl(argv=None, runner=None, input_fn=input, output=print, sleeper=
                 capture('c', probe_h2)
                 if change_h2(True):
                     unprotected = False
-                    answer = input_fn('Run request (d) with a second app? y/n: ').strip().lower()
-                    if answer == 'y':
+                    if _ask_yes_no(input_fn, 'Run request (d) with a second app? y/n: '):
                         h3 = hostname_prompt('H3 (second Access app)')
                         output('Request (d): c8 adds H3 to the tunnel first, then asks for the H3 login.')
                         before = api_client.get_config()
@@ -464,7 +471,7 @@ def _main_c8_impl(argv=None, runner=None, input_fn=input, output=print, sleeper=
                     cfg = dict(current_state['config'])
                     cleanup_route_hosts = [host for host in (h2, h3) if host and any(
                         isinstance(row, dict) and row.get('hostname') == host for row in cfg.get('ingress', []))]
-                    ingress = [r for r in cfg.get('ingress', []) if not (isinstance(r, dict) and r.get('hostname') in (h2, h3))]
+                    ingress = [r for r in cfg.get('ingress', []) if not (isinstance(r, dict) and r.get('hostname') in cleanup_route_hosts)]
                     cfg['ingress'] = ingress
                     if cleanup_route_hosts:
                         offset = connector.stat().st_size

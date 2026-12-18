@@ -1,6 +1,6 @@
 # wcb-capture: root driver refuses c8 on OpenSSH 10.6, and c8 runs on with no root driver
 
-**Status:** OPEN — 2026-12-18: items 1, 2 LANDED `d799732e`; items 3, 4a, 6, 7 LANDED `3beb2a3e` and LIVE-VERIFIED in retry 4 (12:38–12:57 PST); items 8 and 9 fix rev 3 LANDED by Claude (intents approved), RB-E6 live owed before 2026-12-23; items 10 and 11 (retry 5) fix rev 4 built by Claude, intents pending; items 4b and 5 stay open (P3)
+**Status:** OPEN — 2026-12-18: items 1, 2 LANDED `d799732e`; items 3, 4a, 6, 7 LANDED `3beb2a3e` and LIVE-VERIFIED in retry 4 (12:38–12:57 PST); items 8 and 9 fix rev 3 LANDED by Claude (intents approved), RB-E6 live owed before 2026-12-23; items 10 and 11 (retry 5) fix rev 4 LANDED by Claude (intents approved), RB-E8 live owed; items 4b and 5 stay open (P3)
 **Priority:** P1 (item 1 blocks c8, c9 and sitting 3; items 2 P2, 3 and 4 P3)
 **Introduced by:** item 1: macOS 27.3 update (OpenSSH_10.6p1), 2026-12-17; items 2 to 4: pre-existing
 **Should have been caught by:** item 1: none (an OS change after the capture the tests stub from); item 2: offline test (fixtures start with an empty root log and an unset root counter)
@@ -94,7 +94,7 @@ Evidence: `~/.local/share/k3d-manager/evidence/2026-12-18-c8-sitting-retry5/` (n
 
 ## Fix rev 4 (items 10, 11)
 
-**Approval:** the same operator exception ("you can build c8 yourself first", 2026-12-18). **Intents:** pending.
+**Approval:** the same operator exception ("you can build c8 yourself first", 2026-12-18). **Intent approved:** operator 2026-12-18, RB-E7 and RB-E8, to "Do you approve intents RB-E7 and RB-E8, so I can commit and push the c8 rev 4 fix to k3d-manager-v1.51.0?": "approved".
 
 - The cleanup filter removes only `cleanup_route_hosts`, the real H2/H3 names found in the config.
 - `_ask_yes_no`: `y`/`yes` runs (d), `n`/`no` skips it, anything else asks again. The leftover-H2 question also takes
