@@ -24,6 +24,10 @@ All in `main_c9`, `scripts/lib/wcb_capture/c8c9.py`:
    15:49:43 it ended `down: teardown failed`; the driver had logged `exit quit` in the same minute, and the same command
    worked later. Likely cause (not captured: `down` hides the driver's message): the driver still held `rootd.lock`.
 
+7. The End cleanup is a manual dashboard checklist that deletes the token without first using it to confirm that the apps,
+   policies, tunnel and DNS are gone. Check through the API first, delete the token last. The wider fix is the ideas row
+   "Cloudflare as code" (2026-12-18).
+
 Related how-to fixes (`docs/howto/web-console-b-captures*.md`): after turning browser sessions back on, the protocol box
 starts at **Disabled** and must be set to SSH; the current dashboard has no per-app "Revoke existing sessions", use
 Users > user > ⋯ > Revoke.
