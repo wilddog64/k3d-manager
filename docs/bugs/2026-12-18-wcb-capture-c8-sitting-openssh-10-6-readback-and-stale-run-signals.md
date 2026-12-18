@@ -1,6 +1,6 @@
 # wcb-capture: root driver refuses c8 on OpenSSH 10.6, and c8 runs on with no root driver
 
-**Status:** OPEN — 2026-12-18: items 1 and 2 LANDED `d799732e`; fix rev 2 (items 3, 4a, 6, 7) LANDED by Claude (intents approved); items 4b and 5 stay open (P3)
+**Status:** OPEN — 2026-12-18: items 1, 2 LANDED `d799732e`; items 3, 4a, 6, 7 LANDED `3beb2a3e` and LIVE-VERIFIED in retry 4 (12:38–12:57 PST); item 8 (H3 login before its DNS exists) OPEN, fix spec next; items 4b and 5 stay open (P3)
 **Priority:** P1 (item 1 blocks c8, c9 and sitting 3; items 2 P2, 3 and 4 P3)
 **Introduced by:** item 1: macOS 27.3 update (OpenSSH_10.6p1), 2026-12-17; items 2 to 4: pre-existing
 **Should have been caught by:** item 1: none (an OS change after the capture the tests stub from); item 2: offline test (fixtures start with an empty root log and an unset root counter)
@@ -65,6 +65,34 @@ Tests (all named; the first six fail on `68b39c03`):
 `test_c8_waits_for_up_c8_only_after_the_size_before_its_request`; controls green before and after:
 `test_rootd_readback_missing_authorizedkeysfile_fails_when_a_path_is_expected`, `test_requests_without_a_root_sequence_start_at_one`.
 Mutants, each caught by one test: offset taken after submit; absence accepted for every profile; a bad counter read as 0.
+
+8. **Request (d) asks for the H3 login before H3 exists in DNS (P2: blocks "validation shown").** c8 prints the H3
+   login step and waits (`c8c9.py`, the `answer == 'y'` branch), and only after Return adds H3's route and CNAME.
+   Proof, m4 12:55 PST, cloudflared on the operator's Terminal:
+   `failed to get app info: Head "https://capture3.3ai-talk.org": dial tcp: lookup capture3.3ai-talk.org: no such host`.
+   `cloudflared access login` resolves the app hostname with the system resolver before anything else, so the H3 route
+   and DNS must exist first, and the failed lookup also caches "no such host" on the Mac for up to the SOA minimum
+   (1800 s): a sitting should use an H3 name never looked up before. (d) ended `not run: no token`.
+9. **Login prompt invites typing (P3).** "Complete cloudflared access login for H1, then press Return:" sits under a
+   command with a `<cfhome>` placeholder; the operator typed the login email into the c8 window (taken as Return). Print
+   the runnable command with the real path and say "press Return only".
+
+## Retry 4 (live, 2026-12-18 12:38–12:57 PST, m4, kit `3beb2a3e`)
+
+Operator ran c8 (logins as cliang@3ai-talk.org); Claude read files and DNS only, nothing touched port 42723. Evidence
+(copied from the scratch, no tokens or AUD values): `~/.local/share/k3d-manager/evidence/2026-12-18-c8-sitting-retry4/`.
+- Results: `a: pass`, `b: reached`, `b2: reached`, `c: reached`, `d: not run: no token` (item 8); summary
+  `origin JWT validation not shown` (needs a and d). (a)'s client record: `status=403`, `cf_ray_present=True`, no error,
+  so the request was sent and refused at the origin (the classifier also requires the connector's
+  "no access token in request" line).
+- Cleanup printed `Cleanup: delete the H3 Access app.`, which rev 2 prints only after route and DNS cleanup succeeded.
+  Read back: the connector's last loaded configuration (version 23) holds only H1; `dig +norecurse
+  @braelyn.ns.cloudflare.com` 12:58 PST: H1 two proxied addresses, H2 and H3 no record.
+- RB-E2: met (the root driver answered c8's request; sshd served b, b2, c). RB-E4: met except "every result pass or
+  reached" (d not run, item 8). CF-E2 of `docs/bugs/2026-12-17-wcb-capture-sitting-2026-12-17-collect-gap-and-c8-reload.md`
+  (route add, switch and normal-end removal by API) is shown by this run.
+- Left for the operator (dashboard, not the token's scope): delete Access app `capture3` (capture3.3ai-talk.org) and
+  policy `wcb-capture-h3-allow`; at End cleanup also the unused duplicate policy `wcb-capture-allow` (`be13bd4f…`).
 
 ## Fix rev 2 (items 3, 4a, 6, 7)
 
