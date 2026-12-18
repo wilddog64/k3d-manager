@@ -5,7 +5,7 @@
 **Introduced by:** unknown
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-17
+**Waiting on:** operator decision — since 2026-12-18
 **Prior art:** docs/bugs/2026-11-28-wcb-capture-operator-path-papercuts.md (exact-slug and `wcb-capture` grep) — read, different items (that batch is LANDED); find-similar-docs not run
 
 ## What happened
@@ -42,3 +42,31 @@ sshd; (b) and (b2) reached sshd with the H1 token.
 - c8 checks the route's current state before each prompt (or accepts a version newer than the run's start), and says
   "change, save, then Return" in the prompt text.
 - Howto: `> /dev/null` on the access login; rootd before browser-up; check the CNAME target in preflight.
+
+## Sitting 2026-12-18 (04:10–04:40 PST, kit at `946965c1`)
+
+c8 failed a third time, again before (a) produced a result: `a: void: config not updated`, b–d not run.
+
+1. **The connector was not running when the route was saved.** A Ctrl-C meant for the `browser-up` window reached
+   window 3 at 12:26:50Z (`Initiating graceful shutdown due to signal interrupt`); the operator saw the old precheck
+   table and could not tell it had exited. c8 never checks that `cloudflared` is running and connected.
+2. **A leftover H2 route from 12-17 (`capture2`, Protect ON) was still in tunnel config version 4.** Step (a) "add H2"
+   would have been a no-op save (the 12-17 runs 2–3 cause). Claude caught it in the connector log and the operator
+   deleted the route first (version 5). c8 never checks the route's current state.
+3. **Reboot side effects:** the `/private/tmp` operator scratch and `browser/` markers were gone (stage refused:
+   "operator scratch is missing"); `browser-up` started before the markers were restored and sat in round c5. The
+   saved rootd line is not kept anywhere; Claude rebuilt it from the blob IDs.
+4. **Timing rule, read from the code:** `reload_prompt` records the log offset when it prints the request, so the
+   right order is "save in the dashboard, then press Return"; Claude first told the operator the reverse.
+
+Operator, 2026-12-18: "it just not easy to stable it by hand." Every step that depends on hand-kept state failed at
+least once.
+
+## Fix direction (2026-12-18)
+
+- c8 pre-checks before each request: `cloudflared` running and registered, current config version, and the route's
+  state (read-only API: Cloudflare Tunnel Read is in the capture token); refuse with a plain message instead of voiding.
+- Optional, policy question to the operator: let c8 make the route changes itself through the API (capture token
+  gains Cloudflare Tunnel Edit and DNS Edit for the one zone; it is deleted at the end of the sittings anyway).
+- `stage` writes the rootd line to the operator scratch; `collect` gathers `browser/*`; prompt text says
+  "save in the dashboard, then press Return".
