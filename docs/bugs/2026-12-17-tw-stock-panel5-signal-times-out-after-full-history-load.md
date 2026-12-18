@@ -30,5 +30,14 @@ views were created and refreshed (`REFRESH MATERIALIZED VIEW` ×2 in its log) wi
 failed query afterwards; the operator's screenshot shows panel 5's table (合計 n=6925). N-E2 (page and query time) still
 to be read from the query inspector.
 
+## Friend's check (2026-12-17 19:10 PST, LINE, relayed by the operator as a screenshot)
+
+The operator asked the friend in zh-TW: (1) does the page open within 2 s; (2) does each signal's 隔日上漲／下跌 ratio
+look reasonable (noting 價量配合 n=50, and that the live K-line with MAs is the next step, not yet live). Reply,
+verbatim: 「1.是 2.合理, 但要增加的指標沒有出來」 — (1) yes, under 2 s; (2) reasonable, but the indicators he asked
+to add have not appeared. The missing indicators are the moving averages of child K (not deployed), not a defect of
+this fix. This covers N-E2's page-load half from the user's side; the per-panel query-inspector times are still
+owed by the operator before `mark --state live_verified` and LIVE-VERIFIED.
+
 Data note (not this bug): 價量配合 has n=50/40 because history rows before the daily feed carry no turnover (`value`
 NULL), so that signal reads 資料不足 for most of the 1999→ history.

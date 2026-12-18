@@ -1,4 +1,5 @@
 - 2026-12-15 — promote 3a child b: 8 hollow tests found at verify; correction round 2 running.
+- 2026-12-17 19:30 PST — friend's answer recorded (LINE 19:10, relayed): page opens <2 s (yes), signal ratios reasonable, but the indicators he asked for (child K MAs) have not appeared. Noted in the panel-5 bug doc; bug stays LANDED until the operator's query-inspector times. Session closed for the macOS update.
 - 2026-12-17 19:20 PST — session handoff written (pre-reboot; start child K); prior sections archived to memory-bank/archive/activeContext-2026-12-17.md.
 - 2026-12-16 15:4x PST — web console B capture sitting started (operator, m4); throwaway driver in scratchpad; reset needed first (11-28 root scratch, old Keychain token).
 - 2026-12-17 05:39Z — tw-stock PC-E2 read-only half again INCONCLUSIVE: KGI feed stayed live past 13:30 (no refusals), so the after-close page path was not exercised; official close 38267.23 (MIS 13:33:00, read from the VM); row not read; not marked.
