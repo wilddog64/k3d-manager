@@ -1,4 +1,5 @@
 - 2026-12-15 — promote 3a child b: 8 hollow tests found at verify; correction round 2 running.
+- 2026-12-17 19:20 PST — session handoff written (pre-reboot; start child K); prior sections archived to memory-bank/archive/activeContext-2026-12-17.md.
 - 2026-12-16 15:4x PST — web console B capture sitting started (operator, m4); throwaway driver in scratchpad; reset needed first (11-28 root scratch, old Keychain token).
 - 2026-12-17 05:39Z — tw-stock PC-E2 read-only half again INCONCLUSIVE: KGI feed stayed live past 13:30 (no refusals), so the after-close page path was not exercised; official close 38267.23 (MIS 13:33:00, read from the VM); row not read; not marked.
 - 2026-12-16 17:2x PST — session resumed after restart; session crons re-created: a045a93e (21:38 PC-E2 read), 7c7db49a (Thu 13:52 macOS upgrade), 05c76f7a (Sun 12-20 13:50 groom).
