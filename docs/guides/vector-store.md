@@ -460,3 +460,5 @@ K3DM_RETRIEVAL_EVAL_LIVE=1 pytest -s scripts/tests/bin/test_find_similar_docs.py
 With `K3DM_RETRIEVAL_EVAL_LIVE=1` the live case enforces its own floors, one miss below the
 2026-10-01 measurement. Either way, treat `find-similar-docs` output as advisory and do not read a
 high score as "do not file".
+
+Which technique to add if these numbers fall (hybrid search first, then rerank), and why: [RAG retrieval techniques](../architecture/rag-retrieval-techniques.md).
