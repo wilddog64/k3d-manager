@@ -1,11 +1,12 @@
 # wcb-capture: collect skips browser results, and c8 never sees a dashboard save made before its prompt
 
-**Status:** LANDED — 2026-12-18, `7d8867d5` + `fe868c8e` (offline tested; CF-E2 live check at the next sitting)
+**Status:** LIVE-VERIFIED — `7d8867d5` + `fe868c8e`; CF-E2 met 2026-12-18 by c8 retry 6 on m4: H2 route added, switched and removed by c8 (tunnel config versions 28 to 32), operator did only the logins and the H3 Access app; connector log and zone name server read by Claude, dashboard route list not read
+**Fix commit:** fe868c8eb1f4f274f68da268c5d786b487521638
+**Live evidence:** 2026-12-18 · run wcb-c8-retry6-20261218T225120Z · env m4-air · scenario c8-route-add-switch-remove-by-api-v28-v32 · commit fe868c8e · proves fix
 **Priority:** P2 (proposed; Neon classifies)
 **Introduced by:** unknown
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown
-**Waiting on:** live check — since 2026-12-18
 **Prior art:** docs/bugs/2026-11-28-wcb-capture-operator-path-papercuts.md (exact-slug and `wcb-capture` grep) — read, different items (that batch is LANDED); find-similar-docs not run
 
 ## What happened

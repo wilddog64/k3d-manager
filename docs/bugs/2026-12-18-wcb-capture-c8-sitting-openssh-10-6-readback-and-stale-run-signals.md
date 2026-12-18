@@ -1,11 +1,11 @@
 # wcb-capture: root driver refuses c8 on OpenSSH 10.6, and c8 runs on with no root driver
 
-**Status:** OPEN — 2026-12-18: items 1, 2 LANDED `d799732e`; items 3, 4a, 6, 7 LANDED `3beb2a3e` and LIVE-VERIFIED in retry 4 (12:38–12:57 PST); items 8 and 9 fix rev 3 LANDED by Claude (intents approved), RB-E6 live owed before 2026-12-23; items 10 and 11 (retry 5) fix rev 4 LANDED by Claude (intents approved), RB-E8 live owed; items 4b and 5 stay open (P3)
+**Status:** OPEN — 2026-12-18: items 1, 2 LANDED `d799732e`; items 3, 4a, 6, 7 LANDED `3beb2a3e` and LIVE-VERIFIED in retry 4 (12:38–12:57 PST); items 8 and 9 (`b304861d`) and items 10 and 11 (`636959a9`) LANDED and LIVE-VERIFIED in retry 6 (14:34–14:51 PST: d pass, origin JWT validation shown); only items 4b and 5 stay open (P3)
 **Priority:** P1 (item 1 blocks c8, c9 and sitting 3; items 2 P2, 3 and 4 P3)
 **Introduced by:** item 1: macOS 27.3 update (OpenSSH_10.6p1), 2026-12-17; items 2 to 4: pre-existing
 **Should have been caught by:** item 1: none (an OS change after the capture the tests stub from); item 2: offline test (fixtures start with an empty root log and an unset root counter)
 **Introducing change reviewed:** unknown
-**Waiting on:** live check — since 2026-12-18
+**Waiting on:** operator decision — since 2026-12-18
 **Prior art:** docs/bugs/2026-12-17-wcb-capture-sitting-2026-12-17-collect-gap-and-c8-reload.md (exact `wcb-capture` slug glob) — different items (that fix is LANDED, its CF-E2 is this sitting); find-similar-docs unavailable (no embeddings credential in this shell)
 **Approval:** operator 2026-12-18 ~09:45 PST, to "Do you want me to make the fix myself now (step 1), as a one-off exception to the rule that Luna makes fixes, so we can try again today?": "yes, please". Reason: the capture token expires 2026-12-23 and Codex quota is 1% until 2026-12-24.
 
@@ -82,6 +82,20 @@ Mutants, each caught by one test: offset taken after submit; absence accepted fo
     `put_config` guard refused the result: `H2 route left: ValueError: tunnel config must keep H1 and the catch-all`
     (m4, 14:26 PST). Nothing was sent. Missed offline because the fake `put_config` accepted what the real one refuses.
 11. **`yes` at the (d) question means no (P3).** Only exactly `y` ran (d); any other answer skipped it silently.
+
+## Retry 6 (live, 2026-12-18 14:34-14:51 PST, m4, kit `636959a9`): origin JWT validation shown
+
+Evidence: `~/.local/share/k3d-manager/evidence/2026-12-18-c8-sitting-retry6/` (no tokens or AUD values).
+- `a: pass`, `b`, `b2`, `c`: reached, `d: pass`, summary **`origin JWT validation shown`**.
+- (a), no token: 403, `cf-ray` present, connector `AccessJWTValidator` refusal "no access token in request", 0 sshd
+  connections. (d), a valid token of another Access app (H3): 403, refusal "Invalid token in jwt: [<redacted:aud>]",
+  0 sshd connections. The controls (b2: H1's token on H2; c: check off) both returned 101 and reached sshd.
+- RB-E6 met: fresh H3 `capture4.3ai-talk.org`, set up before the login; its name resolved on the first try. The first
+  login command said `failed to find Access application` only because the operator had not created the app yet; it
+  worked once the app existed.
+- RB-E8 met: c8 found the H2 route left by retry 5 and removed it on `y` (version 27, 14:34:01). Final version 32
+  (14:51:20) has only H1 and the catch-all; braelyn has no record for capture2 or capture4.
+- Left for the operator (dashboard): delete Access app `capture4` and policy `wcb-capture-h4-allow`.
 
 ## Retry 5 (live, 2026-12-18 ~14:20-14:26 PST, m4, kit `b304861d`)
 
