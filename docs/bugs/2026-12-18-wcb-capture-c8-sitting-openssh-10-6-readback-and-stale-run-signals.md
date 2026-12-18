@@ -1,6 +1,6 @@
 # wcb-capture: root driver refuses c8 on OpenSSH 10.6, and c8 runs on with no root driver
 
-**Status:** OPEN — 2026-12-18: items 1, 2 LANDED `d799732e`; items 3, 4a, 6, 7 LANDED `3beb2a3e` and LIVE-VERIFIED in retry 4 (12:38–12:57 PST); items 8 and 9 fix rev 3 LANDED by Claude (intents approved), RB-E6 live owed before 2026-12-23; items 4b and 5 stay open (P3)
+**Status:** OPEN — 2026-12-18: items 1, 2 LANDED `d799732e`; items 3, 4a, 6, 7 LANDED `3beb2a3e` and LIVE-VERIFIED in retry 4 (12:38–12:57 PST); items 8 and 9 fix rev 3 LANDED by Claude (intents approved), RB-E6 live owed before 2026-12-23; items 10 and 11 (retry 5) fix rev 4 built by Claude, intents pending; items 4b and 5 stay open (P3)
 **Priority:** P1 (item 1 blocks c8, c9 and sitting 3; items 2 P2, 3 and 4 P3)
 **Introduced by:** item 1: macOS 27.3 update (OpenSSH_10.6p1), 2026-12-17; items 2 to 4: pre-existing
 **Should have been caught by:** item 1: none (an OS change after the capture the tests stub from); item 2: offline test (fixtures start with an empty root log and an unset root counter)
@@ -76,6 +76,37 @@ Mutants, each caught by one test: offset taken after submit; absence accepted fo
 9. **Login prompt invites typing (P3).** "Complete cloudflared access login for H1, then press Return:" sits under a
    command with a `<cfhome>` placeholder; the operator typed the login email into the c8 window (taken as Return). Print
    the runnable command with the real path and say "press Return only".
+
+10. **Without (d), the cleanup never removes H2's route (P2).** When H3 was never named, `h3` is `None`, and the cleanup
+    filter `r.get('hostname') in (h2, h3)` also matches the catch-all rule, which has no hostname. The real
+    `put_config` guard refused the result: `H2 route left: ValueError: tunnel config must keep H1 and the catch-all`
+    (m4, 14:26 PST). Nothing was sent. Missed offline because the fake `put_config` accepted what the real one refuses.
+11. **`yes` at the (d) question means no (P3).** Only exactly `y` ran (d); any other answer skipped it silently.
+
+## Retry 5 (live, 2026-12-18 ~14:20-14:26 PST, m4, kit `b304861d`)
+
+Evidence: `~/.local/share/k3d-manager/evidence/2026-12-18-c8-sitting-retry5/` (no tokens or AUD values).
+- `a: pass` (403 at the origin), `b`, `b2`, `c`: reached, `d: not run` (operator answered `yes`, item 11), summary
+  `origin JWT validation not shown`. Fix rev 3 was not exercised; RB-E6 still owed.
+- Cleanup: H2 DNS record removed (no record at braelyn 14:26:32); H2 route left (item 10), connector still on version 26
+  at 14:27:59 with H2 `access.required=True`. No DNS name points to it. The next c8 run offers to remove it
+  (that path compares with the H2 name only, so it is not affected by item 10).
+
+## Fix rev 4 (items 10, 11)
+
+**Approval:** the same operator exception ("you can build c8 yourself first", 2026-12-18). **Intents:** pending.
+
+- The cleanup filter removes only `cleanup_route_hosts`, the real H2/H3 names found in the config.
+- `_ask_yes_no`: `y`/`yes` runs (d), `n`/`no` skips it, anything else asks again. The leftover-H2 question also takes
+  `yes`; its default stays No.
+- Test fake `put_config` now enforces the real guard (H1 kept, catch-all last), and the fixture fails after 5 repeats of
+  one question, so an endless prompt loop fails instead of hanging.
+
+Files: `scripts/lib/wcb_capture/c8c9.py`, `scripts/tests/bin/test_wcb_capture_c8probe.py`. On `b304861d` 8 tests are red:
+new `test_cleanup_keeps_h1_and_the_catch_all_with_and_without_h3[n]`, `test_d_runs_on_y_or_yes[yes]` and `[ YES ]`,
+`test_yes_no_question_asks_again_on_anything_else`, `test_leftover_question_takes_yes_and_defaults_to_no[yes-True]`, and
+three existing cleanup tests exposed by the stricter fake. 49 green after. Mutants caught: M13 old filter, M14 (d) takes
+only `y`, M15 leftover takes only `y`, M16 anything else means no. 258 kit tests pass; lint clean.
 
 ## Retry 4 (live, 2026-12-18 12:38–12:57 PST, m4, kit `3beb2a3e`)
 
@@ -163,7 +194,11 @@ must:
     text: c8 reaches a just-created H2 through the zone's own name server, and reports "Cleanup complete." only after a cleanup that worked.
   - id: RB-4
     text: Request (d) asks for the H3 login only after H3's route and DNS exist and this Mac can resolve H3, and every login line is runnable as printed.
+  - id: RB-5
+    text: The cleanup removes H2 and H3 routes whether or not (d) ran, and y or yes runs (d).
 must_not:
+  - id: RB-N6
+    text: The cleanup builds a config without H1 or the catch-all, or an unclear answer silently skips (d).
   - id: RB-N5
     text: c8 asks this Mac's resolver about H3 before H3 is at its zone name server (that caches "no such host"), or asks for a login that cannot work.
   - id: RB-N3
@@ -195,6 +230,16 @@ evidence:
     proves: [RB-4, RB-N5]
     intent: "On my Mac, tests show c8 now sets up H3 before asking me to log in to it, never asks this Mac about H3 too early, says plainly when this Mac cannot see H3 yet instead of failing, and prints login commands I can paste as they are."
     command: python3 -m pytest -q scripts/tests/bin/test_wcb_capture_c8probe.py, plus mutants M9-M12
+  - id: RB-E7
+    kind: offline
+    proves: [RB-5, RB-N6]
+    intent: "On my Mac, tests show c8 removes its temporary route even when I skip request (d), never drops my real hostname or the catch-all rule, and accepts y or yes, asking again if my answer is unclear."
+    command: python3 -m pytest -q scripts/tests/bin/test_wcb_capture_c8probe.py, plus mutants M13-M16
+  - id: RB-E8
+    kind: live
+    proves: [RB-5]
+    intent: "In the next c8 run, c8 finds the route left from today, removes it when I say yes, and after the run no capture2 or capture4 route or DNS record remains."
+    command: operator runs c8; Claude reads the connector's last config and the name server read-only
   - id: RB-E6
     kind: live
     proves: [RB-4]
