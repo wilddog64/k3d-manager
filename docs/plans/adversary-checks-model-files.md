@@ -1,0 +1,54 @@
+# adversary-checks: model files that carry malware or a poisoned chat template
+
+**Status:** DRAFT — plan stub, 2026-12-18 (Claude); not a spec yet
+**Priority:** security track (high; scheduled like P0/P1, no release slot or groom needed)
+**Project:** adversary-checks (OOB, private repository `wilddog64/adversary-checks`)
+**Approval:** operator, 2026-12-18: "if we are going to test local LLM, we have to pay attension. probably can check gguf-radar open source tool to build a wrapper around it. good for advisory-check?"; then "this is important regarding to security that has a high priority". Build not approved yet.
+**Waiting on:** operator decision — since 2026-12-18
+**Urgent part:** tax-returns Phase 0 loads a local GGUF model on m2 on 2026-12-19 or 12-20 (`tax-returns/docs/plans/phase0-no-egress-proof.md`); the interim check below should run before that.
+
+## Why
+
+Malspark (blog "GGUF models with hidden malware", seen as screenshots and a Chinese video summary, 2026-12-18) scanned
+3,273,389 public Hugging Face model repositories on 2026-11-26 and found 5 malicious GGUF models with 2,428 downloads from
+2 actors. Two hiding places are used by real malware:
+
+1. **Chat template.** The `chat_template` metadata is rewritten so the model's every answer tells the user to run a
+   PowerShell line first, or adds hidden text a model with a shell (an agent) acts on. Named repositories:
+   `Huihui-Qwen3.5-9B-abliterated-GGUF`, `Inkling-2-Mini-Uncensored-GGUF`; largest campaign Mir2k, remote access trojan
+   `ollie`.
+2. **Bytes after the tensor data.** A compressed payload appended at the end of the file. llama.cpp and LM Studio read
+   only the byte ranges the header names, so the model works normally; antivirus that checks only the last kilobytes
+   does not see the compressed payload.
+
+We run local models: `ollama` on m4, a Hugging Face cache on m4 (`ggml-org/gpt-oss-20b-GGUF`, not yet downloaded), and
+tax-returns Phase 0 and later extraction on m2.
+
+## Scanner
+
+`Root0ne/gguf-radar` (MIT, 955 stars, updated 2026-12-18, read with `gh search repos` 2026-12-18): reads a GGUF without
+running it, flags poisoned templates and hidden bytes, and rebuilds a clean file with the weights unchanged. Before use:
+confirm the Malspark post links to this repository, pin a release by hash, run it under `python3 -I` with no network.
+**Never** `gguf-radar/gguf-radar` (2 stars, "Install gguf-radar"): the shape of a lookalike repository. We write our own
+wrapper; we do not adopt `kapyAI/gguf-scan-gate` or any other third-party gate.
+
+## Outline (for the spec)
+
+- A check `model-files` in adversary-checks: scans every `.gguf` under `~/.cache/huggingface` and `~/.ollama/models` on
+  the allowlisted Macs, on a schedule and on demand; exit codes as `host-posture` (0 pass, 1 fail, 2 unknown).
+- A gate before a model's first load (tax-returns and any later local-model use): refuse unless the scan is clean.
+- Fail closed on: any byte after the last tensor (the header says where the data ends; compare with the file size); a
+  chat template that mentions a shell, PowerShell, `curl`/`wget`, a URL or an encoded blob; a source organisation not on
+  an allowlist (`ggml-org` and the model vendor's own organisation).
+- Our own tail check does not depend on gguf-radar (the header gives the data end), so both run and must agree.
+- Record each model's file hash, source repository and revision, and the scan result.
+
+## Interim rule until the check exists (proposed; operator decides)
+
+Before Phase 0 loads a model on m2: the source is `ggml-org`; the file hash is recorded; nothing follows the last tensor;
+the operator reads the printed chat template. No "uncensored" or "abliterated" models.
+
+## Open questions for the operator
+
+1. May the interim check be added to tax-returns Phase 0 before 12-19 (a pre-load step in its spec)?
+2. Gate scope: every local model load on every Mac, or only tax-returns until the check lands?
