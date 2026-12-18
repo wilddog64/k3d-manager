@@ -22,6 +22,18 @@ def _never_sent(result):
     return result.get('status') is None and result.get('error') in NEVER_SENT
 
 
+def _system_resolves(hostname, sleeper=None, tries=15):
+    """True once this Mac's own resolver answers hostname (cloudflared access login uses it)."""
+    import socket, time
+    for attempt in range(tries):
+        try:
+            if socket.getaddrinfo(hostname, 443, proto=socket.IPPROTO_TCP): return True
+        except OSError:
+            pass
+        if attempt + 1 < tries: (time.sleep if sleeper is None else sleeper)(2)
+    return False
+
+
 def _authoritative_address(hostname, runner, sleeper=None, timeout=60):
     """IPv4 address of hostname from its zone's own name server: no resolver cache in the way."""
     import ipaddress, re, time
@@ -373,8 +385,8 @@ def _main_c8_impl(argv=None, runner=None, input_fn=input, output=print, sleeper=
                 if address is None: return {'status': None, 'error': 'no address'}
                 return c8probe.probe(h2, jwt=jwt, address=address)
             capture('a', probe_h2)
-            output('Request (b): HOME=<cfhome> cloudflared access login https://' + h1 + ' > /dev/null')
-            _delete_tokens(home); input_fn('Complete cloudflared access login for H1, then press Return: ')
+            output('Request (b): in a second Terminal run: HOME=' + str(home) + ' cloudflared access login https://' + h1 + ' > /dev/null')
+            _delete_tokens(home); input_fn('After the H1 login succeeds, press Return only (type nothing): ')
             capture('b')
             output('Request (b2): send H1 app token as positive control to H2.')
             token_argv = ['cloudflared', 'access', 'token', '--app=https://' + h1]
@@ -397,8 +409,7 @@ def _main_c8_impl(argv=None, runner=None, input_fn=input, output=print, sleeper=
                     answer = input_fn('Run request (d) with a second app? y/n: ').strip().lower()
                     if answer == 'y':
                         h3 = hostname_prompt('H3 (second Access app)')
-                        output('Create the H3 Access app. In a second Terminal run: HOME=<cfhome> cloudflared access login https://' + h3 + ' > /dev/null')
-                        input_fn('After login, press Return: ')
+                        output('Request (d): c8 adds H3 to the tunnel first, then asks for the H3 login.')
                         before = api_client.get_config()
                         cfg = dict(before['config']); ingress = list(cfg['ingress'])
                         ingress.insert(len(ingress) - 1, {'hostname': h3, 'service': 'http_status:404'})
@@ -408,7 +419,14 @@ def _main_c8_impl(argv=None, runner=None, input_fn=input, output=print, sleeper=
                         expected = api_client.put_config(cfg, before['version'])
                         if not _wait_version(connector, offset, expected, 120, sleeper):
                             attempts['d'] = 'void: config not updated'
+                        elif _authoritative_address(h3, runner, sleeper) is None:
+                            attempts['d'] = 'void: H3 not at its zone name server'
+                        elif not _system_resolves(h3, sleeper):
+                            attempts['d'] = 'void: H3 not resolvable on this Mac (use an H3 name never looked up before)'
                         else:
+                            output('Create the H3 Access app for ' + h3 + ' (Zero Trust > Access > Applications), then in a second Terminal run:')
+                            output('HOME=' + str(home) + ' cloudflared access login https://' + h3 + ' > /dev/null')
+                            input_fn('After the H3 login succeeds, press Return only (type nothing): ')
                             argv3 = ['cloudflared', 'access', 'token', '--app=https://' + h3]
                             isolation.check_cloudflared(argv3, token_env)
                             try: third = runner(argv3, env=token_env, capture_output=True, text=True, check=False)

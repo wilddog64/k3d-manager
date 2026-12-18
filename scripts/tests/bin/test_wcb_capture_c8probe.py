@@ -70,7 +70,7 @@ def _flow(tmp_path, monkeypatch, *, reloads=(True, True, True), decision='y',
           connector_running=True, log_lines=None, preconfig=None, records=None,
           leftover_answer='n', interrupt_at=None, fail_delete=False, fail_put_at=(), missing_log=False,
           direct=False, probe_fn=None, ps_output=None, on_submit=None,
-          dig_a='104.16.0.1\n', zone_answer=None):
+          dig_a='104.16.0.1\n', zone_answer=None, h3_resolves=True):
     scratch, root = tmp_path / 'operator', tmp_path / 'root'
     scratch.mkdir(parents=True); root.mkdir()
     browser = scratch / 'browser'; browser.mkdir()
@@ -98,6 +98,8 @@ def _flow(tmp_path, monkeypatch, *, reloads=(True, True, True), decision='y',
         return True
     monkeypatch.setattr(c8c9, '_write_safe', safe)
     monkeypatch.setattr(c8c9, '_wait_line', lambda *_a, **_kw: True)
+    resolve_calls = []
+    monkeypatch.setattr(c8c9, '_system_resolves', lambda host, *_a, **_kw: resolve_calls.append(host) or h3_resolves, raising=False)
     monkeypatch.setattr(api.Api, '_read_terms', lambda _self, _path: ['a' * 32, 'b' * 32, 'c' * 32, 'h1.example.com', 'team-name'])
     class FakeTunnelAPI:
         def __init__(self, **_kwargs):
@@ -158,7 +160,7 @@ def _flow(tmp_path, monkeypatch, *, reloads=(True, True, True), decision='y',
     monkeypatch.setattr(c8c9, '_wait_reload', lambda *_args, **_kwargs: next(wait_values, True), raising=False)
     inputs = iter(hostnames)
     def input_fn(prompt):
-        prompts.append(prompt)
+        prompts.append(prompt); events.append(('input', prompt))
         if 'hostname' in prompt.lower(): return next(inputs)
         if 'Run request (d)' in prompt: return decision
         if 'left from an earlier run' in prompt: return leftover_answer
@@ -219,7 +221,7 @@ def _flow(tmp_path, monkeypatch, *, reloads=(True, True, True), decision='y',
     return SimpleNamespace(rc=rc, calls=calls, probes=probes, written=written, wait_args=wait_args,
                            output=output, prompts=prompts, submissions=submissions,
                            browser=browser, sshd=sshd, connector=connector,
-                           api_calls=api_calls, events=events, sleep_calls=sleep_calls, addresses=addresses,
+                           api_calls=api_calls, events=events, sleep_calls=sleep_calls, addresses=addresses, resolve_calls=resolve_calls, scratch=scratch,
                            api=api_instances[-1] if api_instances else None)
 
 
@@ -602,3 +604,57 @@ def test_pinned_probe_connects_to_the_address_with_the_hostname_as_tls_name(monk
     assert seen == {'addr': ('104.16.0.1', 443), 'sni': 'h2.example.com'}
     assert result == {'status': None, 'access_login_redirect': False, 'cf_ray_present': False, 'error': 'ConnectionResetError'}
     assert c8probe.probe('h2.example.com', address='not-an-ip')['error'] == 'ValueError'
+
+
+def test_d_adds_h3_to_tunnel_and_dns_before_asking_for_the_login(tmp_path, monkeypatch):
+    flow = _flow(tmp_path, monkeypatch, decision='y')
+    assert flow.rc == 0, flow.output
+    login = next(i for i, e in enumerate(flow.events) if e[0] == 'input' and 'H3 login' in e[1])
+    cname = flow.events.index(('create_cname', 'h3.example.com'))
+    h3_put = max(i for i, e in enumerate(flow.events[:login]) if e[0] == 'put_config')
+    assert cname < login and h3_put > cname
+    assert flow.resolve_calls == ['h3.example.com']
+    assert any(c[:2] == ['/usr/bin/dig', '+short'] and 'h3.example.com' in c for c in flow.calls)
+
+
+def test_d_is_void_when_this_mac_cannot_resolve_h3(tmp_path, monkeypatch):
+    flow = _flow(tmp_path, monkeypatch, decision='y', h3_resolves=False)
+    assert 'd: void: H3 not resolvable on this Mac (use an H3 name never looked up before)' in flow.output
+    assert not any('H3 login' in p for p in flow.prompts)
+    assert not any(c[:3] == ['cloudflared', 'access', 'token'] and c[-1].endswith('h3.example.com') for c in flow.calls)
+    assert not any(r.get('hostname') == 'h3.example.com' for r in flow.api.config['ingress'] if isinstance(r, dict))
+    assert not any(r.get('name') == 'h3.example.com' for r in flow.api.records)
+
+
+def test_d_never_asks_this_mac_before_the_name_server_has_h3(tmp_path, monkeypatch):
+    monkeypatch.setattr(c8c9, '_authoritative_address',
+                        lambda host, *_a, **_kw: None if host.startswith('h3.') else '104.16.0.1')
+    flow = _flow(tmp_path, monkeypatch, decision='y')
+    assert 'd: void: H3 not at its zone name server' in flow.output
+    assert flow.resolve_calls == []
+    assert not any('H3 login' in p for p in flow.prompts)
+
+
+def test_system_resolves_retries_then_gives_up(monkeypatch):
+    import socket
+    answers = iter([OSError('no such host'), OSError('no such host'), [('ok',)]])
+    def fake(*_a, **_kw):
+        value = next(answers)
+        if isinstance(value, Exception): raise value
+        return value
+    monkeypatch.setattr(socket, 'getaddrinfo', fake)
+    sleeps = []
+    assert c8c9._system_resolves('h3.example.com', sleeps.append) is True and sleeps == [2, 2]
+    def never(*_a, **_kw): raise socket.gaierror('no such host')
+    monkeypatch.setattr(socket, 'getaddrinfo', never)
+    sleeps = []
+    assert c8c9._system_resolves('h3.example.com', sleeps.append, tries=3) is False and sleeps == [2, 2]
+
+
+def test_login_lines_give_the_real_cfhome_and_say_return_only(tmp_path, monkeypatch):
+    flow = _flow(tmp_path, monkeypatch, decision='y')
+    logins = [line for line in flow.output if 'cloudflared access login' in line]
+    assert len(logins) == 2 and not any('<cfhome>' in line for line in logins)
+    assert all(('HOME=' + str(flow.scratch / 'cfhome') + ' cloudflared') in line for line in logins)
+    login_prompts = [p for p in flow.prompts if 'login succeeds' in p]
+    assert len(login_prompts) == 2 and all('press Return only (type nothing)' in p for p in login_prompts)
