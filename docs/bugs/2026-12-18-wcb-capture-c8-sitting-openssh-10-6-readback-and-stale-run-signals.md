@@ -1,6 +1,6 @@
 # wcb-capture: root driver refuses c8 on OpenSSH 10.6, and c8 runs on with no root driver
 
-**Status:** OPEN — 2026-12-18: items 1, 2 LANDED `d799732e`; items 3, 4a, 6, 7 LANDED `3beb2a3e` and LIVE-VERIFIED in retry 4 (12:38–12:57 PST); item 8 (H3 login before its DNS exists) OPEN, fix spec next; items 4b and 5 stay open (P3)
+**Status:** OPEN — 2026-12-18: items 1, 2 LANDED `d799732e`; items 3, 4a, 6, 7 LANDED `3beb2a3e` and LIVE-VERIFIED in retry 4 (12:38–12:57 PST); items 8 and 9 fix rev 3 built by Claude, intents pending; items 4b and 5 stay open (P3)
 **Priority:** P1 (item 1 blocks c8, c9 and sitting 3; items 2 P2, 3 and 4 P3)
 **Introduced by:** item 1: macOS 27.3 update (OpenSSH_10.6p1), 2026-12-17; items 2 to 4: pre-existing
 **Should have been caught by:** item 1: none (an OS change after the capture the tests stub from); item 2: offline test (fixtures start with an empty root log and an unset root counter)
@@ -94,6 +94,29 @@ Operator ran c8 (logins as cliang@3ai-talk.org); Claude read files and DNS only,
 - Left for the operator (dashboard, not the token's scope): delete Access app `capture3` (capture3.3ai-talk.org) and
   policy `wcb-capture-h3-allow`; at End cleanup also the unused duplicate policy `wcb-capture-allow` (`be13bd4f…`).
 
+## Fix rev 3 (items 8, 9)
+
+**Approval:** the same operator exception ("you can build c8 yourself first", 2026-12-18). **Intents:** pending.
+
+- Request (d), after the H3 hostname: c8 adds H3's route and CNAME first and waits for the connector; then
+  `_authoritative_address(h3)` (the zone's own name server, so no cache is touched) and only then
+  `_system_resolves(h3)` (this Mac's resolver, which `cloudflared access login` uses: up to 15 tries, 2 s apart). No
+  name-server answer → `void: H3 not at its zone name server`; the Mac cannot resolve it → `void: H3 not resolvable on
+  this Mac (use an H3 name never looked up before)`. Either way no login is asked and the cleanup removes H3.
+  Only then: "Create the H3 Access app for <h3> …, then in a second Terminal run:" and the login command.
+- Item 9: both login lines print the real `HOME=<scratch>/cfhome` path, and both prompts say "press Return only
+  (type nothing)".
+- Card: use an H3 name never looked up on this Mac (e.g. `capture4.3ai-talk.org`; `capture3` is cached as "no such
+  host" on m4 since 12:55 for up to 1800 s).
+
+Files: `scripts/lib/wcb_capture/c8c9.py`, `scripts/tests/bin/test_wcb_capture_c8probe.py` (fixture: `_system_resolves`
+stub with `h3_resolves`, inputs recorded in the event list). Tests, red on `3beb2a3e`:
+`test_d_adds_h3_to_tunnel_and_dns_before_asking_for_the_login`, `test_d_is_void_when_this_mac_cannot_resolve_h3`,
+`test_d_never_asks_this_mac_before_the_name_server_has_h3`, `test_system_resolves_retries_then_gives_up`,
+`test_login_lines_give_the_real_cfhome_and_say_return_only` (5 red, 34 green on `3beb2a3e`; 39 green after). Mutants,
+each caught: M9 skip the Mac check, M10 ask the Mac before the name server, M11 placeholder path for H3, M12 old H1
+prompt. 248 kit tests pass; lint clean.
+
 ## Fix rev 2 (items 3, 4a, 6, 7)
 
 **Approval:** operator 2026-12-18 ~11:20 PST: "you can build c8 yourself first" (same exception as items 1-2: the
@@ -138,7 +161,11 @@ must:
     text: c8 counts only an up c8 line written after its own request, and its request is numbered above the root driver's counter.
   - id: RB-3
     text: c8 reaches a just-created H2 through the zone's own name server, and reports "Cleanup complete." only after a cleanup that worked.
+  - id: RB-4
+    text: Request (d) asks for the H3 login only after H3's route and DNS exist and this Mac can resolve H3, and every login line is runnable as printed.
 must_not:
+  - id: RB-N5
+    text: c8 asks this Mac's resolver about H3 before H3 is at its zone name server (that caches "no such host"), or asks for a login that cannot work.
   - id: RB-N3
     text: c8 reports a failure (a security bypass) for a request that never left the Mac, or counts a port check as a client connection.
   - id: RB-N4
@@ -163,6 +190,16 @@ evidence:
     proves: [RB-3, RB-N3, RB-N4]
     intent: "On my Mac, tests show c8 no longer reports a bypass when its request never went out or when something only knocked on the port, finds H2 by asking Cloudflare's own name server instead of the Mac's cache, refuses the account id as a zone id, and says 'Cleanup complete.' only after the cleanup worked."
     command: python3 -m pytest -q scripts/tests/bin/test_wcb_capture_c8probe.py, plus the eight mutants above
+  - id: RB-E5
+    kind: offline
+    proves: [RB-4, RB-N5]
+    intent: "On my Mac, tests show c8 now sets up H3 before asking me to log in to it, never asks this Mac about H3 too early, says plainly when this Mac cannot see H3 yet instead of failing, and prints login commands I can paste as they are."
+    command: python3 -m pytest -q scripts/tests/bin/test_wcb_capture_c8probe.py, plus mutants M9-M12
+  - id: RB-E6
+    kind: live
+    proves: [RB-4]
+    intent: "In a short rerun before 2026-12-23 with a fresh H3 name, the H3 login works the first time, (d) passes, and c8 prints 'origin JWT validation shown', then cleans up."
+    command: operator runs c8 (logins only, new H3 name); Claude reads c8-summary.txt and checks the routes and DNS read-only
   - id: RB-E4
     kind: live
     proves: [RB-3]
