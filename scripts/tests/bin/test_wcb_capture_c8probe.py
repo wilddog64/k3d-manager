@@ -5,7 +5,7 @@ import ssl
 import sys
 from pathlib import Path
 from types import SimpleNamespace
-# agent-audit: allow assert-removed c8 hand prompts ("After turning H2 protection ON", Protect-with-Access warning) are gone by spec rev 2; replaced by API cleanup, down-order and bare 'H2 IS STILL UNPROTECTED' asserts
+# agent-audit: allow assert-removed c8 hand prompts ("After turning H2 protection ON", Protect-with-Access warning) are gone by spec rev 2; replaced by API cleanup, down-order and bare 'H2 IS STILL UNPROTECTED' asserts; c8 fix rev 2 (2026-12-18): bare 'H2 route' / 'H2 DNS record' asserts tightened to the exact 'left: <reason>' lines plus no 'Cleanup complete'
 
 import pytest
 
@@ -69,7 +69,8 @@ def _flow(tmp_path, monkeypatch, *, reloads=(True, True, True), decision='y',
           hostnames=('h2.example.com', 'h3.example.com'), bypass_a=False, leftover=False,
           connector_running=True, log_lines=None, preconfig=None, records=None,
           leftover_answer='n', interrupt_at=None, fail_delete=False, fail_put_at=(), missing_log=False,
-          direct=False, probe_fn=None, ps_output=None, on_submit=None):
+          direct=False, probe_fn=None, ps_output=None, on_submit=None,
+          dig_a='104.16.0.1\n', zone_answer=None):
     scratch, root = tmp_path / 'operator', tmp_path / 'root'
     scratch.mkdir(parents=True); root.mkdir()
     browser = scratch / 'browser'; browser.mkdir()
@@ -79,7 +80,8 @@ def _flow(tmp_path, monkeypatch, *, reloads=(True, True, True), decision='y',
     if missing_log: connector.unlink()
     (scratch / 'terms').write_text('a' * 32 + '\n' + 'b' * 32 + '\n' + 'c' * 32 + '\nh1.example.com\nteam-name\n')
     (scratch / 'terms').chmod(0o600)
-    (scratch / 'zone').write_text('d' * 32 + '\n'); (scratch / 'zone').chmod(0o600)
+    if zone_answer is None:
+        (scratch / 'zone').write_text('d' * 32 + '\n'); (scratch / 'zone').chmod(0o600)
     monkeypatch.setattr(isolation, 'scratch_dirs', lambda **_kw: (scratch, root))
     monkeypatch.setattr(c8c9, '_capture_dir', lambda: (scratch, browser))
     monkeypatch.setattr(isolation, 'check_write', lambda *_a, **_kw: None)
@@ -160,9 +162,12 @@ def _flow(tmp_path, monkeypatch, *, reloads=(True, True, True), decision='y',
         if 'hostname' in prompt.lower(): return next(inputs)
         if 'Run request (d)' in prompt: return decision
         if 'left from an earlier run' in prompt: return leftover_answer
+        if prompt.startswith('Zone id'): return zone_answer
         return ''
     def runner(argv, **_kwargs):
         calls.append(list(argv))
+        if argv[0] == '/usr/bin/dig':
+            return SimpleNamespace(returncode=0, stdout='ns1.example.com.\n' if 'NS' in argv else dig_a, stderr='')
         if argv[:3] == ['/bin/ps', '-ww', '-axo']:
             if ps_output is not None:
                 return SimpleNamespace(returncode=0, stdout=ps_output, stderr='')
@@ -176,8 +181,10 @@ def _flow(tmp_path, monkeypatch, *, reloads=(True, True, True), decision='y',
         if argv[2] == 'token':
             return SimpleNamespace(returncode=0, stdout='eyJheader.eyJpayload.signature', stderr='')
         raise AssertionError(argv)
-    def probe(hostname, jwt=None):
+    addresses = []
+    def probe(hostname, jwt=None, address=None):
         events.append(('probe', hostname, jwt))
+        addresses.append(address)
         if probe_fn is not None:
             return probe_fn(hostname, jwt=jwt)
         probes.append((hostname, jwt))
@@ -201,7 +208,9 @@ def _flow(tmp_path, monkeypatch, *, reloads=(True, True, True), decision='y',
     monkeypatch.setattr(c8c9.requests, 'submit', submit)
     try:
         call = c8c9._main_c8_impl if direct else c8c9.main_c8
-        rc = call([], runner=runner, input_fn=input_fn, output=output.append,
+        def out(line):
+            output.append(line); events.append(('output', line))
+        rc = call([], runner=runner, input_fn=input_fn, output=out,
                   sleeper=lambda delay: sleep_calls.append(delay), wait_for=lambda *a: wait_args.append(a) or True)
     except isolation.Refused:
         rc = 'refused'
@@ -210,7 +219,7 @@ def _flow(tmp_path, monkeypatch, *, reloads=(True, True, True), decision='y',
     return SimpleNamespace(rc=rc, calls=calls, probes=probes, written=written, wait_args=wait_args,
                            output=output, prompts=prompts, submissions=submissions,
                            browser=browser, sshd=sshd, connector=connector,
-                           api_calls=api_calls, events=events, sleep_calls=sleep_calls,
+                           api_calls=api_calls, events=events, sleep_calls=sleep_calls, addresses=addresses,
                            api=api_instances[-1] if api_instances else None)
 
 
@@ -306,11 +315,13 @@ def test_c8_cleanup_on_interrupt_removes_h2(tmp_path, monkeypatch):
 
 def test_c8_cleanup_failure_names_what_is_left(tmp_path, monkeypatch):
     failed_delete = _flow(tmp_path / 'delete', monkeypatch, fail_delete=True)
-    assert any('H2 DNS record' in line for line in failed_delete.output)
+    assert any(line == 'H2 DNS record left: ValueError: delete failed' for line in failed_delete.output)
+    assert not any(line.startswith('Cleanup complete') for line in failed_delete.output)
 
     # (c) leaves the route unprotected; the turn-on PUT and cleanup PUT both fail.
     failed_put = _flow(tmp_path / 'put', monkeypatch, fail_put_at=(3, 4))
-    assert any(line == 'H2 route' for line in failed_put.output), (failed_put.output, failed_put.api_calls)
+    assert any(line == 'H2 route left: ValueError: stub PUT failed' for line in failed_put.output), (failed_put.output, failed_put.api_calls)
+    assert not any(line.startswith('Cleanup complete') for line in failed_put.output)
     assert any(line == 'H2 IS STILL UNPROTECTED' for line in failed_put.output)
 
 
@@ -339,23 +350,6 @@ def test_c8_h3_route_by_api(tmp_path, monkeypatch):
     assert not any(row.get('hostname') in ('h2.example.com', 'h3.example.com')
                    for row in flow.api.config['ingress'] if isinstance(row, dict))
     assert not flow.api.records
-
-
-def test_c8_a_retries_gaierror(tmp_path, monkeypatch):
-    probes = iter([{'status': None, 'error': 'gaierror'}, {'status': 403}])
-    calls = []
-    def probe(*_args, **_kwargs):
-        calls.append('probe')
-        return next(probes, {'status': 403})
-    flow = _flow(tmp_path, monkeypatch, probe_fn=probe)
-    assert len(calls) >= 2
-    probe_indexes = [i for i, event in enumerate(flow.events) if event[0] == 'probe']
-    assert len(probe_indexes) >= 2
-    retry_events = flow.events[probe_indexes[0] + 1:probe_indexes[1]]
-    assert not any(event[0] in ('create_cname', 'delete_record') for event in retry_events)
-    assert flow.sleep_calls == [2]
-    assert sum(call[0] == 'create_cname' and call[1] == 'h2.example.com'
-               for call in flow.api_calls) == 1
 
 
 def test_flow_uses_token_positive_control_for_h2_and_reports_b2(tmp_path, monkeypatch):
@@ -502,3 +496,109 @@ def test_c8_waits_for_up_c8_only_after_the_size_before_its_request(tmp_path, mon
     assert start == len('up c8\n')
     assert Path(path).read_text() == 'up c8\nup c8\n'
 
+
+
+REAL_CONNECTION = b'Connection from 127.0.0.1 port 51734 on 127.0.0.1 port 42723 rdomain ""\n'
+PORT_PROBE = b'Connection from UNKNOWN port 65535 on UNKNOWN port 65535 rdomain ""\n'
+
+
+def test_connection_ignores_a_port_probe_line_but_not_a_real_client():
+    assert not c8c9._connection(PORT_PROBE)
+    assert c8c9._connection(REAL_CONNECTION)
+    assert c8c9._connection(PORT_PROBE + REAL_CONNECTION)
+    assert c8c9._connection(b'Accepted publickey for x from 127.0.0.1 port 5 ssh2\n')
+
+
+def _classify_a(result, ssh):
+    ok = {'status': 101}
+    results = {'a': result, 'b': {}, 'b2': ok, 'c': ok, 'd': {'status': 403}}
+    slices = {'a': ssh, 'b': REAL_CONNECTION, 'b2': REAL_CONNECTION, 'c': REAL_CONNECTION}
+    return c8c9.classify_c8_v2(results, slices, {}, {})
+
+
+def test_a_request_that_never_left_the_mac_is_void_not_fail():
+    verdicts = _classify_a({'status': None, 'error': 'gaierror'}, REAL_CONNECTION)
+    assert verdicts['a'] == 'void: request never sent (gaierror)'
+    assert verdicts['summary'] == 'origin JWT validation not shown' and verdicts['exit'] == 3
+    verdicts = _classify_a({'status': None, 'error': 'no address'}, b'')
+    assert verdicts['a'] == 'void: request never sent (no address)'
+
+
+def test_a_sent_request_with_a_connection_still_fails():
+    assert _classify_a({'status': 101}, REAL_CONNECTION)['a'] == 'fail'
+    assert _classify_a({'status': None, 'error': 'TimeoutError'}, REAL_CONNECTION)['a'] == 'fail'
+    assert _classify_a({'status': 403}, PORT_PROBE)['a'] != 'fail'
+
+
+def test_authoritative_address_asks_the_zone_name_server_until_the_record_appears():
+    calls, sleeps = [], []
+    answers = iter(['', '10.0.0.5\nnot-an-ip\n', '104.16.0.1\n'])
+    def runner(argv, **_kw):
+        calls.append(argv)
+        out = 'ns1.example.com.\n' if 'NS' in argv else next(answers)
+        return SimpleNamespace(returncode=0, stdout=out, stderr='')
+    assert c8c9._authoritative_address('h2.example.com', runner, sleeps.append) == '104.16.0.1'
+    assert calls[0] == ['/usr/bin/dig', '+short', '+time=5', '+tries=1', 'NS', 'example.com']
+    assert calls[1] == ['/usr/bin/dig', '+short', '+time=5', '+tries=1', '+norecurse', '@ns1.example.com', 'h2.example.com', 'A']
+    assert len(calls) == 4 and sleeps == [2, 2]
+
+
+def test_authoritative_address_gives_up_and_refuses_bad_name_servers():
+    sleeps = []
+    def never(argv, **_kw):
+        return SimpleNamespace(returncode=0, stdout='ns1.example.com.\n' if 'NS' in argv else '', stderr='')
+    assert c8c9._authoritative_address('h2.example.com', never, sleeps.append, timeout=6) is None
+    assert sleeps == [2, 2]
+    bad_ns = lambda argv, **_kw: SimpleNamespace(returncode=0, stdout='-oProxyCommand=x\n', stderr='')
+    assert c8c9._authoritative_address('h2.example.com', bad_ns, sleeps.append) is None
+
+
+def test_flow_probes_h2_at_the_name_server_address(tmp_path, monkeypatch):
+    flow = _flow(tmp_path, monkeypatch)
+    assert flow.rc == 0, flow.output
+    assert flow.addresses == ['104.16.0.1'] * 4
+    assert any(call[:2] == ['/usr/bin/dig', '+short'] and 'h2.example.com' in call for call in flow.calls)
+
+
+def test_flow_without_an_address_voids_h2_requests(tmp_path, monkeypatch):
+    monkeypatch.setattr(c8c9, '_authoritative_address', lambda *_a, **_kw: None)
+    flow = _flow(tmp_path, monkeypatch)
+    assert 'a: void: request never sent (no address)' in flow.output
+    assert not any(line.endswith(': fail') for line in flow.output)
+    assert 'origin JWT validation not shown' in flow.output and flow.rc == 3
+    assert flow.addresses == []
+
+
+def test_cleanup_complete_is_printed_only_after_the_cleanup(tmp_path, monkeypatch):
+    without_d = _flow(tmp_path / 'n', monkeypatch, decision='n')
+    assert without_d.rc == 3 and without_d.output[-1] == 'Cleanup complete.', without_d.output
+    assert without_d.output.index('origin JWT validation not shown') < without_d.output.index('Cleanup complete.')
+    last_delete = max(i for i, event in enumerate(without_d.events) if event[0] == 'delete_record')
+    assert without_d.events.index(('output', 'Cleanup complete.')) > last_delete
+    with_d = _flow(tmp_path / 'y', monkeypatch, decision='y')
+    assert with_d.rc == 0 and with_d.output[-1] == 'Cleanup: delete the H3 Access app.', with_d.output
+    assert with_d.output.index('origin JWT validation shown') < len(with_d.output) - 1
+    last_delete = max(i for i, event in enumerate(with_d.events) if event[0] == 'delete_record')
+    assert with_d.events.index(('output', 'Cleanup: delete the H3 Access app.')) > last_delete
+
+
+def test_a_zone_id_equal_to_the_account_id_is_refused_before_anything_starts(tmp_path, monkeypatch):
+    refused = _flow(tmp_path / 'acct', monkeypatch, zone_answer='a' * 32)
+    assert refused.rc == 2 and refused.submissions == [] and refused.api is None
+    accepted = _flow(tmp_path / 'zone', monkeypatch, zone_answer='d' * 32)
+    assert accepted.rc == 0, accepted.output
+
+
+def test_pinned_probe_connects_to_the_address_with_the_hostname_as_tls_name(monkeypatch):
+    seen = {}
+    class Ctx:
+        check_hostname, verify_mode = True, ssl.CERT_REQUIRED
+        def wrap_socket(self, sock, server_hostname):
+            seen['sni'] = server_hostname
+            raise ConnectionResetError('stop here')
+    monkeypatch.setattr(c8probe, '_context', lambda: Ctx())
+    monkeypatch.setattr(c8probe.socket, 'create_connection', lambda addr, timeout: seen.setdefault('addr', addr) and object())
+    result = c8probe.probe('h2.example.com', address='104.16.0.1')
+    assert seen == {'addr': ('104.16.0.1', 443), 'sni': 'h2.example.com'}
+    assert result == {'status': None, 'access_login_redirect': False, 'cf_ray_present': False, 'error': 'ConnectionResetError'}
+    assert c8probe.probe('h2.example.com', address='not-an-ip')['error'] == 'ValueError'

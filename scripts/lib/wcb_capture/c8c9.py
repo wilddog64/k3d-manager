@@ -10,7 +10,38 @@ from . import c8probe, filters, isolation, requests, scan
 
 def _connection(data):
     if isinstance(data, str): data = data.encode()
-    return b'Connection from ' in data or b'Accepted ' in data
+    lines = data.splitlines()
+    return any(b'Accepted ' in line or (b'Connection from ' in line and b'Connection from UNKNOWN ' not in line)
+               for line in lines)
+
+
+NEVER_SENT = ('gaierror', 'no address')
+
+
+def _never_sent(result):
+    return result.get('status') is None and result.get('error') in NEVER_SENT
+
+
+def _authoritative_address(hostname, runner, sleeper=None, timeout=60):
+    """IPv4 address of hostname from its zone's own name server: no resolver cache in the way."""
+    import ipaddress, re, time
+    tries = max(1, timeout // 2)
+    name = re.compile(r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+\.?')
+    zone = hostname.split('.', 1)[1]
+    def dig(*args):
+        run = runner(['/usr/bin/dig', '+short', '+time=5', '+tries=1'] + list(args), capture_output=True, text=True, check=False)
+        return run.stdout.split() if run.returncode == 0 else []
+    servers = [row for row in dig('NS', zone) if name.fullmatch(row.lower())]
+    if not servers: return None
+    for attempt in range(tries):
+        for row in dig('+norecurse', '@' + servers[0].rstrip('.'), hostname, 'A'):
+            try:
+                address = ipaddress.ip_address(row)
+            except ValueError:
+                continue
+            if address.version == 4 and address.is_global: return str(address)
+        if attempt + 1 < tries: (time.sleep if sleeper is None else sleeper)(2)
+    return None
 
 
 FILTERED = 'request filtered by middleware handler (AccessJWTValidator) due to: '
@@ -30,6 +61,9 @@ def classify_c8_v2(results, sshd_slices, connector_slices, attempts):
         if key in attempts and (str(attempts[key]).startswith('not run') or
                                 str(attempts[key]).startswith('void:')):
             verdicts[key] = attempts[key]
+            continue
+        if key in ('a', 'd') and _never_sent(results.get(key, {})):
+            verdicts[key] = 'void: request never sent (%s)' % results[key]['error']
             continue
         ssh = _connection(sshd_slices.get(key, b''))
         line = connector_slices.get(key, b'')
@@ -222,6 +256,8 @@ def _main_c8_impl(argv=None, runner=None, input_fn=input, output=print, sleeper=
     zone_id = None
     if not zone_path.exists():
         zone_id = input_fn("Zone id of %s (Overview page, right column): " % terms[3].split('.', 1)[-1]).strip()
+        if zone_id.lower() == str(terms[0]).lower():
+            raise isolation.Refused('that is the account id; the zone id is on the zone Overview page')
     cloudlog = scratch / 'connector.log'
     if not _connector_running(scratch, runner): raise isolation.Refused('cloudflared connector is not running for this scratch')
     if not cloudlog.is_file(): raise isolation.Refused('connector.log is missing')
@@ -331,15 +367,12 @@ def _main_c8_impl(argv=None, runner=None, input_fn=input, output=print, sleeper=
             _store_c8(directory, 'a', 'status=None\nerror=config not updated', b'', b'', hosts)
             for key in ('b', 'b2', 'c', 'd'): attempts[key] = 'not run: config not updated'
         else:
-            output('Request (a): send no-JWT WebSocket probe to H2.')
-            def probe_a():
-                deadline = __import__('time').monotonic() + 30
-                while True:
-                    result = c8probe.probe(h2)
-                    if result.get('error') != 'gaierror' or __import__('time').monotonic() >= deadline:
-                        return result
-                    (__import__('time').sleep if sleeper is None else sleeper)(2)
-            capture('a', probe_a)
+            output('Request (a): look up H2 at its zone name server, then send the no-JWT WebSocket probe.')
+            address = _authoritative_address(h2, runner, sleeper)
+            def probe_h2(jwt=None):
+                if address is None: return {'status': None, 'error': 'no address'}
+                return c8probe.probe(h2, jwt=jwt, address=address)
+            capture('a', probe_h2)
             output('Request (b): HOME=<cfhome> cloudflared access login https://' + h1 + ' > /dev/null')
             _delete_tokens(home); input_fn('Complete cloudflared access login for H1, then press Return: ')
             capture('b')
@@ -350,7 +383,7 @@ def _main_c8_impl(argv=None, runner=None, input_fn=input, output=print, sleeper=
             try: token_run = runner(token_argv, env=token_env, capture_output=True, text=True, check=False)
             except Exception as exc: token_run = None; attempts['b2'] = 'not run: ' + type(exc).__name__
             token = (token_run.stdout.strip() if token_run and token_run.returncode == 0 else '')
-            if __import__('re').fullmatch(r'eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*', token): capture('b2', lambda: c8probe.probe(h2, jwt=token))
+            if __import__('re').fullmatch(r'eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*', token): capture('b2', lambda: probe_h2(token))
             else: attempts['b2'] = 'not run: no token'
             unprotected = True
             output('Request (c): c8 switches H2 access to optional.')
@@ -358,7 +391,7 @@ def _main_c8_impl(argv=None, runner=None, input_fn=input, output=print, sleeper=
                 attempts['c'] = 'void: config not updated'
                 attempts['d'] = 'not run: config not updated'
             else:
-                capture('c', lambda: c8probe.probe(h2))
+                capture('c', probe_h2)
                 if change_h2(True):
                     unprotected = False
                     answer = input_fn('Run request (d) with a second app? y/n: ').strip().lower()
@@ -381,7 +414,7 @@ def _main_c8_impl(argv=None, runner=None, input_fn=input, output=print, sleeper=
                             try: third = runner(argv3, env=token_env, capture_output=True, text=True, check=False)
                             except Exception as exc: third = None; attempts['d'] = 'not run: ' + type(exc).__name__
                             jwt = third.stdout.strip() if third and third.returncode == 0 else ''
-                            if __import__('re').fullmatch(r'eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*', jwt): capture('d', lambda: c8probe.probe(h2, jwt=jwt))
+                            if __import__('re').fullmatch(r'eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*', jwt): capture('d', lambda: probe_h2(jwt))
                             else: attempts['d'] = 'not run: no token'
                     else: attempts['d'] = 'not run'
                 else: attempts['d'] = 'not run: config not updated'
@@ -395,9 +428,12 @@ def _main_c8_impl(argv=None, runner=None, input_fn=input, output=print, sleeper=
             _write_safe(directory / ('c8-' + key + '-result.txt'), _scrub('result=' + value, hosts), 'recorder')
         _write_safe(directory / 'c8-summary.txt', _scrub('\n'.join('%s: %s' % (k, verdicts.get(k, attempts.get(k, 'void'))) for k in order) + '\n' + verdicts['summary'], hosts))
         output(verdicts['summary'])
-        output('Cleanup: delete the H3 Access app.' if h3 else 'Cleanup complete.')
         return verdicts['exit']
     finally:
+        cleanup_failed = []
+        def reason(exc):
+            text = str(exc).splitlines()[0][:160] if str(exc) else ''
+            return type(exc).__name__ + (': ' + text if text else '')
         try: requests.submit('down')
         finally:
             try: _delete_tokens(home)
@@ -417,18 +453,22 @@ def _main_c8_impl(argv=None, runner=None, input_fn=input, output=print, sleeper=
                         version = api_client.put_config(cfg, current_state['version'])
                         if not _wait_version(connector, offset, version, 120, sleeper):
                             raise ValueError('reload timeout')
-                except BaseException:
+                except BaseException as exc:
                     left = cleanup_route_hosts if cleanup_config_read else [host for host in (h2, h3) if host]
                     for host in left:
-                        output(('H2' if host == h2 else 'H3') + ' route')
+                        output(('H2' if host == h2 else 'H3') + ' route left: ' + reason(exc))
+                        cleanup_failed.append(host)
                     if unprotected: output('H2 IS STILL UNPROTECTED')
                 for host in (h2, h3):
                     if not host: continue
                     try:
                         for record in api_client.find_records(host):
                             if record.get('type') == 'CNAME': api_client.delete_record(record['id'])
-                    except BaseException:
-                        output(('H2' if host == h2 else 'H3') + ' DNS record')
+                    except BaseException as exc:
+                        output(('H2' if host == h2 else 'H3') + ' DNS record left: ' + reason(exc))
+                        cleanup_failed.append(host)
+                if not cleanup_failed:
+                    output('Cleanup: delete the H3 Access app.' if h3 else 'Cleanup complete.')
 
 
 def _wait_line(path, needle, start=0, timeout=60):

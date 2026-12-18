@@ -1,6 +1,6 @@
 # wcb-capture: root driver refuses c8 on OpenSSH 10.6, and c8 runs on with no root driver
 
-**Status:** OPEN — 2026-12-18: items 1 and 2 LANDED `d799732e`; fix rev 2 (items 3, 4a, 6, 7) built by Claude, intents pending; items 4b and 5 stay open (P3)
+**Status:** OPEN — 2026-12-18: items 1 and 2 LANDED `d799732e`; fix rev 2 (items 3, 4a, 6, 7) LANDED by Claude (intents approved); items 4b and 5 stay open (P3)
 **Priority:** P1 (item 1 blocks c8, c9 and sitting 3; items 2 P2, 3 and 4 P3)
 **Introduced by:** item 1: macOS 27.3 update (OpenSSH_10.6p1), 2026-12-17; items 2 to 4: pre-existing
 **Should have been caught by:** item 1: none (an OS change after the capture the tests stub from); item 2: offline test (fixtures start with an empty root log and an unset root counter)
@@ -69,7 +69,7 @@ Mutants, each caught by one test: offset taken after submit; absence accepted fo
 ## Fix rev 2 (items 3, 4a, 6, 7)
 
 **Approval:** operator 2026-12-18 ~11:20 PST: "you can build c8 yourself first" (same exception as items 1-2: the
-capture token expires 2026-12-23 and Luna has no quota). **Intents:** pending.
+capture token expires 2026-12-23 and Luna has no quota). **Intent approved:** operator 2026-12-18 ~12:40 PST, RB-E3 and RB-E4, to "Do you approve intents RB-E3 and RB-E4, so I can commit and push the c8 fix to k3d-manager-v1.51.0?": "go ahead".
 
 - Item 6: `_connection` ignores `Connection from UNKNOWN ` lines (a port check that closes before sshd reads the peer);
   a real client through cloudflared is `Connection from 127.0.0.1 port N`. `classify_c8_v2` makes (a) and (d)
