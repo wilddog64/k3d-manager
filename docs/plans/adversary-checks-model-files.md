@@ -4,7 +4,7 @@
 **Priority:** security track (high; scheduled like P0/P1, no release slot or groom needed)
 **Project:** adversary-checks (OOB, private repository `wilddog64/adversary-checks`)
 **Approval:** operator, 2026-12-18: "if we are going to test local LLM, we have to pay attension. probably can check gguf-radar open source tool to build a wrapper around it. good for advisory-check?"; then "this is important regarding to security that has a high priority". Build not approved yet.
-**Waiting on:** operator decision — since 2026-12-18
+**Waiting on:** spec — since 2026-12-18
 **Urgent part:** tax-returns Phase 0 loads a local GGUF model on m2 on 2026-12-19 or 12-20 (`tax-returns/docs/plans/phase0-no-egress-proof.md`); the interim check below should run before that.
 
 ## Why
@@ -48,7 +48,10 @@ wrapper; we do not adopt `kapyAI/gguf-scan-gate` or any other third-party gate.
 Before Phase 0 loads a model on m2: the source is `ggml-org`; the file hash is recorded; nothing follows the last tensor;
 the operator reads the printed chat template. No "uncensored" or "abliterated" models.
 
-## Open questions for the operator
+## Operator answers (2026-12-18)
 
-1. May the interim check be added to tax-returns Phase 0 before 12-19 (a pre-load step in its spec)?
-2. Gate scope: every local model load on every Mac, or only tax-returns until the check lands?
+Operator: "yes for both", to:
+1. "Should I add the interim check to the tax-returns Phase 0 spec before you run it on m2?" → yes: tax-returns
+   `docs/plans/phase0-no-egress-proof.md` rev 1 (`94a9682`, step 1a, `check-model.py`, P-M4/P-N4/P-E3; P-E3 intent pending).
+2. "Should the gate cover every local model load on every Mac, or only tax-returns until the check lands?" → every
+   local model load on every Mac.
