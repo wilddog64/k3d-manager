@@ -20,6 +20,10 @@ All in `main_c9`, `scripts/lib/wcb_capture/c8c9.py`:
 5. The step 6 DNS check uses this Mac's cache (`dscacheutil`): it still listed the addresses after the zone name server
    answered NXDOMAIN. Ask the zone name server, as c8 does.
 
+6. `down` (`collect.py`, `main_down`) submits `quit` and starts `--teardown` without waiting for the driver to exit. On m4
+   15:49:43 it ended `down: teardown failed`; the driver had logged `exit quit` in the same minute, and the same command
+   worked later. Likely cause (not captured: `down` hides the driver's message): the driver still held `rootd.lock`.
+
 Related how-to fixes (`docs/howto/web-console-b-captures*.md`): after turning browser sessions back on, the protocol box
 starts at **Disabled** and must be set to SSH; the current dashboard has no per-app "Revoke existing sessions", use
 Users > user > ⋯ > Revoke.
