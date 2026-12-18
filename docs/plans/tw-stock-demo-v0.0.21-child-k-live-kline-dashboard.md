@@ -58,7 +58,7 @@ file; `GF_USERS_DEFAULT_THEME=dark`. README line without that setting's name or 
 
 ## Reference (read-only, on m4, Claude's files)
 
-`/Users/cliang/.local/share/k3d-manager/keep/2026-12-13/tw-index/`: `mock.tpl.html` and `build2.py` (the accepted look), `mock-data.json` (public exchange data behind it), `taiex-daily.json` (the exchange's official daily rows from June 2025 on: date, open, high, low, close). Not readable: stop and report. Do not copy the HTML into the repo.
+`/Users/cliang/.local/share/k3d-manager/keep/2026-12-13/tw-index/`: `mock.tpl.html` and `build2.py` (the accepted look), `mock-data.json` (public exchange data; **correction 2026-12-17: it holds the 2026-12-11 ticks, not 12/14** — the 12/14 09:30 candle is the accepted mock-up's embedded `D` object in `live-candle-mock2.html`: O 37,321.96 H 37,811.58 L 37,321.96 C 37,638.30), `taiex-daily.json` (the exchange's official daily rows from June 2025 on: date, open, high, low, close). Not readable: stop and report. Do not copy the HTML into the repo.
 
 ## Files
 
