@@ -270,7 +270,7 @@ Complete the following cleanup steps in Cloudflare Zero Trust:
 - [ ] Delete throwaway Cloudflare Tunnel (`k3dm-capture-tunnel`).
 - [ ] Delete or revoke the read-only capture API token.
 - [ ] Delete Email Routing custom address / rule `<login>@<your-domain>`.
-- [ ] Delete One-time PIN policy entry and identity provider configuration.
+- [ ] Delete the throwaway `wcb-capture-*` policies. **Keep the One-time PIN login method while any other Access app uses it** (`stock-demo` does, 2026-12-18); deleting it locks out that app's users.
 - [ ] Delete Keychain item on `m4`:
   ```sh
   security delete-generic-password -s k3dm-cloudflare-access-capture-token

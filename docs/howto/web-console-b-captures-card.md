@@ -89,5 +89,6 @@ Run `bin/k3dm-wcb-capture root-checks`, then `bin/k3dm-wcb-capture c14-plain`.
 1. `bin/k3dm-wcb-capture collect`: read each file, `y` to keep.
 2. `bin/k3dm-wcb-capture down`.
 3. In the dashboard delete: the `wcb-capture` app, H2 and H3 routes, the H3 app if made, the `k3dm-capture-tunnel` tunnel,
-   the capture token, the Email Routing rule `<login>@<your-domain>`, and the One-time PIN policy entry / identity provider.
+   the capture token, the Email Routing rule `<login>@<your-domain>`, and the `wcb-capture-*` policies.
+   **Keep the One-time PIN login method: `stock-demo` uses it.**
 4. `security delete-generic-password -s k3dm-cloudflare-access-capture-token`
