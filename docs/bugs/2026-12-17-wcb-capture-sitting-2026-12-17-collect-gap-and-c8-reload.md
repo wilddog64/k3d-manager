@@ -85,7 +85,7 @@ writes). The operator edits the token in the dashboard; the kit never creates or
 **Parent plan:** `docs/plans/v1.51.0-web-console-b-captures.md` says the token and kit are read-only (`:34`, `:44`);
 this fix adds one line there pointing to policy (b) for c8 (in Files).
 
-### Proof of external behaviour
+## Proof of external behaviour
 
 - **Connector log format** — `cloudflared --logfile` writes one JSON object per line. Verbatim from
   `connector.log`, cloudflared 2026.12.1 (built 2026-12-16), m4-air, 2026-12-18 (redacted: `<uuid>`, `<ip>`, config):
@@ -120,7 +120,7 @@ this fix adds one line there pointing to policy (b) for c8 (in Files).
   sitting.
 - **Token expiry:** 2026-12-23. The remaining sittings finish before then or the operator extends it.
 
-### Change
+## Change
 
 **§1 `scripts/lib/wcb_capture/tunnelapi.py` (new).** A client on the kit's existing token path (`api.Api._token`,
 Keychain item `k3dm-cloudflare-access-capture-token`). Every request, `GET`, `PUT`, `POST` and `DELETE`, passes the
@@ -176,7 +176,7 @@ Exceptions carry a fixed message and the HTTP status only: never the token, zone
 it never changes `browser/*`. Files already filtered (`c8-*.txt`) are scanned as they are. 0-byte `done-*`,
 `result-*` and `abandoned-*` markers are listed by name, not offered.
 
-### Files
+## Files
 
 | File | Change |
 |---|---|
@@ -191,7 +191,7 @@ it never changes `browser/*`. Files already filtered (`c8-*.txt`) are scanned as
 | `docs/plans/v1.51.0-web-console-b-captures.md` | one line under `:34`/`:44` pointing to policy (b) for c8 |
 | `CHANGELOG.md` | one line |
 
-### Tests (each by this name; stubs from the 12-18 capture above, host and date in a comment)
+## Tests (each by this name; stubs from the 12-18 capture above, host and date in a comment)
 
 `scripts/tests/bin/test_wcb_capture_tunnelapi.py`:
 1 `test_put_keeps_h1_and_catch_all_last` (and refuses a config without H1 or whose last rule is not the catch-all) ·
@@ -212,13 +212,13 @@ Protect, DNS or the dashboard; login lines end with `> /dev/null`) · 14 `test_c
 `test_stage_writes_rootd_line` (refuses a symlink) · 16 `test_collect_filters_browser_files` (raw `sshd-*.txt` login
 name and IP are gone from the offered copy; `browser/*` unchanged; markers listed, not offered).
 
-### What NOT to do
+## What NOT to do
 
 - No Zone Read, no token creation or widening by the kit, no Access app or policy writes. No change to `terms`' format,
   to c9, to rootd or to the browser rounds. Never PUT a config that lacks H1 or ends without the existing catch-all.
 - No token, zone id, AUD or API response in argv, environment, a capture file, an exception or the screen.
 
-### Contract readers
+## Contract readers
 
 | Contract | Readers and writers |
 |---|---|
@@ -231,7 +231,7 @@ name and IP are gone from the offered copy; `browser/*` unchanged; markers liste
 | `<operator scratch>/zone`, `rootd-line` | new; writers tunnelapi, stage; readers tunnelapi, the operator |
 | `<operator scratch>/browser/*` | writers supervisor, c8, c9; **new reader `collect`** |
 
-### Acceptance
+## Acceptance
 
 ```yaml
 must:
