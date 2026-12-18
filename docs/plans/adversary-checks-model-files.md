@@ -43,6 +43,21 @@ wrapper; we do not adopt `kapyAI/gguf-scan-gate` or any other third-party gate.
 - Our own tail check does not depend on gguf-radar (the header gives the data end), so both run and must agree.
 - Record each model's file hash, source repository and revision, and the scan result.
 
+## Limits: weight edits are invisible to this check (2026-12-18)
+
+A paper (operator screenshots, 2026-12-18: "…VLM Backdoors with Weight-Space Programming") reports that Claude Opus 5.5
+and Mythos 5.2 agents planted backdoors in vision-language models by editing weights directly, with no training: 93–100%
+attack success on content moderation (ShieldGemma-2-4B) and 78–100% on OCR, clean accuracy unchanged. Such a file is a
+valid GGUF with the expected tensors, no trailing bytes and a clean template, so every structural check above passes.
+
+- The defence is provenance: pin each approved model by **exact sha256** (from the publisher's LFS id, compared after
+  download) and refuse any other file, not only any file from an allowed organisation. A pin proves the file is the
+  publisher's upload, not that the upload is clean.
+- Consumers must not trust model output alone: deterministic cross-checks downstream (tax-returns design rule 8;
+  claude-tello keeps the room walls outside its box and a kill key that does not depend on the depth model).
+- Possible later check (not for this spec): compare a model against a known-good copy of the same release, tensor by
+  tensor, when two independent sources exist.
+
 ## Interim rule until the check exists (proposed; operator decides)
 
 Before Phase 0 loads a model on m2: the source is `ggml-org`; the file hash is recorded; nothing follows the last tensor;
