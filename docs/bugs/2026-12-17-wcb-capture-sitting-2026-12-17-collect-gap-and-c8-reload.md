@@ -189,7 +189,6 @@ it never changes `browser/*`. Files already filtered (`c8-*.txt`) are scanned as
 | `scripts/tests/bin/test_wcb_capture_c8probe.py` | `_flow` (`:67-125`) gains terms, zone, connector and API stubs; the hand-prompt and `_wait_reload` tests (`:173-179`, `:195-207`, `:210-241`) become version-wait and API-cleanup tests |
 | `docs/howto/web-console-b-captures-card.md` | c8 paragraph (`:78`): no route or DNS steps; token edit before the sitting; logins with `> /dev/null`; only the H3 app by hand |
 | `docs/plans/v1.51.0-web-console-b-captures.md` | one line under `:34`/`:44` pointing to policy (b) for c8 |
-| `CHANGELOG.md` | one line |
 
 ## Tests (each by this name; stubs from the 12-18 capture above, host and date in a comment)
 
@@ -214,6 +213,7 @@ name and IP are gone from the offered copy; `browser/*` unchanged; markers liste
 
 ## What NOT to do
 
+- Do not edit `CHANGELOG.md` (open in `codex-token-refresh-luna`); Claude adds the line after land.
 - No Zone Read, no token creation or widening by the kit, no Access app or policy writes. No change to `terms`' format,
   to c9, to rootd or to the browser rounds. Never PUT a config that lacks H1 or ends without the existing catch-all.
 - No token, zone id, AUD or API response in argv, environment, a capture file, an exception or the screen.
