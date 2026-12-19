@@ -1,6 +1,6 @@
 # t-rex waiting page, child B2: the eight steps per repo
 
-**Status:** READY rev 2 — 2026-12-19 (Claude); Neon review folded in (`docs/reviews/2026-12-19-trex-page-child-b2-neon.md`); intents approved
+**Status:** LANDED — 59a25ab1 (auto: land 2026-12-19; verify pending); 2026-12-19 (Claude); Neon review folded in (`docs/reviews/2026-12-19-trex-page-child-b2-neon.md`); intents approved
 **Parent:** `docs/plans/t-rex-waiting-page.md` ("Status bar per repo"; enabling work; no release slot)
 **Repo / branch:** `k3d-manager`, `k3d-manager-v1.51.0`; base = that branch's head
 **Worker:** Luna via `bin/k3dm-codex-dispatch`
