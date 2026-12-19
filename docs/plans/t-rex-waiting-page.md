@@ -283,6 +283,11 @@ Part of child E (terminal app) and, for the browser, after web console part B.
   - Direction proposed by Claude: use Hex, and build no speech recognition of our own. Our button then has no job and would go.
   - What the page must do: stay an ordinary text field, accept a whole sentence at once, never send because inserted text
     contains a line break, and keep the text when the app is switched.
+  - Maker's own statements, read 2026-12-18 (<https://anoma.ly/hex/iphone>, <https://anoma.ly/hex/privacy>, App Store 1.0.6): made by
+    Anomaly Innovations, Inc. (also OpenCode); speech becomes text on the iPhone, the audio file is deleted afterwards, the
+    keyboard makes no network requests; it needs Full Access to record. On iOS 26 or later it uses Apple's languages, before
+    that English only; its own multilingual model is for European languages. Word replacements exist (for "ArgoCD", "kgi-vm").
+    Traditional Chinese and mixed sentences: no statement found. Claims of the maker, not tested by us.
   - To prove first: Hex in the mock-up's input box on the iPhone and iPad, with English, Traditional Chinese, both mixed, and our words.
 - Shown in the mock-up with sample words; the mock-up itself cannot use a microphone.
 
