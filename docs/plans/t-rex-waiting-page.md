@@ -28,7 +28,7 @@ One read-only page, opened from the iPhone's Home Screen over Tailscale. It show
 ## Design
 
 1. **t-rex serves the page from m4**, where the dispatch ledger is. A new subcommand listens on 127.0.0.1 only; `tailscale serve` adds HTTPS and the private name. Never Funnel.
-2. **Plain HTML from the server, no JavaScript.** GET and HEAD on one path. Strict content policy, no outside font, image or script, `no-store`. It refreshes itself every 30 seconds.
+2. **Plain HTML from the server, no JavaScript.** GET and HEAD only, on `/` and one address per repo (see "One tab per repo"). Strict content policy, no outside font, image or script, `no-store`. It refreshes itself every 30 seconds.
 3. **Every title is untrusted text.** Existing `sanitize::clean`, then HTML escaping. No field from a source becomes a link unless it is an `https://github.com/` address.
 4. **Old data is never shown as fresh.** The header states the age. A failed source gets its own line, and "nothing needs you" appears only when every source answered.
 5. **Reader check.** The server checks the Host name and the login that `tailscale serve` reports, and refuses anything else. **Proof owed before dispatch:** a read-only capture of those headers from the iPhone and from a tagged device on this Tailscale version.
@@ -73,6 +73,18 @@ The text input is a scope change: a page that can write to a Claude session can 
 
 - December: the same three-part layout, read-only. The middle shows what waits on the operator for the chosen repo, with Claude's recorded questions.
 - January: Claude's full responses and the text input, together with the pane work.
+
+## One tab per repo (December, child C; operator, 2026-12-18)
+
+"can we also support multiple tabs so tha we can open each repo in its tab if we like to?"
+
+- Each repo has its own address, `/repo/<name>`, and the repo list is made of ordinary links. So the browser's own tabs do the work: Cmd + click on a Mac, long press on the iPhone or iPad. No tab bar of our own.
+- `/` opens the first repo that needs the operator, else the first in the list.
+- The tab title starts with the count: `(2) k3d-manager`. It updates with the page's 30 second refresh.
+- `<name>` is matched against the repos in the current data. Anything else is "not found", and the name is not repeated on the page.
+- Every tab runs the sources only once between them: the server keeps the last result and serves it to all tabs.
+- January: each tab keeps its own unsent text. Two tabs on the same repo show the same conversation.
+- Opened from the Home Screen icon, the page has no browser tabs; there the repo row switches.
 
 ## Input box keys (January; operator, 2026-12-18)
 
