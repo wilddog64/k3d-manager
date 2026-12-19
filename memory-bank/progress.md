@@ -226,3 +226,4 @@
 - 2026-12-19 — Slack slash-only spec rev 2 (Neon 2 blocking, Helium 0, all folded in). Waiting for the operator: intents Hostinger E1/E2 and Slack SO-E1/SO-E2. Helium trial after 2 rounds: 3-4x faster, misses the deepest findings; keep Neon for security reviews.
 - 2026-12-19 — operator "apporved": Hostinger c2 intents E1/E2; Luna `hostinger-c2-luna` dispatched. Rattle added to docs/ideas.md (experiment). Slack SO-E1/SO-E2 still to be approved.
 - 2026-12-19 — operator "both approved": Slack SO-E1/SO-E2 (incl. one harmless preview message posted in their name at the live check); Luna `slack-slash-only-luna` dispatched.
+- 2026-12-19 — operator "yes": session-start check for open P0/P1 bugs. Spec rev 1 docs/bugs/2026-12-19-open-p0-and-p1-bugs-not-raised-at-session-start.md (P2 proposed), Neon review `review-urgent-bugs-neon` running; then intents UB-E1/UB-E2, then Luna once a build slot is free (3 running).
