@@ -1,11 +1,13 @@
 # Slack: admin commands run only as slash commands, never from a message
 
-**Status:** LANDED `b75e8787`, 2026-12-19; verified offline by Claude (SO-E1: 1132 webhook tests, all planted faults red); live check SO-E2 owed. Until the hub is updated the hole stays open there.
+**Status:** LIVE-VERIFIED 2026-12-19 — landed `b75e8787`; offline SO-E1 (1132 webhook tests, all planted faults red), live SO-E2 on the hub.
+**Fix commit:** `b75e8787`
+**Live evidence:** 2026-12-19 · run slack-slash-only-20261219 · env hub/Slack · scenario admin-command-as-message-and-slash · commit b75e8787 · proves fix
+**Live evidence detail:** proves SO-E2. Hub on `d7b9f498`. Audit log on m5 (UTC): 14:51:35 message posted by Claude's connector in the operator's name, denied `slash-only`; 14:54:04 the same words typed by the operator, denied `slash-only`; 14:50:58 and 14:52:58 `/cleanup-stale-sandbox preview`, allowed.
 **Priority:** P0 (operator, 2026-12-19: "I think this should be P0 if any app can run as admin")
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** live check — since 2026-12-19
 **Branch:** k3d-manager-v1.51.0
 **Parent:** `docs/bugs/2026-12-12-slack-bot-runs-admin-commands-from-any-app-posting-as-operator.md`. Replaces child 2 (the Approve card).
 **Approval:** operator, 2026-12-19, "yes" (to "Shall I go with A, so admin commands only work as real slash commands?")

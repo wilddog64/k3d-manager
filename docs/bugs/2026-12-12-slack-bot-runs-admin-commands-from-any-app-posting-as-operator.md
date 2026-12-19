@@ -1,13 +1,15 @@
 # The Slack bot runs admin commands from any app that posts as the operator
 
-**Status:** OPEN — fix specs split into two children (rev 3), not dispatched (security track)
+**Status:** LIVE-VERIFIED 2026-12-19 — admin commands run only as real slash commands (`docs/bugs/2026-12-19-slack-admin-commands-only-as-slash-commands.md`). Child 1 (console-only teardown) keeps its own live check for the Cloudflare Worker half. Not covered, as decided: `kill`, `cluster-refresh` and the agent commands.
+**Fix commit:** `b75e8787`
+**Live evidence:** 2026-12-19 · run slack-slash-only-20261219 · env hub/Slack · scenario admin-command-as-message-and-slash · commit b75e8787 · proves fix
+**Live evidence detail:** proves SO-E2. Hub on `d7b9f498`. Audit log on m5 (UTC): 14:51:35 message posted by Claude's connector in the operator's name, denied `slash-only`; 14:54:04 the same words typed by the operator, denied `slash-only`; 14:50:58 and 14:52:58 `/cleanup-stale-sandbox preview`, allowed.
 **Priority:** P0 (operator, 2026-12-19: "I think this should be P0 if any app can run as admin"; before: P1, proposed; raised from P2 by the operator 2026-12-12, "yes", after the Hostinger blast radius was found; security track)
 **Introduced by:** pre-existing (Slack Events command path; predates agents that post with the operator's identity)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
 **Triage:** fix now → v1.50.0 — operator, groom 2026-12-13 ("go with your suggestion")
 **Branch:** k3d-manager-v1.51.0
-**Waiting on:** live check — since 2026-12-19
 **Classified:** P1 by Fable, 2026-12-12 (Neon quota exhausted until ~03:04Z; doc-only read). Noted: drops to P2 for the main path if Slack sets `bot_id` on user-token app posts; the Hostinger no-confirm path stays either way.
 **Prior art:** `docs/bugs/2026-10-18-slack-thread-broadcast-reply-silently-ignored.md` (grep: `_slack_message_is_command_candidate`) — read, different root cause (broadcast subtype); `docs/plans/v1.47.0-slack-agent-dispatch-a3-hub-parser-claim.md` (grep: `bot_id`) — read, about the Worker relay, not authorship; `make find-similar-docs` not run
 

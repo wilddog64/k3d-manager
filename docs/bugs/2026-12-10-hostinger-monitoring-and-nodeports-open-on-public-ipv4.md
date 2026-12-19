@@ -10,7 +10,8 @@ operator's home network; P0 stands unless a second vantage point shows a provide
 **Introducing change reviewed:** unknown
 **Triage:** fix now → v1.50.0 — operator, groom 2026-12-13 ("go with your suggestion")
 **Branch:** k3d-manager-v1.51.0
-**Waiting on:** live check — since 2026-12-19
+**Waiting on:** scheduled run — since 2026-12-19
+**Live, child c2 (2026-12-19):** scan Secret server `https://host.k3d.internal:6443` (refreshed 15:38:26Z), exporter errors 0, all Hostinger apps Synced/Healthy. Left: the CVE scan of 2026-12-20 01:00 PST must reach Hostinger, then the operator removes the 6443 rule, then `make exposure-check`.
 **Blockers:** child c1 (tunnels on loopback) and c2 (route via tunnel; needs a k3s tls-san change by the operator) — Claude, then Luna; MinIO credential rotation — operator. Done: children a, b1-b3 LIVE-VERIFIED incl. cloudflared E2.
 **Prior art:** not run (embeddings store unreachable); grep of docs/bugs, docs/security and docs/issues for the NodePort
 numbers found no exposure finding; `docs/bugs/2026-08-29-loadtest-slice-f-generator.md:71` assumed NodePort 30081

@@ -265,3 +265,6 @@
 - 2026-12-19 — Home router (ASUS RT-AX86U Pro): UPnP off, IoT network and firmware wait for the operator's son, who has the admin password.
 - 2026-12-19 — Neon reviewed the rollback fix (1 blocking: a test that could not fail); rev 2 written, intents HR-E1/HR-E2 asked. New bug from that review: `2026-12-19-hub-deploy-targets-read-shared-fetch-head`. `urgent-bugs-slack-luna` running.
 - 2026-12-19 — Operator approved HR-E1 and HR-E2 ("approved"); `hub-rollback-luna` dispatched.
+- 2026-12-19 — Slack P0 LIVE-VERIFIED (SO-E2, audit lines read on m5), `live_verified` mark; parent P0 closed too.
+- 2026-12-19 — Hostinger c2: every live check good except the plan's last condition, the CVE scan (daily 01:00 PST). Operator keeps the 6443 rule until Claude has read that scan on 2026-12-20; then rule removal and `make exposure-check`.
+- 2026-12-19 — `urgent-bugs-slack-luna` round 1 refused (8 closed bugs counted as open; 10 of 17 planted faults green), correction running.
