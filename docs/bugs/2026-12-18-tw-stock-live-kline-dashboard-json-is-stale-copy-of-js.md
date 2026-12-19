@@ -1,11 +1,11 @@
 # tw-stock: the live K-line home page shows the wrong 昨收, change and percent (stale script copy)
 
-**Status:** OPEN — 2026-12-18: found by the operator's screenshot of stock-demo.3ai-talk.org; fix specified below, intents approved, dispatch next
+**Status:** LANDED — tw-stock-demo `8d447de4` (2026-12-18, Luna; Claude verified: both new tests red on 1f73684, 3 of 3 mutants caught, full gate 288 + 29 passed); KJ-E2 live owed after the operator deploys
 **Priority:** P2 (proposed: headline numbers are wrong on the home page; workaround: read the candles or the TAIEX dashboard)
 **Introduced by:** tw-stock-demo `1f73684` (v0.0.21 child K, 2026-12-17)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-12-18
+**Waiting on:** live check — since 2026-12-18
 **Intent approved:** operator, 2026-12-18
 **Intent approval note:** KJ-E1 and KJ-E2, to "Do you approve intents KJ-E1 and KJ-E2, so I can send this chart fix to Luna to build on tw-stock-demo's v0.0.21 branch?": "yes"
 **Prior art:** docs/bugs/2026-12-17-tw-stock-live-writer-close-is-kgi-1330-tick-not-official-close.md (grep `index_live|昨收|kline-live`) — read by title only, different subject (stored close value, not the chart)
