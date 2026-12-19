@@ -41,7 +41,17 @@ Chinese and admitted that they had no number, but cited old plans. Run on m4 aga
    `v1.51.0` when they touch. English words next to Chinese are not found, and in the last row the release is dropped silently.
 5. Bold text is shown with its asterisks (`*7 個 bugs*（…`): Slack did not render it where the bold touches a full-width character.
 
+## Same shortcut in `/ask claude`, and worse wordings (2026-12-18, about 20:20 PST)
+
+`/ask claude how many high pri bugs in v1.51.0?` gave the same wrong count ("Counted, not asked (claude was not consulted)"): `scripts/lib/webhook/agent.py:797`
+calls the same `match()` before the agent. Run against `match()` on m4: `how many bugs not fixed in v1.51.0` asks for the **fixed** ones, and `how many vault bugs in
+v1.51.0` for all bugs.
+
 ## Fix options (for triage)
+
+**Decided (operator, 2026-12-18, "yes"):** the shortcut answers only when it understood every word; everything else goes to the model. In the
+v1.52.0 plan, items 1a, 2 and 7. The notes below are from before that decision.
+
 
 - Item 2 is already planned: `docs/plans/v1.52.0-bug-count-query-translation.md` (counted-doc sources).
 - Item 1 is **not** covered by that plan as written: this question matches the present matcher, and the plan asks the model only when

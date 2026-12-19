@@ -214,3 +214,4 @@
 - 2026-12-18 — ask-docs: Chinese bug-count questions are never counted (same bug doc, items 3-5); cases added to the v1.52.0 plan.
 - 2026-12-18 — t-rex B1 round 2 verified by Claude: false "ready" fixed, live run 5.6 s with the kgi-vm commit, 11/11 mutants red, pre-fix red. Not landed: test 13 never ran real git; correction round 2 sent (tests only, one duplicate line).
 - 2026-12-18 20:14 PST — t-rex B1 LANDED `6fee068b` (rounds 1-3 Luna): `bin/k3dm-trex-projects`, `projects` key in the t-rex source. Offline mark recorded; live run on m4 7.1 s, six repos. Live mark after CI on the pushed head is compared.
+- 2026-12-18 — v1.52.0 bug-count plan changed (operator "yes"): matcher answers only when every word is understood, English and Chinese count questions go to the model, unreadable gives no number. Acceptance/intents still missing.
