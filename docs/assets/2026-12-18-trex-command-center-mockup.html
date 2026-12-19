@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>T-Rex Command Center</title>
-<meta name="claude:search" content="Mock-up of a command center for coding agents: repositories on the left, the conversation with a text input in the middle, agent status on the right. On a phone the repositories become a row at the top. Sample content. Also called an agent dashboard or mission control.">
+<meta name="claude:search" content="Mock-up of a command center for coding agents: repositories on the left, the conversation with a text input in the middle, agent status on the right. A bar of running events goes along the bottom. On a phone the repositories become a row at the top. Sample content. Also called an agent dashboard or mission control.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#10130f);--side:light-dark(#f3f4ee,#191d17);--ink:light-dark(#161a14,#eef1e9);--soft:light-dark(#5a6154,#a5ad9c);--line:light-dark(#d3d8cb,#30362c);--top:light-dark(#ffd23f,#e9b91f);--topink:#1d1800;--ok:light-dark(#1c6b3a,#7fd39b);--bad:light-dark(#b3261e,#ff9a8f)}
@@ -11,7 +11,7 @@
 :root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow-wrap:anywhere;display:grid;grid-template:auto minmax(0,1fr)/256px minmax(0,1fr) 290px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow-wrap:anywhere;display:grid;grid-template:auto minmax(0,1fr) auto/256px minmax(0,1fr) 290px}
 header{grid-column:1/-1;background:var(--top);color:var(--topink);padding:12px 20px;display:flex;flex-wrap:wrap;gap:2px 18px;align-items:baseline}
 h1{font-size:24px;line-height:1.2;margin:0}
 header p{margin:0;font-size:15px}
@@ -105,8 +105,19 @@ aside b{display:block;line-height:1.35}
 aside p{margin:2px 0 0;font-size:14px;color:var(--soft)}
 .ok{color:var(--ok)}.bad{color:var(--bad)}
 .note{font-size:13px;color:var(--soft)}
+#ev{grid-column:1/-1;display:flex;align-items:center;height:48px;background:#161a14;color:#eef1e9;font-size:15px}
+#ev>b{padding:0 8px 0 20px}
+#ev button{flex:none;min-height:48px;border:0;background:none;color:inherit;font:inherit;cursor:pointer;white-space:nowrap}
+#stop{width:64px;text-decoration:underline;text-underline-offset:3px}
+#belt{flex:1;overflow:hidden}
+#run{display:flex;width:max-content;animation:run 60s linear infinite}
+#run span{display:flex}#run button{padding:0 18px}#run time{color:#a5ad9c;margin-right:8px}#run .bad{color:#ff9a8f;font-weight:650}#run .ok{color:#7fd39b}
+#belt:hover #run,#belt:focus-within #run,#ev.off #run{animation-play-state:paused}
+@keyframes run{to{transform:translateX(-50%)}}
+@media(prefers-reduced-motion:reduce){#run{animation:none}#run span+span,#stop{display:none}#belt{overflow-x:auto}}
 @media(max-width:860px){
-body{height:auto;display:block}
+body{height:auto;display:block;padding-bottom:48px}
+#ev{position:fixed;left:0;right:0;bottom:0;z-index:4}#ev>b{padding-left:18px}
 nav{border:0;border-bottom:1px solid var(--line);overflow:visible}
 nav h2{display:none}.pipe{padding:4px 18px 10px}.ps{width:100%}.ps.ready{width:auto}.ask{margin-left:0;min-height:40px}#pipes{overflow:visible}.nh{justify-content:flex-end}.rr{flex:none;border-bottom:0;border-right:1px solid var(--line)}nav .rr button{border:0;padding-right:4px}
 #repos{display:flex;overflow-x:auto}
@@ -115,7 +126,7 @@ nav button{flex:none;width:auto;border-bottom:0;border-right:1px solid var(--lin
 #move{padding:12px 18px 10px}
 #coord{margin-left:0;width:100%}
 .big i{font-size:10.5px;letter-spacing:-.03em;white-space:nowrap}nav button{min-width:132px}
-form{padding:12px 18px;position:sticky;bottom:0;background:var(--bg);z-index:3}
+form{padding:12px 18px;position:sticky;bottom:48px;background:var(--bg);z-index:3}
 main{display:block}
 aside{border:0;border-top:1px solid var(--line)}
 }
@@ -131,6 +142,7 @@ aside{border:0;border-top:1px solid var(--line)}
 <form id="f"><label id="tol" hidden>About <select id="to"></select></label><textarea id="msg" aria-label="Message to Claude" placeholder="Message Claude"></textarea><button>Send</button></form><p class="note keys">Enter sends. Cmd + Enter starts a new line.</p>
 </main>
 <aside><h2>Agent status</h2><section id="agents"></section><h2 id="promoh">Ready to promote?</h2><section id="promo"></section><p class="note">Mock-up with sample content. Nothing you type here is sent.</p></aside>
+<footer id="ev" aria-label="Events"><b>Events</b><button type="button" id="stop" aria-pressed="false">Pause</button><div id="belt"><div id="run"></div></div></footer>
 <div id="tip" role="tooltip" hidden></div>
 <script>
 {
@@ -199,6 +211,10 @@ if(e.metaKey||e.ctrlKey||e.shiftKey){e.preventDefault();m.setRangeText('\n',m.se
 if(phone.matches)return;
 e.preventDefault();$('f').requestSubmit()};
 $('f').onsubmit=e=>{e.preventDefault();const v=$('msg').value.trim();if(!v)return;R[cur].t.push(['you',v],['c','Mock-up only','In the real page, my answer would appear here.']);$('msg').value='';grow();show();$('talk').lastElementChild.scrollIntoView({block:'nearest'})};
+const V=[[0,2,'Neon started a review of the runner plan',''],[0,12,'GitHub Actions failed: test 4','bad'],[0,18,'Luna started round 2 of the token refresh fix',''],[3,41,'Login page fix checked live','ok'],[0,56,'Web console cleanup landed','ok'],[2,74,'Claude asks: should the scan resume?','bad'],[1,95,'Phone page plan written','ok']];
+const lane=h=>{const s=el('span','');if(h)s.setAttribute('aria-hidden','true');s.append(...V.map(v=>{const b=el('button','',v[3]);b.type='button';if(h)b.tabIndex=-1;b.append(el('time',at(new Date(now.getTime()-v[1]*6e4),hm)),R[v[0]].n+': '+v[2]);b.onclick=()=>{cur=v[0];sel.clear();show();$('talk').scrollTop=0};return b}));return s};
+$('run').append(lane(),lane(1));
+$('stop').onclick=()=>{const o=$('ev').classList.toggle('off');$('stop').textContent=o?'Play':'Pause';$('stop').setAttribute('aria-pressed',o)};
 show();
 }
 </script>

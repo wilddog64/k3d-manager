@@ -277,6 +277,17 @@ Part of child E (terminal app) and, for the browser, after web console part B.
 - Claude's choice, not yet confirmed: on the iPhone's on-screen keyboard, which has no Cmd key, Return starts a new line and the Send button sends.
 - "By default" means a setting may change it later; none is planned now.
 
+## Events bar at the bottom (operator, 2026-12-19)
+
+Hand drawing with "Can we add this beneath input box": a bar across the full width, under the input and agent status, with "status" crossed out and "events" written, as a 跑馬燈 (ticker). In the mock-up since 2026-12-19.
+
+- Newest first, about the last ten events of all repos: time, repo, one short line. Red for a failure or a question, green for landed, live or finished. A tap opens that repo.
+- It stops under the pointer, with keyboard focus and with Pause. With "reduce motion" set on the device it stands still and can be swiped. On the phone it stays at the bottom edge, under the input.
+- It is only a glance: whatever needs the operator is also a card and counted in the header, never only in the bar.
+- Sources: the dispatch log (`start`, exits, `land`, `state_mark`, `land_refused`), recorded questions, CI changes. Text goes through the same cleaning as the other fields. A source that cannot be read gets its own line, "events incomplete".
+- December has no JavaScript and the page reloads every 30 seconds, which would start the bar again each time: one full pass takes exactly one reload period, with as many events as fit. No Pause button then; it stops under the pointer.
+- Child B3 (data), child C (view).
+
 ## Voice input: the Hex keyboard (DECIDED, operator, 2026-12-18)
 
 "can we have voice input next to send?"; then "iPad and Phone has hex (good keyboard voice inpu). woder if we can integrate with
