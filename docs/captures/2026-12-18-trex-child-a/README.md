@@ -1,3 +1,9 @@
+artifact: dd17c4c106177378d0a5160f83e523ec0d7b14b5 (bin/k3dm-question, bin/k3dm-trex-source)
+environment: m4, operator account, 2026-12-18 17:53 PST
+command: bin/k3dm-question add (twice), bin/k3dm-trex-source, close, bin/k3dm-trex-source, close, bin/k3dm-trex-source
+rc: 0
+---
+
 # t-rex child A (dd17c4c1): verification by Claude on m4, 2026-12-18
 
 ## TA-E1, offline: full run, pre-fix, mutants M-a..M-i, control
