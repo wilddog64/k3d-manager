@@ -97,7 +97,6 @@ nav button[aria-pressed=true] .bar i{background:#c79f16}nav button[aria-pressed=
 form{border-top:1px solid var(--line);padding:12px 24px;display:flex;gap:10px}
 textarea{flex:1;font:inherit;font-size:16px;color:inherit;background:var(--bg);border:1px solid var(--soft);border-radius:8px;padding:10px 12px;height:48px;resize:none}
 form button{min-height:48px;padding:0 20px;border:0;border-radius:8px;background:var(--ink);color:var(--bg);font:inherit;font-weight:650;cursor:pointer}
-#mic{flex:none;padding:0 13px;background:none;color:var(--ink);border:1px solid var(--soft)}#mic svg{display:block;width:22px;height:22px}#mic[aria-pressed=true]{background:var(--bad);border-color:var(--bad);color:var(--bg)}
 aside div{padding:10px 0;border-bottom:1px solid var(--line)}
 summary{font-size:14px;min-height:44px;display:flex;align-items:center;gap:6px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 details p{color:var(--ink);margin:0 0 8px}
@@ -129,7 +128,7 @@ aside{border:0;border-top:1px solid var(--line)}
 <div id="move"></div>
 <div id="pipes" hidden></div>
 <div id="talk" aria-live="polite"></div>
-<form id="f"><label id="tol" hidden>About <select id="to"></select></label><textarea id="msg" aria-label="Message to Claude" placeholder="Message Claude"></textarea><button type="button" id="mic" aria-pressed="false" aria-label="Speak your message" title="Speak your message"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button>Send</button></form><p class="note keys" id="keys" aria-live="polite">Enter sends. Cmd + Enter starts a new line.</p>
+<form id="f"><label id="tol" hidden>About <select id="to"></select></label><textarea id="msg" aria-label="Message to Claude" placeholder="Message Claude"></textarea><button>Send</button></form><p class="note keys">Enter sends. Cmd + Enter starts a new line.</p>
 </main>
 <aside><h2>Agent status</h2><section id="agents"></section><h2 id="promoh">Ready to promote?</h2><section id="promo"></section><p class="note">Mock-up with sample content. Nothing you type here is sent.</p></aside>
 <div id="tip" role="tooltip" hidden></div>
@@ -199,11 +198,7 @@ if(e.key!=='Enter'||e.isComposing||e.keyCode===229)return;
 if(e.metaKey||e.ctrlKey||e.shiftKey){e.preventDefault();m.setRangeText('\n',m.selectionStart,m.selectionEnd,'end');grow();return}
 if(phone.matches)return;
 e.preventDefault();$('f').requestSubmit()};
-const mic=$('mic'),help=$('keys').textContent;
-const hear=(on,say)=>{mic.setAttribute('aria-pressed',on);mic.setAttribute('aria-label',on?'Stop listening':'Speak your message');m.placeholder=on?'Listening...':'Message Claude';$('keys').textContent=on?'Listening. Tap the microphone again to stop.':say||help;$('keys').style.display=on||say?'block':''};
-mic.onclick=()=>{if(mic.getAttribute('aria-pressed')!=='true'){hear(true);return}
-m.value=(m.value.trim()+' Why is test 4 red?').trim();grow();hear(false,'Mock-up: sample words, nothing was recorded. Check the text, then press Send.');m.focus()};
-$('f').onsubmit=e=>{e.preventDefault();hear(false);const v=$('msg').value.trim();if(!v)return;R[cur].t.push(['you',v],['c','Mock-up only','In the real page, my answer would appear here.']);$('msg').value='';grow();show();$('talk').lastElementChild.scrollIntoView({block:'nearest'})};
+$('f').onsubmit=e=>{e.preventDefault();const v=$('msg').value.trim();if(!v)return;R[cur].t.push(['you',v],['c','Mock-up only','In the real page, my answer would appear here.']);$('msg').value='';grow();show();$('talk').lastElementChild.scrollIntoView({block:'nearest'})};
 show();
 }
 </script>

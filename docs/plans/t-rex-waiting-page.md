@@ -263,35 +263,21 @@ Part of child E (terminal app) and, for the browser, after web console part B.
 - Claude's choice, not yet confirmed: on the iPhone's on-screen keyboard, which has no Cmd key, Return starts a new line and the Send button sends.
 - "By default" means a setting may change it later; none is planned now.
 
-## Voice input (January, with the input box; operator, 2026-12-18)
+## Voice input: the Hex keyboard (DECIDED, operator, 2026-12-18)
 
-"can we have voice input next to send?"
+"can we have voice input next to send?"; then "iPad and Phone has hex (good keyboard voice inpu). woder if we can integrate with
+it"; asked whether to remove our own microphone button and plan on Hex: "yes".
 
-- A microphone button between the box and Send. Tap to start, it turns red and says "Listening"; tap again to stop. The words
-  go into the box, after text already there, and are **never sent by themselves**: the operator reads them and presses Send.
-- Voice never answers a card and never approves anything. Sound is not stored, and it stops when the page is left or hidden.
-- Without microphone permission the button says so; typing always works.
-- Where speech becomes text is UNDECIDED, to prove in January on the iPhone, iPad and Mac:
-  - the browser's own speech function: least work, but the sound may go to the browser maker's servers, and it may not work in
-    every browser or from the Home Screen;
-  - a speech program on m4: the sound stays on our own machines over Tailscale, but a model must be installed and run there.
-- Test with English, Traditional Chinese and both mixed in one sentence, and with our own words (Luna, ArgoCD, kgi-vm).
-- **Hex (operator, same day: "iPad and Phone has hex (good keyboard voice inpu). woder if we can integrate with it").** Hex is a
-  keyboard on iOS and an app on the Mac, so its words go into our input box like typed text: no code, and t-rex needs no
-  microphone permission or speech model. A web page cannot switch to a keyboard or start its dictation, and no public way to
-  start Hex from a page was found (web search 2026-12-18), so our own button cannot open it.
-  - Direction proposed by Claude: use Hex, and build no speech recognition of our own. Our button then has no job and would go.
-  - What the page must do: stay an ordinary text field, accept a whole sentence at once, never send because inserted text
-    contains a line break, and keep the text when the app is switched.
-  - Maker's own statements, read 2026-12-18 (<https://anoma.ly/hex/iphone>, <https://anoma.ly/hex/privacy>, App Store 1.0.6): made by
-    Anomaly Innovations, Inc. (also OpenCode); speech becomes text on the iPhone, the audio file is deleted afterwards, the
-    keyboard makes no network requests; it needs Full Access to record. On iOS 26 or later it uses Apple's languages, before
-    that English only; its own multilingual model is for European languages. Word replacements exist (for "ArgoCD", "kgi-vm").
-    Traditional Chinese and mixed sentences: no statement found. Claims of the maker, not tested by us.
-  - Trial, operator, 2026-12-18: a whole English sentence came through correctly; "Hex can only take either English or Chinese but
-    not mix". So one language per dictation. Not tried yet: our own words ("ArgoCD", "kgi-vm") inside a Chinese sentence with Hex's word
-    replacements.
-- Shown in the mock-up with sample words; the mock-up itself cannot use a microphone.
+- t-rex builds no microphone button and no speech recognition, and asks for no microphone permission. Hex is a keyboard on iOS and
+  an app on the Mac, so its words go into the input box like typed text. A web page cannot start it.
+- What the page must do (January, with the input box): stay an ordinary text field, accept a whole sentence at once, never send
+  because inserted text contains a line break, and keep the text when the app is switched.
+- Trial, operator, 2026-12-18: a whole English sentence came through correctly; "Hex can only take either English or Chinese but
+  not mix". So one language per dictation. Not tried: our own words ("ArgoCD", "kgi-vm") with Hex's word replacements.
+- Maker's own statements, read 2026-12-18 (<https://anoma.ly/hex/iphone>, <https://anoma.ly/hex/privacy>, App Store 1.0.6): Anomaly
+  Innovations, Inc. (also OpenCode); speech becomes text on the iPhone, the audio file is deleted afterwards, the keyboard makes
+  no network requests and needs Full Access to record. Not tested by us.
+- Our own speech program on m4 only if one language at a time proves a real nuisance.
 
 ## Sessions: t-rex uses dtach or tmux, it does not provide one (operator, 2026-12-18)
 
