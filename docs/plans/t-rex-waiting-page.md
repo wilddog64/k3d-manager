@@ -282,6 +282,11 @@ Part of child E (terminal app) and, for the browser, after web console part B.
 
 1. Layout: ANSWERED 2026-12-18 "sounds good": the sketch is the target, read-only in December, full responses and text input in January.
 2. Who can open it: ANSWERED 2026-12-18 "go with A": only devices signed in to Tailscale as the operator; tagged machines (kgi-vm, m2, m5) are refused. Proof owed before child C: the login `tailscale serve` reports for the iPhone, for m4 itself and for a tagged machine.
-3. Where alerts go: ANSWERED 2026-12-18 "yes": Slack, the channel used today, with the title only, at most one per item; details are on the page. Slack stays for messages ("I still like slack. that has different purpose").
+3. Where alerts go: ANSWERED 2026-12-18 "yes": Slack, the channel used today, with the title only, at most one per item; details are on the page. Slack stays for messages ("I still like slack. that has different purpose"). It is a default, not fixed (operator, same day: "but it should be configurable as different people may have different perference"). Child D reads these from t-rex's own settings on each person's machine:
+   - where: `slack` (default) or `off`; other places (email, phone notification) can be added later without changing the rest;
+   - how much: `title` (default) or `title and reason`; error lines and answers are never sent;
+   - what: questions, failed builds, ready to promote; each on or off, all on by default;
+   - quiet hours: none by default; what came in meanwhile is sent as one message afterwards.
+   - A wrong setting is reported on the page and alerts fall back to the default, never silently to off. A Slack address is a secret: the settings name the Keychain item, never the value.
 4. Version and base. Recommended: t-rex v0.0.3 from `main`, so the page does not wait for the unfinished panes on `v0.0.2`. The 2026-12-11 answer put the browser view in v0.0.6, so this changes it.
 5. m4 asleep means no page. Recommended: accept it for December.
