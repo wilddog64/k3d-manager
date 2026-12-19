@@ -1,3 +1,4 @@
+- 2026-12-18 ~17:43 PST — t-rex: timestamp and 5-hour/weekly limit resets in the banner (plan and repo mock-up); source proven: the status line cache on m4. Hosted mock-up not updated: its link is now public, operator to decide.
 - 2026-12-18 ~17:39 PST — t-rex child A: Luna round 1 NOT accepted (tests 10-15 missing, tests 3-6 incomplete, 4 adapter defects, 3 of them reproduced); round 2 sent with each test named. Nothing landed.
 - 2026-12-18 ~17:35 PST — t-rex: terminal version with handover (child E) set for January 2027 by the operator.
 - 2026-12-18 ~17:34 PST — t-rex: operator confirmed the handover list, Keychain unlock only; later sudo commands one at a time (handover with password, or a passwordless sudoers entry for harmless read-only ones).

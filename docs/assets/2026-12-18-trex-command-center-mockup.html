@@ -15,6 +15,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,
 header{grid-column:1/-1;background:var(--top);color:var(--topink);padding:12px 20px;display:flex;flex-wrap:wrap;gap:2px 18px;align-items:baseline}
 h1{font-size:24px;line-height:1.2;margin:0}
 header p{margin:0;font-size:15px}
+header #coord{display:flex;flex-wrap:wrap;gap:2px 20px}
 #coord{margin-left:auto}
 nav,aside{background:var(--side);overflow-y:auto}
 nav{border-right:1px solid var(--line)}
@@ -121,7 +122,7 @@ aside{border:0;border-top:1px solid var(--line)}
 </style>
 </head>
 <body>
-<header><h1>T-Rex Command Center</h1><p id="sum">3 things need you</p><p id="coord"><b>Claude Opus 5.5</b> 410K tokens, week 5% used</p></header>
+<header><h1>T-Rex Command Center</h1><p id="sum">3 things need you</p><p id="when"></p><div id="coord"><p><b>Claude Opus 5.5</b> 410K tokens today</p><p><b>5 hours:</b> 22% used, resets <span id="r5"></span></p><p><b>Week:</b> 5% used, resets <span id="r7"></span></p></div></header>
 <nav aria-label="Repositories"><div class="nh"><h2>Repo</h2><button type="button" id="all">Show all</button></div><div id="repos"></div></nav>
 <main>
 <div id="move"></div>
@@ -142,6 +143,9 @@ const R=[
 const el=(t,x,c)=>{const e=document.createElement(t);e.textContent=x;if(c)e.className=c;return e};
 const T={'Token refresh fix':'96K','Review of the runner plan':'31K','Web console cleanup':'58K','Phone page plan':'120K','Scan results, slice 3':'74K','Live chart header fix':'29K'};
 const E={0:['CI failed 12 minutes ago: test (4)','test_waiting_queue.py::test_questions_rows\n    assert len(rows) == 2\nE   AssertionError: assert 1 == 2\n1 failed, 412 passed'],2:['Not an error: it waits for your answer, since 1 day','Should the scan resume after an interruption?']};
+const day={weekday:'short',month:'short',day:'numeric'},hm={hour:'2-digit',minute:'2-digit',hourCycle:'h23'},now=new Date(),at=(d,o)=>d.toLocaleString('en-US',o);
+const in5=new Date(now.getTime()+134*6e4),in7=new Date(now.getTime()+4*864e5);in7.setHours(9,0,0,0);
+$('when').textContent='Updated '+at(now,{...day,...hm});$('r5').textContent=at(in5,hm)+' (in 2h 14m)';$('r7').textContent=at(in7,{...day,...hm});
 const tip=$('tip');let pin=0;
 const hide=()=>{tip.hidden=true;pin=0};
 const open=(e,i)=>{tip.replaceChildren(el('b',E[i][0]),el(i?'p':'pre',E[i][1]));tip.hidden=false;const q=e.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight;tip.style.left=Math.max(10,Math.min(q.left,innerWidth-w-10))+'px';tip.style.top=(q.bottom+h+10<innerHeight?q.bottom+6:Math.max(10,q.top-h-6))+'px'};

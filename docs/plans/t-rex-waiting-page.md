@@ -189,9 +189,21 @@ Part of child E (terminal app) and, for the browser, after web console part B.
 - Agent status: each worker's own tokens on its row, for that task.
 - Tokens mean new input plus output. Text read again from the cache is not counted: today Luna's runs show 74.6 million input tokens, of which 74.1 million came from the cache.
 - For Claude, new input includes text written to the cache (`cache_creation_input_tokens`); without it the count would be far too low. Counted 2026-12-18 on m4 until about 17:10 PST: Opus 5.5 24 thousand input, 2.49 million cache writes, 0.90 million output, so about 3.4 million; another 249 million were read from the cache. Scanning all session files is too slow for a 30 second refresh, so the page needs a stored running count, never a full scan per refresh.
-- Sources: workers from the dispatch ledger (`codex_usage` with `model`, `input`, `cached_input`, `output`; `agent_usage` with `input_tokens` and `output_tokens`, cache separate, and no model name, which is on the `start` event). They are written when a round ends, so a running round shows "not counted yet". Coordinator: numbers only, from Claude's session files; where the weekly share can be read from is not proven yet.
+- Sources: workers from the dispatch ledger (`codex_usage` with `model`, `input`, `cached_input`, `output`; `agent_usage` with `input_tokens` and `output_tokens`, cache separate, and no model name, which is on the `start` event). They are written when a round ends, so a running round shows "not counted yet". Coordinator: numbers only, from Claude's session files; the limits come from the status line cache, see the next section.
 - The page receives counts, model names and percentages only. A missing source says "no data", never zero.
 - Child B (data), child C (view).
+
+## Date, time and limit resets in the banner (operator, 2026-12-18)
+
+"might add a datetime stamp and 5-hour/weekly tokens reset"
+
+- "Updated Fri, Dec 18, 17:42": when the data was made (`generated_ts`), not when the browser drew the page. Older than 2 minutes: "Old data" beside it, so a stopped source is visible.
+- "5 hours: 22% used, resets 19:56 (in 2h 14m)" and "Week: 5% used, resets Tue, Dec 22, 09:00", in m4's local time. The colours stay: yellow at 70%, red at 80%, for each limit.
+- Source, read 2026-12-18 17:43 PST on m4: `/tmp/claude/statusline-usage-cache.json`, written by `~/.claude/statusline.sh` (refreshed at most once a minute). Fields `five_hour` and `seven_day`, each `utilization` and `resets_at`: 14%, 2026-12-19T02:30Z; 10%, 2026-12-24T22:00Z.
+- t-rex reads those four values from the file and nothing else. It never reads Claude's login or calls the usage service itself.
+- The file is fresh only while a Claude session runs. Older than 10 minutes: show its age. Reset time already past: "reset, new value not read yet", never the old percentage. Missing or damaged: "no data".
+- The limits are for the whole Claude account, not for one repo or session.
+- December: child B (data), child C (view).
 
 ## Version next to the repo (operator, 2026-12-18)
 
