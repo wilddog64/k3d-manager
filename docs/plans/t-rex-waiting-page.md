@@ -87,6 +87,16 @@ The text input is a scope change: a page that can write to a Claude session can 
 - Later: **the page can also start a deploy. ANSWERED 2026-12-18 "B"** (after the drawings at https://claude.ai/artifact/Tz9y5CSkh5QPGs8zuVvVbP, private). It is the last step: after the January security review and after the input box has proven safe. Each deploy asks for a confirmation that names the repo, the commits and the place. It goes through the existing promote and deploy commands and their checks, never around them. It gets its own plan and threat model.
 - Operator, 2026-12-18: "mostly like we can do the same from slack". So Slack and the page share one path: both only create the same approval request (`promote-request`, plan `docs/plans/v1.51.0-remote-promote-3a-cloud-request-card.md`), and the same checks run after it. Build it for Slack first; before the page's button is planned, ask whether it is still wanted.
 
+## Several repos at once (operator, 2026-12-18)
+
+"so can we select multiple projects then it will show multiple pipelines at the same time?"
+
+- A checkbox per repo and "Show all". With two or more chosen, the middle part shows their pipelines under each other, in list order; the repo name opens that repo alone. Cmd + click still opens a browser tab.
+- "2 need you" under a pipeline opens that repo's cards in place. Agent status is grouped by repo. The promote card shows only with one repo.
+- No input box in this view, so a message can never go to the wrong repo. "Something else" on a card opens that repo first.
+- The choice is in the address (`/?repos=a,b`), so it can be bookmarked and needs no JavaScript in December. Unknown names are ignored and not repeated on the page.
+- Child C.
+
 ## Decision cards with buttons (operator, 2026-12-18: "sure")
 
 - December: the card shows the question, what was found and the suggestion; the operator answers in chat.
