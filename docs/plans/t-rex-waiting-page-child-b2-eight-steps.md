@@ -1,13 +1,14 @@
 # t-rex waiting page, child B2: the eight steps per repo
 
-**Status:** SPEC rev 2 — 2026-12-19 (Claude); Neon review folded in (`docs/reviews/2026-12-19-trex-page-child-b2-neon.md`); intents pending
+**Status:** READY rev 2 — 2026-12-19 (Claude); Neon review folded in (`docs/reviews/2026-12-19-trex-page-child-b2-neon.md`); intents approved
 **Parent:** `docs/plans/t-rex-waiting-page.md` ("Status bar per repo"; enabling work; no release slot)
 **Repo / branch:** `k3d-manager`, `k3d-manager-v1.51.0`; base = that branch's head
 **Worker:** Luna via `bin/k3dm-codex-dispatch`
 **Risk:** low (read-only, local data only, no new network call, no new file written)
 **Proof of outside behaviour:** `docs/captures/2026-12-18-trex-child-b-sources/README.md`, sections "Sources for the eight steps (B2)" and "Rules checked on the real ledger"
 **Prior art:** child B1 (`docs/plans/t-rex-waiting-page-child-b1-repo-facts.md`), same module and tests
-**Intent approved:** pending
+**Intent approved:** operator, 2026-12-19
+**Intent approval words:** "apporved both" (reply to B2-E1 and B2-E2, 2026-12-19)
 
 The error lines for a red step are child B2b, not this one: they need network calls and a secret filter.
 
