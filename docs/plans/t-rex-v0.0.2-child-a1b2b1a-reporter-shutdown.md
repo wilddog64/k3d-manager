@@ -3,14 +3,14 @@
 **Status:** DRAFT, rev 8, 2026-12-12 (Claude). First of three children (2b-1a, 2b-1b `subscribe` and `resync`, 2b-1c the final screen) that replace rev 7's two children after Astra's rev 7 review (B1 to B4, S1 to S4). **This child has no `subscribe` and no new protocol message.** It replaces 2a's hand-over of pane exits (claims, `in_flight`, the lifecycle thread's direct send, `report_existing`, `admit_bye`, `CREATE_WAIT`) by one reporter thread per attachment, and it fixes a hole in landed code (below). **The cut into three children (2b-1a reporter and shutdown, 2b-1b `subscribe` and `resync`, 2b-1c the final screen) is Claude's decision, made on the coordinator's ruling of 2026-12-12 (one reporter per attachment); it has not been put to the operator.** Each child lands alone and leaves the server correct.
 **Intent approval words:** pending
 **Intent approved:** pending
-**Waiting on:** operator decision
+**Blockers:** rev 9 by Claude: Astra's review of rev 8 is NOT READY (`docs/reviews/2026-12-18-trex-a1b2b1-rev8-astra.md`, blocking B1 to B4), then a new review, then the intents.
 **Parent:** [`t-rex-v0.0.2-panes.md`](t-rex-v0.0.2-panes.md) (Children table: A1b-2)
 **Depends on:** A1b-2a LANDED (t-rex `05324821`, branch `v0.0.2`), on top of A1b-1 LIVE-VERIFIED (`04dc0a21`, fixes `d3e3ea50`, `96417514`)
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`; the worker leaves its changes uncommitted
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project t-rex`
 **Approval:** operator 2026-12-12: "can you spec out A1b-2 and have Fable/Astra/Neon (if possible) reviewed. after that send me intents"
 **Next:** 2b-1b ([`t-rex-v0.0.2-child-a1b2b1b-subscribe-resync.md`](t-rex-v0.0.2-child-a1b2b1b-subscribe-resync.md)), then 2b-1c ([`t-rex-v0.0.2-child-a1b2b1c-final-screen.md`](t-rex-v0.0.2-child-a1b2b1c-final-screen.md)), then 2b-2 (rows).
-**Open question for the operator: OQ2** (how long shutdown may wait for a slow client that is still receiving; one constant, `SHUTDOWN_DRAIN`, proposed 30 s), below.
+**OQ2, answered 2026-12-13, 30 s** (how long shutdown may wait for a slow client that is still receiving; one constant, `SHUTDOWN_DRAIN`, proposed 30 s), below.
 **README exception text for the parent (coordinator to record):** "README exception (coordinator, 2026-12-12): A1b-2b-1a, A1b-2b-1b and A1b-2b-1c add server behaviour and protocol features with no command-line surface and write no README line. The rows child (A1b-2b-2) writes one README line for the whole live-updates feature."
 **Proven in a scratch clone** (`/private/tmp/claude-501/s/637390814052/scratchpad/trex-p1/`, branch `r8-a`, based on `05324821`; the operator's Mac, Darwin 25.5.0 arm64, rustc 1.100.1, cargo offline, `nice -n 15`, `-j 2`, one cargo command at a time, cargo started with `env -u HOMEBREW_GITHUB_API_TOKEN -u BW_SESSION -u CLAUDE_CODE_MESSAGING_TOKEN`): see "Proven".
 

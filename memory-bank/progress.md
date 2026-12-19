@@ -268,3 +268,5 @@
 - 2026-12-19 — Slack P0 LIVE-VERIFIED (SO-E2, audit lines read on m5), `live_verified` mark; parent P0 closed too.
 - 2026-12-19 — Hostinger c2: every live check good except the plan's last condition, the CVE scan (daily 01:00 PST). Operator keeps the 6443 rule until Claude has read that scan on 2026-12-20; then rule removal and `make exposure-check`.
 - 2026-12-19 — `urgent-bugs-slack-luna` round 1 refused (8 closed bugs counted as open; 10 of 17 planted faults green), correction running.
+- 2026-12-19 — t-rex v0.0.2: the shutdown question (OQ2) was answered on 12-13 (30 s); the specs wrongly said "operator decision". Real blocker: Claude's rev 9 after Astra's NOT READY of 12-18.
+- 2026-12-19 — CVE re-scan (operator: "can we get this ... started?"): CAP-5 done, CAP-4 script tested on a public image (`docs/captures/2026-12-19-cve-rescan-cap4/`), operator runs it on one deployed image; then Neon re-review of child A, intents CR-AE1/CR-AE2, Luna. A and B in v1.51.0; C and D proposed for v1.52.0 (Q8 allows it), QC1-QC8 wait.
