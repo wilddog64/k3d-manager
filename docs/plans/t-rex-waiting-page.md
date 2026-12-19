@@ -74,6 +74,15 @@ The text input is a scope change: a page that can write to a Claude session can 
 - December: the same three-part layout, read-only. The middle shows what waits on the operator for the chosen repo, with Claude's recorded questions.
 - January: Claude's full responses and the text input, together with the pane work.
 
+## Input box keys (January; operator, 2026-12-18)
+
+"for the input box we should by default use enter to send and cmd + enter for new line"
+
+- Enter sends, Cmd + Enter starts a new line. Shift + Enter and Ctrl + Enter also start a new line. An empty message is never sent.
+- Enter that confirms a word in an input method (Chinese, for example) never sends: check `isComposing` and key code 229.
+- Claude's choice, not yet confirmed: on the iPhone's on-screen keyboard, which has no Cmd key, Return starts a new line and the Send button sends.
+- "By default" means a setting may change it later; none is planned now.
+
 ## Images (operator, 2026-12-18)
 
 "when I paste the image to phone Claude app, I can see the actual image but from cli I can only see [image N]. so can t-rex redner actual image?"
