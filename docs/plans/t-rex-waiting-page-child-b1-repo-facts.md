@@ -146,7 +146,7 @@ evidence:
     kind: live
     command: by Claude on m4 - run bin/k3dm-trex-source and compare each repo with gh, git ls-remote and the deploy record
     proves: [B1-M1]
-    intent: On m4 the list shows the real version, CI result and running commit of all six repos, matching what GitHub and the places themselves say.
+    intent: On m4 the list shows the real version and CI result of all six repos, and what runs on the hub and the kgi-vm, matching what GitHub and the kgi-vm themselves say.
 ```
 
 ## Tests (new `scripts/tests/bin/test_trex_projects.py`; scratch `HOME` and `XDG_STATE_HOME`, asserted first)
