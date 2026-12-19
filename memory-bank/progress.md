@@ -244,3 +244,7 @@
 - 2026-12-19 — Slack slash-only VERIFIED by Claude, committed in its worktree `8f01a66d`, NOT landed: round 2 closed 7 test gaps; 386 tests pass, each event site and S-b..S-h red, pre-fix 16+44 red. `docs/architecture/webhook-server.md` (generated line count) is missing from the spec's Files: needs the operator's `--allow-out-of-scope`.
 - 2026-12-19 — WIP is 3 builds: hostinger-c2, slack-slash-only, codex-token-refresh (exited, not verified). `urgent-bugs-luna` waits for a slot.
 - 2026-12-19 — operator "yes" to landing the Slack fix with `docs/architecture/webhook-server.md` (generated line count). All webhook tests outside the sandbox: 1132 passed.
+- 2026-12-19 — Slack slash-only LANDED `b75e8787`, offline_tested mark; live check SO-E2 waits for the next hub update. B2-E2 done: live page output of all six repos matches ledger, gh and git. One oddity: `review-trex-a1b2b1-r8-astra` was started without `--project`, so a t-rex approval shows under k3d-manager (fix in B2b).
+- 2026-12-19 — Codex login fix verified, worktree commit `d1a20ec6`; operator "yes" to the two extra test files (`test_webhook_agent_env.py`, `test_webhook_ask_readonly_kubeconfig.py`).
+- 2026-12-19 — Hostinger c2 round 1: code matches the spec except `[::1]` in `_vault_resolve_app_api_url`; about half of the 18 tests missing; round 2 running.
+- 2026-12-19 — operator "yes": ideas rows for grouping Slack operations under `/k3dm`, then the webhook split in two steps.
