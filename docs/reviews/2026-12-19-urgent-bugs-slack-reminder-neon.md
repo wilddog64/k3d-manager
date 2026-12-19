@@ -1,0 +1,34 @@
+# Daily Slack reminder for open P0/P1 bugs, spec rev 1: blind review by Neon (2026-12-19)
+
+All 9 findings accepted and folded into rev 2; finding 2 with a 2-hour freshness limit instead of a plain flag, so one failed fetch raises no false alarm. Local links removed.
+
+**Verdict:** READY WITH FIXES
+
+1. **[blocker]** [2026-12-19-open-p0-and-p1-bugs-have-no-daily-slack-reminder.md] — `read_bugs` specifies `git ls-tree` and `git cat-file --batch` without restricting to top-level `docs/bugs/*.md` blobs. The repository contains `docs/bugs/archive/2026-08-20-pre-v1.26/` with 215 `.md` files, of which 208 are not matched by `_CLOSED_RE` and have no `**Priority:**` line; a recursive `git ls-tree -r` (as in [prior_art.py]) will report 208 open bugs without a valid priority every day. Additionally, `git ls-tree` without `-z` quotes special characters, passing an unchecked `ref` without `--` allows option injection if `ref` starts with `-`, and `Popen`-based batch reading (as in [prior_art.py]) does not enforce a timeout during reads.
+   - **Fix:** Specify non-recursive `git -C <ROOT> ls-tree -z <ref> -- docs/bugs/` (rejecting any `ref` starting with `-`), keeping only `blob` entries directly under `docs/bugs/` ending in `.md`, and reading their OIDs via `subprocess.run(["git", "-C", str(ROOT), "cat-file", "--batch"], input=..., timeout=60)` (matching [k3dm-vectordb-metrics]). Add an archived open doc under `docs/bugs/archive/` to the test fixture to assert subdirectories are excluded.
+
+2. **[blocker]** [2026-12-19-open-p0-and-p1-bugs-have-no-daily-slack-reminder.md] / [k3dm-hermes] & [k3dm-hermes] — `_refresh_index` writes `state["index_ref"]` *before* `git fetch` runs (lines 943, 952) and swallows `git fetch` errors without recording fetch status in `state`; `_newest_release_branch` also silently falls back to `current` when `git ls-remote` fails. Because `read_bugs` reads the local copy only, a failed fetch (even for days) still succeeds against the stale local `origin/<branch>` ref, silently omitting newly pushed P0/P1 bugs or listing closed ones, and stamps `state["urgent_bugs_day"]` as `quiet` or stale `posted` (violating M2 and N1).
+   - **Fix:** Record fetch outcome in `state` in `_refresh_index` (e.g., `state["index_fetch_ok"] = True/False` set after `git fetch` succeeds/fails, and do not overwrite `state["index_ref"]` with an older branch when `ls-remote` fails). Have `read_bugs` raise (triggering the failure Slack message) when `state.get("index_fetch_ok")` is not `True`. Add a case to test 6 where `state["index_ref"]` exists locally but `index_fetch_ok` is `False`.
+
+3. **[blocker]** [2026-12-19-open-p0-and-p1-bugs-have-no-daily-slack-reminder.md] & [L65] — Change 1 requires printing only checked filenames (`^[0-9A-Za-z._-]+\.md$`) and test 7 puts `CANARY` and `<!channel>` in a filename and asserts neither appears in the message, but the spec never defines what happens when a due bug's filename fails the regex. Dropping the bug silently hides an open P0 (violating M1/N2); stripping characters leaks `CANARY` (failing test 7); and a filename containing only `CANARY` (without invalid characters) matches the regex and would be printed.
+   - **Fix:** Specify that any due bug whose filename does not match `^[0-9A-Za-z._-]+\.md$` is still listed with a fixed placeholder (e.g., `invalid filename`), never dropped and never sanitized in place. Specify in test 7 that the tested filename combines both tokens (e.g., `2026-12-10-CANARY-<!channel>.md`) so it fails the allowlist and renders as the placeholder.
+
+4. **[should]** [2026-12-19-open-p0-and-p1-bugs-have-no-daily-slack-reminder.md] & [L64] — The spec does not state whether 0 due P0/P1 bugs plus ≥1 open bug without a valid priority posts the count line or returns `quiet`. Returning `quiet` silently hides an open P0 that is missing its `**Priority:**` header (unlike the parent spec's test 6).
+   - **Fix:** Specify that ≥1 open bug without a valid priority is non-quiet and posts the header, the count line, and the footer; add a test case for 0 due P0/P1 + 1 open bug without a valid priority.
+
+5. **[should]** [2026-12-19-open-p0-and-p1-bugs-have-no-daily-slack-reminder.md] & [k3dm-hermes], [L1270] — `_poll_cycle` takes `now` as an epoch float, while `docs_drift` at line 1270 ignores `now` and calls `datetime.now(timezone.utc)`. The spec does not define the type of `now` in `daily_reminder` or require `_poll_cycle` to derive local time from `now`; using `datetime.now()` inside `_poll_cycle` would make test 9 flaky before 09:00 local time.
+   - **Fix:** Specify that `daily_reminder` accepts a timezone-aware `datetime` (in hub local time) and that `_poll_cycle` passes `datetime.fromtimestamp(now).astimezone()`.
+
+6. **[should]** [2026-12-19-open-p0-and-p1-bugs-have-no-daily-slack-reminder.md] & [L57-L68] — Four specified behaviours have no test coverage in tests 1–10: (a) the 15-line cap + `and N more`, (b) `age unknown` counting as due, (c) invalid branch name → `unknown branch` (plus stripping the `origin/` prefix from `state["index_ref"]` to match the example `release branch k3d-manager-v1.51.0`), and (d) `post is None` returning `no_relay` without calling `read_bugs` or setting `urgent_bugs_day`.
+   - **Fix:** Specify `removeprefix("origin/")` before the branch-name regex check, and add test cases for the 15-line cap, `age unknown`, invalid branch name, and `no_relay`.
+
+7. **[should]** [2026-12-19-open-p0-and-p1-bugs-have-no-daily-slack-reminder.md] & [test_offer_attempts.py] — `test_only_the_poll_and_the_approval_path_save_the_state_file` asserts by AST inspection that `_save_state` is called only in `{"_run_cycle", "_drain_approvals", "_publish_inventory", "_poll_cycle", "_main"}`. If the implementer extracts a helper function in `bin/k3dm-hermes` that calls `_save_state`, that existing Hermes test will fail.
+   - **Fix:** State in Change 2 that `_save_state(state_path, state)` must remain directly inside `_poll_cycle` (matching the `docs_drift` block at [k3dm-hermes]).
+
+8. **[nit]** [2026-12-19-open-p0-and-p1-bugs-have-no-daily-slack-reminder.md] & [k3dm-hermes] — `## Contract readers` omits `_maybe_probe_retrieval` as an existing reader of `state["index_ref"]`.
+   - **Fix:** Add `_maybe_probe_retrieval` (`bin/k3dm-hermes:1040`) to the `state["index_ref"]` readers list.
+
+9. **[nit]** [2026-12-19-open-p0-and-p1-bugs-have-no-daily-slack-reminder.md] & [L45-L47] — The short commit interpolated into Slack is not validated against a hex pattern, and the `_poll_cycle` `except` handler's logging format is unspecified (logging `str(exc)` could leak paths or stderr text).
+   - **Fix:** Validate the short commit against `^[0-9a-f]{7,40}$` (fallback `unknown`), and log only `type(exc).__name__` to stderr in `_poll_cycle`'s `except` block.
+
+**Files changed:** None (read-only review).

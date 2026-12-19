@@ -230,3 +230,4 @@
 - 2026-12-19 — operator "yes, also t-rex might need these too..": daily Slack reminder spec rev 1 (Hermes, P0 1 d, P1 3 d) docs/bugs/2026-12-19-open-p0-and-p1-bugs-have-no-daily-slack-reminder.md, Neon `review-urgent-slack-neon`; builds after the session-start check. t-rex child B5 (urgent bugs on the page) added to docs/plans/t-rex-waiting-page.md.
 - 2026-12-19 — session-start check spec rev 2: Neon (4 blocker, 4 should, 2 nit) all folded in; waiting for operator: UB-E1, UB-E2 and --allow-instruction-files for .claude/hooks/urgent-bugs.sh + .claude/settings.json.
 - 2026-12-19 — operator "all approved": UB-E1, UB-E2, and the two .claude files for the session-start check. Luna starts when one of the 3 running builds has landed (WIP limit).
+- 2026-12-19 — daily Slack reminder spec rev 2: Neon (3 blocker, 4 should, 2 nit) folded in; intents SR-E1/SR-E2 asked.
