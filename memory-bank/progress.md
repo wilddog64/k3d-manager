@@ -237,3 +237,4 @@
 - 2026-12-19 — t-rex mock-up: events bar moved right below the input box (middle column), operator request.
 - 2026-12-19 — operator approved the events bar look ("that's what I want").
 - 2026-12-19 — operator: critical events (P0, P1, ...) red and blinking in the t-rex events bar; in mock-up and plan; what counts as critical and "tap stops blinking" asked.
+- 2026-12-19 — operator on the blinking critical events: "that's cool" (look approved; the tap question is still open).
