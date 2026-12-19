@@ -29,6 +29,14 @@ nav button[aria-pressed=true] small{color:var(--topink)}
 main{display:grid;grid-template-rows:auto minmax(0,1fr) auto auto}
 #move{padding:12px 24px 10px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:2px 12px}
 #move .soft{color:var(--soft)}
+.card{border:2px solid var(--bad);border-radius:12px;padding:14px 16px 16px;margin:14px 0}
+#talk .card h3{margin-top:0}
+.card.sent{border-color:var(--ok)}#talk .sent p:last-child{margin:0;font-weight:650}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.opts button{min-height:52px;border:1.5px solid var(--ink);border-radius:8px;background:none;color:var(--ink);font:inherit;font-weight:650;padding:6px 10px;cursor:pointer}
+.opts .rec{background:var(--ink);color:var(--bg)}
+.opts small{display:block;font-weight:400;font-size:13px}
+.undo{min-height:44px;padding:0 12px;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}
 .ver{font-weight:400;font-size:15px;white-space:nowrap}
 .bar{display:flex;gap:3px;margin-top:6px;width:100%}
 .bar i{flex:1;height:6px;border-radius:3px;background:var(--line);font-style:normal}
@@ -91,9 +99,9 @@ aside{border:0;border-top:1px solid var(--line)}
 <script>
 {
 const R=[
-{n:'k3d-manager',v:'v1.51.0',w:['Token refresh fix',4,'Luna, 18 minutes'],s:'2 need you',t:[['you','Is the release ready?'],['c','Almost: one check is red','Test group 4 failed on the release branch. The other checks passed. I am looking at it and will not ask you to merge before it is green.'],['c','Needs you: approve two checks','The runner plan is written. It waits for your yes on two checks before Luna can start.']],a:[['Luna','Token refresh fix','Running 18 minutes','',[['Claude','Round 1: make the fix in the spec.'],['Luna','Stopped. I had no way to edit files.'],['Claude','Round 2: editing works now, please continue.']]],['Neon','Review of the runner plan','Running 4 minutes','',[['Claude','Review the runner plan. Look for missing checks.']]],['CI','Release branch','Failed: test 4','bad'],['Luna','Web console cleanup','Landed, not checked live yet','ok',[['Claude','Remove the test routes and keep the login method.'],['Luna','Done. 14 tests pass, 3 files changed.'],['Claude','Checked again here, all pass. Landed.']]]],p:['Not yet','bad','12 commits ahead of the hub',[['CI failed: test 4','bad'],['No work still landing','ok'],['No open P0 or P1 bug','ok']]]},
+{n:'k3d-manager',v:'v1.51.0',w:['Token refresh fix',4,'Luna, 18 minutes'],s:'2 need you',t:[['you','Is the release ready?'],['c','Almost: one check is red','Test group 4 failed on the release branch. The other checks passed. I am looking at it and will not ask you to merge before it is green.'],{q:'Approve the two checks for the runner plan?',f:'A laptop test and one live check on the Mac. Luna can start after your yes.',o:['Approve','Not yet'],b:0},{q:'Run the weekly planning on Sunday at 14:00?',f:'20 small bugs are waiting to be sorted.',o:['Yes, 14:00','Move it'],b:0}],a:[['Luna','Token refresh fix','Running 18 minutes','',[['Claude','Round 1: make the fix in the spec.'],['Luna','Stopped. I had no way to edit files.'],['Claude','Round 2: editing works now, please continue.']]],['Neon','Review of the runner plan','Running 4 minutes','',[['Claude','Review the runner plan. Look for missing checks.']]],['CI','Release branch','Failed: test 4','bad'],['Luna','Web console cleanup','Landed, not checked live yet','ok',[['Claude','Remove the test routes and keep the login method.'],['Luna','Done. 14 tests pass, 3 files changed.'],['Claude','Checked again here, all pass. Landed.']]]],p:['Not yet','bad','12 commits ahead of the hub',[['CI failed: test 4','bad'],['No work still landing','ok'],['No open P0 or P1 bug','ok']]]},
 {n:'t-rex',v:'v0.0.2',w:['Phone page, first part',4,'Luna, 12 minutes'],s:'Quiet',t:[['you','Plan the phone page.'],['c','The plan is written','Four steps, from December 20 to 28. The first one puts my questions to you on the list.']],a:[['Claude','Phone page plan','Done today','ok']],p:['Nothing to promote','','Runs on this Mac, released by tag',[]]},
-{n:'adversary-checks',w:['Scan can resume',3,'Waiting for your answer',1],s:'1 needs you',t:[['c','Needs you: should the scan resume after an interruption?','I suggest yes, with a safety check every 100 ports. You decide because it sets how much lost work is acceptable.']],a:[['Luna','Scan results, slice 3','Landed, not checked live yet','ok',[['Claude','Build slice 3 of the scan results.'],['Luna','Done, all tests pass.'],['Neon','One problem: the leak test never runs.']]]],p:['Nothing to promote','','Released by tag',[]]},
+{n:'adversary-checks',w:['Scan can resume',3,'Waiting for your answer',1],s:'1 needs you',t:[{q:'Should the scan resume after an interruption?',f:'Without it, an interrupted scan starts again from zero. With it, a safety check runs every 100 ports.',o:['A: Resume','B: Start again'],b:0}],a:[['Luna','Scan results, slice 3','Landed, not checked live yet','ok',[['Claude','Build slice 3 of the scan results.'],['Luna','Done, all tests pass.'],['Neon','One problem: the leak test never runs.']]]],p:['Nothing to promote','','Released by tag',[]]},
 {n:'tw-stock',v:'v0.0.21',w:['Live chart header fix',7,'Finished today'],s:'Quiet',t:[['c','Next: live check on Sunday at 17:05','The chart header fix is live. One small label problem waits for Sunday.']],a:[['Luna','Live chart header fix','Landed, checked live','ok',[['Claude','The header shows the wrong closing price. Fix it.'],['Luna','Fixed, 317 tests pass.']]]],p:['Yes, waiting for you','ok','2 commits ahead of the live site',[['CI passed','ok'],['No work still landing','ok'],['No open P0 or P1 bug','ok']]]}];
 const $=i=>document.getElementById(i);
 const el=(t,x,c)=>{const e=document.createElement(t);e.textContent=x;if(c)e.className=c;return e};
@@ -102,9 +110,16 @@ let cur=0;
 const S=['Plan','Review','Approve','Build','Test','Land','Live'];
 const bar=(w,big)=>{const b=el('span','','bar'+(big?' big':''));b.setAttribute('role','img');b.setAttribute('aria-label','Step '+w[1]+' of 7: '+S[w[1]-1]);
 S.forEach((x,i)=>{const c=el('i',big?x:'',i<w[1]-1||w[1]===7?'d':i===w[1]-1?(w[3]?'n y':'n'):'');b.append(c)});return b};
-const bubble=m=>m[0]==='you'?[el('p',m[1],'you')]:[el('h3',m[1]),el('p',m[2])];
+const need=r=>r.t.filter(m=>m.q&&m.a===undefined).length;
+const card=m=>{const d=el('section','','card'),h=el('h3',m.q),x=el('div','','opts');d.append(h,el('p',m.f));
+if(m.a!==undefined){const u=el('p','You answered: '+m.o[m.a]+' ');if(!m.z){const b=el('button','Undo','undo');b.type='button';b.onclick=()=>{clearTimeout(m.k);delete m.a;show()};u.append(b)}d.append(u);d.classList.add('sent');return[d]}
+m.o.forEach((o,i)=>{const b=el('button',o,i===m.b?'rec':'');b.type='button';if(i===m.b)b.append(el('small','Claude suggests this'));b.onclick=()=>{m.a=i;m.k=setTimeout(()=>{m.z=1;show()},6000);show()};x.append(b)});
+const e=el('button','Something else');e.type='button';e.onclick=()=>{$('msg').value='About "'+m.q+'": ';$('msg').focus();grow()};x.append(e);d.append(x);return[d]};
+const bubble=m=>m.q?card(m):m[0]==='you'?[el('p',m[1],'you')]:[el('h3',m[1]),el('p',m[2])];
 const show=()=>{
-$('repos').replaceChildren(...R.map((r,i)=>{const b=el('button',r.n);if(r.v)b.append(el('span',' - '+r.v,'ver'));b.type='button';b.setAttribute('aria-pressed',i===cur);b.append(el('small',S[r.w[1]-1]+(r.s==='Quiet'?'':', '+r.s)),bar(r.w));b.onclick=()=>{cur=i;show()};return b}));
+const N=R.reduce((n,r)=>n+need(r),0);$('sum').textContent=N?N+(N>1?' things need you':' thing needs you'):'Nothing needs you';
+R[2].w[3]=need(R[2]);R[2].w[2]=need(R[2])?'Waiting for your answer':'Answer received';
+$('repos').replaceChildren(...R.map((r,i)=>{const b=el('button',r.n);if(r.v)b.append(el('span',' - '+r.v,'ver'));b.type='button';b.setAttribute('aria-pressed',i===cur);b.append(el('small',S[r.w[1]-1]+(need(r)?', '+need(r)+(need(r)>1?' need you':' needs you'):'')),bar(r.w));b.onclick=()=>{cur=i;show()};return b}));
 const w=R[cur].w;$('move').replaceChildren(el('b',w[0]),el('span',w[2],w[3]?'bad':'soft'),bar(w,1));
 $('talk').replaceChildren(...R[cur].t.flatMap(bubble));
 $('agents').replaceChildren(...R[cur].a.map((a,i)=>{const d=el('div','');d.append(el('b',a[1]),el('p',a[0]+'. '+a[2],a[3]));if(T[a[1]])d.append(el('p',T[a[1]]+' tokens'));if(a[4]){const t=el('details','');t.append(el('summary',a[4].length+(a[4].length>1?' messages':' message')),...a[4].map(m=>{const q=el('p','');q.append(el('strong',m[0]+': '),m[1]);return q}));if(!i&&innerWidth>860)t.open=true;d.append(t)}return d}));

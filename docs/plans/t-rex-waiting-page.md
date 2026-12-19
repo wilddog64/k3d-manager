@@ -87,6 +87,15 @@ The text input is a scope change: a page that can write to a Claude session can 
 - Later: **the page can also start a deploy. ANSWERED 2026-12-18 "B"** (after the drawings at https://claude.ai/artifact/Tz9y5CSkh5QPGs8zuVvVbP, private). It is the last step: after the January security review and after the input box has proven safe. Each deploy asks for a confirmation that names the repo, the commits and the place. It goes through the existing promote and deploy commands and their checks, never around them. It gets its own plan and threat model.
 - Operator, 2026-12-18: "mostly like we can do the same from slack". So Slack and the page share one path: both only create the same approval request (`promote-request`, plan `docs/plans/v1.51.0-remote-promote-3a-cloud-request-card.md`), and the same checks run after it. Build it for Slack first; before the page's button is planned, ask whether it is still wanted.
 
+## Decision cards with buttons (operator, 2026-12-18: "sure")
+
+- December: the card shows the question, what was found and the suggestion; the operator answers in chat.
+- January, with the input box: each option is a button, plus "Something else", which starts a message about that card. The suggested option is marked, never chosen in advance.
+- A tap waits 6 seconds with "Undo" before it is sent. Each answer names the card's id and the exact text shown; if Claude changed the card meanwhile, the answer is refused and the new card is shown. One answer per card.
+- A button sends an answer to Claude, nothing more. An approval that changes something live (merge, promote, deploy) keeps its own confirmation.
+- Same reader check and security review as the input box: a button is also a way to write to a Claude session.
+- The question record from child A has no options field; the January plan adds it.
+
 ## Tokens per model (operator, 2026-12-18)
 
 "if we can provide token consumption for each model on the top banner"; then "top for coordnator like you. other can be on show on the agent status"
