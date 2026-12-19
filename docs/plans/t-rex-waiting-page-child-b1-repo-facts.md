@@ -1,6 +1,6 @@
 # t-rex waiting page, child B1: facts per repo (version, CI, runs on, promote state)
 
-**Status:** DRAFT rev 3 — 2026-12-18 (Claude); Neon review of rev 2 folded in (`docs/reviews/2026-12-18-trex-page-child-b1-neon.md`); both policy questions answered; second review running, then intents
+**Status:** SPEC rev 4 — 2026-12-18 (Claude); two Neon reviews folded in (`docs/reviews/2026-12-18-trex-page-child-b1-neon.md`, `docs/reviews/2026-12-18-trex-page-child-b1-rev3-neon.md`); both policy questions answered; intents pending
 **Parent:** `docs/plans/t-rex-waiting-page.md` (enabling work; no release slot)
 **Repo / branch:** `k3d-manager`, `k3d-manager-v1.51.0`; base = that branch's head
 **Worker:** Luna via `bin/k3dm-codex-dispatch`
@@ -36,8 +36,10 @@ One entry per line of `scripts/etc/projects.list`, in that order:
   `released`: the newest tag or null. Branches: `^refs/heads/k3d-manager-v(\d+)\.(\d+)\.(\d+)$` for scheme `branch`,
   `^refs/heads/v(\d+)\.(\d+)\.(\d+)$` for `tag`; tags for both: `^refs/tags/v(\d+)\.(\d+)\.(\d+)$`, so `^{}` lines do not
   match. Compare as numbers.
-- `head`: the commit of that branch; when there is none, the head of the default branch; when that is missing too, null, and
-  then `ci` and `promote` are `unknown`.
+- `head`: the commit of that unreleased version branch; when `version` is a tag or null, the commit of the default branch
+  (fifth field of `projects.list`), also when an older version branch still exists; when that is missing, null.
+- Local paths: `~` is expanded, a relative path is taken from the k3d-manager repo root, never from the current directory.
+- `checked_ts`: the time of the remote read the values come from, not the time of this run; null when nothing was read.
 - Version, commits and CI all come from the local clone's own `origin` (must be a `github.com` address with a valid
   `owner/name`), not from the third field of `projects.list`: hoverfocus is developed in a private repository and that field
   names the public one. The address is never put in the output. No clone or another host: `unknown`.
@@ -49,22 +51,27 @@ One entry per line of `scripts/etc/projects.list`, in that order:
   `refs/heads/deploy/hub` from the same `ls-remote` answer; kind `demo-host`: the deploy record (see "Policy answer"). A repo
   without a line has `[]`. `ahead` is `git rev-list --count <commit>..<head>` in the local clone, and 0 **only when
   `commit` equals `head`**. A count of 0 with two different commits means the place is not on this line of work: `ahead` null.
-- `promote.state`: no place: `not_used`. Commit, head or `ahead` null: `unknown`. `commit` equals `head`: `nothing`.
-  Otherwise `not_ready` when a check fails, else `unknown` when one is unknown, else `ready`.
+- `promote.state`, first match wins: places list invalid: `unknown`; `head` null: `unknown`; no place: `not_used`; `commit` or
+  `ahead` null, with different commits: `unknown`; `commit` equals `head`: `nothing`; a check fails: `not_ready`; a check is
+  unknown: `unknown`; else `ready`. `ci` is `unknown` when `head` is null.
 - Missing, unreadable or malformed places list (wrong field count, unknown kind, unknown repo, second line for a repo):
   `promote` is `unknown` for every repo, never `not_used`.
 - Checks, always these three:
   - `ci`: passed on `head`; `none` is a fail ("no CI"); `running` is a fail ("still running").
   - `dispatches`: read `ledger.jsonl` directly (`bin/k3dm-codex-dispatch open` answers `[]` when the ledger is missing). Open
     means a `start` without `land`, `abandon` or `close`; project = first `project` value, else `k3d-manager`; role = last
-    `role` of a `start` or `link`. A build that has exited without landing fails the check. A build still
+    `role` of a `start` or `link`. Exited: among the events `start`, `resume`, `codex_exit`, `agent_exit` the last one is
+    `codex_exit` or `agent_exit`; other events, such as `codex_usage` after the exit, do not count. A build that has exited
+    without landing fails the check. A build still
     running does not fail it (operator, below); `detail` says "1 task still running". Roles `review` and `verify` do not count.
-    Missing or unreadable ledger, or a line that is not JSON: `unknown`.
-  - `bugs`: fails when an open bug is P0 or P1. Open means the Status value starts with `OPEN` or `REOPENED`. An open bug
+    Missing or unreadable ledger, or a line that is not a JSON object: `unknown`.
+  - `bugs`: files directly in `docs/bugs`, not in folders below it. Fails when an open bug is P0 or P1. Priority is the first
+    value only, `^\*\*Priority:\*\*\s*\**(P[0-3])\b`: "P2 (was P1)" is P2. Open means the Status value starts with `OPEN` or `REOPENED`. An open bug
     without a readable Priority fails too. No Status line: ignored when the file name's date is before 2026-11-01, else
     counted as open. `docs/bugs` missing or empty, or a file that cannot be read: `unknown`.
-- A bug belongs to every repo of `projects.list` named in a header line that starts `**Repo` or `**Project`. Without one: the
-  repo whose name the file name starts with after its date (`tw-stock` and `trex` also count for `tw-stock-demo` and
+- A bug belongs to every repo of `projects.list` named, as a whole word, in a line that
+  matches `^\*\*(?:Repo(?:s|sitory)?|Project)(?:\b|[: (/-])`; `**Reported by:**` does not match. Without one: the
+  repo whose name, followed by `-` or the end, the file name starts with after its date (`tw-stock` and `trex` also count for `tw-stock-demo` and
   `t-rex`). Else k3d-manager. So `...-k3dm-trex-source-...` stays with k3d-manager.
 - `K3DM_PROJECTS_LIST` and `K3DM_WORKTREE_ROOT` are honoured as in `waiting_queue.py`.
 - `scripts/etc/project-places.list`, complete content:
@@ -84,12 +91,16 @@ tw-stock-demo|kgi-vm|demo-host
    its own session; at the limit its whole process group is killed and waited for, so no thread or child outlives the
    command. What was not read is `unknown` or null. `--offline`: cache only, starts no network process.
 3. Cache `${XDG_STATE_HOME:-$HOME/.local/state}/k3d-manager/trex/projects.json`, mode 0600, directory 0700, replaced
-   atomically. **One reader at a time:** take `flock` without waiting for the whole refresh; if another run holds it, use the
+   atomically. **One reader at a time:** take `flock` on `projects.lock` beside it (mode 0600, never
+   replaced or deleted), without waiting, for the whole refresh; if another run holds it, use the
    cache as it is and start no network process. The cache holds remote answers only (refs, CI, place commit) with their
    time; `ahead`, checks and promote state are computed on every run. Valid when `0 <= now - time <= limit`: 300 s for a good
-   repo read, 60 s for a failed one, 600 s for a place, good or failed. The place's attempt time is written to the cache
-   **before** ssh starts, so a killed run still counts. An older value is never shown.
-4. Clones are used by people and workers. If `git cat-file -e <commit>^{commit}` fails, fetch only that commit:
+   repo read, 60 s for a failed one, 600 s for a `demo-host` place, good or failed. Refs and CI have
+   separate times; a `hub-ref` place belongs to the refs. Only the main thread writes the cache. The `demo-host`
+   attempt time is written **before** ssh starts, so a killed run still counts. An older value is never shown.
+4. Clones are used by people and workers. If `git cat-file -e <commit>^{commit}` fails, fetch only that commit, and
+   only in a run that holds the lock and has just read that repo or place from the network. In every other run (`--offline`,
+   lock held by another, cache still valid) there is no fetch and `ahead` is null:
    `git -c gc.auto=0 -c maintenance.auto=0 fetch --quiet --no-tags --no-write-fetch-head --refmap= origin <commit>`. It adds
    objects; no branch, tag, remote-tracking ref, index or working file changes. All git calls: standard input closed,
    `GIT_TERMINAL_PROMPT=0`, `GIT_OPTIONAL_LOCKS=0`, `SSH_ASKPASS_REQUIRE=never`, and, when neither `GIT_SSH_COMMAND` nor
@@ -141,7 +152,8 @@ evidence:
 ## Tests (new `scripts/tests/bin/test_trex_projects.py`; scratch `HOME` and `XDG_STATE_HOME`, asserted first)
 
 1. `test_version_is_newest_unreleased_branch` — v0.0.9 and v0.0.21: picks v0.0.21; branch older than the tag: the tag;
-   neither: null; `^{}` lines ignored; default branch missing: head null, `ci` and `promote` unknown.
+   neither: null; `^{}` lines ignored; default branch missing: head null, `ci` and `promote` unknown, also
+   without a place; an old version branch beside a newer tag: head is the default branch.
 2. `test_ci_states` — passed, running, failed, failed plus running (failed), cancelled alone (failed), zero checks, command
    error (counts null), two runs of one name.
 3. `test_ci_asked_by_commit_at_clone_origin` — the recorded arguments hold the 40 hex commit and the clone's `owner/name`,
@@ -150,14 +162,16 @@ evidence:
 5. `test_unreadable_place_is_unknown` — no commit, a bad commit, a failed count, and a place ahead of head (count 0, commits differ): `unknown`, `ahead` null.
 6. `test_nothing_and_not_used` — commit equals head; repo without a place; places list missing, unknown kind, two lines for one repo: `unknown`.
 7. `test_bug_belongs_to_repo` — header names a repo; file name starts with tw-stock; `k3dm-trex` stays with k3d-manager; a
-   P2; a landed P1; REOPENED P1; open without Priority; closed without Priority; no Status, old and new; empty directory.
-8. `test_finished_dispatch_blocks_only_its_repo` — a build exited, a build running, a review exited, a closed task; ledger missing; a damaged line.
+   P2 "(was P1)"; a landed P1; a `**Reported by:**` line naming t-rex; REOPENED P1; open without Priority; closed without Priority; no Status, old and new; empty directory.
+8. `test_finished_dispatch_blocks_only_its_repo` — a build exited, a build exited with `codex_usage` after it, a build resumed after its exit (running), a
+   build running, a review exited, a closed task; ledger missing; a damaged line; the line `null`.
 9. `test_cache_limits_calls` — calls counted at 0, 299 and 301 s; after a failed repo read at 59 and 61 s; places at 599 and
-   601 s, good and failed; a time in the future is not used; a new head at 301 s recomputes `ahead` from the cached place;
+   601 s, good and failed; refs good but CI failed; a hub ref follows the refs; a time in the future is not used; a new head at 301 s recomputes `ahead` from the cached place;
    the ssh arguments equal the fixed command.
 10. `test_cache_modes_and_damaged_file` — 0600 and 0700; a damaged cache is read again, no traceback.
-11. `test_source_document_keeps_items` — in `test_trex_source.py`: same `items` with and without facts; a failing helper gives `[]` and one error item.
-12. `test_offline_starts_no_process` — empty cache: everything unknown; filled cache: its values; no network process.
+11. `test_source_document_keeps_items` — in `test_trex_source.py`: same `items` with and without facts; a failing helper gives `[]` and one error item; `--offline` reaches the helper.
+12. `test_offline_starts_no_process` — empty cache: everything unknown; filled cache: its values; filled cache with a
+    commit the clone lacks: `ahead` null; no network process in any case. Run from another current directory.
 13. `test_clone_is_not_changed` — real scratch repos, no network, the clone a linked worktree; origin (with
     `uploadpack.allowReachableSHA1InWant=true`) has newer commits and the place is on one that is not a branch tip: `ahead`
     is right, while `git for-each-ref`, `git status --porcelain`, the index bytes and the absence of the file at
@@ -215,3 +229,5 @@ that repo? Answer: "yes". The running task is shown beside it ("1 task still run
 - rev 1, rev 2 (Claude, 2026-12-18): rev 2 adds the operator's answer, a separate optional command, fetch rules and mutants.
 - rev 3 (Claude, 2026-12-18): Neon (NOT READY, 6 blocking) folded in: `nothing` needs equal commits; only remote answers are
   cached; one reader at a time and the time written before ssh; own CI rule; missing inputs are `unknown`; safer fetch.
+- rev 4 (Claude, 2026-12-18): second Neon review (NOT READY, 5 blocking) folded in: separate lock file, one cache writer, when a
+  fetch is allowed, what "exited" means, order of promote states, exact header and priority patterns.
