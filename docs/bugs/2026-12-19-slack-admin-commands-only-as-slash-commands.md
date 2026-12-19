@@ -13,6 +13,7 @@
 **Implementer:** Luna; **Verifier:** Claude
 **Intent approval words:** "both approved" (operator, 2026-12-19, to "Do you approve SO-E1 and SO-E2, including my one test message posted in your name, so I can start Luna on the Slack fix?")
 **Intent approved:** operator, 2026-12-19
+**Scope exception:** "yes" (operator, 2026-12-19, to "May I merge the Slack fix with that one extra file, `docs/architecture/webhook-server.md` (only its line count changes)?")
 
 ## Before You Start
 
