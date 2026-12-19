@@ -87,6 +87,15 @@ The text input is a scope change: a page that can write to a Claude session can 
 - Later: **the page can also start a deploy. ANSWERED 2026-12-18 "B"** (after the drawings at https://claude.ai/artifact/Tz9y5CSkh5QPGs8zuVvVbP, private). It is the last step: after the January security review and after the input box has proven safe. Each deploy asks for a confirmation that names the repo, the commits and the place. It goes through the existing promote and deploy commands and their checks, never around them. It gets its own plan and threat model.
 - Operator, 2026-12-18: "mostly like we can do the same from slack". So Slack and the page share one path: both only create the same approval request (`promote-request`, plan `docs/plans/v1.51.0-remote-promote-3a-cloud-request-card.md`), and the same checks run after it. Build it for Slack first; before the page's button is planned, ask whether it is still wanted.
 
+## Version next to the repo (operator, 2026-12-18)
+
+"can show the version next to the project. i.e. k3d-manager - v1.51.0"
+
+- Shown as `k3d-manager - v1.51.0`: the version being worked on. Source: the newest version branch on origin that is not released yet (scheme in `projects.list`), else the newest release tag, else nothing.
+- The version that runs somewhere can differ and stays in "Runs on".
+- Read 2026-12-18 on m4: k3d-manager v1.51.0 (released v1.50.0), t-rex v0.0.2, tw-stock-demo v0.0.21, hoverfocus v0.0.4 (released v0.0.3), dirused v0.0.28 (released), adversary-checks has no version yet.
+- Child B (data), child C (view).
+
 ## Status bar per repo (operator, 2026-12-18)
 
 "so can we also add a status bar to show each project's moving?"
@@ -142,7 +151,7 @@ The text input is a scope change: a page that can write to a Claude session can 
 
 "when I paste the image to phone Claude app, I can see the actual image but from cli I can only see [image N]. so can t-rex redner actual image?"
 
-- On the page: yes, a browser shows images natively. It comes with Claude's full responses in January, since an image belongs to a conversation. An image sent from the phone was saved on m4 under `~/.claude/uploads/<session>/` (seen 2026-12-18). Where an image pasted into the CLI is kept is not checked.
+- On the page: yes, a browser shows images natively. It comes with Claude's full responses in January, since an image belongs to a conversation. An image sent from the phone was saved on m4 under `~/.claude/uploads/<session>/` (seen 2026-12-18). An image pasted into the CLI was saved under the session's temporary folder, `.../images/1.png` (seen 2026-12-18); that folder can be cleared, so the page must say "image no longer kept" when it is gone.
 - Limits for the spec: only image files of the shown conversation, PNG, JPEG, GIF or WebP by content, a size cap, location data removed, never SVG, and the same reader check as the page.
 - In the terminal: possible only when the terminal has an image protocol (Kitty, iTerm2 or Sixel). A pane running Claude Code would still show `[Image N]`, because Claude Code writes that text. Decide with the panes.
 
