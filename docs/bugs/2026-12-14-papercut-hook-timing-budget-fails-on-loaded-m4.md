@@ -1,12 +1,13 @@
 # Paper-cut hook timing test fails on a loaded m4 and blocks lands
 
-**Status:** OPEN — fix spec rev 2, 2026-12-19 (Claude; review `docs/reviews/2026-12-19-papercut-timing-neon.md`); intent pending
+**Status:** OPEN — fix spec rev 2, 2026-12-19 (Claude; review `docs/reviews/2026-12-19-papercut-timing-neon.md`); intent approved 2026-12-19, dispatched
 **Priority:** P1 — operator 2026-12-16 ("approved"): blocks every land and every push of the release branch from m4 (pre-push fast gate); was P3
-**Waiting on:** operator decision — since 2026-12-19
+**Waiting on:** fix running — since 2026-12-19
 **Approval:** operator 2026-12-16, "approved": one-off `K3DM_PAPERCUT_BUDGET_MS=80` for the plans-line-luna land and for the push of `35722737`; fix spec next (budget the hook's own cost: subtract a bare `python3 -I -S -c pass` start measured in the same test)
 **Branch:** k3d-manager-v1.51.0
 **Implementer:** Luna; **Verifier:** Claude
-**Intent approved:** pending
+**Intent approval words:** "yes" (operator, 2026-12-19, to "Do you approve this check for the speed test fix, so Luna can start building it?"; PT-E1)
+**Intent approved:** operator, 2026-12-19
 **Introduced by:** 9be208c4
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
