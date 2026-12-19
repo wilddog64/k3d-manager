@@ -88,7 +88,7 @@ tw-stock-demo|kgi-vm|demo-host
 1. New `scripts/lib/trex_projects.py` (stdlib plus `chat_questions.clean` and `pr_checks`): one function per fact, each
    taking its command runner and the time as arguments.
 2. New `bin/k3dm-trex-projects [--offline]` (Python 3, executable, `sys.dont_write_bytecode = True`): prints the array.
-   Repos are read in parallel, within 15 s in all. Each child process gets the smaller of 12 s and the time left, and runs in
+   Repos are read in parallel, within 15 s in all. The `demo-host` place is read beside them. Each child process gets the smaller of 12 s (14 s for that place) and the time left, and runs in
    its own session; at the limit its whole process group is killed and waited for, so no thread or child outlives the
    command. What was not read is `unknown` or null. `--offline`: cache only, starts no network process.
 3. Cache `${XDG_STATE_HOME:-$HOME/.local/state}/k3d-manager/trex/projects.json`, mode 0600, directory 0700, replaced

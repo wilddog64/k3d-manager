@@ -209,3 +209,4 @@
 - 2026-12-18 — t-rex voice input: operator uses the Hex keyboard; proposal is Hex instead of our own speech recognition, trial in the mock-up pending.
 - 2026-12-18 — t-rex B1 round 1 (Luna): NOT landed; a false "ready" and 7 more defects found by Claude; correction round 1 written. Hex trial: English or Chinese, not mixed.
 - 2026-12-18 — t-rex voice input decided (operator "yes"): Hex keyboard; microphone button removed from the mock-up.
+- 2026-12-18 — t-rex B1: correction round 1 sent to Luna (kgi-vm read measured 4.7 s, once over 12 s).
