@@ -263,3 +263,4 @@
 - 2026-12-19 — Session-start P0/P1 check LANDED `810b8513` (2 rounds), offline_tested mark; UB-E2 at the operator's next new session.
 - 2026-12-19 — Hub rollback bug: cause reproduced on scratch repos (22 of 40 reads wrong with a second fetch, 0 of 40 with private refs); fix spec rev 1 written, Neon review next, then intents HR-E1/HR-E2 to the operator.
 - 2026-12-19 — Home router (ASUS RT-AX86U Pro): UPnP off, IoT network and firmware wait for the operator's son, who has the admin password.
+- 2026-12-19 — Neon reviewed the rollback fix (1 blocking: a test that could not fail); rev 2 written, intents HR-E1/HR-E2 asked. New bug from that review: `2026-12-19-hub-deploy-targets-read-shared-fetch-head`. `urgent-bugs-slack-luna` running.
