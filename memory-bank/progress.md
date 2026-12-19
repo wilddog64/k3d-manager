@@ -224,3 +224,4 @@
 - 2026-12-19 — Slack P0: operator "yes" to slash commands only; spec `docs/bugs/2026-12-19-slack-admin-commands-only-as-slash-commands.md` rev 1 (change tried on a scratch copy: 40 old cases to adapt), child 2 card superseded; Neon + Helium review started.
 - 2026-12-19 — Hostinger c2 spec rev 5: Neon (2 blocking, both confirmed) and Helium (0 blocking, missed the exporter) folded in; comparison in docs/reviews/2026-12-19-hostinger-c2-neon-helium.md. Intents next.
 - 2026-12-19 — Slack slash-only spec rev 2 (Neon 2 blocking, Helium 0, all folded in). Waiting for the operator: intents Hostinger E1/E2 and Slack SO-E1/SO-E2. Helium trial after 2 rounds: 3-4x faster, misses the deepest findings; keep Neon for security reviews.
+- 2026-12-19 — operator "apporved": Hostinger c2 intents E1/E2; Luna `hostinger-c2-luna` dispatched. Rattle added to docs/ideas.md (experiment). Slack SO-E1/SO-E2 still to be approved.
