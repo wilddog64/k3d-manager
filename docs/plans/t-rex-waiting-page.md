@@ -81,6 +81,7 @@ The text input is a scope change: a page that can write to a Claude session can 
 - Each repo shows a "Runs on" part beside the promote card: the place, the version running there, how many commits the repo is ahead, and whether the place answers. A value that cannot be read says "unknown".
 - Nothing records the places today. `scripts/etc/projects.list` has five fields and `waiting_queue.prs()` refuses any other number, so the places go into a new file, not a sixth field.
 - Known: k3d-manager runs on the hub (m5) from `deploy/hub`; tw-stock-demo on kgi-vm, installed with `make demo-host-install HOST=... REF=...`; hoverfocus is installed on a Mac with `make install`; the others have no deployment recorded yet. How to read the running version on kgi-vm is not checked.
+- Project and repo mean the same: one project, one repo; the page says "Repo". shopping-cart is "just a collection of related repo/project" (operator, 2026-12-18): a group name above its repos, not an entry of its own. A group may carry the sum of what needs the operator. No shopping-cart repo is in `projects.list` today; adding them is not part of December.
 - t-rex holds no deployment credentials. It shows what k3d-manager's own read-only commands report.
 - December: show only (child B data, child C view). Whether "access" also means starting a deploy from the page is open; if yes, not before the January security review, and each one confirmed by the operator.
 
