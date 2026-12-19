@@ -1,3 +1,4 @@
+- 2026-12-18 ~18:00 PST — t-rex: operator "go with A" (only own-login devices open the page); command center shows every managed project and where it runs ("Runs on", new data file, child B). Open: should the page ever start a deploy?
 - 2026-12-18 ~17:50 PST — t-rex child A: operator "approved those two" (TA-E1, TA-E2); Luna DISPATCHED (`trex-waiting-page-a-luna`). Closed finished reviews cve-rescan-cd astra/neon, wcb-c8 neon, trex-page-a neon.
 - 2026-12-18 ~17:40 PST — t-rex sessions (operator): t-rex does NOT provide tmux/dtach functions, it uses one of them; which one is undecided, decide in January after testing both. Own pane server v0.0.2 would end then (to confirm). Child A intents still waiting.
 - 2026-12-18 ~17:30 PST — t-rex child A: Neon READY WITH FIXES (3 blocking), all 9 folded into rev 2. Operator additions recorded in the plan: input keys (January), one browser tab per repo (December). Intents TA-E1/TA-E2 sent to the operator.

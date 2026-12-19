@@ -74,6 +74,16 @@ The text input is a scope change: a page that can write to a Claude session can 
 - December: the same three-part layout, read-only. The middle shows what waits on the operator for the chosen repo, with Claude's recorded questions.
 - January: Claude's full responses and the text input, together with the pane work.
 
+## Command center: projects and where they run (operator, 2026-12-18)
+
+"I image t-rex as commnd center. so t-rex can access the projects we managed and where it deploys to"
+
+- Each repo shows a "Runs on" part beside the promote card: the place, the version running there, how many commits the repo is ahead, and whether the place answers. A value that cannot be read says "unknown".
+- Nothing records the places today. `scripts/etc/projects.list` has five fields and `waiting_queue.prs()` refuses any other number, so the places go into a new file, not a sixth field.
+- Known: k3d-manager runs on the hub (m5) from `deploy/hub`; tw-stock-demo on kgi-vm, installed with `make demo-host-install HOST=... REF=...`; hoverfocus is installed on a Mac with `make install`; the others have no deployment recorded yet. How to read the running version on kgi-vm is not checked.
+- t-rex holds no deployment credentials. It shows what k3d-manager's own read-only commands report.
+- December: show only (child B data, child C view). Whether "access" also means starting a deploy from the page is open; if yes, not before the January security review, and each one confirmed by the operator.
+
 ## One tab per repo (December, child C; operator, 2026-12-18)
 
 "can we also support multiple tabs so tha we can open each repo in its tab if we like to?"
@@ -117,7 +127,7 @@ The text input is a scope change: a page that can write to a Claude session can 
 ## Open questions (operator, one at a time)
 
 1. Layout: ANSWERED 2026-12-18 "sounds good": the sketch is the target, read-only in December, full responses and text input in January.
-2. Who can open it. Recommended: only the operator's own login; tagged servers are refused.
+2. Who can open it: ANSWERED 2026-12-18 "go with A": only devices signed in to Tailscale as the operator; tagged machines (kgi-vm, m2, m5) are refused. Proof owed before child C: the login `tailscale serve` reports for the iPhone, for m4 itself and for a tagged machine.
 3. Where alerts go. Recommended: the Slack channel used today, title only, at most one per item.
 4. Version and base. Recommended: t-rex v0.0.3 from `main`, so the page does not wait for the unfinished panes on `v0.0.2`. The 2026-12-11 answer put the browser view in v0.0.6, so this changes it.
 5. m4 asleep means no page. Recommended: accept it for December.
