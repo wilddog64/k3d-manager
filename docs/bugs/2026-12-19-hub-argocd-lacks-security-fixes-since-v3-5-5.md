@@ -62,6 +62,11 @@ Other fixes between 3.5.6 and 3.5.13 are not assessed one by one.
    checked against the same pattern. The dry-run line gets ` (Argo CD image <tag>)` at its **end** (`dev_hub.bats:799` pins the beginning).
 4. **`docs/howto/hub-argocd-upgrade.md`:** when and how to use the override, and that it goes away once a chart carries the version.
 
+5. **Found by the trial with the built command (AU-E2, 2026-12-19, Helm v4.3.3), both older than this patch (v1.43.7):**
+   - The installed chart version is read from `helm status -o json`, which has no `chart` field, so it is always empty: a second run upgrades again and an older chart is not refused.
+     Read it from `helm list --filter -o json`; stop when it is not `argo-cd-X.Y.Z`.
+   - The wait for the Applications uses a jq expression with a syntax error, so every upgrade waits the full 600 s. Both need tests whose stubs answer like real Helm.
+
 ## Files
 
 - `scripts/etc/argocd/vars.sh`

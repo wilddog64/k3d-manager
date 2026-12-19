@@ -1,6 +1,6 @@
 # t-rex waiting page, child B2b: why a step is red
 
-**Status:** READY rev 2 — 2026-12-19 (Claude); Neon's review folded in (`docs/reviews/2026-12-19-trex-page-child-b2b-neon.md`); intent approved 2026-12-19; waits for child B5 to land
+**Status:** READY rev 2 — 2026-12-19 (Claude); Neon's review folded in (`docs/reviews/2026-12-19-trex-page-child-b2b-neon.md`); intent approved 2026-12-19; child B5 landed (`a731ac80`); dispatched 2026-12-19
 **Parent:** `docs/plans/t-rex-waiting-page.md` ("Error hint on red"; enabling work; no release slot)
 **Repo / branch:** `k3d-manager`, `k3d-manager-v1.51.0`; base = that branch's head, after child B5 (`t-rex-waiting-page-child-b5-urgent-bugs.md`) has landed: both change `trex_projects.py`
 **Worker:** Luna via `bin/k3dm-codex-dispatch`; **Verifier:** Claude
