@@ -1,6 +1,6 @@
 # t-rex waiting page, child B1: facts per repo (version, CI, runs on, promote state)
 
-**Status:** DRAFT rev 3 — 2026-12-18 (Claude); Neon review of rev 2 folded in (`docs/reviews/2026-12-18-trex-page-child-b1-neon.md`); one policy answer, second review, then intents
+**Status:** DRAFT rev 3 — 2026-12-18 (Claude); Neon review of rev 2 folded in (`docs/reviews/2026-12-18-trex-page-child-b1-neon.md`); both policy questions answered; second review running, then intents
 **Parent:** `docs/plans/t-rex-waiting-page.md` (enabling work; no release slot)
 **Repo / branch:** `k3d-manager`, `k3d-manager-v1.51.0`; base = that branch's head
 **Worker:** Luna via `bin/k3dm-codex-dispatch`
@@ -57,8 +57,8 @@ One entry per line of `scripts/etc/projects.list`, in that order:
   - `ci`: passed on `head`; `none` is a fail ("no CI"); `running` is a fail ("still running").
   - `dispatches`: read `ledger.jsonl` directly (`bin/k3dm-codex-dispatch open` answers `[]` when the ledger is missing). Open
     means a `start` without `land`, `abandon` or `close`; project = first `project` value, else `k3d-manager`; role = last
-    `role` of a `start` or `link`. A build that has exited without landing fails the check. **Pending operator answer:** a
-    build still running does not fail it; `detail` says "1 task still running". Roles `review` and `verify` do not count.
+    `role` of a `start` or `link`. A build that has exited without landing fails the check. A build still
+    running does not fail it (operator, below); `detail` says "1 task still running". Roles `review` and `verify` do not count.
     Missing or unreadable ledger, or a line that is not JSON: `unknown`.
   - `bugs`: fails when an open bug is P0 or P1. Open means the Status value starts with `OPEN` or `REOPENED`. An open bug
     without a readable Priority fails too. No Status line: ignored when the file name's date is before 2026-11-01, else
@@ -200,6 +200,9 @@ Only standard output is read (k3s writes warnings to standard error). No other c
 
 - [ ] Changes 1-7, 15 tests, both files green, lint and audit clean; changes left in the working tree; every changed file
       listed. (Coordinator's commit message: `feat(trex): version, CI, place and promote state per repo`.)
+
+Second answer (operator, 2026-12-18). Asked: may the page say "ready to promote" while a worker is still building something for
+that repo? Answer: "yes". The running task is shown beside it ("1 task still running").
 
 ## What NOT to Do
 
