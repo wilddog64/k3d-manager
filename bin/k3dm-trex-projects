@@ -1,0 +1,28 @@
+#!/usr/bin/env python3
+"""Print cached or refreshed per-repository t-rex facts."""
+import json
+import os
+import sys
+
+sys.dont_write_bytecode = True
+ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "scripts", "lib"))
+
+from trex_projects import collect
+
+
+def main():
+    args = sys.argv[1:]
+    if args not in ([], ["--offline"]):
+        print("usage: k3dm-trex-projects [--offline]", file=sys.stderr)
+        return 2
+    try:
+        print(json.dumps(collect(offline=bool(args)), separators=(",", ":")))
+        return 0
+    except Exception:
+        print("k3dm-trex-projects: unable to read project facts", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

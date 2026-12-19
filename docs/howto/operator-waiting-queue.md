@@ -17,6 +17,12 @@ failed Slack send is retried on the next invocation. This command checks CI only
 If a source cannot be read, the queue shows `unknown` for that source with only the error class. This tool does not
 edit repositories, dispatches, pull requests, or the operator's tmux configuration.
 
+## Facts per repo
+
+`bin/k3dm-trex-projects` adds a `projects` array to the `t-rex/v1` source document. Each row reports the latest version and release tag, the corresponding commit, CI state, configured deployment places, and promote checks. The collector reads GitHub facts from each local clone's `origin`; repositories without a usable GitHub origin are reported as unknown.
+
+The command caches remote answers under the k3d-manager state directory. Run it with `--offline` to use only cached answers. `hub-ref` places follow the cached remote refs; the configured `demo-host` place is read from the kgi-vm at most once every ten minutes. Promote state combines CI, finished build dispatches, and open P0/P1 bugs.
+
 ## Questions asked in chat
 
 Record an open question with `bin/k3dm-question add --project PROJECT --title TEXT [--suggest TEXT] [--why TEXT]`, list

@@ -323,3 +323,47 @@ def test_duplicate_ids_and_cap(tmp_path):
     assert len(items) == 500 and len({row["id"] for row in items}) == 500
     assert any(row["id"] == "waiting/question/abcdef123456" for row in items)
     assert items[-1]["id"] == "waiting/question/abcdef123456"
+
+
+def test_source_document_keeps_items(tmp_path):
+    repo = harness(tmp_path, waiting_rows=[{"source": "ci", "status": "waiting", "action": "fix"}])
+    without = json.loads(invoke(repo).stdout)
+    helper = repo / "bin/k3dm-trex-projects"
+    helper.write_text("#!/usr/bin/env python3\nimport json,sys\nopen(" + repr(str(tmp_path / "project-args")) + ", 'w').write(' '.join(sys.argv[1:]))\nprint(json.dumps([{'name':'demo'}]))\n")
+    helper.chmod(0o755)
+    with_facts = json.loads(invoke(repo).stdout)
+    assert with_facts["items"] == without["items"]
+    assert with_facts["projects"] == [{"name": "demo"}]
+    assert (tmp_path / "project-args").read_text() == ""
+    (tmp_path / "project-args").unlink()
+    offline = json.loads(invoke(repo, "--offline").stdout)
+    assert offline["items"] == without["items"]
+    assert (tmp_path / "project-args").read_text() == "--offline"
+    helper.write_text("#!/bin/sh\nexit 1\n")
+    helper.chmod(0o755)
+    failed = json.loads(invoke(repo).stdout)
+    assert failed["projects"] == [] and failed["items"][:len(without["items"])] == without["items"]
+    assert len([row for row in failed["items"] if row["id"] == "source-error/projects"]) == 1
+
+    helper.write_text("#!/bin/sh\nexit 1\n")
+    helper.chmod(0o755)
+    actual = ROOT / "bin/k3dm-trex-projects"
+    shutil.copyfile(actual, helper)
+    library = repo / "scripts/lib"
+    (library / "webhook").mkdir(parents=True)
+    (library / "hermes").mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(ROOT / "scripts/lib/trex_projects.py", library / "trex_projects.py")
+    shutil.copyfile(ROOT / "scripts/lib/chat_questions.py", library / "chat_questions.py")
+    shutil.copyfile(ROOT / "scripts/lib/webhook/redact.py", library / "webhook/redact.py")
+    shutil.copyfile(ROOT / "scripts/lib/hermes/pr_checks.py", library / "hermes/pr_checks.py")
+    shutil.copyfile(ROOT / "scripts/lib/hermes/__init__.py", library / "hermes/__init__.py")
+    helper.chmod(0o755)
+    missing_list = tmp_path / "missing-projects.list"
+    result = invoke(repo, env={"K3DM_PROJECTS_LIST": str(missing_list)})
+    document = json.loads(result.stdout)
+    assert result.returncode == 0 and document["projects"] == []
+    assert len([row for row in document["items"] if row["id"] == "source-error/projects"]) == 1
+    direct = subprocess.run([str(helper)], env={**os.environ, "K3DM_PROJECTS_LIST": str(missing_list)},
+                            capture_output=True, text=True, timeout=5)
+    assert direct.returncode == 1 and direct.stdout == ""
+    assert direct.stderr == "k3dm-trex-projects: unable to read project facts\n"
