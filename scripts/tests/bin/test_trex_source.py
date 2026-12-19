@@ -354,6 +354,7 @@ def test_source_document_keeps_items(tmp_path):
     (library / "hermes").mkdir(parents=True, exist_ok=True)
     shutil.copyfile(ROOT / "scripts/lib/trex_projects.py", library / "trex_projects.py")
     shutil.copyfile(ROOT / "scripts/lib/trex_steps.py", library / "trex_steps.py")
+    shutil.copyfile(ROOT / "scripts/lib/trex_error_lines.py", library / "trex_error_lines.py")
     shutil.copyfile(ROOT / "scripts/lib/trex_bugs.py", library / "trex_bugs.py")
     shutil.copyfile(ROOT / "scripts/lib/urgent_bugs.py", library / "urgent_bugs.py")
     shutil.copyfile(ROOT / "scripts/lib/chat_questions.py", library / "chat_questions.py")

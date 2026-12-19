@@ -3,6 +3,7 @@ import re
 from pathlib import Path
 
 from chat_questions import clean
+from trex_error_lines import clean_log, pick, read_land_log
 
 STEPS = ("plan", "review", "approve", "code", "build", "promote", "deploy", "live")
 PLAN = re.compile(r"^docs/(?:plans|bugs)/[A-Za-z0-9._-]+\.md$")
@@ -146,7 +147,8 @@ def _make_task(build, reviews, plan_path, text):
     slug = build["slug"] if build else max(reviews, key=lambda r: max((x.get("ts", 0) for x in r["rows"] if type(x.get("ts")) is int), default=0))["slug"]
     return {"slug": clean(slug, 160), "title": clean(title or slug, 160), "needs_operator": False,
             "moved_ts": max(move) if move else None, "current": None, "steps": [],
-            "_build": build, "_reviews": reviews, "_plan_path": plan_path, "_plan_text": text}
+            "_build": build, "_reviews": reviews, "_plan_path": plan_path, "_plan_text": text,
+            "_raw_slug": slug, "_raw_version": build["version"] if build else reviews[0]["version"]}
 
 
 def _step(state, detail=None, since=None):
@@ -177,7 +179,8 @@ def _review_state(reviews, started, now):
     return _step("done", done[-1][1], done[-1][2]) if done else _step("unknown")
 
 
-def _steps(task, root, head, ci, place, places_ok, promote, contains, now):
+def _steps(task, root, head, ci, place, places_ok, promote, contains, now, ci_why=None,
+           worktree_root=None):
     b, rs = task["_build"], task["_reviews"]
     started = b is not None
     text = task["_plan_text"]
@@ -237,10 +240,87 @@ def _steps(task, root, head, ci, place, places_ok, promote, contains, now):
     mark = next((x for i, x in reversed(list(enumerate(rows))) if land and i > land_pos and
                  x.get("event") == "state_mark" and x.get("state") == "live_verified" and _since(x, now) is not None), None)
     live = _step("done", since=_since(mark, now)) if mark else _step("pending" if not land or deploy["state"] == "pending" else "unknown", "not recorded" if land and deploy["state"] != "pending" else None)
+    if build["state"] == "failed":
+        jobs = ci.get("failed_jobs", [])
+        jobs = [job for job in jobs[:2] if isinstance(job, dict)] if isinstance(jobs, list) else []
+        if not jobs:
+            build["why"] = {"what": "CI", "ts": None, "text": "No details recorded.",
+                            "lines": [], "recognised": False, "read": "none"}
+        else:
+            def valid_hint(job):
+                item = ci_why.get(str(job.get("id"))) if isinstance(ci_why, dict) else None
+                if not isinstance(item, dict) or item.get("read") != "ok":
+                    return None
+                return item
+            hints = [valid_hint(job) for job in jobs]
+            pick_key = "one" if len(jobs) == 1 else "two"
+            selected = []
+            for hint in hints:
+                result = hint.get(pick_key) if isinstance(hint, dict) else None
+                if (isinstance(result, dict) and isinstance(result.get("lines"), list) and
+                        type(result.get("recognised")) is bool and
+                        all(isinstance(line, str) for line in result["lines"])):
+                    selected.append({"lines": [clean(line, 160) for line in result["lines"]],
+                                     "recognised": result["recognised"]})
+            complete = len(selected) == len(jobs)
+            names = ", ".join(clean(job.get("name") if isinstance(job.get("name"), str) else "CI", 160)
+                               for job in jobs)
+            build["why"] = {"what": clean(names, 160),
+                            "ts": jobs[0].get("completed_at") if type(jobs[0].get("completed_at")) is int else None,
+                            "text": None,
+                            "lines": [line for item in selected for line in item["lines"]][:6],
+                            "recognised": bool(complete and all(item["recognised"] for item in selected)),
+                            "read": "ok" if selected else "unknown"}
+    if code["state"] == "failed":
+        if last_code and last_code.get("event") == "land_refused":
+            reason = last_code.get("reason")
+            ts = last_code.get("ts") if type(last_code.get("ts")) is int else None
+            if reason in ("tests", "fast-gate"):
+                file_text = read_land_log(worktree_root, task.get("_raw_version"), task.get("_raw_slug"),
+                                          reason, last_code.get("validation"))
+                picked = pick(clean_log(file_text), 6) if file_text is not None else None
+                code["why"] = {"what": clean("landing refused: fast gate" if reason == "fast-gate"
+                                              else "landing refused: tests", 160),
+                               "ts": ts, "text": None,
+                               "lines": picked["lines"] if picked else [],
+                               "recognised": picked["recognised"] if picked else False,
+                               "read": "ok" if picked else "unknown"}
+            else:
+                sentences = {
+                    "scope": "It changed files that are not in its plan.",
+                    "rebase": "It no longer fits on the branch.",
+                    "target_diverged": "The branch changed meanwhile.",
+                    "target_rewritten": "The branch changed meanwhile.",
+                    "target_moved_during_land": "The branch changed meanwhile.",
+                    "hidden_text": "It holds hidden characters.",
+                }
+                sentence = sentences.get(reason, "No details recorded.") if isinstance(reason, str) else "No details recorded."
+                code["why"] = {"what": "landing refused", "ts": ts,
+                               "text": clean(sentence, 160), "lines": [], "recognised": False,
+                               "read": "none"}
+        elif last_code and last_code.get("event") in ("codex_exit", "agent_exit"):
+            exit_code = last_code.get("exit")
+            shown = str(exit_code) if type(exit_code) is int else "?"
+            code["why"] = {"what": "worker", "ts": last_code.get("ts") if type(last_code.get("ts")) is int else None,
+                           "text": f"The worker stopped with code {shown}.", "lines": [],
+                           "recognised": False, "read": "none"}
+    if review["state"] == "failed":
+        failed_review = next((item for item in reversed(rs)
+                              if item.get("state_row") and
+                              item["state_row"].get("event") in ("codex_exit", "agent_exit") and
+                              (type(item["state_row"].get("exit")) is not int or
+                               item["state_row"].get("exit") != 0)), None)
+        row = failed_review["state_row"] if failed_review else None
+        exit_code = row.get("exit") if row else None
+        shown = str(exit_code) if type(exit_code) is int else "?"
+        review["why"] = {"what": "review", "ts": row.get("ts") if row and type(row.get("ts")) is int else None,
+                          "text": f"The review stopped with code {shown}.", "lines": [],
+                          "recognised": False, "read": "none"}
     return [plan, review, approve, code, build, promote_step, deploy, live]
 
 
-def collect(events, project, root, head, ci, place, places_ok, promote, contains, now):
+def collect(events, project, root, head, ci, place, places_ok, promote, contains, now, ci_why=None,
+            worktree_root=None):
     """Return selected task, with fail-closed parsing and per-call supplied local checks."""
     if isinstance(events, Exception):
         raise events
@@ -258,7 +338,8 @@ def collect(events, project, root, head, ci, place, places_ok, promote, contains
     candidate = next((t for t in reversed(tasks) if t["_build"] and t["_build"]["landed"]), None)
 
     def finish(task):
-        task["steps"] = _steps(task, Path(root), head, ci or {}, place, places_ok, promote or {}, contains, now)
+        task["steps"] = _steps(task, Path(root), head, ci or {}, place, places_ok, promote or {}, contains,
+                               now, ci_why, worktree_root)
         for step, value in zip(STEPS, task["steps"]):
             value["step"] = step
         task["current"] = next((x["step"] for x in task["steps"] if x["state"] in ("running", "waiting", "failed", "pending")), None)
@@ -271,6 +352,6 @@ def collect(events, project, root, head, ci, place, places_ok, promote, contains
             selected = candidate
     if selected is not candidate or not selected["steps"]:
         selected = finish(selected)
-    for key in ("_build", "_reviews", "_plan_path", "_plan_text"):
+    for key in ("_build", "_reviews", "_plan_path", "_plan_text", "_raw_slug", "_raw_version"):
         selected.pop(key)
     return selected

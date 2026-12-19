@@ -1,16 +1,19 @@
 """Read-only per-repository facts for the t-rex waiting source."""
 import concurrent.futures
+import datetime
 import fcntl
 import json
 import os
 import re
 import signal
 import subprocess
+import threading
 import tempfile
 import time
 from pathlib import Path
 
 from chat_questions import clean
+from trex_error_lines import clean_log, pick
 from hermes import pr_checks
 import trex_steps
 import trex_bugs
@@ -142,16 +145,36 @@ def _ci(repo, commit, origin, runner, timeout):
                 if not isinstance(row, dict) or not isinstance(row.get("name"), str):
                     raise ValueError
                 name = row["name"]
-                if name not in newest or int(row.get("id", 0)) > int(newest[name].get("id", 0)):
+                row_id = row.get("id") if type(row.get("id")) is int else 0
+                old_row = newest.get(name)
+                old_id = old_row.get("id") if isinstance(old_row, dict) and type(old_row.get("id")) is int else 0
+                newer = row_id > old_id if old_row is not None else True
+                if name not in newest or newer:
                     newest[name] = row
         states = [row.get("conclusion") if row.get("status") == "completed" else row.get("status")
                   for row in newest.values()]
         failed = any(state not in PASSED and state not in pr_checks.RUNNING for state in states)
         running = any(state in pr_checks.RUNNING for state in states)
         state = "failed" if failed else "running" if running else "passed" if states else "none"
+        failed_jobs = []
+        for row in newest.values():
+            completed = row.get("completed_at")
+            outcome = row.get("conclusion") if row.get("status") == "completed" else row.get("status")
+            if outcome in PASSED or outcome in pr_checks.RUNNING:
+                continue
+            if not isinstance(row.get("app"), dict) or row["app"].get("slug") != "github-actions":
+                continue
+            if type(row.get("id")) is not int or row["id"] <= 0:
+                continue
+            try:
+                stamp = int(datetime.datetime.fromisoformat(completed.replace("Z", "+00:00")).timestamp())
+            except (AttributeError, TypeError, ValueError, OverflowError):
+                stamp = None
+            failed_jobs.append({"id": row["id"], "name": clean(row["name"], 160), "completed_at": stamp})
+        failed_jobs.sort(key=lambda item: item["completed_at"] or 0, reverse=True)
         return {"commit": commit, "state": state, "passed": sum(value in PASSED for value in states),
                 "failed": sum(value not in PASSED and value not in pr_checks.RUNNING for value in states),
-                "total": len(states), "read_ok": True}
+                "total": len(states), "failed_jobs": failed_jobs[:2], "read_ok": True}
     except Exception:
         return {"commit": commit, "state": "unknown", "passed": None, "failed": None, "total": None,
                 "read_ok": False}
@@ -213,6 +236,95 @@ def _cached(entry, key, now, limit):
     failed = value is None or (key == "ci" and isinstance(value, dict) and value.get("state") == "unknown")
     age_limit = limit if key == "place" or not failed else min(limit, 60)
     return row if age <= age_limit else None
+
+
+def _log_entry_valid(value, now):
+    if not isinstance(value, dict) or value.get("read") not in ("ok", "unknown"):
+        return False
+    if set(value) != {"time", "read", "one", "two"}:
+        return False
+    stamp = value.get("time")
+    if type(stamp) not in (int, float) or not 0 <= now - stamp:
+        return False
+    if value.get("read") == "ok":
+        return all(isinstance(item, dict) and isinstance(item.get("lines"), list) and
+                                    type(item.get("recognised")) is bool and
+                                    all(isinstance(line, str) for line in item["lines"])
+                   for item in (value.get("one"), value.get("two")))
+    if value.get("one") is not None or value.get("two") is not None:
+        return False
+    return now - stamp < 600
+
+
+def _fetch_log(repo, job, runner, deadline, now, origin_cache, origin_lock):
+    bounded = _limited_runner(runner, deadline, 5)
+    with origin_lock:
+        if repo["name"] not in origin_cache:
+            try:
+                origin_cache[repo["name"]] = _origin(repo, bounded, 5)
+            except Exception:
+                origin_cache[repo["name"]] = None
+        origin = origin_cache[repo["name"]]
+        if not origin:
+            raise ValueError("unknown origin")
+    text = bounded(["gh", "api", "--allow-escape-sequences",
+                    f"repos/{origin}/actions/jobs/{job['id']}/logs"], 5)
+    if len(text.encode("utf-8")) > 5 * 1024 * 1024:
+        raise ValueError("log too large")
+    cleaned = clean_log(text)
+    return {"time": now, "read": "ok", "one": pick(cleaned, 6), "two": pick(cleaned, 3)}
+
+
+def _read_logs(repos, entries, now, runner, deadline, offline=False):
+    if offline:
+        return False
+    futures = {}
+    origin_cache = {}
+    origin_locks = {repo["name"]: threading.Lock() for repo in repos}
+    executor = concurrent.futures.ThreadPoolExecutor(max_workers=max(1, len(repos) * 2))
+    changed = False
+    for repo in repos:
+        entry = entries[repo["name"]]
+        ci_row = _cached(entry, "ci", now, 300)
+        ci = ci_row.get("value", {}) if ci_row else {}
+        jobs = ci.get("failed_jobs", []) if isinstance(ci, dict) else []
+        jobs = [job for job in jobs if isinstance(job, dict) and type(job.get("id")) is int and job["id"] > 0]
+        ids = {str(job["id"]) for job in jobs}
+        old = entry.get("ci_why")
+        why = old if isinstance(old, dict) else {}
+        if why is not old:
+            entry["ci_why"] = why
+            changed = True
+        for key in list(why):
+            if key not in ids:
+                del why[key]
+                changed = True
+        for job in jobs:
+            key = str(job["id"])
+            if _log_entry_valid(why.get(key), now):
+                continue
+            if time.monotonic() >= deadline:
+                why[key] = {"time": now, "read": "unknown", "one": None, "two": None}
+                changed = True
+                continue
+            futures[(repo["name"], key)] = executor.submit(_fetch_log, repo, job, runner, deadline, now,
+                                                             origin_cache, origin_locks[repo["name"]])
+    if futures:
+        concurrent.futures.wait(futures.values(), timeout=max(0, deadline - time.monotonic()))
+        for (name, key), future in futures.items():
+            entry = entries[name]
+            if future.done():
+                try:
+                    entry["ci_why"][key] = future.result()
+                except Exception:
+                    entry["ci_why"][key] = {"time": now, "read": "unknown", "one": None, "two": None}
+            else:
+                entry["ci_why"][key] = {"time": now, "read": "unknown", "one": None, "two": None}
+            changed = True
+        executor.shutdown(wait=False, cancel_futures=True)
+    else:
+        executor.shutdown(wait=False, cancel_futures=True)
+    return changed
 
 
 def _read_repo(repo, runner, deadline, read_refs, read_ci, cached_refs, cached_ci, now):
@@ -497,8 +609,12 @@ def collect(runner=_run, now=None, offline=False, deadline=None):
             executor.shutdown(wait=False, cancel_futures=True)
         if held and not offline:
             _write_cache(cache_path, entries)
+            log_deadline = deadline - min(3, max(0, deadline - time.monotonic()) / 2)
+            if _read_logs(repos, entries, now, runner, log_deadline):
+                _write_cache(cache_path, entries)
 
-        ledger_path = Path(os.environ.get("K3DM_WORKTREE_ROOT", Path.home() / ".local/share/k3d-manager/worktrees")) / "ledger.jsonl"
+        worktree_root = Path(os.environ.get("K3DM_WORKTREE_ROOT", Path.home() / ".local/share/k3d-manager/worktrees"))
+        ledger_path = worktree_root / "ledger.jsonl"
         try:
             ledger_events = []
             for line in ledger_path.read_text(encoding="utf-8").splitlines():
@@ -513,7 +629,7 @@ def collect(runner=_run, now=None, offline=False, deadline=None):
             {name: {"fail": False, "running": 0} for name in names}, False)
         bug_states, bugs_ok = _read_bugs(root / "docs/bugs", names)
         bug_facts, _ = trex_bugs.collect(root, names, ledger_events if ledger_read_ok else None,
-                                         os.environ.get("K3DM_WORKTREE_ROOT", Path.home() / ".local/share/k3d-manager/worktrees"), now)
+                                         worktree_root, now)
         output = []
         for repo in repos:
             name = repo["name"]
@@ -567,7 +683,8 @@ def collect(runner=_run, now=None, offline=False, deadline=None):
                         return result
                     place_info = ({"kind": spec[1], "commit": commit} if spec else None)
                     task = trex_steps.collect(ledger_events, name, root, head, ci, place_info, places_ok,
-                                              {"state": promote, "checks": checks}, contains, now)
+                                              {"state": promote, "checks": checks}, contains, now,
+                                              entry.get("ci_why"), worktree_root)
                 except Exception:
                     task, task_read = None, "unknown"
             place_rows = []

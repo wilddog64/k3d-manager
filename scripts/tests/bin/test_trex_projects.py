@@ -30,6 +30,8 @@ class FakeRunner:
         self.fail_refs = set()
         self.fail_gh = set()
         self.delays = {}
+        self.logs = {}
+        self.fail_logs = set()
 
     def __call__(self, args, timeout, **kwargs):
         self.calls.append((list(args), timeout))
@@ -39,6 +41,11 @@ class FakeRunner:
             return self.place_value or ""
         if args and args[0] == "gh":
             endpoint = args[-1]
+            if "/logs" in endpoint:
+                job_id = endpoint.split("/jobs/", 1)[1].split("/", 1)[0]
+                if job_id in self.fail_logs:
+                    raise RuntimeError("log unavailable")
+                return self.logs.get(job_id, "")
             owner_repo = endpoint.split("repos/", 1)[1].split("/commits/", 1)[0]
             commit = endpoint.split("/commits/", 1)[1].split("/check-runs", 1)[0]
             if (owner_repo, commit) in self.fail_gh:
@@ -705,6 +712,7 @@ def test_place_is_asked_once(world_factory, tmp_path, monkeypatch):
     shutil.copyfile(ROOT / "bin/k3dm-trex-projects", cli_bin / "k3dm-trex-projects")
     for source, destination in (("scripts/lib/trex_projects.py", library / "trex_projects.py"),
                                 ("scripts/lib/trex_steps.py", library / "trex_steps.py"),
+                                ("scripts/lib/trex_error_lines.py", library / "trex_error_lines.py"),
                                 ("scripts/lib/trex_bugs.py", library / "trex_bugs.py"),
                                 ("scripts/lib/urgent_bugs.py", library / "urgent_bugs.py"),
                                 ("scripts/lib/chat_questions.py", library / "chat_questions.py"),

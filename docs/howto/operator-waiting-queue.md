@@ -23,6 +23,10 @@ edit repositories, dispatches, pull requests, or the operator's tmux configurati
 
 The command caches remote answers under the k3d-manager state directory. Run it with `--offline` to use only cached answers. `hub-ref` places follow the cached remote refs; the configured `demo-host` place is read from the kgi-vm at most once every ten minutes. Promote state combines CI, finished build dispatches, and open P0/P1 bugs.
 
+Each failed step has `why`: `what` names the failure, `ts` is its time, `text` is a fixed explanation when available, and `lines` holds up to six scrubbed log lines.
+`recognised` says whether a known failure pattern matched. `read: ok` means the source was read, `unknown` means it could not be read, and `none` means no log applies.
+The cache stores only these scrubbed hints and never stores a log body.
+
 Each repo also reports the selected dispatch task and its plan, review, approval, code, build, promote, deploy, and live steps. A step is `unknown` when its evidence is missing, unreadable, invalid, or cannot be checked from this local clone; `waiting` means the plan explicitly awaits an operator decision or promotion is ready for the operator.
 
 Each repo also reports `bugs`: open P0/P1 files with age, waiting word, and fix state; `more` counts additional urgent bugs beyond the 30 shown, and `no_priority` counts open files without a valid priority. `resolved` lists closed P0/P1 bugs whose build landed in the last day. `read` and `resolved_read` are `unknown` when their source could not be read.
