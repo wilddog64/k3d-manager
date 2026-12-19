@@ -285,3 +285,4 @@
 - 2026-12-19 — t-rex page B5 rev 2 (Neon: 5 blocking, all taken); intent B5-E1 to the operator. t-rex rev 11 intents to the operator after that.
 - 2026-12-19 — Rollback fix LANDED `9d6603c7`, marked. Papercut timing test (P1): measured (ratio holds at 2.7-3.1, difference does not), fix spec rev 1, intent PT-E1 to the operator. Luna stall (P1): no early stop since 12-18, propose P3 at triage 12-20.
 - Waiting for the operator, in this order: AU-E1..E3 (Argo CD patch), PT-E1, B5-E1, t-rex rev 11 intents.
+- 2026-12-19 — t-rex page child B2b (error lines on red) spec rev 1 from ten real CI logs (`docs/captures/2026-12-19-ci-failure-logs/`); Neon `review-trex-page-b2b-neon`. Builds after B5.

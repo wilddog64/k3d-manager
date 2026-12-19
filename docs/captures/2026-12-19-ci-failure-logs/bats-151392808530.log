@@ -1,0 +1,30 @@
+2026-12-14T04:21:45.9175252Z Current runner version: '2.338.2'
+2026-12-14T04:21:45.9198954Z ##[group]Runner Image Provisioner
+2026-12-14T04:21:45.9199837Z Hosted Compute Agent
+2026-12-14T04:27:02.5254405Z ok 63 _provider_orbstack_expose_ingress is defined
+2026-12-14T04:34:02.7481222Z not ok 64 provider contract: real app-cluster Vault switch stores the limited token
+2026-12-14T04:34:02.7488925Z # (in test file scripts/tests/lib/provider_contract.bats, line 1500)
+2026-12-14T04:34:02.7578226Z #   `[ "$status" -eq 0 ] || return 1' failed
+2026-12-14T04:34:02.7698768Z Test log saved to scratch/test-logs/lib-provider/20261214-042634.log
+2026-12-14T04:34:02.7699183Z Collected artifacts in scratch/test-logs/lib-provider/20261214-042634
+2026-12-14T04:36:25.8379330Z ok 10 a fresh cluster with one fixed key missing from the policy stops before the switch
+2026-12-14T04:37:26.4256436Z not ok 11 both key spellings, per-item store references and dataFrom extract are checked
+2026-12-14T04:37:26.4263701Z # (from function `_err' in file scripts/tests/plugins/vault_app_token.bats, line 221,
+2026-12-14T04:37:26.4265696Z #  from function `shopping_cart_apply_vault_token_and_cluster_secret_store' in file scripts/plugins/shopping_cart.sh, line 776,
+2026-12-14T04:37:26.4267109Z #  from function `_run_switch_ok' in file scripts/tests/plugins/vault_app_token.bats, line 253,
+2026-12-14T04:37:26.4268698Z #  in test file scripts/tests/plugins/vault_app_token.bats, line 429)
+2026-12-14T04:37:49.0731060Z ok 20 _vcluster_export_kubeconfig honours VCLUSTER_LOCAL_PORT override
+2026-12-14T04:37:49.1171890Z ok 21 _vcluster_refresh_connection requires a name
+2026-12-14T04:37:49.1694847Z ok 22 _vcluster_refresh_connection removes the stale proxy and reconnects on the pinned port
+2026-12-14T04:37:49.2224889Z ok 23 _vcluster_deregister_from_hub: deletes hub cluster secret and preflight resources
+2026-12-14T04:37:49.2881818Z ok 24 vcluster_create deletes an orphan occupying the shared namespace
+2026-12-14T04:37:49.3572625Z ok 25 vcluster_create deletes the orphan before creating the new vCluster
+2026-12-14T04:37:49.4197972Z ok 26 vcluster_create warns when it clears an orphan so a teardown regression stays visible
+2026-12-14T04:37:49.4838087Z ok 27 vcluster_create does not delete a vCluster matching the name being created
+2026-12-14T04:37:49.5477246Z ok 28 vcluster_create issues no delete when the namespace holds no vCluster
+2026-12-14T04:37:49.5979776Z ok 29 vcluster_create dry-run clears no orphan
+2026-12-14T04:37:49.6619940Z ok 30 orphan cleanup falls back to helm uninstall when vcluster delete fails
+2026-12-14T04:37:49.6814421Z make: *** [Makefile:1652: test-shard] Error 1
+2026-12-14T04:37:49.6828646Z ##[error]Process completed with exit code 2.
+2026-12-14T04:37:49.6901219Z Post job cleanup.
+2026-12-14T04:37:49.6904385Z ##[start-action display=Run actions/setup-go@v5;id=__cb11e864-338a-4bf6-83db-50066a9e107b.__actions_setup-go]
