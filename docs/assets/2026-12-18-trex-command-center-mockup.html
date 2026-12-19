@@ -35,6 +35,7 @@ form{border-top:1px solid var(--line);padding:12px 24px;display:flex;gap:10px}
 textarea{flex:1;font:inherit;font-size:16px;color:inherit;background:var(--bg);border:1px solid var(--soft);border-radius:8px;padding:10px 12px;height:48px;resize:none}
 form button{min-height:48px;padding:0 20px;border:0;border-radius:8px;background:var(--ink);color:var(--bg);font:inherit;font-weight:650;cursor:pointer}
 aside div{padding:10px 0;border-bottom:1px solid var(--line)}
+#promo ul{margin:6px 0 0;padding:0;list-style:none;font-size:14px}
 aside b{display:block;line-height:1.35}
 aside p{margin:2px 0 0;font-size:14px;color:var(--soft)}
 .ok{color:var(--ok)}.bad{color:var(--bad)}
@@ -59,14 +60,14 @@ aside{border:0;border-top:1px solid var(--line)}
 <div id="talk" aria-live="polite"></div>
 <form id="f"><textarea id="msg" aria-label="Message to Claude" placeholder="Message Claude"></textarea><button>Send</button></form>
 </main>
-<aside><h2>Agent status</h2><section id="agents"></section><p class="note">Mock-up with sample content. Nothing you type here is sent.</p></aside>
+<aside><h2>Agent status</h2><section id="agents"></section><h2>Ready to promote?</h2><section id="promo"></section><p class="note">Mock-up with sample content. Nothing you type here is sent.</p></aside>
 <script>
 {
 const R=[
-{n:'k3d-manager',s:'2 need you',t:[['you','Is the release ready?'],['c','Almost: one check is red','Test group 4 failed on the release branch. The other checks passed. I am looking at it and will not ask you to merge before it is green.'],['c','Needs you: approve two checks','The runner plan is written. It waits for your yes on two checks before Luna can start.']],a:[['Luna','Token refresh fix','Running 18 minutes',''],['Neon','Review of the runner plan','Running 4 minutes',''],['CI','Release branch','Failed: test 4','bad'],['Luna','Live chart header fix','Landed, checked live','ok']]},
-{n:'t-rex',s:'Quiet',t:[['you','Plan the phone page.'],['c','The plan is written','Four steps, from December 20 to 28. The first one puts my questions to you on the list.']],a:[['Claude','Phone page plan','Done today','ok']]},
-{n:'adversary-checks',s:'1 needs you',t:[['c','Needs you: should the scan resume after an interruption?','I suggest yes, with a safety check every 100 ports. You decide because it sets how much lost work is acceptable.']],a:[['Luna','Scan results, slice 3','Landed, not checked live yet','ok']]},
-{n:'tw-stock',s:'Quiet',t:[['c','Next: live check on Sunday at 17:05','The chart header fix is live. One small label problem waits for Sunday.']],a:[['CI','Main branch','Passed','ok']]}];
+{n:'k3d-manager',s:'2 need you',t:[['you','Is the release ready?'],['c','Almost: one check is red','Test group 4 failed on the release branch. The other checks passed. I am looking at it and will not ask you to merge before it is green.'],['c','Needs you: approve two checks','The runner plan is written. It waits for your yes on two checks before Luna can start.']],a:[['Luna','Token refresh fix','Running 18 minutes',''],['Neon','Review of the runner plan','Running 4 minutes',''],['CI','Release branch','Failed: test 4','bad'],['Luna','Web console cleanup','Landed, not checked live yet','ok']],p:['Not yet','bad','12 commits ahead of the hub',[['CI failed: test 4','bad'],['No work still landing','ok'],['No open P0 or P1 bug','ok']]]},
+{n:'t-rex',s:'Quiet',t:[['you','Plan the phone page.'],['c','The plan is written','Four steps, from December 20 to 28. The first one puts my questions to you on the list.']],a:[['Claude','Phone page plan','Done today','ok']],p:['Nothing to promote','','Runs on this Mac, released by tag',[]]},
+{n:'adversary-checks',s:'1 needs you',t:[['c','Needs you: should the scan resume after an interruption?','I suggest yes, with a safety check every 100 ports. You decide because it sets how much lost work is acceptable.']],a:[['Luna','Scan results, slice 3','Landed, not checked live yet','ok']],p:['Nothing to promote','','Released by tag',[]]},
+{n:'tw-stock',s:'Quiet',t:[['c','Next: live check on Sunday at 17:05','The chart header fix is live. One small label problem waits for Sunday.']],a:[['Luna','Live chart header fix','Landed, checked live','ok']],p:['Yes, waiting for you','ok','2 commits ahead of the live site',[['CI passed','ok'],['No work still landing','ok'],['No open P0 or P1 bug','ok']]]}];
 const $=i=>document.getElementById(i);
 const el=(t,x,c)=>{const e=document.createElement(t);e.textContent=x;if(c)e.className=c;return e};
 let cur=0;
@@ -75,6 +76,7 @@ const show=()=>{
 $('repos').replaceChildren(...R.map((r,i)=>{const b=el('button',r.n);b.type='button';b.setAttribute('aria-pressed',i===cur);b.append(el('small',r.s));b.onclick=()=>{cur=i;show()};return b}));
 $('talk').replaceChildren(...R[cur].t.flatMap(bubble));
 $('agents').replaceChildren(...R[cur].a.map(a=>{const d=el('div','');d.append(el('b',a[1]),el('p',a[0]+'. '+a[2],a[3]));return d}));
+const q=R[cur].p,d=el('div',''),u=el('ul','');d.append(el('b',q[0],q[1]),el('p',q[2]));u.append(...q[3].map(x=>el('li',x[0],x[1])));d.append(u);$('promo').replaceChildren(d);
 };
 $('f').onsubmit=e=>{e.preventDefault();const v=$('msg').value.trim();if(!v)return;R[cur].t.push(['you',v],['c','Mock-up only','In the real page, my answer would appear here.']);$('msg').value='';show();$('talk').lastElementChild.scrollIntoView({block:'nearest'})};
 show();

@@ -54,6 +54,13 @@ Approval buttons, panes, Chinese, history, access from outside Tailscale, the st
 A hand drawing titled "T-Rex Command Center": left column "Repo" (k3d-manager, T-Rex, adversary-check, ...); middle "Claude response" with "text input" under it; right column "agent-status", "various agent activities".
 Mock-up: `docs/assets/2026-12-18-trex-command-center-mockup.html`, viewable at https://claude.ai/artifact/AygQuw9dZUfmuDksYwN918 (private). On the phone the repo column becomes a row at the top and agent status moves below the input (Claude's reading, not in the sketch).
 
+Operator, 2026-12-18: "if I switch between repo, I should be able to see what agent work from the right side (panel) and maybe ready to promote?" So the right column follows the chosen repo and ends with a "Ready to promote?" card:
+
+- Content: yes / not yet / nothing to promote, commits ahead of what runs now, and each check that decides it. Proposed checks: CI passed on the exact head, no dispatch exited and not landed, no open P0 or P1 bug. A check that cannot be read shows "unknown" and the answer is then "not yet".
+- Source for k3d-manager: `bin/k3dm-hub-promote status` (prints `deploy/hub`, the last three promote tags and commits ahead; run 2026-12-18 on m4: 101 ahead). tw-stock-demo needs its own source, not checked yet. Repos released by tag only show "nothing to promote".
+- The card only informs. Promoting stays an operator command.
+- Waiting rows carry `project: null` today (`bin/k3dm-trex-source`), so child A must fill it for the repo filter. The promote card belongs to child B.
+
 The text input is a scope change: a page that can write to a Claude session can make it run commands on m4, so it is no longer read-only and needs its own threat model, login step and review. Proposed split, not approved:
 
 - December: the same three-part layout, read-only. The middle shows what waits on the operator for the chosen repo, with Claude's recorded questions.
