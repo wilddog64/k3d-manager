@@ -199,3 +199,4 @@
 - 2026-12-15 — hint fix landed 46a7a972 (VERIFIED, live pending); promote 3a child b dispatched.
 - 2026-12-15 — captured P3: promote_authority.bats bash 3.2 stub failure.
 - 2026-12-16 — tw-stock PC-E2: exchange close 36866.52 read; stored row needs operator sudo read.
+- 2026-12-18 — t-rex child B split into B1-B4; sources proven except hub ArgoCD; B1 spec draft rev 1, waits on the operator (kgi-vm read).

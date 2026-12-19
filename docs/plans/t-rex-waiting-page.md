@@ -39,7 +39,11 @@ One read-only page, opened from the iPhone's Home Screen over Tailscale. It show
 | Child | Repo | Content | Dates |
 |---|---|---|---|
 | A (`docs/plans/t-rex-waiting-page-child-a-questions-and-ids.md`) | k3d-manager | Questions from chat: a small command records a question (text, options, suggestion, why the operator) and closes it when answered; stable ids; one card per dispatch; CI running state | DONE 2026-12-18, live-verified (dd17c4c1) |
-| B | k3d-manager, t-rex | Proof line: checks approved, faults caught, CI, landed. Fields absent from the record read "no record", never a pass | Dec 22-24 |
+| B (split into B1-B4, 2026-12-18) | k3d-manager | Proof line: checks approved, faults caught, CI, landed. Fields absent from the record read "no record", never a pass | Dec 22-24 |
+| B1 (`docs/plans/t-rex-waiting-page-child-b1-repo-facts.md`) | k3d-manager | Per repo: version, CI, where it runs, promote state | first |
+| B2 | k3d-manager | The eight steps per repo, and the error lines for red | after B1 |
+| B3 | k3d-manager | Agents: tokens, limits, short exchange | after B1 |
+| B4 | k3d-manager | Cards: who answers, terminal jobs | any time |
 | C | t-rex | The page: server, layout, reader check, start at login | Dec 25-27 |
 | D | k3d-manager | One alert per new item. First to be dropped if late | Dec 28 |
 
@@ -187,7 +191,7 @@ Part of child E (terminal app) and, for the browser, after web console part B.
 
 - Banner: the coordinator only: model, tokens today, share of the weekly limit used. Yellow at 70%, red at 80%, as in `docs/plans/t-rex-v0.0.5-usage-source.md`.
 - Agent status: each worker's own tokens on its row, for that task.
-- Tokens mean new input plus output. Text read again from the cache is not counted: today Luna's runs show 74.6 million input tokens, of which 74.1 million came from the cache.
+- Tokens mean new input plus output. Text read again from the cache is not counted: Codex counts are cumulative per session, so a round counts as the difference to the round before. (The figure first written here, 74.6 million for Luna, added rounds up and was too high; see `docs/captures/2026-12-18-trex-child-b-sources/README.md`.)
 - For Claude, new input includes text written to the cache (`cache_creation_input_tokens`); without it the count would be far too low. Counted 2026-12-18 on m4 until about 17:10 PST: Opus 5.5 24 thousand input, 2.49 million cache writes, 0.90 million output, so about 3.4 million; another 249 million were read from the cache. Scanning all session files is too slow for a 30 second refresh, so the page needs a stored running count, never a full scan per refresh.
 - Sources: workers from the dispatch ledger (`codex_usage` with `model`, `input`, `cached_input`, `output`; `agent_usage` with `input_tokens` and `output_tokens`, cache separate, and no model name, which is on the `start` event). They are written when a round ends, so a running round shows "not counted yet". Coordinator: numbers only, from Claude's session files; the limits come from the status line cache, see the next section.
 - The page receives counts, model names and percentages only. A missing source says "no data", never zero.

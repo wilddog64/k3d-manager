@@ -1,0 +1,23 @@
+artifact: t-rex child B source proofs (no code changed)
+environment: m4, operator account, 2026-12-18 17:58-18:10 PST; gh 2.107.0
+command: read-only gh, git ls-remote, kubectl get over ssh, ledger reads
+rc: 0 except where stated
+---
+
+# t-rex child B: which sources really answer
+
+| Source | Result | Consequence |
+|---|---|---|
+| Failed CI lines: `gh run view <id> --log-failed` | PROVEN for k3d-manager 49952788761 (1036 lines, 2.4 s), tw-stock-demo 48380690485 (52 lines, 1.9 s), t-rex 48909206791 (365 lines, 1.0 s) | Usable. Fetch once per failed run and keep |
+| Shape of those lines | `job<TAB>step<TAB>timestamp text`; the step can read `UNKNOWN STEP` (k3d-manager run) | Take the step name from `gh run view --json jobs`, never from the log |
+| Lines that name the failure | pytest `FAILED ...`, `AssertionError`; cargo `... FAILED`, `panicked at`; always `##[error]Process completed with exit code N` | Choose the first kinds; the `##[error]` line alone says nothing |
+| CI per repo: `repos/<r>/commits/<sha>/check-runs` | tw-stock-demo 1 success, t-rex 2 success, dirused 30 success, adversary-checks 0 checks | 0 checks is "no CI", never a pass |
+| Which repository | hoverfocus: the clone's origin is a separate private repository; the public one in `projects.list` has only `main` and answers HTTP 422 for v0.0.4 and for its commit. Asked at the clone's origin: 1 checks: success | Version, commit and CI all come from the clone's own origin, not from the third field of `projects.list` |
+| Version: `git ls-remote --heads --tags origin` | six repos, 0.4-1.0 s each | Usable |
+| k3d-manager running commit | `deploy/hub` = 6a78b8db, 142 commits behind v1.51.0 | Usable; this is what was promoted, not proof that ArgoCD applied it |
+| tw-stock-demo running commit | ConfigMap `demo-host-deploys` in `stock-demo` on kgi-vm, over ssh with the deployer identity: current 8d447de4, equal to the branch head; previous 1f736840 | Usable; written by the deploy itself |
+| Codex tokens (`codex_usage`) | CUMULATIVE per session: 244 of 244 sessions with several rounds never go down | Count the difference to the round before; adding rounds counts twice |
+| Luna today | added up: 0.87 million new input; by difference: 0.41 million, plus 0.13 million output | The plan's 74.6 million (with cache) was added up and is too high |
+| agy answers | no `last-message.md`; the answer is the JSON key `response` in `agy.log` | Read it there |
+| Limits | `five_hour` 16%, `seven_day` 10% in the status line cache | Usable |
+| ArgoCD on the hub | NOT PROVEN. Hermes reads it with `argocd app list` through argocd.3ai-talk.org and a get-only account (`scripts/lib/hermes/sensors.py:464`). The Keychain item `k3dm-hermes-argocd-token` exists on m4 (presence check only); this shell has no Keychain access. ssh to m5 stopped at host key verification and was not forced | Deploy shows "unknown" until proven |
