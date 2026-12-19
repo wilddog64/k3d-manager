@@ -190,6 +190,11 @@ header, with `**Waiting on:** <word>` or `**Waiting on:** <word> — since YYYY-
 table shows it; a doc without the line reads `not stated`, and any other word reads `invalid`. Update it
 whenever the bug moves, and only write what you can support: leave it out rather than guess.
 
+At session start, the urgent-bug check lists open P0/P1 bugs with age from the date in the filename,
+their waiting-on label, and any running build. If a P0 has no running build, Claude raises it with the
+operator before any other work (operator, 2026-12-19). Age counts from the filename date, not the
+`since` date or the last edit.
+
 <a id="status-first-word"></a>
 ### Status first word
 
