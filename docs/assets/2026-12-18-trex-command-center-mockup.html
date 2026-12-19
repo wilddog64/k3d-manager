@@ -113,8 +113,12 @@ aside p{margin:2px 0 0;font-size:14px;color:var(--soft)}
 #run{display:flex;width:max-content;animation:run 60s linear infinite}
 #run span{display:flex}#run button{padding:0 18px}#run time{color:#a5ad9c;margin-right:8px}#run .bad{color:#ff9a8f;font-weight:650}#run .ok{color:#7fd39b}
 #belt:hover #run,#belt:focus-within #run,#ev.off #run{animation-play-state:paused}
+#ev .crit{background:#c4281f;color:#fff;font-weight:700;animation:blink 1s steps(1) infinite}#run .crit time{color:#fff}
+#ev #crit{min-height:34px;margin:0 8px 0 12px;padding:0 12px;border-radius:6px}#ev .seen .crit,#ev .seen.crit{animation:none}
+#crit:not([hidden])+b{display:none}#ev.off .crit{animation:none}
+@keyframes blink{50%{background:#5c0f0a}}
 @keyframes run{to{transform:translateX(-50%)}}
-@media(prefers-reduced-motion:reduce){#run{animation:none}#run span+span,#stop{display:none}#belt{overflow-x:auto}}
+@media(prefers-reduced-motion:reduce){#run,#ev .crit{animation:none}#run span+span,#stop{display:none}#belt{overflow-x:auto}}
 @media(max-width:860px){
 body{height:auto;display:block;padding-bottom:48px}
 #ev{position:fixed;left:0;right:0;bottom:0;z-index:4;margin:0;border-radius:0}#ev>b{padding-left:18px}
@@ -140,7 +144,7 @@ aside{border:0;border-top:1px solid var(--line)}
 <div id="pipes" hidden></div>
 <div id="talk" aria-live="polite"></div>
 <form id="f"><label id="tol" hidden>About <select id="to"></select></label><textarea id="msg" aria-label="Message to Claude" placeholder="Message Claude"></textarea><button>Send</button></form>
-<section id="ev" aria-label="Events"><b>Events</b><button type="button" id="stop" aria-pressed="false">Pause</button><div id="belt"><div id="run"></div></div></section>
+<section id="ev" aria-label="Events"><button type="button" id="crit" class="crit"></button><b>Events</b><button type="button" id="stop" aria-pressed="false">Pause</button><div id="belt"><div id="run"></div></div></section>
 <p class="note keys">Enter sends. Cmd + Enter starts a new line.</p>
 </main>
 <aside><h2>Agent status</h2><section id="agents"></section><h2 id="promoh">Ready to promote?</h2><section id="promo"></section><p class="note">Mock-up with sample content. Nothing you type here is sent.</p></aside>
@@ -151,7 +155,7 @@ const $=i=>document.getElementById(i);
 const R=[
 {n:'k3d-manager',v:'v1.51.0',w:['Web console cleanup',5,'GitHub Actions failed: test 4',2],s:'2 need you',t:[['you','Is the release ready?'],['c','Almost: one check is red','Test group 4 failed on the release branch. The other checks passed. I am looking at it and will not ask you to merge before it is green.'],{q:'Approve the two checks for the runner plan?',f:'A laptop test and one live check on the Mac. Luna can start after your yes.',o:['Approve','Not yet'],b:0},{q:'Unlock the Keychain on m4',f:'Claude cannot do this: only you know the password. Type it in the terminal, never in the message box.',cmd:'security unlock-keychain',o:['Done'],b:-1}],a:[['Luna','Token refresh fix','Running 18 minutes','',[['Claude','Round 1: make the fix in the spec.'],['Luna','Stopped. I had no way to edit files.'],['Claude','Round 2: editing works now, please continue.']]],['Neon','Review of the runner plan','Running 4 minutes','',[['Claude','Review the runner plan. Look for missing checks.']]],['GitHub Actions','Release branch','Failed: test 4','bad'],['Luna','Web console cleanup','Landed, not checked live yet','ok',[['Claude','Remove the test routes and keep the login method.'],['Luna','Done. 14 tests pass, 3 files changed.'],['Claude','Checked again here, all pass. Landed.']]]],p:['Not yet','bad','12 commits ahead of the hub',[['GitHub Actions failed: test 4','bad'],['No work still landing','ok'],['No open P0 or P1 bug','ok']]]},
 {n:'t-rex',v:'v0.0.2',w:['Phone page, first part',4,'Luna, 12 minutes'],s:'Quiet',t:[['you','Plan the phone page.'],['c','The plan is written','Four steps, from December 20 to 28. The first one puts my questions to you on the list.']],a:[['Claude','Phone page plan','Done today','ok']],p:['Nothing to promote','','Runs on this Mac, released by tag',[]]},
-{n:'adversary-checks',w:['Scan can resume',3,'Waiting for your answer',1],s:'1 needs you',t:[{q:'Should the scan resume after an interruption?',f:'Without it, an interrupted scan starts again from zero. With it, a safety check runs every 100 ports.',o:['A: Resume','B: Start again'],b:0}],a:[['Luna','Scan results, slice 3','Landed, not checked live yet','ok',[['Claude','Build slice 3 of the scan results.'],['Luna','Done, all tests pass.'],['Neon','One problem: the leak test never runs.']]]],p:['Nothing to promote','','Released by tag',[]]},
+{n:'adversary-checks',w:['Scan can resume',3,'Waiting for your answer',1],s:'1 needs you',t:[['c','P0: scan results open without a login','Found 1 minute ago. The results page is switched off, and Luna has started the fix.'],{q:'Should the scan resume after an interruption?',f:'Without it, an interrupted scan starts again from zero. With it, a safety check runs every 100 ports.',o:['A: Resume','B: Start again'],b:0}],a:[['Luna','Scan results, slice 3','Landed, not checked live yet','ok',[['Claude','Build slice 3 of the scan results.'],['Luna','Done, all tests pass.'],['Neon','One problem: the leak test never runs.']]]],p:['Nothing to promote','','Released by tag',[]]},
 {n:'sample-app',v:'v1.2.0',w:['Login page fix',8,'Finished today'],s:'Quiet',t:[['c','Next: live check on Sunday','The login page fix is live. One small label problem waits for Sunday.']],a:[['Luna','Login page fix','Landed, checked live','ok',[['Claude','The page shows the wrong message. Fix it.'],['Luna','Fixed, all tests pass.']]]],p:['Yes, waiting for you','ok','2 commits ahead of the live site',[['CI passed','ok'],['No work still landing','ok'],['No open P0 or P1 bug','ok']]]}];
 const el=(t,x,c)=>{const e=document.createElement(t);e.textContent=x;if(c)e.className=c;return e};
 const T={'Token refresh fix':'96K','Review of the runner plan':'31K','Web console cleanup':'58K','Phone page plan':'120K','Scan results, slice 3':'74K','Login page fix':'29K'};
@@ -212,9 +216,12 @@ if(e.metaKey||e.ctrlKey||e.shiftKey){e.preventDefault();m.setRangeText('\n',m.se
 if(phone.matches)return;
 e.preventDefault();$('f').requestSubmit()};
 $('f').onsubmit=e=>{e.preventDefault();const v=$('msg').value.trim();if(!v)return;R[cur].t.push(['you',v],['c','Mock-up only','In the real page, my answer would appear here.']);$('msg').value='';grow();show();$('talk').lastElementChild.scrollIntoView({block:'nearest'})};
-const V=[[0,2,'Neon started a review of the runner plan',''],[0,12,'GitHub Actions failed: test 4','bad'],[0,18,'Luna started round 2 of the token refresh fix',''],[3,41,'Login page fix checked live','ok'],[0,56,'Web console cleanup landed','ok'],[2,74,'Claude asks: should the scan resume?','bad'],[1,95,'Phone page plan written','ok']];
+const V=[[2,1,'P0: scan results open without a login','crit'],[0,2,'Neon started a review of the runner plan',''],[0,12,'GitHub Actions failed: test 4','bad'],[0,18,'Luna started round 2 of the token refresh fix',''],[3,41,'Login page fix checked live','ok'],[0,56,'Web console cleanup landed','ok'],[2,74,'Claude asks: should the scan resume?','bad'],[1,95,'Phone page plan written','ok']];
 const lane=h=>{const s=el('span','');if(h)s.setAttribute('aria-hidden','true');s.append(...V.map(v=>{const b=el('button','',v[3]);b.type='button';if(h)b.tabIndex=-1;b.append(el('time',at(new Date(now.getTime()-v[1]*6e4),hm)),R[v[0]].n+': '+v[2]);b.onclick=()=>{cur=v[0];sel.clear();show();$('talk').scrollTop=0};return b}));return s};
 $('run').append(lane(),lane(1));
+const K=V.filter(v=>v[3]==='crit'),seen=()=>{$('crit').classList.add('seen');$('run').classList.add('seen')};
+$('crit').hidden=!K.length;$('crit').textContent=K.length+' critical';$('crit').onclick=()=>{cur=K[0][0];sel.clear();show();$('talk').scrollTop=0;seen()};
+document.querySelectorAll('#run .crit').forEach(b=>b.addEventListener('click',seen));
 $('stop').onclick=()=>{const o=$('ev').classList.toggle('off');$('stop').textContent=o?'Play':'Pause';$('stop').setAttribute('aria-pressed',o)};
 show();
 }

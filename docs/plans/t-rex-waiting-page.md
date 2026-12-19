@@ -291,6 +291,13 @@ Look approved, operator, 2026-12-19: "that's what I want" (mock-up version `1797
 - December has no JavaScript and the page reloads every 30 seconds, which would start the bar again each time: one full pass takes exactly one reload period, with as many events as fit. No Pause button then; it stops under the pointer.
 - Child B3 (data), child C (view).
 
+**Critical events (operator, 2026-12-19):** "if P0, P1 or any critial events happen they should be red and blinking. this can get operator's attention"
+
+- The event is white on red and blinks; a badge "N critical" that does not move blinks at the left of the bar, because the event itself scrolls away. Ordinary failures stay red text without blinking.
+- Blinking is the background, once a second (never more than 3 times a second, a seizure risk), the text stays readable. Pause stops it; with "reduce motion" it is steady red.
+- Claude's choices, to confirm: (1) critical = an open P0 or P1, a live system that is down, a leaked secret, a failed security check; (2) a tap on the event or the badge opens the repo and stops the blinking for that event, it stays red until it is solved; a new critical event blinks again.
+- December, without JavaScript: a tap cannot be remembered, so it blinks while the event is open and no fix is running, else steady red.
+
 ## Voice input: the Hex keyboard (DECIDED, operator, 2026-12-18)
 
 "can we have voice input next to send?"; then "iPad and Phone has hex (good keyboard voice inpu). woder if we can integrate with
