@@ -95,6 +95,7 @@ The text input is a scope change: a page that can write to a Claude session can 
 - The middle part is split (operator, same day: "part of the screen for pipelines but we still need to have the other part to interact with you. so I when I saw red, I can ask you to check"): pipelines on top, at most about half the height and scrolling on their own; the conversation and the input box below.
 - The lower part always belongs to one repo, named above the conversation and in an "About" list at the input box. Tapping a pipeline's repo name switches it. A message goes only to the repo named there.
 - Each pipeline has "Ask Claude". When a step or CI is red it reads, for example, "CI is red: ask Claude to check"; a tap switches to that repo and fills in the message, and the operator still presses Send. It never replaces text already typed.
+- When the step is red because it waits for the operator, the link reads "Answer the question" and opens that card, with nothing filled in.
 - Agent status is grouped by repo. The promote card shows only with one repo.
 - December: pipelines on top, the chosen repo's cards below, no input. January: conversation, "Ask Claude" and input.
 - The choice is in the address (`/?repos=a,b`), so it can be bookmarked and needs no JavaScript in December. Unknown names are ignored and not repeated on the page.
