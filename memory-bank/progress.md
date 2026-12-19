@@ -248,3 +248,6 @@
 - 2026-12-19 — Codex login fix verified, worktree commit `d1a20ec6`; operator "yes" to the two extra test files (`test_webhook_agent_env.py`, `test_webhook_ask_readonly_kubeconfig.py`).
 - 2026-12-19 — Hostinger c2 round 1: code matches the spec except `[::1]` in `_vault_resolve_app_api_url`; about half of the 18 tests missing; round 2 running.
 - 2026-12-19 — operator "yes": ideas rows for grouping Slack operations under `/k3dm`, then the webhook split in two steps.
+- 2026-12-19 — Codex login fix LANDED `ccc3863d`, offline_tested mark; CR-E2 waits for the hub update.
+- 2026-12-19 — Hostinger c2 VERIFIED by Claude, worktree commits `e9aa1dd1` + `1b383fe5`, NOT landed: 222 bats (bash 5), 140 pytest, 27/27 planted faults red. bash 3.2: 107 fail on the existing `declare -A` at `vault.sh:37` (k3d-manager needs bash 4+).
+- 2026-12-19 — Hostinger live step 1 (operator, from m4 with `-i ~/.ssh/hostinger`): no `/etc/rancher/k3s/config.yaml`. k3s source at v1.36.5+k3s1 (`pkg/configfilearg/parser.go`): list flags on the command line are appended to the file's values. Step 2 (create the file with `tls-san: host.k3d.internal`, restart k3s) given to the operator, not confirmed yet. After it: Claude reads the certificate names, then land c2, hub-deploy, refresh, E2 checks, 6443 rule last.
