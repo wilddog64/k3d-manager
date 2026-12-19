@@ -295,3 +295,4 @@
 - 2026-12-19 — Operator approved AU-E1..E3 ("aproved"): ArgoCD patch v3.5.13 to Luna, `argocd-image-patch-luna`.
 - 2026-12-19 — Operator approved PT-E1 ("yes"): timing test fix to Luna, `papercut-timing-luna`. Next question: B5-E1.
 - 2026-12-19 — Operator approved B5-E1 ("approved"): t-rex page B5 to Luna, `trex-waiting-page-b5-luna`. Builds running: 3 (limit). Next question: BL-E1 (builds after B5).
+- 2026-12-19 — Operator approved BL-E1 ("approved"): t-rex page B2b starts after B5 has landed. Next question: CR-BE1, CR-BE2 (CVE rescan B).
