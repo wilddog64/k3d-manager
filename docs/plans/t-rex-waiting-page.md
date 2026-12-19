@@ -38,7 +38,7 @@ One read-only page, opened from the iPhone's Home Screen over Tailscale. It show
 
 | Child | Repo | Content | Dates |
 |---|---|---|---|
-| A | k3d-manager | Questions from chat: a small command records a question (text, options, suggestion, why the operator) and closes it when answered; stable ids; one card per dispatch; CI running state | Dec 20-21 |
+| A (`docs/plans/t-rex-waiting-page-child-a-questions-and-ids.md`) | k3d-manager | Questions from chat: a small command records a question (text, options, suggestion, why the operator) and closes it when answered; stable ids; one card per dispatch; CI running state | Dec 20-21 |
 | B | k3d-manager, t-rex | Proof line: checks approved, faults caught, CI, landed. Fields absent from the record read "no record", never a pass | Dec 22-24 |
 | C | t-rex | The page: server, layout, reader check, start at login | Dec 25-27 |
 | D | k3d-manager | One alert per new item. First to be dropped if late | Dec 28 |
@@ -69,14 +69,22 @@ Operator, 2026-12-18: "can we see agent commucation in brief?" So each agent row
 - Only finished rounds have text. A running agent shows its last instruction and how long it has run.
 - Belongs to child B (data) and child C (view).
 
-The text input is a scope change: a page that can write to a Claude session can make it run commands on m4, so it is no longer read-only and needs its own threat model, login step and review. Proposed split, not approved:
+The text input is a scope change: a page that can write to a Claude session can make it run commands on m4, so it is no longer read-only and needs its own threat model, login step and review. Split approved, operator 2026-12-18: "sounds good":
 
 - December: the same three-part layout, read-only. The middle shows what waits on the operator for the chosen repo, with Claude's recorded questions.
 - January: Claude's full responses and the text input, together with the pane work.
 
+## Images (operator, 2026-12-18)
+
+"when I paste the image to phone Claude app, I can see the actual image but from cli I can only see [image N]. so can t-rex redner actual image?"
+
+- On the page: yes, a browser shows images natively. It comes with Claude's full responses in January, since an image belongs to a conversation. An image sent from the phone was saved on m4 under `~/.claude/uploads/<session>/` (seen 2026-12-18). Where an image pasted into the CLI is kept is not checked.
+- Limits for the spec: only image files of the shown conversation, PNG, JPEG, GIF or WebP by content, a size cap, location data removed, never SVG, and the same reader check as the page.
+- In the terminal: possible only when the terminal has an image protocol (Kitty, iTerm2 or Sixel). A pane running Claude Code would still show `[Image N]`, because Claude Code writes that text. Decide with the panes.
+
 ## Open questions (operator, one at a time)
 
-1. Layout: the operator answered the first mock-up with a sketch (below). Open: is the sketch the target, with the text input in January?
+1. Layout: ANSWERED 2026-12-18 "sounds good": the sketch is the target, read-only in December, full responses and text input in January.
 2. Who can open it. Recommended: only the operator's own login; tagged servers are refused.
 3. Where alerts go. Recommended: the Slack channel used today, title only, at most one per item.
 4. Version and base. Recommended: t-rex v0.0.3 from `main`, so the page does not wait for the unfinished panes on `v0.0.2`. The 2026-12-11 answer put the browser view in v0.0.6, so this changes it.
