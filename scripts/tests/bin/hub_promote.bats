@@ -436,7 +436,7 @@ REF: $C_SHA"
 @test "rollback names a commit that another clone put on deploy/hub" {
   _seed_abc_rollback
   second_clone="$BATS_TEST_TMPDIR/second-clone"
-  "$REAL_GIT_PATH" clone -q --single-branch --branch k3d-manager-v1.43.15 "$ORIGIN" "$second_clone"
+  "$REAL_GIT_PATH" clone -q --no-local --single-branch --branch k3d-manager-v1.43.15 "$ORIGIN" "$second_clone"
   [[ "$second_clone/" == "$BATS_TEST_TMPDIR/"* ]]
   [ -f "$second_clone/.git/config" ]
   [ "$("$REAL_GIT_PATH" -C "$second_clone" remote get-url origin)" = "$ORIGIN" ]
@@ -458,10 +458,11 @@ REF: $C_SHA"
   [ "$(git -C "$ORIGIN" rev-parse refs/heads/deploy/hub)" = "$D_SHA" ]
 
   fresh_work="$BATS_TEST_TMPDIR/fresh-work"
-  "$REAL_GIT_PATH" clone -q --single-branch --branch k3d-manager-v1.43.15 "$ORIGIN" "$fresh_work"
+  "$REAL_GIT_PATH" clone -q --no-local --single-branch --branch k3d-manager-v1.43.15 "$ORIGIN" "$fresh_work"
   [[ "$fresh_work/" == "$BATS_TEST_TMPDIR/"* ]]
   [ -f "$fresh_work/.git/config" ]
   [ "$("$REAL_GIT_PATH" -C "$fresh_work" remote get-url origin)" = "$ORIGIN" ]
+  "$REAL_GIT_PATH" -C "$fresh_work" config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'
   "$REAL_GIT_PATH" -C "$fresh_work" config user.name 'Hub promote fresh clone'
   "$REAL_GIT_PATH" -C "$fresh_work" config user.email 'hub-promote-fresh@example.invalid'
   "$REAL_GIT_PATH" -C "$fresh_work" checkout -q --detach "$C_SHA"
