@@ -10,8 +10,8 @@
 
 ## Symptom
 
-2026-12-18 after close the page showed `38,437.38 ▼ 8,743.37 (-18.53%)`, `昨收 47,180.75`. The 12/17 candle on the same
-chart closes near 38,280, so the day was up slightly, not down 18.53%. Arrow and colour are wrong too.
+2026-12-18 after close the page showed `38,437.38 ▼ 8,743.37 (-18.53%)`, `昨收 47,180.75`. The TAIEX dashboard on
+the same site lists the 12/17 close as 38,267.23, so the correct header is `▲ 170.15 (0.44%)`, `昨收 38,267.23`. Arrow and colour are wrong too.
 
 ## Cause
 
