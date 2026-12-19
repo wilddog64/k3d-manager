@@ -282,6 +282,7 @@ Part of child E (terminal app) and, for the browser, after web console part B.
 Hand drawing with "Can we add this beneath input box": a bar across the full width, under the input and agent status, with "status" crossed out and "events" written, as a 跑馬燈 (ticker). In the mock-up since 2026-12-19.
 
 Operator, same day, on the first mock-up: "I want to add one more row so the event bar is right below input box". So it is its own row in the middle column: input, events, then the "Enter sends" hint. This replaces the full width of the drawing.
+Look approved, operator, 2026-12-19: "that's what I want" (mock-up version `1797684086-ef8b`).
 
 - Newest first, about the last ten events of all repos: time, repo, one short line. Red for a failure or a question, green for landed, live or finished. A tap opens that repo.
 - It stops under the pointer, with keyboard focus and with Pause. With "reduce motion" set on the device it stands still and can be swiped. On the phone it stays at the bottom edge, under the input.

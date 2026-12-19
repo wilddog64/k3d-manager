@@ -235,3 +235,4 @@
 - 2026-12-19 — t-rex B2 round 1 verified by Claude: NOT landable, 7 confirmed bugs (tasks not filtered by project, exit 0 shown as failed, started task shown as waiting, review order, parent lookup, ts type, details) and token tests. Round 2 (fixes + tests 1-5) with Luna; round 3 = tests 6-10.
 - 2026-12-19 — operator sketch: events ticker at the bottom of the t-rex page; in the mock-up and docs/plans/t-rex-waiting-page.md ("Events bar"); data B3, view C. t-rex B2 round 3 running.
 - 2026-12-19 — t-rex mock-up: events bar moved right below the input box (middle column), operator request.
+- 2026-12-19 — operator approved the events bar look ("that's what I want").
