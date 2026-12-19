@@ -16,3 +16,11 @@ failed Slack send is retried on the next invocation. This command checks CI only
 
 If a source cannot be read, the queue shows `unknown` for that source with only the error class. This tool does not
 edit repositories, dispatches, pull requests, or the operator's tmux configuration.
+
+## Questions asked in chat
+
+Record an open question with `bin/k3dm-question add --project PROJECT --title TEXT [--suggest TEXT] [--why TEXT]`, list
+questions with `bin/k3dm-question list` (or `list --json`), and remove one after it is answered with
+`bin/k3dm-question close ID`. Questions are kept in
+`${XDG_STATE_HOME:-$HOME/.local/state}/k3d-manager/waiting/questions.json`. Answers are never stored. Secrets must not be
+put in a question; credential-shaped text is filtered as a safeguard.

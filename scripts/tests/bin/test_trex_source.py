@@ -9,9 +9,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 
 
-def harness(tmp_path, dispatch_rows=None, waiting_rows=None, dispatch_script=None, waiting_script=None):
+def harness(tmp_path, dispatch_rows=None, waiting_rows=None, dispatch_script=None, waiting_script=None, copy_pr_checks=False):
     repo = tmp_path / "repo"
     (repo / "bin").mkdir(parents=True)
+    (repo / "scripts/lib/hermes").mkdir(parents=True)
+    if copy_pr_checks:
+        shutil.copyfile(ROOT / "scripts/lib/hermes/pr_checks.py", repo / "scripts/lib/hermes/pr_checks.py")
+        init = ROOT / "scripts/lib/hermes/__init__.py"
+        if init.exists():
+            shutil.copyfile(init, repo / "scripts/lib/hermes/__init__.py")
     shutil.copyfile(ROOT / "bin/k3dm-trex-source", repo / "bin/k3dm-trex-source")
     assert (repo / "bin/k3dm-trex-source").is_file()
     (repo / "bin/k3dm-codex-dispatch").write_text(dispatch_script or "#!/usr/bin/env python3\nimport json\nprint(json.dumps(" + repr(dispatch_rows or []) + "))\n")
@@ -69,7 +75,7 @@ def test_one_failed_half_still_emits(tmp_path):
     waiting = [{"source": "ci", "status": "waiting", "action": "fix"}]
     repo = harness(tmp_path, waiting_rows=waiting, dispatch_script="#!/bin/sh\nexit 1\n")
     doc = json.loads(invoke(repo).stdout)
-    assert any(x["id"] == "waiting/0" for x in doc["items"])
+    assert any(x["id"] == "waiting/ci" for x in doc["items"])
     assert "exit 1" in next(x["title"] for x in doc["items"] if x["id"] == "source-error/dispatch")
     repo = harness(tmp_path / "timeout", waiting_script="#!/bin/sh\nsleep 5\n",
                    dispatch_script="#!/bin/sh\nsleep 2\nprintf '[]\\n'\n")
@@ -174,7 +180,7 @@ def test_trex_source_validates_and_isolates(tmp_path):
         (repo / "bin/k3dm-papercut").chmod(0o755)
         doc = json.loads(invoke(repo).stdout)
         ids = [row["id"] for row in doc["items"]]
-        assert "waiting/0" in ids and "dispatch/v1.0.0/build" in ids
+        assert "waiting/ci" in ids and "dispatch/v1.0.0/build" in ids
         if succeeds:
             assert group["id"] in ids and "source-error/papercut" not in ids
         else:
@@ -197,6 +203,123 @@ def test_trex_source_validates_and_isolates(tmp_path):
     (repo / "bin/k3dm-papercut").chmod(0o755)
     missing_library = json.loads(invoke(repo).stdout)
     missing_ids = [row["id"] for row in missing_library["items"]]
-    assert "source-error/papercut" in missing_ids and "waiting/0" in missing_ids and "dispatch/v1.0.0/build" in missing_ids
+    assert "source-error/papercut" in missing_ids and "waiting/ci" in missing_ids and "dispatch/v1.0.0/build" in missing_ids
     source = (ROOT / "bin/k3dm-trex-source").read_text()
     assert all(name not in source for name in ("k3dm-papercut-pull", "osascript", "ssh"))
+
+
+# agent-audit: allow assert-removed spec item 16 replaces the positional id waiting/0 with waiting/ci; each assertion is kept
+BASE_KEYS = {"id", "parent", "kind", "state", "blocked_kind", "title", "project", "agent", "detail", "since_ts", "progress"}
+
+
+def _run_trex(tmp_path, dispatch=None, waiting=None, dispatch_script=None, copy_pr_checks=False):
+    repo = harness(tmp_path, dispatch or [], waiting or [], dispatch_script=dispatch_script,
+                   copy_pr_checks=copy_pr_checks)
+    result = invoke(repo)
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)["items"]
+
+
+def test_waiting_ids_do_not_move(tmp_path):
+    waiting = [
+        {"source": "ci", "status": "waiting", "branch": "release", "action": "red CI"},
+        {"source": "prs", "status": "waiting", "repo": "owner/project", "number": 4, "action": "merge"},
+        {"source": "questions", "status": "waiting", "id": "abcdef123456", "project": "project",
+         "action": "choose", "suggest": "A", "why": "because", "since_ts": 1},
+    ]
+    first = _run_trex(tmp_path / "first", waiting=waiting)
+    second = _run_trex(tmp_path / "second", waiting=waiting[1:])
+    by_id = lambda rows: {row["id"]: row for row in rows}
+    a, b = by_id(first), by_id(second)
+    assert a["waiting/pr/owner/project/4"]["id"] == b["waiting/pr/owner/project/4"]["id"]
+    assert a["waiting/question/abcdef123456"]["id"] == b["waiting/question/abcdef123456"]["id"]
+    assert not any(__import__("re").fullmatch(r"waiting/[0-9]+", row["id"]) for row in first + second)
+
+
+def test_projects_filled(tmp_path):
+    items = _run_trex(tmp_path, waiting=[
+        {"source": "ci", "status": "waiting", "branch": "release", "action": "red"},
+        {"source": "prs", "status": "waiting", "repo": "owner/project", "number": 1, "action": "merge"},
+        {"source": "prs", "status": "unknown", "repo": "owner/name", "action": "unknown"},
+        {"source": "prs", "status": "unknown", "action": "unknown"},
+        {"source": "dispatches", "status": "ok", "version": "v1.0.0", "slug": "already-done", "action": "skip"},
+        {"source": "questions", "status": "waiting", "id": "abcdef123456", "project": "named-project",
+         "action": "question", "suggest": None, "why": None, "since_ts": 1},
+    ])
+    rows = {row["id"]: row for row in items}
+    assert rows["waiting/ci/release"]["project"] == "k3d-manager"
+    assert rows["waiting/pr/owner/project/1"]["project"] == "project"
+    assert rows["waiting/prs-unknown/owner/name"]["project"] == "name"
+    assert rows["waiting/question/abcdef123456"]["project"] == "named-project"
+    assert rows["waiting/unknown/prs"]["project"] is None
+    assert not any(row["detail"] == "dispatches" for row in items)
+
+
+def test_finished_build_shows_once(tmp_path):
+    slug = "build-one"
+    dispatch = [{"version": "v1.2.3", "slug": slug, "project": "k3d-manager", "role": "", "agent": "codex",
+                 "exited": True, "exit_rc": 0, "last_event": "codex_exit", "started_ts": 1}]
+    wait = {"source": "dispatches", "status": "waiting", "version": "v1.2.3", "slug": slug, "action": "land or abandon"}
+    items = _run_trex(tmp_path / "a", dispatch, [wait])
+    matches = [item for item in items if slug in item["id"] or slug in item["title"]]
+    assert len(matches) == 1 and matches[0]["state"] == "blocked" and matches[0]["blocked_kind"] == "review"
+    assert "awaiting land" in matches[0]["detail"]
+    refused = [dict(dispatch[0], last_event="land_refused")]
+    refused_items = _run_trex(tmp_path / "b", refused, [wait])
+    matches = [item for item in refused_items if slug in item["id"] or slug in item["title"]]
+    assert len(matches) == 1 and matches[0]["detail"] == "land refused"
+    no_open = _run_trex(tmp_path / "c", waiting=[dict(wait, version="v9.9.9")])
+    assert len([row for row in no_open if row["id"].startswith("waiting/dispatch/")]) == 1
+    failed_half = _run_trex(tmp_path / "d", waiting=[wait], dispatch_script="#!/bin/sh\nexit 1\n")
+    assert any(row["id"].startswith("waiting/dispatch/") for row in failed_half)
+    empty_wait = dict(wait, version="")
+    empty_run = [dict(dispatch[0], version="")]
+    empty_items = _run_trex(tmp_path / "e", empty_run, [empty_wait])
+    assert any(row["id"].startswith("dispatch//") and row["state"] == "done" for row in empty_items)
+    assert any(row["id"].startswith("waiting/dispatch/") for row in empty_items)
+
+
+def test_ci_run_states(tmp_path):
+    def ci(checks):
+        return {"source": "ci", "status": "ok", "branch": "release", "checks": checks}
+    items = _run_trex(tmp_path / "working", waiting=[ci([{"state": "in_progress"}, {"state": "success"}])], copy_pr_checks=True)
+    row = next(item for item in items if item["id"] == "ci/release")
+    assert row["state"] == "working" and row["detail"] == "1 of 2 checks still running"
+    items = _run_trex(tmp_path / "done", waiting=[ci([{"state": "success"}, {"state": "success"}])], copy_pr_checks=True)
+    row = next(item for item in items if item["id"] == "ci/release")
+    assert row["state"] == "done" and row["detail"] == "2 checks passed"
+    items = _run_trex(tmp_path / "unclear", waiting=[ci([{"state": "cancelled"}])], copy_pr_checks=True)
+    row = next(item for item in items if item["id"] == "ci/release")
+    assert row["state"] == "idle" and row["detail"] == "no clear result"
+    assert not any(item["id"].startswith("ci/") for item in _run_trex(tmp_path / "none", waiting=[ci([])], copy_pr_checks=True))
+    items = _run_trex(tmp_path / "fallback", waiting=[ci([{"state": "in_progress"}, {"state": "success"}])])
+    assert next(item for item in items if item["id"] == "ci/release")["state"] == "working"
+
+
+def test_question_item_shape(tmp_path):
+    items = _run_trex(tmp_path, dispatch=[{"version": "v1", "slug": "run", "role": "", "exited": False,
+                                           "last_event": "start"}], waiting=[
+        {"source": "ci", "status": "ok", "branch": "release", "checks": [{"state": "success"}]},
+        {"source": "ci", "status": "waiting", "branch": "red", "action": "fix"},
+        {"source": "questions", "status": "waiting", "id": "abcdef123456", "project": "repo",
+         "action": "question", "suggest": 3, "why": "reason", "since_ts": 1},
+    ])
+    question = next(row for row in items if row["id"].startswith("waiting/question/"))
+    assert set(question) == BASE_KEYS | {"suggest", "why"}
+    assert question["kind"] == "attention" and question["state"] == "blocked"
+    assert question["blocked_kind"] == "question" and question["detail"] == "Question from Claude"
+    assert question["suggest"] is None
+    assert all(set(row) == BASE_KEYS for row in items if row is not question)
+
+
+def test_duplicate_ids_and_cap(tmp_path):
+    duplicates = [{"source": "ci", "status": "waiting", "branch": "red", "action": "fix"}] * 2
+    assert len(_run_trex(tmp_path / "dupes", waiting=duplicates)) == 1
+    dispatch = [{"version": "v1", "slug": str(index), "role": "", "exited": False,
+                 "last_event": "start"} for index in range(600)]
+    waiting = [{"source": "questions", "status": "waiting", "id": "abcdef123456", "project": "repo",
+                "action": "keep me", "suggest": None, "why": None, "since_ts": 1}]
+    items = _run_trex(tmp_path / "cap", dispatch, waiting)
+    assert len(items) == 500 and len({row["id"] for row in items}) == 500
+    assert any(row["id"] == "waiting/question/abcdef123456" for row in items)
+    assert items[-1]["id"] == "waiting/question/abcdef123456"

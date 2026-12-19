@@ -18,6 +18,17 @@ FIXTURES = ROOT / "scripts/tests/fixtures/waiting"
 ENTRY = ROOT / "bin/k3dm-waiting"
 
 
+@pytest.fixture(autouse=True)
+def _scratch_state(monkeypatch, tmp_path):
+    home = tmp_path / "home"
+    state = tmp_path / "state"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("XDG_STATE_HOME", str(state))
+    store = state / "k3d-manager/waiting/questions.json"
+    assert store.is_relative_to(tmp_path)
+
+
 def _ledger_root(tmp_path, fixture="ledger-real.jsonl"):
     root = tmp_path / "worktrees"
     root.mkdir()
@@ -220,6 +231,23 @@ def test_collect_render_has_three_exact_next_steps(monkeypatch, tmp_path):
     ]
 
 
+def test_questions_rows_and_offline(monkeypatch, tmp_path):
+    from chat_questions import add
+    add("repo", "older question", now=1)
+    add("repo", "newer question", now=2)
+    rows = queue.collect(offline=True)
+    questions = [row for row in rows if row["source"] == "questions"]
+    assert [row["action"] for row in questions] == ["older question", "newer question"]
+    assert set(questions[0]) == {"source", "status", "id", "project", "action", "suggest", "why", "since_ts"}
+    assert queue.render(rows).endswith("questions:\n- older question\n- newer question")
+    store = tmp_path / "state/k3d-manager/waiting/questions.json"
+    store.parent.mkdir(parents=True, exist_ok=True)
+    store.write_text("broken", encoding="utf-8")
+    damaged = queue.collect(offline=True)
+    assert any(row["source"] == "questions" and row["status"] == "unknown" for row in damaged)
+    assert any(row["source"] == "dispatches" for row in damaged)
+
+
 @pytest.mark.parametrize("fixture", ["check-runs-real-cancelled-882f516b.json",
                                       "check-runs-derived-failed-then-passed.json"])
 def test_notify_does_not_send_cancelled_or_superseded_failed_attempt(monkeypatch, tmp_path, fixture):
@@ -287,10 +315,14 @@ def _make_cli_sandbox(tmp_path):
     repo = scratch / "repo"
     (repo / "bin").mkdir(parents=True)
     (repo / "scripts/lib/hermes").mkdir(parents=True)
+    (repo / "scripts/lib/webhook").mkdir(parents=True)
     (repo / "scripts/etc").mkdir(parents=True)
     shutil.copyfile(ENTRY, repo / "bin/k3dm-waiting")
     (repo / "bin/k3dm-waiting").chmod(0o755)
     shutil.copyfile(ROOT / "scripts/lib/waiting_queue.py", repo / "scripts/lib/waiting_queue.py")
+    shutil.copyfile(ROOT / "scripts/lib/chat_questions.py", repo / "scripts/lib/chat_questions.py")
+    shutil.copyfile(ROOT / "scripts/lib/webhook/__init__.py", repo / "scripts/lib/webhook/__init__.py")
+    shutil.copyfile(ROOT / "scripts/lib/webhook/redact.py", repo / "scripts/lib/webhook/redact.py")
     shutil.copyfile(ROOT / "scripts/lib/hermes/pr_checks.py", repo / "scripts/lib/hermes/pr_checks.py")
     shutil.copyfile(ROOT / "scripts/etc/projects.list", repo / "scripts/etc/projects.list")
     assert (repo / "bin/k3dm-waiting").is_file()

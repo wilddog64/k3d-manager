@@ -242,7 +242,7 @@ def notify(branch=None, script_dir=None):
 
 def collect(offline=False, branch=None):
     items = []
-    sources = (("ci", lambda: ci(branch)), ("dispatches", dispatches), ("prs", prs))
+    sources = (("ci", lambda: ci(branch)), ("dispatches", dispatches), ("prs", prs), ("questions", questions))
     for name, source in sources:
         if offline and name in ("ci", "prs"):
             items.append({"source": name, "status": "skipped"})
@@ -261,4 +261,16 @@ def render(items):
         lines.append(f"{name}:")
         group = [item for item in items if item["source"] == name]
         lines.extend(f"- {item.get('action', item['status'])}" for item in group)
+    group = [item for item in items if item["source"] == "questions"]
+    if group:
+        lines.append("questions:")
+        lines.extend(f"- {item.get('action', item['status'])}" for item in group)
     return "\n".join(lines)
+
+
+def questions():
+    import chat_questions
+    return [{"source": "questions", "status": "waiting", "id": row["id"],
+             "project": row["project"], "action": row["title"], "suggest": row["suggest"],
+             "why": row["why"], "since_ts": row["since_ts"]}
+            for row in sorted(chat_questions.load(), key=lambda row: row["since_ts"])]
