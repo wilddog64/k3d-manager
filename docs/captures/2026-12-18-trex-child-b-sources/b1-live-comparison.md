@@ -1,3 +1,9 @@
+artifact: bin/k3dm-trex-projects at 6fee068b (run from 17663b63)
+environment: m4, operator account, 2026-12-18 20:15 and 20:41 PST
+command: tool output compared with git ls-remote and gh check-runs for each clone's origin
+rc: 0
+---
+
 # B1 live comparison, m4: bin/k3dm-trex-projects against git ls-remote and gh
 
 ```
