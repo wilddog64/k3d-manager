@@ -1,3 +1,5 @@
+- 2026-12-18 ~17:53 PST — t-rex child A LIVE-VERIFIED (dd17c4c1): 35 tests, pre-fix red, nine mutants caught, live check with two real questions. Claude now records each open question with `bin/k3dm-question`. Next: child B spec (data).
+- 2026-12-18 ~17:53 PST — t-rex pipeline steps now Plan, Review, Approve, Code, Build (GitHub Actions), Promote, Deploy (ArgoCD), Live; a read-only ArgoCD source for m4 is owed.
 - 2026-12-18 ~17:46 PST — t-rex mock-up: link is public on purpose (operator shares it with friends); the private project is replaced by `sample-app`; sample content only.
 - 2026-12-18 ~17:43 PST — t-rex: timestamp and 5-hour/weekly limit resets in the banner (plan and repo mock-up); source proven: the status line cache on m4. Hosted mock-up not updated: its link is now public, operator to decide.
 - 2026-12-18 ~17:39 PST — t-rex child A: Luna round 1 NOT accepted (tests 10-15 missing, tests 3-6 incomplete, 4 adapter defects, 3 of them reproduced); round 2 sent with each test named. Nothing landed.

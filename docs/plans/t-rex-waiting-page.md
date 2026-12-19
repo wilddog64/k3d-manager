@@ -218,7 +218,12 @@ Part of child E (terminal app) and, for the browser, after web console part B.
 
 "so can we also add a status bar to show each project's moving?"
 
-- Seven steps: Plan, Review, Approve, Build, Test, Land, Live. Small bars in the repo list. Above the middle part they are drawn as a pipeline (operator, same day: "can we make it display as a pipeline steps?"): circles joined by a line, a check mark when done, a thick ring for the present step, a red "!" when it waits on the operator, empty when still to come. Steps, never a percentage.
+- Eight steps: Plan, Review, Approve, Code, Build, Promote, Deploy, Live (operator, same day: "so we use GitHub Action for build/test and I think Build node can show that ... we also have ArgoCD for deployment that are not in the pipeline"; "promote happen before live, right?"; this replaces the first seven).
+  - **Code:** a worker writes it, Claude checks it and it lands. **Build:** GitHub Actions on the exact landed commit or a later one that contains it; green, running or red with the failed job. **Promote:** the operator's decision. **Deploy:** ArgoCD has the promoted commit, synced and healthy. **Live:** checked on the running system.
+  - Hover or tap on a step says what it is and its state.
+  - A repo without ArgoCD or without a promote shows those steps as "not used", never as done.
+  - Build source: the `ci` rows of child A for k3d-manager; other repos to add. Deploy source to prove: m4 has no access to the hub's ArgoCD (its two kubectl contexts are the Hostinger cluster, which lists no applications, and the sandbox, unreachable; 2026-12-18). Until a read-only source exists, Deploy shows "unknown".
+  Small bars in the repo list. Above the middle part they are drawn as a pipeline (operator, same day: "can we make it display as a pipeline steps?"): circles joined by a line, a check mark when done, a thick ring for the present step, a red "!" when it waits on the operator, empty when still to come. Steps, never a percentage.
 - A repo with several tasks shows one: the one that needs the operator, else the one that moved last. The others stay in agent status.
 - Source: `bin/k3dm-codex-dispatch gate-status --json` has a ladder from `implemented` to `live_verified` per dispatched task, each `done`, `pending` or `unknown`. Plan, Review and Approve come before a dispatch and are in the spec's header only; child B reads them from there.
 - An `unknown` step is drawn as unknown, not as done. A step open for more than a day shows since when, so a stuck repo is visible.
