@@ -2,8 +2,8 @@
 
 **Status:** review brief, 2026-12-19
 **Repo / branch:** `k3d-manager`, `k3d-manager-v1.51.0`, read only
-**Intent approved:** operator, 2026-12-19
-**Intent approval words:** "YES" (operator, standing rule: spec reviews start without a separate go)
+**Intent approved:** operator, 2026-12-15
+**Intent approval words:** "next review just go to fable/neo and send intents back to me. this does not need to ask approval" (operator, 2026-12-15, standing rule for spec reviews; no separate go was asked for this one)
 **Note:** review only; the spec's own evidence intents go to the operator after this review.
 **Reviewer role:** blind, read-only; do not read other reviewers' output or `memory-bank/`; change no files
 
