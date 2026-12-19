@@ -1,3 +1,4 @@
+- 2026-12-18 ~18:05 PST — t-rex: terminal-job card (command, Copy, Open terminal via the web console, Done) in mock-up and plan; link instead of an embedded shell is recommended, operator to confirm; Keychain unlock across sessions to prove.
 - 2026-12-18 ~17:55 PST — t-rex: error hint on red (hover on Mac, tap on phone, at most 6 filtered log lines) in mock-up and plan; CI log source to prove before the child B spec.
 - 2026-12-18 ~17:45 PST — t-rex: multi-repo view split (pipelines on top, conversation below, "ask Claude to check" on red) in mock-up and plan.
 - 2026-12-18 ~17:35 PST — t-rex: several repos at once (checkboxes, "Show all", pipelines stacked) in mock-up and plan, child C.

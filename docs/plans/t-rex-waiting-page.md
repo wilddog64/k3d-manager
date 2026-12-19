@@ -112,6 +112,20 @@ The text input is a scope change: a page that can write to a Claude session can 
 - Sources to prove before the spec: failed CI lines through `gh` for the exact commit (fetched once per failed run and kept, not on every refresh), and `land-test.log` or the worker's exit code for dispatches. Without a trace the box says "no details recorded".
 - December, without JavaScript: the same box with CSS hover and a fold-out on touch. Child B (data), child C (view).
 
+## Terminal jobs (operator, 2026-12-18)
+
+"but there are still a ot things need to be done from ssh session, like unlock keychain. so can we build that tty interavyion in t-rex?"
+
+Recommended by Claude, not yet confirmed by the operator: t-rex shows the job and opens the web console; it does not contain a terminal.
+
+- A terminal job is a card with the machine, the exact command, "Open terminal", "Copy command" and "Done". The command is shown, never run by the page or typed into the terminal for the operator.
+- "Open terminal" links to the [web console](v1.45.0-web-console-ssh-behind-cloudflare-access.md) in a new tab. Its login (Cloudflare Access, then TOTP) stays as it is. Part A is live, part C is verified offline, part B still needs captures C3 and C13 and its spec. Until B is live the button is absent and "Copy command" stays, for use in the operator's own ssh session.
+- Reason: a shell inside t-rex would put full control of m4 behind the page's single Tailscale check and need a second login gate, review and idle lock that the web console already has. It would also need JavaScript on a page that has none in December.
+- Passwords are typed only at the terminal's own prompt, never in the page or its message box, so they never reach Claude or a log.
+- "Done" is a claim: Claude checks the result where it can, by exit code only, before closing the item.
+- Proof owed: whether unlocking the Keychain in the web console also unlocks it for Claude's own session on m4. Captures C7 and C16 recorded exit codes only and do not answer this. If it does not, the command must be run in Claude's session.
+- December: card with "Copy command" (child B data, child C view). "Open terminal" follows web console part B.
+
 ## Decision cards with buttons (operator, 2026-12-18: "sure")
 
 - December: the card shows the question, what was found and the suggestion; the operator answers in chat.
