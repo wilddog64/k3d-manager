@@ -2,6 +2,7 @@
 
 **Status:** DRAFT — direction approved by the operator 2026-12-14; planning starts 2026-12-17 after 14:00 PST
 **Approval:** operator, 2026-12-14: "Yes", to: plan this version on Thursday and pause the panes
+**Layout and order:** operator, 2026-12-18: "yes", to "Should I plan the t-rex page for iPhone first, with a wider iPad layout, and leave panes until January?"
 **Target:** in daily use by 2026-12-31
 **Repo:** t-rex (private), source side in k3d-manager
 
