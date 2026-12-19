@@ -15,6 +15,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,
 header{grid-column:1/-1;background:var(--top);color:var(--topink);padding:12px 20px;display:flex;flex-wrap:wrap;gap:2px 18px;align-items:baseline}
 h1{font-size:24px;line-height:1.2;margin:0}
 header p{margin:0;font-size:15px}
+#coord{margin-left:auto}
 nav,aside{background:var(--side);overflow-y:auto}
 nav{border-right:1px solid var(--line)}
 aside{border-left:1px solid var(--line);padding:0 18px 20px}
@@ -70,6 +71,7 @@ nav h2{display:none}
 nav button{flex:none;width:auto;border-bottom:0;border-right:1px solid var(--line);padding:8px 16px}
 #talk{padding:4px 18px 16px;overflow:visible}
 #move{padding:12px 18px 10px}
+#coord{margin-left:0;width:100%}
 .big i{font-size:11.5px;letter-spacing:-.02em}nav button{min-width:132px}
 form{padding:12px 18px;position:sticky;bottom:0;background:var(--bg)}
 main{display:block}
@@ -78,7 +80,7 @@ aside{border:0;border-top:1px solid var(--line)}
 </style>
 </head>
 <body>
-<header><h1>T-Rex Command Center</h1><p id="sum">3 things need you</p></header>
+<header><h1>T-Rex Command Center</h1><p id="sum">3 things need you</p><p id="coord"><b>Claude Opus 5.5</b> 410K tokens, week 5% used</p></header>
 <nav aria-label="Repositories"><h2>Repo</h2><div id="repos"></div></nav>
 <main>
 <div id="move"></div>
@@ -95,6 +97,7 @@ const R=[
 {n:'tw-stock',v:'v0.0.21',w:['Live chart header fix',7,'Finished today'],s:'Quiet',t:[['c','Next: live check on Sunday at 17:05','The chart header fix is live. One small label problem waits for Sunday.']],a:[['Luna','Live chart header fix','Landed, checked live','ok',[['Claude','The header shows the wrong closing price. Fix it.'],['Luna','Fixed, 317 tests pass.']]]],p:['Yes, waiting for you','ok','2 commits ahead of the live site',[['CI passed','ok'],['No work still landing','ok'],['No open P0 or P1 bug','ok']]]}];
 const $=i=>document.getElementById(i);
 const el=(t,x,c)=>{const e=document.createElement(t);e.textContent=x;if(c)e.className=c;return e};
+const T={'Token refresh fix':'96K','Review of the runner plan':'31K','Web console cleanup':'58K','Phone page plan':'120K','Scan results, slice 3':'74K','Live chart header fix':'29K'};
 let cur=0;
 const S=['Plan','Review','Approve','Build','Test','Land','Live'];
 const bar=(w,big)=>{const b=el('span','','bar'+(big?' big':''));b.setAttribute('role','img');b.setAttribute('aria-label','Step '+w[1]+' of 7: '+S[w[1]-1]);
@@ -104,7 +107,7 @@ const show=()=>{
 $('repos').replaceChildren(...R.map((r,i)=>{const b=el('button',r.n);if(r.v)b.append(el('span',' - '+r.v,'ver'));b.type='button';b.setAttribute('aria-pressed',i===cur);b.append(el('small',S[r.w[1]-1]+(r.s==='Quiet'?'':', '+r.s)),bar(r.w));b.onclick=()=>{cur=i;show()};return b}));
 const w=R[cur].w;$('move').replaceChildren(el('b',w[0]),el('span',w[2],w[3]?'bad':'soft'),bar(w,1));
 $('talk').replaceChildren(...R[cur].t.flatMap(bubble));
-$('agents').replaceChildren(...R[cur].a.map((a,i)=>{const d=el('div','');d.append(el('b',a[1]),el('p',a[0]+'. '+a[2],a[3]));if(a[4]){const t=el('details','');t.append(el('summary',a[4].length+(a[4].length>1?' messages':' message')),...a[4].map(m=>{const q=el('p','');q.append(el('strong',m[0]+': '),m[1]);return q}));if(!i&&innerWidth>860)t.open=true;d.append(t)}return d}));
+$('agents').replaceChildren(...R[cur].a.map((a,i)=>{const d=el('div','');d.append(el('b',a[1]),el('p',a[0]+'. '+a[2],a[3]));if(T[a[1]])d.append(el('p',T[a[1]]+' tokens'));if(a[4]){const t=el('details','');t.append(el('summary',a[4].length+(a[4].length>1?' messages':' message')),...a[4].map(m=>{const q=el('p','');q.append(el('strong',m[0]+': '),m[1]);return q}));if(!i&&innerWidth>860)t.open=true;d.append(t)}return d}));
 const q=R[cur].p,d=el('div',''),u=el('ul','');d.append(el('b',q[0],q[1]),el('p',q[2]));u.append(...q[3].map(x=>el('li',x[0],x[1])));d.append(u);$('promo').replaceChildren(d);
 };
 const m=$('msg'),phone=matchMedia('(hover:none) and (max-width:600px)');

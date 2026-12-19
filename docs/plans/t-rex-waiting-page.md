@@ -87,6 +87,17 @@ The text input is a scope change: a page that can write to a Claude session can 
 - Later: **the page can also start a deploy. ANSWERED 2026-12-18 "B"** (after the drawings at https://claude.ai/artifact/Tz9y5CSkh5QPGs8zuVvVbP, private). It is the last step: after the January security review and after the input box has proven safe. Each deploy asks for a confirmation that names the repo, the commits and the place. It goes through the existing promote and deploy commands and their checks, never around them. It gets its own plan and threat model.
 - Operator, 2026-12-18: "mostly like we can do the same from slack". So Slack and the page share one path: both only create the same approval request (`promote-request`, plan `docs/plans/v1.51.0-remote-promote-3a-cloud-request-card.md`), and the same checks run after it. Build it for Slack first; before the page's button is planned, ask whether it is still wanted.
 
+## Tokens per model (operator, 2026-12-18)
+
+"if we can provide token consumption for each model on the top banner"; then "top for coordnator like you. other can be on show on the agent status"
+
+- Banner: the coordinator only: model, tokens today, share of the weekly limit used. Yellow at 70%, red at 80%, as in `docs/plans/t-rex-v0.0.5-usage-source.md`.
+- Agent status: each worker's own tokens on its row, for that task.
+- Tokens mean new input plus output. Text read again from the cache is not counted: today Luna's runs show 74.6 million input tokens, of which 74.1 million came from the cache.
+- Sources: workers from the dispatch ledger (`codex_usage` with `model`, `input`, `cached_input`, `output`; `agent_usage` with `input_tokens` and `output_tokens`, cache separate, and no model name, which is on the `start` event). They are written when a round ends, so a running round shows "not counted yet". Coordinator: numbers only, from Claude's session files; where the weekly share can be read from is not proven yet.
+- The page receives counts, model names and percentages only. A missing source says "no data", never zero.
+- Child B (data), child C (view).
+
 ## Version next to the repo (operator, 2026-12-18)
 
 "can show the version next to the project. i.e. k3d-manager - v1.51.0"
