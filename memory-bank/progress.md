@@ -221,3 +221,4 @@
 - 2026-12-19 — t-rex B2 spec rev 2: Neon READY WITH FIXES (10 findings, 4 blocking) folded in; intents B2-E1/B2-E2 asked.
 - 2026-12-19 — t-rex B2 intents approved (operator "apporved both"); Luna `trex-waiting-page-b2-luna` dispatched. Operator order: P0 Hostinger, then Slack admin bug (operator: "I think this should be P0"), then the other three P1; trial of Gemini Helium.
 - 2026-12-19 — operator: Slack admin bug is P0; order: Hostinger c2, Slack, then the other P1s. c2 spec rev 4 (lines re-read), Neon + Helium (first trial) review it blind. Slack: simpler fix proposed (admin commands only as slash commands) instead of the card; operator decides.
+- 2026-12-19 — Slack P0: operator "yes" to slash commands only; spec `docs/bugs/2026-12-19-slack-admin-commands-only-as-slash-commands.md` rev 1 (change tried on a scratch copy: 40 old cases to adapt), child 2 card superseded; Neon + Helium review started.

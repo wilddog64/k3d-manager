@@ -7,7 +7,7 @@
 **Introducing change reviewed:** unknown
 **Triage:** fix now → v1.50.0 — operator, groom 2026-12-13 ("go with your suggestion")
 **Branch:** k3d-manager-v1.51.0
-**Waiting on:** operator decision — since 2026-12-19
+**Waiting on:** dispatch — since 2026-12-19
 **Classified:** P1 by Fable, 2026-12-12 (Neon quota exhausted until ~03:04Z; doc-only read). Noted: drops to P2 for the main path if Slack sets `bot_id` on user-token app posts; the Hostinger no-confirm path stays either way.
 **Prior art:** `docs/bugs/2026-10-18-slack-thread-broadcast-reply-silently-ignored.md` (grep: `_slack_message_is_command_candidate`) — read, different root cause (broadcast subtype); `docs/plans/v1.47.0-slack-agent-dispatch-a3-hub-parser-claim.md` (grep: `bot_id`) — read, about the Worker relay, not authorship; `make find-similar-docs` not run
 
@@ -125,7 +125,7 @@ Child 1 lands first and alone. Children 3 (slash commands) and 4 (agent commands
 
 No Neon finding was rejected. New findings from the scratch-copy proof are listed in child 1 (open questions and the proof log).
 
-## Simpler alternative to child 2 (Claude, 2026-12-19, proposed; operator decides)
+## Simpler alternative to child 2 (Claude, 2026-12-19; operator: "yes"; spec `docs/bugs/2026-12-19-slack-admin-commands-only-as-slash-commands.md`)
 
 Admin commands run only as a real slash command; the same words in a plain message or thread reply run nothing and answer
 "type it as a slash command". All of them already have one: `workers/slack-relay/index.js:31-48` maps `/cluster-up`, `/cluster-down`,

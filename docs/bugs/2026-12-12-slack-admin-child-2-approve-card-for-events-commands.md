@@ -1,12 +1,11 @@
 # Child 2 (rev 3): Approve card for a few durable-system Slack commands
 
-**Status:** OPEN — spec drafted, not dispatched, NOT PROVEN (security track)
+**Status:** SUPERSEDED — 2026-12-19 by `docs/bugs/2026-12-19-slack-admin-commands-only-as-slash-commands.md` (operator "yes" to slash commands only); never dispatched
 **Priority:** P0 (operator, 2026-12-19: "I think this should be P0 if any app can run as admin"; before: P1, child 2 of the bug `docs/bugs/2026-12-12-slack-bot-runs-admin-commands-from-any-app-posting-as-operator.md`)
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
 **Triage:** fix now → v1.50.0 — operator, groom 2026-12-13 ("go with your suggestion")
-**Waiting on:** operator decision — since 2026-12-19
 **Dispatch gate:** after child 1 lands and the intent is approved
 **Prior art:** the parent doc (rev 2 held this child) — read, same root cause
 
