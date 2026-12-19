@@ -294,3 +294,4 @@
 - 2026-12-19 — CVE rescan child A: CI green on `f1dc5f93`. Child B rev 4 after Neon (2 blocking, taken); intents CR-BE1, CR-BE2 to the operator. Open approvals in order: AU-E1..E3, PT-E1, B5-E1, BL-E1, CR-BE1/2, t-rex rev 11; then the Hostinger ArgoCD decision.
 - 2026-12-19 — Operator approved AU-E1..E3 ("aproved"): ArgoCD patch v3.5.13 to Luna, `argocd-image-patch-luna`.
 - 2026-12-19 — Operator approved PT-E1 ("yes"): timing test fix to Luna, `papercut-timing-luna`. Next question: B5-E1.
+- 2026-12-19 — Operator approved B5-E1 ("approved"): t-rex page B5 to Luna, `trex-waiting-page-b5-luna`. Builds running: 3 (limit). Next question: BL-E1 (builds after B5).

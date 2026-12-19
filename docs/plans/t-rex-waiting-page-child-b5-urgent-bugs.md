@@ -1,12 +1,13 @@
 # t-rex waiting page, child B5: open P0 and P1 bugs per repo
 
-**Status:** DRAFT rev 2 — 2026-12-19 (Claude); Neon's review folded in (`docs/reviews/2026-12-19-trex-page-child-b5-neon.md`); intents pending
+**Status:** READY rev 2 — 2026-12-19 (Claude); Neon's review folded in (`docs/reviews/2026-12-19-trex-page-child-b5-neon.md`); intent approved 2026-12-19, dispatched
 **Parent:** `docs/plans/t-rex-waiting-page.md` ("Open P0 and P1 bugs on the page"; enabling work; no release slot)
 **Repo / branch:** `k3d-manager`, `k3d-manager-v1.51.0`; base = that branch's head
 **Worker:** Luna via `bin/k3dm-codex-dispatch`; **Verifier:** Claude
 **Risk:** low (read-only, local files only, no network call, no new process, no file written)
 **Prior art:** children B1 and B2 (same module and tests); `scripts/lib/urgent_bugs.py` (session start), `scripts/lib/hermes/urgent_bug_reminder.py` (Slack)
-**Intent approved:** pending
+**Intent approval words:** "approved" (operator, 2026-12-19, to "Do you approve this check for the urgent bugs on the t-rex page, so Luna can start building it?"; B5-E1)
+**Intent approved:** operator, 2026-12-19
 
 ## Goal
 
