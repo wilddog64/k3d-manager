@@ -12,6 +12,7 @@ from pathlib import Path
 
 from chat_questions import clean
 from hermes import pr_checks
+import trex_steps
 
 SHA = re.compile(r"^[0-9a-f]{40}$")
 REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
@@ -253,13 +254,17 @@ def _read_place(place, runner, deadline):
     return output if SHA.fullmatch(output) else None
 
 
-def _read_ledger(path, names):
+def _read_ledger(path, names, events=None):
     try:
         grouped = {}
-        for line in path.read_text(encoding="utf-8").splitlines():
-            event = json.loads(line)
-            if not isinstance(event, dict):
-                raise ValueError
+        if events is None:
+            events = []
+            for line in path.read_text(encoding="utf-8").splitlines():
+                event = json.loads(line)
+                if not isinstance(event, dict):
+                    raise ValueError
+                events.append(event)
+        for event in events:
             key = (event.get("version"), event.get("slug"))
             grouped.setdefault(key, []).append(event)
         statuses = {name: {"fail": False, "running": 0} for name in names}
@@ -492,7 +497,19 @@ def collect(runner=_run, now=None, offline=False, deadline=None):
         if held and not offline:
             _write_cache(cache_path, entries)
 
-        ledger, ledger_ok = _read_ledger(Path(os.environ.get("K3DM_WORKTREE_ROOT", Path.home() / ".local/share/k3d-manager/worktrees")) / "ledger.jsonl", names)
+        ledger_path = Path(os.environ.get("K3DM_WORKTREE_ROOT", Path.home() / ".local/share/k3d-manager/worktrees")) / "ledger.jsonl"
+        try:
+            ledger_events = []
+            for line in ledger_path.read_text(encoding="utf-8").splitlines():
+                event = json.loads(line)
+                if not isinstance(event, dict):
+                    raise ValueError
+                ledger_events.append(event)
+            ledger_read_ok = True
+        except (OSError, UnicodeError, ValueError, TypeError):
+            ledger_events, ledger_read_ok = [], False
+        ledger, ledger_ok = _read_ledger(ledger_path, names, ledger_events) if ledger_read_ok else (
+            {name: {"fail": False, "running": 0} for name in names}, False)
         bug_states, bugs_ok = _read_bugs(root / "docs/bugs", names)
         output = []
         for repo in repos:
@@ -521,6 +538,35 @@ def collect(runner=_run, now=None, offline=False, deadline=None):
             checks = _check_rows(ci, {**ledger.get(name, {"fail": False, "running": 0}), "known": ledger_ok},
                                  {"fail": bug_states.get(name, False), "known": bugs_ok})
             promote = _promote(head, commit, ahead, places_ok, spec is not None, checks)
+            task = None
+            task_read = "ok" if ledger_read_ok else "unknown"
+            if ledger_read_ok:
+                try:
+                    local_runner = _limited_runner(runner, deadline, 12)
+                    pair_cache = {}
+                    def contains(base, candidate):
+                        if not SHA.fullmatch(base or "") or not SHA.fullmatch(candidate or ""):
+                            return "unknown"
+                        key = (base, candidate)
+                        if key in pair_cache:
+                            return pair_cache[key]
+                        if len(pair_cache) >= 4:
+                            return "unknown"
+                        try:
+                            value = local_runner(["git", "-C", str(repo["path"]), "rev-list", "--count",
+                                                 f"{base}..{candidate}"], 12,
+                                                env=_env())
+                            value = value.strip()
+                            result = "yes" if value == "0" else "no" if re.fullmatch(r"[1-9][0-9]*", value) else "unknown"
+                        except Exception:
+                            result = "unknown"
+                        pair_cache[key] = result
+                        return result
+                    place_info = ({"kind": spec[1], "commit": commit} if spec else None)
+                    task = trex_steps.collect(ledger_events, name, root, head, ci, place_info, places_ok,
+                                              {"state": promote, "checks": checks}, contains, now)
+                except Exception:
+                    task, task_read = None, "unknown"
             place_rows = []
             if spec:
                 place_rows.append({"place": clean(spec[0], 100),
@@ -533,7 +579,8 @@ def collect(runner=_run, now=None, offline=False, deadline=None):
                                                    "passed": ci.get("passed"), "total": ci.get("total")},
                            "places": place_rows,
                            "promote": {"state": promote, "ahead": ahead, "checks": checks},
-                           "checked_ts": refs_row.get("time") if refs_row else None})
+                           "checked_ts": refs_row.get("time") if refs_row else None,
+                           "task": task, "task_read": task_read})
         return output
     finally:
         lock.close()

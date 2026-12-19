@@ -23,6 +23,8 @@ edit repositories, dispatches, pull requests, or the operator's tmux configurati
 
 The command caches remote answers under the k3d-manager state directory. Run it with `--offline` to use only cached answers. `hub-ref` places follow the cached remote refs; the configured `demo-host` place is read from the kgi-vm at most once every ten minutes. Promote state combines CI, finished build dispatches, and open P0/P1 bugs.
 
+Each repo also reports the selected dispatch task and its plan, review, approval, code, build, promote, deploy, and live steps. A step is `unknown` when its evidence is missing, unreadable, invalid, or cannot be checked from this local clone; `waiting` means the plan explicitly awaits an operator decision or promotion is ready for the operator.
+
 ## Questions asked in chat
 
 Record an open question with `bin/k3dm-question add --project PROJECT --title TEXT [--suggest TEXT] [--why TEXT]`, list

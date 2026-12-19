@@ -353,6 +353,7 @@ def test_source_document_keeps_items(tmp_path):
     (library / "webhook").mkdir(parents=True)
     (library / "hermes").mkdir(parents=True, exist_ok=True)
     shutil.copyfile(ROOT / "scripts/lib/trex_projects.py", library / "trex_projects.py")
+    shutil.copyfile(ROOT / "scripts/lib/trex_steps.py", library / "trex_steps.py")
     shutil.copyfile(ROOT / "scripts/lib/chat_questions.py", library / "chat_questions.py")
     shutil.copyfile(ROOT / "scripts/lib/webhook/redact.py", library / "webhook/redact.py")
     shutil.copyfile(ROOT / "scripts/lib/hermes/pr_checks.py", library / "hermes/pr_checks.py")

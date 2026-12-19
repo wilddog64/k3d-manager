@@ -704,6 +704,7 @@ def test_place_is_asked_once(world_factory, tmp_path, monkeypatch):
         directory.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(ROOT / "bin/k3dm-trex-projects", cli_bin / "k3dm-trex-projects")
     for source, destination in (("scripts/lib/trex_projects.py", library / "trex_projects.py"),
+                                ("scripts/lib/trex_steps.py", library / "trex_steps.py"),
                                 ("scripts/lib/chat_questions.py", library / "chat_questions.py"),
                                 ("scripts/lib/hermes/pr_checks.py", library / "hermes/pr_checks.py"),
                                 ("scripts/lib/hermes/__init__.py", library / "hermes/__init__.py"),
@@ -764,3 +765,18 @@ def test_place_is_asked_once(world_factory, tmp_path, monkeypatch):
             except ProcessLookupError:
                 pass
     assert count.read_text().splitlines() == ["call"]
+
+
+@pytest.mark.parametrize("ledger_case", ["missing", "damaged line", "null object"],
+                         ids=["ledger-missing", "ledger-damaged", "ledger-null"])
+def test_unreadable_ledger_marks_task_unknown(world_factory, ledger_case):
+    w = world_factory()
+    if ledger_case == "missing":
+        w["ledger"].unlink()
+    elif ledger_case == "damaged line":
+        w["ledger"].write_text("not json\n", encoding="utf-8")
+    else:
+        w["ledger"].write_text("null\n", encoding="utf-8")
+    row = by_name(run(w, offline=True))["demo"]
+    assert row["task"] is None
+    assert row["task_read"] == "unknown"
