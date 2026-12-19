@@ -139,7 +139,7 @@ Decided (operator, same day): "I actually like both: one for web cnsole, the oth
 
 "for tty interaction, I am think about gemini's way. the request happen at console but can hand over to operator for input. I wonder if this is possible?"
 
-Possible; design recommended by Claude, operator to confirm the safety rule.
+Possible; the fixed list is confirmed, with only the Keychain unlock on it (operator, same day: "probably just keychain. some of other commands, we can always build sudo list to allow them to be execute via that way, right?").
 
 1. Claude starts the command in a held terminal (dtach or tmux, the operator's January choice; the probe used dtach). It stops at its prompt.
 2. The card reads "Waiting for your input", with the command and "Take over".
@@ -155,7 +155,9 @@ Rules:
 - The holder starts the command from the list entry, not from text Claude supplies, and the card shows that entry.
 - Claude reads the exit code only; the terminal's output is not recorded or sent to Claude. The holder's socket is private to the operator (mode 0600, directory 0700).
 - A prompt nobody answers ends after 30 minutes and the card says so.
-- `sudo` is not on the first list; it needs its own decision.
+- `sudo` is not on the first list. Commands can be added later, one at a time, each by one of two ways:
+  - **Handover with `sudo`:** the operator types the password every time (`sudo -k` first, so no earlier login is reused). For anything that changes the machine.
+  - **A sudoers entry without a password:** no prompt and no handover, so any agent running as the operator can run it at any time. Only for harmless, read-only commands: exact path and arguments, no wildcards, root-owned file in a root-owned directory. Each entry is the operator's decision and is installed by the operator.
 
 Part of child E (terminal app) and, for the browser, after web console part B.
 
