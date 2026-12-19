@@ -24,6 +24,9 @@ setup() {
   [ "$status" -eq 0 ]
   [[ "$output" == *"--tls-san host.k3d.internal"* ]] || false
   [[ "$output" == *"--k3s-version v1.36.5+k3s1"* ]] || false
+  HOSTINGER_K3S_VERSION=v9.9.9+k3s1 run _hostinger_k3sup_install srv.example ubuntu /tmp/key
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"--k3s-version v9.9.9+k3s1"* ]] || false
 }
 
 @test "port wait fails closed and succeeds when nc answers" {
