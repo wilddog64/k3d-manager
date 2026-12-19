@@ -24,10 +24,29 @@ and ended with "Sources: none".
 
 Workaround: ask with the exact priority, "how many P1 bugs in v1.51.0".
 
+## Chinese questions are never counted (operator, Slack, 2026-12-18 about 19:45 PST)
+
+`ask-docs 這個版本有多少個bugs?` and `ask-docs v1.51.0有多少個bug?` went to the document search. The replies were in Traditional
+Chinese and admitted that they had no number, but cited old plans. Run on m4 against `bug_count.match()`:
+
+| Question | count word | "bug" found | version found | result |
+|---|---|---|---|---|
+| `how many bugs in v1.51.0?` (control) | yes | yes | yes | counted |
+| `v1.51.0有多少個bug?` | no | **no** | **no** | search |
+| `v1.51.0 有多少個 bug ?` | no | yes | yes | search |
+| `count bugs v1.51.0有多少` | yes | yes | **no** | **counts all releases** |
+
+3. Only English count words are known.
+4. The patterns use `\b`. In Python a Chinese character is a word character, so there is no word boundary between it and `bug` or
+   `v1.51.0` when they touch. English words next to Chinese are not found, and in the last row the release is dropped silently.
+5. Bold text is shown with its asterisks (`*7 個 bugs*（…`): Slack did not render it where the bold touches a full-width character.
+
 ## Fix options (for triage)
 
 - Item 2 is already planned: `docs/plans/v1.52.0-bug-count-query-translation.md` (counted-doc sources).
 - Item 1 is **not** covered by that plan as written: this question matches the present matcher, and the plan asks the model only when
   the matcher misses. It is the same class as its "P2 and P3" amendment (a wrong answer, not a fall-through). Noted in the plan
   as a case to cover: `match()` returns None when a priority word other than `P0` to `P3` is present.
+- Items 3 and 4 also break that plan's gate (item 2 there needs `_BUG_RE` and an English count word), so it would not help Chinese as
+  written. Boundaries on ASCII letters and digits only, for example `(?<![A-Za-z0-9])bugs?(?![A-Za-z0-9])`, fix item 4.
 - Small step before that, without new matcher words: say "Counted all priorities" when none was recognised.
