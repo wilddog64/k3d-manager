@@ -95,6 +95,14 @@ The text input is a scope change: a page that can write to a Claude session can 
 - Claude's choice, not yet confirmed: on the iPhone's on-screen keyboard, which has no Cmd key, Return starts a new line and the Send button sends.
 - "By default" means a setting may change it later; none is planned now.
 
+## Multiplexer or dtach only? (operator, 2026-12-18; open)
+
+"I am wondering if we need to support tmux like multiplexsor or we just use dtach only"
+
+- Claude's recommendation: dtach only. It keeps a session alive when the connection drops; switching and viewing side by side come from the page's repo list and browser tabs. The earlier rule stands: t-rex does not depend on tmux.
+- The pane server on t-rex `v0.0.2` is a multiplexer of our own, with five review blockers still open on its next part. Recommended: leave it paused and decide in January, after the page has been in daily use.
+- dtach keeps no scrollback. The page should take Claude's responses from the session's saved conversation, not from the screen. How the input box reaches a running session is a January question, to be proven first.
+
 ## Images (operator, 2026-12-18)
 
 "when I paste the image to phone Claude app, I can see the actual image but from cli I can only see [image N]. so can t-rex redner actual image?"
