@@ -1199,7 +1199,10 @@ PY
   grep -F 'Quota limits.memory used/hard: 512Mi / 3Gi' "${TEST_ROOT}/status.out"
   grep -F 'get resourcequota -n dev-hub -o json' "${CALL_LOG}"
   grep -F '/resolved/vcluster list -n dev-hub --output json' "${CALL_LOG}"
-  if grep -Eq 'apply|create|delete|patch|replace' "${CALL_LOG}"; then return 1; fi
+  local host_calls="${TEST_ROOT}/host-calls.log"
+  CALLS_ROOT="${TEST_ROOT}" python3 -c 'import os, sys; sys.stdout.write(sys.stdin.read().replace(os.environ["CALLS_ROOT"], ""))' <"${CALL_LOG}" >"${host_calls}"
+  [ -s "${host_calls}" ]
+  if grep -Eq 'apply|create|delete|patch|replace' "${host_calls}"; then return 1; fi
 }
 
 @test "N1 dev-hub sync applies dashboards only through the child kubeconfig" {
