@@ -216,3 +216,4 @@
 - 2026-12-18 20:14 PST — t-rex B1 LANDED `6fee068b` (rounds 1-3 Luna): `bin/k3dm-trex-projects`, `projects` key in the t-rex source. Offline mark recorded; live run on m4 7.1 s, six repos. Live mark after CI on the pushed head is compared.
 - 2026-12-18 — v1.52.0 bug-count plan changed (operator "yes"): matcher answers only when every word is understood, English and Chinese count questions go to the model, unreadable gives no number. Acceptance/intents still missing.
 - 2026-12-18 20:41 PST — t-rex B1 LIVE-VERIFIED (CI 7/7, six of six repos match GitHub; marks recorded). Next: B2 spec (steps and error lines).
+- 2026-12-18 — t-rex B2: step sources measured (captures README); open question recorded: when does a task first appear in the step bar (suggest: at its first review or build).

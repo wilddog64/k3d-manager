@@ -21,3 +21,15 @@ rc: 0 except where stated
 | agy answers | no `last-message.md`; the answer is the JSON key `response` in `agy.log` | Read it there |
 | Limits | `five_hour` 16%, `seven_day` 10% in the status line cache | Usable |
 | ArgoCD on the hub | NOT PROVEN. Hermes reads it with `argocd app list` through argocd.3ai-talk.org and a get-only account (`scripts/lib/hermes/sensors.py:464`). The Keychain item `k3dm-hermes-argocd-token` exists on m4 (presence check only); this shell has no Keychain access. ssh to m5 stopped at host key verification and was not forced | Deploy shows "unknown" until proven |
+
+## Sources for the eight steps (B2), m4, 2026-12-18 about 20:50 PST, ledger of the last 14 days
+
+| Step | Result | Consequence |
+|---|---|---|
+| All | `gate-status --json` needs `--slug`; 0.08 s per task | Choose the task from the ledger first, then one call; or read the ledger directly as B1 does |
+| Plan, Approve | 187 build starts, 187 with a spec that can be read and has a Status line; 178 with `**Intent approved:**`, 9 with neither that nor `**Approval:**` | Usable; for the 9 Approve reads "no record", never done |
+| Review | 146 review starts, all with a parent, but only 75 parents are exactly a build's slug (`trex-waiting-page-b1` against `trex-waiting-page-b1-luna`) | Match also `slug` = parent plus `-<suffix>`; otherwise "no record" |
+| Code | 143 lands, all with a commit, all with the `offline_tested` mark | Usable |
+| Deploy, Live | 20 of 143 landed tasks have a `deployed` mark, 69 `live_verified` | A missing mark means "not recorded", not failed |
+| Trap | B1 itself: `independently_verified` is `pending` and `next_action` is `verify` although it is `live_verified`; a `verify` event is rarely written | Do not use `next_action` or that field |
+| Before a dispatch | No ledger entry exists while a plan is only being written | Operator question below |
