@@ -296,3 +296,4 @@
 - 2026-12-19 — Operator approved PT-E1 ("yes"): timing test fix to Luna, `papercut-timing-luna`. Next question: B5-E1.
 - 2026-12-19 — Operator approved B5-E1 ("approved"): t-rex page B5 to Luna, `trex-waiting-page-b5-luna`. Builds running: 3 (limit). Next question: BL-E1 (builds after B5).
 - 2026-12-19 — Operator approved BL-E1 ("approved"): t-rex page B2b starts after B5 has landed. Next question: CR-BE1, CR-BE2 (CVE rescan B).
+- 2026-12-19 — Operator approved CR-BE1, CR-BE2 ("approved"): CVE rescan B starts at the next free build slot (before t-rex B2b, which waits for B5). Next question: t-rex v0.0.2 rev 11 intents, child 2b-1a first.
