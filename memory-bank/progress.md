@@ -275,3 +275,4 @@
 - 2026-12-19 — New P1 (operator "approved"): hub Argo CD v3.5.5 lacks security fixes, one crash needs no login; fix = image v3.5.13 on chart 10.10.5, spec `docs/bugs/2026-12-19-hub-argocd-lacks-security-fixes-since-v3-5-5.md`, Neon `review-argocd-patch-neon`, then intents AU-E1..E3.
 - 2026-12-19 — Operator: automate Argo CD upgrades with no downtime, "let's do A" (one tap before each upgrade): `docs/plans/argocd-ha-zero-downtime-upgrade.md` amended (A5 port-forward gap, A6 daily advisory check, A7 approval card); security track, after the patch.
 - 2026-12-19 — CVE re-scan child A rev 4: Neon's 7 findings folded in; intents CR-AE1/CR-AE2 to the operator.
+- 2026-12-19 — CVE re-scan child A: CR-AE1/CR-AE2 "approved" (operator); dispatched to Luna as `cve-rescan-a-luna`.
