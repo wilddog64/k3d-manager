@@ -25,6 +25,8 @@ The command caches remote answers under the k3d-manager state directory. Run it 
 
 Each repo also reports the selected dispatch task and its plan, review, approval, code, build, promote, deploy, and live steps. A step is `unknown` when its evidence is missing, unreadable, invalid, or cannot be checked from this local clone; `waiting` means the plan explicitly awaits an operator decision or promotion is ready for the operator.
 
+Each repo also reports `bugs`: open P0/P1 files with age, waiting word, and fix state; `more` counts additional urgent bugs beyond the 30 shown, and `no_priority` counts open files without a valid priority. `resolved` lists closed P0/P1 bugs whose build landed in the last day. `read` and `resolved_read` are `unknown` when their source could not be read.
+
 ## Questions asked in chat
 
 Record an open question with `bin/k3dm-question add --project PROJECT --title TEXT [--suggest TEXT] [--why TEXT]`, list

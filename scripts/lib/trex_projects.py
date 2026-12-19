@@ -13,6 +13,7 @@ from pathlib import Path
 from chat_questions import clean
 from hermes import pr_checks
 import trex_steps
+import trex_bugs
 
 SHA = re.compile(r"^[0-9a-f]{40}$")
 REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
@@ -511,6 +512,8 @@ def collect(runner=_run, now=None, offline=False, deadline=None):
         ledger, ledger_ok = _read_ledger(ledger_path, names, ledger_events) if ledger_read_ok else (
             {name: {"fail": False, "running": 0} for name in names}, False)
         bug_states, bugs_ok = _read_bugs(root / "docs/bugs", names)
+        bug_facts, _ = trex_bugs.collect(root, names, ledger_events if ledger_read_ok else None,
+                                         os.environ.get("K3DM_WORKTREE_ROOT", Path.home() / ".local/share/k3d-manager/worktrees"), now)
         output = []
         for repo in repos:
             name = repo["name"]
@@ -580,7 +583,7 @@ def collect(runner=_run, now=None, offline=False, deadline=None):
                            "places": place_rows,
                            "promote": {"state": promote, "ahead": ahead, "checks": checks},
                            "checked_ts": refs_row.get("time") if refs_row else None,
-                           "task": task, "task_read": task_read})
+                           "task": task, "task_read": task_read, "bugs": bug_facts[name]})
         return output
     finally:
         lock.close()

@@ -705,8 +705,11 @@ def test_place_is_asked_once(world_factory, tmp_path, monkeypatch):
     shutil.copyfile(ROOT / "bin/k3dm-trex-projects", cli_bin / "k3dm-trex-projects")
     for source, destination in (("scripts/lib/trex_projects.py", library / "trex_projects.py"),
                                 ("scripts/lib/trex_steps.py", library / "trex_steps.py"),
+                                ("scripts/lib/trex_bugs.py", library / "trex_bugs.py"),
+                                ("scripts/lib/urgent_bugs.py", library / "urgent_bugs.py"),
                                 ("scripts/lib/chat_questions.py", library / "chat_questions.py"),
                                 ("scripts/lib/hermes/pr_checks.py", library / "hermes/pr_checks.py"),
+                                ("scripts/lib/hermes/prior_art.py", library / "hermes/prior_art.py"),
                                 ("scripts/lib/hermes/__init__.py", library / "hermes/__init__.py"),
                                 ("scripts/lib/webhook/redact.py", library / "webhook/redact.py")):
         shutil.copyfile(ROOT / source, destination)

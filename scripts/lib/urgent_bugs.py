@@ -26,14 +26,13 @@ def _header(text):
     return "\n".join(lines)
 
 
-def parse_urgent_bug(name, text, today):
-    """Parse the safe, shared fields used by the session hook and Hermes reminder."""
+def parse_bug(name, text, today):
+    """Parse shared bug fields, including whether the bug is closed."""
     from hermes import prior_art
 
     header = _header(text)
     status = prior_art._status_value(text)
-    if status and prior_art._CLOSED_RE.search(status):
-        return None
+    closed = bool(status and prior_art._CLOSED_RE.search(status))
     priority_match = prior_art._PRIORITY_RE.search(header)
     priority = priority_match.group(1).upper() if priority_match else None
     try:
@@ -48,7 +47,15 @@ def parse_urgent_bug(name, text, today):
         has_line = any(line.startswith("**Waiting on:**") for line in header.splitlines())
         waiting = "invalid" if has_line else "not stated"
     safe_name = name if _SAFE_NAME.fullmatch(name) else "<unsafe file name>"
-    return {"name": safe_name, "priority": priority, "age": age, "waiting": waiting}
+    return {"name": safe_name, "priority": priority, "age": age, "waiting": waiting, "closed": closed}
+
+
+def parse_urgent_bug(name, text, today):
+    """Parse the safe, shared fields used by the session hook and Hermes reminder."""
+    parsed = parse_bug(name, text, today)
+    if parsed["closed"]:
+        return None
+    return {key: value for key, value in parsed.items() if key != "closed"}
 
 
 def _bugs(root, today, prior_art):
@@ -79,54 +86,75 @@ def _bugs(root, today, prior_art):
     return docs, missing
 
 
-def _fix_states(root, rows, worktree_root, docs):
+def fix_states(root, rows, worktree_root, docs):
     states = {doc["path"]: [] for doc in docs}
     if rows is None:
-        return {key: "fix state unknown" for key in states}
+        return {key: {"state": "unknown", "slug": None} for key in states}
     if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
-        return {key: "fix state unknown" for key in states}
+        return {key: {"state": "unknown", "slug": None} for key in states}
     if any(not isinstance(row.get("exited"), bool) for row in rows):
-        return {key: "fix state unknown" for key in states}
+        return {key: {"state": "unknown", "slug": None} for key in states}
     for row in rows:
         if row.get("role", "") not in ("", "build"):
             continue
         version, slug = row.get("version"), row.get("slug")
-        if not isinstance(version, str) or not isinstance(slug, str) or not _SAFE_PART.fullmatch(version) or not _SAFE_PART.fullmatch(slug) or version in (".", "..") or slug in (".", ".."):
+        targets = spec_targets(root, worktree_root, version, slug)
+        if targets is None:
             continue
-        spec_pointer = Path(worktree_root) / version / f"{slug}.run" / "spec"
-        try:
-            spec_path = spec_pointer.read_text(encoding="utf-8").strip()
-            spec = (Path(root) / spec_path).resolve()
-            relative_spec = spec.relative_to(Path(root).resolve()).as_posix()
-            content = spec.read_text(encoding="utf-8")
-        except (OSError, ValueError):
-            continue
+        relative_spec, named_bugs = targets
         state = _build_state(row, slug)
         for doc in docs:
             if relative_spec == doc["path"]:
                 states[doc["path"]].append((row["exited"] is False, state))
-        header = _header(content)
-        targets = {
-            name
-            for match in _FIELD_RE.finditer(header)
-            for name in _BUG_NAME_RE.findall(match.group(2))
-        }
         for doc in docs:
             if doc["name"] == "<unsafe file name>":
                 continue
-            if doc["name"] in targets:
+            if doc["path"].rsplit("/", 1)[-1] in named_bugs:
                 states[doc["path"]].append((row["exited"] is False, state))
     result = {}
     for key, matches in states.items():
         active = [state for running, state in matches if running]
-        result[key] = active[0] if active else (matches[0][1] if matches else "no fix in progress")
+        chosen = active[0] if active else (matches[0][1] if matches else ("none", None))
+        result[key] = {"state": chosen[0], "slug": chosen[1]}
     return result
 
 
 def _build_state(row, slug):
     if row["exited"] is False:
-        return f"build running ({slug})"
-    return f"build finished, not landed ({slug})" if row.get("exit_rc") == 0 else f"build failed ({slug})"
+        return "running", slug
+    if row.get("exit_rc") == 0:
+        return "finished", slug
+    return "failed", slug
+
+
+def spec_targets(root, worktree_root, version, slug):
+    """Return the contained spec path and bug filenames named in matching fields."""
+    if (not isinstance(version, str) or not isinstance(slug, str) or
+            not _SAFE_PART.fullmatch(version) or not _SAFE_PART.fullmatch(slug) or
+            version in (".", "..") or slug in (".", "..")):
+        return None
+    pointer = Path(worktree_root) / version / (slug + ".run") / "spec"
+    root_path = Path(root).resolve()
+    try:
+        spec_path = pointer.read_text(encoding="utf-8").strip()
+        spec = (root_path / spec_path).resolve()
+        relative_spec = spec.relative_to(root_path).as_posix()
+        content = spec.read_text(encoding="utf-8")
+    except (OSError, UnicodeError, ValueError):
+        return None
+    header = _header(content)
+    named_bugs = {name for match in _FIELD_RE.finditer(header)
+                  for name in _BUG_NAME_RE.findall(match.group(2))}
+    return relative_spec, named_bugs
+
+
+def _fix_states(root, rows, worktree_root, docs):
+    states = fix_states(root, rows, worktree_root, docs)
+    return {key: ("build running (" + value["slug"] + ")" if value["state"] == "running" else
+                  "build finished, not landed (" + value["slug"] + ")" if value["state"] == "finished" else
+                  "build failed (" + value["slug"] + ")" if value["state"] == "failed" else
+                  "fix state unknown" if value["state"] == "unknown" else "no fix in progress")
+            for key, value in states.items()}
 
 
 def render_urgent_bugs(root, dispatch_rows, worktree_root, today):

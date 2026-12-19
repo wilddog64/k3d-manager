@@ -354,9 +354,12 @@ def test_source_document_keeps_items(tmp_path):
     (library / "hermes").mkdir(parents=True, exist_ok=True)
     shutil.copyfile(ROOT / "scripts/lib/trex_projects.py", library / "trex_projects.py")
     shutil.copyfile(ROOT / "scripts/lib/trex_steps.py", library / "trex_steps.py")
+    shutil.copyfile(ROOT / "scripts/lib/trex_bugs.py", library / "trex_bugs.py")
+    shutil.copyfile(ROOT / "scripts/lib/urgent_bugs.py", library / "urgent_bugs.py")
     shutil.copyfile(ROOT / "scripts/lib/chat_questions.py", library / "chat_questions.py")
     shutil.copyfile(ROOT / "scripts/lib/webhook/redact.py", library / "webhook/redact.py")
     shutil.copyfile(ROOT / "scripts/lib/hermes/pr_checks.py", library / "hermes/pr_checks.py")
+    shutil.copyfile(ROOT / "scripts/lib/hermes/prior_art.py", library / "hermes/prior_art.py")
     shutil.copyfile(ROOT / "scripts/lib/hermes/__init__.py", library / "hermes/__init__.py")
     helper.chmod(0o755)
     missing_list = tmp_path / "missing-projects.list"
