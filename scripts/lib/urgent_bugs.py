@@ -26,6 +26,31 @@ def _header(text):
     return "\n".join(lines)
 
 
+def parse_urgent_bug(name, text, today):
+    """Parse the safe, shared fields used by the session hook and Hermes reminder."""
+    from hermes import prior_art
+
+    header = _header(text)
+    status = prior_art._status_value(text)
+    if status and prior_art._CLOSED_RE.search(status):
+        return None
+    priority_match = prior_art._PRIORITY_RE.search(header)
+    priority = priority_match.group(1).upper() if priority_match else None
+    try:
+        found = date.fromisoformat(name[:10])
+        if found.isoformat() != name[:10]:
+            raise ValueError("invalid date")
+        age = max(0, (today - found).days)
+    except ValueError:
+        age = None
+    waiting, _ = prior_art.doc_waiting_on(header)
+    if waiting not in _WAITING:
+        has_line = any(line.startswith("**Waiting on:**") for line in header.splitlines())
+        waiting = "invalid" if has_line else "not stated"
+    safe_name = name if _SAFE_NAME.fullmatch(name) else "<unsafe file name>"
+    return {"name": safe_name, "priority": priority, "age": age, "waiting": waiting}
+
+
 def _bugs(root, today, prior_art):
     docs = []
     missing = []
@@ -34,30 +59,21 @@ def _bugs(root, today, prior_art):
         raise OSError("docs/bugs is unavailable")
     for path in sorted(bug_dir.glob("*.md")):
         text = path.read_text(encoding="utf-8")
-        header = _header(text)
-        status = prior_art._status_value(text)
-        if status and prior_art._CLOSED_RE.search(status):
+        parsed = parse_urgent_bug(path.name, text, today)
+        if parsed is None:
             continue
-        match = prior_art._PRIORITY_RE.search(header)
-        priority = match.group(1).upper() if match else None
+        priority = parsed["priority"]
         if not priority:
-            missing.append(path.name if _SAFE_NAME.fullmatch(path.name) else "<unsafe file name>")
+            missing.append(parsed["name"])
             continue
-        try:
+        if parsed["age"] is None:
+            age, date_sort = "age unknown", (0, date.min)
+        else:
             found = date.fromisoformat(path.name[:10])
-            if found.isoformat() != path.name[:10]:
-                raise ValueError("invalid date")
-            days = max(0, (today - found).days)
-            age = f"{days} day" if days == 1 else f"{days} days"
+            age = f"{parsed['age']} day" if parsed["age"] == 1 else f"{parsed['age']} days"
             date_sort = (1, found)
-        except ValueError:
-            age = "age unknown"
-            date_sort = (0, date.min)
-        waiting, _ = prior_art.doc_waiting_on(header)
-        if waiting not in _WAITING:
-            waiting = "not stated" if not any(line.startswith("**Waiting on:**") for line in header.splitlines()) else "invalid"
-        docs.append({"name": path.name if _SAFE_NAME.fullmatch(path.name) else "<unsafe file name>",
-                     "priority": priority, "age": age, "sort": date_sort, "waiting": waiting,
+        docs.append({"name": parsed["name"], "priority": priority, "age": age, "sort": date_sort,
+                     "waiting": parsed["waiting"],
                      "path": path.relative_to(root).as_posix()})
     docs.sort(key=lambda item: (0 if item["priority"] == "P0" else 1, item["sort"]))
     return docs, missing

@@ -104,6 +104,7 @@ def _hermes_scratch_home(tmp_path, monkeypatch):
     monkeypatch.setenv("K3DM_HERMES_HEARTBEAT_MARKER", str(tmp_path / "heartbeat.timestamp"))
     monkeypatch.setenv("K3DM_HERMES_INVENTORY_ENABLED", "0")
     monkeypatch.setenv("K3DM_HERMES_DOCS_DRIFT_ENABLED", "0")
+    monkeypatch.setenv("K3DM_HERMES_URGENT_BUGS_ENABLED", "0")
     monkeypatch.setenv("K3DM_HERMES_INCIDENT_CAPTURE_ENABLED", "0")
     monkeypatch.setenv("K3DM_HERMES_INCIDENT_DIR", str(Path.home() / "incidents"))
     monkeypatch.setenv("K3DM_HERMES_CAPTURE_TUNNEL_LOG", str(Path.home() / "tunnel.log"))

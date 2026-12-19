@@ -193,7 +193,8 @@ whenever the bug moves, and only write what you can support: leave it out rather
 At session start, the urgent-bug check lists open P0/P1 bugs with age from the date in the filename,
 their waiting-on label, and any running build. If a P0 has no running build, Claude raises it with the
 operator before any other work (operator, 2026-12-19). Age counts from the filename date, not the
-`since` date or the last edit.
+`since` date or the last edit. Hermes posts a daily Slack reminder after 09:00 for open P0 bugs aged
+at least one day and open P1 bugs aged at least three days; failed reads are reported.
 
 <a id="status-first-word"></a>
 ### Status first word
