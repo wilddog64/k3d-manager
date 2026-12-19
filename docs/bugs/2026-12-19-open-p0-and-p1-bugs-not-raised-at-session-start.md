@@ -1,11 +1,11 @@
 # Open P0 and P1 bugs are not raised when a session starts
 
-**Status:** OPEN — fix spec rev 2, 2026-12-19 (Claude); Neon review folded in (`docs/reviews/2026-12-19-urgent-bugs-session-start-neon.md`); intents approved
+**Status:** LANDED `810b8513`, 2026-12-19; verified offline by Claude (UB-E1); UB-E2 (operator opens a new session) owed.
 **Priority:** P2 (proposed) — two P0 fixes waited 8 and 6 days; workaround: the operator asks, or Sunday's groom
 **Introduced by:** pre-existing
 **Should have been caught by:** none
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-12-19
+**Waiting on:** live check — since 2026-12-19
 **Branch:** k3d-manager-v1.51.0
 **Approval:** operator, 2026-12-19, "yes" (to "Do you want me to write the spec for that session-start check?")
 **Prior art:** slug glob in docs/bugs and docs/issues: none; `make find-similar-docs` unavailable (no Keychain access); `bin/k3dm-dispatch-metrics` shows bugs on a dashboard but starts nothing
