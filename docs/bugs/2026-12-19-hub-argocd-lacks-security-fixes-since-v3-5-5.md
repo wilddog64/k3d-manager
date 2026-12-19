@@ -1,6 +1,6 @@
 # Hub Argo CD v3.5.5 lacks the security fixes of November and December 2026
 
-**Status:** OPEN — found 2026-12-19 by Claude after the operator asked whether any Argo CD patching had started; fix spec rev 1, 2026-12-19 (Claude); blind review and intents pending
+**Status:** OPEN — found 2026-12-19 by Claude after the operator asked whether any Argo CD patching had started; fix spec rev 2, 2026-12-19 (Claude), Neon's review folded in (`docs/reviews/2026-12-19-argocd-image-patch-neon.md`); intents pending
 **Priority:** P1 (operator, 2026-12-19: "approved", to "Do you agree with P1 and v3.5.13, so I can write the upgrade plan next?") — one request without a login can crash the Argo CD server, which is public; two critical fixes of 2026-12-15 are missing, both need a login or push access
 **Introduced by:** pre-existing (chart pinned at 10.10.5 on 2026-10-25, never upgraded)
 **Should have been caught by:** none
@@ -33,21 +33,31 @@ Other fixes between 3.5.6 and 3.5.13 are not assessed one by one.
   `app.kubernetes.io/version` labels. Between v3.5.5 and v3.5.13 upstream's `manifests/` changed no CRD and no RBAC, only the image and Bitbucket host keys.
 - `argocd_upgrade` would do nothing: it compares chart versions only and answers `already at 10.10.5` (`scripts/plugins/argocd.sh:399`).
 
+- **First trial (plain helm, before the fix):** page gone about 2 s, rollback works: `docs/captures/2026-12-19-argocd-upgrade-trial/README.md`. AU-E2 repeats it with the built command.
+
 ## Change
 
-1. **`scripts/etc/argocd/vars.sh`:** `export ARGOCD_IMAGE_TAG="v3.5.13"` below the chart pin, with a comment: security override, empty means the chart's own version.
+1. **`scripts/etc/argocd/vars.sh`:** `export ARGOCD_IMAGE_TAG="${ARGOCD_IMAGE_TAG-v3.5.13}"` (no colon: a caller may set it empty) below the chart pin, with a comment: security override, empty means the chart's own version.
    By tag, not by digest: `cve-scan.sh:121` takes the version from the text after the last colon.
 2. **`scripts/plugins/argocd.sh`:**
    - `_argocd_helm_deploy_release` and `_argocd_ensure_servicemonitors` add `--set-string global.image.tag=<tag>` when `ARGOCD_IMAGE_TAG` is not empty. A value that is not
-     `vX.Y.Z` (digits) stops both before any helm call.
+     `vX.Y.Z` (digits) stops both before any helm call, and `argocd_upgrade` as its first step: one shared helper `_argocd_validate_image_tag`. In the ServiceMonitor
+     render the flag comes after `--api-versions …` (`argocd_servicemonitors_ensure.bats:53`).
    - `argocd_upgrade`: the wanted version is `ARGOCD_IMAGE_TAG`, or else `appVersion` from `helm show chart`; the running one is the image tag of `deployment/argocd-server`.
+     - `appVersion` is read without its YAML quotes. "Older" always means different **and** lower: today's `sort -V` test (`:401-402`) also refuses an equal chart.
      - `already at` only when chart **and** running version match. Same chart with another image is an upgrade.
      - A wanted version older than the running one needs `--allow-downgrade`, like an older chart.
      - An override older than the target chart's `appVersion` is refused ("remove ARGOCD_IMAGE_TAG"), so it cannot hold back a newer chart unnoticed.
      - A running version or `appVersion` that cannot be read stops the command.
-     - `metadata.json` also records the previous and the wanted version; the dry run prints the image flag; the final check also needs the seven workloads
-       it waits for (those with the Argo CD image) to run the wanted version, and otherwise fails with the rollback hint.
-3. **`scripts/plugins/dev_hub.sh:247-251`, `:352`, `:366`:** the dev hub installs the same image tag, read from `vars.sh` like the chart version (`:11-17`).
+     - `metadata.json` also records the previous and the wanted version; the dry run prints the image flag; the final check also needs the wanted version
+       in the pod template of `argocd-server`, `argocd-repo-server`, `argocd-applicationset-controller`, `argocd-notifications-controller` and `argocd-application-controller`
+       (not Redis), and otherwise fails with the rollback hint.
+   - **Old bug, same command:** it waits for `deployment/argocd-dex-server` (`:417`), but `values.yaml.tmpl:268-269` disables Dex, so every upgrade would wait 600 s and then
+     report failure. Wait for Dex only when `get … --ignore-not-found` shows it; a failed read counts as not ready.
+   - **Old bug, same command:** `_argocd_helm_deploy_release` ignores the result of `helm upgrade` (`:490-505`). It must return that failure after removing its values file;
+     `deploy_argocd` (`:365`) stops on it. A ServiceMonitor failure only warns. Every failure of `argocd_upgrade` after helm has started (`:413`, `:424`, `:429`) prints the rollback hint.
+3. **`scripts/plugins/dev_hub.sh:247-251`, `:352`, `:366`:** the dev hub installs the same image tag, read from `vars.sh` like the chart version (`:11-17`) but with `${…-…}`,
+   checked against the same pattern. The dry-run line gets ` (Argo CD image <tag>)` at its **end** (`dev_hub.bats:799` pins the beginning).
 4. **`docs/howto/hub-argocd-upgrade.md`:** when and how to use the override, and that it goes away once a chart carries the version.
 
 ## Files
@@ -56,7 +66,7 @@ Other fixes between 3.5.6 and 3.5.13 are not assessed one by one.
 - `scripts/plugins/argocd.sh`
 - `scripts/plugins/dev_hub.sh`
 - `docs/howto/hub-argocd-upgrade.md`
-- `scripts/tests/plugins/argocd_upgrade.bats` (new tests; the shared stubs gain the server image and `appVersion`)
+- `scripts/tests/plugins/argocd_upgrade.bats` (new tests; the shared stub and the inline `_helm` stubs at `:57-59` and `:75` gain `appVersion`, the kubectl stub the images)
 - `scripts/tests/plugins/dev_hub.bats`
 
 ## New tests
@@ -68,22 +78,28 @@ In `argocd_upgrade.bats`:
 2. `no override uses the chart's own version` — no image flag; the chart's `appVersion` decides `already at`.
 3. `an older image is refused without --allow-downgrade` — running v3.5.14; with the flag it runs.
 4. `an override older than the target chart is refused` — `appVersion` v3.6.6 and override v3.5.13; control: v3.5.7 passes.
-5. `an invalid or unreadable version stops before helm upgrade` — `latest`, `v3.5`, `v3.5.13;x`, `v3.5.13@sha256:…`, empty running image, empty `appVersion`.
+5. `an invalid or unreadable version stops before helm upgrade` — `latest`, `v3.5`, `v3.5.13;x`, `v3.5.13@sha256:…`, empty running image, empty `appVersion`; the two helm functions are also called directly with `latest`.
 6. `the final check fails when a workload still runs the old image` — rollback hint printed; control: all new passes.
 7. `dry run shows the image flag and changes nothing`.
+8. `an upgrade without Dex completes` — `deployment/argocd-dex-server` does not exist: success with `ARGOCD_UPGRADE_SETTLE_SECONDS=2`. Control: Dex exists and is not ready: failure.
+9. `a failed helm upgrade is reported with the way back` — helm exits 1: non-zero, rollback hint with revision 7, values file removed, no "completed".
 
 In `dev_hub.bats`:
 
-8. `the dev hub installs the image tag of the hub` — from `vars.sh`; control: an empty tag gives no flag.
+10. `the dev hub installs the image tag of the hub` — from `vars.sh`; control: an empty tag gives no flag.
 
 Mutants for the verifier: U-a (chart-only comparison) red on 1; U-b (flag not passed) red on 1; U-c (image downgrade not checked) red on 3; U-d (old override accepted) red on 4;
-U-e (tag pattern not checked) red on 5; U-f (final check ignores the image) red on 6; U-g (dev hub without the tag) red on 8.
+U-e (tag pattern not checked) red on 5; U-f (final check ignores the image) red on 6; U-g (dev hub without the tag) red on 10; U-h (Dex always waited for) red on 8;
+U-i (helm's result ignored) red on 9; U-j (equal chart counts as older) red on 1.
 
 ## Contract readers
 
 - `ARGOCD_IMAGE_TAG`: new; writer `vars.sh`; readers the two helm functions, `argocd_upgrade`, `dev_hub.sh`.
 - `ARGOCD_HELM_CHART_VERSION`: unchanged; readers `argocd.sh:377`, `:413`, `:465`, `:525`, `dev_hub.sh:15-17`, `argocd_upgrade.bats:39-43`, `dev_hub.bats:516`, `:1430`, `:1447`.
 - Image of `argocd-server`: `cve-scan.sh:55-58`, `:120-127` read the tag; a plain tag keeps working. Its search for newer charts is not changed here.
+- `scripts/etc/component-inventory/components.tsv:7` (`test_component_inventory.py:72`, `:86`) reads the chart pin and the running tag: unchanged. `observability.sh:832-870`
+  renders ServiceMonitors from `helm get values`, which holds the tag: unchanged.
+- **Out of scope:** `applicationsets/platform-helm.yaml` (`ARGOCD_CHART_VERSION`, `argocd.sh:1769`, `k3s-oci.sh:648`) installs Argo CD on app clusters; its version needs its own look.
 - `metadata.json`: written by `argocd_upgrade` only; keys are added, none removed.
 
 ## Rules
@@ -97,7 +113,7 @@ bash 3.2 and bash 5; shellcheck clean. LF endings. No change outside `## Files`.
 
 ## Definition of Done
 
-- [ ] Changes 1-4, 8 new tests green, `argocd*.bats` and `dev_hub.bats` green in both shells, shellcheck clean; report the files changed.
+- [ ] Changes 1-4, 10 new tests green, `argocd*.bats` and `dev_hub.bats` green in both shells, shellcheck clean; report the files changed.
 
 ## Trial and live order
 
@@ -127,8 +143,8 @@ evidence:
   - id: AU-E1
     proves: [M2, N1, N2, N3]
     kind: offline
-    how: "tests 1-8, the existing argocd and dev hub tests and mutants U-a..U-g, run by Claude in bash 5 and 3.2"
-    intent: "Claude shows with tests that the upgrade command now installs the patched ArgoCD, refuses to go backwards by accident, and only reports success when every part runs the new version."
+    how: "tests 1-10, the existing argocd and dev hub tests and mutants U-a..U-j, run by Claude in bash 5 and 3.2"
+    intent: "Claude shows with tests that the upgrade command now installs the patched ArgoCD, refuses to go backwards by accident, and only reports success when every part runs the new version, and tells you how to go back if anything fails."
   - id: AU-E2
     proves: [M1]
     kind: offline

@@ -276,3 +276,5 @@
 - 2026-12-19 — Operator: automate Argo CD upgrades with no downtime, "let's do A" (one tap before each upgrade): `docs/plans/argocd-ha-zero-downtime-upgrade.md` amended (A5 port-forward gap, A6 daily advisory check, A7 approval card); security track, after the patch.
 - 2026-12-19 — CVE re-scan child A rev 4: Neon's 7 findings folded in; intents CR-AE1/CR-AE2 to the operator.
 - 2026-12-19 — CVE re-scan child A: CR-AE1/CR-AE2 "approved" (operator); dispatched to Luna as `cve-rescan-a-luna`.
+- 2026-12-19 — Argo CD patch spec rev 2 (Neon: 4 blocking, all taken; two were old bugs in `argocd_upgrade`: waits for disabled Dex, ignores a failed helm). Trial on a throwaway cluster: page gone about 2 s, rollback works. AU-E1..E3 with the operator.
+- 2026-12-19 — `hub-rollback-luna` round 1 refused (the general fetch was removed, so a commit put on deploy/hub by another clone could not be named); round 2 running.
