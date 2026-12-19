@@ -87,6 +87,15 @@ The text input is a scope change: a page that can write to a Claude session can 
 - Later: **the page can also start a deploy. ANSWERED 2026-12-18 "B"** (after the drawings at https://claude.ai/artifact/Tz9y5CSkh5QPGs8zuVvVbP, private). It is the last step: after the January security review and after the input box has proven safe. Each deploy asks for a confirmation that names the repo, the commits and the place. It goes through the existing promote and deploy commands and their checks, never around them. It gets its own plan and threat model.
 - Operator, 2026-12-18: "mostly like we can do the same from slack". So Slack and the page share one path: both only create the same approval request (`promote-request`, plan `docs/plans/v1.51.0-remote-promote-3a-cloud-request-card.md`), and the same checks run after it. Build it for Slack first; before the page's button is planned, ask whether it is still wanted.
 
+## tw-stock has two approvers (operator, 2026-12-18)
+
+"the tw-stock should have two part: (a) slack approval ask my friend (anything that relates to stock domain knowledge); (b) IT relate topic (me) phone or our slack channel"
+
+- Same split as decided 2026-12-13: `docs/plans/tw-stock-business-repo-bootstrap.md`, "Customer approval in Slack". Stock questions go to the customer in his own Slack workspace, in Traditional Chinese; infrastructure and security go to the operator, on the phone page or in the operator's Slack channel. A deploy of tw-stock is an infrastructure topic.
+- On the page: a stock question shows as "waiting on customer" under tw-stock-demo, view only, and does not count in "needs you". An IT question counts. When in doubt it is an IT question.
+- The customer never gets the t-rex page or the operator's channel.
+- The customer's approval buttons are still to be built after the deal is signed; until then the operator relays the questions by hand. A question needs a "who answers" value for this; child A does not have one, so child B adds it.
+
 ## One tab per repo (December, child C; operator, 2026-12-18)
 
 "can we also support multiple tabs so tha we can open each repo in its tab if we like to?"
