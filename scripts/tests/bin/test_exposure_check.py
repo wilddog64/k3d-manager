@@ -43,9 +43,9 @@ def harness(tmp_path, monkeypatch):
 
 
 @contextlib.contextmanager
-def listener(family=socket.AF_INET):
+def listener(family=socket.AF_INET, port=0):
     sock = socket.socket(family)
-    sock.bind(('::1' if family == socket.AF_INET6 else '127.0.0.1', 0))
+    sock.bind(('::1' if family == socket.AF_INET6 else '127.0.0.1', port))
     sock.listen(20)
     received = []
     stop = threading.Event()
@@ -158,3 +158,30 @@ def test_never_sends_data(harness, capsys):
         rc, _, _ = harness([node()], [(port, 'canary')], capsys)
         assert rc == 0
     assert received == [b'']
+
+
+def test_hostinger_api_port_is_not_in_shipped_allow_file(tmp_path, monkeypatch, capsys):
+    assert tmp_path.is_dir() and tmp_path != Path.home()
+    allow_file = ROOT / 'scripts/etc/security/public-ports.tsv'
+    assert allow_file.is_file()
+    assert not any(line.split('\t')[:2] == ['ubuntu-hostinger', '6443']
+                   for line in allow_file.read_text().splitlines() if line and not line.startswith('context'))
+    try:
+        api_listener = listener(port=6443)
+        port, received = api_listener.__enter__()
+    except OSError as error:
+        pytest.skip(f'cannot bind loopback 6443 for isolated exposure check: {error}')
+    try:
+        data = tmp_path / 'exposure.json'
+        stub = tmp_path / 'kubectl'
+        stub.write_text('#!/bin/sh\ncat "$EXPOSURE_FIXTURE"\n')
+        stub.chmod(0o755)
+        data.write_text(json.dumps({'items': [node()]}))
+        monkeypatch.setenv('PATH', str(tmp_path) + ':' + __import__('os').environ['PATH'])
+        monkeypatch.setenv('EXPOSURE_FIXTURE', str(data))
+        rc = load().main(['--context', 'ubuntu-hostinger', '--allow-file', str(allow_file),
+                          '--include-loopback', '--extra-ports', '6443', '--timeout', '0.1'])
+        out = capsys.readouterr().out
+        assert rc == 1 and 'FAILED' in out
+    finally:
+        api_listener.__exit__(None, None, None)

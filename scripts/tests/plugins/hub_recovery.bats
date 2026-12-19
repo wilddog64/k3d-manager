@@ -595,6 +595,46 @@ _missing_app_context_kubectl() {
   [[ "$output" != *"unavailable; skipping CVE reader seed"* ]]
 }
 
+@test "CVE reader seed uses ArgoCD server for loopback and preserves public positive control" {
+  local payload_log="$BATS_TEST_TMPDIR/seed-payload" app_server='https://127.0.0.1:6443' argo_server='https://host.k3d.internal:6443' argo_present=1
+  local argo_encoded
+  argo_encoded="$(printf '%s' "$argo_server" | base64 | tr -d '\n')"
+  _kubectl() {
+    case "$*" in
+      *'get namespace platform'*) return 0 ;;
+      *'config view'*) printf '%s' "$app_server" ;;
+      *'get secret cluster-ubuntu-hostinger'*)
+        [ "$argo_present" -eq 1 ] || return 1
+        printf '%s' "$argo_encoded"
+        ;;
+      *'get secret hub-cve-inventory-reader-token'*)
+        case "$*" in *'.data.token'*) printf '%s' dG9rZW4= ;; *'.data.ca'*) printf '%s' Y2E= ;; esac
+        ;;
+      *'get secret vault-root'*) printf '%s' cm9vdA== ;;
+      *'exec -i vault-0'*) cat > "$payload_log" ;;
+      *) return 1 ;;
+    esac
+  }
+  _warn() { printf 'WARN %s\n' "$*" >&2; }
+  _err() { printf 'ERROR %s\n' "$*" >&2; return 1; }
+  : > "$payload_log"
+  run _hub_recovery_seed_app_cluster_reader k3d-k3d-cluster ubuntu-hostinger
+  [ "$status" -eq 0 ]
+  [ "$(tail -n +2 "$payload_log" | jq -r .server)" = "$argo_server" ]
+  argo_present=0
+  : > "$payload_log"
+  run _hub_recovery_seed_app_cluster_reader k3d-k3d-cluster ubuntu-hostinger
+  [ "$status" -eq 0 ]
+  [[ "$output" == *'ArgoCD cluster secret unavailable'* ]] || false
+  [ ! -s "$payload_log" ]
+  app_server=https://203.0.113.10:6443
+  argo_present=1
+  : > "$payload_log"
+  run _hub_recovery_seed_app_cluster_reader k3d-k3d-cluster ubuntu-hostinger
+  [ "$status" -eq 0 ]
+  [ "$(tail -n +2 "$payload_log" | jq -r .server)" = "$app_server" ]
+}
+
 @test "_hub_recovery_frontend_origin_provider: a missing app context falls through to the hub frontend" {
   _missing_app_context_kubectl
   _warn() { echo "WARN $*"; }

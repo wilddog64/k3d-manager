@@ -410,6 +410,8 @@ setup() {
 
   _hostinger_require_host() { printf '%s\n' "srv1754834.hstgr.cloud"; }
   _hostinger_merge_kubeconfig() { printf '%s\n' "merge" >> "${BATS_TEST_TMPDIR}/refresh.log"; }
+  _hostinger_point_hub_at_tunnel() { printf '%s\n' "tunnel" >> "${BATS_TEST_TMPDIR}/refresh.log"; }
+  _hostinger_seed_cve_reader() { printf '%s\n' "seed-cve" >> "${BATS_TEST_TMPDIR}/refresh.log"; }
   _hostinger_register_cluster() { printf '%s\n' "register" >> "${BATS_TEST_TMPDIR}/refresh.log"; }
   deploy_observability_acg() { printf 'observability %s\n' "$1" >> "${BATS_TEST_TMPDIR}/refresh.log"; }
   _hostinger_reapply_gitops_applicationsets() { printf '%s\n' "gitops-appsets" >> "${BATS_TEST_TMPDIR}/refresh.log"; }
@@ -439,6 +441,8 @@ setup() {
   run cat "${BATS_TEST_TMPDIR}/refresh.log"
   [ "$status" -eq 0 ]
   [[ "$output" == *"merge"* ]]
+  [[ "$output" == *"tunnel"* ]]
+  [[ "$output" == *"seed-cve"* ]]
   [[ "$output" == *"register"* ]]
   [[ "$output" == *"observability ubuntu-hostinger"* ]]
   [[ "$output" == *"gitops-appsets"* ]]
@@ -456,6 +460,7 @@ setup() {
   _hostinger_require_host() { printf '%s\n' "srv1754834.hstgr.cloud"; }
   _hostinger_register_cluster() { printf 'register exclusive=%s\n' "${K3DM_EXCLUSIVE_APP_CLUSTER:-unset}" >> "${BATS_TEST_TMPDIR}/refresh.log"; }
   _hostinger_merge_kubeconfig() { printf '%s\n' "merge" >> "${BATS_TEST_TMPDIR}/refresh.log"; }
+  _hostinger_point_hub_at_tunnel() { printf '%s\n' "tunnel" >> "${BATS_TEST_TMPDIR}/refresh.log"; }
   deploy_observability_acg() { printf '%s\n' "observability" >> "${BATS_TEST_TMPDIR}/refresh.log"; }
   _hostinger_reapply_gitops_applicationsets() { printf '%s\n' "gitops-appsets" >> "${BATS_TEST_TMPDIR}/refresh.log"; }
   _hostinger_clear_stale_platform_tracking_ids() { printf '%s\n' "tracking-fix" >> "${BATS_TEST_TMPDIR}/refresh.log"; }
@@ -473,6 +478,7 @@ setup() {
   run cat "${BATS_TEST_TMPDIR}/refresh.log"
   [ "$status" -eq 0 ]
   [[ "$output" == *"register exclusive=false"* ]]
+  [[ "$output" == *"tunnel"* ]]
   [[ "$output" != *"merge"* ]]
   [[ "$output" != *"gitops-appsets"* ]]
   [[ "$output" != *"access"* ]]
@@ -899,6 +905,7 @@ JSON
   : > "${SCRIPT_DIR}/plugins/shopping_cart.sh"
   : > "${SCRIPT_DIR}/etc/hostinger/vars.sh"
   cp "${REPO_ROOT}/scripts/lib/provider.sh" "${SCRIPT_DIR}/lib/provider.sh"
+  cp "${REPO_ROOT}/scripts/lib/hub_host_ip.sh" "${SCRIPT_DIR}/lib/hub_host_ip.sh"
   cp "${REPO_ROOT}/scripts/lib/port_forward_wrapper.sh" "${SCRIPT_DIR}/lib/port_forward_wrapper.sh"
   cp "${REPO_ROOT}/scripts/etc/argocd/port-forward-wrapper.sh.tmpl" "${SCRIPT_DIR}/etc/argocd/port-forward-wrapper.sh.tmpl"
   cp "${REPO_ROOT}/scripts/etc/argocd/browser-https-wrapper.sh.tmpl" "${SCRIPT_DIR}/etc/argocd/browser-https-wrapper.sh.tmpl"
@@ -1175,6 +1182,7 @@ setup_hostinger_browser_correction() {
   ARGOCD_BROWSER_TLS_KEY_FILE="${ARGOCD_BROWSER_TLS_DIR}/tls.key"
   mkdir -p "${HOME}/Library/LaunchAgents" "${_ACG_STATE_DIR}/bin" "${_ACG_STATE_DIR}/logs" "${SCRIPT_DIR}/lib" "${SCRIPT_DIR}/plugins" "${SCRIPT_DIR}/etc/hostinger"
   cp "${REPO_ROOT}/scripts/lib/provider.sh" "${SCRIPT_DIR}/lib/provider.sh"
+  cp "${REPO_ROOT}/scripts/lib/hub_host_ip.sh" "${SCRIPT_DIR}/lib/hub_host_ip.sh"
   : > "${SCRIPT_DIR}/plugins/shopping_cart.sh"
   : > "${SCRIPT_DIR}/etc/hostinger/vars.sh"
   source "${REPO_ROOT}/scripts/lib/providers/k3s-hostinger.sh"

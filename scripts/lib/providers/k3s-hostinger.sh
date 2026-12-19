@@ -12,6 +12,8 @@ source "${SCRIPT_DIR}/lib/provider.sh"
 source "${SCRIPT_DIR}/plugins/shopping_cart.sh"
 # shellcheck source=/dev/null
 source "${SCRIPT_DIR}/etc/hostinger/vars.sh"
+# shellcheck source=/dev/null
+source "${SCRIPT_DIR}/lib/hub_host_ip.sh"
 
 _ACG_STATE_DIR="${_ACG_STATE_DIR:-${HOME}/.local/share/k3d-manager}"
 _HOSTINGER_SSH_USER="${HOSTINGER_SSH_USER:-ubuntu}"
@@ -93,7 +95,53 @@ function _hostinger_k3sup_install() {
     --ssh-key "${ssh_key}" \
     --local-path "${_HOSTINGER_KUBECONFIG}" \
     --context "${_HOSTINGER_KUBE_CONTEXT}" \
+    --tls-san host.k3d.internal \
+    --k3s-version "${HOSTINGER_K3S_VERSION:-v1.36.5+k3s1}" \
     --k3s-extra-args '--disable traefik --disable servicelb'
+}
+
+function _hostinger_tunnel_port() {
+  local port="${TUNNEL_LOCAL_PORT:-6443}"
+  if [[ ! "${port}" =~ ^[0-9]+$ ]]; then
+    printf 'ERROR: %s\n' "[k3s-hostinger] invalid tunnel port: ${port}" >&2
+    return 1
+  fi
+  printf '%s' "${port}"
+}
+
+function _hostinger_wait_tunnel_port() {
+  local port="" attempts=0 limit="${HOSTINGER_TUNNEL_WAIT_SECONDS:-15}"
+  port="$(_hostinger_tunnel_port)" || return 1
+  [[ "${limit}" =~ ^[0-9]+$ ]] || limit=15
+  while (( attempts < limit )); do
+    nc -z 127.0.0.1 "${port}" >/dev/null 2>&1 && return 0
+    (( ++attempts ))
+    (( attempts < limit )) && sleep 1
+  done
+  printf 'ERROR: %s\n' "[k3s-hostinger] tunnel port ${port} did not answer after ${limit} seconds" >&2
+  return 1
+}
+
+function _hostinger_point_hub_at_tunnel() {
+  local host ssh_target port="" hub_context="k3d-k3d-cluster"
+  host="$(_hostinger_require_host)" || return 1
+  ssh_target="${_HOSTINGER_SSH_USER}@${host}"
+  port="$(_hostinger_tunnel_port)" || return 1
+  if declare -f tunnel_start >/dev/null 2>&1; then
+    local TUNNEL_SCOPE="" TUNNEL_FORCE_HOST=1 TUNNEL_SSH_HOST="${ssh_target}"
+    _dry_guard "start Hostinger API tunnel" tunnel_start || return 1
+  fi
+  _dry_guard "wait for Hostinger tunnel port" _hostinger_wait_tunnel_port || return 1
+  _dry_guard "point Hostinger hub kubeconfigs at tunnel" _hostinger_rewrite_hub_kubeconfigs "https://127.0.0.1:${port}" || return 1
+  _dry_guard "ensure hub Hostinger API name" _hub_ensure_host_k3d_internal "${hub_context}"
+}
+
+function _hostinger_rewrite_hub_kubeconfigs() {
+  local server="$1"
+  kubectl config set-cluster "${_HOSTINGER_KUBE_CONTEXT}" --server="${server}" >/dev/null || return 1
+  if [[ -f "${_HOSTINGER_KUBECONFIG}" ]]; then
+    kubectl config set-cluster "${_HOSTINGER_KUBE_CONTEXT}" --server="${server}" --kubeconfig "${_HOSTINGER_KUBECONFIG}" >/dev/null || return 1
+  fi
 }
 
 function _hostinger_merge_kubeconfig() {
@@ -137,9 +185,11 @@ function _hostinger_register_cluster() {
   _hostinger_load_argocd_plugin || return 1
   local argocd_ns="${ARGOCD_NAMESPACE:-cicd}"
   local secret_name="cluster-${_HOSTINGER_KUBE_CONTEXT}"
-  local insecure="${HOSTINGER_ARGOCD_APP_CLUSTER_INSECURE:-${ARGOCD_APP_CLUSTER_INSECURE:-false}}"
+  local insecure="false"
   local server ca_data token
-  server="$(kubectl config view --raw -o jsonpath="{.clusters[?(@.name==\"${_HOSTINGER_KUBE_CONTEXT}\")].cluster.server}" 2>/dev/null)"
+  local port
+  port="$(_hostinger_tunnel_port)" || return 1
+  server="https://host.k3d.internal:${port}"
   ca_data="$(kubectl config view --raw -o jsonpath="{.clusters[?(@.name==\"${_HOSTINGER_KUBE_CONTEXT}\")].cluster.certificate-authority-data}" 2>/dev/null)"
   _hostinger_ensure_argocd_manager_sa || return 1
   token="$(kubectl --context "${_HOSTINGER_KUBE_CONTEXT}" create token argocd-manager -n kube-system --duration="${HOSTINGER_ARGOCD_MANAGER_TOKEN_DURATION:-8760h}" 2>/dev/null || true)"
@@ -147,8 +197,8 @@ function _hostinger_register_cluster() {
     printf 'ERROR: %s\n' "[k3s-hostinger] could not read ${_HOSTINGER_KUBE_CONTEXT} server/token for ArgoCD registration" >&2
     return 1
   fi
-  if [[ -z "${ca_data}" && "${insecure}" != "true" ]]; then
-    printf 'ERROR: %s\n' "[k3s-hostinger] no certificate-authority-data for ${_HOSTINGER_KUBE_CONTEXT} in kubeconfig; refusing to register with insecure TLS (set HOSTINGER_ARGOCD_APP_CLUSTER_INSECURE=true to override)" >&2
+  if [[ -z "${ca_data}" ]]; then
+    printf 'ERROR: %s\n' "[k3s-hostinger] no certificate-authority-data for ${_HOSTINGER_KUBE_CONTEXT} in kubeconfig; refusing registration" >&2
     return 1
   fi
 
@@ -173,7 +223,9 @@ function _hostinger_register_cluster() {
   ) || return 1
   _info "[k3s-hostinger] Registered — verify: kubectl get secret ${secret_name} -n ${argocd_ns}"
   if declare -f configure_vault_app_auth_for_context >/dev/null 2>&1; then
-    configure_vault_app_auth_for_context "${_HOSTINGER_KUBE_CONTEXT}" || true
+    local vault_host="https://host.k3d.internal:${port}"
+    [[ "${HUB_VAULT_USE_BRIDGE:-1}" == "0" ]] && vault_host="https://kubernetes.default.svc:443"
+    APP_VAULT_KUBERNETES_HOST="${vault_host}" configure_vault_app_auth_for_context "${_HOSTINGER_KUBE_CONTEXT}" || true
   fi
 }
 
@@ -1021,8 +1073,12 @@ function _hostinger_reconcile_vault_cluster_store_impl() {
       if declare -f tunnel_stop >/dev/null 2>&1; then
         tunnel_stop >/dev/null 2>&1 || true
       fi
-      _dry_guard "start Hostinger reverse Vault tunnel" tunnel_start || return 1
+      if ! _dry_guard "start Hostinger reverse Vault tunnel" tunnel_start; then
+        TUNNEL_SSH_HOST="${_prev_tunnel_host}"
+        return 1
+      fi
       TUNNEL_SSH_HOST="${_prev_tunnel_host}"
+      _dry_guard "wait for Hostinger tunnel port" _hostinger_wait_tunnel_port || return 1
     fi
 
     _info "[k3s-hostinger] Ensuring vault-bridge on ${ssh_target}..."
@@ -1046,6 +1102,16 @@ function _hostinger_reconcile_vault_cluster_store_impl() {
   if ! APP_CONTEXT="${_HOSTINGER_KUBE_CONTEXT}" shopping_cart_provision_ghcr_pull_secret; then
     _warn "[k3s-hostinger] ghcr-pull-secret not provisioned on ${_HOSTINGER_KUBE_CONTEXT} (no valid GHCR PAT?) — shopping-cart pods may stay in ImagePullBackOff; set GHCR_PAT or store a PAT in Vault and re-run"
   fi
+}
+
+function _hostinger_seed_cve_reader() {
+  (
+    local recovery="${SCRIPT_DIR}/plugins/hub_recovery.sh"
+    [[ -r "${recovery}" ]] || return 1
+    # shellcheck source=/dev/null
+    source "${recovery}"
+    _hub_recovery_seed_app_cluster_reader k3d-k3d-cluster ubuntu-hostinger
+  )
 }
 
 function _hostinger_ensure_cni_ipam_sweep() {
@@ -1112,10 +1178,11 @@ HELP
   _hostinger_wait_for_ssh "${host}" "${ssh_user}" "${ssh_key}" || return 1
   _dry_guard "install k3s on Hostinger" _hostinger_k3sup_install "${host}" "${ssh_user}" "${ssh_key}" || return 1
   _dry_guard "merge Hostinger kubeconfig" _hostinger_merge_kubeconfig || return 1
+  _dry_guard "point hub at Hostinger tunnel" _hostinger_point_hub_at_tunnel || return 1
 
   _info "[k3s-hostinger] Waiting for node to be Ready..."
   local attempts=0
-  until KUBECONFIG="${_HOSTINGER_KUBECONFIG}" kubectl get nodes 2>/dev/null | grep " Ready" >/dev/null; do
+  until kubectl --context "${_HOSTINGER_KUBE_CONTEXT}" get nodes 2>/dev/null | grep " Ready" >/dev/null; do
     (( ++attempts ))
     if (( attempts >= 60 )); then
       printf 'ERROR: %s\n' "[k3s-hostinger] Node did not become Ready after 300s" >&2
@@ -1126,10 +1193,10 @@ HELP
 
   _info "[k3s-hostinger] Labeling node..."
   local node_name
-  node_name=$(KUBECONFIG="${_HOSTINGER_KUBECONFIG}" kubectl get nodes \
+  node_name=$(kubectl --context "${_HOSTINGER_KUBE_CONTEXT}" get nodes \
     --no-headers -o custom-columns=NAME:.metadata.name 2>/dev/null | head -n1)
   [[ -n "${node_name}" ]] && \
-    KUBECONFIG="${_HOSTINGER_KUBECONFIG}" kubectl label node "${node_name}" \
+    kubectl --context "${_HOSTINGER_KUBE_CONTEXT}" label node "${node_name}" \
       k3d-manager/node-type=server --overwrite >/dev/null 2>&1 || true
 
   _info "[k3s-hostinger] Registering cluster with hub ArgoCD..."
@@ -1215,6 +1282,7 @@ function _provider_k3s_hostinger_refresh_registration() {
     fi
     _hostinger_merge_kubeconfig || return 1
   fi
+  _hostinger_point_hub_at_tunnel || return 1
   _info "[k3s-hostinger] Refreshing ArgoCD registration only (additive) — no GitOps reapply, no edge changes"
   K3DM_EXCLUSIVE_APP_CLUSTER=false _hostinger_register_cluster || return 1
   _info "[k3s-hostinger] Registration refresh complete"
@@ -1229,7 +1297,9 @@ function _provider_k3s_hostinger_refresh_cluster() {
   fi
   _info "[k3s-hostinger] Refreshing ${_HOSTINGER_KUBE_CONTEXT} kubeconfig + ArgoCD registration…"
   _hostinger_merge_kubeconfig || return 1
+  _hostinger_point_hub_at_tunnel || return 1
   _hostinger_register_cluster || return 1
+  _hostinger_seed_cve_reader || return 1
   if declare -f deploy_observability_acg >/dev/null 2>&1; then
     deploy_observability_acg "${_HOSTINGER_KUBE_CONTEXT}" || return 1
   fi

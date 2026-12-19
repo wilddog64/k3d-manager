@@ -120,6 +120,19 @@ function _hub_recovery_seed_app_cluster_reader() {
     return 0
   fi
   server=$(_kubectl -- --context "$app_context" config view -o "jsonpath={.clusters[?(@.name==\"${app_context}\")].cluster.server}" 2>/dev/null || true)
+  if [[ "$server" =~ ^https://(127\.[0-9.]+|localhost|\[::1\])(:[0-9]+)?$ ]]; then
+    local argocd_ns="${ARGOCD_NAMESPACE:-cicd}" encoded_server=""
+    encoded_server=$(_kubectl --no-exit -- --context "$hub_context" -n "$argocd_ns" get secret "cluster-${app_context}" -o jsonpath='{.data.server}' 2>/dev/null || true)
+    if [[ -z "$encoded_server" ]]; then
+      _warn "[hub-recovery] ArgoCD cluster secret unavailable; skipping CVE reader seed"
+      return 0
+    fi
+    server=$(printf '%s' "$encoded_server" | base64 --decode 2>/dev/null || true)
+    if [[ -z "$server" ]]; then
+      _warn "[hub-recovery] ArgoCD cluster server unavailable; skipping CVE reader seed"
+      return 0
+    fi
+  fi
   ca_data=$(_kubectl -- --context "$app_context" -n platform get secret hub-cve-inventory-reader-token -o jsonpath='{.data.ca\.crt}' 2>/dev/null || true)
   bearer_token=$(_kubectl -- --context "$app_context" -n platform get secret hub-cve-inventory-reader-token -o jsonpath='{.data.token}' 2>/dev/null | base64 --decode 2>/dev/null || true)
   payload=$(jq -n --arg server "$server" --arg caData "$ca_data" --arg bearerToken "$bearer_token" '{server:$server,caData:$caData,bearerToken:$bearerToken}')

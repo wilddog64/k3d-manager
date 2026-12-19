@@ -19,8 +19,8 @@ setup() {
   _err() { printf '%s\n' "$*" >&2; return 1; }
   kubectl() {
     case "$*" in
-      *'config view --raw -o jsonpath='*'server}'*) printf '%s' 'https://2.25.146.252:6443' ;;
-      *'config view --raw -o jsonpath='*'certificate-authority-data}'*) printf '%s' 'ca-data' ;;
+      *'config view --raw -o jsonpath='*'server}'*) printf '%s' 'https://203.0.113.10:6443' ;;
+      *'config view --raw -o jsonpath='*'certificate-authority-data}'*) printf '%s' "${STUB_CA_DATA-ca-data}" ;;
       *'create token argocd-manager'*) printf '%s' 'hostinger-token' ;;
       *'apply -f '* )
         local file="${*: -1}"
@@ -30,6 +30,41 @@ setup() {
     esac
   }
   unset ARGOCD_APP_CLUSTER_PROVIDER
+}
+
+@test "Hostinger registration uses the DNS tunnel endpoint and verified CA" {
+  export HOSTINGER_ARGOCD_APP_CLUSTER_INSECURE=true ARGOCD_APP_CLUSTER_INSECURE=true
+  register_app_cluster() { printf '%s\n' "${ARGOCD_APP_CLUSTER_SERVER}|${ARGOCD_APP_CLUSTER_INSECURE}|${ARGOCD_APP_CLUSTER_CA_DATA}" > "${BATS_TEST_TMPDIR}/registration.env"; }
+  run _hostinger_register_cluster
+  [ "$status" -eq 0 ]
+  run grep -F 'https://host.k3d.internal:6443|false|ca-data' "${BATS_TEST_TMPDIR}/registration.env"
+  [ "$status" -eq 0 ]
+}
+
+@test "Hostinger registration refuses an empty CA despite insecure overrides" {
+  export HOSTINGER_ARGOCD_APP_CLUSTER_INSECURE=true ARGOCD_APP_CLUSTER_INSECURE=true STUB_CA_DATA=""
+  register_app_cluster() { touch "${BATS_TEST_TMPDIR}/register-called"; }
+  run _hostinger_register_cluster
+  [ "$status" -ne 0 ]
+  [ ! -f "${BATS_TEST_TMPDIR}/register-called" ]
+}
+
+@test "Hostinger registration passes the correct Vault API host for each bridge mode" {
+  local log="$BATS_TEST_TMPDIR/vault-hosts.log"
+  configure_vault_app_auth_for_context() { printf '%s\n' "${APP_VAULT_KUBERNETES_HOST}" >> "$log"; }
+  unset HUB_VAULT_USE_BRIDGE
+  : > "$log"
+  run _hostinger_register_cluster
+  [ "$status" -eq 0 ]
+  export HUB_VAULT_USE_BRIDGE=1
+  run _hostinger_register_cluster
+  [ "$status" -eq 0 ]
+  export HUB_VAULT_USE_BRIDGE=0
+  run _hostinger_register_cluster
+  [ "$status" -eq 0 ]
+  [ "$(sed -n '1p' "$log")" = "https://host.k3d.internal:6443" ]
+  [ "$(sed -n '2p' "$log")" = "https://host.k3d.internal:6443" ]
+  [ "$(sed -n '3p' "$log")" = "https://kubernetes.default.svc:443" ]
 }
 
 @test "hostinger registration sets the k3s-hostinger provider label" {

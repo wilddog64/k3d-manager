@@ -793,6 +793,9 @@ def stale_acg_registration(items, marker="host.k3d.internal"):
     for item in items or []:
         if not isinstance(item, dict):
             continue
+        labels = ((item.get("metadata") or {}).get("labels") or {})
+        if labels.get("k3d-manager/provider") == "k3s-hostinger":
+            continue
         texts = [json.dumps(item.get("metadata") or {}), json.dumps(item.get("stringData") or {})]
         for value in (item.get("data") or {}).values():
             try:

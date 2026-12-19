@@ -2350,6 +2350,9 @@ def test_stale_acg_registration_decodes_base64_secret_data():
         return {"metadata": {"name": "cluster-x"},
                 "data": {"server": base64.b64encode(server.encode()).decode()}}
     assert "host.k3d.internal" not in json.dumps(secret("https://host.k3d.internal:6443"))
+    hostinger = secret("https://host.k3d.internal:6443")
+    hostinger["metadata"]["labels"] = {"k3d-manager/provider": "k3s-hostinger"}
+    assert stale_acg_registration([hostinger]) is False
     assert stale_acg_registration([secret("https://host.k3d.internal:6443")]) is True
     assert stale_acg_registration([secret("https://kubernetes.default.svc")]) is False
     assert stale_acg_registration([{"data": {"server": "not base64!"}}]) is False
