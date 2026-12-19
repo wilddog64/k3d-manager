@@ -1,11 +1,12 @@
 # The Hostinger app cluster runs an unused ArgoCD v2.14.2 with full cluster rights and no more security fixes
 
-**Status:** OPEN — captured 2026-12-19 (Claude); not classified, not triaged; operator chose removal 2026-12-19, fix spec rev 1 (Claude), Neon review running; intents pending
+**Status:** OPEN — captured 2026-12-19 (Claude); not classified, not triaged; operator chose removal 2026-12-19, fix spec rev 2 (Claude), Neon's review folded in (`docs/reviews/2026-12-19-remove-unused-argocd-neon.md`); intents approved 2026-12-19; builds after the ArgoCD patch has landed
 **Priority:** P2 (proposed; a security finding is never below P2)
-**Waiting on:** operator decision — since 2026-12-19
+**Waiting on:** dispatch — since 2026-12-19
 **Branch:** k3d-manager-v1.51.0
 **Implementer:** Luna; **Verifier:** Claude; builds after `argocd-image-patch-luna` has landed (same file `scripts/plugins/argocd.sh`)
-**Intent approved:** pending
+**Intent approval words:** "Approved" (operator, 2026-12-19, to "Do you approve these two checks for removing the unused ArgoCD, so Luna can build the code change after the security patch is merged?"; HA-E1 and HA-E2; every live step is asked separately)
+**Intent approved:** operator, 2026-12-19
 **Introduced by:** pre-existing (Helm chart argo-cd 7.8.1, installed about 150 days ago by the hub's `platform-helm` ApplicationSet)
 **Should have been caught by:** none (nothing checks the ArgoCD version on app clusters; the daily advisory check planned in `docs/plans/argocd-ha-zero-downtime-upgrade.md` A6 should cover it)
 **Introducing change reviewed:** unknown
@@ -71,6 +72,7 @@ tracked shop services (`docs/issues/2026-07-02-ubuntu-hostinger-platform-reconci
 | `bin/k3dm-webhook:525-546,1033-1058`, `scripts/lib/webhook/lifecycle.py:250-293` | `/argocd-upgrade` changes only this copy's chart version; stage `infra` finds no cluster |
 | `scripts/etc/argocd/platform-ops/cve-scan.sh:34-92,164-190` | stages `dev` and `prod` patch the chart label; without one they skip |
 | `scripts/lib/providers/k3s-oci.sh:621-669` | descoped provider |
+| `platform-ops/prometheusrule.yaml:37,50`, `grafana-dashboard-argocd.yaml:79,93,109` | match the Application's name by pattern; without it they show and alert nothing; step 2 |
 
 No other ApplicationSet selects on `environment`.
 
@@ -82,7 +84,7 @@ A refresh registers the cluster again (`k3s-hostinger.sh:1301`, `:222`) with `ku
 and the hub deletes the Application and everything it installed, unasked and unchecked. So the labels stay until the live ApplicationSet is gone.
 
 - **Step 1 (this spec):** nothing in the repo creates `platform-helm` any more; then the operator deletes the live one.
-- **Step 2 (own spec, after HA-E2):** remove the three labels, `/argocd-upgrade` with its API route, and the chart stages of `cve-scan.sh`. `make argocd-upgrade` (the hub) stays.
+- **Step 2 (own spec, after HA-E2):** remove the three labels, `/argocd-upgrade` with its API route, the chart stages of `cve-scan.sh`, the `platform` part of the name patterns in `prometheusrule.yaml:37`, `:50` and `grafana-dashboard-argocd.yaml:79`, `:93`, `:109` with `argocd_metrics_servicemonitor.bats` and `docs/howto/argocd-alerts.md:31`, and the leftovers in `bin/cluster-preflight:132`, `:194-198`, `:604`. `make argocd-upgrade` (the hub) stays.
 
 ## Change (step 1)
 
@@ -93,7 +95,7 @@ and the hub deletes the Application and everything it installed, unasked and unc
 4. `bin/cluster-preflight`: remove `_cluster_preflight_render_platform_appset`, its call, its apply, `PREFLIGHT_PLATFORM_APPSET_NAME` and its delete. The two `delete application` lines in the cleanup stay, for leftovers of older runs.
    `PREFLIGHT_PROJECT_NAME` (an AppProject) stays.
 5. `bin/cluster-up:1043-1052`: remove the `argocd-redis` block, including the creation of `cicd` on the sandbox.
-6. `docs/architecture/shopping-cart-deployment.md:77`, `:122` and `docs/howto/argocd-alerts.md:31`: remove the entry.
+6. `docs/architecture/shopping-cart-deployment.md:77`, `:122`: remove the entry.
 7. `register_app_cluster` is **not** changed. `k3s-oci.sh` is descoped and not changed.
 
 ## Files
@@ -104,20 +106,18 @@ and the hub deletes the Application and everything it installed, unasked and unc
 - `bin/cluster-preflight`
 - `bin/cluster-up`
 - `docs/architecture/shopping-cart-deployment.md`
-- `docs/howto/argocd-alerts.md`
-- `scripts/tests/plugins/argocd.bats` (`:144-168`, call list one shorter; new tests 1, 4)
+- `scripts/tests/plugins/argocd.bats` (`:144-166`: exactly 3 calls, `KUBECTL_EXIT_CODES=(0 0 1)`; new tests 1, 4)
 - `scripts/tests/lib/provider_contract.bats` (`:553` 5 becomes 4, `:569-570`, `:583`, `:615` 4 becomes 3, `:695`; new test 2)
-- `scripts/tests/bin/cluster_preflight_pin_guard.bats` (`:13`, `:23`; new test 3)
-- `scripts/tests/bin/cluster_preflight_render.bats` (only if it renders the platform clone)
+- `scripts/tests/bin/cluster_preflight_pin_guard.bats` (`:11`, `:23`; new test 3)
 - `scripts/tests/bin/cluster_up.bats` (new test 5)
 
 ## New tests
 
 1. `the app clusters get no ArgoCD of their own` (`argocd.bats`): no file in `applicationsets/` has both `chart: argo-cd` and an ApplicationSet kind; control: the same search finds `kind: ApplicationSet` in `services-git.yaml`.
-2. `a Hostinger refresh does not apply platform-helm` (`provider_contract.bats`): rendered output lacks `name: platform-helm`; control: it has `name: services-git`.
+2. `a Hostinger refresh does not apply platform-helm` (`provider_contract.bats`): exit status 0 (checked first; HA-b stops with 1 because the file is gone) and the rendered output lacks `name: platform-helm`; control: it has `name: services-git`.
 3. `preflight applies no platform-helm clone` (`cluster_preflight_pin_guard.bats`): the apply log lacks `platform-helm.yaml`; control: it has `observability-acg.yaml`.
 4. `registration keeps the environment label until step 2` (`argocd.bats`): the rendered Secret still has `environment`, `argocd-chart-version`, `argocd-replicas`.
-5. `cluster-up creates no ArgoCD secret on the sandbox` (`cluster_up.bats`): `argocd-redis` is absent from `bin/cluster-up`; control: `Step 10b/14` is present.
+5. `cluster-up creates no ArgoCD secret on the sandbox` (`cluster_up.bats`): `argocd-redis` and `create namespace cicd --context ubuntu-k3s` are absent from `bin/cluster-up`; control: `Step 10b/14` is present.
 
 Mutants for the verifier: HA-a (file restored) red on 1; HA-b (list entry restored) red on 2; HA-c (preflight apply restored) red on 3; HA-d (labels removed) red on 4; HA-e (Redis block restored) red on 5;
 HA-f (`required_resources` entry restored) red on the changed test at `argocd.bats:144`.
@@ -144,9 +144,15 @@ bash 3.2 and bash 5; shellcheck clean; LF endings; no change outside `## Files`;
 
 0. The change is on the hub, and no sandbox is running.
 1. **Claude, read only, from m4:** repeats the tracking-id search. Any resource outside `cicd`, or any cluster-wide one that is not `argocd-ubuntu-hostinger-*`: stop.
-2. Operator, read only: list the Applications owned by `platform-helm`. Expected: exactly `ubuntu-hostinger-platform`. Anything else: stop. Also save the health of all Applications, and check that `ubuntu-hostinger-platform` has the resources finalizer.
-3. Operator: `kubectl --context k3d-k3d-cluster -n cicd delete applicationset platform-helm`. Its Application and the 49 resources follow.
-4. Operator: delete the four leftovers on Hostinger by name (two ApplicationSets, two Secrets). Namespace and CRDs stay.
+2. Operator, read only: list the Applications owned by `platform-helm`. Expected: exactly `ubuntu-hostinger-platform`, with the finalizer `resources-finalizer.argocd.argoproj.io`. **Finalizer missing: stop**, the delete would leave all 49 resources running.
+   **Another Application: stop.** A stale sandbox registration (`ubuntu-k3s-platform`) would hang while deleting, because its cluster is gone; clean up that registration first, then start again at 1. Save the health of all Applications.
+3. Operator: `kubectl --context k3d-k3d-cluster -n cicd delete applicationset platform-helm`. The command returns at once; the rest follows in the background.
+   **Wait** until the Application `ubuntu-hostinger-platform` is gone from the hub (operator) and no `argocd-*` pod is left in `cicd` on Hostinger (Claude, from m4). Not done after 10 minutes: stop and look, remove no finalizer by hand.
+4. Operator, only after 3 is complete. **The same four names exist on the hub, and m5 uses the hub by default: never run these without `--context ubuntu-hostinger`.**
+   - `kubectl --context ubuntu-hostinger -n cicd delete applicationset grafana-dashboards-acg observability-acg`
+   - `kubectl --context ubuntu-hostinger -n cicd delete secret argocd-initial-admin-secret argocd-redis`
+
+   Namespace and CRDs stay.
 5. Claude, read only: no ArgoCD pod on Hostinger; `argocd-manager` still there. Operator: every other Application as healthy as in 2, then one `make refresh CLUSTER_PROVIDER=k3s-hostinger` that does not bring it back.
 
 **Back:** check out the previous template and apply it on the hub; the chart installs again. No data is lost: this ArgoCD has no Applications and no volume.

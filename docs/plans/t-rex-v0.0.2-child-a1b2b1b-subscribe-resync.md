@@ -1,9 +1,9 @@
 # t-rex v0.0.2 child A1b-2b-1b: `subscribe` and `resync` (rev 11)
 
-**Status:** DRAFT, rev 11, 2026-12-19 (Claude); Neon's reviews of rev 9 and rev 10 (`docs/reviews/2026-12-19-trex-a1b2b1-rev9-neon.md`, `…-rev10-neon.md`) are folded in. Verdict: READY. Second of three children after the coordinator's ruling of 2026-12-12 (one reporter per attachment). **Depends on 2b-1a** ([`t-rex-v0.0.2-child-a1b2b1a-reporter-shutdown.md`](t-rex-v0.0.2-child-a1b2b1a-reporter-shutdown.md)) landed. **The cut into three children (2b-1a reporter and shutdown, 2b-1b `subscribe` and `resync`, 2b-1c the final screen) is Claude's decision, made on the coordinator's ruling of 2026-12-12 (one reporter per attachment); it has not been put to the operator.** Each child lands alone and leaves the server correct.
-**Intent approval words:** pending
-**Intent approved:** pending
-**Blockers:** 2b-1a landed; the intents.
+**Status:** READY, rev 11, 2026-12-19 (Claude); Neon's reviews of rev 9 and rev 10 (`docs/reviews/2026-12-19-trex-a1b2b1-rev9-neon.md`, `…-rev10-neon.md`) are folded in. Verdict: READY. Second of three children after the coordinator's ruling of 2026-12-12 (one reporter per attachment). **Depends on 2b-1a** ([`t-rex-v0.0.2-child-a1b2b1a-reporter-shutdown.md`](t-rex-v0.0.2-child-a1b2b1a-reporter-shutdown.md)) landed. **The cut into three children (2b-1a reporter and shutdown, 2b-1b `subscribe` and `resync`, 2b-1c the final screen) is Claude's decision, made on the coordinator's ruling of 2026-12-12 (one reporter per attachment); it has not been put to the operator.** Each child lands alone and leaves the server correct.
+**Intent approval words:** "Approved" (operator, 2026-12-19, to "Do you approve these two checks for the second step of t-rex v0.0.2, so Luna can build it after the first step is merged?"; E1 and E2)
+**Intent approved:** operator, 2026-12-19
+**Blockers:** 2b-1a landed.
 **Parent:** [`t-rex-v0.0.2-panes.md`](t-rex-v0.0.2-panes.md) (Children table: A1b-2)
 **Depends on:** A1b-2a LANDED (t-rex `05324821`, branch `v0.0.2`), on top of A1b-1 LIVE-VERIFIED (`04dc0a21`, fixes `d3e3ea50`, `96417514`)
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`; the worker leaves its changes uncommitted
