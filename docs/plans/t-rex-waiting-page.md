@@ -85,6 +85,7 @@ The text input is a scope change: a page that can write to a Claude session can 
 - t-rex holds no deployment credentials. It shows what k3d-manager's own read-only commands report.
 - December: show only (child B data, child C view).
 - Later: **the page can also start a deploy. ANSWERED 2026-12-18 "B"** (after the drawings at https://claude.ai/artifact/Tz9y5CSkh5QPGs8zuVvVbP, private). It is the last step: after the January security review and after the input box has proven safe. Each deploy asks for a confirmation that names the repo, the commits and the place. It goes through the existing promote and deploy commands and their checks, never around them. It gets its own plan and threat model.
+- Operator, 2026-12-18: "mostly like we can do the same from slack". So Slack and the page share one path: both only create the same approval request (`promote-request`, plan `docs/plans/v1.51.0-remote-promote-3a-cloud-request-card.md`), and the same checks run after it. Build it for Slack first; before the page's button is planned, ask whether it is still wanted.
 
 ## One tab per repo (December, child C; operator, 2026-12-18)
 
