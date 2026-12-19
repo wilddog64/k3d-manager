@@ -21,6 +21,7 @@ were closed in the last day. The page (child C) draws it; this child only delive
    "Today" is the local date of `now`.
 2. **Open builds come from the ledger events that `trex_projects.collect` has already read**, not from a new `k3dm-codex-dispatch open` process (`--offline` must start none). Rules as in `_read_ledger`
    (`:257-291`): started, not landed, abandoned or closed; last role not `review` or `verify`. Each row has `version`, `slug`, `role`, `exited`, `exit_rc`, as `_fix_states` expects. `resume` after an exit means running again.
+   `scripts/lib/dispatch_overlap.py:68` `open_build_tasks` finds the open builds the same way but returns no exit state; use it for the selection and add the state from the events.
 3. **`_fix_states` gets a structured twin.** Move its body to `fix_states(root, rows, worktree_root, docs)`, which returns `{"state": "none|running|finished|failed|unknown", "slug": str|None}` per path; the
    text function formats that result. The session-start text stays byte for byte the same.
 4. **New fields per repo** in the output of `bin/k3dm-trex-projects` (nothing else changes; readers ignore unknown fields):

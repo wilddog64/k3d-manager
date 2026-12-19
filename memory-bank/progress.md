@@ -280,3 +280,4 @@
 - 2026-12-19 — `hub-rollback-luna` round 1 refused (the general fetch was removed, so a commit put on deploy/hub by another clone could not be named); round 2 running.
 - 2026-12-19 — t-rex v0.0.2 A1b-2b-1 rev 9 written from the 12-18 rebuild (`r9-fix`); B5 decided by Claude (kill what is left at the deadline; no visible effect with the defaults); model dropped. Neon `review-trex-rev9-neon`, then intents.
 - 2026-12-19 — t-rex rev 9: Neon NOT READY on 2b-1a (6 blocking, all small); rev 10 takes all 13; re-check `review-trex-rev10-neon`.
+- 2026-12-19 — t-rex page child B5 (urgent bugs per repo) spec rev 1; Neon `review-trex-page-b5-neon`. `hub-rollback-luna` round 2 verified (165 tests, old code and 4 faults red), landing.
