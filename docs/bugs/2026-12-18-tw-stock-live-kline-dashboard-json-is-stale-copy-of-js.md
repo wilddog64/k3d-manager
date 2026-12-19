@@ -1,11 +1,12 @@
 # tw-stock: the live K-line home page shows the wrong 昨收, change and percent (stale script copy)
 
-**Status:** OPEN — 2026-12-18: found by the operator's screenshot of stock-demo.3ai-talk.org; fix specified below, intents pending
+**Status:** OPEN — 2026-12-18: found by the operator's screenshot of stock-demo.3ai-talk.org; fix specified below, intents approved, dispatch next
 **Priority:** P2 (proposed: headline numbers are wrong on the home page; workaround: read the candles or the TAIEX dashboard)
 **Introduced by:** tw-stock-demo `1f73684` (v0.0.21 child K, 2026-12-17)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-18
+**Waiting on:** dispatch — since 2026-12-18
+**Intent approved:** operator 2026-12-18, KJ-E1 and KJ-E2, to "Do you approve intents KJ-E1 and KJ-E2, so I can send this chart fix to Luna to build on tw-stock-demo's v0.0.21 branch?": "yes"
 **Prior art:** docs/bugs/2026-12-17-tw-stock-live-writer-close-is-kgi-1330-tick-not-official-close.md (grep `index_live|昨收|kline-live`) — read by title only, different subject (stored close value, not the chart)
 
 ## Symptom
@@ -25,6 +26,8 @@ format, the guard for a missing high/low mark, and label-safe margins. `tests/te
 file; `tests/test_assets.py:294` compares script and JSON for other panels, not this one.
 
 ## Fix
+
+Copy the tested script into the dashboard JSON and add a test that keeps the two equal.
 
 ## Files
 | File | Change |
