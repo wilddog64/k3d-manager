@@ -20,7 +20,7 @@ class _TestProxy:
 
 @pytest.fixture
 def paths(tmp_path, monkeypatch):
-    monkeypatch.setattr(agent.codex_egress, 'start', lambda: _TestProxy())
+    monkeypatch.setattr(agent.codex_egress, 'start', lambda *_args, **_kwargs: _TestProxy())
     home = tmp_path / 'home'
     home.mkdir()
     monkeypatch.setenv('HOME', str(home))

@@ -1,6 +1,8 @@
 """Behavioural tests for the per-job Codex egress boundary."""
 
 import errno
+import fcntl
+import hashlib
 import json
 import os
 import shutil
@@ -124,6 +126,7 @@ def _ask_run(monkeypatch, tmp_path, name, *, sandbox=True, spawn=None, proxy_fac
     home.mkdir()
     source = home / ".codex"
     source.mkdir()
+    assert source.parent == home and home.parent == tmp_path
     (source / "auth.json").write_text('{"access_token":"fixture"}')
     (source / "config.toml").write_text("model = 'fixture'\n")
     kube = tmp_path / f"kube-{name}"
@@ -159,6 +162,228 @@ def _ask_run(monkeypatch, tmp_path, name, *, sandbox=True, spawn=None, proxy_fac
     monkeypatch.setattr(agent, "_posix_spawn_capture", capture)
     agent._run_cluster_ask(name, "codex", "how many pods are running?", "", role="operator")
     return captured, jobs / name / "output", home, repo
+
+
+class _FakeProxy:
+    port = 45678
+
+    def stop(self):
+        pass
+
+
+def _fake_proxy(*_args, **_kwargs):
+    return _FakeProxy()
+
+
+def test_codex_job_proxy_allows_chatgpt_and_auth_only(monkeypatch, tmp_path):
+    seen = []
+    real_start = codex_egress.start
+    def start(*_args, **kwargs):
+        seen.append(kwargs["allow_hosts"])
+        return _FakeProxy()
+    _ask_run(monkeypatch, tmp_path, "hosts", proxy_factory=start)
+    assert seen == [("chatgpt.com", "auth.openai.com")]
+    assert all(host in seen[0] for host in ("chatgpt.com", "auth.openai.com"))
+    assert all(host not in seen[0] for host in ("openai.com", "api.openai.com", "xauth.openai.com",
+                                                "sub.auth.openai.com", "auth.openai.com.evil.test"))
+    peers = []
+    _resolver(monkeypatch, {host: [("8.8.8.8", 443)] for host in seen[0]})
+    proxy = real_start(allow_hosts=seen[0], connect=_echo_factory(peers))
+    try:
+        for host in seen[0]:
+            assert _status(proxy, f"CONNECT {host}:443 HTTP/1.1".encode()).startswith(b"HTTP/1.1 200")
+        for target in ("openai.com:443", "api.openai.com:443", "xauth.openai.com:443",
+                       "sub.auth.openai.com:443", "auth.openai.com.evil.test:443", "auth.openai.com:80"):
+            assert _status(proxy, f"CONNECT {target} HTTP/1.1".encode()).startswith(b"HTTP/1.1 403")
+    finally:
+        proxy.stop()
+        for peer in peers:
+            peer.close()
+
+
+def test_refreshed_login_is_written_back(monkeypatch, tmp_path):
+    data = b'{"access_token":"refreshed"}'
+    def spawn(_cmd, *_args, **kwargs):
+        Path(kwargs["env"]["CODEX_HOME"], "auth.json").write_bytes(data)
+        return "ANSWER:\nok", False
+    _, _, home, _ = _ask_run(monkeypatch, tmp_path, "refresh", spawn=spawn, proxy_factory=_fake_proxy)
+    path = home / ".codex/auth.json"
+    assert path.read_bytes() == data and path.is_file() and not path.is_symlink()
+    assert path.stat().st_mode & 0o777 == 0o600
+
+
+@pytest.mark.parametrize("failure", ["timeout", "exception"])
+def test_written_back_on_failure_too(monkeypatch, tmp_path, failure):
+    data = b'{"refresh_token":"renewed"}'
+    def spawn(_cmd, *_args, **kwargs):
+        Path(kwargs["env"]["CODEX_HOME"], "auth.json").write_bytes(data)
+        if failure == "exception":
+            raise RuntimeError("fixture")
+        return "", True
+    _, _, home, _ = _ask_run(monkeypatch, tmp_path, failure, spawn=spawn, proxy_factory=_fake_proxy)
+    assert (home / ".codex/auth.json").read_bytes() == data
+
+
+def test_newer_host_login_is_kept(monkeypatch, tmp_path):
+    newer = b'{"access_token":"newer"}'
+    def spawn(_cmd, *_args, **kwargs):
+        Path(kwargs["env"]["CODEX_HOME"], "auth.json").write_bytes(b'{"access_token":"job"}')
+        Path(os.environ["CODEX_HOME"], "auth.json").write_bytes(newer)
+        return "ANSWER:\nok", False
+    _, _, home, _ = _ask_run(monkeypatch, tmp_path, "newer", spawn=spawn, proxy_factory=_fake_proxy)
+    assert (home / ".codex/auth.json").read_bytes() == newer
+
+
+def test_unchanged_login_is_not_rewritten(monkeypatch, tmp_path):
+    before = []
+    def spawn(_cmd, *_args, **_kwargs):
+        path = Path(os.environ["CODEX_HOME"], "auth.json")
+        before.append((path.read_bytes(), path.stat().st_mtime_ns, path.stat().st_ino))
+        return "ANSWER:\nok", False
+    _, _, home, _ = _ask_run(monkeypatch, tmp_path, "unchanged", spawn=spawn, proxy_factory=_fake_proxy)
+    path = home / ".codex/auth.json"
+    assert (path.read_bytes(), path.stat().st_mtime_ns, path.stat().st_ino) == before[0]
+
+
+@pytest.mark.parametrize("kind,reason", [("symlink", "symlink"), ("fifo", "not-regular"),
+    ("large", "too-large"), ("invalid", "invalid-json"), ("null", "invalid-json"),
+    ("array", "invalid-json"), ("empty", "invalid-json"), ("nan", "invalid-json"),
+    ("deleted", "host-missing")])
+def test_write_back_refuses_unsafe_or_empty_copies(monkeypatch, tmp_path, caplog, kind, reason):
+    logger = agent._LOG
+    logger.addHandler(caplog.handler)
+    caplog.set_level("INFO", logger=logger.name)
+    def spawn(_cmd, *_args, **kwargs):
+        path = Path(kwargs["env"]["CODEX_HOME"], "auth.json")
+        if kind in ("symlink", "fifo"):
+            path.unlink()
+            if kind == "symlink":
+                path.symlink_to(Path(os.environ["CODEX_HOME"], "auth.json"))
+            else:
+                os.mkfifo(path)
+        else:
+            path.write_bytes({"large": b'x' * 65537, "invalid": b'!', "null": b'null',
+                              "array": b'[]', "empty": b'{}', "nan": b'{"bad":NaN}',
+                              "deleted": b'{"ok":1}'}[kind])
+        if kind == "deleted":
+            Path(os.environ["CODEX_HOME"], "auth.json").unlink()
+        return "ANSWER:\nok", False
+    try:
+        _, _, home, _ = _ask_run(monkeypatch, tmp_path, kind, spawn=spawn, proxy_factory=_fake_proxy)
+        source = home / ".codex"
+        assert source.is_dir()
+        assert not list(source.glob(".auth-*"))
+        if kind == "deleted":
+            assert not (source / "auth.json").exists()
+        else:
+            assert (source / "auth.json").read_bytes() == b'{"access_token":"fixture"}'
+        assert f"codex login write-back skipped: {reason}" in caplog.text
+    finally:
+        logger.removeHandler(caplog.handler)
+
+
+@pytest.mark.parametrize("release", [True, False])
+def test_write_back_waits_for_auth_lock(monkeypatch, tmp_path, caplog, release):
+    monkeypatch.setattr(agent, "_CODEX_AUTH_LOCK_TIMEOUT", .3)
+    logger = agent._LOG
+    logger.addHandler(caplog.handler)
+    caplog.set_level("INFO", logger=logger.name)
+    held = []
+    releasers = []
+    data = b'{"access_token":"renewed"}'
+    def spawn(_cmd, *_args, **kwargs):
+        source = Path(os.environ["CODEX_HOME"])
+        assert source.is_dir()
+        fd = os.open(source / "auth.lock", os.O_RDWR)
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        held.append(fd)
+        Path(kwargs["env"]["CODEX_HOME"], "auth.json").write_bytes(data)
+        if release:
+            timer = threading.Timer(.1, lambda: fcntl.flock(fd, fcntl.LOCK_UN))
+            timer.start()
+            releasers.append(timer)
+        return "ANSWER:\nok", False
+    try:
+        _, _, home, _ = _ask_run(monkeypatch, tmp_path, "lock", spawn=spawn, proxy_factory=_fake_proxy)
+        path = home / ".codex/auth.json"
+        assert path.read_bytes() == (data if release else b'{"access_token":"fixture"}')
+        assert ("codex login written back" if release else "codex login write-back skipped: lock-timeout") in caplog.text
+        for timer in releasers:
+            timer.join()
+        for fd in held:
+            os.close(fd)
+        held.clear()
+        original = agent._prepare_codex_home
+        def blocked(job_id, copied):
+            source = Path(os.environ["CODEX_HOME"])
+            fd = os.open(source / "auth.lock", os.O_RDWR | os.O_CREAT, 0o600)
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            try:
+                return original(job_id, copied)
+            finally:
+                os.close(fd)
+        monkeypatch.setattr(agent, "_prepare_codex_home", blocked)
+        captured, output, _, _ = _ask_run(monkeypatch, tmp_path, "copy-lock", proxy_factory=_fake_proxy)
+        assert not captured and "could not sandbox" in output.read_text()
+        assert agent._codex_job_lock.acquire(blocking=False)
+        agent._codex_job_lock.release()
+        assert agent._ask_semaphore.acquire(blocking=False)
+        assert agent._ask_semaphore.acquire(blocking=False)
+        agent._ask_semaphore.release()
+        agent._ask_semaphore.release()
+        assert "codex login copy lock-timeout" in caplog.text
+    finally:
+        for fd in held:
+            os.close(fd)
+        logger.removeHandler(caplog.handler)
+
+
+def test_codex_jobs_run_one_at_a_time(monkeypatch, tmp_path):
+    second = []
+    observations = []
+    started = threading.Event()
+    data = b'{"access_token":"first"}'
+    def spawn(_cmd, *_args, **kwargs):
+        path = Path(kwargs["env"]["CODEX_HOME"], "auth.json")
+        if path.parent.parent.name == "first":
+            Path(agent.JOB_DIR, "second").mkdir()
+            def run_second():
+                started.set()
+                agent._run_cluster_ask("second", "codex", "how many pods?", "", role="operator")
+            thread = threading.Thread(target=run_second)
+            second.append(thread)
+            thread.start()
+            assert started.wait(2)
+            time.sleep(.1)
+            assert not observations
+            path.write_bytes(data)
+        else:
+            observations.append((path.read_bytes(), (path.parent.parent.parent / "first").exists()))
+        return "ANSWER:\nok", False
+    _ask_run(monkeypatch, tmp_path, "first", spawn=spawn, proxy_factory=_fake_proxy)
+    assert second
+    second[0].join(5)
+    assert not second[0].is_alive()
+    assert observations == [(data, False)]
+
+
+def test_write_back_logs_no_login_content(monkeypatch, tmp_path, caplog):
+    data = b'{"access_token":"unique-access-canary","refresh_token":"unique-refresh-canary"}'
+    logger = agent._LOG
+    logger.addHandler(caplog.handler)
+    caplog.set_level("INFO", logger=logger.name)
+    def spawn(_cmd, *_args, **kwargs):
+        Path(kwargs["env"]["CODEX_HOME"], "auth.json").write_bytes(data)
+        return "ANSWER:\nok", False
+    try:
+        captured, output, _, _ = _ask_run(monkeypatch, tmp_path, "secrets", spawn=spawn, proxy_factory=_fake_proxy)
+        assert "codex login written back" in caplog.text
+        combined = caplog.text + output.read_text() + repr(captured)
+        for secret in (data.decode(), "unique-access-canary", "unique-refresh-canary", hashlib.sha256(data).hexdigest(),
+                       hashlib.sha256(b'{"access_token":"fixture"}').hexdigest()):
+            assert secret not in combined
+    finally:
+        logger.removeHandler(caplog.handler)
 
 
 @pytest.mark.external
@@ -645,7 +870,7 @@ def test_codex_launch_sets_proxy_env_and_cleans_up(monkeypatch, tmp_path):
                 raise RuntimeError("stop failed")
 
     proxies = []
-    def start_proxy():
+    def start_proxy(*_args, **_kwargs):
         proxy = Proxy()
         proxies.append(proxy)
         return proxy
@@ -669,7 +894,7 @@ def test_codex_launch_sets_proxy_env_and_cleans_up(monkeypatch, tmp_path):
         assert not (home / f".config/k3d-manager/codex-runs/{name}").exists()
 
     cleanup_proxy = Proxy(fail=True)
-    monkeypatch.setattr(agent.codex_egress, "start", lambda: cleanup_proxy)
+    monkeypatch.setattr(agent.codex_egress, "start", lambda *_a, **_k: cleanup_proxy)
     semaphore = threading.Semaphore(1)
     monkeypatch.setattr(agent, "_ask_semaphore", semaphore)
     home = tmp_path / "home-stop-raises"
@@ -703,7 +928,7 @@ def test_codex_launch_sets_proxy_env_and_cleans_up(monkeypatch, tmp_path):
 
 def test_codex_refuses_without_proxy(monkeypatch, tmp_path):
     starts = []
-    def fail_start():
+    def fail_start(*_args, **_kwargs):
         starts.append("start")
         raise OSError("proxy unavailable")
     captured, output, home, _repo = _ask_run(monkeypatch, tmp_path, "proxy-start-fails", proxy_factory=fail_start)
@@ -718,7 +943,7 @@ def test_codex_refuses_without_proxy(monkeypatch, tmp_path):
             self.stopped += 1
     proxy = Proxy()
     captured, output, home, _repo = _ask_run(
-        monkeypatch, tmp_path, "empty-profile", proxy_factory=lambda: proxy, profile="")
+        monkeypatch, tmp_path, "empty-profile", proxy_factory=lambda *_a, **_k: proxy, profile="")
     assert not captured and "could not sandbox codex" in output.read_text()
     assert proxy.stopped == 1
     assert not (home / ".config/k3d-manager/codex-runs/empty-profile").exists()
@@ -746,7 +971,7 @@ def test_codex_refuses_without_proxy(monkeypatch, tmp_path):
     monkeypatch.setattr(agent.os, "access", lambda path, mode, *a, **k:
                         False if str(path) == "/usr/bin/sandbox-exec" else real_access(path, mode, *a, **k))
     captured = []
-    monkeypatch.setattr(agent.codex_egress, "start", lambda: pytest.fail("proxy started without sandbox-exec"))
+    monkeypatch.setattr(agent.codex_egress, "start", lambda *_a, **_k: pytest.fail("proxy started without sandbox-exec"))
     monkeypatch.setattr(agent, "_posix_spawn_capture", lambda *a, **k: captured.append(a))
     agent._run_cluster_ask("missing-sandbox", "codex", "how many pods?", "", role="operator")
     output = (jobs / "missing-sandbox" / "output").read_text()
@@ -771,7 +996,7 @@ def test_codex_answer_is_scrubbed(monkeypatch, tmp_path):
 
 
 def test_sandbox_off_starts_no_proxy(monkeypatch, tmp_path):
-    def should_not_start():
+    def should_not_start(*_args, **_kwargs):
         pytest.fail("sandbox-off Codex run started the egress proxy")
     monkeypatch.setenv("K3DM_ASK_OS_SANDBOX", "0")
     captured, output, _home, _repo = _ask_run(

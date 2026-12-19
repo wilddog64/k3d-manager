@@ -125,7 +125,7 @@ def test_sandboxed_codex_child_env_has_no_secrets(env_paths, monkeypatch, tmp_pa
                         lambda path, mode, *a, **k: True if str(path) == '/usr/bin/sandbox-exec'
                         else original_access(path, mode, *a, **k))
     monkeypatch.setattr(agent, '_codex_sandbox_profile', lambda *args: 'profile')
-    monkeypatch.setattr(agent.codex_egress, 'start', lambda: _TestProxy())
+    monkeypatch.setattr(agent.codex_egress, 'start', lambda *_args, **_kwargs: _TestProxy())
     env = _invoke(monkeypatch, tmp_path, 'sandboxed', 'codex')
     _assert_clean(env, home, kube)
     assert env['CODEX_HOME'] == str(home / '.config/k3d-manager/codex-runs/sandboxed/home')

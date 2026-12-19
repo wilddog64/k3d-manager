@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """AI agent invocation and question policy for k3dm-webhook."""
 
+import errno
+import fcntl
+import hashlib
 import json
 import os
 import re
@@ -10,6 +13,7 @@ import threading
 import time
 import unicodedata
 import sys
+import tempfile
 from pathlib import Path
 
 from webhook import config
@@ -47,6 +51,105 @@ __all__ = [
 GEMINI_MODEL = os.environ.get("K3DM_ANALYSIS_MODEL", "gemini-4-neon-medium")
 _LOG = get_logger("webhook.agent")
 _ask_semaphore = threading.Semaphore(2)
+_codex_job_lock = threading.Lock()
+_CODEX_EGRESS_HOSTS = ("chatgpt.com", "auth.openai.com")
+_CODEX_AUTH_LOCK_TIMEOUT = 10
+_CODEX_AUTH_MAX = 65536
+
+
+def _codex_lock(source):
+    fd = os.open(source / "auth.lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise ValueError("not-regular")
+        deadline = time.monotonic() + _CODEX_AUTH_LOCK_TIMEOUT
+        while True:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return fd
+            except BlockingIOError:
+                if time.monotonic() >= deadline:
+                    raise TimeoutError("lock-timeout")
+                time.sleep(min(.05, max(0, deadline - time.monotonic())))
+    except BaseException:
+        os.close(fd)
+        raise
+
+
+def _read_codex_auth(path):
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise ValueError("not-regular")
+        data = bytearray()
+        while len(data) <= _CODEX_AUTH_MAX:
+            chunk = os.read(fd, min(8192, _CODEX_AUTH_MAX + 1 - len(data)))
+            if not chunk:
+                break
+            data.extend(chunk)
+        if len(data) > _CODEX_AUTH_MAX:
+            raise OverflowError("too-large")
+        return bytes(data)
+    finally:
+        os.close(fd)
+
+
+def _reject_json_constant(_value):
+    raise ValueError("invalid-json")
+
+
+def _write_back_codex_auth(root, source, original_hash):
+    temp = None
+    try:
+        data = _read_codex_auth(root / "home" / "auth.json")
+        try:
+            obj = json.loads(data, parse_constant=_reject_json_constant)
+        except (ValueError, UnicodeDecodeError):
+            raise ValueError("invalid-json") from None
+        if not isinstance(obj, dict) or not obj:
+            raise ValueError("invalid-json")
+        if hashlib.sha256(data).digest() == original_hash:
+            _LOG.info("codex login unchanged")
+            return
+        fd = _codex_lock(source)
+        try:
+            try:
+                host = _read_codex_auth(source / "auth.json")
+            except FileNotFoundError:
+                _LOG.info("codex login write-back skipped: host-missing")
+                return
+            if hashlib.sha256(host).digest() != original_hash:
+                _LOG.info("host codex login newer, kept")
+                return
+            temp_fd, temp = tempfile.mkstemp(prefix=".auth-", dir=source)
+            try:
+                with os.fdopen(temp_fd, "wb") as stream:
+                    stream.write(data)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                os.replace(temp, source / "auth.json")
+                temp = None
+            finally:
+                if temp is not None:
+                    os.unlink(temp)
+                    temp = None
+        finally:
+            os.close(fd)
+        _LOG.info("codex login written back")
+    except Exception as exc:
+        if isinstance(exc, TimeoutError):
+            reason = "lock-timeout"
+        elif isinstance(exc, OverflowError):
+            reason = "too-large"
+        elif isinstance(exc, ValueError) and str(exc) in ("not-regular", "invalid-json"):
+            reason = str(exc)
+        elif isinstance(exc, OSError) and exc.errno == errno.ELOOP:
+            reason = "symlink"
+        else:
+            reason = "io-error"
+        _LOG.info("codex login write-back skipped: %s", reason)
+
+
 _hostinger_collector_lock = threading.Lock()
 _HOSTINGER_COLLECT_TIMEOUT = 120
 _CLUSTER_FACTS = (
@@ -252,7 +355,7 @@ def _sweep_codex_runs(parent):
             _remove_codex_root(entry.path)
 
 
-def _prepare_codex_home(job_id):
+def _prepare_codex_home(job_id, copied=None):
     if not re.fullmatch(r"[A-Za-z0-9_-]+", str(job_id)):
         return None
     parent = _codex_runs_dir()
@@ -274,16 +377,25 @@ def _prepare_codex_home(job_id):
     try:
         for sub in ("home", "out", "tmp", "cache"):
             (root / sub).mkdir(mode=0o700)
-        for name in ("auth.json", "config.toml"):
-            src = source / name
-            if src.is_symlink() or not src.is_file():
-                if name == "auth.json":
-                    raise OSError("codex login missing")
-                continue
-            dst = root / "home" / name
+        fd = _codex_lock(source)
+        try:
+            data = _read_codex_auth(source / "auth.json")
+            dst = root / "home" / "auth.json"
+            out = os.open(dst, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+            with os.fdopen(out, "wb") as stream:
+                stream.write(data)
+            if copied is not None:
+                copied.append((source, hashlib.sha256(data).digest()))
+        finally:
+            os.close(fd)
+        src = source / "config.toml"
+        if not src.is_symlink() and src.is_file():
+            dst = root / "home" / "config.toml"
             shutil.copyfile(src, dst, follow_symlinks=False)
             os.chmod(dst, 0o600)
-    except OSError:
+    except (OSError, ValueError, OverflowError) as exc:
+        if isinstance(exc, TimeoutError):
+            _LOG.warning("codex login copy lock-timeout")
         _remove_codex_root(root)
         return None
     return root
@@ -849,6 +961,8 @@ def _run_cluster_ask(job_id, agent, question, response_url, thread_ts=None, max_
 
     _codex_root = None
     _codex_proxy = None
+    _codex_lock_held = False
+    _codex_copied = []
     try:
         commands.set_status(job_dir, "running", kind="in_process")
         _record_ask_context(job_dir, question, thread_context, thread_ts)
@@ -1102,6 +1216,8 @@ def _run_cluster_ask(job_id, agent, question, response_url, thread_ts=None, max_
             }
             env.pop("CLAUDE_CODE_SHELL_PREFIX", None)
         else:
+            _codex_job_lock.acquire()
+            _codex_lock_held = True
             codex_system = (
                 "You are a read-only code assistant scoped to the k3d-manager repository and shopping-cart apps. "
                 f"{_scope} "
@@ -1138,11 +1254,11 @@ def _run_cluster_ask(job_id, agent, question, response_url, thread_ts=None, max_
                 if not os.access("/usr/bin/sandbox-exec", os.X_OK):
                     _finish("❌ /ask could not sandbox codex, so it did not run.", status="failed")
                     return
-                _codex_root = _prepare_codex_home(job_id)
+                _codex_root = _prepare_codex_home(job_id, _codex_copied)
                 try:
                     if _codex_root is None:
                         raise RuntimeError("codex home setup failed")
-                    _codex_proxy = codex_egress.start()
+                    _codex_proxy = codex_egress.start(allow_hosts=_CODEX_EGRESS_HOSTS)
                     _profile = _codex_sandbox_profile(_codex_root, _ask_kubeconfig, _codex_proxy.port)
                 except Exception:
                     _profile = ""
@@ -1201,6 +1317,13 @@ def _run_cluster_ask(job_id, agent, question, response_url, thread_ts=None, max_
                     _codex_proxy.stop()
             finally:
                 if _codex_root is not None:
+                    try:
+                        if _codex_copied:
+                            _write_back_codex_auth(_codex_root, *_codex_copied[0])
+                    except Exception:
+                        _LOG.info("codex login write-back skipped: io-error")
                     _remove_codex_root(_codex_root)
         finally:
+            if _codex_lock_held:
+                _codex_job_lock.release()
             _ask_semaphore.release()
