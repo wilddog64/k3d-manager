@@ -217,3 +217,4 @@
 - 2026-12-18 — v1.52.0 bug-count plan changed (operator "yes"): matcher answers only when every word is understood, English and Chinese count questions go to the model, unreadable gives no number. Acceptance/intents still missing.
 - 2026-12-18 20:41 PST — t-rex B1 LIVE-VERIFIED (CI 7/7, six of six repos match GitHub; marks recorded). Next: B2 spec (steps and error lines).
 - 2026-12-18 — t-rex B2: step sources measured (captures README); open question recorded: when does a task first appear in the step bar (suggest: at its first review or build).
+- 2026-12-19 ~03:50 PST — t-rex B2: operator "YES", a task appears at its first review or build; question closed. B2 split: steps spec rev 1 written (`docs/plans/t-rex-waiting-page-child-b2-eight-steps.md`), Neon review started; error lines become B2b.

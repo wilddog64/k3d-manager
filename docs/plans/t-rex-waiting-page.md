@@ -231,6 +231,8 @@ Part of child E (terminal app) and, for the browser, after web console part B.
 - A repo with several tasks shows one: the one that needs the operator, else the one that moved last. The others stay in agent status.
 - Source: `bin/k3dm-codex-dispatch gate-status --json` has a ladder from `implemented` to `live_verified` per dispatched task, each `done`, `pending` or `unknown`. Plan, Review and Approve come before a dispatch and are in the spec's header only; child B reads them from there.
 - An `unknown` step is drawn as unknown, not as done. A step open for more than a day shows since when, so a stuck repo is visible.
+- A task appears when its first review or build starts, not while its plan is only being written (operator, 2026-12-19: "YES").
+  B2 is split: steps in `t-rex-waiting-page-child-b2-eight-steps.md`, error lines in B2b (spec still to write).
 - Child B (data), child C (view).
 
 ## tw-stock has two approvers (operator, 2026-12-18)

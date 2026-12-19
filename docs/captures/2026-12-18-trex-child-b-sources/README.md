@@ -32,4 +32,15 @@ rc: 0 except where stated
 | Code | 143 lands, all with a commit, all with the `offline_tested` mark | Usable |
 | Deploy, Live | 20 of 143 landed tasks have a `deployed` mark, 69 `live_verified` | A missing mark means "not recorded", not failed |
 | Trap | B1 itself: `independently_verified` is `pending` and `next_action` is `verify` although it is `live_verified`; a `verify` event is rarely written | Do not use `next_action` or that field |
-| Before a dispatch | No ledger entry exists while a plan is only being written | Operator question below |
+| Before a dispatch | No ledger entry exists while a plan is only being written | Operator, 2026-12-19: a task appears when its first review or build starts |
+
+## Rules checked on the real ledger (B2), m4, 2026-12-19 about 03:30 PST, last 30 days (read-only)
+
+| Question | Result | Consequence |
+|---|---|---|
+| Where is a build's plan? | 422 of 422 builds, all six projects: in the k3d-manager repo, none in the project's own | Read it from the k3d-manager root |
+| Is `spec` of a review the plan? | No, it is the review brief. 209 of 229 briefs name an existing plan; 20 name none that exists | Take the first plan named in the brief |
+| Brief or `parent`, when they differ? | 97 reviews can be compared: 74 agree, 23 differ. In the 14 differing ones listed, the brief names the plan the review is about and `parent` an older or neighbouring build | The brief wins, `parent` is only the fallback |
+| Is the landed commit in the project's clone? | Yes for the newest task of all six repos. Of 548 landed builds of 45 days 56 are not, mostly before `project` was recorded | A missing commit is `unknown` |
+| Does `**Approval:**` mean approved to build? | No: many lines approve only writing or filing the plan | Only `**Intent approved:**` with a date counts |
+| Time | 0.1 s to read the ledger and the briefs | No cache needed |
