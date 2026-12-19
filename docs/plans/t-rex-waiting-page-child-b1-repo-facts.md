@@ -1,6 +1,6 @@
 # t-rex waiting page, child B1: facts per repo (version, CI, runs on, promote state)
 
-**Status:** SPEC rev 4 — 2026-12-18 (Claude); two Neon reviews folded in (`docs/reviews/2026-12-18-trex-page-child-b1-neon.md`, `docs/reviews/2026-12-18-trex-page-child-b1-rev3-neon.md`); both policy questions answered; intents approved
+**Status:** SPEC rev 5 — 2026-12-18 (Claude); two Neon reviews folded in (`docs/reviews/2026-12-18-trex-page-child-b1-neon.md`, `docs/reviews/2026-12-18-trex-page-child-b1-rev3-neon.md`); both policy questions answered; intents approved
 **Parent:** `docs/plans/t-rex-waiting-page.md` (enabling work; no release slot)
 **Repo / branch:** `k3d-manager`, `k3d-manager-v1.51.0`; base = that branch's head
 **Worker:** Luna via `bin/k3dm-codex-dispatch`
@@ -97,7 +97,8 @@ tw-stock-demo|kgi-vm|demo-host
    cache as it is and start no network process. The cache holds remote answers only (refs, CI, place commit) with their
    time; `ahead`, checks and promote state are computed on every run. Valid when `0 <= now - time <= limit`: 300 s for a good
    repo read, 60 s for a failed one, 600 s for a `demo-host` place, good or failed. Refs and CI have
-   separate times; a `hub-ref` place belongs to the refs. Only the main thread writes the cache. The `demo-host`
+   separate times; a `hub-ref` place belongs to the refs. **A CI answer is stored with its commit and used only when that commit
+   is the present `head`;** after a new `head` it is read again at once. Only the main thread writes the cache. The `demo-host`
    attempt time is written **before** ssh starts, so a killed run still counts. An older value is never shown.
 4. Clones are used by people and workers. If `git cat-file -e <commit>^{commit}` fails, fetch only that commit, and
    only in a run that holds the lock and has just read that repo or place from the network. In every other run (`--offline`,
@@ -126,8 +127,8 @@ must_not:
     text: any unreadable fact leads to promote state ready or nothing
     red_on_prefix: test 4 and 5 red on pre-fix (no module); mutant M-a (unknown counts as pass) red on 4; M-b (failed count gives 0) red on 5; M-g (count 0 is enough for nothing) red on 5; M-h (missing ledger passes) red on 8
   - id: B1-N2
-    text: a commit with zero checks is reported as passed
-    red_on_prefix: mutants M-c (zero checks is passed) and M-i (use pr_checks.overall) red on 2
+    text: a commit with zero checks is reported as passed, or a commit is shown with the CI result of another commit
+    red_on_prefix: mutants M-c (zero checks is passed) and M-i (use pr_checks.overall) red on 2; mutant M-k (CI cache without its commit) red on 9
   - id: B1-N4
     text: CI or version is read from a repository other than the clone's origin
     red_on_prefix: mutant M-d (use the third field of projects.list) red on 3
@@ -140,7 +141,7 @@ must_not:
 evidence:
   - id: B1-E1
     kind: offline
-    command: by Claude - pytest on both files, make lint-python; pre-fix red; mutants M-a..M-j applied (count==1), each red on its named test
+    command: by Claude - pytest on both files, make lint-python; pre-fix red; mutants M-a..M-k applied (count==1), each red on its named test
     proves: [B1-M1, B1-M2, B1-N1, B1-N2, B1-N3, B1-N4, B1-N5]
     intent: With fake answers for every source, the tool says "ready" only when all three checks are known to be good.
   - id: B1-E2
@@ -232,3 +233,5 @@ that repo? Answer: "yes". The running task is shown beside it ("1 task still run
   cached; one reader at a time and the time written before ssh; own CI rule; missing inputs are `unknown`; safer fetch.
 - rev 4 (Claude, 2026-12-18): second Neon review (NOT READY, 5 blocking) folded in: separate lock file, one cache writer, when a
   fetch is allowed, what "exited" means, order of promote states, exact header and priority patterns.
+- rev 5 (Claude, 2026-12-18): found while verifying round 1, a gap in this spec: a cached CI result was used for a newer commit, which
+  showed a failed commit as `ready`. CI is now tied to its commit.
