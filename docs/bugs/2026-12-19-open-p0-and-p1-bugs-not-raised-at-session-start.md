@@ -1,6 +1,6 @@
 # Open P0 and P1 bugs are not raised when a session starts
 
-**Status:** OPEN — fix spec rev 2, 2026-12-19 (Claude); Neon review folded in (`docs/reviews/2026-12-19-urgent-bugs-session-start-neon.md`); intents pending
+**Status:** OPEN — fix spec rev 2, 2026-12-19 (Claude); Neon review folded in (`docs/reviews/2026-12-19-urgent-bugs-session-start-neon.md`); intents approved
 **Priority:** P2 (proposed) — two P0 fixes waited 8 and 6 days; workaround: the operator asks, or Sunday's groom
 **Introduced by:** pre-existing
 **Should have been caught by:** none
@@ -10,7 +10,8 @@
 **Approval:** operator, 2026-12-19, "yes" (to "Do you want me to write the spec for that session-start check?")
 **Prior art:** slug glob in docs/bugs and docs/issues: none; `make find-similar-docs` unavailable (no Keychain access); `bin/k3dm-dispatch-metrics` shows bugs on a dashboard but starts nothing
 **Implementer:** Luna; **Verifier:** Claude
-**Intent approved:** pending
+**Intent approval words:** "all approved" (operator, 2026-12-19, to "Do you approve UB-E1, UB-E2 and the change to those two protected files?")
+**Intent approved:** operator, 2026-12-19
 
 ## What happened
 
@@ -121,7 +122,7 @@ Standard library only, and valid under Python 3.9 (`/usr/bin/python3` on a Mac):
 ## Landing
 
 `land` refuses `.claude/*` files without `--allow-instruction-files`, on purpose: they steer Claude. The operator's approval for exactly
-`.claude/hooks/urgent-bugs.sh` and `.claude/settings.json` is asked together with the intents. **Instruction files approved:** pending
+`.claude/hooks/urgent-bugs.sh` and `.claude/settings.json` was asked together with the intents. **Instruction files approved:** operator, 2026-12-19, "all approved"; these two files only
 
 ## What NOT to Do
 
