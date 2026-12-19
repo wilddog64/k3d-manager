@@ -1,13 +1,13 @@
 # t-rex waiting page, child A: chat questions on the list, ids that stay the same, one entry per task
 
-**Status:** DRAFT — rev 2, 2026-12-18 (Claude); Neon review folded in (`docs/reviews/2026-12-18-trex-page-child-a-neon.md`); intents owed before dispatch
+**Status:** APPROVED — rev 2, 2026-12-18 (Claude); Neon review folded in (`docs/reviews/2026-12-18-trex-page-child-a-neon.md`); intents approved
 **Parent:** `docs/plans/t-rex-waiting-page.md` (enabling work for the t-rex project; no release slot)
 **Repo / branch:** `k3d-manager`, `k3d-manager-v1.51.0`; base = that branch's head
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch`
 **Risk:** low (one new local state file; read-only adapter changes)
 **Prior art:** exact-slug scan of `docs/bugs` and `docs/issues`: `docs/bugs/2026-12-03-waiting-queue-shows-ok-while-ci-running.md` (P3, related: the text output stays as it is here); similarity search unavailable (Keychain locked in this shell)
-**Intent approved:** pending
-**Intent approval words:** pending
+**Intent approved:** operator, 2026-12-18
+**Intent approval words:** "approved those two" (reply to TA-E1 and TA-E2, 2026-12-18)
 
 ## Before You Start
 
