@@ -220,3 +220,4 @@
 - 2026-12-19 ~03:50 PST — t-rex B2: operator "YES", a task appears at its first review or build; question closed. B2 split: steps spec rev 1 written (`docs/plans/t-rex-waiting-page-child-b2-eight-steps.md`), Neon review started; error lines become B2b.
 - 2026-12-19 — t-rex B2 spec rev 2: Neon READY WITH FIXES (10 findings, 4 blocking) folded in; intents B2-E1/B2-E2 asked.
 - 2026-12-19 — t-rex B2 intents approved (operator "apporved both"); Luna `trex-waiting-page-b2-luna` dispatched. Operator order: P0 Hostinger, then Slack admin bug (operator: "I think this should be P0"), then the other three P1; trial of Gemini Helium.
+- 2026-12-19 — operator: Slack admin bug is P0; order: Hostinger c2, Slack, then the other P1s. c2 spec rev 4 (lines re-read), Neon + Helium (first trial) review it blind. Slack: simpler fix proposed (admin commands only as slash commands) instead of the card; operator decides.
