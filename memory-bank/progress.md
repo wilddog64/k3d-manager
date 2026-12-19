@@ -308,3 +308,4 @@
 - 2026-12-19 — t-rex page B5 round 1 reviewed: not landed. On the real list a fix landed today was missing from resolved, the order was youngest first, prior-art names counted as fixed, raw file names in resolved; tests 8 and 9 missing. Correction round 2 runs with Luna.
 - 2026-12-19 — Operator approved t-rex v0.0.2 child 2b-1c E1, E2 ("Approved"): builds after 2b-1b. No approval is open. Build queue: t-rex 2b-1a, t-rex page B2b (after B5), unused ArgoCD step 1 (after the ArgoCD patch), t-rex 2b-1b, 2b-1c.
 - 2026-12-19 — CI green on `40b38c0d` (7/7): PT-E1 done, papercut timing P1 closed. ArgoCD patch round 2 and CVE rescan B (test repairs by Claude, 13/13 breaks red) in final checks; ArgoCD trial 2 with the built command queued on m4.
+- 2026-12-19 — t-rex page B5 landed `a731ac80`, offline_tested (9 tests, 18/18 breaks red, real list checked). ArgoCD patch round 2: 156 bats and 15/15 breaks green; trial 2 next. B2b starts after the trial.
