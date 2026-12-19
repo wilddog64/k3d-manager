@@ -72,3 +72,8 @@ empty, 153,362 tokens, all 6 Files-table files changed, the 5 named tests report
 So the stall is specific to `gpt-6-luna`. Workaround: dispatch with `--model gpt-6.1-terra` until Luna recovers;
 recheck Luna with one small dispatch before switching back. Codex weekly limit before this run: 81% used.
 
+## Update 2026-12-19 (Claude): Luna finishes its work again
+
+Ledger on m4, Codex still 0.177.3: from 2026-12-18 17:38 to 2026-12-19 08:30 PST all 19 Luna runs of 8 builds worked through their specs (119,000 to 400,000 tokens each, against 21,000 to 25,000 in the failed runs); corrections
+were for content, not for stopping. All 8 have landed. The cause was never found; it went away between 2026-12-17 and 2026-12-18 and was outside this repo.
+**Proposed for triage (2026-12-20):** lower to P3 and keep only fix option 2 (the dispatcher must not report success for a run without changes).

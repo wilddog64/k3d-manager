@@ -283,3 +283,5 @@
 - 2026-12-19 — t-rex page child B5 (urgent bugs per repo) spec rev 1; Neon `review-trex-page-b5-neon`. `hub-rollback-luna` round 2 verified (165 tests, old code and 4 faults red), landing.
 - 2026-12-19 — Rollback fix LANDED `9d6603c7`; HR-E2 after the next hub update. t-rex rev 10 re-check: 2b-1b and 2b-1c READY, 2b-1a with fixes; rev 11 takes them; intents next (operator).
 - 2026-12-19 — t-rex page B5 rev 2 (Neon: 5 blocking, all taken); intent B5-E1 to the operator. t-rex rev 11 intents to the operator after that.
+- 2026-12-19 — Rollback fix LANDED `9d6603c7`, marked. Papercut timing test (P1): measured (ratio holds at 2.7-3.1, difference does not), fix spec rev 1, intent PT-E1 to the operator. Luna stall (P1): no early stop since 12-18, propose P3 at triage 12-20.
+- Waiting for the operator, in this order: AU-E1..E3 (Argo CD patch), PT-E1, B5-E1, t-rex rev 11 intents.
