@@ -1,3 +1,4 @@
+- 2026-12-18 ~18:40 PST — t-rex: handover (Claude starts a command, operator takes over the prompt) probed on m4 with dtach and a throwaway keychain: works; written in the plan with a fixed command list, operator to confirm.
 - 2026-12-18 ~18:25 PST — t-rex: promote state under every pipeline (ready, not ready with reason, nothing, unknown) in mock-up and plan; tw-stock source still to check.
 - 2026-12-18 ~18:15 PST — t-rex: operator wants both browser and terminal. Same cards in both; browser opens the web console, the terminal app opens a shell in its own window (new child E, release not set).
 - 2026-12-18 ~18:05 PST — t-rex: terminal-job card (command, Copy, Open terminal via the web console, Done) in mock-up and plan; link instead of an embedded shell is recommended, operator to confirm; Keychain unlock across sessions to prove.

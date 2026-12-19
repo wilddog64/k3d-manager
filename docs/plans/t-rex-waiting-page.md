@@ -132,8 +132,32 @@ Decided (operator, same day): "I actually like both: one for web cnsole, the oth
 - Reason: a shell inside t-rex would put full control of m4 behind the page's single Tailscale check and need a second login gate, review and idle lock that the web console already has. It would also need JavaScript on a page that has none in December.
 - Passwords are typed only at the terminal's own prompt, never in the page or its message box, so they never reach Claude or a log.
 - "Done" is a claim: Claude checks the result where it can, by exit code only, before closing the item.
-- Proof owed: whether unlocking the Keychain in the web console also unlocks it for Claude's own session on m4. Captures C7 and C16 recorded exit codes only and do not answer this. If it does not, the command must be run in Claude's session.
+- Keychain across sessions: with the handover below the command runs in Claude's own session, so the question whether an unlock in another session carries over no longer blocks this.
 - December: card with "Copy command" (child B data, child C view). "Open terminal" follows web console part B.
+
+## Handover: Claude starts the command, the operator types (operator, 2026-12-18)
+
+"for tty interaction, I am think about gemini's way. the request happen at console but can hand over to operator for input. I wonder if this is possible?"
+
+Possible; design recommended by Claude, operator to confirm the safety rule.
+
+1. Claude starts the command in a held terminal (dtach or tmux, the operator's January choice; the probe used dtach). It stops at its prompt.
+2. The card reads "Waiting for your input", with the command and "Take over".
+3. "Take over" attaches the operator to that same prompt: in the TUI in the same window, in the browser through the web console.
+4. The command ends, the operator is back in t-rex, and Claude reads the exit code.
+
+Probe, m4, 2026-12-18, dtach, throwaway keychain with a dummy password, deleted afterwards: locked before (`show-keychain-info` exit 36 from Claude's shell); command held at its prompt; a scripted second terminal attached and typed the password; password not shown on the screen; command exit 0; then exit 0 from Claude's shell. Not proven: the login Keychain, a person typing, a phone, the web console.
+
+Rules:
+
+- Risk: the operator types a password into a program an agent started, and an agent runs as the same user, so it could in principle start a look-alike or watch that terminal. This is not a barrier against a hostile agent.
+- So only commands on a short fixed list may be handed over; the list is in the repo, with the full program path (`/usr/bin/security unlock-keychain`), and changes to it are reviewed. Anything else is a "Copy command" card for the operator's own shell.
+- The holder starts the command from the list entry, not from text Claude supplies, and the card shows that entry.
+- Claude reads the exit code only; the terminal's output is not recorded or sent to Claude. The holder's socket is private to the operator (mode 0600, directory 0700).
+- A prompt nobody answers ends after 30 minutes and the card says so.
+- `sudo` is not on the first list; it needs its own decision.
+
+Part of child E (terminal app) and, for the browser, after web console part B.
 
 ## Promote state on every pipeline (operator, 2026-12-18)
 
