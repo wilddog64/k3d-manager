@@ -240,3 +240,6 @@
 - 2026-12-19 — operator on the blinking critical events: "that's cool" (look approved; the tap question is still open).
 - 2026-12-19 — operator: "yes, once event resolved then it should stop, and become green (resolved)". t-rex events bar: blinking red, tapped steady red, resolved green; in mock-up and plan.
 - 2026-12-19 — t-rex B2 round 3 verified: 122 tests, 11 of 13 mutants red; round 4 = two test gaps (M-f, M-i). Real-ledger trial: two SPLIT t-rex plans still said "Waiting on: operator decision", line removed; t-rex-v0.0.2-child-a1b2b1a-reporter-shutdown.md is a true open decision (intents pending since 12-12).
+- 2026-12-19 — t-rex B2 LANDED `59a25ab1`, pushed, offline_tested mark (122 tests, 13/13 planted faults red). Live run on m4 rc 0 for all six repos; the step-by-step comparison with ledger/gh (B2-E2) is still owed.
+- 2026-12-19 — Slack slash-only VERIFIED by Claude, committed in its worktree `8f01a66d`, NOT landed: round 2 closed 7 test gaps; 386 tests pass, each event site and S-b..S-h red, pre-fix 16+44 red. `docs/architecture/webhook-server.md` (generated line count) is missing from the spec's Files: needs the operator's `--allow-out-of-scope`.
+- 2026-12-19 — WIP is 3 builds: hostinger-c2, slack-slash-only, codex-token-refresh (exited, not verified). `urgent-bugs-luna` waits for a slot.
