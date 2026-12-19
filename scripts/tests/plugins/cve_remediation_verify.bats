@@ -319,10 +319,29 @@ _notify_count_curls() { grep -c '^argv' "$NOTIFY_CURL_LOG" || true; }
   K3DM_SLACK_WEBHOOK_URL="https://hooks.example.invalid/SENTINEL-$RANDOM" CVE_REMEDIATION_NOTIFY=all CVE_REMEDIATION_GRAFANA_URL=https://grafana.example/cve run _notify_pending_events
   [ "$status" -eq 0 ]; [ "$(_notify_count_curls)" -eq 1 ]
   jq -e '.text | contains("synthetic-cve-notify-test") and contains("shopping-cart-apps") and contains("verified") and contains("CVE-0001-0001") and contains("sha256:0123") and contains("requested") and contains("applied") and contains("grafana.example/cve")' "$NOTIFY_CURL_STDIN"
+  jq -e '.text | contains("CVE auto-patch deployed:") and (contains("CVE auto-patch applied:") | not) and contains("CVE re-scan: pending")' "$NOTIFY_CURL_STDIN"
   [ "$(jq -r '.items[0].data.notify_pending' "$NOTIFY_STATE")" = sent ]
   : >"$NOTIFY_CURL_LOG"; : >"$NOTIFY_CURL_STDIN"
   K3DM_SLACK_WEBHOOK_URL="https://hooks.example.invalid/SENTINEL-$RANDOM" CVE_REMEDIATION_NOTIFY=all run _notify_pending_events
   [ "$status" -eq 0 ]; [ "$(_notify_count_curls)" -eq 0 ]
+}
+
+@test "cve notify: applied notice shows stored re-scan state; failure and review notices omit it" {
+  _notify_fixture_init
+  _notify_add_event event-still applied true 2026-01-02T03:05:00Z
+  jq '.items[0].data.security_verification_state="still_detected"' "$NOTIFY_STATE" >"$NOTIFY_STATE.tmp" && mv "$NOTIFY_STATE.tmp" "$NOTIFY_STATE"
+  K3DM_SLACK_WEBHOOK_URL="https://hooks.example.invalid/SENTINEL-$RANDOM" CVE_REMEDIATION_NOTIFY=all run _notify_pending_events
+  [ "$status" -eq 0 ]
+  jq -e '.text | contains("CVE re-scan: still_detected") and (contains("CVE re-scan: pending") | not)' "$NOTIFY_CURL_STDIN"
+  _notify_fixture_init
+  _notify_add_event event-failed failed true 2026-01-02T03:05:00Z
+  _notify_add_event event-review manual_review true 2026-01-02T03:06:00Z
+  K3DM_SLACK_WEBHOOK_URL="https://hooks.example.invalid/SENTINEL-$RANDOM" CVE_REMEDIATION_NOTIFY=all run _notify_pending_events
+  [ "$status" -eq 0 ]
+  [ "$(_notify_count_curls)" -eq 2 ]
+  grep -q 'action needed' "$NOTIFY_CURL_STDIN"
+  run grep -c 'CVE re-scan:' "$NOTIFY_CURL_STDIN"
+  [ "$output" = 0 ]
 }
 
 @test "cve notify: failures are marked action needed" {

@@ -97,7 +97,7 @@ def test_dashboard_has_adjacent_no_report_table_and_warning_alert():
         assert "stale-data alerts" in panel["description"]
     assert all(
         "noValue" not in panel.get("fieldConfig", {}).get("defaults", {})
-        for panel in dashboard["panels"] if panel["id"] not in (11, 15)
+        for panel in dashboard["panels"] if panel["id"] not in (11, 15, 16)
     )
     assert critical["targets"] == [{
         "datasource": {"type": "prometheus", "uid": "prometheus"},

@@ -307,6 +307,22 @@ _assert_no_panel_overlap() {
   [ "$status" -eq 0 ]
 }
 
+@test "CVE autopatch: re-scan panel and status columns exist and applied is not called verified" {
+  run yq -r '.data["cve-autopatch.json"]' "${PLATFORM_OPS_DIR}/grafana-dashboard-cve-autopatch.yaml"
+  [ "$status" -eq 0 ]
+  dashboard_json="$output"
+  printf '%s\n' "$dashboard_json" | jq -e '
+    .version == 19 and
+    ([.panels[] | select(.id == 3)][0].title == "Deployed Remediations by Service (applied)") and
+    ([.panels[] | select(.id == 3)][0].title | contains("Verified") | not) and
+    ([.panels[] | select(.id == 16)][0].targets[0].expr |
+      contains("security_state!=\"not_applicable\"") and contains("current=\"true\"") and (contains("or vector(0)") | not)) and
+    ([.panels[] | select(.id == 16)][0].targets[0].instant == true) and
+    ([.panels[] | select(.id == 16)][0].fieldConfig.defaults.noValue == "No applied remediation yet") and
+    ([.panels[] | select(.id == 9 or .id == 10)] | length == 2 and all((.transformations[0].options.renameByName.security_state == "CVE re-scan") and (.transformations[0].options.renameByName.db_updated_at == "Database") and (.transformations[0].options.renameByName.state == "Deployment") and ([.. | objects | has("mappings")] | any | not)))
+  ' >/dev/null
+}
+
 @test "Grafana Overview uses readable request labels" {
   run yq -r '.data["grafana-overview-readable.json"]' "${OVERVIEW}"
   [ "$status" -eq 0 ]
