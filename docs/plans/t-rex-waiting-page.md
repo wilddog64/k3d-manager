@@ -276,7 +276,14 @@ Part of child E (terminal app) and, for the browser, after web console part B.
     every browser or from the Home Screen;
   - a speech program on m4: the sound stays on our own machines over Tailscale, but a model must be installed and run there.
 - Test with English, Traditional Chinese and both mixed in one sentence, and with our own words (Luna, ArgoCD, kgi-vm).
-- The input box is an ordinary text field, so the device's own dictation can be used there without this button.
+- **Hex (operator, same day: "iPad and Phone has hex (good keyboard voice inpu). woder if we can integrate with it").** Hex is a
+  keyboard on iOS and an app on the Mac, so its words go into our input box like typed text: no code, and t-rex needs no
+  microphone permission or speech model. A web page cannot switch to a keyboard or start its dictation, and no public way to
+  start Hex from a page was found (web search 2026-12-18), so our own button cannot open it.
+  - Direction proposed by Claude: use Hex, and build no speech recognition of our own. Our button then has no job and would go.
+  - What the page must do: stay an ordinary text field, accept a whole sentence at once, never send because inserted text
+    contains a line break, and keep the text when the app is switched.
+  - To prove first: Hex in the mock-up's input box on the iPhone and iPad, with English, Traditional Chinese, both mixed, and our words.
 - Shown in the mock-up with sample words; the mock-up itself cannot use a microphone.
 
 ## Sessions: t-rex uses dtach or tmux, it does not provide one (operator, 2026-12-18)

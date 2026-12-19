@@ -206,3 +206,4 @@
 - 2026-12-18 — t-rex B1 rev 4: second Neon review (10 findings) folded in; intents go to the operator.
 - 2026-12-18 — t-rex B1: intents approved by the operator; Luna dispatch trex-waiting-page-b1-luna.
 - 2026-12-18 — t-rex mock-up: microphone button next to Send (operator request); real voice input planned with the January input box.
+- 2026-12-18 — t-rex voice input: operator uses the Hex keyboard; proposal is Hex instead of our own speech recognition, trial in the mock-up pending.
