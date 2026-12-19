@@ -216,7 +216,7 @@ outside these route tables.
 ## What still lives in the monolith
 
 <!-- generated:webhook-monolith-size -->
-`bin/k3dm-webhook` is 3619 lines.
+`bin/k3dm-webhook` is 3644 lines.
 <!-- /generated:webhook-monolith-size -->
 
 The extracted package owns the concerns described above; the entrypoint still contains these definitions:

@@ -1374,7 +1374,8 @@ def _run_thread_command_guarded(job_id, command, role, channel_id, user_id="", a
     """Keep daemon worker exceptions correlated with the acknowledged Slack event."""
     _AUDIT_CTX.value = dict(audit_ctx or {})
     try:
-        _handle_thread_command(job_id, command, role, channel_id, user_id=user_id)
+        if not _refuse_typed_admin_command(job_id, command, role, channel_id, user_id):
+            _handle_thread_command(job_id, command, role, channel_id, user_id=user_id)
     except Exception as exc:
         thread_ts = _read_job_value(job_id, "thread_ts") or None
         _LOG.exception("slack command worker failed job=%s channel=%s thread_ts=%s reason=%s",
@@ -1384,6 +1385,25 @@ def _run_thread_command_guarded(job_id, command, role, channel_id, user_id="", a
                                       f"handler_{type(exc).__name__}")
     finally:
         _AUDIT_CTX.value = {}
+
+
+def _refuse_typed_admin_command(job_id, command, role, channel_id, user_id):
+    """Refuse admin-level commands sent as message text, before command parsing."""
+    parts = command.strip().lstrip("/").lower().split()
+    if not parts:
+        return False
+    cmd = parts[0]
+    if _THREAD_COMMAND_MIN_ROLE.get(cmd) != "admin":
+        return False
+    if not command.strip().startswith("/") and cmd not in _THREAD_COMMANDS:
+        return False
+    job_dir = JOB_DIR / job_id
+    if channel_id and job_dir.is_dir():
+        (job_dir / "channel_id").write_text(channel_id)
+    _audit_slack_attempt(f"thread-{cmd}", role, user_id, "denied", "slash-only", channel_id=channel_id)
+    full = {"up": "cluster-up", "down": "cluster-down", "resume": "cluster-resume"}.get(cmd, cmd)
+    _notify_job(job_id, f"⛔ `{cmd}` does not run from a message. Type `/{full}` as a slash command in the channel (slash commands do not work in threads).")
+    return True
 
 
 def _archive_acg_screenshot(screenshot_path):
@@ -2831,7 +2851,8 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             if not _slack_user_is_allowlisted(ev_user):
                 _LOG.warning("slack event ignored type=%r user=%r reason=unallowlisted", ev_type, ev_user)
                 if _slack_message_is_command_candidate(ev):
-                    _event_command = ev_text.lstrip("/").lower().split()[0]
+                    _event_parts = ev_text.lstrip("/").lower().split()
+                    _event_command = _event_parts[0] if _event_parts else ""
                     if _event_command in (_THREAD_COMMANDS | _STANDALONE_CMDS) or (
                         ev_text.startswith("/") and _event_command in ("down", "up", "resume")
                     ):
@@ -2862,7 +2883,11 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                 is_thread_reply = bool(ev_thread_ts and ev_thread_ts != ev_ts)
                 thread_ts = ev_thread_ts if is_thread_reply else None
                 text = ev_text
-                cmd = text.lstrip("/").lower().split()[0] if text else ""
+                _parts = text.lstrip("/").lower().split()
+                cmd = _parts[0] if _parts else ""
+                if not cmd:
+                    self._json(200, {"ok": True})
+                    return
                 if cmd in ("cluster-down", "down", "cluster-up", "up", "cluster-resume", "resume"):
                     text = ev_raw
                 if is_thread_reply:
