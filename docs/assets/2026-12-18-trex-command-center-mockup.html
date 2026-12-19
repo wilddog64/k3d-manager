@@ -32,7 +32,16 @@ main{display:grid;grid-template-rows:auto minmax(0,1fr) auto auto}
 .bar i{flex:1;height:6px;border-radius:3px;background:var(--line);font-style:normal}
 .bar .d{background:var(--ok)}.bar .n{background:var(--ink)}.bar .y{background:var(--bad)}
 nav button[aria-pressed=true] .bar i{background:#c79f16}nav button[aria-pressed=true] .bar .d{background:#1c6b3a}nav button[aria-pressed=true] .bar .n{background:#1d1800}nav button[aria-pressed=true] .bar .y{background:#b3261e}
-.big i{height:auto;background:none!important;border-top:7px solid var(--line);border-radius:0;padding-top:3px;font-size:13px;color:var(--soft)}
+.big{gap:0;margin-top:10px}
+.big i{height:auto;background:none!important;border-radius:0;position:relative;text-align:center;font-size:13px;color:var(--soft)}
+.big i::before{content:"";box-sizing:border-box;display:grid;place-items:center;width:28px;height:28px;margin:0 auto 4px;border-radius:50%;border:2px solid var(--line);background:var(--bg);font-size:14px;font-weight:700;position:relative;z-index:1}
+.big i+i::after{content:"";position:absolute;top:12px;right:50%;width:100%;height:3px;background:var(--line)}
+.big .d::before{content:"\2713";background:var(--ok);border-color:var(--ok);color:var(--bg)}
+.big i.d+i::after{background:var(--ok)}
+.big .n{color:var(--ink);font-weight:700}
+.big .n::before{border:7px solid var(--ink)}
+.big .y{color:var(--bad)}
+.big .y::before{content:"!";border:2px solid var(--bad);background:var(--bad);color:var(--bg)}
 .big .d{border-color:var(--ok)}.big .n{border-color:var(--ink);color:var(--ink);font-weight:700}.big .y{border-color:var(--bad);color:var(--bad)}
 .keys{margin:0;padding:0 24px 10px}
 @media(hover:none) and (max-width:600px){.keys{display:none}}
@@ -60,7 +69,7 @@ nav h2{display:none}
 nav button{flex:none;width:auto;border-bottom:0;border-right:1px solid var(--line);padding:8px 16px}
 #talk{padding:4px 18px 16px;overflow:visible}
 #move{padding:12px 18px 10px}
-.big{gap:2px}.big i{font-size:11.5px;letter-spacing:-.02em}
+.big i{font-size:11.5px;letter-spacing:-.02em}nav button{min-width:132px}
 form{padding:12px 18px;position:sticky;bottom:0;background:var(--bg)}
 main{display:block}
 aside{border:0;border-top:1px solid var(--line)}

@@ -91,7 +91,7 @@ The text input is a scope change: a page that can write to a Claude session can 
 
 "so can we also add a status bar to show each project's moving?"
 
-- Seven steps: Plan, Review, Approve, Build, Test, Land, Live. Small in the repo list, with names above the middle part. Done steps are green, the present one dark, and red when it waits on the operator. Steps, never a percentage.
+- Seven steps: Plan, Review, Approve, Build, Test, Land, Live. Small bars in the repo list. Above the middle part they are drawn as a pipeline (operator, same day: "can we make it display as a pipeline steps?"): circles joined by a line, a check mark when done, a thick ring for the present step, a red "!" when it waits on the operator, empty when still to come. Steps, never a percentage.
 - A repo with several tasks shows one: the one that needs the operator, else the one that moved last. The others stay in agent status.
 - Source: `bin/k3dm-codex-dispatch gate-status --json` has a ladder from `implemented` to `live_verified` per dispatched task, each `done`, `pending` or `unknown`. Plan, Review and Approve come before a dispatch and are in the spec's header only; child B reads them from there.
 - An `unknown` step is drawn as unknown, not as done. A step open for more than a day shows since when, so a stuck repo is visible.
