@@ -282,3 +282,4 @@
 - 2026-12-19 — t-rex rev 9: Neon NOT READY on 2b-1a (6 blocking, all small); rev 10 takes all 13; re-check `review-trex-rev10-neon`.
 - 2026-12-19 — t-rex page child B5 (urgent bugs per repo) spec rev 1; Neon `review-trex-page-b5-neon`. `hub-rollback-luna` round 2 verified (165 tests, old code and 4 faults red), landing.
 - 2026-12-19 — Rollback fix LANDED `9d6603c7`; HR-E2 after the next hub update. t-rex rev 10 re-check: 2b-1b and 2b-1c READY, 2b-1a with fixes; rev 11 takes them; intents next (operator).
+- 2026-12-19 — t-rex page B5 rev 2 (Neon: 5 blocking, all taken); intent B5-E1 to the operator. t-rex rev 11 intents to the operator after that.
