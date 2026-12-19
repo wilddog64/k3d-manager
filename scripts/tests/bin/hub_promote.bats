@@ -342,6 +342,140 @@ _rollback_to() {
   grep -Fxq "new: $expected" <<< "$tag_data"
 }
 
+_install_rollback_git_wrapper() {
+  mkdir -p "$BATS_TEST_TMPDIR/rollback-git"
+  cat > "$BATS_TEST_TMPDIR/rollback-git/git" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+"$REAL_GIT_PATH" "$@"
+rc=$?
+if [[ " $* " == *" fetch "* ]]; then
+  printf 'fetch\n' >> "$FETCH_WRAPPER_CALLS"
+  if [[ "${FETCH_WRAPPER_FAIL:-0}" == 1 && " $* " == *"refs/tags/hub-promote"* ]]; then exit 44; fi
+  if [[ -n "${FETCH_WRAPPER_INJECT:-}" ]]; then
+    printf '%s\n' "$FETCH_WRAPPER_INJECT" > "$SCRATCH_REPO/.git/FETCH_HEAD"
+  else
+    : > "$SCRATCH_REPO/.git/FETCH_HEAD"
+  fi
+fi
+exit "$rc"
+EOF
+  chmod +x "$BATS_TEST_TMPDIR/rollback-git/git"
+  export FETCH_WRAPPER_CALLS="$BATS_TEST_TMPDIR/fetch-wrapper-calls"
+  : > "$FETCH_WRAPPER_CALLS"
+}
+
+_seed_abc_rollback() {
+  _prepare_promotion_history
+  local initial
+  initial="$(git -C "$WORK" rev-parse "$A_SHA^")"
+  for tag in "20261107T210001Z $initial $A_SHA" "20261107T210002Z $A_SHA $B_SHA" "20261107T210003Z $B_SHA $C_SHA"; do
+    read -r stamp prior promoted <<< "$tag"
+    git -C "$WORK" tag -a "hub-promote/$stamp" "$promoted" -m "action: promote
+old: $prior
+new: $promoted
+REF: $promoted"
+  done
+  git -C "$WORK" push -q origin 'refs/tags/hub-promote/*'
+  git --git-dir="$ORIGIN" update-ref refs/heads/deploy/hub "$C_SHA"
+}
+
+@test "rollback works while FETCH_HEAD is replaced after every fetch" {
+  _seed_abc_rollback
+  _install_rollback_git_wrapper
+  printf '20\n' > "$DATE_COUNTER"
+  PATH="$BATS_TEST_TMPDIR/rollback-git:$PATH" _run_promoter_tty promote empty rollback
+  [ "$status" -eq 0 ]
+  [ -s "$FETCH_WRAPPER_CALLS" ]
+  [ "$(git -C "$ORIGIN" rev-parse refs/heads/deploy/hub)" = "$B_SHA" ]
+}
+
+@test "rollback reads each promotion tag, not another fetch's object" {
+  _seed_abc_rollback
+  _install_rollback_git_wrapper
+  injected="$BATS_TEST_TMPDIR/injected-tag"
+  git -C "$WORK" tag -a injected "$C_SHA" -m "action: promote
+old: $A_SHA
+new: $C_SHA
+REF: $C_SHA"
+  printf '%s\t%s\n' "$(git -C "$WORK" rev-parse injected)" 'tag refs/tags/injected' > "$injected"
+  export FETCH_WRAPPER_INJECT="$(cat "$injected")"
+  PATH="$BATS_TEST_TMPDIR/rollback-git:$PATH" _run_promoter_tty promote empty rollback
+  [ -s "$FETCH_WRAPPER_CALLS" ]
+  [[ "$output" == *"$B_SHA"* ]]
+}
+
+@test "rollback refuses without changes when the tags cannot be fetched" {
+  _seed_abc_rollback
+  git -C "$WORK" fetch -q origin '+refs/tags/hub-promote/*:refs/k3dm/rollback-read/*'
+  _install_rollback_git_wrapper
+  before="$(git -C "$ORIGIN" rev-parse refs/heads/deploy/hub)"
+  before_count="$(git -C "$ORIGIN" for-each-ref refs/tags/hub-promote | wc -l | tr -d ' ')"
+  PATH="$BATS_TEST_TMPDIR/rollback-git:$PATH" FETCH_WRAPPER_FAIL=1 _run_promoter_tty promote empty rollback
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"cannot read the promotion tags from origin"* ]]
+  [ "$(git -C "$ORIGIN" rev-parse refs/heads/deploy/hub)" = "$before" ]
+  [ "$(git -C "$ORIGIN" for-each-ref refs/tags/hub-promote | wc -l | tr -d ' ')" = "$before_count" ]
+  printf '20\n' > "$DATE_COUNTER"
+  _run_promoter_tty promote empty rollback
+  [ "$status" -eq 0 ]
+  [ "$(git -C "$ORIGIN" rev-parse refs/heads/deploy/hub)" = "$B_SHA" ]
+}
+
+@test "a tag deleted on origin is not replayed from an old local copy" {
+  _seed_abc_rollback
+  git -C "$WORK" fetch -q origin '+refs/tags/hub-promote/*:refs/k3dm/rollback-read/*'
+  git --git-dir="$ORIGIN" update-ref -d refs/tags/hub-promote/20261107T210001Z
+  printf '20\n' > "$DATE_COUNTER"
+  _run_promoter_tty promote empty rollback
+  [ "$status" -eq 0 ]
+  [ "$(git -C "$WORK" for-each-ref refs/k3dm/rollback-read | wc -l | tr -d ' ')" -eq 2 ]
+  [ "$(git -C "$ORIGIN" rev-parse refs/heads/deploy/hub)" = "$B_SHA" ]
+}
+
+@test "rollback names a commit that another clone put on deploy/hub" {
+  _seed_abc_rollback
+  second_clone="$BATS_TEST_TMPDIR/second-clone"
+  "$REAL_GIT_PATH" clone -q --single-branch --branch k3d-manager-v1.43.15 "$ORIGIN" "$second_clone"
+  [[ "$second_clone/" == "$BATS_TEST_TMPDIR/"* ]]
+  [ -f "$second_clone/.git/config" ]
+  [ "$("$REAL_GIT_PATH" -C "$second_clone" remote get-url origin)" = "$ORIGIN" ]
+  "$REAL_GIT_PATH" -C "$second_clone" config user.name 'Hub promote second clone'
+  "$REAL_GIT_PATH" -C "$second_clone" config user.email 'hub-promote-second@example.invalid'
+  "$REAL_GIT_PATH" -C "$second_clone" checkout -q --detach "$C_SHA"
+  printf 'uncontained D\n' > "$second_clone/uncontained-d.txt"
+  "$REAL_GIT_PATH" -C "$second_clone" add uncontained-d.txt
+  "$REAL_GIT_PATH" -C "$second_clone" commit -qm 'uncontained D'
+  D_SHA="$("$REAL_GIT_PATH" -C "$second_clone" rev-parse HEAD)"
+  "$REAL_GIT_PATH" -C "$second_clone" push -q origin HEAD:refs/heads/deploy/hub
+  run ! git -C "$WORK" cat-file -e "$D_SHA^{commit}"
+
+  printf '20\n' > "$DATE_COUNTER"
+  _run_promoter_tty promote empty rollback
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"uncontained commits"* ]]
+  [[ "$output" == *"${D_SHA:0:7}"* ]]
+  [ "$(git -C "$ORIGIN" rev-parse refs/heads/deploy/hub)" = "$D_SHA" ]
+
+  fresh_work="$BATS_TEST_TMPDIR/fresh-work"
+  "$REAL_GIT_PATH" clone -q --single-branch --branch k3d-manager-v1.43.15 "$ORIGIN" "$fresh_work"
+  [[ "$fresh_work/" == "$BATS_TEST_TMPDIR/"* ]]
+  [ -f "$fresh_work/.git/config" ]
+  [ "$("$REAL_GIT_PATH" -C "$fresh_work" remote get-url origin)" = "$ORIGIN" ]
+  "$REAL_GIT_PATH" -C "$fresh_work" config user.name 'Hub promote fresh clone'
+  "$REAL_GIT_PATH" -C "$fresh_work" config user.email 'hub-promote-fresh@example.invalid'
+  "$REAL_GIT_PATH" -C "$fresh_work" checkout -q --detach "$C_SHA"
+  cp "$WORK/bin/k3dm-hub-promote" "$fresh_work/bin/k3dm-hub-promote"
+  cp "$WORK/scripts/lib/foundation/scripts/lib/system.sh" "$fresh_work/scripts/lib/foundation/scripts/lib/system.sh"
+  WORK="$fresh_work"
+  export WORK SCRATCH_REPO="$WORK"
+  run ! git -C "$WORK" cat-file -e "$D_SHA^{commit}"
+  printf '20\n' > "$DATE_COUNTER"
+  _run_promoter_tty promote empty rollback 1
+  [ "$status" -eq 0 ]
+  [ "$(git -C "$ORIGIN" rev-parse refs/heads/deploy/hub)" = "$B_SHA" ]
+}
+
 _seed_exhausted_promotion_stack() {
   _prepare_promotion_history
   initial="$(git -C "$WORK" rev-parse HEAD~4)"

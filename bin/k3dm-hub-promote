@@ -348,16 +348,19 @@ status() {
 
 rollback() {
   local break_glass="${1:-0}"
-  local old target tag tag_data action sha tag_old top live_sha
+  local old target tag tag_ref tag_data action sha tag_old top live_sha
   local -a tags=()
   local -a stack_old=()
   local -a stack_new=()
   live_sha=""
   git_cmd fetch "$REMOTE" --prune
+  git_cmd fetch --no-tags --no-write-fetch-head --prune "$REMOTE" "+refs/tags/${TAG_PREFIX}*:refs/k3dm/rollback-read/*" || die 'cannot read the promotion tags from origin'
   old="$(remote_sha)"
-  mapfile -t tags < <(git_cmd ls-remote --tags "$REMOTE" "refs/tags/${TAG_PREFIX}*" | awk '$2 !~ /\^\{\}$/ {print $2}' | sort -k1,1)
-  for tag in "${tags[@]}"; do
-    tag_data="$(git_cmd fetch --no-tags "$REMOTE" "$tag" >/dev/null && git_cmd cat-file -p FETCH_HEAD)" || die "promotion tag $tag is not available"
+  mapfile -t tags < <(git_cmd for-each-ref --sort=refname --format='%(refname)' refs/k3dm/rollback-read)
+  (( ${#tags[@]} > 0 )) || die 'there is no earlier promotion to return to'
+  for tag_ref in "${tags[@]}"; do
+    tag="refs/tags/${TAG_PREFIX}${tag_ref#refs/k3dm/rollback-read/}"
+    tag_data="$(git_cmd cat-file -p "$tag_ref")" || die "promotion tag $tag is not available"
     action="$(sed -n 's/^action: //p' <<< "$tag_data" | head -1)"
     tag_old="$(sed -n 's/^old: //p' <<< "$tag_data" | head -1)"
     sha="$(sed -n 's/^new: //p' <<< "$tag_data" | head -1)"
