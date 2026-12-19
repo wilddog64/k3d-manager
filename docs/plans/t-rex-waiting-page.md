@@ -87,6 +87,16 @@ The text input is a scope change: a page that can write to a Claude session can 
 - Later: **the page can also start a deploy. ANSWERED 2026-12-18 "B"** (after the drawings at https://claude.ai/artifact/Tz9y5CSkh5QPGs8zuVvVbP, private). It is the last step: after the January security review and after the input box has proven safe. Each deploy asks for a confirmation that names the repo, the commits and the place. It goes through the existing promote and deploy commands and their checks, never around them. It gets its own plan and threat model.
 - Operator, 2026-12-18: "mostly like we can do the same from slack". So Slack and the page share one path: both only create the same approval request (`promote-request`, plan `docs/plans/v1.51.0-remote-promote-3a-cloud-request-card.md`), and the same checks run after it. Build it for Slack first; before the page's button is planned, ask whether it is still wanted.
 
+## Status bar per repo (operator, 2026-12-18)
+
+"so can we also add a status bar to show each project's moving?"
+
+- Seven steps: Plan, Review, Approve, Build, Test, Land, Live. Small in the repo list, with names above the middle part. Done steps are green, the present one dark, and red when it waits on the operator. Steps, never a percentage.
+- A repo with several tasks shows one: the one that needs the operator, else the one that moved last. The others stay in agent status.
+- Source: `bin/k3dm-codex-dispatch gate-status --json` has a ladder from `implemented` to `live_verified` per dispatched task, each `done`, `pending` or `unknown`. Plan, Review and Approve come before a dispatch and are in the spec's header only; child B reads them from there.
+- An `unknown` step is drawn as unknown, not as done. A step open for more than a day shows since when, so a stuck repo is visible.
+- Child B (data), child C (view).
+
 ## tw-stock has two approvers (operator, 2026-12-18)
 
 "the tw-stock should have two part: (a) slack approval ask my friend (anything that relates to stock domain knowledge); (b) IT relate topic (me) phone or our slack channel"
