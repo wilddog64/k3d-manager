@@ -135,6 +135,17 @@ Decided (operator, same day): "I actually like both: one for web cnsole, the oth
 - Proof owed: whether unlocking the Keychain in the web console also unlocks it for Claude's own session on m4. Captures C7 and C16 recorded exit codes only and do not answer this. If it does not, the command must be run in Claude's session.
 - December: card with "Copy command" (child B data, child C view). "Open terminal" follows web console part B.
 
+## Promote state on every pipeline (operator, 2026-12-18)
+
+"can each project or pipeline show promote state? ready to promte?"
+
+- The state belongs to the repo, not to one task: a promote takes everything on the branch. It stands under the repo's pipeline, in the one-repo view and in the several-repos view.
+- Four states: "Ready to promote", "Not ready to promote: <each failed check>", "Nothing to promote" and "Promote state unknown". Unknown never shows as ready.
+- Hover or tap shows commits ahead and every check. The repo list adds a line only when a repo is ready.
+- Same checks and source as the "Ready to promote?" card, so the two can never disagree. The card stays in the one-repo view.
+- Showing the state starts nothing; a promote stays the operator's action.
+- December: child B (data), child C (view). The source for tw-stock-demo is still to be checked; until then it shows "unknown".
+
 ## Decision cards with buttons (operator, 2026-12-18: "sure")
 
 - December: the card shows the question, what was found and the suggestion; the operator answers in chat.
