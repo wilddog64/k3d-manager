@@ -1,3 +1,4 @@
+- 2026-12-18 ~17:15 PST — t-rex mock-up and plan: pipeline steps, version next to each repo, coordinator tokens in the banner, worker tokens in agent status (all child B data, child C view). Luna still building child A.
 - 2026-12-18 ~18:45 PST — t-rex: operator asked for a status bar per repo; seven steps (Plan to Live) in the mock-up and plan, data in child B from gate-status.
 - 2026-12-18 ~18:30 PST — t-rex: deploys go Slack first, page button shares that path and may be dropped. tw-stock two approvers restated (stock: customer in his Slack; IT: operator, phone or own Slack); page shows "waiting on customer" separately, child B adds who answers.
 - 2026-12-18 ~18:15 PST — t-rex: operator chose "B": the page may start deploys later, each confirmed, as the last step after the January security review; December stays show-only. shopping-cart = a group of repos. Open plan questions: 3 (alerts), 4 (version), 5 (m4 asleep).

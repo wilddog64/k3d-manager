@@ -94,6 +94,7 @@ The text input is a scope change: a page that can write to a Claude session can 
 - Banner: the coordinator only: model, tokens today, share of the weekly limit used. Yellow at 70%, red at 80%, as in `docs/plans/t-rex-v0.0.5-usage-source.md`.
 - Agent status: each worker's own tokens on its row, for that task.
 - Tokens mean new input plus output. Text read again from the cache is not counted: today Luna's runs show 74.6 million input tokens, of which 74.1 million came from the cache.
+- For Claude, new input includes text written to the cache (`cache_creation_input_tokens`); without it the count would be far too low. Counted 2026-12-18 on m4 until about 17:10 PST: Opus 5.5 24 thousand input, 2.49 million cache writes, 0.90 million output, so about 3.4 million; another 249 million were read from the cache. Scanning all session files is too slow for a 30 second refresh, so the page needs a stored running count, never a full scan per refresh.
 - Sources: workers from the dispatch ledger (`codex_usage` with `model`, `input`, `cached_input`, `output`; `agent_usage` with `input_tokens` and `output_tokens`, cache separate, and no model name, which is on the `start` event). They are written when a round ends, so a running round shows "not counted yet". Coordinator: numbers only, from Claude's session files; where the weekly share can be read from is not proven yet.
 - The page receives counts, model names and percentages only. A missing source says "no data", never zero.
 - Child B (data), child C (view).
