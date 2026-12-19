@@ -61,6 +61,14 @@ Operator, 2026-12-18: "if I switch between repo, I should be able to see what ag
 - The card only informs. Promoting stays an operator command.
 - Waiting rows carry `project: null` today (`bin/k3dm-trex-source`), so child A must fill it for the repo filter. The promote card belongs to child B.
 
+Operator, 2026-12-18: "can we see agent commucation in brief?" So each agent row opens to a short exchange: who wrote, and one or two lines per round.
+
+- Source: the run directories under `~/.local/share/k3d-manager/worktrees/<version>/<slug>.run/` hold `prompt.md`, `prompt-N.md` (Claude's instruction) and `last-message.md`, `last-message-N.md` (the worker's answer); seen 2026-12-18 on m4, 35 of 37 v1.51.0 runs have a last message. `review-cve-rescan-cd-neon` has none, so where an agy run keeps its answer is still to be found.
+- Brief means cut from the recorded text, not rewritten by a model: the opening lines up to a fixed length. First prompts are mostly standing rules, so round 1 shows the spec's title instead.
+- The text is untrusted and may quote command output: secret filter in the k3d-manager source before it leaves the run directory, then the page's own escaping. Never the full logs.
+- Only finished rounds have text. A running agent shows its last instruction and how long it has run.
+- Belongs to child B (data) and child C (view).
+
 The text input is a scope change: a page that can write to a Claude session can make it run commands on m4, so it is no longer read-only and needs its own threat model, login step and review. Proposed split, not approved:
 
 - December: the same three-part layout, read-only. The middle shows what waits on the operator for the chosen repo, with Claude's recorded questions.
