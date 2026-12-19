@@ -1,3 +1,4 @@
+- 2026-12-18 ~17:46 PST — t-rex mock-up: link is public on purpose (operator shares it with friends); the private project is replaced by `sample-app`; sample content only.
 - 2026-12-18 ~17:43 PST — t-rex: timestamp and 5-hour/weekly limit resets in the banner (plan and repo mock-up); source proven: the status line cache on m4. Hosted mock-up not updated: its link is now public, operator to decide.
 - 2026-12-18 ~17:39 PST — t-rex child A: Luna round 1 NOT accepted (tests 10-15 missing, tests 3-6 incomplete, 4 adapter defects, 3 of them reproduced); round 2 sent with each test named. Nothing landed.
 - 2026-12-18 ~17:35 PST — t-rex: terminal version with handover (child E) set for January 2027 by the operator.
