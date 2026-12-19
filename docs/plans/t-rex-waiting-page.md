@@ -263,6 +263,22 @@ Part of child E (terminal app) and, for the browser, after web console part B.
 - Claude's choice, not yet confirmed: on the iPhone's on-screen keyboard, which has no Cmd key, Return starts a new line and the Send button sends.
 - "By default" means a setting may change it later; none is planned now.
 
+## Voice input (January, with the input box; operator, 2026-12-18)
+
+"can we have voice input next to send?"
+
+- A microphone button between the box and Send. Tap to start, it turns red and says "Listening"; tap again to stop. The words
+  go into the box, after text already there, and are **never sent by themselves**: the operator reads them and presses Send.
+- Voice never answers a card and never approves anything. Sound is not stored, and it stops when the page is left or hidden.
+- Without microphone permission the button says so; typing always works.
+- Where speech becomes text is UNDECIDED, to prove in January on the iPhone, iPad and Mac:
+  - the browser's own speech function: least work, but the sound may go to the browser maker's servers, and it may not work in
+    every browser or from the Home Screen;
+  - a speech program on m4: the sound stays on our own machines over Tailscale, but a model must be installed and run there.
+- Test with English, Traditional Chinese and both mixed in one sentence, and with our own words (Luna, ArgoCD, kgi-vm).
+- The input box is an ordinary text field, so the device's own dictation can be used there without this button.
+- Shown in the mock-up with sample words; the mock-up itself cannot use a microphone.
+
 ## Sessions: t-rex uses dtach or tmux, it does not provide one (operator, 2026-12-18)
 
 "I am wondering if we need to support tmux like multiplexsor or we just use dtach only"; then "what I said is we don't need to provide tmux/dtach functon by t-rex. t-rex just use dtach or tmux. I am not sure yet"
