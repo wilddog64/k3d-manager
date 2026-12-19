@@ -212,3 +212,4 @@
 - 2026-12-18 — t-rex B1: correction round 1 sent to Luna (kgi-vm read measured 4.7 s, once over 12 s).
 - 2026-12-18 — captured P3: ask-docs count ignores "high pri" and says "Sources: none" (operator, Slack).
 - 2026-12-18 — ask-docs: Chinese bug-count questions are never counted (same bug doc, items 3-5); cases added to the v1.52.0 plan.
+- 2026-12-18 — t-rex B1 round 2 verified by Claude: false "ready" fixed, live run 5.6 s with the kgi-vm commit, 11/11 mutants red, pre-fix red. Not landed: test 13 never ran real git; correction round 2 sent (tests only, one duplicate line).
