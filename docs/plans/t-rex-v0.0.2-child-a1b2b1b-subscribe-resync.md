@@ -1,9 +1,9 @@
-# t-rex v0.0.2 child A1b-2b-1b: `subscribe` and `resync` (rev 10)
+# t-rex v0.0.2 child A1b-2b-1b: `subscribe` and `resync` (rev 11)
 
-**Status:** DRAFT, rev 10, 2026-12-19 (Claude); Neon's review of rev 9 (`docs/reviews/2026-12-19-trex-a1b2b1-rev9-neon.md`) is folded in. Second of three children after the coordinator's ruling of 2026-12-12 (one reporter per attachment). **Depends on 2b-1a** ([`t-rex-v0.0.2-child-a1b2b1a-reporter-shutdown.md`](t-rex-v0.0.2-child-a1b2b1a-reporter-shutdown.md)) landed. **The cut into three children (2b-1a reporter and shutdown, 2b-1b `subscribe` and `resync`, 2b-1c the final screen) is Claude's decision, made on the coordinator's ruling of 2026-12-12 (one reporter per attachment); it has not been put to the operator.** Each child lands alone and leaves the server correct.
+**Status:** DRAFT, rev 11, 2026-12-19 (Claude); Neon's reviews of rev 9 and rev 10 (`docs/reviews/2026-12-19-trex-a1b2b1-rev9-neon.md`, `…-rev10-neon.md`) are folded in. Verdict: READY. Second of three children after the coordinator's ruling of 2026-12-12 (one reporter per attachment). **Depends on 2b-1a** ([`t-rex-v0.0.2-child-a1b2b1a-reporter-shutdown.md`](t-rex-v0.0.2-child-a1b2b1a-reporter-shutdown.md)) landed. **The cut into three children (2b-1a reporter and shutdown, 2b-1b `subscribe` and `resync`, 2b-1c the final screen) is Claude's decision, made on the coordinator's ruling of 2026-12-12 (one reporter per attachment); it has not been put to the operator.** Each child lands alone and leaves the server correct.
 **Intent approval words:** pending
 **Intent approved:** pending
-**Blockers:** 2b-1a landed; a short blind re-check of rev 10; the intents.
+**Blockers:** 2b-1a landed; the intents.
 **Parent:** [`t-rex-v0.0.2-panes.md`](t-rex-v0.0.2-panes.md) (Children table: A1b-2)
 **Depends on:** A1b-2a LANDED (t-rex `05324821`, branch `v0.0.2`), on top of A1b-1 LIVE-VERIFIED (`04dc0a21`, fixes `d3e3ea50`, `96417514`)
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`; the worker leaves its changes uncommitted
@@ -75,7 +75,7 @@ An exit refused by a full channel before `subscribe` is still reported afterward
 At `05324821` (file:line), what changes:
 
 - `snapshot` arm `src/server/session.rs:1067-1082` and `send_snapshot` `:1088-1209`: unchanged output frames; the arm now records the baseline; `send_snapshot` becomes `snapshot_stream` plus `send_snapshot_marked` (the `screen` frames are byte-identical).
-- `resize` arm `:1012-1036`: calls `resize_pane` after a successful PTY resize (bumps `size_epoch`).
+- `resize` arm `:1012-1036`: calls `resize_checked`, which calls `resize_pane` (bumps `size_epoch`) after a PTY resize to another size; then one `Wake::Output`.
 - `parser.process` in `reader_loop` `:592-622`: replaced by `feed` (bumps `generation`) plus the wake; no other output path exists (the only other `parser.process` calls are in tests, `:2073`, `:2084`).
 - `handle` `:874` and `process_request` `:946`: new `subscribe` arm; `process_request` gains the reporter argument.
 - Wire: `docs/ui-protocol.md:28-44`: rows added.

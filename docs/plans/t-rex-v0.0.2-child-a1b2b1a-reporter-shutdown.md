@@ -1,9 +1,9 @@
-# t-rex v0.0.2 child A1b-2b-1a: one reporter per attachment and a bounded shutdown (rev 10)
+# t-rex v0.0.2 child A1b-2b-1a: one reporter per attachment and a bounded shutdown (rev 11)
 
-**Status:** DRAFT, rev 10, 2026-12-19 (Claude); Neon's review of rev 9 (`docs/reviews/2026-12-19-trex-a1b2b1-rev9-neon.md`) is folded in. Rev 8 of 2026-12-12 was NOT READY. First of three children (2b-1a, 2b-1b `subscribe` and `resync`, 2b-1c the final screen) that replace rev 7's two children after Astra's rev 7 review (B1 to B4, S1 to S4). **This child has no `subscribe` and no new protocol message.** It replaces 2a's hand-over of pane exits (claims, `in_flight`, the lifecycle thread's direct send, `report_existing`, `admit_bye`, `CREATE_WAIT`) by one reporter thread per attachment, and it fixes a hole in landed code (below). **The cut into three children (2b-1a reporter and shutdown, 2b-1b `subscribe` and `resync`, 2b-1c the final screen) is Claude's decision, made on the coordinator's ruling of 2026-12-12 (one reporter per attachment); it has not been put to the operator.** Each child lands alone and leaves the server correct.
+**Status:** DRAFT, rev 11, 2026-12-19 (Claude); Neon's reviews of rev 9 and rev 10 (`docs/reviews/2026-12-19-trex-a1b2b1-rev9-neon.md`, `…-rev10-neon.md`) are folded in. Intents pending. Rev 8 of 2026-12-12 was NOT READY. First of three children (2b-1a, 2b-1b `subscribe` and `resync`, 2b-1c the final screen) that replace rev 7's two children after Astra's rev 7 review (B1 to B4, S1 to S4). **This child has no `subscribe` and no new protocol message.** It replaces 2a's hand-over of pane exits (claims, `in_flight`, the lifecycle thread's direct send, `report_existing`, `admit_bye`, `CREATE_WAIT`) by one reporter thread per attachment, and it fixes a hole in landed code (below). **The cut into three children (2b-1a reporter and shutdown, 2b-1b `subscribe` and `resync`, 2b-1c the final screen) is Claude's decision, made on the coordinator's ruling of 2026-12-12 (one reporter per attachment); it has not been put to the operator.** Each child lands alone and leaves the server correct.
 **Intent approval words:** pending
 **Intent approved:** pending
-**Blockers:** a short blind re-check of rev 10, then the intents. No operator decision is open.
+**Blockers:** the intents. No operator decision is open.
 **Parent:** [`t-rex-v0.0.2-panes.md`](t-rex-v0.0.2-panes.md) (Children table: A1b-2)
 **Depends on:** A1b-2a LANDED (t-rex `05324821`, branch `v0.0.2`), on top of A1b-1 LIVE-VERIFIED (`04dc0a21`, fixes `d3e3ea50`, `96417514`)
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`; the worker leaves its changes uncommitted
@@ -26,14 +26,15 @@ From Astra's review (`docs/reviews/2026-12-18-trex-a1b2b1-rev8-astra.md`).
 2. **B3, frames after the deadline.** A leaf lock `admit` orders expiry and sending. `expire()` takes it to set `expired`; one function `offer(engine, tx, frame)` takes it, refuses when
    expired, and otherwise does the `try_send`. **Every** frame of the reporter, `bye` included, goes through `offer`. Nothing is encoded or built while `admit` is held. In the lock table it is a
    leaf, after `rep.state`, never held across a blocking send.
-   **Command threads** (`list`, `create`, error replies; later `subscribe` and `snapshot`) send directly and block, so they cannot hold `admit`. For them the rule is: when the deadline passes, shutdown calls `expire()`
-   and then the attachment's `closer` (the hook that `handle` already gets from `listen.rs`; `OutputAttachment` keeps it), which shuts the socket down in both directions. `handle` and `writer_loop` end, and
-   nothing they still queue reaches the client.
+   **Command threads** (`list`, `create`, error replies; later `subscribe` and `snapshot`) send directly and block, so they cannot hold `admit`. For them the rule is: when **either** wait (the reporter's
+   `finished` or the writer's `completed`) misses the deadline, shutdown calls `expire()` and then the attachment's `closer` (the hook that `handle` already gets from `listen.rs`; `OutputAttachment` keeps it), which shuts the socket down in both directions. `handle` and `writer_loop` end, and
+   nothing they still queue reaches the client. (`r9-fix` has no `closer` there yet: do not copy `orderly_shutdown_until` and `OutputAttachment` from it.)
 3. **B4, one deadline from the start (also wrong in the code that is landed today: about 13.4 s where 1 s was asked for).** `serve` in `src/server/daemon.rs` takes the start time before it stops the
    accept thread and passes it on: `orderly_shutdown_from(began)`. The wait for the spawn barrier ends at the same deadline. `server_handshake` in `src/wire.rs` gets 2 s for the **whole** handshake (today
-   each arriving byte starts a new 2 s) and the `stop` flag: it reads in steps of at most 100 ms and gives up when `stop` is set. The two other waits of the accept thread do the same:
+   each arriving byte starts a new 2 s) and the `stop` flag: a new
+   `server_handshake_with_stop(s, version, stop)` reads in steps of at most 100 ms and gives up when `stop` is set; `server_handshake(s, version)` stays as it is called today and passes a flag that is never set. The two other waits of the accept thread do the same:
    `ready_rx.recv()` (`src/server/listen.rs:207`) becomes a `recv_timeout` loop on `stop`, and the write limit for the handshake reply is 100 ms once `stop` is set. So the accept thread ends within about
-   300 ms after `stop`, whatever the client does.
+   300 ms after `stop`, whatever the client does. (`r9-fix` does not do this yet.)
 4. **B5, no program is left behind.** When the deadline has passed, `kill_remaining` sends SIGKILL to the process group of every pane that has no status yet. Its exit is not reported, as rule 6 already
    says for anything after the deadline. With the defaults (30 s, kill after 2 s) the normal kill always comes first, so a user sees no difference; it matters only for a bound below the kill time.
    Claude's choice over shortening the hang-up wait, which needs a second clock for a case that the defaults never reach. **A process group id may be reused as soon as the child is reaped**, so both sides
@@ -49,17 +50,20 @@ From Astra's review (`docs/reviews/2026-12-18-trex-a1b2b1-rev8-astra.md`).
 control `bye_is_sent_when_shutdown_was_seen_and_nothing_is_live`),
 `expiry_between_the_check_and_the_send_admits_nothing` (`expire()` is called at that seam; two cases: an ended pane, and `shutting` with nothing live, so `bye`),
 `a_reaped_pane_is_never_signalled` (a seam in the lifecycle thread between the reap and the status: `kill_remaining`, started there, must wait and then signal nothing; the kill is recorded through a test hook),
-`a_command_after_the_deadline_gets_no_answer` (integration: the stalled client sends `list` after the bound and reads to the end: no `panes` frame, the connection ends), `a_trickling_handshake_does_not_hold_shutdown_past_the_drain` (integration, 1 s bound; one client is attached and does not read, so it uses the whole bound,
-while a second sends its hello one byte at a time; the test waits until the server has read the first byte, then SIGTERM; gone within 2 s; **red on the landed `05324821`**),
+`a_command_after_the_deadline_gets_no_answer` (unit: the real `handle` over `UnixStream::pair()`, a client that does not read, `orderly_shutdown_with(100 ms)` in this process; afterwards the client sends `list` and reads to the
+end: no `panes` frame, the connection ends. Not an integration test: there the end of the process closes the socket anyway),
+`the_drain_counts_from_the_given_start` (unit: `orderly_shutdown_from` with a start 900 ms ago and a 1 s bound and a client that does not read: back within 300 ms),
+`a_handshake_ends_when_stop_is_set` (unit, `UnixStream::pair()`: one byte sent, `stop` set, back within 500 ms), `a_trickling_handshake_does_not_hold_shutdown_past_the_drain` (integration, 300 ms bound; a client sends its
+hello one byte every 100 ms from before SIGTERM until the connection ends; gone within 1.5 s; **red on the landed `05324821`**),
 `a_short_drain_still_kills_a_pane_that_ignores_hangup` (integration, 100 ms bound; the recorded process id is gone; control: it was alive right before SIGTERM).
 
 **New mutants:** R-a25 `shutting` and `creating` read after the map; R-a26 `offer` does not check `expired`; R-a27 `bye` sent without `offer`; R-a28 the deadline starts after the accept thread ended; R-a29 the handshake limit
 per read; R-a30 no `kill_remaining`; R-a31 only `creating` read after the map; R-a32 no `closer` at the deadline;
-R-a33 the reap outside `pane.state`; R-a34 the handshake ignores `stop`. Each red on one of the tests above.
+R-a33 the reap outside `pane.state`; R-a34 the handshake ignores `stop`. R-a28 is red on the second unit test, R-a29 and R-a34 on the two handshake tests, R-a32 on the `list` test, the others on the test that names them.
 
 **Files, added:** `src/server/daemon.rs` (start time), `src/server/listen.rs` (`stop` in the accept thread's waits), `src/wire.rs` (handshake limit). **Files, removed:** `tests/model/model.py`, `.github/workflows/ci.yml`.
 
-**Contract readers, added:** `server_handshake` `src/wire.rs:74` has one caller, `src/server/listen.rs:151` (it passes `stop`; tests pass a flag that is never set); `orderly_shutdown` has one caller, `src/server/daemon.rs:134`. The wire format does not change.
+**Contract readers, added:** `server_handshake` `src/wire.rs:74` is called at `src/server/listen.rs:151` (changes to `…_with_stop`), `:245` and `tests/wire.rs:72`, `:140` (unchanged); `orderly_shutdown` has one caller, `src/server/daemon.rs:134`. The wire format does not change.
 
 ## Goal
 

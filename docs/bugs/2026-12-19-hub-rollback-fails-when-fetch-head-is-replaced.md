@@ -1,11 +1,11 @@
 # `make hub-rollback` stops with "promotion tag … is not available" because it reads `FETCH_HEAD` after a separate fetch
 
-**Status:** OPEN — fix spec rev 2, 2026-12-19 (Claude); Neon review folded in (`docs/reviews/2026-12-19-hub-rollback-fetch-head-neon.md`); intents approved
+**Status:** LANDED `9d6603c7`, 2026-12-19; verified offline by Claude (HR-E1: 165 tests, old code and 4 planted faults red); live check HR-E2 after the next hub update
 **Priority:** P2 (proposed) — the undo for a bad hub update can fail; it stops before changing anything, so the workaround is to run it again
 **Introduced by:** `aa1196ed` (v1.43.15; first commit with the line, by `git log -S`)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-12-19
+**Waiting on:** live check — since 2026-12-19
 **Branch:** k3d-manager-v1.51.0
 **Prior art:** `ls docs/bugs/*hub-rollback*` — `2026-11-11-hub-rollback-confirmation-hides-dropped-commits.md`, different problem (by title); similarity search unavailable (no embeddings credential in this session)
 **Implementer:** Luna; **Verifier:** Claude
