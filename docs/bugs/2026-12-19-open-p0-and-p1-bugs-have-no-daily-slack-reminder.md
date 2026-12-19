@@ -1,6 +1,6 @@
 # Open P0 and P1 bugs have no daily Slack reminder
 
-**Status:** OPEN — fix spec rev 2, 2026-12-19 (Claude); Neon review folded in (`docs/reviews/2026-12-19-urgent-bugs-slack-reminder-neon.md`); intents pending
+**Status:** OPEN — fix spec rev 2, 2026-12-19 (Claude); Neon review folded in (`docs/reviews/2026-12-19-urgent-bugs-slack-reminder-neon.md`); intents approved
 **Priority:** P2 (proposed) — two P0 fixes waited 8 and 6 days and nothing told the operator; workaround: the Bugs dashboard, if opened
 **Introduced by:** pre-existing
 **Should have been caught by:** none
@@ -12,7 +12,8 @@
 **Approval:** operator, 2026-12-19, "yes, also t-rex might need these too.." (to "Do you want me to write the spec for this Slack reminder, with P0 after 1 day and P1 after 3 days, repeated daily until closed?")
 **Prior art:** slug glob: none; `scripts/lib/hermes/docs_drift.py` (weekly message) is the pattern to follow
 **Implementer:** Luna; **Verifier:** Claude
-**Intent approved:** pending
+**Intent approval words:** "yes" (operator, 2026-12-19, to "Do you approve SR-E1 and SR-E2 for the daily Slack reminder?")
+**Intent approved:** operator, 2026-12-19
 
 ## Why Hermes and not an alert rule (code read 2026-12-19)
 
@@ -108,7 +109,8 @@ Standard library only. `make lint-python` and all of `scripts/tests/hermes` pass
 
 ## Live (after the hub update, which the operator runs)
 
-Claude compares the first 09:00 message with its own count of `docs/bugs` on the release branch. No test bug is made.
+Claude compares the first 09:00 message with its own count of `docs/bugs` on the release branch. No test bug is made. Before the hub update, check which branch Hermes follows on the hub
+(not checked on 2026-12-19: m4 could not verify the hub's SSH host key).
 
 ## Acceptance
 
