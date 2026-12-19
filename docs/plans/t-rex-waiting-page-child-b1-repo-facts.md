@@ -1,6 +1,6 @@
 # t-rex waiting page, child B1: facts per repo (version, CI, runs on, promote state)
 
-**Status:** LANDED — 2026-12-18, `6fee068b` (Luna, verified by Claude: 27 tests, 11 of 11 mutants red, full pytest at land); spec rev 5; two Neon reviews folded in (`docs/reviews/2026-12-18-trex-page-child-b1-neon.md`, `docs/reviews/2026-12-18-trex-page-child-b1-rev3-neon.md`); both policy questions answered; intents approved
+**Status:** LIVE-VERIFIED — 2026-12-18, `6fee068b` (Luna, verified by Claude: 27 tests, 11 of 11 mutants red, full pytest at land, CI 7/7 on `17663b63`; B1-E2: six of six repos match, `docs/captures/2026-12-18-trex-child-b-sources/b1-live-comparison.md`); spec rev 5; two Neon reviews folded in (`docs/reviews/2026-12-18-trex-page-child-b1-neon.md`, `docs/reviews/2026-12-18-trex-page-child-b1-rev3-neon.md`); both policy questions answered; intents approved
 **Parent:** `docs/plans/t-rex-waiting-page.md` (enabling work; no release slot)
 **Repo / branch:** `k3d-manager`, `k3d-manager-v1.51.0`; base = that branch's head
 **Worker:** Luna via `bin/k3dm-codex-dispatch`
