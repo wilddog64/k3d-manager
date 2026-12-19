@@ -124,7 +124,7 @@ Decided (operator, same day): "I actually like both: one for web cnsole, the oth
 | Terminal app (the TUI, over ssh or locally) | t-rex steps aside and starts the operator's own shell in the same window, with the command shown above the prompt; `exit` returns to t-rex |
 
 - The TUI needs no extra login, because the operator is already logged in to that machine, and no multiplexer: one shell at a time, nothing kept running. It does not use the v0.0.2 pane server and does not settle dtach or tmux.
-- The TUI today (`main`, v0.0.1) is read-only. This is a new t-rex child E; target release to set with the operator, not added to December unasked.
+- The TUI today (`main`, v0.0.1) is read-only. This is a new t-rex child E, in January 2027 (operator, 2026-12-18: "yes").
 - If the job is for another machine than the one the TUI runs on, the card says so and offers only the command.
 
 - A terminal job is a card with the machine, the exact command, "Open terminal", "Copy command" and "Done". The command is shown, never run or typed for the operator, in the browser or in the TUI: it comes from source data, which t-rex treats as untrusted.

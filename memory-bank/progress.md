@@ -1,3 +1,4 @@
+- 2026-12-18 ~18:50 PST — t-rex: terminal version with handover (child E) set for January 2027 by the operator.
 - 2026-12-18 ~18:45 PST — t-rex: operator confirmed the handover list, Keychain unlock only; later sudo commands one at a time (handover with password, or a passwordless sudoers entry for harmless read-only ones).
 - 2026-12-18 ~18:40 PST — t-rex: handover (Claude starts a command, operator takes over the prompt) probed on m4 with dtach and a throwaway keychain: works; written in the plan with a fixed command list, operator to confirm.
 - 2026-12-18 ~18:25 PST — t-rex: promote state under every pipeline (ready, not ready with reason, nothing, unknown) in mock-up and plan; tw-stock source still to check.
