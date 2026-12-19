@@ -1,6 +1,6 @@
 # t-rex waiting page, child A: chat questions on the list, ids that stay the same, one entry per task
 
-**Status:** APPROVED — rev 2, 2026-12-18 (Claude); Neon review folded in (`docs/reviews/2026-12-18-trex-page-child-a-neon.md`); intents approved
+**Status:** LANDED — dd17c4c1 (auto: land 2026-12-18; verify pending); rev 2, 2026-12-18 (Claude); Neon review folded in (`docs/reviews/2026-12-18-trex-page-child-a-neon.md`); intents approved
 **Parent:** `docs/plans/t-rex-waiting-page.md` (enabling work for the t-rex project; no release slot)
 **Repo / branch:** `k3d-manager`, `k3d-manager-v1.51.0`; base = that branch's head
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch`
