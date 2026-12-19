@@ -288,3 +288,4 @@
 - 2026-12-19 — t-rex page child B2b (error lines on red) spec rev 1 from ten real CI logs (`docs/captures/2026-12-19-ci-failure-logs/`); Neon `review-trex-page-b2b-neon`. Builds after B5.
 - 2026-12-19 — Neon reviewed B2b (6 blocking, all in rev 2) and the papercut timing spec (0 blocking, rev 2). Open intents: AU-E1..E3, PT-E1, B5-E1, BL-E1, t-rex rev 11.
 - 2026-12-19 — `cve-rescan-a-luna` round 1 NOT accepted: logic follows the spec, but 17 of 37 deliberate breaks stayed green (redaction test could not fail), scan passed as one argument (128 KiB limit on Linux), guide paragraph inside a sentence. Round 2 sent with 4 code points and 16 named tests. bash 3.2 failures in argocd.bats are older (`declare -A`), not from this build.
+- 2026-12-19 — CVE rescan child A LANDED `2da06562` (round 2 plus test repairs by Claude: five tests ran under `set +e` and could not fail). CR-AE1 done; CR-AE2 live after the next hub update and the next applied fix. Next: child B.
