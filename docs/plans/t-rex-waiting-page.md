@@ -95,13 +95,16 @@ The text input is a scope change: a page that can write to a Claude session can 
 - Claude's choice, not yet confirmed: on the iPhone's on-screen keyboard, which has no Cmd key, Return starts a new line and the Send button sends.
 - "By default" means a setting may change it later; none is planned now.
 
-## Multiplexer or dtach only? (operator, 2026-12-18; open)
+## Sessions: t-rex uses dtach or tmux, it does not provide one (operator, 2026-12-18)
 
-"I am wondering if we need to support tmux like multiplexsor or we just use dtach only"
+"I am wondering if we need to support tmux like multiplexsor or we just use dtach only"; then "what I said is we don't need to provide tmux/dtach functon by t-rex. t-rex just use dtach or tmux. I am not sure yet"
 
-- Claude's recommendation: dtach only. It keeps a session alive when the connection drops; switching and viewing side by side come from the page's repo list and browser tabs. The earlier rule stands: t-rex does not depend on tmux.
-- The pane server on t-rex `v0.0.2` is a multiplexer of our own, with five review blockers still open on its next part. Recommended: leave it paused and decide in January, after the page has been in daily use.
-- dtach keeps no scrollback. The page should take Claude's responses from the session's saved conversation, not from the screen. How the input box reaches a running session is a January question, to be proven first.
+- Direction: t-rex does not build its own session keeper or multiplexer. It uses an existing tool.
+- **Undecided (operator): dtach or tmux.** The December page needs neither, so nothing waits for this. January's input box does.
+- What the input box needs, and what each tool offers: send text to a running session (dtach `-p`; tmux `send-keys`), list sessions (dtach: only its socket files; tmux `list-sessions`), read the screen (dtach: no; tmux `capture-pane`). Claude's responses should come from its saved conversation in both cases.
+- Proposed way to decide: in January, prove both against a real Claude session, then choose.
+- Consequence to confirm with the operator in January: the pane server on t-rex `v0.0.2` is a multiplexer of our own, so this direction would end it. Nothing is deleted now.
+- This replaces the 2026-12-14 line "t-rex does not depend on tmux" only if tmux is chosen.
 
 ## Images (operator, 2026-12-18)
 
