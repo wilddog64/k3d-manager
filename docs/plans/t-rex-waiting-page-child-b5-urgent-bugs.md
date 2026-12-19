@@ -1,6 +1,6 @@
 # t-rex waiting page, child B5: open P0 and P1 bugs per repo
 
-**Status:** READY rev 2 — 2026-12-19 (Claude); Neon's review folded in (`docs/reviews/2026-12-19-trex-page-child-b5-neon.md`); intent approved 2026-12-19, dispatched
+**Status:** LANDED — a731ac80 (auto: land 2026-12-19; verify pending); 2026-12-19 (Claude); Neon's review folded in (`docs/reviews/2026-12-19-trex-page-child-b5-neon.md`); intent approved 2026-12-19, dispatched
 **Parent:** `docs/plans/t-rex-waiting-page.md` ("Open P0 and P1 bugs on the page"; enabling work; no release slot)
 **Repo / branch:** `k3d-manager`, `k3d-manager-v1.51.0`; base = that branch's head
 **Worker:** Luna via `bin/k3dm-codex-dispatch`; **Verifier:** Claude
