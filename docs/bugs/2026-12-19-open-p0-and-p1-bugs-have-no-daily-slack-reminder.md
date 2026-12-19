@@ -1,11 +1,11 @@
 # Open P0 and P1 bugs have no daily Slack reminder
 
-**Status:** OPEN — fix spec rev 2, 2026-12-19 (Claude); Neon review folded in (`docs/reviews/2026-12-19-urgent-bugs-slack-reminder-neon.md`); intents approved
+**Status:** LANDED `a2782f7f`, 2026-12-19; verified offline by Claude (SR-E1: 773 tests, 20 of 20 planted faults red, right on the real list); live check SR-E2 waits for the next hub update
 **Priority:** P2 (proposed) — two P0 fixes waited 8 and 6 days and nothing told the operator; workaround: the Bugs dashboard, if opened
 **Introduced by:** pre-existing
 **Should have been caught by:** none
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-12-19
+**Waiting on:** live check — since 2026-12-19
 **Branch:** k3d-manager-v1.51.0
 **Parent:** `docs/bugs/2026-12-19-open-p0-and-p1-bugs-not-raised-at-session-start.md` (the check for Claude). This one tells the operator and needs no Claude session.
 **Depends on:** the parent landed first; its `scripts/lib/urgent_bugs.py` is reused

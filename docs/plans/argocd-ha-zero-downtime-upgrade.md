@@ -7,6 +7,27 @@
 **Depends on:** [`v1.44.0-dev-hub-vcluster`](v1.44.0-dev-hub-vcluster.md) (D3 rehearsal target) and its operator prerequisite P0 (OrbStack 24 GB).
 **Supersedes (ArgoCD part only):** [`v1.28.0-platform-zero-downtime-rollouts`](v1.28.0-platform-zero-downtime-rollouts.md), parked until the hub left the M4 Air. The M5 is that hardware. The rest of the v1.28.0 tier (Istio, Grafana, Loki, ESO, exporters) stays queued.
 
+## Amended 2026-12-19 (before this plan is specced again)
+
+**Operator:** "it's better we can automate this along with no down time upgrade if possible"; then "let's do A" to: "For step 2, do you want A, one tap from you before
+each upgrade?" (A: everything runs by itself up to the last step, then a message and one tap; B, not chosen: small security patches install with no approval).
+This replaces "a hub ArgoCD upgrade runs only from the operator's terminal" in A4. Security track: no release slot. It starts after the patch of
+`docs/bugs/2026-12-19-hub-argocd-lacks-security-fixes-since-v3-5-5.md`.
+
+- **A5, the public page.** `argocd.3ai-talk.org` goes to `127.0.0.1:8080` on the hub (`scripts/etc/cloudflared/config.yml:11`), a `kubectl port-forward`.
+  That is tied to one pod even when it names a Service, so two replicas alone do not keep the page up. The spec must change the path or bridge the gap, and
+  the probe of A2 must also measure the public address.
+- **A6, daily check.** Compare the running version with Argo CD's published advisories and releases, including advisories without a CVE number and versions without a
+  chart. Today `cve-scan.sh` looks for a newer chart only.
+- **A7, prepare and ask.** On a fix within the same minor version: bump the pin, run the tests and the rehearsal (A3), then ask with the same signed approval card as the
+  hub promote. A new minor version is only reported. Nothing is installed without the tap.
+  **Where the card shows** (operator, 2026-12-19: "the last approval can also send to slack as a card. this should also happen on t-rex when it become real"):
+  in Slack first; on the t-rex page once that page may approve deploys (`docs/plans/t-rex-waiting-page.md`). Both create the same approval request; an answer
+  in one place closes the other. The card shows from and to version, the reason (advisory), the rehearsal result and how long the page was away in it.
+- **Later, kgi-vm** (operator, 2026-12-19: "might consider kgi-vm too"): the same upgrade and approval card for that host. Not in this plan's scope. It starts only when the
+  operator says so, needs the host owner's consent and its own access review, and the present read-only limit on that machine stays until then.
+- A single-replica Deployment here already starts the new pod before it stops the old one (default strategy); syncing pauses while the controller restarts.
+
 ## Problem
 
 All seven ArgoCD components on the hub run one replica, with no PodDisruptionBudget (measured 2026-11-07,
