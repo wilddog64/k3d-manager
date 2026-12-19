@@ -27,6 +27,7 @@ nav small{display:block;font-size:13px;font-weight:400;color:var(--soft)}
 nav button[aria-pressed=true] small{color:var(--topink)}
 :focus-visible{outline:3px solid #2f6fde;outline-offset:-3px}
 main{display:grid;grid-template-rows:auto minmax(0,1fr) auto auto}
+.many main{grid-template-rows:fit-content(56%) minmax(0,1fr) auto auto}
 #move{padding:12px 24px 10px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:2px 12px}
 #move .soft{color:var(--soft)}
 .card{border:2px solid var(--bad);border-radius:12px;padding:14px 16px 16px;margin:14px 0}
@@ -45,12 +46,18 @@ main{display:grid;grid-template-rows:auto minmax(0,1fr) auto auto}
 .rr label{display:grid;place-items:center;width:44px;cursor:pointer}
 .rr input{width:20px;height:20px;accent-color:var(--ink)}
 .rr:has([aria-pressed=true]){background:var(--top)}
-.pipe summary{font-size:16px;font-weight:650;width:max-content}
-.pipe{padding:8px 0 6px;border-bottom:1px solid var(--line)}
-#talk .pipe p{margin:0}
-#talk>.pipe{max-width:none}
-.pipe .soft{color:var(--soft)}
-.open{border:0;background:none;color:inherit;font:inherit;font-size:20px;font-weight:700;min-height:44px;padding:0;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px;cursor:pointer}
+.pipe{padding:4px 24px 8px;border-bottom:1px solid var(--line)}
+#pipes{overflow-y:auto;border-bottom:3px solid var(--ink)}
+#tol{display:flex;align-items:center;gap:8px;width:100%;font-weight:650}
+#to{font:inherit;font-size:16px;min-height:44px;color:inherit;background:var(--bg);border:1px solid var(--soft);border-radius:8px;padding:0 8px}
+.many form{flex-wrap:wrap}
+.pipe.on{background:var(--side)}
+.pipe p{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px;margin:0}
+.ask{margin-left:auto;min-height:44px;border:0;background:none;font:inherit;font-size:15px;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:0;text-align:left}
+.ask.bad{color:var(--bad);font-weight:650}
+#talk .about{color:var(--soft);font-size:14px;margin:8px 0 0}
+.pipe .soft{color:var(--soft)}.pipe .big{margin-top:2px}
+.open{border:0;background:none;color:inherit;font:inherit;font-size:18px;font-weight:700;min-height:44px;padding:0;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px;cursor:pointer}
 aside h3{font-size:16px;margin:16px 0 0}
 .ver{font-weight:400;font-size:15px;white-space:nowrap}
 .bar{display:flex;gap:3px;margin-top:6px;width:100%}
@@ -89,7 +96,7 @@ aside p{margin:2px 0 0;font-size:14px;color:var(--soft)}
 @media(max-width:860px){
 body{height:auto;display:block}
 nav{border:0;border-bottom:1px solid var(--line);overflow:visible}
-nav h2{display:none}.nh{justify-content:flex-end}.rr{flex:none;border-bottom:0;border-right:1px solid var(--line)}nav .rr button{border:0;padding-right:4px}
+nav h2{display:none}.pipe{padding:4px 18px 10px}.ask{margin-left:0;width:100%;min-height:40px;order:9}#pipes{overflow:visible}.nh{justify-content:flex-end}.rr{flex:none;border-bottom:0;border-right:1px solid var(--line)}nav .rr button{border:0;padding-right:4px}
 #repos{display:flex;overflow-x:auto}
 nav button{flex:none;width:auto;border-bottom:0;border-right:1px solid var(--line);padding:8px 16px}
 #talk{padding:4px 18px 16px;overflow:visible}
@@ -107,8 +114,9 @@ aside{border:0;border-top:1px solid var(--line)}
 <nav aria-label="Repositories"><div class="nh"><h2>Repo</h2><button type="button" id="all">Show all</button></div><div id="repos"></div></nav>
 <main>
 <div id="move"></div>
+<div id="pipes" hidden></div>
 <div id="talk" aria-live="polite"></div>
-<form id="f"><textarea id="msg" aria-label="Message to Claude" placeholder="Message Claude"></textarea><button>Send</button></form><p class="note keys">Enter sends. Cmd + Enter starts a new line.</p>
+<form id="f"><label id="tol" hidden>About <select id="to"></select></label><textarea id="msg" aria-label="Message to Claude" placeholder="Message Claude"></textarea><button>Send</button></form><p class="note keys">Enter sends. Cmd + Enter starts a new line.</p>
 </main>
 <aside><h2>Agent status</h2><section id="agents"></section><h2 id="promoh">Ready to promote?</h2><section id="promo"></section><p class="note">Mock-up with sample content. Nothing you type here is sent.</p></aside>
 <script>
@@ -129,19 +137,25 @@ const need=r=>r.t.filter(m=>m.q&&m.a===undefined).length;
 const card=m=>{const d=el('section','','card'),h=el('h3',m.q),x=el('div','','opts');d.append(h,el('p',m.f));
 if(m.a!==undefined){const u=el('p','You answered: '+m.o[m.a]+' ');if(!m.z){const b=el('button','Undo','undo');b.type='button';b.onclick=()=>{clearTimeout(m.k);delete m.a;show()};u.append(b)}d.append(u);d.classList.add('sent');return[d]}
 m.o.forEach((o,i)=>{const b=el('button',o,i===m.b?'rec':'');b.type='button';if(i===m.b)b.append(el('small','Claude suggests this'));b.onclick=()=>{m.a=i;m.k=setTimeout(()=>{m.z=1;show()},6000);show()};x.append(b)});
-const e=el('button','Something else');e.type='button';e.onclick=()=>{if(sel.size>1){cur=R.findIndex(r=>r.t.includes(m));sel.clear();show()}$('msg').value='About "'+m.q+'": ';$('msg').focus();grow()};x.append(e);d.append(x);return[d]};
+const e=el('button','Something else');e.type='button';e.onclick=()=>{$('msg').value='About "'+m.q+'": ';$('msg').focus();grow()};x.append(e);d.append(x);return[d]};
 const bubble=m=>m.q?card(m):m[0]==='you'?[el('p',m[1],'you')]:[el('h3',m[1]),el('p',m[2])];
 const show=()=>{
 const N=R.reduce((n,r)=>n+need(r),0);$('sum').textContent=N?N+(N>1?' things need you':' thing needs you'):'Nothing needs you';
 R[2].w[3]=need(R[2]);R[2].w[2]=need(R[2])?'Waiting for your answer':'Answer received';
 $('repos').replaceChildren(...R.map((r,i)=>{const b=el('button',r.n);if(r.v)b.append(el('span',' - '+r.v,'ver'));b.type='button';b.setAttribute('aria-pressed',sel.size>1?sel.has(i):i===cur);b.append(el('small',S[r.w[1]-1]+(need(r)?', '+need(r)+(need(r)>1?' need you':' needs you'):'')),bar(r.w));b.onclick=()=>{cur=i;sel.clear();show()};
+if(sel.size>1&&i===cur)b.classList.add('cur');
 const row=el('div','','rr'),k=el('input',''),l=el('label','');k.type='checkbox';k.id='pick-'+i;k.checked=sel.has(i);k.setAttribute('aria-label','Show '+r.n+' together with others');k.onchange=()=>{if(k.checked){if(!sel.size&&i!==cur)sel.add(cur);sel.add(i)}else{sel.delete(i);if(sel.size===1){cur=[...sel][0];sel.clear()}}show()};l.append(k);row.append(b,l);return row}));
-const many=sel.size>1;$('all').textContent=many?'Show one':'Show all';$('all').onclick=()=>{if(many){cur=[...sel][0];sel.clear()}else R.forEach((_,i)=>sel.add(i));show()};
-$('f').hidden=many;document.querySelector('.keys').hidden=many;$('move').hidden=many;$('promoh').hidden=many;$('promo').hidden=many;
-if(many){const L=[...sel].sort((a,b)=>a-b);
-$('talk').replaceChildren(...L.map(i=>{const r=R[i],d=el('section','','pipe'),h=el('button',r.n+(r.v?' - '+r.v:''),'open');h.type='button';h.onclick=()=>{cur=i;sel.clear();show()};
-const t=el('p','');t.append(el('b',r.w[0]+' '),el('span',r.w[2],r.w[3]?'bad':'soft'));d.append(h,t,bar(r.w,1));const Q=r.t.filter(m=>m.q);if(Q.length){const z=el('details',''),n=need(r);z.open=!!r.x;z.ontoggle=()=>{r.x=z.open};z.append(el('summary',n?n+(n>1?' need you':' needs you'):'All answered',n?'bad':''),...Q.flatMap(card));d.append(z)}return d}));
-$('agents').replaceChildren(...L.flatMap(i=>[el('h3',R[i].n),...R[i].a.map(a=>{const d=el('div','');d.append(el('b',a[1]),el('p',a[0]+'. '+a[2],a[3]));return d})]));return}
+const many=sel.size>1;$('all').textContent=many?'Show one':'Show all';$('all').onclick=()=>{if(many)sel.clear();else R.forEach((_,i)=>sel.add(i));show()};
+$('move').hidden=many;$('pipes').hidden=!many;$('promoh').hidden=many;$('promo').hidden=many;document.body.classList.toggle('many',many);
+const L=many?[...sel].sort((a,b)=>a-b):[cur];if(!L.includes(cur))cur=L[0];
+$('to').replaceChildren(...L.map(i=>{const o=el('option',R[i].n);o.value=i;o.selected=i===cur;return o}));$('tol').hidden=!many;$('to').onchange=()=>focus(+$('to').value);
+const focus=(i,txt)=>{cur=i;show();if(txt&&!$('msg').value)$('msg').value=txt;grow();$('talk').scrollTop=0;if(txt||innerWidth<=860)$(txt?'msg':'talk').scrollIntoView({block:'nearest'});if(txt)$('msg').focus()};
+if(many)$('pipes').replaceChildren(...L.map(i=>{const r=R[i],n=need(r),d=el('section','','pipe'+(i===cur?' on':'')),h=el('button',r.n+(r.v?' - '+r.v:''),'open');h.type='button';h.setAttribute('aria-pressed',i===cur);h.onclick=()=>focus(i);
+const t=el('p','');t.append(h,el('b',r.w[0]),el('span',r.w[2],r.w[3]?'bad':'soft'));
+const red=r.w[3]?S[r.w[1]-1]+' is red':r.a.some(a=>a[3]==='bad')?'CI is red':'',k=el('button',red?red+': ask Claude to check':'Ask Claude','ask'+(red?' bad':''));k.type='button';k.onclick=()=>focus(i,red?red+' on '+r.n+'. Please check why and tell me what to do.':'How is '+r.n+' going?');t.append(k);
+d.append(t,bar(r.w,1));return d}));
+if(many){$('agents').replaceChildren(...L.flatMap(i=>[el('h3',R[i].n),...R[i].a.map(a=>{const d=el('div','');d.append(el('b',a[1]),el('p',a[0]+'. '+a[2],a[3]));return d})]));
+$('talk').replaceChildren(el('p','About '+R[cur].n,'about'),...R[cur].t.flatMap(bubble));return}
 const w=R[cur].w;$('move').replaceChildren(el('b',w[0]),el('span',w[2],w[3]?'bad':'soft'),bar(w,1));
 $('talk').replaceChildren(...R[cur].t.flatMap(bubble));
 $('agents').replaceChildren(...R[cur].a.map((a,i)=>{const d=el('div','');d.append(el('b',a[1]),el('p',a[0]+'. '+a[2],a[3]));if(T[a[1]])d.append(el('p',T[a[1]]+' tokens'));if(a[4]){const t=el('details','');t.append(el('summary',a[4].length+(a[4].length>1?' messages':' message')),...a[4].map(m=>{const q=el('p','');q.append(el('strong',m[0]+': '),m[1]);return q}));if(!i&&innerWidth>860)t.open=true;d.append(t)}return d}));
