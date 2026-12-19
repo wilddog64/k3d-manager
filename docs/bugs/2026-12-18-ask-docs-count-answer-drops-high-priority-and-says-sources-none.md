@@ -26,6 +26,8 @@ Workaround: ask with the exact priority, "how many P1 bugs in v1.51.0".
 
 ## Fix options (for triage)
 
-- Item 2, and a line "Counted all priorities" when no priority was recognised: small, no new matcher words.
-- Understanding "high pri": stays with `docs/plans/v1.52.0-bug-count-query-translation.md` (operator, 2026-10-30: no more matcher
-  vocabulary). "high pri" belongs in its test questions.
+- Item 2 is already planned: `docs/plans/v1.52.0-bug-count-query-translation.md` (counted-doc sources).
+- Item 1 is **not** covered by that plan as written: this question matches the present matcher, and the plan asks the model only when
+  the matcher misses. It is the same class as its "P2 and P3" amendment (a wrong answer, not a fall-through). Noted in the plan
+  as a case to cover: `match()` returns None when a priority word other than `P0` to `P3` is present.
+- Small step before that, without new matcher words: say "Counted all priorities" when none was recognised.
