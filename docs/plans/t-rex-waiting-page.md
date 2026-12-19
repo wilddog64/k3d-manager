@@ -83,7 +83,8 @@ The text input is a scope change: a page that can write to a Claude session can 
 - Known: k3d-manager runs on the hub (m5) from `deploy/hub`; tw-stock-demo on kgi-vm, installed with `make demo-host-install HOST=... REF=...`; hoverfocus is installed on a Mac with `make install`; the others have no deployment recorded yet. How to read the running version on kgi-vm is not checked.
 - Project and repo mean the same: one project, one repo; the page says "Repo". shopping-cart is "just a collection of related repo/project" (operator, 2026-12-18): a group name above its repos, not an entry of its own. A group may carry the sum of what needs the operator. No shopping-cart repo is in `projects.list` today; adding them is not part of December.
 - t-rex holds no deployment credentials. It shows what k3d-manager's own read-only commands report.
-- December: show only (child B data, child C view). Whether "access" also means starting a deploy from the page is open; if yes, not before the January security review, and each one confirmed by the operator.
+- December: show only (child B data, child C view).
+- Later: **the page can also start a deploy. ANSWERED 2026-12-18 "B"** (after the drawings at https://claude.ai/artifact/Tz9y5CSkh5QPGs8zuVvVbP, private). It is the last step: after the January security review and after the input box has proven safe. Each deploy asks for a confirmation that names the repo, the commits and the place. It goes through the existing promote and deploy commands and their checks, never around them. It gets its own plan and threat model.
 
 ## One tab per repo (December, child C; operator, 2026-12-18)
 
