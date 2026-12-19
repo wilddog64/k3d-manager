@@ -100,6 +100,17 @@ The text input is a scope change: a page that can write to a Claude session can 
 - The choice is in the address (`/?repos=a,b`), so it can be bookmarked and needs no JavaScript in December. Unknown names are ignored and not repeated on the page.
 - Child C.
 
+## Error hint on red (operator, 2026-12-18)
+
+"and if I hover the red, it will provide hint for what error (maybe a few line of error trace)"
+
+- Mac: hovering over anything red, or reaching it with the keyboard, shows a small box: what failed, when, and the error lines. Touch: "See why", a red step or a red agent line opens it; a tap elsewhere closes it.
+- At most 6 lines of 160 characters, cut from the log, never rewritten by a model. Choose the lines that name the failure (assertion, error, exit code); when none is recognised, show the last lines and say so.
+- Red that is not an error says so: "Not an error: it waits for your answer, since 1 day".
+- A log is untrusted and may hold secrets: the secret filter runs on the whole log text before the lines are cut, on m4, then the page escapes them. Full logs never reach the page.
+- Sources to prove before the spec: failed CI lines through `gh` for the exact commit (fetched once per failed run and kept, not on every refresh), and `land-test.log` or the worker's exit code for dispatches. Without a trace the box says "no details recorded".
+- December, without JavaScript: the same box with CSS hover and a fold-out on touch. Child B (data), child C (view).
+
 ## Decision cards with buttons (operator, 2026-12-18: "sure")
 
 - December: the card shows the question, what was found and the suggestion; the operator answers in chat.

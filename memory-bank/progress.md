@@ -1,3 +1,4 @@
+- 2026-12-18 ~17:55 PST — t-rex: error hint on red (hover on Mac, tap on phone, at most 6 filtered log lines) in mock-up and plan; CI log source to prove before the child B spec.
 - 2026-12-18 ~17:45 PST — t-rex: multi-repo view split (pipelines on top, conversation below, "ask Claude to check" on red) in mock-up and plan.
 - 2026-12-18 ~17:35 PST — t-rex: several repos at once (checkboxes, "Show all", pipelines stacked) in mock-up and plan, child C.
 - 2026-12-18 ~17:25 PST — t-rex: operator "sure" to buttons on decision cards (January, 6 s undo, bound to the card text); in mock-up and plan.
