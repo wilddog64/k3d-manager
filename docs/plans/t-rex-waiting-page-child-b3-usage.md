@@ -1,13 +1,13 @@
 # t-rex waiting page, child B3: tokens and limits
 
-**Status:** DRAFT rev 2 — 2026-12-19 (Claude); Neon's review folded in, all 8 findings (`docs/reviews/2026-12-19-trex-page-child-b3-neon.md`); the operator's intent is owed
+**Status:** READY rev 2 — 2026-12-19 (Claude); Neon's review folded in, all 8 findings (`docs/reviews/2026-12-19-trex-page-child-b3-neon.md`); intent approved 2026-12-19
 **Parent:** `docs/plans/t-rex-waiting-page.md` ("Tokens per model", "Date, time and limit resets in the banner"; enabling work; no release slot)
 **Repo / branch:** `k3d-manager`, `k3d-manager-v1.51.0`; base = that branch's head (child B2b landed, `9aee2491`)
 **Worker:** Luna via `bin/k3dm-codex-dispatch`; **Verifier:** Claude
 **Risk:** low to medium (reads Claude's own session files, which hold whole conversations; only numbers and a model name may leave them)
 **Proof of outside behaviour:** section "Measured"
-**Intent approval words:** pending
-**Intent approved:** pending
+**Intent approval words:** "Approved" (operator, 2026-12-19, to "Do you approve this check for tokens and limits on the t-rex page, so Luna can build it when a slot is free?"; B3-E1)
+**Intent approved:** operator, 2026-12-19
 
 ## Goal
 

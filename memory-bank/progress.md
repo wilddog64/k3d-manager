@@ -317,3 +317,4 @@
 - 2026-12-19 ~15:20 PST — t-rex v0.0.2 2b-1a: Luna copied the reference tree (later children included, most old tests dropped); sent back, work split in 3 rounds. Reference bug found: a client that pauses 0.4 s in its hello is refused.
 - 2026-12-19 ~15:55 PST — ArgoCD patch: CI 7/7 green on be9e670e, so that commit is the REF for the hub update (hub is at d7b9f498). Waits for the operator at m5: hub-deploy, then argocd-upgrade DRY_RUN=1, then the real upgrade, one at a time. B2b pushed (9170c9ff), Neon reviews the B3 spec.
 - 2026-12-19 ~16:10 PST — t-rex page B3 (tokens and limits) spec rev 2: Neon READY WITH FIXES, all 8 findings folded in; B3-E1 to ask. t-rex 2b-1a: Luna's production code accepted (114 tests pass outside its sandbox), test batch 1 of 3 running.
+- 2026-12-19 ~16:15 PST — t-rex page B3: operator "Approved" (B3-E1). Luna starts once CI on 9170c9ff is done and the branch is pushed.
