@@ -1,3 +1,4 @@
+- 2026-12-18 ~17:55 PST — t-rex alerts: Slack, title only (operator "yes"). Session handoff written; the prior block is archived in `memory-bank/archive/activeContext-2026-12-18.md`.
 - 2026-12-18 ~17:53 PST — t-rex child A LIVE-VERIFIED (dd17c4c1): 35 tests, pre-fix red, nine mutants caught, live check with two real questions. Claude now records each open question with `bin/k3dm-question`. Next: child B spec (data).
 - 2026-12-18 ~17:53 PST — t-rex pipeline steps now Plan, Review, Approve, Code, Build (GitHub Actions), Promote, Deploy (ArgoCD), Live; a read-only ArgoCD source for m4 is owed.
 - 2026-12-18 ~17:46 PST — t-rex mock-up: link is public on purpose (operator shares it with friends); the private project is replaced by `sample-app`; sample content only.

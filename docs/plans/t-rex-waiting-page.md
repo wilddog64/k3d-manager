@@ -38,7 +38,7 @@ One read-only page, opened from the iPhone's Home Screen over Tailscale. It show
 
 | Child | Repo | Content | Dates |
 |---|---|---|---|
-| A (`docs/plans/t-rex-waiting-page-child-a-questions-and-ids.md`) | k3d-manager | Questions from chat: a small command records a question (text, options, suggestion, why the operator) and closes it when answered; stable ids; one card per dispatch; CI running state | Dec 20-21 |
+| A (`docs/plans/t-rex-waiting-page-child-a-questions-and-ids.md`) | k3d-manager | Questions from chat: a small command records a question (text, options, suggestion, why the operator) and closes it when answered; stable ids; one card per dispatch; CI running state | DONE 2026-12-18, live-verified (dd17c4c1) |
 | B | k3d-manager, t-rex | Proof line: checks approved, faults caught, CI, landed. Fields absent from the record read "no record", never a pass | Dec 22-24 |
 | C | t-rex | The page: server, layout, reader check, start at login | Dec 25-27 |
 | D | k3d-manager | One alert per new item. First to be dropped if late | Dec 28 |
@@ -282,6 +282,6 @@ Part of child E (terminal app) and, for the browser, after web console part B.
 
 1. Layout: ANSWERED 2026-12-18 "sounds good": the sketch is the target, read-only in December, full responses and text input in January.
 2. Who can open it: ANSWERED 2026-12-18 "go with A": only devices signed in to Tailscale as the operator; tagged machines (kgi-vm, m2, m5) are refused. Proof owed before child C: the login `tailscale serve` reports for the iPhone, for m4 itself and for a tagged machine.
-3. Where alerts go. Recommended: the Slack channel used today, title only, at most one per item.
+3. Where alerts go: ANSWERED 2026-12-18 "yes": Slack, the channel used today, with the title only, at most one per item; details are on the page. Slack stays for messages ("I still like slack. that has different purpose").
 4. Version and base. Recommended: t-rex v0.0.3 from `main`, so the page does not wait for the unfinished panes on `v0.0.2`. The 2026-12-11 answer put the browser view in v0.0.6, so this changes it.
 5. m4 asleep means no page. Recommended: accept it for December.
