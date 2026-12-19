@@ -1,0 +1,136 @@
+# Open P0 and P1 bugs have no daily Slack reminder
+
+**Status:** OPEN — fix spec rev 1, 2026-12-19 (Claude); Neon review and intents pending
+**Priority:** P2 (proposed) — two P0 fixes waited 8 and 6 days and nothing told the operator; workaround: the Bugs dashboard, if opened
+**Introduced by:** pre-existing
+**Should have been caught by:** none
+**Introducing change reviewed:** unknown
+**Waiting on:** dispatch — since 2026-12-19
+**Branch:** k3d-manager-v1.51.0
+**Parent:** `docs/bugs/2026-12-19-open-p0-and-p1-bugs-not-raised-at-session-start.md` (the check for Claude). This one tells the operator and needs no Claude session.
+**Depends on:** the parent landed first; its `scripts/lib/urgent_bugs.py` is reused
+**Approval:** operator, 2026-12-19, "yes, also t-rex might need these too.." (to "Do you want me to write the spec for this Slack reminder, with P0 after 1 day and P1 after 3 days, repeated daily until closed?")
+**Prior art:** slug glob: none; `scripts/lib/hermes/docs_drift.py` (weekly message) is the pattern to follow
+**Implementer:** Luna; **Verifier:** Claude
+**Intent approved:** pending
+
+## Why Hermes and not an alert rule (code read 2026-12-19)
+
+- `k3dm_bug_info` has priority, status and age, but no rule uses it. A `warning` rule goes out by email with a 72 h repeat
+  (`scripts/etc/prometheus/alertmanager.yaml.tmpl:31-36`), `critical` as a text message. The Slack path from Alertmanager (`alertmanager-config.yaml`)
+  starts an AI analysis per alert, which is wrong for a reminder.
+- Hermes runs on the hub every 300 s. `_refresh_index` (`bin/k3dm-hermes:925-`) fetches the newest release branch and keeps its name in
+  `state["index_ref"]`, so a bug pushed by any machine is seen within minutes, without a hub promote. `post_summary` already posts to the
+  operator's Slack channel.
+- A dead Hermes is outside this spec: its heartbeat is already published.
+
+## Change
+
+1. **New `scripts/lib/hermes/urgent_bug_reminder.py`**, function `daily_reminder(read_bugs, state, now, environ, post)` in the manner of
+   `weekly_docs_drift_advisory` (`docs_drift.py:84-109`); returns `disabled`, `no_relay`, `early`, `already`, `quiet`, `posted`, `post_failed`.
+   - Once per local day, in the first cycle at or after 09:00 hub time. The day is kept in `state["urgent_bugs_day"]` only after a successful
+     post or when there is nothing to say; a failed post is tried again in the next cycle.
+   - **Due:** open P0 with age 1 day or more; open P1 with age 3 days or more. Open, priority and age come from
+     `urgent_bugs.py` (age from the file name, so editing a doc changes nothing). Age unknown counts as due. A bug being fixed or contained is still
+     listed until its status is closed. `DEFERRED` counts as open.
+   - Text, P0 first, then oldest, at most 15 lines, then `and N more`:
+
+     ```text
+     Open urgent bugs (k3d-manager, release branch k3d-manager-v1.51.0 at 4acd20cb):
+     - P0, 9 days: 2026-12-10-….md, waiting on: dispatch
+     - P1, 5 days: 2026-12-14-….md, waiting on: dispatch
+     This comes every day until they are closed.
+     ```
+
+   - Open bugs without a valid priority: one line with the count. Only checked file names and the six fixed "waiting on" words are printed, never a title or
+     other text from a doc. A branch name that does not match `^[A-Za-z0-9._/-]+$` is shown as `unknown branch`.
+   - **Failure is said:** if the bugs cannot be read, no branch is known, or the list of docs is empty, the day's message is
+     `Hermes could not read the bug list: <error class>. Open P0/P1 bugs are unknown today.` It counts as the day's message.
+   - `K3DM_HERMES_URGENT_BUGS_ENABLED=0` turns it off; default on.
+2. **`bin/k3dm-hermes`:** in `_poll_cycle`, right after the docs-drift block (with the same `relay` guard and the same `_save_state` when the day was
+   kept). An exception inside must not stop the cycle. `read_bugs` returns the docs of `state["index_ref"]` with `git ls-tree` and
+   `git cat-file --batch` through a 60 s limit, from the local copy only (no fetch), and the short commit.
+3. **`scripts/lib/urgent_bugs.py`** (from the parent): only if needed, let its parsing take name and text instead of a file. The session-start output stays
+   byte for byte the same.
+4. **`docs/process/rules.md`**, "Waiting on line": one sentence on this reminder.
+
+## Files
+
+`scripts/lib/hermes/urgent_bug_reminder.py` (new), `bin/k3dm-hermes`, `scripts/lib/urgent_bugs.py`, `docs/process/rules.md`,
+`scripts/tests/hermes/test_urgent_bug_reminder.py` (new), `scripts/tests/hermes/conftest.py` (sets the switch to 0 so existing
+cycle tests post nothing new; the new test file turns it on).
+
+## New tests (`test_urgent_bug_reminder.py`; fixed clock, scratch git repository, stub `post`)
+
+1. `test_p0_after_one_day_p1_after_three` — P0 of 0 and 1 days, P1 of 2 and 3 days: only the second of each; a P2 of 40 days and a `LANDED` P0: absent; exact text.
+2. `test_once_a_day_after_nine` — 08:59 `early`; 09:00 posts; 09:05 `already`; next day 09:00 posts again, the age one higher.
+3. `test_contained_or_being_fixed_is_still_listed` — `OPEN — contained`, `Waiting on: fix running`, `DEFERRED`.
+4. `test_editing_the_doc_does_not_restart_the_age` — `since` set to today: same age.
+5. `test_failed_post_is_tried_again` — `post` returns false, then raises, then true: day kept only at the third.
+6. `test_unreadable_list_is_said` — no `index_ref`, unknown ref, empty directory, git timeout: failure message, once that day. Control: no due bug: `quiet`, no post.
+7. `test_no_text_from_a_doc_is_posted` — `CANARY` and `<!channel>` in title, status, waiting line and a file name: none in the message.
+8. `test_reads_the_fetched_branch_not_the_checkout` — a bug only on `origin/<branch>` is listed; one only in the working tree is not.
+9. `test_poll_cycle_calls_it_and_survives_its_error` — one post in a full `_poll_cycle`; with an exception inside, the cycle still writes its heartbeat.
+10. `test_switch_off` — `0`: `disabled`, no post; unset: on.
+
+Mutants for the verifier: R-a (age from `since`) red on 4; R-b (day kept before the post) red on 5; R-c (a read error returns `quiet`) red on 6; R-d (skips bugs being
+fixed) red on 3; R-e (title printed) red on 7; R-f (reads the checkout) red on 8.
+
+## Contract readers
+
+- `state["index_ref"]`: writer `_refresh_index`; readers the health metrics call and this one. `state["urgent_bugs_day"]`: new, only this module.
+- Keychain item `k3dm-slack-webhook`: read once in `_poll_cycle` as today; never logged; no new reader.
+- `docs/bugs` header lines: as in the parent.
+
+## Rules
+
+Standard library only. `make lint-python` and all of `scripts/tests/hermes` pass. LF endings. No change outside `## Files`.
+
+## What NOT to Do
+
+- No new alert rule, Slack app, token or channel. No network call other than `post`. No AI call.
+- Do not change `memory-bank/`, `CLAUDE.md`, `AGENTS.md` or `GEMINI.md`. Do not commit with `--no-verify`. No PR.
+
+## Definition of Done
+
+- [ ] Changes 1-4, 10 new tests green, the Hermes tests, `make lint-python` and `make test-pytest` green; report the files changed.
+
+## Live (after the hub update, which the operator runs)
+
+Claude compares the first 09:00 message with its own count of `docs/bugs` on the release branch. No test bug is made.
+
+## Acceptance
+
+```yaml
+must:
+  - id: M1
+    text: Once a day Slack lists every P0 open for 1 day or more and every P1 open for 3 days or more, until its status is closed, with no Claude session needed.
+  - id: M2
+    text: The list comes from the newest release branch on GitHub, not from the hub's own checkout.
+must_not:
+  - id: N1
+    text: A read failure looks like "no urgent bugs".
+    red_on_prefix: new behaviour; mutant R-c red on test 6
+  - id: N2
+    text: A bug drops out because someone edited it, contained it or started a fix.
+    red_on_prefix: new behaviour; mutants R-a and R-d red on tests 4 and 3
+  - id: N3
+    text: A failed Slack post counts as that day's reminder.
+    red_on_prefix: new behaviour; mutant R-b red on test 5
+  - id: N4
+    text: Free text from a bug doc reaches Slack.
+    red_on_prefix: new behaviour; mutant R-e red on test 7
+evidence:
+  - id: SR-E1
+    proves: [M1, M2, N1, N2, N3, N4]
+    kind: offline
+    how: "tests 1-10 and mutants R-a..R-f, run by Claude"
+    intent: "Claude shows with tests that Slack gets one reminder a day for each P0 open a day or longer and each P1 open three days or longer, that editing or containing a bug doesn't silence it, and that a failed read is reported instead of hidden."
+  - id: SR-E2
+    proves: [M1, M2]
+    kind: live
+    how: "after the hub update, the first 09:00 message compared with an independent count"
+    intent: "After the hub update, the first morning message in your Slack names exactly the urgent bugs that are really open."
+interface:
+  - "Slack text; K3DM_HERMES_URGENT_BUGS_ENABLED"
+```

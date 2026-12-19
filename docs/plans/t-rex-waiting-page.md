@@ -44,6 +44,7 @@ One read-only page, opened from the iPhone's Home Screen over Tailscale. It show
 | B2 | k3d-manager | The eight steps per repo, and the error lines for red | after B1 |
 | B3 | k3d-manager | Agents: tokens, limits, short exchange | after B1 |
 | B4 | k3d-manager | Cards: who answers, terminal jobs | any time |
+| B5 (operator, 2026-12-19) | k3d-manager | Open P0/P1 bugs per repo: name, age, waiting on, fix in progress | after the session-start check lands |
 | C | t-rex | The page: server, layout, reader check, start at login | Dec 25-27 |
 | D | k3d-manager | One alert per new item. First to be dropped if late | Dec 28 |
 
@@ -90,6 +91,17 @@ The text input is a scope change: a page that can write to a Claude session can 
 - December: show only (child B data, child C view).
 - Later: **the page can also start a deploy. ANSWERED 2026-12-18 "B"** (after the drawings at https://claude.ai/artifact/Tz9y5CSkh5QPGs8zuVvVbP, private). It is the last step: after the January security review and after the input box has proven safe. Each deploy asks for a confirmation that names the repo, the commits and the place. It goes through the existing promote and deploy commands and their checks, never around them. It gets its own plan and threat model.
 - Operator, 2026-12-18: "mostly like we can do the same from slack". So Slack and the page share one path: both only create the same approval request (`promote-request`, plan `docs/plans/v1.51.0-remote-promote-3a-cloud-request-card.md`), and the same checks run after it. Build it for Slack first; before the page's button is planned, ask whether it is still wanted.
+
+## Open P0 and P1 bugs on the page (operator, 2026-12-19)
+
+"yes, also t-rex might need these too.." (after two P0 fixes waited a week without anybody raising them)
+
+- Today child B1 only gives one check per repo, `bugs`: fail with "open P0/P1 bug" (`scripts/lib/trex_projects.py:365-370`). It does not say which, how old, or whether a fix runs.
+- B5 adds the list: file name, priority, days since it was found, waiting on, and the running build. It reuses `scripts/lib/urgent_bugs.py`
+  (`docs/bugs/2026-12-19-open-p0-and-p1-bugs-not-raised-at-session-start.md`), so the page, the session start and Slack agree.
+- The page shows them on top, above the pipelines: a P0 without a fix in red, with one being fixed in amber. "Nothing needs you" never appears while a P0 has no fix. A list that cannot be read says so.
+- No extra Slack alert from t-rex for these: the daily reminder (`docs/bugs/2026-12-19-open-p0-and-p1-bugs-have-no-daily-slack-reminder.md`) does that, so child D leaves bugs out.
+- B5 (data), child C (view).
 
 ## Several repos at once (operator, 2026-12-18)
 
