@@ -288,7 +288,9 @@ Part of child E (terminal app) and, for the browser, after web console part B.
     keyboard makes no network requests; it needs Full Access to record. On iOS 26 or later it uses Apple's languages, before
     that English only; its own multilingual model is for European languages. Word replacements exist (for "ArgoCD", "kgi-vm").
     Traditional Chinese and mixed sentences: no statement found. Claims of the maker, not tested by us.
-  - To prove first: Hex in the mock-up's input box on the iPhone and iPad, with English, Traditional Chinese, both mixed, and our words.
+  - Trial, operator, 2026-12-18: a whole English sentence came through correctly; "Hex can only take either English or Chinese but
+    not mix". So one language per dictation. Not tried yet: our own words ("ArgoCD", "kgi-vm") inside a Chinese sentence with Hex's word
+    replacements.
 - Shown in the mock-up with sample words; the mock-up itself cannot use a microphone.
 
 ## Sessions: t-rex uses dtach or tmux, it does not provide one (operator, 2026-12-18)
