@@ -296,8 +296,13 @@ Look approved, operator, 2026-12-19: "that's what I want" (mock-up version `1797
 - The event is white on red and blinks; a badge "N critical" that does not move blinks at the left of the bar, because the event itself scrolls away. Ordinary failures stay red text without blinking.
 - Blinking is the background, once a second (never more than 3 times a second, a seizure risk), the text stays readable. Pause stops it; with "reduce motion" it is steady red.
 - Look approved, operator, 2026-12-19: "that's cool" (mock-up version `1797684218-1147`).
-- Claude's choices, to confirm: (1) critical = an open P0 or P1, a live system that is down, a leaked secret, a failed security check; (2) a tap on the event or the badge opens the repo and stops the blinking for that event, it stays red until it is solved; a new critical event blinks again.
-- December, without JavaScript: a tap cannot be remembered, so it blinks while the event is open and no fix is running, else steady red.
+- Life of a critical event, operator, 2026-12-19: "yes, once event resolved then it should stop, and become green (resolved)" (to "Should a tap stop the blinking and leave it
+  steady red until the problem is solved?"): new = blinking red; tapped = steady red; resolved = steady green with the word "Resolved", never colour alone. Resolved also ends the blinking of an
+  event nobody tapped. A new critical event blinks again, and so does one that comes back.
+- Resolved means solved on the running system (Claude's reading): a bug that is `LIVE-VERIFIED` or closed, a system that answers again. Merged but not live yet stays steady red, "fixed, not live yet".
+  A state that cannot be read stays as it was and says "unknown", never green. The green badge shows for one hour when nothing else is critical; the green event stays in the bar like any other.
+- Claude's choice, told to the operator without an objection: critical = an open P0 or P1, a live system that is down, a leaked secret, a failed security check.
+- December, without JavaScript: a tap cannot be remembered, so it blinks while the event is open and no fix is running, else steady red; resolved is green as above.
 
 ## Voice input: the Hex keyboard (DECIDED, operator, 2026-12-18)
 
