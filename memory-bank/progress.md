@@ -270,3 +270,4 @@
 - 2026-12-19 — `urgent-bugs-slack-luna` round 1 refused (8 closed bugs counted as open; 10 of 17 planted faults green), correction running.
 - 2026-12-19 — t-rex v0.0.2: the shutdown question (OQ2) was answered on 12-13 (30 s); the specs wrongly said "operator decision". Real blocker: Claude's rev 9 after Astra's NOT READY of 12-18.
 - 2026-12-19 — CVE re-scan (operator: "can we get this ... started?"): CAP-5 done, CAP-4 script tested on a public image (`docs/captures/2026-12-19-cve-rescan-cap4/`), operator runs it on one deployed image; then Neon re-review of child A, intents CR-AE1/CR-AE2, Luna. A and B in v1.51.0; C and D proposed for v1.52.0 (Q8 allows it), QC1-QC8 wait.
+- 2026-12-19 — CVE re-scan child A: CAP-4 run by the operator (deployed digest is an amd64+arm64 index; 379 findings, 376 without a fix), CAP-5 read; spec rev 3, Neon re-review `review-cve-rescan-a-neon`.
