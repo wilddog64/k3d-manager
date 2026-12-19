@@ -1,31 +1,32 @@
-# t-rex v0.0.2 child A1b-2b-1b: `subscribe` and `resync` (rev 9)
+# t-rex v0.0.2 child A1b-2b-1b: `subscribe` and `resync` (rev 10)
 
-**Status:** DRAFT, rev 9, 2026-12-19 (Claude); blind review next. Second of three children after the coordinator's ruling of 2026-12-12 (one reporter per attachment). **Depends on 2b-1a** ([`t-rex-v0.0.2-child-a1b2b1a-reporter-shutdown.md`](t-rex-v0.0.2-child-a1b2b1a-reporter-shutdown.md)) landed. **The cut into three children (2b-1a reporter and shutdown, 2b-1b `subscribe` and `resync`, 2b-1c the final screen) is Claude's decision, made on the coordinator's ruling of 2026-12-12 (one reporter per attachment); it has not been put to the operator.** Each child lands alone and leaves the server correct.
+**Status:** DRAFT, rev 10, 2026-12-19 (Claude); Neon's review of rev 9 (`docs/reviews/2026-12-19-trex-a1b2b1-rev9-neon.md`) is folded in. Second of three children after the coordinator's ruling of 2026-12-12 (one reporter per attachment). **Depends on 2b-1a** ([`t-rex-v0.0.2-child-a1b2b1a-reporter-shutdown.md`](t-rex-v0.0.2-child-a1b2b1a-reporter-shutdown.md)) landed. **The cut into three children (2b-1a reporter and shutdown, 2b-1b `subscribe` and `resync`, 2b-1c the final screen) is Claude's decision, made on the coordinator's ruling of 2026-12-12 (one reporter per attachment); it has not been put to the operator.** Each child lands alone and leaves the server correct.
 **Intent approval words:** pending
 **Intent approved:** pending
-**Blockers:** 2b-1a landed; a blind review of rev 9; the intents.
+**Blockers:** 2b-1a landed; a short blind re-check of rev 10; the intents.
 **Parent:** [`t-rex-v0.0.2-panes.md`](t-rex-v0.0.2-panes.md) (Children table: A1b-2)
 **Depends on:** A1b-2a LANDED (t-rex `05324821`, branch `v0.0.2`), on top of A1b-1 LIVE-VERIFIED (`04dc0a21`, fixes `d3e3ea50`, `96417514`)
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`; the worker leaves its changes uncommitted
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project t-rex`
 **Approval:** operator 2026-12-12: "can you spec out A1b-2 and have Fable/Astra/Neon (if possible) reviewed. after that send me intents"
 **Next:** 2b-1c (final screen), then 2b-2 (rows). **README exception (see 2b-1a):** no README line here; the rows child writes one for the whole feature.
-**Proven in a scratch clone** (`/private/tmp/claude-501/s/637390814052/scratchpad/trex-p1/`, branch `r8-b`, on top of 2b-1a; the operator's Mac, Darwin 25.5.0 arm64, rustc 1.100.1, cargo offline, `nice -n 15`, `-j 2`, one cargo command at a time, cargo started with `env -u HOMEBREW_GITHUB_API_TOKEN -u BW_SESSION -u CLAUDE_CODE_MESSAGING_TOKEN`): see "Proven".
+**Rev 8 was proven in a scratch clone that is lost;** see "Reference code". Cargo rules as in 2b-1a.
 
-## Rev 9 changes (these win over any older text below)
+## Changes since rev 8 (rev 9 and 10; these win over any older text below)
 
 **Reference code:** `~/src/gitrepo/personal/scratch/trex-r8/trex` (private, not in `/private/tmp`), rebuilt 2026-12-18: `r8-a` `d61596f` = rev 8 as specified plus a probe test per finding, `r9-fix`
 `be78cb8` = the fixes, all three children in one tree. Claude ran both: every probe is red on `d61596f` and green on `be78cb8`. The worker may read it; the spec decides. Every send of the reporter uses `offer` from 2b-1a.
 
 1. **S2, a snapshot sent right after `subscribe`.** `record_snapshot` **inserts or** updates the baseline of a pane on a subscribed attachment; rev 8 only updated an existing one. A snapshot answered after
    `subscribed` and before the reporter's first pass satisfies the first `resync` of that pane: none is sent until the pane changes. On an unsubscribed attachment it still records nothing.
-2. **S3, a resize to the same size.** `resize_checked` returns early when rows and columns are unchanged: no PTY call, no new size epoch, no `resync`. A real resize wakes the reporter at once
+2. **S3, a resize to the same size.** This child introduces `resize_checked(pane, rows, cols) -> changed`, called by the `resize` arm (2b-1c only adds the exit check under `pane.state` to it). It returns early when rows and columns are unchanged: no PTY call, no new size epoch, no `resync`. A real resize wakes the reporter at once
    (`Wake::Output`) and does not wait for the fallback tick.
-3. **S5.** `a_slow_reading_client_does_not_hold_shutdown_past_its_limit`: the write limit cannot be 60 s (the program accepts at most 5 s). With a 1000 ms bound the server must be gone within 4 s, and
-   the test first reads a frame, so the connection is known to be in use. The same limit for `unread_snapshots_do_not_block_shutdown_past_its_limit`.
-4. The model no longer exists (2b-1a, rev 9, 6); the line about it under "Proven" and the model run in "Definition of Done" do not apply.
+3. **S5.** `a_slow_reading_client_does_not_hold_shutdown_past_its_limit`: the write limit cannot be 60 s (the program accepts at most 5 s). With a 1000 ms bound the server must be gone within 4 s. SIGTERM is sent
+   only when the queue is known to be full: the client asks for 60 snapshots, reads the first 28 bytes of the first answer, and then waits until its own further requests are no longer taken (a non-blocking
+   write reports "would block"), which shows that the command thread is stuck in its send. The same limit for `unread_snapshots_do_not_block_shutdown_past_its_limit`.
+4. The model no longer exists (2b-1a, change 6); the line about it under "Proven" and the model run in "Definition of Done" do not apply.
 
-**New tests:** `a_snapshot_pipelined_after_subscribe_is_the_baseline`, `an_unchanged_resize_asks_for_nothing` (control `a_real_resize_asks_again`), `a_real_resize_wakes_the_reporter_without_the_tick`.
+**New tests:** `a_snapshot_pipelined_after_subscribe_is_the_baseline`, `an_unchanged_resize_asks_for_nothing` (control `a_real_resize_asks_again`), `a_real_resize_wakes_the_reporter_without_the_tick` (the real `reporter_loop` with `tick: None`).
 **New mutants:** R-b12 the baseline only updated; R-b13 no early return; R-b14 no wake after a real resize.
 
 ## Goal
@@ -52,7 +53,7 @@ Out of scope: the final screen, rows, the UI client.
 
 1. `ReportState` gains `subscribed` and a per-pane record `PaneSent{phase, generation, size_epoch}` with `Phase::{NeedResync, ResyncSent, Synced}`. A pane pushed by the reporter or created here is recorded; the record is dropped when the exit is queued.
 2. `Pane` gains `generation` (incremented by `feed` after the parser processes output) and `size_epoch` (incremented by `resize_pane`). `look(pane)` reads both under the parser lock.
-3. The reporter's pass, for a live published pane on a subscribed attachment: no record means `NeedResync`; a `Synced` record whose generation or size epoch differs from `look` becomes `NeedResync`; a `NeedResync` record is offered one `resync` by `try_send` and becomes `ResyncSent` only if the send succeeded (a full channel means try again next pass; nothing else is claimed).
+3. The reporter's pass, for a live published pane on a subscribed attachment: no record means `NeedResync`; a `Synced` record whose generation or size epoch differs from `look` becomes `NeedResync`; a `NeedResync` record is offered one `resync` by `offer` and becomes `ResyncSent` only if the send succeeded (a full channel means try again next pass; nothing else is claimed).
 4. The `snapshot` arm holds the sequencing lock while it queues the `screen` frames and then records `Synced` with the mark (generation and size epoch) that the screen was built from. The reporter and the snapshot are therefore ordered by one lock; a change after the mark makes the next pass ask again.
 5. The `subscribe` arm sends `subscribed` while holding the sequencing lock, then sets `subscribed` and wakes the reporter (`Wake::Subscribe`).
 6. **Shutdown must not wait for a command thread (D2).** From this child the `subscribe`, `snapshot` and `finish_create` paths hold the sequencing lock `rep.state` across a blocking `tx.send`, so nothing on the shutdown, `wake`, `detach_output`, lifecycle, writer or reader path may take it: `shutdown`, `stop` and `expired` are atomics (set up in 2b-1a; see its lock-order table). The first rev 8 kept `shutdown` inside `rep.state`: 60 unread 200 by 200 snapshots made shutdown block before its deadline applied (8.0 s with a 1 s bound, ended only by the stalled-client eviction), and a client that keeps reading slowly was never evicted at all (34 s).
@@ -65,7 +66,7 @@ An exit refused by a full channel before `subscribe` is still reported afterward
 
 | File | Change |
 |---|---|
-| `src/server/session.rs` | `Phase`, `PaneSent`, `ReportState.subscribed/panes`, `Pane.generation/size_epoch`, `feed`, `resize_pane`, `Mark`, `snapshot_stream`, `send_snapshot_marked`, `record_snapshot`, `look`; the `subscribe` arm; the reporter's resync step; `finish_create` records the baseline; `reader_loop` wake; tests |
+| `src/server/session.rs` | `Phase`, `PaneSent`, `ReportState.subscribed/panes`, `Pane.generation/size_epoch`, `feed`, `resize_pane`, `resize_checked` (same-size check), `Mark`, `snapshot_stream`, `send_snapshot_marked`, `record_snapshot`, `look`; the `subscribe` arm; the reporter's resync step; `finish_create` records the baseline; `reader_loop` wake; tests |
 | `tests/pane.rs` | `read_one`, `Client::read_any`, `Client::subscribe`, `thread_count` and four integration tests (below) |
 | `docs/ui-protocol.md` | `subscribe`, `subscribed`, `resync` rows and the text above |
 
@@ -93,13 +94,13 @@ Unit: `an_unsubscribed_attachment_gets_no_resync`, `subscribe_replies_first_and_
 Integration: `read_one_keeps_framing_across_a_split_header_and_body` (I15; the first byte is written **before** the delayed part
 starts, so the test does not depend on thread start order, Astra S3), `subscribe_resyncs_existing_panes_once` (I1a),
 `unsubscribed_client_gets_no_pushes` (I11), `subscribed_fast_exit_reports_created_then_exited_then_bye` (I13),
-`detach_stops_the_reporter_and_reattach_starts_clean` (I14); and for D2 `unread_snapshots_do_not_block_shutdown_past_its_limit` (60 unread snapshots, bound 1000 ms, the server must be gone within 6 s; **red on the first rev 8: 8.05 s**) and `a_slow_reading_client_does_not_hold_shutdown_past_its_limit` (the same with a client that reads 512 bytes every 40 ms the whole time, write timeout raised to 60 s so eviction cannot rescue it, gone within 12 s; **red on the first rev 8: 34.4 s**).
+`detach_stops_the_reporter_and_reattach_starts_clean` (I14); and for D2 `unread_snapshots_do_not_block_shutdown_past_its_limit` (60 unread snapshots, bound 1000 ms, the server must be gone within 4 s; **red on the first rev 8: 8.05 s**) and `a_slow_reading_client_does_not_hold_shutdown_past_its_limit` (the same with a client that reads 512 bytes every 40 ms the whole time, gone within 4 s, so that the 5 s eviction cannot rescue it; **red on the first rev 8: 34.4 s**).
 
 The descriptions of I11, I13, I14 and I15 appear once, here, and are not repeated elsewhere (Astra nit). The earlier claim
 that unsubscribed snapshots keep an early status check is removed: `snapshot_stream` keeps a guarded status check that
 applies to every client; the unsubscribed path is otherwise unchanged.
 
-## Mutants (11; kept runner `mutants/r8_mutants.py b`)
+## Mutants (14 with the three above)
 
 R-b1 `subscribed` never set; R-b2 a full channel treated as a sent resync; R-b3 generation or size change not noticed; R-b4 a snapshot not recorded as synced;
 R-b5 no wake after output; R-b6 no `Wake::Subscribe`; R-b7 a sent resync not recorded; R-b8 a created pane not recorded;
@@ -108,7 +109,7 @@ R-b9 the snapshot records outside the sequencing lock; R-b10 and R-b11 shutdown 
 ## Rules
 
 1. Only the files in the table. LF. No inline comments unless asked. Cargo as in 2b-1a (credential variables unset, `nice -n 15`, `-j 2`, one at a time).
-2. The reporter still uses only `try_send`; the snapshot arm holds the sequencing lock while it queues and records; detach still does not take it.
+2. The reporter still sends only through `offer`; the snapshot arm holds the sequencing lock while it queues and records; detach still does not take it.
 3. Every new reason to wake is one call to the wake function (`Subscribe`, `Output`); a wake test runs with the tick off.
 4. The screen frames of `snapshot` stay byte-identical to A1b-1.
 

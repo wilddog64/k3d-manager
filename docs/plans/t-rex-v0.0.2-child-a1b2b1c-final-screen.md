@@ -1,9 +1,9 @@
-# t-rex v0.0.2 child A1b-2b-1c: the final screen (rev 9)
+# t-rex v0.0.2 child A1b-2b-1c: the final screen (rev 10)
 
-**Status:** DRAFT, rev 9, 2026-12-19 (Claude); blind review next. Third of three children after the coordinator's ruling of 2026-12-12. **Depends on 2b-1a and 2b-1b** ([`t-rex-v0.0.2-child-a1b2b1a-reporter-shutdown.md`](t-rex-v0.0.2-child-a1b2b1a-reporter-shutdown.md), [`t-rex-v0.0.2-child-a1b2b1b-subscribe-resync.md`](t-rex-v0.0.2-child-a1b2b1b-subscribe-resync.md)) landed. **The cut into three children (2b-1a reporter and shutdown, 2b-1b `subscribe` and `resync`, 2b-1c the final screen) is Claude's decision, made on the coordinator's ruling of 2026-12-12 (one reporter per attachment); it has not been put to the operator.** Each child lands alone and leaves the server correct.
+**Status:** DRAFT, rev 10, 2026-12-19 (Claude); Neon's review of rev 9 (`docs/reviews/2026-12-19-trex-a1b2b1-rev9-neon.md`) is folded in. Third of three children after the coordinator's ruling of 2026-12-12. **Depends on 2b-1a and 2b-1b** ([`t-rex-v0.0.2-child-a1b2b1a-reporter-shutdown.md`](t-rex-v0.0.2-child-a1b2b1a-reporter-shutdown.md), [`t-rex-v0.0.2-child-a1b2b1b-subscribe-resync.md`](t-rex-v0.0.2-child-a1b2b1b-subscribe-resync.md)) landed. **The cut into three children (2b-1a reporter and shutdown, 2b-1b `subscribe` and `resync`, 2b-1c the final screen) is Claude's decision, made on the coordinator's ruling of 2026-12-12 (one reporter per attachment); it has not been put to the operator.** Each child lands alone and leaves the server correct.
 **Intent approval words:** pending
 **Intent approved:** pending
-**Blockers:** 2b-1a and 2b-1b landed; a blind review of rev 9; the intents.
+**Blockers:** 2b-1a and 2b-1b landed; a short blind re-check of rev 10; the intents.
 **Parent:** [`t-rex-v0.0.2-panes.md`](t-rex-v0.0.2-panes.md) (Children table: A1b-2)
 **Depends on:** A1b-2a LANDED (t-rex `05324821`, branch `v0.0.2`), on top of A1b-1 LIVE-VERIFIED (`04dc0a21`, fixes `d3e3ea50`, `96417514`)
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`; the worker leaves its changes uncommitted
@@ -11,9 +11,9 @@
 **Approval:** operator 2026-12-12: "can you spec out A1b-2 and have Fable/Astra/Neon (if possible) reviewed. after that send me intents"
 **Next:** 2b-2 (rows). **README exception (see 2b-1a):** no README line here; the rows child writes one for the whole feature.
 **Operator decisions this child implements (2026-12-12):** F ("go with your recommendation": a last screen over 4 MiB is not sent and the exit is reported at once, never retried) and OQ1 ("Yes": a subscribed pane with no baseline gets a complete final screen, then `pane_exited`).
-**Proven in a scratch clone** (`/private/tmp/claude-501/s/637390814052/scratchpad/trex-p1/`, branch `r8-c`, on top of 2b-1b; the operator's Mac, Darwin 25.5.0 arm64, rustc 1.100.1, cargo offline, `nice -n 15`, `-j 2`, one cargo command at a time, cargo started with `env -u HOMEBREW_GITHUB_API_TOKEN -u BW_SESSION -u CLAUDE_CODE_MESSAGING_TOKEN`): see "Proven".
+**Rev 8 was proven in a scratch clone that is lost;** see "Reference code". Cargo rules as in 2b-1a.
 
-## Rev 9 changes (these win over any older text below)
+## Changes since rev 8 (rev 9 and 10; these win over any older text below)
 
 **Reference code:** `~/src/gitrepo/personal/scratch/trex-r8/trex` (private, not in `/private/tmp`), rebuilt 2026-12-18: `r8-a` `d61596f` = rev 8 as specified plus a probe test per finding, `r9-fix`
 `be78cb8` = the fixes, all three children in one tree. Claude ran both: every probe is red on `d61596f` and green on `be78cb8`. The worker may read it; the spec decides. Every send of the reporter uses `offer` from 2b-1a.
@@ -24,24 +24,24 @@
 3. **S1, built twice.** A screen refused by a full channel is kept (`pending`, one per pane) and offered again on the next pass. It is never built a second time. It is dropped when it is queued
    and when the attachment ends.
 4. **N1.** This child changes one test of 2b-1b on purpose: `an_exit_refused_by_a_full_channel_before_subscribe_is_still_reported_astra_b1` now expects the final screen before the exit. It is the only one.
-5. The model no longer exists (2b-1a, rev 9, 6); the model run in "Definition of Done" does not apply.
+5. The model no longer exists (2b-1a, change 6); the model run in "Definition of Done" does not apply.
 
 **New tests:** `a_current_picture_still_waits_for_the_reader_before_the_exit`, `expiry_while_the_final_screen_is_built_admits_nothing` (control `without_expiry_the_final_screen_and_exit_are_sent`),
-`a_full_channel_does_not_rebuild_the_final_screen` (the queue is full **before** the first build; builds counted: 1).
+`a_full_channel_does_not_rebuild_the_final_screen` (the queue is full **before** the first build; builds counted: 1, and the screen does arrive on the next pass, before the exit). The expiry test calls `expire()`, not the flag.
 **New mutants:** R-c15 the reader wait skipped for a current picture; R-c16 the screen sent without `offer`; R-c17 the refused screen dropped.
 
 ## Goal
 
 When a pane ends and a subscribed client does not hold a current picture of it (no baseline, or the screen or size changed
 since its last `snapshot`), the reporter sends the pane's complete last screen as **one entry**, then `pane_exited`. A client
-with a current picture gets `pane_exited` only. A last screen over `UPDATE_BYTES` (4 MiB) is skipped: only the exit is sent,
+with a current picture gets `pane_exited` only, also after the reader has finished. A last screen over `UPDATE_BYTES` (4 MiB) is skipped: only the exit is sent,
 at once, and the decision is remembered so it is never rebuilt (Astra S1). A short-lived program's output is therefore never
 lost to a subscribed client.
 
 ## Design
 
 1. `PaneState.reader_done` is set by a drop guard `ReaderDone` at the end of `reader_loop`, which then wakes the reporter (`Wake::ReaderDone`). The reader keeps reading after the pane is reaped while data is ready (cap `READER_CAP` 2 s) and stops on a quiet poll after `READER_QUIET` (200 ms). The stop rule is a pure function `reader_may_stop(since_reap, ready)` so it is tested with explicit times and no sleeps decide a result (Astra S2).
-2. The exit step of the reporter: for a pane with status that is published, not delivered, not queued, on a subscribed attachment, and without a current picture (`current` = the record is `Synced` and its generation and size epoch equal `look`), the reporter waits until `reader_done` (a pass where it is not set is "not yet": `bye` is withheld), then builds `final_screen(pane)` once, queues it as one `OutFrame` (`data` plus `more` frames, written by `write_entry` whole), then queues `pane_exited`. A full channel for either means try again next pass; the screen is remembered in `screened` after it is queued so it is never sent twice.
+2. The exit step of the reporter: for a pane with status that is published, not delivered, not queued, on a subscribed attachment, the reporter waits until `reader_done` (a pass where it is not set is "not yet": `bye` is withheld); then, without a current picture (`current` = the record is `Synced` and its generation and size epoch equal `look`), it builds `final_screen(pane)` once, queues it as one `OutFrame` (`data` plus `more` frames, written by `write_entry` whole), then queues `pane_exited`. A full channel for either means try again next pass; the screen is remembered in `screened` after it is queued so it is never sent twice.
 3. `final_screen` stops at `UPDATE_BYTES` and returns `Over`; the reporter remembers it in `over` and sends the exit only (rule F). `over` is consulted before any rebuild.
 4. `snapshot_stream(p, allow_exited, emit)` lets the final screen read an exited pane's parser; a client's `snapshot` request for an exited pane is still answered `pane exited`.
 5. `resize_checked` rechecks `status` under the pane state guard, then resizes the PTY, then `resize_pane`: a resize cannot change the screen after the exit.
@@ -51,7 +51,7 @@ lost to a subscribed client.
 
 | File | Change |
 |---|---|
-| `src/server/session.rs` | `reader_done`, `ReaderDone`, `Wake::ReaderDone`, `reader_may_stop`, `READER_QUIET`, `READER_CAP`, `UPDATE_BYTES`, `OutFrame.more`, `write_entry`, `resize_checked`, `snapshot_stream(allow_exited)`, `SnapErr::Over`, `final_screen`, `ReportState.screened/over`, the reporter's exit step; tests |
+| `src/server/session.rs` | `reader_done`, `ReaderDone`, `Wake::ReaderDone`, `reader_may_stop`, `READER_QUIET`, `READER_CAP`, `UPDATE_BYTES`, `OutFrame.more`, `write_entry`, `resize_checked`, `snapshot_stream(allow_exited)`, `SnapErr::Over`, `final_screen`, `ReportState.screened/over/pending`, the reporter's exit step; tests |
 | `tests/pane.rs` | one integration test (below) |
 | `docs/ui-protocol.md` | the last-screen paragraph, the 4 MiB rule, and that a client ignores a `screen` for an exited pane |
 
@@ -70,7 +70,7 @@ At `05324821` (file:line), what changes:
 ## Tests added (by name)
 
 Unit: `an_exit_without_a_current_picture_sends_the_final_screen_first` (four cases: no record, resync sent only, synced then output, synced then resize),
-`an_exit_with_a_current_picture_sends_only_the_exit`, `a_full_channel_holds_the_exit_back_and_the_screen_is_sent_once`,
+`an_exit_with_a_current_picture_sends_only_the_exit` (with `reader_done` set), `a_full_channel_holds_the_exit_back_and_the_screen_is_sent_once`,
 `the_final_screen_is_not_built_until_the_reader_has_finished`, `the_reader_finishing_wakes_the_reporter_without_the_tick`,
 `the_final_screen_waits_for_the_reader_and_the_wake_comes_from_the_reader`,
 `a_final_screen_over_the_budget_is_skipped_once_and_never_rebuilt` (the over-budget decision is memoized: a full channel then a later pass, with the pane meanwhile shrunk so that a rebuild would succeed, sends the exit only and no screen; this extends the old U14c as Astra S1 asked),
@@ -81,7 +81,7 @@ Unit: `an_exit_without_a_current_picture_sends_the_final_screen_first` (four cas
 
 Integration: `a_short_lived_program_leaves_its_last_screen_before_the_exit` (a program prints, waits for a file, exits 3; the test writes the file after the first `resync`; the last frames before `pane_exited` are a `screen` containing the program's text).
 
-## Mutants (14; kept runner `mutants/r8_mutants.py c`)
+## Mutants (17 with the three above)
 
 R-c1 final screen never built; R-c2 built even with a current picture; R-c3 reader done not waited for; R-c4 an over-budget screen not remembered;
 R-c5 a queued screen not remembered; R-c6 no `Wake::ReaderDone`; R-c7 the reader stops without the cap rule; R-c8 resize does not recheck the exit;
@@ -92,7 +92,7 @@ the first run had three survivors (R-c3, R-c6, R-c11) which exposed that the exi
 ## Rules
 
 1. Only the files in the table. LF. No inline comments unless asked. Cargo as in 2b-1a.
-2. The final screen is queued by the reporter only, under the sequencing lock, with `try_send`.
+2. The final screen is queued by the reporter only, under the sequencing lock, with `offer`.
 3. The final screen is built once per pane per attachment (queued or over-budget); never rebuilt after a full channel.
 4. A guarded `reader_done` wake is one call to the wake function; the test for it runs with the tick off.
 5. `snapshot` of an exited pane still answers `pane exited`.
@@ -146,7 +146,7 @@ interface:
 
 ## Definition of Done
 
-- Files table exactly; tests as listed; 2b-1a and 2b-1b tests unchanged and green (twice), except the one named in rev 9, 4; fmt and clippy pass.
+- Files table exactly; tests as listed; 2b-1a and 2b-1b tests unchanged and green (twice), except the one named in change 4; fmt and clippy pass.
 - Every mutant applied alone and red on its named test. Uncommitted in the t-rex working tree; nothing pushed.
 
 ## Review findings folded in
