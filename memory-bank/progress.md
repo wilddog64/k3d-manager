@@ -239,3 +239,4 @@
 - 2026-12-19 — operator: critical events (P0, P1, ...) red and blinking in the t-rex events bar; in mock-up and plan; what counts as critical and "tap stops blinking" asked.
 - 2026-12-19 — operator on the blinking critical events: "that's cool" (look approved; the tap question is still open).
 - 2026-12-19 — operator: "yes, once event resolved then it should stop, and become green (resolved)". t-rex events bar: blinking red, tapped steady red, resolved green; in mock-up and plan.
+- 2026-12-19 — t-rex B2 round 3 verified: 122 tests, 11 of 13 mutants red; round 4 = two test gaps (M-f, M-i). Real-ledger trial: two SPLIT t-rex plans still said "Waiting on: operator decision", line removed; t-rex-v0.0.2-child-a1b2b1a-reporter-shutdown.md is a true open decision (intents pending since 12-12).
