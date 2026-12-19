@@ -116,9 +116,18 @@ The text input is a scope change: a page that can write to a Claude session can 
 
 "but there are still a ot things need to be done from ssh session, like unlock keychain. so can we build that tty interavyion in t-rex?"
 
-Recommended by Claude, not yet confirmed by the operator: t-rex shows the job and opens the web console; it does not contain a terminal.
+Decided (operator, same day): "I actually like both: one for web cnsole, the other for terminal. or t-rex can run on both". Claude's reading: t-rex runs in both places, with the same cards from the same data.
 
-- A terminal job is a card with the machine, the exact command, "Open terminal", "Copy command" and "Done". The command is shown, never run by the page or typed into the terminal for the operator.
+| Where t-rex runs | What "Open terminal" does |
+|---|---|
+| Browser | Opens the web console in a new tab; the page itself contains no shell |
+| Terminal app (the TUI, over ssh or locally) | t-rex steps aside and starts the operator's own shell in the same window, with the command shown above the prompt; `exit` returns to t-rex |
+
+- The TUI needs no extra login, because the operator is already logged in to that machine, and no multiplexer: one shell at a time, nothing kept running. It does not use the v0.0.2 pane server and does not settle dtach or tmux.
+- The TUI today (`main`, v0.0.1) is read-only. This is a new t-rex child E; target release to set with the operator, not added to December unasked.
+- If the job is for another machine than the one the TUI runs on, the card says so and offers only the command.
+
+- A terminal job is a card with the machine, the exact command, "Open terminal", "Copy command" and "Done". The command is shown, never run or typed for the operator, in the browser or in the TUI: it comes from source data, which t-rex treats as untrusted.
 - "Open terminal" links to the [web console](v1.45.0-web-console-ssh-behind-cloudflare-access.md) in a new tab. Its login (Cloudflare Access, then TOTP) stays as it is. Part A is live, part C is verified offline, part B still needs captures C3 and C13 and its spec. Until B is live the button is absent and "Copy command" stays, for use in the operator's own ssh session.
 - Reason: a shell inside t-rex would put full control of m4 behind the page's single Tailscale check and need a second login gate, review and idle lock that the web console already has. It would also need JavaScript on a page that has none in December.
 - Passwords are typed only at the terminal's own prompt, never in the page or its message box, so they never reach Claude or a log.
