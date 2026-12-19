@@ -6,7 +6,8 @@
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
 **Waiting on:** dispatch — since 2026-12-18
-**Intent approved:** operator 2026-12-18, KJ-E1 and KJ-E2, to "Do you approve intents KJ-E1 and KJ-E2, so I can send this chart fix to Luna to build on tw-stock-demo's v0.0.21 branch?": "yes"
+**Intent approved:** operator, 2026-12-18
+**Intent approval note:** KJ-E1 and KJ-E2, to "Do you approve intents KJ-E1 and KJ-E2, so I can send this chart fix to Luna to build on tw-stock-demo's v0.0.21 branch?": "yes"
 **Prior art:** docs/bugs/2026-12-17-tw-stock-live-writer-close-is-kgi-1330-tick-not-official-close.md (grep `index_live|昨收|kline-live`) — read by title only, different subject (stored close value, not the chart)
 
 ## Symptom
