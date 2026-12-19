@@ -1,13 +1,14 @@
 # t-rex waiting page, child B1: facts per repo (version, CI, runs on, promote state)
 
-**Status:** SPEC rev 4 — 2026-12-18 (Claude); two Neon reviews folded in (`docs/reviews/2026-12-18-trex-page-child-b1-neon.md`, `docs/reviews/2026-12-18-trex-page-child-b1-rev3-neon.md`); both policy questions answered; intents pending
+**Status:** SPEC rev 4 — 2026-12-18 (Claude); two Neon reviews folded in (`docs/reviews/2026-12-18-trex-page-child-b1-neon.md`, `docs/reviews/2026-12-18-trex-page-child-b1-rev3-neon.md`); both policy questions answered; intents approved
 **Parent:** `docs/plans/t-rex-waiting-page.md` (enabling work; no release slot)
 **Repo / branch:** `k3d-manager`, `k3d-manager-v1.51.0`; base = that branch's head
 **Worker:** Luna via `bin/k3dm-codex-dispatch`
 **Risk:** low (read-only; one new cache file)
 **Proof of outside behaviour:** `docs/captures/2026-12-18-trex-child-b-sources/README.md`
 **Prior art:** exact-slug scan of `docs/bugs` and `docs/issues` for trex: pane and refresh bugs only, none related; similarity search unavailable (Keychain locked in this shell)
-**Intent approved:** pending
+**Intent approved:** operator, 2026-12-18
+**Intent approval words:** "approved" (reply to B1-E1 and B1-E2, 2026-12-18)
 
 ## Before You Start
 

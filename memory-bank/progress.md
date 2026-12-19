@@ -204,3 +204,4 @@
 - 2026-12-18 — t-rex B1 rev 3: Neon NOT READY on rev 2 (10 findings, all accepted); second review dispatched.
 - 2026-12-18 — t-rex B1: operator "yes", ready to promote is allowed while a worker is still running.
 - 2026-12-18 — t-rex B1 rev 4: second Neon review (10 findings) folded in; intents go to the operator.
+- 2026-12-18 — t-rex B1: intents approved by the operator; Luna dispatch trex-waiting-page-b1-luna.
