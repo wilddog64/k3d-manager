@@ -1,0 +1,58 @@
+# t-rex: the "waiting on you" page
+
+**Status:** DRAFT — parent plan; not dispatchable. Child specs follow once the open questions are answered
+**Approval:** direction, operator 2026-12-14 "Yes"; iPhone first with a wider iPad layout, panes to January, operator 2026-12-18 "yes"
+**Intent approved:** pending
+**Stub:** `docs/plans/t-rex-waiting-on-you-stub.md`
+**Mock-up:** `docs/assets/2026-12-18-trex-waiting-page-mockup.html`, viewable at https://claude.ai/artifact/Cd6aMASLjmdz1oHRmQWHwE (private)
+**Repos:** t-rex (the page), k3d-manager (the data)
+**Target:** in daily use by 2026-12-31
+
+## What the operator gets
+
+One read-only page, opened from the iPhone's Home Screen over Tailscale. It shows what waits on the operator first, then what is working, then what finished today. Wider screens put the last two in a second column. No buttons: answers stay in chat.
+
+## What was measured (m4, 2026-12-18, read only)
+
+| Fact | Where | Consequence |
+|---|---|---|
+| Waiting rows get the id `waiting/{index}` | `bin/k3dm-trex-source:109` | Ids shift when one item clears, so alerts and "waiting since" would be wrong. Needs stable ids |
+| A finished dispatch appears as a run and again as "land or abandon" | `bin/k3dm-trex-source`, live output | One card per dispatch |
+| Review runs started without `--role review` are listed as waiting | live output: `review-cve-rescan-cd-astra`, `-neon` | Noise in the first list; close or link them |
+| CI `in_progress` is reported as `ok` by the queue and dropped by the source | live output; `bin/k3dm-trex-source` skips `ok` | The page must be able to say "CI running" |
+| Questions asked in chat are recorded nowhere | `scripts/lib/waiting_queue.py` has only ci, dispatches, prs | New source, child A |
+| Unknown item keys are ignored by t-rex v0.0.1 readers | t-rex `docs/source-protocol.md`, "Forward compatible" | Proof fields can be added within `t-rex/v1` |
+| Tailscale 1.104.7 (`macsys` build), `https` capability present, cert domain set, no serve config | `tailscale version`, `status --json`, `serve status` | `tailscale serve` can front a local port with HTTPS |
+| kgi-vm, m2 and m5 are tagged devices; the iPhone and iPad are signed in as the operator | `tailscale status` | Being on the tailnet is not proof that the reader is the operator |
+
+## Design
+
+1. **t-rex serves the page from m4**, where the dispatch ledger is. A new subcommand listens on 127.0.0.1 only; `tailscale serve` adds HTTPS and the private name. Never Funnel.
+2. **Plain HTML from the server, no JavaScript.** GET and HEAD on one path. Strict content policy, no outside font, image or script, `no-store`. It refreshes itself every 30 seconds.
+3. **Every title is untrusted text.** Existing `sanitize::clean`, then HTML escaping. No field from a source becomes a link unless it is an `https://github.com/` address.
+4. **Old data is never shown as fresh.** The header states the age. A failed source gets its own line, and "nothing needs you" appears only when every source answered.
+5. **Reader check.** The server checks the Host name and the login that `tailscale serve` reports, and refuses anything else. **Proof owed before dispatch:** a read-only capture of those headers from the iPhone and from a tagged device on this Tailscale version.
+6. **No pane code.** The page does not use or change the v0.0.2 pane server.
+
+## Children
+
+| Child | Repo | Content | Dates |
+|---|---|---|---|
+| A | k3d-manager | Questions from chat: a small command records a question (text, options, suggestion, why the operator) and closes it when answered; stable ids; one card per dispatch; CI running state | Dec 20-21 |
+| B | k3d-manager, t-rex | Proof line: checks approved, faults caught, CI, landed. Fields absent from the record read "no record", never a pass | Dec 22-24 |
+| C | t-rex | The page: server, layout, reader check, start at login | Dec 25-27 |
+| D | k3d-manager | One alert per new item. First to be dropped if late | Dec 28 |
+
+Dec 29-31 is daily use and fixes. A and C do not share files, so C can start while A is in review.
+
+## Not in this plan
+
+Approval buttons, panes, Chinese, history, access from outside Tailscale, the station-by-station workflow view.
+
+## Open questions (operator, one at a time)
+
+1. Layout of the mock-up.
+2. Who can open it. Recommended: only the operator's own login; tagged servers are refused.
+3. Where alerts go. Recommended: the Slack channel used today, title only, at most one per item.
+4. Version and base. Recommended: t-rex v0.0.3 from `main`, so the page does not wait for the unfinished panes on `v0.0.2`. The 2026-12-11 answer put the browser view in v0.0.6, so this changes it.
+5. m4 asleep means no page. Recommended: accept it for December.

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Waiting on you mock-up</title>
+<meta name="claude:search" content="Mock-up of a read-only status page for a phone, with a wider tablet layout. It lists what waits for a decision, what is working and what finished today, with a line of proof on each card. Sample content. Also called an agentic inbox or a status board.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#10130f);--ink:light-dark(#161a14,#eef1e9);--soft:light-dark(#5a6154,#a5ad9c);--line:light-dark(#d9ddd2,#30362c);--top:light-dark(#ffd23f,#e9b91f);--topink:#1d1800;--ok:light-dark(#1c6b3a,#7fd39b);--bad:light-dark(#b3261e,#ff9a8f)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow-wrap:anywhere}
+header{background:var(--top);color:var(--topink);padding:22px 18px 18px}
+h1{font-size:34px;line-height:1.08;margin:0 0 6px;font-weight:750;letter-spacing:-.01em}
+header p{margin:0;font-size:15px}
+main{padding:4px 18px 32px}
+h2{font-size:20px;margin:26px 0 4px}
+h3{font-size:19px;line-height:1.28;margin:0 0 6px}
+article{padding:16px 0;border-bottom:1px solid var(--line)}
+article p{margin:0 0 8px}
+.meta,footer{color:var(--soft);font-size:14px}
+.proof{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px;margin:10px 0 0;padding:0;list-style:none;font-size:14px}
+.ok{color:var(--ok)}.bad{color:var(--bad);font-weight:650}.none{color:var(--soft)}
+.row{padding:12px 0}
+.row h3{font-size:17px;margin:0 0 2px;font-weight:600}
+.row p{margin:0}
+footer{padding:0 18px 28px}
+@media(min-width:760px){
+header{padding:30px 32px 24px}
+h1{font-size:44px}
+main{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:0 44px;padding:8px 32px 36px}
+footer{padding:0 32px 32px}
+}
+</style>
+</head>
+<body>
+<header>
+<h1>3 things need you</h1>
+<p>Updated 16:41, 20 seconds ago. Nothing else is stuck.</p>
+</header>
+<main>
+<section aria-labelledby="w">
+<h2 id="w">Waiting on you</h2>
+<article>
+<h3>Should the network scan resume after an interruption?</h3>
+<p><b>Suggested:</b> yes, with a safety check every 100 ports.</p>
+<p><b>Why you:</b> it decides how much lost work is acceptable.</p>
+<p class="meta">Question from Claude, adversary-checks. Waiting 1 day. Answer in chat.</p>
+</article>
+<article>
+<h3>Merge the release</h3>
+<p><b>Why you:</b> only you merge.</p>
+<ul class="proof"><li class="ok">Checks approved 4 of 4</li><li class="ok">Faults caught 6 of 6</li><li class="ok">CI passed</li><li class="none">Not landed</li></ul>
+<p class="meta" style="margin-top:10px">Pull request, k3d-manager. Waiting 2 hours.</p>
+</article>
+<article>
+<h3>CI failed on the release branch</h3>
+<p><b>Failed:</b> test (4). Claude is looking at it.</p>
+<ul class="proof"><li class="ok">Checks approved 3 of 3</li><li class="none">Faults caught: no record</li><li class="bad">CI failed</li><li class="ok">Landed</li></ul>
+<p class="meta" style="margin-top:10px">CI, k3d-manager. Waiting 12 minutes.</p>
+</article>
+</section>
+<div>
+<section aria-labelledby="k">
+<h2 id="k">Working</h2>
+<article class="row"><h3>Token refresh fix</h3><p class="meta">Luna, k3d-manager. Running 18 minutes.</p></article>
+<article class="row"><h3>Review of the runner spec</h3><p class="meta">Neon, k3d-manager. Running 4 minutes.</p></article>
+</section>
+<section aria-labelledby="d">
+<h2 id="d">Done today</h2>
+<article class="row"><h3>Live chart header fix</h3><p class="meta">Landed and checked live, 15:52.</p></article>
+<article class="row"><h3>Scan results, slice 3</h3><p class="meta">Landed, not checked live yet, 11:20.</p></article>
+</section>
+</div>
+</main>
+<footer>Mock-up with sample content. The real page only shows; it has no buttons.</footer>
+</body>
+</html>
