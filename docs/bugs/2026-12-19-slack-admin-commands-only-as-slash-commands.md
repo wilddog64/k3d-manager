@@ -1,6 +1,6 @@
 # Slack: admin commands run only as slash commands, never from a message
 
-**Status:** OPEN — spec rev 2, 2026-12-19 (Claude); Neon and Helium reviews folded in (`docs/reviews/2026-12-19-slack-slash-only-neon-helium.md`); intents pending (security track)
+**Status:** OPEN — spec rev 2, 2026-12-19 (Claude); Neon and Helium reviews folded in (`docs/reviews/2026-12-19-slack-slash-only-neon-helium.md`); intents approved (security track)
 **Priority:** P0 (operator, 2026-12-19: "I think this should be P0 if any app can run as admin")
 **Introduced by:** pre-existing
 **Should have been caught by:** review
@@ -11,7 +11,8 @@
 **Approval:** operator, 2026-12-19, "yes" (to "Shall I go with A, so admin commands only work as real slash commands?")
 **Prior art:** the parent and child 2 — read, same root cause
 **Implementer:** Luna; **Verifier:** Claude
-**Intent approved:** pending
+**Intent approval words:** "both approved" (operator, 2026-12-19, to "Do you approve SO-E1 and SO-E2, including my one test message posted in your name, so I can start Luna on the Slack fix?")
+**Intent approved:** operator, 2026-12-19
 
 ## Before You Start
 
