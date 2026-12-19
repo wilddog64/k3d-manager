@@ -298,3 +298,4 @@
 - 2026-12-19 — Operator approved BL-E1 ("approved"): t-rex page B2b starts after B5 has landed. Next question: CR-BE1, CR-BE2 (CVE rescan B).
 - 2026-12-19 — Operator approved CR-BE1, CR-BE2 ("approved"): CVE rescan B starts at the next free build slot (before t-rex B2b, which waits for B5). Next question: t-rex v0.0.2 rev 11 intents, child 2b-1a first.
 - 2026-12-19 — Operator approved t-rex v0.0.2 child 2b-1a E1, E2 ("approved"). Build queue when slots free: CVE rescan B, t-rex 2b-1a (`--project t-rex`), t-rex page B2b (after B5). Next questions: Hostinger ArgoCD (remove / upgrade / isolate), then t-rex 2b-1b, 2b-1c.
+- 2026-12-19 — Operator answered "approved" to A/B/C on the unused Hostinger ArgoCD; read as A (remove), plan only, no live step approved. Findings in the bug doc: 49 tracked resources, all ArgoCD's own. Open question: sandboxes too? Then spec and Neon review.

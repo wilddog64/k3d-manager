@@ -1,6 +1,6 @@
 # The Hostinger app cluster runs an unused ArgoCD v2.14.2 with full cluster rights and no more security fixes
 
-**Status:** OPEN — captured 2026-12-19 (Claude); not classified, not triaged
+**Status:** OPEN — captured 2026-12-19 (Claude); not classified, not triaged; operator chose removal 2026-12-19, fix spec not written yet
 **Priority:** P2 (proposed; a security finding is never below P2)
 **Waiting on:** operator decision — since 2026-12-19
 **Introduced by:** pre-existing (Helm chart argo-cd 7.8.1, installed about 150 days ago by the hub's `platform-helm` ApplicationSet)
@@ -36,11 +36,41 @@ With the hub's patch (v3.5.13) done, this would be the oldest ArgoCD we run.
 2. Upgrade it to the hub's version and patch it with every hub upgrade: twice the work for a program without a task.
 3. Leave it, with a NetworkPolicy that blocks all traffic to it: the rights and the old version stay.
 
-## To settle in the spec (option 1)
+**Decision:** "approved" (operator, 2026-12-19, to "Which do you choose for the unused ArgoCD on Hostinger: A, B or C?"). Claude read it as A, remove it, the recommended option, and said so. It covers writing the plan only; no live step is approved.
 
-- **Which clusters still need `platform-helm`?** It selects `environment In [dev, infra, prod]`; ACG sandboxes may get the same unused ArgoCD. Check before the ApplicationSet is removed altogether.
-- `scripts/plugins/argocd.sh:1768` writes `environment`, `argocd-chart-version` and `argocd-replicas` on the cluster Secret. Find every reader of `environment` before changing it: other ApplicationSets may select on it.
-- The webhook also reads and writes `argocd-chart-version` (`bin/k3dm-webhook:525-546`, `scripts/lib/webhook/lifecycle.py:293`, test `scripts/tests/lib/webhook.bats:805-811`): that function changes the version of exactly this unused ArgoCD, so decide whether it goes too.
-- The hub Application has `prune: false`: removing the generator alone can leave the 9 pods, the cluster roles and the Secrets behind. Name each resource to delete, and the order.
-- Keep the namespace `cicd` and the three `argoproj.io` CRDs until it is proven that nothing else needs them; `argocd-manager-role` belongs to the **hub's** access to Hostinger and must stay.
-- Live steps by the operator, one at a time; prove afterwards that the hub still syncs every Hostinger app.
+## Findings for the spec (Claude, m4, 2026-12-19, read only)
+
+**What the removal deletes.** 140 resource types plus Secret names were searched on `ubuntu-hostinger` for the tracking id `ubuntu-hostinger-platform:`; all were readable. 43 resources in `cicd` and 6 cluster-wide
+(3 ClusterRoles, 3 ClusterRoleBindings) carry it, and all belong to ArgoCD. **None is in another namespace.** This must be checked again right before the live step: until 2026-07 this Application also
+tracked shop services (`docs/issues/2026-07-02-ubuntu-hostinger-platform-reconciles-stale-shopping-cart-resources.md`), and deleting it then would have deleted them.
+
+**How the hub deletes it** (argo-cd source at v3.5.5, the hub's version):
+- An Application made by an ApplicationSet gets the resources finalizer unless `preserveResourcesOnDeletion` is set (`applicationset/utils/utils.go:299-301`); `platform-helm.yaml` does not set it. So deleting the Application
+  deletes its resources; `prune: false` concerns syncs. Whether the live Application has the finalizer was not read (m4 cannot reach the hub).
+- CRDs and resources with `helm.sh/resource-policy: keep` are skipped (`controller/appcontroller.go:1333-1342`); the three `argoproj.io` CRDs stay.
+
+**Left behind, to remove by name:** Secrets `argocd-initial-admin-secret` and `argocd-redis` (no tracking id), ApplicationSets `grafana-dashboards-acg` and `observability-acg` (no finalizer, no Applications).
+**Must stay:** `argocd-manager` (ServiceAccount in `kube-system`), `argocd-manager-role` and its binding: the hub's access to Hostinger.
+
+**Order.** The code change must reach the hub first: `make refresh CLUSTER_PROVIDER=k3s-hostinger` applies `platform-helm.yaml` again (`scripts/lib/providers/k3s-hostinger.sh:974-1012`). Reapplying never deletes a retired ApplicationSet, so the live one needs its own step.
+
+**Sandboxes get the same copy.** `register_app_cluster` labels every remote cluster `environment: dev` by default (`scripts/plugins/argocd.sh:1766-1770`), and `bin/cluster-up:1044-1047` creates the `argocd-redis` Secret for it. No reader of a sandbox's own ArgoCD was found in `bin`, `scripts` or `Makefile`.
+
+**Readers of `platform-helm` and its labels** (grep, tests excluded):
+
+| Place | Use |
+|---|---|
+| `scripts/plugins/argocd.sh:92` | bootstrap counts as ready only if the ApplicationSet exists |
+| `scripts/plugins/argocd.sh:1768` | writes the three labels |
+| `scripts/lib/providers/k3s-hostinger.sh:938,977` | refresh annotates the Application and applies the ApplicationSet |
+| `bin/cluster-preflight:63,80-86,236,525` | renders and applies a copy |
+| `bin/cluster-up:1044-1047` | Redis Secret on the sandbox |
+| `bin/k3dm-webhook:525-546,1033-1058`, `scripts/lib/webhook/lifecycle.py:250-293` | `/argocd-upgrade` changes only this copy's chart version; stage `infra` finds no cluster |
+| `scripts/etc/argocd/platform-ops/cve-scan.sh:34-92,164-190` | stages `dev` and `prod` patch the chart label; without one they skip |
+| `scripts/lib/providers/k3s-oci.sh:621-669` | descoped provider |
+
+No other ApplicationSet selects on `environment`.
+
+## Open question (operator)
+
+Remove the copy on Hostinger only, or stop installing it on sandboxes too? Recommended: both, so `platform-helm` and its labels go completely. The Slack command `/argocd-upgrade` would then have nothing to change and is removed in a second step.
