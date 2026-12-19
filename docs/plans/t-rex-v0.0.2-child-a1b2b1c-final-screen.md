@@ -1,9 +1,9 @@
-# t-rex v0.0.2 child A1b-2b-1c: the final screen (rev 8)
+# t-rex v0.0.2 child A1b-2b-1c: the final screen (rev 9)
 
-**Status:** DRAFT, rev 8, 2026-12-12 (Claude). Third of three children after the coordinator's ruling of 2026-12-12. **Depends on 2b-1a and 2b-1b** ([`t-rex-v0.0.2-child-a1b2b1a-reporter-shutdown.md`](t-rex-v0.0.2-child-a1b2b1a-reporter-shutdown.md), [`t-rex-v0.0.2-child-a1b2b1b-subscribe-resync.md`](t-rex-v0.0.2-child-a1b2b1b-subscribe-resync.md)) landed. **The cut into three children (2b-1a reporter and shutdown, 2b-1b `subscribe` and `resync`, 2b-1c the final screen) is Claude's decision, made on the coordinator's ruling of 2026-12-12 (one reporter per attachment); it has not been put to the operator.** Each child lands alone and leaves the server correct.
+**Status:** DRAFT, rev 9, 2026-12-19 (Claude); blind review next. Third of three children after the coordinator's ruling of 2026-12-12. **Depends on 2b-1a and 2b-1b** ([`t-rex-v0.0.2-child-a1b2b1a-reporter-shutdown.md`](t-rex-v0.0.2-child-a1b2b1a-reporter-shutdown.md), [`t-rex-v0.0.2-child-a1b2b1b-subscribe-resync.md`](t-rex-v0.0.2-child-a1b2b1b-subscribe-resync.md)) landed. **The cut into three children (2b-1a reporter and shutdown, 2b-1b `subscribe` and `resync`, 2b-1c the final screen) is Claude's decision, made on the coordinator's ruling of 2026-12-12 (one reporter per attachment); it has not been put to the operator.** Each child lands alone and leaves the server correct.
 **Intent approval words:** pending
 **Intent approved:** pending
-**Blockers:** rev 9 by Claude after Astra's review of rev 8 (`docs/reviews/2026-12-18-trex-a1b2b1-rev8-astra.md`), then the intents.
+**Blockers:** 2b-1a and 2b-1b landed; a blind review of rev 9; the intents.
 **Parent:** [`t-rex-v0.0.2-panes.md`](t-rex-v0.0.2-panes.md) (Children table: A1b-2)
 **Depends on:** A1b-2a LANDED (t-rex `05324821`, branch `v0.0.2`), on top of A1b-1 LIVE-VERIFIED (`04dc0a21`, fixes `d3e3ea50`, `96417514`)
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`; the worker leaves its changes uncommitted
@@ -12,6 +12,23 @@
 **Next:** 2b-2 (rows). **README exception (see 2b-1a):** no README line here; the rows child writes one for the whole feature.
 **Operator decisions this child implements (2026-12-12):** F ("go with your recommendation": a last screen over 4 MiB is not sent and the exit is reported at once, never retried) and OQ1 ("Yes": a subscribed pane with no baseline gets a complete final screen, then `pane_exited`).
 **Proven in a scratch clone** (`/private/tmp/claude-501/s/637390814052/scratchpad/trex-p1/`, branch `r8-c`, on top of 2b-1b; the operator's Mac, Darwin 25.5.0 arm64, rustc 1.100.1, cargo offline, `nice -n 15`, `-j 2`, one cargo command at a time, cargo started with `env -u HOMEBREW_GITHUB_API_TOKEN -u BW_SESSION -u CLAUDE_CODE_MESSAGING_TOKEN`): see "Proven".
+
+## Rev 9 changes (these win over any older text below)
+
+**Reference code:** `~/src/gitrepo/personal/scratch/trex-r8/trex` (private, not in `/private/tmp`), rebuilt 2026-12-18: `r8-a` `d61596f` = rev 8 as specified plus a probe test per finding, `r9-fix`
+`be78cb8` = the fixes, all three children in one tree. Claude ran both: every probe is red on `d61596f` and green on `be78cb8`. The worker may read it; the spec decides. Every send of the reporter uses `offer` from 2b-1a.
+
+1. **B2, the program's last output could be lost.** On a subscribed attachment the reporter waits for `reader_done` for **every** pane that ended, and only then asks whether the client's picture is
+   current. Rev 8 asked first and skipped the wait for a picture that looked current while bytes were still unread. This changes design step 2 and the shortcut in the Goal.
+2. **B3, expiry while the screen is being built.** The finished screen goes through `offer`, which refuses it after the deadline; so does the exit behind it.
+3. **S1, built twice.** A screen refused by a full channel is kept (`pending`, one per pane) and offered again on the next pass. It is never built a second time. It is dropped when it is queued
+   and when the attachment ends.
+4. **N1.** This child changes one test of 2b-1b on purpose: `an_exit_refused_by_a_full_channel_before_subscribe_is_still_reported_astra_b1` now expects the final screen before the exit. It is the only one.
+5. The model no longer exists (2b-1a, rev 9, 6); the model run in "Definition of Done" does not apply.
+
+**New tests:** `a_current_picture_still_waits_for_the_reader_before_the_exit`, `expiry_while_the_final_screen_is_built_admits_nothing` (control `without_expiry_the_final_screen_and_exit_are_sent`),
+`a_full_channel_does_not_rebuild_the_final_screen` (the queue is full **before** the first build; builds counted: 1).
+**New mutants:** R-c15 the reader wait skipped for a current picture; R-c16 the screen sent without `offer`; R-c17 the refused screen dropped.
 
 ## Goal
 
@@ -116,8 +133,8 @@ evidence:
   - id: E1
     kind: offline
     proves: [M1, M2, M3, N1, N2, N3]
-    command: "by Claude on the operator's Mac: cargo fmt --check, clippy -D warnings, cargo test twice, the 14 mutants with the kept runner each red on its named test; the rev-7-API form of the Astra B4 test run on ed973b3 and red there"
-    intent: "On my Mac, Claude runs all of t-rex's tests and sabotages the last-screen code 14 different ways, each caught by its own test. In plain terms: when a program closes and your screen has not caught up with what it printed last, the server sends you its complete last screen and then says the pane ended, so a short-lived program's output is never lost; if your screen is already current you only get the pane-ended message; a screen too large to send is skipped without holding the message back; and the server reads everything the program wrote before it builds that screen."
+    command: "by Claude on the operator's Mac: cargo fmt --check, clippy -D warnings, cargo test twice, the 17 mutants each red on its named test; the rev-7-API form of the Astra B4 test run on ed973b3 and red there"
+    intent: "On my Mac, Claude runs all of t-rex's tests and sabotages the last-screen code 17 different ways, each caught by its own test. In plain terms: when a program closes and your screen has not caught up with what it printed last, the server sends you its complete last screen and then says the pane ended, so a short-lived program's output is never lost; if your screen is already current you only get the pane-ended message; a screen too large to send is skipped without holding the message back; and the server reads everything the program wrote before it builds that screen."
   - id: E2
     kind: offline
     proves: [M1, M2, M3]
@@ -129,7 +146,7 @@ interface:
 
 ## Definition of Done
 
-- Files table exactly; tests as listed; 2b-1a and 2b-1b tests unchanged and green (twice); fmt, clippy, model quick run pass.
+- Files table exactly; tests as listed; 2b-1a and 2b-1b tests unchanged and green (twice), except the one named in rev 9, 4; fmt and clippy pass.
 - Every mutant applied alone and red on its named test. Uncommitted in the t-rex working tree; nothing pushed.
 
 ## Review findings folded in

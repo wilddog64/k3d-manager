@@ -1,9 +1,9 @@
-# t-rex v0.0.2 child A1b-2b-1b: `subscribe` and `resync` (rev 8)
+# t-rex v0.0.2 child A1b-2b-1b: `subscribe` and `resync` (rev 9)
 
-**Status:** DRAFT, rev 8, 2026-12-12 (Claude). Second of three children after the coordinator's ruling of 2026-12-12 (one reporter per attachment). **Depends on 2b-1a** ([`t-rex-v0.0.2-child-a1b2b1a-reporter-shutdown.md`](t-rex-v0.0.2-child-a1b2b1a-reporter-shutdown.md)) landed. **The cut into three children (2b-1a reporter and shutdown, 2b-1b `subscribe` and `resync`, 2b-1c the final screen) is Claude's decision, made on the coordinator's ruling of 2026-12-12 (one reporter per attachment); it has not been put to the operator.** Each child lands alone and leaves the server correct.
+**Status:** DRAFT, rev 9, 2026-12-19 (Claude); blind review next. Second of three children after the coordinator's ruling of 2026-12-12 (one reporter per attachment). **Depends on 2b-1a** ([`t-rex-v0.0.2-child-a1b2b1a-reporter-shutdown.md`](t-rex-v0.0.2-child-a1b2b1a-reporter-shutdown.md)) landed. **The cut into three children (2b-1a reporter and shutdown, 2b-1b `subscribe` and `resync`, 2b-1c the final screen) is Claude's decision, made on the coordinator's ruling of 2026-12-12 (one reporter per attachment); it has not been put to the operator.** Each child lands alone and leaves the server correct.
 **Intent approval words:** pending
 **Intent approved:** pending
-**Blockers:** rev 9 by Claude after Astra's review of rev 8 (`docs/reviews/2026-12-18-trex-a1b2b1-rev8-astra.md`), then the intents.
+**Blockers:** 2b-1a landed; a blind review of rev 9; the intents.
 **Parent:** [`t-rex-v0.0.2-panes.md`](t-rex-v0.0.2-panes.md) (Children table: A1b-2)
 **Depends on:** A1b-2a LANDED (t-rex `05324821`, branch `v0.0.2`), on top of A1b-1 LIVE-VERIFIED (`04dc0a21`, fixes `d3e3ea50`, `96417514`)
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`; the worker leaves its changes uncommitted
@@ -11,6 +11,22 @@
 **Approval:** operator 2026-12-12: "can you spec out A1b-2 and have Fable/Astra/Neon (if possible) reviewed. after that send me intents"
 **Next:** 2b-1c (final screen), then 2b-2 (rows). **README exception (see 2b-1a):** no README line here; the rows child writes one for the whole feature.
 **Proven in a scratch clone** (`/private/tmp/claude-501/s/637390814052/scratchpad/trex-p1/`, branch `r8-b`, on top of 2b-1a; the operator's Mac, Darwin 25.5.0 arm64, rustc 1.100.1, cargo offline, `nice -n 15`, `-j 2`, one cargo command at a time, cargo started with `env -u HOMEBREW_GITHUB_API_TOKEN -u BW_SESSION -u CLAUDE_CODE_MESSAGING_TOKEN`): see "Proven".
+
+## Rev 9 changes (these win over any older text below)
+
+**Reference code:** `~/src/gitrepo/personal/scratch/trex-r8/trex` (private, not in `/private/tmp`), rebuilt 2026-12-18: `r8-a` `d61596f` = rev 8 as specified plus a probe test per finding, `r9-fix`
+`be78cb8` = the fixes, all three children in one tree. Claude ran both: every probe is red on `d61596f` and green on `be78cb8`. The worker may read it; the spec decides. Every send of the reporter uses `offer` from 2b-1a.
+
+1. **S2, a snapshot sent right after `subscribe`.** `record_snapshot` **inserts or** updates the baseline of a pane on a subscribed attachment; rev 8 only updated an existing one. A snapshot answered after
+   `subscribed` and before the reporter's first pass satisfies the first `resync` of that pane: none is sent until the pane changes. On an unsubscribed attachment it still records nothing.
+2. **S3, a resize to the same size.** `resize_checked` returns early when rows and columns are unchanged: no PTY call, no new size epoch, no `resync`. A real resize wakes the reporter at once
+   (`Wake::Output`) and does not wait for the fallback tick.
+3. **S5.** `a_slow_reading_client_does_not_hold_shutdown_past_its_limit`: the write limit cannot be 60 s (the program accepts at most 5 s). With a 1000 ms bound the server must be gone within 4 s, and
+   the test first reads a frame, so the connection is known to be in use. The same limit for `unread_snapshots_do_not_block_shutdown_past_its_limit`.
+4. The model no longer exists (2b-1a, rev 9, 6); the line about it under "Proven" and the model run in "Definition of Done" do not apply.
+
+**New tests:** `a_snapshot_pipelined_after_subscribe_is_the_baseline`, `an_unchanged_resize_asks_for_nothing` (control `a_real_resize_asks_again`), `a_real_resize_wakes_the_reporter_without_the_tick`.
+**New mutants:** R-b12 the baseline only updated; R-b13 no early return; R-b14 no wake after a real resize.
 
 ## Goal
 
@@ -132,8 +148,8 @@ evidence:
   - id: E1
     kind: offline
     proves: [M1, M2, M3, N1, N2, N3]
-    command: "by Claude on the operator's Mac: cargo fmt --check, clippy -D warnings, cargo test twice, the 11 mutants with the kept runner each red on its named test; the rev-7-API form of the Astra B1 test run on ed973b3 and red there"
-    intent: "On my Mac, Claude runs all of t-rex's tests and sabotages the subscribe code 11 different ways, each caught by its own test. In plain terms: a screen client can ask to be told when its picture of a pane is out of date, is told once per change, and keeps showing its old picture until the new one arrives; a client that does not ask hears nothing new."
+    command: "by Claude on the operator's Mac: cargo fmt --check, clippy -D warnings, cargo test twice, the 14 mutants each red on its named test; the rev-7-API form of the Astra B1 test run on ed973b3 and red there"
+    intent: "On my Mac, Claude runs all of t-rex's tests and sabotages the subscribe code 14 different ways, each caught by its own test. In plain terms: a screen client can ask to be told when its picture of a pane is out of date, is told once per change, and keeps showing its old picture until the new one arrives; a client that does not ask hears nothing new."
   - id: E2
     kind: offline
     proves: [M1, M2]
@@ -145,7 +161,7 @@ interface:
 
 ## Definition of Done
 
-- Files table exactly; tests as listed; 2b-1a's tests unchanged and green (twice); fmt, clippy, model quick run pass.
+- Files table exactly; tests as listed; 2b-1a's tests unchanged and green (twice); fmt and clippy pass.
 - Every mutant applied alone and red on its named test. Uncommitted in the t-rex working tree; nothing pushed.
 
 ## Review findings folded in

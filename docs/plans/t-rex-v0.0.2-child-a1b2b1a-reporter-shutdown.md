@@ -1,9 +1,9 @@
-# t-rex v0.0.2 child A1b-2b-1a: one reporter per attachment and a bounded shutdown (rev 8)
+# t-rex v0.0.2 child A1b-2b-1a: one reporter per attachment and a bounded shutdown (rev 9)
 
-**Status:** DRAFT, rev 8, 2026-12-12 (Claude). First of three children (2b-1a, 2b-1b `subscribe` and `resync`, 2b-1c the final screen) that replace rev 7's two children after Astra's rev 7 review (B1 to B4, S1 to S4). **This child has no `subscribe` and no new protocol message.** It replaces 2a's hand-over of pane exits (claims, `in_flight`, the lifecycle thread's direct send, `report_existing`, `admit_bye`, `CREATE_WAIT`) by one reporter thread per attachment, and it fixes a hole in landed code (below). **The cut into three children (2b-1a reporter and shutdown, 2b-1b `subscribe` and `resync`, 2b-1c the final screen) is Claude's decision, made on the coordinator's ruling of 2026-12-12 (one reporter per attachment); it has not been put to the operator.** Each child lands alone and leaves the server correct.
+**Status:** DRAFT, rev 9, 2026-12-19 (Claude); blind review next. Rev 8 of 2026-12-12 was NOT READY. First of three children (2b-1a, 2b-1b `subscribe` and `resync`, 2b-1c the final screen) that replace rev 7's two children after Astra's rev 7 review (B1 to B4, S1 to S4). **This child has no `subscribe` and no new protocol message.** It replaces 2a's hand-over of pane exits (claims, `in_flight`, the lifecycle thread's direct send, `report_existing`, `admit_bye`, `CREATE_WAIT`) by one reporter thread per attachment, and it fixes a hole in landed code (below). **The cut into three children (2b-1a reporter and shutdown, 2b-1b `subscribe` and `resync`, 2b-1c the final screen) is Claude's decision, made on the coordinator's ruling of 2026-12-12 (one reporter per attachment); it has not been put to the operator.** Each child lands alone and leaves the server correct.
 **Intent approval words:** pending
 **Intent approved:** pending
-**Blockers:** rev 9 by Claude: Astra's review of rev 8 is NOT READY (`docs/reviews/2026-12-18-trex-a1b2b1-rev8-astra.md`, blocking B1 to B4), then a new review, then the intents.
+**Blockers:** a blind review of rev 9, then the intents. No operator decision is open.
 **Parent:** [`t-rex-v0.0.2-panes.md`](t-rex-v0.0.2-panes.md) (Children table: A1b-2)
 **Depends on:** A1b-2a LANDED (t-rex `05324821`, branch `v0.0.2`), on top of A1b-1 LIVE-VERIFIED (`04dc0a21`, fixes `d3e3ea50`, `96417514`)
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`; the worker leaves its changes uncommitted
@@ -13,6 +13,43 @@
 **OQ2, answered 2026-12-13, 30 s** (how long shutdown may wait for a slow client that is still receiving; one constant, `SHUTDOWN_DRAIN`, proposed 30 s), below.
 **README exception text for the parent (coordinator to record):** "README exception (coordinator, 2026-12-12): A1b-2b-1a, A1b-2b-1b and A1b-2b-1c add server behaviour and protocol features with no command-line surface and write no README line. The rows child (A1b-2b-2) writes one README line for the whole live-updates feature."
 **Proven in a scratch clone** (`/private/tmp/claude-501/s/637390814052/scratchpad/trex-p1/`, branch `r8-a`, based on `05324821`; the operator's Mac, Darwin 25.5.0 arm64, rustc 1.100.1, cargo offline, `nice -n 15`, `-j 2`, one cargo command at a time, cargo started with `env -u HOMEBREW_GITHUB_API_TOKEN -u BW_SESSION -u CLAUDE_CODE_MESSAGING_TOKEN`): see "Proven".
+
+## Rev 9 changes (these win over any older text below)
+
+From Astra's review (`docs/reviews/2026-12-18-trex-a1b2b1-rev8-astra.md`).
+
+**Reference code:** `~/src/gitrepo/personal/scratch/trex-r8/trex` (private, not in `/private/tmp`), rebuilt 2026-12-18: `r8-a` `d61596f` = rev 8 as specified plus a probe test per finding, `r9-fix`
+`be78cb8` = the fixes, all three children in one tree. Claude ran both: every probe is red on `d61596f` and green on `be78cb8`. The worker may read it; the spec decides.
+
+1. **B1, `bye` with a live pane.** `report_pass` reads `shutting` first, then `creating`, and only then collects the pane map. `bye` may be sent only by a pass that read `shutting == true` and
+   `creating == 0` before it collected the map. Reading them after the scan is the bug.
+2. **B3, frames after the deadline.** A leaf lock `admit` orders expiry and sending. `expire()` takes it to set `expired`; one function `offer(engine, tx, frame)` takes it, refuses when
+   expired, and otherwise does the `try_send`. **Every** frame of the reporter, `bye` included, goes through `offer`. Nothing is encoded or built while `admit` is held. In the lock table it is a
+   leaf, after `rep.state`, never held across a blocking send.
+3. **B4, one deadline from the start (also wrong in the code that is landed today: about 13.4 s where 1 s was asked for).** `serve` in `src/server/daemon.rs` takes the start time before it stops the
+   accept thread and passes it on: `orderly_shutdown_from(began)`. The wait for the spawn barrier ends at the same deadline. `server_handshake` in `src/wire.rs` gets 2 s for the **whole** handshake; today
+   each arriving byte starts a new 2 s.
+4. **B5, no program is left behind.** When the deadline has passed, `kill_remaining` sends SIGKILL to the process group of every pane that has no status yet. Its exit is not reported, as rule 6 already
+   says for anything after the deadline. With the defaults (30 s, kill after 2 s) the normal kill always comes first, so a user sees no difference; it matters only for a bound below the kill time.
+   Claude's choice over shortening the hang-up wait, which needs a second clock for a case that the defaults never reach. `kill_remaining` checks for "no status" under `pane.state` and the lifecycle
+   thread must set the status before it lets go of the reaped child, so that a reused process group id is never signalled: **today it reaps (`try_wait`) first and sets the status after; both
+   steps must happen under `pane.state`.**
+5. **S5, tests that could pass for the wrong reason.** `T_REX_SERVE_WRITE_TIMEOUT_MS` accepts at most 5000, so the old "raised to 60 s" was never true. The two shutdown tests with slow or stalled
+   clients assert a limit **below** 5 s, so that the eviction of a stalled client cannot rescue a broken shutdown, and wait for an observed sign (queue full, shutdown begun), never for a fixed sleep.
+6. **The model is dropped.** `model.py` and the mutant runner were lost with the old scratch folder, and Astra showed that the model did not see B2 even when it matched the code. `tests/model/model.py`,
+   its CI step, the section "The model" and every line that asks for a model run no longer apply. The orderings it was meant to find are now tests that stop the code at the exact point (a
+   `#[cfg(test)]` seam in `report_pass` and `final_screen`). The verifier writes the mutants again; the list below stays the list.
+
+**New tests:** `bye_is_never_sent_while_a_pane_is_live` (seam between the map and `creating`; control `bye_is_sent_when_shutdown_was_seen_and_nothing_is_live`),
+`expiry_between_the_check_and_the_send_admits_nothing`, `a_trickling_handshake_does_not_hold_shutdown_past_the_drain` (integration, 1 s bound, gone within 5 s; **red on the landed `05324821`**),
+`a_short_drain_still_kills_a_pane_that_ignores_hangup` (integration, 100 ms bound; the recorded process id is gone; control: it was alive before).
+
+**New mutants:** R-a25 `shutting` and `creating` read after the map; R-a26 `offer` does not check `expired`; R-a27 `bye` sent without `offer`; R-a28 the deadline starts after the accept thread ended; R-a29 the handshake limit
+per read; R-a30 no `kill_remaining`. Each red on one of the four tests above.
+
+**Files, added:** `src/server/daemon.rs` (start time), `src/wire.rs` (handshake limit). **Files, removed:** `tests/model/model.py`, `.github/workflows/ci.yml`.
+
+**Contract readers, added:** `server_handshake` `src/wire.rs:74` has one caller, `src/server/listen.rs`; `orderly_shutdown` has one caller, `src/server/daemon.rs:134`. The wire format does not change.
 
 ## Goal
 
@@ -103,8 +140,8 @@ Other blocking sends: `spawn_tx.send` (capacity 16) and `life_tx.send` (capacity
 |---|---|
 | `src/server/session.rs` | Reporter, `Wake`, `wake_reporter`, `report_pass`, `reporter_loop`, `wait_completion`, `shutdown_drain`, `SHUTDOWN_DRAIN`, `REPORT_TICK`, `PASS_GAP`; remove the 2a claim machinery; lifecycle thread, writer and `CreateGuard` call the wake function; `send_list_with` under the sequencing lock; tests (below) |
 | `tests/pane.rs` | Two new integration tests (`stalled_shutdown_closes_without_bye_and_the_process_exits`, `slow_client_within_a_long_bound_gets_screen_exit_and_bye`) and their helpers; no existing integration test changes |
-| `tests/model/model.py` | New: the exhaustive model (standard library only), with its run note in the file header |
-| `.github/workflows/ci.yml` | One added step: `python3 tests/model/model.py new --quick` (see "The model") |
+| `src/server/daemon.rs` | The start time of shutdown is taken before the accept thread is stopped (rev 9, 3) |
+| `src/wire.rs` | One limit for the whole server handshake (rev 9, 3) |
 | `docs/ui-protocol.md` | One paragraph: an exit is retried until queued; the shutdown bound; `bye` only when every exit was queued (no new message) |
 
 Nothing else changes. No dependency is added. No README line (see the README exception above).
@@ -175,33 +212,9 @@ test strengthened. The new-design equivalents are `an_exit_refused_by_a_full_cha
 (2b-1b), `an_expired_deadline_admits_nothing_more`, `one_deadline_bounds_...` (here) and
 `a_late_subscribe_cannot_bypass_the_final_screen_during_shutdown_astra_b4` (2b-1c).
 
-## The model (`tests/model/model.py`)
+## The invariants
 
-A breadth-first search over every ordering of the atomic steps of exit reporting (lifecycle thread, reporter, writer,
-create, subscribe, snapshot, detach, shutdown with its deadline and kill wait) for small scenarios (1 or 2 panes,
-channel capacity 1 or 2, 24 base scenarios plus 4 kill-wait, 12 stale-picture and 6 client-leaves scenarios; the last add invariant I12 below), standard library only. How
-to run is in the file header: `python3 tests/model/model.py new --quick` (about 17 s, 571,112 states, 1,461,788
-transitions, exit 1 on any violation); `new` (every scenario: 6,460,416 states and 17,534,345 transitions, no violation, about 25 minutes and up to 5 GB of memory on the operator's Mac, so it is a by-hand run); `r7` (the rejected design, which must show
-the violations); `check` (about 3 min).
-
-**Results.** The rejected rev 7 design shows Astra's B1, B2, B3 and B4 (and the stranded exit of 2a on a plain attachment: 488,204 states); the new design shows no violation. Seeded faults caught: no wake on writer pop, no wake on reader done, an unpublished exit ignored by `bye`, expiry ignored, a duplicate exit, final screen before reader done, final screen always sent, final screen never sent. Two seeded faults, no wake on status and no wake on publish, are not caught by the model (a later wake always follows in it; the Rust tests catch them with the tick off).
-
-**CI.** One step runs `python3 tests/model/model.py new --quick`, about 15 s on the operator's Mac (a CI runner may take
-twice that), well under the one-minute limit. `check` and the full run are not in CI: they are run by hand before a
-release that touches `session.rs` exit reporting. The model belongs in the repo because the bugs it found (B1 to B4, the
-stranded exit) are ordering bugs that a unit test only finds after someone has already imagined the ordering; it is kept
-small and standard-library-only so it costs nothing to ignore.
-
-**Limits (state these; do not claim the code is proven).** It models the design, not the Rust source; the model and the
-code can differ, and only the tests and review tie them together. Scenarios are small (at most 2 panes, capacity at most 2,
-one subscribe, one detach, one shutdown); a bug that needs three panes or two shutdowns is out of reach. It has no real
-time: the deadline is one step that may happen at any point. It has no tick, so a missed wake that a later wake would mask
-is not a violation in the model (the seeded faults "no wake on status" and "no wake on publish" are masked by the later
-reader-done and writer-pop wakes; the Rust tests `the_lifecycle_thread_wakes_the_reporter_when_a_pane_ends` and
-`publishing_wakes_the_reporter_for_both_publication_paths` catch them with the tick off). It does not model byte-level writes, the PTY,
-or the parser, and **it has no real time and no locks**: D1 (a wait that is never completed) was added afterwards as invariant I12, and the first rev 8 fails it (seeded fault `oldfin`); D2 (a blocking send under a lock) is outside the model and is covered by the lock-order table and the integration tests only.
-
-**Invariants and the Rust test that checks each** (the model checks all of them; a Rust test is the real check):
+Each one and the Rust test that checks it:
 
 | Invariant | Rust test |
 |---|---|
@@ -213,7 +226,7 @@ or the parser, and **it has no real time and no locks**: D1 (a wait that is neve
 | I6 nothing is admitted after the deadline | `an_expired_deadline_admits_nothing_more`, `an_expired_deadline_sends_no_bye_even_when_nothing_is_outstanding`, `stalled_shutdown_closes_without_bye_and_the_process_exits` |
 | I7 `created` before the exit of that pane | `exit_waits_for_publication_and_follows_created`, (2b-1b) `subscribed_fast_exit_reports_created_then_exited_then_bye` |
 | I8 a final screen only after the reader is done | 2b-1c: `the_final_screen_is_not_built_until_the_reader_has_finished`, `the_reader_finishing_wakes_the_reporter_without_the_tick` |
-| I9 no deadlock | the model's terminal-state check; the repeat-run hang hunt (below); `shutdown_waits_for_a_slow_writer_to_finish_exit_and_bye` |
+| I9 no deadlock | the repeat-run hang hunt; `shutdown_waits_for_a_slow_writer_to_finish_exit_and_bye` |
 | I10 an exit only for a pane that has a status | `bye_is_withheld_while_a_published_pane_has_no_status` (no exit for a live pane) |
 | I11 no final screen when the picture is current | 2b-1c: `an_exit_with_a_current_picture_sends_only_the_exit` |
 | I12 a client that leaves during shutdown ends the wait on the reporter (`finished` completes) without the deadline | `a_reporter_that_ends_for_any_reason_completes_finished`, `a_client_that_leaves_with_an_exit_owed_completes_finished`, `a_client_that_leaves_after_the_last_exit_but_before_bye_completes_finished`, `an_expired_reporter_completes_finished`, `a_client_that_leaves_during_shutdown_ends_the_wait` |
@@ -265,25 +278,25 @@ must:
   - id: M2
     text: "Shutdown sends nothing itself; the reporter sends owed exits and then bye only when no creation is unpublished, every pane has a status, and every exit is queued; if the single deadline passes first the connection closes without bye and nothing more is admitted."
   - id: M3
-    text: "The shutdown bound is one constant (30 s default), settable in tests by T_REX_SERVE_DRAIN_MS (100 to 600000 only); a client that keeps reading within the bound receives the screen, the exit and bye; a stalled client does not hold the process past the bound."
+    text: "The shutdown bound is one constant (30 s default), settable in tests by T_REX_SERVE_DRAIN_MS (100 to 600000 only); a client that keeps reading within the bound receives the screen, the exit and bye; a stalled client, or one that is still saying hello, does not hold the process past the bound, and no pane's program outlives the server."
 must_not:
   - id: N1
     text: "An exit is sent twice on one attachment, sent by any thread other than the attachment's reporter, or left unreported on a plain attachment because a channel was full."
   - id: N2
-    text: "Bye is sent while a creation is unpublished, a pane has no status or an exit is not queued; or anything is sent after the deadline or after bye."
+    text: "Bye is sent while a creation is unpublished, a pane has no status or an exit is not queued; or anything is sent after the deadline or after bye, also when the deadline passes between the check and the send."
   - id: N3
     text: "in_flight, ClaimBy, queuing, a claim wrapper, admit_bye or CREATE_WAIT remains; or a wake is made by anything other than the one wake function; or a wake test passes only because the tick fired."
 evidence:
   - id: E1
     kind: offline
     proves: [M1, M2, M3, N1, N2, N3]
-    command: "by Claude on the operator's Mac: cargo fmt --check, clippy -D warnings, cargo test twice, python3 tests/model/model.py new --quick; the 24 mutants applied with the kept runner, each red on its named test; a_full_channel_never_strands_an_exit_on_a_plain_attachment run in a clone of 05324821 (base-API version) and red there"
-    intent: "On my Mac, Claude runs all of t-rex's tests and a small exhaustive model of the exit reporting, sabotages the new code 24 different ways (each caught by its own test), and shows that the bug being fixed really exists in the version that is landed today. In plain terms: when a program inside a pane ends, the server now reliably tells the connected client even if the client was slow and its queue was full at that moment, and when the server shuts down it waits at most one fixed time for the client and says goodbye only if everything was reported."
+    command: "by Claude on the operator's Mac: cargo fmt --check, clippy -D warnings, cargo test twice; the 30 mutants, each red on its named test; the trickling-handshake test red in a clone of 05324821; a_full_channel_never_strands_an_exit_on_a_plain_attachment run in a clone of 05324821 (base-API version) and red there"
+    intent: "On my Mac, Claude runs all of t-rex's tests, sabotages the new code 30 different ways (each caught by its own test), and shows that the bug being fixed really exists in the version that is landed today. In plain terms: when a program inside a pane ends, the server now reliably tells the connected client even if the client was slow and its queue was full at that moment, and when the server shuts down it waits at most one fixed time for the client and says goodbye only if everything was reported, and no program is left running behind."
   - id: E2
     kind: offline
     proves: [M1, M2, M3]
-    command: "by Claude: GitHub CI on the pushed v0.0.2 branch (including the model step), Ubuntu and macOS jobs, green on three consecutive runs"
-    intent: "The same tests and the model pass three times in a row on Linux and macOS in GitHub CI, so the new reporting is steady before subscribe and the final screen are built on it."
+    command: "by Claude: GitHub CI on the pushed v0.0.2 branch, Ubuntu and macOS jobs, green on three consecutive runs"
+    intent: "The same tests pass three times in a row on Linux and macOS in GitHub CI, so the new reporting is steady before subscribe and the final screen are built on it."
 interface:
   - docs/ui-protocol.md v1 (no new message; the exit-retry and shutdown-bound paragraph)
   - environment variable T_REX_SERVE_DRAIN_MS (tests only)
@@ -292,7 +305,7 @@ interface:
 ## Definition of Done
 
 - Files table exactly; tests as listed; the 2a tests that change are the ones in the table and nothing else changed in `tests/`.
-- `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` pass twice; `python3 tests/model/model.py new --quick` exits 0.
+- `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` pass twice.
 - Every mutant applied alone and red on its named test (Claude re-runs with the kept runner).
 - `rg 'in_flight|ClaimBy|queuing|admit_bye|CREATE_WAIT|claim_exit|queue_exit|report_existing' src` finds nothing.
 - Uncommitted in the t-rex working tree; nothing pushed.
