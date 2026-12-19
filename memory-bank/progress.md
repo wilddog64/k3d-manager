@@ -232,3 +232,4 @@
 - 2026-12-19 — operator "all approved": UB-E1, UB-E2, and the two .claude files for the session-start check. Luna starts when one of the 3 running builds has landed (WIP limit).
 - 2026-12-19 — daily Slack reminder spec rev 2: Neon (3 blocker, 4 should, 2 nit) folded in; intents SR-E1/SR-E2 asked.
 - 2026-12-19 — operator "yes": SR-E1/SR-E2 (daily Slack reminder) approved; builds after urgent-bugs-luna has landed.
+- 2026-12-19 — t-rex B2 round 1 verified by Claude: NOT landable, 7 confirmed bugs (tasks not filtered by project, exit 0 shown as failed, started task shown as waiting, review order, parent lookup, ts type, details) and token tests. Round 2 (fixes + tests 1-5) with Luna; round 3 = tests 6-10.
