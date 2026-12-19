@@ -1,6 +1,6 @@
 # Slack: admin commands run only as slash commands, never from a message
 
-**Status:** OPEN — spec rev 1, 2026-12-19 (Claude); Neon review and intents pending (security track)
+**Status:** OPEN — spec rev 2, 2026-12-19 (Claude); Neon and Helium reviews folded in (`docs/reviews/2026-12-19-slack-slash-only-neon-helium.md`); intents pending (security track)
 **Priority:** P0 (operator, 2026-12-19: "I think this should be P0 if any app can run as admin")
 **Introduced by:** pre-existing
 **Should have been caught by:** review
@@ -28,16 +28,20 @@ that runs one (docs.slack.dev, read 2026-12-19; not proven for the undocumented 
 1. `bin/k3dm-webhook`: new `_refuse_typed_admin_command(job_id, command, role, channel_id, user_id)`, called first inside the `try` of
    `_run_thread_command_guarded`; when it returns true, `_handle_thread_command` is not called. `_run_thread_command_guarded` is the only
    production caller of the handler (three event sites, `:2873`, `:2890`, `:2908`). Behaviour:
-   - `cmd` is computed exactly as `_handle_thread_command` does (`:912`). Empty: false.
+   - `parts = command.strip().lstrip("/").lower().split()`, `cmd` is the first part: the same word the handler takes (`:912`), but no error
+     for a message of slashes only. No part: false.
    - `_THREAD_COMMAND_MIN_ROLE.get(cmd) != "admin"`: false. The table stays the only list: `cluster-up`, `up`, `cluster-down`, `down`,
      `cluster-resume`, `resume`, `cleanup-stale-sandbox`, `k3dm`, `argocd-upgrade` today, and any command added as admin later.
-   - No leading `/` and `cmd` not in `_THREAD_COMMANDS`: false, so a plain "down" or "up" in a thread stays silent as today.
-   - Otherwise: one audit line `thread-<cmd>`, `denied`, reason `slash-only`; one reply through `_notify_job`; true. For every role, before
+   - `not command.strip().startswith("/") and cmd not in _THREAD_COMMANDS`, exactly as `:914` (the text can arrive with spaces before the `/`,
+     `:2865-2866`): false, so a plain "down" or "up" in a thread stays silent as today.
+   - Otherwise: one audit line `thread-<cmd>`, `denied`, reason `slash-only`; one reply through `_notify_job`; true. Before the reply, write `channel_id` to
+     `JOB_DIR / job_id / "channel_id"` when it is not empty and that directory exists, as `:916-917` does, or the reply can get lost. For every role, before
      any role, provider or usage check, so nothing about the command is parsed.
    - Reply: ``⛔ `<cmd>` does not run from a message. Type `/<full>` as a slash command in the channel (slash commands do not work in threads).``
      `<full>` is `cluster-up`, `cluster-down` or `cluster-resume` for the short forms, else `cmd`. Never repeat the rest of the message.
-2. Every admin command keeps its slash form; the Worker, `/api/v1/*` and `_handle_thread_command` do not change.
-3. `docs/howto/slack-slash-commands.md`: the thread-reply section lists which commands still work as a message, and that admin commands do not.
+2. `do_POST`: a message of slashes and spaces only no longer raises at `:2834` and `:2866` (`.split()[0]` of nothing); it is ignored.
+3. Every admin command keeps its slash form; the Worker, `/api/v1/*` and `_handle_thread_command` do not change.
+4. `docs/howto/slack-slash-commands.md`: lines 81-83 (message refusals now name the slash command; audit reason `slash-only`); the thread-reply section lists which commands still work as a message, and that admin commands do not.
    Correct any example there that types an admin command as a message.
 
 ## Contract readers
@@ -61,14 +65,21 @@ that runs one (docs.slack.dev, read 2026-12-19; not proven for the undocumented 
   `test_events_refuse_a_lifecycle_command_with_a_non_ascii_space_or_control_character_at_either_end`,
   `test_events_still_queue_a_lifecycle_command_with_ascii_space_at_either_end`: call the handler directly (`_handle`) so their
   parser and audit checks stay, plus an `_events` check that the same text is refused and starts nothing. No case is deleted or skipped.
+  - `test_audit_line_for_queued_cluster_down`: the `_events` refusal line is checked for `source_id` and the full `provenance` (`:670` is the only such check).
+  - `test_audit_lines_never_contain_text_or_raw_values`: keeps its `_events` call; `thread-cluster-down` joins the allowed actions at `:850`.
+  - The non-ASCII case: a leading U+FEFF or U+200B is silently ignored through `_events`, as today.
+  - `test_audit_context_is_cleared_after_each_command` (`:981-989`) did not fail but would no longer test the handler: use `cluster-status`.
 
 ## New tests (`scripts/tests/bin/test_webhook_slash_only_admin.py`; scratch state as in the lifecycle file's `rig`, asserted first)
 
 1. `test_every_admin_command_is_refused_from_a_message` — parametrised over every `admin` row of the real table, not a copied list, with and
    without `/`, for top-level, thread and orphan thread: handler not called, no job beyond the anchor, one reply, one audit line
-   (`denied`, `slash-only`). Short forms without `/`: silent, no audit line, nothing started.
+   (`denied`, `slash-only`). The short forms (not in `_STANDALONE_CMDS`) do this only with `/` in a job thread; in every other case they stay
+   silent: no reply, no audit line, nothing started. One more row: a made-up `future-admin-cmd` added to the table as `admin`, sent as
+   `/future-admin-cmd` in a job thread, is refused too. One case has no `channel_id` file in the job directory: the reply still goes out.
 2. `test_shape_of_the_message_does_not_matter` — `bot_id` absent, `app_id`, `client_msg_id`, `thread_broadcast`, capitals, `/ cluster-down`,
-   spaces and NBSP before the word, several lines: never runs.
+   spaces and NBSP before the word, ` /down aws` and NBSP + `/down aws` in a job thread, several lines: never runs. `/`, `///` and `/ `: no error,
+   nothing happens.
 3. `test_other_commands_still_run_from_a_message` — `status`, `cluster-status`, `cluster-refresh hostinger`, `kill <id>`, `ask`, `claude` reach
    the handler once (positive control).
 4. `test_reply_names_the_slash_command_and_nothing_else` — short form gives the full name; a marker word in the arguments is not in the reply
@@ -89,10 +100,10 @@ must:
 must_not:
   - id: SO-N1
     text: a Slack message of any shape runs a command whose minimum role is admin
-    red_on_prefix: tests 1 and 2 red on pre-fix; mutant S-a (gate only for top-level messages) red on 1; S-b (gate only without a slash) red on 1
+    red_on_prefix: tests 1 and 2 red on pre-fix; mutant S-h (no strip before the slash check) red on 2; mutant S-a (gate only for top-level messages) red on 1; S-b (gate only without a slash) red on 1
   - id: SO-N2
     text: an admin command added later is not covered
-    red_on_prefix: mutant S-c (a fixed name list without argocd-upgrade) red on 1; S-d (second call of the handler outside the gate) red on 6
+    red_on_prefix: mutant S-c (a fixed name list without argocd-upgrade) red on 1; S-g (a full copy of today's names) red on 1; S-d (second call of the handler outside the gate) red on 6
   - id: SO-N3
     text: ordinary words such as "down" in a thread get a reply
     red_on_prefix: mutant S-e (drop the _THREAD_COMMANDS check) red on 1
@@ -102,7 +113,7 @@ must_not:
 evidence:
   - id: SO-E1
     kind: offline
-    command: by Claude - pytest on the new file and the three changed files, make lint-python; pre-fix red; mutants S-a..S-f applied (count==1), each red on its named test
+    command: by Claude - pytest on the new file and the three changed files, make lint-python; pre-fix red; mutants S-a..S-h applied (count==1), each red on its named test
     proves: [SO-M1, SO-M2, SO-N1, SO-N2, SO-N3, SO-N4]
     intent: No Slack message can run an admin command any more, however it is written; real slash commands and the everyday commands still work.
   - id: SO-E2
@@ -131,7 +142,7 @@ evidence:
 
 ## Definition of Done
 
-- [ ] Changes 1-3, 7 new tests, the listed old tests adapted, all green; changes left in the working tree; every changed file listed.
+- [ ] Changes 1-4, 7 new tests, the listed old tests adapted, all green; changes left in the working tree; every changed file listed.
       (Coordinator's commit message: `fix(webhook): admin commands run only as slash commands`.)
 
 ## Not covered (known, told to the operator 2026-12-19)
