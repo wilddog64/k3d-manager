@@ -291,3 +291,4 @@
 - 2026-12-19 — CVE rescan child A LANDED `2da06562` (round 2 plus test repairs by Claude: five tests ran under `set +e` and could not fail). CR-AE1 done; CR-AE2 live after the next hub update and the next applied fix. Next: child B.
 - 2026-12-19 — CVE rescan child B spec rev 3 (checked against landed child A; test 9 for the real path); Neon `review-cve-rescan-b-neon`; then intents CR-BE1, CR-BE2 to the operator.
 - 2026-12-19 — Found (read only): Hostinger runs its own ArgoCD v2.14.2, manages nothing, full cluster rights, no more security fixes: `docs/bugs/2026-12-19-hostinger-runs-an-unused-end-of-life-argocd.md`. Operator decides: remove (recommended), upgrade, or isolate. Ask after AU-E1..E3.
+- 2026-12-19 — CVE rescan child A: CI green on `f1dc5f93`. Child B rev 4 after Neon (2 blocking, taken); intents CR-BE1, CR-BE2 to the operator. Open approvals in order: AU-E1..E3, PT-E1, B5-E1, BL-E1, CR-BE1/2, t-rex rev 11; then the Hostinger ArgoCD decision.
