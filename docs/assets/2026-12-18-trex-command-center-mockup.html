@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>T-Rex Command Center</title>
+<meta name="claude:search" content="Mock-up of a command center for coding agents: repositories on the left, the conversation with a text input in the middle, agent status on the right. On a phone the repositories become a row at the top. Sample content. Also called an agent dashboard or mission control.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#10130f);--side:light-dark(#f3f4ee,#191d17);--ink:light-dark(#161a14,#eef1e9);--soft:light-dark(#5a6154,#a5ad9c);--line:light-dark(#d3d8cb,#30362c);--top:light-dark(#ffd23f,#e9b91f);--topink:#1d1800;--ok:light-dark(#1c6b3a,#7fd39b);--bad:light-dark(#b3261e,#ff9a8f)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow-wrap:anywhere;display:grid;grid-template:auto minmax(0,1fr)/220px minmax(0,1fr) 290px}
+header{grid-column:1/-1;background:var(--top);color:var(--topink);padding:12px 20px;display:flex;flex-wrap:wrap;gap:2px 18px;align-items:baseline}
+h1{font-size:24px;line-height:1.2;margin:0}
+header p{margin:0;font-size:15px}
+nav,aside{background:var(--side);overflow-y:auto}
+nav{border-right:1px solid var(--line)}
+aside{border-left:1px solid var(--line);padding:0 18px 20px}
+h2{font-size:17px;margin:16px 0 8px}
+nav h2{padding:0 18px}
+nav button{display:block;width:100%;min-height:52px;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font:inherit;padding:8px 18px;cursor:pointer}
+nav button[aria-pressed=true]{background:var(--top);color:var(--topink);font-weight:650}
+nav small{display:block;font-size:13px;font-weight:400;color:var(--soft)}
+nav button[aria-pressed=true] small{color:var(--topink)}
+:focus-visible{outline:3px solid #2f6fde;outline-offset:-3px}
+main{display:grid;grid-template-rows:minmax(0,1fr) auto}
+#talk{overflow-y:auto;padding:8px 24px 20px}
+#talk>*{max-width:68ch}
+.you{background:var(--side);border-radius:10px;padding:10px 14px;margin:14px 0}
+#talk h3{font-size:20px;line-height:1.3;margin:18px 0 6px}
+#talk p{margin:0 0 10px}
+form{border-top:1px solid var(--line);padding:12px 24px;display:flex;gap:10px}
+textarea{flex:1;font:inherit;font-size:16px;color:inherit;background:var(--bg);border:1px solid var(--soft);border-radius:8px;padding:10px 12px;height:48px;resize:none}
+form button{min-height:48px;padding:0 20px;border:0;border-radius:8px;background:var(--ink);color:var(--bg);font:inherit;font-weight:650;cursor:pointer}
+aside div{padding:10px 0;border-bottom:1px solid var(--line)}
+aside b{display:block;line-height:1.35}
+aside p{margin:2px 0 0;font-size:14px;color:var(--soft)}
+.ok{color:var(--ok)}.bad{color:var(--bad)}
+.note{font-size:13px;color:var(--soft)}
+@media(max-width:860px){
+body{height:auto;display:block}
+nav{border:0;border-bottom:1px solid var(--line);overflow:visible}
+nav h2{display:none}
+#repos{display:flex;overflow-x:auto}
+nav button{flex:none;width:auto;border-bottom:0;border-right:1px solid var(--line);padding:8px 16px}
+#talk{padding:4px 18px 16px;overflow:visible}
+form{padding:12px 18px;position:sticky;bottom:0;background:var(--bg)}
+main{display:block}
+aside{border:0;border-top:1px solid var(--line)}
+}
+</style>
+</head>
+<body>
+<header><h1>T-Rex Command Center</h1><p id="sum">3 things need you</p></header>
+<nav aria-label="Repositories"><h2>Repo</h2><div id="repos"></div></nav>
+<main>
+<div id="talk" aria-live="polite"></div>
+<form id="f"><textarea id="msg" aria-label="Message to Claude" placeholder="Message Claude"></textarea><button>Send</button></form>
+</main>
+<aside><h2>Agent status</h2><section id="agents"></section><p class="note">Mock-up with sample content. Nothing you type here is sent.</p></aside>
+<script>
+{
+const R=[
+{n:'k3d-manager',s:'2 need you',t:[['you','Is the release ready?'],['c','Almost: one check is red','Test group 4 failed on the release branch. The other checks passed. I am looking at it and will not ask you to merge before it is green.'],['c','Needs you: approve two checks','The runner plan is written. It waits for your yes on two checks before Luna can start.']],a:[['Luna','Token refresh fix','Running 18 minutes',''],['Neon','Review of the runner plan','Running 4 minutes',''],['CI','Release branch','Failed: test 4','bad'],['Luna','Live chart header fix','Landed, checked live','ok']]},
+{n:'t-rex',s:'Quiet',t:[['you','Plan the phone page.'],['c','The plan is written','Four steps, from December 20 to 28. The first one puts my questions to you on the list.']],a:[['Claude','Phone page plan','Done today','ok']]},
+{n:'adversary-checks',s:'1 needs you',t:[['c','Needs you: should the scan resume after an interruption?','I suggest yes, with a safety check every 100 ports. You decide because it sets how much lost work is acceptable.']],a:[['Luna','Scan results, slice 3','Landed, not checked live yet','ok']]},
+{n:'tw-stock',s:'Quiet',t:[['c','Next: live check on Sunday at 17:05','The chart header fix is live. One small label problem waits for Sunday.']],a:[['CI','Main branch','Passed','ok']]}];
+const $=i=>document.getElementById(i);
+const el=(t,x,c)=>{const e=document.createElement(t);e.textContent=x;if(c)e.className=c;return e};
+let cur=0;
+const bubble=m=>m[0]==='you'?[el('p',m[1],'you')]:[el('h3',m[1]),el('p',m[2])];
+const show=()=>{
+$('repos').replaceChildren(...R.map((r,i)=>{const b=el('button',r.n);b.type='button';b.setAttribute('aria-pressed',i===cur);b.append(el('small',r.s));b.onclick=()=>{cur=i;show()};return b}));
+$('talk').replaceChildren(...R[cur].t.flatMap(bubble));
+$('agents').replaceChildren(...R[cur].a.map(a=>{const d=el('div','');d.append(el('b',a[1]),el('p',a[0]+'. '+a[2],a[3]));return d}));
+};
+$('f').onsubmit=e=>{e.preventDefault();const v=$('msg').value.trim();if(!v)return;R[cur].t.push(['you',v],['c','Mock-up only','In the real page, my answer would appear here.']);$('msg').value='';show();$('talk').lastElementChild.scrollIntoView({block:'nearest'})};
+show();
+}
+</script>
+</body>
+</html>

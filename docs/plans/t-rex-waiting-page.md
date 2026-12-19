@@ -49,9 +49,19 @@ Dec 29-31 is daily use and fixes. A and C do not share files, so C can start whi
 
 Approval buttons, panes, Chinese, history, access from outside Tailscale, the station-by-station workflow view.
 
+## Operator sketch, 2026-12-18 ("Rough idea")
+
+A hand drawing titled "T-Rex Command Center": left column "Repo" (k3d-manager, T-Rex, adversary-check, ...); middle "Claude response" with "text input" under it; right column "agent-status", "various agent activities".
+Mock-up: `docs/assets/2026-12-18-trex-command-center-mockup.html`, viewable at https://claude.ai/artifact/AygQuw9dZUfmuDksYwN918 (private). On the phone the repo column becomes a row at the top and agent status moves below the input (Claude's reading, not in the sketch).
+
+The text input is a scope change: a page that can write to a Claude session can make it run commands on m4, so it is no longer read-only and needs its own threat model, login step and review. Proposed split, not approved:
+
+- December: the same three-part layout, read-only. The middle shows what waits on the operator for the chosen repo, with Claude's recorded questions.
+- January: Claude's full responses and the text input, together with the pane work.
+
 ## Open questions (operator, one at a time)
 
-1. Layout of the mock-up.
+1. Layout: the operator answered the first mock-up with a sketch (below). Open: is the sketch the target, with the text input in January?
 2. Who can open it. Recommended: only the operator's own login; tagged servers are refused.
 3. Where alerts go. Recommended: the Slack channel used today, title only, at most one per item.
 4. Version and base. Recommended: t-rex v0.0.3 from `main`, so the page does not wait for the unfinished panes on `v0.0.2`. The 2026-12-11 answer put the browser view in v0.0.6, so this changes it.

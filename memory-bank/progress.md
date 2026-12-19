@@ -1,3 +1,4 @@
+- 2026-12-18 ~16:40 PST — t-rex: operator sketched a "T-Rex Command Center" (repos / Claude response + text input / agent status). Clean mock-up https://claude.ai/artifact/AygQuw9dZUfmuDksYwN918; recorded in the plan. Open: sketch as target, read-only in December, text input in January?
 - 2026-12-18 ~16:30 PST — resumed after restart; both Sunday reminders re-created. t-rex waiting page: parent plan `docs/plans/t-rex-waiting-page.md` and mock-up written (4 children, 5 open questions; layout question with the operator).
 - 2026-12-18 ~16:25 PST — tw-stock `8d447de4` deployed by the operator and LIVE-VERIFIED (home page 昨收 38,267.23, +170.15, 0.44%). New P3 captured: price label covers the last candle.
 - 2026-12-18 ~16:20 PST — t-rex: operator "yes" to iPhone page first with a wider iPad layout, panes to January; plan and mock-up are next. tw-stock `8d447de4` CI green.
