@@ -7,6 +7,7 @@ export ARGOCD_HELM_REPO_NAME="argo"
 export ARGOCD_HELM_REPO_URL="https://argoproj.github.io/argo-helm"
 export ARGOCD_HELM_CHART_REF="argo/argo-cd"
 export ARGOCD_HELM_CHART_VERSION="10.10.5"  # pinned; bump via docs/howto/hub-argocd-upgrade.md
+export ARGOCD_IMAGE_TAG="${ARGOCD_IMAGE_TAG-v3.5.13}"  # security override; empty uses the chart's appVersion
 export ARGOCD_UPGRADE_SETTLE_SECONDS="${ARGOCD_UPGRADE_SETTLE_SECONDS:-600}"
 
 # Deployment Feature Flags

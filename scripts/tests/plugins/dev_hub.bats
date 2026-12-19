@@ -800,6 +800,13 @@ PY
   if grep -E '^(security|helm) ' "${CALL_LOG}"; then return 1; fi
 }
 
+@test "dev hub dry run reports the shared Argo CD image tag" {
+  export DRY_RUN=1
+  run dev_hub_up
+  [ "${status}" -eq 0 ]
+  [[ "${output}" == *"(Argo CD image v3.5.13)"* ]]
+}
+
 @test "service check failure branch does not contain an impossible success condition" {
   awk '/if \(\( service_rc != 0 \)\); then/ { in_failure=1; found=1; next } \
     in_failure && /fi/ { in_failure=0 } \
@@ -1431,6 +1438,7 @@ PY
     "${SOURCE_SCRIPTS_DIR}/etc/argocd/vars.sh")"
   dev_hub_up
   grep -F 'upgrade --install argocd argo/argo-cd' "${CALL_LOG}" | grep -F -- "--version ${argocd_version} " | grep -F -- '--wait'
+  grep -F 'global.image.tag=v3.5.13' "${CALL_LOG}"
   grep -E '^kubectl --kubeconfig .* apply -f .*/argocd-project\.yaml$' "${CALL_LOG}"
   local grafana_call
   grafana_call="$(grep -F 'upgrade --install dev-hub-grafana ' "${CALL_LOG}")"
@@ -1448,6 +1456,15 @@ PY
   actual="$(bash -c 'SCRIPT_DIR="$1"; HOME="$2"; unset ARGOCD_HELM_CHART_VERSION; source "$SCRIPT_DIR/plugins/dev_hub.sh"; printf "%s" "$DEV_HUB_ARGOCD_VERSION"' \
     _ "${fixture_dir}" "${HOME}")"
   [ "${actual}" = "10.10.6-fixture" ]
+}
+
+@test "an empty Argo CD image tag gives no flag in the dev hub" {
+  export DEV_HUB_ARGOCD_IMAGE_TAG=
+  dev_hub_up
+  local argocd_install
+  argocd_install="$(grep -F 'upgrade --install argocd argo/argo-cd' "${CALL_LOG}")"
+  [ -n "${argocd_install}" ]
+  [[ " ${argocd_install} " != *' global.image.tag='* ]]
 }
 
 @test "Keychain password read-back mismatch stops Grafana password setup" {

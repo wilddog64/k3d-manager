@@ -4,6 +4,8 @@ Check the `argo/argo-cd` chart repository for a newer version and read that vers
 
 On the release branch, update `ARGOCD_HELM_CHART_VERSION` in `scripts/etc/argocd/vars.sh` and review the change. Preview the exact operation and baseline snapshot:
 
+`ARGOCD_IMAGE_TAG` defaults to `v3.5.13` as a temporary security override for chart 10.10.5. It must be a `vX.Y.Z` tag or empty. Empty uses the chart's own `appVersion`. The same setting is used for a new environment and the dev hub. Remove the override once the selected chart carries the desired Argo CD version; an override older than the chart appVersion is refused.
+
 ```sh
 make argocd-upgrade DRY_RUN=1
 ```
