@@ -201,3 +201,4 @@
 - 2026-12-16 — tw-stock PC-E2: exchange close 36866.52 read; stored row needs operator sudo read.
 - 2026-12-18 — t-rex child B split into B1-B4; sources proven except hub ArgoCD; B1 spec draft rev 1, waits on the operator (kgi-vm read).
 - 2026-12-18 — t-rex B1: operator answered "A" (m4 reads the kgi-vm record); Neon review next.
+- 2026-12-18 — t-rex B1 rev 3: Neon NOT READY on rev 2 (10 findings, all accepted); second review dispatched.

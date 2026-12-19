@@ -1,4 +1,4 @@
-# Blind review brief — t-rex waiting page, child B1
+# Blind review brief — t-rex waiting page, child B1 (rev 3)
 
 **Status:** review brief, 2026-12-18
 **Repo / branch:** `k3d-manager`, `k3d-manager-v1.51.0`, read only
@@ -14,6 +14,8 @@ Proof of outside behaviour: `docs/captures/2026-12-18-trex-child-b-sources/READM
 Code: `bin/k3dm-trex-source`, `scripts/lib/waiting_queue.py`, `scripts/lib/chat_questions.py`,
 `scripts/lib/hermes/pr_checks.py`, `bin/k3dm-codex-dispatch` (`open --json`), `scripts/etc/projects.list`;
 tests `scripts/tests/bin/test_trex_source.py`.
+
+This is rev 3, changed after an earlier review. The rule for running builds is waiting for the operator; do not report it.
 
 ## Questions
 
