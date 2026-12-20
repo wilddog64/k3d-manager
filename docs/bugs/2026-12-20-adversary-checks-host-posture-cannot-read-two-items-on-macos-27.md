@@ -6,11 +6,12 @@
 **Introduced by:** macOS 27 (the check was built against captures from macOS 26.5)
 **Should have been caught by:** live check
 **Introducing change reviewed:** yes (both)
-**Waiting on:** review
+**Waiting on:** operator decision
 **Intent approved:** pending
 **Intent approval words:** pending
 **Repo:** `wilddog64/adversary-checks` (private), branch `v0.1.0`
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project adversary-checks --branch v0.1.0`; **Verifier:** Claude
+**Review:** Neon, READY WITH FIXES, 3 blocking, 4 others; all seven folded in (`docs/reviews/2026-12-20-adc-host-posture-macos-27-neon.md`)
 **Prior art:** `docs/bugs/2026-12-12-adversary-checks-listen-ports-counts-loopback-listeners.md` (list of slugs read; find-similar-docs has no credential on m4) — same item, other cause: there the rows were judged wrongly, here there are no rows
 
 ## Facts
@@ -50,18 +51,26 @@ tcp6 2001:db8::7.49501<->2001:db8::9.443,SynSent,
 ```
 
 First line `,state,`; a line per program, `<name>.<process id>,,` (names may hold spaces); then its connections. `tcp4` writes `address:port`, `tcp6` writes
-`address.port`. The output ends with a line end. States seen: `Listen`, `Established`, `SynSent`, `SynReceived`.
+`address.port`. The output ends with a line end. Measured on m4 over 45 s, 685 replies: every line has one of the forms
+in Fix 2; all began with `,state,`, ended with a line end and had code 0. States seen: `Listen`, `Established`, `SynSent`, `SynReceived`, `CloseWait`, `FinWait1`,
+`FinWait2`, `Closed`, `TimeWait`. No line had an empty state. Link-local addresses carry a zone (`%en0`, `%awdl0`, `%utun4`).
+
+The update switches: when the operator switched "Install system data files and security updates" on in System Settings (27.3), `ConfigDataInstall` and
+`CriticalUpdateInstall` went from 0 to 1. So these keys still follow the switches on macOS 27.
 
 ## Fix
 
 In `adversary_checks/checks/host_posture.py`:
 
 1. `BINS`: `netstat` goes, `"nettop": "/usr/bin/nettop"` comes. `_listen` calls it with exactly `-m tcp -L 1 -n -x -J state`.
-2. The reply is judged line by line, strictly, whole lines only:
-   - the first line is `,state,` and appears once; the last byte is a line end;
-   - a connection: `tcp4` or `tcp6` or `tcp46`, one space, local, `<->`, remote, `,`, a state of ASCII letters and digits, `,`;
-   - a program: at least one byte, `.`, digits, `,,`; it does not begin with `tcp4 `, `tcp6 ` or `tcp46 `;
-   - every other line that is not empty, also an empty line in the middle, is malformed.
+2. The reply is judged as bytes, whole lines only (`fullmatch`); only the local side of a `Listen` line is decoded, as ASCII, because program names may hold other bytes.
+   - After splitting at line ends the last part is empty, the first line is `,state,`, and `,state,` occurs once. If not, the item is `unknown` at once, before any
+     line is looked at.
+   - Every line between them is one of these, otherwise it is malformed (also an empty one):
+     - a connection: `(tcp4|tcp6|tcp46) (LOCAL)<->(REMOTE),(STATE),` with LOCAL and REMOTE of `[A-Za-z0-9.:*%_-]+` and STATE of `[A-Za-z0-9]+`. So two lines that
+       ran into one never count as one connection;
+     - a socket without any address: exactly `*:*<->*:*` or `*.*<->*.*` with an empty state;
+     - a program: at least one byte, `.`, digits, `,,`, not beginning with `tcp4 `, `tcp6 ` or `tcp46 `.
 3. Only the state `Listen` is judged. The local port is what follows the last `:` for `tcp4` and the last `.` for `tcp6`; for `tcp46` the last of either.
    It has 1 to 5 digits and lies in 1..65535. The remote side of a listener is `*:*` or `*.*`. Anything else is malformed. The address goes through `_bind_kind`, which stays as it is.
 4. Result, as today: an exposed port that is not allowed is `fail` with the sorted ports, also beside malformed lines; otherwise malformed is `unknown`. New:
@@ -84,28 +93,31 @@ In `tests/captures/macos-27.3-host-posture.md` (new): the two replies above, "re
 ## Tests (`tests/test_host_posture.py`)
 
 The landed tests that feed `netstat` (`test_listen_row_with_unexpected_shape_is_unknown`, `test_listen_ports_parsing`, the helper `_listen_rows` with its five tests, the
-default replies) feed `nettop` instead. Every case keeps its meaning and its expected status; no case is dropped. `_listen_rows` writes IPv4 addresses as `tcp4` and IPv6
-addresses as `tcp6`, so the callers pass address and port apart. New:
+default replies) feed `nettop` instead. Every case keeps its meaning and its expected
+status; no case is dropped. One exception: `netstat` padded its lines, so `LISTEN` with spaces behind it was `fail`; with `nettop` that line is malformed and the case
+becomes `unknown` (test 6), and a plain `*:9999` is the `fail` control. `_listen_rows` takes the whole local side as text (`127.0.0.1:23001`, `::1.23003`) and the family
+from its caller, so `address23401` without any separator stays a case. New:
 
 | # | Name | Asserts |
 |---|---|---|
 | 1 | `test_nettop_captured_reply` | the captured reply above: `fail` with ports 22 and 7000; the same with both allowed: `pass`; no program name and no address in the item |
-| 2 | `test_nettop_without_listeners_is_unknown` | `unknown`: empty reply with code 0 (what `netstat` does today); only `,state,`; header and `Established` lines only; `Listen` written `LISTEN` everywhere. Control: one loopback listener more is `pass` |
+| 2 | `test_nettop_without_listeners_is_unknown` | `unknown`: empty reply with code 0 (what `netstat` does today); only `,state,`; header and `Established` lines only; `Listen` written `LISTEN` everywhere; a good loopback reply with code 1, and with code 0 and a text on the error output. Control: that loopback reply with code 0 and no error output is `pass` |
 | 3 | `test_nettop_program_names` | names with spaces, dots, a comma, `<->`, and `tcp4 *` as the beginning of a name: the last is `unknown`, the others change nothing; a listener of such a program is still found |
 | 4 | `test_nettop_families` | `tcp4 192.0.2.1:8080`, `tcp6 2001:db8::1.8080`, `tcp6 fe80::1%en0.8080`, `tcp46 *.8080`: each `fail` with 8080; `tcp4 127.0.0.1.8080` and `tcp6 ::1:8080` (wrong mark for the family): not `pass` |
 | 5 | `test_auto_login_reply_of_macos_27` | exact reply: `pass`; other key, other domain, one byte more, on the normal output, code 0: `unknown` |
-| 6 | `test_exact_nettop_call` | the ledger holds one call with exactly the seven arguments; `BINS` has no `netstat` |
+| 6 | `test_nettop_lines_must_be_whole` | each with a loopback listener beside it, each `unknown`: `tcp4 *:8080<->*:*,Listen,tcp4 192.0.2.1:50000<->198.51.100.1:443,Established,` on one line; an empty line in the middle; two line ends at the end; no line end at the end; `,state,` twice; `,state,` as the second line; a space after `Listen,`; an empty state with a port (`tcp4 *:8080<->*:*,,`). Not malformed: `tcp4 *:*<->*:*,,`, a program name with the bytes `\xc3\xa9`, a state `FinWait2` |
+| 7 | `test_exact_nettop_call` | the ledger holds one call with exactly `["-m","tcp","-L","1","-n","-x","-J","state"]`; `BINS` has no `netstat` |
 
 ## Mutants (Claude)
 
-No `Listen` line counted as `pass`; malformed lines ignored; the header not asked for; a second header accepted; the missing last line end accepted; the state compared without regard to
+No `Listen` line counted as `pass`; malformed lines ignored; the header not asked for; a second header accepted; the missing last line end accepted; empty lines skipped; LOCAL allowed to hold `,` and `<->`; an empty state accepted with a port; the state compared without regard to
 letter case; the error output ignored; the code ignored; `tcp6` left out; `tcp46` left out; port 0 accepted; the remote side not looked at; a program line that begins like a connection accepted; the new login reply matched only at its beginning; the new login reply accepted with code 0.
 
 ## Rules
 
 1. Standard library only. Change only the files above. Leave the changes uncommitted.
 2. Where a landed assertion line changes because its input changes, the new line carries `# agent-audit: allow assert-removed nettop replaces netstat`.
-3. Run `python3 -I -m unittest discover -s tests -t .`, paste the last lines, name the six tests one by one: done or not done.
+3. Run `python3 -I -m unittest discover -s tests -t .`, paste the last lines, name the seven tests one by one: done or not done.
 
 ## What NOT to do
 
@@ -136,7 +148,7 @@ evidence:
   - id: HP-E1
     proves: [M1, M2, N1, N2]
     kind: offline
-    how: "the six tests and the moved ones, the mutants above, full suite, by Claude on m4"
+    how: "the seven tests and the moved ones, the mutants above, full suite, by Claude on m4"
     intent: "With recorded replies of macOS 27, the Mac check finds every open port that others can reach, and an empty or unknown reply never counts as fine."
   - id: HP-E2
     proves: [M1, M2]
