@@ -6,7 +6,9 @@
 **Introduced by:** tw-stock-demo `1f73684` (script), first shown live with `8d447de4`
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-18
+**Triage:** next tw-stock-demo release → v0.0.21 — operator, groom 2026-12-20: "Next tw-stock release (Recommended)" (check at desktop and phone width)
+**Branch:** tw-stock-demo `v0.0.21`
+**Waiting on:** dispatch — since 2026-12-20
 **Prior art:** docs/bugs/2026-12-18-tw-stock-live-kline-dashboard-json-is-stale-copy-of-js.md — same page; its fix put this label style live
 
 ## Symptom

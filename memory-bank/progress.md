@@ -428,3 +428,4 @@
 - 2026-12-20 12:16 PST (Claude): Neon classified 71 bugs (67 agree); 3 raised to P2 and carried to v1.52.0 (48 P2 in the debt release).
 - 2026-12-20 12:27 PST (Claude): new program repo name changed device-check → security-check (operator).
 - 2026-12-20 12:30 PST (Claude): Slack make-output bug kept P2 by the operator (Neon said P3).
+- 2026-12-20 14:17 PST (Claude): groom leftovers: Cloudflare as code → security track (by 2027-01-18); tw-stock price label P3 → tw-stock-demo v0.0.21.
