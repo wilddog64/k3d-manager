@@ -1,7 +1,7 @@
 # Luna dispatches stop after a few commands with work unfinished, reported as success (first blamed on Codex 0.178.0: disproved)
 
 **Status:** OPEN — captured; cause unknown. The Codex 0.177.3 pin (operator, ~04:00 PST) did NOT fix it (see Update)
-**Priority:** P1 (proposed; Neon to classify) — every Luna dispatch stalls since 2026-12-16 evening; workaround: dispatch on gpt-6.1-terra
+**Priority:** P3 (operator, 2026-12-20, tapped "Lower to P3 (Recommended)"; was P1) — Luna works again since 2026-12-18; left: fix option 2, the dispatcher must not report success for a run without changes. Back to P1 if Luna stops early again
 **Introduced by:** unknown (outside: Codex service or model; not the CLI version — see Update)
 **Should have been caught by:** none (outside tool update); the "exited successfully" report with no diff should have been caught by the dispatcher
 **Introducing change reviewed:** no

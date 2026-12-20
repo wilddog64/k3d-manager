@@ -413,3 +413,6 @@
 - 2026-12-20 10:19 PST (Claude): t-rex child G stub (topics like Slack threads, one Claude behind them; operator's card "One Claude, sorted"; by 2027-01-20).
 - 2026-12-20 10:24 PST (Claude): t-rex mock-up shows topics and read aloud; now also a GitHub page https://wilddog64.github.io/k3d-manager/t-rex/ (gh-pages f171dae1). The agent pages there are unchanged.
 - 2026-12-20 10:26 PST (Claude): adversary-checks 60387ad: model-files fix landed and tried for real; PR #6 ready for the operator's merge, then tag v0.1.0.
+- 2026-12-20 10:28 PST (Claude): adversary-checks PR #6 merged by the operator (8353100); v0.1.0 tagged and released; m4's checkout on main. Branch v0.1.0 still exists next to the tag: push tags as refs/tags/...
+- 2026-12-20 10:29 PST (Claude): operator lowered the Luna-stops bug to P3; no open P0/P1 left that blocks v1.51.0. NOT pushed yet: CI of PR #174 is running.
+- 2026-12-20 10:30 PST (Claude): secret scan of all 640 release commits (gitleaks 8.30.1, values hidden; operator tapped "Yes, scan all 640"): 3 hits, all false alarms (a key exchange method's name in a log sample; made-up keys in test_trex_error_lines.py).
