@@ -356,3 +356,4 @@
 - 2026-12-20 04:44 PST (Claude): AF-E1 approved; agent files build starts after adc-model-files has landed (both change cli.py). AF-E2 later.
 - 2026-12-20 04:47 PST (Claude): TB-E1 approved (t-rex test scripts). Suggested fixes for an AI worker added to the v0.2.0 plan as part 6. PR #174: test-python red on a4fab092, being reproduced.
 - 2026-12-20 04:55 PST (Claude): adversary-checks model files LANDED f74710d on v0.1.0 (3 correction rounds, 129 tests, mutants). MF-E2 by the operator next; m4 has two tiny files named .gguf in ~/Models, findings expected. Next: agent files build and t-rex test scripts build.
+- 2026-12-20 04:59 PST (Claude): PR #174 test-python red: usage test had a fixed date (2026-12-19) against a program that counts today; fixed, mutant red. Luna started on trex-test-scripts-busy and adc-agent-files.

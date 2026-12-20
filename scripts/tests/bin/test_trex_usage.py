@@ -166,8 +166,10 @@ def test_nothing_but_numbers_leaves_a_session(tmp_path, monkeypatch, request):
     zone(monkeypatch, request)
     home = tmp_path / "home"
     sessions = home / ".claude" / "projects" / "project-canary"
-    put(sessions / "file-canary.jsonl", [answer("id-canary", model="mark-" + chr(0x202e)),
-                                           answer("long", model="x" * 5000), answer("space", model="canary model")])
+    today = datetime.now().astimezone().isoformat()
+    put(sessions / "file-canary.jsonl", [answer("id-canary", model="mark-" + chr(0x202e), when=today),
+                                           answer("long", model="x" * 5000, when=today),
+                                           answer("space", model="canary model", when=today)])
     worktrees = tmp_path / "worktrees"
     worktrees.mkdir()
     limits_dir = tmp_path / "cache"
@@ -179,7 +181,8 @@ def test_nothing_but_numbers_leaves_a_session(tmp_path, monkeypatch, request):
     assert result.stderr == ""
     assert all(word not in result.stdout for word in ("project-canary", "file-canary", "conversation canary", "cwd-canary",
                                                        "session-canary", "branch-canary", "id-canary", "canary"))
-    assert all(row["model"] == "other" for row in json.loads(result.stdout) if row["kind"] == "coordinator")
+    rows = [row for row in json.loads(result.stdout) if row["kind"] == "coordinator"]
+    assert [(row["state"], row["model"], row["output"]) for row in rows] == [("ok", "other", 6)]  # agent-audit: allow assert-removed replaced by a stricter one
     for name in ("ledger.jsonl", "sessions", "statusline-usage-cache.json"):
         path = worktrees / name if name == "ledger.jsonl" else home / ".claude" / "projects" if name == "sessions" else limits_dir / name
         if path.is_dir():
