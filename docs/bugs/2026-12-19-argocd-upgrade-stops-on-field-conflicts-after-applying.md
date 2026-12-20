@@ -61,7 +61,7 @@ Steps 2 and 3 follow the spec and branch rules of that repository. Luna's task i
 4. **Honest message after a Helm error.** Read the images of the five parts. Say "Helm reported an error, but <n> of 5 parts already run <version>", or that the images could not be read. Then: "fix the cause and run the command again". The rollback hint comes last and names the version that it brings back.
 5. No `--force-conflicts`, `--take-ownership` or `--force`.
 
-## Files (Luna)
+## Files
 
 | File | Change |
 |---|---|
