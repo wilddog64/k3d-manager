@@ -78,16 +78,29 @@ def main():
     waiting_command = [str(root / "bin/k3dm-waiting"), "--json"] + (["--offline"] if offline else [])
     papercut_path = root / "bin/k3dm-papercut"
     projects_path = root / "bin/k3dm-trex-projects"
-    commands = 2 + int(papercut_path.exists()) + int(projects_path.exists())
+    usage_path = root / "bin/k3dm-trex-usage"
+    commands = 2 + int(papercut_path.exists()) + int(projects_path.exists()) + int(usage_path.exists())
     with concurrent.futures.ThreadPoolExecutor(max_workers=commands) as pool:
         dispatch_future = pool.submit(run_command, [str(root / "bin/k3dm-codex-dispatch"), "open", "--json"], 10)
         waiting_future = pool.submit(run_command, waiting_command, timeout_value())
         papercut_future = pool.submit(run_command, [str(papercut_path), "trex-items"], 6) if papercut_path.exists() else None
         projects_future = pool.submit(run_command, [str(projects_path)] + (["--offline"] if offline else []), 20) if projects_path.exists() else None
+        usage_future = pool.submit(run_command, [str(usage_path)], 8) if usage_path.exists() else None
         dispatch_rows, dispatch_error = dispatch_future.result()
         waiting_rows, waiting_error = waiting_future.result()
         papercut_rows, papercut_error = papercut_future.result() if papercut_future else ([], None)
         projects_rows, projects_error = projects_future.result() if projects_future else ([], None)
+        usage_rows, usage_error = usage_future.result() if usage_future else ([], None)
+    usage = {"limits": None, "coordinator": []}
+    worker_rows = {}
+    if usage_future and not usage_error:
+        for fact in usage_rows:
+            if fact.get("kind") == "limits":
+                usage["limits"] = {key: value for key, value in fact.items() if key != "kind"}
+            elif fact.get("kind") == "coordinator":
+                usage["coordinator"].append({key: value for key, value in fact.items() if key != "kind"})
+            elif fact.get("kind") == "worker" and isinstance(fact.get("version"), str) and isinstance(fact.get("slug"), str):
+                worker_rows[(fact["version"], fact["slug"])] = {key: fact.get(key) for key in ("state", "model", "new_input", "output")}
     rows = []
     open_dispatches = {(str(row.get("version", "")), str(row.get("slug", ""))) for row in dispatch_rows or []
                        if str(row.get("version", "")) and str(row.get("slug", ""))}
@@ -117,7 +130,8 @@ def main():
                 state = "blocked"
             rows.append(item(id=f"dispatch/{version}/{slug}", parent=None, kind="run", state=state, blocked_kind="review" if matching_wait else None,
                              title=f"{slug} ({version})", project=row.get("project"), agent=row.get("agent"), detail=detail,
-                             since_ts=row.get("started_ts") or None, progress=None))
+                             since_ts=row.get("started_ts") or None, progress=None,
+                             tokens=worker_rows.get((version, slug))))
     if waiting_error:
         rows.append(item(id="source-error/waiting", kind="attention", state="error", title=f"k3d-manager waiting unavailable: {waiting_error}"))
     else:
@@ -186,6 +200,8 @@ def main():
             rows.append(item(id="source-error/papercut", kind="attention", state="error", title="k3d-manager paper-cut display unavailable"))
     if projects_future and projects_error:
         rows.append(item(id="source-error/projects", kind="attention", state="error", title=f"k3dm-trex-projects unavailable: {projects_error}"))
+    if usage_future and usage_error:
+        rows.append(item(id="source-error/usage", kind="attention", state="error", title=f"k3dm-trex-usage unavailable: {usage_error}"))
     unique = []
     seen = set()
     for row in rows:
@@ -201,7 +217,7 @@ def main():
         unique = [row for row in unique if row["id"] in selected_ids]
     rows = unique
     document = {"schema": "t-rex/v1", "generated_ts": int(time.time()), "items": rows,
-                "projects": projects_rows if projects_future and not projects_error else []}
+                "projects": projects_rows if projects_future and not projects_error else [], "usage": usage}
     print(json.dumps(document, separators=(",", ":")))
     return 0
 

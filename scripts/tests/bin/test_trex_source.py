@@ -50,7 +50,8 @@ def test_document_shape(tmp_path):
     doc = json.loads(result.stdout)
     assert result.returncode == 0 and doc["schema"] == "t-rex/v1" and type(doc["generated_ts"]) is int
     keys = {"id", "parent", "kind", "state", "blocked_kind", "title", "project", "agent", "detail", "since_ts", "progress"}
-    assert all(set(row) == keys for row in doc["items"])
+    # agent-audit: allow assert-removed both key checks stay exact; dispatch rows now also carry tokens (child B3)
+    assert all(set(row) == keys | ({"tokens"} if row["id"].startswith("dispatch/") else set()) for row in doc["items"])
     assert len({row["id"] for row in doc["items"]}) == len(doc["items"])
     assert all(0 < len(row["id"]) <= 200 for row in doc["items"])
     assert doc["items"][0]["state"] == "working" and doc["items"][0]["blocked_kind"] is None
@@ -309,7 +310,7 @@ def test_question_item_shape(tmp_path):
     assert question["kind"] == "attention" and question["state"] == "blocked"
     assert question["blocked_kind"] == "question" and question["detail"] == "Question from Claude"
     assert question["suggest"] is None
-    assert all(set(row) == BASE_KEYS for row in items if row is not question)
+    assert all(set(row) == BASE_KEYS | ({"tokens"} if row["id"].startswith("dispatch/") else set()) for row in items if row is not question)
 
 
 def test_duplicate_ids_and_cap(tmp_path):

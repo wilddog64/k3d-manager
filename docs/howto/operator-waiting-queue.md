@@ -21,6 +21,8 @@ edit repositories, dispatches, pull requests, or the operator's tmux configurati
 
 `bin/k3dm-trex-projects` adds a `projects` array to the `t-rex/v1` source document. Each row reports the latest version and release tag, the corresponding commit, CI state, configured deployment places, and promote checks. The collector reads GitHub facts from each local clone's `origin`; repositories without a usable GitHub origin are reported as unknown.
 
+`bin/k3dm-trex-usage` prints token usage facts as a JSON list. The `t-rex/v1` source runs it with an 8-second limit and adds `usage.limits` for the 5-hour and weekly windows, plus `usage.coordinator` with today's totals by model. Dispatch items may include `tokens` with the worker's model and task totals; waiting dispatch items do not. Limit and coordinator values use explicit `no_data`, `old`, and `reset` states when their values cannot be shown safely.
+
 The command caches remote answers under the k3d-manager state directory. Run it with `--offline` to use only cached answers. `hub-ref` places follow the cached remote refs; the configured `demo-host` place is read from the kgi-vm at most once every ten minutes. Promote state combines CI, finished build dispatches, and open P0/P1 bugs.
 
 Each failed step has `why`: `what` names the failure, `ts` is its time, `text` is a fixed explanation when available, and `lines` holds up to six scrubbed log lines.
