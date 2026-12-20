@@ -1,6 +1,8 @@
 # adversary-checks v0.2.0, child A1: no private name in the program
 
-**Status:** PLANNED — 2026-12-20; rev 2 after Neon's second review (READY WITH FIXES, all taken over); next the operator's word on the intents
+**Status:** DISPATCHED — 2026-12-20; rev 2 after Neon's second review (READY WITH FIXES, all taken over)
+**Intent approved:** operator, 2026-12-20
+**Intent approval words:** "approved" (operator, 2026-12-20, to "Do you approve these three test points (PN-E1, PN-E2, PN-E3) for adversary-checks A1, so that Luna can start building?", with the three intents in full)
 **Priority:** security track
 **Project:** OOB, private repository `wilddog64/adversary-checks`, branch `v0.2.0` (from `main`)
 **Parent:** [`adversary-checks-v0.2.0-macs-and-prompt-attacks.md`](adversary-checks-v0.2.0-macs-and-prompt-attacks.md), first section
