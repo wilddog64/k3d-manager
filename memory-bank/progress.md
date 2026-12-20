@@ -418,3 +418,6 @@
 - 2026-12-20 10:30 PST (Claude): secret scan of all 640 release commits (gitleaks 8.30.1, values hidden; operator tapped "Yes, scan all 640"): 3 hits, all false alarms (a key exchange method's name in a log sample; made-up keys in test_trex_error_lines.py).
 - 2026-12-20 10:32 PST (Claude): operator wants a one-time pop-up window for a terminal job, not a permanent terminal: plan and mock-up changed. Copilot's three open comments on PR #174 checked: TLS leak disproved (0 of 50 sockets open), two valid (spec 2026-12-20-hub-dns-repair-after-a-failed-read..., Neon reviewing).
 - 2026-12-20 10:36 PST (Claude): CP-E1 approved; Luna builds hub-dns-read-luna (last fix before the merge of PR #174).
+- 2026-12-20 10:39 PST (Claude): read the reports of the July 2026 Hugging Face/OpenAI incident; operator said yes to an escape test for our agents: part 8 of adversary-checks v0.2.0 (after part 6). Not pushed yet.
+- 2026-12-20 10:43 PST (Claude): escape test settled: own GitHub page as the only outside address, no internet for Neon's commands.
+- 2026-12-20 10:48 PST (Claude): agent pages approved by the operator (hash 6b70aacf31b72e10e0609117313691753467ab69186a3bcbb0a1be246e631ad4); draft rule for fewer approvals: docs/plans/approval-by-exception.md, for the groom at 14:00.

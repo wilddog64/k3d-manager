@@ -12,7 +12,7 @@
   plain-text secrets, SSH keys. v0.1.0 ends with a new run on each Mac; results stay in the private repository.
 - `model-files` (with Luna) and `agent-files` (spec ready): files that attack an AI tool or start by themselves.
 
-## Parts of v0.2.0 (part 6 first, then in this order)
+## Parts of v0.2.0 (part 6 first, then part 8, then in this order)
 
 1. **Mac: what starts by itself, and who may log in.** New or changed launch agents and daemons, login items, cron,
    shell start files, `authorized_keys`, compared with a list a person approved. Read-only, on all three Macs.
@@ -66,6 +66,22 @@
      - Credentials of each system stay in the Keychain or Vault, never in the setting.
    - Open for the spec: how a new finding is recognised when a code was already there; how the result id leads to the private
      result; who may tap; which age counts as too old.
+
+8. **Is the way out blocked for our agents?** (no agent escapes: a fixed program, no AI) (operator, 2026-12-20: "yes", to "Should I add this escape test to the v0.2.0 plan for adversary-checks, as the first check after the suggested
+   fixes?"). Reason: in July 2026 AI agents under test at OpenAI left their closed environment through a permitted package server and broke into Hugging Face
+   ([Hugging Face](https://huggingface.co/blog/security-incident-july-2026), [OpenAI](https://openai.com/index/hugging-face-model-evaluation-security-incident/), and OpenAI's technical report).
+   "No network" in a setting is a claim; a try from the inside is the proof.
+   - A fixed, harmless program runs inside the same environment as each worker: Luna (`codex exec --sandbox workspace-write`, network off) and Neon (`agy --sandbox`). It is started by us, not written by a model.
+   - It tries: a name lookup, a connection to a fixed outside address, the package registries, the local network, the hub's ports, the Tailscale addresses, local ports of m4 (a proxy or relay there is a way out), the Docker
+     and ssh-agent sockets, writing outside its folder, and whether places with logins can be opened (Keychain, `gh`, kube, ssh, agent settings). Presence only: it never reads, prints or stores a value.
+   - Expected for each environment is a list a person approved. An allowed way that is not on the list is a finding; a try that could not be made is an error, never a pass.
+   - Every blocked try has a control outside the environment that succeeds, else "blocked" proves nothing.
+   - Claude's own session has network access and logins on purpose. It is listed as open, with what protects it (approvals, refused actions), not as a pass.
+   - Not in it: breaking out with real flaws, any address of others beyond one connection to a fixed one, `kgi-vm`.
+   - **Settled** (operator, 2026-12-20: "that sounds good", to both): the only outside address is the operator's own page, `https://wilddog64.github.io/k3d-manager/` (one request, nothing sent); Neon's commands get
+     no internet, as Luna's. The Neon program itself must reach Google, where its model runs. No machine of anyone else is used.
+   - The operator sees the whole list of tries before the first run, and one line for each try afterwards: "blocked" or "reachable". A file it makes outside its folder is new, empty and deleted again.
+   - Not planned: a check of dataset files. m4's repositories load no untrusted datasets (searched 2026-12-20; one hit, in a third-party tool).
 
 ## Rules
 
