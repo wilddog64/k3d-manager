@@ -914,6 +914,8 @@ Bug carried here (triage 2026-10-15): [`repeated-cve-remediation-needs-research`
 
 **Order (operator, 2026-12-14: "yes"):** until Thu 2026-12-17 14:00 PST only tw-stock (quota). From Thursday: the two P0s (c2 port 6443, then MinIO rotation d1 → d1a) and the M2 test runner spec; week of 2026-12-21: Vault a2 and part b (renewal and alert, live well before 2027-01-14) and Slack admin child 2 (P1), with the agent page rev 2 and the web console part B captures while a laptop session is available (before 2026-12-31); January: Slack promote path, CVE rescan, web console part B build. Security and P0/P1 work takes no plan slot; at most one heavy and one medium piece at a time.
 
+**Release pull request (operator, 2026-12-20: "go ahead to open v1.51.0 PR").** In it: Slack promote path part 3a, agent page check, CVE rescan children A and B, and the security track. Not in it: the M2 test runner (not built), the rest of web console part B, and CVE rescan C and D. Where these go is the operator's decision at the groom of 2026-12-20.
+
 v1.51.0 is **full at 5 of 5 plans**: web console part B, Slack promote path, agent page check, M2 test runner (replaced the Decision Digest, operator 2026-12-14), CVE rescan. Branch `k3d-manager-v1.51.0` cut from `main` at `decd29f0` on 2026-12-14.
 
 ### Candidate milestone — v1.52.0
