@@ -398,3 +398,8 @@
 - 2026-12-20 09:39 PST (Claude): operator removed the 6443 rule in hPanel (rules left: accept 22 from home, drop any). exposure-check from m4 09:38 PST: OK, only 22 open on IPv4 (port list saved before closing; IPv6 not checked). Left for E2: m5 read that kubectl, ArgoCD and ESO still work through the tunnel.
 - 2026-12-20 09:40 PST (Claude): Hostinger c2 LIVE-VERIFIED (mark set). Left of the P0: MinIO password rotation; new priority asked of the operator.
 - 2026-12-20 09:41 PST (Claude): operator tapped "Lower to P2" for the Hostinger item; left is the MinIO password rotation (plan d1a to be written, intents to the operator).
+- 2026-12-20 09:43 PST (Claude): Argo CD repair step 1 done by the operator on m5 (argocd-secret has component server, instance argocd). Step 2 (argocd-rbac-cm) next.
+- 2026-12-20 09:46 PST (Claude): Argo CD repair step 2 done by the operator (argocd-rbac-cm: only the hermes-readonly lines added; no difference left). Step 3 (dry run) next.
+- 2026-12-20 09:47 PST (Claude): Argo CD repair step 3 done by the operator: dry run without conflict, then `make argocd-upgrade` completed (snapshot 20261220T174704Z; five parts on v3.5.13, no app worse than before). Step 4 open: Keycloak login, Hermes reads apps, release record.
+- 2026-12-20 09:49 PST (Claude): Argo CD repair step 4: operator logged in as developer, 31 of 31 apps Synced/Healthy, v3.5.13. Left: Hermes reads apps (log read on m5), then close the three Argo CD bug docs and remove argocd-rbac-cm.yaml from shopping-cart-infra.
+- 2026-12-20 09:51 PST (Claude): two Argo CD bugs LIVE-VERIFIED (preview, secret labels); capture docs/captures/2026-12-20-argocd-live-repair. Hermes log read was from 09:46:14, before the upgrade: second read rides with the m5 host-posture run.
