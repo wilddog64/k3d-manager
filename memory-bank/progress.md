@@ -378,3 +378,4 @@
 - 2026-12-20 07:00 PST (Claude): operator "yes" to approving file links on own Macs by place, target and content, and to checking the .envrc files above the checkouts. Spec for both rules next.
 - 2026-12-20 07:07 PST (Claude): trex-a1b2b2-rows LANDED t-rex 6983acc (RO-E1 done: 45 breaks, 219 tests); RO-E2 (three GitHub runs) started. adversary-checks local rules spec rev 2 after Neon (READY WITH FIXES, 7 findings folded): waits for LR-E1 and LR-E2.
 - 2026-12-20 07:08 PST (Claude): operator "yes" to LR-E1 and LR-E2; adc-local-rules-luna dispatched.
+- 2026-12-20 07:13 PST (Claude): RO-E2 run 1 red on macOS (50641631912): busy pane test has a 10 s limit, needs 9.3 s on m4; test only. Bug doc written, trex-busy-pane-time-luna dispatched; three runs start again after it.
