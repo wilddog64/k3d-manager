@@ -7,7 +7,7 @@
 **Project:** OOB, private repository `wilddog64/adversary-checks`, branch `v0.2.0` (from `main`)
 **Parent:** [`adversary-checks-v0.2.0-macs-and-prompt-attacks.md`](adversary-checks-v0.2.0-macs-and-prompt-attacks.md), first section
 **Asked by:** operator, 2026-12-20: "are we able to separate data from code? we need this to protect my privacy or any one use this tool. we should build this first before I ask him"
-**Settled:** operator, 2026-12-20: "yes" to a new private repository for the program, the current one stays as the archive; "sure" to its name `device-check`
+**Settled:** operator, 2026-12-20: "yes" to a new private repository for the program, the current one stays as the archive; "sure" to its name `device-check`, then `security-check` (renamed from `device-check`, operator, 2026-12-20: "security-check (Recommended)")
 **Worker:** Luna (`gpt-6-luna`); **Verifier:** Claude
 **Prior art:** `docs/plans/adversary-checks-harness-bootstrap.md` put `targets.toml` beside the program; no document about separating it. List of slugs read; the similarity search had no credential in this session (2026-12-20)
 **Review:** Neon, 2026-12-20, on the single spec: NOT READY, six blocking findings; all taken over, split in two as it proposed (`docs/reviews/2026-12-20-adversary-checks-private-data-neon.md`)
@@ -36,7 +36,7 @@ Three new behaviours: the account comes from the data, made-up names everywhere 
 5. Guard test `tests/test_no_private_names.py`:
    - It takes from the real data files: account, owners of targets, target and repository names, Mac names, hardware ids, names of accepted ssh keys, and the user name in a home path of a `[[link]]`. It searches
      every tracked text file, without regard to case.
-   - Left out: the three data files themselves; line 1 of `LICENSE` for the account only; the program's own name (`adversary-checks`, and later `device-check`); repository names shorter than 5 characters (account and
+   - Left out: the three data files themselves; line 1 of `LICENSE` for the account only; the program's own name (`adversary-checks`, and later `security-check`); repository names shorter than 5 characters (account and
      Mac names are never left out for length); and the words of an optional list `guard_ignore = [...]` in `known-agent-files.toml`, so that the ordinary words stay in the private data, not in the program.
      How many were left out is printed as a number. Example names of point 3 are never private.
    - On a hit it fails with file, line number and kind ("account", "mac"), never with the name or the line.

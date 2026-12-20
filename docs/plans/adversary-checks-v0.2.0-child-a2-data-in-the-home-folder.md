@@ -5,7 +5,7 @@
 **Project:** OOB, private repository `wilddog64/adversary-checks`, branch `v0.2.0` (from `main`)
 **Parent:** [`adversary-checks-v0.2.0-macs-and-prompt-attacks.md`](adversary-checks-v0.2.0-macs-and-prompt-attacks.md), first section
 **Asked by:** operator, 2026-12-20: "are we able to separate data from code? we need this to protect my privacy or any one use this tool. we should build this first before I ask him"
-**Settled:** operator, 2026-12-20: "yes" to a new private repository for the program, the current one stays as the archive; "sure" to its name `device-check`
+**Settled:** operator, 2026-12-20: "yes" to a new private repository for the program, the current one stays as the archive; "sure" to its name `device-check`, then `security-check` (renamed from `device-check`, operator, 2026-12-20: "security-check (Recommended)")
 **Worker:** Luna (`gpt-6-luna`); **Verifier:** Claude
 **Prior art:** `docs/plans/adversary-checks-harness-bootstrap.md` put `targets.toml` beside the program; no document about separating it. List of slugs read; the similarity search had no credential in this session (2026-12-20)
 **Review:** Neon, 2026-12-20, on the single spec: NOT READY, six blocking findings; all taken over, split in two as it proposed (`docs/reviews/2026-12-20-adversary-checks-private-data-neon.md`)

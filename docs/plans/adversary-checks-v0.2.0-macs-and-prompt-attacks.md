@@ -29,7 +29,7 @@
 - **Then** `make install`, `make run`, `make uninstall` (part 9), then the friend is asked.
 - **Children:** A1 `adversary-checks-v0.2.0-child-a1-no-private-names-in-the-program.md`, A2 `adversary-checks-v0.2.0-child-a2-data-in-the-home-folder.md`, B the new repository, C `make install`.
 - **Open for B:** the licence. Today's text says "No permission is granted to use"; nobody else could run the program.
-- **Settled** (operator, 2026-12-20: "yes", to "May I plan it with a new private repository for the program, keeping the current one as your archive?"): a new private repository without the old history; the current one stays as the archive. Its name is `device-check` (operator, 2026-12-20: "sure", to "Shall we call the new private repository `device-check`?").
+- **Settled** (operator, 2026-12-20: "yes", to "May I plan it with a new private repository for the program, keeping the current one as your archive?"): a new private repository without the old history; the current one stays as the archive. Its name is `security-check` (operator, 2026-12-20: "sure", to "Shall we call the new private repository `security-check`?").
 
 ## Parts of v0.2.0 (after the separation: part 9's make targets, part 6, part 8, then in this order)
 

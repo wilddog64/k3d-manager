@@ -426,3 +426,4 @@
 - 2026-12-20 12:20 PST (Claude): groom done (`docs/grooming/2026-12-20.md`). v1.52.0 = exception release: 45 P2 bugs, then the rest of three v1.51.0 plans, then the five plans. Messaging + `/k3dm` plan in v1.53.0 (by 2027-01-20); Mac protection moved to adversary-checks v0.2.0; approval trial after the file check; Neon classifies 71 bugs.
 - 2026-12-20 12:02 PST (Claude): A1 intents PN-E1..E3 approved ("approved"); Luna dispatched on adversary-checks v0.2.0; Neon classifies 71 bugs.
 - 2026-12-20 12:16 PST (Claude): Neon classified 71 bugs (67 agree); 3 raised to P2 and carried to v1.52.0 (48 P2 in the debt release).
+- 2026-12-20 12:27 PST (Claude): new program repo name changed device-check → security-check (operator).
