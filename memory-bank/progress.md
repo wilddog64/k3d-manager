@@ -392,3 +392,5 @@
 - 2026-12-20 07:57 PST (Claude): AF-E2 and LR-E2 done, agent-files LIVE-VERIFIED (07bf3f6, marks set). macOS 27: netstat empty also in m2's Terminal (operator); nettop is the replacement; spec written, Neon review review-adc-hp-macos27-neon started; then HP-E1/HP-E2.
 - 2026-12-20 08:02 PST (Claude): operator set the update switches on m4, m2, m5 (security on, macOS updates off). Neon on the macOS 27 fix: READY WITH FIXES, 7 folded in; HP-E1 and HP-E2 go to the operator as a card.
 - 2026-12-20 08:03 PST (Claude): operator tapped "Approve both" for HP-E1 and HP-E2; adc-hp-macos27-luna dispatched.
+- 2026-12-20 08:14 PST (Claude): adc-hp-macos27-luna round 1: parser right but for one line form, landed test cases dropped; correction hp-c1 sent, 31 breaks ready. Hostinger: operator has the read-only m5 command for last night's app-cve-scan; waits for "done".
+- 2026-12-20 08:27 PST (Claude): host-posture fix for macOS 27 LANDED (adversary-checks@a31a8d8), offline_tested mark set; live on m4 good. Open: operator runs it on m2 and m5, then release v0.1.0.

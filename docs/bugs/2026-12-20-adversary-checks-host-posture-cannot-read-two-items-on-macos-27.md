@@ -1,12 +1,12 @@
 # adversary-checks: `host-posture` cannot read two items on macOS 27
 
-**Status:** OPEN
+**Status:** LANDED — adversary-checks@a31a8d8 on `v0.1.0`, 2026-12-20 (Luna, 2 correction rounds; Claude: 175 tests, 31 of 31 deliberate breaks noticed). HP-E2: m4 done (eleven items read; the reported ports are exactly those that answer a connection test of all ports over IPv4, plus one over IPv6); m2 and m5 open
 **Priority:** P2 (degraded: two of eleven items say `unknown`; nothing is wrongly reported as fine)
 **Severity:** Medium
 **Introduced by:** macOS 27 (the check was built against captures from macOS 26.5)
 **Should have been caught by:** live check
 **Introducing change reviewed:** yes (both)
-**Waiting on:** fix running
+**Waiting on:** live check
 **Intent approved:** operator, 2026-12-20
 **Intent approval words:** "Approve both" (operator, 2026-12-20, tapped on a question card that held both intents in full: "Do you approve these two statements, so Luna can fix the Mac security check for macOS 27?")
 **Repo:** `wilddog64/adversary-checks` (private), branch `v0.1.0`
