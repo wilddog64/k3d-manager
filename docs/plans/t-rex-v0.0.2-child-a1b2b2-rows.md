@@ -1,9 +1,9 @@
 # t-rex v0.0.2 child A1b-2b-2: row updates (rev 7.1)
 
 **Status:** SPEC rev 7, 2026-12-20 (Claude): written again on the landed code of 2b-1a, 2b-1b and 2b-1c (t-rex `698093f`). Not built. Neon reviewed rev 6 (NOT READY, 5 blocking, all about tests and signatures; `docs/reviews/2026-12-20-trex-a1b2b2-rev6-neon.md`); all ten findings are folded in. Its check of rev 7: READY WITH FIXES (`docs/reviews/2026-12-20-trex-a1b2b2-rev7-neon.md`); its three findings are folded in as rev 7.1. Rev 5 (570 lines, for the dropped updater thread) is in git at `52f5c86c`.
-**Intent approval words:** pending
-**Intent approved:** pending
-**Waiting on:** the operator's approval
+**Intent approval words:** "approved" (operator, 2026-12-20, to "Do you approve RO-E1 and RO-E2, so Luna can build the live row updates for t-rex?", both intents shown in full before it)
+**Intent approved:** operator, 2026-12-20
+**Waiting on:** dispatch
 **Parent:** [`t-rex-v0.0.2-panes.md`](t-rex-v0.0.2-panes.md) (Children table: A1b-2)
 **Depends on:** 2b-1a, 2b-1b, 2b-1c: all LANDED and green three times on GitHub (run 50629073133)
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`; the worker leaves its changes uncommitted
@@ -180,7 +180,7 @@ for them do not start with `T_REX_` (the server removes those). No new file in `
 1. Cargo as in 2b-1a: `cargo fmt --check`, `cargo clippy --offline -j 2 --all-targets -- -D warnings`, `cargo test --offline -j 2`, one run at a time with `nice -n 15`.
 2. `#![forbid(unsafe_code)]`, no new crate, no print macros under `src/server/`, no input, output or cell text in a log or an error.
 3. Order of locks as landed: `rep.state`, then the pane map, then one pane's `state`, then its parser. Never hold a parser lock while hashing, encoding or queueing.
-4. Build it in two rounds: first change 1 to 7 with the landed tests and tests 1 to 10, then tests 11 to 20. Report every test of the round by name, and every one that is missing.
+4. Build it in two rounds: first change 1 to 7 with the landed tests and tests 1 to 10, then tests 11 to 20. The first dispatch is round one; stop after it. Report every test of the round by name, and every one that is missing.
 
 ## What NOT to do
 
