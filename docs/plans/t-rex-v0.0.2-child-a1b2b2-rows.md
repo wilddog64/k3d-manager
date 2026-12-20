@@ -1,9 +1,8 @@
 # t-rex v0.0.2 child A1b-2b-2: row updates (rev 7.1)
 
-**Status:** LANDED — t-rex@6983acc on `v0.0.2`, 2026-12-20 (Luna, 4 correction rounds; Claude: full suite, 45 deliberate breaks, every rule's break noticed by a test); RO-E1 done; open: RO-E2, three green runs in a row on GitHub. Rev 7.1; Neon's reviews: `docs/reviews/2026-12-20-trex-a1b2b2-rev6-neon.md`, `docs/reviews/2026-12-20-trex-a1b2b2-rev7-neon.md`. Rev 5 is in git at `52f5c86c`.
+**Status:** LANDED — t-rex@6983acc on `v0.0.2`, 2026-12-20 (Luna, 4 correction rounds; Claude: full suite, 45 deliberate breaks, every rule's break noticed by a test); RO-E1 and RO-E2 done: three green GitHub runs in a row, Ubuntu and macOS, on t-rex@6b3a878 (run 50642651000, attempts 1 to 3), after the test fix `docs/bugs/2026-12-20-trex-busy-pane-test-runs-out-of-time-on-a-slow-mac.md`. Rev 7.1; Neon's reviews: `docs/reviews/2026-12-20-trex-a1b2b2-rev6-neon.md`, `docs/reviews/2026-12-20-trex-a1b2b2-rev7-neon.md`. Rev 5 is in git at `52f5c86c`.
 **Intent approval words:** "approved" (operator, 2026-12-20, to "Do you approve RO-E1 and RO-E2, so Luna can build the live row updates for t-rex?", both intents shown in full before it)
 **Intent approved:** operator, 2026-12-20
-**Waiting on:** scheduled run
 **Parent:** [`t-rex-v0.0.2-panes.md`](t-rex-v0.0.2-panes.md) (Children table: A1b-2)
 **Depends on:** 2b-1a, 2b-1b, 2b-1c: all LANDED and green three times on GitHub (run 50629073133)
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`; the worker leaves its changes uncommitted

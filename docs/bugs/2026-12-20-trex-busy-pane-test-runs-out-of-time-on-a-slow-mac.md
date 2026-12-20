@@ -1,12 +1,11 @@
 # t-rex: the busy pane test runs out of time on a slow Mac
 
-**Status:** LANDED — t-rex@6b3a878 on `v0.0.2`, 2026-12-20 (Luna; Claude: three deliberate runs as in the table, full suite on m4); three green GitHub runs in a row still running (run 50642651000)
+**Status:** LANDED — t-rex@6b3a878 on `v0.0.2`, 2026-12-20 (Luna; Claude: three deliberate runs as in the table, full suite on m4); three green GitHub runs in a row (run 50642651000, attempts 1 to 3)
 **Priority:** P2 (test only, but it turns GitHub red, and the row updates' three green runs, RO-E2, wait for it)
 **Severity:** Low
 **Introduced by:** t-rex `6983acc` (row updates, 2026-12-20)
 **Should have been caught by:** review
 **Introducing change reviewed:** yes (Neon)
-**Waiting on:** scheduled run
 **Parent:** [`t-rex-v0.0.2-child-a1b2b2-rows.md`](../plans/t-rex-v0.0.2-child-a1b2b2-rows.md) (child: needed to meet its evidence RO-E2)
 **Intent approved:** operator, 2026-12-20
 **Intent approval words:** "approved" (2026-12-20, to "Do you approve RO-E1 and RO-E2, so Luna can build the live row updates for t-rex?"; this fix serves RO-E2, whose intent is repeated below unchanged; no separate go was asked for it)
