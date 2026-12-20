@@ -1,6 +1,8 @@
 # Security track — /ask wrapper: refuse backslash, brace and split-quote spellings inside a path word (v1.52.0 batch B1)
 
-**Status:** PLANNED — rev 4, 2026-12-20 (Claude); Neon reviews of rev 1 and rev 2 (NOT READY) and rev 3 (READY WITH FIXES) folded in; next: intents
+**Status:** DISPATCHED — rev 4, 2026-12-20 (Claude); Neon reviews of rev 1 and rev 2 (NOT READY) and rev 3 (READY WITH FIXES) folded in
+**Intent approved:** operator, 2026-12-20
+**Intent approval words:** "Approve both (Recommended)" (operator, 2026-12-20, to "B1 adds a check to the /ask command checker. Test B1-E1: … Test B1-E2: … Do you approve these two tests, so that Luna starts B1?")
 **Bug:** `docs/bugs/2026-12-10-ask-bash-scope-check-bypassed-by-backslash-brace-and-split-dot-paths.md` (P2, security)
 **Batch:** B1 of `docs/grooming/2026-12-20-v1.52.0-bug-batches.md` (operator, 2026-12-20: "yes", to the first three batches). The other B1 bug, seal-status, was already fixed in v1.50.0 (`495308fd`, released in `decd29f0`); its tests R1-R5 pass on this branch (Claude, m4, 2026-12-20).
 **Repo / branch:** `k3d-manager`, `k3d-manager-v1.52.0`

@@ -436,3 +436,4 @@
 - 2026-12-20 B1 spec rev 4 after Neon rev 3 (READY WITH FIXES: mutant-9 rows quote-balanced, quoted `/` starts a segment). Next: operator intents B1-E1/E2, then dispatch.
 - 2026-12-20 A1a PN-E3 by Claude (m4, 15:13 PST): host-posture and model-files identical before/after; secret-exposure error on both sides (gitleaks absent at the pinned /usr/local/bin path on m4); agent-files error on both sides in 0 s in Claude's shell (the operator's 07:45 run passed in 10 min). Needs the operator's agent-files run before/after.
 - 2026-12-20 t-rex A2a run 2: loop, restore, tests written; Claude outside the sandbox: unit 130, pane 52, other suites pass, cargo deny ok; attach.rs 7/11 (escape test searches echoed text; two runtime-dir texts; second-client text). Luna resume 3 (correction) running.
+- 2026-12-20 B1 intents approved ("Approve both (Recommended)"); dispatched to Luna as fix-b1-askbash-words-luna.
