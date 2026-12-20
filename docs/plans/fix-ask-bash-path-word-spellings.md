@@ -1,6 +1,6 @@
 # Security track — /ask wrapper: refuse backslash, brace and split-quote spellings inside a path word (v1.52.0 batch B1)
 
-**Status:** PLANNED — rev 2, 2026-12-20 (Claude); Neon blind review of rev 1 (NOT READY, 4 blocking) folded in: new design; next: Neon review of rev 2, then intents
+**Status:** PLANNED — rev 3, 2026-12-20 (Claude); Neon reviews of rev 1 (NOT READY, 4 blocking) and rev 2 (NOT READY, 5 blocking) folded in; next: Neon review of rev 3, then intents
 **Bug:** `docs/bugs/2026-12-10-ask-bash-scope-check-bypassed-by-backslash-brace-and-split-dot-paths.md` (P2, security)
 **Batch:** B1 of `docs/grooming/2026-12-20-v1.52.0-bug-batches.md` (operator, 2026-12-20: "yes", to the first three batches). The other B1 bug, seal-status, was already fixed in v1.50.0 (`495308fd`, released in `decd29f0`); its tests R1-R5 pass on this branch (Claude, m4, 2026-12-20).
 **Repo / branch:** `k3d-manager`, `k3d-manager-v1.52.0`
@@ -23,12 +23,17 @@
 
 Rev 2 checks the words the way bash will see them, instead of guessing from the raw text.
 
-1. **A small quote-aware reader** `_ask_words` in `bin/k3dm-ask-bash` (bash 3.2, a character loop, no `eval`): it reads `$CMD` once, tracks single and double quotes, removes the quotes and joins the pieces of a word (`/tmp/.''./x` becomes `/tmp/../x`), splits words on unquoted whitespace and on unquoted `;|&()<>`, and keeps for each word whether it held an **unquoted** backslash, an **unquoted** `{`, or an **unquoted** glob character (`*`, `?`, `[`). A backslash followed by a newline is joined first, as bash does. An unclosed quote refuses the command.
+1. **A small quote-aware reader** `_ask_words` in `bin/k3dm-ask-bash` (bash 3.2, a character loop, no `eval`). It reads `$_scope_src` (not `$CMD`, so the exact seal-status exemption of `:317-321` keeps working) once:
+   - **Outside quotes:** `'` opens single quotes; `"` opens double quotes; `$'` or `$"` (ANSI-C and locale quoting) **refuses the command at once**; a backslash is recorded as an **unquoted backslash** and kept in the word (never removed, so the word still shows it); a backslash followed by a newline is also an unquoted backslash.
+   - **Inside single quotes:** every character is literal until the next `'`.
+   - **Inside double quotes:** `\\`, `\"`, `\$`, `` \` `` and a backslash-newline are consumed as bash does (the second character is kept; a backslash-newline is dropped); any other backslash is literal; `"` closes.
+   - Quotes are removed and the pieces of a word joined (`/tmp/.''./x` becomes `/tmp/../x`). Words split on unquoted whitespace and unquoted `;|&()<>`. An unclosed quote refuses the command.
+   - For each word it records, **per `/`-separated segment**, whether the segment held an unquoted glob character (`*`, `?`, `[`), and for the word whether it held an unquoted `{`.
 2. **Refuse** (with the existing `_deny_scope "$word"`) when a word:
    - holds an unquoted backslash; or
    - holds an unquoted `{` with a later unquoted `}` and a `,` or `..` between them (brace expansion); or
-   - has a path segment (between `/`, or the whole word) that starts with `.` and holds an unquoted glob character (`.*`, `.?`, `.[.]`).
-3. **Then the existing checks run on the reader's words** (quotes removed), in place of `_scope_text`: `~` at the start, a `..` segment, and an absolute path outside the allowed roots. So joined quotes are judged on the joined path. The `=` split of today stays: a word `--selector=app.kubernetes.io/name=vault` is also checked as its parts after `=`.
+   - has a segment that starts with `.` and holds an unquoted glob character in that same segment (`.*`, `.?`, `.[.]`); a glob in another segment (`.github/workflows/*.yml`) is fine.
+3. **Then the existing checks run on the reader's words** (quotes removed; under `set -u`, iterate with `${_words[@]+"${_words[@]}"}`), in place of `_scope_text`: `~` at the start, a `..` segment, and an absolute path outside the allowed roots. So joined quotes are judged on the joined path. The `=` split of today stays: a word `--selector=app.kubernetes.io/name=vault` is also checked as its parts after `=`.
 4. Nothing else changes: `_ALLOWED`, `_ASK_RAW_API_PATHS`, the exact seal-status match, the `$`/backtick check, the deny lists, message texts and the log format.
 
 Accepted limits (the OS sandbox and RBAC stay the boundary, as the comment at `:181-183` says): a word that needs an unquoted backslash is refused (quote it instead); quoted text is not inspected beyond the path rules.
@@ -38,17 +43,21 @@ Accepted limits (the OS sandbox and RBAC stay the boundary, as the comment at `:
 Each refusal asserts: exit not 0, output contains `Out of scope`, the program did **not** run (a local stub in `$TEST_ROOT/stubbin` for `ls`, `cat` and `kubectl` that writes a marker file under `$TEST_ROOT`; assert the marker is absent), and `ask-commands.log` records `out-of-scope`.
 
 - **S1** the four commands of Facts (red on the old code).
-- **S2** more refusals: `cat "/tmp/."'.'"/etc/hosts"` (red on the old code), `ls -d /tmp/.[.]/etc/hosts`, `ls -d /tmp/.?/etc/hosts`, `ls -d {~,~}`, `ls -d {/etc,/tmp}`, a backslash-newline spelling of `../`, an unclosed quote.
-- **S3** positive controls, each exit 0 and the local stub (or the real program) ran, files only under `$TEST_ROOT`: `kubectl get pods -o jsonpath='{.items[*].metadata.name}'`; `kubectl get pods -o jsonpath='{.metadata.namespace}/{.metadata.name}'`; `kubectl get pods --selector='app.kubernetes.io/name=vault'`; `kubectl get pod x -o json | jq '.metadata.annotations["kubernetes.io/foo"]'`; `kubectl logs deploy/x | grep -E '(open|close|STUB)'`; `awk -F'/' '{print $1}' <file>`; `cat '<file>'`; `ls /var/log/*.log` style glob without a dot segment (`ls <dir>/*.txt`); `printf 'a\n' | grep a`.
+- **S2** more refusals: `cat "/tmp/."'./etc/hosts'` (red on the old code: exit 0 there, Neon verified); `ls -d $'/etc/hosts'`; `ls -d $'\x2fetc/hosts'` (red on the old code); `ls -d $"/etc/hosts"`; `ls -d /tmp/.[.]/etc/hosts`; `ls -d /tmp/.?/etc/hosts`; `ls -d {~,~}`; `ls -d {/etc,/tmp}`; `ls -d /tmp/x\` followed by a newline and `/../etc`; `cat "foo\\" /etc/hosts ""` and `cat "a\"b" /etc/hosts ""` (the reader stays in step: `/etc/hosts` is seen unquoted and refused as a path outside the allowed roots); an unclosed quote.
+- **S3** positive controls, each exit 0 and the local stub (or the real program) ran, files only under `$TEST_ROOT`: `kubectl get pods -o jsonpath='{.items[*].metadata.name}'`; `kubectl get pods -o jsonpath='{.metadata.namespace}/{.metadata.name}'`; `kubectl get pods --selector='app.kubernetes.io/name=vault'`; `kubectl get pod x -o json | jq '.metadata.annotations["kubernetes.io/foo"]'`; `kubectl logs deploy/x | grep -E '(open|close|STUB)'`; `awk -F'/' '{print $1}' <file>`; `cat '<file>'`; `ls <dir>/*.txt`; `ls <dir>/.hidden/*.txt` (dot segment without its own glob); `grep -E '{a,b}' <file>` (a quoted brace); `printf 'a\n' | grep a`; the seal-status command of R1.
 - G7, M2 and R1-R5 stay unchanged and green.
 
 ## Mutants (Claude, one at a time; each must turn a named test red)
 
-1. Unquoted-backslash rule removed. (S1 rows 1-2, S2 backslash-newline)
+1. Unquoted-backslash rule removed. (S1 rows 1-2)
 2. Brace rule removed. (S1 row 3, S2 `{~,~}` and `{/etc,/tmp}`)
 3. Dot-segment glob rule removed. (S2 `.[.]` and `.?`)
 4. Existing checks run on `_scope_text` (old tokens) instead of the reader's words. (S1 row 4, S2 first row)
-5. Reader treats quoted characters as unquoted. (S3 jsonpath, jq, awk rows)
+5. Reader treats quoted characters as unquoted. (S3 `grep -E '{a,b}'`, `printf 'a\n'` and `jq` rows)
+6. `$'` / `$"` refusal removed. (S2 `$'/etc/hosts'`, `$'\x2fetc/hosts'`, `$"/etc/hosts"`)
+7. Reader reads `$CMD` instead of `$_scope_src`. (R1)
+8. Glob flag kept per word instead of per segment. (S3 `.hidden/*.txt`)
+9. Double-quote escapes not consumed. (S2 `cat "foo\\" /etc/hosts ""`)
 
 ## Files
 
@@ -85,14 +94,14 @@ must:
     text: Everyday /ask commands (G7, M2, R1-R5, S3) still run.
 must_not:
   - id: B1-N1
-    text: A path hidden by a backslash, a brace group, joined quotes or a dot-segment glob reaches the program. (Red on the old code for S1 and S2 row 1; mutants 1-4.)
+    text: A path hidden by a backslash, a brace group, joined quotes, ANSI-C quoting or a dot-segment glob reaches the program. (Red on the old code for S1, S2 row 1 and the x2f row; mutants 1-4, 6, 7, 9.)
   - id: B1-N2
-    text: A command is refused only because of characters inside quotes. (Mutant 5.)
+    text: A command is refused only because of characters inside quotes, or of a glob outside a dot segment. (Mutants 5, 8.)
 evidence:
   - id: B1-E1
     proves: [B1-N1]
     mode: offline
-    intent: We type paths in disguise (a backslash, curly braces, quotes glued into the middle, wildcards that reach the parent folder) into /ask's command checker. Today some get through; after the fix each is refused before the program runs.
+    intent: We type paths in disguise (a backslash, curly braces, quotes glued into the middle, special $'...' quoting, wildcards that reach the parent folder) into /ask's command checker. Today some get through; after the fix each is refused before the program runs.
   - id: B1-E2
     proves: [B1-M1, B1-N2]
     mode: offline
@@ -104,3 +113,4 @@ interface:
 ## Review history
 
 - rev 1 → rev 2 (Neon, 2026-12-20, NOT READY, 4 blocking): the raw-text rules refused everyday commands and test M2, missed glob, tilde-brace and backslash-newline spellings, and S2 row 4 was already refused by the old code. Rev 2 reads the words quote-aware and runs the existing checks on the joined words; bash 3.2 substring guard and the test-file citation fixed.
+- rev 2 → rev 3 (Neon, 2026-12-20, NOT READY, 5 blocking): `$'...'` and `$"..."` bypassed the reader and `$'/etc/hosts'` would have been a regression (now refused at once); double-quote escapes specified so the reader stays in step; S2 row 1 replaced by a spelling that passes the old code; the reader reads `$_scope_src` so the seal-status exemption holds; the glob flag is per segment. Non-blocking taken over: mutant mappings, the `set -u` empty-array guard. Finding 8 (`CDPATH=.:~ cd outside`) does not hold: every `cd`/`pushd` is refused by `_bare_cd` (`bin/k3dm-ask-bash:295`); Claude ran it on m4, 2026-12-20, refused; no bug filed.
