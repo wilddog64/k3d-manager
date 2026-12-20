@@ -1,9 +1,9 @@
-# t-rex v0.0.2 child A1b-2b-2: row updates (rev 7)
+# t-rex v0.0.2 child A1b-2b-2: row updates (rev 7.1)
 
-**Status:** SPEC rev 7, 2026-12-20 (Claude): written again on the landed code of 2b-1a, 2b-1b and 2b-1c (t-rex `698093f`). Not built. Neon reviewed rev 6 (NOT READY, 5 blocking, all about tests and signatures; `docs/reviews/2026-12-20-trex-a1b2b2-rev6-neon.md`); all ten findings are folded in. Rev 5 (570 lines, for the dropped updater thread) is in git at `52f5c86c`.
+**Status:** SPEC rev 7, 2026-12-20 (Claude): written again on the landed code of 2b-1a, 2b-1b and 2b-1c (t-rex `698093f`). Not built. Neon reviewed rev 6 (NOT READY, 5 blocking, all about tests and signatures; `docs/reviews/2026-12-20-trex-a1b2b2-rev6-neon.md`); all ten findings are folded in. Its check of rev 7: READY WITH FIXES (`docs/reviews/2026-12-20-trex-a1b2b2-rev7-neon.md`); its three findings are folded in as rev 7.1. Rev 5 (570 lines, for the dropped updater thread) is in git at `52f5c86c`.
 **Intent approval words:** pending
 **Intent approved:** pending
-**Waiting on:** Neon's check of rev 7, then the operator's approval
+**Waiting on:** the operator's approval
 **Parent:** [`t-rex-v0.0.2-panes.md`](t-rex-v0.0.2-panes.md) (Children table: A1b-2)
 **Depends on:** 2b-1a, 2b-1b, 2b-1c: all LANDED and green three times on GitHub (run 50629073133)
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`; the worker leaves its changes uncommitted
@@ -74,7 +74,8 @@ All in `src/server/session.rs`, except 7.
    - `report_pass` keeps its result `PassEnd` and calls a new `report_pass_work`, which also tells whether an update was built;
      `reporter_loop` uses that one. After such a pass it waits `pause(work)`: at least 16 ms, else three times the time the pass took, at most
      250 ms. It waits on `rep.cv` with that limit and ends early only for `rep.stop`, `engine.shutting` or `engine.expired`, not for `dirty`
-     (which stays set for the next pass). While `engine.shutting` is set there is no pause. `rep.state` is not held while it
+     (which stays set for the next pass). If it ends early, the loop starts its next round at once and does not enter the idle wait; the `Engine` handle is dropped
+     before the idle wait, as landed. While `engine.shutting` is set there is no pause. `rep.state` is not held while it
      waits. Passes that only report exits or `resync` do not wait.
 7. **Documents.** `docs/ui-protocol.md`: a table line for `rows`, and in the text: frames apply in order; rows replace whole rows; each frame repeats size,
    cursor and modes; an update may skip states in between and shows the latest; the three cases of `resync`; the last output arrives as `rows` or as a
@@ -130,7 +131,7 @@ Integration in `tests/pane.rs`:
 |---|---|---|
 | 17 | `rows_follow_typing_and_an_idle_pane_is_silent` | two `cat.sh` panes in step, input to one: `rows` with the text for it; then `list`: the next frame is `panes`, nothing for the other |
 | 18 | `a_busy_pane_is_paced_and_ends_in_the_latest_state` | a program that counts to 1500 in one place with 2 ms between: between 5 and (elapsed ms / 16 + 10) frames, the last shows 1500 |
-| 19 | `a_client_that_stops_reading_does_not_stop_the_pane` | a program that writes 2 MiB of changing lines and then a file `done` (written beside it, then renamed), `T_REX_SERVE_WRITE_TIMEOUT_MS=30000`; the client reads nothing until `done` is there (limit 20 s): so the pane finished without a reader; then the client reads on: the last line arrives as `rows`, no `resync`, the connection is open. The refusal itself is proven by 10, 11 and 13 |
+| 19 | `a_client_that_stops_reading_does_not_stop_the_pane` | a program that writes 512 KiB of changing lines and then a file `done` (written beside it, then renamed) and stays alive until the client has finished; the write limit stays at its largest value, 5 s (`listen.rs` refuses a larger one); the client reads nothing until `done` is there (limit 4 s): so the pane finished without a reader; then the client reads on: the last line arrives as `rows`, no `resync`, the connection is open. The refusal itself is proven by 10, 11 and 13 |
 | 20 | `rows_applied_to_the_first_screen_equal_a_fresh_snapshot` | a client model: take a snapshot, apply every `rows` frame of 200 pseudo-random writes (fixed seed, colours, wide characters, scrolls, erasing, cursor moves), then ask for a snapshot: cells, cursor and modes are equal |
 
 The programs of 18 and 19 are written by the test with `write_program` from `tests/common/mod.rs`, with `stty -echo` before their ready line; variables
