@@ -1,12 +1,14 @@
 # adversary-checks: `model-files --file` says `pass` for a file that is cut off or is no model
 
-**Status:** OPEN
+**Status:** LIVE-VERIFIED — 2026-12-20, on m4
 **Priority:** P1 (a wrong `pass`; blocks the release v0.1.0, nothing released has it)
 **Severity:** High
 **Introduced by:** `f74710d` (branch `v0.1.0`, never released)
 **Should have been caught by:** review
 **Introducing change reviewed:** yes (Neon)
-**Waiting on:** fix running
+**Fix commit:** 60387ad87bc249cb11221b328a95913436d69de7
+**Live evidence:** 2026-12-20 · run adc-named-model-m4-20261220T182616Z · env m4 · scenario three-named-files-that-are-no-model-give-findings · commit 60387ad87bc249cb11221b328a95913436d69de7 · proves fix
+**Live evidence detail:** a file with `GG`, an empty one and one with `hello world`, named with `--file`: each `findings`, code 1 (before: `pass`, code 0). The folder scan gives the same result before and after. 179 tests; every deliberate break noticed except one without effect (the next line refuses the same files).
 **Intent approved:** operator, 2026-12-20
 **Intent approval words:** "Approve" (operator, 2026-12-20, tapped on a question card that held NF-E1 in full: "Do you approve this statement, so Luna can fix the errors in adversary-checks before the release?")
 **Repo:** `wilddog64/adversary-checks` (private), branch `v0.1.0`

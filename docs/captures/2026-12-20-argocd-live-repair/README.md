@@ -10,6 +10,7 @@ Run by the operator on m5 (`k3d-k3d-cluster`), read by Claude from the terminal 
 | 09:46 | `make argocd-upgrade DRY_RUN=1` | no conflict; printed the planned command; no unhealthy app listed |
 | 09:47 | `make argocd-upgrade` | `STATUS: deployed`, `REVISION: 6`; `completed` after 9 s (five parts on v3.5.13, no app worse than before) |
 | 09:48 | login at the public address as a developer | 31 of 31 apps Synced and Healthy, version v3.5.13 |
-| 09:46:14 | Hermes log, sensor `argocd` | `healthy: 31 applications healthy`; written before the upgrade, so a later reading is still needed |
+| 09:46:14 | Hermes log, sensor `argocd` | `healthy: 31 applications healthy`; written before the upgrade |
+| 10:11:15 | Hermes log again (read 10:13) | `healthy: 31 applications healthy`, written after the upgrade |
 
 Before this run the release record said `failed` (revision 5) although all parts already ran v3.5.13.

@@ -408,3 +408,8 @@
 - 2026-12-20 10:01 PST (Claude): HP-E2 accepted by the operator with one exception (one Apple port listed but refusing); bug LIVE-VERIFIED, mark set. adversary-checks PR #6 (v0.1.0, head eb92a00) open; Neon reviews it (review-adc-pr6-neon).
 - 2026-12-20 10:07 PST (Claude): Neon on adversary-checks PR #6: READY WITH FIXES, 2 blocking (both reproduced), 3 others; P1 bug doc written, NF-E1 to the operator as a card. PR #6 must not be merged before.
 - 2026-12-20 10:13 PST (Claude): operator tapped "Approve" for NF-E1; adc-named-model-luna dispatched.
+- 2026-12-20 10:14 PST (Claude): Hermes read 31 apps healthy at 10:11:15, after the upgrade: Argo CD repair (FC-E2) complete, bug LIVE-VERIFIED. Follow-up: shopping-cart-infra deletes argocd-rbac-cm.yaml (part A step 2, own PR).
+- 2026-12-20 10:18 PST (Claude): operator said yes to the t-rex voice plan: child F stub (answers read aloud, approvals only by tapping, by 2027-01-20). Hermes index pause captured as P3 bug.
+- 2026-12-20 10:19 PST (Claude): t-rex child G stub (topics like Slack threads, one Claude behind them; operator's card "One Claude, sorted"; by 2027-01-20).
+- 2026-12-20 10:24 PST (Claude): t-rex mock-up shows topics and read aloud; now also a GitHub page https://wilddog64.github.io/k3d-manager/t-rex/ (gh-pages f171dae1). The agent pages there are unchanged.
+- 2026-12-20 10:26 PST (Claude): adversary-checks 60387ad: model-files fix landed and tried for real; PR #6 ready for the operator's merge, then tag v0.1.0.

@@ -47,6 +47,8 @@ One read-only page, opened from the iPhone's Home Screen over Tailscale. It show
 | B5 (operator, 2026-12-19) | k3d-manager | Open P0/P1 bugs per repo: name, age, waiting on, fix in progress | after the session-start check lands |
 | C | t-rex | The page: server, layout, reader check, start at login | Dec 25-27 |
 | D | k3d-manager | One alert per new item. First to be dropped if late | Dec 28 |
+| F (`docs/plans/t-rex-waiting-page-child-f-answers-read-aloud.md`, stub) | t-rex, k3d-manager | Answers read aloud by the device; approvals only by tapping | January, after the input box and the cards with buttons; by 2027-01-20 |
+| G (`docs/plans/t-rex-waiting-page-child-g-topics.md`, stub) | k3d-manager, t-rex | Topics like Slack threads; one Claude behind all of them | January, with the conversation; by 2027-01-20 |
 
 Dec 29-31 is daily use and fixes. A and C do not share files, so C can start while A is in review.
 
@@ -57,7 +59,7 @@ Approval buttons, panes, Chinese, history, access from outside Tailscale, the st
 ## Operator sketch, 2026-12-18 ("Rough idea")
 
 A hand drawing titled "T-Rex Command Center": left column "Repo" (k3d-manager, T-Rex, adversary-check, ...); middle "Claude response" with "text input" under it; right column "agent-status", "various agent activities".
-Mock-up: `docs/assets/2026-12-18-trex-command-center-mockup.html`, viewable at https://claude.ai/artifact/AygQuw9dZUfmuDksYwN918 (private). On the phone the repo column becomes a row at the top and agent status moves below the input (Claude's reading, not in the sketch).
+Mock-up: `docs/assets/2026-12-18-trex-command-center-mockup.html`, viewable at https://wilddog64.github.io/k3d-manager/t-rex/ (public, branch `gh-pages`, folder `t-rex`; operator, 2026-12-20: "can you turn artifact into github web page like others?") and at https://claude.ai/artifact/AygQuw9dZUfmuDksYwN918 (public). Both are copies of the file: edit the file first, then publish both. Sample content only. Since 2026-12-20 it shows topics (child G) and "Read aloud" (child F). On the phone the repo column becomes a row at the top and agent status moves below the input (Claude's reading, not in the sketch).
 
 Operator, 2026-12-18: "if I switch between repo, I should be able to see what agent work from the right side (panel) and maybe ready to promote?" So the right column follows the chosen repo and ends with a "Ready to promote?" card:
 
@@ -322,6 +324,7 @@ it"; asked whether to remove our own microphone button and plan on Hex: "yes".
   Innovations, Inc. (also OpenCode); speech becomes text on the iPhone, the audio file is deleted afterwards, the keyboard makes
   no network requests and needs Full Access to record. Not tested by us.
 - Our own speech program on m4 only if one language at a time proves a real nuisance.
+- The other direction, answers read aloud: child F, `docs/plans/t-rex-waiting-page-child-f-answers-read-aloud.md` (operator, 2026-12-20: "yes"; by 2027-01-20).
 
 ## Sessions: t-rex uses dtach or tmux, it does not provide one (operator, 2026-12-18)
 
