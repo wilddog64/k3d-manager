@@ -1,6 +1,6 @@
 # t-rex waiting page, child B3: tokens and limits
 
-**Status:** READY rev 2 — 2026-12-19 (Claude); Neon's review folded in, all 8 findings (`docs/reviews/2026-12-19-trex-page-child-b3-neon.md`); intent approved 2026-12-19
+**Status:** LANDED — 6ec5e81e (auto: land 2026-12-19; verify pending); 2026-12-19 (Claude); Neon's review folded in, all 8 findings (`docs/reviews/2026-12-19-trex-page-child-b3-neon.md`); intent approved 2026-12-19
 **Parent:** `docs/plans/t-rex-waiting-page.md` ("Tokens per model", "Date, time and limit resets in the banner"; enabling work; no release slot)
 **Repo / branch:** `k3d-manager`, `k3d-manager-v1.51.0`; base = that branch's head (child B2b landed, `9aee2491`)
 **Worker:** Luna via `bin/k3dm-codex-dispatch`; **Verifier:** Claude
