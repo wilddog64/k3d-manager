@@ -1,6 +1,6 @@
 # t-rex waiting page, child B3b: what Claude and the agent said, in brief
 
-**Status:** APPROVED, rev 2 — 2026-12-19 (Claude); Neon's blind review of rev 1 (READY WITH FIXES) folded in (`docs/reviews/2026-12-19-trex-page-child-b3b-neon.md`)
+**Status:** LANDED — 45e53cd4 (auto: land 2026-12-19; verify pending); , rev 2 — 2026-12-19 (Claude); Neon's blind review of rev 1 (READY WITH FIXES) folded in (`docs/reviews/2026-12-19-trex-page-child-b3b-neon.md`)
 **Parent:** `docs/plans/t-rex-waiting-page.md` (agent rows; enabling work; no release slot)
 **Repo / branch:** `k3d-manager`, `k3d-manager-v1.51.0`; base = that branch's head **after child B3 has landed** (both change `bin/k3dm-trex-source`)
 **Worker:** Luna via `bin/k3dm-codex-dispatch`; **Verifier:** Claude
