@@ -141,7 +141,7 @@ Decided (operator, same day): "I actually like both: one for web cnsole, the oth
 
 | Where t-rex runs | What "Open terminal" does |
 |---|---|
-| Browser | Opens the web console in a new tab; the page itself contains no shell |
+| Browser | Opens a one-time window for that one command (2026-12-20, see "One-time window" below; before: the web console in a new tab); the page itself contains no shell |
 | Terminal app (the TUI, over ssh or locally) | t-rex steps aside and starts the operator's own shell in the same window, with the command shown above the prompt; `exit` returns to t-rex |
 
 - The TUI needs no extra login, because the operator is already logged in to that machine, and no multiplexer: one shell at a time, nothing kept running. It does not use the v0.0.2 pane server and does not settle dtach or tmux.
@@ -181,6 +181,15 @@ Rules:
   - **A sudoers entry without a password:** no prompt and no handover, so any agent running as the operator can run it at any time. Only for harmless, read-only commands: exact path and arguments, no wildcards, root-owned file in a root-owned directory. Each entry is the operator's decision and is installed by the operator.
 
 Part of child E (terminal app) and, for the browser, after web console part B.
+
+**One-time window (operator, 2026-12-20):** "I like a one off popup terminal window to run command rather than open a permanent one". So in the browser:
+
+- "Run once" replaces "Open terminal" on a card whose command is on the fixed list. It opens a small separate window that is attached to that one held command, not to a shell.
+- When the command ends, the window closes and the card shows whether it worked (exit code only). Closing or cancelling the window ends the command; the card stays open.
+- The window belongs to the web console with its own login (Cloudflare Access, then TOTP), not to the t-rex page. The rules above stay: the command comes from the list entry, 30 minutes at most, no output recorded.
+- A command that is not on the list keeps "Copy command" only.
+- To find out before the spec: whether an iPhone opens it as a window or as a tab, and whether the login can be short enough for a window like this.
+- The mock-up simulates it and has no password field.
 
 ## Promote state on every pipeline (operator, 2026-12-18)
 

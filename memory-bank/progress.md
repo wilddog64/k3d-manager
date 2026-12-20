@@ -416,3 +416,5 @@
 - 2026-12-20 10:28 PST (Claude): adversary-checks PR #6 merged by the operator (8353100); v0.1.0 tagged and released; m4's checkout on main. Branch v0.1.0 still exists next to the tag: push tags as refs/tags/...
 - 2026-12-20 10:29 PST (Claude): operator lowered the Luna-stops bug to P3; no open P0/P1 left that blocks v1.51.0. NOT pushed yet: CI of PR #174 is running.
 - 2026-12-20 10:30 PST (Claude): secret scan of all 640 release commits (gitleaks 8.30.1, values hidden; operator tapped "Yes, scan all 640"): 3 hits, all false alarms (a key exchange method's name in a log sample; made-up keys in test_trex_error_lines.py).
+- 2026-12-20 10:32 PST (Claude): operator wants a one-time pop-up window for a terminal job, not a permanent terminal: plan and mock-up changed. Copilot's three open comments on PR #174 checked: TLS leak disproved (0 of 50 sockets open), two valid (spec 2026-12-20-hub-dns-repair-after-a-failed-read..., Neon reviewing).
+- 2026-12-20 10:36 PST (Claude): CP-E1 approved; Luna builds hub-dns-read-luna (last fix before the merge of PR #174).

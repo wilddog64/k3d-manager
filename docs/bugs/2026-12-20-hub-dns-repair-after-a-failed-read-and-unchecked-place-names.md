@@ -6,9 +6,9 @@
 **Introduced by:** `19e08d75` (DNS repair), t-rex page child B1 (place names); both unreleased (v1.51.0)
 **Should have been caught by:** review
 **Introducing change reviewed:** yes (Neon)
-**Waiting on:** review
-**Intent approved:** pending
-**Intent approval words:** pending
+**Waiting on:** fix running
+**Intent approved:** operator, 2026-12-20
+**Intent approval words:** "Approve" (operator, 2026-12-20, tapped on a question card that held CP-E1 in full: "Do you approve this check, so Luna can fix the two small errors before v1.51.0 is merged?")
 **Repo / branch:** `k3d-manager`, `k3d-manager-v1.51.0`
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch`; **Verifier:** Claude
 **Found by:** Copilot, PR #174, threads 4993701974 and 4992967077
@@ -23,6 +23,10 @@
 
 Proof of outside behaviour (m4, 2026-12-20, kubectl client v1.37.4): `kubectl create configmap x --dry-run=client -o jsonpath='{.data.NodeHosts}'` prints nothing and ends with
 code 0, so a missing key is not an error; a read that fails ends with another code.
+
+Neon's blind review (READY WITH FIXES, `docs/reviews/2026-12-20-hub-dns-read-and-place-names-neon.md`) is folded in: the `\r` case proved nothing, and the ssh case now runs through `collect`.
+Three other writers of `NodeHosts` ignore a failed read in the same way: `bin/cluster-refresh:249`, `bin/cluster-up:360` and `:1459` (pre-existing, not in this fix; captured as
+`docs/bugs/2026-12-20-cluster-up-and-refresh-drop-dns-names-after-a-failed-read.md`).
 
 ## Change
 
@@ -43,9 +47,11 @@ code 0, so a missing key is not an error; a read that fails ends with another co
 1. `hub_host_ip.bats`, "host NodeHosts is not patched when it cannot be read": `get` returns 1, `patch` and `rollout` return 0. Code 0, the warning is shown, the log holds no `patch` and no `rollout restart`.
    The same function in a shell with `set -e` runs on after the call.
 2. `hub_host_ip.bats`, "host NodeHosts that is empty is still patched": `get` returns 0 with nothing; one patch whose value is exactly `203.0.113.10 host.k3d.internal`.
-3. The existing test "warns but succeeds without address or after patch failure" returns 1 for every kubectl call. Its second half must let `get` succeed, so that it still tests the failed patch.
-4. `test_trex_projects.py`, `test_place_names_are_checked`: `_places` with `-oProxyCommand=x`, `-v`, an empty field, `a b`, `a;b`, `user@host`, a name with a line feed inside the pattern's reach (`re.match` with `$` would take it: call the check
-   through a row built from `"host\r"`) gives `({}, False)`; `kgi-vm`, `hub`, `m4.local` are kept.
+3. The existing test "host NodeHosts warns but succeeds without address or after patch failure" returns 1 for every kubectl call. Its second half must let `get` succeed, so that it still tests the failed patch.
+4. `test_trex_projects.py`, `test_place_names_are_checked`: `_places` with `-oProxyCommand=x`, `-v`, an empty field, `a b`, `a;b`, `user@host`, `host\t`, `host\x1b` (as real characters) gives
+   `({}, False)`; `kgi-vm`, `hub`, `m4.local` are kept. Not `\r` or `\n`: `splitlines()` cuts the row there before the check.
+5. `test_trex_projects.py`, `test_a_place_name_with_a_hyphen_never_reaches_ssh`: through `collect` (as the test at line 207), `places="demo|-oProxyCommand=x|demo-host\n"`: no `ssh` call, the promote state
+   of `demo` is `unknown`. The same with `kgi-vm`: exactly one `ssh` call.
 
 Deliberate breaks, each must turn a test red: read failure ignored again; empty value treated as a failed read; the name check removed; `fullmatch` replaced by `match` without an end.
 
