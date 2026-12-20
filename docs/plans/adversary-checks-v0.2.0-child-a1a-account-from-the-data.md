@@ -27,6 +27,7 @@ Three behaviours: `Scope` requires `account`; the account is a required, checked
 | `adversary_checks/cli.py` | passes it on |
 | `tests/test_scope.py`, `tests/test_cli.py`, `tests/test_github_read.py`, `tests/test_agent_files.py` | made-up lists; the argument; the new refusal test |
 | `tests/fixtures/targets-example.toml` | new, made-up content |
+| `tests/test_host_posture.py` | `account` added to its inline made-up lists only (spec omission found at verification, Claude, 2026-12-20: `Scope` now requires the key) |
 
 ## Contract readers
 

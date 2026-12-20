@@ -1,4 +1,4 @@
-# Neon review brief: /ask wrapper path-word spellings (v1.52.0 batch B1)
+# Neon review brief: /ask wrapper path-word spellings (v1.52.0 batch B1), rev 2
 
 **Status:** review brief, 2026-12-20
 **Repo / branch:** `k3d-manager`, `k3d-manager-v1.52.0`, read only
@@ -13,6 +13,8 @@ Review `docs/plans/fix-ask-bash-path-word-spellings.md` against `bin/k3dm-ask-ba
 Look for: another spelling that still hides a path after the new check (try to find one, and say which rule misses it); a command /ask agents need that the new rule refuses; a must_not that stays green on its named mutant; a bash 3.2 problem; anything a worker cannot do without guessing.
 
 Answer: a verdict (READY, READY WITH FIXES, NOT READY), then blocking and non-blocking findings, each with file:line and a proposed fix. At most 500 words.
+
+This is rev 2 after your rev 1 review (NOT READY). Check that each of your rev 1 findings is closed, and try again to find a spelling that hides a path.
 
 ## Files
 
