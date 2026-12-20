@@ -1,12 +1,12 @@
 # t-rex: "spawn failed" hides why a pane could not start; seen once on GitHub's Mac, cause unknown
 
-**Status:** OPEN — found 2026-12-19 (Claude, t-rex CI); fix spec rev 1 for the missing reason, cause still unknown
+**Status:** LANDED — t-rex `c5772262` (Luna; verified by Claude 2026-12-19: full suite green, new test red without the line and on breaks SF-a to SF-d). Open: the cause on GitHub's Mac, to be read from this log line when it happens again
 **Priority:** P2 (proposed; a pane can fail to start with no trace of the reason, and 2b-1a's three green CI runs wait for it)
 **Severity:** Medium
 **Introduced by:** pre-existing (v0.0.2 child A1b-1, `b7af761`)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** fix running — since 2026-12-19
+**Waiting on:** investigation — since 2026-12-19
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project t-rex --branch v0.0.2`; **Verifier:** Claude
 **Intent approval words:** "yes" (operator, 2026-12-19, to "Do you approve Luna making t-rex write the real reason to its log when a pane can't start, while the user still sees the short message and no private value reaches the log?"; SF-E1)
