@@ -1,6 +1,6 @@
 # shopping-cart-infra: External Secrets gives `argocd-secret` two labels that differ from the Argo CD chart
 
-**Status:** OPEN — 2026-12-19 (Claude); spec rev 1, waits for the operator's approval
+**Status:** OPEN — 2026-12-19 (Claude); spec rev 1, approved 2026-12-20, with Luna
 **Priority:** P2 (proposed; blocks the next Argo CD update on the hub)
 **Severity:** Medium
 **Parent:** `docs/bugs/2026-12-19-argocd-upgrade-stops-on-field-conflicts-after-applying.md`, part A step 3 (part B landed `f3b5db96`)
@@ -8,7 +8,9 @@
 **Introduced by:** pre-existing
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-19
+**Waiting on:** fix running — since 2026-12-20
+**Intent approved:** operator, 2026-12-20
+**Intent approval words:** "yes" (2026-12-20), to the question: "Do you approve Luna changing these two labels in `shopping-cart-infra`, so that both programs write the same labels and nothing about the secret's content changes?" (SL-E1)
 **Repo:** `wilddog64/shopping-cart-infra` (public, default branch `main`), branch `fix/argocd-secret-labels` from `origin/main` `421be49`, made and pushed by Claude before the dispatch
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch start --repo … --branch fix/argocd-secret-labels`; **Verifier:** Claude
 **Prior art:** the parent; its capture `docs/captures/2026-12-19-argocd-field-conflict-trial/README.md`
