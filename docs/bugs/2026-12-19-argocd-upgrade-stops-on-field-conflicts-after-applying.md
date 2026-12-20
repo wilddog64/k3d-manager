@@ -1,6 +1,6 @@
 # `make argocd-upgrade` reports failure on two field conflicts, after most of the upgrade is already applied
 
-**Status:** OPEN — 2026-12-19 (Claude); fix spec rev 1, proven on a throwaway cluster, not reviewed yet
+**Status:** OPEN — 2026-12-19 (Claude); fix spec rev 2, proven on a throwaway cluster, Neon's review folded in (`docs/reviews/2026-12-19-argocd-field-conflicts-neon.md`), intents not approved
 **Priority:** P2 (proposed)
 **Severity:** Medium
 **Introduced by:** pre-existing
@@ -33,26 +33,72 @@
 
 `docs/captures/2026-12-19-argocd-field-conflict-trial/README.md`: failure and repair on a throwaway cluster.
 
-## Fix, part A: one value for each field (two repositories)
+## Fix, part A: one value for each field (two repositories, in this order)
 
-1. `shopping-cart-infra`, `argocd/config/argocd-secret.yaml`: template labels `app.kubernetes.io/instance: argocd` and `app.kubernetes.io/component: server`, as the chart sets them.
-2. `shopping-cart-infra`: delete `argocd/config/argocd-rbac-cm.yaml` and its line in `docs/architecture.md`. The chart values of this repository hold the policy, with the Hermes lines.
-3. `bin/cluster-up:1587-1591`: no longer apply `argocd-rbac-cm.yaml`. `argocd-cm.yaml` stays.
-4. A test compares the two labels in the External Secret with the chart's when the other checkout is present, and checks that `cluster-up` does not write `argocd-rbac-cm`.
+1. `bin/cluster-up:1587-1591`: no longer apply `argocd-rbac-cm.yaml`; correct the comment. `argocd-cm.yaml` and the patch after it stay: the hub showed no conflict on `argocd-cm`, the patch sets the chart's URL and login settings, and the check in part B finds a later difference.
+2. Only when 1 is on the hub: `shopping-cart-infra` deletes `argocd/config/argocd-rbac-cm.yaml` and its line in `docs/architecture.md` (older scripts read the file). Our chart values hold the policy, with the Hermes lines.
+3. `shopping-cart-infra`, `argocd/config/argocd-secret.yaml`: template labels `app.kubernetes.io/instance: argocd` and `app.kubernetes.io/component: server`, as the chart sets them. The same file is used by `hub_recovery.sh:172` and `bin/hub-new:57,144`, which need no change.
 
-## Fix, part B: `argocd_upgrade` (`scripts/plugins/argocd.sh:413-500`)
+Steps 2 and 3 follow the spec and branch rules of that repository. Luna's task is step 1 and part B.
 
-1. **Look before changing.** Before the upgrade and in `--dry-run`: render with the same arguments as the real upgrade, pass it on standard input to `kubectl apply --server-side --dry-run=server --field-manager=helm -f -`. On a conflict: stop, change nothing, name object, field and owner. Any other error of this step also stops.
-2. **A failed release can be repaired.** Accept the state `failed` when an earlier revision is `deployed`. `already at` must not end the command while the release is `failed`.
-3. **Honest message after a Helm error.** Read the images of the five parts and say which version runs. The rollback hint names the last `deployed` revision, comes last, and says that it brings back the older version.
-4. No `--force-conflicts`, no `--take-ownership`.
+## Fix, part B: `scripts/plugins/argocd.sh`
 
-## Live repair on the hub (operator, after A and B are on the hub; each step asked separately)
+1. **Shared values helper.** Take the rendering of `values.yaml.tmpl` out of `_argocd_helm_deploy_release` into one function: file from `mktemp`, mode 0600, the same list of allowed variables for `envsubst` as today (without the list, `$oidc` would be lost). Every caller removes the file on every way out; no `trap … RETURN`.
+2. **Look before changing**, `_argocd_upgrade_trial_apply`, in `--dry-run` and before every real upgrade:
+   - `_helm template "$release" "$ARGOCD_HELM_CHART_REF" -n "$namespace" --version "$target" --is-upgrade --no-hooks` with the same `--set-string` values, image tag and values file as the upgrade; plus `--api-versions monitoring.coreos.com/v1` when the CRD `servicemonitors.monitoring.coreos.com` exists. Into a second 0600 temporary file. Its exit code is checked by itself; an empty result is an error.
+   - `_kubectl --no-exit -n "$namespace" apply --server-side --dry-run=server --field-manager=helm -f <file>`.
+   - Conflict or any other error: end with 1 before the upgrade. Print only `kubectl`'s error text, without its advice to use `--force-conflicts`. Never print the rendered chart or put it in the snapshot folder: it contains Secret objects.
+3. **Repair a failed release.**
+   - Read `helm history "$release" -n "$namespace" -o json`. No answer, no valid JSON or an empty list: refuse.
+   - Accept only the state `deployed`, or `failed` when the history has a `deployed` revision. Refuse every other state, and any history entry that is `pending-*` or `uninstalling`.
+   - `revision` and `previous` come from the newest `deployed` entry of the history (today: from the newest entry, which is the failed one). They go into `metadata.json` and every rollback hint.
+   - `already at` ends the command only when the state is `deployed`.
+   - When repairing, print the applications that are not `Synced` and `Healthy` before the upgrade: the check afterwards does not count them as worse.
+4. **Honest message after a Helm error.** Read the images of the five parts. Say "Helm reported an error, but <n> of 5 parts already run <version>", or that the images could not be read. Then: "fix the cause and run the command again". The rollback hint comes last and names the version that it brings back.
+5. No `--force-conflicts`, `--take-ownership` or `--force`.
 
-1. Apply the corrected External Secret; wait until the labels of `argocd-secret` have changed.
-2. Apply the policy once more with `kubectl apply`, now with the chart's text, so that the old owner holds the same value.
+## Files (Luna)
+
+| File | Change |
+|---|---|
+| `scripts/plugins/argocd.sh` | part B |
+| `bin/cluster-up` | part A, step 1 |
+| `scripts/tests/plugins/argocd_upgrade.bats` | tests below |
+| `scripts/tests/bin/cluster_up_argocd_policy.bats` | new, test 10 |
+| `docs/howto/hub-argocd-upgrade.md` | the check, the repair, the new message |
+
+## Tests
+
+The stub for `kubectl apply` answers with the conflict text of `docs/captures/2026-12-19-argocd-field-conflict-trial/README.md`; `helm history` with the shape recorded there. Non-final `[[ ]]` end with `|| false`.
+
+1. A conflict stops the real upgrade: exit 1, no `helm upgrade` call, object, field and owner in the output, no `--force-conflicts` in it.
+2. The same with `--dry-run`.
+3. `helm template` fails, gives nothing, or `kubectl` fails without a conflict: exit 1, no `helm upgrade`, no line of the rendered chart (canary) in the output or the snapshot folder, no temporary file left.
+4. The arguments of the trial apply: all flags of B2; the values file holds `$oidc.keycloak.clientSecret`; with and without the CRD.
+5. State `failed`, same chart, wanted image already running: `helm upgrade` is called and the command ends well (control: state `deployed` ends with `already at`).
+6. `failed` without an earlier `deployed`; `pending-upgrade`, `pending-install`, `pending-rollback`, `uninstalling`, `uninstalled`, `superseded`, `unknown`; a `pending-upgrade` entry in the history; history fails, is empty or no JSON: refused, no `helm upgrade`.
+7. State `failed` at revision 5 with 4 `deployed`: `metadata.json` and the hint name 4; `previous` is the chart of revision 4.
+8. Helm fails with five, two and no parts on the wanted version, and with unreadable images: the message says so, and the rollback hint is the last line.
+9. The existing test "dry run snapshots baseline without upgrade or apply" keeps its meaning: no `helm upgrade`, no `kubectl apply` without `--dry-run=server`, and one with it.
+10. `bin/cluster-up` does not name `argocd-rbac-cm.yaml` and still applies `argocd-cm.yaml`.
+
+Mutants for the verifier: FC-a trial apply left out of the real upgrade (1); FC-b left out of the dry run (2); FC-c exit code of `helm template` ignored (3); FC-d `--dry-run=server` dropped (9); FC-e `--no-hooks`, `--is-upgrade`, `-n` or the field manager dropped (4, one each); FC-f `already at` not tied to `deployed` (5); FC-g earlier `deployed` not required (6); FC-h `pending-*` in the history accepted (6); FC-i revision from the failed entry (7); FC-j fixed text "0 of 5" (8); FC-k `--force-conflicts` added (1 or 4).
+
+## Contract readers
+
+- `argocd/config/argocd-rbac-cm.yaml`: read only by `bin/cluster-up:1591`.
+- `argocd/config/argocd-secret.yaml`: `scripts/plugins/hub_recovery.sh:172`, `bin/hub-new:57,144`.
+- `_argocd_helm_deploy_release`: `argocd_upgrade` and `deploy_argocd`; what a first install does stays as it is.
+- `metadata.json`: written by `argocd_upgrade`; nothing in the repository reads it.
+
+## Live repair on the hub (operator; each step asked separately; after part A step 1 and part B are on the hub)
+
+1. Update `shopping-cart-infra` on m5 and apply the corrected External Secret; wait until `argocd-secret` carries the two new labels. Read labels only, never data.
+2. Give the policy its one value: render the ConfigMap `argocd-rbac-cm` with `helm template` from the chart and our values, and pass only this object to `kubectl apply -n cicd -f -`. Exact command in the how-to, tried on the throwaway cluster first.
 3. `make argocd-upgrade DRY_RUN=1`: no conflict. Then `make argocd-upgrade`: release `deployed`, still v3.5.13.
 4. Log in through Keycloak once; Hermes reads the applications.
+
+If External Secrets or the policy step run again in between, they write the same values.
 
 ## Acceptance
 
@@ -62,6 +108,8 @@ must:
     text: A conflict is found before anything changes, with object, field and owner.
   - id: M2
     text: A release left failed by such a conflict is repaired by running the command again.
+  - id: M3
+    text: A new hub gets the access rules from one place only, with the Hermes lines.
 must_not:
   - id: N1
     text: The upgrade changes the cluster when the trial apply reports a conflict or fails.
@@ -70,11 +118,11 @@ must_not:
     text: After a Helm error the command advises a rollback without saying what runs.
     red_on_prefix: test of the message, red on the code before the fix
   - id: N3
-    text: The command forces ownership, or accepts a failed release that was never deployed.
-    red_on_prefix: mutants that add --force-conflicts and that drop the check of the earlier revision
+    text: The command forces ownership, accepts a release in an unclear state, or prints the rendered chart.
+    red_on_prefix: mutants FC-g, FC-h and FC-k red on tests 1, 4 and 6; canary in test 3
 evidence:
   - id: FC-E1
-    proves: [M1, M2, N1, N2, N3]
+    proves: [M1, M2, M3, N1, N2, N3]
     kind: offline
     how: "unit tests red on the old code, mutants, and trial.sh on a throwaway cluster with the fixed command, by Claude"
     intent: "Claude shows on a throwaway cluster that the upgrade command finds a conflict before it changes anything, and repairs an upgrade that was left half finished."
