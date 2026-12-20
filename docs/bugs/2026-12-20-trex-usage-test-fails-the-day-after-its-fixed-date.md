@@ -1,12 +1,11 @@
 # The t-rex usage test fails from the day after its fixed date
 
-**Status:** OPEN — 2026-12-20 (Claude); fix in the same commit, GitHub run open
+**Status:** LANDED — t-rex@416a762b on `v0.0.2`, 2026-12-20 (Claude); GitHub green on later commits that contain it (runs 50629073133 and 50642651000, Linux and macOS)
 **Priority:** P2 (it blocks the v1.51.0 pull request)
 **Severity:** Low (test only)
 **Introduced by:** `6ec5e81e`
 **Should have been caught by:** review
 **Introducing change reviewed:** yes (Neon)
-**Waiting on:** scheduled run — since 2026-12-20
 **Prior art:** none by file name; find-similar-docs has no credential on m4
 
 ## What happened
