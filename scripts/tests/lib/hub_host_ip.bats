@@ -129,11 +129,57 @@ EOF
   [ "$(grep -oE 'host\.k3d\.internal' "$BATS_TEST_TMPDIR/patched-nodes" | wc -l | tr -d ' ')" -eq 1 ]
 }
 
+@test "host NodeHosts is not patched when it cannot be read" {
+  local calls="$BATS_TEST_TMPDIR/nodehosts.log"
+  : > "$calls"
+  docker() { printf 'Name: host.docker.internal\nAddress: 203.0.113.10\n'; }
+  kubectl() {
+    printf '%s\n' "$*" >> "$calls"
+    case "$*" in *'get configmap coredns'*) return 1 ;; *) return 0 ;; esac
+  }
+  _warn() { printf '%s\n' "$*" >&2; }
+  run_with_errexit() { set -e; _hub_ensure_host_k3d_internal k3d-k3d-cluster; printf continued; }
+  run run_with_errexit
+  [ "$status" -eq 0 ]
+  [[ "$output" == *'Could not read CoreDNS NodeHosts — patch skipped'* ]] || false
+  [[ "$output" == *continued ]] || false
+  run grep -E 'patch configmap|rollout restart' "$calls"
+  [ "$status" -eq 1 ]
+}
+
+@test "host NodeHosts that is empty is still patched" {
+  NODEHOSTS=''
+  local calls="$BATS_TEST_TMPDIR/nodehosts.log"
+  : > "$calls"
+  docker() { printf 'Name: host.docker.internal\nAddress: 203.0.113.10\n'; }
+  kubectl() {
+    printf '%s\n' "$*" >> "$calls"
+    case "$*" in
+      *'get configmap coredns'*) return 0 ;;
+      *'patch configmap coredns'*)
+        while [[ $# -gt 0 ]]; do
+          if [[ "$1" == "-p" ]]; then printf '%s' "$2" | jq -r '.data.NodeHosts' > "$BATS_TEST_TMPDIR/patched-nodes"; break; fi
+          shift
+        done
+        return 0
+        ;;
+      *) return 0 ;;
+    esac
+  }
+  _warn() { printf '%s\n' "$*" >&2; }
+  _hub_ensure_host_k3d_internal k3d-k3d-cluster
+  [ "$(grep -cE 'patch configmap coredns' "$calls")" -eq 1 ]
+  [ "$(cat "$BATS_TEST_TMPDIR/patched-nodes")" = '203.0.113.10 host.k3d.internal' ]
+}
+
 @test "host NodeHosts warns but succeeds without address or after patch failure" {
   local calls="$BATS_TEST_TMPDIR/nodehosts.log"
   : > "$calls"
   docker() { return 1; }
-  kubectl() { printf '%s\n' "$*" >> "$calls"; return 1; }
+  kubectl() {
+    printf '%s\n' "$*" >> "$calls"
+    case "$*" in *'get configmap coredns'*) return 0 ;; *) return 1 ;; esac
+  }
   _warn() { printf '%s\n' "$*" >&2; }
   run _hub_ensure_host_k3d_internal k3d-k3d-cluster
   [ "$status" -eq 0 ]

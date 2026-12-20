@@ -10,13 +10,21 @@ function _hub_docker_host_ip() {
 }
 
 function _hub_ensure_host_k3d_internal() {
-  local hub_context="$1" host_ip existing new_nodes patch_json
+  local hub_context="$1" host_ip existing new_nodes patch_json read_status
   host_ip="$(_hub_docker_host_ip)"
   if [[ -z "${host_ip}" ]]; then
     _warn "[hub-host-ip] Could not detect host IP from host.docker.internal — CoreDNS patch skipped"
     return 0
   fi
-  existing="$(kubectl get configmap coredns -n kube-system --context "${hub_context}" -o jsonpath='{.data.NodeHosts}' 2>/dev/null || true)"
+  if existing="$(kubectl get configmap coredns -n kube-system --context "${hub_context}" -o jsonpath='{.data.NodeHosts}' 2>/dev/null)"; then
+    read_status=0
+  else
+    read_status=$?
+  fi
+  if [[ "${read_status}" -ne 0 ]]; then
+    _warn "[hub-host-ip] Could not read CoreDNS NodeHosts — patch skipped"
+    return 0
+  fi
   if printf '%s\n' "${existing}" | grep -Fx "${host_ip} host.k3d.internal" >/dev/null; then
     return 0
   fi

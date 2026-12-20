@@ -333,6 +333,32 @@ def test_unreadable_place_is_unknown(world_factory):
         assert row["promote"]["state"] == "unknown" and row["places"][0]["ahead"] is None, (commit, revcount, row)
 
 
+def test_place_names_are_checked(world_factory):
+    import trex_projects as tp
+
+    w = world_factory(names=("demo", "kgi", "hub", "m4"))
+    for place in ("-oProxyCommand=x", "-v", "", "a b", "a;b", "user@host", "host\t", "host\x1b"):
+        w["places"].write_text(f"demo|{place}|demo-host\n")
+        assert tp._places(w["places"], {"demo"}) == ({}, False), repr(place)
+    w["places"].write_text("demo|kgi-vm|demo-host\nkgi|hub|hub-ref\nhub|m4.local|hub-ref\n")
+    rows, ok = tp._places(w["places"], {"demo", "kgi", "hub", "m4"})
+    assert ok and rows == {"demo": ("kgi-vm", "demo-host"), "kgi": ("hub", "hub-ref"),
+                          "hub": ("m4.local", "hub-ref")}
+
+
+def test_a_place_name_with_a_hyphen_never_reaches_ssh(world_factory):
+    w = world_factory(places="demo|-oProxyCommand=x|demo-host\n")
+    row = by_name(run(w))["demo"]
+    assert row["promote"]["state"] == "unknown"
+    assert w["runner"].count("ssh") == 0
+    w = world_factory(places="demo|kgi-vm|demo-host\n")
+    put_refs(w, "demo", (SHA_B, "refs/heads/main"), (SHA_A, "refs/heads/deploy/demo"))
+    w["runner"].ahead_counts[(SHA_A, SHA_B)] = 1
+    row = by_name(run(w))["demo"]
+    assert row["promote"]["state"] == "ready"
+    assert w["runner"].count("ssh") == 1
+
+
 def test_nothing_and_not_used(world_factory):
     w = world_factory(places="demo|hub|hub-ref\n")
     put_refs(w, "demo", (SHA_A, "refs/heads/main"), (SHA_A, "refs/heads/deploy/hub"))

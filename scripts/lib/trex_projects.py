@@ -189,6 +189,8 @@ def _places(path, names):
             fields = line.split("|")
             if len(fields) != 3 or fields[2] not in ("hub-ref", "demo-host") or fields[0] not in names or fields[0] in rows:
                 raise ValueError
+            if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", fields[1]):
+                raise ValueError
             rows[fields[0]] = (fields[1], fields[2])
         return rows, True
     except (OSError, UnicodeError, ValueError):
