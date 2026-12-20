@@ -21,7 +21,7 @@
 8. **v1.51.0 other:** promote 3a live check (operator reinstalls the promote authority); verify/land `codex-token-refresh-luna`; Dependabot #170 (security first), #167, #158; no release PR yet.
 
 - **Dispatches to close:** `review-adc-slice3-rev2-neon` (the other three closed 12-18). Neon review owed on `d799732e`, `3beb2a3e`, `b304861d`, `636959a9`.
-- **Owed / carried:** mention once, with one link: user API token `wcb-capture-readonly` (https://dash.cloudflare.com/profile/api-tokens, expires 12-23). Remind 12-28..31 to turn off automatic Copilot review. claude-tello: create copilot-instructions.md when it starts; branch protection on main unanswered. tax-returns Phase 0 PASSED 12-18, Phase 1 roadmap 12-21. Garage: router hardening and IoT network before the blaQ arrives. Zero-trust step 2 spec.
+- **Owed / carried:** Remind 12-28..31 to turn off automatic Copilot review. claude-tello: create copilot-instructions.md when it starts; branch protection on main unanswered. tax-returns Phase 0 PASSED 12-18, Phase 1 roadmap 12-21. Garage: router hardening and IoT network before the blaQ arrives. Zero-trust step 2 spec.
 - **Standing facts:** earlier handoffs in `memory-bank/archive/activeContext-2026-12-18.md`; the hook loads only this section (at most 9000 chars). kgi-vm: deployer SA, no exec, no access to `demo-edge`. Evidence: `~/.local/share/k3d-manager/evidence/2026-12-18-*`.
 
 ## Dispatcher task closeout (standing workflow)

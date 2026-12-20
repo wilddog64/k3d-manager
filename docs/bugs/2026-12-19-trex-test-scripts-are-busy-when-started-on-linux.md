@@ -1,12 +1,11 @@
 # t-rex: on Linux a test sometimes can't start the script it has just written
 
-**Status:** OPEN — rev 1, 2026-12-19 (Claude); cause proven, fix not started
+**Status:** LANDED — t-rex@698093f on `v0.0.2`, 2026-12-20 (Luna; Claude: Linux container 20 of 20 red before, 0 of 20 after, full suite on m4); three green GitHub runs in a row on that commit (run 50629073133, attempts 1 to 3)
 **Priority:** P2 (proposed; test only, but it turns a GitHub run red by chance, and 2b-1c's three green runs wait for it)
 **Severity:** Low
 **Introduced by:** pre-existing (t-rex `b92ed09`, v0.0.1)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-12-20
 **Intent approved:** operator, 2026-12-20
 **Intent approval words:** "approved" (2026-12-20, to "Do you approve the t-rex one (TB-E1), so Luna can change how its tests write their small scripts?", the intent shown in full above it)
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`

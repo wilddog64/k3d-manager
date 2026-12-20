@@ -64,7 +64,8 @@ own step, after some runs have shown how often it reports a harmless change.
      repository with another owner in the answer is an error. A repository without branches is fine.
    - **This Mac:** every checkout and linked worktree (a `.git` folder or file) found up to five levels below `~/src/gitrepo`.
      Inside a checkout every depth is read, except in `.git`; a checkout inside a
-     checkout is its own entry. Also files git ignores. A file is hashed as git does (`blob <size>`, a zero byte, content,
+     checkout is its own entry, at any depth. Which paths count is decided with the path from the outermost checkout, so a
+     `.git` put into `.claude/` hides nothing (added 2026-12-20 after Claude's probe). Also files git ignores. A file is hashed as git does (`blob <size>`, a zero byte, content,
      sha1), read in pieces, opened with `O_NOFOLLOW | O_NONBLOCK` and only when it is a regular file. The number of bytes read
      must equal the size, else it is unreadable.
    - **Name of a checkout:** the address of `remote "origin"`, read as text; git is not started. `.git` may be a folder, or a small
