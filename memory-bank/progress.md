@@ -328,3 +328,4 @@
 - 2026-12-19 18:29 PST — Operator approved SF-E1 ("yes"): Luna makes t-rex log why a pane cannot start (trex-spawn-failed-reason-luna). 2b-1a stays without its three green CI runs until then.
 - 2026-12-19 18:32 PST — Argocd field conflict spec rev 2 (Neon READY WITH FIXES folded in; intents FC-E1/E2 to ask). Operator approved "brew upgrade node" on m4 (Homebrew 18:09 update broke Node: simdutf 39 -> 40) and repair r8 in Slack. t-rex log change runs as trex-spawn-failed-reason-luna2 with K3DM_CODEX_BIN set to the native codex.
 - 2026-12-19 18:34 PST — t-rex spawn reason LANDED t-rex c5772262 (pushed, offline_tested); three GitHub runs in a row started for 2b-1a E2. Argocd preview fix verified by Claude (3 tests, both bash versions, red on old, 3 mutants); lands when Luna's full make test ends.
+- 2026-12-19 18:52 PST — Argocd preview fix LANDED 2c004193. Operator approved FC-E1 ("approved"): Luna builds argocd-field-conflicts-luna; live steps asked separately.

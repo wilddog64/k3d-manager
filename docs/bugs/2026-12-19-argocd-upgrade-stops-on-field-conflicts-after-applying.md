@@ -1,12 +1,16 @@
 # `make argocd-upgrade` reports failure on two field conflicts, after most of the upgrade is already applied
 
-**Status:** OPEN — 2026-12-19 (Claude); fix spec rev 2, proven on a throwaway cluster, Neon's review folded in (`docs/reviews/2026-12-19-argocd-field-conflicts-neon.md`), intents not approved
+**Status:** OPEN — 2026-12-19 (Claude); fix spec rev 2, proven on a throwaway cluster, Neon's review folded in (`docs/reviews/2026-12-19-argocd-field-conflicts-neon.md`), FC-E1 approved
 **Priority:** P2 (proposed)
 **Severity:** Medium
+**Branch:** `k3d-manager-v1.51.0`
+**Implementer:** Luna (part B and part A step 1); **Verifier:** Claude
+**Intent approval words:** "approved" (operator, 2026-12-19, to "Do you approve this check, so Luna can build the Helm repair: 'Claude shows on a throwaway cluster that the upgrade command finds a conflict before it changes anything, and repairs an upgrade that was left half finished'?"; FC-E1). FC-E2 and every live step are asked separately.
+**Intent approved:** operator, 2026-12-19
 **Introduced by:** pre-existing
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-19
+**Waiting on:** fix running — since 2026-12-19
 **Prior art:** `docs/issues/2026-06-29-argocd-helm-ssa-conflict-sso-cm.md` (same conflict on `argocd-rbac-cm`, found by name search) — known since June, not carried into `argocd_upgrade`
 
 ## Evidence (hub, operator's run on m5 read from the terminal; page probe from m4, every 2 to 3 s)

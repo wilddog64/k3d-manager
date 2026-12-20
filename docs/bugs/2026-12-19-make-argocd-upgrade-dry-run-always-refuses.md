@@ -1,11 +1,11 @@
 # `make argocd-upgrade DRY_RUN=1` always refuses: the shared dry run skips its reads
 
-**Status:** OPEN — found 2026-12-19 (operator, m5, before the hub's Argo CD patch); fix spec rev 1 (Claude)
+**Status:** LANDED — `2c004193` (Luna; verified by Claude 2026-12-19: three tests green in bash 5 and 3.2, red on the old Makefile, mutants M-a to M-c red)
 **Priority:** P2 (proposed; the documented preview never works, a direct command does)
 **Introduced by:** `d0c247dc` (v1.43.7)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
-**Waiting on:** fix running — since 2026-12-19
+**Waiting on:** live check — since 2026-12-19
 **Branch:** k3d-manager-v1.51.0
 **Implementer:** Luna; **Verifier:** Claude
 **Intent approval words:** "approved" (operator, 2026-12-19, to "Do you approve that check for the preview fix?", the check being: "Claude shows with tests that the make command for the ArgoCD upgrade preview works and that the preview can never start the real upgrade."; DR-E1)
