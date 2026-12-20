@@ -1,6 +1,6 @@
 # `make argocd-upgrade` reports failure on two field conflicts, after most of the upgrade is already applied
 
-**Status:** OPEN — 2026-12-19 (Claude); fix spec rev 2, proven on a throwaway cluster, Neon's review folded in (`docs/reviews/2026-12-19-argocd-field-conflicts-neon.md`), FC-E1 approved
+**Status:** LANDED — `f3b5db96` 2026-12-19 (part A step 1 and part B; Luna, three correction rounds; Claude's real trial on a throwaway cluster: conflict named with its owner, nothing changed, failed release repaired, second run good). Open: part A steps 2 and 3 in `shopping-cart-infra`, then the live repair (FC-E2). Fix spec rev 2, proven on a throwaway cluster, Neon's review folded in (`docs/reviews/2026-12-19-argocd-field-conflicts-neon.md`), FC-E1 approved
 **Priority:** P2 (proposed)
 **Severity:** Medium
 **Branch:** `k3d-manager-v1.51.0`
@@ -10,7 +10,7 @@
 **Introduced by:** pre-existing
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
-**Waiting on:** fix running — since 2026-12-19
+**Waiting on:** live check — since 2026-12-19
 **Prior art:** `docs/issues/2026-06-29-argocd-helm-ssa-conflict-sso-cm.md` (same conflict on `argocd-rbac-cm`, found by name search) — known since June, not carried into `argocd_upgrade`
 
 ## Evidence (hub, operator's run on m5 read from the terminal; page probe from m4, every 2 to 3 s)

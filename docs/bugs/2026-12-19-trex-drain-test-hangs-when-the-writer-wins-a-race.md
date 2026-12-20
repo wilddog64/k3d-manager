@@ -1,12 +1,11 @@
 # t-rex: a shutdown test can hang forever; it stopped a GitHub run for 81 minutes
 
-**Status:** LANDED — t-rex `d30ec4a2` (Luna; verified by Claude 2026-12-19: both tests pass with the 60 ms pause, old code hangs and fails; full suite and 40 repeats green; breaks a28b and a32 red). Open: three green CI runs in a row
+**Status:** VERIFIED — t-rex `d30ec4a2` (Luna; verified by Claude 2026-12-19: both tests pass with the 60 ms pause, old code hangs and fails; full suite and 40 repeats green; breaks a28b and a32 red). Three green CI runs in a row, run 50581074827
 **Priority:** P2 (proposed; test only, but one hang blocks CI until GitHub's 6 hour limit, and 2b-1a's three green CI runs wait for it)
 **Severity:** Low
 **Introduced by:** `c05014f` or an earlier commit of child 2b-1a (t-rex `v0.0.2`)
 **Should have been caught by:** review
 **Introducing change reviewed:** yes (Neon)
-**Waiting on:** scheduled run — since 2026-12-19
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project t-rex --branch v0.0.2`; **Verifier:** Claude
 **Intent approval words:** "yes" (operator, 2026-12-19, to "Do you approve Luna making this t-rex fix, so that the shutdown tests always finish, still catch a wrong time limit, and a GitHub run stops after 20 minutes at most?"; HT-E1)
