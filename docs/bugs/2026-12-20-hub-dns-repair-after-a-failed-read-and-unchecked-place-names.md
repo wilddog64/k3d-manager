@@ -1,12 +1,12 @@
 # A failed read can make the hub DNS repair drop other names; a place name can be read as an ssh option
 
-**Status:** OPEN
+**Status:** VERIFIED (offline, 2026-12-20; a failed read is not provoked on the live hub)
+**Fix commit:** `f47915d9b39f569dcd166f88f534368e107f930d`
 **Priority:** P2 (no failure seen; found in review of PR #174, fixed before its merge)
 **Severity:** Medium
 **Introduced by:** `19e08d75` (DNS repair), t-rex page child B1 (place names); both unreleased (v1.51.0)
 **Should have been caught by:** review
 **Introducing change reviewed:** yes (Neon)
-**Waiting on:** fix running
 **Intent approved:** operator, 2026-12-20
 **Intent approval words:** "Approve" (operator, 2026-12-20, tapped on a question card that held CP-E1 in full: "Do you approve this check, so Luna can fix the two small errors before v1.51.0 is merged?")
 **Repo / branch:** `k3d-manager`, `k3d-manager-v1.51.0`

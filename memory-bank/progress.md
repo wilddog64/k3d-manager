@@ -421,3 +421,4 @@
 - 2026-12-20 10:39 PST (Claude): read the reports of the July 2026 Hugging Face/OpenAI incident; operator said yes to an escape test for our agents: part 8 of adversary-checks v0.2.0 (after part 6). Not pushed yet.
 - 2026-12-20 10:43 PST (Claude): escape test settled: own GitHub page as the only outside address, no internet for Neon's commands.
 - 2026-12-20 10:48 PST (Claude): agent pages approved by the operator (hash 6b70aacf31b72e10e0609117313691753467ab69186a3bcbb0a1be246e631ad4); draft rule for fewer approvals: docs/plans/approval-by-exception.md, for the groom at 14:00.
+- 2026-12-20 11:07 PST (Claude): DNS read and place name fix landed (`f47915d9`), last code change before the merge of PR #174; three later Copilot findings recorded (two fixed, one disproved by measurement). Private draft repo `ai-communication` created for the operator.
