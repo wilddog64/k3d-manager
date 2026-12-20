@@ -1,7 +1,7 @@
 # A failed cluster job posts raw make output and a Python traceback to Slack
 
 **Status:** OPEN — captured, triaged 2026-12-13
-**Priority:** P2 (proposed)
+**Priority:** P2 — operator, 2026-12-20: "for those two reasons you provide let's keep this as P2" (the wrong failure analysis misleads, and the message shows internals: an environment variable, a local port, file paths)
 **Classified:** P3 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — differs from P2: "Slack output hygiene exposing tracebacks and filenames; no secrets leaked and cluster commands still function."
 **Introduced by:** pre-existing
 **Should have been caught by:** live check

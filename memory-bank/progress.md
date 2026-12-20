@@ -427,3 +427,4 @@
 - 2026-12-20 12:02 PST (Claude): A1 intents PN-E1..E3 approved ("approved"); Luna dispatched on adversary-checks v0.2.0; Neon classifies 71 bugs.
 - 2026-12-20 12:16 PST (Claude): Neon classified 71 bugs (67 agree); 3 raised to P2 and carried to v1.52.0 (48 P2 in the debt release).
 - 2026-12-20 12:27 PST (Claude): new program repo name changed device-check → security-check (operator).
+- 2026-12-20 12:30 PST (Claude): Slack make-output bug kept P2 by the operator (Neon said P3).
