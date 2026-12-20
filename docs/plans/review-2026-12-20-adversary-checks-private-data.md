@@ -8,7 +8,7 @@
 
 ## What to review
 
-The spec `docs/plans/adversary-checks-v0.2.0-child-a-private-data-outside-the-program.md` against the code it names. Change nothing, contact no host. Never write a name, hardware id or path from
+The spec `docs/plans/adversary-checks-v0.2.0-child-a1-no-private-names-in-the-program.md` against the code it names. Change nothing, contact no host. Never write a name, hardware id or path from
 `targets.toml` or `known-agent-files.toml` into the answer.
 
 1. Are the facts complete? Is there another place that reads a data file, writes a result, or holds the account or a Mac's name?
@@ -23,4 +23,4 @@ Answer: READY, READY WITH FIXES or NOT READY, then findings, blocking ones first
 
 ## Files
 
-- `docs/plans/adversary-checks-v0.2.0-child-a-private-data-outside-the-program.md`
+- `docs/plans/adversary-checks-v0.2.0-child-a1-no-private-names-in-the-program.md`
