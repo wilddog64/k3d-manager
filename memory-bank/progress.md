@@ -429,3 +429,4 @@
 - 2026-12-20 12:27 PST (Claude): new program repo name changed device-check → security-check (operator).
 - 2026-12-20 12:30 PST (Claude): Slack make-output bug kept P2 by the operator (Neon said P3).
 - 2026-12-20 14:17 PST (Claude): groom leftovers: Cloudflare as code → security track (by 2027-01-18); tw-stock price label P3 → tw-stock-demo v0.0.21.
+- 2026-12-20 14:52 PST (Claude): A1 split into A1a/A1b (operator), old dispatch abandoned; data lines on adversary-checks v0.2.0 3340163; A1a dispatched. t-rex A2 split into A2a-d (operator). v1.52.0 bug batches proposed (docs/grooming/2026-12-20-v1.52.0-bug-batches.md).

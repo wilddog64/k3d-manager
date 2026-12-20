@@ -1,7 +1,7 @@
 # Two more webhook timeout paths wait without a bound after killing the child
 
 **Status:** OPEN — captured, not triaged
-**Priority:** P3 (proposed; Neon classifies)
+**Priority:** P2 (Neon classified P2 on 2026-12-20, higher than the P3 proposed; the higher stands until the operator decides)
 **Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — differs from P3: "Unbounded wait after timeout can hang webhook job threads and leak child processes; workaround is restart."
 **Triage:** carry → v1.52.0 — Neon classified P2 and the higher priority stands until the operator decides (groom 2026-12-20, debt release)
 **Branch:** `k3d-manager-v1.52.0`

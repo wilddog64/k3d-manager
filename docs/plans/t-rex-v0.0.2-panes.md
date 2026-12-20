@@ -153,6 +153,12 @@ updates `README.md` and `CHANGELOG.md` for its own change; A2 bumps the version.
 README exception (Claude, 2026-12-12): A1b-2b-1a, A1b-2b-1b and A1b-2b-1c add protocol features with no command-line surface and write no
 README line. The rows child (A1b-2b-2) writes one README line for the whole live-updates feature.
 
+**A2 split (operator, 2026-12-20: "Approve 4 children (Recommended)"):** A2 held about 10 behaviours; the v1.51.0 retro allows at most 3 per build. Children, built in this order, each with its own spec, Neon review and intents:
+- **A2a** — `t-rex attach` starts or joins the one session; the cell widget draws one pane; keys go to it; detach and reattach; the terminal is restored (panic hook, signals); usage line.
+- **A2b** — split, focus, close, resize (`TIOCSWINSZ`, clamped).
+- **A2c** — settings file (prefix key, validated; twice = literal), key encoder for application cursor and keypad modes, byte 0x16 unchanged, bracketed-paste guard.
+- **A2d** — items view by `prefix i` (`q`/`Esc` back to panes), `sources.json` never blocks `attach`, Windows Terminal setup line, version `0.0.2`.
+
 ## Moved to v0.0.3: agent input (former child D; decision 4, operator 2026-12-11)
 
 Fable B1: an agent running as the user can connect to the UI socket (peer uid passes), read the token in

@@ -1,7 +1,8 @@
 # adversary-checks v0.2.0, child A1: no private name in the program
 
-**Status:** DISPATCHED — 2026-12-20; rev 2 after Neon's second review (READY WITH FIXES, all taken over)
+**Status:** SPLIT — 2026-12-20 (operator: "Discard and split (Recommended)") into [`…-child-a1a-account-from-the-data.md`](adversary-checks-v0.2.0-child-a1a-account-from-the-data.md) and [`…-child-a1b-name-guard-and-examples.md`](adversary-checks-v0.2.0-child-a1b-name-guard-and-examples.md); dispatch `adc-a1-names-luna` abandoned after three runs
 **Intent approved:** operator, 2026-12-20
+**guard_ignore filled:** operator, 2026-12-20: "Approve both (Recommended)", to two ordinary words that are also private repository names (the words stay in the private data file, not here); written into `known-agent-files.toml` by Claude in the worktree, with that approval.
 **Intent approval words:** "approved" (operator, 2026-12-20, to "Do you approve these three test points (PN-E1, PN-E2, PN-E3) for adversary-checks A1, so that Luna can start building?", with the three intents in full)
 **Priority:** security track
 **Project:** OOB, private repository `wilddog64/adversary-checks`, branch `v0.2.0` (from `main`)

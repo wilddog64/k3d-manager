@@ -1,7 +1,7 @@
 # ask-docs bug count ignores "high pri" without saying so, and ends with "Sources: none" under a list of sources
 
 **Status:** OPEN — captured, not triaged
-**Priority:** P3 (proposed; Neon classifies)
+**Priority:** P2 (Neon classified P2 on 2026-12-20, higher than the P3 proposed; the higher stands until the operator decides)
 **Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — differs from P3: "Silently returns wrong bug counts for common English and Chinese phrasings; exact priority wording works around it."
 **Triage:** carry → v1.52.0 — Neon classified P2 and the higher priority stands until the operator decides (groom 2026-12-20, debt release)
 **Introduced by:** pre-existing
