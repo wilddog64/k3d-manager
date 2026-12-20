@@ -331,3 +331,4 @@
 - 2026-12-19 18:52 PST — Argocd preview fix LANDED 2c004193. Operator approved FC-E1 ("approved"): Luna builds argocd-field-conflicts-luna; live steps asked separately.
 - 2026-12-19 18:52 PST — Operator asked for a Slack message when an approved Hermes repair worked: plan stub v1.56.0-hermes-says-when-a-repair-worked (v1.56.0 now 5 of 5, landed by 2027-01-19); groom 12-20 may move it earlier.
 - 2026-12-19 19:25 PST — Operator approved B3b-E1 ("approved"): Luna builds trex-waiting-page-b3b-luna. argocd-field-conflicts-luna running. Node upgraded on m4 (26.15.1).
+- 2026-12-19 19:31 PST — Hermes repair r8 confirmed on m5: {"drifted":[]} (executed 18:32). Hermes posts to #grafana-notification.
