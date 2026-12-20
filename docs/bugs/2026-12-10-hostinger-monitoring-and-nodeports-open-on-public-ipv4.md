@@ -1,6 +1,6 @@
 # Hostinger: Prometheus, Alertmanager, anonymous Grafana and other NodePorts answer on the public IPv4 address
 
-**Status:** OPEN — contained 2026-12-11 (hPanel firewall); code fix children a, b1-b3 LIVE-VERIFIED; remaining: child c (6443 behind ssh tunnel) and MinIO credential rotation. Found by Claude 2026-12-10 ~19:40 PST
+**Status:** OPEN — contained 2026-12-11 (hPanel firewall); code fix children a, b1-b3, c1, c2 LIVE-VERIFIED (c2 2026-12-20: 6443 closed, only 22 answers from outside); remaining: MinIO credential rotation (child d1, being rewritten). Found by Claude 2026-12-10 ~19:40 PST
 **Priority:** P0 (proposed; Neon classifies; security track) — unauthenticated read of all Hostinger metrics and an
 unauthenticated Alertmanager API (silences can be created, so alerts can be muted), reachable from at least the
 operator's home network; P0 stands unless a second vantage point shows a provider allowlist
@@ -10,9 +10,9 @@ operator's home network; P0 stands unless a second vantage point shows a provide
 **Introducing change reviewed:** unknown
 **Triage:** fix now → v1.50.0 — operator, groom 2026-12-13 ("go with your suggestion")
 **Branch:** k3d-manager-v1.51.0
-**Waiting on:** scheduled run — since 2026-12-19
-**Live, child c2 (2026-12-19):** scan Secret server `https://host.k3d.internal:6443` (refreshed 15:38:26Z), exporter errors 0, all Hostinger apps Synced/Healthy. Left: the CVE scan of 2026-12-20 01:00 PST must reach Hostinger, then the operator removes the 6443 rule, then `make exposure-check`.
-**Blockers:** child c1 (tunnels on loopback) and c2 (route via tunnel; needs a k3s tls-san change by the operator) — Claude, then Luna; MinIO credential rotation — operator. Done: children a, b1-b3 LIVE-VERIFIED incl. cloudflared E2.
+**Waiting on:** operator decision — since 2026-12-20 (priority of what is left)
+**Live, child c2 (2026-12-19):** scan Secret server `https://host.k3d.internal:6443` (refreshed 15:38:26Z), exporter errors 0, all Hostinger apps Synced/Healthy. 2026-12-20: CVE scan reached Hostinger, 6443 rule removed, `make exposure-check` OK, hub reads Hostinger through the tunnel.
+**Blockers:** MinIO credential rotation (child d1). Done: children a, b1-b3, c1, c2.
 **Prior art:** not run (embeddings store unreachable); grep of docs/bugs, docs/security and docs/issues for the NodePort
 numbers found no exposure finding; `docs/bugs/2026-08-29-loadtest-slice-f-generator.md:71` assumed NodePort 30081
 "may be firewalled externally" (it is not)
