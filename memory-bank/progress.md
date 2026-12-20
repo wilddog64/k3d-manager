@@ -407,3 +407,4 @@
 - 2026-12-20 09:56 PST (Claude): host-posture on m2: all 11 items read; all reported ports but one answer from m4; the last one is being looked at on m2.
 - 2026-12-20 10:01 PST (Claude): HP-E2 accepted by the operator with one exception (one Apple port listed but refusing); bug LIVE-VERIFIED, mark set. adversary-checks PR #6 (v0.1.0, head eb92a00) open; Neon reviews it (review-adc-pr6-neon).
 - 2026-12-20 10:07 PST (Claude): Neon on adversary-checks PR #6: READY WITH FIXES, 2 blocking (both reproduced), 3 others; P1 bug doc written, NF-E1 to the operator as a card. PR #6 must not be merged before.
+- 2026-12-20 10:13 PST (Claude): operator tapped "Approve" for NF-E1; adc-named-model-luna dispatched.

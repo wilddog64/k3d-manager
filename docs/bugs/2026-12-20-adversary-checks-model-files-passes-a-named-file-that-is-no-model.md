@@ -6,9 +6,9 @@
 **Introduced by:** `f74710d` (branch `v0.1.0`, never released)
 **Should have been caught by:** review
 **Introducing change reviewed:** yes (Neon)
-**Waiting on:** operator decision
-**Intent approved:** pending
-**Intent approval words:** pending
+**Waiting on:** fix running
+**Intent approved:** operator, 2026-12-20
+**Intent approval words:** "Approve" (operator, 2026-12-20, tapped on a question card that held NF-E1 in full: "Do you approve this statement, so Luna can fix the errors in adversary-checks before the release?")
 **Repo:** `wilddog64/adversary-checks` (private), branch `v0.1.0`
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project adversary-checks --branch v0.1.0`; **Verifier:** Claude
 **Found by:** Neon, blind review of PR #6 (`docs/reviews/2026-12-20-adversary-checks-pr6-neon.md`), five findings, all in this fix
