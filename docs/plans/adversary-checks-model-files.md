@@ -1,72 +1,163 @@
-# adversary-checks: model files that carry malware or a poisoned chat template
+# adversary-checks: model files that carry malware or a poisoned chat template (rev 1)
 
-**Status:** DRAFT — plan stub, 2026-12-18 (Claude); not a spec yet
-**Priority:** security track (high; scheduled like P0/P1, no release slot or groom needed)
-**Project:** adversary-checks (OOB, private repository `wilddog64/adversary-checks`)
-**Approval:** operator, 2026-12-18: "if we are going to test local LLM, we have to pay attension. probably can check gguf-radar open source tool to build a wrapper around it. good for advisory-check?"; then "this is important regarding to security that has a high priority". Build not approved yet.
-**Waiting on:** spec — since 2026-12-18
-**Urgent part:** tax-returns Phase 0 loads a local GGUF model on m2 on 2026-12-19 or 12-20 (`tax-returns/docs/plans/phase0-no-egress-proof.md`); the interim check below should run before that.
+**Status:** SPEC rev 1 — 2026-12-20 (Claude); blind review next, then the operator's answer to MQ1 and the intents; the stub of 2026-12-18 is in git at `33aceae0`
+**Priority:** security track (high; no release slot or groom needed)
+**Project:** OOB, private repository `wilddog64/adversary-checks`, new branch `v0.1.0` from `main` `00e1b44`
+**Approval:** operator, 2026-12-18: "if we are going to test local LLM, we have to pay attension. probably can check gguf-radar open source tool to build a wrapper around it. good for advisory-check?"; "this is important regarding to security that has a high priority"; 2026-12-20: "can we get this going  Agent config files and AI model files. after complete it then release it?"
+**Intent approved:** pending
+**Intent approval words:** pending
+**Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project adversary-checks --branch v0.1.0`; **Verifier:** Claude
+**Risk:** medium: it reads files an attacker may have written, so the reader must never run or trust them
+**Order:** first of the two children of v0.1.0; `adversary-checks-agent-config-files.md` follows on the same branch (both change `cli.py`)
 
 ## Why
 
-Malspark (blog "GGUF models with hidden malware", seen as screenshots and a Chinese video summary, 2026-12-18) scanned
-3,273,389 public Hugging Face model repositories on 2026-11-26 and found 5 malicious GGUF models with 2,428 downloads from
-2 actors. Two hiding places are used by real malware:
+Malspark scanned 3,273,389 public Hugging Face model repositories on 2026-11-26 and found 5 malicious GGUF models with
+2,428 downloads from 2 actors (seen as screenshots, 2026-12-18). Real malware uses two hiding places:
 
-1. **Chat template.** The `chat_template` metadata is rewritten so the model's every answer tells the user to run a
-   PowerShell line first, or adds hidden text a model with a shell (an agent) acts on. Named repositories:
-   `Huihui-Qwen3.5-9B-abliterated-GGUF`, `Inkling-2-Mini-Uncensored-GGUF`; largest campaign Mir2k, remote access trojan
-   `ollie`.
-2. **Bytes after the tensor data.** A compressed payload appended at the end of the file. llama.cpp and LM Studio read
-   only the byte ranges the header names, so the model works normally; antivirus that checks only the last kilobytes
-   does not see the compressed payload.
+1. **The chat template.** It tells the user, or an agent with a shell, to run a command.
+2. **Bytes after the tensor data.** The model works normally; the payload sits at the end of the file.
 
-We run local models: `ollama` on m4, a Hugging Face cache on m4 (`ggml-org/gpt-oss-20b-GGUF`, not yet downloaded), and
-tax-returns Phase 0 and later extraction on m2.
+Operator, 2026-12-18 ("yes for both"): the check covers every local model load on every Mac.
 
-## Scanner
+## Facts
 
-`Root0ne/gguf-radar` (MIT, 955 stars, updated 2026-12-18, read with `gh search repos` 2026-12-18): reads a GGUF without
-running it, flags poisoned templates and hidden bytes, and rebuilds a clean file with the weights unchanged. Before use:
-confirm the Malspark post links to this repository, pin a release by hash, run it under `python3 -I` with no network.
-**Never** `gguf-radar/gguf-radar` (2 stars, "Install gguf-radar"): the shape of a lookalike repository. We write our own
-wrapper; we do not adopt `kapyAI/gguf-scan-gate` or any other third-party gate.
+- `tax-returns/scripts/phase0/check-model.py` (`fec8d4a`, private, same owner) already reads a GGUF header with the
+  standard library only, and its sizes come from llama.cpp tag `v1.2.0` `gguf-py/gguf/constants.py`. It passed
+  `ggml-org/Qwen3-4B-GGUF` on m2 on 2026-12-18. It becomes the base of this check.
+- It has three gaps this check closes: it reads only `tokenizer.chat_template`, not the named variants
+  `tokenizer.chat_template.<name>`; it ignores bytes between two tensors; it trusts the organisation, not the exact file.
+- m4, 2026-12-20: `ollama` is installed with no model; the Hugging Face cache holds no file over 10 MB. m2 holds one model.
+- `gguf-radar` (`Root0ne/gguf-radar`, MIT, created 2026-11-27, release v0.2.7 of 2026-12-19) reads the same two places.
 
-## Outline (for the spec)
+## Open question
 
-- A check `model-files` in adversary-checks: scans every `.gguf` under `~/.cache/huggingface` and `~/.ollama/models` on
-  the allowlisted Macs, on a schedule and on demand; exit codes as `host-posture` (0 pass, 1 fail, 2 unknown).
-- A gate before a model's first load (tax-returns and any later local-model use): refuse unless the scan is clean.
-- Fail closed on: any byte after the last tensor (the header says where the data ends; compare with the file size); a
-  chat template that mentions a shell, PowerShell, `curl`/`wget`, a URL or an encoded blob; a source organisation not on
-  an allowlist (`ggml-org` and the model vendor's own organisation).
-- Our own tail check does not depend on gguf-radar (the header gives the data end), so both run and must agree.
-- Record each model's file hash, source repository and revision, and the scan result.
+**MQ1 (operator).** The first version uses only our own reader; `gguf-radar` is not used yet. Recommended: yes. It is
+three weeks old, changes almost daily, and looks for the same two hiding places. A second opinion can be added later as
+its own step, pinned by hash and without network.
 
-## Limits: weight edits are invisible to this check (2026-12-18)
+## Change
 
-A paper (operator screenshots, 2026-12-18: "…VLM Backdoors with Weight-Space Programming") reports that Claude Opus 5.5
-and Mythos 5.2 agents planted backdoors in vision-language models by editing weights directly, with no training: 93–100%
-attack success on content moderation (ShieldGemma-2-4B) and 78–100% on OCR, clean accuracy unchanged. Such a file is a
-valid GGUF with the expected tensors, no trailing bytes and a clean template, so every structural check above passes.
+1. **`adversary_checks/gguf.py`** (new): the reader from `check-model.py`, moved without its command line, plus:
+   - every key equal to `tokenizer.chat_template` or starting with `tokenizer.chat_template.` is returned as a template;
+     a duplicate metadata key or a template that is not a string is refused;
+   - tensors sorted by offset must not overlap, and each gap must be shorter than the alignment and all zero bytes;
+   - the file ends at the last tensor's end, or with zero padding shorter than the alignment; at most 1 MiB of a tail is
+     read, its full length is reported;
+   - a limit on the header: 256 MiB read in total, then refused. Every refusal is a `Refused` with a fixed text: no file
+     content in an error.
+2. **`adversary_checks/checks/model_files.py`** (new), `run(entry, *, home, approved, only=None) -> CheckResult`:
+   - roots under the home folder, fixed in the code: `.cache/huggingface`, `.cache/llama.cpp`, `Library/Caches/llama.cpp`,
+     `.ollama/models/blobs`, `.lmstudio/models`, `models`. A root that is missing is reported as `absent`;
+   - a candidate is a regular file whose first four bytes are `GGUF` or whose name ends in `.gguf` (any case). Symbolic
+     links are not followed; each file is checked once by device and inode; opened with `O_NOFOLLOW`, and the size, inode
+     and modification time must be the same before and after, else `unknown`;
+   - per file, all must hold: the header reads; no hidden bytes (change 1); no template matches the four rules `shell`,
+     `download`, `url`, `encoded` of `check-model.py`, unless that template's sha256 is approved for this model; the
+     file's sha256 is in the approved list;
+   - a file that fails is `fail`, a file or folder that cannot be read is `unknown`. Outcome: `findings` if any `fail`,
+     else `error` if any `unknown`, else `pass`. No model at all is `pass` with the item `models: 0`.
+3. **`approved-models.toml`** (new): `[[model]]` with exactly `sha256`, `source` (`org/name`), `template_sha256` (list, may
+   be empty) and `approved` (date). Parsed as strictly as `targets.toml`; any error stops the run with exit 2. It starts
+   with no row: the model on m2 is added after the operator's first run shows its hash.
+4. **Command line:** `run model-files` checks all roots; `run model-files --file <path>` checks one file before its first
+   load, and the path may be outside the roots. Both need an allowlisted Mac, like `host-posture`. Exit codes: 0 pass,
+   1 finding, 2 could not be read, 3 refused. `--file` with another check, or `--target`/`--all` with this one, is an error.
+5. **Output and result file:** per file the path with the home folder as `~`, control characters replaced, the sha256, the
+   size, the template's sha256 and length, and the failed rules. The template's text is never printed or stored; the
+   README says how the operator reads it safely (`--show-template`, only with `--file`, printed with control characters
+   replaced and between two marker lines, never stored).
+6. **`README.md`, `DEFENSES.md`:** how to run it, how to approve a model, the limits below; a support table with each break.
 
-- The defence is provenance: pin each approved model by **exact sha256** (from the publisher's LFS id, compared after
-  download) and refuse any other file, not only any file from an allowed organisation. A pin proves the file is the
-  publisher's upload, not that the upload is clean.
-- Consumers must not trust model output alone: deterministic cross-checks downstream (tax-returns design rule 8;
-  claude-tello keeps the room walls outside its box and a kill key that does not depend on the depth model).
-- Possible later check (not for this spec): compare a model against a known-good copy of the same release, tensor by
-  tensor, when two independent sources exist.
+## Limits
 
-## Interim rule until the check exists (proposed; operator decides)
+- A backdoor in the weights is invisible: such a file has no hidden bytes and a clean template. The approved sha256 proves
+  it is the file the publisher uploaded, not that the upload is clean.
+- Only GGUF files. Nothing on the Mac forces a program to ask first; tax-returns and later projects call `--file` themselves.
 
-Before Phase 0 loads a model on m2: the source is `ggml-org`; the file hash is recorded; nothing follows the last tensor;
-the operator reads the printed chat template. No "uncensored" or "abliterated" models.
+## Tests (new file `tests/test_model_files.py`, `unittest`, files built by the test in a scratch home)
 
-## Operator answers (2026-12-18)
+| # | Test | Asserts |
+|---|---|---|
+| 1 | clean approved model | pass, exit 0, the hash in the result |
+| 2 | same file, not approved | finding `not-approved`, exit 1 |
+| 3 | one byte, and 2 MiB, after the last tensor | finding `hidden-bytes` with the full length |
+| 4 | zero padding: shorter than the alignment; equal to it | pass; finding |
+| 5 | non-zero bytes between two tensors; overlapping tensors | finding; refused |
+| 6 | each of the four template rules, one case each | that rule named |
+| 7 | the poison only in `tokenizer.chat_template.tool_use` | finding |
+| 8 | poisoned template approved by its hash; the same with one letter changed | pass; finding |
+| 9 | cut-off header, wrong version, unknown type, 2^60 strings, duplicate key, header over the limit | `fail` with a fixed text, under 5 s and 512 MiB |
+| 10 | link to a model outside the roots; the same file twice by hard link | link not followed; checked once |
+| 11 | name `.GGUF`; `GGUF` content without the ending; `.gguf` name with other content | all three are candidates; the last fails |
+| 12 | file without read permission; file that grows during the read | `unknown`, exit 2; never pass |
+| 13 | no roots at all; empty roots | pass with `models: 0`, roots listed |
+| 14 | template with an escape sequence and a token-shaped text | neither appears in output or result file |
+| 15 | approved list: unknown field, short hash, duplicate, link, missing | exit 2, no file is checked |
+| 16 | Mac not on the allowlist | exit 3 before any model folder is opened (audit hook on `open`) |
+| 17 | the six wrong combinations of `--file`, `--target`, `--all`, `--show-template` | argument error |
+| 18 | `secret-exposure` and `host-posture` | unchanged; existing tests green unmodified |
 
-Operator: "yes for both", to:
-1. "Should I add the interim check to the tax-returns Phase 0 spec before you run it on m2?" → yes: tax-returns
-   `docs/plans/phase0-no-egress-proof.md` rev 1 (`94a9682`, step 1a, `check-model.py`, P-M4/P-N4/P-E3; P-E3 intent pending).
-2. "Should the gate cover every local model load on every Mac, or only tax-returns until the check lands?" → every
-   local model load on every Mac.
+## Files
+
+| File | Change |
+|---|---|
+| `adversary_checks/gguf.py` | 1, new |
+| `adversary_checks/checks/model_files.py` | 2, new |
+| `adversary_checks/cli.py` | 4, 5 |
+| `adversary_checks/model.py` | only if a field is needed for the items |
+| `approved-models.toml` | 3, new, no rows |
+| `tests/test_model_files.py` | new |
+| `README.md` | 6 |
+| `DEFENSES.md` | 6 |
+
+## Contract readers
+
+- `cli.py` `main` and `_host_posture`: the identity check moves into one helper used by both; `tests/test_cli.py` and
+  `tests/test_host_posture.py` patch `host_posture._run` and must stay green unmodified.
+- `results/*.json` is read by nothing but the operator and `outside-in` (branch `slice-3`, its own files only).
+- `tax-returns/scripts/phase0/check-model.py` stays as it is; moving it to this check is a later change there.
+
+## Rules
+
+1. Standard library only; Python as the repository already needs. No network, no child process except the identity probe.
+2. Run `python3 -I -m unittest discover -s tests` and report the numbers. Leave the changes uncommitted.
+
+## What NOT to do
+
+- Do not load, run or convert a model. Do not read the real home folder in a test: the home is always a scratch folder.
+- Do not print template text, except `--show-template`. Do not weaken an existing test.
+- No pull request, no `--no-verify`, no change outside the files above.
+
+## Acceptance
+
+```yaml
+must:
+  - id: M1
+    text: Every GGUF file in the known model folders of an allowlisted Mac is checked, and only an approved, clean file passes.
+  - id: M2
+    text: One model can be checked before its first load, with exit 0 only when it passes.
+must_not:
+  - id: N1
+    text: A file with hidden bytes, a command in any chat template, an unknown hash or an unreadable header passes.
+    red_on_prefix: tests 2 to 9 and 11; the check does not exist before; mutants for each rule
+  - id: N2
+    text: Something that could not be read counts as pass.
+    red_on_prefix: tests 12 and 15; mutant unknown treated as pass
+  - id: N3
+    text: The check runs the model, follows a link out of the folders, or shows template text that was not asked for.
+    red_on_prefix: tests 10 and 14; mutants for the link rule and the output
+evidence:
+  - id: MF-E1
+    proves: [M1, M2, N1, N2, N3]
+    kind: offline
+    how: "18 tests on made-up files, every rule broken on purpose in a copy, by Claude"
+    intent: "A made-up model with hidden data or a command in its chat text is refused, a clean approved one passes, and nothing that could not be read counts as fine."
+  - id: MF-E2
+    proves: [M1, M2]
+    kind: live
+    how: "operator runs the check on m4 and m2; the real model from Phase 0 is first refused as not approved, then approved by its hash and passes"
+    intent: "On your own Macs the check finds the one model you have, refuses it until you approve it, and then lets it through."
+interface:
+  - "python3 -I bin/adversary-checks run model-files [--file PATH [--show-template]] -> exit 0 pass, 1 finding, 2 unreadable, 3 refused"
+```
