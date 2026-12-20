@@ -1,13 +1,13 @@
 # adversary-checks: agent files on our own Macs, two rules
 
-**Status:** SPEC rev 1, 2026-12-20 (Claude). Not built.
+**Status:** SPEC rev 2, 2026-12-20 (Claude). Not built. Neon reviewed rev 1: READY WITH FIXES, 4 blocking (`docs/reviews/2026-12-20-adc-local-rules-neon.md`); all seven findings are folded in.
 **Priority:** security track (high)
 **Project:** OOB, private repository `wilddog64/adversary-checks`, branch `v0.1.0`
 **Parent:** [`adversary-checks-agent-config-files.md`](adversary-checks-agent-config-files.md) (child: found by its first real run, AF-E2; v0.1.0 waits for it)
 **Approval:** operator, 2026-12-20, two policy answers below
 **Intent approval words:** pending
 **Intent approved:** pending
-**Waiting on:** review
+**Waiting on:** the operator's approval
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project adversary-checks --branch v0.1.0`; **Verifier:** Claude
 **Risk:** medium: it loosens a security check in two exact places
 
@@ -43,8 +43,8 @@ It also showed a gap: `.envrc` files in folders above the checkouts are not look
 
 All in `adversary_checks/checks/agent_files.py`, except 4.
 
-1. **Ordinary local settings.** In `_scan_checkout` only: a regular file whose classification path, normalized, is or ends in
-   `/.claude/settings.local.json`, in a checkout whose name does not start with `local:`, and that is not `_known`, is accepted when
+1. **Ordinary local settings.** In `_scan_checkout` only: a regular file whose classification path, normalized, is `.claude/settings.local.json` or ends in `/.claude/settings.local.json`, in a checkout whose
+   name is in `known.repositories` (so never a `local:` one or a repository we do not know), and that is not `_known`, is accepted when
    `_is_ordinary_settings(content)` is true. Otherwise it is the finding `agent-file`, as today. True only if all of this holds:
    - at most 1 MiB, strict UTF-8, a JSON object, no repeated key at any level, no `NaN` or `Infinity`; every parser error, `RecursionError`
      too, is false and never an exception;
@@ -53,23 +53,29 @@ All in `adversary_checks/checks/agent_files.py`, except 4.
    - `permissions` is an object with keys among `allow`, `deny`, `ask`, each a list of texts. `defaultMode`, `additionalDirectories` and
      every other key are false;
    - every entry of `allow` is ordinary: it has the form `<tool>` or `<tool>(<argument>)`, the tool is `[A-Za-z0-9_-]+`. Without an argument
-     the tool must be `Read`, `Glob`, `Grep`, `WebSearch`, `Artifact` or begin with `mcp__`. With an argument, the argument must not consist only of
-     the characters `*`, `:`, `/`, `.`, `~` and white space while holding a `*`. So `Bash`, `Bash(*)`, `Bash(:*)`, `Write(/**)`, `*` and `mcp__*` are false.
+     the tool must be `Read`, `Glob`, `Grep`, `WebSearch`, `Artifact`, or one named tool of one server: `mcp__<server>__<tool>`, both not empty.
+     An argument must not be empty or only white space, and holds no control character except tab and line end. Then one leading `domain:`, `url:`, `http:` or
+     `https:` is taken off; the rest must not consist only of `*`, `?`, `:`, `/`, `.`, `~` and white space while holding a `*` or `?`. So `Bash`, `Bash()`, `Bash(*)`,
+     `Bash(:*)`, `Bash(?*)`, `Write(/**)`, `WebFetch(domain:*)`, `*`, `mcp__*`, `mcp__` and `mcp__srv` are false; `Bash(:)`, the shell's command that does nothing, is true.
+     (Checked 2026-12-20 on the five files of m4: all 1,789 entries are ordinary.)
      `deny` and `ask` entries are not judged.
    The worm rules and the link rule come first and are unchanged.
 2. **Approved links.** `KnownFiles` gets a third field `links: frozenset[tuple[str, str, str, str]] = frozenset()` (repository, normalized
    path, target, id). `load_known` accepts a table `[[link]]` with exactly `path`, `target`, `id`, `repositories`, `note`, with the rules of
    `[[file]]`, and: `path` must be one for which `is_agent_path` is true and `_is_setup` and `_is_workflow` are false; `target` is a text that is not
    empty and holds no zero byte; a repeated (repository, path, target) is an error, so one link has one approved content.
-   - In `_scan_checkout`, a link at `is_link_path`: without a row for (repository, path, target) it is the finding `link`, and **the target is not
-     opened**. With a row: open the target (relative targets from the link's folder), following links, `O_RDONLY | O_NONBLOCK`; it must be a regular file; hash
+   - In `_scan_checkout`, a link at `is_link_path`: a row counts only if the classification path passes the same three tests as in `load_known`, and the repository is in
+     `known.repositories` or begins with `local:`; this also holds for a `KnownFiles` that a test builds directly. Without such a row for (repository, path, target) it
+     is the finding `link`, and **the target is not opened**. With a row: open the target (relative targets from the link's folder), following links, `O_RDONLY | O_NONBLOCK`; it must be a regular file; hash
      it as git does in pieces; read the link again, the target must be the same text. Equal id: accepted. Other content: the finding
-     `link-content` with the id of the content found. Missing, not a regular file, or unreadable: the finding `link`.
+     `link-content` with the id of the content found. Missing, not a regular file, unreadable, a size that changed while reading, or a second look at the link that
+     fails or differs: the finding `link`, never a pass.
    - A link to a folder stays a finding, also with a row. GitHub's mode `120000` stays a finding always.
 3. **`.envrc` above the checkouts.** `.envrc` in the home folder, in `~/src`, in `~/src/gitrepo` and in every folder that `_discover_checkouts` visits
    and that is not a checkout. Names: `local:~`, `local:~/src`, `local:~/src/gitrepo`, and `local:<path below ~/src/gitrepo>`; path `.envrc`. The rules are those of
    a checkout: regular file by `[[file]]`, link by `[[link]]`, anything else there is unreadable. No other file name is looked at in these folders, and links to folders
-   are not entered, as today. Share one function with `_scan_checkout`; do not write the link rule twice.
+   are not entered, as today. Each folder is looked at once: `~/src/gitrepo` is never `local:.`. In a folder of `_discover_checkouts` the file is looked at only after the
+   folder could be listed, so an unreadable folder stays one entry (`test_13`, `test_26`). `~` and `~/src` are looked at also when `~/src/gitrepo` is missing or empty. Share one function with `_scan_checkout`; do not write the link rule twice.
 4. **`README.md`:** the two rules, how to write a `[[link]]` row (`readlink <path>`, `git hash-object <target>`), and the limits below.
 
 `known-agent-files.toml` is not changed by the worker. Claude adds the rows for the files read on 2026-12-20 after landing; the operator approves them.
@@ -85,21 +91,20 @@ All in `adversary_checks/checks/agent_files.py`, except 4.
 | # | Name | Asserts |
 |---|---|---|
 | 1 | `test_29_ordinary_local_settings` | pass: only `allow` with `Bash(git add:*)`, `Bash(:)`, `Read`, `mcp__x__y`; all three permission lists; `outputStyle` and `disabledMcpjsonServers`; `{}`; the same file below `node_modules/x/` |
-| 2 | `test_30_settings_that_can_do_more` | finding `agent-file`, one case each: every key named in change 1 as not allowed, an unknown key, `defaultMode`, `additionalDirectories`, `Bash`, `Bash(*)`, `Bash(:*)`, `Bash( * )`, `Write(/**)`, `Edit(~/**)`, `*`, `mcp__*`, an entry that is no text, a list in place of the object, repeated `permissions` (harmless last), repeated key inside, not UTF-8, broken JSON, `NaN`, 100,000 nested lists, over 1 MiB |
-| 3 | `test_31_where_ordinary_settings_count` | still a finding: the same content as `.claude/settings.json`; in a `local:` checkout; as a link; on GitHub. Positive control: approved by id in the `local:` checkout passes |
+| 2 | `test_30_settings_that_can_do_more` | finding `agent-file`, one case each: every key named in change 1 as not allowed, an unknown key, `defaultMode`, `additionalDirectories`, `Bash`, `Bash(*)`, `Bash(:*)`, `Bash( * )`, `Bash()`, `Bash( )`, `Bash(?*)`, `Write(/**)`, `Write(/?*)`, `Edit(~/**)`, `WebFetch(domain:*)`, `*`, `mcp__*`, `mcp__`, `mcp__srv`, an argument with `\u001b`, an entry that is no text, `outputStyle` that is no text, `disabledMcpjsonServers` that is no list or holds a number, `permissions` that is no object, `deny` and `ask` that are no list or hold a number, a list in place of the object, repeated `permissions` (harmless last), repeated key inside, not UTF-8, broken JSON, `NaN`, `Infinity`, `-Infinity`, 100,000 nested lists, over 1 MiB |
+| 3 | `test_31_where_ordinary_settings_count` | still a finding: the same content as `.claude/settings.json`; in a `local:` checkout; in a checkout of ours without a `[[repository]]` row; as a link; on GitHub. Positive control: approved by id in the `local:` checkout passes |
 | 4 | `test_32_approved_link` | pass: absolute target outside the checkout; relative target; a target reached through a linked folder |
 | 5 | `test_33_changed_link` | other target with the same content: `link`; same target with one letter changed: `link-content` with the new id; other repository: `link`; other path: `link`; target missing, a folder, a pipe, unreadable: `link`, under 5 s |
-| 6 | `test_34_unapproved_target_is_not_opened` | an `open` audit hook or a patched `os.open`: the target path is never opened without a row; positive control: with a row it is |
-| 7 | `test_35_links_that_stay_forbidden` | with a row that fits: `.claude` as a link to a folder: `link`; on GitHub mode `120000`: `link` |
+| 6 | `test_34_unapproved_target_is_not_opened` | `patch("os.open", wraps=os.open)` (no audit hook: it cannot be removed): the target path is never opened without a row; positive control: with a row it is |
+| 7 | `test_35_links_that_stay_forbidden` | with a row that fits, `KnownFiles` built directly: `.claude` as a link to a folder, and as a link to a regular file: `link`, target not opened; `.github/setup.js`: still reported; a repository without a `[[repository]]` row: `link`; on GitHub mode `120000`: `link` |
 | 8 | `test_36_link_rows` | refused: `.github/setup.js`, a workflow, `README.md`, empty target, zero byte, unknown field, missing field, short id, unknown repository, repeated (repository, path, target) with another id; valid: one path with two targets |
-| 9 | `test_37_envrc_above_the_checkouts` | unknown `.envrc` in each of the four places: four findings with the right names; approved by file row, and one by link row: pass; a `.envrc` folder: error; `.mcp.json` beside it: not reported; a link to a folder that holds a `.envrc`: not entered |
+| 9 | `test_37_envrc_above_the_checkouts` | unknown `.envrc` in each of the four places: four findings with the right names; each reported once; approved by file row, and one by link row: pass; `~/.envrc` also when `~/src/gitrepo` is missing; a `.envrc` folder: error; `.mcp.json` beside it: not reported; a link to a folder that holds a `.envrc`: not entered |
 
 Landed tests stay green unmodified.
 
 ## Mutants (Claude)
 
-Each forbidden key accepted; unknown keys accepted; each bare tool rule off; the star rule off; duplicate keys accepted; size limit off; the rule on GitHub; the rule in `local:`
-checkouts; the rule for `settings.json`; link row without target; without repository; without content; target opened without a row; a folder target accepted; `link-content` treated as pass; each
+Each forbidden key accepted; unknown keys accepted; each bare tool rule off; a bare server accepted; the empty argument accepted; the star rule off; `?` left out of it; the `domain:` prefix kept; each type check off; duplicate keys accepted; size limit off; the rule on GitHub; the rule in `local:` checkouts and in unknown repositories; the rule for `settings.json`; link row without target; without repository; without content; target opened without a row; a folder target accepted; `link-content` treated as pass; each
 of the four places above left out.
 
 ## Files
