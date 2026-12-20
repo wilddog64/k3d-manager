@@ -363,3 +363,4 @@
 - 2026-12-20 05:24 PST (Claude): operator "yes": wcb-capture c8 bug P1 -> P3 (only items 4b and 5 open). Still urgent: P0 Hostinger public ports (scheduled check 08:07), P1 codex stall (proposed P3 at today's groom).
 - 2026-12-20 05:25 PST (Claude): PR #174 ALL CHECKS GREEN on 416a762b; docs-only commit follows. Before merge: secret scan gap question, agent pages approval by hash, hub smoke, P0 Hostinger.
 - 2026-12-20 05:27 PST (Claude): t-rex rows spec a1b2b2 written again as rev 6 on landed code (570 -> 230 lines; OQ2 answered by landed code); Neon blind review follows, then intents RO-E1/RO-E2 to the operator.
+- 2026-12-20 05:32 PST (Claude): Neon rev 6 rows review NOT READY (5 blocking, tests and signatures only), folded into rev 7; re-check dispatched. adc-agent-files-luna correction 3 running (setup.js hole + tests 13-24).
