@@ -377,3 +377,4 @@
 - 2026-12-20 06:58 PST (Claude): operator "yes" to "Do you agree that on your own Macs, a .claude/settings.local.json containing only ordinary permissions and harmless choices is accepted, while anything that can run or connect is still reported?" (spec to write: agent files rule fixes; on GitHub unchanged). Next question: approving the .envrc link in k3d-manager.
 - 2026-12-20 07:00 PST (Claude): operator "yes" to approving file links on own Macs by place, target and content, and to checking the .envrc files above the checkouts. Spec for both rules next.
 - 2026-12-20 07:07 PST (Claude): trex-a1b2b2-rows LANDED t-rex 6983acc (RO-E1 done: 45 breaks, 219 tests); RO-E2 (three GitHub runs) started. adversary-checks local rules spec rev 2 after Neon (READY WITH FIXES, 7 findings folded): waits for LR-E1 and LR-E2.
+- 2026-12-20 07:08 PST (Claude): operator "yes" to LR-E1 and LR-E2; adc-local-rules-luna dispatched.

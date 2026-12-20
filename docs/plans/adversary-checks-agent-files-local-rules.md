@@ -5,9 +5,9 @@
 **Project:** OOB, private repository `wilddog64/adversary-checks`, branch `v0.1.0`
 **Parent:** [`adversary-checks-agent-config-files.md`](adversary-checks-agent-config-files.md) (child: found by its first real run, AF-E2; v0.1.0 waits for it)
 **Approval:** operator, 2026-12-20, two policy answers below
-**Intent approval words:** pending
-**Intent approved:** pending
-**Waiting on:** the operator's approval
+**Intent approval words:** "yes" (operator, 2026-12-20, to "Do you approve LR-E1 and LR-E2, so Luna can build the two rules for the agent config file check?", both intents shown in full before it)
+**Intent approved:** operator, 2026-12-20
+**Waiting on:** dispatch
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project adversary-checks --branch v0.1.0`; **Verifier:** Claude
 **Risk:** medium: it loosens a security check in two exact places
 
