@@ -2,6 +2,7 @@
 
 **Status:** OPEN — fix spec rev 8, approved, 2026-12-13 (Claude); rev 7 failed blind review (Astra: A ready with fixes, B and C not ready; every reproduced sequence is now a permanent test and fixed except the four listed under Known limits); rev 6 failed blind review again (Astra: B and C not ready; Fable: B and C ready with fixes); the rev 3 review: rev 3 failed blind review (Astra: A, B and C not ready; Fable: A and B ready with fixes, C not ready), rev 4 turned every reproduced failure into a permanent test; proven offline on a prototype (three children, 166 net new cases); evidence intents not yet approved
 **Priority:** P2 (proposed; Neon classifies)
+**Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Hermes falsely marks ongoing faults resolved and withdraws valid repairs; manual checks remain a workaround."
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown

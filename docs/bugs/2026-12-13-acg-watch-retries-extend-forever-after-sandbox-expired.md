@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured, triaged 2026-12-13
 **Priority:** P3 (proposed)
+**Classified:** P3 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Background hygiene noise creating repeated failure screenshots for an already-expired sandbox."
 **Introduced by:** pre-existing
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown

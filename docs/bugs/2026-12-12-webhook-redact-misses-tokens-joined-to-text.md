@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured, not triaged; security track
 **Priority:** P2 (proposed; security finding, never parked below P2)
+**Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Credential redaction misses tokens after escaped newlines in JSON logs; security gap without active leak."
 **Introduced by:** pre-existing
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown

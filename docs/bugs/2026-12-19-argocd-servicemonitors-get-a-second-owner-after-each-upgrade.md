@@ -2,6 +2,7 @@
 
 **Status:** OPEN — 2026-12-19 (Neon's review, finding 5; captured by Claude, not proven)
 **Priority:** P3 (proposed)
+**Classified:** P3 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Unproven field-ownership conflict that would cleanly halt a future upgrade rather than break it."
 **Severity:** Low
 **Introduced by:** pre-existing
 **Should have been caught by:** review

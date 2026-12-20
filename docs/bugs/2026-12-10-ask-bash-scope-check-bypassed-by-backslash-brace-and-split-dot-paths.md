@@ -2,6 +2,7 @@
 
 **Status:** OPEN
 **Priority:** P2 (security; defence in depth: the OS sandbox still denies reads under HOME and writes outside the kube cache, and RBAC still bounds API calls)
+**Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Path-filter bypass in defense-in-depth layer; macOS sandbox and RBAC still enforce the actual security boundary."
 **Introduced by:** pre-existing (the token scope check from cc88386c, v1.42.0, `bin/k3dm-ask-bash:289-311`)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown

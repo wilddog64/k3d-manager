@@ -2,6 +2,7 @@
 
 **Status:** OPEN
 **Priority:** P3 (proposed)
+**Classified:** P3 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Default model hygiene mismatch easily avoided by passing `--model` explicitly."
 **Triage:** patch → v1.50.1 — operator, groom 2026-12-13 ("go with your suggestion")
 **Branch:** k3d-manager-v1.50.1
 **Waiting on:** dispatch — since 2026-12-13

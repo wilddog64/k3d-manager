@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured during child B live E2, 2026-12-10
 **Priority:** P3 (proposed; Neon classifies) — cosmetic; the data is correct and fresh, only unreadable
+**Classified:** P3 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Purely cosmetic formatting issue; displayed refresh data is accurate and fresh."
 **Introduced by:** t-rex@b92ed096 (child B)
 **Should have been caught by:** spec
 **Introducing change reviewed:** yes (Neon)

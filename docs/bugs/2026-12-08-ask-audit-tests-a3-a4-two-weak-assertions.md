@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured 2026-12-08 from Neon's blind review of 592b6e29 (APPROVE WITH NITS)
 **Priority:** P3 (test-only; production code is correct and every named mutant is killed)
+**Classified:** P3 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Test-only assertion tightening; production code is correct and existing named mutants are already caught."
 **Introduced by:** 592b6e29
 **Should have been caught by:** review
 **Introducing change reviewed:** yes (Neon)

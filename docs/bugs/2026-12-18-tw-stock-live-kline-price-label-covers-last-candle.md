@@ -2,6 +2,7 @@
 
 **Status:** OPEN — 2026-12-18: seen in the operator's screenshot after the header fix went live
 **Priority:** P3 (proposed: cosmetic; the price is in the header and the tooltip)
+**Classified:** P3 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Cosmetic chart label overlap; price remains readable in the header and tooltip."
 **Introduced by:** tw-stock-demo `1f73684` (script), first shown live with `8d447de4`
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown

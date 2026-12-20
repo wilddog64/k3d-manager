@@ -2,6 +2,7 @@
 
 **Status:** OPEN — hub key range corrected live 2026-12-13; the follow-up (report an unpublished result) remains
 **Priority:** P2 (proposed; tests run and pass, but the hub shows them as stale)
+**Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Live key fix is done, but silent publish failures still hide passing runs until stale alerts fire."
 **Triage:** carry → v1.52.0 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next")
 **Branch:** `k3d-manager-v1.52.0`
 **Introduced by:** home network change, evening of 2026-12-05 (not a code change)

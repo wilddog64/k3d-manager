@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured, triaged 2026-12-13
 **Priority:** P2 (proposed; security, never below P2)
+**Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Inherited login-shell credentials can leak via failing tests or traces; manual env stripping works around it."
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown

@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured, not triaged
 **Priority:** P3 (proposed; Neon classifies)
+**Classified:** P3 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Search-quality hygiene for retrospective embeddings; does not break core operations."
 **Introduced by:** unknown (the lead-paragraph rule in `doc_embed_text` meets the retro template, which has no lead prose)
 **Should have been caught by:** unknown
 **Introducing change reviewed:** unknown

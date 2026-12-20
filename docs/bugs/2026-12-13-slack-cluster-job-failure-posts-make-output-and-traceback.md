@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured, triaged 2026-12-13
 **Priority:** P2 (proposed)
+**Classified:** P3 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — differs from P2: "Slack output hygiene exposing tracebacks and filenames; no secrets leaked and cluster commands still function."
 **Introduced by:** pre-existing
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown

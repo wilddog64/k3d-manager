@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured 2026-11-30, not triaged
 **Priority:** P3 (Neon 2026-12-05; was: P3 — test gaps plus one page shape Pluralsight does not use (both live submits are `type="submit"`, capture `~/.local/sh)
+**Classified:** P3 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Mostly test coverage gaps and a hypothetical button shape not seen on the live page."
 **Triage:** lib-foundation next release, ACG Playwright batch — operator, 2026-12-05 ("approved"; Neon classification docs/reviews/2026-12-05-v149-bug-triage-neon-classification.md)
 **Branch:** lib-foundation next release branch
 **Introduced by:** lib-foundation `d5bf2b4` (release/v0.5.14; findings 1, 2) and `43ee50c` (findings 3, 4)

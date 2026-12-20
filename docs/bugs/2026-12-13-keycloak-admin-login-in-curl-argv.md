@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured 2026-12-13
 **Priority:** P2 (security, so not parked below P2)
+**Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Passes admin tokens and passwords in process arguments readable via `ps` on the local host."
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown

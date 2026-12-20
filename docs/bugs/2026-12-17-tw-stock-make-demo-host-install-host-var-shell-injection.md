@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured, not triaged
 **Priority:** P3 (proposed; Neon classifies at triage)
+**Classified:** P3 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Local Makefile quoting hygiene run only by the operator; no privilege boundary is crossed."
 **Introduced by:** unknown (tw-stock-demo Makefile `demo-host-install`, present at v0.0.21 `960e1d5c`)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown

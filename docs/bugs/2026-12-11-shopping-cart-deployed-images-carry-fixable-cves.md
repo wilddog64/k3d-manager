@@ -2,6 +2,7 @@
 
 **Status:** OPEN — found by Claude 2026-12-11 (read-only Trivy VulnerabilityReports on Hostinger) while triaging Dependabot PRs
 **Priority:** P2 (proposed; Neon classifies; security track, so never below P2) — no CRITICAL; the HIGH findings are
+**Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Automated CVE promoter stalls on non-zero candidates leaving fixable HIGH CVEs; manual promotion works around it."
 denial of service in Python libraries of product-catalog, plus an HTTPS-proxy interception bug in urllib3 that applies
 only when a proxy is used
 **Introduced by:** unknown (images built before the upstream fixes; the promote-only-if-clean rule at `app-cve-scan.sh:929` keeps them)

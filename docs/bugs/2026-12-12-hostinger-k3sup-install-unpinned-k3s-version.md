@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured; fix folded into c2 (same `k3sup install` call)
 **Priority:** P2 (proposed; security rule A08, pinned versions — a security finding is not parked below P2)
+**Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Unpinned k3s install risks unreviewed upgrades and channel-resolver outages on redeploy; supply-chain gap."
 **Introduced by:** pre-existing (`_hostinger_k3sup_install`, never pinned)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown

@@ -2,6 +2,7 @@
 
 **Status:** OPEN — found by Claude 2026-12-10 ~18:52 PST (read-only probe from m4) while specifying the off-host hub watch
 **Priority:** P2 (proposed; Neon classifies; security track) — information disclosure: exact Grafana build and
+**Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Unauthenticated public information disclosure of build versions and internal counters; no credentials exposed."
 internal counters to anyone, which narrows CVE targeting; no credential or data exposure seen
 **Introduced by:** unknown
 **Should have been caught by:** review

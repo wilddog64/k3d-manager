@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured, triaged 2026-12-13
 **Priority:** P2 (proposed; Neon classifies) — the import cannot find the LDAP pod by default; `-n identity` works around it
+**Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Default namespace does not exist so import fails out of the box; `-n` flag works around it."
 **Introduced by:** unknown (the LDAP namespace moved to `identity`; the script kept the old default)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown

@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured, not triaged
 **Priority:** P3 (Neon 2026-12-05; was: P3 (proposed; Neon classifies) — test-only; CI and the hub run bash 5)
+**Classified:** P3 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Test-only bash 3.2 compatibility failure; CI and the hub run bash 5 cleanly."
 **Triage:** deferred to the P3 backlog, batched by file at a later groom — operator, 2026-12-05 ("approved"; Neon classification docs/reviews/2026-12-05-v149-bug-triage-neon-classification.md)
 **Branch:** unplaced (P3 backlog)
 **Introduced by:** unknown

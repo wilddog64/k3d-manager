@@ -2,6 +2,9 @@
 
 **Status:** OPEN — captured, not triaged
 **Priority:** P3 (proposed; Neon classifies)
+**Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — differs from P3: "Following the break-glass howto would cut off kgi-vm access; workaround is merging live rules manually."
+**Triage:** carry → v1.52.0 — Neon classified P2 and the higher priority stands until the operator decides (groom 2026-12-20, debt release)
+**Branch:** `k3d-manager-v1.52.0`
 **Introduced by:** pre-existing (`tag:kgi` rules added in the admin console for tw-stock-demo v0.0.21 child A, 2026-12-09; `docs/howto/tailscale/policy.hujson` from v1.46.0 plan 7a, `77d4e814`, never updated)
 **Should have been caught by:** unknown
 **Introducing change reviewed:** unknown

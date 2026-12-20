@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured, not triaged
 **Priority:** P2 (Neon 2026-12-05; was: P3 (proposed; Neon classifies))
+**Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Repeatedly blocks valid task landings; workaround disables scope checking for the entire land."
 **Triage:** carry → v1.52.0 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next")
 **Branch:** `k3d-manager-v1.52.0`
 **Introduced by:** unknown

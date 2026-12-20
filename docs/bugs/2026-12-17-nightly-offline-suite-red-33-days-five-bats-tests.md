@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured, not triaged
 **Priority:** P2 (proposed) — `OfflineSuiteStale` fires and stays firing, so a new regression in the nightly suite is hidden behind the old failures; workaround: read `k3dm_test_failure` by hand
+**Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Persistent nightly test failures mask new regressions behind stale alerts; workaround is reading failure metrics manually."
 **Triage:** carry → v1.52.0 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next")
 **Branch:** `k3d-manager-v1.52.0`
 **Introduced by:** unknown (five tests, likely different causes)

@@ -2,6 +2,7 @@
 
 **Status:** OPEN — triaged, fix spec not written
 **Priority:** P3 (proposed; Neon classifies)
+**Classified:** P3 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Misleading alert wording; the alert works as designed for hub updates, not release readiness."
 **Introduced by:** v1.44.0 (`deploy-hub-behind-alert`)
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown

@@ -2,6 +2,7 @@
 
 **Status:** OPEN
 **Priority:** P2 (degraded with a workaround: /ask infers seal state from vault-0 readiness, but cannot report seal details, key threshold or progress)
+**Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Blocks documented Vault seal-status command in `/ask`; workaround is inferring state from pod readiness."
 **Introduced by:** 73614c69 (P1 read-only kubeconfig: added the seal-status command to `_CLUSTER_FACTS`, `scripts/lib/webhook/agent.py:56`) on top of the token scope check from cc88386c (v1.42.0, `bin/k3dm-ask-bash:289-310`)
 **Should have been caught by:** offline test (no test runs the `_CLUSTER_FACTS` seal-status command through `bin/k3dm-ask-bash`; `test_webhook_ask_context.py:197` only checks the text is present)
 **Introducing change reviewed:** yes (Neon)

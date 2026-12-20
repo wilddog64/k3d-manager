@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured 2026-12-08 by Claude from the audit fix's live E4
 **Priority:** P2 (filing asks write `docs/issues/*.md` but cannot commit; workaround: the operator commits the file by hand)
+**Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Filing asks cannot commit written issue files in sandbox; workaround is manual operator commits."
 **Introduced by:** pre-existing (first visible now: before 44cb7e5a no `/ask claude` command ran at all)
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown

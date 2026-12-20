@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured, triaged 2026-12-13 (security standing track)
 **Priority:** P2 (proposed; security finding, never below P2; Neon classifies)
+**Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Security audit logging gap for codex commands, bounded by the OS sandbox and read-only kubeconfig."
 **Introduced by:** pre-existing
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown

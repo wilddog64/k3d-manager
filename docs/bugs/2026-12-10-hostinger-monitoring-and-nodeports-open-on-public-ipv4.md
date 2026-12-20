@@ -2,6 +2,7 @@
 
 **Status:** OPEN — contained 2026-12-11 (hPanel firewall); code fix children a, b1-b3, c1, c2 LIVE-VERIFIED (c2 2026-12-20: 6443 closed, only 22 answers from outside); remaining: MinIO credential rotation (child d1, being rewritten). Found by Claude 2026-12-10 ~19:40 PST
 **Priority:** P2 — lowered from P0 by the operator, 2026-12-20 ("Lower to P2", tapped on a question card): the ports are closed and checked; only the MinIO password rotation is left. Until then P0 because of: unauthenticated read of all Hostinger metrics and an
+**Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Public ports are closed and verified live; only follow-up MinIO credential rotation remains."
 unauthenticated Alertmanager API (silences can be created, so alerts can be muted), reachable from at least the
 operator's home network; P0 stands unless a second vantage point shows a provider allowlist
 **Introduced by:** unknown (NodePort services in `scripts/etc/helm/observability/kube-prometheus-stack-acg-values.yaml`,

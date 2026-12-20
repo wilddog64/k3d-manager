@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured 2026-12-14, not triaged
 **Priority:** P3 (cosmetic; the text is readable)
+**Classified:** P3 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Purely cosmetic Markdown-to-Slack bold formatting mismatch; text remains readable."
 **Introduced by:** unknown
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown

@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured, triaged 2026-12-13
 **Priority:** P2 (proposed; Neon classifies) — the hub silently stops pushing repo-sync metrics, and the e2e lock can call a live remote lock stale; workaround: operator sets `HostName` on each Mac
+**Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Hostname drift silently drops hub metrics and misclassifies live locks; workaround is setting HostName manually."
 **Introduced by:** pre-existing (tools assume `hostname` is stable; the drift is macOS taking the name from DHCP when `HostName` is unset)
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown

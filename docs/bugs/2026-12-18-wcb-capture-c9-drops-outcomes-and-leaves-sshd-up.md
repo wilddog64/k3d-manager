@@ -2,6 +2,7 @@
 
 **Status:** OPEN — 2026-12-18: found while preparing and running c9 live on m4; the sitting was completed with a hand-given card
 **Priority:** P3 (proposed; workaround: the card and manual notes)
+**Classified:** P3 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Capture-kit usability and cleanup hygiene; sitting already completed using manual notes and commands."
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown

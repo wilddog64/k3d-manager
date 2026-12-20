@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured, triaged 2026-12-13
 **Priority:** P3 (proposed; Neon classifies)
+**Classified:** P3 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Defense-in-depth sandbox hygiene; leftover login copy stays isolated and cannot reach cluster or host secrets."
 **Introduced by:** e6dd836e (v1.49.0 P1, per-question codex home)
 **Should have been caught by:** review
 **Introducing change reviewed:** yes (Neon)

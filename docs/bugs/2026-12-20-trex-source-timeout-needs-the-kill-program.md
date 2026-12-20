@@ -2,6 +2,7 @@
 
 **Status:** OPEN — 2026-12-20 (Claude), found while proving the test scripts fix on Linux
 **Priority:** P3 (proposed; Neon to classify)
+**Classified:** P3 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Portability hygiene in minimal Linux containers; macOS and GitHub Ubuntu environments work normally."
 **Severity:** Low
 **Repo:** `wilddog64/t-rex` (private)
 **Introduced by:** t-rex `b92ed09` (v0.0.1)

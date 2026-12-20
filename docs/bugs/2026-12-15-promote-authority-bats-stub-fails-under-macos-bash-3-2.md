@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured, not triaged
 **Priority:** P3 (proposed; Neon classifies) — test-only, bash 3.2 only; the script runs under `env bash` (bash 5 on the hub) and CI runs bash 5
+**Classified:** P3 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Test-only bash 3.2 stub failure; passes cleanly under bash 5 in CI and on the hub."
 **Introduced by:** unknown (the stub is in `scripts/tests/bin/promote_authority.bats` since v1.45.0, `0c27b830`)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown

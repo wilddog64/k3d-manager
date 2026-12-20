@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured 2026-11-30, not triaged
 **Priority:** P2 (Neon 2026-12-05; was: P2 (proposed by Claude) — the credentials path cannot finish an unattended sign-in on Pluralsight's new two-step page; w)
+**Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Unattended credential extraction clicks the wrong button, but manual sign-in remains a workaround."
 **Triage:** lib-foundation next release, ACG Playwright batch (needs sandbox live check) — operator, 2026-12-05 ("approved"; Neon classification docs/reviews/2026-12-05-v149-bug-triage-neon-classification.md)
 **Branch:** lib-foundation next release branch
 **Introduced by:** pre-existing (Pluralsight's sign-in page change by 2026-11-29 made the page-wide selector hit the banner)

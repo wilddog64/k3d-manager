@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured, triaged 2026-12-13
 **Priority:** P3 (proposed; Neon classifies) — test-only; CI runs bash 5
+**Classified:** P3 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Test-only bash 3.2 failures; all tests pass under bash 5 used by CI and dispatcher."
 **Introduced by:** unknown (file last changed by 2245f70f, advisory prior-art lookup)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown

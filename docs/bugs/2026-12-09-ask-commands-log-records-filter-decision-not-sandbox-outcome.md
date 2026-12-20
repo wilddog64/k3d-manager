@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured, triaged 2026-12-13
 **Priority:** P3 (proposed; Neon classifies) — audit accuracy (A09); the sandbox still denies, the log just does not say so
+**Classified:** P3 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Audit log wording hygiene; sandbox still blocks denied commands, only the log lacks outcome status."
 **Introduced by:** 592b6e29 (the /ask command audit log; it logs before exec by design)
 **Should have been caught by:** spec
 **Introducing change reviewed:** yes (Neon)

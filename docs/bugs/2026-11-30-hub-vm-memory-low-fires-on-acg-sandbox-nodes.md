@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured 2026-11-30, not triaged
 **Priority:** P2 (Neon 2026-12-05; was: P3 — false warning email; the hub VM had ~11.7 GiB available throughout; workaround: check the `cluster` label before ac)
+**Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Recurring false memory alerts fire whenever a sandbox runs; workaround is inspecting cluster labels."
 **Triage:** carry → v1.52.0 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next")
 **Branch:** `k3d-manager-v1.52.0`
 **Introduced by:** unknown (rule `scripts/etc/argocd/platform-ops/prometheusrule.yaml:12-21` predates or ignores the ACG series that carry `cluster="ubuntu-k3s"` in the hub Prometheus)

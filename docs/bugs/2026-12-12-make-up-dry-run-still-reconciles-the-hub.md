@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured, triaged 2026-12-13
 **Priority:** P2 (proposed; Neon classifies)
+**Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Dry-run mode still applies live hub configs after claiming no changes; workaround is avoiding dry-run."
 **Introduced by:** unknown
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
