@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>T-Rex Command Center</title>
-<meta name="claude:search" content="Mock-up of a command center for coding agents: repositories on the left, the conversation with a text input in the middle, agent status on the right. A bar of running events sits right below the input. Conversations are sorted into topics, like threads in a chat app, and answers can be read aloud. On a phone the repositories become a row at the top. Sample content. Also called an agent dashboard or mission control.">
+<meta name="claude:search" content="Mock-up of a command center for coding agents: repositories on the left, the conversation with a text input in the middle, agent status on the right. A bar of running events sits right below the input. Conversations are sorted into topics, like threads in a chat app, and answers can be read aloud. A job that needs a password opens a one-time terminal window, simulated here. On a phone the repositories become a row at the top. Sample content. Also called an agent dashboard or mission control.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#10130f);--side:light-dark(#f3f4ee,#191d17);--ink:light-dark(#161a14,#eef1e9);--soft:light-dark(#5a6154,#a5ad9c);--line:light-dark(#d3d8cb,#30362c);--top:light-dark(#ffd23f,#e9b91f);--topink:#1d1800;--ok:light-dark(#1c6b3a,#7fd39b);--bad:light-dark(#b3261e,#ff9a8f)}
@@ -46,6 +46,12 @@ main{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto auto}
 .opts small{display:block;font-weight:400;font-size:13px}
 #talk .cmd{margin:0 0 12px;padding:10px 12px;border-radius:8px;background:#161a14;color:#eef1e9;font:15px/1.5 ui-monospace,Menlo,monospace;overflow-x:auto}
 .undo{min-height:44px;padding:0 12px;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}
+#once{width:min(640px,calc(100vw - 24px));padding:0;border:0;border-radius:12px;overflow:hidden;background:#161a14;color:#eef1e9;box-shadow:0 12px 48px #000a}#once::backdrop{background:#0009}
+#once header{background:var(--top);color:var(--topink);padding:10px 16px}#once h2{font-size:17px;margin:0}
+#once pre{margin:0;padding:16px;min-height:132px;font:15px/1.6 ui-monospace,Menlo,monospace;white-space:pre-wrap}
+#once p{margin:0;padding:0 16px 12px;font-size:14px;color:#c3cabb}
+#once div{display:flex;flex-wrap:wrap;gap:8px;padding:0 16px 16px}
+#once button{min-height:48px;padding:0 16px;border:1.5px solid #eef1e9;border-radius:8px;background:none;color:#eef1e9;font:inherit;font-weight:650;cursor:pointer}#once #type{background:#eef1e9;color:#161a14}
 [hidden]{display:none!important}
 #tip{position:fixed;z-index:9;max-width:min(520px,calc(100vw - 20px));background:var(--ink);color:var(--bg);border-radius:10px;padding:12px 14px;font-size:15px;box-shadow:0 6px 24px #0006}
 #tip pre{margin:8px 0 0;font:13px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap}#tip p{margin:4px 0 0}
@@ -158,6 +164,7 @@ aside{border:0;border-top:1px solid var(--line)}
 </main>
 <aside><h2>Agent status</h2><section id="agents"></section><h2 id="promoh">Ready to promote?</h2><section id="promo"></section><p class="note">Mock-up with sample content. Nothing you type here is sent.</p></aside>
 <div id="tip" role="tooltip" hidden></div>
+<dialog id="once" aria-labelledby="onceh"><header><h2 id="onceh">One-time window on m4</h2></header><pre id="oncet" aria-live="polite"></pre><p>Only this one command runs here. The window closes when it ends. Claude learns only whether it worked.</p><div><button type="button" id="type">Simulate typing the password</button><button type="button" id="stopit">Cancel</button></div></dialog>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -199,9 +206,13 @@ $('tl').replaceChildren(...r.g.map((g,i)=>[g,i]).sort((a,b)=>rank(a[0])-rank(b[0
 $('msg').placeholder=now[1].length?'Reply in '+now[0]:'What is the new topic about?'};
 $('newt').onclick=()=>{const r=R[cur];let i=r.g.findIndex(g=>!g[1].length);if(i<0){r.g.unshift(['New topic',[],'Not started']);i=0}r.k=i;show();$('tl').scrollLeft=0;$('msg').focus()};
 $('snd').onclick=()=>{if(!self.speechSynthesis||!self.SpeechSynthesisUtterance){$('snd').textContent='No voice on this device';return}snd=!snd;said='';speechSynthesis.cancel();$('snd').textContent='Read aloud: '+(snd?'on':'off');$('snd').setAttribute('aria-pressed',snd);$('cap').hidden=!snd;say()};
+let job=0;
+const once=m=>{const w=$('once'),x=$('oncet'),me=++job;$('type').hidden=false;$('stopit').hidden=false;x.textContent='$ '+m.cmd+'\npassword to unlock login keychain: ';w.showModal();
+$('type').onclick=()=>{$('type').hidden=true;$('stopit').hidden=true;x.textContent+='\n\nUnlocked. This window closes now.';setTimeout(()=>{if(me!==job)return;w.close('ok');m.a=0;m.z=1;m.r='It worked. The window is closed.';show()},1800)};
+$('stopit').onclick=()=>w.close();w.onclose=()=>{if(w.returnValue!=='ok')job++;w.returnValue=''}};
 const card=m=>{const d=el('section','','card'),h=el('h3',m.q),x=el('div','','opts');d.append(h,el('p',m.f));if(m.cmd&&m.a===undefined)d.append(el('pre','$ '+m.cmd,'cmd'));
-if(m.a!==undefined){const u=el('p','You answered: '+m.o[m.a]+' ');if(!m.z){const b=el('button','Undo','undo');b.type='button';b.onclick=()=>{clearTimeout(m.k);delete m.a;show()};u.append(b)}d.append(u);d.classList.add('sent');return[d]}
-if(m.cmd){const t=el('button','Open terminal','rec');t.type='button';t.append(el('small','on m4, in a new tab'));t.onclick=()=>{t.lastChild.textContent='Mock-up: your browser terminal opens here'};
+if(m.a!==undefined){const u=el('p',m.r||'You answered: '+m.o[m.a]+' ');if(!m.z){const b=el('button','Undo','undo');b.type='button';b.onclick=()=>{clearTimeout(m.k);delete m.a;show()};u.append(b)}d.append(u);d.classList.add('sent');return[d]}
+if(m.cmd){const t=el('button','Run once','rec');t.type='button';t.append(el('small','one-time window on m4'));t.onclick=()=>once(m);
 const c=el('button','Copy command');c.type='button';c.onclick=()=>{(navigator.clipboard?navigator.clipboard.writeText(m.cmd):Promise.reject()).then(()=>c.textContent='Copied',()=>c.textContent='Select it above')};x.append(t,c)}
 m.o.forEach((o,i)=>{const b=el('button',o,i===m.b?'rec':'');b.type='button';if(i===m.b)b.append(el('small','Claude suggests this'));b.onclick=()=>{m.a=i;m.k=setTimeout(()=>{m.z=1;show()},6000);show()};x.append(b)});
 const e=el('button','Something else');e.type='button';if(m.cmd)e.hidden=true;e.onclick=()=>{$('msg').value='About "'+m.q+'": ';$('msg').focus();grow()};x.append(e);d.append(x);return[d]};
