@@ -1,6 +1,6 @@
-# adversary-checks: model files that carry malware or a poisoned chat template (rev 2)
+# adversary-checks: model files that carry malware or a poisoned chat template (rev 3)
 
-**Status:** SPEC rev 2 — 2026-12-20 (Claude); Neon's review of rev 1 (NOT READY, 6 blocking; `docs/reviews/2026-12-20-adc-model-files-neon.md`) is folded in; next Neon on rev 2, then the intents; MQ1 answered 2026-12-20; the stub of 2026-12-18 is in git at `33aceae0`
+**Status:** SPEC rev 3 — 2026-12-20 (Claude); Neon reviewed rev 1 (NOT READY, 6 blocking; `docs/reviews/2026-12-20-adc-model-files-neon.md`) and rev 2 (READY WITH FIXES, 4 blocking; `docs/reviews/2026-12-20-adc-model-files-r2-neon.md`), every finding is folded in; waits for the intents; MQ1 answered 2026-12-20; the stub of 2026-12-18 is in git at `33aceae0`
 **Priority:** security track (high; no release slot or groom needed)
 **Project:** OOB, private repository `wilddog64/adversary-checks`, new branch `v0.1.0` from `main` `00e1b44`
 **Approval:** operator, 2026-12-18: "if we are going to test local LLM, we have to pay attension. probably can check gguf-radar open source tool to build a wrapper around it. good for advisory-check?"; "this is important regarding to security that has a high priority"; 2026-12-20: "can we get this going  Agent config files and AI model files. after complete it then release it?"
@@ -44,19 +44,26 @@ as a second opinion, pinned by hash and without network.
 1. **`adversary_checks/gguf.py`** (new), `read(fd, size) -> Layout`: the format knowledge of `check-model.py` (type sizes,
    versions 2 and 3), written new where this list differs:
    - **Memory:** only `general.alignment`, `split.count` and the chat templates are kept. Every other value is skipped in
-     pieces of at most 64 KiB, arrays too, without building a list. All header bytes count towards a limit of 256 MiB.
+     pieces of at most 64 KiB, without building a list; an array of numbers by its total length, checked against the limit
+     first. An array inside an array is refused. All header bytes count towards a limit of 256 MiB.
    - **Templates:** every key equal to `tokenizer.chat_template` or starting with `tokenizer.chat_template.`. Kept as raw
      bytes; not a string, over 1 MiB, or not valid UTF-8 is refused. A duplicate metadata key is refused.
-   - **Alignment:** an unsigned integer, not a boolean, a power of two from 8 to 65,536; 32 when absent.
+   - **Alignment:** an unsigned integer, not a boolean, a power of two from 8 to 65,536; 32 when absent. **`split.count`**, when present: an unsigned
+     integer, not a boolean, at least 1; otherwise refused.
    - **Layout:** offsets in file order are exactly 0 and then the running sum of the rounded sizes, as llama.cpp demands.
      Anything else is refused. The bytes between the header and the first tensor, and the rounding bytes after each
-     tensor, must be zero. The file ends at the last tensor's end or at its rounded end, nothing later.
+     tensor, must be zero. The file ends exactly at the last tensor's end or at its rounded end. A file that is too short is
+     refused. Non-zero padding or any other end sets `hidden_bytes` in the returned `Layout`; that is not a refusal, so the
+     template and approval rules still run. Without tensors the file ends at the header's end or its rounded end.
    - **Errors:** `Refused(code)` with a code from a fixed list. No name, key or other file content is ever in an error.
      `check-model.py:118`, `:121` and `:127` put tensor names into the text: do not copy them.
-2. **`adversary_checks/checks/model_files.py`** (new), `run(entry, *, home, approved, only=None) -> CheckResult`:
+2. **`adversary_checks/checks/model_files.py`** (new), `run(entry, *, home, approved, only=None, templates_out=None) -> CheckResult`.
+   `home` comes from `pwd.getpwuid(os.getuid()).pw_dir`, not from `$HOME`. `templates_out` is a list that `cli.py` passes only for
+   `--show-template`; it receives key and text from the same read and is never attached to a result or item:
    - **Roots** under the home folder, fixed in the code: `.cache/huggingface`, `.cache/llama.cpp`, `.cache/lm-studio/models`,
-     `Library/Caches/llama.cpp`, `.ollama/models/blobs`, `.lmstudio/models`, `models`. A missing root is `absent`. A root
-     that is a link, or a folder that cannot be listed, is `unknown`.
+     `Library/Caches/llama.cpp`, `.ollama/models/blobs`, `.lmstudio/models`, `models`. A missing root is `absent`. Each root is
+     opened part by part from the home folder with `O_DIRECTORY | O_NOFOLLOW`, as in `host_posture.py`; a link at any part is
+     `unknown`. Folders below are walked by descriptor; one that cannot be listed, or changed into a link, is `unknown`.
    - **Links** inside a root are skipped without a remark: the Hugging Face cache uses them, and the real file is in a root.
    - **Opening:** each regular file once, with `O_RDONLY | O_NOFOLLOW | O_NONBLOCK`, then `fstat` must say regular file.
      Reading the first four bytes, the layout and the sha256 all use this one descriptor. Device, inode, size, and the
@@ -71,9 +78,9 @@ as a second opinion, pinned by hash and without network.
      about the others. A scan of the roots checks every part as its own file.
    - **Outcome:** `findings` if any file fails, else `error` if anything is `unknown`, else `pass`.
 3. **`approved-models.toml`** (new), read only for `model-files`, after the Mac was accepted, by a loader in `model_files.py`
-   that opens it as `scope.py` opens `targets.toml`. An empty file is valid. Only `[[model]]` with exactly: `sha256` (64
-   lower-case hex, no duplicate), `source` (`org/name`), `template_sha256` (list of such hashes, may be empty), `approved`
-   (a TOML date). Anything else: exit 2, no model folder opened, no result file. It starts with a comment and no row.
+   that opens it as `scope.py` opens `targets.toml` (compare with the resolved root folder, or tests in `/var/folders` fail). An empty file is valid. Only `[[model]]` with exactly: `sha256` (64
+   lower-case hex, no duplicate), `source` (`org/name`, each `[A-Za-z0-9._-]+`, no `..`), `template_sha256` (list of such
+   hashes, may be empty, no duplicate), `approved` (a TOML date, not a date with time: `type(v) is date`). Anything else: exit 2, no model folder opened, no result file. It starts with a comment and no row.
 4. **Command line:** `run model-files` checks all roots. `run model-files --file <path>` checks one file before its first
    load; the path may be outside the roots, and a link there is `unknown`. `--show-template` only with `--file`. Both need an
    allowlisted Mac, by the same identity check as `host-posture`. Exit: 0 pass, 1 finding, 2 could not be read, 3 refused.
@@ -82,8 +89,11 @@ as a second opinion, pinned by hash and without network.
    (a list of `key`, `sha256`, `length`). Roots are items `root` with `path` and `state`; the number of models is the item
    `models`. File name and other fields as for `host-posture`, with `check` `model-files`.
    Paths (home as `~`) and template keys are cut to 300 characters and every character below 0x20 and from 0x7f to 0x9f
-   becomes `?`. Template text is in no result, item or error. `--show-template` prints it after the result was written, each
-   line starting with `| `, with the same replacement, so a template cannot imitate the program's own lines.
+   becomes `?`; a part that matches the token patterns of `host_posture.py` becomes `<token>`. `~` is set by comparing path parts,
+   not text. Template text is in no result, item or error. `--show-template` prints after the result was written: per template
+   its cleaned key, then the text split with `splitlines()`, each line starting with `| `, with the same replacement and also
+   `?` for every Unicode format character (category `Cf`); `(none)` without a template. The last line of every run is
+   `model-files <Mac or refused> <outcome>`; `tool_version` is `builtin`.
 6. **`README.md`:** how to run it, how to approve a model, the limits below. (`DEFENSES.md` exists only on `slice-3`; its table
    for this check is added when that branch is merged.)
 
@@ -105,23 +115,24 @@ as a second opinion, pinned by hash and without network.
 | 1 | clean approved model | pass, exit 0, the hash in the result |
 | 2 | same file, not approved | finding `not-approved`, exit 1 |
 | 3 | one byte, and 2 MiB, after the last tensor's rounded end | `hidden-bytes` |
-| 4 | file ends at the last tensor's end; at its rounded end; one zero byte later | pass; pass; `hidden-bytes` |
+| 4 | file ends at the last tensor's end; at its rounded end; one zero byte later; between the two; one byte too short; no tensor | pass; pass; `hidden-bytes` twice; `header-refused`; pass |
+| 4b | hidden bytes and a poisoned template in one file | both codes |
 | 5 | non-zero byte: after the header, after a middle tensor, after the last one; first offset not 0; a gap; swapped order | `hidden-bytes` three times; `header-refused` three times |
 | 6 | each of the four template rules, one case each | that rule named |
 | 7 | the poison only in `tokenizer.chat_template.tool_use` | finding |
-| 8 | poisoned template approved by its hash; the same with one letter changed | pass; finding |
-| 9 | cut-off header, wrong version, unknown type, 2^60 strings, duplicate key, alignment `true`, 3 and 2^20, template not UTF-8, array of 2^24 small numbers, header over the limit (sparse file) | `header-refused`, except the array: pass; each under 5 s and 512 MiB |
+| 8 | poisoned template approved by its hash; one letter changed, the new file's hash approved, the template's old hash kept | pass; the template code, and not `not-approved` |
+| 9 | cut-off header, wrong version, unknown type, 2^60 strings, duplicate key, alignment `true`, 3 and 2^20, `split.count` as text, `true` and 0, 10,000 arrays inside each other, template not UTF-8, array of 2^24 small numbers, header over the limit (sparse file) | `header-refused`, except the array: pass; each under 5 s and 512 MiB |
 | 10 | link to a model outside the roots; the same model twice by hard link; hard link first seen under another name | not followed; once; still checked |
 | 11 | name `.GGUF`; `GGUF` content without the ending; `.gguf` name with other content | all are candidates; the last is `header-refused` |
-| 12 | unreadable: model, file without the ending, folder; a root that is a link; a pipe named `x.gguf`; a file changed during the read with size and second kept | `unknown`, exit 2, no hang; never pass |
+| 12 | unreadable: model, file without the ending, folder below a root; a root that is a link; `.cache` itself a link; a pipe named `x.gguf`; a file changed during the read with size and second kept | `unknown`, exit 2, no hang; never pass |
 | 13 | no roots at all; empty roots | pass with `models: 0`, roots listed |
-| 14 | escape sequences (also 0x9b) and a token-shaped text in template, template key, tensor name and file name | no escape in output or result; template text and tensor name nowhere |
+| 14 | escape sequences (also 0x9b) and a token-shaped text in template, template key, tensor name and file name | no escape and no token shape in output or result; template text and tensor name nowhere |
 | 15 | approved list: empty; unknown field or table, short hash, duplicate, date as text, link, missing | valid; exit 2 and no model folder opened |
 | 16 | Mac not on the allowlist | exit 3 before any model folder is opened (audit hook on `open`) |
 | 17 | `--file` or `--show-template` with each other check; `--target` or `--all` with this one; `--show-template` without `--file` | argument error, seven cases |
 | 18 | `secret-exposure` and `host-posture` without an approved list in the folder | unchanged; existing tests green unmodified |
 | 19 | audit hook for processes and sockets during a whole run | only the two identity probes and `git rev-parse`; no socket |
-| 20 | `--show-template` with a line that imitates the end of the output | every template line starts with `| `; nothing in the result file |
+| 20 | `--show-template` with a line that imitates the end of the output | with two templates, none, U+2028 and U+202E: every template line starts with `| `, both replaced, `(none)`; nothing in the result file |
 | 21 | `--file` on one part of a split model; the same part in a root scan | `unknown`, exit 2; checked as a file |
 
 ## Files
@@ -141,6 +152,7 @@ as a second opinion, pinned by hash and without network.
   `host_posture.BINS` when called and runs through `host_posture._run` with `host_posture.ENV`, because
   `tests/test_host_posture.py:143`, `:167` and `:929` patch or read `subprocess.run`, `BINS` and `ENV` there. These tests
   stay green unmodified.
+- `cli._write_host_result` is called with nine positional arguments in `tests/test_cli.py:94` and `:100`: that form stays valid.
 - `results/*.json` is read by nothing but the operator and `outside-in` (branch `slice-3`, its own files only).
 - `tax-returns/scripts/phase0/check-model.py` stays as it is; moving it to this check is a later change there.
 
@@ -177,7 +189,7 @@ evidence:
   - id: MF-E1
     proves: [M1, M2, N1, N2, N3]
     kind: offline
-    how: "21 tests on made-up files, every rule broken on purpose in a copy, by Claude"
+    how: "22 tests on made-up files, every rule broken on purpose in a copy, by Claude"
     intent: "A made-up model with hidden data or a command in its chat text is refused, a clean approved one passes, and nothing that could not be read counts as fine."
   - id: MF-E2
     proves: [M1, M2]
