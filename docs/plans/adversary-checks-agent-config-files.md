@@ -1,6 +1,6 @@
-# adversary-checks: files that run when an agent opens a repository (rev 1)
+# adversary-checks: files that run when an agent opens a repository (rev 2)
 
-**Status:** SPEC rev 1 — 2026-12-20 (Claude); blind review next, then the operator's answer to AQ2 and the intents; AQ1 answered 2026-12-20; the stub of 2026-12-13 is in git at `33aceae0`
+**Status:** SPEC rev 2 — 2026-12-20 (Claude); Neon's review of rev 1 (NOT READY, 7 blocking; `docs/reviews/2026-12-20-adc-agent-files-neon.md`) is folded in; next Neon on rev 2, then the operator's answer to AQ2 and the intents; AQ1 answered 2026-12-20; the stub of 2026-12-13 is in git at `33aceae0`
 **Priority:** security track (high)
 **Project:** OOB, private repository `wilddog64/adversary-checks`, branch `v0.1.0`
 **Approval:** operator, 2026-12-13: "our avisory-check should cover this too"; 2026-12-20: "can we get this going  Agent config files and AI model files. after complete it then release it?"
@@ -43,35 +43,56 @@ own step, after some runs have shown how often it reports a harmless change.
 
 ## Change
 
-1. **`adversary_checks/github_read.py`** (new): runs `/opt/homebrew/bin/gh api -X GET <path>` with a fixed argument list.
-   Allowed paths, matched as a whole: `user/repos?affiliation=owner&per_page=100`, `repos/<o>/<r>/branches?per_page=100`,
-   `repos/<o>/<r>/git/trees/<40 hex>?recursive=1`, `repos/<o>/<r>/git/blobs/<40 hex>`, plus `repos/<o>/<r>/commits/<40 hex>`.
-   `<o>` is only `wilddog64`. Anything else is refused before a process starts. The environment holds `PATH`, `HOME`,
-   `LC_ALL`, `GH_PROMPT_DISABLED`, `NO_COLOR` and nothing else. 60 s per call. stderr is never shown or stored.
-2. **`adversary_checks/checks/agent_files.py`** (new), three parts:
-   - **GitHub:** every repository that is not archived, every branch; a tree is read once per commit. An entry whose path
-     matches the list below is compared with the known list by path and blob id. A link at such a path is always a finding.
-   - **This Mac:** every git checkout and linked worktree under `~/src/gitrepo`, at most five levels deep, links not
-     followed: the same paths in the working folder, also files git ignores, hashed as git does (`blob <size>\0` and sha1).
-   - **Traces of this worm:** `.github/setup.js`; a workflow file containing `deploy-pipeline-action`; the folder
-     `~/.cheopis`; a repository described `Abra Teams Live`; a newest commit message containing `DontRevokeOrItGoesBoom`.
-     Each is a finding named `worm-trace`, whatever the known list says.
-   - **Repositories:** one that is not in the known list is a finding `unknown-repository`.
-3. **Paths** (any folder depth): `.claude/settings*.json`, everything in `.claude/hooks/`, `.claude/commands/`,
-   `.claude/agents/`, `.claude/skills/`; `.mcp.json`; everything in `.gemini/`, `.codex/`, `.cursor/`, `.devcontainer/`;
-   `.devcontainer.json`; `.cursorrules`; `.windsurfrules`; `.vscode/tasks.json`, `.vscode/settings.json`,
-   `.vscode/launch.json`; `.envrc`. Compared without regard to upper and lower case, because the Mac's disk is.
-4. **`known-agent-files.toml`** (new): `[[file]]` with `path`, `blobs` (list of 40 hex) and `note`; `[[repository]]` with
-   `name`. Parsed strictly; an error stops the run with exit 2. A known file is known in every repository. Claude fills the
-   first version from the count above after reading each file, and the operator approves it in the pull request.
-5. **Result:** repository, branch (at most three names and a count), path, blob id, rule. File content, commit messages and
-   descriptions are never shown or stored. Findings with the same path and blob are one line.
-6. **Outcome:** any finding: `findings`, exit 1. Any repository, branch list, tree or folder that could not be read, or a
-   tree GitHub marks `truncated`: `error`, exit 2, and the findings are still listed. A run that saw no repository is an error.
+1. **`adversary_checks/github_read.py`** (new), `get(path, *, gh_bin, timeout)`: runs exactly
+   `[gh_bin, "api", "-X", "GET", "--", path]`, default `/opt/homebrew/bin/gh` and 60 s, in the folder `/`. The path must match
+   one of these as a whole (`re.fullmatch`, `re.ASCII`), else it is refused before a process starts:
+   - `user/repos?affiliation=owner&per_page=100&page=<n>`
+   - `repos/wilddog64/<r>/branches?per_page=100&page=<n>`
+   - `repos/wilddog64/<r>/git/trees/<sha>?recursive=1`, `repos/wilddog64/<r>/git/blobs/<sha>`, `repos/wilddog64/<r>/commits/<sha>`
+
+   `<n>` is `[1-9][0-9]{0,2}`, `<sha>` is `[0-9a-f]{40}`, `<r>` is `[A-Za-z0-9._-]{1,100}` but not `.` or `..`. The next page is
+   read until one has fewer than 100 entries; `--paginate` is not used. The environment holds only `PATH` (`/usr/bin:/bin`),
+   `HOME`, `LC_ALL`, `GH_PROMPT_DISABLED` and `NO_COLOR`. stderr is never shown or stored.
+2. **`adversary_checks/checks/agent_files.py`** (new). One entry is (repository, path, mode, id). Paths are compared after
+   Unicode form NFC and `casefold`.
+   - **GitHub:** every own repository that is not archived, every branch; each tree, commit and workflow blob is read once. A
+     repository with another owner in the answer is an error. A repository without branches is fine.
+   - **This Mac:** every checkout and linked worktree (a `.git` folder or file) found up to five levels below `~/src/gitrepo`
+     and `~/.local/share/k3d-manager/worktrees`. Inside a checkout every depth is read, except in `.git`; a checkout inside a
+     checkout is its own entry. Also files git ignores. A file is hashed as git does (`blob <size>`, a zero byte, content,
+     sha1), read in pieces, opened with `O_NOFOLLOW | O_NONBLOCK` and only when it is a regular file. The repository name comes
+     from `remote "origin"` in the checkout's own config file, read as text; git is not started. No such name: the folder's
+     entries are compared under the name `local:<folder>`.
+   - **Links** (GitHub mode `120000`) at a listed path or at any folder that leads to one (`.claude`, `.claude/hooks`, `.vscode`,
+     `.github`, `.github/workflows` and so on) are a finding `link`, on both sides. They can never be approved.
+   - **Submodules** (mode `160000`) are a finding `submodule` unless the known list names repository, path and commit id,
+     because GitHub's answer does not look inside them.
+   - **Traces of this worm**, finding `worm-trace` whatever the known list says: `.github/setup.js` and a file in
+     `.github/workflows/` containing `deploy-pipeline-action` (both on GitHub and on the Mac); `~/.cheopis` in any form
+     (`lexists`); on GitHub a description equal to `Abra Teams Live` and a newest commit message containing
+     `DontRevokeOrItGoesBoom`. A workflow file over 1 MiB or not in base64 is an error.
+   - **Repositories:** one that is not in the known list is a finding `unknown-repository`, archived or not.
+3. **Paths** (at any folder depth): `.claude/settings*.json`; everything in `.claude/hooks/`, `.claude/commands/`,
+   `.claude/agents/`, `.claude/skills/`, `.claude/plugins/`, `.claude-plugin/`; `.mcp.json`; everything in `.gemini/`, `.codex/`,
+   `.cursor/`, `.windsurf/`, `.devcontainer/`; `.devcontainer.json`; `.cursorrules`; `.windsurfrules`; `.vscode/tasks.json`,
+   `.vscode/settings.json`, `.vscode/launch.json`, `.vscode/mcp.json`; `*.code-workspace`; `.envrc`.
+4. **`known-agent-files.toml`** (new): `[[repository]]` with exactly `name`; `[[file]]` with exactly `path`, `id` (40 hex),
+   `repositories` (list of names that have a `[[repository]]` row, or `local:` names) and `note`. An entry is known only when
+   repository, path and id all match: a file approved in one repository may start another, planted file when it is copied
+   elsewhere. An empty file is valid; anything else unexpected stops the run with exit 2 before any call. Claude fills the
+   first version after reading each file, and the operator approves it in the pull request.
+5. **Result:** repository, branch (at most three names and a count), path, id and code; the same entry is one line. Names and
+   paths are cut to 300 characters, characters below 0x20 and from 0x7f to 0x9f become `?`, and a part that looks like a token
+   (the patterns of `host_posture.py`) becomes `<token>`. File content, messages and descriptions are never shown or stored.
+6. **Outcome:** `findings`, exit 1, if there is any finding; else `error`, exit 2, if anything could not be read; else `pass`.
+   Everything unreadable is always listed, also next to findings, with the line `incomplete: <n>`. Unreadable is: a failed or
+   late call, an answer of another shape, a tree marked `truncated`, no repository at all, a folder or file that cannot be
+   listed or opened, a missing `~/src/gitrepo`, no checkout at all.
 7. **On a finding** the output ends with one fixed text: look at the machine first; do not revoke the token yet, because
    the worm may erase the home folder when it is revoked; rotate from a clean machine. The check changes nothing.
-8. **Command line:** `run agent-files`, or `run agent-files --local-only` without GitHub. Only on an allowlisted Mac.
-9. **`README.md`, `DEFENSES.md`:** how to run it, how to accept a new file, limits, the support table.
+8. **Command line:** `run agent-files`, or `run agent-files --local-only` without GitHub; then the result says
+   `github: not checked`, also on a pass. Only on an allowlisted Mac. `model.py` stays as it is (`HostItem`, as in the first child).
+9. **`README.md`:** how to run it, how to accept a new file, limits.
 
 ## Limits
 
@@ -79,32 +100,38 @@ own step, after some runs have shown how often it reports a harmless change.
 - Settings in the home folder (`~/.claude`, `~/.codex`, `~/.gemini`) change daily and are not checked yet.
 - Push time against commit time, from the stub, is not in this version: the newest commit's message and every file are
   read, and an unknown file is found whatever its date says.
+- Only the newest commit of each branch is read: no tags, no older commits, no pull requests from others.
+- A checkout outside the two folders is not seen. `known` means a person read the file, not that the file is safe.
 - It sees what GitHub and the Mac show now, not what was there between two runs.
 
 ## Tests (new files `tests/test_github_read.py`, `tests/test_agent_files.py`, a fake `gh` in `tests/fakes/`)
 
 | # | Test | Asserts |
 |---|---|---|
-| 1 | known file in two repositories | pass, exit 0 |
-| 2 | one letter changed in a known file; a new file at a listed path | finding with path and blob id, exit 1 |
+| 1 | known file in the two repositories it is approved for | pass, exit 0 |
+| 2 | one letter changed in a known file; a new file at a listed path | finding with path and id, exit 1 |
 | 3 | the unknown file only on a side branch | finding, branch named |
-| 4 | each path pattern once, one also in upper case and one four folders deep | every one found |
-| 5 | a link at a listed path, on GitHub and on the Mac | finding |
-| 6 | each of the five worm traces alone, also when its blob is in the known list | `worm-trace` |
-| 7 | an unknown repository; an archived one | finding; skipped |
-| 8 | second page of repositories and of branches | read |
-| 9 | `gh` fails for one repository; truncated tree; broken JSON; timeout | exit 2, other findings still listed; never pass |
-| 10 | empty repository list; `gh` missing | exit 2 |
-| 11 | a path outside the five allowed forms, another owner, `..`, a method other than GET | refused, no process started |
-| 12 | environment of the child | exactly the named variables; a planted `GH_TOKEN` is not passed and appears nowhere |
-| 13 | checkout: ignored and untracked file; linked worktree; link to a folder outside; sixth level | found; found; not followed; not read |
-| 14 | blob hash of an empty file and of a 1 MB file | equal to `git hash-object` |
-| 15 | hostile branch name, description and message with escape sequences and a token shape | not in output or result file |
-| 16 | the same head commit on 50 branches | one tree call |
-| 17 | known list: unknown field, short hash, duplicate, link, missing | exit 2, no call |
-| 18 | Mac not on the allowlist | exit 3, no call, no folder opened |
-| 19 | `--local-only` | no process for GitHub; the result says GitHub was not checked |
-| 20 | the advice text | printed on any finding, never on a pass |
+| 4 | a known file planted in a third repository | finding |
+| 5 | each path pattern once; one in upper case, one four folders deep, one under a folder name in the other Unicode form | every one found |
+| 6 | a link at a listed path, at `.claude` and at `.github/workflows`, on GitHub and on the Mac, also when listed as known | `link` |
+| 7 | a submodule; the same one known; known with another commit id | finding; pass; finding |
+| 8 | each worm trace alone, on each side where it applies, also with its id in the known list; `~/.cheopis` as file and as broken link | `worm-trace` |
+| 9 | an unknown repository; an unknown archived one; a known archived one; one without branches | finding; finding; skipped; fine |
+| 10 | 101 repositories and 101 branches, the bad one last | found |
+| 11 | a failing call, a late call (short limit in the test), broken JSON, a wrong shape, a truncated tree, another owner | exit 2; with a finding elsewhere exit 1, `incomplete` and the finding shown; never pass |
+| 12 | empty repository list; `gh` missing; `~/src/gitrepo` missing; no checkout | exit 2 |
+| 13 | folder, checkout and listed file without read permission; a pipe at a listed path | exit 2, no hang |
+| 14 | forbidden paths: other owner, `..`, `?` or a line end in the name, upper-case id, page 0, an unlisted form | refused, no process |
+| 15 | what the fake `gh` received | exactly the argument list, the folder `/` and the named variables; a planted `GH_TOKEN` is not passed and appears nowhere |
+| 16 | checkout: ignored file, untracked file, linked worktree, checkout in a checkout, link to a folder outside, sixth level | found four times; not followed; not read |
+| 17 | a checkout with a config that sets `core.fsmonitor` and hooks | no process is started |
+| 18 | hash of an empty file and of a 1 MiB file | the fixed values from `git hash-object` |
+| 19 | branch, path, description and message with escape sequences and a token shape | none of it in output or result, except the cleaned path and branch |
+| 20 | one head commit on 50 branches, one workflow file in all | one call each for tree, commit and blob |
+| 21 | known list: empty; unknown field or table, short id, duplicate, unknown repository name, link, missing | valid; exit 2, no call |
+| 22 | Mac not on the allowlist | exit 3, no call, no folder opened |
+| 23 | `--local-only`, clean and with a finding; with any other check; `--target`, `--all`, `--file` with this one | exit 0 and 1, `github: not checked`, no process; argument errors |
+| 24 | the advice text | printed with any finding, never on a pass |
 
 ## Files
 
@@ -118,10 +145,10 @@ own step, after some runs have shown how often it reports a harmless change.
 | `tests/test_agent_files.py` | new |
 | `tests/fakes/gh` | new |
 | `README.md` | 9 |
-| `DEFENSES.md` | 9 |
 
 ## Contract readers
 
+- `host_posture.py` token patterns: read, not changed. `DEFENSES.md` exists only on `slice-3`; its table follows with that branch.
 - `cli.py` `main`: the identity helper from the first child is used again. No other program reads the results folder.
 - `gh`'s login is read only by `gh`. `targets.toml` is not used for repositories here: the point is to see all of them.
 
@@ -141,24 +168,24 @@ own step, after some runs have shown how often it reports a harmless change.
 ```yaml
 must:
   - id: M1
-    text: Every branch of every own repository and every checkout on the Mac is compared with the list of known agent files.
+    text: Every branch of every own repository and every checkout on the Mac is compared with the list of agent files known for that repository.
   - id: M2
     text: The five traces of the worm are reported wherever they are.
 must_not:
   - id: N1
     text: A new or changed agent file, or an unknown repository, passes.
-    red_on_prefix: tests 2 to 8 and 13; the check does not exist before; mutants for each path pattern and each trace
+    red_on_prefix: tests 2 to 10 and 16; the check does not exist before; mutants for each path pattern, each trace, links, submodules and the repository in the comparison
   - id: N2
     text: Something that could not be read counts as pass.
-    red_on_prefix: tests 9, 10, 17 and 19; mutants for truncated, error and empty list
+    red_on_prefix: tests 11, 12, 13, 21 and 23; mutants for truncated, error, unreadable folder and empty list
   - id: N3
     text: The check writes to GitHub or the Mac's repositories, shows a token, or repeats text from a repository.
-    red_on_prefix: tests 11, 12 and 15; mutants for the path match, the method and the environment
+    red_on_prefix: tests 14, 15, 17 and 19; mutants for the path match, the method, the environment and the cleaning
 evidence:
   - id: AF-E1
     proves: [M1, M2, N1, N2, N3]
     kind: offline
-    how: "20 tests with a fake GitHub, every rule broken on purpose in a copy, by Claude"
+    how: "24 tests with a fake GitHub, every rule broken on purpose in a copy, by Claude"
     intent: "With a made-up GitHub, a new or changed agent file, an unknown repository and each trace of the worm are reported, reading problems never count as fine, and the check can only read."
   - id: AF-E2
     proves: [M1, N1]
