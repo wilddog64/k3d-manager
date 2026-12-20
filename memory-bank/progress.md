@@ -430,3 +430,4 @@
 - 2026-12-20 12:30 PST (Claude): Slack make-output bug kept P2 by the operator (Neon said P3).
 - 2026-12-20 14:17 PST (Claude): groom leftovers: Cloudflare as code → security track (by 2027-01-18); tw-stock price label P3 → tw-stock-demo v0.0.21.
 - 2026-12-20 14:52 PST (Claude): A1 split into A1a/A1b (operator), old dispatch abandoned; data lines on adversary-checks v0.2.0 3340163; A1a dispatched. t-rex A2 split into A2a-d (operator). v1.52.0 bug batches proposed (docs/grooming/2026-12-20-v1.52.0-bug-batches.md).
+- 2026-12-20 14:59 PST (Claude): first three bug batches approved (B1, B2, B7a). B1 spec written (seal-status half already fixed in v1.50.0, bug doc VERIFIED). t-rex A2a rev 2 after Neon NOT READY (5 blocking, all folded).

@@ -1,14 +1,13 @@
 # /ask cannot read Vault seal status: the wrapper's path-scope check treats `kubectl get --raw /api/...` as a file path
 
-**Status:** OPEN
+**Status:** VERIFIED (offline, Claude, m4, 2026-12-20: tests R1-R5 of `scripts/tests/bin/ask_bash_scope.bats` pass on `k3d-manager-v1.52.0`; fixed by `docs/plans/fix-ask-bash-raw-seal-status-path.md`)
+**Fix commit:** `495308fd` (released in v1.50.0 as `decd29f0`)
 **Priority:** P2 (degraded with a workaround: /ask infers seal state from vault-0 readiness, but cannot report seal details, key threshold or progress)
 **Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Blocks documented Vault seal-status command in `/ask`; workaround is inferring state from pod readiness."
 **Introduced by:** 73614c69 (P1 read-only kubeconfig: added the seal-status command to `_CLUSTER_FACTS`, `scripts/lib/webhook/agent.py:56`) on top of the token scope check from cc88386c (v1.42.0, `bin/k3dm-ask-bash:289-310`)
 **Should have been caught by:** offline test (no test runs the `_CLUSTER_FACTS` seal-status command through `bin/k3dm-ask-bash`; `test_webhook_ask_context.py:197` only checks the text is present)
 **Introducing change reviewed:** yes (Neon)
-**Triage:** carry → v1.52.0 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next")
-**Branch:** `k3d-manager-v1.52.0`
-**Waiting on:** dispatch — since 2026-12-13
+**Waiting on:** live check — since 2026-12-20 (an /ask about Vault status on the hub answers from seal-status)
 **Prior art:** none above threshold (exact-slug glob over docs/bugs and docs/issues; find-similar-docs not run: embeddings credential unavailable in this session, Keychain rc 36)
 
 ## Symptom (Claude, read-only on m5-air.local, 2026-12-10)

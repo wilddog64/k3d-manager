@@ -1,6 +1,6 @@
-# t-rex v0.0.2 child A2a: `t-rex attach` with one pane (rev 1)
+# t-rex v0.0.2 child A2a: `t-rex attach` with one pane (rev 2)
 
-**Status:** PLANNED — 2026-12-20 (Claude); next: Neon blind review, then intents
+**Status:** PLANNED — rev 2, 2026-12-20 (Claude); Neon blind review of rev 1 (NOT READY, 5 blocking) folded in; next: intents
 **Parent:** [`t-rex-v0.0.2-panes.md`](t-rex-v0.0.2-panes.md) (Children table: A2; split into A2a-A2d, operator 2026-12-20: "Approve 4 children (Recommended)")
 **Depends on:** A1a, A1b-1, A1b-2a, 2b-1a, 2b-1b, 2b-1c, 2b-2: all LANDED on `v0.0.2` (head `6b3a878`)
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`; the worker leaves its changes uncommitted
@@ -32,7 +32,11 @@ bracketed paste (A2c); items view, `sources.json`, version bump (A2d). Plain `t-
   (line 73), anywhere in the file, comments included.
 - `tests/init.rs:289` `init_usage_errors` expects the stderr to contain
   `usage: t-rex [--config PATH] [--once] | t-rex init [--config PATH]`.
-- `src/sanitize.rs` `clean(s, max)` removes controls, escapes, bidi and invisible characters.
+- `src/sanitize.rs:1` `clean(s, max)` removes control and invisible characters one by one; it does **not** remove the body of an escape sequence (`clean("\u{1b}[2J", 8)` is `"[2J"`, Neon). The full cell cleaner `clean_cell` belongs to child B1.
+- `src/server/pty.rs:85-91` starts the shell with `env_clear()` and only the `env` pairs of `new_pane` (plus `TERM` and `T_REX_PANE`); without `env` the shell has no `PATH` or `HOME`.
+- `pane_exited` `status` is `{"code":N}` or `{"signal":N}` (`src/server/session.rs:874-880`).
+- `Cargo.toml:13` enables `nix` features `socket, fs, user, process, signal, poll`, not `term`.
+- `tests/pane.rs` drives the server through `Command` and a socket, not a pty; a pty for tests comes from `pty_process::blocking` (as `src/server/pty.rs` uses it).
 - `src/main.rs` already has a `Restore` drop guard for raw mode and the alternate screen (viewer).
 
 ## Change
@@ -42,23 +46,32 @@ bracketed paste (A2c); items view, `sources.json`, version bump (A2d). Plain `t-
    `usage: t-rex [--config PATH] [--once] | t-rex init [--config PATH] | t-rex attach` (the old text stays a prefix, so
    `init_usage_errors` passes untouched). `t-rex`, `t-rex --once`, `t-rex init`, `t-rex serve` behave as before.
    `t-rex attach` on stdin or stdout that is not a terminal: message `t-rex attach: needs a terminal`, exit 2, nothing
-   started.
+   started. `T_REX_PANE` set in the environment (attach inside a t-rex pane): `t-rex attach: already inside a t-rex pane`,
+   exit 2, nothing started.
 2. **Connect or start.** `src/client/connect.rs` gets a small connection type (for example `Conn`) with `send(&Value)`,
    `recv() -> Value` and a reader clone, so no other file names a socket type. `attach` calls `connect`; on
    `ServerNotRunning` it calls `client::spawn::start_server()` and retries `connect` every 50 ms for up to 3 s; then
    `t-rex attach: server did not start`, exit 1. Any other `connect` error (not yours, wrong mode, symlink) is printed
-   with `clean` and exit 1, and the server is **not** started.
+   as `t-rex attach: <error>` (the `RuntimeError` text, for example `runtime dir unsafe: …`) and exit 1, at once, and the
+   server is **not** started.
 3. **`src/client/spawn.rs`** (new; the only new file allowed to name `Command`): `start_server()` runs
-   `std::env::current_exe()` with exactly one argument `serve`, stdin, stdout and stderr all `Stdio::null()`, and does
-   not wait for it. No other program, no other argument, no shell, no environment change.
+   `Command::new(std::env::current_exe()?)` with exactly one `.arg("serve")`, `.stdin(Stdio::null())`,
+   `.stdout(Stdio::null())`, `.stderr(Stdio::null())`, and does not wait for it. No other program, no other argument, no
+   shell, no environment change.
 4. **Join the session.** After the handshake: `list`; if a pane is alive, use the one with the smallest id; else
-   `new_pane` with the terminal size. Then `subscribe`, then `snapshot` for that pane, and `resize` to the terminal size
-   if the pane's size differs. `another client is attached`: message and exit 1, terminal untouched.
+   `new_pane` with the terminal size, `cwd` = the current directory, and `env` = those of `HOME`, `PATH`, `USER`,
+   `LOGNAME`, `SHELL`, `LANG`, `LC_ALL`, `LC_CTYPE` that are set (nothing else). Then `subscribe`, then `snapshot` for
+   that pane, and `resize` to the terminal size if the pane's size differs. Raw mode and the alternate screen start only
+   after the `list` reply. If a write fails or the connection closes before that, read any frame already sent: an
+   `error` frame (for example `another client is attached`) is printed as `t-rex attach: <msg>`, exit 1, terminal
+   untouched.
 5. **Screen model** (`src/client/screen.rs`, new): one pane's rows of cells, size, cursor, cursor visibility. `screen`
    parts replace rows and become visible at `last: true`; `rows` replaces each listed row; `resync` marks the pane stale,
    keeps the old picture and sends `snapshot`. Frames for another pane id are ignored.
-6. **Cell widget** (`src/client/widget.rs`, new): draws the model into a ratatui buffer. Each cell's text goes through
-   `clean(text, 8)` first; an empty result draws a space. Width 2 takes two columns, width 0 draws nothing. Colours and
+6. **Cell widget** (`src/client/widget.rs`, new): draws the model into a ratatui buffer. A cell's text is drawn only
+   when it is at most 16 bytes and none of its characters is a control character (`char::is_control`) or one of the
+   invisible characters `sanitize.rs` lists (make that check `pub(crate)`); otherwise, and for an empty text, a space is
+   drawn. (Full cell cleaning is child B1.) Width 2 takes two columns, width 0 draws nothing. Colours and
    bold, dim, italic, underline, inverse map to ratatui styles; anything else is ignored. Cells outside the terminal are
    clipped. The cursor is placed when visible and inside the area.
 7. **Keys** (`src/client/keys.rs`, new): crossterm key events to bytes: printable characters as UTF-8, Enter `\r`,
@@ -68,45 +81,53 @@ bracketed paste (A2c); items view, `sources.json`, version bump (A2d). Plain `t-
    nothing. Bytes go out as `input` in frames of at most 65536 bytes.
 8. **Terminal size.** On a crossterm resize event: `resize` the pane to the new size (clamped to 1..=1000 by the server).
 9. **Ending.** Detach: send `detach`, restore the terminal, print `t-rex: detached`, exit 0. `pane_exited` for the
-   shown pane: restore, print `t-rex: pane exited (<status>)`, exit 0. `bye` or a closed connection: restore, print
+   shown pane: restore, print `t-rex: pane exited (code N)` or `(signal N)`, exit 0. `bye` or a closed connection: restore, print
    `t-rex: server closed`, exit 1. An `error` frame: shown on the bottom row for 3 s, the session goes on.
 10. **Restore.** Raw mode and the alternate screen are entered once and undone by one function used by: a drop guard, a
     panic hook (installed before raw mode; it restores, then calls the previous hook), and SIGTERM, SIGHUP and SIGINT
-    (signal-hook flags checked in the event loop at least every 100 ms). After restore the outer terminal is in the
-    state it had before (termios saved and set back).
+    (signal-hook flags checked in the event loop at least every 100 ms). The panic hook restores **before** it calls the
+    previous hook, so the panic message lands on the normal screen. After restore the outer terminal is in the state it
+    had before (crossterm's raw mode saves and sets back termios).
 11. **Docs.** `README.md`: a short "attach" section (start, detach with Ctrl+B `d`, reattach). `CHANGELOG.md`: one line
     under the unreleased version. `docs/ui-protocol.md` does not change.
 
 ## Landed tests that change (only these; only the named line)
 
 - `tests/static_scan.rs` `violations`: the `Command` rule allows `["source.rs", "server/pty.rs", "client/spawn.rs"]`;
-  a new rule: `client/spawn.rs` must contain `current_exe()` and the argument `"serve"`, and must not contain
-  `.args(`, `.env(`, `.envs(`, `"sh"`, `Stdio::inherit` or `Stdio::piped`. `SOCKET_FILES` does not change.
+  a new rule for `client/spawn.rs`: exactly one `Command::new(` and its argument contains `current_exe()`; exactly one
+  `.arg(` and it is `.arg("serve")`; it contains `.stdin(Stdio::null())`, `.stdout(Stdio::null())` and
+  `.stderr(Stdio::null())`; it does not contain `.args(`, `.env(`, `.envs(`, `.env_clear(`, `"sh"`, `Stdio::inherit`
+  or `Stdio::piped`. `SOCKET_FILES` does not change.
 
 ## New tests
 
-- `tests/static_scan.rs`: the new `spawn.rs` rule rejects a copy of the file with `.arg("-c")`, with `.env(`, without
-  `"serve"`, and with `Stdio::inherit()` (four cases); `session.rs` with `Command` is still rejected.
+- `tests/static_scan.rs`: the new `spawn.rs` rule accepts the real file and rejects copies with: `.arg("-c")` instead
+  of `serve`; a second `.arg("--x")`; `.env(`; `Stdio::inherit()`; no `.stderr(Stdio::null())`; a second
+  `Command::new("other")` (six cases); `session.rs` with `Command` is still rejected.
 - `src/client/keys.rs` unit tests: every mapping of point 7; prefix `d` gives detach; prefix twice gives `[0x02]`;
   prefix `x` gives nothing; a 70000-byte paste of characters is split into frames of at most 65536.
 - `src/client/screen.rs` unit tests: parts apply only at `last`; `rows` replaces only listed rows; `resync` keeps the
   old picture, marks stale and asks for `snapshot`; another pane id is ignored.
-- `src/client/widget.rs` unit tests on a `TestBackend` buffer: a cell `"\u{1b}]0;x\u{7}A"` draws `A` and no ESC; a cell
-  `"\u{1b}[2J"` draws a space; width 2 and width 0; clipping at a smaller area; positive control: plain text and bold
-  render.
-- `tests/attach.rs` (new, runs `t-rex attach` in a pty, as `tests/pane.rs` does, with its own runtime directory through
-  the environment the server already reads):
+- `src/client/widget.rs` unit tests on a `TestBackend` buffer: cells `"\u{1b}]0;x\u{7}A"`, `"\u{1b}[2J"`,
+  `"\u{202e}x"` and a 17-byte text each draw a space and the buffer holds no ESC; positive controls: `A`, `e\u{301}`
+  and bold render; `中` with width 2 takes two columns; width 0 draws nothing; clipping at a smaller area.
+- `tests/attach.rs` (new, runs `t-rex attach` in a pty from `pty_process::blocking`, with its own runtime directory
+  through `T_REX_RUNTIME_DIR`):
   - no server: attach starts one, a shell prompt shows; `echo t-rex-$((6*7))` shows `t-rex-42`;
   - Ctrl+B `d`: exit 0, `t-rex: detached`; the server and the shell are still alive (`list` over a second connection);
     attach again: `t-rex-42` is still on the screen;
   - a second `t-rex attach` while one is attached: exit 1, message, the first is not disturbed;
-  - a runtime directory with mode 0755, and one that is a symlink: exit 1, no server started, no socket created (another
-    owner stays covered by the existing injected-uid unit tests of `runtime.rs`);
+  - a runtime directory with mode 0755, and one that is a symlink: exit 1 within 1 s, stderr contains
+    `runtime dir unsafe` and not `server did not start`, no socket created (another owner stays covered by the
+    existing injected-uid unit tests of `runtime.rs`);
   - the shell prints `printf '\033]0;PWNED\007\033[?1049l\033]52;c;SGVsbG8=\007visible'`: the bytes t-rex writes to its
     pty contain `visible` and none of `]0;`, `]52;`, `?1049l` after the attach start sequence;
-  - SIGTERM, then SIGHUP, then a debug-only panic: each time the pty is back in canonical mode with echo, and the last
-    sequence written is the alternate-screen leave; the panic case uses the environment variable
-    `T_REX_TEST_PANIC_AFTER_DRAW=1`, read only under `#[cfg(debug_assertions)]`;
+  - SIGTERM, then SIGHUP, then a debug-only panic: each time the pty is back in canonical mode with echo
+    (`nix::sys::termios::tcgetattr` on the pty), and `ESC [ ? 1049 l` is written; in the panic case it comes **before**
+    the panic message in the output. The panic case uses `T_REX_TEST_PANIC_AFTER_DRAW=1`, read only under
+    `#[cfg(debug_assertions)]`;
+  - the shell started by attach has `PATH` and `HOME` (`echo $HOME` shows the test's HOME); `T_REX_PANE=1 t-rex attach`:
+    exit 2, `already inside a t-rex pane`;
   - `t-rex attach extra`: exit 2 with the usage line; stdin not a terminal: exit 2, `needs a terminal`, no server.
 - `tests/init.rs`: one new test: `t-rex --once` and `t-rex` (viewer, with a config) create no runtime directory and no
   socket (the existing ones stay unchanged).
@@ -116,7 +137,7 @@ bracketed paste (A2c); items view, `sources.json`, version bump (A2d). Plain `t-
 1. `widget.rs`: `clean` removed (raw cell text drawn).
 2. `connect`: the runtime-directory check skipped before `start_server`.
 3. `spawn.rs`: `.arg("serve")` replaced by `.args(["serve", "--x"])`; and `Stdio::null()` for stderr replaced by inherit.
-4. Restore: the panic hook not installed; the SIGTERM flag not checked.
+4. Restore: the panic hook not installed (the drop guard alone restores after the message: the order test goes red); the SIGTERM flag not checked.
 5. `keys.rs`: prefix twice sends nothing.
 6. `screen.rs`: `resync` clears the picture instead of keeping it.
 7. Attach: `subscribe` not sent (live output never shows).
@@ -125,7 +146,9 @@ bracketed paste (A2c); items view, `sources.json`, version bump (A2d). Plain `t-
 
 | File | Change |
 |---|---|
+| `Cargo.toml` | `nix` feature `term` added (no new crate) |
 | `src/main.rs` | `attach` argument, usage line |
+| `src/sanitize.rs` | the invisible-character check made `pub(crate)` (no behaviour change) |
 | `src/client/mod.rs` | new modules |
 | `src/client/connect.rs` | connection type |
 | `src/client/spawn.rs` | new |
@@ -149,7 +172,7 @@ bracketed paste (A2c); items view, `sources.json`, version bump (A2d). Plain `t-
 ## Rules
 
 - `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (all), `cargo deny check` green on m4.
-- `#![forbid(unsafe_code)]` stays; no new dependency; no change under `src/server/` or to `docs/ui-protocol.md`.
+- `#![forbid(unsafe_code)]` stays; no new crate (only the `nix` feature `term`); no change under `src/server/` or to `docs/ui-protocol.md`.
 - Report each Acceptance item with its command and output.
 
 ## What NOT to do
@@ -157,7 +180,7 @@ bracketed paste (A2c); items view, `sources.json`, version bump (A2d). Plain `t-
 - Do not name a socket type outside `server/listen.rs`, `client/connect.rs`, `wire.rs`.
 - Do not write the word `Command` in any file except `source.rs`, `server/pty.rs`, `client/spawn.rs`, comments included.
 - Do not start any program but `current_exe()` with `serve`; never a shell.
-- Do not pass pane text to the terminal without `clean`; do not enable bracketed paste, mouse capture or any terminal
+- Do not draw a cell's text without the check of point 6; do not enable bracketed paste, mouse capture or any terminal
   mode beyond raw mode and the alternate screen.
 - Do not change the server, the protocol, the viewer, or `init`.
 - Do not skip hooks, do not open a pull request, do not touch `memory-bank/`. If a step cannot be done as written, stop
@@ -173,7 +196,7 @@ must:
     text: Plain `t-rex` and `t-rex --once` behave as in v0.0.1 and create no socket, runtime directory or process; `init_usage_errors` passes unchanged.
 must_not:
   - id: AT-N1
-    text: Bytes from a pane change the user's real terminal (title, alternate screen, clipboard). (Mutant 1.)
+    text: Bytes from a pane change the user's real terminal (title, alternate screen, clipboard). (Mutant 1, the point-6 check removed.)
   - id: AT-N2
     text: The client starts a server or sends input when the runtime directory or socket is not the user's. (Mutant 2.)
   - id: AT-N3
@@ -200,3 +223,12 @@ evidence:
 interface:
   - "t-rex attach"
 ```
+
+## Review history
+
+- rev 1 → rev 2 (Neon, 2026-12-20, NOT READY, 5 blocking, all taken over): `clean` does not strip escape bodies (own
+  cell check instead, full cleaning stays B1); the unsafe-directory test would pass with the check removed (stderr text
+  and 1 s bound); the panic test would pass with the hook removed (order of leave sequence and message); `nix` `term`
+  missing; the spawn rule had holes (exact `Command::new`, one `.arg`, three `Stdio::null()`). Non-blocking, also taken
+  over: `env` and `cwd` in `new_pane`, the nesting refusal, the race with `another client is attached`, the `status`
+  shape, the pty source for tests.
