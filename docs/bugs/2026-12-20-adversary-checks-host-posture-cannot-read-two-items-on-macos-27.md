@@ -1,12 +1,15 @@
 # adversary-checks: `host-posture` cannot read two items on macOS 27
 
-**Status:** LANDED — adversary-checks@a31a8d8 on `v0.1.0`, 2026-12-20 (Luna, 2 correction rounds; Claude: 175 tests, 31 of 31 deliberate breaks noticed). HP-E2: m4 done (eleven items read; the reported ports are exactly those that answer a connection test of all ports over IPv4, plus one over IPv6); m2 and m5 open
+**Status:** LIVE-VERIFIED — 2026-12-20: all eleven items read on m4, m5 and m2; of 30 reported ports 29 answer a connection test from outside, one (Apple's `sharingd` on m2) is listed by macOS but refuses. adversary-checks@a31a8d8 on `v0.1.0` (Luna, 2 correction rounds; Claude: 175 tests, 31 of 31 deliberate breaks noticed)
+**Fix commit:** a31a8d8749e6f8cfb90e0c9cd679eeff32c7cbc8 (adversary-checks)
+**Live evidence:** 2026-12-20 · run adc-host-posture-three-macs-20261220 · env macs-m4-m5-m2 · scenario host-posture-and-outside-port-test · commit a31a8d8 · proves fix
+**Live evidence detail:** private, `results/2026-12-20-hp-e2-live.txt` in adversary-checks on m4
+**Accepted exception (HP-E2):** "Accept" (operator, 2026-12-20, tapped on a question card that named the one port that is listed but refuses)
 **Priority:** P2 (degraded: two of eleven items say `unknown`; nothing is wrongly reported as fine)
 **Severity:** Medium
 **Introduced by:** macOS 27 (the check was built against captures from macOS 26.5)
 **Should have been caught by:** live check
 **Introducing change reviewed:** yes (both)
-**Waiting on:** live check
 **Intent approved:** operator, 2026-12-20
 **Intent approval words:** "Approve both" (operator, 2026-12-20, tapped on a question card that held both intents in full: "Do you approve these two statements, so Luna can fix the Mac security check for macOS 27?")
 **Repo:** `wilddog64/adversary-checks` (private), branch `v0.1.0`
