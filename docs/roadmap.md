@@ -1038,9 +1038,11 @@ repo key. Scope: [`v1.55.0-scheduled-dr-drill.md`](plans/v1.55.0-scheduled-dr-dr
 
 ### Candidate milestone — v1.56.0
 
-**Plans v1.56.0 (4 of 5):** (unwritten) Monthly in-place hub rebuild; (unwritten) Maintenance page instead of the Cloudflare error page; [`v1.56.0-e2e-unified-runner-command`](plans/v1.56.0-e2e-unified-runner-command.md); [`v1.56.0-code-map-for-agents`](plans/v1.56.0-code-map-for-agents.md)
+**Plans v1.56.0 (5 of 5):** (unwritten) Monthly in-place hub rebuild; (unwritten) Maintenance page instead of the Cloudflare error page; [`v1.56.0-e2e-unified-runner-command`](plans/v1.56.0-e2e-unified-runner-command.md); [`v1.56.0-code-map-for-agents`](plans/v1.56.0-code-map-for-agents.md); [`v1.56.0-hermes-says-when-a-repair-worked`](plans/v1.56.0-hermes-says-when-a-repair-worked.md)
 
 **A small code map for agents** (operator, 2026-12-19: "our scale is small so we can borrow the idea to build our own one"; landed by 2027-01-19): one command answers "who calls this?" in a few lines instead of a text search and whole files; a trial with ten questions decides whether it stays. Scope: [`v1.56.0-code-map-for-agents.md`](plans/v1.56.0-code-map-for-agents.md).
+
+**Hermes says when a repair worked** (operator, 2026-12-19: "will it report back to slack for the issue fixed?"; landed by 2027-01-19): after a repair the operator approved, one Slack message once Hermes sees that the fault is gone. Today only "executed" and, after 15 minutes, "the fault still holds" are posted. Scope: [`v1.56.0-hermes-says-when-a-repair-worked.md`](plans/v1.56.0-hermes-says-when-a-repair-worked.md).
 
 Both items are from the operator, 2026-10-17. No specs have been written yet. Branch
 `k3d-manager-v1.56.0`, cut from `main` after v1.55.0 merges.
