@@ -1,6 +1,6 @@
 # `make argocd-upgrade` reports failure on two field conflicts, after most of the upgrade is already applied
 
-**Status:** OPEN — 2026-12-19 (Claude); captured, no fix spec yet
+**Status:** OPEN — 2026-12-19 (Claude); fix spec rev 1, proven on a throwaway cluster, not reviewed yet
 **Priority:** P2 (proposed)
 **Severity:** Medium
 **Introduced by:** pre-existing
@@ -29,10 +29,60 @@
 - The command stopped before its own checks, and Helm revision 5 is `failed` (revision 4 still `deployed`). `argocd_upgrade` refuses a release that is not `deployed`, so the next upgrade is blocked until this is repaired.
 - Running the printed rollback would bring back v3.5.5 and its known holes. The hint is wrong for this case.
 
-## Direction for the fix (to be specified)
+## Proof
 
-- One owner for each field: the same labels in the External Secret as in the chart, and one source for the RBAC policy.
-- Before changing anything, `argocd_upgrade` asks the server for a trial apply and stops on a conflict, naming object, field and owner.
-- After a Helm error it reads the running images and says what was applied; the rollback hint is not the first advice.
-- No `--force-conflicts` without a review of each field: earlier documents forbid it.
-- The trial cluster gets both writers, so that the conflict appears there first.
+`docs/captures/2026-12-19-argocd-field-conflict-trial/README.md`: failure and repair on a throwaway cluster.
+
+## Fix, part A: one value for each field (two repositories)
+
+1. `shopping-cart-infra`, `argocd/config/argocd-secret.yaml`: template labels `app.kubernetes.io/instance: argocd` and `app.kubernetes.io/component: server`, as the chart sets them.
+2. `shopping-cart-infra`: delete `argocd/config/argocd-rbac-cm.yaml` and its line in `docs/architecture.md`. The chart values of this repository hold the policy, with the Hermes lines.
+3. `bin/cluster-up:1587-1591`: no longer apply `argocd-rbac-cm.yaml`. `argocd-cm.yaml` stays.
+4. A test compares the two labels in the External Secret with the chart's when the other checkout is present, and checks that `cluster-up` does not write `argocd-rbac-cm`.
+
+## Fix, part B: `argocd_upgrade` (`scripts/plugins/argocd.sh:413-500`)
+
+1. **Look before changing.** Before the upgrade and in `--dry-run`: render with the same arguments as the real upgrade, pass it on standard input to `kubectl apply --server-side --dry-run=server --field-manager=helm -f -`. On a conflict: stop, change nothing, name object, field and owner. Any other error of this step also stops.
+2. **A failed release can be repaired.** Accept the state `failed` when an earlier revision is `deployed`. `already at` must not end the command while the release is `failed`.
+3. **Honest message after a Helm error.** Read the images of the five parts and say which version runs. The rollback hint names the last `deployed` revision, comes last, and says that it brings back the older version.
+4. No `--force-conflicts`, no `--take-ownership`.
+
+## Live repair on the hub (operator, after A and B are on the hub; each step asked separately)
+
+1. Apply the corrected External Secret; wait until the labels of `argocd-secret` have changed.
+2. Apply the policy once more with `kubectl apply`, now with the chart's text, so that the old owner holds the same value.
+3. `make argocd-upgrade DRY_RUN=1`: no conflict. Then `make argocd-upgrade`: release `deployed`, still v3.5.13.
+4. Log in through Keycloak once; Hermes reads the applications.
+
+## Acceptance
+
+```yaml
+must:
+  - id: M1
+    text: A conflict is found before anything changes, with object, field and owner.
+  - id: M2
+    text: A release left failed by such a conflict is repaired by running the command again.
+must_not:
+  - id: N1
+    text: The upgrade changes the cluster when the trial apply reports a conflict or fails.
+    red_on_prefix: test with a conflict in the trial apply, red on the code before the fix
+  - id: N2
+    text: After a Helm error the command advises a rollback without saying what runs.
+    red_on_prefix: test of the message, red on the code before the fix
+  - id: N3
+    text: The command forces ownership, or accepts a failed release that was never deployed.
+    red_on_prefix: mutants that add --force-conflicts and that drop the check of the earlier revision
+evidence:
+  - id: FC-E1
+    proves: [M1, M2, N1, N2, N3]
+    kind: offline
+    how: "unit tests red on the old code, mutants, and trial.sh on a throwaway cluster with the fixed command, by Claude"
+    intent: "Claude shows on a throwaway cluster that the upgrade command finds a conflict before it changes anything, and repairs an upgrade that was left half finished."
+  - id: FC-E2
+    proves: [M2]
+    kind: live
+    how: "operator runs the live repair steps on m5; Claude compares release state, version, applications and login"
+    intent: "You run the repair on m5. Afterwards Helm lists the upgrade as complete, ArgoCD still shows v3.5.13, your login works and every app is healthy."
+interface:
+  - "make argocd-upgrade [DRY_RUN=1]: stops on a conflict before any change"
+```
