@@ -1038,7 +1038,9 @@ repo key. Scope: [`v1.55.0-scheduled-dr-drill.md`](plans/v1.55.0-scheduled-dr-dr
 
 ### Candidate milestone — v1.56.0
 
-**Plans v1.56.0 (3 of 5):** (unwritten) Monthly in-place hub rebuild; (unwritten) Maintenance page instead of the Cloudflare error page; [`v1.56.0-e2e-unified-runner-command`](plans/v1.56.0-e2e-unified-runner-command.md)
+**Plans v1.56.0 (4 of 5):** (unwritten) Monthly in-place hub rebuild; (unwritten) Maintenance page instead of the Cloudflare error page; [`v1.56.0-e2e-unified-runner-command`](plans/v1.56.0-e2e-unified-runner-command.md); [`v1.56.0-code-map-for-agents`](plans/v1.56.0-code-map-for-agents.md)
+
+**A small code map for agents** (operator, 2026-12-19: "our scale is small so we can borrow the idea to build our own one"; landed by 2027-01-19): one command answers "who calls this?" in a few lines instead of a text search and whole files; a trial with ten questions decides whether it stays. Scope: [`v1.56.0-code-map-for-agents.md`](plans/v1.56.0-code-map-for-agents.md).
 
 Both items are from the operator, 2026-10-17. No specs have been written yet. Branch
 `k3d-manager-v1.56.0`, cut from `main` after v1.55.0 merges.
