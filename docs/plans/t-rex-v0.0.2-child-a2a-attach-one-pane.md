@@ -1,6 +1,8 @@
 # t-rex v0.0.2 child A2a: `t-rex attach` with one pane (rev 2)
 
-**Status:** PLANNED — rev 2, 2026-12-20 (Claude); Neon blind review of rev 1 (NOT READY, 5 blocking) folded in; next: intents
+**Status:** DISPATCHED — rev 2, 2026-12-20 (Claude); Neon blind review of rev 1 (NOT READY, 5 blocking) folded in
+**Intent approved:** operator, 2026-12-20
+**Intent approval words:** "Approve all four (Recommended)" (operator, 2026-12-20, to the question card that listed AT-E1, AT-E2, AT-E3 and AT-E4 in full and asked "Do you approve these four?")
 **Parent:** [`t-rex-v0.0.2-panes.md`](t-rex-v0.0.2-panes.md) (Children table: A2; split into A2a-A2d, operator 2026-12-20: "Approve 4 children (Recommended)")
 **Depends on:** A1a, A1b-1, A1b-2a, 2b-1a, 2b-1b, 2b-1c, 2b-2: all LANDED on `v0.0.2` (head `6b3a878`)
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`; the worker leaves its changes uncommitted
