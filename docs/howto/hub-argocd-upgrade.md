@@ -10,6 +10,8 @@ On the release branch, update `ARGOCD_HELM_CHART_VERSION` in `scripts/etc/argocd
 make argocd-upgrade DRY_RUN=1
 ```
 
+The preview reads the cluster and saves a snapshot on the Mac; it changes nothing on the cluster.
+
 Run the upgrade in the operator's tmux session. It refuses unless the current kube context is the hub (`ARGOCD_HUB_CONTEXT`, default `k3d-k3d-cluster`):
 
 ```sh

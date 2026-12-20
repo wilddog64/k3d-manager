@@ -55,7 +55,7 @@ K3DM_MANAGER_BIN ?= ./scripts/k3d-manager
 
 .PHONY: argocd-upgrade
 argocd-upgrade:
-	@args=(); [ -z "$(TO)" ] || args+=(--to '$(TO)'); [ "$(DRY_RUN)" != 1 ] || args+=(--dry-run); ./scripts/k3d-manager argocd_upgrade "$${args[@]}"
+	@args=(); [ -z "$(TO)" ] || args+=(--to '$(TO)'); [ "$(DRY_RUN)" != 1 ] || args+=(--dry-run); env -u DRY_RUN ./scripts/k3d-manager argocd_upgrade "$${args[@]}"
 
 .PHONY: hub-new hub-migrate
 hub-migrate:
