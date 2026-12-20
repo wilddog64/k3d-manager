@@ -1,6 +1,6 @@
 # adversary-checks v0.2.0, child A1: no private name in the program
 
-**Status:** PLANNED — 2026-12-20; second review, then the operator's word on the intents
+**Status:** PLANNED — 2026-12-20; rev 2 after Neon's second review (READY WITH FIXES, all taken over); next the operator's word on the intents
 **Priority:** security track
 **Project:** OOB, private repository `wilddog64/adversary-checks`, branch `v0.2.0` (from `main`)
 **Parent:** [`adversary-checks-v0.2.0-macs-and-prompt-attacks.md`](adversary-checks-v0.2.0-macs-and-prompt-attacks.md), first section
@@ -17,20 +17,26 @@ Three new behaviours: the account comes from the data, made-up names everywhere 
 - The account name is fixed in `github_read.py:19-22` and `checks/agent_files.py` (lines 406, 567, 578, 604, 628, 645), and stands in `LICENSE:1`, `TOOLS.md:12` and five test files.
 - A Mac's name is in `TOOLS.md:8`, `tests/test_model_files.py` and the three recorded samples in `tests/captures/`. A repository name is in `CHARTER.md:3` and `:23`.
 - `targets.toml` has no key for the account. `scope.py:13` accepts owners in small letters only.
-- One real repository name is an ordinary word that the program uses in many places (Neon).
+- One real repository name is an ordinary word that the program uses in many places, and the program's own name is in the list of known repositories (Neon).
+- `tests/test_scope.py` and `tests/test_cli.py` load the real `targets.toml` of the checkout and expect its real names and its count of targets.
+- Two-letter nicknames of Macs stand in `tests/captures/macos-26.5-host-posture.md`, `tests/test_host_posture.py` and `tests/test_cli.py`; they are in no data file.
 
 ## Change
 
 1. `targets.toml` gets one required top-level key `account`: `^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$`, checked with `fullmatch`. Missing or wrong: the same error as any broken target list. `Scope`
    carries it. Compared without regard to case, as today. Owners of `own` targets are not tied to it.
+   For the check of point 6 on the old code, the verifier adds `account` to a scratch copy of `targets.toml`.
 2. `github_read.get`, `agent_files.run` and `agent_files.checkout_name` take `account` as a required keyword argument; it is checked again with the same pattern in `github_read` and escaped in the
-   path patterns. The five reading calls stay exactly these five. No default value anywhere.
-3. Tests, samples, `TOOLS.md` and `CHARTER.md` use made-up names: `example-owner`, `mac-one`, `mac-two`, `example-project`. What a sample proves stays word for word. `LICENSE` is not changed: a licence names its owner.
+   path patterns. The five reading calls stay exactly these five. No default value anywhere. A unit test gives the pattern builder an account with `.`, `*`, `/` and `-` at the start or end: all refused.
+3. `tests/test_scope.py` and `tests/test_cli.py` load made-up lists (`Scope.from_toml_text` or a fixture file), never the checkout's `targets.toml`.
+   Tests, samples, `TOOLS.md` and `CHARTER.md` use made-up names, also in place of the two-letter Mac nicknames: `example-owner`, `mac-one`, `mac-two`, `example-project`. What a sample proves stays word for word. `LICENSE` is not changed: a licence names its owner.
 4. `examples/` with `targets.toml`, `known-agent-files.toml`, `approved-models.toml`, made-up content, each loadable by its loader (tested).
 5. Guard test `tests/test_no_private_names.py`:
-   - It takes from the real data files: account, target and repository names, Mac names, hardware ids, names of accepted ssh keys. It searches every tracked text file, without regard to case.
-   - Left out: the three data files themselves and line 1 of `LICENSE` for the account only; names shorter than 5 characters; repository names made of letters only (ordinary words). How many were left out is printed
-     as a number. Example names of point 3 are never private.
+   - It takes from the real data files: account, owners of targets, target and repository names, Mac names, hardware ids, names of accepted ssh keys, and the user name in a home path of a `[[link]]`. It searches
+     every tracked text file, without regard to case.
+   - Left out: the three data files themselves; line 1 of `LICENSE` for the account only; the program's own name (`adversary-checks`, and later `device-check`); repository names shorter than 5 characters (account and
+     Mac names are never left out for length); and the words of an optional list `guard_ignore = [...]` in `known-agent-files.toml`, so that the ordinary words stay in the private data, not in the program.
+     How many were left out is printed as a number. Example names of point 3 are never private.
    - On a hit it fails with file, line number and kind ("account", "mac"), never with the name or the line.
    - Data files missing: skipped with the reason. Data files broken: it fails.
 
@@ -42,6 +48,7 @@ Three new behaviours: the account comes from the data, made-up names everywhere 
 | `adversary_checks/github_read.py`, `adversary_checks/checks/agent_files.py` | account as argument |
 | `adversary_checks/cli.py` | passes it on |
 | `targets.toml` | one new line `account` |
+| `known-agent-files.toml` | optional `guard_ignore`, filled by the operator, never by the worker |
 | `examples/targets.toml`, `examples/known-agent-files.toml`, `examples/approved-models.toml` | new |
 | `TOOLS.md`, `CHARTER.md`, `README.md` | made-up names; the new key |
 | `tests/test_no_private_names.py`, `tests/test_examples.py` | new |
@@ -69,7 +76,7 @@ must_not:
   - id: PN-N3
     text: The guard passes when it read no data or broken data. (Mutant - broken data gives an empty list; missing data passes without being skipped.)
   - id: PN-N4
-    text: A GitHub call outside the five fixed ones, for another account, or without an account is made. (Mutant - pattern widened; account not escaped; default value added.)
+    text: A GitHub call outside the five fixed ones, for another account, or without an account is made. (Mutant - account check in github_read removed, so `.*` or `a/b` is taken; default value added.)
   - id: PN-N5
     text: A target list without account, or with a wrong one, is accepted. (Red on the old code.)
 evidence:
