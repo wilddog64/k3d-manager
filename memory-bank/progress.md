@@ -406,3 +406,4 @@
 - 2026-12-20 09:54 PST (Claude): host-posture on m5 good (result findings; all 11 items read; all reported ports answer, two of them only on the tailnet; numbers stay in the private repository). HP-E2 left: m2. Hermes on m5: log still 09:46:14 at 09:54 while its process runs; looking at what it waits for.
 - 2026-12-20 09:56 PST (Claude): host-posture on m2: all 11 items read; all reported ports but one answer from m4; the last one is being looked at on m2.
 - 2026-12-20 10:01 PST (Claude): HP-E2 accepted by the operator with one exception (one Apple port listed but refusing); bug LIVE-VERIFIED, mark set. adversary-checks PR #6 (v0.1.0, head eb92a00) open; Neon reviews it (review-adc-pr6-neon).
+- 2026-12-20 10:07 PST (Claude): Neon on adversary-checks PR #6: READY WITH FIXES, 2 blocking (both reproduced), 3 others; P1 bug doc written, NF-E1 to the operator as a card. PR #6 must not be merged before.
