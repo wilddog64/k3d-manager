@@ -23,6 +23,8 @@ edit repositories, dispatches, pull requests, or the operator's tmux configurati
 
 `bin/k3dm-trex-usage` prints token usage facts as a JSON list. The `t-rex/v1` source runs it with an 8-second limit and adds `usage.limits` for the 5-hour and weekly windows, plus `usage.coordinator` with today's totals by model. Dispatch items may include `tokens` with the worker's model and task totals; waiting dispatch items do not. Limit and coordinator values use explicit `no_data`, `old`, and `reset` states when their values cannot be shown safely.
 
+Dispatch items may also include `exchange`, the last three rounds of brief excerpts from Claude's prompts and the agent's replies. Each round has a `round` number, `who` (`claude` or `agent`), `state` (`ok`, `working`, `none`, or `unknown`), and `text` and `ts` values that are null unless the excerpt is readable. Text is taken from the task's prompt and answer files, scrubbed, and capped at 240 characters. Other item types do not have this field.
+
 The command caches remote answers under the k3d-manager state directory. Run it with `--offline` to use only cached answers. `hub-ref` places follow the cached remote refs; the configured `demo-host` place is read from the kgi-vm at most once every ten minutes. Promote state combines CI, finished build dispatches, and open P0/P1 bugs.
 
 Each failed step has `why`: `what` names the failure, `ts` is its time, `text` is a fixed explanation when available, and `lines` holds up to six scrubbed log lines.

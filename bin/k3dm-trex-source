@@ -79,6 +79,10 @@ def main():
     papercut_path = root / "bin/k3dm-papercut"
     projects_path = root / "bin/k3dm-trex-projects"
     usage_path = root / "bin/k3dm-trex-usage"
+    try:
+        from trex_exchange import exchanges
+    except Exception:
+        exchanges = None
     commands = 2 + int(papercut_path.exists()) + int(projects_path.exists()) + int(usage_path.exists())
     with concurrent.futures.ThreadPoolExecutor(max_workers=commands) as pool:
         dispatch_future = pool.submit(run_command, [str(root / "bin/k3dm-codex-dispatch"), "open", "--json"], 10)
@@ -112,7 +116,14 @@ def main():
     if dispatch_error:
         rows.append(item(id="source-error/dispatch", kind="attention", state="error", title=f"k3d-manager dispatch unavailable: {dispatch_error}"))
     else:
-        for row in dispatch_rows:
+        exchange_rows = []
+        worktree_root = os.environ.get("K3DM_WORKTREE_ROOT") or str(Path.home() / ".local/share/k3d-manager/worktrees")
+        if exchanges:
+            try:
+                exchange_rows = exchanges(dispatch_rows, worktree_root)
+            except Exception:
+                exchange_rows = [None] * len(dispatch_rows)
+        for dispatch_index, row in enumerate(dispatch_rows):
             slug = str(row.get("slug", "")); version = str(row.get("version", "")); role = str(row.get("role") or "")
             exited = row.get("exited") is True
             last = row.get("last_event") or "unknown"
@@ -128,10 +139,11 @@ def main():
             matching_wait = bool(version and slug and (version, slug) in joined_dispatches) and not waiting_error
             if matching_wait:
                 state = "blocked"
+            exchange = exchange_rows[dispatch_index] if dispatch_index < len(exchange_rows) else None
             rows.append(item(id=f"dispatch/{version}/{slug}", parent=None, kind="run", state=state, blocked_kind="review" if matching_wait else None,
                              title=f"{slug} ({version})", project=row.get("project"), agent=row.get("agent"), detail=detail,
                              since_ts=row.get("started_ts") or None, progress=None,
-                             tokens=worker_rows.get((version, slug))))
+                             tokens=worker_rows.get((version, slug)), exchange=exchange))
     if waiting_error:
         rows.append(item(id="source-error/waiting", kind="attention", state="error", title=f"k3d-manager waiting unavailable: {waiting_error}"))
     else:
