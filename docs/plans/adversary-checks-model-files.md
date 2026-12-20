@@ -159,7 +159,7 @@ as a second opinion, pinned by hash and without network.
 ## Rules
 
 1. Standard library only; Python as the repository already needs. No network, no child process except the identity probe.
-2. Run `python3 -I -m unittest discover -s tests` and report the numbers. Leave the changes uncommitted.
+2. Run `python3 -I -m unittest discover -s tests -t .` and report the numbers. Leave the changes uncommitted.
 
 ## What NOT to do
 

@@ -171,7 +171,7 @@ own step, after some runs have shown how often it reports a harmless change.
 ## Rules
 
 1. Standard library only. Tests never call the real `gh`, the network or the real home folder.
-2. Run `python3 -I -m unittest discover -s tests` and report the numbers. Leave the changes uncommitted.
+2. Run `python3 -I -m unittest discover -s tests -t .` and report the numbers. Leave the changes uncommitted.
 
 ## What NOT to do
 
