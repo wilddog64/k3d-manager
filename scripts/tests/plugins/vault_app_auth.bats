@@ -259,6 +259,21 @@ setup() {
   [[ "$output" == *"requires an app cluster kube-context"* ]]
 }
 
+@test "Vault API URL resolver refuses loopback spellings for hub Vault" {
+  export HUB_VAULT_USE_BRIDGE=1 APP_VAULT_AUTH_REQUIRED=true
+  for server in https://127.0.0.1:6443 https://127.1.2.3:6443 https://localhost:6443 'https://[::1]:6443'; do
+    run _vault_resolve_app_api_url "$server"
+    [ "$status" -eq 1 ]
+    export APP_VAULT_AUTH_REQUIRED=false
+    run _vault_resolve_app_api_url "$server"
+    [ "$status" -eq 2 ]
+    export APP_VAULT_AUTH_REQUIRED=true
+  done
+  run _vault_resolve_app_api_url https://203.0.113.10:6443
+  [ "$status" -eq 0 ]
+  [ "$output" = "https://203.0.113.10:6443" ]
+}
+
 @test "configure_vault_app_auth_for_context skips when context has no server" {
   KUBECTL_STUB_SERVER=""
 
@@ -285,6 +300,50 @@ setup() {
   run configure_vault_app_auth_for_context "ubuntu-hostinger"
   [ "$status" -ne 0 ]
   [[ "$output" == *"no CA for context 'ubuntu-hostinger'"* ]]
+}
+
+@test "APP_VAULT_KUBERNETES_HOST reaches the real context configure path" {
+  KUBECTL_STUB_SERVER=https://203.0.113.10:6443
+  KUBECTL_STUB_CA_DATA=Q0FfQ09OVEVOVA==
+  export APP_VAULT_KUBERNETES_HOST=https://host.k3d.internal:6443 HUB_VAULT_USE_BRIDGE=1
+  : > "$VAULT_EXEC_LOG"
+  run configure_vault_app_auth_for_context ubuntu-hostinger
+  [ "$status" -eq 0 ]
+  grep -F 'kubernetes_host=https://host.k3d.internal:6443' "$VAULT_EXEC_LOG"
+}
+
+@test "configure context refuses loopback for hub Vault and accepts in-cluster service URL" {
+  KUBECTL_STUB_SERVER=https://127.0.0.1:6443
+  KUBECTL_STUB_CA_DATA=Q0FfQ09OVEVOVA==
+  export HUB_VAULT_USE_BRIDGE=1 APP_VAULT_AUTH_REQUIRED=true
+  : > "$VAULT_EXEC_LOG"
+  run configure_vault_app_auth_for_context ubuntu-hostinger
+  [ "$status" -ne 0 ]
+  [ -f "$VAULT_EXEC_LOG" ]
+  run grep -E 'vault write' "$VAULT_EXEC_LOG"
+  [ "$status" -eq 1 ]
+  export HUB_VAULT_USE_BRIDGE=0 APP_VAULT_KUBERNETES_HOST=https://kubernetes.default.svc:443
+  run configure_vault_app_auth_for_context ubuntu-hostinger
+  [ "$status" -eq 0 ]
+  grep -F 'kubernetes_host=https://kubernetes.default.svc:443' "$VAULT_EXEC_LOG"
+}
+
+@test "configure context skips unsafe API URL override and honors required mode" {
+  KUBECTL_STUB_SERVER=https://203.0.113.10:6443
+  KUBECTL_STUB_CA_DATA=Q0FfQ09OVEVOVA==
+  export HUB_VAULT_USE_BRIDGE=1 APP_VAULT_KUBERNETES_HOST='https://x;id:6443' APP_VAULT_AUTH_REQUIRED=false
+  : > "$VAULT_EXEC_LOG"
+  run configure_vault_app_auth_for_context ubuntu-hostinger
+  [ "$status" -eq 0 ]
+  [ -f "$VAULT_EXEC_LOG" ]
+  run grep -E 'vault write' "$VAULT_EXEC_LOG"
+  [ "$status" -eq 1 ]
+  export APP_VAULT_AUTH_REQUIRED=true
+  run configure_vault_app_auth_for_context ubuntu-hostinger
+  [ "$status" -ne 0 ]
+  [ -f "$VAULT_EXEC_LOG" ]
+  run grep -E 'vault write' "$VAULT_EXEC_LOG"
+  [ "$status" -eq 1 ]
 }
 
 @test "configure_vault_app_auth_for_context derives server and temp CA then cleans it up" {

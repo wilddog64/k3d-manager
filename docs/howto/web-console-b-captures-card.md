@@ -73,9 +73,7 @@ Change nothing on m4 between logins.
 - `c4-login2` refused → `result refused`
 
 Then, in window 2:
-- `bin/k3dm-wcb-capture c8` (follow prompts). For "Access required", configure the tunnel route's **Protect with Access**
-  (Networking → Tunnels → tunnel → Routes → edit → Additional application settings → Access): team name prefilled,
-  paste the AUD tag from the Access app (press Enter to make a chip, Save). Re-run `stage` and restart the root driver first. H2 is created at (a) with Access ON; H3 uses its own app and an `http_status:404` route. At (d), use a second plain Terminal for `HOME=<cfhome> cloudflared access login https://H3`. Turn H2 protection back ON when prompted. Clean up H2/H3 routes and the H3 app.
+- Before the sitting, edit the capture token to grant Cloudflare Tunnel Write and DNS Write for the one zone; c8 does not create or widen the token. `bin/k3dm-wcb-capture c8` asks for the zone id once, then makes and removes H2/H3 routes and DNS records itself. Logins remain hand steps; run `HOME=<cfhome> cloudflared access login https://<host> > /dev/null` so the JWT is not printed. Only the H3 Access app is created by hand.
 - **C2:** A self-hosted app has no disable switch. Toggle "Allow access through browser-based RDP, SSH, or VNC sessions"
   off and run `bin/k3dm-wcb-capture api --after-disable` (no questions). When turning it back on, select protocol **SSH**.
 - `bin/k3dm-wcb-capture c9` (timed dashboard steps). **Warning:** c9 deletes the app and tunnel hostname as timed
@@ -91,5 +89,6 @@ Run `bin/k3dm-wcb-capture root-checks`, then `bin/k3dm-wcb-capture c14-plain`.
 1. `bin/k3dm-wcb-capture collect`: read each file, `y` to keep.
 2. `bin/k3dm-wcb-capture down`.
 3. In the dashboard delete: the `wcb-capture` app, H2 and H3 routes, the H3 app if made, the `k3dm-capture-tunnel` tunnel,
-   the capture token, the Email Routing rule `<login>@<your-domain>`, and the One-time PIN policy entry / identity provider.
+   the capture token, the Email Routing rule `<login>@<your-domain>`, and the `wcb-capture-*` policies.
+   **Keep the One-time PIN login method: `stock-demo` uses it.**
 4. `security delete-generic-password -s k3dm-cloudflare-access-capture-token`

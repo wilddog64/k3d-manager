@@ -60,7 +60,6 @@ VC_KCFG="${VCLUSTER_KUBECONFIG_DIR}/${PREFLIGHT_NAME}.yaml"
 PREFLIGHT_WAIT_TIMEOUT="${PREFLIGHT_WAIT_TIMEOUT:-300}"
 PREFLIGHT_RENDER_DIR="$(mktemp -d)"
 PREFLIGHT_PROJECT_NAME="${PREFLIGHT_NAME}-preflight-platform"
-PREFLIGHT_PLATFORM_APPSET_NAME="${PREFLIGHT_NAME}-preflight-platform-helm"
 PREFLIGHT_SERVICES_APPSET_NAME="${PREFLIGHT_NAME}-preflight-services-git"
 PREFLIGHT_OBSERVABILITY_APPSET_NAME="${PREFLIGHT_NAME}-preflight-observability-acg"
 PREFLIGHT_VCLUSTER_VALUES_FILE="${REPO_ROOT}/scripts/etc/vcluster/values-preflight.yaml"
@@ -82,8 +81,6 @@ function _cluster_preflight_cleanup() {
     _kubectl delete application "${PREFLIGHT_NAME}-preflight-platform" \
       -n "${ARGOCD_NAMESPACE}" --ignore-not-found >/dev/null 2>&1 || true
     _kubectl delete application "${PREFLIGHT_NAME}-preflight-data-layer" \
-      -n "${ARGOCD_NAMESPACE}" --ignore-not-found >/dev/null 2>&1 || true
-    _kubectl delete applicationset "${PREFLIGHT_PLATFORM_APPSET_NAME}" \
       -n "${ARGOCD_NAMESPACE}" --ignore-not-found >/dev/null 2>&1 || true
     _kubectl delete applicationset "${PREFLIGHT_SERVICES_APPSET_NAME}" \
       -n "${ARGOCD_NAMESPACE}" --ignore-not-found >/dev/null 2>&1 || true
@@ -228,34 +225,6 @@ function _cluster_preflight_render_services_appset() {
     _err "services appset template did not contain the expected name lines"
     return 1
   fi
-}
-
-function _cluster_preflight_render_platform_appset() {
-  local rendered="$1"
-  local cluster_name="$2"
-  local template="${REPO_ROOT}/scripts/etc/argocd/applicationsets/platform-helm.yaml"
-  local tmp="${rendered}.rendered"
-
-  ARGOCD_NAMESPACE="${ARGOCD_NAMESPACE}" \
-  K3D_MANAGER_BRANCH="${K3D_MANAGER_BRANCH}" \
-    envsubst '$ARGOCD_NAMESPACE $K3D_MANAGER_BRANCH' < "$template" > "$tmp"
-  sed \
-    -e "s/^  name: platform-helm$/  name: ${cluster_name}-preflight-platform-helm/" \
-    -e "s/^      name: '{{.name}}-platform'$/      name: '${cluster_name}-preflight-platform'/" \
-    -e "s/^      project: platform$/      project: ${cluster_name}-preflight-platform/" \
-    -e "s/^              values: \\[dev, infra, prod\\]$/              values: [${APP_CLUSTER_ENVIRONMENT}]/" \
-    -e "s/^        namespace: cicd$/        namespace: cicd/" \
-    "$tmp" | awk -v cluster="$cluster_name" '
-    /^[[:space:]]*matchExpressions:$/ {
-      print
-      print "            - key: argocd.argoproj.io/cluster-name"
-      print "              operator: In"
-      print "              values: [" cluster "]"
-        next
-      }
-      { print }
-    ' > "$rendered"
-  rm -f "$tmp"
 }
 
 function _cluster_preflight_render_observability_appset() {
@@ -522,13 +491,11 @@ function _cluster_preflight_apply_argocd_resources() {
 
   local project_render="${PREFLIGHT_RENDER_DIR}/platform-project.yaml"
   local data_layer_render="${PREFLIGHT_RENDER_DIR}/data-layer.yaml"
-  local platform_render="${PREFLIGHT_RENDER_DIR}/platform-helm.yaml"
   local services_render="${PREFLIGHT_RENDER_DIR}/services-git.yaml"
   local observability_render="${PREFLIGHT_RENDER_DIR}/observability-acg.yaml"
 
   _cluster_preflight_render_platform_project "$project_render" "$cluster_name"
   _cluster_preflight_render_data_layer_app "$data_layer_render" "$cluster_name"
-  _cluster_preflight_render_platform_appset "$platform_render" "$cluster_name"
   _cluster_preflight_render_services_appset "$services_render" "$cluster_name"
   _cluster_preflight_render_observability_appset "$observability_render" "$cluster_name"
 
@@ -539,7 +506,6 @@ function _cluster_preflight_apply_argocd_resources() {
   _kubectl apply -f "$data_layer_render" >/dev/null
 
   _info "[preflight] Applying preflight ApplicationSet clones..."
-  _kubectl apply -f "$platform_render" >/dev/null
   _kubectl apply -f "$observability_render" >/dev/null
   local pin_lookup_rc=0
   GIT_TERMINAL_PROMPT=0 _run_command --soft -- git ls-remote --exit-code https://github.com/wilddog64/k3d-manager refs/heads/cve-pins/hub >/dev/null || pin_lookup_rc=$?

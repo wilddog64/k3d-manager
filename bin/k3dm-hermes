@@ -842,7 +842,7 @@ _RELEASE_BRANCH = re.compile(r"^k3d-manager-v([0-9]+)\.([0-9]+)\.([0-9]+)$")
 _METRIC_LABEL = re.compile(r"^[A-Za-z0-9._/-]{1,100}$")
 
 
-def _newest_release_branch(current, env):
+def _newest_release_branch(current, env, lookup_failed=None):
     """Return the highest numeric release branch on origin, never downgrading."""
     match = _RELEASE_BRANCH.fullmatch(current)
     if not match:
@@ -853,6 +853,8 @@ def _newest_release_branch(current, env):
                                 cwd=ROOT, capture_output=True, text=True, timeout=60,
                                 check=False, env=env)
         if result.returncode != 0:
+            if lookup_failed is not None:
+                lookup_failed.append(True)
             return current
         branches = []
         for line in result.stdout.splitlines():
@@ -866,6 +868,8 @@ def _newest_release_branch(current, env):
         newer = [item for item in branches if item[0] > current_version]
         return max(newer)[1] if newer else current
     except Exception:
+        if lookup_failed is not None:
+            lookup_failed.append(True)
         return current
 
 
@@ -940,13 +944,14 @@ def _refresh_index(state, now=None):
         upstream_ref, upstream_branch = _index_ref()
         ref, branch = upstream_ref, upstream_branch
         newest_branch = branch
+        lookup_failed = []
         state["index_ref"] = ref
         fetch_env = os.environ.copy()
         if sys.platform == "darwin" and "GIT_SSH_COMMAND" not in fetch_env:
             fetch_env["GIT_SSH_COMMAND"] = (
                 "/usr/bin/ssh -o BatchMode=yes -o ConnectTimeout=8 -o UseKeychain=yes")
         if not os.environ.get("K3DM_INDEX_REF", "").strip():
-            newest_branch = _newest_release_branch(branch, fetch_env)
+            newest_branch = _newest_release_branch(branch, fetch_env, lookup_failed)
             branch = newest_branch
             ref = f"origin/{branch}"
             state["index_ref"] = ref
@@ -959,6 +964,8 @@ def _refresh_index(state, now=None):
                                  env=fetch_env)
         if fetched.returncode != 0:
             raise RuntimeError(f"git fetch failed: {(fetched.stderr or '').strip()}")
+        if not lookup_failed:
+            state["index_fetched"] = {"ref": ref, "at": now}
         try:
             lag_fetch = subprocess.run(
                 ["git", "fetch", "--quiet", "origin",
@@ -1231,6 +1238,85 @@ def _post_notices(state, records, event, relay, drain_url):
         state.pop("auto_unsent", None)
 
 
+class IndexNotFresh(Exception):
+    pass
+
+
+class InvalidReleaseRef(Exception):
+    pass
+
+
+class GitReadFailed(Exception):
+    pass
+
+
+class EmptyBugList(Exception):
+    pass
+
+
+def _git_bug_read(command, **kwargs):
+    try:
+        return subprocess.run(command, cwd=ROOT, capture_output=True,
+                              timeout=60, check=False, **kwargs)
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise GitReadFailed from exc
+
+
+def _read_urgent_bugs(state, now):
+    """Read one fresh release branch bug list without consulting the checkout."""
+    fetched = state.get("index_fetched")
+    if not isinstance(fetched, dict) or not isinstance(fetched.get("at"), (int, float)):
+        raise IndexNotFresh
+    if now - fetched["at"] > 7200:
+        raise IndexNotFresh
+    ref = fetched.get("ref")
+    if not isinstance(ref, str) or not re.fullmatch(r"origin/k3d-manager-v[0-9]+\.[0-9]+\.[0-9]+", ref):
+        raise InvalidReleaseRef
+    tree = _git_bug_read(["git", "ls-tree", "-z", ref, "--", "docs/bugs/"])
+    if tree.returncode != 0:
+        raise GitReadFailed
+    entries = []
+    try:
+        for entry in tree.stdout.split(b"\0"):
+            if not entry:
+                continue
+            metadata, path = entry.split(b"\t", 1)
+            _mode, kind, oid = metadata.decode("ascii").split()
+            name = path.decode("utf-8", errors="surrogateescape")
+            if kind == "blob" and name.startswith("docs/bugs/") and "/" not in name[len("docs/bugs/"):] and name.endswith(".md"):
+                entries.append((name[len("docs/bugs/"):], oid))
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise GitReadFailed from exc
+    if not entries:
+        raise EmptyBugList
+    batch = _git_bug_read(["git", "cat-file", "--batch"],
+                          input="".join(oid + "\n" for _, oid in entries).encode())
+    if batch.returncode != 0:
+        raise GitReadFailed
+    payload = batch.stdout
+    rows = []
+    offset = 0
+    try:
+        for name, _oid in entries:
+            header_end = payload.index(b"\n", offset)
+            header = payload[offset:header_end].split()
+            if len(header) != 3 or header[1] != b"blob":
+                raise ValueError("unexpected batch object")
+            size = int(header[2])
+            start = header_end + 1
+            content = payload[start:start + size]
+            if len(content) != size or payload[start + size:start + size + 1] != b"\n":
+                raise ValueError("truncated batch object")
+            rows.append((name, content.decode("utf-8", errors="replace")))
+            offset = start + size + 1
+    except (ValueError, IndexError) as exc:
+        raise GitReadFailed from exc
+    commit = _git_bug_read(["git", "rev-parse", "--short=8", ref], text=True)
+    if commit.returncode != 0:
+        raise GitReadFailed
+    return rows, ref, commit.stdout.strip()
+
+
 def _poll_cycle(state, state_path, now=None, status_runner=_status_run):
     now = time.time() if now is None else now
     _refresh_index(state, now)
@@ -1271,6 +1357,20 @@ def _poll_cycle(state, state_path, now=None, status_runner=_status_run):
         (lambda text: post_summary(relay, text)) if relay else None)
     if drift in ("posted", "quiet"):
         _save_state(state_path, state)
+    try:
+        from hermes import urgent_bug_reminder
+
+        def read_urgent_bugs():
+            return _read_urgent_bugs(state, now)
+
+
+        outcome = urgent_bug_reminder.daily_reminder(
+            read_urgent_bugs, state, datetime.fromtimestamp(now).astimezone(), os.environ,
+            (lambda text: post_summary(relay, text)) if relay else None)
+        if outcome in ("posted", "quiet"):
+            _save_state(state_path, state)
+    except Exception as exc:
+        print(f"urgent bug reminder skipped: {type(exc).__name__}", file=sys.stderr)
     # Unknown status belongs to the webhook detector, including SMS escalation.
     app_health_default_off = os.environ.get("K3DM_HERMES_APP_HEALTH_ENABLED") != "1"
     texts = pager.health_events(

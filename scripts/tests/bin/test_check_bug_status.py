@@ -122,6 +122,8 @@ def _install_hook_repo(root):
     (script_dir / "lib" / "agent_rigor.sh").write_text(
         "_agent_audit() { return 0; }\n", encoding="utf-8"
     )
+    # Bug-status hook cases stage docs/bugs; stub the unrelated roadmap gate here.
+    (root / "Makefile").write_text("check-release-milestones:\n\t@true\n", encoding="utf-8")
     return root
 
 

@@ -266,6 +266,7 @@ setup() {
   TUNNEL_SSH_HOST=""
   _hostinger_require_host() { printf '%s\n' "${HOSTINGER_HOST}"; }
   kubectl() { return 0; }
+  nc() { return 0; }
   launchctl() { printf 'launchctl %s\n' "$*" >> "${BATS_TEST_TMPDIR}/launchctl.log"; }
   ssh() { printf 'ssh %s\n' "$*" >> "${BATS_TEST_TMPDIR}/ssh.log"; }
   uname() { printf 'Darwin\n'; }
@@ -288,6 +289,29 @@ setup() {
   grep -q -- '-N "ubuntu@hostinger.example"' "${TUNNEL_FORWARD_WRAPPER_PATH}"
   grep -q -- '"ubuntu@hostinger.example"' "${TUNNEL_VAULT_WRAPPER_PATH}"
   [ ! -s "${BATS_TEST_TMPDIR}/ssh.log" ]
+}
+
+@test "Hostinger Vault reconcile waits for API tunnel before bridge setup" {
+  REPO_ROOT="$(cd "${BATS_TEST_DIRNAME}/../../.." && pwd)"
+  source "${REPO_ROOT}/scripts/lib/provider.sh"
+  source "${REPO_ROOT}/scripts/lib/providers/k3s-hostinger.sh"
+  export HOSTINGER_HOST=srv.example HUB_VAULT_USE_BRIDGE=1 HOSTINGER_TUNNEL_WAIT_SECONDS=2
+  _hostinger_require_host() { printf '%s\n' srv.example; }
+  kubectl() { return 0; }
+  tunnel_start() { :; }
+  nc() { return 1; }
+  _dry_guard() { shift; "$@"; }
+  _info() { :; }
+  _setup_vault_bridge() { printf 'ssh-bridge\n' >> "$BATS_TEST_TMPDIR/bridge.log"; }
+  shopping_cart_create_vault_bridge() { :; }
+  shopping_cart_apply_vault_token_and_cluster_secret_store() { :; }
+  vault_seed_hub_into_context() { :; }
+  shopping_cart_force_vault_secret_reconcile() { :; }
+  shopping_cart_provision_ghcr_pull_secret() { :; }
+  run _hostinger_reconcile_vault_cluster_store
+  [ "$status" -ne 0 ]
+  [[ "$output" == *6443* ]] || false
+  [ ! -s "$BATS_TEST_TMPDIR/bridge.log" ]
 }
 
 @test "tunnel_start is idempotent when already running" {

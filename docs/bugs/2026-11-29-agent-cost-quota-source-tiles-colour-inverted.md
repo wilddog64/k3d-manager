@@ -44,3 +44,8 @@ has no source"): Claude **fresh** in red, Codex **stale (over 2 h)** in red, agy
 shared green-base / red-from-1 thresholds with `colorMode: value`. The texts were right: no Codex run had written a
 rollout for about 8 h (newest `~/.codex/sessions` rollout 2026-12-01 20:27 PST), and agy has no quota feed by design.
 Ships in v1.47.0 unless fixed before the merge.
+
+2026-12-17 14:49 PST, operator phone screenshot ("Staled"): Claude **fresh** in red, Codex **stale (over 2 h)** in red
+(reading age 4.31 h; the last Codex run, fix A, ended 10:31 PST, so stale is the true state while Codex is idle). Same
+thresholds (`grafana-dashboard-agent-cost.yaml`, green base, red from 1). Still unfixed: the v1.50.2 patch it was
+triaged to has no branch or tag (only `v1.50.0` exists) and 42 bugs carry `Triage: patch → v1.50.2`.

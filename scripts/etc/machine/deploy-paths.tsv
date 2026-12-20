@@ -2,3 +2,11 @@
 scripts/etc/argocd/platform-ops/	platform-ops
 scripts/lib/webhook/	webhook-restart
 bin/k3dm-webhook	webhook-restart
+scripts/etc/argocd/applicationsets/	appsets-reapply
+scripts/etc/ldap/ldap-password-rotator.yaml.tmpl	platform-ops
+scripts/etc/prometheus/rules/public-endpoint-probes.yaml	prometheus-rules
+scripts/etc/prometheus/alertmanager.yaml.tmpl	alertmanager-config
+scripts/etc/observability/	observability
+bin/k3dm-cloud-bridge	agent-restart
+scripts/lib/hermes/	agent-restart
+scripts/etc/launchd/	launchd-reinstall

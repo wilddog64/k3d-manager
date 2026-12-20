@@ -3,6 +3,7 @@ from importlib.machinery import SourceFileLoader
 import os
 from pathlib import Path
 import subprocess
+from datetime import datetime, timedelta
 
 import pytest
 # agent-audit: allow assert-removed newest-release assertions retargeted to deploy/hub one for one (deploy/hub batch, N6)
@@ -206,7 +207,7 @@ def test_paused_refresh_still_publishes_checkout_lag(origin_and_clone, monkeypat
     _origin, _seed, _clone = origin_and_clone
     monkeypatch.delenv("K3DM_INDEX_REF", raising=False)
     monkeypatch.setattr(hermes, "_index_ref", lambda: ("origin/k3d-manager-v1.43.14", "k3d-manager-v1.43.14"))
-    monkeypatch.setattr(hermes, "_newest_release_branch", lambda current, _env: current)
+    monkeypatch.setattr(hermes, "_newest_release_branch", lambda current, _env, _failed=None: current)
     monkeypatch.setattr(hermes.subprocess, "run", lambda *_a, **_k:
                         type("R", (), {"returncode": 0, "stdout": "", "stderr": ""})())
     lag = []
@@ -216,6 +217,177 @@ def test_paused_refresh_still_publishes_checkout_lag(origin_and_clone, monkeypat
     assert hermes._refresh_index(state, now=100) is None
     assert state["index_ref"] == "origin/k3d-manager-v1.43.14"
     assert lag == [("origin/deploy/hub",)]
+
+
+def test_index_fetched_is_retained_on_release_fetch_failure(origin_and_clone, monkeypatch):
+    _origin, _seed, clone = origin_and_clone
+    previous = {"ref": "origin/k3d-manager-v1.43.13", "at": 77}
+    state = {"index_fetched": previous.copy()}
+    monkeypatch.setattr(hermes, "_index_ref", lambda: ("origin/k3d-manager-v1.43.14", "k3d-manager-v1.43.14"))
+    real_run = hermes.subprocess.run
+
+    def fail_release_fetch(command, **kwargs):
+        if command[:2] == ["git", "fetch"] and "k3d-manager-v1.43.14" in command[-1]:
+            return type("R", (), {"returncode": 1, "stdout": "", "stderr": "offline"})()
+        return real_run(command, **kwargs)
+
+    monkeypatch.setattr(hermes.subprocess, "run", fail_release_fetch)
+    monkeypatch.setattr(hermes, "_push_index_metrics", lambda _metrics: None)
+    hermes._refresh_index(state, now=1000)
+    assert state["index_fetched"] == previous
+
+
+def test_index_fetched_is_retained_on_release_lookup_failure(origin_and_clone, monkeypatch):
+    _origin, _seed, clone = origin_and_clone
+    previous = {"ref": "origin/k3d-manager-v1.43.13", "at": 77}
+    state = {"index_fetched": previous.copy(), "index_fingerprint": "same",
+             "retrieval_probe_last_attempt": 1000}
+    monkeypatch.setattr(hermes, "_index_ref", lambda: ("origin/k3d-manager-v1.43.14", "k3d-manager-v1.43.14"))
+    monkeypatch.setattr(hermes, "corpus_fingerprint", lambda *_a, **_k: "same")
+    real_run = hermes.subprocess.run
+
+    def fail_lookup(command, **kwargs):
+        if command[:2] == ["git", "ls-remote"]:
+            return type("R", (), {"returncode": 1, "stdout": "", "stderr": "offline"})()
+        if command[0] != "git" and "k3dm-vectordb-status" in command[0]:
+            return type("R", (), {"returncode": 0, "stdout":
+                                   '{"available":true,"rows":1,"corpus_docs":1}', "stderr": ""})()
+        return real_run(command, **kwargs)
+
+    monkeypatch.setattr(hermes.subprocess, "run", fail_lookup)
+    monkeypatch.setattr(hermes, "_push_checkout_lag", lambda *_args: None)
+    monkeypatch.setattr(hermes, "_push_index_metrics", lambda _metrics: None)
+    hermes._refresh_index(state, now=1001)
+    assert state["index_fetched"] == previous
+
+
+def test_index_fetched_renews_after_successful_release_lookup(origin_and_clone, monkeypatch):
+    _origin, seed, clone = origin_and_clone
+    git(seed, "push", "origin", "HEAD:refs/heads/k3d-manager-v1.43.100")
+    state = {"index_fetched": {"ref": "origin/k3d-manager-v1.43.13", "at": 77},
+             "index_fingerprint": "same", "retrieval_probe_last_attempt": 1000}
+    monkeypatch.setattr(hermes, "_index_ref", lambda: ("origin/k3d-manager-v1.43.14", "k3d-manager-v1.43.14"))
+    monkeypatch.setattr(hermes, "corpus_fingerprint", lambda *_a, **_k: "same")
+    real_run = hermes.subprocess.run
+
+    def status_ok(command, **kwargs):
+        if command[0] != "git" and "k3dm-vectordb-status" in command[0]:
+            return type("R", (), {"returncode": 0, "stdout":
+                                   '{"available":true,"rows":1,"corpus_docs":1}', "stderr": ""})()
+        return real_run(command, **kwargs)
+
+    monkeypatch.setattr(hermes.subprocess, "run", status_ok)
+    monkeypatch.setattr(hermes, "_push_checkout_lag", lambda *_args: None)
+    monkeypatch.setattr(hermes, "_push_index_metrics", lambda _metrics: None)
+    hermes._refresh_index(state, now=1002)
+    assert state["index_fetched"] == {"ref": "origin/k3d-manager-v1.43.100", "at": 1002}
+
+
+def test_urgent_bug_reader_uses_fresh_release_ref_not_worktree_or_archive(origin_and_clone):
+    _origin, _seed, clone = origin_and_clone
+    bugs = clone / "docs" / "bugs"
+    (bugs / "archive").mkdir(parents=True)
+    (bugs / "2026-12-10-origin.md").write_text("**Status:** OPEN\n**Priority:** P0\n")
+    (bugs / "archive" / "old.md").write_text("**Status:** OPEN\n**Priority:** P0\n")
+    git(clone, "add", "docs/bugs")
+    git(clone, "commit", "-m", "bug list")
+    fetched_commit = git(clone, "rev-parse", "HEAD")
+    git(clone, "update-ref", "refs/remotes/origin/k3d-manager-v1.43.14", fetched_commit)
+    (bugs / "2026-12-08-head-only.md").write_text("**Status:** OPEN\n**Priority:** P0\n")
+    git(clone, "add", "docs/bugs/2026-12-08-head-only.md")
+    git(clone, "commit", "-m", "head-only bug")
+    (bugs / "2026-12-09-worktree.md").write_text("**Status:** OPEN\n**Priority:** P0\n")
+    rows, ref, commit = hermes._read_urgent_bugs(
+        {"index_fetched": {"ref": "origin/k3d-manager-v1.43.14", "at": 1000}}, 1001)
+    assert ref == "origin/k3d-manager-v1.43.14"
+    assert commit == git(clone, "rev-parse", "--short=8", ref)
+    assert git(clone, "rev-parse", "HEAD") != git(clone, "rev-parse", ref)
+    assert [name for name, _ in rows] == ["2026-12-10-origin.md"]
+
+
+@pytest.mark.parametrize("state,now,error_name", [
+    ({}, 1000, "IndexNotFresh"),
+    ({"index_fetched": {"ref": "origin/k3d-manager-v1.43.14", "at": 1000}}, 1000 + 7201, "IndexNotFresh"),
+    ({"index_fetched": {"ref": "origin/not-a-release", "at": 1000}}, 1001, "InvalidReleaseRef"),
+])
+def test_urgent_bug_reader_rejects_missing_stale_or_invalid_ref(origin_and_clone, state, now, error_name):
+    error_type = getattr(hermes, error_name)
+    with pytest.raises(error_type):
+        hermes._read_urgent_bugs(state, now)
+
+
+def test_real_urgent_reader_freshness_failures_and_quiet_control(origin_and_clone, monkeypatch):
+    from hermes import urgent_bug_reminder
+
+    _origin, _seed, clone = origin_and_clone
+    bugs = clone / "docs" / "bugs"
+    bugs.mkdir(parents=True)
+    now_dt = datetime.now().astimezone().replace(hour=9, minute=0, second=0, microsecond=0)
+    due_day = (now_dt.date() - timedelta(days=1)).isoformat()
+    (bugs / f"{due_day}-due.md").write_text("**Status:** OPEN\n**Priority:** P0\n")
+    git(clone, "add", "docs/bugs")
+    git(clone, "commit", "-m", "due bug")
+    git(clone, "update-ref", "refs/remotes/origin/k3d-manager-v1.43.14", "HEAD")
+    now = now_dt.timestamp()
+    posts = []
+    age_state = {"index_fetched": {"ref": "origin/k3d-manager-v1.43.14", "at": now - 7260}}
+    outcome = urgent_bug_reminder.daily_reminder(
+        lambda: hermes._read_urgent_bugs(age_state, now), {}, now_dt, {},
+        lambda text: posts.append(text) or True)
+    assert outcome == "posted" and "IndexNotFresh" in posts[-1]
+    assert "without a valid priority" not in posts[-1]
+
+    rows, _ref, _commit = hermes._read_urgent_bugs(
+        {"index_fetched": {"ref": "origin/k3d-manager-v1.43.14", "at": now - 7199}}, now)
+    assert any(name.endswith("-due.md") for name, _ in rows)
+
+    cases = [
+        ({}, "IndexNotFresh"),
+        ({"index_fetched": {"ref": "origin/not-a-release", "at": now}}, "InvalidReleaseRef"),
+        ({"index_fetched": {"ref": "origin/k3d-manager-v9.9.9", "at": now}}, "GitReadFailed"),
+    ]
+    for state, error_name in cases:
+        posted = []
+        assert urgent_bug_reminder.daily_reminder(
+            lambda state=state: hermes._read_urgent_bugs(state, now), {}, now_dt, {},
+            lambda text: posted.append(text) or True) == "posted"
+        assert error_name in posted[0]
+
+    empty_bug_ref = "origin/k3d-manager-v1.43.16"
+    (bugs / "archive").mkdir()
+    (bugs / "archive" / "old.md").write_text("archived\n")
+    git(clone, "rm", "docs/bugs/*.md")
+    git(clone, "add", "docs/bugs/archive/old.md")
+    git(clone, "commit", "-m", "empty direct bug list")
+    git(clone, "update-ref", f"refs/remotes/{empty_bug_ref}", "HEAD")
+    posted = []
+    assert urgent_bug_reminder.daily_reminder(
+        lambda: hermes._read_urgent_bugs({"index_fetched": {"ref": empty_bug_ref, "at": now}}, now),
+        {}, now_dt, {}, lambda text: posted.append(text) or True) == "posted"
+    assert "EmptyBugList" in posted[0]
+
+    real_run = hermes.subprocess.run
+    def timeout_on_tree(command, **kwargs):
+        if command[:3] == ["git", "ls-tree", "-z"]:
+            raise subprocess.TimeoutExpired(command, 60)
+        return real_run(command, **kwargs)
+    monkeypatch.setattr(hermes.subprocess, "run", timeout_on_tree)
+    posted = []
+    assert urgent_bug_reminder.daily_reminder(
+        lambda: hermes._read_urgent_bugs({"index_fetched": {"ref": "origin/k3d-manager-v1.43.14", "at": now}}, now),
+        {}, now_dt, {}, lambda text: posted.append(text) or True) == "posted"
+    assert "GitReadFailed" in posted[0]
+    monkeypatch.setattr(hermes.subprocess, "run", real_run)
+
+    (bugs / f"{now_dt.date().isoformat()}-today.md").write_text("**Status:** OPEN\n**Priority:** P0\n")
+    git(clone, "add", "docs/bugs")
+    git(clone, "commit", "-m", "today bug")
+    git(clone, "update-ref", f"refs/remotes/{empty_bug_ref}", "HEAD")
+    no_due_posts = []
+    assert urgent_bug_reminder.daily_reminder(
+        lambda: hermes._read_urgent_bugs({"index_fetched": {"ref": empty_bug_ref, "at": now}}, now),
+        {}, now_dt, {}, lambda text: no_due_posts.append(text) or True) == "quiet"
+    assert no_due_posts == []
 
 
 def test_refresh_fetches_newest_release_docs_without_moving_head(origin_and_clone, monkeypatch):

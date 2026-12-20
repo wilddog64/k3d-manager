@@ -204,8 +204,8 @@ wc_library() {
   sed -e 's/{{CONSOLE_PORT}}/42722/g' -e 's/{{CONSOLE_USER}}/someone/g' "$tmpl" > "$SCRATCH/config"
   run /usr/sbin/sshd -G -f "$SCRATCH/config"
   [ "$status" = 0 ]
-  [ "$(grep '^listenaddress ' <<< "$output")" = 'listenaddress 127.0.0.1:42722' ]
-  [ "$(grep '^setenv ' <<< "$output")" = 'setenv ZDOTDIR=/etc/k3dm-web-console/zdotdir' ]
+  [ "$(grep -i '^listenaddress ' <<< "$output" | cut -d' ' -f2-)" = '127.0.0.1:42722' ]
+  [ "$(grep -i '^setenv ' <<< "$output" | cut -d' ' -f2-)" = 'ZDOTDIR=/etc/k3dm-web-console/zdotdir' ]
   run /usr/sbin/sshd -t -f "$SCRATCH/config"
   [ "$status" -ne 0 ]
   [[ "$output" = *'no hostkeys available'* ]]
@@ -475,7 +475,11 @@ elif tool == 'sshd':
         if '-G' not in args and ('-h' not in args or not Path(args[args.index('-h')+1]).is_file()): die(1)
         if fail(args[0]): print('invalid setting for someone in '+os.environ['HOME'],file=sys.stderr); die(1)
         for line in Path(args[args.index('-f')+1]).read_text().splitlines():
-            k,v=line.split(' ',1); print(k.lower(),v)
+            # OpenSSH 10.6p1 (macOS 27.3, m4, 2026-12-19) prints ListenAddress, SetEnv; older versions print lower case.
+            k,v=line.split(' ',1)
+            if '-G' in args and k.lower()==get('sshd-drop','').strip(): continue
+            print(k if (root/'sshd-mixed-case').exists() else k.lower(),v)
+        if '-G' in args: print(get('sshd-extra',''),end='')
 elif tool == 'launchctl':
     job=root/'job'
     if args[0]=='print':
@@ -1232,12 +1236,12 @@ PY
     printf '%s\nPasswordAuthentication yes\n' "$keyword" >> "$SCRATCH/config"
     run /usr/sbin/sshd -T -C user=someone -f "$SCRATCH/config" -h "$SCRATCH/host"
     [ "$status" = 0 ]
-    grep -Fxq 'passwordauthentication yes' <<< "$output"
+    grep -Fxiq 'passwordauthentication yes' <<< "$output"
   done
   sed 's@^SetEnv .*@SetEnv ZDOTDIR=/x FOO=bar@' "$SCRATCH/canonical" > "$SCRATCH/config"
   run /usr/sbin/sshd -T -C user=someone -f "$SCRATCH/config" -h "$SCRATCH/host"
   [ "$status" = 0 ]
-  grep -Fxq 'setenv FOO=bar' <<< "$output"
+  grep -Eq '^([Ss]et[Ee]nv) FOO=bar$' <<< "$output"
 }
 
 @test "[M12] [N13] revoked marker at either bootstrap boundary leaves no registered job or active plist" {
@@ -1575,6 +1579,45 @@ JOURNAL
     [ "$status" = 1 ] || { echo "$mutation $output"; return 1; }
     grep -q "^FAIL $item " <<< "$output"
     [ -f "$root/.k3dm-wc-fixture" ]; rm -rf "$root"; cp -R "$SCRATCH/healthy" "$root"
+  done
+}
+
+@test "[M4] C2 and C8 read both keyword spellings of sshd and still refuse wrong values" {
+  wc_fixture
+  local root="$K3DM_WC_ROOT" spelling drop extra
+  run "$WC_BIN" install --ca-file "$HOME/ca.pub"; [ "$status" = 0 ]
+  for spelling in old new; do
+    if [[ "$spelling" = new ]]; then
+      touch "$root/sshd-mixed-case"
+      printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\n' > "$root/system-config"
+    else
+      printf 'passwordauthentication no\nkbdinteractiveauthentication no\n' > "$root/system-config"
+    fi
+    run "$WC_BIN" check --strict
+    [ "$status" = 0 ]
+    grep -q '^PASS C2 ' <<< "$output"
+    grep -q '^PASS C8 ' <<< "$output"
+  done
+  while IFS='|' read -r drop extra; do
+    printf '%s' "$drop" > "$root/sshd-drop"
+    printf '%s\n' "$extra" > "$root/sshd-extra"
+    run "$WC_BIN" check
+    [ "$status" = 1 ] || { echo "$drop|$extra: $output"; return 1; }
+    grep -q '^FAIL C2 ' <<< "$output"
+  done <<'EOF'
+listenaddress|ListenAddress 0.0.0.0:42722
+listenaddress|listenaddress 0.0.0.0:42722
+setenv|SetEnv ZDOTDIR=/tmp
+setenv|setenv ZDOTDIR=/tmp
+listenaddress|
+setenv|
+|ListenAddress 127.0.0.1:42722
+EOF
+  rm "$root/sshd-drop" "$root/sshd-extra"
+  for extra in 'PasswordAuthentication yes\nKbdInteractiveAuthentication no' 'PasswordAuthentication no\nKbdInteractiveAuthentication yes'; do
+    printf "$extra\n" > "$root/system-config"
+    run "$WC_BIN" check
+    grep -q '^WARN C8 ' <<< "$output"
   done
 }
 

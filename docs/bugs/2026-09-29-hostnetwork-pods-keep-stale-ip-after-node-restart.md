@@ -155,3 +155,9 @@ and the allowlisted repair `r8` (`bin/k3dm-hostnet-drift --fix`) worked as desig
 Operator approved r8 in Slack 2026-12-12 ~03:53 PT; Hermes applied it on its next poll. Claude, read-only ~04:03 PT:
 `bin/k3dm-hostnet-drift --json` → `{"drifted":[]}`; new pods `node-exporter-kbf8n` (agent-0, .2) and `-dm5lv` (agent-2, .6) match
 their nodes. The automatic path (detect → approve → fix) is now exercised live.
+
+## Recurrence (2026-12-19)
+
+One node-exporter pod on an old IP, reported since at least 2026-12-18 12:52 PST. Operator approved r8 in Slack; Hermes posted
+"executed" at 18:32 PST. Operator on m5, 19:30 PST: `bin/k3dm-hostnet-drift --json` → `{"drifted":[]}`. Hermes itself does not
+report that the fault is gone; planned in `docs/plans/v1.56.0-hermes-says-when-a-repair-worked.md`.

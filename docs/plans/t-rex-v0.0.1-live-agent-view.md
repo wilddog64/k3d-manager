@@ -66,6 +66,8 @@ Operator, 2026-12-10: "Might consider adding ssh and tmux like function in next 
   and no visual clue"); it never records or shows the characters, shows length only, and a setting turns it off.
 - v0.0.3 SSH: remote panes through the system OpenSSH (existing keys, agent, known_hosts; strict host-key checking;
   no own SSH crypto); hosts from configuration, never hard-coded.
+  First child: random-input tests for the code that reads outside data (2026-12-19). Plan:
+  `docs/plans/t-rex-v0.0.3-random-input-tests.md`.
 - Agent tool policy, both releases (operator, 2026-12-10: "As this involving LLMs so ssh function should be tight and
   secure ... might consider default tools that agent can use or allow users to configure what tool agent can use"):
   default-deny tool set for agent panes; user-configured allowlist (`policy.json`, per agent or pane: tools, read/write

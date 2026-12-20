@@ -89,7 +89,6 @@ function _argocd_bootstrap_is_ready() {
    local -a required_resources=(
       "appproject/platform"
       "applicationset/demo-rollout"
-      "applicationset/platform-helm"
       "applicationset/services-git"
    )
 
@@ -362,7 +361,7 @@ HELP
 
    # 2. Helm Installation
    _info "[argocd] Installing Argo CD via Helm"
-   _argocd_helm_deploy_release "$enable_ldap" "0"
+   _argocd_helm_deploy_release "$enable_ldap" "0" || return 1
 
    # 3. Wait and Post-Deploy
    _kubectl -n "$ARGOCD_NAMESPACE" wait --for=condition=available --timeout="$ARGOCD_SERVER_WAIT_TIMEOUT" deployment/argocd-server
@@ -371,6 +370,115 @@ HELP
    _info "[argocd] Triggering automatic GitOps bootstrap..."
    _argocd_ensure_logged_in
    deploy_argocd_bootstrap
+}
+
+function _argocd_validate_image_tag() {
+   [[ -z "${ARGOCD_IMAGE_TAG:-}" || "${ARGOCD_IMAGE_TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+      _err "[argocd] invalid ARGOCD_IMAGE_TAG '${ARGOCD_IMAGE_TAG}' (expected vX.Y.Z or empty)"
+      return 1
+   }
+}
+
+function _argocd_upgrade_refuse_older() {
+   local what="$1" current="$2" wanted="$3" allow="$4" newest
+   newest="$(printf '%s\n%s\n' "$current" "$wanted" | sort -V | tail -n 1)"
+   if [[ "$newest" == "$current" && "$current" != "$wanted" && $allow -eq 0 ]]; then
+      _err "[argocd-upgrade] refusing $what $current -> $wanted (use --allow-downgrade)"
+      return 1
+   fi
+}
+
+function _argocd_upgrade_print_command() {
+   local namespace="$1" release="$2" target="$3" wanted="$4"
+   printf 'helm upgrade --install --reset-values -n %q %q %q --create-namespace --set-string %q --set-string %q' "$namespace" "$release" "${ARGOCD_HELM_CHART_REF:-argo/argo-cd}" "configs.cm.url=${ARGOCD_PUBLIC_URL:-}" 'redisSecretInit.podAnnotations.sidecar\.istio\.io/inject=false'
+   if [[ -n "${ARGOCD_IMAGE_TAG:-}" ]]; then
+      printf ' --set-string %q' "global.image.tag=$wanted"
+   fi
+   printf ' --values <rendered %q> --version %q\n' "${ARGOCD_CONFIG_DIR:-scripts/etc/argocd}/values.yaml.tmpl" "$target"
+}
+
+function _argocd_upgrade_workloads_ready() {
+   local namespace="$1" resource failed=0
+   for resource in deployment/argocd-applicationset-controller deployment/argocd-notifications-controller deployment/argocd-redis deployment/argocd-repo-server deployment/argocd-server statefulset/argocd-application-controller; do
+      _kubectl --no-exit -n "$namespace" rollout status "$resource" --timeout=1s >/dev/null 2>&1 || failed=1
+   done
+   if _kubectl --no-exit -n "$namespace" get deployment argocd-dex-server --ignore-not-found >/dev/null 2>&1; then
+      local dex
+      dex="$(_kubectl --no-exit -n "$namespace" get deployment argocd-dex-server --ignore-not-found -o name 2>/dev/null)" || failed=1
+      if [[ -n "$dex" ]]; then _kubectl --no-exit -n "$namespace" rollout status deployment/argocd-dex-server --timeout=1s >/dev/null 2>&1 || failed=1; fi
+   else failed=1; fi
+   return "$failed"
+}
+
+function _argocd_render_values() {
+   local output_var="$1" rendered_values
+   rendered_values="$(mktemp "${TMPDIR:-/tmp}/argocd-values.XXXXXX")" || { printf '%s\n' '[argocd-upgrade] could not create rendered values file' >&2; return 1; }
+   chmod 600 "$rendered_values" || { rm -f "$rendered_values"; printf '%s\n' '[argocd-upgrade] could not secure rendered values file' >&2; return 1; }
+   envsubst '$ARGOCD_PUBLIC_URL $ARGOCD_VIRTUALSERVICE_HOST $ARGOCD_SERVER_INSECURE $ARGOCD_LDAP_HOST $ARGOCD_LDAP_PORT $ARGOCD_LDAP_BIND_DN $ARGOCD_LDAP_USER_SEARCH_BASE $ARGOCD_LDAP_BASE_DN $ARGOCD_LDAP_GROUP_SEARCH_BASE $ARGOCD_RBAC_DEFAULT_POLICY $ARGOCD_RBAC_ADMIN_GROUP $ARGOCD_KEYCLOAK_REALM_URL $ARGOCD_KEYCLOAK_CLIENT_ID $ARGOCD_SERVER_REPLICAS $ARGOCD_REPO_SERVER_REPLICAS $ARGOCD_APPLICATIONSET_REPLICAS' \
+      < "${ARGOCD_CONFIG_DIR:-scripts/etc/argocd}/values.yaml.tmpl" > "$rendered_values" || { rm -f "$rendered_values"; printf '%s\n' '[argocd-upgrade] could not render values file' >&2; return 1; }
+   printf -v "$output_var" '%s' "$rendered_values"
+}
+
+function _argocd_upgrade_trial_apply() {
+   local release="$1" namespace="$2" target="$3" values_file="$4" rendered_file template_error="" template_rc=0 apply_rc=0
+   rendered_file="$(mktemp "${TMPDIR:-/tmp}/argocd-trial.XXXXXX")" || { printf '%s\n' '[argocd-upgrade] could not create trial chart file' >&2; return 1; }
+   chmod 600 "$rendered_file" || { rm -f "$rendered_file"; printf '%s\n' '[argocd-upgrade] could not secure trial chart file' >&2; return 1; }
+   local -a template_args=("$release" "${ARGOCD_HELM_CHART_REF:-argo/argo-cd}" -n "$namespace" --version "$target" --is-upgrade --no-hooks --set-string "configs.cm.url=${ARGOCD_PUBLIC_URL:-}" --set-string 'redisSecretInit.podAnnotations.sidecar\.istio\.io/inject=false')
+   if [[ -n "${ARGOCD_IMAGE_TAG:-}" ]]; then template_args+=(--set-string "global.image.tag=${ARGOCD_IMAGE_TAG}"); fi
+   template_args+=(--values "$values_file")
+   if _kubectl --no-exit get crd servicemonitors.monitoring.coreos.com >/dev/null 2>&1; then template_args+=(--api-versions monitoring.coreos.com/v1); fi
+   _helm template "${template_args[@]}" >"$rendered_file" 2>"${rendered_file}.err" || template_rc=$?
+   template_error="$(cat "${rendered_file}.err")"; rm -f "${rendered_file}.err"
+   if ((template_rc != 0)) || [[ ! -s "$rendered_file" ]]; then
+      rm -f "$rendered_file"
+      [[ -z "$template_error" ]] || printf '%s\n' "$template_error" >&2
+      printf '%s\n' '[argocd-upgrade] could not render target chart for conflict check' >&2
+      return 1
+   fi
+   if _kubectl --no-exit -n "$namespace" apply --server-side --dry-run=server --field-manager=helm -f "$rendered_file" >"${rendered_file}.out" 2>"${rendered_file}.err"; then
+      apply_rc=0
+   else
+      apply_rc=$?
+   fi
+   if ((apply_rc != 0)); then
+      local document_indexes document_index document object_name object_kind object_error selected_error
+      document_indexes="$(yq eval-all 'document_index' "$rendered_file" 2>/dev/null)" || document_indexes=""
+      while IFS= read -r document_index; do
+         [[ "$document_index" =~ ^[0-9]+$ ]] || continue
+         document="$(yq eval "select(document_index == ${document_index})" "$rendered_file" 2>/dev/null)" || continue
+         object_kind="$(yq eval 'select(document_index == 0) | .kind // "Unknown"' <<<"$document" 2>/dev/null)" || object_kind="Unknown"
+         object_name="$(yq eval 'select(document_index == 0) | .metadata.name // "unknown"' <<<"$document" 2>/dev/null)" || object_name="unknown"
+         object_error=""
+         printf '%s\n' "$document" | _kubectl --no-exit -n "$namespace" apply --server-side --dry-run=server --field-manager=helm -f - >"${rendered_file}.object.out" 2>"${rendered_file}.object.err" || true
+         object_error="$(cat "${rendered_file}.object.err")"
+         selected_error="$(awk '/^(error: )?Apply failed with/ || /^- \./ { sub(/^error: /, ""); print }' <<<"$object_error")"
+         if [[ -n "$selected_error" ]]; then
+            printf '%s/%s:\n%s\n' "$object_kind" "$object_name" "$selected_error" >&2
+         elif [[ -n "$object_error" ]]; then
+            object_error="$(awk '!/^kubectl command failed/ && !/^Please review the fields above/ && !/^\* If you intend to manage/ && !/^  command with the `--force-conflicts` flag/ { print; exit }' <<<"$object_error")"
+            [[ -z "$object_error" ]] || printf '%s/%s:\n%s\n' "$object_kind" "$object_name" "$object_error" >&2
+         fi
+      done <<<"$document_indexes"
+      rm -f "$rendered_file" "${rendered_file}.err" "${rendered_file}.out" "${rendered_file}.object.err" "${rendered_file}.object.out"
+      printf '%s\n' '[argocd-upgrade] nothing was changed; give both writers the same value, then run the command again' >&2
+      return 1
+   fi
+   rm -f "$rendered_file" "${rendered_file}.err" "${rendered_file}.out"
+}
+
+function _argocd_upgrade_rollback_hint() {
+   local release="$1" namespace="$2" revision="$3" previous="$4" wanted="$5" manifest image image_tag older=""
+   manifest="$(_helm get manifest "$release" -n "$namespace" --revision "$revision" 2>/dev/null)" || manifest=""
+   image="$(yq eval-all 'select(.kind == "Deployment" and .metadata.name == "argocd-server") | .spec.template.spec.containers[0].image // ""' <<<"$manifest" 2>/dev/null | head -n 1)" || image=""
+   image_tag="${image##*:}"
+   image_tag="${image_tag%%@*}"
+   [[ "$image_tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || image_tag='image unknown'
+   if [[ "$image_tag" != 'image unknown' ]]; then
+      local newest
+      newest="$(printf '%s\n%s\n' "$image_tag" "$wanted" | sort -V | tail -n 1)"
+      [[ "$newest" != "$wanted" || "$image_tag" == "$wanted" ]] || older='; this brings back the older version'
+   fi
+   printf '[argocd-upgrade] rollback hint: helm rollback %s %s -n %s (restores chart %s and %s%s)\n' "$release" "$revision" "$namespace" "$previous" "$image_tag" "$older" >&2
 }
 
 function argocd_upgrade() {
@@ -385,54 +493,98 @@ function argocd_upgrade() {
       esac
    done
    [[ -n "$target" ]] || { _err '[argocd-upgrade] target chart version is empty'; return 1; }
+   _argocd_validate_image_tag || return 1
    local namespace="${ARGOCD_NAMESPACE:-cicd}" release="${ARGOCD_HELM_RELEASE:-argocd}" state_dir="${K3DM_STATE_DIR:-${HOME}/.local/share/k3d-manager/state}"
-   local status_json chart previous revision stamp snapshot apps_file current_context hub_context="${ARGOCD_HUB_CONTEXT:-k3d-k3d-cluster}"
+   local history_json installed_chart previous revision stamp snapshot apps_file current_context hub_context="${ARGOCD_HUB_CONTEXT:-k3d-k3d-cluster}" release_state
    current_context="$(_kubectl --no-exit config current-context 2>/dev/null)"
    [[ "$current_context" == "$hub_context" ]] || { _err "[argocd-upgrade] current context '${current_context}' is not the hub (${hub_context})"; return 1; }
    _kubectl --no-exit get --raw=/readyz >/dev/null 2>&1 || { _err '[argocd-upgrade] hub context is unreachable'; return 1; }
-   status_json="$(_helm status "$release" -n "$namespace" -o json 2>/dev/null)" || { _err '[argocd-upgrade] helm status failed'; return 1; }
-   [[ "$(jq -r '.info.status // empty' <<<"$status_json")" == deployed ]] || { _err '[argocd-upgrade] release is not deployed'; return 1; }
-   chart="$(jq -r '.chart // empty' <<<"$status_json")"; previous="${chart##*-}"
-   revision="$(jq -r '.version // empty' <<<"$status_json")"
+   history_json="$(_helm history "$release" -n "$namespace" -o json 2>/dev/null)" || { _err '[argocd-upgrade] helm history failed'; return 1; }
+   jq -e 'type == "array" and length > 0 and all(.[]; ((.status // "") | startswith("pending-") | not) and .status != "uninstalling")' <<<"$history_json" >/dev/null 2>&1 || { _err '[argocd-upgrade] helm history is empty, invalid, or contains a pending revision'; return 1; }
+   release_state="$(jq -r '.[-1].status // empty' <<<"$history_json")"
+   [[ "$release_state" == deployed || ("$release_state" == failed && $(jq '[.[] | select(.status == "deployed")] | length' <<<"$history_json") -gt 0) ]] || { _err "[argocd-upgrade] refusing release state '$release_state'"; return 1; }
+   installed_chart="$(jq -r '[.[] | select(.status == "deployed")][-1].chart // empty' <<<"$history_json" 2>/dev/null)" || installed_chart=""
+   [[ "$installed_chart" =~ ^argo-cd-[0-9]+\.[0-9]+\.[0-9]+$ ]] || { _err '[argocd-upgrade] could not read deployed chart version from helm history'; return 1; }
+   previous="${installed_chart#argo-cd-}"
+   revision="$(jq -r '[.[] | select(.status == "deployed")][-1].revision // empty' <<<"$history_json")"
+   [[ "$revision" =~ ^[0-9]+$ ]] || { _err '[argocd-upgrade] could not read deployed revision from helm history'; return 1; }
    _helm repo update "${ARGOCD_HELM_REPO_NAME:-argo}" >/dev/null || { _err '[argocd-upgrade] helm repo update failed'; return 1; }
-   _helm show chart "${ARGOCD_HELM_CHART_REF:-argo/argo-cd}" --version "$target" >/dev/null 2>&1 || { _err "[argocd-upgrade] unknown chart version: $target"; return 1; }
-   if [[ "$target" == "$previous" ]]; then _info "[argocd-upgrade] already at $target"; return 0; fi
-   local cmp
-   cmp="$(printf '%s\n%s\n' "$previous" "$target" | sort -V | tail -n 1)"
-   if [[ "$cmp" == "$previous" && $allow_downgrade -eq 0 ]]; then _err "[argocd-upgrade] refusing downgrade $previous -> $target (use --allow-downgrade)"; return 1; fi
+   local chart_info app_version wanted running
+   chart_info="$(_helm show chart "${ARGOCD_HELM_CHART_REF:-argo/argo-cd}" --version "$target" 2>/dev/null)" || { _err "[argocd-upgrade] unknown chart version: $target"; return 1; }
+   app_version="$(sed -n 's/^appVersion:[[:space:]]*//p' <<<"$chart_info" | head -n 1)"
+   app_version="${app_version//\"/}"
+   app_version="${app_version//\'/}"
+   app_version="${app_version// /}"
+   [[ "$app_version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { _err '[argocd-upgrade] could not read a valid chart appVersion'; return 1; }
+   wanted="${ARGOCD_IMAGE_TAG:-$app_version}"
+   if [[ -n "${ARGOCD_IMAGE_TAG:-}" ]]; then
+      local app_cmp
+      app_cmp="$(printf '%s\n%s\n' "$wanted" "$app_version" | sort -V | tail -n 1)"
+      [[ "$app_cmp" == "$wanted" ]] || { _err '[argocd-upgrade] ARGOCD_IMAGE_TAG is older than target chart appVersion; remove ARGOCD_IMAGE_TAG'; return 1; }
+   fi
+   running="$(_kubectl --no-exit -n "$namespace" get deployment argocd-server -o jsonpath='{.spec.template.spec.containers[0].image}' 2>/dev/null)" || { _err '[argocd-upgrade] could not read running Argo CD image'; return 1; }
+   running="${running##*:}"
+   [[ "$running" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { _err '[argocd-upgrade] could not read a valid running Argo CD image tag'; return 1; }
+   if [[ "$release_state" == deployed && "$target" == "$previous" && "$wanted" == "$running" ]]; then _info "[argocd-upgrade] already at $target ($wanted)"; return 0; fi
+   _argocd_upgrade_refuse_older "downgrade" "$previous" "$target" "$allow_downgrade" || return 1
+   _argocd_upgrade_refuse_older "image downgrade" "$running" "$wanted" "$allow_downgrade" || return 1
    stamp="$(date -u +%Y%m%dT%H%M%SZ)"; snapshot="$state_dir/argocd-upgrade/$stamp"; mkdir -p "$snapshot" || return 1
    apps_file="$snapshot/before.json"
    _kubectl --no-exit -n "$namespace" get applications.argoproj.io -o json |
       jq '[.items[] | {name:.metadata.name,sync:.status.sync.status,health:.status.health.status}]' >"$apps_file" || { _err '[argocd-upgrade] could not snapshot Applications'; return 1; }
-   jq -n --arg chart_version "$previous" --argjson revision "${revision:-0}" --slurpfile applications "$apps_file" '{chart_version:$chart_version,revision:$revision,applications:$applications[0]}' >"$snapshot/metadata.json"
+   jq -n --arg chart_version "$previous" --arg previous_version "$running" --arg wanted_version "$wanted" --argjson revision "${revision:-0}" --slurpfile applications "$apps_file" '{chart_version:$chart_version,previous_version:$previous_version,wanted_version:$wanted_version,revision:$revision,applications:$applications[0]}' >"$snapshot/metadata.json"
+   local values_file=""
+   _argocd_render_values values_file || return 1
+   _argocd_upgrade_trial_apply "$release" "$namespace" "$target" "$values_file" || { rm -f "$values_file"; return 1; }
+   if [[ "$release_state" == failed ]]; then jq -r '.[] | select(.sync != "Synced" or .health != "Healthy") | "\(.name) sync=\(.sync // "unknown") health=\(.health // "unknown")"' "$apps_file"; fi
    if ((dry_run)); then
+      rm -f "$values_file"
       _info "[argocd-upgrade] snapshot: $snapshot (chart=$previous revision=$revision)"
-      printf 'helm upgrade --install --reset-values -n %q %q %q --create-namespace --set-string %q --set-string %q --values <rendered %q> --version %q\n' "$namespace" "$release" "${ARGOCD_HELM_CHART_REF:-argo/argo-cd}" "configs.cm.url=${ARGOCD_PUBLIC_URL:-}" 'redisSecretInit.podAnnotations.sidecar\.istio\.io/inject=false' "${ARGOCD_CONFIG_DIR:-scripts/etc/argocd}/values.yaml.tmpl" "$target"
+      _argocd_upgrade_print_command "$namespace" "$release" "$target" "$wanted"
       return 0
    fi
-   ARGOCD_HELM_CHART_VERSION="$target" _argocd_helm_deploy_release 1 1 || return 1
-   local deadline=$((SECONDS + ${ARGOCD_UPGRADE_SETTLE_SECONDS:-600})) resource failed=0
+   if ! ARGOCD_HELM_CHART_VERSION="$target" _argocd_helm_deploy_release 1 1 "$values_file"; then
+      rm -f "$values_file"
+      local image_count=0 image_read_failed=0 workload image
+      for workload in deployment/argocd-server deployment/argocd-repo-server deployment/argocd-applicationset-controller deployment/argocd-notifications-controller statefulset/argocd-application-controller; do
+         image="$(_kubectl --no-exit -n "$namespace" get "$workload" -o jsonpath='{.spec.template.spec.containers[0].image}' 2>/dev/null)" || image=""
+         [[ "$image" == *:* ]] || image_read_failed=1
+         [[ "${image##*:}" == "$wanted" ]] && image_count=$((image_count + 1))
+      done
+      if ((image_read_failed)); then printf 'ERROR: [argocd-upgrade] Helm reported an error, but the images could not be read\n' >&2; else printf 'ERROR: [argocd-upgrade] Helm reported an error, but %s of 5 parts already run %s\n' "$image_count" "$wanted" >&2; fi
+      printf '%s\n' 'ERROR: [argocd-upgrade] fix the cause and run the command again' >&2
+      _argocd_upgrade_rollback_hint "$release" "$namespace" "$revision" "$previous" "$wanted"
+      return 1
+   fi
+   rm -f "$values_file"
+   local deadline=$((SECONDS + ${ARGOCD_UPGRADE_SETTLE_SECONDS:-600})) failed=0
    while :; do
       failed=0
-      for resource in deployment/argocd-applicationset-controller deployment/argocd-dex-server deployment/argocd-notifications-controller deployment/argocd-redis deployment/argocd-repo-server deployment/argocd-server statefulset/argocd-application-controller; do
-         _kubectl --no-exit -n "$namespace" rollout status "$resource" --timeout=1s >/dev/null 2>&1 || failed=1
-      done
+      _argocd_upgrade_workloads_ready "$namespace" || failed=1
       ((failed == 0 || SECONDS >= deadline)) && break
       sleep 2
    done
    local apps_after="$snapshot/after.json"
    _kubectl --no-exit -n "$namespace" get applications.argoproj.io -o json |
-      jq '[.items[] | {name:.metadata.name,sync:.status.sync.status,health:.status.health.status}]' >"$apps_after" || return 1
+      jq '[.items[] | {name:.metadata.name,sync:.status.sync.status,health:.status.health.status}]' >"$apps_after" || { printf '%s\n' '[argocd-upgrade] could not snapshot post-upgrade Applications' >&2; _argocd_upgrade_rollback_hint "$release" "$namespace" "$revision" "$previous" "$wanted"; return 1; }
    # Keep checking the baseline healthy set until the settle deadline.
    while ((failed == 0 && SECONDS < deadline)); do
-      if jq -e --slurpfile after "$apps_after" 'all(.[] as $old; $old.sync != "Synced" or $old.health != "Healthy" or any($after[0][]; .name == $old.name and .sync == "Synced" and .health == "Healthy"))' "$apps_file" >/dev/null; then break; fi
+      if jq -e --slurpfile after "$apps_after" 'all(.[]; . as $old | $old.sync != "Synced" or $old.health != "Healthy" or any($after[0][]; .name == $old.name and .sync == "Synced" and .health == "Healthy"))' "$apps_file" >/dev/null; then break; fi
       sleep 2
-      _kubectl --no-exit -n "$namespace" get applications.argoproj.io -o json | jq '[.items[] | {name:.metadata.name,sync:.status.sync.status,health:.status.health.status}]' >"$apps_after" || return 1
+      _kubectl --no-exit -n "$namespace" get applications.argoproj.io -o json | jq '[.items[] | {name:.metadata.name,sync:.status.sync.status,health:.status.health.status}]' >"$apps_after" || { printf '%s\n' '[argocd-upgrade] could not refresh Applications' >&2; _argocd_upgrade_rollback_hint "$release" "$namespace" "$revision" "$previous" "$wanted"; return 1; }
    done
    local worsened
+   local workload image
+   for workload in deployment/argocd-server deployment/argocd-repo-server deployment/argocd-applicationset-controller deployment/argocd-notifications-controller statefulset/argocd-application-controller; do
+      image="$(_kubectl --no-exit -n "$namespace" get "$workload" -o jsonpath='{.spec.template.spec.containers[0].image}' 2>/dev/null)" || image=""
+      [[ "${image##*:}" == "$wanted" ]] || failed=1
+   done
    worsened="$(jq -n --slurpfile before "$apps_file" --slurpfile after "$apps_after" '$before[0] as $b | $after[0] as $a | [$b[] as $old | select($old.sync=="Synced" and $old.health=="Healthy") | (([$a[] | select(.name==$old.name)] | first) // {sync:"Missing",health:"Missing"}) | select(.sync!="Synced" or .health!="Healthy") | {name:$old.name,sync:.sync,health:.health}]')"
    if ((failed)) || [[ "$worsened" != '[]' ]]; then
-      printf '%s\n' "$worsened"; _err "[argocd-upgrade] postcheck failed; rollback hint: helm rollback $release $revision -n $namespace; snapshot: $snapshot"; return 1
+      printf '%s\n' "$worsened"
+      printf '[argocd-upgrade] postcheck failed; snapshot: %s\n' "$snapshot" >&2
+      _argocd_upgrade_rollback_hint "$release" "$namespace" "$revision" "$previous" "$wanted"
+      return 1
    fi
    _info "[argocd-upgrade] completed; snapshot: $snapshot"
 }
@@ -455,23 +607,28 @@ function _argocd_check_dependencies() {
 function _argocd_helm_deploy_release() {
    local enable_ldap="$1"
    local release_exists="$2"
+   local values_file="${3:-}" owns_values=0
+   _argocd_validate_image_tag || return 1
 
    local -a helm_args=(
       --create-namespace
       --set-string "configs.cm.url=${ARGOCD_PUBLIC_URL}"
       --set-string "redisSecretInit.podAnnotations.sidecar\.istio\.io/inject=false"
    )
+   if [[ -n "${ARGOCD_IMAGE_TAG:-}" ]]; then
+      helm_args+=(--set-string "global.image.tag=${ARGOCD_IMAGE_TAG}")
+   fi
 
    if [[ -n "${ARGOCD_HELM_CHART_VERSION:-}" ]]; then
       helm_args+=(--version "$ARGOCD_HELM_CHART_VERSION")
    fi
 
-   local values_file=""
    if (( enable_ldap )); then
       _info "[argocd] Configuring LDAP/Dex authentication"
-      values_file="/tmp/argocd-values-${RANDOM}.yaml"
-      envsubst '$ARGOCD_PUBLIC_URL $ARGOCD_VIRTUALSERVICE_HOST $ARGOCD_SERVER_INSECURE $ARGOCD_LDAP_HOST $ARGOCD_LDAP_PORT $ARGOCD_LDAP_BIND_DN $ARGOCD_LDAP_USER_SEARCH_BASE $ARGOCD_LDAP_BASE_DN $ARGOCD_LDAP_GROUP_SEARCH_BASE $ARGOCD_RBAC_DEFAULT_POLICY $ARGOCD_RBAC_ADMIN_GROUP $ARGOCD_KEYCLOAK_REALM_URL $ARGOCD_KEYCLOAK_CLIENT_ID $ARGOCD_SERVER_REPLICAS $ARGOCD_REPO_SERVER_REPLICAS $ARGOCD_APPLICATIONSET_REPLICAS' \
-         < "$ARGOCD_CONFIG_DIR/values.yaml.tmpl" > "$values_file"
+      if [[ -z "$values_file" ]]; then
+         _argocd_render_values values_file || return 1
+         owns_values=1
+      fi
       helm_args+=(--values "$values_file")
    else
       helm_args+=(
@@ -482,36 +639,42 @@ function _argocd_helm_deploy_release() {
 
    if [[ "$ARGOCD_HELM_CHART_REF" == "${ARGOCD_HELM_REPO_NAME}/"* ]]; then
       _helm repo add --force-update "$ARGOCD_HELM_REPO_NAME" "$ARGOCD_HELM_REPO_URL" >/dev/null || {
-         _err "[argocd] helm repo add ${ARGOCD_HELM_REPO_NAME} ${ARGOCD_HELM_REPO_URL} failed"
+         ((owns_values == 0)) || rm -f "$values_file"
+         printf '[argocd] helm repo add %s %s failed\n' "$ARGOCD_HELM_REPO_NAME" "$ARGOCD_HELM_REPO_URL" >&2
          return 1
       }
    fi
 
+   local helm_rc=0
    if (( release_exists )); then
       _info "[argocd] Upgrading existing release with new configuration"
-      _helm upgrade --install --reset-values \
+      ( _helm upgrade --install --reset-values \
          -n "$ARGOCD_NAMESPACE" \
          "$ARGOCD_HELM_RELEASE" \
          "$ARGOCD_HELM_CHART_REF" \
-         "${helm_args[@]}"
+         "${helm_args[@]}" ) || helm_rc=$?
    else
-      _helm upgrade --install \
+      ( _helm upgrade --install \
          -n "$ARGOCD_NAMESPACE" \
          "$ARGOCD_HELM_RELEASE" \
          "$ARGOCD_HELM_CHART_REF" \
-         "${helm_args[@]}"
+         "${helm_args[@]}" ) || helm_rc=$?
    fi
 
-   _argocd_ensure_servicemonitors "$values_file"
+   if (( helm_rc == 0 )); then
+      ( _argocd_ensure_servicemonitors "$values_file" ) || _warn "[argocd] ServiceMonitor ensure failed; continuing"
+   fi
 
-   if [[ -n "$values_file" && -f "$values_file" ]]; then
+   if ((owns_values)) && [[ -n "$values_file" && -f "$values_file" ]]; then
       rm -f "$values_file"
    fi
+   (( helm_rc == 0 )) || return "$helm_rc"
 }
 
 function _argocd_ensure_servicemonitors() {
    local values_file="${1:-}"
    local rendered_servicemonitors=""
+   _argocd_validate_image_tag || return 1
    local -a sm_args=(
       -n "$ARGOCD_NAMESPACE"
       --api-versions monitoring.coreos.com/v1
@@ -524,6 +687,9 @@ function _argocd_ensure_servicemonitors() {
 
    if [[ -n "${ARGOCD_HELM_CHART_VERSION:-}" ]]; then
       sm_args+=(--version "$ARGOCD_HELM_CHART_VERSION")
+   fi
+   if [[ -n "${ARGOCD_IMAGE_TAG:-}" ]]; then
+      sm_args+=(--set-string "global.image.tag=${ARGOCD_IMAGE_TAG}")
    fi
 
    if [[ -n "$values_file" ]]; then

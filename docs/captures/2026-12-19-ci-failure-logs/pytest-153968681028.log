@@ -1,0 +1,24 @@
+2026-12-17T01:41:37.7244555Z Current runner version: '2.338.2'
+2026-12-17T01:41:37.7264770Z ##[group]Runner Image Provisioner
+2026-12-17T01:41:37.7265349Z Hosted Compute Agent
+2026-12-17T01:53:29.6872156Z >       assert 'priority="P2",date="2026-11-17"} 0' in history
+2026-12-17T01:53:29.6872747Z E       assert 'priority="P2",date="2026-11-17"} 0' in 'k3dm_bug_open_history{repo="dirused",priority="P0",date="2026-11-18"} 0\nk3dm_bug_open_history{repo="dirused",priorit...riority="unset",date="2026-12-17"} 0\nk3dm_bug_open_history_scan_timestamp_seconds{repo="dirused"} 1797472220.545693\n'
+2026-12-17T01:53:29.6873312Z 
+2026-12-17T01:53:29.6873420Z scripts/tests/bin/test_vectordb_bug_metrics.py:2004: AssertionError
+2026-12-17T01:53:29.6873648Z =============================== warnings summary ===============================
+2026-12-17T01:53:29.6873846Z scripts/tests/bin/test_hub_approval.py: 4 warnings
+2026-12-17T01:53:29.6875667Z scripts/tests/bin/test_hermetic_guard.py::test_report_mode_records_violation: security (executable)
+2026-12-17T01:53:29.6875947Z =========================== short test summary info ============================
+2026-12-17T01:53:29.6876700Z FAILED scripts/tests/bin/test_vectordb_bug_metrics.py::test_project_legacy_open_history - assert 'priority="P2",date="2026-11-17"} 0' in 'k3dm_bug_open_history{repo="dirused",priority="P0",date="2026-11-18"} 0\nk3dm_bug_open_history{repo="dirused",priorit...riority="unset",date="2026-12-17"} 0\nk3dm_bug_open_history_scan_timestamp_seconds{repo="dirused"} 1797472220.545693\n'
+2026-12-17T01:53:29.6877421Z ===== 1 failed, 4931 passed, 18 skipped, 13 warnings in 645.96s (0:10:45) ======
+2026-12-17T01:53:29.8676532Z [tripwire] blocked 6 call(s) to host tools; none reached a real binary:
+2026-12-17T01:53:29.8694090Z       1 kubectl	--context k3d-k3d-cluster -n monitoring get jobs -o json --request-timeout=10s
+2026-12-17T01:53:29.8694750Z       1 kubectl	--context k3d-k3d-cluster -n monitoring get cronjobs -o json --request-timeout=10s
+2026-12-17T01:53:29.8695364Z       1 kubectl	--context k3d-k3d-cluster -n identity get jobs -o json --request-timeout=10s
+2026-12-17T01:53:29.8696312Z       1 kubectl	--context k3d-k3d-cluster -n identity get cronjobs -o json --request-timeout=10s
+2026-12-17T01:53:29.8696909Z       1 kubectl	--context k3d-k3d-cluster -n cicd get jobs -o json --request-timeout=10s
+2026-12-17T01:53:29.8697496Z       1 kubectl	--context k3d-k3d-cluster -n cicd get cronjobs -o json --request-timeout=10s
+2026-12-17T01:53:29.8721721Z make: *** [Makefile:1802: test-pytest] Error 1
+2026-12-17T01:53:29.8736185Z ##[error]Process completed with exit code 2.
+2026-12-17T01:53:29.8802539Z Post job cleanup.
+2026-12-17T01:53:29.8804756Z ##[start-action display=Run actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff;id=__1a1609f3-6dc8-40d3-9d81-ccc50f8d118d.__actions_setup-go]

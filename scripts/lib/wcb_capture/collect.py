@@ -4,8 +4,9 @@ import os
 import stat
 import shutil
 import subprocess
+import uuid
 
-from . import isolation, scan
+from . import filters, isolation, scan
 
 
 def _down_dirs():
@@ -42,6 +43,52 @@ def main_collect(argv=None, input_fn=input, output_fn=print):
         if terms.exists() or terms.is_symlink():
             isolation.check_write(terms)
         approved = []
+        browser = operator / 'browser'
+        if browser.exists() or browser.is_symlink():
+            isolation.check_write(browser)
+        if browser.is_dir() and not browser.is_symlink():
+            values = None
+            try:
+                from .api import Api
+                values = Api()._read_terms(terms)
+            except (OSError, isolation.Refused):
+                values = None
+            for path in sorted(browser.glob('*')):
+                if path.is_symlink() or not path.is_file():
+                    continue
+                if path.stat().st_size == 0 and path.name.startswith(('done-', 'result-', 'abandoned-')):
+                    output_fn('browser marker: ' + path.name)
+                    continue
+                temporary = None
+                try:
+                    if path.name.endswith('.txt') and (path.name.startswith('sshd-') or path.name == 'c9-dns.txt'):
+                        kind = 'sshd' if path.name.startswith('sshd-') else 'recorder'
+                        text = filters.filter_text(path.read_text(encoding='utf-8', errors='replace'), kind, values)
+                        temporary = operator / ('.collect-' + uuid.uuid4().hex)
+                        isolation.check_write(temporary)
+                        temporary.write_text(text, encoding='utf-8')
+                        os.chmod(temporary, 0o600)
+                        candidates = [(path.name, temporary)]
+                    else:
+                        candidates = [(path.name, path)]
+                    for display_name, candidate in candidates:
+                        hits = scan.scan_file(candidate, terms_path=terms)
+                        if hits:
+                            for hit in hits:
+                                output_fn('{}: {} line {}'.format(display_name, hit.pattern, hit.line))
+                            continue
+                        output_fn('--- browser/' + display_name + ' ---')
+                        output_fn(candidate.read_text(encoding='utf-8', errors='replace'))
+                        if input_fn('Collect this file? [y/n] ').strip().lower() == 'y':
+                            copy = operator / ('browser-filtered-' + path.name)
+                            isolation.check_write(copy)
+                            shutil.copyfile(candidate, copy)
+                            os.chmod(copy, 0o600)
+                            approved.append(copy)
+                finally:
+                    if temporary is not None:
+                        try: temporary.unlink()
+                        except FileNotFoundError: pass
         for path in sorted(filtered.glob('*')) if filtered.exists() else []:
             if path.is_symlink() or not path.is_file():
                 continue

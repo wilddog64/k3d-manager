@@ -61,6 +61,19 @@ _last=""
 for _arg in "$@"; do
   _last="${_arg}"
 done
+if [ "$1" = image ] && [ "${TEST_TRIVY_FULL_SCAN:-0}" = 1 ]; then
+  _output=""
+  while [ "$#" -gt 0 ]; do
+    if [ "$1" = --output ]; then shift; _output="$1"; fi
+    shift
+  done
+  printf '%s\n' "$TEST_TRIVY_FULL_JSON" >"${_output}"
+  exit 0
+fi
+if [ "$1" = version ] && [ "${TEST_TRIVY_FULL_SCAN:-0}" = 1 ]; then
+  printf '%s\n' "$TEST_TRIVY_VERSION_JSON"
+  exit 0
+fi
 if [ -n "${TEST_TRIVY_AUTH_OBS_LOG:-}" ]; then
   _auth_path="${DOCKER_CONFIG:-}/config.json"
   _dir_mode="missing"
@@ -399,6 +412,23 @@ case "$*" in
     printf '%s' "${TEST_SECRET_CONFIG_B64}"
     exit 0
     ;;
+  -n\ platform-ops\ get\ configmaps\ *-o\ json)
+    if [ -n "${TEST_RESCAN_LIST_FILE:-}" ]; then cat "${TEST_RESCAN_LIST_FILE}"; exit 0; fi
+    exit 1
+    ;;
+  -n\ platform-ops\ get\ configmap\ *-o\ json)
+    if [ -n "${TEST_RESCAN_EVENT_FILE:-}" ]; then cat "${TEST_RESCAN_EVENT_FILE}"; exit 0; fi
+    exit 1
+    ;;
+  -n\ platform-ops\ patch\ configmap\ *)
+    if [ -n "${TEST_RESCAN_PATCH_FILE:-}" ]; then printf '%s' "$9" >"${TEST_RESCAN_PATCH_FILE}"; exit 0; fi
+    exit 1
+    ;;
+  -n\ platform-ops\ create\ -f\ *)
+    [ -n "${EVENT_CREATED_FILE:-}" ] || exit 1
+    cat "$5" >"${EVENT_CREATED_FILE}"
+    exit 0
+    ;;
   "get vulnerabilityreports.aquasecurity.github.io -A -o json")
     if [ -n "${TEST_REPORT_JSON:-}" ]; then printf '%s\n' "${TEST_REPORT_JSON}"; exit 0; fi
     printf '%s\n' "${TEST_REPORT_ROWS:-}" | jq -Rn --arg rows "${TEST_REPORT_ROWS:-}" '
@@ -411,6 +441,13 @@ case "$*" in
     exit 0
     ;;
   -n\ shopping-cart-apps\ get\ vulnerabilityreport.aquasecurity.github.io\ *\ -o\ json)
+    if [ -n "${TEST_REPORT_READ_FAIL_AT:-}" ]; then
+      _read_count=0
+      [ -f "${TEST_REPORT_READ_COUNT_FILE:-}" ] && _read_count="$(cat "${TEST_REPORT_READ_COUNT_FILE}")"
+      _read_count=$((_read_count + 1))
+      printf '%s\n' "${_read_count}" >"${TEST_REPORT_READ_COUNT_FILE}"
+      [ "${_read_count}" -ne "${TEST_REPORT_READ_FAIL_AT}" ] || exit 1
+    fi
     if [ -n "${TEST_REPORT_JSON:-}" ]; then printf '%s\n' "${TEST_REPORT_JSON}" | jq --arg name "${5:-}" '.items[] | select(.metadata.name == $name)'; exit 0; fi
     _name="${5:-}"
     case "${_name}" in
@@ -519,6 +556,17 @@ _run_basket_candidate_scan() {
     TEST_REPORT_DETAILS_basket_report="HIGH|CVE-2|1.4.0" \
     TEST_LATEST_CVES_shopping_cart_basket=1 TEST_LATEST_SEVERITY="${_severity}" \
     /bin/sh "${TEST_SCAN_SCRIPT}"
+}
+
+_load_rescan_functions() {
+  awk '/^# === MAIN ===/ { exit } { print }' "$TEST_SCAN_SCRIPT" >"$BATS_TEST_TMPDIR/rescan-functions.sh"
+  . "$BATS_TEST_TMPDIR/rescan-functions.sh"
+}
+
+_make_rescan_event() {
+  local name="$1" repo="${2:-ghcr.io/wilddog64/shopping-cart-basket}" digest="${3:-sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa}"
+  jq -cn --arg name "$name" --arg repo "$repo" --arg digest "$digest" \
+    '{metadata:{name:$name},data:{state:"applied",service:"shopping-cart-basket",created_at:"2026-12-18T00:00:00Z",to_digest:$digest,"event.json":({image_repository:$repo}|tojson),"targets.json":"[{\"id\":\"CVE-2026-1234\",\"package\":\"pkg\",\"installed_version\":\"1.0\"}]"}}'
 }
 
 @test "all-skipped run exits 1 with the fatal zero-match diagnostic" {
@@ -1408,6 +1456,153 @@ PY
   [ "${output}" = "${scanner_counts}" ]
 }
 
+@test "app-cve-scan: clean promotion records deployed fixable findings as targets" {
+  awk '/^# === MAIN ===/ { exit } { print }' "$TEST_SCAN_SCRIPT" >"$BATS_TEST_TMPDIR/functions-targets.sh"
+  . "$BATS_TEST_TMPDIR/functions-targets.sh"
+  REPORT_FIXTURE="$BATS_TEST_DIRNAME/../fixtures/cve-rescan/vulnerabilityreport-hostinger.json"
+  _app_kubectl() { cat "$REPORT_FIXTURE"; }
+  targets="$(_report_targets shopping-cart-apps fixture-report '')"
+  jq -e 'type=="array" and length==1 and .[0].id=="CVE-2025-47273" and .[0].severity=="HIGH" and .[0].package=="setuptools" and .[0].installed_version=="70.3.0"' <<<"$targets"
+}
+
+@test "app-cve-scan: improved promotion subtracts candidate remaining ids" {
+  awk '/^# === MAIN ===/ { exit } { print }' "$TEST_SCAN_SCRIPT" >"$BATS_TEST_TMPDIR/functions-targets.sh"
+  . "$BATS_TEST_TMPDIR/functions-targets.sh"
+  REPORT_FIXTURE="$BATS_TEST_DIRNAME/../fixtures/cve-rescan/vulnerabilityreport-hostinger.json"
+  _app_kubectl() { cat "$REPORT_FIXTURE"; }
+  targets="$(_report_targets shopping-cart-apps fixture-report 'CVE-2025-47273')"
+  [ "$(jq 'length' <<<"$targets")" -eq 0 ]
+}
+
+@test "app-cve-scan: a failed report read falls back to an empty target list" {
+  awk '/^# === MAIN ===/ { exit } { print }' "$TEST_SCAN_SCRIPT" >"$BATS_TEST_TMPDIR/functions-target-failure.sh"
+  run /bin/sh -c '. "$1"; _app_kubectl() { return 1; }; _report_targets shopping-cart-apps missing-report || printf "[]"' _ "$BATS_TEST_TMPDIR/functions-target-failure.sh"
+  [ "$status" -eq 0 ]
+  [ "$(jq -c '.' <<<"$output")" = '[]' ]
+}
+
+@test "app-cve-scan: hostile target ids are dropped and overlong fields are blanked" {
+  awk '/^# === MAIN ===/ { exit } { print }' "$TEST_SCAN_SCRIPT" >"$BATS_TEST_TMPDIR/functions-target-hostile.sh"
+  hostile_report="$BATS_TEST_TMPDIR/hostile-report.json"
+  jq '.report.vulnerabilities[2].vulnerabilityID="CVE-\"inject" | .report.vulnerabilities[2].fixedVersion=("v"*65)' "$BATS_TEST_DIRNAME/../fixtures/cve-rescan/vulnerabilityreport-hostinger.json" >"$hostile_report"
+  run env REPORT_FIXTURE="$hostile_report" /bin/sh -c '. "$1"; _app_kubectl() { cat "$REPORT_FIXTURE"; }; _report_targets shopping-cart-apps fixture-report' _ "$BATS_TEST_TMPDIR/functions-target-hostile.sh"
+  [ "$status" -eq 0 ]
+  run jq -e 'length==0' <<<"$output"
+  [ "$status" -eq 0 ]
+  jq '.report.vulnerabilities[2].vulnerabilityID="CVE-2026-1234"' "$hostile_report" >"$BATS_TEST_TMPDIR/hostile-version.json"
+  hostile_report="$BATS_TEST_TMPDIR/hostile-version.json"
+  run env REPORT_FIXTURE="$hostile_report" /bin/sh -c '. "$1"; _app_kubectl() { cat "$REPORT_FIXTURE"; }; _report_targets shopping-cart-apps fixture-report' _ "$BATS_TEST_TMPDIR/functions-target-hostile.sh"
+  [ "$status" -eq 0 ]
+  run jq -e '.[0].fixed_version==""' <<<"$output"
+  [ "$status" -eq 0 ]
+}
+
+@test "app-cve-scan: event writer truncates target arrays and validates source digest" {
+  awk '/^# === MAIN ===/ { exit } { print }' "$TEST_SCAN_SCRIPT" >"$BATS_TEST_TMPDIR/functions-event.sh"
+  . "$BATS_TEST_TMPDIR/functions-event.sh"
+  event_manifest="$BATS_TEST_TMPDIR/event.yaml"
+  _hub_kubectl() { cp "$5" "$event_manifest"; }
+  _log() { :; }
+  large_targets="$(jq -cn '[range(0;201)|{id:("CVE-"+(.|tostring)),severity:"HIGH",fixed_version:"1",published_date:"",package:"p",installed_version:"0"}]')"
+  _emit_remediation_event shopping-cart-basket ghcr.io/wilddog64/shopping-cart-basket repo@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa CVE-1 "$large_targets" invalid
+  grep -q 'targets_truncated: "true"' "$event_manifest"
+  grep -q 'from_digest: ""' "$event_manifest"
+  jq -e '.[0].id=="CVE-0" and length==200' < <(sed -n '/targets.json: |/{n;s/^    //;p;}' "$event_manifest")
+}
+
+@test "app-cve-scan rescan: full scan requests all severities on linux amd64" {
+  awk '/^# === MAIN ===/ { exit } { print }' "$TEST_SCAN_SCRIPT" >"$BATS_TEST_TMPDIR/functions-full.sh"
+  . "$BATS_TEST_TMPDIR/functions-full.sh"
+  cat >"$BATS_TEST_TMPDIR/trivy-full" <<'EOF_TRIVY_FULL'
+#!/bin/sh
+case "$1" in
+  image) printf '%s\n' "$*" >"$FULL_ARGS"; while [ "$1" != --output ]; do shift; done; shift; cp "$FULL_JSON" "$1" ;;
+  version) cat "$FULL_VERSION" ;;
+esac
+EOF_TRIVY_FULL
+  chmod +x "$BATS_TEST_TMPDIR/trivy-full"
+  export _TRIVY_BIN="$BATS_TEST_TMPDIR/trivy-full" FULL_ARGS="$BATS_TEST_TMPDIR/args" FULL_JSON="$BATS_TEST_DIRNAME/../fixtures/cve-rescan/trivy-image-0.63.0.json" FULL_VERSION="$BATS_TEST_TMPDIR/version.json"
+  jq '._trivy_version' "$FULL_JSON" >"$FULL_VERSION"
+  _scan_image_full ghcr.io/wilddog64/example@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa >"$BATS_TEST_TMPDIR/full-result"
+  grep -q -- '--platform linux/amd64' "$FULL_ARGS"
+  run grep -E -- '--severity|--ignore-unfixed' "$FULL_ARGS"
+  [ "$status" -eq 1 ]
+  jq -e '.os=="debian 13.8" and .os_pkg_results==1 and (.findings|type)=="array"' "$BATS_TEST_TMPDIR/full-result"
+}
+
+@test "app-cve-scan rescan: pending digest scan stores remaining target evidence" {
+  awk '/^# === MAIN ===/ { exit } { print }' "$TEST_SCAN_SCRIPT" >"$BATS_TEST_TMPDIR/functions-rescan.sh"
+  . "$BATS_TEST_TMPDIR/functions-rescan.sh"
+  digest="sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  event_json="$(jq -cn --arg digest "$digest" '{metadata:{name:"event-one"},data:{state:"applied",service:"shopping-cart-basket",created_at:"2026-12-18T00:00:00Z",to_digest:$digest,"event.json":"{\"image_repository\":\"ghcr.io/wilddog64/shopping-cart-basket\"}","targets.json":"[{\"id\":\"CVE-2026-1234\",\"package\":\"pkg\",\"installed_version\":\"1.0\"}]"}}')"
+  event_list="$(jq -cn --arg digest "$digest" --arg cm "$event_json" '{items:[{metadata:{name:"event-one"},data:{state:"applied",service:"shopping-cart-basket",created_at:"2026-12-18T00:00:00Z",to_digest:$digest,"event.json":"{\"image_repository\":\"ghcr.io/wilddog64/shopping-cart-basket\"}","targets.json":"[{\"id\":\"CVE-2026-1234\",\"package\":\"pkg\",\"installed_version\":\"1.0\"}]"}}]}')"
+  rescan_log="$BATS_TEST_TMPDIR/rescan-patch.json"
+  _hub_kubectl() {
+    case "$*" in
+      *'get configmaps '*) printf '%s\n' "$event_list";;
+      *'get configmap event-one '*) printf '%s\n' "$event_json";;
+      *'patch configmap event-one '*) printf '%s\n' "${*: -1}" >"$rescan_log";;
+      *) return 1;;
+    esac
+  }
+  _log() { :; }
+  _scan_image_full() { jq -cn '{trivy_version:"0.63.0",db_updated_at:"2026-12-19T13:11:26Z",os:"debian 13",os_eosl:"false",os_pkg_results:1,findings:[{id:"CVE-2026-1234",pkg:"pkg",installed:"1.0"}]}'; }
+  RESCAN_BUDGET_SECONDS=900 _rescan_pending_events
+  jq -e '.data.rescan_status=="ok" and .data.rescan_digest=="'"$digest"'" and (.data["rescan_remaining.json"]|fromjson|.[0].why)=="listed"' "$rescan_log"
+}
+
+@test "app-cve-scan rescan: repository selection ignores foreign images" {
+  _load_rescan_functions
+  good="$(_make_rescan_event event-good)"
+  bad="$(_make_rescan_event event-foreign ghcr.io/wilddog64/other-service)"
+  event_list="$(jq -cn --argjson good "$good" --argjson bad "$bad" '{items:[$bad,$good]}')"
+  patch_log="$BATS_TEST_TMPDIR/repo-selection-patches"
+  scan_log="$BATS_TEST_TMPDIR/selection-scans"
+  _hub_kubectl() {
+    case "$*" in
+      *'get configmaps '*) printf '%s\n' "$event_list";;
+      *'get configmap event-good '*) printf '%s\n' "$good";;
+      *'get configmap event-foreign '*) printf '%s\n' "$bad";;
+      *'patch configmap '* ) printf '%s\n' "$*" >>"$patch_log";;
+      *) return 1;;
+    esac
+  }
+  _scan_image_full() { printf '%s\n' "$1" >>"$scan_log"; printf '%s\n' '{"trivy_version":"0.63.0","db_updated_at":"2026-12-19T13:11:26Z","os":"debian 13","os_eosl":"false","os_pkg_results":1,"findings":[]}'; }
+  _log() { :; }
+  run _rescan_pending_events
+  [ "$status" -eq 0 ]
+  [ "$(wc -l <"$scan_log" | tr -d ' ')" -eq 1 ]
+  [[ "$(cat "$patch_log")" == *'event-good'* ]]
+  run grep -q 'event-foreign' "$patch_log"
+  [ "$status" -eq 1 ]
+}
+
+@test "app-cve-scan rescan: the per-run event cap is enforced" {
+  _load_rescan_functions
+  first="$(_make_rescan_event event-first)"; second="$(_make_rescan_event event-second)"
+  event_list="$(jq -cn --argjson first "$first" --argjson second "$second" '{items:[$first,$second]}')"
+  scan_log="$BATS_TEST_TMPDIR/cap-scans"
+  _hub_kubectl() { case "$*" in *'get configmaps '*) printf '%s\n' "$event_list";; *'get configmap event-first '*) printf '%s\n' "$first";; *'get configmap event-second '*) printf '%s\n' "$second";; *'patch configmap '*) :;; *) return 1;; esac; }
+  _scan_image_full() { printf '%s\n' "$1" >>"$scan_log"; printf '%s\n' '{"trivy_version":"0.63.0","db_updated_at":"2026-12-19T13:11:26Z","os":"debian 13","os_eosl":"false","os_pkg_results":1,"findings":[]}'; }
+  _log() { :; }
+  export RESCAN_MAX_EVENTS=1
+  run _rescan_pending_events
+  unset RESCAN_MAX_EVENTS
+  [ "$status" -eq 0 ]
+  [ "$(wc -l <"$scan_log" | tr -d ' ')" -eq 1 ]
+}
+
+@test "app-cve-scan rescan: a failed patch never fails the job" {
+  _load_rescan_functions
+  event="$(_make_rescan_event event-patch-fails)"
+  event_list="$(jq -cn --argjson event "$event" '{items:[$event]}')"
+  _hub_kubectl() { case "$*" in *'get configmaps '*) printf '%s\n' "$event_list";; *'get configmap event-patch-fails '*) printf '%s\n' "$event";; *'patch configmap '*) return 1;; *) return 1;; esac; }
+  _scan_image_full() { printf '%s\n' '{"trivy_version":"0.63.0","db_updated_at":"2026-12-19T13:11:26Z","os":"debian 13","os_eosl":"false","os_pkg_results":1,"findings":[]}'; }
+  _log() { :; }
+  run _rescan_pending_events
+  [ "$status" -eq 0 ]
+}
+
 @test "empty report tag uses repository digest in log and notice" {
   _make_report_fixture '[{"severity":"UNKNOWN","score":9.6,"vulnerabilityID":"CVE-DIGEST","fixedVersion":"1.0"}]' "" "sha256:abc123"
   export APP_SERVICES="shopping-cart-basket" TEST_LATEST_CVES_shopping_cart_basket=1
@@ -2048,4 +2243,180 @@ PY
   [ "$(grep -c "${pinned}" "${files[2]}")" -eq 1 ]
   [ "$(grep -c "${pinned}" "${files[3]}")" -eq 1 ]
   [ "$(grep -c "${pinned}" "${files[4]}")" -eq 1 ]
+}
+
+
+@test "app-cve-scan: a target id with a trailing newline is dropped" {
+  _load_rescan_functions
+  _app_kubectl() { printf '%s' '{"report":{"vulnerabilities":[{"severity":"HIGH","vulnerabilityID":"CVE-1\n","fixedVersion":"1"},{"severity":"HIGH","vulnerabilityID":"CVE-2","fixedVersion":"2"}]}}'; }
+  targets="$(_report_targets ns report)"
+  [ "$(printf '%s' "$targets" | jq 'length')" -eq 1 ]
+  [ "$(printf '%s' "$targets" | jq -r '.[0].id')" = CVE-2 ]
+}
+
+@test "app-cve-scan rescan: package_unchanged, listed and gone targets" {
+  _load_rescan_functions
+  event="$(_make_rescan_event event)"
+  event="$(printf '%s' "$event" | jq -c '.data["targets.json"]="[{\"id\":\"CVE-2026-1234\",\"package\":\"pkg\",\"installed_version\":\"0.9\"},{\"id\":\"CVE-2026-9999\",\"package\":\"pkg\",\"installed_version\":\"1.0\"},{\"id\":\"CVE-GONE\",\"package\":\"other\",\"installed_version\":\"1.0\"}]"')"
+  _hub_kubectl() { case "$*" in *'get configmaps '*'-o json'*) printf '{"items":[%s]}\n' "$event";; *'get configmap event -o json'*) printf '%s\n' "$event";; *'patch configmap'*) printf '%s\n' "${*: -1}" >"$BATS_TEST_TMPDIR/rescan-patch";; *) return 1;; esac; }
+  _scan_image_full() { printf '%s\n' '{"trivy_version":"0.63.0","db_updated_at":"2026-12-18T00:00:00Z","os":"debian 13","os_eosl":"false","os_pkg_results":1,"findings":[{"id":"CVE-2026-1234","pkg":"pkg","installed":"0.9"},{"id":"CVE-OTHER","pkg":"pkg","installed":"1.0"}]}'; }
+  _rescan_pending_events || true
+  remaining="$(jq -r '.data["rescan_remaining.json"]' "$BATS_TEST_TMPDIR/rescan-patch")"
+  [ "$(printf '%s' "$remaining" | jq -c 'sort_by(.id)')" = '[{"id":"CVE-2026-1234","why":"listed"},{"id":"CVE-2026-9999","why":"package_unchanged"}]' ]
+  rm -f "$BATS_TEST_TMPDIR/rescan-patch"
+  _scan_image_full() { printf '%s\n' '{"trivy_version":"0.63.0","db_updated_at":"2026-12-18T00:00:00Z","os":"debian 13","os_eosl":"false","os_pkg_results":1,"findings":[]}'; }
+  _rescan_pending_events || true
+  remaining="$(jq -r '.data["rescan_remaining.json"]' "$BATS_TEST_TMPDIR/rescan-patch")"
+  [ "$remaining" = '[]' ]
+}
+
+@test "app-cve-scan rescan: a failed scan is recorded as failed and never leaks the token" {
+  _load_rescan_functions
+  event="$(_make_rescan_event event)"
+  _hub_kubectl() { case "$*" in *'get configmaps '*'-o json'*) printf '{"items":[%s]}\n' "$event";; *'get configmap event -o json'*) printf '%s\n' "$event";; *'patch configmap'*) printf '%s\n' "${*: -1}" >"$BATS_TEST_TMPDIR/rescan-patch";; *) return 1;; esac; }
+  token='sensitive-rescan-token'; export GH_TOKEN="$token" GH_OWNER=wilddog64
+  trivy_stub="$BATS_TEST_TMPDIR/trivy-failure"
+  cat >"$trivy_stub" <<'SH'
+#!/bin/sh
+printf '%s\n' "$*" >>"$TRIVY_ARGS_LOG"
+printf 'unauthorized: %s\n' "$GH_TOKEN" >"$TRIVY_STDERR_CAPTURE"
+printf 'unauthorized: %s\n' "$GH_TOKEN" >&2
+exit 1
+SH
+  chmod +x "$trivy_stub"; export TRIVY_ARGS_LOG="$BATS_TEST_TMPDIR/trivy-args" TRIVY_STDERR_CAPTURE="$BATS_TEST_TMPDIR/trivy-raw-stderr"; : >"$TRIVY_ARGS_LOG"
+  _TRIVY_BIN="$trivy_stub"; export _TRIVY_BIN
+  run _rescan_pending_events
+  [ "$status" -eq 0 ]
+  [ "$(sed 's/.* -p //' "$BATS_TEST_TMPDIR/rescan-patch" | jq -r '.data.rescan_status')" = failed ]
+  [ "$(sed 's/.* -p //' "$BATS_TEST_TMPDIR/rescan-patch" | jq -r '.data.rescan_reason')" = registry-auth ]
+  printf '%s' "$output" >"$BATS_TEST_TMPDIR/rescan-output"
+  grep -q 'trivy error for' "$BATS_TEST_TMPDIR/rescan-output"
+  run grep -qF "$token" "$TRIVY_STDERR_CAPTURE"
+  [ "$status" -eq 0 ]
+  run grep -qF "$token" "$BATS_TEST_TMPDIR/rescan-output"
+  [ "$status" -eq 1 ]
+  patch_file="$BATS_TEST_TMPDIR/rescan-patch"
+  run grep -qF "$token" "$patch_file"
+  [ "$status" -eq 1 ]
+  run grep -qF "$token" "$BATS_TEST_TMPDIR/trivy-args"
+  [ "$status" -eq 1 ]
+  run grep -qF 'unauthorized' "$TRIVY_ARGS_LOG"
+  [ "$status" -eq 1 ]
+}
+
+@test "app-cve-scan rescan: scanned, unapplied, truncated and empty events are skipped" {
+  _load_rescan_functions
+  good="$(_make_rescan_event good)"
+  list="$(jq -cn --argjson good "$good" '[ $good, ($good|.metadata.name="already-ok"|.data.rescan_status="ok"), ($good|.metadata.name="unapplied"|.data.state="promotion_requested"), ($good|.metadata.name="truncated"|.data.targets_truncated="true"), ($good|.metadata.name="empty"|.data["targets.json"]="[]"), ($good|.metadata.name="terminal"|.data.security_verification_state="still_detected") ] | {items:.}')"
+  _hub_kubectl() { case "$*" in *'get configmaps '*'-o json'*) printf '%s\n' "$list";; *'get configmap '*'-o json'*) printf '%s\n' "$5" >>"$read_log"; printf '%s\n' "$good";; *'patch configmap '*) :;; *) return 1;; esac; }
+  scan_log="$BATS_TEST_TMPDIR/skip-scans"; : >"$scan_log"
+  read_log="$BATS_TEST_TMPDIR/skip-reads"; : >"$read_log"
+  _scan_image_full() { printf 'scan\n' >>"$scan_log"; printf '%s\n' '{"trivy_version":"0.63.0","db_updated_at":"2026-12-18T00:00:00Z","os":"debian","os_eosl":"false","os_pkg_results":1,"findings":[]}'; }
+  RESCAN_MAX_EVENTS=10
+  _rescan_pending_events || true
+  [ "$(cat "$scan_log")" = scan ]
+  [ "$(cat "$read_log")" = good ]
+}
+
+@test "app-cve-scan rescan: a scan with 30000 findings is recorded" {
+  _load_rescan_functions
+  event="$(_make_rescan_event event)"
+  _hub_kubectl() { case "$*" in *'get configmaps '*'-o json'*) printf '{"items":[%s]}\n' "$event";; *'get configmap event -o json'*) printf '%s\n' "$event";; *'patch configmap'*) printf '%s\n' "${*: -1}" >"$BATS_TEST_TMPDIR/rescan-patch";; *) return 1;; esac; }
+  scan="$(jq -cn '{trivy_version:"0.63.0",db_updated_at:"2026-12-18T00:00:00Z",os:"debian 13",os_eosl:"false",os_pkg_results:1,findings:[range(0;30000)|{id:("CVE-"+(.+1|tostring)),pkg:"pkg",installed:"1.0"}]}')"
+  _scan_image_full() { printf '%s' "$scan"; }
+  _rescan_pending_events || true
+  [ "$(jq -r '.data.rescan_status+" "+.data.rescan_total_findings' "$BATS_TEST_TMPDIR/rescan-patch")" = 'ok 30000' ]
+  : >"$BATS_TEST_TMPDIR/rescan-patch"
+  RESCAN_BUDGET_SECONDS=0 _rescan_pending_events || true
+  run test -s "$BATS_TEST_TMPDIR/rescan-patch"
+  [ "$status" -eq 1 ]
+}
+
+@test "app-cve-scan rescan: the database date is read after the image scan" {
+  _load_rescan_functions
+  trivy_stub="$BATS_TEST_TMPDIR/trivy-version-order"
+  cat >"$trivy_stub" <<'SH'
+#!/bin/sh
+if [ "$1" = image ]; then
+  : >"$TRIVY_IMAGE_DONE"
+  while [ "$#" -gt 0 ]; do
+    if [ "$1" = --output ]; then shift; output_file="$1"; break; fi
+    shift
+  done
+  printf '%s\n' '{"SchemaVersion":2,"Metadata":{"OS":{"Family":"debian","Name":"13"}},"Results":[{"Class":"os-pkgs","Vulnerabilities":[]}]}' >"$output_file"
+  exit 0
+fi
+if [ "$1" = version ]; then
+  [ -f "$TRIVY_IMAGE_DONE" ] || exit 9
+  if [ "${TEST_VERSION_FAIL:-0}" = 1 ]; then exit 1; fi
+  printf '%s\n' '{"Version":"0.63.0","VulnerabilityDB":{"UpdatedAt":"2026-12-18T01:02:03.456Z"}}'
+  exit 0
+fi
+exit 1
+SH
+  chmod +x "$trivy_stub"
+  export TRIVY_IMAGE_DONE="$BATS_TEST_TMPDIR/image-done" _TRIVY_BIN="$trivy_stub"
+  result="$(_scan_image_full repo@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)"
+  [ "$(printf '%s' "$result" | jq -r '.db_updated_at')" = '2026-12-18T01:02:03Z' ]
+  [ "$(printf '%s' "$result" | jq -r '.trivy_version')" = '0.63.0' ]
+  rm -f "$TRIVY_IMAGE_DONE"
+  export TEST_VERSION_FAIL=1
+  result="$(_scan_image_full repo@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)"
+  [ "$(printf '%s' "$result" | jq -c '[.db_updated_at,.trivy_version,.os]')" = '["","","debian 13"]' ]
+}
+
+
+@test "app-cve-scan: a clean promotion writes targets and source digest into the event" {
+  export APP_SERVICES=shopping-cart-basket GH_TOKEN=test-token TEST_SHA_TAG=sha-new
+  export EVENT_CREATED_FILE="$BATS_TEST_TMPDIR/event-created.yaml"
+  export TEST_TRIVY_HEADER=V3 TEST_TRIVY_OUTPUT=''
+  _make_report_fixture '[{"severity":"HIGH","vulnerabilityID":"CVE-A","fixedVersion":"1.2","publishedDate":"2026-01-01T00:00:00Z","resource":"pkg-a","installedVersion":"1.0"}]' sha-old sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  run /bin/sh "$TEST_SCAN_SCRIPT"
+  [ "$status" -eq 0 ]
+  [ -s "$EVENT_CREATED_FILE" ]
+  grep -q 'targets_truncated: "false"' "$EVENT_CREATED_FILE"
+  grep -q 'from_digest: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"' "$EVENT_CREATED_FILE"
+  grep -q '"id":"CVE-A".*"severity":"HIGH".*"fixed_version":"1.2".*"published_date":"2026-01-01T00:00:00Z".*"package":"pkg-a".*"installed_version":"1.0"' "$EVENT_CREATED_FILE"
+}
+
+@test "app-cve-scan: an improved promotion leaves the candidate's remaining ids out of the event" {
+  export APP_SERVICES=shopping-cart-basket GH_TOKEN=test-token TEST_SHA_TAG=sha-new
+  export EVENT_CREATED_FILE="$BATS_TEST_TMPDIR/event-created.yaml" TEST_LATEST_IDS_shopping_cart_basket=CVE-A
+  _make_report_fixture '[{"severity":"HIGH","vulnerabilityID":"CVE-A","fixedVersion":"1","resource":"pkg-a","installedVersion":"1.0"},{"severity":"CRITICAL","vulnerabilityID":"CVE-B","fixedVersion":"2","resource":"pkg-b","installedVersion":"2.0"}]' sha-old sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  export TEST_TRIVY_HEADER=V3 TEST_TRIVY_OUTPUT=$'CVE-A|HIGH|8.5 \n'
+  run /bin/sh "$TEST_SCAN_SCRIPT"
+  [ "$status" -eq 0 ]
+  event_targets="$(sed -n '/targets.json: |/{n;p;}' "$EVENT_CREATED_FILE")"
+  [ "$(printf '%s' "$event_targets" | jq -r '.[].id')" = CVE-B ]
+  [ "$(printf '%s' "$event_targets" | jq 'length')" -eq 1 ]
+  export TEST_REPORT_READ_FAIL_AT=4 TEST_REPORT_READ_COUNT_FILE="$BATS_TEST_TMPDIR/report-read-count"
+  rm -f "$TEST_REPORT_READ_COUNT_FILE"
+  run /bin/sh "$TEST_SCAN_SCRIPT"
+  [ "$status" -eq 0 ]
+  event_targets="$(sed -n '/targets.json: |/{n;p;}' "$EVENT_CREATED_FILE")"
+  [ "$(printf '%s' "$event_targets" | jq -c '.')" = '[]' ]
+}
+
+@test "app-cve-scan: the daily run scans pending events after the service loop" {
+  export APP_SERVICES=shopping-cart-basket GH_TOKEN=test-token TEST_SHA_TAG=sha-new
+  export EVENT_CREATED_FILE="$BATS_TEST_TMPDIR/event-created.yaml"
+  export TEST_TRIVY_HEADER=V3 TEST_TRIVY_OUTPUT=''
+  export APP_SERVICES=shopping-cart-basket
+  _make_report_fixture '[]'
+  event="$(_make_rescan_event daily)"
+  printf '%s\n' "$event" >"$BATS_TEST_TMPDIR/daily-event.json"
+  printf '{"items":[%s]}\n' "$event" >"$BATS_TEST_TMPDIR/daily-list.json"
+  export TEST_RESCAN_EVENT_FILE="$BATS_TEST_TMPDIR/daily-event.json" TEST_RESCAN_LIST_FILE="$BATS_TEST_TMPDIR/daily-list.json" TEST_RESCAN_PATCH_FILE="$BATS_TEST_TMPDIR/daily-patch.json"
+  export TEST_TRIVY_FULL_SCAN=1 TEST_TRIVY_FULL_JSON='{"SchemaVersion":2,"Metadata":{"OS":{"Family":"debian","Name":"13"}},"Results":[{"Class":"os-pkgs","Vulnerabilities":[]}]}' TEST_TRIVY_VERSION_JSON='{"Version":"0.63.0","VulnerabilityDB":{"UpdatedAt":"2026-12-18T01:02:03Z"}}'
+  run /bin/sh "$TEST_SCAN_SCRIPT"
+  [ "$status" -eq 0 ]
+  [ "$(jq -r '.data.rescan_status' "$TEST_RESCAN_PATCH_FILE")" = ok ]
+  unset TEST_RESCAN_LIST_FILE TEST_RESCAN_EVENT_FILE TEST_RESCAN_PATCH_FILE
+  rm -f "$BATS_TEST_TMPDIR/daily-patch.json"
+  run /bin/sh "$TEST_SCAN_SCRIPT"
+  [ "$status" -eq 0 ]
+  run grep -q 'RESCAN: unable to list events' <<<"$output"
+  [ "$status" -eq 0 ]
+  run test -e "$BATS_TEST_TMPDIR/daily-patch.json"
+  [ "$status" -eq 1 ]
 }

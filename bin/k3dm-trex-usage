@@ -1,0 +1,34 @@
+#!/usr/bin/env python3
+"""Print privacy-limited token usage facts for t-rex."""
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts" / "lib"))
+
+from trex_usage import collect, local_midnight
+
+
+def main():
+    try:
+        worktrees = Path(os.environ.get("K3DM_WORKTREE_ROOT", Path.home() / ".local/share/k3d-manager/worktrees"))
+        sessions = Path.home() / ".claude/projects"
+        cache = Path(os.environ.get("STATUSLINE_CACHE_DIR", "/tmp/claude")) / "statusline-usage-cache.json"
+        print(json.dumps(collect(time.time(), worktrees / "ledger.jsonl", sessions, cache), separators=(",", ":")))
+        return 0
+    except Exception:
+        print(json.dumps([{"kind": "limits", "read_ts": None,
+                           "five_hour": {"state": "no_data", "used": None, "resets_ts": None},
+                           "seven_day": {"state": "no_data", "used": None, "resets_ts": None}},
+                          {"kind": "coordinator", "state": "no_data", "model": None,
+                           "new_input": None, "output": None, "since_ts": local_midnight(time.time())},
+                          {"kind": "worker", "version": None, "slug": None, "state": "no_data", "model": None,
+                           "new_input": None, "output": None}], separators=(",", ":")))
+        return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

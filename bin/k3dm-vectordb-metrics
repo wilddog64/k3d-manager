@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts" / "lib"))
 from hermes.prior_art import (doc_fix_commit, doc_live_evidence, doc_investigation_evidence, doc_is_investigation, doc_has_fix_commit, _status_value, doc_meta,
                               doc_status, doc_verification, doc_waiting_on)  # noqa: E402
+from roadmap_plans import validate as _validate_roadmap_plans  # noqa: E402
 PUSH_RETRIES = 3
 PUSH_SLEEP_SECONDS = 2
 RELEASE_HISTORY = 5
@@ -27,7 +28,7 @@ _VERSION_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
 _BRANCH_RE = re.compile(r"k3d-manager-(v\d+\.\d+\.\d+)$")
 _SCAN_BRANCH_RE = re.compile(r"^[A-Za-z0-9._/-]{1,100}$")
 _BUG_STEM_RE = re.compile(r"^[A-Za-z0-9._-]{1,120}$")
-_PLAN_FILE_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)-([a-z0-9][a-z0-9-]*)\.md$")
+_PLAN_FILE_RE = re.compile(r"^v(\d+)\.(\d+)(?:\.(\d+))?-([a-z0-9][a-z0-9-]*)\.md$")
 _FILED_RE = re.compile(r"^\*\*Filed:\*\*\s*(\d{4}-\d{2}-\d{2})\s*$", re.MULTILINE)
 _HEADING_RE = re.compile(r"^#\s+(.+?)\s*$", re.MULTILINE)
 _STATUS_DATE_RE = re.compile(r"^(?:LIVE-)?VERIFIED\b[\s:,\u2013\u2014-]*"
@@ -291,8 +292,19 @@ def _plan_approval(text, release):
     return "pending" if match.group(1).lower().startswith("pending") else "approved"
 
 
+def _plan_header_approval(text, release):
+    intent = _plan_header(text, "Intent approved")
+    if intent:
+        if re.match(r"(?:pending\b|\(pending\)|no\b)", intent, re.IGNORECASE):
+            return "pending"
+        if re.search(r"\d{4}-\d{2}-\d{2}", intent):
+            return "approved"
+    return _plan_approval(text, release)
+
+
 def _plan_header(text, name):
-    match = re.search(r"^\*\*" + re.escape(name) + r":\*\*\s*(.*?)\s*$", text,
+    header = re.split(r"(?m)^##\s+", text, maxsplit=1)[0]
+    match = re.search(r"^\*\*" + re.escape(name) + r":\*\*\s*(.*?)\s*$", header,
                      re.MULTILINE | re.IGNORECASE)
     return match.group(1) if match else ""
 
@@ -372,16 +384,47 @@ def _plan_metrics(root, ref=None, texts=None, repo="k3d-manager", ledger=None):
     texts = _plan_texts(root, ref) if texts is None else texts
     counts, skipped = defaultdict(int), 0
     children = defaultdict(int)
+    roadmap = None
+    roadmap_unavailable = None
+    memberships = {}
+    try:
+        if ref:
+            roadmap = subprocess.run(["git", "-C", str(root), "show", f"{ref}:docs/roadmap.md"],
+                                     capture_output=True, text=True, check=True).stdout
+        else:
+            roadmap_file = Path(root) / "docs/roadmap.md"
+            if roadmap_file.is_file():
+                roadmap = roadmap_file.read_text(encoding="utf-8")
+    except (OSError, subprocess.CalledProcessError):
+        roadmap = None
+    if roadmap is not None:
+        tags_result = subprocess.run(["git", "-C", str(root), "tag", "--list", "v*"],
+                                     capture_output=True, text=True, check=False)
+        tags = tags_result.stdout.splitlines() if tags_result.returncode == 0 else []
+        if ref:
+            bug_result = subprocess.run(["git", "-C", str(root), "ls-tree", "-r", "--name-only", ref,
+                                         "docs/bugs"], capture_output=True, text=True, check=False)
+            bug_paths = {p for p in bug_result.stdout.splitlines() if p.startswith("docs/bugs/") and
+                         p.endswith(".md") and "/" not in p[len("docs/bugs/"):]} if bug_result.returncode == 0 else set()
+        else:
+            bug_paths = {p.relative_to(root).as_posix() for p in (Path(root) / "docs/bugs").glob("*.md")}
+        errors, memberships = _validate_roadmap_plans(roadmap, texts, set(texts) | bug_paths,
+                                                       bug_paths, tags)
+        roadmap_unavailable = int(any(error.startswith("no release tags:") for error in errors))
     branch = _scan_branch(root, ref)
     parsed = []
     for path, text in texts.items():
         match = _PLAN_FILE_RE.fullmatch(Path(path).name)
-        if not match or not isinstance(text, str):
+        if (not match and path not in memberships) or not isinstance(text, str):
             skipped += 1
             continue
-        release = "v" + ".".join(match.groups()[:3])
-        if re.search(r"(?mi)^\*\*Release:\*\*\s*v\d+\.\d+\.\d+\s+plan\s+\d+\s+part\b", text) or \
-           re.search(r"(?m)^\*\*Parent plan:\*\*", text):
+        release = memberships.get(path, "v" + match.group(1) + "." + match.group(2) +
+                                  "." + (match.group(3) or "0") if match else "unplaced")
+        header = re.split(r"(?m)^##\s+", text, maxsplit=1)[0]
+        if re.search(r"(?mi)^\*\*Fixes:\*\*", header):
+            continue
+        legacy_child = bool(re.search(r"(?mi)^\*\*Release:\*\*\s*v\d+\.\d+\.\d+\s+plan\s+\d+\s+part\b", header))
+        if legacy_child:
             children[release] += 1
             continue
         plan = Path(path).stem
@@ -392,14 +435,13 @@ def _plan_metrics(root, ref=None, texts=None, repo="k3d-manager", ledger=None):
         spec_blocker = ("spec not reviewed" if spec_stage and spec_stage.group(1).upper() == "DRAFT"
                         else "spec not written" if spec_stage else "")
         heading = _HEADING_RE.search(text)
-        title = heading.group(1) if heading else match.group(4).replace("-", " ")
+        title = heading.group(1) if heading else (match.group(4) if match else plan).replace("-", " ")
         title = re.sub(r"^v\d+\.\d+\.\d+\s*[—–:-]\s*", "", title, flags=re.IGNORECASE)
         title = _plan_clean(title.replace("`", "").replace("*", ""))
         if len(title) > 120:
             title = title[:119] + "…"
-        order_label = _release_order(release)
-        approval = _plan_approval(text, release)
-        release_line = re.search(r"^\*\*Release:\*\*\s*v\d+\.\d+\.\d+\s*\(plan\s+(\d+)\s+of\b",
+        approval = _plan_header_approval(text, release)
+        release_line = re.search(r"^\*\*Release:\*\*\s*v\d+\.\d+(?:\.\d+)?\s*\(plan\s+(\d+)\s+of\b",
                                  text, re.MULTILINE | re.IGNORECASE)
         plan_order = release_line.group(1) if release_line else ""
         dependencies = []
@@ -415,16 +457,98 @@ def _plan_metrics(root, ref=None, texts=None, repo="k3d-manager", ledger=None):
         declared_wave = int(wave_match.group(1)) if wave_match else None
         wave_note = _plan_clean(wave_match.group(2), 80) if wave_match else "-"
         filed = re.search(r"(?m)^\*\*Filed:\*\*\s*(\d{4}-\d{2}-\d{2})", text)
+        parent_lines = [_plan_header(text, key) for key in ("Parent plan", "Parent", "Parents")]
+        parent_lines = [line for line in parent_lines if line]
+        if not parent_lines:
+            child_status = re.search(r"(?mi)^\*\*Status:\*\*.*?child of\s+(.+)$", header)
+            parent_lines = [child_status.group(1)] if child_status else []
+        parent_names = []
+        for parent_line in parent_lines:
+            tokens = re.findall(r"`([^`]+)`|\[[^]]*\]\(([^)]+)\)", parent_line)
+            if not tokens:
+                tokens = [(parent_line.split()[0], "")] if parent_line.split() else []
+            for index, groups in enumerate(tokens):
+                if parent_line in [_plan_header(text, "Parents")]:
+                    token = next((value for value in groups if value), "")
+                elif index == 0:
+                    token = next((value for value in groups if value), "")
+                else:
+                    continue
+                if token.startswith("docs/bugs/") or Path(token).stem == plan:
+                    continue
+                candidate = re.fullmatch(r"([A-Za-z0-9][A-Za-z0-9._-]*)\.md", Path(token).name)
+                if candidate:
+                    parent_names.append(candidate.group(1))
         parsed.append(dict(release=release, plan=plan, title=title, execution=execution,
                            verification=verification, approval=approval, plan_order=plan_order,
                            dependencies=dependencies, files=files, declared_wave=declared_wave,
                            wave_note=wave_note, dispatch=_plan_dispatch(text),
                            intent_ok=_plan_intent_approved(text),
                            intent_required=bool((filed and filed.group(1) >= "2026-11-08") or
-                                                re.search(r"(?mi)^\*\*Intent approved:\*\*\s*no\b", text)),
-                           spec_blocker=spec_blocker))
-        counts[(release, order_label, execution, verification)] += 1
+                                                re.search(r"(?mi)^\*\*Intent approved:\*\*\s*no\b", header)),
+                           spec_blocker=spec_blocker, parent_names=parent_names,
+                           status_missing=not bool(status), text=text))
     by_stem = {p["plan"]: p for p in parsed}
+    for p in parsed:
+        p["parent"] = next((by_stem[name] for name in p["parent_names"]
+                            if name in by_stem and name != p["plan"]), None)
+    # Break every member of a parent cycle into an ordinary row.
+    for p in parsed:
+        chain, node = [], p
+        while node.get("parent") is not None:
+            if any(member is node for member in chain):
+                cycle_at = next(i for i, member in enumerate(chain) if member is node)
+                for member in chain[cycle_at:]:
+                    member["parent"] = None
+                break
+            chain.append(node)
+            node = node["parent"]
+    def top_of(p):
+        node = p
+        while node.get("parent") is not None:
+            node = node["parent"]
+        return node
+    def depth_of(p):
+        depth, node = 0, p
+        while node.get("parent") is not None:
+            depth += 1
+            node = node["parent"]
+        return depth
+    descendants = defaultdict(list)
+    for p in parsed:
+        if p.get("parent") is not None:
+            descendants[top_of(p)["plan"]].append(p)
+            children[p["release"]] += 1
+            p["title"] = ("↳ " * depth_of(p)) + p["title"]
+            ancestry, node = [], p
+            while node.get("parent") is not None:
+                ancestry.append(node["plan"])
+                node = node["parent"]
+            p["sort_key"] = f"{node['release']}/{node['plan']}/{'/'.join(reversed(ancestry))}"
+        else:
+            p["sort_key"] = f"{p['release']}/{p['plan']}"
+    for p in parsed:
+        if p.get("parent") is not None:
+            continue
+        kids = [kid for kid in descendants[p["plan"]]
+                if kid["execution"] not in ("cancelled", "deferred")]
+        if kids and p["execution"] not in ("implemented", "cancelled", "deferred"):
+            landed = [kid for kid in kids if kid["execution"] == "implemented"]
+            if len(landed) == len(kids):
+                p["execution"] = "implemented"
+                p["verification"] = min((kid["verification"] for kid in kids),
+                                         key=lambda v: {"unknown": 0, "verified": 1, "live_verified": 2}.get(v, 0))
+                p["rollup_blocked"] = "-"
+                p["rollup_dispatch"] = "approved"
+            else:
+                p["rollup_blocked"] = f"children: {len(landed)} of {len(kids)} landed"
+                p["rollup_dispatch"] = "n/a"
+        elif kids:
+            p["rollup_blocked"] = "-"
+            p["rollup_dispatch"] = "approved" if p["execution"] == "implemented" else "n/a"
+    for p in parsed:
+        if p.get("parent") is None:
+            counts[(p["release"], _release_order(p["release"]), p["execution"], p["verification"])] += 1
     for p in parsed:
         same_deps = [by_stem[s] for s in p["dependencies"] if s in by_stem and
                      by_stem[s]["release"] == p["release"]]
@@ -509,7 +633,10 @@ def _plan_metrics(root, ref=None, texts=None, repo="k3d-manager", ledger=None):
         overlap = _plan_clean(overlap, 500)
         blockers = []
         dispatchable = p["execution"] in ("proposed", "ready")
-        if dispatchable:
+        if p.get("rollup_blocked") is not None:
+            blocked = p["rollup_blocked"]
+            dispatch = p.get("rollup_dispatch", "n/a")
+        elif dispatchable:
             if p["spec_blocker"]:
                 blockers.append(p["spec_blocker"])
             if p["release"] not in branch_cut:
@@ -524,8 +651,16 @@ def _plan_metrics(root, ref=None, texts=None, repo="k3d-manager", ledger=None):
                     break
             if p["wave_note"] != "-":
                 blockers.append("wave note")
-            if p["intent_required"] and not p["intent_ok"]:
+            if _plan_header(p["text"], "Intent approved") and p["approval"] == "pending":
                 blockers.append("intents need approval")
+            elif p["intent_required"] and not p["intent_ok"]:
+                blockers.append("intents need approval")
+            waiting = _plan_header(p["text"], "Waiting on")
+            waiting_value_start = waiting.lower()
+            if any(waiting_value_start.startswith(prefix) for prefix in
+                   ("fix running", "live check", "scheduled run", "investigation")):
+                waiting_value = _plan_clean(waiting.split(" — ", 1)[0], 80)
+                blockers.append(f"waiting on {waiting_value}")
             waits = next(((slug, a) for slug, files in open_dispatches.items() if slug != p["plan"]
                           for a in p["files"] for b in files
                           if a == b or (a.endswith("/") and b.startswith(a)) or
@@ -534,7 +669,9 @@ def _plan_metrics(root, ref=None, texts=None, repo="k3d-manager", ledger=None):
                 blockers.append(f"waits on {waits[0]} ({waits[1]})")
             if p["plan"] in open_dispatches:
                 blockers = ["dispatched"]
-        if not dispatchable:
+        if p.get("rollup_blocked") is not None:
+            pass
+        elif not dispatchable:
             blocked = "-"
         elif blockers:
             blocked = "; ".join(blockers)
@@ -542,15 +679,17 @@ def _plan_metrics(root, ref=None, texts=None, repo="k3d-manager", ledger=None):
             blocked = "ready to dispatch"
         else:
             blocked = "ready on your go"
-        dispatch = p["dispatch"]
+        dispatch = p.get("rollup_dispatch", p["dispatch"])
         if dispatchable and p["spec_blocker"] and dispatch == "unknown":
+            dispatch = "n/a"
+        if dispatchable and blockers and dispatch == "unknown":
             dispatch = "n/a"
         if not dispatchable:
             if p["execution"] == "implemented" and dispatch == "unknown":
                 dispatch = "approved"
             elif dispatch == "unknown":
                 dispatch = "n/a"
-        lines.append(f'k3dm_plan_info{{repo="{repo}",branch="{branch}",release="{p["release"]}",release_order="{_release_order(p["release"])}",plan="{p["plan"]}",title="{p["title"]}",execution="{p["execution"]}",verification="{p["verification"]}",approval="{p["approval"]}",dispatch_approval="{dispatch}",order="{p["plan_order"]}",depends_on="{depends_on}",depends_on_path="{depends_on_path}",wave="{p["wave"]}",wave_note="{p["wave_note"]}",overlaps="{overlap}",blocked_by="{_plan_clean(blocked, 240)}"}} 1')
+        lines.append(f'k3dm_plan_info{{repo="{repo}",branch="{branch}",release="{p["release"]}",release_order="{_release_order(p["release"])}",plan="{p["plan"]}",title="{p["title"]}",execution="{p["execution"]}",verification="{p["verification"]}",approval="{p["approval"]}",dispatch_approval="{dispatch}",order="{p["plan_order"]}",depends_on="{depends_on}",depends_on_path="{depends_on_path}",wave="{p["wave"]}",wave_note="{p["wave_note"]}",overlaps="{overlap}",blocked_by="{_plan_clean(blocked, 240)}",sort_key="{p["sort_key"]}"}} 1')
     lines.extend(f'k3dm_plan_undeclared_overlaps{{repo="{repo}",release="{release}"}} {count}'
                  for release, count in sorted(overlap_counts.items()))
     lines.extend(f'k3dm_plan_release_docs{{repo="{repo}",release="{release}",release_order="{order}",execution="{execution}",verification="{verification}"}} {count}'
@@ -559,6 +698,8 @@ def _plan_metrics(root, ref=None, texts=None, repo="k3d-manager", ledger=None):
                  for release, count in sorted(children.items()))
     lines.extend([f'k3dm_plan_info_skipped{{repo="{repo}"}} {skipped}',
                   f'k3dm_plan_docs_scan_timestamp_seconds{{repo="{repo}"}} {time.time()}'])
+    if roadmap_unavailable is not None:
+        lines.append(f'k3dm_plan_roadmap_unavailable{{repo="{repo}"}} {roadmap_unavailable}')
     return "\n".join(lines) + "\n"
 
 
@@ -573,6 +714,10 @@ def _scan_branch(root, ref=None):
 
 
 def _release_order(release):
+    if release == "backlog":
+        return "9999.9999.9998 backlog"
+    if release == "unplaced":
+        return "9999.9999.9999 unplaced"
     match = re.fullmatch(r"v(\d+)\.(\d+)\.(\d+)", release)
     if not match:
         return "9999.9999.9999 unassigned"

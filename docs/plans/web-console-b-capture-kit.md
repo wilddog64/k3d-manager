@@ -14,7 +14,7 @@ in rev 3)
 **Intent approval words:** "agree, and itents approved" (K-E1..K-E10 as written in rev 2; "agree" = K2 (d) and a Fable re-review of rev 2)
 **Risk:** high — the kit stages and runs a root LaunchDaemon on m4, reads a Cloudflare token from the Keychain and calls
 the Cloudflare API. Every Cloudflare call stays `GET`; the kit never touches the production console.
-**Parent:** [`v1.45.0-web-console-b-captures.md`](v1.45.0-web-console-b-captures.md) (capture plan, DRAFT v5; its
+**Parent:** [`v1.51.0-web-console-b-captures.md`](v1.51.0-web-console-b-captures.md) (capture plan, DRAFT v5; its
 safety rules, filters and per-capture methods are the contract this kit implements). Umbrella:
 [`v1.45.0-web-console-ssh-behind-cloudflare-access.md`](v1.45.0-web-console-ssh-behind-cloudflare-access.md).
 **Prior art:** exact-slug glob `docs/plans/*capture-kit*`: none; the 2026-11-19 captures used an uncommitted root driver
@@ -125,7 +125,7 @@ and C8 its tunnel.
 - **Calls:** C1's five endpoints (apps list, the throwaway app, its policies, identity providers, organization); C3
   `/access/apps/${APP_ID}/ca` (read twice, a minute apart, to record stability), and `/access/gateway_ca` if the
   operator answers yes; C8 `/cfd_tunnel/${TUNNEL_ID}`. C2's schema half is already captured
-  (`v1.45.0-web-console-b-captures.md:146`); `api --after-disable` repeats the app GET once in sitting 2 after the
+  (`v1.51.0-web-console-b-captures.md:146`); `api --after-disable` repeats the app GET once in sitting 2 after the
   operator tries the dashboard disable switch.
 - **Errors:** an HTTP 403 body is recorded as "403 on <endpoint path template>, code <n>" (code 10000 does not name the
   permission). A top-level handler replaces any traceback with a one-line error that names the step; no exception text
@@ -370,7 +370,7 @@ is deleted); the part B spec decides the production order from these timings.
 
 ### 11. Stale-doc fixes found by the re-scope (Flash child)
 
-- `docs/plans/v1.45.0-web-console-b-captures.md`: add "Capture status (2026-11-27)" pointing to
+- `docs/plans/v1.51.0-web-console-b-captures.md`: add "Capture status (2026-11-27)" pointing to
   `docs/captures/2026-11-19-web-console/` and `docs/captures/2026-11-19-web-console-c/` with the re-scope table (done:
   C6, C10, C11, C12, C16, C17; partial: C2, C7, C8, C13, C14; not started: C1, C3, C4, C5, C9, C15); correct the
   agent-only section, which still lists the m5 `sshd -T` and `launchctl` views of C6 as owed (in `c6-m5.txt`, `c12-*`);
@@ -471,7 +471,7 @@ Full repo-relative paths; each child spec lists its own rows.
 | `scripts/tests/bin/test_wcb_capture_data.py` | new: a3 tests | a3 |
 | `scripts/tests/bin/test_wcb_capture_e2e.py` | new: end-to-end confinement (K-E4 e2e) | a2 |
 | `docs/howto/web-console-b-captures.md` | new | b |
-| `docs/plans/v1.45.0-web-console-b-captures.md` | capture status section, stale lines, link | b |
+| `docs/plans/v1.51.0-web-console-b-captures.md` | capture status section, stale lines, link | b |
 | `docs/plans/v1.45.0-web-console-a-console-sshd.md` | line 202: P3 closed by E4; P5 owed to this kit | b |
 
 ## Contract readers

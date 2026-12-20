@@ -1,0 +1,21 @@
+NOT READY
+
+Root causes are right (Homebrew `coreutils` installs `/opt/homebrew/bin/timeout`, verified on m4; Y-N3 fails on m5's real venv) and scope is minimal, but the spec has four blockers and one minor gap:
+
+1. **Y-N3 case (b) cannot catch NA-N2, and case (a) still fails on m5** ([v1.51.0-nightly-suite-fix-a-coreutils-and-y-n3.md:29-30](file:///Users/cliang/src/gitrepo/personal/k3d-manager/docs/plans/v1.51.0-nightly-suite-fix-a-coreutils-and-y-n3.md#L29-L30), [v1.51.0-nightly-suite-fix-a-coreutils-and-y-n3.md:48-50](file:///Users/cliang/src/gitrepo/personal/k3d-manager/docs/plans/v1.51.0-nightly-suite-fix-a-coreutils-and-y-n3.md#L48-L50), [v1.51.0-nightly-suite-fix-a-coreutils-and-y-n3.md:68-72](file:///Users/cliang/src/gitrepo/personal/k3d-manager/docs/plans/v1.51.0-nightly-suite-fix-a-coreutils-and-y-n3.md#L68-L72), [makefile_install_pytest_venv.bats:52-60](file:///Users/cliang/src/gitrepo/personal/k3d-manager/scripts/tests/bin/makefile_install_pytest_venv.bats#L52-L60), [Makefile:737-747](file:///Users/cliang/src/gitrepo/personal/k3d-manager/Makefile#L737-L747)):
+   - `make` runs with `env -i HOME="$SCRATCH_HOME"`, so it never sees a scratch `real_home` temp dir. Mutating `Makefile` to touch the real `$HOME` venv (NA-N2) is uncaught by case (b); conversely, asserting "absent before → absent after" in case (a) against real `$HOME` still fails on m5.
+   - `NA-N1` also cannot go red by running new test 3(b) on pre-fix code because `Makefile` is unchanged (only pre-fix Y-N3 goes red when a venv exists).
+   - Snapshotting only the top-level `pytest-venv` directory's inode+mtime misses in-place writes to files inside it (e.g., `bin/python`), which do not change the directory's mtime. Snapshot the actual `$HOME` venv recursively (whether absent or present) around `make`, and unit-test the snapshot helper on absent, unchanged, and mutated fixtures.
+
+2. **`stat -f '%i %m'` breaks Ubuntu CI** ([v1.51.0-nightly-suite-fix-a-coreutils-and-y-n3.md:30](file:///Users/cliang/src/gitrepo/personal/k3d-manager/docs/plans/v1.51.0-nightly-suite-fix-a-coreutils-and-y-n3.md#L30)):
+   - `-f` is BSD/macOS-only; GNU `stat` treats `-f` as `--file-system` and errors on `'%i %m'`. Use `stat -f '%i %m' "$p" 2>/dev/null || stat -c '%i %Y' "$p"` (or `python3`).
+
+3. **Existing test N4 breaks on uncommitted `brew.hub.list`/`brew.worker.list` edits** ([machine_setup.bats:252-258](file:///Users/cliang/src/gitrepo/personal/k3d-manager/scripts/tests/bin/machine_setup.bats#L252-L258)):
+   - N4 compares working-tree `brew.{hub,worker,console}.list` byte-for-byte against `HEAD`. Editing hub/worker fails `machine_setup.bats` until committed; the spec omits this.
+
+4. **Timeout guard test 2 can be vacuous and non-portable** ([v1.51.0-nightly-suite-fix-a-coreutils-and-y-n3.md:25-28](file:///Users/cliang/src/gitrepo/personal/k3d-manager/docs/plans/v1.51.0-nightly-suite-fix-a-coreutils-and-y-n3.md#L25-L28), [v1.51.0-nightly-suite-fix-a-coreutils-and-y-n3.md:45-47](file:///Users/cliang/src/gitrepo/personal/k3d-manager/docs/plans/v1.51.0-nightly-suite-fix-a-coreutils-and-y-n3.md#L45-L47), [provider_active_set.bats:176-182](file:///Users/cliang/src/gitrepo/personal/k3d-manager/scripts/tests/lib/provider_active_set.bats#L176-L182)):
+   - Re-running an inline copy of the guard line in test 2 will not catch removing the guard from the lock test; extract a shared helper function used by both tests. Use the inherited `PATH` (not `/opt/homebrew/bin`) for the positive control so Ubuntu CI passes.
+
+5. **Missed reader and unsorted list** ([v1.51.0-nightly-suite-fix-a-coreutils-and-y-n3.md:23](file:///Users/cliang/src/gitrepo/personal/k3d-manager/docs/plans/v1.51.0-nightly-suite-fix-a-coreutils-and-y-n3.md#L23), [v1.51.0-nightly-suite-fix-a-coreutils-and-y-n3.md:89-91](file:///Users/cliang/src/gitrepo/personal/k3d-manager/docs/plans/v1.51.0-nightly-suite-fix-a-coreutils-and-y-n3.md#L89-L91)):
+   - Contract readers omits [machine_setup_acceptance.bats:161,594,596](file:///Users/cliang/src/gitrepo/personal/k3d-manager/scripts/tests/bin/machine_setup_acceptance.bats#L594-L596) (additive, safe).
+   - [brew.control.list:11-19](file:///Users/cliang/src/gitrepo/personal/k3d-manager/scripts/etc/machine/brew.control.list#L11-L19) is unsorted, so "sorted position" applies only to hub/worker.

@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>T-Rex Command Center</title>
+<meta name="claude:search" content="Mock-up of a command center for coding agents: repositories on the left, the conversation with a text input in the middle, agent status on the right. A bar of running events sits right below the input. Conversations are sorted into topics, like threads in a chat app, and answers can be read aloud. A job that needs a password opens a one-time terminal window, simulated here. On a phone the repositories become a row at the top. Sample content. Also called an agent dashboard or mission control.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#10130f);--side:light-dark(#f3f4ee,#191d17);--ink:light-dark(#161a14,#eef1e9);--soft:light-dark(#5a6154,#a5ad9c);--line:light-dark(#d3d8cb,#30362c);--top:light-dark(#ffd23f,#e9b91f);--topink:#1d1800;--ok:light-dark(#1c6b3a,#7fd39b);--bad:light-dark(#b3261e,#ff9a8f)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow-wrap:anywhere;display:grid;grid-template:auto minmax(0,1fr)/256px minmax(0,1fr) 290px}
+header{grid-column:1/-1;background:var(--top);color:var(--topink);padding:12px 20px;display:flex;flex-wrap:wrap;gap:2px 18px;align-items:baseline}
+h1{font-size:24px;line-height:1.2;margin:0}
+header p{margin:0;font-size:15px}
+header #coord{display:flex;flex-wrap:wrap;gap:2px 20px}
+#coord{margin-left:auto}
+nav,aside{background:var(--side);overflow-y:auto}
+nav{border-right:1px solid var(--line)}
+aside{border-left:1px solid var(--line);padding:0 18px 20px}
+h2{font-size:17px;margin:16px 0 8px}
+nav h2{padding:0 18px}
+nav button{display:block;width:100%;min-height:52px;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font:inherit;padding:8px 18px;cursor:pointer}
+nav button[aria-pressed=true]{background:var(--top);color:var(--topink);font-weight:650}
+nav small{display:block;font-size:13px;font-weight:400;color:var(--soft)}
+nav button[aria-pressed=true] small{color:var(--topink)}
+:focus-visible{outline:3px solid #2f6fde;outline-offset:-3px}
+main{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto auto}
+.many main{grid-template-rows:fit-content(50%) auto minmax(0,1fr) auto auto auto}
+#tops{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 24px;border-bottom:1px solid var(--line)}
+#tl{flex:1 1 0;display:flex;gap:8px;overflow-x:auto;padding:3px}
+#tops button{flex:none;min-height:48px;border:1.5px solid var(--line);border-radius:8px;background:none;color:var(--ink);font:inherit;font-size:15px;line-height:1.3;padding:5px 12px;text-align:left;cursor:pointer}
+#tl b{display:block;font-weight:650}#tl small{font-size:13px;color:var(--soft)}#tl .bad{color:var(--bad);font-weight:650}
+#tops [aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}#tl [aria-pressed=true] small{color:inherit}
+#tops p{flex-basis:100%;margin:0}
+#move{padding:12px 24px 10px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:2px 12px}
+#move .soft{color:var(--soft)}
+.card{border:2px solid var(--bad);border-radius:12px;padding:14px 16px 16px;margin:14px 0}
+#talk .card h3{margin-top:0}
+.card.sent{border-color:var(--ok)}#talk .sent p:last-child{margin:0;font-weight:650}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.opts button{min-height:52px;border:1.5px solid var(--ink);border-radius:8px;background:none;color:var(--ink);font:inherit;font-weight:650;padding:6px 10px;cursor:pointer}
+.opts .rec{background:var(--ink);color:var(--bg)}
+.opts small{display:block;font-weight:400;font-size:13px}
+#talk .cmd{margin:0 0 12px;padding:10px 12px;border-radius:8px;background:#161a14;color:#eef1e9;font:15px/1.5 ui-monospace,Menlo,monospace;overflow-x:auto}
+.undo{min-height:44px;padding:0 12px;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}
+#once{width:min(640px,calc(100vw - 24px));padding:0;border:0;border-radius:12px;overflow:hidden;background:#161a14;color:#eef1e9;box-shadow:0 12px 48px #000a}#once::backdrop{background:#0009}
+#once header{background:var(--top);color:var(--topink);padding:10px 16px}#once h2{font-size:17px;margin:0}
+#once pre{margin:0;padding:16px;min-height:132px;font:15px/1.6 ui-monospace,Menlo,monospace;white-space:pre-wrap}
+#once p{margin:0;padding:0 16px 12px;font-size:14px;color:#c3cabb}
+#once div{display:flex;flex-wrap:wrap;gap:8px;padding:0 16px 16px}
+#once button{min-height:48px;padding:0 16px;border:1.5px solid #eef1e9;border-radius:8px;background:none;color:#eef1e9;font:inherit;font-weight:650;cursor:pointer}#once #type{background:#eef1e9;color:#161a14}
+[hidden]{display:none!important}
+#tip{position:fixed;z-index:9;max-width:min(520px,calc(100vw - 20px));background:var(--ink);color:var(--bg);border-radius:10px;padding:12px 14px;font-size:15px;box-shadow:0 6px 24px #0006}
+#tip pre{margin:8px 0 0;font:13px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap}#tip p{margin:4px 0 0}
+#tip p{white-space:pre-line}
+.ps{display:inline-block;font-size:14px;color:var(--soft);padding:4px 0}
+.ps.wait{color:var(--ink)}
+.ps.ready{background:var(--ok);color:var(--bg);font-weight:650;border-radius:6px;padding:4px 10px}
+.rdy{font-weight:700}nav button .rdy{margin-top:6px}#move .ps{margin-top:8px}
+.tap{cursor:pointer}aside .tap{text-decoration:underline dotted;text-underline-offset:3px}
+.why{display:none;min-height:40px;border:0;background:none;font:inherit;font-size:15px;color:var(--bad);text-decoration:underline dotted;padding:0}
+@media(hover:none){.why{display:block}}
+.nh{display:flex;justify-content:space-between;align-items:center;padding-right:10px}
+#all{width:auto;min-width:0;min-height:44px;border:0;padding:0 8px;text-decoration:underline;font-size:14px;background:none;color:var(--ink)}
+.rr{display:flex;border-bottom:1px solid var(--line)}
+.rr button{flex:1;border:0}
+.rr label{display:grid;place-items:center;width:44px;cursor:pointer}
+.rr input{width:20px;height:20px;accent-color:var(--ink)}
+.rr:has([aria-pressed=true]){background:var(--top)}
+.pipe{padding:4px 24px 8px;border-bottom:1px solid var(--line)}
+#pipes{overflow-y:auto;border-bottom:3px solid var(--ink)}
+#tol{display:flex;align-items:center;gap:8px;width:100%;font-weight:650}
+#to{font:inherit;font-size:16px;min-height:44px;color:inherit;background:var(--bg);border:1px solid var(--soft);border-radius:8px;padding:0 8px}
+.many form{flex-wrap:wrap}
+.pipe.on{background:var(--side)}
+.pipe p{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px;margin:0}
+.ask{margin-left:auto;min-height:44px;border:0;background:none;font:inherit;font-size:15px;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:0;text-align:left}
+.ask.bad{color:var(--bad);font-weight:650}
+#talk .about{color:var(--soft);font-size:14px;margin:8px 0 0}
+.pipe .soft{color:var(--soft)}.pipe .big{margin-top:2px}
+.open{border:0;background:none;color:inherit;font:inherit;font-size:18px;font-weight:700;min-height:44px;padding:0;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px;cursor:pointer}
+aside h3{font-size:16px;margin:16px 0 0}
+.ver{font-weight:400;font-size:15px;white-space:nowrap}
+.bar{display:flex;gap:3px;margin-top:6px;width:100%}
+.bar i{flex:1;height:6px;border-radius:3px;background:var(--line);font-style:normal}
+.bar .d{background:var(--ok)}.bar .n{background:var(--ink)}.bar .y{background:var(--bad)}
+nav button[aria-pressed=true] .bar i{background:#c79f16}nav button[aria-pressed=true] .bar .d{background:#1c6b3a}nav button[aria-pressed=true] .bar .n{background:#1d1800}nav button[aria-pressed=true] .bar .y{background:#b3261e}
+.big{gap:0;margin-top:10px}
+.big i{height:auto;background:none!important;border-radius:0;position:relative;text-align:center;font-size:13px;color:var(--soft)}
+.big i::before{content:"";box-sizing:border-box;display:grid;place-items:center;width:28px;height:28px;margin:0 auto 4px;border-radius:50%;border:2px solid var(--line);background:var(--bg);font-size:14px;font-weight:700;position:relative;z-index:1}
+.big i+i::after{content:"";position:absolute;top:12px;right:50%;width:100%;height:3px;background:var(--line)}
+.big .d::before{content:"\2713";background:var(--ok);border-color:var(--ok);color:var(--bg)}
+.big i.d+i::after{background:var(--ok)}
+.big .n{color:var(--ink);font-weight:700}
+.big .n::before{border:7px solid var(--ink)}
+.big .y{color:var(--bad)}
+.big .y::before{content:"!";border:2px solid var(--bad);background:var(--bad);color:var(--bg)}
+.big .d{border-color:var(--ok)}.big .n{border-color:var(--ink);color:var(--ink);font-weight:700}.big .y{border-color:var(--bad);color:var(--bad)}
+.keys{margin:0;padding:8px 24px 10px}
+@media(hover:none) and (max-width:600px){.keys{display:none}}
+#talk{overflow-y:auto;padding:8px 24px 20px}
+#talk>*{max-width:68ch}
+.you{background:var(--side);border-radius:10px;padding:10px 14px;margin:14px 0}
+#talk h3{font-size:20px;line-height:1.3;margin:18px 0 6px}
+#talk p{margin:0 0 10px}
+form{border-top:1px solid var(--line);padding:12px 24px;display:flex;gap:10px}
+textarea{flex:1;font:inherit;font-size:16px;color:inherit;background:var(--bg);border:1px solid var(--soft);border-radius:8px;padding:10px 12px;height:48px;resize:none}
+form button{min-height:48px;padding:0 20px;border:0;border-radius:8px;background:var(--ink);color:var(--bg);font:inherit;font-weight:650;cursor:pointer}
+aside div{padding:10px 0;border-bottom:1px solid var(--line)}
+summary{font-size:14px;min-height:44px;display:flex;align-items:center;gap:6px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+details p{color:var(--ink);margin:0 0 8px}
+#promo ul{margin:6px 0 0;padding:0;list-style:none;font-size:14px}
+aside b{display:block;line-height:1.35}
+aside p{margin:2px 0 0;font-size:14px;color:var(--soft)}
+.ok{color:var(--ok)}.bad{color:var(--bad)}
+.note{font-size:13px;color:var(--soft)}
+#ev{margin:0 24px;border-radius:8px;overflow:hidden;display:flex;align-items:center;height:48px;background:#161a14;color:#eef1e9;font-size:15px}
+#ev>b{padding:0 8px 0 14px}
+#ev button{flex:none;min-height:48px;border:0;background:none;color:inherit;font:inherit;cursor:pointer;white-space:nowrap}
+#stop{width:64px;text-decoration:underline;text-underline-offset:3px}
+#belt{flex:1;overflow:hidden}
+#run{display:flex;width:max-content;animation:run 60s linear infinite}
+#run span{display:flex}#run button{padding:0 18px}#run time{color:#a5ad9c;margin-right:8px}#run .bad{color:#ff9a8f;font-weight:650}#run .ok{color:#7fd39b}
+#belt:hover #run,#belt:focus-within #run,#ev.off #run{animation-play-state:paused}
+#ev .crit{background:#c4281f;color:#fff;font-weight:700;animation:blink 1s steps(1) infinite}#run .crit time{color:#fff}
+#ev #crit{min-height:34px;margin:0 8px 0 12px;padding:0 12px;border-radius:6px}#ev .seen .crit,#ev .seen.crit{animation:none}
+#crit:not([hidden])+b{display:none}#ev.off .crit{animation:none}
+#ev .crit.done{background:#1c6b3a;animation:none}
+@keyframes blink{50%{background:#5c0f0a}}
+@keyframes run{to{transform:translateX(-50%)}}
+@media(prefers-reduced-motion:reduce){#run,#ev .crit{animation:none}#run span+span,#stop{display:none}#belt{overflow-x:auto}}
+@media(max-width:860px){
+body{height:auto;display:block;padding-bottom:48px}
+#ev{position:fixed;left:0;right:0;bottom:0;z-index:4;margin:0;border-radius:0}#ev>b{padding-left:18px}
+nav{border:0;border-bottom:1px solid var(--line);overflow:visible}
+nav h2{display:none}.pipe{padding:4px 18px 10px}.ps{width:100%}.ps.ready{width:auto}.ask{margin-left:0;min-height:40px}#pipes{overflow:visible}.nh{justify-content:flex-end}.rr{flex:none;border-bottom:0;border-right:1px solid var(--line)}nav .rr button{border:0;padding-right:4px}
+#repos{display:flex;overflow-x:auto}
+nav button{flex:none;width:auto;border-bottom:0;border-right:1px solid var(--line);padding:8px 16px}
+#talk{padding:4px 18px 16px;overflow:visible}
+#move{padding:12px 18px 10px}
+#tops{padding:10px 18px}#tl{flex-basis:100%}
+#coord{margin-left:0;width:100%}
+.big i{font-size:10.5px;letter-spacing:-.03em;white-space:nowrap}nav button{min-width:132px}
+form{padding:12px 18px;position:sticky;bottom:48px;background:var(--bg);z-index:3}
+main{display:block}
+aside{border:0;border-top:1px solid var(--line)}
+}
+</style>
+</head>
+<body>
+<header><h1>T-Rex Command Center</h1><p id="sum">3 things need you</p><p id="when"></p><div id="coord"><p><b>Claude Opus 5.5</b> 410K tokens today</p><p><b>5 hours:</b> 22% used, resets <span id="r5"></span></p><p><b>Week:</b> 5% used, resets <span id="r7"></span></p></div></header>
+<nav aria-label="Repositories"><div class="nh"><h2>Repo</h2><button type="button" id="all">Show all</button></div><div id="repos"></div></nav>
+<main>
+<div id="move"></div>
+<div id="pipes" hidden></div>
+<section id="tops" aria-label="Topics"><div id="tl"></div><button type="button" id="newt">New topic</button><button type="button" id="snd" aria-pressed="false">Read aloud: off</button><p class="note" id="cap" hidden>Reads the result or the question only. An approval is always a tap.</p></section>
+<div id="talk" aria-live="polite"></div>
+<form id="f"><label id="tol" hidden>About <select id="to"></select></label><textarea id="msg" aria-label="Message to Claude" placeholder="Message Claude"></textarea><button>Send</button></form>
+<section id="ev" aria-label="Events"><button type="button" id="crit" class="crit"></button><b>Events</b><button type="button" id="stop" aria-pressed="false">Pause</button><div id="belt"><div id="run"></div></div></section>
+<p class="note keys">Enter sends. Cmd + Enter starts a new line.</p>
+</main>
+<aside><h2>Agent status</h2><section id="agents"></section><h2 id="promoh">Ready to promote?</h2><section id="promo"></section><p class="note">Mock-up with sample content. Nothing you type here is sent.</p></aside>
+<div id="tip" role="tooltip" hidden></div>
+<dialog id="once" aria-labelledby="onceh"><header><h2 id="onceh">One-time window on m4</h2></header><pre id="oncet" aria-live="polite"></pre><p>Only this one command runs here. The window closes when it ends. Claude learns only whether it worked.</p><div><button type="button" id="type">Simulate typing the password</button><button type="button" id="stopit">Cancel</button></div></dialog>
+<script>
+{
+const $=i=>document.getElementById(i);
+const R=[
+{n:'k3d-manager',v:'v1.51.0',w:['Web console cleanup',5,'GitHub Actions failed: test 4',2],s:'2 need you',t:[['you','Is the release ready?'],['c','Almost: one check is red','Test group 4 failed on the release branch. The other checks passed. I am looking at it and will not ask you to merge before it is green.'],{q:'Approve the two checks for the runner plan?',f:'A laptop test and one live check on the Mac. Luna can start after your yes.',o:['Approve','Not yet'],b:0},{q:'Unlock the Keychain on m4',f:'Claude cannot do this: only you know the password. Type it in the terminal, never in the message box.',cmd:'security unlock-keychain',o:['Done'],b:-1},['c','Round 2 is running','Luna could not edit files in round 1. That works now, so I sent the same work again.'],['you','Is the backup checked every day?'],['c','Yes, the backup check is live','It runs every night and reports to Slack.']],g:[['Release v1.51.0',[0,1],'Claude is working'],['Runner plan',[2]],['Keychain on m4',[3]],['Token refresh fix',[4],'Luna is working'],['Daily backup check',[5,6],'Done']],a:[['Luna','Token refresh fix','Running 18 minutes','',[['Claude','Round 1: make the fix in the spec.'],['Luna','Stopped. I had no way to edit files.'],['Claude','Round 2: editing works now, please continue.']]],['Neon','Review of the runner plan','Running 4 minutes','',[['Claude','Review the runner plan. Look for missing checks.']]],['GitHub Actions','Release branch','Failed: test 4','bad'],['Luna','Web console cleanup','Landed, not checked live yet','ok',[['Claude','Remove the test routes and keep the login method.'],['Luna','Done. 14 tests pass, 3 files changed.'],['Claude','Checked again here, all pass. Landed.']]]],p:['Not yet','bad','12 commits ahead of the hub',[['GitHub Actions failed: test 4','bad'],['No work still landing','ok'],['No open P0 or P1 bug','ok']]]},
+{n:'t-rex',v:'v0.0.2',w:['Phone page, first part',4,'Luna, 12 minutes'],s:'Quiet',t:[['you','Plan the phone page.'],['c','The plan is written','Four steps, from December 20 to 28. The first one puts my questions to you on the list.'],['you','Can you read your answers aloud?'],['c','Yes, with the Read aloud button','I read a short version, with the voice of your device. You still approve by tapping.']],g:[['Phone page',[0,1],'Luna is working'],['Answers read aloud',[2,3],'Planned']],a:[['Claude','Phone page plan','Done today','ok']],p:['Nothing to promote','','Runs on this Mac, released by tag',[]]},
+{n:'adversary-checks',w:['Scan can resume',3,'Waiting for your answer',1],s:'1 needs you',t:[['c','P0: scan results open without a login','Found 1 minute ago. The results page is switched off, and Luna has started the fix.'],{q:'Should the scan resume after an interruption?',f:'Without it, an interrupted scan starts again from zero. With it, a safety check runs every 100 ports.',o:['A: Resume','B: Start again'],b:0}],g:[['P0: open scan results',[0],'Luna is working'],['Resume a scan',[1]]],a:[['Luna','Scan results, slice 3','Landed, not checked live yet','ok',[['Claude','Build slice 3 of the scan results.'],['Luna','Done, all tests pass.'],['Neon','One problem: the leak test never runs.']]]],p:['Nothing to promote','','Released by tag',[]]},
+{n:'sample-app',v:'v1.2.0',w:['Login page fix',8,'Finished today'],s:'Quiet',t:[['c','Next: live check on Sunday','The login page fix is live. One small label problem waits for Sunday.']],g:[['Login page fix',[0],'Done']],a:[['Luna','Login page fix','Landed, checked live','ok',[['Claude','The page shows the wrong message. Fix it.'],['Luna','Fixed, all tests pass.']]]],p:['Yes, waiting for you','ok','2 commits ahead of the live site',[['CI passed','ok'],['No work still landing','ok'],['No open P0 or P1 bug','ok']]]}];
+const el=(t,x,c)=>{const e=document.createElement(t);e.textContent=x;if(c)e.className=c;return e};
+const T={'Token refresh fix':'96K','Review of the runner plan':'31K','Web console cleanup':'58K','Phone page plan':'120K','Scan results, slice 3':'74K','Login page fix':'29K'};
+const E={0:['GitHub Actions: 8 of 9 jobs passed, test (4) failed 12 minutes ago','test_waiting_queue.py::test_questions_rows\n    assert len(rows) == 2\nE   AssertionError: assert 1 == 2\n1 failed, 412 passed'],2:['Not an error: it waits for your answer, since 1 day','Should the scan resume after an interruption?']};
+const day={weekday:'short',month:'short',day:'numeric'},hm={hour:'2-digit',minute:'2-digit',hourCycle:'h23'},now=new Date(),at=(d,o)=>d.toLocaleString('en-US',o);
+const in5=new Date(now.getTime()+134*6e4),in7=new Date(now.getTime()+4*864e5);in7.setHours(9,0,0,0);
+$('when').textContent='Updated '+at(now,{...day,...hm});$('r5').textContent=at(in5,hm)+' (in 2h 14m)';$('r7').textContent=at(in7,{...day,...hm});
+const tip=$('tip');let pin=0;
+const hide=()=>{tip.hidden=true;pin=0};
+const open=(e,i)=>{tip.replaceChildren(el('b',E[i][0]),el(i?'p':'pre',E[i][1]));tip.hidden=false;const q=e.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight;tip.style.left=Math.max(10,Math.min(q.left,innerWidth-w-10))+'px';tip.style.top=(q.bottom+h+10<innerHeight?q.bottom+6:Math.max(10,q.top-h-6))+'px'};
+const hint=(e,i,tap)=>{if(!E[i])return e;e.onmouseenter=()=>{if(!pin)open(e,i)};e.onmouseleave=()=>{if(!pin)hide()};e.onfocus=()=>{if(e.matches(':focus-visible'))open(e,i)};e.onblur=hide;
+if(tap){e.tabIndex=0;e.setAttribute('role','button');e.classList.add('tap');const f=v=>{v.stopPropagation();if(pin===e)hide();else{open(e,i);pin=e}};e.onclick=f;e.onkeydown=v=>{if(v.key==='Enter'||v.key===' '){v.preventDefault();f(v)}}}return e};
+onkeydown=e=>{if(e.key==='Escape')hide()};onclick=e=>{if(!tip.contains(e.target))hide()};addEventListener('scroll',hide,true);
+let cur=0;const sel=new Set();
+const S=['Plan','Review','Approve','Code','Build','Promote','Deploy','Live'];
+const H=(i,d,n)=>[S[i]+(d?': done':n?': now':': not started'),['The plan is written.','A second model checks the plan.','You approve the plan.','A worker writes the code. Claude checks it, then it lands on the release branch.','GitHub Actions builds and tests the release branch.','You decide to send it to the running system.','ArgoCD installs the promoted version.','Checked on the running system.'][i]+(d&&i===4?'\nAll 9 jobs passed.':d&&i===6?'\nArgoCD: synced and healthy.':'')];
+const bar=(w,big,ix)=>{const b=el('span','','bar'+(big?' big':''));b.setAttribute('role','img');b.setAttribute('aria-label','Step '+w[1]+' of 8: '+S[w[1]-1]);
+S.forEach((x,i)=>{const c=el('i',big?x:'',i<w[1]-1||w[1]===8?'d':i===w[1]-1?(w[3]?'n y':'n'):'');if(big&&w[3]&&i===w[1]-1)hint(c,ix,1);else if(big){const k='s'+i+(i<w[1]-1||w[1]===8?'d':i===w[1]-1?'n':'');E[k]=H(i,i<w[1]-1||w[1]===8,i===w[1]-1);hint(c,k,1)}b.append(c)});return b};
+const pst=i=>{const q=R[i].p,no=q[0].startsWith('Nothing'),ok=q[1]==='ok',bad=q[3].filter(x=>x[1]!=='ok');
+E['p'+i]=[no?'Nothing to promote':ok?'Ready to promote':'Not ready to promote',q[2]+'\n'+q[3].map(x=>(x[1]==='ok'?'✓ ':'✗ ')+x[0]).join('\n')];
+return hint(el('span',no?'Nothing to promote':ok?'Ready to promote':'Not ready to promote: '+bad.map(x=>x[0]).join(', '),'ps '+(no?'':ok?'ready':'wait')),'p'+i,1)};
+const need=r=>r.t.filter(m=>m.q&&m.a===undefined).length;
+const open1=m=>m.q&&m.a===undefined;
+const tneed=(r,g)=>g[1].some(i=>open1(r.t[i]));
+const topic=r=>{if(r.k===undefined)r.k=Math.max(0,r.g.findIndex(g=>tneed(r,g)));return r.g[r.k]};
+const msgs=r=>topic(r)[1].map(i=>r.t[i]);
+let snd=false,said='';
+const words=()=>{const L=msgs(R[cur]),q=L.find(open1);if(q)return q.q+' '+q.f+(q.cmd?' The command is on the screen. Tap Done when you have finished.':' Your choices: '+q.o.join(', or ')+'. Tap your answer.');const c=L.filter(m=>m[0]==='c').pop();return c?c[1]+'. '+c[2]:''};
+const say=()=>{if(!snd)return;const w=words();if(w===said)return;said=w;speechSynthesis.cancel();if(w){const u=new SpeechSynthesisUtterance(w);u.lang='en-US';speechSynthesis.speak(u)}};
+const tops=()=>{const r=R[cur],now=topic(r),rank=g=>tneed(r,g)?0:g[2]==='Done'?2:1;
+$('tl').replaceChildren(...r.g.map((g,i)=>[g,i]).sort((a,b)=>rank(a[0])-rank(b[0])).map(([g,i])=>{const b=el('button',''),n=tneed(r,g);b.type='button';b.setAttribute('aria-pressed',g===now);b.append(el('b',g[0]),el('small',n?'Needs you':g[2]||'Claude is working',n?'bad':''));b.onclick=()=>{r.k=i;show();$('talk').scrollTop=0};return b}));
+$('msg').placeholder=now[1].length?'Reply in '+now[0]:'What is the new topic about?'};
+$('newt').onclick=()=>{const r=R[cur];let i=r.g.findIndex(g=>!g[1].length);if(i<0){r.g.unshift(['New topic',[],'Not started']);i=0}r.k=i;show();$('tl').scrollLeft=0;$('msg').focus()};
+$('snd').onclick=()=>{if(!self.speechSynthesis||!self.SpeechSynthesisUtterance){$('snd').textContent='No voice on this device';return}snd=!snd;said='';speechSynthesis.cancel();$('snd').textContent='Read aloud: '+(snd?'on':'off');$('snd').setAttribute('aria-pressed',snd);$('cap').hidden=!snd;say()};
+let job=0;
+const once=m=>{const w=$('once'),x=$('oncet'),me=++job;$('type').hidden=false;$('stopit').hidden=false;x.textContent='$ '+m.cmd+'\npassword to unlock login keychain: ';w.showModal();
+$('type').onclick=()=>{$('type').hidden=true;$('stopit').hidden=true;x.textContent+='\n\nUnlocked. This window closes now.';setTimeout(()=>{if(me!==job)return;w.close('ok');m.a=0;m.z=1;m.r='It worked. The window is closed.';show()},1800)};
+$('stopit').onclick=()=>w.close();w.onclose=()=>{if(w.returnValue!=='ok')job++;w.returnValue=''}};
+const card=m=>{const d=el('section','','card'),h=el('h3',m.q),x=el('div','','opts');d.append(h,el('p',m.f));if(m.cmd&&m.a===undefined)d.append(el('pre','$ '+m.cmd,'cmd'));
+if(m.a!==undefined){const u=el('p',m.r||'You answered: '+m.o[m.a]+' ');if(!m.z){const b=el('button','Undo','undo');b.type='button';b.onclick=()=>{clearTimeout(m.k);delete m.a;show()};u.append(b)}d.append(u);d.classList.add('sent');return[d]}
+if(m.cmd){const t=el('button','Run once','rec');t.type='button';t.append(el('small','one-time window on m4'));t.onclick=()=>once(m);
+const c=el('button','Copy command');c.type='button';c.onclick=()=>{(navigator.clipboard?navigator.clipboard.writeText(m.cmd):Promise.reject()).then(()=>c.textContent='Copied',()=>c.textContent='Select it above')};x.append(t,c)}
+m.o.forEach((o,i)=>{const b=el('button',o,i===m.b?'rec':'');b.type='button';if(i===m.b)b.append(el('small','Claude suggests this'));b.onclick=()=>{m.a=i;m.k=setTimeout(()=>{m.z=1;show()},6000);show()};x.append(b)});
+const e=el('button','Something else');e.type='button';if(m.cmd)e.hidden=true;e.onclick=()=>{$('msg').value='About "'+m.q+'": ';$('msg').focus();grow()};x.append(e);d.append(x);return[d]};
+const bubble=m=>m.q?card(m):m[0]==='you'?[el('p',m[1],'you')]:[el('h3',m[1]),el('p',m[2])];
+const show=()=>{hide();
+const N=R.reduce((n,r)=>n+need(r),0);$('sum').textContent=N?N+(N>1?' things need you':' thing needs you'):'Nothing needs you';
+R[2].w[3]=need(R[2])>0;R[2].w[2]=need(R[2])?'Waiting for your answer':'Answer received';
+$('repos').replaceChildren(...R.map((r,i)=>{const b=el('button',r.n);if(r.v)b.append(el('span',' - '+r.v,'ver'));b.type='button';b.setAttribute('aria-pressed',sel.size>1?sel.has(i):i===cur);b.append(el('small',S[r.w[1]-1]+(need(r)?', '+need(r)+(need(r)>1?' need you':' needs you'):'')),bar(r.w));if(r.p[1]==='ok')b.append(el('small','Ready to promote','rdy'));b.onclick=()=>{cur=i;sel.clear();show()};
+if(sel.size>1&&i===cur)b.classList.add('cur');
+const row=el('div','','rr'),k=el('input',''),l=el('label','');k.type='checkbox';k.id='pick-'+i;k.checked=sel.has(i);k.setAttribute('aria-label','Show '+r.n+' together with others');k.onchange=()=>{if(k.checked){if(!sel.size&&i!==cur)sel.add(cur);sel.add(i)}else{sel.delete(i);if(sel.size===1){cur=[...sel][0];sel.clear()}}show()};l.append(k);row.append(b,l);return row}));
+const many=sel.size>1;$('all').textContent=many?'Show one':'Show all';$('all').onclick=()=>{if(many)sel.clear();else R.forEach((_,i)=>sel.add(i));show()};
+$('move').hidden=many;$('pipes').hidden=!many;$('promoh').hidden=many;$('promo').hidden=many;document.body.classList.toggle('many',many);
+const L=many?[...sel].sort((a,b)=>a-b):[cur];if(!L.includes(cur))cur=L[0];tops();say();
+$('to').replaceChildren(...L.map(i=>{const o=el('option',R[i].n);o.value=i;o.selected=i===cur;return o}));$('tol').hidden=!many;$('to').onchange=()=>focus(+$('to').value);
+const focus=(i,txt,g)=>{cur=i;if(g!==undefined)R[i].k=g;show();if(txt&&!$('msg').value)$('msg').value=txt;grow();$('talk').scrollTop=0;if(txt||innerWidth<=860)$(txt?'msg':'talk').scrollIntoView({block:'nearest'});if(txt)$('msg').focus()};
+if(many)$('pipes').replaceChildren(...L.map(i=>{const r=R[i],n=need(r),d=el('section','','pipe'+(i===cur?' on':'')),h=el('button',r.n+(r.v?' - '+r.v:''),'open');h.type='button';h.setAttribute('aria-pressed',i===cur);h.onclick=()=>focus(i);
+const t=el('p','');t.append(h,el('b',r.w[0]),el('span',r.w[2],r.w[3]?'bad':'soft'));
+const red=r.w[3]?S[r.w[1]-1]+' is red':'',k=el('button',r.w[3]===true?'Answer the question':red?red+': ask Claude to check':'Ask Claude','ask'+(red?' bad':''));k.type='button';k.onclick=()=>focus(i,r.w[3]===true?'':red?red+' on '+r.n+'. Please check why and tell me what to do.':'How is '+r.n+' going?',r.w[3]===true?Math.max(0,r.g.findIndex(g=>tneed(r,g))):red?0:undefined);const ft=el('p','','ft');ft.append(pst(i));hint(k,red?i:-1);ft.append(k);if(red){const z=el('button','See why','why');z.type='button';hint(z,i,1);ft.append(z)}
+d.append(t,bar(r.w,1,i),ft);return d}));
+if(many){$('agents').replaceChildren(...L.flatMap(i=>[el('h3',R[i].n),...R[i].a.map(a=>{const d=el('div','');d.append(el('b',a[1]),a[3]==='bad'?hint(el('p',a[0]+'. '+a[2],a[3]),i,1):el('p',a[0]+'. '+a[2],a[3]));return d})]));
+$('talk').replaceChildren(el('p','About '+R[cur].n,'about'),...msgs(R[cur]).flatMap(bubble));return}
+const w=R[cur].w;$('move').replaceChildren(el('b',w[0]),el('span',w[2],w[3]?'bad':'soft'),bar(w,1,cur),pst(cur));
+$('talk').replaceChildren(...msgs(R[cur]).flatMap(bubble));
+$('agents').replaceChildren(...R[cur].a.map((a,i)=>{const d=el('div','');d.append(el('b',a[1]),a[3]==='bad'?hint(el('p',a[0]+'. '+a[2],a[3]),cur,1):el('p',a[0]+'. '+a[2],a[3]));if(T[a[1]])d.append(el('p',T[a[1]]+' tokens'));if(a[4]){const t=el('details','');t.append(el('summary',a[4].length+(a[4].length>1?' messages':' message')),...a[4].map(m=>{const q=el('p','');q.append(el('strong',m[0]+': '),m[1]);return q}));if(!i&&innerWidth>860)t.open=true;d.append(t)}return d}));
+const q=R[cur].p,d=el('div',''),u=el('ul','');d.append(el('b',q[0],q[1]),el('p',q[2]));u.append(...q[3].map(x=>el('li',x[0],x[1])));d.append(u);$('promo').replaceChildren(d);
+};
+const m=$('msg'),phone=matchMedia('(hover:none) and (max-width:600px)');
+const grow=()=>{m.style.height='48px';m.style.height=Math.min(m.scrollHeight+2,180)+'px'};
+m.oninput=grow;
+m.onkeydown=e=>{
+if(e.key!=='Enter'||e.isComposing||e.keyCode===229)return;
+if(e.metaKey||e.ctrlKey||e.shiftKey){e.preventDefault();m.setRangeText('\n',m.selectionStart,m.selectionEnd,'end');grow();return}
+if(phone.matches)return;
+e.preventDefault();$('f').requestSubmit()};
+$('f').onsubmit=e=>{e.preventDefault();const v=$('msg').value.trim();if(!v)return;const r=R[cur],g=topic(r),k=r.t.length;if(!g[1].length){g[0]=v.length>32?v.slice(0,31).trim()+'\u2026':v;g[2]='Claude is working'}r.t.push(['you',v],['c','Mock-up only','In the real page, my answer would appear here.']);g[1].push(k,k+1);$('msg').value='';grow();show();$('talk').lastElementChild.scrollIntoView({block:'nearest'})};
+const V=[[2,1,'P0: scan results open without a login','crit',0],[0,2,'Neon started a review of the runner plan','',1],[0,12,'GitHub Actions failed: test 4','bad',0],[0,18,'Luna started round 2 of the token refresh fix','',3],[3,41,'Login page fix checked live','ok',0],[0,56,'Web console cleanup landed','ok'],[2,74,'Claude asks: should the scan resume?','bad',1],[1,95,'Phone page plan written','ok',0]];
+const lane=h=>{const s=el('span','');if(h)s.setAttribute('aria-hidden','true');s.append(...V.map(v=>{const b=el('button','',v[3]);b.type='button';if(h)b.tabIndex=-1;b.append(el('time',at(new Date(now.getTime()-v[1]*6e4),hm)),R[v[0]].n+': '+v[2]);b.onclick=()=>{cur=v[0];if(v[4]!==undefined)R[cur].k=v[4];sel.clear();show();$('talk').scrollTop=0};return b}));return s};
+$('run').append(lane(),lane(1));
+const K=V.filter(v=>v[3]==='crit'),solved=()=>{$('crit').textContent='1 resolved';document.querySelectorAll('#ev .crit').forEach(b=>{b.classList.add('done');const x=b.lastChild;if(b.id!=='crit')x.textContent=x.textContent.replace('P0:','Resolved:')});R[K[0][0]].g[0][2]='Done';const c=R[K[0][0]].t[0];c[1]=c[1].replace('P0:','Resolved:');c[2]='The fix is live and I checked it on the running system. The results page is back, with a login.';if(cur===K[0][0])show()},
+seen=()=>{if(!$('crit').classList.contains('seen'))setTimeout(solved,6000);$('crit').classList.add('seen');$('run').classList.add('seen')};
+$('crit').hidden=!K.length;$('crit').textContent=K.length+' critical';$('crit').onclick=()=>{cur=K[0][0];R[cur].k=K[0][4];sel.clear();show();$('talk').scrollTop=0;seen()};
+document.querySelectorAll('#run .crit').forEach(b=>b.addEventListener('click',seen));
+$('stop').onclick=()=>{const o=$('ev').classList.toggle('off');$('stop').textContent=o?'Play':'Pause';$('stop').setAttribute('aria-pressed',o)};
+show();
+}
+</script>
+</body>
+</html>

@@ -15,6 +15,15 @@ function _dev_hub_default_argocd_version() (
   printf '%s' "${ARGOCD_HELM_CHART_VERSION:-10.10.5}"
 )
 DEV_HUB_ARGOCD_VERSION="${ARGOCD_HELM_CHART_VERSION:-$(_dev_hub_default_argocd_version)}"
+function _dev_hub_default_argocd_image_tag() (
+  # shellcheck source=/dev/null
+  source "${SCRIPT_DIR}/etc/argocd/vars.sh"
+  printf '%s' "${ARGOCD_IMAGE_TAG-v3.5.13}"
+)
+DEV_HUB_ARGOCD_IMAGE_TAG="${ARGOCD_IMAGE_TAG-$(_dev_hub_default_argocd_image_tag)}"
+if [[ -n "${DEV_HUB_ARGOCD_IMAGE_TAG}" && ! "${DEV_HUB_ARGOCD_IMAGE_TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  _err "invalid ARGOCD_IMAGE_TAG '${DEV_HUB_ARGOCD_IMAGE_TAG}' (expected vX.Y.Z or empty)"
+fi
 DEV_HUB_GRAFANA_VERSION="8.8.2"
 DEV_HUB_KEYCHAIN_SERVICE="k3dm-dev-hub-grafana-admin"
 DEV_HUB_KEYCHAIN_ACCOUNT="k3dm"
@@ -223,6 +232,10 @@ function _dev_hub_grafana_password() {
 
 function _dev_hub_install_charts() (
   local temp_dir password secret_file helm_timeout="${DEV_HUB_HELM_TIMEOUT:-10m}"
+  local -a argocd_image_args=()
+  if [[ -n "${DEV_HUB_ARGOCD_IMAGE_TAG}" ]]; then
+    argocd_image_args+=(--set-string "global.image.tag=${DEV_HUB_ARGOCD_IMAGE_TAG}")
+  fi
   set +x
   temp_dir="$(_run_command -- mktemp -d "${TMPDIR:-/tmp}/k3dm-dev-hub.XXXXXX")" || return 1
   [[ -n "${temp_dir}" ]] || return 1
@@ -248,7 +261,7 @@ EOF
   if ! _dev_hub_child_helm repo add --force-update argo https://argoproj.github.io/argo-helm \
     || ! _dev_hub_child_helm repo add --force-update grafana https://grafana.github.io/helm-charts \
     || ! _dev_hub_helm_install argocd cicd "${temp_dir}" argo/argo-cd -n cicd --create-namespace \
-      --version "${DEV_HUB_ARGOCD_VERSION}" -f "${DEV_HUB_CONFIG_DIR}/argocd-values.yaml" --wait \
+      --version "${DEV_HUB_ARGOCD_VERSION}" "${argocd_image_args[@]}" -f "${DEV_HUB_CONFIG_DIR}/argocd-values.yaml" --wait \
       --rollback-on-failure --timeout "${helm_timeout}" \
     || ! _dev_hub_child_kubectl apply -f "${DEV_HUB_CONFIG_DIR}/argocd-project.yaml"; then
     return 1
@@ -349,8 +362,8 @@ function dev_hub_up() {
   if ! _dev_hub_cluster_exists; then
     vcluster_create "${DEV_HUB_NAME}"
     if [[ "${DRY_RUN:-0}" == 1 ]]; then
-      printf 'DRY_RUN: would install argo-cd %s and grafana %s into the dev-hub vCluster\n' \
-        "${DEV_HUB_ARGOCD_VERSION}" "${DEV_HUB_GRAFANA_VERSION}"
+      printf 'DRY_RUN: would install argo-cd %s and grafana %s into the dev-hub vCluster%s\n' \
+        "${DEV_HUB_ARGOCD_VERSION}" "${DEV_HUB_GRAFANA_VERSION}" "${DEV_HUB_ARGOCD_IMAGE_TAG:+ (Argo CD image ${DEV_HUB_ARGOCD_IMAGE_TAG})}"
       return 0
     fi
     if [[ ! -s "${DEV_HUB_KUBECONFIG}" ]]; then
@@ -363,8 +376,8 @@ function dev_hub_up() {
     _dev_hub_ensure_kubeconfig
   fi
   if [[ "${DRY_RUN:-0}" == 1 ]]; then
-    printf 'DRY_RUN: would install argo-cd %s and grafana %s into the dev-hub vCluster\n' \
-      "${DEV_HUB_ARGOCD_VERSION}" "${DEV_HUB_GRAFANA_VERSION}"
+    printf 'DRY_RUN: would install argo-cd %s and grafana %s into the dev-hub vCluster%s\n' \
+      "${DEV_HUB_ARGOCD_VERSION}" "${DEV_HUB_GRAFANA_VERSION}" "${DEV_HUB_ARGOCD_IMAGE_TAG:+ (Argo CD image ${DEV_HUB_ARGOCD_IMAGE_TAG})}"
     return 0
   fi
   _dev_hub_wait_ready

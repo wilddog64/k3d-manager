@@ -1,0 +1,37 @@
+{
+  "facts": [
+    {
+      "id": "cve-signature-check",
+      "source": {"file": "scripts/etc/argocd/platform-ops/app-cve-scan-cronjob.yaml", "pattern": "name: COSIGN_VERIFY\\n\\s+value: \"([^\"]*)\"", "value": "1"},
+      "pages": {
+        "index.html": {"says": ["The job verifies our cosign signature before it promotes an image."], "not": ["Job signature check is off"]},
+        "zh-tw.html": {"says": ["這項工作會先驗證我們的 cosign 簽章，才把映像檔推上去。"], "not": ["工作裡的簽章檢查是關的"]}
+      }
+    },
+    {
+      "id": "cve-nightly-schedule",
+      "source": {"file": "scripts/etc/argocd/platform-ops/app-cve-scan-cronjob.yaml", "pattern": "^  name: app-cve-scan\\n(?:.*\\n){1,6}?  schedule: \"([^\"]+)\"", "value": "0 1 * * *"},
+      "pages": {
+        "index.html": {"says": ["01:00: the nightly job sees them"], "not": []},
+        "zh-tw.html": {"says": ["01:00：每晚排程工作看到了"], "not": []}
+      }
+    },
+    {
+      "id": "worker",
+      "source": {"file": "docs/process/verification-and-review.md", "pattern": "^\\| Implementation \\| (\\w+) \\|", "value": "Luna"},
+      "pages": {
+        "index.html": {"says": ["Worker: Luna"], "not": []},
+        "zh-tw.html": {"says": ["工作者：Luna"], "not": []}
+      }
+    },
+    {
+      "id": "reviewers",
+      "source": {"file": "docs/process/verification-and-review.md", "pattern": "^\\| Blind review \\| ([^|]+?) \\|", "value": "Fable (Anthropic), Neon (Google), Astra (OpenAI), Copilot (GitHub)"},
+      "pages": {
+        "index.html": {"says": ["Blind reviewers: Fable, Neon, Astra, Copilot", "Luna builds every task; Neon (Google), Astra (OpenAI) and Fable (Anthropic) review"], "not": []},
+        "zh-tw.html": {"says": ["盲審者：Fable、Neon、Astra、Copilot", "Luna 實作；審查者是 Neon（Google）、Astra（OpenAI）和 Fable（Anthropic）"], "not": []}
+      }
+    }
+  ],
+  "structure": {"zh_only_sections": ["band intro", "詞彙表"]}
+}

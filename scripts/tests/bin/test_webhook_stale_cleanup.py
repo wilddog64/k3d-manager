@@ -269,7 +269,7 @@ def test_thread_command_exception_is_correlated_and_persisted(monkeypatch, tmp_p
         raise RuntimeError("boom")
 
     monkeypatch.setattr(webhook, "_handle_thread_command", fail)
-    webhook._run_thread_command_guarded("deadbeef", "k3dm help", "admin", "C123", "U1")
+    webhook._run_thread_command_guarded("deadbeef", "cluster-status", "admin", "C123", "U1")
 
     record = (job_dir / "delivery.jsonl").read_text()
     assert '"event_id": "Ev-help-2"' in record

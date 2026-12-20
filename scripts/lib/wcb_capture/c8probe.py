@@ -1,7 +1,9 @@
 """No-login HTTPS/WebSocket probe for the C8 capture."""
 import base64
 import http.client
+import ipaddress
 import os
+import socket
 import ssl
 from urllib.parse import urlsplit
 
@@ -10,8 +12,23 @@ def _context():
     return ssl.create_default_context()
 
 
-def probe(hostname, jwt=None, connect=None, timeout=15):
+class _PinnedHTTPSConnection(http.client.HTTPSConnection):
+    """HTTPS to a given address, with the hostname as SNI and for certificate checks."""
+
+    def __init__(self, host, address, port=443, *, timeout, context):
+        super().__init__(host, port, timeout=timeout, context=context)
+        self._pinned_address = str(ipaddress.ip_address(address))
+        self._pinned_context = context
+
+    def connect(self):
+        sock = socket.create_connection((self._pinned_address, self.port), self.timeout)
+        self.sock = self._pinned_context.wrap_socket(sock, server_hostname=self.host)
+
+
+def probe(hostname, jwt=None, connect=None, timeout=15, address=None):
     conn = None
+    if connect is None and address is not None:
+        connect = lambda host, port, **kw: _PinnedHTTPSConnection(host, address, port, **kw)
     result = {'status': None, 'access_login_redirect': False, 'cf_ray_present': False}
     try:
         conn = (connect or http.client.HTTPSConnection)(hostname, 443, timeout=timeout,

@@ -125,3 +125,7 @@ on stdin; it does not create a credential cycle through the Keychain.
 | Rows, corpus docs or index age are missing from Grafana | The publisher could not determine a field, or its last publication is stale; missing metrics are not zero | [`The metrics publisher`](../guides/vector-store.md#the-metrics-publisher), [`Hub metrics and dashboard`](../guides/vector-store.md#hub-metrics-and-dashboard) |
 | ExternalSecret is not ready or `vectordb-0` is not ready | The store's Vault-backed database credentials or pod readiness is unhealthy | [`Hub metrics and dashboard`](../guides/vector-store.md#hub-metrics-and-dashboard) |
 | Similarity results are noisy or miss a duplicate | Retrieval is an advisory cache with measured false positives and misses; inspect the candidate and continue the normal dedup workflow | [`Measuring retrieval quality`](../guides/vector-store.md#measuring-retrieval-quality) |
+
+## Retrieval techniques beyond the baseline
+
+Rerank, hybrid search, query rewriting, agentic retrieval, GraphRAG and multimodal RAG, with the measurement that would justify each: [RAG retrieval techniques](rag-retrieval-techniques.md).

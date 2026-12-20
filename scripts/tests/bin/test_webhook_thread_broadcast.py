@@ -1,4 +1,5 @@
 import importlib.util
+# agent-audit: allow assert-removed k3dm is refused as a message; same delivery checks with cluster-refresh and the refusal reply
 import io
 import json
 import logging
@@ -112,7 +113,7 @@ def test_thread_broadcast_routes_orphan_command_to_thread_anchor(monkeypatch, tm
     request = _slack_request({
         "type": "message", "subtype": "", "user": "U1", "channel": "C1",
         "thread_ts": "1700000000.000010", "ts": "1700000000.000011",
-        "text": "k3dm e2e-replay RUNNER=m2",
+        "text": "cluster-refresh hostinger",
     }, event_id="Ev-orphan")
     wh._Handler.do_POST(request)
 
@@ -120,7 +121,7 @@ def test_thread_broadcast_routes_orphan_command_to_thread_anchor(monkeypatch, tm
     assert len(anchors) == 1
     assert (anchors[0] / "status").read_text() == "thread-anchor"
     assert (anchors[0] / "thread_ts").read_text() == "1700000000.000010"
-    assert calls[0][0][1:] == ("k3dm e2e-replay RUNNER=m2", "operator", "C1")
+    assert calls[0][0][1:] == ("cluster-refresh hostinger", "operator", "C1")
 
 
 def test_duplicate_event_id_dispatches_once(monkeypatch):
@@ -136,7 +137,7 @@ def test_duplicate_event_id_dispatches_once(monkeypatch):
     event = {
         "type": "message", "subtype": "", "user": "U1", "channel": "C1",
         "thread_ts": "1700000000.000020", "ts": "1700000000.000021",
-        "text": "k3dm e2e-replay RUNNER=m2",
+        "text": "cluster-refresh hostinger",
     }
 
     wh._Handler.do_POST(_slack_request(event, event_id="Ev-duplicate"))
@@ -170,7 +171,7 @@ def test_top_level_help_delivers_promptly_while_make_lock_is_held(monkeypatch, t
 
     assert request.result["code"] == 200
     assert len(posted) == 1
-    assert "targets for role admin" in posted[0][0]
+    assert "does not run from a message" in posted[0][0]
     assert posted[0][1] == {"thread_ts": "1700000000.000030", "channel_id": "C-help"}
     anchor = next(tmp_path.iterdir())
     assert (anchor / "event_id").read_text() == "Ev-help"

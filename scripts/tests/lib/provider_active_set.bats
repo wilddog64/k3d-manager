@@ -6,6 +6,7 @@
 
 setup() {
   REPO_ROOT="$(cd "$(dirname "$BATS_TEST_FILENAME")/../../.." && pwd)"
+  load ../test_helpers
   SCRIPT_DIR="$(cd "$(dirname "$BATS_TEST_FILENAME")/../../.." && pwd)/scripts"
   _info() { :; }
   _warn() { :; }
@@ -175,6 +176,7 @@ _stub_kubectl_all_unreachable() {
 
 @test "_acg_lock_acquire creates a missing parent directory instead of spinning" {
   local lk="${BATS_TEST_TMPDIR}/absent/state/hub.lock"
+  require_timeout
   run timeout 10 bash -c 'source "$1"; _warn() { :; }; _acg_lock_acquire "$2" 600' _ "${BATS_TEST_DIRNAME}/../../lib/provider.sh" "${lk}"
   [ "$status" -eq 0 ]
   [ -d "${lk}" ]

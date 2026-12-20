@@ -1957,8 +1957,7 @@ function configure_vault_app_auth() {
   fi
 
   # c. Configure mount with app cluster API server + CA cert
-  #    Default local JWT validation — Vault verifies JWTs against the provided CA cert
-  #    without calling the Ubuntu k3s TokenReview API (avoids OrbStack networking issues)
+  #    Vault calls TokenReview on kubernetes_host on every login.
   _vault_exec "$ns" "vault write auth/${mount}/config \
     kubernetes_host=${app_api_url} \
     kubernetes_ca_cert=@/tmp/app-cluster-ca.crt" "$release"
@@ -1999,6 +1998,31 @@ HCL
   _info "[vault] app cluster auth configured successfully"
 }
 
+function _vault_resolve_app_api_url() {
+  local server="$1" override="${APP_VAULT_KUBERNETES_HOST:-}" host
+  if [[ -n "${override}" ]]; then
+    if [[ ! "${override}" =~ ^https://[A-Za-z0-9.-]+:[0-9]+$ ]]; then
+      _warn "[vault] unsafe APP_VAULT_KUBERNETES_HOST — skipping app-cluster Vault auth"
+      [[ "${APP_VAULT_AUTH_REQUIRED:-false}" == "true" ]] && return 1
+      return 2
+    fi
+    server="${override}"
+  fi
+  host="${server#https://}"
+  if [[ "${host}" == \[*\]:* ]]; then
+    host="${host#[}"
+    host="${host%%\]*}"
+  else
+    host="${host%%:*}"
+  fi
+  if [[ "${HUB_VAULT_USE_BRIDGE:-1}" != "0" && ( "${host}" == "localhost" || "${host}" == "::1" || "${host}" == "[::1]" || "${host}" == 127.* ) ]]; then
+    _warn "[vault] loopback Kubernetes API URL cannot be reached by hub Vault — skipping app-cluster Vault auth"
+    [[ "${APP_VAULT_AUTH_REQUIRED:-false}" == "true" ]] && return 1
+    return 2
+  fi
+  printf '%s' "${server}"
+}
+
 function configure_vault_app_auth_for_context() {
   local app_context="${1:-}"
   local app_kubeconfig="${2:-${KUBECONFIG:-}}"
@@ -2030,6 +2054,14 @@ function configure_vault_app_auth_for_context() {
     [[ "${APP_VAULT_AUTH_REQUIRED:-false}" == "true" ]] && return 1
     return 0
   fi
+
+  local resolved_server=""
+  resolved_server="$(_vault_resolve_app_api_url "${server}")" || {
+    local resolve_rc=$?
+    [[ "${resolve_rc}" -eq 2 ]] && return 0
+    return 1
+  }
+  server="${resolved_server}"
 
   local tmp_ca="" ca_path=""
   if [[ -n "${ca_data}" ]]; then

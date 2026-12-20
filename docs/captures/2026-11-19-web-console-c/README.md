@@ -4,7 +4,7 @@ Host: m4-air (macOS 26.5.2), OpenSSH_10.2p1, CLT python3 3.9. Captured by Claude
 driver (`cap-root.sh`) the operator started once with sudo; scratch sshd `com.k3d-manager.capture-sshd` on
 127.0.0.1:42723 (ForceCommand = scratch entry, throwaway host key, CA and user cert) and scratch verifier
 `com.k3d-manager.capture-totpd` (`KeepAlive` true, `ThrottleInterval` 10) under `/private/var/db/k3dm-capture-2026-11-19c`,
-all removed at teardown (`root-steps.log` last line). Spec: `docs/plans/v1.45.0-web-console-b-captures.md`; closes part C
+all removed at teardown (`root-steps.log` last line). Spec: `docs/plans/v1.51.0-web-console-b-captures.md`; closes part C
 proofs in `docs/plans/v1.45.0-web-console-c-totp-gate.md` (Proof owed). Redaction: login replaced by `<login>`, home by
 `~`; the off-chain parent's `args` (Claude's harness shell command line) elided. Operator read these on 2026-11-19 before
 they were saved.

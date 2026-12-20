@@ -1,5 +1,13 @@
 #!/usr/bin/env bats
 
+@test "cluster-up creates no ArgoCD secret on the sandbox" {
+  local script="${BATS_TEST_DIRNAME}/../../../bin/cluster-up"
+  run ! grep -E 'argocd-redis|create namespace cicd --context ubuntu-k3s' "$script"
+  [ "$status" -eq 1 ]
+  run grep -F 'Step 10b/14' "$script"
+  [ "$status" -eq 0 ]
+}
+
 function _run_vault_ca_trust_test() {
   local os_name="$1" verify_rc="$2" add_rc="${3:-0}" tty_mode="${4:-headless}" ssh_sim="${5:-}"
   local helper="${BATS_TEST_TMPDIR}/acg-trust-helper.sh"

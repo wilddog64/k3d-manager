@@ -4,7 +4,7 @@
 
 This guide walks the operator through running the remaining Web Console Part B captures (C1–C5, C7–C9, C13(c), C14 plain, C15) using the guided capture tool `bin/k3dm-wcb-capture`.
 
-Parent capture plan: [`docs/plans/v1.45.0-web-console-b-captures.md`](../plans/v1.45.0-web-console-b-captures.md).
+Parent capture plan: [`docs/plans/v1.51.0-web-console-b-captures.md`](../plans/v1.51.0-web-console-b-captures.md).
 Kit design and specification: [`docs/plans/web-console-b-capture-kit.md`](../plans/web-console-b-capture-kit.md).
 
 ---
@@ -270,7 +270,7 @@ Complete the following cleanup steps in Cloudflare Zero Trust:
 - [ ] Delete throwaway Cloudflare Tunnel (`k3dm-capture-tunnel`).
 - [ ] Delete or revoke the read-only capture API token.
 - [ ] Delete Email Routing custom address / rule `<login>@<your-domain>`.
-- [ ] Delete One-time PIN policy entry and identity provider configuration.
+- [ ] Delete the throwaway `wcb-capture-*` policies. **Keep the One-time PIN login method while any other Access app uses it** (`stock-demo` does, 2026-12-18); deleting it locks out that app's users.
 - [ ] Delete Keychain item on `m4`:
   ```sh
   security delete-generic-password -s k3dm-cloudflare-access-capture-token

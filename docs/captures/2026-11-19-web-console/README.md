@@ -2,7 +2,7 @@
 
 Hosts: m4-air (macOS 26.5.2) and m5-air (macOS 26.5.1), OpenSSH_10.2p1, LibreSSL 3.3.6. Captured by Claude with a root
 driver the operator started once with sudo; scratch sshd `com.k3d-manager.capture-sshd` on 127.0.0.1:42723 with
-throwaway host key, CA and user keys (all deleted afterwards). Spec: `docs/plans/v1.45.0-web-console-b-captures.md`.
+throwaway host key, CA and user keys (all deleted afterwards). Spec: `docs/plans/v1.51.0-web-console-b-captures.md`.
 Redaction: login and home replaced by `<login>`/`~` (including 16-character-truncated process titles); entry
 environment variable names dropped. Operator read these on 2026-11-19 before they were saved.
 

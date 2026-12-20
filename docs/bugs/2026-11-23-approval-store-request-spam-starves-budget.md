@@ -60,7 +60,7 @@ loop held the slot for 45 minutes and then the budget blocked everyone for 15; n
 cancel can always clear it. Threat model: `docs/howto/promote-authority.md` "Runtime limits" (`:88-100`) does not list
 the hourly budget as a control (grep `hour|budget|rate_limit` in `promote-authority.md` and `hub-promote.md`: no
 match), so nothing it claims is weakened; same-uid malware is already outside its protection (`:90`). One draft design does
-rely on the hourly budget: `docs/plans/remote-promote-3a-cloud-request-card.md` item 14 (`:177`, "Budgets are the
+rely on the hourly budget: `docs/plans/v1.51.0-remote-promote-3a-cloud-request-card.md` item 14 (`:177`, "Budgets are the
 engine's") and Q3 (`:418-422`) make the engine's 3-per-hour the only cap on cloud-session approval cards. 3a is DRAFT
 and not landed; after this change a cloud session's unapproved requests are capped only by one pending (about 4 per
 hour), so Q3 is re-decided when 3a is reviewed.

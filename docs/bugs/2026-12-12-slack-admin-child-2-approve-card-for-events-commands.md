@@ -1,12 +1,11 @@
 # Child 2 (rev 3): Approve card for a few durable-system Slack commands
 
-**Status:** OPEN — spec drafted, not dispatched, NOT PROVEN (security track)
-**Priority:** P1 (child 2 of the bug `docs/bugs/2026-12-12-slack-bot-runs-admin-commands-from-any-app-posting-as-operator.md`)
+**Status:** SUPERSEDED — 2026-12-19 by `docs/bugs/2026-12-19-slack-admin-commands-only-as-slash-commands.md` (operator "yes" to slash commands only); never dispatched
+**Priority:** P0 (operator, 2026-12-19: "I think this should be P0 if any app can run as admin"; before: P1, child 2 of the bug `docs/bugs/2026-12-12-slack-bot-runs-admin-commands-from-any-app-posting-as-operator.md`)
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
 **Triage:** fix now → v1.50.0 — operator, groom 2026-12-13 ("go with your suggestion")
-**Waiting on:** dispatch — since 2026-12-12
 **Dispatch gate:** after child 1 lands and the intent is approved
 **Prior art:** the parent doc (rev 2 held this child) — read, same root cause
 
@@ -16,7 +15,7 @@
 **Approval:** operator, 2026-12-12, verbatim. The answers to the seven child-2 questions:
 "1. 5 mins 2. what's different drain URL and keychain item? pro vs cron? 3. who ask for it, most of the time probably. however can this come from cloud-reqest? 4. if we only allow cluster-down hostiger from laptop console tthen is there a chance we need to run cluster-up from slack? does cluster-fresh can damnage hostiger? 5. ... if kill is all coming from slack then probably no need. however, this can also be determined by the role. lower level need high level approval if that is the case. the question is, we want security but not over complicate process 6. same as 5. if that all comes from slack then extra apprval seems to be overkilled 7. maybe we can research this first then make the final call"
 then: "those three go with your recommendation. my cloudflare account is the free one".
-**Branch:** `k3d-manager-v1.50.0`
+**Branch:** `k3d-manager-v1.51.0`
 **Depends on:** child 1 (`docs/bugs/2026-12-12-slack-admin-child-1-console-only-teardown-and-audit.md`), landed
 **Implementer:** Luna; **Verifier:** Claude offline; live evidence by the operator
 

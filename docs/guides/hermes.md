@@ -555,6 +555,7 @@ Keychain. A successful result prints the branch ref and its commit; it never pri
 | `K3DM_HERMES_INVENTORY_ENABLED` | (enabled) | Set to `0` to disable the scheduled component inventory push |
 | `K3DM_HERMES_INVENTORY_INTERVAL_MIN` | `360` | Inventory push interval in minutes (minimum 60) |
 | `K3DM_HERMES_DOCS_DRIFT_ENABLED` | (enabled) | Set to `0` to disable the weekly docs drift digest |
+| `K3DM_HERMES_URGENT_BUGS_ENABLED` | (enabled) | Set to `0` to disable the daily Slack reminder for open P0 and P1 bugs |
 | `K3DM_HERMES_DOCS_DRIFT_THRESHOLD` | `10` | Minimum covered-path commits behind before a doc appears in the digest |
 | `K3DM_HERMES_APP_HEALTH_ENABLED` | (disabled) | Set to `1` to enable aggregate/probe health-delta sampling |
 | `K3DM_HERMES_APP_CONTEXT` | (unset) | Kubernetes context for the app-cluster service proxy |

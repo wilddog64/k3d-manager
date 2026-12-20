@@ -1,0 +1,18 @@
+2026-12-16T15:37:03.4869392Z Current runner version: '2.338.2'
+2026-12-16T15:37:03.4896378Z ##[group]Runner Image Provisioner
+2026-12-16T15:37:03.4897510Z Hosted Compute Agent
+2026-12-16T15:37:18.3909236Z Get:15 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-backports/universe amd64 Packages [31.2 kB]
+2026-12-16T15:37:18.3948205Z Get:16 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-security/main amd64 Packages [1313 kB]
+2026-12-16T15:37:18.4063827Z Get:17 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-security/main Translation-en [260 kB]
+2026-12-16T15:37:18.4101911Z Get:18 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-security/universe amd64 Packages [1291 kB]
+2026-12-16T15:37:18.4195897Z Get:19 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-security/universe Translation-en [274 kB]
+2026-12-16T15:37:18.4238165Z Get:20 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-security/restricted amd64 Packages [1979 kB]
+2026-12-16T15:37:18.4405260Z Get:21 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-security/restricted Translation-en [451 kB]
+2026-12-16T15:37:18.4481113Z Get:22 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-security/multiverse amd64 Packages [54.3 kB]
+2026-12-16T15:37:18.4520535Z Get:23 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-security/multiverse Translation-en [13.5 kB]
+2026-12-16T15:37:31.7478830Z Reading package lists...
+2026-12-16T15:37:31.7607156Z E: Failed to fetch https://packages.microsoft.com/ubuntu/24.04/prod/dists/noble/InRelease  403  Forbidden [IP: 13.107.246.40 443]
+2026-12-16T15:37:31.7608111Z E: The repository 'https://packages.microsoft.com/ubuntu/24.04/prod noble InRelease' is no longer signed.
+2026-12-16T15:37:31.7634944Z ##[error]Process completed with exit code 100.
+2026-12-16T15:37:31.7642380Z ##[end-action id=__self.__run;outcome=failure;conclusion=failure;duration_ms=14378]
+2026-12-16T15:37:31.7645910Z ##[start-action display=Install bats 1.11.0;id=__self.__run_2]

@@ -29,7 +29,8 @@ setup() {
   [ "$origin_url" = "$ORIGIN" ]
   git -C "$WORK" config user.name 'Hub promote tests'
   git -C "$WORK" config user.email 'hub-promote-tests@example.invalid'
-  mkdir -p "$WORK/bin" "$WORK/scripts" "$WORK/scripts/etc/argocd/platform-ops"
+  mkdir -p "$WORK/bin" "$WORK/scripts" "$WORK/scripts/etc/argocd/platform-ops" "$WORK/scripts/etc/machine"
+  cp "$REPO/scripts/etc/machine/deploy-paths.tsv" "$WORK/scripts/etc/machine/"
   mkdir -p "$WORK/scripts/lib/foundation/scripts/lib"
   cp "$REPO/Makefile" "$WORK/Makefile"
   cp "$REPO/bin/k3dm-require-role" "$WORK/bin/"
@@ -191,6 +192,9 @@ EOF
 }
 
 teardown() {
+  if [ -e "$HOME/.local/share/k3d-manager/repo-sync/deployed-platform-ops" ]; then
+    chmod 600 "$HOME/.local/share/k3d-manager/repo-sync/deployed-platform-ops" 2>/dev/null || true
+  fi
   [ ! -s "$BATS_TEST_TMPDIR/sudo.hit" ] || { echo 'sudo guard was hit' >&2; return 1; }
   [ ! -s "$BATS_TEST_TMPDIR/launchctl.hit" ] || { echo 'launchctl guard was hit' >&2; return 1; }
 }
@@ -336,6 +340,141 @@ _rollback_to() {
   tag_data="$(git -C "$WORK" cat-file -p FETCH_HEAD)"
   grep -Fxq 'action: rollback' <<< "$tag_data"
   grep -Fxq "new: $expected" <<< "$tag_data"
+}
+
+_install_rollback_git_wrapper() {
+  mkdir -p "$BATS_TEST_TMPDIR/rollback-git"
+  cat > "$BATS_TEST_TMPDIR/rollback-git/git" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+"$REAL_GIT_PATH" "$@"
+rc=$?
+if [[ " $* " == *" fetch "* ]]; then
+  printf 'fetch\n' >> "$FETCH_WRAPPER_CALLS"
+  if [[ "${FETCH_WRAPPER_FAIL:-0}" == 1 && " $* " == *"refs/tags/hub-promote"* ]]; then exit 44; fi
+  if [[ -n "${FETCH_WRAPPER_INJECT:-}" ]]; then
+    printf '%s\n' "$FETCH_WRAPPER_INJECT" > "$SCRATCH_REPO/.git/FETCH_HEAD"
+  else
+    : > "$SCRATCH_REPO/.git/FETCH_HEAD"
+  fi
+fi
+exit "$rc"
+EOF
+  chmod +x "$BATS_TEST_TMPDIR/rollback-git/git"
+  export FETCH_WRAPPER_CALLS="$BATS_TEST_TMPDIR/fetch-wrapper-calls"
+  : > "$FETCH_WRAPPER_CALLS"
+}
+
+_seed_abc_rollback() {
+  _prepare_promotion_history
+  local initial
+  initial="$(git -C "$WORK" rev-parse "$A_SHA^")"
+  for tag in "20261107T210001Z $initial $A_SHA" "20261107T210002Z $A_SHA $B_SHA" "20261107T210003Z $B_SHA $C_SHA"; do
+    read -r stamp prior promoted <<< "$tag"
+    git -C "$WORK" tag -a "hub-promote/$stamp" "$promoted" -m "action: promote
+old: $prior
+new: $promoted
+REF: $promoted"
+  done
+  git -C "$WORK" push -q origin 'refs/tags/hub-promote/*'
+  git --git-dir="$ORIGIN" update-ref refs/heads/deploy/hub "$C_SHA"
+}
+
+@test "rollback works while FETCH_HEAD is replaced after every fetch" {
+  _seed_abc_rollback
+  _install_rollback_git_wrapper
+  printf '20\n' > "$DATE_COUNTER"
+  PATH="$BATS_TEST_TMPDIR/rollback-git:$PATH" _run_promoter_tty promote empty rollback
+  [ "$status" -eq 0 ]
+  [ -s "$FETCH_WRAPPER_CALLS" ]
+  [ "$(git -C "$ORIGIN" rev-parse refs/heads/deploy/hub)" = "$B_SHA" ]
+}
+
+@test "rollback reads each promotion tag, not another fetch's object" {
+  _seed_abc_rollback
+  _install_rollback_git_wrapper
+  injected="$BATS_TEST_TMPDIR/injected-tag"
+  git -C "$WORK" tag -a injected "$C_SHA" -m "action: promote
+old: $A_SHA
+new: $C_SHA
+REF: $C_SHA"
+  printf '%s\t%s\n' "$(git -C "$WORK" rev-parse injected)" 'tag refs/tags/injected' > "$injected"
+  export FETCH_WRAPPER_INJECT="$(cat "$injected")"
+  PATH="$BATS_TEST_TMPDIR/rollback-git:$PATH" _run_promoter_tty promote empty rollback
+  [ -s "$FETCH_WRAPPER_CALLS" ]
+  [[ "$output" == *"$B_SHA"* ]]
+}
+
+@test "rollback refuses without changes when the tags cannot be fetched" {
+  _seed_abc_rollback
+  git -C "$WORK" fetch -q origin '+refs/tags/hub-promote/*:refs/k3dm/rollback-read/*'
+  _install_rollback_git_wrapper
+  before="$(git -C "$ORIGIN" rev-parse refs/heads/deploy/hub)"
+  before_count="$(git -C "$ORIGIN" for-each-ref refs/tags/hub-promote | wc -l | tr -d ' ')"
+  PATH="$BATS_TEST_TMPDIR/rollback-git:$PATH" FETCH_WRAPPER_FAIL=1 _run_promoter_tty promote empty rollback
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"cannot read the promotion tags from origin"* ]]
+  [ "$(git -C "$ORIGIN" rev-parse refs/heads/deploy/hub)" = "$before" ]
+  [ "$(git -C "$ORIGIN" for-each-ref refs/tags/hub-promote | wc -l | tr -d ' ')" = "$before_count" ]
+  printf '20\n' > "$DATE_COUNTER"
+  _run_promoter_tty promote empty rollback
+  [ "$status" -eq 0 ]
+  [ "$(git -C "$ORIGIN" rev-parse refs/heads/deploy/hub)" = "$B_SHA" ]
+}
+
+@test "a tag deleted on origin is not replayed from an old local copy" {
+  _seed_abc_rollback
+  git -C "$WORK" fetch -q origin '+refs/tags/hub-promote/*:refs/k3dm/rollback-read/*'
+  git --git-dir="$ORIGIN" update-ref -d refs/tags/hub-promote/20261107T210001Z
+  printf '20\n' > "$DATE_COUNTER"
+  _run_promoter_tty promote empty rollback
+  [ "$status" -eq 0 ]
+  [ "$(git -C "$WORK" for-each-ref refs/k3dm/rollback-read | wc -l | tr -d ' ')" -eq 2 ]
+  [ "$(git -C "$ORIGIN" rev-parse refs/heads/deploy/hub)" = "$B_SHA" ]
+}
+
+@test "rollback names a commit that another clone put on deploy/hub" {
+  _seed_abc_rollback
+  second_clone="$BATS_TEST_TMPDIR/second-clone"
+  "$REAL_GIT_PATH" clone -q --no-local --single-branch --branch k3d-manager-v1.43.15 "$ORIGIN" "$second_clone"
+  [[ "$second_clone/" == "$BATS_TEST_TMPDIR/"* ]]
+  [ -f "$second_clone/.git/config" ]
+  [ "$("$REAL_GIT_PATH" -C "$second_clone" remote get-url origin)" = "$ORIGIN" ]
+  "$REAL_GIT_PATH" -C "$second_clone" config user.name 'Hub promote second clone'
+  "$REAL_GIT_PATH" -C "$second_clone" config user.email 'hub-promote-second@example.invalid'
+  "$REAL_GIT_PATH" -C "$second_clone" checkout -q --detach "$C_SHA"
+  printf 'uncontained D\n' > "$second_clone/uncontained-d.txt"
+  "$REAL_GIT_PATH" -C "$second_clone" add uncontained-d.txt
+  "$REAL_GIT_PATH" -C "$second_clone" commit -qm 'uncontained D'
+  D_SHA="$("$REAL_GIT_PATH" -C "$second_clone" rev-parse HEAD)"
+  "$REAL_GIT_PATH" -C "$second_clone" push -q origin HEAD:refs/heads/deploy/hub
+  run ! git -C "$WORK" cat-file -e "$D_SHA^{commit}"
+
+  printf '20\n' > "$DATE_COUNTER"
+  _run_promoter_tty promote empty rollback
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"uncontained commits"* ]]
+  [[ "$output" == *"${D_SHA:0:7}"* ]]
+  [ "$(git -C "$ORIGIN" rev-parse refs/heads/deploy/hub)" = "$D_SHA" ]
+
+  fresh_work="$BATS_TEST_TMPDIR/fresh-work"
+  "$REAL_GIT_PATH" clone -q --no-local --single-branch --branch k3d-manager-v1.43.15 "$ORIGIN" "$fresh_work"
+  [[ "$fresh_work/" == "$BATS_TEST_TMPDIR/"* ]]
+  [ -f "$fresh_work/.git/config" ]
+  [ "$("$REAL_GIT_PATH" -C "$fresh_work" remote get-url origin)" = "$ORIGIN" ]
+  "$REAL_GIT_PATH" -C "$fresh_work" config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'
+  "$REAL_GIT_PATH" -C "$fresh_work" config user.name 'Hub promote fresh clone'
+  "$REAL_GIT_PATH" -C "$fresh_work" config user.email 'hub-promote-fresh@example.invalid'
+  "$REAL_GIT_PATH" -C "$fresh_work" checkout -q --detach "$C_SHA"
+  cp "$WORK/bin/k3dm-hub-promote" "$fresh_work/bin/k3dm-hub-promote"
+  cp "$WORK/scripts/lib/foundation/scripts/lib/system.sh" "$fresh_work/scripts/lib/foundation/scripts/lib/system.sh"
+  WORK="$fresh_work"
+  export WORK SCRATCH_REPO="$WORK"
+  run ! git -C "$WORK" cat-file -e "$D_SHA^{commit}"
+  printf '20\n' > "$DATE_COUNTER"
+  _run_promoter_tty promote empty rollback 1
+  [ "$status" -eq 0 ]
+  [ "$(git -C "$ORIGIN" rev-parse refs/heads/deploy/hub)" = "$B_SHA" ]
 }
 
 _seed_exhausted_promotion_stack() {
@@ -1669,4 +1808,159 @@ SECURITY
   [ "$status" -eq 2 ]
   [ ! -s "$CLIENT_ARGS" ]
   [[ "$output" == *'not reachable from an origin branch'*'approval p123-abcdef12'* ]]
+}
+
+_hint_marker() {
+  mkdir -p "$HOME/.local/share/k3d-manager/repo-sync"
+  printf '%s\n' "$1" > "$HOME/.local/share/k3d-manager/repo-sync/deployed-platform-ops"
+}
+
+_hint_change() {
+  local path="$1" content="${2:-changed}"
+  git -C "$WORK" checkout -q k3d-manager-v1.43.15
+  mkdir -p "$WORK/$(dirname "$path")"
+  printf '%s\n' "$content" > "$WORK/$path"
+  git -C "$WORK" add -- "$path"
+  git -C "$WORK" commit -qm "hint change $path"
+  git -C "$WORK" push -q origin HEAD:refs/heads/k3d-manager-v1.43.15
+}
+
+_hint_promote() {
+  _run_promoter_tty promote success promote k3d-manager-v1.43.15 0
+  [ "$status" -eq 0 ] || { printf '%s\n' "$output" >&2; return 1; }
+}
+
+@test "hint: a promote that changes no cluster manifests says nothing to apply" {
+  [ "$HOME" = "$BATS_TEST_TMPDIR/home" ] || false
+  old="$(git -C "$ORIGIN" rev-parse refs/heads/deploy/hub)"
+  _hint_marker "$old"
+  _hint_change docs/hint-note.md note
+  _hint_promote || false
+  [[ "$output" == *"next: nothing to apply on the cluster"* ]] || false
+  [[ "$output" != *"make platform-ops"* && "$output" != *"make appsets-reapply"* ]] || false
+}
+
+@test "hint: a platform-ops manifest change names make platform-ops and appsets-check" {
+  [ "$HOME" = "$BATS_TEST_TMPDIR/home" ] || false
+  old="$(git -C "$ORIGIN" rev-parse refs/heads/deploy/hub)"; _hint_marker "$old"
+  _hint_change scripts/etc/argocd/platform-ops/x.yaml
+  _hint_promote || false
+  [[ "$output" == *"next: make platform-ops"* && "$output" == *"platform-ops/x.yaml"* && "$output" == *"then: make appsets-check"* ]] || false
+  [[ "$output" != *"make appsets-reapply"* && "$output" != *"nothing to apply"* ]] || false
+}
+
+@test "hint: an ApplicationSet change names make appsets-reapply" {
+  [ "$HOME" = "$BATS_TEST_TMPDIR/home" ] || false
+  old="$(git -C "$ORIGIN" rev-parse refs/heads/deploy/hub)"; _hint_marker "$old"
+  _hint_change scripts/etc/argocd/applicationsets/x.yaml
+  _hint_promote || false
+  [[ "$output" == *"next: make appsets-reapply"* && "$output" == *"applicationsets/x.yaml"* && "$output" == *"then: make appsets-check"* ]] || false
+  [[ "$output" != *"next: make platform-ops"* ]] || false
+}
+
+@test "hint: an unapplied earlier platform-ops change is still named" {
+  [ "$HOME" = "$BATS_TEST_TMPDIR/home" ] || false
+  marker="$(git -C "$ORIGIN" rev-parse refs/heads/deploy/hub)"; _hint_marker "$marker"
+  _hint_change scripts/etc/argocd/platform-ops/earlier.yaml
+  _hint_promote || false
+  deployed="$(git -C "$ORIGIN" rev-parse refs/heads/deploy/hub)"
+  [ "$deployed" != "$marker" ] || false
+  git --git-dir="$ORIGIN" cat-file -e "$deployed:scripts/etc/argocd/platform-ops/earlier.yaml" || false
+  _hint_marker "$marker"
+  [ "$(cat "$HOME/.local/share/k3d-manager/repo-sync/deployed-platform-ops")" = "$marker" ] || false
+  _hint_change docs/later.md later
+  _hint_promote || false
+  [[ "$output" == *"next: make platform-ops"* && "$output" == *"since ${marker:0:7}"* && "$output" == *"platform-ops/earlier.yaml"* ]] || false
+  new="$(git -C "$ORIGIN" rev-parse refs/heads/deploy/hub)"
+  [ "$new" != "$marker" ] || false
+  _hint_marker "$new"
+  _hint_change docs/second.md second
+  _hint_promote || false
+  [[ "$output" == *"nothing to apply"* ]] || false
+}
+
+@test "hint: a failed comparison falls back to the full sequence" {
+  [ "$HOME" = "$BATS_TEST_TMPDIR/home" ] || false
+  _hint_marker 1111111111111111111111111111111111111111
+  _hint_change docs/fail.md fail
+  _hint_promote || false
+  [[ "$output" == *"could not compare"* && "$output" == *"make appsets-reapply, make appsets-check, make platform-ops"* ]] || false
+  [[ "$output" != *"nothing to apply"* ]] || false
+  [ "$(git -C "$ORIGIN" rev-parse refs/heads/deploy/hub)" = "$(git -C "$WORK" rev-parse HEAD)" ] || false
+}
+
+@test "hint: more than three changed paths are summarised" {
+  [ "$HOME" = "$BATS_TEST_TMPDIR/home" ] || false
+  old="$(git -C "$ORIGIN" rev-parse refs/heads/deploy/hub)"; _hint_marker "$old"
+  for n in 1 2 3 4 5; do _hint_change "scripts/etc/argocd/platform-ops/x$n.yaml" "$n"; done
+  _hint_promote || false
+  [[ "$output" == *"(+2 more)"* ]] || false
+}
+
+@test "hint: an unusable deploy-paths table falls back" {
+  [ "$HOME" = "$BATS_TEST_TMPDIR/home" ] || false
+  old="$(git -C "$ORIGIN" rev-parse refs/heads/deploy/hub)"; _hint_marker "$old"
+  for state in missing comment no-appsets; do
+    case "$state" in
+      missing) rm "$WORK/scripts/etc/machine/deploy-paths.tsv" ;;
+      comment) printf '# only\n' > "$WORK/scripts/etc/machine/deploy-paths.tsv" ;;
+      no-appsets) printf 'scripts/etc/argocd/platform-ops/\tplatform-ops\n' > "$WORK/scripts/etc/machine/deploy-paths.tsv" ;;
+    esac
+    _hint_change "docs/table-$state.md" "$state"
+    _hint_promote || false
+    [[ "$output" == *"could not compare"* && "$output" == *"make appsets-reapply, make appsets-check, make platform-ops"* ]] || false
+    [[ "$output" != *"nothing to apply"* ]] || false
+    cp "$REPO/scripts/etc/machine/deploy-paths.tsv" "$WORK/scripts/etc/machine/"
+  done
+}
+
+@test "hint: a bad or missing marker never compares from old" {
+  [ "$HOME" = "$BATS_TEST_TMPDIR/home" ] || false
+  _hint_marker not-a-sha; _hint_change docs/bad-marker.md bad; _hint_promote || false
+  [[ "$output" == *"could not compare marker.."* ]] || false
+  printf '%s\n\n' "$(git -C "$ORIGIN" rev-parse refs/heads/deploy/hub)" > "$HOME/.local/share/k3d-manager/repo-sync/deployed-platform-ops"
+  _hint_change docs/multiline-marker.md multiline; _hint_promote || false
+  [[ "$output" == *"could not compare marker.."* ]] || false
+  old="$(git -C "$ORIGIN" rev-parse refs/heads/deploy/hub)"; _hint_marker "$old"
+  if [ "$(id -u)" -ne 0 ]; then
+    chmod 000 "$HOME/.local/share/k3d-manager/repo-sync/deployed-platform-ops"
+    _hint_change docs/unreadable-marker.md unreadable
+    _hint_promote || false
+    [[ "$output" == *"could not compare marker.."* ]] || false
+    chmod 600 "$HOME/.local/share/k3d-manager/repo-sync/deployed-platform-ops"
+  fi
+  current="$(git -C "$ORIGIN" rev-parse refs/heads/deploy/hub)"; _hint_marker "$current"
+  _hint_change docs/no-marker.md missing
+  rm "$HOME/.local/share/k3d-manager/repo-sync/deployed-platform-ops"
+  _hint_promote || false
+  [[ "$output" == *"next: make platform-ops  (no deployed-platform-ops marker"* ]] || false
+  [[ "$output" != *"nothing to apply"* ]] || false
+}
+
+@test "hint: bootstrap names the full sequence" {
+  [ "$HOME" = "$BATS_TEST_TMPDIR/home" ] || false
+  git --git-dir="$ORIGIN" update-ref -d refs/heads/deploy/hub
+  _run_promoter_tty promote success promote HEAD 0
+  [ "$status" -eq 0 ] || false
+  [[ "$output" == *"next: bootstrap promote; run the full sequence"* ]] || false
+}
+
+@test "hint: manual-only cluster steps are named" {
+  [ "$HOME" = "$BATS_TEST_TMPDIR/home" ] || false
+  old="$(git -C "$ORIGIN" rev-parse refs/heads/deploy/hub)"; _hint_marker "$old"
+  _hint_change scripts/etc/prometheus/alertmanager.yaml.tmpl alert
+  _hint_change scripts/etc/prometheus/rules/public-endpoint-probes.yaml probes
+  _hint_change scripts/etc/observability/istio.yaml istio
+  _hint_change scripts/etc/ldap/ldap-password-rotator.yaml.tmpl ldap
+  _hint_promote || false
+  [[ "$output" == *"next: make alertmanager-config"* && "$output" == *"next: make prometheus-rules"* && "$output" == *"next: make observability"* && "$output" == *"next: make platform-ops"* && "$output" == *"then: make appsets-check"* ]] || false
+}
+
+@test "hint: hub-host changes are notes, not cluster steps" {
+  [ "$HOME" = "$BATS_TEST_TMPDIR/home" ] || false
+  old="$(git -C "$ORIGIN" rev-parse refs/heads/deploy/hub)"; _hint_marker "$old"
+  _hint_change bin/k3dm-cloud-bridge agent
+  _hint_change scripts/etc/launchd/com.k3d-manager.cleanup.plist.tmpl launchd
+  _hint_promote || false
+  [[ "$output" == *"note: hub agent code changed"* && "$output" == *"note: LaunchAgent templates changed"* && "$output" == *"next: nothing to apply on the cluster"* ]] || false
 }

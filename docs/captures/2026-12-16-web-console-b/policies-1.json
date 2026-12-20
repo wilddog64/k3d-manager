@@ -1,0 +1,43 @@
+{
+  "_capture_header": {
+    "cloudflared": "unknown",
+    "date": "2026-12-16",
+    "host": "m4-air",
+    "macOS": "26.5.2",
+    "ssh": "unknown",
+    "sshd": "unknown"
+  },
+  "errors": [],
+  "messages": [],
+  "result": [
+    {
+      "connection_rules": {
+        "rdp": {}
+      },
+      "created_at": "2026-12-17T00:27:20Z",
+      "decision": "allow",
+      "exclude": [],
+      "id": "<redacted:id>",
+      "include": [
+        {
+          "email": "<redacted:email>"
+        }
+      ],
+      "name": "wcb-capture-allow",
+      "precedence": 1,
+      "require": [],
+      "reusable": true,
+      "session_duration": "6h",
+      "uid": "<redacted:uid>",
+      "updated_at": "2026-12-17T00:27:20Z"
+    }
+  ],
+  "result_info": {
+    "count": 1,
+    "page": 1,
+    "per_page": 200,
+    "total_count": 1,
+    "total_pages": 1
+  },
+  "success": true
+}

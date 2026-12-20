@@ -2,6 +2,7 @@
 bats_require_minimum_version 1.5.0
 
 setup() {
+  load ../test_helpers
   REPO_ROOT="$(cd "${BATS_TEST_DIRNAME}/../../.." && pwd)"
   WORK="$(mktemp -d "${BATS_TEST_TMPDIR:-/tmp}/install-pytest-venv.XXXXXX")"
   SCRATCH_HOME="$WORK/home"
@@ -52,11 +53,13 @@ teardown() {
 @test "Y-N3: install target does not touch sudo, pip --user, or the real HOME" {
   export CALL_LOG
   real_home="$HOME"
+  local before
+  before="$(tree_snapshot "$real_home/.local/share/k3d-manager/pytest-venv")"
   run env -i HOME="$SCRATCH_HOME" PATH="$STUB_DIR:/usr/bin:/bin" CALL_LOG="$CALL_LOG" \
     make -C "$REPO_ROOT" install-pytest-venv || true
   run ! grep -q "sudo:" "$CALL_LOG"
   run ! grep -q -- "--user" "$CALL_LOG"
-  [ ! -e "$real_home/.local/share/k3d-manager/pytest-venv" ]
+  [ "$before" = "$(tree_snapshot "$real_home/.local/share/k3d-manager/pytest-venv")" ]
 }
 
 @test "Y-M2: make install-pytest-venv creates venv with pinned packages" {

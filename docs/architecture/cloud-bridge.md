@@ -101,6 +101,7 @@ after the declared timeout plus ten minutes.
 
 | Boundary | What crosses it | What enforces it | Source file |
 |---|---|---|---|
+| Local promote action | One commit sha from a cloud session | The bridge limit, `evaluate`, promote authority and operator approval; only the operator deploys | `bin/k3dm-cloud-bridge` |
 | Untrusted branch content | Request JSON, including action and args | Exact required fields, size cap, schema, expiry, regex validation, and consumed request ids | `bin/k3dm-cloud-bridge` |
 | Action allowlist | A request becomes one fixed webhook route and, where applicable, fixed action or Make target | `ACTION_ALLOWLIST`; unknown actions and extra or missing args are rejected | `scripts/lib/webhook/cloud_actions.py`, `bin/k3dm-cloud-bridge` |
 | Operator approval | Gated actions (`sandbox-up`, `sandbox-down`, `make-e2e`, `make-e2e-remote`, `make-e2e-sandbox`) | Interactive Slack card, first decision wins, drain by prefix (`c`), executed only from stored request, request/card expiry, single bridge instance lock (`bridge.lock`) | `scripts/lib/webhook/cloud_approval.py`, `bin/k3dm-cloud-bridge`, `workers/slack-relay/index.js` |

@@ -90,7 +90,7 @@ bounded Prometheus gauges. Three independent refresh paths, three label selector
 
 | Selector | Feeds | Metrics |
 |---|---|---|
-| `k3dm.k3d.io/cve-remediation-event=true` | CVE Auto-Patch | `cve_remediation_state`, `cve_remediation_event_info`, `cve_remediation_requested/applied_timestamp_seconds` |
+| `k3dm.k3d.io/cve-remediation-event=true` | CVE Auto-Patch | `cve_remediation_state`, `cve_remediation_event_info`, `cve_remediation_requested/applied_timestamp_seconds`, `cve_remediation_security_state` |
 | `k3dm.k3d.io/e2e-result=true` | E2E Verification | `e2e_last_run_pass`, `e2e_last_run_duration_seconds`, `e2e_last_success_timestamp_seconds`, `e2e_run_info`, `e2e_failure_info`, `e2e_failure_group_info` |
 | `k3dm.k3.io/hermes-status=true` | Hermes Status | `hermes_sensor_status`, `hermes_incident_active`, `hermes_last_poll_timestamp_seconds`, `hermes_status_check_info` |
 

@@ -76,6 +76,95 @@ def test_cancel_function_clears_real_state_record(root, monkeypatch):
     assert engine.show(card["id"])["reason"] == "cancelled"
 
 
+def test_daemon_evaluate_op_and_deadline(root):
+    deadlines = []
+
+    class Evaluator:
+        def evaluate(self, sha, deadline):
+            deadlines.append(deadline)
+            if len(sha) not in (40, 64):
+                raise hub_approval.Refused("bad_input", "invalid promotion input", "kept")
+            return {"branch": "k3d-manager-v1.45.0", "old": "a" * 40, "subject": "new",
+                    "ahead": ["bbbbbbb new"], "ahead_count": 1}
+
+    replies = session(root, [dict(op="evaluate", sha="b" * 40, branch="caller"),
+                             dict(op="evaluate"), dict(op="evaluate", sha="b" * 39),
+                             dict(op="evaluate", sha="b" * 40)], times=lambda: 100,
+                      mover_factory=lambda *_: Evaluator())
+    assert [reply["code"] for reply in replies[:3]] == ["bad_input"] * 3
+    assert replies[3]["result"] == "ok" and set(replies[3]["data"]) == {"branch", "old", "subject", "ahead", "ahead_count"}
+    assert deadlines == [110, 110]
+
+
+def test_daemon_evaluate_has_no_state_effect_and_request_positive_control(root):
+    state = d.under(root, d.ROOT + "/state")
+    observations = []
+
+    def snapshot():
+        return ({p.name: p.read_bytes() for p in state.iterdir() if p.is_file()},
+                (state / "audit.jsonl").read_bytes() if (state / "audit.jsonl").exists() else None)
+
+    class Evaluator:
+        def evaluate(self, sha, deadline):
+            before = snapshot()
+            result = {"branch": "k3d-manager-v1.45.0", "old": "a" * 40, "subject": "new",
+                      "ahead": ["bbbbbbb new"], "ahead_count": 1}
+            observations.append((before, snapshot()))
+            return result
+
+    replies = session(root, [
+        dict(op="status"), dict(op="evaluate", sha="b" * 40), dict(op="status"),
+        dict(op="request", sha="c" * 40, branch="k3d-manager-v1.45.0", channel="cli", requested_by="tester"),
+    ], mover_factory=lambda *_: Evaluator())
+    assert observations[0][0] == observations[0][1]
+    assert replies[0]["data"]["pending"] == replies[2]["data"]["pending"] == 0
+    assert replies[1]["result"] == "ok" and replies[3]["result"] == "ok"
+    assert snapshot()[0] != observations[0][0][0]
+
+
+def test_daemon_evaluate_is_unconfigured_without_totp_key(root, monkeypatch):
+    calls = []
+    monkeypatch.setattr(d, "secrets", lambda *_: (None, None))
+    replies = session(root, [dict(op="evaluate", sha="b" * 40)],
+                      mover_factory=lambda *_: calls.append(True))
+    assert replies[0]["result"] == "unknown" and replies[0]["code"] == "unconfigured"
+    assert calls == []
+
+
+def test_client_evaluate_flags_and_reply_validation(root, monkeypatch):
+    client = load("client", CLIENT)
+    path = str(root / "fixture.sock")
+    captured = []
+    monkeypatch.setattr(client, "exchange", lambda _, req: captured.append(req) or {
+        "v": 1, "result": "ok", "code": "ok", "message": "", "data": {
+            "branch": "k3d-manager-v1.45.0", "old": "a" * 40, "subject": "new",
+            "ahead": ["bbbbbbb new"], "ahead_count": 1,
+        },
+    })
+    out = io.StringIO()
+    assert client.run(["--socket", path, "evaluate", "--sha", "b" * 40], io.StringIO(), out, io.StringIO()) == 0
+    assert captured[0]["op"] == "evaluate" and captured[0]["sha"] == "b" * 40
+    good = json.loads(out.getvalue())
+    data = good["data"]
+    invalid = [
+        {k: v for k, v in data.items() if k != "subject"}, dict(data, extra=""),
+        dict(data, branch="bad"), dict(data, old="z" * 40), dict(data, subject="x\ny"),
+        dict(data, subject="x" * 121), dict(data, ahead=["bbbbbbb " + "x" * 121]),
+        dict(data, ahead=["bad"]), dict(data, ahead=["bbbbbbb x"] * 6),
+        dict(data, ahead_count=True), dict(data, ahead_count=0), dict(data, ahead_count=0, ahead=[]),
+        dict(data, ahead_count=1, ahead=["bbbbbbb x", "ccccccc y"]),
+    ]
+    for malformed in invalid:
+        assert not client.valid(dict(good, data=malformed), captured[0])
+    for malformed_reply in (dict(good, extra=""), {k: v for k, v in good.items() if k != "data"}):
+        assert not client.valid(malformed_reply, captured[0])
+
+
+def test_promote_authority_doc_describes_evaluate():
+    text = (REPO / "docs/howto/promote-authority.md").read_text(encoding="utf-8")
+    assert all(word in text for word in ("evaluate", "read-only", "10 s", "no record"))
+
+
 class EndServe(Exception):
     pass
 
@@ -1336,7 +1425,7 @@ def test_console_failure_preserves_active_host_key_and_prime_retry(root, monkeyp
     assert prime.attempts == 2 and (directory / "primed").read_text().endswith(" " + "c" * 40 + "\n")
 
 
-@pytest.mark.parametrize("operation,wait", [("promote", 240), ("status", 15)])
+@pytest.mark.parametrize("operation,wait", [("promote", 240), ("status", 15), ("evaluate", 15)])
 def test_client_timeouts_and_empty_reply(root, monkeypatch, operation, wait):
     client = load("client", REPO / "bin/k3dm-promote-client")
     path = str(root / "fixture.sock")
@@ -1371,6 +1460,8 @@ def test_client_timeouts_and_empty_reply(root, monkeypatch, operation, wait):
     cmd = ["--socket", path, operation]
     if operation == "promote":
         cmd += ["--id", "p1-1234abcd", "--sha", "a" * 40]
+    elif operation == "evaluate":
+        cmd += ["--sha", "a" * 40]
     for empty in (False, True):
         limits.clear()
         out = io.StringIO()

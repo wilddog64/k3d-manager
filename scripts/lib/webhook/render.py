@@ -124,9 +124,10 @@ def _fetch_thread_context(thread_ts, limit=20):
             data = json.loads(resp.read())
         if not data.get("ok"):
             return ""
-        lines = []
+        entries = []
         for msg in data.get("messages", []):
-            if msg.get("bot_id") or msg.get("subtype"):
+            subtype = msg.get("subtype")
+            if subtype and subtype != "bot_message":
                 continue
             text = msg.get("text", "").strip()
             if not text:
@@ -138,7 +139,23 @@ def _fetch_thread_context(thread_ts, limit=20):
             text = re.sub(r'\x1b\[[0-9;]*[mK]', '', text)
             text = re.sub(r'\n{3,}', '\n\n', text).strip()
             if text:
-                lines.append(text)
-        return "\n---\n".join(lines) if lines else ""
+                if re.match(r"^🤖?\s*Asking\s+\*?[^*\n…]+\*?…?$", text, re.IGNORECASE):
+                    continue
+                label = ("[earlier post by the k3d-manager app]"
+                         if msg.get("bot_id") or msg.get("app_id")
+                         else "[earlier message by a person]")
+                if len(text) > 2000:
+                    text = text[:2000] + "…[cut]"
+                entries.append(f"{label}\n{text}")
+        selected = []
+        total = 0
+        for entry in reversed(entries):
+            cost = len(entry) + (5 if selected else 0)
+            if total + cost > 12000:
+                break
+            selected.append(entry)
+            total += cost
+        selected.reverse()
+        return "\n---\n".join(selected) if selected else ""
     except Exception:
         return ""

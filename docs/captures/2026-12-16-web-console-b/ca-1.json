@@ -1,0 +1,12 @@
+{
+  "_capture_header": {
+    "cloudflared": "unknown",
+    "date": "2026-12-16",
+    "host": "m4-air",
+    "macOS": "26.5.2",
+    "ssh": "unknown",
+    "sshd": "unknown"
+  },
+  "algorithm": "ecdsa-sha2-nistp256",
+  "body_length": 140
+}

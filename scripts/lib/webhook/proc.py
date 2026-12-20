@@ -12,6 +12,8 @@ import signal
 import time
 from pathlib import Path
 
+_KILL_GRACE_SECONDS = 2
+
 
 def _spawn_capture_text(cmd, cwd=None, env=None, timeout=15):
     """Run cmd via os.posix_spawn and return (rc, output, timed_out).
@@ -48,10 +50,10 @@ def _spawn_capture_text(cmd, cwd=None, env=None, timeout=15):
             child_pid = _spawn(setsid=True)
         except NotImplementedError:
             child_pid = _spawn(setpgroup=0)
-        deadline = time.time() + timeout
+        deadline = time.monotonic() + timeout
         status = None
         timed_out = False
-        while time.time() < deadline:
+        while time.monotonic() < deadline:
             try:
                 waited_pid, status = os.waitpid(child_pid, os.WNOHANG)
                 if waited_pid == child_pid:
@@ -62,20 +64,42 @@ def _spawn_capture_text(cmd, cwd=None, env=None, timeout=15):
             time.sleep(0.1)
         else:
             timed_out = True
+            status = None
             try:
                 os.killpg(child_pid, signal.SIGTERM)
             except (ProcessLookupError, OSError):
                 pass
+
+            def _reap_for_grace():
+                grace_deadline = time.monotonic() + _KILL_GRACE_SECONDS
+                while time.monotonic() < grace_deadline:
+                    try:
+                        waited_pid, child_status = os.waitpid(child_pid, os.WNOHANG)
+                        if waited_pid == child_pid:
+                            return child_status
+                    except ChildProcessError:
+                        return 0
+                    time.sleep(0.1)
+                return None
+
+            status = _reap_for_grace()
             try:
-                os.waitpid(child_pid, 0)
-            except ChildProcessError:
+                os.killpg(child_pid, signal.SIGKILL)
+            except (ProcessLookupError, OSError):
                 pass
+            if status is None:
+                status = _reap_for_grace()
+            if status is None:
+                import sys as _sys
+                print(f"warning: timed-out child {child_pid} was not reaped", file=_sys.stderr)
         try:
             output = Path(_out_path).read_text(errors="replace")
         except OSError:
             output = ""
-        if status is None:
-            rc = 124 if timed_out else 1
+        if timed_out:
+            rc = 124
+        elif status is None:
+            rc = 1
         elif os.WIFEXITED(status):
             rc = os.WEXITSTATUS(status)
         elif os.WIFSIGNALED(status):

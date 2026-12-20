@@ -15,6 +15,7 @@ bitwarden-cli
 clipboard
 cloudflared
 colordiff
+coreutils
 cosign
 ctx7
 direnv

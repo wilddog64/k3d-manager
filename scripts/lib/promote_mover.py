@@ -152,8 +152,8 @@ class Mover:
                 found[fields[1]] = fields[0]
         return found
 
-    def _branches(self):
-        result = self._git(["for-each-ref", "--format=%(refname) %(objectname)", "refs/k3dm/remote/heads"])
+    def _branches(self, deadline=None):
+        result = self._git(["for-each-ref", "--format=%(refname) %(objectname)", "refs/k3dm/remote/heads"], deadline)
         candidates = []
         tips = {}
         for line in result.stdout.splitlines():
@@ -304,20 +304,17 @@ class Mover:
     def _stamp(self):
         return time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(self.clock.now()))
 
-    def move(self, id, sha, branch, authorize, deadline):
-        if not isinstance(id, str) or not ID.fullmatch(id) or not isinstance(sha, str) or not SHA.fullmatch(sha) or not isinstance(branch, str) or not BRANCH.fullmatch(branch):
-            raise hub_approval.Refused("bad_input", "invalid promotion input", "kept")
-        self._fetch(deadline)
-        self._block_witness(id, deadline)
+    def _policy(self, sha, branch, deadline):
         oldref = "refs/heads/deploy/hub"
         old = self._ls_remote([oldref], deadline).get(oldref)
         if old is None:
             raise hub_approval.Refused("deploy_moved", "deploy/hub does not exist; the first promote is the manual bootstrap in docs/howto/hub-promote.md", "kept")
         if old == sha:
             raise hub_approval.Refused("deploy_moved", "deploy/hub is at that commit but not by this approval", "kept")
-        newest, tips = self._branches()
-        if branch != newest:
+        newest, tips = self._branches(deadline)
+        if branch is not None and branch != newest:
             raise hub_approval.Refused("not_newest_branch", "{} is not the newest release branch; newest is {}".format(branch, newest), "kept")
+        branch = newest
         tip = tips[branch]
         self._contains(sha, old, deadline)
         commits, states, green = self._green_walk(branch, deadline)
@@ -325,6 +322,38 @@ class Mover:
             raise hub_approval.Refused("not_green", "no green commit in the first 20 commits", "kept")
         if green != sha:
             raise hub_approval.Refused("not_newest_green", "newest green commit is {}".format(green), "kept")
+        return old, branch, tip, commits, green
+
+    @staticmethod
+    def _clean_subject(subject):
+        return "".join(char for char in subject if ord(char) >= 0x20 and ord(char) != 0x7f)[:120]
+
+    def evaluate(self, sha, deadline):
+        if not isinstance(sha, str) or not SHA.fullmatch(sha):
+            raise hub_approval.Refused("bad_input", "invalid promotion input", "kept")
+        self._timeout(deadline, 60)
+        self._fetch(deadline)
+        old, branch, _, _, _ = self._policy(sha, None, deadline)
+        subject = self._git(["log", "-z", "-1", "--format=%s", sha], deadline).stdout.partition("\x00")[0]
+        count = int(self._git(["rev-list", "--first-parent", "--count", "{}..{}".format(old, sha)], deadline).stdout.strip())
+        records = self._git(["log", "-z", "--first-parent", "-n", "5", "--format=%H%x09%s", "{}..{}".format(old, sha)], deadline).stdout
+        ahead = []
+        parts = records.split("\x00")
+        if parts and parts[-1] == "":
+            parts.pop()
+        for record in parts:
+            commit, sep, message = record.partition("\t")
+            if sep:
+                ahead.append("{} {}".format(commit[:7], self._clean_subject(message)))
+        return {"branch": branch, "old": old, "subject": self._clean_subject(subject), "ahead": ahead, "ahead_count": count}
+
+    def move(self, id, sha, branch, authorize, deadline):
+        if not isinstance(id, str) or not ID.fullmatch(id) or not isinstance(sha, str) or not SHA.fullmatch(sha) or not isinstance(branch, str) or not BRANCH.fullmatch(branch):
+            raise hub_approval.Refused("bad_input", "invalid promotion input", "kept")
+        self._fetch(deadline)
+        self._block_witness(id, deadline)
+        old, branch, tip, commits, green = self._policy(sha, branch, deadline)
+        oldref = "refs/heads/deploy/hub"
         prefix = commits[:commits.index(sha) + 1]
         stamp = self._stamp()
         tag = "hub-promote/{}".format(stamp)

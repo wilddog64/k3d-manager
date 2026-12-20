@@ -229,6 +229,30 @@ def _run_shell(command, payload, *, python, hook, marker, stub_code=None):
     return proc
 
 
+def _within_budget(hook_ms, bare_ms, budget_ms):
+    assert len(hook_ms) == len(bare_ms)
+    assert hook_ms and bare_ms
+    assert all(value > 0 for value in bare_ms)
+    median_hook = statistics.median(hook_ms)
+    median_ratio = statistics.median(hook / bare for hook, bare in zip(hook_ms, bare_ms))
+    return median_hook < budget_ms or median_ratio < 4.0
+
+
+def test_budget_rule_follows_machine_speed():
+    assert _within_budget([25], [9.4], 40)
+    assert _within_budget([105], [35], 40)
+    assert not _within_budget([45], [9.4], 40)
+    assert not _within_budget([160], [35], 40)
+    assert _within_budget([38], [5], 40)
+    assert _within_budget([105] * 9 + [500], [35] * 10, 40)
+    with pytest.raises(AssertionError):
+        _within_budget([25], [9, 10], 40)
+    with pytest.raises(AssertionError):
+        _within_budget([], [], 40)
+    with pytest.raises(AssertionError):
+        _within_budget([25], [0], 40)
+
+
 def test_settings_templates_and_budget(tmp_path):
     templates = _templates()
     checkout, hook, home, store = _checkout(tmp_path, "budget-checkout")
@@ -269,7 +293,8 @@ def test_settings_templates_and_budget(tmp_path):
     assert "-I -S -B" in success and "-I -S -B" in failure
 
     event = _event(checkout)
-    durations = []
+    hook_durations = []
+    bare_durations = []
     override = os.environ.get("K3DM_PAPERCUT_BUDGET_MS")
     budget_ms = float(override) if override else 40.0
     if override:
@@ -277,13 +302,25 @@ def test_settings_templates_and_budget(tmp_path):
     payload = json.dumps(event).encode()
     env = {**os.environ, "HOME": str(home), "K3DM_PAPERCUT_DIR": str(store)}
     command = [os.path.realpath(sys.executable), "-I", "-S", "-B", str(hook)]
+    bare_command = [os.path.realpath(sys.executable), "-I", "-S", "-B", "-c", "pass"]
     for _ in range(10):
         start = time.monotonic()
         proc = subprocess.run(command, input=payload, capture_output=True, env=env)
-        durations.append((time.monotonic() - start) * 1000)
+        hook_durations.append((time.monotonic() - start) * 1000)
         assert proc.returncode == 0 and proc.stdout == proc.stderr == b""
+        start = time.monotonic()
+        bare_proc = subprocess.run(bare_command, input=payload, capture_output=True, env=env)
+        bare_durations.append((time.monotonic() - start) * 1000)
+        assert bare_proc.returncode == 0 and bare_proc.stdout == bare_proc.stderr == b""
     assert len(_rows(store)) == 10
-    assert statistics.median(durations) < budget_ms, durations
+    median_hook = statistics.median(hook_durations)
+    median_bare = statistics.median(bare_durations)
+    median_ratio = statistics.median(hook / bare for hook, bare in zip(hook_durations, bare_durations))
+    # agent-audit: allow assert-removed replaced by _within_budget, PT-E1 in docs/bugs/2026-12-14-papercut-hook-timing-budget-fails-on-loaded-m4.md
+    assert _within_budget(hook_durations, bare_durations, budget_ms), (
+        "hook median {:.1f} ms; bare median {:.1f} ms; median ratio {:.2f}; "
+        "hook times {}; bare times {}"
+    ).format(median_hook, median_bare, median_ratio, hook_durations, bare_durations)
     assert store.parent == checkout.parent
     assert not list(checkout.rglob("__pycache__"))
     lock = store / "papercuts.lock"

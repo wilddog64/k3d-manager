@@ -1,0 +1,31 @@
+artifact: ask-guard-rmguard-quote-luna (bin/k3dm-ask-bash rm-guard block cut-out + '"'"' quote escape)
+environment: m4 (Darwin 25.5.0), bash 5.3.20 and /bin/bash 3.2.57 via shim, outside the worker sandbox, 2026-12-16
+command: spec gates (ask_bash_scope, fix_targets, ask_kubeconfig, ask_bash_network; webhook.bats --filter k3dm-ask-bash), shellcheck, pre-fix red, 12 mutants
+rc: 0
+---
+Gates (env -i, clean PATH):
+  bash 5.3.20: 1..103 all ok; webhook filter 1..11 all ok
+  bash 3.2.57: 1..103 all ok; webhook filter 1..11 all ok
+  shellcheck -S warning bin/k3dm-ask-bash: clean
+  (worker reported 11 failures in its sandbox: loopback/OS-sandbox suites; all pass outside)
+
+Pre-fix red (HEAD bin/k3dm-ask-bash restored in place, sha256 checked after):
+  not ok P4, Q1 (N2); not ok Q2 (N3); not ok RG1, RG2, RG3, RG4 (N1); not ok RG5, RG6, RG7 (positive halves)
+  ok Q3 — invariant: pre-fix refuses every prelude; guarded by mutants q3-q5
+
+Mutants (python replace, count==1 asserted, file restored and sha256 checked after each):
+  KILLED r1 strip any block-shaped text -> RG6
+  KILLED r2 compare only the first G -> RG6
+  KILLED r3 strip every copy -> RG6
+  KILLED r4 run the cut block -> RG5
+  KILLED r5 drop the 2.1.348 form -> RG2
+  KILLED r6 unescaped dot in .claude -> RG6
+  KILLED r7 strip the block anywhere (G searched anywhere + strip anywhere) -> RG6 (line 941)
+         (first r7 attempt kept the anchored G lookup: equivalent mutant, survived; rewritten as above)
+  KILLED q1 decode line removed -> Q1
+  KILLED q2 old escape value -> Q1
+  KILLED q3 wider double-quoted segment -> Q3
+  KILLED q4 anything goes -> Q3
+  KILLED q5 half an escape -> Q3
+
+Also verified: Claude Code 2.1.349 prelude (m4 canary run 1) byte-identical to the 2.1.348 fixture; accepted by the design.

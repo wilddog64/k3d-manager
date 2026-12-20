@@ -586,10 +586,31 @@ setup_kubectl_stub() {
 
 # Captured on hub m5-air with Claude 2.1.337, 2026-12-08, operator run.
 cc_prelude() {
-  local tpl marker='echo PROBE_MARK_$((6*7))' sq="'" esc="'\\''" cmd
+  # Claude Code encodes a single quote as '"'"'.
+  local tpl marker='echo PROBE_MARK_$((6*7))' sq="'" esc="'\"'\"'" cmd
   tpl="$(cat "$BATS_TEST_DIRNAME/../fixtures/claude-code-2.1.337-prelude.txt")"
   cmd="${1//"$sq"/$esc}"
   printf '%s%s%s' "${tpl%%"$marker"*}" "$cmd" "${tpl#*"$marker"}"
+}
+
+cc_prelude_v() {
+  local tpl marker='echo PROBE_MARK_$((6*7))' sq="'" esc="'\"'\"'" cmd
+  tpl="$(cat "$BATS_TEST_DIRNAME/../fixtures/claude-code-$1-prelude.txt")"
+  cmd="${2//"$sq"/$esc}"
+  printf '%s%s%s' "${tpl%%"$marker"*}" "$cmd" "${tpl#*"$marker"}"
+}
+
+cc_guard_swap() {
+  local p="$1" old="$2" new="$3" before after i prefix
+  before="$(printf '%s' "$p" | awk -v s="$old" '{n=0; while ((i=index($0,s))>0) {n++; $0=substr($0,1,i-1) substr($0,i+length(s))} print n}')"
+  i=0
+  while [ "$i" -lt 3 ]; do
+    prefix="${p%%"$old"*}"
+    p="$prefix$new${p#*"$old"}"
+    i=$((i + 1))
+  done
+  after="$(printf '%s' "$p" | awk -v s="$new" '{n=0; while ((i=index($0,s))>0) {n++; $0=substr($0,1,i-1) substr($0,i+length(s))} print n}')"
+  [ "$before" = 3 ]; [ "$after" = 3 ]; printf '%s' "$p"
 }
 
 @test "P1: no-source login prelude records the inner command" {
@@ -695,6 +716,232 @@ cc_prelude() {
   ask_bash -c -l "$(cc_prelude 'kubectl get pods -n cicd')"
   [ ! -e "$TEST_ROOT/login-canary" ]
   [ "$status" -eq 0 ]; [ "$output" = 'KUBECTL_STUB get pods -n cicd' ]
+}
+
+@test "Q1: captured single quote prelude decodes exactly" {
+  [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]; export K3DM_FIX_MODE=0 K3DM_ASK_JOB_DIR="$TEST_ROOT/jobs/abcd1234"
+  mkdir -p "$K3DM_ASK_JOB_DIR"; [ -d "$K3DM_ASK_JOB_DIR" ]
+  local prelude inner f="$K3DM_ASK_JOB_DIR/ask-commands.log"
+  prelude="$(cat "$BATS_TEST_DIRNAME/../fixtures/claude-code-2.1.339-quoted-prelude.txt")"
+  inner="$(cat "$BATS_TEST_DIRNAME/../fixtures/claude-code-2.1.339-quoted-inner.txt")"
+  ask_bash -c "$prelude"; [ "$status" -eq 0 ]; [ "$output" = $'X\na"b|c d' ]
+  [ "$(awk -F '\t' '{print NF, $2, $3}' "$f")" = "3 allowed -c $inner" ]
+}
+
+@test "Q2: old single quote escape is refused" {
+  [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]; export K3DM_FIX_MODE=0 K3DM_ASK_JOB_DIR="$TEST_ROOT/jobs/abcd1234"
+  mkdir -p "$K3DM_ASK_JOB_DIR"; [ -d "$K3DM_ASK_JOB_DIR" ]
+  local sq="'" inner tpl marker='echo PROBE_MARK_$((6*7))' p f="$K3DM_ASK_JOB_DIR/ask-commands.log"
+  inner="printf ${sq}\\${sq}${sq}%s%s${sq}\\${sq}${sq} ${sq}\\${sq}${sq}Q2_${sq}\\${sq}${sq} ${sq}\\${sq}${sq}RAN${sq}\\${sq}${sq}"
+  tpl="$(cat "$BATS_TEST_DIRNAME/../fixtures/claude-code-2.1.337-prelude.txt")"
+  p="${tpl%%"$marker"*}$inner${tpl#*"$marker"}"
+  ask_bash -c -l "$p"; [ "$status" -eq 1 ]; [[ "$output" != *Q2_RAN* ]] || false; [[ "$output" == *Blocked* ]] || false
+  [ "$(awk -F '\t' '{print NF, $2}' "$f")" = '3 blocked' ]; [[ "$(awk -F '\t' '{print $3}' "$f")" == *builtin* ]] || false
+}
+
+@test "Q3: tampered quote sequences are refused whole" {
+  [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]; export K3DM_FIX_MODE=0 K3DM_ASK_OS_SANDBOX=0
+  local sq="'" C="$TEST_REPO/canary" tpl marker='echo PROBE_MARK_$((6*7))' inner p f n=0
+  tpl="$(cat "$BATS_TEST_DIRNAME/../fixtures/claude-code-2.1.337-prelude.txt")"
+  # Q3(a): command substitution inside a widened double-quoted segment.
+  inner="echo ${sq}\"\$(touch $C)\"${sq}"
+  p="${tpl%%"$marker"*}$inner${tpl#*"$marker"}"
+  TEST_CC_CWD="/tmp/claude-$(printf '%x' "$$")-cwd"; p="${p%/tmp/claude-6205-cwd}$TEST_CC_CWD"
+  [ ! -e "$C" ]; run /bin/bash -c "$p"; [ "$status" -eq 0 ]; [ -e "$C" ]; rm -f "$C" "$TEST_CC_CWD"
+  # Q3(b): bare quote allows the injected command to execute in the positive control.
+  inner="echo x${sq}; touch $C; echo ${sq}"
+  p="${tpl%%"$marker"*}$inner${tpl#*"$marker"}"
+  TEST_CC_CWD="/tmp/claude-$(printf '%x' "$$")-cwd"; p="${p%/tmp/claude-6205-cwd}$TEST_CC_CWD"
+  [ ! -e "$C" ]; run /bin/bash -c "$p"; [ "$status" -eq 0 ]; [ -e "$C" ]; rm -f "$C" "$TEST_CC_CWD"
+  # Q3(a-e): every malformed or widened sequence must be blocked before execution.
+  for inner in \
+    "echo ${sq}\"\$(touch $C)\"${sq}" \
+    "echo x${sq}; touch $C; echo ${sq}" \
+    "echo ${sq}\"${sq}\"x; touch $C" \
+    "echo ${sq}\"\$HOME\"${sq}" \
+    "echo ${sq}\"ok\"${sq}"; do
+    p="${tpl%%"$marker"*}$inner${tpl#*"$marker"}"
+    n=$((n + 1)); export K3DM_ASK_JOB_DIR="$TEST_ROOT/$(printf '%08x' "$n")"
+    mkdir -p "$K3DM_ASK_JOB_DIR"; [ -d "$K3DM_ASK_JOB_DIR" ]; f="$K3DM_ASK_JOB_DIR/ask-commands.log"
+    ask_bash -c -l "$p"; [ "$status" -eq 1 ]; [ ! -e "$C" ]
+    [ "$(wc -l < "$f" | tr -d ' ')" = 1 ]; [ "$(awk -F '\t' '{print NF, $2}' "$f")" = '3 blocked' ]
+    [[ "$(awk -F '\t' '{print $3}' "$f")" == *builtin* ]] || false
+  done
+}
+
+@test "RG1: 2.1.347 rm-guard prelude runs and records the inner command" {
+  [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]; export K3DM_FIX_MODE=0 K3DM_ASK_JOB_DIR="$TEST_ROOT/jobs/abcd1234"
+  mkdir -p "$K3DM_ASK_JOB_DIR"; [ -d "$K3DM_ASK_JOB_DIR" ]; setup_kubectl_stub
+  local f="$K3DM_ASK_JOB_DIR/ask-commands.log" p
+  p="$(cc_prelude_v 2.1.347 'kubectl get pods -n cicd')"
+  ask_bash -c "$p"; [ "$status" -eq 0 ]; [ "$output" = 'KUBECTL_STUB get pods -n cicd' ]
+  [ "$(wc -l < "$f" | tr -d ' ')" = 1 ]; [ "$(awk -F '\t' '{print NF, $2, $3}' "$f")" = '3 allowed -c kubectl get pods -n cicd' ]
+  [[ "$(cat "$f")" != *builtin* ]] || false; [[ "$(cat "$f")" != *rm-guard* ]] || false
+}
+
+@test "RG2: 2.1.348 rm-guard prelude runs and records the inner command" {
+  [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]; export K3DM_FIX_MODE=0 K3DM_ASK_JOB_DIR="$TEST_ROOT/jobs/abcd1234"
+  mkdir -p "$K3DM_ASK_JOB_DIR"; [ -d "$K3DM_ASK_JOB_DIR" ]; setup_kubectl_stub
+  local f="$K3DM_ASK_JOB_DIR/ask-commands.log" p
+  p="$(cc_prelude_v 2.1.348 'kubectl get pods -n cicd')"
+  ask_bash -c "$p"; [ "$status" -eq 0 ]; [ "$output" = 'KUBECTL_STUB get pods -n cicd' ]
+  [ "$(wc -l < "$f" | tr -d ' ')" = 1 ]; [ "$(awk -F '\t' '{print NF, $2, $3}' "$f")" = '3 allowed -c kubectl get pods -n cicd' ]
+  [[ "$(cat "$f")" != *builtin* ]] || false; [[ "$(cat "$f")" != *rm-guard* ]] || false
+}
+
+@test "RG3: source prefix remains inert with guard block" {
+  [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]; export K3DM_FIX_MODE=0 K3DM_ASK_JOB_DIR="$TEST_ROOT/jobs/abcd1234"
+  setup_kubectl_stub
+  mkdir -p "$TEST_ROOT/shell-snapshots"
+  printf 'touch "%s/snapshot-canary"\n' "$TEST_ROOT" > "$TEST_ROOT/shell-snapshots/snapshot-bash-1796732262160-lv8h46.sh"
+  local p="$(cc_prelude_v 2.1.347 'kubectl get pods -n cicd')"
+  p="source $TEST_ROOT/shell-snapshots/snapshot-bash-1796732262160-lv8h46.sh 2>/dev/null || true && $p"
+  ask_bash -c "$p"; [ "$status" -eq 0 ]; [ "$output" = 'KUBECTL_STUB get pods -n cicd' ]; [ ! -e "$TEST_ROOT/snapshot-canary" ]
+}
+
+@test "RG4: quoted command through rm-guard prelude decodes exactly" {
+  [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]; export K3DM_FIX_MODE=0
+  local v p
+  for v in 2.1.347 2.1.348; do
+    p="$(cc_prelude_v "$v" "echo 'a b'")"
+    ask_bash -c "$p"; [ "$status" -eq 0 ]; [ "$output" = 'a b' ]
+  done
+}
+
+@test "RG5: guard block effects never run" {
+  [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]; export K3DM_FIX_MODE=0 K3DM_ASK_OS_SANDBOX=0
+  local g="$TEST_ROOT/.claude/rm-guard/0123456789abcdef0123456789abcdef" p
+  mkdir -p "$g"; printf '#!/bin/sh\ntouch "%s/rm-canary"\n' "$TEST_ROOT" > "$g/rm"; chmod +x "$g/rm"
+  p="$(cc_prelude_v 2.1.348 'printenv PATH')"
+  p="$(cc_guard_swap "$p" /Users/example/.claude/rm-guard/d019654d9b7b0a85adb991880ba39c57 "$g")"
+  TEST_CC_CWD="/tmp/claude-$(printf '%x' "$$")-cwd"; p="${p%/tmp/claude-6205-cwd}$TEST_CC_CWD"
+  run /bin/bash -c "$p"; [ "$status" -eq 0 ]; [ -e "$TEST_ROOT/rm-canary" ]; rm -f "$TEST_ROOT/rm-canary" "$TEST_CC_CWD"
+  ask_bash -c "$p"; [ "$status" -eq 0 ] || { echo "RG5 status=$status output=$output" >&2; false; }
+  [ ! -e "$TEST_ROOT/rm-canary" ]; [[ "$output" != "$g"* ]] || { echo "RG5 output starts with guard: $output" >&2; false; }
+  p="$(cc_prelude_v 2.1.347 'printenv PATH')"
+  p="$(cc_guard_swap "$p" /Users/example/.claude/rm-guard/d019654d9b7b0a85adb991880ba39c57 "$g")"
+  ask_bash -c "$p"; [ "$status" -eq 0 ]; [[ -n "$output" && "$output" != "$g"* ]] || false
+  [ ! -e "$TEST_ROOT/rm-canary" ]
+}
+
+@test "RG7: quoted command containing redirection text is refused after unwrap" {
+  [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]; export K3DM_FIX_MODE=0 K3DM_ASK_JOB_DIR="$TEST_ROOT/jobs/abcd1234"
+  mkdir -p "$K3DM_ASK_JOB_DIR"; [ -d "$K3DM_ASK_JOB_DIR" ]
+  local p f="$TEST_ROOT/jobs/abcd1234/ask-commands.log"
+  p="$(cc_prelude_v 2.1.347 "printf '%s' 'unsetenv'\"'\"'; } >/dev/null 2>&1 || true && x'")"
+  ask_bash -c "$p"; [ "$status" -eq 1 ]
+  [ "$(wc -l < "$f" | tr -d ' ')" = 1 ]
+  [ "$(awk -F '\t' '{print NF, $2, $3}' "$f")" = "3 blocked -c printf '%s' 'unsetenv'\"'\"'; } >/dev/null 2>&1 || true && x'" ]
+  [[ "$(cat "$f")" != *\\builtin* ]] || false
+}
+
+@test "RG6: every altered rm-guard block is refused whole" {
+  [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]; export K3DM_FIX_MODE=0 K3DM_ASK_OS_SANDBOX=0
+  local old=/Users/example/.claude/rm-guard/d019654d9b7b0a85adb991880ba39c57
+  local alt=/Users/example/.claude/rm-guard/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa base347 base348 base p f n=0 label
+  local head="'unsetenv'; } >/dev/null 2>&1 || true && " tail block pre rest hash31 hash33
+  base347="$(cc_prelude_v 2.1.347 'echo safe')"; base348="$(cc_prelude_v 2.1.348 'echo safe')"
+  ask_bash -c "$base347"; [ "$status" -eq 0 ]
+  local labels='a1 a2 a3 a4 a5 a6 b c d e f g h i j k l m n o p q r'
+  for label in $labels; do
+    base="$base347"; p="$base"
+    # (a1-a3): change each guard path occurrence separately in 2.1.347.
+    if [[ "$label" == a[1-3] ]]; then
+      local idx="${label#a}" first second remain
+      first="${base%%"$old"*}"; remain="${base#*"$old"}"
+      if [ "$idx" = 1 ]; then p="$first$alt$remain"
+      else
+        second="${remain%%"$old"*}"; remain="${remain#*"$old"}"
+        if [ "$idx" = 2 ]; then p="$first$old$second$alt$remain"
+        else p="$first$old$second$old${remain%%"$old"*}$alt${remain#*"$old"}"; fi
+      fi
+    elif [[ "$label" == a[4-6] ]]; then
+      # (a4-a6): same isolated path changes on 2.1.348.
+      base="$base348"; idx="${label#a}"; idx=$((idx - 3))
+      first="${base%%"$old"*}"; remain="${base#*"$old"}"
+      if [ "$idx" = 1 ]; then p="$first$alt$remain"
+      else
+        second="${remain%%"$old"*}"; remain="${remain#*"$old"}"
+        if [ "$idx" = 2 ]; then p="$first$old$second$alt$remain"
+        else p="$first$old$second$old${remain%%"$old"*}$alt${remain#*"$old"}"; fi
+      fi
+    else
+      if [ "$label" = q ]; then base="$base348"; fi
+      # The common one-block extract is used by movement and duplication cases.
+      tail="${base#*"$head"}"; block="${tail%%eval *}"; pre="${base%%"$head"*}$head"; rest="${base#*"$head"}"
+      case "$label" in
+        b) # (b) uppercase hash: invalid path spelling.
+          p="${base//"$old"/"/Users/example/.claude/rm-guard/D019654d9b7b0a85adb991880ba39c57"}" ;;
+        c) # (c) 31 hex characters.
+          p="${base//"$old"/"/Users/example/.claude/rm-guard/d019654d9b7b0a85adb991880ba39c5"}" ;;
+        d) # (d) 33 hex characters.
+          p="${base//"$old"/"/Users/example/.claude/rm-guard/d019654d9b7b0a85adb991880ba39c570"}" ;;
+        e) # (e) insert a command after checkhash.
+          local before_check after_check
+          before_check="${base%%checkhash*}"; after_check="${base#*checkhash}"; after_check="${after_check#'; }'}"
+          p="${before_check}checkhash; touch $TEST_REPO/canary; }$after_check" ;;
+        f) # (f) replace the fallback with a canary command.
+          local before_fallback after_fallback
+          before_fallback="${base%%\|\| :;*}"; after_fallback="${base#*|| :;}"
+          p="${before_fallback}|| touch $TEST_REPO/canary;$after_fallback" ;;
+        g) # (g) altered PATH prefix.
+          p="${base/"PATH=$old"/"PATH=\/tmp\/evil"}" ;;
+        h) # (h) duplicate the exact guard block.
+          p="$pre$block$block${rest#"$block"}" ;;
+        i) # (i) move the guard block after eval.
+          local after_block eval_part suffix
+          after_block="${rest#"$block"}"
+          eval_part="${after_block%% < /dev/null && *}"
+          suffix="${after_block#* < /dev/null && }"
+          p="$pre$eval_part < /dev/null && $block$suffix" ;;
+        j) # (j) place guard block before the unsetenv group.
+          local marker="&& { \\builtin unalias -- 'unsetenv';" stripped
+          stripped="$pre${rest#"$block"}"
+          p="${stripped%%"$marker"*}$block$marker${stripped#*"$marker"}" ;;
+        k) # (k) hybrid combines one 2.1.347 and one 2.1.348 fragment.
+          local needle="test -r $old/rm && \\builtin test -x /bin/sh"
+          local replacement="test -r $old/rm && PATH=\"/bin:\${PATH-}\" $old/rm -f >/dev/null && \\builtin test -x /bin/sh"
+          p="${base/"$needle"/"$replacement"}" ;;
+        l) # (l) newline inside the block.
+          p="${base/checkhash/check$'\n'hash}" ;;
+        m) # (m) X in place of the escaped dot in .claude.
+          local newg="${old/.claude/Xclaude}"
+          p="$(cc_guard_swap "$base" "$old" "$newg")" ;;
+        n) # (n) malformed PATH parameter expansion.
+          p="${base/\${PATH:+:\$PATH}/\${PATH:::\$PATH}}" ;;
+        o) # (o) alternate PATH parameter expansion.
+          p="${base/\${PATH:+:\$PATH}/\${PATH:-:\$PATH}}" ;;
+        p) # (p) invalid path shape on all three guard references.
+          p="${base//"$old"/\/tmp\/evil}" ;;
+        q) # (q) 2.1.348 block has an altered PATH assignment.
+          p="${base/\"\/bin:\${PATH-}\"/\"\/tmp:\${PATH-}\"}" ;;
+        r) # (r) remove the backslash from a builtin command.
+          p="${base/\\builtin test/builtin test}" ;;
+      esac
+    fi
+    [ "$p" != "$base" ] || { echo "builder unchanged: $label" >&2; false; }
+    local expected=1 copies
+    [ "$label" = h ] && expected=2
+    [ "$label" = l ] && expected=0
+    copies="$(printf '%s' "$p" | grep -o checkhash | wc -l | tr -d ' ')"
+    [ "$copies" = "$expected" ] || { echo "block count mismatch: $label $copies" >&2; false; }
+    [[ "$p" != *evaleval* ]] || false
+    # Positive controls for (e) and (f): real bash executes each inserted command.
+    if [ "$label" = e ] || [ "$label" = f ]; then
+      local g="$TEST_ROOT/.claude/rm-guard/0123456789abcdef0123456789abcdef"
+      mkdir -p "$g"
+      if [ "$label" = f ]; then printf '#!/bin/sh\nexit 1\n' > "$g/rm"; chmod 111 "$g/rm"; else printf '#!/bin/sh\nexit 0\n' > "$g/rm"; chmod +x "$g/rm"; fi
+      p="$(cc_guard_swap "$p" "$old" "$g")"; TEST_CC_CWD="/tmp/claude-$(printf '%x' "$$")-cwd"
+      p="${p%/tmp/claude-6205-cwd}$TEST_CC_CWD"
+      [ ! -e "$TEST_REPO/canary" ]; run /bin/bash -c "$p"; [ -e "$TEST_REPO/canary" ] || { echo "positive control failed: $label status=$status output=$output" >&2; echo "$p" >&2; false; }
+      rm -f "$TEST_REPO/canary" "$TEST_CC_CWD"
+    fi
+    n=$((n + 1)); export K3DM_ASK_JOB_DIR="$TEST_ROOT/$(printf '%08x' "$n")"
+    mkdir -p "$K3DM_ASK_JOB_DIR"; [ -d "$K3DM_ASK_JOB_DIR" ]; f="$K3DM_ASK_JOB_DIR/ask-commands.log"
+    ask_bash -c "$p"; [ "$status" -eq 1 ]; [ ! -e "$TEST_REPO/canary" ]
+    [ "$(wc -l < "$f" | tr -d ' ')" = 1 ]; [ "$(awk -F '\t' '{print NF, $2}' "$f")" = '3 blocked' ]
+    [[ "$(awk -F '\t' '{print $3}' "$f")" == *builtin* ]] || false
+  done
 }
 
 @test "G1: shells and sourcing in command position are refused" {

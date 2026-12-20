@@ -11,8 +11,8 @@ Which of these steps need the operator, and which do not, is in [`operator-atten
 | # | Stage | Who | Sees | Produces | Catches |
 |---|---|---|---|---|---|
 | 1 | Spec with `## Acceptance` | Claude writes; operator approves intent | the bug, the code | `must` / `must_not` / `evidence` / `interface`, mutants | vague "fixed" criteria |
-| 2 | Spec review | Neon (low risk); Fable **and** Astra blind (medium/high risk; Carbon optional extra; Argon + Fable until 2026-11-18) | spec + code, not each other | findings with file:line | contradictions, missing contract readers |
-| 3 | Implementation | dispatched worker (Codex, Sol, agy) in a worktree | spec + code | uncommitted diff + full gate output | — (stops on a spec contradiction) |
+| 2 | Spec review | Neon (low risk); Fable **and** Astra blind (medium/high risk) | spec + code, not each other | findings with file:line | contradictions, missing contract readers |
+| 3 | Implementation | dispatched worker (Luna via codex) in a worktree | spec + code | uncommitted diff + full gate output | — (stops on a spec contradiction) |
 | 4 | Gate rerun | Claude, outside the worker sandbox | the diff | `make test`, `make test-pytest`, targeted suites | sandbox-only reds and sandbox-only greens |
 | 5 | Pre-fix red | Claude | new tests + old code | which tests fail before the fix | tests that cannot fail |
 | 6 | Independent verifier | a separate agent | **Acceptance block only** — never the diff or the worker's report | its own tests, mutant results, every error | a fix that passes its own tests but not the contract |
@@ -47,19 +47,52 @@ Which of these steps need the operator, and which do not, is in [`operator-atten
 - **Live evidence is never Gemini's.** It is recorded by the operator or by Claude, on the real system, with host, date,
   commit and scenario.
 
+## Spec review loop: from draft to dispatch
+
+The steps a spec goes through before a worker may build it (operator, 2026-12-15: "next review just go to fable/neo and
+send intents back to me. this does not need to ask approval").
+
+1. **Write.** Claude, or a writer agent briefed by Claude, writes the spec in `docs/plans/` or `docs/bugs/`. A policy
+   choice found while writing is not guessed: it goes under `## Open questions for the operator` with code facts
+   (file:line) and a recommendation ([policy questions](rules.md#policy-questions)). Outside behaviour the fix relies
+   on is captured read-only first ([prove external behaviour](rules.md#prove-external-behaviour)); a capture that needs
+   a live system or a credential is run by the operator, or by Claude with the operator's go.
+2. **Review, unasked.** Claude starts the blind reviews without asking. A brief `docs/plans/review-<date>-<topic>.md`
+   (status, reviewers, approval words, the questions, files, rules, output format) goes to:
+   - Neon: `bin/k3dm-codex-dispatch start --spec <brief> --slug review-<topic>-neon --agent agy --model
+     gemini-4-neon-medium`, then `link --role review --parent <future build slug>` at once, so the row can be closed and
+     never blocks a later dispatch on the same files;
+   - Fable: an agent with `model: fable`, told not to read other reviews, `memory-bank/` or `docs/assets/`.
+
+   **When Claude's weekly quota is at 70% or more, reviews are Neon only** until the reset, unless the operator asks
+   for Fable (operator, 2026-12-15: "we probably need to reduce fable review for a bit").
+3. **Keep the reviews.** Each finished review is saved word for word as
+   `docs/assets/<date>-<topic>-<reviewer>-review.md`, and the Neon row is closed (`close --yes`).
+4. **Fold.** Every finding is either fixed or rejected with a one-line reason, in a `## Reviews (<date>)` section of the
+   spec. Claude checks the reviewers' file:line claims before folding; an operator answer already recorded is kept
+   verbatim. A large fold may go to a writer agent with the spec, both review files and the operator's answers.
+5. **Ask.** Claude brings the operator the open questions and then the intents. Questions are asked one at a time when
+   the operator asks for that, each with code facts first and a recommendation; answers are recorded verbatim in the
+   spec (`ANSWERED ... (operator, <date>: "<words>")`). A dramatic change after intents were approved sends the intents
+   back again.
+6. **Re-review if the design moved.** An answer that changes the design (a new evidence source, a new component) gets
+   one more Neon pass before dispatch; a fold that only fixes findings does not.
+7. **Dispatch** once `**Intent approved:**` carries the operator's date (`scripts/lib/spec_intent.py` refuses otherwise).
+
+While a hub promote is pending, spec edits are committed but not pushed: every push restarts CI on the branch tip the
+operator is about to promote ([freeze before promote](rules.md#hub-reads-deploy-hub)).
+
 ## Model tiering
 
-| Role | Default | Escalate to |
-|---|---|---|
-| Implementation | Codex / Sol via `make codex-dispatch` | — |
-| Spec and diff review | Neon (`gemini-4-neon-medium` via agy, read-only; Argon until 2026-12-01) | Fable, for high-risk land calls or a blocker Claude and Neon disagree on |
-| Independent verifier | Sonnet | Opus when mutant hunting matters |
-| Live check | operator or Claude | — |
+| Role | Default | Vendor / runner | Escalate to |
+|---|---|---|---|
+| Implementation | Luna | OpenAI `gpt-6-luna` via `bin/k3dm-codex-dispatch` | — |
+| Blind review | Fable (Anthropic), Neon (Google), Astra (OpenAI), Copilot (GitHub) | Neon `gemini-4-neon-medium` via agy; Astra `gpt-6.3-astra`; Fable via Claude; Copilot on release PRs only | — |
+| Independent verifier | Sonnet | Anthropic | Opus when mutant hunting matters |
+| Live check | operator or Claude | — | — |
 
-Argon draws on a separate Gemini quota; Fable reviews were the largest extra Claude-quota cost in the week of
-2026-11-12. Whether Argon-first loses review quality is being measured, not assumed:
-[`../reviews/reviewer-trial-fable-vs-argon.md`](../reviews/reviewer-trial-fable-vs-argon.md) logs every blind pair and
-scores each finding as confirmed, refuted, unverified or style. Judgement after about six pairs or at v1.45.0 grooming.
+Argon was retired on 2026-12-01. The trial log
+(`../reviews/reviewer-trial-fable-vs-argon.md`) is kept as history.
 
 ## Worked example: hub-promote containment (2026-11-15)
 

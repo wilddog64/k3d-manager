@@ -89,6 +89,8 @@ plus status after reboot, on the actual hub.
 
 The socket admits the operator UID, including malware running as that user. A stalled connection can occupy the serial
 daemon for ten seconds and a promotion for about 220 seconds. After client exit 75 consult show and retry.
+The read-only `evaluate` operation needs no approval, runs the same policy as a promote, holds the daemon for at most 10 s,
+and writes no record. The cloud bridge uses it before it files a request.
 The Worker signs the record ID, nonce, approver, check, TOTP and time. A captured approval cannot be retargeted.
 Replaying a signed wrong code can exhaust attempts on its record. A successful replay is refused once approved.
 A forged unsigned deny can stop a promotion. The Worker asserts the Slack identity. Loss of either relay key

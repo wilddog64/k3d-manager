@@ -616,6 +616,59 @@ def test_rootd_readback_profile_tables(rootd_fixture, profile):
         assert not driver._readback(profile, data.replace('authorizedprincipalscommand none', 'authorizedprincipalscommand evil'))
 
 
+# Real `sshd -T` output captured read-only on m4 (macOS 27.3, OpenSSH_10.6p1), 2026-12-18, from the c8 config with
+# `AuthorizedKeysFile none`: this OpenSSH omits that line. Paths are `<root>`, the login is `<login>`.
+SSHD_T_10_6 = Path(__file__).resolve().parents[1] / 'fixtures' / 'sshd-T-openssh-10.6p1-c8.txt'
+
+
+def _sshd_t_10_6(driver):
+    data = SSHD_T_10_6.read_text().replace('<root>', str(driver.root)).replace('<login>', 'tester')
+    assert str(driver.root) in data and 'authorizedkeysfile' not in data.lower()
+    return data
+
+
+def test_rootd_readback_accepts_openssh_10_6_omitting_authorizedkeysfile_none(rootd_fixture):
+    driver, _ = rootd_fixture
+    assert driver._readback('c8', _sshd_t_10_6(driver))
+
+
+def test_rootd_readback_still_rejects_an_authorizedkeysfile_that_is_not_none(rootd_fixture):
+    driver, _ = rootd_fixture
+    data = _sshd_t_10_6(driver)
+    assert driver._readback('c8', data)
+    assert not driver._readback('c8', data + '\nAuthorizedKeysFile .ssh/authorized_keys .ssh/authorized_keys2')
+    assert not driver._readback('c8', data + '\nAuthorizedKeysFile /x/keys')
+
+
+def test_rootd_readback_missing_authorizedkeysfile_fails_when_a_path_is_expected(rootd_fixture):
+    driver, _ = rootd_fixture
+    c7 = _readback_fixture(driver, 'c7')
+    assert driver._readback('c7', c7)
+    assert not driver._readback('c7', '\n'.join(line for line in c7.splitlines() if not line.startswith('authorizedkeysfile ')))
+
+
+def test_requests_continue_after_the_root_drivers_sequence(capture):
+    first, second = capture
+    (second / 'seq').write_text('29\n')
+    assert not (first / 'req').exists() or not list((first / 'req').iterdir())
+    assert capture_requests.submit('up-c8') == 30
+    assert sorted(p.name for p in (first / 'req').iterdir()) == ['0030-up-c8']
+
+
+def test_requests_without_a_root_sequence_start_at_one(capture):
+    first, second = capture
+    assert not (second / 'seq').exists()
+    assert capture_requests.submit('up-c8') == 1
+
+
+def test_requests_refuse_an_unreadable_root_sequence(capture):
+    first, second = capture
+    (second / 'seq').write_text('not a number\n')
+    with pytest.raises(isolation.Refused):
+        capture_requests.submit('up-c8')
+    assert not (first / 'req').exists() or not list((first / 'req').iterdir())
+
+
 def test_rootd_scratch_path_and_mode(rootd_fixture):
     driver, _ = rootd_fixture
     driver.open_scratch()

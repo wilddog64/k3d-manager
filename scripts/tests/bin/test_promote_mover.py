@@ -75,6 +75,162 @@ def mover(repo, api=None):
     return promote_mover.Mover(str(repo["origin"]), "owner/repo", api or Api(), "", str(repo["mirror"]), Clock(), git=repo["git"])
 
 
+def test_evaluate_newest_green_returns_branch_and_card_facts(repo):
+    result = mover(repo).evaluate(repo["new"], time.monotonic() + 30)
+    assert set(result) == {"branch", "old", "subject", "ahead", "ahead_count"}
+    assert result == {
+        "branch": "k3d-manager-v1.45.0", "old": repo["old"], "subject": "new",
+        "ahead": [repo["new"][:7] + " new"], "ahead_count": 1,
+    }
+
+
+def test_evaluate_changes_no_refs_or_pushes_and_move_positive_control(repo):
+    instance = mover(repo)
+    recorded = []
+    git_call = instance._git
+
+    def record(args, *positional, **named):
+        recorded.append(list(args))
+        return git_call(args, *positional, **named)
+
+    instance._git = record
+    instance.evaluate(repo["new"], time.monotonic() + 30)
+
+    def refs(path):
+        return git(repo["git"], path, "for-each-ref", "--format=%(refname) %(objectname)", "refs")
+
+    before = (refs(repo["origin"]), refs(repo["mirror"]))
+    recorded.clear()
+    instance.evaluate(repo["new"], time.monotonic() + 30)
+    after = (refs(repo["origin"]), refs(repo["mirror"]))
+    assert before == after
+    assert not {call[0] for call in recorded}.intersection({"push", "mktag", "update-ref", "tag"})
+
+    moved = mover(repo)
+    move_calls = []
+    move_git = moved._git
+
+    def record_move(args, *positional, **named):
+        move_calls.append(list(args))
+        return move_git(args, *positional, **named)
+
+    moved._git = record_move
+    moved.move("p1-1234abcd", repo["new"], "k3d-manager-v1.45.0", lambda _: None, time.monotonic() + 120)
+    verbs = {call[0] for call in move_calls}
+    assert {"push", "mktag", "update-ref"}.issubset(verbs)
+
+
+def test_evaluate_cleans_subjects_and_limits_ahead(repo):
+    git(repo["git"], repo["work"], "checkout", "-q", "main")
+    first = commit_file(repo, "control", "1\n", "bad\t\x1b" + "x" * 200)
+    tree = git(repo["git"], repo["work"], "write-tree")
+    parent = git(repo["git"], repo["work"], "rev-parse", "HEAD")
+    raw_data = "tree {}\nparent {}\nauthor Test <test@example.invalid> 1700000000 +0000\ncommitter Test <test@example.invalid> 1700000000 +0000\n\nraw\rcarriage\n".format(tree, parent)
+    raw_cr = git(repo["git"], repo["work"], "hash-object", "-t", "commit", "-w", "--stdin", input_text=raw_data)
+    raw_object = subprocess.run([repo["git"], "-c", "core.hooksPath=/dev/null", "cat-file", "commit", raw_cr],
+                                cwd=repo["work"], capture_output=True, check=True).stdout
+    assert b"raw\rcarriage" in raw_object
+    git(repo["git"], repo["work"], "update-ref", "HEAD", raw_cr)
+    git(repo["git"], repo["work"], "reset", "--hard", raw_cr)
+    for index in range(3):
+        message = "bad\t\x1b" + "x" * 200 if index == 2 else "ahead {}".format(index)
+        tip = commit_file(repo, "ahead-{}".format(index), "{}\n".format(index), message)
+    git(repo["git"], repo["work"], "push", "-q", str(repo["origin"]), tip + ":refs/heads/k3d-manager-v1.45.0")
+
+    result = mover(repo).evaluate(tip, time.monotonic() + 30)
+    assert len(result["subject"]) <= 120
+    assert all(ord(char) >= 0x20 and ord(char) != 0x7f for char in result["subject"])
+    assert result["ahead_count"] == 6 and len(result["ahead"]) == 5
+    assert result["subject"] == "bad" + "x" * 117
+    control_line = next(line for line in result["ahead"] if first[:7] in line)
+    assert "\t" not in control_line and "\x1b" not in control_line and len(control_line.split(" ", 1)[1]) <= 120
+
+
+def test_evaluate_respects_deadline_before_fetch(repo, monkeypatch):
+    instance = promote_mover.Mover(
+        str(repo["origin"]), "owner/repo", Api(), "", str(repo["mirror"]), Clock(),
+        monotonic=lambda: 11, git=repo["git"],
+    )
+    monkeypatch.setattr(instance, "_fetch", lambda *_: pytest.fail("fetch after deadline"))
+    with pytest.raises(hub_approval.Unknown, match="deadline"):
+        instance.evaluate(repo["new"], 10)
+
+    instance = mover(repo)
+    deadlines = []
+    original = instance._git
+
+    def record(args, *positional, **kwargs):
+        deadlines.append(positional[0] if positional else kwargs.get("deadline"))
+        return original(args, *positional, **kwargs)
+
+    monkeypatch.setattr(instance, "_git", record)
+    instance.evaluate(repo["new"], time.monotonic() + 30)
+    assert deadlines and all(value is not None for value in deadlines)
+
+
+@pytest.mark.parametrize("case, expected", [
+    ("older_green", "not_newest_green"), ("no_green", "not_green"),
+    ("uncontained", "not_contained"), ("deployed", "deploy_moved"),
+    ("missing_deploy", "deploy_moved"), ("missing_branch", "not_newest_branch"),
+])
+def test_evaluate_refusals_match_move(repo, case, expected):
+    sha = repo["new"]
+    api = Api()
+    branch = "k3d-manager-v1.45.0"
+    expected_message = None
+    if case == "older_green":
+        git(repo["git"], repo["work"], "checkout", "-q", "main")
+        tip = commit_file(repo, "later", "later\n", "later green")
+        expected_message = "newest green commit is {}".format(tip)
+        git(repo["git"], repo["work"], "push", "-q", str(repo["origin"]), tip + ":refs/heads/" + branch)
+    elif case == "no_green":
+        class NoGreen(Api):
+            def get_all(self, path, list_key, budget):
+                budget()
+                return 200, []
+        api = NoGreen()
+    elif case == "uncontained":
+        _, sha, _ = _squash_fixture(repo)
+        api = ScriptedApi(pulls=[])
+    elif case == "deployed":
+        sha = repo["old"]
+    elif case == "missing_deploy":
+        git(repo["git"], repo["origin"], "update-ref", "-d", "refs/heads/deploy/hub")
+    elif case == "missing_branch":
+        git(repo["git"], repo["origin"], "update-ref", "-d", "refs/heads/" + branch)
+
+    instance = mover(repo, api)
+    errors = []
+    for operation in (
+        lambda: instance.evaluate(sha, time.monotonic() + 30),
+        lambda: instance.move("p1-1234abcd", sha, branch,
+                              lambda *_: pytest.fail("refusal authorized"), time.monotonic() + 30),
+    ):
+        with pytest.raises(hub_approval.Refused) as error:
+            operation()
+        errors.append((error.value.code, error.value.message, error.value.approval))
+    assert errors[0] == errors[1]
+    assert errors[0][0] == expected
+    if expected_message:
+        assert errors[0][1] == expected_message
+
+
+def test_move_and_evaluate_share_one_policy(repo, monkeypatch):
+    def refuse(*_):
+        raise hub_approval.Refused("not_green", "fixture refusal", "kept")
+
+    monkeypatch.setattr(promote_mover.Mover, "_policy", refuse)
+    instance = mover(repo)
+    for operation in (
+        lambda: instance.evaluate(repo["new"], time.monotonic() + 30),
+        lambda: instance.move("p1-1234abcd", repo["new"], "k3d-manager-v1.45.0",
+                              lambda *_: pytest.fail("authorization called"), time.monotonic() + 30),
+    ):
+        with pytest.raises(hub_approval.Refused, match="fixture refusal") as error:
+            operation()
+        assert error.value.code == "not_green" and error.value.approval == "kept"
+
+
 def approved_engine(repo, tmp_path):
     state = tmp_path / "state"
     state.mkdir(mode=0o700, parents=True)

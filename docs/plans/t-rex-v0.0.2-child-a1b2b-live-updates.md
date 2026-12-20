@@ -1,7 +1,6 @@
 # t-rex v0.0.2 child A1b-2b - live screen updates (SPLIT, rev 8)
 
 **Status:** SPLIT - 2026-12-12 (rev 8). History: rev 3.3 was cut into two children, then rev 6/7 into 2b-1a and 2b-1b; after Astra's rev 7 review (B1 to B4) the coordinator ruled one reporter per attachment, and the work is now three children below. This file is a pointer and history.
-**Waiting on:** operator decision
 **Parent:** [`t-rex-v0.0.2-panes.md`](t-rex-v0.0.2-panes.md)
 **Split from:** [`t-rex-v0.0.2-child-a1b2-live-updates.md`](t-rex-v0.0.2-child-a1b2-live-updates.md) (SPLIT; history). Sibling that landed first: [`t-rex-v0.0.2-child-a1b2a-exit-ownership.md`](t-rex-v0.0.2-child-a1b2a-exit-ownership.md) (LANDED `05324821`)
 

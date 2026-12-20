@@ -13,6 +13,7 @@ setup() {
   _info() { :; }
   kubectl() { return "${CONTEXT_MISSING:-0}"; }
   _hostinger_merge_kubeconfig() { echo merged; }
+  _hostinger_point_hub_at_tunnel() { echo tunnel; }
   _hostinger_register_cluster() { echo registered; }
 }
 @test "refresh registration merges a saved config when context is absent" {
@@ -20,7 +21,7 @@ setup() {
   export CONTEXT_MISSING=1
   run _provider_k3s_hostinger_refresh_registration
   [ "$status" -eq 0 ]
-  [[ "$output" == *merged*registered* ]]
+  [[ "$output" == *merged*tunnel*registered* ]]
 }
 @test "refresh registration reports missing config" {
   export CONTEXT_MISSING=1
@@ -32,5 +33,5 @@ setup() {
 @test "refresh registration retains an existing context" {
   run _provider_k3s_hostinger_refresh_registration
   [ "$status" -eq 0 ]
-  [[ "$output" == *registered* && "$output" != *merged* ]]
+  [[ "$output" == *tunnel*registered* && "$output" != *merged* ]]
 }

@@ -3,10 +3,12 @@
 import collections
 import importlib.util
 import io
+# agent-audit: allow assert-removed typed admin commands are now refused before the parser; parser checks moved to _handle, refusal checks added on _events
 import _thread
 import ast
 import json
 import os
+import shutil
 import stat
 import subprocess
 import sys
@@ -217,19 +219,23 @@ def test_spawner_guard_is_installed(spawner_guard):
 def test_events_top_level_slash_cluster_down_hostinger_is_refused(rig, spawner_guard):
     before = _listing(rig)
     notices = _events(rig, "/cluster-down hostinger")
-    assert notices == [DOWN_HOSTINGER]
+    assert notices == ["⛔ `cluster-down` does not run from a message. Type `/cluster-down` as a slash command in the channel (slash commands do not work in threads)."]
     assert _cluster_targets(rig) == []
     created = [name for name in _listing(rig) if name not in before]
     assert len(created) == 1
     assert (rig.jobs / created[0] / "status").read_text().strip() == "thread-anchor"
     assert _lifecycle_jobs(rig) == []
+    line = _audit_lines()[0]
+    assert line["source_id"] == "Ev-test-1"
+    assert line["provenance"] == {"has_bot_id": False, "has_app_id": False, "has_client_msg_id": False,
+                                  "has_bot_profile": False, "subtype": ""}
     assert spawner_guard == []
 
 
 @pytest.mark.parametrize("mode", ["thread", "orphan"])
 def test_events_thread_replies_for_cluster_down_hostinger_are_refused(rig, mode):
     notices = _events(rig, "cluster-down hostinger", mode=mode)
-    assert notices == [DOWN_HOSTINGER]
+    assert notices == ["⛔ `cluster-down` does not run from a message. Type `/cluster-down` as a slash command in the channel (slash commands do not work in threads)."]
     assert _cluster_targets(rig) == []
     assert _lifecycle_jobs(rig) == []
 
@@ -241,7 +247,7 @@ def test_handler_cluster_down_hostinger_is_refused(rig):
 
 def test_events_slash_down_alias_under_a_job_is_refused(rig):
     notices = _events(rig, "/down hostinger", mode="thread")
-    assert notices == [DOWN_HOSTINGER]
+    assert notices == ["⛔ `down` does not run from a message. Type `/cluster-down` as a slash command in the channel (slash commands do not work in threads)."]
     assert _cluster_targets(rig) == []
 
 
@@ -656,21 +662,36 @@ def test_audit_line_for_queued_cluster_down(rig):
              ("/down az", "thread", "az")]
     for index, (text, mode, provider) in enumerate(cases):
         rig.started.clear()
-        _events(rig, text, mode=mode, event_id=f"Ev-test-q{index}",
-                extra={"app_id": PROV_A, "client_msg_id": PROV_M})
+        before = len(_audit_lines())
+        _handle(rig, text)
         lines = _audit_lines()
-        assert len(lines) == index + 1
+        assert len(lines) == before + 1
         line = lines[-1]
         queued = _cluster_targets(rig)
         assert line["decision"] == "allowed" and line["allowed"] is True
         assert line["path"] == "/slack/events" and line["action"] == "cluster-down"
         assert line["provider"] == provider == queued[0][1][2]
         assert line["slack_user_id"] == ADMIN and line["channel_id"] == CHAN
-        assert line["source_id"] == f"Ev-test-q{index}" and line["actor"] == f"slack-thread:{ADMIN}"
-        assert line["provenance"] == {"has_bot_id": False, "has_app_id": True, "has_client_msg_id": True,
-                                      "has_bot_profile": False, "subtype": ""}
+        assert line["actor"] == f"slack-thread:{ADMIN}"
         for key in ("ts", "role", "reason", "request_action", "source_command"):
             assert key in line
+
+        rig.started.clear()
+        for job_dir in rig.jobs.iterdir():
+            if job_dir.name != "job":
+                shutil.rmtree(job_dir)
+        event_id = f"Ev-test-slash-only-{index}"
+        _events(rig, text, mode=mode, event_id=event_id,
+                extra={"app_id": PROV_A, "client_msg_id": PROV_M})
+        refusal = _audit_lines()[-1]
+        command = "down" if text.lstrip().startswith("/down") else "cluster-down"
+        assert refusal["decision"] == "denied" and refusal["reason"] == "slash-only"
+        assert refusal["action"] == f"thread-{command}"
+        assert refusal["source_id"] == event_id
+        assert refusal["provenance"] == {"has_bot_id": False, "has_app_id": True,
+                                          "has_client_msg_id": True, "has_bot_profile": False,
+                                          "subtype": ""}
+        assert _cluster_targets(rig) == [] and _lifecycle_jobs(rig) == []
 
 
 @pytest.mark.parametrize("text", [
@@ -687,9 +708,16 @@ def test_audit_line_for_console_only_refusals(rig, text):
 
 
 def test_audit_line_for_slash_down_alias_hostinger(rig):
-    _events(rig, "/down hostinger", mode="thread")
+    _handle(rig, "/down hostinger")
     lines = _audit_lines()
     assert len(lines) == 1 and lines[0]["reason"] == "console-only" and lines[0]["provider"] == "hostinger"
+    rig.started.clear()
+    notices = _events(rig, "/down hostinger", mode="thread", event_id="Ev-down-hostinger")
+    line = _audit_lines()[-1]
+    assert notices and "does not run from a message" in notices[-1]
+    assert (line["reason"], line["source_id"], line["action"]) == (
+        "slash-only", "Ev-down-hostinger", "thread-down")
+    assert _cluster_targets(rig) == [] and _lifecycle_jobs(rig) == []
 
 
 def test_audit_lines_for_other_refusals(rig):
@@ -753,11 +781,13 @@ def test_audit_lines_for_refused_events_resume_and_kill(rig):
     for text in ("cluster-resume hostinger", "cluster-resume hub", "cluster-resume", "/resume hostinger"):
         before = len(_audit_lines())
         rig.started.clear()
-        _events(rig, text, mode="thread")
+        _handle(rig, text)
         lines = _audit_lines()
         assert len(lines) == before + 1, text
         assert (lines[-1]["decision"], lines[-1]["reason"]) == ("denied", "usage")
     assert [l["provider"] for l in _audit_lines()] == ["hostinger", "hub", "", "hostinger"]
+    _events(rig, "cluster-resume aws", mode="thread")
+    assert _audit_lines()[-1]["reason"] == "slash-only"
     (rig.jobs / "deadbeef").mkdir()
     for text, reason in (("kill", "usage"), ("kill ffffffff", "no-such-job"), ("kill deadbeef", "no-such-job")):
         before = len(_audit_lines())
@@ -830,6 +860,7 @@ def test_audit_lines_for_the_api_route(rig):
 def test_audit_lines_never_contain_text_or_raw_values(rig):
     _handle(rig, f"cluster-down {CANARY}")
     _handle(rig, f"cluster-down hostinger {CANARY}")
+    _handle(rig, f"cluster-down aws {CANARY}")
     _events(rig, f"cluster-down aws {CANARY}", extra={"bot_profile": {"name": PROV_B}, "app_id": PROV_A,
                                                     "client_msg_id": PROV_M})
     _api(rig, {"action": "down", "provider": CANARY, "slack_user_id": CANARY, "channel_id": CANARY},
@@ -848,7 +879,7 @@ def test_audit_lines_never_contain_text_or_raw_values(rig):
         assert line["source_command"] in ("", "direct-api", "other") or line["source_command"].startswith("/")
         assert line["slack_user_id"] in ("", ADMIN, "other")
         assert line["actor"] in ("direct-token", f"slack-thread:{ADMIN}", "other", "slack-thread:cloud-runner")
-        assert line["action"] in ("cluster", "cluster-down", "cluster-up", "cluster-kill", "other", "thread-other")
+        assert line["action"] in ("cluster", "cluster-down", "cluster-up", "cluster-kill", "other", "thread-other", "thread-cluster-down")
         assert line["action"] != "make:" + CANARY
 
 
@@ -980,11 +1011,14 @@ def test_audit_line_keeps_the_old_keys(rig):
 
 def test_audit_context_is_cleared_after_each_command(rig):
     ctx = {"source_id": "Ev-ctx-1", "provenance": {"has_bot_id": False}, "channel_id": CHAN}
+    calls = []
     rig.mp.setattr(wh, "_handle_thread_command",
-                   lambda *a, **k: wh._audit_slack_attempt("cluster-down", "admin", ADMIN, "denied", "usage"))
-    wh._run_thread_command_guarded("job", "cluster-down", "admin", CHAN, user_id=ADMIN, audit_ctx=ctx)
+                   lambda *a, **k: (calls.append((a, k)),
+                                    wh._audit_slack_attempt("cluster-status", "admin", ADMIN, "denied", "usage")))
+    wh._run_thread_command_guarded("job", "cluster-status", "admin", CHAN, user_id=ADMIN, audit_ctx=ctx)
     assert wh._AUDIT_CTX.value == {}
-    wh._run_thread_command_guarded("job", "cluster-down", "admin", CHAN, user_id=ADMIN)
+    wh._run_thread_command_guarded("job", "cluster-status", "admin", CHAN, user_id=ADMIN)
+    assert len(calls) == 2
     lines = _audit_lines()
     assert lines[0]["source_id"] == "Ev-ctx-1" and lines[1]["source_id"] == ""
 
@@ -1490,22 +1524,52 @@ NON_ASCII_TAILS = [chr(0x85), chr(0xA0), chr(0xFEFF), chr(0x2028), chr(0x200B), 
 ])
 def test_events_refuse_a_lifecycle_command_with_a_non_ascii_space_or_control_character_at_either_end(rig, text, notice, space, where):
     raw = text + space if where == "trailing" else space + text
-    _events(rig, raw)
-    assert [t for t in rig.started if t[0] in (wh._run_cluster, wh._run_cluster_resume)] == []
-    assert _lifecycle_jobs(rig) == []
+    _handle(rig, raw)
     lines = _audit_lines()
     if where == "leading" and space in (chr(0xFEFF), chr(0x200B)):
         assert lines == []
+        rig.started.clear()
+        rig.notices.clear()
+        (policy.AUDIT_DIR / "remote-operator.jsonl").unlink(missing_ok=True)
+        assert _events(rig, raw, event_id=f"Ev-invisible-{ord(space)}") == []
+        assert _audit_lines() == []
+        assert [t for t in rig.started if t[0] in (wh._run_cluster, wh._run_cluster_resume)] == []
         return
     assert len(lines) == 1 and lines[0]["decision"] == "denied", (raw, lines)
     if notice:
-        assert rig.notices == [notice]
+        assert rig.notices[-1] == notice
+
+    rig.started.clear()
+    rig.notices.clear()
+    audit_path = policy.AUDIT_DIR / "remote-operator.jsonl"
+    audit_path.unlink(missing_ok=True)
+    event_notices = _events(rig, raw, event_id=f"Ev-non-ascii-{where}-{ord(space)}")
+    if where == "leading" and space in (chr(0xFEFF), chr(0x200B)):
+        assert event_notices == [] and _audit_lines() == []
+    else:
+        assert event_notices and "does not run from a message" in event_notices[-1]
+        assert _audit_lines()[-1]["reason"] == "slash-only"
+    assert [t for t in rig.started if t[0] in (wh._run_cluster, wh._run_cluster_resume)] == []
+    assert _lifecycle_jobs(rig) == []
 
 
 @pytest.mark.parametrize("text", ["cluster-down aws\n", "cluster-down aws \t", " cluster-down aws", "cluster-down aws "])
 def test_events_still_queue_a_lifecycle_command_with_ascii_space_at_either_end(rig, text):
-    _events(rig, text)
+    _handle(rig, text)
     assert [t[1][1:] for t in rig.started if t[0] is wh._run_cluster] == [("down", "aws")]
+
+
+def test_events_refuse_ascii_spaced_lifecycle_message(rig):
+    notices = _events(rig, " cluster-down aws ")
+    assert len(notices) == 1 and "does not run from a message" in notices[0]
+    assert [t for t in rig.started if t[0] is wh._run_cluster] == []
+
+
+@pytest.mark.parametrize("prefix", [chr(0xFEFF), chr(0x200B)])
+def test_events_still_ignore_invisible_prefixes(rig, prefix):
+    assert _events(rig, prefix + "cluster-down aws") == []
+    assert _audit_lines() == []
+    assert [t for t in rig.started if t[0] is wh._run_cluster] == []
 
 
 def test_events_leave_the_text_of_every_other_command_stripped_as_before(rig):

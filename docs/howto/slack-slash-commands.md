@@ -78,7 +78,7 @@ remote-operator role. The webhook enforces that role before it queues work.
 
 Hostinger and the hub are operated from the operator's laptop console only. Slack refuses `cluster-down hostinger`, `cluster-down hub` and `cluster-up hostinger` on every path (Slack Events messages, the slash commands, the HTTP API) and replies with the console command. `cluster-refresh hostinger` and the ACG providers (`aws`, `gcp`, `az`) stay available from Slack. The allowed teardown providers are one constant, `SLACK_TEARDOWN_PROVIDERS` in `scripts/lib/webhook/console_only.py`; edit it deliberately if a real cloud account is ever attached to one of them.
 
-Every Slack-originated `cluster-down`, `cluster-up`, `cluster-resume`, `kill` and `argocd-upgrade` attempt, allowed or refused, writes exactly one line, when the outcome is known, to `~/.local/share/k3d-manager/audit/remote-operator.jsonl` (directory `0700`, file `0600`) with the Slack account (user id) the command came from, the channel, the Slack event id, the decision (`allowed` only when a job was queued or a signal sent; otherwise `denied` with a reason such as `usage`, `console-only`, `not-from-slack`, `job-running`, `invalid-request`, `no-such-job`, `signal-failed`), the provider (a fixed vocabulary, never raw text) and presence-only provenance flags. The message text is never written. Slash-command refusals made by the Worker are reported to the webhook and recorded the same way. The HTTP API takes the Slack account from the Worker's headers: it names which Slack account the request claims, not a verified person. A failed audit write never blocks a command or a refusal. Two things are not recorded: a request the rate limiter refused (HTTP 429) has no line, and a top-level message such as `/down hub` from an allowlisted person is not a known command, so nothing runs and nothing is written.
+Every Slack-originated `cluster-down`, `cluster-up`, `cluster-resume`, `kill` and `argocd-upgrade` attempt, allowed or refused, writes exactly one line, when the outcome is known, to `~/.local/share/k3d-manager/audit/remote-operator.jsonl` (directory `0700`, file `0600`) with the Slack account (user id) the command came from, the channel, the Slack event id, the decision (`allowed` only when a job was queued or a signal sent; otherwise `denied` with a reason such as `usage`, `console-only`, `not-from-slack`, `job-running`, `invalid-request`, `no-such-job`, `signal-failed`, or `slash-only`), the provider (a fixed vocabulary, never raw text) and presence-only provenance flags. The message text is never written. A typed admin command is refused with a reply naming its slash command; slash-command refusals made by the Worker are reported to the webhook and recorded the same way. The HTTP API takes the Slack account from the Worker's headers: it names which Slack account the request claims, not a verified person. A failed audit write never blocks a command or a refusal. Two things are not recorded: a request the rate limiter refused (HTTP 429) has no line, and a top-level message such as `/down hub` from an allowlisted person is not a known command, so nothing runs and nothing is written.
 
 ### Confirming a mutating command
 
@@ -547,7 +547,11 @@ codex how does the tunnel plugin work?
 Thread replies use bare command names without a leading `/` — Slack does not support
 slash commands in thread reply boxes. In the main channel, use `/claude`, `/gemini`,
 or `/codex` as slash commands. The legacy `ask <agent>` syntax is still accepted in
-thread replies for compatibility.
+thread replies for compatibility. `status`, `cluster-status`, `cluster-refresh`, `kill`,
+`ask`, `claude`, `gemini`, and `codex` remain available as thread messages. Admin
+commands such as `cluster-up`, `cluster-down`, `cluster-resume`, `cleanup-stale-sandbox`,
+`k3dm`, and `argocd-upgrade` must use their slash command in the channel; they do not run
+from messages or thread replies.
 
 **Non-command replies are silently ignored** — normal conversation in a job thread
 ("thanks", "got it", "ok") produces no webhook response.
@@ -791,6 +795,8 @@ again in a moment.` reply without spawning a subprocess.
 ```bash
 export K3DM_ASK_MAX_TURNS=15
 ```
+
+**Chinese reply script** — set `K3DM_ASK_CHINESE_SCRIPT` in `.envrc` and run `make restart-webhook`. Values are `zh-TW` (default, Traditional Chinese as written in Taiwan) or `zh-CN` (Simplified Chinese). A question that explicitly asks for the other script takes precedence for that reply.
 
 **Per-call override** — append `turns=N` to the Slack question (see [Usage](#usage) above).
 

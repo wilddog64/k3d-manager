@@ -1,0 +1,13 @@
+artifact: deploy/hub 38e092f81b6c453aa698338f41b8ab75f31c6f66 (fix fdfe7229)
+environment: hub m5-air; Hermes-published k3dm_plan_info on the pushgateway (localhost:19094); Grafana 11.4 release dashboard, Plans panel 107
+command: curl -s http://localhost:19094/metrics | command grep '^k3dm_plan_info' (Claude, operator's m5 pane, read-only); operator screenshots of the v1.51.0 Plans table
+rc: 0
+---
+2026-12-16 ~06:38 PST pushgateway: 511 k3dm_plan_info rows carry sort_key (same count as the offline run on all real plans).
+  v1.51.0-remote-promote-3a-cloud-request-card: execution=implemented approval=approved dispatch_approval=approved blocked_by=-
+  v1.51.0-console-mac-test-runner: execution=proposed approval=approved dispatch_approval=n/a blocked_by="children: 0 of 2 landed"
+  v1.51.0-cve-post-remediation-rescan-verification: execution=proposed approval=pending dispatch_approval=n/a blocked_by="children: 0 of 2 landed"
+Operator screenshots (Plans panel, v1.51.0): M2 runner "children: 0 of 2 landed" with "↳ … child A" and "↳ … child B" directly under it
+  (ready on your go); Verify CVE elimination "children: 0 of 2 landed", spec approval pending, with two "↳ CVE rescan" rows under it
+  (spec not reviewed; intents need approval); Remote promote part 3a implemented/approved/approved with two "↳ Remote promote 3…"
+  rows under it (landed); rows in sort_key order (cve → remote-promote → web-console); no "needs your decision" on any parent.

@@ -58,12 +58,12 @@
 - Fable blind ideas review done (ranks: weekly live-check session 1, verifier-first 2, stall watch for Claude jobs 3,
   promote CVE pin sync 4, ACG login 5, dev-hub gate 6; drops: sprint dashboard, CVE research, web console, /clear graph,
   WIP>3 row; v1.46.0: move out bounded-index + bug-lifecycle-metrics).
-- Drafts (untracked, not reviewed): `docs/plans/remote-promote-3a-cloud-request-card.md` (Q1 early policy
+- Drafts (untracked, not reviewed): `docs/plans/v1.51.0-remote-promote-3a-cloud-request-card.md` (Q1 early policy
   check location blocks dispatch) and `...-3b-relay-totp-signed-approval.md` (11 open questions; key hex-decode,
   id regex keeps `d`, skew window). Operator: draft now, implement on the release timeline.
 - v1.46.0 is 7/5 before 3a/3b; needs swaps, operator decides.
 - Carried agenda items (from 11-21): pre-commit `**Fix commit:**` rule; agy-quota-dashboard DRAFT placement; offline
-  test-all P2 close C3/C4; pull `v1.51.0-bug-count-query-translation` forward with the ask-docs P2; out-of-band repo
+  test-all P2 close C3/C4; pull `v1.52.0-bug-count-query-translation` forward with the ask-docs P2; out-of-band repo
   tracking (dirused) + per-project quota.
 
 **Tonight (operator home):** PROMOTED 14:40: deploy/hub 4217648..aa920a6 (appsets ok, platform-ops ok); relay Worker version

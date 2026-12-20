@@ -141,7 +141,7 @@ setup() {
   [[ "$output" == *"Unknown option"* ]]
 }
 
-@test "_argocd_bootstrap_is_ready returns 0 when AppProject and ApplicationSets exist" {
+@test "_argocd_bootstrap_is_ready returns 0 when AppProject and required ApplicationSets exist" {
   : > "$KUBECTL_LOG"
   KUBECTL_EXIT_CODES=()
   run _argocd_bootstrap_is_ready
@@ -149,20 +149,28 @@ setup() {
   read_lines "$KUBECTL_LOG" calls
   [ "${calls[0]}" = "-n cicd get appproject/platform" ]
   [ "${calls[1]}" = "-n cicd get applicationset/demo-rollout" ]
-  [ "${calls[2]}" = "-n cicd get applicationset/platform-helm" ]
-  [ "${calls[3]}" = "-n cicd get applicationset/services-git" ]
+  [ "${calls[2]}" = "-n cicd get applicationset/services-git" ]
+  [ "${#calls[@]}" -eq 3 ]
 }
 
 @test "_argocd_bootstrap_is_ready returns 1 when an ApplicationSet is missing" {
   : > "$KUBECTL_LOG"
-  KUBECTL_EXIT_CODES=(0 0 0 1)
+  KUBECTL_EXIT_CODES=(0 0 1)
   run _argocd_bootstrap_is_ready
   [ "$status" -eq 1 ]
   read_lines "$KUBECTL_LOG" calls
   [ "${calls[0]}" = "-n cicd get appproject/platform" ]
   [ "${calls[1]}" = "-n cicd get applicationset/demo-rollout" ]
-  [ "${calls[2]}" = "-n cicd get applicationset/platform-helm" ]
-  [ "${calls[3]}" = "-n cicd get applicationset/services-git" ]
+  [ "${calls[2]}" = "-n cicd get applicationset/services-git" ]
+}
+
+@test "app clusters get no ArgoCD of their own" {
+  local appsets="${BATS_TEST_DIRNAME}/../../etc/argocd/applicationsets"
+  run ! grep -l 'chart: argo-cd' "${appsets}"/*.yaml
+  [ "$status" -eq 1 ]
+  run grep -l 'kind: ApplicationSet' "${appsets}"/*.yaml
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"services-git.yaml"* ]]
 }
 
 @test "_argocd_ensure_logged_in uses plaintext non-interactive login" {
@@ -435,7 +443,7 @@ JSON
   [ "$status" -eq 0 ]
 }
 
-@test "register_app_cluster: remote secret keeps platform-helm labels" {
+@test "registration keeps the environment label until step 2" {
   RENDERED_FILE="${BATS_TEST_TMPDIR}/remote-platform-secret.yaml"
   _kubectl() {
     if [[ "$1" == "apply" && "$2" == "-f" ]]; then

@@ -10,7 +10,7 @@
 **Introducing change reviewed:** unknown
 **Classified:** P2 by gemini-4-argon-medium, 2026-11-22 (Degraded `ask-docs` query routing returns wrong release answers for "list" wording, with a workaround of phrasing the query with count words.)
 **Waiting on:** operator decision — since 2026-11-17
-**Prior art:** `docs/plans/v1.51.0-bug-count-query-translation.md` (exact-slug pass found no bug doc; `find-similar-docs` not run, no k3d-k3d-cluster context on the M4) — read: its 2026-10-30 note already lists list wording falling through to search; this doc records the wrong-release answer as a bug so triage can pull that plan forward. Also read `docs/bugs/2026-10-09-ask-docs-latest-bugs-misses-recent-fixes.md` (VERIFIED, same symptom family, different trigger).
+**Prior art:** `docs/plans/v1.52.0-bug-count-query-translation.md` (exact-slug pass found no bug doc; `find-similar-docs` not run, no k3d-k3d-cluster context on the M4) — read: its 2026-10-30 note already lists list wording falling through to search; this doc records the wrong-release answer as a bug so triage can pull that plan forward. Also read `docs/bugs/2026-10-09-ask-docs-latest-bugs-misses-recent-fixes.md` (VERIFIED, same symptom family, different trigger).
 **Filed:** 2026-11-17
 
 ## What happened
@@ -28,4 +28,4 @@ Unconfirmed: why search returned no v1.44.1 bug doc at all (ranking of recent do
 
 ## Fix direction (to spec at triage)
 
-The operator rule of 2026-10-30 forbids new matcher vocabulary in the meantime, so the fix is `docs/plans/v1.51.0-bug-count-query-translation.md` (the model writes the query, the tally writes the numbers and lists). Proposal for grooming 2026-11-22: pull that plan forward into the next open minor by displacing a not-started plan. Until then, the search path should not state a release as "current" unless it came from the branch.
+The operator rule of 2026-10-30 forbids new matcher vocabulary in the meantime, so the fix is `docs/plans/v1.52.0-bug-count-query-translation.md` (the model writes the query, the tally writes the numbers and lists). Proposal for grooming 2026-11-22: pull that plan forward into the next open minor by displacing a not-started plan. Until then, the search path should not state a release as "current" unless it came from the branch.

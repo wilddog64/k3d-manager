@@ -1,6 +1,6 @@
 # adversary-checks slice 3: what a stranger can reach on our server (rev 2)
 
-**Status:** LANDED — adversary-checks@1d3836a9 (auto: land 2026-12-13; verify pending); rev 2, 2026-12-13 (Claude); Neon's review of rev 1 (READY WITH FIXES, `docs/assets/2026-12-13-adversary-checks-slice-3-neon-review.md`) is folded in
+**Status:** LANDED — adversary-checks@1d3836a9 (auto: land 2026-12-13; verify pending); rev 2, 2026-12-13 (Claude); Neon's review of rev 1 (READY WITH FIXES, `docs/assets/2026-12-13-adversary-checks-slice-3-neon-review.md`) is folded in; 2026-12-15: rechecked, all 12 rev 1 findings closed in rev 2 and in `1d3836a`; blind Neon + Fable review of rev 2 and the landed code next (`docs/plans/review-2026-12-15-adversary-checks-slice-3-rev.md`)
 **Intent approval words:** "yes" (2026-12-13, to: "Do you approve the three checks for the Hostinger tool, so Luna can build it now without contacting Hostinger?"; E2 and E3 only after the provider's support has said yes, started by the operator)
 **Intent approved:** operator, 2026-12-13
 **Parent:** `docs/plans/adversary-checks-harness-bootstrap.md` (later slices: outside-in of our server and public hostnames)
@@ -228,3 +228,18 @@ the code. Every test stays on loopback. One test run at a time, started with `ni
 | 9 result key, time window, safe reading | Changes 3 and 4, test 12 |
 | 10 tests 5 and 9 imprecise | tests 5 and 9 |
 | 11, 12 descriptor errors, test style, README test | Change 3, Tests, Change 5 |
+
+## Reviews
+
+- **2026-12-15 (Claude, recheck).** The finished dispatch `review-adc-slice3-neon` (run 2026-12-13 07:28, base
+  `00e1b44`, brief `docs/plans/review-2026-12-13-adversary-checks-slice-3-spec.md`) reviewed **rev 1**; its output is the
+  same text as `docs/assets/2026-12-13-adversary-checks-slice-3-neon-review.md`. Each finding was checked again against
+  this rev 2 and the landed code at `adversary-checks@1d3836a9`: all 12 confirmed, all 12 closed, none rejected (table
+  above). Code spot checks: per-family control `outside_in.py:17,28`; home result needs same ids and no `unknown` item
+  `:92-97`; `O_DIRECTORY|O_NOFOLLOW` and `O_NOFOLLOW|O_NONBLOCK` `:61,71`; `KeyboardInterrupt` `:206,236` and
+  `cli.py:136`; refused run writes `refused`, never the `--server` text, `cli.py:102,120,146`; audit hook covers
+  `connect_ex` and `gethostbyname*` `tests/test_outside_in.py:24-33`; zone id `%`, duplicate addresses and the strict date
+  `scope.py:87,101,111-115`. No spec change was needed, so the intents (approved 2026-12-13) are unchanged.
+- **Next:** blind Neon + Fable review of rev 2 together with `1d3836a` (spec conformance and false safety), then
+  Claude's verification of the build, then the slice-3 PR. No run against the provider until its support agrees and
+  the operator says go.

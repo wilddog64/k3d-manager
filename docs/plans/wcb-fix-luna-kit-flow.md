@@ -27,7 +27,7 @@ Sitting 2/3 on m4-air 2026-11-28 found:
    scratch already holds `c13_user1`, `c13_user2`, `c7_key`.
 4. Local profiles `c7`, `c13-*` go through the browser recorder flow (attended start `recorder.py:143-151`, previous
    question `:153-159`); the recorder has **no `c7` branch**, so the plan's C7 commands (captures plan
-   `docs/plans/v1.45.0-web-console-b-captures.md` §C7) never run. After the CA swap sshd still runs `recorder.py c13-ca1`,
+   `docs/plans/v1.51.0-web-console-b-captures.md` §C7) never run. After the CA swap sshd still runs `recorder.py c13-ca1`,
    whose `done-c13-ca1` exists (`O_EXCL` fails). C13 runs no logins after the swap back, and `run()` returns 0 always
    (`return 0 if c7 == 0 or c13 else 3`, `c13` a non-empty list).
 5. `recorder.py:160-161` returns 3 for c5-exit before the done marker; the supervisor waits its 1 h timeout.

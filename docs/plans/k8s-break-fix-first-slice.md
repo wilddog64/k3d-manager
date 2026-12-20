@@ -1,7 +1,7 @@
 # Kubernetes break-fix practice — first slice (private): three scenarios from real faults
 
 **Status:** STUB — 2026-12-07; enters v1.50.0 at the next `/release-groom` by displacing a not-started plan (candidate:
-merge with `v1.50.0-node-tunnel-fault-drill.md`, already a fault drill)
+merge with `v1.53.0-node-tunnel-fault-drill.md`, already a fault drill)
 **Filed:** 2026-12-07, by Claude
 **Approval:** operator 2026-12-07 — "go for it" to: finish v1.49.0 first (plan 2 is shopping-cart's last feature work),
 then freeze shopping-cart (security fixes only) as the realistic workload to break, and make Kubernetes break-fix the

@@ -1,6 +1,38 @@
 # Changelog
 
-## [Unreleased] — v1.50.0
+## [1.51.0] - 2026-12-20
+
+### Security
+- **Argo CD on the hub is v3.5.13** (chart 10.10.5), installed by a repaired `make argocd-upgrade`. The command looks for fields owned by another program before it changes anything, repairs a release that Helm left as failed, and `DRY_RUN=1` now really reads the cluster.
+- **App clusters no longer get an Argo CD that nothing uses.** The hub's Argo CD manages them; the `platform-helm` ApplicationSet is removed.
+- **The hub reaches the Hostinger k3s API through the ssh tunnel** instead of its public port 6443.
+- **Admin commands run only as slash commands.** The same words sent to the events endpoint are refused.
+- **Open P0 and P1 bugs are raised** at every Claude session start and once a day in Slack (P0 from one day old, P1 from three). `K3DM_HERMES_URGENT_BUGS_ENABLED=0` turns the Slack reminder off.
+- Allow sandboxed Codex login refresh and safely persist refreshed credentials under Codex's lock.
+
+### Added
+- **Promote requests from a cloud session.** A cloud session can ask the hub to promote a commit; the promote authority checks it read-only and Slack shows a card with Approve and Deny.
+- **Applied CVE fixes are checked against a full scan of the deployed digest**, and the result is shown on the CVE dashboard and in the notice: a healthy rollout no longer counts as a removed CVE by itself.
+- **Data for the t-rex waiting page:** questions with stable ids, version, CI, place and promote state per repository, eight steps per repository, open and resolved urgent bugs, scrubbed reasons for a red step, tokens and limits, and the last short exchange of each task.
+- Keep the public agent pages current with declared repository facts and approval-bound release publishing.
+
+### Changed
+- Validate roadmap Plans lines, staged plan membership and naming; derive plan dashboard releases from roadmap membership.
+- The plans table rolls child plans up to their parent and reads the recorded intent approval.
+- After a promote, `make hub-promote` names only the steps that the promoted change needs.
+- `/ask` replies use Traditional Chinese as written in Taiwan by default, configurable with `K3DM_ASK_CHINESE_SCRIPT` (`zh-TW` or `zh-CN`); an explicit request in the question takes precedence.
+- `/ask` thread context includes labelled earlier bot posts inside an untrusted-data fence, with per-post and total size limits.
+- Web console capture kit: c8 adds, switches and removes its throwaway tunnel routes and DNS records itself through the Cloudflare API (version-checked writes, exact connector reload wait, pre-checks before sshd, cleanup on every exit); `stage` keeps its root-driver line in the scratch directory and `collect` offers filtered browser round files.
+
+### Fixed
+- A webhook child that ignores SIGTERM can no longer block every later `/ask`: the wait is bounded and ends with SIGKILL for its process group; a timed-out call returns 124.
+- `/ask` accepts the shell prelude and quote form of Claude Code 2.1.347 and 2.1.348.
+- `make hub-rollback` reads promotion tags from its own refs, so a fetch by another program cannot change its answer.
+- The web console check and the capture kit accept how OpenSSH 10.6 prints its settings.
+- The fast gate no longer runs unrelated suites for docs-only pushes.
+- Tests: coreutils on every test machine, and the paper-cut timing budget follows the speed of the machine.
+
+## [1.50.0] - 2026-12-14
 
 - Add admin-only Slack phone notes, a validated laptop pull, optional fixed-text popup notices, and bounded t-rex paper-cut display items for the paper-cut loop.
 

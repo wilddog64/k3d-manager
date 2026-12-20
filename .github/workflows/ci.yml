@@ -236,3 +236,7 @@ jobs:
         run: |
           set -euo pipefail
           make test-pytest
+
+      - name: Agent page release check
+        if: github.event_name == 'pull_request'
+        run: ./bin/k3dm-agent-page check --release

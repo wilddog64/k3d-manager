@@ -1,0 +1,11 @@
+README.md scripts/tests/bin/machine_setup_acceptance.bats
+CLAUDE.md scripts/tests/bin/test_check_agent_docs.py
+CLAUDE.md scripts/tests/bin/hub_deploy.bats
+AGENTS.md scripts/tests/bin/test_check_agent_docs.py
+GEMINI.md scripts/tests/bin/test_check_agent_docs.py
+docs/architecture/webhook-server.md scripts/tests/hermes/test_docs_drift.py
+docs/architecture/cloud-bridge.md scripts/tests/hermes/test_docs_drift.py
+docs/architecture/vector-store.md scripts/tests/hermes/test_docs_drift.py
+docs/architecture/hermes-phase1-monitoring-scope.md scripts/tests/hermes/test_docs_drift.py
+docs/guides/grafana-dashboards/shared-operations.md scripts/tests/bin/test_cni_ipam_dashboard.py
+docs/guides/grafana-dashboards/k3dm-host-cni-ipam.md scripts/tests/bin/test_cni_ipam_dashboard.py

@@ -42,3 +42,9 @@ its target from the last recorded tag; and every promote now needs a second `hub
 
 `.githooks/pre-push` skips the fast gate for `deploy/hub` and `hub-promote/*`. Live: today's two promotes pushed their tags
 (`hub-promote/20261213T170113Z` and `hub-promote/20261213T204607Z` are on origin).
+
+## Recurrence — 2026-12-17
+
+`Y-N3` (`scripts/tests/bin/makefile_install_pytest_venv.bats`) fails again in the nightly offline suite
+(`k3dm_test_failure{instance="test-all-local"}`, last run 2026-12-17 05:51 PST): `[ ! -e "$real_home/.local/share/k3d-manager/pytest-venv" ]` failed.
+Tracked with four other nightly failures in docs/bugs/2026-12-17-nightly-offline-suite-red-33-days-five-bats-tests.md.

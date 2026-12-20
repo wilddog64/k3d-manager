@@ -70,6 +70,8 @@ load_hostinger() {
   _HOSTINGER_KUBECONFIG="$BATS_TEST_TMPDIR/kc"
   _hostinger_require_host() { echo 203.0.113.9; }
   _hostinger_merge_kubeconfig() { :; }
+  _hostinger_point_hub_at_tunnel() { :; }
+  _hostinger_seed_cve_reader() { :; }
   _hostinger_register_cluster() { :; }
   _hostinger_reapply_gitops_applicationsets() { :; }
   _hostinger_clear_stale_platform_tracking_ids() { :; }

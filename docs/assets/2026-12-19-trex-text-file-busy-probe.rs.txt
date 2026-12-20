@@ -1,0 +1,21 @@
+use std::{collections::BTreeMap, fs, io::Write, os::unix::fs::PermissionsExt, process::{Command, Stdio}, sync::{Arc, Mutex}, thread};
+fn direct(p: &str) { fs::write(p, "#!/bin/sh\nexit 3\n").unwrap(); fs::set_permissions(p, fs::Permissions::from_mode(0o700)).unwrap(); }
+fn child(p: &str) {
+    let mut c = Command::new("/bin/sh").args(["-c", "cat > \"$1\" && chmod 700 \"$1\"", "stub", p]).stdin(Stdio::piped()).spawn().unwrap();
+    c.stdin.take().unwrap().write_all(b"#!/bin/sh\nexit 3\n").unwrap();
+    assert!(c.wait().unwrap().success());
+}
+fn main() {
+    for (name, w) in [("written by the test itself", direct as fn(&str)), ("written by a separate process", child)] {
+        for threads in [1usize, 4] {
+            let seen = Arc::new(Mutex::new(BTreeMap::new()));
+            let hs: Vec<_> = (0..threads).map(|t| { let seen = seen.clone(); thread::spawn(move || for i in 0..4000 / threads {
+                let p = format!("/tmp/s{t}-{i}"); w(&p);
+                let k = match Command::new(&p).stdout(Stdio::null()).status() { Ok(s) => format!("ran, exit {:?}", s.code()), Err(e) => format!("{e}") };
+                *seen.lock().unwrap().entry(k).or_insert(0) += 1; let _ = fs::remove_file(&p);
+            }) }).collect();
+            for h in hs { h.join().unwrap(); }
+            println!("{name}, {threads} at a time: {:?}", seen.lock().unwrap());
+        }
+    }
+}

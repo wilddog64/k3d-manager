@@ -1,3 +1,41 @@
+function require_timeout() {
+  if ! command -v timeout >/dev/null 2>&1; then
+    printf '%s\n' 'timeout not found: install coreutils (machine-setup brew list)' >&2
+    return 1
+  fi
+}
+
+function tree_snapshot() {
+  python3 - "$1" <<'PYTHON'
+import hashlib
+import os
+import stat
+import sys
+
+root = sys.argv[1]
+if not os.path.lexists(root):
+    print("absent")
+else:
+    paths = [root]
+    if os.path.isdir(root) and not os.path.islink(root):
+        for directory, dirs, files in os.walk(root, followlinks=False):
+            paths.extend(os.path.join(directory, name) for name in dirs + files)
+    entries = []
+    for path in paths:
+        info = os.lstat(path)
+        content = "-"
+        if stat.S_ISREG(info.st_mode):
+            with open(path, "rb") as stream:
+                content = hashlib.sha256(stream.read()).hexdigest()
+        elif stat.S_ISLNK(info.st_mode):
+            content = os.readlink(path)
+        entries.append((os.path.relpath(path, root), info.st_mode,
+                        info.st_size, info.st_mtime_ns, content))
+    for entry in sorted(entries):
+        print("{}\t{}\t{}\t{}\t{}".format(*entry))
+PYTHON
+}
+
 # Initialize common environment variables and stub commands
 function init_test_env() {
   export SOURCE="${BATS_TEST_DIRNAME}/../../k3d-manager"

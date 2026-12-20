@@ -53,6 +53,8 @@ def run_command(command, timeout):
 def item(**values):
     row = {key: None for key in KEYS}
     row.update(values)
+    if row.get("project") == "":
+        row["project"] = None
     row["id"] = cap_id(str(row["id"]))
     for key, value in row.items():
         if isinstance(value, str) and key != "id":
@@ -67,21 +69,61 @@ def main():
         return 2
     offline = args == ["--offline"]
     root = Path(__file__).resolve().parent.parent
+    sys.path.insert(0, str(root / "scripts" / "lib"))
+    try:
+        from hermes import pr_checks
+        running_states = pr_checks.RUNNING
+    except Exception:
+        running_states = ("queued", "in_progress", "pending", "requested", "waiting")
     waiting_command = [str(root / "bin/k3dm-waiting"), "--json"] + (["--offline"] if offline else [])
     papercut_path = root / "bin/k3dm-papercut"
-    commands = 3 if papercut_path.exists() else 2
+    projects_path = root / "bin/k3dm-trex-projects"
+    usage_path = root / "bin/k3dm-trex-usage"
+    try:
+        from trex_exchange import exchanges
+    except Exception:
+        exchanges = None
+    commands = 2 + int(papercut_path.exists()) + int(projects_path.exists()) + int(usage_path.exists())
     with concurrent.futures.ThreadPoolExecutor(max_workers=commands) as pool:
         dispatch_future = pool.submit(run_command, [str(root / "bin/k3dm-codex-dispatch"), "open", "--json"], 10)
         waiting_future = pool.submit(run_command, waiting_command, timeout_value())
-        papercut_future = pool.submit(run_command, [str(papercut_path), "trex-items"], 6) if commands == 3 else None
+        papercut_future = pool.submit(run_command, [str(papercut_path), "trex-items"], 6) if papercut_path.exists() else None
+        projects_future = pool.submit(run_command, [str(projects_path)] + (["--offline"] if offline else []), 20) if projects_path.exists() else None
+        usage_future = pool.submit(run_command, [str(usage_path)], 8) if usage_path.exists() else None
         dispatch_rows, dispatch_error = dispatch_future.result()
         waiting_rows, waiting_error = waiting_future.result()
         papercut_rows, papercut_error = papercut_future.result() if papercut_future else ([], None)
+        projects_rows, projects_error = projects_future.result() if projects_future else ([], None)
+        usage_rows, usage_error = usage_future.result() if usage_future else ([], None)
+    usage = {"limits": None, "coordinator": []}
+    worker_rows = {}
+    if usage_future and not usage_error:
+        for fact in usage_rows:
+            if fact.get("kind") == "limits":
+                usage["limits"] = {key: value for key, value in fact.items() if key != "kind"}
+            elif fact.get("kind") == "coordinator":
+                usage["coordinator"].append({key: value for key, value in fact.items() if key != "kind"})
+            elif fact.get("kind") == "worker" and isinstance(fact.get("version"), str) and isinstance(fact.get("slug"), str):
+                worker_rows[(fact["version"], fact["slug"])] = {key: fact.get(key) for key in ("state", "model", "new_input", "output")}
     rows = []
+    open_dispatches = {(str(row.get("version", "")), str(row.get("slug", ""))) for row in dispatch_rows or []
+                       if str(row.get("version", "")) and str(row.get("slug", ""))}
+    waiting_dispatches = {(row.get("version"), row.get("slug")) for row in waiting_rows or []
+                          if row.get("source") == "dispatches" and row.get("status") == "waiting"
+                          and isinstance(row.get("version"), str) and row.get("version")
+                          and isinstance(row.get("slug"), str) and row.get("slug")}
+    joined_dispatches = open_dispatches & waiting_dispatches if not dispatch_error and not waiting_error else set()
     if dispatch_error:
         rows.append(item(id="source-error/dispatch", kind="attention", state="error", title=f"k3d-manager dispatch unavailable: {dispatch_error}"))
     else:
-        for row in dispatch_rows:
+        exchange_rows = []
+        worktree_root = os.environ.get("K3DM_WORKTREE_ROOT") or str(Path.home() / ".local/share/k3d-manager/worktrees")
+        if exchanges:
+            try:
+                exchange_rows = exchanges(dispatch_rows, worktree_root)
+            except Exception:
+                exchange_rows = [None] * len(dispatch_rows)
+        for dispatch_index, row in enumerate(dispatch_rows):
             slug = str(row.get("slug", "")); version = str(row.get("version", "")); role = str(row.get("role") or "")
             exited = row.get("exited") is True
             last = row.get("last_event") or "unknown"
@@ -94,21 +136,71 @@ def main():
                 build = role not in ("review", "verify")
                 state, detail = "done", f"exited rc {rc}, awaiting land" if build else f"exited rc {rc}"
             if role: detail += f", role {role}"
-            rows.append(item(id=f"dispatch/{version}/{slug}", parent=None, kind="run", state=state, blocked_kind=None,
+            matching_wait = bool(version and slug and (version, slug) in joined_dispatches) and not waiting_error
+            if matching_wait:
+                state = "blocked"
+            exchange = exchange_rows[dispatch_index] if dispatch_index < len(exchange_rows) else None
+            rows.append(item(id=f"dispatch/{version}/{slug}", parent=None, kind="run", state=state, blocked_kind="review" if matching_wait else None,
                              title=f"{slug} ({version})", project=row.get("project"), agent=row.get("agent"), detail=detail,
-                             since_ts=row.get("started_ts") or None, progress=None))
+                             since_ts=row.get("started_ts") or None, progress=None,
+                             tokens=worker_rows.get((version, slug)), exchange=exchange))
     if waiting_error:
         rows.append(item(id="source-error/waiting", kind="attention", state="error", title=f"k3d-manager waiting unavailable: {waiting_error}"))
     else:
+        dispatch_failed = dispatch_error is not None
         for index, row in enumerate(waiting_rows):
             status = row.get("status")
-            if status in ("ok", "skipped"):
+            if status == "skipped":
+                continue
+            if status == "ok" and row.get("source") != "ci":
+                continue
+            if row.get("source") == "ci" and status == "ok":
+                checks = row.get("checks")
+                if not isinstance(checks, list) or not checks:
+                    continue
+                branch = row.get("branch")
+                running = sum(1 for check in checks if isinstance(check, dict) and check.get("state") in running_states)
+                total = len(checks)
+                all_passed = all(isinstance(check, dict) and check.get("state") in ("success", "skipped", "neutral") for check in checks)
+                state, detail = (("working", f"{running} of {total} checks still running") if running else
+                                 ("done", f"{total} checks passed") if all_passed else ("idle", "no clear result"))
+                rows.append(item(id=f"ci/{branch}" if branch else "ci", kind="run", state=state,
+                                 title=f"CI on {branch}" if branch else "CI", project="k3d-manager", detail=detail))
                 continue
             unknown = status == "unknown"
             source = row.get("source")
-            rows.append(item(id=f"waiting/{index}", parent=None, kind="attention", state="error" if unknown else "blocked",
+            if unknown and source != "prs":
+                rows.append(item(id=f"waiting/unknown/{source}", kind="attention", state="error",
+                                 title=row.get("action") or f"{source}: {status}", project=None, detail=source))
+                continue
+            if source == "dispatches":
+                version, slug = row.get("version"), row.get("slug")
+                if not dispatch_failed and isinstance(version, str) and version and isinstance(slug, str) and slug and (version, slug) in open_dispatches:
+                    continue
+                identity = f"waiting/dispatch/{version}/{slug}" if version and slug else "waiting/dispatch/" + hashlib.sha256(str(row.get("action", "")).encode()).hexdigest()[:12]
+                project = None
+            elif source == "ci":
+                branch = row.get("branch")
+                identity = f"waiting/ci/{branch}" if branch else "waiting/ci"
+                project = "k3d-manager"
+            elif source == "prs":
+                repo = row.get("repo")
+                if row.get("status") == "waiting": identity = f"waiting/pr/{repo}/{row.get('number')}"
+                elif isinstance(repo, str) and repo: identity = f"waiting/prs-unknown/{repo}"
+                else: identity = "waiting/unknown/prs"
+                project = repo.rsplit("/", 1)[-1] if isinstance(repo, str) else None
+            elif source == "questions":
+                rows.append(item(id=f"waiting/question/{row.get('id')}", kind="attention", state="blocked", blocked_kind="question",
+                                 title=row.get("action"), project=row.get("project") or None, detail="Question from Claude",
+                                 since_ts=row.get("since_ts"), suggest=row.get("suggest") if isinstance(row.get("suggest"), str) else None,
+                                 why=row.get("why") if isinstance(row.get("why"), str) else None))
+                continue
+            else:
+                identity = f"waiting/unknown/{source}"
+                project = None
+            rows.append(item(id=identity, parent=None, kind="attention", state="error" if unknown else "blocked",
                              blocked_kind=None if unknown else "review", title=row.get("action") or f"{source}: {status}",
-                             project=None, agent=None, detail=source, since_ts=None, progress=None))
+                             project=project, agent=None, detail=source, since_ts=None, progress=None))
     if papercut_future:
         try:
             sys.path.insert(0, str(root / "scripts" / "lib"))
@@ -118,8 +210,26 @@ def main():
             rows.extend(papercut_display.valid_rows(papercut_rows))
         except Exception:
             rows.append(item(id="source-error/papercut", kind="attention", state="error", title="k3d-manager paper-cut display unavailable"))
-    rows = rows[:500]
-    document = {"schema": "t-rex/v1", "generated_ts": int(time.time()), "items": rows}
+    if projects_future and projects_error:
+        rows.append(item(id="source-error/projects", kind="attention", state="error", title=f"k3dm-trex-projects unavailable: {projects_error}"))
+    if usage_future and usage_error:
+        rows.append(item(id="source-error/usage", kind="attention", state="error", title=f"k3dm-trex-usage unavailable: {usage_error}"))
+    unique = []
+    seen = set()
+    for row in rows:
+        if row["id"] in seen: continue
+        seen.add(row["id"]); unique.append(row)
+    if len(unique) > 500:
+        important = [row for row in unique if row["kind"] == "attention" or (row["kind"] == "run" and row["state"] in ("blocked", "error"))]
+        selected_ids = {row["id"] for row in important[:500]}
+        for row in unique:
+            if len(selected_ids) == 500:
+                break
+            selected_ids.add(row["id"])
+        unique = [row for row in unique if row["id"] in selected_ids]
+    rows = unique
+    document = {"schema": "t-rex/v1", "generated_ts": int(time.time()), "items": rows,
+                "projects": projects_rows if projects_future and not projects_error else [], "usage": usage}
     print(json.dumps(document, separators=(",", ":")))
     return 0
 

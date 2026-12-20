@@ -3,7 +3,8 @@
 **Status:** DRAFT v1 — 2026-11-22, not reviewed
 **Version:** v1.46.0 candidate — placed at the next /release-groom (v1.46.0 is over its 5-plan cap; needs a displacement); implement on the release timeline, do not dispatch before placement
 **Priority:** P2
-**Release:** none yet (umbrella `docs/plans/v1.45.0-remote-promote-approval.md`, "Part 3 outline", Part 3b paragraph, lines 132-139)
+**Parent plan:** [`v1.51.0-remote-promote-3a-cloud-request-card.md`](v1.51.0-remote-promote-3a-cloud-request-card.md) (v1.51.0 Slack promote path)
+**Release:** v1.51.0, second part of the Slack promote path (umbrella `docs/plans/v1.45.0-remote-promote-approval.md`, "Part 3 outline", Part 3b paragraph, lines 132-139)
 **Branch:** implement on `k3d-manager-v1.46.0` after that release branch is cut
 **Filed:** 2026-11-22
 **Intent:** pending operator approval

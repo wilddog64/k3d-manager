@@ -2176,7 +2176,7 @@ data:
           "id": 107,
           "type": "table",
           "title": "Plans",
-          "description": "Order is the plan number. Wave is the earliest dependency wave; Wave note records a timing constraint. Overlaps flags shared Component paths without a dependency. Spec approval comes from the plan Approval header; Dispatch approval comes only from the plan Dispatch header; orange means the plan waits on the operator's dispatch go or decision; Dispatch task comes from the dispatch ledger. Execution, Verified, and Live verified are status indicators from plan Status only; they do not identify a verifier or evidence record. Landed tasks with stale proposed/ready/in-progress Status show documentation stale; reconcile the plan after landing. Blocked by explains dispatch state and pre-dispatch requirements.",
+          "description": "Order is the plan number. Wave is the earliest dependency wave; Wave note records a timing constraint. Overlaps flags shared Component paths without a dependency. Spec approval comes from the Intent approved header when present, otherwise the plan Approval header; Dispatch approval comes only from the plan Dispatch header; orange means the plan waits on the operator's dispatch go or decision; Dispatch task comes from the dispatch ledger. Execution, Verified, and Live verified are status indicators from plan Status, with parent execution rolled up from its children; they do not identify a verifier or evidence record. Landed tasks with stale proposed/ready/in-progress Status show documentation stale; reconcile the plan after landing. Blocked by explains dispatch state and pre-dispatch requirements.",
           "gridPos": {
             "x": 0,
             "y": 15,
@@ -2208,6 +2208,18 @@ data:
               }
             },
             {
+              "id": "sortBy",
+              "options": {
+                "fields": {},
+                "sort": [
+                  {
+                    "field": "sort_key",
+                    "desc": false
+                  }
+                ]
+              }
+            },
+            {
               "id": "organize",
               "options": {
                 "excludeByName": {
@@ -2221,7 +2233,8 @@ data:
                   "version": true,
                   "slug": true,
                   "verification": true,
-                  "depends_on_path": true
+                  "depends_on_path": true,
+                  "sort_key": true
                 },
                 "indexByName": {
                   "release": 0,
@@ -2708,12 +2721,7 @@ data:
             ]
           },
           "options": {
-            "sortBy": [
-              {
-                "displayName": "Order",
-                "desc": false
-              }
-            ],
+            "sortBy": [],
             "showHeader": true
           }
         },
