@@ -1,11 +1,12 @@
 # Hub Argo CD v3.5.5 lacks the security fixes of November and December 2026
 
-**Status:** LANDED — `0f52537f` and `ba5b195d`, 2026-12-19; offline checks and the trial are done (AU-E1, AU-E2), the hub still runs v3.5.5 until AU-E3; found 2026-12-19 by Claude after the operator asked whether any Argo CD patching had started; fix spec rev 2, 2026-12-19 (Claude), Neon's review folded in (`docs/reviews/2026-12-19-argocd-image-patch-neon.md`); intents approved 2026-12-19, dispatched
+**Status:** LIVE-VERIFIED — 2026-12-19: the hub runs v3.5.13 in all five parts, no app unhealthy, page away for about 10 s (`docs/captures/2026-12-19-argocd-upgrade-hub/README.md`). Helm reported the upgrade as failed because of two field conflicts: `docs/bugs/2026-12-19-argocd-upgrade-stops-on-field-conflicts-after-applying.md`. Found and fix spec rev 2 2026-12-19 (Claude), review `docs/reviews/2026-12-19-argocd-image-patch-neon.md`
+**Live evidence:** 2026-12-19 · run operator-make-argocd-upgrade-165750-pst · env hub-m5 · scenario argocd-v3-5-5-to-v3-5-13 · commit ba5b195da63836b790a6fbe4c4192cdc227f5d66 · proves fix
+**Fix commit:** ba5b195da63836b790a6fbe4c4192cdc227f5d66
 **Priority:** P1 (operator, 2026-12-19: "approved", to "Do you agree with P1 and v3.5.13, so I can write the upgrade plan next?") — one request without a login can crash the Argo CD server, which is public; two critical fixes of 2026-12-15 are missing, both need a login or push access
 **Introduced by:** pre-existing (chart pinned at 10.10.5 on 2026-10-25, never upgraded)
 **Should have been caught by:** none
 **Introducing change reviewed:** unknown
-**Waiting on:** live check — since 2026-12-19
 **Branch:** k3d-manager-v1.51.0
 **Implementer:** Luna; **Verifier:** Claude
 **Intent approval words:** "aproved" (operator, 2026-12-19, to "Do you approve the three checks for the ArgoCD security patch on the hub (my tests, a repeat of the upgrade trial on a throwaway cluster on m4, then your own upgrade on m5), so Luna can start building it?"; AU-E1, AU-E2, AU-E3)

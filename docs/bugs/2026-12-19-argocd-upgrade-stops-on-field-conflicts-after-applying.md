@@ -25,8 +25,8 @@
 
 ## Effect
 
-- The server runs v3.5.13. The other parts are to be confirmed on the hub.
-- The command stopped before its own checks, and the Helm release should now be `failed`. `argocd_upgrade` refuses a release that is not `deployed`, so the next upgrade is blocked until this is repaired.
+- All five parts run v3.5.13 and no app is unhealthy (read on the hub, 17:02 PST).
+- The command stopped before its own checks, and Helm revision 5 is `failed` (revision 4 still `deployed`). `argocd_upgrade` refuses a release that is not `deployed`, so the next upgrade is blocked until this is repaired.
 - Running the printed rollback would bring back v3.5.5 and its known holes. The hint is wrong for this case.
 
 ## Direction for the fix (to be specified)
