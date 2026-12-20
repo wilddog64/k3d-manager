@@ -17,3 +17,13 @@ Answer: verdict READY, READY WITH FIXES or NOT READY, then findings as BLOCKING,
 4. Does a fresh hub (`cluster-up`) still get the policy and the login without `argocd-rbac-cm.yaml`? Other readers or writers of that file or of the two labels?
 5. Is the order of the live steps safe, also if External Secrets writes again between them?
 6. Is each `must_not` red on the code before the fix? Missing tests?
+
+## Files
+
+- `docs/bugs/2026-12-19-argocd-upgrade-stops-on-field-conflicts-after-applying.md` (read only)
+- `docs/captures/2026-12-19-argocd-field-conflict-trial/README.md` (read only)
+- `scripts/plugins/argocd.sh`, `scripts/plugins/hub_recovery.sh`, `bin/cluster-up`, `scripts/etc/argocd/values.yaml.tmpl` (read only)
+
+## Output
+
+A verdict (READY / READY WITH FIXES / NOT READY), then numbered findings, blocking first, each with file:line and the smallest fix.
