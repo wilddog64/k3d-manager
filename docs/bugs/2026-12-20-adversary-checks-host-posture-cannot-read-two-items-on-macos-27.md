@@ -6,9 +6,9 @@
 **Introduced by:** macOS 27 (the check was built against captures from macOS 26.5)
 **Should have been caught by:** live check
 **Introducing change reviewed:** yes (both)
-**Waiting on:** operator decision
-**Intent approved:** pending
-**Intent approval words:** pending
+**Waiting on:** fix running
+**Intent approved:** operator, 2026-12-20
+**Intent approval words:** "Approve both" (operator, 2026-12-20, tapped on a question card that held both intents in full: "Do you approve these two statements, so Luna can fix the Mac security check for macOS 27?")
 **Repo:** `wilddog64/adversary-checks` (private), branch `v0.1.0`
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project adversary-checks --branch v0.1.0`; **Verifier:** Claude
 **Review:** Neon, READY WITH FIXES, 3 blocking, 4 others; all seven folded in (`docs/reviews/2026-12-20-adc-host-posture-macos-27-neon.md`)
