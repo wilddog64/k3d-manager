@@ -74,7 +74,7 @@ graph TB
     km -- "services-git AppSet" --> payment
     infra -- "data-git AppSet" --> data
     infra -- "data-git AppSet" --> pgpay
-    helm -- "eso / platform-helm / istio /\nobservability AppSets" --> es
+    helm -- "eso / istio /\nobservability AppSets" --> es
     helm --> mesh
     helm --> mon
     km -- "grafana-dashboards + platform-ops" --> mon
@@ -119,7 +119,6 @@ set of manifests deploys to every registered app-cluster automatically.
 | `services-git` | **k3d-manager** `services/*` @ `${K3D_MANAGER_BRANCH}` | `shopping-cart-apps`, `shopping-cart-payment` | basket, order, payment, product-catalog, frontend, namespace |
 | `data-git` | **shopping-cart-infra** `data-layer/` | `shopping-cart-data` | postgres ×3, redis ×2, rabbitmq |
 | `eso` | `charts.external-secrets.io` (Helm) | `secrets` | External Secrets Operator |
-| `platform-helm` | `argo-helm` (Helm) | `cicd` | ArgoCD (self-managed) |
 | `istio-ambient` | `istio-release` charts (base, istiod, cni, ztunnel) | `istio-system` | Istio ambient mesh |
 | `observability` / `observability-acg` | kube-prometheus-stack, loki, trivy-operator (Helm) | `monitoring`, `trivy-system` | Prometheus, Grafana, Loki, Trivy-operator |
 | `grafana-dashboards-hub` / `-acg` | **k3d-manager** `scripts/etc/argocd/platform-ops` | `monitoring` | CVE dashboards + platform-ops jobs |

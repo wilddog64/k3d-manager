@@ -1040,17 +1040,6 @@ if [[ "${_argocd_connected}" == "1" ]]; then
   _info "[acg-up] ArgoCD controller connected to ubuntu-k3s — proceeding"
 fi
 
-_info "[acg-up] Ensuring argocd-redis secret on ubuntu-k3s (Helm chart hook skipped when ArgoCD manages ArgoCD)..."
-kubectl create namespace cicd --context ubuntu-k3s \
-  --dry-run=client -o yaml | kubectl apply --context ubuntu-k3s -f - >/dev/null
-if ! kubectl get secret argocd-redis -n cicd --context ubuntu-k3s >/dev/null 2>&1; then
-  kubectl create secret generic argocd-redis -n cicd --context ubuntu-k3s \
-    --from-literal=auth="$(openssl rand -base64 32)"
-  _info "[acg-up] argocd-redis secret created on ubuntu-k3s"
-else
-  _info "[acg-up] argocd-redis secret already exists on ubuntu-k3s"
-fi
-
 _info "[acg-up] Step 10b/14 — Deploying shopping-cart data layer (PostgreSQL, Redis, RabbitMQ)..."
 if _cp_skip "step-10b-data-layer"; then
   _info "[acg-up] Step 10b/14 — data layer already deployed (checkpoint), skipping"

@@ -935,8 +935,6 @@ function _hostinger_clear_stale_platform_tracking_ids() {
     argocd.argoproj.io/refresh=hard --overwrite >/dev/null || true
   "${hub_kubectl[@]}" annotate application shopping-cart-product-catalog -n "${ARGOCD_NAMESPACE:-cicd}" \
     argocd.argoproj.io/refresh=hard --overwrite >/dev/null || true
-  "${hub_kubectl[@]}" annotate application "${_HOSTINGER_KUBE_CONTEXT}-platform" -n "${ARGOCD_NAMESPACE:-cicd}" \
-    argocd.argoproj.io/refresh=hard --overwrite >/dev/null || true
 }
 
 function _hostinger_refresh_frontend_dns() {
@@ -974,7 +972,6 @@ function _hostinger_reapply_gitops_applicationsets() {
   local -a appsets=(
     "data-git.yaml"
     "services-git.yaml"
-    "platform-helm.yaml"
     "istio-ambient.yaml"
     "hostinger-cve-inventory-reader.yaml"
   )
@@ -1012,7 +1009,7 @@ function _hostinger_reapply_gitops_applicationsets() {
   done
 
   (( pin_guard_failed == 0 )) || return 1
-  _info "[k3s-hostinger] reapplied data-git, services-git and platform-helm ApplicationSets for ${_HOSTINGER_KUBE_CONTEXT} (istio-ambient only with ISTIO_AMBIENT_APPSET_ENABLE=1)"
+  _info "[k3s-hostinger] reapplied data-git and services-git ApplicationSets for ${_HOSTINGER_KUBE_CONTEXT} (istio-ambient only with ISTIO_AMBIENT_APPSET_ENABLE=1)"
   return 0
 }
 

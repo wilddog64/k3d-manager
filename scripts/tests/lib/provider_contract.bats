@@ -516,7 +516,7 @@ setup() {
   [[ "$output" != *"__WEBHOOK_SUCCESS__"* ]]
 }
 
-@test "_hostinger_reapply_gitops_applicationsets reapplies data, services, platform, istio-ambient, and CVE reader appsets from the current branch" {
+@test "a Hostinger refresh does not apply platform-helm and reapplies the data, services, istio-ambient and CVE reader appsets" {
   REPO_ROOT="$(cd "${BATS_TEST_DIRNAME}/../../.." && pwd)"
   source "${REPO_ROOT}/scripts/lib/providers/k3s-hostinger.sh"
 
@@ -554,7 +554,7 @@ setup() {
 
   run cat "${BATS_TEST_TMPDIR}/appsets.log"
   [ "$status" -eq 0 ]
-  [[ "$(printf '%s\n' "$output" | wc -l | tr -d ' ')" -eq 5 ]]
+  [[ "$(printf '%s\n' "$output" | wc -l | tr -d ' ')" -eq 4 ]]
   [[ "$output" == *"--context k3d-k3d-cluster apply -f -"* ]]
 
   run cat "${BATS_TEST_TMPDIR}/rendered-appsets.yaml"
@@ -566,8 +566,8 @@ setup() {
   [[ "$output" == *"name: services-git"* ]]
   [[ "$output" == *"revision: cve-pins/hub"* ]]
   [[ "$output" == *"templatePatch:"* ]]
-  [[ "$output" == *"name: platform-helm"* ]]
-  [[ "$output" == *"name: '{{.name}}-platform'"* ]]
+  [[ "$output" != *"name: platform-helm"* ]]
+  [[ "$output" == *"name: services-git"* ]]
   [[ "$output" == *"name: istio-ambient"* ]]
   [[ "$output" == *"name: ztunnel"* ]]
   [[ "$output" == *"name: hostinger-cve-inventory-reader"* ]]
@@ -580,7 +580,7 @@ setup() {
     else
       [[ "$output" == *"[k3s-hostinger] Refusing to apply services-git.yaml: pin branch lookup failed (rc $lookup_rc)"* ]]
     fi
-    for other in data-git platform-helm istio-ambient hostinger-cve-inventory-reader; do
+    for other in data-git istio-ambient hostinger-cve-inventory-reader; do
       grep -q "name: $other" "${BATS_TEST_TMPDIR}/rendered-appsets.yaml"
     done
     run grep -q 'name: services-git' "${BATS_TEST_TMPDIR}/rendered-appsets.yaml"
@@ -613,7 +613,7 @@ setup() {
   run _hostinger_reapply_gitops_applicationsets
   [ "$status" -eq 0 ]
   [[ "$output" == *"skipping istio-ambient.yaml"* ]]
-  [ "$(grep -c '^---$' "${BATS_TEST_TMPDIR}/ambient-default.yaml")" -eq 4 ]
+  [ "$(grep -c '^---$' "${BATS_TEST_TMPDIR}/ambient-default.yaml")" -eq 3 ]
   run grep -q 'name: istio-ambient' "${BATS_TEST_TMPDIR}/ambient-default.yaml"
   [ "$status" -ne 0 ]
 }
@@ -692,7 +692,8 @@ JSON
   [[ "$output" == *"--context k3d-k3d-cluster annotate application shopping-cart-order -n cicd argocd.argoproj.io/refresh=hard --overwrite"* ]]
   [[ "$output" == *"--context k3d-k3d-cluster annotate application shopping-cart-payment -n cicd argocd.argoproj.io/refresh=hard --overwrite"* ]]
   [[ "$output" == *"--context k3d-k3d-cluster annotate application shopping-cart-product-catalog -n cicd argocd.argoproj.io/refresh=hard --overwrite"* ]]
-  [[ "$output" == *"--context k3d-k3d-cluster annotate application ubuntu-hostinger-platform -n cicd argocd.argoproj.io/refresh=hard --overwrite"* ]]
+  run ! grep -F "annotate application ubuntu-hostinger-platform" "${BATS_TEST_TMPDIR}/tracking.log"
+  [ "$status" -eq 1 ]
 }
 
 @test "_hostinger_reconcile_vault_cluster_store seeds hub Vault data before ExternalSecret reconcile" {

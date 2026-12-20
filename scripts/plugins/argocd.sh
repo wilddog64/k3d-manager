@@ -89,7 +89,6 @@ function _argocd_bootstrap_is_ready() {
    local -a required_resources=(
       "appproject/platform"
       "applicationset/demo-rollout"
-      "applicationset/platform-helm"
       "applicationset/services-git"
    )
 
