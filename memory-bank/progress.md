@@ -346,3 +346,4 @@
 - 2026-12-20 04:20 PST (Claude): model files spec rev 3 (Neon rev 2: READY WITH FIXES, all folded in); intents MF-E1, MF-E2 to the operator next. Agent files spec rev 2 at Neon.
 - 2026-12-20 04:21 PST (Claude): admin lock on shopping-cart-infra main lifted for the merge of PR #117; MUST be turned on again right after the merge, or in the same turn if the operator defers.
 - 2026-12-20 04:22 PST (Claude): operator approved MF-E1, MF-E2; Luna builds `adc-model-files-luna` on adversary-checks `v0.1.0`.
+- 2026-12-20 04:24 PST (Claude): PR #174, Copilot: agent page checker refused to leave the repository (fixed, red first), tree_snapshot sees content, mode and ns time (fixed, red first), DNS repair failure kept as the spec has it and captured as a P3 bug. Infra PR #117 MERGED by the operator; admin lock turned on again. Agent files spec rev 3 (Neon rev 2 folded in); AQ2 and intents AF-E1, AF-E2 open.

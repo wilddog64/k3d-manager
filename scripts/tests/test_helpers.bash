@@ -7,6 +7,7 @@ function require_timeout() {
 
 function tree_snapshot() {
   python3 - "$1" <<'PYTHON'
+import hashlib
 import os
 import stat
 import sys
@@ -22,10 +23,16 @@ else:
     entries = []
     for path in paths:
         info = os.lstat(path)
-        entries.append((os.path.relpath(path, root), stat.S_IFMT(info.st_mode),
-                        info.st_size, int(info.st_mtime)))
+        content = "-"
+        if stat.S_ISREG(info.st_mode):
+            with open(path, "rb") as stream:
+                content = hashlib.sha256(stream.read()).hexdigest()
+        elif stat.S_ISLNK(info.st_mode):
+            content = os.readlink(path)
+        entries.append((os.path.relpath(path, root), info.st_mode,
+                        info.st_size, info.st_mtime_ns, content))
     for entry in sorted(entries):
-        print("{}\t{}\t{}\t{}".format(*entry))
+        print("{}\t{}\t{}\t{}\t{}".format(*entry))
 PYTHON
 }
 

@@ -196,8 +196,11 @@ def do_check(root, release=False, only=None):
         for fact in chosen:
             fid = fact.get("id", "<missing id>")
             src = fact.get("source", {})
-            try: source = (root / src["file"]).read_text(encoding="utf-8")
-            except (OSError, KeyError) as exc: errors.append(f"fact {fid}: source {src.get('file', '<missing>')}: {exc}"); source = None
+            try:
+                source_path = (root / src["file"]).resolve()
+                if not source_path.is_relative_to(root.resolve()): raise ValueError("outside the repository")
+                source = source_path.read_text(encoding="utf-8")
+            except (OSError, KeyError, ValueError) as exc: errors.append(f"fact {fid}: source {src.get('file', '<missing>')}: {exc}"); source = None
             if source is not None:
                 try: found = re.findall(src["pattern"], source, re.MULTILINE)
                 except (re.error, KeyError) as exc: errors.append(f"fact {fid}: invalid pattern: {exc}"); found = []

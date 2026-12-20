@@ -19,6 +19,23 @@ setup() {
   [ "$status" -eq 0 ]
 }
 
+@test "tree_snapshot sees new bytes with the old size and time, and a new mode" {
+  local root="$BATS_TEST_TMPDIR/same" before
+  mkdir -p "$root"
+  printf 'one' > "$root/file"
+  chmod 600 "$root/file"
+  touch -t 202601010000.00 "$root/file"
+  before="$(tree_snapshot "$root")"
+  printf 'two' > "$root/file"
+  touch -t 202601010000.00 "$root/file"
+  [ "$before" != "$(tree_snapshot "$root")" ]
+  printf 'one' > "$root/file"
+  touch -t 202601010000.00 "$root/file"
+  [ "$before" = "$(tree_snapshot "$root")" ]
+  chmod 700 "$root/file"
+  [ "$before" != "$(tree_snapshot "$root")" ]
+}
+
 @test "tree_snapshot changes when a file inside changes" {
   local root="$BATS_TEST_TMPDIR/tree" before after
   [[ "$root" == "$BATS_TEST_TMPDIR/"* ]]
@@ -37,5 +54,8 @@ setup() {
   [ "$(tree_snapshot "$root/missing")" = absent ]
   [ "$(tree_snapshot "$root/nested/file")" != absent ]
   ln -s missing "$root/broken"
+  before="$(tree_snapshot "$root")"
+  ln -sfn another "$root/broken"
+  [ "$before" != "$(tree_snapshot "$root")" ]
   [ "$(tree_snapshot "$root/broken")" != absent ]
 }

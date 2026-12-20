@@ -290,6 +290,21 @@ def test_every_problem_is_printed(tmp_path):
     assert result.returncode and "worker" in result.stderr and "reviewers" in result.stderr
 
 
+@pytest.mark.parametrize("kind", ["parent", "absolute", "link"])
+def test_a_source_outside_the_repository_is_refused_and_not_shown(tmp_path, kind):
+    root = scratch(tmp_path); f = root / PAGE_DIR / "facts.json"
+    outside = tmp_path / "outside.txt"; outside.write_text("value: PRIVATE-MARKER\n")
+    if kind == "link":
+        (root / "docs/linked.txt").symlink_to(outside)
+    data = json.loads(f.read_text())
+    data["facts"][0]["source"].update(
+        file={"parent": "../outside.txt", "absolute": str(outside), "link": "docs/linked.txt"}[kind],
+        pattern="^value: (.*)$")
+    f.write_text(json.dumps(data)); result = invoke(root, "check", "--only", data["facts"][0]["id"])
+    assert result.returncode and "outside the repository" in result.stderr
+    assert "PRIVATE-MARKER" not in result.stdout + result.stderr
+
+
 def test_a_missing_source_page_or_facts_file_is_an_error(tmp_path):
     root = scratch(tmp_path); (root / "scripts/etc/argocd/platform-ops/app-cve-scan-cronjob.yaml").unlink()
     assert "cve-signature-check" in invoke(root, "check").stderr
