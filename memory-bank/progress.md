@@ -365,3 +365,4 @@
 - 2026-12-20 05:27 PST (Claude): t-rex rows spec a1b2b2 written again as rev 6 on landed code (570 -> 230 lines; OQ2 answered by landed code); Neon blind review follows, then intents RO-E1/RO-E2 to the operator.
 - 2026-12-20 05:32 PST (Claude): Neon rev 6 rows review NOT READY (5 blocking, tests and signatures only), folded into rev 7; re-check dispatched. adc-agent-files-luna correction 3 running (setup.js hole + tests 13-24).
 - 2026-12-20 05:37 PST (Claude): t-rex rows spec rev 7.1: Neon READY WITH FIXES, three findings folded in; waits for the operator's approval of RO-E1 and RO-E2.
+- 2026-12-20 05:59 PST (Claude): adversary-checks agent config file check LANDED d179f6c on v0.1.0 (159 tests, 85 breaks). Next: AF-E2 (operator), known list draft ready in scratch; model-files MF-E2 still owed by the operator. Old credential found in a private repository while reading files: operator told to delete it at GitHub. t-rex RO-E1/RO-E2 wait for the operator.

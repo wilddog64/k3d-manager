@@ -1,6 +1,6 @@
 # adversary-checks: files that run when an agent opens a repository (rev 3)
 
-**Status:** SPEC rev 3 — 2026-12-20 (Claude); Neon reviewed rev 1 (NOT READY, 7 blocking; `docs/reviews/2026-12-20-adc-agent-files-neon.md`) and rev 2 (READY WITH FIXES, 3 blocking; `docs/reviews/2026-12-20-adc-agent-files-r2-neon.md`), every finding is folded in; AF-E1 approved 2026-12-20, Luna starts after the model files check has landed; AF-E2 is asked later; AQ1 and AQ2 answered 2026-12-20; the stub of 2026-12-13 is in git at `33aceae0`
+**Status:** LANDED — adversary-checks@d179f6c on `v0.1.0`, 2026-12-20 (Luna, 4 correction rounds; Claude: 159 tests, 85 deliberate breaks, each rule's break red); AF-E1 done; open: AF-E2, the run on the real repositories with the reviewed list. Neon's reviews: `docs/reviews/2026-12-20-adc-agent-files-neon.md`, `docs/reviews/2026-12-20-adc-agent-files-r2-neon.md`; the stub of 2026-12-13 is in git at `33aceae0`
 **Priority:** security track (high)
 **Project:** OOB, private repository `wilddog64/adversary-checks`, branch `v0.1.0`
 **Approval:** operator, 2026-12-13: "our avisory-check should cover this too"; 2026-12-20: "can we get this going  Agent config files and AI model files. after complete it then release it?"
