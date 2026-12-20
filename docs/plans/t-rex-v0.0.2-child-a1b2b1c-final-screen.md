@@ -47,6 +47,17 @@ lost to a subscribed client.
 5. `resize_checked` rechecks `status` under the pane state guard, then resizes the PTY, then `resize_pane`: a resize cannot change the screen after the exit.
 6. Shutdown cannot bypass any of this: the reporter is the only sender, so a late `subscribe` during shutdown is followed by the final screen, the exit and `bye` in that order (Astra B4, test below).
 
+## Order of work (added 2026-12-19, after 2b-1b took five rounds)
+
+The base is t-rex `1b197e10`; the line numbers under "Contract readers" are older: search by name. Finish each step before the next, and do not stop before step 4 is done.
+
+1. All production code of the design, and `docs/ui-protocol.md`. `cargo test --lib` is green except for the one test named in N1 above, which you change.
+2. All unit tests by name, each with the exact frames it expects. A test that uses the real `reporter_loop` without the tick first waits until the reporter is idle (`wait_for_idle`); otherwise the first pass hides a missing wake.
+3. The integration test. Your sandbox has no sockets: compile it (`cargo test --test pane --no-run`), Claude runs it.
+4. Every mutant alone on a copy, with the real result in the table. Say plainly which one you did not run.
+
+Remove no existing test, check or line of the protocol text.
+
 ## Files
 
 | File | Change |
