@@ -6,10 +6,11 @@
 **Introduced by:** pre-existing (v0.0.2 child A1b-1, `b7af761`)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-19
+**Waiting on:** fix running — since 2026-12-19
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`
-**Intent approval words:**
-**Intent approved:**
+**Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project t-rex --branch v0.0.2`; **Verifier:** Claude
+**Intent approval words:** "yes" (operator, 2026-12-19, to "Do you approve Luna making t-rex write the real reason to its log when a pane can't start, while the user still sees the short message and no private value reaches the log?"; SF-E1)
+**Intent approved:** operator, 2026-12-19
 **Prior art:** `docs/plans/t-rex-v0.0.2-child-a1b1-server-panes.md:116` (the client gets only `spawn failed`, on purpose); `docs/bugs/2026-12-11-trex-a1b1-ci-red-pane-tests-timing.md` (other tests)
 
 ## Facts
@@ -22,11 +23,40 @@
 
 ## Fix
 
-1. `spawn_loop`: before the reply, one line on the server's standard error: `t-rex serve: pane <id> could not start: <error>`. The error text only: no environment, no arguments.
-2. The client still gets `spawn failed`, unchanged.
-3. Test: a pane whose start fails for a known reason gives that reason in the log and `spawn failed` to the client. An environment value given with the request does not appear in the log.
+1. `src/server/session.rs`, `spawn_loop`, last arm of the `match` on `pty::open`: before the reply, write one line with the module's own standard-error function (the one that ignores a write error; never `eprintln!`, which ends the thread when standard error is closed): `t-rex serve: pane <id> could not start: <error>`. `<error>` is the error's `Display` text with control characters replaced by a space, at most 200 characters.
+2. Nothing else goes into the line: no environment, shell path, folder or request. The client still gets `spawn failed`.
+3. `docs/ui-protocol.md:42`: one sentence: the reason is in the server's standard error, not in the reply.
 
-The cause is fixed in a second step, once the log has shown it.
+The cause of the failure on GitHub's Mac is fixed in a second step, once the log has shown it.
+
+## Files
+
+| File | Change |
+|---|---|
+| `src/server/session.rs` | 1, 2 |
+| `docs/ui-protocol.md` | 3 |
+| `tests/pane.rs` | the new test |
+
+## New test (`tests/pane.rs`)
+
+`a_pane_that_cannot_start_leaves_the_reason_in_the_log_only`: start a real server. Write an executable script (mode 0700) whose first line is `#!/no/such/interpreter` into the scratch folder. Send `new_pane` with `SHELL` set to it and `CANARY=private-value-7319` in the environment.
+
+- The reply is the error `spawn failed`, and the whole reply contains neither `No such file` nor `private-value-7319`.
+- The server's log gets, within 3 s (poll, no fixed wait), exactly one line that starts with `t-rex serve: pane ` and contains `could not start: ` followed by a reason that is not empty. The log contains neither `private-value-7319` nor the path of the script.
+- Control: a pane with `cat.sh` then starts on the same server, and the log still has exactly one such line.
+
+Breaks for the verifier, each red on this test: SF-a the line removed; SF-b the reason sent to the client; SF-c the request's environment added to the line; SF-d the fixed text without the reason.
+
+## Rules
+
+1. Change only the files above. LF line endings. No new dependency. Leave the changes uncommitted.
+2. Run cargo as `env -u HOMEBREW_GITHUB_API_TOKEN -u BW_SESSION -u CLAUDE_CODE_MESSAGING_TOKEN nice -n 15 cargo ... -j 2 --offline`, one command at a time: `fmt --check`, `clippy --all-targets -- -D warnings`, `test`.
+
+## What NOT to do
+
+- Do not retry a failed start, and do not change the number of panes, the protocol or other error texts.
+- Do not change other tests. Do not add a sleep that decides a result.
+- No `--no-verify`, no pull request.
 
 ## Acceptance
 
