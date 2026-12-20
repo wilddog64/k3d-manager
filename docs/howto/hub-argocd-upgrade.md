@@ -10,7 +10,7 @@ On the release branch, update `ARGOCD_HELM_CHART_VERSION` in `scripts/etc/argocd
 make argocd-upgrade DRY_RUN=1
 ```
 
-The preview reads the cluster and saves a snapshot on the Mac; it changes nothing on the cluster.
+The preview reads the cluster, renders the target chart, and runs a server side dry run using the Helm field manager. It saves a snapshot on the Mac and changes nothing on the cluster. A conflict stops before the upgrade and reports the Kubernetes object, field, and owner. The rendered chart is temporary because it contains Secrets.
 
 Run the upgrade in the operator's tmux session. It refuses unless the current kube context is the hub (`ARGOCD_HUB_CONTEXT`, default `k3d-k3d-cluster`):
 
@@ -20,6 +20,8 @@ make argocd-upgrade
 make argocd-upgrade TO=10.10.6
 ```
 
-The command records Application sync and health states plus the prior chart version and Helm revision under `${K3DM_STATE_DIR}/argocd-upgrade/<UTC timestamp>/`. Read `before.json`, `after.json`, and the command result. If the postcheck reports a regression, review the affected Applications and snapshot, then roll back manually using the printed `helm rollback` command. The command never rolls back automatically.
+The command records Application sync and health states plus the prior chart version and last deployed Helm revision under `${K3DM_STATE_DIR}/argocd-upgrade/<UTC timestamp>/`. A failed release can be repaired by running the command again when its history includes a deployed revision; pending, uninstalling, and other unclear states are refused. Before repairing, the command prints applications that were already not Synced and Healthy. Read `before.json`, `after.json`, and the command result. If the postcheck reports a regression, review the affected Applications and snapshot, then roll back manually using the printed `helm rollback` command, which names the chart version it restores. The command never rolls back automatically.
+
+If Helm reports an error, the command reads the five Argo CD part images and reports how many already run the wanted version, or says the images could not be read. Fix the cause and run the command again; do not use the rollback hint without checking its named version.
 
 An equal target reports `already at <version>` without changing the release. A downgrade is refused unless explicitly invoked with `--allow-downgrade` through `argocd_upgrade`.

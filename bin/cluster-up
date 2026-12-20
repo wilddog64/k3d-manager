@@ -1584,11 +1584,10 @@ PYEOF
   _info "[acg-up] CoreDNS Corefile patched (rewrite): keycloak.shopping-cart.local → keycloak.identity.svc.cluster.local"
 fi
 
-# Apply argocd-cm and argocd-rbac-cm from shopping-cart-infra (now using namespace: cicd)
+# Apply argocd-cm from shopping-cart-infra; RBAC policy is owned by the Helm values.
 _infra_root="${REPO_ROOT}/../shopping-carts/shopping-cart-infra"
 kubectl apply --context k3d-k3d-cluster \
-  -f "${_infra_root}/argocd/config/argocd-cm.yaml" \
-  -f "${_infra_root}/argocd/config/argocd-rbac-cm.yaml"
+  -f "${_infra_root}/argocd/config/argocd-cm.yaml"
 
 # Override ArgoCD URL and OIDC issuer to Cloudflare public domain (argocd-cm.yaml has local URLs)
 _argocd_public_url="${ARGOCD_PUBLIC_URL:-https://argocd.3ai-talk.org}"
