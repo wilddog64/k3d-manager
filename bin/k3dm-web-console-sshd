@@ -166,8 +166,8 @@ function _wc_check_config() {
   effective=$(_wc_tool /usr/sbin/sshd -G -f "$_WC_PREFIX$_WC_CONF_DIR/sshd_config" 2>/dev/null) || return 1
   while IFS= read -r line; do
     case "$line" in
-      'listenaddress '*) [[ "$line" = "listenaddress 127.0.0.1:$port" ]] || return 1; listens=$((listens+1));;
-      'setenv '*) [[ "$line" = "setenv ZDOTDIR=/etc/k3dm-web-console/zdotdir" ]] || return 1; setenvs=$((setenvs+1));;
+      [Ll]isten[Aa]ddress\ *) [[ "${line#* }" = "127.0.0.1:$port" ]] || return 1; listens=$((listens+1));;
+      [Ss]et[Ee]nv\ *) [[ "${line#* }" = "ZDOTDIR=/etc/k3dm-web-console/zdotdir" ]] || return 1; setenvs=$((setenvs+1));;
     esac
   done <<< "$effective"
   (( listens == 1 && setenvs == 1 ))
@@ -358,7 +358,7 @@ function _wc_check() {
   case "$rc" in 0) _wc_emit PASS C7 system-sshd-not-tunnelled ;; 1) _wc_emit FAIL C7 'tunnel configuration' ;; *) _wc_emit WARN C7 indeterminate ;; esac
   if ! (shopt -s nullglob; _wc_system_graph "$_WC_PREFIX/etc/ssh/sshd_config" 0) || ! result=$(_wc_tool /usr/sbin/sshd -G 2>/dev/null); then
     _wc_emit WARN C8 indeterminate
-  elif [[ $'\n'"$result"$'\n' = *$'\npasswordauthentication no\n'* && $'\n'"$result"$'\n' = *$'\nkbdinteractiveauthentication no\n'* ]]; then
+  elif [[ $'\n'"$result"$'\n' = *$'\n'[Pp]assword[Aa]uthentication' no'$'\n'* && $'\n'"$result"$'\n' = *$'\n'[Kk]bd[Ii]nteractive[Aa]uthentication' no'$'\n'* ]]; then
     _wc_emit PASS C8 system-sshd-password-off
   else _wc_emit WARN C8 'drop-in settings: PasswordAuthentication no, KbdInteractiveAuthentication no'; fi
   result=$(_wc_tool /usr/sbin/netstat -anv -p tcp) || result=
