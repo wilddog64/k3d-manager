@@ -1,3 +1,5 @@
+> **2026-12-20 11:40 PST:** v1.51.0 is released (PR #174, `81f7ed64`); work goes on in `k3d-manager-v1.52.0`. Groom today 14:00. The handoff below is older; `memory-bank/progress.md` has the later steps.
+
 ## Handoff — 2026-12-18 18:15 PST — t-rex part A live, B1 spec drafted — START HERE
 
 - **Operator:** on m4, tired tonight; give ONE direct link or command, never click paths. Only the operator: live checks, Cloudflare/Tailscale dashboards, `sudo`, promotes, merges, tw-stock deploys. Session runs under dtach over ssh from m2 (no Keychain in this shell).
