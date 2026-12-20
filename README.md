@@ -357,11 +357,11 @@ Recent entries:
 
 | Date | Issue | Component |
 |---|---|---|
+| 2026-12-20 | [Copilot PR #174 review findings](docs/issues/2026-12-20-copilot-pr174-review-findings.md) | v1.51.0 release diff / 2 fixed, 1 captured as a bug |
 | 2026-11-27 | [Argon PR #166 review findings](docs/issues/2026-11-27-argon-pr166-review-findings.md) | v1.46.0 release diff / 2 fixed, 1 P3, 1 not a defect |
 | 2026-11-25 | [Argon PR #165 review findings](docs/issues/2026-11-25-argon-pr165-review-findings.md) | v1.45.1 release diff / no change |
 | 2026-11-23 | [Argon PR #164 review findings](docs/issues/2026-11-23-argon-pr164-review-findings.md) | v1.45.0 release diff / no change |
 | 2026-11-23 | [CodeQL PR #164: totpctl enrollment secret](docs/issues/2026-11-23-codeql-pr164-totpctl-enroll-secret.md) | False positive / TOTP enroll |
-| 2026-11-23 | [v1.45.0 red-team report](docs/issues/2026-11-23-v1.45.0-red-team.md) | Release security gate |
 
 [All issues →](docs/issues/)
 
