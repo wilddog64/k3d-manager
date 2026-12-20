@@ -1,6 +1,6 @@
 # Review brief — adversary-checks agent config files spec (blind, read-only)
 
-**Status:** READY — 2026-12-20 (Claude)
+**Status:** READY — 2026-12-20 (Claude); round 2: spec rev 2 (blind, as round 1)
 **Reviewers:** Neon (`gemini-4-neon-medium`), blind. Do not read `docs/reviews/` or `memory-bank/`.
 **Approval:** operator, 2026-12-15
 **Intent approval words:** "next review just go to fable/neo and send intents back to me. this does not need to ask approval" (2026-12-15; standing practice for spec reviews)
@@ -18,7 +18,7 @@
 3. Can anything that was not read end as `pass`? Consider pages, truncated trees, a repository that vanishes, time limits.
 4. Can a token, file content, commit message or escape sequence reach the output or result file?
 5. Is a file known in one repository but planted in another a gap that matters? What is the smallest fix?
-6. Are the 20 tests buildable with the fake `gh`, and is every must_not red for its mutant? What could a worker misread?
+6. Are the 24 tests buildable with the fake `gh`, and is every must_not red for its mutant? What could a worker misread?
 
 ## Files
 

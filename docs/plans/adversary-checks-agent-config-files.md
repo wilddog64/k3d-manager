@@ -25,6 +25,8 @@ m4, m2, m5 or in 484 branches of 27 repositories.
 - They hold 32 different agent files (path and content) at 13 paths: 13 versions of `.envrc`, 10 of `.claude/` settings and
   hooks, 7 of `.vscode/` files and 2 of `.devcontainer/` files. No `.github/setup.js`, no `Abra Teams` description.
   Commit messages and workflow contents were not read in this count.
+- m4 has 64 checkouts within five levels below `~/src/gitrepo`, none deeper.
+- The exact command of change 1 works with only those five variables and from `/`: page 2 gave the other 35 repositories.
 - A git tree answer already holds each file's content hash (the blob id), so comparing needs no file content.
 - The list of paths is wide on purpose. Whether one program really starts one of these files is not asked; an unknown file
   in one of these places is reported either way.
@@ -57,8 +59,8 @@ own step, after some runs have shown how often it reports a harmless change.
    Unicode form NFC and `casefold`.
    - **GitHub:** every own repository that is not archived, every branch; each tree, commit and workflow blob is read once. A
      repository with another owner in the answer is an error. A repository without branches is fine.
-   - **This Mac:** every checkout and linked worktree (a `.git` folder or file) found up to five levels below `~/src/gitrepo`
-     and `~/.local/share/k3d-manager/worktrees`. Inside a checkout every depth is read, except in `.git`; a checkout inside a
+   - **This Mac:** every checkout and linked worktree (a `.git` folder or file) found up to five levels below `~/src/gitrepo`.
+     Inside a checkout every depth is read, except in `.git`; a checkout inside a
      checkout is its own entry. Also files git ignores. A file is hashed as git does (`blob <size>`, a zero byte, content,
      sha1), read in pieces, opened with `O_NOFOLLOW | O_NONBLOCK` and only when it is a regular file. The repository name comes
      from `remote "origin"` in the checkout's own config file, read as text; git is not started. No such name: the folder's
@@ -101,7 +103,8 @@ own step, after some runs have shown how often it reports a harmless change.
 - Push time against commit time, from the stub, is not in this version: the newest commit's message and every file are
   read, and an unknown file is found whatever its date says.
 - Only the newest commit of each branch is read: no tags, no older commits, no pull requests from others.
-- A checkout outside the two folders is not seen. `known` means a person read the file, not that the file is safe.
+- A checkout outside `~/src/gitrepo` is not seen. That includes about 1,260 build worktrees of k3d-manager: too many to read
+  each time, and made from branches that the GitHub part reads. `known` means a person read the file, not that the file is safe.
 - It sees what GitHub and the Mac show now, not what was there between two runs.
 
 ## Tests (new files `tests/test_github_read.py`, `tests/test_agent_files.py`, a fake `gh` in `tests/fakes/`)
