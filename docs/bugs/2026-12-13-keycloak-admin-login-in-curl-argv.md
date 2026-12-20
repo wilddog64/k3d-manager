@@ -5,8 +5,8 @@
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Triage:** patch → v1.50.1 — operator, 2026-12-13 ("yes", to the older P2 bugs; this one was split from the root token bug)
-**Branch:** `k3d-manager-v1.50.1`
+**Triage:** carry → v1.52.0 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next")
+**Branch:** `k3d-manager-v1.52.0`
 **Waiting on:** dispatch — since 2026-12-13
 **Prior art:** `docs/bugs/2026-10-01-cloudflared-credentials-exposed-in-process-argv.md` (0.76) — read, same class, other call sites
 

@@ -2,8 +2,8 @@
 
 **Status:** OPEN — captured, not triaged
 **Priority:** P2 (Neon 2026-12-05; was: P3 (proposed; Neon classifies))
-**Triage:** patch → v1.50.1 — operator, 2026-12-13 ("yes"); was v1.49.0, not fixed there
-**Branch:** `k3d-manager-v1.50.1`
+**Triage:** carry → v1.52.0 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next")
+**Branch:** `k3d-manager-v1.52.0`
 **Introduced by:** pre-existing (the how-to predates age 1.4.0; it became wrong when age 1.4.0 made post-quantum keys the default)
 **Should have been caught by:** none
 **Introducing change reviewed:** unknown

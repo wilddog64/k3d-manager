@@ -5,8 +5,8 @@
 **Introduced by:** unknown
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Triage:** patch → v1.50.1 — operator, groom 2026-12-13 ("go with your suggestion")
-**Branch:** k3d-manager-v1.50.1
+**Triage:** carry → v1.52.0 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next")
+**Branch:** `k3d-manager-v1.52.0`
 **Waiting on:** dispatch — since 2026-12-13
 **Prior art:** `docs/bugs/v1.25.0-bugfix-dry-run-phase4-slack-cluster-commands.md` (exact-word search, not scored) — read, different root cause: it wired `DRY_RUN` into Slack and relied on the scripts' own guards; similarity search not run
 

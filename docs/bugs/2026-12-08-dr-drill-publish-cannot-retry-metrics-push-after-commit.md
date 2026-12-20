@@ -5,8 +5,8 @@
 **Introduced by:** pre-existing (`bin/dr-drill-publish`: commit before push, and the `result already exists` refusal)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Triage:** carry → v1.51.0 — operator, groom 2026-12-13 ("go with your suggestion")
-**Branch:** k3d-manager-v1.51.0
+**Triage:** carry → v1.52.0 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next")
+**Branch:** `k3d-manager-v1.52.0`
 **Waiting on:** dispatch — since 2026-12-13
 **Prior art:** docs/bugs/2026-12-08-dr-drill-alerts-silent-when-pushgateway-loses-series.md (exact-slug pass) — read, different root cause (the gateway losing series it had); docs/bugs/2026-11-04-dr-drill-publish-opaque-m2-ssh-auth-failure.md — read, different step (ssh to the M2). Similarity pass not run (embeddings credential rc 36).
 

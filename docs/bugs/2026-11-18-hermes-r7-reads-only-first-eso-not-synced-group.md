@@ -2,9 +2,9 @@
 
 **Status:** OPEN — captured 2026-11-18 from Fable's blind diff review of PR #163 (v1.44.2), verified by Claude
 **Priority:** P2 (Argon P2 accepted, grooming 2026-11-22, operator; was: P3 — wrong r7 offer/withhold in a two-cluster layout)
-**Triage:** patch → v1.50.1 — operator, 2026-12-13 ("yes"); was v1.46.0, not fixed there
+**Triage:** carry → v1.52.0 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next")
 **Re-triage:** 2026-11-27 — move → v1.46.1 patch (unrelated to the v1.46.0 goal; operator 2026-11-27)
-**Branch:** `k3d-manager-v1.50.1`
+**Branch:** `k3d-manager-v1.52.0`
 **Introduced by:** fadf8438 (Hermes r7 gate, v1.44.2) — the regex predates it
 **Should have been caught by:** offline test
 **Introducing change reviewed:** yes (Fable spec review)

@@ -2,9 +2,9 @@
 
 **Status:** OPEN
 **Priority:** P2 (proposed) — a wrong answer, not just a miss: Slack names v1.43.4 as the current release while the branch is v1.44.1. Workaround: ask with a count word ("how many bugs fixed in current release").
-**Triage:** patch → v1.50.1 — operator, 2026-12-13 ("yes"); was v1.46.0, not fixed there
+**Triage:** carry → v1.52.0 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next")
 **Re-triage:** 2026-11-27 — move → v1.46.1 patch (unrelated to the v1.46.0 goal; operator 2026-11-27)
-**Branch:** `k3d-manager-v1.50.1`
+**Branch:** `k3d-manager-v1.52.0`
 **Introduced by:** pre-existing
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown

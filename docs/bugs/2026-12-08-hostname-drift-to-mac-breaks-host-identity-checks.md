@@ -5,8 +5,8 @@
 **Introduced by:** pre-existing (tools assume `hostname` is stable; the drift is macOS taking the name from DHCP when `HostName` is unset)
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
-**Triage:** carry → v1.51.0 — operator, groom 2026-12-13 ("go with your suggestion")
-**Branch:** k3d-manager-v1.51.0
+**Triage:** carry → v1.52.0 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next")
+**Branch:** `k3d-manager-v1.52.0`
 **Waiting on:** dispatch — since 2026-12-13
 **Prior art:** none by exact slug (`*hostname*` finds only 2026-12-05-ssh-readiness-hostname-test-flaky-on-second-boundary, read, different issue: a test timing flake); similarity pass not run (embeddings credential rc 36, Keychain locked)
 

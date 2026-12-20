@@ -5,8 +5,8 @@
 **Introduced by:** unknown
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown
-**Triage:** patch → v1.50.0 (Claude's reading of the answers below; the operator did not name the release)
-**Branch:** `k3d-manager-v1.50.0`
+**Triage:** carry → v1.52.0 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next")
+**Branch:** `k3d-manager-v1.52.0`
 **Prior art:** `docs/plans/v1.34.0-hermes-sms-pager.md` (grep) — the feature's plan; no bug doc found by slug or keyword; `make find-similar-docs` not run
 
 ## What happened

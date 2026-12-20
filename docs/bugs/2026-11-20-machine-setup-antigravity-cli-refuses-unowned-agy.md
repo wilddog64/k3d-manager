@@ -2,8 +2,8 @@
 
 **Status:** OPEN
 **Priority:** P2 (triage 2026-11-25: was P3; Argon P2, Claude agreed)
-**Triage:** patch → v1.50.1 — operator, 2026-12-13 ("yes"); was v1.47.1, not fixed there
-**Branch:** `k3d-manager-v1.50.1`
+**Triage:** carry → v1.52.0 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next")
+**Branch:** `k3d-manager-v1.52.0`
 **Introduced by:** 20c9bc74 (cask:antigravity-cli added to brew.hub.list / brew.worker.list)
 **Should have been caught by:** live check
 **Introducing change reviewed:** no

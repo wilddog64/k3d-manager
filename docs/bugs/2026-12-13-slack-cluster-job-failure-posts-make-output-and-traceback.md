@@ -5,8 +5,8 @@
 **Introduced by:** pre-existing
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown
-**Triage:** fix now → v1.50.0 — operator, groom 2026-12-13 ("go with your suggestion")
-**Branch:** k3d-manager-v1.50.0
+**Triage:** carry → v1.52.0 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next")
+**Branch:** `k3d-manager-v1.52.0`
 **Waiting on:** dispatch — since 2026-12-13
 **Prior art:** `docs/bugs/2026-10-15-cluster-down-short-job-no-slack-output.md` — read, the opposite complaint (no output at all): the plain line must still say how it ended
 

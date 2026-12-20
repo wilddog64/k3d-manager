@@ -920,6 +920,10 @@ v1.51.0 is **full at 5 of 5 plans**: web console part B, Slack promote path, age
 
 ### Candidate milestone — v1.52.0
 
+**Order (operator, groom 2026-12-20: "let's do cleanup first then we work on our 5 plans"):** first the open P2 bugs (48 on 2026-12-20, many triaged to v1.50.1, which was never cut), in batches by file; then the five plans below.
+
+**Exception release (operator, groom 2026-12-20: "that's interesting! I thought we already finish everthing in v1.51.0. we don't want to have this plans delay at all. I'd like this is an exception release. cleanup all our debt than move on to next"):** v1.52.0 pays the debt before anything new: (1) the open P2 bugs; (2) the unfinished rest of three v1.51.0 plans, without a new slot: [`v1.51.0-console-mac-test-runner`](plans/v1.51.0-console-mac-test-runner.md) (children A and B), [`v1.51.0-cve-post-remediation-rescan-verification`](plans/v1.51.0-cve-post-remediation-rescan-verification.md) (children C and D), [`v1.51.0-web-console-b-captures`](plans/v1.51.0-web-console-b-captures.md) (part B spec and build); (3) then the five plans.
+
 **Plans v1.52.0 (5 of 5):** [`v1.52.0-engineering-decision-digest`](plans/v1.52.0-engineering-decision-digest.md); [`v1.52.0-bug-count-query-translation`](plans/v1.52.0-bug-count-query-translation.md); [`v1.52.0-gemini-embedding-usage-quota-visibility`](plans/v1.52.0-gemini-embedding-usage-quota-visibility.md); [`v1.52.0-memory-bank-selective-vector-indexing`](plans/v1.52.0-memory-bank-selective-vector-indexing.md); [`v1.52.0-vectordb-index-provenance-dashboard`](plans/v1.52.0-vectordb-index-provenance-dashboard.md)
 
 **Full at 5 of 5 plans** (operator, groom 2026-12-13): bug-count questions, index provenance dashboard, Engineering Decision Digest (since 2026-12-14, operator "yes"; engineering work tracking moved to v1.53.0), Gemini embedding usage, selective memory-bank indexing. Moved out at that groom: per-suite test metrics (to v1.54.0) and Codex model routing (to the ordered backlog). The counts inside the paragraphs below are from 2026-10-15.
@@ -954,9 +958,13 @@ PR lifecycle history moved to v1.54.0 on 2026-10-29 (over the five-plan cap).
 
 ### Candidate milestone — v1.53.0
 
-**Plans v1.53.0 (5 of 5):** (unwritten) Mac workstation protection for the three operator MacBooks; [`v1.53.0-node-tunnel-fault-drill`](plans/v1.53.0-node-tunnel-fault-drill.md); [`v1.53.0-engineering-work-tracking`](plans/v1.53.0-engineering-work-tracking.md); [`v1.53.0-claude-usage-one-place`](plans/v1.53.0-claude-usage-one-place.md); [`v1.53.0-model-quota-planning-four-pools`](plans/v1.53.0-model-quota-planning-four-pools.md)
+**Plans v1.53.0 (5 of 5):** [`v1.53.0-slack-commands-and-messages-through-one-interface`](plans/v1.53.0-slack-commands-and-messages-through-one-interface.md); [`v1.53.0-node-tunnel-fault-drill`](plans/v1.53.0-node-tunnel-fault-drill.md); [`v1.53.0-engineering-work-tracking`](plans/v1.53.0-engineering-work-tracking.md); [`v1.53.0-claude-usage-one-place`](plans/v1.53.0-claude-usage-one-place.md); [`v1.53.0-model-quota-planning-four-pools`](plans/v1.53.0-model-quota-planning-four-pools.md)
 
 **Weekly model quota planning across four pools** (operator, 2026-12-17: "Do A"; landed by 2027-01-17): one `make quota-status` table and pace alert for Claude, Codex, agy Gemini and agy Claude/GPT-OSS, building on the Claude usage plan; a manual four-pool table runs at each Sunday groom until then. Scope: [`v1.53.0-model-quota-planning-four-pools.md`](plans/v1.53.0-model-quota-planning-four-pools.md).
+
+**Slack commands and messages through one interface** (operator, groom 2026-12-20; landed by 2027-01-20): [`v1.53.0-slack-commands-and-messages-through-one-interface.md`](plans/v1.53.0-slack-commands-and-messages-through-one-interface.md).
+
+**Moved out of v1.53.0 (operator, groom 2026-12-20: "Move Mac protection out (Recommended)"):** carried by [`adversary-checks-v0.2.0-macs-and-prompt-attacks`](plans/adversary-checks-v0.2.0-macs-and-prompt-attacks.md) on the security track, landed by 2027-01-20; what it does not cover stays a backlog row.
 
 **Mac workstation protection for the three operator MacBooks** (operator, 2026-10-23; three Macs since the M5 arrived, operator 2026-11-10). Everything
 security-related so far watches the cluster: Trivy, cosign and Kyverno at admission, and Falco

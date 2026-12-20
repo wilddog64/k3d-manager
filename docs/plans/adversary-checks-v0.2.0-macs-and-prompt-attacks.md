@@ -4,6 +4,7 @@
 **Priority:** security track (high; no release slot or groom needed)
 **Project:** OOB, private repository `wilddog64/adversary-checks`; release v0.2.0, starts after v0.1.0 is tagged
 **Landed by:** 2027-01-20
+**Also carries:** the Mac workstation protection request of 2026-10-23, moved out of v1.53.0 (operator, groom 2026-12-20).
 **Approval:** operator, 2026-12-20: "besides above you like, can you also include m2, m4, and m5 security, and anything related AI attack, and prompting"
 
 ## Already there (v0.1.0)

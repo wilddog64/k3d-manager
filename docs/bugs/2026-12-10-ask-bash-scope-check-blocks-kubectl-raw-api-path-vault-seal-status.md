@@ -5,8 +5,8 @@
 **Introduced by:** 73614c69 (P1 read-only kubeconfig: added the seal-status command to `_CLUSTER_FACTS`, `scripts/lib/webhook/agent.py:56`) on top of the token scope check from cc88386c (v1.42.0, `bin/k3dm-ask-bash:289-310`)
 **Should have been caught by:** offline test (no test runs the `_CLUSTER_FACTS` seal-status command through `bin/k3dm-ask-bash`; `test_webhook_ask_context.py:197` only checks the text is present)
 **Introducing change reviewed:** yes (Neon)
-**Triage:** carry → v1.51.0 — operator, groom 2026-12-13 ("go with your suggestion")
-**Branch:** k3d-manager-v1.51.0
+**Triage:** carry → v1.52.0 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next")
+**Branch:** `k3d-manager-v1.52.0`
 **Waiting on:** dispatch — since 2026-12-13
 **Prior art:** none above threshold (exact-slug glob over docs/bugs and docs/issues; find-similar-docs not run: embeddings credential unavailable in this session, Keychain rc 36)
 

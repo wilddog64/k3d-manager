@@ -8,8 +8,8 @@ operator's home network; P0 stands unless a second vantage point shows a provide
 `shopping-cart-infra/data-layer/minio/service.yaml`, the `shopping-cart-order` and `shopping-cart-product-catalog` apps)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Triage:** fix now → v1.50.0 — operator, groom 2026-12-13 ("go with your suggestion")
-**Branch:** k3d-manager-v1.51.0
+**Triage:** carry → v1.52.0 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next")
+**Branch:** `k3d-manager-v1.52.0`
 **Waiting on:** review — since 2026-12-20
 **Live, child c2 (2026-12-19):** scan Secret server `https://host.k3d.internal:6443` (refreshed 15:38:26Z), exporter errors 0, all Hostinger apps Synced/Healthy. 2026-12-20: CVE scan reached Hostinger, 6443 rule removed, `make exposure-check` OK, hub reads Hostinger through the tunnel.
 **Blockers:** MinIO credential rotation (child d1). Done: children a, b1-b3, c1, c2.

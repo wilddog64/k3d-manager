@@ -2,6 +2,8 @@
 
 **Status:** OPEN — captured 2026-12-19 from Neon's review of the rollback fix; not seen live; fix not specced
 **Priority:** P2 (proposed) — a hub update could apply platform config from a commit that was not promoted; `hub-deploy` notices only afterwards
+**Triage:** carry → v1.52.0 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next")
+**Branch:** `k3d-manager-v1.52.0`
 **Introduced by:** unknown
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
