@@ -349,3 +349,10 @@
 - 2026-12-20 04:24 PST (Claude): PR #174, Copilot: agent page checker refused to leave the repository (fixed, red first), tree_snapshot sees content, mode and ns time (fixed, red first), DNS repair failure kept as the spec has it and captured as a P3 bug. Infra PR #117 MERGED by the operator; admin lock turned on again. Agent files spec rev 3 (Neon rev 2 folded in); AQ2 and intents AF-E1, AF-E2 open.
 - 2026-12-20 04:30 PST (Claude): hub updated by the operator to `8e184cf2` (all steps ok, agents unchanged). Argo CD repair step 1 (labels) given to the operator. adc-model-files-luna round 1 incomplete: real models refused (arrays of text), 4 of 22 tests; correction sent.
 - 2026-12-20 04:45 PST (Claude): PR #174: Copilot findings documented, seven review threads answered and resolved.
+- 2026-12-20 04:34 PST (Claude): AQ2 answered yes (agent files check started by hand first, daily Slack run later); AF-E1, AF-E2 asked next.
+- 2026-12-20 04:36 PST (Claude): adc-model-files-luna round 2 read (12 tests green, real models read); correction 2 sent: 11 code points, missing cases of test 9, tests 10 to 21. CodeQL alerts 46-50 on PR #174: dismissal asked of the operator.
+- 2026-12-20 04:38 PST (Claude): CodeQL alerts 46-50 dismissed as false positives (operator: yes).
+- 2026-12-20 04:43 PST (Claude): operator asked to add Mac security and AI/prompt attacks; plan stub adversary-checks v0.2.0 written (5 parts). AF-E1 asked again.
+- 2026-12-20 04:44 PST (Claude): AF-E1 approved; agent files build starts after adc-model-files has landed (both change cli.py). AF-E2 later.
+- 2026-12-20 04:47 PST (Claude): TB-E1 approved (t-rex test scripts). Suggested fixes for an AI worker added to the v0.2.0 plan as part 6. PR #174: test-python red on a4fab092, being reproduced.
+- 2026-12-20 04:55 PST (Claude): adversary-checks model files LANDED f74710d on v0.1.0 (3 correction rounds, 129 tests, mutants). MF-E2 by the operator next; m4 has two tiny files named .gguf in ~/Models, findings expected. Next: agent files build and t-rex test scripts build.

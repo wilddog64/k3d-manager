@@ -6,7 +6,9 @@
 **Introduced by:** pre-existing (t-rex `b92ed09`, v0.0.1)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-19
+**Waiting on:** dispatch — since 2026-12-20
+**Intent approved:** operator, 2026-12-20
+**Intent approval words:** "approved" (2026-12-20, to "Do you approve the t-rex one (TB-E1), so Luna can change how its tests write their small scripts?", the intent shown in full above it)
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project t-rex --branch v0.0.2`; **Verifier:** Claude
 **Prior art:** none (no document names "Text file busy"; list of slugs read, find-similar-docs has no credential on m4). Related, other cause: `docs/bugs/2026-12-19-trex-spawn-failed-hides-the-reason.md`

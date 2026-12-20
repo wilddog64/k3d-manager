@@ -2,6 +2,7 @@
 
 **Date:** 2026-12-20
 **Status:** Closed, no code change
+**Dismissed on GitHub:** 2026-12-20, as "false positive" with a reason each, by Claude after the operator's "yes"
 **Checked by:** Claude, by reading each line
 
 | Alert | Place | Finding | Why it is not a defect |

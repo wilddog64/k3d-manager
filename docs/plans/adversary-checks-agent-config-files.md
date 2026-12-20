@@ -1,11 +1,11 @@
 # adversary-checks: files that run when an agent opens a repository (rev 3)
 
-**Status:** SPEC rev 3 — 2026-12-20 (Claude); Neon reviewed rev 1 (NOT READY, 7 blocking; `docs/reviews/2026-12-20-adc-agent-files-neon.md`) and rev 2 (READY WITH FIXES, 3 blocking; `docs/reviews/2026-12-20-adc-agent-files-r2-neon.md`), every finding is folded in; waits for the operator's answer to AQ2 and the intents; AQ1 answered 2026-12-20; the stub of 2026-12-13 is in git at `33aceae0`
+**Status:** SPEC rev 3 — 2026-12-20 (Claude); Neon reviewed rev 1 (NOT READY, 7 blocking; `docs/reviews/2026-12-20-adc-agent-files-neon.md`) and rev 2 (READY WITH FIXES, 3 blocking; `docs/reviews/2026-12-20-adc-agent-files-r2-neon.md`), every finding is folded in; AF-E1 approved 2026-12-20, Luna starts after the model files check has landed; AF-E2 is asked later; AQ1 and AQ2 answered 2026-12-20; the stub of 2026-12-13 is in git at `33aceae0`
 **Priority:** security track (high)
 **Project:** OOB, private repository `wilddog64/adversary-checks`, branch `v0.1.0`
 **Approval:** operator, 2026-12-13: "our avisory-check should cover this too"; 2026-12-20: "can we get this going  Agent config files and AI model files. after complete it then release it?"
-**Intent approved:** pending
-**Intent approval words:** pending
+**Intent approved:** operator, 2026-12-20
+**Intent approval words:** "approved" (2026-12-20, to "Do you approve this check, so Luna can build it after the model file check: 'With a made-up GitHub, a new or changed agent file, an unknown repository and each trace of the worm are reported, reading problems never count as fine, and the check can only read'?"; AF-E1). AF-E2, the run on the real repositories, is asked separately.
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project adversary-checks --branch v0.1.0`; **Verifier:** Claude
 **Risk:** medium: it uses a GitHub login that could also write, so only fixed reading calls are allowed
 **Order:** second of the two children of v0.1.0, after `adversary-checks-model-files.md` (both change `cli.py`)
@@ -42,7 +42,7 @@ allows five fixed reading calls and nothing else.
 
 ## Open question
 
-**AQ2 (operator).** The first version is started by hand. Recommended: yes; a daily run with a Slack alert follows as its
+**AQ2: yes** (2026-12-20: "yes", to "Is it OK to run the agent config file check by hand at first, and add the daily Slack alert later?"). The first version is started by hand; a daily run with a Slack alert follows as its
 own step, after some runs have shown how often it reports a harmless change.
 
 ## Change

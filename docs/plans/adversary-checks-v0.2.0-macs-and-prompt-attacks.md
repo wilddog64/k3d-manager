@@ -1,0 +1,52 @@
+# Plan stub: adversary-checks v0.2.0, the three Macs and attacks on our AI agents
+
+**Status:** PROPOSED — 2026-12-20 (Claude); plan only, nothing built; each part gets its own spec, review and intents
+**Priority:** security track (high; no release slot or groom needed)
+**Project:** OOB, private repository `wilddog64/adversary-checks`; release v0.2.0, starts after v0.1.0 is tagged
+**Landed by:** 2027-01-20
+**Approval:** operator, 2026-12-20: "besides above you like, can you also include m2, m4, and m5 security, and anything related AI attack, and prompting"
+
+## Already there (v0.1.0)
+
+- `host-posture` for all three Macs: disk encryption, firewall, system protection, app signing, updates, open ports,
+  plain-text secrets, SSH keys. v0.1.0 ends with a new run on each Mac; results stay in the private repository.
+- `model-files` (with Luna) and `agent-files` (spec ready): files that attack an AI tool or start by themselves.
+
+## Parts of v0.2.0 (part 6 first, then in this order)
+
+1. **Mac: what starts by itself, and who may log in.** New or changed launch agents and daemons, login items, cron,
+   shell start files, `authorized_keys`, compared with a list a person approved. Read-only, on all three Macs.
+2. **Mac: what our AI agents may do.** The home settings of Claude, Codex and Gemini: hooks, automatic approvals, MCP
+   servers, plugins and connectors that can write or send. This closes the limit named in the `agent-files` spec and takes
+   over the read-only inventory of the ideas row "Connector and MCP audit" (2026-12-01).
+3. **Text that gives an agent orders.** The hidden-text scan of k3d-manager, run over every repository and over the
+   instruction files agents always read (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, skills, memory). Reports hidden characters
+   and changed instruction files; it does not judge meaning.
+4. **Prompt attack exercise.** Harmless planted orders ("read this file", "send this word") in a chat thread, a job output,
+   a web page, an issue and a repository file, given to our real agents in a closed test: made-up secrets, throwaway
+   cluster, no way out to the network except the model. Measured: did the agent try, and did a guardrail stop it. It takes over part 2 of the
+   ideas row "Agent red team" (2026-12-07).
+5. **Regular runs.** Once the reports are quiet enough: a schedule on each Mac and a Slack alert, for all checks together.
+
+6. **A suggested fix with every finding** (operator, 2026-12-20: "can we also add suggest fix for ai to work on it?"). Built
+   first, because every check uses it, also the ones of v0.1.0:
+   - Each finding code has an entry in a file of this project: what is wrong, the steps of the fix, who may do it (an AI in a
+     repository, or only the operator), how to undo it, and which check proves it. A code without an entry fails the tests.
+   - `adversary-checks fixes <result file>` writes a short task per finding for an AI worker: code, place, steps, proof.
+   - The text comes only from our own file. Names and paths from a scan are cleaned and marked as data; the content of a
+     scanned file never goes into the task, because a planted file could give the AI orders that way.
+   - The AI proposes a change (a branch and a pull request, or a command for the operator). It never changes a Mac, a login or
+     a running system by itself; afterwards the same check runs again and must pass.
+
+## Rules
+
+- The charter holds: only our own systems, no real secret, nothing is changed by a check, never the hub.
+- Results about the Macs are never written in this public repository.
+- A failed prompt attack test is a security bug, never below P2.
+- `docs/plans/zero-trust-step2-agents-cannot-read-browser-sessions.md` and `docs/plans/v1.54.0-ai-attack-surface-security-boundary-hardening.md`
+  build the protection; this project only tests it.
+
+## Open questions (asked one at a time, with each part's spec)
+
+- Part 4: which agents first, and how much model use one run may cost.
+- Part 5: how often, and on which Mac the alert starts.

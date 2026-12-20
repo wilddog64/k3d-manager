@@ -1,6 +1,6 @@
 # adversary-checks: model files that carry malware or a poisoned chat template (rev 3)
 
-**Status:** SPEC rev 3 — 2026-12-20 (Claude); Neon reviewed rev 1 (NOT READY, 6 blocking; `docs/reviews/2026-12-20-adc-model-files-neon.md`) and rev 2 (READY WITH FIXES, 4 blocking; `docs/reviews/2026-12-20-adc-model-files-r2-neon.md`), every finding is folded in; intents approved 2026-12-20, with Luna; MQ1 answered 2026-12-20; the stub of 2026-12-18 is in git at `33aceae0`
+**Status:** LANDED — adversary-checks@f74710d on `v0.1.0`, 2026-12-20 (Claude: 129 tests, 45 mutants; MF-E2 live run by the operator open); spec rev 3 (Claude); Neon reviewed rev 1 (NOT READY, 6 blocking; `docs/reviews/2026-12-20-adc-model-files-neon.md`) and rev 2 (READY WITH FIXES, 4 blocking; `docs/reviews/2026-12-20-adc-model-files-r2-neon.md`), every finding is folded in; intents approved 2026-12-20, with Luna; MQ1 answered 2026-12-20; the stub of 2026-12-18 is in git at `33aceae0`
 **Priority:** security track (high; no release slot or groom needed)
 **Project:** OOB, private repository `wilddog64/adversary-checks`, new branch `v0.1.0` from `main` `00e1b44`
 **Approval:** operator, 2026-12-18: "if we are going to test local LLM, we have to pay attension. probably can check gguf-radar open source tool to build a wrapper around it. good for advisory-check?"; "this is important regarding to security that has a high priority"; 2026-12-20: "can we get this going  Agent config files and AI model files. after complete it then release it?"
