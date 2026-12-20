@@ -1,13 +1,12 @@
 # adversary-checks: agent files on our own Macs, two rules
 
-**Status:** LANDED — adversary-checks@a9bc1a7 on `v0.1.0`, 2026-12-20 (Luna, 3 correction rounds; one test corrected by Claude; 168 tests, 72 deliberate breaks: 70 noticed, two that change nothing because another rule refuses the same); LR-E1 done; open: LR-E2, the run on m4 with the approved list. Rev 2; Neon: `docs/reviews/2026-12-20-adc-local-rules-neon.md`.
+**Status:** LIVE-VERIFIED 2026-12-20 — adversary-checks@a9bc1a7 on `v0.1.0`, 2026-12-20 (Luna, 3 correction rounds; one test corrected by Claude; 168 tests, 72 deliberate breaks: 70 noticed, two that change nothing because another rule refuses the same); LR-E1 and LR-E2 done: on m4 `pass` at `07bf3f6`; one missing file entry and one missing link entry are each reported; a copy of the real settings passes with one more ordinary command and is reported with `Bash(*)`. Rev 2; Neon: `docs/reviews/2026-12-20-adc-local-rules-neon.md`.
 **Priority:** security track (high)
 **Project:** OOB, private repository `wilddog64/adversary-checks`, branch `v0.1.0`
 **Parent:** [`adversary-checks-agent-config-files.md`](adversary-checks-agent-config-files.md) (child: found by its first real run, AF-E2; v0.1.0 waits for it)
 **Approval:** operator, 2026-12-20, two policy answers below
 **Intent approval words:** "yes" (operator, 2026-12-20, to "Do you approve LR-E1 and LR-E2, so Luna can build the two rules for the agent config file check?", both intents shown in full before it)
 **Intent approved:** operator, 2026-12-20
-**Waiting on:** live check
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project adversary-checks --branch v0.1.0`; **Verifier:** Claude
 **Risk:** medium: it loosens a security check in two exact places
 

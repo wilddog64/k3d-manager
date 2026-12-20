@@ -389,3 +389,4 @@
 - 2026-12-20 07:44 PST (Claude): adc-local-rules LANDED adversary-checks a9bc1a7, offline_tested marked (LR-E1). Draft list (16 files, 3 links) being tried on m4; then operator card, commit, LR-E2 and AF-E2.
 - 2026-12-20 07:45 PST (Claude): operator tapped "Approve" for the list of 16 files and 3 links; adversary-checks 07bf3f6 pushed; AF-E2 / LR-E2 run on m4 started.
 - 2026-12-20 07:47 PST (Claude): host-posture run on m4 (macOS 27.3): two items unknown because macOS 27 changed netstat and defaults; bug doc 2026-12-20-adversary-checks-host-posture-cannot-read-two-items-on-macos-27 (P2). Result details stay private. Counter-tests of LR-E2 right; full run still going.
+- 2026-12-20 07:57 PST (Claude): AF-E2 and LR-E2 done, agent-files LIVE-VERIFIED (07bf3f6, marks set). macOS 27: netstat empty also in m2's Terminal (operator); nettop is the replacement; spec written, Neon review review-adc-hp-macos27-neon started; then HP-E1/HP-E2.
