@@ -1,11 +1,11 @@
 # adversary-checks: model files that carry malware or a poisoned chat template (rev 3)
 
-**Status:** SPEC rev 3 — 2026-12-20 (Claude); Neon reviewed rev 1 (NOT READY, 6 blocking; `docs/reviews/2026-12-20-adc-model-files-neon.md`) and rev 2 (READY WITH FIXES, 4 blocking; `docs/reviews/2026-12-20-adc-model-files-r2-neon.md`), every finding is folded in; waits for the intents; MQ1 answered 2026-12-20; the stub of 2026-12-18 is in git at `33aceae0`
+**Status:** SPEC rev 3 — 2026-12-20 (Claude); Neon reviewed rev 1 (NOT READY, 6 blocking; `docs/reviews/2026-12-20-adc-model-files-neon.md`) and rev 2 (READY WITH FIXES, 4 blocking; `docs/reviews/2026-12-20-adc-model-files-r2-neon.md`), every finding is folded in; intents approved 2026-12-20, with Luna; MQ1 answered 2026-12-20; the stub of 2026-12-18 is in git at `33aceae0`
 **Priority:** security track (high; no release slot or groom needed)
 **Project:** OOB, private repository `wilddog64/adversary-checks`, new branch `v0.1.0` from `main` `00e1b44`
 **Approval:** operator, 2026-12-18: "if we are going to test local LLM, we have to pay attension. probably can check gguf-radar open source tool to build a wrapper around it. good for advisory-check?"; "this is important regarding to security that has a high priority"; 2026-12-20: "can we get this going  Agent config files and AI model files. after complete it then release it?"
-**Intent approved:** pending
-**Intent approval words:** pending
+**Intent approved:** operator, 2026-12-20
+**Intent approval words:** "approved" (2026-12-20), to: "Do you approve E1 and E2 for the AI model file check, so Luna can start building it?" (MF-E1 and MF-E2, both intents shown in full)
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project adversary-checks --branch v0.1.0`; **Verifier:** Claude
 **Risk:** medium: it reads files an attacker may have written, so the reader must never run or trust them
 **Order:** first of the two children of v0.1.0; `adversary-checks-agent-config-files.md` follows on the same branch (both change `cli.py`)
