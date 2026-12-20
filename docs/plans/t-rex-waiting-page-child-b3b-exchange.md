@@ -1,13 +1,13 @@
 # t-rex waiting page, child B3b: what Claude and the agent said, in brief
 
-**Status:** READY FOR INTENT, rev 2 — 2026-12-19 (Claude); Neon's blind review of rev 1 (READY WITH FIXES) folded in (`docs/reviews/2026-12-19-trex-page-child-b3b-neon.md`); intent not approved
+**Status:** APPROVED, rev 2 — 2026-12-19 (Claude); Neon's blind review of rev 1 (READY WITH FIXES) folded in (`docs/reviews/2026-12-19-trex-page-child-b3b-neon.md`)
 **Parent:** `docs/plans/t-rex-waiting-page.md` (agent rows; enabling work; no release slot)
 **Repo / branch:** `k3d-manager`, `k3d-manager-v1.51.0`; base = that branch's head **after child B3 has landed** (both change `bin/k3dm-trex-source`)
 **Worker:** Luna via `bin/k3dm-codex-dispatch`; **Verifier:** Claude
 **Risk:** medium (text written by agents reaches a page; a secret in it must not)
 **Proof of outside behaviour:** section "Measured"
-**Intent approval words:**
-**Intent approved:**
+**Intent approval words:** "approved" (operator, 2026-12-19, to "Do you approve this check, so Luna can build it: 'Claude shows with tests and with today's real tasks that each task on the page tells in a few lines what Claude asked and what the agent answered, that a missing answer says so, and that no password or foreign file can appear there'?"; B3b-E1)
+**Intent approved:** operator, 2026-12-19
 
 ## Goal
 
