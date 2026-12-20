@@ -5,7 +5,7 @@
 **Project:** OOB, private repository `wilddog64/adversary-checks`, branch `v0.1.0`
 **Approval:** operator, 2026-12-13: "our avisory-check should cover this too"; 2026-12-20: "can we get this going  Agent config files and AI model files. after complete it then release it?"
 **Intent approved:** operator, 2026-12-20
-**Intent approval words:** "approved" (2026-12-20, to "Do you approve this check, so Luna can build it after the model file check: 'With a made-up GitHub, a new or changed agent file, an unknown repository and each trace of the worm are reported, reading problems never count as fine, and the check can only read'?"; AF-E1). AF-E2, the run on the real repositories, is asked separately.
+**Intent approval words:** "approved" (2026-12-20, to "Do you approve this check, so Luna can build it after the model file check: 'With a made-up GitHub, a new or changed agent file, an unknown repository and each trace of the worm are reported, reading problems never count as fine, and the check can only read'?"; AF-E1). AF-E2: "approved" (2026-12-20, to "Do you approve AF-E2 with that list, so I can run the agent config file check on m4 against your real repositories?", the intent and the list shown before it; the file in `jiraconfig` stays off the list).
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project adversary-checks --branch v0.1.0`; **Verifier:** Claude
 **Risk:** medium: it uses a GitHub login that could also write, so only fixed reading calls are allowed
 **Order:** second of the two children of v0.1.0, after `adversary-checks-model-files.md` (both change `cli.py`)
