@@ -1,12 +1,12 @@
 # The web console check calls a correct setup broken on macOS 27.3, and its tests stop every push that runs them
 
-**Status:** OPEN — found 2026-12-19 (Claude, m4: two refused pushes); fix spec rev 1
+**Status:** VERIFIED — fix `106a6fee0eefa9e17193915623a5e8171463f700`, 2026-12-19 (Claude): whole suite green in bash 5 and bash 3.2 on m4 with OpenSSH 10.6, new test red on the old code, 11 of 11 breaks red
+**Fix commit:** 106a6fee0eefa9e17193915623a5e8171463f700
 **Priority:** P2 (proposed: the check fails safe; pushes that touch `docs/roadmap.md` or this tool are blocked on m4)
 **Severity:** Medium
 **Introduced by:** macOS 27.3 update (OpenSSH_10.6p1), 2026-12-17
 **Should have been caught by:** none
 **Introducing change reviewed:** no
-**Waiting on:** fix running — since 2026-12-19
 **Branch:** k3d-manager-v1.51.0
 **Implementer:** Claude, one-time exception (the push that Luna needs is blocked by this bug)
 **Intent approval words:** "approved" (operator, 2026-12-19, to "Do you approve the check (the web console check accepts a correct setup on the updated macOS and still refuses an unsafe one), and me making this one fix myself instead of Luna?"; WK-E1)

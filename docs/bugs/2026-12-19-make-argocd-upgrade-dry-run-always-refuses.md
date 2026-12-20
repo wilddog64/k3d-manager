@@ -5,11 +5,11 @@
 **Introduced by:** `d0c247dc` (v1.43.7)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-19
+**Waiting on:** fix running — since 2026-12-19
 **Branch:** k3d-manager-v1.51.0
 **Implementer:** Luna; **Verifier:** Claude
-**Intent approval words:**
-**Intent approved:**
+**Intent approval words:** "approved" (operator, 2026-12-19, to "Do you approve that check for the preview fix?", the check being: "Claude shows with tests that the make command for the ArgoCD upgrade preview works and that the preview can never start the real upgrade."; DR-E1)
+**Intent approved:** operator, 2026-12-19
 **Prior art:** exact-slug glob, no match; `make find-similar-docs` unavailable (no embeddings credential); grep `[dry-run]`: `docs/bugs/2026-11-13-dev-hub-dry-run-captures-preview-lines-as-values.md` — read, same class in another command, not changed here
 
 ## Symptom
