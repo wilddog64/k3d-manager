@@ -1,6 +1,6 @@
 # The t-rex usage test fails from the day after its fixed date
 
-**Status:** LANDED — t-rex@416a762b on `v0.0.2`, 2026-12-20 (Claude); GitHub green on later commits that contain it (runs 50629073133 and 50642651000, Linux and macOS)
+**Status:** LANDED — `416a762b` on `k3d-manager-v1.51.0`, 2026-12-20 (Claude); CI green on that commit, `test-python` included (runs 50628300812 and 50628308156)
 **Priority:** P2 (it blocks the v1.51.0 pull request)
 **Severity:** Low (test only)
 **Introduced by:** `6ec5e81e`
