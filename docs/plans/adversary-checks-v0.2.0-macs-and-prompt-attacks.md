@@ -52,6 +52,18 @@
      A code that is not on the list is shown as "unknown code" with no further text.
    - Buttons: "Prepare a fix" asks for a worker that opens a pull request or writes down a command; "Remind me tomorrow". No button
      changes a Mac or a running system. Merging and running stay with the operator.
+   - **Any messaging system, by setting** (operator, 2026-12-20: "this need an configurable interface so that it work with different
+     message system"). The message is first a neutral record: level, title, Mac, check, code, meaning, suggested fix, result id,
+     allowed answers. A small adapter for each system turns it into that system's form; which adapters are on, and for which level,
+     is a setting. No check and no rule knows the name of a messaging system.
+     - Built first: Slack, and a plain text adapter (console or file). The second one proves that the record holds nothing that only
+       Slack understands; the same tests run against every adapter.
+     - A system without buttons shows how to answer in words. An adapter that fails does not stop the others, and the failure is
+       shown on the dashboard.
+     - An answer never counts because a messaging system says so: it becomes a request in our own approval store with the person, the
+       exact text shown and an end time, and the same checks run afterwards. Each adapter proves who tapped in its own way; one that
+       cannot prove it may only send.
+     - Credentials of each system stay in the Keychain or Vault, never in the setting.
    - Open for the spec: how a new finding is recognised when a code was already there; how the result id leads to the private
      result; who may tap; which age counts as too old.
 
