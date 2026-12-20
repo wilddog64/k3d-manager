@@ -37,6 +37,23 @@
      scanned file never goes into the task, because a planted file could give the AI orders that way.
    - The AI proposes a change (a branch and a pull request, or a command for the operator). It never changes a Mac, a login or
      a running system by itself; afterwards the same check runs again and must pass.
+7. **A Grafana dashboard and Slack messages** (operator, 2026-12-20, question card: "Approve both"; asked as "are we able to build a
+   grafana dashboard around its scanning?" and "can we actually use Hermes to suggestion and post to slack?"). Needs 5 and 6.
+   Two parts, one in each repository:
+   - **adversary-checks:** one command prints a summary of the last result of each check on this Mac: check, Mac, outcome, number of
+     findings per finding code, start and end time, result id. Never a file name, repository, path, link target or content.
+   - **k3d-manager:** Hermes collects the summaries the way `bin/k3dm-disk-metrics` collects disk numbers, and pushes them to the hub.
+     The dashboard shows for each Mac and check: pass, findings or error; findings per code; since when; age of the last run. A run
+     that is too old or missing is red, never green.
+   - **Slack, by Hermes:** a message for a finding code that is new on a Mac, for a check that has stopped running, and when a finding
+     is gone after the same check ran again; one summary a week. It holds the Mac, the check, the meaning of the code, the suggested
+     fix and the result id.
+   - The texts come only from the project's own list (6). Nothing a scan read is repeated, so a planted file cannot speak as Hermes.
+     A code that is not on the list is shown as "unknown code" with no further text.
+   - Buttons: "Prepare a fix" asks for a worker that opens a pull request or writes down a command; "Remind me tomorrow". No button
+     changes a Mac or a running system. Merging and running stay with the operator.
+   - Open for the spec: how a new finding is recognised when a code was already there; how the result id leads to the private
+     result; who may tap; which age counts as too old.
 
 ## Rules
 
