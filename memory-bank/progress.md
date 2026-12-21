@@ -453,3 +453,5 @@
 - 2026-12-20 17:05 PST tw-stock LK-E2: movement CONFIRMED by two operator screenshots (09:02:40 38,935.40 -> 09:04:55 38,849.68; 低 38,850.49 -> 38,809.37; 開 and 昨收 unchanged). Only the friend's KGI comparison is owed.
 - 2026-12-20 17:07 k3d-manager push failed twice (two chains at once, old session's and mine): `web_console_sshd.bats` hit the 900 s gate limit in test 30; alone it passes in 205 s. Load average was 24: 12 orphaned `t-rex attach` processes (started 15:15-15:35) at about 75% CPU each.
 - 2026-12-20 17:15 t-rex A2a NOT landed: real bug found, attach never exits when its terminal closes (crossterm EOF loop); Luna resume 8, watcher thread. Earlier "0 leftover servers" checks missed `attach` clients. Land also needs `--allow-out-of-scope` for the two approved wire.rs files.
+- 2026-12-20 17:17 tw-stock child K LK-E2 PASS, live_verified recorded (customer confirmed match with KGI).
+- 2026-12-20 17:17 Operator "yes": stopped 14 leftover `t-rex attach` processes on m4 (SIGTERM ignored by all, SIGKILL needed); M2 test runner moved ahead of the bug batches in v1.52.0.

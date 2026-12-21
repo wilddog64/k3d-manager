@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.21 child K — the accepted chart: daily K-line with today's candle live
 
-**Status:** LANDED — tw-stock-demo@1f736840 (auto: land 2026-12-17; verify pending); (intents approved 2026-12-16) — rev 2, 2026-12-13 (Claude); Neon and Fable blind reviews of rev 1 folded in; re-checked 2026-12-16 against J's landed head `960e1d5c` (columns, `index_live_display` values, `coverage` values, `grafana.yaml` volume all as assumed); intents pending
+**Status:** LIVE-VERIFIED — 2026-12-20, tw-stock-demo@1f736840 (land 2026-12-17; header fix 8d447de4); LK-E2 passed: operator screenshots show today's candle moving, the customer confirmed it matches KGI; (intents approved 2026-12-16) — rev 2, 2026-12-13 (Claude); Neon and Fable blind reviews of rev 1 folded in; re-checked 2026-12-16 against J's landed head `960e1d5c` (columns, `index_live_display` values, `coverage` values, `grafana.yaml` volume all as assumed); intents pending
 **Parent:** `docs/plans/tw-stock-demo-v0.0.21-realtime-intraday-demo.md`, section "Mock-up accepted"; **data:** child J's tables and function
 **Approval:** the friend confirmed the mock-up (2026-12-13)
 **Customer approval (stock part):** the friend, 2026-12-13 18:07 PST, "可以", to four points in Chinese: the saved day must equal the exchange's numbers; older than 30 seconds shows 連線中斷; a missing closing value is filled from the exchange with a note; the finished chart looks like the accepted one and is compared with their own KGI software on the first trading day
