@@ -576,3 +576,5 @@
 - 2026-12-21 08:28 t-rex A2b-1: Luna's first pass incomplete (4 of 13 tests; two bugs found in review: neighbour overlap, focus after remove); sent back.
 - 2026-12-21 08:32 agy quota: Luna's first pass sent back: 4 strange answers crash the exporter (list id, 400-digit number, deep JSON, too long after the end), proven; several spec tests missing or empty.
 - 2026-12-21 08:37 t-rex A2b-1 LANDED t-rex@a9492718, pushed, offline_tested (260 tests, 10/10 mutants). A2b-2: Luna `trex-split-luna` starts.
+- 2026-12-21 08:43 t-rex A2b-2: Luna's first pass not accepted (rewrote attach.rs, lost retry, signals, watcher, panic restore; no resizes; 8 of 13 attach tests failed in its sandbox). Now in steps: A pure src/client/session.rs with unit tests; B use it in attach.rs; C pty tests. t-rex A2b-1 CI green.
+- 2026-12-21 08:46 agy quota: second pass verified (4 crashes gone, 13/13 mutants red, 299 pytest, dashboard list completed by Claude); landing.
