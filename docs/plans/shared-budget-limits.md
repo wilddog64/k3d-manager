@@ -51,7 +51,7 @@ m4 is one shared machine for Claude, Luna and the operator. On 2026-12-20 a push
 
 ## New tests
 
-k3d-manager, `scripts/tests/lib/test_test_lock.py` (pytest; `K3DM_STATE_DIR` set to `tmp_path/state`, assert it first; commands are `python3 -c` one-liners, never real test suites):
+k3d-manager, `scripts/tests/bin/test_test_lock.py` (pytest; `K3DM_STATE_DIR` set to `tmp_path/state`, assert it first; commands are `python3 -c` one-liners, never real test suites):
 - L1 free lock: runs the command, passes its exit code (0 and 7), holder file gone after, one `free` line.
 - L2 held lock: a holder process keeps the lock for 2 s; the second call with `K3DM_TEST_LOCK_WAIT=10` prints the holder's PID and command once, then runs; one `waited` line with `wait_seconds` ≥ 1.
 - L3 timeout: holder keeps the lock; `K3DM_TEST_LOCK_WAIT=2` → exit 75, message names PID and start, a marker file the command would write does not exist, one `timeout` line. Positive control: the same marker is written in L1.
@@ -61,7 +61,7 @@ k3d-manager, `scripts/tests/lib/test_test_lock.py` (pytest; `K3DM_STATE_DIR` set
 - L9 lock folder not writable (`K3DM_STATE_DIR` a mode-500 folder, restored in `finally`): prints "test lock unavailable", the command runs (marker written).
 - L7 holder file has no environment values: run with `SECRET_X=abc` in the environment; the holder file and the jsonl do not contain `abc`.
 
-k3d-manager, `scripts/tests/lib/test_github_floor.py` (stub `gh` on `PATH`, JSON from a real `gh api rate_limit` capture — host m4, date in a comment, numbers edited):
+k3d-manager, `scripts/tests/bin/test_github_floor.py` (stub `gh` on `PATH`, JSON from a real `gh api rate_limit` capture — host m4, date in a comment, numbers edited):
 - F1 remaining 4000 → returns 4000. F2 remaining 999 → `GitHubBudgetLow`, message has 999 and the reset time. F3 stub exits 1 → `GitHubBudgetUnknown`. F4 `bin/k3dm-process-size` with remaining 999 → exit 3, no file under `--out`; with 4000 → report written (positive control).
 
 k3d-manager, BATS `scripts/tests/ci/fast_gate_lock.bats`: G1 with a stub `bin/k3dm-test-lock` that records its argv, `fast_gate.sh` re-execs through it once; G2 with `K3DM_TEST_LOCK_HELD=1` the stub is not called; G3 with `K3DM_TEST_LOCK=0` the stub is not called.
@@ -70,7 +70,7 @@ k3d-manager, land: L8 in the existing land test file: a land with `--test 'true'
 
 adversary-checks, `tests/test_github_floor.py`: A1 remaining 999 → `agent-files` reports one "GitHub budget low" error and the page stub is never called; A2 remaining 4000 → pages read (positive control); A3 `gh` fails → error "GitHub budget unknown", no page read.
 
-child A report, `scripts/tests/lib/test_process_size.py` (add): P1 a made-up `test-lock.jsonl` with 3 `free`, 2 `waited` (60, 300 s), 1 `timeout` → row values; P2 two months of only `free` → the "candidate to drop" line; one `waited` → no such line.
+child A report, `scripts/tests/bin/test_process_size.py` (add): P1 a made-up `test-lock.jsonl` with 3 `free`, 2 `waited` (60, 300 s), 1 `timeout` → row values; P2 two months of only `free` → the "candidate to drop" line; one `waited` → no such line.
 
 k3d-manager, `scripts/tests/hooks/test_handoff_on_clear.py` (pytest; runs the hook with `CLAUDE_PROJECT_DIR` set to a scratch repo with a made-up `memory-bank/activeContext.md`, assert it first; stub `ps` and `lsof` on `PATH` from a real read-only capture on m4, host and date in a comment, values edited; `K3DM_STATE_DIR` in `tmp_path`):
 - H1 one other interactive `claude --resume X --fork-session` and two daemon processes → one session line marked `forked`; the daemon lines are absent.
@@ -93,9 +93,9 @@ k3d-manager, `scripts/tests/hooks/test_handoff_on_clear.py` (pytest; runs the ho
 | `docs/process/rules.md` | one line (hand-run tests through the lock) |
 | `.claude/hooks/handoff-on-clear.sh` | earlier-claims block (change 6) |
 | `scripts/tests/hooks/test_handoff_on_clear.py` | new |
-| `scripts/tests/lib/test_test_lock.py`, `scripts/tests/lib/test_github_floor.py` | new |
+| `scripts/tests/bin/test_test_lock.py`, `scripts/tests/bin/test_github_floor.py` | new |
 | `scripts/tests/ci/fast_gate_lock.bats` | new |
-| existing land test file, `scripts/tests/lib/test_process_size.py` | L8; P1, P2 |
+| existing land test file, `scripts/tests/bin/test_process_size.py` | L8; P1, P2 |
 | adversary-checks `adversary_checks/github_read.py`, `adversary_checks/checks/agent_files.py`, `tests/test_github_floor.py` | floor; new test |
 
 ## Contract readers

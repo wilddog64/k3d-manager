@@ -1,6 +1,6 @@
 # Process-size and PR-efficiency check
 
-**Status:** PLANNED — 2026-12-20 (Claude); next: Neon blind review, then intents
+**Status:** PLANNED — rev 2, 2026-12-20 (Claude): all 10 blocking findings of the Neon review (`docs/reviews/2026-12-20-process-size-check-neon.md`) taken over; next: second Neon review, then intents PS-E1 to PS-E3
 **Release:** v1.52.0, exception plan outside the 5-plan count (operator, 2026-12-20: "I want to make an exception on this as th will affect how PR or review to be effective. I'd like to see it being implmented rather than wait for next Sunday grooming")
 **Source:** `docs/ideas.md` row 2026-12-20 "Monthly process-size check" (operator: "I hope it won't happen in our workflow", then "yes, please")
 **Policy answers (operator, 2026-12-20, cards):**
@@ -8,7 +8,7 @@
 - Approval source: "Repo docs only (Recommended)" — the tool counts approval lines in `docs/` and **never opens** Claude chat transcripts (`~/.claude/projects/`).
 - Run and post: "Make target, monthly Slack (Recommended)" — `make process-size` at any time; on the 1st of each month a LaunchAgent on m4 runs it, saves the report under `docs/process/size/`, and posts a short summary to Slack.
 **Worker:** Luna (`gpt-6-luna`); **Verifier:** Claude
-**Child of the exception plan:** A of two. Child B (enforced shared-budget limits: m4 heavy-job lock, GitHub floor for every `gh` caller) added by the operator, 2026-12-20: "can we combine this with the previous request?". Rider for A, folded in with Neon's findings: the tool reads `gh api rate_limit` first and stops with "GitHub budget low" (exit 3, no report) when core remaining is below 1000.
+**Child of the exception plan:** A of two. Child B (enforced shared-budget limits: m4 heavy-job lock, GitHub floor for every `gh` caller) added by the operator, 2026-12-20: "can we combine this with the previous request?". Its rider for A (stop when the GitHub budget is low) is Change 2.
 
 ## Why
 
@@ -16,38 +16,104 @@ A video on AI agents that grew their own approval bureaucracy (61,435 requests a
 
 ## Facts (Claude, m4, 2026-12-20)
 
-- Dispatch ledger: `~/.local/share/k3d-manager/worktrees/ledger.jsonl` (written by `bin/k3dm-codex-dispatch:86`, read by `bin/k3dm-dispatch-metrics:929` `read_ledger`). 10,830 lines. Events used here: `start` (`slug`, `ts`, `version`), `resume` (`slug`, `n`, `ts`, `version`), `land` (`slug`, `ts`, `version`, `wait_seconds`). Review dispatches have slugs that start with `review-`.
-- Approval lines in docs: `**Intent approval words:**` (528 lines, 208 files dated 2026-12), `**Scope addition:**`, `**Approval:**`, and roadmap `(operator, YYYY-MM-DD` quotes. Each carries `operator, YYYY-MM-DD`.
-- `docs/process/rules.md`: 374 lines, 26 `##`/`###` headings.
-- Slack: `bin/k3dm-slack-notify` reads the message on stdin and posts through `hermes.slack.post_summary` with Keychain item `k3dm-slack-webhook`.
-- LaunchAgent pattern: `scripts/etc/launchd/com.k3d-manager.test-metrics.plist.tmpl` with `StartCalendarInterval`, installed by `make install-test-metrics` (`Makefile:189`), which honours `K3DM_AGENT_LOAD=0`.
+- **Ledger:** `${K3DM_WORKTREE_ROOT:-~/.local/share/k3d-manager/worktrees}/ledger.jsonl`, written by `bin/k3dm-codex-dispatch`, read by `bin/k3dm-dispatch-metrics` (`read_ledger`, and `_task_states`, which keys a task by `(version, slug)`). `ts` is epoch seconds. `role` is on `start`, `link` or `close` only, and older reviews have no role, only a slug that starts with `review-`.
+- **Approval lines:** the dated header is `**Intent approved:**` (`scripts/lib/spec_intent.py:229`). `**Intent approval words:**` repeats the same approval and is not counted. Review briefs repeat the standing rule and are not counted. Older `**Approval:**` lines have no `operator, YYYY-MM-DD`; they are reported as undated, not guessed.
+- **Prototype of the rules below on the real repo and ledger:**
+
+| Month | Rules lines | Approvals | Undated lines (whole history) | Landed | Luna corrections: total, median, mean | Review dispatches |
+|---|---|---|---|---|---|---|
+| 2026-10 | n/a (file added 2026-11-15) | 79 | 214 | 206 | 71, 0, 0.34 | 0 |
+| 2026-11 | 277 | 524 | 339 | 381 | 238, 0, 0.62 | 52 |
+| 2026-12 (to the 20th) | 380 | 246 | 443 | 232 | 229, 0, 0.99 | 256 |
+
+  The median is 0 in every month, so the Signal uses the **mean**.
+- **GitHub, REST:** for merged PRs 169, 171, 173 and 174 of k3d-manager, `GET repos/R/commits?sha=<head.sha>&since=<created_at>` gave the same commits after opening as the full commit list of the PR (23, 0, 11, 46) and needs fewer pages (PR 173 has 1,209 commits). Reviews of PR 174 include `github-advanced-security[bot]` (a scan) and one `COMMENTED` review for each reply of the PR author; neither is a review round. (gh 2.108.0, m4)
+- **Bare dates:** `git rev-list --before=2026-12-10` uses the current time of day; a full time stamp is needed (Neon, proven on this repo).
+- **Slack:** `bin/k3dm-slack-notify` reads the message on stdin. Callers replace it in tests through `K3DM_SLACK_NOTIFY_BIN` (`bin/k3dm-power-watch:42`).
+- **LaunchAgent:** `launchd` has no `/opt/homebrew/bin` in its `PATH`; `scripts/etc/launchd/com.k3d-manager.test-metrics.plist.tmpl` sets `HOME` and `PATH`.
+- **Tests:** `make test-pytest` collects `scripts/tests/bin/test_*.py`, not `scripts/tests/lib/`. Its tripwire fails the run on an unstubbed `gh api`.
 
 ## Change
 
-1. **`bin/k3dm-process-size`** (Python 3, standard library only, modular: the reading of each source in its own function in `scripts/lib/process_size.py`, the CLI in `bin/`). `--month YYYY-MM` (default: the month before today, local time); `--out DIR` (default `docs/process/size`); `--dry-run` (print, write nothing); `--no-github` (skip PR numbers, mark them "not read").
-   For the month and the month before, it counts:
-   - **Approvals:** lines in `docs/**/*.md` that match `**Intent approval words:**`, `**Scope addition:**` or `**Approval:**` and contain `operator, YYYY-MM-DD` with the date in that month. Only files under the repo's `docs/`; never `~/.claude`.
-   - **Rules:** the lines and the `##`/`###` headings of `docs/process/rules.md` at the last commit of that month (`git show <sha>:docs/process/rules.md`; the sha from `git rev-list -1 --before=<first day of next month> HEAD`).
-   - **Dispatch:** from the ledger, the landed slugs whose `land` is in the month (slugs starting with `review-` excluded), and for them the `resume` events (any month); the median and the total resumes per landed slug; the count of review dispatches (`start` of `review-*` in the month).
-   - **PRs:** for the repos in a fixed list in the code (`wilddog64/k3d-manager`, `wilddog64/lib-foundation`, `wilddog64/t-rex`, `wilddog64/adversary-checks`, `wilddog64/ai-communication`, `wilddog64/tw-stock-demo`), the PRs merged in the month, through `gh api` (read-only GET; `gh` from `PATH`): hours from created to merged (median), commits pushed after the PR was created (from the PR's commits, `committedDate` after `createdAt`; median), and reviews submitted (median). A repo that `gh` cannot read is listed as "not read", never guessed.
-   It writes `docs/process/size/YYYY-MM.md`: one table with the numbers for the month and the month before, a change column, and one line "Signal:" that says **"process grows faster than output"** when approvals or rules lines or resumes-per-landed rose by more than 20% while landed slugs did not rise, else "no signal". It prints the same table.
-2. **`--post`**: after writing, sends a summary of at most 8 lines (the table's key rows and the Signal line, plus the report path) on stdin to `bin/k3dm-slack-notify`. Without `--post`, nothing is sent.
-3. **`make process-size`** (`MONTH=YYYY-MM` optional) runs the tool without `--post`; **`make process-size-post`** runs it with `--post` (used by the LaunchAgent).
-4. **LaunchAgent** `scripts/etc/launchd/com.k3d-manager.process-size.plist.tmpl`: `StartCalendarInterval` Day 1, Hour 9, Minute 0; runs `make process-size-post` in `{{K3DM_REPO_ROOT}}`; log `{{HOME}}/Library/Logs/k3dm-process-size.log`; `RunAtLoad` false. **`make install-process-size`** and **`make uninstall-process-size`** copy the pattern of `install-test-metrics` (including `K3DM_AGENT_LOAD=0`).
-5. The report file is written but **not committed** by the tool; Claude commits it with the next docs batch.
+### 1. `scripts/lib/process_size.py` and `bin/k3dm-process-size`
 
-## New tests (`scripts/tests/lib/test_process_size.py`, pytest)
+Python 3, standard library only. One function for each source in the library; the CLI only reads arguments and prints.
 
-Every test uses a scratch repo (`tmp_path`, `git init`, made-up docs and rules) and a made-up ledger file; assert the fixture paths first.
+| Option | Meaning |
+|---|---|
+| `--month YYYY-MM` | default: the month before today. Not a real month: exit 2 |
+| `--repo DIR` | default: the repository that holds the script |
+| `--ledger FILE` | default: `ledger.jsonl` under `K3DM_WORKTREE_ROOT` (see Facts) |
+| `--out DIR` | default `<repo>/docs/process/size`; created if missing |
+| `--dry-run` | print the report, write nothing. With `--post`: exit 2 |
+| `--no-github` | no `gh` call at all; PR rows say `not read` |
+| `--post` | see Change 3 |
 
-- T1 approvals: three lines in the month, one in the month before, one in another month, one `**Intent approval words:**` line with no date, one approval-like line outside `docs/` → counts 3 and 1.
-- T2 rules at month end: two commits of `rules.md` (10 lines in the month, 14 after it) → 10 lines for the month.
-- T3 dispatch: ledger with two landed slugs in the month (0 and 4 resumes), one landed the month before, one `review-x` start and land, one bad JSON line → landed 2, resumes total 4, median 2, review dispatches 1, bad lines reported.
-- T4 PRs with a stub `gh` on `PATH` (a script that prints a fixed JSON from a capture in the test, with host and date in a comment): median hours, pushes after open, reviews; one repo where the stub exits 1 → "not read".
-- T5 Signal: approvals +30% with landed flat → "process grows faster than output"; approvals +30% with landed +30% → "no signal" (positive control).
-- T6 `--post` sends to a stub `k3dm-slack-notify` (records stdin to a file under `tmp_path`); without `--post` the stub's file does not exist; the message has at most 8 lines.
-- T7 transcripts never opened: run with `HOME` set to `tmp_path/home` that holds `.claude/projects/x.jsonl`, with the file **and** the folders `.claude` and `.claude/projects` at mode 000 → the run succeeds (a list or a read would fail), and `--dry-run` writes no file under `--out`. Restore the modes in a `finally` so `tmp_path` can be removed.
-- T8 `make -n process-size` and `make -n process-size-post` show the expected command line (`--post` only in the second). **Never** run `make -n install-process-size` in a test.
+**Month limits:** local time of the machine, from `YYYY-MM-01T00:00:00` (included) to the same of the next month (excluded), with the UTC offset, for all sources. January follows December of the year before.
+
+For the month and the month before:
+
+- **Month commit:** `git rev-list -1 --before=<end of month, full time stamp with offset> HEAD`. No commit: rules and approvals are `n/a`.
+- **Rules:** from `git show <month commit>:docs/process/rules.md`: number of lines, and headings `^#{2,3} ` outside fenced code blocks. File not there: `n/a`.
+- **Approvals:** from `git grep -n -E '^\*\*(Intent approved|Scope addition|Approval):\*\*' <month commit> -- docs/plans docs/bugs` (exit 1 = no match = 0; any other failure = `not read`). Left out: files `docs/plans/review-*`, and lines with `standing rule` (any case). A line counts once for each different month in its `operator, YYYY-MM-DD` texts. Lines without such a text are not counted; the report names their number.
+- **Dispatch:** a task is `(version, slug)`. It is a review when one of its events has role `review` or `verify`, or the slug starts with `review-`. *Landed*: tasks that are not reviews and have a `land` event in the month (several lands in one month count once). *Corrections*: `resume` events of those tasks with `ts` up to their last `land` in the month: total, median and mean. *Review dispatches*: review tasks with a `start` in the month. No landed task: median and mean are `n/a`. Ledger file missing: all rows `not read`. Lines that are not JSON objects with a number in `ts` are skipped, and the report names their number.
+- **PRs:** repos in a fixed list: `k3d-manager`, `lib-foundation`, `t-rex`, `adversary-checks`, `ai-communication`, `tw-stock-demo` (owner `wilddog64`). Only `gh api` GET:
+  1. `repos/R/pulls?state=closed&sort=updated&direction=desc&per_page=100&page=N`, until a page has fewer than 100 items or its last `updated_at` is before the month before. Keep PRs with `merged_at` in one of the two months.
+  2. *Hours to merge*: `merged_at` minus `created_at`.
+  3. *Commits after opening*: number of items of `repos/R/commits?sha=<head.sha>&since=<created_at>&per_page=100&page=N`.
+  4. *Reviews*: items of `repos/R/pulls/<n>/reviews?per_page=100&page=N`, without state `PENDING`, without the PR's author, and without `github-advanced-security[bot]`.
+
+  The report shows, for all readable repos together, the number of merged PRs and the median of 2, 3 and 4 (`n/a` with no PR). If any call for a repo fails or gives no valid JSON, the whole repo is left out of both months and the report names it: `not read: <names>`. No retry.
+
+**Report** `<out>/YYYY-MM.md`, also printed: a table with the columns Measure, month before, month, change (`+N%`, or `n/a` when a side is not a number or the month before is 0); the line `Signal: ...`; then notes: undated approval lines, bad ledger lines, repos not read.
+
+**Signal**, first case that applies:
+1. Landed of either month is not a number: `Signal: not computed (ledger not read)`.
+2. Landed did not rise (`now <= before`) and at least one of approvals, rules lines or mean corrections rose by more than 20%: `Signal: process grows faster than output (<names>)`. "More than 20%" is `now * 5 > before * 6` with `before > 0`, in whole numbers; for the mean, compare `total_now * landed_before * 5 > total_before * landed_now * 6`. A side that is `n/a`, `not read` or 0 before never fires.
+3. Else `Signal: no signal`.
+
+If approvals, rules or corrections could not be compared, the line ends with ` — not compared: <names>`.
+
+### 2. GitHub budget
+
+Without `--no-github`, the first `gh` call is `gh api rate_limit`. If `resources.core.remaining` is below 1000: `GitHub budget low: <n> left, resets <local time>`. If the call fails or has no number there: `GitHub budget unknown`. Both go to stderr with exit 3; no other `gh` call, no report, no post. This is its own function, so that child B can move it to `scripts/lib/github_floor.py`.
+
+### 3. `--post`
+
+After the report is written, send at most 8 lines on stdin to `${K3DM_SLACK_NOTIFY_BIN:-<repo>/bin/k3dm-slack-notify}`: title with the month; approvals; rules lines; landed tasks; mean corrections; median reviews per PR; the Signal line; the report path relative to the repo. Each number line shows the month before and the month. If the notifier fails: error on stderr, exit 4, the report stays. Without `--post` the notifier is never started.
+
+### 4. Makefile
+
+`process-size` (no `--post`), `process-size-post` (`--post`), `install-process-size`, `uninstall-process-size`, all in `.PHONY`. `MONTH` is optional and reaches the shell only as an exported environment variable in double quotes (`"$$MONTH"`), never as `$(MONTH)` in the recipe text.
+
+`install-process-size` copies `install-dispatch-metrics` (with `mkdir -p` of `~/Library/LaunchAgents` and `~/Library/Logs`, and `K3DM_AGENT_LOAD=0`). `uninstall-process-size` copies `uninstall-power-watch`, which also honours `K3DM_AGENT_LOAD=0`.
+
+### 5. LaunchAgent `scripts/etc/launchd/com.k3d-manager.process-size.plist.tmpl`
+
+As the test-metrics template, with the same `HOME` and `PATH` and without `K3DM_PUSHGATEWAY_URL`: `make -C {{K3DM_REPO_ROOT}} process-size-post`; `StartCalendarInterval` Day 1, Hour 9, Minute 0; `RunAtLoad` false; both logs `{{HOME}}/Library/Logs/k3dm-process-size.log`.
+
+It is not a hub agent and not part of machine setup: add `install-process-size|...` and `process-size|...` to `scripts/etc/machine/not-installed.list`, and `process-size` to the list of excluded names in `bin/k3dm-hub-deploy` (the `case` with `webhook-token-rotate|dispatch-stall-watch|dispatch-metrics|power-watch`).
+
+### 6. `docs/process/size/README.md`
+
+What each number means, how to read the Signal line, and the limits: a rebase gives old commits a new date; a force-push hides dropped commits; a reopened PR counts its closed time; approvals of documents that were moved to a private repository before the month end are missing (tw-stock-demo, 2026-12-20); undated older approvals are not counted.
+
+The tool does not commit the report. Claude commits it with the next docs batch.
+
+## New tests (`scripts/tests/bin/test_process_size.py`)
+
+Every test uses a scratch repo under `tmp_path` (`git init`, made-up documents, `GIT_COMMITTER_DATE` and `GIT_AUTHOR_DATE` set), a made-up ledger, `HOME` under `tmp_path` and `TZ=America/Los_Angeles`, and first asserts that these paths are under `tmp_path`. All tests except T4 and T9 pass `--no-github`. The stub `gh` is a script on `PATH` that logs its arguments and answers from fixed JSON (cut from real answers, host and date in a comment).
+
+- **T1 `test_approvals`:** month: one `Intent approved`, one `Scope addition`, one `Approval`; one line with dates in both months (1 for each); one line with two dates in the month (1). Not counted: `Intent approval words` with a date, a `docs/plans/review-` file, a `Standing rule` line, a header in the middle of a line, a file in `docs/reviews/`. One undated `Approval` line is in the notes. Exact counts for both months.
+- **T2 `test_rules_at_month_end`:** commits at 23:59:59 on the last day (10 lines) and at 00:00:00 on the 1st (14 lines): the month has 10. Headings: `##` and `###` count; `####` and a `##` inside a code fence do not. A month before without the file: `n/a`, exit 0. Month 2027-01 compares with 2026-12.
+- **T3 `test_dispatch`:** landed tasks with 0, 1 and 5 corrections (total 6, median 1, mean 2.0); the same slug in another version with 3 corrections and no land; a correction after the last land; two lands of one task; a review by slug, a review by role only; one bad JSON line, named in the notes. Separate cases: ledger missing gives `not read`; no landed task gives `n/a`.
+- **T4 `test_pull_requests`:** exact medians; a PR merged at 2026-12-01T07:59:59Z belongs to November and one at 08:00:00Z to December; two list pages, where the second is needed; the author's reviews, `PENDING` and `github-advanced-security[bot]` do not count, a Copilot review does; one repo where the stub exits 1 is named as `not read` and its PRs are in no number. Every logged call is `api` with a path and without `-X`, `--method`, `-f`, `-F` or `graphql`.
+- **T5 `test_signal`:** table: approvals +30%, landed equal: fires and names approvals; the same with landed +30%: no signal; exactly +20%: no signal; mean corrections up with an equal median: fires; a value of 0 or `n/a` before: does not fire and is named as not compared; landed not read: not computed.
+- **T6 `test_post`:** with `--post` the stub notifier (by `K3DM_SLACK_NOTIFY_BIN`) gets at most 8 lines with the Signal and the path; without it, the stub is not started but the report exists; `--dry-run --post` gives exit 2, no report and no post; a failing notifier gives exit 4 and the report stays.
+- **T7 `test_transcripts_never_opened`:** a Python audit hook (`sys.addaudithook`, loaded into the tool's process by a `sitecustomize.py` on `PYTHONPATH`) logs every `open`, `os.listdir`, `os.scandir` and `subprocess.Popen` event with its arguments. `HOME` holds a readable `.claude/projects/x.jsonl` with a dated approval line. No logged event names a path under `.claude`, and the counts do not change. Positive control: a two-line script under the same hook that lists `.claude/projects` is logged.
+- **T8 `test_make_and_dry_run`:** `make -n process-size` and `make -n process-size-post` show the command, `--post` only in the second; `MONTH='2026-11; touch x'` runs to exit 2 and makes no file `x`. `--dry-run` writes nothing; the same call without it writes the report. `--month 2026-13` gives exit 2. **Never** run `make -n` on an install target.
+- **T9 `test_github_budget`:** remaining 999: exit 3, text with 999, one logged call, no report, no post (with `--post`); stub failure on `rate_limit`: exit 3, `GitHub budget unknown`; remaining 1000: report written; `--no-github`: no logged call.
+- **T10 `test_install_plist`:** `make install-process-size` with `K3DM_AGENT_LOAD=0` and the scratch `HOME`, with a stub `launchctl` that logs: the plist passes `plistlib`, has Day 1, Hour 9, Minute 0, `RunAtLoad` false, `PATH` with `/opt/homebrew/bin`, no `{{`; `launchctl` was not called. Then `make uninstall-process-size` the same way removes it.
 
 ## Files
 
@@ -55,23 +121,28 @@ Every test uses a scratch repo (`tmp_path`, `git init`, made-up docs and rules) 
 |---|---|
 | `bin/k3dm-process-size` | new |
 | `scripts/lib/process_size.py` | new |
-| `scripts/tests/lib/test_process_size.py` | new |
+| `scripts/tests/bin/test_process_size.py` | new |
 | `scripts/etc/launchd/com.k3d-manager.process-size.plist.tmpl` | new |
-| `Makefile` | `process-size`, `process-size-post`, `install-process-size`, `uninstall-process-size` |
-| `docs/process/size/README.md` | new: what the numbers mean, how to read the Signal line |
+| `scripts/etc/machine/not-installed.list` | two entries |
+| `bin/k3dm-hub-deploy` | `process-size` in the excluded names |
+| `scripts/tests/bin/hub_deploy.bats` | test "P1 launchd table": `process-size` in `expected` and in the list of excluded names |
+| `Makefile` | four targets |
+| `docs/process/size/README.md` | new |
 
 ## Contract readers
 
 | Contract | Readers and writers | After |
 |---|---|---|
-| `~/.local/share/k3d-manager/worktrees/ledger.jsonl` | writer `bin/k3dm-codex-dispatch:86`; readers `bin/k3dm-dispatch-metrics:929`, new `scripts/lib/process_size.py` | read-only new reader; format unchanged |
-| `bin/k3dm-slack-notify` (stdin message) | existing callers unchanged; new caller `bin/k3dm-process-size --post` | unchanged |
-| Keychain `k3dm-slack-webhook` | read by `bin/k3dm-slack-notify` only | unchanged; the new tool never reads it |
-| LaunchAgent label `com.k3d-manager.process-size` | new | new |
+| `ledger.jsonl` | writer `bin/k3dm-codex-dispatch`; readers `bin/k3dm-dispatch-metrics`, new `scripts/lib/process_size.py` | new read-only reader; format unchanged |
+| `K3DM_WORKTREE_ROOT` | `bin/k3dm-codex-dispatch:11`, `bin/k3dm-dispatch-metrics`, new tool | same meaning |
+| `bin/k3dm-slack-notify` (stdin), `K3DM_SLACK_NOTIFY_BIN` | existing callers unchanged; new caller with `--post` | unchanged |
+| Keychain `k3dm-slack-webhook` | `bin/k3dm-slack-notify` only | the new tool never reads it |
+| `gh api rate_limit` and three REST paths | new reader | GET only |
+| LaunchAgent templates | `bin/k3dm-hub-deploy`, `scripts/etc/machine/not-installed.list`, `hub_deploy.bats`, `machine_setup.bats` | one new template, excluded from hub and setup |
 
 ## Rules
 
-- `python3 -m pytest scripts/tests/lib/test_process_size.py` green; `ruff check` on the new Python files; `make test-pytest` green.
+- `python3 -m pytest scripts/tests/bin/test_process_size.py` green; `ruff check` on the new Python files; `make test-pytest` green; `bats scripts/tests/bin/hub_deploy.bats scripts/tests/bin/machine_setup.bats` green; `shellcheck bin/k3dm-hub-deploy` with no new finding.
 - Python standard library only; no network except `gh api` GET calls; `gh` errors are reported, not retried in a loop.
 - LF line endings; no secrets in code, tests or report.
 
@@ -80,7 +151,7 @@ Every test uses a scratch repo (`tmp_path`, `git init`, made-up docs and rules) 
 - Do not open, list or read anything under `~/.claude` (operator policy, 2026-12-20).
 - Do not post to Slack without `--post`; do not read the Slack webhook yourself.
 - Do not run `make install-process-size`, `launchctl` or `make -n` on install or lifecycle targets.
-- Do not change `bin/k3dm-dispatch-metrics`, `bin/k3dm-codex-dispatch`, `bin/k3dm-slack-notify` or the ledger.
+- Do not change `bin/k3dm-dispatch-metrics`, `bin/k3dm-codex-dispatch`, `bin/k3dm-slack-notify`, the tripwire or the ledger.
 - Do not touch `memory-bank/`, do not open a pull request, do not skip hooks.
 - If a step cannot be done as written, stop and report which step and why.
 
@@ -94,16 +165,19 @@ must:
     text: On the 1st of each month the report is saved and a short summary reaches Slack.
 must_not:
   - id: PS-N1
-    text: The tool opens Claude chat transcripts. (T7 with mode 000 on the folders and the file; mutant "list ~/.claude/projects".)
+    text: The tool opens Claude chat transcripts. (T7; mutants "Path.glob on ~/.claude/projects" and "open inside try/except OSError".)
   - id: PS-N2
     text: A summary is posted without --post. (T6 negative case; mutant "post always".)
   - id: PS-N3
     text: A repo or ledger line that cannot be read is guessed instead of reported. (T3 bad line, T4 "not read"; mutant "skip silently".)
+  - id: PS-N4
+    text: The tool uses up a low GitHub budget. (T9; mutants "no floor" and "failed rate_limit counts as enough".)
 evidence:
   - id: PS-E1
-    proves: [PS-M1, PS-N1, PS-N2, PS-N3]
+    proves: [PS-M1, PS-N1, PS-N2, PS-N3, PS-N4]
     mode: offline
-    intent: On a made-up repo and ledger, the report counts the right approvals, rule lines, Luna corrections and PR rounds, says "process grows faster than output" only when it should, never opens the chat transcripts, and posts nothing unless asked.
+    intent: On a made-up repo and ledger, the report counts the right approvals, rule lines, Luna corrections and PR rounds, says "process grows faster than output" only when it should, never opens the chat transcripts, stops when the GitHub budget is low, and posts nothing unless asked.
+    command: python3 -m pytest -q scripts/tests/bin/test_process_size.py
   - id: PS-E2
     proves: [PS-M1]
     mode: live
