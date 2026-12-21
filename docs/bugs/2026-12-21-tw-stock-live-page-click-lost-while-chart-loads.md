@@ -1,6 +1,7 @@
 # tw-stock-demo: a click on the live chart does nothing while the chart loads
 
-**Status:** OPEN — proven on a local copy 2026-12-21; on the demo server a click on the chart works, the operator's failed clicks were probably on the date axis
+**Status:** LANDED — tw-stock-demo `ee4e737`, 2026-12-21 (gpt-6-luna; Claude verified: 310 pytest and 42 SQL tests pass, red on the old script, 8 of 8 broken versions caught, real Chrome 8 of 8 clicks on a slow page and 10 of 10 places at 1400 and 400 px); live check CL-E2 owed
+**Waiting on:** live check — since 2026-12-21
 **Priority:** P2 (some clicks are lost while the chart loads; workaround: click again)
 **Introduced by:** tw-stock-demo `5ec016a` (v0.0.21 child P)
 **Should have been caught by:** spec (Claude's browser test used an almost empty, fast database; the spec asked for `unsubscribe`)
@@ -150,5 +151,4 @@ The time of each query on the demo server was not measured.
 
 ## Also found: turnover bars start in February 2026
 
-The demo server update loads 11 months with turnover (`deploy/jobs.yaml:85`); the older history has prices only
-(`stockdemo/index_history.py`, `FIELDS`). The one-year view has no bars for its first six weeks. Own bug doc owed.
+Own bug doc in tw-stock-demo: `docs/bugs/2026-12-21-tw-stock-live-page-no-turnover-bars-before-february.md`.

@@ -514,3 +514,4 @@
 - 2026-12-21 04:22 Click fix, Luna round 1: script equals the tested version; tests had one assert that could not fail and missed the bars and side scales; correction 1 sent (tests only).
 - 2026-12-21 04:25 t-rex AT-E4: operator (over ssh from another Mac, window looks like iTerm2) attached again at 04:24:12; same server 71435, `hello-trex` still there, `attach` inside a pane is refused with a clear message. Same ssh login since 20:03:51, so the window was not closed this time. Terminal.app still open.
 - 2026-12-21 04:25 Seven log times of this morning were guessed and up to 48 minutes ahead; corrected from the commit times.
+- 2026-12-21 04:28 Click fix LANDED tw-stock-demo@ee4e737 and pushed (310 pytest, 42 SQL; Chrome checks all right); turnover-gap bug doc written there. CI running; then the update command goes to the operator.
