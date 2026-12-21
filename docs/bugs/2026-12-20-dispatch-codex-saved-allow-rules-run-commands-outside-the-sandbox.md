@@ -34,7 +34,7 @@ A scratch repo with one make target, `docker version` (read only). Same prompt, 
 
 `codex execpolicy check --rules ~/.codex/rules/default.rules -- make test-sql` answers `allow` with the matched prefix `["make"]`.
 `codex sandbox` (which does not read the rules) blocks Docker, network and a write to `$HOME`.
-`codex exec resume` of the same session (19:50 PST): without the flags `server 29.8.2`; with `--ignore-rules -c 'approval_policy="never"'` the same denial and `approval: never`.
+`codex exec resume` of the same session (19:41 PST): without the flags `server 29.8.2`; with `--ignore-rules -c 'approval_policy="never"'` the same denial and `approval: never`.
 
 Not checked: whether an earlier dispatch used these rules for anything harmful. `/ask codex` is not affected by this file: it has its own `CODEX_HOME` (`scripts/lib/webhook/agent.py:1272`).
 
