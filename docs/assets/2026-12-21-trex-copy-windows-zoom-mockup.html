@@ -16,7 +16,7 @@ header p{margin:0 0 18px;max-width:64ch}#last{margin:16px 0 0}
 #t{background:#111512;color:#d7ddd6;font:14px/1.2 Menlo,"DejaVu Sans Mono",Consolas,monospace;white-space:pre;border-radius:8px;padding:10px;cursor:text;user-select:none;-webkit-user-select:none;touch-action:none;overflow:hidden;box-shadow:0 14px 0 -6px rgba(0,0,0,.25)}
 #t:focus{outline:3px solid #ffb29e;outline-offset:3px}
 #t .r{height:1.2em}
-.g{color:#6fd58a}.b{color:#66706a}.d{color:#8d978f}.c{color:#7cc7e8}.e{color:#ff8b7a}.s{background:#f2d36b;color:#111}.k{background:#d7ddd6;color:#111}.y{color:#f2d36b;font-weight:700}.w{color:#fff;font-weight:700}.m{background:#2f6f8f;color:#fff}
+.g{color:#6fd58a}.b{color:#66706a}.d{color:#8d978f}.c{color:#7cc7e8}.e{color:#ff8b7a}.s{background:#f2d36b;color:#111}.k{background:#d7ddd6;color:#111}.y{color:#f2d36b;font-weight:700}.w{color:#fff;font-weight:700}.m{background:#2f6f8f;color:#fff}.h{background:#f2d16b;color:#111}
 .bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
 button{font:inherit;font-size:16px;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;text-align:left}
 button:hover{border-color:var(--ink)}button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
@@ -78,30 +78,32 @@ function startCopy(){const p=foc(),r=inner(rects().find(r=>r.id==p.id)),rows=wra
 function hits(rows,pat){let re;try{re=new RegExp(pat,/[A-Z]/.test(pat)?'g':'gi')}catch(e){return null}
  const o=[];for(let r=0;r<rows.length;){let e=r,l='';const at=[];for(;;e++){for(let c=0;c<rows[e].s.length;c++)at.push([e,c]);l+=rows[e].s;if(!rows[e].more)break}
   for(const m of l.matchAll(re))if(m[0])o.push({r:at[m.index][0],c:at[m.index][1],cells:at.slice(m.index,m.index+m[0].length)});r=e+1}return o}
-function find(rows,q,back){const h=hits(rows,q.pat);if(!h)return say('this is not a regular expression');if(!h.length)return say(`no match for ${q.pat}`);
- const c=q.c,after=x=>x.r>c.r||(x.r==c.r&&x.c>c.c),before=x=>x.r<c.r||(x.r==c.r&&x.c<c.c);const t=back?h.findLast(before)||h.at(-1):h.find(after)||h[0];c.r=t.r;c.c=t.c;say(`match ${h.indexOf(t)+1} of ${h.length}`);mark('find')}
+function find(rows,q,back){q.hit=null;const h=hits(rows,q.pat);if(!h)return 'not a regular expression yet';if(!h.length)return 'no match';
+ const c=q.c,after=x=>x.r>c.r||(x.r==c.r&&x.c>c.c),before=x=>x.r<c.r||(x.r==c.r&&x.c<c.c);const t=back?h.findLast(before)||h.at(-1):h.find(after)||h[0];c.r=t.r;c.c=t.c;q.hit=t;mark('find');return `match ${h.indexOf(t)+1} of ${h.length}`}
 function seek(rows,c,d,x){const s=rows[c.r].s,i=d=='f'?s.indexOf(x,c.c+1):c.c?s.lastIndexOf(x,c.c-1):-1;if(i<0)return false;c.c=i;return true}
 function word(rows,c,k){const big=k<'a',K=k.toLowerCase(),t=(r,i)=>{const ch=(rows[r].s[i]||' ');return ch==' '?0:big||/\w/.test(ch)?1:2};
  const fwd=()=>{if(c.c<rows[c.r].s.length-1)c.c++;else if(c.r<rows.length-1){c.r++;c.c=0;return 2}else return 0;return 1},bwd=()=>{if(c.c>0)c.c--;else if(c.r>0){c.r--;c.c=Math.max(0,rows[c.r].s.length-1);return 2}else return 0;return 1};
  if(K=='w'){const a=t(c.r,c.c);let m=1,nl=false;while(a&&!nl&&t(c.r,c.c)==a&&(m=fwd()))nl=m==2;while(m&&t(c.r,c.c)==0&&(m=fwd()));}
  else if(K=='e'){let m=fwd();while(m&&t(c.r,c.c)==0)m=fwd();const a=t(c.r,c.c);while(c.c+1<rows[c.r].s.length&&t(c.r,c.c+1)==a)c.c++}
  else{let m=bwd();while(m&&t(c.r,c.c)==0)m=bwd();const a=t(c.r,c.c);while(c.c>0&&t(c.r,c.c-1)==a)c.c--}}
-function copyKey(k,ctrl){const p=foc(),r=inner(rects().find(r=>r.id==p.id)),rows=wrap(p,r.w),q=p.copy,c=q.c;const half=r.h>>1;
+function copyKey(k,ctrl){const p=foc(),r=inner(rects().find(r=>r.id==p.id)),rows=wrap(p,r.w),q=p.copy;let c=q.c;const half=r.h>>1;
  let searched=false;
  if(q.ask!=null){
-  if(k!='Enter'){if(k=='Escape')q.ask=null;else if(k=='Backspace')q.ask=q.ask.slice(0,-1);else if(k.length==1&&!ctrl)q.ask+=k;return}
-  if(q.ask)q.pat=q.ask;q.ask=null;if(!q.pat)return;find(rows,q,q.up);searched=true}
- else if((k=='/'||k=='?')&&!ctrl&&!q.find){q.ask='';q.up=k=='?';return}
- else if((k=='n'||k=='N')&&!ctrl&&!q.find){if(!q.pat)return say('press / first');find(rows,q,(k=='N')!=q.up);searched=true}
+  if(k=='Enter'){if(!q.ask){q.pat=q.old;if(q.pat)say(find(rows,q,q.up))}else say(q.info);q.ask=null;if(!q.hit)q.pat=null}
+  else{if(k=='Escape'){q.ask=null;q.pat=q.old;q.c={...q.from};q.hit=null}
+   else{if(k=='Backspace')q.ask=q.ask.slice(0,-1);else if(k.length==1&&!ctrl)q.ask+=k;else return;q.c={...q.from};q.pat=q.ask||null;q.hit=null;q.info=q.pat?find(rows,q,q.up):''}}
+  c=q.c;searched=true}
+ else if((k=='/'||k=='?')&&!ctrl&&!q.find){q.ask='';q.info='';q.up=k=='?';q.old=q.pat;q.from={...c};return}
+ else if((k=='n'||k=='N')&&!ctrl&&!q.find){if(!q.pat)return say('press / first');say(find(rows,q,(k=='N')!=q.up));searched=true}
  else if('wWbBeEfF'.includes(k)&&!ctrl&&k.length==1)mark('jump');
- if(!searched){if(q.find){const d=q.find;q.find=null;if(k.length==1&&!ctrl){q.did=[d,k];if(!seek(rows,c,d,k))say(`no "${k}" on this line`)}return}
+ if(!searched){const hit=q.hit;if(!'yYvV'.includes(k)&&k!='Enter')q.hit=null;if(q.find){const d=q.find;q.find=null;if(k.length==1&&!ctrl){q.did=[d,k];if(!seek(rows,c,d,k))say(`no "${k}" on this line`)}return}
  if(ctrl){if(k=='u')c.r-=half;else if(k=='d')c.r+=half;else return}
  else switch(k){case'h':case'ArrowLeft':c.c--;break;case'l':case'ArrowRight':c.c++;break;case'j':case'ArrowDown':c.r++;break;case'k':case'ArrowUp':c.r--;break;
  case'0':c.c=0;break;case'$':c.c=Math.max(0,rows[c.r].s.length-1);break;case'g':c.r=0;break;case'G':c.r=rows.length-1;break;
  case'w':case'W':case'e':case'E':case'b':case'B':word(rows,c,k);break;case'f':case'F':q.find=k;return;
  case';':case',':if(q.did){const[d,x]=q.did;seek(rows,c,k==';'?d:d=='f'?'F':'f',x)}break;
- case'v':case'V':{const m=k=='v'?'text':'block';if(q.mode==m){q.mode=null}else{if(!q.mode)q.a={...c};q.mode=m}break}
- case'y':case'Y':case'Enter':if(q.mode)yank(p,k=='Y');else say('press v or V first');return;
+ case'v':case'V':{const m=k=='v'?'text':'block';if(q.mode==m){q.mode=null}else{if(!q.mode)q.a={...c};q.mode=m}q.hit=null;break}
+ case'y':case'Y':case'Enter':if(!q.mode&&hit){const e=hit.cells.at(-1);q.a={r:hit.r,c:hit.c};q.c={r:e[0],c:e[1]};q.mode='text'}if(q.mode)yank(p,k=='Y');else say('press v or V first');return;
  case'q':case'Escape':p.copy=null;p.scroll=0;return}
  }c.r=Math.max(0,Math.min(rows.length-1,c.r));c.c=Math.max(0,Math.min(r.w-1,c.c));
  const t=top0(p,rows,r.h);if(c.r<t)p.scroll+=t-c.r;else if(c.r>=t+r.h)p.scroll=Math.max(0,p.scroll-(c.r-t-r.h+1))}
@@ -123,13 +125,13 @@ function draw(){
  const g=Array.from({length:ROWS},()=>Array.from({length:cols},()=>[' ','']));const put=(x,y,s,c)=>{for(let i=0;i<s.length;i++)if(g[y]&&x+i<cols&&x+i>=0)g[y][x+i]=[s[i],c]};
  for(const r of rects()){const p=panes[r.id],f=r.id==win().f,i=inner(r);
   if(r.box){const c=p.copy&&!p.copy.mouse?'y':f?'g':'b';put(r.x,r.y,'┌'+'─'.repeat(r.w-2)+'┐',c);put(r.x,r.y+r.h-1,'└'+'─'.repeat(r.w-2)+'┘',c);for(let y=1;y<r.h-1;y++){put(r.x,r.y+y,'│',c);put(r.x+r.w-1,r.y+y,'│',c)}}
-  const rows=wrap(p,i.w),t=top0(p,rows,i.h);const M=new Set((p.copy?.pat&&hits(rows,p.copy.pat)||[]).flatMap(h=>h.cells.map(a=>a.join())));
+  const rows=wrap(p,i.w),t=top0(p,rows,i.h);const H=new Set((p.copy?.hit&&!p.copy.mode&&p.copy.hit.cells||[]).map(a=>a.join()));const M=new Set((p.copy?.pat&&hits(rows,p.copy.pat)||[]).flatMap(h=>h.cells.map(a=>a.join())));
   for(let y=0;y<i.h;y++){const o=rows[t+y];if(!o)continue;const cl=o.s.startsWith('$ ')?'w':o.s.startsWith('  ok')?'c':o.s.includes('0/1')?'e':'';
-   for(let x=0;x<i.w;x++){const ch=o.s[x]||' ';g[i.y+y][i.x+x]=[ch,sel(p,t+y,x)?'s':M.has((t+y)+','+x)?'m':cl]}}
+   for(let x=0;x<i.w;x++){const ch=o.s[x]||' ';g[i.y+y][i.x+x]=[ch,sel(p,t+y,x)?'s':H.has((t+y)+','+x)?'h':M.has((t+y)+','+x)?'m':cl]}}
   if(p.copy){const c=p.copy.c;const y=c.r-t;if(y>=0&&y<i.h&&!p.copy.mouse)g[i.y+y][i.x+c.c][1]='k';const m=` COPY MODE  line ${c.r+1} of ${rows.length} `;if(!p.copy.mouse)put(r.x+Math.max(1,r.w-m.length-1),r.y,m,'s')}
   else if(f){const e=rows.length-1,y=e-t;if(y<i.h){const x=Math.min(i.w-1,rows[e].s.length);g[i.y+y][i.x+x][1]='k'}}}
  const y=ROWS-1;let x=0;tabs=[];wins.forEach((w,i)=>{const s=` ${i+1} ${w.n}${w.z?' (zoom)':''} `;tabs.push([x,x+s.length,i]);put(x,y,s,i==cur?'k':'d');x+=s.length});
- const C='Ctrl+'+prefix.toUpperCase();const m=!document.hasFocus()?'click the terminal first':notice||(pre?C+': press the next key':foc().copy&&!foc().copy.mouse?(foc().copy.ask!=null?(foc().copy.up?'?':'/')+foc().copy.ask+'_   Enter: search':foc().copy.find?foc().copy.find+': press the letter':foc().copy.mode?'y or Enter copy  Y one line  q leave':'v text  V block  q leave'):'');
+ const C='Ctrl+'+prefix.toUpperCase();const m=!document.hasFocus()?'click the terminal first':notice||(pre?C+': press the next key':foc().copy&&!foc().copy.mouse?(foc().copy.ask!=null?(foc().copy.up?'?':'/')+foc().copy.ask+'_   '+(foc().copy.info||'type to search'):foc().copy.find?foc().copy.find+': press the letter':foc().copy.hit&&!foc().copy.mode?'y or Enter copy the match  n next':foc().copy.mode?'y or Enter copy  Y one line  q leave':'v text  V block  q leave'):'');
  put(Math.max(x+1,cols-m.length-1),y,m,notice||pre||foc().copy?'y':'d');
  const E=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
  T.innerHTML=g.map(r=>{let h='',a='',c=null;for(const[ch,k]of r){if(k!==c){if(a)h+=c?`<span class="${c}">${E(a)}</span>`:E(a);a='';c=k}a+=ch}return`<div class="r">${h}${c?`<span class="${c}">${E(a)}</span>`:E(a)}</div>`}).join('')}
@@ -152,7 +154,7 @@ addEventListener('keydown',e=>{if(e.target!=T&&!pre&&(e.key=='Enter'||e.key==' '
  if(k=='Tab'&&e.shiftKey)k='BackTab';$('last').textContent='Last key: '+(e.ctrlKey?'Ctrl+':'')+(k==' '?'Space':k);T.focus({preventScroll:true});key(k,e.ctrlKey)});
 T.addEventListener('focus',()=>draw());T.addEventListener('blur',()=>draw());addEventListener('focus',()=>draw());addEventListener('blur',()=>draw());
 const C=()=>'Ctrl+'+prefix.toUpperCase();
-const todo=[['mode','Start copy mode',()=>C()+'  ]'],['text','Select text, then copy','v … y'],['block','Select a block, then copy','V … y'],['jump','Move by words: w W b B e, to a letter: f F','w  f x  ;'],['find','Search with a regular expression, then the next match','/ … Enter  n  N'],['join','Copy as one line','v … Y'],['mouse','Copy with the mouse: drag, let go','drag'],['click','Select a pane with a click','click'],['move','Go to the next pane','Ctrl+H J K L'],['zoom','Zoom a pane, and back',()=>C()+'  z'],['win','Go to the next window (or 1 to 9)',()=>C()+'  n, p or Tab']];
+const todo=[['mode','Start copy mode',()=>C()+'  ]'],['text','Select text, then copy','v … y'],['block','Select a block, then copy','V … y'],['jump','Move by words: w W b B e, to a letter: f F','w  f x  ;'],['find','Search as you type, next match, copy the match','/ …  Enter  n  y'],['join','Copy as one line','v … Y'],['mouse','Copy with the mouse: drag, let go','drag'],['click','Select a pane with a click','click'],['move','Go to the next pane','Ctrl+H J K L'],['zoom','Zoom a pane, and back',()=>C()+'  z'],['win','Go to the next window (or 1 to 9)',()=>C()+'  n, p or Tab']];
 const btn=[['Copy mode',()=>command(']')],['v text',()=>foc().copy?copyKey('v'):say('start copy mode first')],['V block',()=>foc().copy?copyKey('V'):say('start copy mode first')],['Up',()=>foc().copy&&copyKey('k')],['Down',()=>foc().copy&&copyKey('j')],['Right 5',()=>{if(foc().copy)for(let i=0;i<5;i++)copyKey('l')}],['y copy',()=>foc().copy&&copyKey('y')],['Y one line',()=>foc().copy&&copyKey('Y')],['Zoom',()=>command('z')],['Next window',()=>command('n')],['New window',()=>command('c')]];
 function controls(){$('todo').innerHTML=todo.map(([k,a,b])=>`<li data-k="${k}"${done.has(k)?' class="ok"':''}><span>${a}</span><kbd>${typeof b=='function'?b():b}</kbd></li>`).join('');
  $('bar').innerHTML=btn.map((b,i)=>`<button id="b${i}">${b[0]}</button>`).join('');

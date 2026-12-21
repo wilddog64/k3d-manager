@@ -61,5 +61,10 @@ did not notice that it was on. So the pane gets a yellow border and `COPY MODE  
 | `n` `N` | next match, or the other way |
 | `h` `j` `k` `l`, arrows, `0` `$`, `g` `G`, `Ctrl+U` `Ctrl+D` | move |
 
+Operator, 2026-12-21, after trying the search ("others all working"): "a. can we do type as search b. once highlight show, y or enter to copy by default instead of force v,V then y, enter to copy". In the mock-up now:
+
+- The search runs with each letter, from the place where `/` was pressed. The present match is yellow, the others blue, and the last row says `match 1 of 2`. A pattern that is not complete yet gives only a short text, no error. `Esc` goes back to the first place; `Enter` ends the typing.
+- After that `y` or `Enter` copies the yellow match, `Y` as one line. `n` goes on. A move away from the match, or `v`, ends this: then the selection counts, as before.
+
 To decide in the spec, not by the operator: small letters in a pattern find capital letters too; a long line that fills more rows is searched as one line; the search runs over the whole scrollback, so the
 pattern engine must have linear time (the `regex` crate is a new dependency: check with `cargo deny`), and the pattern has a length limit.
