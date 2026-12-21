@@ -460,3 +460,5 @@
 - 2026-12-20 17:23 tw-stock price label: intents PL-E1, PL-E2 approved ("sound good"); waits for a free slot (3 of 3 open). Session cron 21:25 PST reminds of the closing-price check OC-E2.
 - 2026-12-20 17:27 B1 verification FAIL: five regressions and two open brace holes found with stub probes; Luna correction round 1, spec rev 5. After it: Neon blind review of the diff (security track).
 - 2026-12-20 17:30 Branch pushed (41f5c0de). A2a closed-terminal fix verified (c5e971d in the worktree); land refused: attach tests use the long TMPDIR of land (socket path over 103 bytes, known trap); Luna round 9, tests/attach.rs only. New bug captured: roadmap pushes run the whole sshd test file (11 min).
+- 2026-12-20 17:35 Handoff skill: "finish first" sort added (operator "yes"), claude-settings branch feat/handoff-item-owner, no PR yet. A2a: attach tests now use /tmp (e78e1e1), 13/13 and full suite pass with the long TMPDIR; second land running.
+- 2026-12-20 17:35 t-rex A2a LANDED e78e1e1, pushed, offline_tested marked; CI running; AT-E4 live waits for the operator. Price-label fix (tw-stock-demo v0.0.21) going to Luna as tsd-price-label-luna.
