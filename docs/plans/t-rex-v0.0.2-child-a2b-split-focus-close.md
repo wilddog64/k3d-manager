@@ -1,6 +1,6 @@
 # Plan: t-rex v0.0.2 child A2b: split, focus and close panes in `t-rex attach`
 
-**Status:** DRAFT — 2026-12-21 (Claude): the four questions are answered; the clickable mock-up is `docs/assets/2026-12-21-trex-split-panes-mockup.html` and waits for the operator's OK; then the Change, tests and Acceptance
+**Status:** OPEN — 2026-12-21 (Claude): split into four children, because a build has at most 3 behaviours; design approved by the operator, 2026-12-21: "Yes, build it (Recommended)" (mock-up `docs/assets/2026-12-21-trex-split-panes-mockup.html`)
 **Parent:** [`t-rex-v0.0.2-panes.md`](t-rex-v0.0.2-panes.md) (A2 split: A2b "split, focus, close, resize")
 **Depends on:** A2a, landed on `v0.0.2` (head `e78e1e1`); its live check AT-E4 passed in one terminal app, the second is open
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`
@@ -39,6 +39,13 @@
 4. ANSWERED 2026-12-21, operator: "same as a project but should allow configurable like iTerm directory advance settings". Default: the folder where t-rex was started. Setting, as in iTerm2 (Working Directory, Advanced): start folder, folder of the current pane, or a fixed folder. "Folder of the current pane" needs the server to read it from the running program; if that is not ready, it is a later child and the setting refuses it with a clear message. **In which folder does the new shell start?** Recommended: the folder where you ran `t-rex attach`. The folder of
    the pane you split is nicer, but the server must then read it from the running program on macOS and Linux; a
    later child.
+
+## Children (in this order)
+
+- **A2b-1** — [`t-rex-v0.0.2-child-a2b1-layout.md`](t-rex-v0.0.2-child-a2b1-layout.md): layout module; the server keeps the layout.
+- **A2b-2** — [`t-rex-v0.0.2-child-a2b2-split-and-move.md`](t-rex-v0.0.2-child-a2b2-split-and-move.md): show, split, move; draw only after a change.
+- **A2b-3** — `x` closes after `y/n`, `a` = yes and never ask again; settings file (ask before close; start folder or a fixed folder). Spec to write.
+- **A2b-4** — folder of the current pane; vim in the pane gets Ctrl+H/J/K/L first (both need the program that runs in the pane, macOS and Linux). Spec to write.
 
 ## Not here
 
