@@ -24,3 +24,6 @@ If the hub slept, the daily CVE re-scan (about 01:00 PST) and the other night jo
 ## Next
 
 Read on m5: launchd state and exit code, the last log lines around 23:40 and 04:50, and the sleep log for the same hours.
+
+The page held no facts, and nothing was saved at 23:47: `scripts/lib/hermes/incident_capture.py` runs only for the public-site check
+(`bin/k3dm-hermes:334`-`:340`). A capture on "webhook DOWN" belongs to this bug's fix (part 1 of the ideas row 2026-12-21).

@@ -532,3 +532,4 @@
 - 2026-12-21 05:19 Test lock correction 1 good (9 defects fixed, L1 to L13); correction 2 sent (one EPERM case, tests G1 to G9, D1 to D6, T1).
 - 2026-12-21 05:21 tw-stock child R (one login: Grafana accepts the signed Cloudflare login) spec rev 1 pushed in tw-stock-demo; proven on a local copy of Grafana 12.4.15 with test keys (forged, expired, unknown logins refused; admin password still works). Neon review `review-tsd-child-r-neon`.
 - 2026-12-21 05:27 Webhook on the hub down 2026-12-20 23:47 to 2026-12-21 04:54 (Hermes pages); up now; captured as `docs/bugs/2026-12-21-webhook-down-five-hours-overnight.md` (P2 proposed). CVE table: three rows `inconclusive` are final (fixes from before v1.51.0, no CVE list); the 12-20 fixes (frontend, payment) are the first real re-scan (CR-BE2).
+- 2026-12-21 05:28 Ideas row: Hermes hands an incident to Claude (operator's idea); step 1 (save facts on webhook DOWN) goes with the webhook bug.
