@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.21 child P — turnover, tables, history and pick-a-day on the live page
 
-**Status:** SPEC — rev 6, 2026-12-20 (Claude): turnover inside the K-line chart and live; Neon's rev 5 findings taken over (`docs/reviews/2026-12-20-tw-stock-child-p-rev5-neon.md`, READY WITH FIXES); review of rev 6 and new approval of the changed intents pending
+**Status:** SPEC — rev 7, 2026-12-20 (Claude): turnover inside the K-line chart and live. Neon reviews of rev 5 and rev 6 (`docs/reviews/2026-12-20-tw-stock-child-p-rev5-neon.md`, `docs/reviews/2026-12-20-tw-stock-child-p6-q1-neon.md`, both READY WITH FIXES), all findings taken over; new approval of the changed intents pending
 **Parent:** `docs/plans/tw-stock-demo-v0.0.21-realtime-intraday-demo.md`; **builds on:** child K (the live page), child N (the views behind tables 3 and 5)
 **Customer requests:** the friend, 2026-12-20: "這版怎沒有成交量及下面的表格?" (no turnover and tables?), and later "即時版可否有跟延遲版一樣的歷史資料? 查價線在查歷史資料時, 可否點一下再往下拉視窗以便看到該日的表格?" (the same history as the delayed page? and when the crosshair is on a past day, click it, scroll down, and see that day's tables?). Answers after the preview, about 18:25 PST: "1. 最後一根K線是即時跳動的, 底下的表格也要即時跳動 2. 還沒加上成交量, 等加上後再看看一個視窗的效果如何 3. 顯示六個月" (the tables must move live too; judge the height in one window once turnover is there; show six months). 18:36 PST: "一個視窗看不到成交金額, 且成交金額應即時跳動, 是從開盤累積到當下的數字" (turnover not visible in one window; it must move live, as the total from the open to now)
 **Approval:** operator, 2026-12-20: "let's get that done" (turnover and tables, free demo, before 12-31); "can you comebine with previous one with this?" (history and pick-a-day)
@@ -78,7 +78,9 @@ Accepted limits: a signal can change many times before the close. with "all hist
 | Test or helper | Change |
 |---|---|
 | `test_live_dashboard.py` `run` | context gets a stub `chart` (`getZr` with `on`/`off`, `containPixel`, `convertFromPixel`, `getWidth`, `getHeight`; width is a parameter, default 1400, height 438) and `grafana.locationService`; a `{version:2}` result is unwrapped to its `option` before `axisSample` is computed; rows without `in_range` get `in_range` true for the last 60 rows |
-| `test_live_chart_matches_mockup_numbers`, `test_sixty_of_three_hundred_rows_and_averages_null_until_enough`, `test_averages_come_from_one_list`, `test_price_label_has_room_beside_the_plot`, `test_narrow_rules`, `run` (`axisSample`) | axes and grids are lists now, and one bar series follows the averages; `test_narrow_rules` runs at width 400 in place of reading `media`. What they prove stays the same |
+| `test_live_chart_matches_mockup_numbers`, `test_sixty_of_three_hundred_rows_and_averages_null_until_enough`, `test_averages_come_from_one_list`, `test_price_label_has_room_beside_the_plot`, `run` (`axisSample`) | axes and grids are lists now, and one bar series follows the averages. What they prove stays the same |
+| `test_status_text_table` | opacity: `lineStyle` on the averages (`series[1:-1]`), `data[0].itemStyle` on the bar series |
+| `test_narrow_rules` | runs at width 400 in place of reading `media`; no `containLabel` any more: assert that both grids have the same `left` (at least 54) and `right` (at least 68) at 1400 and 400 px, and that `bottom` of grid 1 is larger at 400 |
 | `test_dashboard_settings` | time picker visible, `now-6M` |
 | `test_echarts_empty_frames_and_safety` | Change 3 |
 | `test_sql.py` `_live_dashboard_rows` | replaces `$__timeFilter(trade_date)` (default: true for every row) and `${day:sqlstring}` (default `''`) |
@@ -96,7 +98,7 @@ Any other existing test that needs a change: stop and report.
 5. `test_click_picks_the_day` — call the stored click handler: a middle day gives `{'var-day': that date}` and `true`; the last candle gives `''`; in `history` the last candle gives its date; outside the plot, or an index with no date, gives no call.
 6. `test_unsubscribe_removes_the_same_handler` — `off` gets the function that `on` got.
 7. `test_picked_day_is_marked` — line at the picked day; none when `picked` is empty or not drawn; the price label stays first.
-8. `test_history_status_and_years` — `history` gives the status text and full opacity; a range over two years shows the year on the axis, in both markers and on the picked-day label (call the axis formatter inside Node, because JSON drops functions).
+8. `test_history_status_and_years` — `history` gives the status text and full opacity; a range over two years shows the year on the axis, in both markers and on the picked-day label (call the formatter of `xAxis[1]` inside Node, because JSON drops functions).
 
 `tests/test_echarts_scripts.py`:
 9. `test_location_service_has_one_allowed_form` — the checker (a function) passes the real script and refuses: the exact allowed text twice; a second call with `var-code`; `push`; and the exact allowed text under the name `bars.js`.
@@ -110,10 +112,10 @@ Any other existing test that needs a change: stop and report.
 15. `test_tables_with_live_row_equal_official_day` — seed `tests/fixtures/taiex_mockup_20261214.json` (valid prices, KD and RSI cross their limits) with turnover values that go above and below the 5-day average. For each of the last 20 days: the day as a live row (with `index_live_value`) gives the same tables 3 (first four lines), 4 and 5 (readings, 合計 left out) as the day as an official row, after `現價` and `盤中` are changed back; `尚未超過均量` stands for the official `中性`. 合計 `n` is one less; all hit rates of table 5 and the 全部 rate of table 3 equal those of a database that holds only the days before.
 16. `test_tables_move_with_the_live_price` — two live prices, one above and one below MA5, change tables 3, 4 and 5; with `day` = the last official day the output does not change.
 17. `test_no_live_row_when_official_exists_or_old` — (a) `index_live` of yesterday while `index_bar` ends two days ago; (b) `index_live` of today with another price while `index_bar` has today. In both, panels 1, 3, 4, 5 and 6 equal the output with an empty `index_live`.
-18. `test_live_turnover` — panel 1: `value` and `value_at` of the live row come from `index_live_value`; null without a row there; a row of another day is not used; official rows keep their own value even when `index_live_value` has one. Panel 5: `尚未超過均量`, `偏多`, `偏空`, `等待成交金額`.
+18. `test_live_turnover` — panel 1: `value` and `value_at` of the live row come from `index_live_value`; null without a row there; a row of another day is not used; official rows keep their own value even when `index_live_value` has one. Panel 5: `尚未超過均量`, `偏多`, `偏空`, and `等待成交金額` in two cases: an empty table, and a table with only a row of another day.
 
 `tests/test_live_dashboard.py`, also:
-19. `test_turnover_in_the_chart` — bars in 億 in grid 1 with the candle's colour; null stays null; header text with and without `value_at`; both grids fit in the height at 1400 and 400 px width and do not overlap; crosshair linked.
+19. `test_turnover_in_the_chart` — bars in 億 in grid 1 with the candle's colour; null stays null; header text with and without `value_at`; at widths 1400, 700 and 400 px and heights 438 and 280 px, grid 0 ends at least 20 px above grid 1 and grid 1 ends inside the chart; below 900 px the turnover is on its own header line; crosshair linked.
 
 ## Mutants (Claude, one at a time; each must turn a named test red)
 
@@ -125,7 +127,8 @@ Any other existing test that needs a change: stop and report.
 6. A second `locationService` call with `var-code`. (9)
 7. `${day}` without `:sqlstring`, in panel 1 alone and in panel 4 alone. (13)
 8. `今日` back in panel 5's column name. (3)
-14. Live turnover without the date condition. (18)
+14. Live turnover without the date condition, in panel 1 alone and in panel 5 alone. (18)
+16. Fixed bar height 62 and K-line height at least 80. (19)
 15. 價量配合 compares with `>=` 0 in place of the average. (15, 18)
 9. `display` without the `history` case. (10)
 10. Live `out_close` one day off in table 3. (15)

@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.21 child Q — today's running market turnover
 
-**Status:** SPEC — rev 1, 2026-12-20 (Claude); review and operator intents pending
+**Status:** SPEC — rev 2, 2026-12-20 (Claude); Neon blind review of rev 1 (READY WITH FIXES, `docs/reviews/2026-12-20-tw-stock-child-p6-q1-neon.md`), all findings taken over; operator intents pending
 **Parent:** `docs/plans/tw-stock-demo-v0.0.21-realtime-intraday-demo.md`; **needed by:** child P (`docs/plans/tw-stock-demo-v0.0.21-child-p-live-page-turnover-and-tables.md`)
 **Customer request:** the friend, 2026-12-20 18:36 PST: "成交金額應即時跳動, 是從開盤累積到當下的數字" (turnover must move live: the total from the open to now)
 **Repo / branch:** `wilddog64/tw-stock-demo`, `v0.0.21`
@@ -43,13 +43,13 @@ CREATE TABLE IF NOT EXISTS index_live_value (
 ### 2. `stockdemo/index_live.py`
 
 - `VALUE_URL` = F1. `fetch_value()` reads it with `timeout=5`, at most 256 KB + 1 byte.
-- `parse_value(body, today)` returns the turnover as an integer. It raises `ValueError` when: the body is over 256 KB or not a JSON object; `staticObj.key` is not `tse_` plus today as `YYYYMMDD`; `tz` is not text of 1 to 15 digits; the number is 0.
-- `class ValueWriter(work, clock, fetch, monotonic)` with one method `round()`: from 09:00:00 to 13:40:00 Taipei, Monday to Friday, it asks at most once in 30 s and writes `value.csv` with `atomic_text` (`code,trade_date,value,seen_at`, `TAIEX`, `seen_at` = the clock when the answer came). It never writes a value lower than the last one of the same day. A new day starts with no last value. An error prints `index-live turnover refused: <type>` once until the next success, keeps the last file, and waits 30 s like a success.
+- `parse_value(body, today)` returns the turnover as an integer. It raises `ValueError` when: the body is over 256 KB or not a JSON object; `staticObj.key` is not `tse_` plus today as `YYYYMMDD`; `staticObj` is not an object; `tz` is not text that matches `[0-9]{1,15}` in full (ASCII digits); the number is 0.
+- `class ValueWriter(work="/work", clock=None, fetch=None, monotonic=None)`, defaults and time zone as in `Writer`, with one method `round()`: from 09:00:00 to 13:40:00 Taipei, Monday to Friday, it asks at most once in 30 s and writes `value.csv` with `atomic_text` (`code,trade_date,value,seen_at`, `TAIEX`, `seen_at` = the clock when the answer came). It never writes a value lower than the last one of the same day; an equal value is written, with the new `seen_at`. A new day starts with no last value. An error prints `index-live turnover refused: <type>` once per error type until the next success (as `Writer.log_refusal`), keeps the last file, and waits 30 s like a success.
 - `__main__` starts `ValueWriter` in one daemon thread that calls `round()` and sleeps 2 s; an exception never ends the thread. `Writer` does not change.
 
 ### 3. `stockdemo/index_live_load.sh`
 
-`load_value`, same shape as `load_row` (snapshot, compare, stage table, upsert into `index_live_value`, `value.loaded`). `round` calls it after `load_status`. If it fails, it prints one line and the round still succeeds, so a turnover fault never counts to the 30 failed rounds. The one-minute cleanup also deletes `index_live_value` rows older than 10 days.
+`load_value`, same shape as `load_row` (snapshot, compare, stage table, upsert into `index_live_value` with `WHERE excluded.value >= index_live_value.value`, so a restart cannot store a lower number, `value.loaded`). `round` calls it after `load_status`. If it fails, it prints one line and the round still succeeds, so a turnover fault never counts to the 30 failed rounds. The one-minute cleanup also deletes `index_live_value` rows older than 10 days.
 
 ### 4. `CHANGELOG.md`
 
@@ -60,14 +60,14 @@ One line under the first `## v0.0.21 (unreleased)` heading.
 `tests/test_index_live.py`:
 1. `test_value_from_recorded_answers` — both captures, copied to `tests/fixtures/`, give the F1 numbers for 2026-12-21.
 2. `test_value_refuses_bad_answers` — yesterday's `key`; missing `staticObj`; `tz` missing, a number, negative, empty, `0`, 16 digits, `12a`; body too big; not JSON. Control: the unchanged capture is accepted.
-3. `test_value_asked_every_30_seconds_in_session_only` — no ask at 08:59:59, on a Saturday and at 13:40:01; asks at 09:00:00 and 13:40:00; no second ask after 29 s, one after 30 s; the same after an error.
+3. `test_value_asked_every_30_seconds_in_session_only` — no ask at 08:59:59, on a Saturday and at 13:40:01; asks at 09:00:00 and 13:40:00; no second ask after 29 s, one after 30 s; the same after an error. Saturday is tested at 10:00:00, and 13:40:01 and Saturday each on a new `ValueWriter`, so the 30 s rule cannot hide the window.
 4. `test_value_never_goes_down_and_new_day_starts_empty`.
 5. `test_value_error_keeps_the_last_file_and_logs_once`.
 6. `test_price_writer_never_asks_for_turnover` — a full `Writer.ingest()` writes `row.csv` and `status.csv` and never calls `fetch_value`.
 
 `tests/test_sql.py`:
-7. `test_index_live_value_table_and_grant` — `grafana_ro` can read, cannot write; running the file twice gives no error; also on a database that has the old two tables with rows.
-8. `test_value_load_and_fault` — `value.csv` arrives in the table and an update replaces it; a broken `value.csv` leaves price and status loading, more than 30 rounds, with the loader still running; a later good file is loaded.
+7. `test_index_live_value_table_and_grant` — create `grafana_ro` by hand, without `sql/roles.sql` and without default privileges, then run `sql/index_live.sql`: `grafana_ro` can read the new table and cannot write it; running the file twice gives no error; also on a database that has the old two tables with rows.
+8. `test_value_load_and_fault` — `value.csv` arrives in the table and an update replaces it; a broken `value.csv` leaves price and status loading, for at least 31 counted rounds (count status updates, no fixed sleep), with the loader still running; a lower value for the same day does not replace a higher one; a later good file is loaded.
 9. `test_index_live_value_cleanup` — 11 days old goes, 10 days old stays.
 
 Existing tests: none should change. If one must, stop and report.
