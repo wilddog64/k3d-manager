@@ -1,6 +1,6 @@
 # t-rex v0.0.2 child A2b-3a: close a pane after a question (rev 3)
 
-**Status:** LANDED — t-rex@02cebffe, offline_tested 2026-12-21 (CP-E1, CP-E2, CP-E4; 334 tests, 19 of 19 deliberate errors found); CP-E3 = operator on m4. Rev 2 after Neon, rev 3 adds "close all" (Neon did not see that part before the build)
+**Status:** LANDED — t-rex@02cebffe, offline_tested 2026-12-21 (CP-E1, CP-E2, CP-E4; 334 tests, 19 of 19 deliberate errors found); CP-E3 passed on m4, operator 2026-12-21: "all works for me" (the test server ended after close all). Rev 2 after Neon, rev 3 adds "close all" (Neon did not see that part before the build)
 **Intent approved:** operator, 2026-12-21
 **Approval:** question cards, 2026-12-21: close one pane: "yes for for 1 but there should have an option to close all"; close all: "Press a different key (Recommended)" (Ctrl+B, then a capital X; "Close all 3 panes? y/n"; t-rex ends; it also works after the first question is turned off)
 **Parent:** [`t-rex-v0.0.2-child-a2b-split-focus-close.md`](t-rex-v0.0.2-child-a2b-split-focus-close.md), answer 3 of the operator, 2026-12-21: "it ask me first but provide an option for permnent set"; A2b-3 has two builds: a = close and ask, b = settings and "never ask again" ([`t-rex-v0.0.2-child-a2b3b-settings.md`](t-rex-v0.0.2-child-a2b3b-settings.md))

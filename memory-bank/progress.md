@@ -594,3 +594,4 @@
 - 2026-12-21 10:13 Operator approved t-rex A2b-3b (never ask again, settings file, Ctrl+A, fixed folder); starts after A2b-3a lands. Neon checks rev 3 of both specs first.
 - 2026-12-21 10:19 t-rex mock-up for copy, windows and zoom made and tested (docs/assets/2026-12-21-trex-copy-windows-zoom-mockup.html; private page). First close build from Luna refused (y never reached the question; 4 faults, tests missing), corrections running.
 - 2026-12-21 10:33 t-rex A2b-3a (close a pane, close all) LANDED 02cebffe, pushed, offline_tested; live check CP-E3 to the operator. CVE cleanup: stronger tests ready (47 green in 2 shells, 14/14 errors found), waits for Luna's exit.
+- 2026-12-21 10:35 t-rex CP-E3 PASSED live (operator: "all works for me"; test server ended); A2b-3a live_verified. Next: A2b-3b after Neon's second look.
