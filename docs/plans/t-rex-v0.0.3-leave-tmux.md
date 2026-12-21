@@ -1,6 +1,6 @@
 # t-rex v0.0.3 stub: what t-rex needs before the operator stops using tmux
 
-**Status:** STUB — 2026-12-21 (Claude): release proposed (v0.0.3), scope waits for the operator's choice
+**Status:** STUB — 2026-12-21 (Claude): release proposed (v0.0.3), scope answered by the operator, 2026-12-21; mock-up is next
 **Operator, 2026-12-21:** "I am not going to use tmux once this complete"
 **Repo:** `wilddog64/t-rex` (private)
 
@@ -27,6 +27,21 @@ Three sessions of three windows each; in each: two windows with `ssh` (the first
 `docs/plans/t-rex-waiting-page.md`, "Sessions", says that t-rex does not provide a multiplexer and uses dtach or tmux (operator, 2026-12-18). The line above changes this for
 the operator's own terminal; for the input box of that page the choice dtach or tmux is still open.
 
-## Open question to the operator
+## Operator's answer (2026-12-21, question card)
 
-Which of the functions that are not planned must work before you stop using tmux?
+"Windows (Recommended), Zoom (Recommended), "copy & paste functions: ctrl-a + ] to start copy mode. v -> line wise copy, V -> block copy, and y to yank. mouse
+copy: normal copy line, blockwise: opt+cmd and mose; select to copy. mouse click to select pane. these should be on by default. I don't need every tmux
+fuunctions mainly is navigation, copy & paste""
+
+So: windows and zoom must work. Copy and paste must work, and they are on without a setting. Not needed: back after a restart, pane size keys, the rest of the table.
+
+| Wish | Plan |
+|---|---|
+| prefix `]` starts copy mode | B2. In tmux `]` pastes and `[` starts copy mode; the operator's words count. `[` can do the same, if nothing else needs it |
+| `v` selects lines of text, `V` selects a block, `y` copies | B2; with `Shift+Y` (joins the lines, answer of the same day). In vim `V` selects whole lines and Ctrl+V a block: show the operator the picture first |
+| mouse: drag selects and copies at once | B2, only inside one pane |
+| mouse: Option+Command and drag selects a block | iTerm2 does this itself and does not tell the program about the Command key. To prove in iTerm2: what arrives in t-rex with Option, and with Option+Command |
+| a click selects a pane | small; can come before B2, it needs mouse capture |
+| on by default | mouse capture on; then the terminal's own selection needs its extra key (Option in iTerm2) |
+
+Next: a clickable mock-up of copy mode, windows and zoom, before the specs.
