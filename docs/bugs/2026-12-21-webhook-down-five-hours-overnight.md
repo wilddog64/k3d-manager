@@ -21,6 +21,9 @@ Nobody is known to have restarted it. The page comes from `scripts/lib/hermes/pa
 The cause. Possible, none proven: the hub Mac slept or lost its network; the webhook process hung or ended; only Hermes could not reach it.
 If the hub slept, the daily CVE re-scan (about 01:00 PST) and the other night jobs may also be late or missing.
 
+**Update 2026-12-21:** the hub cluster was awake during the outage: the CVE re-scan wrote a result at 2026-12-21T09:07:29Z (01:07 PST, operator's
+screenshot of the dashboard). So a hub that slept all night is ruled out. Left: the webhook process, the way from Hermes to it, or short sleeps.
+
 ## Next
 
 Read on m5: launchd state and exit code, the last log lines around 23:40 and 04:50, and the sleep log for the same hours.
