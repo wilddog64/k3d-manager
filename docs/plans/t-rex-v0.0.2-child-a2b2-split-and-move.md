@@ -1,6 +1,8 @@
 # t-rex v0.0.2 child A2b-2: show, split and move between panes in `t-rex attach` (rev 2)
 
-**Status:** DRAFT — rev 2, 2026-12-21 (Claude); Neon's blind review of rev 1 (READY WITH FIXES, 7 blocking) folded in; waits for intents SP-E1 to SP-E4, and for A2b-1 to land
+**Status:** OPEN — rev 2, 2026-12-21 (Claude); Neon's blind review of rev 1 (READY WITH FIXES, 7 blocking) folded in; waits for A2b-1 to land
+**Intent approved:** operator, 2026-12-21
+**Intent approval words:** "Approve all four (Recommended)" (question card that listed SP-E1 to SP-E4 in full, 2026-12-21)
 **Parent:** [`t-rex-v0.0.2-child-a2b-split-focus-close.md`](t-rex-v0.0.2-child-a2b-split-focus-close.md); the approved
 mock-up is `docs/assets/2026-12-21-trex-split-panes-mockup.html` (operator, 2026-12-21: "Yes, build it (Recommended)")
 **Depends on:** A2b-1 landed ([`t-rex-v0.0.2-child-a2b1-layout.md`](t-rex-v0.0.2-child-a2b1-layout.md))
