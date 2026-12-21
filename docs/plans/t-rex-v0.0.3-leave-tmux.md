@@ -72,5 +72,7 @@ Operator, 2026-12-21, with a picture of twelve blue "split" and one yellow "spli
 - `v` again: only the yellow one. `V`: a block from the yellow one. `n`, `N`, `/`: back to one match. `j`, `k` and other moves between lines do nothing here and show a short text. Selections that overlap become one.
 - Without `v`, `y` copies only the yellow match.
 
+**Accepted in the mock-up:** operator, 2026-12-21, "that works" (search as you type, copy the match, `v` for all matches); word moves, `f`, `n`: "others all working". The specs follow this mock-up; still to prove in iTerm2: the mouse and Option+Command.
+
 To decide in the spec, not by the operator: small letters in a pattern find capital letters too; a long line that fills more rows is searched as one line; the search runs over the whole scrollback, so the
 pattern engine must have linear time (the `regex` crate is a new dependency: check with `cargo deny`), and the pattern has a length limit.
