@@ -41,6 +41,13 @@ returns no `unsubscribe`. When the plugin closes the chart, the handlers go with
 Tests must include: handlers stay after a load starts; two runs leave one handler, not two; a press that starts before a
 run and ends after it still picks the day. Existing tests that ask for `unsubscribe` change. Browser test: slow query, 8 of 8.
 
+## Checks with refresh off (2026-12-21, 04:30 PST)
+
+Operator's screenshot with refresh off and no load running: the mouse is on 2026-01-08 (tip shown), the picked day is
+still 2026-07-15. Not known yet if a click was made. On the local copy with the current script, clicks work with refresh
+off: 8 of 8 at screen scale 1, 8 of 8 at scale 2 with the page scrolled. Refresh switched off or cancelled during a load:
+the first click after it works. If a click on the real page fails with refresh off, there is a second cause.
+
 ## Not explained yet
 
 Why the page on the demo server loads almost all the time. The local copy with the same number of days was not that slow.
