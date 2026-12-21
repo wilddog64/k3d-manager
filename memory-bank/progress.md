@@ -496,3 +496,4 @@
 - 2026-12-20 20:17 tw-stock-demo CI green on 4fa7575 (checked every check-run); ready for the operator's demo server update.
 - 2026-12-20 20:26 Neon on the project-repository spec: READY WITH FIXES (6 blocking), all taken over in rev 2; intents SR-E1 and SR-E2 wait for the operator.
 - 2026-12-20 21:11 Security fix LANDED `4f919169`: dispatched Codex workers ignore saved rules and never ask. Verified by Claude (49 tests in both shells, red on pre-fix, 4 of 4 mutants), marked offline_tested. CI green on bee56ad9.
+- 2026-12-20 21:14 t-rex A2b draft written: facts and four open questions (layout after reattach, keys, close question, folder of the new shell); mock-up before the spec.
