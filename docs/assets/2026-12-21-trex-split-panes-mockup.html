@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>T-rex split panes</title>
+<meta name="claude:search" content="Clickable mock-up of a terminal program that splits the screen into panes, like tmux. You press Ctrl+B and one more key to split, move, close and detach, and you type simple commands in each pane. Two settings change how close and new panes work. Dark terminal on a deep green page.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dfe9d8,#101a12);--ink:light-dark(#12210f,#e6efe1);--soft:light-dark(#43553e,#a9baa2);--card:light-dark(#ffffff,#1a271c);--line:light-dark(#a9bda0,#3a4d3b);--hot:light-dark(#b3261e,#ff8a7a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Overpass",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:auto;padding:20px 16px 48px}
+h1{font-size:32px;line-height:1.05;margin:0 0 6px}h2{font-size:20px;margin:0 0 10px}
+p{margin:0 0 12px;max-width:68ch}
+#term{position:relative;height:min(58vh,520px);min-height:330px;background:#0d110e;border-radius:10px;overflow:hidden;color:#dfe8da;font:14px/1.45 ui-monospace,Menlo,monospace;outline:0;cursor:text}
+#term:focus-within{box-shadow:0 0 0 3px #2f6fde}
+#area{position:absolute;inset:0 0 30px 0}
+.pane{position:absolute;overflow:hidden;border:1px solid #37443a;padding:6px 8px;white-space:pre-wrap;overflow-wrap:anywhere;display:flex;flex-direction:column;justify-content:flex-end}
+.pane.top{justify-content:flex-start}
+.pane.on{border:2px solid #8fd46a;padding:5px 7px}
+.pane i{font-style:normal;color:#8fd46a}.cur{background:#8fd46a;color:#0d110e}
+.pane:not(.on) .cur{background:none;box-shadow:inset 0 0 0 1px #6c7a6e;color:inherit}
+#bar{position:absolute;left:0;right:0;bottom:0;height:30px;background:#24402a;color:#eef6ea;padding:4px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bar.ask{background:#b3261e;color:#fff}#bar.wait{background:#e7f5a4;color:#12210f}
+#in{position:absolute;left:0;bottom:0;width:1px;height:1px;opacity:0;border:0;padding:0;font-size:16px}
+#keys{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 26px}
+button{min-height:44px;min-width:44px;padding:6px 14px;border:1.5px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
+button b{font-family:ui-monospace,Menlo,monospace}
+button.hot{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+:focus-visible{outline:3px solid #2f6fde;outline-offset:2px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:28px 40px}
+ol{margin:0;padding-left:1.3em}li{margin-bottom:9px}kbd{font:600 14px ui-monospace,Menlo,monospace;background:var(--card);border:1px solid var(--line);border-radius:5px;padding:1px 6px}
+fieldset{border:0;padding:0;margin:0 0 18px}legend{font-weight:700;padding:0;margin-bottom:4px}
+label{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}input[type=radio]{width:20px;height:20px;flex:none;accent-color:#2f7a35}
+#fix{font:16px ui-monospace,Menlo,monospace;min-height:44px;padding:6px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);width:100%}
+small{color:var(--soft);font-size:14px}
+</style></head><body><main>
+<h1>T-rex split panes</h1>
+<p>This is a mock-up. Click the black screen and use your keyboard, or use the buttons below it. The shell and the files are not real.</p>
+<div id="term"><div id="area"></div><div id="bar" role="status"></div><input id="in" aria-label="Terminal keyboard" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></div>
+<div id="keys"></div>
+<div class="two">
+<section><h2>Try this</h2><ol>
+<li>Press <kbd>Ctrl+B</kbd>, then <kbd>|</kbd>. You get a new pane on the right.</li>
+<li>Press <kbd>Ctrl+B</kbd>, then <kbd>-</kbd>. You get a new pane below.</li>
+<li>Type <kbd>count</kbd> and press Enter. A program starts to count.</li>
+<li>Press <kbd>Ctrl+B</kbd>, then an arrow key. You go to a different pane.</li>
+<li>Press <kbd>Ctrl+B</kbd>, then <kbd>d</kbd>. You detach. Type <kbd>t-rex attach</kbd>. All panes are at their old position, and the program still counts.</li>
+<li>Press <kbd>Ctrl+B</kbd>, then <kbd>x</kbd>. T-rex asks before it closes the pane.</li>
+</ol><small>The tmux keys % and " also work. Other commands: cd, pwd, ls, echo, clear, exit. Ctrl+C stops the program.</small></section>
+<section><h2>Settings</h2>
+<fieldset id="s1"><legend>Before t-rex closes a pane</legend>
+<label><input type="radio" name="ask" id="ask1" value="1">Ask me each time</label>
+<label><input type="radio" name="ask" id="ask0" value="0">Do not ask</label></fieldset>
+<fieldset id="s2"><legend>A new pane starts in</legend>
+<label><input type="radio" name="dir" id="dir0" value="start">The folder where I started t-rex</label>
+<label><input type="radio" name="dir" id="dir1" value="pane">The folder of the current pane</label>
+<label><input type="radio" name="dir" id="dir2" value="fix">Always this folder:</label>
+<input id="fix" aria-label="Fixed folder" value="~/notes"></fieldset>
+<button id="reset">Start again</button></section>
+</div></main>
+<script>{
+const $=i=>document.getElementById(i),START='~/project',DIRS=['~','~/notes','~/project','~/project/docs','~/project/src'];
+let S,cfg={ask:'1',dir:'start'};
+const esc=s=>s.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const mk=(id,cwd)=>({id,cwd,out:[],inp:'',run:0});
+function boot(){S={next:2,panes:{1:mk(1,START)},tree:1,on:1,pre:false,ask:0,away:false,note:'',msg:[],inp:''};draw()}
+const leaves=(t,x=0,y=0,w=100,h=100)=>typeof t=='number'?[{id:t,x,y,w,h}]:t.d=='row'?[...leaves(t.a,x,y,w*t.r,h),...leaves(t.b,x+w*t.r,y,w*(1-t.r),h)]:[...leaves(t.a,x,y,w,h*t.r),...leaves(t.b,x,y+h*t.r,w,h*(1-t.r))];
+const swap=(t,id,f)=>typeof t=='number'?(t==id?f(t):t):{...t,a:swap(t.a,id,f),b:swap(t.b,id,f)};
+const drop=(t,id)=>typeof t=='number'?t:t.a==id?t.b:t.b==id?t.a:{...t,a:drop(t.a,id),b:drop(t.b,id)};
+function split(d){
+ const p=leaves(S.tree).find(q=>q.id==S.on),b=$('area');
+ if(d=='row'?p.w*b.clientWidth/100<230:p.h*b.clientHeight/100<130){S.note='No room for another pane here';return}
+ const f=$('fix').value.trim()||START,c=S.panes[S.on].cwd,n=S.next++;
+ S.panes[n]=mk(n,cfg.dir=='start'?START:cfg.dir=='pane'?c:f);
+ S.tree=swap(S.tree,S.on,o=>({d,r:.5,a:o,b:n}));S.on=n;
+}
+function close(id){
+ delete S.panes[id];const l=Object.keys(S.panes).map(Number);
+ if(!l.length){S.away=true;S.msg=['t-rex: the last pane is closed'];return}
+ S.tree=drop(S.tree,id);if(S.on==id)S.on=leaves(S.tree)[0].id;
+}
+function go(k){
+ const l=leaves(S.tree),p=l.find(q=>q.id==S.on),e=.01,o=(a,b,c,d)=>Math.min(b,d)-Math.max(a,c)>e;
+ const v=o.bind(0,p.y,p.y+p.h),u=o.bind(0,p.x,p.x+p.w);
+ const c=l.filter(q=>k=='ArrowRight'?q.x>=p.x+p.w-e&&v(q.y,q.y+q.h):k=='ArrowLeft'?q.x+q.w<=p.x+e&&v(q.y,q.y+q.h):k=='ArrowDown'?q.y>=p.y+p.h-e&&u(q.x,q.x+q.w):q.y+q.h<=p.y+e&&u(q.x,q.x+q.w));
+ c.sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y));if(c[0])S.on=c[0].id;
+}
+function cmd(p,t){
+ p.out.push(p.cwd+' $ '+t);const[a,...r]=t.trim().split(/\s+/),x=r.join(' ');
+ if(a=='cd'){let d=!x||x=='~'?'~':x=='..'?p.cwd.replace(/\/[^/]*$/,''):x[0]=='~'?x:p.cwd+'/'+x;d=d.replace(/\/$/,'');DIRS.includes(d)?p.cwd=d:p.out.push('cd: no such folder: '+x)}
+ else if(a=='pwd')p.out.push(p.cwd);
+ else if(a=='ls')p.out.push(DIRS.filter(d=>d.startsWith(p.cwd+'/')&&!d.slice(p.cwd.length+1).includes('/')).map(d=>d.slice(p.cwd.length+1)+'/').join('  ')||'(no folders here)');
+ else if(a=='echo')p.out.push(x);
+ else if(a=='clear')p.out=[];
+ else if(a=='count')p.run=1;
+ else if(a=='exit'){close(p.id);return}
+ else if(a)p.out.push(a+': command not found');
+ p.out=p.out.slice(-60);
+}
+function prefix(k){
+ S.pre=false;
+ if(k=='|'||k=='%')split('row');else if(k=='-'||k=='"')split('col');
+ else if(k.startsWith('Arrow'))go(k);
+ else if(k=='x'){if(cfg.ask=='1')S.ask=S.on;else close(S.on)}
+ else if(k=='d'){S.away=true;S.msg=['t-rex: detached']}
+ else S.note='Ctrl+B '+k+' has no function';
+}
+function key(k){
+ S.note='';
+ if(S.away){
+  if(k=='Enter'){const t=S.inp.trim();S.inp='';S.msg.push(START+' $ '+t);if(t=='t-rex attach'||t=='t-rex'){if(!Object.keys(S.panes).length){boot();return}S.away=false;S.msg=[]}else if(t)S.msg.push('Type: t-rex attach')}
+  else if(k=='Backspace')S.inp=S.inp.slice(0,-1);else if(k.length==1)S.inp+=k;
+ }else if(S.ask){
+  if(k=='y'||k=='a'){if(k=='a'){cfg.ask='0';sync()}const i=S.ask;S.ask=0;close(i);if(k=='a')S.note='T-rex does not ask again. You can change this in the settings.'}
+  else if(k=='n'||k=='Escape')S.ask=0;
+ }else if(k=='^b')S.pre=!S.pre;
+ else if(S.pre)prefix(k);
+ else{const p=S.panes[S.on];
+  if(p.run){if(k=='^c'){p.out.push('count: '+p.run+' ^C');p.run=0}}
+  else if(k=='Enter'){const t=p.inp;p.inp='';cmd(p,t)}
+  else if(k=='^c'){p.out.push(p.cwd+' $ '+p.inp+'^C');p.inp=''}
+  else if(k=='Backspace')p.inp=p.inp.slice(0,-1);else if(k.length==1)p.inp+=k}
+ draw();
+}
+const text=p=>esc(p.out.join('\n')+(p.out.length?'\n':''))+(p.run?'count: '+p.run:'<i>'+esc(p.cwd)+' $</i> '+esc(p.inp)+'<span class="cur"> </span>');
+const NAMES=[['^b','Ctrl+B',''],['|','|','split right'],['-','-','split below'],['ArrowLeft','←',''],['ArrowDown','↓',''],['ArrowUp','↑',''],['ArrowRight','→',''],['x','x','close'],['d','d','detach']];
+const ASK=[['y','y','close'],['n','n','keep'],['a','a','close, never ask again']];
+let btn='';
+function draw(){
+ const b=$('bar'),n=Object.keys(S.panes).length;
+ $('area').innerHTML=S.away?'<div class="pane top" style="inset:0;border:0">'+esc(S.msg.join('\n'))+'\n<i>'+START+' $</i> '+esc(S.inp)+'<span class="cur" style="background:#8fd46a"> </span></div>':leaves(S.tree).map(q=>`<div class="pane${q.id==S.on?' on':''}${S.panes[q.id].out.length<8?' top':''}" data-p="${q.id}" style="left:${q.x}%;top:${q.y}%;width:${q.w}%;height:${q.h}%"><div>${text(S.panes[q.id])}</div></div>`).join('');
+ b.className=S.ask?'ask':S.pre?'wait':'';
+ b.textContent=S.away?(n?n+(n==1?' pane runs':' panes run')+' in the background':'Type t-rex to start again'):S.ask?'Close this pane?  y = yes   n = no   a = yes, and never ask again':S.pre?'Ctrl+B: press the next key':S.note||'t-rex   '+n+(n==1?' pane':' panes')+'   '+S.panes[S.on].cwd;
+ const set=S.away?[['att','t-rex attach','']]:S.ask?ASK:NAMES,h=set.map(([k,t,d])=>`<button data-k="${esc(k)}"${k=='^b'&&S.pre?' class="hot"':''}><b>${t}</b> ${d}</button>`).join('');
+ if(h!=btn)$('keys').innerHTML=btn=h;
+}
+function sync(){document.querySelector(`[name=ask][value="${cfg.ask}"]`).checked=true;document.querySelector(`[name=dir][value="${cfg.dir}"]`).checked=true}
+const focus=()=>$('in').focus({preventScroll:true});
+$('term').addEventListener('click',e=>{const p=e.target.closest('[data-p]');if(p&&!S.ask){S.on=+p.dataset.p;draw()}focus()});
+$('in').addEventListener('keydown',e=>{
+ if(e.metaKey||e.altKey&&e.key.length>1||e.key=='Tab')return;
+ let k=e.key;if(e.ctrlKey){k={b:'^b',c:'^c'}[k.toLowerCase()];if(!k)return}
+ if(k.length==1||['^b','^c','Enter','Backspace','Escape'].includes(k)||k.startsWith('Arrow')){e.preventDefault();key(k)}});
+$('in').addEventListener('input',e=>{const v=e.target.value;e.target.value='';for(const c of v)key(c)});
+$('keys').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.k;
+ if(k=='att'){S.inp='t-rex attach';key('Enter')}else{if(!S.ask&&k!='^b')S.pre=true;key(k)}focus()});
+document.querySelectorAll('[type=radio]').forEach(r=>r.addEventListener('change',()=>{cfg[r.name]=r.value;draw()}));
+$('reset').addEventListener('click',()=>{cfg={ask:'1',dir:'start'};$('fix').value='~/notes';sync();boot()});
+setInterval(()=>{let c=0;for(const p of Object.values(S.panes))if(p.run){p.run++;c=1}if(c&&!S.away)draw()},1000);
+const t0=window.__t=()=>JSON.parse(JSON.stringify({S,cfg}));
+sync();boot();S.tree={d:'row',r:.5,a:1,b:2};S.panes[2]=mk(2,START);S.next=3;S.panes[1].out=['~/project $ echo hello-trex','hello-trex'];S.on=1;draw();
+}</script></body></html>
