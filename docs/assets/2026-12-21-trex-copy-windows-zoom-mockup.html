@@ -30,7 +30,7 @@ li.ok span::after{content:" ✓";color:var(--hot);font-weight:700}
 @media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}#t{font-size:13px}li{grid-template-columns:minmax(0,1fr)}li kbd{justify-self:start;white-space:normal}}
 </style></head><body>
 <header class="band"><div class="in"><h1>Copy, windows and zoom in t-rex</h1>
-<p>Click the terminal, then use your keys. Or press a button below it. Nothing here runs; all text is sample text.</p>
+<p>Click the terminal, then use your keys. Or press a button below it. Ctrl+A and Ctrl+B both work here. Nothing here runs; all text is sample text.</p>
 <div id="t" tabindex="0" role="application" aria-label="Mock-up of the t-rex terminal"></div>
 <div class="bar" id="bar"></div></div></header>
 <section class="band"><div class="in two">
@@ -88,13 +88,13 @@ function copyKey(k,ctrl){const p=foc(),r=inner(rects().find(r=>r.id==p.id)),rows
 function command(k){const w=win();
  if(k==']'||k=='['){startCopy();mark('mode')}else if(k=='z'){if(w.p.length>1){w.z=!w.z;mark('zoom')}else say('only one pane')}
  else if(k=='c'){const id=next++;panes[id]=P(id,['']);wins.push({n:'shell',p:[[id,0,0,1,1]],f:id,z:false});go(wins.length-1)}
- else if(k=='n')go((cur+1)%wins.length);else if(k=='p')go((cur+wins.length-1)%wins.length);else if(k=='Tab')go(last);
+ else if(k=='n')go((cur+1)%wins.length);else if(k=='p')go((cur+wins.length-1)%wins.length);else if(k=='Tab')go((cur+1)%wins.length);else if(k=='BackTab')go((cur+wins.length-1)%wins.length);
  else if(/^[1-9]$/.test(k)){if(wins[k-1])go(k-1);else say('no window '+k)}
  else if('hjkl'.includes(k)&&k.length==1)move(k);else if(k.startsWith('Arrow'))move({ArrowLeft:'h',ArrowDown:'j',ArrowUp:'k',ArrowRight:'l'}[k]);
  else say('not in this mock-up')}
 function key(k,ctrl){
- if(pre){if(k=='Control'||k=='Shift'||k=='Alt'||k=='Meta')return;pre=false;if(ctrl&&k==prefix){say('Ctrl+'+prefix.toUpperCase()+' went to the program')}else command(k)}
- else if(ctrl&&k==prefix)pre=true;
+ if(pre){if(k=='Control'||k=='Shift'||k=='Alt'||k=='Meta')return;pre=false;if(ctrl&&(k=='a'||k=='b')){say('Ctrl+'+k.toUpperCase()+' went to the program')}else command(k)}
+ else if(ctrl&&(k=='a'||k=='b')){pre=true;prefix=k}
  else if(ctrl&&'hjkl'.includes(k)&&win().p.length>1&&!win().z)move(k);
  else if(foc().copy)copyKey(k,ctrl);
  else if(!ctrl){const p=foc();if(k=='Backspace')p.typed=p.typed.slice(0,-1);else if(k=='Enter'){p.lines.splice(-1,1,'$ '+p.typed,...(p.typed?['(mock-up: nothing runs)']:[]),'');p.typed=''}else if(k.length==1)p.typed+=k}
@@ -102,14 +102,14 @@ function key(k,ctrl){
 function draw(){
  const g=Array.from({length:ROWS},()=>Array.from({length:cols},()=>[' ','']));const put=(x,y,s,c)=>{for(let i=0;i<s.length;i++)if(g[y]&&x+i<cols&&x+i>=0)g[y][x+i]=[s[i],c]};
  for(const r of rects()){const p=panes[r.id],f=r.id==win().f,i=inner(r);
-  if(r.box){const c=f?'g':'b';put(r.x,r.y,'┌'+'─'.repeat(r.w-2)+'┐',c);put(r.x,r.y+r.h-1,'└'+'─'.repeat(r.w-2)+'┘',c);for(let y=1;y<r.h-1;y++){put(r.x,r.y+y,'│',c);put(r.x+r.w-1,r.y+y,'│',c)}}
+  if(r.box){const c=p.copy&&!p.copy.mouse?'y':f?'g':'b';put(r.x,r.y,'┌'+'─'.repeat(r.w-2)+'┐',c);put(r.x,r.y+r.h-1,'└'+'─'.repeat(r.w-2)+'┘',c);for(let y=1;y<r.h-1;y++){put(r.x,r.y+y,'│',c);put(r.x+r.w-1,r.y+y,'│',c)}}
   const rows=wrap(p,i.w),t=top0(p,rows,i.h);
   for(let y=0;y<i.h;y++){const o=rows[t+y];if(!o)continue;const cl=o.s.startsWith('$ ')?'w':o.s.startsWith('  ok')?'c':o.s.includes('0/1')?'e':'';
    for(let x=0;x<i.w;x++){const ch=o.s[x]||' ';g[i.y+y][i.x+x]=[ch,sel(p,t+y,x)?'s':cl]}}
-  if(p.copy){const c=p.copy.c;const y=c.r-t;if(y>=0&&y<i.h&&!p.copy.mouse)g[i.y+y][i.x+c.c][1]='k';const m=`[${rows.length-c.r}/${rows.length}]`;if(r.box&&!p.copy.mouse)put(r.x+r.w-m.length-1,r.y,m,'y')}
+  if(p.copy){const c=p.copy.c;const y=c.r-t;if(y>=0&&y<i.h&&!p.copy.mouse)g[i.y+y][i.x+c.c][1]='k';const m=` COPY MODE  line ${c.r+1} of ${rows.length} `;if(!p.copy.mouse)put(r.x+Math.max(1,r.w-m.length-1),r.y,m,'s')}
   else if(f){const e=rows.length-1,y=e-t;if(y<i.h){const x=Math.min(i.w-1,rows[e].s.length);g[i.y+y][i.x+x][1]='k'}}}
  const y=ROWS-1;let x=0;tabs=[];wins.forEach((w,i)=>{const s=` ${i+1} ${w.n}${w.z?' (zoom)':''} `;tabs.push([x,x+s.length,i]);put(x,y,s,i==cur?'k':'d');x+=s.length});
- const C='Ctrl+'+prefix.toUpperCase();const m=notice||(pre?C+': press the next key':foc().copy&&!foc().copy.mouse?(foc().copy.mode?'y copy  Y one line  q leave':'v text  V block  q leave'):'');
+ const C='Ctrl+'+prefix.toUpperCase();const m=document.activeElement!=T?'click the terminal first':notice||(pre?C+': press the next key':foc().copy&&!foc().copy.mouse?(foc().copy.mode?'y copy  Y one line  q leave':'v text  V block  q leave'):'');
  put(Math.max(x+1,cols-m.length-1),y,m,notice||pre||foc().copy?'y':'d');
  const E=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
  T.innerHTML=g.map(r=>{let h='',a='',c=null;for(const[ch,k]of r){if(k!==c){if(a)h+=c?`<span class="${c}">${E(a)}</span>`:E(a);a='';c=k}a+=ch}return`<div class="r">${h}${c?`<span class="${c}">${E(a)}</span>`:E(a)}</div>`}).join('')}
@@ -126,13 +126,16 @@ T.addEventListener('pointermove',e=>{if(!drag)return;const[x,y]=at(e);if(!drag.o
  if(!drag.on){drag.on=true;p.copy={mouse:true,mode:drag.block?'block':'text',a:pos(drag.x,drag.y),c:pos(x,y)}}else p.copy.c=pos(x,y);draw()});
 const up=()=>{if(drag?.on){const s=drag.p.scroll;yank(drag.p,false);drag.p.scroll=s;mark('mouse')}drag=null;draw()};T.addEventListener('pointerup',up);T.addEventListener('pointercancel',up);
 T.addEventListener('wheel',e=>{const[x,y]=at(e),r=rects().find(r=>x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h);if(!r)return;const i=inner(r),p=panes[r.id],n=wrap(p,i.w).length;if(n<=i.h)return;const s=Math.max(0,Math.min(n-i.h,p.scroll-Math.sign(e.deltaY)*2));if(s!=p.scroll){p.scroll=s;e.preventDefault();draw()}},{passive:false});
-T.addEventListener('keydown',e=>{if(e.metaKey||e.altKey)return;if(['Control','Shift','CapsLock'].includes(e.key))return;if(e.key=='Tab'&&!pre)return;e.preventDefault();key(e.ctrlKey?e.key.toLowerCase():e.key,e.ctrlKey)});
+T.addEventListener('keydown',e=>{if(e.metaKey||e.altKey)return;if(['Control','Shift','CapsLock'].includes(e.key))return;if(e.key=='Tab'&&!pre)return;e.preventDefault();
+ let k=e.key,c=e.code||'';if(e.ctrlKey||e.isComposing||k=='Process'||k=='Dead'||(k.length==1&&k>'~')){const B={BracketRight:']',BracketLeft:'[',Digit4:e.shiftKey?'$':'4'};if(/^Key[A-Z]$/.test(c)){k=c[3];if(!e.shiftKey||e.ctrlKey)k=k.toLowerCase()}else if(B[c])k=B[c];else if(/^Digit\d$/.test(c))k=c[5]}
+ if(k=='Tab'&&e.shiftKey)k='BackTab';key(k,e.ctrlKey)});
+T.addEventListener('focus',()=>draw());T.addEventListener('blur',()=>draw());
 const C=()=>'Ctrl+'+prefix.toUpperCase();
-const todo=[['mode','Start copy mode',()=>C()+'  ]'],['text','Select text, then copy','v … y'],['block','Select a block, then copy','V … y'],['join','Copy as one line','v … Y'],['mouse','Copy with the mouse: drag, let go','drag'],['click','Select a pane with a click','click'],['move','Go to the next pane','Ctrl+H J K L'],['zoom','Zoom a pane, and back',()=>C()+'  z'],['win','Go to another window',()=>C()+'  2, n, p']];
+const todo=[['mode','Start copy mode',()=>C()+'  ]'],['text','Select text, then copy','v … y'],['block','Select a block, then copy','V … y'],['join','Copy as one line','v … Y'],['mouse','Copy with the mouse: drag, let go','drag'],['click','Select a pane with a click','click'],['move','Go to the next pane','Ctrl+H J K L'],['zoom','Zoom a pane, and back',()=>C()+'  z'],['win','Go to the next window (or 1 to 9)',()=>C()+'  Tab']];
 const btn=[['Copy mode',()=>command(']')],['v text',()=>foc().copy?copyKey('v'):say('start copy mode first')],['V block',()=>foc().copy?copyKey('V'):say('start copy mode first')],['Up',()=>foc().copy&&copyKey('k')],['Down',()=>foc().copy&&copyKey('j')],['Right 5',()=>{if(foc().copy)for(let i=0;i<5;i++)copyKey('l')}],['y copy',()=>foc().copy&&copyKey('y')],['Y one line',()=>foc().copy&&copyKey('Y')],['Zoom',()=>command('z')],['Next window',()=>command('n')],['New window',()=>command('c')]];
 function controls(){$('todo').innerHTML=todo.map(([k,a,b])=>`<li data-k="${k}"${done.has(k)?' class="ok"':''}><span>${a}</span><kbd>${typeof b=='function'?b():b}</kbd></li>`).join('');
- $('bar').innerHTML=btn.map((b,i)=>`<button id="b${i}">${b[0]}</button>`).join('')+`<button id="pf" aria-pressed="${prefix=='b'}">Use Ctrl+B</button>`;
- btn.forEach((b,i)=>$('b'+i).onclick=()=>{b[1]();draw()});$('pf').onclick=()=>{prefix=prefix=='a'?'b':'a';pre=false;controls();draw()}}
-const t0=panes[1];controls();fit();t0.copy={c:{r:1,c:22},a:{r:1,c:14},mode:'text'};draw();
+ $('bar').innerHTML=btn.map((b,i)=>`<button id="b${i}">${b[0]}</button>`).join('');
+ btn.forEach((b,i)=>$('b'+i).onclick=()=>{b[1]();T.focus({preventScroll:true});draw()})}
+controls();fit();T.focus({preventScroll:true});draw();
 }
 </script></body></html>
