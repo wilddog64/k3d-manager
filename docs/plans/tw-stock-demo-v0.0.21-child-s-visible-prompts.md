@@ -2,8 +2,8 @@
 
 **Status:** READY — rev 1, 2026-12-21 (Claude)
 **Repo / branch:** `tw-stock-demo`, `v0.0.21`
-**Intent approved:** operator, 2026-12-21 (VP-E1, VP-E2)
-**Intent approval words:** "Approve both (Recommended)" (question card, 2026-12-21)
+**Intent approved:** operator, 2026-12-21
+**Intent approval words:** "Approve both (Recommended)" (question card with VP-E1 and VP-E2, 2026-12-21)
 **Parent:** `docs/plans/tw-stock-demo-v0.0.21-child-r-one-login.md` (change 3)
 **Why:** first live use, operator, 2026-12-21: "this just confuse me as I don't know why I can't enter. people don't assume non senstive field act like one"; then `FAIL: invalid team name` with no word about the right form; then "this need to be fixed". Neither value is a secret: the team name is in the address of the login page, the AUD tag only names the application.
 
