@@ -4,32 +4,40 @@ run_limited() {
   perl -MPOSIX -e '
     my $limit = shift;
     $limit =~ /^[1-9][0-9]*$/ or die "timeout must be a positive integer\n";
+    my $expired = 0; my $signal = 0; my $waiting = 0;
+    $SIG{ALRM} = sub { $expired = 1; die "timeout\n" if $waiting; };
+    for my $sig (qw(INT TERM HUP)) { $SIG{$sig} = sub { $signal ||= $sig eq "INT" ? 2 : $sig eq "TERM" ? 15 : 1; $expired = 1; die "signal\n" if $waiting; }; }
+    if ($signal) { exit 128 + $signal; }
     my $pid = fork(); defined $pid or die "fork: $!\n";
-    if (!$pid) { POSIX::setsid() >= 0 or die "setsid: $!\n"; exec @ARGV; die "exec: $!\n"; }
-    my $expired = 0;
-    $SIG{ALRM} = sub { $expired = 1; die "timeout\n"; };
+    if (!$pid) { $SIG{INT} = $SIG{TERM} = $SIG{HUP} = "DEFAULT"; POSIX::setsid() >= 0 or die "setsid: $!\n"; exec @ARGV; die "exec: $!\n"; }
+    if ($signal) { kill "KILL", -$pid; kill "KILL", $pid; waitpid($pid, 0); exit 128 + $signal; }
     alarm $limit;
     my $waited;
-    eval { $waited = waitpid($pid, 0); };
-    if ($expired) {
+    eval {
+      $waiting = 1;
+      die "stop\n" if $expired || $signal;
+      $waited = waitpid($pid, 0);
+    };
+    $waiting = 0;
+    if ($expired || $signal) {
       my %children;
-      open my $ps, "-|", "ps", "-axo", "pid=,ppid=" or die "ps: $!\n";
-      while (<$ps>) { if (/^\s*(\d+)\s+(\d+)/) { push @{$children{$2}}, $1; } }
-      close $ps;
+      if (open my $ps, "-|", "ps", "-axo", "pid=,ppid=") {
+        while (<$ps>) { if (/^\s*(\d+)\s+(\d+)/) { push @{$children{$2}}, $1; } }
+        close $ps;
+      }
       my @pending = ($pid); my @descendants;
       while (@pending) { my $p = shift @pending; push @descendants, $p; push @pending, @{$children{$p} || []}; }
-      kill "KILL", reverse @descendants;
-      kill "KILL", -$pid;
+      kill "KILL", reverse @descendants; kill "KILL", -$pid;
       waitpid($pid, 0) unless defined $waited;
-      print STDERR "timed out after ${limit}s\n";
-      exit 124;
+      if ($signal) { exit 128 + $signal; }
+      print STDERR "timed out after ${limit}s\n"; exit 124;
     }
     alarm 0;
     exit($? & 127 ? 128 + ($? & 127) : $? >> 8);
   ' "${FAST_GATE_SUITE_TIMEOUT:-900}" "$@"
 }
 worker() {
-  unset BASE
+  unset BASE K3DM_TEST_LOCK_BIN
   local work=$1 index=$2 kind=$3 file=$4 label="" begin=$SECONDS rc=0 no_tests=0
   local -a command=() pytest_cmd=() docs=()
   case "$kind" in
@@ -127,6 +135,17 @@ if [[ "$(git config --local --get core.bare || true)" == true ]]; then
 fi
 tree=$(git rev-parse --show-toplevel)
 cd "$tree"
+if [[ "${K3DM_FAST_GATE_LOCKED:-0}" == 1 ]]; then
+  unset K3DM_FAST_GATE_LOCKED
+elif [[ "${K3DM_TEST_LOCK:-1}" != 0 ]]; then
+  lock_bin="${K3DM_TEST_LOCK_BIN:-$tree/bin/k3dm-test-lock}"
+  if [[ -x "$lock_bin" ]]; then
+    export K3DM_FAST_GATE_LOCKED=1
+    exec "$lock_bin" -- /bin/bash scripts/ci/fast_gate.sh "$@"
+  else
+    printf 'fast-gate: no test lock in this repository\n' >&2
+  fi
+fi
 managed_python_bin="${XDG_DATA_HOME:-$HOME/.local/share}/k3d-manager/venv/bin"
 if [[ -x "$managed_python_bin/python3" ]]; then
   PATH="$managed_python_bin:$PATH"

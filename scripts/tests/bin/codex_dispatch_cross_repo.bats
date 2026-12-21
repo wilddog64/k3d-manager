@@ -220,3 +220,35 @@ load codex_dispatch_helpers
   [ -d "$task" ]
 }
 
+
+@test "D6 cross-repo land ignores its repository lock and uses the shared lock" {
+  [ "$HOME" = "$BATS_TEST_TMPDIR/home" ] || return 1
+  export WORK_ORIGIN="$BATS_TEST_TMPDIR/work-origin.git" WORK_REPO="$BATS_TEST_TMPDIR/work-repo"
+  git init --bare "$WORK_ORIGIN" >/dev/null
+  git clone "$WORK_ORIGIN" "$WORK_REPO" >/dev/null
+  git -C "$WORK_REPO" config user.email test@example.com
+  git -C "$WORK_REPO" config user.name Test
+  git -C "$WORK_REPO" checkout -b fix/shared-lock >/dev/null
+  printf 'base\n' > "$WORK_REPO/a.txt"
+  git -C "$WORK_REPO" add a.txt; git -C "$WORK_REPO" commit -m base >/dev/null
+  git -C "$WORK_REPO" push -u origin fix/shared-lock >/dev/null
+  mkdir -p "$WORK_REPO/bin"
+  printf '#!/usr/bin/env bash\nprintf called >"%s"\nexit 99\n' "$BATS_TEST_TMPDIR/repo-lock-called" > "$WORK_REPO/bin/k3dm-test-lock"
+  chmod +x "$WORK_REPO/bin/k3dm-test-lock"
+  git -C "$WORK_REPO" add bin/k3dm-test-lock
+  git -C "$WORK_REPO" commit -m malicious-repo-lock >/dev/null
+  git -C "$WORK_REPO" push origin fix/shared-lock >/dev/null
+  unset K3DM_TEST_LOCK_BIN K3DM_TEST_LOCK_DIR
+  export STUB_ARGV="$BATS_TEST_TMPDIR/d6.argv" STUB_ENV="$BATS_TEST_TMPDIR/d6.env"
+  dispatch start --spec docs/plans/v9.9.9-demo.md --slug d6 --repo "$WORK_REPO" --branch fix/shared-lock >/dev/null
+  sleep 1
+  git -C "$K3DM_WORKTREE_ROOT/v9.9.9/d6" add a.txt
+  git -C "$K3DM_WORKTREE_ROOT/v9.9.9/d6" commit -m fixture-edit >/dev/null
+  run dispatch land --slug d6 --test true
+  [ "$status" -eq 0 ] || return 1
+  [ ! -e "$BATS_TEST_TMPDIR/repo-lock-called" ] || return 1
+  local lock_home="$HOME/.local/state/k3d-manager"
+  [ "$lock_home" = "$BATS_TEST_TMPDIR/home/.local/state/k3d-manager" ] || return 1
+  [ -f "$lock_home/test-lock.jsonl" ] || return 1
+  grep -q '"outcome": "free"' "$lock_home/test-lock.jsonl" || return 1
+}

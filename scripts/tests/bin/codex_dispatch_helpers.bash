@@ -1,5 +1,6 @@
 # shellcheck disable=SC2034,SC2154
 setup() {
+  unset K3DM_TEST_LOCK K3DM_TEST_LOCK_BIN K3DM_TEST_LOCK_DIR K3DM_TEST_LOCK_WAIT K3DM_TEST_LOCK_HELD K3DM_FAST_GATE_LOCKED
   export K3DM_DISPATCH_PRIOR_ART=0
   unset K3DM_COORDINATOR
   export FIXTURE="$BATS_TEST_TMPDIR/fixture" ORIGIN="$BATS_TEST_TMPDIR/origin.git"
@@ -42,6 +43,7 @@ METRICS
 | `scripts/tests/land.bats` |
 | `docs/note.md` |
 | `docs/plans/v9.9.9-demo.md` |
+| `scripts/ci/fast_gate.sh` |
 EOF
   mkdir -p "$FIXTURE/scripts/ci"
   printf '#!/usr/bin/env bash\nexit 0\n' >"$FIXTURE/scripts/ci/fast_gate.sh"

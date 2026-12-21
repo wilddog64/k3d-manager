@@ -293,6 +293,7 @@ def _steps(task, root, head, ci, place, places_ok, promote, contains, now, ci_wh
                     "target_rewritten": "The branch changed meanwhile.",
                     "target_moved_during_land": "The branch changed meanwhile.",
                     "hidden_text": "It holds hidden characters.",
+                    "test-lock-timeout": "Another test run used the computer too long.",
                 }
                 sentence = sentences.get(reason, "No details recorded.") if isinstance(reason, str) else "No details recorded."
                 code["why"] = {"what": "landing refused", "ts": ts,

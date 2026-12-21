@@ -547,3 +547,13 @@ def test_text_is_cleaned(tmp_path):
     assert len(result["title"]) <= 160
     assert len(result["slug"]) <= 120
     assert len(result["steps"][5]["detail"]) <= 120
+
+
+def test_T1_test_lock_timeout_reason_sentence(tmp_path):
+    spec = "docs/plans/task.md"
+    make_plan(tmp_path, "**Status:** READY\n**Intent approved:** operator, 2026-12-19\n")
+    rows = [event("start", 1, spec=spec),
+            event("land_refused", 2, reason="test-lock-timeout")]
+    result = collect(rows, tmp_path)
+    assert result["steps"][3]["state"] == "failed"
+    assert result["steps"][3]["why"]["text"] == "Another test run used the computer too long."

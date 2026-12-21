@@ -1155,9 +1155,12 @@ _dispatch_start() {
   if [[ -n "$project" ]]; then
     if [[ -n "$explicit_version" ]]; then version="$explicit_version"
     elif [[ "$project_scheme" == tag ]]; then
-      local latest_tag
+      local latest_tag patch_number
       latest_tag="$(git -C "$task_repo" ls-remote --tags --refs origin 'v*' | awk -F/ '{print $NF}' | sort -V | tail -n 1)"
-      if [[ -n "$latest_tag" && "$latest_tag" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then version="v${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((10#"${BASH_REMATCH[3]}" + 1))"; else version=v0.0.1; fi
+      if [[ -n "$latest_tag" && "$latest_tag" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+        patch_number="${BASH_REMATCH[3]}"
+        version="v${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((10#$patch_number + 1))"
+      else version=v0.0.1; fi
     else version="$(_dispatch_project_field "$project" branch)"; fi
   fi
   [[ -f "$_dispatch_repo_root/$spec" ]] || _dispatch_error "spec does not exist: $spec"
@@ -1525,14 +1528,14 @@ _dispatch_status() {
 }
 
 _dispatch_land() {
-  local slug="" explicit_version="" allow=0 allow_instruction_files=0 test_set=0 no_test=0 review_pending=0 test_cmd="" landing_actor=unknown landing_model="" landing_vendor=unknown rel version task run spec current land_lock verifier_lines wait_seconds land_ts codex_ts target repo_path base instruction_from target_sha task_before target_count=0 instruction_files="" instruction_path prior_slug prior_run unnamed_prior="" superseding_slug superseding_match scanner_status
+  local slug="" explicit_version="" superseding_count=0 allow=0 allow_instruction_files=0 test_set=0 no_test=0 review_pending=0 test_cmd="" landing_actor=unknown landing_model="" landing_vendor=unknown rel version task run spec current land_lock verifier_lines wait_seconds land_ts codex_ts target repo_path base instruction_from target_sha task_before target_count=0 instruction_files="" instruction_path prior_slug prior_run unnamed_prior="" superseding_slug superseding_match scanner_status
   local -a superseding=()
   local _landing_parts=""
   while (($#)); do
     case "$1" in
       --slug) (($# >= 2)) || _dispatch_error "--slug requires a value"; slug="$2"; shift 2 ;;
       --version) (($# >= 2)) || _dispatch_error "--version requires a value"; explicit_version="$2"; shift 2 ;;
-      --superseding) (($# >= 2)) || _dispatch_error "--superseding requires a slug"; superseding+=("$2"); shift 2 ;;
+      --superseding) (($# >= 2)) || _dispatch_error "--superseding requires a slug"; superseding+=("$2"); ((superseding_count+=1)); shift 2 ;;
       --test) (($# >= 2)) || _dispatch_error "--test requires a command"; test_set=1; test_cmd="$2"; shift 2 ;;
       --no-test) no_test=1; shift ;;
       --landing-actor) (($# >= 2)) || _dispatch_error "--landing-actor requires a value"; landing_actor="$2"; shift 2 ;;
@@ -1607,9 +1610,11 @@ _dispatch_land() {
     [[ "$prior_slug" == "$slug" ]] && continue
     if [[ -f "$prior_run/spec" && "$(<"$prior_run/spec")" == "$spec" ]]; then
       superseding_match=0
-      for superseding_slug in "${superseding[@]}"; do
-        [[ "$superseding_slug" == "$prior_slug" ]] && superseding_match=1
-      done
+      if (( superseding_count > 0 )); then
+        for superseding_slug in "${superseding[@]}"; do
+          [[ "$superseding_slug" == "$prior_slug" ]] && superseding_match=1
+        done
+      fi
       if (( superseding_match == 0 )); then
         [[ -z "$unnamed_prior" ]] || unnamed_prior+=" "
         unnamed_prior+="$prior_slug"
@@ -1688,26 +1693,52 @@ _dispatch_land() {
       ((attempt+=1))
       validation="$run/land-test.$attempt.log"
     done
-    ln -sfn "${validation##*/}" "$run/land-test.log"
+  fi
+  local lock_bin="${K3DM_TEST_LOCK_BIN:-$_dispatch_script_dir/k3dm-test-lock}" lock_enabled=1 rc=0
+  if [[ "${K3DM_TEST_LOCK:-1}" == 0 ]]; then lock_enabled=0
+  elif [[ ! -x "$lock_bin" ]]; then
+    echo "land: test lock not found, running without it" >&2
+    lock_enabled=0
   fi
   if (( no_test )); then
     :
-  elif ! (cd "$task" && env "${land_env[@]}" bash -c "$test_cmd" >"$validation" 2>&1); then
-    tail -n 20 "$validation"
-    _dispatch_ledger_event_best_effort land_refused "$version" "$slug" --arg reason tests --arg validation "$validation" '.["reason"]=$reason|.validation=$validation'
-    _dispatch_schedule_metrics
-    _dispatch_error "tests failed after rebase onto $target; see $validation"
   else
-    echo "tests: passed"
+    rc=0
+    if (( lock_enabled )); then
+      (unset K3DM_TEST_LOCK_BIN; cd "$task" && env "${land_env[@]}" "$lock_bin" -- bash -c 'exec >"$2" 2>&1; exec bash -c "$1"' land-test "$test_cmd" "$validation") || rc=$?
+    else
+      (cd "$task" && env "${land_env[@]}" bash -c "$test_cmd" >"$validation" 2>&1) || rc=$?
+    fi
+    if [[ -f "$validation" ]]; then ln -sfn "${validation##*/}" "$run/land-test.log"; fi
+    if (( rc == 75 && lock_enabled )); then
+      _dispatch_ledger_event_best_effort land_refused "$version" "$slug" --arg reason test-lock-timeout '.reason=$reason'
+      _dispatch_schedule_metrics
+      _dispatch_error "test lock timeout; tests did not finish, run land again"
+    elif (( rc != 0 )); then
+      [[ -f "$validation" ]] && tail -n 20 "$validation"
+      _dispatch_ledger_event_best_effort land_refused "$version" "$slug" --arg reason tests --arg validation "$validation" '.reason=$reason|.validation=$validation'
+      _dispatch_schedule_metrics
+      _dispatch_error "tests failed after rebase onto $target; see $validation"
+    else
+      echo "tests: passed"
+    fi
   fi
   if [[ "${K3DM_SKIP_FAST_GATE:-0}" == 1 ]]; then
     echo "land: fast gate skipped (K3DM_SKIP_FAST_GATE=1)"
   elif [[ ! -x "$task/scripts/ci/fast_gate.sh" ]]; then
     echo "land: fast gate not available in $_dispatch_event_repo; --test is the gate"
-  elif ! (cd "$task" && env "${land_env[@]}" scripts/ci/fast_gate.sh "origin/$target" 2>&1 | tee "$run/land-fast-gate.log"); then
-    _dispatch_ledger_event_best_effort land_refused "$version" "$slug" --arg reason fast-gate '.reason=$reason'
-    _dispatch_schedule_metrics
-    _dispatch_error "fast gate failed after rebase onto $target; see $run/land-fast-gate.log"
+  else
+    rc=0
+    (cd "$task" && env "${land_env[@]}" "K3DM_TEST_LOCK_BIN=$lock_bin" "K3DM_TEST_LOCK=$([[ $lock_enabled == 1 ]] && echo 1 || echo 0)" scripts/ci/fast_gate.sh "origin/$target" 2>&1 | tee "$run/land-fast-gate.log") || rc=$?
+    if (( rc == 75 && lock_enabled )); then
+      _dispatch_ledger_event_best_effort land_refused "$version" "$slug" --arg reason test-lock-timeout '.reason=$reason'
+      _dispatch_schedule_metrics
+      _dispatch_error "test lock timeout; tests did not finish, run land again"
+    elif (( rc != 0 )); then
+      _dispatch_ledger_event_best_effort land_refused "$version" "$slug" --arg reason fast-gate '.reason=$reason'
+      _dispatch_schedule_metrics
+      _dispatch_error "fast gate failed after rebase onto $target; see $run/land-fast-gate.log"
+    fi
   fi
   if [[ "$(git -C "$repo_path" rev-parse "$target")" != "$target_sha" ]]; then
     git -C "$task" reset --hard "$task_before" >/dev/null 2>&1 || true

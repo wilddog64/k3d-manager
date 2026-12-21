@@ -3,6 +3,37 @@
 bats_require_minimum_version 1.5.0
 load codex_dispatch_helpers
 
+_lock_stub() {
+  LOCK_CALLS="$BATS_TEST_TMPDIR/lock.calls"
+  export LOCK_CALLS LOCK_FAIL_AT LOCK_FAIL_RC
+  local stub="$BATS_TEST_TMPDIR/lock-stub"
+  cat >"$stub" <<'STUB'
+#!/usr/bin/env bash
+n=0
+[ ! -f "$LOCK_CALLS" ] || n=$(cat "$LOCK_CALLS")
+n=$((n + 1)); printf '%s\n' "$n" >"$LOCK_CALLS"
+printf 'LOCK-STUB-MESSAGE\n' >&2
+[ "${LOCK_FAIL_AT:-0}" != "$n" ] || exit "${LOCK_FAIL_RC:-75}"
+[ "$1" = -- ] || exit 98
+shift
+exec "$@"
+STUB
+  chmod +x "$stub"
+  export K3DM_TEST_LOCK_BIN="$stub"
+}
+
+_lock_task() {
+  local slug="$1"
+  export STUB_ARGV="$BATS_TEST_TMPDIR/$slug.argv" STUB_ENV="$BATS_TEST_TMPDIR/$slug.env"
+  s1_start_finished "$slug"
+  git -C "$K3DM_WORKTREE_ROOT/v9.9.9/$slug" add a.txt
+  git -C "$K3DM_WORKTREE_ROOT/v9.9.9/$slug" commit -m "fixture edit $slug" >/dev/null
+}
+
+_lock_reason_count() {
+  jq -sr --arg slug "$1" --arg reason "$2" '[.[]|select(.event=="land_refused" and .slug==$slug and .reason==$reason)]|length' "$K3DM_WORKTREE_ROOT/ledger.jsonl"
+}
+
 @test "codex dispatch: land marks approved plan Status after landed marker" {
   [[ "$K3DM_WORKTREE_ROOT" == "$BATS_TEST_TMPDIR/"* ]]
   [[ "$FIXTURE" == "$BATS_TEST_TMPDIR/"* ]]
@@ -57,7 +88,7 @@ load codex_dispatch_helpers
 @test "codex dispatch: terminal and verified plan statuses stay unchanged; auto LANDED is refreshed" {
   local status_value slug spec task task_sha first_word
   for status_value in LANDED VERIFIED SUPERSEDED; do
-    slug="leave-${status_value,,}"
+    slug="leave-$(printf %s "$status_value" | tr "[:upper:]" "[:lower:]")"
     spec="docs/plans/${slug}.md"
     printf '# Spec\n\n**Status:** %s — notes\n**Intent approved:** operator, 2026-11-19\n\n## Files\n\n| File |\n|---|\n| `a.txt` |\n' "$status_value" >"$FIXTURE/$spec"
     git -C "$FIXTURE" add "$spec"
@@ -294,7 +325,8 @@ GIT
   git -C "$K3DM_WORKTREE_ROOT/v9.9.9/second" add a.txt
   git -C "$K3DM_WORKTREE_ROOT/v9.9.9/second" commit -m second >/dev/null
   run dispatch land --slug second --no-test
-  [ "$status" -eq 2 ]; [[ "$output" == *"spec already landed by first"* ]]
+  [ "$status" -eq 2 ] || return 1
+  case "$output" in *"spec already landed by first"*) ;; *) return 1 ;; esac
   run dispatch land --slug second --no-test --superseding first
   [ "$status" -eq 0 ]
   [ "$(jq -r 'select(.event=="land" and .slug=="second")|.chosen' "$K3DM_WORKTREE_ROOT/ledger.jsonl")" = true ]
@@ -479,3 +511,103 @@ GIT
   [ ! -e "$K3DM_WORKTREE_ROOT/v9.9.9/.land.lock" ]
 }
 
+
+
+@test "D1 land locks --test, logs only command output, and hides lock binary from test" {
+  [ "$HOME" = "$BATS_TEST_TMPDIR/home" ] || return 1
+  _lock_stub
+  _lock_task d1
+  local check="$BATS_TEST_TMPDIR/test-env" run_dir="$K3DM_WORKTREE_ROOT/v9.9.9/d1.run"
+  local script="$BATS_TEST_TMPDIR/d1-test.sh"
+  cat > "$script" <<EOF
+printf 'COMMAND-OUTPUT\n'
+[ -z "\${K3DM_TEST_LOCK_BIN+x}" ] || exit 31
+printf unset > "$check"
+case "\$K3DM_STATE_DIR" in */d1.run/state/state) ;; *) exit 32 ;; esac
+EOF
+  run dispatch land --slug d1 --test "bash '$script'"
+  [ "$status" -eq 0 ] || return 1
+  [ "$(cat "$LOCK_CALLS")" = 1 ] || return 1
+  [ "$(cat "$check")" = unset ] || return 1
+  [ -L "$run_dir/land-test.log" ] || return 1
+  grep -q 'COMMAND-OUTPUT' "$run_dir/land-test.log" || return 1
+  if grep -q 'LOCK-STUB-MESSAGE' "$run_dir/land-test.log"; then return 1; fi
+  case "$output" in *LOCK-STUB-MESSAGE*) ;; *) return 1 ;; esac
+}
+
+@test "D2 lock timeout is distinct from ordinary exit 75 cases" {
+  [ "$HOME" = "$BATS_TEST_TMPDIR/home" ] || return 1
+  _lock_stub
+  _lock_task d2-timeout
+  local run_dir="$K3DM_WORKTREE_ROOT/v9.9.9/d2-timeout.run" before after
+  printf 'previous test attempt\n' > "$run_dir/land-test.1.log"
+  ln -s land-test.1.log "$run_dir/land-test.log"
+  before=$(git -C "$FIXTURE" rev-parse k3d-manager-v9.9.9)
+  export LOCK_FAIL_AT=1 LOCK_FAIL_RC=75
+  run dispatch land --slug d2-timeout --test true
+  [ "$status" -eq 2 ] || return 1
+  case "$output" in *'test lock timeout; tests did not finish, run land again'*) ;; *) return 1 ;; esac
+  [ "$(readlink "$run_dir/land-test.log")" = land-test.1.log ] || return 1
+  after=$(git -C "$FIXTURE" rev-parse k3d-manager-v9.9.9)
+  [ "$before" = "$after" ] || return 1
+  [ "$(_lock_reason_count d2-timeout test-lock-timeout)" = 1 ] || return 1
+  [ "$(jq -sr --arg slug d2-timeout '[.[]|select(.event=="land_refused" and .slug==$slug and has("validation"))]|length' "$K3DM_WORKTREE_ROOT/ledger.jsonl")" = 0 ] || return 1
+  [ "$(cat "$LOCK_CALLS")" = 1 ] || return 1
+
+  unset LOCK_FAIL_AT
+  export K3DM_TEST_LOCK=0
+  _lock_task d2-disabled
+  run dispatch land --slug d2-disabled --test 'exit 75'
+  [ "$status" -eq 2 ] || return 1
+  [ "$(_lock_reason_count d2-disabled tests)" = 1 ] || return 1
+
+  unset K3DM_TEST_LOCK
+  export K3DM_TEST_LOCK_BIN="$BATS_TEST_TMPDIR/missing-lock"
+  _lock_task d2-missing
+  run dispatch land --slug d2-missing --test 'exit 75'
+  [ "$status" -eq 2 ] || return 1
+  case "$output" in *'test lock not found, running without it'*) ;; *) return 1 ;; esac
+  [ "$(_lock_reason_count d2-missing tests)" = 1 ] || return 1
+}
+
+@test "D3 ordinary test failure remains reason tests" {
+  [ "$HOME" = "$BATS_TEST_TMPDIR/home" ] || return 1
+  _lock_stub
+  _lock_task d3
+  run dispatch land --slug d3 --test 'exit 7'
+  [ "$status" -eq 2 ] || return 1
+  [ "$(_lock_reason_count d3 tests)" = 1 ] || return 1
+  [ "$(jq -sr --arg slug d3 '[.[]|select(.event=="land_refused" and .slug==$slug and .reason=="fast-gate")]|length' "$K3DM_WORKTREE_ROOT/ledger.jsonl")" = 0 ] || return 1
+}
+
+@test "D4 fast gate lock timeout is reason test-lock-timeout" {
+  [ "$HOME" = "$BATS_TEST_TMPDIR/home" ] || return 1
+  _lock_stub
+  _lock_task d4
+  export LOCK_FAIL_AT=2 LOCK_FAIL_RC=75
+  cat > "$K3DM_WORKTREE_ROOT/v9.9.9/d4/scripts/ci/fast_gate.sh" <<'GATE'
+#!/usr/bin/env bash
+exec "$K3DM_TEST_LOCK_BIN" -- bash -c 'exit 0'
+GATE
+  chmod +x "$K3DM_WORKTREE_ROOT/v9.9.9/d4/scripts/ci/fast_gate.sh"
+  git -C "$K3DM_WORKTREE_ROOT/v9.9.9/d4" add scripts/ci/fast_gate.sh
+  git -C "$K3DM_WORKTREE_ROOT/v9.9.9/d4" commit -m gate-stub >/dev/null
+  run dispatch land --slug d4 --test true
+  [ "$status" -eq 2 ] || return 1
+  case "$output" in *'test lock timeout; tests did not finish, run land again'*) ;; *) return 1 ;; esac
+  [ "$(cat "$LOCK_CALLS")" = 2 ] || return 1
+  [ "$(_lock_reason_count d4 test-lock-timeout)" = 1 ] || return 1
+  [ "$(jq -sr --arg slug d4 '[.[]|select(.event=="land_refused" and .slug==$slug and .reason=="tests")]|length' "$K3DM_WORKTREE_ROOT/ledger.jsonl")" = 0 ] || return 1
+}
+
+@test "D5 absent override uses the real lock under scratch HOME" {
+  [ "$HOME" = "$BATS_TEST_TMPDIR/home" ] || return 1
+  unset K3DM_TEST_LOCK_BIN K3DM_TEST_LOCK_DIR
+  _lock_task d5
+  run dispatch land --slug d5 --test true
+  [ "$status" -eq 0 ] || return 1
+  local lock_home="$HOME/.local/state/k3d-manager"
+  [ "$lock_home" = "$BATS_TEST_TMPDIR/home/.local/state/k3d-manager" ] || return 1
+  [ -f "$lock_home/test-lock.jsonl" ] || return 1
+  grep -q '"outcome": "free"' "$lock_home/test-lock.jsonl" || return 1
+}

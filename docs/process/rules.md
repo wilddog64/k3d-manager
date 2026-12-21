@@ -150,6 +150,11 @@ Promote can also use an approval from the root promote authority (`bin/k3dm-prom
 
 - **Context Management:** Sessions ran in a 200K context window until 2026-11-21, with auto-compaction at about 167K. From 2026-11-21 the window is 1M and `autoCompactWindow` is 400000 as a trial (see `docs/metrics/context-window-experiment.md`); auto-compaction was observed at about 368K on 2026-11-29 (`preTokens` 368544 and 368292, session `d38be8b6`), so the 400K setting applies. The 2026-10-22 trial of `autoCompactWindow: 400000` never applied, because the setting cannot exceed the window; it was set back to 200000 on 2026-11-01. Run a manual `/compact` at a natural break (between tasks, never mid-step) before that point, so it never lands mid-step. The threshold is under measurement: `docs/plans/v1.43.6-claude-context-compaction-metrics.md`.
 
+### One heavy test run at a time on m4
+Hand-run whole-suite `bats`, `cargo test`, `pytest` and mutant loops go through `bin/k3dm-test-lock --`.
+A push or land that may wait 30 minutes runs in the background.
+`K3DM_TEST_LOCK=0` turns the lock off for one gate or land run (operator decision each time).
+
 ## Docs Conventions
 
 <a id="bug-priority-and-escape-origin"></a>
