@@ -13,13 +13,12 @@ table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:7px 8px;
 @media(max-width:767px){.grid{grid-template-columns:1fr}td,th{font-size:12px;padding:6px 4px}}
 </style></head><body>
 <details class="note"><summary><b>這是預覽，不是正式頁面。</b>點 K 線上的某一天，下面的表格就顯示那一天；點最後一根回到即時。（更多說明）</summary><ul>
-<li>最後一根和表格每 5 秒跳動一次，價格是模擬的，不是真的行情；開、高、低是 2026/12/14 早上的例子。其他是證交所公開的收盤資料（2025/6 到 2026/12/11）。</li>
+<li>最後一根、成交金額和表格每 5 秒跳動一次，價格和成交金額都是模擬的，不是真的行情；開、高、低是 2026/12/14 早上的例子。其他是證交所公開的收盤資料（2025/6 到 2026/12/11）。</li>
 <li>這裡只用一年半的資料計算，所以「過去準確率」的數字和正式頁面不同；正式頁面從 1999 年算起。</li>
 <li>過去統計，不代表未來走勢；僅供參考，非投資建議。資料來源：臺灣證券交易所。</li></ul></details>
 <div class="bar"><div class="grp" id="ranges"><span>期間</span></div><div class="grp" id="heights"><span>K 線圖高度</span></div></div>
 <main class="grid">
-<section class="p w"><h2>加權指數</h2><div id="k"></div></section>
-<section class="p w"><h2>成交金額（億元）— 收盤後更新</h2><div id="v" style="height:146px"></div></section>
+<section class="p w"><h2>加權指數與成交金額（億元）</h2><div id="k"></div></section>
 <section class="p w"><h2>表格日期</h2><div id="day" aria-live="polite"></div></section>
 <section class="p"><h2>均線趨勢 MA5</h2><div class="scroll" id="t3"></div></section>
 <section class="p"><h2>近10個交易日</h2><div class="scroll" id="t4"></div></section>
@@ -28,29 +27,30 @@ table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:7px 8px;
 <script src="echarts.min.js"></script><script src="data.js"></script>
 <script>
 const f2=v=>v==null?'-':v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}), RED='#f2495c', GRN='#73bf69', MAS={5:'#f2cc0c',10:'#ff5c8a',21:'#ca95e5',60:'#ff9830',120:'#8ab8ff',240:'#73bf69'};
+const yi=v=>Math.round(v/1e8).toLocaleString('en-US');
 const clock=()=>{const s=(st.tick%24)*5;return '10:'+(15+Math.floor(s/60))+':'+String(s%60).padStart(2,'0')};
 function klineChart(rs,skip,hist,picked,onPick){
- const all=k=>rs.map(r=>r[k]), C=all('c'), n=rs.length-1, L=rs[n], prev=rs[Math.max(0,n-1)].c, diff=L.c-prev, tone=diff>=0?RED:GRN, vis=rs.slice(skip), D=vis.map(r=>r.d), yrs=D[0].slice(0,4)!==D[D.length-1].slice(0,4), small=innerWidth<600;
+ const all=k=>rs.map(r=>r[k]), C=all('c'), n=rs.length-1, L=rs[n], prev=rs[Math.max(0,n-1)].c, diff=L.c-prev, tone=diff>=0?RED:GRN, vis=rs.slice(skip), D=vis.map(r=>r.d), yrs=D[0].slice(0,4)!==D[D.length-1].slice(0,4), small=innerWidth<600, H=HEIGHTS[st.h][1];
  const avg=(p,i)=>i+1<p?null:C.slice(i+1-p,i+1).reduce((a,b)=>a+b,0)/p, day=d=>yrs?d.slice(2).replace(/-/g,'/'):d.slice(5).replace('-','/');
  const hi=vis.reduce((m,r,i)=>r.h>vis[m].h?i:m,0), lo=vis.reduce((m,r,i)=>r.l<vis[m].l?i:m,0);
  const point=(i,v,t,c,up)=>({coord:[D[i],v],value:v,symbol:'arrow',symbolSize:12,symbolRotate:up?180:0,symbolOffset:[0,up?-8:8],itemStyle:{color:c},label:{show:true,color:c,distance:8,position:up?'top':i>vis.length/2?'left':'right',formatter:t+' '+f2(v)+'('+day(D[i])+')'}});
  const lines=[{yAxis:L.c,lineStyle:{color:tone,type:'dashed'},label:{position:'end',distance:4,fontSize:11,formatter:f2(L.c),color:'#111217',backgroundColor:tone,padding:[3,5]}}];
  if(D.includes(picked)) lines.push({xAxis:picked,lineStyle:{color:'#ccccdc',type:'solid'},label:{position:'start',formatter:day(picked),color:'#111217',backgroundColor:'#ccccdc',padding:[2,4],fontSize:11}});
  kc.setOption({backgroundColor:'transparent',animation:false,
-  title:{text:f2(L.c)+'   '+(diff>=0?'▲':'▼')+' '+f2(Math.abs(diff))+' ('+(diff/prev*100).toFixed(2)+'%)',left:12,top:small?4:8,textStyle:{color:tone,fontSize:small?21:30,fontWeight:600},subtext:'開 '+f2(L.o)+'    高 '+f2(L.h)+'    低 '+f2(L.l)+'    昨收 '+f2(prev)+'\n'+(hist?'歷史資料，最後一天 '+L.d:'即時 '+clock()+'（模擬）'),subtextStyle:{color:'#ccccdc',fontSize:small?11:14,lineHeight:small?19:24}},
-  tooltip:{trigger:'axis',confine:true,axisPointer:{type:'cross'},formatter:ps=>{const i=ps[0].dataIndex+skip,r=rs[i];return [r.d,'開 '+f2(r.o),'高 '+f2(r.h),'低 '+f2(r.l),'收 '+f2(r.c),...Object.keys(MAS).map(p=>'MA'+p+' '+f2(avg(+p,i)))].join('<br>')}},
-  legend:{bottom:2,data:Object.keys(MAS).map(p=>'MA'+p),textStyle:{color:'#ccccdc',fontSize:small?10:12}}, grid:{left:small?48:68,right:small?68:72,top:small?90:105,bottom:small?82:52,containLabel:true},
-  xAxis:{type:'category',data:D,axisLabel:{color:'#ccccdc',hideOverlap:true,formatter:day}}, yAxis:{scale:true,boundaryGap:['8%','8%'],axisLabel:{color:'#ccccdc'},splitLine:{lineStyle:{color:'#2c3235'}}},
-  series:[{type:'candlestick',data:vis.map(r=>[r.o,r.c,r.l,r.h]),itemStyle:{color:RED,color0:GRN,borderColor:RED,borderColor0:GRN},markPoint:{data:[point(hi,vis[hi].h,'最高',RED,true),point(lo,vis[lo].l,'最低',GRN,false)]},markLine:{symbol:'none',silent:true,data:lines}},...Object.entries(MAS).map(([p,c])=>({name:'MA'+p,type:'line',showSymbol:false,data:D.map((_,i)=>avg(+p,i+skip)),lineStyle:{width:1.5,color:c},itemStyle:{color:c}}))]},true);
+  title:{text:f2(L.c)+'  '+(diff>=0?'▲':'▼')+' '+f2(Math.abs(diff))+' ('+(diff/prev*100).toFixed(2)+'%)',left:12,top:4,textStyle:{color:tone,fontSize:small?20:26,fontWeight:600},subtext:'開 '+f2(L.o)+'  高 '+f2(L.h)+'  低 '+f2(L.l)+'  昨收 '+f2(prev)+(small?'\n':'    ')+'成交金額 '+yi(L.v)+' 億'+(L.live?'（開盤到現在累計）':'')+'    '+(hist?'歷史資料，最後一天 '+L.d:'即時 '+clock()+'（模擬）'),subtextStyle:{color:'#ccccdc',fontSize:small?11:13,lineHeight:18}},
+  axisPointer:{link:[{xAxisIndex:'all'}]},
+  tooltip:{trigger:'axis',confine:true,axisPointer:{type:'cross'},formatter:ps=>{const i=ps[0].dataIndex+skip,r=rs[i];return [r.d,'開 '+f2(r.o),'高 '+f2(r.h),'低 '+f2(r.l),'收 '+f2(r.c),...Object.keys(MAS).map(p=>'MA'+p+' '+f2(avg(+p,i))),'成交金額 '+yi(r.v)+' 億'].join('<br>')}},
+  legend:{bottom:2,data:Object.keys(MAS).map(p=>'MA'+p),textStyle:{color:'#ccccdc',fontSize:small?10:12}}, grid:[{left:small?54:64,right:small?68:72,top:small?84:68,height:H-(small?84:68)-(small?160:134)},{left:small?54:64,right:small?68:72,height:62,bottom:small?72:46}],
+  xAxis:[{type:'category',data:D,axisLabel:{show:false},axisTick:{show:false}},{type:'category',gridIndex:1,data:D,axisLabel:{color:'#ccccdc',hideOverlap:true,formatter:day}}], yAxis:[{scale:true,boundaryGap:['8%','8%'],axisLabel:{color:'#ccccdc'},splitLine:{lineStyle:{color:'#2c3235'}}},{gridIndex:1,splitNumber:2,axisLabel:{color:'#ccccdc'},splitLine:{lineStyle:{color:'#2c3235'}}}],
+  series:[{type:'candlestick',data:vis.map(r=>[r.o,r.c,r.l,r.h]),itemStyle:{color:RED,color0:GRN,borderColor:RED,borderColor0:GRN},markPoint:{data:[point(hi,vis[hi].h,'最高',RED,true),point(lo,vis[lo].l,'最低',GRN,false)]},markLine:{symbol:'none',silent:true,data:lines}},...Object.entries(MAS).map(([p,c])=>({name:'MA'+p,type:'line',showSymbol:false,data:D.map((_,i)=>avg(+p,i+skip)),lineStyle:{width:1.5,color:c},itemStyle:{color:c}})),{name:'成交金額',type:'bar',xAxisIndex:1,yAxisIndex:1,data:vis.map(r=>({value:r.v/1e8,itemStyle:{color:r.c>=r.o?RED:GRN}})),markLine:{symbol:'none',silent:true,label:{show:true,position:'end',distance:4,fontSize:11,color:'#ccccdc',formatter:yi(L.v)},lineStyle:{color:'#ccccdc',type:'dotted'},data:[{yAxis:L.v/1e8}]}}]},true);
  const z=kc.getZr(), h=e=>{const p=[e.offsetX,e.offsetY]; if(!kc.containPixel('grid',p))return; const i=kc.convertFromPixel({xAxisIndex:0},p[0]); if(D[i])onPick(!hist&&i===D.length-1?'':D[i])}; z.on('click',h); return ()=>z.off('click',h);
 }
-function barChart(vs){const D=vs.map(r=>r.d), yrs=D[0].slice(0,4)!==D[D.length-1].slice(0,4); vc.setOption({backgroundColor:'transparent',animation:false,tooltip:{trigger:'axis',confine:true,valueFormatter:f2},grid:{left:12,right:16,top:16,bottom:8,containLabel:true},xAxis:{type:'category',data:D,axisLabel:{color:'#ccccdc',hideOverlap:true,formatter:d=>yrs?d.slice(2).replace(/-/g,'/'):d.slice(5).replace('-','/')}},yAxis:{axisLabel:{color:'#ccccdc'},splitLine:{lineStyle:{color:'#2c3235'}}},series:[{name:'成交金額（億元）',type:'bar',data:vs.map(r=>({value:r.v/1e8,itemStyle:{color:r.c>=r.o?RED:GRN}}))}]},true)}
-const B=DATA.bars, L=DATA.live, all=[...B.map(b=>({d:b[0],o:b[1],h:b[2],l:b[3],c:b[4],v:b[5]})),{d:L[0],o:L[1],h:L[2],l:L[3],c:L[4],live:true}];
-const RANGES=[['6個月','2026-06-14',''],['3個月','2026-09-14',''],['1年','2025-12-14',''],['全部','2025-06-01',''],['例：2026年1到3月','2026-01-01','2026-03-31']], HEIGHTS=[['一個視窗',450],['加高',720]];
-const st={range:0,h:0,day:'',tick:0}, kc=echarts.init(document.getElementById('k'),'dark',{height:450}), vc=echarts.init(document.getElementById('v'),'dark'); let off=()=>{};
+const B=DATA.bars, L=DATA.live, all=[...B.map(b=>({d:b[0],o:b[1],h:b[2],l:b[3],c:b[4],v:b[5]})),{d:L[0],o:L[1],h:L[2],l:L[3],c:L[4],v:2800e8,live:true}];
+const RANGES=[['6個月','2026-06-14',''],['3個月','2026-09-14',''],['1年','2025-12-14',''],['全部','2025-06-01',''],['例：2026年1到3月','2026-01-01','2026-03-31']], HEIGHTS=[['一個視窗',440],['加高',640]];
+const st={range:0,h:0,day:'',tick:0}, kc=echarts.init(document.getElementById('k'),'dark',{height:440}); let off=()=>{};
 function draw(){
  const [,a,z]=RANGES[st.range]; const hit=all.map(r=>r.d>=a&&(!z||r.d<=z)), i0=hit.indexOf(true), i1=hit.lastIndexOf(true), from=Math.max(0,i0-239), rs=all.slice(from,i1+1), hist=i1<all.length-1;
- off(); off=klineChart(rs,i0-from,hist,st.day,d=>{st.day=d;draw()}); barChart(all.slice(i0,i1+1).filter(r=>!r.live));
+ off(); off=klineChart(rs,i0-from,hist,st.day,d=>{st.day=d;draw()});
  const T=st.day&&st.day!==L[0]?DATA.tables[st.day]:DATA.ticks[st.tick%24]; document.getElementById('day').textContent=T[6][0].day;
  const cls=t=>t==='偏多'?'up':t==='偏空'?'dn':/^(整理|中性)/.test(t)?'mid':'';
  const n2=x=>typeof x==='number'?x.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):x??'';
@@ -58,9 +58,9 @@ function draw(){
  tb(3,null,['item','text'],'text'); tb(4,['日期','收盤','MA5','價格與均線','均線方向','訊號'],['trade_date','close','ma5','position','ma5_direction','signal'],'signal'); tb(5,['訊號','當日','隔日上漲','隔日下跌'],['signal','reading','bull_rate','bear_rate'],'reading');
  for(const [id,k] of [['ranges','range'],['heights','h']]) document.querySelectorAll('#'+id+' button').forEach((b,i)=>b.setAttribute('aria-pressed',i===st[k]));
 }
-const size=()=>{const h=HEIGHTS[st.h][1];document.getElementById('k').style.height=h+'px';kc.resize({height:h});vc.resize()};
+const size=()=>{const h=HEIGHTS[st.h][1];document.getElementById('k').style.height=h+'px';kc.resize({height:h});};
 RANGES.forEach((r,i)=>{const b=document.createElement('button');b.textContent=r[0];b.onclick=()=>{st.range=i;draw()};document.getElementById('ranges').append(b)});
 HEIGHTS.forEach((r,i)=>{const b=document.createElement('button');b.textContent=r[0];b.onclick=()=>{st.h=i;size();draw()};document.getElementById('heights').append(b)});
 addEventListener('resize',()=>{size();draw()}); size(); draw();
-setInterval(()=>{st.tick++; all[all.length-1].c=DATA.prices[st.tick%24]; draw()},5000);
+setInterval(()=>{st.tick++; all[all.length-1].c=DATA.prices[st.tick%24]; all[all.length-1].v+=(1+Math.random()*3)*1e8; draw()},5000);
 </script></body></html>
