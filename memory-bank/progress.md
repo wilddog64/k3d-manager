@@ -493,3 +493,5 @@
 - 2026-12-20 20:12 Child P LANDED tw-stock-demo@5ec016a (operator chose option A), reference copy 4fa7575, pushed, marked offline_tested; CI running. k3d-manager CI green on fea18332.
 - 2026-12-20 20:13 Operator is in bed; demo server update moves to the morning of 2026-12-21 PST, OC-E2 with it, live page checks after 17:00 PST. The 21:25 reminder is cancelled.
 - 2026-12-20 20:16 14 finished review runs closed (worktrees and logs kept). Spec written: dispatch reads a task document from the project's own repository (child 1 of the move); Neon review started.
+- 2026-12-20 20:17 tw-stock-demo CI green on 4fa7575 (checked every check-run); ready for the operator's demo server update.
+- 2026-12-20 20:26 Neon on the project-repository spec: READY WITH FIXES (6 blocking), all taken over in rev 2; intents SR-E1 and SR-E2 wait for the operator.
