@@ -1,12 +1,12 @@
 # The Agent Cost page says that agy has no quota feed, but agy can report its quota
 
-**Status:** OPEN — captured 2026-12-21 (operator's screenshot); spec rev 2 (Neon: READY WITH FIXES, all nine points taken in), intents AQ-E1, AQ-E2 approved, with Luna
+**Status:** LANDED — e1ad97f9 (k3d-manager-v1.52.0), AQ-E1 proven offline 2026-12-21: 299 pytest, 13 of 13 deliberate errors found; AQ-E2 after the next hub promote
 **Priority:** P2 (proposed: Neon reviews can stop without a warning when the quota is empty, as on 2026-12-11)
 **Introduced by:** agy release with `agy usage` (1.6.1 has it; first version unknown); the panel text was true when it landed in v1.47.0
 **Should have been caught by:** none
 **Introducing change reviewed:** unknown
 **Triage:** v1.52.0 — operator, 2026-12-21: "v1.52.0, as a bug (Recommended)"
-**Waiting on:** dispatch — since 2026-12-21
+**Waiting on:** live check — since 2026-12-21
 **Intent approved:** operator, 2026-12-21
 **Intent approval words:** "Approve both (Recommended)" (question card with AQ-E1 and AQ-E2, 2026-12-21)
 **Prior art:** `docs/plans/agy-quota-dashboard.md` (would estimate the quota), `docs/plans/v1.53.0-model-quota-planning-four-pools.md` (agy rows "unknown"), `docs/bugs/2026-11-29-agent-cost-quota-source-tiles-colour-inverted.md` (same tile, its colour) — read; similarity search not run (Keychain locked)
