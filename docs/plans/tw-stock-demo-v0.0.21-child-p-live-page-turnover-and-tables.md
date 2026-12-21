@@ -162,7 +162,7 @@ Run the real dashboard in local Grafana 12.4.15 with plugin 7.3.0 and a Postgres
 ## Decisions
 
 - **OQ1 (operator, 2026-12-20: "yes"):** the K-line script may use Grafana's address function in the one exact form of Change 3, to put the chosen day, and nothing else, in the page address. The test refuses any other use.
-- **Friend, 2026-12-20:** tables move live; six months at the start; height judged after the turnover chart is there. turnover inside the K-line chart, 13 rows together, fits in a 620 px high window in the preview (https://wilddog64.github.io/k3d-manager/kline-preview/). A later height change touches only gridPos.
+- **Friend, 2026-12-20:** tables move live; six months at the start; height judged after the turnover chart is there. turnover inside the K-line chart, 13 rows together, fits in a 620 px high window in the preview (https://wilddog64.github.io/k3d-manager/kline-preview/). Friend, 18:45 PST, on the preview with turnover in the chart: "看得到" (visible in one window). Height settled at 13 rows.
 
 ## What NOT to do
 
