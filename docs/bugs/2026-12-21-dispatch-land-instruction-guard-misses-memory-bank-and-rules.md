@@ -1,11 +1,12 @@
 # Land's instruction-file guard misses `memory-bank/` and `docs/process/rules.md`, which every session reads as trusted context
 
-**Status:** OPEN — captured 2026-12-21; fix spec rev 2 after Neon (READY WITH FIXES, 5 blocking, all checked against the code and taken in: `docs/reviews/2026-12-21-instruction-guard-neon.md`); not dispatched
+**Status:** LANDED — `39c1a08f` (2026-12-21; verified offline by Claude: 31 tests bash 5, new tests red on pre-fix, 4 of 4 mutants caught; Claude fixed the old scope test (b.txt + refusal text), stub paths and a bash 3.2 return; first land without the flag was refused on `.github/copilot-instructions.md`, operator allowed the flag); IG-E2 live on the next real land
+**Fix commit:** `39c1a08f`
 **Priority:** P2 (security: memory and context poisoning path; the security-first rule keeps a security finding at P2 or above)
 **Introduced by:** pre-existing (`_dispatch_instruction_files`, `bin/k3dm-codex-dispatch:1006-1021`, never listed these paths)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-12-21 (after `dispatch-project-spec-luna` lands, same file)
+**Waiting on:** live check — since 2026-12-21 (IG-E2, next real land)
 **Intent approved:** operator, 2026-12-21
 **Intent approval words:** "Approve both (Recommended)" (question card "Clear language (ASD-STE100)" with IG-E1 and IG-E2 as line lists, 2026-12-21; the intent text below is the text on that card)
 **Prior art:** docs/bugs/2026-11-08-dispatch-land-allow-out-of-scope-lands-instruction-file-changes.md (exact-slug and filename search; `make find-similar-docs` unavailable: Keychain locked over ssh) — read: same guard, it added the guard for `AGENTS.md`/`CLAUDE.md`/`.claude/` and does not name `memory-bank/` or `rules.md`; new gap. Also read: `2026-11-22-dispatch-instruction-check-unstaged-tracked-edit-untested.md`, `2026-11-22-dispatch-land-instruction-check-uses-dispatch-base-after-rebase.md` (other gaps of the same guard)
