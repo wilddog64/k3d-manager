@@ -1,5 +1,10 @@
 # Neon review brief: process-size and PR-efficiency check (v1.52.0 exception plan)
 
+**Status:** review brief, 2026-12-20
+**Repo / branch:** `k3d-manager`, `k3d-manager-v1.52.0`, read only
+**Intent approval words:** "next review just go to fable/neo and send intents back to me. this does not need to ask approval" (operator, 2026-12-15, standing rule for reviews)
+**Intent approved:** operator, 2026-12-15
+
 Review `docs/plans/process-size-check.md` blind, as a spec reviewer. You have read-only access to this repository. Do not change any file.
 
 Check, with file:line evidence from the repository:
