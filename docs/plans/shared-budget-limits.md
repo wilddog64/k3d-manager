@@ -1,6 +1,6 @@
 # Shared-budget limits: m4 test lock and GitHub budget floor
 
-**Status:** PLANNED — 2026-12-20 (Claude); next: Neon blind review, then intents
+**Status:** PLANNED — rev 2, 2026-12-20 (Claude: facts read again after `4f919169`, land's second gate, worker mode and other repositories added); next: Neon blind review, then intents
 **Release:** v1.52.0, exception plan outside the 5-plan count (operator, 2026-12-20: "I want to make an exception on this as th will affect how PR or review to be effective. I'd like to see it being implmented rather than wait for next Sunday grooming")
 **Child of the exception plan:** B of two. Added by the operator, 2026-12-20: "can we combine this with the previous request?" (after the video's tragedy-of-the-commons chapter). Child A: `docs/plans/process-size-check.md`. B lands after A (B adds a row to A's report).
 **Policy answers (operator, 2026-12-20, cards):**
@@ -19,13 +19,13 @@ m4 is one shared machine for Claude, Luna and the operator. On 2026-12-20 a push
 
 ## Facts (Claude, m4, 2026-12-20)
 
-- Push test gate: `.githooks/pre-push:42` and `:44` run `scripts/ci/fast_gate.sh`; the gate runs `bats` and `pytest` suites under `run_limited` (`scripts/ci/fast_gate.sh:3`, default 900 s per suite, `FAST_GATE_SUITE_TIMEOUT`).
-- Land tests: `bin/k3dm-codex-dispatch:1694` runs `bash -c "$test_cmd"` in the task worktree (the `--test CMD` of `land`). t-rex lands use `--test 'cargo test'`.
+- Push test gate: `.githooks/pre-push:71` (once per pushed base, in a loop) and `:73` run `scripts/ci/fast_gate.sh`; `make` runs it too (`Makefile:1780`); the gate starts itself again in `--worker` mode (`scripts/ci/fast_gate.sh:258`, `:261`); the gate runs `bats` and `pytest` suites under `run_limited` (`scripts/ci/fast_gate.sh:3`, default 900 s per suite, `FAST_GATE_SUITE_TIMEOUT`).
+- Land tests: `bin/k3dm-codex-dispatch:1695` runs `bash -c "$test_cmd"` in the task worktree (the `--test CMD` of `land`), and `:1707` then runs the worktree's own `scripts/ci/fast_gate.sh` when it has one. The worktree can belong to another repository (`--repo`), which has no `bin/k3dm-test-lock`. t-rex lands use `--test 'cargo test'`.
 - Hand-run test commands (Claude's verification: `bats`, `cargo test`, mutant loops) go through no wrapper today.
-- GitHub bulk readers: child A `bin/k3dm-process-size` (spec rider: reads `gh api rate_limit` first, exit 3 "GitHub budget low" under 1000); adversary-checks `adversary_checks/github_read.py:35` `get()` (called by `checks/agent_files.py:531`, paged reads at `:535`). `bin/k3dm-dispatch-metrics` has no `gh` call.
+- GitHub bulk readers: child A `bin/k3dm-process-size` (spec rider: reads `gh api rate_limit` first, exit 3 "GitHub budget low" under 1000); adversary-checks `adversary_checks/github_read.py:35` `get()` (called by `checks/agent_files.py:532`, paged reads in `_read_pages`, `:535`). `bin/k3dm-dispatch-metrics` has no `gh` call.
 - Other `gh` callers that may use the helper later (not changed here): `bin/k3dm-hub-promote`, `scripts/lib/coord_activity.py`, `scripts/lib/trex_projects.py`, `scripts/lib/waiting_queue.py`, `scripts/lib/hermes/preflight.py`, `scripts/lib/hermes/repairs.py`.
 - Duplicate work seen: 2026-12-16/17 a stuck session and its recovered fork both ran the session crons and committed the PC-E2 check twice (`22c282e3`, `8f356760`); 2026-12-20 after `/clear` the old session's background chain kept running and the new session almost started a second Neon review of the same brief (stopped only by the unpushed-HEAD check).
-- Session-start hook: `.claude/hooks/handoff-on-clear.sh` (matcher `clear`, `.claude/settings.json:34`) prints the handoff and a "Live state" block: staleness (`:20`-`:33`), uncommitted changes (`:35`), open dispatches (`:40`-`:44`), hub ref (`:46`), last progress lines (`:52`). It has no test today.
+- Session-start hook: `.claude/hooks/handoff-on-clear.sh` (matcher `clear`, `.claude/settings.json:34` and `:42`) prints the handoff and a "Live state" block: staleness (`:20`-`:33`), uncommitted changes (`:35`), open dispatches (`:40`-`:44`), hub ref (`:46`), last progress lines (`:52`). It has no test today.
 - Python 3 on m4 has `fcntl.flock`; no external lock tool is needed.
 
 ## Change
@@ -38,7 +38,7 @@ m4 is one shared machine for Claude, Luna and the operator. On 2026-12-20 a push
    - Every acquire appends one line to `test-lock.jsonl`: `ts`, `wait_seconds`, `outcome` (`free`, `waited`, `timeout`), `cmd` (first 80 characters). Nested calls append nothing.
    - Lock folder cannot be created or written (Luna's sandbox): print "test lock unavailable: <dir>" once, run the command, append nothing.
    - The process group gets the signals the wrapper gets (Ctrl-C stops the test run and releases the lock).
-2. **Callers.** `scripts/ci/fast_gate.sh` main: re-exec itself through `bin/k3dm-test-lock` when `K3DM_TEST_LOCK_HELD` is unset and `K3DM_TEST_LOCK` is not `0` (CI sets nothing; the lock dir is per host, so CI is never blocked). `bin/k3dm-codex-dispatch:1694`: run the land test as `bin/k3dm-test-lock -- bash -c "$test_cmd"` (same environment, same output file). `docs/process/rules.md`: one line under the one-heavy-job rule: hand-run `bats`, `cargo test` and mutant loops go through `bin/k3dm-test-lock --`.
+2. **Callers.** `scripts/ci/fast_gate.sh` main: re-exec itself through `bin/k3dm-test-lock` when `K3DM_TEST_LOCK_HELD` is unset and `K3DM_TEST_LOCK` is not `0` (CI sets nothing; the lock dir is per host, so CI is never blocked). `--worker` mode never re-execs. `bin/k3dm-codex-dispatch:1695`: run the land test as `<lock> -- bash -c "$test_cmd"` (same environment, same output file), where `<lock>` is the absolute path of `bin/k3dm-test-lock` beside the running dispatch script, not the one in the task worktree; `:1707`: the land's fast gate goes through the same `<lock>`. The two steps take the lock one after the other. Exit 75 from either step refuses the land with "test lock timeout", not "tests failed". `docs/process/rules.md`: one line under the one-heavy-job rule: hand-run `bats`, `cargo test` and mutant loops go through `bin/k3dm-test-lock --`.
 3. **`scripts/lib/github_floor.py`** (k3d-manager): `check_floor(min_remaining=1000, gh="gh") -> int` runs `gh api rate_limit` (GET), reads `resources.core.remaining` and `reset`; under the floor it raises `GitHubBudgetLow` whose message is "GitHub budget low: <remaining> left, resets <local time>". A failed `gh` call raises `GitHubBudgetUnknown` (never "ok by default"). `bin/k3dm-process-size` uses it for the child A rider (exit 3, no report; `--no-github` skips the check).
 4. **adversary-checks `adversary_checks/github_read.py`**: the same `check_floor` contract (threshold 1000, same message text), called once before the first page of `agent-files`; under the floor the check reports one error "GitHub budget low ..." and reads no page. The `gh_bin` default and the path checks of `get()` stay as they are.
 5. **Contention row.** `scripts/lib/process_size.py` (child A) reads `test-lock.jsonl` for the month: acquires, `waited` count, median and max wait, `timeout` count. The report gets a row "m4 test lock" and, when the month and the month before both have 0 `waited` and 0 `timeout`, the line "Lock: no contention two months running; candidate to drop (operator, 2026-12-20)".
@@ -64,9 +64,9 @@ k3d-manager, `scripts/tests/bin/test_test_lock.py` (pytest; `K3DM_STATE_DIR` set
 k3d-manager, `scripts/tests/bin/test_github_floor.py` (stub `gh` on `PATH`, JSON from a real `gh api rate_limit` capture — host m4, date in a comment, numbers edited):
 - F1 remaining 4000 → returns 4000. F2 remaining 999 → `GitHubBudgetLow`, message has 999 and the reset time. F3 stub exits 1 → `GitHubBudgetUnknown`. F4 `bin/k3dm-process-size` with remaining 999 → exit 3, no file under `--out`; with 4000 → report written (positive control).
 
-k3d-manager, BATS `scripts/tests/ci/fast_gate_lock.bats`: G1 with a stub `bin/k3dm-test-lock` that records its argv, `fast_gate.sh` re-execs through it once; G2 with `K3DM_TEST_LOCK_HELD=1` the stub is not called; G3 with `K3DM_TEST_LOCK=0` the stub is not called.
+k3d-manager, BATS `scripts/tests/ci/fast_gate_lock.bats`: G1 with a stub `bin/k3dm-test-lock` that records its argv, `fast_gate.sh` re-execs through it once; G2 with `K3DM_TEST_LOCK_HELD=1` the stub is not called; G3 with `K3DM_TEST_LOCK=0` the stub is not called; G4 `--worker` mode does not call the stub.
 
-k3d-manager, land: L8 in the existing land test file: a land with `--test 'true'` calls `bin/k3dm-test-lock` (stub on the dispatcher's path) with `-- bash -c true`.
+k3d-manager, land: L8 in the existing land test file: a land with `--test 'true'` calls `bin/k3dm-test-lock` (stub beside the dispatch script) with `-- bash -c true`, then with `-- scripts/ci/fast_gate.sh origin/<target>`; a land in another repository's worktree uses the same stub; a stub that exits 75 refuses the land with "test lock timeout".
 
 adversary-checks, `tests/test_github_floor.py`: A1 remaining 999 → `agent-files` reports one "GitHub budget low" error and the page stub is never called; A2 remaining 4000 → pages read (positive control); A3 `gh` fails → error "GitHub budget unknown", no page read.
 
@@ -88,7 +88,7 @@ k3d-manager, `scripts/tests/hooks/test_handoff_on_clear.py` (pytest; runs the ho
 | `scripts/lib/test_lock.py` | new |
 | `scripts/lib/github_floor.py` | new |
 | `scripts/ci/fast_gate.sh` | re-exec through the lock |
-| `bin/k3dm-codex-dispatch` | land test through the lock (line 1694 only) |
+| `bin/k3dm-codex-dispatch` | land test and land fast gate through the lock (lines 1695 and 1707 and their refusal text only) |
 | `bin/k3dm-process-size`, `scripts/lib/process_size.py` | floor through the helper; contention row |
 | `docs/process/rules.md` | one line (hand-run tests through the lock) |
 | `.claude/hooks/handoff-on-clear.sh` | earlier-claims block (change 6) |
@@ -104,11 +104,11 @@ k3d-manager, `scripts/tests/hooks/test_handoff_on_clear.py` (pytest; runs the ho
 |---|---|---|
 | `${K3DM_STATE_DIR}/test-lock`, `test-lock.holder`, `test-lock.jsonl` | new; writer `scripts/lib/test_lock.py`; reader `scripts/lib/process_size.py` | new |
 | env `K3DM_TEST_LOCK_HELD`, `K3DM_TEST_LOCK`, `K3DM_TEST_LOCK_WAIT`, `K3DM_STATE_DIR` | new; set by `test_lock.py`, read by `test_lock.py` and `scripts/ci/fast_gate.sh` | new |
-| `scripts/ci/fast_gate.sh` (exit codes, output) | callers `.githooks/pre-push:42`, `:44`; CI workflows that call it | unchanged except exit 75 on lock timeout |
-| `land --test CMD` | `bin/k3dm-codex-dispatch:1694` | same command, same environment, now under the lock |
+| `scripts/ci/fast_gate.sh` (exit codes, output) | callers `.githooks/pre-push:71`, `:73`, `Makefile:1780`, `bin/k3dm-codex-dispatch:1707`; itself with `--worker` (`:258`, `:261`) | unchanged except exit 75 on lock timeout |
+| `land --test CMD` | `bin/k3dm-codex-dispatch:1695` | same command, same environment, now under the lock |
 | `gh api rate_limit` | new readers `scripts/lib/github_floor.py`, adversary-checks `github_read.py` | read-only GET |
 | `bin/k3dm-process-size` exit 3 | child A | unchanged meaning; now from the helper |
-| SessionStart `additionalContext` of `handoff-on-clear.sh` | writer `.claude/hooks/handoff-on-clear.sh`; reader Claude at session start (`.claude/settings.json:34`) | one new block; existing lines unchanged |
+| SessionStart `additionalContext` of `handoff-on-clear.sh` | writer `.claude/hooks/handoff-on-clear.sh`; reader Claude at session start (`.claude/settings.json:34` and `:42`) | one new block; existing lines unchanged |
 
 ## Rules
 
