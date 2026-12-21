@@ -517,3 +517,4 @@
 - 2026-12-21 04:28 Click fix LANDED tw-stock-demo@ee4e737 and pushed (310 pytest, 42 SQL; Chrome checks all right); turnover-gap bug doc written there. CI running; then the update command goes to the operator.
 - 2026-12-21 04:33 CI finished on tw-stock-demo@8f6ff6b (see chat); update command given to the operator.
 - 2026-12-21 04:42 Test lock: operator approved TL-E1 and TL-E2; goes to Luna (`shared-budget-lock-luna`). Operator runs the demo server update to tw-stock-demo@8f6ff6b.
+- 2026-12-21 04:43 Process-size report: operator approved PS-E1 to PS-E3; goes to Luna (`process-size-luna`). Test lock is with Luna since the last entry.
