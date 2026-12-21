@@ -1,11 +1,11 @@
 # hub-deploy stops with "unbound variable" under bash 3.2 when no agent is pending
 
-**Status:** OPEN
+**Status:** LANDED — `c147fc1f` (with `process-size-luna`; 75 tests, 6 of 6 mutants red); HB-E2 open: the next normal hub deploy
 **Priority:** P3 (proposed; needs bash 3.2, a bash 5 first on PATH avoids it; which bash the hub uses is not checked)
 **Introduced by:** unknown (`git log -S` on the loop reaches the squashed v1.45.0 release commit 0c27b830)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-12-21
+**Waiting on:** live check — since 2026-12-21
 **Intent approved:** operator, 2026-12-21
 **Intent approval words:** "Approve both (Recommended)" (question card with HB-E1 and HB-E2, 2026-12-21)
 **Parent:** `docs/plans/process-size-check.md` (its land is refused by this bug)
