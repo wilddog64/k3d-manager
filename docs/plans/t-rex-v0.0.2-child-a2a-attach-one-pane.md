@@ -1,6 +1,6 @@
 # t-rex v0.0.2 child A2a: `t-rex attach` with one pane (rev 2)
 
-**Status:** DISPATCHED — rev 2, 2026-12-20 (Claude); Neon blind review of rev 1 (NOT READY, 5 blocking) folded in
+**Status:** LANDED — t-rex@e78e1e10 (auto: land 2026-12-20; verify pending); rev 2, 2026-12-20 (Claude); Neon blind review of rev 1 (NOT READY, 5 blocking) folded in
 **Intent approved:** operator, 2026-12-20
 **Intent approval words:** "Approve all four (Recommended)" (operator, 2026-12-20, to the question card that listed AT-E1, AT-E2, AT-E3 and AT-E4 in full and asked "Do you approve these four?")
 **Parent:** [`t-rex-v0.0.2-panes.md`](t-rex-v0.0.2-panes.md) (Children table: A2; split into A2a-A2d, operator 2026-12-20: "Approve 4 children (Recommended)")
