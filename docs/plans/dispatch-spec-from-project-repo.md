@@ -1,6 +1,6 @@
 # Plan: `codex-dispatch start` reads a task document from the project's own repository
 
-**Status:** IN PROGRESS — rev 2, 2026-12-20 (Claude): Neon READY WITH FIXES (`docs/reviews/2026-12-20-dispatch-spec-from-project-repo-neon.md`), all findings taken over; intents approved 2026-12-21; Luna started
+**Status:** LANDED — 18217807 (auto: land 2026-12-21; verify pending); rev 2, 2026-12-20 (Claude): Neon READY WITH FIXES (`docs/reviews/2026-12-20-dispatch-spec-from-project-repo-neon.md`), all findings taken over; intents approved 2026-12-21; Luna started
 **Intent approved:** operator, 2026-12-21
 **Intent approval words:** "Approve both (Recommended)" (question card with SR-E1 and SR-E2 copied word for word from this spec, 2026-12-21)
 **Parent:** [`v1.45.0-multi-project-records.md`](v1.45.0-multi-project-records.md) (milestone 4, point 3 "Dispatch": the spec is read and gated in the project repository)
