@@ -608,3 +608,4 @@
 - 2026-12-21 11:26 t-rex A2b-3b step 2 checked: 357 tests on m4, 25 of 26 deliberate errors found; Ctrl+A then Ctrl+B fault and late messages sent back with step 3 (tests in a real terminal), Luna running.
 - 2026-12-21 11:43 tw-stock v0.0.21 first part: operator sent the friend the review message; answer: moving averages match (yes), phone view and use fine (yes), live index and open/high/low against the friend's own app to be checked while the market is open (from 17:00 PST). Friend's release answer waits for that check.
 - 2026-12-21 t-rex settings: committed in the worktree (06a7f34, 0ccac40), NOT landed. Linux full run: 2 old tests red in the container; tests/source.rs = image without `kill` (green with procps), tests/once.rs under check (umask 002).
+- 2026-12-21 11:55 Session resumed; 16:50 PST reminder set again. t-rex CI green on 0ccac40e (run 50883845320, ubuntu + macos). SE-E3 step 1 given to the operator.
