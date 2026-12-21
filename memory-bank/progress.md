@@ -535,3 +535,4 @@
 - 2026-12-21 05:28 Ideas row: Hermes hands an incident to Claude (operator's idea); step 1 (save facts on webhook DOWN) goes with the webhook bug.
 - 2026-12-21 05:29 tw-stock child R rev 2: Neon's 5 blocking findings confirmed on local copies where possible (a missing expect-claims accepts a token of another application) and taken over; waits for OL-E1, OL-E2.
 - 2026-12-21 05:29 First real CVE re-scan result: shopping-cart-payment (applied 2026-12-20T09:15:24Z) `verified_eliminated`, scanned 2026-12-21T09:07:29Z, database 07:15:08Z, 3 targets (operator's screenshot). Frontend row of 12-20 not yet seen. The hub was awake at 01:07 PST, in the webhook outage.
+- 2026-12-21 05:30 Operator approved OL-E1, OL-E2 ("Approve both (Recommended)"); child R to Luna as `tsd-one-login-luna` (fourth open dispatch, operator's go). CR-AE2 and CR-BE2 live pass (payment).
