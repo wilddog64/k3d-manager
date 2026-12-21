@@ -234,6 +234,12 @@ Kept verbatim in `CLAUDE.md` (shared `intent-approval` block).
   is throwaway, the Cloudflare Free plan) shrank the design from an Approve card on every destructive command to three
   command classes. Operator: "this time, we have more interactive than bline approval" and "that's a good pattern we
   should execurise".
+- **Facts on a card show their check (operator, 2026-12-20: "yes").** Every fact on an approval or choice card shows
+  where it was checked (file:line, or the command and its date) or says "not checked". A fact copied from a handoff,
+  a memory or another agent is "not checked" until its source is read again. An approval settles the choice, never
+  the fact. If a fact proves wrong later, correct every doc that repeats it and ask again when the choice depended on
+  it. Precedent: Claude's card named three GitHub bulk readers; `bin/k3dm-dispatch-metrics` makes no GitHub call, and
+  the claim had already reached the roadmap and the handoff.
 
 <a id="contract-readers"></a>
 ### Contract readers and writers

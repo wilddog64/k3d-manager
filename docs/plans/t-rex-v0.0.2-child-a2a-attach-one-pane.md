@@ -90,6 +90,13 @@ bracketed paste (A2c); items view, `sources.json`, version bump (A2d). Plain `t-
     (signal-hook flags checked in the event loop at least every 100 ms). The panic hook restores **before** it calls the
     previous hook, so the panic message lands on the normal screen. After restore the outer terminal is in the state it
     had before (crossterm's raw mode saves and sets back termios).
+    **Closed terminal (Claude, 2026-12-20, found at verification):** crossterm 0.29.0 `event/source/unix/mio.rs` loops for
+    ever on `read` = 0 after a hang-up, so `event::poll` never returns and the flags are not checked: the client used a
+    CPU core until killed (3 of 3 on m4, macOS 27.3; 12 left-over processes). A watcher thread polls stdin about every
+    100 ms, asking for `POLLIN` (macOS reports `POLLHUP` only then; measured 0x11 with `POLLIN`, nothing with an empty
+    set), and on hang-up restores and exits 128. The same thread ends the client when a stop flag is unhandled for 1 s.
+    The server and shell keep running. Test `closed_terminal_ends_attach_and_keeps_the_shell`; mutants: no watcher;
+    empty event set (red in the SIGHUP-ignored case).
 11. **Docs.** `README.md`: a short "attach" section (start, detach with Ctrl+B `d`, reattach). `CHANGELOG.md`: one line
     under the unreleased version. `docs/ui-protocol.md` does not change.
 
@@ -209,6 +216,8 @@ must_not:
     text: The client starts any program other than `t-rex serve`, or lets the server write to the user's terminal. (Mutant 3; static scan.)
   - id: AT-N4
     text: The user's terminal stays in raw mode or on the alternate screen after detach, SIGTERM, SIGHUP or a panic. (Mutant 4.)
+  - id: AT-N5
+    text: attach keeps running, or uses CPU, after its terminal is closed. (Test `closed_terminal_ends_attach_and_keeps_the_shell`; red on the code before the watcher.)
 evidence:
   - id: AT-E1
     proves: [AT-M1, AT-M2]
@@ -219,7 +228,7 @@ evidence:
     mode: offline
     intent: A pane prints tricks that would change your terminal's title, screen or clipboard; none reach your terminal. attach refuses a folder or socket that is not yours, and it can start only t-rex serve.
   - id: AT-E3
-    proves: [AT-N4]
+    proves: [AT-N4, AT-N5]
     mode: offline
     intent: We stop t-rex attach by detach, by a stop signal, by closing the window and by a crash; each time your terminal works normally afterwards.
   - id: AT-E4
