@@ -3,7 +3,7 @@
 **Status:** LIVE-VERIFIED — 2026-12-21: the page showed the official close 39,520.69 with no note; `d8387268` in tw-stock-demo (gpt-6.1-terra; Claude verified 2026-12-17: 43 unit + 11 SQL pass, 6 named tests red on pre-fix, 6/6 mutants caught)
 **Fix commit:** `d8387268` (tw-stock-demo)
 **Live evidence:** 2026-12-21 · run operator-oc-e2-20261221 · env kgi-vm · scenario taiex-official-close-saved · commit d8387268 · proves fix
-**Live evidence detail:** proves OC-E2. Operator's screenshot, 19:47 Taipei, page version `1f73684`. Official close 39,520.69 (exchange page of 13:33:00); the value before the closing auction, 39,558.63, was not shown. The value came from `index_live`: the demo server loads the official daily row only at 03:10 Taipei the next day. Saved in `~/.local/share/k3d-manager/evidence/2026-12-21-official-close-live.txt`.
+**Live evidence detail:** proves OC-E2. Operator's screenshot, 19:47 Taipei, page version `8d447de4` (last recorded deploy). Official close 39,520.69 (exchange page of 13:33:00); the value before the closing auction, 39,558.63, was not shown. The value came from `index_live`: the demo server loads the official daily row only at 03:10 Taipei the next day. Saved in `~/.local/share/k3d-manager/evidence/2026-12-21-official-close-live.txt`.
 **Priority:** P2 (proposed; the customer sets tw-stock priority once a contract is signed — operator 2026-12-17) — wrong saved close, no viewer sees it yet; blocks child K
 **Introduced by:** tw-stock-demo `e1dafcf7` (v0.0.21 child J, index live writer); kept by `960e1d5c` (PC fix)
 **Should have been caught by:** spec (child J assumed KGI's 13:30:00 tick is the close; Fable flagged it as unproven in the PC fix review)
