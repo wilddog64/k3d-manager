@@ -624,3 +624,4 @@
 - 2026-12-21 14:53 instruction-guard-luna started (gpt-6-luna), spec docs/bugs/2026-12-21-dispatch-land-instruction-guard-misses-memory-bank-and-rules.md. WIP 2 of 3.
 - 2026-12-21 15:14 Opus 5.6 released (operator). Repo pins no Claude model in code; added claude-opus-5-6 and claude-sonnet-5-6 to codex-model-prices.json (same prices as 5.5: 4/20 and 2/10) so stall-diagnose and metrics know them.
 - 2026-12-21 15:19 Skill supply-chain (JFrog LeaderboardCoup): hand check clean (skills from own repo, official marketplace only); deleted reverse-skill scratch copies; private gap row added (adversary-checks bd607a8, allowlist check, operator yes).
+- 2026-12-21 15:25 Ideas: web-console row (2026-11-10) gets the Antigravity mission-control reference (operator ask).
