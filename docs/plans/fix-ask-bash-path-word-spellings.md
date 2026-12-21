@@ -1,6 +1,6 @@
 # Security track — /ask wrapper: refuse backslash, brace and split-quote spellings inside a path word (v1.52.0 batch B1)
 
-**Status:** DISPATCHED — rev 6 (correction round 2 after verification), 2026-12-20 (Claude); Neon reviews of rev 1 and rev 2 (NOT READY) and rev 3 (READY WITH FIXES) folded in
+**Status:** DISPATCHED — rev 7 (correction round 4 after Neon's code review, NOT READY), 2026-12-20 (Claude); Neon reviews of rev 1 and rev 2 (NOT READY) and rev 3 (READY WITH FIXES) folded in
 **Intent approved:** operator, 2026-12-20
 **Intent approval words:** "Approve both (Recommended)" (operator, 2026-12-20, to "B1 adds a check to the /ask command checker. Test B1-E1: … Test B1-E2: … Do you approve these two tests, so that Luna starts B1?")
 **Bug:** `docs/bugs/2026-12-10-ask-bash-scope-check-bypassed-by-backslash-brace-and-split-dot-paths.md` (P2, security)
@@ -45,6 +45,22 @@ Accepted limits (the OS sandbox and RBAC stay the boundary, as the comment at `:
 - **Old check stays too.** The existing checks run on the old tokens and on the reader's words, so nothing refused before is allowed now (rev 5; step 3's "in place of `_scope_text`" no longer applies).
 - **`awk -F'/'` is not an allow control.** The old code refuses it as well (the quotes become spaces and leave a bare `/`; m4, 2026-12-20). It moves to the refusal test; S3 uses `awk -F:`.
 - **Here-documents.** Rev 5's correction refused every `<<`; that breaks the existing test G8 (`cat <<EOF`). Now an unquoted `<<` that is not `<<<` is refused only when the command text holds a `'`, `"`, `\` or `#`: without these the reader cannot get out of step with bash. The here-document's text is still read as words. Accepted loss: `cat <<'EOF'` ran before and is refused now.
+
+### Correction round 4 (rev 7; from Neon's code review, `docs/reviews/2026-12-20-ask-bash-words-code-neon.md`)
+
+All seven blocking findings are accepted, B5 with a changed fix. In `_ask_words` and `_check_scope_words` of `bin/k3dm-ask-bash`:
+
+1. **Leading `=` (B1).** After `=`, `word_started` is 1 when `word` starts empty again, so `#` right after `=` is not a comment.
+2. **Control characters (B2).** Refuse the whole command, before reading words, if it holds any byte below 0x20 other than tab and newline, or 0x7f. Word separators are exactly space, tab and newline, not `[[:space:]]`.
+3. **Quoted `=` (B3).** `_check_scope_words` checks each word whole and also every part after each `=` in it, so `"--file=/var/log"'-other/x'` is checked as `/var/log-other/x`.
+4. **`<<` and `<<<` (B4).** Both end the current word like `<` does. Move past exactly 2 or 3 characters.
+5. **Braces (B5).** `{` and `}` also go into `segment`. Keep two values for each word: `brace_open` (set by an unquoted `{`, cleared only at the end of the word; `=` does not clear it) and `brace_depth` (plus 1 on `{`, minus 1 on `}` when above 0). Refuse `,` when `brace_open` is 1. Refuse `..` when `brace_depth` is above 0. Do NOT use the depth for the comma: bash 3.2 and 5.3 both expand `{a}b,/etc/c}` to `a}b` and `/etc/c` (tested on m4, 2026-12-20). `{a}..b}` does not expand.
+6. **Speed (B6).** 100 KB must finish in less than 3 s under both bash versions. Read the command in slices of at most 512 bytes and index only the slice, with two bytes of look-ahead across slices.
+7. **Dead branch** in the double-quote escape: `next` can never be `/`; remove the test.
+
+Tests, rows of S1/S2 (B7). First empty the log at each row, and assert that exactly one line was added. Fix the rows for backslash-newline, `"foo\\"`, `"a\"b"` and the heredoc with `'`, as B7 items 1 to 3 say. Add, as refused rows: `$'echo =#"\n"; ls \\/etc/hosts #"'`; `$'echo a\r#"\n"; ls \\/etc/hosts #"'`; `$'ls -d {a\v,/etc/hosts}'`; `rg "--file=/var/log"'-other/canary' /bin/sh` and the same with `/tmp`; `$'cat "foo\\\\" \\/etc/hosts \x27"\x27 #\x27'`; `$'cat <<X\n"\nX'`; `ls -d $"/tmp/x"`; `ls -d {{b},/tmp/x}`; `ls -d {a}b,/tmp/x}`; `ls -d {a..b}`; `ls -d x={a,/tmp/x}`. Add, as allowed rows of S3, each with the marker check: `git log @{u}..HEAD`, `git log HEAD@{1}..HEAD`, `kubectl get pods -o jsonpath={.items[0].metadata.name}`, the same with `[*]`, `ls /tmp<<<a`; the marker check also covers the `{ cat ...; }` row. New test **S4** `B1 S4: a 100 KB command is checked in less than 3 seconds`: `echo ` plus `abcd ` 20,000 times.
+
+Accepted: a command that holds both an unquoted here-document and any quote, backslash or `#` stays refused.
 
 ## New tests (`scripts/tests/bin/ask_bash_scope.bats`)
 
