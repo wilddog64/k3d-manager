@@ -181,3 +181,4 @@ interface:
 
 - Three steps by Luna, each checked by Claude. Changes by Claude after step 3: the message "not saved" stays when the pane closes (`pane closed` replaced it at once); four new tests in `tests/attach.rs` corrected (one pane has no border, a long path wraps, text read too early).
 - **Not named in this plan:** when the terminal window closed while t-rex was drawing, `t-rex attach` ended with code 1 in place of 128 (older than this plan; seen in 1 of 10 runs on Linux). Fixed in `src/client/attach.rs`, test `closed_terminal_during_output_ends_with_128` (red before).
+- The save refused a `~/.config` that is a link or that the group can write; `t-rex init` accepts both. Now the same as init: only the `t-rex` folder and the file are checked. Found because three unit tests failed on Linux with umask 002 (their files were writable for the group, t-rex refused them correctly; the tests now set the mode).
