@@ -523,3 +523,5 @@
 - 2026-12-21 04:48 agy quota: `agy usage --json` exists in agy 1.6.1 (Gemini week 69% left, resets 12-26 19:03 PST; Claude/GPT pool full). Bug doc and capture written, two plans corrected; operator decides the release.
 - 2026-12-21 05:01 agy quota fix: operator chose v1.52.0 as a bug; Claude writes the spec, dispatch when a slot is free.
 - 2026-12-21 05:02 agy quota spec rev 1 written in the bug doc (failure answers captured); Neon blind review `review-agy-quota-neon` started.
+- 2026-12-21 05:06 Test lock, Luna round 1: structure right, 9 defects found by Claude (late signal handlers, second signal frees the lock, --junitxml hidden) and most tests missing; correction 1 sent (defects, L1 to L13), then a second batch for the gate and land tests.
+- 2026-12-21 05:06 Demo server update to tw-stock-demo@8f6ff6b done by the operator: checkout, deploy, status PASS; install, drills, public-probe SKIP (evidence 2026-12-21-tsd-demo-update-8f6ff6b.txt). Next: CL-E2 ten clicks (Mac and phone), then the live checks after 17:00 PST.
