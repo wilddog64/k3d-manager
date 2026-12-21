@@ -11,7 +11,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Overpass",sys
 main{max-width:1240px;margin:auto;padding:20px 16px 48px}
 h1{font-size:32px;line-height:1.05;margin:0 0 6px}h2{font-size:20px;margin:0 0 10px}
 p{margin:0 0 12px;max-width:68ch}
-#term{position:relative;height:min(58vh,520px);min-height:330px;background:#0d110e;border-radius:10px;overflow:hidden;color:#dfe8da;font:14px/1.45 ui-monospace,Menlo,monospace;outline:0;cursor:text}
+#term{position:relative;height:min(58vh,520px);min-height:330px;background:#0d110e;border-radius:10px;overflow:hidden;overflow:clip;color:#dfe8da;font:14px/1.45 ui-monospace,Menlo,monospace;outline:0;cursor:text}
 #term:focus-within{box-shadow:0 0 0 3px #2f6fde}
 #area{position:absolute;inset:0 0 30px 0}
 .pane{position:absolute;overflow:hidden;border:1px solid #37443a;padding:6px 8px;white-space:pre-wrap;overflow-wrap:anywhere;display:flex;flex-direction:column;justify-content:flex-end}
@@ -21,7 +21,7 @@ p{margin:0 0 12px;max-width:68ch}
 .pane:not(.on) .cur{background:none;box-shadow:inset 0 0 0 1px #6c7a6e;color:inherit}
 #bar{position:absolute;left:0;right:0;bottom:0;height:30px;background:#24402a;color:#eef6ea;padding:4px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #bar.ask{background:#b3261e;color:#fff}#bar.wait{background:#e7f5a4;color:#12210f}
-#in{position:absolute;left:0;bottom:0;width:1px;height:1px;opacity:0;border:0;padding:0;font-size:16px}
+#in{position:absolute;left:0;top:0;width:1px;height:1px;line-height:1px;overflow:hidden;opacity:0;border:0;padding:0;font-size:16px}
 #keys{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 26px}
 button{min-height:44px;min-width:44px;padding:6px 14px;border:1.5px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
 button b{font-family:ui-monospace,Menlo,monospace}

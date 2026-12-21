@@ -564,3 +564,4 @@
 - 2026-12-21 07:55 t-rex A2b question 1: old position. Luna `agy-quota-feed-luna` runs (gpt-6-luna). CI red on b420729c: weak test, made-up secret 678 was inside a clock time; values made unique, a planted leak still fails. Question style rule saved (scene first).
 - 2026-12-21 07:58 t-rex A2b questions 1 to 4 answered (old position; | - and tmux keys; ask before close with a permanent choice; start folder, configurable as in iTerm2). Settings file moves up from A2c. Next: clickable mock-up.
 - 2026-12-21 07:59 t-rex split panes: clickable mock-up ready (`docs/assets/2026-12-21-trex-split-panes-mockup.html`, 27 browser checks pass at desktop and phone size); waits for the operator's OK.
+- 2026-12-21 08:08 t-rex mock-up: the operator's screenshot showed the screen moved up about 18 px; now the screen cannot scroll (forced test: old page moves 18, new page 0). OK still open.
