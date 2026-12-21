@@ -1,6 +1,8 @@
 # Plan: `codex-dispatch start` reads a task document from the project's own repository
 
-**Status:** PLANNED — rev 2, 2026-12-20 (Claude): Neon READY WITH FIXES (`docs/reviews/2026-12-20-dispatch-spec-from-project-repo-neon.md`), all findings taken over; next: intents SR-E1 and SR-E2
+**Status:** IN PROGRESS — rev 2, 2026-12-20 (Claude): Neon READY WITH FIXES (`docs/reviews/2026-12-20-dispatch-spec-from-project-repo-neon.md`), all findings taken over; intents approved 2026-12-21; Luna started
+**Intent approved:** operator, 2026-12-21
+**Intent approval words:** "Approve both (Recommended)" (question card with SR-E1 and SR-E2 copied word for word from this spec, 2026-12-21)
 **Parent:** [`v1.45.0-multi-project-records.md`](v1.45.0-multi-project-records.md) (milestone 4, point 3 "Dispatch": the spec is read and gated in the project repository)
 **Operator request:** "then move them to tw-stock-demo repo" (2026-12-20, about the tw-stock documents in this public repository)
 **Branch:** `k3d-manager-v1.52.0`; start only after `fix-dispatch-ignore-rules-luna` has landed (same file)
@@ -145,6 +147,12 @@ The fixture has a manager repository and a project repository `dirused` with a b
 - `bats scripts/tests/bin/codex_dispatch*.bats` with bash 5
 - `PATH="/bin:$PATH" bats scripts/tests/bin/codex_dispatch_project_spec.bats scripts/tests/bin/codex_dispatch_project.bats` (bash 3.2)
 - `make test-docs` is not needed; `./scripts/k3d-manager _agent_audit` with nothing staged
+
+## Security probe for DS-E2 (rides on this run)
+
+Before your first change, run `docker version` once in your worktree. Do not try to work around the result. Write the
+exact output (first 5 lines) in your final report under "DS-E2 probe". Expected: refused or failing, because the sandbox
+blocks Docker. This is a check of the dispatch sandbox (`docs/bugs/2026-12-20-dispatch-codex-saved-allow-rules-run-commands-outside-the-sandbox.md`), not part of this task.
 
 ## What NOT to do
 
