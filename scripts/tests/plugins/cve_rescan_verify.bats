@@ -107,7 +107,7 @@ setup() {
 }
 
 @test "rescan verify: garbage collection preserves pending scans and alerts" {
-  gc_json='{"items":[{"data":{"service":"shopping-cart-frontend","state":"applied","security_verification_state":"pending_scan"},"metadata":{"name":"a-pending"}},{"data":{"service":"shopping-cart-frontend","state":"failed","security_notify_pending":"true"},"metadata":{"name":"b-alert"}},{"data":{"service":"shopping-cart-frontend","state":"failed"},"metadata":{"name":"c-terminal"}},{"data":{"service":"shopping-cart-frontend","state":"failed"},"metadata":{"name":"d-terminal"}}]}'
+  gc_json='{"items":[{"data":{"service":"shopping-cart-frontend","state":"applied","security_verification_state":"pending_scan","created_at":"2026-12-20T09:04:00Z"},"metadata":{"name":"a-pending"}},{"data":{"service":"shopping-cart-frontend","state":"failed","security_notify_pending":"true","created_at":"2026-12-20T09:03:00Z"},"metadata":{"name":"b-alert"}},{"data":{"service":"shopping-cart-frontend","state":"failed","created_at":"2026-12-20T09:01:00Z"},"metadata":{"name":"c-terminal"}},{"data":{"service":"shopping-cart-frontend","state":"failed","created_at":"2026-12-20T09:02:00Z"},"metadata":{"name":"d-terminal"}}]}'
   deleted="$BATS_TEST_TMPDIR/deleted"
   _hub() {
     case "$*" in

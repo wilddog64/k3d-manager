@@ -487,6 +487,137 @@ second" "https://hooks.example.invalid/$RANDOM$(printf '\r')second"; do
   _gc_events
   [ "$(jq '[.items[]]|length' "$NOTIFY_STATE")" -eq 6 ]
   [ "$(jq '[.items[]|select(.metadata.name=="a-pending")]|length' "$NOTIFY_STATE")" -eq 1 ]
-  [ "$(jq '[.items[]|select(.metadata.name=="b-terminal")]|length' "$NOTIFY_STATE")" -eq 0 ]
-  [ "$(jq '[.items[]|select(.metadata.name=="g-historical")]|length' "$NOTIFY_STATE")" -eq 1 ]
+  [ "$(jq '[.items[]|select(.metadata.name=="b-terminal")]|length' "$NOTIFY_STATE")" -eq 1 ]
+  [ "$(jq '[.items[]|select(.metadata.name=="g-historical")]|length' "$NOTIFY_STATE")" -eq 0 ]
+}
+
+_gc_put() {
+  local name="$1" state="$2" created="$3" service="${4:-shopping-cart-frontend}"
+  _notify_add_event "$name" "$state" sent "$created"
+  jq --arg name "$name" --arg service "$service" '.items |= map(if .metadata.name==$name then .data.service=$service | (if .data.state=="applied" then .data.security_verification_state="verified_eliminated" else . end) else . end)' \
+    "$NOTIFY_STATE" >"$NOTIFY_STATE.tmp" && mv "$NOTIFY_STATE.tmp" "$NOTIFY_STATE"
+}
+_gc_edit() {
+  jq "$@" "$NOTIFY_STATE" >"$NOTIFY_STATE.tmp" && mv "$NOTIFY_STATE.tmp" "$NOTIFY_STATE"
+}
+_gc_left() {
+  jq -r '[.items[].metadata.name] | sort | join(" ")' "$NOTIFY_STATE"
+}
+_gc_seven() {
+  _notify_fixture_init
+  _gc_put cve-remediation-zzzzz failed 2026-11-01T09:00:00Z
+  _gc_put cve-remediation-yyyyy failed 2026-11-02T09:00:00Z
+  _gc_put cve-remediation-9k2mm failed 2026-11-03T09:00:00Z
+  _gc_put cve-remediation-x4c7d failed 2026-11-04T09:00:00Z
+  _gc_put cve-remediation-5tq8w failed 2026-11-05T09:00:00Z
+  _gc_put cve-remediation-m6nbv failed 2026-11-06T09:00:00Z
+  _gc_put cve-remediation-2f9lt applied 2026-12-20T09:02:00Z
+  [ "$(jq '.items|length' "$NOTIFY_STATE")" -eq 7 ]
+}
+_gc_seven_left="cve-remediation-2f9lt cve-remediation-5tq8w cve-remediation-9k2mm cve-remediation-m6nbv cve-remediation-x4c7d"
+
+@test "cve notify: gc deletes the two oldest records and keeps the newest, whatever the names are" {
+  _gc_seven
+  _gc_events
+  [ "$(_gc_left)" = "$_gc_seven_left" ]
+}
+
+@test "cve notify: gc keeps the last applied record although six failed ones are newer" {
+  _notify_fixture_init
+  _gc_put a-old-applied applied 2026-11-01T09:00:00Z
+  _gc_put m-last-applied applied 2026-11-02T09:00:00Z
+  for i in 1 2 3 4 5 6; do _gc_put "f-failed-$i" failed "2026-11-1${i}T09:00:00Z"; done
+  _gc_events
+  [ "$(_gc_left)" = "f-failed-2 f-failed-3 f-failed-4 f-failed-5 f-failed-6 m-last-applied" ]
+}
+
+@test "cve notify: gc counts only valid times, falls back to the creation time, and breaks ties by name" {
+  local bad
+  for bad in '"bad"' 7 '"2026-12-20T09:00:00Z\n"' null; do
+    _notify_fixture_init
+    _gc_put a-good failed 2026-11-02T09:00:00Z
+    _gc_put z-bad failed 2026-11-01T09:00:00Z
+    _gc_edit --argjson bad "$bad" '.items |= map(if .metadata.name=="z-bad" then .data.created_at=$bad else . end)'
+    REMEDIATION_EVENT_KEEP_PER_SERVICE=1 _gc_events
+    [ "$(_gc_left)" = a-good ]
+    _notify_fixture_init
+    _gc_put a-fallback failed 2026-11-03T09:00:00Z
+    _gc_put z-good failed 2026-11-02T09:00:00Z
+    _gc_edit --argjson bad "$bad" '.items |= map(if .metadata.name=="a-fallback" then .data.created_at=$bad else . end)'
+    REMEDIATION_EVENT_KEEP_PER_SERVICE=1 _gc_events
+    [ "$(_gc_left)" = a-fallback ]
+  done
+  _notify_fixture_init
+  _gc_put a-good failed 2026-11-02T09:00:00Z
+  _gc_put z-none failed 2026-11-03T09:00:00Z
+  _gc_edit '.items |= map(if .metadata.name=="z-none" then del(.data.created_at, .metadata.creationTimestamp) else . end)'
+  REMEDIATION_EVENT_KEEP_PER_SERVICE=1 _gc_events
+  [ "$(_gc_left)" = a-good ]
+  _notify_fixture_init
+  _gc_put a-same failed 2026-11-02T09:00:00Z
+  _gc_put b-same failed 2026-11-02T09:00:00Z
+  REMEDIATION_EVENT_KEEP_PER_SERVICE=1 _gc_events
+  [ "$(_gc_left)" = b-same ]
+}
+
+@test "cve notify: gc works for each service alone and never deletes a record without a service" {
+  _notify_fixture_init
+  for i in 1 2 3 4 5 6; do
+    _gc_put "a-$((7 - i))" failed "2026-11-0${i}T09:00:00Z" alpha
+    _gc_put "b-$((7 - i))" failed "2026-11-1${i}T09:00:00Z" beta
+  done
+  for i in 1 2 3 4 5 6; do
+    _gc_put "n-$i" failed "2026-10-0${i}T09:00:00Z"
+    _gc_put "o-$i" failed "2026-10-1${i}T09:00:00Z"
+  done
+  _gc_edit '.items |= map(if (.metadata.name|startswith("n-")) then del(.data.service) elif (.metadata.name|startswith("o-")) then .data.service="" else . end)'
+  _gc_events
+  [ "$(_gc_left)" = "a-1 a-2 a-3 a-4 a-5 b-1 b-2 b-3 b-4 b-5 n-1 n-2 n-3 n-4 n-5 n-6 o-1 o-2 o-3 o-4 o-5 o-6" ]
+}
+
+@test "cve notify: gc deletes nothing when the list is cut off, broken, or no list" {
+  local deletes="$BATS_TEST_TMPDIR/gc-deletes" list_rc=0 list_file
+  _gc_seven
+  list_file="$NOTIFY_STATE"
+  _hub() {
+    case "$*" in
+      *'get configmaps'*) cat "$list_file"; return "$list_rc" ;;
+      *'delete configmap'*) printf '%s\n' "$5" >>"$deletes" ;;
+      *) return 90 ;;
+    esac
+  }
+  : >"$deletes"; _gc_events
+  [ "$(sort "$deletes" | tr '\n' ' ')" = "cve-remediation-yyyyy cve-remediation-zzzzz " ]
+  : >"$deletes"; list_rc=1; _gc_events
+  [ ! -s "$deletes" ]
+  list_rc=0
+  for bad in 'not json' '{"items":{}}' '{}' '' '{"items":[7]}'; do
+    list_file="$BATS_TEST_TMPDIR/gc-bad"; printf '%s' "$bad" >"$list_file"
+    : >"$deletes"; _gc_events
+    [ ! -s "$deletes" ]
+  done
+}
+
+@test "cve notify: gc counts a wrong keep number as five" {
+  local keep
+  for keep in '' 0 00 -1 abc; do
+    _gc_seven
+    REMEDIATION_EVENT_KEEP_PER_SERVICE="$keep" _gc_events
+    [ "$(_gc_left)" = "$_gc_seven_left" ]
+  done
+  _gc_seven
+  REMEDIATION_EVENT_KEEP_PER_SERVICE=2 _gc_events
+  [ "$(_gc_left)" = "cve-remediation-2f9lt cve-remediation-m6nbv" ]
+}
+
+@test "cve notify: gc keeps records that still wait, although they are the oldest" {
+  _notify_fixture_init
+  _gc_put w-requested promotion_requested 2026-10-01T09:00:00Z
+  _gc_put w-no-scan applied 2026-10-02T09:00:00Z
+  _gc_put w-pending applied 2026-10-03T09:00:00Z
+  _gc_put z-applied applied 2026-10-04T09:00:00Z
+  for i in 1 2 3 4 5 6; do _gc_put "f-$i" failed "2026-11-0${i}T09:00:00Z"; done
+  _gc_edit '.items |= map(if .metadata.name=="w-no-scan" then del(.data.security_verification_state) elif .metadata.name=="w-pending" then .data.security_verification_state="pending_scan" else . end)'
+  _gc_events
+  [ "$(_gc_left)" = "f-2 f-3 f-4 f-5 f-6 w-no-scan w-pending w-requested z-applied" ]
 }
