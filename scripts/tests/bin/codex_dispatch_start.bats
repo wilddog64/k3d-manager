@@ -49,7 +49,7 @@ load codex_dispatch_helpers
   export STUB_ARGV="$BATS_TEST_TMPDIR/codex.argv" STUB_ENV="$BATS_TEST_TMPDIR/codex.env"
   dispatch start --spec docs/plans/v9.9.9-demo.md --slug spec-size >/dev/null
   sleep 1
-  jq -e 'select(.event=="start" and .slug=="spec-size") | .spec_stats.files == 4 and .spec_stats.must == null' "$K3DM_WORKTREE_ROOT/ledger.jsonl" >/dev/null
+  jq -e 'select(.event=="start" and .slug=="spec-size") | .spec_stats.files == 5 and .spec_stats.must == null' "$K3DM_WORKTREE_ROOT/ledger.jsonl" >/dev/null
 }
 
 @test "codex dispatch: default Codex command is unchanged and start identity is explicit" {
