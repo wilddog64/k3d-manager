@@ -598,3 +598,4 @@
 - 2026-12-21 10:42 CVE cleanup fix LANDED c92e7985 (v1.52.0), offline_tested; GC-E2 live after the next promote plus one automatic fix. t-rex A2b-3b rev 4 after Neon's second look (3 blocking, and 2 for the landed A2b-3a: rare case close all while a split starts; corrections C1 to C5 are step 1). Luna starts step 1 (trex-settings-luna).
 - 2026-12-21 10:44 Operator tries the t-rex mock-up: mouse and block copy work; Ctrl+A ] seemed to do nothing (page started in copy mode, "Use Ctrl+B" button was on); page corrected, prefix Tab = next window added on request, copy mode has a clear mark.
 - 2026-12-21 10:48 t-rex mock-up: keys were lost after a click (redraw during the click drops the focus); reproduced with a real mouse and keyboard, fixed, all keys tested in a frame. Operator wants prefix n and p for windows.
+- 2026-12-21 10:48 Operator on the t-rex mock-up: "linewise, and blockwise all work"; Ctrl+A ] still needs the button there (asked for the Last key line).
