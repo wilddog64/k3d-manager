@@ -592,3 +592,4 @@
 - 2026-12-21 10:11 Operator approved t-rex A2b-3a (close a pane) and added close all: Ctrl+B then X, always asks. Spec rev 3; Luna starts (trex-close-luna).
 - 2026-12-21 10:11 Operator: "at the same time, it should have an option to close without asking next time": A2b-3b rev 3, answer a also for close all, own setting for each question. Approval asked.
 - 2026-12-21 10:13 Operator approved t-rex A2b-3b (never ask again, settings file, Ctrl+A, fixed folder); starts after A2b-3a lands. Neon checks rev 3 of both specs first.
+- 2026-12-21 10:19 t-rex mock-up for copy, windows and zoom made and tested (docs/assets/2026-12-21-trex-copy-windows-zoom-mockup.html; private page). First close build from Luna refused (y never reached the question; 4 faults, tests missing), corrections running.

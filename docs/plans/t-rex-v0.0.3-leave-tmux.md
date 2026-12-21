@@ -1,6 +1,6 @@
 # t-rex v0.0.3 stub: what t-rex needs before the operator stops using tmux
 
-**Status:** STUB — 2026-12-21 (Claude): release proposed (v0.0.3), scope answered by the operator, 2026-12-21; mock-up is next
+**Status:** STUB — 2026-12-21 (Claude): release proposed (v0.0.3), scope answered by the operator, 2026-12-21; mock-up made, waits for the operator
 **Operator, 2026-12-21:** "I am not going to use tmux once this complete"
 **Repo:** `wilddog64/t-rex` (private)
 
@@ -44,4 +44,5 @@ So: windows and zoom must work. Copy and paste must work, and they are on withou
 | a click selects a pane | small; can come before B2, it needs mouse capture |
 | on by default | mouse capture on; then the terminal's own selection needs its extra key (Option in iTerm2) |
 
-Next: a clickable mock-up of copy mode, windows and zoom, before the specs.
+Mock-up (2026-12-21): `docs/assets/2026-12-21-trex-copy-windows-zoom-mockup.html`, also at https://claude.ai/artifact/4UkyaY2n12MFJ28ZQ9Y2hC (private). Edit the file first, then the page. The operator has not
+judged it yet. Choices in it that the operator did not make: prefix `1`-`9`, `n`, `p`, `Tab`, `c` for windows; prefix `z` for zoom; `v` selects running text, not whole lines.

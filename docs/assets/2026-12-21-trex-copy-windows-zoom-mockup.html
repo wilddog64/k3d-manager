@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>T-rex copy, windows and zoom</title>
+<meta name="claude:search" content="A clickable mock-up of a terminal with split panes. You try copy mode with the keyboard, copy with the mouse, switch windows and zoom one pane, and a box shows exactly what was copied. A dark terminal on a moss green field, like tmux or iTerm. All content is sample text.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121813);--ink:light-dark(#16211a,#e9f0ea);--field:light-dark(#2f5a3c,#1c3325);--soft:light-dark(#e7efe6,#1d2820);--line:light-dark(#b9c9ba,#3a4c3e);--hot:light-dark(#c93a1c,#ff8a6b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Familjen Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}.in{max-width:1160px;margin:auto}
+header{background:var(--field);color:#fff}
+h1{font-size:clamp(30px,4.4vw,44px);line-height:1.05;margin:0 0 6px}h2{font-size:24px;line-height:1.1;margin:0 0 12px}
+header p{margin:0 0 18px;max-width:64ch}
+#t{background:#111512;color:#d7ddd6;font:14px/1.35 "JetBrains Mono",ui-monospace,Menlo,monospace;white-space:pre;border-radius:8px;padding:10px;cursor:text;user-select:none;-webkit-user-select:none;touch-action:none;overflow:hidden;box-shadow:0 14px 0 -6px rgba(0,0,0,.25)}
+#t:focus{outline:3px solid #ffb29e;outline-offset:3px}
+#t .r{height:1.35em}
+.g{color:#6fd58a}.b{color:#66706a}.d{color:#8d978f}.c{color:#7cc7e8}.e{color:#ff8b7a}.s{background:#f2d36b;color:#111}.k{background:#d7ddd6;color:#111}.y{color:#f2d36b;font-weight:700}.w{color:#fff;font-weight:700}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+button{font:inherit;font-size:16px;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;text-align:left}
+button:hover{border-color:var(--ink)}button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.two{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(20px,4vw,48px)}
+ul{list-style:none;margin:0;padding:0}li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+li:first-child{border:0}kbd{font:14px "JetBrains Mono",monospace;background:var(--soft);padding:2px 7px;border-radius:5px;white-space:nowrap}
+li.ok span::after{content:" ✓";color:var(--hot);font-weight:700}
+#clip{margin:0;min-height:150px;background:var(--soft);padding:14px;border-radius:8px;font:14px/1.45 "JetBrains Mono",monospace;overflow-x:auto;white-space:pre}
+.note{font-size:15px;margin:12px 0 0;max-width:62ch}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}#t{font-size:13px}li{grid-template-columns:minmax(0,1fr)}li kbd{justify-self:start;white-space:normal}}
+</style></head><body>
+<header class="band"><div class="in"><h1>Copy, windows and zoom in t-rex</h1>
+<p>Click the terminal, then use your keys. Or press a button below it. Nothing here runs; all text is sample text.</p>
+<div id="t" tabindex="0" role="application" aria-label="Mock-up of the t-rex terminal"></div>
+<div class="bar" id="bar"></div></div></header>
+<section class="band"><div class="in two">
+<div><h2>Try these</h2><ul id="todo"></ul></div>
+<div><h2>What was copied</h2><pre id="clip" aria-live="polite">Nothing yet.</pre><p class="note" id="info">The long line in the left pane fills two or more rows. When you copy it, it stays one line.</p></div>
+</div></section>
+<script>
+{
+const $=i=>document.getElementById(i),T=$('t'),ROWS=24;
+const H=[];for(let i=1;i<=30;i++)H.push(`  ok  test ${String(i).padStart(2,'0')}  ${['keys reach one pane','split right','split below','positions stay','paste stays text'][i%5]}`);
+const P=(id,lines,typed='')=>({id,lines,typed,copy:null,scroll:0});
+const panes={
+1:P(1,['$ cat notes.txt','Release note: the close question needs one single key, so a paste can never answer it.','second line','third line','']),
+2:P(2,['$ kubectl get pods','NAME        READY  AGE','web-7c9f    1/1    3d','api-52kd    1/1    3d','jobs-x81    0/1    2m','']),
+3:P(3,['$ cargo test',...H,'test result: ok. 30 passed','']),
+4:P(4,['$ ssh server','server $ uptime','up 12 days','']),
+5:P(5,['$ ls','README.md  src  tests',''])};
+let wins=[{n:'code',p:[[1,0,0,.5,1],[2,.5,0,.5,.45],[3,.5,.45,.5,.55]],f:1,z:false},{n:'server',p:[[4,0,0,1,1]],f:4,z:false},{n:'notes',p:[[5,0,0,1,1]],f:5,z:false}];
+let cur=0,last=1,prefix='a',pre=false,notice='',nt=0,cols=80,cw=8.4,rh=19,drag=null,next=6;const done=new Set();
+const win=()=>wins[cur],foc=()=>panes[win().f];
+function rects(){const w=win(),h=ROWS-1;if(w.z)return[{id:w.f,x:0,y:0,w:cols,h,box:false}];
+ return w.p.map(([id,x,y,a,b])=>{const X=Math.round(x*cols),Y=Math.round(y*h);return{id,x:X,y:Y,w:Math.round((x+a)*cols)-X,h:Math.round((y+b)*h)-Y,box:w.p.length>1}})}
+const inner=r=>r.box?{x:r.x+1,y:r.y+1,w:r.w-2,h:r.h-2}:r;
+function wrap(p,w){const o=[];p.lines.forEach((l,i)=>{let s=i==p.lines.length-1?'$ '+p.typed:l;do{o.push({s:s.slice(0,w),more:s.length>w});s=s.slice(w)}while(s.length)});return o}
+const top0=(p,rows,h)=>Math.max(0,rows.length-h-p.scroll);
+function sel(p,r,c){const k=p.copy;if(!k||!k.mode)return false;const a=k.a,b=k.c;
+ if(k.mode=='block')return r>=Math.min(a.r,b.r)&&r<=Math.max(a.r,b.r)&&c>=Math.min(a.c,b.c)&&c<=Math.max(a.c,b.c);
+ const [s,e]=a.r<b.r||(a.r==b.r&&a.c<=b.c)?[a,b]:[b,a];return(r>s.r||(r==s.r&&c>=s.c))&&(r<e.r||(r==e.r&&c<=e.c))}
+function text(p,rows,join){let o='',any=false;const k=p.copy;const lo=Math.min(k.a.r,k.c.r),hi=Math.max(k.a.r,k.c.r);
+ for(let r=lo;r<=hi;r++){let s='';for(let c=0;c<=Math.max(rows[r].s.length-1,0);c++)if(sel(p,r,c))s+=rows[r].s[c]||'';
+  const soft=k.mode=='text'&&rows[r].more;if(!soft)s=s.trimEnd();o+=s;if(r<hi&&!soft)o+=join?' ':'\n'}
+ return join?o.replace(/\s+/g,' ').trim():o}
+function say(s){notice=s;clearTimeout(nt);nt=setTimeout(()=>{notice='';draw()},3000)}
+function yank(p,join){const r=inner(rects().find(r=>r.id==p.id)),rows=wrap(p,r.w);const s=text(p,rows,join);const block=p.copy.mode=='block';p.copy=null;p.scroll=0;
+ $('clip').textContent=s||'(empty)';const n=s.split('\n').length;say(`copied ${n} ${n==1?'line':'lines'}`);
+ $('info').textContent=join?'Joined: the line breaks became spaces.':block?'A block: only the columns that you selected.':'Line breaks are kept. A long line that fills more rows stays one line.';
+ mark(join?'join':block?'block':'text');try{navigator.clipboard.writeText(s).catch(()=>{})}catch(e){}}
+function mark(k){done.add(k);document.querySelectorAll('#todo li').forEach(l=>l.classList.toggle('ok',done.has(l.dataset.k)))}
+function go(i){if(i==cur||!wins[i])return;last=cur;cur=i;mark('win')}
+function move(d){const w=win();if(w.z||w.p.length<2)return;const R=rects(),a=R.find(r=>r.id==w.f);let best=null,bd=1e9;
+ for(const b of R){if(b.id==a.id)continue;const v=d=='h'||d=='l',ov=v?Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y):Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x);if(ov<=0)continue;
+  const g=d=='h'?a.x-(b.x+b.w):d=='l'?b.x-(a.x+a.w):d=='k'?a.y-(b.y+b.h):b.y-(a.y+a.h);if(g<0)continue;const s=g*1000-ov;if(s<bd){bd=s;best=b}}
+ if(best){w.f=best.id;mark('move')}}
+function startCopy(){const p=foc(),r=inner(rects().find(r=>r.id==p.id)),rows=wrap(p,r.w);const y=Math.max(0,rows.length-2);p.copy={c:{r:y,c:0},a:null,mode:null}}
+function copyKey(k,ctrl){const p=foc(),r=inner(rects().find(r=>r.id==p.id)),rows=wrap(p,r.w),q=p.copy,c=q.c;const half=r.h>>1;
+ if(ctrl){if(k=='u')c.r-=half;else if(k=='d')c.r+=half;else return}
+ else switch(k){case'h':case'ArrowLeft':c.c--;break;case'l':case'ArrowRight':c.c++;break;case'j':case'ArrowDown':c.r++;break;case'k':case'ArrowUp':c.r--;break;
+ case'0':c.c=0;break;case'$':c.c=Math.max(0,rows[c.r].s.length-1);break;case'g':c.r=0;break;case'G':c.r=rows.length-1;break;
+ case'w':{const m=/\s\S/.exec(rows[c.r].s.slice(c.c));if(m)c.c+=m.index+1;else{c.r++;c.c=0}break}case'b':{const m=rows[c.r].s.slice(0,c.c).search(/\S+\s*$/);c.c=m<0?0:m;break}
+ case'v':case'V':{const m=k=='v'?'text':'block';if(q.mode==m){q.mode=null}else{if(!q.mode)q.a={...c};q.mode=m}break}
+ case'y':case'Y':if(q.mode)yank(p,k=='Y');else say('press v or V first');return;
+ case'q':case'Escape':p.copy=null;p.scroll=0;return}
+ c.r=Math.max(0,Math.min(rows.length-1,c.r));c.c=Math.max(0,Math.min(r.w-1,c.c));
+ const t=top0(p,rows,r.h);if(c.r<t)p.scroll+=t-c.r;else if(c.r>=t+r.h)p.scroll=Math.max(0,p.scroll-(c.r-t-r.h+1))}
+function command(k){const w=win();
+ if(k==']'||k=='['){startCopy();mark('mode')}else if(k=='z'){if(w.p.length>1){w.z=!w.z;mark('zoom')}else say('only one pane')}
+ else if(k=='c'){const id=next++;panes[id]=P(id,['']);wins.push({n:'shell',p:[[id,0,0,1,1]],f:id,z:false});go(wins.length-1)}
+ else if(k=='n')go((cur+1)%wins.length);else if(k=='p')go((cur+wins.length-1)%wins.length);else if(k=='Tab')go(last);
+ else if(/^[1-9]$/.test(k)){if(wins[k-1])go(k-1);else say('no window '+k)}
+ else if('hjkl'.includes(k)&&k.length==1)move(k);else if(k.startsWith('Arrow'))move({ArrowLeft:'h',ArrowDown:'j',ArrowUp:'k',ArrowRight:'l'}[k]);
+ else say('not in this mock-up')}
+function key(k,ctrl){
+ if(pre){if(k=='Control'||k=='Shift'||k=='Alt'||k=='Meta')return;pre=false;if(ctrl&&k==prefix){say('Ctrl+'+prefix.toUpperCase()+' went to the program')}else command(k)}
+ else if(ctrl&&k==prefix)pre=true;
+ else if(ctrl&&'hjkl'.includes(k)&&win().p.length>1&&!win().z)move(k);
+ else if(foc().copy)copyKey(k,ctrl);
+ else if(!ctrl){const p=foc();if(k=='Backspace')p.typed=p.typed.slice(0,-1);else if(k=='Enter'){p.lines.splice(-1,1,'$ '+p.typed,...(p.typed?['(mock-up: nothing runs)']:[]),'');p.typed=''}else if(k.length==1)p.typed+=k}
+ draw()}
+function draw(){
+ const g=Array.from({length:ROWS},()=>Array.from({length:cols},()=>[' ','']));const put=(x,y,s,c)=>{for(let i=0;i<s.length;i++)if(g[y]&&x+i<cols&&x+i>=0)g[y][x+i]=[s[i],c]};
+ for(const r of rects()){const p=panes[r.id],f=r.id==win().f,i=inner(r);
+  if(r.box){const c=f?'g':'b';put(r.x,r.y,'┌'+'─'.repeat(r.w-2)+'┐',c);put(r.x,r.y+r.h-1,'└'+'─'.repeat(r.w-2)+'┘',c);for(let y=1;y<r.h-1;y++){put(r.x,r.y+y,'│',c);put(r.x+r.w-1,r.y+y,'│',c)}}
+  const rows=wrap(p,i.w),t=top0(p,rows,i.h);
+  for(let y=0;y<i.h;y++){const o=rows[t+y];if(!o)continue;const cl=o.s.startsWith('$ ')?'w':o.s.startsWith('  ok')?'c':o.s.includes('0/1')?'e':'';
+   for(let x=0;x<i.w;x++){const ch=o.s[x]||' ';g[i.y+y][i.x+x]=[ch,sel(p,t+y,x)?'s':cl]}}
+  if(p.copy){const c=p.copy.c;const y=c.r-t;if(y>=0&&y<i.h&&!p.copy.mouse)g[i.y+y][i.x+c.c][1]='k';const m=`[${rows.length-c.r}/${rows.length}]`;if(r.box&&!p.copy.mouse)put(r.x+r.w-m.length-1,r.y,m,'y')}
+  else if(f){const e=rows.length-1,y=e-t;if(y<i.h){const x=Math.min(i.w-1,rows[e].s.length);g[i.y+y][i.x+x][1]='k'}}}
+ const y=ROWS-1;let x=0;tabs=[];wins.forEach((w,i)=>{const s=` ${i+1} ${w.n}${w.z?' (zoom)':''} `;tabs.push([x,x+s.length,i]);put(x,y,s,i==cur?'k':'d');x+=s.length});
+ const C='Ctrl+'+prefix.toUpperCase();const m=notice||(pre?C+': press the next key':foc().copy&&!foc().copy.mouse?(foc().copy.mode?'y copy  Y one line  q leave':'v text  V block  q leave'):'');
+ put(Math.max(x+1,cols-m.length-1),y,m,notice||pre||foc().copy?'y':'d');
+ const E=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+ T.innerHTML=g.map(r=>{let h='',a='',c=null;for(const[ch,k]of r){if(k!==c){if(a)h+=c?`<span class="${c}">${E(a)}</span>`:E(a);a='';c=k}a+=ch}return`<div class="r">${h}${c?`<span class="${c}">${E(a)}</span>`:E(a)}</div>`}).join('')}
+let tabs=[];
+function fit(){const s=document.createElement('span');s.textContent='M'.repeat(50);s.style.position='absolute';s.style.visibility='hidden';T.appendChild(s);cw=s.getBoundingClientRect().width/50||8.4;s.remove();cols=Math.max(36,Math.min(170,Math.floor((T.clientWidth-20)/cw)));draw();rh=T.firstChild.getBoundingClientRect().height}
+const ro=new ResizeObserver(()=>{const c=Math.max(36,Math.min(170,Math.floor((T.clientWidth-20)/cw)));if(c!=cols){for(const k in panes)panes[k].copy=null;fit()}});ro.observe(T);
+document.fonts?.ready.then(fit);
+const at=e=>{const b=T.getBoundingClientRect();return[Math.floor((e.clientX-b.left-10)/cw),Math.floor((e.clientY-b.top-10)/rh)]};
+T.addEventListener('pointerdown',e=>{T.focus();const[x,y]=at(e);if(y>=ROWS-1){const t=tabs.find(t=>x>=t[0]&&x<t[1]);if(t)go(t[2]);draw();return}
+ const r=rects().find(r=>x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h);if(!r)return;if(win().f!=r.id){win().f=r.id;mark('click')}
+ drag={r:inner(r),p:panes[r.id],x,y,block:e.altKey,on:false};T.setPointerCapture(e.pointerId);draw()});
+T.addEventListener('pointermove',e=>{if(!drag)return;const[x,y]=at(e);if(!drag.on&&x==drag.x&&y==drag.y)return;const{r,p}=drag,rows=wrap(p,r.w),t=top0(p,rows,r.h);
+ const pos=(x,y)=>({c:Math.max(0,Math.min(r.w-1,x-r.x)),r:Math.max(0,Math.min(rows.length-1,t+Math.max(0,Math.min(r.h-1,y-r.y))))});
+ if(!drag.on){drag.on=true;p.copy={mouse:true,mode:drag.block?'block':'text',a:pos(drag.x,drag.y),c:pos(x,y)}}else p.copy.c=pos(x,y);draw()});
+const up=()=>{if(drag?.on){const s=drag.p.scroll;yank(drag.p,false);drag.p.scroll=s;mark('mouse')}drag=null;draw()};T.addEventListener('pointerup',up);T.addEventListener('pointercancel',up);
+T.addEventListener('wheel',e=>{const[x,y]=at(e),r=rects().find(r=>x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h);if(!r)return;const i=inner(r),p=panes[r.id],n=wrap(p,i.w).length;if(n<=i.h)return;const s=Math.max(0,Math.min(n-i.h,p.scroll-Math.sign(e.deltaY)*2));if(s!=p.scroll){p.scroll=s;e.preventDefault();draw()}},{passive:false});
+T.addEventListener('keydown',e=>{if(e.metaKey||e.altKey)return;if(['Control','Shift','CapsLock'].includes(e.key))return;if(e.key=='Tab'&&!pre)return;e.preventDefault();key(e.ctrlKey?e.key.toLowerCase():e.key,e.ctrlKey)});
+const C=()=>'Ctrl+'+prefix.toUpperCase();
+const todo=[['mode','Start copy mode',()=>C()+'  ]'],['text','Select text, then copy','v … y'],['block','Select a block, then copy','V … y'],['join','Copy as one line','v … Y'],['mouse','Copy with the mouse: drag, let go','drag'],['click','Select a pane with a click','click'],['move','Go to the next pane','Ctrl+H J K L'],['zoom','Zoom a pane, and back',()=>C()+'  z'],['win','Go to another window',()=>C()+'  2, n, p']];
+const btn=[['Copy mode',()=>command(']')],['v text',()=>foc().copy?copyKey('v'):say('start copy mode first')],['V block',()=>foc().copy?copyKey('V'):say('start copy mode first')],['Up',()=>foc().copy&&copyKey('k')],['Down',()=>foc().copy&&copyKey('j')],['Right 5',()=>{if(foc().copy)for(let i=0;i<5;i++)copyKey('l')}],['y copy',()=>foc().copy&&copyKey('y')],['Y one line',()=>foc().copy&&copyKey('Y')],['Zoom',()=>command('z')],['Next window',()=>command('n')],['New window',()=>command('c')]];
+function controls(){$('todo').innerHTML=todo.map(([k,a,b])=>`<li data-k="${k}"${done.has(k)?' class="ok"':''}><span>${a}</span><kbd>${typeof b=='function'?b():b}</kbd></li>`).join('');
+ $('bar').innerHTML=btn.map((b,i)=>`<button id="b${i}">${b[0]}</button>`).join('')+`<button id="pf" aria-pressed="${prefix=='b'}">Use Ctrl+B</button>`;
+ btn.forEach((b,i)=>$('b'+i).onclick=()=>{b[1]();draw()});$('pf').onclick=()=>{prefix=prefix=='a'?'b':'a';pre=false;controls();draw()}}
+const t0=panes[1];controls();fit();t0.copy={c:{r:1,c:22},a:{r:1,c:14},mode:'text'};draw();
+}
+</script></body></html>
