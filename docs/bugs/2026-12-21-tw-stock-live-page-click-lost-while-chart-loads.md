@@ -5,6 +5,8 @@
 **Introduced by:** tw-stock-demo `5ec016a` (v0.0.21 child P)
 **Should have been caught by:** spec (Claude's browser test used an almost empty, fast database; the spec asked for `unsubscribe`)
 **Introducing change reviewed:** yes (Neon)
+**Triage:** tw-stock-demo v0.0.21, before the release — operator, 2026-12-21: "Correct both (Recommended)" (clicks during loading, and clicks on the date axis)
+**Branch:** tw-stock-demo `v0.0.21` (base `4fa7575`)
 **Waiting on:** operator decision — since 2026-12-21
 **Prior art:** `docs/plans/tw-stock-demo-v0.0.21-child-p-live-page-turnover-and-tables.md` (F5, F6) — read, the click worked there on a fast page; similarity search not run (Keychain locked)
 
@@ -32,28 +34,98 @@ the time. A second effect: `down` is a variable of one run, so a press that star
 Trace of the fast page: `down`, `up`, `click`, then `UNSUB`, and `RUN` only 80 to 500 ms later.
 Files: `~/.local/share/k3d-manager/captures-backup/2026-12-21-tsd-click-bug/`.
 
-## Proposed fix (`dashboards/echarts/kline-live.js` and its copy in `dashboards/tw-stock-taiex-live.json`)
+## Second point: only the upper plot takes clicks
 
-Keep the handlers while the chart loads. The chart keeps one small record (`zr.tsdPick`) with the start of the press and a
-function that removes the handlers of the last run. Each run first removes the old handlers, then adds its own. The script
-returns no `unsubscribe`. When the plugin closes the chart, the handlers go with it.
+`containPixel('grid', p)` tests the first grid only. Local test at 1400 px with the current script: a click on a candle
+works; a click on a turnover bar, on the date axis or between the plots does nothing (6 of 10 places right).
 
-Tests must include: handlers stay after a load starts; two runs leave one handler, not two; a press that starts before a
-run and ends after it still picks the day. Existing tests that ask for `unsubscribe` change. Browser test: slow query, 8 of 8.
+## Fix (`dashboards/echarts/kline-live.js`)
 
-## Result on the demo server (operator, 2026-12-21, about 04:40 PST)
+1. `onClick`: replace `if (!chart.containPixel('grid', p)) return;` by
+   `if (p[1] < top || p[1] > height - bottom + 22 || !chart.containPixel('grid', [p[0], top + klineHeight / 2])) return;`
+   So the area is the full height from the top of the candles to the end of the date labels, as wide as the plot.
+2. Replace `let down = null;` by
+   `const pick = zr.tsdPick = zr.tsdPick || {down:null}; if (pick.off) pick.off();`
+   and use `pick.down` for `down` in `onDown` and `onUp`.
+3. After `zr.on('mousedown', onDown); zr.on('mouseup', onUp);` add
+   `pick.off = () => { zr.off('mousedown', onDown); zr.off('mouseup', onUp); };`
+4. Remove `unsubscribe` from the returned object. `version:2` stays.
+5. `dashboards/tw-stock-taiex-live.json`: panel 1 `getOption` = the exact file content (JSON with `indent=2`,
+   `ensure_ascii=False`, the format it has now). No other key changes.
 
-A click on the chart picked 2026-01-12: line, 表格日期 and tables changed. The operator thinks the earlier clicks were on the
-date axis. The script ignores the axis (`containPixel('grid', p)`), so those clicks do nothing by design. So there are two
-separate points: (1) clicks lost while the chart loads (this bug, seen only on the local copy); (2) a click on the date
-axis does nothing, although people click there (operator to decide). There is no sign of another cause.
+The plugin closes the chart with `dispose()`, and the handlers and the record go with it. With an empty answer the script
+returns early and the old handlers stay; the empty chart has no plot, so a click does nothing.
 
-## Checks with refresh off (2026-12-21, 04:30 PST)
+Claude tried exactly this script on the local copy: 10 of 10 places right at 1400 px and at 400 px (touch), also with a
+4 s slower query. With it, two existing tests fail and 26 pass (`test_live_dashboard.py`, `test_echarts_scripts.py`).
 
-Operator's screenshot with refresh off and no load running: the mouse is on 2026-01-08 (tip shown), the picked day is
-still 2026-07-15. Not known yet if a click was made. On the local copy with the current script, clicks work with refresh
-off: 8 of 8 at screen scale 1, 8 of 8 at scale 2 with the page scrolled. Refresh switched off or cancelled during a load:
-the first click after it works. 
+## Files
+
+| File | Change |
+|---|---|
+| `dashboards/echarts/kline-live.js` | Fix 1 to 4 |
+| `dashboards/tw-stock-taiex-live.json` | Fix 5 |
+| `tests/test_live_dashboard.py` | tests below; the `run` stub may get what they need |
+| `docs/plans/v0.0.21-child-p/kline-live.js` | exact copy of the new script |
+| `CHANGELOG.md` | one line under the first `## v0.0.21 (unreleased)`: clicks work while the chart loads, and on the turnover bars and the date axis |
+
+## Tests (`tests/test_live_dashboard.py`)
+
+The stub's `containPixel` must look at its arguments: true only for finder `'grid'` and a point inside the first grid
+(x 64 to 1328, y 68 to 68 + the first grid's height, at 1400 by 438). Take the numbers from the returned `grid`, not from the script's variables.
+
+1. `test_click_picks_the_day` — change only the press points, so that they lie in the plot; all its asserts stay.
+2. `test_unsubscribe_removes_the_same_handler` becomes `test_handlers_stay_while_the_chart_loads`: the result has no
+   `unsubscribe`; after the run, a press and release picks the day.
+3. `test_second_run_replaces_the_handlers` — run the script twice on the same `chart` with different dates; the stub keeps
+   all handlers in a list and calls each one. One press and release gives exactly one `partial` call, with the date of
+   the second run.
+4. `test_press_before_a_run_and_release_after_it` — `mousedown`, second run, `mouseup` at the same place: one call.
+5. `test_click_area` — one click each: candle, turnover bar, between the plots, date labels (12 px below the lower plot):
+   one call each. Header, 23 px below the lower plot, left scale, right price label: no call. At 1400 and at 400 px.
+
+## What NOT to do
+
+- Do not change the query, colours, texts, layout, tip or the 10 px limit.
+- Do not touch other dashboards or scripts. Do not weaken `safety_errors`. Do not commit or open a pull request.
+
+## Contract readers
+
+| Contract | Readers and writers | What changes |
+|---|---|---|
+| `var-day` in the address | writer: `kline-live.js` `onClick`; readers: panels 1 to 5 of `tw-stock-taiex-live.json` | same values, more places to click |
+| script text | `tw-stock-taiex-live.json` panel 1; `tests/test_live_dashboard.py:14,69`; `tests/test_echarts_scripts.py:133-144` | same text in both files |
+
+## Acceptance
+
+```yaml
+must:
+  - id: CL-1
+    text: A click picks the day also while the chart loads.
+  - id: CL-2
+    text: A click on a candle, a turnover bar or a date label picks that day.
+must_not:
+  - id: CL-N1
+    text: A click is lost because the chart started a load or ran again.   # tests 2, 4; mutants - unsubscribe back, down local to one run
+  - id: CL-N2
+    text: One click is handled twice after a reload.   # test 3; mutant - pick.off not called
+  - id: CL-N3
+    text: A click on the header, the price scale or the legend picks a day.   # test 5; mutants - no lower limit, no upper limit, no left and right limit
+evidence:
+  - id: CL-E1
+    proves: [CL-1, CL-2, CL-N1, CL-N2, CL-N3]
+    kind: offline
+    intent: "On this Mac, Claude clicks in a real Chrome on a slow copy of the page. Every click on a candle, a turnover bar and a date label picks that day, and clicks outside do nothing, at desktop and phone width."
+    command: by Claude on m4 - pytest, red on 4fa7575, the named mutants, and area.mjs and real3.mjs against local Grafana 12.4.15
+  - id: CL-E2
+    proves: [CL-1, CL-2]
+    kind: live
+    intent: "After the next demo server update, with refresh at 5 s, you click ten times: candles, turnover bars and date labels, on your Mac and on your phone. The tables show the clicked day each time."
+    command: by the operator in the browser
+interface:
+  - dashboards/echarts/kline-live.js
+  - dashboards/tw-stock-taiex-live.json panel 1 getOption
+```
 
 ## Not explained yet
 
