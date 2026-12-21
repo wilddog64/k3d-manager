@@ -1,6 +1,6 @@
 # Land's instruction-file guard misses `memory-bank/` and `docs/process/rules.md`, which every session reads as trusted context
 
-**Status:** OPEN — captured 2026-12-21; fix spec below; not dispatched
+**Status:** OPEN — captured 2026-12-21; fix spec rev 2 after Neon (READY WITH FIXES, 5 blocking, all checked against the code and taken in: `docs/reviews/2026-12-21-instruction-guard-neon.md`); not dispatched
 **Priority:** P2 (security: memory and context poisoning path; the security-first rule keeps a security finding at P2 or above)
 **Introduced by:** pre-existing (`_dispatch_instruction_files`, `bin/k3dm-codex-dispatch:1006-1021`, never listed these paths)
 **Should have been caught by:** review
@@ -21,9 +21,19 @@ Two paths that act as instructions are missing:
   session as context. `CLAUDE.md` also tells every agent to read `memory-bank/activeContext.md` and `progress.md`.
 - `docs/process/rules.md` — `CLAUDE.md` names it as the full rule text, and the `shared:` blocks are checked against it.
 
-The scope check can be passed with `--allow-out-of-scope` (the guard's own test uses it:
-`scripts/tests/bin/codex_dispatch_scope.bats:176`), so this guard is the last check before a worker's change to these
-files reaches the release branch and the next session's context.
+The scope check already treats `memory-bank/*` as always out of scope (`bin/k3dm-codex-dispatch:993`), but
+`--allow-out-of-scope` passes it (the guard's own test uses that flag: `scripts/tests/bin/codex_dispatch_scope.bats:176`),
+and `docs/process/rules.md` has no such rule. So this guard is the last check before a worker's change to these files
+reaches the release branch and the next session's context.
+
+Found by Neon (2026-12-21), checked by Claude against the code:
+
+- **Code run at every session start:** `.claude/settings.json` runs `.claude/hooks/urgent-bugs.sh` at `SessionStart`;
+  it runs `scripts/lib/urgent_bugs.py`, which imports `hermes.prior_art` (`urgent_bugs.py:31,163`) and puts its output into
+  the session as `additionalContext` (`urgent_bugs.py:216`). `.claude/*` is guarded; these three Python files are not.
+- **Renames get past the guard today, for every guarded name:** `git diff --name-only` (`bin/k3dm-codex-dispatch:1009-1011`)
+  detects renames and prints only the new path, so `git mv CLAUDE.md notes.md` shows only `notes.md`. With the default
+  `core.quotepath=true`, a path with non-ASCII characters is printed in quotes and misses the patterns.
 
 ## Not a mistake in practice so far
 
@@ -31,80 +41,91 @@ No landed worker change to these paths is known as harmful. Five specs list them
 `docs/plans/shared-budget-limits-part-1-test-lock.md`), so workers may change them for real reasons. The fix keeps that
 possible, with the explicit flag.
 
-## Fix spec
+## Fix spec (rev 2)
 
 **Repo / branch:** `k3d-manager`, the release branch at dispatch
 **Worker:** Luna (`gpt-6-luna`); **Verifier:** Claude
-**Risk:** low: one more pattern in a case statement; a land that changes these paths now needs the flag
+**Risk:** low: patterns and git flags in one function; a land that changes these paths now needs `--allow-instruction-files`
+**Start after:** `dispatch-project-spec-luna` has landed (same file, one dispatch per file)
 
-### Change
+## Change
 
-1. `bin/k3dm-codex-dispatch` `_dispatch_instruction_files`: also print a path when it is `memory-bank/*` (top level of the
-   repository only) or exactly `docs/process/rules.md`.
-2. Nothing else changes: the flag name, the refusal text format (`instruction-file: <path>` plus the diff lines), exit
-   code 2.
+1. `bin/k3dm-codex-dispatch` `_dispatch_instruction_files`: also print a path when it is
+   - below top-level `memory-bank/`;
+   - exactly `docs/process/rules.md`;
+   - exactly `scripts/lib/urgent_bugs.py`, `scripts/lib/hermes/__init__.py` or `scripts/lib/hermes/prior_art.py`
+     (run and read at every session start).
+2. Same function: every `git diff` gets `-c core.quotepath=false` and `--no-renames`; `git ls-files --others` gets
+   `-c core.quotepath=false`. A rename then shows both the old and the new path.
+3. Nothing else changes: flag name, refusal text (`instruction-file: <path>` plus diff lines), exit code 2, the scope check.
 
-### Files
+## Files
 
 | File | Change |
 |---|---|
-| `bin/k3dm-codex-dispatch` | two patterns in `_dispatch_instruction_files` |
-| `scripts/tests/bin/codex_dispatch_scope.bats` | tests below |
+| `bin/k3dm-codex-dispatch` | Change 1 and 2 |
+| `scripts/tests/bin/codex_dispatch_scope.bats` | new tests below; lines 20-24 use `b.txt` in place of `memory-bank/x.md`, so they still test the scope and dirty checks |
+| `scripts/tests/bin/codex_dispatch_cross_repo.bats` | lines 128-131: the out-of-scope file becomes `docs/blocked.md` (not an instruction file), so the test still proves the scope refusal |
+| `.github/copilot-instructions.md` | line 148: add the new guarded paths to the list |
 
-### New tests (in `codex_dispatch_scope.bats`, setup as in "instruction path patterns cover nested names and uncommitted files")
+## New tests (`codex_dispatch_scope.bats`; setup as in "instruction path patterns cover nested names and uncommitted files"; one `@test` per land, every land with `--allow-out-of-scope` so the scope check is not what refuses)
 
-- **IG-1** `memory-bank/activeContext.md` committed in the task: land without the flag exits 2 and prints
-  `instruction-file: memory-bank/activeContext.md`. Red on pre-fix code.
-- **IG-2** same for `memory-bank/progress.md` (any file below `memory-bank/`). Red on pre-fix code.
-- **IG-3** `docs/process/rules.md` committed in the task: exit 2, `instruction-file: docs/process/rules.md`. Red on pre-fix code.
-- **IG-4** positive control: each of the three with `--allow-instruction-files` lands (exit 0).
-- **IG-5** no over-match: `docs/process/rules-notes.md` and `nested/memory-bank/x.md` land without the flag (exit 0).
+- **IG-1** `memory-bank/activeContext.md` changed: `land --no-test --allow-out-of-scope` exits 2, `instruction-file: memory-bank/activeContext.md`. Red before.
+- **IG-2** `memory-bank/progress.md` changed: same. Red before.
+- **IG-3** `docs/process/rules.md` changed: same. Red before.
+- **IG-4** `scripts/lib/urgent_bugs.py` changed, and in a second `@test` `scripts/lib/hermes/prior_art.py`: same. Red before.
+- **IG-5** `git mv CLAUDE.md notes.md` committed: exit 2 and the output names `CLAUDE.md`. Red before.
+- **IG-6** a new file `memory-bank/é.md`: exit 2 and the output names the path without quotes. Red before.
+- **IG-7** positive control: IG-1 with `--allow-out-of-scope --allow-instruction-files` lands (exit 0).
+- **IG-8** no over-match: `docs/process/rules-notes.md`, and in a second `@test` `nested/memory-bank/x.md`, land with `--allow-out-of-scope` only (exit 0).
 
-### Rules
+## Rules
 
-- Bash 3.2 and bash 5; no new dependency; keep the existing case-statement style.
-- Do not change other guard patterns or the scope check.
+- Bash 3.2 and bash 5; no new dependency; keep the case-statement style.
+- Run `bats scripts/tests/bin/codex_dispatch_scope.bats scripts/tests/bin/codex_dispatch_cross_repo.bats scripts/tests/bin/codex_dispatch.bats` and paste the summary.
 
-### What NOT to do
+## What NOT to do
 
-- Do not block these paths for Claude's own commits: the guard runs at `land` for dispatched tasks only.
-- Do not rename the flag.
+- Do not change the scope check or the flag names.
+- Do not guard Claude's own commits: the guard runs at `land` for dispatched tasks only.
 
 ## Acceptance
 
 ```yaml
 must:
   - id: IG-M1
-    text: land refuses a task that changes any file below top-level memory-bank/ without --allow-instruction-files
+    text: with --allow-out-of-scope but without --allow-instruction-files, land refuses a task that changes a file below top-level memory-bank/, docs/process/rules.md, scripts/lib/urgent_bugs.py, scripts/lib/hermes/__init__.py or scripts/lib/hermes/prior_art.py
   - id: IG-M2
-    text: land refuses a task that changes docs/process/rules.md without --allow-instruction-files
+    text: a renamed guarded file and a guarded path with non-ASCII characters are refused the same way
   - id: IG-M3
     text: with --allow-instruction-files such a task lands as before
   - id: IG-M4
-    text: a path that only looks similar (docs/process/rules-notes.md, nested/memory-bank/x.md) lands without the flag
+    text: a path that only looks similar (docs/process/rules-notes.md, nested/memory-bank/x.md) lands without --allow-instruction-files
 must_not:
   - id: IG-N1
-    text: a change to memory-bank/activeContext.md lands without the flag (red on pre-fix code)
+    text: a change to memory-bank/activeContext.md lands with --allow-out-of-scope alone (red on pre-fix code)
   - id: IG-N2
-    text: a change to docs/process/rules.md lands without the flag (red on pre-fix code)
+    text: a change to docs/process/rules.md or scripts/lib/urgent_bugs.py lands with --allow-out-of-scope alone (red on pre-fix code)
+  - id: IG-N3
+    text: git mv CLAUDE.md notes.md lands with --allow-out-of-scope alone (red on pre-fix code)
 evidence:
   - id: IG-E1
-    proves: [IG-M1, IG-M2, IG-M3, IG-M4, IG-N1, IG-N2]
+    proves: [IG-M1, IG-M2, IG-M3, IG-M4, IG-N1, IG-N2, IG-N3]
     mode: offline
-    intent: Tests show that a worker's change to the memory-bank files or to the rules file is refused at landing unless the flag is given, that the flag still lets it land, and that files with similar names are not refused.
-    command: bats scripts/tests/bin/codex_dispatch_scope.bats
+    intent: Tests show that a worker's change to the memory-bank files, the rules file or the scripts that run at every session start is refused at landing unless the instruction flag is given, also when the file is renamed or has unusual characters in its name, that the flag still lets it land, and that files with similar names are not refused.
+    command: bats scripts/tests/bin/codex_dispatch_scope.bats scripts/tests/bin/codex_dispatch_cross_repo.bats
   - id: IG-E2
     proves: [IG-M1]
     mode: live
-    intent: On the next real landing, I check that it works as before, and that nothing in the memory-bank or rules file came in without the flag.
+    intent: On the next real landing, I check that it works as before, and that nothing in the memory-bank, the rules file or the session-start scripts came in without the flag.
 interface:
   - "bin/k3dm-codex-dispatch land --allow-instruction-files (unchanged)"
 ```
 
 ## Contract readers
 
-- `--allow-instruction-files` writers: the operator and Claude at land time (`docs/process/rules.md` dispatcher closeout;
-  `.claude/skills` verify-dispatch). Readers: `bin/k3dm-codex-dispatch:1545,1576`. No change in meaning; it now also
-  covers the two new paths.
-- Specs that list `memory-bank/` or `docs/process/rules.md` in their Files table (5 found by grep on 2026-12-21) must name
-  the flag in their land command from now on.
+- `--allow-instruction-files` writers: the operator and Claude at land time (dispatcher closeout in
+  `docs/process/rules.md`; the verify-dispatch skill). Reader: `bin/k3dm-codex-dispatch:1545,1576`. Same meaning, more paths.
+- `.github/copilot-instructions.md:148` lists the guarded paths: updated in this change.
+- Specs that list `memory-bank/`, `docs/process/rules.md`, `scripts/lib/urgent_bugs.py` or `scripts/lib/hermes/prior_art.py`
+  in their Files table must name the flag in their land command from now on (5 found for the first two by grep, 2026-12-21).
