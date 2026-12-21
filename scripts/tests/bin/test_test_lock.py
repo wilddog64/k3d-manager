@@ -112,7 +112,7 @@ def test_old_or_damaged_holder_file(tmp_path):
 def test_no_secret_values_are_written(tmp_path):
     env, folder = setup_env(tmp_path, SECRET_X="abc123")
     copy = tmp_path / "holder-copy"
-    args = ["TOKEN=def 456", "--token", "ghi 789", "--password=jkl 012", "--username", "mno345", "--junitxml=/x"]
+    args = ["TOKEN=def q4r5s6", "--token", "ghi q7r8s9", "--password=jkl q0r1s2", "--username", "mno345", "--junitxml=/x"]
     env["C"] = str(copy)
     env["H"] = str(folder / "test-lock.holder")
     code = "import os,shutil;shutil.copy(os.getenv('H'),os.getenv('C'))"
@@ -120,7 +120,7 @@ def test_no_secret_values_are_written(tmp_path):
     assert p.returncode == 0
     text = copy.read_text() + (folder / "test-lock.jsonl").read_text()
     assert "TOKEN=***" in text and "--junitxml=/x" in text
-    for value in ("abc123", "def", "456", "ghi", "789", "jkl", "012", "mno345"):
+    for value in ("abc123", "def", "q4r5s6", "ghi", "q7r8s9", "jkl", "q0r1s2", "mno345"):
         assert value not in text
     # The second command carries the secrets inside a shell text argument, and
     # another waiter checks the holder text that the wrapper publishes.
@@ -129,7 +129,7 @@ def test_no_secret_values_are_written(tmp_path):
     copy2 = tmp_path / "second-holder-copy"
     env["C"] = str(copy2); env["H"] = str(folder / "test-lock.holder")
     copy_code = "import os,shutil,time;shutil.copy(os.getenv('H'),os.getenv('C'));time.sleep(.6)"
-    shell_text = "true; TOKEN='pqr 678' true --token \"stu 901\""
+    shell_text = "true; TOKEN='pqr q6w7e8' true --token \"stu q9w0e1\""
     owner = subprocess.Popen([sys.executable, str(LOCK), "--", "python3", "-c", copy_code,
                               "bash -c " + shell_text], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     wait_for(folder / "test-lock.holder")
@@ -139,7 +139,7 @@ def test_no_secret_values_are_written(tmp_path):
     message = waiter.stderr
     text = copy2.read_text() + (folder / "test-lock.jsonl").read_text() + message
     assert "TOKEN=***" in text and "--token ***" in text
-    for value in ("abc123", "pqr", "678", "stu", "901"):
+    for value in ("abc123", "pqr", "q6w7e8", "stu", "q9w0e1"):
         assert value not in text
 
 def _signal_case(tmp_path, sig, child_case):

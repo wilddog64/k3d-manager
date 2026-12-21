@@ -22,7 +22,7 @@
 
 ## Open questions to the operator (one at a time)
 
-1. **After detach and attach, must the panes be at the same places?** Recommended: yes, and the server keeps the
+1. ANSWERED 2026-12-21, operator: "At the old position (Recommended)" (the server keeps the picture). **After detach and attach, must the panes be at the same places?** Recommended: yes, and the server keeps the
    picture (which pane is beside which, and the sizes in per cent). It needs one new protocol message. Other way: the
    client puts all living panes side by side in equal columns; simple, but your arrangement is lost at each detach.
 2. **Which keys?** Recommended, after the prefix: `|` split to the right, `-` split below, arrow keys go to the next
