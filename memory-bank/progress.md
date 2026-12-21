@@ -520,3 +520,4 @@
 - 2026-12-21 04:43 Process-size report: operator approved PS-E1 to PS-E3; goes to Luna (`process-size-luna`). Test lock is with Luna since the last entry.
 - 2026-12-21 04:44 CORRECTION: the operator's yes to PS-E1..E3 was for text Claude wrote from memory, not the spec's checks. Record corrected; Luna runs in its own worktree, no landing before approval of the real text. TL-E1 and TL-E2 were compared with their spec: same meaning.
 - 2026-12-21 04:45 PS-E1 to PS-E3 approved on the real spec text (card in STE). Rule for Claude: open the spec and copy the intents before each approval question; load asd-ste100 first.
+- 2026-12-21 04:48 agy quota: `agy usage --json` exists in agy 1.6.1 (Gemini week 69% left, resets 12-26 19:03 PST; Claude/GPT pool full). Bug doc and capture written, two plans corrected; operator decides the release.
