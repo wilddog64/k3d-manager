@@ -36,6 +36,20 @@ the time. A second effect: `down` is a variable of one run, so a press that star
 Trace of the fast page: `down`, `up`, `click`, then `UNSUB`, and `RUN` only 80 to 500 ms later.
 Files: `~/.local/share/k3d-manager/captures-backup/2026-12-21-tsd-click-bug/`.
 
+## Result on the demo server (operator, 2026-12-21, about 04:14 PST)
+
+A click on the chart picked 2026-01-12: line, 表格日期 and tables changed. The operator thinks the earlier clicks were on the
+date axis. The script ignores the axis (`containPixel('grid', p)`), so those clicks do nothing by design. So there are two
+separate points: (1) clicks lost while the chart loads (this bug, seen only on the local copy); (2) a click on the date
+axis does nothing, although people click there (operator to decide). There is no sign of another cause.
+
+## Checks with refresh off (2026-12-21, 04:10 PST)
+
+Operator's screenshot with refresh off and no load running: the mouse is on 2026-01-08 (tip shown), the picked day is
+still 2026-07-15. Not known yet if a click was made. On the local copy with the current script, clicks work with refresh
+off: 8 of 8 at screen scale 1, 8 of 8 at scale 2 with the page scrolled. Refresh switched off or cancelled during a load:
+the first click after it works. 
+
 ## Second point: only the upper plot takes clicks
 
 `containPixel('grid', p)` tests the first grid only. Local test at 1400 px with the current script: a click on a candle
