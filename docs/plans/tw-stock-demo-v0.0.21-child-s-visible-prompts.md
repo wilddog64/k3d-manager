@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.21 child S: access-login shows what you type
 
-**Status:** READY — rev 1, 2026-12-21 (Claude)
+**Status:** LANDED — tw-stock-demo@15f07f81 (auto: land 2026-12-21; verify pending); rev 1, 2026-12-21 (Claude)
 **Repo / branch:** `tw-stock-demo`, `v0.0.21`
 **Intent approved:** operator, 2026-12-21
 **Intent approval words:** "Approve both (Recommended)" (question card with VP-E1 and VP-E2, 2026-12-21)
