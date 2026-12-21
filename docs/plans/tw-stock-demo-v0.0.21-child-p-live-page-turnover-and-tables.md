@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.21 child P — turnover, tables, history and pick-a-day on the live page
 
-**Status:** SPEC — rev 3, 2026-12-20 (Claude); rev 1 reviewed blind by Neon (`docs/reviews/2026-12-20-tw-stock-child-p-neon.md`); rev 3 review and operator intents pending
+**Status:** SPEC — rev 4, 2026-12-20 (Claude); Neon blind reviews of rev 1 and rev 3 (`docs/reviews/2026-12-20-tw-stock-child-p-neon.md`, `docs/reviews/2026-12-20-tw-stock-child-p-rev3-neon.md`, both READY WITH FIXES, all findings taken over); operator intents and OQ1 pending
 **Parent:** `docs/plans/tw-stock-demo-v0.0.21-realtime-intraday-demo.md`; **builds on:** child K (the live page), child N (the views behind tables 3 and 5)
 **Customer requests:** the friend, 2026-12-20: "這版怎沒有成交量及下面的表格?" (no turnover and tables?), and later "即時版可否有跟延遲版一樣的歷史資料? 查價線在查歷史資料時, 可否點一下再往下拉視窗以便看到該日的表格?" (the same history as the delayed page? and when the crosshair is on a past day, click it, scroll down, and see that day's tables?)
 **Approval:** operator, 2026-12-20: "let's get that done" (turnover and tables, free demo, before 12-31); "can you comebine with previous one with this?" (history and pick-a-day)
@@ -54,23 +54,23 @@ Replace with the saved file. What changes: the drawn part starts at the first `i
 - Word changes against the delayed page, which keeps its words: panel 3 query `今收 ` to `當日收 ` (three), panel 3 description `今天收盤` to `當日收盤`, panel 5 query `'今日'` to `'當日'`, panel 5 column name `今日` to `當日`.
 - Panel 2 description: `市場成交金額，單位億元；上漲日紅色，下跌日綠色。今天的數字在台北時間 20:30 之後更新。`
 
-How the picked day works in tables 3, 4 and 5: `as_of` is the newest official day on or before `day` (empty = newest). Only rows up to `as_of` count, and `next_close` of `as_of` itself is null, so no table uses anything that happened after that day.
+How the picked day works in tables 3, 4 and 5: `as_of` is the newest official day on or before `day` (empty, or not in the form `YYYY-MM-DD` = newest). Only rows up to `as_of` count, and `next_close` of `as_of` itself is null, so no table uses anything that happened after that day.
 
 ### 3. `tests/test_echarts_scripts.py`
 
-`locationService` stays banned everywhere except this one exact text, once, in `kline-live.js`: `context.grafana.locationService.partial({'var-day': display !== 'history' && i === dates.length - 1 ? '' : dates[i]}, true)`. Remove that text first, then apply the whole ban as today. **This is a policy change; see Open questions.**
+`locationService` stays banned everywhere except this one exact text, once, in `kline-live.js`: `context.grafana.locationService.partial({'var-day': display !== 'history' && i === dates.length - 1 ? '' : dates[i]}, true)`. The checker removes it at most once (`replace(ALLOWED, "", 1)`), and only for `kline-live.js`, then applies the whole ban as today. **This is a policy change; see Open questions.**
 
 ### 4. `CHANGELOG.md`
 
 One line under the first `## v0.0.21 (unreleased)` heading (there are two).
 
-Accepted limits: with "all history", each 5 s refresh sends about 200 KB (compressed) to each viewer. Grafana reads a range in UTC, so a hand-picked start can show one day more, as on the delayed page. During the day the K-line has one day more than the bars. If `day` is not a date, the tables show the newest day or say there is no data.
+Accepted limits: with "all history", each 5 s refresh sends about 200 KB (compressed) to each viewer. Grafana reads a range in UTC, so a hand-picked start can show one day more, as on the delayed page. During the day the K-line has one day more than the bars. If `day` is not in the form `YYYY-MM-DD`, the tables show the newest day.
 
 ## Existing tests that change (only these)
 
 | Test or helper | Change |
 |---|---|
-| `test_live_dashboard.py` `run` | context gets a stub `chart` (`getZr` with `on`/`off`, `containPixel`, `convertFromPixel`) and `grafana.locationService`; a `{version:2}` result is unwrapped to its `option`; rows without `in_range` get `in_range` true for the last 60 rows |
+| `test_live_dashboard.py` `run` | context gets a stub `chart` (`getZr` with `on`/`off`, `containPixel`, `convertFromPixel`) and `grafana.locationService`; a `{version:2}` result is unwrapped to its `option` before `axisSample` is computed; rows without `in_range` get `in_range` true for the last 60 rows |
 | `test_dashboard_settings` | time picker visible, `now-3M` |
 | `test_echarts_empty_frames_and_safety` | Change 3 |
 | `test_sql.py` `_live_dashboard_rows` | replaces `$__timeFilter(trade_date)` (default: true for every row) and `${day:sqlstring}` (default `''`) |
@@ -83,21 +83,21 @@ Any other existing test that needs a change: stop and report.
 `tests/test_live_dashboard.py`:
 1. `test_live_page_layout` — ids, order, types, gridPos, titles, description, targets as in Change 2; no overlap; time, picker, variable.
 2. `test_live_tables_equal_the_delayed_page_except_the_day` — panels 3, 4, 5: `type`, `options`, `fieldConfig`, `description` equal the delayed page's after the word changes; each word is found there first. Panel 2: `type`, `options`, `fieldConfig` and query equal.
-3. `test_closing_panels_say_so` — panels 2 to 6 contain none of `即時`, `今收`, `今日`, `今天收盤` in title, query, `fieldConfig` or description.
-4. `test_drawn_part_starts_at_the_first_in_range_row` — 300 rows, `in_range` from row 200: 100 dates; first MA240 value correct from the rows before.
+3. `test_closing_panels_say_so` — first: panel ids 2, 3, 4, 5 and 6 all exist. Then: they contain none of `即時`, `今收`, `今日`, `今天收盤` in title, query, `fieldConfig` or description.
+4. `test_drawn_part_starts_at_the_first_in_range_row` — 340 rows, `in_range` from index 240: 100 dates; the first drawn MA240 is the average of rows 1 to 240 (index).
 5. `test_click_picks_the_day` — call the stored click handler: a middle day gives `{'var-day': that date}` and `true`; the last candle gives `''`; in `history` the last candle gives its date; outside the plot, or an index with no date, gives no call.
 6. `test_unsubscribe_removes_the_same_handler` — `off` gets the function that `on` got.
 7. `test_picked_day_is_marked` — line at the picked day; none when `picked` is empty or not drawn; the price label stays first.
-8. `test_history_status_and_years` — `history` gives the status text and full opacity; a range over two years shows the year on the axis and in both markers.
+8. `test_history_status_and_years` — `history` gives the status text and full opacity; a range over two years shows the year on the axis, in both markers and on the picked-day label (call the axis formatter inside Node, because JSON drops functions).
 
 `tests/test_echarts_scripts.py`:
-9. `test_location_service_has_one_allowed_form` — the checker (a function) passes the real script and refuses: a second call, another variable name, `push`, and `locationService` in `bars.js`.
+9. `test_location_service_has_one_allowed_form` — the checker (a function) passes the real script and refuses: the exact allowed text twice; a second call with `var-code`; `push`; and the exact allowed text under the name `bars.js`.
 
 `tests/test_sql.py` (real Postgres, queries read from the dashboard file, at least 40 official days, views refreshed):
-10. `test_live_history_range` — a range in the middle: `in_range` exactly the days in it, up to 239 rows before it, nothing after it, `display` `history`; a range to now: `display` from `index_live_display`; a range with no rows: no rows.
+10. `test_live_history_range` — at least 300 official days; a range in the middle: `in_range` exactly the days in it, up to 239 rows before it, nothing after it, `display` `history`; a range to now: `display` from `index_live_display`; a range with no rows: no rows.
 11. `test_tables_empty_day_equal_delayed` — tables 3, 4 and 5 with empty `day` equal the delayed queries' output after the word changes; also with a live row for today, which changes none of them.
 12. `test_tables_for_a_day_use_nothing_after_it` — output for day D equals the output with empty `day` in a database that holds only the rows up to D (views refreshed), for one day in the middle and one of the first five.
-13. `test_day_between_trading_days_and_bad_values` — a Sunday gives the Friday before; a day before all data gives `這一天之前沒有資料` and no error; `' OR 1=1 --`, quoted as Grafana does, gives no error.
+13. `test_day_between_trading_days_and_bad_values` — seed weekdays only (`_n_seed_taiex` also fills weekends). (a) For a Sunday, panels 3, 4, 5 and 6 equal the output for the Friday before, and panel 6 names that Friday. (b) For a day before all data, panel 6 gives `這一天之前沒有資料` and panels 3, 4 and 5 give no error. (c) For `' OR 1=1 --`, put in as `''' OR 1=1 --'` in place of only the text `${day:sqlstring}`, all five panels that read `day` (1, 3, 4, 5, 6) give no error, and 3, 4, 5 and 6 equal the output for empty `day`; the same for `2026` and `2026-12-1`.
 14. `test_date_panel_text` — the three texts of panel 6.
 
 ## Mutants (Claude, one at a time; each must turn a named test red)
@@ -108,7 +108,7 @@ Any other existing test that needs a change: stop and report.
 4. Click on the last candle always gives its date. (5)
 5. `unsubscribe` missing. (6)
 6. A second `locationService` call with `var-code`. (9)
-7. `${day}` without `:sqlstring`. (13)
+7. `${day}` without `:sqlstring`, in panel 1 alone and in panel 4 alone. (13)
 8. `今日` back in panel 5's column name. (3)
 9. `display` without the `history` case. (10)
 
