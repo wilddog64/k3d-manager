@@ -1,6 +1,6 @@
 # Shared-budget limits, part 1: one test run at a time on m4
 
-**Status:** PLANNED — rev 3, 2026-12-20 (Claude): Neon READY WITH FIXES on rev 2 (`docs/reviews/2026-12-20-shared-budget-part-1-test-lock-rev2-neon.md`), all four fixes taken over; intents approved 2026-12-21; with Luna
+**Status:** LANDED — 391d518b (auto: land 2026-12-21; verify pending); rev 3, 2026-12-20 (Claude): Neon READY WITH FIXES on rev 2 (`docs/reviews/2026-12-20-shared-budget-part-1-test-lock-rev2-neon.md`), all four fixes taken over; intents approved 2026-12-21; with Luna
 **Intent approved:** operator, 2026-12-21
 **Intent approval words:** "approved" (to "Do you approve checks TL-E1 and TL-E2, so that Luna can start building the test lock?", with both checks listed in the message)
 **Release:** v1.52.0, part of the exception plan `docs/plans/shared-budget-limits.md` (child B; policy answers of the operator are recorded there)
