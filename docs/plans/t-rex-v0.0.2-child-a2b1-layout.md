@@ -1,6 +1,8 @@
 # t-rex v0.0.2 child A2b-1: the server keeps the layout of the panes (rev 2)
 
-**Status:** DRAFT — rev 2, 2026-12-21 (Claude); Neon's blind review of rev 1 (READY WITH FIXES, 4 blocking) folded in; waits for intents LA-E1, LA-E2
+**Status:** OPEN — rev 2, 2026-12-21 (Claude); Neon's blind review of rev 1 (READY WITH FIXES, 4 blocking) folded in; with Luna (`trex-layout-luna`)
+**Intent approved:** operator, 2026-12-21
+**Intent approval words:** "Approve both (Recommended)" (question card that listed LA-E1 and LA-E2 in full, 2026-12-21)
 **Parent:** [`t-rex-v0.0.2-child-a2b-split-focus-close.md`](t-rex-v0.0.2-child-a2b-split-focus-close.md) (operator's answers and approved mock-up)
 **Depends on:** A2a, LANDED on `v0.0.2` (head `e78e1e1`)
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`; the worker leaves its changes uncommitted
@@ -154,7 +156,7 @@ evidence:
   - id: LA-E2
     proves: [LA-M2]
     mode: offline
-    intent: A test closes panes and adds panes while nobody is attached. The new picture shows each living pane one time. It shows no closed pane.
+    intent: A test saves the positions of some panes. Then it closes panes and adds panes. The new picture shows each living pane one time. It shows no closed pane.
 interface:
   - "set_layout"
 ```
