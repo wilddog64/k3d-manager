@@ -13,9 +13,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Familjen Grot
 header{background:var(--field);color:#fff}
 h1{font-size:clamp(30px,4.4vw,44px);line-height:1.05;margin:0 0 6px}h2{font-size:24px;line-height:1.1;margin:0 0 12px}
 header p{margin:0 0 18px;max-width:64ch}
-#t{background:#111512;color:#d7ddd6;font:14px/1.35 "JetBrains Mono",ui-monospace,Menlo,monospace;white-space:pre;border-radius:8px;padding:10px;cursor:text;user-select:none;-webkit-user-select:none;touch-action:none;overflow:hidden;box-shadow:0 14px 0 -6px rgba(0,0,0,.25)}
+#t{background:#111512;color:#d7ddd6;font:14px/1.2 Menlo,"DejaVu Sans Mono",Consolas,monospace;white-space:pre;border-radius:8px;padding:10px;cursor:text;user-select:none;-webkit-user-select:none;touch-action:none;overflow:hidden;box-shadow:0 14px 0 -6px rgba(0,0,0,.25)}
 #t:focus{outline:3px solid #ffb29e;outline-offset:3px}
-#t .r{height:1.35em}
+#t .r{height:1.2em}
 .g{color:#6fd58a}.b{color:#66706a}.d{color:#8d978f}.c{color:#7cc7e8}.e{color:#ff8b7a}.s{background:#f2d36b;color:#111}.k{background:#d7ddd6;color:#111}.y{color:#f2d36b;font-weight:700}.w{color:#fff;font-weight:700}
 .bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
 button{font:inherit;font-size:16px;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;text-align:left}
@@ -39,7 +39,7 @@ li.ok span::after{content:" ✓";color:var(--hot);font-weight:700}
 </div></section>
 <script>
 {
-const $=i=>document.getElementById(i),T=$('t'),ROWS=24;
+const $=i=>document.getElementById(i),T=$('t'),ROWS=26;
 const H=[];for(let i=1;i<=30;i++)H.push(`  ok  test ${String(i).padStart(2,'0')}  ${['keys reach one pane','split right','split below','positions stay','paste stays text'][i%5]}`);
 const P=(id,lines,typed='')=>({id,lines,typed,copy:null,scroll:0});
 const panes={
