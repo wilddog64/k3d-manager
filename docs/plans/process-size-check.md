@@ -1,7 +1,8 @@
 # Process-size and PR-efficiency check
 
-**Status:** PLANNED — rev 3, 2026-12-20 (Claude): Neon's second review READY WITH FIXES (`docs/reviews/2026-12-20-process-size-check-rev2-neon.md`), all six blocking findings and the smaller ones taken over; next: the operator approves the real PS-E1 to PS-E3
-**Intent approval note:** NOT approved yet. On 2026-12-21 the operator said yes to checks that Claude had described from memory and that differ from PS-E1 to PS-E3 below. Luna was started on that yes; nothing lands before the operator approves the real text.
+**Status:** PLANNED — rev 3, 2026-12-20 (Claude): Neon's second review READY WITH FIXES (`docs/reviews/2026-12-20-process-size-check-rev2-neon.md`), all six blocking findings and the smaller ones taken over; intents approved 2026-12-21; with Luna
+**Intent approved:** operator, 2026-12-21
+**Intent approval words:** "Approve all three (Recommended)" (question card with PS-E1 to PS-E3 in STE wording, read from this spec; an earlier yes the same morning was for a wrong text and does not count)
 **Release:** v1.52.0, exception plan outside the 5-plan count (operator, 2026-12-20: "I want to make an exception on this as th will affect how PR or review to be effective. I'd like to see it being implmented rather than wait for next Sunday grooming")
 **Source:** `docs/ideas.md` row 2026-12-20 "Monthly process-size check" (operator: "I hope it won't happen in our workflow", then "yes, please")
 **Policy answers (operator, 2026-12-20, cards):**
