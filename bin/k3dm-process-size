@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""Generate a monthly process-size report."""
+import argparse
+import datetime as dt
+import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "lib"))
+import process_size as ps
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--month", default=None)
+    parser.add_argument("--repo", default=str(Path(__file__).resolve().parents[1]))
+    parser.add_argument("--ledger", default=None)
+    parser.add_argument("--out", default=None)
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--no-github", action="store_true")
+    parser.add_argument("--post", action="store_true")
+    args = parser.parse_args()
+    try:
+        month = args.month or (dt.date.today().replace(day=1) - dt.timedelta(days=1)).strftime("%Y-%m")
+        months = ps.months(month)
+        if args.dry_run and args.post:
+            raise ValueError("--dry-run cannot be used with --post")
+        repo = Path(args.repo).resolve()
+        worktree_root = os.environ.get("K3DM_WORKTREE_ROOT") or str(Path.home() / ".local/share/k3d-manager/worktrees")
+        ledger = Path(args.ledger or (Path(worktree_root) / "ledger.jsonl"))
+        out = Path(args.out or repo / "docs/process/size").resolve()
+    except (ValueError, OSError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    if not args.no_github:
+        remaining, reset = ps.github_floor()
+        if remaining is None:
+            print("GitHub budget unknown", file=sys.stderr)
+            return 3
+        if remaining < 1000:
+            print(f"GitHub budget low: {remaining} left, resets {reset}", file=sys.stderr)
+            return 3
+    rows = []
+    undated = 0
+    for m in months:
+        rule = ps.rules(repo, m)
+        approval, und = ps.approvals(repo, m)
+        if m == month:
+            undated = und
+        rows.append({"month": m, "rules": rule[0] if rule else "n/a", "approvals": approval if approval is not None else "n/a",
+                     "headings": rule[1] if rule else "n/a"})
+    ledger_data, bad = ps.dispatch(ledger, months)
+    if ledger_data is None:
+        for row in rows: row.update(landed="not read", correction_total="not read", corrections="not read", mean="not read", reviews="not read")
+    else:
+        for row in rows:
+            landed, total, median, mean, reviews = ledger_data[row["month"]]
+            row.update(landed=landed, correction_total=total, corrections=median if median is not None else "n/a", mean=mean if mean is not None else "n/a", reviews=reviews)
+    unread = []
+    if args.no_github:
+        for row in rows: row["prs"] = row["hours"] = row["commits"] = row["pr_reviews"] = "not read"
+    else:
+        data, unread = ps.pull_requests(months)
+        for row in rows:
+            items = data[row["month"]]
+            row.update(prs=len(items), hours=ps.statistics.median(x[0] for x in items) if items else "n/a",
+                       commits=ps.statistics.median(x[1] for x in items) if items else "n/a",
+                       pr_reviews=ps.statistics.median(x[2] for x in items) if items else "n/a")
+        if len(unread) == len(ps.REPOS):
+            for row in rows: row["prs"] = row["hours"] = row["commits"] = row["pr_reviews"] = "not read"
+    labels = [("Approvals", "approvals"), ("Rules lines", "rules"), ("Rule headings", "headings"), ("Landed tasks", "landed"), ("Correction total", "correction_total"), ("Median corrections", "corrections"), ("Mean corrections", "mean"), ("Review dispatches", "reviews"), ("Merged PRs", "prs"), ("Median hours to merge", "hours"), ("Median commits after opening", "commits"), ("Median reviews per PR", "pr_reviews")]
+    signal = ps.signal_for(rows, ledger_data is not None)
+    lines = ["| Measure | " + months[0] + " | " + month + " | Change |", "|---|---:|---:|---:|"]
+    for label, key in labels:
+        a, b = (r[key] for r in rows)
+        change = "n/a"
+        if isinstance(a, (int, float)) and isinstance(b, (int, float)) and not isinstance(a, bool) and a != 0:
+            rounded = round((b-a)*100/a)
+            change = f"{rounded:+d}%" if rounded else "0%"
+        lines.append(f"| {label} | {_fmt(a)} | {_fmt(b)} | {change} |")
+    repos_note = "GitHub not read (--no-github)" if args.no_github else "Repos not read: " + (", ".join(unread) if unread else "none")
+    lines += ["", signal, "", f"Undated approval lines: {undated}", f"Bad ledger lines: {bad}", repos_note]
+    report = "\n".join(lines) + "\n"
+    path = out / f"{month}.md"
+    if not args.dry_run:
+        out.mkdir(parents=True, exist_ok=True)
+        path.write_text(report, encoding="utf-8")
+    print(report, end="")
+    if args.post:
+        notifier = os.environ.get("K3DM_SLACK_NOTIFY_BIN", str(repo / "bin/k3dm-slack-notify"))
+        relative = str(path.relative_to(repo)) if path.is_relative_to(repo) else str(path)
+        summary = [f"Process size — {month}"]
+        for label, key in (("Approvals", "approvals"), ("Rules lines", "rules"), ("Landed tasks", "landed"), ("Correction total / mean", "correction_total"), ("Median reviews per PR", "pr_reviews")):
+            if key == "correction_total":
+                summary.append(f"{label}: {_fmt(rows[0].get(key, 'not read'))} / {_fmt(rows[0].get('mean', 'not read'))} → {_fmt(rows[1].get(key, 'not read'))} / {_fmt(rows[1].get('mean', 'not read'))}")
+            else:
+                summary.append(f"{label}: {_fmt(rows[0].get(key, 'not read'))} → {_fmt(rows[1].get(key, 'not read'))}")
+        summary += [signal, relative]
+        import subprocess
+        try:
+            result = subprocess.run([notifier], input="\n".join(summary[:8]) + "\n", text=True, capture_output=True)
+        except OSError as exc:
+            print(f"Slack notifier failed: {exc}", file=sys.stderr)
+            return 4
+        if result.returncode:
+            print(result.stderr or "Slack notifier failed", file=sys.stderr)
+            return 4
+    return 0
+
+
+def _fmt(value):
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    if isinstance(value, float):
+        return f"{value:.2f}"
+    return str(value)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

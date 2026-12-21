@@ -52,6 +52,7 @@ K3DM_MANAGER_BIN ?= ./scripts/k3d-manager
 .PHONY: promote hub-promote hub-deploy hub-rollback hub-promote-status install-repo-sync uninstall-repo-sync install-dispatch-stall-watch uninstall-dispatch-stall-watch install-power-watch uninstall-power-watch install-dispatch-metrics uninstall-dispatch-metrics
 .PHONY: e2e-sandbox-provision-preview
 .PHONY: vuln-scan-report
+.PHONY: process-size process-size-post install-process-size uninstall-process-size
 
 .PHONY: argocd-upgrade
 argocd-upgrade:
@@ -646,6 +647,30 @@ codex-release-merged:
 ## Export Codex dispatch metrics (DRY_RUN=1 prints without pushing)
 dispatch-metrics:
 	@bin/k3dm-dispatch-metrics $(if $(filter 1,$(DRY_RUN)),--dry-run,)
+
+ifneq ($(filter process-size process-size-post,$(MAKECMDGOALS)),)
+export MONTH
+endif
+process-size:
+	@if [ -n "$$MONTH" ]; then bin/k3dm-process-size --month "$$MONTH"; else bin/k3dm-process-size; fi
+process-size-post:
+	@if [ -n "$$MONTH" ]; then bin/k3dm-process-size --post --month "$$MONTH"; else bin/k3dm-process-size --post; fi
+install-process-size:
+	@mkdir -p "$(HOME)/Library/LaunchAgents" "$(HOME)/Library/Logs"
+	@sed -e "s|{{K3DM_REPO_ROOT}}|$$(pwd)|g" -e "s|{{HOME}}|$(HOME)|g" scripts/etc/launchd/com.k3d-manager.process-size.plist.tmpl > "$(HOME)/Library/LaunchAgents/com.k3d-manager.process-size.plist" || { echo "install-process-size: FAILED to write plist" >&2; exit 1; }
+	@if [ "$(K3DM_AGENT_LOAD)" = 0 ]; then \
+	  echo "install-process-size: plist written, agent not loaded (K3DM_AGENT_LOAD=0)"; \
+	else \
+	  launchctl bootout "gui/$$(id -u)/com.k3d-manager.process-size" 2>/dev/null || true; \
+	  if launchctl bootstrap "gui/$$(id -u)" "$(HOME)/Library/LaunchAgents/com.k3d-manager.process-size.plist"; then \
+	    echo "install-process-size: OK, com.k3d-manager.process-size loaded (monthly 09:00); log: $(HOME)/Library/Logs/k3dm-process-size.log"; \
+	  else \
+	    echo "install-process-size: FAILED, launchctl bootstrap did not load the agent" >&2; exit 1; \
+	  fi; \
+	fi
+uninstall-process-size:
+	@if [ "$(K3DM_AGENT_LOAD)" != 0 ]; then launchctl bootout "gui/$$(id -u)/com.k3d-manager.process-size" 2>/dev/null || true; fi
+	@rm -f "$(HOME)/Library/LaunchAgents/com.k3d-manager.process-size.plist"
 
 ## Show Claude coordinator activity from local transcript usage
 .PHONY: coord-activity
