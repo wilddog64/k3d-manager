@@ -601,3 +601,4 @@
 - 2026-12-21 10:48 Operator on the t-rex mock-up: "linewise, and blockwise all work"; Ctrl+A ] still needs the button there (asked for the Last key line).
 - 2026-12-21 10:52 Operator: copy mode also Enter, f F, w W b B, / regex (all in the mock-up, tested with real keys); input box of the t-rex page: vi keys by default, emacs as a setting (t-rex-waiting-page.md). Luna's settings step 1 refused (dead pane stays, t-rex never ends when a split waits during close all; weak file tests), corrections running.
 - 2026-12-21 11:03 t-rex A2b-3b step 1 accepted by Claude (341 tests on m4; 14 of 19 deliberate errors found, the 5 others and 2 rare faults sent back with step 2, running). Mock-up: search as you type, y or Enter copies the match (operator's wish, tested with real keys in Chrome).
+- 2026-12-21 11:07 Mock-up: v after a search extends all matches together, y copies all, v again only one (operator's wish, tested with real keys in Chrome).

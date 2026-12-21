@@ -56,16 +56,20 @@ function rects(){const w=win(),h=ROWS-1;if(w.z)return[{id:w.f,x:0,y:0,w:cols,h,b
 const inner=r=>r.box?{x:r.x+1,y:r.y+1,w:r.w-2,h:r.h-2}:r;
 function wrap(p,w){const o=[];p.lines.forEach((l,i)=>{let s=i==p.lines.length-1?'$ '+p.typed:l;do{o.push({s:s.slice(0,w),more:s.length>w});s=s.slice(w)}while(s.length)});return o}
 const top0=(p,rows,h)=>Math.max(0,rows.length-h-p.scroll);
-function sel(p,r,c){const k=p.copy;if(!k||!k.mode)return false;const a=k.a,b=k.c;
+const between=(a,b,r,c)=>{const [s,e]=a.r<b.r||(a.r==b.r&&a.c<=b.c)?[a,b]:[b,a];return(r>s.r||(r==s.r&&c>=s.c))&&(r<e.r||(r==e.r&&c<=e.c))};
+function sel(p,r,c){const k=p.copy;if(!k||!k.mode)return false;if(k.all)return k.all.some(x=>between(x.a,x.c,r,c));const a=k.a,b=k.c;
  if(k.mode=='block')return r>=Math.min(a.r,b.r)&&r<=Math.max(a.r,b.r)&&c>=Math.min(a.c,b.c)&&c<=Math.max(a.c,b.c);
- const [s,e]=a.r<b.r||(a.r==b.r&&a.c<=b.c)?[a,b]:[b,a];return(r>s.r||(r==s.r&&c>=s.c))&&(r<e.r||(r==e.r&&c<=e.c))}
+ return between(a,b,r,c)}
+const line=(rows,r)=>{let s=r,e=r;while(s&&rows[s-1].more)s--;while(rows[e].more)e++;return[s,e]};
+function pieces(p,rows){const o=[],w=(rows.find(x=>x.more)||{s:''}).s.length;for(const x of p.copy.all){const[s,e]=line(rows,x.c.r),at=z=>(z.r-s)*w+z.c,a=Math.min(at(x.a),at(x.c)),b=Math.max(at(x.a),at(x.c)),t=o.at(-1);
+  if(t&&t.s==s&&a<=t.b){t.a=Math.min(t.a,a);t.b=Math.max(t.b,b)}else o.push({s,a,b,l:rows.slice(s,e+1).map(q=>q.s).join('')})}return o.map(q=>q.l.slice(q.a,q.b+1).trimEnd())}
 function text(p,rows,join){let o='',any=false;const k=p.copy;const lo=Math.min(k.a.r,k.c.r),hi=Math.max(k.a.r,k.c.r);
  for(let r=lo;r<=hi;r++){let s='';for(let c=0;c<=Math.max(rows[r].s.length-1,0);c++)if(sel(p,r,c))s+=rows[r].s[c]||'';
   const soft=k.mode=='text'&&rows[r].more;if(!soft)s=s.trimEnd();o+=s;if(r<hi&&!soft)o+=join?' ':'\n'}
  return join?o.replace(/\s+/g,' ').trim():o}
 function say(s){notice=s;clearTimeout(nt);nt=setTimeout(()=>{notice='';draw()},3000)}
-function yank(p,join){const r=inner(rects().find(r=>r.id==p.id)),rows=wrap(p,r.w);const s=text(p,rows,join);const block=p.copy.mode=='block';p.copy=null;p.scroll=0;
- $('clip').textContent=s||'(empty)';const n=s.split('\n').length;say(`copied ${n} ${n==1?'line':'lines'}`);
+function yank(p,join){const r=inner(rects().find(r=>r.id==p.id)),rows=wrap(p,r.w),all=p.copy.all?pieces(p,rows):null;const s=all?all.join(join?' ':'\n'):text(p,rows,join);const block=p.copy.mode=='block';p.copy=null;p.scroll=0;
+ $('clip').textContent=s||'(empty)';const n=s.split('\n').length;say(all?`copied ${all.length} ${all.length==1?'match':'matches'}`:`copied ${n} ${n==1?'line':'lines'}`);if(all)mark('all');
  $('info').textContent=join?'Joined: the line breaks became spaces.':block?'A block: only the columns that you selected.':'Line breaks are kept. A long line that fills more rows stays one line.';
  mark(join?'join':block?'block':'text');try{navigator.clipboard.writeText(s).catch(()=>{})}catch(e){}}
 function mark(k){done.add(k);document.querySelectorAll('#todo li').forEach(l=>l.classList.toggle('ok',done.has(l.dataset.k)))}
@@ -86,8 +90,18 @@ function word(rows,c,k){const big=k<'a',K=k.toLowerCase(),t=(r,i)=>{const ch=(ro
  if(K=='w'){const a=t(c.r,c.c);let m=1,nl=false;while(a&&!nl&&t(c.r,c.c)==a&&(m=fwd()))nl=m==2;while(m&&t(c.r,c.c)==0&&(m=fwd()));}
  else if(K=='e'){let m=fwd();while(m&&t(c.r,c.c)==0)m=fwd();const a=t(c.r,c.c);while(c.c+1<rows[c.r].s.length&&t(c.r,c.c+1)==a)c.c++}
  else{let m=bwd();while(m&&t(c.r,c.c)==0)m=bwd();const a=t(c.r,c.c);while(c.c>0&&t(c.r,c.c-1)==a)c.c--}}
+function step(rows,q,c,k){const n=rows[c.r].s.length-1;if(k=='h'||k=='ArrowLeft')c.c=Math.max(0,c.c-1);else if(k=='l'||k=='ArrowRight')c.c=Math.min(n,c.c+1);else if(k=='0'){c.r=0;c.c=0}else if(k=='$'){c.r=rows.length-1;c.c=rows[c.r].s.length-1}
+ else if(k==';'||k==','){if(q.did){const[d,x]=q.did;seek(rows,c,k==';'?d:d=='f'?'F':'f',x)}}else word(rows,c,k)}
+function allKey(p,rows,q,k,ctrl){const each=f=>{let n=0;for(const x of q.all){const[s,e]=line(rows,x.c.r),c={r:x.c.r-s,c:x.c.c};if(f(rows.slice(s,e+1),c)!==false)n++;x.c={r:c.r+s,c:c.c}}q.c=q.all[q.i].c;return n};
+ if(q.find){const d=q.find;q.find=null;if(k.length==1&&!ctrl){q.did=[d,k];if(!each((w,c)=>seek(w,c,d,k)))say(`no "${k}" on these lines`)}return true}
+ if(!ctrl&&(k=='f'||k=='F')){q.find=k;return true}
+ if(!ctrl&&['h','l','ArrowLeft','ArrowRight','0','$','w','W','e','E','b','B',';',','].includes(k)){each((w,c)=>step(w,q,c,k));return true}
+ if(!ctrl&&(k=='v'||k=='V')){q.a=q.all[q.i].a;q.all=null;q.mode=k=='v'?'text':'block';notice='';return true}
+ if(!ctrl&&'nN/?'.includes(k)){q.all=null;q.mode=null;return false}
+ if(['y','Y','Enter','q','Escape'].includes(k)&&!ctrl)return false;
+ if(ctrl||'jkgG'.includes(k)||k.startsWith('Arrow'))say('all matches: move on the line, or press v for one');return true}
 function copyKey(k,ctrl){const p=foc(),r=inner(rects().find(r=>r.id==p.id)),rows=wrap(p,r.w),q=p.copy;let c=q.c;const half=r.h>>1;
- let searched=false;
+ let searched=false;if(q.all&&q.ask==null&&allKey(p,rows,q,k,ctrl))return;
  if(q.ask!=null){
   if(k=='Enter'){if(!q.ask){q.pat=q.old;if(q.pat)say(find(rows,q,q.up))}else say(q.info);q.ask=null;if(!q.hit)q.pat=null}
   else{if(k=='Escape'){q.ask=null;q.pat=q.old;q.c={...q.from};q.hit=null}
@@ -102,7 +116,7 @@ function copyKey(k,ctrl){const p=foc(),r=inner(rects().find(r=>r.id==p.id)),rows
  case'0':c.c=0;break;case'$':c.c=Math.max(0,rows[c.r].s.length-1);break;case'g':c.r=0;break;case'G':c.r=rows.length-1;break;
  case'w':case'W':case'e':case'E':case'b':case'B':word(rows,c,k);break;case'f':case'F':q.find=k;return;
  case';':case',':if(q.did){const[d,x]=q.did;seek(rows,c,k==';'?d:d=='f'?'F':'f',x)}break;
- case'v':case'V':{const m=k=='v'?'text':'block';if(q.mode==m){q.mode=null}else{if(!q.mode)q.a={...c};q.mode=m}q.hit=null;break}
+ case'v':case'V':{if(hit&&k=='v'&&!q.mode){const H=hits(rows,q.pat);q.all=H.map(h=>{const e=h.cells.at(-1);return{a:{r:h.r,c:h.c},c:{r:e[0],c:e[1]}}});q.i=H.findIndex(h=>h.r==hit.r&&h.c==hit.c);q.c=q.all[q.i].c;q.mode='text';q.hit=null;notice='';return}const m=k=='v'?'text':'block';if(q.mode==m){q.mode=null}else{if(!q.mode)q.a={...c};q.mode=m}q.hit=null;break}
  case'y':case'Y':case'Enter':if(!q.mode&&hit){const e=hit.cells.at(-1);q.a={r:hit.r,c:hit.c};q.c={r:e[0],c:e[1]};q.mode='text'}if(q.mode)yank(p,k=='Y');else say('press v or V first');return;
  case'q':case'Escape':p.copy=null;p.scroll=0;return}
  }c.r=Math.max(0,Math.min(rows.length-1,c.r));c.c=Math.max(0,Math.min(r.w-1,c.c));
@@ -131,7 +145,7 @@ function draw(){
   if(p.copy){const c=p.copy.c;const y=c.r-t;if(y>=0&&y<i.h&&!p.copy.mouse)g[i.y+y][i.x+c.c][1]='k';const m=` COPY MODE  line ${c.r+1} of ${rows.length} `;if(!p.copy.mouse)put(r.x+Math.max(1,r.w-m.length-1),r.y,m,'s')}
   else if(f){const e=rows.length-1,y=e-t;if(y<i.h){const x=Math.min(i.w-1,rows[e].s.length);g[i.y+y][i.x+x][1]='k'}}}
  const y=ROWS-1;let x=0;tabs=[];wins.forEach((w,i)=>{const s=` ${i+1} ${w.n}${w.z?' (zoom)':''} `;tabs.push([x,x+s.length,i]);put(x,y,s,i==cur?'k':'d');x+=s.length});
- const C='Ctrl+'+prefix.toUpperCase();const m=!document.hasFocus()?'click the terminal first':notice||(pre?C+': press the next key':foc().copy&&!foc().copy.mouse?(foc().copy.ask!=null?(foc().copy.up?'?':'/')+foc().copy.ask+'_   '+(foc().copy.info||'type to search'):foc().copy.find?foc().copy.find+': press the letter':foc().copy.hit&&!foc().copy.mode?'y or Enter copy the match  n next':foc().copy.mode?'y or Enter copy  Y one line  q leave':'v text  V block  q leave'):'');
+ const C='Ctrl+'+prefix.toUpperCase();const m=!document.hasFocus()?'click the terminal first':notice||(pre?C+': press the next key':foc().copy&&!foc().copy.mouse?(foc().copy.ask!=null?(foc().copy.up?'?':'/')+foc().copy.ask+'_   '+(foc().copy.info||'type to search'):foc().copy.find?foc().copy.find+': press the letter':foc().copy.hit&&!foc().copy.mode?'y copy the match  v all matches  n next':foc().copy.all?`${foc().copy.all.length} matches  y copy all  v only this one`:foc().copy.mode?'y or Enter copy  Y one line  q leave':'v text  V block  q leave'):'');
  put(Math.max(x+1,cols-m.length-1),y,m,notice||pre||foc().copy?'y':'d');
  const E=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
  T.innerHTML=g.map(r=>{let h='',a='',c=null;for(const[ch,k]of r){if(k!==c){if(a)h+=c?`<span class="${c}">${E(a)}</span>`:E(a);a='';c=k}a+=ch}return`<div class="r">${h}${c?`<span class="${c}">${E(a)}</span>`:E(a)}</div>`}).join('')}
@@ -154,7 +168,7 @@ addEventListener('keydown',e=>{if(e.target!=T&&!pre&&(e.key=='Enter'||e.key==' '
  if(k=='Tab'&&e.shiftKey)k='BackTab';$('last').textContent='Last key: '+(e.ctrlKey?'Ctrl+':'')+(k==' '?'Space':k);T.focus({preventScroll:true});key(k,e.ctrlKey)});
 T.addEventListener('focus',()=>draw());T.addEventListener('blur',()=>draw());addEventListener('focus',()=>draw());addEventListener('blur',()=>draw());
 const C=()=>'Ctrl+'+prefix.toUpperCase();
-const todo=[['mode','Start copy mode',()=>C()+'  ]'],['text','Select text, then copy','v … y'],['block','Select a block, then copy','V … y'],['jump','Move by words: w W b B e, to a letter: f F','w  f x  ;'],['find','Search as you type, next match, copy the match','/ …  Enter  n  y'],['join','Copy as one line','v … Y'],['mouse','Copy with the mouse: drag, let go','drag'],['click','Select a pane with a click','click'],['move','Go to the next pane','Ctrl+H J K L'],['zoom','Zoom a pane, and back',()=>C()+'  z'],['win','Go to the next window (or 1 to 9)',()=>C()+'  n, p or Tab']];
+const todo=[['mode','Start copy mode',()=>C()+'  ]'],['text','Select text, then copy','v … y'],['block','Select a block, then copy','V … y'],['jump','Move by words: w W b B e, to a letter: f F','w  f x  ;'],['find','Search as you type, next match, copy the match','/ …  Enter  n  y'],['all','Extend all matches together, copy all','/ …  Enter  v  e  y'],['join','Copy as one line','v … Y'],['mouse','Copy with the mouse: drag, let go','drag'],['click','Select a pane with a click','click'],['move','Go to the next pane','Ctrl+H J K L'],['zoom','Zoom a pane, and back',()=>C()+'  z'],['win','Go to the next window (or 1 to 9)',()=>C()+'  n, p or Tab']];
 const btn=[['Copy mode',()=>command(']')],['v text',()=>foc().copy?copyKey('v'):say('start copy mode first')],['V block',()=>foc().copy?copyKey('V'):say('start copy mode first')],['Up',()=>foc().copy&&copyKey('k')],['Down',()=>foc().copy&&copyKey('j')],['Right 5',()=>{if(foc().copy)for(let i=0;i<5;i++)copyKey('l')}],['y copy',()=>foc().copy&&copyKey('y')],['Y one line',()=>foc().copy&&copyKey('Y')],['Zoom',()=>command('z')],['Next window',()=>command('n')],['New window',()=>command('c')]];
 function controls(){$('todo').innerHTML=todo.map(([k,a,b])=>`<li data-k="${k}"${done.has(k)?' class="ok"':''}><span>${a}</span><kbd>${typeof b=='function'?b():b}</kbd></li>`).join('');
  $('bar').innerHTML=btn.map((b,i)=>`<button id="b${i}">${b[0]}</button>`).join('');

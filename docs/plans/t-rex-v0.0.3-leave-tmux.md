@@ -66,5 +66,11 @@ Operator, 2026-12-21, after trying the search ("others all working"): "a. can we
 - The search runs with each letter, from the place where `/` was pressed. The present match is yellow, the others blue, and the last row says `match 1 of 2`. A pattern that is not complete yet gives only a short text, no error. `Esc` goes back to the first place; `Enter` ends the typing.
 - After that `y` or `Enter` copies the yellow match, `Y` as one line. `n` goes on. A move away from the match, or `v`, ends this: then the selection counts, as before.
 
+Operator, 2026-12-21, with a picture of twelve blue "split" and one yellow "split right": "when hit v for line can we extend all highlighted one?" In the mock-up now:
+
+- After a search, `v` selects ALL matches (also those outside the visible part; the last row shows the number). Each move on the line (`h` `l` `w` `W` `b` `B` `e` `E` `f` `F` `;` `,` `0` `$`) extends each selection on its own line. `y` or `Enter` copies all, one per line; `Y` with spaces between them.
+- `v` again: only the yellow one. `V`: a block from the yellow one. `n`, `N`, `/`: back to one match. `j`, `k` and other moves between lines do nothing here and show a short text. Selections that overlap become one.
+- Without `v`, `y` copies only the yellow match.
+
 To decide in the spec, not by the operator: small letters in a pattern find capital letters too; a long line that fills more rows is searched as one line; the search runs over the whole scrollback, so the
 pattern engine must have linear time (the `regex` crate is a new dependency: check with `cargo deny`), and the pattern has a length limit.
