@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.21 child P — turnover, tables, history and pick-a-day on the live page
 
-**Status:** SPEC — rev 7, 2026-12-20 (Claude): turnover inside the K-line chart and live. Neon reviews of rev 5 and rev 6 (`docs/reviews/2026-12-20-tw-stock-child-p-rev5-neon.md`, `docs/reviews/2026-12-20-tw-stock-child-p6-q1-neon.md`, both READY WITH FIXES), all findings taken over; intents approved; starts after child Q lands
+**Status:** SPEC — rev 7, 2026-12-20 (Claude): turnover inside the K-line chart and live. Neon reviews of rev 5 and rev 6 (`docs/reviews/2026-12-20-tw-stock-child-p-rev5-neon.md`, `docs/reviews/2026-12-20-tw-stock-child-p6-q1-neon.md`, both READY WITH FIXES), all findings taken over; intents approved; child Q landed as tw-stock-demo@4913b019
 **Intent approved:** operator, 2026-12-20
 **Intent approval words:** "yes" (operator, 2026-12-20, to "Do you approve all four checks (QV-E1, QV-E2, PT-E1 and PT-E2) so Luna can start on the live turnover part?")
 **Parent:** `docs/plans/tw-stock-demo-v0.0.21-realtime-intraday-demo.md`; **builds on:** child K (the live page), child N (the views behind tables 3 and 5)
@@ -11,6 +11,14 @@
 **Repo / branch:** `wilddog64/tw-stock-demo`, `v0.0.21`
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project tw-stock-demo --branch v0.0.21`; **Verifier:** Claude
 **Risk:** medium (one dashboard and its script; no new data, job or schema)
+
+## Before you start
+
+- Child Q is in the branch: table `index_live_value` exists in `sql/index_live.sql`.
+- Your sandbox has no Docker, so `make test-sql` cannot run there. Say so; the verifier runs it. Read each SQL test twice against PostgreSQL's rules: `boolean || text` gives `true`, not `t`; `COPY ... HEADER` skips the first line; a role needs `LOGIN` to connect.
+- Wait for a condition with a deadline, never with a fixed sleep. A wait that is already true at its start proves nothing.
+- CI runs `pyflakes` 3.2.0: no f-string without a placeholder, no unused name.
+- Leave all changes uncommitted.
 
 ## Goal
 
