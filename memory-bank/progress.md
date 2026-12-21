@@ -568,3 +568,5 @@
 - 2026-12-21 08:09 t-rex panes: operator asked for Ctrl+H/J/K/L; in the mock-up and the A2b facts (33 browser checks pass). OK of the mock-up still open.
 - 2026-12-21 08:13 t-rex split panes design APPROVED: "Yes, build it (Recommended)" (card). Next: write the Change, tests, Acceptance; settings file child first.
 - 2026-12-21 08:15 t-rex A2b split into A2b-1 layout, A2b-2 split and move, A2b-3 close and settings, A2b-4 current folder and vim; specs A2b-1 and A2b-2 rev 1 written, go to Neon.
+- 2026-12-21 08:16 CI green on 9c682d38. Neon reviews of t-rex A2b-1 and A2b-2 started (`review-trex-a2b1-neon`, `review-trex-a2b2-neon`).
+- 2026-12-21 08:18 t-rex: operator wants copy with an option to keep or remove newlines; added to child B2 of v0.0.2; default is an open question.
