@@ -160,6 +160,10 @@ bracketed paste (A2c); items view, `sources.json`, version bump (A2d). Plain `t-
 | `tests/attach.rs` | new |
 | `tests/init.rs` | one new test |
 | `README.md`, `CHANGELOG.md` | attach section; one line |
+| `src/wire.rs` | added at land (operator, 2026-12-20): `client_handshake_with` sets the read timeout before it writes, and does not fail when resetting it fails after the reply was read (macOS returns `InvalidInput` once the server has closed) |
+| `tests/wire.rs` | added at land (operator, 2026-12-20): regression test for a server that replies and closes at once |
+
+**Scope addition:** "Approve both files (Recommended)" (operator, 2026-12-20, to "The shared handshake function in src/wire.rs has an old bug on macOS. … Do you approve that A2a also changes these two files?"). Found by Claude outside the sandbox: a second `t-rex attach` printed `server closed` (`client_handshake` → `Io(InvalidInput)`) instead of `another client is attached`.
 
 ## Contract readers
 
