@@ -1,4 +1,10 @@
 #!/usr/bin/env bash
+running_bash_major="${BASH_VERSINFO[0]:-0}"
+path_bash_major="$(bash -c 'printf %s "${BASH_VERSINFO[0]}"' </dev/null 2>/dev/null || true)"
+if [[ ! "$running_bash_major" =~ ^[0-9]+$ || "$running_bash_major" -lt 4 || ! "$path_bash_major" =~ ^[0-9]+$ || "$path_bash_major" -lt 4 ]]; then
+  printf '%s\n' "[hub-deploy] ERROR: bash 4.0 or newer is required, first on PATH; nothing was changed. Run: eval \"\$(/opt/homebrew/bin/brew shellenv)\", then start again" >&2
+  exit 2
+fi
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

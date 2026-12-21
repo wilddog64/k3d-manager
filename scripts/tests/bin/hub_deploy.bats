@@ -4,6 +4,23 @@
 # read-only output from each test's fake bare origin; host m4-air.local,
 # 2026-11-12. No live origin is contacted.
 setup() {
+  PATH_BASH_MAJOR="$(bash -c 'printf %s "${BASH_VERSINFO[0]}"' </dev/null 2>/dev/null || true)"
+  SYSTEM_BASH_MAJOR="$(/bin/bash -c 'printf %s "${BASH_VERSINFO[0]}"' </dev/null 2>/dev/null || true)"
+  NEW_BASH="${BASH:-$(command -v bash)}"
+  if [[ ! "$PATH_BASH_MAJOR" =~ ^[0-9]+$ || "$PATH_BASH_MAJOR" -lt 4 ]]; then
+    case "$BATS_TEST_DESCRIPTION" in
+      B1*|B2*|B3*|B4*) ;;
+      *) skip 'hub-deploy needs bash 4' ;;
+    esac
+  fi
+  if [[ "$SYSTEM_BASH_MAJOR" =~ ^[0-9]+$ && "$SYSTEM_BASH_MAJOR" -lt 4 ]]; then
+    for candidate in /opt/homebrew/bin/bash /usr/local/bin/bash; do
+      if [[ -x "$candidate" ]]; then
+        candidate_major="$("$candidate" -c 'printf %s "${BASH_VERSINFO[0]}"' </dev/null 2>/dev/null || true)"
+        if [[ "$candidate_major" =~ ^[0-9]+$ && "$candidate_major" -ge 4 ]]; then NEW_BASH="$candidate"; break; fi
+      fi
+    done
+  fi
   REPO="$(cd "${BATS_TEST_DIRNAME}/../../.." && pwd)"
   REAL_MAKE="$(command -v make)"
   REAL_GIT="$(command -v git)"
@@ -25,6 +42,9 @@ setup() {
   cp "$REPO/scripts/lib/foundation/scripts/lib/system.sh" "$WORK/scripts/lib/foundation/scripts/lib/"
   cp "$REPO/Makefile" "$WORK/Makefile"
   chmod +x "$WORK/bin/k3dm-hub-deploy"
+  OLD_BASH_DIR="$BATS_TEST_TMPDIR/old-bash"
+  mkdir -p "$OLD_BASH_DIR"
+  ln -s /bin/bash "$OLD_BASH_DIR/bash"
   : > "$BATS_TEST_TMPDIR/calls"
   export CALLS="$BATS_TEST_TMPDIR/calls" FIXTURE_ROOT="$WORK/.fixture-root" TEST_WORK="$WORK" TEST_ORIGIN="$ORIGIN" REAL_GIT
   cat > "$BATS_TEST_TMPDIR/stubs/git" <<'EOF'
@@ -228,7 +248,9 @@ EOF
   # The promoted commit runs this script as stage 2 and records the exact
   # arguments and handoff value before entering the real implementation.
   # shellcheck disable=SC2016
-  { sed -n '1p' "$WORK/bin/k3dm-hub-deploy"; printf 'printf "stage2 %%s prev=%%s\\n" "$*" "${K3DM_HUB_DEPLOY_PREV:-}" >> "$CALLS"\n'; sed -n '2,$p' "$WORK/bin/k3dm-hub-deploy"; } > "$WORK/bin/k3dm-hub-deploy.tmp"
+  repo_root_line="$(grep -n '^REPO_ROOT=' "$WORK/bin/k3dm-hub-deploy" | cut -d: -f1)"
+  before_repo_root=$((repo_root_line - 1))
+  { sed -n "1,${before_repo_root}p" "$WORK/bin/k3dm-hub-deploy"; printf 'printf "stage2 %%s prev=%%s\\n" "$*" "${K3DM_HUB_DEPLOY_PREV:-}" >> "$CALLS"\n'; sed -n "${repo_root_line},\$p" "$WORK/bin/k3dm-hub-deploy"; } > "$WORK/bin/k3dm-hub-deploy.tmp"
   mv "$WORK/bin/k3dm-hub-deploy.tmp" "$WORK/bin/k3dm-hub-deploy"
   chmod +x "$WORK/bin/k3dm-hub-deploy"
   "$REAL_GIT" -C "$WORK" add bin/k3dm-hub-deploy
@@ -1196,6 +1218,63 @@ checkout_with_repo_sync_lock() {
   for name in repo-sync prometheus-credential-rotator test-metrics hub-data-export cleanup node-health-watch sandbox-reaper vault-port-forward prometheus-port-forward hub-pushgateway-port-forward hub-loki-port-forward alertmanager-port-forward alertmanager-auth-proxy cloud-bridge hub-snapshot password-bundle; do
     grep -q "$name" "$REPO/bin/k3dm-hub-deploy"
   done
+}
+
+@test "B1 old bash invoking deploy stops before any fixture change" {
+  [[ ! "$SYSTEM_BASH_MAJOR" =~ ^[0-9]+$ || "$SYSTEM_BASH_MAJOR" -lt 4 ]] || skip 'macOS /bin/bash is bash 4 or newer'
+  run env PATH="$OLD_BASH_DIR:$PATH" "$OLD_BASH_DIR/bash" "$WORK/bin/k3dm-hub-deploy" fixture-base
+  [ "$status" -eq 2 ]
+  [[ "$output" == *'[hub-deploy] ERROR: bash 4.0 or newer is required, first on PATH; nothing was changed.'* ]]
+  [[ "$output" == *'eval "$(/opt/homebrew/bin/brew shellenv)"'* ]]
+  [ ! -s "$CALLS" ]
+  [ ! -e "$HOME/.local/share/k3d-manager/hub-deploy" ]
+  mkdir -p "$BATS_TEST_TMPDIR/new-bash"
+  ln -s "$NEW_BASH" "$BATS_TEST_TMPDIR/new-bash/bash"
+  run env PATH="$BATS_TEST_TMPDIR/new-bash:$PATH" /bin/bash "$WORK/bin/k3dm-hub-deploy" fixture-base
+  [ "$status" -eq 2 ]
+  [[ "$output" == *'[hub-deploy] ERROR: bash 4.0 or newer is required, first on PATH; nothing was changed.'* ]]
+  [ ! -s "$CALLS" ]
+  [ ! -e "$HOME/.local/share/k3d-manager/hub-deploy" ]
+}
+
+@test "B2 new bash refuses an old bash first on PATH before any fixture change" {
+  [[ ! "$SYSTEM_BASH_MAJOR" =~ ^[0-9]+$ || "$SYSTEM_BASH_MAJOR" -lt 4 ]] || skip 'macOS /bin/bash is bash 4 or newer'
+  [[ "$NEW_BASH" != /bin/bash ]]
+  run env PATH="$OLD_BASH_DIR:$PATH" "$NEW_BASH" "$WORK/bin/k3dm-hub-deploy" fixture-base
+  [ "$status" -eq 2 ]
+  [[ "$output" == *'[hub-deploy] ERROR: bash 4.0 or newer is required, first on PATH; nothing was changed.'* ]]
+  [ ! -s "$CALLS" ]
+  [ ! -e "$HOME/.local/share/k3d-manager/hub-deploy" ]
+}
+
+@test "B3 new bash refuses PATH bash responses without a valid version" {
+  version_stub="$BATS_TEST_TMPDIR/version-stub"
+  mkdir -p "$version_stub"
+  cat > "$version_stub/bash" <<'EOF'
+#!/bin/sh
+case "${BASH_REPLY:-}" in
+  empty) exit 0 ;;
+  *) printf '%s' "$BASH_REPLY" ;;
+esac
+EOF
+  chmod +x "$version_stub/bash"
+  for reply in 3 empty text; do
+    : > "$CALLS"
+    run env PATH="$version_stub:$PATH" BASH_REPLY="$reply" "$NEW_BASH" "$WORK/bin/k3dm-hub-deploy" fixture-base
+    [ "$status" -eq 2 ]
+    [[ "$output" == *'[hub-deploy] ERROR: bash 4.0 or newer is required, first on PATH; nothing was changed.'* ]]
+    [ ! -s "$CALLS" ]
+    [ ! -e "$HOME/.local/share/k3d-manager/hub-deploy" ]
+  done
+}
+
+@test "B4 new bash in both stages runs a normal fixture deploy" {
+  new_bash_dir="$BATS_TEST_TMPDIR/new-bash"
+  mkdir -p "$new_bash_dir"
+  ln -s "$NEW_BASH" "$new_bash_dir/bash"
+  run env PATH="$new_bash_dir:$PATH" "$NEW_BASH" "$WORK/bin/k3dm-hub-deploy" fixture-base
+  [ "$status" -eq 0 ] || { printf '%s\n' "$output"; return 1; }
+  grep -q '^promote ' "$CALLS"
 }
 
 @test "P1 checkout moving during one install blocks later installs" {
