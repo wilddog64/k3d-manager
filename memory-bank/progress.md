@@ -439,3 +439,4 @@
 - 2026-12-20 B1 intents approved ("Approve both (Recommended)"); dispatched to Luna as fix-b1-askbash-words-luna.
 - 2026-12-20 t-rex A2a: second-client test failed on m4 from a pre-existing macOS race in wire::client_handshake_with (set_read_timeout after the server closed → InvalidInput); operator approved adding src/wire.rs and tests/wire.rs ("Approve both files (Recommended)"); Luna resume 4.
 - 2026-12-20 t-rex A2a: Claude on m4 — all suites pass, attach 11/11 (second-client 5/5), cargo deny ok, 9/9 spec mutants red (M4b hung, not failed). Two test defects: each attach run leaks 9 `t-rex serve` processes; no deadline on waits. Luna resume 5 (tests/attach.rs only). Claude stopped 83 + 109 own leftover processes by path.
+- 2026-12-20 ideas row: monthly process-size check (operator "yes, please").
