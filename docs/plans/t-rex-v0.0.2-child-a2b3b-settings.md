@@ -1,6 +1,6 @@
-# t-rex v0.0.2 child A2b-3b: settings for "ask before close", the start folder and the prefix key (rev 1)
+# t-rex v0.0.2 child A2b-3b: settings for "ask before close", the start folder and the prefix key (rev 2)
 
-**Status:** DRAFT — 2026-12-21 (Claude): written with A2b-3a; not reviewed, intents not approved
+**Status:** DRAFT — 2026-12-21 (Claude): rev 2 after Neon (READY WITH FIXES, 5 blocking, all taken in); intents not approved
 **Parent:** [`t-rex-v0.0.2-child-a2b-split-focus-close.md`](t-rex-v0.0.2-child-a2b-split-focus-close.md), answers 3 and 4 of the operator, 2026-12-21: "it ask me first but provide an option for permnent set"; "same as a project but should allow configurable like iTerm directory advance settings"
 **Depends on:** A2b-3a ([`t-rex-v0.0.2-child-a2b3a-close.md`](t-rex-v0.0.2-child-a2b3a-close.md))
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`; the worker leaves its changes uncommitted
@@ -18,7 +18,8 @@ Not here: the folder of the current pane and vim (A2b-4), paste guard (A2c), a s
 ## Facts (t-rex `a2bd049e`, read 2026-12-21)
 
 - `src/config.rs:28` finds `sources.json` in `$XDG_CONFIG_HOME/t-rex`, else `$HOME/.config/t-rex`. `load` refuses links and files or folders
-  that another user can change (`check_perms`, `src/source.rs`). `t-rex init` makes the folder with mode 0700 (`src/main.rs:77-160`).
+  that another user can change (`check_perms`, `src/source.rs`). It is not enough here: without a file it returns before it looks at the folder,
+  it does not refuse a pipe, and it opens without `O_NOFOLLOW`. `t-rex init` makes the folder with mode 0700 (`src/main.rs:77-160`).
 - `sources.json` names programs that t-rex runs. The client must not write that file, so the settings get their own file.
 - `src/server/pty.rs:43` `resolve_cwd_with`: a folder that cannot be used becomes the home folder, without a message.
 
@@ -27,22 +28,26 @@ Not here: the folder of the current pane and vim (A2b-4), paste guard (A2c), a s
 1. **File.** `settings.json` beside `sources.json`, module `src/settings.rs`:
    `{"ask_before_close": true, "new_pane_folder": "start", "prefix": "ctrl+b"}`. Each key is optional; these are the default values.
    `new_pane_folder` is `"start"` or an absolute path. `"current"` is refused with the message of point 3 until A2b-4.
-2. **Read** once, when `t-rex attach` starts, with the same checks as `sources.json` (owner, not writable for others, no link), at most 64 KiB.
+2. **Read** once, when `t-rex attach` starts. The folder must be a folder and not a link, and `check_perms` must accept it. Open the file with `O_NOFOLLOW` and `O_NONBLOCK`; it
+   must be a normal file, and `check_perms` must accept it. Read at most 65537 bytes; more than 65536 is too large. The user id comes from `nix::unistd::getuid()`.
    No file, or no home folder: the default values, no message.
 3. **A bad file or value** never stops attach. That value (or all, when the file cannot be read) gets its default, and one notice shows:
-   `settings: <key> invalid`, `settings: unsafe permissions`, `settings: not valid JSON`, or `settings: "current" folder is not ready yet`. The first problem only.
+   `settings: <key> invalid`, `settings: unsafe permissions`, `settings: not valid JSON` (also for a list or a text in place of an object), `settings: file too large`, or `settings: "current" folder is not ready yet`. The first problem only.
 4. **`a`** counts like `y` in A2b-3a (one single key, without Ctrl or Alt; `A` too). It closes the pane, sets the value for this run, and saves
    `"ask_before_close": false`. Then Ctrl+B `x` closes at once.
-5. **Save.** Read the file again with the checks of point 2, change only this key, keep unknown keys, write a new file with mode 0600 in the same
-   folder, `sync_all`, then rename. A missing folder is made with mode 0700, only `t-rex` and only when its parent exists. When the
-   present file fails a check or is not valid JSON: do not write. On each failure the notice is `settings: not saved; t-rex asks again next time`; the pane still closes.
+5. **Save.** Check the folder as in point 2, also when there is no file. Read the file again with the checks of point 2, change only this key, keep unknown keys. Write a new file with a
+   name of its own (process id and a random part), `create_new`, mode 0600, in the same folder; `sync_all`; check the folder and the present file again (same device and inode as at the
+   read, or still no file); then rename. After an error, remove the new file. A missing folder is made with mode 0700, only `t-rex` and only when its parent exists. When the
+   present file fails a check or is not a JSON object: do not write. On each failure the notice is `settings: not saved; t-rex asks again next time`; the pane still closes.
 6. **Folder.** `"start"`: as today. An absolute path: `new_pane` gets this `cwd`, also for the first pane. If it is not a folder when the pane is made:
-   the start folder, and the notice `settings: new_pane_folder not found`. No `~` and no variables: such a value is `invalid`.
-7. **Text.** `Close this pane? y/n, a = never ask again`; too short: `Close? y/n/a`.
+   the start folder, and the notice `settings: new_pane_folder not found`. A value that starts with `~` or `$`, or has a NUL, is `invalid`; a `$` later in the path is a normal letter.
+   `Session` stays pure: a split gives `Step::NewPane { rows, cols }`, and `attach.rs` finds the folder, builds the message, and calls `session.set_notice` (now public). The first pane uses the same function;
+   its notice shows when the session is made.
+7. **Text.** `Close this pane? y/n, a = never ask again`; the last pane: `Close the last pane and leave t-rex? y/n, a = never ask again`; when the row is shorter than the question: `Close? y/n/a`.
 8. **Docs.** `README.md`: the file, its keys, that Ctrl+A does not reach t-rex in a tmux that uses it, and how to turn the question on again (`"ask_before_close": true`). `CHANGELOG.md`: one line.
 
 9. **Prefix.** `"prefix"` is `ctrl+` and one small letter. Refused as `invalid`, with Ctrl+B in its place: `c`, `d`, `z` (they stop programs),
-   `h`, `j`, `k`, `l` (move), `i`, `m` (the same bytes as Tab and Enter). `Keys` gets the letter when it is made. Prefix twice sends its byte (Ctrl+A = `0x01`). With another
+   `h`, `j`, `k`, `l` (move), `i`, `m` (the same bytes as Tab and Enter). `Keys` gets the letter when it is made. Prefix twice sends its byte (Ctrl+A = `0x01`), but not with Alt. With another
    prefix, Ctrl+B goes to the program as each other key. The status row says `Ctrl+A: press the next key`.
 
 ## Files
@@ -60,18 +65,26 @@ Not here: the folder of the current pane and vim (A2b-4), paste guard (A2c), a s
 
 `Session` stays pure: `a` gives a new `Step::SaveNeverAsk`, and `attach.rs` does the write.
 
+## Landed tests that change
+
+- `src/client/keys.rs`: `Keys(true)` in `prefix_table` (8 places) becomes a small test function that makes `Keys` after the prefix.
+- `src/client/widget.rs` `question_is_drawn` (from A2b-3a): the new texts.
+- Tests that read the `new_pane` step of a split: now `Step::NewPane`. The callers of `Session::new`, only if its arguments change.
+- `tests/attach.rs`: `Harness::start_at`, `Harness::attach_to` and the two direct `blocking::Command` starts (lines 603 and 703) set `XDG_CONFIG_HOME`.
+
 ## New tests
 
 `src/settings.rs`, each in its own temporary folder, never the real one: 1. `defaults_without_a_file`. 2. `reads_all_keys`. 3. `bad_values_keep_the_others` — a table: wrong types,
-relative path, `~/x`, empty text, `current`, not JSON, an array, more than 64 KiB. 4. `unsafe_files_are_refused` — writable for others, a link, a folder writable for others. 5. `save_keeps_unknown_keys_and_mode`
-— mode 0600, other keys the same, no other file left behind. 6. `save_refuses_a_bad_file` — not JSON, a link: the bytes stay the same. 7. `save_makes_the_folder`.
+relative path, `~/x`, empty text, `current`, not JSON, an array, more than 64 KiB. 4. `unsafe_files_are_refused` — writable for others, a link, a pipe (returns at once), a folder writable for others, a folder that is a link, another owner (the check gets a wrong user id). Each file has values that are not the default,
+and the result must be the default. 5. `save_keeps_unknown_keys_and_mode`
+— mode 0600, other keys the same, no other file left behind. 6. `save_refuses_a_bad_file` — not JSON, `[]`, a link: the bytes stay the same. No file, but a folder that is a link or writable for others: no file is made. The file changes between read and rename: not written. 7. `save_makes_the_folder`.
 
-`src/client/session.rs`: 8. `a_closes_and_saves` — steps `close_pane` and `SaveNeverAsk`; the next `x` closes at once; `a` with `single` = false does nothing. 9. `fixed_folder_is_sent`.
+`src/client/session.rs`: 8. `a_closes_and_saves` — steps `close_pane` and `SaveNeverAsk`; the next `x` closes at once; `a` with `single` = false does nothing. 9. `split_gives_new_pane_step`.
 
 `src/client/keys.rs`: 13. `other_prefix` — with `a`: Ctrl+A then each key of `prefix_table`; twice gives byte 1; Ctrl+B gives byte 2. `src/settings.rs`: 14. `prefix_values` — each letter, capital letters, `ctrl+`, `alt+a`, `a`.
 
-`tests/attach.rs`: 10. `never_ask_again_survives_a_restart` — `a`, detach, attach again, `x` closes with no question. 11. `fixed_folder` — `pwd` in the first and in a new pane. 12. `bad_settings_do_not_stop_attach` — the notice shows and the
-shell works. 15. `prefix_ctrl_a` — a split and a detach with Ctrl+A. The Harness sets `XDG_CONFIG_HOME` to its own temporary folder in every test, and asserts it.
+`tests/attach.rs`: 10. `never_ask_again_survives_a_restart` — `a`, detach, attach again, `x` closes with no question. 11. `fixed_folder` — `pwd` in the first and in a new pane; then the folder is removed, and one more split shows the notice and starts in the start folder. 12. `bad_settings_do_not_stop_attach` — the notice shows and the
+shell works. 15. `prefix_ctrl_a` — a split and a detach with Ctrl+A. The Harness makes its own `XDG_CONFIG_HOME` folder, gives it to every start of t-rex, and asserts that it is below its temporary folder.
 
 ## Mutants (Claude, one at a time)
 
@@ -103,9 +116,9 @@ for the first pane. 8. A folder that does not exist gives no notice. 9. Ctrl+B i
 ```yaml
 must:
   - id: SE-M1
-    text: The answer a closes the pane, and t-rex never asks again, also after a new start, until the operator changes the setting.
+    text: The answer a closes the pane, and t-rex never asks again, also after a new start, until the operator changes the setting. (Mutant 1.)
   - id: SE-M2
-    text: A new pane starts in the folder where t-rex was started, or in the fixed folder from the settings.
+    text: A new pane starts in the folder where t-rex was started, or in the fixed folder from the settings; a folder that is gone gives a message. (Mutants 7, 8.)
   - id: SE-M3
     text: With "prefix" set to ctrl+a, Ctrl+A starts a t-rex command, and Ctrl+B goes to the program. (Mutants 9, 10.)
 must_not:
