@@ -47,3 +47,19 @@ So: windows and zoom must work. Copy and paste must work, and they are on withou
 Mock-up (2026-12-21): `docs/assets/2026-12-21-trex-copy-windows-zoom-mockup.html`, also at https://claude.ai/artifact/4UkyaY2n12MFJ28ZQ9Y2hC (private). Edit the file first, then the page. The operator tries it
 (2026-12-21): "mouse copy works" (also a block); "linewise, and blockwise all work", so `v` = running text and `V` = block stay as in the mock-up; "can we add ctrl-a+tab to navigate tabs?": prefix `Tab` = next window, `Shift+Tab` = the one before; "can we have ctrl-a n, p to go to next windows, and previous windows?": prefix `n` and `p`, as in the mock-up (in tmux today `Tab` = last window). Copy mode must be easy to see: the operator
 did not notice that it was on. So the pane gets a yellow border and `COPY MODE  line 5 of 6` in it. Choices in it that the operator did not make: prefix `1`-`9`, `n`, `p`, `c` for windows; prefix `z` for zoom; `v` selects running text, not whole lines.
+
+## Keys in copy mode (operator, 2026-12-21, while trying the mock-up)
+
+"now ctrl-a + ] works for copy. probably can allow y, and enter to copy text. also can add vi linewise motions like f,F for searching, w,W,b,B move word wise back and forth"; then "and / for regex search". In the mock-up now:
+
+| Keys | What they do |
+|---|---|
+| `y` or `Enter` | copy the selection, keep line breaks; `Y`: one line |
+| `w` `W` `b` `B` (and `e` `E`) | by words; capital letters: only spaces end a word |
+| `f` `F` and a letter; `;` and `,` | to that letter on the line, forward or back; again, or the other way |
+| `/` and `?`, then `Enter` | search with a regular expression, down or up; all matches are marked; goes round at the end |
+| `n` `N` | next match, or the other way |
+| `h` `j` `k` `l`, arrows, `0` `$`, `g` `G`, `Ctrl+U` `Ctrl+D` | move |
+
+To decide in the spec, not by the operator: small letters in a pattern find capital letters too; a long line that fills more rows is searched as one line; the search runs over the whole scrollback, so the
+pattern engine must have linear time (the `regex` crate is a new dependency: check with `cargo deny`), and the pattern has a length limit.
