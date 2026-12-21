@@ -8,6 +8,7 @@
 - Approval source: "Repo docs only (Recommended)" — the tool counts approval lines in `docs/` and **never opens** Claude chat transcripts (`~/.claude/projects/`).
 - Run and post: "Make target, monthly Slack (Recommended)" — `make process-size` at any time; on the 1st of each month a LaunchAgent on m4 runs it, saves the report under `docs/process/size/`, and posts a short summary to Slack.
 **Worker:** Luna (`gpt-6-luna`); **Verifier:** Claude
+**Child of the exception plan:** A of two. Child B (enforced shared-budget limits: m4 heavy-job lock, GitHub floor for every `gh` caller) added by the operator, 2026-12-20: "can we combine this with the previous request?". Rider for A, folded in with Neon's findings: the tool reads `gh api rate_limit` first and stops with "GitHub budget low" (exit 3, no report) when core remaining is below 1000.
 
 ## Why
 

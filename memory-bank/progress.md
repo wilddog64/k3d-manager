@@ -441,3 +441,4 @@
 - 2026-12-20 t-rex A2a: Claude on m4 — all suites pass, attach 11/11 (second-client 5/5), cargo deny ok, 9/9 spec mutants red (M4b hung, not failed). Two test defects: each attach run leaks 9 `t-rex serve` processes; no deadline on waits. Luna resume 5 (tests/attach.rs only). Claude stopped 83 + 109 own leftover processes by path.
 - 2026-12-20 ideas row: monthly process-size check (operator "yes, please").
 - 2026-12-20 Exception plan process-size-check (operator: implement now, not at next groom): policy answers recorded (separate tool; repo docs only; make target + monthly Slack); spec written; Neon review next.
+- 2026-12-20 Exception plan extended (operator: "can we combine this with the previous request?"): child B = enforced shared-budget limits (m4 heavy-job lock, GitHub floor for gh callers); child A gets a GitHub floor rider.
