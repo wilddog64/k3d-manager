@@ -510,3 +510,4 @@
 - 2026-12-21 04:42 Picking a day by click works on the demo server (operator's screenshot, 2026-01-12); earlier clicks were probably on the date axis. The loading bug stays open (local copy only). Asked the operator about the fix.
 - 2026-12-21 04:58 Click fix spec written (loading + turnover bars + date axis; operator: "Correct both"). Prototype on the local copy: 10 of 10 places at 1400 and 400 px, slow query too. Waits for intents CL-E1, CL-E2.
 - 2026-12-21 05:02 Intents CL-E1, CL-E2 approved ("Approve both"); click fix goes to Luna (slug tsd-chart-click-luna).
+- 2026-12-21 05:03 Luna started on the click fix (`tsd-chart-click-luna`, gpt-6-luna). Its log says `approval: never`: first half of DS-E2 seen on a real dispatch; the refused Docker command is still to be shown.
