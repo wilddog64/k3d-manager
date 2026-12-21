@@ -500,3 +500,4 @@
 - 2026-12-20 21:40 k3d-manager CI green on eaf29d6f, all 7 checks (includes the dispatch security fix).
 - 2026-12-20 22:35 tw-stock live turnover checked after the close: live 724,996,261,440 = official 724,996 million (5-second table); the daily table has no row yet. Official close 39,520.69 for OC-E2; the exchange's own page still showed 39,558.63 at 13:34, before the closing auction result arrived.
 - 2026-12-20 22:50 Shared-budget spec (child B) rev 2: facts read again, land's second gate and other repositories added; Neon blind review `review-shared-budget-neon` started. Dependabot alert 21 (`glob`, medium, development only) added to the 12-27 list.
+- 2026-12-20 23:05 CI green on 4c1ee519 (7 checks). Neon on the shared-budget spec: NOT READY (10 blocking; main ones checked in the code by Claude). Split into four parts; part 1 (test lock) written in full, second Neon review `review-test-lock-neon` started.
