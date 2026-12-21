@@ -1,3 +1,4 @@
+- 2026-12-21 11:45 PST — session handoff written; previous section archived in `memory-bank/archive/activeContext-2026-12-21.md`. t-rex settings LANDED t-rex@0ccac40e, pushed, offline_tested (SE-E3 open).
 - 2026-12-20 19:18 PST — session handoff written; previous sections archived in `memory-bank/archive/activeContext-2026-12-20.md`.
 - 2026-12-20 ~19:17 PST — tw-stock child Q LANDED tw-stock-demo@4913b019: 296 tests plus 33 database tests pass, 12 planted faults red; three database tests corrected by Claude. Live check QV-E2 after the next demo update (operator). Child P (page) dispatched to Luna.
 - 2026-12-20 ~19:06 PST — tw-stock child Q round 1 checked by Claude: not landed. Cleanup fault counted against the price loader, a lower reading refreshed its time, weak tests, one database test red. Correction round 2 sent to Luna (`tsd-live-turnover-luna-2`).
