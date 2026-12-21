@@ -5,7 +5,9 @@
 **Introduced by:** pre-existing (`_dispatch_instruction_files`, `bin/k3dm-codex-dispatch:1006-1021`, never listed these paths)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-21
+**Waiting on:** dispatch — since 2026-12-21 (after `dispatch-project-spec-luna` lands, same file)
+**Intent approved:** operator, 2026-12-21
+**Intent approval words:** "Approve both (Recommended)" (question card "Clear language (ASD-STE100)" with IG-E1 and IG-E2 as line lists, 2026-12-21; the intent text below is the text on that card)
 **Prior art:** docs/bugs/2026-11-08-dispatch-land-allow-out-of-scope-lands-instruction-file-changes.md (exact-slug and filename search; `make find-similar-docs` unavailable: Keychain locked over ssh) — read: same guard, it added the guard for `AGENTS.md`/`CLAUDE.md`/`.claude/` and does not name `memory-bank/` or `rules.md`; new gap. Also read: `2026-11-22-dispatch-instruction-check-unstaged-tracked-edit-untested.md`, `2026-11-22-dispatch-land-instruction-check-uses-dispatch-base-after-rebase.md` (other gaps of the same guard)
 **Found by:** Claude, 2026-12-21, mapping an attacker skill pack's "LLM security: memory and context poisoning" step against our own setup (read-only peek, nothing installed)
 
@@ -112,12 +114,12 @@ evidence:
   - id: IG-E1
     proves: [IG-M1, IG-M2, IG-M3, IG-M4, IG-N1, IG-N2, IG-N3]
     mode: offline
-    intent: "Tests on m4: A worker changes a memory-bank file, the rules file or a start script. Land stops the change. Land also stops it when the file has a new name or unusual letters in its name. With the flag, the change comes in. A file with a similar name comes in without the flag."
+    intent: "Tests on m4: A worker changes one of these files. Land stops the change. Land stops it with a new name too. With the flag, the change comes in. A file with a similar name comes in."
     command: bats scripts/tests/bin/codex_dispatch_scope.bats scripts/tests/bin/codex_dispatch_cross_repo.bats
   - id: IG-E2
     proves: [IG-M1]
     mode: live
-    intent: "After the fix lands, I watch the next real land. It works as before. No memory-bank file, rules file or start script comes in without the flag."
+    intent: "I watch the next real land. It works as before. No such file comes in without the flag."
 interface:
   - "bin/k3dm-codex-dispatch land --allow-instruction-files (unchanged)"
 ```
