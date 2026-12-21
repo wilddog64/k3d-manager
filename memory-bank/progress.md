@@ -573,3 +573,6 @@
 - 2026-12-21 08:22 Neon: A2b-1 and A2b-2 READY WITH FIXES; all findings in rev 2; reviews saved in docs/reviews. Next: intents to the operator, then Luna `trex-layout-luna`.
 - 2026-12-21 08:23 t-rex A2b-1: LA-E1, LA-E2 approved; Luna `trex-layout-luna` started.
 - 2026-12-21 08:26 t-rex A2b-1 runs (Luna `trex-layout-luna`, gpt-6-luna). A2b-2: SP-E1 to SP-E4 approved; Luna starts after A2b-1 lands.
+- 2026-12-21 08:28 t-rex A2b-1: Luna's first pass incomplete (4 of 13 tests; two bugs found in review: neighbour overlap, focus after remove); sent back.
+- 2026-12-21 08:32 agy quota: Luna's first pass sent back: 4 strange answers crash the exporter (list id, 400-digit number, deep JSON, too long after the end), proven; several spec tests missing or empty.
+- 2026-12-21 08:37 t-rex A2b-1 LANDED t-rex@a9492718, pushed, offline_tested (260 tests, 10/10 mutants). A2b-2: Luna `trex-split-luna` starts.

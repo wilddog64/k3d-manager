@@ -1,6 +1,6 @@
 # t-rex v0.0.2 child A2b-1: the server keeps the layout of the panes (rev 2)
 
-**Status:** OPEN — rev 2, 2026-12-21 (Claude); Neon's blind review of rev 1 (READY WITH FIXES, 4 blocking) folded in; with Luna (`trex-layout-luna`)
+**Status:** LANDED — t-rex@a9492718, 2026-12-21, offline_tested (LA-E1, LA-E2 passed: 260 tests, 10 of 10 mutants red); rev 2, 2026-12-21 (Claude); Neon's blind review of rev 1 (READY WITH FIXES, 4 blocking) folded in; built by Luna (`trex-layout-luna`)
 **Intent approved:** operator, 2026-12-21
 **Intent approval words:** "Approve both (Recommended)" (question card that listed LA-E1 and LA-E2 in full, 2026-12-21)
 **Parent:** [`t-rex-v0.0.2-child-a2b-split-focus-close.md`](t-rex-v0.0.2-child-a2b-split-focus-close.md) (operator's answers and approved mock-up)
@@ -43,7 +43,8 @@ layout a client sent and gives it back. No client uses it yet (A2b-2 does).
      `width * percent / 100`, `b` the rest; `Below` the same with the height. For each split whose own side is 2 or more, both parts get
      at least 1; a side of 1 or 0 can give a part of 0. No gap, no overlap: the parts fill the area. Calculate in `u32`
      (`u16` overflows from a width of 729 at 90 percent).
-   - `can_split(&self, area, pane, dir) -> bool`: `Right` needs a width of at least 24 and a height of at least 5,
+   - `can_split(&self, area, pane, dir) -> bool`, measured on the place of `pane` in `area`, not on the whole area
+     (corrected by Claude at verification): `Right` needs a width of at least 24 and a height of at least 5,
      `Below` a height of at least 10 and a width of at least 12 (each new box then has at least 10 columns and 3 rows
      inside its border). Also `false` at 64 panes.
    - `split(&mut self, pane, dir, new)`: the leaf becomes a 50 percent split, `a` the old pane, `b` the new one; focus
