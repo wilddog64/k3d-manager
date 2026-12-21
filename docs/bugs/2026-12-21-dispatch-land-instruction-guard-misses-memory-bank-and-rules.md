@@ -112,12 +112,12 @@ evidence:
   - id: IG-E1
     proves: [IG-M1, IG-M2, IG-M3, IG-M4, IG-N1, IG-N2, IG-N3]
     mode: offline
-    intent: Tests show that a worker's change to the memory-bank files, the rules file or the scripts that run at every session start is refused at landing unless the instruction flag is given, also when the file is renamed or has unusual characters in its name, that the flag still lets it land, and that files with similar names are not refused.
+    intent: "Tests on m4: A worker changes a memory-bank file, the rules file or a start script. Land stops the change. Land also stops it when the file has a new name or unusual letters in its name. With the flag, the change comes in. A file with a similar name comes in without the flag."
     command: bats scripts/tests/bin/codex_dispatch_scope.bats scripts/tests/bin/codex_dispatch_cross_repo.bats
   - id: IG-E2
     proves: [IG-M1]
     mode: live
-    intent: On the next real landing, I check that it works as before, and that nothing in the memory-bank, the rules file or the session-start scripts came in without the flag.
+    intent: "After the fix lands, I watch the next real land. It works as before. No memory-bank file, rules file or start script comes in without the flag."
 interface:
   - "bin/k3dm-codex-dispatch land --allow-instruction-files (unchanged)"
 ```
