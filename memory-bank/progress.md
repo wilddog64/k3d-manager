@@ -570,3 +570,4 @@
 - 2026-12-21 08:15 t-rex A2b split into A2b-1 layout, A2b-2 split and move, A2b-3 close and settings, A2b-4 current folder and vim; specs A2b-1 and A2b-2 rev 1 written, go to Neon.
 - 2026-12-21 08:16 CI green on 9c682d38. Neon reviews of t-rex A2b-1 and A2b-2 started (`review-trex-a2b1-neon`, `review-trex-a2b2-neon`).
 - 2026-12-21 08:18 t-rex: operator wants copy with an option to keep or remove newlines; added to child B2 of v0.0.2; default: `y` keeps the lines, Shift+Y joins them ("Three lines (Recommended)").
+- 2026-12-21 08:22 Neon: A2b-1 and A2b-2 READY WITH FIXES; all findings in rev 2; reviews saved in docs/reviews. Next: intents to the operator, then Luna `trex-layout-luna`.

@@ -1,11 +1,12 @@
-# t-rex v0.0.2 child A2b-2: show, split and move between panes in `t-rex attach` (rev 1)
+# t-rex v0.0.2 child A2b-2: show, split and move between panes in `t-rex attach` (rev 2)
 
-**Status:** DRAFT — rev 1, 2026-12-21 (Claude); waits for Neon's blind review, then intents SP-E1 to SP-E4
+**Status:** DRAFT — rev 2, 2026-12-21 (Claude); Neon's blind review of rev 1 (READY WITH FIXES, 7 blocking) folded in; waits for intents SP-E1 to SP-E4, and for A2b-1 to land
 **Parent:** [`t-rex-v0.0.2-child-a2b-split-focus-close.md`](t-rex-v0.0.2-child-a2b-split-focus-close.md); the approved
 mock-up is `docs/assets/2026-12-21-trex-split-panes-mockup.html` (operator, 2026-12-21: "Yes, build it (Recommended)")
 **Depends on:** A2b-1 landed ([`t-rex-v0.0.2-child-a2b1-layout.md`](t-rex-v0.0.2-child-a2b1-layout.md))
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`; the worker leaves its changes uncommitted
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project t-rex --branch v0.0.2`; **Verifier:** Claude
+**Scope:** three behaviours (show, split, move). Drawing only after a change comes with the input thread that `alone` needs.
 **Risk:** medium: keys that went to the shell now move the focus; input must never reach the wrong pane
 
 ## Goal
@@ -25,18 +26,21 @@ keys first (A2b-4); other sizes than half; other prefix, bracketed paste, applic
 - `src/client/attach.rs:324-349` handles the prefix itself; `src/client/keys.rs:27` `PrefixState` does the same and is
   used only by its own test.
 - `src/client/widget.rs:47` `PaneWidget` clips to its area and draws the cursor of its pane in reverse.
-- The server pushes `resync` for a new living pane to a subscribed client, and the client answers with `snapshot`
-  (`docs/ui-protocol.md`). `pane_exited` of a pane comes after its `pane_created`. Errors of `new_pane` carry
+- A new pane starts as synced: the server pushes `rows` for it (`src/server/session.rs:1441-1473`). `resync` comes on
+  `subscribe` for living panes and after `resize` (`:914-916`); the client answers with `snapshot`. `pane_exited` of a pane comes after its `pane_created`. Errors of `new_pane` carry
   `"re":"new_pane"`.
 - crossterm 0.29.0 `src/event/sys/unix/parse.rs:92-109`: `0x7f` is Backspace, `0x08` is Ctrl+H, `\r` is Enter, and `\n`
   in raw mode is Ctrl+J. So a pasted line feed looks like the key Ctrl+J.
-- `src/server/session.rs:1641`: a client may ask `snapshot` for many panes; the server's queue holds 16 frames, so the
+- `src/server/session.rs:27`, `:1746`: a client may ask `snapshot` for many panes; the server's queue holds 16 frames, so the
   client must read while it asks.
+
+- `src/client/attach.rs:301-308` sets, shows or hides the cursor outside `terminal.draw`, so bytes go out on every turn.
+- `event::read()` gives an error when the terminal is closed (`tests/attach.rs:486` expects exit 128 from the watcher).
 
 ## Change
 
-1. **Keys** (`src/client/keys.rs`). `PrefixState` becomes `Keys` with one method
-   `next(&mut self, k: KeyEvent, panes: usize, alone: bool) -> Action`; `attach.rs` uses it and has no prefix logic.
+1. **Keys** (`src/client/keys.rs`). `PrefixState` becomes `Keys` with `prefix(&self) -> bool`
+   (the prefix was pressed; for the status row) and `next(&mut self, k: KeyEvent, panes: usize, alone: bool) -> Action`; `attach.rs` uses it and has no prefix logic.
    `Action` is `Send(Vec<u8>)`, `Split(dir)`, `Move(way)`, `Detach` or `Nothing`.
    After the prefix (Ctrl+B): `|` or `%` → `Split(Right)`; `-` or `"` → `Split(Below)`; arrow, or `h j k l` without Ctrl →
    `Move`; Ctrl+H, J, K, L → `Send` of that byte (`0x08`, `0x0a`, `0x0b`, `0x0c`); Ctrl+B → `Send([2])`; `d` → `Detach`;
@@ -45,27 +49,31 @@ keys first (A2b-4); other sizes than half; other prefix, bracketed paste, applic
    keys as today.
 2. **Input thread.** One thread calls `event::read()`, then takes every event that is ready (`event::poll(ZERO)`), and
    sends them as one batch to the same channel the server frames use. The main loop waits on that channel for at most
-   100 ms (the stop flags are checked at least that often). `alone` is true when the batch has exactly one key event: a
-   paste never moves the focus, because its keys arrive together. The watcher thread of A2a stays.
-3. **Start.** After `list`: `Layout::reconcile(saved, living)`. Nobody lives: `new_pane` as today, then a layout with that
+   100 ms (the stop flags are checked at least that often). `alone` is true when the batch has exactly one key event **and** the
+   batch before it ended at least 20 ms earlier or was itself a single move key (a held key repeats faster). So a paste
+   does not move the focus: its keys arrive together. On an error from `read` or `poll` the thread ends and sends
+   nothing; the watcher ends the client with 128 as today. The watcher thread of A2a stays.
+3. **Start.** After `list`: `Layout::reconcile(saved, living)`. Nobody lives: `new_pane` as today but with the size of the pane area, then a layout with that
    pane. The thread that reads the server starts **before** the client asks for pictures. Then `subscribe`, one
    `snapshot` for each pane, `resize` for each pane whose size differs, and `set_layout`.
    A saved layout that does not parse counts as none.
 4. **Drawing.** The bottom row is the status row; the rest is the pane area (a terminal with 1 row has no status row).
    One pane: no border, it fills the pane area. More: each pane has a one-cell box, green for the pane with the focus,
-   grey for the others; the pane's size is the inside of its box. A box smaller than 3x3 shows nothing, and its pane gets
+   grey for the others; the pane's size is the inside of its box. The cursor is set with `Frame::set_cursor_position` inside `terminal.draw`; no
+   cursor call stays outside it. A box smaller than 3x3 shows nothing and no cursor, and its pane gets
    no `resize`. Only the pane with the focus shows a cursor (the real cursor at its place, and the reverse cell); so
    `PaneWidget` gets a second field that says if the cursor is drawn.
-   Status row: `t-rex   N panes` (`1 pane`); after the prefix `Ctrl+B: press the next key`; a notice in red for 3 s.
+   Status row: `t-rex   N panes` (`1 pane`); after the prefix `Ctrl+B: press the next key`; a notice in red for 3 s. The prefix text comes before a notice.
    Cell text goes through `safe_cell` as today; no text from a pane is in the status row.
-5. **Draw only after a change:** a frame for a shown pane, a batch of input that changed something on the screen, a new
+5. **Draw only after a change:** a last `screen` part or `rows` for a shown pane, a pane that came or ended, the prefix, a batch of input that changed something on the screen, a new
    terminal size, a notice that starts or ends. Otherwise no `terminal.draw`.
-6. **Split.** `can_split` false: notice `no room for another pane`. Else `new_pane` with the inside size of the new box,
+6. **Split.** `can_split` false: notice `no room to split`. Else `new_pane` with the inside size of the new box,
    the same `env` pairs, and `cwd` the folder where `t-rex attach` was started. One split at a time: until the answer,
    further `Split` keys do nothing. Keys typed before the answer go to the pane that has the focus now. On
    `pane_created`: `split` in the layout with the pane that had the focus **when the key was pressed** (if it is gone: `reconcile`), focus to
-   the new pane, `resize` for each pane whose size changed, `set_layout`. On an error with `"re":"new_pane"`: the notice,
-   nothing else changes.
+   the new pane, `snapshot` for the new pane, `resize` for each pane whose size changed, `set_layout`. On an error with
+   `"re":"new_pane"`: the notice, and split keys work again; nothing else changes. A `resync` for any pane in the layout
+   is answered with `snapshot` for that pane.
 7. **Move.** `neighbour`; `None`: nothing. Else the focus changes and `set_layout` is sent.
 8. **A pane ends.** More than one pane: `remove` it, `resize` the others, `set_layout`, notice `pane exited (code N)` or
    `(signal N)`. The last one: as today (restore, message, exit 0). A `pane_exited` for a pane that is not in the layout
@@ -94,9 +102,10 @@ writes keys that must be single with a pause of 50 ms or more between them):
    the right one; each text is only inside its own box; and a second connection after detach reads the two panes.
 7. `ctrl_l_moves_with_two_panes_and_reaches_the_shell_with_one` — with one pane, `cat -v` started in it prints `^L`;
    with two panes the focus moves and `^L` is not printed; prefix then Ctrl+L prints `^L`.
-8. `pasted_line_feeds_stay_in_the_pane` — two panes, focus left (a right neighbour and one below exist); one write of
-   `cat -v` input `a\nb\x0cc\n`: all of it is in the left pane, the focus did not move.
-9. `positions_survive_detach` — three panes, focus on the second; detach; attach again: the same boxes, the same green
+8. `pasted_line_feeds_stay_in_the_pane` — three panes (`|`, Ctrl+H, prefix `-`, Ctrl+K), focus top left, so
+   a neighbour below **and** one at the right exist; one write of
+   `cat -v` input `a\nb\x0cc\n`: all of it is in the top left pane, the focus did not move.
+9. `positions_survive_detach` — three panes made with `|` and `-`, focus on the second; detach; attach again: the same boxes, the same green
    box, the same text.
 10. `pane_exit_gives_its_place_away` — `exit 3` in one of two: the other fills the area, notice `code 3`; `exit` in the
     last one: `t-rex: pane exited (code 0)`, exit 0, terminal restored.
@@ -104,17 +113,19 @@ writes keys that must be single with a pause of 50 ms or more between them):
     new terminal size, and after the other pane ended.
 12. `no_room_for_a_split` — 20x8 terminal: the notice, one pane.
 13. `new_pane_starts_in_the_start_folder` — `cd /` in the first pane, split, `pwd` in the new one is the folder where
-    attach was started.
-14. `idle_client_does_not_draw` — two idle panes: after the picture is complete, no byte is written to the pty for 2 s;
-    then `echo hi` shows again (control).
-15. `old_position_with_a_pane_that_ended_while_detached` — detach, end one pane over a second connection, attach: the
+    attach was started (its own temporary folder, compared after `canonicalize`: `/tmp` is a link on macOS).
+14. `idle_client_does_not_draw` — first with one idle pane, then again after a split: when the prompt shows and 300 ms
+    passed without a byte, no byte is written to the pty for 2 s; then `echo hi` shows (control). The first half is red on
+    `e78e1e1`.
+15. `old_position_with_a_pane_that_ended_while_detached` — detach, end one pane with `close_pane` over a raw socket, attach: the
     others are shown, no empty box.
 
 ## Mutants (Claude, one at a time, each must turn a test red)
 
 1. `alone` always true. 2. Move also with one pane. 3. Input goes to the pane with the smallest number. 4. `set_layout`
 not sent after a split; and after a move. 5. `resize` with the outside of the box. 6. Draw on every turn of the loop. 7.
-`pane_exited` of any pane ends the client. 8. `cwd` not sent. 9. Prefix then Ctrl+L moves.
+`pane_exited` of any pane ends the client. 8. `cwd` not sent. 9. Prefix then Ctrl+L moves. 10. The cursor calls
+outside `terminal.draw` stay.
 
 ## Files
 
@@ -193,3 +204,9 @@ evidence:
 interface:
   - "t-rex attach"
 ```
+
+## Review history
+
+- rev 1 → rev 2 (Neon, 2026-12-21, READY WITH FIXES, 7 blocking, all taken over):
+  `docs/reviews/2026-12-21-t-rex-v0.0.2-a2b2-rev1-neon.md`. Added by Claude: the 20 ms rule for `alone`, because a long
+  paste can arrive in several pieces.
