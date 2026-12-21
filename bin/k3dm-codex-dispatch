@@ -10,6 +10,8 @@ _dispatch_repo_root="$(git rev-parse --show-toplevel 2>/dev/null || true)"
 source "${_dispatch_script_dir}/../scripts/lib/system.sh"
 _dispatch_worktree_root="${K3DM_WORKTREE_ROOT:-${HOME}/.local/share/k3d-manager/worktrees}"
 _dispatch_event_repo="k3d-manager"
+_dispatch_spec_tmp=""
+trap '[[ -z "$_dispatch_spec_tmp" ]] || rm -f -- "$_dispatch_spec_tmp"' EXIT
 
 _dispatch_project_field() {
   local wanted="$1" field="$2" file="${K3DM_PROJECTS_LIST:-$_dispatch_script_dir/../scripts/etc/projects.list}"
@@ -491,7 +493,7 @@ _dispatch_error() { echo "[codex-dispatch] ERROR: $*" >&2; exit 2; }
 _dispatch_usage() {
   cat <<'EOF'
 Usage:
-  bin/k3dm-codex-dispatch start --spec PATH [--project NAME] [--version vX.Y.Z] [--slug SLUG] [--agent codex|agy] [--model ID] [--coordinator VENDOR/MODEL] [--primary-coordinator VENDOR/MODEL] [--network] [--repo PATH --branch NAME] [--allow-overlap REASON]
+  bin/k3dm-codex-dispatch start --spec PATH|PROJECT:PATH [--project NAME] [--version vX.Y.Z] [--slug SLUG] [--agent codex|agy] [--model ID] [--coordinator VENDOR/MODEL] [--primary-coordinator VENDOR/MODEL] [--network] [--repo PATH --branch NAME] [--allow-overlap REASON]
   bin/k3dm-codex-dispatch status [SLUG]
   bin/k3dm-codex-dispatch stalled [--live]
   bin/k3dm-codex-dispatch open [--version vX.Y.Z] [--project NAME] [--count | --json]
@@ -965,6 +967,7 @@ _dispatch_change_stats() {
 
 _dispatch_scope_verdict() {
   local worktree="$1" spec="$2" rel="$3" allow="$4" path pattern in_scope=1 matched base from
+  [[ "$spec" != *:* ]] || spec="${spec#*:}"
   local -a patterns=()
   if [[ ! -f "$worktree.run/base" ]]; then
     echo "scope: unknown (no recorded base)"
@@ -1059,7 +1062,7 @@ _dispatch_network_task_running() {
 }
 
 _dispatch_start() {
-  local spec="" slug="" parent="" role="" overlap_reason="" overlap_json="" overlap_set=0 network=0 rel version head remote spec_base worktree run state_dir arg network_slug agent=codex model="" model_source=inherited available_models repo="" target="" repo_name="" task_repo manager_git task_git project="" explicit_version="" project_scheme="" project_path="" coordinator="" coordinator_vendor="" coordinator_model="" coordinator_source=declared primary_coordinator="" primary_vendor=unknown primary_model=unknown primary_source="" primary_identity_json
+  local spec="" project_spec=0 requested_project="" spec_path="" spec_file="" project_commit="" project_blob="" tree_line="" checkout_spec="" checkout_blob="" recorded_spec="" slug="" parent="" role="" overlap_reason="" overlap_json="" overlap_set=0 network=0 rel version head remote spec_base worktree run state_dir arg network_slug agent=codex model="" model_source=inherited available_models repo="" target="" repo_name="" task_repo manager_git task_git project="" explicit_version="" project_scheme="" project_path="" coordinator="" coordinator_vendor="" coordinator_model="" coordinator_source=declared primary_coordinator="" primary_vendor=unknown primary_model=unknown primary_source="" primary_identity_json
   while (($#)); do
     case "$1" in
       --spec) (($# >= 2)) || _dispatch_error "--spec requires a path"; spec="$2"; shift 2 ;;
@@ -1082,6 +1085,14 @@ _dispatch_start() {
     esac
   done
   [[ -n "$spec" ]] || _dispatch_error "start requires --spec PATH"
+  project_spec=0
+  if [[ "$spec" == *:* ]]; then
+    requested_project="${spec%%:*}"; spec_path="${spec#*:}"
+    [[ -n "$project" && "$project" != k3d-manager && "$requested_project" != k3d-manager ]] || _dispatch_error "--spec PROJECT:PATH requires --project PROJECT (not k3d-manager)"
+    [[ "$requested_project" == "$project" ]] || _dispatch_error "--spec project '$requested_project' differs from --project '$project'"
+    [[ "$spec_path" =~ ^docs/(plans|bugs)/[A-Za-z0-9_-][A-Za-z0-9._-]*\.md$ ]] || _dispatch_error "--spec path must be docs/plans/NAME.md or docs/bugs/NAME.md: $spec_path"
+    spec="$spec_path"; project_spec=1
+  fi
   if [[ -n "$project" ]]; then
     project_path="$(_dispatch_project_field "$project" path)" || { local known_projects; known_projects="$( _dispatch_project_names | paste -sd ' ,' -)"; _dispatch_error "unknown or invalid project '$project'; known projects: $known_projects"; }
     project_scheme="$(_dispatch_project_field "$project" scheme)" || _dispatch_error "invalid project registry"
@@ -1137,6 +1148,22 @@ _dispatch_start() {
     repo_name="$(git -C "$task_repo" remote get-url origin | sed -E 's#/*\.git$##; s#^.*/##; s#^([^:]+):##')"
     [[ "$repo_name" =~ ^[A-Za-z0-9._-]{1,64}$ ]] || _dispatch_error "origin repository name is invalid"
     git -C "$task_repo" fetch origin "+$target:refs/remotes/origin/$target" >/dev/null 2>&1 || _dispatch_error "branch does not exist on origin: $target"
+    if (( project_spec )); then
+      project_commit="$(git -C "$task_repo" rev-parse "refs/remotes/origin/$target^{commit}")"
+      tree_line="$(git -C "$task_repo" ls-tree --full-tree "$project_commit" -- "$spec")"
+      [[ "$tree_line" =~ ^100644[[:space:]]blob[[:space:]]([0-9a-f]+)[[:space:]]"${spec}"$ ]] || _dispatch_error "spec is not a normal file on origin/$target: $spec"
+      project_blob="${BASH_REMATCH[1]}"
+      checkout_spec="$task_repo/$spec"
+      if [[ -e "$checkout_spec" || -L "$checkout_spec" ]]; then
+        [[ -f "$checkout_spec" && ! -L "$checkout_spec" ]] || _dispatch_error "spec in the project checkout differs from origin/$target; commit and push it"
+        checkout_blob="$(git -C "$task_repo" hash-object -- "$spec")"
+        [[ "$checkout_blob" == "$project_blob" ]] || _dispatch_error "spec in the project checkout differs from origin/$target; commit and push it"
+      fi
+      _dispatch_spec_tmp="$(mktemp "${TMPDIR:-/tmp}/k3dm-spec.XXXXXX")"
+      chmod 600 "$_dispatch_spec_tmp"
+      git -C "$task_repo" cat-file blob "$project_blob" >"$_dispatch_spec_tmp"
+      spec_file="$_dispatch_spec_tmp"
+    fi
   else
     repo_name=k3d-manager; target=""
   fi
@@ -1159,43 +1186,49 @@ _dispatch_start() {
       latest_tag="$(git -C "$task_repo" ls-remote --tags --refs origin 'v*' | awk -F/ '{print $NF}' | sort -V | tail -n 1)"
       if [[ -n "$latest_tag" && "$latest_tag" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
         patch_number="${BASH_REMATCH[3]}"
-        version="v${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((10#$patch_number + 1))"
+        version="v${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((10#${patch_number} + 1))"
       else version=v0.0.1; fi
     else version="$(_dispatch_project_field "$project" branch)"; fi
   fi
-  [[ -f "$_dispatch_repo_root/$spec" ]] || _dispatch_error "spec does not exist: $spec"
+  (( project_spec )) || { [[ -f "$_dispatch_repo_root/$spec" ]] || _dispatch_error "spec does not exist: $spec"; spec_file="$_dispatch_repo_root/$spec"; }
   local spec_intent_output spec_intent_rc
-  if spec_intent_output="$(python3 "$_dispatch_script_dir/../scripts/lib/spec_intent.py" "$_dispatch_repo_root/$spec" 2>&1)"; then
+  recorded_spec="$spec"; (( project_spec == 0 )) || recorded_spec="$project:$spec"
+  if spec_intent_output="$(python3 "$_dispatch_script_dir/../scripts/lib/spec_intent.py" "$spec_file" 2>&1)"; then
     :
   else
     spec_intent_rc=$?
     if (( spec_intent_rc == 1 )); then
+      spec_intent_output="${spec_intent_output//"$spec_file"/$recorded_spec}"
       _dispatch_error "refused: ${spec_intent_output}"
     fi
+    spec_intent_output="${spec_intent_output//"$spec_file"/$recorded_spec}"
     _dispatch_error "spec-intent checker failed (rc ${spec_intent_rc}): ${spec_intent_output}"
   fi
-  git -C "$_dispatch_repo_root" ls-files --error-unmatch -- "$spec" >/dev/null 2>&1 || _dispatch_error "spec is not tracked: $spec"
-  git -C "$_dispatch_repo_root" diff --quiet HEAD -- "$spec" || _dispatch_error "spec is changed: $spec"
-  git -C "$_dispatch_repo_root" fetch origin "+$rel:refs/remotes/origin/$rel" >/dev/null 2>&1 || _dispatch_error "could not fetch origin/$rel"
-  head="$(git -C "$_dispatch_repo_root" rev-parse HEAD)"; remote="$(git -C "$_dispatch_repo_root" rev-parse "origin/$rel")"
-  [[ "$head" == "$remote" ]] || _dispatch_error "HEAD is not pushed to origin/$rel"
-  _dispatch_spec_files <"$_dispatch_repo_root/$spec" | grep . >/dev/null || _dispatch_error "spec has no backticked path in its ## Files section"
+  if (( ! project_spec )); then
+    git -C "$_dispatch_repo_root" ls-files --error-unmatch -- "$spec" >/dev/null 2>&1 || _dispatch_error "spec is not tracked: $spec"
+    git -C "$_dispatch_repo_root" diff --quiet HEAD -- "$spec" || _dispatch_error "spec is changed: $spec"
+    git -C "$_dispatch_repo_root" fetch origin "+$rel:refs/remotes/origin/$rel" >/dev/null 2>&1 || _dispatch_error "could not fetch origin/$rel"
+    head="$(git -C "$_dispatch_repo_root" rev-parse HEAD)"; remote="$(git -C "$_dispatch_repo_root" rev-parse "origin/$rel")"
+    [[ "$head" == "$remote" ]] || _dispatch_error "HEAD is not pushed to origin/$rel"
+  else head="$project_commit"; fi
+  _dispatch_spec_files <"$spec_file" | grep . >/dev/null || _dispatch_error "spec has no backticked path in its ## Files section: $recorded_spec"
   spec_base="$(basename "$spec" .md)"
   [[ -n "$slug" ]] || slug="${spec_base#"${version}"-}"
   [[ "$slug" != "$spec_base" ]] || slug="$spec_base"
   [[ "$slug" =~ ^[A-Za-z0-9._-]+$ ]] || _dispatch_error "invalid slug: $slug"
   if [[ -z "$role" || "$role" == build ]]; then
     local overlap_output
-    overlap_output="$(python3 - "$spec" "$task_repo" "$target" "$repo_name" "$project" "$_dispatch_worktree_root" "$_dispatch_repo_root" "$overlap_reason" "$_dispatch_script_dir/../scripts/lib" <<'PYOVERLAP'
+    overlap_output="$(python3 - "$spec" "$task_repo" "$target" "$repo_name" "$project" "$_dispatch_worktree_root" "$_dispatch_repo_root" "$overlap_reason" "$_dispatch_script_dir/../scripts/lib" "$spec_file" "$project_spec" "$project_commit" <<'PYOVERLAP'
 import hashlib, json, subprocess, sys
 from pathlib import Path
 sys.path.insert(0, sys.argv[9])
 from dispatch_overlap import conflicts, open_build_tasks, spec_paths
 spec, task_repo, target, repo_name, project, root, manager, reason = sys.argv[1:9]
+spec_file, project_spec, project_commit = sys.argv[10], sys.argv[11]=='1', sys.argv[12]
 def git(repo, *args): return subprocess.run(['git','-C',repo,*args],check=True,text=True,stdout=subprocess.PIPE,stderr=subprocess.PIPE).stdout
 ref=target or git(task_repo,'symbolic-ref','--short','HEAD').strip()
-tracked=set(git(task_repo,'ls-tree','-r','--name-only',f'origin/{ref}').splitlines())
-new_paths=spec_paths(Path(manager,spec).read_text(encoding='utf-8'),tracked)
+tracked=set(git(task_repo,'ls-tree','-r','--name-only',project_commit if project_spec else f'origin/{ref}').splitlines())
+new_paths=spec_paths(Path(spec_file).read_text(encoding='utf-8'),tracked)
 ledger=Path(root,'ledger.jsonl'); rows=[json.loads(line) for line in ledger.read_text().splitlines() if line.strip()] if ledger.exists() else []
 tasks=[]
 for item in open_build_tasks(rows):
@@ -1248,8 +1281,8 @@ PYOVERLAP
   fi
   mkdir -p "$_dispatch_worktree_root/$version"
   if [[ -n "$repo" ]]; then
-    remote="$(git -C "$task_repo" rev-parse "origin/$target")"
-    git -C "$task_repo" worktree add -b "task/$version/$slug" "$worktree" "origin/$target" >/dev/null
+    remote="${project_commit:-$(git -C "$task_repo" rev-parse "origin/$target")}"
+    git -C "$task_repo" worktree add -b "task/$version/$slug" "$worktree" "$remote" >/dev/null
   else
     git -C "$task_repo" worktree add -b "task/$version/$slug" "$worktree" "origin/$rel" >/dev/null
   fi
@@ -1260,12 +1293,12 @@ PYOVERLAP
   fi
   [[ -z "$project" ]] || printf '%s\n' "$project" >"$run/project"
   printf '%s\n' "$remote" >"$run/base"
-  printf '%s\n' "$spec" >"$run/spec"
+  printf '%s\n' "$recorded_spec" >"$run/spec"
   if [[ -n "$repo" ]]; then
     printf '%s\n' "$task_repo" >"$run/repo"
     printf '%s\n' "$target" >"$run/target"
     printf '%s\n' "$head" >"$run/spec-base"
-    cp "$_dispatch_repo_root/$spec" "$run/spec.md"
+    cp "$spec_file" "$run/spec.md"
     shasum -a 256 "$run/spec.md" | awk '{print $1}' >"$run/spec-sha256"
     printf '%s\n' "$repo_name" >"$run/repo-name"
   else
@@ -1275,15 +1308,15 @@ PYOVERLAP
   fi
   _dispatch_event_repo="$repo_name"
   local spec_stats_json stats_args=()
-  spec_stats_json="$(python3 "${K3DM_DISPATCH_SPEC_STATS_BIN:-$_dispatch_script_dir/k3dm-dispatch-metrics}" --spec-stats "$_dispatch_repo_root/$spec" 2>/dev/null || true)"
+  spec_stats_json="$(python3 "${K3DM_DISPATCH_SPEC_STATS_BIN:-$_dispatch_script_dir/k3dm-dispatch-metrics}" --spec-stats "$spec_file" 2>/dev/null || true)"
   if ! jq -e 'type == "object"' <<<"$spec_stats_json" >/dev/null 2>&1; then spec_stats_json=null; fi
   stats_args=(--argjson spec_stats "$spec_stats_json")
   printf '%s\n' "$agent" >"$run/agent"
   printf '%s\n' "$model" >"$run/model"
   if [[ "$agent" == codex && -n "$model" ]]; then
-    _dispatch_ledger_event_best_effort start "$version" "$slug" --argjson network "$network" --argjson run 1 --arg spec "$spec" "${stats_args[@]}" --arg agent "$agent" --arg model "$model" --arg model_source "$model_source" --arg coordinator_vendor "$coordinator_vendor" --arg coordinator_model "$coordinator_model" --arg coordinator_source "$coordinator_source" --arg worker_vendor openai --arg worker_status "$([[ "$model_source" == inherited ]] && echo unverified || echo selected)" --arg parent "$parent" --arg role "$role" --argjson overlap_override "${overlap_json:-null}" 'if $parent=="" then . else .parent=$parent|.role=$role end|.network=$network|.run=$run|.spec=$spec|if $overlap_override != null then .overlap_override=$overlap_override else . end|if ($spec_stats|type)=="object" then .spec_stats=$spec_stats else . end|.agent=$agent|.model=$model|.model_source=$model_source|.worker_identity={vendor:$worker_vendor,model:$model,source:$model_source,status:$worker_status}|.coordinator_identity=(if $coordinator_vendor=="" then {vendor:"unknown",model:"unknown",source:"unreported",status:"unknown"} else {vendor:$coordinator_vendor,model:$coordinator_model,source:$coordinator_source,status:"declared"} end)'
+    _dispatch_ledger_event_best_effort start "$version" "$slug" --argjson network "$network" --argjson run 1 --arg spec "$recorded_spec" "${stats_args[@]}" --arg agent "$agent" --arg model "$model" --arg model_source "$model_source" --arg coordinator_vendor "$coordinator_vendor" --arg coordinator_model "$coordinator_model" --arg coordinator_source "$coordinator_source" --arg worker_vendor openai --arg worker_status "$([[ "$model_source" == inherited ]] && echo unverified || echo selected)" --arg parent "$parent" --arg role "$role" --argjson overlap_override "${overlap_json:-null}" 'if $parent=="" then . else .parent=$parent|.role=$role end|.network=$network|.run=$run|.spec=$spec|if $overlap_override != null then .overlap_override=$overlap_override else . end|if ($spec_stats|type)=="object" then .spec_stats=$spec_stats else . end|.agent=$agent|.model=$model|.model_source=$model_source|.worker_identity={vendor:$worker_vendor,model:$model,source:$model_source,status:$worker_status}|.coordinator_identity=(if $coordinator_vendor=="" then {vendor:"unknown",model:"unknown",source:"unreported",status:"unknown"} else {vendor:$coordinator_vendor,model:$coordinator_model,source:$coordinator_source,status:"declared"} end)'
   else
-    _dispatch_ledger_event_best_effort start "$version" "$slug" --argjson network "$network" --argjson run 1 --arg spec "$spec" "${stats_args[@]}" --arg agent "$agent" --argjson model "$( [[ -n "$model" ]] && jq -nc --arg m "$model" '$m' || echo null )" --arg model_source "$model_source" --arg coordinator_vendor "$coordinator_vendor" --arg coordinator_model "$coordinator_model" --arg coordinator_source "$coordinator_source" --arg worker_vendor "$([[ "$agent" == agy ]] && echo google || echo openai)" --arg worker_status "$([[ "$model_source" == inherited ]] && echo unverified || echo selected)" --arg parent "$parent" --arg role "$role" --argjson overlap_override "${overlap_json:-null}" 'if $parent=="" then . else .parent=$parent|.role=$role end|.network=$network|.run=$run|.spec=$spec|if $overlap_override != null then .overlap_override=$overlap_override else . end|if ($spec_stats|type)=="object" then .spec_stats=$spec_stats else . end|.agent=$agent|.model=$model|.model_source=$model_source|.worker_identity={vendor:$worker_vendor,model:(.model // "unknown"),source:$model_source,status:(if .model == null then "unknown" else $worker_status end)}|.coordinator_identity=(if $coordinator_vendor=="" then {vendor:"unknown",model:"unknown",source:"unreported",status:"unknown"} else {vendor:$coordinator_vendor,model:$coordinator_model,source:$coordinator_source,status:"declared"} end)'
+    _dispatch_ledger_event_best_effort start "$version" "$slug" --argjson network "$network" --argjson run 1 --arg spec "$recorded_spec" "${stats_args[@]}" --arg agent "$agent" --argjson model "$( [[ -n "$model" ]] && jq -nc --arg m "$model" '$m' || echo null )" --arg model_source "$model_source" --arg coordinator_vendor "$coordinator_vendor" --arg coordinator_model "$coordinator_model" --arg coordinator_source "$coordinator_source" --arg worker_vendor "$([[ "$agent" == agy ]] && echo google || echo openai)" --arg worker_status "$([[ "$model_source" == inherited ]] && echo unverified || echo selected)" --arg parent "$parent" --arg role "$role" --argjson overlap_override "${overlap_json:-null}" 'if $parent=="" then . else .parent=$parent|.role=$role end|.network=$network|.run=$run|.spec=$spec|if $overlap_override != null then .overlap_override=$overlap_override else . end|if ($spec_stats|type)=="object" then .spec_stats=$spec_stats else . end|.agent=$agent|.model=$model|.model_source=$model_source|.worker_identity={vendor:$worker_vendor,model:(.model // "unknown"),source:$model_source,status:(if .model == null then "unknown" else $worker_status end)}|.coordinator_identity=(if $coordinator_vendor=="" then {vendor:"unknown",model:"unknown",source:"unreported",status:"unknown"} else {vendor:$coordinator_vendor,model:$coordinator_model,source:$coordinator_source,status:"declared"} end)'
   fi
   _dispatch_ledger_event_best_effort primary_coordinator "$version" "$slug" --arg vendor "$primary_vendor" --arg model "$primary_model" --arg source "$primary_source" \
     '.primary_coordinator_identity={vendor:$vendor,model:$model,source:$source,status:(if $source=="unknown" then "unknown" elif $source=="runtime-reported" then "runtime_reported" else "declared" end)}'
@@ -1784,9 +1817,10 @@ _dispatch_mark_plan_landed() {
   slug="${slug%.run}"
   (( ${review_pending:-0} == 0 )) || return 0
   spec="$(<"$run/spec")"
-  [[ "$spec" == docs/plans/*.md && "${spec#docs/plans/}" != */* ]] || return 0
   role="$(jq -r --arg slug "$slug" --arg version "$version" 'select(.slug==$slug and .version==$version and (.event=="start" or .event=="link")) | .role // empty' "$_dispatch_worktree_root/ledger.jsonl" 2>/dev/null | tail -n 1)"
   [[ "$role" != review && "$role" != verify ]] || return 0
+  [[ "${spec#*:}" == docs/plans/*.md && "${spec#*:}" != docs/plans/*/* ]] || return 0
+  if [[ "$spec" == *:* ]]; then echo "land: plan status not updated (spec is in ${spec%%:*}); set it by hand"; return 0; fi
   spec_path="$_dispatch_repo_root/$spec"
   if ! git -C "$_dispatch_repo_root" ls-files --error-unmatch -- "$spec" >/dev/null 2>&1; then
     echo "land: plan status not updated (spec not tracked in $_dispatch_repo_root); set it by hand"

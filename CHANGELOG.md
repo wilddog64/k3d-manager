@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- Start dispatches from a private project repository using `--spec PROJECT:PATH`.
+
 ## [1.51.0] - 2026-12-20
 
 ### Security

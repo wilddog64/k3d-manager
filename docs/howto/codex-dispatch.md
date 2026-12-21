@@ -273,9 +273,17 @@ A repo that has its own releases is listed in `scripts/etc/projects.list`, one l
 version comes from the release branch) or `tag` (for example dirused: the latest `v*` tag plus one patch).
 
 ```bash
-bin/k3dm-codex-dispatch start --spec docs/plans/<file>.md --project dirused --branch <target-branch>
+bin/k3dm-codex-dispatch start --spec dirused:docs/plans/<file>.md --project dirused --branch <target-branch>
 bin/k3dm-codex-dispatch open --project dirused --count
 ```
+
+New task documents for a private project live in that project's own repository. Start one with its pushed branch revision:
+
+```bash
+bin/k3dm-codex-dispatch start --project tw-stock-demo --branch v0.0.21 --spec tw-stock-demo:docs/plans/<file>.md
+```
+
+The project name before the colon must match `--project`, and the document must be pushed to the named branch. A checkout on another branch with an older copy of the document is refused. The worker receives a snapshot of the exact pushed document.
 
 `--project` needs `--branch`; the repository path comes from the registry, and a `--repo` that names a
 different checkout is refused. `--version vX.Y.Z` overrides the computed version and is allowed only for a
