@@ -7,7 +7,9 @@
 **Introducing change reviewed:** yes (Neon)
 **Triage:** tw-stock-demo v0.0.21, before the release — operator, 2026-12-21: "Correct both (Recommended)" (clicks during loading, and clicks on the date axis)
 **Branch:** tw-stock-demo `v0.0.21` (base `4fa7575`)
-**Waiting on:** operator decision — since 2026-12-21
+**Approval:** operator, 2026-12-21: "Correct both (Recommended)"
+**Intent approved:** operator, 2026-12-21
+**Intent approval words:** "Approve both (Recommended)" (CL-E1 and CL-E2, shown in STE wording in a question card)
 **Prior art:** `docs/plans/tw-stock-demo-v0.0.21-child-p-live-page-turnover-and-tables.md` (F5, F6) — read, the click worked there on a fast page; similarity search not run (Keychain locked)
 
 ## What happened

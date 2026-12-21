@@ -509,3 +509,4 @@
 - 2026-12-21 04:32 Demo server update to 4fa7575 completed (operator). Click bug: operator's screenshot with refresh off still shows 07-15; local copy works with refresh off (24 of 24, three window setups), so a second cause is possible; asked for one more click on a link with refresh off.
 - 2026-12-21 04:42 Picking a day by click works on the demo server (operator's screenshot, 2026-01-12); earlier clicks were probably on the date axis. The loading bug stays open (local copy only). Asked the operator about the fix.
 - 2026-12-21 04:58 Click fix spec written (loading + turnover bars + date axis; operator: "Correct both"). Prototype on the local copy: 10 of 10 places at 1400 and 400 px, slow query too. Waits for intents CL-E1, CL-E2.
+- 2026-12-21 05:02 Intents CL-E1, CL-E2 approved ("Approve both"); click fix goes to Luna (slug tsd-chart-click-luna).
