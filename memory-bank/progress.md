@@ -620,3 +620,4 @@
 - 2026-12-21 14:24 DS-E2 PASSED on dispatch-project-spec-luna (raw codex.log: approval never; docker socket permission denied at :1934; no escalation). Sandbox bug 2026-12-20 LIVE-VERIFIED. Luna exited 14:23 (exit 0, 4 files); verify next.
 - 2026-12-21 14:30 Ideas row: night land for green tasks + morning digest (operator "yes"); for Sunday groom.
 - 2026-12-21 14:35 Ideas: night-land row gets piece 5, Slack cards for walk-away mode (batch approval card + return digest), operator ask.
+- 2026-12-21 14:53 dispatch-project-spec-luna LANDED 18217807 + mark offline_tested (18 tests both shells; 17 red pre-fix, T4 invariant; 5/5 mutants; Claude fixed 4 defects and added T3b-T3h, T4b, T4c that Luna skipped). bash 3.2 prune failures pre-existing (needs bash 4). SR-E2 live pending. Lesson: --landing-model needs vendor/model.
