@@ -1,19 +1,19 @@
-# t-rex v0.0.2 child A2b-3b: settings for "ask before close" and the start folder (rev 1)
+# t-rex v0.0.2 child A2b-3b: settings for "ask before close", the start folder and the prefix key (rev 1)
 
 **Status:** DRAFT — 2026-12-21 (Claude): written with A2b-3a; not reviewed, intents not approved
 **Parent:** [`t-rex-v0.0.2-child-a2b-split-focus-close.md`](t-rex-v0.0.2-child-a2b-split-focus-close.md), answers 3 and 4 of the operator, 2026-12-21: "it ask me first but provide an option for permnent set"; "same as a project but should allow configurable like iTerm directory advance settings"
 **Depends on:** A2b-3a ([`t-rex-v0.0.2-child-a2b3a-close.md`](t-rex-v0.0.2-child-a2b3a-close.md))
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`; the worker leaves its changes uncommitted
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project t-rex --branch v0.0.2`; **Verifier:** Claude
-**Scope:** two behaviours: `a` = close and never ask again; the folder of a new pane
+**Scope:** three behaviours: `a` = close and never ask again; the folder of a new pane; another prefix key (operator, 2026-12-21: "can we use ctrl+a as a command prefix?"; moved here from A2c)
 **Risk:** low: a new small file; a bad file must never stop `t-rex attach`
 
 ## Goal
 
 The question of A2b-3a gets a third answer: `Close this pane? y/n, a = never ask again`. `a` closes the pane and saves the choice. A setting gives the
-folder in which a new pane starts: the folder where you started t-rex, or a fixed folder.
+folder in which a new pane starts: the folder where you started t-rex, or a fixed folder. A setting gives the prefix key, for example Ctrl+A.
 
-Not here: the folder of the current pane and vim (A2b-4), other prefix and paste guard (A2c), a settings screen.
+Not here: the folder of the current pane and vim (A2b-4), paste guard (A2c), a settings screen.
 
 ## Facts (t-rex `a2bd049e`, read 2026-12-21)
 
@@ -25,7 +25,7 @@ Not here: the folder of the current pane and vim (A2b-4), other prefix and paste
 ## Change
 
 1. **File.** `settings.json` beside `sources.json`, module `src/settings.rs`:
-   `{"ask_before_close": true, "new_pane_folder": "start"}`. Both keys are optional; these are the default values.
+   `{"ask_before_close": true, "new_pane_folder": "start", "prefix": "ctrl+b"}`. Each key is optional; these are the default values.
    `new_pane_folder` is `"start"` or an absolute path. `"current"` is refused with the message of point 3 until A2b-4.
 2. **Read** once, when `t-rex attach` starts, with the same checks as `sources.json` (owner, not writable for others, no link), at most 64 KiB.
    No file, or no home folder: the default values, no message.
@@ -39,7 +39,11 @@ Not here: the folder of the current pane and vim (A2b-4), other prefix and paste
 6. **Folder.** `"start"`: as today. An absolute path: `new_pane` gets this `cwd`, also for the first pane. If it is not a folder when the pane is made:
    the start folder, and the notice `settings: new_pane_folder not found`. No `~` and no variables: such a value is `invalid`.
 7. **Text.** `Close this pane? y/n, a = never ask again`; too short: `Close? y/n/a`.
-8. **Docs.** `README.md`: the file, both keys, and how to turn the question on again (`"ask_before_close": true`). `CHANGELOG.md`: one line.
+8. **Docs.** `README.md`: the file, its keys, that Ctrl+A does not reach t-rex in a tmux that uses it, and how to turn the question on again (`"ask_before_close": true`). `CHANGELOG.md`: one line.
+
+9. **Prefix.** `"prefix"` is `ctrl+` and one small letter. Refused as `invalid`, with Ctrl+B in its place: `c`, `d`, `z` (they stop programs),
+   `h`, `j`, `k`, `l` (move), `i`, `m` (the same bytes as Tab and Enter). `Keys` gets the letter when it is made. Prefix twice sends its byte (Ctrl+A = `0x01`). With another
+   prefix, Ctrl+B goes to the program as each other key. The status row says `Ctrl+A: press the next key`.
 
 ## Files
 
@@ -47,7 +51,8 @@ Not here: the folder of the current pane and vim (A2b-4), other prefix and paste
 |---|---|
 | `src/settings.rs` (new), `src/lib.rs` | read, check, save |
 | `src/config.rs` | share the checks; no change in behaviour |
-| `src/client/session.rs` | `a`, `ask`, folder of a new pane |
+| `src/client/keys.rs` | the prefix letter |
+| `src/client/session.rs` | `a`, `ask`, folder of a new pane, prefix text |
 | `src/client/attach.rs` | load at start, save step, notices |
 | `src/client/widget.rs` | text |
 | `tests/attach.rs` | pty tests |
@@ -57,19 +62,21 @@ Not here: the folder of the current pane and vim (A2b-4), other prefix and paste
 
 ## New tests
 
-`src/settings.rs`, each in its own temporary folder, never the real one: 1. `defaults_without_a_file`. 2. `reads_both_keys`. 3. `bad_values_keep_the_others` — a table: wrong types,
+`src/settings.rs`, each in its own temporary folder, never the real one: 1. `defaults_without_a_file`. 2. `reads_all_keys`. 3. `bad_values_keep_the_others` — a table: wrong types,
 relative path, `~/x`, empty text, `current`, not JSON, an array, more than 64 KiB. 4. `unsafe_files_are_refused` — writable for others, a link, a folder writable for others. 5. `save_keeps_unknown_keys_and_mode`
 — mode 0600, other keys the same, no other file left behind. 6. `save_refuses_a_bad_file` — not JSON, a link: the bytes stay the same. 7. `save_makes_the_folder`.
 
 `src/client/session.rs`: 8. `a_closes_and_saves` — steps `close_pane` and `SaveNeverAsk`; the next `x` closes at once; `a` with `single` = false does nothing. 9. `fixed_folder_is_sent`.
 
+`src/client/keys.rs`: 13. `other_prefix` — with `a`: Ctrl+A then each key of `prefix_table`; twice gives byte 1; Ctrl+B gives byte 2. `src/settings.rs`: 14. `prefix_values` — each letter, capital letters, `ctrl+`, `alt+a`, `a`.
+
 `tests/attach.rs`: 10. `never_ask_again_survives_a_restart` — `a`, detach, attach again, `x` closes with no question. 11. `fixed_folder` — `pwd` in the first and in a new pane. 12. `bad_settings_do_not_stop_attach` — the notice shows and the
-shell works. The Harness sets `XDG_CONFIG_HOME` to its own temporary folder in every test, and asserts it.
+shell works. 15. `prefix_ctrl_a` — a split and a detach with Ctrl+A. The Harness sets `XDG_CONFIG_HOME` to its own temporary folder in every test, and asserts it.
 
 ## Mutants (Claude, one at a time)
 
 1. `a` does not save. 2. `a` works from a paste. 3. Save drops unknown keys. 4. Save writes over a bad file. 5. Checks of owner and mode left out. 6. A bad value ends attach. 7. The fixed folder is only used
-for the first pane. 8. A folder that does not exist gives no notice.
+for the first pane. 8. A folder that does not exist gives no notice. 9. Ctrl+B is still a prefix when `a` is set. 10. Prefix twice always sends byte 2.
 
 ## Contract readers
 
@@ -99,6 +106,8 @@ must:
     text: The answer a closes the pane, and t-rex never asks again, also after a new start, until the operator changes the setting.
   - id: SE-M2
     text: A new pane starts in the folder where t-rex was started, or in the fixed folder from the settings.
+  - id: SE-M3
+    text: With "prefix" set to ctrl+a, Ctrl+A starts a t-rex command, and Ctrl+B goes to the program. (Mutants 9, 10.)
 must_not:
   - id: SE-N1
     text: A paste turns the question off. (Mutant 2.)
@@ -112,13 +121,13 @@ evidence:
     mode: offline
     intent: A test answers the question with a. The pane closes. After a new start, t-rex closes a pane and does not ask. A pasted letter a changes nothing.
   - id: SE-E2
-    proves: [SE-M2, SE-N2, SE-N3]
+    proves: [SE-M2, SE-M3, SE-N2, SE-N3]
     mode: offline
-    intent: A test sets a fixed folder, and each new pane starts there. A test uses a damaged settings file. T-rex starts, shows a message, and does not change the file.
+    intent: A test sets a fixed folder, and each new pane starts there. A test sets Ctrl+A as the command key, and it makes a new pane. A test uses a damaged settings file. T-rex starts, shows a message, and does not change the file.
   - id: SE-E3
-    proves: [SE-M1, SE-M2]
+    proves: [SE-M1, SE-M2, SE-M3]
     mode: live
-    intent: On m4 you close a pane with a. You close one more pane, and t-rex does not ask. You set a fixed folder in the file. A new pane starts in that folder.
+    intent: On m4 you close a pane with a. You close one more pane, and t-rex does not ask. You set a fixed folder in the file. A new pane starts in that folder. You set Ctrl+A as the command key, and it makes a new pane.
 interface:
   - "t-rex attach"
   - "$XDG_CONFIG_HOME/t-rex/settings.json"

@@ -583,3 +583,4 @@
 - 2026-12-21 09:38 t-rex A2b-2 (split and move) LANDED t-rex@a2bd049e, offline_tested: 307 tests, 14/14 mutants red, idle test red on a9492718. Found in review: move key never alone, crash when the window shrinks, no detach message, PS1 passed to panes (unreported by Luna, removed). Added by Claude: a notice stands alone in a narrow window. Next: SP-E4 operator, then A2b-3 spec. CVE cleanup spec written; Neon review waits for CI.
 - 2026-12-21 09:41 t-rex A2b-3 specs written as two builds (a: close and ask; b: settings and never ask again), rev 1; Neon review next, after its CVE cleanup review.
 - 2026-12-21 09:41 t-rex SP-E4 PASSED live (operator, screenshot, three panes after attach); A2b-2 live_verified.
+- 2026-12-21 09:42 Operator: "can we use ctrl+a as a command prefix?": a setting in t-rex A2b-3b ("prefix": "ctrl+a"; default stays Ctrl+B).
