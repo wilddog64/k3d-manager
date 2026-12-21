@@ -1,6 +1,6 @@
 # v0.0.21 child R: one login for the demo site
 
-**Status:** PLANNED — rev 2, 2026-12-21 (Claude): Neon READY WITH FIXES, all findings taken over, the main ones tested on local copies; intents approved, with Luna
+**Status:** LANDED — tw-stock-demo@d754ff22 (auto: land 2026-12-21; verify pending); rev 2, 2026-12-21 (Claude): Neon READY WITH FIXES, all findings taken over, the main ones tested on local copies; intents approved, with Luna
 **Intent approved:** operator, 2026-12-21
 **Intent approval words:** "Approve both (Recommended)" (card with OL-E1 and OL-E2 in STE wording, read from this spec)
 **Operator:** "that's different from desktop browser and it is confusing. if my friend did the same he will not know what happen" (2026-12-21); card answer: "Remove the second login"
