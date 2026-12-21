@@ -1,6 +1,6 @@
 # Dispatched Codex workers run many commands outside the sandbox, because saved allow rules apply to them
 
-**Status:** OPEN — fix spec written and intents approved 2026-12-20, dispatched to Luna
+**Status:** LANDED — `4f919169` (2026-12-20; 49 tests under bash 5 and 3.2, red on the old code, 4 of 4 mutants caught); DS-E2 (live) on the next real Luna dispatch
 **Priority:** P1 (security: a sandboxed worker reaches Docker, the cluster, SSH and Keychain commands without a question)
 **Introduced by:** unknown (`~/.codex/rules/default.rules` on m4, last changed 2026-10-26; the dispatch tool never excluded it)
 **Should have been caught by:** review
