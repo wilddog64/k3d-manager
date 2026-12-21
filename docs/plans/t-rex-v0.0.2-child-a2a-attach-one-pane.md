@@ -95,8 +95,10 @@ bracketed paste (A2c); items view, `sources.json`, version bump (A2d). Plain `t-
     CPU core until killed (3 of 3 on m4, macOS 27.3; 12 left-over processes). A watcher thread polls stdin about every
     100 ms, asking for `POLLIN` (macOS reports `POLLHUP` only then; measured 0x11 with `POLLIN`, nothing with an empty
     set), and on hang-up restores and exits 128. The same thread ends the client when a stop flag is unhandled for 1 s.
-    The server and shell keep running. Test `closed_terminal_ends_attach_and_keeps_the_shell`; mutants: no watcher;
-    empty event set (red in the SIGHUP-ignored case).
+    The server and shell keep running. Test `closed_terminal_ends_attach_and_keeps_the_shell`; mutant: no watcher
+    (red). The mutant "empty event set" stays green in the test: signal-hook replaces an ignored SIGHUP, so the 1 s rule
+    ends the client. Only a client without a controlling terminal needs the poll itself; Claude checked that case by hand
+    (exits in 0.1 s; with the empty set it does not exit). Accepted, not covered by an automatic test.
 11. **Docs.** `README.md`: a short "attach" section (start, detach with Ctrl+B `d`, reattach). `CHANGELOG.md`: one line
     under the unreleased version. `docs/ui-protocol.md` does not change.
 

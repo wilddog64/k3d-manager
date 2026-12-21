@@ -15,4 +15,10 @@ Check, with file:line evidence from the repository:
 4. The operator's policy answers: does anything in the spec contradict them (especially "never opens ~/.claude" and "posts only with --post")?
 5. Anything a worker would have to guess.
 
+## Files
+
+- `docs/plans/process-size-check.md`
+
+## Answer
+
 Answer with **Verdict: READY**, **READY WITH FIXES** or **NOT READY**, then blocking and non-blocking findings, each with a fix.

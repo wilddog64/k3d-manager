@@ -455,3 +455,8 @@
 - 2026-12-20 17:15 t-rex A2a NOT landed: real bug found, attach never exits when its terminal closes (crossterm EOF loop); Luna resume 8, watcher thread. Earlier "0 leftover servers" checks missed `attach` clients. Land also needs `--allow-out-of-scope` for the two approved wire.rs files.
 - 2026-12-20 17:17 tw-stock child K LK-E2 PASS, live_verified recorded (customer confirmed match with KGI).
 - 2026-12-20 17:17 Operator "yes": stopped 14 leftover `t-rex attach` processes on m4 (SIGTERM ignored by all, SIGKILL needed); M2 test runner moved ahead of the bug batches in v1.52.0.
+- 2026-12-20 17:2x tw-stock price-label fix spec written (bug doc 2026-12-18 price-label; operator "yes" to v0.0.21); intents PL-E1, PL-E2 asked. Rendered picture still owed before landing. Operator asked the customer whether anything is missing or the contract can be signed.
+- 2026-12-20 tw-stock: the demo period ends 2026-12-31 (operator); finish v0.0.21 before then; new customer requests go to the contract talk.
+- 2026-12-20 17:23 tw-stock price label: intents PL-E1, PL-E2 approved ("sound good"); waits for a free slot (3 of 3 open). Session cron 21:25 PST reminds of the closing-price check OC-E2.
+- 2026-12-20 17:27 B1 verification FAIL: five regressions and two open brace holes found with stub probes; Luna correction round 1, spec rev 5. After it: Neon blind review of the diff (security track).
+- 2026-12-20 17:30 Branch pushed (41f5c0de). A2a closed-terminal fix verified (c5e971d in the worktree); land refused: attach tests use the long TMPDIR of land (socket path over 103 bytes, known trap); Luna round 9, tests/attach.rs only. New bug captured: roadmap pushes run the whole sshd test file (11 min).
