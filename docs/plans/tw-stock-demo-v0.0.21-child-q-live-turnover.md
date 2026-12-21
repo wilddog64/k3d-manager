@@ -25,6 +25,7 @@ While the market is open, the database holds today's market turnover from the op
 | F6 | The final daily value is higher than the value at 13:30: 2026-12-18 1,021,188 million at 13:30:00 and 1,059,704 million for the day | `MI_5MINS`, `FMTQIK` |
 | F7 | The writer already reads this exchange host from the demo host, at most once a minute, when a price is missing | `stockdemo/index_live.py:18,200-222` |
 | F8 | Three requests at the same moment from m4 got no answer; single requests a few seconds apart did | 2026-12-21 10:39 |
+| F9 | After the close the live total equals the official total at 13:30 (not the final daily value, which is higher, F6): `tz` 724,996,261,440 at 13:34 and again at 14:35; the exchange's 5-second table (`MI_5MINS`) ends at 13:30:00 with 724,996 million. That table stays at 644,325 million during the last seconds before 13:30:00, then takes the closing auction. The daily table (`FMTQIK`) had no row for the day yet at 14:35, so it is not compared | `~/.local/share/k3d-manager/captures-backup/2026-12-21-twse-live-turnover/` (`ohlc_close.json`, `ohlc_1435.json`, `five_1435.json`, `fmtqik_1435.json`), added after landing |
 
 ## Change
 
