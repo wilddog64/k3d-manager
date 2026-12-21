@@ -1,6 +1,6 @@
 # tw-stock: the price label covers the newest candle on the live K-line page
 
-**Status:** OPEN — 2026-12-18: seen in the operator's screenshot after the header fix went live
+**Status:** LANDED — tw-stock-demo `5cad4b2`, 2026-12-20: label beside the plot, drawn and looked at at 1400 and 400 px; live check PL-E2 owed
 **Priority:** P3 (proposed: cosmetic; the price is in the header and the tooltip)
 **Classified:** P3 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Cosmetic chart label overlap; price remains readable in the header and tooltip."
 **Introduced by:** tw-stock-demo `1f73684` (script), first shown live with `8d447de4`
@@ -10,7 +10,7 @@
 **Branch:** tw-stock-demo `v0.0.21`
 **Intent approved:** operator, 2026-12-20
 **Intent approval words:** "sound good" (to "Do you approve checks PL-E1 (tests, plus I look at a drawn chart before it lands) and PL-E2 (you open the page on your Mac and phone after the update), so Luna can start when a slot is free?")
-**Waiting on:** dispatch — since 2026-12-20
+**Waiting on:** live check — since 2026-12-20
 **Prior art:** docs/bugs/2026-12-18-tw-stock-live-kline-dashboard-json-is-stale-copy-of-js.md — same page; its fix put this label style live
 
 ## Symptom
