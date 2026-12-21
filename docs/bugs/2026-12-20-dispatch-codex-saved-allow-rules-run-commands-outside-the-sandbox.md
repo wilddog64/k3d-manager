@@ -1,11 +1,12 @@
 # Dispatched Codex workers run many commands outside the sandbox, because saved allow rules apply to them
 
-**Status:** OPEN — fix spec written 2026-12-20, intents not approved yet
+**Status:** OPEN — fix spec written and intents approved 2026-12-20, dispatched to Luna
 **Priority:** P1 (security: a sandboxed worker reaches Docker, the cluster, SSH and Keychain commands without a question)
 **Introduced by:** unknown (`~/.codex/rules/default.rules` on m4, last changed 2026-10-26; the dispatch tool never excluded it)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-20 (evidence intents DS-E1, DS-E2)
+**Intent approved:** operator, 2026-12-20
+**Intent approval words:** "yes" (operator, 2026-12-20, to "Do you approve the two checks, DS-E1 and DS-E2, so that Luna can start on the security fix?")
 **Approval:** operator, 2026-12-20: "yes" to "May I change the dispatch tool so that Luna always ignores the saved rules and cannot ask to leave the sandbox?" (told before: Luna then cannot run tests that need Docker, Claude runs them; the operator's own Codex sessions do not change)
 **Release:** v1.52.0 (security: outside the plan count)
 **Repo / branch:** `k3d-manager`, `k3d-manager-v1.52.0`
@@ -33,7 +34,7 @@ A scratch repo with one make target, `docker version` (read only). Same prompt, 
 
 `codex execpolicy check --rules ~/.codex/rules/default.rules -- make test-sql` answers `allow` with the matched prefix `["make"]`.
 `codex sandbox` (which does not read the rules) blocks Docker, network and a write to `$HOME`.
-`codex exec resume` also has `--ignore-rules`.
+`codex exec resume` of the same session (19:50 PST): without the flags `server 29.8.2`; with `--ignore-rules -c 'approval_policy="never"'` the same denial and `approval: never`.
 
 Not checked: whether an earlier dispatch used these rules for anything harmful. `/ask codex` is not affected by this file: it has its own `CODEX_HOME` (`scripts/lib/webhook/agent.py:1272`).
 
