@@ -176,3 +176,8 @@ interface:
   - "t-rex attach"
   - "$XDG_CONFIG_HOME/t-rex/settings.json"
 ```
+
+## Build notes (Claude, 2026-12-21)
+
+- Three steps by Luna, each checked by Claude. Changes by Claude after step 3: the message "not saved" stays when the pane closes (`pane closed` replaced it at once); four new tests in `tests/attach.rs` corrected (one pane has no border, a long path wraps, text read too early).
+- **Not named in this plan:** when the terminal window closed while t-rex was drawing, `t-rex attach` ended with code 1 in place of 128 (older than this plan; seen in 1 of 10 runs on Linux). Fixed in `src/client/attach.rs`, test `closed_terminal_during_output_ends_with_128` (red before).
