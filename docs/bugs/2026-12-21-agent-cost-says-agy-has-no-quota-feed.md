@@ -1,12 +1,14 @@
 # The Agent Cost page says that agy has no quota feed, but agy can report its quota
 
-**Status:** OPEN — captured 2026-12-21 (operator's screenshot); spec rev 2 (Neon: READY WITH FIXES, all nine points taken in), waits for intents AQ-E1, AQ-E2
+**Status:** OPEN — captured 2026-12-21 (operator's screenshot); spec rev 2 (Neon: READY WITH FIXES, all nine points taken in), intents AQ-E1, AQ-E2 approved, with Luna
 **Priority:** P2 (proposed: Neon reviews can stop without a warning when the quota is empty, as on 2026-12-11)
 **Introduced by:** agy release with `agy usage` (1.6.1 has it; first version unknown); the panel text was true when it landed in v1.47.0
 **Should have been caught by:** none
 **Introducing change reviewed:** unknown
 **Triage:** v1.52.0 — operator, 2026-12-21: "v1.52.0, as a bug (Recommended)"
-**Waiting on:** operator decision — since 2026-12-21
+**Waiting on:** dispatch — since 2026-12-21
+**Intent approved:** operator, 2026-12-21
+**Intent approval words:** "Approve both (Recommended)" (question card with AQ-E1 and AQ-E2, 2026-12-21)
 **Prior art:** `docs/plans/agy-quota-dashboard.md` (would estimate the quota), `docs/plans/v1.53.0-model-quota-planning-four-pools.md` (agy rows "unknown"), `docs/bugs/2026-11-29-agent-cost-quota-source-tiles-colour-inverted.md` (same tile, its colour) — read; similarity search not run (Keychain locked)
 
 ## What happened
@@ -135,7 +137,7 @@ evidence:
   - id: AQ-E1
     proves: [AQ-1, AQ-N1, AQ-N2, AQ-N3]
     kind: offline
-    intent: "Claude shows with a stand-in for agy that the page gets the right four numbers, that a failed reading shows no number, and that no text from agy gets into the metrics or the log."
+    intent: "Claude uses a stand-in for agy. The page gets the right four numbers. A failed reading shows no number. No text from agy gets into the metrics or the log."
     command: pytest and bats named above, red on the old code, mutants - used and left swapped, failure writes 0, output passed on, double id accepted, dry run starts agy
   - id: AQ-E2
     proves: [AQ-1]
