@@ -1,6 +1,9 @@
 # Dispatched Codex workers run many commands outside the sandbox, because saved allow rules apply to them
 
-**Status:** LANDED — `4f919169` (2026-12-20; 49 tests under bash 5 and 3.2, red on the old code, 4 of 4 mutants caught); DS-E2 (live) on the next real Luna dispatch
+**Status:** LIVE-VERIFIED — `4f919169` (2026-12-20; 49 tests under bash 5 and 3.2, red on the old code, 4 of 4 mutants caught); DS-E2 passed 2026-12-21
+**Fix commit:** `4f919169`
+**Live evidence:** 2026-12-21 · run dispatch-project-spec-luna · env m4 · scenario real-luna-dispatch-docker-probe · commit 84e5a023 · proves fix
+**Live evidence detail:** real Luna dispatch `dispatch-project-spec-luna` (gpt-6-luna) on m4, base 84e5a023 (contains 4f919169). `codex.log` header: `approval: never`, `sandbox: workspace-write [workdir, /tmp, $TMPDIR, run state]`. Luna changed 4 files in its worktree as before. The probe `docker version` printed the local client block, then `codex.log:1934`: `permission denied while trying to connect to the docker API at unix:///Users/cliang/.orbstack/run/docker.sock`. No escalation or approval request in the log. Read by Claude from the raw log, not from Luna's report.
 **Priority:** P1 (security: a sandboxed worker reaches Docker, the cluster, SSH and Keychain commands without a question)
 **Introduced by:** unknown (`~/.codex/rules/default.rules` on m4, last changed 2026-10-26; the dispatch tool never excluded it)
 **Should have been caught by:** review
