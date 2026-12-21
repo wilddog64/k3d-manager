@@ -503,14 +503,14 @@ files=(("grafana-dashboard-agent-dispatch.yaml","agent-dispatch.json"),("grafana
 new=[load(base/f,key) for f,key in files]; old_ids=[p["id"] for p in old["panels"]]
 all_ids=[p["id"] for d in new for p in d["panels"]]
 all_ids += [p["id"] for d in new for row in d["panels"] if row.get("type")=="row" for p in row.get("panels",[])]
-assert sorted(all_ids)==sorted(old_ids+[14,15,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124,125,134,135,136,126,127,128,129,130,131,132,133]) and len(all_ids)==len(set(all_ids))
+assert sorted(all_ids)==sorted(old_ids+[14,15,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124,125,134,135,136,137,138,139,140,126,127,128,129,130,131,132,133]) and len(all_ids)==len(set(all_ids))
 assert set(p["id"] for p in new[0]["panels"])==set(range(1,16))|{40,41,84,85,89,90,91,92,101,103,104,105,106,123,124}|set(range(42,49))|set(range(125,134))
-assert set(p["id"] for p in new[1]["panels"])=={19,20,21,22,23,24,25,27,28,29,30,31,32,34,50,51,52,86,87,88,93,94,95,96,97,98,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,134,135,136}
+assert set(p["id"] for p in new[1]["panels"])=={19,20,21,22,23,24,25,27,28,29,30,31,32,34,50,51,52,86,87,88,93,94,95,96,97,98,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,134,135,136,137,138,139,140}
 assert set(p["id"] for p in new[2]["panels"])=={33,53,83,99,100,102}|set(range(35,40))|{49}|set(range(54,65))|set(range(66,72))
 print(f"ok: {len(all_ids)} panels, each exactly once")
 PY
   [ "$status" -eq 0 ]
-  [[ "$output" == *"ok: 120 panels, each exactly once"* ]]
+  [[ "$output" == *"ok: 124 panels, each exactly once"* ]]
 }
 
 @test "agent dashboards: panel targets, fieldConfig and options match the pre-split fixture" {
@@ -523,7 +523,7 @@ def load(path,key):
 old=load(fixture,"agent-dispatch.json"); old_by_id={p["id"]:p for p in old["panels"]}
 for filename,key in (("grafana-dashboard-agent-dispatch.yaml","agent-dispatch.json"),("grafana-dashboard-agent-cost.yaml","agent-cost.json"),("grafana-dashboard-agent-activity.yaml","agent-activity.json")):
  for panel in load(base/filename,key)["panels"]:
-    if panel["id"] in (14,15,24,34,47,50,51,52,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124,125,126,127,128,129,130,131,132,133,134,135,136):
+    if panel["id"] in (14,15,24,34,47,50,51,52,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124,125,126,127,128,129,130,131,132,133,134,135,136,137,138,139,140):
       continue
     for field in ("targets","fieldConfig","options"):
       new,old_field=panel.get(field),old_by_id[panel["id"]].get(field)
@@ -1017,7 +1017,7 @@ text=open(sys.argv[1]).read(); d=json.loads("\n".join(x[4:] for x in text.split(
 by_title={p["title"]:p for p in d["panels"]}
 titles=["Claude + Codex at API prices","Claude + Codex per live-verified spec","API run rate / month","API vs replaced plans"]
 row=next(p for p in d["panels"] if p["title"]=="Whole system at API prices")
-assert row["type"]=="row" and row["gridPos"]["y"]>=max(p["gridPos"]["y"]+p["gridPos"]["h"] for p in d["panels"] if p["id"] not in range(94,99) and p["id"] not in range(107,113) and p["id"] not in range(120,123) and p["id"] not in (50,51,52,113,114,115,134,135,136))
+assert row["type"]=="row" and row["gridPos"]["y"]>=max(p["gridPos"]["y"]+p["gridPos"]["h"] for p in d["panels"] if p["id"] not in range(94,99) and p["id"] not in range(107,113) and p["id"] not in range(120,123) and p["id"] not in (50,51,52,113,114,115,134,135,136,137,138,139,140))
 for title in titles:
     p=by_title[title]
     assert p["type"]=="stat" and p["gridPos"]["y"]>row["gridPos"]["y"]
@@ -1522,7 +1522,7 @@ for pid, (title, x, y, expr) in expected_stats.items():
 expected_sources = {
     134: ("Claude quota source", 0, 'k3dm_quota_source_present{agent="claude"} * on() group_left() (1 + (time() - k3dm_claude_quota_sample_timestamp_seconds > bool 7200)) or on(agent) k3dm_quota_source_present{agent="claude"}'),
     135: ("Codex quota source", 8, 'k3dm_quota_source_present{agent="codex"} * on() group_left() (1 + (time() - k3dm_codex_quota_sample_timestamp_seconds > bool 7200)) or on(agent) k3dm_quota_source_present{agent="codex"}'),
-    136: ("agy quota source", 16, 'k3dm_quota_source_present{agent="agy"}'),
+    136: ("agy quota source", 16, 'k3dm_quota_source_present{agent="agy"} * on() group_left() (1 + (time() - k3dm_agy_quota_sample_timestamp_seconds > bool 7200)) or on(agent) k3dm_quota_source_present{agent="agy"}'),
 }
 for pid, (title, x, expr) in expected_sources.items():
     panel = panels[pid]
@@ -1532,21 +1532,29 @@ for pid, (title, x, expr) in expected_sources.items():
     defaults = panel["fieldConfig"]["defaults"]
     assert defaults["noValue"] == "no data"
     mapping = defaults["mappings"][0]["options"]
-    assert "0" in mapping and "no source" in mapping["0"]["text"].lower()
+    assert "0" in mapping and ("no reading" if pid == 136 else "no source") in mapping["0"]["text"].lower()
     if pid != 136:
         assert mapping["1"]["text"] == "fresh" and mapping["2"]["text"] == "stale (over 2 h)"
-assert "agy has no quota feed" in panels[136]["fieldConfig"]["defaults"]["mappings"][0]["options"]["0"]["text"]
+assert panels[136]["fieldConfig"]["defaults"]["mappings"][0]["options"]["0"]["text"] == "no reading — agy did not answer"
+assert panels[136]["targets"][0]["expr"] == 'k3dm_quota_source_present{agent="agy"} * on() group_left() (1 + (time() - k3dm_agy_quota_sample_timestamp_seconds > bool 7200)) or on(agent) k3dm_quota_source_present{agent="agy"}'
+assert panels[136]["description"] == "Reads agy usage --json with each metrics run."
+assert [step["color"] for step in panels[136]["fieldConfig"]["defaults"]["thresholds"]["steps"]] == ["red", "green", "orange"]
+for pid, pool, limit, x in ((137,"gemini","weekly",0),(138,"gemini","five_hour",6),(139,"claude_gpt","weekly",12),(140,"claude_gpt","five_hour",18)):
+    panel=panels[pid]; assert panel["gridPos"] == {"h":8,"w":6,"x":x,"y":99}
+    assert panel["targets"][0]["expr"] == f'k3dm_agy_quota_used_ratio{{pool="{pool}",limit="{limit}"}}'
+    assert panel["targets"][1]["expr"] == f'k3dm_agy_quota_resets_at_seconds{{pool="{pool}",limit="{limit}"}} * 1000'
+    assert panel["fieldConfig"]["defaults"]["noValue"] == "no data"
 for pid, pos in {113:{"h":8,"w":6,"x":0,"y":83},114:{"h":8,"w":6,"x":6,"y":83},50:{"h":8,"w":6,"x":12,"y":83},51:{"h":8,"w":6,"x":18,"y":83},115:{"h":4,"w":12,"x":0,"y":91},52:{"h":4,"w":12,"x":12,"y":91},121:{"h":8,"w":18,"x":0,"y":75},122:{"h":8,"w":6,"x":18,"y":75}}.items():
     assert panels[pid]["gridPos"] == pos
 
 # N1: Agent Activity has no panel querying quota metrics
-quota_pat = re.compile(r"k3dm_(codex|claude)_quota_(used_ratio|resets_at_seconds|sample_timestamp_seconds)")
+quota_pat = re.compile(r"k3dm_(codex|claude|agy)_quota_(used_ratio|resets_at_seconds|sample_timestamp_seconds)")
 act_quota = [p["id"] for p in act["panels"] if any(quota_pat.search(t.get("expr", "")) for t in p.get("targets", []))]
 assert len(act_quota) == 0, f"Agent Activity still has quota panels: {act_quota}"
 
-# Paired: Agent Cost has six such panels plus 122 = 7 panels
+# Agent Cost contains every Claude, Codex and agy quota panel plus panel 122.
 cost_quota = [p["id"] for p in cost["panels"] if any(quota_pat.search(t.get("expr", "")) for t in p.get("targets", []))]
-assert set(cost_quota) == {50, 51, 52, 113, 114, 115, 122, 134, 135}, f"Agent Cost quota panels {cost_quota} != expected"
+assert set(cost_quota) == {50, 51, 52, 113, 114, 115, 122, 134, 135, 136, 137, 138, 139, 140}, f"Agent Cost quota panels {cost_quota} != expected"
 
 # M3: Agent Activity remaining panels do not overlap, keep row and order, leave no empty band under row 49
 act_panels = act["panels"]
@@ -1573,7 +1581,7 @@ PY
 import sys
 from pathlib import Path
 section = Path(sys.argv[1]).read_text().split("## Plan quotas",1)[1].split("\n## ",1)[0]
-for phrase in ("Claude quota source", "Codex quota source", "agy quota source", "stale (over 2 h)", "2 h threshold", "statusline", "no structured quota feed"):
+for phrase in ("Claude quota source", "Codex quota source", "agy quota source", "stale (over 2 h)", "2 h threshold", "statusline", "agy usage --json", "K3DM_AGY_USAGE_CMD", "four agy gauges"):
     assert phrase.lower() in section.lower(), phrase
 print("ok")
 PY

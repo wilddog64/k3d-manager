@@ -2238,7 +2238,7 @@ data:
           "id": 136,
           "type": "stat",
           "title": "agy quota source",
-          "description": "agy has no structured quota feed.",
+          "description": "Reads agy usage --json with each metrics run.",
           "gridPos": {
             "h": 4,
             "w": 8,
@@ -2251,7 +2251,7 @@ data:
           },
           "targets": [
             {
-              "expr": "k3dm_quota_source_present{agent=\"agy\"}",
+              "expr": "k3dm_quota_source_present{agent=\"agy\"} * on() group_left() (1 + (time() - k3dm_agy_quota_sample_timestamp_seconds > bool 7200)) or on(agent) k3dm_quota_source_present{agent=\"agy\"}",
               "instant": true
             }
           ],
@@ -2263,7 +2263,13 @@ data:
                   "type": "value",
                   "options": {
                     "0": {
-                      "text": "no source \u2014 agy has no quota feed"
+                      "text": "no reading — agy did not answer"
+                    },
+                    "1": {
+                      "text": "fresh"
+                    },
+                    "2": {
+                      "text": "stale (over 2 h)"
                     }
                   }
                 }
@@ -2272,12 +2278,16 @@ data:
                 "mode": "absolute",
                 "steps": [
                   {
-                    "color": "green",
+                    "color": "red",
                     "value": null
                   },
                   {
-                    "color": "red",
+                    "color": "green",
                     "value": 1
+                  },
+                  {
+                    "color": "orange",
+                    "value": 2
                   }
                 ]
               },
@@ -2301,6 +2311,350 @@ data:
             "colorMode": "value",
             "graphMode": "none",
             "justifyMode": "auto"
+          }
+        },
+        {
+          "id": 137,
+          "type": "gauge",
+          "title": "agy Gemini weekly limit",
+          "description": "Reads agy usage --json with each metrics run.",
+          "gridPos": {
+            "h": 8,
+            "w": 6,
+            "x": 0,
+            "y": 99
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "targets": [
+            {
+              "expr": "k3dm_agy_quota_used_ratio{pool=\"gemini\",limit=\"weekly\"}",
+              "instant": true,
+              "legendFormat": "used"
+            },
+            {
+              "expr": "k3dm_agy_quota_resets_at_seconds{pool=\"gemini\",limit=\"weekly\"} * 1000",
+              "instant": true,
+              "legendFormat": "resets at"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit",
+              "min": 0,
+              "max": 1,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "yellow",
+                    "value": 0.7
+                  },
+                  {
+                    "color": "red",
+                    "value": 0.9
+                  }
+                ]
+              },
+              "noValue": "no data"
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "resets at"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "dateTimeFromNow"
+                  },
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#8e8e8e"
+                    }
+                  },
+                  {
+                    "id": "thresholds",
+                    "value": {
+                      "mode": "absolute",
+                      "steps": [
+                        {
+                          "color": "#8e8e8e",
+                          "value": null
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": 138,
+          "type": "gauge",
+          "title": "agy Gemini 5h limit",
+          "description": "Reads agy usage --json with each metrics run.",
+          "gridPos": {
+            "h": 8,
+            "w": 6,
+            "x": 6,
+            "y": 99
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "targets": [
+            {
+              "expr": "k3dm_agy_quota_used_ratio{pool=\"gemini\",limit=\"five_hour\"}",
+              "instant": true,
+              "legendFormat": "used"
+            },
+            {
+              "expr": "k3dm_agy_quota_resets_at_seconds{pool=\"gemini\",limit=\"five_hour\"} * 1000",
+              "instant": true,
+              "legendFormat": "resets at"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit",
+              "min": 0,
+              "max": 1,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "yellow",
+                    "value": 0.7
+                  },
+                  {
+                    "color": "red",
+                    "value": 0.9
+                  }
+                ]
+              },
+              "noValue": "no data"
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "resets at"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "dateTimeFromNow"
+                  },
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#8e8e8e"
+                    }
+                  },
+                  {
+                    "id": "thresholds",
+                    "value": {
+                      "mode": "absolute",
+                      "steps": [
+                        {
+                          "color": "#8e8e8e",
+                          "value": null
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": 139,
+          "type": "gauge",
+          "title": "agy Claude/GPT weekly limit",
+          "description": "Reads agy usage --json with each metrics run.",
+          "gridPos": {
+            "h": 8,
+            "w": 6,
+            "x": 12,
+            "y": 99
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "targets": [
+            {
+              "expr": "k3dm_agy_quota_used_ratio{pool=\"claude_gpt\",limit=\"weekly\"}",
+              "instant": true,
+              "legendFormat": "used"
+            },
+            {
+              "expr": "k3dm_agy_quota_resets_at_seconds{pool=\"claude_gpt\",limit=\"weekly\"} * 1000",
+              "instant": true,
+              "legendFormat": "resets at"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit",
+              "min": 0,
+              "max": 1,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "yellow",
+                    "value": 0.7
+                  },
+                  {
+                    "color": "red",
+                    "value": 0.9
+                  }
+                ]
+              },
+              "noValue": "no data"
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "resets at"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "dateTimeFromNow"
+                  },
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#8e8e8e"
+                    }
+                  },
+                  {
+                    "id": "thresholds",
+                    "value": {
+                      "mode": "absolute",
+                      "steps": [
+                        {
+                          "color": "#8e8e8e",
+                          "value": null
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": 140,
+          "type": "gauge",
+          "title": "agy Claude/GPT 5h limit",
+          "description": "Reads agy usage --json with each metrics run.",
+          "gridPos": {
+            "h": 8,
+            "w": 6,
+            "x": 18,
+            "y": 99
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "targets": [
+            {
+              "expr": "k3dm_agy_quota_used_ratio{pool=\"claude_gpt\",limit=\"five_hour\"}",
+              "instant": true,
+              "legendFormat": "used"
+            },
+            {
+              "expr": "k3dm_agy_quota_resets_at_seconds{pool=\"claude_gpt\",limit=\"five_hour\"} * 1000",
+              "instant": true,
+              "legendFormat": "resets at"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit",
+              "min": 0,
+              "max": 1,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "yellow",
+                    "value": 0.7
+                  },
+                  {
+                    "color": "red",
+                    "value": 0.9
+                  }
+                ]
+              },
+              "noValue": "no data"
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "resets at"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "dateTimeFromNow"
+                  },
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#8e8e8e"
+                    }
+                  },
+                  {
+                    "id": "thresholds",
+                    "value": {
+                      "mode": "absolute",
+                      "steps": [
+                        {
+                          "color": "#8e8e8e",
+                          "value": null
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
           }
         }
       ]

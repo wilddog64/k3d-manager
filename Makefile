@@ -646,7 +646,7 @@ codex-release-merged:
 
 ## Export Codex dispatch metrics (DRY_RUN=1 prints without pushing)
 dispatch-metrics:
-	@bin/k3dm-dispatch-metrics $(if $(filter 1,$(DRY_RUN)),--dry-run,)
+	@bin/k3dm-dispatch-metrics $(if $(filter 1,$(DRY_RUN)),--dry-run,) --agy-usage-cmd "$(if $(filter 1,$(DRY_RUN)),$${K3DM_AGY_USAGE_CMD:-},$${K3DM_AGY_USAGE_CMD-agy})"
 
 ifneq ($(filter process-size process-size-post,$(MAKECMDGOALS)),)
 export MONTH

@@ -4,6 +4,41 @@
 bats_require_minimum_version 1.5.0
 load codex_dispatch_helpers
 
+@test "dispatch-metrics make target gates agy on DRY_RUN" {
+  local root
+  root=$(cd "$BATS_TEST_DIRNAME/../../.." && pwd)
+  run make -s -n -C "$root" dispatch-metrics
+  [ "$status" -eq 0 ]
+  [[ "$output" == *'--agy-usage-cmd "${K3DM_AGY_USAGE_CMD-agy}"'* ]]
+  run make -s -n -C "$root" dispatch-metrics DRY_RUN=1
+  [ "$status" -eq 0 ]
+  [[ "$output" == *'--dry-run --agy-usage-cmd "${K3DM_AGY_USAGE_CMD:-}"'* ]]
+}
+
+@test "schedule-metrics passes the unset and empty agy command distinctly" {
+  local source_file="$BATS_TEST_TMPDIR/dispatcher-functions.sh" stub="$BATS_TEST_TMPDIR/metrics-args-stub"
+  sed '/^main "\$@"$/d; s|source "${_dispatch_script_dir}/../scripts/lib/system.sh"|source "'"$BATS_TEST_DIRNAME"'/../../lib/system.sh"|' "$BATS_TEST_DIRNAME/../../../bin/k3dm-codex-dispatch" >"$source_file"
+  cat >"$stub" <<'STUB'
+#!/usr/bin/env bash
+printf '<%s>\n' "$@" >"$METRICS_ARGS_CAPTURE"
+STUB
+  chmod +x "$stub"
+  run env -u K3DM_AGY_USAGE_CMD \
+    K3DM_WORKTREE_ROOT="$BATS_TEST_TMPDIR/unset-worktrees" \
+    K3DM_DISPATCH_METRICS_BIN="$stub" METRICS_ARGS_CAPTURE="$BATS_TEST_TMPDIR/unset-args" \
+    bash -c 'source "$1"; _dispatch_schedule_metrics' _ "$source_file"
+  [ "$status" -eq 0 ]
+  for _ in {1..50}; do [[ -s "$BATS_TEST_TMPDIR/unset-args" ]] && break; sleep 0.1; done
+  [ "$(cat "$BATS_TEST_TMPDIR/unset-args")" = $'<--agy-usage-cmd>\n<agy>' ]
+  run env K3DM_AGY_USAGE_CMD= \
+    K3DM_WORKTREE_ROOT="$BATS_TEST_TMPDIR/empty-worktrees" \
+    K3DM_DISPATCH_METRICS_BIN="$stub" METRICS_ARGS_CAPTURE="$BATS_TEST_TMPDIR/empty-args" \
+    bash -c 'source "$1"; _dispatch_schedule_metrics' _ "$source_file"
+  [ "$status" -eq 0 ]
+  for _ in {1..50}; do [[ -s "$BATS_TEST_TMPDIR/empty-args" ]] && break; sleep 0.1; done
+  [ "$(cat "$BATS_TEST_TMPDIR/empty-args")" = $'<--agy-usage-cmd>\n<>' ]
+}
+
 @test "codex dispatch: metrics scheduling coalesces concurrent requests and preserves the last request" {
   local source_file="$BATS_TEST_TMPDIR/dispatcher-functions.sh"
   sed '/^main "\$@"$/d; s|source "${_dispatch_script_dir}/../scripts/lib/system.sh"|source "'"$BATS_TEST_DIRNAME"'/../../lib/system.sh"|' "$BATS_TEST_DIRNAME/../../../bin/k3dm-codex-dispatch" >"$source_file"

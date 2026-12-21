@@ -249,7 +249,7 @@ _dispatch_schedule_metrics() {
         done
       ) &
       refresher_pid=$!
-      "${K3DM_DISPATCH_METRICS_BIN:-$_dispatch_script_dir/k3dm-dispatch-metrics}" >>"$_dispatch_worktree_root/metrics.log" 2>&1 || true
+      "${K3DM_DISPATCH_METRICS_BIN:-$_dispatch_script_dir/k3dm-dispatch-metrics}" --agy-usage-cmd "${K3DM_AGY_USAGE_CMD-agy}" >>"$_dispatch_worktree_root/metrics.log" 2>&1 || true
       if [[ -n "$refresher_pid" ]]; then
         kill "$refresher_pid" 2>/dev/null || true
         wait "$refresher_pid" 2>/dev/null || true

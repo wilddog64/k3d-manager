@@ -24,6 +24,8 @@ from collections import defaultdict
 from decimal import Decimal
 from pathlib import Path
 import subprocess
+import selectors
+import signal
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts" / "lib"))
@@ -2322,7 +2324,137 @@ def _claude_quota(lines, cache_path):
                 lines.append(f"k3dm_claude_quota_resets_at_seconds{{{label}}} {resets_at}")
 
 
-def _quota_source_metrics(lines, claude_usage_cache, newest_quota):
+def _agy_kill_process_group(proc):
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
+
+
+def _agy_quota(lines, cmd, now, timeout=15):
+    """Read agy's structured quota without exposing its output or trusting its labels."""
+    if not cmd:
+        return False
+    reason = None
+    proc = None
+    output = bytearray()
+    try:
+        proc = subprocess.Popen([cmd, "usage", "--json"], stdin=subprocess.DEVNULL,
+                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                start_new_session=True)
+    except (OSError, ValueError):
+        reason = "missing"
+    if proc is not None:
+        selector = selectors.DefaultSelector()
+        selector.register(proc.stdout, selectors.EVENT_READ)
+        deadline = time.monotonic() + timeout
+        try:
+            while True:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    reason = "timeout"
+                    break
+                if selector.get_map():
+                    ready = selector.select(min(remaining, 0.1))
+                else:
+                    try:
+                        proc.wait(timeout=min(remaining, 0.1))
+                    except subprocess.TimeoutExpired:
+                        pass
+                    ready = ()
+                if ready:
+                    chunk = os.read(proc.stdout.fileno(), 65537)
+                    if not chunk:
+                        selector.unregister(proc.stdout)
+                    else:
+                        output.extend(chunk)
+                        if len(output) > 256 * 1024:
+                            reason = "size"
+                            break
+                if proc.poll() is not None and not selector.get_map():
+                    break
+            if reason:
+                _agy_kill_process_group(proc)
+            try:
+                proc.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                _agy_kill_process_group(proc)
+                proc.wait()
+        finally:
+            selector.close()
+            proc.stdout.close()
+        if reason is None and proc.returncode != 0:
+            reason = "exit"
+    if reason is None:
+        try:
+            data = json.loads(output)
+        except (ValueError, TypeError, UnicodeError, RecursionError):
+            data = None
+            reason = "json"
+    if reason is None:
+        command = data.get("command") if isinstance(data, dict) else None
+        payload = command.get("data") if isinstance(command, dict) else None
+        groups = payload.get("groups") if isinstance(payload, dict) else None
+        if not isinstance(groups, list):
+            reason = "json"
+    values = []
+    seen = set()
+    known = {"gemini-weekly": ("gemini", "weekly", "10080"),
+             "gemini-5h": ("gemini", "five_hour", "300"),
+             "3p-weekly": ("claude_gpt", "weekly", "10080"),
+             "3p-5h": ("claude_gpt", "five_hour", "300")}
+    if reason is None:
+        for group in groups:
+            if not isinstance(group, dict):
+                continue
+            buckets = group.get("buckets")
+            if not isinstance(buckets, list):
+                continue
+            for bucket in buckets:
+                if not isinstance(bucket, dict):
+                    continue
+                bucket_id = bucket.get("id")
+                if not isinstance(bucket_id, str):
+                    continue
+                if bucket_id not in known:
+                    continue
+                if bucket_id in seen:
+                    reason = "json"
+                    break
+                seen.add(bucket_id)
+                remaining = bucket.get("remaining_fraction")
+                if not isinstance(remaining, (int, float)) or isinstance(remaining, bool):
+                    continue
+                if remaining < 0 or remaining > 1:
+                    continue
+                if isinstance(remaining, float) and not math.isfinite(remaining):
+                    continue
+                pool, limit, minutes = known[bucket_id]
+                label = f'pool="{pool}",limit="{limit}",window_minutes="{minutes}"'
+                values.append((label, 1 - remaining, bucket.get("reset_time")))
+            if reason:
+                break
+        if reason is None and not values:
+            reason = "empty"
+    if reason is not None:
+        print(f"agy quota read failed: {reason}", file=sys.stderr)
+        return False
+    pending = []
+    for label, used, reset in values:
+        pending.append(f"k3dm_agy_quota_used_ratio{{{label}}} {used}")
+        if isinstance(reset, str):
+            try:
+                stamp = datetime.datetime.fromisoformat(reset.replace("Z", "+00:00"))
+                if stamp.tzinfo is not None:
+                    pending.append(f"k3dm_agy_quota_resets_at_seconds{{{label}}} {stamp.timestamp()}")
+            except (ValueError, TypeError, OverflowError):
+                pass
+    pending.append(f"k3dm_agy_quota_sample_timestamp_seconds {now}")
+    lines.extend(pending)
+    return True
+
+
+def _quota_source_metrics(lines, claude_usage_cache, newest_quota, agy_present=False):
     claude_present = 0
     if claude_usage_cache:
         try:
@@ -2342,7 +2474,7 @@ def _quota_source_metrics(lines, claude_usage_cache, newest_quota):
         if isinstance(used, (int, float)) and not isinstance(used, bool):
             codex_present = 1
 
-    for agent, present in (("claude", claude_present), ("codex", codex_present), ("agy", 0)):
+    for agent, present in (("claude", claude_present), ("codex", codex_present), ("agy", int(bool(agy_present)))):
         lines.append(f'k3dm_quota_source_present{{agent="{agent}"}} {present}')
 
 
@@ -3162,7 +3294,7 @@ def _render_dispatch_gates(lines, events):
 
 def render(events, bad_lines, now=None, prices=None, subscriptions=None, checked=None,
            codex_home=None, claude_records=None, claude_prices=None, claude_context=None, repo_root=None,
-           claude_usage_cache=None, agy_repo_cache=None):
+           claude_usage_cache=None, agy_repo_cache=None, agy_usage_cmd=""):
     global _LIVE_STATUS_CACHE
     _LIVE_STATUS_CACHE = {}
     overlap_cache = {}
@@ -3304,7 +3436,8 @@ def render(events, bad_lines, now=None, prices=None, subscriptions=None, checked
     else:
         _quota_efficiency(lines, events, None, now)
     _claude_quota(lines, claude_usage_cache)
-    _quota_source_metrics(lines, claude_usage_cache, newest_quota)
+    agy_present = _agy_quota(lines, agy_usage_cmd, now)
+    _quota_source_metrics(lines, claude_usage_cache, newest_quota, agy_present)
     _agy_metrics(lines, os.environ.get("K3DM_AGENT_LEDGER_DIR", str(Path.home() / ".local/share/k3d-manager/agent-sessions")) + "/agy.jsonl", now, events=events, agy_repo_cache=agy_repo_cache)
     _render_dispatch_gates(lines, events)
     lines.append(f"k3dm_dispatch_ledger_timestamp_seconds {now}")
@@ -3342,6 +3475,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--spec-stats", metavar="PATH")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--agy-usage-cmd", default="", metavar="CMD")
     parser.add_argument("--prices", default=str(_repo_root() / "scripts/etc/agent/codex-model-prices.json"))
     parser.add_argument("--codex-home", default=os.environ.get("CODEX_HOME", str(Path.home() / ".codex")))
     repo_key = str(_repo_root()).replace("/", "-")
@@ -3362,7 +3496,8 @@ def main(argv=None):
     payload = render(events, bad_lines, prices=model_prices, subscriptions=subscriptions,
                      checked=checked, codex_home=args.codex_home, claude_records=claude_records,
                      claude_prices=claude_prices, claude_context=claude_context, repo_root=_repo_root(),
-                     claude_usage_cache=args.claude_usage_cache, agy_repo_cache=args.agy_repo_cache)
+                     claude_usage_cache=args.claude_usage_cache, agy_repo_cache=args.agy_repo_cache,
+                     agy_usage_cmd=args.agy_usage_cmd)
     try:
         from skill_usage import collect
         skill_payload = collect(args.claude_projects, args.skills_dir, args.skill_cache)

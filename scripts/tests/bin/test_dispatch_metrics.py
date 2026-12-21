@@ -65,6 +65,320 @@ def event(ts, name, slug="one", **extra):
     return {"ts": ts, "event": name, "version": "9.9.9", "slug": slug, **extra}
 
 
+def test_agy_quota_reads_captured_json_and_exports_only_numeric_quota(tmp_path, capsys):
+    # Captured from agy 1.6.1 on m4, 2026-12-21; stand-in never invokes real agy.
+    capture = Path(__file__).parents[3] / "docs/captures/2026-12-21-agy-usage/agy-usage.json"
+    stub = tmp_path / "agy"
+    stub.write_text("#!/bin/sh\ncat '" + str(capture) + "'\n")
+    stub.chmod(0o755)
+    assert capture.is_file()
+    lines = []
+    assert dispatch_metrics._agy_quota(lines, str(stub), 123) is True
+    assert sum(line.startswith("k3dm_agy_quota_used_ratio{") for line in lines) == 4
+    assert "k3dm_agy_quota_used_ratio{pool=\"gemini\",limit=\"weekly\",window_minutes=\"10080\"} 0.3096822500228882" in lines
+    assert sum(line.startswith("k3dm_agy_quota_resets_at_seconds{") for line in lines) == 2
+    assert "k3dm_agy_quota_sample_timestamp_seconds 123" in lines
+    assert "agy quota read failed: " not in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("body,reason", [
+    ("echo private >&2; exit 1", "exit"), ("echo nope", "json"), ("echo '[]'", "json"),
+    ("echo '{\"command\":\"bad\"}'", "json"),
+    ("echo '{\"command\":{\"data\":{}}}'", "json"),
+    ("echo '{\"command\":{\"data\":{\"groups\":[{\"buckets\":[{\"id\":\"gemini-weekly\",\"remaining_fraction\":1}]},{\"buckets\":[{\"id\":\"gemini-weekly\",\"remaining_fraction\":1}]}]}}}'", "json"),
+    ("python3 -c 'print(\"x\" * 262145)'", "size"),
+    ("echo '{\"command\":{\"data\":{\"groups\":[]}}}'", "empty"),
+])
+def test_agy_quota_failures_are_atomic_and_redacted(tmp_path, monkeypatch, capsys, body, reason):
+    marker = tmp_path / "ran"
+    stub = tmp_path / "agy"
+    stub.write_text(f"#!/bin/sh\ntouch '{marker}'\n{body}\n")
+    stub.chmod(0o755)
+    assert stub.parent == tmp_path
+    lines = ["existing_metric 1"]
+    assert dispatch_metrics._agy_quota(lines, str(stub), 123) is False
+    assert lines == ["existing_metric 1"]
+    assert marker.is_file()
+    assert capsys.readouterr().err.strip() == f"agy quota read failed: {reason}"
+    _stub_skill_usage(monkeypatch)
+    args = ["--dry-run", "--prices", str(_empty_prices(tmp_path)), "--codex-home", str(tmp_path / "codex")]
+    assert dispatch_metrics.main(args) == 0
+    baseline = _stable_metrics(capsys.readouterr().out)
+    assert dispatch_metrics.main([*args, "--agy-usage-cmd", str(stub)]) == 0
+    result = capsys.readouterr()
+    assert _stable_metrics(result.out) == baseline
+    assert 'k3dm_quota_source_present{agent="agy"} 0' in result.out
+    assert not any(line.startswith("k3dm_agy_quota_") for line in result.out.splitlines())
+    assert result.err.strip() == f"agy quota read failed: {reason}"
+
+
+@pytest.mark.parametrize("body,reason", [
+    ("echo 'made-up-address stdout'; echo 'made-up-address stderr' >&2; exit 1", "exit"),
+    ("python3 -c 'print(\"[\" * 200000)'", "json"),
+])
+def test_agy_quota_failed_payload_through_main_is_atomic(tmp_path, monkeypatch, capsys, body, reason):
+    stub = tmp_path / "agy"
+    stub.write_text(f"#!/bin/sh\n{body}\n")
+    stub.chmod(0o755)
+    _stub_skill_usage(monkeypatch)
+    base_args = ["--dry-run", "--prices", str(_empty_prices(tmp_path)), "--codex-home", str(tmp_path / "codex")]
+    assert dispatch_metrics.main(base_args) == 0
+    base = _stable_metrics(capsys.readouterr().out)
+    assert dispatch_metrics.main([*base_args, "--agy-usage-cmd", str(stub)]) == 0
+    captured = capsys.readouterr()
+    output = captured.out
+    assert _stable_metrics(output) == base
+    assert 'k3dm_quota_source_present{agent="agy"} 0' in output
+    assert not any(line.startswith("k3dm_agy_quota_") for line in output.splitlines())
+    assert captured.err.strip() == f"agy quota read failed: {reason}"
+    assert "made-up-address" not in output + captured.err
+
+
+def test_agy_quota_missing_program_through_main_is_atomic(tmp_path, monkeypatch, capsys):
+    _stub_skill_usage(monkeypatch)
+    missing = tmp_path / "missing-agy"
+    args = ["--dry-run", "--prices", str(_empty_prices(tmp_path)), "--codex-home", str(tmp_path / "codex")]
+    assert dispatch_metrics.main(args) == 0
+    baseline = _stable_metrics(capsys.readouterr().out)
+    assert dispatch_metrics.main([*args, "--agy-usage-cmd", str(missing)]) == 0
+    result = capsys.readouterr()
+    assert _stable_metrics(result.out) == baseline
+    assert 'k3dm_quota_source_present{agent="agy"} 0' in result.out
+    assert not any(line.startswith("k3dm_agy_quota_") for line in result.out.splitlines())
+    assert result.err.strip() == "agy quota read failed: missing"
+
+
+@pytest.mark.parametrize("bucket", [
+    {"id": ["gemini-5h"], "remaining_fraction": 0.5},
+    {"id": "gemini-5h", "remaining_fraction": 10 ** 400},
+])
+def test_agy_quota_skips_unhashable_id_and_oversized_integer(tmp_path, capsys, bucket):
+    answer = {"command": {"data": {"groups": [{"buckets": [
+        {"id": "gemini-weekly", "remaining_fraction": 0.25}, bucket,
+    ]}]}}}
+    stub = _write_agy_json_stub(tmp_path, answer)
+    lines = []
+    assert dispatch_metrics._agy_quota(lines, str(stub), 123) is True
+    ratios = [line for line in lines if line.startswith("k3dm_agy_quota_used_ratio{")]
+    assert ratios == ['k3dm_agy_quota_used_ratio{pool="gemini",limit="weekly",window_minutes="10080"} 0.75']
+    assert capsys.readouterr().err == ""
+
+
+def test_agy_quota_recursion_error_is_json_failure(tmp_path, capsys):
+    stub = tmp_path / "agy"
+    stub.write_text("#!/bin/sh\npython3 -c 'print(\"[\" * 200000)'\n")
+    stub.chmod(0o755)
+    lines = []
+    assert dispatch_metrics._agy_quota(lines, str(stub), 123) is False
+    assert lines == []
+    assert capsys.readouterr().err.strip() == "agy quota read failed: json"
+
+
+def test_agy_quota_over_size_output_already_exited_is_safe(tmp_path, monkeypatch, capsys):
+    stub = tmp_path / "agy"
+    stub.write_text("#!/bin/sh\npython3 -c 'print(\"x\" * 270000)'\n")
+    stub.chmod(0o755)
+    real_read = os.read
+
+    def slow_read(fd, size):
+        time.sleep(0.03)
+        return real_read(fd, size)
+
+    monkeypatch.setattr(dispatch_metrics.os, "read", slow_read)
+    lines = []
+    assert dispatch_metrics._agy_quota(lines, str(stub), 123) is False
+    assert lines == []
+    assert capsys.readouterr().err.strip() == "agy quota read failed: size"
+
+
+def test_agy_quota_closed_stdout_running_process_times_out(tmp_path, capsys):
+    stub = tmp_path / "agy"
+    stub.write_text("#!/bin/sh\nexec 1>&-\nsleep 30\n")
+    stub.chmod(0o755)
+    lines = []
+    assert dispatch_metrics._agy_quota(lines, str(stub), 123, timeout=0.2) is False
+    assert lines == []
+    assert capsys.readouterr().err.strip() == "agy quota read failed: timeout"
+
+
+def test_agy_quota_never_selects_with_no_registered_output(tmp_path, monkeypatch, capsys):
+    stub = tmp_path / "agy"
+    stub.write_text("#!/bin/sh\nexec 1>&-\nsleep 0.5\n")
+    stub.chmod(0o755)
+    selector_type = dispatch_metrics.selectors.DefaultSelector
+
+    class GuardedSelector:
+        def __init__(self):
+            self.inner = selector_type()
+
+        def register(self, *args):
+            return self.inner.register(*args)
+
+        def unregister(self, *args):
+            return self.inner.unregister(*args)
+
+        def get_map(self):
+            return self.inner.get_map()
+
+        def select(self, timeout=None):
+            assert self.inner.get_map(), "select called with no registered stdout"
+            return self.inner.select(timeout)
+
+        def close(self):
+            self.inner.close()
+
+    monkeypatch.setattr(dispatch_metrics.selectors, "DefaultSelector", GuardedSelector)
+    lines = []
+    assert dispatch_metrics._agy_quota(lines, str(stub), 123, timeout=0.1) is False
+    assert lines == []
+    assert capsys.readouterr().err.strip() == "agy quota read failed: timeout"
+
+
+def _write_agy_json_stub(tmp_path, answer):
+    stub = tmp_path / "agy"
+    stub.write_text("#!/usr/bin/env python3\nprint(" + repr(json.dumps(answer)) + ")\n")
+    stub.chmod(0o755)
+    assert stub.parent == tmp_path
+    return stub
+
+
+def _empty_prices(tmp_path):
+    path = tmp_path / "prices.json"
+    path.write_text("{}")
+    return path
+
+
+def _stable_metrics(output):
+    return [line for line in output.splitlines()
+            if "timestamp" not in line and "seconds" not in line and "time" not in line]
+
+
+def _stub_skill_usage(monkeypatch):
+    monkeypatch.setattr(__import__("skill_usage"), "collect", lambda *args, **kwargs: "")
+
+
+def test_agy_quota_default_is_off_through_main_with_path_positive_control(tmp_path, monkeypatch, capsys):
+    marker = tmp_path / "agy-started"
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    capture = Path(__file__).parents[3] / "docs/captures/2026-12-21-agy-usage/agy-usage.json"
+    stub = bin_dir / "agy"
+    stub.write_text(f"#!/bin/sh\ntouch '{marker}'\ncat '{capture}'\n")
+    stub.chmod(0o755)
+    _stub_skill_usage(monkeypatch)
+    monkeypatch.setenv("PATH", str(bin_dir) + os.pathsep + os.environ.get("PATH", ""))
+    args = ["--dry-run", "--prices", str(_empty_prices(tmp_path)), "--codex-home", str(tmp_path / "codex")]
+    assert dispatch_metrics.main(args) == 0
+    disabled = capsys.readouterr().out
+    assert not marker.exists()
+    assert 'k3dm_quota_source_present{agent="agy"} 0' in disabled
+    assert dispatch_metrics.main([*args, "--agy-usage-cmd", "agy"]) == 0
+    enabled = capsys.readouterr().out
+    assert marker.is_file()
+    assert 'k3dm_quota_source_present{agent="agy"} 1' in enabled
+
+
+def test_agy_quota_default_does_not_start_program_and_enabled_is_positive_control(tmp_path):
+    marker = tmp_path / "started"
+    stub = tmp_path / "agy"
+    stub.write_text(f"#!/bin/sh\ntouch '{marker}'\n")
+    stub.chmod(0o755)
+    assert not marker.exists()
+    assert dispatch_metrics._agy_quota([], "", 123) is False
+    assert not marker.exists()
+    assert dispatch_metrics._agy_quota([], str(stub), 123) is False
+    assert marker.is_file()
+
+
+def test_agy_quota_missing_command_is_redacted_and_does_not_emit_metrics(tmp_path, capsys):
+    missing = tmp_path / "no-such-agy"
+    lines = []
+    assert dispatch_metrics._agy_quota(lines, str(missing), 123) is False
+    assert lines == []
+    assert capsys.readouterr().err.strip() == "agy quota read failed: missing"
+
+
+def test_agy_quota_timeout_kills_process_group(tmp_path, capsys):
+    child_pid = tmp_path / "child-pid"
+    stub = tmp_path / "agy"
+    stub.write_text(f"#!/bin/sh\nsleep 60 &\necho $! > '{child_pid}'\nwait\n")
+    stub.chmod(0o755)
+    lines = []
+    assert dispatch_metrics._agy_quota(lines, str(stub), 1, timeout=0.2) is False
+    assert lines == []
+    assert child_pid.is_file()
+    pid = int(child_pid.read_text())
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        pass
+    else:
+        # A killed child can briefly remain as a zombie; /proc is not available on macOS.
+        import subprocess
+        result = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True)
+        assert result.returncode != 0 or result.stdout.strip().startswith("Z")
+    assert capsys.readouterr().err.strip() == "agy quota read failed: timeout"
+
+
+def test_agy_quota_skips_invalid_buckets_and_suppresses_untrusted_text(tmp_path, capsys):
+    marker_text = "private-account-name"
+    answer = {"response": marker_text, "command": {"description": marker_text, "data": {"groups": [
+        {"buckets": ["bad", {"id": "other-bad", "remaining_fraction": True},
+         {"id": "gemini-weekly", "remaining_fraction": 0.5, "reset_time": "2026-12-21T00:00:00"},
+         {"id": "other", "remaining_fraction": 0.2, "description": marker_text}]},
+        {"buckets": [{"id": "gemini-5h", "remaining_fraction": "0.5"}]},
+    ]}}}
+    stub = tmp_path / "agy"
+    stub.write_text("#!/usr/bin/env python3\nprint(" + repr(json.dumps(answer)) + ")\n")
+    stub.chmod(0o755)
+    lines = []
+    assert dispatch_metrics._agy_quota(lines, str(stub), 123) is True
+    assert len([line for line in lines if line.startswith("k3dm_agy_quota_used_ratio{")]) == 1
+    assert not any(line.startswith("k3dm_agy_quota_resets_at_seconds{") for line in lines)
+    assert marker_text not in "\n".join(lines)
+    assert marker_text not in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("remaining", [True, False, "0.5", -0.1, 1.1, float("nan"), None, 10 ** 400])
+def test_agy_quota_invalid_known_bucket_is_skipped_beside_good_bucket(tmp_path, capsys, remaining):
+    bad = {"id": "gemini-5h"}
+    if remaining is not None:
+        bad["remaining_fraction"] = remaining
+    answer = {"command": {"data": {"groups": [{"buckets": [
+        {"id": "gemini-weekly", "remaining_fraction": 0.25}, bad,
+    ]}]}}}
+    lines = []
+    assert dispatch_metrics._agy_quota(lines, str(_write_agy_json_stub(tmp_path, answer)), 123) is True
+    ratios = [line for line in lines if line.startswith("k3dm_agy_quota_used_ratio{")]
+    assert ratios == ['k3dm_agy_quota_used_ratio{pool="gemini",limit="weekly",window_minutes="10080"} 0.75']
+    assert capsys.readouterr().err == ""
+
+
+@pytest.mark.parametrize("reset", ["not a time", "2026-12-21T00:00:00"])
+def test_agy_quota_bad_reset_keeps_ratio_without_reset_metric(tmp_path, capsys, reset):
+    answer = {"command": {"data": {"groups": [{"buckets": [
+        {"id": "gemini-weekly", "remaining_fraction": 0.25, "reset_time": reset},
+    ]}]}}}
+    lines = []
+    assert dispatch_metrics._agy_quota(lines, str(_write_agy_json_stub(tmp_path, answer)), 123) is True
+    assert sum(line.startswith("k3dm_agy_quota_used_ratio{") for line in lines) == 1
+    assert not any(line.startswith("k3dm_agy_quota_resets_at_seconds{") for line in lines)
+    assert capsys.readouterr().err == ""
+
+
+def test_agy_quota_good_payload_redacts_unknown_text(tmp_path, capsys):
+    address = "private-account@example.invalid"
+    capture = json.loads((Path(__file__).parents[3] / "docs/captures/2026-12-21-agy-usage/agy-usage.json").read_text())
+    capture["response"] = address
+    capture["command"]["description"] = address
+    capture["command"]["data"]["groups"][0]["buckets"].append({"id": address, "remaining_fraction": 0.5})
+    stub = _write_agy_json_stub(tmp_path, capture)
+    lines = []
+    assert dispatch_metrics._agy_quota(lines, str(stub), 123) is True
+    assert sum(line.startswith("k3dm_agy_quota_used_ratio{") for line in lines) == 4
+    assert address not in "\n".join(lines) + capsys.readouterr().err
+
+
 STALL_BASE = 1794614400
 
 
