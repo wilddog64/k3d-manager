@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.21 child P — turnover, tables, history and pick-a-day on the live page
 
-**Status:** SPEC — rev 7, 2026-12-20 (Claude): turnover inside the K-line chart and live. Neon reviews of rev 5 and rev 6 (`docs/reviews/2026-12-20-tw-stock-child-p-rev5-neon.md`, `docs/reviews/2026-12-20-tw-stock-child-p6-q1-neon.md`, both READY WITH FIXES), all findings taken over; intents approved; child Q landed as tw-stock-demo@4913b019
+**Status:** SPEC — rev 8, 2026-12-20 (Claude): taps on a phone no longer get lost (F15; same behaviour as approved, so PT-E1 and PT-E2 stay). Rev 7: turnover inside the K-line chart and live. Neon reviews of rev 5 and rev 6 (`docs/reviews/2026-12-20-tw-stock-child-p-rev5-neon.md`, `docs/reviews/2026-12-20-tw-stock-child-p6-q1-neon.md`, both READY WITH FIXES), all findings taken over; intents approved; child Q landed as tw-stock-demo@4913b019
 **Intent approved:** operator, 2026-12-20
 **Intent approval words:** "yes" (operator, 2026-12-20, to "Do you approve all four checks (QV-E1, QV-E2, PT-E1 and PT-E2) so Luna can start on the live turnover part?")
 **Parent:** `docs/plans/tw-stock-demo-v0.0.21-realtime-intraday-demo.md`; **builds on:** child K (the live page), child N (the views behind tables 3 and 5)
@@ -43,6 +43,7 @@ The live page (uid `tw-stock-taiex-live`) shows turnover and the three tables be
 | F12 | Replay: each of the last 60 real days was removed from `index_bar`, the views refreshed, and the day put in `index_live` instead. Tables 3 and 4 and all readings of table 5 except 價量配合 were equal to the official output of that day, 60 of 60. The hit rates count one day less (the unfinished one) | postgres:17-alpine, m4, 2026-12-20 |
 | F13 | Replay with turnover, 60 days: the live row of panel 1 equals the official row (close and turnover) 60 of 60; 價量配合 equals the official reading on the 24 days with turnover above the 5-day average, and says `尚未超過均量` on the 36 days where the official reading is 中性; without a turnover row it says `等待成交金額` | postgres:17-alpine, m4, 2026-12-20 |
 | F14 | The new script was drawn at 1400 and 500 px, 438 px high: K-line, turnover, label and picked-day line do not cover each other | ECharts 5.6.0, headless Chrome, m4 |
+| F15 | ECharts sends `click` only when touch-down and touch-up are on the same drawn item. A touch moves the crosshair, so the item changes: with the rev 7 script 4 of 14 taps at 400 px chose a day. With `mousedown` and `mouseup` and a distance of at most 10 px: 14 of 14 at 400 px, 14 of 14 with a mouse at 1400 px, a swipe chooses nothing. F6 used a plain bar chart and few taps, so it did not show this | the real page, Grafana 12.4.15, plugin 7.3.0, headless Chrome, m4, 2026-12-20 19:31 PST |
 
 ## Change
 
@@ -50,7 +51,7 @@ The exact new script and queries are in tw-stock-demo `docs/plans/v0.0.21-child-
 
 ### 1. `dashboards/echarts/kline-live.js`
 
-Replace with the saved file. What changes: the drawn part starts at the first `in_range` row, not at "last 60"; turnover bars in a second grid below the K-line, with a shared date axis and linked crosshair; the header line shows turnover, for a live row with `（開盤到 HH:MM 累計）`; sizes come from `chart.getWidth()` and `chart.getHeight()` in place of the `media` block; status `history` (`歷史資料，最後一天 <date>`, not dimmed); dates carry the year when the drawn part spans two years; a click handler; a vertical line on the picked day; the result is `{version:2, unsubscribe, option}`. An empty frame still returns `{}`.
+Replace with the saved file. What changes: the drawn part starts at the first `in_range` row, not at "last 60"; turnover bars in a second grid below the K-line, with a shared date axis and linked crosshair; the header line shows turnover, for a live row with `（開盤到 HH:MM 累計）`; sizes come from `chart.getWidth()` and `chart.getHeight()` in place of the `media` block; status `history` (`歷史資料，最後一天 <date>`, not dimmed); dates carry the year when the drawn part spans two years; a tap handler (`mousedown` and `mouseup`, at most 10 px apart, not the right button; no `click`, see F15); a vertical line on the picked day; the result is `{version:2, unsubscribe, option}`. An empty frame still returns `{}`.
 
 ### 2. `dashboards/tw-stock-taiex-live.json`
 
@@ -105,8 +106,8 @@ Any other existing test that needs a change: stop and report.
 2. `test_live_tables_equal_the_delayed_page_except_the_day` — panels 3, 4, 5: `type`, `options`, `fieldConfig`, `description` equal the delayed page's after the word changes in `fieldConfig` and `description`; each word is found there first. The queries of all five panels (1, 3, 4, 5, 6) equal the saved `queries.json`.
 3. `test_closing_panels_say_so` — first: panel ids 3, 4, 5 and 6 all exist. Then: they contain none of `今收`, `今日`, `今天收盤`; `即時` appears only in panel 6's query.
 4. `test_drawn_part_starts_at_the_first_in_range_row` — 340 rows, `in_range` from index 240: 100 dates; the first drawn MA240 is the average of rows 1 to 240 (index).
-5. `test_click_picks_the_day` — call the stored click handler: a middle day gives `{'var-day': that date}` and `true`; the last candle gives `''`; in `history` the last candle gives its date; outside the plot, or an index with no date, gives no call.
-6. `test_unsubscribe_removes_the_same_handler` — `off` gets the function that `on` got.
+5. `test_click_picks_the_day` — call the stored `mousedown` and `mouseup` handlers (no `click` handler exists; 10 px apart picks, 11 px does not; right button does not; no pick without a down): a middle day gives `{'var-day': that date}` and `true`; the last candle gives `''`; in `history` the last candle gives its date; outside the plot, or an index with no date, gives no call.
+6. `test_unsubscribe_removes_the_same_handler` — for both events, `off` gets the function that `on` got.
 7. `test_picked_day_is_marked` — line at the picked day; none when `picked` is empty or not drawn; the price label stays first.
 8. `test_history_status_and_years` — `history` gives the status text and full opacity; a range over two years shows the year on the axis, in both markers and on the picked-day label (call the formatter of `xAxis[1]` inside Node, because JSON drops functions).
 
@@ -134,6 +135,7 @@ Any other existing test that needs a change: stop and report.
 3. Table 4 without the `as_of` condition. (12)
 4. Click on the last candle always gives its date. (5)
 5. `unsubscribe` missing. (6)
+17. The handler back on `click`; the 10 px limit removed. (5)
 6. A second `locationService` call with `var-code`. (9)
 7. `${day}` without `:sqlstring`, in panel 1 alone and in panel 4 alone. (13)
 8. `今日` back in panel 5's column name. (3)
