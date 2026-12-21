@@ -503,3 +503,4 @@
 - 2026-12-20 23:05 CI green on 4c1ee519 (7 checks). Neon on the shared-budget spec: NOT READY (10 blocking; main ones checked in the code by Claude). Split into four parts; part 1 (test lock) written in full, second Neon review `review-test-lock-neon` started.
 - 2026-12-20 23:27 CI green on 42060b4c (7 checks). Test lock spec rev 2: Neon NOT READY on rev 1 (8 blocking: lock freed too early on a stop, two tests that could not fail, secret values with spaces), all taken over; short second review `review-test-lock-r2-neon` started.
 - 2026-12-20 23:56 CI green on 10dd97a1 (7 checks). Test lock spec rev 3: Neon READY WITH FIXES on rev 2, all four fixes taken over; ready for the operator's intents TL-E1 and TL-E2.
+- 2026-12-21 03:47 OC-E2 PASS: operator's screenshot shows the official close 39,520.69, no note; closing-price bug LIVE-VERIFIED. Operator started the demo server update to tw-stock-demo@4fa7575; result pending. CI green on 955ebc76.
