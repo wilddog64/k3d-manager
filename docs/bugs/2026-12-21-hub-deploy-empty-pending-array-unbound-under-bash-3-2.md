@@ -5,7 +5,9 @@
 **Introduced by:** unknown (`git log -S` on the loop reaches the squashed v1.45.0 release commit 0c27b830)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-21 (intents HB-E1, HB-E2)
+**Waiting on:** dispatch — since 2026-12-21
+**Intent approved:** operator, 2026-12-21
+**Intent approval words:** "Approve both (Recommended)" (question card with HB-E1 and HB-E2, 2026-12-21)
 **Parent:** `docs/plans/process-size-check.md` (its land is refused by this bug)
 **Branch:** `k3d-manager-v1.52.0`
 **Prior art:** docs/bugs/2026-12-01-cleanup-stale-sandbox-empty-array-unbound-under-bash-3-2.md (same class, other script; found by filename search) — new file; `make find-similar-docs` not run (Keychain locked)
@@ -37,35 +39,42 @@ last one, `P1 unrelated child does not keep run lock after deploy is killed`, fa
 started `make` and its child holding `run.lock` as descriptor **10**: for a function call with `9>&-`, bash 3.2 saves
 descriptor 9 as 10 and the child gets that copy. Under bash 5 no process holds it. The script has 67 lines with this form.
 
-## Change
+## Why not start again under a newer bash (rev 1)
 
-`bin/k3dm-hub-deploy`, directly after the first line and before `set -euo pipefail`: when `BASH_VERSINFO[0]` is below 4,
-start again under the first usable one of `$K3DM_BASH_BIN`, `/opt/homebrew/bin/bash`, `/usr/local/bin/bash`, with
-`exec "$candidate" "$0" "$@"`. Usable: executable, and `"$candidate" -c '((BASH_VERSINFO[0] >= 4))'` succeeds (so an old
-bash in `K3DM_BASH_BIN` cannot make a loop). None: one line on stderr,
-`[hub-deploy] ERROR: bash 4.0 or newer is required; run ./install.sh or set K3DM_BASH_BIN`, exit 2, before any other
-step. Same pattern as `scripts/k3d-manager:16`. The 11 expansions and the 67 `9>&-` lines stay as they are.
+Rev 1 did that. Neon (`docs/reviews/2026-12-21-hub-deploy-bash-rev1-neon.md`, NOT READY): the second stage and
+`bin/k3dm-hub-promote` (`mapfile`, line 534) are started through `PATH` and fall back to bash 3.2 **after** `deploy/hub`
+moved; and a caller-named shell would run before the role check. A clear stop before any step has none of these problems.
+
+## Change (rev 2)
+
+`bin/k3dm-hub-deploy`, directly after the first line and before `set -euo pipefail`: stop when the running bash **or**
+the first `bash` on `PATH` (this one runs the second stage and the child scripts) is older than 4. One line on stderr,
+exit 2: `[hub-deploy] ERROR: bash 4.0 or newer is required, first on PATH; nothing was changed. Run: eval "$(/opt/homebrew/bin/brew shellenv)", then start again`.
+The question to the `bash` on `PATH` reads its **output** (`printf %s "${BASH_VERSINFO[0]}"`, stdin from `/dev/null`,
+stderr to `/dev/null`); no number counts as too old. No `K3DM_BASH_BIN`. The array and `9>&-` lines stay as they are.
+Same rule as `bin/install-sudoers.sh:13`.
 
 ## New tests (`scripts/tests/bin/hub_deploy.bats`)
 
-- **B1** started with `/bin/bash` (skip when it is version 4 or newer), `K3DM_BASH_BIN` set to a stub that writes a
-  marker and its arguments for a script call, and answers the version question with the real bash: the marker is there,
-  the arguments are the script and the same reference, also one with a space.
-- **B2** the same with `K3DM_BASH_BIN` that says it is old: not used for the script; no loop (ends within 10 s).
-- **B3** copy of the script with the two fixed paths replaced by missing ones, `K3DM_BASH_BIN` unset: exit 2, the
-  message, no `calls` line, no state folder.
-- **B4** started with a new bash: no new start (the stub's marker is absent).
+All use a valid reference (`fixture-base`) inside the fixture. "Old bash" is a stub folder first on `PATH` whose `bash`
+is a link to `/bin/bash`; B1 and B2 skip when `/bin/bash` is version 4 or newer (Linux CI).
+- **B1** script started by the old bash: exit 2, the message, no `calls` line, no state folder. Red on the old code (exit 1, `unbound variable`, and `calls` is not empty).
+- **B2** script started by a new bash, old bash first on `PATH`: the same.
+- **B3** (also on Linux) `bash` on `PATH` is a stub that answers the version question with `3`, then with nothing, then with text: exit 2 each, no `calls` line. The script itself runs under the real new bash by its full path.
+- **B4** control: new bash both times: exit 0 and the `calls` file has the promote line.
+- `setup`: when the first `bash` on `PATH` is older than 4, tests other than B1 to B4 skip with the text `hub-deploy needs bash 4`.
 
 ## Files
 
 | File | Change |
 |---|---|
 | `bin/k3dm-hub-deploy` | the check at the top |
-| `scripts/tests/bin/hub_deploy.bats` | B1 to B4 |
+| `scripts/tests/bin/hub_deploy.bats` | B1 to B4, the skip rule |
 
 ## What NOT to do
 
 - Do not run the script outside the test fixture; it changes the hub. Do not change the lock or the state format.
+- Do not change `bin/k3dm-hub-promote` (its own `mapfile` calls under bash 3.2 are a separate bug).
 - Do not touch `memory-bank/`.
 
 ## Acceptance
@@ -73,21 +82,19 @@ step. Same pattern as `scripts/k3d-manager:16`. The 11 expansions and the 67 `9>
 ```yaml
 must:
   - id: HB-1
-    text: The hub deploy script always works under bash 4 or newer, also when the old bash of macOS starts it.
+    text: With the old bash of macOS, the hub deploy script stops at once with a message that says what to do.
 must_not:
   - id: HB-N1
-    text: The script changes something before it knows that the bash is new enough. (B3)
+    text: The script changes something, or moves deploy/hub, when it or its second stage would run under the old bash. (B1, B2, B3)
   - id: HB-N2
-    text: The script starts itself again without end. (B2)
-  - id: HB-N3
-    text: A killed run keeps the deploy lock when the old bash started it. (the present test "unrelated child", bash 3.2)
+    text: A normal deploy under the new bash is stopped. (B4, the present tests)
 evidence:
   - id: HB-E1
-    proves: [HB-1, HB-N1, HB-N2, HB-N3]
+    proves: [HB-1, HB-N1, HB-N2]
     mode: offline
-    intent: "Claude shows that all tests of the hub deploy script pass, also when the old bash of macOS starts it, and that the script stops with a clear message when no newer bash is there."
+    intent: "Claude shows that the hub deploy script stops under the old bash of macOS before it changes anything. The message says what to do. All present tests pass under the new bash."
   - id: HB-E2
-    proves: [HB-1]
+    proves: [HB-N2]
     mode: live
     intent: "Your next normal hub deploy runs as before. No extra run is necessary."
 ```
