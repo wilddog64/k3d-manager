@@ -1,6 +1,6 @@
 # Security track — /ask wrapper: refuse backslash, brace and split-quote spellings inside a path word (v1.52.0 batch B1)
 
-**Status:** DISPATCHED — rev 5 (correction round 1 after verification), 2026-12-20 (Claude); Neon reviews of rev 1 and rev 2 (NOT READY) and rev 3 (READY WITH FIXES) folded in
+**Status:** DISPATCHED — rev 6 (correction round 2 after verification), 2026-12-20 (Claude); Neon reviews of rev 1 and rev 2 (NOT READY) and rev 3 (READY WITH FIXES) folded in
 **Intent approved:** operator, 2026-12-20
 **Intent approval words:** "Approve both (Recommended)" (operator, 2026-12-20, to "B1 adds a check to the /ask command checker. Test B1-E1: … Test B1-E2: … Do you approve these two tests, so that Luna starts B1?")
 **Bug:** `docs/bugs/2026-12-10-ask-bash-scope-check-bypassed-by-backslash-brace-and-split-dot-paths.md` (P2, security)
@@ -39,6 +39,12 @@ Rev 2 checks the words the way bash will see them, instead of guessing from the 
 4. Nothing else changes: `_ALLOWED`, `_ASK_RAW_API_PATHS`, the exact seal-status match, the `$`/backtick check, the deny lists, message texts and the log format.
 
 Accepted limits (the OS sandbox and RBAC stay the boundary, as the comment at `:181-183` says): a word that needs an unquoted backslash is refused (quote it instead); quoted text is not inspected beyond the path rules.
+
+### Correction round 2 (rev 6; replaces the text above where they differ)
+
+- **Old check stays too.** The existing checks run on the old tokens and on the reader's words, so nothing refused before is allowed now (rev 5; step 3's "in place of `_scope_text`" no longer applies).
+- **`awk -F'/'` is not an allow control.** The old code refuses it as well (the quotes become spaces and leave a bare `/`; m4, 2026-12-20). It moves to the refusal test; S3 uses `awk -F:`.
+- **Here-documents.** Rev 5's correction refused every `<<`; that breaks the existing test G8 (`cat <<EOF`). Now an unquoted `<<` that is not `<<<` is refused only when the command text holds a `'`, `"`, `\` or `#`: without these the reader cannot get out of step with bash. The here-document's text is still read as words. Accepted loss: `cat <<'EOF'` ran before and is refused now.
 
 ## New tests (`scripts/tests/bin/ask_bash_scope.bats`)
 
