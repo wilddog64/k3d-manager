@@ -34,7 +34,7 @@ Not here: the folder of the current pane and vim (A2b-4), paste guard (A2c), a s
 3. **A bad file or value** never stops attach. That value (or all, when the file cannot be read) gets its default, and one notice shows:
    `settings: <key> invalid`, `settings: unsafe permissions`, `settings: not valid JSON` (also for a list or a text in place of an object), `settings: file too large`, or `settings: "current" folder is not ready yet`. The first problem only.
 4. **`a`** counts like `y` in A2b-3a (one single key, without Ctrl or Alt; `A` too). It closes the pane, sets the value for this run, and saves
-   `"ask_before_close": false`. Then Ctrl+B `x` closes at once.
+   `"ask_before_close": false`. Then Ctrl+B `x` closes at once. Ctrl+B `X` (close all, A2b-3a) always asks, and there `a` means no.
 5. **Save.** Check the folder as in point 2, also when there is no file. Read the file again with the checks of point 2, change only this key, keep unknown keys. Write a new file with a
    name of its own (process id and a random part), `create_new`, mode 0600, in the same folder; `sync_all`; check the folder and the present file again (same device and inode as at the
    read, or still no file); then rename. After an error, remove the new file. A missing folder is made with mode 0700, only `t-rex` and only when its parent exists. When the
