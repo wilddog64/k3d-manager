@@ -619,3 +619,4 @@
 - 2026-12-21 14:19 IG-E1, IG-E2 approved ("Approve both (Recommended)", card in clear language, line lists). Instruction-guard fix waits for dispatch-project-spec-luna to land (same file).
 - 2026-12-21 14:24 DS-E2 PASSED on dispatch-project-spec-luna (raw codex.log: approval never; docker socket permission denied at :1934; no escalation). Sandbox bug 2026-12-20 LIVE-VERIFIED. Luna exited 14:23 (exit 0, 4 files); verify next.
 - 2026-12-21 14:30 Ideas row: night land for green tasks + morning digest (operator "yes"); for Sunday groom.
+- 2026-12-21 14:35 Ideas: night-land row gets piece 5, Slack cards for walk-away mode (batch approval card + return digest), operator ask.
