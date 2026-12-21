@@ -12,7 +12,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Familjen Grot
 .band{padding:clamp(20px,3vw,40px) max(4vw,16px)}.in{max-width:1160px;margin:auto}
 header{background:var(--field);color:#fff}
 h1{font-size:clamp(30px,4.4vw,44px);line-height:1.05;margin:0 0 6px}h2{font-size:24px;line-height:1.1;margin:0 0 12px}
-header p{margin:0 0 18px;max-width:64ch}
+header p{margin:0 0 18px;max-width:64ch}#last{margin:16px 0 0}
 #t{background:#111512;color:#d7ddd6;font:14px/1.2 Menlo,"DejaVu Sans Mono",Consolas,monospace;white-space:pre;border-radius:8px;padding:10px;cursor:text;user-select:none;-webkit-user-select:none;touch-action:none;overflow:hidden;box-shadow:0 14px 0 -6px rgba(0,0,0,.25)}
 #t:focus{outline:3px solid #ffb29e;outline-offset:3px}
 #t .r{height:1.2em}
@@ -32,7 +32,7 @@ li.ok span::after{content:" ✓";color:var(--hot);font-weight:700}
 <header class="band"><div class="in"><h1>Copy, windows and zoom in t-rex</h1>
 <p>Click the terminal, then use your keys. Or press a button below it. Ctrl+A and Ctrl+B both work here. Nothing here runs; all text is sample text.</p>
 <div id="t" tabindex="0" role="application" aria-label="Mock-up of the t-rex terminal"></div>
-<div class="bar" id="bar"></div></div></header>
+<p id="last">Last key: none yet</p><div class="bar" id="bar"></div></div></header>
 <section class="band"><div class="in two">
 <div><h2>Try these</h2><ul id="todo"></ul></div>
 <div><h2>What was copied</h2><pre id="clip" aria-live="polite">Nothing yet.</pre><p class="note" id="info">The long line in the left pane fills two or more rows. When you copy it, it stays one line.</p></div>
@@ -109,7 +109,7 @@ function draw(){
   if(p.copy){const c=p.copy.c;const y=c.r-t;if(y>=0&&y<i.h&&!p.copy.mouse)g[i.y+y][i.x+c.c][1]='k';const m=` COPY MODE  line ${c.r+1} of ${rows.length} `;if(!p.copy.mouse)put(r.x+Math.max(1,r.w-m.length-1),r.y,m,'s')}
   else if(f){const e=rows.length-1,y=e-t;if(y<i.h){const x=Math.min(i.w-1,rows[e].s.length);g[i.y+y][i.x+x][1]='k'}}}
  const y=ROWS-1;let x=0;tabs=[];wins.forEach((w,i)=>{const s=` ${i+1} ${w.n}${w.z?' (zoom)':''} `;tabs.push([x,x+s.length,i]);put(x,y,s,i==cur?'k':'d');x+=s.length});
- const C='Ctrl+'+prefix.toUpperCase();const m=document.activeElement!=T?'click the terminal first':notice||(pre?C+': press the next key':foc().copy&&!foc().copy.mouse?(foc().copy.mode?'y copy  Y one line  q leave':'v text  V block  q leave'):'');
+ const C='Ctrl+'+prefix.toUpperCase();const m=!document.hasFocus()?'click the terminal first':notice||(pre?C+': press the next key':foc().copy&&!foc().copy.mouse?(foc().copy.mode?'y copy  Y one line  q leave':'v text  V block  q leave'):'');
  put(Math.max(x+1,cols-m.length-1),y,m,notice||pre||foc().copy?'y':'d');
  const E=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
  T.innerHTML=g.map(r=>{let h='',a='',c=null;for(const[ch,k]of r){if(k!==c){if(a)h+=c?`<span class="${c}">${E(a)}</span>`:E(a);a='';c=k}a+=ch}return`<div class="r">${h}${c?`<span class="${c}">${E(a)}</span>`:E(a)}</div>`}).join('')}
@@ -126,12 +126,13 @@ T.addEventListener('pointermove',e=>{if(!drag)return;const[x,y]=at(e);if(!drag.o
  if(!drag.on){drag.on=true;p.copy={mouse:true,mode:drag.block?'block':'text',a:pos(drag.x,drag.y),c:pos(x,y)}}else p.copy.c=pos(x,y);draw()});
 const up=()=>{if(drag?.on){const s=drag.p.scroll;yank(drag.p,false);drag.p.scroll=s;mark('mouse')}drag=null;draw()};T.addEventListener('pointerup',up);T.addEventListener('pointercancel',up);
 T.addEventListener('wheel',e=>{const[x,y]=at(e),r=rects().find(r=>x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h);if(!r)return;const i=inner(r),p=panes[r.id],n=wrap(p,i.w).length;if(n<=i.h)return;const s=Math.max(0,Math.min(n-i.h,p.scroll-Math.sign(e.deltaY)*2));if(s!=p.scroll){p.scroll=s;e.preventDefault();draw()}},{passive:false});
-T.addEventListener('keydown',e=>{if(e.metaKey||e.altKey)return;if(['Control','Shift','CapsLock'].includes(e.key))return;if(e.key=='Tab'&&!pre)return;e.preventDefault();
+T.addEventListener('mousedown',e=>{e.preventDefault();T.focus({preventScroll:true})});T.addEventListener('click',()=>T.focus({preventScroll:true}));
+addEventListener('keydown',e=>{if(e.target!=T&&!pre&&(e.key=='Enter'||e.key==' '))return;if(e.metaKey||e.altKey)return;if(['Control','Shift','CapsLock'].includes(e.key))return;if(e.key=='Tab'&&!pre)return;e.preventDefault();
  let k=e.key,c=e.code||'';if(e.ctrlKey||e.isComposing||k=='Process'||k=='Dead'||(k.length==1&&k>'~')){const B={BracketRight:']',BracketLeft:'[',Digit4:e.shiftKey?'$':'4'};if(/^Key[A-Z]$/.test(c)){k=c[3];if(!e.shiftKey||e.ctrlKey)k=k.toLowerCase()}else if(B[c])k=B[c];else if(/^Digit\d$/.test(c))k=c[5]}
- if(k=='Tab'&&e.shiftKey)k='BackTab';key(k,e.ctrlKey)});
-T.addEventListener('focus',()=>draw());T.addEventListener('blur',()=>draw());
+ if(k=='Tab'&&e.shiftKey)k='BackTab';$('last').textContent='Last key: '+(e.ctrlKey?'Ctrl+':'')+(k==' '?'Space':k);T.focus({preventScroll:true});key(k,e.ctrlKey)});
+T.addEventListener('focus',()=>draw());T.addEventListener('blur',()=>draw());addEventListener('focus',()=>draw());addEventListener('blur',()=>draw());
 const C=()=>'Ctrl+'+prefix.toUpperCase();
-const todo=[['mode','Start copy mode',()=>C()+'  ]'],['text','Select text, then copy','v … y'],['block','Select a block, then copy','V … y'],['join','Copy as one line','v … Y'],['mouse','Copy with the mouse: drag, let go','drag'],['click','Select a pane with a click','click'],['move','Go to the next pane','Ctrl+H J K L'],['zoom','Zoom a pane, and back',()=>C()+'  z'],['win','Go to the next window (or 1 to 9)',()=>C()+'  Tab']];
+const todo=[['mode','Start copy mode',()=>C()+'  ]'],['text','Select text, then copy','v … y'],['block','Select a block, then copy','V … y'],['join','Copy as one line','v … Y'],['mouse','Copy with the mouse: drag, let go','drag'],['click','Select a pane with a click','click'],['move','Go to the next pane','Ctrl+H J K L'],['zoom','Zoom a pane, and back',()=>C()+'  z'],['win','Go to the next window (or 1 to 9)',()=>C()+'  n, p or Tab']];
 const btn=[['Copy mode',()=>command(']')],['v text',()=>foc().copy?copyKey('v'):say('start copy mode first')],['V block',()=>foc().copy?copyKey('V'):say('start copy mode first')],['Up',()=>foc().copy&&copyKey('k')],['Down',()=>foc().copy&&copyKey('j')],['Right 5',()=>{if(foc().copy)for(let i=0;i<5;i++)copyKey('l')}],['y copy',()=>foc().copy&&copyKey('y')],['Y one line',()=>foc().copy&&copyKey('Y')],['Zoom',()=>command('z')],['Next window',()=>command('n')],['New window',()=>command('c')]];
 function controls(){$('todo').innerHTML=todo.map(([k,a,b])=>`<li data-k="${k}"${done.has(k)?' class="ok"':''}><span>${a}</span><kbd>${typeof b=='function'?b():b}</kbd></li>`).join('');
  $('bar').innerHTML=btn.map((b,i)=>`<button id="b${i}">${b[0]}</button>`).join('');
