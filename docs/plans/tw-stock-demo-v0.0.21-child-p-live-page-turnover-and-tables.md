@@ -1,11 +1,10 @@
 # tw-stock-demo v0.0.21 child P — turnover, tables, history and pick-a-day on the live page
 
-**Status:** SPEC — rev 4, 2026-12-20 (Claude); Neon blind reviews of rev 1 and rev 3 (`docs/reviews/2026-12-20-tw-stock-child-p-neon.md`, `docs/reviews/2026-12-20-tw-stock-child-p-rev3-neon.md`, both READY WITH FIXES, all findings taken over); intents approved; waiting for the friend's answer on chart height and the 3-month start, then dispatch
+**Status:** SPEC — rev 5, 2026-12-20 (Claude): tables follow the live price, 6 months, one-window height (friend's answers). Neon reviewed rev 1 and rev 3 (`docs/reviews/2026-12-20-tw-stock-child-p-neon.md`, `docs/reviews/2026-12-20-tw-stock-child-p-rev3-neon.md`), all findings taken over; review of rev 5 and new approval of the changed intents pending
 **Parent:** `docs/plans/tw-stock-demo-v0.0.21-realtime-intraday-demo.md`; **builds on:** child K (the live page), child N (the views behind tables 3 and 5)
-**Customer requests:** the friend, 2026-12-20: "這版怎沒有成交量及下面的表格?" (no turnover and tables?), and later "即時版可否有跟延遲版一樣的歷史資料? 查價線在查歷史資料時, 可否點一下再往下拉視窗以便看到該日的表格?" (the same history as the delayed page? and when the crosshair is on a past day, click it, scroll down, and see that day's tables?)
+**Customer requests:** the friend, 2026-12-20: "這版怎沒有成交量及下面的表格?" (no turnover and tables?), and later "即時版可否有跟延遲版一樣的歷史資料? 查價線在查歷史資料時, 可否點一下再往下拉視窗以便看到該日的表格?" (the same history as the delayed page? and when the crosshair is on a past day, click it, scroll down, and see that day's tables?). Answers after the preview, about 18:25 PST: "1. 最後一根K線是即時跳動的, 底下的表格也要即時跳動 2. 還沒加上成交量, 等加上後再看看一個視窗的效果如何 3. 顯示六個月" (the tables must move live too; judge the height in one window once turnover is there; show six months)
 **Approval:** operator, 2026-12-20: "let's get that done" (turnover and tables, free demo, before 12-31); "can you comebine with previous one with this?" (history and pick-a-day)
-**Intent approved:** operator, 2026-12-20
-**Intent approval words:** "yes" (to "Do you approve all three: the chosen day in the page address, the check before landing (PT-E1), and the check after the update (PT-E2)?")
+**Earlier approval (rev 4 only):** operator, 2026-12-20, "yes" to OQ1, PT-E1 and PT-E2. OQ1 stays; PT-E1 and PT-E2 changed in rev 5 and need a new yes.
 **Depends on:** the price-label fix, LANDED at tw-stock-demo `5cad4b2`
 **Repo / branch:** `wilddog64/tw-stock-demo`, `v0.0.21`
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project tw-stock-demo --branch v0.0.21`; **Verifier:** Claude
@@ -30,6 +29,10 @@ The live page (uid `tw-stock-taiex-live`) shows turnover and the three tables be
 | F9 | With 376 real days (2025-06-02 to 2026-12-11), an empty `day` gives the delayed page's output for tables 3, 4 and 5 after the word changes | same database |
 | F10 | `tests/test_echarts_scripts.py:11` forbids `locationService` in chart scripts | file |
 
+| F11 | `taiex_signal` keeps `k`, `d`, `ag`, `al`, `high`, `low` for every day, so today's KD and RSI follow from the live price in one step, without a schema change | `sql/schema.sql` (`SELECT * FROM pairs`) |
+| F12 | Replay: each of the last 60 real days was removed from `index_bar`, the views refreshed, and the day put in `index_live` instead. Tables 3 and 4 and all readings of table 5 except 價量配合 were equal to the official output of that day, 60 of 60. The hit rates count one day less (the unfinished one) | postgres:17-alpine, m4, 2026-12-20 |
+| F13 | No live source of today's market turnover is proven, so 價量配合 cannot be calculated before the evening | `sql/index_live.sql` has no such column |
+
 ## Change
 
 The exact new script and queries are in tw-stock-demo `docs/plans/v0.0.21-child-p/`: `kline-live.js` and `queries.json` (key = panel id). Copy them; do not rewrite them.
@@ -40,23 +43,25 @@ Replace with the saved file. What changes: the drawn part starts at the first `i
 
 ### 2. `dashboards/tw-stock-taiex-live.json`
 
-- `time`: `now-3M` to `now` (about the 60 days of today). `timepicker`: `{}` (visible). `refresh` stays `5s`.
+- `time`: `now-6M` to `now`. `timepicker`: `{}` (visible). `refresh` stays `5s`.
 - `templating.list`: one variable `{"type":"textbox","name":"day","label":"day","hide":2,"skipUrlSync":false,"query":"","current":{"text":"","value":""},"options":[]}`.
 - Panels, in this order, all with `datasource` and one target as on the delayed page (`datasource`, `rawQuery: true`, `format: "table"`, `refId: "A"`), `rawSql` from `queries.json`:
 
 | id | Type, options, fieldConfig | gridPos (x, y, w, h) | Title |
 |---|---|---|---|
-| 1 | as today, `getOption` = new script | 0, 0, 24, 14 | `加權指數 — 點一天，下面的表格就顯示那一天；點最後一根回到最新` |
-| 2 | delayed panel 2; query unchanged | 0, 14, 24, 6 | `成交金額（億元）— 收盤後更新` |
-| 6 | `table`, `options` `{"showHeader":false}`, `fieldConfig` `{"defaults":{},"overrides":[]}` | 0, 20, 24, 3 | `表格日期 — 收盤資料` |
-| 3 | delayed panel 3 | 0, 23, 10, 14 | `均線趨勢 MA5 — 依表格日期` |
-| 4 | delayed panel 4 | 10, 23, 14, 14 | `近10個交易日 — 到表格日期為止` |
-| 5 | delayed panel 5 (it has no `options` key) | 0, 37, 24, 18 | `多空訊號與過去準確率 — 依表格日期，僅供參考` |
+| 1 | as today, `getOption` = new script | 0, 0, 24, 13 | `加權指數 — 點一天，下面的表格就顯示那一天；點最後一根回到最新` |
+| 2 | delayed panel 2; query unchanged | 0, 13, 24, 5 | `成交金額（億元）— 收盤後更新` |
+| 6 | `table`, `options` `{"showHeader":false}`, `fieldConfig` `{"defaults":{},"overrides":[]}` | 0, 18, 24, 3 | `表格日期` |
+| 3 | delayed panel 3 | 0, 21, 10, 14 | `均線趨勢 MA5 — 依表格日期` |
+| 4 | delayed panel 4 | 10, 21, 14, 14 | `近10個交易日 — 到表格日期為止` |
+| 5 | delayed panel 5 (it has no `options` key) | 0, 35, 24, 18 | `多空訊號與過去準確率 — 依表格日期，僅供參考` |
 
-- Word changes against the delayed page, which keeps its words: panel 3 query `今收 ` to `當日收 ` (three), panel 3 description `今天收盤` to `當日收盤`, panel 5 query `'今日'` to `'當日'`, panel 5 column name `今日` to `當日`.
+- Word changes against the delayed page, which keeps its words: panel 3 query `今收 ` to `當日收盤 ` or `當日現價 ` (three) and `收盤 ` to `現價 ` while the row is live, panel 3 description `今天收盤` to `當日價格`, panel 5 query `'今日'` to `'當日'`, panel 5 column name `今日` to `當日`.
 - Panel 2 description: `市場成交金額，單位億元；上漲日紅色，下跌日綠色。今天的數字在台北時間 20:30 之後更新。`
 
-How the picked day works in tables 3, 4 and 5: `as_of` is the newest official day on or before `day` (empty, or not in the form `YYYY-MM-DD` = newest). Only rows up to `as_of` count, and `next_close` of `as_of` itself is null, so no table uses anything that happened after that day.
+How the picked day works in tables 3, 4 and 5: `as_of` is the newest official day on or before `day` (empty, or not in the form `YYYY-MM-DD` = newest, live day included). While `index_live` has a row for today (Taipei) and `index_bar` has none, that row counts as the newest day: tables 3, 4 and 5 are calculated with the live price and move at each 5 s refresh. The row is marked `盤中` in table 4, the prices say `現價` in table 3, 價量配合 says `收盤後更新`, and panel 6 says `盤中即時 <time>，收盤前會變動`, `已收盤，等待官方資料` or `連線中斷，最後更新 <time>`. The hit rates count finished days only.
+
+Only rows up to `as_of` count, and `next_close` of `as_of` itself is null, so no table uses anything that happened after that day.
 
 ### 3. `tests/test_echarts_scripts.py`
 
@@ -66,14 +71,14 @@ How the picked day works in tables 3, 4 and 5: `as_of` is the newest official da
 
 One line under the first `## v0.0.21 (unreleased)` heading (there are two).
 
-Accepted limits: with "all history", each 5 s refresh sends about 200 KB (compressed) to each viewer. Grafana reads a range in UTC, so a hand-picked start can show one day more, as on the delayed page. During the day the K-line has one day more than the bars. If `day` is not in the form `YYYY-MM-DD`, the tables show the newest day.
+Accepted limits: a signal can change many times before the close. with "all history", each 5 s refresh sends about 200 KB (compressed) to each viewer. Grafana reads a range in UTC, so a hand-picked start can show one day more, as on the delayed page. During the day the K-line has one day more than the bars. If `day` is not in the form `YYYY-MM-DD`, the tables show the newest day.
 
 ## Existing tests that change (only these)
 
 | Test or helper | Change |
 |---|---|
 | `test_live_dashboard.py` `run` | context gets a stub `chart` (`getZr` with `on`/`off`, `containPixel`, `convertFromPixel`) and `grafana.locationService`; a `{version:2}` result is unwrapped to its `option` before `axisSample` is computed; rows without `in_range` get `in_range` true for the last 60 rows |
-| `test_dashboard_settings` | time picker visible, `now-3M` |
+| `test_dashboard_settings` | time picker visible, `now-6M` |
 | `test_echarts_empty_frames_and_safety` | Change 3 |
 | `test_sql.py` `_live_dashboard_rows` | replaces `$__timeFilter(trade_date)` (default: true for every row) and `${day:sqlstring}` (default `''`) |
 | `test_sql.py:1615` | reads columns 7 and 8 by index, as two columns follow |
@@ -84,8 +89,8 @@ Any other existing test that needs a change: stop and report.
 
 `tests/test_live_dashboard.py`:
 1. `test_live_page_layout` — ids, order, types, gridPos, titles, description, targets as in Change 2; no overlap; time, picker, variable.
-2. `test_live_tables_equal_the_delayed_page_except_the_day` — panels 3, 4, 5: `type`, `options`, `fieldConfig`, `description` equal the delayed page's after the word changes; each word is found there first. Panel 2: `type`, `options`, `fieldConfig` and query equal.
-3. `test_closing_panels_say_so` — first: panel ids 2, 3, 4, 5 and 6 all exist. Then: they contain none of `即時`, `今收`, `今日`, `今天收盤` in title, query, `fieldConfig` or description.
+2. `test_live_tables_equal_the_delayed_page_except_the_day` — panels 3, 4, 5: `type`, `options`, `fieldConfig`, `description` equal the delayed page's after the word changes in `fieldConfig` and `description`; each word is found there first. The queries equal the saved `queries.json`. Panel 2: `type`, `options`, `fieldConfig` and query equal.
+3. `test_closing_panels_say_so` — first: panel ids 2, 3, 4, 5 and 6 all exist. Then: they contain none of `今收`, `今日`, `今天收盤`; `即時` appears only in panel 6's query.
 4. `test_drawn_part_starts_at_the_first_in_range_row` — 340 rows, `in_range` from index 240: 100 dates; the first drawn MA240 is the average of rows 1 to 240 (index).
 5. `test_click_picks_the_day` — call the stored click handler: a middle day gives `{'var-day': that date}` and `true`; the last candle gives `''`; in `history` the last candle gives its date; outside the plot, or an index with no date, gives no call.
 6. `test_unsubscribe_removes_the_same_handler` — `off` gets the function that `on` got.
@@ -97,10 +102,13 @@ Any other existing test that needs a change: stop and report.
 
 `tests/test_sql.py` (real Postgres, queries read from the dashboard file, at least 40 official days, views refreshed):
 10. `test_live_history_range` — at least 300 official days; a range in the middle: `in_range` exactly the days in it, up to 239 rows before it, nothing after it, `display` `history`; a range to now: `display` from `index_live_display`; a range with no rows: no rows.
-11. `test_tables_empty_day_equal_delayed` — tables 3, 4 and 5 with empty `day` equal the delayed queries' output after the word changes; also with a live row for today, which changes none of them.
+11. `test_tables_empty_day_equal_delayed` — tables 3, 4 and 5 with empty `day` equal the delayed queries' output after the word changes, with no live row, and with a live row for a day that `index_bar` already has.
 12. `test_tables_for_a_day_use_nothing_after_it` — output for day D equals the output with empty `day` in a database that holds only the rows up to D (views refreshed), for one day in the middle and one of the first five.
 13. `test_day_between_trading_days_and_bad_values` — seed weekdays only (`_n_seed_taiex` also fills weekends). (a) For a Sunday, panels 3, 4, 5 and 6 equal the output for the Friday before, and panel 6 names that Friday. (b) For a day before all data, panel 6 gives `這一天之前沒有資料` and panels 3, 4 and 5 give no error. (c) For `' OR 1=1 --`, put in as `''' OR 1=1 --'` in place of only the text `${day:sqlstring}`, all five panels that read `day` (1, 3, 4, 5, 6) give no error, and 3, 4, 5 and 6 equal the output for empty `day`; the same for `2026` and `2026-12-1`.
-14. `test_date_panel_text` — the three texts of panel 6.
+14. `test_date_panel_text` — the six texts of panel 6.
+15. `test_tables_with_live_row_equal_official_day` — for each of the last 20 of at least 60 seeded days with changing prices: the day as a live row gives the same tables 3 (first four lines), 4 and 5 (readings except 價量配合 and 合計) as the day as an official row, after the words `現價` and `盤中` are changed back. Hit rates count one day less.
+16. `test_tables_move_with_the_live_price` — two live prices, one above and one below MA5, change tables 3, 4 and 5; `價量配合` is `收盤後更新` both times; with `day` = the last official day the output does not change.
+17. `test_no_live_row_when_official_exists_or_old` — an `index_live` row of yesterday, and one for today when `index_bar` has today, change nothing.
 
 ## Mutants (Claude, one at a time; each must turn a named test red)
 
@@ -113,6 +121,10 @@ Any other existing test that needs a change: stop and report.
 7. `${day}` without `:sqlstring`, in panel 1 alone and in panel 4 alone. (13)
 8. `今日` back in panel 5's column name. (3)
 9. `display` without the `history` case. (10)
+10. Live `out_close` one day off in table 3. (15)
+11. Live KD with yesterday's `rsv`; live RSI without the 13/14 weight. (15)
+12. Live row also used for a picked past day. (16)
+13. Live date condition removed. (17)
 
 ## Before landing (Claude)
 
@@ -127,7 +139,7 @@ Run the real dashboard in local Grafana 12.4.15 with plugin 7.3.0 and a Postgres
 | `tests/test_echarts_scripts.py` | Change 3, test 9 |
 | `CHANGELOG.md` | Change 4 |
 | `tests/test_live_dashboard.py` | tests 1-8, listed changes |
-| `tests/test_sql.py` | tests 10-14, listed changes |
+| `tests/test_sql.py` | tests 10-17, listed changes |
 
 ## Contract readers
 
@@ -136,12 +148,13 @@ Run the real dashboard in local Grafana 12.4.15 with plugin 7.3.0 and a Postgres
 | uid `tw-stock-taiex-live`, panel 1 columns | `kline-live.js`; `tests/test_live_dashboard.py`; `tests/test_sql.py` (`_live_dashboard_rows`); `deploy/demo-host/app/kustomization.yaml` (unchanged) |
 | address parameter `var-day` | writer: `kline-live.js` click; readers: panels 1, 3, 4, 5, 6 |
 | `taiex_ma5_case`, `taiex_signal` | writers `sql/schema.sql`, `sql/load.sql`, `stockdemo/index_history_load.sh`, unchanged; new readers: live panels 3 and 5 as `grafana_ro` (grant exists, `sql/roles.sql:15`) |
+| `index_live`, `index_live_status` | writers unchanged (the live loader); new readers: live panels 3, 4, 5, 6 as `grafana_ro` (grant in `sql/index_live.sql`) |
 | `index_bar` | writers unchanged; new readers: live panels 2, 3, 4, 5, 6 |
 
 ## Decisions
 
 - **OQ1 (operator, 2026-12-20: "yes"):** the K-line script may use Grafana's address function in the one exact form of Change 3, to put the chosen day, and nothing else, in the page address. The test refuses any other use.
-- **Open, for the friend:** K-line height (14 rows, or 20 as today) and the 3-month opening range. They change only gridPos and `time.from`.
+- **Friend, 2026-12-20:** tables move live; six months at the start; height judged after the turnover chart is there. K-line 13 rows and turnover 5 rows fit in one 800 px high window in the preview (https://wilddog64.github.io/k3d-manager/kline-preview/). A later height change touches only gridPos.
 
 ## What NOT to do
 
@@ -157,25 +170,27 @@ must:
     text: The live page shows turnover and the three tables below the live K-line.
   - id: PT-M2
     text: The time picker shows the same history as the delayed page.
+  - id: PT-M4
+    text: During the trading day the three tables follow the live price, except 價量配合, which waits for the evening data.
   - id: PT-M3
     text: A click on a day makes the tables show that day; a click on the newest candle goes back to the latest day.
 must_not:
   - id: PT-N1
-    text: Closing data is presented as live data.
+    text: A value from before the close is shown as final, or an old value is shown as live.
   - id: PT-N2
     text: A table for a past day uses a price from after that day.
   - id: PT-N3
     text: A chart script changes anything in the address except the picked day.
 evidence:
   - id: PT-E1
-    proves: [PT-M1, PT-M2, PT-M3, PT-N1, PT-N2, PT-N3]
+    proves: [PT-M1, PT-M2, PT-M3, PT-M4, PT-N1, PT-N2, PT-N3]
     mode: offline
-    intent: Tests show that the live page has turnover, the tables and the full history, that a click changes the tables to that day, and that a past day never uses later prices. I also click through the real page in a local Grafana at computer and phone width before it lands.
+    intent: Tests show that the live page has turnover, the tables and the full history, that the tables follow the live price and match the official result when a past day is replayed as live, that a click changes the tables to that day, and that a past day never uses later prices. I also click through the real page in a local Grafana at computer and phone width before it lands.
     command: python3 -m pytest -q tests/test_live_dashboard.py tests/test_echarts_scripts.py tests/test_assets.py && make test-sql
   - id: PT-E2
-    proves: [PT-M1, PT-M2, PT-M3]
+    proves: [PT-M1, PT-M2, PT-M3, PT-M4]
     mode: live
-    intent: After the update you open the live page on your Mac and phone, choose one year, click a past day, and see that day in the tables. Your friend confirms that this is what was asked.
+    intent: After the update, during Taipei trading hours, you open the live page on your Mac and phone, see the tables move with the price, choose one year, click a past day, and see that day in the tables. Your friend confirms that this is what was asked.
 interface:
   - "Grafana dashboard uid tw-stock-taiex-live on the demo host"
 ```
