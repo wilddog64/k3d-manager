@@ -58,7 +58,7 @@ load codex_dispatch_helpers
   sleep 1
   [ "$(jq -r 'select(.event=="start")|.agent+":"+(.model|tostring)+":"+.model_source' "$K3DM_WORKTREE_ROOT/ledger.jsonl")" = "codex:null:inherited" ]
   [ "$(jq -s '[.[]|select(.event=="identity")]|length' "$K3DM_WORKTREE_ROOT/ledger.jsonl")" -eq 0 ]
-  [[ "$(<"$BATS_TEST_TMPDIR/default.argv")" == "exec --sandbox workspace-write -C $K3DM_WORKTREE_ROOT/v9.9.9/codex --add-dir $K3DM_WORKTREE_ROOT/v9.9.9/codex.run/state -o $K3DM_WORKTREE_ROOT/v9.9.9/codex.run/last-message.md -" ]]
+  [[ "$(<"$BATS_TEST_TMPDIR/default.argv")" == "exec --ignore-rules -c approval_policy=\"never\" --sandbox workspace-write -C $K3DM_WORKTREE_ROOT/v9.9.9/codex --add-dir $K3DM_WORKTREE_ROOT/v9.9.9/codex.run/state -o $K3DM_WORKTREE_ROOT/v9.9.9/codex.run/last-message.md -" ]]
 }
 
 @test "codex dispatch: runtime model is recorded for each attempt without copying other log text" {

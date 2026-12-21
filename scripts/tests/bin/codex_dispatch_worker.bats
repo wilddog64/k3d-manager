@@ -141,8 +141,53 @@ EOF
   dispatch start --spec docs/plans/v9.9.9-demo.md --slug one >/dev/null
   sleep 1
   argv="$(<"$BATS_TEST_TMPDIR/argv")"
-  [[ "$argv" == *"exec --sandbox workspace-write -C $K3DM_WORKTREE_ROOT/v9.9.9/one --add-dir $K3DM_WORKTREE_ROOT/v9.9.9/one.run/state"* ]]
+  [[ "$argv" == *"exec --ignore-rules -c approval_policy=\"never\" --sandbox workspace-write -C $K3DM_WORKTREE_ROOT/v9.9.9/one --add-dir $K3DM_WORKTREE_ROOT/v9.9.9/one.run/state"* ]]
   [[ "$argv" != *"network_access=true"* ]]
+}
+
+@test "codex dispatch: every codex start and resume ignores saved rules and never asks" {
+  local slug argv_file prompt="$BATS_TEST_TMPDIR/follow-up.md"
+  printf 'follow up\n' >"$prompt"
+  for slug in start start-network start-model start-network-model; do
+    export STUB_ARGV="$BATS_TEST_TMPDIR/$slug.argv" STUB_ENV="$BATS_TEST_TMPDIR/$slug.env"
+    case "$slug" in
+      start) dispatch start --spec docs/plans/v9.9.9-demo.md --slug "$slug" >/dev/null ;;
+      start-network) dispatch start --spec docs/plans/v9.9.9-demo.md --slug "$slug" --network >/dev/null ;;
+      start-model) dispatch start --spec docs/plans/v9.9.9-demo.md --slug "$slug" --model gpt-test >/dev/null ;;
+      start-network-model) dispatch start --spec docs/plans/v9.9.9-demo.md --slug "$slug" --network --model gpt-test >/dev/null ;;
+    esac
+    sleep 1
+    argv_file="$STUB_ARGV"
+    [ -s "$argv_file" ] || { echo "missing codex call for $slug" >&2; return 1; }
+    argv="$(<"$argv_file")"
+    [ "$(grep -oF -- '--ignore-rules' <<<"$argv" | wc -l | tr -d ' ')" -eq 1 ] || { echo "wrong --ignore-rules count for $slug" >&2; return 1; }
+    [ "$(grep -oF -- 'approval_policy="never"' <<<"$argv" | wc -l | tr -d ' ')" -eq 1 ] || { echo "wrong approval policy count for $slug" >&2; return 1; }
+    [[ "$argv" == *'-c approval_policy="never"'* ]] || { echo "approval policy is not after -c for $slug" >&2; return 1; }
+    [[ "$argv" == *'--sandbox workspace-write'* ]] || { echo "workspace-write missing for $slug" >&2; return 1; }
+    [[ "$argv" != *'--dangerously-bypass-approvals-and-sandbox'* && "$argv" != *'danger-full-access'* ]] || { echo "unsafe sandbox option for $slug" >&2; return 1; }
+  done
+  for slug in resume resume-network resume-model resume-network-model; do
+    local base="${slug#resume}"
+    base="${base#-}"
+    local start_slug="resume-start${base:+-$base}"
+    export STUB_ARGV="$BATS_TEST_TMPDIR/$slug.argv" STUB_ENV="$BATS_TEST_TMPDIR/$slug.env"
+    case "$slug" in
+      resume) dispatch start --spec docs/plans/v9.9.9-demo.md --slug "$start_slug" >/dev/null ;;
+      resume-network) dispatch start --spec docs/plans/v9.9.9-demo.md --slug "$start_slug" --network >/dev/null ;;
+      resume-model) dispatch start --spec docs/plans/v9.9.9-demo.md --slug "$start_slug" --model gpt-test >/dev/null ;;
+      resume-network-model) dispatch start --spec docs/plans/v9.9.9-demo.md --slug "$start_slug" --network --model gpt-test >/dev/null ;;
+    esac
+    sleep 1
+    dispatch resume --slug "$start_slug" --prompt-file "$prompt" --reason correction >/dev/null
+    sleep 1
+    [ -s "$STUB_ARGV" ] || { echo "missing codex call for $slug" >&2; return 1; }
+    argv="$(tail -n 1 "$STUB_ARGV")"
+    [ "$(grep -oF -- '--ignore-rules' <<<"$argv" | wc -l | tr -d ' ')" -eq 1 ] || { echo "wrong --ignore-rules count for $slug" >&2; return 1; }
+    [ "$(grep -oF -- 'approval_policy="never"' <<<"$argv" | wc -l | tr -d ' ')" -eq 1 ] || { echo "wrong approval policy count for $slug" >&2; return 1; }
+    [[ "$argv" == *'-c approval_policy="never"'* ]] || { echo "approval policy is not after -c for $slug" >&2; return 1; }
+    [[ "$argv" == *'sandbox_mode="workspace-write"'* ]] || { echo "workspace-write missing for $slug" >&2; return 1; }
+    [[ "$argv" != *'--dangerously-bypass-approvals-and-sandbox'* && "$argv" != *'danger-full-access'* ]] || { echo "unsafe sandbox option for $slug" >&2; return 1; }
+  done
 }
 
 @test "codex dispatch: state is isolated and HOME is unchanged" {
