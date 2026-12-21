@@ -1,7 +1,8 @@
 # tw-stock-demo: a click on the live chart does nothing while the chart loads
 
-**Status:** LANDED — tw-stock-demo `ee4e737`, 2026-12-21 (gpt-6-luna; Claude verified: 310 pytest and 42 SQL tests pass, red on the old script, 8 of 8 broken versions caught, real Chrome 8 of 8 clicks on a slow page and 10 of 10 places at 1400 and 400 px); live check CL-E2 owed
-**Waiting on:** live check — since 2026-12-21
+**Status:** LIVE-VERIFIED — tw-stock-demo `ee4e737`, 2026-12-21 (gpt-6-luna; Claude verified: 310 pytest and 42 SQL tests pass, red on the old script, 8 of 8 broken versions caught, real Chrome 8 of 8 clicks on a slow page and 10 of 10 places at 1400 and 400 px); CL-E2 passed 2026-12-21, 10 of 10 on the Mac and on the phone
+**Fix commit:** `ee4e737` (tw-stock-demo)
+**Live evidence:** 2026-12-21 · run 1 · env demo-server-b4828de · scenario ten-clicks-mac-ten-taps-phone · commit ee4e737 · proves E2
 **Priority:** P2 (some clicks are lost while the chart loads; workaround: click again)
 **Introduced by:** tw-stock-demo `5ec016a` (v0.0.21 child P)
 **Should have been caught by:** spec (Claude's browser test used an almost empty, fast database; the spec asked for `unsubscribe`)
