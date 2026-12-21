@@ -1,6 +1,6 @@
 # Security track — /ask wrapper: refuse backslash, brace and split-quote spellings inside a path word (v1.52.0 batch B1)
 
-**Status:** LANDED — 49bece1c (auto: land 2026-12-20; verify pending); rev 7 (correction round 4 after Neon's code review, NOT READY), 2026-12-20 (Claude); Neon reviews of rev 1 and rev 2 (NOT READY) and rev 3 (READY WITH FIXES) folded in
+**Status:** LANDED — 49bece1c (auto: land 2026-12-20; verify pending); rev 7 (Neon's code review was NOT READY; correction round 4 solves all its findings), 2026-12-20 (Claude); Neon reviews of rev 1 and rev 2 (NOT READY) and rev 3 (READY WITH FIXES) folded in
 **Intent approved:** operator, 2026-12-20
 **Intent approval words:** "Approve both (Recommended)" (operator, 2026-12-20, to "B1 adds a check to the /ask command checker. Test B1-E1: … Test B1-E2: … Do you approve these two tests, so that Luna starts B1?")
 **Bug:** `docs/bugs/2026-12-10-ask-bash-scope-check-bypassed-by-backslash-brace-and-split-dot-paths.md` (P2, security)
