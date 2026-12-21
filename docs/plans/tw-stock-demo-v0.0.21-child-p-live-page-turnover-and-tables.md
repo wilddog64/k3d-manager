@@ -1,9 +1,11 @@
 # tw-stock-demo v0.0.21 child P — turnover, tables, history and pick-a-day on the live page
 
-**Status:** SPEC — rev 4, 2026-12-20 (Claude); Neon blind reviews of rev 1 and rev 3 (`docs/reviews/2026-12-20-tw-stock-child-p-neon.md`, `docs/reviews/2026-12-20-tw-stock-child-p-rev3-neon.md`, both READY WITH FIXES, all findings taken over); operator intents and OQ1 pending
+**Status:** SPEC — rev 4, 2026-12-20 (Claude); Neon blind reviews of rev 1 and rev 3 (`docs/reviews/2026-12-20-tw-stock-child-p-neon.md`, `docs/reviews/2026-12-20-tw-stock-child-p-rev3-neon.md`, both READY WITH FIXES, all findings taken over); intents approved; waiting for the friend's answer on chart height and the 3-month start, then dispatch
 **Parent:** `docs/plans/tw-stock-demo-v0.0.21-realtime-intraday-demo.md`; **builds on:** child K (the live page), child N (the views behind tables 3 and 5)
 **Customer requests:** the friend, 2026-12-20: "這版怎沒有成交量及下面的表格?" (no turnover and tables?), and later "即時版可否有跟延遲版一樣的歷史資料? 查價線在查歷史資料時, 可否點一下再往下拉視窗以便看到該日的表格?" (the same history as the delayed page? and when the crosshair is on a past day, click it, scroll down, and see that day's tables?)
 **Approval:** operator, 2026-12-20: "let's get that done" (turnover and tables, free demo, before 12-31); "can you comebine with previous one with this?" (history and pick-a-day)
+**Intent approved:** operator, 2026-12-20
+**Intent approval words:** "yes" (to "Do you approve all three: the chosen day in the page address, the check before landing (PT-E1), and the check after the update (PT-E2)?")
 **Depends on:** the price-label fix, LANDED at tw-stock-demo `5cad4b2`
 **Repo / branch:** `wilddog64/tw-stock-demo`, `v0.0.21`
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project tw-stock-demo --branch v0.0.21`; **Verifier:** Claude
@@ -58,7 +60,7 @@ How the picked day works in tables 3, 4 and 5: `as_of` is the newest official da
 
 ### 3. `tests/test_echarts_scripts.py`
 
-`locationService` stays banned everywhere except this one exact text, once, in `kline-live.js`: `context.grafana.locationService.partial({'var-day': display !== 'history' && i === dates.length - 1 ? '' : dates[i]}, true)`. The checker removes it at most once (`replace(ALLOWED, "", 1)`), and only for `kline-live.js`, then applies the whole ban as today. **This is a policy change; see Open questions.**
+`locationService` stays banned everywhere except this one exact text, once, in `kline-live.js`: `context.grafana.locationService.partial({'var-day': display !== 'history' && i === dates.length - 1 ? '' : dates[i]}, true)`. The checker removes it at most once (`replace(ALLOWED, "", 1)`), and only for `kline-live.js`, then applies the whole ban as today. Policy change approved by the operator, see Decisions.
 
 ### 4. `CHANGELOG.md`
 
@@ -136,9 +138,10 @@ Run the real dashboard in local Grafana 12.4.15 with plugin 7.3.0 and a Postgres
 | `taiex_ma5_case`, `taiex_signal` | writers `sql/schema.sql`, `sql/load.sql`, `stockdemo/index_history_load.sh`, unchanged; new readers: live panels 3 and 5 as `grafana_ro` (grant exists, `sql/roles.sql:15`) |
 | `index_bar` | writers unchanged; new readers: live panels 2, 3, 4, 5, 6 |
 
-## Open questions
+## Decisions
 
-- **OQ1 (operator, policy):** may the K-line script use Grafana's address function in the one exact form of Change 3? Without it a click cannot reach the tables. Recommendation: yes; it can only change `day` on this page, and the test refuses any other use.
+- **OQ1 (operator, 2026-12-20: "yes"):** the K-line script may use Grafana's address function in the one exact form of Change 3, to put the chosen day, and nothing else, in the page address. The test refuses any other use.
+- **Open, for the friend:** K-line height (14 rows, or 20 as today) and the 3-month opening range. They change only gridPos and `time.from`.
 
 ## What NOT to do
 
