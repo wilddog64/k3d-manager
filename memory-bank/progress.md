@@ -604,3 +604,4 @@
 - 2026-12-21 11:07 Mock-up: v after a search extends all matches together, y copies all, v again only one (operator's wish, tested with real keys in Chrome).
 - 2026-12-21 11:08 Operator accepts the copy mode keys and search in the t-rex mock-up ("that works"). Next: specs for v0.0.3 after A2b-3b lands.
 - 2026-12-21 11:10 t-rex saved layout: operator's wish; answer "The old command, not started". Stub docs/plans/t-rex-v0.0.3-saved-layout.md, two questions open for later (by itself or with a key; one or several).
+- 2026-12-21 11:26 t-rex A2b-3b step 2 checked: 357 tests on m4, 25 of 26 deliberate errors found; Ctrl+A then Ctrl+B fault and late messages sent back with step 3 (tests in a real terminal), Luna running.
