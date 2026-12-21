@@ -44,7 +44,8 @@
 
 - **A2b-1** — [`t-rex-v0.0.2-child-a2b1-layout.md`](t-rex-v0.0.2-child-a2b1-layout.md): layout module; the server keeps the layout.
 - **A2b-2** — [`t-rex-v0.0.2-child-a2b2-split-and-move.md`](t-rex-v0.0.2-child-a2b2-split-and-move.md): show, split, move; draw only after a change.
-- **A2b-3** — `x` closes after `y/n`, `a` = yes and never ask again; settings file (ask before close; start folder or a fixed folder). Spec to write.
+- **A2b-3a** — [`t-rex-v0.0.2-child-a2b3a-close.md`](t-rex-v0.0.2-child-a2b3a-close.md): `x` asks, `y` closes.
+- **A2b-3b** — [`t-rex-v0.0.2-child-a2b3b-settings.md`](t-rex-v0.0.2-child-a2b3b-settings.md): `a` = close and never ask again; settings file (ask before close; start folder or a fixed folder).
 - **A2b-4** — folder of the current pane; vim in the pane gets Ctrl+H/J/K/L first (both need the program that runs in the pane, macOS and Linux). Spec to write.
 
 ## Not here

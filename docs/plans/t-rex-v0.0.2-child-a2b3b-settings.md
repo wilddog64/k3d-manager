@@ -1,0 +1,125 @@
+# t-rex v0.0.2 child A2b-3b: settings for "ask before close" and the start folder (rev 1)
+
+**Status:** DRAFT — 2026-12-21 (Claude): written with A2b-3a; not reviewed, intents not approved
+**Parent:** [`t-rex-v0.0.2-child-a2b-split-focus-close.md`](t-rex-v0.0.2-child-a2b-split-focus-close.md), answers 3 and 4 of the operator, 2026-12-21: "it ask me first but provide an option for permnent set"; "same as a project but should allow configurable like iTerm directory advance settings"
+**Depends on:** A2b-3a ([`t-rex-v0.0.2-child-a2b3a-close.md`](t-rex-v0.0.2-child-a2b3a-close.md))
+**Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`; the worker leaves its changes uncommitted
+**Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project t-rex --branch v0.0.2`; **Verifier:** Claude
+**Scope:** two behaviours: `a` = close and never ask again; the folder of a new pane
+**Risk:** low: a new small file; a bad file must never stop `t-rex attach`
+
+## Goal
+
+The question of A2b-3a gets a third answer: `Close this pane? y/n, a = never ask again`. `a` closes the pane and saves the choice. A setting gives the
+folder in which a new pane starts: the folder where you started t-rex, or a fixed folder.
+
+Not here: the folder of the current pane and vim (A2b-4), other prefix and paste guard (A2c), a settings screen.
+
+## Facts (t-rex `a2bd049e`, read 2026-12-21)
+
+- `src/config.rs:28` finds `sources.json` in `$XDG_CONFIG_HOME/t-rex`, else `$HOME/.config/t-rex`. `load` refuses links and files or folders
+  that another user can change (`check_perms`, `src/source.rs`). `t-rex init` makes the folder with mode 0700 (`src/main.rs:77-160`).
+- `sources.json` names programs that t-rex runs. The client must not write that file, so the settings get their own file.
+- `src/server/pty.rs:43` `resolve_cwd_with`: a folder that cannot be used becomes the home folder, without a message.
+
+## Change
+
+1. **File.** `settings.json` beside `sources.json`, module `src/settings.rs`:
+   `{"ask_before_close": true, "new_pane_folder": "start"}`. Both keys are optional; these are the default values.
+   `new_pane_folder` is `"start"` or an absolute path. `"current"` is refused with the message of point 3 until A2b-4.
+2. **Read** once, when `t-rex attach` starts, with the same checks as `sources.json` (owner, not writable for others, no link), at most 64 KiB.
+   No file, or no home folder: the default values, no message.
+3. **A bad file or value** never stops attach. That value (or all, when the file cannot be read) gets its default, and one notice shows:
+   `settings: <key> invalid`, `settings: unsafe permissions`, `settings: not valid JSON`, or `settings: "current" folder is not ready yet`. The first problem only.
+4. **`a`** counts like `y` in A2b-3a (one single key, without Ctrl or Alt; `A` too). It closes the pane, sets the value for this run, and saves
+   `"ask_before_close": false`. Then Ctrl+B `x` closes at once.
+5. **Save.** Read the file again with the checks of point 2, change only this key, keep unknown keys, write a new file with mode 0600 in the same
+   folder, `sync_all`, then rename. A missing folder is made with mode 0700, only `t-rex` and only when its parent exists. When the
+   present file fails a check or is not valid JSON: do not write. On each failure the notice is `settings: not saved; t-rex asks again next time`; the pane still closes.
+6. **Folder.** `"start"`: as today. An absolute path: `new_pane` gets this `cwd`, also for the first pane. If it is not a folder when the pane is made:
+   the start folder, and the notice `settings: new_pane_folder not found`. No `~` and no variables: such a value is `invalid`.
+7. **Text.** `Close this pane? y/n, a = never ask again`; too short: `Close? y/n/a`.
+8. **Docs.** `README.md`: the file, both keys, and how to turn the question on again (`"ask_before_close": true`). `CHANGELOG.md`: one line.
+
+## Files
+
+| File | Change |
+|---|---|
+| `src/settings.rs` (new), `src/lib.rs` | read, check, save |
+| `src/config.rs` | share the checks; no change in behaviour |
+| `src/client/session.rs` | `a`, `ask`, folder of a new pane |
+| `src/client/attach.rs` | load at start, save step, notices |
+| `src/client/widget.rs` | text |
+| `tests/attach.rs` | pty tests |
+| `README.md`, `CHANGELOG.md` | settings; one line |
+
+`Session` stays pure: `a` gives a new `Step::SaveNeverAsk`, and `attach.rs` does the write.
+
+## New tests
+
+`src/settings.rs`, each in its own temporary folder, never the real one: 1. `defaults_without_a_file`. 2. `reads_both_keys`. 3. `bad_values_keep_the_others` — a table: wrong types,
+relative path, `~/x`, empty text, `current`, not JSON, an array, more than 64 KiB. 4. `unsafe_files_are_refused` — writable for others, a link, a folder writable for others. 5. `save_keeps_unknown_keys_and_mode`
+— mode 0600, other keys the same, no other file left behind. 6. `save_refuses_a_bad_file` — not JSON, a link: the bytes stay the same. 7. `save_makes_the_folder`.
+
+`src/client/session.rs`: 8. `a_closes_and_saves` — steps `close_pane` and `SaveNeverAsk`; the next `x` closes at once; `a` with `single` = false does nothing. 9. `fixed_folder_is_sent`.
+
+`tests/attach.rs`: 10. `never_ask_again_survives_a_restart` — `a`, detach, attach again, `x` closes with no question. 11. `fixed_folder` — `pwd` in the first and in a new pane. 12. `bad_settings_do_not_stop_attach` — the notice shows and the
+shell works. The Harness sets `XDG_CONFIG_HOME` to its own temporary folder in every test, and asserts it.
+
+## Mutants (Claude, one at a time)
+
+1. `a` does not save. 2. `a` works from a paste. 3. Save drops unknown keys. 4. Save writes over a bad file. 5. Checks of owner and mode left out. 6. A bad value ends attach. 7. The fixed folder is only used
+for the first pane. 8. A folder that does not exist gives no notice.
+
+## Contract readers
+
+| Contract | Readers and writers today | After |
+|---|---|---|
+| `settings.json` | none | reader and writer `src/settings.rs`; the operator by hand |
+| `sources.json` | `src/config.rs`, `src/main.rs` | unchanged, never written by attach |
+| `cwd` in `new_pane` | writer `src/client/attach.rs`, `src/client/session.rs`; reader server | the fixed folder, when set |
+
+## Rules
+
+- `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (all) and `cargo deny check` green on m4.
+- No new crate, no change under `src/server/`. The list of environment names that go to a pane stays as it is.
+- Report each test name with its result, and each change that this plan does not name.
+
+## What NOT to do
+
+- Do not write `sources.json`. Do not read or write the operator's real settings in a test.
+- Do not add other settings.
+- Do not skip hooks, do not open a pull request, do not touch `memory-bank/`. If a step cannot be done as written, stop and report it.
+
+## Acceptance
+
+```yaml
+must:
+  - id: SE-M1
+    text: The answer a closes the pane, and t-rex never asks again, also after a new start, until the operator changes the setting.
+  - id: SE-M2
+    text: A new pane starts in the folder where t-rex was started, or in the fixed folder from the settings.
+must_not:
+  - id: SE-N1
+    text: A paste turns the question off. (Mutant 2.)
+  - id: SE-N2
+    text: Saving loses or damages other settings. (Mutants 3, 4.)
+  - id: SE-N3
+    text: A bad settings file stops t-rex attach, or its content is used after a failed check. (Mutants 5, 6.)
+evidence:
+  - id: SE-E1
+    proves: [SE-M1, SE-N1]
+    mode: offline
+    intent: A test answers the question with a. The pane closes. After a new start, t-rex closes a pane and does not ask. A pasted letter a changes nothing.
+  - id: SE-E2
+    proves: [SE-M2, SE-N2, SE-N3]
+    mode: offline
+    intent: A test sets a fixed folder, and each new pane starts there. A test uses a damaged settings file. T-rex starts, shows a message, and does not change the file.
+  - id: SE-E3
+    proves: [SE-M1, SE-M2]
+    mode: live
+    intent: On m4 you close a pane with a. You close one more pane, and t-rex does not ask. You set a fixed folder in the file. A new pane starts in that folder.
+interface:
+  - "t-rex attach"
+  - "$XDG_CONFIG_HOME/t-rex/settings.json"
+```
