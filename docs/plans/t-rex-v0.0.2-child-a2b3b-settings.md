@@ -1,6 +1,8 @@
 # t-rex v0.0.2 child A2b-3b: settings for "ask before close", the start folder and the prefix key (rev 3)
 
-**Status:** DRAFT — 2026-12-21 (Claude): rev 2 after Neon (READY WITH FIXES, 5 blocking, all taken in); rev 3 adds "do not ask" for close all (operator, 2026-12-21: "at the same time, it should have an option to close without asking next time"; Neon did not see that part); intents not approved
+**Status:** OPEN — 2026-12-21 (Claude): rev 2 after Neon (READY WITH FIXES, 5 blocking, all taken in); rev 3 adds "do not ask" for close all (operator, 2026-12-21: "at the same time, it should have an option to close without asking next time"; Neon did not see that part); dispatch after A2b-3a lands
+**Intent approved:** operator, 2026-12-21
+**Approval:** question card, 2026-12-21: "Yes, build it next (Recommended)" (never ask again for one pane and for all, each with its own switch; Ctrl+A as command key; fixed folder; a damaged file does not stop t-rex)
 **Parent:** [`t-rex-v0.0.2-child-a2b-split-focus-close.md`](t-rex-v0.0.2-child-a2b-split-focus-close.md), answers 3 and 4 of the operator, 2026-12-21: "it ask me first but provide an option for permnent set"; "same as a project but should allow configurable like iTerm directory advance settings"
 **Depends on:** A2b-3a ([`t-rex-v0.0.2-child-a2b3a-close.md`](t-rex-v0.0.2-child-a2b3a-close.md))
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`; the worker leaves its changes uncommitted
