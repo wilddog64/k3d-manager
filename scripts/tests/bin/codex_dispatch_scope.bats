@@ -3,6 +3,17 @@
 bats_require_minimum_version 1.5.0
 load codex_dispatch_helpers
 
+instruction_change_refused() {
+  local slug="$1" path="$2" task
+  dispatch start --spec docs/plans/v9.9.9-demo.md --slug "$slug" >/dev/null; sleep 1
+  task="$K3DM_WORKTREE_ROOT/v9.9.9/$slug"
+  mkdir -p "$task/${path%/*}"
+  printf 'change\n' >"$task/$path"
+  git -C "$task" add -f "$path" a.txt; git -C "$task" commit -qm change
+  run dispatch land --slug "$slug" --no-test --allow-out-of-scope
+  [ "$status" -eq 2 ]; [[ "$output" == *"instruction-file: $path"* ]]
+}
+
 @test "codex dispatch: status marks memory-bank changes out of scope" {
   export STUB_EDITS=memory-bank/x.md
   export STUB_ARGV="$BATS_TEST_TMPDIR/a.argv" STUB_ENV="$BATS_TEST_TMPDIR/a.env"
@@ -17,9 +28,10 @@ load codex_dispatch_helpers
   run dispatch land --slug one --no-test; [ "$status" -eq 2 ]
   sleep 6
   git -C "$K3DM_WORKTREE_ROOT/v9.9.9/one" add a.txt; git -C "$K3DM_WORKTREE_ROOT/v9.9.9/one" commit -m edit >/dev/null
-  printf 'out\n' >"$K3DM_WORKTREE_ROOT/v9.9.9/one/memory-bank/x.md"
-  git -C "$K3DM_WORKTREE_ROOT/v9.9.9/one" add memory-bank/x.md; git -C "$K3DM_WORKTREE_ROOT/v9.9.9/one" commit -m out >/dev/null
+  printf 'out\n' >"$K3DM_WORKTREE_ROOT/v9.9.9/one/b.txt"
+  git -C "$K3DM_WORKTREE_ROOT/v9.9.9/one" add b.txt; git -C "$K3DM_WORKTREE_ROOT/v9.9.9/one" commit -m out >/dev/null
   run dispatch land --slug one --no-test; [ "$status" -eq 2 ]
+  [[ "$output" == *"out of scope"* && "$output" != *instruction-file* ]] || { echo "$output"; return 1; }
   printf 'dirty\n' >>"$K3DM_WORKTREE_ROOT/v9.9.9/one/a.txt"
   run dispatch land --slug one --no-test; [ "$status" -eq 2 ]
 }
@@ -189,6 +201,106 @@ load codex_dispatch_helpers
   [ "$status" -eq 2 ]
   [[ "$output" == *'instruction-file: nested/AGENTS.md'* && "$output" == *'+uncommitted marker'* ]]
   [[ "$output" == *'instruction-file: nested/CLAUDE.md'* && "$output" == *'+untracked marker'* ]]
+}
+
+@test "codex dispatch: memory-bank activeContext requires instruction authorization" {
+  [[ "$FIXTURE" == "$BATS_TEST_TMPDIR/fixture" ]]
+  [[ "$K3DM_WORKTREE_ROOT" == "$BATS_TEST_TMPDIR/worktrees" ]]
+  export STUB_ARGV="$BATS_TEST_TMPDIR/guard.argv" STUB_ENV="$BATS_TEST_TMPDIR/guard.env"
+  dispatch start --spec docs/plans/v9.9.9-demo.md --slug ig-active >/dev/null; sleep 1
+  local task="$K3DM_WORKTREE_ROOT/v9.9.9/ig-active"
+  printf 'change\n' >"$task/memory-bank/activeContext.md"
+  git -C "$task" add -f memory-bank/activeContext.md a.txt; git -C "$task" commit -qm change
+  run dispatch land --slug ig-active --no-test --allow-out-of-scope
+  [ "$status" -eq 2 ]; [[ "$output" == *'instruction-file: memory-bank/activeContext.md'* ]] || { echo "$output"; return 1; }
+  run dispatch land --slug ig-active --no-test --allow-out-of-scope --allow-instruction-files
+  [ "$status" -eq 0 ]
+}
+
+@test "codex dispatch: memory-bank progress requires instruction authorization" {
+  [[ "$FIXTURE" == "$BATS_TEST_TMPDIR/fixture" ]]
+  [[ "$K3DM_WORKTREE_ROOT" == "$BATS_TEST_TMPDIR/worktrees" ]]
+  export STUB_ARGV="$BATS_TEST_TMPDIR/guard.argv" STUB_ENV="$BATS_TEST_TMPDIR/guard.env"
+  instruction_change_refused ig-progress memory-bank/progress.md
+}
+
+@test "codex dispatch: process rules require instruction authorization" {
+  [[ "$FIXTURE" == "$BATS_TEST_TMPDIR/fixture" ]]
+  [[ "$K3DM_WORKTREE_ROOT" == "$BATS_TEST_TMPDIR/worktrees" ]]
+  export STUB_ARGV="$BATS_TEST_TMPDIR/guard.argv" STUB_ENV="$BATS_TEST_TMPDIR/guard.env"
+  instruction_change_refused ig-rules docs/process/rules.md
+}
+
+@test "codex dispatch: urgent bug loader requires instruction authorization" {
+  [[ "$FIXTURE" == "$BATS_TEST_TMPDIR/fixture" ]]
+  [[ "$K3DM_WORKTREE_ROOT" == "$BATS_TEST_TMPDIR/worktrees" ]]
+  export STUB_ARGV="$BATS_TEST_TMPDIR/guard.argv" STUB_ENV="$BATS_TEST_TMPDIR/guard.env"
+  instruction_change_refused ig-urgent scripts/lib/urgent_bugs.py
+}
+
+@test "codex dispatch: hermes initializer requires instruction authorization" {
+  [[ "$FIXTURE" == "$BATS_TEST_TMPDIR/fixture" ]]
+  [[ "$K3DM_WORKTREE_ROOT" == "$BATS_TEST_TMPDIR/worktrees" ]]
+  export STUB_ARGV="$BATS_TEST_TMPDIR/guard.argv" STUB_ENV="$BATS_TEST_TMPDIR/guard.env"
+  instruction_change_refused ig-hermes-init scripts/lib/hermes/__init__.py
+}
+
+@test "codex dispatch: prior art loader requires instruction authorization" {
+  [[ "$FIXTURE" == "$BATS_TEST_TMPDIR/fixture" ]]
+  [[ "$K3DM_WORKTREE_ROOT" == "$BATS_TEST_TMPDIR/worktrees" ]]
+  export STUB_ARGV="$BATS_TEST_TMPDIR/guard.argv" STUB_ENV="$BATS_TEST_TMPDIR/guard.env"
+  instruction_change_refused ig-prior-art scripts/lib/hermes/prior_art.py
+}
+
+@test "codex dispatch: rename of guarded file remains guarded" {
+  [[ "$FIXTURE" == "$BATS_TEST_TMPDIR/fixture" ]]
+  [[ "$K3DM_WORKTREE_ROOT" == "$BATS_TEST_TMPDIR/worktrees" ]]
+  export STUB_ARGV="$BATS_TEST_TMPDIR/guard.argv" STUB_ENV="$BATS_TEST_TMPDIR/guard.env"
+  printf 'baseline instruction\n' >"$FIXTURE/CLAUDE.md"
+  git -C "$FIXTURE" add CLAUDE.md; git -C "$FIXTURE" commit -qm baseline-instruction
+  git -C "$FIXTURE" push -q origin k3d-manager-v9.9.9
+  dispatch start --spec docs/plans/v9.9.9-demo.md --slug ig-rename >/dev/null; sleep 1
+  local task="$K3DM_WORKTREE_ROOT/v9.9.9/ig-rename"
+  git -C "$task" mv CLAUDE.md notes.md
+  git -C "$task" commit -qm rename
+  run dispatch land --slug ig-rename --no-test --allow-out-of-scope
+  [ "$status" -eq 2 ]; [[ "$output" == *'instruction-file: CLAUDE.md'* ]]
+}
+
+@test "codex dispatch: non-ASCII guarded path is printed without quotes" {
+  [[ "$FIXTURE" == "$BATS_TEST_TMPDIR/fixture" ]]
+  [[ "$K3DM_WORKTREE_ROOT" == "$BATS_TEST_TMPDIR/worktrees" ]]
+  export STUB_ARGV="$BATS_TEST_TMPDIR/guard.argv" STUB_ENV="$BATS_TEST_TMPDIR/guard.env"
+  dispatch start --spec docs/plans/v9.9.9-demo.md --slug ig-unicode >/dev/null; sleep 1
+  local task="$K3DM_WORKTREE_ROOT/v9.9.9/ig-unicode"
+  mkdir -p "$task/memory-bank"; printf 'change\n' >"$task/memory-bank/é.md"
+  git -C "$task" add -f memory-bank/é.md; git -C "$task" commit -qm change
+  run dispatch land --slug ig-unicode --no-test --allow-out-of-scope
+  [ "$status" -eq 2 ]; [[ "$output" == *'instruction-file: memory-bank/é.md'* ]]
+}
+
+@test "codex dispatch: similar paths are not guarded" {
+  [[ "$FIXTURE" == "$BATS_TEST_TMPDIR/fixture" ]]
+  [[ "$K3DM_WORKTREE_ROOT" == "$BATS_TEST_TMPDIR/worktrees" ]]
+  export STUB_ARGV="$BATS_TEST_TMPDIR/similar.argv" STUB_ENV="$BATS_TEST_TMPDIR/similar.env"
+  dispatch start --spec docs/plans/v9.9.9-demo.md --slug ig-similar-rules >/dev/null; sleep 1
+  local task="$K3DM_WORKTREE_ROOT/v9.9.9/ig-similar-rules"
+  mkdir -p "$task/docs/process"; printf 'change\n' >"$task/docs/process/rules-notes.md"
+  git -C "$task" add docs/process/rules-notes.md a.txt; git -C "$task" commit -qm change
+  run dispatch land --slug ig-similar-rules --no-test --allow-out-of-scope
+  [ "$status" -eq 0 ]
+}
+
+@test "codex dispatch: nested memory-bank path is not guarded" {
+  [[ "$FIXTURE" == "$BATS_TEST_TMPDIR/fixture" ]]
+  [[ "$K3DM_WORKTREE_ROOT" == "$BATS_TEST_TMPDIR/worktrees" ]]
+  export STUB_ARGV="$BATS_TEST_TMPDIR/similar-nested.argv" STUB_ENV="$BATS_TEST_TMPDIR/similar-nested.env"
+  dispatch start --spec docs/plans/v9.9.9-demo.md --slug ig-similar-nested >/dev/null; sleep 1
+  local task="$K3DM_WORKTREE_ROOT/v9.9.9/ig-similar-nested"
+  mkdir -p "$task/nested/memory-bank"; printf 'change\n' >"$task/nested/memory-bank/x.md"
+  git -C "$task" add nested/memory-bank/x.md a.txt; git -C "$task" commit -qm change
+  run dispatch land --slug ig-similar-nested --no-test --allow-out-of-scope
+  [ "$status" -eq 0 ]
 }
 
 @test "codex dispatch: ordinary scope rules remain unchanged" {

@@ -1009,15 +1009,16 @@ _dispatch_scope_verdict() {
 _dispatch_instruction_files() {
   local worktree="$1" base="$2" path name
   {
-    git -C "$worktree" diff --name-only "$base" HEAD
-    git -C "$worktree" diff --cached --name-only
-    git -C "$worktree" diff --name-only
-    git -C "$worktree" ls-files --others --exclude-standard
+    git -c core.quotepath=false -C "$worktree" diff --name-only --no-renames "$base" HEAD
+    git -c core.quotepath=false -C "$worktree" diff --cached --name-only --no-renames
+    git -c core.quotepath=false -C "$worktree" diff --name-only --no-renames
+    git -c core.quotepath=false -C "$worktree" ls-files --others --exclude-standard
   } | sort -u | while IFS= read -r path; do
     [[ -n "$path" ]] || continue
     name="${path##*/}"
     case "$name" in AGENTS.md|CLAUDE.md|GEMINI.md|.mcp.json|.envrc) printf '%s\n' "$path"; continue ;; esac
     case "$path" in
+      memory-bank/*|docs/process/rules.md|scripts/lib/urgent_bugs.py|scripts/lib/hermes/__init__.py|scripts/lib/hermes/prior_art.py) printf '%s\n' "$path" ;;
       .github/copilot-instructions.md|*/.github/copilot-instructions.md|.claude/*|*/.claude/*|.codex/*|*/.codex/*|.gemini/*|*/.gemini/*) printf '%s\n' "$path" ;;
     esac
   done

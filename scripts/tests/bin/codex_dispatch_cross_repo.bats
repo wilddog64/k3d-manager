@@ -109,7 +109,7 @@ load codex_dispatch_helpers
   [ "$status" -eq 2 ]; [[ "$output" == *"must not point at k3d-manager"* ]]
 }
 
-@test "codex dispatch: cross-repo scope uses the saved spec and refuses memory-bank" {
+@test "codex dispatch: cross-repo scope uses the saved spec and refuses blocked path" {
   export WORK_ORIGIN="$BATS_TEST_TMPDIR/work-origin.git" WORK_REPO="$BATS_TEST_TMPDIR/work-repo"
   git init --bare "$WORK_ORIGIN" >/dev/null; git clone "$WORK_ORIGIN" "$WORK_REPO" >/dev/null
   git -C "$WORK_REPO" config user.email test@example.com; git -C "$WORK_REPO" config user.name Test
@@ -125,8 +125,8 @@ load codex_dispatch_helpers
   task="$K3DM_WORKTREE_ROOT/v9.9.9/cross-scope"
   [ -s "$K3DM_WORKTREE_ROOT/v9.9.9/cross-scope.run/spec.md" ]
   [ "$(cat "$K3DM_WORKTREE_ROOT/v9.9.9/cross-scope.run/spec-sha256")" = "$(shasum -a 256 "$K3DM_WORKTREE_ROOT/v9.9.9/cross-scope.run/spec.md" | awk '{print $1}')" ]
-  mkdir -p "$task/memory-bank"; printf 'out\n' >"$task/memory-bank/blocked.md"
-  git -C "$task" add a.txt memory-bank/blocked.md; git -C "$task" commit -m out-of-scope >/dev/null
+  mkdir -p "$task/docs"; printf 'out\n' >"$task/docs/blocked.md"
+  git -C "$task" add a.txt docs/blocked.md; git -C "$task" commit -m out-of-scope >/dev/null
   run dispatch land --slug cross-scope --no-test
   [ "$status" -eq 2 ]; [[ "$output" == *"task changes are out of scope"* ]]
   [ "$(jq -r -s 'map(select(.event=="land_refused"))[-1].reason' "$K3DM_WORKTREE_ROOT/ledger.jsonl")" = scope ]
