@@ -621,3 +621,4 @@
 - 2026-12-21 14:30 Ideas row: night land for green tasks + morning digest (operator "yes"); for Sunday groom.
 - 2026-12-21 14:35 Ideas: night-land row gets piece 5, Slack cards for walk-away mode (batch approval card + return digest), operator ask.
 - 2026-12-21 14:53 dispatch-project-spec-luna LANDED 18217807 + mark offline_tested (18 tests both shells; 17 red pre-fix, T4 invariant; 5/5 mutants; Claude fixed 4 defects and added T3b-T3h, T4b, T4c that Luna skipped). bash 3.2 prune failures pre-existing (needs bash 4). SR-E2 live pending. Lesson: --landing-model needs vendor/model.
+- 2026-12-21 14:53 instruction-guard-luna started (gpt-6-luna), spec docs/bugs/2026-12-21-dispatch-land-instruction-guard-misses-memory-bank-and-rules.md. WIP 2 of 3.
