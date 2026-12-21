@@ -156,8 +156,8 @@ README line. The rows child (A1b-2b-2) writes one README line for the whole live
 **Copy and newlines (operator, 2026-12-21: "the copy text should hav an option to remove or keep newline"):** part of B2.
 A line that is longer than the pane and continues on the next row is one line: copy never puts a newline there
 (vt100 0.18.1 `Screen::row_wrapped`; the server must send that mark for each row, it does not today). For real newlines
-the user has both ways: keep them, or remove them and join the lines with one space. Which one is the default: open
-question to the operator, 2026-12-21.
+the user has both ways: keep them, or remove them and join the lines with one space. In copy mode `y` keeps them
+(default) and `Shift+Y` joins the lines (operator, 2026-12-21: "Three lines (Recommended)").
 
 **A2 split (operator, 2026-12-20: "Approve 4 children (Recommended)"):** A2 held about 10 behaviours; the v1.51.0 retro allows at most 3 per build. Children, built in this order, each with its own spec, Neon review and intents:
 - **A2a** — `t-rex attach` starts or joins the one session; the cell widget draws one pane; keys go to it; detach and reattach; the terminal is restored (panic hook, signals); usage line.
