@@ -1,11 +1,13 @@
 # hub-deploy stops with "unbound variable" under bash 3.2 when no agent is pending
 
-**Status:** LANDED — `c147fc1f` (with `process-size-luna`; 75 tests, 6 of 6 mutants red); HB-E2 open: the next normal hub deploy
+**Status:** LIVE-VERIFIED — `c147fc1f` (with `process-size-luna`; 75 tests, 6 of 6 mutants red); HB-E2 passed 2026-12-21
+**Fix commit:** `c147fc1f`
+**Live evidence:** 2026-12-21 · run hub-promote/20261221T211225Z · env hub · scenario hub-deploy-no-agent-pending · commit 1e968f7b · proves fix
+**Live evidence detail:** operator ran `make hub-deploy REF=1e968f7b` on the hub, 2026-12-21 13:12 PST (tag `hub-promote/20261221T211225Z`); no agent pending, the case that failed before, and it ended `hub-deploy: deploy/hub 8e184cf..1e968f7; reapply skipped; appsets-check ok; platform-ops ok; exporter rolled out; launchd skipped 0; agents unchanged` (read by Claude from the operator's tmux pane). Four Keychain items unreadable over ssh: known, `2026-11-29-hub-deploy-reports-ok-when-keychain-locked-skips-secret-sync`.
 **Priority:** P3 (proposed; needs bash 3.2, a bash 5 first on PATH avoids it; which bash the hub uses is not checked)
 **Introduced by:** unknown (`git log -S` on the loop reaches the squashed v1.45.0 release commit 0c27b830)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
-**Waiting on:** live check — since 2026-12-21
 **Intent approved:** operator, 2026-12-21
 **Intent approval words:** "Approve both (Recommended)" (question card with HB-E1 and HB-E2, 2026-12-21)
 **Parent:** `docs/plans/process-size-check.md` (its land is refused by this bug)

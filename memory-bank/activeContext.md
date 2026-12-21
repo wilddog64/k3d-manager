@@ -14,7 +14,7 @@
 
 **Set aside until the next hub promote (operator)**
 
-7. Live checks: GC-E2 (after an automatic fix the CVE page row shows the Slack date), AQ-E2 (four agy gauges within 1 percent), HB-E2 (hub deploy itself), PS-E2 and PS-E3, B1 /ask path words. TL-E2 (a push waits for a land) needs no promote. owner: operator with Claude, by 2026-12-27.
+7. **Promoted 2026-12-21 13:12 (1e968f7b), HB-E2 LIVE-VERIFIED.** Live checks now possible: GC-E2 (after an automatic fix the CVE page row shows the Slack date), AQ-E2 (four agy gauges within 1 percent), HB-E2 (hub deploy itself), PS-E2 and PS-E3, B1 /ask path words. TL-E2 (a push waits for a land) needs no promote. owner: operator with Claude, by 2026-12-27.
 8. **v1.52.0 debt release** — M2 test runner: capture C7 with the operator at the m2, then dispatch; B2 spec (needs a codex `--json` capture first), B7a spec; `docs/plans/shared-budget-limits.md` parts 2 to 4. owner: Claude, by 2026-12-27; C7 operator.
 9. **Webhook outage 12-20/21** — `docs/bugs/2026-12-21-webhook-down-five-hours-overnight.md` waits for three read-only m5 outputs. owner: operator, by 2026-12-24.
 10. **Next tw-stock version** — MACD, Bollinger, BIAS, Williams (formulas proven, child K plan); no date promised. Set aside until the contract talk.
