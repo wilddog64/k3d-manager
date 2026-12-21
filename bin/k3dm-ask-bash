@@ -318,27 +318,99 @@ for _raw_path in "${_ASK_RAW_API_PATHS[@]}"; do
 done
 _scope_text="$(printf '%s' "$_scope_src" | tr '\n\r' '  ' | sed "s/[;|&()<>\"'=]/ /g")"
 read -r -a _tokens <<< "$_scope_text"
-for _token in "${_tokens[@]}"; do
-  if [[ "$_token" == ~* ]]; then
-    _deny_scope "$_token"
-  fi
-  if [[ "$_token" =~ (^|/)\.\.(/|$) ]]; then
-    _deny_scope "$_token"
-  fi
-  if [[ "$_token" == /* ]]; then
-    _real_token="$(_canon "$_token")" || _deny_scope "$_token"
-    _allowed=0
-    for _p in "${_ALLOWED[@]}"; do
-      if [[ "$_real_token" == "$_p" || "$_real_token" == "$_p/"* ]]; then
-        _allowed=1
-        break
+_ask_words() {
+  local src="$_scope_src" word='' quote='' i=0 n ch next third word_started=0 brace_open=0
+  local segment=''
+  _words=()
+  n=${#src}
+  while [[ "$i" -lt "$n" ]]; do
+    ch="${src:i:1}"
+    next=''
+    if [[ "$((i + 1))" -lt "$n" ]]; then next="${src:i+1:1}"; fi
+    if [[ -z "$quote" ]]; then
+      if [[ "$ch" == '$' && ( "$next" == "'" || "$next" == '"' ) ]]; then _deny_scope "$src"; fi
+      if [[ "$ch" == '#' && "$word_started" -eq 0 ]]; then
+        while [[ "$i" -lt "$n" && "${src:i:1}" != $'\n' ]]; do i=$((i + 1)); done
+        word=''; segment=''; word_started=0; brace_open=0
+      elif [[ "$ch" == '<' && "$next" == '<' ]]; then
+        third=''
+        if [[ "$((i + 2))" -lt "$n" ]]; then third="${src:i+2:1}"; fi
+        if [[ "$third" != '<' && ( "$src" == *"'"* || "$src" == *'"'* || "$src" == *\\* || "$src" == *'#'* ) ]]; then
+          _deny_scope "$src"
+        fi
+        word+="$ch"; word_started=1; segment+="$ch"
+        i=$((i + 2))
+      elif [[ "$ch" == "'" || "$ch" == '"' ]]; then quote="$ch"; word_started=1
+      elif [[ "$ch" == $'\\' ]]; then word+="$ch"; word_started=1; _deny_scope "$word"
+      elif [[ "$ch" == '/' ]]; then word+="$ch"; word_started=1; segment=''
+      elif [[ "$ch" == '{' ]]; then word+="$ch"; word_started=1; brace_open=1
+      elif [[ "$ch" == ',' || "$ch" == '.' ]]; then
+        word+="$ch"; segment+="$ch"
+        word_started=1
+        if [[ "$brace_open" -eq 1 && "$ch" == ',' ]]; then _deny_scope "$word"; fi
+        if [[ "$brace_open" -eq 1 && "$ch" == '.' && "$next" == '.' ]]; then _deny_scope "$word$next"; fi
+      elif [[ "$ch" == '}' ]]; then
+        word+="$ch"; word_started=1
+      elif [[ "$ch" == '=' ]]; then
+        if [[ "$word_started" -eq 1 ]]; then _words+=("$word"); fi
+        word=''; segment=''
+      elif [[ "$ch" == [[:space:]] || "$ch" == ';' || "$ch" == '|' || "$ch" == '&' || "$ch" == '(' || "$ch" == ')' || "$ch" == '<' || "$ch" == '>' ]]; then
+        if [[ "$word_started" -eq 1 ]]; then _words+=("$word"); fi
+        word=''; segment=''; word_started=0; brace_open=0
+      else
+        word+="$ch"; segment+="$ch"; word_started=1
+        if [[ "$ch" == '*' || "$ch" == '?' || "$ch" == '[' ]]; then
+          if [[ "$segment" == .* ]]; then _deny_scope "$word"; fi
+        fi
       fi
-    done
-    if [[ "$_allowed" -eq 0 ]]; then
+    elif [[ "$quote" == "'" ]]; then
+      if [[ "$ch" == "'" ]]; then quote=''
+      else
+        word+="$ch"; word_started=1
+        if [[ "$ch" == '/' ]]; then segment=''; else segment+="$ch"; fi
+      fi
+    else
+      if [[ "$ch" == '"' ]]; then quote=''
+      elif [[ "$ch" == $'\\' && ( "$next" == $'\\' || "$next" == '"' || "$next" == '$' || "$next" == '`' || "$next" == $'\n' ) ]]; then
+        if [[ "$next" != $'\n' ]]; then word+="$next"; word_started=1; if [[ "$next" == '/' ]]; then segment=''; else segment+="$next"; fi; fi
+        i=$((i + 1))
+      else
+        word+="$ch"; word_started=1
+        if [[ "$ch" == '/' ]]; then segment=''; else segment+="$ch"; fi
+      fi
+    fi
+    i=$((i + 1))
+  done
+  [[ -z "$quote" ]] || _deny_scope "$src"
+  [[ "$word_started" -eq 0 ]] || _words+=("$word")
+}
+_ask_words
+_check_scope_words() {
+  local _token _real_token _allowed _p
+  for _token in "$@"; do
+    if [[ "$_token" == ~* ]]; then
       _deny_scope "$_token"
     fi
-  fi
-done
+    if [[ "$_token" =~ (^|/)\.\.(/|$) ]]; then
+      _deny_scope "$_token"
+    fi
+    if [[ "$_token" == /* ]]; then
+      _real_token="$(_canon "$_token")" || _deny_scope "$_token"
+      _allowed=0
+      for _p in "${_ALLOWED[@]}"; do
+        if [[ "$_real_token" == "$_p" || "$_real_token" == "$_p/"* ]]; then
+          _allowed=1
+          break
+        fi
+      done
+      if [[ "$_allowed" -eq 0 ]]; then
+        _deny_scope "$_token"
+      fi
+    fi
+  done
+}
+_check_scope_words ${_tokens[@]+"${_tokens[@]}"}
+_check_scope_words ${_words[@]+"${_words[@]}"}
 
 _HOME_CANON="$(_profile_path "$HOME")" || _deny_scope "$HOME"
 _REPO_CANON="$(_profile_path "$K3DM_REPO")" || _deny_scope "$K3DM_REPO"

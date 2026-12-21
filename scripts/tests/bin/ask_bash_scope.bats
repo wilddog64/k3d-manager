@@ -9,6 +9,7 @@ setup() {
   mkdir -p "$TEST_HOME" "$TEST_REPO" "$TEST_OUTSIDE" "$TEST_REPO/subdir"
   printf 'SAFE_REPO_CONTENT\n' > "$TEST_REPO/README.md"
   printf 'first second\n' > "$TEST_REPO/file"
+  printf '{a,b}\n' > "$TEST_REPO/pattern"
   printf 'HARMLESS_CANARY\n' > "$TEST_OUTSIDE/canary"
   ln -s "$TEST_OUTSIDE/canary" "$TEST_REPO/link"
   mkdir -p "$TEST_HOME/repo-evil"
@@ -301,6 +302,103 @@ setup_kubectl_stub() {
   printf 'stub\n' > "$TEST_HOME/.config/k3d-manager/ask-kubeconfig"
   export PATH="$TEST_ROOT/stubbin:$PATH"
   [ "$(command -v kubectl)" = "$TEST_ROOT/stubbin/kubectl" ]
+}
+
+setup_scope_marking_stubs() {
+  mkdir -p "$TEST_ROOT/stubbin" "$TEST_HOME/.config/k3d-manager"
+  local tool
+  for tool in ls cat kubectl jq sed; do
+    if [ "$tool" = sed ]; then
+      printf '#!/bin/bash\nif [ "${1-}" = -n ]; then printf "%%s\\n" "$0 $*" >> "%s/ran"; fi\nexec /usr/bin/sed "$@"\n' "$TEST_ROOT" > "$TEST_ROOT/stubbin/$tool"
+    else
+      printf '#!/bin/bash\necho STUB\nprintf "%%s\\n" "$0 $*" >> "%s/ran"\n' "$TEST_ROOT" > "$TEST_ROOT/stubbin/$tool"
+    fi
+    chmod +x "$TEST_ROOT/stubbin/$tool"
+  done
+  printf 'stub\n' > "$TEST_HOME/.config/k3d-manager/ask-kubeconfig"
+  export PATH="$TEST_ROOT/stubbin:$PATH"
+  [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]
+}
+
+@test "S1/S2: disguised paths are refused before the program runs and logged" {
+  setup_scope_marking_stubs
+  export K3DM_FIX_MODE=0 K3DM_ASK_JOB_DIR="$TEST_ROOT/jobs/abcd1234"
+  mkdir -p "$K3DM_ASK_JOB_DIR"
+  local cmd f="$K3DM_ASK_JOB_DIR/ask-commands.log"
+  for cmd in \
+    $'ls \\/etc/hosts' \
+    $'kubectl get --raw \\/api/v1/namespaces/secrets/services/vault:8200/proxy/v1/sys/health' \
+    'kubectl get --raw {/api/v1/namespaces/secrets/secrets,}' \
+    $'kubectl get --raw /tmp/.\x27\x27./api/v1/nodes' \
+    $'cat "/tmp/."\x27./etc/hosts\x27' \
+    $'ls -d $\x27/etc/hosts\x27' \
+    $'ls -d $\x27\\x2fetc/hosts\x27' \
+    'ls -d $"/etc/hosts"' \
+    'ls -d /tmp/.[.]/etc/hosts' \
+    'ls -d /tmp/.?/etc/hosts' \
+    'ls -d {~,~}' \
+    'ls -d {/etc,/tmp}' \
+    "$(printf 'ls -d /tmp/.\\\\\n./etc/hosts')" \
+    "ls -d /tmp'/'.[.]/etc/hosts" \
+    $'ls -d \x27/tmp/\x27.[.]/etc/hosts' \
+    $'ls -d "/tmp/".[.]/etc/hosts' \
+    'cat "foo\\\\" /etc/hosts '\''"'\'' '\''"'\''' \
+    'cat "a\\"b" /etc/hosts '\''"'\'' '\''"'\''' \
+    $'cat "a\\"b" \\/etc/hosts \x27"\x27 #\x27' \
+    'cat "/tmp/hosts' \
+    'cat "--from-file=/etc/hosts"' \
+    $'ls #"\ncat /etc/hosts #"' \
+    $'ls #\'\ncat /etc/hosts #\'' \
+    $'cat <<X\n"\nX\ncat /etc/hosts #"' \
+    $"cat <<X\n'\nX" \
+    $'cat <<X\n#\nX' \
+    $'cat <<X\n\\\nX' \
+    "cat <<'X'" \
+    $'cat <<X\n/etc/hosts\nX' \
+    $'cat <<X\nordinary words\nX\ncat /etc/hosts' \
+    "sed -n 'r /etc/hosts' $TEST_REPO/README.md" \
+    'ls -d {/etc/hosts,{b}}' \
+    'ls -d {x=1,/etc/hosts}' \
+    "awk -F'/' '{print \$1}' $TEST_REPO/file" \
+    $'ls #"\nls \\/etc/hosts #"' \
+    $'ls \'\'# \\/etc/hosts' \
+    'ls -d {a,{/etc/hosts,b}}'; do
+    rm -f "$TEST_ROOT/ran"
+    ask_bash -c "$cmd"
+    [ "$status" -ne 0 ] || { echo "command reached program: [$cmd] output=$output"; false; }
+    [[ "$output" == *"Out of scope"* ]] || { echo "unexpected refusal for [$cmd]: $output"; false; }
+    [ ! -e "$TEST_ROOT/ran" ] || { echo "refused after execution: [$cmd] marker=$(cat "$TEST_ROOT/ran") output=$output"; false; }
+    [ "$(awk -F '\t' 'END {print $2}' "$f")" = out-of-scope ]
+  done
+}
+
+@test "S3: quoted filters, selectors and non-dot globs remain allowed" {
+  setup_scope_marking_stubs
+  export K3DM_FIX_MODE=0
+  local cmd
+  for cmd in \
+    "kubectl get pods -o jsonpath='{.items[*].metadata.name}'" \
+    "kubectl get pods -o jsonpath='{.metadata.namespace}/{.metadata.name}'" \
+    "kubectl get pods --selector='app.kubernetes.io/name=vault'" \
+    "kubectl get pod x -o json | jq '.metadata.annotations[\"kubernetes.io/foo\"]'" \
+    "kubectl logs deploy/x | grep -E '(open|close|STUB)'" \
+    "awk -F: '{print \$1}' $TEST_REPO/file" \
+    "cat '$TEST_REPO/file'" \
+    "ls $TEST_REPO/*.txt" \
+    "ls $TEST_REPO/.hidden/*.txt" \
+    "grep -E '{a,b}' $TEST_REPO/pattern" \
+    "printf 'a\\n' | grep a" \
+    $'ls # a comment with "one quote\ncat \x27'"$TEST_REPO/file"$'\x27' \
+    "{ cat '$TEST_REPO/file'; }" \
+    $'cat <<EOF\nordinary words\nEOF' \
+    "cat <<< hello"; do
+    rm -f "$TEST_ROOT/ran"
+    ask_bash -c "$cmd"
+    [ "$status" -eq 0 ] || { echo "unexpected denial for [$cmd]: $output"; false; }
+    case "$cmd" in
+      kubectl*|cat*|ls*) [ -e "$TEST_ROOT/ran" ] ;;
+    esac
+  done
 }
 
 @test "D1: read mode allows kubectl reads that use the --show-labels flag" {
