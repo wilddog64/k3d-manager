@@ -1,6 +1,8 @@
 # tw-stock-demo v0.0.21 child P — turnover, tables, history and pick-a-day on the live page
 
-**Status:** SPEC — rev 7, 2026-12-20 (Claude): turnover inside the K-line chart and live. Neon reviews of rev 5 and rev 6 (`docs/reviews/2026-12-20-tw-stock-child-p-rev5-neon.md`, `docs/reviews/2026-12-20-tw-stock-child-p6-q1-neon.md`, both READY WITH FIXES), all findings taken over; new approval of the changed intents pending
+**Status:** SPEC — rev 7, 2026-12-20 (Claude): turnover inside the K-line chart and live. Neon reviews of rev 5 and rev 6 (`docs/reviews/2026-12-20-tw-stock-child-p-rev5-neon.md`, `docs/reviews/2026-12-20-tw-stock-child-p6-q1-neon.md`, both READY WITH FIXES), all findings taken over; intents approved; starts after child Q lands
+**Intent approved:** operator, 2026-12-20
+**Intent approval words:** "yes" (operator, 2026-12-20, to "Do you approve all four checks (QV-E1, QV-E2, PT-E1 and PT-E2) so Luna can start on the live turnover part?")
 **Parent:** `docs/plans/tw-stock-demo-v0.0.21-realtime-intraday-demo.md`; **builds on:** child K (the live page), child N (the views behind tables 3 and 5)
 **Customer requests:** the friend, 2026-12-20: "這版怎沒有成交量及下面的表格?" (no turnover and tables?), and later "即時版可否有跟延遲版一樣的歷史資料? 查價線在查歷史資料時, 可否點一下再往下拉視窗以便看到該日的表格?" (the same history as the delayed page? and when the crosshair is on a past day, click it, scroll down, and see that day's tables?). Answers after the preview, about 18:25 PST: "1. 最後一根K線是即時跳動的, 底下的表格也要即時跳動 2. 還沒加上成交量, 等加上後再看看一個視窗的效果如何 3. 顯示六個月" (the tables must move live too; judge the height in one window once turnover is there; show six months). 18:36 PST: "一個視窗看不到成交金額, 且成交金額應即時跳動, 是從開盤累積到當下的數字" (turnover not visible in one window; it must move live, as the total from the open to now)
 **Approval:** operator, 2026-12-20: "let's get that done" (turnover and tables, free demo, before 12-31); "can you comebine with previous one with this?" (history and pick-a-day)

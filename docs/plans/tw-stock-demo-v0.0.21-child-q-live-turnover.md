@@ -1,6 +1,8 @@
 # tw-stock-demo v0.0.21 child Q — today's running market turnover
 
-**Status:** SPEC — rev 2, 2026-12-20 (Claude); Neon blind review of rev 1 (READY WITH FIXES, `docs/reviews/2026-12-20-tw-stock-child-p6-q1-neon.md`), all findings taken over; operator intents pending
+**Status:** SPEC — rev 2, 2026-12-20 (Claude); Neon blind review of rev 1 (READY WITH FIXES, `docs/reviews/2026-12-20-tw-stock-child-p6-q1-neon.md`), all findings taken over; intents approved
+**Intent approved:** operator, 2026-12-20
+**Intent approval words:** "yes" (operator, 2026-12-20, to "Do you approve all four checks (QV-E1, QV-E2, PT-E1 and PT-E2) so Luna can start on the live turnover part?")
 **Parent:** `docs/plans/tw-stock-demo-v0.0.21-realtime-intraday-demo.md`; **needed by:** child P (`docs/plans/tw-stock-demo-v0.0.21-child-p-live-page-turnover-and-tables.md`)
 **Customer request:** the friend, 2026-12-20 18:36 PST: "成交金額應即時跳動, 是從開盤累積到當下的數字" (turnover must move live: the total from the open to now)
 **Repo / branch:** `wilddog64/tw-stock-demo`, `v0.0.21`
