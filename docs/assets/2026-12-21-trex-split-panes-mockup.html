@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>T-rex split panes</title>
-<meta name="claude:search" content="Clickable mock-up of a terminal program that splits the screen into panes, like tmux. You press Ctrl+B and one more key to split, move, close and detach, and you type simple commands in each pane. Two settings change how close and new panes work. Dark terminal on a deep green page.">
+<meta name="claude:search" content="Clickable mock-up of a terminal program that splits the screen into panes, like tmux. You press Ctrl+B and one more key to split, close and detach, Ctrl with H, J, K or L to move between panes, and you type simple commands in each pane. Two settings change how close and new panes work. Dark terminal on a deep green page.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#dfe9d8,#101a12);--ink:light-dark(#12210f,#e6efe1);--soft:light-dark(#43553e,#a9baa2);--card:light-dark(#ffffff,#1a271c);--line:light-dark(#a9bda0,#3a4d3b);--hot:light-dark(#b3261e,#ff8a7a)}
@@ -43,10 +43,10 @@ small{color:var(--soft);font-size:14px}
 <li>Press <kbd>Ctrl+B</kbd>, then <kbd>|</kbd>. You get a new pane on the right.</li>
 <li>Press <kbd>Ctrl+B</kbd>, then <kbd>-</kbd>. You get a new pane below.</li>
 <li>Type <kbd>count</kbd> and press Enter. A program starts to count.</li>
-<li>Press <kbd>Ctrl+B</kbd>, then an arrow key. You go to a different pane.</li>
+<li>Press <kbd>Ctrl+H</kbd>, <kbd>Ctrl+J</kbd>, <kbd>Ctrl+K</kbd> or <kbd>Ctrl+L</kbd>. You go left, down, up or right to a different pane.</li>
 <li>Press <kbd>Ctrl+B</kbd>, then <kbd>d</kbd>. You detach. Type <kbd>t-rex attach</kbd>. All panes are at their old position, and the program still counts.</li>
 <li>Press <kbd>Ctrl+B</kbd>, then <kbd>x</kbd>. T-rex asks before it closes the pane.</li>
-</ol><small>The tmux keys % and " also work. Other commands: cd, pwd, ls, echo, clear, exit. Ctrl+C stops the program.</small></section>
+</ol><small>The tmux keys % and " also work. Ctrl+B and then an arrow key, h, j, k or l also moves. To clear the pane, press Ctrl+B and then Ctrl+L. With only one pane, Ctrl+L goes to the shell and clears it. Other commands: cd, pwd, ls, echo, clear, exit. Ctrl+C stops the program.</small></section>
 <section><h2>Settings</h2>
 <fieldset id="s1"><legend>Before t-rex closes a pane</legend>
 <label><input type="radio" name="ask" id="ask1" value="1">Ask me each time</label>
@@ -60,6 +60,7 @@ small{color:var(--soft);font-size:14px}
 </div></main>
 <script>{
 const $=i=>document.getElementById(i),START='~/project',DIRS=['~','~/notes','~/project','~/project/docs','~/project/src'];
+const MOVE={h:'ArrowLeft',j:'ArrowDown',k:'ArrowUp',l:'ArrowRight'};
 let S,cfg={ask:'1',dir:'start'};
 const esc=s=>s.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const mk=(id,cwd)=>({id,cwd,out:[],inp:'',run:0});
@@ -97,8 +98,12 @@ function cmd(p,t){
  else if(a)p.out.push(a+': command not found');
  p.out=p.out.slice(-60);
 }
+function shell(k){
+ const p=S.panes[S.on];if(p.run)return;
+ if(k=='^l')p.out=[];else if(k=='^k')return;else if(k=='^h')p.inp=p.inp.slice(0,-1);else if(k=='^j'){const t=p.inp;p.inp='';cmd(p,t)}
+}
 function prefix(k){
- S.pre=false;
+ S.pre=false;if(MOVE[k])k=MOVE[k];if(k[0]=='^'&&MOVE[k[1]]){shell(k);return}
  if(k=='|'||k=='%')split('row');else if(k=='-'||k=='"')split('col');
  else if(k.startsWith('Arrow'))go(k);
  else if(k=='x'){if(cfg.ask=='1')S.ask=S.on;else close(S.on)}
@@ -115,6 +120,7 @@ function key(k){
   else if(k=='n'||k=='Escape')S.ask=0;
  }else if(k=='^b')S.pre=!S.pre;
  else if(S.pre)prefix(k);
+ else if(k[0]=='^'&&MOVE[k[1]]){if(typeof S.tree=='number')shell(k);else go(MOVE[k[1]])}
  else{const p=S.panes[S.on];
   if(p.run){if(k=='^c'){p.out.push('count: '+p.run+' ^C');p.run=0}}
   else if(k=='Enter'){const t=p.inp;p.inp='';cmd(p,t)}
@@ -123,7 +129,7 @@ function key(k){
  draw();
 }
 const text=p=>esc(p.out.join('\n')+(p.out.length?'\n':''))+(p.run?'count: '+p.run:'<i>'+esc(p.cwd)+' $</i> '+esc(p.inp)+'<span class="cur"> </span>');
-const NAMES=[['^b','Ctrl+B',''],['|','|','split right'],['-','-','split below'],['ArrowLeft','←',''],['ArrowDown','↓',''],['ArrowUp','↑',''],['ArrowRight','→',''],['x','x','close'],['d','d','detach']];
+const NAMES=[['^b','Ctrl+B',''],['|','|','split right'],['-','-','split below'],['^h','Ctrl+H','left'],['^j','Ctrl+J','down'],['^k','Ctrl+K','up'],['^l','Ctrl+L','right'],['x','x','close'],['d','d','detach']];
 const ASK=[['y','y','close'],['n','n','keep'],['a','a','close, never ask again']];
 let btn='';
 function draw(){
@@ -139,11 +145,11 @@ const focus=()=>$('in').focus({preventScroll:true});
 $('term').addEventListener('click',e=>{const p=e.target.closest('[data-p]');if(p&&!S.ask){S.on=+p.dataset.p;draw()}focus()});
 $('in').addEventListener('keydown',e=>{
  if(e.metaKey||e.altKey&&e.key.length>1||e.key=='Tab')return;
- let k=e.key;if(e.ctrlKey){k={b:'^b',c:'^c'}[k.toLowerCase()];if(!k)return}
- if(k.length==1||['^b','^c','Enter','Backspace','Escape'].includes(k)||k.startsWith('Arrow')){e.preventDefault();key(k)}});
+ let k=e.key;if(e.ctrlKey){k={b:'^b',c:'^c',h:'^h',j:'^j',k:'^k',l:'^l'}[k.toLowerCase()];if(!k)return}
+ if(k.length==1||['^b','^c','^h','^j','^k','^l','Enter','Backspace','Escape'].includes(k)||k.startsWith('Arrow')){e.preventDefault();key(k)}});
 $('in').addEventListener('input',e=>{const v=e.target.value;e.target.value='';for(const c of v)key(c)});
 $('keys').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.k;
- if(k=='att'){S.inp='t-rex attach';key('Enter')}else{if(!S.ask&&k!='^b')S.pre=true;key(k)}focus()});
+ if(k=='att'){S.inp='t-rex attach';key('Enter')}else{if(!S.ask&&k[0]!='^')S.pre=true;key(k)}focus()});
 document.querySelectorAll('[type=radio]').forEach(r=>r.addEventListener('change',()=>{cfg[r.name]=r.value;draw()}));
 $('reset').addEventListener('click',()=>{cfg={ask:'1',dir:'start'};$('fix').value='~/notes';sync();boot()});
 setInterval(()=>{let c=0;for(const p of Object.values(S.panes))if(p.run){p.run++;c=1}if(c&&!S.away)draw()},1000);

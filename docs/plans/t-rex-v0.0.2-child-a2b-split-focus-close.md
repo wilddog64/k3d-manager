@@ -27,6 +27,13 @@
    client puts all living panes side by side in equal columns; simple, but your arrangement is lost at each detach.
 2. ANSWERED 2026-12-21, operator: "| and - and the tmux keys (Recommended)". **Which keys?** Recommended, after the prefix: `|` split to the right, `-` split below, arrow keys go to the next
    pane, `x` close. Also accept `%` and `"` of tmux.
+   Added 2026-12-21, operator: "can we use ctrl+l,h,j,k to move around split panes". Without the prefix, as the
+   operator's tmux plugin `vim-tmux-navigator` does: `Ctrl+H/J/K/L` = left, down, up, right. Prefix then `h/j/k/l` or an
+   arrow does the same. Prefix then `Ctrl+L` (or H, J, K) sends that key to the program, because the shell uses these keys
+   (Ctrl+L clears). With one pane the keys go to the program. crossterm 0.29.0 `src/event/sys/unix/parse.rs:92-109`:
+   Backspace (0x7F) and Enter (`\r`) stay different from Ctrl+H and, in raw mode, from Ctrl+J. Not in this child: when vim
+   runs in the pane, vim gets the keys first (the plugin asks which program runs; same work as "folder of the current
+   pane"). t-rex inside tmux: tmux with that plugin takes the keys first; the prefix keys still work.
 3. ANSWERED 2026-12-21, operator: "it ask me first but provide an option for permnent set". The question gets a third answer that closes and never asks again; it is kept in the settings file and can be turned back. **Must close ask first?** Recommended: yes, `Close this pane? y/n` in the bottom row, because close ends the shell and
    the programs in it.
 4. ANSWERED 2026-12-21, operator: "same as a project but should allow configurable like iTerm directory advance settings". Default: the folder where t-rex was started. Setting, as in iTerm2 (Working Directory, Advanced): start folder, folder of the current pane, or a fixed folder. "Folder of the current pane" needs the server to read it from the running program; if that is not ready, it is a later child and the setting refuses it with a clear message. **In which folder does the new shell start?** Recommended: the folder where you ran `t-rex attach`. The folder of

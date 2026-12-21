@@ -565,3 +565,4 @@
 - 2026-12-21 07:58 t-rex A2b questions 1 to 4 answered (old position; | - and tmux keys; ask before close with a permanent choice; start folder, configurable as in iTerm2). Settings file moves up from A2c. Next: clickable mock-up.
 - 2026-12-21 07:59 t-rex split panes: clickable mock-up ready (`docs/assets/2026-12-21-trex-split-panes-mockup.html`, 27 browser checks pass at desktop and phone size); waits for the operator's OK.
 - 2026-12-21 08:08 t-rex mock-up: the operator's screenshot showed the screen moved up about 18 px; now the screen cannot scroll (forced test: old page moves 18, new page 0). OK still open.
+- 2026-12-21 08:09 t-rex panes: operator asked for Ctrl+H/J/K/L; in the mock-up and the A2b facts (33 browser checks pass). OK of the mock-up still open.
