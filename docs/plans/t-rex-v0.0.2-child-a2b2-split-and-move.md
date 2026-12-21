@@ -1,6 +1,6 @@
 # t-rex v0.0.2 child A2b-2: show, split and move between panes in `t-rex attach` (rev 2)
 
-**Status:** LANDED — t-rex@a2bd049e, offline_tested 2026-12-21 (SP-E1, SP-E2, SP-E3; 307 tests, 14 of 14 deliberate errors found); SP-E4 = operator on m4
+**Status:** LANDED — t-rex@a2bd049e, offline_tested 2026-12-21 (SP-E1, SP-E2, SP-E3; 307 tests, 14 of 14 deliberate errors found); SP-E4 passed on m4, operator 2026-12-21: "multiple panes, detach and attach back" (screenshot)
 **Intent approved:** operator, 2026-12-21
 **Intent approval words:** "Approve all four (Recommended)" (question card that listed SP-E1 to SP-E4 in full, 2026-12-21)
 **Parent:** [`t-rex-v0.0.2-child-a2b-split-focus-close.md`](t-rex-v0.0.2-child-a2b-split-focus-close.md); the approved
