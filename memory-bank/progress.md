@@ -584,3 +584,4 @@
 - 2026-12-21 09:41 t-rex A2b-3 specs written as two builds (a: close and ask; b: settings and never ask again), rev 1; Neon review next, after its CVE cleanup review.
 - 2026-12-21 09:41 t-rex SP-E4 PASSED live (operator, screenshot, three panes after attach); A2b-2 live_verified.
 - 2026-12-21 09:42 Operator: "can we use ctrl+a as a command prefix?": a setting in t-rex A2b-3b ("prefix": "ctrl+a"; default stays Ctrl+B).
+- 2026-12-21 09:43 Operator: "I am not going to use tmux once this complete". Gap list tmux against t-rex: docs/plans/t-rex-v0.0.3-leave-tmux.md (not planned today: windows, zoom, restore after a restart, several sessions, pane size keys). Question open.
