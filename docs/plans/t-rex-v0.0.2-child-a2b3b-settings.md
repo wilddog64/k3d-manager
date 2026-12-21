@@ -1,6 +1,6 @@
-# t-rex v0.0.2 child A2b-3b: settings for "ask before close", the start folder and the prefix key (rev 2)
+# t-rex v0.0.2 child A2b-3b: settings for "ask before close", the start folder and the prefix key (rev 3)
 
-**Status:** DRAFT — 2026-12-21 (Claude): rev 2 after Neon (READY WITH FIXES, 5 blocking, all taken in); intents not approved
+**Status:** DRAFT — 2026-12-21 (Claude): rev 2 after Neon (READY WITH FIXES, 5 blocking, all taken in); rev 3 adds "do not ask" for close all (operator, 2026-12-21: "at the same time, it should have an option to close without asking next time"; Neon did not see that part); intents not approved
 **Parent:** [`t-rex-v0.0.2-child-a2b-split-focus-close.md`](t-rex-v0.0.2-child-a2b-split-focus-close.md), answers 3 and 4 of the operator, 2026-12-21: "it ask me first but provide an option for permnent set"; "same as a project but should allow configurable like iTerm directory advance settings"
 **Depends on:** A2b-3a ([`t-rex-v0.0.2-child-a2b3a-close.md`](t-rex-v0.0.2-child-a2b3a-close.md))
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`; the worker leaves its changes uncommitted
@@ -26,7 +26,7 @@ Not here: the folder of the current pane and vim (A2b-4), paste guard (A2c), a s
 ## Change
 
 1. **File.** `settings.json` beside `sources.json`, module `src/settings.rs`:
-   `{"ask_before_close": true, "new_pane_folder": "start", "prefix": "ctrl+b"}`. Each key is optional; these are the default values.
+   `{"ask_before_close": true, "ask_before_close_all": true, "new_pane_folder": "start", "prefix": "ctrl+b"}`. Each key is optional; these are the default values.
    `new_pane_folder` is `"start"` or an absolute path. `"current"` is refused with the message of point 3 until A2b-4.
 2. **Read** once, when `t-rex attach` starts. The folder must be a folder and not a link, and `check_perms` must accept it. Open the file with `O_NOFOLLOW` and `O_NONBLOCK`; it
    must be a normal file, and `check_perms` must accept it. Read at most 65537 bytes; more than 65536 is too large. The user id comes from `nix::unistd::getuid()`.
@@ -34,8 +34,9 @@ Not here: the folder of the current pane and vim (A2b-4), paste guard (A2c), a s
 3. **A bad file or value** never stops attach. That value (or all, when the file cannot be read) gets its default, and one notice shows:
    `settings: <key> invalid`, `settings: unsafe permissions`, `settings: not valid JSON` (also for a list or a text in place of an object), `settings: file too large`, or `settings: "current" folder is not ready yet`. The first problem only.
 4. **`a`** counts like `y` in A2b-3a (one single key, without Ctrl or Alt; `A` too). It closes the pane, sets the value for this run, and saves
-   `"ask_before_close": false`. Then Ctrl+B `x` closes at once. Ctrl+B `X` (close all, A2b-3a) always asks, and there `a` means no.
-5. **Save.** Check the folder as in point 2, also when there is no file. Read the file again with the checks of point 2, change only this key, keep unknown keys. Write a new file with a
+   `"ask_before_close": false`. Then Ctrl+B `x` closes at once. In the question of Ctrl+B `X` (close all, A2b-3a), `a` closes all panes and
+   saves `"ask_before_close_all": false`; then Ctrl+B `X` closes all at once. Each question has its own key: `a` in one never changes the other. With one pane, `X` asks as `x` does and uses the key of `x`.
+5. **Save.** Check the folder as in point 2, also when there is no file. Read the file again with the checks of point 2, change only the key of this question, keep the other and unknown keys. Write a new file with a
    name of its own (process id and a random part), `create_new`, mode 0600, in the same folder; `sync_all`; check the folder and the present file again (same device and inode as at the
    read, or still no file); then rename. After an error, remove the new file. A missing folder is made with mode 0700, only `t-rex` and only when its parent exists. When the
    present file fails a check or is not a JSON object: do not write. On each failure the notice is `settings: not saved; t-rex asks again next time`; the pane still closes.
@@ -43,8 +44,8 @@ Not here: the folder of the current pane and vim (A2b-4), paste guard (A2c), a s
    the start folder, and the notice `settings: new_pane_folder not found`. A value that starts with `~` or `$`, or has a NUL, is `invalid`; a `$` later in the path is a normal letter.
    `Session` stays pure: a split gives `Step::NewPane { rows, cols }`, and `attach.rs` finds the folder, builds the message, and calls `session.set_notice` (now public). The first pane uses the same function;
    its notice shows when the session is made.
-7. **Text.** `Close this pane? y/n, a = never ask again`; the last pane: `Close the last pane and leave t-rex? y/n, a = never ask again`; when the row is shorter than the question: `Close? y/n/a`.
-8. **Docs.** `README.md`: the file, its keys, that Ctrl+A does not reach t-rex in a tmux that uses it, and how to turn the question on again (`"ask_before_close": true`). `CHANGELOG.md`: one line.
+7. **Text.** `Close this pane? y/n, a = never ask again`; the last pane: `Close the last pane and leave t-rex? y/n, a = never ask again`; close all: `Close all 3 panes? y/n, a = never ask again`; when the row is shorter than the question: `Close? y/n/a` or `Close all? y/n/a`.
+8. **Docs.** `README.md`: the file, its keys, that Ctrl+A does not reach t-rex in a tmux that uses it, and how to turn each question on again (`"ask_before_close": true`, `"ask_before_close_all": true`). `CHANGELOG.md`: one line.
 
 9. **Prefix.** `"prefix"` is `ctrl+` and one small letter. Refused as `invalid`, with Ctrl+B in its place: `c`, `d`, `z` (they stop programs),
    `h`, `j`, `k`, `l` (move), `i`, `m` (the same bytes as Tab and Enter). `Keys` gets the letter when it is made. Prefix twice sends its byte (Ctrl+A = `0x01`), but not with Alt. With another
@@ -63,7 +64,7 @@ Not here: the folder of the current pane and vim (A2b-4), paste guard (A2c), a s
 | `tests/attach.rs` | pty tests |
 | `README.md`, `CHANGELOG.md` | settings; one line |
 
-`Session` stays pure: `a` gives a new `Step::SaveNeverAsk`, and `attach.rs` does the write.
+`Session` stays pure: `a` gives a new `Step::SaveNeverAsk` (with the key: one pane or all), and `attach.rs` does the write.
 
 ## Landed tests that change
 
@@ -79,7 +80,7 @@ relative path, `~/x`, empty text, `current`, not JSON, an array, more than 64 Ki
 and the result must be the default. 5. `save_keeps_unknown_keys_and_mode`
 — mode 0600, other keys the same, no other file left behind. 6. `save_refuses_a_bad_file` — not JSON, `[]`, a link: the bytes stay the same. No file, but a folder that is a link or writable for others: no file is made. The file changes between read and rename: not written. 7. `save_makes_the_folder`.
 
-`src/client/session.rs`: 8. `a_closes_and_saves` — steps `close_pane` and `SaveNeverAsk`; the next `x` closes at once; `a` with `single` = false does nothing. 9. `split_gives_new_pane_step`.
+`src/client/session.rs`: 8. `a_closes_and_saves` — steps `close_pane` and `SaveNeverAsk`; the next `x` closes at once; `a` with `single` = false does nothing. The same for `X`; after `a` for `x`, `X` still asks, and the other way round. 9. `split_gives_new_pane_step`.
 
 `src/client/keys.rs`: 13. `other_prefix` — with `a`: Ctrl+A then each key of `prefix_table`; twice gives byte 1; Ctrl+B gives byte 2. `src/settings.rs`: 14. `prefix_values` — each letter, capital letters, `ctrl+`, `alt+a`, `a`.
 
@@ -89,7 +90,7 @@ shell works. 15. `prefix_ctrl_a` — a split and a detach with Ctrl+A. The Harne
 ## Mutants (Claude, one at a time)
 
 1. `a` does not save. 2. `a` works from a paste. 3. Save drops unknown keys. 4. Save writes over a bad file. 5. Checks of owner and mode left out. 6. A bad value ends attach. 7. The fixed folder is only used
-for the first pane. 8. A folder that does not exist gives no notice. 9. Ctrl+B is still a prefix when `a` is set. 10. Prefix twice always sends byte 2.
+for the first pane. 8. A folder that does not exist gives no notice. 9. Ctrl+B is still a prefix when `a` is set. 10. Prefix twice always sends byte 2. 11. `a` for `x` turns off the question of `X` too.
 
 ## Contract readers
 
@@ -122,6 +123,8 @@ must:
   - id: SE-M3
     text: With "prefix" set to ctrl+a, Ctrl+A starts a t-rex command, and Ctrl+B goes to the program. (Mutants 9, 10.)
 must_not:
+  - id: SE-N4
+    text: Never ask again for one pane also turns off the question for all panes. (Mutant 11.)
   - id: SE-N1
     text: A paste turns the question off. (Mutant 2.)
   - id: SE-N2
@@ -130,9 +133,9 @@ must_not:
     text: A bad settings file stops t-rex attach, or its content is used after a failed check. (Mutants 5, 6.)
 evidence:
   - id: SE-E1
-    proves: [SE-M1, SE-N1]
+    proves: [SE-M1, SE-N1, SE-N4]
     mode: offline
-    intent: A test answers the question with a. The pane closes. After a new start, t-rex closes a pane and does not ask. A pasted letter a changes nothing.
+    intent: A test answers the question with a. The pane closes. After a new start, t-rex closes a pane and does not ask. A pasted letter a changes nothing. Close all still asks, until you answer that question with a too.
   - id: SE-E2
     proves: [SE-M2, SE-M3, SE-N2, SE-N3]
     mode: offline

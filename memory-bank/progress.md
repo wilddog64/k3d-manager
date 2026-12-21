@@ -590,3 +590,4 @@
 - 2026-12-21 09:51 Operator approved the CVE cleanup fix (GC-E1, GC-E2; "Yes, correct it now"); Luna starts after the next push. Operator asked if https://wilddog64.github.io/k3d-manager/t-rex/ is the final t-rex: yes, in steps (read-only page in December, topics and read aloud in January); the page plan is still a draft to approve.
 - 2026-12-21 10:09 t-rex A2b-3a and A2b-3b specs rev 2 after Neon (3 + 5 blocking, all taken in); intents to the operator next. CI green on k3d-manager df3d7ff9 and t-rex 36d8534f. Luna runs cve-cleanup-luna.
 - 2026-12-21 10:11 Operator approved t-rex A2b-3a (close a pane) and added close all: Ctrl+B then X, always asks. Spec rev 3; Luna starts (trex-close-luna).
+- 2026-12-21 10:11 Operator: "at the same time, it should have an option to close without asking next time": A2b-3b rev 3, answer a also for close all, own setting for each question. Approval asked.
