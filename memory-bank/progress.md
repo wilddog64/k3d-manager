@@ -442,3 +442,4 @@
 - 2026-12-20 ideas row: monthly process-size check (operator "yes, please").
 - 2026-12-20 Exception plan process-size-check (operator: implement now, not at next groom): policy answers recorded (separate tool; repo docs only; make target + monthly Slack); spec written; Neon review next.
 - 2026-12-20 Exception plan extended (operator: "can we combine this with the previous request?"): child B = enforced shared-budget limits (m4 heavy-job lock, GitHub floor for gh callers); child A gets a GitHub floor rider.
+- 2026-12-20 Child B narrowed (operator: "Wait, max 30 min", "Smaller B"): lock on test runs only, floor in 3 bulk readers, report shows m4 contention; drop lock if unused for two months.
