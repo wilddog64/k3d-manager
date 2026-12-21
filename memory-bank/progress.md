@@ -611,3 +611,4 @@
 - 2026-12-21 11:55 Session resumed; 16:50 PST reminder set again. t-rex CI green on 0ccac40e (run 50883845320, ubuntu + macos). SE-E3 step 1 given to the operator.
 - 2026-12-21 12:28 t-rex SE-E3 part 1 seen on m4: `a` on the last-pane question saved ~/.config/t-rex/settings.json `{"ask_before_close": false}` (12:27; spec rule 6: last pane = question of x, right key). Next: close without a question, folder, ctrl+a. Router hardening done (home-assist@2de504d).
 - 2026-12-21 12:32 t-rex A2b-3b LIVE-VERIFIED: SE-E3 passed on m4-air (a saved, x closes without asking, fixed folder, ctrl+a prefix). Operator request: status row shows the command key after the prefix, added to v0.0.2 A2c in the panes plan.
+- 2026-12-21 12:50 Operator: "so private repo thor as our beginning of ai os" -> "Docs only, create now". Created private wilddog64/thor; docs on v0.0.1 @35b9a23 (map, 5 system rules); main = GitHub initial commit only. No PR yet.
