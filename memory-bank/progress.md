@@ -1,3 +1,4 @@
+- 2026-12-22 — XQuartz removed from the m2 (verified). Found on the m2: Parallels Access agent runs (remote control); question open with the operator.
 - 2026-12-22 — m2: libvirt and ChatGPT Atlas removed (operator); XQuartz script ready, waits for the operator.
 - 2026-12-22 — Playwright test browser on the m4 quit (operator); m2 usage facts collected, removal card open (Atlas, XQuartz, libvirt).
 - 2026-12-22 — m4 `running-programs` list done (adversary-checks `f00674c`): 40 start entries open, all k3d-manager; next is the plan that refreshes their approvals with each release, then the m2 (6 programs, 29 start entries).
