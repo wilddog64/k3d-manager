@@ -1,0 +1,1 @@
+{"action": "hostinger-status", "body": {"job_id": "6b23e40a", "status": "queued"}, "completed_at": "2026-12-22T11:38:17.900040Z", "http_status": 202, "id": "20261222T113718Z-hostinger-status", "schema": 1, "status": "ok"}
