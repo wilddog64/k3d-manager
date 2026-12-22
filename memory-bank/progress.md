@@ -1,3 +1,4 @@
+- 2026-12-22 — operator: remove the `tw-stock-demo` copy from the hub, keep the code; removal plan written in the bug doc, nothing removed yet.
 - 2026-12-22 — operator: the hub `tw-stock-demo` copy stays without any key; bug doc updated with the two options that need no key.
 - 2026-12-22 — operator promoted `4f5f677` to the hub, verified; bug filed: ArgoCD cannot read the private `tw-stock-demo` repo (P2 proposed).
 - 2026-12-22 — operator approved `power-watch` and `repo-sync` for the m2 (security-checks `5ab9adf`); only Parallels remains in the m2 result.

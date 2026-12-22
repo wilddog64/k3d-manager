@@ -32,10 +32,26 @@ Operator, 2026-12-22: "the tw-stock-demo on hub is non-realtime version and it s
 Checked the same day on the m5 (names only): namespace `stock-demo` has one Secret, `stock-demo-pg` (two local database passwords), and no workload names a KGI or GitHub key.
 `stock-demo-daily` completed on its last three runs (newest 2026-12-22 12:30 UTC). The pin is v0.0.20 (`945593d3`).
 
-## Options without a key (operator decides)
+## Decision
 
-1. **Stop the ArgoCD management, keep the copy running** (Claude's advice). Remove the ApplicationSet; its preserve-on-deletion policy keeps the workloads, the database and the secrets
-   (`docs/howto/tw-stock-demo-hub.md`, Rollback 1). Cost: no repair and no update by ArgoCD, and a rebuilt hub does not get the copy.
-2. Copy the v0.0.20 files into this public repo and let ArgoCD read them here. ArgoCD continues to repair the copy. Cost: code of a private repo becomes public here.
+Operator, 2026-12-22: "we can remove that demo but keep the code". The demo leaves the hub. The `tw-stock-demo` repo and the copy on the KGI VM do not change.
+The k3d-manager files for the demo stay in git, but nothing installs them.
 
-Rejected: a deploy key for ArgoCD (operator's rule).
+## Fix
+
+**Part A, code (k3d-manager, one small dispatch).** `argocd.sh:1507` and `k3s-oci.sh:684` apply every `scripts/etc/argocd/applicationsets/*.yaml`, so the file must leave that folder:
+
+1. Move `applicationsets/tw-stock-demo.yaml` to `scripts/etc/argocd/disabled/tw-stock-demo.yaml`.
+2. Remove the call of `_argocd_seed_stock_demo_postgres` from the bootstrap (`argocd.sh:1322-1323`). The function and `deploy_tw_stock_demo_prereqs` stay.
+3. The two bats files read the new path; the test "bootstrap seeds stock-demo ..." becomes "bootstrap does not seed stock-demo". New test: no file in `applicationsets/` names `stock-demo`.
+4. `docs/howto/tw-stock-demo-hub.md`: "removed from the hub", the reason, and how to install it again.
+
+**Part B, live (operator runs, after part A is promoted; otherwise a later apply installs the demo again).**
+
+1. Save the database: `pg_dump` to a file with mode 600 on the m5. The disk of the database has the policy `Delete`: after step 3 the data is gone.
+2. Delete the ApplicationSet, then prove that the Application is gone.
+3. Delete namespace `stock-demo`, then the ExternalSecret and the Secret `tw-stock-demo-grafana-datasource` in `monitoring`.
+4. Check: no object with `stock-demo` in its name on the hub, all other Applications `Synced` / `Healthy`, Grafana works.
+
+The Vault entry `stock-demo/postgres` and the policy prefix can stay; nothing reads them. Remove them only with an own approval.
+Not affected: `trex_projects.py:367` reads namespace `stock-demo` on the KGI VM, not on the hub.
