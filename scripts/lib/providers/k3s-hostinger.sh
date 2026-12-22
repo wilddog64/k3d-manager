@@ -375,80 +375,29 @@ function _hostinger_restart_cloudflared() {
 }
 
 function _hostinger_write_argocd_port_forward_wrapper() {
-  local wrapper_path="$1" log_file="$2" template_path="${SCRIPT_DIR}/etc/argocd/port-forward-wrapper.sh.tmpl"
-  local kubectl_bin curl_bin
-
-  if [[ ! -r "${template_path}" ]]; then
-    _warn "[k3s-hostinger] ArgoCD port-forward template missing — leaving wrapper untouched"
-    return 0
+  local wrapper_path="$1" log_file="$2"
+  if ! _hostinger_load_argocd_plugin || ! ( _argocd_write_port_forward_wrapper \
+    "${wrapper_path}" "${log_file}" "" "" "cicd" "k3d-k3d-cluster" "svc/argocd-server" "8080" "80" \
+    "http://127.0.0.1:8080/healthz" "" "127.0.0.1" "argocd-pf" ); then
+    _warn "[k3s-hostinger] ArgoCD port-forward: failed to write wrapper"
   fi
-
-  kubectl_bin="$(command -v kubectl 2>/dev/null || printf '%s' kubectl)"
-  curl_bin="$(command -v curl 2>/dev/null || printf '%s' curl)"
-  mkdir -p "$(dirname "${wrapper_path}")"
-  KUBECTL_BIN="${kubectl_bin}" \
-  CURL_BIN="${curl_bin}" \
-  LOG_FILE="${log_file}" \
-  KUBECONFIG_FILE="" \
-  NAMESPACE="cicd" \
-  CONTEXT="k3d-k3d-cluster" \
-  SERVICE="svc/argocd-server" \
-  LOCAL_PORT="8080" \
-  REMOTE_PORT="80" \
-  HEALTHZ_URL="http://127.0.0.1:8080/healthz" \
-  STARTUP_TIMEOUT="30" \
-    envsubst '$KUBECTL_BIN $CURL_BIN $LOG_FILE $KUBECONFIG_FILE $NAMESPACE $CONTEXT $SERVICE $LOCAL_PORT $REMOTE_PORT $HEALTHZ_URL $STARTUP_TIMEOUT' \
-      < "${template_path}" > "${wrapper_path}"
-  chmod 700 "${wrapper_path}"
 }
 
 function _hostinger_write_keycloak_port_forward_wrapper() {
-  local wrapper_path="$1" log_file="$2" template_path="${SCRIPT_DIR}/etc/argocd/port-forward-wrapper.sh.tmpl"
-  local kubectl_bin curl_bin
-
-  if [[ ! -r "${template_path}" ]]; then
-    _warn "[k3s-hostinger] Keycloak port-forward template missing — leaving wrapper untouched"
-    return 0
+  local wrapper_path="$1" log_file="$2"
+  if ! _hostinger_load_argocd_plugin || ! ( _argocd_write_port_forward_wrapper \
+    "${wrapper_path}" "${log_file}" "" "" "identity" "k3d-k3d-cluster" "svc/keycloak" "8880" "http" \
+    "http://127.0.0.1:8880/realms/master" "" "127.0.0.1" "keycloak-pf" ); then
+    _warn "[k3s-hostinger] Keycloak port-forward: failed to write wrapper"
   fi
-
-  kubectl_bin="$(command -v kubectl 2>/dev/null || printf '%s' kubectl)"
-  curl_bin="$(command -v curl 2>/dev/null || printf '%s' curl)"
-  mkdir -p "$(dirname "${wrapper_path}")"
-  KUBECTL_BIN="${kubectl_bin}" \
-  CURL_BIN="${curl_bin}" \
-  LOG_FILE="${log_file}" \
-  KUBECONFIG_FILE="" \
-  NAMESPACE="identity" \
-  CONTEXT="k3d-k3d-cluster" \
-  SERVICE="svc/keycloak" \
-  LOCAL_PORT="8880" \
-  REMOTE_PORT="http" \
-  HEALTHZ_URL="http://127.0.0.1:8880/realms/master" \
-  STARTUP_TIMEOUT="30" \
-    envsubst '$KUBECTL_BIN $CURL_BIN $LOG_FILE $KUBECONFIG_FILE $NAMESPACE $CONTEXT $SERVICE $LOCAL_PORT $REMOTE_PORT $HEALTHZ_URL $STARTUP_TIMEOUT' \
-      < "${template_path}" > "${wrapper_path}"
-  chmod 700 "${wrapper_path}"
 }
 
 function _hostinger_write_frontend_browser_wrapper() {
   local wrapper_path="$1" log_file="$2"
-  local kubectl_bin
-
-  kubectl_bin="$(command -v kubectl 2>/dev/null || printf '%s' kubectl)"
-  mkdir -p "$(dirname "${wrapper_path}")"
-  cat > "${wrapper_path}" <<FRONTEND_WRAPPER
-#!/usr/bin/env bash
-set -euo pipefail
-export KUBECONFIG="${HOME}/.kube/config"
-_log="${log_file}"
-while true; do
-  printf '%s\n' "[\$(date)] starting frontend port-forward: svc/frontend → 127.0.0.2:18082" >> "\${_log}"
-  ${kubectl_bin} --context "${_HOSTINGER_KUBE_CONTEXT}" port-forward --address=127.0.0.2 \
-    svc/frontend 18082:80 -n shopping-cart-apps >> "\${_log}" 2>&1 || true
-  sleep 2
-done
-FRONTEND_WRAPPER
-  chmod 700 "${wrapper_path}"
+  _hostinger_load_argocd_plugin || return 1
+  _argocd_write_port_forward_wrapper \
+    "${wrapper_path}" "${log_file}" "" "" "shopping-cart-apps" "${_HOSTINGER_KUBE_CONTEXT}" "svc/frontend" "18082" "80" \
+    "http://127.0.0.2:18082/healthz" "${_HOSTINGER_KUBECONFIG}" "127.0.0.2" "frontend-browser-http"
 }
 
 function _hostinger_write_frontend_browser_plist() {

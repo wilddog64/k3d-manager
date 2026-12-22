@@ -1095,7 +1095,11 @@ EOF
   [ "$status" -eq 0 ]
   run grep -F 'services stop cloudflared' "${BATS_TEST_TMPDIR}/restart.log"
   [ "$status" -eq 0 ]
-  run grep -Eq -- '--context "ubuntu-hostinger" .*--address=127\.0\.0\.2' "${_ACG_STATE_DIR}/bin/frontend-browser-http.sh"
+  run grep -Fx -- 'ADDRESS=127.0.0.2' "${_ACG_STATE_DIR}/bin/frontend-browser-http.sh"
+  [ "$status" -eq 0 ]
+  run grep -Fx -- 'CONTEXT=ubuntu-hostinger' "${_ACG_STATE_DIR}/bin/frontend-browser-http.sh"
+  [ "$status" -eq 0 ]
+  run grep -Fx -- 'HEALTHZ_URL=http://127.0.0.2:18082/healthz' "${_ACG_STATE_DIR}/bin/frontend-browser-http.sh"
   [ "$status" -eq 0 ]
   run grep -F -- 'com.k3d-manager.grafana-port-forward.sh' "${HOME}/Library/LaunchAgents/com.k3d-manager.grafana-port-forward.plist"
   [ "$status" -eq 0 ]
@@ -1510,4 +1514,132 @@ SH
   encoded="$(sed -n 's/^  token: //p' "$BATS_TEST_TMPDIR/contract-secret.yaml")"
   [ "$(printf '%s' "$encoded" | base64 -d)" = "$NEW_TOKEN" ] || return 1
   if grep -qF "$ROOT_TOKEN" "$BATS_TEST_TMPDIR/contract-secret.yaml"; then return 1; fi
+}
+
+_hostinger_pf_fixture() {
+  local fixture="$BATS_TEST_TMPDIR/pf-fixture"
+  mkdir -p "${fixture}/bin" "${fixture}/logs" "${fixture}/home/.kube"
+  export HOME="${fixture}/home" PATH="${fixture}/bin:${PATH}"
+  export PF_FIXTURE="${fixture}"
+  cat > "${fixture}/bin/kubectl" <<'STUB'
+#!/usr/bin/env bash
+case "$*" in
+  'config get-contexts ubuntu-hostinger') [[ "$KUBECONFIG" == "${HOME}/.kube/hostinger.config" ]] ;;
+  'config get-contexts k3d-k3d-cluster') exit 0 ;;
+  'config get-contexts ubuntu-k3s') [[ "$KUBECONFIG" == "${HOME}/.kube/config" ]] ;;
+  'config current-context')
+    if [[ "$KUBECONFIG" == "${HOME}/.kube/config" ]]; then printf '%s\n' ubuntu-k3s; else printf '\n'; fi
+    ;;
+  *port-forward*)
+    printf '%s|%s\n' "$KUBECONFIG" "$*" >> "${PF_FIXTURE}/kubectl.log"
+    printf '%s\n' "$$" >> "${PF_FIXTURE}/pids"
+    exec /bin/sleep 60
+    ;;
+esac
+STUB
+  cat > "${fixture}/bin/curl" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "${PF_FIXTURE}/curl.log"
+case "${PF_CURL_MODE:-ok}" in
+  fail_after_one) [[ "$(wc -l < "${PF_FIXTURE}/curl.log")" -le 1 ]] ;;
+  *) exit 0 ;;
+esac
+STUB
+  cat > "${fixture}/bin/lsof" <<'STUB'
+#!/usr/bin/env bash
+exit 1
+STUB
+  cat > "${fixture}/bin/sleep" <<'STUB'
+#!/usr/bin/env bash
+exec /bin/sleep 0.01
+STUB
+  chmod +x "${fixture}/bin/"*
+  SCRIPT_DIR="${REPO_ROOT}/scripts"
+  source "${REPO_ROOT}/scripts/lib/providers/k3s-hostinger.sh"
+  source "${REPO_ROOT}/scripts/lib/port_forward_wrapper.sh"
+  _hostinger_load_argocd_plugin() { :; }
+}
+
+_hostinger_pf_start() {
+  local script="$1" log="$2" writer="$3"
+  "$writer" "$script" "$log" || return 1
+  [ "$HOME" = "${PF_FIXTURE}/home" ] || return 1
+  [ "$(command -v lsof)" = "${PF_FIXTURE}/bin/lsof" ] || return 1
+  grep -Fxq "KUBECTL_BIN=${PF_FIXTURE}/bin/kubectl" "$script" || return 1
+  grep -Fxq "CURL_BIN=${PF_FIXTURE}/bin/curl" "$script" || return 1
+  env -i HOME="$HOME" PATH="$PATH" PF_FIXTURE="$PF_FIXTURE" PF_CURL_MODE="${PF_CURL_MODE:-ok}" \
+    bash "$script" >/dev/null 2>&1 3>&- &
+  printf '%s\n' "$!" >> "${PF_FIXTURE}/pids.scripts"
+}
+
+_hostinger_pf_stop() {
+  local file pid
+  for file in "${PF_FIXTURE}/pids.scripts" "${PF_FIXTURE}/pids"; do
+    [ -f "$file" ] || continue
+    while IFS= read -r pid; do
+      kill -9 "$pid" 2>/dev/null || true
+    done < "$file"
+  done
+  wait 2>/dev/null || true
+}
+
+teardown() {
+  if [ -n "${PF_FIXTURE:-}" ]; then _hostinger_pf_stop; fi
+}
+
+_hostinger_pf_wait_lines() {
+  local file="$1" want="$2" pattern="${3:-}" try
+  for ((try = 0; try < 300; try++)); do
+    if [ -f "$file" ] && [ "$(grep -c -- "$pattern" "$file")" -ge "$want" ]; then return 0; fi
+    /bin/sleep 0.05
+  done
+  return 1
+}
+
+@test "hostinger frontend wrapper restarts a forward that listens but does not answer" {
+  _hostinger_pf_fixture
+  export PF_CURL_MODE=fail_after_one
+  _hostinger_pf_start "${PF_FIXTURE}/frontend.sh" "${PF_FIXTURE}/logs/frontend.log" _hostinger_write_frontend_browser_wrapper
+  _hostinger_pf_wait_lines "${PF_FIXTURE}/kubectl.log" 2
+  run kill -0 "$(head -n 1 "${PF_FIXTURE}/pids")"
+  [ "$status" -ne 0 ]
+}
+
+@test "hostinger frontend wrapper leaves a healthy forward alone" {
+  _hostinger_pf_fixture
+  _hostinger_pf_start "${PF_FIXTURE}/frontend.sh" "${PF_FIXTURE}/logs/frontend.log" _hostinger_write_frontend_browser_wrapper
+  _hostinger_pf_wait_lines "${PF_FIXTURE}/curl.log" 20
+  [ "$(wc -l < "${PF_FIXTURE}/kubectl.log")" -eq 1 ]
+}
+
+@test "hostinger frontend wrapper keeps its address, service and context" {
+  _hostinger_pf_fixture
+  _hostinger_pf_start "${PF_FIXTURE}/frontend.sh" "${PF_FIXTURE}/logs/frontend.log" _hostinger_write_frontend_browser_wrapper
+  _hostinger_pf_wait_lines "${PF_FIXTURE}/curl.log" 1
+  grep -F -- '--context ubuntu-hostinger' "${PF_FIXTURE}/kubectl.log"
+  grep -F -- '--address=127.0.0.2' "${PF_FIXTURE}/kubectl.log"
+  grep -F -- 'svc/frontend' "${PF_FIXTURE}/kubectl.log"
+  grep -F -- '-n shopping-cart-apps' "${PF_FIXTURE}/kubectl.log"
+  grep -F -- '18082:80' "${PF_FIXTURE}/kubectl.log"
+  grep -F -- 'http://127.0.0.2:18082/healthz' "${PF_FIXTURE}/curl.log"
+}
+
+@test "hostinger argocd and keycloak wrappers start and reach the health check" {
+  _hostinger_pf_fixture
+  _hostinger_pf_start "${PF_FIXTURE}/argocd.sh" "${PF_FIXTURE}/logs/argocd.log" _hostinger_write_argocd_port_forward_wrapper
+  _hostinger_pf_start "${PF_FIXTURE}/keycloak.sh" "${PF_FIXTURE}/logs/keycloak.log" _hostinger_write_keycloak_port_forward_wrapper
+  _hostinger_pf_wait_lines "${PF_FIXTURE}/logs/argocd.log" 1 'healthz reachable'
+  _hostinger_pf_wait_lines "${PF_FIXTURE}/logs/keycloak.log" 1 'healthz reachable'
+  grep -E -- 'svc/argocd-server -n cicd 8080:80$' "${PF_FIXTURE}/kubectl.log"
+  grep -E -- 'svc/keycloak -n identity 8880:http$' "${PF_FIXTURE}/kubectl.log"
+}
+
+@test "hostinger frontend wrapper never uses another cluster" {
+  _hostinger_pf_fixture
+  _hostinger_pf_start "${PF_FIXTURE}/frontend.sh" "${PF_FIXTURE}/logs/frontend.log" _hostinger_write_frontend_browser_wrapper
+  _hostinger_pf_wait_lines "${PF_FIXTURE}/kubectl.log" 1
+  run grep -Fvc "${HOME}/.kube/hostinger.config|" "${PF_FIXTURE}/kubectl.log"
+  [ "$output" = 0 ]
+  run grep -F 'ubuntu-k3s' "${PF_FIXTURE}/kubectl.log"
+  [ "$status" -ne 0 ]
 }
