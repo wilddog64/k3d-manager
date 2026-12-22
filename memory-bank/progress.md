@@ -1,3 +1,4 @@
+- 2026-12-22 — operator approved 8 companies for the m4 in `running-programs` (adversary-checks `a3b3a1e`); run on the m4: 0 company findings, 12 programs and 63 start entries open. zshdotfiles `f6f885e` (AeroSpace not at login) on branch `aerospace-no-login-start`.
 - 2026-12-22 — m4: SIP enabled, confirmed after the second restart; `running-programs` run again on the m4 (0 `unprotected-apple-folder`, was 21); AeroSpace turned off at the operator's request. The m4 company list waits for the operator.
 - 2026-12-22 — operator approved 15 companies for the m2 in `running-programs` (adversary-checks `86bc4bc`); run on the m2: 0 company findings, 6 programs and 29 start entries open.
 - 2026-12-22 — after the m4 restart: macOS 27.3.1 on, SIP still disabled (operator, Recovery). adversary-checks `1bf0f77`: `tax_files = true` for the m2; `running-programs` run on m2 and m4, no swapped file, no strange folder, no CI runner; the company list of the m2 waits for the operator.
