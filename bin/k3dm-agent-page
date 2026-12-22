@@ -46,9 +46,15 @@ def content_hash(contents):
 def version_from_changelog(root):
     path = root / "CHANGELOG.md"
     try:
-        first = next(line for line in path.read_text(encoding="utf-8").splitlines() if line.startswith("## "))
-    except (OSError, StopIteration):
+        headings = [line for line in path.read_text(encoding="utf-8").splitlines() if line.startswith("## ")]
+    except OSError:
         raise ValueError("CHANGELOG.md: missing first version heading")
+    if not headings:
+        raise ValueError("CHANGELOG.md: missing first version heading")
+    rest = [line for line in headings if line.strip() != "## [Unreleased]"]
+    if not rest:
+        raise ValueError("CHANGELOG.md: no version heading below [Unreleased]")
+    first = rest[0]
     match = re.search(r"v?(\d+\.\d+\.\d+)", first)
     if not match:
         raise ValueError("CHANGELOG.md: first heading has no version")

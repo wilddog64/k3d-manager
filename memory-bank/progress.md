@@ -627,3 +627,4 @@
 - 2026-12-21 15:25 Ideas: web-console row (2026-11-10) gets the Antigravity mission-control reference (operator ask).
 - 2026-12-21 15:40 instruction-guard-luna LANDED 39c1a08f (operator allowed --allow-instruction-files for .github/copilot-instructions.md after a show-me card; first land without the flag refused = guard works). Claude fixed old scope test (b.txt + text), BATS_TEST_DIR stub leak, 3.2 return. show-me skill merged (claude-settings 195e57dd). Push freeze from now for the promote.
 - 2026-12-21 16:05 CI red on b3980d03 (test-python: agent-page preview refuses CHANGELOG [Unreleased] heading added by 18217807). Bug captured P1-proposed: docs/bugs/2026-12-21-agent-page-preview-fails-on-changelog-unreleased-heading.md. Promote of b3980d03 off; freeze lifted.
+- 2026-12-21 16:10 agent-page CHANGELOG [Unreleased] fix by Claude (operator B): 49/49, 3 red on old code. Push freeze again for promote.

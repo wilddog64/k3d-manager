@@ -635,6 +635,35 @@ def test_preview_prints_the_hash_and_refuses_pages_that_differ_from_head(tmp_pat
     bad = invoke(root, "preview"); assert bad.returncode == 1 and "index.html differs from HEAD" in bad.stderr
 
 
+def changelog_preview(tmp_path, text):
+    root = scratch(tmp_path); (root / "CHANGELOG.md").write_text(text)
+    assert (root / "CHANGELOG.md").read_text() == text and root.resolve() != ROOT.resolve()
+    subprocess.run(["git", "init", "-q", str(root)], check=True)
+    git(root, "config", "user.name", "Fixture"); git(root, "config", "user.email", "fixture@example.invalid")
+    git(root, "add", "CHANGELOG.md", str(PAGE_DIR)); git(root, "commit", "-qm", "fixture")
+    return invoke(root, "preview")
+
+
+def test_preview_skips_a_bare_unreleased_heading(tmp_path):
+    result = changelog_preview(tmp_path, "# Changelog\n\n## [Unreleased]\n\n### Added\n- x\n\n## [1.51.0] - 2026-12-20\n")
+    assert result.returncode == 0 and re.search(r"[0-9a-f]{64} v1\.51\.0", result.stdout), result.stderr
+
+
+def test_preview_still_reads_a_versioned_unreleased_heading(tmp_path):
+    result = changelog_preview(tmp_path, "## [Unreleased] — v1.52.0\n\n## [1.51.0] - 2026-12-20\n")
+    assert result.returncode == 0 and re.search(r"[0-9a-f]{64} v1\.52\.0", result.stdout), result.stderr
+
+
+def test_preview_still_refuses_another_heading_without_a_version(tmp_path):
+    result = changelog_preview(tmp_path, "## [Unreleased]\n\n## Notes\n\n## [1.51.0] - 2026-12-20\n")
+    assert result.returncode == 1 and "first heading has no version" in result.stderr
+
+
+def test_preview_refuses_a_changelog_with_only_unreleased(tmp_path):
+    result = changelog_preview(tmp_path, "## [Unreleased]\n- x\n")
+    assert result.returncode == 1 and "no version heading below [Unreleased]" in result.stderr
+
+
 def test_ci_runs_the_release_check_only_for_pull_requests():
     text = (ROOT / ".github/workflows/ci.yml").read_text(); i = text.index("Agent page release check"); block = text[i:i+220]
     assert "github.event_name == 'pull_request'" in block and "check --release" in block
