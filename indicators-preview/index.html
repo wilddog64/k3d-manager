@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>技術指標預覽</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111217;color:#ccccdc;font:14px/1.5 -apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
+.note{background:#1f2a44;border-bottom:1px solid #3d71d9;padding:8px 16px}.note b{color:#fff}.note ol,.note ul{margin:6px 0 0;padding-left:22px}.note li{margin:2px 0}
+.bar{display:flex;flex-wrap:wrap;gap:6px 20px;padding:8px 16px;align-items:center}.grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+button{background:#22252b;color:#ccccdc;border:1px solid #44474f;border-radius:4px;padding:4px 12px;font:inherit;cursor:pointer;min-height:36px}button[aria-pressed=true]{background:#3d71d9;border-color:#3d71d9;color:#fff}button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.p{background:#181b1f;border:1px solid #2c3235;border-radius:4px;margin:0 8px 24px}
+</style></head><body>
+<div class="note"><b>這是預覽，不是正式頁面。</b>請看完後回答三個問題：
+<ol>
+<li><b>排法：</b>「全部排在下面」還是「一次看一個」比較好？布林通道畫在 K 線上可以嗎？MACD 要不要柱狀圖？</li>
+<li><b>威廉指標：</b>高於 -20、低於 -80 塗顏色，這兩條線對嗎？</li>
+<li><b>即時：</b>盤中這些指標要跟著最後一根跳動，還是只看收盤後的日線？（按「盤中跟著跳動」可以看兩種樣子）</li>
+</ol>
+<ul><li>數字用證交所公開的收盤資料（2025/6 到 2026/12/11）計算；2026/12/11 的數字和您給的凱基畫面一樣。最後一根和盤中跳動是模擬的。</li>
+<li>過去統計，不代表未來走勢；僅供參考，非投資建議。資料來源：臺灣證券交易所。</li></ul></div>
+<div class="bar">
+<div class="grp" id="layout"><span>排法</span></div>
+<div class="grp" id="tabs"><span>指標</span></div>
+<div class="grp" id="ranges"><span>期間</span></div>
+<div class="grp" id="opts"><span>選項</span></div>
+</div>
+<section class="p"><div id="k"></div></section>
+<script src="echarts.min.js"></script><script src="data.js"></script>
+<script>
+const f2=v=>v==null||isNaN(v)?'-':v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}), RED='#f2495c', GRN='#73bf69';
+const B=DATA.bars, LV=DATA.live, rows=[...B.map(b=>({d:b[0],o:b[1],h:b[2],l:b[3],c:b[4],v:b[5]})),{d:LV[0],o:LV[1],h:LV[2],l:LV[3],c:LV[4],v:2800e8,live:true}];
+const mean=a=>a.reduce((x,y)=>x+y,0)/a.length;
+function ind(rs){
+ const C=rs.map(r=>r.c),H=rs.map(r=>r.h),L=rs.map(r=>r.l),P=rs.map(r=>(r.h+r.l+2*r.c)/4),n=rs.length;
+ const sma=(p,j)=>j+1<p?null:mean(C.slice(j+1-p,j+1));
+ const ema=(a,p)=>{const k=2/(p+1),e=[a[0]];for(let j=1;j<a.length;j++)e.push(a[j]*k+e[j-1]*(1-k));return e};
+ const e12=ema(P,12),e26=ema(P,26),dif=e12.map((x,j)=>x-e26[j]),mac=ema(dif,9);
+ const bu=[],bm=[],bl=[];for(let j=0;j<n;j++){if(j<19){bu.push(null);bm.push(null);bl.push(null);continue}const w=C.slice(j-19,j+1),m=mean(w),s=Math.sqrt(mean(w.map(x=>(x-m)**2)));bu.push(m+2*s);bm.push(m);bl.push(m-2*s)}
+ const bias=p=>C.map((c,j)=>j+1<p?null:(c/sma(p,j)-1)*100);
+ const wr=C.map((c,j)=>{if(j<13)return null;const hh=Math.max(...H.slice(j-13,j+1)),ll=Math.min(...L.slice(j-13,j+1));return -100*(hh-c)/(hh-ll)});
+ const wrs=wr.map((_,j)=>j<21?null:mean(wr.slice(j-8,j+1)));
+ return {bu,bm,bl,dif,mac,osc:dif.map((x,j)=>x-mac[j]),b5:bias(5),b10:bias(10),b20:bias(20),wr,wrs};
+}
+const PANELS=[
+ {key:'MACD',label:'MACD 12,26,9',s:[['DIF','dif','#f2cc0c'],['MACD','mac','#8ab8ff']]},
+ {key:'BIAS',label:'乖離率 5,10,20',s:[['BIAS5','b5','#f2cc0c'],['BIAS10','b10','#ff5c8a'],['BIAS20','b20','#ca95e5']]},
+ {key:'WR',label:'威廉指標 14，訊號線 9',s:[['%R14','wr','#ff9830'],['訊號9','wrs','#8ab8ff']],min:-100,max:0}];
+const RANGES=[['6個月','2026-06-11'],['1年','2025-12-11'],['全部','2025-06-01']], LAYOUTS=['全部排在下面','一次看一個'];
+const st={layout:0,tab:0,range:0,live:false,hist:false,boll:true,tick:0,pick:null};
+const kc=echarts.init(document.getElementById('k'),'dark');
+function draw(){
+ const base=st.live?rows:rows.slice(0,-1), I=ind(base), i0=base.findIndex(r=>r.d>=RANGES[st.range][1]), vis=base.slice(i0), D=vis.map(r=>r.d), sl=a=>a.slice(i0);
+ const small=innerWidth<600, LEFT=small?52:64, RIGHT=small?20:24, panels=st.layout===0?PANELS:[PANELS[st.tab]], MAIN=small?260:320, VOL=56, PH=small?96:110, GAP=34, TOP=small?72:58;
+ const H=TOP+MAIN+GAP+VOL+panels.length*(PH+GAP)+40; document.getElementById('k').style.height=H+'px'; kc.resize({height:H});
+ const at=st.pick==null?vis.length-1:st.pick, r=vis[at]||vis[vis.length-1], j=i0+at;
+ const grids=[{left:LEFT,right:RIGHT,top:TOP,height:MAIN},{left:LEFT,right:RIGHT,top:TOP+MAIN+GAP,height:VOL}], titles=[], xs=[], ys=[], series=[];
+ const tops=[TOP,TOP+MAIN+GAP]; panels.forEach((p,k)=>{const t=TOP+MAIN+GAP+VOL+GAP+k*(PH+GAP);grids.push({left:LEFT,right:RIGHT,top:t,height:PH});tops.push(t)});
+ grids.forEach((g,k)=>{xs.push({type:'category',gridIndex:k,data:D,axisLabel:{show:k===grids.length-1,color:'#ccccdc',hideOverlap:true,formatter:d=>d.slice(2).replace(/-/g,'/')},axisTick:{show:false}});ys.push({gridIndex:k,scale:k!==1,splitNumber:k===0?4:2,axisLabel:{color:'#ccccdc',fontSize:11},splitLine:{lineStyle:{color:'#2c3235'}},...(panels[k-2]&&panels[k-2].min!=null?{min:-100,max:0,interval:20}:{})})});
+ const val=(k)=>f2(I[k][j]);
+ titles.push({text:r.d+(r.live?'（即時，模擬）':'')+'  收 '+f2(r.c)+(st.boll?(small?'\n':'   ')+'布林 上 '+val('bu')+'  中 '+val('bm')+'  下 '+val('bl'):''),left:LEFT,top:tops[0]-(st.boll&&small?40:24),textStyle:{color:'#e6e6ef',fontSize:small?11:13,fontWeight:400}});
+ titles.push({text:'成交金額 '+Math.round(r.v/1e8).toLocaleString('en-US')+' 億',left:LEFT,top:tops[1]-22,textStyle:{color:'#ccccdc',fontSize:12,fontWeight:400}});
+ series.push({type:'candlestick',data:vis.map(x=>[x.o,x.c,x.l,x.h]),itemStyle:{color:RED,color0:GRN,borderColor:RED,borderColor0:GRN}});
+ if(st.boll)[['bu','#8ab8ff'],['bm','#f2cc0c'],['bl','#8ab8ff']].forEach(([k,c])=>series.push({type:'line',showSymbol:false,data:sl(I[k]),lineStyle:{width:1.2,color:c,type:k==='bm'?'solid':'dashed'},itemStyle:{color:c}}));
+ series.push({type:'bar',xAxisIndex:1,yAxisIndex:1,data:vis.map(x=>({value:x.v/1e8,itemStyle:{color:x.c>=x.o?RED:GRN}}))});
+ panels.forEach((p,k)=>{const g=k+2;
+  titles.push({text:p.label+'   '+p.s.map(([n,key])=>n+' '+val(key)).join('  '),left:LEFT,top:tops[g]-22,textStyle:{color:'#ccccdc',fontSize:small?11:12,fontWeight:400},rich:{}});
+  if(p.key==='MACD'&&st.hist)series.push({type:'bar',xAxisIndex:g,yAxisIndex:g,data:sl(I.osc).map(v=>({value:v,itemStyle:{color:v>=0?RED:GRN}}))});
+  p.s.forEach(([n,key,c])=>series.push({name:n,type:'line',xAxisIndex:g,yAxisIndex:g,showSymbol:false,data:sl(I[key]),lineStyle:{width:1.4,color:c},itemStyle:{color:c},
+   ...(p.key==='WR'&&key==='wr'?{markLine:{symbol:'none',silent:true,label:{show:true,position:'insideEndTop',color:'#ccccdc',fontSize:10},lineStyle:{color:'#6e7078',type:'dashed'},data:[{yAxis:-20},{yAxis:-80}]},markArea:{silent:true,data:[[{yAxis:0,itemStyle:{color:'rgba(242,73,92,.12)'}},{yAxis:-20}],[{yAxis:-80,itemStyle:{color:'rgba(115,191,105,.12)'}},{yAxis:-100}]]}}:{}),
+   ...(p.key!=='WR'&&n===p.s[0][0]?{markLine:{symbol:'none',silent:true,label:{show:false},lineStyle:{color:'#6e7078'},data:[{yAxis:0}]}}:{})}))});
+ if(st.pick!=null)series[0].markLine={symbol:'none',silent:true,label:{show:false},lineStyle:{color:'#ccccdc'},data:[{xAxis:D[at]}]};
+ kc.setOption({backgroundColor:'transparent',animation:false,title:titles,grid:grids,xAxis:xs,yAxis:ys,series,axisPointer:{link:[{xAxisIndex:'all'}]},tooltip:{trigger:'axis',confine:true,axisPointer:{type:'cross'},formatter:ps=>{const a=ps[0].dataIndex,x=vis[a],q=i0+a;return [x.d,'開 '+f2(x.o)+'  高 '+f2(x.h),'低 '+f2(x.l)+'  收 '+f2(x.c),'布林 '+f2(I.bu[q])+' / '+f2(I.bm[q])+' / '+f2(I.bl[q]),'DIF '+f2(I.dif[q])+'  MACD '+f2(I.mac[q]),'乖離 '+f2(I.b5[q])+' / '+f2(I.b10[q])+' / '+f2(I.b20[q]),'%R '+f2(I.wr[q])+'  訊號 '+f2(I.wrs[q])].join('<br>')}}},true);
+ const sync=(id,k,v)=>document.querySelectorAll('#'+id+' button').forEach((b,i)=>b.setAttribute('aria-pressed',(v??i)===st[k]));
+ sync('layout','layout');sync('tabs','tab');sync('ranges','range');document.getElementById('tabs').style.display=st.layout===1?'flex':'none';
+ document.querySelectorAll('#opts button').forEach(b=>b.setAttribute('aria-pressed',!!st[b.dataset.k]));
+}
+kc.getZr().on('click',e=>{const p=[e.offsetX,e.offsetY];for(let g=0;g<6;g++){if(kc.containPixel({gridIndex:g},p)){const i=kc.convertFromPixel({gridIndex:g},p)[0];st.pick=st.pick===i?null:i;draw();return}}});
+const mk=(id,labels,fn)=>labels.forEach((t,i)=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>fn(i);document.getElementById(id).append(b)});
+mk('layout',LAYOUTS,i=>{st.layout=i;draw()}); mk('tabs',PANELS.map(p=>p.key==='WR'?'威廉':p.key==='BIAS'?'乖離率':'MACD'),i=>{st.tab=i;draw()}); mk('ranges',RANGES.map(r=>r[0]),i=>{st.range=i;st.pick=null;draw()});
+[['布林通道','boll'],['MACD 柱狀圖','hist'],['盤中跟著跳動','live']].forEach(([t,k])=>{const b=document.createElement('button');b.textContent=t;b.dataset.k=k;b.onclick=()=>{st[k]=!st[k];st.pick=null;draw()};document.getElementById('opts').append(b)});
+addEventListener('resize',draw); draw();
+setInterval(()=>{if(!st.live)return;st.tick++;const L=rows[rows.length-1];L.c=DATA.prices[st.tick%24];L.h=Math.max(L.h,L.c);L.l=Math.min(L.l,L.c);draw()},5000);
+</script></body></html>
