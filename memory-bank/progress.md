@@ -1,3 +1,4 @@
+- 2026-12-22 — plan for the k3d-manager start entries written (security-checks `f52e433`); K3dmPromoteWaiting checked: `4f5f677` waits for the operator's promote.
 - 2026-12-22 — operator approved the 4 `com.clip.*` entries for the m2 (security-checks `c94ddad`); 8 start entries open there (6 Parallels, 2 k3d-manager).
 - 2026-12-22 — `adversary-checks` renamed to `security-checks` on GitHub and on m4, m2 and m5; dispatch list and process_size updated.
 - 2026-12-22 — adversary-checks: command and Python package renamed to security-checks (`741ec7d`, 211 tests pass); GitHub repo and folders not renamed yet.
