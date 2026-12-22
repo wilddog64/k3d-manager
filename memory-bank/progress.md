@@ -1,3 +1,4 @@
+- 2026-12-22 — Playwright test browser on the m4 quit (operator); m2 usage facts collected, removal card open (Atlas, XQuartz, libvirt).
 - 2026-12-22 — m4 `running-programs` list done (adversary-checks `f00674c`): 40 start entries open, all k3d-manager; next is the plan that refreshes their approvals with each release, then the m2 (6 programs, 29 start entries).
 - 2026-12-22 — podman and XQuartz removed from the m4 (operator ran the script; verified); 41 start entries open (40 k3d-manager, VirtualBox).
 - 2026-12-22 — podman and XQuartz: operator approved removal from the m4; podman package uninstalled, sudo script ready, waits for the operator.
