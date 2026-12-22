@@ -1,3 +1,4 @@
+- 2026-12-22 — operator: the hub `tw-stock-demo` copy stays without any key; bug doc updated with the two options that need no key.
 - 2026-12-22 — operator promoted `4f5f677` to the hub, verified; bug filed: ArgoCD cannot read the private `tw-stock-demo` repo (P2 proposed).
 - 2026-12-22 — operator approved `power-watch` and `repo-sync` for the m2 (security-checks `5ab9adf`); only Parallels remains in the m2 result.
 - 2026-12-22 — plan for the k3d-manager start entries written (security-checks `f52e433`); K3dmPromoteWaiting checked: `4f5f677` waits for the operator's promote.

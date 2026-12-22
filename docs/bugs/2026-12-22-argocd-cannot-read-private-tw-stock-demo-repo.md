@@ -25,7 +25,17 @@ so ArgoCD reads GitHub without a login. `docs/howto/tw-stock-demo-hub.md:3` stil
 - An `Unknown` app can hide a later, real problem.
 - Not checked: if `make hub-deploy` stops on this state when it applies the ApplicationSets again (today it skipped that step).
 
-## Options (operator decides)
+## Operator's rule
 
-1. A read-only deploy key for this one repo, from Vault through ESO into a `repository` secret in `cicd`. The hub copy works again.
-2. Remove the hub copy of the demo, if the copy on the KGI VM is the only one in use.
+Operator, 2026-12-22: "the tw-stock-demo on hub is non-realtime version and it should not have any key". So the hub copy stays, and it gets no KGI key and no GitHub key.
+
+Checked the same day on the m5 (names only): namespace `stock-demo` has one Secret, `stock-demo-pg` (two local database passwords), and no workload names a KGI or GitHub key.
+`stock-demo-daily` completed on its last three runs (newest 2026-12-22 12:30 UTC). The pin is v0.0.20 (`945593d3`).
+
+## Options without a key (operator decides)
+
+1. **Stop the ArgoCD management, keep the copy running** (Claude's advice). Remove the ApplicationSet; its preserve-on-deletion policy keeps the workloads, the database and the secrets
+   (`docs/howto/tw-stock-demo-hub.md`, Rollback 1). Cost: no repair and no update by ArgoCD, and a rebuilt hub does not get the copy.
+2. Copy the v0.0.20 files into this public repo and let ArgoCD read them here. ArgoCD continues to repair the copy. Cost: code of a private repo becomes public here.
+
+Rejected: a deploy key for ArgoCD (operator's rule).
