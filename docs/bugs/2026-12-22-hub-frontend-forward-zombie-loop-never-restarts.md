@@ -6,11 +6,12 @@
 **Introduced by:** unknown
 **Should have been caught by:** none
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-22
+**Waiting on:** dispatch — since 2026-12-22
 **Triage:** v1.52.0 (P1, fixed without triage)
 **Branch:** `k3d-manager-v1.52.0`
 **Approval:** operator, 2026-12-22: "go ahead to fix P1 bug"
-**Intent approved:** pending
+**Intent approved:** operator, 2026-12-22
+**Intent approval words:** "yes to all" (FZ-E1 and FZ-E2, shown in chat in STE; the operator deploys, then refreshes one time)
 **Also fixes:** docs/bugs/2026-12-22-hostinger-refresh-writes-argocd-keycloak-forwards-that-exit-at-start.md
 **Worker:** Luna (`gpt-6-luna`), slug `v152-pf-shared-writer`; **Verifier:** Claude
 **Prior art:** docs/bugs/2026-10-20-hostinger-multi-service-502-kubernetes-api-timeouts.md (exact grep) — read, different

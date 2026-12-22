@@ -1,3 +1,4 @@
+- 2026-12-22 ~04:30 PST — operator "yes to all": FZ-E1 and FZ-E2 intents (P1 frontend forward fix) approved; tw-stock QV-E2 accepted as PASS. P1 dispatch waits only for Neon `review-pf-shared-writer-neon`.
 - 2026-12-22 ~04:15 PST — P1 frontend forward: Neon classified P1; fix spec written and tried in scratch; new P2 found (Hostinger refresh writes ArgoCD/Keycloak forward scripts that exit at start). Skill edits: claude-settings PR #17 open.
 - 2026-12-21 11:45 PST — session handoff written; previous section archived in `memory-bank/archive/activeContext-2026-12-21.md`. t-rex settings LANDED t-rex@0ccac40e, pushed, offline_tested (SE-E3 open).
 - 2026-12-20 19:18 PST — session handoff written; previous sections archived in `memory-bank/archive/activeContext-2026-12-20.md`.

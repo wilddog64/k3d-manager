@@ -5,7 +5,7 @@
 **Introduced by:** 945018ee (v1.36.0)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-22
+**Waiting on:** dispatch — since 2026-12-22
 **Triage:** v1.52.0, with the P1 frontend forward fix (same functions)
 **Branch:** `k3d-manager-v1.52.0`
 **Fix spec:** docs/bugs/2026-12-22-hub-frontend-forward-zombie-loop-never-restarts.md

@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.21 child Q — today's running market turnover
 
-**Status:** LANDED — tw-stock-demo@4913b019 2026-12-20, offline tested, live check QV-E2 open; rev 2, 2026-12-20 (Claude); Neon blind review of rev 1 (READY WITH FIXES, `docs/reviews/2026-12-20-tw-stock-child-p6-q1-neon.md`), all findings taken over; intents approved
+**Status:** LANDED — tw-stock-demo@4913b019 2026-12-20, offline tested, live check QV-E2 PASS 2026-12-22 (operator accepted); rev 2, 2026-12-20 (Claude); Neon blind review of rev 1 (READY WITH FIXES, `docs/reviews/2026-12-20-tw-stock-child-p6-q1-neon.md`), all findings taken over; intents approved
 **Intent approved:** operator, 2026-12-20
 **Intent approval words:** "yes" (operator, 2026-12-20, to "Do you approve all four checks (QV-E1, QV-E2, PT-E1 and PT-E2) so Luna can start on the live turnover part?")
 **Parent:** `docs/plans/tw-stock-demo-v0.0.21-realtime-intraday-demo.md`; **needed by:** child P (`docs/plans/tw-stock-demo-v0.0.21-child-p-live-page-turnover-and-tables.md`)
@@ -143,3 +143,4 @@ Close 13:30: 7,072億 (707,186). At 09:05:55 the two agree within 1.1%. The 09:0
 stored rows during the opening minutes. The 672億 is above TWSE's 09:06:00 value, so that reading likely came from a
 later second inside 09:06 (the dashboard label shows minutes only). **Verdict (Claude): PASS with a note.** Waiting on:
 operator OK.
+**Operator:** accepted PASS, 2026-12-22 ("yes to all").
