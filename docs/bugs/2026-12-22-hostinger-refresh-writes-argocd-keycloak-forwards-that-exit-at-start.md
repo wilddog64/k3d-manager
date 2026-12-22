@@ -1,11 +1,11 @@
 # The Hostinger edge refresh writes ArgoCD and Keycloak forward scripts that exit at start
 
-**Status:** OPEN — found by reading and by a scratch run, not seen live
+**Status:** LANDED — 2026-12-22, `5a969f1a`; offline tests pass, live check FZ-E2 not done (fix is not on the hub yet)
 **Priority:** P2 (proposed; nothing is down now, but the next edge refresh stops two forwards; workaround: do not run it before the fix)
 **Introduced by:** 945018ee (v1.36.0)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
-**Waiting on:** fix running — since 2026-12-22
+**Waiting on:** live check — since 2026-12-22
 **Triage:** v1.52.0, with the P1 frontend forward fix (same functions)
 **Branch:** `k3d-manager-v1.52.0`
 **Fix spec:** docs/bugs/2026-12-22-hub-frontend-forward-zombie-loop-never-restarts.md

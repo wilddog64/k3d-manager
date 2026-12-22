@@ -1,12 +1,12 @@
 # Public frontend 502 for 28 hours: the hub's Hostinger frontend forward went zombie and its loop never restarts it
 
-**Status:** OPEN — captured; service restored 2026-12-22 11:55 UTC (Claude, operator "go ahead to fix P1 bug")
+**Status:** LANDED — 2026-12-22, `5a969f1a`; offline tests pass, live check FZ-E2 not done (fix is not on the hub yet)
 **Priority:** P1 (public frontend down with no visitor workaround; restored by hand, cause not fixed)
 **Classified:** P1 by Neon, 2026-12-22
 **Introduced by:** unknown
 **Should have been caught by:** none
 **Introducing change reviewed:** unknown
-**Waiting on:** fix running — since 2026-12-22
+**Waiting on:** live check — since 2026-12-22
 **Triage:** v1.52.0 (P1, fixed without triage)
 **Branch:** `k3d-manager-v1.52.0`
 **Approval:** operator, 2026-12-22: "go ahead to fix P1 bug"
@@ -207,3 +207,16 @@ A real zombie cannot be made on demand on the hub, so FZ-1 is proved offline onl
 - Neon `review-pf-shared-writer-neon`, 2026-12-22, blind: READY WITH FIXES, 4 findings, all taken in (stub paths at write
   time and PID cleanup; missing readers and writer; context fallback, so `hostinger.config` and test 5; mutant list).
   Full text: `docs/reviews/2026-12-22-pf-shared-writer-neon.md`.
+
+## Verification (Claude, m4, 2026-12-22)
+
+- Production diff matches the spec. Claude rewrote Luna's five tests: cleanup in `teardown`, a check that the stubs are in
+  use before a script starts, and waits for a result in place of fixed sleeps. Claude also replaced the refresh test's text
+  match with exact address, context and health URL checks.
+- Five tests: red on the old code (5 of 5); green on the new code under bash 5 and 3.2.
+- Mutants, number of red tests: old frontend body 4, health URL 1, address 1, health inverted 2, main kubeconfig 2,
+  no `$ADDRESS` 5, other service 1. All seven caught.
+- Full `provider_contract.bats`, old code: bash 5 64 of 64; bash 3.2 6 failures, which are there without this fix.
+  `argocd.bats` fails 47 of 47 under bash 3.2 with the old code too (`declare -A` in `vault.sh`).
+- Full `make test` and `make test-pytest`: no complete result (Luna stopped both). CI on the pushed commit covers them.
+- CHANGELOG line: not added yet; the batch 1 dispatch holds that file.
