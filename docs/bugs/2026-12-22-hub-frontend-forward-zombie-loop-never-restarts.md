@@ -6,7 +6,7 @@
 **Introduced by:** unknown
 **Should have been caught by:** none
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-12-22
+**Waiting on:** fix running — since 2026-12-22
 **Triage:** v1.52.0 (P1, fixed without triage)
 **Branch:** `k3d-manager-v1.52.0`
 **Approval:** operator, 2026-12-22: "go ahead to fix P1 bug"
@@ -82,12 +82,19 @@ function _hostinger_write_frontend_browser_wrapper() {
   _hostinger_load_argocd_plugin || return 1
   _argocd_write_port_forward_wrapper \
     "${wrapper_path}" "${log_file}" "" "" "shopping-cart-apps" "${_HOSTINGER_KUBE_CONTEXT}" "svc/frontend" "18082" "80" \
-    "http://127.0.0.2:18082/healthz" "${HOME}/.kube/config" "127.0.0.2" "frontend-browser-http"
+    "http://127.0.0.2:18082/healthz" "${_HOSTINGER_KUBECONFIG}" "127.0.0.2" "frontend-browser-http"
 }
 ```
 
 A failed ArgoCD or Keycloak write stays a warning, as now. The caller at `:688` already turns a failed frontend write
 into an error, inside a subshell.
+
+**Why `${_HOSTINGER_KUBECONFIG}` and not `~/.kube/config`:** if its context is missing, the shared loop uses the current
+context (`port-forward-wrapper.sh.tmpl:29-43`). `~/.kube/config` on the hub also holds `ubuntu-k3s`, a sandbox that has
+its own `svc/frontend`, so the public site could show another cluster. The old loop failed instead. Proof (Claude, m5,
+2026-12-22, read only): `~/.kube/hostinger.config` holds one context, `ubuntu-hostinger`, which is also its current one,
+and `get svc frontend -n shopping-cart-apps` works through it. `_hostinger_rewrite_hub_kubeconfigs` keeps its server
+address equal to the main file.
 
 **Tried in scratch** (Claude, m4, 2026-12-22, the code above, real template, stub tools, 5 s per run; same result under
 bash 5 and 3.2):
@@ -103,9 +110,12 @@ bash 5 and 3.2):
 
 All run the **written script**, not only grep it. Fixture: scratch `HOME`, real template and shared writer, and a stub
 directory first on `PATH` with `kubectl` (logs its arguments; `exec /bin/sleep 60` for `port-forward`), `curl`, `lsof`
-(always exit 1) and `sleep` (`exec /bin/sleep 0.01`). Assert first that the script's `HOME` and `lsof` are the stubs: the
-real `lsof` would let the loop kill a real listener. Stop the script and its
-children with `kill -9`, also on failure: the shared loop traps `TERM` without exiting, so `kill` plus `wait` hangs (seen).
+(always exit 1) and `sleep` (`exec /bin/sleep 0.01`). The shared writer
+stores the paths of `kubectl` and `curl` when it **writes** the script (`port_forward_wrapper.sh:21-26`), so put the stub
+directory on `PATH` before the writer runs, and create the log directory first (the lock loop spins without it). Before
+each start, assert that `KUBECTL_BIN=` and `CURL_BIN=` in the written script and `command -v lsof` are inside the stub
+directory: the real `lsof` would let the loop kill a real listener. The `kubectl` stub writes its PID to a scratch file. Stop
+only the script's PID and those recorded PIDs with `kill -9`, also on failure (no `pkill`): the shared loop traps `TERM` without exiting, so `kill` plus `wait` hangs (seen).
 
 1. `hostinger frontend wrapper restarts a forward that listens but does not answer` — `curl` succeeds once, then fails.
    `kubectl port-forward` starts at least twice; the first process is gone.
@@ -117,20 +127,25 @@ children with `kill -9`, also on failure: the shared loop traps `TERM` without e
 4. `hostinger argocd and keycloak wrappers start and reach the health check` — both scripts, run with `env -i` plus
    `HOME` and the stub `PATH`, write `healthz reachable` to their log; arguments hold `svc/argocd-server` `-n cicd`
    `8080:80`, and `svc/keycloak` `-n identity` `8880:http`.
+5. `hostinger frontend wrapper never uses another cluster` — the `kubectl` stub answers by `$KUBECONFIG`: with
+   `~/.kube/config` the context `ubuntu-hostinger` is missing and the current context is `ubuntu-k3s`; with
+   `~/.kube/hostinger.config` no context exists. `port-forward` starts at least once, always with
+   `KUBECONFIG=$HOME/.kube/hostinger.config`, and never with `ubuntu-k3s` in its arguments.
 
 Existing test `_hostinger_refresh_access_layer restarts argocd port-forward before cloudflared` greps the old one-line
 frontend command (`--context "ubuntu-hostinger" .*--address=127\.0\.0\.2`). Replace that grep by three: `ADDRESS=127.0.0.2`,
 `CONTEXT=ubuntu-hostinger`, `HEALTHZ_URL=http://127.0.0.2:18082/healthz`. Its other asserts stay.
 
 Mutants (Claude): frontend back to the old body (test 1 red); health URL on `127.0.0.1` (3 red); address `127.0.0.1`
-(3 red); `$ADDRESS` removed from the shared `envsubst` list (4 red).
+(3 red); health result inverted
+in the template copy (2 red); kubeconfig back to `~/.kube/config` (5 red); `$ADDRESS` removed from the shared `envsubst` list (4 red).
 
 ## Files
 
 | File | Change |
 |---|---|
 | `scripts/lib/providers/k3s-hostinger.sh` | the three functions above |
-| `scripts/tests/lib/provider_contract.bats` | four new tests, one grep replaced |
+| `scripts/tests/lib/provider_contract.bats` | five new tests, one grep replaced |
 | `CHANGELOG.md` | one Fixed line under `## [Unreleased]` |
 
 ## Contract readers
@@ -138,8 +153,9 @@ Mutants (Claude): frontend back to the old body (test 1 red); health URL on `127
 | Contract | Readers and writers | What changes |
 |---|---|---|
 | `bin/frontend-browser-http.sh` | writers: `k3s-hostinger.sh:688`; `bin/cluster-up:1646`, `bin/cluster-refresh:524` (sandbox labels, not changed). Reader: launchd `com.k3d-manager.browser.hostinger-frontend-http` | Hostinger content gets the health check |
-| `127.0.0.2:18082` | reader: relay `127.0.0.2:80` (`install_browser_relays.bats:179`) | same address and port |
-| `bin/argocd-port-forward.sh`, `bin/keycloak-port-forward.sh` | writers: `k3s-hostinger.sh:764-765`, `bin/cluster-up:781`, `:1701`; readers: their launchd agents | same values; the script now starts |
+| `127.0.0.2:18082` | readers: cloudflared (`scripts/etc/cloudflared/config.yml:14`, `cloudflared-config.yml.tmpl:11`, `cloudflared/origins.tsv:3-4`); relay `127.0.0.2:80` (`bin/install-browser-relays.sh:51`) | same address and port |
+| `bin/argocd-port-forward.sh`, `bin/keycloak-port-forward.sh` | writers: `k3s-hostinger.sh:764-765`, `bin/cluster-up:781`, `:1701`, `bin/hub-restore:183-184` (uses the shared writer already); readers: their launchd agents | same values; the script now starts |
+| `~/.kube/hostinger.config` | writers: `k3s-hostinger.sh:96`, `:143`; remover: `:1256` (teardown); readers: `:156`, `:529` | new reader: the frontend forward |
 | log files | the three `logs/*.log`; the shared loop adds `<log>.lock` | frontend log lines change text |
 
 ## What NOT to do
@@ -167,7 +183,7 @@ must_not:
   - id: FZ-N3
     text: A healthy forward is restarted.   # test 2; mutant - health result inverted
   - id: FZ-N4
-    text: The frontend forward moves to another address, service or cluster.   # test 3; mutants - address, health URL
+    text: The frontend forward moves to another address, service or cluster.   # tests 3, 5; mutants - address, health URL, kubeconfig
 evidence:
   - id: FZ-E1
     proves: [FZ-1, FZ-2, FZ-N1, FZ-N2, FZ-N3, FZ-N4]
@@ -184,3 +200,9 @@ interface:
 ```
 
 A real zombie cannot be made on demand on the hub, so FZ-1 is proved offline only; the next real one is its live proof.
+
+## Review record
+
+- Neon `review-pf-shared-writer-neon`, 2026-12-22, blind: READY WITH FIXES, 4 findings, all taken in (stub paths at write
+  time and PID cleanup; missing readers and writer; context fallback, so `hostinger.config` and test 5; mutant list).
+  Full text: `docs/reviews/2026-12-22-pf-shared-writer-neon.md`.
