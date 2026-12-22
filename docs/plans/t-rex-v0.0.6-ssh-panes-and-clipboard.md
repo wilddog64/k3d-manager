@@ -2,6 +2,7 @@
 
 **Status:** STUB — 2026-12-22 (Claude): not specced; release v0.0.6 proposed by Claude, because v0.0.5 already holds windows, scroll back, zoom, the usage source and the Duet bridge
 **Operator, 2026-12-22:** "if we can get t-rex to provide those functionality then we can retire them"
+**Operator, 2026-12-22, later:** "mouse will work: [...] but I like copy mode complete before we turn those services off". So all four servers stay until copy mode (B2) is complete.
 **Repo:** `wilddog64/t-rex` (private)
 **Part of:** `t-rex attach`
 
@@ -44,7 +45,13 @@ No part of t-rex listens on a network port for this.
 
 - ssh panes: the t-rex client on this Mac owns the ssh connection. `t-rex attach` started inside an ssh session on the
   other Mac cannot see this clipboard.
-- Copy mode (B2).
+- Copy mode (B2), placed in v0.0.5 with scroll back (2026-12-22).
+
+## Seen live (operator, 2026-12-22)
+
+t-rex on the m4, opened from the m2 over ssh, one pane with ssh back to the m2: mouse selection, Cmd+C and Cmd+V move one
+line between the panes. The terminal does this; no `com.clip` server takes part. The paste guard (A2c) does not exist yet, so a paste
+of several lines can run them.
 
 ## Open questions for the operator (before the spec)
 
