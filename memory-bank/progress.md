@@ -1,3 +1,4 @@
+- 2026-12-22 — Ollama removed from the m4 (not used; operator's condition); its approval row dropped (adversary-checks `93818b3`); 62 start entries open.
 - 2026-12-22 — operator approved 9 programs for the m4 in `running-programs` (adversary-checks `05a88e3`); run on the m4: 3 program findings (Playwright test browser, not approved) and 63 start entries open.
 - 2026-12-22 — zshdotfiles PR #24 merged (`ad6e78f`, operator approved; the repo allows rebase merges only): AeroSpace does not start at login.
 - 2026-12-22 — operator approved 8 companies for the m4 in `running-programs` (adversary-checks `a3b3a1e`); run on the m4: 0 company findings, 12 programs and 63 start entries open. zshdotfiles `f6f885e` (AeroSpace not at login) on branch `aerospace-no-login-start`.
