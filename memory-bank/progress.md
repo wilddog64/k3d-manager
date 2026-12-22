@@ -1,3 +1,4 @@
+- 2026-12-22 — ChatGPT Atlas removed from the m4 (operator); 44 start entries open (40 k3d-manager, VirtualBox, podman, XQuartz x2).
 - 2026-12-22 — operator: the `com.clip.*` servers stay until t-rex copy mode is complete; copy mode placed in t-rex v0.0.5. Fourth entry approved for the m4; 45 start entries open (40 k3d-manager). Mouse copy and Cmd+V between two t-rex panes work (operator, live).
 - 2026-12-22 — operator: retire the four `com.clip.*` servers when t-rex can do their work. Stub `docs/plans/t-rex-v0.0.6-ssh-panes-and-clipboard.md`; 3 entries approved for the m4 (adversary-checks `7b06e38`), 46 start entries open.
 - 2026-12-22 — operator approved 13 start entries for the m4 in `running-programs` (adversary-checks `8f38b04`); run on the m4: 49 start entries open, 40 of them k3d-manager.
