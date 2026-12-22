@@ -64,6 +64,83 @@ _cp_write() {
   _dry_guard "write lifecycle checkpoint ${1}" touch "${_ACG_CHECKPOINT_DIR}/${1}.done"
 }
 source "${REPO_ROOT}/scripts/lib/core.sh"
+
+function _acg_keycloak_admin_token() {
+  local token_url="$1" body_order="$2" body
+  if [[ "$body_order" == "first" ]]; then
+    body="client_id=admin-cli&grant_type=password&username=admin&password=${_kc_admin_pass}"
+  else
+    body="client_id=admin-cli&username=admin&password=${_kc_admin_pass}&grant_type=password"
+  fi
+  printf '%s' "$body" | curl -sf -X POST -H 'Content-Type: application/x-www-form-urlencoded' --data-binary @- "$token_url"
+}
+
+function _acg_render_realm_json() {
+  local template="$1" out="$2"
+  printf '%s\n' "${_argocd_client_secret}" "${_order_client_secret}" "${_product_client_secret}" "${_grafana_client_secret}" "${_ldap_bind_pass}" | jq -Rsc 'split("\n") | {ARGOCD_CLIENT_SECRET:.[0],ORDER_SERVICE_CLIENT_SECRET:.[1],PRODUCT_CATALOG_CLIENT_SECRET:.[2],GRAFANA_CLIENT_SECRET:.[3],LDAP_BIND_CREDENTIAL:.[4]}' |
+    python3 -I -c '
+import json
+import os
+import sys
+
+values = json.load(sys.stdin)
+template_path, output_path = sys.argv[1:3]
+with open(template_path, encoding="utf-8", newline="") as template_file:
+    data = template_file.read()
+for key, value in values.items():
+    data = data.replace("${" + key + "}", value)
+data = data.rstrip("\n") + "\n"
+fd = os.open(output_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+os.fchmod(fd, 0o600)
+with os.fdopen(fd, "w", encoding="utf-8", newline="") as output_file:
+    output_file.write(data)
+' "$template" "$out"
+}
+
+function _acg_keycloak_import_realm() {
+  local token="$1" realm_file="$2" url="$3"
+  _curl_with_secret_header 'Authorization' "Bearer ${token}" -sS -o /dev/null -w '%{http_code}' --max-time 0 \
+    -X POST -H 'Content-Type: application/json' --data-binary "@${realm_file}" "$url" 2>/dev/null || true
+}
+
+function _acg_keycloak_add_ldap_provider() {
+  local pod="$1" admin_pass="$2" bind_pass="$3"
+  printf '%s\n%s\n' "$admin_pass" "$bind_pass" | kubectl exec -i -n identity --context k3d-k3d-cluster "$pod" -- sh -c '
+            read -r KC_ADMIN_PASS
+            read -r LDAP_BIND
+            K=/opt/keycloak/bin/kcadm.sh
+            "$K" config credentials --server http://localhost:8080 --realm master \
+              --user admin --password "$KC_ADMIN_PASS" >/dev/null 2>&1 || exit 1
+            RID="$("$K" get realms/shopping-cart --fields id 2>/dev/null \
+              | sed "s/.*: \"//;s/\".*//" | head -1)"
+            [ -n "$RID" ] || exit 1
+            F="$(mktemp)"
+            cat > "$F" <<JSON
+            {"name":"ldap","providerId":"ldap","providerType":"org.keycloak.storage.UserStorageProvider","parentId":"$RID","config":{"enabled":["true"],"priority":["0"],"fullSyncPeriod":["604800"],"changedSyncPeriod":["86400"],"cachePolicy":["DEFAULT"],"editMode":["READ_ONLY"],"syncRegistrations":["false"],"vendor":["other"],"usernameLDAPAttribute":["uid"],"rdnLDAPAttribute":["uid"],"uuidLDAPAttribute":["entryUUID"],"userObjectClasses":["inetOrgPerson, organizationalPerson"],"connectionUrl":["ldap://openldap.identity.svc.cluster.local:389"],"usersDn":["ou=users,dc=home,dc=org"],"authType":["simple"],"bindDn":["cn=ldap-admin,dc=home,dc=org"],"bindCredential":["$LDAP_BIND"],"searchScope":["2"],"validatePasswordPolicy":["false"],"trustEmail":["true"],"useTruststoreSpi":["ldapsOnly"],"connectionPooling":["true"],"pagination":["true"],"batchSizeForSync":["1000"]}}
+            JSON
+            "$K" create components -r shopping-cart -f "$F" >/dev/null 2>&1 || { rm -f "$F"; exit 1; }
+            rm -f "$F"
+            NID="$("$K" get components -r shopping-cart \
+              -q type=org.keycloak.storage.UserStorageProvider --fields id 2>/dev/null \
+              | grep "\"id\"" | head -1 | sed "s/.*: \"//;s/\".*//")"
+            [ -n "$NID" ] || exit 1
+            "$K" create "user-storage/$NID/sync?action=triggerFullSync" -r shopping-cart >/dev/null 2>&1
+          ' 2>/dev/null
+}
+
+function _acg_patch_argocd_oidc_secret() {
+  local secret="$1"
+  kubectl patch secret argocd-secret -n cicd --context k3d-k3d-cluster --type merge \
+    --patch-file <(printf '{"stringData":{"oidc.keycloak.clientSecret":"%s"}}' "$secret")
+}
+
+function _acg_keycloak_argocd_redirect() {
+  local token="$1" uuid="$2" public_url="$3"
+  _curl_with_secret_header 'Authorization' "Bearer ${token}" -sf -X PUT --max-time 0 \
+    -H 'Content-Type: application/json' \
+    "http://keycloak.shopping-cart.local/admin/realms/shopping-cart/clients/${uuid}" \
+    -d "{\"redirectUris\":[\"http://localhost:8080/*\",\"http://argocd.shopping-cart.local/*\",\"https://argocd.shopping-cart.local/*\",\"${public_url}/*\"],\"webOrigins\":[\"+\"]}"
+}
 source "${REPO_ROOT}/scripts/lib/hub_host_ip.sh"
 source "${REPO_ROOT}/scripts/lib/provider.sh"
 source "${REPO_ROOT}/scripts/plugins/gemini.sh"
@@ -1161,9 +1238,7 @@ else
   _kc_token=""
   for _kc_attempt in 1 2 3 4 5; do
     sleep 15
-    _kc_token=$(curl -sf -X POST \
-      "http://localhost:${_kc_pf_port}/realms/master/protocol/openid-connect/token" \
-      -d "client_id=admin-cli&grant_type=password&username=admin&password=${_kc_admin_pass}" \
+    _kc_token=$(_acg_keycloak_admin_token "http://localhost:${_kc_pf_port}/realms/master/protocol/openid-connect/token" first \
       | grep -o '"access_token":"[^"]*"' | sed 's/"access_token":"//;s/"//') || _kc_token=""
     if [[ -n "${_kc_token}" ]]; then
       break
@@ -1176,23 +1251,10 @@ else
     _acg_fail "[acg-up] Could not get Keycloak admin token after 5 attempts — realm import is required for SSO and cannot be skipped"
   else
     _ldap_bind_pass="$(_acg_ldap_bind_pass)"
-    _ldap_bind_pass_sed=$(printf '%s' "${_ldap_bind_pass}" | sed 's/[\/&]/\\&/g')
-    _realm_json=$(sed \
-      -e "s/\${ARGOCD_CLIENT_SECRET}/${_argocd_client_secret}/g" \
-      -e "s/\${ORDER_SERVICE_CLIENT_SECRET}/${_order_client_secret}/g" \
-      -e "s/\${PRODUCT_CATALOG_CLIENT_SECRET}/${_product_client_secret}/g" \
-      -e "s/\${GRAFANA_CLIENT_SECRET}/${_grafana_client_secret}/g" \
-      -e "s/\${LDAP_BIND_CREDENTIAL}/${_ldap_bind_pass_sed}/g" \
-      "${REPO_ROOT}/../shopping-carts/shopping-cart-infra/identity/keycloak/realm-shopping-cart.json")
     _realm_json_file="$(mktemp -t keycloak-realm.XXXXXX.json)"
-    printf '%s\n' "${_realm_json}" > "${_realm_json_file}"
+    _acg_render_realm_json "${REPO_ROOT}/../shopping-carts/shopping-cart-infra/identity/keycloak/realm-shopping-cart.json" "${_realm_json_file}"
 
-    _import_status=$(curl -sS -o /dev/null -w "%{http_code}" \
-      -X POST \
-      -H "Authorization: Bearer ${_kc_token}" \
-      -H "Content-Type: application/json" \
-      --data-binary @"${_realm_json_file}" \
-      "http://localhost:${_kc_pf_port}/admin/realms" 2>/dev/null || true)
+    _import_status=$(_acg_keycloak_import_realm "${_kc_token}" "${_realm_json_file}" "http://localhost:${_kc_pf_port}/admin/realms")
     if [[ -z "${_import_status}" ]]; then
       _import_status="000"
     fi
@@ -1347,26 +1409,7 @@ else
         _warn "[acg-up] LDAP bind credential reconciliation failed — SSO login may be broken"
     else
       _info "[acg-up] LDAP federation component absent — creating it from canonical config"
-      if kubectl exec -i -n identity --context k3d-k3d-cluster "${_kc_pod}" -- \
-          env KC_ADMIN_PASS="${_kc_admin_pass}" LDAP_BIND="${_ldap_bind_pass}" sh -c '
-            K=/opt/keycloak/bin/kcadm.sh
-            "$K" config credentials --server http://localhost:8080 --realm master \
-              --user admin --password "$KC_ADMIN_PASS" >/dev/null 2>&1 || exit 1
-            RID="$("$K" get realms/shopping-cart --fields id 2>/dev/null \
-              | sed "s/.*: \"//;s/\".*//" | head -1)"
-            [ -n "$RID" ] || exit 1
-            F="$(mktemp)"
-            cat > "$F" <<JSON
-            {"name":"ldap","providerId":"ldap","providerType":"org.keycloak.storage.UserStorageProvider","parentId":"$RID","config":{"enabled":["true"],"priority":["0"],"fullSyncPeriod":["604800"],"changedSyncPeriod":["86400"],"cachePolicy":["DEFAULT"],"editMode":["READ_ONLY"],"syncRegistrations":["false"],"vendor":["other"],"usernameLDAPAttribute":["uid"],"rdnLDAPAttribute":["uid"],"uuidLDAPAttribute":["entryUUID"],"userObjectClasses":["inetOrgPerson, organizationalPerson"],"connectionUrl":["ldap://openldap.identity.svc.cluster.local:389"],"usersDn":["ou=users,dc=home,dc=org"],"authType":["simple"],"bindDn":["cn=ldap-admin,dc=home,dc=org"],"bindCredential":["$LDAP_BIND"],"searchScope":["2"],"validatePasswordPolicy":["false"],"trustEmail":["true"],"useTruststoreSpi":["ldapsOnly"],"connectionPooling":["true"],"pagination":["true"],"batchSizeForSync":["1000"]}}
-            JSON
-            "$K" create components -r shopping-cart -f "$F" >/dev/null 2>&1 || { rm -f "$F"; exit 1; }
-            rm -f "$F"
-            NID="$("$K" get components -r shopping-cart \
-              -q type=org.keycloak.storage.UserStorageProvider --fields id 2>/dev/null \
-              | grep "\"id\"" | head -1 | sed "s/.*: \"//;s/\".*//")"
-            [ -n "$NID" ] || exit 1
-            "$K" create "user-storage/$NID/sync?action=triggerFullSync" -r shopping-cart >/dev/null 2>&1
-          ' 2>/dev/null; then
+      if _acg_keycloak_add_ldap_provider "${_kc_pod}" "${_kc_admin_pass}" "${_ldap_bind_pass}"; then
         _info "[acg-up] LDAP federation component created and full sync triggered"
       else
         _warn "[acg-up] Failed to create LDAP federation component — SSO login may be broken"
@@ -1599,30 +1642,21 @@ kubectl patch configmap argocd-cm -n cicd --context k3d-k3d-cluster \
 # Patch argocd-secret directly with the OIDC client secret generated earlier in this run.
 # The ExternalSecret (argocd-oidc-secret) will take over once ClusterSecretStore is Ready;
 # this immediate patch ensures ArgoCD SSO works on first boot before ESO syncs.
-kubectl patch secret argocd-secret -n cicd --context k3d-k3d-cluster \
-  --type merge \
-  --patch "{\"stringData\":{\"oidc.keycloak.clientSecret\":\"${_argocd_client_secret}\"}}"
+_acg_patch_argocd_oidc_secret "${_argocd_client_secret}"
 
 # Restart argocd-server to pick up the updated argocd-cm and argocd-secret
 kubectl rollout restart deployment/argocd-server -n cicd --context k3d-k3d-cluster
 kubectl rollout status deployment/argocd-server -n cicd --context k3d-k3d-cluster --timeout=120s
 
 # Add Cloudflare public URL to Keycloak argocd client redirect URIs
-_keycloak_token=$(curl -sf \
-  -d "client_id=admin-cli&username=admin&password=${_kc_admin_pass}&grant_type=password" \
-  "http://keycloak.shopping-cart.local/realms/master/protocol/openid-connect/token" \
+_keycloak_token=$(_acg_keycloak_admin_token "http://keycloak.shopping-cart.local/realms/master/protocol/openid-connect/token" second \
   | python3 -c "import sys,json; print(json.load(sys.stdin)['access_token'])" 2>/dev/null || true)
 if [[ -n "${_keycloak_token}" ]]; then
-  _argocd_client_uuid=$(curl -sf \
-    -H "Authorization: Bearer ${_keycloak_token}" \
+  _argocd_client_uuid=$(_curl_with_secret_header 'Authorization' "Bearer ${_keycloak_token}" -sf --max-time 0 \
     "http://keycloak.shopping-cart.local/admin/realms/shopping-cart/clients?clientId=argocd" \
     | python3 -c "import sys,json; print(json.load(sys.stdin)[0]['id'])" 2>/dev/null || true)
   if [[ -n "${_argocd_client_uuid}" ]]; then
-    curl -sf -X PUT \
-      -H "Authorization: Bearer ${_keycloak_token}" \
-      -H "Content-Type: application/json" \
-      "http://keycloak.shopping-cart.local/admin/realms/shopping-cart/clients/${_argocd_client_uuid}" \
-      -d "{\"redirectUris\":[\"http://localhost:8080/*\",\"http://argocd.shopping-cart.local/*\",\"https://argocd.shopping-cart.local/*\",\"${_argocd_public_url}/*\"],\"webOrigins\":[\"+\"]}" \
+    _acg_keycloak_argocd_redirect "${_keycloak_token}" "${_argocd_client_uuid}" "${_argocd_public_url}" \
       >/dev/null 2>&1 \
       && _info "[acg-up] Keycloak argocd client: added ${_argocd_public_url}/* to redirectUris" \
       || _warn "[acg-up] Keycloak argocd client redirect URI update failed — SSO via public URL may not work"
