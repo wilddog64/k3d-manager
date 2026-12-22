@@ -1,3 +1,4 @@
+- 2026-12-22 — operator: do not delete the Parallels apps on the m2 now; the subscription check comes first (owner: operator, ask again by 2027-01-24).
 - 2026-12-22 — m2: Parallels stopped and disabled, Multipass removed (operator ran the script; verified). Deleting the Parallels apps waits for the operator.
 - 2026-12-22 — m2: Parallels Access agent stopped and disabled; script to stop Parallels and remove Multipass waits for the operator.
 - 2026-12-22 — XQuartz removed from the m2 (verified). Found on the m2: Parallels Access agent runs (remote control); question open with the operator.
