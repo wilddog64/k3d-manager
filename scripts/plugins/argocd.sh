@@ -1319,9 +1319,6 @@ EOF
    # ExternalSecret, so a rebuilt hub does not need a manual Vault write.
    _argocd_seed_vectordb_postgres || _warn "[argocd] vectordb credential seeding reported a problem — the vectordb ExternalSecret may stay SecretSyncedError"
 
-   # Seed stock-demo credentials before its ApplicationSet creates ExternalSecrets.
-   _argocd_seed_stock_demo_postgres || _warn "[argocd] stock-demo credential seeding reported a problem — its ExternalSecrets may stay SecretSyncedError"
-
    # Deploy AppProject
    if (( ! skip_appproject )); then
       _argocd_deploy_appproject

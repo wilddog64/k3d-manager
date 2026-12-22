@@ -3,7 +3,7 @@
 setup() {
   # shellcheck disable=SC1091
   source "${BATS_TEST_DIRNAME}/../python_yaml.bash"
-  manifest="${BATS_TEST_DIRNAME}/../../etc/argocd/applicationsets/tw-stock-demo.yaml"
+  manifest="${BATS_TEST_DIRNAME}/../../etc/argocd/disabled/tw-stock-demo.yaml"
   python="$(k3dm_python_yaml)"
 }
 

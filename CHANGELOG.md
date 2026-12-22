@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **tw-stock-demo hub removal.** Keep its ApplicationSet under `disabled/` and stop bootstrap from seeding its Vault credentials; the demo can be installed again by restoring the ApplicationSet and bootstrap seed after arranging private repository access.
+
 ### Added
 - Start dispatches from a private project repository using `--spec PROJECT:PATH`.
 
