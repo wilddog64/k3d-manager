@@ -1,3 +1,4 @@
+- 2026-12-22 — operator approved 7 programs and 12 start entries for the m2 (adversary-checks `ddfd3d0`); run on the m2: 12 start entries open.
 - 2026-12-22 — Parallels renewal: cancel request sent to the seller Cleverbridge (operator); confirmation due by 2027-01-08.
 - 2026-12-22 — Parallels renewal: active subscription not visible in the account; operator goes through Parallels support (owner: operator, confirmation by 2027-01-15).
 - 2026-12-22 — Parallels licence read on the m2: automatic renewal is on, paid period ends 2027-01-31 (2027-02-07 is the end of the grace period, corrected).
