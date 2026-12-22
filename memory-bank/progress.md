@@ -649,3 +649,5 @@
 - 2026-12-22 00:25 Batch 1 intent approved (operator card, STE intent in chat). Dispatching Luna v152-b1-redact. Neon third look review-batch2a-r2-neon running (382d0dec).
 - 2026-12-22 03:31 PST QV-E2 recorded in tw-stock-demo child Q spec: 09:05:55 TWSE 615億 vs dash 608億 (−1.1%); 09:02:45 408 vs 357 (opening lag); 09:06:00 621 vs 672 (dash minute label later than :00). PASS with note, waiting operator OK.
 - 2026-12-22 toil: dispatch refused the Intent approved line (must end at the date); count 1; ~10 min commit cycle. Idea: a pre-commit check runs spec_intent on changed specs.
+- 2026-12-22 Luna dispatched v152-b1-redact (spec at 3f28d894); QV-E2 result pushed in same commit.
+- 2026-12-22 11:55 UTC P1 PublicEndpointDown frontend.3ai-talk.org (since 12-21 07:36 UTC): hub m5 zombie kubectl forward pid 5332 (127.0.0.2:18082, Hostinger svc/frontend) under frontend-browser-http.sh loop; killed with operator approval, respawned pid 37574, public 200 x3. Bug doc docs/bugs/2026-12-22-hub-frontend-forward-zombie-loop-never-restarts.md (P1 proposed, Waiting on spec); Neon classification review-classify-frontend-zombie-neon.
