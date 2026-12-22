@@ -1,3 +1,4 @@
+- 2026-12-22 — m2: Parallels stopped and disabled, Multipass removed (operator ran the script; verified). Deleting the Parallels apps waits for the operator.
 - 2026-12-22 — m2: Parallels Access agent stopped and disabled; script to stop Parallels and remove Multipass waits for the operator.
 - 2026-12-22 — XQuartz removed from the m2 (verified). Found on the m2: Parallels Access agent runs (remote control); question open with the operator.
 - 2026-12-22 — m2: libvirt and ChatGPT Atlas removed (operator); XQuartz script ready, waits for the operator.
