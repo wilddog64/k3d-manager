@@ -1,3 +1,4 @@
+- 2026-12-22 ~04:15 PST — P1 frontend forward: Neon classified P1; fix spec written and tried in scratch; new P2 found (Hostinger refresh writes ArgoCD/Keycloak forward scripts that exit at start). Skill edits: claude-settings PR #17 open.
 - 2026-12-21 11:45 PST — session handoff written; previous section archived in `memory-bank/archive/activeContext-2026-12-21.md`. t-rex settings LANDED t-rex@0ccac40e, pushed, offline_tested (SE-E3 open).
 - 2026-12-20 19:18 PST — session handoff written; previous sections archived in `memory-bank/archive/activeContext-2026-12-20.md`.
 - 2026-12-20 ~19:17 PST — tw-stock child Q LANDED tw-stock-demo@4913b019: 296 tests plus 33 database tests pass, 12 planted faults red; three database tests corrected by Claude. Live check QV-E2 after the next demo update (operator). Child P (page) dispatched to Luna.
