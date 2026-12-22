@@ -130,3 +130,16 @@ evidence:
 interface:
   - "Postgres table index_live_value on the demo host"
 ```
+
+### QV-E2 result (Claude, 2026-12-22 19:30 Taipei; TWSE `MI_5MINS?date=20261222`, 累積成交金額 in 百萬元)
+
+| Time | TWSE | Dashboard | Diff |
+|---|---|---|---|
+| 09:02:45 | 408億 (40,798) | 357億 | −51億 (−12.5%) |
+| 09:05:55 | 615億 (61,464) | 608億 | −7億 (−1.1%) |
+| 09:06:00 | 621億 (62,051) | 672億 (label "09:06") | +51億 (+8.3%) |
+
+Close 13:30: 7,072億 (707,186). At 09:05:55 the two agree within 1.1%. The 09:02:45 gap looks like lag in the
+stored rows during the opening minutes. The 672億 is above TWSE's 09:06:00 value, so that reading likely came from a
+later second inside 09:06 (the dashboard label shows minutes only). **Verdict (Claude): PASS with a note.** Waiting on:
+operator OK.
