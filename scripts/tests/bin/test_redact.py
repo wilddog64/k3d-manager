@@ -131,6 +131,92 @@ def test_non_credentials_are_unchanged(line):
     assert redact.scrub_credentials(line) == line
 
 
+def test_tokens_after_escapes_colour_and_url_codes_are_scrubbed():
+    token_values = [
+        "ghp_" + "A" * 36,
+        "github_pat_" + "A" * 36,
+        "hvs." + "B" * 24,
+        "s." + "C" * 24,
+        "sk_live_" + "D" * 24,
+        "rk_test_" + "E" * 24,
+        "whsec_" + "F" * 24,
+        "AKIA" + "1" * 16,
+        "eyJabc.eyJdef.sig",
+    ]
+    names = [
+        "Bearer ", "Basic ", "aws_secret_access_key=", "aws_session_token: ", "client-key-data: ",
+        "client-certificate-data: ",
+    ]
+    prefixes = [r"\n", r"\r", r"\t", "\x1b[31m", "%20", "%0A"]
+    for prefix in prefixes:
+        for value in token_values:
+            cleaned = redact.scrub_credentials(prefix + value)
+            assert cleaned == prefix + _MARKER
+        for name in names:
+            for left, right in (("", ""), ('"', '"'), ("'", "'"), ('\\"', '\\"')):
+                for value in ("QQfirstZZlast", r"QQfirst\/ZZlast"):
+                    cleaned = redact.scrub_credentials(prefix + name + left + value + right)
+                    assert cleaned.startswith(prefix + name), (prefix, name, left, value, cleaned)
+                    assert _MARKER in cleaned
+                    assert "QQ" not in cleaned and "ZZ" not in cleaned, (prefix, name, left, value, cleaned)
+
+
+def test_identifiers_with_token_prefixes_unchanged():
+    lines = [
+        "task_test_runner", "work_test_dir", "network_test_suite", "disk_test_1", "highs_lows",
+        "boroughs_list", "test_github_pat_with_underscore_matched", "test_hvs.py", "libhvs.so",
+        "https://authvs.example.com/api", "test_whsec_redaction", "EURASIA20261221PROD0001",
+        "items.abcdefghijklmnopqrstuvwxyz0123", "unBearer secret", "xeyJabc.eyJdef.sig", "AKIA1",
+        "ASIA2026", "AKIA1234567890ABCDEF999", "myaws_secret_access_key=x", "xclient-key-data: x",
+        r"foo\xghp_abcdef", "foo%ZZghp_abcdef", r"C:\\nhvs.py", r"foo\Nhvs.py",
+        r"\ntask_test_runner", "%20highs_lows", r"\nAKIA1234567890ABCDEF999", "a" * 64,
+    ]
+    for line in lines:
+        assert redact.scrub_credentials(line) == line
+
+
+def test_values_hidden_before_stay_hidden():
+    lines = [
+        "password=abc@SECRET!b#c", "token=abc,SECRET", '{"msg":"password=\\"SECRET\\""}',
+        '{"m":"Bearer \\"SECRET\\""}', '{"m":"aws_secret_access_key=\\"\\/SECRET\\""}',
+        "aws_secret_access_key='a SECRET'", "Bearer <SECRET>", "Bearer abc,SECRET",
+        "Bearer  SECRET", "Bearer   SECRET", "Bearer\tSECRET", r"path\\ghp_SECRET1234567890",
+        '"Authorization: Bearer ""SECRET"""',
+    ]
+    for line in lines:
+        assert "SECRET" not in redact.scrub_credentials(line)
+
+
+def test_joined_pass_keeps_json_and_xml_valid():
+    import json
+    import xml.etree.ElementTree as ET
+
+    json_lines = [
+        r'{"k":"l\nBearer abc"}', r'{"k":"l\nBearer "}', r'["l\nBearer ","x"]',
+        r'{"l\nBearer ":"x"}', r'{"msg":"l\naws_secret_access_key=","next":"ok"}',
+    ]
+    for line in json_lines:
+        cleaned = redact.scrub_credentials(line)
+        json.loads(cleaned)
+        if "abc" in line:
+            assert "abc" not in cleaned
+
+    xml_lines = [
+        r'<f>x\nBearer abc</f>', r'<f>x\nBasic </f>', r'<f>x\nBearer <c>ok</c></f>',
+        r'<f m="x\nBearer "/>', r'<f><![CDATA[x\nBearer ]]></f>', r'<a/>',
+        r'<r><!-- x\nBearer --></r>',
+    ]
+    for line in xml_lines:
+        cleaned = redact.scrub_credentials(line)
+        ET.fromstring(cleaned)
+    assert "abc" not in redact.scrub_credentials(xml_lines[0])
+
+
+def test_glued_tokens_stay_a_known_limit():
+    line = "X_ghp_" + "A" * 36
+    assert redact.scrub_credentials(line) == line
+
+
 @pytest.mark.parametrize("secret", [
     "rk_live_ABCDEFGHIJKLMNOP", "rk_test_ABCDEFGHIJKLMNOP", "whsec_ABCDEFGHIJKLMNOP",
     "hvs.a-b", "gho_ABCDEFGHIJKLMNOP", "AKIA1234567890ABCDEF",

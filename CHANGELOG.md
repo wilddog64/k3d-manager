@@ -5,6 +5,12 @@
 ### Added
 - Start dispatches from a private project repository using `--spec PROJECT:PATH`.
 
+### Fixed
+- The Hostinger frontend forward restarts when it listens but does not answer, and an edge refresh no longer writes ArgoCD and Keycloak forward scripts that exit at start.
+
+### Security
+- Log redaction also hides a token that directly follows an escaped line break or tab, a colour code or a URL code.
+
 ## [1.51.0] - 2026-12-20
 
 ### Security

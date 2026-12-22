@@ -32,6 +32,23 @@ _ENV_HEADER_RE = re.compile(r"^(\s*)Environment:")
 _ENV_ENTRY_RE = re.compile(r"^(\s*)([A-Za-z_][A-Za-z0-9_.-]*)(:\s*)(.*)$")
 _SENSITIVE_ENV_NAME_RE = re.compile(r"(?i)(password|passwd|secret|token|api[_-]?key|credential|dsn|_url$)")
 
+_JOINED_LEFT = r"((?<!\\)\\[nrt]|\x1b\[[0-9;]*m|%[0-9A-Fa-f]{2})"
+_JOINED_VALUE = r"""((?:\\*["'])?)(?!/>)(?:[A-Za-z0-9._~+/]|\\/)(?:[^\s"'\\<>]|\\/)*"""
+_JOINED_TOKEN_RE = re.compile(
+    _JOINED_LEFT + r"(?:eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+|hvs\.[A-Za-z0-9_-]+|s\.[A-Za-z0-9]{24,}"
+    r"|gh[pousr]_[A-Za-z0-9_]+|github_pat_[A-Za-z0-9_]+|(?:sk|rk)_(?:live|test)_[A-Za-z0-9_]+|whsec_[A-Za-z0-9_]+"
+    r"|(?:AKIA|ASIA)[0-9A-Z]{16}\b)"
+)
+_JOINED_NAMED_RE = re.compile(
+    _JOINED_LEFT + r"((?i:Bearer|Basic)(?:[ \t]+|%20)|(?i:aws_(?:secret_access_key|session_token))[ \t]*[:=][ \t]*"
+    r"|(?i:client-key-data|client-certificate-data):[ \t]*)" + _JOINED_VALUE
+)
+
+
+def _scrub_joined(text):
+    text = _JOINED_NAMED_RE.sub(lambda m: m.group(1) + m.group(2) + m.group(3) + _MARKER, text)
+    return _JOINED_TOKEN_RE.sub(lambda m: m.group(1) + _MARKER, text)
+
 
 def tildify_home(text):
     """Replace standalone references to the current home directory with ``~``."""
@@ -81,7 +98,7 @@ def scrub_credentials(text):
     for pattern in patterns:
         replacement = (lambda match: match.group(1) + _MARKER) if pattern in (_KUBECONFIG_DATA_RE, _SLACK_WEBHOOK_RE) else _MARKER
         text = pattern.sub(replacement, text)
-    return text
+    return _scrub_joined(text)
 
 
 def mask_env_values(text):
