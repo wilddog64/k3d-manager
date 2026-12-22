@@ -1,3 +1,4 @@
+- 2026-12-22 — podman and XQuartz removed from the m4 (operator ran the script; verified); 41 start entries open (40 k3d-manager, VirtualBox).
 - 2026-12-22 — podman and XQuartz: operator approved removal from the m4; podman package uninstalled, sudo script ready, waits for the operator.
 - 2026-12-22 — ChatGPT Atlas removed from the m4 (operator); 44 start entries open (40 k3d-manager, VirtualBox, podman, XQuartz x2).
 - 2026-12-22 — operator: the `com.clip.*` servers stay until t-rex copy mode is complete; copy mode placed in t-rex v0.0.5. Fourth entry approved for the m4; 45 start entries open (40 k3d-manager). Mouse copy and Cmd+V between two t-rex panes work (operator, live).
