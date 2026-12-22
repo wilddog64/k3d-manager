@@ -1,5 +1,7 @@
 # t-rex v0.0.3 stub: what t-rex needs before the operator stops using tmux
 
+**PARKED — 2026-12-21, not v0.0.3.** **Re-scope (operator, 2026-12-21):** "we should come back to focus ai command center idea but allow some light way tmux function, those basic keyboard movement. the main idea should focus on how t-rex can present the command flow between agents and I. we need some terminal function but should not be too complicate as you can execute most of the commands except some sudo commands. what do you think?" — then "yes" to Claude's proposal: trim A2b-4 to the current folder only; vim navigation, `t-rex move`, copy mode, windows, zoom and layout templates parked; v0.0.3 = read-only flow view (needs-you list, running agents and their last messages, events line); v0.0.4 = answer approvals in t-rex and the one-time window for sudo and passwords (child C). This plan keeps the operator's answers for a later release; it is not scheduled.
+
 **Status:** STUB — 2026-12-21 (Claude): release proposed (v0.0.3), scope answered by the operator, 2026-12-21; mock-up made, waits for the operator
 **Operator, 2026-12-21:** "I am not going to use tmux once this complete"
 **Repo:** `wilddog64/t-rex` (private)

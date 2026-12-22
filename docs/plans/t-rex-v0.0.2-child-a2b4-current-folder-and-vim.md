@@ -1,8 +1,9 @@
 # t-rex v0.0.2 child A2b-4: new pane in the current pane's folder; vim gets Ctrl+H/J/K/L first
 
-**Status:** SPEC rev 1 — 2026-12-21 (Claude); operator answered the three questions (card, 2026-12-21); Neon review
-next; not dispatched.
+**Status:** SPEC rev 1, TO TRIM — 2026-12-21 (Claude): re-scoped by the operator to the current folder only (below); Neon review `review-trex-a2b4-neon` running on rev 1; not dispatched.
 **Approval:** question card, 2026-12-21: "vim family + fzf"; "Yes, in A2b-4" (move to the next t-rex pane from vim's last window); "Program in front (Recommended)"
+**Re-scope (operator, 2026-12-21):** "we should come back to focus ai command center idea but allow some light way tmux function, those basic keyboard movement. the main idea should focus on how t-rex can present the command flow between agents and I. we need some terminal function but should not be too complicate as you can execute most of the commands except some sudo commands. what do you think?" — then "yes" to Claude's proposal: trim A2b-4 to the current folder only; vim navigation, `t-rex move`, copy mode, windows, zoom and layout templates parked; v0.0.3 = read-only flow view (needs-you list, running agents and their last messages, events line); v0.0.4 = answer approvals in t-rex and the one-time window for sudo and passwords (child C).
+**Rev 2 needed (Claude):** remove Change 3 and 4, decisions 1 and 2, the `name` field of `pane_front`, tests 5–13 and CV-M2, CV-M3, CV-N1, CV-N3; keep the current folder (decision 3, Change 1 without `name`, Change 2, tests 1–4). The vim and move parts stay below as the parked record.
 **Intent approved:** pending
 **Parent:** [`t-rex-v0.0.2-panes.md`](t-rex-v0.0.2-panes.md) (A2b split, operator 2026-12-21 08:15: "A2b-4 current folder
 and vim"); deferred from [`a2b2`](t-rex-v0.0.2-child-a2b2-split-and-move.md) and [`a2b3b`](t-rex-v0.0.2-child-a2b3b-settings.md)
