@@ -1,6 +1,6 @@
 # `scrub_credentials` misses tokens that follow a letter, digit or underscore
 
-**Status:** OPEN — captured; triaged 2026-12-20 (carry → v1.52.0); security track
+**Status:** VERIFIED — 2026-12-22, `7b255b6a`; offline: old code red, 15 mutants red, 0 of 150,000 made-up lines newly shown. Not on the hub yet
 **Priority:** P2 (proposed; security finding, never parked below P2)
 **Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Credential redaction misses tokens after escaped newlines in JSON logs; security gap without active leak."
 **Introduced by:** pre-existing
@@ -8,7 +8,6 @@
 **Introducing change reviewed:** unknown
 **Triage:** carry → v1.52.0 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next")
 **Branch:** `k3d-manager-v1.52.0`
-**Waiting on:** dispatch — since 2026-12-20 (groom: carry → v1.52.0, debt release)
 **Prior art:** `docs/bugs/2026-12-12-webhook-redact-misses-slack-token-shapes.md` — read, same file, different cause (that one adds missing Slack shapes and already avoids this gap for Slack tokens; it does not change the older patterns)
 
 ## What happened

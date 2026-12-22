@@ -1,6 +1,6 @@
 # The Keycloak admin login and client secrets are passed as process arguments
 
-**Status:** OPEN — captured 2026-12-13
+**Status:** OPEN — part 1 of 3 landed 2026-12-22 (`018950ad`: Keycloak plugin and cluster-up); batches 2b and 2c remain
 **Priority:** P2 (security, so not parked below P2)
 **Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Passes admin tokens and passwords in process arguments readable via `ps` on the local host."
 **Introduced by:** pre-existing

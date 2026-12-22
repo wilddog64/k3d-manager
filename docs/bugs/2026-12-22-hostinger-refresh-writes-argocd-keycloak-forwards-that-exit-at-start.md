@@ -1,11 +1,10 @@
 # The Hostinger edge refresh writes ArgoCD and Keycloak forward scripts that exit at start
 
-**Status:** LANDED — 2026-12-22, `5a969f1a`; offline tests pass, live check FZ-E2 not done (fix is not on the hub yet)
-**Priority:** P2 (proposed; nothing is down now, but the next edge refresh stops two forwards; workaround: do not run it before the fix)
+**Status:** VERIFIED — 2026-12-22, `5a969f1a`; offline tests pass. Not live-verified: nothing on the hub runs these two scripts (see Correction)
+**Priority:** P2 (proposed; the hub impact first written here was wrong, see Correction)
 **Introduced by:** 945018ee (v1.36.0)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
-**Waiting on:** live check — since 2026-12-22
 **Triage:** v1.52.0, with the P1 frontend forward fix (same functions)
 **Branch:** `k3d-manager-v1.52.0`
 **Fix spec:** docs/bugs/2026-12-22-hub-frontend-forward-zombie-loop-never-restarts.md
@@ -38,3 +37,11 @@ kc.head.sh: line 15: ADDRESS: unbound variable        rc=1
 this refresh since v1.36.0.
 
 The tests only grep the written files for text; none runs them.
+
+## Correction (Claude, 2026-12-22)
+
+This doc, the handoff and Claude's messages said that an edge refresh stops Argo CD and Keycloak on the hub. That was wrong
+for this hub. Its launch agents run `~/.local/share/k3d-manager/k3s-aws/bin/{argocd,keycloak}-port-forward.sh` (from
+December 1, with health checks). The refresh writes to `~/.local/share/k3d-manager/bin/`, which no launch agent there uses.
+The scripts did exit at start, so the bug was real, but it had no effect on this hub. After the refresh of 2026-12-22 both
+hosts answered 200, from the older scripts. Open: the refresh still writes two scripts that nothing on the hub runs.

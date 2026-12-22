@@ -10,6 +10,7 @@
 
 ### Security
 - Log redaction also hides a token that directly follows an escaped line break or tab, a colour code or a URL code.
+- Keycloak setup and `cluster-up` no longer put admin tokens and passwords in process arguments, where other programs on the Mac could read them.
 
 ## [1.51.0] - 2026-12-20
 

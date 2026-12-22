@@ -1,12 +1,13 @@
 # Public frontend 502 for 28 hours: the hub's Hostinger frontend forward went zombie and its loop never restarts it
 
-**Status:** LANDED — 2026-12-22, `5a969f1a`; offline tests pass, live check FZ-E2 not done (fix is not on the hub yet)
+**Status:** LIVE-VERIFIED 2026-12-22 — fixed in `5a969f1a`, on the hub since the operator deployed `96306b67` and refreshed the edge; self-repair of a frozen forward is proven offline only
 **Priority:** P1 (public frontend down with no visitor workaround; restored by hand, cause not fixed)
 **Classified:** P1 by Neon, 2026-12-22
 **Introduced by:** unknown
 **Should have been caught by:** none
 **Introducing change reviewed:** unknown
-**Waiting on:** live check — since 2026-12-22
+**Live evidence:** 2026-12-22 · run operator-refresh-edge-0529-pst · env hub-m5 · scenario FZ-E2-public-hosts-200 · commit 96306b67 · proves E2
+**Fix commit:** `5a969f1a` (branch `k3d-manager-v1.52.0`)
 **Triage:** v1.52.0 (P1, fixed without triage)
 **Branch:** `k3d-manager-v1.52.0`
 **Approval:** operator, 2026-12-22: "go ahead to fix P1 bug"
@@ -220,3 +221,16 @@ A real zombie cannot be made on demand on the hub, so FZ-1 is proved offline onl
   `argocd.bats` fails 47 of 47 under bash 3.2 with the old code too (`declare -A` in `vault.sh`).
 - Full `make test` and `make test-pytest`: no complete result (Luna stopped both). CI on the pushed commit covers them.
 - CHANGELOG line: not added yet; the batch 1 dispatch holds that file.
+
+## Live check FZ-E2 (Claude, 2026-12-22 05:29-05:31 PST)
+
+The operator ran `make hub-deploy REF=96306b67…` and `make refresh-edge CLUSTER_PROVIDER=k3s-hostinger`. After that:
+
+- Public frontend `/` and `/healthz`, Argo CD and Keycloak all answered 200.
+- The frontend log on the hub, from the new script: "healthz reachable" (kubeconfig `hostinger.config`, address 127.0.0.2,
+  context `ubuntu-hostinger`).
+
+**Outage times, corrected:** the alert ran from 2026-12-21 07:36 UTC to 2026-12-22 11:42 UTC (28 h 6 min). The end was the
+restart by hand, not this fix; the deploy came later.
+
+**Not proven live:** that the new loop repairs a frozen connection by itself. Only the offline tests and mutants show it.

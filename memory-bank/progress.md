@@ -1,3 +1,4 @@
+- 2026-12-22 — landed batch 1 (`7b255b6a`) and batch 2a (`018950ad`); P1 frontend fix LIVE-VERIFIED; wrong refresh warning corrected. tax-returns Phase 1a approved, Neon review started. toil: a land hung 30 min on open stdin; run lands with `</dev/null` and a time limit.
 - 2026-12-22 — batch 1 build verified (`4ad6c4e2`), landing refused by scope guard; plan now lists `docs/architecture/webhook-server.md`; goes again as `v152-b1-redact-r6`. Batch 2a sent back to Luna (correction 1: 4 code points, tests 1-14).
 - 2026-12-22 — P1 frontend forward fix landed `5a969f1a` (5 tests, 7 mutants, bash 5 and 3.2). Live check FZ-E2 waits for the hub deploy.
 - 2026-12-22 — operator approved RJ-E1 (batch 1 rev 5); `v152-b1-redact` abandoned, `v152-b1-redact-r5` dispatched. Rule from the operator: questions explain the motivation first.
