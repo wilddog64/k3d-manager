@@ -13,7 +13,7 @@
 
 **Set aside until 2026-12-27 groom**
 
-6. **t-rex** — re-scoped to command center (A2b-4 rev 2 current folder only, then A2c, A2d, v0.0.2; v0.0.3 flow view stub). owner: Claude, by 2026-12-27.
+6. **t-rex** — two parts, operator "yes" 2026-12-22: `t-rex agent` (v0.0.3, v0.0.4) and `t-rex attach` (v0.0.2, v0.0.5) (A2b-4 rev 2 current folder only, then A2c, A2d, v0.0.2; v0.0.3 flow view stub). owner: Claude, by 2026-12-27.
 7. **Groom rows added 12-21/22** in `docs/ideas.md`: Hermes r11 (stop stalled dispatch, night auto-approve after >3 manual approvals), toil 1–5, spec page from Markdown. Toil tally lines in `memory-bank/progress.md` (`toil:`): agent-audit refuses specs/reviews quoting the bad pattern (count 2); review runs started without `--role review` (4 abandoned); Intent approved line must end at the date; zsh word-split loops. owner: Claude, by 2026-12-27.
 8. Carried from the 12-21 handoff (archive file): adversary-checks A1a run (operator, 12-24); DS-E2 second half (Claude, 12-22 — now due); dispatch-spec-from-project-repo SR cards (Claude, 12-27); live checks GC/AQ/PS/B1/TL (operator, 12-27); webhook outage doc m5 outputs (operator, 12-24); triage/groom, Dependabot (Claude, 12-27); Copilot auto review off (operator, 12-28..31).
 
