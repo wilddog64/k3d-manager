@@ -1,3 +1,4 @@
+- 2026-12-22 — Parallels renewal: active subscription not visible in the account; operator goes through Parallels support (owner: operator, confirmation by 2027-01-15).
 - 2026-12-22 — Parallels licence read on the m2: automatic renewal is on, paid period ends 2027-01-31 (2027-02-07 is the end of the grace period, corrected).
 - 2026-12-22 — operator: do not delete the Parallels apps on the m2 now; the subscription check comes first (owner: operator, ask again by 2027-01-24).
 - 2026-12-22 — m2: Parallels stopped and disabled, Multipass removed (operator ran the script; verified). Deleting the Parallels apps waits for the operator.
