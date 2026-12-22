@@ -1,3 +1,4 @@
+- 2026-12-22 — operator approved RJ-E1 (batch 1 rev 5); `v152-b1-redact` abandoned, `v152-b1-redact-r5` dispatched. Rule from the operator: questions explain the motivation first.
 - 2026-12-22 — operator approved SH-E1 and SH-E2 (batch 2a); dispatched to Luna. RJ-E1 (batch 1): operator asked what is hidden and why; open.
 - 2026-12-22 — batch 1 rev 4 NOT READY (Neon); rev 5 additive design written from a tested prototype. Batch 2a rev 3 READY. Both wait for the operator yes on changed intents.
 - 2026-12-22 — batch 1 `v152-b1-redact` checked, not landed: 82,532 of 120,000 made-up lines showed a value that is hidden today. Spec rev 4 written; Neon look started.
