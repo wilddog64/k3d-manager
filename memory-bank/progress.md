@@ -1,3 +1,4 @@
+- 2026-12-22 — operator: retire the four `com.clip.*` servers when t-rex can do their work. Stub `docs/plans/t-rex-v0.0.6-ssh-panes-and-clipboard.md`; 3 entries approved for the m4 (adversary-checks `7b06e38`), 46 start entries open.
 - 2026-12-22 — operator approved 13 start entries for the m4 in `running-programs` (adversary-checks `8f38b04`); run on the m4: 49 start entries open, 40 of them k3d-manager.
 - 2026-12-22 — Ollama removed from the m4 (not used; operator's condition); its approval row dropped (adversary-checks `93818b3`); 62 start entries open.
 - 2026-12-22 — operator approved 9 programs for the m4 in `running-programs` (adversary-checks `05a88e3`); run on the m4: 3 program findings (Playwright test browser, not approved) and 63 start entries open.
