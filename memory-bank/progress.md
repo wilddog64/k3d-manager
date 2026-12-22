@@ -1,3 +1,4 @@
+- 2026-12-22 — operator promoted `4f5f677` to the hub, verified; bug filed: ArgoCD cannot read the private `tw-stock-demo` repo (P2 proposed).
 - 2026-12-22 — operator approved `power-watch` and `repo-sync` for the m2 (security-checks `5ab9adf`); only Parallels remains in the m2 result.
 - 2026-12-22 — plan for the k3d-manager start entries written (security-checks `f52e433`); K3dmPromoteWaiting checked: `4f5f677` waits for the operator's promote.
 - 2026-12-22 — operator approved the 4 `com.clip.*` entries for the m2 (security-checks `c94ddad`); 8 start entries open there (6 Parallels, 2 k3d-manager).
