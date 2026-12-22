@@ -1,6 +1,6 @@
 # adversary-checks v0.2.0, child A1a: the account comes from the data
 
-**Status:** DISPATCHED — 2026-12-20 (Claude)
+**Status:** LANDED — adversary-checks@b794134d (auto: land 2026-12-22; verify pending); 2026-12-20 (Claude)
 **Intent approved:** operator, 2026-12-20
 **Intent approval words:** "Confirm, start A1a (Recommended)" (operator, 2026-12-20, to "A1 is now two specs. The test points are the same words you approved today. A1a (account from the data) carries PN-E2 and PN-E3. A1b (name guard and examples) carries PN-E1. … Do you confirm the intents for A1a and A1b, so Luna starts A1a now?")
 **Priority:** security track
