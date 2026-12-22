@@ -1,3 +1,4 @@
+- 2026-12-22 — batch 1 `v152-b1-redact` checked, not landed: 82,532 of 120,000 made-up lines showed a value that is hidden today. Spec rev 4 written; Neon look started.
 - 2026-12-22 — batch 2a: hung Neon review released (operator "yes": stopped its test program, pid 61777); NOT READY; spec rev 3 written, third look started. P1 fix `v152-pf-shared-writer` with Luna.
 - 2026-12-22 ~04:05 PST — P1 fix spec: Neon READY WITH FIXES, 4 findings taken in (frontend forward now reads `hostinger.config`, checked on m5); Luna `v152-pf-shared-writer` dispatched. claude-settings PR #17 merged, skills live.
 - 2026-12-22 ~03:57 PST — operator "yes to all": FZ-E1 and FZ-E2 intents (P1 frontend forward fix) approved; tw-stock QV-E2 accepted as PASS. P1 dispatch waits only for Neon `review-pf-shared-writer-neon`.
