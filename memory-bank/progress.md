@@ -651,3 +651,4 @@
 - 2026-12-22 toil: dispatch refused the Intent approved line (must end at the date); count 1; ~10 min commit cycle. Idea: a pre-commit check runs spec_intent on changed specs.
 - 2026-12-22 Luna dispatched v152-b1-redact (spec at 3f28d894); QV-E2 result pushed in same commit.
 - 2026-12-22 11:55 UTC P1 PublicEndpointDown frontend.3ai-talk.org (since 12-21 07:36 UTC): hub m5 zombie kubectl forward pid 5332 (127.0.0.2:18082, Hostinger svc/frontend) under frontend-browser-http.sh loop; killed with operator approval, respawned pid 37574, public 200 x3. Bug doc docs/bugs/2026-12-22-hub-frontend-forward-zombie-loop-never-restarts.md (P1 proposed, Waiting on spec); Neon classification review-classify-frontend-zombie-neon.
+- 2026-12-22 05:00 PST handoff written (activeContext START HERE); prior sections archived to memory-bank/archive/activeContext-2026-12-22.md.
