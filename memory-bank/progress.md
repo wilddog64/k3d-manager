@@ -630,3 +630,4 @@
 - 2026-12-21 16:10 agent-page CHANGELOG [Unreleased] fix by Claude (operator B): 49/49, 3 red on old code. Push freeze again for promote.
 - 2026-12-21 16:21 Ideas: agent CLI version drift in machine-check, not mise (operator agreed); IP KVM noted in the same row for groom. Committed, not pushed (freeze for promote of d5a9ac4d).
 - 2026-12-21 16:33 Hub promoted d5a9ac4d (tag hub-promote/20261222T003325Z), operator ran; summary platform-ops ok; Keychain webhook-token unreadable WARN again (known OPEN bug 2026-11-29). Freeze lifted; ideas row pushed.
+- 2026-12-21 16:36 claude-settings PR #16 (show-me: evidence rule, three checkpoints, corrected hub-deploy example) merged 24637f28 by operator; worktree and branch removed.
