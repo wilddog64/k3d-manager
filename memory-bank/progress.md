@@ -1,3 +1,4 @@
+- 2026-12-22 — `adversary-checks` renamed to `security-checks` on GitHub and on m4, m2 and m5; dispatch list and process_size updated.
 - 2026-12-22 — adversary-checks: command and Python package renamed to security-checks (`741ec7d`, 211 tests pass); GitHub repo and folders not renamed yet.
 - 2026-12-22 — operator: rename `adversary-checks` to `security-checks`; plan written, one open question, nothing renamed yet.
 - 2026-12-22 — operator approved 7 programs and 12 start entries for the m2 (adversary-checks `ddfd3d0`); run on the m2: 12 start entries open.

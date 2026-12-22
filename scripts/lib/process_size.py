@@ -10,7 +10,7 @@ import subprocess
 from pathlib import Path
 from urllib.parse import quote
 
-REPOS = ("k3d-manager", "lib-foundation", "t-rex", "adversary-checks", "ai-communication", "tw-stock-demo")
+REPOS = ("k3d-manager", "lib-foundation", "t-rex", "security-checks", "ai-communication", "tw-stock-demo")
 OWNER = "wilddog64"
 
 
