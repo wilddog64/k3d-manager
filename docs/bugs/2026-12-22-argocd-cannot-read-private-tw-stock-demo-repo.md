@@ -61,7 +61,7 @@ The k3d-manager files for the demo stay in git, but nothing installs them.
 The Vault entry `stock-demo/postgres` and the policy prefix can stay; nothing reads them. Remove them only with an own approval.
 Not affected: `trex_projects.py:367` reads namespace `stock-demo` on the KGI VM, not on the hub.
 
-## Files (part A)
+## Files
 
 | File | Change |
 |---|---|
@@ -71,6 +71,8 @@ Not affected: `trex_projects.py:367` reads namespace `stock-demo` on the KGI VM,
 | `scripts/tests/plugins/argocd_tw_stock_demo_appset.bats` | new path |
 | `docs/howto/tw-stock-demo-hub.md` | first lines: removed from the hub on the operator's word, why, and how to install it again (move the file back, add the seed call, give ArgoCD a way to read the private repo) |
 | `CHANGELOG.md` | one line below `[Unreleased]` |
+
+## Test and worker rules
 
 The new test reads every `applicationsets/*.yaml` and refuses `stock-demo` in any of them. Positive control in the same test: a copy of the folder in `$BATS_TEST_TMPDIR`
 with the disabled file added is refused by the same function, and the real folder has more than 0 files.
