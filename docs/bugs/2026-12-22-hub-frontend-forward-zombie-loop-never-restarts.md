@@ -7,6 +7,7 @@
 **Should have been caught by:** none
 **Introducing change reviewed:** unknown
 **Live evidence:** 2026-12-22 · run operator-refresh-edge-0529-pst · env hub-m5 · scenario FZ-E2-public-hosts-200 · commit 96306b67 · proves E2
+**Evidence file:** [`docs/assets/2026-12-22-hub-frontend-forward-live-e2.txt`](../assets/2026-12-22-hub-frontend-forward-live-e2.txt)
 **Fix commit:** `5a969f1a` (branch `k3d-manager-v1.52.0`)
 **Triage:** v1.52.0 (P1, fixed without triage)
 **Branch:** `k3d-manager-v1.52.0`
