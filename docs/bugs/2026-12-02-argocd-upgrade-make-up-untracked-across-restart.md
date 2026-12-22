@@ -1,6 +1,6 @@
 # argocd-upgrade's `make up` is not tracked across a webhook restart
 
-**Status:** OPEN — captured, not triaged
+**Status:** OPEN — captured; triaged 2026-12-20 (carry → v1.52.0)
 **Priority:** P2 (Neon 2026-12-05; was: P3 (proposed; Neon classifies))
 **Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Webhook restart orphans the spawned upgrade and allows overlapping cluster operations; avoidable manually."
 **Triage:** carry → v1.52.0 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next")

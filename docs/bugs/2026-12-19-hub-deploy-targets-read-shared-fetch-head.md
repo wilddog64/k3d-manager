@@ -8,7 +8,7 @@
 **Introduced by:** unknown
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-19
+**Waiting on:** dispatch — since 2026-12-20 (groom: carry → v1.52.0, debt release)
 **Prior art:** `2026-12-19-hub-rollback-fails-when-fetch-head-is-replaced.md` — same cause, other commands; similarity search unavailable in this session
 
 ## Problem

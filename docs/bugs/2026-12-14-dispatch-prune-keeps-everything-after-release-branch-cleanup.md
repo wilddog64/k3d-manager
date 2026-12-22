@@ -8,7 +8,7 @@
 **Introduced by:** pre-existing
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-14
+**Waiting on:** dispatch — since 2026-12-20 (groom: carry → v1.52.0, debt release)
 **Prior art:** `docs/bugs/2026-10-22-codex-dispatch-has-no-prune-for-stale-task-worktrees.md` (by name) — read, different root cause (that one added `prune`; this is its order against post-merge Step 8)
 
 ## Symptom

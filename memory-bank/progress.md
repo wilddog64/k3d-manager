@@ -631,3 +631,4 @@
 - 2026-12-21 16:21 Ideas: agent CLI version drift in machine-check, not mise (operator agreed); IP KVM noted in the same row for groom. Committed, not pushed (freeze for promote of d5a9ac4d).
 - 2026-12-21 16:33 Hub promoted d5a9ac4d (tag hub-promote/20261222T003325Z), operator ran; summary platform-ops ok; Keychain webhook-token unreadable WARN again (known OPEN bug 2026-11-29). Freeze lifted; ideas row pushed.
 - 2026-12-21 16:36 claude-settings PR #16 (show-me: evidence rule, three checkpoints, corrected hub-deploy example) merged 24637f28 by operator; worktree and branch removed.
+- 2026-12-21 16:41 Bug header hygiene (operator asked if dashboard states are right): 16 v1.52.0 docs, "not triaged" Status suffix -> triaged 12-20; 5 "operator decision" -> dispatch (groom decided); 2 missing Waiting on added. Kept operator decision: 12-08 ask filing (policy), Neon-vs-P3 priority disputes 12-15 x2, 12-18; 11-09 test-all (nothing reproduces).

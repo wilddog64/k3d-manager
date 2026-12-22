@@ -1,6 +1,6 @@
 # Hermes cannot send any text message from the hub, and says nothing about it
 
-**Status:** OPEN — captured, not triaged
+**Status:** OPEN — captured; triaged 2026-12-20 (carry → v1.52.0)
 **Priority:** P2 (proposed; Neon classifies)
 **Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Urgent text paging is silently disabled on the hub, though Slack still delivers alerts."
 **Introduced by:** unknown
@@ -8,6 +8,7 @@
 **Introducing change reviewed:** unknown
 **Triage:** carry → v1.52.0 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next")
 **Branch:** `k3d-manager-v1.52.0`
+**Waiting on:** dispatch — since 2026-12-20 (groom: carry → v1.52.0, debt release)
 **Prior art:** `docs/plans/v1.34.0-hermes-sms-pager.md` (grep) — the feature's plan; no bug doc found by slug or keyword; `make find-similar-docs` not run
 
 ## What happened

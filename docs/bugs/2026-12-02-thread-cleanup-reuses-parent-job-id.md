@@ -1,6 +1,6 @@
 # Slack thread `cleanup-stale-sandbox` runs under the parent thread's job id
 
-**Status:** OPEN — captured, not triaged
+**Status:** OPEN — captured; triaged 2026-12-20 (carry → v1.52.0)
 **Priority:** P2 (Neon 2026-12-05; was: P3 (proposed; Neon classifies))
 **Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Overwrites parent job status and mixes ledger attribution; workaround is inspecting raw job logs."
 **Triage:** carry → v1.52.0 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next")

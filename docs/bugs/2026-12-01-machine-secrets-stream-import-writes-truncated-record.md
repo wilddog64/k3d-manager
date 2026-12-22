@@ -1,6 +1,6 @@
 # machine-secrets pull: a dropped ssh stream can write a truncated secret to the Keychain
 
-**Status:** OPEN — captured, not triaged
+**Status:** OPEN — captured; triaged 2026-12-20 (carry → v1.52.0)
 **Priority:** P2 (Neon 2026-12-05; was: P3 (proposed; needs an ssh drop mid-stream at a line position that leaves an even hex length))
 **Triage:** carry → v1.52.0 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next")
 **Branch:** `k3d-manager-v1.52.0`
