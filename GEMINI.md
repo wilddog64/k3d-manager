@@ -31,6 +31,7 @@ Read the full spec and the current memory-bank context before acting. The `## Ac
 <!-- shared:begin intent-approval -->
 Every evidence item carries an operator-facing `intent`, and the spec carries `**Intent approved:**` before dispatch.
 A policy choice in a spec (who may run what, from where, what loss is acceptable, what needs approval) is asked of the operator before the spec is finished: one short question each, code facts with file:line first, then a recommendation; the answer is recorded verbatim. A spec writer that meets one stops and lists it as an open question; it does not guess. [more](docs/process/rules.md#policy-questions)
+Small changes have the operator's standing approval (2026-12-22): Claude writes `**Intent approved:** standing approval, YYYY-MM-DD` only when all four points of the rule hold; in doubt, ask. [more](docs/process/rules.md#standing-approval)
 <!-- shared:end intent-approval -->
 
 ## Test rules

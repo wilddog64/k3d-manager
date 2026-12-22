@@ -225,6 +225,36 @@ The whole ladder (spec, worker, gate rerun, pre-fix red, verifier, blind review,
 
 Kept verbatim in `CLAUDE.md` (shared `intent-approval` block).
 
+<a id="standing-approval"></a>
+### Standing approval for small changes
+
+Operator, 2026-12-22: "I think we can auto approvel small changes to remove my burdon?", then "yes" to "Do you approve this standing approval for
+small changes as a rule in the k3d-manager instructions?"
+
+A change is **small** only when all four points hold:
+
+1. It is code, tests or documents in a branch, and one commit can undo it.
+2. It touches no live system: not the hub, Hostinger, the KGI computer or the operator's Macs.
+3. It contains no new choice about access, secrets, money or data loss.
+4. It repairs a recorded bug, or it is a part of an approved plan.
+
+For a small change Claude approves the intents, starts the worker, verifies and lands it without a card. The spec says
+`**Intent approved:** standing approval, YYYY-MM-DD`, and `**Intent approval words:**` names the four points in one line. It never says "operator".
+Everything else stays: spec, Acceptance, red on pre-fix, verification, review, WIP limit.
+
+Claude still asks before:
+
+- a promote, a merge, a release or a change on a live system; a live evidence item keeps its own approval
+- a deletion of data or apps
+- a new row in the approved programs list of security-checks
+- a change to security or secrets
+- a payment, or a message to a different person
+- a new plan, or a large change to an approved plan
+
+Only Claude, as the coordinator, uses this rule. A worker or reviewer agent never approves its own work with it. In doubt, ask.
+Claude puts open questions together in one card when possible. One short report each day lists each change made under this rule
+(`grep -rl "Intent approved:\*\* standing approval" docs`). The operator ends the rule at any time with "stop".
+
 <a id="policy-questions"></a>
 ### Policy questions before the spec is finished
 

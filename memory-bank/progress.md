@@ -1,3 +1,5 @@
+- 2026-12-22 — operator "yes": standing approval for small changes is a rule (`docs/process/rules.md#standing-approval`), one short report each day.
+- 2026-12-22 — operator "yes": `add-viewer` may replace the Grafana admin password at each run (tw-stock-demo `28acaa0`).
 - 2026-12-22 — tw-stock child T (add-viewer, admin-password) spec rev 1 written, tw-stock-demo `976acc7`; one policy question open. Luna runs `hub-demo-off-luna`.
 - 2026-12-22 — intents TD-E1 and TD-E2 approved; part A of the hub demo removal goes to Luna (`hub-demo-off-luna`).
 - 2026-12-22 — operator approved part A of the hub demo removal; spec written, waits for the intent approval before the dispatch.
