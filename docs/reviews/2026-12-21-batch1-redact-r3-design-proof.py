@@ -32,7 +32,7 @@ for c in ctl: chk(c,scrub(c)==c,"ctl "+c+" -> "+scrub(c))
 for s,inner in [('{"auth": "Bearer secret123"}',"secret123"),(json.dumps("line1\naws_secret_access_key=mysecret123"),"mysecret123"),(json.dumps("l\nclient-key-data: LS0t=="),"LS0t"),('"line one\\nghp_'+'A'*36+'\\nBearer secret123"',"secret123")]:
     o=scrub(s); 
     try: json.loads(o); chk(s,inner not in o,"json leak "+o)
-    except Exception as e: bad.append("json "+o)
+    except Exception: bad.append("json "+o)
 for s in ['<f m="a Bearer abc.def"/>','<f m="a\\nBearer abc.def"/>','<f m="a\\naws_secret_access_key=xx9"/>']:
     o=scrub(s)
     try: ET.fromstring(o); chk(s,"abc.def" not in o and "xx9" not in o,"xml leak "+o)
