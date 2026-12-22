@@ -1,3 +1,4 @@
+- 2026-12-22 — operator approved part A of the hub demo removal; spec written, waits for the intent approval before the dispatch.
 - 2026-12-22 — operator: remove the `tw-stock-demo` copy from the hub, keep the code; removal plan written in the bug doc, nothing removed yet.
 - 2026-12-22 — operator: the hub `tw-stock-demo` copy stays without any key; bug doc updated with the two options that need no key.
 - 2026-12-22 — operator promoted `4f5f677` to the hub, verified; bug filed: ArgoCD cannot read the private `tw-stock-demo` repo (P2 proposed).

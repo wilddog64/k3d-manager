@@ -7,6 +7,9 @@
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown
 **Waiting on:** operator decision — since 2026-12-22
+**Branch:** k3d-manager-v1.52.0
+**Implementer:** Luna (`gpt-6-luna`), part A only; **Verifier:** Claude
+**Approval:** operator, 2026-12-22: "yes", to "Do you want me to start the code change that moves the hub demo files to `disabled` in k3d-manager v1.52.0?"
 **Prior art:** none found by exact slug and text search in `docs/bugs/` and `docs/issues/`; `make find-similar-docs` not available (no embeddings credential in this session)
 
 ## Symptom (m5, 2026-12-22 14:26 PST, read-only)
@@ -55,3 +58,58 @@ The k3d-manager files for the demo stay in git, but nothing installs them.
 
 The Vault entry `stock-demo/postgres` and the policy prefix can stay; nothing reads them. Remove them only with an own approval.
 Not affected: `trex_projects.py:367` reads namespace `stock-demo` on the KGI VM, not on the hub.
+
+## Files (part A)
+
+| File | Change |
+|---|---|
+| `scripts/etc/argocd/applicationsets/tw-stock-demo.yaml` | `git mv` to `scripts/etc/argocd/disabled/tw-stock-demo.yaml`, content unchanged |
+| `scripts/plugins/argocd.sh` | remove lines 1322-1323 (comment and seed call) and nothing else |
+| `scripts/tests/plugins/argocd_tw_stock_demo.bats` | new path in the first test; the bootstrap test becomes `bootstrap does not seed stock-demo and still seeds vectordb before the AppProject`; new test `no ApplicationSet that bootstrap applies installs stock-demo` |
+| `scripts/tests/plugins/argocd_tw_stock_demo_appset.bats` | new path |
+| `docs/howto/tw-stock-demo-hub.md` | first lines: removed from the hub on the operator's word, why, and how to install it again (move the file back, add the seed call, give ArgoCD a way to read the private repo) |
+| `CHANGELOG.md` | one line below `[Unreleased]` |
+
+The new test reads every `applicationsets/*.yaml` and refuses `stock-demo` in any of them. Positive control in the same test: a copy of the folder in `$BATS_TEST_TMPDIR`
+with the disabled file added is refused by the same function, and the real folder has more than 0 files.
+
+Worker rules: no cluster, no `kubectl`, no `make` target that applies anything; no change to `vars.sh`, `platform.yaml.tmpl`, `projects.list` or the files in `scripts/etc/argocd/tw-stock-demo/`.
+
+## Contract readers
+
+Grep `stock-demo` over `bin scripts Makefile .github`, 2026-12-22:
+
+| Reader or writer | Changes |
+|---|---|
+| `argocd.sh:1507`, `argocd.sh:1778`, `k3s-oci.sh:684` (apply every file in the folder) | no code change; they no longer see the file |
+| `argocd.sh:1323` (bootstrap, writer of the Vault entry) | removed |
+| `argocd.sh:813-862` (`_argocd_seed_stock_demo_postgres`, `deploy_tw_stock_demo_prereqs`) | stay, for an install by hand |
+| `platform.yaml.tmpl:30`, `ldap/vars.sh:79` | stay; no effect without the demo |
+| `project-places.list:3`, `projects.list:5`, `process_size.py:13`, `trex_projects.py:367,423` | about the repo and the KGI VM; no change |
+
+## Acceptance
+
+```yaml
+must:
+  - id: M1
+    text: The demo ApplicationSet file is kept, unchanged, in scripts/etc/argocd/disabled/.
+  - id: M2
+    text: After part B, no object of the demo is on the hub and every other Application is Synced and Healthy.
+must_not:
+  - id: N1
+    text: A bootstrap or an apply of all ApplicationSets installs the demo or writes its Vault entry.
+    red_on_prefix: both new or changed tests are red on the old code (the file is in applicationsets/ and the seed call is in the bootstrap)
+evidence:
+  - id: TD-E1
+    proves: [M1, N1]
+    kind: offline
+    how: "both bats files and the other argocd bats files in bash 5 and bash 3.2 on m4; the two tests red on the old code; git shows a 100 percent rename; by Claude"
+    intent: "Claude shows with tests that k3d-manager keeps the demo files but no longer installs the demo on the hub."
+  - id: TD-E2
+    proves: [M2]
+    kind: live
+    how: "after the promote the operator runs part B on m5; Claude reads the hub before and after"
+    intent: "You run the removal on the hub after a backup, and Claude shows that the demo is gone and all other apps are good."
+interface:
+  - "deploy_tw_stock_demo_prereqs --confirm: unchanged"
+```
