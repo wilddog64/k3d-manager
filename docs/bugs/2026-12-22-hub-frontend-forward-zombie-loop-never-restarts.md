@@ -146,7 +146,8 @@ in the template copy (2 red); kubeconfig back to `~/.kube/config` (5 red); `$ADD
 |---|---|
 | `scripts/lib/providers/k3s-hostinger.sh` | the three functions above |
 | `scripts/tests/lib/provider_contract.bats` | five new tests, one grep replaced |
-| `CHANGELOG.md` | one Fixed line under `## [Unreleased]` |
+
+Claude adds the changelog line after landing (batch 1 has that file open now). Do not edit it.
 
 ## Contract readers
 
