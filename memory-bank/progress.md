@@ -1,3 +1,4 @@
+- 2026-12-22 — hub promoted to `6b9cc7ae`; tw-stock-demo removed from the hub, LIVE-VERIFIED. tw-stock child T (`add-viewer`): intents approved, first Luna build refused (made no account on a local Grafana), correction running. Operator: the stock demo keeps its current setup on `kgi-vm`.
 - 2026-12-22 — hub demo removal part A LANDED `5601bcb8` (Luna; TD-E1 passed, Claude); removal script tested and on the m5; promote and removal wait for the operator.
 - 2026-12-22 — operator "yes": standing approval for small changes is a rule (`docs/process/rules.md#standing-approval`), one short report each day.
 - 2026-12-22 — operator "yes": `add-viewer` may replace the Grafana admin password at each run (tw-stock-demo `28acaa0`).

@@ -1,13 +1,14 @@
 # Bug: the hub ArgoCD cannot read `tw-stock-demo` since the repo is private
 
-**Status:** LANDED — part A `5601bcb8`, 2026-12-22 (TD-E1 passed: 18 of 18 in bash 5, the two new tests red on the old code); part B (removal on the hub) waits for the promote and the operator
+**Status:** LIVE-VERIFIED — 2026-12-22: part A `5601bcb8` promoted with `6b9cc7ae`; the operator ran the removal script (part B) on the m5
 **Fix commit:** 5601bcb8
+**Live evidence:** 2026-12-22 · run td-e2-20261222 · env hub-m5 · scenario stock-demo-removed · commit 5601bcb8 · proves E2
+**Live result:** read-only by Claude (TD-E2): no namespace, disk, ApplicationSet, Application or `monitoring` Secret with `stock-demo` in its name; 30 of 30 apps Synced and Healthy; Grafana health `ok`; backup `stock-demo-20261222-152904.dump` on the m5 (75 KB, mode 600)
 **Priority:** P2 (proposed): the demo keeps its last deployed objects, but ArgoCD cannot update or repair them
 **Severity:** Medium
 **Introduced by:** the change of `wilddog64/tw-stock-demo` from public to private (date unknown, before 2026-12-21)
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown
-**Waiting on:** live check — since 2026-12-22
 **Branch:** k3d-manager-v1.52.0
 **Implementer:** Luna (`gpt-6-luna`), part A only; **Verifier:** Claude
 **Intent approved:** operator, 2026-12-22
