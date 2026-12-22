@@ -1,3 +1,4 @@
+- 2026-12-22 — intents TD-E1 and TD-E2 approved; part A of the hub demo removal goes to Luna (`hub-demo-off-luna`).
 - 2026-12-22 — operator approved part A of the hub demo removal; spec written, waits for the intent approval before the dispatch.
 - 2026-12-22 — operator: remove the `tw-stock-demo` copy from the hub, keep the code; removal plan written in the bug doc, nothing removed yet.
 - 2026-12-22 — operator: the hub `tw-stock-demo` copy stays without any key; bug doc updated with the two options that need no key.
