@@ -1,3 +1,4 @@
+- 2026-12-22 — hub demo removal part A LANDED `5601bcb8` (Luna; TD-E1 passed, Claude); removal script tested and on the m5; promote and removal wait for the operator.
 - 2026-12-22 — operator "yes": standing approval for small changes is a rule (`docs/process/rules.md#standing-approval`), one short report each day.
 - 2026-12-22 — operator "yes": `add-viewer` may replace the Grafana admin password at each run (tw-stock-demo `28acaa0`).
 - 2026-12-22 — tw-stock child T (add-viewer, admin-password) spec rev 1 written, tw-stock-demo `976acc7`; one policy question open. Luna runs `hub-demo-off-luna`.

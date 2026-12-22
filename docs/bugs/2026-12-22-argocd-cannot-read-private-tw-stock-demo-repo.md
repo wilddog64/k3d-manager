@@ -1,12 +1,13 @@
 # Bug: the hub ArgoCD cannot read `tw-stock-demo` since the repo is private
 
-**Status:** OPEN — captured 2026-12-22 (Claude), found after the promote of `4f5f677`; not caused by it
+**Status:** LANDED — part A `5601bcb8`, 2026-12-22 (TD-E1 passed: 18 of 18 in bash 5, the two new tests red on the old code); part B (removal on the hub) waits for the promote and the operator
+**Fix commit:** 5601bcb8
 **Priority:** P2 (proposed): the demo keeps its last deployed objects, but ArgoCD cannot update or repair them
 **Severity:** Medium
 **Introduced by:** the change of `wilddog64/tw-stock-demo` from public to private (date unknown, before 2026-12-21)
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-12-22
+**Waiting on:** live check — since 2026-12-22
 **Branch:** k3d-manager-v1.52.0
 **Implementer:** Luna (`gpt-6-luna`), part A only; **Verifier:** Claude
 **Intent approved:** operator, 2026-12-22
@@ -50,6 +51,8 @@ The k3d-manager files for the demo stay in git, but nothing installs them.
 2. Remove the call of `_argocd_seed_stock_demo_postgres` from the bootstrap (`argocd.sh:1322-1323`). The function and `deploy_tw_stock_demo_prereqs` stay.
 3. The two bats files read the new path; the test "bootstrap seeds stock-demo ..." becomes "bootstrap does not seed stock-demo". New test: no file in `applicationsets/` names `stock-demo`.
 4. `docs/howto/tw-stock-demo-hub.md`: "removed from the hub", the reason, and how to install it again.
+
+Part B is one script on the m5: `~/.local/share/k3d-manager/removals-2026-12-22/remove-stock-demo-from-hub.sh` (tested with a fake `kubectl`, 11 cases).
 
 **Part B, live (operator runs, after part A is promoted; otherwise a later apply installs the demo again).**
 
