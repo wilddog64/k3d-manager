@@ -5,7 +5,7 @@
 **Parent:** [`t-rex-v0.0.2-panes.md`](t-rex-v0.0.2-panes.md), part of B2 (copy mode and mouse)
 **Depends on:** the mouse capture of B2. The client turns on no mouse mode today (A2a and A2b-2 forbid it), so this is not possible before B2.
 **Order:** A2c (done) → A2d → scroll back → B2 with this child → v0.0.2 release
-**Open question:** on by default, or a setting that starts off (operator)
+**Decided:** on by default, with a setting that turns it off (operator, 2026-12-23: "yes")
 
 ## What it does
 
@@ -17,6 +17,16 @@ Move the mouse from one pane into another: that pane gets the focus and the keys
 - No change of focus while a mouse button is down (a selection stays in its pane), after the prefix key, while a question is open, in copy mode, or when a pane is zoomed.
 - On a border or the status row, the focus stays.
 - A click selects a pane too (asked 2026-12-21, `t-rex-v0.0.3-leave-tmux.md`).
+
+## Drag stays in one pane
+
+Operator, 2026-12-23: "can we lime mouse drag only happen in pane boundary instead going out of scope? iTerm has this feature I think". The parent's B2 row has it already ("confined to one pane"). Proposed rules for the B2 spec:
+
+- The pane where the button goes down owns the drag until the button is up. The selection never takes text or border characters of another pane.
+- When the mouse leaves the pane, the selection stops at the nearest edge of that pane.
+- Above the top edge or below the bottom edge, the pane scrolls and the selection grows. This needs scroll back.
+- When the button is up, the text is copied, also when the mouse is over another pane. The focus stays in the pane of the drag until the mouse moves into another pane again.
+- With Option held, iTerm2 does its own selection and does not know the panes of t-rex, so it can cross them.
 
 ## Facts to prove first
 
