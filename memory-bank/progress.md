@@ -280,3 +280,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2026-12-23 — Operator merged payment #108 (`66ef09a1`), `order` #115, `basket` #65, `product-catalog` #73. Main CI running; next: Claude reads the new payment image scan, then PT-E3 after the nightly scan. Dependabot auto-merge bug: policy in place, waiting for the first PR that merges by itself.
 - 2026-12-23 — Home network (repo `home-assist`, plan `ac3bfe6`): separate IoT network created by the operator and tested one-way; ready for the garage opener.
 - 2026-12-23 — t-rex CK-E2 passed live (operator): A2c is complete, all three parts live-verified. Operator's prefix is ctrl+a: write test steps with it. Next: A2d (due 12-27).
+- 2026-12-23 — t-rex: operator asked for focus follows mouse (as in iTerm); stub `docs/plans/t-rex-v0.0.2-child-b2m-focus-follows-mouse.md`, part of B2 in v0.0.2. Open question: on by default or a setting that starts off.
