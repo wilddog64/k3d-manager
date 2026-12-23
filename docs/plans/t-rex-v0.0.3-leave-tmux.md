@@ -58,7 +58,7 @@ did not notice that it was on. So the pane gets a yellow border and `COPY MODE  
 - The programs in the other panes keep running. The zoomed pane and, after it, the restored panes get their correct size.
 - The status line shows that a pane is zoomed, so that hidden panes are not forgotten.
 - For the spec (Claude proposes, as in tmux): a move to another pane, a split or a close ends the zoom first. With one pane only, `z` does nothing.
-- Release: v0.0.5 (operator, 2026-12-22, earlier the same day); a move to v0.0.2 is asked.
+- Release: **v0.0.2** (operator, 2026-12-22, "yes"): [`t-rex-v0.0.2-child-a2e-zoom.md`](t-rex-v0.0.2-child-a2e-zoom.md). Windows, scroll back and copy mode stay in v0.0.5.
 
 ## Keys in copy mode (operator, 2026-12-21, while trying the mock-up)
 
