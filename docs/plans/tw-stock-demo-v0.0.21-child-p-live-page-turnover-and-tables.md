@@ -1,6 +1,6 @@
 # tw-stock-demo v0.0.21 child P — turnover, tables, history and pick-a-day on the live page
 
-**Status:** LANDED — tw-stock-demo@5ec016a, 2026-12-20, offline_tested; PT-E2 (live) open. Rev 8, 2026-12-20 (Claude): taps on a phone no longer get lost (F15; same behaviour as approved, so PT-E1 and PT-E2 stay). Rev 7: turnover inside the K-line chart and live. Neon reviews of rev 5 and rev 6 (`docs/reviews/2026-12-20-tw-stock-child-p-rev5-neon.md`, `docs/reviews/2026-12-20-tw-stock-child-p6-q1-neon.md`, both READY WITH FIXES), all findings taken over; intents approved; child Q landed as tw-stock-demo@4913b019
+**Status:** LANDED — tw-stock-demo@5ec016a, 2026-12-20, offline_tested; PT-E2 (live) passed 2026-12-22 (operator on Mac and phone, friend's reply). Rev 8, 2026-12-20 (Claude): taps on a phone no longer get lost (F15; same behaviour as approved, so PT-E1 and PT-E2 stay). Rev 7: turnover inside the K-line chart and live. Neon reviews of rev 5 and rev 6 (`docs/reviews/2026-12-20-tw-stock-child-p-rev5-neon.md`, `docs/reviews/2026-12-20-tw-stock-child-p6-q1-neon.md`, both READY WITH FIXES), all findings taken over; intents approved; child Q landed as tw-stock-demo@4913b019
 **Intent approved:** operator, 2026-12-20
 **Intent approval words:** "yes" (operator, 2026-12-20, to "Do you approve all four checks (QV-E1, QV-E2, PT-E1 and PT-E2) so Luna can start on the live turnover part?")
 **Parent:** `docs/plans/tw-stock-demo-v0.0.21-realtime-intraday-demo.md`; **builds on:** child K (the live page), child N (the views behind tables 3 and 5)
