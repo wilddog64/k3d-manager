@@ -1,6 +1,6 @@
 # t-rex v0.0.2 child A2c-2: a paste is only text (rev 2)
 
-**Status:** LANDED — t-rex `442d51f`, offline tested 2026-12-23 (399 tests, 16 of 17 mutants red, the other one is blocked a second time in `Session::batch`); PS-E2 (operator) open
+**Status:** LANDED — t-rex `442d51f`, offline tested 2026-12-23 (399 tests, 16 of 17 mutants red, the other one is blocked a second time in `Session::batch`); PS-E2 passed live 2026-12-23 (operator, m4: three pasted lines stayed one block at the zsh prompt)
 **Approval:** operator, 2026-12-23: "can you get started to write -trex A2c and have neon/fable review. send asd-ste100 intent back to me after that"
 **Intent approval words:** "yes" (operator, 2026-12-23, to the approval card for t-rex A2c: KY-E1, KY-E2, PS-E1, PS-E2, CK-E1, CK-E2)
 **Intent approved:** operator, 2026-12-23
