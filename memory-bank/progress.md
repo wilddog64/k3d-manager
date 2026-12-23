@@ -1,3 +1,4 @@
+- 2026-12-22 — t-rex zoom (A2e) landed and pushed, t-rex@e0b319e0, under the standing approval (first use; for the daily report); ZM-E2 (operator tries prefix `z`) open. Password manager opens with prefix `f` (operator), v0.0.7 stub.
 - 2026-12-22 — t-rex password manager wish (Option+Command+F, Apple Watch, MFA) recorded as stub `docs/plans/t-rex-v0.0.7-password-manager.md`; three questions open for the operator. Zoom: Luna runs `trex-zoom-luna`.
 - 2026-12-22 — t-rex zoom (prefix `z`) moved from v0.0.5 to v0.0.2 (operator "yes"); spec A2e written under the standing approval, goes to Luna as `trex-zoom-luna`.
 - 2026-12-22 16:29 — tw-stock-demo: demo server on `70d9eac`; child T (AV-E2) and child R (OL-E2) LIVE-VERIFIED with the operator. Left for the v0.0.21 release PR: the friend's test (PT-E2) and the operator's yes. m4: the `kgi-vm` key does not take its passphrase, the m2 key works; a new m4 key is open. t-rex zoom on prefix `z`: release question open.
