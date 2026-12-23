@@ -101,7 +101,7 @@ assert_not_in_args() {
  local v="$1" b
  b=$(printf '%s' "$v" | "$REAL_BASE64" | tr -d '\n')
  local unpadded="${b%%=*}"
- ! tr '\0' '\n' <"$STUB_LOG" | grep -F -e "$v" -e "$b" -e "$unpadded" >/dev/null
+ if tr '\0' '\n' <"$STUB_LOG" | grep -F -e "$v" -e "$b" -e "$unpadded" >/dev/null; then return 1; fi
 }
 hub_seed() { vault_seed_hub_into_context app-context; }
 clear_hub_case() {
