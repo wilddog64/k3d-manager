@@ -5,7 +5,7 @@
 **Introduced by:** payment `61081202` (PR #86, 2026-10-09): it sets `tomcat.version` to 11.0.26 by hand
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** Luna — since 2026-12-23
+**Waiting on:** fix running — since 2026-12-23
 **Intent approval words:** "yes" (operator, 2026-12-23, to the approval card: PT-E1, PT-E2, PT-E3, Luna starts and Claude opens the PR)
 **Intent approved:** operator, 2026-12-23
 **Prior art:** docs/bugs/2026-10-02-payment-image-tomcat-critical-cves-bom-lags.md (exact identifier) — recurrence recorded there; that fix added the overrides, this one removes them; similarity search not run
@@ -35,6 +35,13 @@
 3. `CHANGELOG.md`: one line.
 
 If a test or the build fails with 4.1.4, stop and report the error. Do not choose other versions.
+
+## Files
+
+| File | Change |
+|---|---|
+| `pom.xml` | points 1 and 2 |
+| `CHANGELOG.md` | point 3 |
 
 ## Gate
 
