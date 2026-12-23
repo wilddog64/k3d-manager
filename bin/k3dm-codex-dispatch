@@ -1471,61 +1471,60 @@ PY
   return 1
 }
 
-_dispatch_latest_version_dir() {
-  _run_command --soft --quiet find "$_dispatch_worktree_root" -mindepth 1 -maxdepth 1 -type d -name 'v*' 2>/dev/null |
-    _run_command --soft --quiet sort -V | _run_command --soft --quiet tail -n 1
+_dispatch_task_state() {
+  local task="$1" run="$2" exit_code stall_values
+  if [[ -f "$run/landed" ]]; then
+    printf 'landed\n'
+  elif [[ -f "$run/exit" ]]; then
+    exit_code="$(head -n 1 "$run/exit")"
+    if [[ -f "$run/violation" ]]; then printf 'VIOLATION: agent committed\n'
+    elif [[ "$exit_code" == 0 ]]; then printf 'exited successfully\n'
+    else printf 'exited nonzero (%s)\n' "$exit_code"; fi
+  elif _dispatch_worker_matches_start "$run"; then
+    if stall_values="$(_dispatch_stall_probe "$task" "$run")"; then
+      printf 'stalled (silent %ss, %s procs)\n' "${stall_values%% *}" "${stall_values#* }"
+    else printf 'running\n'; fi
+  elif [[ -s "$run/start" ]]; then
+    printf 'terminated unexpectedly (see %s/supervisor.log)\n' "$run"
+  elif [[ -f "$run/pid" ]] && kill -0 "$(<"$run/pid")" 2>/dev/null; then
+    printf 'starting\n'
+  else printf 'unknown\n'; fi
 }
 
 _dispatch_stalled() {
-  local mode="${1:-}" version task run slug values
+  local mode="${1:-}" version_dir version task run slug values
   [[ -z "$mode" || "$mode" == --live ]] || _dispatch_error 'stalled accepts only --live'
-  version="$(_dispatch_latest_version_dir)" || version=""
-  [[ -n "$version" ]] || return 0
-  for run in "$version"/*.run; do
-    [[ -d "$run" && ! -f "$run/exit" && ! -f "$run/landed" ]] || continue
-    task="${run%.run}"; [[ -d "$task" ]] || continue
-    _dispatch_worker_matches_start "$run" || continue
-    slug="${task##*/}"
-    if [[ "$mode" == --live ]]; then
-      printf '%s\t%s\t%s\t%s\n' "$slug" "${version##*/}" "$run" "$task"
-    elif values="$(_dispatch_stall_probe "$task" "$run")"; then
-      printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$slug" "${version##*/}" "$run" "$task" "${values%% *}" "${values#* }"
-    fi
+  for version_dir in "$_dispatch_worktree_root"/v*; do
+    [[ -d "$version_dir" ]] || continue
+    version="${version_dir##*/}"
+    for run in "$version_dir"/*.run; do
+      [[ -d "$run" && ! -f "$run/exit" && ! -f "$run/landed" ]] || continue
+      task="${run%.run}"; [[ -d "$task" ]] || continue
+      _dispatch_worker_matches_start "$run" || continue
+      slug="${task##*/}"
+      if [[ "$mode" == --live ]]; then
+        printf '%s\t%s\t%s\t%s\n' "$slug" "${version##*/}" "$run" "$task"
+      elif values="$(_dispatch_stall_probe "$task" "$run")"; then
+        printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$slug" "$version" "$run" "$task" "${values%% *}" "${values#* }"
+      fi
+    done
   done
   return 0
 }
 
 _dispatch_status() {
-  local rel version task slug run state spec pid exit_code
+  local rel version task slug run state spec pid exit_code version_dir project_name version_of_release
   local GIT_OPTIONAL_LOCKS=0
   export GIT_OPTIONAL_LOCKS
   rel="$(_dispatch_release_branch)"
-  version="$(_dispatch_latest_version_dir)" || version=""
-  [[ -n "$version" ]] || return 0
-  version="${version##*/}"
+  version="${rel#k3d-manager-}"
+  version_of_release="$version"
   for task in "$_dispatch_worktree_root/$version"/*; do
     [[ -d "$task" && "$task" != *.run ]] || continue
     slug="$(basename "$task")"; run="$task.run"
-    if [[ -f "$run/landed" ]]; then
-      state=landed
-    elif [[ -f "$run/exit" ]]; then
-      exit_code="$(head -n 1 "$run/exit")"
-      if [[ -f "$run/violation" ]]; then state="VIOLATION: agent committed"
-      elif [[ "$exit_code" == 0 ]]; then state="exited successfully"; else state="exited nonzero ($exit_code)"; fi
-    elif _dispatch_worker_matches_start "$run"; then
-      local stall_values
-      if stall_values="$(_dispatch_stall_probe "$task" "$run")"; then
-        state="stalled (silent ${stall_values%% *}s, ${stall_values#* } procs)"
-      else
-        state=running
-      fi
-    elif [[ -s "$run/start" ]]; then
-      state="terminated unexpectedly (see $run/supervisor.log)"
-    elif [[ -f "$run/pid" ]] && kill -0 "$(<"$run/pid")" 2>/dev/null; then
-      state=starting
-    else
-      state=unknown
-    fi
+    [[ ! -s "$run/project" || "$(<"$run/project")" == k3d-manager ]] || continue
+    state="$(_dispatch_task_state "$task" "$run")"
+    state="${state%$'\n'}"
     [[ -z "${1:-}" || "$1" == "$slug" ]] || continue
     echo "task: $slug"; echo "state: $state"; [[ -f "$run/network" ]] && echo "network: yes" || true
     if compgen -G "$run/prompt-[0-9]*.md" >/dev/null; then
@@ -1539,7 +1538,6 @@ _dispatch_status() {
     git -C "$task" status --porcelain || true; git -C "$task" log --oneline "origin/$task_target..HEAD" || true
     if spec="$(_dispatch_task_spec "$task" "$run")"; then _dispatch_scope_verdict "$task" "$spec" "$task_target" 1 || true; else echo "scope: unknown (no recorded spec)"; fi
   done
-  local version_dir project_name
   for version_dir in "$_dispatch_worktree_root"/v*; do
     [[ -d "$version_dir" ]] || continue
     version="${version_dir##*/}"
@@ -1547,15 +1545,28 @@ _dispatch_status() {
       [[ -d "$task" && "$task" != *.run ]] || continue
       slug="${task##*/}"; run="$task.run"
       [[ -z "${1:-}" || "${1:-}" == "$slug" ]] || continue
-      [[ -s "$run/project" ]] || continue
-      project_name="$(<"$run/project")"; [[ "$project_name" != k3d-manager ]] || continue
-      [[ "$version" != "${rel#k3d-manager-}" ]] || continue
-      state=unknown
-      [[ ! -f "$run/landed" ]] || state=landed
-      [[ ! -f "$run/exit" ]] || { exit_code="$(head -n 1 "$run/exit")"; state="exited ($exit_code)"; }
+      project_name="$(cat "$run/project" 2>/dev/null || true)"
+      if [[ -n "$project_name" && "$project_name" != k3d-manager ]]; then
+        if [[ -f "$run/landed" ]]; then state=landed
+        elif [[ -f "$run/exit" ]]; then exit_code="$(head -n 1 "$run/exit")"; state="exited ($exit_code)"
+        else
+          state="$(_dispatch_task_state "$task" "$run")"; state="${state%$'\n'}"
+          if [[ -f "$run/landed" ]]; then state=landed
+          elif [[ -f "$run/exit" ]]; then exit_code="$(head -n 1 "$run/exit")"; state="exited ($exit_code)"
+          elif [[ "$state" == exited* || "$state" == VIOLATION* ]]; then continue; fi
+        fi
+      else
+        [[ "$version" != "$version_of_release" ]] || continue
+        [[ ! -f "$run/exit" && ! -f "$run/landed" ]] || continue
+        state="$(_dispatch_task_state "$task" "$run")"; state="${state%$'\n'}"
+        [[ ! -f "$run/exit" && ! -f "$run/landed" ]] || continue
+        [[ "$state" == running || "$state" == starting || "$state" == stalled* ]] || continue
+      fi
       echo "task: $slug"; echo "state: $state"; [[ -f "$run/network" ]] && echo "network: yes" || true
+      [[ -n "$project_name" && "$project_name" != k3d-manager ]] || echo "version: $version"
       task_target="$(cat "$run/target" 2>/dev/null || true)"; task_repo="$(cat "$run/repo-name" 2>/dev/null || echo k3d-manager)"
-      echo "repo: $task_repo"; echo "project: $project_name"
+      echo "repo: $task_repo"
+      [[ -z "$project_name" || "$project_name" == k3d-manager ]] || echo "project: $project_name"
       git -C "$task" status --porcelain || true
     done
   done
@@ -1957,8 +1968,7 @@ for (version, slug), events in sorted(tasks.items()):
         continue
     project = next((e.get("project") for e in events if e.get("project")), "k3d-manager")
     if sys.argv[3] and project != sys.argv[3]: continue
-    role = starts[0].get("role", "")
-    if sys.argv[6] == "1": role = next((e.get("role") for e in reversed(events) if e.get("event") in ("start", "link") and e.get("role")), "")
+    role = next((e.get("role") for e in reversed(events) if e.get("event") in ("start", "link") and e.get("role")), "")
     age = max(0, int((time.time() - starts[0].get("ts", 0)) // 86400)) if sys.argv[6] != "1" else max(0, int((time.time() - int(starts[0].get("ts") or 0)) // 86400))
     if sys.argv[4] == "1":
         if role != "review": counts[project] += 1

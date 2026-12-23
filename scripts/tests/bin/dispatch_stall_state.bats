@@ -21,6 +21,7 @@ printf '%s %s %s\n' "$TEST_WORKER" 1 worker
 printf '%s %s %s\n' "$((TEST_WORKER + 100000))" "$TEST_WORKER" agy
 printf '300000 1 %s-extra/job\n' "$TEST_WORK"
 if [[ "${TEST_PROCESS_EXACT:-0}" == 1 ]]; then printf '300001 1 %s\n' "$TEST_WORK"; fi
+if [[ "${TEST_OLDER_EXACT:-0}" == 1 ]]; then printf '300002 1 %s/v1.0.0/older\n' "$K3DM_WORKTREE_ROOT"; fi
 for ((i=0; i<${TEST_PROC_COUNT:-0}; i++)); do printf '%s 1 %s/job\n' "$((i+200000))" "$TEST_WORK"; done
 STUB
   # Shape from lsof -Fn -p on M4, agy pid 84968, 2026-11-16.
@@ -113,17 +114,26 @@ snapshot() {
   [[ "$output" == *'state: running'* ]]
 }
 
-@test "E2: live and stalled listings are read-only and restricted to newest version" {
+@test "E2: live and stalled listings are read-only and cover every version folder" {
   local old before
   old="$(($(date +%s)-100))"
   printf 'db=%s steps=1 since=%s\n' "$TEST_DB" "$old" >"$TEST_RUN/stall-watch.state"
   mkdir -p "$K3DM_WORKTREE_ROOT/v1.0.0/older" "$K3DM_WORKTREE_ROOT/v1.0.0/older.run"
   cp "$TEST_RUN/start" "$K3DM_WORKTREE_ROOT/v1.0.0/older.run/start"
+  printf '%s\n' "$TEST_WORKER" >"$K3DM_WORKTREE_ROOT/v1.0.0/older.run/pid"
+  printf 'agy\n' >"$K3DM_WORKTREE_ROOT/v1.0.0/older.run/agent"
+  mkdir -p "$K3DM_WORKTREE_ROOT/v1.0.0/finished" "$K3DM_WORKTREE_ROOT/v1.0.0/finished.run" "$K3DM_WORKTREE_ROOT/v1.0.0/landed" "$K3DM_WORKTREE_ROOT/v1.0.0/landed.run" "$K3DM_WORKTREE_ROOT/v1.0.0/dead" "$K3DM_WORKTREE_ROOT/v1.0.0/dead.run"
+  printf '0\n' >"$K3DM_WORKTREE_ROOT/v1.0.0/finished.run/exit"
+  : >"$K3DM_WORKTREE_ROOT/v1.0.0/landed.run/landed"
+  printf 'pid=99999999\nstarted=1\nprocess_start=unavailable\n' >"$K3DM_WORKTREE_ROOT/v1.0.0/dead.run/start"
+  printf 'db=%s steps=1 since=%s\n' "$TEST_DB" "$old" >"$K3DM_WORKTREE_ROOT/v1.0.0/older.run/stall-watch.state"
+  export TEST_OLDER_EXACT=1
   before="$(snapshot)"
   run "$SCRIPT" stalled --live
-  [ "$status" -eq 0 ]; [[ "$output" == *$'task\tv9.9.9\t'* && "$output" != *older* ]]
+  [ "$status" -eq 0 ]; [[ "$output" == *$'task\tv9.9.9\t'* && "$output" == *$'older\tv1.0.0\t'* ]]
+  [[ "$output" != *finished* && "$output" != *landed* && "$output" != *dead* ]]
   run "$SCRIPT" stalled
-  [ "$status" -eq 0 ]; [[ "$output" == *$'task\tv9.9.9\t'* ]]
+  [ "$status" -eq 0 ]; [[ "$output" == *$'task\tv9.9.9\t'* && "$output" == *$'older\tv1.0.0\t'* ]]
   run "$SCRIPT" status task
   [[ "$output" == *'state: stalled'* ]]
   run "$SCRIPT" open
@@ -290,13 +300,24 @@ PYMUTATE
   [[ "$output" == *'state: running'* ]]
 }
 
-@test "M6: status reports only the newest version directory" {
+@test "M6: status shows the current release and running tasks of other versions" {
   local newrun="$K3DM_WORKTREE_ROOT/v10.0.0/newer.run"
-  mkdir -p "$K3DM_WORKTREE_ROOT/v10.0.0/newer" "$newrun"
+  mkdir -p "$K3DM_WORKTREE_ROOT/v10.0.0/newer" "$newrun" "$K3DM_WORKTREE_ROOT/v10.0.0/fresh" "$K3DM_WORKTREE_ROOT/v10.0.0/fresh.run" "$K3DM_WORKTREE_ROOT/v10.0.0/done" "$K3DM_WORKTREE_ROOT/v10.0.0/done.run" "$K3DM_WORKTREE_ROOT/v1.0.0/old-done" "$K3DM_WORKTREE_ROOT/v1.0.0/old-done.run"
   cp "$TEST_RUN/start" "$newrun/start"
   printf 'agy\n' >"$newrun/agent"
+  printf '%s\n' "$TEST_WORKER" >"$K3DM_WORKTREE_ROOT/v10.0.0/fresh.run/pid"
+  cp "$TEST_RUN/start" "$K3DM_WORKTREE_ROOT/v10.0.0/done.run/start"
+  printf '0\n' >"$K3DM_WORKTREE_ROOT/v10.0.0/done.run/exit"
+  cp "$TEST_RUN/start" "$K3DM_WORKTREE_ROOT/v1.0.0/old-done.run/start"
+  printf '0\n' >"$K3DM_WORKTREE_ROOT/v1.0.0/old-done.run/exit"
   run "$SCRIPT" status
-  [[ "$output" == *'task: newer'* && "$output" != *'task: task'* ]]
+  [ "$(grep -c '^task: task$' <<<"$output")" -eq 1 ]
+  [ "$(grep -c '^task: newer$' <<<"$output")" -eq 1 ]
+  [ "$(awk '$0 == "task: newer" {getline; print; exit}' <<<"$output")" = 'state: running' ]
+  [ "$(awk '$0 == "task: newer" {getline; getline; print; exit}' <<<"$output")" = 'version: v10.0.0' ]
+  [ "$(awk '$0 == "task: fresh" {getline; print; exit}' <<<"$output")" = 'state: starting' ]
+  [[ "$output" == *'task: fresh'* && "$output" == *'state: starting'* ]]
+  [[ "$output" != *'task: done'* && "$output" != *'task: old-done'* ]]
 }
 
 @test "M3: process path boundary excludes lookalikes and accepts the exact path" {

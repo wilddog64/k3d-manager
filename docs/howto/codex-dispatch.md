@@ -317,7 +317,7 @@ For a side-by-side comparison, dispatch the same spec under separate slugs, such
 
 ### Stall watch
 
-A live dispatch may report `stalled`. `K3DM_DISPATCH_STALL_SECONDS` (default 2700) controls the silence threshold, and `K3DM_DISPATCH_STALL_MAX_PROCS` (default 200, provisional) controls the process threshold; zero disables the corresponding check. Install the watcher with `make install-dispatch-stall-watch`. In v1.44.1 it detects stalls and tells the operator; it does not stop anything.
+A live dispatch may report `stalled`. `status` and `stalled` cover running tasks of every version. `K3DM_DISPATCH_STALL_SECONDS` (default 2700) controls the silence threshold, and `K3DM_DISPATCH_STALL_MAX_PROCS` (default 200, provisional) controls the process threshold; zero disables the corresponding check. Install the watcher with `make install-dispatch-stall-watch`. In v1.44.1 it detects stalls and tells the operator; it does not stop anything.
 
 ### Stall diagnose
 

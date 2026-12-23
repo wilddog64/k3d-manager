@@ -8,6 +8,7 @@
 - Start dispatches from a private project repository using `--spec PROJECT:PATH`.
 
 ### Fixed
+- `status`, `stalled` and `open --count` account for running tasks and linked reviews across version folders.
 - The Hostinger frontend forward restarts when it listens but does not answer, and an edge refresh no longer writes ArgoCD and Keycloak forward scripts that exit at start.
 
 ### Security
