@@ -1,13 +1,14 @@
-# t-rex v0.0.2, child S2: scroll back in a shell pane
+# t-rex v0.0.2, child S2b: scroll back in a shell pane
 
-**Status:** SPEC rev 1, 2026-12-23 (Claude), before review.
+**Status:** SPEC rev 2, 2026-12-23 (Claude), after Astra's review of rev 1 (NOT READY, 10 findings, all taken in; server part split off as S2a). Before review 2.
 **Operator, 2026-12-23:** "I just want to be able to scroll up as right now it is hard to use mouse whell or anything"
 **Operator, 2026-12-23:** "I wonder can we do a nature scroll without ctrl+a ]. only keyboard operation has to" (the wheel works directly; only the keyboard way starts with the prefix)
 **Parent:** [`t-rex-v0.0.2-child-s-scroll.md`](t-rex-v0.0.2-child-s-scroll.md)
+**Depends on:** [S2a](t-rex-v0.0.2-child-s2a-scroll-server.md) landed
 **Fixes:** docs/bugs/2026-12-23-trex-mouse-wheel-walks-the-shell-history.md
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project t-rex --branch v0.0.2`; **Verifier:** Claude
-**Risk:** medium (new protocol message; the client captures the mouse in shell panes)
+**Risk:** medium (the client captures the mouse in shell panes)
 
 ## Goal
 
@@ -15,93 +16,85 @@ In `t-rex attach`, the wheel over the focused shell pane shows its older lines a
 
 ## Facts (t-rex at `06092aa`)
 
-- The server keeps 2,000 old lines for each pane (`src/server/pty.rs:79`, `new_parser` in `src/server/session.rs`). No message reads them.
-- `capture()` (`src/server/session.rs:2001`) reads `screen.cell(y, x)` under the parser lock. `cell` follows the parser's scroll position, so a position that stays set would change what every reader gets.
-- vt100 0.18.1, measured 2026-12-23 on the m4 with a test program (5 rows, capacity 2,000, 100 lines): `set_scrollback(10)` shows `line86` at the top; a too large value stops at the oldest line; the alternate
-  screen has no old lines (`scrollback_len` 0, the position stays 0); `set_size` sets the position to 0.
-- An unknown message gets `{"t":"error","msg":"unknown message"}` with no `re` (`src/server/session.rs:1827`). A server that runs already stays old until the operator restarts it.
-- `modes` is built in `src/server/session.rs:2013-2036` and has no field for the alternate screen. The client ignores fields that it does not know (`src/client/screen.rs`).
-- S1: `Session::batch` drops a mouse event when the focused pane's `mouse_mode` is `none`; `Session::wants_mouse()` (`src/client/session.rs:1098`) controls the capture.
-- In `less` or `vim` without mouse support, the terminal can turn the wheel into arrow keys today. With the mouse captured, the terminal stops doing that.
+- `Session::batch` drops a mouse event when the focused pane's `mouse_mode` is `none`, before it checks the position (`src/client/session.rs:711-740`). `wants_mouse()` (`:1098`) controls the capture in `attach.rs:463-475`.
+- crossterm's `EnableMouseCapture` also turns on 1002 and 1003, so each move is an event. `DisableMouseCapture` turns all of them off.
+- crossterm 0.29 gives a lone `ESC` when a read ends with that byte; the rest of a mouse report then arrives as normal characters, for example `[<64;2;2M` (`src/event/source/unix/mio.rs:96-102`, `sys/unix/parse.rs:34-42`). Over ssh a split read is possible.
+- `Settings` is written out in full in `src/settings.rs:352-362` and `src/client/session.rs:1577-1594`.
 
 ## Change
 
-1. **Server, `modes.alternate_screen`** (bool) in `screen` and `rows`. A server that sends it also knows `history`. A client that does not get it treats the server as old.
-2. **Server, new request** `{"t":"history","pane":P,"from_bottom":N,"len_seen":L}`. `L` is optional. In one hold of the parser lock: read `len`; if `L` is given and `len > L`, add `len - L` to `N`, so that the same lines stay in
-   view while output arrives; `set_scrollback(N)`; copy the cells; `set_scrollback(0)`. The position is 0 again before the lock is released, on every path. The request does not change `generation`, `PaneSent` or `Base`.
-   Reply: one or more frames `{"t":"history","pane","part","last","from_bottom","len","rows"}`, split as `screen` frames are; `from_bottom` is the position really used. Errors as for `snapshot`, with `"re":"history"`.
-3. **Client state:** for each pane an optional view: wanted position, shown position, `len`, rows, and whether a request is open. At most one request is open for each pane; more wheel turns only change the wanted position, and the next request goes out when the reply is there.
-   `screen` and `rows` frames still update the live cells. A reply for a pane with no view is dropped.
-4. **Wheel, focused pane, `mouse_mode` `none`, new server:**
-   - Not in the alternate screen: one wheel step is 3 lines. Up opens the view or moves it up; down moves it down; position 0 closes the view. Up with `len` 0 does nothing.
-   - In the alternate screen: one step sends 3 Up or Down arrow keys, in the pane's cursor key mode. This is what the terminal does today for `less` and `vim`.
-   - Clicks, drags and moves are dropped. A program that asks for the mouse gets it as in S1.
-5. **Keys:** `prefix` + `PgUp` opens the view one page up (inside height minus 1); in the alternate screen it does nothing. While the view is open: `PgUp` and `PgDn` move a page; `Esc` closes the view and is not sent; any other key that goes to the pane, and a paste, closes the view first and is then sent.
-   t-rex's own keys keep the view. A pane without focus keeps its view.
-6. **The view closes by itself** when the pane's size changes, the pane goes to the alternate screen, its program asks for the mouse, the pane ends, or an error with `re` `history` arrives.
-7. **Drawing:** an open view draws its rows and no cursor. The status row shows `scrolled <shown> of <len>` for the focused pane, before the notice.
-8. **Capture:** `wants_mouse()` is also true if the server is new and the setting `wheel_in_shell_panes` is `true`. With an old server or the setting `false`, a shell pane behaves as in S1: no capture, the terminal's own selection works. The keyboard way works in both settings, and with an old server it shows the notice `scroll back needs a new t-rex server`.
-9. **Setting** `wheel_in_shell_panes`, bool, default `true`, read as `ask_before_close` is.
-10. **Docs:** `README.md` (keys, setting, Option or Shift to select text), `docs/ui-protocol.md` (request, reply, new field), `CHANGELOG.md` one line.
+1. **Old or new server:** the client keeps `features` from the greeting. Without `scroll`, no `scroll_*` message is ever sent.
+2. **One view at a time,** with: pane, view number (each open takes a new one), shown position, wanted position, `len`, rows, the parts so far, and the time of the open request. A frame whose `view` is not the current one is dropped.
+   One request is open at a time; more steps change the wanted position, and the next request goes out after the reply. `screen` and `rows` frames still update the live cells.
+3. **A request without its last part after 2 seconds** closes the view, sends `scroll_close` and shows the notice `scroll back: no answer`. The main loop checks this in each turn, also when nothing arrives.
+4. **Order of rules for a wheel event:** (a) question open, session ended, or later events of the batch dropped: drop. (b) Outside the inside rectangle of the focused pane: drop. (c) A view of this pane is open: move the view, 3 lines for each step; at position 0 it closes. (d) The program asks for the mouse: as in S1.
+   (e) Else send `scroll_open` with `wheel`; the server decides. Steps that follow each other in one batch are added, at most 20. `scroll_end` drops the view with no notice.
+   Other mouse events in a pane whose program does not ask, or that has a view open: dropped.
+5. **Keys:** `prefix` + `PgUp` opens the view one page up without `wheel` (page = inside height minus 1, at least 1). On `scroll_end` it shows the notice `no older lines here`; on an old server the notice `scroll back needs a new t-rex server`. While the focused pane has the view:
+   `PgUp` and `PgDn` move a page, `prefix` + `PgUp` too; `Esc` closes it and is not sent; any other key for the pane, and a paste, closes it first and is then sent. t-rex's own keys and a question leave it open.
+6. **The view closes, with `scroll_close`,** when its pane changes size (also by zoom or a split), its pane ends, or a view opens in another pane. A focus change leaves it open.
+7. **Drawing:** the view's rows in place of the live cells, also when the pane has no focus, and no cursor of either kind (terminal cursor, reversed cell). The status row shows `scrolled <shown> of <len>` for the focused pane, before the notice.
+8. **Capture has three states:** off; wheel (`ESC[?1000h ESC[?1006h` only, so no move events); full, as in S1. Full if the focused program asks and it has no view. Wheel if the pane has a view, or if the server is new and the setting is on. Else off, also while a question is open. A change goes through off.
+9. **Setting** `wheel_in_shell_panes`, bool, default `true`, read as `ask_before_close` is. With `false`, a shell pane has no capture while no view is open, and the keyboard way still works.
+10. **Broken mouse reports:** while capture is not off, if a batch is one `ESC` and nothing else, and the next batch comes within 100 ms and is exactly `[<`, three numbers with `;`, and `M` or `m`, that second batch is dropped. The `ESC` keeps its effect. A pasted text and any other key sequence are not touched.
+11. **Docs:** `README.md` (keys, setting, Option or Shift to select), `docs/ui-protocol.md` (what the client sends), `CHANGELOG.md` one line.
 
 ## Tests (each by this name)
 
-Server, `src/server/session.rs`:
-1. `history_returns_older_rows_and_leaves_the_live_screen`: 100 lines; `from_bottom` 10 gives the exact rows; after it `screen().scrollback()` is 0, and a `snapshot` equals the one before.
-2. `history_clamps_and_reports`: a too large position gives the oldest lines, the real position and `len`; the alternate screen gives `len` 0.
-3. `history_keeps_the_place_while_output_arrives`: ask, add 3 lines, ask again with `len_seen`: the same top row.
-4. `history_errors`: unknown pane, ended pane, missing or negative `from_bottom`; the connection lives on.
-5. `history_does_not_disturb_the_push`: a subscriber, a `history` request, then output: the next `rows` frame has only the changed live rows.
-6. `modes_carry_alternate_screen`: false, true after `ESC[?1049h`, false after `ESC[?1049l`, and a frame is pushed when only this changes.
+`src/client/session.rs`:
+1. `wheel_scrolls_a_shell_pane`: open, reply, up, down to 0, closed; no `input` message at any time.
+2. `wheel_rules_in_order`: a table for part 4: question, on the frame, other pane, status row, view open, program with mouse (also with a view open), shell.
+3. `one_scroll_request_at_a_time`: 20 steps before the reply; one request, then one with the last wanted position.
+4. `an_old_reply_never_enters_a_new_view`: open, `Esc`, open again, then the first reply in two parts and its `scroll_end`: nothing changes; the right reply works.
+5. `no_answer_closes_the_view`: no reply, and a first part only: after 2 seconds closed, notice, `scroll_close`; the next wheel works. The clock is passed in, no sleep.
+6. `output_does_not_move_the_view`.
+7. `a_key_closes_the_view_and_is_sent`: a letter, a paste, `Esc`, `PgUp`, `PgDn`, a t-rex key, a question and its answer, and prefix, wheel, command in one batch.
+8. `the_view_closes_with_its_pane_and_size`: zoom, split, terminal resize, pane exit, a view in another pane; a focus change keeps it; a pane with one row pages by 1.
+9. `old_server_gets_no_scroll_message`: also before the first `screen` frame and right after a new pane; the notice for `prefix` + `PgUp`; capture state off.
+10. `wheel_setting_off`: capture off in a shell pane; keyboard way works; a program that asks gets full.
+11. `broken_mouse_reports_are_dropped`: the split `ESC` and rest; not dropped: after 100 ms, a different text, a paste, capture off.
 
-Client, `src/client/session.rs`:
-7. `wheel_scrolls_a_shell_pane`: up, reply, down to 0; three lines for each step; no `input` is sent.
-8. `one_history_request_at_a_time`: 20 steps before the reply send one request; the reply sends one more, with the last wanted position.
-9. `output_does_not_move_the_view`: a `rows` frame while the view is open: the view's rows stay, and after closing the live rows are the new ones.
-10. `a_key_closes_the_view_and_is_sent`: a letter, a paste, `Esc` (not sent), `PgUp` and `PgDn` (not sent), a t-rex key (view stays).
-11. `the_view_closes_by_itself`: a table with each case of part 6; a late reply is dropped.
-12. `wheel_in_the_alternate_screen_sends_arrows`: both cursor key modes; no `history` request.
-13. `old_server_behaves_as_before`: no `alternate_screen` field: `wants_mouse` false, no `history` request, `prefix` + `PgUp` shows the notice.
-14. `wheel_setting_off`: no capture in a shell pane; `prefix` + `PgUp` works; a program that asks still gets the mouse.
-15. `clicks_in_a_shell_pane_send_nothing`: press, drag, release, move.
+12. `settings_wheel_in_shell_panes` (`src/settings.rs`). 13. `draw_scrolled_pane` (`src/client/widget.rs`): focused and not: rows, status text, no terminal cursor, no reversed cell.
 
-Others: 16. `settings_wheel_in_shell_panes` (`src/settings.rs`): default, `false`, wrong type gives the notice. 17. `draw_scrolled_pane` (`src/client/widget.rs`): the view's rows, no cursor, the status text.
+`tests/attach.rs` (real program in a PTY; the capture codes that reach the outer terminal are asserted, not only the state):
+14. `wheel_shows_older_lines_in_a_shell_pane`: 200 numbered lines; the wheel shows a line that was gone; the next key shows the newest line and reaches the program; only 1000 and 1006 were turned on.
+15. `no_capture_with_an_old_server_or_setting_off`: a stub server without `features`, and the setting `false`: no capture code until a program asks.
+16. `split_mouse_report_does_not_type`: `ESC`, a flush, then `[<64;2;2M`: the shell gets no `[<`.
+17. `less_still_scrolls`: a small test program in the alternate screen gets arrow keys; after it ends the wheel sends nothing to the shell.
 
-End to end, `tests/attach.rs`: 18. `wheel_shows_older_lines_in_a_shell_pane`: a pane prints 200 numbered lines; wheel events show a line that was gone; a key brings the newest line back and reaches the program.
-
-**Red on pre-fix:** all but 13 and 15, which guard today's behaviour; the breakages below make those red.
+**Red on pre-fix:** all; in 9, 10 and 15 the parts about no capture guard today's behaviour, and M7 and M8 make them red.
 
 ## Mutants (Claude, one at a time)
 
-M1 no reset to 0 → 1, 5. M2 no clamp report → 2. M3 `len_seen` ignored → 3. M4 a request for each step → 8. M5 `rows` frames replace the view → 9. M6 `Esc` is sent → 10. M7 a key does not close the view → 10, 18. M8 each case of part 6 removed → 11.
-M9 no arrows in the alternate screen → 12. M10 the old-server check removed → 13. M11 the setting ignored → 14. M12 clicks sent to a shell → 15. M13 the cursor drawn in the view → 17. M14 `alternate_screen` left out of the change check → 6.
+M1 a request for each step → 3. M2 the view number not checked → 4. M3 no time limit → 5. M4 `rows` frames replace the view → 6. M5 `Esc` is sent → 7. M6 a key does not close the view → 7, 14. M7 `features` not checked → 9, 15. M8 the setting ignored → 10, 15. M9 position check after the mouse check → 2. M10 the wheel sent as `input` arrows by the client → 1, 17.
+M11 each cursor kind drawn → 13. M12 full capture in a shell pane → 14. M13 no filter for broken reports → 11, 16. M14 the filter without its time limit → 11. M15 each case of part 6 removed → 8.
 
 ## Files
 
 | File | Change |
 |---|---|
-| `src/server/session.rs` | parts 1, 2; tests 1 to 6 |
-| `src/client/screen.rs`, `src/client/session.rs`, `src/client/keys.rs` | parts 3 to 6, 8; tests 7 to 15 |
-| `src/client/widget.rs` | part 7; test 17 |
-| `src/client/attach.rs` | only if the setting must be passed on |
-| `src/settings.rs` | part 9; test 16 |
-| `tests/attach.rs` | test 18; existing tests that expect no capture in a shell pane |
-| `README.md`, `docs/ui-protocol.md`, `CHANGELOG.md` | part 10 |
+| `src/client/session.rs`, `src/client/keys.rs`, `src/client/screen.rs` | parts 1 to 6, 8, 10; tests 1 to 11 |
+| `src/client/attach.rs`, `src/client/terminal.rs` | parts 1, 3, 8, 10 |
+| `src/client/widget.rs` | part 7; test 13 |
+| `src/settings.rs` | part 9; test 12; the full `Settings` value in `bad_values_keep_the_others` |
+| `src/wire.rs` | the client keeps `features` |
+| `tests/attach.rs` | tests 14 to 17; the two tests named below |
+| `README.md`, `docs/ui-protocol.md`, `CHANGELOG.md` | part 11 |
 
-Landed tests that change, because a shell pane now captures the mouse: `mouse_reaches_a_program_that_asks` (capture before the program asks) and `no_mouse_bytes_without_a_request` (still no `input`). Name any other one in the report; do not weaken it.
+Landed tests that change, because a shell pane now captures the wheel: `mouse_reaches_a_program_that_asks` and `terminal_gets_its_mouse_back` (their helper `enable_capture` waits for the first capture). Set the start state with `wheel_in_shell_panes` `false` there and keep every assertion.
+Name any other changed test in the report; do not weaken it.
 
 ## Contract readers
 
-- `modes`: writer `src/server/session.rs:2013-2036`; readers `src/client/screen.rs` and the server's own change check in `rows_step` (`src/server/session.rs`).
-- `history`: new; writer and reader are the server and the client of this child. Only the attached client, over the same socket with the same user check, can ask. The rule that agents' screen reads return the visible screen only stays: those reads must not use `history`.
+- `scroll_*` and `features`: writer S2a; first reader is this child.
 - `wheel_in_shell_panes`: writer the operator's settings file; reader `src/settings.rs`.
+- The outer terminal's mouse modes: writers `attach.rs` and `terminal::restore()`, which already turns all of them off.
 
 ## What NOT to do
 
-- No copy mode, no search, no clipboard, no focus by mouse, no change of the 2,000 lines. No protocol version change, no new dependency, no `unsafe`.
-- Do not leave the parser's scroll position set after a request.
-- Do not write `claude` or `Command` in a file under `src/`, also not in a comment.
-- Do not touch the running t-rex server of the operator. Tests use their own socket folder.
+- No copy mode, no search, no clipboard, no focus by mouse, no server change, no new dependency, no `unsafe`.
+- The client never makes arrow keys from the wheel; only the server knows the pane's state at that moment.
+- Do not write `claude` or `Command` in a file under `src/`. Do not touch the operator's running server. Tests use their own socket folder.
 
 ## Acceptance
 
@@ -113,14 +106,12 @@ must:
     text: The next key for the pane goes back to the newest line and reaches the program.
 must_not:
   - id: SB-N1
-    text: Looking at older lines changes the live screen that the server keeps or pushes.
+    text: A whole mouse report, or one that is split after its first byte, types text into a shell.
   - id: SB-N2
-    text: The wheel sends bytes to a program in a shell pane that is not in the alternate screen.
-  - id: SB-N3
-    text: With an old server or the setting off, t-rex captures the mouse in a shell pane.
+    text: With an old server, or with the setting off and no view open, t-rex captures the mouse in a shell pane.
 evidence:
   - id: SB-E1
-    proves: [SB-M1, SB-M2, SB-N1, SB-N2, SB-N3]
+    proves: [SB-M1, SB-M2, SB-N1, SB-N2]
     mode: offline
     intent: The computer runs t-rex with a pane that prints 200 numbered lines. The tests turn the wheel and see lines that were gone. New output does not move the view. The next key shows the newest line again and reaches the program. The wheel never types into the shell. With an old server, or with the setting off, the mouse works in a shell pane as it does today.
     command: cargo test --locked
@@ -133,10 +124,9 @@ interface:
   - "t-rex-ui protocol, version 1, between an old and a new client and server"
 ```
 
-`SB-N2` and `SB-N3` hold on pre-fix; M10, M11 and M12 prove their tests. `SB-N1` is new behaviour; M1 proves it.
-
 ## Known limits
 
-- When a pane already has 2,000 old lines, new output moves the view, because the oldest lines go away.
+- The view is a copy from the moment it opened. New output shows after the view closes.
 - A plain drag no longer selects text in a shell pane; Option (iTerm2) or Shift (most others) does, until copy mode (B2).
-- Only the focused pane scrolls. Old lines keep the line breaks of the width that they were printed with.
+- Only one pane shows older lines at a time. Old lines keep the line breaks of the width that they were printed with.
+- A mouse report that is split at a later byte is put together by crossterm. If the `ESC` and the rest are more than 100 ms apart, the rest reaches the pane as text. S1 has this limit today for programs that ask for the mouse.
