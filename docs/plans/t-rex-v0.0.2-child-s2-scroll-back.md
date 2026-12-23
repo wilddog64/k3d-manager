@@ -1,6 +1,8 @@
 # t-rex v0.0.2, child S2b: scroll back in a shell pane
 
-**Status:** SPEC rev 4, 2026-12-23 (Claude), after three reviews by Astra (the last with 7 small findings for this part, all taken in). Ready for the operator's approval.
+**Status:** SPEC rev 4, 2026-12-23 (Claude), after three reviews by Astra (the last with 7 small findings for this part, all taken in). Approved.
+**Intent approval words:** "yes" (operator, 2026-12-23, to "Do you approve the build of the two scroll parts, with these tests and limits?"; SB-E1, SB-E2; the operator chooses the time of the server restart for SB-E2)
+**Intent approved:** operator, 2026-12-23
 **Operator, 2026-12-23:** "I just want to be able to scroll up as right now it is hard to use mouse whell or anything"
 **Operator, 2026-12-23:** "I wonder can we do a nature scroll without ctrl+a ]. only keyboard operation has to" (the wheel works directly; only the keyboard way starts with the prefix)
 **Parent:** [`t-rex-v0.0.2-child-s-scroll.md`](t-rex-v0.0.2-child-s-scroll.md)
@@ -124,7 +126,7 @@ interface:
   - "t-rex-ui protocol, version 1, between an old and a new client and server"
 ```
 
-## Known limits (proposed, the operator decides with the intents)
+## Known limits (accepted by the operator, 2026-12-23)
 
 - The view is a copy from the moment it opened. New output shows after the view closes.
 - A plain drag no longer selects text in a shell pane; Option (iTerm2) or Shift (most others) does, until copy mode (B2).

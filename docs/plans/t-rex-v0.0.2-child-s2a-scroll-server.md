@@ -1,6 +1,8 @@
 # t-rex v0.0.2, child S2a: the server gives older lines from a frozen copy
 
-**Status:** SPEC rev 4, 2026-12-23 (Claude), after three reviews by Astra (10, 13 and 3 findings for this part, all taken in; the last ones small). Ready for the operator's approval.
+**Status:** SPEC rev 4, 2026-12-23 (Claude), after three reviews by Astra (10, 13 and 3 findings for this part, all taken in; the last ones small). Approved.
+**Intent approval words:** "yes" (operator, 2026-12-23, to "Do you approve the build of the two scroll parts, with these tests and limits?"; SS-E1)
+**Intent approved:** operator, 2026-12-23
 **Operator, 2026-12-23:** "I just want to be able to scroll up as right now it is hard to use mouse whell or anything"
 **Parent:** [`t-rex-v0.0.2-child-s-scroll.md`](t-rex-v0.0.2-child-s-scroll.md); the client is [S2b](t-rex-v0.0.2-child-s2-scroll-back.md)
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`
@@ -100,6 +102,6 @@ interface:
   - "t-rex-ui protocol, version 1"
 ```
 
-## Known limits (proposed, the operator decides with the intents)
+## Known limits (accepted by the operator, 2026-12-23)
 
 - Arrow keys that are queued just before a full-screen program ends can reach the shell. They only show an old command line; nothing runs without Enter. iTerm2 does the same today. A program that ends without leaving the alternate screen has the same effect until the screen is reset.
