@@ -9,7 +9,7 @@
 **Introduced by:** the change of `wilddog64/tw-stock-demo` from public to private (date unknown, before 2026-12-21)
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown
-**Branch:** k3d-manager-v1.52.0
+**Branch:** k3d-manager-v1.51.1
 **Implementer:** Luna (`gpt-6-luna`), part A only; **Verifier:** Claude
 **Intent approved:** operator, 2026-12-22
 **Intent approval words:** "yes", to "Do you approve check 1 and check 2 for the removal of tw-stock-demo from the hub?" (TD-E1, TD-E2)

@@ -5,7 +5,7 @@
 **Intent approval words:** "Approve both (Recommended)" (question card with SR-E1 and SR-E2 copied word for word from this spec, 2026-12-21)
 **Parent:** [`v1.45.0-multi-project-records.md`](v1.45.0-multi-project-records.md) (milestone 4, point 3 "Dispatch": the spec is read and gated in the project repository)
 **Operator request:** "then move them to tw-stock-demo repo" (2026-12-20, about the tw-stock documents in this public repository)
-**Branch:** `k3d-manager-v1.52.0`; start only after `fix-dispatch-ignore-rules-luna` has landed (same file)
+**Branch:** `k3d-manager-v1.52.0`, ships in v1.51.1; start only after `fix-dispatch-ignore-rules-luna` has landed (same file)
 **Worker:** Luna (`gpt-6-luna`); **Verifier:** Claude
 **Risk:** medium: every dispatch goes through this script; a k3d-manager dispatch must not change
 

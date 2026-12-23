@@ -2,8 +2,8 @@
 
 **Status:** OPEN — captured; triaged 2026-12-20 (carry → v1.52.0)
 **Priority:** P2 (Neon 2026-12-05; was: P2 (proposed; Argon classifies) — degraded with a workaround: Plans and 20 other panels show No data until the viewer pi)
-**Triage:** carry → v1.52.0 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next")
-**Branch:** `k3d-manager-v1.52.0`
+**Triage:** carry → v1.51.1 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next") (was v1.52.0; bug batches go in a patch release, operator, 2026-12-23)
+**Branch:** `k3d-manager-v1.51.1`
 **Classified:** P2 by Fable (blind, doc only; agy sign-in expired), 2026-11-29 — read-only observability view with a one-click workaround (pick All); no outage, data loss or security exposure.
 **Introduced by:** `61256041` (v1.43.6, 2026-10-25) saved `current` = `v1.43.6` for the `release` variable; exposed once v1.43.6 left the variable's options
 **Should have been caught by:** unknown

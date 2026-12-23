@@ -5,7 +5,7 @@
 **Introduced by:** agy release with `agy usage` (1.6.1 has it; first version unknown); the panel text was true when it landed in v1.47.0
 **Should have been caught by:** none
 **Introducing change reviewed:** unknown
-**Triage:** v1.52.0 — operator, 2026-12-21: "v1.52.0, as a bug (Recommended)"
+**Triage:** v1.51.1 — operator, 2026-12-21: "v1.52.0, as a bug (Recommended)" (was v1.52.0; bug batches go in a patch release, operator, 2026-12-23)
 **Waiting on:** live check — since 2026-12-21
 **Intent approved:** operator, 2026-12-21
 **Intent approval words:** "Approve both (Recommended)" (question card with AQ-E1 and AQ-E2, 2026-12-21)

@@ -11,7 +11,7 @@
 **Intent approved:** operator, 2026-12-21
 **Intent approval words:** "Approve both (Recommended)" (question card with HB-E1 and HB-E2, 2026-12-21)
 **Parent:** `docs/plans/process-size-check.md` (its land is refused by this bug)
-**Branch:** `k3d-manager-v1.52.0`
+**Branch:** `k3d-manager-v1.51.1`
 **Prior art:** docs/bugs/2026-12-01-cleanup-stale-sandbox-empty-array-unbound-under-bash-3-2.md (same class, other script; found by filename search) — new file; `make find-similar-docs` not run (Keychain locked)
 **Found by:** Claude, landing `process-size-luna` on m4 (2026-12-21)
 

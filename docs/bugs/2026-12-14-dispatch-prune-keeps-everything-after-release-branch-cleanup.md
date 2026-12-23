@@ -3,8 +3,8 @@
 **Status:** OPEN — captured 2026-12-14, not triaged
 **Priority:** P2 (proposed by Claude 2026-12-14 ~20:45 PST, was P3: `start` also breaks, see second symptom; workaround: abandon or close the stale row by hand)
 **Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Blocks all new dispatches and breaks prune after release-branch deletion; manual abandon works around it."
-**Triage:** carry → v1.52.0 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next")
-**Branch:** `k3d-manager-v1.52.0`
+**Triage:** carry → v1.51.1 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next") (was v1.52.0; bug batches go in a patch release, operator, 2026-12-23)
+**Branch:** `k3d-manager-v1.51.1`
 **Introduced by:** pre-existing
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown

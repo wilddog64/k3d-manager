@@ -3,8 +3,8 @@
 **Status:** OPEN — captured; triaged 2026-12-20 (carry → v1.52.0)
 **Priority:** P2 (Neon classified P2 on 2026-12-20, higher than the P3 proposed; the higher stands until the operator decides)
 **Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — differs from P3: "Unbounded wait after timeout can hang webhook job threads and leak child processes; workaround is restart."
-**Triage:** carry → v1.52.0 — Neon classified P2 and the higher priority stands until the operator decides (groom 2026-12-20, debt release)
-**Branch:** `k3d-manager-v1.52.0`
+**Triage:** carry → v1.51.1 — Neon classified P2 and the higher priority stands until the operator decides (groom 2026-12-20, debt release) (was v1.52.0; bug batches go in a patch release, operator, 2026-12-23)
+**Branch:** `k3d-manager-v1.51.1`
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown

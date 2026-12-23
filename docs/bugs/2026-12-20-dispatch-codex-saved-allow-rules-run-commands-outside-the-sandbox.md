@@ -11,7 +11,7 @@
 **Intent approved:** operator, 2026-12-20
 **Intent approval words:** "yes" (operator, 2026-12-20, to "Do you approve the two checks, DS-E1 and DS-E2, so that Luna can start on the security fix?")
 **Approval:** operator, 2026-12-20: "yes" to "May I change the dispatch tool so that Luna always ignores the saved rules and cannot ask to leave the sandbox?" (told before: Luna then cannot run tests that need Docker, Claude runs them; the operator's own Codex sessions do not change)
-**Release:** v1.52.0 (security: outside the plan count)
+**Release:** v1.51.1 (security: outside the plan count)
 **Repo / branch:** `k3d-manager`, `k3d-manager-v1.52.0`
 **Worker:** Luna (`gpt-6-luna`); **Verifier:** Claude
 **Prior art:** none for the rules file (`grep -rlE 'execpolicy|default\.rules|--ignore-rules' docs/bugs docs/issues`: no hit); same class, other path: `docs/bugs/2026-12-08-ask-sandbox-reaches-docker-daemon-via-unix-socket.md` (read, different root cause). `make find-similar-docs`: no credential on m4

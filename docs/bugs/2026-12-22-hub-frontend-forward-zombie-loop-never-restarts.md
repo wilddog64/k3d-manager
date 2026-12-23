@@ -9,8 +9,8 @@
 **Live evidence:** 2026-12-22 · run operator-refresh-edge-0529-pst · env hub-m5 · scenario FZ-E2-public-hosts-200 · commit 96306b67 · proves E2
 **Evidence file:** [`docs/assets/2026-12-22-hub-frontend-forward-live-e2.txt`](../assets/2026-12-22-hub-frontend-forward-live-e2.txt)
 **Fix commit:** `5a969f1a` (branch `k3d-manager-v1.52.0`)
-**Triage:** v1.52.0 (P1, fixed without triage)
-**Branch:** `k3d-manager-v1.52.0`
+**Triage:** v1.51.1 (P1, fixed without triage) (was v1.52.0; bug batches go in a patch release, operator, 2026-12-23)
+**Branch:** `k3d-manager-v1.51.1`
 **Approval:** operator, 2026-12-22: "go ahead to fix P1 bug"
 **Intent approved:** operator, 2026-12-22
 **Intent approval words:** "yes to all" (FZ-E1 and FZ-E2, shown in chat in STE; the operator deploys, then refreshes one time)

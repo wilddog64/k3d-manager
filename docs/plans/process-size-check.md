@@ -3,7 +3,7 @@
 **Status:** LANDED — c147fc1f (auto: land 2026-12-21; verify pending); rev 3, 2026-12-20 (Claude): Neon's second review READY WITH FIXES (`docs/reviews/2026-12-20-process-size-check-rev2-neon.md`), all six blocking findings and the smaller ones taken over; intents approved 2026-12-21; with Luna
 **Intent approved:** operator, 2026-12-21
 **Intent approval words:** "Approve all three (Recommended)" (question card with PS-E1 to PS-E3 in STE wording, read from this spec; an earlier yes the same morning was for a wrong text and does not count)
-**Release:** v1.52.0, exception plan outside the 5-plan count (operator, 2026-12-20: "I want to make an exception on this as th will affect how PR or review to be effective. I'd like to see it being implmented rather than wait for next Sunday grooming")
+**Release:** v1.51.1 (was v1.52.0; moved with the branch, operator, 2026-12-23), exception plan outside the 5-plan count (operator, 2026-12-20: "I want to make an exception on this as th will affect how PR or review to be effective. I'd like to see it being implmented rather than wait for next Sunday grooming")
 **Source:** `docs/ideas.md` row 2026-12-20 "Monthly process-size check" (operator: "I hope it won't happen in our workflow", then "yes, please")
 **Policy answers (operator, 2026-12-20, cards):**
 - Placement: "Separate tool now (Recommended)" — a small tool and a make target now; the Engineering Decision Digest plan reads its numbers later and stays as it is.

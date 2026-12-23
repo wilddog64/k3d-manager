@@ -3,7 +3,7 @@
 **Status:** OPEN — parent filed 2026-11-09; child specs C1–C4 written and intents approved; children dispatch on `k3d-manager-v1.43.16`
 **Priority:** P2
 **Classified:** P2 by gemini-4-argon-medium, 2026-11-12 (Offline `make test-all` is degraded on the M4 with 35 failing cases across four root causes (including an unstubbed test attempting to act on the live host's launchctl agent), though mitigated by the tripwire, CI, and…); Claude proposed P2. Agreed.
-**Triage:** carry → v1.52.0 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next")
+**Triage:** carry → v1.51.1 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next") (was v1.52.0; bug batches go in a patch release, operator, 2026-12-23)
 **Re-triage:** 2026-11-27 — fix in v1.46.0, folded into the hub test-all timeout investigation (`2026-11-27-hub-make-test-all-exceeds-1800s-job-timeout.md`) (operator 2026-11-27)
 **Waiting on:** operator decision — since 2026-11-21 (recheck below: nothing reproduces on the M4)
 **Introduced by:** unknown (four root causes, each with its own origin; see the table)
@@ -21,7 +21,7 @@ launch agent and only the tripwire stops it.
 **Filed:** 2026-11-09
 **Detected by:** Claude, 2026-11-09, serial `make test-all` baseline and a per-file parallel run on the M4
 **Release:** v1.43.16 (bug-only; does not use a plan slot)
-**Branch:** `k3d-manager-v1.52.0`
+**Branch:** `k3d-manager-v1.51.1`
 
 ## Symptom
 

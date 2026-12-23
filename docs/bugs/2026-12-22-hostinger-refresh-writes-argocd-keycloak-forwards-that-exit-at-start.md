@@ -5,8 +5,8 @@
 **Introduced by:** 945018ee (v1.36.0)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
-**Triage:** v1.52.0, with the P1 frontend forward fix (same functions)
-**Branch:** `k3d-manager-v1.52.0`
+**Triage:** v1.51.1, with the P1 frontend forward fix (same functions) (was v1.52.0; bug batches go in a patch release, operator, 2026-12-23)
+**Branch:** `k3d-manager-v1.51.1`
 **Fix spec:** docs/bugs/2026-12-22-hub-frontend-forward-zombie-loop-never-restarts.md
 **Prior art:** docs/bugs/2026-09-20-pf-wrapper-silent-wrong-context-and-address-blind-port-sweep.md — read, it added the two
 variables to the template; this is the part it missed. Similarity search: not run (no embeddings key on m4).

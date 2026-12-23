@@ -1,7 +1,7 @@
 # Shared-budget limits: m4 test lock and GitHub budget floor
 
 **Status:** PLANNED — rev 3, 2026-12-20 (Claude): Neon said NOT READY on rev 2 (`docs/reviews/2026-12-20-shared-budget-limits-rev2-neon.md`); all findings taken over, split into four parts. This file is the parent: decisions and drafts of parts 2 to 4. It is not dispatched itself
-**Release:** v1.52.0, exception plan outside the 5-plan count (operator, 2026-12-20: "I want to make an exception on this as th will affect how PR or review to be effective. I'd like to see it being implmented rather than wait for next Sunday grooming")
+**Release:** v1.51.1 (was v1.52.0; moved with the branch, operator, 2026-12-23), exception plan outside the 5-plan count (operator, 2026-12-20: "I want to make an exception on this as th will affect how PR or review to be effective. I'd like to see it being implmented rather than wait for next Sunday grooming")
 **Child of the exception plan:** B of two. Added by the operator, 2026-12-20: "can we combine this with the previous request?" (after the video's tragedy-of-the-commons chapter). Child A: `docs/plans/process-size-check.md`. B lands after A (B adds a row to A's report).
 **Policy answers (operator, 2026-12-20, cards):**
 - Lock wait: "Wait, max 30 min (Recommended)".

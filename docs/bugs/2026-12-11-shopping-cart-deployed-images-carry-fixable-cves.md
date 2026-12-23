@@ -9,8 +9,8 @@ only when a proxy is used
 **Should have been caught by:** deploy step (the hub `app-cve-scanner` CronJob is meant to promote or rebuild when a
 deployed image has HIGH/CRITICAL findings)
 **Introducing change reviewed:** unknown
-**Triage:** carry → v1.52.0 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next")
-**Branch:** `k3d-manager-v1.52.0`
+**Triage:** carry → v1.51.1 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next") (was v1.52.0; bug batches go in a patch release, operator, 2026-12-23)
+**Branch:** `k3d-manager-v1.51.1`
 **Waiting on:** scheduled run — since 2026-12-11 (promoter half live-verified 18:44Z: catalog 57→1, order 6→4, see `docs/assets/2026-12-11-cve-promoter-live-check.txt`; basket still 9, same-image candidate, rebuild in cooldown until ~2026-12-14; catalog's last finding CVE-2025-47273 needs an upstream base fix)
 **Prior art:** not run (embeddings store unreachable: context `k3d-k3d-cluster` missing); `ls docs/bugs` for
 cve/trivy/vuln found only v1.23.0 CVE pipeline fixes, none about a deployed image left unpromoted

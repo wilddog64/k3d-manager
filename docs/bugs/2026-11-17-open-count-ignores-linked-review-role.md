@@ -2,8 +2,8 @@
 
 **Status:** OPEN
 **Priority:** P2 (triage 2026-11-25: was P3; Argon P2, Claude agreed)
-**Triage:** carry → v1.52.0 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next")
-**Branch:** `k3d-manager-v1.52.0`
+**Triage:** carry → v1.51.1 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next") (was v1.52.0; bug batches go in a patch release, operator, 2026-12-23)
+**Branch:** `k3d-manager-v1.51.1`
 **Introduced by:** 6972d10a (multi-project M1: `open --count`)
 **Should have been caught by:** spec
 **Introducing change reviewed:** no

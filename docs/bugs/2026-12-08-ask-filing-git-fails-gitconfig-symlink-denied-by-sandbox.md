@@ -6,8 +6,8 @@
 **Introduced by:** pre-existing (first visible now: before 44cb7e5a no `/ask claude` command ran at all)
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown
-**Triage:** carry → v1.52.0 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next")
-**Branch:** `k3d-manager-v1.52.0`
+**Triage:** carry → v1.51.1 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next") (was v1.52.0; bug batches go in a patch release, operator, 2026-12-23)
+**Branch:** `k3d-manager-v1.51.1`
 **Waiting on:** operator decision — since 2026-12-08 (should the agent commit and push at all? see below)
 **Note (2026-12-08):** git reads with a symlinked `~/.gitconfig` fixed by 5ba0937b (`GIT_CONFIG_GLOBAL=/dev/null`, G13); the commit/push question stays open.
 **Prior art:** not run; exact-slug pass: none
