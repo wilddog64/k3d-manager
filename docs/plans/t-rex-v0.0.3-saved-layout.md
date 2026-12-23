@@ -24,6 +24,8 @@ Detach (`d`) already keeps panes and programs while the server runs. This plan i
 
 - **Not a goal (operator, 2026-12-21): "tmux-resurrent and tmux-conntinum can restore vi/vim but I guess we don't need to be that compleicated".** No vim session restore (open buffers, cursor, `Session.vim`) and no automatic restart of programs; a pane gets its saved command line, not started, and Enter runs it.
 
+- **Auto save (operator, 2026-12-23): "add a feature to allow auto save if user opt-in".** Off by default. See [`t-rex-v0.0.2-child-r-pane-size.md`](t-rex-v0.0.2-child-r-pane-size.md), slice R3.
+
 ## Open, for the operator (before the spec)
 
 - None now. To confirm in the spec: `close all` and a later `t-rex attach` also load `default` (same rule as a restart).
