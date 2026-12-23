@@ -12,6 +12,10 @@ setup() {
   cp "$root/.githooks/pre-commit" "$fixture/.githooks/"
   cp "$root/scripts/check-hidden-text.py" "$fixture/scripts/check-hidden-text.py"
   cp "$root/scripts/lib/hidden_text.py" "$fixture/scripts/lib/hidden_text.py"
+  mkdir -p "$fixture/scripts/etc/agent"
+  cp "$root/scripts/check-secret-argv.py" "$fixture/scripts/check-secret-argv.py"
+  cp "$root/scripts/lib/secret_argv.py" "$fixture/scripts/lib/secret_argv.py"
+  : > "$fixture/scripts/etc/agent/secret-argv-allowlist"
   cp "$root/scripts/ci/fast_gate.sh" "$fixture/scripts/ci/"
   printf '#!/usr/bin/env bash\n_agent_audit() { return 0; }\n_agent_lint() { return 0; }\n' > "$fixture/scripts/lib/agent_rigor.sh"
   : > "$fixture/scripts/lib/system.sh"
@@ -33,7 +37,7 @@ EOF
   git -C "$fixture" config user.name Fixture
   git -C "$fixture" config user.email someone@gmail.com
   printf 'base\n' > "$fixture/file"
-  git -C "$fixture" add file
+  git -C "$fixture" add file scripts/etc/agent/secret-argv-allowlist
   git -C "$fixture" commit -qm base
   base=$(git -C "$fixture" rev-parse HEAD)
 }

@@ -1,5 +1,7 @@
 # Public Functions Reference
 
+The pre-commit secret argument check is documented in [the secret arguments guide](../howto/secret-arguments-check.md).
+
 All functions callable via `./scripts/k3d-manager <function> [args]`.
 
 Use `-h` or `--help` with any function for a brief usage message:

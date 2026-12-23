@@ -132,6 +132,10 @@ def test_pre_commit_plan_status_bypass(tmp_path):
     shutil.copy2(ROOT / ".githooks/pre-commit", hook)
     shutil.copy2(ROOT / "scripts/check-hidden-text.py", scripts / "check-hidden-text.py")
     shutil.copy2(ROOT / "scripts/lib/hidden_text.py", scripts / "lib/hidden_text.py")
+    shutil.copy2(ROOT / "scripts/check-secret-argv.py", scripts / "check-secret-argv.py")
+    shutil.copy2(ROOT / "scripts/lib/secret_argv.py", scripts / "lib/secret_argv.py")
+    (scripts / "etc/agent").mkdir(parents=True)
+    (scripts / "etc/agent/secret-argv-allowlist").write_text("")
     shutil.copy2(ROOT / "scripts/check-plan-status.py", scripts / "check-plan-status.py")
     (scripts / "lib/agent_rigor.sh").write_text(
         "#!/usr/bin/env bash\n_agent_audit() { return 0; }\n"
@@ -141,7 +145,8 @@ def test_pre_commit_plan_status_bypass(tmp_path):
     subprocess.run(["git", "-C", str(repo), "config", "user.email", "test@example.com"], check=True)
     subprocess.run(["git", "-C", str(repo), "config", "user.name", "Test"], check=True)
     (repo / "README.md").write_text("base\n")
-    subprocess.run(["git", "-C", str(repo), "add", "README.md"], check=True)
+    subprocess.run(["git", "-C", str(repo), "add", "README.md", "scripts/etc/agent/secret-argv-allowlist"],
+                   check=True)
     subprocess.run(["git", "-C", str(repo), "commit", "-qm", "base"], check=True)
     (repo / "docs/plans/draft.md").write_text(
         "**Status:** DRAFT\n**Intent approved:** operator, 2026-11-19\n"

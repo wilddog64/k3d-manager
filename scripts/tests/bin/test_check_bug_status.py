@@ -117,6 +117,10 @@ def _install_hook_repo(root):
     shutil.copytree(ROOT / ".githooks", root / ".githooks")
     shutil.copy2(ROOT / "scripts" / "check-hidden-text.py", script_dir / "check-hidden-text.py")
     shutil.copy2(ROOT / "scripts" / "lib" / "hidden_text.py", script_dir / "lib" / "hidden_text.py")
+    shutil.copy2(ROOT / "scripts/check-secret-argv.py", script_dir / "check-secret-argv.py")
+    shutil.copy2(ROOT / "scripts/lib/secret_argv.py", script_dir / "lib/secret_argv.py")
+    (script_dir / "etc/agent").mkdir(parents=True)
+    (script_dir / "etc/agent/secret-argv-allowlist").write_text("")
     shutil.copy2(ROOT / "scripts" / "check-bug-evidence.py", script_dir / "check-bug-evidence.py")
     (script_dir / "lib" / "system.sh").write_text("#!/usr/bin/env bash\n", encoding="utf-8")
     (script_dir / "lib" / "agent_rigor.sh").write_text(
