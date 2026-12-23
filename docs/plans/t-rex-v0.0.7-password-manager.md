@@ -9,11 +9,14 @@
 
 A key opens a list of names. The user picks one and confirms with the Apple Watch or Touch ID. t-rex types the password into the focused pane. It never shows the password.
 
+**Key and purpose (operator, 2026-12-22):** "how about ctrl+a f? it is for me as easy to enter sudo, ssh, and other senstive info". So: prefix `f`. The key is free today (`src/client/keys.rs`, `dbf6142`; the `f` of copy mode works
+only inside copy mode). The list holds passwords for `sudo` and `ssh`, and other secret texts, so an entry is a name and a secret, not always a login.
+
 ## Facts (2026-12-22)
 
 1. iTerm2 has this function itself, with the same key: Option+Command+F opens its Password Manager ([issue 10682](https://gitlab.com/gnachman/iterm2/-/work_items/10682)). So the key does not reach t-rex. iTerm2 types
    into its own session, so the text should reach the focused pane of t-rex. **Not tested yet.**
-2. A terminal does not send the Command key to a program. t-rex needs a prefix key, or a key mapping in iTerm2 that sends this prefix key.
+2. A terminal does not send the Command key to a program. The operator chose prefix `f`. A key mapping in iTerm2 can also send it.
 3. Apple has a policy for Touch ID or Watch: `deviceOwnerAuthenticationWithBiometricsOrCompanion`, macOS 15 and later
    ([Apple](https://developer.apple.com/documentation/localauthentication/lapolicy/deviceownerauthenticationwithbiometricsorcompanion.md)). Our Macs run 27.3.1. A nearby paired Watch is necessary. To prove with a small test program.
 4. A Keychain item that itself demands Touch ID needs a program signed with an App ID entitlement and a provisioning profile
@@ -37,5 +40,8 @@ A key opens a list of names. The user picks one and confirms with the Apple Watc
 
 ## Open, technical (Claude)
 
+- Prove which cases need no password at all, so that the list stays short: `sudo` on the Mac where the user sits can use Touch ID (`pam_tid.so` in `/etc/pam.d/sudo_local`), and an ssh key can get its passphrase from the Keychain. Both are
+  outside t-rex and need the operator's yes. Over ssh, `sudo` on the other Mac still needs the password: this is the main case for prefix `f`.
+- That main case is also the one where t-rex cannot see the password prompt (fact 6). The user must see the target and confirm it.
 - Test fact 1 with a dummy password in a pane with `read -s`, also with two panes and over ssh.
 - Test fact 3 with a small signed and unsigned program, with the lid closed, and with the Watch away.
