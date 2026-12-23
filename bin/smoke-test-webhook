@@ -84,7 +84,7 @@ fi
 
 curl_rc=0
 http_code="$(curl -s -o "${HEALTH_JSON}" -w '%{http_code}' \
-  -H "Authorization: Bearer ${TOKEN}" \
+  -H @<(printf 'Authorization: Bearer %s\n' "${TOKEN}") \
   --max-time 90 "${URL}${health_path}" 2>/dev/null)" || curl_rc=$?
 if [[ "${curl_rc}" -ne 0 ]]; then
   echo "[FAIL] GET ${health_path} — curl exit ${curl_rc} (28 = timeout)" >&2

@@ -1108,7 +1108,7 @@ deploy-worker:
 	_code=$$(curl -sS -o /dev/null -w '%{http_code}' \
 	  -X POST 'https://k3dm-slack-relay.k3dm.workers.dev' \
 	  -H "X-Slack-Request-Timestamp: $$_ts" \
-	  -H "X-Slack-Signature: $$_sig" \
+	  -H @<(printf 'X-Slack-Signature: %s\n' "$$_sig") \
 	  --data "$$_body" 2>/dev/null || true) && \
 	[ "$$_code" = "200" ]
 
@@ -1322,7 +1322,8 @@ shopping-cart-credential-drift:
 ## Each value resolves from env, then Keychain, then an interactive prompt. Runs
 ## non-interactively when ALERTMANAGER_GMAIL_FROM and ALERTMANAGER_SMS_GATEWAY are set.
 alertmanager-secret:
-	@_tok=$$(kubectl get secret vault-root -n secrets --context k3d-k3d-cluster \
+	@. scripts/lib/keychain_write.sh; \
+	_tok=$$(kubectl get secret vault-root -n secrets --context k3d-k3d-cluster \
 	  -o jsonpath='{.data.root_token}' 2>/dev/null | base64 -d); \
 	[ -n "$$_tok" ] || { echo "[alertmanager-secret] ERROR: cannot read Hub Vault root token" >&2; exit 1; }; \
 	_gmail="$${ALERTMANAGER_GMAIL_FROM:-}"; \
@@ -1353,11 +1354,11 @@ alertmanager-secret:
 	VAULT_TOKEN="$$_tok" GMAIL_FROM="$$_gmail" GMAIL_PW="$$_pw" SMS_GW="$$_sms" python3 -c 'import json,os,urllib.request as u; a="http://127.0.0.1:18200/v1/secret/data/k3d-manager/alertmanager"; h={"X-Vault-Token":os.environ["VAULT_TOKEN"],"Content-Type":"application/json"}; p={"data":{"gmail_from":os.environ["GMAIL_FROM"],"gmail_app_pw":os.environ["GMAIL_PW"],"sms_gateway":os.environ["SMS_GW"]}}; u.urlopen(u.Request(a,data=json.dumps(p).encode(),headers=h,method="POST"))' || \
 	  { echo "[alertmanager-secret] ERROR: Vault write failed (is the Vault port-forward on 127.0.0.1:18200 up?)" >&2; exit 1; }; \
 	echo "[alertmanager-secret] Credentials stored in Vault"; \
-	security add-generic-password -U -a "$$USER" -s k3dm-alertmanager-gmail-from -w "$$_gmail" 2>/dev/null && \
+	_keychain_write k3dm-alertmanager-gmail-from "$$USER" "$$_gmail" 2>/dev/null && \
 	  echo "[alertmanager-secret] gmail_from backed up to Keychain"; \
-	security add-generic-password -U -a "$$USER" -s k3dm-alertmanager-sms-gateway -w "$$_sms" 2>/dev/null && \
+	_keychain_write k3dm-alertmanager-sms-gateway "$$USER" "$$_sms" 2>/dev/null && \
 	  echo "[alertmanager-secret] sms_gateway backed up to Keychain"; \
-	security add-generic-password -U -a "$$USER" -s k3dm-alertmanager-gmail-app-password -w "$$_pw" 2>/dev/null && \
+	_keychain_write k3dm-alertmanager-gmail-app-password "$$USER" "$$_pw" 2>/dev/null && \
 	  echo "[alertmanager-secret] gmail_app_pw backed up to Keychain"
 
 ## Restore the Alertmanager Gmail App Password from Keychain into Vault, then rebuild the Alertmanager Secret
@@ -1422,7 +1423,8 @@ signing-restore:
 ## then the argocd-initial-admin-secret Secret. Override the endpoint with ARGOCD_HOST.
 ## Never prints the token or either password.
 argocd-hermes-token:
-	@[ -t 0 ] || { \
+	@. scripts/lib/keychain_write.sh; \
+	[ -t 0 ] || { \
 	  echo "[argocd-hermes-token] ERROR: refusing to run without a terminal." >&2; \
 	  echo "[argocd-hermes-token] This target mints a credential; it must not run unattended." >&2; \
 	  exit 1; \
@@ -1457,7 +1459,7 @@ argocd-hermes-token:
 	  exit 1; \
 	}; \
 	[ -n "$$_tok" ] || { echo "[argocd-hermes-token] ERROR: minted an empty token; refusing to store it" >&2; exit 1; }; \
-	security add-generic-password -U -a k3dm -s k3dm-hermes-argocd-token -w "$$_tok" || { \
+	_keychain_write k3dm-hermes-argocd-token k3dm "$$_tok" || { \
 	  echo "[argocd-hermes-token] ERROR: Keychain write failed (locked? run: security unlock-keychain)" >&2; \
 	  exit 1; \
 	}; \

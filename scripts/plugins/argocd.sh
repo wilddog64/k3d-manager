@@ -323,7 +323,7 @@ function _argocd_ensure_logged_in() {
       sleep 3
    fi
 
-   printf '%s' "$pass" | argocd login localhost:8080 --username admin --stdin \
+   printf '%s\n' "$pass" | argocd login localhost:8080 --username admin \
       --plaintext --skip-test-tls --insecure --grpc-web >/dev/null
 }
 

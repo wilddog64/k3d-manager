@@ -449,11 +449,14 @@ function _cluster_status_alertmanager_http_code() {
   local _user="$2"
   local _password="$3"
   local _code="000"
-  local _ip
+  local _ip _basic
+  if [[ -n "${_user}" && -n "${_password}" ]]; then
+    _basic="$(printf '%s:%s' "${_user}" "${_password}" | base64 | tr -d '\n')"
+  fi
 
   if [[ -n "${_user}" && -n "${_password}" ]]; then
     _code="$(curl -sk --max-time 3 \
-      -u "${_user}:${_password}" \
+      -H @<(printf 'Authorization: Basic %s\n' "${_basic}") \
       -o /dev/null -w '%{http_code}' "${_url}" 2>/dev/null || echo 000)"
   else
     _code="$(curl -sk --max-time 3 -o /dev/null -w '%{http_code}' "${_url}" 2>/dev/null || echo 000)"
@@ -465,7 +468,7 @@ function _cluster_status_alertmanager_http_code() {
       if [[ -n "${_user}" && -n "${_password}" ]]; then
         _code="$(curl -sk --max-time 3 \
           --resolve "alertmanager.3ai-talk.org:443:${_ip}" \
-          -u "${_user}:${_password}" \
+          -H @<(printf 'Authorization: Basic %s\n' "${_basic}") \
           -o /dev/null -w '%{http_code}' "${_url}" 2>/dev/null || echo 000)"
       else
         _code="$(curl -sk --max-time 3 \
@@ -478,7 +481,7 @@ function _cluster_status_alertmanager_http_code() {
   if [[ ( "${_code}" =~ ^0+$ || "${_code}" == "404" ) && "${_url}" == "https://alertmanager.3ai-talk.org/api/v2/status" ]]; then
     if [[ -n "${_user}" && -n "${_password}" ]]; then
       _code="$(curl -s --max-time 3 \
-        -u "${_user}:${_password}" \
+        -H @<(printf 'Authorization: Basic %s\n' "${_basic}") \
         -o /dev/null -w '%{http_code}' \
         http://127.0.0.1:9093/api/v2/status 2>/dev/null || echo 000)"
     else
@@ -508,12 +511,16 @@ else
   echo "  ❌ Alertmanager: HTTP ${_alertmanager_code} (${_ALERTMANAGER_HEALTH_URL})"
 fi
 
+function _cluster_status_webhook_health() {
+  local _token="$1" _port="$2" _provider="$3"
+  curl -sf --max-time 90 -H @<(printf 'Authorization: Bearer %s\n' "${_token}") \
+    "http://localhost:${_port}/api/v1/health?provider=${_provider}" 2>/dev/null || true
+}
+
 _WEBHOOK_TOKEN="${K3DM_WEBHOOK_TOKEN:-$(security find-generic-password -s k3dm-webhook-token -w 2>/dev/null || true)}"
 _WEBHOOK_PORT="${K3DM_WEBHOOK_PORT:-7443}"
 if [[ -n "${_WEBHOOK_TOKEN}" ]]; then
-  _health_json=$(curl -sf --max-time 90 \
-    -H "Authorization: Bearer ${_WEBHOOK_TOKEN}" \
-    "http://localhost:${_WEBHOOK_PORT}/api/v1/health?provider=${CLUSTER_PROVIDER}" 2>/dev/null || true)
+  _health_json="$(_cluster_status_webhook_health "${_WEBHOOK_TOKEN}" "${_WEBHOOK_PORT}" "${CLUSTER_PROVIDER}")"
   if [[ -n "${_health_json}" ]]; then
     echo "${_health_json}" | python3 -c "
 import sys, json

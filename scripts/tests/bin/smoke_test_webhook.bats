@@ -25,7 +25,10 @@ _authed=0
 _prev=""
 for _a in "$@"; do
   [[ "${_prev}" == "-o" ]] && _out="${_a}"
-  [[ "${_a}" == Authorization:* ]] && _authed=1
+  if [[ "${_a}" == @* ]]; then
+    _header_file="${_a#@}"
+    [[ "$(cat "${_header_file}")" == Authorization:* ]] && _authed=1
+  fi
   _prev="${_a}"
 done
 
