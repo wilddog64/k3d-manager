@@ -1,11 +1,11 @@
 # Dependabot auto-merge does not start in the shopping cart repos
 
-**Status:** OPEN — captured
+**Status:** OPEN — the operator added the Actions policy in all five repos on 2026-12-23; the workflow starts again in `payment`, `order`, `basket`, `product-catalog`; `frontend` not proven (Dependabot did not react to `@dependabot recreate` on #154), and no PR has merged by itself yet
 **Priority:** P2 (proposed; Neon classifies) — safe updates, also security updates, wait for a person; workaround: merge a green Dependabot PR by hand
 **Introduced by:** GitHub policy change of 2026-12-02 (not our code)
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-23
+**Waiting on:** live check — since 2026-12-23
 **Prior art:** docs/bugs/2026-10-17-dependabot-automerge-github-token-skips-main-ci.md (name search) — different problem (merges did not start the main CI); similarity search not run
 
 ## What happened

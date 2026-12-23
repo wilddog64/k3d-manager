@@ -1,11 +1,11 @@
 # Bug: payment image has a CRITICAL Tomcat CVE because our own version override is now the old version
 
-**Status:** OPEN — payment `623da65` on `fix/boot-4.1.4-drop-overrides`, PR #108 open 2026-12-23; PT-E1 passed (effective POM: Tomcat 11.0.30; the version check is red on `main`); PT-E2 waits for CI, then the operator merges. Spec rev 2, reviewed by Neon (`docs/reviews/2026-12-23-payment-tomcat-neon.md`)
+**Status:** LANDED — payment `main` `66ef09a1` (PR #108, merged by the operator 2026-12-23); PT-E1 passed (effective POM: Tomcat 11.0.30; the version check is red on the old `main`); PT-E2 passed (CI green on `ff3e8b6d`; Neon review of the PR: approve, `docs/reviews/2026-12-23-payment-pr108-neon.md`); PT-E3 (Hostinger scan report) open. Spec rev 2, reviewed by Neon (`docs/reviews/2026-12-23-payment-tomcat-neon.md`)
 **Priority:** P2 (proposed; a security finding is never below P2)
 **Introduced by:** payment `61081202` (PR #86, 2026-10-09): it sets `tomcat.version` to 11.0.26 by hand
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** review — since 2026-12-23
+**Waiting on:** live check — since 2026-12-23
 **Intent approval words:** "yes" (operator, 2026-12-23, to the approval card: PT-E1, PT-E2, PT-E3, Luna starts and Claude opens the PR)
 **Intent approved:** operator, 2026-12-23
 **Prior art:** docs/bugs/2026-10-02-payment-image-tomcat-critical-cves-bom-lags.md (exact identifier) — recurrence recorded there; that fix added the overrides, this one removes them; similarity search not run
