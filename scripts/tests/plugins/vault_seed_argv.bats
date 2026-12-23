@@ -4,13 +4,13 @@
 setup() {
   exec </dev/null
   ROOT="$(cd "${BATS_TEST_FILENAME%/scripts/tests/plugins/*}" && pwd)"
-  REAL_KUBECTL="$(command -v kubectl || true)"; REAL_JQ="$(command -v jq)"
+  REAL_JQ="$(command -v jq)"
   REAL_BASE64="$(command -v base64)"; REAL_BASH="$(command -v bash)"
   REAL_OPENSSL="$(command -v openssl || true)"; REAL_AWK="$(command -v awk)"
   TEST_TMPDIR="$BATS_TEST_TMPDIR/scratch"; STUB_BIN="$TEST_TMPDIR/bin"
   mkdir -p "$STUB_BIN" "$TEST_TMPDIR/home" "$TEST_TMPDIR/tmp" "$TEST_TMPDIR/kube"
   export HOME="$TEST_TMPDIR/home" TMPDIR="$TEST_TMPDIR/tmp" KUBECONFIG="$TEST_TMPDIR/kube/config"
-  export STUB_DIR="$TEST_TMPDIR" STUB_LOG="$TEST_TMPDIR/argv" REAL_KUBECTL REAL_JQ REAL_BASE64 REAL_BASH REAL_OPENSSL REAL_AWK
+  export STUB_DIR="$TEST_TMPDIR" STUB_LOG="$TEST_TMPDIR/argv" REAL_JQ REAL_BASE64 REAL_BASH REAL_OPENSSL REAL_AWK
   : >"$STUB_LOG"; printf 0 >"$STUB_DIR/count"
   [[ "$HOME" == "$BATS_TEST_TMPDIR"/* && "$TMPDIR" == "$BATS_TEST_TMPDIR"/* && "$KUBECONFIG" == "$BATS_TEST_TMPDIR"/* ]]
 
@@ -30,7 +30,6 @@ case "$joined" in
  *'vault token lookup'*) exit 0;;
  *'vault kv get'*) exit 2;;
  *'vault kv put'*) exit "${VAULT_PUT_RC:-0}";;
- *'create secret generic'*'--dry-run=client'*) exec "$REAL_KUBECTL" "$@";;
 esac
 if [[ "${KUBECTL_APPLY_FAIL:-0}" == 1 && "$joined" == *' apply '* ]]; then
   "$REAL_JQ" -e '.metadata.name == "vault-seed-backup"' "$STUB_DIR/stdin.$n" >/dev/null 2>&1 && exit 1
@@ -140,14 +139,19 @@ assert_no_vault_put() {
 }
 
 @test "secret builders match kubectl create secret generic --dry-run=client" {
- [[ -n "$REAL_KUBECTL" ]] || skip "kubectl missing"
  local entries got expected
+ : >"$STUB_LOG"
  entries="$(printf alpha | _k8s_secret_entry first)
 $(printf beta | _k8s_secret_entry second)"
  got=$(printf '%s\n' "$entries" | _k8s_secret_manifest sample apps)
- expected=$("$STUB_BIN/kubectl" create secret generic sample -n apps --from-literal=first=alpha --from-literal=second=beta --dry-run=client -o json | "$REAL_JQ" -c 'del(.metadata.creationTimestamp)')
- [ "$(printf '%s' "$got" | "$REAL_JQ" -Sc 'del(.metadata.creationTimestamp)')" = "$(printf '%s' "$expected" | "$REAL_JQ" -Sc '.')" ]
- run _k8s_secret_manifest sample apps </dev/null; [ "$status" -ne 0 ] && [ -z "$output" ]
+ assert_not_in_args alpha
+ assert_not_in_args beta
+ # Captured from kubectl v1.37.4 on the m4, 2026-12-23: create secret generic sample -n apps --from-literal=first=alpha --from-literal=second=beta --dry-run=client -o json
+ expected='{"apiVersion":"v1","data":{"first":"YWxwaGE=","second":"YmV0YQ=="},"kind":"Secret","metadata":{"name":"sample","namespace":"apps"}}'
+ [ "$(printf '%s' "$got" | "$REAL_JQ" -Sc '.')" = "$(printf '%s' "$expected" | "$REAL_JQ" -Sc '.')" ]
+ run _k8s_secret_manifest sample apps </dev/null
+ [ "$status" -ne 0 ]
+ [ -z "$output" ]
  printf 'sentinel-positive-control\0' >>"$STUB_LOG"
  run assert_not_in_args sentinel-positive-control; [ "$status" -ne 0 ]
 }
@@ -168,8 +172,9 @@ $(printf beta | _k8s_secret_entry second)"
 }
 
 @test "hub seed backup secret holds the same data" {
+ : >"$STUB_LOG"
  run hub_seed; [ "$status" -eq 0 ]
- local file key val got found=0
+ local file key val got found=0 checked=0
  for file in "$STUB_DIR"/stdin.*; do
   [[ -f "$file" ]] || continue
   if "$REAL_JQ" -e '.kind=="Secret" and .metadata.name=="vault-seed-backup"' "$file" >/dev/null 2>&1; then found=1; break; fi
@@ -179,7 +184,11 @@ $(printf beta | _k8s_secret_entry second)"
   val="source-value-${key//__/-}"; [[ "$key" == redis__cart ]] && val='@sentinel "quote" \\ percent %d'
   got=$("$REAL_JQ" -r --arg k "$key" '.data[$k]' "$file" | "$REAL_BASE64" -d | "$REAL_JQ" -r .value)
   [[ "$got" == "$val" ]] || { printf 'key=%s got=%q val=%q\n' "$key" "$got" "$val" >&2; return 1; }
+  val=$("$REAL_JQ" -r --arg k "$key" '.data[$k]' "$file" | "$REAL_BASE64" -d)
+  assert_not_in_args "$val"
+  checked=$((checked + 1))
  done
+ [ "$checked" -eq 14 ]
 }
 
 @test "hub seed stops when a write or the backup fails" {

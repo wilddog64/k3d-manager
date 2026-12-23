@@ -840,8 +840,7 @@ function _k8s_secret_entry() {
 }
 
 function _k8s_secret_manifest() {
-   local name="${1:-}" namespace="${2:-}" entries
-   entries=$(jq -sc 'if length == 0 then error("secret data required") else add end' 2>/dev/null) || return 1
-   jq -cn --arg name "$name" --arg namespace "$namespace" --argjson data "$entries" \
-      '{apiVersion:"v1",kind:"Secret",metadata:{name:$name,namespace:$namespace},data:$data}'
+   local name="${1:-}" namespace="${2:-}"
+   jq -sc --arg name "$name" --arg namespace "$namespace" \
+      'if length == 0 then error("secret data required") else {apiVersion:"v1",kind:"Secret",metadata:{name:$name,namespace:$namespace},data:add} end' 2>/dev/null
 }
