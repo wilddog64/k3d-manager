@@ -1,3 +1,4 @@
+- 2026-12-22 — t-rex zoom (A2e) LIVE-VERIFIED, operator: "work as expected" (t-rex@e0b319e0, CI green).
 - 2026-12-22 — t-rex zoom (A2e) landed and pushed, t-rex@e0b319e0, under the standing approval (first use; for the daily report); ZM-E2 (operator tries prefix `z`) open. Password manager opens with prefix `f` (operator), v0.0.7 stub.
 - 2026-12-22 — t-rex password manager wish (Option+Command+F, Apple Watch, MFA) recorded as stub `docs/plans/t-rex-v0.0.7-password-manager.md`; three questions open for the operator. Zoom: Luna runs `trex-zoom-luna`.
 - 2026-12-22 — t-rex zoom (prefix `z`) moved from v0.0.5 to v0.0.2 (operator "yes"); spec A2e written under the standing approval, goes to Luna as `trex-zoom-luna`.

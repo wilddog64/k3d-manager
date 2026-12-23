@@ -1,6 +1,6 @@
 # t-rex v0.0.2 child A2e: prefix `z` zooms a pane, and again zooms out
 
-**Status:** LANDED — t-rex@e0b319e0 (Luna, 2 rounds; Claude corrected the real-shell test and added checks of the sent sizes). ZM-E1 passed 2026-12-22: all tests, 13 of 15 deliberate faults found, the other two change nothing (each command key already redraws). ZM-E2 (operator, live) open. No Neon review (small, client only)
+**Status:** LIVE-VERIFIED — t-rex@e0b319e0 (Luna, 2 rounds; Claude corrected the real-shell test and added checks of the sent sizes). ZM-E1 passed 2026-12-22: all tests, 13 of 15 deliberate faults found, the other two change nothing (each command key already redraws). CI green. ZM-E2 passed on the m4, operator 2026-12-22 16:54: "work as expected". No Neon review (small, client only)
 **Operator, 2026-12-22:** "for t-rex can we have ctrl-a z to zoom in a pane; do it one more time to zoom out"; then "yes" to "Do you want zoom (`Ctrl+A`, `z`) earlier, in t-rex v0.0.2?"
 **Intent approved:** standing approval, 2026-12-22
 **Parent:** [`t-rex-v0.0.2-panes.md`](t-rex-v0.0.2-panes.md); wish recorded in [`t-rex-v0.0.3-leave-tmux.md`](t-rex-v0.0.3-leave-tmux.md), "Zoom"
