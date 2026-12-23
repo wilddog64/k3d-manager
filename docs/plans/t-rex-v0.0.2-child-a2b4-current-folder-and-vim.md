@@ -1,182 +1,108 @@
-# t-rex v0.0.2 child A2b-4: new pane in the current pane's folder; vim gets Ctrl+H/J/K/L first
+# t-rex v0.0.2 child A2b-4: a new pane opens in the folder of the current pane (rev 2)
 
-**Status:** SPEC rev 1, TO TRIM — 2026-12-21 (Claude): re-scoped by the operator to the current folder only (below); Neon review `review-trex-a2b4-neon` running on rev 1; not dispatched.
-**Approval:** question card, 2026-12-21: "vim family + fzf"; "Yes, in A2b-4" (move to the next t-rex pane from vim's last window); "Program in front (Recommended)"
-**Re-scope (operator, 2026-12-21):** "we should come back to focus ai command center idea but allow some light way tmux function, those basic keyboard movement. the main idea should focus on how t-rex can present the command flow between agents and I. we need some terminal function but should not be too complicate as you can execute most of the commands except some sudo commands. what do you think?" — then "yes" to Claude's proposal: trim A2b-4 to the current folder only; vim navigation, `t-rex move`, copy mode, windows, zoom and layout templates parked; v0.0.3 = read-only flow view (needs-you list, running agents and their last messages, events line); v0.0.4 = answer approvals in t-rex and the one-time window for sudo and passwords (child C).
-**Rev 2 needed (Claude):** remove Change 3 and 4, decisions 1 and 2, the `name` field of `pane_front`, tests 5–13 and CV-M2, CV-M3, CV-N1, CV-N3; keep the current folder (decision 3, Change 1 without `name`, Change 2, tests 1–4). The vim and move parts stay below as the parked record.
-**Intent approved:** pending
-**Parent:** [`t-rex-v0.0.2-panes.md`](t-rex-v0.0.2-panes.md) (A2b split, operator 2026-12-21 08:15: "A2b-4 current folder
-and vim"); deferred from [`a2b2`](t-rex-v0.0.2-child-a2b2-split-and-move.md) and [`a2b3b`](t-rex-v0.0.2-child-a2b3b-settings.md)
-(`"current"` is refused today with "settings: \"current\" folder is not ready yet").
-**Depends on:** A2b-3b (LIVE-VERIFIED, t-rex@0ccac40e)
+**Status:** SPEC rev 2 — 2026-12-22 (Claude): dispatched to Luna; rev 1 had a Neon review started, rev 2 is smaller and has none
+**Approval:** question card, 2026-12-21: "Program in front (Recommended)"; re-scope the same day, "yes": only the current folder
+**Intent approved:** standing approval, 2026-12-22
+**Parked:** vim and fzf first for Ctrl+H/J/K/L, and `t-rex move` (operator, 2026-12-21, "yes"). Their design is rev 1 of this file: `git show 6c1a4cc4:docs/plans/t-rex-v0.0.2-child-a2b4-current-folder-and-vim.md`
+**Parent:** [`t-rex-v0.0.2-panes.md`](t-rex-v0.0.2-panes.md); deferred from [`a2b3b`](t-rex-v0.0.2-child-a2b3b-settings.md)
+**Depends on:** A2b-3b and A2e (both LIVE-VERIFIED), t-rex@e0b319e0
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`; the worker leaves its changes uncommitted
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project t-rex --branch v0.0.2`; **Verifier:** Claude
-**Scope:** three behaviours (the most for one build): `new_pane_folder: "current"`; Ctrl+H/J/K/L go to vim or fzf
-when it is in front of the pane; `t-rex move` lets vim hand the move to t-rex at its last window
-**Risk:** low to medium: one new server request; a wrong answer only changes which folder a pane starts in or where
-one key goes
+**Scope:** one behaviour
+**Risk:** low: a wrong answer changes only the folder in which a pane starts
 
 ## Goal
 
-With `"new_pane_folder": "current"` a split opens in the folder of the program in front of the focused pane, as tmux's
-`#{pane_current_path}` does. When vim is the program in front of the focused pane, Ctrl+H, J, K, L go to vim (its own
-window moves), not to t-rex; at vim's last window in that direction, vim calls `t-rex move <way>` and t-rex moves to
-the next pane, as `vim-tmux-navigator` does in tmux. The prefix then `h j k l` still moves between panes.
+With `"new_pane_folder": "current"`, a split opens in the folder of the program in front of the focused pane. If that is not possible, in the folder of the pane's shell. If that is not possible, in the start folder, with a notice.
 
-## Facts (t-rex `dbf6142`, read 2026-12-21)
+## Facts (t-rex `e0b319e0`, read 2026-12-22)
 
-1. The client chooses a new pane's folder: `src/client/attach.rs:28-44` `choose_folder` (`start` or a fixed absolute
-   folder); it sends `{"t":"new_pane", …, "cwd": …}` (`:80`, `:203`). The server passes `cwd` to `pty::open`
-   (`src/server/session.rs:1668-1676`, `:673`; `src/server/pty.rs:39-88`, `resolve_cwd`).
-2. `src/settings.rs:108-128`: `"current"` is refused with the message above; `start` and absolute folders are accepted.
-3. Ctrl+H/J/K/L without the prefix: `src/client/keys.rs:128-137` — `Move` when `panes > 1` and the key came alone
-   (`Alone`, `:47-66`, so a paste is not a move); otherwise `Send` of the byte. With the prefix: `h j k l` move
-   (`:110-113`), Ctrl+H/J/K/L send the byte (`:85-87`).
-4. Only the server holds each pane's PTY master; the client knows only pane ids.
-5. **Proof (Claude, m4, macOS 27.3, vim 9.2, python `pty` + `ctypes` on `/usr/lib/libproc.dylib`, 2026-12-21):** on a
-   PTY master fd, `tcgetpgrp` returns the foreground process group: the shell's pid when idle, vim's when vim runs, the
-   shell's again after `:qa!`. `proc_name(pgrp)` gives `zsh`, `vim`, `zsh`; `proc_pidinfo(pgrp, PROC_PIDVNODEPATHINFO)`
-   gives the folder after `cd` (`…/probe/d1`) for both zsh and vim. Same calls as tmux's `osdep-darwin.c`
-   (`osdep_get_name`, `osdep_get_cwd`). Bindings: `libc` 0.2.191 (Cargo.lock) has `proc_pidinfo`,
-   `PROC_PIDVNODEPATHINFO = 9`, `PROC_PIDTBSDINFO = 3` and `struct proc_vnodepathinfo`
-   (`src/unix/bsd/apple/mod.rs:1059`, `:3983`, `:3986`, `:5480`). Linux: `/proc/<pgrp>/cwd` (link) and
-   `/proc/<pgrp>/comm`, as tmux's `osdep-linux.c`; proved by the Linux CI job running the new tests, not by Claude on
-   Linux yet.
-
-## Decisions (operator, card 2026-12-21)
-
-1. Programs that get Ctrl+H/J/K/L first, by exact name: `vim`, `nvim`, `vi`, `view`, `vimdiff`, `nvimdiff`, `fzf`
-   ("vim family + fzf").
-2. At vim's last window, the move goes to the next t-rex pane ("Yes, in A2b-4"): a `t-rex move` command and a vim
-   snippet in the README.
-3. "Current" folder = the program in front, else the pane's shell, else the start folder with a message ("Program in
-   front (Recommended)").
-
-Fact 6 (Claude, `dbf6142`): `T_REX_PANE` is set in each pane's environment today (`grep -rn T_REX_PANE src`), so a program in a pane knows its
-   pane id.
+1. `src/client/attach.rs:28` `choose_folder` gives `cwd` for `new_pane`; `:74` handles `Step::NewPane`, and `run` makes the first pane.
+2. `src/server/session.rs` `process_request`, `Some("new_pane")`: reads `cwd` and calls `engine.spawn`; `finish_create_with` (`:1431`) sends `pane_created`. `struct Pane` (`:80`) has `pty` and `pgid`. `src/server/pty.rs` `resolve_cwd` checks the folder.
+3. Unknown keys in a message are ignored (`docs/ui-protocol.md`). So an old server ignores a new key.
+4. **`unsafe` is forbidden**: `#![forbid(unsafe_code)]` in `src/main.rs` and `src/lib.rs`, and `tests/static_scan.rs`. So `proc_pidinfo` of rev 1 is not possible. `nix::unistd::tcgetpgrp` is safe and its features are on.
+5. `tests/static_scan.rs:74` allows `Command` in `src/server/pty.rs`, not in `session.rs`.
+6. **Proof (Claude, m4, macOS 27.3.1, 2026-12-22):** `/usr/sbin/lsof -w -b -a -p PID -d cwd -F0n` prints `p<pid>\0\nfcwd\0n<path>\0\n`, rc 0. Without `-b`: 40 runs, median 16 ms, most 17 ms; with `-b` 8 to 10 ms in 4 runs. `LC_ALL=en_US.UTF-8` gives
+   Chinese names as they are; `LC_ALL=C` or no `LC_ALL` gives `\xe4…`. A line feed in a name comes as the two characters `\n`, so that folder is not found. A folder that was removed is still printed. A process of another user or no process: rc 1, no output.
+   `tcgetpgrp` on the PTY master gives the program in front (proof of 2026-12-21, rev 1 fact 5).
 
 ## Change
 
-1. **Server request** `{"t":"pane_front","pane":N}` → `{"t":"pane_front","pane":N,"name":"vim","cwd":"/abs"}`; `name`
-   or `cwd` is `null` when not known. macOS: `tcgetpgrp` on the master, `proc_name`, `proc_pidinfo`
-   (`PROC_PIDVNODEPATHINFO`); Linux: `/proc/<pgrp>/comm`, `readlink /proc/<pgrp>/cwd`. `name` is at most 16 bytes,
-   control characters removed; `cwd` only when absolute and a directory. Recorded in `docs/ui-protocol.md`.
-2. **`new_pane_folder: "current"`** accepted by `src/settings.rs`; on split the client asks `pane_front` for the
-   focused pane and uses `cwd`; if `null`, the shell's folder (the pane's child pid, same calls); if that is `null` or
-   the reply takes over 200 ms, the start folder and the notice "settings: current folder not found".
-   The first pane of a session uses the start folder (no pane to ask).
-3. **vim first:** for Ctrl+H/J/K/L without the prefix, when `panes > 1` and `alone`, the client asks `pane_front` for
-   the focused pane; a `name` in the list of decision 1 → `Send` of the byte; else `Move` as today. A reply over 50 ms
-   → `Move` (the key is not lost and not sent twice). With one pane: `Send`, as today, no request.
-4. **`t-rex move left|down|up|right`** (new subcommand, for vim): reads `T_REX_PANE`, connects with the same socket and
-   peer checks as `attach`, sends `{"t":"move","pane":N,"way":"left"}`, exits 0. The server sends `{"t":"move",…}` to
-   each attached client; a client moves the focus only when its focused pane is `N` (a request from another pane
-   changes nothing). No `T_REX_PANE`, no session, or a bad way: a message on stderr and exit 1, nothing moves.
-   Recorded in `docs/ui-protocol.md`; the usage line gains `| t-rex move <way>` at the end (`tests/init.rs`
-   `init_usage_errors` updated for that one line only).
-5. **Docs:** `README.md`: the setting value `current`; the program list; the vim snippet (below) for the last-window
-   move; `CHANGELOG.md` one line.
+1. **Protocol:** `new_pane` gets the optional number `cwd_from`, a pane. The server looks for the folder of that pane; if it finds none, it uses `cwd` as today. When the request had `cwd_from`, `pane_created` has `"cwd_from": true` (folder found and used) or `false`. A wrong type or an unknown or ended pane: `false`, no error.
+2. **Server**, `src/server/pty.rs`: `folder_of(pid) -> Option<PathBuf>`. macOS: the program of fact 6 by its full path, `env_clear`, only `LC_ALL=en_US.UTF-8`, stdin and stderr null, at most 8192 bytes read, at most 500 ms, then kill and wait. Linux: `read_link` of `/proc/<pid>/cwd`.
+   Only an absolute path that is a folder now counts. Start the program under `FORK_LOCK`, but do not hold the lock while waiting. Order: the process group in front (`tcgetpgrp` on `pane.pty`), then `pane.pgid`. The two together at most 500 ms.
+   `process_request` holds no lock of the engine or a pane while it looks.
+3. **Client:** `src/settings.rs` accepts `"current"`. `Step::NewPane` gets `from`, the pane that is split. With the setting `current`, `new_pane` has `cwd_from` = `from` and `cwd` = the start folder; with another setting there is no `cwd_from`. The first pane of a session: the start folder, no notice.
+   With the setting `current`, a `pane_created` for a split without `"cwd_from": true` (also from an old server) shows the notice `settings: current folder not found`. The split works.
+4. **Docs:** `docs/ui-protocol.md` both messages; `README.md` the value `current` in place of "will be supported later"; `CHANGELOG.md` one line.
 
-   ```vim
-   function! s:TRexMove(way, key) abort
-     let l:before = winnr()
-     execute 'wincmd ' . a:key
-     if winnr() == l:before && !empty($T_REX_PANE)
-       call system('t-rex move ' . a:way)
-     endif
-   endfunction
-   nnoremap <silent> <C-h> :call <SID>TRexMove('left', 'h')<CR>
-   nnoremap <silent> <C-j> :call <SID>TRexMove('down', 'j')<CR>
-   nnoremap <silent> <C-k> :call <SID>TRexMove('up', 'k')<CR>
-   nnoremap <silent> <C-l> :call <SID>TRexMove('right', 'l')<CR>
-   ```
+## Files
 
-## Tests (each by this name)
+| File | Change |
+|---|---|
+| `src/server/pty.rs` | `folder_of` |
+| `src/server/session.rs` | `cwd_from` in `new_pane` and `pane_created` |
+| `src/client/attach.rs`, `src/client/session.rs` | `from`, `cwd_from`, notice |
+| `src/settings.rs` | accept `current` |
+| `tests/attach.rs`, `tests/pane.rs` | tests 5 to 9 |
+| `README.md`, `CHANGELOG.md`, `docs/ui-protocol.md` | point 4 |
 
-`src/server/…` unit and `tests/attach.rs` integration:
+Landed tests that change: `src/settings.rs` (the case with `"current" folder is not ready yet`, now accepted) and the tests in `src/client/session.rs` that name the fields of `Step::NewPane`. No other expected value changes.
 
-1. `pane_front_names_the_shell_then_vim` — a pane runs the shell, then `vim -u NONE -N` (skip if no `vim`), then
-   `:qa!`: names `zsh`/`bash`, `vim`, the shell again. Positive control first: the shell name is not `null`.
-2. `pane_front_cwd_follows_cd` — `cd` to a temporary folder: `cwd` equals it after `canonicalize`.
-3. `current_folder_split_starts_where_the_pane_is` — setting `current`, `cd` to a temporary folder, split, `pwd` in the
-   new pane prints that folder.
-4. `current_folder_gone_uses_start_and_says_so` — the folder is removed after `cd`: the new pane starts in the start
-   folder and the notice shows.
-5. `ctrl_h_goes_to_vim_when_vim_is_in_front` — two panes, vim in the focused pane: Ctrl+H reaches vim (vim's
-   `:nnoremap <C-h> :echo "got"<CR>` shows `got`), the focus does not move. Positive control: with the shell in front,
-   Ctrl+H moves the focus.
-6. `prefix_h_moves_out_of_vim` — same panes: prefix `h` moves the focus.
-7. `slow_front_reply_moves_once` — a stub server answers after 100 ms: the focus moves once and no byte reaches the
-   pane.
-8. `pane_front_name_is_cleaned` — a program renamed with control characters (`exec -a`): the reply has none.
-9. `fzf_in_front_gets_ctrl_j` — a stub program named `fzf` (a copied `cat` renamed, so the name is exact) in front:
-   Ctrl+J reaches it. Positive control: the same stub named `cat` → the focus moves.
-10. `move_command_moves_the_focus_from_the_named_pane` — two panes; `t-rex move right` run in the left pane moves the
-    focus right.
-11. `move_from_another_pane_changes_nothing` — focus on the left pane; `t-rex move right` run with `T_REX_PANE` of the
-    right pane: the focus stays.
-12. `move_without_a_session_exits_1` — no `T_REX_PANE`, or no server: exit 1, a message, nothing moves.
-13. `vim_last_window_hands_the_move_to_t_rex` — two panes; vim with the README snippet and two vertical windows in the
-    left pane: Ctrl+L moves to vim's right window (focus stays in the pane), a second Ctrl+L moves the focus to the
-    right t-rex pane (skip if no `vim`).
+## New tests (each by this name)
+
+`src/server/pty.rs`: 1. `folder_of_a_child` — a child started in a temporary folder with the name `中文 資料夾`: this folder, after `canonicalize`. 2. `folder_of_nothing` — an ended process, and a child whose folder was removed: `None`.
+3. `folder_of_is_limited_in_time` (macOS) — the inner function gets the path of a stub that sleeps 10 s: `None` in less than 2 s, and the stub is gone.
+`src/client/session.rs`: 4. `split_names_its_pane_and_missing_folder_is_said` — `from` is the pane focused at the key; setting `current`: `pane_created` with `true` no notice, with `false` and without the key the notice; setting `start`: never a notice.
+`tests/pane.rs`: 5. `cwd_from_values` — a pane that did `cd`, `cwd_from` its number: `true`, and `pwd` in the new pane prints the folder; an unknown pane, a text, an ended pane: `false`, and `pwd` prints `cwd`; no `cwd_from`: the key is not in `pane_created`.
+`tests/attach.rs`, setting `current`: 6. `current_folder_follows_cd` — first control: before `cd`, a split starts in the start folder; `cd`, split, `pwd` prints the new folder.
+7. `current_folder_is_of_the_program_in_front` — the shell stays in A and runs `(cd B; exec sleep 60)`; the split starts in B. After Ctrl+C a split starts in A.
+8. `current_folder_gone_says_so` — the folder is removed after `cd`: start folder, notice, and the split works.
+9. `fixed_folder_wins_over_current_pane` — setting an absolute path, `cd` elsewhere, split: the fixed folder.
+The worker cannot run `tests/attach.rs` and maybe `tests/pane.rs` in its sandbox; Claude runs them. A test that looks for a printed folder must not find the typed command in its place: print a word made by the shell, for example `echo DIR_$((40+2))_$(pwd)` and look for `DIR_42_`.
+
+**Before you finish:** run each name alone (for `tests/attach.rs`: `--no-run`) and list each name with its result. The task is not finished while one name is missing.
+
+## Mutants (Claude, one at a time)
+
+1. The shell's folder always. 2. The program in front only. 3. No `is_dir` check. 4. No time limit. 5. `LC_ALL` left out. 6. `cwd_from` always `true`. 7. The client sends `cwd_from` with each setting. 8. `from` is the focus at `pane_created`. 9. No notice when the key is missing.
+
+## Contract readers
+
+| Contract | Readers and writers today | After |
+|---|---|---|
+| `new_pane` | writer `src/client/attach.rs` (2 places); reader `src/server/session.rs` | new optional key `cwd_from` |
+| `pane_created` | writer `src/server/session.rs` `finish_create_with`; readers `src/client/session.rs`, `src/client/attach.rs` | new key `cwd_from`, only when asked |
+| `new_pane_folder` | `src/settings.rs`, `src/client/attach.rs`; the operator by hand | `current` accepted; an older t-rex shows its old message |
+
+## What NOT to do
+
+- No `unsafe`, no new crate, no change in `tests/static_scan.rs`.
+- Do not read the folder from what a program prints (titles, OSC 7). Do not search `PATH`.
+- Do not build the vim, fzf or `t-rex move` parts of rev 1.
 
 ## Acceptance
 
 ```yaml
 must:
   - id: CV-M1
-    text: With the setting current, a new pane starts in the folder of the program in front of the focused pane.
-  - id: CV-M2
-    text: When vim or fzf is in front of the focused pane, Ctrl+H, J, K, L go to it; the prefix then h, j, k, l still moves the focus.
-  - id: CV-M3
-    text: From vim's last window in a direction, Ctrl+H, J, K or L moves the focus to the next t-rex pane through t-rex move.
+    text: With the setting current, a new pane starts in the folder of the program in front of the pane that is split, else in the folder of its shell.
 must_not:
   - id: CV-N1
-    text: With a shell in front and two or more panes, Ctrl+H, J, K, L stop moving the focus.
+    text: A folder that is gone, or a slow or failed answer, stops the split or shows no notice.   # tests 3, 4, 8
   - id: CV-N2
-    text: A folder that is gone, or a slow or failed answer, stops the split, loses the key or sends it twice.
-  - id: CV-N3
-    text: t-rex move run in a pane that is not focused, or outside a session, moves the focus.
+    text: Another value of new_pane_folder changes its behaviour.   # tests 4, 9
 evidence:
   - id: CV-E1
-    proves: [CV-M1, CV-M2, CV-M3, CV-N1, CV-N2, CV-N3]
+    proves: [CV-M1, CV-N1, CV-N2]
     mode: offline
-    intent: Tests start a real shell in t-rex, change folder, split, and see the new pane start in that folder. A test starts vim in one pane and sees Ctrl+H reach vim, while with the shell in front Ctrl+H moves to the next pane. A test runs vim with the README lines and sees the second Ctrl+L leave vim for the next pane; t-rex move from a pane that is not focused moves nothing.
+    intent: "Claude shows with real shells that a new pane opens in the folder where you are, and that a removed folder gives a message and not a broken split."
   - id: CV-E2
-    proves: [CV-M1, CV-M2, CV-M3]
+    proves: [CV-M1]
     mode: live
-    intent: On m4 in iTerm2 you set the folder to current, cd somewhere, and split; the new pane starts there. You add the README lines to your vim settings, open vim with two windows, and press Ctrl+L twice; the first moves inside vim, the second moves to the next t-rex pane.
+    intent: "You set the folder to current, go to a folder in one pane, and split. The new pane is in the same folder."
 interface:
   - "t-rex attach"
   - "$XDG_CONFIG_HOME/t-rex/settings.json (new_pane_folder: current)"
-  - "t-rex move <way>"
-  - "docs/ui-protocol.md (pane_front and move requests)"
+  - "docs/ui-protocol.md (new_pane, pane_created)"
 ```
-
-## Files
-
-| File | Change |
-|---|---|
-| `src/server/session.rs`, `src/server/pty.rs` (or a new `src/server/front.rs`) | `pane_front`, `move` forward |
-| `src/client/attach.rs`, `src/client/keys.rs` | current folder; vim-first rule; `move` from the server |
-| `src/settings.rs` | accept `current` |
-| `src/main.rs` (and a new `src/client/move_cmd.rs` if needed) | `t-rex move` |
-| `tests/attach.rs`, unit tests in the files above, `tests/init.rs` (usage line only) | tests 1–13 |
-| `docs/ui-protocol.md`, `README.md`, `CHANGELOG.md` | as Change |
-
-## Contract readers
-
-- UI protocol (`docs/ui-protocol.md`): new requests `pane_front` and `move`; readers are the server's dispatch
-  (`src/server/session.rs:1651-1767`) and the client loop (`src/client/attach.rs`); an old client never sends them; an
-  old server answers an unknown `t` with its existing error, which the client treats as `null` (start folder; `Move`).
-- `settings.json` `new_pane_folder`: writer `src/settings.rs` save, readers `src/settings.rs` load and
-  `src/client/attach.rs:109-110`, `:200`; a file with `current` read by an older t-rex gets today's message.
-- `T_REX_PANE`: writer the server at pane start; new reader `t-rex move`.
-- Usage line: `src/main.rs`; reader `tests/init.rs` `init_usage_errors`.
-
-## What NOT to do
-
-- Do not read a program's name or folder from its output (titles, OSC 7): only from the process table.
-- Do not search `PATH` or run `ps`/`lsof`; use the system calls of fact 5.
-- Do not send Ctrl+H/J/K/L both to the pane and to the focus; one or the other.
-- Do not let `t-rex move` change anything but the focus of a client whose focused pane is the one named.

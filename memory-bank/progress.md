@@ -1,3 +1,4 @@
+- 2026-12-22 — t-rex A2b-4 rev 2 (new pane in the current pane's folder): the server finds the folder with `/usr/sbin/lsof` (16 ms), because `unsafe` is forbidden in t-rex; to Luna as `trex-folder-luna` under the standing approval.
 - 2026-12-22 — t-rex zoom (A2e) LIVE-VERIFIED, operator: "work as expected" (t-rex@e0b319e0, CI green).
 - 2026-12-22 — t-rex zoom (A2e) landed and pushed, t-rex@e0b319e0, under the standing approval (first use; for the daily report); ZM-E2 (operator tries prefix `z`) open. Password manager opens with prefix `f` (operator), v0.0.7 stub.
 - 2026-12-22 — t-rex password manager wish (Option+Command+F, Apple Watch, MFA) recorded as stub `docs/plans/t-rex-v0.0.7-password-manager.md`; three questions open for the operator. Zoom: Luna runs `trex-zoom-luna`.
