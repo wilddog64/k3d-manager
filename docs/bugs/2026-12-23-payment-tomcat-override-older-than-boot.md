@@ -1,11 +1,13 @@
 # Bug: payment image has a CRITICAL Tomcat CVE because our own version override is now the old version
 
-**Status:** OPEN — spec rev 2, 2026-12-23 (Claude), after the Neon review (`docs/reviews/2026-12-23-payment-tomcat-neon.md`); waits for the operator's intents
+**Status:** OPEN — spec rev 2, 2026-12-23 (Claude), after the Neon review (`docs/reviews/2026-12-23-payment-tomcat-neon.md`); intents approved, Luna dispatched
 **Priority:** P2 (proposed; a security finding is never below P2)
 **Introduced by:** payment `61081202` (PR #86, 2026-10-09): it sets `tomcat.version` to 11.0.26 by hand
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-23
+**Waiting on:** Luna — since 2026-12-23
+**Intent approval words:** "yes" (operator, 2026-12-23, to the approval card: PT-E1, PT-E2, PT-E3, Luna starts and Claude opens the PR)
+**Intent approved:** operator, 2026-12-23
 **Prior art:** docs/bugs/2026-10-02-payment-image-tomcat-critical-cves-bom-lags.md (exact identifier) — recurrence recorded there; that fix added the overrides, this one removes them; similarity search not run
 **Repo:** `wilddog64/shopping-cart-payment`, branch `fix/boot-4.1.4-drop-overrides` from `origin/main`
 **Worker:** Luna (`gpt-6-luna`); **Verifier:** Claude; **Merge:** operator
@@ -35,6 +37,8 @@
 If a test or the build fails with 4.1.4, stop and report the error. Do not choose other versions.
 
 ## Gate
+
+The worker has no network, so it cannot run Maven: it makes the two edits and shows the diff. Claude runs points 1 and 2 on the host; CI runs point 4.
 
 1. With JDK 21: `./mvnw -q -B help:effective-pom -Doutput="$TMPDIR/eff.xml"` (without `-Doutput` the command prints nothing). `eff.xml` has `tomcat.version` 11.0.30, `jackson-bom.version` 3.1.9, `jackson-2-bom.version` 2.21.9, `rabbit-amqp-client.version` 5.37.1 and `httpcore5.version` 5.4.4.
 2. Compare each property that `pom.xml` sets with the property of the same name in `spring-boot-dependencies` of the parent version. None is lower. The same check on `main` is red: 11.0.26 < 11.0.27.
