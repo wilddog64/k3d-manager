@@ -2,7 +2,7 @@
 
 **Status:** OPEN — captured
 **Priority:** P2 (proposed; Neon classifies) — safe updates, also security updates, wait for a person; workaround: merge a green Dependabot PR by hand
-**Introduced by:** unknown (first failure in payment 2026-12-04; the last change of the workflow file there is `6a49aa7f`, 2026-11-27, PR #104)
+**Introduced by:** GitHub policy change of 2026-12-02 (not our code)
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown
 **Waiting on:** operator decision — since 2026-12-23
@@ -12,10 +12,16 @@
 
 Read-only, `gh run list --workflow dependabot-automerge.yml`, 2026-12-23. Each of the newest three runs (payment, order, basket, frontend, product-catalog) has the result `startup_failure`; the newest are from 2026-12-18 to 2026-12-22. In payment, all runs from 2026-11-06 to 2026-11-27T10:35Z were good, and all three runs since 2026-12-04 failed. GitHub says only: "This run likely failed because of a workflow file issue."
 
-## Not known
+## Cause (external, checked 2026-12-23)
 
-- The cause. PR #104 (`actions/create-github-app-token` 3.3.0 to 3.4.0) merged at 2026-11-27T10:39Z, between the last good run and the first bad run. That is a time match, not a proof.
-- The Actions policy of the payment repo permits all actions, so that policy is not the cause.
+- GitHub blocks the event `pull_request_target` by default in public repositories since 2026-12-02, unless an Actions event policy permits it: https://github.blog/changelog/2026-12-02-github-actions-will-block-pull-request-target-by-default-in-affected-public-repo/
+- `dependabot-automerge.yml` starts on `pull_request_target`. The five repos are public, and code search finds the event in no other checked repo (`shopping-cart-infra`, `k3d-manager`, `lib-foundation`, `t-rex`, `tw-stock-demo`; four more repos not checked, API limit).
+- Dates agree: frontend and basket had good runs on 2026-12-01; the first failure of each repo is on 2026-12-04 or later. PR #104 and its copies are not the cause: frontend and basket had good runs after them.
+- Not yet proved: a run that starts after the event is permitted.
+
+## Fix direction
+
+Permit `pull_request_target` by an event policy for the file `dependabot-automerge.yml` only, in the five repos (operator, repo settings). The workflow does not check out or run code of the PR; it reads metadata and turns on auto-merge, only for Dependabot's own PRs. GitHub names this as the condition to permit the event. Part of the follow-up plan with the Dependabot rule below (operator 2026-12-23: "ok, go with your recommendation": payment fix first, then the two links as one small follow-up).
 
 ## Related gap
 
