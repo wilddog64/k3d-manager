@@ -1,6 +1,6 @@
 # Bug: payment image has a CRITICAL Tomcat CVE because our own version override is now the old version
 
-**Status:** OPEN — spec rev 1, 2026-12-23 (Claude); Neon review, then the operator's intents
+**Status:** OPEN — spec rev 2, 2026-12-23 (Claude), after the Neon review (`docs/reviews/2026-12-23-payment-tomcat-neon.md`); waits for the operator's intents
 **Priority:** P2 (proposed; a security finding is never below P2)
 **Introduced by:** payment `61081202` (PR #86, 2026-10-09): it sets `tomcat.version` to 11.0.26 by hand
 **Should have been caught by:** review
@@ -13,7 +13,7 @@
 ## Facts (2026-12-23)
 
 1. Hostinger VulnerabilityReport of 09:07:25Z: `tomcat-embed-core` 11.0.26, CRITICAL CVE-2026-118028, fixed in 11.0.29.
-2. `pom.xml` on `main`: Spring Boot 4.1.2, and five overrides (lines 26-35). A rebuild cannot change them, so the automatic remediation cannot fix this.
+2. `pom.xml` on `main`: Spring Boot 4.1.2, and five overrides with two comments (lines 27-35; line 26, `testcontainers.version`, is not one of them and stays). A rebuild cannot change them, so the automatic remediation cannot fix this.
 3. Maven Central, `spring-boot-dependencies`:
 
 | Property | Override now | Boot 4.1.2 | Boot 4.1.4 |
@@ -36,9 +36,10 @@ If a test or the build fails with 4.1.4, stop and report the error. Do not choos
 
 ## Gate
 
-1. `./mvnw -q -B help:effective-pom` (JDK 21) shows the versions of the Boot 4.1.4 column, and not one version of the override column that is different.
-2. The diff has only the two files.
-3. CI on the pushed branch: every job green; the unit and integration test counts are not lower than on `main`.
+1. With JDK 21: `./mvnw -q -B help:effective-pom -Doutput="$TMPDIR/eff.xml"` (without `-Doutput` the command prints nothing). `eff.xml` has `tomcat.version` 11.0.30, `jackson-bom.version` 3.1.9, `jackson-2-bom.version` 2.21.9, `rabbit-amqp-client.version` 5.37.1 and `httpcore5.version` 5.4.4.
+2. Compare each property that `pom.xml` sets with the property of the same name in `spring-boot-dependencies` of the parent version. None is lower. The same check on `main` is red: 11.0.26 < 11.0.27.
+3. The diff has only the two files.
+4. CI on the pushed branch is green, then CI on the PR is green, also **Image Build Check**: it runs only on a PR. The unit and integration test counts are not lower than on `main`.
 
 ## What NOT to do
 
@@ -47,7 +48,7 @@ If a test or the build fails with 4.1.4, stop and report the error. Do not choos
 
 ## Rollout
 
-The operator merges. `main` builds the new image, and Trivy scans it. The nightly `app-cve-scan` on the hub then deploys the cleaner image to Hostinger without a new approval, as it does today. Claude reads the new VulnerabilityReport. PR #105 waits for the separate 4.2 task (target 4.2.1).
+The operator merges. `main` builds the new image, and Trivy scans it. Claude reads the scan table right after the merge: if the new image has a finding that the current image does not have, the nightly job refuses it (`app-cve-scan.sh:1081`). The nightly `app-cve-scan` on the hub then deploys the cleaner image to Hostinger without a new approval, as it does today. Claude reads the new VulnerabilityReport. PR #105 waits for the separate 4.2 task (target 4.2.1).
 
 ## Acceptance
 
@@ -62,11 +63,11 @@ evidence:
   - id: PT-E1
     proves: [PT-M1, PT-N1]
     mode: offline
-    intent: "Claude makes a list of the versions that the build uses. Tomcat is 11.0.30, and the five old versions are gone."
+    intent: "Claude makes a list of the versions that the build uses. Tomcat is 11.0.30. No version that we set by hand is older than the version of Spring Boot."
   - id: PT-E2
     proves: [PT-M1]
     mode: offline
-    intent: "All payment tests pass on GitHub with the new versions."
+    intent: "All payment tests pass on GitHub with the new versions, and the image builds."
   - id: PT-E3
     proves: [PT-M1]
     mode: live
