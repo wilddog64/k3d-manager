@@ -1,6 +1,6 @@
 # t-rex v0.0.2, child S1: the mouse goes to the program that asks for it
 
-**Status:** LANDED 2026-12-23, t-rex `06092aa` on `v0.0.2`; offline tested (MS-E1). MS-E2 (live, operator) open. Spec rev 2, after Neon's review (5 findings, all true, all in).
+**Status:** LIVE-VERIFIED 2026-12-23, t-rex `06092aa` on `v0.0.2`. MS-E1 offline; MS-E2 by the operator from the m2: "new build works" (wheel in Claude Code), "works" (selection in a shell pane, mouse after detach). Spec rev 2, after Neon's review (5 findings, all true, all in).
 **Intent approved:** operator, 2026-12-23
 **Approval words:** "approved" (MS-E1 and MS-E2)
 **Operator, 2026-12-23:** "I just want to be able to scroll up as right now it is hard to use mouse whell or anything"

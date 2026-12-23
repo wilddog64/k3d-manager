@@ -35,3 +35,11 @@
 
 - **Copy over ssh.** Text that Claude Code copies goes to the m4's clipboard, or in an OSC 52 code that t-rex drops on purpose (test in `tests/attach.rs:634`). So a selection in
   Claude Code does not reach the m2. Clipboard over ssh is in v0.0.6 today. Until then: hold Option and drag in iTerm2, then Cmd+C.
+
+## S2: facts and the open choice (2026-12-23)
+
+- vt100 0.18.1 has `set_scrollback`, `scrollback_len` and `scrollback`; the server keeps 2,000 lines for each pane (`src/server/pty.rs:79`). No client message reads them, so S2 adds one (`docs/ui-protocol.md`).
+- The server must be new too. The operator's server runs since the morning with live panes; a server restart ends their programs. So the new server starts at a moment that the operator chooses, and a new client with an old server must keep
+  working without scroll back (the old server answers `unknown message`).
+- **Decided (operator, 2026-12-23):** "I wonder can we do a nature scroll without ctrl+a ]. only keyboard operation has to". So the wheel scrolls a shell pane directly, and only the keyboard way starts with the prefix. The operator was told
+  that the wheel needs mouse capture there, that a plain drag then no longer selects text with the terminal, and that Option + drag does until copy mode (B2) comes. A setting turns the wheel off in shell panes.
