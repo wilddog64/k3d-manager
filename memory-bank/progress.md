@@ -299,3 +299,7 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2026-12-23 12:38 — t-rex S1: Neon READY WITH FIXES, 5 findings all true, all in spec rev 2; waits for the operator's intents MS-E1 and MS-E2.
 - 2026-12-23 12:41 — t-rex S1: intents MS-E1 and MS-E2 approved by the operator; goes to Luna.
 - 2026-12-23 12:43 — batch 2c-1: first build reviewed. Production code good, tests too weak (text searches); sent back to Luna. t-rex S1 with Luna (trex-s1-mouse).
+- 2026-12-23 12:50 — t-rex S1: first build reviewed, not complete (drag bugs, joining and most tests missing). All 45 attach tests pass outside Luna's sandbox. Round 2 (src and unit tests) runs; round 3 is tests 11 to 13 in tests/attach.rs.
+- 2026-12-23 13:21 — t-rex S1 landed (t-rex 06092aa): 3 Luna rounds; 260 unit and 48 PTY tests pass, 18 of 18 mutants caught. Claude corrected mistakes in two new PTY tests. Next: MS-E2 by the operator, then S2.
+- 2026-12-23 13:21 — batch 2c-1: build accepted after round 2, 32 of 32 mutants caught, committed in its worktree, lands next. One new test reached the live ArgoCD from Claude's shell (pyenv puts the real python3 before the stub): 3 login attempts with a made-up password, all refused with 401. Fixed: stub first on PATH, address that cannot exist, proxy block in the test.
+- 2026-12-23 13:21 — reviewers: Neon's weekly quota is almost used up; gpt-6.3-astra reviews until it resets (operator).
