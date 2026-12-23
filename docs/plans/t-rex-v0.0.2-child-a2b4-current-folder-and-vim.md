@@ -1,6 +1,6 @@
 # t-rex v0.0.2 child A2b-4: a new pane opens in the folder of the current pane (rev 2)
 
-**Status:** LANDED — t-rex@b7d1b37, 2026-12-22, offline_tested (CV-E1: all 9 mutants red); CV-E2 (live, operator) open. Rev 2, built by Luna in one round and three corrections
+**Status:** LANDED — t-rex@b7d1b37 (Linux lint fix 8e2b92a), 2026-12-22, offline_tested (CV-E1: all 9 mutants red); CV-E2 (live, operator) open. Rev 2, built by Luna in one round and three corrections
 **Approval:** question card, 2026-12-21: "Program in front (Recommended)"; re-scope the same day, "yes": only the current folder
 **Intent approved:** standing approval, 2026-12-22
 **Parked:** vim and fzf first for Ctrl+H/J/K/L, and `t-rex move` (operator, 2026-12-21, "yes"). Their design is rev 1 of this file: `git show 6c1a4cc4:docs/plans/t-rex-v0.0.2-child-a2b4-current-folder-and-vim.md`

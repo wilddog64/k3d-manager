@@ -5,7 +5,7 @@
 
 **Finish first — can finish next session**
 
-1. **t-rex v0.0.2, A2b-4 current folder** — LANDED and pushed, t-rex@b7d1b37, offline_tested (9 of 9 faults caught). Open: CI on b7d1b37 (Claude), then CV-E2 (operator, live: `new_pane_folder` = `current`). After it: A2c, A2d. owner: Claude, by 2026-12-27.
+1. **t-rex v0.0.2, A2b-4 current folder** — LANDED and pushed, t-rex@b7d1b37 + Linux lint fix 8e2b92a, offline_tested (9 of 9 faults caught). CI green on 8e2b92a. Open: CV-E2 (operator, live: `new_pane_folder` = `current`). After it: A2c, A2d. owner: Claude, by 2026-12-27.
 2. **tw-stock v0.0.21 release** — tw-stock-demo `v0.0.21` `ce43c10`, children T and R LIVE-VERIFIED, the server runs `70d9eac`. Waits for PT-E2: the operator and the friend look at the live page in market hours (17:00 to 21:30 PST), then the operator's yes for the PR. owner: operator (look) and Claude (PR), by 2026-12-29. Then child A of v0.0.24: second Neon look (`9a35f97`). owner: Claude, by 2026-12-31. The demo period ends 2026-12-31; the setup on `kgi-vm` stays as it is (operator). An offered one-page contract draft is not answered.
 3. **v1.52.0 batches** — 1 (`7b255b6a`) and 2a (`018950ad`) are on the hub (`6b9cc7ae`, checked 2026-12-22 17:00). SH-E2 live at the next real cluster-up. Next: 2b (Vault, incl. `keycloak.sh:212-213`, `cluster-up:1276`), then 2c. owner: Claude, by 2026-12-27.
 4. **tax-returns Phase 1a** — private repo `docs/plans/phase1a-tools-and-version-check.md` rev 5 (`bd667a8`), build on 2027-01-04. Before it: the lib-foundation `v0.5.17` release (ask before the PR; `release/v0.5.17` at `dde9940` has not run on Linux CI), subtree pull, `scripts/tools.json` by Claude. Never point an outside agent at that folder. owner: Claude, before 2027-01-04.
