@@ -1,7 +1,7 @@
 # Spec — throwaway vCluster make target (k3d-manager)  — rev 3
 
-**Status:** OPEN — operator intents approved 2026-12-23; 5.6 round 2 = READY WITH FIXES, all applied;
-dispatch-ready pending a dispatcher-format self-check and the clone.
+**Status:** LANDED 2026-12-23, `9856d2b0`; E1 offline tested: 42 tests in bash 5 and 3.2, 14 of 14 breakages caught. Claude repaired one fault before the land: the
+health check looked for the `vcluster` program on PATH, where it is not. E2 (live) waits for the machine and the time that the operator chooses.
 **Release:** v1.51.1, an exception to "bug fixes only" (operator, 2026-12-23: "yes" to "Do you approve building both now in v1.51.1, with these tests?"; E1, E2)
 **Spec file on commit:** `docs/plans/throwaway-vcluster-target.md` (no `vX.Y.Z-` prefix: the milestone
 check counts prefixed files as plans and v1.52.0 is full; the Release line above records the target).
