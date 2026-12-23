@@ -4,6 +4,13 @@
 .DEFAULT_GOAL := help
 
 .PHONY: lint-python component-inventory component-inventory-push docs-regen docs-check
+.PHONY: vcluster-up vcluster-down
+
+vcluster-up: ## Create the disposable throwaway vCluster
+	./scripts/k3d-manager vcluster_up
+
+vcluster-down: ## Remove the disposable throwaway vCluster
+	./scripts/k3d-manager vcluster_down
 
 docs-regen:
 	python3 scripts/docs-regen.py

@@ -15,6 +15,85 @@ export VCLUSTER_VALUES_FILE
 export VCLUSTER_LOCAL_PORT
 export VCLUSTER_SKIP_VERSION_CHECK
 
+function vcluster_up() {
+  local host_kubeconfig="${VCLUSTER_KUBECONFIG_DIR}/throwaway-vc-host.yaml"
+  local vcluster_kubeconfig="${VCLUSTER_KUBECONFIG_DIR}/throwaway-vc.yaml"
+  local cluster_list="" nodes="" vclusters="" pods="" current_context="" vcluster_bin=""
+  local cluster_exists=0 rc=0
+
+  cluster_list="$(_run_command --no-exit --quiet -- k3d cluster list 2>/dev/null)" || {
+    _err "Unable to check k3d clusters; cannot verify throwaway-vc health"
+  }
+  if printf '%s\n' "$cluster_list" | awk 'NR > 1 && $1 == "throwaway-vc" { found=1 } END { exit !found }'; then
+    cluster_exists=1
+  fi
+  if (( cluster_exists )); then
+    if [[ -f "$host_kubeconfig" && -f "$vcluster_kubeconfig" ]]; then
+      vcluster_bin="$(foundation_ensure_vcluster_cli "$VCLUSTER_VERSION")" || _err "Unable to find the vCluster CLI; cannot verify throwaway-vc health"
+      nodes="$(KUBECONFIG="$host_kubeconfig" _run_command --no-exit --quiet -- kubectl get nodes 2>/dev/null)" || nodes=""
+      vclusters="$(KUBECONFIG="$host_kubeconfig" _run_command --no-exit --quiet -- "$vcluster_bin" list -n vclusters 2>/dev/null)" || vclusters=""
+      pods="$(KUBECONFIG="$host_kubeconfig" _run_command --no-exit --quiet -- kubectl -n vclusters get pods -l app=vcluster,release=throwaway-vc --no-headers 2>/dev/null)" || pods=""
+      current_context="$(KUBECONFIG="$host_kubeconfig" _run_command --no-exit --quiet -- kubectl config current-context 2>/dev/null)" || current_context=""
+      if [[ "$current_context" == "k3d-throwaway-vc" ]] && printf '%s\n' "$nodes" | awk 'NR > 1 { count++; if ($2 != "Ready") bad=1 } END { exit !(count > 0 && !bad) }' && printf '%s\n' "$vclusters" | awk '$1 == "throwaway-vc" { found=1 } END { exit !found }' && printf '%s\n' "$pods" | awk '$2 == "1/1" && $3 == "Running" { found=1 } END { exit !found }'; then
+        printf 'Host kubeconfig: %s\nVCluster kubeconfig: %s\n' "$host_kubeconfig" "$vcluster_kubeconfig"
+        return 0
+      fi
+    fi
+    _err "throwaway-vc exists but is not healthy; run make vcluster-down first"
+  fi
+
+  _ensure_port_available 11445 || _err "Port 11445 is in use; refusing to create throwaway-vc"
+  _run_command -- k3d cluster create throwaway-vc --no-lb --wait \
+    --kubeconfig-update-default=false --kubeconfig-switch-context=false
+  _run_command -- mkdir -p "$VCLUSTER_KUBECONFIG_DIR"
+  local host_config
+  host_config="$(_run_command -- k3d kubeconfig get throwaway-vc)"
+  _write_sensitive_file "$host_kubeconfig" "$host_config"
+
+  current_context="$(KUBECONFIG="$host_kubeconfig" _run_command --no-exit --quiet -- kubectl config current-context 2>/dev/null || true)"
+  if [[ "$current_context" != "k3d-throwaway-vc" ]]; then
+    _err "Host kubeconfig context is not k3d-throwaway-vc; run make vcluster-down to clean up"
+  fi
+
+  set +e
+  (
+    set -e
+    export KUBECONFIG="$host_kubeconfig"
+    export VCLUSTER_HOST_CONTEXT=k3d-throwaway-vc
+    export VCLUSTER_NAMESPACE=vclusters
+    export VCLUSTER_VALUES_FILE="${SCRIPT_DIR}/etc/vcluster/values.yaml"
+    export VCLUSTER_LOCAL_PORT=11445
+    vcluster_create throwaway-vc
+  )
+  rc=$?
+  set -e
+  if (( rc != 0 )); then
+    _err "vcluster_create failed; run make vcluster-down to clean up"
+  fi
+  printf 'Host kubeconfig: %s\nVCluster kubeconfig: %s\n' "$host_kubeconfig" "$vcluster_kubeconfig"
+  printf 'Use: kubectl --kubeconfig %s\n' "$vcluster_kubeconfig"
+}
+
+function vcluster_down() {
+  local host_kubeconfig="${VCLUSTER_KUBECONFIG_DIR}/throwaway-vc-host.yaml"
+  local vcluster_kubeconfig="${VCLUSTER_KUBECONFIG_DIR}/throwaway-vc.yaml"
+  local cluster_list="" cluster_exists=0 delete_failed=0
+  _vcluster_remove_proxy throwaway-vc || true
+  cluster_list="$(_run_command --no-exit --quiet -- k3d cluster list 2>/dev/null)" || {
+    _err "Unable to check k3d clusters during teardown"
+  }
+  if printf '%s\n' "$cluster_list" | awk 'NR > 1 && $1 == "throwaway-vc" { found=1 } END { exit !found }'; then
+    _run_command --no-exit -- k3d cluster delete throwaway-vc || delete_failed=1
+  fi
+  _run_command -- rm -f -- "$host_kubeconfig" "$vcluster_kubeconfig" || _err "Unable to remove throwaway-vc kubeconfig files"
+  cluster_list="$(_run_command --no-exit --quiet -- k3d cluster list 2>/dev/null)" || _err "Unable to verify k3d cluster cleanup"
+  if printf '%s\n' "$cluster_list" | awk 'NR > 1 && $1 == "throwaway-vc" { found=1 } END { exit !found }'; then
+    _err "throwaway-vc cluster remains after teardown"
+  fi
+  [[ ! -e "$host_kubeconfig" && ! -e "$vcluster_kubeconfig" ]] || _err "throwaway-vc kubeconfig files remain after teardown"
+  (( delete_failed == 0 )) || _err "k3d cluster delete throwaway-vc failed"
+}
+
 function _vcluster_load_argocd_plugin() {
   if declare -f _argocd_hub_kubectl_cmd >/dev/null 2>&1; then
     return 0

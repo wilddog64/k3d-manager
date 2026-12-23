@@ -41,6 +41,271 @@ STUB
   _vcluster_wait_ready() { :; }
 }
 
+# Read-only tool capture on m4-air.local, 2026-12-23:
+# k3d version v5.8.3; kubectl client v1.37.4; vcluster 0.38.1; helm v4.3.3.
+function _throwaway_stub_tools() {
+  cat >"${BATS_TEST_TMPDIR}/bin/k3d" <<'STUB'
+#!/usr/bin/env bash
+printf 'k3d %s\n' "$*" >>"$THROWAWAY_LOG"
+case "${1:-} ${2:-}" in
+  'cluster list')
+    if grep -q 'cluster delete throwaway-vc' "$THROWAWAY_LOG"; then
+      printf '%s\n' 'NAME SERVERS AGENTS LOADBALANCER STATUS'
+    else
+      printf '%s\n' "${THROWAWAY_CLUSTERS:-NAME SERVERS AGENTS LOADBALANCER STATUS}"
+    fi
+    ;;
+  'kubeconfig get') printf 'current-context: %s\n' "${THROWAWAY_CONTEXT:-k3d-throwaway-vc}" ;;
+  *) : ;;
+esac
+[[ "${1:-} ${2:-}" != 'cluster delete' || "${THROWAWAY_DELETE_FAIL:-0}" != 1 ]]
+STUB
+  cat >"${BATS_TEST_TMPDIR}/bin/kubectl" <<'STUB'
+#!/usr/bin/env bash
+printf 'kubectl KUBECONFIG=%s %s\n' "${KUBECONFIG:-<unset>}" "$*" >>"$THROWAWAY_LOG"
+case "$*" in
+  'config current-context') printf '%s\n' "${THROWAWAY_CONTEXT:-k3d-throwaway-vc}" ;;
+  'get nodes') printf 'NAME STATUS\n%s\n' "${THROWAWAY_NODE_LINE:-node Ready}" ;;
+  *'get pod'*) printf '%s\n' "${THROWAWAY_PODS:-throwaway-vc-0 1/1 Running 0 1m}" ;;
+  *) : ;;
+esac
+STUB
+  cat >"${BATS_TEST_TMPDIR}/bin/vcluster" <<'STUB'
+#!/usr/bin/env bash
+printf 'vcluster KUBECONFIG=%s %s\n' "${KUBECONFIG:-<unset>}" "$*" >>"$THROWAWAY_LOG"
+case "${1:-}" in
+  list) printf 'NAME NAMESPACE STATUS AGE\n%s\n' "${THROWAWAY_VCLUSTER_LINE:-throwaway-vc vclusters Running 1m}" ;;
+  connect) printf 'current-context: throwaway-vc\n' ;;
+  create) [[ "${THROWAWAY_CREATE_FAIL:-0}" != 1 ]] ;;
+  *) : ;;
+esac
+STUB
+  cat >"${BATS_TEST_TMPDIR}/bin/helm" <<'STUB'
+#!/usr/bin/env bash
+printf 'helm KUBECONFIG=%s %s\n' "${KUBECONFIG:-<unset>}" "$*" >>"$THROWAWAY_LOG"
+STUB
+  chmod +x "${BATS_TEST_TMPDIR}/bin/k3d" "${BATS_TEST_TMPDIR}/bin/kubectl" "${BATS_TEST_TMPDIR}/bin/vcluster" "${BATS_TEST_TMPDIR}/bin/helm"
+  export THROWAWAY_LOG="${BATS_TEST_TMPDIR}/throwaway.log"
+  : >"$THROWAWAY_LOG"
+  [ "$(type -P k3d)" = "${BATS_TEST_TMPDIR}/bin/k3d" ]
+  [ "$(type -P kubectl)" = "${BATS_TEST_TMPDIR}/bin/kubectl" ]
+  [ "$(type -P vcluster)" = "${BATS_TEST_TMPDIR}/bin/vcluster" ]
+  [ "$(type -P helm)" = "${BATS_TEST_TMPDIR}/bin/helm" ]
+  unset -f k3d kubectl vcluster helm 2>/dev/null || true
+  _run_command() {
+    while [[ $# -gt 0 && "$1" != -- ]]; do shift; done
+    [[ $# -gt 0 ]] && shift
+    "$@"
+  }
+  _ensure_port_available() { [[ "${THROWAWAY_PORT_BUSY:-0}" != 1 ]]; }
+  _vcluster_remove_proxy() { printf 'proxy %s\n' "$1" >>"$THROWAWAY_LOG"; return "${THROWAWAY_PROXY_FAIL:-0}"; }
+  _write_sensitive_file() { umask 077; printf '%s' "$2" >"$1"; chmod 600 "$1"; }
+  vcluster_create() {
+    printf 'vcluster_create KUBECONFIG=%s name=%s\n' "${KUBECONFIG:-<unset>}" "$1" >>"$THROWAWAY_LOG"
+    [[ "${THROWAWAY_CREATE_FAIL:-0}" != 1 ]] || return 1
+    printf 'current-context: throwaway-vc\n' >"${VCLUSTER_KUBECONFIG_DIR}/throwaway-vc.yaml"
+  }
+}
+
+@test "vcluster_up pins the host kubeconfig and creates a fixed isolated cluster" {
+  _throwaway_stub_tools
+  export KUBECONFIG="${HOME}/.kube/config"
+  mkdir -p "${HOME}/.kube"
+  printf 'current-context: decoy-hub\n' >"$KUBECONFIG"
+  local before
+  before="$(cat "$KUBECONFIG")"
+  run vcluster_up
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"kubectl --kubeconfig ${VCLUSTER_KUBECONFIG_DIR}/throwaway-vc.yaml"* ]]
+  [ "$(cat "$KUBECONFIG")" = "$before" ]
+  run grep -F 'k3d cluster create throwaway-vc --no-lb --wait --kubeconfig-update-default=false --kubeconfig-switch-context=false' "$THROWAWAY_LOG"
+  [ "$status" -eq 0 ]
+  run grep -F "KUBECONFIG=${VCLUSTER_KUBECONFIG_DIR}/throwaway-vc-host.yaml" "$THROWAWAY_LOG"
+  [ "$status" -eq 0 ]
+}
+
+@test "vcluster_up healthy state is idempotent and half-made state fails" {
+  _throwaway_stub_tools
+  mkdir -p "$VCLUSTER_KUBECONFIG_DIR"
+  touch "$VCLUSTER_KUBECONFIG_DIR/throwaway-vc-host.yaml" "$VCLUSTER_KUBECONFIG_DIR/throwaway-vc.yaml"
+  export THROWAWAY_CLUSTERS='NAME SERVERS AGENTS LOADBALANCER STATUS
+throwaway-vc 1/1 1/1 false running'
+  run vcluster_up
+  [ "$status" -eq 0 ]
+  run grep -E 'cluster create|vcluster create' "$THROWAWAY_LOG"
+  [ "$status" -ne 0 ]
+  export THROWAWAY_PODS='throwaway-vc-0 0/1 Pending 0 1m'
+  run vcluster_up
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"make vcluster-down"* ]]
+}
+
+# The CLI is in the managed folder and not on PATH, as on a real host.
+function _throwaway_managed_cli() {
+  mkdir -p "${BATS_TEST_TMPDIR}/managed"
+  mv "${BATS_TEST_TMPDIR}/bin/vcluster" "${BATS_TEST_TMPDIR}/managed/vcluster"
+  VCLUSTER_STUB="${BATS_TEST_TMPDIR}/managed/vcluster"
+  _VCLUSTER_BIN=""
+  PATH="${BATS_TEST_TMPDIR}/bin:/usr/bin:/bin:$(dirname "$(type -P jq)")"
+  hash -r
+  if [[ "$(type -P vcluster)" == "${BATS_TEST_TMPDIR}"/* ]]; then return 1; fi
+}
+
+@test "vcluster_up finds a healthy cluster with the CLI outside PATH" {
+  _throwaway_stub_tools
+  _throwaway_managed_cli
+  touch "$VCLUSTER_KUBECONFIG_DIR/throwaway-vc-host.yaml" "$VCLUSTER_KUBECONFIG_DIR/throwaway-vc.yaml"
+  export THROWAWAY_CLUSTERS='NAME SERVERS AGENTS LOADBALANCER STATUS
+throwaway-vc 1/1 0/0 false running'
+  run vcluster_up
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
+  grep -F "vcluster KUBECONFIG=${VCLUSTER_KUBECONFIG_DIR}/throwaway-vc-host.yaml list" "$THROWAWAY_LOG"
+}
+
+@test "vcluster_up is not healthy when one part is missing" {
+  _throwaway_stub_tools
+  local part
+  for part in none node vcluster context host_file vcluster_file; do
+    touch "$VCLUSTER_KUBECONFIG_DIR/throwaway-vc-host.yaml" "$VCLUSTER_KUBECONFIG_DIR/throwaway-vc.yaml"
+    unset THROWAWAY_NODE_LINE THROWAWAY_VCLUSTER_LINE THROWAWAY_CONTEXT
+    export THROWAWAY_CLUSTERS='NAME SERVERS AGENTS LOADBALANCER STATUS
+throwaway-vc 1/1 0/0 false running'
+    case "$part" in
+      node) export THROWAWAY_NODE_LINE='node NotReady' ;;
+      vcluster) export THROWAWAY_VCLUSTER_LINE='other vclusters Running 1m' ;;
+      context) export THROWAWAY_CONTEXT='decoy-hub' ;;
+      host_file) rm "$VCLUSTER_KUBECONFIG_DIR/throwaway-vc-host.yaml" ;;
+      vcluster_file) rm "$VCLUSTER_KUBECONFIG_DIR/throwaway-vc.yaml" ;;
+    esac
+    run vcluster_up
+    if [[ "$part" == none ]]; then
+      [ "$status" -eq 0 ] || { echo "$part: $output"; false; }
+    else
+      [ "$status" -ne 0 ] || { echo "$part passed"; false; }
+      [[ "$output" == *"make vcluster-down"* ]] || { echo "$part: $output"; false; }
+    fi
+  done
+  run grep -F 'k3d cluster create' "$THROWAWAY_LOG"
+  [ "$status" -ne 0 ]
+}
+
+@test "vcluster_up runs the real create only on its own host cluster" {
+  _throwaway_stub_tools
+  _throwaway_managed_cli
+  source "${BATS_TEST_DIRNAME}/../../plugins/vcluster.sh"
+  _vcluster_remove_proxy() { :; }
+  _kubectl() {
+    while [[ "$1" == --no-exit || "$1" == --quiet ]]; do shift; done
+    if [[ "$1" == -- ]]; then shift; fi
+    kubectl "$@"
+  }
+  mkdir -p "${HOME}/.kube"
+  export KUBECONFIG="${HOME}/.kube/config"
+  printf 'current-context: decoy-hub\n' >"$KUBECONFIG"
+  export VCLUSTER_NAMESPACE=caller-namespace VCLUSTER_LOCAL_PORT=11443 VCLUSTER_HOST_CONTEXT=decoy-hub
+  export VCLUSTER_VALUES_FILE="${BATS_TEST_TMPDIR}/caller-values.yaml"
+  run vcluster_up
+  [ "$status" -eq 0 ] || { echo "$output"; cat "$THROWAWAY_LOG"; false; }
+  grep -E '^vcluster .* create throwaway-vc -n vclusters .*etc/vcluster/values.yaml' "$THROWAWAY_LOG"
+  grep -E '^vcluster .* connect throwaway-vc -n vclusters --local-port 11445 --print' "$THROWAWAY_LOG"
+  grep -E '^kubectl .*--context k3d-throwaway-vc get nodes' "$THROWAWAY_LOG"
+  run grep -E '^(vcluster|kubectl|helm) ' "$THROWAWAY_LOG"
+  [ "${#lines[@]}" -ge 5 ]
+  run grep -vF "KUBECONFIG=${VCLUSTER_KUBECONFIG_DIR}/throwaway-vc-host.yaml " <(printf '%s\n' "${lines[@]}")
+  [ "$status" -eq 1 ] || { echo "outside the host cluster: $output"; false; }
+  [ "$(cat "${HOME}/.kube/config")" = 'current-context: decoy-hub' ]
+  [ -s "$VCLUSTER_KUBECONFIG_DIR/throwaway-vc.yaml" ]
+}
+
+@test "vcluster_up stops before the vCluster when the host context is wrong" {
+  _throwaway_stub_tools
+  export THROWAWAY_CONTEXT=decoy-hub
+  run vcluster_up
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"make vcluster-down"* ]]
+  grep -F 'k3d cluster create throwaway-vc' "$THROWAWAY_LOG"
+  run grep -E '^vcluster' "$THROWAWAY_LOG"
+  [ "$status" -ne 0 ]
+}
+
+@test "vcluster_down leaves other clusters and ~/.kube/config alone and reports a failed delete" {
+  _throwaway_stub_tools
+  mkdir -p "${HOME}/.kube"
+  export KUBECONFIG="${HOME}/.kube/config"
+  printf 'current-context: decoy-hub\n' >"$KUBECONFIG"
+  export THROWAWAY_CLUSTERS='NAME SERVERS AGENTS LOADBALANCER STATUS
+k3d-cluster 1/1 0/0 true running
+throwaway-vc-2 1/1 0/0 true running'
+  run vcluster_down
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
+  run grep -F 'cluster delete' "$THROWAWAY_LOG"
+  [ "$status" -ne 0 ]
+  export THROWAWAY_CLUSTERS="${THROWAWAY_CLUSTERS}
+throwaway-vc 1/1 0/0 false running" THROWAWAY_DELETE_FAIL=1
+  run vcluster_down
+  [ "$status" -ne 0 ]
+  run grep -E '^(vcluster|kubectl|helm) ' "$THROWAWAY_LOG"
+  [ "$status" -ne 0 ]
+  [ "$(cat "${HOME}/.kube/config")" = 'current-context: decoy-hub' ]
+}
+
+@test "vcluster_up rejects a busy local port before creating a cluster" {
+  _throwaway_stub_tools
+  export THROWAWAY_PORT_BUSY=1
+  run vcluster_up
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"Port 11445 is in use"* ]]
+  run grep -F 'cluster create' "$THROWAWAY_LOG"
+  [ "$status" -ne 0 ]
+}
+
+@test "vcluster_up reports vcluster_create failure without later calls" {
+  _throwaway_stub_tools
+  export THROWAWAY_CREATE_FAIL=1
+  run vcluster_up
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"make vcluster-down"* ]]
+  run grep -F 'vcluster connect' "$THROWAWAY_LOG"
+  [ "$status" -ne 0 ]
+}
+
+@test "vcluster_down deletes only throwaway-vc and removes both files even if proxy removal fails" {
+  _throwaway_stub_tools
+  export KUBECONFIG="${HOME}/.kube/config"
+  mkdir -p "${HOME}/.kube"
+  printf 'current-context: decoy-hub\n' >"$KUBECONFIG"
+  local before
+  before="$(cat "$KUBECONFIG")"
+  mkdir -p "$VCLUSTER_KUBECONFIG_DIR"
+  touch "$VCLUSTER_KUBECONFIG_DIR/throwaway-vc-host.yaml" "$VCLUSTER_KUBECONFIG_DIR/throwaway-vc.yaml"
+  export THROWAWAY_CLUSTERS='NAME SERVERS AGENTS LOADBALANCER STATUS
+throwaway-vc 1/1 1/1 false running'
+  export THROWAWAY_PROXY_FAIL=1
+  run vcluster_down
+  [ "$status" -eq 0 ]
+  [ "$(cat "$KUBECONFIG")" = "$before" ]
+  [ ! -e "$VCLUSTER_KUBECONFIG_DIR/throwaway-vc-host.yaml" ]
+  [ ! -e "$VCLUSTER_KUBECONFIG_DIR/throwaway-vc.yaml" ]
+  run grep -F 'k3d cluster delete throwaway-vc' "$THROWAWAY_LOG"
+  [ "$status" -eq 0 ]
+  run grep -E 'k3d cluster delete (k3d-cluster|e2e-runner|dr-drill)' "$THROWAWAY_LOG"
+  [ "$status" -ne 0 ]
+}
+
+@test "vcluster_down with no cluster or kubeconfigs succeeds" {
+  _throwaway_stub_tools
+  run vcluster_down
+  [ "$status" -eq 0 ]
+}
+
+@test "throwaway functions never call vcluster_use or hub deregistration" {
+  run sed -n '/^function vcluster_up()/,/^function vcluster_down()/p; /^function vcluster_down()/,/^function _vcluster_load_argocd_plugin()/p' "${BATS_TEST_DIRNAME}/../../plugins/vcluster.sh"
+  [ "$status" -eq 0 ]
+  [[ "$output" != *vcluster_use* ]]
+  [[ "$output" != *_vcluster_deregister_from_hub* ]]
+  [[ "$output" != *argocd.sh* ]]
+}
+
 @test "vcluster_create: uses foundation-managed CLI path" {
   run vcluster_create demo
   [ "$status" -eq 0 ]
@@ -221,8 +486,8 @@ STUB
     while [[ $# -gt 0 ]]; do
       case "$1" in
         --probe) shift 2 ;;
-        --*) shift ;;
         --) shift; break ;;
+        --*) shift ;;
         *) break ;;
       esac
     done
@@ -286,8 +551,8 @@ _stub_run_command_executing() {
     while [[ $# -gt 0 ]]; do
       case "$1" in
         --probe) shift 2 ;;
-        --*) shift ;;
         --) shift; break ;;
+        --*) shift ;;
         *) break ;;
       esac
     done
