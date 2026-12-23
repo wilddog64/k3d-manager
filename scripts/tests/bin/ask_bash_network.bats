@@ -68,6 +68,13 @@ ab() {
     K3DM_FIX_MODE=0 K3DM_ASK_OS_SANDBOX="$1" "$BATS_TEST_DIRNAME/../../../bin/k3dm-ask-bash" -c "$2"
 }
 
+# macOS 27.3 kills a plain copy of a system program at start (rc 137; seen on m2, m4 and m5, 2026-12-23).
+plant_echo() {
+  cp /bin/echo "$1"
+  /usr/bin/codesign -f -s - "$1" >/dev/null 2>&1
+  [ "$("$1" planted)" = planted ]
+}
+
 @test "G5: only the kubeconfig's loopback API port is reachable" {
   kubeconfig_server "https://127.0.0.1:$P1"
   ab 0 "$TEST_REPO/net.sh $P2"; [ "$status" -eq 0 ]; [ "$output" = "CONNECTED_$P2" ]
@@ -109,21 +116,21 @@ ab() {
 @test "G9: nothing the sandbox can write can be executed or loaded, even from a PATH directory; expect and launchctl are refused" {
   kubeconfig_server "https://127.0.0.1:$P1"
   local cache="$TEST_HOME/.local/share/k3d-manager/ask-kube-cache" old_path="$PATH" name
-  mkdir -p "$cache"; cp /bin/echo "$cache/g9echo"; [ -x "$cache/g9echo" ]
-  name="diff.g9x$RANDOM"; TMP_FILE="/private/tmp/$name"; cp /bin/echo "$TMP_FILE"; [ -x "$TMP_FILE" ]
+  mkdir -p "$cache"; plant_echo "$cache/g9echo"; [ -x "$cache/g9echo" ]
+  name="diff.g9x$RANDOM"; TMP_FILE="/private/tmp/$name"; plant_echo "$TMP_FILE"; [ -x "$TMP_FILE" ]
   export PATH="$cache:/private/tmp:$old_path"
   ab 0 "g9echo G9_ RAN"; [ "$status" -eq 0 ]; [ "$output" = "G9_ RAN" ]
   ab 1 "g9echo G9_ RAN"; [ "$status" -ne 0 ]; [[ "$output" != *"G9_ RAN"* ]] || false
   ab 0 "$name G9_ RAN"; [ "$status" -eq 0 ]; [ "$output" = "G9_ RAN" ]
   ab 1 "$name G9_ RAN"; [ "$status" -ne 0 ]; [[ "$output" != *"G9_ RAN"* ]] || false
-  name="sh-thd-$RANDOM$RANDOM"; TMP_FILE2="/private/tmp/$name"; cp /bin/echo "$TMP_FILE2"; [ -x "$TMP_FILE2" ]
+  name="sh-thd-$RANDOM$RANDOM"; TMP_FILE2="/private/tmp/$name"; plant_echo "$TMP_FILE2"; [ -x "$TMP_FILE2" ]
   ab 0 "$name G9_ RAN"; [ "$status" -eq 0 ]; [ "$output" = "G9_ RAN" ]
   ab 1 "$name G9_ RAN"; [ "$status" -ne 0 ]; [[ "$output" != *"G9_ RAN"* ]] || false
-  cp /bin/echo "$SOCK_DIR/g9other"; [ -x "$SOCK_DIR/g9other" ]
+  plant_echo "$SOCK_DIR/g9other"; [ -x "$SOCK_DIR/g9other" ]
   export PATH="/:$old_path"
   ab 0 "$SOCK_DIR/g9other G9_ RAN"; [ "$status" -eq 0 ]; [ "$output" = "G9_ RAN" ]
   ab 1 "$SOCK_DIR/g9other G9_ RAN"; [ "$status" -ne 0 ]; [[ "$output" != *"G9_ RAN"* ]] || false
-  cp /bin/echo "$TEST_HOME/.local/share/k3d-manager/g9home"
+  plant_echo "$TEST_HOME/.local/share/k3d-manager/g9home"
   export PATH="$TEST_HOME:$old_path"
   ab 0 "$TEST_HOME/.local/share/k3d-manager/g9home G9_ RAN"; [ "$status" -eq 0 ]; [ "$output" = "G9_ RAN" ]
   ab 1 "$TEST_HOME/.local/share/k3d-manager/g9home G9_ RAN"; [ "$status" -ne 0 ]; [[ "$output" != *"G9_ RAN"* ]] || false
