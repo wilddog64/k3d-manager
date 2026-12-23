@@ -19,7 +19,7 @@ Three sessions of three windows each; in each: two windows with `ssh` (the first
 | scroll back 50000 lines, vi keys, `v` and `y`, mouse | `mode-keys vi`, `mouse on`, `clip-copy` | B2 (copy mode, mouse); the number of lines to check against the cap |
 | paste guard, vim cursor keys | tmux itself | A2c |
 | **windows**: several full screens, next, previous, last | Ctrl+[, Ctrl+], Tab | **not planned** |
-| **zoom**: one pane fills the screen and goes back | prefix Up and Down | **not planned** |
+| **zoom**: one pane fills the screen and goes back | prefix Up and Down | prefix `z`, see Zoom below |
 | **come back after a restart of the Mac**: panes, folders and text | `tmux-resurrect`, `tmux-continuum`, saves every 15 minutes | **not planned**; today the shells end with the server |
 | **several sessions** | three today | **not planned**; `T_REX_RUNTIME_DIR` gives a separate one by hand |
 | make a pane larger or smaller | `tmux-pain-control` | **not planned** (keys) |
@@ -49,6 +49,16 @@ So: windows and zoom must work. Copy and paste must work, and they are on withou
 Mock-up (2026-12-21): `docs/assets/2026-12-21-trex-copy-windows-zoom-mockup.html`, also at https://claude.ai/artifact/4UkyaY2n12MFJ28ZQ9Y2hC (private). Edit the file first, then the page. The operator tries it
 (2026-12-21): "mouse copy works" (also a block); "linewise, and blockwise all work", so `v` = running text and `V` = block stay as in the mock-up; "can we add ctrl-a+tab to navigate tabs?": prefix `Tab` = next window, `Shift+Tab` = the one before; "can we have ctrl-a n, p to go to next windows, and previous windows?": prefix `n` and `p`, as in the mock-up (in tmux today `Tab` = last window). Copy mode must be easy to see: the operator
 did not notice that it was on. So the pane gets a yellow border and `COPY MODE  line 5 of 6` in it. Choices in it that the operator did not make: prefix `1`-`9`, `n`, `p`, `c` for windows; prefix `z` for zoom; `v` selects running text, not whole lines.
+
+## Zoom (operator, 2026-12-22, while using t-rex on the m2)
+
+"for t-rex can we have ctrl-a z to zoom in a pane; do it one more time to zoom out". So prefix `z` is the operator's choice now, not only Claude's in the mock-up.
+
+- Prefix `z`: the focused pane fills the screen. Prefix `z` again: the old layout comes back, with the same sizes and the same focus.
+- The programs in the other panes keep running. The zoomed pane and, after it, the restored panes get their correct size.
+- The status line shows that a pane is zoomed, so that hidden panes are not forgotten.
+- For the spec (Claude proposes, as in tmux): a move to another pane, a split or a close ends the zoom first. With one pane only, `z` does nothing.
+- Release: v0.0.5 (operator, 2026-12-22, earlier the same day); a move to v0.0.2 is asked.
 
 ## Keys in copy mode (operator, 2026-12-21, while trying the mock-up)
 
