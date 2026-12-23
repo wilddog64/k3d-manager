@@ -1,6 +1,7 @@
 # t-rex v0.0.2, child S2b: scroll back in a shell pane
 
-**Status:** SPEC rev 4, 2026-12-23 (Claude), after three reviews by Astra (the last with 7 small findings for this part, all taken in). Approved.
+**Status:** LANDED 2026-12-23, `29746bc`; SB-E1 offline tested, all breakages caught. Luna wrote batch 1, Claude the rest; Astra (blind) had 7 findings, 5 repaired, 2 refused (a reply just after 2 seconds is still shown; a close question uses the whole status row).
+**SB-E2, live:** the operator restarted the server at 15:42 and said "scroll works" (2026-12-23). Still open: a key goes back to the newest line, and Option with a drag selects text.
 **Intent approval words:** "yes" (operator, 2026-12-23, to "Do you approve the build of the two scroll parts, with these tests and limits?"; SB-E1, SB-E2; the operator chooses the time of the server restart for SB-E2)
 **Intent approved:** operator, 2026-12-23
 **Operator, 2026-12-23:** "I just want to be able to scroll up as right now it is hard to use mouse whell or anything"
