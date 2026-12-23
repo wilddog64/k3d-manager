@@ -930,6 +930,8 @@ v1.51.0 is **full at 5 of 5 plans**: web console part B, Slack promote path, age
 
 **Content since 2026-12-23 (operator):** the five plans, and the unfinished rest of three v1.51.0 plans (M2 test runner, CVE rescan C and D, web console part B). The bug batches moved to v1.51.1. The branch is cut again from `main` after v1.51.1 merges.
 
+**Security work without a plan slot (operator, 2026-12-23: "yes"):** a throwaway vCluster target, `make vcluster-up` and `make vcluster-down`: own k3d cluster, own kubeconfig, no contact with the hub. Spec by the other Claude session, reviewed here before dispatch.
+
 **Order (operator, groom 2026-12-20: "let's do cleanup first then we work on our 5 plans"):** first the open P2 bugs (48 on 2026-12-20, many triaged to v1.50.1, which was never cut), in batches by file; then the five plans below.
 
 **Exception release (operator, groom 2026-12-20: "that's interesting! I thought we already finish everthing in v1.51.0. we don't want to have this plans delay at all. I'd like this is an exception release. cleanup all our debt than move on to next"):** v1.52.0 pays the debt before anything new: (1) the open P2 bugs; (2) the unfinished rest of three v1.51.0 plans, without a new slot: [`v1.51.0-console-mac-test-runner`](plans/v1.51.0-console-mac-test-runner.md) (children A and B), [`v1.51.0-cve-post-remediation-rescan-verification`](plans/v1.51.0-cve-post-remediation-rescan-verification.md) (children C and D), [`v1.51.0-web-console-b-captures`](plans/v1.51.0-web-console-b-captures.md) (part B spec and build); (3) then the five plans.

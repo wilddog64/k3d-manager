@@ -39,9 +39,12 @@ What happened that day, as input for the spec:
 | One session wrote its notes into the other's public repo, and they were published | show who holds which repo, and warn when a session changes files in a repo that another session claims |
 | One session must not read some text of the other | a session reads fixed fields only; sentences go to a separate file that only the operator's t-rex reads |
 | A claim was signed with the other session's name | t-rex sets the sender from the pane, the session does not choose it |
-| No session wakes up when a line is posted | show "not seen yet" for each line; how to wake a session is open |
+| No session wakes up when a line is posted | show "not seen yet" for each line, and wake the session (see below) |
 
 - **Exists today:** a local board with a writer and a reader, `~/.local/share/agent-board/` (JSON lines, fixed fields, checked on both sides). It is the first source.
 - **Rules that stay:** a line gives information. It never approves anything and never starts a command. All text shown is untrusted and cleaned.
 - **First slice proposed (Claude):** a source program that prints the board as `t-rex/v1` items, so today's `t-rex` list view shows it without a change in t-rex.
+- **Wake a session (operator, 2026-12-23):** "is it poosble both you and opus 4.8 be aware of message arrive and need your attenstion? we probably also need this build into t-rex". Works today without t-rex: `board-wait --for <name>` ends when a
+  message for that session is new or changed, prints only its checked file name, and the end of a background command wakes a Claude Code session. Limits: each session must start it again after each message, and it stops with the session.
+  In t-rex: mark the pane that has an unread message, show the message to the operator, count the unread ones in the status row. t-rex sends the name only, never the text, and stops when two sessions wake each other again and again.
 - **Open for the operator:** the place of this plan in the order (now after A2d, scroll back and B2); if t-rex may type into a session's pane to wake it.
