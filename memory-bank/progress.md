@@ -317,3 +317,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2026-12-23 14:28 — Luna started t-rex S2a (trex-s2a-scroll-server). 2c-2 spec rev 2 after Astra's review (7 findings, all taken in; 14 rules, 150 places in the old code, 76 now): approval card next; the build waits for the vCluster land (same Makefile).
 - 2026-12-23 14:29 — operator approved 2c-2 (SA-E1, limits accepted). Dispatch to Luna after v1511-throwaway-vcluster lands (same Makefile).
 - 2026-12-23 14:40 — t-rex S2a: Luna stopped four times without tests; Claude finished the code and wrote the 11 tests; 22 of 22 breakages caught; full suite run. Astra checks code and tests (trex-s2a-code-astra) before the land.
+- 2026-12-23 14:50 — t-rex S2a landed and pushed (924a5fc), marked offline_tested. S2b goes to Luna in 4 batches (trex-s2b-scroll-client). vCluster build: Claude found that the health probe cannot find the vcluster CLI (not on PATH); repair before the land.

@@ -6,7 +6,7 @@
 **Operator, 2026-12-23:** "I just want to be able to scroll up as right now it is hard to use mouse whell or anything"
 **Operator, 2026-12-23:** "I wonder can we do a nature scroll without ctrl+a ]. only keyboard operation has to" (the wheel works directly; only the keyboard way starts with the prefix)
 **Parent:** [`t-rex-v0.0.2-child-s-scroll.md`](t-rex-v0.0.2-child-s-scroll.md)
-**Depends on:** [S2a](t-rex-v0.0.2-child-s2a-scroll-server.md) landed
+**Depends on:** [S2a](t-rex-v0.0.2-child-s2a-scroll-server.md) landed (`924a5fc`; read `docs/ui-protocol.md`, section "Older lines")
 **Fixes:** docs/bugs/2026-12-23-trex-mouse-wheel-walks-the-shell-history.md
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project t-rex --branch v0.0.2`; **Verifier:** Claude
@@ -40,6 +40,16 @@ In `t-rex attach`, the wheel over the focused shell pane shows its older lines a
 8. **Capture has three states:** off; wheel (`ESC[?1000h ESC[?1006h` only, so no move events); full, as in S1. Full if the focused program asks and it has no view. Wheel if the pane has a view, or if the server is new and the setting is on. Else off, also while a question is open. A change goes through off.
 9. **Setting** `wheel_in_shell_panes`, bool, default `true`, read as `ask_before_close` is. With `false`, a shell pane has no capture while no view is open, and the keyboard way still works.
 10. **Docs:** `README.md` (keys, setting, Option or Shift to select), `docs/ui-protocol.md` (what the client sends), `CHANGELOG.md` one line.
+
+## Batches: this run does batch 1 only
+
+One run does one batch. The first run does batch 1 and stops. The next batches come as a new prompt in the same worktree. A batch is done when each of its tests passes alone, by name, and `cargo fmt --check` and `cargo clippy --all-targets --locked -- -D warnings` pass.
+Write one part, then its test, run it, and go on. Do not report "not finished": a batch with no change is not a result.
+
+1. **Batch 1:** parts 1, 8 and 9: the client keeps `features`; the setting; the three capture states. Tests 9 (without the notice), 10 (without the keyboard way), 12, and test 15 in `tests/attach.rs`; the two landed tests named under Files.
+2. **Batch 2:** parts 2, 3 and 4: the view and the wheel. Tests 1, 2, 3, 4, 5, 6.
+3. **Batch 3:** parts 5 and 6: the keys and how a view closes. Tests 7, 8, 10a, 11, and the rest of 9 and 10.
+4. **Batch 4:** parts 7 and 10: drawing and docs. Tests 13, 14, 16.
 
 ## Tests (each by this name)
 

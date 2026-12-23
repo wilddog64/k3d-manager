@@ -1,6 +1,6 @@
 # t-rex v0.0.2, child S2a: the server gives older lines from a frozen copy
 
-**Status:** SPEC rev 4, 2026-12-23 (Claude), after three reviews by Astra (10, 13 and 3 findings for this part, all taken in; the last ones small). Approved.
+**Status:** LANDED 2026-12-23, `924a5fc`; offline tested (SS-E1): 429 tests, 25 of 25 breakages caught. Luna wrote the first version and no tests; Claude finished the code and wrote the tests; Astra (blind) checked both, 6 findings, 5 repaired, 1 refused (a reply cut by `bye`: the connection is over).
 **Intent approval words:** "yes" (operator, 2026-12-23, to "Do you approve the build of the two scroll parts, with these tests and limits?"; SS-E1)
 **Intent approved:** operator, 2026-12-23
 **Operator, 2026-12-23:** "I just want to be able to scroll up as right now it is hard to use mouse whell or anything"
