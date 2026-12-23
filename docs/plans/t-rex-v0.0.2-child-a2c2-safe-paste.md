@@ -69,6 +69,8 @@ No landed test changes. `question_off_closes_only_as_the_last_key` (`session.rs:
 `tests/attach.rs`: 5. `paste_reaches_the_program` — the test acts as a real terminal: it puts marks around a paste only after it saw `ESC[?2004h` from t-rex, else it sends the bytes raw. Pastes: `0x02` `d` and text (t-rex stays, all of it arrives); two lines with `電`, an inner `ESC` and U+009B (gone at the program); once with a program that asked for marks and once without. **On the code before this part, the first paste detaches t-rex: red for the right reason.**
 6. `bracketed_paste_is_turned_off` — detach, SIGTERM and the test panic: `ESC[?2004l` comes, and before `ESC[?1049l`.
 
+**Tests 5 and 6 drive t-rex:** use `Harness::start`, `parser`, `wait_prompt`, `wait_picture` and `settle`, as `keys_reach_the_program_whole` does (`tests/attach.rs`, landed in A2c-1). A test that does not start t-rex, or sends it nothing, does not count. If you cannot write a point of a test, say so in your report.
+
 **Before you finish:** run each name alone (for `tests/attach.rs`: `--no-run`; the worker cannot run it in its sandbox, Claude runs it) and list each name with its result. The task is not finished while one name is missing. `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo deny check` are green.
 
 **Red before the change:** tests 5 and 6 with the real program. Tests 1 to 4 look at new code; a paste is dropped today, so mutants prove them.
