@@ -8,7 +8,9 @@ setup() {
   unset TEST_SRC_PAYMENT_STRIPE_EXISTS TEST_SRC_PAYMENT_PAYPAL_EXISTS TEST_PUT_HTTP_CODE TEST_SOURCE_ADDR
   unset SEED_VAULT_ADDR SEED_VAULT_SOURCE_ADDR SEED_VAULT_TOKEN _vault_root_token
   CURL_LOG="$BATS_TEST_TMPDIR/curl.log"
+  CURL_BODY_LOG="$BATS_TEST_TMPDIR/curl-body.log"
   : >"$CURL_LOG"
+  : >"$CURL_BODY_LOG"
   : >"$BATS_TEST_TMPDIR/openssl.log"
 
   _info() { printf '%s\n' "$*" >&2; }
@@ -26,8 +28,23 @@ setup() {
 
   curl() {
     printf '%s\n' "$*" >>"$CURL_LOG"
+    local body_arg=0 has_body=0 request_body=""
+    for arg in "$@"; do
+      if [[ "$body_arg" == 1 ]]; then
+        has_body=1
+        case "$arg" in
+          @-) request_body=$(cat) ;;
+          @*) request_body=$(cat "${arg#@}") ;;
+          *) request_body="$arg" ;;
+        esac
+        body_arg=0
+      elif [[ "$arg" == "--data-binary" || "$arg" == "-d" || "$arg" == "--data" ]]; then
+        body_arg=1
+      fi
+    done
     local url="${*: -1}" path="" source=0 put=0 failed=0 fmt=0 output_null=0 cfg="" code="" body="" exists_var=""
     path="${url#*/v1/secret/data/}"
+    [[ "$has_body" == 1 ]] && printf '%s\t%s\n' "$path" "$request_body" >>"$CURL_BODY_LOG"
     if [[ "$url" == *source.test* || ( -n "${TEST_SOURCE_ADDR:-}" && "$url" == "${TEST_SOURCE_ADDR}"* ) ]]; then source=1; fi
     [[ "$*" != *"-X POST"* ]] || put=1
     [[ "$*" != *"-f"* && "$*" != *"-sf"* ]] || failed=1
@@ -50,7 +67,7 @@ setup() {
         [[ "$failed" == 1 && "$code" -ge 400 ]] && return 22
         return 0
       fi
-      printf '%s\n' "$body" | command jq -c '.data' >"$BATS_TEST_TMPDIR/put.json" 2>/dev/null || true
+      printf '%s\n' "$request_body" | command jq -c '.data' >"$BATS_TEST_TMPDIR/put.json" 2>/dev/null || true
       printf '\n%s' "$code"
       return 0
     fi
@@ -366,7 +383,7 @@ setup() {
   run shopping_cart_seed_sandbox_vault_kv
   [ "$status" -eq 0 ]
   grep -q 'http://source:8200/v1/secret/data/redis/cart' "$CURL_LOG"
-  grep -Eq 'cart-from-source.*redis/cart$' "$CURL_LOG"
+  grep -F $'redis/cart\t' "$CURL_BODY_LOG" | grep -F 'cart-from-source'
 }
 
 @test "copies minio/credentials (multi-field) from canonical source Vault when absent in target" {
@@ -383,7 +400,7 @@ setup() {
   run shopping_cart_seed_sandbox_vault_kv
   [ "$status" -eq 0 ]
   grep -q 'http://source:8200/v1/secret/data/minio/credentials' "$CURL_LOG"
-  grep -Eq 'src-minio-user.*minio/credentials$' "$CURL_LOG"
+  grep -F $'minio/credentials\t' "$CURL_BODY_LOG" | grep -F 'src-minio-user'
 }
 
 @test "reuses existing payment/encryption without PUT" {
@@ -429,7 +446,7 @@ setup() {
   [ "$status" -eq 0 ]
   grep -q 'http://source:8200/v1/secret/data/payment/encryption' "$CURL_LOG"
   [ "$(grep -c 'POST .*payment/encryption$' "$CURL_LOG")" -eq 1 ]
-  grep -E 'POST .*payment/encryption$' "$CURL_LOG" | grep -F 'encryption-from-source'
+  grep -F $'payment/encryption\t' "$CURL_BODY_LOG" | grep -F 'encryption-from-source'
   [ "$(grep -c 'rand -base64 32' "$BATS_TEST_TMPDIR/openssl.log")" -eq 0 ]
 }
 
@@ -444,8 +461,8 @@ setup() {
   run shopping_cart_seed_sandbox_vault_kv
   [ "$status" -eq 0 ]
   grep -q 'http://source:8200/v1/secret/data/payment/stripe' "$CURL_LOG"
-  grep -Eq 'stripe-from-source.*payment/stripe$' "$CURL_LOG"
-  run grep -q 'sk_test_placeholder' "$CURL_LOG"
+  grep -F $'payment/stripe\t' "$CURL_BODY_LOG" | grep -F 'stripe-from-source'
+  run grep -E 'sk_test_placeholder' "$CURL_LOG" "$CURL_BODY_LOG"
   [ "$status" -ne 0 ]
 }
 
@@ -460,8 +477,8 @@ setup() {
   run shopping_cart_seed_sandbox_vault_kv
   [ "$status" -eq 0 ]
   grep -q 'http://source:8200/v1/secret/data/payment/paypal' "$CURL_LOG"
-  grep -Eq 'paypal-from-source.*payment/paypal$' "$CURL_LOG"
-  run grep -q 'paypal_sandbox_client_id' "$CURL_LOG"
+  grep -F $'payment/paypal\t' "$CURL_BODY_LOG" | grep -F 'paypal-from-source'
+  run grep -E 'paypal_sandbox_client_id' "$CURL_LOG" "$CURL_BODY_LOG"
   [ "$status" -ne 0 ]
 }
 
@@ -507,7 +524,7 @@ setup() {
   [ "$status" -eq 0 ]
   grep -q '^rand -base64 32$' "$BATS_TEST_TMPDIR/openssl.log"
   [ "$(grep -c 'POST .*payment/encryption$' "$CURL_LOG")" -eq 1 ]
-  grep -E 'POST .*payment/encryption$' "$CURL_LOG" | grep -F -- "-d {\"data\":{\"key\":\"${key}\"}}"
+  grep -F -- "{\"data\":{\"key\":\"${key}\"}}" "$CURL_BODY_LOG"
   [[ "$output" != *"$key"* ]] || false
 }
 
@@ -536,13 +553,14 @@ setup() {
   run shopping_cart_seed_sandbox_vault_kv
   [ "$status" -eq 0 ]
   local first
-  first=$(grep -E 'POST .*payment/encryption$' "$CURL_LOG")
+  first=$(cat "$CURL_BODY_LOG")
   [[ "$first" == *'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='* ]] || false
   : >"$CURL_LOG"
+  : >"$CURL_BODY_LOG"
   run shopping_cart_seed_sandbox_vault_kv
   [ "$status" -eq 0 ]
   local second
-  second=$(grep -E 'POST .*payment/encryption$' "$CURL_LOG")
+  second=$(cat "$CURL_BODY_LOG")
   [[ "$second" == *'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB='* ]] || false
   [ "$first" != "$second" ]
 }
