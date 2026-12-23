@@ -45,7 +45,7 @@ No part of t-rex listens on a network port for this.
 
 - ssh panes: the t-rex client on this Mac owns the ssh connection. `t-rex attach` started inside an ssh session on the
   other Mac cannot see this clipboard.
-- Copy mode (B2), placed in v0.0.5 with scroll back (2026-12-22).
+- Copy mode (B2), placed in v0.0.2 with scroll back (operator, 2026-12-23; before that v0.0.5).
 
 ## Seen live (operator, 2026-12-22)
 
