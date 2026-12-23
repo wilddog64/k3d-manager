@@ -316,3 +316,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2026-12-23 14:27 — operator approved t-rex S2a and S2b (SS-E1, SB-E1, SB-E2, limits accepted). S2a goes to Luna (trex-s2a-scroll-server), S2b after S2a lands. The operator chooses the time of the t-rex server restart.
 - 2026-12-23 14:28 — Luna started t-rex S2a (trex-s2a-scroll-server). 2c-2 spec rev 2 after Astra's review (7 findings, all taken in; 14 rules, 150 places in the old code, 76 now): approval card next; the build waits for the vCluster land (same Makefile).
 - 2026-12-23 14:29 — operator approved 2c-2 (SA-E1, limits accepted). Dispatch to Luna after v1511-throwaway-vcluster lands (same Makefile).
+- 2026-12-23 14:40 — t-rex S2a: Luna stopped four times without tests; Claude finished the code and wrote the 11 tests; 22 of 22 breakages caught; full suite run. Astra checks code and tests (trex-s2a-code-astra) before the land.
