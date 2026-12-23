@@ -1,7 +1,10 @@
 # Bug: payment image carries 3 CRITICAL Tomcat CVEs that the latest Spring Boot BOM does not fix
 
 **Filed:** 2026-10-02
-**Status:** FIXED payment `90e3052` on `fix/payment-cve-bom-overrides` (Codex; Claude-verified: pom.xml only, effective-pom re-run shows all 5 fixed versions, branch CI 37068823246 green, 139 unit + 139 integration tests = main); PR #81 MERGED `2d9ec91`; Rollout steps 1-3 done 2026-10-02, step 4 pending sync
+**Status:** OPEN — recurred 2026-12-23 with CVE-2026-118028, see Recurrence at the end; fix spec not written
+**Priority:** P2 (proposed; a security finding is never below P2)
+**Waiting on:** spec — since 2026-12-23
+**Previous status:** FIXED payment `90e3052` on `fix/payment-cve-bom-overrides` (Codex; Claude-verified: pom.xml only, effective-pom re-run shows all 5 fixed versions, branch CI 37068823246 green, 139 unit + 139 integration tests = main); PR #81 MERGED `2d9ec91`; Rollout steps 1-3 done 2026-10-02, step 4 pending sync
 **Repo (work):** `wilddog64/shopping-cart-payment` (`~/src/gitrepo/personal/shopping-carts/shopping-cart-payment`)
 **Branch (work repo):** `fix/payment-cve-bom-overrides`, from `origin/main`
 **Spec branch:** `k3d-manager-v1.41.0`
@@ -119,3 +122,13 @@ Operator step (Claude's patch was denied): set the override to the new image, in
 `kubectl -n cicd patch applications.argoproj.io ubuntu-hostinger-shopping-cart-payment --type merge -p '{"spec":{"source":{"kustomize":{"images":["ghcr.io/wilddog64/shopping-cart-payment=ghcr.io/wilddog64/shopping-cart-payment:sha-2d9ec91cd1dbcb7ed122a4e521fbe4d81675c700@sha256:b722319ec749aa0756b1c87306a2c2372d0950d6159b4dbf4713bc956e3eead3"]}}}}'`
 
 Design gap, to be filed separately: any manual git digest re-pin is silent and inert while a promoter override exists.
+
+## Recurrence 2026-12-23: CVE-2026-118028, the override itself is now the old version
+
+- **Alert:** `TrivyCriticalVulnerabilityDetected`, `wilddog64/shopping-cart-payment`, cluster `ubuntu-hostinger`, firing 2026-12-23 (read-only, hub Prometheus, about 06:50 PST).
+- **Finding:** VulnerabilityReport of 2026-12-23T09:07:25Z: `tomcat-embed-core` 11.0.26, CRITICAL CVE-2026-118028, fixed in 11.0.29. Deployed image `sha256:d7a1bc4a…`.
+- **Cause:** `pom.xml:34` on payment `main` sets `<tomcat.version>11.0.26</tomcat.version>` (`61081202`, 2026-10-09, PR #86). A rebuild cannot change a pinned version.
+- **Automatic remediation:** job `cve-auto-1798017864` found no better candidate (`reason=same-image`) and started a rebuild; the rebuild (CI run 51298896349, `22443bba`) passed at 2026-12-23T09:32Z, with the same pin. Its image was not scanned here.
+- **Open PR #105** (Spring Boot 4.2.0) does not change the pin, and its build fails.
+- **Versions on Maven Central, 2026-12-23:** Tomcat 11.0.29 and 11.0.30 exist. Spring Boot 4.1.4 manages Tomcat 11.0.30; 4.1.2 (in use), 4.1.3 and 4.2.0 manage 11.0.27, which is not fixed.
+- **Fix options:** (1) set the override to 11.0.30; (2) move Spring Boot to 4.1.4 and remove the override, so that the pin cannot become old again. The Jackson override (`3.1.7`) needs the same check.
