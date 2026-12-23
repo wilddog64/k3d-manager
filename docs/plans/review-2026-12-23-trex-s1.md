@@ -26,4 +26,12 @@ End with a verdict: READY, READY WITH FIXES or NOT READY. Write the review as yo
 
 ## Files
 
-None. The review is the final message.
+Read only; the review writes nothing.
+
+- `src/client/attach.rs`
+- `src/client/keys.rs`
+- `src/client/screen.rs`
+- `src/client/session.rs`
+- `src/client/terminal.rs`
+- `src/server/session.rs`
+- `tests/attach.rs`
