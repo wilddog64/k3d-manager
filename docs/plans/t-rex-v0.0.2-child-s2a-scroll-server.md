@@ -1,6 +1,6 @@
 # t-rex v0.0.2, child S2a: the server gives older lines from a frozen copy
 
-**Status:** SPEC rev 2, 2026-12-23 (Claude), after Astra's review of rev 1 (NOT READY, 10 findings, all taken in; new design). Before review 2.
+**Status:** SPEC rev 3, 2026-12-23 (Claude), after Astra's two reviews (rev 1: 10 findings, new design; rev 2: 13 findings, taken in, the promises made smaller). Before the check of the changes.
 **Operator, 2026-12-23:** "I just want to be able to scroll up as right now it is hard to use mouse whell or anything"
 **Parent:** [`t-rex-v0.0.2-child-s-scroll.md`](t-rex-v0.0.2-child-s-scroll.md); the client is [S2b](t-rex-v0.0.2-child-s2-scroll-back.md)
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`
@@ -22,43 +22,49 @@ A client can open a view of a pane's older lines. The view is a copy, so nothing
 ## Change
 
 1. **Greeting:** the server's `ok:true` reply gets `"features":["scroll"]`. The version stays 1. An old client ignores the field.
-2. **`{"t":"scroll_open","pane":P,"view":V,"from_bottom":N,"wheel":W}`.** `V` is a number that the client chooses. `wheel` is optional: a number of steps from -20 to 20, not 0; positive is up. With `wheel`, `from_bottom` is not used. In one hold of the parser lock, decide:
-   - The program asks for the mouse and `wheel` is given: do nothing. Reply `scroll_end`, `why` `mouse`.
-   - Alternate screen: with `wheel`, put 3 arrow keys for each step into the pane's input queue, in its cursor key mode, as one entry and without waiting; if the queue is full, drop them. Reply `scroll_end`, `why` `alternate`. Without `wheel`, send no keys; same reply.
-   - `wheel` is negative, or the pane has no old lines: reply `scroll_end`, `why` `empty`.
-   - Else copy the screen. The position is 3 lines for each step, or `from_bottom`. Release the lock. Then answer as in 3.
-3. **`{"t":"scroll_rows","view":V,"from_bottom":N}`** answers from the copy: frames `{"t":"scroll","pane","view","part","last","from_bottom","len","rows"}`, split as `screen` frames are. `from_bottom` is the position really used (0 to `len`).
-4. **`{"t":"scroll_close","view":V}`** drops the copy, no reply. A `scroll_rows` for a view that is not open gets `scroll_end`, `why` `unknown view`.
-5. **One copy for each connection.** A new `scroll_open` drops the copy before it, whatever its result. The end of the connection drops it. The end or a resize of the pane does not change it.
-6. **Errors:** wrong or missing fields: `error` `malformed message` with `re`; unknown pane, ended pane: `scroll_end` with `why` `unknown pane` or `pane exited`. The connection goes on.
-7. The parser lock is not held while cells are encoded or frames are sent. `generation`, `PaneSent` and `Base` are not touched.
-8. **Docs:** `docs/ui-protocol.md`, `CHANGELOG.md` one line.
+2. **`{"t":"scroll_open","pane":P,"view":V,"from_bottom":N}`** or the same with `"wheel":W` in place of `from_bottom`. Exactly one of the two. `P` and `V` are 1 to 2^32-1, chosen `V` by the client; `N` is 0 to 2^32-1; `W` is a number of steps from -20 to 20, not 0, positive is up.
+   Take the pane state lock, then the parser lock: the order that resize and snapshot use. Under both, decide:
+   - The pane has ended: `scroll_end`, `why` `pane exited`.
+   - The program asks for the mouse and `wheel` is given: do nothing. `why` `mouse`.
+   - Alternate screen: with `wheel`, put 3 arrow keys for each step into the pane's input queue, in its cursor key mode, as one entry, with `try_send`; if the queue is full, drop them. Without `wheel`, no keys. `why` `alternate`.
+   - `wheel` is negative, or the pane has no old lines: `why` `empty`.
+   - Else copy the screen. The position is 3 lines for each step, or `N`, at most `len`.
+   Release both locks on every path, then update the input time of the pane if arrows were queued, then answer.
+3. **`{"t":"scroll_rows","view":V,"from_bottom":N}`** answers from the copy: frames `{"t":"scroll","pane","view","part","last","from_bottom","len","rows"}`, split as `screen` frames are. `from_bottom` is the position really used.
+4. **`{"t":"scroll_close","view":V}`** drops the copy if it is view `V`, else does nothing. No reply.
+5. **One copy for each connection.** A well-formed `scroll_open` drops the copy before it, whatever its result. A malformed one leaves it. The end of the connection drops it. The end or a resize of the pane does not change it.
+6. **Answers:** each `scroll` and `scroll_end` frame has `view`; `scroll_end` is `{"t":"scroll_end","view":V,"why":…}`. An unknown pane gives `why` `unknown pane`; `scroll_rows` for another view gives `why` `unknown view`. Wrong, missing or double fields: `error` `malformed message` with `re` and, if it can be read, `view`. The connection goes on.
+7. No lock of the pane is held while cells are encoded or frames are sent. The request does not touch `generation`, `PaneSent` or `Base`. Scroll frames share the connection's queue with live updates, so an update can come later or be joined with the next one; the last picture is always right.
+8. **Docs:** `docs/ui-protocol.md` with these ranges and reasons, `CHANGELOG.md` one line.
 
 ## Tests (each by this name, `src/server/session.rs` unless named)
 
-1. `scroll_open_returns_older_rows`: 100 numbered lines; the exact rows, `from_bottom` and `len`; a too large position gives the oldest lines.
+1. `scroll_open_returns_older_rows`: 100 numbered lines; the exact rows, `from_bottom` and `len`; position 99999 reports `len` as `from_bottom`.
 2. `scroll_copy_does_not_change`: open; then output, `CSI 3 J` and 100 new lines, a resize, the alternate screen; each time `scroll_rows` gives the same rows.
-3. `scroll_leaves_the_live_pane_alone`: long wrapped lines, a wider pane, then open, rows, close: a clone of the live screen from before is equal in each old and visible row, with its wrap mark, position, cursor and modes. The next pushed `rows` frame has only the changed rows.
-4. `scroll_wheel_is_decided_by_the_server`: a table: normal, normal without old lines, alternate in both cursor key modes, mouse asked, up and down. Exact bytes in the input queue: arrows only in the alternate screen, else none.
-5. `scroll_wheel_after_the_program_left`: the pane goes to the alternate screen and back, no frame is read by the client, then `wheel` 1: no byte in the input queue.
-6. `scroll_one_copy_for_each_connection`: a second open drops the first (`unknown view`); close and disconnect drop it (count of live copies is 0).
-7. `scroll_errors_keep_the_connection`: each case of part 6, `wheel` 0, 21 and text, negative `from_bottom`; then a `list` still works.
-8. `scroll_does_not_hold_the_parser_lock`: a client that does not read its socket: the pane's parser still takes output.
-9. `scroll_many_parts`: 1,000 columns with colours: several parts, `last` once, all rows there.
-10. `greeting_names_scroll` (`src/wire.rs`): the field is there; a client from `06092aa` (its check copied in the test) accepts it.
+3. `scroll_leaves_the_live_pane_alone`: wrapped lines at 20 columns, then 40 columns. Two panes get the same bytes; only one gets open, rows, a failed open and close. Then make both 20 columns wide again and compare `contents_formatted()` and each row's wrap mark at each scroll position,
+   and one `snapshot` of each. Do not look at old rows before that: looking changes them.
+4. `scroll_wheel_is_decided_by_the_server`: a table: normal, normal without old lines, alternate in both cursor key modes, alternate with mouse, normal with mouse; up and down. Exact bytes in the input queue and the exact `why`.
+5. `scroll_wheel_uses_the_state_at_the_request`: the pane goes to the alternate screen and back, the client reads no frame, then `wheel` 1: no byte in the input queue.
+6. `scroll_one_copy_for_each_connection`: a second open drops the first; a malformed open and a close with another number keep it; close and disconnect drop it (count of live copies).
+7. `scroll_errors_keep_the_connection`: each case of parts 2 and 6 with the exact `why` or `msg`, `re` and `view`: `wheel` 0, 21, -21, text; both fields; none; negative; 2^32. Then a `list` still works.
+8. `scroll_holds_no_pane_lock_while_sending`: fill the connection's queue so that the send blocks (check that it does), then take both pane locks from the test within 2 seconds.
+9. `scroll_and_resize_do_not_deadlock`: 200 wheel requests in the alternate screen against 200 resizes in two threads, done within 10 seconds.
+10. `scroll_many_parts`: 1,000 columns with colours: several parts, `last` once, all rows there; after it the live picture is right again.
+11. `greeting_names_scroll` (`src/wire.rs`): the field is there; a client from `06092aa` (its check copied in the test) accepts it.
 
 **Red on pre-fix:** all.
 
 ## Mutants (Claude, one at a time)
 
-M1 `set_scrollback` on the live screen in place of the copy → 3. M2 the copy made again for each `scroll_rows` → 2. M3 arrows also in the normal screen → 4, 5. M4 the cursor key mode ignored → 4. M5 the mouse check removed → 4. M6 no clamp → 1. M7 the old copy kept → 6. M8 `why` missing → 7. M9 sending under the lock → 8. M10 `last` on each part → 9.
+M1 `set_scrollback` on the live screen in place of the copy → 3. M2 the copy made again for each `scroll_rows` → 2. M3 arrows also in the normal screen → 4, 5. M4 the cursor key mode ignored → 4. M5 the mouse check removed → 4 (alternate with mouse). M6 the asked position reported in place of the real one → 1.
+M7 the old copy kept → 6. M8 one fixed `why` → 7. M9 encoding and sending under the parser lock → 8. M10 `last` on each part → 10. M11 the locks in the other order → 9. M12 close ignores the number → 6. M13 `view` left out of `scroll_end` → 7.
 
 ## Files
 
 | File | Change |
 |---|---|
-| `src/server/session.rs` | parts 2 to 7, tests 1 to 9 |
-| `src/wire.rs` | part 1, test 10 |
+| `src/server/session.rs` | parts 2 to 7, tests 1 to 10 |
+| `src/wire.rs` | part 1, test 11 |
 | `docs/ui-protocol.md`, `CHANGELOG.md` | part 8 |
 
 ## Contract readers
@@ -81,15 +87,19 @@ must:
     text: The server returns any part of the 2,000 old lines from a copy that stays the same until it is closed.
 must_not:
   - id: SS-N1
-    text: Opening, reading or closing a view changes the live pane or what the server pushes.
+    text: Opening, reading or closing a view changes the live pane, or leaves the client with a wrong live picture.
   - id: SS-N2
-    text: A wheel request puts bytes into a pane that is not in the alternate screen at that moment.
+    text: A wheel request queues keys for a pane whose screen, as the server knows it when it handles the request, is not the alternate screen.
 evidence:
   - id: SS-E1
     proves: [SS-M1, SS-N1, SS-N2]
     mode: offline
-    intent: The computer runs the server with test panes. The tests read older lines while the pane prints, clears its screen and changes its size, and the lines stay the same. The live pane is the same as before. The wheel sends arrow keys only to a full-screen program such as less, and never to a shell.
+    intent: The computer runs the server with test panes. The tests read older lines while the pane prints, clears its screen and changes its size, and the lines stay the same. The live pane is the same as before. If a full-screen program such as less is open, the wheel sends it arrow keys. If the server sees a normal shell screen, the wheel sends nothing.
     command: cargo test --locked
 interface:
   - "t-rex-ui protocol, version 1"
 ```
+
+## Known limits (proposed, the operator decides with the intents)
+
+- Arrow keys that are queued just before a full-screen program ends can reach the shell. They only show an old command line; nothing runs without Enter. iTerm2 does the same today. A program that ends without leaving the alternate screen has the same effect until the screen is reset.
