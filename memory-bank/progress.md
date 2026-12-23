@@ -297,3 +297,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2026-12-23 12:25 — t-rex S1 spec rev 1 written (docs/plans/t-rex-v0.0.2-child-s1-mouse-to-program.md); Neon review brief ready, then the operator's intents.
 - 2026-12-23 12:37 — t-rex pane size (operator request): stub docs/plans/t-rex-v0.0.2-child-r-pane-size.md, slices keys, mouse, opt-in auto save; key choice open with the operator. The other session keeps its notes in its own repo and signs the board with its own name.
 - 2026-12-23 12:38 — t-rex S1: Neon READY WITH FIXES, 5 findings all true, all in spec rev 2; waits for the operator's intents MS-E1 and MS-E2.
+- 2026-12-23 12:41 — t-rex S1: intents MS-E1 and MS-E2 approved by the operator; goes to Luna.

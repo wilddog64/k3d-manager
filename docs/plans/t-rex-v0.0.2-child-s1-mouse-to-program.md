@@ -1,7 +1,8 @@
 # t-rex v0.0.2, child S1: the mouse goes to the program that asks for it
 
-**Status:** SPEC rev 2, 2026-12-23 (Claude), after Neon's review (READY WITH FIXES, 5 findings, all true, all in). Next: the operator's intents.
-**Intent approved:** pending
+**Status:** SPEC rev 2, 2026-12-23 (Claude), after Neon's review (READY WITH FIXES, 5 findings, all true, all in). Intents approved; goes to Luna.
+**Intent approved:** operator, 2026-12-23
+**Approval words:** "approved" (MS-E1 and MS-E2)
 **Operator, 2026-12-23:** "I just want to be able to scroll up as right now it is hard to use mouse whell or anything"
 **Parent:** [`t-rex-v0.0.2-child-s-scroll.md`](t-rex-v0.0.2-child-s-scroll.md) (facts and proofs)
 **Fixes:** docs/bugs/2026-12-23-trex-mouse-wheel-walks-the-shell-history.md
