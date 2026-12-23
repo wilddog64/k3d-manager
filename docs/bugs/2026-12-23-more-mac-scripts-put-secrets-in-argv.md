@@ -21,6 +21,15 @@ Every local user on the Mac can read these values with `ps` while the command ru
   history of that account. (Found by Neon, `docs/reviews/2026-12-23-batch2b-r1-neon.md`, finding 1.)
 - `scripts/lib/providers/k3s-oci.sh:565`: the join token in `ssh` arguments. This provider is descoped.
 
+Found by a scan of the whole repository, 2026-12-23 (for batch 2c-2):
+
+- `scripts/plugins/ldap.sh:735-778` is reached from `deploy_ldap` (`:1085`), so each `make up` that deploys LDAP shows the LDAP admin password on the hub.
+- Old test and import scripts: `bin/smoke-test-jenkins`, `bin/test-argocd-cli`, `bin/test-openldap`, `bin/test-directory-auto-load`, `bin/ldap-bulk-import`, `bin/run-k8s-agent-tests`, `bin/upload-jenkins-test-jobs`,
+  `scripts/lib/test.sh:512`, `:588`, `:739`, `scripts/lib/dirservices/activedirectory.sh:199-331`. `scripts/plugins/azure.sh:157` has no caller.
+- `Makefile:1064`, `:1072`: Slack role map and routes, no passwords.
+- lib-foundation (to repair there): `scripts/etc/contrib/statusline.sh:318` sends the Claude login token in `curl -H`; the copy in `~/.claude/statusline.sh` on the m4 does the same.
+  Also `scripts/lib/system.sh:481` (registry login in the Keychain) and `scripts/lib/acg/bin/acg-credential-test:225` (`az login --password`).
+
 ## Fix options (for triage)
 
 1. One more batch (2d) with the method of 2b: JSON on stdin for Vault, password files or stdin for the LDAP tools. For SSM: the agent reads the

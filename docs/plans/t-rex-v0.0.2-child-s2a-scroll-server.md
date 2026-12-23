@@ -1,6 +1,6 @@
 # t-rex v0.0.2, child S2a: the server gives older lines from a frozen copy
 
-**Status:** SPEC rev 3, 2026-12-23 (Claude), after Astra's two reviews (rev 1: 10 findings, new design; rev 2: 13 findings, taken in, the promises made smaller). Before the check of the changes.
+**Status:** SPEC rev 4, 2026-12-23 (Claude), after three reviews by Astra (10, 13 and 3 findings for this part, all taken in; the last ones small). Ready for the operator's approval.
 **Operator, 2026-12-23:** "I just want to be able to scroll up as right now it is hard to use mouse whell or anything"
 **Parent:** [`t-rex-v0.0.2-child-s-scroll.md`](t-rex-v0.0.2-child-s-scroll.md); the client is [S2b](t-rex-v0.0.2-child-s2-scroll-back.md)
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`
@@ -26,14 +26,14 @@ A client can open a view of a pane's older lines. The view is a copy, so nothing
    Take the pane state lock, then the parser lock: the order that resize and snapshot use. Under both, decide:
    - The pane has ended: `scroll_end`, `why` `pane exited`.
    - The program asks for the mouse and `wheel` is given: do nothing. `why` `mouse`.
-   - Alternate screen: with `wheel`, put 3 arrow keys for each step into the pane's input queue, in its cursor key mode, as one entry, with `try_send`; if the queue is full, drop them. Without `wheel`, no keys. `why` `alternate`.
+   - Alternate screen: with `wheel`, put 3 arrow keys for each step into the pane's input queue, in its cursor key mode, as one entry, with `try_send`; set `input_stalled` and its one log line as the `input` request does; if the queue is full, drop them. Without `wheel`, no keys. `why` `alternate`.
    - `wheel` is negative, or the pane has no old lines: `why` `empty`.
    - Else copy the screen. The position is 3 lines for each step, or `N`, at most `len`.
-   Release both locks on every path, then update the input time of the pane if arrows were queued, then answer.
+   The pane state lock is already held, so do not take it a second time. Release both locks on every path, then answer.
 3. **`{"t":"scroll_rows","view":V,"from_bottom":N}`** answers from the copy: frames `{"t":"scroll","pane","view","part","last","from_bottom","len","rows"}`, split as `screen` frames are. `from_bottom` is the position really used.
 4. **`{"t":"scroll_close","view":V}`** drops the copy if it is view `V`, else does nothing. No reply.
 5. **One copy for each connection.** A well-formed `scroll_open` drops the copy before it, whatever its result. A malformed one leaves it. The end of the connection drops it. The end or a resize of the pane does not change it.
-6. **Answers:** each `scroll` and `scroll_end` frame has `view`; `scroll_end` is `{"t":"scroll_end","view":V,"why":…}`. An unknown pane gives `why` `unknown pane`; `scroll_rows` for another view gives `why` `unknown view`. Wrong, missing or double fields: `error` `malformed message` with `re` and, if it can be read, `view`. The connection goes on.
+6. **Answers:** each `scroll` and `scroll_end` frame has `view`; `scroll_end` is `{"t":"scroll_end","view":V,"why":…}`. An unknown pane gives `why` `unknown pane`; `scroll_rows` for another view gives `why` `unknown view`. Wrong or missing fields, or both `wheel` and `from_bottom`: `error` `malformed message` with `re` and, if it can be read, `view`. The connection goes on. A JSON key that comes twice counts with its last value, as in every message today.
 7. No lock of the pane is held while cells are encoded or frames are sent. The request does not touch `generation`, `PaneSent` or `Base`. Scroll frames share the connection's queue with live updates, so an update can come later or be joined with the next one; the last picture is always right.
 8. **Docs:** `docs/ui-protocol.md` with these ranges and reasons, `CHANGELOG.md` one line.
 
@@ -48,7 +48,7 @@ A client can open a view of a pane's older lines. The view is a copy, so nothing
 6. `scroll_one_copy_for_each_connection`: a second open drops the first; a malformed open and a close with another number keep it; close and disconnect drop it (count of live copies).
 7. `scroll_errors_keep_the_connection`: each case of parts 2 and 6 with the exact `why` or `msg`, `re` and `view`: `wheel` 0, 21, -21, text; both fields; none; negative; 2^32. Then a `list` still works.
 8. `scroll_holds_no_pane_lock_while_sending`: fill the connection's queue so that the send blocks (check that it does), then take both pane locks from the test within 2 seconds.
-9. `scroll_and_resize_do_not_deadlock`: 200 wheel requests in the alternate screen against 200 resizes in two threads, done within 10 seconds.
+9. `scroll_and_resize_do_not_deadlock`: the test holds the parser lock and starts a wheel request in a thread; within 2 seconds the pane state lock is taken (`try_lock` fails), which proves the order. Then it releases the parser lock, and the request and a resize are done within 2 seconds.
 10. `scroll_many_parts`: 1,000 columns with colours: several parts, `last` once, all rows there; after it the live picture is right again.
 11. `greeting_names_scroll` (`src/wire.rs`): the field is there; a client from `06092aa` (its check copied in the test) accepts it.
 
