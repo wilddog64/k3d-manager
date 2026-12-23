@@ -764,8 +764,17 @@ function _argocd_seed_vault_admin_secret() {
 
    _vault_login "$ns" "$release"
    local rc=0
-   _vault_exec_stream --no-exit --pod "$pod" "$ns" "$release" -- \
-      vault kv put "$secret_path" "${ARGOCD_ADMIN_PASSWORD_KEY}=${password}" || rc=$?
+   local json
+   json=$(printf '%s' "$password" | jq -Rsc --arg key "$ARGOCD_ADMIN_PASSWORD_KEY" '{($key):.}') || {
+      _err "[argocd] Failed to seed ArgoCD admin password in Vault (exit code 1). Check Vault status and authentication."
+      return 1
+   }
+   if [[ -z "$json" ]]; then
+      _err "[argocd] Failed to seed ArgoCD admin password in Vault (exit code 1). Check Vault status and authentication."
+      return 1
+   fi
+   printf '%s' "$json" | \
+      _vault_exec_stream --no-exit --stdin --pod "$pod" "$ns" "$release" -- vault kv put "$secret_path" - || rc=$?
    if (( rc != 0 )); then
       _err "[argocd] Failed to seed ArgoCD admin password in Vault (exit code $rc). Check Vault status and authentication."
       return "$rc"
@@ -1387,7 +1396,7 @@ function _argocd_ensure_ghcr_pull_secret() {
       local vault_token vault_pat
       vault_token=$(_kubectl -n secrets get secret vault-root -o jsonpath='{.data.root_token}' 2>/dev/null | base64 -d 2>/dev/null || true)
       if [[ -n "$vault_token" ]]; then
-         vault_pat=$(curl -s -H "X-Vault-Token: ${vault_token}" "http://localhost:${_vault_local_port}/v1/secret/data/github/pat" | jq -r '.data.data.token // empty' 2>/dev/null || true)
+         vault_pat=$(_curl_with_secret_header X-Vault-Token "$vault_token" -s --max-time 0 "http://localhost:${_vault_local_port}/v1/secret/data/github/pat" 2>/dev/null | jq -r '.data.data.token // empty' 2>/dev/null || true)
          if _ghcr_pat_valid "$vault_pat"; then
             pat="$vault_pat"
             _info "[argocd] using PAT from Vault for ghcr-pull-secret"

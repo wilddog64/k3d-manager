@@ -209,8 +209,17 @@ function _keycloak_seed_vault_admin_secret() {
 
    _vault_login "$ns" "$release"
    local rc=0
-   _vault_exec_stream --no-exit --pod "$pod" "$ns" "$release" -- \
-      vault kv put "$secret_path" "${KEYCLOAK_ADMIN_PASSWORD_KEY}=${password}" || rc=$?
+   local json
+   json=$(printf '%s' "$password" | jq -Rsc --arg key "$KEYCLOAK_ADMIN_PASSWORD_KEY" '{($key):.}') || {
+      _err "[keycloak] Failed to seed admin password in Vault (exit code 1)."
+      return 1
+   }
+   if [[ -z "$json" ]]; then
+      _err "[keycloak] Failed to seed admin password in Vault (exit code 1)."
+      return 1
+   fi
+   printf '%s' "$json" | \
+      _vault_exec_stream --no-exit --stdin --pod "$pod" "$ns" "$release" -- vault kv put "$secret_path" - || rc=$?
    if (( rc != 0 )); then
       _err "[keycloak] Failed to seed admin password in Vault (exit code $rc)."
       return "$rc"

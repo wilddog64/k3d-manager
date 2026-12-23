@@ -834,3 +834,14 @@ function status_ingress_forward() {
 function remove_ingress_forward() {
    expose_ingress remove
 }
+
+function _k8s_secret_entry() {
+   jq -Rsc --arg k "$1" '{($k): @base64}'
+}
+
+function _k8s_secret_manifest() {
+   local name="${1:-}" namespace="${2:-}" entries
+   entries=$(jq -sc 'if length == 0 then error("secret data required") else add end' 2>/dev/null) || return 1
+   jq -cn --arg name "$name" --arg namespace "$namespace" --argjson data "$entries" \
+      '{apiVersion:"v1",kind:"Secret",metadata:{name:$name,namespace:$namespace},data:$data}'
+}
