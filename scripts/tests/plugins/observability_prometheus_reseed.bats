@@ -36,7 +36,9 @@ stub_prometheus_reseed() {
   printf '%s\n' 'PROMETHEUS_BASIC_AUTH_USER=cache-user' 'PROMETHEUS_BASIC_AUTH_PASSWORD=recovered-password' > "${BATS_TEST_TMPDIR}/auth.env"
   curl() {
     if [[ "$*" == *"--request POST"* ]]; then
-      [[ "$*" == *"recovered-password"* ]] && printf 'recovered\n' >> "${calls}" || return 1
+      local body
+      body="$(cat)"
+      [[ "$body" == *"recovered-password"* ]] && printf 'recovered\n' >> "${calls}" || return 1
       return 0
     fi
     return 22
@@ -58,7 +60,12 @@ stub_prometheus_reseed() {
     _PROM_BASIC_AUTH_BCRYPT='generated-hash'
   }
   curl() {
-    [[ "$*" == *"--request POST"* ]] && printf 'posted\n' >> "${calls}" || return 22
+    if [[ "$*" == *"--request POST"* ]]; then
+      local body
+      body="$(cat)"
+      [[ "$body" == *'generated-password'* ]] || return 1
+      printf 'posted\n' >> "${calls}"
+    else return 22; fi
   }
 
   run _observability_ensure_prometheus_login
@@ -77,7 +84,12 @@ stub_prometheus_reseed() {
     _PROM_BASIC_AUTH_BCRYPT='fresh-hash'
   }
   curl() {
-    [[ "$*" == *"--request POST"* ]] && printf 'posted\n' >> "${calls}" || return 22
+    if [[ "$*" == *"--request POST"* ]]; then
+      local body
+      body="$(cat)"
+      [[ -n "$body" ]] || return 1
+      printf 'posted\n' >> "${calls}"
+    else return 22; fi
   }
 
   run _observability_ensure_prometheus_login

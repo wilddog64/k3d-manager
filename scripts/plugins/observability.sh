@@ -357,9 +357,14 @@ function _observability_seed_prometheus_vault_entry() {
     --context k3d-k3d-cluster -o jsonpath='{.data.root_token}' | base64 --decode)
   _vault_hdr=$(mktemp) && chmod 0600 "${_vault_hdr}"
   printf 'X-Vault-Token: %s\n' "${_vault_token}" > "${_vault_hdr}"
-  _payload=$(_observability_prometheus_vault_payload "${_PROM_BASIC_AUTH_PASSWORD}" "${_PROM_BASIC_AUTH_BCRYPT}")
-  curl -sf --header "@${_vault_hdr}" --header 'Content-Type: application/json' \
-    --request POST --data "${_payload}" \
+  _payload=$(_observability_prometheus_vault_payload "${_PROM_BASIC_AUTH_PASSWORD}" "${_PROM_BASIC_AUTH_BCRYPT}") || _payload=""
+  if [[ -z "${_payload}" ]]; then
+    rm -f "${_vault_hdr}"
+    _err "[observability] could not build the Prometheus login for Vault"
+    return 1
+  fi
+  printf '%s' "${_payload}" | curl -sf --header "@${_vault_hdr}" --header 'Content-Type: application/json' \
+    --request POST --data-binary @- \
     "${_vault_addr}/v1/secret/data/k3d-manager/prometheus-basic-auth" >/dev/null || _rc=1
   rm -f "${_vault_hdr}"
   return "${_rc}"
@@ -460,18 +465,12 @@ function _observability_ensure_alertmanager_login() {
     _am_password=$(python3 -c 'import secrets; print(secrets.token_hex(16))')
     local _am_payload
     _info "[observability] Ensuring Alertmanager basic auth secret exists in Vault."
-    _am_payload=$(python3 - "$_am_user" "$_am_password" <<'PY'
-import json
-import sys
-user, password = sys.argv[1:3]
-print(json.dumps({"data": {"user": user, "password": password}}))
-PY
-) || _am_payload=""
-    if [[ -n "${_am_payload}" ]] && curl -sf \
+    _am_payload=$(printf '%s' "${_am_password}" | python3 -c 'import json,sys; user=sys.argv[1]; password=sys.stdin.read(); print(json.dumps({"data": {"user": user, "password": password}}))' "$_am_user") || _am_payload=""
+    if [[ -n "${_am_payload}" ]] && printf '%s' "${_am_payload}" | curl -sf \
         --header "@${_vault_hdr}" \
         --header 'Content-Type: application/json' \
         --request POST \
-        --data "${_am_payload}" \
+        --data-binary @- \
         "${_vault_addr}/v1/secret/data/k3d-manager/alertmanager-basic-auth" >/dev/null; then
       for _attempt in 1 2 3; do
         if _am_creds=$(curl -sf \
@@ -973,9 +972,14 @@ function observability_rotate_prometheus_basic_auth() {
   _vault_hdr=$(mktemp)
   printf 'X-Vault-Token: %s\n' "${_vault_token}" > "${_vault_hdr}"
   _observability_generate_prometheus_basic_auth || { rm -f "${_vault_hdr}"; return 1; }
-  _prom_payload=$(_observability_prometheus_vault_payload "${_PROM_BASIC_AUTH_PASSWORD}" "${_PROM_BASIC_AUTH_BCRYPT}")
-  curl -sf --header "@${_vault_hdr}" --header 'Content-Type: application/json' \
-    --request POST --data "${_prom_payload}" \
+  _prom_payload=$(_observability_prometheus_vault_payload "${_PROM_BASIC_AUTH_PASSWORD}" "${_PROM_BASIC_AUTH_BCRYPT}") || _prom_payload=""
+  if [[ -z "${_prom_payload}" ]]; then
+    rm -f "${_vault_hdr}"
+    _err "[observability] could not build the Prometheus login for Vault"
+    return 1
+  fi
+  printf '%s' "${_prom_payload}" | curl -sf --header "@${_vault_hdr}" --header 'Content-Type: application/json' \
+    --request POST --data-binary @- \
     "${_vault_addr}/v1/secret/data/k3d-manager/prometheus-basic-auth" >/dev/null
   rm -f "${_vault_hdr}"
   _prometheus_acg_web_config_secret "${1:-}" || return 1
@@ -1037,11 +1041,11 @@ function _prometheus_acg_web_config_secret() {
     local _prom_payload
     _info "[observability] Ensuring Prometheus basic auth secret exists in Vault."
     _prom_payload=$(_observability_prometheus_vault_payload "${_PROM_BASIC_AUTH_PASSWORD}" "${_PROM_BASIC_AUTH_BCRYPT}") || _prom_payload=""
-    if [[ -n "${_prom_payload}" ]] && curl -sf \
+    if [[ -n "${_prom_payload}" ]] && printf '%s' "${_prom_payload}" | curl -sf \
         --header "@${_vault_hdr}" \
         --header 'Content-Type: application/json' \
         --request POST \
-        --data "${_prom_payload}" \
+        --data-binary @- \
         "${_vault_addr}/v1/secret/data/k3d-manager/prometheus-basic-auth" >/dev/null; then
       for _attempt in 1 2 3; do
         if _prom_creds=$(curl -sf \
