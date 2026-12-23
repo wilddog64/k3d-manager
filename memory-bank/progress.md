@@ -291,3 +291,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2026-12-23 11:59 — Operator "yes" to SW-E1, SW-E2; batch 2c-1 goes to Luna (`v1511-b2c1-status-webhook`).
 - 2026-12-23 12:00 — Bug captured: in `t-rex attach` the mouse wheel walks the shell history (no mouse mode, the terminal sends arrow keys); P2 proposed, goes into the scroll-back spec after A2d.
 - 2026-12-23 12:01 — Luna builds batch 2c-1 (`v1511-b2c1-status-webhook`). It started late: Claude had started the Neon review without `--role review`, so the file check refused the build; corrected with `link`.
+- 2026-12-23 12:14 — Operator: t-rex must support communication between agents, more parallel sessions are expected; needs from today recorded in `docs/plans/t-rex-v0.0.3-flow-view.md`. Order not decided.

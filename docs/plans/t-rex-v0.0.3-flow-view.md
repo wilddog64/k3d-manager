@@ -25,3 +25,23 @@
 ## Not in this slice
 
 - Answering anything from t-rex (v0.0.4); the one-time window (v0.0.4, after child C).
+
+## Agent communication (operator, 2026-12-23)
+
+Operator, after a day with two Claude sessions side by side: "we do need to make t-retx to support agent commucation. I expect we will have more like
+this happen later on". Earlier the same day: "but I like to know what you guys are talking about. so t-rex agent one might work".
+
+What happened that day, as input for the spec:
+
+| Seen | What `t-rex agent` needs |
+|---|---|
+| The operator carried each message between two sessions by hand | sessions post to one local board; t-rex shows it live |
+| One session wrote its notes into the other's public repo, and they were published | show who holds which repo, and warn when a session changes files in a repo that another session claims |
+| One session must not read some text of the other | a session reads fixed fields only; sentences go to a separate file that only the operator's t-rex reads |
+| A claim was signed with the other session's name | t-rex sets the sender from the pane, the session does not choose it |
+| No session wakes up when a line is posted | show "not seen yet" for each line; how to wake a session is open |
+
+- **Exists today:** a local board with a writer and a reader, `~/.local/share/agent-board/` (JSON lines, fixed fields, checked on both sides). It is the first source.
+- **Rules that stay:** a line gives information. It never approves anything and never starts a command. All text shown is untrusted and cleaned.
+- **First slice proposed (Claude):** a source program that prints the board as `t-rex/v1` items, so today's `t-rex` list view shows it without a change in t-rex.
+- **Open for the operator:** the place of this plan in the order (now after A2d, scroll back and B2); if t-rex may type into a session's pane to wake it.
