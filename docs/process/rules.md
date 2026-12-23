@@ -58,6 +58,13 @@ moved and are not copied here.
   work at a time, and keep only one project in design at a time. Any plan moved into a release names the plan it moves
   out, in the same edit. Why: on 2026-12-13 v1.51.0 held six plans and v1.52.0 seven, from "moved in" notes that
   displaced nothing.
+- **15 or more bugs make a patch release (operator, 2026-12-23: "next time of after grooming, we have more than 15+ bugs
+  then we should created a patch release. that way we won't get into the stituation to rename branch").** At the end of
+  bug triage, Claude counts the bugs that the operator marked to fix (`patch` plus `carry`; `close` does not count).
+  At 15 or more, they all go into the patch release `X.Y.N+1`, and that release comes before the next minor. Its branch
+  `k3d-manager-vX.Y.N+1` is cut from `main`; the branch of the next minor is cut only after the patch release merges.
+  Below 15, `patch` or `carry` stays a decision per bug. Why: on 2026-12-23 the bug batches were on the v1.52.0 branch,
+  so the work moved to a new v1.51.1 branch and the m5 checkout kept the old branch name.
 - **Roadmap plan membership (operator, 2026-12-16).** Each open release has one `**Plans vX.Y.Z (N of 5):**` line in `docs/roadmap.md`; that line is the membership source for the dashboard and drift check. Moving a plan means editing both Plans lines and using `git mv` so its filename prefix matches. Fix specs in open patch releases carry `**Fixes:** docs/bugs/<file>.md` in the header.
 - **Review rounds are capped (operator, 2026-12-13: "approved").** After two failed reviews of one spec, stop. Claude lists
   what is still open, and the operator decides each item (fix now, accept, or a follow-up spec), or Claude splits the
