@@ -19,13 +19,19 @@
 ## Slices
 
 - **S1, the mouse goes to the program that asks for it (client only, no protocol change).** While the focused pane's program asks for the mouse, `attach` captures it and sends the events
-  to that pane, with positions counted from the pane's corner, in the encoding that the program asked for. Else `attach` does not capture, and turns
-  alternate scroll off (mode 1007), so the wheel sends no arrow keys to a shell. Events outside the pane are dropped. At the end, on a crash too, the terminal gets its mouse state back.
-  Gives: wheel, click and select-to-copy in Claude Code. In a shell pane the terminal's own selection still works.
+  to that pane, with positions counted from the pane's corner, in the encoding that the program asked for. Else `attach` does not capture. Events
+  outside the pane are dropped. At the end, on a crash too, the terminal gets its mouse state back. Gives: wheel, click and selection in Claude Code.
+  In a shell pane the terminal's own selection still works, and the wheel stays as the terminal is set until S2.
 - **S2, scroll back in a shell pane.** The wheel and keys show the 2,000 saved lines. Needs a protocol message for old lines. A key press goes back to the newest line.
 
-## To prove before the S1 spec is dispatched
+## Proven (2026-12-23)
 
-- Which mouse modes Claude Code asks for (read-only capture in a scratch pane), and that crossterm 0.29 gives the events.
-- That the operator's terminal obeys mode 1007. If it does not, S1 needs another way for shell panes.
-- How the operator's terminal selects text while the mouse is captured (iTerm2: hold Option).
+- Claude Code 2.1.357 in fullscreen asks for modes 1000, 1002, 1003 and 1006 (read in a scratch terminal with a scratch profile; nothing sent). In the classic
+  renderer it asks for none. The server already reads all four.
+- Mode 1007 cannot stop the arrow keys in iTerm2 when its own setting is on; see the bug doc. So S1 does not use it.
+- The operator attaches over ssh from the m2 (iTerm2 3.7.10).
+
+## Open before the S1 spec is dispatched
+
+- **Copy over ssh.** Text that Claude Code copies goes to the m4's clipboard, or in an OSC 52 code that t-rex drops on purpose (test in `tests/attach.rs:634`). So a selection in
+  Claude Code does not reach the m2. Clipboard over ssh is in v0.0.6 today. Until then: hold Option and drag in iTerm2, then Cmd+C.
