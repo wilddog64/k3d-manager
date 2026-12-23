@@ -1,6 +1,6 @@
 # v1.51.1: Claude sessions side by side on the agent cost dashboard
 
-**Status:** SPEC rev 1, 2026-12-23 (Claude); intents approved, goes to Luna
+**Status:** LANDED 2026-12-23, `7f7ec0be`; CS-E1 offline tested: 317 pytest, 61 bats in both shells, 12 of 12 breakages caught. Claude repaired four points before the land (cost today, the table join, a failure in the new part stops only the new part, exact tests). CS-E2 (live) waits for the next hub deploy.
 **Intent approved:** operator, 2026-12-23
 **Intent approval words:** "yes" (operator, 2026-12-23, to "Do you approve building both now in v1.51.1, with these tests?"; CS-E1, CS-E2)
 **Operator, 2026-12-23:** "are we able to have our daskboard to track Opus 4.8 work?", "and tokens consumption", then "I treat this a bit high pri. I'd like it to happen right now as for on going buildup. we can treat this as a high pri enhancement"
