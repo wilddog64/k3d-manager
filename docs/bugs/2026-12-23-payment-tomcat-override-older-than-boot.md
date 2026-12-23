@@ -1,6 +1,6 @@
 # Bug: payment image has a CRITICAL Tomcat CVE because our own version override is now the old version
 
-**Status:** LANDED — payment `main` `66ef09a1` (PR #108, merged by the operator 2026-12-23); PT-E1 passed (effective POM: Tomcat 11.0.30; the version check is red on the old `main`); PT-E2 passed (CI green on `ff3e8b6d`; Neon review of the PR: approve, `docs/reviews/2026-12-23-payment-pr108-neon.md`); PT-E3 (Hostinger scan report) open. Spec rev 2, reviewed by Neon (`docs/reviews/2026-12-23-payment-tomcat-neon.md`)
+**Status:** LANDED — payment `main` `66ef09a1` (PR #108, merged by the operator 2026-12-23); PT-E1 passed (effective POM: Tomcat 11.0.30; the version check is red on the old `main`); PT-E2 passed (CI green on `ff3e8b6d`; Neon review of the PR: approve, `docs/reviews/2026-12-23-payment-pr108-neon.md`); the scan of the new image in the CI of `main` (run 51382896711) shows 0 CRITICAL and 0 in all Tomcat files; PT-E3 (Hostinger scan report) open. Spec rev 2, reviewed by Neon (`docs/reviews/2026-12-23-payment-tomcat-neon.md`)
 **Priority:** P2 (proposed; a security finding is never below P2)
 **Introduced by:** payment `61081202` (PR #86, 2026-10-09): it sets `tomcat.version` to 11.0.26 by hand
 **Should have been caught by:** review
