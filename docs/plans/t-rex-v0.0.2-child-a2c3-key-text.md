@@ -1,6 +1,6 @@
 # t-rex v0.0.2 child A2c-3: the status row shows the command key (rev 2)
 
-**Status:** LANDED — t-rex `bf7fcb7`, offline tested 2026-12-23 (all 14 mutants red); `widget.rs` test `draw_zoomed_has_no_border_and_says_so` changed too, a gap of this spec (the row now shows `^B z`); CK-E2 (operator) open
+**Status:** LANDED — t-rex `bf7fcb7`, offline tested 2026-12-23 (all 14 mutants red); `widget.rs` test `draw_zoomed_has_no_border_and_says_so` changed too, a gap of this spec (the row now shows `^B z`); CK-E2 passed live 2026-12-23 (operator, prefix ctrl+a)
 **Approval:** operator, 2026-12-23: "can you get started to write -trex A2c and have neon/fable review. send asd-ste100 intent back to me after that"
 **Intent approval words:** "yes" (operator, 2026-12-23, to the approval card for t-rex A2c: KY-E1, KY-E2, PS-E1, PS-E2, CK-E1, CK-E2)
 **Intent approved:** operator, 2026-12-23
