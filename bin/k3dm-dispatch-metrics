@@ -351,6 +351,86 @@ def _claude_rollup(projects_dir, cache_path, context_out=None):
     return list(cache["records"].values())
 
 
+def _render_claude_sessions(projects_list, records, prices, names_path, now, repo_root=None):
+    """Render bounded, text-free per-session totals from current Claude transcript paths."""
+    root = Path(repo_root or _repo_root())
+    names = {}
+    try:
+        loaded = json.loads(Path(names_path).read_text(encoding="utf-8"))
+        if isinstance(loaded, dict):
+            names = loaded
+    except (OSError, ValueError, TypeError):
+        pass
+    projects = []
+    try:
+        for line in Path(projects_list).read_text(encoding="utf-8").splitlines():
+            if not line or line.startswith("#"):
+                continue
+            fields = line.split("|")
+            if len(fields) < 2:
+                continue
+            project, local = fields[:2]
+            project_root = Path(local).expanduser()
+            if not project_root.is_absolute():
+                project_root = root / project_root
+            project_root = project_root.resolve()
+            folder = Path.home() / ".claude" / "projects" / str(project_root).replace("/", "-")
+            if folder.is_dir():
+                projects.append((project, folder))
+    except OSError:
+        return []
+    all_records = []
+    for project, folder in projects:
+        project_records = records if project == "k3d-manager" else _claude_rollup(
+            folder, Path(names_path).parent / "claude-usage" / f"rollup-{project}.json")
+        path_ids = {}
+        for path in folder.rglob("*.jsonl"):
+            session_uuid = path.parent.parent.name if path.parent.name == "subagents" else path.stem
+            if re.fullmatch(r"[0-9a-fA-F-]{36}", session_uuid):
+                path_ids[hashlib.sha256(str(path).encode()).hexdigest()] = session_uuid
+        for record in project_records or []:
+            if not isinstance(record, dict):
+                continue
+            ts = _timestamp(record.get("ts"))
+            if ts < now - 7 * 86400 or ts > now:
+                continue
+            session_uuid = path_ids.get(record.get("session"), "gone")
+            label = names.get(session_uuid) if session_uuid != "gone" else None
+            if not isinstance(label, str) or not re.fullmatch(r"[a-z0-9-]{1,24}", label):
+                label = session_uuid[:8]
+            all_records.append((label, project, record, ts))
+    latest = defaultdict(float)
+    for label, project, record, ts in all_records:
+        latest[(label, project)] = max(latest[(label, project)], ts)
+    chosen = set(sorted(latest, key=lambda key: latest[key], reverse=True)[:12])
+    token_totals, costs, active = defaultdict(float), defaultdict(float), {}
+    midnight = datetime.datetime.fromtimestamp(now).astimezone().replace(
+        hour=0, minute=0, second=0, microsecond=0).timestamp()
+    for label, project, record, ts in all_records:
+        identity = (label, project) if (label, project) in chosen else ("other", project)
+        model = record.get("model")
+        if not isinstance(model, str) or not re.fullmatch(r"[A-Za-z0-9_.@-]{1,80}", model):
+            model = "unknown"
+        active[identity] = max(active.get(identity, 0), ts)
+        amount = _claude_cost(record, prices)
+        for window in ("7d", "today") if ts >= midnight else ("7d",):
+            for kind, fields in (("input", ("input",)), ("cache_write", ("cache_5m", "cache_1h")),
+                                 ("cache_read", ("cache_read",)), ("output", ("output",))):
+                token_totals[(identity, model, window, kind)] += sum(record.get(f, 0) or 0 for f in fields)
+            if amount is not None:
+                costs[(identity, model, window)] += amount
+    lines = []
+    for (identity, model, window, kind), value in sorted(token_totals.items()):
+        label, project = identity
+        lines.append(f'k3dm_claude_session_tokens{{session="{label}",project="{project}",model="{model}",window="{window}",kind="{kind}"}} {value}')
+    for (identity, model, window), value in sorted(costs.items()):
+        label, project = identity
+        lines.append(f'k3dm_claude_session_cost_usd{{session="{label}",project="{project}",model="{model}",window="{window}"}} {value}')
+    for (label, project), ts in sorted(active.items()):
+        lines.append(f'k3dm_claude_session_last_active_timestamp_seconds{{session="{label}",project="{project}"}} {ts}')
+    return lines
+
+
 def _verified_specs(repo_root, now):
     counts = {w: {"live": 0, "verified": 0, "unverified": 0} for w in WINDOWS}
     root = Path(repo_root) if repo_root else _repo_root()
@@ -3481,6 +3561,8 @@ def main(argv=None):
     repo_key = str(_repo_root()).replace("/", "-")
     parser.add_argument("--claude-projects", default=str(Path.home() / ".claude" / "projects" / repo_key))
     parser.add_argument("--claude-cache", default=str(Path.home() / ".local/share/k3d-manager/claude-usage/rollup.json"))
+    parser.add_argument("--projects-list", default=str(_repo_root() / "scripts/etc/projects.list"))
+    parser.add_argument("--claude-session-names", default=str(Path.home() / ".local/share/k3d-manager/claude-session-names.json"))
     parser.add_argument("--claude-usage-cache", default=os.path.join(os.environ.get("STATUSLINE_CACHE_DIR") or "/tmp/claude", "statusline-usage-cache.json"))
     parser.add_argument("--skill-cache", default=str(Path.home() / ".local/share/k3d-manager/skill-usage/sessions.json"))
     parser.add_argument("--skills-dir", default=str(Path.home() / ".claude/skills"))
@@ -3505,6 +3587,12 @@ def main(argv=None):
         print(f"skill-usage scan failed: {type(exc).__name__}", file=sys.stderr)
         skill_payload = "k3dm_skill_scan_ok 0\n"
     payload += skill_payload
+    try:
+        session_lines = _render_claude_sessions(args.projects_list, claude_records or [], claude_prices,
+                                                args.claude_session_names, time.time(), _repo_root())
+        payload += "".join(f"{line}\n" for line in session_lines)
+    except Exception as exc:
+        print(f"claude session scan failed: {type(exc).__name__}", file=sys.stderr)
     if args.dry_run:
         print(payload, end="")
         return 0

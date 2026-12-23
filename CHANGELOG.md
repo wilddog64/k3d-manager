@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- **Claude sessions on the Agent Cost dashboard.** One line for each session of the last 7 days: name, project, model, tokens, cost and last activity.
 - **tw-stock-demo hub removal.** Keep its ApplicationSet under `disabled/` and stop bootstrap from seeding its Vault credentials; the demo can be installed again by restoring the ApplicationSet and bootstrap seed after arranging private repository access.
 
 ### Added

@@ -46,3 +46,13 @@ All dashboard ConfigMaps use the `grafana_dashboard: "1"` label in the `monitori
 - [No data triage](grafana-dashboards/shared-operations.md#triage-no-data-by-cause)
 - [Adding or changing a dashboard](grafana-dashboards/shared-operations.md#adding-or-changing-a-dashboard)
 - [Where to look next](grafana-dashboards/shared-operations.md#where-to-look-next)
+
+## Claude sessions
+
+The **k3dm Agent Cost** dashboard ends with a row for the Claude sessions of the last 7 days: a table with tokens today, tokens and cost in 7 days and the last activity, and a bar chart of today's tokens.
+
+- One line for each session and model. Helper agents count for the session that started them.
+- The 12 sessions with the latest activity have their own line; the others are together as `other`. `gone` is a session whose transcript was deleted.
+- The name comes from `~/.local/share/k3d-manager/claude-session-names.json`. Without a name, the first 8 characters of the session id are shown.
+- Tokens include cache reads. The cost is the API price of the same tokens, not a bill.
+- Only numbers, the name, the project and the model leave the machine, never text of a session.

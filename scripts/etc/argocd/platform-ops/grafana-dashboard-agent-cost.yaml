@@ -2656,6 +2656,210 @@ data:
               }
             ]
           }
+        },
+        {
+          "id": 141,
+          "type": "row",
+          "title": "Claude sessions",
+          "collapsed": false,
+          "gridPos": {
+            "h": 1,
+            "w": 24,
+            "x": 0,
+            "y": 107
+          }
+        },
+        {
+          "id": 142,
+          "type": "table",
+          "title": "Claude sessions (last 7 days)",
+          "description": "One line for each session and model: the 12 sessions with the latest activity, the rest together as other. Helper agents count for their session. Tokens include cache reads. Cost is the API price of the same tokens, not a bill; it is empty for a model without a price. gone: the transcript was deleted. Ignores the Spec window.",
+          "gridPos": {
+            "h": 10,
+            "w": 24,
+            "x": 0,
+            "y": 108
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum by (session, project, model) (k3dm_claude_session_tokens{window=\"today\"})",
+              "instant": true,
+              "format": "table"
+            },
+            {
+              "refId": "B",
+              "expr": "sum by (session, project, model) (k3dm_claude_session_tokens{window=\"7d\"})",
+              "instant": true,
+              "format": "table"
+            },
+            {
+              "refId": "C",
+              "expr": "sum by (session, project, model) (k3dm_claude_session_cost_usd{window=\"7d\"})",
+              "instant": true,
+              "format": "table"
+            },
+            {
+              "refId": "D",
+              "expr": "(sum by (session, project, model) (k3dm_claude_session_tokens{window=\"7d\"}) * 0 + on (session, project) group_left () max by (session, project) (k3dm_claude_session_last_active_timestamp_seconds)) * 1000",
+              "instant": true,
+              "format": "table"
+            }
+          ],
+          "transformations": [
+            {
+              "id": "merge",
+              "options": {}
+            },
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {
+                  "Time": true
+                },
+                "indexByName": {
+                  "session": 0,
+                  "project": 1,
+                  "model": 2,
+                  "Value #A": 3,
+                  "Value #B": 4,
+                  "Value #C": 5,
+                  "Value #D": 6
+                },
+                "renameByName": {
+                  "Value #A": "tokens today",
+                  "Value #B": "tokens 7 days",
+                  "Value #C": "cost 7 days",
+                  "Value #D": "last active"
+                }
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {},
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "tokens today"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "short"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "tokens 7 days"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "short"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "cost 7 days"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "currencyUSD"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "last active"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "dateTimeFromNow"
+                  }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "showHeader": true,
+            "sortBy": [
+              {
+                "displayName": "last active",
+                "desc": true
+              }
+            ]
+          }
+        },
+        {
+          "id": 143,
+          "type": "barchart",
+          "title": "Claude tokens today by session",
+          "description": "Since local midnight, stacked by model. Tokens include cache reads. Ignores the Spec window.",
+          "gridPos": {
+            "h": 8,
+            "w": 24,
+            "x": 0,
+            "y": 118
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "targets": [
+            {
+              "expr": "sum by (session, model) (k3dm_claude_session_tokens{window=\"today\"}) > 0",
+              "instant": true,
+              "format": "table"
+            }
+          ],
+          "transformations": [
+            {
+              "id": "merge"
+            },
+            {
+              "id": "groupingToMatrix",
+              "options": {
+                "rowField": "session",
+                "columnField": "model",
+                "valueField": "Value"
+              }
+            },
+            {
+              "id": "organize",
+              "options": {
+                "renameByName": {
+                  "session\\model": "session"
+                }
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "xField": "session",
+            "stacking": "normal",
+            "showValue": "never",
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
         }
       ]
     }

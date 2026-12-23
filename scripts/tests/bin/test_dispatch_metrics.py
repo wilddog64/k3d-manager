@@ -2,9 +2,11 @@ import importlib.machinery
 from textwrap import dedent
 import importlib.util
 import calendar
+import datetime
 import hashlib
 import json
 import os
+import pwd
 import re
 import shutil
 import sqlite3
@@ -59,6 +61,223 @@ def load_dispatch_dashboard():
         extra = load_dashboard(dashboard_path.with_name(filename), key)
         dashboard["panels"].extend(dict(panel, gridPos=dict(panel.get("gridPos", {}), y=panel.get("gridPos", {}).get("y", 0) + offset * 1000)) for panel in extra["panels"])
     return dashboard
+
+
+SESSION_NOW = datetime.datetime(2026, 12, 23, 12, 0, 0).timestamp()
+SESSION_PRICES = {"priced": {"input": 1e6, "cache_write_5m": 0, "cache_write_1h": 0, "cache_read": 0, "output": 2e6}}
+
+
+def _uuid(number):
+    return f"{number:08x}-0000-4000-8000-000000000000"
+
+
+class SessionWorld:
+    """Made-up transcripts under the test home, read by the real transcript reader."""
+
+    def __init__(self, tmp_path):
+        self.tmp = tmp_path
+        self.names = tmp_path / "state" / "claude-session-names.json"
+        self.names.parent.mkdir()
+        self.list = tmp_path / "projects.list"
+        self.list.write_text("# name|local path|repo|scheme|branch\n")
+        self.count = 0
+        assert Path.home() != Path(pwd.getpwuid(os.getuid()).pw_dir), "the real home"
+
+    def project(self, name):
+        root = (self.tmp / f"repo-{name}").resolve()
+        root.mkdir()
+        folder = Path.home() / ".claude/projects" / str(root).replace("/", "-")
+        folder.mkdir(parents=True)
+        with self.list.open("a") as stream:
+            stream.write(f"{name}|{root}|x/{name}|tag|main\n")
+        return folder
+
+    def say(self, path, ago=60, model="priced", tokens=1, output=0, **extra):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self.count += 1
+        ts = datetime.datetime.fromtimestamp(SESSION_NOW - ago, datetime.timezone.utc)
+        line = {"type": "assistant", "timestamp": ts.isoformat(), "requestId": f"r{self.count}",
+                "message": {"id": f"m{self.count}", "model": model,
+                            "usage": {"input_tokens": tokens, "output_tokens": output}}, **extra}
+        with path.open("a") as stream:
+            stream.write(json.dumps(line) + "\n")
+
+    def records(self, folder):
+        return dispatch_metrics._claude_rollup(folder, self.tmp / "own-rollup.json")
+
+    def render(self, folder):
+        lines = dispatch_metrics._render_claude_sessions(
+            self.list, self.records(folder), SESSION_PRICES, self.names, SESSION_NOW, self.tmp)
+        got = {}
+        for line in lines:
+            name, labels, value = re.fullmatch(r"k3dm_claude_session_(\w+)\{(.*)\} (\S+)", line).groups()
+            labels = dict(re.findall(r'(\w+)="([^"]*)"', labels))
+            key = (name, labels["session"], labels["project"], labels.get("model"), labels.get("window"), labels.get("kind"))
+            assert key not in got, "one series two times"
+            got[key] = float(value)
+        return got
+
+
+def _inputs(got, window="7d"):
+    result = {}
+    for (name, session, _, _, seen, kind), value in got.items():
+        if (name, seen, kind) == ("tokens", window, "input"):
+            result[session] = result.get(session, 0) + value
+    return result
+
+
+def test_claude_sessions_split_two_sessions(tmp_path):
+    world = SessionWorld(tmp_path)
+    folder = world.project("k3d-manager")
+    world.say(folder / f"{_uuid(1)}.jsonl", ago=100, tokens=10, output=5)
+    world.say(folder / f"{_uuid(1)}.jsonl", ago=200, tokens=1)
+    world.say(folder / f"{_uuid(2)}.jsonl", ago=50, tokens=20)
+    got = world.render(folder)
+    for session, tokens, output, cost, ago in (("00000001", 11, 5, 21, 100), ("00000002", 20, 0, 20, 50)):
+        for window in ("today", "7d"):
+            at = (session, "k3d-manager", "priced", window)
+            assert got[("tokens", *at, "input")] == tokens
+            assert got[("tokens", *at, "output")] == output
+            assert got[("cost_usd", *at, None)] == cost
+        assert got[("last_active_timestamp_seconds", session, "k3d-manager", None, None, None)] == SESSION_NOW - ago
+    assert {key[1] for key in got} == {"00000001", "00000002"}
+
+
+def test_claude_sessions_subagent_counts_for_parent(tmp_path):
+    world = SessionWorld(tmp_path)
+    folder = world.project("k3d-manager")
+    world.say(folder / f"{_uuid(1)}.jsonl", tokens=1)
+    world.say(folder / _uuid(1) / "subagents" / "agent-a1.jsonl", tokens=7)
+    assert _inputs(world.render(folder)) == {"00000001": 8}
+    records = world.records(folder)
+    (folder / f"{_uuid(1)}.jsonl").unlink()
+    got = dispatch_metrics._render_claude_sessions(
+        world.list, records, SESSION_PRICES, world.names, SESSION_NOW, tmp_path)
+    assert any('session="gone"' in line and 'kind="input"} 1' in line for line in got)
+
+
+@pytest.mark.parametrize("names, expected", [
+    (None, {"00000001": 1, "00000002": 2}),
+    ("broken", {"00000001": 1, "00000002": 2}),
+    ("[]", {"00000001": 1, "00000002": 2}),
+    ({1: "k3dm"}, {"k3dm": 1, "00000002": 2}),
+    ({1: "same", 2: "same"}, {"same": 3}),
+    ({1: "Bad Name", 2: 'x"} 1'}, {"00000001": 1, "00000002": 2}),
+    ({1: "a" * 25, 2: 7}, {"00000001": 1, "00000002": 2}),
+])
+def test_claude_sessions_names(tmp_path, names, expected):
+    world = SessionWorld(tmp_path)
+    folder = world.project("k3d-manager")
+    world.say(folder / f"{_uuid(1)}.jsonl", tokens=1)
+    world.say(folder / f"{_uuid(2)}.jsonl", tokens=2)
+    if isinstance(names, dict):
+        names = json.dumps({_uuid(number): name for number, name in names.items()})
+    if names is not None:
+        world.names.write_text(names)
+    assert _inputs(world.render(folder)) == expected
+
+
+@pytest.mark.parametrize("zone", ["America/Los_Angeles", "Asia/Taipei", "UTC"])
+def test_claude_sessions_today_and_7d(tmp_path, monkeypatch, zone):
+    monkeypatch.setenv("TZ", zone)
+    time.tzset()
+    try:
+        now = datetime.datetime(2026, 12, 23, 1, 0, 0).timestamp()
+        monkeypatch.setattr(sys.modules[__name__], "SESSION_NOW", now)
+        world = SessionWorld(tmp_path)
+        folder = world.project("k3d-manager")
+        week = 7 * 86400
+        for tokens, ago in ((1, 3600), (2, 3601), (4, week), (8, week + 1), (16, -5)):
+            world.say(folder / f"{_uuid(1)}.jsonl", ago=ago, tokens=tokens)
+        got = world.render(folder)
+        assert _inputs(got, "today") == {"00000001": 1}
+        assert _inputs(got) == {"00000001": 7}
+    finally:
+        monkeypatch.undo()
+        time.tzset()
+
+
+def test_claude_sessions_cap_and_other(tmp_path):
+    world = SessionWorld(tmp_path)
+    folder = world.project("k3d-manager")
+    for number in range(1, 16):
+        world.say(folder / f"{_uuid(number)}.jsonl", ago=number, tokens=2 ** number)
+    got = _inputs(world.render(folder))
+    assert got.pop("other") == 2 ** 13 + 2 ** 14 + 2 ** 15
+    assert got == {f"{number:08x}": 2 ** number for number in range(1, 13)}
+
+
+def test_claude_sessions_other_projects_do_not_change_existing_series(tmp_path, capsys, monkeypatch):
+    world = SessionWorld(tmp_path)
+    folder = world.project("k3d-manager")
+    monkeypatch.setattr(time, "time", lambda: SESSION_NOW)
+    world.say(folder / f"{_uuid(1)}.jsonl", tokens=3)
+
+    def export():
+        assert dispatch_metrics.main([
+            "--dry-run", "--claude-projects", str(folder), "--claude-cache", str(tmp_path / "rollup.json"),
+            "--projects-list", str(world.list), "--claude-session-names", str(world.names),
+            "--skills-dir", str(tmp_path / "skills"), "--skill-cache", str(tmp_path / "skills.json"),
+            "--agy-repo-cache", str(tmp_path / "agy.json"), "--claude-usage-cache", str(tmp_path / "usage.json")]) == 0
+        lines = capsys.readouterr().out.splitlines()
+        new = [line for line in lines if line.startswith("k3dm_claude_session_")]
+        return [line for line in lines if line not in new], new
+
+    before, own = export()
+    assert any("k3dm_dispatch_claude_tokens{" in line for line in before) and own
+    world.say(world.project("t-rex") / f"{_uuid(2)}.jsonl", tokens=1000)
+    after, both = export()
+    assert after == before
+    assert [line for line in both if 'project="t-rex"' not in line] == own
+    assert any('session="00000002",project="t-rex"' in line and line.endswith(" 1000.0") for line in both)
+
+
+def test_claude_sessions_failure_keeps_the_other_series(tmp_path, capsys, monkeypatch):
+    def fail(*_args):
+        raise RuntimeError("SECRET_TEXT")
+
+    monkeypatch.setattr(dispatch_metrics, "_render_claude_sessions", fail)
+    assert dispatch_metrics.main([
+        "--dry-run", "--claude-projects", str(tmp_path / "none"), "--claude-cache", str(tmp_path / "rollup.json"),
+        "--skills-dir", str(tmp_path / "skills"), "--skill-cache", str(tmp_path / "skills.json"),
+        "--agy-repo-cache", str(tmp_path / "agy.json"), "--claude-usage-cache", str(tmp_path / "usage.json")]) == 0
+    seen = capsys.readouterr()
+    assert "k3dm_dispatch_" in seen.out
+    assert "claude session scan failed: RuntimeError" in seen.err and "SECRET_TEXT" not in seen.err
+
+
+def test_claude_sessions_unpriced_model_has_tokens_and_no_cost(tmp_path):
+    world = SessionWorld(tmp_path)
+    folder = world.project("k3d-manager")
+    world.say(folder / f"{_uuid(1)}.jsonl", tokens=9, model="unpriced")
+    world.say(folder / f"{_uuid(1)}.jsonl", tokens=4)
+    got = world.render(folder)
+    assert got[("tokens", "00000001", "k3d-manager", "unpriced", "7d", "input")] == 9
+    assert {key[3] for key in got if key[0] == "cost_usd"} == {"priced"}
+
+
+def test_claude_sessions_export_no_text(tmp_path):
+    world = SessionWorld(tmp_path)
+    folder = world.project("k3d-manager")
+    path = folder / f"{_uuid(1)}.jsonl"
+    with path.open("w") as stream:
+        stream.write(json.dumps({"type": "summary", "summary": "MARK_TITLE", "customTitle": "MARK_NAME"}) + "\n")
+        stream.write(json.dumps({"type": "user", "message": {"content": "MARK_PROMPT"}}) + "\n")
+    world.say(path, tokens=9, cwd="/MARK_PATH", slug="MARK_SLUG",
+              toolUseResult={"stdout": "MARK_TOOL"})
+    world.say(path, tokens=5, model='MARK MODEL"} 1')
+    lines = dispatch_metrics._render_claude_sessions(
+        world.list, world.records(folder), SESSION_PRICES, world.names, SESSION_NOW, tmp_path)
+    text = "\n".join(lines)
+    assert 'model="unknown"' in text and " 9" in text
+    for mark in ("MARK", _uuid(1), str(folder), str(tmp_path)):
+        assert mark not in text
+
+
+def test_claude_opus_4_8_has_a_price():
+    _, _, _, claude_models = dispatch_metrics._prices(Path(__file__).parents[2] / "etc/agent/codex-model-prices.json")
+    record = {"model": "claude-opus-4-8", "input": 1_000_000}
+    assert dispatch_metrics._claude_cost(record, claude_models) > 0
 
 
 def event(ts, name, slug="one", **extra):
