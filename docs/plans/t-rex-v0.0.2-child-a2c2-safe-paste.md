@@ -1,7 +1,9 @@
 # t-rex v0.0.2 child A2c-2: a paste is only text (rev 2)
 
-**Status:** OPEN — rev 2, 2026-12-23 (Claude), after the Neon and Fable reviews; waits for the operator's intents
+**Status:** OPEN — rev 2, 2026-12-23 (Claude), after the Neon and Fable reviews; intents approved, ready to build
 **Approval:** operator, 2026-12-23: "can you get started to write -trex A2c and have neon/fable review. send asd-ste100 intent back to me after that"
+**Intent approval words:** "yes" (operator, 2026-12-23, to the approval card for t-rex A2c: KY-E1, KY-E2, PS-E1, PS-E2, CK-E1, CK-E2)
+**Intent approved:** operator, 2026-12-23
 **Parent:** [`t-rex-v0.0.2-child-a2c-keys-paste-command-text.md`](t-rex-v0.0.2-child-a2c-keys-paste-command-text.md)
 **Depends on:** A2c-1 (`show-bytes.pl`, `modes` in `Screen`)
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`; the worker leaves its changes uncommitted
