@@ -1,6 +1,6 @@
 # t-rex v0.0.2, child B2m: the focus follows the mouse
 
-**Status:** LANDED, 2026-12-23, t-rex `638d05a`, offline tested (HF-E1); HF-E2 open (operator, live). Was SPEC rev 2, after Astra's blind review of rev 1 (NOT READY, 8 blocking and 5 other findings; all in, no approved rule changed)
+**Status:** LANDED, 2026-12-23, t-rex `638d05a`, offline tested (HF-E1); HF-E2 half seen live (operator, 2026-12-24: "t-rex fcous follow cursor work"); still open: go to another window and back. Was SPEC rev 2, after Astra's blind review of rev 1 (NOT READY, 8 blocking and 5 other findings; all in, no approved rule changed)
 **Intent approved:** operator, 2026-12-23
 **Approval words:** "yes" (to "Do you approve that Luna builds hover focus for t-rex v0.0.2, with these two tests?", HF-E1 and HF-E2)
 **Asked by:** operator, 2026-12-23: "so I like to add one more feature like iTerm, move mouse cursor to any pane, focus go with mouse without clicking on it"; again the same day: "can we build this feature?"
