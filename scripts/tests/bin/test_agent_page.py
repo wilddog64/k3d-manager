@@ -630,7 +630,9 @@ def test_preview_prints_the_hash_and_refuses_pages_that_differ_from_head(tmp_pat
     root = scratch(tmp_path); subprocess.run(["git", "init", "-q", str(root)], check=True)
     git(root, "config", "user.name", "Fixture"); git(root, "config", "user.email", "fixture@example.invalid")
     git(root, "add", "CHANGELOG.md", str(PAGE_DIR)); git(root, "commit", "-qm", "fixture")
-    good = invoke(root, "preview"); assert good.returncode == 0 and re.search(r"[0-9a-f]{64} v1\.51\.0", good.stdout)
+    version = re.search(r"^## \[v?(\d[^\]]*)\]", (root / "CHANGELOG.md").read_text(), re.M).group(1)
+    good = invoke(root, "preview"); assert good.returncode == 0
+    assert re.fullmatch(r"[0-9a-f]{64} v" + re.escape(version), good.stdout.strip())
     page = root / PAGE_DIR / "index.html"; page.write_text(page.read_text() + " ")
     bad = invoke(root, "preview"); assert bad.returncode == 1 and "index.html differs from HEAD" in bad.stderr
 

@@ -1,6 +1,6 @@
 # t-rex v0.0.2 child B2c: copy mode keys as in vim, and Ctrl+C ends each mode
 
-**Status:** LANDED, 2026-12-24, t-rex `a8ef07c`; VK-E1 passed offline (538 tests, 9 of 9 breakages caught); VK-E2 (live, operator) open. Code by Luna, new tests by Claude
+**Status:** LANDED, 2026-12-24, t-rex `a8ef07c`; VK-E1 passed offline (538 tests, 9 of 9 breakages caught); VK-E2 (live, operator): `v`, `V`, Ctrl+V and copy work 2026-12-24; Ctrl+C open. Code by Luna, new tests by Claude
 **Intent approved:** operator, 2026-12-24
 **Approval words:** "yes" (to "Do you approve these four checks, so that Luna can build the new keys and the window reload in t-rex?", VK-E1, VK-E2, RL-E1, RL-E2)
 **Asked by:** operator, 2026-12-24, during the live check of copy: "can we use ctrl+c to cancel any pending mode (borrow from (n)vim)"; "v V has same behavior"; "type v and enter does not cancel the copy mode". "yes" to the four repairs for v0.0.2.
