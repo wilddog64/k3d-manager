@@ -1,12 +1,13 @@
 # The shells of a worker read the operator's zsh start files and get the ssh agent back
 
-**Status:** OPEN
+**Status:** LANDED
+**Fix commit:** ef5c82c2
 **Priority:** P2 (security, so not parked below P2)
 **Severity:** Medium
 **Introduced by:** pre-existing
 **Should have been caught by:** spec
 **Introducing change reviewed:** yes
-**Waiting on:** fix running — since 2026-12-24
+**Waiting on:** live check — since 2026-12-24
 **Prior art:** `docs/bugs/2026-12-12-agent-sessions-inherit-shell-credentials.md` (same goal; its repair `80215567` cleans the worker, not the shells that the worker starts). Exact-slug search has no match; `make find-similar-docs` could not run (the Keychain is locked on the m4).
 
 ## Symptom

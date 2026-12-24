@@ -1,12 +1,13 @@
 # Programs started through k3dm-clean-env ignore SIGPIPE
 
-**Status:** OPEN
+**Status:** LANDED
+**Fix commit:** ef5c82c2
 **Priority:** P2
 **Severity:** Medium
 **Introduced by:** dde1bf06
 **Should have been caught by:** review
 **Introducing change reviewed:** yes
-**Waiting on:** fix running — since 2026-12-24
+**Waiting on:** live check — since 2026-12-24
 **Prior art:** exact-slug search only, no match; `make find-similar-docs` could not run (the Keychain is locked on the m4).
 
 ## Symptom
