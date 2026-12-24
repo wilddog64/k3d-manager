@@ -2,6 +2,7 @@
 setup() {
   unset K3DM_TEST_LOCK K3DM_TEST_LOCK_BIN K3DM_TEST_LOCK_DIR K3DM_TEST_LOCK_WAIT K3DM_TEST_LOCK_HELD K3DM_FAST_GATE_LOCKED
   export K3DM_DISPATCH_PRIOR_ART=0
+  export K3DM_DISPATCH_ENV_KEEP="STUB_ARGV STUB_CONTINUE STUB_ENV STUB_EDITS STUB_LOG_MARKER STUB_MODEL_LINE STUB_RC STUB_REPORT_DIR STUB_SLEEP STUB_USAGE STUB_WAIT_FILE AGY_ARGV AGY_COMMIT AGY_EDIT AGY_NO_USAGE LOCK_CALLS LOCK_FAIL_AT LOCK_FAIL_RC METRICS_ACTIVE METRICS_OVERLAP METRICS_STARTS WORK_REPO"
   unset K3DM_COORDINATOR
   export FIXTURE="$BATS_TEST_TMPDIR/fixture" ORIGIN="$BATS_TEST_TMPDIR/origin.git"
   export K3DM_WORKTREE_ROOT="$BATS_TEST_TMPDIR/worktrees" HOME="$BATS_TEST_TMPDIR/home"
@@ -73,7 +74,7 @@ if [[ "$*" != *"exec resume"* ]]; then
   IFS=, read -ra edits <<<"${STUB_EDITS:-a.txt}"
   for edit in "${edits[@]}"; do printf 'edited\n' >"$codex_dir/$edit"; done
 fi
-[[ "${STUB_TOKENS:-}" == none ]] || printf 'tokens used\n%s\n' "${STUB_TOKENS:-12,345}"
+[[ "${STUB_USAGE:-}" == none ]] || printf 'tokens used\n%s\n' "${STUB_USAGE:-12,345}"
 exit "${STUB_RC:-0}"
 STUB
   chmod +x "$K3DM_CODEX_BIN"

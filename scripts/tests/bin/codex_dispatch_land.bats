@@ -244,6 +244,7 @@ GIT
   stub_root="$BATS_TEST_TMPDIR/dispatcher-stub"
   mkdir -p "$stub_root/bin"
   cp "$BATS_TEST_DIRNAME/../../../bin/k3dm-codex-dispatch" "$stub_root/bin/k3dm-codex-dispatch"
+  ln -s "$BATS_TEST_DIRNAME/../../../bin/k3dm-clean-env" "$stub_root/bin/k3dm-clean-env"
   ln -s "$BATS_TEST_DIRNAME/../../../scripts" "$stub_root/scripts"
   python3 - "$stub_root/bin/k3dm-codex-dispatch" <<'PY'
 import sys

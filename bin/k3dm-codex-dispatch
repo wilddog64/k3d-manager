@@ -11,6 +11,7 @@ source "${_dispatch_script_dir}/../scripts/lib/system.sh"
 _dispatch_worktree_root="${K3DM_WORKTREE_ROOT:-${HOME}/.local/share/k3d-manager/worktrees}"
 _dispatch_event_repo="k3d-manager"
 _dispatch_spec_tmp=""
+_dispatch_clean_env="$_dispatch_script_dir/k3dm-clean-env"
 trap '[[ -z "$_dispatch_spec_tmp" ]] || rm -f -- "$_dispatch_spec_tmp"' EXIT
 
 _dispatch_project_field() {
@@ -420,28 +421,29 @@ _dispatch_worker() {
   _dispatch_event_repo="$(cat "$run/repo-name" 2>/dev/null || echo k3d-manager)"
   [[ "$agent" != agy ]] || state_vars+=("K3DM_DISPATCH_SLUG=$slug")
   local -a codex_policy=(--ignore-rules -c 'approval_policy="never"')
+  local -a clean_runner=("$_dispatch_clean_env" --)
   cd "$worktree" || { _dispatch_log "$run" "could not enter worker worktree"; return 125; }
   set +e
   if [[ "$agent" == agy ]]; then
     if [[ "$operation" == resume ]]; then
-      env "${state_vars[@]}" "${K3DM_AGY_BIN:-agy}" --print "$(<"$run/prompt-$n.md")" --output-format json --model "$model" --sandbox --add-dir "$worktree" --add-dir "$run/state" --dangerously-skip-permissions --conversation "$session_id" >"$run/agy-$n.log" 2>&1
+      env "${state_vars[@]}" "${clean_runner[@]}" "${K3DM_AGY_BIN:-agy}" --print "$(<"$run/prompt-$n.md")" --output-format json --model "$model" --sandbox --add-dir "$worktree" --add-dir "$run/state" --dangerously-skip-permissions --conversation "$session_id" >"$run/agy-$n.log" 2>&1
     else
-      env "${state_vars[@]}" "${K3DM_AGY_BIN:-agy}" --print "$(<"$run/prompt.md")" --output-format json --model "$model" --sandbox --add-dir "$worktree" --add-dir "$run/state" --dangerously-skip-permissions >"$run/agy.log" 2>&1
+      env "${state_vars[@]}" "${clean_runner[@]}" "${K3DM_AGY_BIN:-agy}" --print "$(<"$run/prompt.md")" --output-format json --model "$model" --sandbox --add-dir "$worktree" --add-dir "$run/state" --dangerously-skip-permissions >"$run/agy.log" 2>&1
     fi
   elif [[ "$operation" == start ]]; then
     if (( network )); then
-      if [[ -n "$model" ]]; then env "${state_vars[@]}" "${K3DM_CODEX_BIN:-codex}" exec "${codex_policy[@]}" -m "$model" --sandbox workspace-write -C "$worktree" --add-dir "$run/state" -o "$run/last-message.md" -c sandbox_workspace_write.network_access=true - <"$run/prompt.md" >"$run/codex.log" 2>&1
-      else env "${state_vars[@]}" "${K3DM_CODEX_BIN:-codex}" exec "${codex_policy[@]}" --sandbox workspace-write -C "$worktree" --add-dir "$run/state" -o "$run/last-message.md" -c sandbox_workspace_write.network_access=true - <"$run/prompt.md" >"$run/codex.log" 2>&1; fi
+      if [[ -n "$model" ]]; then env "${state_vars[@]}" "${clean_runner[@]}" "${K3DM_CODEX_BIN:-codex}" exec "${codex_policy[@]}" -m "$model" --sandbox workspace-write -C "$worktree" --add-dir "$run/state" -o "$run/last-message.md" -c sandbox_workspace_write.network_access=true - <"$run/prompt.md" >"$run/codex.log" 2>&1
+      else env "${state_vars[@]}" "${clean_runner[@]}" "${K3DM_CODEX_BIN:-codex}" exec "${codex_policy[@]}" --sandbox workspace-write -C "$worktree" --add-dir "$run/state" -o "$run/last-message.md" -c sandbox_workspace_write.network_access=true - <"$run/prompt.md" >"$run/codex.log" 2>&1; fi
     else
-      if [[ -n "$model" ]]; then env "${state_vars[@]}" "${K3DM_CODEX_BIN:-codex}" exec "${codex_policy[@]}" -m "$model" --sandbox workspace-write -C "$worktree" --add-dir "$run/state" -o "$run/last-message.md" - <"$run/prompt.md" >"$run/codex.log" 2>&1
-      else env "${state_vars[@]}" "${K3DM_CODEX_BIN:-codex}" exec "${codex_policy[@]}" --sandbox workspace-write -C "$worktree" --add-dir "$run/state" -o "$run/last-message.md" - <"$run/prompt.md" >"$run/codex.log" 2>&1; fi
+      if [[ -n "$model" ]]; then env "${state_vars[@]}" "${clean_runner[@]}" "${K3DM_CODEX_BIN:-codex}" exec "${codex_policy[@]}" -m "$model" --sandbox workspace-write -C "$worktree" --add-dir "$run/state" -o "$run/last-message.md" - <"$run/prompt.md" >"$run/codex.log" 2>&1
+      else env "${state_vars[@]}" "${clean_runner[@]}" "${K3DM_CODEX_BIN:-codex}" exec "${codex_policy[@]}" --sandbox workspace-write -C "$worktree" --add-dir "$run/state" -o "$run/last-message.md" - <"$run/prompt.md" >"$run/codex.log" 2>&1; fi
     fi
   elif (( network )); then
-    if [[ -n "$model" ]]; then env "${state_vars[@]}" "${K3DM_CODEX_BIN:-codex}" exec resume "${codex_policy[@]}" -m "$model" -c 'sandbox_mode="workspace-write"' -c "sandbox_workspace_write.writable_roots=[\"$run/state\"]" -c sandbox_workspace_write.network_access=true -o "$run/last-message-$n.md" "$session_id" - <"$run/prompt-$n.md" >"$run/codex-$n.log" 2>&1
-    else env "${state_vars[@]}" "${K3DM_CODEX_BIN:-codex}" exec resume "${codex_policy[@]}" -c 'sandbox_mode="workspace-write"' -c "sandbox_workspace_write.writable_roots=[\"$run/state\"]" -c sandbox_workspace_write.network_access=true -o "$run/last-message-$n.md" "$session_id" - <"$run/prompt-$n.md" >"$run/codex-$n.log" 2>&1; fi
+    if [[ -n "$model" ]]; then env "${state_vars[@]}" "${clean_runner[@]}" "${K3DM_CODEX_BIN:-codex}" exec resume "${codex_policy[@]}" -m "$model" -c 'sandbox_mode="workspace-write"' -c "sandbox_workspace_write.writable_roots=[\"$run/state\"]" -c sandbox_workspace_write.network_access=true -o "$run/last-message-$n.md" "$session_id" - <"$run/prompt-$n.md" >"$run/codex-$n.log" 2>&1
+    else env "${state_vars[@]}" "${clean_runner[@]}" "${K3DM_CODEX_BIN:-codex}" exec resume "${codex_policy[@]}" -c 'sandbox_mode="workspace-write"' -c "sandbox_workspace_write.writable_roots=[\"$run/state\"]" -c sandbox_workspace_write.network_access=true -o "$run/last-message-$n.md" "$session_id" - <"$run/prompt-$n.md" >"$run/codex-$n.log" 2>&1; fi
   else
-    if [[ -n "$model" ]]; then env "${state_vars[@]}" "${K3DM_CODEX_BIN:-codex}" exec resume "${codex_policy[@]}" -m "$model" -c 'sandbox_mode="workspace-write"' -c "sandbox_workspace_write.writable_roots=[\"$run/state\"]" -o "$run/last-message-$n.md" "$session_id" - <"$run/prompt-$n.md" >"$run/codex-$n.log" 2>&1
-    else env "${state_vars[@]}" "${K3DM_CODEX_BIN:-codex}" exec resume "${codex_policy[@]}" -c 'sandbox_mode="workspace-write"' -c "sandbox_workspace_write.writable_roots=[\"$run/state\"]" -o "$run/last-message-$n.md" "$session_id" - <"$run/prompt-$n.md" >"$run/codex-$n.log" 2>&1; fi
+    if [[ -n "$model" ]]; then env "${state_vars[@]}" "${clean_runner[@]}" "${K3DM_CODEX_BIN:-codex}" exec resume "${codex_policy[@]}" -m "$model" -c 'sandbox_mode="workspace-write"' -c "sandbox_workspace_write.writable_roots=[\"$run/state\"]" -o "$run/last-message-$n.md" "$session_id" - <"$run/prompt-$n.md" >"$run/codex-$n.log" 2>&1
+    else env "${state_vars[@]}" "${clean_runner[@]}" "${K3DM_CODEX_BIN:-codex}" exec resume "${codex_policy[@]}" -c 'sandbox_mode="workspace-write"' -c "sandbox_workspace_write.writable_roots=[\"$run/state\"]" -o "$run/last-message-$n.md" "$session_id" - <"$run/prompt-$n.md" >"$run/codex-$n.log" 2>&1; fi
   fi
   local exit_code="$?" log="$run/codex.log"
   [[ "$agent" == agy ]] && log="$run/agy.log"
@@ -1172,7 +1174,7 @@ _dispatch_start() {
   if [[ "$agent" == agy ]]; then
     (( network == 0 )) || _dispatch_error "--network is not supported with --agent agy"
     [[ -n "$model" ]] || { model=gemini-4-neon-medium; model_source=default; }
-    available_models="$("${K3DM_AGY_BIN:-agy}" models 2>&1)" || _dispatch_error "agy models failed: $available_models"
+    available_models="$("$_dispatch_clean_env" -- "${K3DM_AGY_BIN:-agy}" models 2>&1)" || _dispatch_error "agy models failed: $available_models"
     if ! awk -F '\t' -v wanted="$model" 'NF && $1 == wanted {found=1} END {exit !found}' <<<"$available_models"; then
       echo "[codex-dispatch] ERROR: unknown agy model: $model" >&2
       printf '%s\n' "$available_models" >&2
@@ -1750,9 +1752,9 @@ _dispatch_land() {
   else
     rc=0
     if (( lock_enabled )); then
-      (unset K3DM_TEST_LOCK_BIN; cd "$task" && env "${land_env[@]}" "$lock_bin" -- bash -c 'exec >"$2" 2>&1; exec bash -c "$1"' land-test "$test_cmd" "$validation") || rc=$?
+      (unset K3DM_TEST_LOCK_BIN; cd "$task" && env "${land_env[@]}" "$_dispatch_clean_env" -- "$lock_bin" -- bash -c 'exec >"$2" 2>&1; exec bash -c "$1"' land-test "$test_cmd" "$validation") || rc=$?
     else
-      (cd "$task" && env "${land_env[@]}" bash -c "$test_cmd" >"$validation" 2>&1) || rc=$?
+      (cd "$task" && env "${land_env[@]}" "$_dispatch_clean_env" -- bash -c "$test_cmd" >"$validation" 2>&1) || rc=$?
     fi
     if [[ -f "$validation" ]]; then ln -sfn "${validation##*/}" "$run/land-test.log"; fi
     if (( rc == 75 && lock_enabled )); then
@@ -1774,7 +1776,7 @@ _dispatch_land() {
     echo "land: fast gate not available in $_dispatch_event_repo; --test is the gate"
   else
     rc=0
-    (cd "$task" && env "${land_env[@]}" "K3DM_TEST_LOCK_BIN=$lock_bin" "K3DM_TEST_LOCK=$([[ $lock_enabled == 1 ]] && echo 1 || echo 0)" scripts/ci/fast_gate.sh "origin/$target" 2>&1 | tee "$run/land-fast-gate.log") || rc=$?
+    (cd "$task" && env "${land_env[@]}" "K3DM_TEST_LOCK_BIN=$lock_bin" "K3DM_TEST_LOCK=$([[ $lock_enabled == 1 ]] && echo 1 || echo 0)" "$_dispatch_clean_env" -- scripts/ci/fast_gate.sh "origin/$target" 2>&1 | tee "$run/land-fast-gate.log") || rc=$?
     if (( rc == 75 && lock_enabled )); then
       _dispatch_ledger_event_best_effort land_refused "$version" "$slug" --arg reason test-lock-timeout '.reason=$reason'
       _dispatch_schedule_metrics
@@ -2327,6 +2329,11 @@ _dispatch_prune() {
 
 main() {
   (($#)) || { _dispatch_usage; exit 2; }
+  case "$1" in
+    start|resume|land)
+      if [[ ! -x "$_dispatch_clean_env" ]]; then echo "k3dm-clean-env not found" >&2; exit 2; fi
+      ;;
+  esac
   case "$1" in
     _worker) shift; _dispatch_worker "$@" ;;
     _stall-sample) shift; (($# == 1)) || _dispatch_error "_stall-sample requires a run"; _dispatch_stall_db_sample "$1" "$(_dispatch_stall_processes)" ;;

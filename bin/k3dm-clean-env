@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+"""Run a command with a small, explicitly filtered environment."""
+
+import os
+import re
+import sys
+
+
+ALLOWED = set("""HOME USER LOGNAME SHELL PATH TMPDIR LANG TERM TZ PWD CODEX_HOME
+CARGO_HOME CARGO_TARGET_DIR RUSTUP_HOME GOPATH JAVA_HOME HOMEBREW_PREFIX
+SSL_CERT_FILE NODE_EXTRA_CA_CERTS DOCKER_CONTEXT""".split())
+DENIED = re.compile(r"TOKEN|SECRET|PASS|KEY|CRED|AUTH", re.IGNORECASE)
+VALID = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\Z")
+
+
+def main() -> int:
+    if len(sys.argv) < 3 or sys.argv[1] != "--" or not sys.argv[2]:
+        print("usage: k3dm-clean-env -- command [args]", file=sys.stderr)
+        return 2
+
+    keep = set(os.environ.get("K3DM_DISPATCH_ENV_KEEP", "").split())
+    clean = {}
+    for name, value in os.environ.items():
+        if not VALID.fullmatch(name) or DENIED.search(name):
+            continue
+        if name in ALLOWED or name.startswith(("LC_", "K3DM_", "BATS_")) or name in keep:
+            clean[name] = value
+
+    command = sys.argv[2]
+    try:
+        os.execvpe(command, sys.argv[2:], clean)
+    except OSError as exc:
+        print(f"k3dm-clean-env: cannot start {command}: {exc.strerror}", file=sys.stderr)
+        return 127
+    return 127
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

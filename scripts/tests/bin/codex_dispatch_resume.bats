@@ -121,7 +121,7 @@ load codex_dispatch_helpers
   export STUB_ARGV="$BATS_TEST_TMPDIR/a.argv" STUB_ENV="$BATS_TEST_TMPDIR/a.env"
   dispatch start --spec docs/plans/v9.9.9-demo.md --slug one >/dev/null; sleep 1
   printf 'follow up\n' >"$BATS_TEST_TMPDIR/p.md"
-  export STUB_TOKENS=20000
+  export STUB_USAGE=20000
   dispatch resume --slug one --prompt-file "$BATS_TEST_TMPDIR/p.md" --reason continue_prompt >/dev/null; sleep 1
   [ "$(jq -r -s 'map(select(.event == "resume"))[0].n' "$K3DM_WORKTREE_ROOT/ledger.jsonl")" = 2 ]
   [ "$(jq -r -s 'map(select(.event == "codex_exit"))[-1].tokens' "$K3DM_WORKTREE_ROOT/ledger.jsonl")" = 20000 ]

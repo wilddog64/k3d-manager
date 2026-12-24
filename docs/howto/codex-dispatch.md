@@ -250,6 +250,13 @@ to a bug cannot contribute a known bug-level token total; N/A means attribution 
 Use `make dispatch-metrics DRY_RUN=1` to render the Prometheus text without contacting
 Pushgateway, including the per-task series. The exporter uses the latest Codex token total that a
 task recorded.
+
+## Worker environment
+
+Codex and agy workers, `agy models`, landing tests and the fast gate run through `bin/k3dm-clean-env`. It passes `HOME USER LOGNAME SHELL PATH TMPDIR LANG TERM TZ PWD CODEX_HOME CARGO_HOME CARGO_TARGET_DIR RUSTUP_HOME GOPATH JAVA_HOME HOMEBREW_PREFIX SSL_CERT_FILE NODE_EXTRA_CA_CERTS DOCKER_CONTEXT`, every `LC_*`, `K3DM_*` and `BATS_*` name, and names listed in `K3DM_DISPATCH_ENV_KEEP` (space separated). Names containing `TOKEN`, `SECRET`, `PASS`, `KEY`, `CRED` or `AUTH` in any case are always removed, also if the keep list names them, and so are invalid environment names. Without the program, `start`, `resume` and `land` stop with `k3dm-clean-env not found`.
+
+Use `K3DM_DISPATCH_ENV_KEEP` when a project test needs another non-sensitive variable. A login shell can read operator dotfiles again; this filter does not remove credentials supplied by those files. `KUBECONFIG`, `DOCKER_HOST` and git variables are not passed unless they are kept by name. The filter does not cover credentials stored in `~/.codex/auth.json` or the Keychain.
+
 ## Work in another repo
 
 Create and push a target branch in the work repository first. Then dispatch the spec from the

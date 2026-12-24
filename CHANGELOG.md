@@ -15,6 +15,7 @@
 - The Hostinger frontend forward restarts when it listens but does not answer, and an edge refresh no longer writes ArgoCD and Keycloak forward scripts that exit at start.
 
 ### Security
+- Run Codex and agy workers, landing tests and the fast gate with a filtered environment that drops credential-shaped names.
 - Log redaction also hides a token that directly follows an escaped line break or tab, a colour code or a URL code.
 - Keycloak setup and `cluster-up` no longer put admin tokens and passwords in process arguments, where other programs on the Mac could read them.
 
