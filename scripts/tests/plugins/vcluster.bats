@@ -206,7 +206,7 @@ throwaway-vc 1/1 0/0 false running'
   export VCLUSTER_VALUES_FILE="${BATS_TEST_TMPDIR}/caller-values.yaml"
   run vcluster_up
   [ "$status" -eq 0 ] || { echo "$output"; cat "$THROWAWAY_LOG"; false; }
-  grep -E '^vcluster .* create throwaway-vc -n vclusters .*etc/vcluster/values.yaml' "$THROWAWAY_LOG"
+  grep -E '^vcluster .* create throwaway-vc -n vclusters .*etc/vcluster/values-throwaway\.yaml' "$THROWAWAY_LOG"
   grep -E '^vcluster .* connect throwaway-vc -n vclusters --local-port 11445 --print' "$THROWAWAY_LOG"
   grep -E '^kubectl .*--context k3d-throwaway-vc get nodes' "$THROWAWAY_LOG"
   run grep -E '^(vcluster|kubectl|helm) ' "$THROWAWAY_LOG"
@@ -215,6 +215,45 @@ throwaway-vc 1/1 0/0 false running'
   [ "$status" -eq 1 ] || { echo "outside the host cluster: $output"; false; }
   [ "$(cat "${HOME}/.kube/config")" = 'current-context: decoy-hub' ]
   [ -s "$VCLUSTER_KUBECONFIG_DIR/throwaway-vc.yaml" ]
+}
+
+@test "throwaway values sync network policies and keep the shared settings" {
+  source "${BATS_TEST_DIRNAME}/../python_yaml.bash"
+  local python_yaml
+  python_yaml="$(k3dm_python_yaml)"
+  "${python_yaml}" - "${BATS_TEST_DIRNAME}/../../etc/vcluster/values.yaml" "${BATS_TEST_DIRNAME}/../../etc/vcluster/values-throwaway.yaml" <<'PY'
+import sys
+import yaml
+
+with open(sys.argv[1], encoding="utf-8") as shared_file:
+    shared = yaml.safe_load(shared_file)
+with open(sys.argv[2], encoding="utf-8") as throwaway_file:
+    throwaway = yaml.safe_load(throwaway_file)
+
+assert "sync" not in shared
+assert throwaway["sync"]["toHost"]["networkPolicies"]["enabled"] is True
+throwaway_without_sync = dict(throwaway)
+del throwaway_without_sync["sync"]
+assert throwaway_without_sync == shared
+PY
+}
+
+@test "shared vCluster values do not sync network policies" {
+  source "${BATS_TEST_DIRNAME}/../python_yaml.bash"
+  local python_yaml
+  python_yaml="$(k3dm_python_yaml)"
+  "${python_yaml}" - "${BATS_TEST_DIRNAME}/../../etc/vcluster/values.yaml" <<'PY'
+import sys
+import yaml
+
+with open(sys.argv[1], encoding="utf-8") as values_file:
+    values = yaml.safe_load(values_file)
+assert "sync" not in values
+PY
+  run vcluster_create demo
+  [ "$status" -eq 0 ]
+  run grep -F -- "$VCLUSTER_STUB create demo -n vclusters --chart-version 0.32.1 --connect=false -f ${SCRIPT_DIR}/etc/vcluster/values.yaml" "$RUN_LOG"
+  [ "$status" -eq 0 ]
 }
 
 @test "vcluster_up stops before the vCluster when the host context is wrong" {

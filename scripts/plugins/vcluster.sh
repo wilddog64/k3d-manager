@@ -61,7 +61,7 @@ function vcluster_up() {
     export KUBECONFIG="$host_kubeconfig"
     export VCLUSTER_HOST_CONTEXT=k3d-throwaway-vc
     export VCLUSTER_NAMESPACE=vclusters
-    export VCLUSTER_VALUES_FILE="${SCRIPT_DIR}/etc/vcluster/values.yaml"
+    export VCLUSTER_VALUES_FILE="${SCRIPT_DIR}/etc/vcluster/values-throwaway.yaml"
     export VCLUSTER_LOCAL_PORT=11445
     vcluster_create throwaway-vc
   )

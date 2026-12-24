@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - **Secret argument check.** A commit that puts a secret variable into a program argument is refused; the places still open are in a list, each with its bug.
+- **Throwaway vCluster network policies.** NetworkPolicy resources inside the throwaway vCluster are enforced.
 - **Claude sessions on the Agent Cost dashboard.** One line for each session of the last 7 days: name, project, model, tokens, cost and last activity.
 - **tw-stock-demo hub removal.** Keep its ApplicationSet under `disabled/` and stop bootstrap from seeding its Vault credentials; the demo can be installed again by restoring the ApplicationSet and bootstrap seed after arranging private repository access.
 

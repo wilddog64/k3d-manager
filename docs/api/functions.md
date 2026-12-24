@@ -135,7 +135,7 @@ Use `-h` or `--help` with any function for a brief usage message:
 | `vcluster_destroy` | `scripts/plugins/vcluster.sh` | Delete a vCluster and remove its kubeconfig file |
 | `vcluster_use` | `scripts/plugins/vcluster.sh` | Merge vCluster kubeconfig into `~/.kube/config` and switch active context |
 | `vcluster_list` | `scripts/plugins/vcluster.sh` | List all vClusters in the active namespace |
-| `vcluster_up` | `scripts/plugins/vcluster.sh` | Create or verify the isolated `throwaway-vc` k3d host cluster and vCluster without changing `~/.kube/config` (`make vcluster-up`) |
+| `vcluster_up` | `scripts/plugins/vcluster.sh` | Create or verify the isolated `throwaway-vc` k3d host cluster and vCluster without changing `~/.kube/config`; network policies inside the vCluster are enforced. Run `make vcluster-down` before upgrading a cluster created before this change (`make vcluster-up`) |
 | `vcluster_down` | `scripts/plugins/vcluster.sh` | Remove only the isolated `throwaway-vc` host cluster and its kubeconfigs (`make vcluster-down`) |
 | `e2e_verify_vcluster` | `scripts/plugins/e2e.sh` | Tier 1 e2e: stand up the shopping-cart substrate in a throwaway vCluster, run the Playwright api+flows suite as an in-cluster Job, write an exit-code-faithful JSON summary, and tear the vCluster down on success or failure. Optional arg = candidate image ref for the service under test |
 | `e2e_verify_sandbox` | `scripts/plugins/e2e.sh` | Tier 2 e2e: run the Stripe Playwright flow in a self-contained ACG `ubuntu-k3s` sandbox with disposable in-sandbox ArgoCD, deploy-time substrate overrides, `tier=sandbox`/`project=stripe` reporting, and no hub registration or teardown |
