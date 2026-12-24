@@ -3,6 +3,7 @@
 **Status:** SPEC rev 2, 2026-12-24 (Claude), after the blind Neon review of rev 1 ([`review`](../reviews/2026-12-24-trex-e1-reload-neon.md): READY WITH FIXES, 6 blocking, all findings in); at Luna as `trex-e1-luna`
 **Intent approved:** operator, 2026-12-24
 **Approval words:** "yes" (to "Do you approve these four checks, so that Luna can build the new keys and the window reload in t-rex?", VK-E1, VK-E2, RL-E1, RL-E2)
+**Exception approved:** operator, 2026-12-24: "approved" (to "Do you approve that the new file `src/client/reload.rs` in t-rex may start t-rex itself, with exactly these two commands?", `attach --check` and `attach`)
 **Asked by:** operator, 2026-12-24: "can we use ctrl+a r to auto reload t-rex so we don't have exit and come back"; "sure" (window reload in v0.0.2 with `R`, server reload in v0.0.3; `r` is taken by the size mode)
 **Parent:** [`t-rex-v0.0.2-panes.md`](t-rex-v0.0.2-panes.md)
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`, base `a8ef07c`, which has [B2c](t-rex-v0.0.2-child-b2c-vim-keys.md) (both change `keys.rs` and `session.rs`)
@@ -29,7 +30,7 @@
    - `--check` runs before the tests for a terminal and for `T_REX_PANE`. It connects, does the handshake, and ends with 0 and no output, or writes one line to stderr and ends with 1. It never starts a server and never sends another message.
    - The main loop goes on during the check: it draws, reads the server and looks at the stop signals. Keys and pastes that come in this time are dropped, and the bottom line shows `reloading`. After 3 seconds, or at a stop signal, or at the end of the client, the check is killed **and** waited for.
 5. **Only if the check ends with 0:** `restore()`, then `exec` with the same path and the arguments of today; environment and folder stay.
-   - If `exec` fails: set up raw mode, second screen and paste mode again, `terminal.clear()`, `mouse_capture = Off`, so that the next turn of the loop switches the mouse on and draws all. Notice as in 6.
+   - If `exec` fails: set up raw mode, second screen and paste mode again, a new `Terminal` (not `terminal.clear()`: it waits for the answer to a cursor question, and the input thread takes that answer), `mouse_capture = Off`, so that the next turn of the loop switches the mouse on and draws all. Notice as in 6.
    - The input thread does not end at `Interrupted`; at each other error it sends a message, and the client ends like with a closed server, after `restore()`, with `t-rex: input closed`.
 6. **Else the window stays**, with the notice `reload: <first line of stderr, else stdout, cleaned, at most 60 characters>`, or `reload: no answer`.
 7. **Old server.** A constant `SERVER_REVISION: u32 = 1` in `src/server/mod.rs`, sent in the handshake answer as `"revision"`. The client compares it with its own constant after each attach. If it is missing or lower: notice `the t-rex server is older: prefix, X and a new start renew it`. A comment at the constant says: raise it with each change in `src/server/`.
@@ -48,6 +49,9 @@
 | `src/client/keys.rs` | the key, tests |
 | `src/client/session.rs` | `Step::Reload`, notices, tests |
 | `src/client/attach.rs` | check, exec, `--check`, revision |
+| `src/client/reload.rs` | new: the check and the start of the program, nothing else |
+| `src/client/mod.rs` | names the new file |
+| `tests/static_scan.rs` | program starts also in `client/reload.rs`, only in the two exact forms; test `reload_rule_accepts_only_the_two_starts` |
 | `src/client/terminal.rs` | set up again after a failed exec |
 | `src/main.rs` | argument `attach --check` |
 | `src/wire.rs`, `src/server/mod.rs` | the revision |
