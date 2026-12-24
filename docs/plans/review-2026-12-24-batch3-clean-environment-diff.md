@@ -24,3 +24,7 @@ Read `bin/k3dm-clean-env`, and each place in `bin/k3dm-codex-dispatch` that uses
 4. What does a worker need for normal work that the allowed list does not have?
 
 For each finding: file and line, what goes wrong, a concrete example, and blocking or not. If there is none, say so. End with one line: `VERDICT: READY`, `READY WITH FIXES` or `NOT READY`.
+
+## Files
+
+- `docs/reviews/` : read-only; write nothing, give the review as your last message.
