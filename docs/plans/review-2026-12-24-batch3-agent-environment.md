@@ -1,6 +1,6 @@
 # Review brief: v1.51.1 batch 3, workers without session credentials (spec)
 
-**Status:** review brief, 2026-12-24
+**Status:** DONE, review brief for rev 1, 2026-12-24
 **Branch:** `k3d-manager-v1.51.1`, read only
 **Intent approval words:** "next review just go to fable/neo and send intents back to me. this does not need to ask approval" (operator, 2026-12-15, standing rule for reviews)
 **Intent approved:** operator, 2026-12-15
