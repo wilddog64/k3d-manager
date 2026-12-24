@@ -1,6 +1,8 @@
 # t-rex v0.0.2 child R1: change the size of a pane with keys
 
-**Status:** SPEC rev 3, 2026-12-23 (Claude), after two blind reviews by Astra (the joint rev 1: 12 findings; rev 2: 7 findings for R1; all in); intents not approved, do not dispatch
+**Status:** SPEC rev 3, 2026-12-23 (Claude), after two blind reviews by Astra (the joint rev 1: 12 findings; rev 2: 7 findings for R1; all in)
+**Intent approved:** operator, 2026-12-23
+**Approval words:** "yes" (to "Do you approve that Luna builds the pane size keys and the mouse drag for t-rex v0.0.2, with these four tests?", PK-E1, PK-E2, PM-E1, PM-E2)
 **Asked by:** operator, 2026-12-23 (words in [`t-rex-v0.0.2-child-r-pane-size.md`](t-rex-v0.0.2-child-r-pane-size.md))
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`, base `638d05a`
 **Decided:** `prefix` + `r` starts size mode; `u`, `d`, `l`, `r` or the arrows move the border one step for each press; `Esc` or `Enter` ends it (operator, 2026-12-23: "sounds good")

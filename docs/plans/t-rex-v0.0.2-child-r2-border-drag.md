@@ -1,6 +1,8 @@
 # t-rex v0.0.2 child R2: change the size of a pane with the mouse
 
-**Status:** SPEC rev 3, 2026-12-23 (Claude), after two blind reviews by Astra (rev 2: 11 findings for R2; all in); intents not approved, do not dispatch before R1 has landed
+**Status:** SPEC rev 3, 2026-12-23 (Claude), after two blind reviews by Astra (rev 2: 11 findings for R2; all in); do not dispatch before R1 has landed
+**Intent approved:** operator, 2026-12-23
+**Approval words:** "yes" (to "Do you approve that Luna builds the pane size keys and the mouse drag for t-rex v0.0.2, with these four tests?", PK-E1, PK-E2, PM-E1, PM-E2)
 **Asked by:** operator, 2026-12-23 (words in [`t-rex-v0.0.2-child-r-pane-size.md`](t-rex-v0.0.2-child-r-pane-size.md))
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`, base the landed R1
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project t-rex --branch v0.0.2`; **Verifier:** Claude
