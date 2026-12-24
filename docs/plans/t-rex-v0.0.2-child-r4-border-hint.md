@@ -1,6 +1,8 @@
 # t-rex v0.0.2 child R4: a border under the mouse lights up and shows its direction
 
-**Status:** SPEC rev 2, 2026-12-24 (Claude); not reviewed, not dispatched. Rev 1 changed the mouse pointer with OSC 22; dropped, see Facts
+**Status:** SPEC rev 2, 2026-12-24 (Claude), dispatched to Luna. Rev 1 changed the mouse pointer with OSC 22; dropped, see Facts
+**Intent approved:** operator, 2026-12-24
+**Approval words:** "yes" (to "Do you approve that Luna builds this yellow border with arrows for t-rex v0.0.2, with these two checks?", BH-E1, BH-E2)
 **Asked by:** operator, 2026-12-24: "mouse drag also work. but can we change cursor shape to the direction it goes to?"
 **Parent:** [`t-rex-v0.0.2-child-r-pane-size.md`](t-rex-v0.0.2-child-r-pane-size.md)
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`, base `0d6b846`
