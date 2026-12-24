@@ -1,6 +1,6 @@
 # t-rex v0.0.2 child R4: a border under the mouse lights up and shows its direction
 
-**Status:** LANDED, 2026-12-24, t-rex `816f280`, offline tested (BH-E1); BH-E2 open (operator, live). Was SPEC rev 2, no blind spec review. Rev 1 changed the mouse pointer with OSC 22; dropped, see Facts
+**Status:** LANDED, 2026-12-24, t-rex `816f280` and `d0a5457` (bigger arrows), offline tested (BH-E1); BH-E2 open (operator, live). Was SPEC rev 2, no blind spec review. Rev 1 changed the mouse pointer with OSC 22; dropped, see Facts
 **Intent approved:** operator, 2026-12-24
 **Approval words:** "yes" (to "Do you approve that Luna builds this yellow border with arrows for t-rex v0.0.2, with these two checks?", BH-E1, BH-E2)
 **Asked by:** operator, 2026-12-24: "mouse drag also work. but can we change cursor shape to the direction it goes to?"
@@ -78,3 +78,9 @@ interface:
 
 - Landed `816f280`: 334 unit tests, the attach suite with a real t-rex, clippy and fmt pass. 18 breakages, all caught. Evidence: `keep/2026-12-24/bh-e1.txt` on the m4.
 - Claude changed Luna's version: one rule (`free_border`) decides both the hint and the start of a drag, so size mode shows the hint too; cells without a frame stay as they are; most tests are new.
+
+## Bigger arrows (operator, 2026-12-24)
+
+- "I saw it [...]. just too small", then "yes, bigger like that" to a mock-up in colour. One cell for each arrow was hard to see, and the mouse pointer covers it.
+- Now: a block of black arrows on yellow around the mouse. Left and right panes: 3 rows of `◄►`. Upper and lower panes: 5 `▲` over 5 `▼`. Shorter at the end of a border. This replaces the arrows of Change part 2; the rest stays.
+- `◀▶` are not used: they have an emoji form.
