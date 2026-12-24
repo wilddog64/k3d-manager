@@ -1,6 +1,8 @@
 # t-rex v0.0.2, child B2m: the focus follows the mouse
 
-**Status:** SPEC rev 1, 2026-12-23 (Claude); waits for the intents
+**Status:** SPEC rev 1, 2026-12-23 (Claude); intents approved, blind review by Astra before the dispatch
+**Intent approved:** operator, 2026-12-23
+**Approval words:** "yes" (to "Do you approve that Luna builds hover focus for t-rex v0.0.2, with these two tests?", HF-E1 and HF-E2)
 **Asked by:** operator, 2026-12-23: "so I like to add one more feature like iTerm, move mouse cursor to any pane, focus go with mouse without clicking on it"; again the same day: "can we build this feature?"
 **Decided:** on by default, a setting turns it off (operator, 2026-12-23: "yes")
 **Parent:** [`t-rex-v0.0.2-panes.md`](t-rex-v0.0.2-panes.md). It was planned as part of B2; S1 (`06092aa`) and S2 (`29746bc`) already receive the mouse, so it no longer waits for B2.
