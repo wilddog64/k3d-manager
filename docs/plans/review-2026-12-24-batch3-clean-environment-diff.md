@@ -1,6 +1,8 @@
 # Review brief: workers and land tests start without session credentials (landed diff)
 
 **Status:** READY for review, 2026-12-24
+**Intent approved:** operator, 2026-12-24
+**Approval words:** "approved" (AE-E1 and AE-E2 of the spec below; this is AE-E2, one real Codex task and one real Neon review)
 **Role:** blind, read-only review. Change no file.
 **Also:** the live check AE-E2 of [`v1.51.1-batch-3-agent-environment.md`](v1.51.1-batch-3-agent-environment.md): this review itself starts through the new program.
 
