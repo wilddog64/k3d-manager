@@ -1,6 +1,6 @@
 # t-rex v0.0.2 child B2d: a block that goes to the end of each line
 
-**Status:** LANDED t-rex `ac29e38`, 2026-12-24; BE-E1 passed offline, BE-E2 (live, operator) open. The approved text is in the private t-rex repository, `docs/plans/v0.0.2-b2d-block-to-line-end.md`
+**Status:** LANDED t-rex `ac29e38`, 2026-12-24; BE-E1 passed offline, BE-E2 passed live 2026-12-24 (operator). The approved text is in the private t-rex repository, `docs/plans/v0.0.2-b2d-block-to-line-end.md`
 **Asked by:** operator, 2026-12-24, after the live test of the vim keys: "I suggest $ can extend to all lines"
 **Parent:** [`t-rex-v0.0.2-panes.md`](t-rex-v0.0.2-panes.md); builds on [B2c](t-rex-v0.0.2-child-b2c-vim-keys.md)
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`, after [E1](t-rex-v0.0.2-child-e1-reload-window.md)
