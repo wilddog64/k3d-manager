@@ -2,11 +2,11 @@
 
 - **v1.51.1 RELEASED:** PR #177 merged `eb57f51a`, tag and release set, protection of `main` back on (admins on, 1 review), agent pages online and checked. Branch now: `k3d-manager-v1.51.2` (bug batches 4b and 5 to 10).
 - **Hub:** on v1.51.1 (`21d432c9`) since 2026-12-24 14:07, healthy; CS-E2 passed. Open live check: once the throwaway vCluster (E2, NP-E2; operator picks machine and time).
-- **t-rex v0.0.2:** `3ddbd63` installed on the m4 (word and letter keys). WK-E2, RL-E2, BE-E2 passed live 2026-12-24. Next: the unsteady test `keys_during_the_check_are_dropped`, cut lines in narrower panes (prototype, spec), mouse selection, A2d on 12-27, release. Search `/` stays in v0.0.3; open question: before the tab pages?
+- **t-rex v0.0.2:** `3ddbd63` installed on the m4 (word and letter keys). WK-E2, RL-E2, BE-E2 passed live 2026-12-24. Unsteady test repaired `55dfe9d`. Cut lines in narrower panes: plan F1 (`t-rex:docs/plans/v0.0.2-f1-wrap-lines-again.md`, standing approval) at Neon as `trex-f1-spec-neon`, then Luna; it changes the server, so it needs ONE full t-rex restart, agreed with the operator and Opus 4.8. Next: mouse selection, A2d on 12-27, release. Search `/` stays in v0.0.3; open question: before the tab pages?
 - **OrbStack on the hub:** update waits; operator runs `DRY_RUN=1 make orbstack-upgrade`, then `make orbstack-upgrade` on the m5, not close to Sun 12-27 17:00. Bug on the alert text: P2, spec next.
 - **Opus 4.8** owns security-checks; split in `~/.local/share/agent-board/ROLES.md`. I owe a Grafana panel once it sends metric names, categories and a sample.
 - **Dates:** tw-stock live check with the friend Sun 12-27 17:00 PST; groom Sun 12-27; contract talk Mon 12-28 (operator); demo ends 12-31.
-- **For the groom:** compare `scripts/etc/agent/codex-model-prices.json` with the official price lists of all vendors (operator, 2026-12-24: "sure"); split `web_console_sshd.bats` (11 min); the cause of the refused Copilot request; Dependabot #170, #175, #176; the P3 docs of 2026-12-24.
+- **For the groom:** measure the time from key press to character in t-rex and in tmux, so that a slower version is noticed (operator, 2026-12-24: "feel t-rex is lighter more response than t-mux", then "sure"); compare `scripts/etc/agent/codex-model-prices.json` with the official price lists of all vendors (operator, 2026-12-24: "sure"); split `web_console_sshd.bats` (11 min); the cause of the refused Copilot request; Dependabot #170, #175, #176; the P3 docs of 2026-12-24.
 - **Tax engine:** waits for two answers of the operator (line numbers on Schedule 1; is line 27a empty), then the Neon review.
 
 ## Handoff — 2026-12-22 17:20 PST — zoom live, current folder with Luna (older)
