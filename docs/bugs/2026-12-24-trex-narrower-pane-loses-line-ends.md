@@ -6,7 +6,7 @@
 **Introduced by:** pre-existing
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
-**Waiting on:** investigation — since 2026-12-24
+**Waiting on:** spec — since 2026-12-24
 **Prior art:** exact-slug search only, no match; `make find-similar-docs` could not run (the Keychain is locked on the m4).
 
 ## Symptom
@@ -45,3 +45,19 @@ First a red test: print 150 characters at width 196, change to 97, copy, and exp
 - To carry over: input modes (`input_mode_formatted`), attributes (`attributes_formatted`), the cursor as (logical line from the end, offset in it), its visibility and style. The saved cursor cannot be read, so it is lost.
 - With a program on the second screen: the way of today. The first screen under it cannot be read, so it still loses its line ends (known limit).
 - The prompt: tmux wraps the prompt lines too, and the shell draws again after the size signal. Try it with zsh and powerlevel10k before the spec, as its first prompt line fills the whole width.
+
+## Trial (Claude, 2026-12-24, m4, `vt100` 0.18.1, a recording of zsh with powerlevel10k)
+
+A shell in a terminal of its own, 20 x 120. Its output was recorded around four changes of the width (120, 60, 120, 50, 120), also with a typed line that was not sent.
+
+| Way | Output | Prompt |
+|---|---|---|
+| today (`set_size`) | cut, stays cut | right |
+| wrap all lines again | whole | **broken**: the first prompt line fills the width, falls into pieces, and the shell draws a second one below |
+| wrap the output again, cut only the prompt | whole after all four changes | right after each change |
+
+- The prompt, for this rule: the line of the cursor, and the lines directly above it that reach the last 3 columns without a wrap. The shell draws them again after the size signal.
+- 10,000 kept lines of about 180 characters: 44 ms in an optimized build.
+- `write_contents_formatted_basic` is not enough for the prompt part. `rows_formatted` of a copy that was cut first gives it.
+- Known limits: an output line that ends in the last 3 columns directly above a one-line prompt is cut, as today. Older prompts further up are wrapped.
+- Not tried yet: bash and a one-line prompt, wide characters at the edge, a program on the second screen, a half read escape sequence, a change of the height, and many changes in a row while a border is dragged (44 ms each is too slow for that: wrap only at the end, or only the picture first).
