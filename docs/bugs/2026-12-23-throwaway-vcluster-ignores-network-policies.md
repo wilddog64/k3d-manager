@@ -1,12 +1,12 @@
 # A NetworkPolicy inside the throwaway vCluster has no effect
 
-**Status:** OPEN
+**Status:** LANDED 2026-12-23, `2cbd84cb`; the live proof NP-E2 is still owed
 **Priority:** P2 (security, so not parked below P2)
 **Severity:** Medium
 **Introduced by:** 9856d2b0
 **Should have been caught by:** spec
 **Introducing change reviewed:** yes
-**Waiting on:** dispatch — since 2026-12-23
+**Waiting on:** live check — since 2026-12-23
 **Prior art:** exact-slug search only, no match; `make find-similar-docs` could not run (the Keychain is locked on the m4).
 
 ## Symptom
