@@ -14,4 +14,5 @@ The request of 2026-12-23 adds the opt-in to that answer.
 **What it keeps:** "auto save keep probably whole t-rex envirnment including tab page" (operator, 2026-12-24).
 - So: each tab page with its name and order, the panes, their sizes and folders, the focus, and which pane is zoomed.
 - Programs end with the server, so they cannot be kept. The last command of each pane comes back as text that is typed but not started: answered on 2026-12-21, with the password risk told, and part of "whole". The secret rules of the saved-layout plan apply.
-- Open, for the operator: the order. Proposed (Claude): after the tab pages in v0.0.3, so that the file format holds pages from the start.
+- **Order (operator, 2026-12-24, "sounds good"):** in v0.0.3, after the tab pages and before the flow view, together with the templates of the saved-layout plan. So R3 is not part of v0.0.2.
+- Told to the operator as a proposal for the spec: with auto save on, the auto-saved layout wins over the `default` template at the start.
