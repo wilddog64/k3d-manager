@@ -1,6 +1,6 @@
 # t-rex v0.0.2 child R1: change the size of a pane with keys
 
-**Status:** SPEC rev 3, 2026-12-23 (Claude), after two blind reviews by Astra (the joint rev 1: 12 findings; rev 2: 7 findings for R1; all in)
+**Status:** LANDED, 2026-12-23, t-rex `279658c`, offline tested (PK-E1); PK-E2 open (operator, live). Was SPEC rev 3, after two blind reviews by Astra (the joint rev 1: 12 findings; rev 2: 7 findings for R1; all in)
 **Intent approved:** operator, 2026-12-23
 **Approval words:** "yes" (to "Do you approve that Luna builds the pane size keys and the mouse drag for t-rex v0.0.2, with these four tests?", PK-E1, PK-E2, PM-E1, PM-E2)
 **Asked by:** operator, 2026-12-23 (words in [`t-rex-v0.0.2-child-r-pane-size.md`](t-rex-v0.0.2-child-r-pane-size.md))
@@ -116,6 +116,11 @@ evidence:
 interface:
   - "outer terminal over ssh (iTerm2 3.7.10 on the m2)"
 ```
+
+## Result, 2026-12-23
+
+Luna wrote the code and all 13 tests. Claude found and corrected: capture was `Off` in size mode, so iTerm2 could send wheel turns as arrow keys and change the size (new assertion in test 11, mutant M21);
+a notice was cut in a narrow row (test 12, M22); equal fallback steps took the farther percent (M2b). Tests 2, 3 and 5 to 11 now compare exact messages. All 25 mutants are caught. Evidence: `~/.local/share/k3d-manager/keep/2026-12-23/pk-e1.txt` (m4).
 
 ## Known limits
 

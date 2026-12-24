@@ -1,20 +1,22 @@
 # t-rex v0.0.2 child R2: change the size of a pane with the mouse
 
-**Status:** SPEC rev 3, 2026-12-23 (Claude), after two blind reviews by Astra (rev 2: 11 findings for R2; all in); do not dispatch before R1 has landed
+**Status:** SPEC rev 3, 2026-12-23 (Claude), after two blind reviews by Astra (rev 2: 11 findings for R2; all in)
 **Intent approved:** operator, 2026-12-23
 **Approval words:** "yes" (to "Do you approve that Luna builds the pane size keys and the mouse drag for t-rex v0.0.2, with these four tests?", PK-E1, PK-E2, PM-E1, PM-E2)
 **Asked by:** operator, 2026-12-23 (words in [`t-rex-v0.0.2-child-r-pane-size.md`](t-rex-v0.0.2-child-r-pane-size.md))
-**Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`, base the landed R1
+**Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`, base `279658c` (R1 landed)
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch --project t-rex --branch v0.0.2`; **Verifier:** Claude
 **Risk:** medium (many size changes reach running programs)
 
-## Facts (t-rex at `638d05a`)
+## Facts (t-rex at `638d05a`; line numbers moved in `279658c`)
 
 - The frame lines of two neighbours stand side by side: the last column or row of part `a` and the first of part `b`. A pane under 3 columns or 3 rows shows no frame; the cells count as border all the same.
 - With hover on, capture is `Full`. With `focus_follows_mouse: false`, a shell pane has `Wheel` (1000, 1006) or `Off`. `Wheel` reports no drags, and `Drags` (below) reports no move without a button.
 - `Session::drag` holds the program that owns a pressed button. A drag or a release without an owner goes nowhere.
 - `batch_events` drops a `Drag` when the next event of the batch is a `Drag` of the same button.
 - The attach loop waits for a message with a fixed limit (`src/client/attach.rs:394-468`), and leaves at once at `Step::Detach` (`attach.rs:127`).
+
+- R1 (`279658c`) added `Layout::border_of`, `Layout::step_border` (the search over percents and the "allowed" rule are inside it), `Session::size_mode` and, in `batch_events`, the rule that a mouse event in size mode stops. Move the shared part of `step_border` into one helper; its tests stay as they are.
 
 ## Change
 
