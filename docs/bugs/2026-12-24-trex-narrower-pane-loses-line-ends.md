@@ -19,10 +19,11 @@ The copy itself is right: it sends what the pane holds.
 
 `src/server/session.rs` calls `set_size` of the `vt100` crate (0.18.1) when a pane changes its size. For a smaller width that crate
 cuts each row **of the picture** (`grid.rs`, `set_size`: `for row in &mut self.rows`; `row.rs`, `resize`: `self.truncate(len)`), and it does not wrap the row again.
-The cut text is gone, also after the pane gets wide again. Rows that have already left the picture (`scrollback.rows`) are not changed and keep their length;
-whether t-rex shows and copies their full length is not checked yet.
+The cut text is gone, also after the pane gets wide again. Rows that have already left the picture (`scrollback.rows`) are not changed and keep their length.
 
-Read from the source. Not repeated yet with a test; that the pane was wide when the lines were printed is a conclusion from the widths.
+Repeated 2026-12-24 on the m4 with `vt100` 0.18.1 alone: 6 lines of 28 characters on a screen of 4 x 30, then width 12, then 30 again.
+The 3 lines in the picture have 12 characters after that, also at width 30. The 3 lines above the picture still have all 28.
+That the operator's pane was wide when the lines were printed is a conclusion from the widths.
 
 ## Effect
 
@@ -32,4 +33,7 @@ draw again and are not affected. Shell output is affected.
 ## Fix direction
 
 Keep the full text of a row: wrap again on a new width (as tmux does), or keep the cut part and show it again when the pane gets wider.
+The crate has no function for either. It can write all its rows with colors as text (`BasicFormattedCaptureRange::Full`, `capture.rs`), so a new
+parser with the new width can read them again, which wraps them. To prove first: cursor, saved cursor, modes, a program with its own screen (no change
+there), 10,000 kept lines in an acceptable time, and how zsh with powerlevel10k draws its prompt after it.
 First a red test: print 150 characters at width 196, change to 97, copy, and expect all 150. Target release: t-rex v0.0.2 (operator, 2026-12-24: "yes").
