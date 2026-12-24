@@ -59,9 +59,10 @@ def _clean_args(args):
             continue
         # Shell word starts include separators and quote boundaries. Consume adjacent
         # quoted/unquoted pieces as one value so split secret values are fully hidden.
-        pattern = re.compile(r"""(^|[\s;&|('"\\])((?:--(?:password|token|username)|[A-Za-z0-9_]+)=)((?:'[^']*'|"(?:\\.|[^"])*"|[^\s;&|])+)""")
+        # A backslash matches in one way only, and an open quote hides the rest.
+        pattern = re.compile(r"""(^|[\s;&|('"\\])((?:--(?:password|token|username)|[A-Za-z0-9_]+)=)((?:'[^']*'|"(?:\\[\s\S]|[^"\\])*(?:"|\\?\Z)|[^\s;&|])+)""")
         arg = pattern.sub(lambda m: m.group(1) + m.group(2) + "***", arg)
-        arg = re.sub(r"(^|[\s;&|('\\\"])(--(?:password|token|username))[ \t]+(?:'[^']*'|\"(?:\\.|[^\"])*\"|[^\s;&|]+)", r"\1\2 ***", arg)
+        arg = re.sub(r"(^|[\s;&|('\\\"])(--(?:password|token|username))[ \t]+(?:'[^']*'|\"(?:\\[\s\S]|[^\"\\])*(?:\"|\\?\Z)|[^\s;&|]+)", r"\1\2 ***", arg)
         result.append(arg)
     return " ".join(shlex.join(result).translate({10: 32, 13: 32, 9: 32}).split())[:200]
 

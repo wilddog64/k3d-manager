@@ -31,6 +31,7 @@ Bug-fix release: the first four P2 bug batches, security first. By operator deci
 - `make hub-deploy` stops under an old bash before it changes anything.
 - The CVE record cleanup keeps the newest records.
 - The agy quota comes from `agy usage --json`.
+- The test lock no longer hangs on a command with many backslashes in an open quote, and hides such a quoted value whole (`docs/bugs/2026-12-24-test-lock-cleaner-slow-on-backslashes.md`).
 
 ## [1.51.0] - 2026-12-20
 

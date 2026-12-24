@@ -241,3 +241,30 @@ def test_second_signal_does_not_free_the_lock_early(tmp_path):
     time.sleep(.1); owner.send_signal(signal.SIGTERM); time.sleep(.2); owner.send_signal(signal.SIGTERM)
     assert owner.wait(timeout=3) == 143 and waiter.wait(timeout=3) == 0 and end.exists()
     assert float(second_start.read_text()) >= float(end.read_text())
+
+CLEAN = """
+import sys; sys.path.insert(0, sys.argv[1])
+import test_lock
+print(test_lock._clean_args([sys.stdin.read()]))
+"""
+
+def clean(text):
+    p = subprocess.run([sys.executable, "-B", "-c", CLEAN, str(ROOT / "scripts/lib")], input=text, capture_output=True, text=True, timeout=5)
+    assert p.returncode == 0, p.stderr
+    return p.stdout
+
+def test_an_open_quote_with_many_backslashes_is_cleaned_quickly():
+    for start in ('x --token "', 'x A="', 'x --password="'):
+        assert "***" in clean(start + "\\!" * 60)
+
+def test_quoted_values_with_backslashes_stay_hidden():
+    hidden = (
+        'x --token "aa1 \\" bb2" end', 'x A="aa1 \\" bb2" end', 'x A="aa1 \\\\" end',
+        'x --token "aa1 bb2\\" cc3', 'x A="aa1 bb2\\" cc3', 'x --token "aa1 bb2\\', 'x A="aa1 bb2\\',
+        'x --token "aa1 \\\nbb2" end', 'x A="aa1 \\\nbb2" end',
+    )
+    for text in hidden:
+        out = clean(text)
+        assert "***" in out and not any(v in out for v in ("aa1", "bb2", "cc3")), (text, out)
+        if text.endswith(" end"):
+            assert "end" in out, (text, out)
