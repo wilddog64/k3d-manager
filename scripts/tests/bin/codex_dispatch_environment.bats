@@ -6,6 +6,10 @@ load codex_dispatch_helpers
 # Each dispatcher starts from a clean environment with made-up credentials, so a red test cannot
 # print a real one. The stubs record names only.
 dispatch_in_session() {
+  [[ "$HOME" == "$BATS_TEST_TMPDIR"/* ]] || { echo "HOME is not a scratch folder"; return 1; }
+  printf 'export FAKE_ZSHENV_TOKEN=made-up\n' >"$HOME/.zshenv"
+  printf 'export FAKE_ZPROFILE_TOKEN=made-up\n' >"$HOME/.zprofile"
+  printf 'export FAKE_ZSHRC_TOKEN=made-up\n' >"$HOME/.zshrc"
   local name
   local -a session=()
   export FAKE_API_TOKEN=made-up-credential CLAUDE_CODE_MESSAGING_TOKEN=made-up SSH_AUTH_SOCK=/made-up KUBECONFIG=/made-up
@@ -15,9 +19,22 @@ dispatch_in_session() {
   (cd "$FIXTURE" && env -i "${session[@]}" "${DISPATCHER:-$BATS_TEST_DIRNAME/../../../bin/k3dm-codex-dispatch}" "$@")
 }
 
+write_names_program() {
+  cat >"$BATS_TEST_TMPDIR/record-names" <<'NAMES'
+#!/usr/bin/env bash
+if command -v zsh >/dev/null 2>&1; then
+  zsh -c 'env | cut -d= -f1 | sort' >"$1.zsh-c"
+  zsh -lc 'env | cut -d= -f1 | sort' >"$1.zsh-lc"
+fi
+env | cut -d= -f1 | sort >"$1"
+NAMES
+  chmod +x "$BATS_TEST_TMPDIR/record-names"
+}
+
 record_names_of() {
+  write_names_program
   mv "$1" "$1.real"
-  printf '#!/usr/bin/env bash\nenv | cut -d= -f1 | sort >"%s/names.${1:-none}"\nexec "%s.real" "$@"\n' "$BATS_TEST_TMPDIR" "$1" >"$1"
+  printf '#!/usr/bin/env bash\n"%s/record-names" "%s/names.${1:-none}"\nexec "%s.real" "$@"\n' "$BATS_TEST_TMPDIR" "$BATS_TEST_TMPDIR" "$1" >"$1"
   chmod +x "$1"
 }
 
@@ -32,14 +49,18 @@ wait_for_worker() {
 }
 
 names_are_clean() {
-  local name file="$BATS_TEST_TMPDIR/names.$1"
+  local name candidate file="$BATS_TEST_TMPDIR/names.$1"
+  local -a files=("$file")
   shift
-  [[ -s "$file" ]] || { echo "no names recorded in $file"; return 1; }
-  for name in HOME PATH "$@"; do
-    grep -qx "$name" "$file" || { echo "missing: $name"; return 1; }
+  if command -v zsh >/dev/null 2>&1; then files+=("$file.zsh-c" "$file.zsh-lc"); fi
+  for candidate in "${files[@]}"; do
+    [[ -s "$candidate" ]] || { echo "no names recorded in $candidate"; return 1; }
+    for name in HOME PATH "$@"; do
+      grep -qx "$name" "$candidate" || { echo "missing: $name in $candidate"; return 1; }
+    done
+    if grep -xE 'FAKE_API_TOKEN|FAKE_ZSHENV_TOKEN|FAKE_ZPROFILE_TOKEN|FAKE_ZSHRC_TOKEN|CLAUDE_CODE_MESSAGING_TOKEN|SSH_AUTH_SOCK|KUBECONFIG' "$candidate"; then return 1; fi
+    rm "$candidate"
   done
-  if grep -xE 'FAKE_API_TOKEN|CLAUDE_CODE_MESSAGING_TOKEN|SSH_AUTH_SOCK|KUBECONFIG' "$file"; then return 1; fi
-  rm "$file"
 }
 
 codex_start_and_resume() {
@@ -63,7 +84,8 @@ finished_task() {
 }
 
 record_names_in_gate() {
-  printf '#!/usr/bin/env bash\nenv | cut -d= -f1 | sort >"%s/names.gate"\n' "$BATS_TEST_TMPDIR" >"$K3DM_WORKTREE_ROOT/v9.9.9/$1/scripts/ci/fast_gate.sh"
+  write_names_program
+  printf '#!/usr/bin/env bash\n"%s/record-names" "%s/names.gate"\n' "$BATS_TEST_TMPDIR" "$BATS_TEST_TMPDIR" >"$K3DM_WORKTREE_ROOT/v9.9.9/$1/scripts/ci/fast_gate.sh"
   git -C "$K3DM_WORKTREE_ROOT/v9.9.9/$1" commit -qam gate-records-names
 }
 
@@ -89,7 +111,7 @@ record_names_in_gate() {
   finished_task locked
   record_names_in_gate locked
   export K3DM_TEST_LOCK_DIR="$BATS_TEST_TMPDIR/lock"
-  run dispatch_in_session land --slug locked --test "env | cut -d= -f1 | sort >'$BATS_TEST_TMPDIR/names.test'"
+  run dispatch_in_session land --slug locked --test "'$BATS_TEST_TMPDIR/record-names' '$BATS_TEST_TMPDIR/names.test'"
   [ "$status" -eq 0 ] || { echo "$output"; false; }
   names_are_clean test K3DM_REPO_ROOT
   names_are_clean gate K3DM_REPO_ROOT
@@ -97,8 +119,9 @@ record_names_in_gate() {
 
 @test "clean environment: land test without the lock" {
   finished_task unlocked
+  write_names_program
   export K3DM_TEST_LOCK=0
-  run dispatch_in_session land --slug unlocked --test "env | cut -d= -f1 | sort >'$BATS_TEST_TMPDIR/names.test'"
+  run dispatch_in_session land --slug unlocked --test "'$BATS_TEST_TMPDIR/record-names' '$BATS_TEST_TMPDIR/names.test'"
   [ "$status" -eq 0 ] || { echo "$output"; false; }
   names_are_clean test K3DM_REPO_ROOT
 }
@@ -143,4 +166,24 @@ record_names_in_gate() {
   ln -s "$BATS_TEST_DIRNAME/../../../bin/k3dm-clean-env" "$root/bin/k3dm-clean-env"
   run dispatch_in_session land --slug kept --no-test
   [ "$status" -eq 0 ] || { echo "$output"; false; }
+}
+
+@test "clean environment: no start, resume or land without the worker shell folder" {
+  finished_task kept-shell
+  local root="$BATS_TEST_TMPDIR/no-worker-shell" command
+  mkdir -p "$root/bin"
+  cp "$BATS_TEST_DIRNAME/../../../bin/k3dm-codex-dispatch" "$root/bin/"
+  ln -s "$BATS_TEST_DIRNAME/../../../bin/k3dm-clean-env" "$root/bin/k3dm-clean-env"
+  cp -R "$BATS_TEST_DIRNAME/../../../scripts" "$root/scripts"
+  rm -rf "$root/scripts/etc/worker-shell"
+  export DISPATCHER="$root/bin/k3dm-codex-dispatch"
+  printf 'follow up\n' >"$BATS_TEST_TMPDIR/p.md"
+  for command in "start --spec docs/plans/v9.9.9-demo.md --slug no-shell" \
+                 "resume --slug kept-shell --prompt-file $BATS_TEST_TMPDIR/p.md --reason correction" \
+                 "land --slug kept-shell --no-test"; do
+    # shellcheck disable=SC2086 # split into arguments on purpose
+    run dispatch_in_session $command
+    [ "$status" -eq 2 ] || { echo "$command: $status $output"; false; }
+    [[ "$output" == *"worker-shell/.zshenv not found"* ]] || { echo "$command: $output"; false; }
+  done
 }

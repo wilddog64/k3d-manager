@@ -2332,6 +2332,10 @@ main() {
   case "$1" in
     start|resume|land)
       if [[ ! -x "$_dispatch_clean_env" ]]; then echo "k3dm-clean-env not found" >&2; exit 2; fi
+      if [[ ! -f "$_dispatch_script_dir/../scripts/etc/worker-shell/.zshenv" ]]; then
+        echo "worker-shell/.zshenv not found" >&2
+        exit 2
+      fi
       ;;
   esac
   case "$1" in

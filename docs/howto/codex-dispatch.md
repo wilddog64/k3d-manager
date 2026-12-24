@@ -253,9 +253,11 @@ task recorded.
 
 ## Worker environment
 
-Codex and agy workers, `agy models`, landing tests and the fast gate run through `bin/k3dm-clean-env`. It passes `HOME USER LOGNAME SHELL PATH TMPDIR LANG TERM TZ PWD CODEX_HOME CARGO_HOME CARGO_TARGET_DIR RUSTUP_HOME GOPATH JAVA_HOME HOMEBREW_PREFIX SSL_CERT_FILE NODE_EXTRA_CA_CERTS DOCKER_CONTEXT`, every `LC_*`, `K3DM_*` and `BATS_*` name, and names listed in `K3DM_DISPATCH_ENV_KEEP` (space separated). Names containing `TOKEN`, `SECRET`, `PASS`, `KEY`, `CRED` or `AUTH` in any case are always removed, also if the keep list names them, and so are invalid environment names. Without the program, `start`, `resume` and `land` stop with `k3dm-clean-env not found`.
+Codex and agy workers, `agy models`, landing tests and the fast gate run through `bin/k3dm-clean-env`. It passes `HOME USER LOGNAME SHELL PATH TMPDIR LANG TERM TZ PWD CODEX_HOME CARGO_HOME CARGO_TARGET_DIR RUSTUP_HOME GOPATH JAVA_HOME HOMEBREW_PREFIX SSL_CERT_FILE NODE_EXTRA_CA_CERTS DOCKER_CONTEXT`, every `LC_*`, `K3DM_*` and `BATS_*` name, and names listed in `K3DM_DISPATCH_ENV_KEEP` (space separated). Names containing `TOKEN`, `SECRET`, `PASS`, `KEY`, `CRED` or `AUTH` in any case are always removed, also if the keep list names them, and so are invalid environment names. Without the program, `start`, `resume` and `land` stop with `k3dm-clean-env not found`; without `scripts/etc/worker-shell/.zshenv`, they stop with `worker-shell/.zshenv not found`.
 
-Use `K3DM_DISPATCH_ENV_KEEP` when a project test needs another non-sensitive variable. A login shell can read operator dotfiles again; this filter does not remove credentials supplied by those files. `KUBECONFIG`, `DOCKER_HOST` and git variables are not passed unless they are kept by name. The filter does not cover credentials stored in `~/.codex/auth.json` or the Keychain.
+`bin/k3dm-clean-env` always sets `ZDOTDIR` to `scripts/etc/worker-shell`, so zsh workers read that folder instead of the operator's zsh start files. Its `.zshenv` saves `PATH`, and `.zprofile` restores it after macOS `/etc/zprofile`; `.zshrc` unsets `HISTFILE`. A bash login shell still reads `~/.bash_profile`. A worker can still read a file in the home folder on purpose.
+
+Use `K3DM_DISPATCH_ENV_KEEP` when a project test needs another non-sensitive variable. `KUBECONFIG`, `DOCKER_HOST` and git variables are not passed unless they are kept by name. The filter does not cover credentials stored in `~/.codex/auth.json` or the Keychain.
 
 ## Work in another repo
 

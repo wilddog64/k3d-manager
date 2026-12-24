@@ -1,8 +1,9 @@
-#!/usr/bin/env python3
+#!/usr/bin/python3 -I
 """Run a command with a small, explicitly filtered environment."""
 
 import os
 import re
+import signal
 import sys
 
 
@@ -27,7 +28,13 @@ def main() -> int:
             clean[name] = value
 
     command = sys.argv[2]
+    script_path = os.path.realpath(__file__)
+    clean["ZDOTDIR"] = os.path.join(
+        os.path.dirname(os.path.dirname(script_path)), "scripts", "etc", "worker-shell"
+    )
     try:
+        signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+        signal.signal(signal.SIGXFSZ, signal.SIG_DFL)
         os.execvpe(command, sys.argv[2:], clean)
     except OSError as exc:
         print(f"k3dm-clean-env: cannot start {command}: {exc.strerror}", file=sys.stderr)

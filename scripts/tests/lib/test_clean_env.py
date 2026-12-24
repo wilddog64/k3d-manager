@@ -4,6 +4,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
+import pytest
+
 
 ROOT = Path(__file__).resolve().parents[3]
 PROGRAM = ROOT / "bin" / "k3dm-clean-env"
@@ -57,3 +59,70 @@ def test_it_is_the_command():
     assert wrong.returncode == 2
     assert run_clean({"FAKE_PLAIN": "secret-value"}, "missing-clean-env-command").stdout == ""
     assert "secret-value" not in run_clean({"FAKE_PLAIN": "secret-value"}, "missing-clean-env-command").stderr
+
+
+def test_shells_do_not_read_home(tmp_path):
+    zsh = shutil.which("zsh")
+    if not zsh:
+        pytest.skip("zsh is not installed")
+    home = tmp_path / "home"
+    home.mkdir()
+    for filename, name in ((".zshenv", "FAKE_ZSHENV_TOKEN"),
+                           (".zprofile", "FAKE_ZPROFILE_TOKEN"),
+                           (".zshrc", "FAKE_ZSHRC_TOKEN")):
+        (home / filename).write_text(f"export {name}=made-up\n")
+
+    for flags in (("-c",), ("-l", "-c"), ("-i", "-c"), ("-l", "-i", "-c")):
+        command = [zsh, *flags,
+                   'if [[ -n ${HISTFILE+x} ]]; then print -r -- HISTFILE_SET; fi; env']
+        env = {"HOME": str(home), "PATH": os.environ.get("PATH", "/usr/bin:/bin")}
+        clean = run_clean(env, *command)
+        assert clean.returncode == 0
+        assert not any(name in clean.stdout for name in
+                       ("FAKE_ZSHENV_TOKEN", "FAKE_ZPROFILE_TOKEN", "FAKE_ZSHRC_TOKEN"))
+        if "-i" in flags:
+            assert "HISTFILE_SET" not in clean.stdout
+        direct = subprocess.run(command, env=env, text=True, capture_output=True, check=False)
+        assert "FAKE_ZSHENV_TOKEN=made-up" in direct.stdout
+
+    env = {"HOME": str(home), "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+           "ZDOTDIR": str(home), "K3DM_DISPATCH_ENV_KEEP": "ZDOTDIR"}
+    result = run_clean(env, zsh, "-c", "env")
+    assert result.returncode == 0
+    assert "FAKE_ZSHENV_TOKEN" not in result.stdout
+
+
+def test_shells_keep_the_path(tmp_path):
+    zsh = shutil.which("zsh")
+    if not zsh:
+        pytest.skip("zsh is not installed")
+    first = tmp_path / "first"
+    first.mkdir()
+    path = f"{first}:/usr/bin:/bin"
+    for flags in (("-c",), ("-l", "-c"), ("-i", "-c"), ("-l", "-i", "-c")):
+        result = run_clean({"PATH": path}, zsh, *flags, "printf %s $PATH; env | grep _worker_path")
+        assert result.returncode == 1
+        assert result.stdout == path
+
+    marker = tmp_path / "pyenv-ran"
+    stub = tmp_path / "shim"
+    stub.mkdir()
+    (stub / "python3").write_text(f"#!/bin/sh\ntouch {marker}\nexport PATH=/wrong:$PATH\nexec /usr/bin/python3 \"$@\"\n")
+    (stub / "python3").chmod(0o755)
+    result = subprocess.run([str(PROGRAM), "--", "/usr/bin/env"],
+                            env={"PATH": f"{stub}:/usr/bin:/bin"}, text=True,
+                            capture_output=True, check=False)
+    assert result.returncode == 0
+    assert not marker.exists()
+
+
+def test_pipes_end_as_before():
+    result = run_clean({}, "/bin/sh", "-c", "kill -PIPE $$")
+    assert result.returncode == -signal.SIGPIPE
+    result = run_clean({}, "/bin/sh", "-c", "kill -XFSZ $$")
+    assert result.returncode == -signal.SIGXFSZ
+    result = run_clean({"TMPDIR": os.environ.get("TMPDIR", "/tmp")},
+                       "/bin/bash", "-c", 'yes | head -1; printf "%s %s\\n" "${PIPESTATUS[@]}"')
+    assert result.returncode == 0
+    assert result.stdout == "y\n141 0\n"
+    assert result.stderr == ""

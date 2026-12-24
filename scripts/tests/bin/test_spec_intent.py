@@ -362,6 +362,7 @@ def _scratch_dispatch_repo(tmp_path: Path, monkeypatch, *, baseline: bool = Fals
     (repo / "bin/k3dm-codex-dispatch").write_text(dispatcher_text, encoding="utf-8")
     (repo / "bin/k3dm-codex-dispatch").chmod(0o755)
     shutil.copy2(source_repo / "bin/k3dm-clean-env", repo / "bin/k3dm-clean-env")
+    shutil.copytree(source_repo / "scripts/etc/worker-shell", repo / "scripts/etc/worker-shell")
     shutil.copy2(source_repo / "scripts/lib/system.sh", repo / "scripts/lib/system.sh")
     shutil.copy2(source_repo / "scripts/lib/spec_intent.py", repo / "scripts/lib/spec_intent.py")
     shutil.copytree(source_repo / "scripts/lib/foundation", repo / "scripts/lib/foundation")
