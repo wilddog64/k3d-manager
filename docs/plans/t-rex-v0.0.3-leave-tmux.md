@@ -46,6 +46,8 @@ So: windows and zoom must work. Copy and paste must work, and they are on withou
 | a click selects a pane | small; can come before B2, it needs mouse capture |
 | on by default | mouse capture on; then the terminal's own selection needs its extra key (Option in iTerm2) |
 
+Windows as tab pages (operator, 2026-12-23): prefix `t` makes a new page; prefix `Tab` goes to the next page, and from the last page to the first; prefix `Shift+Tab` goes to the page before (the end of the message was typed one key to the right and is read this way). `t` replaces the proposed `c`. The version is asked.
+
 Mock-up (2026-12-21): `docs/assets/2026-12-21-trex-copy-windows-zoom-mockup.html`, also at https://claude.ai/artifact/4UkyaY2n12MFJ28ZQ9Y2hC (private). Edit the file first, then the page. The operator tries it
 (2026-12-21): "mouse copy works" (also a block); "linewise, and blockwise all work", so `v` = running text and `V` = block stay as in the mock-up; "can we add ctrl-a+tab to navigate tabs?": prefix `Tab` = next window, `Shift+Tab` = the one before; "can we have ctrl-a n, p to go to next windows, and previous windows?": prefix `n` and `p`, as in the mock-up (in tmux today `Tab` = last window). Copy mode must be easy to see: the operator
 did not notice that it was on. So the pane gets a yellow border and `COPY MODE  line 5 of 6` in it. Choices in it that the operator did not make: prefix `1`-`9`, `n`, `p`, `c` for windows; prefix `z` for zoom; `v` selects running text, not whole lines.
