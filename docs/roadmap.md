@@ -926,6 +926,10 @@ v1.51.0 is **full at 5 of 5 plans**: web console part B, Slack promote path, age
 
 **Exception plan, outside the 5-plan count (operator, 2026-12-20: "I want to make an exception on this as th will affect how PR or review to be effective. I'd like to see it being implmented rather than wait for next Sunday grooming"):** process-size and PR-efficiency check (ideas row 2026-12-20 "Monthly process-size check"): approval cards, `rules.md` size, Luna resumes per landed plan, and per PR the time to merge, pushes after opening and review rounds. Child A spec: `docs/plans/process-size-check.md`. Child B (operator, 2026-12-20: "can we combine this with the previous request?", after the video's tragedy-of-the-commons chapter): enforced limits on shared budgets, narrowed (operator cards, 2026-12-20: "Wait, max 30 min (Recommended)"; "Smaller B (Recommended)", after Claude's counter that the evidence is thin and a whole-session lock would block too much): an m4 lock on test runs only (push test gate, `cargo test`, `bats`, land tests), waiting at most 30 minutes; a GitHub API floor in the 2 bulk readers (process-size, adversary-checks agent-files) through one small helper per repo (corrected 2026-12-20: Claude's first list also named dispatch-metrics, which makes no GitHub calls; operator card: "Two plus a shared helper"); the monthly report shows m4 contention, and the lock is dropped if two months show none. Spec: `docs/plans/shared-budget-limits.md` (written).
 
+### Candidate milestone — v1.51.2
+
+**Bug-fix release (operator, 2026-12-24, "yes"):** the rest of the P2 bug batches, 4b (`dispatch-prune`) and 5 to 10; plan [`v1.52.0-p2-bug-batches`](plans/v1.52.0-p2-bug-batches.md). v1.51.1 ships batches 1, 2, 4a and 3.
+
 ### Candidate milestone — v1.52.0
 
 **Content since 2026-12-23 (operator):** the five plans, and the unfinished rest of three v1.51.0 plans (M2 test runner, CVE rescan C and D, web console part B). The bug batches moved to v1.51.1. The branch is cut again from `main` after v1.51.1 merges.

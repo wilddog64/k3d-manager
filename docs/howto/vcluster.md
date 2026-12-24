@@ -2,6 +2,20 @@
 
 The `vcluster` plugin creates lightweight virtual Kubernetes clusters inside the infra cluster (k3d/OrbStack). Each vCluster runs as a StatefulSet in the `vclusters` namespace and exposes its own isolated API server. Use them for tenant isolation, environment separation, or ephemeral test clusters without provisioning real EC2 nodes.
 
+## Throwaway vCluster
+
+For a test that must stay away from the hub, `make vcluster-up` creates the k3d cluster `throwaway-vc` on this Mac and one
+vCluster in it. Network policies inside it are enforced. It prints two kubeconfig paths under `~/.kube/vclusters/` and
+does not change `~/.kube/config`. A second call only checks that it is healthy.
+
+```bash
+make vcluster-up
+KUBECONFIG=~/.kube/vclusters/throwaway-vc.yaml kubectl get ns
+make vcluster-down
+```
+
+`make vcluster-down` removes the cluster with everything in it. The rest of this page is about vClusters in the infra cluster.
+
 ## Prerequisites
 
 - Infra cluster running (`kubectl cluster-info` succeeds)
