@@ -6,7 +6,7 @@
 **Introduced by:** pre-existing
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
-**Waiting on:** spec — since 2026-12-24
+**Waiting on:** review — since 2026-12-24
 **Prior art:** exact-slug search only, no match; `make find-similar-docs` could not run (the Keychain is locked on the m4).
 
 ## Symptom
@@ -61,3 +61,8 @@ A shell in a terminal of its own, 20 x 120. Its output was recorded around four 
 - `write_contents_formatted_basic` is not enough for the prompt part. `rows_formatted` of a copy that was cut first gives it.
 - Known limits: an output line that ends in the last 3 columns directly above a one-line prompt is cut, as today. Older prompts further up are wrapped.
 - Not tried yet: bash and a one-line prompt, wide characters at the edge, a program on the second screen, a half read escape sequence, a change of the height, and many changes in a row while a border is dragged (44 ms each is too slow for that: wrap only at the end, or only the picture first).
+
+## Built (t-rex `27ee994`, `4b203e0`, 2026-12-24)
+
+The rule for the prompt became narrower than in the trial: the row above the cursor line belongs to it only if it fills the width and has a line or a prompt symbol at one end. With the rule of the trial, a dragged border
+passes the width of the last output line, and that line would be cut. Neon found the first form of this fault in the plan. Open: code review, the restart of the server, the live check RF-E2.

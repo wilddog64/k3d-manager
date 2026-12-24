@@ -400,3 +400,11 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2026-12-24 14:27 — t-rex CI red on `c7e5fb5` (documents only), Linux: `keys_during_the_check_are_dropped`, keys most likely came after the 2 s check on the slow runner. Make the test independent of time before v0.0.2.
 - 2026-12-24 14:30 — WK-E2 and RL-E2 PASSED live (operator: "all test passed for new t-rex"); the window process 66050 went from `ac29e38` to `3ddbd63` without a new start.
 - 2026-12-24 14:45 — cut lines: trial done, "wrap the output, leave the prompt to the shell" works with powerlevel10k (numbers in the bug doc; trial in `~/.local/share/k3d-manager/keep/2026-12-24/reflow-trial`). Spec next. Unsteady t-rex test repaired `55dfe9d`; CI of `3ddbd63` green on both systems.
+
+- 2026-12-24: security-checks agent-inventory v0.6.0 **A1 LANDED + LIVE-VERIFIED** (seccheck/Opus 4.8). Landed `f8b0a51`
+  on origin/v0.2.0. Luna built (1 build + 3 resumes); Claude verified+landed — 27 offline tests, 9 mutants red, full
+  suite 276; E5 live on m4-air (before=findings 4 real CLIs → approve → pass rc0; --propose/--diff confirmed). Two blind
+  reviews (Neon+Fable) drove a CLI/MCP split. Ladder offline_tested+live_verified. Cosmetic P3: --diff lines lack a
+  trailing newline (fix in browser-diff phase). Next: A2 (MCP) intents to operator, then dispatch (fix its `## Files`
+  heading to bare first).
+- 2026-12-24 15:05 — t-rex whole lines after a size change BUILT (`27ee994`, `4b203e0`): plan NOT READY at Neon (10 blocking, all in rev 2), Luna's build lost text and had hollow tests, Claude wrote it again; all suites green, recorded zsh and bash sessions right after 62 width steps. Code review running.
