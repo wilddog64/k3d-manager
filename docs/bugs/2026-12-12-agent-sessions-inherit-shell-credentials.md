@@ -1,6 +1,8 @@
 # Agent sessions inherit credentials from the login shell, so one failing test can print them
 
-**Status:** LANDED 2026-12-24, `80215567` (captured and triaged 2026-12-13); the live check AE-E2 is open
+**Status:** LIVE-VERIFIED 2026-12-24 — `80215567`, and `ef5c82c2` for the shells of the workers (captured and triaged 2026-12-13)
+**Live evidence:** 2026-12-24 · run v1511-b3b-live · env m4 · scenario AE-E2-worker-names · commit 092aa386 · proves fix
+**Evidence file:** [`docs/assets/2026-12-24-worker-shells-live-ws-e2.txt`](../assets/2026-12-24-worker-shells-live-ws-e2.txt)
 **Priority:** P2 (proposed; security, never below P2)
 **Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Inherited login-shell credentials can leak via failing tests or traces; manual env stripping works around it."
 **Introduced by:** pre-existing
@@ -8,7 +10,6 @@
 **Introducing change reviewed:** unknown
 **Triage:** carry → v1.51.1 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next") (was v1.52.0; bug batches go in a patch release, operator, 2026-12-23)
 **Branch:** `k3d-manager-v1.51.1`
-**Waiting on:** live check — since 2026-12-24
 **Fix commit:** `dde1bf06`, `80215567`
 **Fix spec:** [`v1.51.1-batch-3-agent-environment.md`](../plans/v1.51.1-batch-3-agent-environment.md)
 **Prior art:** not run on the hub index (operator away); exact slug: none; grep for inherited credentials in the environment read for overlap at triage

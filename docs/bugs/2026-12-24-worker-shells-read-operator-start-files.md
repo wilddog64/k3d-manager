@@ -1,13 +1,14 @@
 # The shells of a worker read the operator's zsh start files and get the ssh agent back
 
-**Status:** LANDED
-**Fix commit:** ef5c82c2
+**Status:** LIVE-VERIFIED 2026-12-24
+**Live evidence:** 2026-12-24 · run v1511-b3b-live · env m4 · scenario WS-E2-worker-names · commit 092aa386 · proves fix
+**Evidence file:** [`docs/assets/2026-12-24-worker-shells-live-ws-e2.txt`](../assets/2026-12-24-worker-shells-live-ws-e2.txt)
+**Fix commit:** `ef5c82c2` (branch `k3d-manager-v1.51.1`)
 **Priority:** P2 (security, so not parked below P2)
 **Severity:** Medium
 **Introduced by:** pre-existing
 **Should have been caught by:** spec
 **Introducing change reviewed:** yes
-**Waiting on:** live check — since 2026-12-24
 **Prior art:** `docs/bugs/2026-12-12-agent-sessions-inherit-shell-credentials.md` (same goal; its repair `80215567` cleans the worker, not the shells that the worker starts). Exact-slug search has no match; `make find-similar-docs` could not run (the Keychain is locked on the m4).
 
 ## Symptom

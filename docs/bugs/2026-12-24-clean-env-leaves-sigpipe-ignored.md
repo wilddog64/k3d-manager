@@ -1,13 +1,14 @@
 # Programs started through k3dm-clean-env ignore SIGPIPE
 
-**Status:** LANDED
-**Fix commit:** ef5c82c2
+**Status:** LIVE-VERIFIED 2026-12-24
+**Live evidence:** 2026-12-24 · run v1511-b3b-live · env m4 · scenario WS-E2-worker-names · commit 092aa386 · proves fix
+**Evidence file:** [`docs/assets/2026-12-24-worker-shells-live-ws-e2.txt`](../assets/2026-12-24-worker-shells-live-ws-e2.txt)
+**Fix commit:** `ef5c82c2` (branch `k3d-manager-v1.51.1`)
 **Priority:** P2
 **Severity:** Medium
 **Introduced by:** dde1bf06
 **Should have been caught by:** review
 **Introducing change reviewed:** yes
-**Waiting on:** live check — since 2026-12-24
 **Prior art:** exact-slug search only, no match; `make find-similar-docs` could not run (the Keychain is locked on the m4).
 
 ## Symptom

@@ -37,3 +37,11 @@ The crate has no function for either. It can write all its rows with colors as t
 parser with the new width can read them again, which wraps them. To prove first: cursor, saved cursor, modes, a program with its own screen (no change
 there), 10,000 kept lines in an acceptable time, and how zsh with powerlevel10k draws its prompt after it.
 First a red test: print 150 characters at width 196, change to 97, copy, and expect all 150. Target release: t-rex v0.0.2 (operator, 2026-12-24: "yes").
+
+## Design notes for the spec (Claude, 2026-12-24, from the source of `vt100` 0.18.1, not proven yet)
+
+- `write_contents_formatted_basic(.., Full(..))` gives all rows with colors, and wrapped rows as one line. A new parser with the new size reads it, which wraps it.
+- Do not replace the parser of the pane, because a half read escape sequence would be lost. Replace only its screen: `*parser.screen_mut() = new.screen().clone()`.
+- To carry over: input modes (`input_mode_formatted`), attributes (`attributes_formatted`), the cursor as (logical line from the end, offset in it), its visibility and style. The saved cursor cannot be read, so it is lost.
+- With a program on the second screen: the way of today. The first screen under it cannot be read, so it still loses its line ends (known limit).
+- The prompt: tmux wraps the prompt lines too, and the shell draws again after the size signal. Try it with zsh and powerlevel10k before the spec, as its first prompt line fills the whole width.
