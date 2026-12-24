@@ -932,6 +932,8 @@ v1.51.0 is **full at 5 of 5 plans**: web console part B, Slack promote path, age
 
 ### Candidate milestone — v1.52.0
 
+**Started 2026-12-24 (operator: "you cn start with plan 2 - M2 test runner"):** branch `k3d-manager-v1.52.0`, cut from `k3d-manager-v1.51.2` and kept beside it in its own folder; it takes `main` in after v1.51.2 merges. First work: the M2 test runner, child A.
+
 **Content since 2026-12-23 (operator):** the five plans, and the unfinished rest of three v1.51.0 plans (M2 test runner, CVE rescan C and D, web console part B). The bug batches moved to v1.51.1. The branch is cut again from `main` after v1.51.1 merges.
 
 **Moved to v1.51.1 as an exception (operator, 2026-12-23: "yes"), with [`claude-sessions-on-the-dashboard`](plans/claude-sessions-on-the-dashboard.md):** a throwaway vCluster target ([`throwaway-vcluster-target`](plans/throwaway-vcluster-target.md)), `make vcluster-up` and `make vcluster-down`: own k3d cluster, own kubeconfig, no contact with the hub. Spec by the other Claude session, reviewed here before dispatch.
