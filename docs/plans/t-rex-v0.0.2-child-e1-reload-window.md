@@ -1,6 +1,6 @@
 # t-rex v0.0.2 child E1: reload the window with the prefix and R
 
-**Status:** SPEC rev 2, 2026-12-24 (Claude), after the blind Neon review of rev 1 ([`review`](../reviews/2026-12-24-trex-e1-reload-neon.md): READY WITH FIXES, 6 blocking, all findings in). LANDED t-rex `46c672e`: first part by Luna, rest and tests by Claude, blind code review by Neon (READY WITH FIXES, all repaired). RL-E1 passed offline; RL-E2 (live, operator) open. Three files outside the frozen list were approved by the operator, 2026-12-24: "yes"
+**Status:** SPEC rev 2, 2026-12-24 (Claude), after the blind Neon review of rev 1 ([`review`](../reviews/2026-12-24-trex-e1-reload-neon.md): READY WITH FIXES, 6 blocking, all findings in). LANDED t-rex `46c672e`: first part by Luna, rest and tests by Claude, blind code review by Neon (READY WITH FIXES, all repaired). RL-E1 passed offline; RL-E2 (live, operator): `R` works on the same version 2026-12-24, a reload to a newer version is open. Three files outside the frozen list were approved by the operator, 2026-12-24: "yes"
 **Intent approved:** operator, 2026-12-24
 **Approval words:** "yes" (to "Do you approve these four checks, so that Luna can build the new keys and the window reload in t-rex?", VK-E1, VK-E2, RL-E1, RL-E2)
 **Exception approved:** operator, 2026-12-24: "approved" (to "Do you approve that the new file `src/client/reload.rs` in t-rex may start t-rex itself, with exactly these two commands?", `attach --check` and `attach`)

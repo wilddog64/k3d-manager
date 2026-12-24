@@ -1,4 +1,14 @@
-## Handoff — 2026-12-22 17:20 PST — zoom live, current folder with Luna — START HERE
+## Handoff — 2026-12-24 14:20 PST — v1.51.1 released — START HERE
+
+- **v1.51.1 RELEASED:** PR #177 merged `eb57f51a`, tag and release set, protection of `main` back on (admins on, 1 review), agent pages online and checked. Branch now: `k3d-manager-v1.51.2` (bug batches 4b and 5 to 10).
+- **Hub:** still on `79f015fd`. Operator, on the m5: `make hub-deploy REF=21d432c955cc67927703b1d74cec45258871a677` (same content as `main`, and a fast-forward for the hub). After it: CS-E2 (Claude sessions row, screenshot), then once the throwaway vCluster (E2, NP-E2; operator picks machine and time).
+- **t-rex v0.0.2:** `ac29e38` installed on the m4. Open live: prefix `R` to a newer version (RL-E2), `$` in a block (BE-E2). Next: cut lines in narrower panes (prototype, spec), mouse selection, A2d on 12-27, release. Open question: search `/` before the tab pages in v0.0.3?
+- **Opus 4.8** owns security-checks; split in `~/.local/share/agent-board/ROLES.md`. I owe a Grafana panel once it sends metric names, categories and a sample.
+- **Dates:** tw-stock live check with the friend Sun 12-27 17:00 PST; groom Sun 12-27; contract talk Mon 12-28 (operator); demo ends 12-31.
+- **For the groom:** split `web_console_sshd.bats` (11 min); the cause of the refused Copilot request; Dependabot #170, #175, #176; the P3 docs of 2026-12-24.
+- **Tax engine:** waits for two answers of the operator (line numbers on Schedule 1; is line 27a empty), then the Neon review.
+
+## Handoff — 2026-12-22 17:20 PST — zoom live, current folder with Luna (older)
 
 - **Operator:** at the m4 or m2, t-rex runs on the m4 (`target/debug`, prefix Ctrl+A). Only the operator: live checks, merges, promotes, approvals, passwords. **Ask format:** STE (asd-ste100, checker 0 flags); motivation and a real example first, then facts, Yes/No with effect, a recommendation; ONE approval question last, in its own paragraph, that names the action and the target.
 - **Standing approval for small changes** (operator, 2026-12-22): `docs/process/rules.md#standing-approval`. Used today for t-rex A2e (zoom) and A2b-4 (current folder): both go in the daily report. owner: Claude, by 2026-12-23.
