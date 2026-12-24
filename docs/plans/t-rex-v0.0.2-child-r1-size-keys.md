@@ -1,6 +1,6 @@
 # t-rex v0.0.2 child R1: change the size of a pane with keys
 
-**Status:** LANDED, 2026-12-23, t-rex `279658c`, offline tested (PK-E1); PK-E2 open (operator, live). Was SPEC rev 3, after two blind reviews by Astra (the joint rev 1: 12 findings; rev 2: 7 findings for R1; all in)
+**Status:** LANDED, 2026-12-23, t-rex `279658c`, LIVE: PK-E1, PK-E2 (operator, 2026-12-24: "work as expected"). Was SPEC rev 3, after two blind reviews by Astra (the joint rev 1: 12 findings; rev 2: 7 findings for R1; all in)
 **Intent approved:** operator, 2026-12-23
 **Approval words:** "yes" (to "Do you approve that Luna builds the pane size keys and the mouse drag for t-rex v0.0.2, with these four tests?", PK-E1, PK-E2, PM-E1, PM-E2)
 **Asked by:** operator, 2026-12-23 (words in [`t-rex-v0.0.2-child-r-pane-size.md`](t-rex-v0.0.2-child-r-pane-size.md))
