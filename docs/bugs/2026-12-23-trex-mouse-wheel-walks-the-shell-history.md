@@ -1,11 +1,11 @@
 # t-rex: the mouse wheel walks through the shell history instead of scrolling
 
-**Status:** OPEN — captured 2026-12-23 (seen live by the operator in `t-rex attach`)
+**Status:** LANDED — t-rex `924a5fc` (server) and `29746bc` (client), 2026-12-23; the operator restarted the server and said "scroll works". Two steps of SB-E2 are not confirmed yet: a key goes back to the newest line, and Option with a drag selects text
 **Priority:** P2 (proposed; an old command can end up on the prompt, one Enter away; workaround below)
 **Introduced by:** pre-existing (t-rex child A2a, the first `attach` screen)
 **Should have been caught by:** live check
 **Introducing change reviewed:** yes (Neon)
-**Waiting on:** spec — since 2026-12-23
+**Waiting on:** live check — since 2026-12-23
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`
 **Prior art:** slug search found nothing (`docs/bugs`, `docs/issues`); `make find-similar-docs` was not available in this session. Scroll back itself is planned: `docs/plans/t-rex-v0.0.2-panes.md:149-152`.
 
