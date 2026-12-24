@@ -6,7 +6,7 @@
 **Introduced by:** dde1bf06
 **Should have been caught by:** review
 **Introducing change reviewed:** yes
-**Waiting on:** operator decision — since 2026-12-24
+**Waiting on:** worker — since 2026-12-24
 **Prior art:** exact-slug search only, no match; `make find-similar-docs` could not run (the Keychain is locked on the m4).
 
 ## Symptom
@@ -25,6 +25,8 @@ A land test, the fast gate or a worker can fail on that message or exit code. A 
 
 Python sets `SIGPIPE` and `SIGXFSZ` to "ignore" at its start, and `exec` keeps that. `bin/k3dm-clean-env` calls `os.execvpe` without setting them back.
 
-## Fix (proposal)
+## Fix
+
+Spec: [`v1.51.1-batch-3b-worker-shells.md`](../plans/v1.51.1-batch-3b-worker-shells.md).
 
 Set both signals to `signal.SIG_DFL` directly before `os.execvpe`. Test: `kill -PIPE $$` in a shell started through the program ends it (exit code 141). Repair it together with `docs/bugs/2026-12-24-worker-shells-read-operator-start-files.md`.

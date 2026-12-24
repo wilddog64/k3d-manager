@@ -6,7 +6,7 @@
 **Introduced by:** pre-existing
 **Should have been caught by:** spec
 **Introducing change reviewed:** yes
-**Waiting on:** operator decision — since 2026-12-24
+**Waiting on:** worker — since 2026-12-24
 **Prior art:** `docs/bugs/2026-12-12-agent-sessions-inherit-shell-credentials.md` (same goal; its repair `80215567` cleans the worker, not the shells that the worker starts). Exact-slug search has no match; `make find-similar-docs` could not run (the Keychain is locked on the m4).
 
 ## Symptom
@@ -30,7 +30,9 @@ Codex runs its commands in zsh. Each zsh reads `~/.zshenv`, also when it is not 
 
 Not tested: whether the Codex sandbox lets a command use the agent.
 
-## Fix (proposal)
+## Fix
+
+Spec: [`v1.51.1-batch-3b-worker-shells.md`](../plans/v1.51.1-batch-3b-worker-shells.md).
 
 - `bin/k3dm-clean-env` sets `ZDOTDIR` to a folder that we own, for workers, land tests and the fast gate.
 - That folder needs one start file that sets `PATH` again. With an empty folder, a login shell puts the system folders first and finds bash 3.2, Python 3.9 and the system git.
