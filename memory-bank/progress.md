@@ -408,3 +408,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
   trailing newline (fix in browser-diff phase). Next: A2 (MCP) intents to operator, then dispatch (fix its `## Files`
   heading to bare first).
 - 2026-12-24 15:05 — t-rex whole lines after a size change BUILT (`27ee994`, `4b203e0`): plan NOT READY at Neon (10 blocking, all in rev 2), Luna's build lost text and had hollow tests, Claude wrote it again; all suites green, recorded zsh and bash sessions right after 62 width steps. Code review running.
+- 2026-12-24 16:10 — t-rex F1 code review 1 (Neon): NOT READY, a crash of the server at a height change among 5 blocking faults; repaired in `259988a`, with a random test (3 million cases, no difference); second review `trex-f1-code-neon2` runs. CI of `4b203e0` red on Linux only for a test that sent keys and a new size together: crossterm fault recorded as P3 bug, test changed.
