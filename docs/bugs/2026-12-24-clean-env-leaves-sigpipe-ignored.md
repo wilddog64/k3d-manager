@@ -6,7 +6,7 @@
 **Introduced by:** dde1bf06
 **Should have been caught by:** review
 **Introducing change reviewed:** yes
-**Waiting on:** worker — since 2026-12-24
+**Waiting on:** fix running — since 2026-12-24
 **Prior art:** exact-slug search only, no match; `make find-similar-docs` could not run (the Keychain is locked on the m4).
 
 ## Symptom

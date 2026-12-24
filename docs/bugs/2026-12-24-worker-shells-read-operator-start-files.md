@@ -6,7 +6,7 @@
 **Introduced by:** pre-existing
 **Should have been caught by:** spec
 **Introducing change reviewed:** yes
-**Waiting on:** worker — since 2026-12-24
+**Waiting on:** fix running — since 2026-12-24
 **Prior art:** `docs/bugs/2026-12-12-agent-sessions-inherit-shell-credentials.md` (same goal; its repair `80215567` cleans the worker, not the shells that the worker starts). Exact-slug search has no match; `make find-similar-docs` could not run (the Keychain is locked on the m4).
 
 ## Symptom
