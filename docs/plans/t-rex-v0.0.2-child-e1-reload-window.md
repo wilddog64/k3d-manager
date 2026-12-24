@@ -1,11 +1,11 @@
 # t-rex v0.0.2 child E1: reload the window with the prefix and R
 
-**Status:** SPEC rev 2, 2026-12-24 (Claude), after the blind Neon review of rev 1 ([`review`](../reviews/2026-12-24-trex-e1-reload-neon.md): READY WITH FIXES, 6 blocking, all findings in); Luna after B2c
+**Status:** SPEC rev 2, 2026-12-24 (Claude), after the blind Neon review of rev 1 ([`review`](../reviews/2026-12-24-trex-e1-reload-neon.md): READY WITH FIXES, 6 blocking, all findings in); at Luna as `trex-e1-luna`
 **Intent approved:** operator, 2026-12-24
 **Approval words:** "yes" (to "Do you approve these four checks, so that Luna can build the new keys and the window reload in t-rex?", VK-E1, VK-E2, RL-E1, RL-E2)
 **Asked by:** operator, 2026-12-24: "can we use ctrl+a r to auto reload t-rex so we don't have exit and come back"; "sure" (window reload in v0.0.2 with `R`, server reload in v0.0.3; `r` is taken by the size mode)
 **Parent:** [`t-rex-v0.0.2-panes.md`](t-rex-v0.0.2-panes.md)
-**Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`, after [B2c](t-rex-v0.0.2-child-b2c-vim-keys.md) (both change `keys.rs` and `session.rs`)
+**Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`, base `a8ef07c`, which has [B2c](t-rex-v0.0.2-child-b2c-vim-keys.md) (both change `keys.rs` and `session.rs`)
 **Worker:** Luna (`gpt-6-luna`); **Verifier:** Claude
 **Risk:** medium (it ends and starts the client inside a terminal in raw mode)
 
@@ -67,6 +67,8 @@ Through a real terminal pair in `tests/attach.rs`. The client starts through a l
 8. `check_changes_nothing`: `attach --check` with an attached client, without a client and without a server: exit code, at most one line on stderr, no server started, layout and sizes unchanged, and `attach` directly after it works.
 9. `old_server_is_named`: no `revision`, a lower, an equal and a higher one. Notice only for the first two.
 10. Unit: prefix and `R` in each mode, with a paste behind it in the same batch, and during a drag of a program; `r` still opens the size mode; the path from the first argument (with and without `/`, relative).
+
+**The work is finished only when all ten tests exist with these names.** `tests/attach.rs` cannot start a server in the sandbox of the worker ("server did not start"). Write the tests in the style of the file, make sure that they compile (`cargo test --no-run`), run `cargo test --lib`, `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings`, and list by name which tests could not run. The verifier runs them.
 
 Red on the base: 1 to 4, 6, 7, 9, 10, and in 5 and 8 the parts for the new behaviour.
 
