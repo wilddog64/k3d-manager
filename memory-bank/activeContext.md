@@ -2,7 +2,7 @@
 
 - **v1.51.1 RELEASED:** PR #177 merged `eb57f51a`, tag and release set, protection of `main` back on (admins on, 1 review), agent pages online and checked. Branch now: `k3d-manager-v1.51.2` (bug batches 4b and 5 to 10).
 - **Hub:** on v1.51.1 (`21d432c9`) since 2026-12-24 14:07, healthy; CS-E2 passed. Open live check: once the throwaway vCluster (E2, NP-E2; operator picks machine and time).
-- **t-rex v0.0.2:** `3ddbd63` installed on the m4 (word and letter keys). Open live: prefix `R` from `ac29e38` to it (RL-E2), the word keys (WK-E2). BE-E2 passed. Next: the unsteady test `keys_during_the_check_are_dropped`, cut lines in narrower panes (prototype, spec), mouse selection, A2d on 12-27, release. Search `/` stays in v0.0.3; open question: before the tab pages?
+- **t-rex v0.0.2:** `3ddbd63` installed on the m4 (word and letter keys). WK-E2, RL-E2, BE-E2 passed live 2026-12-24. Next: the unsteady test `keys_during_the_check_are_dropped`, cut lines in narrower panes (prototype, spec), mouse selection, A2d on 12-27, release. Search `/` stays in v0.0.3; open question: before the tab pages?
 - **OrbStack on the hub:** update waits; operator runs `DRY_RUN=1 make orbstack-upgrade`, then `make orbstack-upgrade` on the m5, not close to Sun 12-27 17:00. Bug on the alert text: P2, spec next.
 - **Opus 4.8** owns security-checks; split in `~/.local/share/agent-board/ROLES.md`. I owe a Grafana panel once it sends metric names, categories and a sample.
 - **Dates:** tw-stock live check with the friend Sun 12-27 17:00 PST; groom Sun 12-27; contract talk Mon 12-28 (operator); demo ends 12-31.
