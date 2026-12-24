@@ -6,7 +6,7 @@
 **Should have been caught by:** live check (v0.0.3 was LIVE-VERIFIED from Prometheus queries only, never from the Grafana panel)
 **Introducing change reviewed:** yes (Argon, PR #1)
 **Live evidence:** 2026-12-01 · run hub-deploy-eddb9488 · env hub · scenario grafana-tw-stock-demo-tiles · commit 9c3d5255c3b33a8ddee169077f4de83a7ed01e74 · proves E4 E5
-**Fix spec:** [`docs/plans/tw-stock-demo-v0.0.4-taiwan-dashboard.md`](../../plans/tw-stock-demo-v0.0.4-taiwan-dashboard.md)
+**Fix spec:** `docs/plans/tw-stock-demo-v0.0.4-taiwan-dashboard.md` (tw-stock-demo repository, `docs/plans/tw-stock-demo-v0.0.4-taiwan-dashboard.md`)
 **Prior art:** `docs/bugs/2026-11-13-agent-cost-turns-panel-mostly-blank-under-30-day-range.md` (Pass 1 manual, same family: 30-day range vs short-lived series; fixed there by `timeFrom`) — read, different panel, same mechanism
 
 ## What happened

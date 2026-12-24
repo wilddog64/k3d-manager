@@ -1,14 +1,14 @@
 # `codex-dispatch open --count` counts a review child whose role was set by `link`
 
-**Status:** OPEN
+**Status:** LANDED — `254f6ccb` (v1.51.1, batch 4a); was: OPEN
 **Priority:** P2 (triage 2026-11-25: was P3; Argon P2, Claude agreed)
-**Triage:** patch → v1.50.1 — operator, 2026-12-13 ("yes"); was v1.47.1, not fixed there
-**Branch:** `k3d-manager-v1.50.1`
+**Triage:** carry → v1.51.1 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next") (was v1.52.0; bug batches go in a patch release, operator, 2026-12-23)
+**Branch:** `k3d-manager-v1.51.1`
 **Introduced by:** 6972d10a (multi-project M1: `open --count`)
 **Should have been caught by:** spec
 **Introducing change reviewed:** no
 **Classified:** P2 by gemini-4-argon-medium, 2026-11-22 (`open --count` overstates WIP when a review role is attached via `link` after start, with a workaround of passing `--role` at `start` or counting from `open`.)
-**Waiting on:** dispatch — since 2026-11-25
+**Waiting on:** live check — since 2026-12-23
 **Prior art:** not run (vector store unreachable; exact-slug glob found none)
 
 ## Report

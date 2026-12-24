@@ -1,6 +1,7 @@
 #!/usr/bin/env bats
 
 setup() {
+  export K3DM_TEST_LOCK=0
   root=$(cd "$BATS_TEST_DIRNAME/../../.." && pwd)
   fixture="$BATS_TEST_TMPDIR/repo"
   mkdir -p "$fixture/scripts/ci" "$fixture/scripts/etc/fast-gate" "$fixture/scripts/tests/lib"

@@ -2,6 +2,7 @@
 
 **Status:** OPEN
 **Priority:** P3 (proposed; nothing is lost, but a fault on the hub is seen late)
+**Classified:** P3 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Delays sensor readings during occasional search-index refreshes without losing data or breaking monitoring."
 **Severity:** Low
 **Introduced by:** unknown
 **Should have been caught by:** unknown

@@ -135,7 +135,7 @@ function _hub_recovery_seed_app_cluster_reader() {
   fi
   ca_data=$(_kubectl -- --context "$app_context" -n platform get secret hub-cve-inventory-reader-token -o jsonpath='{.data.ca\.crt}' 2>/dev/null || true)
   bearer_token=$(_kubectl -- --context "$app_context" -n platform get secret hub-cve-inventory-reader-token -o jsonpath='{.data.token}' 2>/dev/null | base64 --decode 2>/dev/null || true)
-  payload=$(jq -n --arg server "$server" --arg caData "$ca_data" --arg bearerToken "$bearer_token" '{server:$server,caData:$caData,bearerToken:$bearerToken}')
+  payload=$(printf '%s' "$bearer_token" | jq -Rs --arg server "$server" --arg caData "$ca_data" '{server:$server,caData:$caData,bearerToken:.}')
   if ! printf '%s' "$payload" | jq -e '.server != "" and .caData != "" and .bearerToken != ""' >/dev/null; then
     _warn "[hub-recovery] CVE reader ServiceAccount Secret unavailable; skipping seed"
     return 0

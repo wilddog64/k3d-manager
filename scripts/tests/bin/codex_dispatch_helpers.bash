@@ -1,6 +1,8 @@
 # shellcheck disable=SC2034,SC2154
 setup() {
+  unset K3DM_TEST_LOCK K3DM_TEST_LOCK_BIN K3DM_TEST_LOCK_DIR K3DM_TEST_LOCK_WAIT K3DM_TEST_LOCK_HELD K3DM_FAST_GATE_LOCKED
   export K3DM_DISPATCH_PRIOR_ART=0
+  export K3DM_DISPATCH_ENV_KEEP="STUB_ARGV STUB_CONTINUE STUB_ENV STUB_EDITS STUB_LOG_MARKER STUB_MODEL_LINE STUB_RC STUB_REPORT_DIR STUB_SLEEP STUB_USAGE STUB_WAIT_FILE AGY_ARGV AGY_COMMIT AGY_EDIT AGY_NO_USAGE LOCK_CALLS LOCK_FAIL_AT LOCK_FAIL_RC METRICS_ACTIVE METRICS_OVERLAP METRICS_STARTS WORK_REPO"
   unset K3DM_COORDINATOR
   export FIXTURE="$BATS_TEST_TMPDIR/fixture" ORIGIN="$BATS_TEST_TMPDIR/origin.git"
   export K3DM_WORKTREE_ROOT="$BATS_TEST_TMPDIR/worktrees" HOME="$BATS_TEST_TMPDIR/home"
@@ -42,6 +44,7 @@ METRICS
 | `scripts/tests/land.bats` |
 | `docs/note.md` |
 | `docs/plans/v9.9.9-demo.md` |
+| `scripts/ci/fast_gate.sh` |
 EOF
   mkdir -p "$FIXTURE/scripts/ci"
   printf '#!/usr/bin/env bash\nexit 0\n' >"$FIXTURE/scripts/ci/fast_gate.sh"
@@ -71,7 +74,7 @@ if [[ "$*" != *"exec resume"* ]]; then
   IFS=, read -ra edits <<<"${STUB_EDITS:-a.txt}"
   for edit in "${edits[@]}"; do printf 'edited\n' >"$codex_dir/$edit"; done
 fi
-[[ "${STUB_TOKENS:-}" == none ]] || printf 'tokens used\n%s\n' "${STUB_TOKENS:-12,345}"
+[[ "${STUB_USAGE:-}" == none ]] || printf 'tokens used\n%s\n' "${STUB_USAGE:-12,345}"
 exit "${STUB_RC:-0}"
 STUB
   chmod +x "$K3DM_CODEX_BIN"
@@ -107,7 +110,32 @@ AGY
   chmod +x "$K3DM_AGY_BIN"
 }
 
-dispatch() { (cd "$FIXTURE" && "$BATS_TEST_DIRNAME/../../../bin/k3dm-codex-dispatch" "$@"); }
+# A start or a resume returns while the stub worker still runs. Wait until each worker has ended, so
+# that a test does not depend on the load of the machine. A stub that must keep running sets STUB_SLEEP
+# or STUB_WAIT_FILE.
+dispatch() {
+  local rc=0
+  (cd "$FIXTURE" && "$BATS_TEST_DIRNAME/../../../bin/k3dm-codex-dispatch" "$@") || rc=$?
+  if [[ "$rc" -eq 0 && ( "$1" == start || "$1" == resume ) && -z "${STUB_SLEEP:-}${STUB_WAIT_FILE:-}" ]]; then workers_ended; fi
+  return "$rc"
+}
+
+workers_ended() {
+  local run_dir pid busy _
+  for _ in {1..100}; do
+    busy=0
+    for run_dir in "$K3DM_WORKTREE_ROOT"/*/*.run; do
+      # Only a real start writes prompt.md; its pid file comes a moment later.
+      [[ -f "$run_dir/prompt.md" ]] || continue
+      if [[ ! -f "$run_dir/exit" || ! -f "$run_dir/pid" ]]; then busy=1; continue; fi
+      pid="$(<"$run_dir/pid")"
+      if kill -0 "$pid" 2>/dev/null; then busy=1; fi
+    done
+    [[ "$busy" -eq 1 ]] || return 0
+    sleep 0.05
+  done
+  return 0
+}
 
 s1_snapshot() {
   find "$K3DM_WORKTREE_ROOT" "$FIXTURE" \( -name "metrics.lock" -o -name "metrics.log" -o -name "metrics.pending" \) -prune -o -print | sort

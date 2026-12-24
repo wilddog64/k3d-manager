@@ -1,12 +1,13 @@
 # A failed cluster job posts raw make output and a Python traceback to Slack
 
 **Status:** OPEN — captured, triaged 2026-12-13
-**Priority:** P2 (proposed)
+**Priority:** P2 — operator, 2026-12-20: "for those two reasons you provide let's keep this as P2" (the wrong failure analysis misleads, and the message shows internals: an environment variable, a local port, file paths)
+**Classified:** P3 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — differs from P2: "Slack output hygiene exposing tracebacks and filenames; no secrets leaked and cluster commands still function."
 **Introduced by:** pre-existing
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown
-**Triage:** fix now → v1.50.0 — operator, groom 2026-12-13 ("go with your suggestion")
-**Branch:** k3d-manager-v1.50.0
+**Triage:** carry → v1.51.1 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next") (was v1.52.0; bug batches go in a patch release, operator, 2026-12-23)
+**Branch:** `k3d-manager-v1.51.1`
 **Waiting on:** dispatch — since 2026-12-13
 **Prior art:** `docs/bugs/2026-10-15-cluster-down-short-job-no-slack-output.md` — read, the opposite complaint (no output at all): the plain line must still say how it ended
 

@@ -1,0 +1,14 @@
+artifact: deploy/hub 96306b6775e0087db01be59545ecedc5dd9ff525 (fix 5a969f1a)
+environment: hub m5-air and the Hostinger cluster, through the public host names; probe from m4
+command: curl -sL -o /dev/null -w '%{http_code}' --max-time 15 URL, two rounds; on m5: git rev-parse --short HEAD (Claude, read-only)
+rc: 0
+---
+14:12:44Z https://frontend.3ai-talk.org/ -> 200
+14:12:44Z https://frontend.3ai-talk.org/healthz -> 200
+14:12:44Z https://argocd.3ai-talk.org/ -> 200
+14:12:44Z https://keycloak.3ai-talk.org/ -> 200
+14:12:50Z https://frontend.3ai-talk.org/ -> 200
+14:12:50Z https://frontend.3ai-talk.org/healthz -> 200
+14:12:50Z https://argocd.3ai-talk.org/ -> 200
+14:12:50Z https://keycloak.3ai-talk.org/ -> 200
+m5 checkout HEAD: 96306b677

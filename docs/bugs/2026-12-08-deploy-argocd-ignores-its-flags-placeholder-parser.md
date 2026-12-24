@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured, triaged 2026-12-13
 **Priority:** P3 (proposed) — defaults apply anyway; a caller passing `--enable-ldap`/`--enable-vault` gets no error
+**Classified:** P3 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "CLI argument-parsing hygiene; defaults still apply and stale flag documentation is already fixed."
 **Introduced by:** unknown
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown

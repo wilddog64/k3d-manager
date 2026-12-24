@@ -2,6 +2,7 @@
 
 **Status:** OPEN
 **Priority:** P3 (proposed; needs a read that fails and a write right after it that works; no case seen)
+**Classified:** P3 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Defensive error-handling hygiene; requires a failed read immediately followed by a successful write, never observed."
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown

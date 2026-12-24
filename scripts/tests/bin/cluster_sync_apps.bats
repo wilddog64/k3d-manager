@@ -61,7 +61,13 @@ STUB
   cat <<'STUB' > "${BATS_TEST_TMPDIR}/bin/argocd"
 #!/usr/bin/env bash
 set -euo pipefail
-echo "argocd $*" >> "${BATS_TEST_TMPDIR}/argocd.log"
+printf '%s\0' "$@" >>"${BATS_TEST_TMPDIR}/argocd.log"
+if [[ "${1:-}" == login ]]; then
+  IFS= read -r pass || exit 3
+  [ "$pass" = fake-pass ] || exit 4
+  printf '%s\n' "$pass" >"${BATS_TEST_TMPDIR}/argocd.stdin"
+  exit 0
+fi
 exit 0
 STUB
   chmod +x "${BATS_TEST_TMPDIR}/bin/argocd"
@@ -143,5 +149,9 @@ EOF
   [ "$rc" -eq 0 ]
   [ "$status" -eq 0 ]
 
-  grep -q "argocd login localhost:8080 --username admin --password fake-pass --plaintext --skip-test-tls --insecure --grpc-web" "${BATS_TEST_TMPDIR}/argocd.log"
+  if tr '\0' ' ' <"${BATS_TEST_TMPDIR}/argocd.log" | grep -F fake-pass >/dev/null; then return 1; fi
+  [ "$(cat "${BATS_TEST_TMPDIR}/argocd.stdin")" = fake-pass ] || return 1
+  [ "$(wc -c <"${BATS_TEST_TMPDIR}/argocd.stdin" | tr -d ' ')" -eq 10 ] || return 1
+  if tr '\0' '\n' <"${BATS_TEST_TMPDIR}/argocd.log" | grep -E -- '--password|--stdin' >/dev/null; then return 1; fi
+  [ "$(tr '\0' ' ' <"${BATS_TEST_TMPDIR}/argocd.log" | grep -o 'login localhost:8080 --username admin --plaintext --skip-test-tls --insecure --grpc-web')" != '' ]
 }

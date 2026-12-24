@@ -209,8 +209,17 @@ function _keycloak_seed_vault_admin_secret() {
 
    _vault_login "$ns" "$release"
    local rc=0
-   _vault_exec_stream --no-exit --pod "$pod" "$ns" "$release" -- \
-      vault kv put "$secret_path" "${KEYCLOAK_ADMIN_PASSWORD_KEY}=${password}" || rc=$?
+   local json
+   json=$(printf '%s' "$password" | jq -Rsc --arg key "$KEYCLOAK_ADMIN_PASSWORD_KEY" '{($key):.}') || {
+      _err "[keycloak] Failed to seed admin password in Vault (exit code 1)."
+      return 1
+   }
+   if [[ -z "$json" ]]; then
+      _err "[keycloak] Failed to seed admin password in Vault (exit code 1)."
+      return 1
+   fi
+   printf '%s' "$json" | \
+      _vault_exec_stream --no-exit --stdin --pod "$pod" "$ns" "$release" -- vault kv put "$secret_path" - || rc=$?
    if (( rc != 0 )); then
       _err "[keycloak] Failed to seed admin password in Vault (exit code $rc)."
       return "$rc"
@@ -324,8 +333,7 @@ function _keycloak_reconcile_realm_client() {
    fi
 
    local client_uuid
-   client_uuid=$(_curl -sf \
-      -H "Authorization: Bearer ${admin_token}" \
+   client_uuid=$(_curl_with_secret_header "Authorization" "Bearer ${admin_token}" -sf \
       "${base_url}/admin/realms/${realm_name}/clients?clientId=${client_id}" \
       | jq -r '.[0].id // empty' 2>/dev/null || true)
    if [[ -z "$client_uuid" ]]; then
@@ -335,12 +343,11 @@ function _keycloak_reconcile_realm_client() {
 
    client_payload=$(printf '%s' "$client_payload" | jq --arg id "$client_uuid" '.id = $id')
 
-   _curl -sf \
+   printf '%s' "$client_payload" | _curl_with_secret_header "Authorization" "Bearer ${admin_token}" -sf \
       -X PUT \
-      -H "Authorization: Bearer ${admin_token}" \
       -H "Content-Type: application/json" \
-      --data-binary "$client_payload" \
-      "${base_url}/admin/realms/${realm_name}/clients/${client_uuid}" >/dev/null
+      --data-binary @- \
+      "${base_url}/admin/realms/${realm_name}/clients/${client_uuid}" >/dev/null || return 1
 
    _info "[keycloak] Reconciled client '$client_id' in realm '$realm_name'"
 }
@@ -349,21 +356,20 @@ function _keycloak_ensure_e2e_client() {
    local base_url="$1" admin_token="$2" realm_name="$3" client_secret="$4"
    local client_payload client_uuid
 
-   client_payload=$(jq -cn --arg secret "$client_secret" \
-      '{clientId:"e2e-tests",name:"e2e-tests",enabled:true,protocol:"openid-connect",publicClient:false,clientAuthenticatorType:"client-secret",secret:$secret,directAccessGrantsEnabled:true,standardFlowEnabled:false,implicitFlowEnabled:false,serviceAccountsEnabled:false,redirectUris:[],webOrigins:[]}')
-   client_uuid=$(_curl -sf -H "Authorization: Bearer ${admin_token}" \
+   client_payload=$(printf '%s' "$client_secret" | jq -Rsc '{clientId:"e2e-tests",name:"e2e-tests",enabled:true,protocol:"openid-connect",publicClient:false,clientAuthenticatorType:"client-secret",secret:.,directAccessGrantsEnabled:true,standardFlowEnabled:false,implicitFlowEnabled:false,serviceAccountsEnabled:false,redirectUris:[],webOrigins:[]}')
+   client_uuid=$(_curl_with_secret_header "Authorization" "Bearer ${admin_token}" -sf \
       "${base_url}/admin/realms/${realm_name}/clients?clientId=e2e-tests" | jq -r '.[0].id // empty' 2>/dev/null || true)
    if [[ -z "$client_uuid" ]]; then
-      if ! printf '%s' "$client_payload" | _curl -sS -o /dev/null -w '%{http_code}' \
-         -X POST -H "Authorization: Bearer ${admin_token}" -H 'Content-Type: application/json' \
+      if ! printf '%s' "$client_payload" | _curl_with_secret_header "Authorization" "Bearer ${admin_token}" -sS -o /dev/null -w '%{http_code}' \
+         -X POST -H 'Content-Type: application/json' \
          --data-binary @- "${base_url}/admin/realms/${realm_name}/clients" | grep -x '201' >/dev/null; then
          _err "[keycloak] Failed to create e2e-tests client"
          return 1
       fi
    else
       client_payload=$(printf '%s' "$client_payload" | jq --arg id "$client_uuid" '.id = $id')
-      if ! printf '%s' "$client_payload" | _curl -sS -o /dev/null -w '%{http_code}' \
-         -X PUT -H "Authorization: Bearer ${admin_token}" -H 'Content-Type: application/json' \
+      if ! printf '%s' "$client_payload" | _curl_with_secret_header "Authorization" "Bearer ${admin_token}" -sS -o /dev/null -w '%{http_code}' \
+         -X PUT -H 'Content-Type: application/json' \
          --data-binary @- "${base_url}/admin/realms/${realm_name}/clients/${client_uuid}" | grep -x '204' >/dev/null; then
          _err "[keycloak] Failed to update e2e-tests client"
          return 1
@@ -382,8 +388,8 @@ function _keycloak_ensure_e2e_identity() {
    fi
 
    for role in PAYMENT_USER PAYMENT_WRITE; do
-      role_status=$(printf '{"name":"%s"}' "$role" | _curl -sS -o /dev/null -w '%{http_code}' \
-         -X POST -H "Authorization: Bearer ${admin_token}" -H 'Content-Type: application/json' \
+      role_status=$(printf '{"name":"%s"}' "$role" | _curl_with_secret_header "Authorization" "Bearer ${admin_token}" -sS -o /dev/null -w '%{http_code}' \
+         -X POST -H 'Content-Type: application/json' \
          --data-binary @- "${base_url}/admin/realms/${realm_name}/roles" || true)
       if [[ "$role_status" != 201 && "$role_status" != 409 ]]; then
          _err "[keycloak] Failed to ensure realm role '$role' (HTTP ${role_status:-000})"
@@ -395,17 +401,17 @@ function _keycloak_ensure_e2e_identity() {
       return 1
    fi
 
-   user_id=$(_curl -sf -H "Authorization: Bearer ${admin_token}" \
+   user_id=$(_curl_with_secret_header "Authorization" "Bearer ${admin_token}" -sf \
       "${base_url}/admin/realms/${realm_name}/users?username=e2e-user&exact=true" | jq -r '.[0].id // empty' 2>/dev/null || true)
    if [[ -z "$user_id" ]]; then
       user_payload='{"username":"e2e-user","enabled":true,"emailVerified":true,"email":"e2e-user@example.invalid","firstName":"E2E","lastName":"User","requiredActions":[]}'
-      if ! printf '%s' "$user_payload" | _curl -sS -o /dev/null -w '%{http_code}' \
-         -X POST -H "Authorization: Bearer ${admin_token}" -H 'Content-Type: application/json' \
+      if ! printf '%s' "$user_payload" | _curl_with_secret_header "Authorization" "Bearer ${admin_token}" -sS -o /dev/null -w '%{http_code}' \
+         -X POST -H 'Content-Type: application/json' \
          --data-binary @- "${base_url}/admin/realms/${realm_name}/users" | grep -x '201' >/dev/null; then
          _err "[keycloak] Failed to create e2e-user"
          return 1
       fi
-      user_id=$(_curl -sf -H "Authorization: Bearer ${admin_token}" \
+      user_id=$(_curl_with_secret_header "Authorization" "Bearer ${admin_token}" -sf \
          "${base_url}/admin/realms/${realm_name}/users?username=e2e-user&exact=true" | jq -r '.[0].id // empty' 2>/dev/null || true)
    fi
    if [[ -z "$user_id" ]]; then
@@ -413,21 +419,20 @@ function _keycloak_ensure_e2e_identity() {
       return 1
    fi
 
-   user_payload=$(jq -cn --arg password "$user_password" \
-      '{type:"password",value:$password,temporary:false}')
-   if ! printf '%s' "$user_payload" | _curl -sS -o /dev/null -w '%{http_code}' \
-      -X PUT -H "Authorization: Bearer ${admin_token}" -H 'Content-Type: application/json' \
+   user_payload=$(printf '%s' "$user_password" | jq -Rsc '{type:"password",value:.,temporary:false}')
+   if ! printf '%s' "$user_payload" | _curl_with_secret_header "Authorization" "Bearer ${admin_token}" -sS -o /dev/null -w '%{http_code}' \
+      -X PUT -H 'Content-Type: application/json' \
       --data-binary @- "${base_url}/admin/realms/${realm_name}/users/${user_id}/reset-password" | grep -x '204' >/dev/null; then
       _err "[keycloak] Failed to reset e2e-user password"
       return 1
    fi
 
    role_payload=$(for role in PAYMENT_USER PAYMENT_WRITE; do
-      _curl -sf -H "Authorization: Bearer ${admin_token}" \
+      _curl_with_secret_header "Authorization" "Bearer ${admin_token}" -sf \
          "${base_url}/admin/realms/${realm_name}/roles/${role}" || exit 1
    done | jq -s '.')
-   if [[ "$(printf '%s' "$role_payload" | jq -r 'length' 2>/dev/null)" != 2 ]] || ! printf '%s' "$role_payload" | _curl -sS -o /dev/null -w '%{http_code}' \
-      -X POST -H "Authorization: Bearer ${admin_token}" -H 'Content-Type: application/json' \
+   if [[ "$(printf '%s' "$role_payload" | jq -r 'length' 2>/dev/null)" != 2 ]] || ! printf '%s' "$role_payload" | _curl_with_secret_header "Authorization" "Bearer ${admin_token}" -sS -o /dev/null -w '%{http_code}' \
+      -X POST -H 'Content-Type: application/json' \
       --data-binary @- "${base_url}/admin/realms/${realm_name}/users/${user_id}/role-mappings/realm" | grep -x '204' >/dev/null; then
       _err "[keycloak] Failed to map e2e-user payment roles"
       return 1
@@ -519,14 +524,13 @@ function _keycloak_smoke_admin_token() {
 function _keycloak_smoke_ensure_client() {
    local base_url="$1" token="$2" realm="$3" client_id="$4"
    local client_uuid
-   client_uuid=$(_curl -sf -H "Authorization: Bearer ${token}" \
+   client_uuid=$(_curl_with_secret_header "Authorization" "Bearer ${token}" -sf \
       "${base_url}/admin/realms/${realm}/clients?clientId=${client_id}" \
       | jq -r '.[0].id // empty' 2>/dev/null || true)
    if [[ -n "$client_uuid" ]]; then
       return 0
    fi
-   if ! _curl -sf -X POST \
-         -H "Authorization: Bearer ${token}" \
+   if ! _curl_with_secret_header "Authorization" "Bearer ${token}" -sf -X POST \
          -H "Content-Type: application/json" \
          --data-binary "$(jq -n --arg cid "$client_id" '{clientId:$cid, enabled:true, protocol:"openid-connect", publicClient:true, directAccessGrantsEnabled:true, standardFlowEnabled:false, serviceAccountsEnabled:false}')" \
          "${base_url}/admin/realms/${realm}/clients" >/dev/null; then
@@ -539,24 +543,22 @@ function _keycloak_smoke_ensure_client() {
 function _keycloak_smoke_ensure_user() {
    local base_url="$1" token="$2" realm="$3" username="$4"
    local user_uuid
-   user_uuid=$(_curl -sf -H "Authorization: Bearer ${token}" \
+   user_uuid=$(_curl_with_secret_header "Authorization" "Bearer ${token}" -sf \
       "${base_url}/admin/realms/${realm}/users?username=${username}&exact=true" \
       | jq -r '.[0].id // empty' 2>/dev/null || true)
    if [[ -z "$user_uuid" ]]; then
-      if ! _curl -sf -X POST \
-            -H "Authorization: Bearer ${token}" \
+      if ! _curl_with_secret_header "Authorization" "Bearer ${token}" -sf -X POST \
             -H "Content-Type: application/json" \
             --data-binary "$(jq -n --arg u "$username" '{username:$u, enabled:true, emailVerified:true, email:($u + "@k3dm.local"), firstName:$u, lastName:"smoke", requiredActions:[]}')" \
             "${base_url}/admin/realms/${realm}/users" >/dev/null; then
          return 1
       fi
-      user_uuid=$(_curl -sf -H "Authorization: Bearer ${token}" \
+      user_uuid=$(_curl_with_secret_header "Authorization" "Bearer ${token}" -sf \
          "${base_url}/admin/realms/${realm}/users?username=${username}&exact=true" \
          | jq -r '.[0].id // empty' 2>/dev/null || true)
    fi
    if [[ -n "$user_uuid" ]]; then
-      if ! _curl -sf -X PUT \
-            -H "Authorization: Bearer ${token}" \
+      if ! _curl_with_secret_header "Authorization" "Bearer ${token}" -sf -X PUT \
             -H "Content-Type: application/json" \
             --data-binary "$(jq -n --arg u "$username" '{enabled:true, emailVerified:true, email:($u + "@k3dm.local"), firstName:$u, lastName:"smoke", requiredActions:[]}')" \
             "${base_url}/admin/realms/${realm}/users/${user_uuid}" >/dev/null; then
@@ -568,9 +570,8 @@ function _keycloak_smoke_ensure_user() {
 
 function _keycloak_smoke_set_password() {
    local base_url="$1" token="$2" realm="$3" uuid="$4" password="$5" wd="$6"
-   jq -n --arg p "$password" '{type:"password", value:$p, temporary:false}' > "$wd/reset.json"
-   if ! _curl -sf -X PUT \
-         -H "Authorization: Bearer ${token}" \
+   printf '%s' "$password" | jq -Rs '{type:"password", value:., temporary:false}' > "$wd/reset.json"
+   if ! _curl_with_secret_header "Authorization" "Bearer ${token}" -sf -X PUT \
          -H "Content-Type: application/json" \
          --data-binary "@$wd/reset.json" \
          "${base_url}/admin/realms/${realm}/users/${uuid}/reset-password" >/dev/null; then
@@ -695,7 +696,7 @@ HELP
       return 0
    fi
 
-   if ! _curl -sf -o /dev/null -H "Authorization: Bearer ${token}" \
+   if ! _curl_with_secret_header "Authorization" "Bearer ${token}" -sf -o /dev/null  \
         "${base_url}/admin/realms/${realm}"; then
       _warn "[keycloak] realm '${realm}' not present yet; skipping smoke seed"
       return 0
@@ -733,10 +734,9 @@ HELP
 
 function _keycloak_smoke_ensure_realm() {
    local base_url="$1" token="$2" realm="$3" frontend_url="$4" wd="$5"
-   if ! _curl -sf -o /dev/null -H "Authorization: Bearer ${token}" \
+   if ! _curl_with_secret_header "Authorization" "Bearer ${token}" -sf -o /dev/null  \
         "${base_url}/admin/realms/${realm}"; then
-      if ! _curl -sf -X POST \
-            -H "Authorization: Bearer ${token}" \
+      if ! _curl_with_secret_header "Authorization" "Bearer ${token}" -sf -X POST \
             -H "Content-Type: application/json" \
             --data-binary "$(jq -n --arg r "$realm" --arg fu "$frontend_url" \
                '{realm:$r, enabled:true, displayName:"Shopping Cart", sslRequired:"external", registrationAllowed:false, loginWithEmailAllowed:true, attributes:{frontendUrl:$fu}}')" \
@@ -746,11 +746,11 @@ function _keycloak_smoke_ensure_realm() {
       _info "[keycloak] created realm '${realm}'"
    fi
    local rep
-   rep=$(_curl -sf -H "Authorization: Bearer ${token}" "${base_url}/admin/realms/${realm}" 2>/dev/null || true)
+   rep=$(_curl_with_secret_header "Authorization" "Bearer ${token}" -sf "${base_url}/admin/realms/${realm}" 2>/dev/null || true)
    [[ -z "$rep" ]] && return 1
    printf '%s' "$rep" | jq --arg fu "$frontend_url" \
       '.attributes = ((.attributes // {}) + {frontendUrl:$fu})' > "$wd/realm.json"
-   _curl -sf -X PUT -H "Authorization: Bearer ${token}" -H "Content-Type: application/json" \
+   _curl_with_secret_header "Authorization" "Bearer ${token}" -sf -X PUT -H "Content-Type: application/json" \
       --data-binary "@$wd/realm.json" "${base_url}/admin/realms/${realm}" >/dev/null || return 1
    return 0
 }
@@ -758,22 +758,22 @@ function _keycloak_smoke_ensure_realm() {
 function _keycloak_smoke_ensure_ldap_component() {
    local base_url="$1" token="$2" realm="$3" src_realm="$4" bind_pw="$5" wd="$6"
    local comp_id
-   comp_id=$(_curl -sf -H "Authorization: Bearer ${token}" \
+   comp_id=$(_curl_with_secret_header "Authorization" "Bearer ${token}" -sf \
       "${base_url}/admin/realms/${realm}/components?type=org.keycloak.storage.UserStorageProvider" \
       | jq -r '.[0].id // empty' 2>/dev/null || true)
    if [[ -z "$comp_id" ]]; then
       local src
-      src=$(_curl -sf -H "Authorization: Bearer ${token}" \
+      src=$(_curl_with_secret_header "Authorization" "Bearer ${token}" -sf \
          "${base_url}/admin/realms/${src_realm}/components?type=org.keycloak.storage.UserStorageProvider" \
          | jq -r '.[0] // empty' 2>/dev/null || true)
       if [[ -z "$src" || "$src" == "null" ]]; then
          return 2
       fi
       printf '%s' "$src" | jq 'del(.id) | del(.parentId)' > "$wd/ldap.json"
-      _curl -sf -X POST -H "Authorization: Bearer ${token}" -H "Content-Type: application/json" \
+      _curl_with_secret_header "Authorization" "Bearer ${token}" -sf -X POST -H "Content-Type: application/json" \
          --data-binary "@$wd/ldap.json" \
          "${base_url}/admin/realms/${realm}/components" >/dev/null || return 1
-      comp_id=$(_curl -sf -H "Authorization: Bearer ${token}" \
+      comp_id=$(_curl_with_secret_header "Authorization" "Bearer ${token}" -sf \
          "${base_url}/admin/realms/${realm}/components?type=org.keycloak.storage.UserStorageProvider" \
          | jq -r '.[0].id // empty' 2>/dev/null || true)
       _info "[keycloak] cloned LDAP provider into realm '${realm}'"
@@ -782,11 +782,11 @@ function _keycloak_smoke_ensure_ldap_component() {
    # The clone copies the masked bindCredential ('**********') — replace it with
    # the real bind password or every federated-user mint fails LDAP error 49.
    local comp
-   comp=$(_curl -sf -H "Authorization: Bearer ${token}" \
+   comp=$(_curl_with_secret_header "Authorization" "Bearer ${token}" -sf \
       "${base_url}/admin/realms/${realm}/components/${comp_id}" 2>/dev/null || true)
    [[ -z "$comp" ]] && return 1
-   printf '%s' "$comp" | jq --arg pw "$bind_pw" '.config.bindCredential=[$pw]' > "$wd/ldapfix.json"
-   _curl -sf -X PUT -H "Authorization: Bearer ${token}" -H "Content-Type: application/json" \
+   printf '%s' "$comp" | jq --rawfile pw <(printf '%s' "$bind_pw") '.config.bindCredential=[$pw]' > "$wd/ldapfix.json"
+   _curl_with_secret_header "Authorization" "Bearer ${token}" -sf -X PUT -H "Content-Type: application/json" \
       --data-binary "@$wd/ldapfix.json" \
       "${base_url}/admin/realms/${realm}/components/${comp_id}" >/dev/null || return 1
    return 0

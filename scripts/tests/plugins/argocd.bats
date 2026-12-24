@@ -176,17 +176,35 @@ setup() {
 @test "_argocd_ensure_logged_in uses plaintext non-interactive login" {
   : > "$KUBECTL_LOG"
   : > "$ARGOCD_LOG"
+  : > "$BATS_TEST_TMPDIR/argocd.stdin"
   curl() { return 1; }
   sleep() { :; }
-  export -f curl sleep
+  argocd() {
+    printf '%s\0' "$@" >>"$ARGOCD_LOG"
+    if [[ "${1:-}" == account ]]; then return 1; fi
+    [[ "${1:-}" == login ]] || return 2
+    local arg
+    for arg in "$@"; do
+      case "$arg" in
+        localhost:8080|--username|admin|--plaintext|--skip-test-tls|--insecure|--grpc-web) ;;
+        -*) return 2 ;;
+      esac
+    done
+    local pass
+    IFS= read -r pass || return 3
+    printf '%s\n' "$pass" >"$BATS_TEST_TMPDIR/argocd.stdin"
+    [ "$pass" = fake-pass ]
+  }
+  export -f curl sleep argocd
   run _argocd_ensure_logged_in
-  [ "$status" -eq 0 ]
-  read_lines "$KUBECTL_LOG" kubectl_calls
-  [ "${kubectl_calls[0]}" = "get secret argocd-initial-admin-secret -n cicd -o jsonpath={.data.password}" ]
-  [ "${kubectl_calls[1]}" = "port-forward svc/argocd-server -n cicd 8080:443" ]
-  read_lines "$ARGOCD_LOG" argocd_calls
-  [[ "${argocd_calls[0]}" == "account get-context --server localhost:8080" ]]
-  [[ "${argocd_calls[1]}" == *"login localhost:8080 --username admin --stdin --plaintext --skip-test-tls --insecure --grpc-web"* ]]
+  [ "$status" -eq 0 ] || return 1
+  grep -Fx "get secret argocd-initial-admin-secret -n cicd -o jsonpath={.data.password}" "$KUBECTL_LOG" >/dev/null || return 1
+  grep -Fx "port-forward svc/argocd-server -n cicd 8080:443" "$KUBECTL_LOG" >/dev/null || return 1
+  [ "$(cat "$BATS_TEST_TMPDIR/argocd.stdin")" = fake-pass ] || return 1
+  [ "$(wc -c <"$BATS_TEST_TMPDIR/argocd.stdin" | tr -d ' ')" -eq 10 ] || return 1
+  if tr '\0' ' ' <"$ARGOCD_LOG" | grep -F fake-pass >/dev/null; then return 1; fi
+  tr '\0' ' ' <"$ARGOCD_LOG" >"$BATS_TEST_TMPDIR/argocd.args"
+  grep -F "login localhost:8080 --username admin --plaintext --skip-test-tls --insecure --grpc-web" "$BATS_TEST_TMPDIR/argocd.args" >/dev/null || return 1
 }
 
 @test "_argocd_wait_for_local_port_forward returns 0 when healthz is reachable" {

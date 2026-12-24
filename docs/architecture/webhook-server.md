@@ -102,7 +102,7 @@ imports.
 | `webhook/policy.py` | 285 | Authorization, audit, and request-rate policy for k3dm-webhook. | `audit_vocab`, `config`, `log`, `make_targets` |
 | `webhook/proc.py` | 114 | Fork-safe subprocess primitive for k3dm-webhook. | - |
 | `webhook/promote_watch.py` | 83 | Private durable state for cloud promote requests. | - |
-| `webhook/redact.py` | 115 | Scrub credential-shaped values from untrusted command output. | - |
+| `webhook/redact.py` | 132 | Scrub credential-shaped values from untrusted command output. | - |
 | `webhook/render.py` | 161 | Slack response/rendering helpers for k3dm-webhook. | `config`, `log`, `redact` |
 | `webhook/smoke.py` | 741 | Browser-emulating SSO and service smoke client for k3dm-webhook. | `proc` |
 | `webhook/status.py` | 568 | Read-only cluster status collection and Slack formatting for k3dm-webhook. | `agent`, `commands`, `config`, `proc`, `redact`, `render`, `untrusted`, `vault_status` |

@@ -2,11 +2,12 @@
 
 **Status:** OPEN — captured, triaged 2026-12-13 (security standing track)
 **Priority:** P2 (proposed; security finding, never below P2; Neon classifies)
+**Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Security audit logging gap for codex commands, bounded by the OS sandbox and read-only kubeconfig."
 **Introduced by:** pre-existing
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
-**Triage:** patch → v1.50.1 — operator, groom 2026-12-13 ("go with your suggestion")
-**Branch:** k3d-manager-v1.50.1
+**Triage:** carry → v1.51.1 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next") (was v1.52.0; bug batches go in a patch release, operator, 2026-12-23)
+**Branch:** `k3d-manager-v1.51.1`
 **Waiting on:** investigation — since 2026-12-07 (prove `codex exec --json` event output on the deployed codex version)
 **Prior art:** docs/bugs/2026-12-07-ask-allowed-commands-not-audited.md (read) — same gap for the claude agent; its fix
 spec (`docs/plans/v1.49.0-fix-ask-command-audit-log.md`) logs every command the wrapper sees, but codex never calls the

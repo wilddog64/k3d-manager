@@ -2,8 +2,8 @@
 
 **Status:** OPEN — captured, triaged 2026-12-13
 **Priority:** P2 (Neon 2026-12-05; was: P2 (Claude proposed P3; Fable P2, higher stands until the operator decides) — the skip is visible only as buried WARN li)
-**Triage:** patch → v1.50.1 (operator, 2026-12-13: "go ahead"; was v1.49.0, not fixed there)
-**Branch:** k3d-manager-v1.50.1
+**Triage:** carry → v1.51.1 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next") (was v1.52.0; bug batches go in a patch release, operator, 2026-12-23)
+**Branch:** `k3d-manager-v1.51.1`
 **Classified:** P2 by Fable (blind, doc only), 2026-11-29 — exit 0 with "platform-ops ok" while skipping four Secret syncs is a misleading deploy status beyond cosmetic; workaround: unlock and rerun `make platform-ops`.
 **Introduced by:** unknown
 **Should have been caught by:** unknown

@@ -4,6 +4,8 @@ For component relationships, trust boundaries, task lifecycle, and Mermaid diagr
 
 `bin/k3dm-codex-dispatch` gives each spec a separate worktree and task branch. Run it from a clean, pushed release branch:
 
+Dispatched Codex workers ignore saved Codex rules and cannot ask to leave the sandbox. Tests that need Docker, the cluster, or the Keychain are run by the verifier.
+
 ## Prior-art lookup at start
 
 Build dispatches look up similar prior plans and bug reports using the spec's `## Problem` text, or its title when that section is empty or absent. The query is sent to the lookup client and is not stored. The lookup has a 30 second client budget; its results are advisory and the worker may decide they do not apply.
@@ -248,6 +250,15 @@ to a bug cannot contribute a known bug-level token total; N/A means attribution 
 Use `make dispatch-metrics DRY_RUN=1` to render the Prometheus text without contacting
 Pushgateway, including the per-task series. The exporter uses the latest Codex token total that a
 task recorded.
+
+## Worker environment
+
+Codex and agy workers, `agy models`, landing tests and the fast gate run through `bin/k3dm-clean-env`. It passes `HOME USER LOGNAME SHELL PATH TMPDIR LANG TERM TZ PWD CODEX_HOME CARGO_HOME CARGO_TARGET_DIR RUSTUP_HOME GOPATH JAVA_HOME HOMEBREW_PREFIX SSL_CERT_FILE NODE_EXTRA_CA_CERTS DOCKER_CONTEXT`, every `LC_*`, `K3DM_*` and `BATS_*` name, and names listed in `K3DM_DISPATCH_ENV_KEEP` (space separated). Names containing `TOKEN`, `SECRET`, `PASS`, `KEY`, `CRED` or `AUTH` in any case are always removed, also if the keep list names them, and so are invalid environment names. Without the program, `start`, `resume` and `land` stop with `k3dm-clean-env not found`; without `scripts/etc/worker-shell/.zshenv`, they stop with `worker-shell/.zshenv not found`.
+
+`bin/k3dm-clean-env` always sets `ZDOTDIR` to `scripts/etc/worker-shell`, so zsh workers read that folder instead of the operator's zsh start files. Its `.zshenv` saves `PATH`, and `.zprofile` restores it after macOS `/etc/zprofile`; `.zshrc` unsets `HISTFILE`. A bash login shell still reads `~/.bash_profile`. A worker can still read a file in the home folder on purpose.
+
+Use `K3DM_DISPATCH_ENV_KEEP` when a project test needs another non-sensitive variable. `KUBECONFIG`, `DOCKER_HOST` and git variables are not passed unless they are kept by name. The filter does not cover credentials stored in `~/.codex/auth.json` or the Keychain.
+
 ## Work in another repo
 
 Create and push a target branch in the work repository first. Then dispatch the spec from the
@@ -271,9 +282,17 @@ A repo that has its own releases is listed in `scripts/etc/projects.list`, one l
 version comes from the release branch) or `tag` (for example dirused: the latest `v*` tag plus one patch).
 
 ```bash
-bin/k3dm-codex-dispatch start --spec docs/plans/<file>.md --project dirused --branch <target-branch>
+bin/k3dm-codex-dispatch start --spec dirused:docs/plans/<file>.md --project dirused --branch <target-branch>
 bin/k3dm-codex-dispatch open --project dirused --count
 ```
+
+New task documents for a private project live in that project's own repository. Start one with its pushed branch revision:
+
+```bash
+bin/k3dm-codex-dispatch start --project tw-stock-demo --branch v0.0.21 --spec tw-stock-demo:docs/plans/<file>.md
+```
+
+The project name before the colon must match `--project`, and the document must be pushed to the named branch. A checkout on another branch with an older copy of the document is refused. The worker receives a snapshot of the exact pushed document.
 
 `--project` needs `--branch`; the repository path comes from the registry, and a `--repo` that names a
 different checkout is refused. `--version vX.Y.Z` overrides the computed version and is allowed only for a
@@ -307,7 +326,7 @@ For a side-by-side comparison, dispatch the same spec under separate slugs, such
 
 ### Stall watch
 
-A live dispatch may report `stalled`. `K3DM_DISPATCH_STALL_SECONDS` (default 2700) controls the silence threshold, and `K3DM_DISPATCH_STALL_MAX_PROCS` (default 200, provisional) controls the process threshold; zero disables the corresponding check. Install the watcher with `make install-dispatch-stall-watch`. In v1.44.1 it detects stalls and tells the operator; it does not stop anything.
+A live dispatch may report `stalled`. `status` and `stalled` cover running tasks of every version. `K3DM_DISPATCH_STALL_SECONDS` (default 2700) controls the silence threshold, and `K3DM_DISPATCH_STALL_MAX_PROCS` (default 200, provisional) controls the process threshold; zero disables the corresponding check. Install the watcher with `make install-dispatch-stall-watch`. In v1.44.1 it detects stalls and tells the operator; it does not stop anything.
 
 ### Stall diagnose
 

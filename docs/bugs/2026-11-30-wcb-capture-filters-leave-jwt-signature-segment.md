@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured 2026-11-30, not triaged
 **Priority:** P3 (Neon 2026-12-05; was: P3 — defence in depth: no code path writes a JWT to an artifact today; the c8 child d spec scrubs full JWTs itself)
+**Classified:** P3 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Defense-in-depth filter hygiene; no current code path writes a JWT into capture artifacts."
 **Triage:** deferred to the P3 backlog, batched by file at a later groom — operator, 2026-12-05 ("approved"; Neon classification docs/reviews/2026-12-05-v149-bug-triage-neon-classification.md)
 **Branch:** unplaced (P3 backlog)
 **Introduced by:** `7d51ca09` (capture kit a1)

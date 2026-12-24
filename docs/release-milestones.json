@@ -24,6 +24,8 @@
     {"version": "v1.49.0", "kind": "minor"},
     {"version": "v1.50.0", "kind": "minor"},
     {"version": "v1.51.0", "kind": "minor"},
+    {"version": "v1.51.1", "kind": "patch"},
+    {"version": "v1.51.2", "kind": "patch"},
     {"version": "v1.52.0", "kind": "minor"},
     {"version": "v1.53.0", "kind": "minor"},
     {"version": "v1.54.0", "kind": "minor"},

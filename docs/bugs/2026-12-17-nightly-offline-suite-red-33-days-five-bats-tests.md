@@ -1,11 +1,14 @@
 # The nightly offline suite has not passed for 33 days: the same five bats tests fail every night
 
-**Status:** OPEN — captured, not triaged
+**Status:** OPEN — captured; triaged 2026-12-20 (carry → v1.52.0)
 **Priority:** P2 (proposed) — `OfflineSuiteStale` fires and stays firing, so a new regression in the nightly suite is hidden behind the old failures; workaround: read `k3dm_test_failure` by hand
+**Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Persistent nightly test failures mask new regressions behind stale alerts; workaround is reading failure metrics manually."
+**Triage:** carry → v1.51.1 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next") (was v1.52.0; bug batches go in a patch release, operator, 2026-12-23)
+**Branch:** `k3d-manager-v1.51.1`
 **Introduced by:** unknown (five tests, likely different causes)
 **Should have been caught by:** unknown
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-17 (fix spec)
+**Waiting on:** dispatch — since 2026-12-20 (groom: carry → v1.52.0, debt release)
 **Prior art:** docs/bugs/2026-11-30-hub-promote-record-tag-blocked-by-hub-only-test-failures.md (exact test name, Y-N3) — fixed v1.47.0, now failing again: Recurrence appended there; docs/bugs/2026-11-22-test-all-failures-not-attributable-to-host.md (names test 5 as an example) — different problem (host attribution), still open; similarity search not run
 
 ## What happened
@@ -60,3 +63,12 @@ Evidence ~/.local/share/k3d-manager/evidence/2026-12-17-nightly-five-on-m5.txt. 
 (`_acg_resolve_provider uses the single live set member when offline`, `... back-compat ...`, and five
 `require-unambiguous-provider` cases) fail on the base too (`b58d76c4`); the nightly runs bash 5, so they are not part
 of this bug's five. Capture separately if confirmed.
+
+## G9 cause found and repaired — 2026-12-23
+
+macOS 27.3 and 27.3.1 kill a plain copy of `/bin/echo` at start (rc 137). The test planted such copies, so its control
+(sandbox off) failed. Proved the same day outside our code on m2 (27.3.1), m4 (27.3.1) and m5 (27.3): the copy gives rc
+137; the same copy after `codesign -f -s -` runs. The m4 passed on 2026-12-17 and got 27.3.1 on 2026-12-22, after which
+the push gate of a new branch failed. The test now signs its planted copies and checks that they run. All 7 tests pass
+under bash 5 and 3.2; with the sandbox off for one check, G9 fails. Not yet seen in the nightly run on m5.
+Production code copies no system program (grep of `bin` and `scripts`, 2026-12-23). Still open from the five: tests 3 and 4.

@@ -4,6 +4,13 @@
 .DEFAULT_GOAL := help
 
 .PHONY: lint-python component-inventory component-inventory-push docs-regen docs-check
+.PHONY: vcluster-up vcluster-down
+
+vcluster-up: ## Create the disposable throwaway vCluster
+	./scripts/k3d-manager vcluster_up
+
+vcluster-down: ## Remove the disposable throwaway vCluster
+	./scripts/k3d-manager vcluster_down
 
 docs-regen:
 	python3 scripts/docs-regen.py
@@ -52,6 +59,7 @@ K3DM_MANAGER_BIN ?= ./scripts/k3d-manager
 .PHONY: promote hub-promote hub-deploy hub-rollback hub-promote-status install-repo-sync uninstall-repo-sync install-dispatch-stall-watch uninstall-dispatch-stall-watch install-power-watch uninstall-power-watch install-dispatch-metrics uninstall-dispatch-metrics
 .PHONY: e2e-sandbox-provision-preview
 .PHONY: vuln-scan-report
+.PHONY: process-size process-size-post install-process-size uninstall-process-size
 
 .PHONY: argocd-upgrade
 argocd-upgrade:
@@ -205,7 +213,7 @@ install-test-metrics:
 	fi
 
 .PHONY: install-web-console-sshd uninstall-web-console-sshd revoke-web-console-sshd web-console-sshd-check install-web-console-totp uninstall-web-console-totp web-console-totp-enroll web-console-totp-rotate web-console-totp-status
-.PHONY: check-hidden-text check-agent-docs fast-gate up hub-up hub-restore hub-recover argocd-admin-resync down refresh fleet-render fleet-validate fleet-plan fleet-up cleanup-stale-sandbox cleanup-stale-clusters cleanup-stale-registration cleanup-stale-resources status status-full status-json status-public preflight creds chrome-cdp chrome-cdp-stop acg-watch acg-watch-stop acg-watch-check acg-restart acg-recover argocd-registration sync-apps sync-branch sync-main ssm provision install-sudoers setup-worker deploy-worker gh-secret gh-secret-sync-relay cloudflared-backup cloudflared-config alertmanager-secret alertmanager-config restore-google-app-password argocd-hermes-token hermes-approvals-kv hermes-drain-token hermes-approvers hermes-approvals-setup signing-restore backup restore test test-bin test-host test-python-unit test-pytest test-alertmanager-behaviour check-doc-links check-release-milestones validate-manifests index-docs embed-cache-backup embed-cache-seed embed-cache-stats embed-cache-prune embed-cache-restore find-similar-docs check-repo-root check-agent-page agent-page-preview agent-page-publish test-python test-all test-metrics e2e e2e-sandbox e2e-sandbox-provision help observability platform-ops observability-acg observability-status monitoring-pause monitoring-resume vuln-scan trivy-scan-report app-cve-scan show-service-passwords shopping-cart-credential-drift update-webhook-slack update-webhook-slack-roles update-webhook-slack-secret webhook-log-level job-log harvest-job-failures restart-webhook restart-cloud-bridge install-vault-port-forward uninstall-vault-port-forward install-prometheus-port-forward uninstall-prometheus-port-forward install-hub-pushgateway-port-forward uninstall-hub-pushgateway-port-forward install-hub-loki-port-forward uninstall-hub-loki-port-forward dispatch-logs install-node-health-watch uninstall-node-health-watch install-sandbox-reaper uninstall-sandbox-reaper init-cloud-requests install-cloud-bridge uninstall-cloud-bridge clean-tmp e2e-remote e2e-runner-health e2e-replay e2e-republish e2e-runner-unlock refresh-registration vault-dr-shards-save vault-dr-shards-export vault-dr-shards-import hub-data-export dr-drill dr-drill-publish
+.PHONY: check-hidden-text check-agent-docs check-secret-argv fast-gate up hub-up hub-restore hub-recover argocd-admin-resync down refresh fleet-render fleet-validate fleet-plan fleet-up cleanup-stale-sandbox cleanup-stale-clusters cleanup-stale-registration cleanup-stale-resources status status-full status-json status-public preflight creds chrome-cdp chrome-cdp-stop acg-watch acg-watch-stop acg-watch-check acg-restart acg-recover argocd-registration sync-apps sync-branch sync-main ssm provision install-sudoers setup-worker deploy-worker gh-secret gh-secret-sync-relay cloudflared-backup cloudflared-config alertmanager-secret alertmanager-config restore-google-app-password argocd-hermes-token hermes-approvals-kv hermes-drain-token hermes-approvers hermes-approvals-setup signing-restore backup restore test test-bin test-host test-python-unit test-pytest test-alertmanager-behaviour check-doc-links check-release-milestones validate-manifests index-docs embed-cache-backup embed-cache-seed embed-cache-stats embed-cache-prune embed-cache-restore find-similar-docs check-repo-root check-agent-page agent-page-preview agent-page-publish test-python test-all test-metrics e2e e2e-sandbox e2e-sandbox-provision help observability platform-ops observability-acg observability-status monitoring-pause monitoring-resume vuln-scan trivy-scan-report app-cve-scan show-service-passwords shopping-cart-credential-drift update-webhook-slack update-webhook-slack-roles update-webhook-slack-secret webhook-log-level job-log harvest-job-failures restart-webhook restart-cloud-bridge install-vault-port-forward uninstall-vault-port-forward install-prometheus-port-forward uninstall-prometheus-port-forward install-hub-pushgateway-port-forward uninstall-hub-pushgateway-port-forward install-hub-loki-port-forward uninstall-hub-loki-port-forward dispatch-logs install-node-health-watch uninstall-node-health-watch install-sandbox-reaper uninstall-sandbox-reaper init-cloud-requests install-cloud-bridge uninstall-cloud-bridge clean-tmp e2e-remote e2e-runner-health e2e-replay e2e-republish e2e-runner-unlock refresh-registration vault-dr-shards-save vault-dr-shards-export vault-dr-shards-import hub-data-export dr-drill dr-drill-publish
 .PHONY: test-operator-acceptance test-operator-acceptance-live
 
 ## Export Hub Vault PKI root CA and trust it in macOS System Keychain (local GUI session required)
@@ -645,7 +653,31 @@ codex-release-merged:
 
 ## Export Codex dispatch metrics (DRY_RUN=1 prints without pushing)
 dispatch-metrics:
-	@bin/k3dm-dispatch-metrics $(if $(filter 1,$(DRY_RUN)),--dry-run,)
+	@bin/k3dm-dispatch-metrics $(if $(filter 1,$(DRY_RUN)),--dry-run,) --agy-usage-cmd "$(if $(filter 1,$(DRY_RUN)),$${K3DM_AGY_USAGE_CMD:-},$${K3DM_AGY_USAGE_CMD-agy})"
+
+ifneq ($(filter process-size process-size-post,$(MAKECMDGOALS)),)
+export MONTH
+endif
+process-size:
+	@if [ -n "$$MONTH" ]; then bin/k3dm-process-size --month "$$MONTH"; else bin/k3dm-process-size; fi
+process-size-post:
+	@if [ -n "$$MONTH" ]; then bin/k3dm-process-size --post --month "$$MONTH"; else bin/k3dm-process-size --post; fi
+install-process-size:
+	@mkdir -p "$(HOME)/Library/LaunchAgents" "$(HOME)/Library/Logs"
+	@sed -e "s|{{K3DM_REPO_ROOT}}|$$(pwd)|g" -e "s|{{HOME}}|$(HOME)|g" scripts/etc/launchd/com.k3d-manager.process-size.plist.tmpl > "$(HOME)/Library/LaunchAgents/com.k3d-manager.process-size.plist" || { echo "install-process-size: FAILED to write plist" >&2; exit 1; }
+	@if [ "$(K3DM_AGENT_LOAD)" = 0 ]; then \
+	  echo "install-process-size: plist written, agent not loaded (K3DM_AGENT_LOAD=0)"; \
+	else \
+	  launchctl bootout "gui/$$(id -u)/com.k3d-manager.process-size" 2>/dev/null || true; \
+	  if launchctl bootstrap "gui/$$(id -u)" "$(HOME)/Library/LaunchAgents/com.k3d-manager.process-size.plist"; then \
+	    echo "install-process-size: OK, com.k3d-manager.process-size loaded (monthly 09:00); log: $(HOME)/Library/Logs/k3dm-process-size.log"; \
+	  else \
+	    echo "install-process-size: FAILED, launchctl bootstrap did not load the agent" >&2; exit 1; \
+	  fi; \
+	fi
+uninstall-process-size:
+	@if [ "$(K3DM_AGENT_LOAD)" != 0 ]; then launchctl bootout "gui/$$(id -u)/com.k3d-manager.process-size" 2>/dev/null || true; fi
+	@rm -f "$(HOME)/Library/LaunchAgents/com.k3d-manager.process-size.plist"
 
 ## Show Claude coordinator activity from local transcript usage
 .PHONY: coord-activity
@@ -1083,7 +1115,7 @@ deploy-worker:
 	_code=$$(curl -sS -o /dev/null -w '%{http_code}' \
 	  -X POST 'https://k3dm-slack-relay.k3dm.workers.dev' \
 	  -H "X-Slack-Request-Timestamp: $$_ts" \
-	  -H "X-Slack-Signature: $$_sig" \
+	  -H @<(printf 'X-Slack-Signature: %s\n' "$$_sig") \
 	  --data "$$_body" 2>/dev/null || true) && \
 	[ "$$_code" = "200" ]
 
@@ -1297,7 +1329,8 @@ shopping-cart-credential-drift:
 ## Each value resolves from env, then Keychain, then an interactive prompt. Runs
 ## non-interactively when ALERTMANAGER_GMAIL_FROM and ALERTMANAGER_SMS_GATEWAY are set.
 alertmanager-secret:
-	@_tok=$$(kubectl get secret vault-root -n secrets --context k3d-k3d-cluster \
+	@. scripts/lib/keychain_write.sh; \
+	_tok=$$(kubectl get secret vault-root -n secrets --context k3d-k3d-cluster \
 	  -o jsonpath='{.data.root_token}' 2>/dev/null | base64 -d); \
 	[ -n "$$_tok" ] || { echo "[alertmanager-secret] ERROR: cannot read Hub Vault root token" >&2; exit 1; }; \
 	_gmail="$${ALERTMANAGER_GMAIL_FROM:-}"; \
@@ -1328,11 +1361,11 @@ alertmanager-secret:
 	VAULT_TOKEN="$$_tok" GMAIL_FROM="$$_gmail" GMAIL_PW="$$_pw" SMS_GW="$$_sms" python3 -c 'import json,os,urllib.request as u; a="http://127.0.0.1:18200/v1/secret/data/k3d-manager/alertmanager"; h={"X-Vault-Token":os.environ["VAULT_TOKEN"],"Content-Type":"application/json"}; p={"data":{"gmail_from":os.environ["GMAIL_FROM"],"gmail_app_pw":os.environ["GMAIL_PW"],"sms_gateway":os.environ["SMS_GW"]}}; u.urlopen(u.Request(a,data=json.dumps(p).encode(),headers=h,method="POST"))' || \
 	  { echo "[alertmanager-secret] ERROR: Vault write failed (is the Vault port-forward on 127.0.0.1:18200 up?)" >&2; exit 1; }; \
 	echo "[alertmanager-secret] Credentials stored in Vault"; \
-	security add-generic-password -U -a "$$USER" -s k3dm-alertmanager-gmail-from -w "$$_gmail" 2>/dev/null && \
+	_keychain_write k3dm-alertmanager-gmail-from "$$USER" "$$_gmail" 2>/dev/null && \
 	  echo "[alertmanager-secret] gmail_from backed up to Keychain"; \
-	security add-generic-password -U -a "$$USER" -s k3dm-alertmanager-sms-gateway -w "$$_sms" 2>/dev/null && \
+	_keychain_write k3dm-alertmanager-sms-gateway "$$USER" "$$_sms" 2>/dev/null && \
 	  echo "[alertmanager-secret] sms_gateway backed up to Keychain"; \
-	security add-generic-password -U -a "$$USER" -s k3dm-alertmanager-gmail-app-password -w "$$_pw" 2>/dev/null && \
+	_keychain_write k3dm-alertmanager-gmail-app-password "$$USER" "$$_pw" 2>/dev/null && \
 	  echo "[alertmanager-secret] gmail_app_pw backed up to Keychain"
 
 ## Restore the Alertmanager Gmail App Password from Keychain into Vault, then rebuild the Alertmanager Secret
@@ -1397,7 +1430,8 @@ signing-restore:
 ## then the argocd-initial-admin-secret Secret. Override the endpoint with ARGOCD_HOST.
 ## Never prints the token or either password.
 argocd-hermes-token:
-	@[ -t 0 ] || { \
+	@. scripts/lib/keychain_write.sh; \
+	[ -t 0 ] || { \
 	  echo "[argocd-hermes-token] ERROR: refusing to run without a terminal." >&2; \
 	  echo "[argocd-hermes-token] This target mints a credential; it must not run unattended." >&2; \
 	  exit 1; \
@@ -1432,7 +1466,7 @@ argocd-hermes-token:
 	  exit 1; \
 	}; \
 	[ -n "$$_tok" ] || { echo "[argocd-hermes-token] ERROR: minted an empty token; refusing to store it" >&2; exit 1; }; \
-	security add-generic-password -U -a k3dm -s k3dm-hermes-argocd-token -w "$$_tok" || { \
+	_keychain_write k3dm-hermes-argocd-token k3dm "$$_tok" || { \
 	  echo "[argocd-hermes-token] ERROR: Keychain write failed (locked? run: security unlock-keychain)" >&2; \
 	  exit 1; \
 	}; \
@@ -1787,6 +1821,9 @@ check-spec-intent:
 check-agent-docs:
 	@./bin/k3dm-check-agent-docs
 
+check-secret-argv:
+	@python3 scripts/check-secret-argv.py
+
 check-agent-page:
 	@./bin/k3dm-agent-page check
 
@@ -1798,6 +1835,7 @@ agent-page-publish:
 	@./bin/k3dm-agent-page publish --tag "$(TAG)" --approved "$(HASH)"
 
 test-pytest: check-agent-docs
+test-pytest: check-secret-argv
 test-pytest:
 	@set -euo pipefail; \
 	 if [ -n "$${PYTEST:-}" ]; then set -- $$PYTEST; \

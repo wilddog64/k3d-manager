@@ -6,7 +6,7 @@
 **Should have been caught by:** offline test (the MIS fixture was captured after the close, when `z` always holds a price)
 **Introducing change reviewed:** yes (Argon, PR #1)
 **Prior art:** not run (Pass 1 exact slug: no match; Pass 2 unavailable, embeddings credential not readable from this session)
-**Fix spec:** [`docs/plans/tw-stock-demo-v0.0.3-live-price-between-trades.md`](../../plans/tw-stock-demo-v0.0.3-live-price-between-trades.md)
+**Fix spec:** `docs/plans/tw-stock-demo-v0.0.3-live-price-between-trades.md` (tw-stock-demo repository, `docs/plans/tw-stock-demo-v0.0.3-live-price-between-trades.md`)
 
 ## What happened
 

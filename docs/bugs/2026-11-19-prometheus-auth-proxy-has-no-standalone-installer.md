@@ -2,8 +2,8 @@
 
 **Status:** OPEN — captured 2026-11-19
 **Priority:** P2 — the agent keeps running on its existing plist; a reinstall is only possible through `deploy_observability` (triage 2026-11-25: was P3; Argon P2, Claude agreed)
-**Triage:** patch → v1.50.1 — operator, 2026-12-13 ("yes"); was v1.47.1, not fixed there
-**Branch:** `k3d-manager-v1.50.1`
+**Triage:** carry → v1.51.1 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next") (was v1.52.0; bug batches go in a patch release, operator, 2026-12-23)
+**Branch:** `k3d-manager-v1.51.1`
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown

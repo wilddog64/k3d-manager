@@ -1,7 +1,10 @@
 # The repo's Tailscale policy file lacks the live `tag:kgi` rules; pasting it back would cut kgi-vm off
 
-**Status:** OPEN — captured, not triaged
-**Priority:** P3 (proposed; Neon classifies)
+**Status:** OPEN — captured; triaged 2026-12-20 (carry → v1.52.0)
+**Priority:** P2 (Neon classified P2 on 2026-12-20, higher than the P3 proposed; the higher stands until the operator decides)
+**Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — differs from P3: "Following the break-glass howto would cut off kgi-vm access; workaround is merging live rules manually."
+**Triage:** carry → v1.51.1 — Neon classified P2 and the higher priority stands until the operator decides (groom 2026-12-20, debt release) (was v1.52.0; bug batches go in a patch release, operator, 2026-12-23)
+**Branch:** `k3d-manager-v1.51.1`
 **Introduced by:** pre-existing (`tag:kgi` rules added in the admin console for tw-stock-demo v0.0.21 child A, 2026-12-09; `docs/howto/tailscale/policy.hujson` from v1.46.0 plan 7a, `77d4e814`, never updated)
 **Should have been caught by:** unknown
 **Introducing change reviewed:** unknown

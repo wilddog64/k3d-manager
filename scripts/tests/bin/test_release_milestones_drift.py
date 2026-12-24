@@ -89,6 +89,10 @@ def _fixture_repo(tmp_path):
     shutil.copy2(ROOT / ".githooks/pre-commit", root / ".githooks/pre-commit")
     shutil.copy2(ROOT / "scripts/check-hidden-text.py", root / "scripts/check-hidden-text.py")
     shutil.copy2(ROOT / "scripts/lib/hidden_text.py", root / "scripts/lib/hidden_text.py")
+    shutil.copy2(ROOT / "scripts/check-secret-argv.py", (root / "scripts") / "check-secret-argv.py")
+    shutil.copy2(ROOT / "scripts/lib/secret_argv.py", (root / "scripts") / "lib/secret_argv.py")
+    ((root / "scripts") / "etc/agent").mkdir(parents=True)
+    ((root / "scripts") / "etc/agent/secret-argv-allowlist").write_text("")
     shutil.copy2(ROOT / "scripts/lib/roadmap_plans.py", root / "scripts/lib/roadmap_plans.py")
     shutil.copy2(ROOT / "Makefile", root / "Makefile")
     (root / "scripts/lib/system.sh").write_text("")
@@ -111,6 +115,7 @@ def _fixture_repo(tmp_path):
     commit = git("commit-tree", tree, input_text="fixture\n")
     git("update-ref", "refs/heads/k3d-manager-v1.0.1", commit)
     git("update-ref", "refs/tags/v1.0.0", commit)
+    git("add", "scripts/etc/agent/secret-argv-allowlist")
     def stage(path):
         blob = git("hash-object", "-w", "--", path)
         git("update-index", "--add", "--cacheinfo", f"100644,{blob},{path}")

@@ -7,7 +7,7 @@ setup() {
 }
 
 @test "stock-demo ApplicationSet is pinned, hub scoped, and preserves resources" {
-  local appset="${BATS_TEST_DIRNAME}/../../etc/argocd/applicationsets/tw-stock-demo.yaml"
+  local appset="${BATS_TEST_DIRNAME}/../../etc/argocd/disabled/tw-stock-demo.yaml"
   run grep -E 'targetRevision:[[:space:]]*[0-9a-f]{40}([[:space:]]+#.*)?$' "$appset"
   [ "$status" -eq 0 ]
   run grep -F "targetRevision: '\${K3D_MANAGER_BRANCH}'" "$appset"
@@ -228,15 +228,39 @@ setup() {
   [ ! -s "$calls_file" ]
 }
 
-@test "bootstrap seeds stock-demo after vectordb and before the AppProject" {
+@test "bootstrap does not seed stock-demo and still seeds vectordb before the AppProject" {
   local argocd="${BATS_TEST_DIRNAME}/../../plugins/argocd.sh"
-  local seed_v seed_s project
+  local seed_v project
   seed_v=$(grep -nF '_argocd_seed_vectordb_postgres || _warn' "$argocd" | tail -1 | cut -d: -f1)
-  seed_s=$(grep -nF '_argocd_seed_stock_demo_postgres || _warn' "$argocd" | tail -1 | cut -d: -f1)
   project=$(grep -nE '^[[:space:]]*_argocd_deploy_appproject$' "$argocd" | tail -1 | cut -d: -f1)
-  [ "$seed_v" -lt "$seed_s" ]
-  [ "$seed_s" -lt "$project" ]
+  [ -n "$seed_v" ]
+  [ "$seed_v" -lt "$project" ]
+  run grep -qF '_argocd_seed_stock_demo_postgres' <(sed -n '/^function deploy_argocd_bootstrap()/,/^}/p' "$argocd")
+  [ "$status" -eq 1 ]
   [ "$(grep -n '^function deploy_tw_stock_demo_prereqs()' "$argocd" | cut -d: -f1)" -lt "$(grep -n '^function deploy_argocd_bootstrap()' "$argocd" | cut -d: -f1)" ]
+}
+
+@test "no ApplicationSet that bootstrap applies installs stock-demo" {
+  local dir="${BATS_TEST_DIRNAME}/../../etc/argocd/applicationsets"
+  local disabled="${BATS_TEST_DIRNAME}/../../etc/argocd/disabled/tw-stock-demo.yaml"
+  local scratch="${BATS_TEST_TMPDIR}/appsets-positive-control"
+  local count=0 file
+  refuses_stock_demo() {
+    local candidate
+    for candidate in "$1"/*.yaml; do
+      [ -f "$candidate" ] || continue
+      if grep -q 'stock-demo' "$candidate"; then return 1; fi
+    done
+    return 0
+  }
+  for file in "$dir"/*.yaml; do [ -f "$file" ] && count=$((count + 1)); done
+  [ "$count" -gt 0 ]
+  refuses_stock_demo "$dir"
+  mkdir -p "$scratch"
+  cp "$dir"/*.yaml "$scratch/"
+  cp "$disabled" "$scratch/tw-stock-demo.yaml"
+  run refuses_stock_demo "$scratch"
+  [ "$status" -ne 0 ]
 }
 
 @test "stock-demo manifests contain no Secret, literal password, or default namespace" {

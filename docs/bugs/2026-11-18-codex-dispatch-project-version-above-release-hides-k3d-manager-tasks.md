@@ -1,6 +1,6 @@
 # A project version directory above the k3d-manager release hides every k3d-manager task from `status` and `stalled`
 
-**Status:** OPEN — captured 2026-11-18 from Fable's blind diff review of PR #163 (v1.44.2), verified by Claude
+**Status:** LANDED — `254f6ccb` (v1.51.1, batch 4a); was: OPEN — captured 2026-11-18 from Fable's blind diff review of PR #163 (v1.44.2), verified by Claude
 **Priority:** P3 — latent; dirused versions are v0.0.x
 **Triage:** patch → v1.50.2 — operator, 2026-12-13 ("yes"); was v1.47.1, not fixed there
 **Branch:** `k3d-manager-v1.50.2`
@@ -8,7 +8,7 @@
 **Should have been caught by:** spec
 **Introducing change reviewed:** yes (Argon, missed)
 **Classified:** P3 by gemini-4-argon-medium, 2026-11-22 (Latent version-sorting defect where a project version higher than k3d-manager's release hides k3d-manager tasks in `status` and `stalled`.)
-**Waiting on:** dispatch — since 2026-11-25
+**Waiting on:** live check — since 2026-12-23
 **Prior art:** docs/bugs/2026-11-18-dispatch-stall-scan-skips-project-version-dirs.md — read; same helper, opposite direction (that one hides project tasks). `make find-similar-docs` not run (vector store unreachable).
 **Filed:** 2026-11-18
 

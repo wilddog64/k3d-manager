@@ -98,6 +98,29 @@ _wait_for_watcher() {
   [ "$(wc -l < "$K3DM_WORKTREE_ROOT/ledger.jsonl" | tr -d ' ')" = 1 ]
 }
 
+@test "T6: an unsent notice in a lower version folder is sent once" {
+  local lower_run="$K3DM_WORKTREE_ROOT/v0.5.0/lower.run" lower_tree="$K3DM_WORKTREE_ROOT/v0.5.0/lower" notice_dir="$BATS_TEST_TMPDIR/lower-notice"
+  mkdir -p "$lower_run" "$lower_tree"
+  [ -d "$K3DM_WORKTREE_ROOT/v1.0.0" ]
+  cat >"$K3DM_STALL_DISPATCH_BIN" <<'STUB'
+#!/usr/bin/env bash
+exit 0
+STUB
+  chmod +x "$K3DM_STALL_DISPATCH_BIN"
+  printf '%s\n' "$notice_dir" >"$lower_run/stall-handled-987-654"
+  mkdir -p "$notice_dir"
+  printf 'lower notice\n' >"$notice_dir/notice.txt"
+  [[ "$HOME" == "$BATS_TEST_TMPDIR/"* && "$K3DM_WORKTREE_ROOT" == "$BATS_TEST_TMPDIR/"* ]]
+  run "${K3DM_TEST_WATCH_BIN:-$REPO/bin/k3dm-dispatch-stall-watch}"
+  [ "$status" -eq 0 ]
+  [ "$(cat "$TEST_NOTICES")" = 'lower notice' ]
+  [ -f "$notice_dir/notified" ]
+  run "${K3DM_TEST_WATCH_BIN:-$REPO/bin/k3dm-dispatch-stall-watch}"
+  [ "$status" -eq 0 ]
+  [ "$(cat "$TEST_NOTICES")" = 'lower notice' ]
+  [ -f "$notice_dir/notified" ]
+}
+
 @test "baseline keeps its time until the sampled count changes" {
   printf 'agy\n' > "$TEST_RUN/agent"
   printf '4\n' > "$BATS_TEST_TMPDIR/count"

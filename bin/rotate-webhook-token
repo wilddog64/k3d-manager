@@ -20,7 +20,8 @@ printf '%s' "${NEW_TOKEN}" | \
   || _err "Failed to push WEBHOOK_TOKEN to Cloudflare — Keychain and webhook unchanged"
 
 _log "Updating Keychain entry k3dm-webhook-token..."
-security add-generic-password -U -s k3dm-webhook-token -a k3dm -w "${NEW_TOKEN}" \
+. "${REPO_ROOT}/scripts/lib/keychain_write.sh"
+_keychain_write k3dm-webhook-token k3dm "${NEW_TOKEN}" \
   || _err "Failed to update Keychain — Cloudflare already has new token; re-run to resync"
 
 _log "Restarting webhook daemon..."
@@ -30,7 +31,7 @@ make -C "${REPO_ROOT}" restart-webhook \
 _log "Verifying new token works end-to-end via public URL..."
 sleep 2
 HTTP_CODE="$(curl -s -o /dev/null -w "%{http_code}" \
-  -H "Authorization: Bearer ${NEW_TOKEN}" \
+  -H @<(printf 'Authorization: Bearer %s\n' "${NEW_TOKEN}") \
   "https://webhook.3ai-talk.org/api/v1/status" 2>/dev/null)"
 if [[ "${HTTP_CODE}" != "200" && "${HTTP_CODE}" != "404" ]]; then
   _err "End-to-end token verification failed (HTTP ${HTTP_CODE}) — Cloudflare Worker and webhook may be out of sync; re-run rotate-webhook-token to resync"

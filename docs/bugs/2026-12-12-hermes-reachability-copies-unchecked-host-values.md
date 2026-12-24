@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured, triaged 2026-12-13
 **Priority:** P3 (proposed; Neon classifies)
+**Classified:** P3 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Input-validation hygiene on a tracked repo config file; no external attacker controls the values."
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown

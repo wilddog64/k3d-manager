@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured, not triaged
 **Priority:** P3 (Neon 2026-12-05; was: P3 (proposed; Neon classifies))
+**Classified:** P3 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Misleading status label while CI is in progress, but running CI does not block operator action."
 **Triage:** deferred to the P3 backlog, batched by file at a later groom — operator, 2026-12-05 ("approved"; Neon classification docs/reviews/2026-12-05-v149-bug-triage-neon-classification.md)
 **Branch:** unplaced (P3 backlog)
 **Introduced by:** c33c69c6 (v1.48.0 plan 4, operator waiting queue)

@@ -22,7 +22,9 @@ _keychain_get() {
 }
 
 _keychain_set() {
-  security add-generic-password -U -s "${1}" -a k3dm -w "${2}"
+  # shellcheck source=scripts/lib/keychain_write.sh
+  source "${SCRIPT_DIR}/../scripts/lib/keychain_write.sh"
+  _keychain_write "${1}" k3dm "${2}"
 }
 
 _github_secret_exists() {
@@ -116,7 +118,7 @@ PY
     curl -sS -o /tmp/k3dm-worker-smoke.out -w '%{http_code}' \
       -X POST 'https://k3dm-slack-relay.k3dm.workers.dev' \
       -H "X-Slack-Request-Timestamp: ${_ts}" \
-      -H "X-Slack-Signature: ${_sig}" \
+      -H @<(printf 'X-Slack-Signature: %s\n' "${_sig}") \
       --data "${_body}" \
       2>/dev/null || true
   )"

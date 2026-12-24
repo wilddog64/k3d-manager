@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured, triaged 2026-12-13
 **Priority:** P3 (proposed; Neon classifies) — redundant alerting: the data repo's drill-freshness workflow is an independent backstop and did report both stale periods
+**Classified:** P3 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Redundant alert gap on Pushgateway restart; independent GitHub freshness workflow still catches stale drills."
 **Introduced by:** `edfc9a5c` (v1.43.0, `dr.alerts` rule group)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown

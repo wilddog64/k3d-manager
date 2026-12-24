@@ -1,5 +1,7 @@
 # Public Functions Reference
 
+The pre-commit secret argument check is documented in [the secret arguments guide](../howto/secret-arguments-check.md).
+
 All functions callable via `./scripts/k3d-manager <function> [args]`.
 
 Use `-h` or `--help` with any function for a brief usage message:
@@ -133,6 +135,8 @@ Use `-h` or `--help` with any function for a brief usage message:
 | `vcluster_destroy` | `scripts/plugins/vcluster.sh` | Delete a vCluster and remove its kubeconfig file |
 | `vcluster_use` | `scripts/plugins/vcluster.sh` | Merge vCluster kubeconfig into `~/.kube/config` and switch active context |
 | `vcluster_list` | `scripts/plugins/vcluster.sh` | List all vClusters in the active namespace |
+| `vcluster_up` | `scripts/plugins/vcluster.sh` | Create or verify the isolated `throwaway-vc` k3d host cluster and vCluster without changing `~/.kube/config`; network policies inside the vCluster are enforced. Run `make vcluster-down` before upgrading a cluster created before this change (`make vcluster-up`) |
+| `vcluster_down` | `scripts/plugins/vcluster.sh` | Remove only the isolated `throwaway-vc` host cluster and its kubeconfigs (`make vcluster-down`) |
 | `e2e_verify_vcluster` | `scripts/plugins/e2e.sh` | Tier 1 e2e: stand up the shopping-cart substrate in a throwaway vCluster, run the Playwright api+flows suite as an in-cluster Job, write an exit-code-faithful JSON summary, and tear the vCluster down on success or failure. Optional arg = candidate image ref for the service under test |
 | `e2e_verify_sandbox` | `scripts/plugins/e2e.sh` | Tier 2 e2e: run the Stripe Playwright flow in a self-contained ACG `ubuntu-k3s` sandbox with disposable in-sandbox ArgoCD, deploy-time substrate overrides, `tier=sandbox`/`project=stripe` reporting, and no hub registration or teardown |
 | `e2e_prune_images` | `scripts/plugins/e2e.sh` | Prune local Docker images older than `--days N` (default `E2E_IMAGE_PRUNE_DAYS` or 30) that are not part of the E2E working set. **Dry run by default** — `--apply` is required to remove anything. Never removes an image the `scripts/etc/e2e` substrate pulls, the test-runner image, an image backing any container, or a `repo:tag` matching `E2E_IMAGE_PRUNE_KEEP`; uses `docker image rm` without `-f` so a still-referenced image is skipped, and leaves dangling images to `docker image prune` |

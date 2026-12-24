@@ -2,6 +2,7 @@
 
 **Status:** OPEN
 **Priority:** P3 (docs; workaround: browse from a user-owned device, or the Cloudflare link from child G)
+**Classified:** P3 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Documentation gap on tagged-device Tailscale identity; untagged devices and Cloudflare link work."
 **Introduced by:** pre-existing (README tailnet-policy step since child A; tag:k3dm-mac from k3d-manager v1.46.0 break-glass policy)
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown

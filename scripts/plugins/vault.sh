@@ -1171,8 +1171,8 @@ function _vault_seed_hub_copy_key() {
     _missing=$((_missing + 1))
     return 2
   fi
-  if ! curl -sf -X POST --config "${_dst_hdr}" -H "Content-Type: application/json" \
-    -d "{\"data\":${_json}}" "http://localhost:${_dst_port}/v1/secret/data/${_key}" >/dev/null; then
+  if ! printf '{"data":%s}' "${_json}" | curl -sf -X POST --config "${_dst_hdr}" -H "Content-Type: application/json" \
+    --data-binary @- "http://localhost:${_dst_port}/v1/secret/data/${_key}" >/dev/null; then
     _err "[vault] failed writing '${_key}' to target Vault on ${_app_ctx}"
     return 1
   fi
@@ -1180,7 +1180,9 @@ function _vault_seed_hub_copy_key() {
     _secret_store_data "${SEED_KEYCHAIN_SERVICE:-k3d-manager-app-cluster-secrets}" "${_key}" "${_json}" >/dev/null 2>&1 \
       || _warn "[vault] keyring backup failed for '${_key}' (continuing)"
   fi
-  _k8s_args+=("--from-literal=${_key//\//__}=${_json}")
+  local _entry
+  _entry=$(printf '%s' "${_json}" | _k8s_secret_entry "${_key//\//__}") || return 1
+  _k8s_data+="${_entry}"$'\n'
 }
 
 function vault_seed_hub_into_context() {
@@ -1247,7 +1249,7 @@ function vault_seed_hub_into_context() {
     github/pat
   )
 
-  local _k8s_args=()
+  local _k8s_data=""
   local _key _key_rc _json _missing=0
   for _key in "${_keys[@]}"; do
     if _vault_seed_hub_copy_key "${_key}"; then :
@@ -1260,11 +1262,10 @@ function vault_seed_hub_into_context() {
   # native in-cluster disaster-recovery copy
   _kubectl create namespace "${SEED_K8S_BACKUP_NS:-secrets}" --context "${_app_ctx}" \
     --dry-run=client -o yaml | _kubectl apply --context "${_app_ctx}" -f - >/dev/null 2>&1 || true
-  if (( ${#_k8s_args[@]} > 0 )); then
-    _kubectl create secret generic "${SEED_K8S_BACKUP_NAME:-vault-seed-backup}" \
-      -n "${SEED_K8S_BACKUP_NS:-secrets}" --context "${_app_ctx}" \
-      "${_k8s_args[@]}" \
-      --dry-run=client -o yaml | _kubectl apply --context "${_app_ctx}" -f - >/dev/null
+  if [[ -n "${_k8s_data}" ]]; then
+    local _manifest
+    _manifest=$(printf '%s' "${_k8s_data}" | _k8s_secret_manifest "${SEED_K8S_BACKUP_NAME:-vault-seed-backup}" "${SEED_K8S_BACKUP_NS:-secrets}") || return 1
+    printf '%s' "${_manifest}" | _kubectl apply --context "${_app_ctx}" -f - >/dev/null || return 1
   fi
 
   if (( _missing > 0 )); then
@@ -1874,7 +1875,7 @@ function _vault_login() {
       _err "[vault] root token secret vault-root missing in ${ns}"
    fi
 
-  token=$(_no_trace bash -c 'printf %s "$1" | base64 -d 2>/dev/null' _ "$token_b64")
+  token=$( ( set +x; printf '%s' "$token_b64" | base64 -d 2>/dev/null ) )
   if [[ -z "$token" ]]; then
      _err "[vault] unable to decode root token from secret vault-root"
   fi
@@ -2467,14 +2468,19 @@ function _vault_seed_ldap_service_accounts() {
       password=$(_no_trace bash -c 'openssl rand -base64 24 | tr -d "\n"' 2>/dev/null || true)
       [[ -z "$password" ]] && _err "[vault] failed to generate password for ${full_path}"
 
-      local write_cmd=""
-      if [[ -n "$description" ]]; then
-         printf -v write_cmd 'vault kv put %q %s=%q %s=%q %s=%q description=%q'             "$full_path" "$username_key" "$username" "$password_key" "$password" "$group_key" "$group_cn" "$description"
-      else
-         printf -v write_cmd 'vault kv put %q %s=%q %s=%q %s=%q'             "$full_path" "$username_key" "$username" "$password_key" "$password" "$group_key" "$group_cn"
-      fi
-
-      if ! _no_trace _vault_exec "$ns" "$write_cmd" "$release"; then
+      local _seed_json
+      _seed_json=$(printf '%s' "$password" | jq -Rsc \
+         --arg username_key "$username_key" \
+         --arg username "$username" \
+         --arg password_key "$password_key" \
+         --arg group_key "$group_key" \
+         --arg group_cn "$group_cn" \
+         --arg description "$description" \
+         '. as $password | {($username_key):$username,($password_key):$password,($group_key):$group_cn} + (if $description == "" then {} else {description:$description} end)') || {
+         _err "[vault] failed to seed service account secret at ${full_path}"
+         return 1
+      }
+      if ! printf '%s' "$_seed_json" | _no_trace _vault_exec_stream --stdin "$ns" "$release" -- vault kv put "$full_path" -; then
          _err "[vault] failed to seed service account secret at ${full_path}"
       fi
       _info "[vault] seeded LDAP service account secret ${full_path}"

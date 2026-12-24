@@ -201,6 +201,7 @@ setup() {
         return 0
         ;;
       *"/admin/realms/shopping-cart/clients/abc123"*)
+        [[ "$body" != "@-" ]] || body="$(cat)"
         printf '%s' "$body" > "$put_body"
         return 0
         ;;

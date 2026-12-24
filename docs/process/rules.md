@@ -58,6 +58,13 @@ moved and are not copied here.
   work at a time, and keep only one project in design at a time. Any plan moved into a release names the plan it moves
   out, in the same edit. Why: on 2026-12-13 v1.51.0 held six plans and v1.52.0 seven, from "moved in" notes that
   displaced nothing.
+- **15 or more bugs make a patch release (operator, 2026-12-23: "next time of after grooming, we have more than 15+ bugs
+  then we should created a patch release. that way we won't get into the stituation to rename branch").** At the end of
+  bug triage, Claude counts the bugs that the operator marked to fix (`patch` plus `carry`; `close` does not count).
+  At 15 or more, they all go into the patch release `X.Y.N+1`, and that release comes before the next minor. Its branch
+  `k3d-manager-vX.Y.N+1` is cut from `main`; the branch of the next minor is cut only after the patch release merges.
+  Below 15, `patch` or `carry` stays a decision per bug. Why: on 2026-12-23 the bug batches were on the v1.52.0 branch,
+  so the work moved to a new v1.51.1 branch and the m5 checkout kept the old branch name.
 - **Roadmap plan membership (operator, 2026-12-16).** Each open release has one `**Plans vX.Y.Z (N of 5):**` line in `docs/roadmap.md`; that line is the membership source for the dashboard and drift check. Moving a plan means editing both Plans lines and using `git mv` so its filename prefix matches. Fix specs in open patch releases carry `**Fixes:** docs/bugs/<file>.md` in the header.
 - **Review rounds are capped (operator, 2026-12-13: "approved").** After two failed reviews of one spec, stop. Claude lists
   what is still open, and the operator decides each item (fix now, accept, or a follow-up spec), or Claude splits the
@@ -150,6 +157,11 @@ Promote can also use an approval from the root promote authority (`bin/k3dm-prom
 
 - **Context Management:** Sessions ran in a 200K context window until 2026-11-21, with auto-compaction at about 167K. From 2026-11-21 the window is 1M and `autoCompactWindow` is 400000 as a trial (see `docs/metrics/context-window-experiment.md`); auto-compaction was observed at about 368K on 2026-11-29 (`preTokens` 368544 and 368292, session `d38be8b6`), so the 400K setting applies. The 2026-10-22 trial of `autoCompactWindow: 400000` never applied, because the setting cannot exceed the window; it was set back to 200000 on 2026-11-01. Run a manual `/compact` at a natural break (between tasks, never mid-step) before that point, so it never lands mid-step. The threshold is under measurement: `docs/plans/v1.43.6-claude-context-compaction-metrics.md`.
 
+### One heavy test run at a time on m4
+Hand-run whole-suite `bats`, `cargo test`, `pytest` and mutant loops go through `bin/k3dm-test-lock --`.
+A push or land that may wait 30 minutes runs in the background.
+`K3DM_TEST_LOCK=0` turns the lock off for one gate or land run (operator decision each time).
+
 ## Docs Conventions
 
 <a id="bug-priority-and-escape-origin"></a>
@@ -220,6 +232,36 @@ The whole ladder (spec, worker, gate rerun, pre-fix red, verifier, blind review,
 
 Kept verbatim in `CLAUDE.md` (shared `intent-approval` block).
 
+<a id="standing-approval"></a>
+### Standing approval for small changes
+
+Operator, 2026-12-22: "I think we can auto approvel small changes to remove my burdon?", then "yes" to "Do you approve this standing approval for
+small changes as a rule in the k3d-manager instructions?"
+
+A change is **small** only when all four points hold:
+
+1. It is code, tests or documents in a branch, and one commit can undo it.
+2. It touches no live system: not the hub, Hostinger, the KGI computer or the operator's Macs.
+3. It contains no new choice about access, secrets, money or data loss.
+4. It repairs a recorded bug, or it is a part of an approved plan.
+
+For a small change Claude approves the intents, starts the worker, verifies and lands it without a card. The spec says
+`**Intent approved:** standing approval, YYYY-MM-DD`, and `**Intent approval words:**` names the four points in one line. It never says "operator".
+Everything else stays: spec, Acceptance, red on pre-fix, verification, review, WIP limit.
+
+Claude still asks before:
+
+- a promote, a merge, a release or a change on a live system; a live evidence item keeps its own approval
+- a deletion of data or apps
+- a new row in the approved programs list of security-checks
+- a change to security or secrets
+- a payment, or a message to a different person
+- a new plan, or a large change to an approved plan
+
+Only Claude, as the coordinator, uses this rule. A worker or reviewer agent never approves its own work with it. In doubt, ask.
+Claude puts open questions together in one card when possible. One short report each day lists each change made under this rule
+(`grep -rl "Intent approved:\*\* standing approval" docs`). The operator ends the rule at any time with "stop".
+
 <a id="policy-questions"></a>
 ### Policy questions before the spec is finished
 
@@ -234,6 +276,12 @@ Kept verbatim in `CLAUDE.md` (shared `intent-approval` block).
   is throwaway, the Cloudflare Free plan) shrank the design from an Approve card on every destructive command to three
   command classes. Operator: "this time, we have more interactive than bline approval" and "that's a good pattern we
   should execurise".
+- **Facts on a card show their check (operator, 2026-12-20: "yes").** Every fact on an approval or choice card shows
+  where it was checked (file:line, or the command and its date) or says "not checked". A fact copied from a handoff,
+  a memory or another agent is "not checked" until its source is read again. An approval settles the choice, never
+  the fact. If a fact proves wrong later, correct every doc that repeats it and ask again when the choice depended on
+  it. Precedent: Claude's card named three GitHub bulk readers; `bin/k3dm-dispatch-metrics` makes no GitHub call, and
+  the claim had already reached the roadmap and the handoff.
 
 <a id="contract-readers"></a>
 ### Contract readers and writers

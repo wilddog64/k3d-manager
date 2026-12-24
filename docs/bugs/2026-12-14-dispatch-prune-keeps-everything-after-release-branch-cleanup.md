@@ -2,10 +2,13 @@
 
 **Status:** OPEN — captured 2026-12-14, not triaged
 **Priority:** P2 (proposed by Claude 2026-12-14 ~20:45 PST, was P3: `start` also breaks, see second symptom; workaround: abandon or close the stale row by hand)
+**Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Blocks all new dispatches and breaks prune after release-branch deletion; manual abandon works around it."
+**Triage:** carry → v1.51.1 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next") (was v1.52.0; bug batches go in a patch release, operator, 2026-12-23)
+**Branch:** `k3d-manager-v1.51.1`
 **Introduced by:** pre-existing
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-14
+**Waiting on:** dispatch — since 2026-12-20 (groom: carry → v1.52.0, debt release)
 **Prior art:** `docs/bugs/2026-10-22-codex-dispatch-has-no-prune-for-stale-task-worktrees.md` (by name) — read, different root cause (that one added `prune`; this is its order against post-merge Step 8)
 
 ## Symptom

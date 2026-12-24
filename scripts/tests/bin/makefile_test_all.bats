@@ -56,6 +56,9 @@ exit "${FAKE_CHECK_AGENT_DOCS_RC:-0}"
 EOF
   chmod +x "$FAKE_REPO/bin/k3dm-check-agent-docs"
 
+  # Fake secret argument check in FAKE_REPO
+  printf 'raise SystemExit(0)\n' > "$FAKE_REPO/scripts/check-secret-argv.py"
+
   # Fast fixture tests inside fake_repo
   cat > "$FAKE_REPO/scripts/tests/lib/pass1.bats" <<'EOF'
 @test "pass1" { true; }

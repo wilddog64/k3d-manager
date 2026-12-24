@@ -8,7 +8,7 @@
 **Introducing change reviewed:** unknown
 **Triage:** carry → tw-stock-demo v0.0.5 — operator 2026-12-01 ("agree": follow-up after `tsd-v005b-deeper-backfill` lands, same file `deploy/jobs.yaml`)
 **Branch:** tw-stock-demo `v0.0.5`
-**Fix spec:** [`docs/plans/tw-stock-demo-v0.0.5c-backfill-single-attempt.md`](../../plans/tw-stock-demo-v0.0.5c-backfill-single-attempt.md) (rev 2, intents pending)
+**Fix spec:** `docs/plans/tw-stock-demo-v0.0.5c-backfill-single-attempt.md` (tw-stock-demo repository, `docs/plans/tw-stock-demo-v0.0.5c-backfill-single-attempt.md`) (rev 2, intents pending)
 **Prior art:** exact list of `docs/tw-stock-demo/bugs/` — none on retries or backfill; `make find-similar-docs` not run (vector store unavailable from this session)
 **Found by:** Claude, 2026-12-01, while comparing the stack with Uber's "How Uber Protects Against Retry Storms" (2026-09-17) at the operator's request
 

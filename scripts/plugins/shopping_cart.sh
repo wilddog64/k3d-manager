@@ -296,10 +296,13 @@ function _shopping_cart_store_ghcr_pat_in_vault() {
     return 1
   fi
 
-  _hdr=$(mktemp) && chmod 0600 "${_hdr}"
+  _hdr=$(mktemp "${TMPDIR:-/tmp}/ghcr-pat.XXXXXX") && chmod 0600 "${_hdr}"
   printf 'X-Vault-Token: %s\n' "${_vault_root_token}" > "${_hdr}"
-  _body=$(mktemp) && chmod 0600 "${_body}"
-  jq -n --arg token "${_pat}" '{data: {token: $token}}' > "${_body}"
+  _body=$(mktemp "${TMPDIR:-/tmp}/ghcr-pat.XXXXXX") && chmod 0600 "${_body}"
+  if ! printf '%s' "${_pat}" | jq -Rs '{data: {token: .}}' > "${_body}"; then
+    rm -f "${_hdr}" "${_body}"
+    return 1
+  fi
 
   curl -s -X POST -H "@${_hdr}" --data-binary "@${_body}" \
     "http://localhost:${_vault_local_port}/v1/secret/data/github/pat" >/dev/null || true
@@ -828,10 +831,10 @@ function _vault_kv_put_impl() {
   local _seed_token="${SEED_VAULT_TOKEN:-${_vault_root_token}}"
   local _seed_hdr="" _kv_out="" _kv_code="" _kv_body="" _rc=0
   _seed_hdr=$(_seed_vault_header_file "${_seed_token}") || { printf '[acg-up] could not create temp header file\n' >&2; return 1; }
-  if _kv_out=$(curl -s -w $'\n%{http_code}' -X POST \
+  if _kv_out=$(printf '{"data":%s}' "${_payload}" | curl -s -w $'\n%{http_code}' -X POST \
     --config "${_seed_hdr}" \
     -H "Content-Type: application/json" \
-    -d "{\"data\":${_payload}}" \
+    --data-binary @- \
     "${_seed_addr}/v1/secret/data/${_kv_path}"); then _rc=0; else _rc=$?; _kv_out=$'\n000'; fi
   rm -f "${_seed_hdr}" 2>/dev/null || true
   _kv_code="${_kv_out##*$'\n'}"
@@ -1069,7 +1072,7 @@ function _shopping_cart_seed_group_stripe() {
       _stripe_sk="$(_no_trace security find-generic-password -s k3dm-stripe-sk-test -w 2>/dev/null || true)"
       if [[ -n "${_stripe_sk}" ]]; then
         _info "[acg-up] Restoring payment/stripe api_key from Keychain backup"
-        _src_json=$(jq -cn --arg k "${_stripe_sk}" '{api_key:$k,webhook_secret:"whsec_placeholder"}')
+        _src_json=$(printf '%s' "${_stripe_sk}" | jq -Rsc '{api_key:.,webhook_secret:"whsec_placeholder"}') || return 1
       fi
     fi
     if [[ -n "${_src_json}" ]]; then
@@ -1275,8 +1278,8 @@ function shopping_cart_reconcile_product_catalog() {
   _info "[acg-up] Step 11b/14 — Reconciling PostgreSQL products password with Vault and seeding catalog..."
   # Use _pg_pass_products directly — ESO refreshInterval is 24h so the synced secret may lag
   # behind the Vault write that happened earlier in this run
-  kubectl exec -n shopping-cart-data --context ubuntu-k3s postgresql-products-0 -- \
-    psql -U postgres -c "ALTER USER postgres PASSWORD '${_pg_pass_products}';" >/dev/null 2>&1 \
+  printf "ALTER USER postgres PASSWORD '%s';\n" "${_pg_pass_products}" | kubectl exec -i -n shopping-cart-data --context ubuntu-k3s postgresql-products-0 -- \
+    psql -U postgres -v ON_ERROR_STOP=1 >/dev/null 2>&1 \
     && _info "[acg-up] PostgreSQL products password reconciled with Vault" \
     || _info "[acg-up] WARN: could not reconcile PostgreSQL products password"
 
@@ -1356,8 +1359,8 @@ function shopping_cart_reconcile_order_service() {
     return 0
   fi
 
-  kubectl exec -n shopping-cart-data --context ubuntu-k3s postgresql-orders-0 -- \
-    psql -U postgres -c "ALTER USER postgres PASSWORD '${_pg_pass_orders}';" >/dev/null 2>&1 \
+  printf "ALTER USER postgres PASSWORD '%s';\n" "${_pg_pass_orders}" | kubectl exec -i -n shopping-cart-data --context ubuntu-k3s postgresql-orders-0 -- \
+    psql -U postgres -v ON_ERROR_STOP=1 >/dev/null 2>&1 \
     && _info "[acg-up] PostgreSQL orders password reconciled with Vault" \
     || _info "[acg-up] WARN: could not reconcile PostgreSQL orders password"
 

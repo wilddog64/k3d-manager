@@ -2,10 +2,13 @@
 
 **Status:** OPEN — captured 2026-12-19 from Neon's review of the rollback fix; not seen live; fix not specced
 **Priority:** P2 (proposed) — a hub update could apply platform config from a commit that was not promoted; `hub-deploy` notices only afterwards
+**Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Race on shared `FETCH_HEAD` could apply an unpromoted commit; passing explicit SHA works around it."
+**Triage:** carry → v1.51.1 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next") (was v1.52.0; bug batches go in a patch release, operator, 2026-12-23)
+**Branch:** `k3d-manager-v1.51.1`
 **Introduced by:** unknown
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-19
+**Waiting on:** dispatch — since 2026-12-20 (groom: carry → v1.52.0, debt release)
 **Prior art:** `2026-12-19-hub-rollback-fails-when-fetch-head-is-replaced.md` — same cause, other commands; similarity search unavailable in this session
 
 ## Problem

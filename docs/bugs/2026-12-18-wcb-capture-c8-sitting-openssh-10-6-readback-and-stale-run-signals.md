@@ -2,6 +2,7 @@
 
 **Status:** OPEN — 2026-12-18: items 1, 2 LANDED `d799732e`; items 3, 4a, 6, 7 LANDED `3beb2a3e` and LIVE-VERIFIED in retry 4 (12:38–12:57 PST); items 8 and 9 (`b304861d`) and items 10 and 11 (`636959a9`) LANDED and LIVE-VERIFIED in retry 6 (14:34–14:51 PST: d pass, origin JWT validation shown); only items 4b and 5 stay open (P3)
 **Priority:** P3 (lowered from P1 on 2026-12-20, operator "yes": the urgent items are fixed and proven live, only items 4b and 5 are open; before: item 1 P1, item 2 P2, items 3 and 4 P3)
+**Classified:** P3 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "All blocking c8 issues are fixed and live-verified; only minor error-reporting hygiene remains."
 **Introduced by:** item 1: macOS 27.3 update (OpenSSH_10.6p1), 2026-12-17; items 2 to 4: pre-existing
 **Should have been caught by:** item 1: none (an OS change after the capture the tests stub from); item 2: offline test (fixtures start with an empty root log and an unset root counter)
 **Introducing change reviewed:** unknown

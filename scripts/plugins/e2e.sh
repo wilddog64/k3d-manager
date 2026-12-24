@@ -829,22 +829,26 @@ function _e2e_provision_datastore_secret() {
   redis_password="${E2E_REDIS_PASSWORD:-$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')}"
   rabbitmq_password="${E2E_RABBITMQ_PASSWORD:-$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')}"
   payment_encryption_key="${E2E_PAYMENT_ENCRYPTION_KEY:-$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')}"
-  _e2e_kc "$kubeconfig" create secret generic e2e-datastore-credentials \
-    --from-literal=postgres-password="${postgres_password}" \
-    --from-literal=redis-password="${redis_password}" \
-    --from-literal=rabbitmq-password="${rabbitmq_password}" \
-    --from-literal=payment-encryption-key="${payment_encryption_key}" \
-    -n "$E2E_NAMESPACE" --dry-run=client -o yaml | _e2e_kc "$kubeconfig" apply -f -
+  local manifest postgres_entry redis_entry rabbitmq_entry payment_entry
+  postgres_entry=$(printf '%s' "$postgres_password" | _k8s_secret_entry postgres-password) || return 1
+  redis_entry=$(printf '%s' "$redis_password" | _k8s_secret_entry redis-password) || return 1
+  rabbitmq_entry=$(printf '%s' "$rabbitmq_password" | _k8s_secret_entry rabbitmq-password) || return 1
+  payment_entry=$(printf '%s' "$payment_encryption_key" | _k8s_secret_entry payment-encryption-key) || return 1
+  manifest=$(printf '%s\n%s\n%s\n%s\n' "$postgres_entry" "$redis_entry" "$rabbitmq_entry" "$payment_entry" |
+    _k8s_secret_manifest e2e-datastore-credentials "$E2E_NAMESPACE") || return 1
+  printf '%s' "$manifest" | _e2e_kc "$kubeconfig" apply -f -
 }
 
 function _e2e_provision_keycloak_secret() {
   local kubeconfig="${1:-}" client_secret user_password
   client_secret="${E2E_KC_CLIENT_SECRET:-$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')}"
   user_password="${E2E_KC_USER_PASSWORD:-$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')}"
-  _e2e_kc "$kubeconfig" create secret generic e2e-keycloak-credentials \
-    --from-literal=client-secret="${client_secret}" \
-    --from-literal=user-password="${user_password}" \
-    -n "$E2E_NAMESPACE" --dry-run=client -o yaml | _e2e_kc "$kubeconfig" apply -f -
+  local manifest client_entry user_entry
+  client_entry=$(printf '%s' "$client_secret" | _k8s_secret_entry client-secret) || return 1
+  user_entry=$(printf '%s' "$user_password" | _k8s_secret_entry user-password) || return 1
+  manifest=$(printf '%s\n%s\n' "$client_entry" "$user_entry" |
+    _k8s_secret_manifest e2e-keycloak-credentials "$E2E_NAMESPACE") || return 1
+  printf '%s' "$manifest" | _e2e_kc "$kubeconfig" apply -f -
 }
 
 function _e2e_job_manifest() {

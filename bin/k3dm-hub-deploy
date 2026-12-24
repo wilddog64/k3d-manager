@@ -1,4 +1,10 @@
 #!/usr/bin/env bash
+running_bash_major="${BASH_VERSINFO[0]:-0}"
+path_bash_major="$(bash -c 'printf %s "${BASH_VERSINFO[0]}"' </dev/null 2>/dev/null || true)"
+if [[ ! "$running_bash_major" =~ ^[0-9]+$ || "$running_bash_major" -lt 4 || ! "$path_bash_major" =~ ^[0-9]+$ || "$path_bash_major" -lt 4 ]]; then
+  printf '%s\n' "[hub-deploy] ERROR: bash 4.0 or newer is required, first on PATH; nothing was changed. Run: eval \"\$(/opt/homebrew/bin/brew shellenv)\", then start again" >&2
+  exit 2
+fi
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -246,7 +252,7 @@ ready=(); pending=(); unwired=0
 for name in "${candidates[@]}"; do
   path="scripts/etc/launchd/com.k3d-manager.$name.plist.tmpl"
   if ! _run_command --soft -- git -C "$REPO_ROOT" cat-file -e "$new:$path" 9>&-; then printf 'hub-deploy: launchd %s template removed; dropped\n' "$name"; continue; fi
-  case "$name" in webhook-token-rotate|dispatch-stall-watch|dispatch-metrics|power-watch)
+  case "$name" in webhook-token-rotate|dispatch-stall-watch|dispatch-metrics|power-watch|process-size)
     printf 'hub-deploy: launchd %s is excluded from automatic reinstall (scripts/etc/machine/not-installed.list); skipping\n' "$name"; continue;; esac
   plist="$HOME/Library/LaunchAgents/com.k3d-manager.$name.plist"
   if ! target_for "$name" >/dev/null; then

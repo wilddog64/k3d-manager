@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured, not triaged
 **Priority:** P3 (proposed) — no secret leaked (tokens appear as `***REDACTED***`), but users see internal prompt markers and dozens of error lines instead of a short failure message
+**Classified:** P3 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Output and status-reporting hygiene on failed asks; tokens stay redacted and no secrets leak."
 **Introduced by:** unknown
 **Should have been caught by:** offline test (no test for a non-zero Codex exit without `last_message.txt`)
 **Introducing change reviewed:** unknown

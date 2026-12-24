@@ -7,6 +7,10 @@ setup() {
   cp "$BATS_TEST_DIRNAME/../../../.githooks/pre-commit" "$root/.githooks/pre-commit"
   cp "$BATS_TEST_DIRNAME/../../../scripts/check-hidden-text.py" "$root/scripts/check-hidden-text.py"
   cp "$BATS_TEST_DIRNAME/../../../scripts/lib/hidden_text.py" "$root/scripts/lib/hidden_text.py"
+  mkdir -p "$root/scripts/etc/agent"
+  cp "$BATS_TEST_DIRNAME/../../../scripts/check-secret-argv.py" "$root/scripts/check-secret-argv.py"
+  cp "$BATS_TEST_DIRNAME/../../../scripts/lib/secret_argv.py" "$root/scripts/lib/secret_argv.py"
+  : > "$root/scripts/etc/agent/secret-argv-allowlist"
   printf '_agent_audit() { return 0; }\n_agent_lint() { return 0; }\n' >"$root/scripts/lib/agent_rigor.sh"
   printf '#!/bin/sh\n' >"$root/scripts/lib/system.sh"
   git -C "$root" init -q

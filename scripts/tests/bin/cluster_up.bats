@@ -617,9 +617,9 @@ STUB
   [ "$status" -eq 0 ]
   [[ "$output" == *"shopping-cart-identity"* ]]
 
-  run grep -nF '_import_status=$(curl -sS -o /dev/null -w "%{http_code}"' bin/cluster-up
+  run grep -nF '_import_status=$(_acg_keycloak_import_realm' bin/cluster-up
   [ "$status" -eq 0 ]
-  [[ "$output" == *'_import_status=$(curl -sS -o /dev/null -w "%{http_code}"'* ]]
+  [[ "$output" == *'_import_status=$(_acg_keycloak_import_realm'* ]]
 }
 
 @test "acg-up restores cosign signing only for a newly created Hub" {

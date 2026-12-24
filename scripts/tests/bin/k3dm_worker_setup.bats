@@ -34,7 +34,7 @@ MAKEFILE="${BATS_TEST_DIRNAME}/../../../Makefile"
   run grep -F -- '_kc_read k3dm-cloudflare-api-token bin/k3dm-worker-setup' "${MAKEFILE}"
   [ "${status}" -eq 0 ]
 
-  run grep -F -- 'X-Slack-Signature: $$_sig' "${MAKEFILE}"
+  run grep -F -- 'X-Slack-Signature: %s' "${MAKEFILE}"
   [ "${status}" -eq 0 ]
 
   run grep -F -- '_code=$$(curl -sS -o /dev/null -w '\''%{http_code}'\''' "${MAKEFILE}"

@@ -24,6 +24,8 @@ from collections import defaultdict
 from decimal import Decimal
 from pathlib import Path
 import subprocess
+import selectors
+import signal
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts" / "lib"))
@@ -347,6 +349,86 @@ def _claude_rollup(projects_dir, cache_path, context_out=None):
                 pass
         print(f"claude rollup cache not saved: {exc}", file=sys.stderr)
     return list(cache["records"].values())
+
+
+def _render_claude_sessions(projects_list, records, prices, names_path, now, repo_root=None):
+    """Render bounded, text-free per-session totals from current Claude transcript paths."""
+    root = Path(repo_root or _repo_root())
+    names = {}
+    try:
+        loaded = json.loads(Path(names_path).read_text(encoding="utf-8"))
+        if isinstance(loaded, dict):
+            names = loaded
+    except (OSError, ValueError, TypeError):
+        pass
+    projects = []
+    try:
+        for line in Path(projects_list).read_text(encoding="utf-8").splitlines():
+            if not line or line.startswith("#"):
+                continue
+            fields = line.split("|")
+            if len(fields) < 2:
+                continue
+            project, local = fields[:2]
+            project_root = Path(local).expanduser()
+            if not project_root.is_absolute():
+                project_root = root / project_root
+            project_root = project_root.resolve()
+            folder = Path.home() / ".claude" / "projects" / str(project_root).replace("/", "-")
+            if folder.is_dir():
+                projects.append((project, folder))
+    except OSError:
+        return []
+    all_records = []
+    for project, folder in projects:
+        project_records = records if project == "k3d-manager" else _claude_rollup(
+            folder, Path(names_path).parent / "claude-usage" / f"rollup-{project}.json")
+        path_ids = {}
+        for path in folder.rglob("*.jsonl"):
+            session_uuid = path.parent.parent.name if path.parent.name == "subagents" else path.stem
+            if re.fullmatch(r"[0-9a-fA-F-]{36}", session_uuid):
+                path_ids[hashlib.sha256(str(path).encode()).hexdigest()] = session_uuid
+        for record in project_records or []:
+            if not isinstance(record, dict):
+                continue
+            ts = _timestamp(record.get("ts"))
+            if ts < now - 7 * 86400 or ts > now:
+                continue
+            session_uuid = path_ids.get(record.get("session"), "gone")
+            label = names.get(session_uuid) if session_uuid != "gone" else None
+            if not isinstance(label, str) or not re.fullmatch(r"[a-z0-9-]{1,24}", label):
+                label = session_uuid[:8]
+            all_records.append((label, project, record, ts))
+    latest = defaultdict(float)
+    for label, project, record, ts in all_records:
+        latest[(label, project)] = max(latest[(label, project)], ts)
+    chosen = set(sorted(latest, key=lambda key: latest[key], reverse=True)[:12])
+    token_totals, costs, active = defaultdict(float), defaultdict(float), {}
+    midnight = datetime.datetime.fromtimestamp(now).astimezone().replace(
+        hour=0, minute=0, second=0, microsecond=0).timestamp()
+    for label, project, record, ts in all_records:
+        identity = (label, project) if (label, project) in chosen else ("other", project)
+        model = record.get("model")
+        if not isinstance(model, str) or not re.fullmatch(r"[A-Za-z0-9_.@-]{1,80}", model):
+            model = "unknown"
+        active[identity] = max(active.get(identity, 0), ts)
+        amount = _claude_cost(record, prices)
+        for window in ("7d", "today") if ts >= midnight else ("7d",):
+            for kind, fields in (("input", ("input",)), ("cache_write", ("cache_5m", "cache_1h")),
+                                 ("cache_read", ("cache_read",)), ("output", ("output",))):
+                token_totals[(identity, model, window, kind)] += sum(record.get(f, 0) or 0 for f in fields)
+            if amount is not None:
+                costs[(identity, model, window)] += amount
+    lines = []
+    for (identity, model, window, kind), value in sorted(token_totals.items()):
+        label, project = identity
+        lines.append(f'k3dm_claude_session_tokens{{session="{label}",project="{project}",model="{model}",window="{window}",kind="{kind}"}} {value}')
+    for (identity, model, window), value in sorted(costs.items()):
+        label, project = identity
+        lines.append(f'k3dm_claude_session_cost_usd{{session="{label}",project="{project}",model="{model}",window="{window}"}} {value}')
+    for (label, project), ts in sorted(active.items()):
+        lines.append(f'k3dm_claude_session_last_active_timestamp_seconds{{session="{label}",project="{project}"}} {ts}')
+    return lines
 
 
 def _verified_specs(repo_root, now):
@@ -2322,7 +2404,137 @@ def _claude_quota(lines, cache_path):
                 lines.append(f"k3dm_claude_quota_resets_at_seconds{{{label}}} {resets_at}")
 
 
-def _quota_source_metrics(lines, claude_usage_cache, newest_quota):
+def _agy_kill_process_group(proc):
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
+
+
+def _agy_quota(lines, cmd, now, timeout=15):
+    """Read agy's structured quota without exposing its output or trusting its labels."""
+    if not cmd:
+        return False
+    reason = None
+    proc = None
+    output = bytearray()
+    try:
+        proc = subprocess.Popen([cmd, "usage", "--json"], stdin=subprocess.DEVNULL,
+                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                start_new_session=True)
+    except (OSError, ValueError):
+        reason = "missing"
+    if proc is not None:
+        selector = selectors.DefaultSelector()
+        selector.register(proc.stdout, selectors.EVENT_READ)
+        deadline = time.monotonic() + timeout
+        try:
+            while True:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    reason = "timeout"
+                    break
+                if selector.get_map():
+                    ready = selector.select(min(remaining, 0.1))
+                else:
+                    try:
+                        proc.wait(timeout=min(remaining, 0.1))
+                    except subprocess.TimeoutExpired:
+                        pass
+                    ready = ()
+                if ready:
+                    chunk = os.read(proc.stdout.fileno(), 65537)
+                    if not chunk:
+                        selector.unregister(proc.stdout)
+                    else:
+                        output.extend(chunk)
+                        if len(output) > 256 * 1024:
+                            reason = "size"
+                            break
+                if proc.poll() is not None and not selector.get_map():
+                    break
+            if reason:
+                _agy_kill_process_group(proc)
+            try:
+                proc.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                _agy_kill_process_group(proc)
+                proc.wait()
+        finally:
+            selector.close()
+            proc.stdout.close()
+        if reason is None and proc.returncode != 0:
+            reason = "exit"
+    if reason is None:
+        try:
+            data = json.loads(output)
+        except (ValueError, TypeError, UnicodeError, RecursionError):
+            data = None
+            reason = "json"
+    if reason is None:
+        command = data.get("command") if isinstance(data, dict) else None
+        payload = command.get("data") if isinstance(command, dict) else None
+        groups = payload.get("groups") if isinstance(payload, dict) else None
+        if not isinstance(groups, list):
+            reason = "json"
+    values = []
+    seen = set()
+    known = {"gemini-weekly": ("gemini", "weekly", "10080"),
+             "gemini-5h": ("gemini", "five_hour", "300"),
+             "3p-weekly": ("claude_gpt", "weekly", "10080"),
+             "3p-5h": ("claude_gpt", "five_hour", "300")}
+    if reason is None:
+        for group in groups:
+            if not isinstance(group, dict):
+                continue
+            buckets = group.get("buckets")
+            if not isinstance(buckets, list):
+                continue
+            for bucket in buckets:
+                if not isinstance(bucket, dict):
+                    continue
+                bucket_id = bucket.get("id")
+                if not isinstance(bucket_id, str):
+                    continue
+                if bucket_id not in known:
+                    continue
+                if bucket_id in seen:
+                    reason = "json"
+                    break
+                seen.add(bucket_id)
+                remaining = bucket.get("remaining_fraction")
+                if not isinstance(remaining, (int, float)) or isinstance(remaining, bool):
+                    continue
+                if remaining < 0 or remaining > 1:
+                    continue
+                if isinstance(remaining, float) and not math.isfinite(remaining):
+                    continue
+                pool, limit, minutes = known[bucket_id]
+                label = f'pool="{pool}",limit="{limit}",window_minutes="{minutes}"'
+                values.append((label, 1 - remaining, bucket.get("reset_time")))
+            if reason:
+                break
+        if reason is None and not values:
+            reason = "empty"
+    if reason is not None:
+        print(f"agy quota read failed: {reason}", file=sys.stderr)
+        return False
+    pending = []
+    for label, used, reset in values:
+        pending.append(f"k3dm_agy_quota_used_ratio{{{label}}} {used}")
+        if isinstance(reset, str):
+            try:
+                stamp = datetime.datetime.fromisoformat(reset.replace("Z", "+00:00"))
+                if stamp.tzinfo is not None:
+                    pending.append(f"k3dm_agy_quota_resets_at_seconds{{{label}}} {stamp.timestamp()}")
+            except (ValueError, TypeError, OverflowError):
+                pass
+    pending.append(f"k3dm_agy_quota_sample_timestamp_seconds {now}")
+    lines.extend(pending)
+    return True
+
+
+def _quota_source_metrics(lines, claude_usage_cache, newest_quota, agy_present=False):
     claude_present = 0
     if claude_usage_cache:
         try:
@@ -2342,7 +2554,7 @@ def _quota_source_metrics(lines, claude_usage_cache, newest_quota):
         if isinstance(used, (int, float)) and not isinstance(used, bool):
             codex_present = 1
 
-    for agent, present in (("claude", claude_present), ("codex", codex_present), ("agy", 0)):
+    for agent, present in (("claude", claude_present), ("codex", codex_present), ("agy", int(bool(agy_present)))):
         lines.append(f'k3dm_quota_source_present{{agent="{agent}"}} {present}')
 
 
@@ -3162,7 +3374,7 @@ def _render_dispatch_gates(lines, events):
 
 def render(events, bad_lines, now=None, prices=None, subscriptions=None, checked=None,
            codex_home=None, claude_records=None, claude_prices=None, claude_context=None, repo_root=None,
-           claude_usage_cache=None, agy_repo_cache=None):
+           claude_usage_cache=None, agy_repo_cache=None, agy_usage_cmd=""):
     global _LIVE_STATUS_CACHE
     _LIVE_STATUS_CACHE = {}
     overlap_cache = {}
@@ -3304,7 +3516,8 @@ def render(events, bad_lines, now=None, prices=None, subscriptions=None, checked
     else:
         _quota_efficiency(lines, events, None, now)
     _claude_quota(lines, claude_usage_cache)
-    _quota_source_metrics(lines, claude_usage_cache, newest_quota)
+    agy_present = _agy_quota(lines, agy_usage_cmd, now)
+    _quota_source_metrics(lines, claude_usage_cache, newest_quota, agy_present)
     _agy_metrics(lines, os.environ.get("K3DM_AGENT_LEDGER_DIR", str(Path.home() / ".local/share/k3d-manager/agent-sessions")) + "/agy.jsonl", now, events=events, agy_repo_cache=agy_repo_cache)
     _render_dispatch_gates(lines, events)
     lines.append(f"k3dm_dispatch_ledger_timestamp_seconds {now}")
@@ -3342,11 +3555,14 @@ def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--spec-stats", metavar="PATH")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--agy-usage-cmd", default="", metavar="CMD")
     parser.add_argument("--prices", default=str(_repo_root() / "scripts/etc/agent/codex-model-prices.json"))
     parser.add_argument("--codex-home", default=os.environ.get("CODEX_HOME", str(Path.home() / ".codex")))
     repo_key = str(_repo_root()).replace("/", "-")
     parser.add_argument("--claude-projects", default=str(Path.home() / ".claude" / "projects" / repo_key))
     parser.add_argument("--claude-cache", default=str(Path.home() / ".local/share/k3d-manager/claude-usage/rollup.json"))
+    parser.add_argument("--projects-list", default=str(_repo_root() / "scripts/etc/projects.list"))
+    parser.add_argument("--claude-session-names", default=str(Path.home() / ".local/share/k3d-manager/claude-session-names.json"))
     parser.add_argument("--claude-usage-cache", default=os.path.join(os.environ.get("STATUSLINE_CACHE_DIR") or "/tmp/claude", "statusline-usage-cache.json"))
     parser.add_argument("--skill-cache", default=str(Path.home() / ".local/share/k3d-manager/skill-usage/sessions.json"))
     parser.add_argument("--skills-dir", default=str(Path.home() / ".claude/skills"))
@@ -3362,7 +3578,8 @@ def main(argv=None):
     payload = render(events, bad_lines, prices=model_prices, subscriptions=subscriptions,
                      checked=checked, codex_home=args.codex_home, claude_records=claude_records,
                      claude_prices=claude_prices, claude_context=claude_context, repo_root=_repo_root(),
-                     claude_usage_cache=args.claude_usage_cache, agy_repo_cache=args.agy_repo_cache)
+                     claude_usage_cache=args.claude_usage_cache, agy_repo_cache=args.agy_repo_cache,
+                     agy_usage_cmd=args.agy_usage_cmd)
     try:
         from skill_usage import collect
         skill_payload = collect(args.claude_projects, args.skills_dir, args.skill_cache)
@@ -3370,6 +3587,12 @@ def main(argv=None):
         print(f"skill-usage scan failed: {type(exc).__name__}", file=sys.stderr)
         skill_payload = "k3dm_skill_scan_ok 0\n"
     payload += skill_payload
+    try:
+        session_lines = _render_claude_sessions(args.projects_list, claude_records or [], claude_prices,
+                                                args.claude_session_names, time.time(), _repo_root())
+        payload += "".join(f"{line}\n" for line in session_lines)
+    except Exception as exc:
+        print(f"claude session scan failed: {type(exc).__name__}", file=sys.stderr)
     if args.dry_run:
         print(payload, end="")
         return 0

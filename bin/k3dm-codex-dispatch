@@ -10,6 +10,9 @@ _dispatch_repo_root="$(git rev-parse --show-toplevel 2>/dev/null || true)"
 source "${_dispatch_script_dir}/../scripts/lib/system.sh"
 _dispatch_worktree_root="${K3DM_WORKTREE_ROOT:-${HOME}/.local/share/k3d-manager/worktrees}"
 _dispatch_event_repo="k3d-manager"
+_dispatch_spec_tmp=""
+_dispatch_clean_env="$_dispatch_script_dir/k3dm-clean-env"
+trap '[[ -z "$_dispatch_spec_tmp" ]] || rm -f -- "$_dispatch_spec_tmp"' EXIT
 
 _dispatch_project_field() {
   local wanted="$1" field="$2" file="${K3DM_PROJECTS_LIST:-$_dispatch_script_dir/../scripts/etc/projects.list}"
@@ -249,7 +252,7 @@ _dispatch_schedule_metrics() {
         done
       ) &
       refresher_pid=$!
-      "${K3DM_DISPATCH_METRICS_BIN:-$_dispatch_script_dir/k3dm-dispatch-metrics}" >>"$_dispatch_worktree_root/metrics.log" 2>&1 || true
+      "${K3DM_DISPATCH_METRICS_BIN:-$_dispatch_script_dir/k3dm-dispatch-metrics}" --agy-usage-cmd "${K3DM_AGY_USAGE_CMD-agy}" >>"$_dispatch_worktree_root/metrics.log" 2>&1 || true
       if [[ -n "$refresher_pid" ]]; then
         kill "$refresher_pid" 2>/dev/null || true
         wait "$refresher_pid" 2>/dev/null || true
@@ -417,28 +420,30 @@ _dispatch_worker() {
   )
   _dispatch_event_repo="$(cat "$run/repo-name" 2>/dev/null || echo k3d-manager)"
   [[ "$agent" != agy ]] || state_vars+=("K3DM_DISPATCH_SLUG=$slug")
+  local -a codex_policy=(--ignore-rules -c 'approval_policy="never"')
+  local -a clean_runner=("$_dispatch_clean_env" --)
   cd "$worktree" || { _dispatch_log "$run" "could not enter worker worktree"; return 125; }
   set +e
   if [[ "$agent" == agy ]]; then
     if [[ "$operation" == resume ]]; then
-      env "${state_vars[@]}" "${K3DM_AGY_BIN:-agy}" --print "$(<"$run/prompt-$n.md")" --output-format json --model "$model" --sandbox --add-dir "$worktree" --add-dir "$run/state" --dangerously-skip-permissions --conversation "$session_id" >"$run/agy-$n.log" 2>&1
+      env "${state_vars[@]}" "${clean_runner[@]}" "${K3DM_AGY_BIN:-agy}" --print "$(<"$run/prompt-$n.md")" --output-format json --model "$model" --sandbox --add-dir "$worktree" --add-dir "$run/state" --dangerously-skip-permissions --conversation "$session_id" >"$run/agy-$n.log" 2>&1
     else
-      env "${state_vars[@]}" "${K3DM_AGY_BIN:-agy}" --print "$(<"$run/prompt.md")" --output-format json --model "$model" --sandbox --add-dir "$worktree" --add-dir "$run/state" --dangerously-skip-permissions >"$run/agy.log" 2>&1
+      env "${state_vars[@]}" "${clean_runner[@]}" "${K3DM_AGY_BIN:-agy}" --print "$(<"$run/prompt.md")" --output-format json --model "$model" --sandbox --add-dir "$worktree" --add-dir "$run/state" --dangerously-skip-permissions >"$run/agy.log" 2>&1
     fi
   elif [[ "$operation" == start ]]; then
     if (( network )); then
-      if [[ -n "$model" ]]; then env "${state_vars[@]}" "${K3DM_CODEX_BIN:-codex}" exec -m "$model" --sandbox workspace-write -C "$worktree" --add-dir "$run/state" -o "$run/last-message.md" -c sandbox_workspace_write.network_access=true - <"$run/prompt.md" >"$run/codex.log" 2>&1
-      else env "${state_vars[@]}" "${K3DM_CODEX_BIN:-codex}" exec --sandbox workspace-write -C "$worktree" --add-dir "$run/state" -o "$run/last-message.md" -c sandbox_workspace_write.network_access=true - <"$run/prompt.md" >"$run/codex.log" 2>&1; fi
+      if [[ -n "$model" ]]; then env "${state_vars[@]}" "${clean_runner[@]}" "${K3DM_CODEX_BIN:-codex}" exec "${codex_policy[@]}" -m "$model" --sandbox workspace-write -C "$worktree" --add-dir "$run/state" -o "$run/last-message.md" -c sandbox_workspace_write.network_access=true - <"$run/prompt.md" >"$run/codex.log" 2>&1
+      else env "${state_vars[@]}" "${clean_runner[@]}" "${K3DM_CODEX_BIN:-codex}" exec "${codex_policy[@]}" --sandbox workspace-write -C "$worktree" --add-dir "$run/state" -o "$run/last-message.md" -c sandbox_workspace_write.network_access=true - <"$run/prompt.md" >"$run/codex.log" 2>&1; fi
     else
-      if [[ -n "$model" ]]; then env "${state_vars[@]}" "${K3DM_CODEX_BIN:-codex}" exec -m "$model" --sandbox workspace-write -C "$worktree" --add-dir "$run/state" -o "$run/last-message.md" - <"$run/prompt.md" >"$run/codex.log" 2>&1
-      else env "${state_vars[@]}" "${K3DM_CODEX_BIN:-codex}" exec --sandbox workspace-write -C "$worktree" --add-dir "$run/state" -o "$run/last-message.md" - <"$run/prompt.md" >"$run/codex.log" 2>&1; fi
+      if [[ -n "$model" ]]; then env "${state_vars[@]}" "${clean_runner[@]}" "${K3DM_CODEX_BIN:-codex}" exec "${codex_policy[@]}" -m "$model" --sandbox workspace-write -C "$worktree" --add-dir "$run/state" -o "$run/last-message.md" - <"$run/prompt.md" >"$run/codex.log" 2>&1
+      else env "${state_vars[@]}" "${clean_runner[@]}" "${K3DM_CODEX_BIN:-codex}" exec "${codex_policy[@]}" --sandbox workspace-write -C "$worktree" --add-dir "$run/state" -o "$run/last-message.md" - <"$run/prompt.md" >"$run/codex.log" 2>&1; fi
     fi
   elif (( network )); then
-    if [[ -n "$model" ]]; then env "${state_vars[@]}" "${K3DM_CODEX_BIN:-codex}" exec resume -m "$model" -c 'sandbox_mode="workspace-write"' -c "sandbox_workspace_write.writable_roots=[\"$run/state\"]" -c sandbox_workspace_write.network_access=true -o "$run/last-message-$n.md" "$session_id" - <"$run/prompt-$n.md" >"$run/codex-$n.log" 2>&1
-    else env "${state_vars[@]}" "${K3DM_CODEX_BIN:-codex}" exec resume -c 'sandbox_mode="workspace-write"' -c "sandbox_workspace_write.writable_roots=[\"$run/state\"]" -c sandbox_workspace_write.network_access=true -o "$run/last-message-$n.md" "$session_id" - <"$run/prompt-$n.md" >"$run/codex-$n.log" 2>&1; fi
+    if [[ -n "$model" ]]; then env "${state_vars[@]}" "${clean_runner[@]}" "${K3DM_CODEX_BIN:-codex}" exec resume "${codex_policy[@]}" -m "$model" -c 'sandbox_mode="workspace-write"' -c "sandbox_workspace_write.writable_roots=[\"$run/state\"]" -c sandbox_workspace_write.network_access=true -o "$run/last-message-$n.md" "$session_id" - <"$run/prompt-$n.md" >"$run/codex-$n.log" 2>&1
+    else env "${state_vars[@]}" "${clean_runner[@]}" "${K3DM_CODEX_BIN:-codex}" exec resume "${codex_policy[@]}" -c 'sandbox_mode="workspace-write"' -c "sandbox_workspace_write.writable_roots=[\"$run/state\"]" -c sandbox_workspace_write.network_access=true -o "$run/last-message-$n.md" "$session_id" - <"$run/prompt-$n.md" >"$run/codex-$n.log" 2>&1; fi
   else
-    if [[ -n "$model" ]]; then env "${state_vars[@]}" "${K3DM_CODEX_BIN:-codex}" exec resume -m "$model" -c 'sandbox_mode="workspace-write"' -c "sandbox_workspace_write.writable_roots=[\"$run/state\"]" -o "$run/last-message-$n.md" "$session_id" - <"$run/prompt-$n.md" >"$run/codex-$n.log" 2>&1
-    else env "${state_vars[@]}" "${K3DM_CODEX_BIN:-codex}" exec resume -c 'sandbox_mode="workspace-write"' -c "sandbox_workspace_write.writable_roots=[\"$run/state\"]" -o "$run/last-message-$n.md" "$session_id" - <"$run/prompt-$n.md" >"$run/codex-$n.log" 2>&1; fi
+    if [[ -n "$model" ]]; then env "${state_vars[@]}" "${clean_runner[@]}" "${K3DM_CODEX_BIN:-codex}" exec resume "${codex_policy[@]}" -m "$model" -c 'sandbox_mode="workspace-write"' -c "sandbox_workspace_write.writable_roots=[\"$run/state\"]" -o "$run/last-message-$n.md" "$session_id" - <"$run/prompt-$n.md" >"$run/codex-$n.log" 2>&1
+    else env "${state_vars[@]}" "${clean_runner[@]}" "${K3DM_CODEX_BIN:-codex}" exec resume "${codex_policy[@]}" -c 'sandbox_mode="workspace-write"' -c "sandbox_workspace_write.writable_roots=[\"$run/state\"]" -o "$run/last-message-$n.md" "$session_id" - <"$run/prompt-$n.md" >"$run/codex-$n.log" 2>&1; fi
   fi
   local exit_code="$?" log="$run/codex.log"
   [[ "$agent" == agy ]] && log="$run/agy.log"
@@ -490,7 +495,7 @@ _dispatch_error() { echo "[codex-dispatch] ERROR: $*" >&2; exit 2; }
 _dispatch_usage() {
   cat <<'EOF'
 Usage:
-  bin/k3dm-codex-dispatch start --spec PATH [--project NAME] [--version vX.Y.Z] [--slug SLUG] [--agent codex|agy] [--model ID] [--coordinator VENDOR/MODEL] [--primary-coordinator VENDOR/MODEL] [--network] [--repo PATH --branch NAME] [--allow-overlap REASON]
+  bin/k3dm-codex-dispatch start --spec PATH|PROJECT:PATH [--project NAME] [--version vX.Y.Z] [--slug SLUG] [--agent codex|agy] [--model ID] [--coordinator VENDOR/MODEL] [--primary-coordinator VENDOR/MODEL] [--network] [--repo PATH --branch NAME] [--allow-overlap REASON]
   bin/k3dm-codex-dispatch status [SLUG]
   bin/k3dm-codex-dispatch stalled [--live]
   bin/k3dm-codex-dispatch open [--version vX.Y.Z] [--project NAME] [--count | --json]
@@ -964,6 +969,7 @@ _dispatch_change_stats() {
 
 _dispatch_scope_verdict() {
   local worktree="$1" spec="$2" rel="$3" allow="$4" path pattern in_scope=1 matched base from
+  [[ "$spec" != *:* ]] || spec="${spec#*:}"
   local -a patterns=()
   if [[ ! -f "$worktree.run/base" ]]; then
     echo "scope: unknown (no recorded base)"
@@ -1005,15 +1011,16 @@ _dispatch_scope_verdict() {
 _dispatch_instruction_files() {
   local worktree="$1" base="$2" path name
   {
-    git -C "$worktree" diff --name-only "$base" HEAD
-    git -C "$worktree" diff --cached --name-only
-    git -C "$worktree" diff --name-only
-    git -C "$worktree" ls-files --others --exclude-standard
+    git -c core.quotepath=false -C "$worktree" diff --name-only --no-renames "$base" HEAD
+    git -c core.quotepath=false -C "$worktree" diff --cached --name-only --no-renames
+    git -c core.quotepath=false -C "$worktree" diff --name-only --no-renames
+    git -c core.quotepath=false -C "$worktree" ls-files --others --exclude-standard
   } | sort -u | while IFS= read -r path; do
     [[ -n "$path" ]] || continue
     name="${path##*/}"
     case "$name" in AGENTS.md|CLAUDE.md|GEMINI.md|.mcp.json|.envrc) printf '%s\n' "$path"; continue ;; esac
     case "$path" in
+      memory-bank/*|docs/process/rules.md|scripts/lib/urgent_bugs.py|scripts/lib/hermes/__init__.py|scripts/lib/hermes/prior_art.py) printf '%s\n' "$path" ;;
       .github/copilot-instructions.md|*/.github/copilot-instructions.md|.claude/*|*/.claude/*|.codex/*|*/.codex/*|.gemini/*|*/.gemini/*) printf '%s\n' "$path" ;;
     esac
   done
@@ -1058,7 +1065,7 @@ _dispatch_network_task_running() {
 }
 
 _dispatch_start() {
-  local spec="" slug="" parent="" role="" overlap_reason="" overlap_json="" overlap_set=0 network=0 rel version head remote spec_base worktree run state_dir arg network_slug agent=codex model="" model_source=inherited available_models repo="" target="" repo_name="" task_repo manager_git task_git project="" explicit_version="" project_scheme="" project_path="" coordinator="" coordinator_vendor="" coordinator_model="" coordinator_source=declared primary_coordinator="" primary_vendor=unknown primary_model=unknown primary_source="" primary_identity_json
+  local spec="" project_spec=0 requested_project="" spec_path="" spec_file="" project_commit="" project_blob="" tree_line="" checkout_spec="" checkout_blob="" recorded_spec="" slug="" parent="" role="" overlap_reason="" overlap_json="" overlap_set=0 network=0 rel version head remote spec_base worktree run state_dir arg network_slug agent=codex model="" model_source=inherited available_models repo="" target="" repo_name="" task_repo manager_git task_git project="" explicit_version="" project_scheme="" project_path="" coordinator="" coordinator_vendor="" coordinator_model="" coordinator_source=declared primary_coordinator="" primary_vendor=unknown primary_model=unknown primary_source="" primary_identity_json
   while (($#)); do
     case "$1" in
       --spec) (($# >= 2)) || _dispatch_error "--spec requires a path"; spec="$2"; shift 2 ;;
@@ -1081,6 +1088,14 @@ _dispatch_start() {
     esac
   done
   [[ -n "$spec" ]] || _dispatch_error "start requires --spec PATH"
+  project_spec=0
+  if [[ "$spec" == *:* ]]; then
+    requested_project="${spec%%:*}"; spec_path="${spec#*:}"
+    [[ -n "$project" && "$project" != k3d-manager && "$requested_project" != k3d-manager ]] || _dispatch_error "--spec PROJECT:PATH requires --project PROJECT (not k3d-manager)"
+    [[ "$requested_project" == "$project" ]] || _dispatch_error "--spec project '$requested_project' differs from --project '$project'"
+    [[ "$spec_path" =~ ^docs/(plans|bugs)/[A-Za-z0-9_-][A-Za-z0-9._-]*\.md$ ]] || _dispatch_error "--spec path must be docs/plans/NAME.md or docs/bugs/NAME.md: $spec_path"
+    spec="$spec_path"; project_spec=1
+  fi
   if [[ -n "$project" ]]; then
     project_path="$(_dispatch_project_field "$project" path)" || { local known_projects; known_projects="$( _dispatch_project_names | paste -sd ' ,' -)"; _dispatch_error "unknown or invalid project '$project'; known projects: $known_projects"; }
     project_scheme="$(_dispatch_project_field "$project" scheme)" || _dispatch_error "invalid project registry"
@@ -1136,6 +1151,22 @@ _dispatch_start() {
     repo_name="$(git -C "$task_repo" remote get-url origin | sed -E 's#/*\.git$##; s#^.*/##; s#^([^:]+):##')"
     [[ "$repo_name" =~ ^[A-Za-z0-9._-]{1,64}$ ]] || _dispatch_error "origin repository name is invalid"
     git -C "$task_repo" fetch origin "+$target:refs/remotes/origin/$target" >/dev/null 2>&1 || _dispatch_error "branch does not exist on origin: $target"
+    if (( project_spec )); then
+      project_commit="$(git -C "$task_repo" rev-parse "refs/remotes/origin/$target^{commit}")"
+      tree_line="$(git -C "$task_repo" ls-tree --full-tree "$project_commit" -- "$spec")"
+      [[ "$tree_line" =~ ^100644[[:space:]]blob[[:space:]]([0-9a-f]+)[[:space:]]"${spec}"$ ]] || _dispatch_error "spec is not a normal file on origin/$target: $spec"
+      project_blob="${BASH_REMATCH[1]}"
+      checkout_spec="$task_repo/$spec"
+      if [[ -e "$checkout_spec" || -L "$checkout_spec" ]]; then
+        [[ -f "$checkout_spec" && ! -L "$checkout_spec" ]] || _dispatch_error "spec in the project checkout differs from origin/$target; commit and push it"
+        checkout_blob="$(git -C "$task_repo" hash-object -- "$spec")"
+        [[ "$checkout_blob" == "$project_blob" ]] || _dispatch_error "spec in the project checkout differs from origin/$target; commit and push it"
+      fi
+      _dispatch_spec_tmp="$(mktemp "${TMPDIR:-/tmp}/k3dm-spec.XXXXXX")"
+      chmod 600 "$_dispatch_spec_tmp"
+      git -C "$task_repo" cat-file blob "$project_blob" >"$_dispatch_spec_tmp"
+      spec_file="$_dispatch_spec_tmp"
+    fi
   else
     repo_name=k3d-manager; target=""
   fi
@@ -1143,7 +1174,7 @@ _dispatch_start() {
   if [[ "$agent" == agy ]]; then
     (( network == 0 )) || _dispatch_error "--network is not supported with --agent agy"
     [[ -n "$model" ]] || { model=gemini-4-neon-medium; model_source=default; }
-    available_models="$("${K3DM_AGY_BIN:-agy}" models 2>&1)" || _dispatch_error "agy models failed: $available_models"
+    available_models="$("$_dispatch_clean_env" -- "${K3DM_AGY_BIN:-agy}" models 2>&1)" || _dispatch_error "agy models failed: $available_models"
     if ! awk -F '\t' -v wanted="$model" 'NF && $1 == wanted {found=1} END {exit !found}' <<<"$available_models"; then
       echo "[codex-dispatch] ERROR: unknown agy model: $model" >&2
       printf '%s\n' "$available_models" >&2
@@ -1154,44 +1185,53 @@ _dispatch_start() {
   if [[ -n "$project" ]]; then
     if [[ -n "$explicit_version" ]]; then version="$explicit_version"
     elif [[ "$project_scheme" == tag ]]; then
-      local latest_tag
+      local latest_tag patch_number
       latest_tag="$(git -C "$task_repo" ls-remote --tags --refs origin 'v*' | awk -F/ '{print $NF}' | sort -V | tail -n 1)"
-      if [[ -n "$latest_tag" && "$latest_tag" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then version="v${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((10#"${BASH_REMATCH[3]}" + 1))"; else version=v0.0.1; fi
+      if [[ -n "$latest_tag" && "$latest_tag" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+        patch_number="${BASH_REMATCH[3]}"
+        version="v${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((10#${patch_number} + 1))"
+      else version=v0.0.1; fi
     else version="$(_dispatch_project_field "$project" branch)"; fi
   fi
-  [[ -f "$_dispatch_repo_root/$spec" ]] || _dispatch_error "spec does not exist: $spec"
+  (( project_spec )) || { [[ -f "$_dispatch_repo_root/$spec" ]] || _dispatch_error "spec does not exist: $spec"; spec_file="$_dispatch_repo_root/$spec"; }
   local spec_intent_output spec_intent_rc
-  if spec_intent_output="$(python3 "$_dispatch_script_dir/../scripts/lib/spec_intent.py" "$_dispatch_repo_root/$spec" 2>&1)"; then
+  recorded_spec="$spec"; (( project_spec == 0 )) || recorded_spec="$project:$spec"
+  if spec_intent_output="$(python3 "$_dispatch_script_dir/../scripts/lib/spec_intent.py" "$spec_file" 2>&1)"; then
     :
   else
     spec_intent_rc=$?
     if (( spec_intent_rc == 1 )); then
+      spec_intent_output="${spec_intent_output//"$spec_file"/$recorded_spec}"
       _dispatch_error "refused: ${spec_intent_output}"
     fi
+    spec_intent_output="${spec_intent_output//"$spec_file"/$recorded_spec}"
     _dispatch_error "spec-intent checker failed (rc ${spec_intent_rc}): ${spec_intent_output}"
   fi
-  git -C "$_dispatch_repo_root" ls-files --error-unmatch -- "$spec" >/dev/null 2>&1 || _dispatch_error "spec is not tracked: $spec"
-  git -C "$_dispatch_repo_root" diff --quiet HEAD -- "$spec" || _dispatch_error "spec is changed: $spec"
-  git -C "$_dispatch_repo_root" fetch origin "+$rel:refs/remotes/origin/$rel" >/dev/null 2>&1 || _dispatch_error "could not fetch origin/$rel"
-  head="$(git -C "$_dispatch_repo_root" rev-parse HEAD)"; remote="$(git -C "$_dispatch_repo_root" rev-parse "origin/$rel")"
-  [[ "$head" == "$remote" ]] || _dispatch_error "HEAD is not pushed to origin/$rel"
-  _dispatch_spec_files <"$_dispatch_repo_root/$spec" | grep . >/dev/null || _dispatch_error "spec has no backticked path in its ## Files section"
+  if (( ! project_spec )); then
+    git -C "$_dispatch_repo_root" ls-files --error-unmatch -- "$spec" >/dev/null 2>&1 || _dispatch_error "spec is not tracked: $spec"
+    git -C "$_dispatch_repo_root" diff --quiet HEAD -- "$spec" || _dispatch_error "spec is changed: $spec"
+    git -C "$_dispatch_repo_root" fetch origin "+$rel:refs/remotes/origin/$rel" >/dev/null 2>&1 || _dispatch_error "could not fetch origin/$rel"
+    head="$(git -C "$_dispatch_repo_root" rev-parse HEAD)"; remote="$(git -C "$_dispatch_repo_root" rev-parse "origin/$rel")"
+    [[ "$head" == "$remote" ]] || _dispatch_error "HEAD is not pushed to origin/$rel"
+  else head="$project_commit"; fi
+  _dispatch_spec_files <"$spec_file" | grep . >/dev/null || _dispatch_error "spec has no backticked path in its ## Files section: $recorded_spec"
   spec_base="$(basename "$spec" .md)"
   [[ -n "$slug" ]] || slug="${spec_base#"${version}"-}"
   [[ "$slug" != "$spec_base" ]] || slug="$spec_base"
   [[ "$slug" =~ ^[A-Za-z0-9._-]+$ ]] || _dispatch_error "invalid slug: $slug"
   if [[ -z "$role" || "$role" == build ]]; then
     local overlap_output
-    overlap_output="$(python3 - "$spec" "$task_repo" "$target" "$repo_name" "$project" "$_dispatch_worktree_root" "$_dispatch_repo_root" "$overlap_reason" "$_dispatch_script_dir/../scripts/lib" <<'PYOVERLAP'
+    overlap_output="$(python3 - "$spec" "$task_repo" "$target" "$repo_name" "$project" "$_dispatch_worktree_root" "$_dispatch_repo_root" "$overlap_reason" "$_dispatch_script_dir/../scripts/lib" "$spec_file" "$project_spec" "$project_commit" <<'PYOVERLAP'
 import hashlib, json, subprocess, sys
 from pathlib import Path
 sys.path.insert(0, sys.argv[9])
 from dispatch_overlap import conflicts, open_build_tasks, spec_paths
 spec, task_repo, target, repo_name, project, root, manager, reason = sys.argv[1:9]
+spec_file, project_spec, project_commit = sys.argv[10], sys.argv[11]=='1', sys.argv[12]
 def git(repo, *args): return subprocess.run(['git','-C',repo,*args],check=True,text=True,stdout=subprocess.PIPE,stderr=subprocess.PIPE).stdout
 ref=target or git(task_repo,'symbolic-ref','--short','HEAD').strip()
-tracked=set(git(task_repo,'ls-tree','-r','--name-only',f'origin/{ref}').splitlines())
-new_paths=spec_paths(Path(manager,spec).read_text(encoding='utf-8'),tracked)
+tracked=set(git(task_repo,'ls-tree','-r','--name-only',project_commit if project_spec else f'origin/{ref}').splitlines())
+new_paths=spec_paths(Path(spec_file).read_text(encoding='utf-8'),tracked)
 ledger=Path(root,'ledger.jsonl'); rows=[json.loads(line) for line in ledger.read_text().splitlines() if line.strip()] if ledger.exists() else []
 tasks=[]
 for item in open_build_tasks(rows):
@@ -1244,8 +1284,8 @@ PYOVERLAP
   fi
   mkdir -p "$_dispatch_worktree_root/$version"
   if [[ -n "$repo" ]]; then
-    remote="$(git -C "$task_repo" rev-parse "origin/$target")"
-    git -C "$task_repo" worktree add -b "task/$version/$slug" "$worktree" "origin/$target" >/dev/null
+    remote="${project_commit:-$(git -C "$task_repo" rev-parse "origin/$target")}"
+    git -C "$task_repo" worktree add -b "task/$version/$slug" "$worktree" "$remote" >/dev/null
   else
     git -C "$task_repo" worktree add -b "task/$version/$slug" "$worktree" "origin/$rel" >/dev/null
   fi
@@ -1256,12 +1296,12 @@ PYOVERLAP
   fi
   [[ -z "$project" ]] || printf '%s\n' "$project" >"$run/project"
   printf '%s\n' "$remote" >"$run/base"
-  printf '%s\n' "$spec" >"$run/spec"
+  printf '%s\n' "$recorded_spec" >"$run/spec"
   if [[ -n "$repo" ]]; then
     printf '%s\n' "$task_repo" >"$run/repo"
     printf '%s\n' "$target" >"$run/target"
     printf '%s\n' "$head" >"$run/spec-base"
-    cp "$_dispatch_repo_root/$spec" "$run/spec.md"
+    cp "$spec_file" "$run/spec.md"
     shasum -a 256 "$run/spec.md" | awk '{print $1}' >"$run/spec-sha256"
     printf '%s\n' "$repo_name" >"$run/repo-name"
   else
@@ -1271,15 +1311,15 @@ PYOVERLAP
   fi
   _dispatch_event_repo="$repo_name"
   local spec_stats_json stats_args=()
-  spec_stats_json="$(python3 "${K3DM_DISPATCH_SPEC_STATS_BIN:-$_dispatch_script_dir/k3dm-dispatch-metrics}" --spec-stats "$_dispatch_repo_root/$spec" 2>/dev/null || true)"
+  spec_stats_json="$(python3 "${K3DM_DISPATCH_SPEC_STATS_BIN:-$_dispatch_script_dir/k3dm-dispatch-metrics}" --spec-stats "$spec_file" 2>/dev/null || true)"
   if ! jq -e 'type == "object"' <<<"$spec_stats_json" >/dev/null 2>&1; then spec_stats_json=null; fi
   stats_args=(--argjson spec_stats "$spec_stats_json")
   printf '%s\n' "$agent" >"$run/agent"
   printf '%s\n' "$model" >"$run/model"
   if [[ "$agent" == codex && -n "$model" ]]; then
-    _dispatch_ledger_event_best_effort start "$version" "$slug" --argjson network "$network" --argjson run 1 --arg spec "$spec" "${stats_args[@]}" --arg agent "$agent" --arg model "$model" --arg model_source "$model_source" --arg coordinator_vendor "$coordinator_vendor" --arg coordinator_model "$coordinator_model" --arg coordinator_source "$coordinator_source" --arg worker_vendor openai --arg worker_status "$([[ "$model_source" == inherited ]] && echo unverified || echo selected)" --arg parent "$parent" --arg role "$role" --argjson overlap_override "${overlap_json:-null}" 'if $parent=="" then . else .parent=$parent|.role=$role end|.network=$network|.run=$run|.spec=$spec|if $overlap_override != null then .overlap_override=$overlap_override else . end|if ($spec_stats|type)=="object" then .spec_stats=$spec_stats else . end|.agent=$agent|.model=$model|.model_source=$model_source|.worker_identity={vendor:$worker_vendor,model:$model,source:$model_source,status:$worker_status}|.coordinator_identity=(if $coordinator_vendor=="" then {vendor:"unknown",model:"unknown",source:"unreported",status:"unknown"} else {vendor:$coordinator_vendor,model:$coordinator_model,source:$coordinator_source,status:"declared"} end)'
+    _dispatch_ledger_event_best_effort start "$version" "$slug" --argjson network "$network" --argjson run 1 --arg spec "$recorded_spec" "${stats_args[@]}" --arg agent "$agent" --arg model "$model" --arg model_source "$model_source" --arg coordinator_vendor "$coordinator_vendor" --arg coordinator_model "$coordinator_model" --arg coordinator_source "$coordinator_source" --arg worker_vendor openai --arg worker_status "$([[ "$model_source" == inherited ]] && echo unverified || echo selected)" --arg parent "$parent" --arg role "$role" --argjson overlap_override "${overlap_json:-null}" 'if $parent=="" then . else .parent=$parent|.role=$role end|.network=$network|.run=$run|.spec=$spec|if $overlap_override != null then .overlap_override=$overlap_override else . end|if ($spec_stats|type)=="object" then .spec_stats=$spec_stats else . end|.agent=$agent|.model=$model|.model_source=$model_source|.worker_identity={vendor:$worker_vendor,model:$model,source:$model_source,status:$worker_status}|.coordinator_identity=(if $coordinator_vendor=="" then {vendor:"unknown",model:"unknown",source:"unreported",status:"unknown"} else {vendor:$coordinator_vendor,model:$coordinator_model,source:$coordinator_source,status:"declared"} end)'
   else
-    _dispatch_ledger_event_best_effort start "$version" "$slug" --argjson network "$network" --argjson run 1 --arg spec "$spec" "${stats_args[@]}" --arg agent "$agent" --argjson model "$( [[ -n "$model" ]] && jq -nc --arg m "$model" '$m' || echo null )" --arg model_source "$model_source" --arg coordinator_vendor "$coordinator_vendor" --arg coordinator_model "$coordinator_model" --arg coordinator_source "$coordinator_source" --arg worker_vendor "$([[ "$agent" == agy ]] && echo google || echo openai)" --arg worker_status "$([[ "$model_source" == inherited ]] && echo unverified || echo selected)" --arg parent "$parent" --arg role "$role" --argjson overlap_override "${overlap_json:-null}" 'if $parent=="" then . else .parent=$parent|.role=$role end|.network=$network|.run=$run|.spec=$spec|if $overlap_override != null then .overlap_override=$overlap_override else . end|if ($spec_stats|type)=="object" then .spec_stats=$spec_stats else . end|.agent=$agent|.model=$model|.model_source=$model_source|.worker_identity={vendor:$worker_vendor,model:(.model // "unknown"),source:$model_source,status:(if .model == null then "unknown" else $worker_status end)}|.coordinator_identity=(if $coordinator_vendor=="" then {vendor:"unknown",model:"unknown",source:"unreported",status:"unknown"} else {vendor:$coordinator_vendor,model:$coordinator_model,source:$coordinator_source,status:"declared"} end)'
+    _dispatch_ledger_event_best_effort start "$version" "$slug" --argjson network "$network" --argjson run 1 --arg spec "$recorded_spec" "${stats_args[@]}" --arg agent "$agent" --argjson model "$( [[ -n "$model" ]] && jq -nc --arg m "$model" '$m' || echo null )" --arg model_source "$model_source" --arg coordinator_vendor "$coordinator_vendor" --arg coordinator_model "$coordinator_model" --arg coordinator_source "$coordinator_source" --arg worker_vendor "$([[ "$agent" == agy ]] && echo google || echo openai)" --arg worker_status "$([[ "$model_source" == inherited ]] && echo unverified || echo selected)" --arg parent "$parent" --arg role "$role" --argjson overlap_override "${overlap_json:-null}" 'if $parent=="" then . else .parent=$parent|.role=$role end|.network=$network|.run=$run|.spec=$spec|if $overlap_override != null then .overlap_override=$overlap_override else . end|if ($spec_stats|type)=="object" then .spec_stats=$spec_stats else . end|.agent=$agent|.model=$model|.model_source=$model_source|.worker_identity={vendor:$worker_vendor,model:(.model // "unknown"),source:$model_source,status:(if .model == null then "unknown" else $worker_status end)}|.coordinator_identity=(if $coordinator_vendor=="" then {vendor:"unknown",model:"unknown",source:"unreported",status:"unknown"} else {vendor:$coordinator_vendor,model:$coordinator_model,source:$coordinator_source,status:"declared"} end)'
   fi
   _dispatch_ledger_event_best_effort primary_coordinator "$version" "$slug" --arg vendor "$primary_vendor" --arg model "$primary_model" --arg source "$primary_source" \
     '.primary_coordinator_identity={vendor:$vendor,model:$model,source:$source,status:(if $source=="unknown" then "unknown" elif $source=="runtime-reported" then "runtime_reported" else "declared" end)}'
@@ -1433,61 +1473,60 @@ PY
   return 1
 }
 
-_dispatch_latest_version_dir() {
-  _run_command --soft --quiet find "$_dispatch_worktree_root" -mindepth 1 -maxdepth 1 -type d -name 'v*' 2>/dev/null |
-    _run_command --soft --quiet sort -V | _run_command --soft --quiet tail -n 1
+_dispatch_task_state() {
+  local task="$1" run="$2" exit_code stall_values
+  if [[ -f "$run/landed" ]]; then
+    printf 'landed\n'
+  elif [[ -f "$run/exit" ]]; then
+    exit_code="$(head -n 1 "$run/exit")"
+    if [[ -f "$run/violation" ]]; then printf 'VIOLATION: agent committed\n'
+    elif [[ "$exit_code" == 0 ]]; then printf 'exited successfully\n'
+    else printf 'exited nonzero (%s)\n' "$exit_code"; fi
+  elif _dispatch_worker_matches_start "$run"; then
+    if stall_values="$(_dispatch_stall_probe "$task" "$run")"; then
+      printf 'stalled (silent %ss, %s procs)\n' "${stall_values%% *}" "${stall_values#* }"
+    else printf 'running\n'; fi
+  elif [[ -s "$run/start" ]]; then
+    printf 'terminated unexpectedly (see %s/supervisor.log)\n' "$run"
+  elif [[ -f "$run/pid" ]] && kill -0 "$(<"$run/pid")" 2>/dev/null; then
+    printf 'starting\n'
+  else printf 'unknown\n'; fi
 }
 
 _dispatch_stalled() {
-  local mode="${1:-}" version task run slug values
+  local mode="${1:-}" version_dir version task run slug values
   [[ -z "$mode" || "$mode" == --live ]] || _dispatch_error 'stalled accepts only --live'
-  version="$(_dispatch_latest_version_dir)" || version=""
-  [[ -n "$version" ]] || return 0
-  for run in "$version"/*.run; do
-    [[ -d "$run" && ! -f "$run/exit" && ! -f "$run/landed" ]] || continue
-    task="${run%.run}"; [[ -d "$task" ]] || continue
-    _dispatch_worker_matches_start "$run" || continue
-    slug="${task##*/}"
-    if [[ "$mode" == --live ]]; then
-      printf '%s\t%s\t%s\t%s\n' "$slug" "${version##*/}" "$run" "$task"
-    elif values="$(_dispatch_stall_probe "$task" "$run")"; then
-      printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$slug" "${version##*/}" "$run" "$task" "${values%% *}" "${values#* }"
-    fi
+  for version_dir in "$_dispatch_worktree_root"/v*; do
+    [[ -d "$version_dir" ]] || continue
+    version="${version_dir##*/}"
+    for run in "$version_dir"/*.run; do
+      [[ -d "$run" && ! -f "$run/exit" && ! -f "$run/landed" ]] || continue
+      task="${run%.run}"; [[ -d "$task" ]] || continue
+      _dispatch_worker_matches_start "$run" || continue
+      slug="${task##*/}"
+      if [[ "$mode" == --live ]]; then
+        printf '%s\t%s\t%s\t%s\n' "$slug" "${version##*/}" "$run" "$task"
+      elif values="$(_dispatch_stall_probe "$task" "$run")"; then
+        printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$slug" "$version" "$run" "$task" "${values%% *}" "${values#* }"
+      fi
+    done
   done
   return 0
 }
 
 _dispatch_status() {
-  local rel version task slug run state spec pid exit_code
+  local rel version task slug run state spec pid exit_code version_dir project_name version_of_release
   local GIT_OPTIONAL_LOCKS=0
   export GIT_OPTIONAL_LOCKS
   rel="$(_dispatch_release_branch)"
-  version="$(_dispatch_latest_version_dir)" || version=""
-  [[ -n "$version" ]] || return 0
-  version="${version##*/}"
+  version="${rel#k3d-manager-}"
+  version_of_release="$version"
   for task in "$_dispatch_worktree_root/$version"/*; do
     [[ -d "$task" && "$task" != *.run ]] || continue
     slug="$(basename "$task")"; run="$task.run"
-    if [[ -f "$run/landed" ]]; then
-      state=landed
-    elif [[ -f "$run/exit" ]]; then
-      exit_code="$(head -n 1 "$run/exit")"
-      if [[ -f "$run/violation" ]]; then state="VIOLATION: agent committed"
-      elif [[ "$exit_code" == 0 ]]; then state="exited successfully"; else state="exited nonzero ($exit_code)"; fi
-    elif _dispatch_worker_matches_start "$run"; then
-      local stall_values
-      if stall_values="$(_dispatch_stall_probe "$task" "$run")"; then
-        state="stalled (silent ${stall_values%% *}s, ${stall_values#* } procs)"
-      else
-        state=running
-      fi
-    elif [[ -s "$run/start" ]]; then
-      state="terminated unexpectedly (see $run/supervisor.log)"
-    elif [[ -f "$run/pid" ]] && kill -0 "$(<"$run/pid")" 2>/dev/null; then
-      state=starting
-    else
-      state=unknown
-    fi
+    [[ ! -s "$run/project" || "$(<"$run/project")" == k3d-manager ]] || continue
+    state="$(_dispatch_task_state "$task" "$run")"
+    state="${state%$'\n'}"
     [[ -z "${1:-}" || "$1" == "$slug" ]] || continue
     echo "task: $slug"; echo "state: $state"; [[ -f "$run/network" ]] && echo "network: yes" || true
     if compgen -G "$run/prompt-[0-9]*.md" >/dev/null; then
@@ -1501,7 +1540,6 @@ _dispatch_status() {
     git -C "$task" status --porcelain || true; git -C "$task" log --oneline "origin/$task_target..HEAD" || true
     if spec="$(_dispatch_task_spec "$task" "$run")"; then _dispatch_scope_verdict "$task" "$spec" "$task_target" 1 || true; else echo "scope: unknown (no recorded spec)"; fi
   done
-  local version_dir project_name
   for version_dir in "$_dispatch_worktree_root"/v*; do
     [[ -d "$version_dir" ]] || continue
     version="${version_dir##*/}"
@@ -1509,29 +1547,42 @@ _dispatch_status() {
       [[ -d "$task" && "$task" != *.run ]] || continue
       slug="${task##*/}"; run="$task.run"
       [[ -z "${1:-}" || "${1:-}" == "$slug" ]] || continue
-      [[ -s "$run/project" ]] || continue
-      project_name="$(<"$run/project")"; [[ "$project_name" != k3d-manager ]] || continue
-      [[ "$version" != "${rel#k3d-manager-}" ]] || continue
-      state=unknown
-      [[ ! -f "$run/landed" ]] || state=landed
-      [[ ! -f "$run/exit" ]] || { exit_code="$(head -n 1 "$run/exit")"; state="exited ($exit_code)"; }
+      project_name="$(cat "$run/project" 2>/dev/null || true)"
+      if [[ -n "$project_name" && "$project_name" != k3d-manager ]]; then
+        if [[ -f "$run/landed" ]]; then state=landed
+        elif [[ -f "$run/exit" ]]; then exit_code="$(head -n 1 "$run/exit")"; state="exited ($exit_code)"
+        else
+          state="$(_dispatch_task_state "$task" "$run")"; state="${state%$'\n'}"
+          if [[ -f "$run/landed" ]]; then state=landed
+          elif [[ -f "$run/exit" ]]; then exit_code="$(head -n 1 "$run/exit")"; state="exited ($exit_code)"
+          elif [[ "$state" == exited* || "$state" == VIOLATION* ]]; then continue; fi
+        fi
+      else
+        [[ "$version" != "$version_of_release" ]] || continue
+        [[ ! -f "$run/exit" && ! -f "$run/landed" ]] || continue
+        state="$(_dispatch_task_state "$task" "$run")"; state="${state%$'\n'}"
+        [[ ! -f "$run/exit" && ! -f "$run/landed" ]] || continue
+        [[ "$state" == running || "$state" == starting || "$state" == stalled* ]] || continue
+      fi
       echo "task: $slug"; echo "state: $state"; [[ -f "$run/network" ]] && echo "network: yes" || true
+      [[ -n "$project_name" && "$project_name" != k3d-manager ]] || echo "version: $version"
       task_target="$(cat "$run/target" 2>/dev/null || true)"; task_repo="$(cat "$run/repo-name" 2>/dev/null || echo k3d-manager)"
-      echo "repo: $task_repo"; echo "project: $project_name"
+      echo "repo: $task_repo"
+      [[ -z "$project_name" || "$project_name" == k3d-manager ]] || echo "project: $project_name"
       git -C "$task" status --porcelain || true
     done
   done
 }
 
 _dispatch_land() {
-  local slug="" explicit_version="" allow=0 allow_instruction_files=0 test_set=0 no_test=0 review_pending=0 test_cmd="" landing_actor=unknown landing_model="" landing_vendor=unknown rel version task run spec current land_lock verifier_lines wait_seconds land_ts codex_ts target repo_path base instruction_from target_sha task_before target_count=0 instruction_files="" instruction_path prior_slug prior_run unnamed_prior="" superseding_slug superseding_match scanner_status
+  local slug="" explicit_version="" superseding_count=0 allow=0 allow_instruction_files=0 test_set=0 no_test=0 review_pending=0 test_cmd="" landing_actor=unknown landing_model="" landing_vendor=unknown rel version task run spec current land_lock verifier_lines wait_seconds land_ts codex_ts target repo_path base instruction_from target_sha task_before target_count=0 instruction_files="" instruction_path prior_slug prior_run unnamed_prior="" superseding_slug superseding_match scanner_status
   local -a superseding=()
   local _landing_parts=""
   while (($#)); do
     case "$1" in
       --slug) (($# >= 2)) || _dispatch_error "--slug requires a value"; slug="$2"; shift 2 ;;
       --version) (($# >= 2)) || _dispatch_error "--version requires a value"; explicit_version="$2"; shift 2 ;;
-      --superseding) (($# >= 2)) || _dispatch_error "--superseding requires a slug"; superseding+=("$2"); shift 2 ;;
+      --superseding) (($# >= 2)) || _dispatch_error "--superseding requires a slug"; superseding+=("$2"); ((superseding_count+=1)); shift 2 ;;
       --test) (($# >= 2)) || _dispatch_error "--test requires a command"; test_set=1; test_cmd="$2"; shift 2 ;;
       --no-test) no_test=1; shift ;;
       --landing-actor) (($# >= 2)) || _dispatch_error "--landing-actor requires a value"; landing_actor="$2"; shift 2 ;;
@@ -1606,9 +1657,11 @@ _dispatch_land() {
     [[ "$prior_slug" == "$slug" ]] && continue
     if [[ -f "$prior_run/spec" && "$(<"$prior_run/spec")" == "$spec" ]]; then
       superseding_match=0
-      for superseding_slug in "${superseding[@]}"; do
-        [[ "$superseding_slug" == "$prior_slug" ]] && superseding_match=1
-      done
+      if (( superseding_count > 0 )); then
+        for superseding_slug in "${superseding[@]}"; do
+          [[ "$superseding_slug" == "$prior_slug" ]] && superseding_match=1
+        done
+      fi
       if (( superseding_match == 0 )); then
         [[ -z "$unnamed_prior" ]] || unnamed_prior+=" "
         unnamed_prior+="$prior_slug"
@@ -1687,26 +1740,52 @@ _dispatch_land() {
       ((attempt+=1))
       validation="$run/land-test.$attempt.log"
     done
-    ln -sfn "${validation##*/}" "$run/land-test.log"
+  fi
+  local lock_bin="${K3DM_TEST_LOCK_BIN:-$_dispatch_script_dir/k3dm-test-lock}" lock_enabled=1 rc=0
+  if [[ "${K3DM_TEST_LOCK:-1}" == 0 ]]; then lock_enabled=0
+  elif [[ ! -x "$lock_bin" ]]; then
+    echo "land: test lock not found, running without it" >&2
+    lock_enabled=0
   fi
   if (( no_test )); then
     :
-  elif ! (cd "$task" && env "${land_env[@]}" bash -c "$test_cmd" >"$validation" 2>&1); then
-    tail -n 20 "$validation"
-    _dispatch_ledger_event_best_effort land_refused "$version" "$slug" --arg reason tests --arg validation "$validation" '.["reason"]=$reason|.validation=$validation'
-    _dispatch_schedule_metrics
-    _dispatch_error "tests failed after rebase onto $target; see $validation"
   else
-    echo "tests: passed"
+    rc=0
+    if (( lock_enabled )); then
+      (unset K3DM_TEST_LOCK_BIN; cd "$task" && env "${land_env[@]}" "$_dispatch_clean_env" -- "$lock_bin" -- bash -c 'exec >"$2" 2>&1; exec bash -c "$1"' land-test "$test_cmd" "$validation") || rc=$?
+    else
+      (cd "$task" && env "${land_env[@]}" "$_dispatch_clean_env" -- bash -c "$test_cmd" >"$validation" 2>&1) || rc=$?
+    fi
+    if [[ -f "$validation" ]]; then ln -sfn "${validation##*/}" "$run/land-test.log"; fi
+    if (( rc == 75 && lock_enabled )); then
+      _dispatch_ledger_event_best_effort land_refused "$version" "$slug" --arg reason test-lock-timeout '.reason=$reason'
+      _dispatch_schedule_metrics
+      _dispatch_error "test lock timeout; tests did not finish, run land again"
+    elif (( rc != 0 )); then
+      [[ -f "$validation" ]] && tail -n 20 "$validation"
+      _dispatch_ledger_event_best_effort land_refused "$version" "$slug" --arg reason tests --arg validation "$validation" '.reason=$reason|.validation=$validation'
+      _dispatch_schedule_metrics
+      _dispatch_error "tests failed after rebase onto $target; see $validation"
+    else
+      echo "tests: passed"
+    fi
   fi
   if [[ "${K3DM_SKIP_FAST_GATE:-0}" == 1 ]]; then
     echo "land: fast gate skipped (K3DM_SKIP_FAST_GATE=1)"
   elif [[ ! -x "$task/scripts/ci/fast_gate.sh" ]]; then
     echo "land: fast gate not available in $_dispatch_event_repo; --test is the gate"
-  elif ! (cd "$task" && env "${land_env[@]}" scripts/ci/fast_gate.sh "origin/$target" 2>&1 | tee "$run/land-fast-gate.log"); then
-    _dispatch_ledger_event_best_effort land_refused "$version" "$slug" --arg reason fast-gate '.reason=$reason'
-    _dispatch_schedule_metrics
-    _dispatch_error "fast gate failed after rebase onto $target; see $run/land-fast-gate.log"
+  else
+    rc=0
+    (cd "$task" && env "${land_env[@]}" "K3DM_TEST_LOCK_BIN=$lock_bin" "K3DM_TEST_LOCK=$([[ $lock_enabled == 1 ]] && echo 1 || echo 0)" "$_dispatch_clean_env" -- scripts/ci/fast_gate.sh "origin/$target" 2>&1 | tee "$run/land-fast-gate.log") || rc=$?
+    if (( rc == 75 && lock_enabled )); then
+      _dispatch_ledger_event_best_effort land_refused "$version" "$slug" --arg reason test-lock-timeout '.reason=$reason'
+      _dispatch_schedule_metrics
+      _dispatch_error "test lock timeout; tests did not finish, run land again"
+    elif (( rc != 0 )); then
+      _dispatch_ledger_event_best_effort land_refused "$version" "$slug" --arg reason fast-gate '.reason=$reason'
+      _dispatch_schedule_metrics
+      _dispatch_error "fast gate failed after rebase onto $target; see $run/land-fast-gate.log"
+    fi
   fi
   if [[ "$(git -C "$repo_path" rev-parse "$target")" != "$target_sha" ]]; then
     git -C "$task" reset --hard "$task_before" >/dev/null 2>&1 || true
@@ -1752,9 +1831,10 @@ _dispatch_mark_plan_landed() {
   slug="${slug%.run}"
   (( ${review_pending:-0} == 0 )) || return 0
   spec="$(<"$run/spec")"
-  [[ "$spec" == docs/plans/*.md && "${spec#docs/plans/}" != */* ]] || return 0
   role="$(jq -r --arg slug "$slug" --arg version "$version" 'select(.slug==$slug and .version==$version and (.event=="start" or .event=="link")) | .role // empty' "$_dispatch_worktree_root/ledger.jsonl" 2>/dev/null | tail -n 1)"
   [[ "$role" != review && "$role" != verify ]] || return 0
+  [[ "${spec#*:}" == docs/plans/*.md && "${spec#*:}" != docs/plans/*/* ]] || return 0
+  if [[ "$spec" == *:* ]]; then echo "land: plan status not updated (spec is in ${spec%%:*}); set it by hand"; return 0; fi
   spec_path="$_dispatch_repo_root/$spec"
   if ! git -C "$_dispatch_repo_root" ls-files --error-unmatch -- "$spec" >/dev/null 2>&1; then
     echo "land: plan status not updated (spec not tracked in $_dispatch_repo_root); set it by hand"
@@ -1890,8 +1970,7 @@ for (version, slug), events in sorted(tasks.items()):
         continue
     project = next((e.get("project") for e in events if e.get("project")), "k3d-manager")
     if sys.argv[3] and project != sys.argv[3]: continue
-    role = starts[0].get("role", "")
-    if sys.argv[6] == "1": role = next((e.get("role") for e in reversed(events) if e.get("event") in ("start", "link") and e.get("role")), "")
+    role = next((e.get("role") for e in reversed(events) if e.get("event") in ("start", "link") and e.get("role")), "")
     age = max(0, int((time.time() - starts[0].get("ts", 0)) // 86400)) if sys.argv[6] != "1" else max(0, int((time.time() - int(starts[0].get("ts") or 0)) // 86400))
     if sys.argv[4] == "1":
         if role != "review": counts[project] += 1
@@ -2250,6 +2329,15 @@ _dispatch_prune() {
 
 main() {
   (($#)) || { _dispatch_usage; exit 2; }
+  case "$1" in
+    start|resume|land)
+      if [[ ! -x "$_dispatch_clean_env" ]]; then echo "k3dm-clean-env not found" >&2; exit 2; fi
+      if [[ ! -f "$_dispatch_script_dir/../scripts/etc/worker-shell/.zshenv" ]]; then
+        echo "worker-shell/.zshenv not found" >&2
+        exit 2
+      fi
+      ;;
+  esac
   case "$1" in
     _worker) shift; _dispatch_worker "$@" ;;
     _stall-sample) shift; (($# == 1)) || _dispatch_error "_stall-sample requires a run"; _dispatch_stall_db_sample "$1" "$(_dispatch_stall_processes)" ;;

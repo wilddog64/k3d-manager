@@ -2,14 +2,15 @@
 
 **Status:** OPEN — contained 2026-12-11 (hPanel firewall); code fix children a, b1-b3, c1, c2 LIVE-VERIFIED (c2 2026-12-20: 6443 closed, only 22 answers from outside); remaining: MinIO credential rotation (child d1, being rewritten). Found by Claude 2026-12-10 ~19:40 PST
 **Priority:** P2 — lowered from P0 by the operator, 2026-12-20 ("Lower to P2", tapped on a question card): the ports are closed and checked; only the MinIO password rotation is left. Until then P0 because of: unauthenticated read of all Hostinger metrics and an
+**Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Public ports are closed and verified live; only follow-up MinIO credential rotation remains."
 unauthenticated Alertmanager API (silences can be created, so alerts can be muted), reachable from at least the
 operator's home network; P0 stands unless a second vantage point shows a provider allowlist
 **Introduced by:** unknown (NodePort services in `scripts/etc/helm/observability/kube-prometheus-stack-acg-values.yaml`,
 `shopping-cart-infra/data-layer/minio/service.yaml`, the `shopping-cart-order` and `shopping-cart-product-catalog` apps)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Triage:** fix now → v1.50.0 — operator, groom 2026-12-13 ("go with your suggestion")
-**Branch:** k3d-manager-v1.51.0
+**Triage:** carry → v1.51.1 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next") (was v1.52.0; bug batches go in a patch release, operator, 2026-12-23)
+**Branch:** `k3d-manager-v1.51.1`
 **Waiting on:** review — since 2026-12-20
 **Live, child c2 (2026-12-19):** scan Secret server `https://host.k3d.internal:6443` (refreshed 15:38:26Z), exporter errors 0, all Hostinger apps Synced/Healthy. 2026-12-20: CVE scan reached Hostinger, 6443 rule removed, `make exposure-check` OK, hub reads Hostinger through the tunnel.
 **Blockers:** MinIO credential rotation (child d1). Done: children a, b1-b3, c1, c2.

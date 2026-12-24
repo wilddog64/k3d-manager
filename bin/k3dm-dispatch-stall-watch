@@ -84,14 +84,14 @@ while IFS=$'\t' read -r slug version run tree; do
   _watch_refresh "$run"
 done < <(_run_command --soft --quiet "$_dispatch" stalled --live || true)
 
-version_dir="$(_run_command --soft --quiet find "$_root" -mindepth 1 -maxdepth 1 -type d -name 'v*' 2>/dev/null | _run_command --soft --quiet sort -V | _run_command --soft --quiet tail -n 1)" || version_dir=""
-if [[ -n "$version_dir" ]]; then
+for version_dir in "$_root"/v*; do
+  [[ -d "$version_dir" ]] || continue
   for marker in "$version_dir"/*.run/stall-handled-*; do
     [[ -f "$marker" ]] || continue
     IFS= read -r dir < "$marker" || true
     [[ -d "$dir" ]] && _watch_notice "$dir"
   done
-fi
+done
 
 while IFS=$'\t' read -r slug version run tree silent procs; do
   [[ -n "$run" ]] || continue

@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured 2026-12-04
 **Priority:** P3 (Neon 2026-12-05; was: P3 (hygiene: values come from the operator's local e2e config, not from a request))
+**Classified:** P3 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Quoting hygiene for operator-controlled local config variables; no untrusted input crosses a boundary."
 **Triage:** deferred to the P3 backlog, batched by file at a later groom — operator, 2026-12-05 ("approved"; Neon classification docs/reviews/2026-12-05-v149-bug-triage-neon-classification.md)
 **Branch:** unplaced (P3 backlog)
 **Introduced by:** pre-existing (in `main` since v1.27.0, `62c9ff27`)

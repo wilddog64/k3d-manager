@@ -16,6 +16,8 @@ limit", `:1828`/`:1913` Codex weekly/5h). agy models (Gemini 3.8 Flash, Gemini 4
 pool) have none of this. Ad-hoc agy runs (Flash audits, Argon classifications) are not counted anywhere; dispatched agy runs are
 priced per task only (`_agy_cost`, `bin/k3dm-dispatch-metrics:778`).
 
+**Outdated since 2026-12-21:** agy 1.6.1 has `agy usage --json` (`docs/captures/2026-12-21-agy-usage/`); the estimates below are not needed.
+
 agy has no quota command and stores no limits. What is local, proven 2026-11-21 on the M4:
 - every agy call writes a `gen_metadata` protobuf row to `~/.gemini/antigravity-cli/conversations/<id>.db` with model display
   name (field 1.21), input tokens (1.4.2, equals agy JSON `input_tokens`) and output tokens (1.4.3). Rows carry no timestamp.

@@ -62,7 +62,7 @@ setup() {
 }
 
 @test "the Keychain item is updated in place, preserving its ACL" {
-  [[ "${RECIPE}" == *'security add-generic-password -U -a k3dm -s k3dm-hermes-argocd-token'* ]]
+  [[ "${RECIPE}" == *'_keychain_write k3dm-hermes-argocd-token k3dm'* ]]
 
   case "${RECIPE}" in
     *'security delete-generic-password'*)

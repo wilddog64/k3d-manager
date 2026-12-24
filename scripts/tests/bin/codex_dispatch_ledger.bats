@@ -244,6 +244,10 @@ s1_add_open_gates() {
   run dispatch resume --slug resume-clear --prompt-file "$prompt" --reason continue_prompt
   clear_rc="$status"
   [ "$open_rc" -eq "$clear_rc" ] && [ "$open_rc" -eq 0 ]
+  for _ in {1..100}; do
+    grep -qs 'exec resume' "$BATS_TEST_TMPDIR/resume-open.argv" && grep -qs 'exec resume' "$BATS_TEST_TMPDIR/resume-clear.argv" && break
+    sleep 0.05
+  done
   [ "$(grep -c 'exec resume' "$BATS_TEST_TMPDIR/resume-open.argv")" -eq 1 ]
   [ "$(grep -c 'exec resume' "$BATS_TEST_TMPDIR/resume-clear.argv")" -eq 1 ]
   open_events="$(jq -c -s '[.[]|select(.slug=="resume-open" and (.event=="intervention" or (.event=="resume" and .reason=="continue_prompt")))|{event,reason,run,n}]' "$K3DM_WORKTREE_ROOT/ledger.jsonl")"
@@ -392,7 +396,7 @@ s1_add_open_gates() {
 }
 
 @test "codex dispatch: ledger records a Codex exit with no token count" {
-  export STUB_TOKENS=none STUB_ARGV="$BATS_TEST_TMPDIR/a.argv" STUB_ENV="$BATS_TEST_TMPDIR/a.env"
+  export STUB_USAGE=none STUB_ARGV="$BATS_TEST_TMPDIR/a.argv" STUB_ENV="$BATS_TEST_TMPDIR/a.env"
   dispatch start --spec docs/plans/v9.9.9-demo.md --slug one >/dev/null; sleep 1
   ledger="$K3DM_WORKTREE_ROOT/ledger.jsonl"
   [ "$(jq -r -s 'map(select(.event == "codex_exit"))[0].tokens' "$ledger")" = null ]

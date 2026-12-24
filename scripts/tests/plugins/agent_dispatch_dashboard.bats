@@ -112,7 +112,7 @@ for filename,key,uid in (("grafana-dashboard-agent-dispatch.yaml","agent-dispatc
     assert all(panel.get("datasource",{}).get("uid")=="prometheus" for panel in dashboard["panels"] if panel.get("targets"))
 print("ok")
 PY
-  [ "$status" -eq 0 ]
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
   [[ "$output" == *ok* ]]
 }
 
@@ -145,7 +145,7 @@ text=open(sys.argv[1]).read(); panels=json.loads("\n".join(x[4:] for x in text.s
 assert all(p["title"]!="Human continuation prompts" for p in panels)
 print("ok")
 PY
-  [ "$status" -eq 0 ]
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
   [[ "$output" == *ok* ]]
 }
 
@@ -309,7 +309,7 @@ for metric in set(re.findall(r"\bk3dm_(?:dispatch|claude|codex|agy|quota)_[a-z0-
     assert metric in exporter,metric
 print("ok")
 PY
-  [ "$status" -eq 0 ]
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
   [[ "$output" == *ok* ]]
 }
 
@@ -334,7 +334,7 @@ assert panel["title"]=="Claude cost per verified spec" and panel["fieldConfig"][
 assert by_id[35]["targets"][0]["expr"]=='sum(k3dm_claude_compactions{window="$window"}) / sum(k3dm_claude_verified_specs{window="$window"} > 0)'
 print("ok")
 PY
-  [ "$status" -eq 0 ]
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
   [[ "$output" == *ok* ]]
 }
 
@@ -346,7 +346,7 @@ panel=next(p for p in d["panels"] if p["id"]==2); numerator,denominator=[side.st
 assert numerator.startswith("sum(") and denominator.startswith("sum(")
 print("ok")
 PY
-  [ "$status" -eq 0 ]
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
   [[ "$output" == *ok* ]]
 }
 
@@ -365,7 +365,7 @@ for filename,key in (("grafana-dashboard-agent-dispatch.yaml","agent-dispatch.js
             assert not (a["x"]<b["x"]+b["w"] and b["x"]<a["x"]+a["w"] and a["y"]<b["y"]+b["h"] and b["y"]<a["y"]+a["h"]),(filename,left["id"],right["id"])
 print("ok")
 PY
-  [ "$status" -eq 0 ]
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
   [[ "$output" == *ok* ]]
 }
 
@@ -382,7 +382,7 @@ assert excluded["targets"][0]["expr"]=='sum(k3dm_codex_unpriced_sessions{window=
 assert cost["gridPos"]["y"]==excluded["gridPos"]["y"] and cost["gridPos"]["x"]+cost["gridPos"]["w"]==excluded["gridPos"]["x"]
 print("ok")
 PY
-  [ "$status" -eq 0 ]
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
   [[ "$output" == *ok* ]]
 }
 
@@ -395,7 +395,7 @@ panel12=next(p for p in panels if p["id"]==12); assert len(panel12["targets"])>=
 assert all(t["expr"].startswith(("sum by (version, slug, repo)","max by (version, slug, spec, agent, repo)","max by (version, slug, repo, worker)","max by (version, slug, repo, coordinator)","max by (version, slug, repo, primary_coordinator)","max by (version, slug, repo, acting_coordinator)","max by (version, slug, repo, landed_by)","max by (version, slug, repo, primary_cost_state)","max by (version, slug, repo) (")) for t in panel12["targets"])
 print("ok")
 PY
-  [ "$status" -eq 0 ]
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
   [[ "$output" == *ok* ]]
 }
 
@@ -420,7 +420,7 @@ for phrase in ("bin/k3dm-codex-dispatch","Claude ≈","footer"):
   assert phrase in per["description"],phrase
 print("ok")
 PY
-  [ "$status" -eq 0 ]
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
   [[ "$output" == *ok* ]]
 }
 
@@ -487,7 +487,7 @@ for panel_id,expected in {2:{"mode":"absolute","steps":[{"color":"red"},{"color"
     assert by_id[panel_id]["fieldConfig"]["defaults"]["thresholds"]==expected,panel_id
 print("ok")
 PY
-  [ "$status" -eq 0 ]
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
   [[ "$output" == *ok* ]]
 }
 
@@ -503,14 +503,14 @@ files=(("grafana-dashboard-agent-dispatch.yaml","agent-dispatch.json"),("grafana
 new=[load(base/f,key) for f,key in files]; old_ids=[p["id"] for p in old["panels"]]
 all_ids=[p["id"] for d in new for p in d["panels"]]
 all_ids += [p["id"] for d in new for row in d["panels"] if row.get("type")=="row" for p in row.get("panels",[])]
-assert sorted(all_ids)==sorted(old_ids+[14,15,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124,125,134,135,136,126,127,128,129,130,131,132,133]) and len(all_ids)==len(set(all_ids))
+assert sorted(all_ids)==sorted(old_ids+[14,15,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124,125,134,135,136,137,138,139,140,141,142,143,126,127,128,129,130,131,132,133]) and len(all_ids)==len(set(all_ids))
 assert set(p["id"] for p in new[0]["panels"])==set(range(1,16))|{40,41,84,85,89,90,91,92,101,103,104,105,106,123,124}|set(range(42,49))|set(range(125,134))
-assert set(p["id"] for p in new[1]["panels"])=={19,20,21,22,23,24,25,27,28,29,30,31,32,34,50,51,52,86,87,88,93,94,95,96,97,98,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,134,135,136}
+assert set(p["id"] for p in new[1]["panels"])=={19,20,21,22,23,24,25,27,28,29,30,31,32,34,50,51,52,86,87,88,93,94,95,96,97,98,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,134,135,136,137,138,139,140,141,142,143}
 assert set(p["id"] for p in new[2]["panels"])=={33,53,83,99,100,102}|set(range(35,40))|{49}|set(range(54,65))|set(range(66,72))
 print(f"ok: {len(all_ids)} panels, each exactly once")
 PY
   [ "$status" -eq 0 ]
-  [[ "$output" == *"ok: 120 panels, each exactly once"* ]]
+  [[ "$output" == *"ok: 127 panels, each exactly once"* ]]
 }
 
 @test "agent dashboards: panel targets, fieldConfig and options match the pre-split fixture" {
@@ -523,7 +523,7 @@ def load(path,key):
 old=load(fixture,"agent-dispatch.json"); old_by_id={p["id"]:p for p in old["panels"]}
 for filename,key in (("grafana-dashboard-agent-dispatch.yaml","agent-dispatch.json"),("grafana-dashboard-agent-cost.yaml","agent-cost.json"),("grafana-dashboard-agent-activity.yaml","agent-activity.json")):
  for panel in load(base/filename,key)["panels"]:
-    if panel["id"] in (14,15,24,34,47,50,51,52,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124,125,126,127,128,129,130,131,132,133,134,135,136):
+    if panel["id"] in (14,15,24,34,47,50,51,52,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124,125,126,127,128,129,130,131,132,133,134,135,136,137,138,139,140,141,142,143):
       continue
     for field in ("targets","fieldConfig","options"):
       new,old_field=panel.get(field),old_by_id[panel["id"]].get(field)
@@ -543,7 +543,7 @@ for filename,key in (("grafana-dashboard-agent-dispatch.yaml","agent-dispatch.js
       assert new==old_field,(panel["id"],field)
 print("ok")
 PY
-  [ "$status" -eq 0 ]
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
   [[ "$output" == *ok* ]]
 }
 
@@ -575,7 +575,7 @@ assert by_id[55]["options"]["minVizHeight"]==8
 assert "minVizHeight" not in by_id[57]["options"]
 print("ok")
 PY
-  [ "$status" -eq 0 ]
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
   [[ "$output" == *ok* ]]
 }
 
@@ -594,7 +594,7 @@ for filename,key in (("grafana-dashboard-agent-dispatch.yaml","agent-dispatch.js
       assert not (a["x"]<b["x"]+b["w"] and b["x"]<a["x"]+a["w"] and a["y"]<b["y"]+b["h"] and b["y"]<a["y"]+a["h"]),(filename,left["id"],right["id"])
 print("ok")
 PY
-  [ "$status" -eq 0 ]
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
   [[ "$output" == *ok* ]]
 }
 
@@ -610,7 +610,7 @@ for filename,key in (("grafana-dashboard-agent-dispatch.yaml","agent-dispatch.js
  assert d["links"][1]=={"type":"link","title":"Release Tracking","url":"/d/k3dm-bugs"}
 print("ok")
 PY
-  [ "$status" -eq 0 ]
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
   [[ "$output" == *ok* ]]
 }
 
@@ -631,7 +631,7 @@ for file,key in (("grafana-dashboard-agent-dispatch.yaml","agent-dispatch.json")
  assert window["regex"]=='/window="([^"]+)"/' and window["sort"]==0
 print("ok")
 PY
-  [ "$status" -eq 0 ]
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
   [[ "$output" == *ok* ]]
 }
 
@@ -661,7 +661,7 @@ for i in (56,71):
   assert by_id[i]["fieldConfig"]["defaults"]["unit"]=="short",i
 print("ok")
 PY
-  [ "$status" -eq 0 ]
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
   [[ "$output" == *ok* ]]
 }
 
@@ -736,7 +736,7 @@ assert "slug" not in widths
 assert sum(widths.values())<=table["gridPos"]["w"]*55-300, widths
 print("ok")
 PY
-  [ "$status" -eq 0 ]
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
   [[ "$output" == *ok* ]]
 }
 
@@ -785,7 +785,7 @@ assert org["renameByName"].get("repo")=="Repo",org
 assert not org.get("excludeByName",{}).get("agent"),org
 print("ok")
 PY
-  [ "$status" -eq 0 ]
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
   [[ "$output" == *ok* ]]
 }
 
@@ -990,7 +990,7 @@ assert props["Result"]["mappings"][0]["options"]["none"]["text"]=="No landing-te
 assert all(p["id"]!=93 for p in d["panels"])
 print("ok")
 PY
-  [ "$status" -eq 0 ]
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
   [[ "$output" == *ok* ]]
 }
 
@@ -1006,7 +1006,7 @@ for field in ["Worker model","Coordinator (legacy)","Primary coordinator","Actin
 assert len(d["panels"])==46
 print("ok")
 PY
-  [ "$status" -eq 0 ]
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
   [[ "$output" == *ok* ]]
 }
 
@@ -1017,7 +1017,7 @@ text=open(sys.argv[1]).read(); d=json.loads("\n".join(x[4:] for x in text.split(
 by_title={p["title"]:p for p in d["panels"]}
 titles=["Claude + Codex at API prices","Claude + Codex per live-verified spec","API run rate / month","API vs replaced plans"]
 row=next(p for p in d["panels"] if p["title"]=="Whole system at API prices")
-assert row["type"]=="row" and row["gridPos"]["y"]>=max(p["gridPos"]["y"]+p["gridPos"]["h"] for p in d["panels"] if p["id"] not in range(94,99) and p["id"] not in range(107,113) and p["id"] not in range(120,123) and p["id"] not in (50,51,52,113,114,115,134,135,136))
+assert row["type"]=="row" and row["gridPos"]["y"]>=max(p["gridPos"]["y"]+p["gridPos"]["h"] for p in d["panels"] if p["id"] not in range(94,99) and p["id"] not in range(107,113) and p["id"] not in range(120,123) and p["id"] not in (50,51,52,113,114,115,134,135,136,137,138,139,140,141,142,143))
 for title in titles:
     p=by_title[title]
     assert p["type"]=="stat" and p["gridPos"]["y"]>row["gridPos"]["y"]
@@ -1045,7 +1045,7 @@ assert all("failed dispatches" in by_title[t]["description"] and "rework" in by_
 assert "Claude + ChatGPT" in by_title[titles[3]]["description"]
 print("ok")
 PY
-  [ "$status" -eq 0 ]
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
   [[ "$output" == *ok* ]]
 }
 
@@ -1087,7 +1087,7 @@ for i,a_panel in enumerate(panels):
         assert not (a["x"]<b["x"]+b["w"] and b["x"]<a["x"]+a["w"] and a["y"]<b["y"]+b["h"] and b["y"]<a["y"]+a["h"]),(a_panel["id"],b_panel["id"])
 print("ok")
 PY
-  [ "$status" -eq 0 ]
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
   [[ "$output" == *ok* ]]
 }
 
@@ -1109,7 +1109,7 @@ for name,key in (("grafana-dashboard-agent-cost.yaml","agent-cost.json"),("grafa
 assert seen>=6,seen
 print("ok")
 PY
-  [ "$status" -eq 0 ]
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
   [[ "$output" == *ok* ]]
 }
 
@@ -1131,7 +1131,7 @@ assert colors and colors[0]!="blue",colors
 assert "$0" in spend["description"] and "/bin/" not in spend["description"]
 print("ok")
 PY
-  [ "$status" -eq 0 ]
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
   [[ "$output" == *ok* ]]
 }
 
@@ -1197,7 +1197,7 @@ for i,a in enumerate(panels):
   assert not (x["x"]<y["x"]+y["w"] and y["x"]<x["x"]+x["w"] and x["y"]<y["y"]+y["h"] and y["y"]<x["y"]+x["h"])
 print("ok")
 PY
-  [ "$status" -eq 0 ]
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
   [[ "$output" == *ok* ]]
 }
 
@@ -1243,7 +1243,7 @@ for i,a in enumerate(panels):
   assert not (x["x"]<y["x"]+y["w"] and y["x"]<x["x"]+x["w"] and x["y"]<y["y"]+y["h"] and y["y"]<x["y"]+x["h"])
 print("ok")
 PY
-  [ "$status" -eq 0 ]
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
   [[ "$output" == *ok* ]]
 }
 
@@ -1274,7 +1274,7 @@ for y in range(33,52):
     assert sorted(cells)==list(range(24)),y
 print("ok")
 PY
-  [ "$status" -eq 0 ]
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
   [[ "$output" == *ok* ]]
 }
 
@@ -1331,7 +1331,7 @@ assert join_transform.get("options", {}).get("byField") == "parent"
 assert join_transform.get("options", {}).get("mode") == "outer"
 print("ok")
 PY
-  [ "$status" -eq 0 ]
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
   [[ "$output" == *ok* ]]
 }
 
@@ -1436,7 +1436,7 @@ assert p_orphan["combine"] == "pass"
 
 print("ok")
 PY
-  [ "$status" -eq 0 ]
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
   [[ "$output" == *ok* ]]
 }
 
@@ -1522,7 +1522,7 @@ for pid, (title, x, y, expr) in expected_stats.items():
 expected_sources = {
     134: ("Claude quota source", 0, 'k3dm_quota_source_present{agent="claude"} * on() group_left() (1 + (time() - k3dm_claude_quota_sample_timestamp_seconds > bool 7200)) or on(agent) k3dm_quota_source_present{agent="claude"}'),
     135: ("Codex quota source", 8, 'k3dm_quota_source_present{agent="codex"} * on() group_left() (1 + (time() - k3dm_codex_quota_sample_timestamp_seconds > bool 7200)) or on(agent) k3dm_quota_source_present{agent="codex"}'),
-    136: ("agy quota source", 16, 'k3dm_quota_source_present{agent="agy"}'),
+    136: ("agy quota source", 16, 'k3dm_quota_source_present{agent="agy"} * on() group_left() (1 + (time() - k3dm_agy_quota_sample_timestamp_seconds > bool 7200)) or on(agent) k3dm_quota_source_present{agent="agy"}'),
 }
 for pid, (title, x, expr) in expected_sources.items():
     panel = panels[pid]
@@ -1532,21 +1532,29 @@ for pid, (title, x, expr) in expected_sources.items():
     defaults = panel["fieldConfig"]["defaults"]
     assert defaults["noValue"] == "no data"
     mapping = defaults["mappings"][0]["options"]
-    assert "0" in mapping and "no source" in mapping["0"]["text"].lower()
+    assert "0" in mapping and ("no reading" if pid == 136 else "no source") in mapping["0"]["text"].lower()
     if pid != 136:
         assert mapping["1"]["text"] == "fresh" and mapping["2"]["text"] == "stale (over 2 h)"
-assert "agy has no quota feed" in panels[136]["fieldConfig"]["defaults"]["mappings"][0]["options"]["0"]["text"]
+assert panels[136]["fieldConfig"]["defaults"]["mappings"][0]["options"]["0"]["text"] == "no reading — agy did not answer"
+assert panels[136]["targets"][0]["expr"] == 'k3dm_quota_source_present{agent="agy"} * on() group_left() (1 + (time() - k3dm_agy_quota_sample_timestamp_seconds > bool 7200)) or on(agent) k3dm_quota_source_present{agent="agy"}'
+assert panels[136]["description"] == "Reads agy usage --json with each metrics run."
+assert [step["color"] for step in panels[136]["fieldConfig"]["defaults"]["thresholds"]["steps"]] == ["red", "green", "orange"]
+for pid, pool, limit, x in ((137,"gemini","weekly",0),(138,"gemini","five_hour",6),(139,"claude_gpt","weekly",12),(140,"claude_gpt","five_hour",18)):
+    panel=panels[pid]; assert panel["gridPos"] == {"h":8,"w":6,"x":x,"y":99}
+    assert panel["targets"][0]["expr"] == f'k3dm_agy_quota_used_ratio{{pool="{pool}",limit="{limit}"}}'
+    assert panel["targets"][1]["expr"] == f'k3dm_agy_quota_resets_at_seconds{{pool="{pool}",limit="{limit}"}} * 1000'
+    assert panel["fieldConfig"]["defaults"]["noValue"] == "no data"
 for pid, pos in {113:{"h":8,"w":6,"x":0,"y":83},114:{"h":8,"w":6,"x":6,"y":83},50:{"h":8,"w":6,"x":12,"y":83},51:{"h":8,"w":6,"x":18,"y":83},115:{"h":4,"w":12,"x":0,"y":91},52:{"h":4,"w":12,"x":12,"y":91},121:{"h":8,"w":18,"x":0,"y":75},122:{"h":8,"w":6,"x":18,"y":75}}.items():
     assert panels[pid]["gridPos"] == pos
 
 # N1: Agent Activity has no panel querying quota metrics
-quota_pat = re.compile(r"k3dm_(codex|claude)_quota_(used_ratio|resets_at_seconds|sample_timestamp_seconds)")
+quota_pat = re.compile(r"k3dm_(codex|claude|agy)_quota_(used_ratio|resets_at_seconds|sample_timestamp_seconds)")
 act_quota = [p["id"] for p in act["panels"] if any(quota_pat.search(t.get("expr", "")) for t in p.get("targets", []))]
 assert len(act_quota) == 0, f"Agent Activity still has quota panels: {act_quota}"
 
-# Paired: Agent Cost has six such panels plus 122 = 7 panels
+# Agent Cost contains every Claude, Codex and agy quota panel plus panel 122.
 cost_quota = [p["id"] for p in cost["panels"] if any(quota_pat.search(t.get("expr", "")) for t in p.get("targets", []))]
-assert set(cost_quota) == {50, 51, 52, 113, 114, 115, 122, 134, 135}, f"Agent Cost quota panels {cost_quota} != expected"
+assert set(cost_quota) == {50, 51, 52, 113, 114, 115, 122, 134, 135, 136, 137, 138, 139, 140}, f"Agent Cost quota panels {cost_quota} != expected"
 
 # M3: Agent Activity remaining panels do not overlap, keep row and order, leave no empty band under row 49
 act_panels = act["panels"]
@@ -1564,7 +1572,7 @@ assert "plan quotas are on Agent Cost" in desc_or_title or "Plan quotas are on A
 
 print("ok")
 PY
-  [ "$status" -eq 0 ]
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
   [[ "$output" == *ok* ]]
 }
 
@@ -1573,11 +1581,11 @@ PY
 import sys
 from pathlib import Path
 section = Path(sys.argv[1]).read_text().split("## Plan quotas",1)[1].split("\n## ",1)[0]
-for phrase in ("Claude quota source", "Codex quota source", "agy quota source", "stale (over 2 h)", "2 h threshold", "statusline", "no structured quota feed"):
+for phrase in ("Claude quota source", "Codex quota source", "agy quota source", "stale (over 2 h)", "2 h threshold", "statusline", "agy usage --json", "K3DM_AGY_USAGE_CMD", "four agy gauges"):
     assert phrase.lower() in section.lower(), phrase
 print("ok")
 PY
-  [ "$status" -eq 0 ]
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
   [[ "$output" == *ok* ]]
 }
 
@@ -1598,7 +1606,7 @@ steps=unpriced["fieldConfig"]["defaults"]["thresholds"]["steps"]
 assert any(s.get("color")=="red" and s.get("value") is not None and s.get("value")>0 for s in steps)
 print("ok")
 PY
-  [ "$status" -eq 0 ]
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
   [[ "$output" == *ok* ]]
 }
 
@@ -1614,7 +1622,7 @@ assert any('model=~"claude-fable-.*"' in t.get("expr","") for t in daily["target
 assert "all Fable versions" in daily["description"]
 print("ok")
 PY
-  [ "$status" -eq 0 ]
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
   [[ "$output" == *ok* ]]
 }
 
@@ -1637,7 +1645,7 @@ assert defaults["thresholds"]["steps"][-2:]==[
     {"color":"yellow","value":0.7}, {"color":"red","value":0.9}]
 print("ok")
 PY
-  [ "$status" -eq 0 ]
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
   [[ "$output" == *ok* ]]
 }
 
@@ -1653,7 +1661,7 @@ assert rename.get("worker")=="Worker model", rename.get("worker")
 assert index["worker"]==index["agent"]+1, (index["agent"], index["worker"])
 print("ok")
 PY
-  [ "$status" -eq 0 ]
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
   [[ "$output" == *ok* ]]
 }
 
@@ -1735,4 +1743,38 @@ for title in titles:
 print('ok')
 PY
   [ "$status" -eq 0 ] || { echo "$output"; false; }
+}
+
+@test "agent cost dashboard has the Claude sessions row" {
+  run python3 - "${AGENT_DASHBOARD_DIR}/grafana-dashboard-agent-cost.yaml" <<'PY'
+import json,sys
+text=open(sys.argv[1]).read(); d=json.loads("\n".join(x[4:] for x in text.split("  agent-cost.json: |\n",1)[1].splitlines()))
+panels=d["panels"]; row=next(p for p in panels if p["title"]=="Claude sessions")
+table=next(p for p in panels if p["title"]=="Claude sessions (last 7 days)")
+bar=next(p for p in panels if p["title"]=="Claude tokens today by session")
+assert row["type"]=="row" and panels[-3:]==[row,table,bar]
+assert len({p["id"] for p in panels})==len(panels)
+assert table["type"]=="table" and bar["type"]=="barchart"
+by="sum by (session, project, model) "
+seven=by+'(k3dm_claude_session_tokens{window="7d"})'
+last="max by (session, project) (k3dm_claude_session_last_active_timestamp_seconds)"
+assert [t["expr"] for t in table["targets"]]==[
+  by+'(k3dm_claude_session_tokens{window="today"})', seven, by+'(k3dm_claude_session_cost_usd{window="7d"})',
+  f"({seven} * 0 + on (session, project) group_left () {last}) * 1000"]
+assert all(t["instant"] and t["format"]=="table" for t in table["targets"]+bar["targets"])
+assert [t["id"] for t in table["transformations"]]==["merge","organize"]
+names=table["transformations"][1]["options"]["renameByName"]
+assert names=={"Value #A":"tokens today","Value #B":"tokens 7 days","Value #C":"cost 7 days","Value #D":"last active"}
+assert {o["matcher"]["options"] for o in table["fieldConfig"]["overrides"]}==set(names.values())
+assert [t["expr"] for t in bar["targets"]]==['sum by (session, model) (k3dm_claude_session_tokens{window="today"}) > 0']
+assert bar["options"]["xField"]=="session" and bar["options"]["stacking"]=="normal"
+assert "cache reads" in table["description"] and "cache reads" in bar["description"]
+end=max(p["gridPos"]["y"]+p["gridPos"]["h"] for p in panels[:-3])
+for p in (row,table,bar):
+  assert p["gridPos"]["y"]>=end, p["title"]
+  end=p["gridPos"]["y"]+p["gridPos"]["h"]
+print("ok")
+PY
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
+  [[ "$output" == *ok* ]]
 }

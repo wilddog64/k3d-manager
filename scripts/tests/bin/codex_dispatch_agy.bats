@@ -9,6 +9,7 @@ load codex_dispatch_helpers
   sleep 1
   [[ "$(<"$BATS_TEST_TMPDIR/agy.argv")" == *"--model gemini-4-neon-medium"* ]]
   [[ "$(<"$BATS_TEST_TMPDIR/agy.argv")" == *"--sandbox"* ]]
+  [[ "$(<"$BATS_TEST_TMPDIR/agy.argv")" != *"--ignore-rules"* ]]
   grep -q '^K3DM_DISPATCH_SLUG=agy$' "$BATS_TEST_TMPDIR/agy.argv.env"
   [ "$(cd "$(<"$BATS_TEST_TMPDIR/agy.argv.cwd")" && pwd -P)" = "$(cd "$K3DM_WORKTREE_ROOT/v9.9.9/agy" && pwd -P)" ]
   [ "$(jq -r 'select(.event=="start")|.agent+":"+.model_source+":"+.model' "$K3DM_WORKTREE_ROOT/ledger.jsonl")" = "agy:default:gemini-4-neon-medium" ]
@@ -64,7 +65,7 @@ load codex_dispatch_helpers
   export STUB_ARGV="$BATS_TEST_TMPDIR/codex-model.argv" STUB_ENV="$BATS_TEST_TMPDIR/codex-model.env"
   dispatch start --spec docs/plans/v9.9.9-demo.md --slug codex-model --model gpt-test >/dev/null
   sleep 1
-  [[ "$(<"$BATS_TEST_TMPDIR/codex-model.argv")" == "exec -m gpt-test --sandbox workspace-write -C $K3DM_WORKTREE_ROOT/v9.9.9/codex-model --add-dir $K3DM_WORKTREE_ROOT/v9.9.9/codex-model.run/state -o $K3DM_WORKTREE_ROOT/v9.9.9/codex-model.run/last-message.md -" ]]
+  [[ "$(<"$BATS_TEST_TMPDIR/codex-model.argv")" == "exec --ignore-rules -c approval_policy=\"never\" -m gpt-test --sandbox workspace-write -C $K3DM_WORKTREE_ROOT/v9.9.9/codex-model --add-dir $K3DM_WORKTREE_ROOT/v9.9.9/codex-model.run/state -o $K3DM_WORKTREE_ROOT/v9.9.9/codex-model.run/last-message.md -" ]]
   [ "$(jq -r 'select(.event=="start" and .slug=="codex-model")|.model_source' "$K3DM_WORKTREE_ROOT/ledger.jsonl")" = explicit ]
 }
 

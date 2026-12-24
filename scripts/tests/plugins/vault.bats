@@ -655,7 +655,11 @@ JSON
     return 0
   }
   _vault_exec_stream() {
-    printf '%s\n' "$*" >>"$STREAM_LOG"
+    local input=""
+    if [[ " $* " == *" --stdin "* ]]; then
+      input=$(cat)
+    fi
+    printf '%s\n%s\n' "$*" "$input" >>"$STREAM_LOG"
     return 0
   }
   _info() { :; }
@@ -673,7 +677,8 @@ JSON
   [ "$status" -eq 0 ]
   exec_output=$(cat "$EXEC_LOG")
   stream_output=$(cat "$STREAM_LOG")
-  [[ "$exec_output" == *vault\ kv\ put* ]]
+  [[ "$stream_output" == *vault\ kv\ put* ]]
+  [[ "$stream_output" == *'"password"'* ]]
   [[ "$stream_output" == *vault\ policy\ write* ]]
 }
 

@@ -6,8 +6,10 @@ setup() {
   source "${BATS_TEST_DIRNAME}/../../plugins/e2e.sh"
 
   RUN_LOG="$BATS_TEST_TMPDIR/run.log"
+  STDIN_LOG="$BATS_TEST_TMPDIR/stdin.log"
   VC_LOG="$BATS_TEST_TMPDIR/vcluster.log"
   : > "$RUN_LOG"
+  : > "$STDIN_LOG"
   : > "$VC_LOG"
   RUN_EXIT_CODES=()
 
@@ -51,6 +53,12 @@ FAKE
       esac
     done
     echo "$*" >> "$RUN_LOG"
+    if [[ " $* " == *" -f - "* ]]; then
+      local manifest_id
+      cat > "$STDIN_LOG"
+      manifest_id="$(jq -er 'select(.kind != null and .metadata.name != null) | "manifest kind=\(.kind) name=\(.metadata.name)"' "$STDIN_LOG" 2>/dev/null || true)"
+      [[ -z "$manifest_id" ]] || printf '%s\n' "$manifest_id" >> "$RUN_LOG"
+    fi
     local rc=0
     if ((${#RUN_EXIT_CODES[@]})); then
       rc=${RUN_EXIT_CODES[0]}
@@ -666,8 +674,9 @@ EOF
   run _e2e_provision_datastore_secret "$BATS_TEST_TMPDIR/kubeconfig"
   [ "$status" -eq 0 ]
   [[ "$output" != *"$E2E_PAYMENT_ENCRYPTION_KEY"* ]]
-  run awk '/payment-encryption-key=payment-key-not-echoed/ { found=1 } END { exit (found ? 0 : 1) }' "$RUN_LOG"
+  run grep -F 'payment-encryption-key' "$STDIN_LOG"
   [ "$status" -eq 0 ]
+  [[ "$output" == *"$(printf '%s' payment-key-not-echoed | base64 | tr -d '\n')"* ]]
 }
 
 @test "substrate rollout waits for payment" {
@@ -682,8 +691,9 @@ EOF
   run _e2e_provision_datastore_secret "$BATS_TEST_TMPDIR/kubeconfig"
   [ "$status" -eq 0 ]
   [[ "$output" != *"$E2E_RABBITMQ_PASSWORD"* ]]
-  run awk '/rabbitmq-password=rabbitmq-key-not-echoed/ { found=1 } END { exit (found ? 0 : 1) }' "$RUN_LOG"
+  run grep -F 'rabbitmq-password' "$STDIN_LOG"
   [ "$status" -eq 0 ]
+  [[ "$output" == *"$(printf '%s' rabbitmq-key-not-echoed | base64 | tr -d '\n')"* ]]
 }
 
 @test "substrate waits for RabbitMQ before payment" {
@@ -709,7 +719,7 @@ EOF
   run _e2e_deploy_substrate "$BATS_TEST_TMPDIR/kubeconfig"
   [ "$status" -eq 0 ]
   local secret_line apply_line keycloak_line payment_line
-  secret_line="$(grep -nF -- "create secret generic e2e-keycloak-credentials" "$RUN_LOG" | head -1 | cut -d: -f1)"
+  secret_line="$(grep -nFx -- "manifest kind=Secret name=e2e-keycloak-credentials" "$RUN_LOG" | head -1 | cut -d: -f1)"
   apply_line="$(grep -nF -- "apply -k" "$RUN_LOG" | head -1 | cut -d: -f1)"
   keycloak_line="$(grep -nF -- "rollout status deployment/keycloak" "$RUN_LOG" | head -1 | cut -d: -f1)"
   payment_line="$(grep -nF -- "rollout status deployment/payment" "$RUN_LOG" | head -1 | cut -d: -f1)"
@@ -717,15 +727,14 @@ EOF
   [ "$keycloak_line" -lt "$payment_line" ]
 }
 
-@test "Keycloak secret value only appears in the create-secret argv" {
+@test "Keycloak secret value is in no argv and reaches apply stdin" {
   export E2E_KC_USER_PASSWORD=s3cr3t-sentinel
   run _e2e_provision_keycloak_secret "$BATS_TEST_TMPDIR/kubeconfig"
   [ "$status" -eq 0 ]
-  run awk '/s3cr3t-sentinel/ && $0 !~ /create secret generic e2e-keycloak-credentials/ { found=1 } END { exit found ? 1 : 0 }' "$RUN_LOG"
+  run grep -F 's3cr3t-sentinel' "$RUN_LOG"
+  [ "$status" -ne 0 ]
+  run grep -F "$(printf '%s' s3cr3t-sentinel | base64 | tr -d '\n')" "$STDIN_LOG"
   [ "$status" -eq 0 ]
-  run grep -F -- "create secret generic e2e-keycloak-credentials" "$RUN_LOG"
-  [ "$status" -eq 0 ]
-  [[ "$output" == *"--from-literal=user-password=s3cr3t-sentinel"* ]]
 }
 
 @test "Keycloak substrate renders and its realm JSON parses" {

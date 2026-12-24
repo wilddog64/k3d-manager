@@ -77,6 +77,14 @@ After a rebuild, generate the new target map and restore with:
 
 ---
 
+## Reports and test cluster
+
+| Target | When to use |
+|---|---|
+| `make vcluster-up` / `make vcluster-down` | Create or remove a throwaway vCluster on its own k3d host. See [vCluster](vcluster.md) |
+| `make process-size` | Monthly report on rule size and cost of each plan and pull request; `MONTH=YYYY-MM` for an older one. See [process size](../process/size/README.md) |
+| `make check-secret-argv` | Find secrets in program arguments. See [secret arguments](secret-arguments-check.md) |
+
 ## Hub deploy and dev hub
 
 | Target | When to use |

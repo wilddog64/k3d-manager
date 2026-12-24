@@ -2,14 +2,14 @@
 
 **Status:** OPEN — captured 2026-11-18 from Fable's blind diff review of PR #163 (v1.44.2), verified by Claude
 **Priority:** P2 (Argon P2 accepted, grooming 2026-11-22, operator; was: P3 — wrong r7 offer/withhold in a two-cluster layout)
-**Triage:** patch → v1.50.1 — operator, 2026-12-13 ("yes"); was v1.46.0, not fixed there
+**Triage:** carry → v1.51.1 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next") (was v1.52.0; bug batches go in a patch release, operator, 2026-12-23)
 **Re-triage:** 2026-11-27 — move → v1.46.1 patch (unrelated to the v1.46.0 goal; operator 2026-11-27)
-**Branch:** `k3d-manager-v1.50.1`
+**Branch:** `k3d-manager-v1.51.1`
 **Introduced by:** fadf8438 (Hermes r7 gate, v1.44.2) — the regex predates it
 **Should have been caught by:** offline test
 **Introducing change reviewed:** yes (Fable spec review)
 **Classified:** P2 by gemini-4-argon-medium, 2026-11-22 (Broken `_r7_precondition` parsing in two-cluster ESO evidence can wrongly offer or withhold repair r7 depending on which cluster's count appears first.)
-**Waiting on:** operator decision
+**Waiting on:** dispatch — since 2026-12-20 (groom: carry → v1.52.0, debt release)
 **Prior art:** none above threshold. Exact slug: no match; keyword grep of docs/bugs: no match. `make find-similar-docs` not run (vector store unreachable from this machine: no k3d-k3d-cluster context).
 **Filed:** 2026-11-18
 

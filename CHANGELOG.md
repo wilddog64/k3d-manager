@@ -1,5 +1,39 @@
 # Changelog
 
+## [Unreleased]
+
+## [1.51.1] - 2026-12-24
+
+Bug-fix release: the first four P2 bug batches, security first. By operator decision it also carries small additions that were already on the branch.
+
+### Security
+- **Workers start without the operator's login data.** Codex and agy workers, landing tests and the fast gate run through `bin/k3dm-clean-env`, which passes a short list of names and drops credential-shaped ones. zsh workers read start files of the repository, not the operator's. Checked live with both workers.
+- **No secrets in program arguments.** Keycloak, `cluster-up`, Vault seeding, the shopping cart, observability, e2e, status, the webhook, Keychain writes and the ArgoCD login hand tokens and passwords over by standard input or files, because other programs on the Mac can read arguments. The Secret builder does the same for base64 values.
+- **Secret argument check.** A commit that puts a secret variable into a program argument is refused; the places still open are in a list, each with its bug.
+- Log redaction also hides a token that directly follows an escaped line break or tab, a colour code or a URL code.
+- `/ask` reads path words the way bash does, for `=`, control characters, braces and here-documents.
+- Dispatched Codex workers ignore saved rules and never ask to leave the sandbox.
+
+### Added
+- **Throwaway vCluster.** `make vcluster-up` and `make vcluster-down` run a disposable vCluster on its own k3d host, apart from the hub. NetworkPolicy resources inside it are enforced.
+- **Claude sessions on the Agent Cost dashboard.** One line for each session of the last 7 days: name, project, model, tokens, cost and last activity. Claude Opus 4.8 has a price.
+- Start dispatches from a private project repository using `--spec PROJECT:PATH`.
+- `bin/k3dm-test-lock`: one heavy test run at a time on a Mac, with a wait of at most 30 minutes.
+- `make process-size`: a monthly report on the size of the rules and the cost of each landed plan and pull request.
+
+### Changed
+- **tw-stock-demo hub removal.** Keep its ApplicationSet under `disabled/` and stop bootstrap from seeding its Vault credentials; the demo can be installed again by restoring the ApplicationSet and bootstrap seed after arranging private repository access.
+
+### Fixed
+- `status`, `stalled` and `open --count` account for running tasks and linked reviews across version folders.
+- The land guard also covers the memory bank, the rules, session-start scripts and renamed files.
+- The Hostinger frontend forward restarts when it listens but does not answer, and an edge refresh no longer writes ArgoCD and Keycloak forward scripts that exit at start.
+- `make hub-deploy` stops under an old bash before it changes anything.
+- The CVE record cleanup keeps the newest records.
+- The agy quota comes from `agy usage --json`.
+- The test lock no longer hangs on a command with many backslashes in an open quote, and hides such a quoted value whole (`docs/bugs/2026-12-24-test-lock-cleaner-slow-on-backslashes.md`).
+- Release review: workers no longer get webhook addresses, age identities or kubeconfig paths; the argument check finds `$secret_key` and three more command forms; the Prometheus rotation stops when Vault refuses the new password (`docs/issues/2026-12-24-release-v1.51.1-neon-review.md`).
+
 ## [1.51.0] - 2026-12-20
 
 ### Security

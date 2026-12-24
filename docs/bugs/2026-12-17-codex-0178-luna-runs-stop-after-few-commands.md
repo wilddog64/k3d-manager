@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured; cause unknown. The Codex 0.177.3 pin (operator, ~04:00 PST) did NOT fix it (see Update)
 **Priority:** P3 (operator, 2026-12-20, tapped "Lower to P3 (Recommended)"; was P1) — Luna works again since 2026-12-18; left: fix option 2, the dispatcher must not report success for a run without changes. Back to P1 if Luna stops early again
+**Classified:** P3 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "External Luna stalls resolved; remaining item is dispatcher status hygiene for zero-diff exits."
 **Introduced by:** unknown (outside: Codex service or model; not the CLI version — see Update)
 **Should have been caught by:** none (outside tool update); the "exited successfully" report with no diff should have been caught by the dispatcher
 **Introducing change reviewed:** no

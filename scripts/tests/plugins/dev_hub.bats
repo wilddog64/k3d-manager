@@ -1057,7 +1057,7 @@ allowed = {
 directory = Path(sys.argv[1])
 files = sorted(directory.glob("values*.yaml"))
 assert [path.name for path in files] == [
-    "values-dev-hub.yaml", "values-preflight.yaml", "values.yaml",
+    "values-dev-hub.yaml", "values-preflight.yaml", "values-throwaway.yaml", "values.yaml",
 ], f"unexpected vCluster values files in {directory}: {[path.name for path in files]}"
 for path in files:
     values = yaml.safe_load(path.read_text(encoding="utf-8"))

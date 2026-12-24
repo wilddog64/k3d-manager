@@ -115,7 +115,7 @@ button:hover{border-color:var(--ink)}
   <p class="gap" id="gap"></p>
 </div></section>
 
-<section class="band foot"><div class="wrap">Built from the k3d-manager source and docs as of 2026-12-20 (v1.51.0). The agent run is real; the agent and dispatch runs are real; the security-layer and multi-vendor events are real (2026-11-30); the CVE, cloud-request and shopping-cart plays are typical runs drawn from the code paths, not one logged night. Secrets, hostnames and personal details are left out.</div></section>
+<section class="band foot"><div class="wrap">Built from the k3d-manager source and docs as of 2026-12-24 (v1.51.1). The agent run is real; the agent and dispatch runs are real; the security-layer and multi-vendor events are real (2026-11-30); the CVE, cloud-request and shopping-cart plays are typical runs drawn from the code paths, not one logged night. Secrets, hostnames and personal details are left out.</div></section>
 
 <script>
 {
@@ -148,7 +148,7 @@ dispatch:{h:'Inside one dispatch: from approved spec to landed commit',lede:'The
  {n:'Spec',w:'r',t:'An approved spec goes in',d:['The spec names the change, the files allowed, the must and must-not rules and their evidence.','Every evidence item carries an operator-approved intent.']},
  {n:'Start gates',w:'a',t:'start refuses before anything runs',d:['A checker refuses a spec without recorded intent approval.','A file already in another open dispatch is refused unless a reason is given.','Never against main; out-of-repo projects must match a registry.'],f:'Rule on top: at most three open dispatches, one per file. Blind reviews run as child dispatches and do not count.'},
  {n:'Worktree',w:'a',t:'A private copy and a frozen spec',d:['A task branch and git worktree are cut from the release branch head.','The spec and prompt are frozen in a run directory; later edits to the repo spec do not reach the worker.','A start event goes to the ledger.']},
- {n:'Worker',w:'b',t:'The worker edits files, nothing more',d:['Codex runs with a workspace-write sandbox: it can write the worktree, nothing else.','No network access, and .git is read-only, so it cannot commit or push.','It runs detached; its last message is saved as a claim to check.']},
+ {n:'Worker',w:'b',t:'The worker edits files, nothing more',d:['Codex runs with a workspace-write sandbox: it can write the worktree, nothing else.','No network access, and .git is read-only, so it cannot commit or push.','It starts without the owner\'s login data: variables that look like tokens, passwords or keys are not passed on.','It runs detached; its last message is saved as a claim to check.']},
  {n:'Exit',w:'a',t:'The exit is recorded',d:['An exit marker records the exit code.','If the worker managed to commit anyway, the run is flagged VIOLATION and can never land.']},
  {n:'Verify',w:'r',t:'Claude checks every claim',d:['Diff against the spec, tests rerun outside the sandbox under bash 5 and bash 3.2.','One deliberately broken copy per must-not; a test has to go red.'],f:'A gap sends the worker a correction prompt in the same session.'},
  {n:'Commit',w:'r',t:'Claude commits, the worker never does',d:['The worker never gets git write access, so the first record in history is a commit made after verification.']},

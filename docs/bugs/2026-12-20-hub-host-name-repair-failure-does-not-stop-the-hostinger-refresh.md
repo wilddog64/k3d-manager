@@ -2,6 +2,7 @@
 
 **Status:** OPEN — 2026-12-20 (Claude), found by Copilot on PR #174
 **Priority:** P3 (proposed; Neon to classify)
+**Classified:** P3 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Diagnostic clarity hygiene; intentionally non-fatal so transient repair failures do not block working refreshes."
 **Severity:** Low
 **Introduced by:** `19e08d75`
 **Should have been caught by:** review

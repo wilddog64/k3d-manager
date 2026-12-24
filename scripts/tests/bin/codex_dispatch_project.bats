@@ -3,10 +3,14 @@
 bats_require_minimum_version 1.5.0
 
 setup() {
+  TEST_STATUS_PIDS=()
+  unset K3DM_TEST_LOCK K3DM_TEST_LOCK_BIN K3DM_TEST_LOCK_DIR K3DM_TEST_LOCK_WAIT K3DM_TEST_LOCK_HELD K3DM_FAST_GATE_LOCKED
   export K3DM_DISPATCH_PRIOR_ART=0
+  export K3DM_AGY_USAGE_CMD=""
   export HOME="$BATS_TEST_TMPDIR/home" K3DM_WORKTREE_ROOT="$BATS_TEST_TMPDIR/worktrees"
   export K3DM_DISPATCH_PUSHGATEWAY_URL=http://127.0.0.1:9
   mkdir -p "$HOME" "$K3DM_WORKTREE_ROOT"
+  [[ "$HOME" == "$BATS_TEST_TMPDIR"/* && "$K3DM_WORKTREE_ROOT" == "$BATS_TEST_TMPDIR"/* ]]
   export FIXTURE="$BATS_TEST_TMPDIR/manager" ORIGIN="$BATS_TEST_TMPDIR/manager.git"
   export DIRUSED="$BATS_TEST_TMPDIR/dirused" DORIGIN="$BATS_TEST_TMPDIR/dirused.git"
   export K3DM_PROJECTS_LIST="$BATS_TEST_TMPDIR/projects.list"
@@ -39,6 +43,11 @@ setup() {
 printf 'session id: 01a122dd-71c3-7763-87f0-3de505f10168\n'
 EOF
   chmod +x "$K3DM_CODEX_BIN"
+}
+
+teardown() {
+  local pid
+  for pid in "${TEST_STATUS_PIDS[@]}"; do kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; done
 }
 
 dispatch() { (cd "$FIXTURE" && "$BATS_TEST_DIRNAME/../../../bin/k3dm-codex-dispatch" "$@"); }
@@ -133,6 +142,90 @@ dispatch() { (cd "$FIXTURE" && "$BATS_TEST_DIRNAME/../../../bin/k3dm-codex-dispa
   [ -z "$manager" ] || [[ "$output" == "$manager"* ]]
 }
 
+@test "project P6: status computes project states and includes current-release project tasks" {
+  mkdir -p "$K3DM_WORKTREE_ROOT/v1.44.2" "$K3DM_WORKTREE_ROOT/v0.0.5/live.run" "$K3DM_WORKTREE_ROOT/v0.0.5/live" "$K3DM_WORKTREE_ROOT/v0.0.5/dead.run" "$K3DM_WORKTREE_ROOT/v0.0.5/dead" "$K3DM_WORKTREE_ROOT/v0.0.5/done.run" "$K3DM_WORKTREE_ROOT/v0.0.5/done" "$K3DM_WORKTREE_ROOT/v0.0.5/landed.run" "$K3DM_WORKTREE_ROOT/v0.0.5/landed"
+  sleep 30 & local worker=$!; TEST_STATUS_PIDS+=("$worker")
+  printf 'pid=%s\nstarted=1\nprocess_start=unavailable\n' "$worker" >"$K3DM_WORKTREE_ROOT/v0.0.5/live.run/start"
+  printf 'dirused\n' >"$K3DM_WORKTREE_ROOT/v0.0.5/live.run/project"
+  printf 'pid=99999999\nstarted=1\nprocess_start=unavailable\n' >"$K3DM_WORKTREE_ROOT/v0.0.5/dead.run/start"
+  printf 'dirused\n' >"$K3DM_WORKTREE_ROOT/v0.0.5/dead.run/project"
+  printf '0\n' >"$K3DM_WORKTREE_ROOT/v0.0.5/done.run/exit"
+  printf 'dirused\n' >"$K3DM_WORKTREE_ROOT/v0.0.5/done.run/project"
+  : >"$K3DM_WORKTREE_ROOT/v0.0.5/landed.run/landed"
+  printf '0\n' >"$K3DM_WORKTREE_ROOT/v0.0.5/landed.run/exit"
+  printf 'dirused\n' >"$K3DM_WORKTREE_ROOT/v0.0.5/landed.run/project"
+  mkdir -p "$K3DM_WORKTREE_ROOT/v1.44.2/current-project" "$K3DM_WORKTREE_ROOT/v1.44.2/current-project.run"
+  printf 'dirused\n' >"$K3DM_WORKTREE_ROOT/v1.44.2/current-project.run/project"
+  printf '0\n' >"$K3DM_WORKTREE_ROOT/v1.44.2/current-project.run/exit"
+  run dispatch status
+  [ "$status" -eq 0 ]
+  [ "$(grep -c '^task: live$' <<<"$output")" -eq 1 ]
+  [ "$(grep -c '^task: dead$' <<<"$output")" -eq 1 ]
+  [ "$(grep -c '^task: done$' <<<"$output")" -eq 1 ]
+  [ "$(grep -c '^task: landed$' <<<"$output")" -eq 1 ]
+  [ "$(grep -c '^task: current-project$' <<<"$output")" -eq 1 ]
+  [ "$(awk '$0 == "task: live" {getline; print; exit}' <<<"$output")" = 'state: running' ]
+  [[ "$(awk '$0 == "task: dead" {getline; print; exit}' <<<"$output")" == 'state: terminated unexpectedly'* ]]
+  [ "$(awk '$0 == "task: done" {getline; print; exit}' <<<"$output")" = 'state: exited (0)' ]
+  [ "$(awk '$0 == "task: landed" {getline; print; exit}' <<<"$output")" = 'state: landed' ]
+  [ "$(awk '$0 == "task: current-project" {getline; print; exit}' <<<"$output")" = 'state: exited (0)' ]
+  [[ "$output" != *'state: unknown'* ]]
+}
+
+@test "project P6: status does not print exited successfully for a non-release task" {
+  for version in v1.44.2 v0.0.5 v1.52.0; do
+    mkdir -p "$K3DM_WORKTREE_ROOT/$version/same" "$K3DM_WORKTREE_ROOT/$version/same.run"
+    printf '0\n' >"$K3DM_WORKTREE_ROOT/$version/same.run/exit"
+  done
+  printf '1\n' >"$K3DM_WORKTREE_ROOT/v1.44.2/same.run/exit"
+  printf 'dirused\n' >"$K3DM_WORKTREE_ROOT/v0.0.5/same.run/project"
+  run dispatch status same
+  [ "$status" -eq 0 ]; [[ "$output" != *$'state: exited successfully'* ]]
+  printf '0\n' >"$K3DM_WORKTREE_ROOT/v1.44.2/same.run/exit"
+  run dispatch status same
+  [[ "$output" == *$'state: exited successfully'* ]]
+}
+
+@test "project P6: status scans project and other-release tasks when the current folder is absent" {
+  mkdir -p "$K3DM_WORKTREE_ROOT/v0.0.5/project-live" "$K3DM_WORKTREE_ROOT/v0.0.5/project-live.run" "$K3DM_WORKTREE_ROOT/v1.52.0/manager-live" "$K3DM_WORKTREE_ROOT/v1.52.0/manager-live.run"
+  sleep 30 & local project_worker=$!; TEST_STATUS_PIDS+=("$project_worker")
+  sleep 30 & local manager_worker=$!; TEST_STATUS_PIDS+=("$manager_worker")
+  printf 'dirused\n' >"$K3DM_WORKTREE_ROOT/v0.0.5/project-live.run/project"
+  printf 'pid=%s\nstarted=1\nprocess_start=unavailable\n' "$project_worker" >"$K3DM_WORKTREE_ROOT/v0.0.5/project-live.run/start"
+  printf 'pid=%s\nstarted=1\nprocess_start=unavailable\n' "$manager_worker" >"$K3DM_WORKTREE_ROOT/v1.52.0/manager-live.run/start"
+  [ ! -d "$K3DM_WORKTREE_ROOT/v1.44.2" ]
+  run dispatch status
+  [ "$status" -eq 0 ]
+  [[ "$output" == *'task: project-live'* && "$output" == *'task: manager-live'* ]]
+}
+
+@test "project P6: status rechecks terminal files created during the state helper" {
+  local project_worker manager_worker
+  mkdir -p "$K3DM_WORKTREE_ROOT/v0.0.5/project-race" "$K3DM_WORKTREE_ROOT/v0.0.5/project-race.run" "$K3DM_WORKTREE_ROOT/v1.52.0/manager-race" "$K3DM_WORKTREE_ROOT/v1.52.0/manager-race.run" "$HOME/bin"
+  sleep 30 & project_worker=$!; TEST_STATUS_PIDS+=("$project_worker")
+  sleep 30 & manager_worker=$!; TEST_STATUS_PIDS+=("$manager_worker")
+  printf 'dirused\n' >"$K3DM_WORKTREE_ROOT/v0.0.5/project-race.run/project"
+  printf 'pid=%s\nstarted=1\nprocess_start=unavailable\n' "$project_worker" >"$K3DM_WORKTREE_ROOT/v0.0.5/project-race.run/start"
+  printf 'pid=%s\nstarted=1\nprocess_start=unavailable\n' "$manager_worker" >"$K3DM_WORKTREE_ROOT/v1.52.0/manager-race.run/start"
+  cat >"$HOME/bin/ps" <<'EOF'
+#!/usr/bin/env bash
+if [[ "$1" == -p ]]; then
+  case "$2" in
+    "$TEST_STATUS_PROJECT_PID") printf '0\n' >"$K3DM_WORKTREE_ROOT/v0.0.5/project-race.run/exit" ;;
+    "$TEST_STATUS_MANAGER_PID") printf '0\n' >"$K3DM_WORKTREE_ROOT/v1.52.0/manager-race.run/exit" ;;
+  esac
+  exit 0
+fi
+exec /bin/ps "$@"
+EOF
+  chmod +x "$HOME/bin/ps"
+  export TEST_STATUS_PROJECT_PID="$project_worker" TEST_STATUS_MANAGER_PID="$manager_worker" PATH="$HOME/bin:$PATH"
+  run dispatch status
+  [ "$status" -eq 0 ]
+  [ "$(grep -c '^task: project-race$' <<<"$output")" -eq 1 ]
+  [[ "$output" == *'state: exited (0)'* && "$output" != *$'state: exited successfully'* && "$output" != *'task: manager-race'* ]]
+}
+
 @test "project P7: open filters and tags rows; counts per project without review children" {
   cat >"$K3DM_WORKTREE_ROOT/ledger.jsonl" <<'EOF'
 {"event":"start","version":"v1.44.2","slug":"manager","ts":1}
@@ -146,6 +239,18 @@ EOF
   [ "$status" -eq 1 ]; [[ "$output" == *'manager'* && "$output" != *'dir-a'* ]]
   run dispatch open --count
   [ "$status" -eq 0 ]; [[ "$output" == *'k3d-manager 1/3'* && "$output" == *'dirused 2/3'* && "$output" == *'all 3/6'* ]]
+}
+
+@test "project P7: open count uses the latest role-bearing start or link" {
+  cat >"$K3DM_WORKTREE_ROOT/ledger.jsonl" <<'EOF'
+{"event":"start","version":"v0.0.5","slug":"linked-review","project":"dirused"}
+{"event":"link","version":"v0.0.5","slug":"linked-review","role":"review"}
+{"event":"start","version":"v0.0.5","slug":"linked-build","project":"dirused"}
+{"event":"link","version":"v0.0.5","slug":"linked-build","role":"build"}
+EOF
+  run dispatch open --count
+  [ "$status" -eq 0 ]
+  [[ "$output" == *'dirused 1/3'* ]]
 }
 
 @test "project P7j: open --json rows, keys, types, defaults and order" {

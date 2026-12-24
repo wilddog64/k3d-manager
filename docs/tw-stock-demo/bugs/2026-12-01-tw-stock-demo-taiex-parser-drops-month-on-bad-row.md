@@ -10,7 +10,7 @@
 **Prior art:** none above threshold (Pass 1 exact slug: no match; Pass 2 `make find-similar-docs` unavailable: vector store context `k3d-k3d-cluster` missing on m4)
 **Triage:** fix in tw-stock-demo v0.0.9 (operator, 2026-12-01: "so we do (b) and fix P3 at v0.0.9?")
 **Branch:** tw-stock-demo `v0.0.9` (cut from the v0.0.8 merge)
-**Source:** [`docs/issues/2026-12-01-tw-stock-demo-pr9-neon-review.md`](../../issues/2026-12-01-tw-stock-demo-pr9-neon-review.md) finding 4
+**Source:** `docs/issues/2026-12-01-tw-stock-demo-pr9-neon-review.md` (tw-stock-demo repository, `docs/issues/2026-12-01-tw-stock-demo-pr9-neon-review.md`) finding 4
 
 ## What happened
 

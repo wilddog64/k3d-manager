@@ -58,14 +58,14 @@ load codex_dispatch_helpers
   dispatch start --spec docs/plans/v9.9.9-demo.md --slug model --model gpt-6-luna >/dev/null; sleep 1
   printf 'follow up\n' >"$BATS_TEST_TMPDIR/p.md"
   dispatch resume --slug model --prompt-file "$BATS_TEST_TMPDIR/p.md" --reason correction >/dev/null; sleep 1
-  [[ "$(tail -n 1 "$STUB_ARGV")" == *"exec resume -m gpt-6-luna"* ]]
+  [[ "$(tail -n 1 "$STUB_ARGV")" == *"exec resume --ignore-rules -c approval_policy=\"never\" -m gpt-6-luna"* ]]
   jq -e 'select(.event=="resume" and .slug=="model") | .worker_identity.model=="gpt-6-luna" and .worker_identity.source=="inherited"' "$K3DM_WORKTREE_ROOT/ledger.jsonl" >/dev/null
   dispatch resume --slug model --prompt-file "$BATS_TEST_TMPDIR/p.md" --reason correction --model gpt-6.1-terra >/dev/null; sleep 1
-  [[ "$(tail -n 1 "$STUB_ARGV")" == *"exec resume -m gpt-6.1-terra"* ]]
+  [[ "$(tail -n 1 "$STUB_ARGV")" == *"exec resume --ignore-rules -c approval_policy=\"never\" -m gpt-6.1-terra"* ]]
   [ "$(cat "$K3DM_WORKTREE_ROOT/v9.9.9/model.run/model")" = gpt-6.1-terra ]
   jq -e 'select(.event=="resume" and .slug=="model" and .run==3) | .worker_identity.model=="gpt-6.1-terra" and .worker_identity.source=="explicit"' "$K3DM_WORKTREE_ROOT/ledger.jsonl" >/dev/null
   dispatch resume --slug model --prompt-file "$BATS_TEST_TMPDIR/p.md" --reason correction >/dev/null; sleep 1
-  [[ "$(tail -n 1 "$STUB_ARGV")" == *"exec resume -m gpt-6.1-terra"* ]]
+  [[ "$(tail -n 1 "$STUB_ARGV")" == *"exec resume --ignore-rules -c approval_policy=\"never\" -m gpt-6.1-terra"* ]]
 }
 
 @test "codex dispatch: model-less resume omits model and records unreported" {
@@ -74,7 +74,7 @@ load codex_dispatch_helpers
   rm "$K3DM_WORKTREE_ROOT/v9.9.9/no-model.run/model"
   printf 'follow up\n' >"$BATS_TEST_TMPDIR/p.md"
   dispatch resume --slug no-model --prompt-file "$BATS_TEST_TMPDIR/p.md" --reason correction >/dev/null; sleep 1
-  [[ "$(tail -n 1 "$STUB_ARGV")" == *"exec resume -c"* ]]
+  [[ "$(tail -n 1 "$STUB_ARGV")" == *"exec resume --ignore-rules -c approval_policy=\"never\" -c"* ]]
   [[ "$(tail -n 1 "$STUB_ARGV")" != *" -m "* ]]
   jq -e 'select(.event=="resume" and .slug=="no-model") | .worker_identity.model=="unknown" and .worker_identity.source=="unreported"' "$K3DM_WORKTREE_ROOT/ledger.jsonl" >/dev/null
 }
@@ -84,7 +84,7 @@ load codex_dispatch_helpers
   dispatch start --spec docs/plans/v9.9.9-demo.md --slug network-model --model gpt-6-luna --network >/dev/null; sleep 1
   printf 'follow up\n' >"$BATS_TEST_TMPDIR/p.md"
   dispatch resume --slug network-model --prompt-file "$BATS_TEST_TMPDIR/p.md" --reason correction >/dev/null; sleep 1
-  [[ "$(tail -n 1 "$STUB_ARGV")" == *"exec resume -m gpt-6-luna"* ]]
+  [[ "$(tail -n 1 "$STUB_ARGV")" == *"exec resume --ignore-rules -c approval_policy=\"never\" -m gpt-6-luna"* ]]
   [[ "$(tail -n 1 "$STUB_ARGV")" == *"network_access=true"* ]]
 }
 
@@ -121,7 +121,7 @@ load codex_dispatch_helpers
   export STUB_ARGV="$BATS_TEST_TMPDIR/a.argv" STUB_ENV="$BATS_TEST_TMPDIR/a.env"
   dispatch start --spec docs/plans/v9.9.9-demo.md --slug one >/dev/null; sleep 1
   printf 'follow up\n' >"$BATS_TEST_TMPDIR/p.md"
-  export STUB_TOKENS=20000
+  export STUB_USAGE=20000
   dispatch resume --slug one --prompt-file "$BATS_TEST_TMPDIR/p.md" --reason continue_prompt >/dev/null; sleep 1
   [ "$(jq -r -s 'map(select(.event == "resume"))[0].n' "$K3DM_WORKTREE_ROOT/ledger.jsonl")" = 2 ]
   [ "$(jq -r -s 'map(select(.event == "codex_exit"))[-1].tokens' "$K3DM_WORKTREE_ROOT/ledger.jsonl")" = 20000 ]

@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured 2026-12-08 by Claude (Neon's round-2 egress review noted it; confirmed by reading the prompt)
 **Priority:** P3 (wasted agent turns and confusing refusals; no security effect, the sandbox refuses them)
+**Classified:** P3 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Prompt hygiene listing sandbox-denied tools; wastes turns without affecting security enforcement."
 **Introduced by:** pre-existing (`python3`); the dig/nslookup/ping part arrives with `docs/plans/v1.49.0-fix-ask-sandbox-network-egress.md`
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown

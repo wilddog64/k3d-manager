@@ -3,8 +3,8 @@
 **Status:** OPEN — captured 2026-11-23 by Claude from the m2-air drill runs
 **Priority:** P2 (operator, 2026-11-23) (triage 2026-11-25: was P3; Argon P2, Claude agreed)
 **Classified:** P2 by gemini-4-argon-medium, 2026-11-25 — `dr-drill` teardown silently ignores partial cluster deletion and blocks the next drill, with manual `k3d cluster delete dr-drill` as a documented workaround
-**Triage:** patch → v1.50.1 — operator, 2026-12-13 ("yes"); was v1.47.1, not fixed there
-**Branch:** `k3d-manager-v1.50.1`
+**Triage:** carry → v1.51.1 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next") (was v1.52.0; bug batches go in a patch release, operator, 2026-12-23)
+**Branch:** `k3d-manager-v1.51.1`
 **Introduced by:** 38fbf3ab (v1.43.1, clean-room DR drill)
 **Should have been caught by:** offline test (teardown with a failing `k3d cluster delete` stub)
 **Introducing change reviewed:** unknown

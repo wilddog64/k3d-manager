@@ -9,6 +9,7 @@ setup() {
   mkdir -p "$TEST_HOME" "$TEST_REPO" "$TEST_OUTSIDE" "$TEST_REPO/subdir"
   printf 'SAFE_REPO_CONTENT\n' > "$TEST_REPO/README.md"
   printf 'first second\n' > "$TEST_REPO/file"
+  printf '{a,b}\n' > "$TEST_REPO/pattern"
   printf 'HARMLESS_CANARY\n' > "$TEST_OUTSIDE/canary"
   ln -s "$TEST_OUTSIDE/canary" "$TEST_REPO/link"
   mkdir -p "$TEST_HOME/repo-evil"
@@ -303,6 +304,141 @@ setup_kubectl_stub() {
   [ "$(command -v kubectl)" = "$TEST_ROOT/stubbin/kubectl" ]
 }
 
+setup_scope_marking_stubs() {
+  mkdir -p "$TEST_ROOT/stubbin" "$TEST_HOME/.config/k3d-manager"
+  local tool
+  for tool in ls cat kubectl jq sed rg git; do
+    if [ "$tool" = sed ]; then
+      printf '#!/bin/bash\nif [ "${1-}" = -n ]; then printf "%%s\\n" "$0 $*" >> "%s/ran"; fi\nexec /usr/bin/sed "$@"\n' "$TEST_ROOT" > "$TEST_ROOT/stubbin/$tool"
+    else
+      printf '#!/bin/bash\necho STUB\nprintf "%%s\\n" "$0 $*" >> "%s/ran"\n' "$TEST_ROOT" > "$TEST_ROOT/stubbin/$tool"
+    fi
+    chmod +x "$TEST_ROOT/stubbin/$tool"
+  done
+  printf 'stub\n' > "$TEST_HOME/.config/k3d-manager/ask-kubeconfig"
+  export PATH="$TEST_ROOT/stubbin:$PATH"
+  [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]
+}
+
+@test "S1/S2: disguised paths are refused before the program runs and logged" {
+  setup_scope_marking_stubs
+  export K3DM_FIX_MODE=0 K3DM_ASK_JOB_DIR="$TEST_ROOT/jobs/abcd1234"
+  mkdir -p "$K3DM_ASK_JOB_DIR"
+  local cmd f="$K3DM_ASK_JOB_DIR/ask-commands.log"
+  for cmd in \
+    $'ls \\/etc/hosts' \
+    $'kubectl get --raw \\/api/v1/namespaces/secrets/services/vault:8200/proxy/v1/sys/health' \
+    'kubectl get --raw {/api/v1/namespaces/secrets/secrets,}' \
+    $'kubectl get --raw /tmp/.\x27\x27./api/v1/nodes' \
+    $'cat "/tmp/."\x27./etc/hosts\x27' \
+    $'ls -d $\x27/etc/hosts\x27' \
+    $'ls -d $\x27\\x2fetc/hosts\x27' \
+    'ls -d $"/etc/hosts"' \
+    'ls -d /tmp/.[.]/etc/hosts' \
+    'ls -d /tmp/.?/etc/hosts' \
+    'ls -d {~,~}' \
+    'ls -d {/etc,/tmp}' \
+    "$(printf 'ls -d /tmp/.\\\\\n./etc/hosts')" \
+    "ls -d /tmp'/'.[.]/etc/hosts" \
+    $'ls -d \x27/tmp/\x27.[.]/etc/hosts' \
+    $'ls -d "/tmp/".[.]/etc/hosts' \
+    'cat "foo\\\\" /etc/hosts '\''"'\'' '\''"'\''' \
+    'cat "a\\"b" /etc/hosts '\''"'\'' '\''"'\''' \
+    $'cat "a\\"b" \\/etc/hosts \x27"\x27 #\x27' \
+    'cat "/tmp/hosts' \
+    'cat "--from-file=/etc/hosts"' \
+    $'ls #"\ncat /etc/hosts #"' \
+    $'ls #\'\ncat /etc/hosts #\'' \
+    $'cat <<X\n"\nX\ncat /etc/hosts #"' \
+    $"cat <<X\n'\nX" \
+    $'cat <<X\n#\nX' \
+    $'cat <<X\n\\\nX' \
+    "cat <<'X'" \
+    $'cat <<X\n/etc/hosts\nX' \
+    $'cat <<X\nordinary words\nX\ncat /etc/hosts' \
+    $'echo =#"\n"; ls \\/etc/hosts #"' \
+    $'echo a\r#"\n"; ls \\/etc/hosts #"' \
+    $'echo a\x7f; ls \\/etc/hosts' \
+    $'cat /tmp/x\rfoo' \
+    $'cat /tmp/x\x7ffoo' \
+    $'ls -d {a\v,/etc/hosts}' \
+    $'rg "--file=/var/log"\x27-other/canary\x27 /bin/sh' \
+    $'rg "--file=/tmp"\x27-other/canary\x27 /bin/sh' \
+    $'cat "foo\\\\" \\/etc/hosts \x27"\x27 #\x27' \
+    $'cat <<X\n"\nX' \
+    $'cat <<X\n""\nX' \
+    'ls -d $"/tmp/x"' \
+    'ls -d {{b},/tmp/x}' \
+    'ls -d {a}b,/tmp/x}' \
+    'ls -d {a..b}' \
+    'ls -d x={a,/tmp/x}' \
+    'ls /tmp=x/y' \
+    "sed -n 'r /etc/hosts' $TEST_REPO/README.md" \
+    'ls -d {/etc/hosts,{b}}' \
+    'ls -d {x=1,/etc/hosts}' \
+    "awk -F'/' '{print \$1}' $TEST_REPO/file" \
+    $'ls #"\nls \\/etc/hosts #"' \
+    $'ls \'\'# \\/etc/hosts' \
+    'ls -d {a,{/etc/hosts,b}}'; do
+    : > "$f"
+    rm -f "$TEST_ROOT/ran"
+    ask_bash -c "$cmd"
+    [ "$status" -ne 0 ] || { echo "command reached program: [$cmd] output=$output"; false; }
+    [[ "$output" == *"Out of scope"* ]] || { echo "unexpected refusal for [$cmd]: $output"; false; }
+    [ ! -e "$TEST_ROOT/ran" ] || { echo "refused after execution: [$cmd] marker=$(cat "$TEST_ROOT/ran") output=$output"; false; }
+    [ "$(wc -l < "$f" | tr -d ' ')" = 1 ]
+    [ "$(awk -F '\t' 'END {print $2}' "$f")" = out-of-scope ]
+  done
+}
+
+@test "S3: quoted filters, selectors and non-dot globs remain allowed" {
+  setup_scope_marking_stubs
+  export K3DM_FIX_MODE=0
+  local cmd
+  for cmd in \
+    "kubectl get pods -o jsonpath='{.items[*].metadata.name}'" \
+    "kubectl get pods -o jsonpath='{.metadata.namespace}/{.metadata.name}'" \
+    "kubectl get pods --selector='app.kubernetes.io/name=vault'" \
+    "kubectl get pod x -o json | jq '.metadata.annotations[\"kubernetes.io/foo\"]'" \
+    "kubectl logs deploy/x | grep -E '(open|close|STUB)'" \
+    "awk -F: '{print \$1}' $TEST_REPO/file" \
+    "cat '$TEST_REPO/file'" \
+    "ls $TEST_REPO/*.txt" \
+    "ls $TEST_REPO/.hidden/*.txt" \
+    "grep -E '{a,b}' $TEST_REPO/pattern" \
+    "printf 'a\\n' | grep a" \
+    $'ls # a comment with "one quote\ncat \x27'"$TEST_REPO/file"$'\x27' \
+    "{ cat '$TEST_REPO/file'; }" \
+    $'cat <<EOF\nordinary words\nEOF' \
+    "cat <<< hello" \
+    'git log @{u}..HEAD' \
+    'git log HEAD@{1}..HEAD' \
+    'kubectl get pods -o jsonpath={.items[0].metadata.name}' \
+    'kubectl get pods -o jsonpath={.items[*].metadata.name}' \
+    'ls /tmp<<<a' \
+    'ls -d {a}..b}'; do
+    rm -f "$TEST_ROOT/ran"
+    ask_bash -c "$cmd"
+    [ "$status" -eq 0 ] || { echo "unexpected denial for [$cmd]: $output"; false; }
+    case "$cmd" in
+      kubectl*|*cat*|ls*|git*) [ -e "$TEST_ROOT/ran" ] ;;
+    esac
+  done
+}
+
+@test "B1 S4: a 100 KB command is checked in a few seconds" {
+  [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]
+  local cmd started elapsed
+  for cmd in "echo $(printf 'abcd %.0s' {1..20000})" "echo $(printf 'ab.c %.0s' {1..20000})"; do
+    [ "${#cmd}" -ge 100000 ]
+    started="$SECONDS"
+    ask_bash -c "$cmd"
+    elapsed=$((SECONDS - started))
+    [ "$status" -eq 0 ]
+    [ "$elapsed" -lt 8 ] || { echo "100 KB command took ${elapsed}s"; false; }
+  done
+}
+
 @test "D1: read mode allows kubectl reads that use the --show-labels flag" {
   [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]
   unset K3DM_ASK_JOB_DIR
@@ -483,7 +619,7 @@ setup_kubectl_stub() {
   [ -z "$(find "$TEST_ROOT" -name ask-blocked.log -print)" ]
 }
 
-@test "A3: an allowed command's record is redacted, one line and bounded" {
+@test "A3: command records are redacted, one line and bounded" {
   [ "$K3DM_REPO_ROOT" = "$TEST_REPO" ]
   export K3DM_FIX_MODE=0 K3DM_ASK_JOB_DIR="$TEST_ROOT/jobs/abcd1234"
   mkdir -p "$K3DM_ASK_JOB_DIR"; [ -d "$K3DM_ASK_JOB_DIR" ]
@@ -491,7 +627,7 @@ setup_kubectl_stub() {
   local f="$K3DM_ASK_JOB_DIR/ask-commands.log" padding canary
   ask_bash -c "echo 'Bearer hvs.CANARYTOKEN123 password=CANARYPW password=\"CANARYQ3\" VAULT_TOKEN=CANARYUP X-Vault-Token: CANARYHDR https://CANARYUSER:CANARYPASS@host ghp_CANARYGH hvs.CANARYBARE'"; [ "$status" -eq 0 ]
   ask_bash -c "echo '--token=\"CANARYQ1 CANARYQ2\" --Token CANARYUP2 --API-KEY CANARYAK --token  CANARYSP Authorization: ApiKey CANARYRAW Authorization: OAuth2 CANARYOA BEARER \"CANARYBQ\" secret/my-secret -n KEEPNS'"; [ "$status" -eq 0 ]
-  ask_bash -c "echo 'a"$'\t'"b"$'\r'"c"$'\n'"d"$'\x1b'"e'"; [ "$status" -eq 0 ]
+  ask_bash -c "echo 'a"$'\t'"b"$'\r'"c"$'\n'"d"$'\x1b'"e'"; [ "$status" -ne 0 ]
   padding="$(printf '%900s' '' | tr ' ' x)"
   ask_bash -c "echo 'HEADMARK${padding}TAILMARK'"; [ "$status" -eq 0 ]
   [ "$(wc -l < "$f" | tr -d ' ')" = 4 ]
@@ -501,6 +637,7 @@ setup_kubectl_stub() {
   done
   [[ "$(cat "$f")" == *'secret/my-secret -n KEEPNS'* ]] || false
   [[ "$(cat "$f")" == *'[REDACTED]'* ]] || false
+  [ "$(awk -F '\t' 'NR == 3 {print $2}' "$f")" = out-of-scope ]
   [[ "$(awk -F '\t' 'NR == 3 {print $3}' "$f")" == *'a b c d e'* ]] || false
   [[ "$(cat "$f")" != *$'\r'* && "$(cat "$f")" != *$'\x1b'* ]] || false
   [ "$(awk -F '\t' 'NR == 4 {print length($3)}' "$f")" -le 500 ]

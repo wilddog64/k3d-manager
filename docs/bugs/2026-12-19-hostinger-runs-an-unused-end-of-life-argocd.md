@@ -2,8 +2,10 @@
 
 **Status:** OPEN — captured 2026-12-19 (Claude); not classified, not triaged; operator chose removal 2026-12-19, fix spec rev 2 (Claude), Neon's review folded in (`docs/reviews/2026-12-19-remove-unused-argocd-neon.md`); intents approved 2026-12-19; step 1 landed `2c8231f9` (HA-E1 done: 194 tests, 7 breaks red), not live: the copy still runs on Hostinger until the live order below
 **Priority:** P2 (proposed; a security finding is never below P2)
+**Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Unused EOL ArgoCD with cluster-admin rights and known CVEs inside cluster; not publicly exposed."
+**Triage:** carry → v1.51.1 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next") (was v1.52.0; bug batches go in a patch release, operator, 2026-12-23)
 **Waiting on:** live check — since 2026-12-19
-**Branch:** k3d-manager-v1.51.0
+**Branch:** `k3d-manager-v1.51.1`
 **Implementer:** Luna; **Verifier:** Claude; builds after `argocd-image-patch-luna` has landed (same file `scripts/plugins/argocd.sh`)
 **Intent approval words:** "Approved" (operator, 2026-12-19, to "Do you approve these two checks for removing the unused ArgoCD, so Luna can build the code change after the security patch is merged?"; HA-E1 and HA-E2; every live step is asked separately)
 **Intent approved:** operator, 2026-12-19

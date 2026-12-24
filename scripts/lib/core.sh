@@ -1,3 +1,12 @@
+function _curl_with_secret_header() (
+   { set +x; } 2>/dev/null
+   case "$1$2" in
+      *$'\n'*|*$'\r'*) printf 'ERROR: %s\n' "[core] secret header holds a line break; nothing sent" >&2; exit 2 ;;
+   esac
+   exec 9< <(printf '%s: %s\n' "$1" "$2")
+   shift 2
+   _curl -H @/dev/fd/9 "$@"
+)
 
 function _cluster_provider() {
    local provider="${K3D_MANAGER_PROVIDER:-${K3DMGR_PROVIDER:-${CLUSTER_PROVIDER:-}}}"
@@ -824,4 +833,14 @@ function status_ingress_forward() {
 
 function remove_ingress_forward() {
    expose_ingress remove
+}
+
+function _k8s_secret_entry() {
+   jq -Rsc --arg k "$1" '{($k): @base64}'
+}
+
+function _k8s_secret_manifest() {
+   local name="${1:-}" namespace="${2:-}"
+   jq -sc --arg name "$name" --arg namespace "$namespace" \
+      'if length == 0 then error("secret data required") else {apiVersion:"v1",kind:"Secret",metadata:{name:$name,namespace:$namespace},data:add} end' 2>/dev/null
 }

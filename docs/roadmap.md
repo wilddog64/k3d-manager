@@ -918,7 +918,29 @@ Bug carried here (triage 2026-10-15): [`repeated-cve-remediation-needs-research`
 
 v1.51.0 is **full at 5 of 5 plans**: web console part B, Slack promote path, agent page check, M2 test runner (replaced the Decision Digest, operator 2026-12-14), CVE rescan. Branch `k3d-manager-v1.51.0` cut from `main` at `decd29f0` on 2026-12-14.
 
+### Candidate milestone — v1.51.1
+
+**Bug-fix release (operator, 2026-12-23: "I forgot one rule I made for us: bug batch to be in a patch version, which is v1.51.1 instead of v1.52.0", then "go with your recommendation"):** the P2 bug batches ship here. Branch `k3d-manager-v1.51.1` was cut on 2026-12-23 from `k3d-manager-v1.52.0` at `393745e6`. One-time exception: small additions that were already on that branch ship with it (monthly process-size report, test-run lock, dispatch from a project repository, model price rows). No plan slot.
+
+**Bug batches before the M2 runner (operator, 2026-12-21: "v1.52.0 - go ahead to start those"):** while capture C7 waits for the operator, the P2 bug batches start first; plan [`v1.52.0-p2-bug-batches`](plans/v1.52.0-p2-bug-batches.md) (34 bugs, 10 batches, security first). The M2 runner follows when C7 is captured.
+
+**Exception plan, outside the 5-plan count (operator, 2026-12-20: "I want to make an exception on this as th will affect how PR or review to be effective. I'd like to see it being implmented rather than wait for next Sunday grooming"):** process-size and PR-efficiency check (ideas row 2026-12-20 "Monthly process-size check"): approval cards, `rules.md` size, Luna resumes per landed plan, and per PR the time to merge, pushes after opening and review rounds. Child A spec: `docs/plans/process-size-check.md`. Child B (operator, 2026-12-20: "can we combine this with the previous request?", after the video's tragedy-of-the-commons chapter): enforced limits on shared budgets, narrowed (operator cards, 2026-12-20: "Wait, max 30 min (Recommended)"; "Smaller B (Recommended)", after Claude's counter that the evidence is thin and a whole-session lock would block too much): an m4 lock on test runs only (push test gate, `cargo test`, `bats`, land tests), waiting at most 30 minutes; a GitHub API floor in the 2 bulk readers (process-size, adversary-checks agent-files) through one small helper per repo (corrected 2026-12-20: Claude's first list also named dispatch-metrics, which makes no GitHub calls; operator card: "Two plus a shared helper"); the monthly report shows m4 contention, and the lock is dropped if two months show none. Spec: `docs/plans/shared-budget-limits.md` (written).
+
+### Candidate milestone — v1.51.2
+
+**Bug-fix release (operator, 2026-12-24, "yes"):** the rest of the P2 bug batches, 4b (`dispatch-prune`) and 5 to 10; plan [`v1.52.0-p2-bug-batches`](plans/v1.52.0-p2-bug-batches.md). v1.51.1 ships batches 1, 2, 4a and 3.
+
 ### Candidate milestone — v1.52.0
+
+**Content since 2026-12-23 (operator):** the five plans, and the unfinished rest of three v1.51.0 plans (M2 test runner, CVE rescan C and D, web console part B). The bug batches moved to v1.51.1. The branch is cut again from `main` after v1.51.1 merges.
+
+**Moved to v1.51.1 as an exception (operator, 2026-12-23: "yes"), with [`claude-sessions-on-the-dashboard`](plans/claude-sessions-on-the-dashboard.md):** a throwaway vCluster target ([`throwaway-vcluster-target`](plans/throwaway-vcluster-target.md)), `make vcluster-up` and `make vcluster-down`: own k3d cluster, own kubeconfig, no contact with the hub. Spec by the other Claude session, reviewed here before dispatch.
+
+**Order (operator, groom 2026-12-20: "let's do cleanup first then we work on our 5 plans"):** first the open P2 bugs (48 on 2026-12-20, many triaged to v1.50.1, which was never cut), in batches by file; then the five plans below.
+
+**Exception release (operator, groom 2026-12-20: "that's interesting! I thought we already finish everthing in v1.51.0. we don't want to have this plans delay at all. I'd like this is an exception release. cleanup all our debt than move on to next"):** v1.52.0 pays the debt before anything new: (1) the open P2 bugs; (2) the unfinished rest of three v1.51.0 plans, without a new slot: [`v1.51.0-console-mac-test-runner`](plans/v1.51.0-console-mac-test-runner.md) (children A and B), [`v1.51.0-cve-post-remediation-rescan-verification`](plans/v1.51.0-cve-post-remediation-rescan-verification.md) (children C and D), [`v1.51.0-web-console-b-captures`](plans/v1.51.0-web-console-b-captures.md) (part B spec and build); (3) then the five plans.
+
+**M2 test runner first (operator, 2026-12-20: "we should prioritize distribute tasks across aviable laptop: m2, m4, and m5", then "yes"):** the two children of [`v1.51.0-console-mac-test-runner`](plans/v1.51.0-console-mac-test-runner.md) go ahead of the bug batches. Next step: capture C7 (operator at the m2: lid closed, then Wi-Fi off, during a job), then dispatch child A. Real worker tasks on the m5 come after it, with their own spec (separate clone, CPU limit, no access to the hub's credentials; ideas row 2026-12-12 "Multi-machine dispatch").
 
 **Plans v1.52.0 (5 of 5):** [`v1.52.0-engineering-decision-digest`](plans/v1.52.0-engineering-decision-digest.md); [`v1.52.0-bug-count-query-translation`](plans/v1.52.0-bug-count-query-translation.md); [`v1.52.0-gemini-embedding-usage-quota-visibility`](plans/v1.52.0-gemini-embedding-usage-quota-visibility.md); [`v1.52.0-memory-bank-selective-vector-indexing`](plans/v1.52.0-memory-bank-selective-vector-indexing.md); [`v1.52.0-vectordb-index-provenance-dashboard`](plans/v1.52.0-vectordb-index-provenance-dashboard.md)
 
@@ -954,9 +976,13 @@ PR lifecycle history moved to v1.54.0 on 2026-10-29 (over the five-plan cap).
 
 ### Candidate milestone — v1.53.0
 
-**Plans v1.53.0 (5 of 5):** (unwritten) Mac workstation protection for the three operator MacBooks; [`v1.53.0-node-tunnel-fault-drill`](plans/v1.53.0-node-tunnel-fault-drill.md); [`v1.53.0-engineering-work-tracking`](plans/v1.53.0-engineering-work-tracking.md); [`v1.53.0-claude-usage-one-place`](plans/v1.53.0-claude-usage-one-place.md); [`v1.53.0-model-quota-planning-four-pools`](plans/v1.53.0-model-quota-planning-four-pools.md)
+**Plans v1.53.0 (5 of 5):** [`v1.53.0-slack-commands-and-messages-through-one-interface`](plans/v1.53.0-slack-commands-and-messages-through-one-interface.md); [`v1.53.0-node-tunnel-fault-drill`](plans/v1.53.0-node-tunnel-fault-drill.md); [`v1.53.0-engineering-work-tracking`](plans/v1.53.0-engineering-work-tracking.md); [`v1.53.0-claude-usage-one-place`](plans/v1.53.0-claude-usage-one-place.md); [`v1.53.0-model-quota-planning-four-pools`](plans/v1.53.0-model-quota-planning-four-pools.md)
 
 **Weekly model quota planning across four pools** (operator, 2026-12-17: "Do A"; landed by 2027-01-17): one `make quota-status` table and pace alert for Claude, Codex, agy Gemini and agy Claude/GPT-OSS, building on the Claude usage plan; a manual four-pool table runs at each Sunday groom until then. Scope: [`v1.53.0-model-quota-planning-four-pools.md`](plans/v1.53.0-model-quota-planning-four-pools.md).
+
+**Slack commands and messages through one interface** (operator, groom 2026-12-20; landed by 2027-01-20): [`v1.53.0-slack-commands-and-messages-through-one-interface.md`](plans/v1.53.0-slack-commands-and-messages-through-one-interface.md).
+
+**Moved out of v1.53.0 (operator, groom 2026-12-20: "Move Mac protection out (Recommended)"):** carried by [`adversary-checks-v0.2.0-macs-and-prompt-attacks`](plans/adversary-checks-v0.2.0-macs-and-prompt-attacks.md) on the security track, landed by 2027-01-20; what it does not cover stays a backlog row.
 
 **Mac workstation protection for the three operator MacBooks** (operator, 2026-10-23; three Macs since the M5 arrived, operator 2026-11-10). Everything
 security-related so far watches the cluster: Trivy, cosign and Kyverno at admission, and Falco

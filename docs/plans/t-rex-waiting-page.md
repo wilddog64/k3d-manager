@@ -341,6 +341,7 @@ it"; asked whether to remove our own microphone button and plan on Hex: "yes".
 
 - Direction: t-rex does not build its own session keeper or multiplexer. It uses an existing tool.
 - **Undecided (operator): dtach or tmux.** The December page needs neither, so nothing waits for this. January's input box does.
+- **Keys in the input box (operator, 2026-12-21):** "same for the inputbox (vi key by default but can switch to emacs)": the moves of copy mode (`docs/plans/t-rex-v0.0.3-leave-tmux.md`: `w` `W` `b` `B` `e`, `f` `F`, `/` with a regular expression) also work here; vi keys by default, a setting changes to emacs keys. Claude's reading: this input box, not the shell in a pane. Proposed: the box starts in insert mode, so plain typing works at once; on a touch screen without a keyboard the vi keys are off, because there is no Esc key.
 - What the input box needs, and what each tool offers: send text to a running session (dtach `-p`; tmux `send-keys`), list sessions (dtach: only its socket files; tmux `list-sessions`), read the screen (dtach: no; tmux `capture-pane`). Claude's responses should come from its saved conversation in both cases.
 - Proposed way to decide: in January, prove both against a real Claude session, then choose.
 - Consequence to confirm with the operator in January: the pane server on t-rex `v0.0.2` is a multiplexer of our own, so this direction would end it. Nothing is deleted now.

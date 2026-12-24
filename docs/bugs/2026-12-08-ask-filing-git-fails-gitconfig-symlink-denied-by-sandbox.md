@@ -2,11 +2,12 @@
 
 **Status:** OPEN — captured 2026-12-08 by Claude from the audit fix's live E4
 **Priority:** P2 (filing asks write `docs/issues/*.md` but cannot commit; workaround: the operator commits the file by hand)
+**Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Filing asks cannot commit written issue files in sandbox; workaround is manual operator commits."
 **Introduced by:** pre-existing (first visible now: before 44cb7e5a no `/ask claude` command ran at all)
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown
-**Triage:** carry → v1.51.0 — operator, groom 2026-12-13 ("go with your suggestion")
-**Branch:** k3d-manager-v1.51.0
+**Triage:** carry → v1.51.1 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next") (was v1.52.0; bug batches go in a patch release, operator, 2026-12-23)
+**Branch:** `k3d-manager-v1.51.1`
 **Waiting on:** operator decision — since 2026-12-08 (should the agent commit and push at all? see below)
 **Note (2026-12-08):** git reads with a symlinked `~/.gitconfig` fixed by 5ba0937b (`GIT_CONFIG_GLOBAL=/dev/null`, G13); the commit/push question stays open.
 **Prior art:** not run; exact-slug pass: none

@@ -1,8 +1,8 @@
 # Fewer approvals: small changes go ahead, the operator gets a daily list (draft for the groom of 2026-12-20)
 
-**Status:** DRAFT — a proposal; until the operator decides, every check is asked as before
+**Status:** ACCEPTED FOR TRIAL — groom 2026-12-20; until the file check is built and landed, every change is asked as before
 **Asked by:** operator, 2026-12-20: "yes", to "Should I draft a rule for which small changes no longer need your approval, so you can decide on it at today's 2 pm grooming?"
-**Decision:** open
+**Decision:** operator, groom 2026-12-20: "Two-week trial (Recommended)" (question card: build the file check first, then two weeks; daily list in chat, later in t-rex)
 **Changes when accepted:** `docs/process/rules.md` (Intent approval), `scripts/lib/spec_intent.py`, the spec header
 
 ## The rule in three lines
@@ -58,7 +58,9 @@ t-rex, as soon as the page exists (operator, 2026-12-20: "that's another reason 
 
 The operator's answers per release; errors found after a release; builds finished without a question.
 
-## To decide at the groom
+## Next
 
-1. Accept the rule as a two-week trial?
-2. If yes: the daily list in Slack or only in chat?
+1. Claude writes the spec of the file check (`scripts/lib/spec_intent.py`, the `land` scope check, the spec header `Standing rule (green)`), with Acceptance and intents; red list as above. It changes the approval
+   machinery, so the operator approves it as usual.
+2. The trial starts on the day the check lands and runs two weeks; the daily list goes to the chat.
+3. At the end: green changes, taken back, wrongly green, cards left; the operator decides.
