@@ -1,6 +1,6 @@
 # Review brief: t-rex, copy mode part 1 (spec)
 
-**Status:** review brief, 2026-12-24
+**Status:** DONE, review brief for rev 1, 2026-12-24 (rev 1 was one spec; the file has a new name since)
 **Repo / branch:** `t-rex`, branch `v0.0.2`, read only; base `d0a5457`
 **Intent approval words:** "next review just go to fable/neo and send intents back to me. this does not need to ask approval" (operator, 2026-12-15, standing rule for reviews); "we probably can use Astra 6.2/6.3 to review" (operator, 2026-12-23)
 **Intent approved:** operator, 2026-12-15
@@ -9,7 +9,7 @@
 
 ## Task
 
-The spec: `/Users/cliang/src/gitrepo/personal/k3d-manager/docs/plans/t-rex-v0.0.2-child-b2a-copy-mode.md`. The code is the checkout that you run in. Change no file. Answer:
+The spec: `/Users/cliang/src/gitrepo/personal/k3d-manager/docs/plans/t-rex-v0.0.2-child-b2a2-copy-mode-client.md`. The code is the checkout that you run in. Change no file. Answer:
 
 1. Is each point of the Facts section true at the base commit? Is `Screen::row_wrapped` of the pinned `vt100` right for rows of the scroll back too? Name each wrong one with file:line.
 2. Is there an order of keys, a paste, mouse events, server answers (late, in parts, for an old view), a split that waits, a pane exit, a resize, a zoom, hover, or an older-lines view that is open or waits for its answer, in which input reaches a program, copy mode stays open without a picture, or the cursor is outside the picture?
