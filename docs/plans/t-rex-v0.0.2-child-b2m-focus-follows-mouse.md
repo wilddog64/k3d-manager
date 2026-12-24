@@ -1,6 +1,6 @@
 # t-rex v0.0.2, child B2m: the focus follows the mouse
 
-**Status:** SPEC rev 2, 2026-12-23 (Claude), after Astra's blind review of rev 1 (NOT READY, 8 blocking and 5 other findings; all in, no approved rule changed)
+**Status:** LANDED, 2026-12-23, t-rex `638d05a`, offline tested (HF-E1); HF-E2 open (operator, live). Was SPEC rev 2, after Astra's blind review of rev 1 (NOT READY, 8 blocking and 5 other findings; all in, no approved rule changed)
 **Intent approved:** operator, 2026-12-23
 **Approval words:** "yes" (to "Do you approve that Luna builds hover focus for t-rex v0.0.2, with these two tests?", HF-E1 and HF-E2)
 **Asked by:** operator, 2026-12-23: "so I like to add one more feature like iTerm, move mouse cursor to any pane, focus go with mouse without clicking on it"; again the same day: "can we build this feature?"
@@ -142,3 +142,8 @@ interface:
 
 Operator, 2026-12-23: "can we lime mouse drag only happen in pane boundary instead going out of scope? iTerm has this feature I think". This is for the B2 spec (selection): the pane where the button goes down owns the drag; the selection stops at its edges;
 above the top or below the bottom edge the pane scrolls; the text is copied when the button is up, and the focus stays until the mouse moves into another pane. With Option held, iTerm2 makes its own selection and can cross panes.
+
+## Result, 2026-12-23
+
+Luna wrote the production code and tests 1 (in part) and 16. Claude made `Action::Move` use the shared focus function (part 7), and wrote the other 15 tests. The full suite passes in the landing checkout; clippy and fmt are clean.
+All 23 mutants and 4 more are caught (M2 as four, one for each change). With the old behaviour 15 session tests fail. Evidence: `~/.local/share/k3d-manager/keep/2026-12-23/hf-e1.txt` (m4).
