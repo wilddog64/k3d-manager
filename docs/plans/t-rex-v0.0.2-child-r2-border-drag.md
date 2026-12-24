@@ -1,6 +1,6 @@
 # t-rex v0.0.2 child R2: change the size of a pane with the mouse
 
-**Status:** SPEC rev 3, 2026-12-23 (Claude), after two blind reviews by Astra (rev 2: 11 findings for R2; all in)
+**Status:** LANDED, 2026-12-23, t-rex `0d6b846`, offline tested (PM-E1); PM-E2 open (operator, live). Was SPEC rev 3, after two blind reviews by Astra (rev 2: 11 findings for R2; all in)
 **Intent approved:** operator, 2026-12-23
 **Approval words:** "yes" (to "Do you approve that Luna builds the pane size keys and the mouse drag for t-rex v0.0.2, with these four tests?", PK-E1, PK-E2, PM-E1, PM-E2)
 **Asked by:** operator, 2026-12-23 (words in [`t-rex-v0.0.2-child-r-pane-size.md`](t-rex-v0.0.2-child-r-pane-size.md))
@@ -118,3 +118,9 @@ interface:
 
 - In a terminal wider than 100 columns, the border can be one or two columns beside the mouse (whole percent).
 - With `wheel_in_shell_panes: false` the terminal keeps the mouse: only the keys change a size.
+
+## Result (2026-12-23)
+
+- Landed `0d6b846`: 330 unit tests, the attach suite with a real t-rex, clippy and fmt pass (landing suite). Evidence: `keep/2026-12-23/pm-e1.txt` on the m4.
+- 33 breakages run, 32 caught. M6 (the press goes on to the program) is equivalent: frame cells lie outside each program, so later code drops the press. M26 (old clock) was not run: the call is in the attach loop; checked by reading.
+- Luna's first version differed from this spec, and Claude corrected it: the nearest percent came from the present position and not from the press; a key, a paste and a frame also ended a program's drag; tests 4 to 13 and 15 were missing.
