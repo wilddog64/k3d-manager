@@ -110,7 +110,32 @@ AGY
   chmod +x "$K3DM_AGY_BIN"
 }
 
-dispatch() { (cd "$FIXTURE" && "$BATS_TEST_DIRNAME/../../../bin/k3dm-codex-dispatch" "$@"); }
+# A start or a resume returns while the stub worker still runs. Wait until each worker has ended, so
+# that a test does not depend on the load of the machine. A stub that must keep running sets STUB_SLEEP
+# or STUB_WAIT_FILE.
+dispatch() {
+  local rc=0
+  (cd "$FIXTURE" && "$BATS_TEST_DIRNAME/../../../bin/k3dm-codex-dispatch" "$@") || rc=$?
+  if [[ "$rc" -eq 0 && ( "$1" == start || "$1" == resume ) && -z "${STUB_SLEEP:-}${STUB_WAIT_FILE:-}" ]]; then workers_ended; fi
+  return "$rc"
+}
+
+workers_ended() {
+  local run_dir pid busy _
+  for _ in {1..100}; do
+    busy=0
+    for run_dir in "$K3DM_WORKTREE_ROOT"/*/*.run; do
+      # Only a real start writes prompt.md; its pid file comes a moment later.
+      [[ -f "$run_dir/prompt.md" ]] || continue
+      if [[ ! -f "$run_dir/exit" || ! -f "$run_dir/pid" ]]; then busy=1; continue; fi
+      pid="$(<"$run_dir/pid")"
+      if kill -0 "$pid" 2>/dev/null; then busy=1; fi
+    done
+    [[ "$busy" -eq 1 ]] || return 0
+    sleep 0.05
+  done
+  return 0
+}
 
 s1_snapshot() {
   find "$K3DM_WORKTREE_ROOT" "$FIXTURE" \( -name "metrics.lock" -o -name "metrics.log" -o -name "metrics.pending" \) -prune -o -print | sort
