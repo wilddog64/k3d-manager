@@ -1,11 +1,11 @@
 # t-rex v0.0.2 child B2b-2: copy the selection to the clipboard
 
-**Status:** SPEC rev 2, 2026-12-24 (Claude), after Astra's blind review of rev 1 (one spec then; [`review`](../reviews/2026-12-24-trex-b2b-astra.md), 16 findings, all in); to Luna after B2b-1 has landed
+**Status:** SPEC rev 2, 2026-12-24 (Claude), after Astra's blind review of rev 1 (one spec then; [`review`](../reviews/2026-12-24-trex-b2b-astra.md), 16 findings, all in); at Luna as `trex-b2b2-luna`
 **Intent approved:** operator, 2026-12-24
 **Approval words:** "approved" (to "Do you approve these three checks, so that Luna can build select and copy in t-rex?", SC-E1 and SC-E2)
 **Asked by:** operator, 2026-12-21 ("probably can allow y, and enter to copy text"; "the copy text should hav an option to remove or keep newline") and 2026-12-24 ("sure", the five parts)
 **Parent:** [`t-rex-v0.0.2-panes.md`](t-rex-v0.0.2-panes.md), child B2, part 2 of 5, second half
-**Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`, base `1fe829e` plus [B2b-1](t-rex-v0.0.2-child-b2b1-select.md)
+**Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`, base `87029b3`, which has [B2b-1](t-rex-v0.0.2-child-b2b1-select.md)
 **Worker:** Luna (`gpt-6-luna`); **Verifier:** Claude
 **Risk:** medium (it writes to the clipboard of the outer terminal)
 

@@ -1,6 +1,6 @@
 # t-rex v0.0.2 child B2b-1: select text in copy mode
 
-**Status:** SPEC rev 2, 2026-12-24 (Claude), after Astra's blind review of rev 1 (one spec then; [`review`](../reviews/2026-12-24-trex-b2b-astra.md), 16 findings, all in); at Luna as `trex-b2b1-luna`
+**Status:** LANDED 2026-12-24, t-rex `87029b3`, offline_tested (355 unit and 58 attach tests, 31 of 31 breakages caught)
 **Intent approved:** operator, 2026-12-24
 **Approval words:** "approved" (to "Do you approve these three checks, so that Luna can build select and copy in t-rex?", SE-E1)
 **Asked by:** operator, 2026-12-21 ("probably can allow y, and enter to copy text"; "the copy text should hav an option to remove or keep newline") and 2026-12-24 ("sure", the five parts)
