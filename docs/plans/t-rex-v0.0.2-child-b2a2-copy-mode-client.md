@@ -1,12 +1,12 @@
 # t-rex v0.0.2 child B2a-2: copy mode, start, move, end
 
-**Status:** SPEC rev 2, 2026-12-24 (Claude), after Astra's blind review of rev 1 ([`review`](../reviews/2026-12-24-trex-b2a-astra.md): NOT READY, 12 blocking and 8 other findings, all in); not dispatched
+**Status:** SPEC rev 2, 2026-12-24 (Claude), after Astra's blind review of rev 1 ([`review`](../reviews/2026-12-24-trex-b2a-astra.md): NOT READY, 12 blocking and 8 other findings, all in); at Luna as `trex-b2a2-luna`
 **Intent approved:** operator, 2026-12-24
 **Approval words:** "approved" (to "Do you approve these three checks, so that Luna can start to build copy mode part 1 in t-rex?", CM-E1 and CM-E2)
 **Asked by:** operator, 2026-12-21 and 2026-12-22: "copy & paste functions: ctrl-a + ] to start copy mode"; "the copy mode as ctrl+a ]"; accepted mock-up `docs/assets/2026-12-21-trex-copy-windows-zoom-mockup.html`; five parts (operator, 2026-12-24, "sure")
 **Parent:** [`t-rex-v0.0.2-panes.md`](t-rex-v0.0.2-panes.md), child B2, part 1 of 5
 **Depends on:** [`t-rex-v0.0.2-child-b2a1-copy-mode-server.md`](t-rex-v0.0.2-child-b2a1-copy-mode-server.md)
-**Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`, base: B2a-1 landed
+**Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`, base `0529fa3` (B2a-1 landed)
 **Worker:** Luna (`gpt-6-luna`); **Verifier:** Claude
 **Risk:** medium (no key may reach a program in this mode)
 

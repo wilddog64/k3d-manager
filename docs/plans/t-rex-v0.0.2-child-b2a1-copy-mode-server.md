@@ -1,6 +1,6 @@
 # t-rex v0.0.2 child B2a-1: copy mode, the server part
 
-**Status:** SPEC rev 2, 2026-12-24 (Claude), after Astra's blind review of rev 1 (one spec then; [`review`](../reviews/2026-12-24-trex-b2a-astra.md), 20 findings, all in); not dispatched
+**Status:** LANDED, 2026-12-24, t-rex `0529fa3`, offline tested (CS-E1). Was SPEC rev 2, 2026-12-24 (Claude), after Astra's blind review of rev 1 (one spec then; [`review`](../reviews/2026-12-24-trex-b2a-astra.md), 20 findings, all in)
 **Intent approved:** operator, 2026-12-24
 **Approval words:** "approved" (to "Do you approve these three checks, so that Luna can start to build copy mode part 1 in t-rex?", CS-E1)
 **Asked by:** operator, see [`t-rex-v0.0.2-child-b2a2-copy-mode-client.md`](t-rex-v0.0.2-child-b2a2-copy-mode-client.md)
