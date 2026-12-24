@@ -17,3 +17,5 @@ Found by the two live reviews of batch 3b (Codex and Neon, 2026-12-24).
    and the fast gate. Repeated by Neon. bash and python3 stay the same ones. Fix: `#!/usr/bin/python3 -I`, and compare the value of PATH in the test.
 3. **Tests.** `codex_dispatch_environment.bats` leaves zsh out without a word if it is not installed. `test_shells_keep_the_path` skips its pyenv part there too, which does not need zsh.
    Fix: say "skipped: no zsh", and move the pyenv part to its own test.
+4. **bash start files.** `ZDOTDIR` covers only zsh. A worker that starts `bash -l` reads `~/.bash_profile` or `~/.profile`. The m4 has neither (checked 2026-12-24).
+   Found by the release review of v1.51.1 (`docs/issues/2026-12-24-release-v1.51.1-neon-review.md`). Fix: a warning in `codex-dispatch start` if one of these files is there.

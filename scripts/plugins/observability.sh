@@ -969,7 +969,7 @@ function observability_rotate_prometheus_basic_auth() {
   local _vault_token _vault_hdr _prom_payload
   _vault_token=$(_kubectl get secret vault-root -n secrets \
     --context k3d-k3d-cluster -o jsonpath='{.data.root_token}' | base64 --decode)
-  _vault_hdr=$(mktemp)
+  _vault_hdr=$(mktemp) && chmod 0600 "${_vault_hdr}"
   printf 'X-Vault-Token: %s\n' "${_vault_token}" > "${_vault_hdr}"
   _observability_generate_prometheus_basic_auth || { rm -f "${_vault_hdr}"; return 1; }
   _prom_payload=$(_observability_prometheus_vault_payload "${_PROM_BASIC_AUTH_PASSWORD}" "${_PROM_BASIC_AUTH_BCRYPT}") || _prom_payload=""
@@ -980,7 +980,11 @@ function observability_rotate_prometheus_basic_auth() {
   fi
   printf '%s' "${_prom_payload}" | curl -sf --header "@${_vault_hdr}" --header 'Content-Type: application/json' \
     --request POST --data-binary @- \
-    "${_vault_addr}/v1/secret/data/k3d-manager/prometheus-basic-auth" >/dev/null
+    "${_vault_addr}/v1/secret/data/k3d-manager/prometheus-basic-auth" >/dev/null || {
+    rm -f "${_vault_hdr}"
+    _err "[observability] Vault did not take the new Prometheus login; nothing was changed"
+    return 1
+  }
   rm -f "${_vault_hdr}"
   _prometheus_acg_web_config_secret "${1:-}" || return 1
   _observability_refresh_prometheus_auth_proxy

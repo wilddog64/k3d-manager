@@ -33,7 +33,7 @@ _ENV_ENTRY_RE = re.compile(r"^(\s*)([A-Za-z_][A-Za-z0-9_.-]*)(:\s*)(.*)$")
 _SENSITIVE_ENV_NAME_RE = re.compile(r"(?i)(password|passwd|secret|token|api[_-]?key|credential|dsn|_url$)")
 
 _JOINED_LEFT = r"((?<!\\)\\[nrt]|\x1b\[[0-9;]*m|%[0-9A-Fa-f]{2})"
-_JOINED_VALUE = r"""((?:\\*["'])?)(?!/>)(?:[A-Za-z0-9._~+/]|\\/)(?:[^\s"'\\<>]|\\/)*"""
+_JOINED_VALUE = r"""((?:\\*["'])?)(?!/>|-->)(?:[A-Za-z0-9._~+/-]|\\/)(?:[^\s"'\\<>]|\\/)*"""
 _JOINED_TOKEN_RE = re.compile(
     _JOINED_LEFT + r"(?:eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+|hvs\.[A-Za-z0-9_-]+|s\.[A-Za-z0-9]{24,}"
     r"|gh[pousr]_[A-Za-z0-9_]+|github_pat_[A-Za-z0-9_]+|(?:sk|rk)_(?:live|test)_[A-Za-z0-9_]+|whsec_[A-Za-z0-9_]+"

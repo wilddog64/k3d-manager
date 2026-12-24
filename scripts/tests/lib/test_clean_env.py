@@ -44,6 +44,16 @@ def test_never_allowed():
         assert names & set(env) == expected
 
 
+def test_access_without_a_secret_word_is_never_allowed():
+    names = ("K3DM_SLACK_WEBHOOK_URL", "K3DM_HUB_DATA_AGE_IDENTITY", "K3DM_ASK_KUBECONFIG", "K3DM_HERMES_APP_KUBECONFIG")
+    for keep in ("", " ".join(names)):
+        env = {**dict.fromkeys(names, "made-up"), "K3DM_PUSHGATEWAY_URL": "x", "K3DM_DISPATCH_ENV_KEEP": keep}
+        result = run_clean(env, "/usr/bin/env")
+        assert result.returncode == 0
+        assert "K3DM_PUSHGATEWAY_URL=x" in result.stdout.splitlines()
+        assert "made-up" not in result.stdout
+
+
 def test_it_is_the_command():
     assert run_clean({}, "/bin/sh", "-c", "exit 7").returncode == 7
     result = run_clean({}, "/bin/cat", input_text="stdin survives")

@@ -154,7 +154,7 @@ def test_tokens_after_escapes_colour_and_url_codes_are_scrubbed():
             assert cleaned == prefix + _MARKER
         for name in names:
             for left, right in (("", ""), ('"', '"'), ("'", "'"), ('\\"', '\\"')):
-                for value in ("QQfirstZZlast", r"QQfirst\/ZZlast"):
+                for value in ("QQfirstZZlast", r"QQfirst\/ZZlast", "-QQfirstZZlast"):
                     cleaned = redact.scrub_credentials(prefix + name + left + value + right)
                     assert cleaned.startswith(prefix + name), (prefix, name, left, value, cleaned)
                     assert _MARKER in cleaned

@@ -169,6 +169,16 @@ assert_post() {
   assert_not_in_args "$HASH" || return 1
 }
 
+@test "prometheus rotation stops and removes the token file when Vault refuses" {
+  PASSWORD=unused HASH='hash-sentinel' TEST_SITE=15 CURL_FAIL_SITE=15; export PASSWORD HASH TEST_SITE CURL_FAIL_SITE
+  _prometheus_acg_web_config_secret() { : >"$STUB_DIR/went-on"; }
+  run observability_rotate_prometheus_basic_auth
+  [ "$status" -ne 0 ] || return 1
+  [ -s "$STUB_DIR/curl-header.1" ] || return 1
+  [ ! -e "$STUB_DIR/went-on" ] || return 1
+  [ -z "$(grep -rl 'vault-sentinel' "$TMPDIR")" ] || return 1
+}
+
 @test "prometheus web config sends the password on stdin" {
   PASSWORD='@pw"\%d-sentinel'; HASH='hash-sentinel'; TEST_SITE=16; export PASSWORD HASH TEST_SITE
   # First GET is the old empty Vault response; the POST golden is today's helper output.

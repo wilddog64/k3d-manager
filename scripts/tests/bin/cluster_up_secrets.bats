@@ -109,6 +109,16 @@ teardown() { rm -rf "$TEST_TMPDIR"; }
   [[ "$(tr '\0' '\n' < "$STUB_LOG")" != *s3cr3t-sentinel-bind* ]]
 }
 
+@test "ldap provider keeps blanks at the ends of a password" {
+  sed -n '/^function _acg_keycloak_add_ldap_provider()/,/^}/p' "$REPO_ROOT/bin/cluster-up" > "$STUB_DIR/function.sh"
+  local reads
+  reads=$(grep -E '^ *(IFS= )?read -r (KC_ADMIN_PASS|LDAP_BIND)$' "$STUB_DIR/function.sh")
+  [ "$(printf '%s\n' "$reads" | wc -l | tr -d ' ')" = 2 ]
+  run sh -c "$reads"'
+printf "[%s][%s]" "$KC_ADMIN_PASS" "$LDAP_BIND"' <<<$'  made up \n\tbind\\x  '
+  [ "$output" = $'[  made up ][\tbind\\x  ]' ]
+}
+
 @test "argocd oidc patch goes through a pipe" {
   sed -n '/^function _acg_patch_argocd_oidc_secret()/,/^}/p' "$REPO_ROOT/bin/cluster-up" > "$STUB_DIR/function.sh"
   [ -s "$STUB_DIR/function.sh" ]

@@ -308,6 +308,16 @@ throwaway-vc 1/1 0/0 false running" THROWAWAY_DELETE_FAIL=1
   [ "$status" -ne 0 ]
 }
 
+@test "vcluster_up leaves the errexit setting of its caller alone" {
+  _throwaway_stub_tools
+  set +e
+  vcluster_up >/dev/null 2>&1
+  local rc=$? flags=$-
+  set -e
+  [ "$rc" -eq 0 ]
+  [[ "$flags" != *e* ]] || return 1
+}
+
 @test "vcluster_down deletes only throwaway-vc and removes both files even if proxy removal fails" {
   _throwaway_stub_tools
   export KUBECONFIG="${HOME}/.kube/config"

@@ -106,8 +106,8 @@ function _acg_keycloak_import_realm() {
 function _acg_keycloak_add_ldap_provider() {
   local pod="$1" admin_pass="$2" bind_pass="$3"
   printf '%s\n%s\n' "$admin_pass" "$bind_pass" | kubectl exec -i -n identity --context k3d-k3d-cluster "$pod" -- sh -c '
-            read -r KC_ADMIN_PASS
-            read -r LDAP_BIND
+            IFS= read -r KC_ADMIN_PASS
+            IFS= read -r LDAP_BIND
             K=/opt/keycloak/bin/kcadm.sh
             "$K" config credentials --server http://localhost:8080 --realm master \
               --user admin --password "$KC_ADMIN_PASS" >/dev/null 2>&1 || exit 1

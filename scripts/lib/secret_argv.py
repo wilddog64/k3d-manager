@@ -6,9 +6,9 @@ import re
 from dataclasses import dataclass
 
 _SAFE_END = (
-    r"(?i:_path|(?<!api)_key|_name|_names|_ns|_namespace|_policy|_file|_count|_dir|_hash|_mount|tokens)"
+    r"(?i:_path|(?<!api)(?<!access)(?<!private)(?<!signing)(?<!encryption)(?<!secret)_key|_name|_names|_ns|_namespace|_policy|_file|_count|_dir|_hash|_mount|tokens)"
 )
-_SECRET_WORD = r"(?i:pass|pw|secret|token|jwt|cred|api_key)"
+_SECRET_WORD = r"(?i:pass|pw|secret|token|jwt|cred|api_key|private_key|signing_key|encryption_key)"
 _NAME = (
     rf"(?!\w*{_SAFE_END}(?!\w))(?!(?i:old)?(?i:pwd)(?!\w))(?=[A-Za-z_])"
     rf"(?:\w*{_SECRET_WORD}\w*|\w*(?i:_sk|_pat)(?!\w))"
@@ -38,7 +38,7 @@ RULES = {
     "curl-user": rf"{_CURL}\s(?:-[A-Za-z]*?u|--user)[ =]*{_SECRET_ARG}",
     "curl-data": (
         rf"{_CURL}\s-[A-Za-z]*?d[ =]*{_NOT_A_FILE}{_SECRET_ARG}"
-        rf"|\s--data(?:-raw|-binary|-ascii)?[ =]+{_NOT_A_FILE}{_SECRET_ARG}"
+        rf"|\s--(?:json|data(?:-raw|-binary|-ascii)?)[ =]+{_NOT_A_FILE}{_SECRET_ARG}"
         rf"|\s--data-urlencode[ =]+(?![\"']?[\w.-]*@){_SECRET_ARG}"
     ),
     "keychain-write": _after(r"\bsecurity\s+add-[\w-]+-password\b") + rf"\s-w[ =]*{_WORD}\$",
@@ -50,7 +50,7 @@ RULES = {
         rf"--from-literal[= ]+[\"']?(?=[^\s=]*=)(?:[\w.-]*[.-])?(?:{_NAME}|\$?\{{?key\}}?)(?:[.-][\w.-]*)?={_WORD}\$"
         rf"|--from-literal[= ]+{_SECRET_ARG}"
     ),
-    "vault-put": _after(r"\bvault\s+(?:kv\s+put|write|login)\b") + rf"(?<![<\s])\s+{_SECRET_ARG}",
+    "vault-put": _after(r"\bvault\s+(?:kv\s+(?:put|patch)|write|login)\b") + rf"(?<![<\s])\s+{_SECRET_ARG}",
     "jq-arg": rf"--arg(?:json)?\s+[\w\"'-]+\s+{_SECRET_ARG}",
     "ldap-password": (
         _after(r"\bldap(?:search|add|modify|passwd|whoami|delete)\b") + rf"\s-[ws]\s*{_SECRET_ARG}"
@@ -63,7 +63,7 @@ RULES = {
     "sed": rf"\bsed\s(?:{_CLOSED}|(?!\bsed\s)[^|;\"'])*?{_OPEN}{SECRET}",
     "sql": _after(r"\bpsql\b") + rf"\s(?:-c|--command)[= ]*{_SECRET_ARG}",
     "shell-arg": (
-        rf"(?:\b(?:ba|z)?sh\s+-l?c|\bpython3?\s+-c)\s+'[^']*'"
+        rf"(?:\b(?:ba|z)?sh\s+-l?c|\bpython3?\s+(?:-\w+\s+)*?-\w*c)\s+(?:{_CLOSED})"
         rf"(?:\s+(?!(?:ba|z)?sh\s+-|python3?\s+-)[^\s|;&<>]+)*?\s+[^\s|;&<>]*?{SECRET}"
     ),
 }

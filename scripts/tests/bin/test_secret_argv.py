@@ -135,13 +135,33 @@ def test_safe_forms_pass():
         assert rules_of(line) == [], line
     for end in ("_path", "_key", "_name", "_names", "_ns", "_namespace", "_policy", "_file", "_count", "_dir", "_hash",
                 "_mount", "tokens"):
-        for name in (f"secret{end}", f"SECRET{end.upper()}"):
+        for name in (f"token{end}", f"TOKEN{end.upper()}"):
             assert rules_of(f'tool --token "${name}"') == [], name
     assert rules_of('tool --token "$secret_path_x"') == ["option"]
     assert rules_of('tool --token "$api_key"') == rules_of('tool --token "$x_api_key"') == ["option"]
     for mark in ("|", ";", "&&"):
         assert rules_of(f"kubectl patch x -p '{{}}' {mark} echo \"$password\"") == []
         assert rules_of(f"sh -c 'x' {mark} echo \"$password\"") == []
+
+
+def test_names_of_key_values_are_found():
+    for name in ("secret_key", "aws_secret_access_key", "CLIENT_SECRET_KEY", "private_key", "signing_key", "ENCRYPTION_KEY"):
+        assert rules_of(f'curl -H "Authorization: Bearer ${name}" u') == ["curl-header"], name
+    for name in ("sort_key", "public_key", "password_key", "private_key_file"):
+        assert rules_of(f'tool --token "${name}"') == [], name
+
+
+def test_more_forms_of_known_tools_are_found():
+    for line, rule in (
+        ('vault kv patch secret/x password="$pw"', "vault-put"),
+        ("""curl --json '{"p":"'"$pw"'"}' u""", "curl-data"),
+        ("python3 -I -c 'print(1)' \"$secret\"", "shell-arg"),
+        ('python3 -I -B -c "print(1)" "$secret"', "shell-arg"),
+        ('sh -c "cat" sh "$secret"', "shell-arg"),
+    ):
+        assert rules_of(line) == [rule], line
+    assert rules_of('curl --json @- u <<<"$body"') == []
+    assert rules_of('python3 -I -c "print(1)" "$name" <<<"$secret"') == []
 
 
 def test_joined_lines_are_one_command():
@@ -296,7 +316,8 @@ def test_repo_list_is_true():
     bugs = {"docs/bugs/2026-12-21-in-pod-scripts-put-secrets-in-argv.md",
             "docs/bugs/2026-12-23-more-mac-scripts-put-secrets-in-argv.md"}
     safe = {("Makefile", "keychain-write"), ("scripts/plugins/vault.sh", "vault-put"),
-            ("bin/dr-drill", "jq-arg"), ("scripts/plugins/hub_data.sh", "jq-arg")}
+            ("bin/dr-drill", "jq-arg"), ("scripts/plugins/hub_data.sh", "jq-arg"),
+            ("scripts/lib/test.sh", "shell-arg")}
     for line in (ROOT / LIST).read_text().splitlines():
         _, path, rule, reason = line.split("\t")
         assert reason in bugs or (reason.startswith("safe: ") and (path, rule) in safe), line

@@ -19,7 +19,7 @@ function vcluster_up() {
   local host_kubeconfig="${VCLUSTER_KUBECONFIG_DIR}/throwaway-vc-host.yaml"
   local vcluster_kubeconfig="${VCLUSTER_KUBECONFIG_DIR}/throwaway-vc.yaml"
   local cluster_list="" nodes="" vclusters="" pods="" current_context="" vcluster_bin=""
-  local cluster_exists=0 rc=0
+  local cluster_exists=0 rc=0 had_errexit=0
 
   cluster_list="$(_run_command --no-exit --quiet -- k3d cluster list 2>/dev/null)" || {
     _err "Unable to check k3d clusters; cannot verify throwaway-vc health"
@@ -55,6 +55,7 @@ function vcluster_up() {
     _err "Host kubeconfig context is not k3d-throwaway-vc; run make vcluster-down to clean up"
   fi
 
+  [[ $- != *e* ]] || had_errexit=1
   set +e
   (
     set -e
@@ -66,7 +67,7 @@ function vcluster_up() {
     vcluster_create throwaway-vc
   )
   rc=$?
-  set -e
+  (( had_errexit == 0 )) || set -e
   if (( rc != 0 )); then
     _err "vcluster_create failed; run make vcluster-down to clean up"
   fi

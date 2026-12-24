@@ -32,6 +32,7 @@ Bug-fix release: the first four P2 bug batches, security first. By operator deci
 - The CVE record cleanup keeps the newest records.
 - The agy quota comes from `agy usage --json`.
 - The test lock no longer hangs on a command with many backslashes in an open quote, and hides such a quoted value whole (`docs/bugs/2026-12-24-test-lock-cleaner-slow-on-backslashes.md`).
+- Release review: workers no longer get webhook addresses, age identities or kubeconfig paths; the argument check finds `$secret_key` and three more command forms; the Prometheus rotation stops when Vault refuses the new password (`docs/issues/2026-12-24-release-v1.51.1-neon-review.md`).
 
 ## [1.51.0] - 2026-12-20
 

@@ -257,6 +257,12 @@ def test_an_open_quote_with_many_backslashes_is_cleaned_quickly():
     for start in ('x --token "', 'x A="', 'x --password="'):
         assert "***" in clean(start + "\\!" * 60)
 
+def test_touching_quoted_parts_are_hidden_as_one_value():
+    for value in ('"aa1""bb2"', "'aa1''bb2'", '"aa1"bb2', "aa1'bb2'", "aa1\"bb2 cc3\""):
+        for start in ("--password ", "--token ", "--username=", "A="):
+            out = clean("x " + start + value + " end")
+            assert "***" in out and "end" in out and not any(v in out for v in ("aa1", "bb2", "cc3")), (start, value, out)
+
 def test_quoted_values_with_backslashes_stay_hidden():
     hidden = (
         'x --token "aa1 \\" bb2" end', 'x A="aa1 \\" bb2" end', 'x A="aa1 \\\\" end',
