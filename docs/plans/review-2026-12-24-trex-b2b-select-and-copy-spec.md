@@ -1,6 +1,6 @@
 # Review brief: t-rex, copy mode part 2 (spec)
 
-**Status:** OPEN, review brief for rev 1, 2026-12-24
+**Status:** DONE, review brief for rev 1, 2026-12-24 (rev 1 was one spec, `t-rex-v0.0.2-child-b2b-select-and-copy.md`; now B2b-1 and B2b-2)
 **Repo / branch:** `t-rex`, branch `v0.0.2`, read only; base `1fe829e`
 **Intent approval words:** "next review just go to fable/neo and send intents back to me. this does not need to ask approval" (operator, 2026-12-15, standing rule for reviews); "we probably can use Astra 6.2/6.3 to review" (operator, 2026-12-23)
 **Intent approved:** operator, 2026-12-15
