@@ -1,6 +1,6 @@
 # t-rex v0.0.2 child R1: change the size of a pane with keys
 
-**Status:** SPEC rev 2, 2026-12-23 (Claude), after Astra's blind review of the joint rev 1 (NOT READY, 8 blocking and 4 other findings; all in); intents not approved, do not dispatch
+**Status:** SPEC rev 3, 2026-12-23 (Claude), after two blind reviews by Astra (the joint rev 1: 12 findings; rev 2: 7 findings for R1; all in); intents not approved, do not dispatch
 **Asked by:** operator, 2026-12-23 (words in [`t-rex-v0.0.2-child-r-pane-size.md`](t-rex-v0.0.2-child-r-pane-size.md))
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`, base `638d05a`
 **Decided:** `prefix` + `r` starts size mode; `u`, `d`, `l`, `r` or the arrows move the border one step for each press; `Esc` or `Enter` ends it (operator, 2026-12-23: "sounds good")
@@ -10,10 +10,9 @@
 ## Facts (t-rex at `638d05a`)
 
 - `prefix` + `d` is Detach, `prefix` + `l` moves the focus right, `prefix` + `r` has no use (`src/client/keys.rs`, `Keys::next`).
-- Each split has a `percent` from 10 to 90 (`src/layout.rs`, `Node::parse`). `split_size` rounds down, then keeps 1 to `size - 1`. `set_layout` sends the tree, and the server checks and keeps it (`src/server/session.rs:1663`).
-- `can_split` needs 24 columns and 5 rows, or 10 rows and 12 columns. So a split makes no pane under 12 columns by 5 rows, frame included. A terminal resize or `reconcile` can make smaller ones.
+- Each split has a `percent` from 10 to 90 (`src/layout.rs`, `Node::parse`). `split_size` rounds down, then keeps 1 to `size - 1` when the size is 2 or more. `set_layout` sends the tree, and the server checks and keeps it (`src/server/session.rs:1663`).
+- `can_split` needs 24 columns and 5 rows, or 10 rows and 12 columns. So a split makes no pane under 12 columns by 5 rows, frame included. A terminal resize, also one while a split waits for its answer, or `reconcile` can make smaller ones. That is so today and stays so; this spec limits only what a size key does.
 - `sync_sizes` sends `resize` for each usable pane whose size changed. `check_view` closes the older lines when the size of their pane changed.
-- `input_inner` gives a key to `view_key` before `Keys::next`, so open older lines take `Esc` first (`src/client/session.rs:415-426`).
 - A split that was asked has no answer yet while `pending` is set. The answer does not check the room again.
 
 ## Change
@@ -25,14 +24,15 @@
    - **Allowed:** for each pane in both parts, however deep: its new rectangle is at least 12 wide and 5 high, or in a direction where it is under this limit, it is not smaller than now.
 2. **`src/client/keys.rs`:** `prefix` + `r` without Ctrl, Alt or Shift gives `Action::Resize`.
 3. **Size mode, `Session`:** one new `bool`.
-   - `prefix` + `r` starts it. It does not start with one pane (`only one pane`), when zoomed (`zoomed`) or while `pending` is set (`split still open`). Older lines close when it starts.
-   - While it is on, each key goes to size mode **before** `view_key` and `Keys::next`. First the prefix: it ends the mode and is a prefix as usual. Then, without Ctrl or Alt: `l`/Left and `r`/Right move `border_of(focus, Right)` with `least` 2; `u`/Up and `d`/Down move `border_of(focus, Below)` with `least` 1.
-     `Esc` or `Enter` ends the mode. Every other key does nothing.
+   - `prefix` + `r` starts it. It does not start with one pane (`only one pane`), when zoomed (`zoomed`) or while `pending` is set (`split still open`). When it starts: typed keys that wait in the batch go out first, then `end_drag_if_needed_force(out, true)`, so that no program keeps a pressed button, then the older lines close. The wheel does nothing in this mode, so no older lines can open.
+   - While it is on, each key goes to size mode before `Keys::next`. First the prefix: it ends the mode and is a prefix as usual. Then, without a modifier: `l`/Left and `r`/Right move `border_of(focus, Right)` with `least` 2; `u`/Up and `d`/Down move `border_of(focus, Below)` with `least` 1.
+     `Esc` or `Enter` ends the mode. Every other key does nothing, also an arrow with Shift.
    - A step that moved: `hover` becomes `None`, then `check_view`, `sync_sizes`, `set_layout`, `dirty`, once each.
    - No split on this axis: `no border there`. No change possible: `no more room`.
    - A paste is dropped with `size mode: paste dropped`, after the keys that came before it in the batch are handled.
    - The mode also ends when a pane exits or is created, at a question, an end and a detach.
    - While it is on, the mouse changes no focus, and no mouse event reaches a program.
+   - A character typed before the prefix in the same batch goes out before the first `resize`.
 4. **`src/client/widget.rs`:** while the mode is on, the status row starts with `size: u d l r or arrows, Esc ends`, or with `size: udlr, Esc` if the row is too narrow. A notice follows if it fits. The last key text is not shown.
 5. **`README.md`:** the key table and one paragraph. One changelog line.
 
@@ -48,8 +48,8 @@
 
 `src/client/session.rs`
 5. `size_mode_moves_the_border`: a table with the eight keys: the border, one `set_layout`, one `resize` for each changed pane.
-6. `size_mode_keeps_all_keys`: letters, `Ctrl+C`, `Ctrl+L`, Tab, a paste: no `input`, no focus change, and the paste notice. After `Esc` the next letter is typed. In one batch: `prefix`, `r`, `r`, `Esc`, `a`: one step, then `a` is typed.
-7. `size_mode_comes_before_older_lines`: older lines are open, `prefix`, `r`: `scroll_close` goes out. `Esc`, then `a`: `a` is typed. In one batch and in separate ones.
+6. `size_mode_keeps_all_keys`: letters, `Ctrl+C`, `Ctrl+L`, Tab, Shift with an arrow, a paste: no `input`, no focus change, and the paste notice. After `Esc`, and after `Enter`, the next letter is typed. In one batch: `b`, `prefix`, `r`, `r`, `Esc`, `a`: `b` is typed, then one step, then `a` is typed. In one batch: `prefix`, `r`, a paste: nothing is typed.
+7. `size_mode_starts_clean`: older lines are open, `prefix`, `r`: `scroll_close` goes out at once; `Esc`, then `a`: `a` is typed. A program holds the left button, `prefix`, `r`: it gets one release; the real release, `Esc` and a later drag send nothing.
 8. `the_prefix_ends_size_mode`: prefix, then `x` asks its question; with the prefix set to `ctrl+r`, that key is the prefix and no step.
 9. `size_mode_ends_by_itself`: pane exit, new pane, question, detach: the next letter is no step.
 10. `size_mode_says_why_not`: one pane, zoomed, a waiting split, no border on this axis, no more room: the text; no message.
@@ -65,8 +65,8 @@
 
 ## Mutants (Claude, one at a time)
 
-M1 the farthest split → 1. M2 nearest percent in place of the first with `least` → 2. M3 the percent changes on a no → 2. M4 only the direct panes are checked → 3. M5 the limit stops growing → 3. M6 `r` with Ctrl → 4. M7 unknown key to the program → 6. M8 paste goes through → 6. M9 `view_key` first → 7. M10 resize letter before the prefix → 8.
-M11 the mode stays after an exit → 9; after a new pane → 9. M12 starts when zoomed → 10; during a split → 10. M13 the mouse changes the focus → 11. M14 `hover` kept after a step → 11. M15 text gone after 3 seconds → 12. M16 no short text → 12. M17 no `set_layout` → 5, 13.
+M1 the farthest split → 1. M2 nearest percent in place of the first with `least` → 2. M3 the percent changes on a no → 2. M4 only the direct panes are checked → 3. M5 the limit stops growing → 3. M6 `r` with Ctrl → 4. M7 unknown key to the program → 6. M8 paste goes through → 6. M9 the older lines stay open at the start → 7; the program keeps its button → 7. M10 resize letter before the prefix → 8.
+M11 the mode stays after an exit → 9; after a new pane → 9. M12 starts when zoomed → 10; during a split → 10. M13 the mouse changes the focus → 11. M14 `hover` kept after a step → 11. M15 text gone after 3 seconds → 12. M16 no short text → 12. M17 no `set_layout` → 5, 13. M18 Enter does nothing → 6. M19 the paste is looked at before the waiting keys → 6. M20 the typed character after the `resize` → 6.
 
 ## Files
 
@@ -100,7 +100,7 @@ must_not:
   - id: PK-N1
     text: A key, a paste or a mouse event in size mode reaches a program.
   - id: PK-N2
-    text: A key makes a pane smaller than 12 columns or 5 rows.
+    text: A size key makes a pane smaller than 12 columns or 5 rows.
 evidence:
   - id: PK-E1
     proves: [PK-M1, PK-N1, PK-N2]
@@ -117,5 +117,5 @@ interface:
 
 ## Known limits
 
-- A split keeps its size in whole percent, so a step is 2 or 3 columns, and more in a very wide terminal.
+- A split keeps its size in whole percent, so a step to the side is 1 to 3 columns in terminals up to 250 columns.
 - An outer border also changes the panes inside its two parts.
