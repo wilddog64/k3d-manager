@@ -1,6 +1,8 @@
 # t-rex v0.0.2 child B2c: copy mode keys as in vim, and Ctrl+C ends each mode
 
-**Status:** SPEC, 2026-12-24 (Claude); the two checks wait for the operator
+**Status:** SPEC, 2026-12-24 (Claude); at Luna as `trex-b2c-luna`
+**Intent approved:** operator, 2026-12-24
+**Approval words:** "yes" (to "Do you approve these four checks, so that Luna can build the new keys and the window reload in t-rex?", VK-E1, VK-E2, RL-E1, RL-E2)
 **Asked by:** operator, 2026-12-24, during the live check of copy: "can we use ctrl+c to cancel any pending mode (borrow from (n)vim)"; "v V has same behavior"; "type v and enter does not cancel the copy mode". "yes" to the four repairs for v0.0.2.
 **Parent:** [`t-rex-v0.0.2-panes.md`](t-rex-v0.0.2-panes.md), child B2, after part 2. The fourth repair (line ends) has its own spec: [bug](../bugs/2026-12-24-trex-narrower-pane-loses-line-ends.md).
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`, base `6aa16ee`

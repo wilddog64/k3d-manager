@@ -1,6 +1,8 @@
 # t-rex v0.0.2 child E1: reload the window with the prefix and R
 
-**Status:** SPEC, 2026-12-24 (Claude); the two checks wait for the operator
+**Status:** SPEC, 2026-12-24 (Claude); blind review, then Luna after B2c
+**Intent approved:** operator, 2026-12-24
+**Approval words:** "yes" (to "Do you approve these four checks, so that Luna can build the new keys and the window reload in t-rex?", VK-E1, VK-E2, RL-E1, RL-E2)
 **Asked by:** operator, 2026-12-24: "can we use ctrl+a r to auto reload t-rex so we don't have exit and come back"; "sure" (window reload in v0.0.2 with `R`, server reload in v0.0.3; `r` is taken by the size mode)
 **Parent:** [`t-rex-v0.0.2-panes.md`](t-rex-v0.0.2-panes.md)
 **Repo:** `wilddog64/t-rex` (private), branch `v0.0.2`, after [B2c](t-rex-v0.0.2-child-b2c-vim-keys.md) (both change `keys.rs` and `session.rs`)
