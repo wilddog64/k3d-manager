@@ -5,7 +5,7 @@
 - **t-rex v0.0.2:** `ac29e38` installed on the m4. Open live: prefix `R` to a newer version (RL-E2), `$` in a block (BE-E2). Next: cut lines in narrower panes (prototype, spec), mouse selection, A2d on 12-27, release. Open question: search `/` before the tab pages in v0.0.3?
 - **Opus 4.8** owns security-checks; split in `~/.local/share/agent-board/ROLES.md`. I owe a Grafana panel once it sends metric names, categories and a sample.
 - **Dates:** tw-stock live check with the friend Sun 12-27 17:00 PST; groom Sun 12-27; contract talk Mon 12-28 (operator); demo ends 12-31.
-- **For the groom:** split `web_console_sshd.bats` (11 min); the cause of the refused Copilot request; Dependabot #170, #175, #176; the P3 docs of 2026-12-24.
+- **For the groom:** compare `scripts/etc/agent/codex-model-prices.json` with the official price lists of all vendors (operator, 2026-12-24: "sure"); split `web_console_sshd.bats` (11 min); the cause of the refused Copilot request; Dependabot #170, #175, #176; the P3 docs of 2026-12-24.
 - **Tax engine:** waits for two answers of the operator (line numbers on Schedule 1; is line 27a empty), then the Neon review.
 
 ## Handoff — 2026-12-22 17:20 PST — zoom live, current folder with Luna (older)
