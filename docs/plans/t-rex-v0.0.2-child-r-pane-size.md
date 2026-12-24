@@ -10,4 +10,8 @@
 ## R3, auto save
 
 Opt-in, off by default. t-rex saves the layout after a change and loads it at the next start. It reuses the format and the safety rules of [`t-rex-v0.0.3-saved-layout.md`](t-rex-v0.0.3-saved-layout.md), which is parked and says "t-rex does not save on every change" (operator, 2026-12-21).
-The request of 2026-12-23 adds the opt-in to that answer. Open, for the operator: does auto save keep the panes, their sizes and folders (assumed), or also the last command as text, as answered on 2026-12-21?
+The request of 2026-12-23 adds the opt-in to that answer.
+**What it keeps:** "auto save keep probably whole t-rex envirnment including tab page" (operator, 2026-12-24).
+- So: each tab page with its name and order, the panes, their sizes and folders, the focus, and which pane is zoomed.
+- Programs end with the server, so they cannot be kept. Open, for the operator: does it also keep the last command of each pane, as text that is typed but not started (answered so on 2026-12-21)? A command can hold a password.
+- Proposed order (Claude): after the tab pages in v0.0.3, so that the file format holds pages from the start.
