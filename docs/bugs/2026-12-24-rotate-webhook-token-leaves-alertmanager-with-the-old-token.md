@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured 2026-12-24
 **Priority:** P2 (proposed; one command repairs it, but nothing reports the failure)
+**Triage:** next work after raptor is workable, not at the Sunday groom — operator, 2026-12-24 ("this is kind affect our daily monitoring system, I'd like to see it happen sooner than late. we can work on this after raptor reach workable state")
 **Introduced by:** pre-existing (`bin/rotate-webhook-token` is from v1.6.0; Alertmanager became a reader of the token later)
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown
