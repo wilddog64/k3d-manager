@@ -81,7 +81,7 @@ imports.
 <!-- generated:webhook-modules -->
 | Module | Lines | Responsibility | Intra-package imports |
 |--------|------:|----------------|-----------------------|
-| `webhook/agent.py` | 1329 | AI agent invocation and question policy for k3dm-webhook. | `bug_count`, `codex_egress`, `commands`, `config`, `log`, `policy`, `proc`, `redact`, `render`, `status`, `untrusted` |
+| `webhook/agent.py` | 1352 | AI agent invocation and question policy for k3dm-webhook. | `auth`, `bug_count`, `codex_egress`, `commands`, `config`, `log`, `policy`, `proc`, `redact`, `render`, `status`, `untrusted` |
 | `webhook/alert_intake.py` | 221 | Alert-to-bug-draft intake for the analyze job. | - |
 | `webhook/ask_docs.py` | 328 | Read-only Slack Q&A over a bounded, redacted documentation corpus. | `agent`, `bug_count`, `redact` |
 | `webhook/audit_vocab.py` | 67 | Fixed vocabularies for audit lines: free text never reaches the audit file. | - |

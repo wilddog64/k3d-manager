@@ -8,6 +8,7 @@ import stat
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 import sys
@@ -16,6 +17,12 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "scripts" / "lib"))
 
 from webhook import agent  # noqa: E402
+# Avoid the auth module's import-time Keychain lookup; the helper is stubbed in each test.
+from webhook import proc  # noqa: E402
+_real_spawn_capture = proc._spawn_capture_text
+proc._spawn_capture_text = lambda *_args, **_kwargs: (1, "", False)
+from webhook import auth  # noqa: E402
+proc._spawn_capture_text = _real_spawn_capture
 
 
 class WebhookAIFallbackTests(unittest.TestCase):
@@ -30,8 +37,15 @@ class WebhookAIFallbackTests(unittest.TestCase):
             os.environ.pop(key, None)
         os.environ["PATH"] = f"{self.bin_dir}:{self.old_env.get('PATH', '')}"
         os.environ["K3DM_AI_TOTAL_BUDGET_S"] = "30"
+        os.environ["K3DM_AI_BIN_ORDER"] = "agy,gemini"
         self.old_model = agent.GEMINI_MODEL
+        self.old_root = agent.REPO_ROOT
+        agent.REPO_ROOT = str(ROOT)
         agent.GEMINI_MODEL = "gemini-4-neon-medium"
+        self.key_patch = patch.object(auth, "_keychain_secret", return_value="TEST-GEMINI-KEY")
+        self.security_patch = patch.object(auth, "_spawn_capture_text", side_effect=AssertionError("real security call"))
+        self.key_patch.start()
+        self.security_patch.start()
         if not hasattr(agent, "_LOG"):
             agent._LOG = logging.getLogger("webhook.agent")
             agent._LOG.propagate = False
@@ -44,6 +58,9 @@ class WebhookAIFallbackTests(unittest.TestCase):
         os.environ.clear()
         os.environ.update(self.old_env)
         agent.GEMINI_MODEL = self.old_model
+        agent.REPO_ROOT = self.old_root
+        self.key_patch.stop()
+        self.security_patch.stop()
         agent._LOG.removeHandler(self.log_handler)
         self.log_handler.close()
         self.tmp.cleanup()
@@ -190,12 +207,86 @@ class WebhookAIFallbackTests(unittest.TestCase):
         self.assertEqual(self.call(), "OK")
         self.assertIn("--model\ngemini-4-neon-medium", agy_args.read_text())  # agent-audit: allow assert-removed Flash default replaced by Neon (spec change 4)
         self.assertIn("--skip-trust", gemini_args.read_text())
+        self.assertIn("--admin-policy", gemini_args.read_text())
         self.assertNotIn("--model", gemini_args.read_text())
 
         os.environ["K3DM_ANALYSIS_MODEL_GEMINI"] = "gemini-custom"
         gemini_args.unlink()
         self.assertEqual(self.call(), "OK")
         self.assertIn("--model\ngemini-custom", gemini_args.read_text())
+
+    def test_default_order_is_gemini_then_agy(self):
+        os.environ.pop("K3DM_AI_BIN_ORDER", None)
+        self.assertEqual([name for name, _ in agent._ai_candidates()], ["gemini", "agy"])
+
+    def test_gemini_key_uses_the_keychain_without_running_security_in_tests(self):
+        self.assertEqual(agent._gemini_key(), "TEST-GEMINI-KEY")
+        auth._spawn_capture_text.assert_not_called()
+        auth._keychain_secret.assert_called_once_with("k3dm-gemini-api-key")
+
+    def test_gemini_without_a_key_is_not_started(self):
+        os.environ["K3DM_AI_BIN_ORDER"] = "gemini,agy"
+        marker = self.bin_dir / "gemini-called"
+        self.fake("gemini", f'touch "{marker}"; echo NO; exit 0')
+        self.fake("agy", 'echo AGY-ANSWER; exit 0')
+        with patch.object(auth, "_keychain_secret", return_value=None):
+            result = self.call()
+        self.assertEqual(result, "AGY-ANSWER")
+        self.assertFalse(marker.exists())
+        self.assertIn("gemini: no-key", result.metadata["failures"])
+
+    def test_gemini_without_the_policy_file_is_not_started(self):
+        os.environ["K3DM_AI_BIN_ORDER"] = "gemini,agy"
+        marker = self.bin_dir / "gemini-called"
+        self.fake("gemini", f'touch "{marker}"; echo NO; exit 0')
+        self.fake("agy", 'echo AGY-ANSWER; exit 0')
+        original = agent.REPO_ROOT
+        agent.REPO_ROOT = str(self.bin_dir / "missing-repo")
+        try:
+            result = self.call()
+        finally:
+            agent.REPO_ROOT = original
+        self.assertEqual(result, "AGY-ANSWER")
+        self.assertIn("gemini: no-policy", result.metadata["failures"])
+        self.assertFalse(marker.exists())
+
+    def test_a_hanging_first_program_leaves_time_for_the_second(self):
+        self.fake("gemini", 'exec sleep 60')
+        self.fake("agy", 'sleep 10; echo AGY-ANSWER; exit 0')
+        os.environ["K3DM_AI_BIN_ORDER"] = "gemini,agy"
+        os.environ["K3DM_AI_TOTAL_BUDGET_S"] = "30"
+        started = __import__("time").monotonic()
+        result = self.call()
+        self.assertEqual(result, "AGY-ANSWER")
+        elapsed = __import__("time").monotonic() - started
+        self.assertLess(elapsed, 29)
+        self.assertGreaterEqual(result.metadata["failure_details"][0]["elapsed_s"], 17)
+        self.assertTrue(result.metadata["failure_details"][0]["timed_out"])
+
+    def test_an_answer_with_the_key_is_dropped(self):
+        os.environ["K3DM_AI_BIN_ORDER"] = "gemini,agy"
+        self.fake("gemini", 'printf "%s\\n" "$GEMINI_API_KEY"; exit 0')
+        self.fake("agy", 'echo AGY-CLEAN; exit 0')
+        result = self.call()
+        self.assertEqual(result, "AGY-CLEAN")
+        self.assertNotIn("TEST-GEMINI-KEY", str(result))
+        self.assertNotIn("TEST-GEMINI-KEY", json.dumps(result.metadata))
+        self.assertNotIn("TEST-GEMINI-KEY", self.log_output.getvalue())
+        self.assertIn("gemini: leaked-key", result.metadata["failures"])
+
+    def test_the_policy_file_denies_every_tool(self):
+        import tomllib
+        policy = ROOT / "scripts/etc/webhook/gemini-no-tools.toml"
+        data = tomllib.loads(policy.read_text())
+        self.assertEqual(data, {"rule": [{"toolName": "*", "decision": "deny", "priority": 999}]})
+
+    def test_lines_of_the_program_are_not_in_the_answer(self):
+        os.environ["K3DM_AI_BIN_ORDER"] = "agy"
+        self.fake("agy", "printf '%s\\n' 'Warning: terminal' '[STARTUP] cleanup skipped' PONG; exit 0")
+        self.assertEqual(self.call(), "PONG")
+        self.fake("agy", "printf '%s\\n' 'Warning: terminal' '[STARTUP] cleanup skipped'; exit 0")
+        result = self.call()
+        self.assertTrue(result.startswith("AI analysis unavailable — agy: no-output"))
 
 
 if __name__ == "__main__":
