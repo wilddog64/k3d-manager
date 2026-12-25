@@ -1,5 +1,10 @@
 # Review: spec "payment image has a HIGH CVE in spring-cloud-context", part A
 
+**Status:** review brief, 2026-12-25
+**Intent approval words:** "next review just go to fable/neo and send intents back to me. this does not need to ask approval" (operator, 2026-12-15, standing rule for reviews)
+**Intent approved:** operator, 2026-12-15
+**Type:** review only. Change no file.
+
 Read-only review. Change no file. You have not seen this spec before; do not trust its claims, check them.
 
 ## Task
