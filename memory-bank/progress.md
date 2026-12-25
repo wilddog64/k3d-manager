@@ -435,3 +435,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2026-12-24 19:35 — own CI (`raptor`, local repository, OOB) is the first priority now (operator); plan v0.0.1 waits for approval. t-rex B4 and v0.0.3 order after it.
 - 2026-12-24 19:46 — raptor (OOB): requests are created in raptor, GitHub gets a copy (operator "yes"); mock-up done; plan v0.0.1 rev 4 (five children) waits for approval; Hermes is v0.0.2.
 - 2026-12-24 19:55 — raptor plan and six goals approved by the operator; private repo created; project registered in `scripts/etc/projects.list` (518 tests, 36 bats green); child A spec written, Neon review next.
+- 2026-12-24 20:39 — raptor (OOB): children A (`c63b3d1`) and B1 (`283e5b6`) landed, offline tested (213 tests, deliberate errors all caught, Neon reviews answered); B2 (jobs) dispatched as `raptor-b2`; next B3 (`raptor run/show`), then the first real t-rex run.
