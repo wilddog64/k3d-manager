@@ -847,9 +847,9 @@ clean-tmp:
 	find /tmp -maxdepth 1 -name 'playwright-artifacts-*' -type d -exec rm -rf {} + 2>/dev/null || true
 	@echo "clean-tmp: done"
 
-## Rotate webhook bearer token now (updates Keychain + Cloudflare Worker secret + restarts webhook)
+## Rotate webhook bearer token across the Worker, Keychain, cluster Secret, and GitHub secret (RESYNC=1 repairs from Keychain)
 rotate-webhook-token:
-	bin/rotate-webhook-token
+	INFRA_CONTEXT="$(INFRA_CONTEXT)" GH_REPO="$(GH_REPO)" bin/rotate-webhook-token $(if $(filter 1,$(RESYNC)),--resync,)
 
 ## Install the 6-hour token rotation LaunchAgent (run once; safe to re-run)
 install-token-rotator:

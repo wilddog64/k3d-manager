@@ -1,4 +1,5 @@
 #!/usr/bin/env bats
+# shellcheck disable=SC2016
 
 SCRIPT="${BATS_TEST_DIRNAME}/../../../bin/k3dm-worker-setup"
 MAKEFILE="${BATS_TEST_DIRNAME}/../../../Makefile"
@@ -25,6 +26,14 @@ MAKEFILE="${BATS_TEST_DIRNAME}/../../../Makefile"
 @test "k3dm-worker-setup reports a hard failure when the smoke test is not accepted" {
   run grep -F -- '_error "Worker smoke test failed (HTTP ${_code:-000})' "${SCRIPT}"
   [ "${status}" -eq 0 ]
+}
+
+@test "worker setup renews an existing GitHub secret" {
+  run grep -F -- 'printf '\''%s'\'' "${_webhook_token}" | gh secret set K3DM_WEBHOOK_TOKEN --repo "${_REPO}"' "${SCRIPT}"
+  [ "${status}" -eq 0 ]
+
+  run grep -F -- 'if ! _github_secret_exists "K3DM_WEBHOOK_TOKEN"' "${SCRIPT}"
+  [ "${status}" -eq 1 ]
 }
 
 @test "make deploy-worker also smoke-tests the live Worker" {

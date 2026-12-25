@@ -155,9 +155,9 @@ Restart the tunnel separately if needed using the launchd hint printed by the ta
 
 ### `com.k3d-manager.webhook-token-rotate`
 - **Trigger:** `StartInterval=21600` (every 6 hours)
-- **Action:** Pushes a new token to the Cloudflare Worker and local Keychain, then restarts the webhook. It does not update the `cicd/k3dm-webhook-token` Secret, the `K3DM_WEBHOOK_TOKEN` GitHub secret, or the relay copy re-uploaded by `deploy-worker.yml`; those consumers would retain the old token. Machine setup therefore does not install this agent.
+- **Action:** The timer is not installed. Manual rotation with `make rotate-webhook-token` updates the Cloudflare Worker, local Keychain, `cicd/k3dm-webhook-token` cluster Secret, and `K3DM_WEBHOOK_TOKEN` GitHub secret, then checks the public webhook and the cluster copy. Use `make rotate-webhook-token RESYNC=1` to repair all readers from the Keychain token after a partial failure. Machine setup does not install this agent.
 - **Template:** `scripts/etc/launchd/com.k3d-manager.webhook-token-rotate.plist.tmpl`
-- **Install:** `make install-token-rotator` (manual only; do not enable while the hub token consumers remain unsynchronized)
+- **Install:** `make install-token-rotator` (manual only; leave uninstalled)
 
 ### `com.k3d-manager.cleanup`
 - **Trigger:** `StartCalendarInterval` (daily at 03:00)

@@ -77,17 +77,13 @@ _ensure_secret "SLACK_SIGNING_SECRET" "k3dm-slack-signing-secret" \
   "Get from: api.slack.com/apps → your app → Basic Information → Signing Secret" \
   "${_rotate}"
 
-# K3DM_WEBHOOK_TOKEN is managed by bin/k3dm-webhook-setup (Keychain: k3dm-webhook-token)
+# Keep the GitHub copy synchronized from the Keychain on every setup.
 _webhook_token="$(_keychain_get "k3dm-webhook-token")"
 if [[ -z "${_webhook_token}" ]]; then
   _error "WEBHOOK_TOKEN not found in Keychain — run: bin/k3dm-webhook-setup first"
 fi
-if ! _github_secret_exists "K3DM_WEBHOOK_TOKEN" || [[ "${_rotate}" == "true" ]]; then
-  printf '%s' "${_webhook_token}" | gh secret set K3DM_WEBHOOK_TOKEN --repo "${_REPO}"
-  _info "GitHub secret updated: K3DM_WEBHOOK_TOKEN"
-else
-  _info "K3DM_WEBHOOK_TOKEN: already set ✓"
-fi
+printf '%s' "${_webhook_token}" | gh secret set K3DM_WEBHOOK_TOKEN --repo "${_REPO}"
+_info "GitHub secret updated: K3DM_WEBHOOK_TOKEN"
 
 echo ""
 _info "Deploying Cloudflare Worker..."
