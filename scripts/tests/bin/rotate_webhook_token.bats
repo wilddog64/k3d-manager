@@ -270,3 +270,13 @@ STUB
   [ "${status}" -eq 0 ]
   [ "$(cat "${GH_FILE}")" = old-webhook-token ]
 }
+
+@test "worker setup without a webhook token changes nothing" {
+  printf 'signing-secret-sentinel' >"${SECURITY_STORE}.k3dm-slack-signing-secret.k3dm"
+  printf 'old-secret' >"${GH_FILE}"
+  rm -f "${SECURITY_STORE}.k3dm-webhook-token.k3dm"
+  run "${ROOT}/bin/k3dm-worker-setup" </dev/null
+  [ "${status}" -eq 1 ]
+  [[ "${output}" == *'WEBHOOK_TOKEN not found in Keychain'* ]]
+  [ "$(cat "${GH_FILE}")" = old-secret ] && [ ! -e "${TOKEN_FILE}" ]
+}
