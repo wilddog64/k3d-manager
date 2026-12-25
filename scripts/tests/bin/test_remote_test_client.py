@@ -64,7 +64,7 @@ for step, value in plan["steps"]:
         child = subprocess.Popen(["/bin/sleep", "60"])
         log(child=child.pid)
     elif step == "exit":
-        sys.exit(value)
+        os._exit(value)  # At once: the client waits only a short time after the last line.
 '''
 
 SAMPLE = '''import os, time
@@ -149,7 +149,8 @@ class World:
                     if key != "K3DM_LAND" and not key.startswith(("GIT_", "PYTEST_"))}
         self.env.update(HOME=str(self.home), TMPDIR=str(self.tmp), PATH="{}:{}".format(self.bin, os.environ["PATH"]),
                         PYTHONUSERBASE=site.getuserbase(), LOCAL_RUNS=str(self.runs))
-        self.settings(REMOTE_TEST_ACCEPT_SECS=2)
+        # Long: on a busy machine the stand-in starts slowly. Only a test about silence makes it short.
+        self.settings(REMOTE_TEST_ACCEPT_SECS=30)
         self.plan([])
         assert shutil.which("ssh", path=self.env["PATH"]) == str(ssh)
 
@@ -161,7 +162,7 @@ class World:
         identity.setdefault("names", [str(self.key)])
         (self.bin / "plan.json").write_text(json.dumps({"steps": steps, "identity": identity}))
 
-    def command(self, *arguments, grace=None, seconds=30, identity=5):
+    def command(self, *arguments, grace=None, seconds=30, identity=30):
         arguments = [str(argument) for argument in arguments or ("--", TEST)]
         if grace is None:
             return [str(self.repo / "bin/k3dm-remote-test")] + arguments
@@ -226,6 +227,7 @@ def test_nothing_is_sent_before_accepted(world):
     assert world.run().returncode == 0
     assert world.logged("peek") == [0] and world.logged("read")[0] > 100
     world.reset()
+    world.settings(REMOTE_TEST_ACCEPT_SECS=4)
     for steps in ([["read", None], ["exit", 1]], [REFUSED, ["read", None], ["exit", 75]]):
         world.plan(steps)
         world.run(grace=1)
@@ -244,11 +246,11 @@ def test_ssh_arguments(world):
 
 
 @pytest.mark.parametrize("identity", [
-    {"rc": 1}, {"sleep": 20}, {"names": []}, {"names": ["~/.ssh/id_other"]},
+    {"rc": 1}, {"sleep": 60}, {"names": []}, {"names": ["~/.ssh/id_other"]},
     {"names": ["~/.ssh/k3dm_remote_test", "~/.ssh/id_other"]}])
 def test_identity_gate(world, identity):
     world.plan([ACCEPTED, ["read", None], final(), ["exit", 0]], **identity)
-    result = world.run(grace=1, identity=0.5 if "sleep" in identity else 5)
+    result = world.run(grace=1, identity=4 if "sleep" in identity else 30)
     assert (result.returncode, summary(result)) == (0, ("m4", "passed", "ssh_identity"))
     assert world.logged("argv") and not world.connections() and len(world.local_runs()) == 1
     assert all(gone(pid) for pid in world.logged("helper"))
@@ -281,11 +283,13 @@ def test_the_python_with_pytest(world):
 @pytest.mark.parametrize("steps,reason", [
     ([REFUSED, ["exit", 75]], "refused_busy"),
     ([["exit", 255]], "unreachable"),
-    ([["sleep", 30]], "unreachable"),
+    ([["sleep", 60]], "unreachable"),
     ([["err", "command not found\n"], ["exit", 1]], "m2_error"),
     ([final(sha="b" * 64, count="7"), ["exit", 0]], "m2_error"),
 ])
 def test_local_when_the_m2_cannot(world, steps, reason):
+    if steps[0][0] == "sleep":
+        world.settings(REMOTE_TEST_ACCEPT_SECS=4)
     world.plan(steps)
     result = world.run(grace=1)
     assert (result.returncode, summary(result)) == (0, ("m4", "passed", reason))
@@ -295,7 +299,7 @@ def test_local_when_the_m2_cannot(world, steps, reason):
 
 @pytest.mark.parametrize("steps,reason", [
     ([["exit", 255]], "lost"),
-    ([["sleep", 30]], "lost"),
+    ([["sleep", 60]], "lost"),
     ([["err", final()[1][:-1]], ["exit", 0]], "lost"),
     ([final("error", 70, "stopped"), ["exit", 70]], "lost"),
     ([final("error", 70, "docker_failed"), ["exit", 70]], "m2_docker_failed"),
@@ -303,7 +307,7 @@ def test_local_when_the_m2_cannot(world, steps, reason):
 def test_lost_job_runs_once_more(world, steps, reason):
     world.plan([ACCEPTED, ["read", None]] + steps)
     for env, status, code in (({}, "passed", 0), ({"LOCAL_FAIL": "1"}, "failed", 1)):
-        result = world.run(grace=1, seconds=1, env=env)
+        result = world.run(grace=5, seconds=1 if steps[0][0] == "sleep" else 30, env=env)
         assert (result.returncode, summary(result)) == (code, ("m2,m4", status, reason))
         assert len(world.connections()) == 1 and len(world.local_runs()) == 1
         world.reset()
