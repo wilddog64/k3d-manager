@@ -12,9 +12,9 @@
       "at": "2026-12-25T05:26:59Z"
     },
     "shopping-cart-order": {
-      "digest": "sha256:049e6374c7180c8d8eea126888a235ef1a7ab97187a87d09379d6f6fb5feaa04",
+      "digest": "sha256:f82bb89196bad907e7a4cc4fd9ecfa9fcaa62506cac8ff009b23fcdf30c1fab8",
       "base": "sha256:61e19711c8e3a9f244b274d449d7f21327c6a861cb52ee35336667dd62725fb1",
-      "at": "2026-12-11T18:47:28Z"
+      "at": "2026-12-25T18:45:35Z"
     },
     "shopping-cart-product-catalog": {
       "digest": "sha256:1e8ef1e36712242cb6e16b52a5f5bf63ef207bc08edca32cfb30837e1059d77c",
