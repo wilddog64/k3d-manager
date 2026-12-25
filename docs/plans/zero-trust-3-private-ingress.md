@@ -24,6 +24,7 @@ Each page gets a name of its own, not the name of the Mac and a port: `argocd.<t
 
 - The name stays when the hub moves to another machine. Links, bookmarks and sign-in redirects do not change again.
 - The rule is for one page (`svc:argocd`), not for a whole Mac.
+- Order that works: make the Service in the console, set the rule, offer it on the host, approve. A host that offers it before it exists does not show up.
 - raptor gets its name first and proves the way. ArgoCD follows only when that works, with the block for the KGI computer tested.
 - The M5 has a tag and version 1.104.7, and no serve setup today (read-only look, 2026-12-25). A Service needs a tagged host and 1.86.0 or later.
 
@@ -47,8 +48,8 @@ One page at a time: open the tailnet address, move readers and links, test, then
 2. That ArgoCD and Grafana work behind it, with the sign-in through Keycloak and its redirect.
 3. What reads the public names from outside the tailnet: the Cloudflare Worker, GitHub, the Hostinger cluster, cloud sessions.
 4. The way in when Tailscale is down: directly on the m5. It is tested, not assumed.
-5. That the Tailscale plan has Services, and enough of them: the documents do not say it.
-6. If the M5 itself, and pods on it, reach a Service that the M5 offers: the documents do not say it. Smoke tests on the hub read these pages.
+5. That the Tailscale plan has Services: **proven** with raptor, 2026-12-25. If there is a limit on their number is open.
+6. A Mac reaches a Service that it offers itself: **proven** on the M4, 2026-12-25. But the M5 does not look up tailnet names: Tailscale DNS is off there on purpose (`docs/howto/tailscale-break-glass.md`), so the hub does not find `argocd.<tailnet>.ts.net` by name; by address it works. The checks that run on the hub need a direct way to the page, or the address. Decide this before the first page moves. Pods on the hub are not tried.
 7. The tailnet rules: only the operator's devices reach these ports; the KGI computer does not.
 
 ## Decisions
