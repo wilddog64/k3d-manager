@@ -7,3 +7,28 @@ On the M2, build the pinned test image with `make remote-test-image`, then insta
 `make remote-test-off` disables new work. `make remote-test-off STOP=1` also stops the current job. `make remote-test-on` removes both switches. Jobs are refused while the Mac is on battery, free memory is below 25%, the E2E runner lock exists, Docker is unavailable, the pinned image is missing or mismatched, or another job holds the lock. The job runs in a sealed container with no network or host mounts, as user 10001, with a read-only root and bounded CPU, memory, process, input, output, and time limits.
 
 The M2 does not unpack or inspect submitted jobs; the container validates the bundle and patch, then runs only the listed pytest files.
+
+## On the M4: run test files
+
+    make remote-test FILES="scripts/tests/bin/test_a.py scripts/tests/bin/test_b.py" [REF=<commit>] [PATCH=<file>] [LOCAL=1]
+
+The job is the commit (`HEAD` without `REF`) plus the patch. Changes that are not committed are not in it; put them in a patch: `git diff > change.diff`. Only Python test files below `scripts/tests` are accepted, at most 50. `LOCAL=1` runs them on the M4.
+
+The last line says what happened, and the exit code is 0 only for `passed`:
+
+    remote-test: where=<m2|m4|m2,m4> status=<passed|failed|timeout|truncated|error> commit=<id> patch=<sha256|none> reason=<word>
+
+`where=m2,m4` means that the M2 had accepted the job but lost it, and the M4 ran it once more.
+
+| Reason | Meaning |
+|---|---|
+| `ok`, `exit_nonzero`, `entry_rejected`, `timeout`, `output_truncated` | the result of the M2 |
+| `local`, `local_only` | you asked for the M4; or a file is in `scripts/etc/remote-test/local-only.list` |
+| `no_key`, `ssh_identity` | the key is missing; or `ssh` would offer another key too. No connection was made |
+| `unreachable`, `m2_error`, `refused_<why>` | the M2 did not answer, answered something else, or refused (`battery`, `memory`, `busy`, `off`, ...); the tests ran on the M4 |
+| `lost`, `m2_docker_failed` | the job stopped on the M2; the tests ran once more on the M4 |
+| `nonce_mismatch`, `input_mismatch`, `bad_result`, `input_too_large` | the answer does not belong to this job or is not valid. Never a pass, and no second run |
+
+Settings, all optional, in `~/.config/k3d-manager/remote-test.env`: `REMOTE_TEST_KEY` (`~/.ssh/k3dm_remote_test`), `REMOTE_TEST_HOST` (`m2jump`), `REMOTE_TEST_ACCEPT_SECS` (10), `REMOTE_TEST_TIMEOUT` (900). For `ssh_identity`, add a `Host` alias with this one `IdentityFile` to the ssh config and name it in `REMOTE_TEST_HOST`.
+
+A remote result never replaces the test run of `land`. During a landing the command refuses to run.

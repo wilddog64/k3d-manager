@@ -4,7 +4,10 @@
 .DEFAULT_GOAL := help
 
 .PHONY: lint-python component-inventory component-inventory-push docs-regen docs-check
-.PHONY: remote-test-image remote-test-key-install remote-test-off remote-test-on
+.PHONY: remote-test remote-test-image remote-test-key-install remote-test-off remote-test-on
+
+remote-test: ## Run Python test files on the M2, or here if it cannot (FILES="..." [REF=] [PATCH=] [LOCAL=1])
+	@set -f; /usr/bin/python3 -I bin/k3dm-remote-test $${REF:+"--ref=$$REF"} $${PATCH:+"--patch=$$PATCH"} $${LOCAL:+--local} -- $$FILES
 
 remote-test-image: ## Build the sealed remote test image on the M2
 	@/usr/bin/python3 -I bin/k3dm-remote-test-host image-build
@@ -2556,6 +2559,7 @@ help:
 	@echo "    make find-similar-docs Q=\"...\" [K=5]  Find prior art by similarity (advisory)"
 	@echo "    make test-all      Run every offline suite (BATS dispatcher + bin BATS + Python; PARALLEL=1 [JOBS=N])"
 	@echo "    make test-bin      Run the BATS suites under scripts/tests/bin"
+	@echo "    make remote-test FILES=\"...\" [REF=<commit>] [PATCH=<file>] [LOCAL=1]  Run Python test files on the M2, or here"
 	@echo "    make remote-test-image  Build the sealed remote test image on the M2"
 	@echo "    make remote-test-key-install PUB=<file> [REPO=<path>] [FROM=<address>]  Install its restricted key"
 	@echo "    make remote-test-off [STOP=1]  Disable the runner; optionally stop a running job"

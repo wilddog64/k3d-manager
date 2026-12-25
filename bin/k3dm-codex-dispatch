@@ -1725,6 +1725,7 @@ _dispatch_land() {
     "K3DM_REPO_ROOT=$task" "K3DM_JOB_DIR=$run/state/jobs" "K3DM_RUN_DIR=$run/state/run"
     "K3DM_STATE_DIR=$run/state/state" "K3DM_LOG_DIR=$run/state/logs" "K3DM_TMP_ROOT=$run/state/tmp"
     "K3DM_PORT_CACHE_DIR=$run/state/port-cache" "TMPDIR=$run/state/tmp"
+    "K3DM_LAND=1"
   )
   local validation="$run/land-test.log" attempt=0 existing
   if (( no_test )); then
