@@ -167,10 +167,13 @@ def test_analysis_child_env_has_no_secrets(env_paths, monkeypatch, tmp_path):
     assert str(bin_dir) in child['PATH']
     assert 'KUBECONFIG' not in child and 'CODEX_HOME' not in child
     assert child['TERM'] == 'xterm-256color'
+    assert child['GEMINI_API_KEY'] == 'KEYCHAIN-ONLY-KEY'
+    assert [key for key in child if agent._AGENT_ENV_SECRET.search(key)] == ['GEMINI_API_KEY']
 
 
 def test_only_gemini_gets_the_gemini_key(env_paths, monkeypatch, tmp_path):
-    _, _ = env_paths
+    monkeypatch.delenv('K3DM_GEMINI_BIN', raising=False)
+    monkeypatch.delenv('K3DM_ANALYSIS_MODEL_GEMINI', raising=False)
     repo = Path(agent.REPO_ROOT)
     policy = repo / 'scripts' / 'etc' / 'webhook' / 'gemini-no-tools.toml'
     policy.parent.mkdir(parents=True)
@@ -200,7 +203,7 @@ def test_only_gemini_gets_the_gemini_key(env_paths, monkeypatch, tmp_path):
     gemini_args = (tmp_path / 'gemini-args').read_text()
     agy_args = (tmp_path / 'agy-args').read_text()
     assert 'KEYCHAIN-ONLY-KEY' not in gemini_args + agy_args
-    assert '--admin-policy' in gemini_args
+    assert f'--admin-policy\n{policy}\n' in gemini_args  # agent-audit: allow assert-removed the path is checked too, not only the flag
 
 
 def test_a_pinned_program_gets_no_key(env_paths, monkeypatch, tmp_path):

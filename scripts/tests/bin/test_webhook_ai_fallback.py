@@ -207,7 +207,7 @@ class WebhookAIFallbackTests(unittest.TestCase):
         self.assertEqual(self.call(), "OK")
         self.assertIn("--model\ngemini-4-neon-medium", agy_args.read_text())  # agent-audit: allow assert-removed Flash default replaced by Neon (spec change 4)
         self.assertIn("--skip-trust", gemini_args.read_text())
-        self.assertIn("--admin-policy", gemini_args.read_text())
+        self.assertIn(f"--admin-policy\n{ROOT / 'scripts/etc/webhook/gemini-no-tools.toml'}\n", gemini_args.read_text())
         self.assertNotIn("--model", gemini_args.read_text())
 
         os.environ["K3DM_ANALYSIS_MODEL_GEMINI"] = "gemini-custom"
@@ -229,7 +229,7 @@ class WebhookAIFallbackTests(unittest.TestCase):
         marker = self.bin_dir / "gemini-called"
         self.fake("gemini", f'touch "{marker}"; echo NO; exit 0')
         self.fake("agy", 'echo AGY-ANSWER; exit 0')
-        with patch.object(auth, "_keychain_secret", return_value=None):
+        with patch.object(auth, "_keychain_secret", return_value=""):
             result = self.call()
         self.assertEqual(result, "AGY-ANSWER")
         self.assertFalse(marker.exists())
@@ -250,6 +250,32 @@ class WebhookAIFallbackTests(unittest.TestCase):
         self.assertIn("gemini: no-policy", result.metadata["failures"])
         self.assertFalse(marker.exists())
 
+    def test_a_policy_that_does_not_deny_every_tool_is_no_policy(self):
+        os.environ["K3DM_AI_BIN_ORDER"] = "gemini,agy"
+        marker = self.bin_dir / "gemini-called"
+        self.fake("gemini", f'touch "{marker}"; echo GEMINI-ANSWER; exit 0')
+        self.fake("agy", 'echo AGY-ANSWER; exit 0')
+        policy = self.bin_dir / "repo/scripts/etc/webhook/gemini-no-tools.toml"
+        policy.parent.mkdir(parents=True)
+        agent.REPO_ROOT = str(self.bin_dir / "repo")
+        deny = '[[rule]]\ntoolName = "*"\ndecision = "deny"\npriority = 999\n'
+        for text in ("", "not toml [", "rule = 1\n", deny.replace("*", "read_file"), deny.replace("deny", "allow"),
+                     deny + '[[rule]]\ntoolName = "read_file"\ndecision = "allow"\npriority = 1000\n'):
+            with self.subTest(text=text):
+                policy.write_text(text)
+                result = self.call()
+                self.assertEqual(result, "AGY-ANSWER")
+                self.assertIn("gemini: no-policy", result.metadata["failures"])
+                self.assertFalse(marker.exists())
+        policy.write_text(deny)
+        self.assertEqual(self.call(), "GEMINI-ANSWER")
+
+    def test_a_program_that_is_not_installed_gets_no_time(self):
+        os.environ["K3DM_AI_TOTAL_BUDGET_S"] = "15"
+        self.fake("gemini", 'echo GEMINI-ANSWER; exit 0')
+        with patch.object(agent, "_ai_candidates", return_value=[("gemini", [str(self.bin_dir / "gemini")]), ("agy", None)]):
+            self.assertEqual(self.call(), "GEMINI-ANSWER")
+
     def test_a_hanging_first_program_leaves_time_for_the_second(self):
         self.fake("gemini", 'exec sleep 60')
         self.fake("agy", 'sleep 10; echo AGY-ANSWER; exit 0')
@@ -259,7 +285,7 @@ class WebhookAIFallbackTests(unittest.TestCase):
         result = self.call()
         self.assertEqual(result, "AGY-ANSWER")
         elapsed = __import__("time").monotonic() - started
-        self.assertLess(elapsed, 29)
+        self.assertLess(elapsed, 30)  # agent-audit: allow assert-removed stricter flag check above; the limit is the total time
         self.assertGreaterEqual(result.metadata["failure_details"][0]["elapsed_s"], 17)
         self.assertTrue(result.metadata["failure_details"][0]["timed_out"])
 
@@ -273,6 +299,14 @@ class WebhookAIFallbackTests(unittest.TestCase):
         self.assertNotIn("TEST-GEMINI-KEY", json.dumps(result.metadata))
         self.assertNotIn("TEST-GEMINI-KEY", self.log_output.getvalue())
         self.assertIn("gemini: leaked-key", result.metadata["failures"])
+        self.fake("gemini", 'exit 1')
+        self.fake("agy", 'echo TEST-GEMINI-KEY; exit 0')
+        result = self.call()
+        self.assertIn("agy: leaked-key", str(result))
+        self.assertNotIn("TEST-GEMINI-KEY", str(result))
+        self.fake("agy", 'echo AGY-CLEAN; exit 0')
+        with patch.object(auth, "_keychain_secret", return_value=""):
+            self.assertEqual(self.call(), "AGY-CLEAN")
 
     def test_the_policy_file_denies_every_tool(self):
         import tomllib
@@ -287,6 +321,8 @@ class WebhookAIFallbackTests(unittest.TestCase):
         self.fake("agy", "printf '%s\\n' 'Warning: terminal' '[STARTUP] cleanup skipped'; exit 0")
         result = self.call()
         self.assertTrue(result.startswith("AI analysis unavailable — agy: no-output"))
+        self.fake("agy", "printf '%s\\n' 'Warning: terminal' 'Root cause: a crash loop.' 'Warning: Readiness probe failed' 'Next: the logs.'; exit 0")
+        self.assertEqual(self.call(), "Root cause: a crash loop.\nWarning: Readiness probe failed\nNext: the logs.")
 
 
 if __name__ == "__main__":

@@ -587,6 +587,17 @@ def _gemini_key():
     return _keychain_secret("k3dm-gemini-api-key")
 
 
+def _denies_every_tool(policy):
+    """True if the policy file can be read, denies every tool and allows none."""
+    import tomllib
+    try:
+        rules = tomllib.loads(policy.read_text(encoding="utf-8")).get("rule")
+        decisions = [(rule.get("toolName"), rule.get("decision")) for rule in rules]
+    except (OSError, ValueError, TypeError, AttributeError):
+        return False
+    return ("*", "deny") in decisions and all(decision == "deny" for _, decision in decisions)
+
+
 def _call_gemini(prompt):
     """Run the first available AI CLI candidate and return its answer text."""
     import tempfile, time
@@ -641,12 +652,12 @@ def _call_gemini(prompt):
                 record_failure(name, "no-key")
                 continue
             policy = Path(REPO_ROOT) / "scripts" / "etc" / "webhook" / "gemini-no-tools.toml"
-            if not policy.is_file():
+            if not _denies_every_tool(policy):
                 record_failure(name, "no-policy")
                 continue
             argv = argv + ["--admin-policy", str(policy)]
         remaining = total_budget - (time.monotonic() - started)
-        attempt_budget = remaining * 0.6 if index < len(candidates) - 1 else remaining
+        attempt_budget = remaining * 0.6 if any(later for _, later in candidates[index + 1:]) else remaining
         if attempt_budget < 10:
             record_failure(name, "budget-exhausted")
             continue
@@ -687,7 +698,7 @@ def _call_gemini(prompt):
                 except ChildProcessError:
                     exit_code = 0
                     break
-                time.sleep(0.5)
+                time.sleep(min(0.5, max(0.0, deadline - time.monotonic())))
             raw = Path(tmp_path).read_text(errors="replace").strip()
         except Exception as exc:
             record_failure(name, type(exc).__name__, elapsed_s=round(time.monotonic() - attempt_started, 3))
@@ -706,7 +717,7 @@ def _call_gemini(prompt):
         if reason:
             record_failure(name, reason, elapsed_s=elapsed, exit_code=exit_code)
             continue
-        raw = re.sub(r'(?m)^(?:Warning:|\[STARTUP\] ).*\n?', '', raw).strip()
+        raw = re.sub(r'\A(?:(?:Warning:|\[STARTUP\] )[^\n]*(?:\n|\Z))+', '', raw).strip()
         if not raw:
             record_failure(name, "no-output", elapsed_s=elapsed, exit_code=exit_code)
             continue
