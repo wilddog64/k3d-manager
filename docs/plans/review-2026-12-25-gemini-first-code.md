@@ -14,3 +14,7 @@ Answer with READY or NOT READY, then at most eight findings, most severe first, 
 4. A filter that removes a part of a real answer.
 5. Another caller of `_call_gemini` or `_ai_candidates` that now behaves differently in a way that the plan does not name.
 6. A test that depends on the folder, the Keychain or the order of the tests, or that would stay green if the behaviour in its name was lost.
+
+## Files
+
+- `scripts/lib/webhook/agent.py`, `scripts/tests/bin/test_webhook_ai_fallback.py`, `scripts/tests/bin/test_webhook_agent_env.py` (read only)

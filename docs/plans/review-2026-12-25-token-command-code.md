@@ -13,3 +13,7 @@ Answer with READY or NOT READY, then at most eight findings, most severe first, 
 3. A step that behaves differently on the real Mac than with the stubs: bash 3.2 or 5, `set -e` with functions in conditions, BSD tools, `gh --json` output, `kubectl` with a pipe.
 4. Something that is written before every place was found reachable, or in the current kubectl context.
 5. A test that would stay green if the behaviour in its name was lost.
+
+## Files
+
+- `bin/rotate-webhook-token`, `bin/k3dm-webhook-setup`, `bin/k3dm-worker-setup`, `scripts/tests/bin/rotate_webhook_token.bats` (read only)
