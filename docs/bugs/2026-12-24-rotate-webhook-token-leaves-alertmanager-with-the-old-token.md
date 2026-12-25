@@ -6,7 +6,7 @@
 **Introduced by:** pre-existing (`bin/rotate-webhook-token` is from v1.6.0; Alertmanager became a reader of the token later)
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown
-**Waiting on:** operator — the repair command on the hub, since 2026-12-24
+**Waiting on:** spec — since 2026-12-24 (repaired by hand on the hub; the script still has the fault)
 **Prior art:** `docs/bugs/2026-12-23-rotate-webhook-token-says-missing-when-keychain-is-locked.md` (exact read) — same script, another fault; `docs/plans/v1.18.0-webhook-token-secret-dr.md` — made the function that copies the token into the cluster
 
 ## What happened
@@ -23,6 +23,8 @@ Read-only look at the hub (`m5-air`), 2026-12-24 20:50 PST:
 
 In a session with the login Keychain unlocked: `./scripts/k3d-manager argocd_sync_webhook_token_secret cicd`. Then the next `analyze` line in the webhook log must show 202.
 
+**Done by the operator, 2026-12-24 21:19 PST.** Secret written 05:19:06Z; last 401 at 05:19:26Z; `analyze` 202 and `cve-remediate` 200 at 05:19:40Z; the diagnosis was in Slack at 21:19:56 PST. The GitHub secret `K3DM_WEBHOOK_TOKEN` is still the old one.
+
 ## Fix (sketch)
 
 1. `bin/rotate-webhook-token` renews every reader of the token: Worker, Keychain, cluster Secret, GitHub secret. It names each one, and it ends with an error if one failed.
@@ -32,4 +34,4 @@ In a session with the login Keychain unlocked: `./scripts/k3d-manager argocd_syn
 
 ## Seen beside it
 
-`AI analysis unavailable — agy: unknown-model; gemini: exit 41` in Slack, 2026-12-23 13:30 PST, one time in the log since 2026-12-18. The model name is right (`gemini-4-neon-medium`; it works on the M4 with agy 1.6.4), the hub has agy 1.6.3. The cause is not known: no analysis has run since, because of the bug above. `docs/bugs/2026-12-01-webhook-ai-analysis-defaults-to-withdrawn-flash-model.md` is the earlier case with the same text. Look at the first analysis after the repair.
+`AI analysis unavailable — agy: unknown-model; gemini: exit 41` in Slack, 2026-12-23 13:30 PST, one time in the log since 2026-12-18. The model name is right (`gemini-4-neon-medium`; it works on the M4 with agy 1.6.4), the hub has agy 1.6.3. The cause is not known. The first analysis after the repair (2026-12-24 21:19 PST) worked with the same model name, so the fault was a passing one. `docs/bugs/2026-12-01-webhook-ai-analysis-defaults-to-withdrawn-flash-model.md` is the earlier case with the same text.
