@@ -35,3 +35,11 @@ The renderer also refuses success when an Alertmanager CR names a missing `confi
 | A warning is firing but no notification is queued | The generated route tree has no `severity = warning` child route | Reapply the observability template and inspect the generated Secret |
 | The generated tree has a null root and no children | The generated Secret is stale or was generated from the operator fallback | Restore the referenced config Secret, re-render, and verify the generated route tree |
 | Alertmanager shows notification attempts but no message arrived | SMTP logs, recipient address, and provider delivery status | Fix the SMTP or recipient-side failure; configuration alone cannot prove receipt |
+
+## When the webhook refuses Alertmanager
+
+`AlertWebhookDeliveryFailing` fires by e-mail when webhook delivery failures continue for 15
+minutes. Diagnosis in Slack and CVE repair are unavailable while the webhook refuses or does not
+answer. On the hub, first check `~/Library/Logs/k3dm-webhook.log`; a 401 means Alertmanager has an
+old token. For a 401, run `make rotate-webhook-token RESYNC=1`. This alert arrives by e-mail
+because the webhook is the broken part.
