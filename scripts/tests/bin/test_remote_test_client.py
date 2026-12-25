@@ -8,6 +8,7 @@ import signal
 import site
 import subprocess
 import sys
+import tarfile
 import time
 from pathlib import Path
 from types import SimpleNamespace
@@ -29,6 +30,8 @@ def log(**what):
 plan = json.load(open(os.path.join(here, "plan.json")))
 log(argv=sys.argv[1:], pid=os.getpid())
 if sys.argv[1] == "-G":
+    if plan["identity"].get("sleep"):
+        log(helper=subprocess.Popen(["/bin/sleep", "60"]).pid)
     time.sleep(plan["identity"].get("sleep", 0))
     print("user somebody")
     for name in plan["identity"]["names"]:
@@ -51,7 +54,8 @@ for step, value in plan["steps"]:
             if not data:
                 break
             got += data
-        log(read=len(got), sha=hashlib.sha256(got).hexdigest())
+        log(read=len(got))
+        open(os.path.join(here, "package"), "wb").write(got)
     elif step == "sleep":
         log(sleep=value)
         time.sleep(value)
@@ -209,6 +213,11 @@ def test_remote_pass(world):
     assert result.stdout.startswith("1 passed\n")
     assert "commit={} patch=none".format(world.commit) in result.stdout
     assert len(world.connections()) == 1 and world.logged("read")[0] > 100
+    with tarfile.open(world.bin / "package", "r:gz") as tar:
+        assert tar.getnames() == ["job.json", "src.tar"]
+        assert json.load(tar.extractfile("job.json"))["files"] == [TEST]
+        archive = subprocess.run(["git", "-C", str(world.repo), "archive", world.commit], check=True, capture_output=True)
+        assert tar.extractfile("src.tar").read() == archive.stdout
     assert not world.local_runs()
 
 
@@ -242,6 +251,7 @@ def test_identity_gate(world, identity):
     result = world.run(grace=1, identity=0.5 if "sleep" in identity else 5)
     assert (result.returncode, summary(result)) == (0, ("m4", "passed", "ssh_identity"))
     assert world.logged("argv") and not world.connections() and len(world.local_runs()) == 1
+    assert all(gone(pid) for pid in world.logged("helper"))
 
 
 def test_identity_gate_key(world):
@@ -251,6 +261,21 @@ def test_identity_gate_key(world):
     world.key.unlink()
     assert summary(world.run()) == ("m4", "passed", "no_key")
     assert not world.log() and len(world.local_runs()) == 1
+    world.key.mkdir()
+    assert summary(world.run()) == ("m4", "passed", "no_key")
+    assert not world.log() and len(world.local_runs()) == 2
+
+
+def test_the_python_with_pytest(world):
+    (world.bin / "python3").write_text("#!/bin/sh\nexit 1\n")
+    result = world.run("--local", "--", TEST)
+    assert result.returncode == 2 and "make install-pytest-venv" in result.stderr and not world.local_runs()
+    for place in (".local/share/k3d-manager/pytest-venv/bin/python", ".pyenv/shims/python3"):
+        python = world.home / place
+        python.parent.mkdir(parents=True)
+        python.write_text('#!/bin/sh\ntouch "{}.used"\nexec "{}" "$@"\n'.format(python, sys.executable))
+        python.chmod(0o755)
+        assert world.run("--local", "--", TEST).returncode == 0 and os.path.exists(str(python) + ".used")
 
 
 @pytest.mark.parametrize("steps,reason", [
@@ -332,6 +357,7 @@ def test_full_pipes_do_not_block(world):
     result = world.run()
     assert summary(result) == ("m2", "passed", "ok")
     assert result.stdout.count("y") == much.count("y") and len(result.stderr) < 70000
+    assert result.stderr.count("y") <= 65536
     (world.repo / "big.bin").write_bytes(os.urandom(1 << 20))
     git(world.repo, "add", "big.bin")
     git(world.repo, "commit", "-qm", "big")
@@ -435,6 +461,9 @@ def test_make_target(world):
     result = subprocess.run(["make", "remote-test", "FILES=" + TEST, "REF=HEAD"], cwd=world.repo, env=world.env,
                             capture_output=True, text=True, timeout=60)
     assert result.returncode == 0 and summary(result) == ("m2", "passed", "ok"), result.stderr
+    result = subprocess.run(["make", "remote-test", "FILES=" + TEST, "LOCAL=0"], cwd=world.repo, env=world.env,
+                            capture_output=True, text=True, timeout=60)
+    assert summary(result) == ("m2", "passed", "ok")
     mark = world.base / "executed"
     subprocess.run(["make", "remote-test", "FILES=$$(touch {})".format(mark), "LOCAL=1"], cwd=world.repo,
                    env=world.env, capture_output=True, timeout=60)

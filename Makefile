@@ -7,7 +7,7 @@
 .PHONY: remote-test remote-test-image remote-test-key-install remote-test-off remote-test-on
 
 remote-test: ## Run Python test files on the M2, or here if it cannot (FILES="..." [REF=] [PATCH=] [LOCAL=1])
-	@set -f; /usr/bin/python3 -I bin/k3dm-remote-test $${REF:+"--ref=$$REF"} $${PATCH:+"--patch=$$PATCH"} $${LOCAL:+--local} -- $$FILES
+	@set -f; [ "$$LOCAL" = 1 ] || LOCAL=; /usr/bin/python3 -I bin/k3dm-remote-test $${REF:+"--ref=$$REF"} $${PATCH:+"--patch=$$PATCH"} $${LOCAL:+--local} -- $$FILES
 
 remote-test-image: ## Build the sealed remote test image on the M2
 	@/usr/bin/python3 -I bin/k3dm-remote-test-host image-build

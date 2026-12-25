@@ -30,7 +30,7 @@ def test_eligible(tmp_path):
     assert protocol.eligible([good]) == []
     assert protocol.eligible([good], local_only=True) == [good]
     assert protocol.eligible([good], local_only_path=ROOT / "scripts/etc/remote-test/local-only.list") == []
-    for bad in ("scripts/tests/a/test_x.sh", "scripts/tests/../test_x.py", "/scripts/tests/a/test_x.py",
+    for bad in ("scripts/tests/a/test_x.sh", "scripts/tests/a/test_x.bats", "scripts/tests/../test_x.py", "/scripts/tests/a/test_x.py",
                 "scripts/tests/a/test_x.py\n", "scripts/tests/test_x.py::case"):
         with pytest.raises(ValueError):
             protocol.eligible([bad])
@@ -204,7 +204,8 @@ def test_settings(tmp_path):
     assert values["REMOTE_TEST_KEY"] == "~/.ssh/k3dm_remote_test"
     assert set(values) == {"REMOTE_TEST_KEY", "REMOTE_TEST_HOST", "REMOTE_TEST_ACCEPT_SECS", "REMOTE_TEST_TIMEOUT"}
     assert values["REMOTE_TEST_HOST"] == "m2jump" and not marker.exists()
-    for key, value in (("REMOTE_TEST_HOST", "bad host"), ("REMOTE_TEST_ACCEPT_SECS", "0"),
+    for key, value in (("REMOTE_TEST_HOST", "bad host"), ("REMOTE_TEST_HOST", "-m2jump"), ("REMOTE_TEST_ACCEPT_SECS", "61"),
+                       ("REMOTE_TEST_TIMEOUT", "0"), ("REMOTE_TEST_ACCEPT_SECS", "0"),
                        ("REMOTE_TEST_ACCEPT_SECS", "$(touch " + str(marker) + ")"),
                        ("REMOTE_TEST_TIMEOUT", "901")):
         config.write_text(key + "=" + value + "\n")

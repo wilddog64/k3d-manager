@@ -97,7 +97,7 @@ def build(repo, ref, patch, files):
             info = tarfile.TarInfo(name)
             info.size = len(data)
             tar.addfile(info, io.BytesIO(data))
-    package = gzip.compress(raw.getvalue())
+    package = gzip.compress(raw.getvalue(), compresslevel=1)
     if len(package) > MAX_INPUT:
         raise ValueError("package exceeds 64 MiB")
     return package, hashlib.sha256(package).hexdigest(), commit, patch_hash

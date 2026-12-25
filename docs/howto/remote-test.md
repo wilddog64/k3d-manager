@@ -24,11 +24,11 @@ The last line says what happened, and the exit code is 0 only for `passed`:
 |---|---|
 | `ok`, `exit_nonzero`, `entry_rejected`, `timeout`, `output_truncated` | the result of the M2 |
 | `local`, `local_only` | you asked for the M4; or a file is in `scripts/etc/remote-test/local-only.list` |
-| `no_key`, `ssh_identity` | the key is missing; or `ssh` would offer another key too. No connection was made |
+| `no_key`, `ssh_identity` | the key is missing or not readable; or `ssh` would offer another key too, or did not say within 5 s. No connection was made |
 | `unreachable`, `m2_error`, `refused_<why>` | the M2 did not answer, answered something else, or refused (`battery`, `memory`, `busy`, `off`, ...); the tests ran on the M4 |
 | `lost`, `m2_docker_failed` | the job stopped on the M2; the tests ran once more on the M4 |
 | `nonce_mismatch`, `input_mismatch`, `bad_result`, `input_too_large` | the answer does not belong to this job or is not valid. Never a pass, and no second run |
 
-Settings, all optional, in `~/.config/k3d-manager/remote-test.env`: `REMOTE_TEST_KEY` (`~/.ssh/k3dm_remote_test`), `REMOTE_TEST_HOST` (`m2jump`), `REMOTE_TEST_ACCEPT_SECS` (10), `REMOTE_TEST_TIMEOUT` (900). For `ssh_identity`, add a `Host` alias with this one `IdentityFile` to the ssh config and name it in `REMOTE_TEST_HOST`.
+Settings, all optional, in `~/.config/k3d-manager/remote-test.env`: `REMOTE_TEST_KEY` (`~/.ssh/k3dm_remote_test`), `REMOTE_TEST_HOST` (`m2jump`), `REMOTE_TEST_ACCEPT_SECS` (10; 1 to 60), `REMOTE_TEST_TIMEOUT` (900; 1 to 900). For `ssh_identity`, add a `Host` alias with this one `IdentityFile` to the ssh config and name it in `REMOTE_TEST_HOST`.
 
 A remote result never replaces the test run of `land`. During a landing the command refuses to run.

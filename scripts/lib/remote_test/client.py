@@ -80,19 +80,24 @@ def ssh_options(key):
             "-o", "TCPKeepAlive=yes", "-o", "ClearAllForwardings=yes", "-o", "LogLevel=ERROR"]
 
 
-def identity_problem(key, host):
+def identity_problem(signals, key, host):
     """None if ssh offers our key and no other one, else the reason to stay here."""
     if not os.path.isfile(key) or not os.access(key, os.R_OK):
         return "no_key"
-    try:
-        result = subprocess.run(["ssh", "-G"] + ssh_options(key) + ["--", host], timeout=IDENTITY_SECONDS, check=False,
-                                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                                start_new_session=True)
-    except (OSError, subprocess.TimeoutExpired):
-        return "ssh_identity"
-    lines = result.stdout.decode("utf-8", "replace").splitlines()
+    with tempfile.TemporaryFile() as out:
+        try:
+            process = subprocess.Popen(["ssh", "-G"] + ssh_options(key) + ["--", host], stdin=subprocess.DEVNULL,
+                                       stdout=out, stderr=subprocess.DEVNULL, start_new_session=True)
+        except OSError:
+            return "ssh_identity"
+        try:
+            signals.wait(lambda: process.poll() is not None, IDENTITY_SECONDS)
+        finally:
+            end_child(process)
+        out.seek(0)
+        lines = out.read().decode("utf-8", "replace").splitlines()
     names = [line.split(" ", 1)[1] for line in lines if line.lower().startswith("identityfile ")]
-    if result.returncode or len(names) != 1:
+    if process.returncode or len(names) != 1:
         return "ssh_identity"
     same = os.path.realpath(os.path.expanduser(names[0])) == os.path.realpath(key)
     return None if same else "ssh_identity"
@@ -143,8 +148,9 @@ class Connection:
             if len(self.lines) < MOST_LINES:
                 self.lines.append(line)
         elif line and self.other < MOST_OTHER:
+            line = line[:MOST_OTHER - self.other]
             self.other += len(line)
-            _show(sys.stderr, line[:MOST_OTHER])
+            _show(sys.stderr, line)
 
     def _write_package(self):
         try:
@@ -242,7 +248,7 @@ def run_there(signals, settings, package, digest):
     """Status, reason, run it here, and True if the M2 had accepted the job."""
     key = os.path.expanduser(settings["REMOTE_TEST_KEY"])
     host = settings["REMOTE_TEST_HOST"]
-    problem = identity_problem(key, host)
+    problem = identity_problem(signals, key, host)
     if problem:
         return "error", problem, True, False
     signals.check()
