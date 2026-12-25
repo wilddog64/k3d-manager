@@ -146,7 +146,7 @@ setup_rotation_readers() {
 #!/usr/bin/env bash
 printf '%s\0' gh "$@" >>"${STUB_LOG}"
 if [[ "${2:-}" == list ]]; then
-  [[ ! -f "${TEST_ROOT}/rotation-gh-set" ]] || printf '[{"name":"K3DM_WEBHOOK_TOKEN","updatedAt":"2030-01-01T00:00:00Z"}]\n'
+  [[ ! -f "${TEST_ROOT}/rotation-gh-set" ]] || echo 2030-01-01T00:00:00Z
 elif [[ "${2:-}" == set ]]; then
   cat >/dev/null
   : >"${TEST_ROOT}/rotation-gh-set"
