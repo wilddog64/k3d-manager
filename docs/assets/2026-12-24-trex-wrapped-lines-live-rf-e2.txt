@@ -1,0 +1,11 @@
+artifact: t-rex ae2f33027e36574914b1e4c7254d51b8442a63b8 (branch v0.0.2, installed as v0.0.2-dev-ae2f330)
+environment: m4, reached by ssh from iTerm on the m2, t-rex server started new 2026-12-24 16:22:30
+command: printf 'word%03d ' $(seq 1 40); echo END, then split, drag the border, close the new pane with Ctrl+A x (operator)
+rc: 0
+---
+RF-E2, reported by the operator, 2026-12-24.
+1. Narrow pane beside another one (screenshot): the line takes five rows and is whole from word001 to word040 END; one prompt before and one after it.
+2. Copy mode (Ctrl+A ], v): the copied text is one line, word001 to word040 END.
+3. "I did drag the borader lft and right to move a few times and close one with ctrl+a x"
+4. To "Is the line complete, with one prompt under it?": "works"
+Not covered: the visible part of the normal screen behind a full-screen program such as vim is still cut (known limit).

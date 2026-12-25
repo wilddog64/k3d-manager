@@ -1,12 +1,14 @@
 # A t-rex pane that gets narrower loses the ends of its lines
 
-**Status:** OPEN
+**Status:** LIVE-VERIFIED 2026-12-24
+**Live evidence:** 2026-12-24 · run trex-f1a-luna · env m4 · scenario RF-E2-split-drag-close · commit ae2f3302 · proves fix
+**Evidence file:** [`docs/assets/2026-12-24-trex-wrapped-lines-live-rf-e2.txt`](../assets/2026-12-24-trex-wrapped-lines-live-rf-e2.txt)
+**Fix commit:** `ae2f330` (repo `t-rex`, branch `v0.0.2`)
 **Priority:** P2
 **Severity:** Medium
 **Introduced by:** pre-existing
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
-**Waiting on:** review — since 2026-12-24
 **Prior art:** exact-slug search only, no match; `make find-similar-docs` could not run (the Keychain is locked on the m4).
 
 ## Symptom
