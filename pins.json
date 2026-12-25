@@ -7,9 +7,9 @@
       "at": "2026-12-20T09:01:59Z"
     },
     "shopping-cart-payment": {
-      "digest": "sha256:d7a1bc4aca2ac03eb411dcd8efca5fc1cf03cf61c59151afadb76583dc39296a",
+      "digest": "sha256:fd7fa3c714928c776e920728d4bfc007eec91de98ef335ac6827a3bba7a51217",
       "base": "sha256:34497a00fbe72dd51e7ed9636d704479a8ced7d54db467d7003d71b7a1965cc5",
-      "at": "2026-12-20T09:05:29Z"
+      "at": "2026-12-25T05:26:59Z"
     },
     "shopping-cart-order": {
       "digest": "sha256:049e6374c7180c8d8eea126888a235ef1a7ab97187a87d09379d6f6fb5feaa04",
