@@ -4,6 +4,19 @@
 .DEFAULT_GOAL := help
 
 .PHONY: lint-python component-inventory component-inventory-push docs-regen docs-check
+.PHONY: remote-test-image remote-test-key-install remote-test-off remote-test-on
+
+remote-test-image: ## Build the sealed remote test image on the M2
+	@/usr/bin/python3 -I bin/k3dm-remote-test-host image-build
+
+remote-test-key-install: ## Install the restricted remote test key (PUB=...)
+	@/usr/bin/python3 -I bin/k3dm-remote-test-host key-install "$$PUB" "$$REPO" "$$FROM"
+
+remote-test-off: ## Disable remote tests (STOP=1 also stops a running job)
+	@/usr/bin/python3 -I bin/k3dm-remote-test-host off "$$STOP"
+
+remote-test-on: ## Enable remote tests
+	@/usr/bin/python3 -I bin/k3dm-remote-test-host on
 .PHONY: vcluster-up vcluster-down
 
 vcluster-up: ## Create the disposable throwaway vCluster
@@ -2543,6 +2556,10 @@ help:
 	@echo "    make find-similar-docs Q=\"...\" [K=5]  Find prior art by similarity (advisory)"
 	@echo "    make test-all      Run every offline suite (BATS dispatcher + bin BATS + Python; PARALLEL=1 [JOBS=N])"
 	@echo "    make test-bin      Run the BATS suites under scripts/tests/bin"
+	@echo "    make remote-test-image  Build the sealed remote test image on the M2"
+	@echo "    make remote-test-key-install PUB=<file> [REPO=<path>] [FROM=<address>]  Install its restricted key"
+	@echo "    make remote-test-off [STOP=1]  Disable the runner; optionally stop a running job"
+	@echo "    make remote-test-on  Enable the runner"
 	@echo "    make test-host     Run real-host BATS suites (macOS; real Keychain tool, restores your keychain search list)"
 	@echo "    make test-python   Run every Python suite (unittest + pytest)"
 	@echo "    make lint-python   Lint tracked and untracked (non-ignored) Python files with Ruff (pyflakes)"
