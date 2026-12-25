@@ -24,11 +24,7 @@ _kc_read() {
   _err "$name missing from Keychain — run $repair"
 }
 _gh_updated_at() {
-  local response
-  response="$(gh secret list --repo "$repo" --json name,updatedAt)" || return 1
-  if [[ "$response" =~ \"name\"[[:space:]]*:[[:space:]]*\"K3DM_WEBHOOK_TOKEN\"[[:space:]]*,[[:space:]]*\"updatedAt\"[[:space:]]*:[[:space:]]*\"([^\"]+)\" ]]; then
-    printf '%s' "${BASH_REMATCH[1]}"
-  fi
+  gh secret list --repo "$repo" --json name,updatedAt --jq '.[] | select(.name == "K3DM_WEBHOOK_TOKEN") | .updatedAt'
 }
 _timestamp_epoch() {
   local value="$1" result
@@ -55,6 +51,7 @@ if ! kubectl --context "$ctx" -n cicd get secret k3dm-webhook-token >/dev/null 2
   _err "cluster Secret cicd/k3dm-webhook-token is not reachable in context $ctx"
 fi
 
+cluster_token=''
 worker_ok=false keychain_ok=false cluster_ok=false github_ok=false restart_ok=true
 if printf '%s' "$token" | CLOUDFLARE_API_TOKEN="$cf_token" npx --yes wrangler secret put WEBHOOK_TOKEN --cwd "$REPO_ROOT/workers/slack-relay" >/dev/null; then worker_ok=true; fi
 if [[ "$resync" != true ]]; then
@@ -93,7 +90,7 @@ http_check() {
 }
 public_ok=false alertmanager_ok=false
 if http_check "$token"; then public_ok=true; fi
-if [[ "$cluster_ok" == true ]] && http_check "$cluster_token"; then alertmanager_ok=true; fi
+if [[ -n "$cluster_token" ]] && http_check "$cluster_token" && [[ "$cluster_ok" == true ]]; then alertmanager_ok=true; fi
 
 _report() {
   if [[ "$2" == true ]]; then printf '%s: renewed\n' "$1"; else printf '%s: FAILED — %s\n' "$1" "$(_repair)"; fi
