@@ -432,3 +432,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2026-12-24 19:25 — M2 runner: child B LANDED `bbbf15ba`, pushed; operator set up the M2 (image, key); first real run passed on the M2; live check E2 passed (files, network, docker socket, rights: all blocked; nothing left). E3 (stop, lid, Wi-Fi) and E4 (key line removed) open. GitHub billing: operator says cycle date 1/31, reset of the allowance not clear.
 - 2026-12-24 — Own CI is an OOB project with its own private repository (operator); plan not in this repository.
 - 2026-12-24 19:24 — t-rex `3b0aa46` on Linux (ARM container on the M4, no network): format, clippy, 607 tests passed; stands in for the blocked GitHub run (evidence `keep/2026-12-24/trex-linux-3b0aa46.txt`). `cargo-deny` not run.
+- 2026-12-24 19:35 — own CI (`raptor`, local repository, OOB) is the first priority now (operator); plan v0.0.1 waits for approval. t-rex B4 and v0.0.3 order after it.
