@@ -53,7 +53,7 @@ reason-bearing sentinel; raw CLI output, including OAuth URLs, is never returned
 | --- | --- | --- |
 | `AI analysis unavailable — agy: not-logged-in` | agy needs login | Authenticate agy from a real TTY |
 | `… bad-api-key` | gemini-cli's key is invalid | Repair the Keychain API key |
-| `… no-key` | The Gemini Keychain item is missing or unavailable | Add or unlock `k3dm-gemini-api-key` |
+| `… no-key` | The Gemini Keychain item is missing or unavailable | Unlock the login Keychain. If the item is missing: make a key at `aistudio.google.com/apikey`, then on the hub `security add-generic-password -U -s k3dm-gemini-api-key -a k3dm -w` and type the key at the prompt, never in the command |
 | `… no-policy` | The Gemini no-tools policy is missing | Restore `scripts/etc/webhook/gemini-no-tools.toml` |
 | `… leaked-key` | A candidate returned the API key in its output | Investigate that candidate; its answer was discarded |
 | `… unknown-model` | The requested agy model is retired | Run `agy models` and update the configured model |
