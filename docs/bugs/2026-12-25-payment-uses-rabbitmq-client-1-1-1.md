@@ -1,11 +1,11 @@
 # Bug: payment still uses rabbitmq-client 1.1.0 (part B of the spring-cloud CVE)
 
-**Status:** OPEN — spec ready
+**Status:** LANDED — `c06b79b`, https://github.com/wilddog64/shopping-cart-payment/pull/112, all checks green, Neon approves (`docs/reviews/2026-12-25-payment-pr112-neon.md`), merged by the operator as `c73069da`; SB-E1 and SB-E2 passed 2026-12-25 with the published library: 143 tests, `spring-cloud-context` 5.0.6 one time, 0 HIGH or CRITICAL; SB-E3 waits for the nightly rollout
 **Priority:** P2 (as the parent)
 **Introduced by:** rabbitmq-client-java `572b783` (1.1.0), see the parent
 **Should have been caught by:** none (the CVE is newer than the change)
 **Introducing change reviewed:** unknown
-**Waiting on:** fix running — since 2026-12-25
+**Waiting on:** live check — since 2026-12-25
 **Prior art:** `docs/bugs/2026-12-23-payment-image-high-cve-spring-cloud-context.md` — the parent; this is its second part
 **Parent:** `docs/bugs/2026-12-23-payment-image-high-cve-spring-cloud-context.md` (CVE-2026-59284); part A is merged (`c0010912`)
 **Repo:** `wilddog64/shopping-cart-payment`, branch `fix/rabbitmq-client-1.1.1` from `origin/main`
