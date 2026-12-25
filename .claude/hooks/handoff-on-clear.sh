@@ -1,6 +1,29 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+agent="${K3DM_AGENT:-k3dm}"
+if [[ "$agent" != k3dm ]]; then
+  if [[ ! "$agent" =~ ^[a-z0-9][a-z0-9-]{0,31}$ ]]; then
+    text="K3DM_AGENT is not a valid agent name. No handoff was loaded."
+  else
+    own="$HOME/.local/share/agent-handoff/$agent/current.md"
+    text="Session started after /clear. You are the agent '$agent'. There is no handoff of yours at $own. The handoff in memory-bank/activeContext.md belongs to another agent."
+    if [[ -s "$own" ]]; then
+      own_text="$(<"$own")"
+      if (( ${#own_text} > 9000 )); then
+        own_text="${own_text:0:9000}
+
+[truncated at 9000 characters; read $own for the rest]"
+      fi
+      text="Session started after /clear. You are the agent '$agent'. Your handoff, written $(date -r "$own" '+%Y-%m-%d %H:%M %Z'), from $own; resume from it and verify live state before acting:
+
+$own_text"
+    fi
+  fi
+  jq -n --arg t "$text" '{hookSpecificOutput: {hookEventName: "SessionStart", additionalContext: $t}}'
+  exit 0
+fi
+
 root="${CLAUDE_PROJECT_DIR:-.}"
 file="$root/memory-bank/activeContext.md"
 [[ -f "$file" ]] || exit 0
