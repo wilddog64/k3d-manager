@@ -18,6 +18,15 @@ A page that only the operator needs has no public address.
 | Keycloak | Cloudflare tunnel | the sign-in for the shop stays public; the admin area tailnet only |
 | shop, webhook | Cloudflare tunnel | unchanged |
 
+## Names
+
+Each page gets a name of its own, not the name of the Mac and a port: `argocd.<tailnet>.ts.net`, `grafana.<tailnet>.ts.net`, `alertmanager.<tailnet>.ts.net`, `prometheus.<tailnet>.ts.net`, and one for the Keycloak admin area. Tailscale calls this a Service: a name, an address and a port that a tagged host offers.
+
+- The name stays when the hub moves to another machine. Links, bookmarks and sign-in redirects do not change again.
+- The rule is for one page (`svc:argocd`), not for a whole Mac.
+- raptor gets its name first and proves the way. ArgoCD follows only when that works, with the block for the KGI computer tested.
+- The M5 has a tag and version 1.104.7, and no serve setup today (read-only look, 2026-12-25). A Service needs a tagged host and 1.86.0 or later.
+
 ## Order
 
 One page at a time: open the tailnet address, move readers and links, test, then remove the public route. Each step can be undone by one commit and one deploy. ArgoCD goes first.
@@ -34,13 +43,16 @@ One page at a time: open the tailnet address, move readers and links, test, then
 
 ## Facts to prove first
 
-1. How the hub gives a page to the tailnet with a valid certificate (`tailscale serve` on the m5, one port or one path for each page), and that it survives a restart of the Mac.
+1. How the hub gives a page to the tailnet with a valid certificate (`tailscale serve --service=svc:<page>` on the m5, one Service for each page), and that it survives a restart of the Mac.
 2. That ArgoCD and Grafana work behind it, with the sign-in through Keycloak and its redirect.
 3. What reads the public names from outside the tailnet: the Cloudflare Worker, GitHub, the Hostinger cluster, cloud sessions.
 4. The way in when Tailscale is down: directly on the m5. It is tested, not assumed.
-5. The tailnet rules: only the operator's devices reach these ports; the KGI computer does not.
+5. That the Tailscale plan has Services, and enough of them: the documents do not say it.
+6. If the M5 itself, and pods on it, reach a Service that the M5 offers: the documents do not say it. Smoke tests on the hub read these pages.
+7. The tailnet rules: only the operator's devices reach these ports; the KGI computer does not.
 
 ## Decisions
 
 - A device without Tailscale does not open these pages (operator, 2026-12-25).
+- Each page that moves gets its own tailnet name, as raptor does (operator, 2026-12-25: "same for the services that we migrate to tailnet").
 - Never `tailscale funnel`.
