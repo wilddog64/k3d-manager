@@ -434,3 +434,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2026-12-24 19:24 — t-rex `3b0aa46` on Linux (ARM container on the M4, no network): format, clippy, 607 tests passed; stands in for the blocked GitHub run (evidence `keep/2026-12-24/trex-linux-3b0aa46.txt`). `cargo-deny` not run.
 - 2026-12-24 19:35 — own CI (`raptor`, local repository, OOB) is the first priority now (operator); plan v0.0.1 waits for approval. t-rex B4 and v0.0.3 order after it.
 - 2026-12-24 19:46 — raptor (OOB): requests are created in raptor, GitHub gets a copy (operator "yes"); mock-up done; plan v0.0.1 rev 4 (five children) waits for approval; Hermes is v0.0.2.
+- 2026-12-24 19:55 — raptor plan and six goals approved by the operator; private repo created; project registered in `scripts/etc/projects.list` (518 tests, 36 bats green); child A spec written, Neon review next.
