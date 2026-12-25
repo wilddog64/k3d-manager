@@ -146,7 +146,7 @@ class World:
         for tool in (ssh, python):
             tool.chmod(0o755)
         self.env = {key: value for key, value in os.environ.items()
-                    if key != "K3DM_LAND" and not key.startswith(("GIT_", "PYTEST_"))}
+                    if key != "K3DM_LAND" and not key.startswith(("GIT_", "PYTEST_", "MAKE", "MFLAGS"))}
         self.env.update(HOME=str(self.home), TMPDIR=str(self.tmp), PATH="{}:{}".format(self.bin, os.environ["PATH"]),
                         PYTHONUSERBASE=site.getuserbase(), LOCAL_RUNS=str(self.runs))
         # Long: on a busy machine the stand-in starts slowly. Only a test about silence makes it short.

@@ -4,6 +4,7 @@ import hashlib
 import importlib.util
 import io
 import json
+import site
 import subprocess
 import tarfile
 from pathlib import Path
@@ -69,7 +70,8 @@ class Box:
 
 
 @pytest.fixture
-def box(tmp_path, capfd):
+def box(tmp_path, capfd, monkeypatch):
+    monkeypatch.setenv("PYTHONUSERBASE", site.getuserbase())
     return Box(tmp_path, capfd)
 
 
