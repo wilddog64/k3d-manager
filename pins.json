@@ -2,9 +2,9 @@
   "v": 1,
   "cvePins": {
     "shopping-cart-frontend": {
-      "digest": "sha256:21796dd2d0c09157b83909de0ffc8e51fa1b98ffff9793c14352437f7bf5dd2d",
+      "digest": "sha256:262198229ebffc1a10a3b67c9fe017aa0351abe8c2f6d2ab70061bc5f45d9fbf",
       "base": "sha256:97d0b172db3bfeaaabb8e4d75b6183369be87d080b2f3d564779b38b2f7fe18c",
-      "at": "2026-12-20T09:01:59Z"
+      "at": "2026-12-25T19:24:39Z"
     },
     "shopping-cart-payment": {
       "digest": "sha256:fd7fa3c714928c776e920728d4bfc007eec91de98ef335ac6827a3bba7a51217",
