@@ -462,3 +462,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2026-12-25 08:15 — payment PR #112 open (rabbitmq-client 1.1.1, CVE-2026-59284): 143 tests, jar 5.0.6, Trivy 0 HIGH/CRITICAL with the published library; marked offline_tested `c06b79b`. Blind Neon review and CI running; merge by the operator.
 - 2026-12-25 08:22 — payment PR #112: Neon APPROVE, no faults (`docs/reviews/2026-12-25-payment-pr112-neon.md`); all GitHub checks passed on `c06b79b`; ready for the operator to merge (ruleset asks for 0 approvals, no protection change needed).
 - 2026-12-25 08:19 — payment PR #112 merged by the operator (`c73069da`); CI on `main` runs; next: image scan, rollout, SB-E3.
+- 2026-12-25 — raptor order approved by the operator (more repositories, ArgoCD status; raptor repo `docs/plans/delivery-end-to-end.md`). Open question to the operator: who writes the order service change. Operator out for about two hours.
