@@ -10,6 +10,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -136,7 +137,8 @@ class World:
         ssh = self.bin / "ssh"
         ssh.write_text(FAKE_SSH.replace("@PYTHON@", sys.executable))
         python = self.bin / "python3"
-        python.write_text('#!/bin/sh\nexec "{}" "$@"\n'.format(sys.executable))
+        python.write_text('#!/bin/sh\n[ -z "$SLOW_PYTHON" ] || {{ touch "$SLOW_PYTHON"; sleep 1; exit 1; }}\n'
+                          'exec "{}" "$@"\n'.format(sys.executable))
         for tool in (ssh, python):
             tool.chmod(0o755)
         self.env = {key: value for key, value in os.environ.items()
@@ -308,6 +310,22 @@ def test_status_on_stdout_is_ignored(world):
     assert summary(world.run())[2] == "lost"
 
 
+def test_the_end_of_a_long_line_is_no_status():
+    sys.path.insert(0, str(ROOT / "scripts/lib"))
+    try:
+        from remote_test import client
+    finally:
+        sys.path.pop(0)
+    # The reads end exactly where the text begins that looks like a status line.
+    line = final(sha="b" * 64, count="7")[1].encode()
+    chunks = [b"x" * 65536, b"x", line + line, b""]
+    connection = client.Connection.__new__(client.Connection)
+    connection.lines, connection.other = [], 0
+    connection.process = SimpleNamespace(stderr=SimpleNamespace(read=lambda _: chunks.pop(0)))
+    connection._read_status()
+    assert connection.lines == [line]
+
+
 def test_full_pipes_do_not_block(world):
     much = ("y" * 99 + "\n") * 10486
     world.plan([["err", much], ["out", much], ACCEPTED, ["read", None], final(), ["exit", 0]])
@@ -359,6 +377,19 @@ def test_interrupt(world, number, place):
         assert gone(world.logged("pid")[-1]) and not world.local_runs()
     else:
         assert len(world.local_runs()) == 1 and gone(int(world.local_runs()[0].split()[0]))
+
+
+def test_interrupt_while_it_looks_for_python(world):
+    started = world.base / "started"
+    process = subprocess.Popen(world.command("--local", "--", TEST), cwd=world.repo,
+                               env={**world.env, "SLOW_PYTHON": str(started)}, stderr=subprocess.PIPE)
+    for _ in range(1000):
+        if started.exists():
+            break
+        time.sleep(0.01)
+    process.send_signal(signal.SIGINT)
+    process.communicate(timeout=20)
+    assert started.exists() and process.returncode == 130 and not world.local_runs()
 
 
 def test_local_run(world):
