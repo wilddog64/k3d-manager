@@ -24,4 +24,6 @@ The host check reports the rule `plaintext-secrets` for `~/.aws/credentials` and
 1. AWS: a `credential_process` line in the AWS configuration that gets the keys from the Keychain. The file then says where the keys are, not what they are.
 2. Clusters: an `exec` entry in the kubeconfig that gets a short-lived credential for each use.
 
-To find out first: each reader and writer of the two files; what happens while the Keychain is locked (ssh sessions, launchd, the webhook); whether a Keychain item stops a program of the same user at all, or only a plain file read. Without an answer to the last point the change moves the secret but may not protect it.
+**What the Keychain gives (view of the security-checks session, 2026-12-24, not tested here):** it protects a copy at rest (backup, sync, a stray copy, a plain file read). It does not stop a program of the same user in an unlocked session. So a short lifetime protects more than another place, and only a key that cannot leave the Secure Enclave, or one behind Touch ID, resists such a program. Order that follows: first the lifetime of the cluster credentials, then the place.
+
+To find out first: how long the credentials of each context live; each reader and writer of the two files; what happens while the Keychain is locked (ssh sessions, launchd, the webhook).
