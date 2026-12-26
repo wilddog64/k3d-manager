@@ -1,11 +1,13 @@
 # Bug: dashboards show v1.52.0 as the current release while v1.51.2 is still open
 
-**Status:** LANDED — `c82f02bb` on `k3d-manager-v1.51.2`, 2026-12-25 (Luna; Claude: 167 tests, 14 of 14 deliberate faults found); DB-E2 after the next hub deploy. Spec rev 2 after Neon's blind review (READY WITH FIXES, all six findings taken in, `docs/reviews/2026-12-25-current-release-rule-spec-neon.md`)
+**Status:** LIVE-VERIFIED 2026-12-26 — `c82f02bb` on `k3d-manager-v1.51.2`, 2026-12-25 (Luna; Claude: 167 tests, 14 of 14 deliberate faults found); DB-E2 passed after the hub deploy. Spec rev 2 after Neon's blind review (READY WITH FIXES, all six findings taken in, `docs/reviews/2026-12-25-current-release-rule-spec-neon.md`)
+**Live evidence:** 2026-12-26 · run v1512-db-e2 · env hub · scenario DB-E2 · commit e5c290d2 · proves fix
+**Evidence file:** [`docs/assets/2026-12-26-current-release-live-db-e2.txt`](../assets/2026-12-26-current-release-live-db-e2.txt)
+**Fix commit:** `c82f02bb` (branch `k3d-manager-v1.51.2`)
 **Priority:** P2 (Neon, 2026-12-25)
 **Introduced by:** pre-existing; visible since 2026-12-24, when `k3d-manager-v1.52.0` was cut beside the open `k3d-manager-v1.51.2`
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
-**Waiting on:** live check — since 2026-12-25
 **Approval:** operator, 2026-12-25: "yes" to "Shall I add this dashboard fix to v1.51.2, and merge v1.51.2 into v1.52.0 as the interim step?"
 **Intent approval words:** standing approval, four points: code, tests and documents in one branch; no live system before the operator's own deploy; no new choice about access, secrets, money or data loss; repairs this recorded bug
 **Intent approved:** standing approval, 2026-12-25
