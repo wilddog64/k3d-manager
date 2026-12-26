@@ -930,6 +930,8 @@ v1.51.0 is **full at 5 of 5 plans**: web console part B, Slack promote path, age
 
 **Bug-fix release (operator, 2026-12-24, "yes"):** the rest of the P2 bug batches, 4b (`dispatch-prune`) and 5 to 10; plan [`v1.52.0-p2-bug-batches`](plans/v1.52.0-p2-bug-batches.md). v1.51.1 ships batches 1, 2, 4a and 3.
 
+**All of them before the release (operator, 2026-12-26):** "I don't want to keep pushing to next patch release. let's get those 26 bugs fixed then release v1.51.2". Nothing of batches 4b to 10 moves to v1.51.3.
+
 ### Candidate milestone — v1.52.0
 
 **Started 2026-12-24 (operator: "you cn start with plan 2 - M2 test runner"):** branch `k3d-manager-v1.52.0`, cut from `k3d-manager-v1.51.2` and kept beside it in its own folder; it takes `main` in after v1.51.2 merges. First work: the M2 test runner, child A.
