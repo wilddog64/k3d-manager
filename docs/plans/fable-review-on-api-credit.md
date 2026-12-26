@@ -73,7 +73,10 @@ Exit codes: 0 complete, 2 wrong call, 3 no key, 4 key refused, 5 credit empty, 6
 - **P4:** no session file. The only file under `~/.claude` that names the folder is the record of the Claude session that wrote the test. The key was in none of the files of the test.
 - **New:** the Keychain gives the key only in the desktop session (Terminal.app). In the session of Claude it answers error 36.
 
-- **P5, open (condition of the security lead, 2026-12-26):** only the service can get the key. With the tool `security` this is not so: once it is allowed, each program in the desktop session can use it. To find before the build: an own Keychain item whose access names one program, or the decision of the operator to accept it.
+- **P5, answered by the security lead (2026-12-26):** the tool `security` cannot give the key to one program only: the trust is on the tool, not on its caller. The first condition is dropped.
+
+**The limit of the first version, plainly:** code that runs under the operator's account can get the key. The border is the account, not the service. What stays proven: the key in no file, no argument and no log, and other users cannot read it.
+**Later, in this order:** (1) an own signed program that reads the key through the Keychain interface, with only this program on the list of the item; it stops the simple ways, not a debugger. (2) A service user of its own with its own Keychain: the hard border.
 
 P1 to P4 needed the key and cost less than $1 together.
 
@@ -81,7 +84,8 @@ P1 to P4 needed the key and cost less than $1 together.
 
 1. Settled, operator, 2026-12-26: "yes" to "May I run these four tests now with your API key, for at most $1 in total?"
 2. Settled, operator, 2026-12-26: "yes" to "Shall the reviews be started by a small service in your desktop session on the M4, with a limit of $3 for one review and $10 for one day?"
-3. When the credit is used up: stop and use the subagent again (proposed), or buy more?
+3. Is the limit of the first version acceptable (code under the operator's account can get the key)? Recommended by the security lead and by Claude
+4. When the credit is used up: stop and use the subagent again (proposed), or buy more?
 
 ## Files
 
