@@ -1,11 +1,13 @@
 # Bug: `npx --yes wrangler` runs the newest version, with our Cloudflare token
 
-**Status:** LANDED — `f4fdc891` on `k3d-manager-v1.51.2`, 2026-12-25 (Luna; Claude: 53 tests in bash 5 and 3.2, 12 of 12 deliberate faults found); WR-E2 after the next hub deploy. Spec rev 2 after Neon's blind review (READY WITH FIXES, all five findings taken in, `docs/reviews/2026-12-25-wrangler-pin-spec-neon.md`); intents approved
+**Status:** LIVE-VERIFIED 2026-12-26 — `f4fdc891` on `k3d-manager-v1.51.2`, 2026-12-25 (Luna; Claude: 53 tests in bash 5 and 3.2, 12 of 12 deliberate faults found); WR-E2 passed after the hub deploy. Spec rev 2 after Neon's blind review (READY WITH FIXES, all five findings taken in, `docs/reviews/2026-12-25-wrangler-pin-spec-neon.md`); intents approved
+**Live evidence:** 2026-12-26 · run v1512-wr-e2 · env hub · scenario WR-E2 · commit e5c290d2 · proves fix
+**Evidence file:** [`docs/assets/2026-12-26-wrangler-live-wr-e2.txt`](../assets/2026-12-26-wrangler-live-wr-e2.txt)
+**Fix commit:** `f4fdc891` (branch `k3d-manager-v1.51.2`)
 **Priority:** P2 (a security finding is never below P2)
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** live check — since 2026-12-25
 **Approval:** operator, 2026-12-25: "yes" to "Do you approve this plan, with version 4.177.0 and the 7-day wait for updates?"
 **Prior art:** exact-slug search of `docs/bugs/`, `docs/issues/` and `docs/plans/` for `wrangler`: only `docs/bugs/2026-10-04-hermes-approvals-kv-tests-copy-bound-wrangler-toml.md`, other topic; similarity search not available on the m4 (login keychain locked for this session)
 **Intent approval words:** "approved" (operator, 2026-12-25, to "Do you approve all four intents (WR-E1, WR-E2, CN-E1, CN-E2), so that Luna can start both builds?")

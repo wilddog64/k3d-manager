@@ -1,0 +1,7 @@
+artifact: deploy/hub e5c290d261aac7adbf4fe640aced1b97aceb87f8
+environment: hub on m5-air, 2026-12-26
+command: Prometheus of the hub, /api/v1/rules and /api/v1/query_range of the expression, step 300 s
+rc: 0
+---
+rule AlertWebhookDeliveryFailing: state inactive, health ok, for 900 s, evaluated 2026-12-26T14:57:21Z
+expression true without a gap from 2026-12-24 01:15 to 21:30 PST (244 points): the alert would have fired at about 01:30

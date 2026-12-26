@@ -1,0 +1,13 @@
+artifact: deploy/hub e5c290d261aac7adbf4fe640aced1b97aceb87f8
+environment: hub on m5-air, 2026-12-26
+command: make rotate-webhook-token RESYNC=1 (operator), then a status command in Slack (operator); read by Claude over ssh
+rc: 0
+---
+wrangler in workers/slack-relay/node_modules: 4.177.0, installed Dec 26 06:49:03
+Cloudflare Worker: renewed
+Keychain: source, not changed
+cluster Secret: renewed
+GitHub secret: renewed
+2026-12-26T14:50:39Z POST /api/v1/cluster-status status=202 role=admin (from the Cloudflare Worker)
+2026-12-26T14:50:51Z POST /api/v1/cluster-status status=202 role=admin (from the Cloudflare Worker)
+refused POST requests after the renewal: 0
