@@ -36,6 +36,8 @@ jobs:
         run: |
           test -n "$WEBHOOK_TOKEN"
           test -n "$SLACK_SIGNING_SECRET"
-          printf '%s' "$WEBHOOK_TOKEN" | ../../bin/k3dm-wrangler secret put WEBHOOK_TOKEN
-          printf '%s' "$SLACK_SIGNING_SECRET" | ../../bin/k3dm-wrangler secret put SLACK_SIGNING_SECRET
+          printf '%s' "$WEBHOOK_TOKEN" \
+            | ../../bin/k3dm-wrangler secret put WEBHOOK_TOKEN
+          printf '%s' "$SLACK_SIGNING_SECRET" \
+            | ../../bin/k3dm-wrangler secret put SLACK_SIGNING_SECRET
           ../../bin/k3dm-wrangler deploy
