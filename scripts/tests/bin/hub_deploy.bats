@@ -46,7 +46,8 @@ setup() {
   mkdir -p "$OLD_BASH_DIR"
   ln -s /bin/bash "$OLD_BASH_DIR/bash"
   : > "$BATS_TEST_TMPDIR/calls"
-  export CALLS="$BATS_TEST_TMPDIR/calls" FIXTURE_ROOT="$WORK/.fixture-root" TEST_WORK="$WORK" TEST_ORIGIN="$ORIGIN" REAL_GIT
+  : > "$BATS_TEST_TMPDIR/security-calls"
+  export CALLS="$BATS_TEST_TMPDIR/calls" SECURITY_CALLS="$BATS_TEST_TMPDIR/security-calls" FIXTURE_ROOT="$WORK/.fixture-root" TEST_WORK="$WORK" TEST_ORIGIN="$ORIGIN" REAL_GIT
   cat > "$BATS_TEST_TMPDIR/stubs/git" <<'EOF'
 #!/usr/bin/env bash
 [[ "$*" == *"-C $TEST_WORK "* ]] || { echo "git escaped fixture: $*" >&2; exit 97; }
@@ -105,7 +106,11 @@ EOF
   cat > "$BATS_TEST_TMPDIR/stubs/make" <<'EOF'
 #!/usr/bin/env bash
 [[ -f "$FIXTURE_ROOT" && "$HOME" == "$BATS_TEST_TMPDIR/home" ]] || exit 98
-target="${*: -1}"
+target=''
+for arg in "$@"; do
+  case "$arg" in appsets-reapply|platform-ops|appsets-check|install-*) target="$arg" ;; esac
+done
+[[ -n "$target" ]] || target="${*: -1}"
 if [[ "$target" == restart-webhook ]]; then
   printf 'restart-webhook\n' >> "$CALLS"
   [[ ! -e /dev/fd/9 ]] || exit 96
@@ -213,6 +218,19 @@ printf 'launchctl %s\n' "$*" >> "$CALLS"
 label="${2##*/}"
 if [[ -r "$HOME/.test-launchctl/$label.pid" ]]; then printf 'pid = %s\n' "$(cat "$HOME/.test-launchctl/$label.pid")"; fi
 if [[ -r "$HOME/.test-launchctl/$label.port" ]]; then printf 'K3DM_WEBHOOK_PORT => %s\n' "$(cat "$HOME/.test-launchctl/$label.port")"; fi
+EOF
+  cat > "$BATS_TEST_TMPDIR/stubs/security" <<'EOF'
+#!/usr/bin/env bash
+printf 'security %s\n' "$*" >> "$SECURITY_CALLS"
+case "${SECURITY_LOCKED:-0}" in
+  0) exit 0 ;;
+  second) [[ "$(wc -l < "$SECURITY_CALLS" | tr -d ' ')" == 1 ]] ;;
+  *) exit 1 ;;
+esac
+EOF
+  cat > "$BATS_TEST_TMPDIR/stubs/uname" <<'EOF'
+#!/usr/bin/env bash
+if [[ "${FAKE_DARWIN:-0}" == 1 && "${1:-}" == -s ]]; then printf 'Darwin\n'; else exec /usr/bin/uname "$@"; fi
 EOF
   cat > "$BATS_TEST_TMPDIR/stubs/curl" <<'EOF'
 #!/usr/bin/env bash
@@ -863,10 +881,11 @@ install_fixture() {
   fixture_sha="$("$REAL_GIT" -C "$WORK" rev-parse HEAD)"
   run env PROMOTE_TO_SHA="$fixture_sha" "$WORK/bin/k3dm-hub-deploy" extra
   [ "$status" -eq 0 ]
-  [[ "$output" == *'launchd unwired 5'* ]]
+  [[ "$output" == *'launchd unwired 4'* ]]
   [[ "$output" == *'launchd webhook-token-rotate is excluded'* ]]
   grep -qx install-sandbox-reaper "$CALLS"
-  [ "$(grep -Ec '^(install-token-rotator|install-dispatch|install-webhook|install-hermes|install-heartbeat|install-prometheus-auth-proxy|install-vault-failover)' "$CALLS" || true)" -eq 0 ]
+  grep -qx install-prometheus-auth-proxy "$CALLS"
+  [ "$(grep -Ec '^(install-token-rotator|install-dispatch|install-webhook|install-hermes|install-heartbeat|install-vault-failover)' "$CALLS" || true)" -eq 0 ]
 }
 
 @test "P1 fresh pidless lock is retained and dead owner lock is recovered" {
@@ -881,6 +900,54 @@ install_fixture() {
   run "$WORK/bin/k3dm-hub-deploy" changed
   [ "$status" -eq 0 ]
   grep -qx install-sandbox-reaper "$CALLS"
+}
+
+@test 'HD-E1 locked login Keychain stops before state, lock, promote and make' {
+  run env FAKE_DARWIN=1 SECURITY_LOCKED=1 "$WORK/bin/k3dm-hub-deploy" base
+  [ "$status" -eq 1 ]
+  [[ "$output" == *'login Keychain is locked or not reachable'*'nothing was changed'* ]]
+  [ "$(wc -l < "$SECURITY_CALLS" | tr -d ' ')" -eq 1 ]
+  [ ! -e "$HOME/.local/share/k3d-manager/hub-deploy" ]
+  [ "$(grep -c '^promote ' "$CALLS" || true)" -eq 0 ]
+  [ "$(grep -c '^make ' "$CALLS" || true)" -eq 0 ]
+}
+
+@test 'HD-E1 unlocked login Keychain permits both deploy stages' {
+  run env FAKE_DARWIN=1 SECURITY_LOCKED=0 "$WORK/bin/k3dm-hub-deploy" base
+  [ "$status" -eq 0 ]
+  [ "$(wc -l < "$SECURITY_CALLS" | tr -d ' ')" -eq 2 ]
+  grep -q '^rollout$' "$CALLS"
+}
+
+@test 'HD-E1 a Keychain that locks before stage two stops with the promoted wording' {
+  run env FAKE_DARWIN=1 SECURITY_LOCKED=second PROMOTE_TO_SHA="$CHANGED_SHA" "$WORK/bin/k3dm-hub-deploy" fixture-changed
+  [ "$status" -eq 1 ]
+  [[ "$output" == *'hub-deploy: the login Keychain is locked or not reachable from this session; deploy/hub is already promoted, nothing more was applied. Run: security unlock-keychain, then start again'* ]] || false
+  [[ "$output" != *'nothing was changed'* ]] || false
+  [ "$(wc -l < "$SECURITY_CALLS" | tr -d ' ')" -eq 2 ]
+  [ "$(grep -c '^promote ' "$CALLS" || true)" -eq 1 ]
+  [ "$(grep -Ec '^(appsets-reapply|appsets-check|platform-ops|install-|rollout)' "$CALLS" || true)" -eq 0 ]
+}
+
+@test 'HD-E1 the role gate answers before the Keychain check' {
+  printf 'client\n' > "$XDG_CONFIG_HOME/k3d-manager/machine-role"
+  run env FAKE_DARWIN=1 SECURITY_LOCKED=1 "$WORK/bin/k3dm-hub-deploy" base
+  [ "$status" -ne 0 ]
+  [ ! -s "$SECURITY_CALLS" ]
+}
+
+@test 'HD-E3 a make mismatch without approval stops at superseded with the plain wording' {
+  export CHANGED_SHA OTHER_SHA
+  for step in appsets-reapply platform-ops; do
+    "$REAL_GIT" -C "$WORK" push --quiet origin "+$BASE_SHA:refs/heads/deploy/hub"
+    "$REAL_GIT" -C "$WORK" checkout -q --detach "$BASE_SHA"
+    rm -rf "$HOME/.local/share/k3d-manager/hub-deploy"
+    run env E4_MAKE_MODE=1 E4_MAKE_SUPERSEDED=1 E4_MAKE_STEP="$step" E4_GOT_SHA="$OTHER_SHA" PROMOTE_TO_SHA="$CHANGED_SHA" "$WORK/bin/k3dm-hub-deploy" fixture-changed
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"hub-deploy: deploy/hub is now ${OTHER_SHA:0:7}, not ${CHANGED_SHA:0:7}; superseded"* ]] || false
+    [[ "$output" == *'stopped at superseded'* ]] || false
+    [[ "$output" != *'approval '* ]] || false
+  done
 }
 
 @test "P1 superseded run records the applied appsets base" {
@@ -1340,6 +1407,15 @@ EOF
   grep -q "PLATFORM_OPS_SHA=$CHANGED_SHA" "$BATS_TEST_TMPDIR/e4-make-env"
   [ "$(grep -c '^K3DM_SUPERSEDED_OUT=' "$BATS_TEST_TMPDIR/e4-make-env")" -eq 2 ]
   while IFS= read -r line; do path="${line#K3DM_SUPERSEDED_OUT=}"; [ ! -e "$path" ]; done < <(grep '^K3DM_SUPERSEDED_OUT=' "$BATS_TEST_TMPDIR/e4-make-env")
+  grep -q 'appsets-reapply APPSETS_SHA=' "$BATS_TEST_TMPDIR/e4-make-args"
+  grep -q 'platform-ops PLATFORM_OPS_SHA=' "$BATS_TEST_TMPDIR/e4-make-args"
+}
+
+@test 'HD-E3 ordinary promotion also pins appsets and platform-ops to the promoted commit' {
+  run env E4_MAKE_MODE=1 PROMOTE_TO_SHA="$CHANGED_SHA" "$WORK/bin/k3dm-hub-deploy" fixture-changed
+  [ "$status" -eq 0 ]
+  grep -q "APPSETS_SHA=$CHANGED_SHA" "$BATS_TEST_TMPDIR/e4-make-env"
+  grep -q "PLATFORM_OPS_SHA=$CHANGED_SHA" "$BATS_TEST_TMPDIR/e4-make-env"
   grep -q 'appsets-reapply APPSETS_SHA=' "$BATS_TEST_TMPDIR/e4-make-args"
   grep -q 'platform-ops PLATFORM_OPS_SHA=' "$BATS_TEST_TMPDIR/e4-make-args"
 }

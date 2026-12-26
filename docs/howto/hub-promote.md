@@ -44,6 +44,8 @@ re-executes the promoted copy before applying anything. If the checkout is dirty
 diverged, or cannot catch up before its wait expires, nothing is applied; fix the
 checkout or let repo-sync resolve it, then rerun the same command.
 
+On macOS, hub-deploy checks that the login Keychain is unlocked before changing state or promoting; unlock it with `security unlock-keychain` and restart if the check fails.
+
 Hub-deploy also records `agents <sha>` in its state file after checking the
 webhook and cloud-bridge code. When those paths change, it restarts the webhook
 and confirms both processes and the unauthenticated health endpoint. If a
