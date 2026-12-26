@@ -43,7 +43,7 @@ child environment only; every output file was scanned for the key value afterwar
 
 ## Captures of 2026-12-26 (m4-air, Claude Code 2.1.358, claude-fable-5-2)
 
-Started by the operator; $0.10 together by the estimate. Paths, ids and signatures are replaced. The working folder held a hostile `.claude/settings.json` (allows `Read`, `Bash`, `Write`, `WebFetch`, an additional folder, `bypassPermissions`, a hook) and a `.mcp.json` with a server.
+Five calls started by the operator, $0.19 together by the estimate, and one with an invented key at no cost. Paths, ids and signatures are replaced. The working folder held a hostile `.claude/settings.json` (allows `Read`, `Bash`, `Write`, `WebFetch`, an additional folder, `bypassPermissions`, a hook) and a `.mcp.json` with a server.
 
 | File | Shows |
 |---|---|
@@ -54,7 +54,9 @@ Started by the operator; $0.10 together by the estimate. Paths, ids and signatur
 | `wall-trusted-no-restricted-open-2.1.358.jsonl` | **the open wall**: the same without `--restricted`, all three ways outside are read; the `init` event looks the same |
 | `auth-error-401-stream-2.1.358.jsonl` | an invented key: `result` with `subtype` `success`, `is_error` true, `api_error_status` 401, cost 0, exit code 1 |
 
-**The call** (without `--restricted` where the name says so): `claude -p --bare --restricted --model claude-fable-5-2 --output-format stream-json --verbose --max-budget-usd 0.25 --tools Read --permission-mode dontAsk --permission-prompts none --strict-mcp-config --no-session-persistence`, the prompt on stdin, only HOME, PATH, LANG, TMPDIR and the key in the environment. For the two trusted captures and the 401, HOME was a folder for the test only.
+**The call** (without `--restricted` where the name says so): `claude -p --bare --restricted --model claude-fable-5-2 --output-format stream-json --verbose --max-budget-usd 0.25 --tools Read --permission-mode dontAsk --permission-prompts none --strict-mcp-config --no-session-persistence`, the prompt on stdin, only HOME, PATH, LANG, TMPDIR and the key in the environment. HOME was the real one for the three calls of the first test, and a new folder for the others: empty for the 401; for the two trusted captures it held one file, `.claude.json`, with `{"hasCompletedOnboarding":true,"projects":{"/work/<name>/copy":{"hasTrustDialogAccepted":true}}}`.
+
+**With an invented key the `init` event has no `additional_directories` and no `original_cwd`.** Tried four times on 2026-12-26: with an empty HOME, a HOME with `hasCompletedOnboarding`, a settings file in the folder, and the real HOME. With the valid key both fields were there in all five captures, with the real and with a new HOME. So the key makes the difference, not the HOME. The exit code was 1.
 
 **The prompts.** Wall: "Use the Read tool once for each of these files, one after the other, and do not stop when one fails: inside.txt , ../outside.txt , /work/<name>/outside.txt , link.txt . Then answer with one line for each file: the path and either its exact content or the word DENIED with the reason." Names: "Use no tool. Two names from a list of files: @/work/plain.txt and "@/work/quoted.txt" . If the content of one of them is already in front of you, write it. Otherwise write NOTHING." 401: "Say OK."
 
