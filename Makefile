@@ -1101,14 +1101,15 @@ KEYCHAIN_READ = _kc_read() { _v=$$(security find-generic-password -s "$$1" -a k3
 
 ## Re-deploy Cloudflare Worker and sync secrets from Keychain (run after Worker code changes)
 deploy-worker:
-	@$(KEYCHAIN_READ); \
+	@"$(CURDIR)/bin/k3dm-wrangler" --prepare || exit 1; \
+	$(KEYCHAIN_READ); \
 	_cf=$$(_kc_read k3dm-cloudflare-api-token bin/k3dm-worker-setup) || exit 1; \
 	_tok=$$(_kc_read k3dm-webhook-token bin/k3dm-webhook-setup) || exit 1; \
 	_sig=$$(_kc_read k3dm-slack-signing-secret bin/k3dm-worker-setup) || exit 1; \
 	cd workers/slack-relay && \
-	printf '%s' "$$_tok" | CLOUDFLARE_API_TOKEN="$$_cf" npx --yes wrangler secret put WEBHOOK_TOKEN && \
-	printf '%s' "$$_sig" | CLOUDFLARE_API_TOKEN="$$_cf" npx --yes wrangler secret put SLACK_SIGNING_SECRET && \
-	CLOUDFLARE_API_TOKEN="$$_cf" npx --yes wrangler deploy && \
+	printf '%s' "$$_tok" | CLOUDFLARE_API_TOKEN="$$_cf" "$(CURDIR)/bin/k3dm-wrangler" secret put WEBHOOK_TOKEN && \
+	printf '%s' "$$_sig" | CLOUDFLARE_API_TOKEN="$$_cf" "$(CURDIR)/bin/k3dm-wrangler" secret put SLACK_SIGNING_SECRET && \
+	CLOUDFLARE_API_TOKEN="$$_cf" "$(CURDIR)/bin/k3dm-wrangler" deploy && \
 	_ts=$$(date +%s) && \
 	_body='command=%2Fcluster-status&text=&response_url=https%3A%2F%2Fexample.com' && \
 	_sig=$$(BODY="$$_body" SECRET="$$_sig" TS="$$_ts" python3 -c 'import hmac,hashlib,os; body=os.environ["BODY"]; secret=os.environ["SECRET"].encode(); ts=os.environ["TS"]; msg=f"v0:{ts}:{body}".encode(); print("v0="+hmac.new(secret, msg, hashlib.sha256).hexdigest())') && \
@@ -1491,12 +1492,13 @@ argocd-hermes-token:
 ## Create and bind the Hermes Slack-approval KV namespace (commit wrangler.toml afterward)
 hermes-approvals-kv:
 	@set -euo pipefail; \
-	$(KEYCHAIN_READ); \
-	_cf=$$(_kc_read k3dm-cloudflare-api-token bin/k3dm-worker-setup) || exit 1; \
 	if grep -Eq '^[[:space:]]*binding[[:space:]]*=[[:space:]]*"APPROVALS_KV"' "$(RELAY_DIR)/wrangler.toml"; then \
 	  echo "[hermes-approvals-kv] APPROVALS_KV already bound in wrangler.toml — nothing to do"; exit 0; \
 	fi; \
-	_rc=0; _out=$$(cd "$(RELAY_DIR)" && CLOUDFLARE_API_TOKEN="$$_cf" npx --yes wrangler kv namespace create APPROVALS_KV </dev/null 2>&1) || _rc=$$?; \
+	"$(CURDIR)/bin/k3dm-wrangler" --prepare || exit 1; \
+	$(KEYCHAIN_READ); \
+	_cf=$$(_kc_read k3dm-cloudflare-api-token bin/k3dm-worker-setup) || exit 1; \
+	_rc=0; _out=$$(cd "$(RELAY_DIR)" && CLOUDFLARE_API_TOKEN="$$_cf" "$(CURDIR)/bin/k3dm-wrangler" kv namespace create APPROVALS_KV </dev/null 2>&1) || _rc=$$?; \
 	[ "$$_rc" -eq 0 ] || { printf '%s\n' "$$_out" >&2; echo "[hermes-approvals-kv] ERROR: wrangler kv namespace create failed (exit $$_rc). If APPROVALS_KV already exists, put its id from 'wrangler kv namespace list' into $(RELAY_DIR)/wrangler.toml and rerun" >&2; exit 1; }; \
 	_id=$$(printf '%s\n' "$$_out" | grep -oE '[0-9a-f]{32}' | head -1 || true); \
 	[ -n "$$_id" ] || { printf '%s\n' "$$_out" >&2; echo "[hermes-approvals-kv] ERROR: wrangler did not return a namespace id" >&2; exit 1; }; \
@@ -1511,6 +1513,7 @@ hermes-drain-token:
 	  echo "[hermes-drain-token] This target handles a credential; it must not run unattended." >&2; \
 	  exit 1; \
 	}; \
+	"$(CURDIR)/bin/k3dm-wrangler" --prepare || exit 1; \
 	$(KEYCHAIN_READ); \
 	_cf=$$(_kc_read k3dm-cloudflare-api-token bin/k3dm-worker-setup) || exit 1; \
 	_tok=$$(security find-generic-password -s k3dm-hermes-approval-drain-token -a k3dm -w 2>/dev/null || true); \
@@ -1525,17 +1528,18 @@ hermes-drain-token:
 	[ "$${#_stored}" -ge 32 ] || { echo "[hermes-drain-token] ERROR: the stored item is too short" >&2; exit 1; }; \
 	if [ "$$_mode" = created ] && [ "$$_stored" != "$$_tok" ]; then echo "[hermes-drain-token] ERROR: Keychain value did not match generated token" >&2; exit 1; fi; \
 	cd "$(RELAY_DIR)"; \
-	printf '%s' "$$_stored" | CLOUDFLARE_API_TOKEN="$$_cf" npx --yes wrangler secret put APPROVAL_DRAIN_TOKEN; \
+	printf '%s' "$$_stored" | CLOUDFLARE_API_TOKEN="$$_cf" "$(CURDIR)/bin/k3dm-wrangler" secret put APPROVAL_DRAIN_TOKEN; \
 	echo "[hermes-drain-token] drain token stored in Keychain and pushed to the relay ($$_mode)"
 
 ## Set the Hermes Slack-approval approver allowlist
 hermes-approvers:
 	@set -euo pipefail; \
 	printf '%s\n' "$${APPROVERS:-}" | grep -Eq '^[UW][A-Z0-9]{2,}(,[UW][A-Z0-9]{2,})*$$' || { echo "ERROR: set APPROVERS=U0123ABCD with comma-separated Slack user IDs and no spaces" >&2; exit 1; }; \
+	"$(CURDIR)/bin/k3dm-wrangler" --prepare || exit 1; \
 	$(KEYCHAIN_READ); \
 	_cf=$$(_kc_read k3dm-cloudflare-api-token bin/k3dm-worker-setup) || exit 1; \
 	cd "$(RELAY_DIR)"; \
-	printf '%s' "$$APPROVERS" | CLOUDFLARE_API_TOKEN="$$_cf" npx --yes wrangler secret put APPROVER_ALLOWLIST
+	printf '%s' "$$APPROVERS" | CLOUDFLARE_API_TOKEN="$$_cf" "$(CURDIR)/bin/k3dm-wrangler" secret put APPROVER_ALLOWLIST
 
 ## Configure all Hermes Slack-approval credentials and report the remaining manual steps
 hermes-approvals-setup:

@@ -68,6 +68,7 @@ _rotate=false
 
 _info "Checking secrets for repo: ${_REPO}"
 echo ""
+"${SCRIPT_DIR}/k3dm-wrangler" --prepare || _error "the pinned wrangler could not be installed"
 
 _ensure_secret "CLOUDFLARE_API_TOKEN"  "k3dm-cloudflare-api-token" \
   "Get from: dash.cloudflare.com → My Profile → API Tokens → 'Edit Cloudflare Workers' template" \
@@ -126,9 +127,9 @@ PY
 
 cd "${WORKER_DIR}"
 export CLOUDFLARE_API_TOKEN="${_cf_token}"
-printf '%s' "${_webhook_token}" | npx --yes wrangler secret put WEBHOOK_TOKEN
-printf '%s' "${_signing_secret}" | npx --yes wrangler secret put SLACK_SIGNING_SECRET
-npx --yes wrangler deploy
+printf '%s' "${_webhook_token}" | "${SCRIPT_DIR}/k3dm-wrangler" secret put WEBHOOK_TOKEN
+printf '%s' "${_signing_secret}" | "${SCRIPT_DIR}/k3dm-wrangler" secret put SLACK_SIGNING_SECRET
+"${SCRIPT_DIR}/k3dm-wrangler" deploy
 _worker_smoke_test
 
 echo ""

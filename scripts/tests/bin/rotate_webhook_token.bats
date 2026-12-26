@@ -6,7 +6,9 @@ setup() {
   ROOT="$(cd "${BATS_TEST_FILENAME%/scripts/tests/bin/*}" && pwd)"
   TEST_ROOT="${BATS_TEST_TMPDIR}/rotate"
   STUB_BIN="${TEST_ROOT}/bin"
-  mkdir -p "${STUB_BIN}" "${TEST_ROOT}/home/.config/k3d-manager"
+  mkdir -p "${STUB_BIN}" "${TEST_ROOT}/home/.config/k3d-manager" "${TEST_ROOT}/wrangler"
+  cp "${BATS_TEST_DIRNAME}/../../../workers/slack-relay/package.json" "${BATS_TEST_DIRNAME}/../../../workers/slack-relay/package-lock.json" "${TEST_ROOT}/wrangler/"
+  export K3DM_WRANGLER_DIR="${TEST_ROOT}/wrangler"
   export HOME="${TEST_ROOT}/home" TEST_ROOT STUB_BIN REAL_MAKE
   unset INFRA_CONTEXT GH_REPO
   export SECURITY_STORE="${TEST_ROOT}/keychain" STUB_LOG="${TEST_ROOT}/calls" GH_UPDATED_AT=2026-12-25T12:00:00Z GH_AFTER_UPDATED_AT=2030-01-01T00:00:00Z
@@ -69,7 +71,14 @@ case " $* " in
   *) cat >/dev/null;;
 esac
 STUB
-  cat >"${STUB_BIN}/npx" <<'STUB'
+  cat >"${STUB_BIN}/npm" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\0' npm "$@" >>"${STUB_LOG}"
+[[ "${CLOUDFLARE_API_TOKEN+x}" != x ]]
+mkdir -p "${K3DM_WRANGLER_DIR}/node_modules/wrangler/bin"
+: >"${K3DM_WRANGLER_DIR}/node_modules/wrangler/bin/wrangler.js"
+STUB
+  cat >"${STUB_BIN}/node" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\0' npx "$@" >>"${STUB_LOG}"
 cat >"${TOKEN_FILE}"
@@ -107,9 +116,20 @@ exit 0
 STUB
   chmod +x "${STUB_BIN}"/*
   export PATH="${STUB_BIN}:${PATH}"
-  for program in openssl security npx gh kubectl make curl base64 xxd tr; do
+  for program in openssl security npm node gh kubectl make curl base64 xxd tr; do
     [[ "$(command -v "$program")" == "${STUB_BIN}/${program}" ]] || return 1
   done
+}
+
+@test "rotation changes nothing when the pinned wrangler cannot be installed" {
+  run env K3DM_ALLOW_LOCAL_HUB=1 K3DM_WRANGLER_DIR="${TEST_ROOT}/missing-wrangler" "${ROOT}/bin/rotate-webhook-token"
+  [ "${status}" -eq 1 ]
+  [[ "${output}" == *'pinned wrangler could not be installed'* ]]
+  [ ! -e "${TOKEN_FILE}" ]
+  [ ! -e "${CLUSTER_FILE}" ]
+  [ ! -e "${GH_FILE}" ]
+  run grep -Fx security < <(tr '\0' '\n' <"${STUB_LOG}")
+  [ "${status}" -ne 0 ]
 }
 
 @test "rotation gives the same token to all four places" {

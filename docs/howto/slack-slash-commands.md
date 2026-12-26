@@ -107,9 +107,11 @@ Run once per machine. Safe to re-run.
 ### Prerequisites
 
 - `gh` authenticated (`gh auth login`)
-- `node` / `npx` available (`brew install node`)
+- `node` and `npm` available (`brew install node`)
 - Cloudflare account at dash.cloudflare.com
 - Slack app created at api.slack.com/apps (see [Create Slack App](#1-create-slack-app))
+
+Wrangler is pinned to 4.177.0 in `workers/slack-relay/package.json` and its lock file. Dependabot checks weekly and waits seven days before opening an update. After renewing the pin, the first `bin/k3dm-wrangler` call installs the locked version automatically.
 
 ### 1. Create Slack App
 

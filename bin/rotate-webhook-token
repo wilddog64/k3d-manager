@@ -35,9 +35,10 @@ _repair() { printf 'run bin/rotate-webhook-token --resync'; }
 
 started_epoch="$(date -u +%s)"
 "$REPO_ROOT/bin/k3dm-require-role" hub >/dev/null 2>&1 || _err 'hub role check failed — run make machine-setup ROLE=hub on the hub'
-for program in openssl security npx gh kubectl make curl base64 xxd tr; do
+for program in openssl security node npm gh kubectl make curl base64 xxd tr; do
   command -v "$program" >/dev/null 2>&1 || _err "$program is not available"
 done
+"$REPO_ROOT/bin/k3dm-wrangler" --prepare || _err 'the pinned wrangler could not be installed'
 cf_token="$(_kc_read k3dm-cloudflare-api-token bin/k3dm-worker-setup)"
 if [[ "$resync" == true ]]; then
   token="$(_kc_read k3dm-webhook-token bin/k3dm-webhook-setup)"
@@ -53,7 +54,7 @@ fi
 
 cluster_token=''
 worker_ok=false keychain_ok=false cluster_ok=false github_ok=false restart_ok=true
-if printf '%s' "$token" | CLOUDFLARE_API_TOKEN="$cf_token" npx --yes wrangler secret put WEBHOOK_TOKEN --cwd "$REPO_ROOT/workers/slack-relay" >/dev/null; then worker_ok=true; fi
+if printf '%s' "$token" | CLOUDFLARE_API_TOKEN="$cf_token" "$REPO_ROOT/bin/k3dm-wrangler" secret put WEBHOOK_TOKEN --cwd "$REPO_ROOT/workers/slack-relay" >/dev/null; then worker_ok=true; fi
 if [[ "$resync" != true ]]; then
   [[ "$worker_ok" == true ]] || _stop "Failed to push WEBHOOK_TOKEN to Cloudflare — the other places keep the old token; $(_repair)"
   # shellcheck source=scripts/lib/keychain_write.sh

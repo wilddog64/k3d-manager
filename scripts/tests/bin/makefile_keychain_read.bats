@@ -3,7 +3,9 @@
 MAKEFILE="${BATS_TEST_DIRNAME}/../../../Makefile"
 
 setup() {
-  mkdir -p "${BATS_TEST_TMPDIR}/bin"
+  mkdir -p "${BATS_TEST_TMPDIR}/bin" "${BATS_TEST_TMPDIR}/wrangler"
+  cp "${BATS_TEST_DIRNAME}/../../../workers/slack-relay/package.json" "${BATS_TEST_DIRNAME}/../../../workers/slack-relay/package-lock.json" "${BATS_TEST_TMPDIR}/wrangler/"
+  export K3DM_WRANGLER_DIR="${BATS_TEST_TMPDIR}/wrangler"
   cat >"${BATS_TEST_TMPDIR}/bin/security" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -25,12 +27,18 @@ if [[ "${1:-}" == "find-generic-password" ]]; then
   esac
 fi
 EOF
-  cat >"${BATS_TEST_TMPDIR}/bin/npx" <<'EOF'
+  cat >"${BATS_TEST_TMPDIR}/bin/npm" <<'EOF'
+#!/usr/bin/env bash
+[[ "${CLOUDFLARE_API_TOKEN+x}" != x ]] || exit 1
+mkdir -p "${K3DM_WRANGLER_DIR}/node_modules/wrangler/bin"
+: >"${K3DM_WRANGLER_DIR}/node_modules/wrangler/bin/wrangler.js"
+EOF
+  cat >"${BATS_TEST_TMPDIR}/bin/node" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"${BATS_TEST_TMPDIR}/npx.calls"
 exit 0
 EOF
-  chmod +x "${BATS_TEST_TMPDIR}/bin/security" "${BATS_TEST_TMPDIR}/bin/npx"
+  chmod +x "${BATS_TEST_TMPDIR}/bin/security" "${BATS_TEST_TMPDIR}/bin/npm" "${BATS_TEST_TMPDIR}/bin/node"
   export PATH="${BATS_TEST_TMPDIR}/bin:${PATH}"
 }
 

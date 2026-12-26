@@ -4,10 +4,13 @@
 setup() {
   ROOT="$(cd "${BATS_TEST_FILENAME%/scripts/tests/bin/*}" && pwd)"
   REAL_BASH="$(command -v bash)" REAL_XXD="$(command -v xxd)" REAL_TR="$(command -v tr)"
-  REAL_BASE64="$(command -v base64)" REAL_PYTHON3="$(command -v python3)" REAL_OPENSSL="$(command -v openssl)" REAL_MAKE="$(command -v make)"
+  REAL_BASE64="$(command -v base64)" REAL_PYTHON3="$(command -v python3)" REAL_OPENSSL="$(command -v openssl)" REAL_MAKE="$(command -v make)" REAL_NODE="$(command -v node)"
   TEST_ROOT="${BATS_TEST_TMPDIR}/secret-argv" STUB_BIN="${BATS_TEST_TMPDIR}/secret-argv/bin"
-  mkdir -p "${STUB_BIN}" "${TEST_ROOT}/home" "${TEST_ROOT}/tmp" "${TEST_ROOT}/home/Library/LaunchAgents"
+  mkdir -p "${STUB_BIN}" "${TEST_ROOT}/wrangler" "${TEST_ROOT}/home" "${TEST_ROOT}/tmp" "${TEST_ROOT}/home/Library/LaunchAgents"
   export HOME="${TEST_ROOT}/home" TMPDIR="${TEST_ROOT}/tmp" TEST_ROOT STUB_BIN ROOT
+  cp "${BATS_TEST_DIRNAME}/../../../workers/slack-relay/package.json" "${BATS_TEST_DIRNAME}/../../../workers/slack-relay/package-lock.json" "${TEST_ROOT}/wrangler/"
+  export K3DM_WRANGLER_DIR="${TEST_ROOT}/wrangler"
+  export REAL_NODE
   export REAL_BASH REAL_XXD REAL_TR REAL_BASE64 REAL_PYTHON3 REAL_OPENSSL REAL_MAKE
   export http_proxy=http://127.0.0.1:9 https_proxy=http://127.0.0.1:9 all_proxy=http://127.0.0.1:9 no_proxy='' NO_PROXY=''
   export HTTP_PROXY="${http_proxy}" HTTPS_PROXY="${https_proxy}" ALL_PROXY="${all_proxy}" ARGOCD_HOST=argocd.invalid
@@ -89,7 +92,7 @@ case "$code" in
 esac
 STUB
   chmod +x "${STUB_BIN}/python3"
-  for tool in gh launchctl make npx sleep; do
+  for tool in gh launchctl make npm node sleep; do
     cat >"${STUB_BIN}/${tool}" <<EOF
 #!/usr/bin/env bash
 printf '%s\\0' '${tool}' "\$@" >>"\${STUB_LOG}"
@@ -102,7 +105,14 @@ STUB
       ;;
       make) printf 'exit 0\n' >>"${STUB_BIN}/${tool}";;
       sleep) printf 'exit 0\n' >>"${STUB_BIN}/${tool}";;
-      npx) cat >>"${STUB_BIN}/${tool}" <<'STUB'
+      npm) cat >>"${STUB_BIN}/${tool}" <<'STUB'
+[[ "${CLOUDFLARE_API_TOKEN+x}" != x ]] || exit 1
+mkdir -p "${K3DM_WRANGLER_DIR}/node_modules/wrangler/bin"
+: >"${K3DM_WRANGLER_DIR}/node_modules/wrangler/bin/wrangler.js"
+STUB
+      ;;
+      node) cat >>"${STUB_BIN}/${tool}" <<'STUB'
+printf '%s\0' npx "$@" >>"${STUB_LOG}"
 n=0; for f in "${Npx_INPUT}."*; do [[ -e "$f" ]] && n=$((n+1)); done
 n=$((n+1)); cat >"${Npx_INPUT}.${n}"
 exit 0
@@ -123,7 +133,7 @@ printf 'ZmFrZS12YXVsdC10b2tlbg=='
 STUB
   chmod +x "${STUB_BIN}/kubectl" "${STUB_BIN}/security" "${STUB_BIN}/curl" "${STUB_BIN}/argocd"
   export PATH="${STUB_BIN}:${PATH}"
-  for tool in security curl npx gh launchctl argocd; do [ "$(command -v "$tool")" = "${STUB_BIN}/${tool}" ] || return 1; done
+  for tool in security curl npm node gh launchctl argocd; do [ "$(command -v "$tool")" = "${STUB_BIN}/${tool}" ] || return 1; done
   [ "$(command -v make)" = "${STUB_BIN}/make" ] || return 1
 
 }
