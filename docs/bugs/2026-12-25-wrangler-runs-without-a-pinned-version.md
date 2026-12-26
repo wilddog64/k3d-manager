@@ -1,13 +1,15 @@
 # Bug: `npx --yes wrangler` runs the newest version, with our Cloudflare token
 
-**Status:** OPEN — spec rev 2, 2026-12-25, after Neon's blind review (READY WITH FIXES, all five findings taken in, `docs/reviews/2026-12-25-wrangler-pin-spec-neon.md`); intents not approved yet
+**Status:** OPEN — spec rev 2, 2026-12-25, after Neon's blind review (READY WITH FIXES, all five findings taken in, `docs/reviews/2026-12-25-wrangler-pin-spec-neon.md`); intents approved
 **Priority:** P2 (a security finding is never below P2)
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-25
+**Waiting on:** dispatch — since 2026-12-25
 **Approval:** operator, 2026-12-25: "yes" to "Do you approve this plan, with version 4.177.0 and the 7-day wait for updates?"
 **Prior art:** exact-slug search of `docs/bugs/`, `docs/issues/` and `docs/plans/` for `wrangler`: only `docs/bugs/2026-10-04-hermes-approvals-kv-tests-copy-bound-wrangler-toml.md`, other topic; similarity search not available on the m4 (login keychain locked for this session)
+**Intent approval words:** "approved" (operator, 2026-12-25, to "Do you approve all four intents (WR-E1, WR-E2, CN-E1, CN-E2), so that Luna can start both builds?")
+**Intent approved:** operator, 2026-12-25
 **Release:** v1.51.2
 **Branch:** `k3d-manager-v1.51.2`
 **Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch start`; **Verifier:** Claude.
