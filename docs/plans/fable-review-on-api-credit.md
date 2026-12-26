@@ -1,6 +1,6 @@
 # One command for a Fable review, paid by the monthly API credit
 
-**Status:** DRAFT rev 2, 2026-12-26 (Claude): P1 to P4 proven, the service chosen; next a blind review, then the intents
+**Status:** DRAFT rev 2, 2026-12-26 (Claude): P1 to P5 answered, the service and the limit of the key settled; next the pass of the security lead and a blind review, then the intents
 **Release:** proposed as the first plan of v1.52.0 at the groom of 2026-12-27 (operator, 2026-12-26: "yes" to "Shall I rewrite the API reviewer plan as this small version and put it first in tomorrow's grooming for v1.52.0?"). v1.52.0 holds 5 of 5 plans, so one plan that has not started moves; this file gets the version in its name then.
 **Replaces:** [`v1.48.0-claude-api-blind-reviewer.md`](v1.48.0-claude-api-blind-reviewer.md) (rev 2: 11 blockers, most of them in the parts that are left out here)
 **Asked by:** operator, 2026-12-26: "we can also use $100 api credit to review private repos"
@@ -84,7 +84,7 @@ P1 to P4 needed the key and cost less than $1 together.
 
 1. Settled, operator, 2026-12-26: "yes" to "May I run these four tests now with your API key, for at most $1 in total?"
 2. Settled, operator, 2026-12-26: "yes" to "Shall the reviews be started by a small service in your desktop session on the M4, with a limit of $3 for one review and $10 for one day?"
-3. Is the limit of the first version acceptable (code under the operator's account can get the key)? Recommended by the security lead and by Claude
+3. Settled, operator, 2026-12-26: "yes, and you can tell 4.8 that suggestion approved" to "Do you accept for the first version that programs under your own account could get the API key?"
 4. When the credit is used up: stop and use the subagent again (proposed), or buy more?
 
 ## Files
