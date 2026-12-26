@@ -56,3 +56,7 @@ plan2-probe|not installed by setup: one-shot LaunchAgent written, bootstrapped a
 plan2-probe-p4b|not installed by setup: one-shot LaunchAgent written, bootstrapped and removed by bin/k3dm-plan2-probe p4b for plan 2 proof P4b (docs/plans/v1.47.0-slack-agent-dispatch-0b-p4b-probe.md)
 install-power-watch|operator-run per laptop: make install-power-watch PROFILE=stationary (m4, m5) or PROFILE=mobile (m2) (docs/howto/laptop-power-watch.md)
 power-watch|operator-run LaunchAgent on each laptop, loaded by make install-power-watch PROFILE=...
+dr-drill|operator-run on the M2: make dr-drill-schedule installs its Sunday 05:00 LaunchAgent (docs/howto/hub-dr-drill.md)
+install-dr-drill|operator-run on the M2: make dr-drill-schedule installs its Sunday 05:00 LaunchAgent (docs/howto/hub-dr-drill.md)
+dr-drill-publish|operator-run on the M4: make dr-drill-publish-schedule installs its daily 09:00 LaunchAgent (docs/howto/hub-dr-drill.md)
+install-dr-drill-publish|operator-run on the M4: make dr-drill-publish-schedule installs its daily 09:00 LaunchAgent (docs/howto/hub-dr-drill.md)

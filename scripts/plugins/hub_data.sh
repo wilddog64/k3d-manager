@@ -524,6 +524,60 @@ function hub_data_export_unschedule() { (
   launchctl bootout "gui/$(id -u)/com.k3d-manager.hub-data-export" 2>/dev/null || true
 ) }
 
+function _hub_data_dr_drill_is_m2() {
+  [[ "${DR_DRILL_ALLOW_HOST:-0}" == 1 ]] && return 0
+  local host local_name
+  host="$(hostname 2>/dev/null || true)"
+  local_name="$(scutil --get LocalHostName 2>/dev/null || true)"
+  [[ "$host" == m2-air.local || "$local_name" == m2-air ]]
+}
+
+function _hub_data_dr_drill_schedule() { (
+  local name="$1" template="${SCRIPT_DIR}/etc/launchd/$2.plist.tmpl" plist="${HOME}/Library/LaunchAgents/$2.plist" root="${_HUB_DATA_ROOT}"
+  local requirement="$3"
+  _is_mac || return 0
+  if [[ "$requirement" == m2 ]] && ! _hub_data_dr_drill_is_m2; then
+    _err '[hub-data] dr-drill schedule refused: this is not m2-air.local'
+    return 1
+  fi
+  if [[ "$requirement" == not-m2 ]] && _hub_data_dr_drill_is_m2; then
+    _err '[hub-data] dr-drill publish schedule refused: publishing on the M2 would log in to itself'
+    return 1
+  fi
+  command -v launchctl >/dev/null 2>&1 || { _err '[hub-data] launchctl not available'; return 1; }
+  mkdir -p "$(dirname "$plist")" "${HOME}/Library/Logs" "${HOME}/.k3dm/dr-drill"
+  sed -e "s|{{K3D_MANAGER_REPO}}|${root}|g" -e "s|{{HOME}}|${HOME}|g" "$template" > "$plist" || { _err "[hub-data] failed to write $plist"; return 1; }
+  if [[ "${K3DM_AGENT_LOAD:-1}" != 0 ]]; then
+    launchctl bootout "gui/$(id -u)/${name}" 2>/dev/null || true
+    if ! launchctl bootstrap "gui/$(id -u)" "$plist"; then
+      _err "[hub-data] launchctl bootstrap failed for ${name}"
+      return 1
+    fi
+  fi
+) }
+
+function hub_data_dr_drill_schedule() {
+  _hub_data_dr_drill_schedule com.k3d-manager.dr-drill com.k3d-manager.dr-drill m2
+}
+
+function hub_data_dr_drill_unschedule() { (
+  local plist="${HOME}/Library/LaunchAgents/com.k3d-manager.dr-drill.plist"
+  _is_mac || return 0
+  if [[ "${K3DM_AGENT_LOAD:-1}" != 0 ]] && command -v launchctl >/dev/null 2>&1; then launchctl bootout "gui/$(id -u)/com.k3d-manager.dr-drill" 2>/dev/null || true; fi
+  rm -f "$plist"
+) }
+
+function hub_data_dr_drill_publish_schedule() {
+  _hub_data_dr_drill_schedule com.k3d-manager.dr-drill-publish com.k3d-manager.dr-drill-publish not-m2
+}
+
+function hub_data_dr_drill_publish_unschedule() { (
+  local plist="${HOME}/Library/LaunchAgents/com.k3d-manager.dr-drill-publish.plist"
+  _is_mac || return 0
+  if [[ "${K3DM_AGENT_LOAD:-1}" != 0 ]] && command -v launchctl >/dev/null 2>&1; then launchctl bootout "gui/$(id -u)/com.k3d-manager.dr-drill-publish" 2>/dev/null || true; fi
+  rm -f "$plist"
+) }
+
 function _hub_data_meta_field() {
   local file="$1" ns="$2" claim="$3" field="$4"
   awk -v ns="$ns" -v claim="$claim" -v field="$field" '$0 == "  name: " claim {hit=1} hit && $0 == "  namespace: " ns {matched=1} matched && $0 ~ "^  " field ":" {sub("^  " field ": *", ""); print; exit} /^---$/ {hit=0; matched=0}' "$file"

@@ -154,6 +154,32 @@ old. If list-only Vault login fails, rerun `make hub-data-export-setup`.
    `k3dm-dr-drill`). The M2 never writes to the data repository or pushes
    metrics.
 
+## Weekly schedule
+
+Install the jobs from Terminal.app in the checkout on each Mac:
+
+1. **M2:** `make dr-drill-schedule` installs `com.k3d-manager.dr-drill` for Sunday
+   at 05:00 local time. The M2 must be on power, have its lid open, and be logged
+   in to the desktop session. A locked screen is fine.
+2. **M4:** `make dr-drill-publish-schedule` installs
+   `com.k3d-manager.dr-drill-publish` for every day at 09:00 local time.
+
+If a drill cannot start, its result JSON contains a `refused` reason. The M4
+publishes that failure and the `DRDrillFailed` mail alert follows. Read the job
+logs at `~/Library/Logs/k3dm-dr-drill.log` on the M2 and
+`~/Library/Logs/k3dm-dr-drill-publish.log` on the M4.
+
+To start either job now, run its label in the GUI session:
+
+```sh
+launchctl kickstart gui/$(id -u)/com.k3d-manager.dr-drill
+launchctl kickstart gui/$(id -u)/com.k3d-manager.dr-drill-publish
+```
+
+Remove the jobs with `make dr-drill-unschedule` on the M2 and
+`make dr-drill-publish-unschedule` on the M4. `make dr-drill` remains available
+for a manual run.
+
 ## Reading the result
 
 `~/.k3dm/dr-drill/<run_timestamp>.json` on the M2:

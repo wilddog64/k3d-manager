@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Schedule the unattended recovery drill on the M2 each Sunday at 05:00 and publish results from the M4 daily at 09:00.
+
 ## [1.51.1] - 2026-12-24
 
 Bug-fix release: the first four P2 bug batches, security first. By operator decision it also carries small additions that were already on the branch.

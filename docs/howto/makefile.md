@@ -44,6 +44,8 @@ check writes its output under `${TMPDIR:-/tmp}/k3dm-smoke/<UTC-run>/`.
 | `make snapshot-schedule` / `make snapshot-unschedule` | hub snapshot schedule functions | Install or remove the Sunday 02:30 weekly snapshot LaunchAgent on the M4. |
 | `make dr-drill` | `bin/dr-drill` | Restore and verify the newest export on the M2. |
 | `make dr-drill-publish` | `bin/dr-drill-publish` | Publish the M2 result and metrics from the M4. |
+| `make dr-drill-schedule` / `make dr-drill-unschedule` | hub data drill schedule functions | Install or remove the Sunday 05:00 drill LaunchAgent on the M2. |
+| `make dr-drill-publish-schedule` / `make dr-drill-publish-unschedule` | hub data drill publish schedule functions | Install or remove the daily 09:00 publish LaunchAgent on the M4. |
 
 `make snapshot` captures the cold hub state and transfers it to
 `${K3DM_SNAPSHOT_HOST:-m2jump}:${K3DM_SNAPSHOT_DIR:-k3dm-snapshots}`, where a

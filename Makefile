@@ -70,7 +70,7 @@ RELAY_DIR        ?= workers/slack-relay
 K3DM_PYTHON3_PATH ?= /opt/homebrew/opt/python@3.14/bin/python3.14
 K3DM_MANAGER_BIN ?= ./scripts/k3d-manager
 
-.PHONY: appsets-reapply appsets-check codex-dispatch codex-status codex-land codex-land-pending codex-resume codex-abandon codex-prune codex-release-merged dispatch-metrics agy-wrapper-install agy-wrapper-uninstall bug-tally vault-dr-shards-save vault-dr-shards-export vault-dr-shards-import hub-data-export hub-data-export-setup hub-data-export-schedule hub-data-export-unschedule hub-data-prune dr-drill dr-drill-publish snapshot-schedule snapshot-unschedule orbstack-upgrade
+.PHONY: appsets-reapply appsets-check codex-dispatch codex-status codex-land codex-land-pending codex-resume codex-abandon codex-prune codex-release-merged dispatch-metrics agy-wrapper-install agy-wrapper-uninstall bug-tally vault-dr-shards-save vault-dr-shards-export vault-dr-shards-import hub-data-export hub-data-export-setup hub-data-export-schedule hub-data-export-unschedule hub-data-prune dr-drill dr-drill-publish dr-drill-schedule dr-drill-unschedule dr-drill-publish-schedule dr-drill-publish-unschedule snapshot-schedule snapshot-unschedule orbstack-upgrade
 .PHONY: trust-vault-ca
 .PHONY: promote hub-promote hub-deploy hub-rollback hub-promote-status install-repo-sync uninstall-repo-sync install-dispatch-stall-watch uninstall-dispatch-stall-watch install-power-watch uninstall-power-watch install-dispatch-metrics uninstall-dispatch-metrics
 .PHONY: e2e-sandbox-provision-preview
@@ -319,6 +319,18 @@ dr-drill:
 
 dr-drill-publish:
 	@bin/dr-drill-publish
+
+dr-drill-schedule:
+	@./scripts/k3d-manager hub_data_dr_drill_schedule
+
+dr-drill-unschedule:
+	@./scripts/k3d-manager hub_data_dr_drill_unschedule
+
+dr-drill-publish-schedule:
+	@./scripts/k3d-manager hub_data_dr_drill_publish_schedule
+
+dr-drill-publish-unschedule:
+	@./scripts/k3d-manager hub_data_dr_drill_publish_unschedule
 
 ## Tear down cluster (k3s-oci → destroy_cluster; others → bin/cluster-down)
 ## make down preserves the local Hub; set DELETE_HUB=1 to delete it
