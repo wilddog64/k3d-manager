@@ -10,7 +10,7 @@
 3. **Shop** (private note, item 3): morning check of payment after 01:00, then the catalog library spec. owner: Claude, by 2026-12-27.
 4. **tw-stock contract draft and one-page summary**, Sun 12-27 morning, private repo only (private note, item 4). The 08:07 reminder ended with the old session. owner: Claude, by 2026-12-27.
 5. **raptor** (private repo, our own CI, no groom). v0.0.1 RELEASED 2026-12-25 16:06: raptor merged, tagged and installed itself, `82b34ae`; page checked under both names, G-E2 live_verified. Branch now `v0.0.2`. Next, without the operator: Neon review of `docs/plans/v0.0.2-count-bats-and-go.md`; the tests that depend on speed; then the spec for independent steps side by side. With the operator: pick up to five items for v0.0.2 from `docs/ideas.md`; R-E4 to R-E6 marks in `docs/plans/v0.0.1-pipeline.md` (status line there is old). The page "commit to live" (`docs/mockups/journey.html`, layout liked by the operator) gets its spec after E. owner: Claude, by 2026-12-30.
-6. **Handoff for each agent** (`docs/bugs/2026-12-25-clear-hook-loads-the-same-handoff-for-every-agent.md`, LANDED `39442436`). This `/clear` is its live check: this session must see this block. The operator opens the Opus 4.8 session once again with `claude-opus48`. owner: Claude records, by 2026-12-26.
+6. **Handoff for each agent** (`docs/bugs/2026-12-25-clear-hook-loads-the-same-handoff-for-every-agent.md`, LANDED `39442436`). Live check, k3dm half: passed 2026-12-25 16:12. The operator opens the Opus 4.8 session once again with `claude-opus48`. owner: Claude records, by 2026-12-26.
 
 **Set aside until the 2026-12-27 groom**
 

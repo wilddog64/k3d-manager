@@ -1,6 +1,6 @@
 # Bug: after /clear, every agent session in this folder gets the same handoff
 
-**Status:** LANDED — `.claude/hooks/handoff-on-clear.sh`, `scripts/tests/bin/test_handoff_on_clear.py`; a real `/clear` of a named session is not tried yet
+**Status:** LANDED — `.claude/hooks/handoff-on-clear.sh`, `scripts/tests/bin/test_handoff_on_clear.py`; live check half done: the k3dm session passed, the other named session is open
 **Priority:** P2
 **Introduced by:** pre-existing
 **Should have been caught by:** none (one session worked here when the hook was written)
@@ -23,3 +23,8 @@ Two Claude sessions work in this folder. The hook reads the first section of `me
 ## Proof
 
 11 tests green; with the hook before the fix, 8 of them are red (the three for the session without a name stay green, as they must). The skill `/handoff` (claude-settings) and the start command are changed in their own repositories.
+
+## Live check
+
+- 2026-12-25 16:12 PST, m4, k3dm session: after a real `/clear` the hook loaded the first section of `memory-bank/activeContext.md`, the handoff of k3dm. Pass.
+- Open: a real `/clear` of the second named session must load only its own file.
