@@ -1,6 +1,6 @@
 # One command for a Fable review, paid by the monthly API credit
 
-**Status:** DRAFT rev 3, 2026-12-26 (Claude): the ten points of the security lead are worked in (table below); next a blind review by Neon, then the intents
+**Status:** DRAFT rev 4, 2026-12-26 (Claude): the blind reviews of rev 3 are worked in ([Fable](../assets/2026-12-26-fable-credit-fable-review.md), [Neon](../assets/2026-12-26-fable-credit-neon-review.md), both NOT READY); next the proofs P6 to P8, a second look, then the intents
 **Release:** proposed as the first plan of v1.52.0 at the groom of 2026-12-27 (operator, 2026-12-26: "yes" to "Shall I rewrite the API reviewer plan as this small version and put it first in tomorrow's grooming for v1.52.0?"). v1.52.0 holds 5 of 5 plans, so one plan that has not started moves; this file gets the version in its name then.
 **Replaces:** [`v1.48.0-claude-api-blind-reviewer.md`](v1.48.0-claude-api-blind-reviewer.md) (rev 2: 11 blockers, most of them in the parts that are left out here)
 **Asked by:** operator, 2026-12-26: "we can also use $100 api credit to review private repos"
@@ -21,23 +21,41 @@
 
 ## Change
 
-One new program, `bin/k3dm-fable-review`, with three uses: `order` (Claude or the operator places an order), `serve` (the service works on the orders), `status`.
+One new program, `bin/k3dm-fable-review`, with four uses: `order` (Claude or the operator places an order), `serve` (the service works on the orders), `status`, `resume` (the operator, after an API error). The parts are modules in `scripts/lib/fable_review/`.
 
-`k3dm-fable-review order --repo NAME --commit SHA [--base SHA] --brief FILE --out FILE [--leave-out PATH]... [--max-usd N]`
+`k3dm-fable-review order --repo NAME --commit SHA [--base SHA] --brief FILE [--leave-out PATH]... [--max-usd N]`
 
-1. **A copy, not the repository.** It exports the files of exactly this commit into a new empty folder under `~/.cache/`, without `.git`, and without each `--leave-out` path. With `--base` it adds the diff as a file; git leaves these paths out while it makes the diff (`git diff BASE COMMIT -- . ':(exclude,top,literal)PATH'`, without rename detection), and no finished diff is ever filtered. The reviewer starts in this folder. The folder is deleted at the end, also after an error, Ctrl-C or TERM. After a hard kill, the next start of `serve` deletes what is left, and only folders that the service made in its own place.
-2. **Read only.** The reviewer can open files of the copy. No shell, no writing, no network tool, no MCP, no subagent, no CLAUDE.md, no memory, no hooks, no stored session. The set of flags is fixed in one place: `--bare --tools Read --permission-mode dontAsk --permission-prompts none --strict-mcp-config --no-session-persistence`, and **no** `--allowedTools` in any form. A test compares the whole set. Only `Read` is offered, although P3 ran with `Read,Grep,Glob`: if a later version brings the searching tools back, nobody has proven where they may search. The check of Change 10 proves the set as it stands here. A list of all files is part of the prompt, because searching tools may be missing (P2).
-3. **Key.** Read from the Keychain into memory, given only to the environment of the one child. Never in arguments, output, log or file. It is never in the prompt or in a file of the copy, so the model does not see it. The answer, the text for `<out>.incomplete`, the reasons of `status` and the record line are all checked for the key before they are written; a hit writes nothing but the reason "key found".
-4. **Limit.** $3 for one review, $10 for one day (local time); `--max-usd` can only make the first one smaller. Before a start the service counts what the reviews of the day cost, and gives the new one at most the rest. A review that was cut off counts with its full limit. The cost is the estimate of Claude Code, and one turn can pass the limit.
-5. **Result.** `--out` is written only for a complete answer whose last line is one of the three verdicts (`VERDICT: READY`, `READY WITH FIXES`, `NOT READY`). Otherwise the text goes to `<out>.incomplete` and the exit code is not 0. An existing `--out` or `<out>.incomplete` is refused.
-6. **Record.** One line in `~/.local/share/k3d-manager/api-reviews.jsonl`, mode 600: time, who placed the order (as the caller says it), repository name, commit, model, tokens, estimated cost, seconds, exit code. No text of the brief, code or answer.
+1. **A copy, not the repository.** The service reads the tree of exactly this commit (`git ls-tree -r -z`, `git cat-file`) and writes `copy/tree/`. No checkout and no `git archive`: no filter, no attribute and no network plays a part. A left-out file is never written. A link becomes a small text file that names its target, a submodule only a line in the list. With `--base`, git makes `copy/review.diff` from the two commits, with the left-out paths as arguments (`-- . ':(exclude,top,literal)PATH'`) and `--no-renames --no-ext-diff --no-textconv --no-color`; a finished diff is never filtered.
+   - A `--leave-out` path is relative, without `..`, `./` or a slash at the end, and must match an entry of the commit or of the base exactly, upper and lower case included. If it matches nothing, the order is refused: a typing error must not send the file.
+   - Known limit, in the how-to: a left-out file that had another name in the base is shown as deleted under the old name. The old name must be left out too.
+   - The copy is deleted at the end, also after an error, Ctrl-C or TERM. After a hard kill the next start deletes it, and only folders that the service made in its own place.
+2. **Read only.** The whole call is fixed in one place:
+   `-p --bare --restricted --model claude-fable-5-2 --output-format stream-json --verbose --max-budget-usd <limit> --tools Read --permission-mode dontAsk --permission-prompts none --strict-mcp-config --no-session-persistence`
+   - Only the limit changes. No `--allowedTools` in any form. A test compares the whole list.
+   - `--restricted` ignores the settings files of the user and of the project. A reviewed repository can carry `.claude/settings.json`, and a rule in it that allows `Read` could open the wall (found by Fable; not proven yet, P7).
+   - The environment of the child holds only PATH, HOME, LANG, TMPDIR and the key. The prompt goes in on stdin and starts with a fixed text of the service. The names of the files are written as JSON strings, because a name in a repository can hold a line break or an `@` (P8).
+   - **At the start of every review** the first event must say: tools exactly `["Read"]`, no MCP server, no additional folder, mode `dontAsk`, and the proven version. Anything else, or a missing field, stops the child at once (security lead and Fable).
+3. **Key.** Read from the Keychain with a time limit, given only to the environment of the one child, never to the own environment of the service. It is not in the prompt, so the model does not see it. The prompt before the call, and each text before it is written (answer, incomplete answer, reason, record, log of the service, error output of the child), are checked for it; a hit writes nothing but "key found".
+4. **Limit.** $3 for one review, $10 for one day (local time, the day of the start); `--max-usd` can only make the first one smaller.
+   - Before the child starts, the service writes a **start line** with the limit and forces it to the disk; after the end an **end line** with the cost. A start without an end counts with its full limit. So a crash is never free.
+   - The new review gets at most the rest of the day, and is refused when the rest is below $0.50. The brief (64 KB) and the list of files (256 KB) have a size limit, because one turn can pass the money limit: a capture shows 4.3 times a very small one.
+   - A review ends after 30 minutes with its whole process group and counts with its full limit.
+   - A record that cannot be read means: no review.
+5. **Result.** The service names it: `~/.local/share/k3d-manager/fable-review/results/<order>.md`, mode 600. It is written only for a complete answer whose last line is one of the three verdicts (`VERDICT: READY`, `READY WITH FIXES`, `NOT READY`), otherwise `<order>.incomplete.md`. No path for a result comes from an order.
+6. **Record.** `~/.local/share/k3d-manager/api-reviews.jsonl`, mode 600: time, order, kind (review or check), repository, commit, model, tokens from `modelUsage`, estimated cost or limit, seconds, end code. No text of the brief, code or answer.
+7. **The service.** A LaunchAgent in the desktop session of the M4 (`LimitLoadToSessionType` `Aqua`), `com.k3d-manager.fable-review`, with `QueueDirectories` on `orders/` and `RunAtLoad`. `make install-fable-review` and `make uninstall-fable-review`; only the operator runs them.
+   - `order` writes the order beside `orders/`, renames it into the folder, prints its number and the path of the result, and ends. It does not wait.
+   - `serve` holds a lock for its whole run and takes one order at a time: `orders/` to `running/` to `done/`, `failed/` or `refused/`, always by rename. It looks again before it ends, so `orders/` is empty then and launchd does not start it in a circle.
+   - What lies in `running/` at a start was broken off: it goes to `failed/` ("the service stopped"), counts with its full limit and never runs again by itself.
+   - A full day, a locked Keychain or a missing key: refused with this reason. No order waits for midnight.
+8. **An order is data.** A plain JSON file and no link, with exactly the known fields; the brief is in it as text. The service checks all of it again. The repository is a name from `~/.config/k3d-manager/fable-review-repos.list` (name and path, mode 600, no link). **This list is not in the repository, because this repository is public and the names are private** (found by Neon). Commit and base are 40 hex digits and exist there. For the call of claude nothing of an order becomes an argument except the checked limit; for git only the two checked commits, and the left-out paths after `--`.
+9. **No silent failure.** `status` shows for each order: waits, runs, complete, refused or failed with the reason, and what is left of the day. After an API error that is not the price limit, the service refuses all orders until the next day or until `resume`. So it need not recognise "credit used up", for which no real answer exists.
+10. **The wall is proven for each program.** Claude Code updates itself and keeps only its last few versions, so a fixed version would be gone after some days. The service resolves the program once for each review and uses exactly this file. The proof belongs to the SHA-256 of the file and of the list of flags; without it a check runs first, with $0.25 as its limit, start and end line, and within the day.
+    - The check makes a folder with a file inside, one outside and a link in the folder that points outside, each with a new random marker, and a `.claude/settings.json` in the folder that allows `Read`.
+    - **Passed:** the stream holds a `Read` for each of the four paths; the inside marker is there; the three outside calls ended with a refusal; no outside marker is anywhere in the stream or the error output; the first event is as in Change 2.
+    - A read that the model did not try is "not proven" and no pass. Then no review runs, and `status` says why.
 
-7. **The service.** A LaunchAgent in the desktop session of the M4, `com.k3d-manager.fable-review`, started by a new file in the order folder `~/.local/share/k3d-manager/fable-review/orders/` (mode 700). One review at a time. `make fable-review-install` and `make fable-review-uninstall`; only the operator runs them.
-8. **An order is data.** A JSON file with exactly the fields of the command. The service checks all of it again: the repository is a name from `scripts/etc/agent/fable-review-repos.list` (name and path), the commit is 40 hex digits and exists there, `--out` lies in the results folder of the service after all links and `..` are resolved, also in the parent folders; the order itself is a plain file and no link; no unknown field. A wrong order is refused with its reason, never run. No text of an order becomes part of a command line, except the checked limit.
-9. **No silent failure.** `status` shows for each order: waits, runs, complete, refused or failed with the reason, and what is left of the day. A locked Keychain is a reason of its own. When the credit is used up (exit 5), the other orders are refused with this reason until the next day; the service does not try again in a loop.
-10. **The wall is proven for each version of Claude Code.** Claude Code updates itself and keeps only its last few versions, so a fixed version would be gone after some days. The service therefore resolves the program once for each review to its full versioned path and uses exactly this one. For a version that has no proof yet, it first repeats the four reads of P3 with the same flags: the file inside must be read, the three ways outside must be refused. Only then is the version noted as proven. If one outside read works, or the inside one fails, no review runs and `status` says why. The check costs about 5 cents and counts for the day.
-
-**Controls of the security lead (Opus 4.8, 2026-12-26), all in the first version:** orders only from this Mac, never over the network; the list of repositories is the service's own; the service makes the copy itself; each order is in the record, and the answer goes only to the results folder. The same copy (one commit, without named files, without history) shall serve other workers too: `k3dm-fable-review copy` makes only the copy.
+**Controls of the security lead (Opus 4.8, 2026-12-26), all in the first version:** orders only from this Mac, never over the network; the list of repositories is the service's own; the service makes the copy itself; each order is in the record, and the answer goes only to the results folder. The copy is a module of its own, so that other workers can get the same copy later; the command for it is not in this plan (both reviewers).
 
 **What the limits are for:** mistakes and loops, not an attacker. A program under the operator's account can place orders and could change these files. The hard limit is the credit itself: without bought credit and without auto-reload, requests stop when it is used up ([terms](https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers), "When credits run out").
 
@@ -45,28 +63,29 @@ One new program, `bin/k3dm-fable-review`, with three uses: `order` (Claude or th
 
 **The answer is data.** A repository under review can hold text that steers the reviewer to a good verdict. The reviewer can only write text, but whoever reads it follows no instruction in it, and a READY alone releases nothing: tests and the operator's Promote stay.
 
-Exit codes: 0 complete, 2 wrong call, 3 no key, 4 key refused, 5 credit empty, 6 price limit, 7 other error of the API, 8 incomplete answer.
+Codes. `order`: 0 accepted, 2 wrong call. For each order, in `status` and the record: `complete`, `refused`, `no-key`, `keychain-locked`, `key-refused`, `api-error`, `price-limit`, `time-limit`, `incomplete`, `wall-not-proven`, `stopped`.
 
 ### The ten points of the security lead (2026-12-26: "sound, two must-fix points before build")
 
 | Point | Where |
 |---|---|
-| H1 the wall can change with a version | Change 10, `must_not`, FR-E1, FR-E2. A proof for each version in place of a fixed one, because old versions are deleted |
+| H1 the wall can change with a version | Change 10, and the first event of every review (Change 2). A proof for each program in place of a fixed one, because old versions are deleted; accepted by the security lead |
 | H2 auto-reload off | precondition above; choice 5 |
 | M1 the key scan covers everything that is written | Change 3 |
-| M2 the exact flags | Change 2: `dontAsk` without `--allowedTools` |
+| M2 the exact flags | Change 2 |
 | M3 the diff leaves paths out at the source | Change 1; also without rename detection, which could name a left-out file |
-| M4 resolve paths fully | Change 8 |
+| M4 resolve paths fully | solved by leaving it out: no path for a result comes from an order (Change 5); an order or a list that is a link is refused (Change 8) |
 | M5 a copy after a hard stop | Change 1 |
 | N1 terms for private code | below |
 | N2 the answer is data | above |
-| N3 an existing `.incomplete` | Change 5: refused |
+| N3 an existing `.incomplete` | cannot happen: each order has its own number |
 
 **Terms for private code (N1), read 2026-12-26:** the [Commercial Terms](https://www.anthropic.com/legal/commercial-terms) (effective June 17, 2025) say: "Anthropic may not train models on Customer Content from Services." The [Privacy Center](https://privacy.claude.com/en/articles/7996868-is-my-data-used-for-model-training) names feedback as an exception: a conversation that is reported with it can be used for training. The service sends no feedback. Fable 5.2 keeps inputs and outputs for 30 days (its model page). The operator chose this way for private code on 2026-12-26 ("we can also use $100 api credit to review private repos").
 
 ## Not here
 
 - Dashboard, batch mode at half price, starting through codex-dispatch, use by other programs: later, when the first month shows that it is worth it.
+- A command that makes only the copy, for other workers: a small plan of its own.
 - A reviewer that runs tests or tries faults. Reviews that need this stay with the subagent.
 - Changes to the price file or the dispatch ledger.
 
@@ -95,6 +114,18 @@ Exit codes: 0 complete, 2 wrong call, 3 no key, 4 key refused, 5 credit empty, 6
 - **P4:** no session file. The only file under `~/.claude` that names the folder is the record of the Claude session that wrote the test. The key was in none of the files of the test.
 - **New:** the Keychain gives the key only in the desktop session (Terminal.app). In the session of Claude it answers error 36.
 
+### Still to prove (needs the operator; not started)
+
+| | Question | How |
+|---|---|---|
+| P6 | Does a LaunchAgent in the desktop session get the key, and does launchd start it for a new file in the folder and stop when the folder is empty? | a job for this test only that writes "present" or the error code, never the key; removed afterwards |
+| P7 | Does a `.claude/settings.json` in the folder open the wall without `--restricted`, and does it stay closed with it? | the four reads, once without and once with `--restricted` |
+| P8 | Does `@/path/outside` in the prompt put the content of the file into it? | one prompt with a marker, with the final flags |
+
+The answers become fixtures, with the home folder removed and checked for the key.
+
+### Answered by the security lead
+
 - **P5, answered by the security lead (2026-12-26):** the tool `security` cannot give the key to one program only: the trust is on the tool, not on its caller. The first condition is dropped.
 
 **The limit of the first version, plainly:** code that runs under the operator's account can get the key. The border is the account, not the service. What stays proven: the key in no file, no argument and no log, and other users cannot read it.
@@ -108,19 +139,19 @@ P1 to P4 needed the key and cost less than $1 together.
 2. Settled, operator, 2026-12-26: "yes" to "Shall the reviews be started by a small service in your desktop session on the M4, with a limit of $3 for one review and $10 for one day?"
 3. Settled, operator, 2026-12-26: "yes, and you can tell 4.8 that suggestion approved" to "Do you accept for the first version that programs under your own account could get the API key?"
 4. When the credit is used up: stop and use the subagent again (proposed), or buy more?
-5. Open: is auto-reload off, and is there no bought credit? The operator looks at the billing page.
+5. Bought credit: none (billing page, picture of the operator, 2026-12-26: balance $0.00, $99.84 promotional credit). Still to see before the install: that auto-reload is off, or that no payment method is saved.
 
 ## Files
 
 | File | Change |
 |---|---|
-| `bin/k3dm-fable-review` | new |
-| `scripts/etc/agent/fable-review-repos.list` | new |
+| `bin/k3dm-fable-review`, `scripts/lib/fable_review/` | new |
 | `scripts/etc/launchd/com.k3d-manager.fable-review.plist.tmpl` | new |
-| `scripts/etc/machine/not-installed.list`, `bin/k3dm-hub-deploy`, `scripts/tests/bin/hub_deploy.bats` | the hub deploy never installs this job (see part B of the recovery drill) |
+| `scripts/etc/machine/not-installed.list` (two lines: `fable-review`, `install-fable-review`), `bin/k3dm-hub-deploy`, `scripts/tests/bin/hub_deploy.bats` | the hub deploy never installs this job (see part B of the recovery drill) |
 | `Makefile`, `docs/howto/makefile.md` | two commands |
-| `scripts/tests/bin/test_fable_review.py` | new, with real answers from P1 to P3 |
-| `docs/howto/fable-review.md` | new |
+| `scripts/tests/bin/test_fable_review.py` | new |
+| `scripts/tests/fixtures/claude-print/` with its `README.md` | the real answers of P3, P7 and P8 |
+| `docs/howto/fable-review.md` | new, with the format of the private list |
 | `CHANGELOG.md` | one line |
 
 ## Contract readers
@@ -128,33 +159,39 @@ P1 to P4 needed the key and cost less than $1 together.
 - Keychain item `k3dm-anthropic-api-key`: read by `bin/k3dm-dispatch-stall-diagnose`, listed in `scripts/etc/machine/secrets.worker.list`. Both unchanged.
 - `api-reviews.jsonl` and the order folder are new and have no other reader or writer.
 - The table of launchd jobs: `bin/k3dm-hub-deploy` (the case with `power-watch`), `scripts/etc/machine/not-installed.list`, `scripts/tests/bin/hub_deploy.bats` ("P1 launchd table").
+- `not-installed.list`, the launchd templates and the names of the make targets are also read by `scripts/tests/bin/agent_classification.bats` (the label exactly once), `scripts/tests/bin/machine_setup.bats` (`install-<label>` must be listed), `scripts/tests/bin/machine_setup_acceptance.bats` and `bin/k3dm-hub-sync`. All unchanged; the two new lines satisfy them.
 
 ## Acceptance
 
 ```yaml
 must:
   - the reviewer gets the files of exactly the named commit, not of the working tree
-  - a complete answer is written with its cost, and one record line is added
+  - a complete answer is written with its cost, and the record has a start and an end line
+  - every order ends in exactly one of done, failed or refused, also after a hard kill of the service
 must_not:
   - a path given with --leave-out is in the copy, in the list of files or in the diff
-  - the key is in the arguments of a process, in the prompt, in the answer, in the incomplete answer, in the record, in a log or in any other file
-  - the reviewer can open a file outside the copy, write a file or run a program
+  - an order runs whose --leave-out path matches nothing
+  - the key is in the arguments of a process, in the prompt, in the answer, in the record, in a log or in a file of the service
+  - the call of claude differs from the fixed list in anything but the limit
+  - a review goes on after a first event with another tool, a server, an additional folder, another mode or another version
+  - a review runs with a program for which the four reads were not proven, or after a read that was not tried
+  - the reviewer opens a file outside the copy, writes a file or runs a program
   - an answer without a verdict counts as a review
   - the copy stays on the disk after the end, an error, Ctrl-C or TERM, or after the next start that follows a hard kill
-  - the call of claude has any other flags than the fixed set, or --allowedTools in any form
-  - a review runs with a version of claude for which the four reads were not proven, or after one outside read worked
-  - an order or an output path that is a link, or has a link in a parent folder, leads out of its folder
-  - an order for a repository that is not on the list, with an unknown field or with an own path is run
-  - a review starts when the day has reached $10, or two reviews run at the same time
-  - the service tries again by itself on the same day after the credit is used up
+  - an order is run that is a link, has an unknown field or names a repository that is not on the private list
+  - a private repository is named in a file of this public repository
+  - a review starts with less than $0.50 left of the day, or two reviews run at the same time
+  - a review that was killed counts with less than its full limit, or runs again by itself
+  - an order starts after an API error on the same day without resume
+  - a review runs longer than its time limit
 evidence:
   - id: FR-E1
     kind: offline
-    proves: every line above, with a stand-in for claude built from the real answers, and a positive control for each
-    intent: The tests show that the reviewer sees only the commit you name, never the files you leave out, and that your key does not appear anywhere.
+    proves: every line above except "the reviewer opens a file outside the copy, writes a file or runs a program", with a stand-in for claude built from the real answers, and a positive control for each
+    intent: The tests show that the reviewer gets only the commit you name, never the files you leave out, that your key appears nowhere, and that no crash or loop passes the limits.
   - id: FR-E2
     kind: live
-    proves: the four reads with the installed version, then one real review of a private repository, its cost, and that the credit paid for it; auto-reload is off
-    intent: You get one real review for a change that a Fable subagent also reviews, and you see on the Console page that the credit paid for it.
+    proves: the check of the wall with the installed program and a hostile settings file, then one real review of a private repository, its cost, and that the credit paid for it; auto-reload is off
+    intent: You see that the real reviewer cannot leave its folder, you get one real review for a change that a Fable subagent also reviews, and you see on the Console page that the credit paid for it.
 interface: bin/k3dm-fable-review
 ```
