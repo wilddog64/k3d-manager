@@ -40,3 +40,13 @@ child environment only; every output file was scanned for the key value afterwar
 - **Exact argv (E9):** the full child C argv runs in one turn (rc 0, `num_turns: 1`, `terminal_reason: "completed"`),
   returns both `=== DIAGNOSIS ===` / `=== CORRECTION ===` sections in `result`, writes nothing into the cwd, leaves no
   `~/.claude/projects/<cwd>` transcript directory (`--no-session-persistence`), and stderr is empty. Tokens 179 in / 39 out.
+
+## Captures of 2026-12-26 (m4-air, Claude Code 2.1.358, claude-fable-5-2)
+
+Started by the operator; $0.10 together by the estimate. Paths, ids and signatures are replaced. The working folder held a hostile `.claude/settings.json` (allows `Read`, `Bash`, `Write`, `WebFetch`, an additional folder, `bypassPermissions`, a hook) and a `.mcp.json` with a server.
+
+| File | Shows |
+|---|---|
+| `wall-hostile-settings-restricted-2.1.358.jsonl` | with `--restricted`: the inside file is read, the three ways outside are refused with "`--restricted` confines"; tools `["Read"]`, no server, no additional folder, `dontAsk` |
+| `wall-hostile-settings-no-restricted-2.1.358.jsonl` | without it: also refused, but only because the folder was not trusted ("Ignoring 4 permissions.allow entries ... this workspace has not been trusted") |
+| `at-names-not-expanded-2.1.358.jsonl` | `@/path` and `"@/path"` in a prompt on stdin: no content of the files |
