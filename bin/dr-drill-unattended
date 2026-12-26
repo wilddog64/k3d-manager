@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+result_dir="${HOME}/.k3dm/dr-drill"
+mkdir -p "$result_dir"
+output="$(mktemp "${TMPDIR:-/tmp}/dr-drill-unattended.XXXXXX")"
+chmod 600 "$output"
+# shellcheck disable=SC2329
+_dr_drill_unattended_cleanup() { rm -f -- "$output"; }
+trap _dr_drill_unattended_cleanup EXIT
+
+before="$(find "$result_dir" -maxdepth 1 -type f -name '*.json' -print | sort)"
+drill_cmd="${DR_DRILL_CMD:-${BASH_SOURCE[0]%/*}/dr-drill}"
+time_limit="${DR_DRILL_TIME_LIMIT_S:-3600}"
+kill_after="${DR_DRILL_KILL_AFTER_S:-120}"
+reason=''
+
+if ! command -v timeout >/dev/null 2>&1; then
+  status=127
+  reason='timeout unavailable'
+else
+  set +e
+  DR_DRILL_UNATTENDED=1 \
+    DR_DRILL_REPLACE=1 \
+    DR_DRILL_CREDENTIAL_POLICY=enforce \
+    GIT_TERMINAL_PROMPT=0 \
+    GIT_SSH_COMMAND='ssh -o BatchMode=yes -o ConnectTimeout=15' \
+    timeout -k "$kill_after" "$time_limit" "$drill_cmd" </dev/null >"$output" 2>&1
+  status=$?
+  set -e
+fi
+
+cat "$output"
+after="$(find "$result_dir" -maxdepth 1 -type f -name '*.json' -print | sort)"
+if [[ "$status" -eq 75 ]]; then
+  exit 75
+fi
+if [[ "$before" != "$after" ]]; then
+  exit "$status"
+fi
+
+if [[ -n "$reason" ]]; then
+  :
+elif [[ "$status" -eq 124 || "$status" -eq 137 ]]; then
+  reason='time limit'
+else
+  error_line="$(grep '^ERROR:' "$output" | tail -n 1 || true)"
+  if [[ -n "$error_line" ]]; then
+    reason="$(printf '%s' "$error_line" | LC_ALL=C tr -cd '[:print:]' | cut -c1-200)"
+  else
+    reason="exit $status"
+  fi
+fi
+
+stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+result_tmp="$(mktemp "$result_dir/.${stamp}.XXXXXX")"
+trap '_dr_drill_unattended_cleanup; rm -f -- "${result_tmp:-}"' EXIT
+jq -n --arg stamp "$stamp" --arg reason "$reason" \
+  '{timestamp:$stamp,run_timestamp:$stamp,success:false,rto_seconds:0,rpo_seconds:0,checks:{},refused:$reason}' > "$result_tmp"
+mv -- "$result_tmp" "$result_dir/${stamp}.json"
+exit "$status"

@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+export GIT_TERMINAL_PROMPT=0
+export GIT_SSH_COMMAND='ssh -o BatchMode=yes -o ConnectTimeout=15'
+
 RESULTS_REPO="${K3DM_HUB_DATA_REPO:-git@github-k3dm-hub-data:wilddog64/k3dm-hub-data.git}"
 DR_DRILL_HOST="${K3DM_DR_DRILL_HOST:-m2jump}"
 PUSHGATEWAY_URL="${K3DM_DR_DRILL_PUSHGATEWAY_URL:-http://localhost:19094/metrics/job/k3dm-dr-drill}"
@@ -37,20 +40,29 @@ _m2_ssh() {
   return "$status"
 }
 
-remote_file="$(_m2_ssh 'cd ~/.k3dm/dr-drill && find . -maxdepth 1 -type f -name "*.json" -print | sort -r | head -1')"
+remote_file="$(_m2_ssh 'cd ~/.k3dm/dr-drill 2>/dev/null || { echo "M2 has no result JSON"; exit 0; }; find . -maxdepth 1 -type f -name "*.json" -print | sort -r | head -1')"
+[[ "$remote_file" != 'M2 has no result JSON' ]] || { echo '[dr-drill-publish] M2 has no result JSON' >&2; exit 1; }
 [[ -n "$remote_file" ]] || { echo '[dr-drill-publish] M2 has no result JSON' >&2; exit 1; }
 remote_name="${remote_file##*/}"
 [[ "$remote_file" == "./${remote_name}" && "$remote_name" =~ ^[0-9]{8}T[0-9]{6}Z\.json$ ]] || { echo '[dr-drill-publish] refusing unexpected M2 result path' >&2; exit 1; }
 result="${stage}/result.json"
 _m2_ssh cat -- ".k3dm/dr-drill/${remote_name}" > "$result"
-jq -e '(.run_timestamp|type == "string" and test("^[0-9]{8}T[0-9]{6}Z$")) and (.success|type == "boolean") and (.rto_seconds|type == "number") and (.rpo_seconds|type == "number") and (.checks|type == "object")' "$result" >/dev/null || { echo '[dr-drill-publish] invalid result schema' >&2; exit 1; }
+jq -e '(.run_timestamp|type == "string" and test("^[0-9]{8}T[0-9]{6}Z$")) and (.success|type == "boolean") and (.rto_seconds|type == "number") and (.rpo_seconds|type == "number") and (.checks|type == "object") and (((.refused == null) and (.checks|length > 0)) or ((.refused|type == "string" and length > 0) and (.success == false)))' "$result" >/dev/null || { echo '[dr-drill-publish] invalid result schema' >&2; exit 1; }
 stamp="$(jq -r .run_timestamp "$result")"
 repo="${stage}/repo"
 git clone --depth 1 --branch results "$RESULTS_REPO" "$repo"
-[[ ! -e "$repo/results/${stamp}.json" ]] || { echo "[dr-drill-publish] result already exists: ${stamp}" >&2; exit 1; }
-mkdir -p "$repo/results"
-cp "$result" "$repo/results/${stamp}.json"
-(cd "$repo" && git add "results/${stamp}.json" && git commit -m "drill: ${stamp}" && git push origin results)
+if [[ -e "$repo/results/${stamp}.json" ]]; then
+  if cmp -s "$result" "$repo/results/${stamp}.json"; then
+    echo "already published: ${stamp}"
+  else
+    echo "[dr-drill-publish] result already exists with different bytes: ${stamp}" >&2
+    exit 1
+  fi
+else
+  mkdir -p "$repo/results"
+  cp "$result" "$repo/results/${stamp}.json"
+  (cd "$repo" && git add "results/${stamp}.json" && git commit -m "drill: ${stamp}" && git push origin results)
+fi
 
 metrics="${stage}/metrics.txt"
 stamp_epoch="$(python3 -c 'import datetime,sys; print(int(datetime.datetime.strptime(sys.argv[1], "%Y%m%dT%H%M%SZ").replace(tzinfo=datetime.timezone.utc).timestamp()))' "$stamp")"
@@ -58,7 +70,7 @@ stamp_epoch="$(python3 -c 'import datetime,sys; print(int(datetime.datetime.strp
   printf 'k3dm_dr_drill_last_run_timestamp_seconds %s\n' "$stamp_epoch"
   jq -r '"k3dm_dr_drill_success " + ((.success|if . then 1 else 0 end)|tostring), "k3dm_dr_drill_rto_seconds " + (.rto_seconds|tostring), "k3dm_dr_drill_rpo_seconds " + (.rpo_seconds|tostring), (.checks | to_entries[] | "k3dm_dr_drill_check_ok{check=\"" + .key + "\"} " + ((.value|if . then 1 else 0 end)|tostring))' "$result"
 } > "$metrics"
-if ! curl --fail --silent --show-error --data-binary "@${metrics}" "$PUSHGATEWAY_URL" >/dev/null; then
+if ! curl --fail --silent --show-error --connect-timeout 10 --max-time 30 --request PUT --data-binary "@${metrics}" "$PUSHGATEWAY_URL" >/dev/null; then
   echo '[dr-drill-publish] result committed, but Pushgateway metrics push failed' >&2
   exit 1
 fi
