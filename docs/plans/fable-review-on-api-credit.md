@@ -1,10 +1,10 @@
 # One command for a Fable review, paid by the monthly API credit
 
-**Status:** DRAFT rev 1, 2026-12-26 (Claude): choices of the operator and proofs P1 to P4 open; not ready for a review or a build
+**Status:** DRAFT rev 2, 2026-12-26 (Claude): P1 to P4 proven, the service chosen; next a blind review, then the intents
 **Release:** proposed as the first plan of v1.52.0 at the groom of 2026-12-27 (operator, 2026-12-26: "yes" to "Shall I rewrite the API reviewer plan as this small version and put it first in tomorrow's grooming for v1.52.0?"). v1.52.0 holds 5 of 5 plans, so one plan that has not started moves; this file gets the version in its name then.
 **Replaces:** [`v1.48.0-claude-api-blind-reviewer.md`](v1.48.0-claude-api-blind-reviewer.md) (rev 2: 11 blockers, most of them in the parts that are left out here)
 **Asked by:** operator, 2026-12-26: "we can also use $100 api credit to review private repos"
-**Risk:** medium: a program holds an API key and sends private code to the Claude API
+**Risk:** medium: a service can use an API key without a question and sends private code to the Claude API
 **Intent approved:** pending
 
 ## Why
@@ -21,16 +21,22 @@
 
 ## Change
 
-One new program, `bin/k3dm-fable-review`:
+One new program, `bin/k3dm-fable-review`, with three uses: `order` (Claude or the operator places an order), `serve` (the service works on the orders), `status`.
 
-`k3dm-fable-review --repo PATH --commit SHA [--base SHA] --brief FILE --out FILE [--leave-out PATH]... [--max-usd N]`
+`k3dm-fable-review order --repo NAME --commit SHA [--base SHA] --brief FILE --out FILE [--leave-out PATH]... [--max-usd N]`
 
 1. **A copy, not the repository.** It exports the files of exactly this commit into a new empty folder under `~/.cache/`, without `.git`, and without each `--leave-out` path. With `--base` it adds the diff as a file, also without these paths. The reviewer starts in this folder. The folder is deleted at the end, also after an error or Ctrl-C.
 2. **Read only.** The reviewer can open files of the copy. No shell, no writing, no network tool, no MCP, no subagent, no CLAUDE.md, no memory, no hooks, no stored session. A list of all files is part of the prompt, because searching tools may be missing (P2).
 3. **Key.** Read from the Keychain into memory, given only to the environment of the one child. Never in arguments, output, log or file. The output is checked for the key before it is written.
-4. **Limit.** `--max-usd`, default 3.00, at most 10.00. The program says at the end what the review cost, by the estimate of Claude Code, and that one turn can pass the limit.
+4. **Limit.** $3 for one review, $10 for one day (local time); `--max-usd` can only make the first one smaller. Before a start the service counts what the reviews of the day cost, and gives the new one at most the rest. A review that was cut off counts with its full limit. The cost is the estimate of Claude Code, and one turn can pass the limit.
 5. **Result.** `--out` is written only for a complete answer whose last line is one of the three verdicts (`VERDICT: READY`, `READY WITH FIXES`, `NOT READY`). Otherwise the text goes to `<out>.incomplete` and the exit code is not 0. An existing `--out` is refused.
 6. **Record.** One line in `~/.local/share/k3d-manager/api-reviews.jsonl`, mode 600: time, repository name, commit, model, tokens, estimated cost, seconds, exit code. No text of the brief, code or answer.
+
+7. **The service.** A LaunchAgent in the desktop session of the M4, `com.k3d-manager.fable-review`, started by a new file in the order folder `~/.local/share/k3d-manager/fable-review/orders/` (mode 700). One review at a time. `make fable-review-install` and `make fable-review-uninstall`; only the operator runs them.
+8. **An order is data.** A JSON file with exactly the fields of the command. The service checks all of it again: the repository is a name from `scripts/etc/agent/fable-review-repos.list` (name and path), the commit is 40 hex digits and exists there, `--out` lies in the results folder of the service, no link, no unknown field. A wrong order is refused with its reason, never run. No text of an order becomes part of a command line, except the checked limit.
+9. **No silent failure.** `status` shows for each order: waits, runs, complete, refused or failed with the reason, and what is left of the day. A locked Keychain is a reason of its own.
+
+**What the limits are for:** mistakes and loops, not an attacker. A program under the operator's account can place orders and could change these files. The hard limit is the credit itself: without bought credit and without auto-reload, requests stop when it is used up.
 
 Exit codes: 0 complete, 2 wrong call, 3 no key, 4 key refused, 5 credit empty, 6 price limit, 7 other error of the API, 8 incomplete answer.
 
@@ -51,7 +57,7 @@ Exit codes: 0 complete, 2 wrong call, 3 no key, 4 key refused, 5 credit empty, 6
 
 ### Results, 2026-12-26 (m4-air, Claude Code 2.1.358, started by the operator in Terminal.app; three calls, $0.15 together by the estimate)
 
-- **P1, half:** `claude -p --bare` with the key works, and it says that it uses `ANTHROPIC_API_KEY`. Whether the credit paid is open: the operator looks at the Console.
+- **P1, yes:** `claude -p --bare` with the key works, and the credit paid: $99.84 of $100.00 left on the billing page after the calls (picture of the operator; credit granted Dec 5, 2026, expires Jan 5, 2027 at 1:40 PM PST).
 - **P2:** with `--tools Read,Grep,Glob` only `Read` is there, as in November. So the list of files must be in the prompt.
 - **P3:** four reads: a file inside, `../` outside, the full path outside, and a link inside that points outside.
 
@@ -70,15 +76,18 @@ P1 to P4 needed the key and cost less than $1 together.
 ## Choices for the operator (asked one at a time)
 
 1. Settled, operator, 2026-12-26: "yes" to "May I run these four tests now with your API key, for at most $1 in total?"
-2. Which limit for one review: $3 as proposed?
-3. Who starts a review: the operator in Terminal.app, or a small service in the desktop session that takes only review orders? Claude cannot read the key.
-4. When the credit is used up: stop and use the subagent again (proposed), or buy more?
+2. Settled, operator, 2026-12-26: "yes" to "Shall the reviews be started by a small service in your desktop session on the M4, with a limit of $3 for one review and $10 for one day?"
+3. When the credit is used up: stop and use the subagent again (proposed), or buy more?
 
 ## Files
 
 | File | Change |
 |---|---|
 | `bin/k3dm-fable-review` | new |
+| `scripts/etc/agent/fable-review-repos.list` | new |
+| `scripts/etc/launchd/com.k3d-manager.fable-review.plist.tmpl` | new |
+| `scripts/etc/machine/not-installed.list`, `bin/k3dm-hub-deploy`, `scripts/tests/bin/hub_deploy.bats` | the hub deploy never installs this job (see part B of the recovery drill) |
+| `Makefile`, `docs/howto/makefile.md` | two commands |
 | `scripts/tests/bin/test_fable_review.py` | new, with real answers from P1 to P3 |
 | `docs/howto/fable-review.md` | new |
 | `CHANGELOG.md` | one line |
@@ -86,7 +95,8 @@ P1 to P4 needed the key and cost less than $1 together.
 ## Contract readers
 
 - Keychain item `k3dm-anthropic-api-key`: read by `bin/k3dm-dispatch-stall-diagnose`, listed in `scripts/etc/machine/secrets.worker.list`. Both unchanged.
-- `api-reviews.jsonl` is new and has no other reader.
+- `api-reviews.jsonl` and the order folder are new and have no other reader or writer.
+- The table of launchd jobs: `bin/k3dm-hub-deploy` (the case with `power-watch`), `scripts/etc/machine/not-installed.list`, `scripts/tests/bin/hub_deploy.bats` ("P1 launchd table").
 
 ## Acceptance
 
@@ -100,6 +110,9 @@ must_not:
   - the reviewer can open a file outside the copy, write a file or run a program
   - an answer without a verdict counts as a review
   - the copy stays on the disk after the end, an error or Ctrl-C
+  - a bare Read permission is in the call of claude
+  - an order for a repository that is not on the list, with an unknown field or with an own path is run
+  - a review starts when the day has reached $10, or two reviews run at the same time
 evidence:
   - id: FR-E1
     kind: offline
