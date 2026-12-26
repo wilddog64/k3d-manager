@@ -30,11 +30,13 @@ One new program, `bin/k3dm-fable-review`, with three uses: `order` (Claude or th
 3. **Key.** Read from the Keychain into memory, given only to the environment of the one child. Never in arguments, output, log or file. The output is checked for the key before it is written.
 4. **Limit.** $3 for one review, $10 for one day (local time); `--max-usd` can only make the first one smaller. Before a start the service counts what the reviews of the day cost, and gives the new one at most the rest. A review that was cut off counts with its full limit. The cost is the estimate of Claude Code, and one turn can pass the limit.
 5. **Result.** `--out` is written only for a complete answer whose last line is one of the three verdicts (`VERDICT: READY`, `READY WITH FIXES`, `NOT READY`). Otherwise the text goes to `<out>.incomplete` and the exit code is not 0. An existing `--out` is refused.
-6. **Record.** One line in `~/.local/share/k3d-manager/api-reviews.jsonl`, mode 600: time, repository name, commit, model, tokens, estimated cost, seconds, exit code. No text of the brief, code or answer.
+6. **Record.** One line in `~/.local/share/k3d-manager/api-reviews.jsonl`, mode 600: time, who placed the order (as the caller says it), repository name, commit, model, tokens, estimated cost, seconds, exit code. No text of the brief, code or answer.
 
 7. **The service.** A LaunchAgent in the desktop session of the M4, `com.k3d-manager.fable-review`, started by a new file in the order folder `~/.local/share/k3d-manager/fable-review/orders/` (mode 700). One review at a time. `make fable-review-install` and `make fable-review-uninstall`; only the operator runs them.
 8. **An order is data.** A JSON file with exactly the fields of the command. The service checks all of it again: the repository is a name from `scripts/etc/agent/fable-review-repos.list` (name and path), the commit is 40 hex digits and exists there, `--out` lies in the results folder of the service, no link, no unknown field. A wrong order is refused with its reason, never run. No text of an order becomes part of a command line, except the checked limit.
 9. **No silent failure.** `status` shows for each order: waits, runs, complete, refused or failed with the reason, and what is left of the day. A locked Keychain is a reason of its own.
+
+**Controls of the security lead (Opus 4.8, 2026-12-26), all in the first version:** orders only from this Mac, never over the network; the list of repositories is the service's own; the service makes the copy itself; each order is in the record, and the answer goes only to the results folder. The same copy (one commit, without named files, without history) shall serve other workers too: `k3dm-fable-review copy` makes only the copy.
 
 **What the limits are for:** mistakes and loops, not an attacker. A program under the operator's account can place orders and could change these files. The hard limit is the credit itself: without bought credit and without auto-reload, requests stop when it is used up.
 
@@ -70,6 +72,8 @@ Exit codes: 0 complete, 2 wrong call, 3 no key, 4 key refused, 5 credit empty, 6
   So the command must never contain a bare `--allowedTools Read`; a test guards this, and FR-E2 repeats the four reads.
 - **P4:** no session file. The only file under `~/.claude` that names the folder is the record of the Claude session that wrote the test. The key was in none of the files of the test.
 - **New:** the Keychain gives the key only in the desktop session (Terminal.app). In the session of Claude it answers error 36.
+
+- **P5, open (condition of the security lead, 2026-12-26):** only the service can get the key. With the tool `security` this is not so: once it is allowed, each program in the desktop session can use it. To find before the build: an own Keychain item whose access names one program, or the decision of the operator to accept it.
 
 P1 to P4 needed the key and cost less than $1 together.
 
