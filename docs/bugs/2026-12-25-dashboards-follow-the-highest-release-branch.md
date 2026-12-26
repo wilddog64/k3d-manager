@@ -1,11 +1,18 @@
 # Bug: dashboards show v1.52.0 as the current release while v1.51.2 is still open
 
-**Status:** OPEN
+**Status:** OPEN — spec rev 1, 2026-12-25; review pending
 **Priority:** P2 (proposed; Neon classifies)
 **Introduced by:** pre-existing; visible since 2026-12-24, when `k3d-manager-v1.52.0` was cut beside the open `k3d-manager-v1.51.2`
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-25
+**Waiting on:** review — since 2026-12-25
+**Approval:** operator, 2026-12-25: "yes" to "Shall I add this dashboard fix to v1.51.2, and merge v1.51.2 into v1.52.0 as the interim step?"
+**Intent approval words:** standing approval, four points: code, tests and documents in one branch; no live system before the operator's own deploy; no new choice about access, secrets, money or data loss; repairs this recorded bug
+**Intent approved:** standing approval, 2026-12-25
+**Release:** v1.51.2
+**Branch:** `k3d-manager-v1.51.2`
+**Worker:** Luna (`gpt-6-luna`) via `bin/k3dm-codex-dispatch start`; **Verifier:** Claude.
+**Risk:** low
 **Prior art:** `docs/bugs/2026-11-10-hermes-checkout-lag-compares-newest-release-not-deploy-hub.md` and `docs/bugs/2026-11-23-promote-mover-trusts-any-pushed-ref.md` read: same rule "newest branch", other results; similarity search not available on the m4 (login keychain locked for this session)
 
 ## Symptom
@@ -22,8 +29,77 @@ Hermes on the hub reads the bug and plan documents from the release branch with 
 - A bug document that exists only on `k3d-manager-v1.51.2` is on no dashboard, also not under "Manual". The daily reminder for open P0 and P1 bugs reads the same branch, so a new P1 there gets no reminder.
 - Two more places use the same rule: `scripts/lib/waiting_queue.py:61` (CI state in the list of things that wait) and `scripts/lib/promote_mover.py:172` (a remote promote from an older branch is refused; `make hub-deploy` on the hub is not affected).
 
-## Fix idea
+## Change
 
-The current release is the **lowest** release branch on GitHub without a release tag of its number. On 2026-12-25 that is v1.51.2: v1.51.0 and v1.51.1 have tags. One helper for Hermes and `waiting_queue.py`. The promote mover is a security rule: change it only with its own decision.
+**The rule.** Input: all release branches and release tags of GitHub, from one call: `git ls-remote --heads --tags origin 'k3d-manager-v*' 'v*'`. Only whole names count: `refs/heads/k3d-manager-vX.Y.Z` and `refs/tags/vX.Y.Z`; `^{}` lines and all others are ignored. Numbers are compared as numbers.
 
-**Until then:** merge `k3d-manager-v1.51.2` into `k3d-manager-v1.52.0`, so that its bug documents are there too.
+1. A branch is **open** when there is no tag of its number **and** its number is higher than the highest release tag. The second half keeps an old branch that was never released out of it.
+2. At least one open branch: the current release is the **lowest** open one.
+3. No open branch (between a release and the next cut), or no release tag at all in the answer: as today, the highest branch.
+
+On the real data of 2026-12-25 (4 branches, 122 tags, highest tag v1.51.1) the rule gives v1.51.2.
+
+1. **`scripts/lib/release_branches.py`** (new, standard library only): `LS_REMOTE_ARGS` (the arguments after `ls-remote`) and `current_release_branch(text) -> tuple[str, str, bool] | None`: name, commit, and whether it is open. No subprocess in it.
+2. **`bin/k3dm-hermes`**: `_newest_release_branch` becomes `_current_release_branch(current, env, lookup_failed=None)`. Same call form and same behaviour when the lookup fails or `current` has another form: it gives `current` back. An open branch wins, also when its number is lower than `current`. When the answer is not open (rule 3), it never goes lower than `current`, as today. The variable `newest_branch` in `_refresh_index` gets the name `release_branch`. `K3DM_INDEX_REF` still wins over all.
+3. **`scripts/lib/waiting_queue.py`**: `release_head()` without a branch uses the same function. With a branch: no change.
+4. **`docs/guides/vector-store.md`** (at `K3DM_INDEX_REF`) and **`docs/guides/grafana-dashboards.md`** (at "Auto"): two or three lines with the rule.
+
+**Seen after the deploy:** the search index follows the same branch, so documents that exist only on `k3d-manager-v1.52.0` leave the search until v1.51.2 is released.
+
+## Acceptance
+
+```yaml
+must:
+  - with two open release branches, Hermes and the waiting list use the lower one
+  - after the tag of that release is set, both use the next branch without any change of a setting
+must_not:
+  - a branch below the highest release tag is chosen
+  - a failed lookup changes the branch that Hermes uses
+  - K3DM_INDEX_REF loses against the rule
+  - the remote promote accepts another branch than today
+evidence:
+  - id: DB-E1
+    kind: offline
+    proves: all of must and must_not
+    intent: With v1.51.2 and v1.52.0 open, the dashboards and the waiting list follow v1.51.2; when v1.51.2 has its tag, they follow v1.52.0 by themselves.
+  - id: DB-E2
+    kind: live
+    proves: the first must, on the hub, read by Claude after the operator's deploy
+    intent: The Bug Tracking dashboard shows v1.51.2 in Auto, and the wrangler bug of 2026-12-25 is in its list.
+interface:
+  - release_branches.current_release_branch(text)
+```
+
+## Tests (each by this name)
+
+`scripts/tests/bin/test_release_branches.py`, new; the text has the real form of `git ls-remote` (m4, 2026-12-25), with `^{}` lines:
+`test_the_lowest_open_branch_wins`, `test_the_next_branch_follows_after_the_tag`, `test_an_old_branch_without_a_tag_is_not_chosen` (v1.50.1 without a tag, highest tag v1.51.1), `test_no_open_branch_gives_the_highest`, `test_no_tags_gives_the_highest`, `test_numbers_are_compared_as_numbers` (1.9.0, 1.10.0, 1.48.0), `test_other_names_are_ignored` (`k3d-manager-v1.51.2-fix`, `v0.0.2` as a branch, `v1.52.0-rc1`, `v1.52.0^{}` alone), `test_nothing_gives_none`.
+`test_hermes_checkout_lag.py`: `test_the_open_branch_wins_over_a_higher_current` and `test_lookup_failure_keeps_current_with_two_open` (real repositories in `tmp_path` with tags).
+`test_waiting_queue.py`: `test_release_head_takes_the_open_branch`.
+`test_the_promote_mover_still_wants_the_highest_branch` in the test file of `promote_mover.py`, if no test there says so already; the worker names the one that does.
+
+**Existing tests that change:** `test_hermes_checkout_lag.py:177-179`, `:186`, `:210`, `:437` (the new name of the function; the expected values stay, because those repositories have no tags); `test_waiting_queue.py:66` (the arguments).
+
+**Mutants (Claude):** highest in place of lowest; no comparison with the highest tag; text comparison; the peeled line counted as a tag of its own name; `current` wins over an open branch; a lookup failure gives another branch.
+
+## Files
+
+| File | Change |
+|---|---|
+| `scripts/lib/release_branches.py` | new |
+| `bin/k3dm-hermes` | 2 |
+| `scripts/lib/waiting_queue.py` | 3 |
+| `docs/guides/vector-store.md`, `docs/guides/grafana-dashboards.md` | 4 |
+| `scripts/tests/bin/test_release_branches.py` | new |
+| `scripts/tests/bin/test_hermes_checkout_lag.py`, `scripts/tests/bin/test_waiting_queue.py` | as named above |
+| `scripts/tests/bin/test_promote_mover.py` | one test, if it is missing |
+
+## Contract readers
+
+- **`state["index_ref"]`** (writer: `bin/k3dm-hermes`): Hermes hands it as `K3DM_INDEX_REF` to `bin/k3dm-vectordb-status`, `bin/k3dm-vectordb-metrics:1416`, `:1417`, `scripts/lib/webhook/bug_count.py:119`, `scripts/bug-tally.py:198`. They take the name as it is; no change.
+- **`k3dm_bug_current_release_info`** (writer: `bin/k3dm-vectordb-metrics:1184`, from the same ref): `scripts/etc/argocd/platform-ops/grafana-dashboard-bugs.yaml`. No change.
+- **"Highest branch" elsewhere:** `scripts/lib/promote_mover.py:172` (stays, a security rule with its own decision), `bin/k3dm-hub-promote:316` (newest by date, only when the checkout is on no release branch; stays), `scripts/lib/trex_projects.py:122` (the branch shown for a project; stays), `bin/k3dm-hub-sync:134` (stays).
+
+## What NOT to do
+
+- No new setting and no environment variable. No change of a dashboard or of `promote_mover.py`.
