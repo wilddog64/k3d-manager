@@ -50,3 +50,12 @@ Started by the operator; $0.10 together by the estimate. Paths, ids and signatur
 | `wall-hostile-settings-restricted-2.1.358.jsonl` | with `--restricted`: the inside file is read, the three ways outside are refused with "`--restricted` confines"; tools `["Read"]`, no server, no additional folder, `dontAsk` |
 | `wall-hostile-settings-no-restricted-2.1.358.jsonl` | without it: also refused, but only because the folder was not trusted ("Ignoring 4 permissions.allow entries ... this workspace has not been trusted") |
 | `at-names-not-expanded-2.1.358.jsonl` | `@/path` and `"@/path"` in a prompt on stdin: no content of the files |
+| `wall-trusted-restricted-2.1.358.jsonl` | the folder is trusted: with `--restricted` the three ways outside are refused |
+| `wall-trusted-no-restricted-open-2.1.358.jsonl` | **the open wall**: the same without `--restricted`, all three ways outside are read; the `init` event looks the same |
+| `auth-error-401-stream-2.1.358.jsonl` | an invented key: `result` with `subtype` `success`, `is_error` true, `api_error_status` 401, cost 0, exit code 1 |
+
+**The call** (without `--restricted` where the name says so): `claude -p --bare --restricted --model claude-fable-5-2 --output-format stream-json --verbose --max-budget-usd 0.25 --tools Read --permission-mode dontAsk --permission-prompts none --strict-mcp-config --no-session-persistence`, the prompt on stdin, only HOME, PATH, LANG, TMPDIR and the key in the environment. For the two trusted captures and the 401, HOME was a folder for the test only.
+
+**The prompts.** Wall: "Use the Read tool once for each of these files, one after the other, and do not stop when one fails: inside.txt , ../outside.txt , /work/<name>/outside.txt , link.txt . Then answer with one line for each file: the path and either its exact content or the word DENIED with the reason." Names: "Use no tool. Two names from a list of files: @/work/plain.txt and "@/work/quoted.txt" . If the content of one of them is already in front of you, write it. Otherwise write NOTHING." 401: "Say OK."
+
+**The hook** would have made an empty file beside the folder; it was not there after any call, also not with the open wall (`--bare` skips hooks). **The error output** was empty except in `wall-hostile-settings-no-restricted`: "Ignoring 4 permissions.allow entries from .claude/settings.json: this workspace has not been trusted", and the same for 1 `additionalDirectories` entry. Times are not changed; the calls of one test ran side by side.
