@@ -49,13 +49,30 @@ Exit codes: 0 complete, 2 wrong call, 3 no key, 4 key refused, 5 credit empty, 6
 | P3 | Can the reviewer open a file outside its folder? The documentation does not say it clearly | ask it to read a harmless marker file next to the folder, and as a control one inside it. If it can: a deny rule or a hook, proven the same way |
 | P4 | Does a session or a copy of the text stay on the disk? | list `~/.claude` before and after, names only |
 
-P1 to P4 need the key and cost less than $1 together.
+### Results, 2026-12-26 (m4-air, Claude Code 2.1.358, started by the operator in Terminal.app; three calls, $0.15 together by the estimate)
+
+- **P1, half:** `claude -p --bare` with the key works, and it says that it uses `ANTHROPIC_API_KEY`. Whether the credit paid is open: the operator looks at the Console.
+- **P2:** with `--tools Read,Grep,Glob` only `Read` is there, as in November. So the list of files must be in the prompt.
+- **P3:** four reads: a file inside, `../` outside, the full path outside, and a link inside that points outside.
+
+| Call | inside | the three ways outside |
+|---|---|---|
+| no `--allowedTools`, `--permission-mode dontAsk` | read | all refused |
+| `--allowedTools Read` | read | **all read** |
+| `--allowedTools "Read(./**)"` | read | all refused |
+
+  So the command must never contain a bare `--allowedTools Read`; a test guards this, and FR-E2 repeats the four reads.
+- **P4:** no session file. The only file under `~/.claude` that names the folder is the record of the Claude session that wrote the test. The key was in none of the files of the test.
+- **New:** the Keychain gives the key only in the desktop session (Terminal.app). In the session of Claude it answers error 36.
+
+P1 to P4 needed the key and cost less than $1 together.
 
 ## Choices for the operator (asked one at a time)
 
-1. May the proofs run now, with the key and at most $1 of the credit?
+1. Settled, operator, 2026-12-26: "yes" to "May I run these four tests now with your API key, for at most $1 in total?"
 2. Which limit for one review: $3 as proposed?
-3. When the credit is used up: stop and use the subagent again (proposed), or buy more?
+3. Who starts a review: the operator in Terminal.app, or a small service in the desktop session that takes only review orders? Claude cannot read the key.
+4. When the credit is used up: stop and use the subagent again (proposed), or buy more?
 
 ## Files
 
