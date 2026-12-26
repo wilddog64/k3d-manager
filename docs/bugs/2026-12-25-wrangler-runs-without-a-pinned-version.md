@@ -1,11 +1,11 @@
 # Bug: `npx --yes wrangler` runs the newest version, with our Cloudflare token
 
-**Status:** OPEN — spec rev 1, 2026-12-25; review pending, intents not approved yet
+**Status:** OPEN — spec rev 2, 2026-12-25, after Neon's blind review (READY WITH FIXES, all five findings taken in, `docs/reviews/2026-12-25-wrangler-pin-spec-neon.md`); intents not approved yet
 **Priority:** P2 (a security finding is never below P2)
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** review — since 2026-12-25
+**Waiting on:** operator decision — since 2026-12-25
 **Approval:** operator, 2026-12-25: "yes" to "Do you approve this plan, with version 4.177.0 and the 7-day wait for updates?"
 **Prior art:** exact-slug search of `docs/bugs/`, `docs/issues/` and `docs/plans/` for `wrangler`: only `docs/bugs/2026-10-04-hermes-approvals-kv-tests-copy-bound-wrangler-toml.md`, other topic; similarity search not available on the m4 (login keychain locked for this session)
 **Release:** v1.51.2
@@ -32,15 +32,15 @@ The calls name no version, so `npx --yes` takes what the npm registry offers as 
 1. **`workers/slack-relay/package.json`** (new): `name` `k3dm-slack-relay`, `private: true`, `devDependencies` with `"wrangler": "4.177.0"`, no `^` or `~`, no `scripts`, no `type`. **`workers/slack-relay/package-lock.json`** (new): made by `npm install --package-lock-only --ignore-scripts`. **`.gitignore`**: after `package-lock.json` the line `!workers/slack-relay/package-lock.json`.
 2. **`bin/k3dm-wrangler`** (new, bash 3.2 and 5, `set +x` and `set -euo pipefail`):
    1. `dir="${K3DM_WRANGLER_DIR:-<repo>/workers/slack-relay}"`. It needs `node`, `npm` and both files; if one is missing it names it and ends with 1. The current folder of the caller does not change.
-   2. The wanted mark is the sha256 of `package-lock.json`, a space, and `uname -sm`. The mark of the installed copy is in `node_modules/.k3dm-wrangler-lock`.
+   2. The wanted mark is the sha256 of `package-lock.json` (`shasum -a 256`, if it is missing `sha256sum`, first field; neither there: name it, exit 1), a space, and `uname -sm`. The mark of the installed copy is in `node_modules/.k3dm-wrangler-lock`.
    3. If the marks differ, or `node_modules/wrangler/bin/wrangler.js` is missing: remove the mark, then `(cd "$dir" && env -u CLOUDFLARE_API_TOKEN -u CLOUDFLARE_API_KEY npm ci --ignore-scripts --no-audit --no-fund)` with standard input from `/dev/null` and all its output kept back. Good: write the mark last, print nothing. Bad: print the kept output to standard error, `[k3dm-wrangler] ERROR: the pinned wrangler could not be installed; nothing was sent`, and end with 1.
    4. `--prepare` as the only argument: do 1 to 3 and end with 0.
    5. Else `exec node "$dir/node_modules/wrangler/bin/wrangler.js" "$@"`.
    6. It never calls `npx` and never falls back to another `wrangler`.
 3. **`bin/rotate-webhook-token`**: `node` and `npm` replace `npx` in the list of programs. After that list and before the first Keychain read: `"$REPO_ROOT/bin/k3dm-wrangler" --prepare || _err 'the pinned wrangler could not be installed'`. Line 56 calls `"$REPO_ROOT/bin/k3dm-wrangler"` in place of `npx --yes wrangler`.
 4. **`bin/k3dm-worker-setup`**: `"${SCRIPT_DIR}/k3dm-wrangler" --prepare` before the first Keychain or GitHub write; the three calls use the script by its full path.
-5. **`Makefile`**: the six calls use the full path of the script, `$(CURDIR)/bin/k3dm-wrangler`, because the recipes change the folder first. In each of the four targets `--prepare` runs before the first Keychain read, and a failure stops the target.
-6. **`.github/workflows/deploy-worker.yml`**: `cloudflare/wrangler-action` goes. Two steps in place of it: `bin/k3dm-wrangler --prepare` without any secret in its environment; then, in `workers/slack-relay` and with the same four secrets as today in `env`, `printf '%s' "$WEBHOOK_TOKEN" | ../../bin/k3dm-wrangler secret put WEBHOOK_TOKEN`, the same for `SLACK_SIGNING_SECRET`, then `deploy`. An empty secret stops the step before the first call. The Node of `ubuntu-latest` is used; if it is too old, `wrangler` says so and the job fails.
+5. **`Makefile`**: the six calls use the full path of the script, `$(CURDIR)/bin/k3dm-wrangler`, because the recipes change the folder first. In each of the four targets `--prepare` runs after the checks of the input (`[ -t 0 ]` at `:1510`, `APPROVERS` at `:1535`, `APPROVALS_KV already bound` at `:1496`) and before the first `_kc_read`; for `hermes-approvals-kv` the check at `:1496` moves before the Keychain read. `deploy-worker` has no `set -e`: there it is `--prepare || exit 1`.
+6. **`.github/workflows/deploy-worker.yml`**: `cloudflare/wrangler-action` goes. Two steps in place of it: `bin/k3dm-wrangler --prepare` without any secret in its environment; then, in `workers/slack-relay` and with exactly the three secrets of today in `env` (`CLOUDFLARE_API_TOKEN` from `secrets.CLOUDFLARE_API_TOKEN`, `WEBHOOK_TOKEN` from `secrets.K3DM_WEBHOOK_TOKEN`, `SLACK_SIGNING_SECRET` from `secrets.SLACK_SIGNING_SECRET`; `make gh-secret` reads these names from the workflow, `Makefile:1126`), `printf '%s' "$WEBHOOK_TOKEN" | ../../bin/k3dm-wrangler secret put WEBHOOK_TOKEN`, the same for `SLACK_SIGNING_SECRET`, then `deploy`. An empty secret stops the step before the first call. The Node of `ubuntu-latest` is used; if it is too old, `wrangler` says so and the job fails.
 7. **`.github/dependabot.yml`**: one more entry, `npm`, `/workers/slack-relay`, weekly, `cooldown: default-days: 7`, limit 2, prefix `fix(worker)`.
 8. **`docs/howto/slack-slash-commands.md:110`**: `npm` in place of `npx`, and three lines: where the version stands, how it is renewed, that the first call after a renewal installs it.
 
@@ -71,7 +71,7 @@ interface:
 
 ## Tests (each by this name)
 
-`scripts/tests/bin/k3dm_wrangler.bats`, new. `K3DM_WRANGLER_DIR` is a scratch folder with copies of the two real files; stubs of `npm` and `node` on `PATH` log their arguments and environment names. The `npm` stub reads all of its standard input into a file, and makes `node_modules/wrangler/bin/wrangler.js`. `setup` asserts that both are the stubs and that the folder is not the real one.
+`scripts/tests/bin/k3dm_wrangler.bats`, new. `K3DM_WRANGLER_DIR` is a scratch folder with copies of the two real files; stubs of `npm` and `node` on `PATH` log their arguments and environment names. The `npm` stub prints one marked line on standard output and one on standard error, reads all of its standard input into a file, and makes `node_modules/wrangler/bin/wrangler.js`. `setup` asserts that both are the stubs and that the folder is not the real one.
 1. `the first call installs and hands the secret on unchanged` (secret without a newline at its end; the file of the `npm` stub is empty)
 2. `the second call installs nothing`
 3. `a changed lock file is installed again`
@@ -81,7 +81,7 @@ interface:
 7. `a good call prints only what wrangler prints`
 8. `the version is exact and the lock file agrees` (real files: `wrangler` is `^[0-9]+\.[0-9]+\.[0-9]+$`, the lock has the same one, every entry has `integrity` with sha512 and `resolved` at `https://registry.npmjs.org/`)
 9. `git does not ignore the lock file` (`git check-ignore -q` ends with 1; positive control: `git check-ignore -q some/package-lock.json` ends with 0)
-10. `nobody starts wrangler with npx` (`git grep` in `bin`, `scripts` without `scripts/tests` and `scripts/lib/foundation`, `Makefile`, `.github`, for `npx` with `wrangler` on the same line and for `wrangler-action`; positive control: the same pattern finds a line in a scratch file)
+10. `nobody starts wrangler with npx` (`git grep` in `bin`, `scripts` without `scripts/tests` and `scripts/lib/foundation`, `Makefile`, `.github`, for `npx` with `wrangler` on the same line and for `wrangler-action`; positive control: the same pattern with `git grep --no-index` finds a line in a scratch file)
 
 `rotate_webhook_token.bats`: new `rotation changes nothing when the pinned wrangler cannot be installed`.
 
@@ -94,14 +94,13 @@ interface:
 | File | Change |
 |---|---|
 | `bin/k3dm-wrangler` | new, mode 0755 |
-| `workers/slack-relay/package.json`, `workers/slack-relay/package-lock.json` | new |
-| `.gitignore`, `.github/dependabot.yml`, `.github/workflows/deploy-worker.yml` | 1, 6, 7 |
+| `.github/dependabot.yml`, `.github/workflows/deploy-worker.yml` | 6, 7 |
 | `bin/rotate-webhook-token`, `bin/k3dm-worker-setup`, `Makefile` | 3, 4, 5 |
 | `docs/howto/slack-slash-commands.md` | 8 |
 | `scripts/tests/bin/k3dm_wrangler.bats` | new |
 | `scripts/tests/bin/rotate_webhook_token.bats`, `scripts/tests/bin/status_webhook_secret_argv.bats`, `scripts/tests/bin/makefile_hermes_approvals.bats`, `scripts/tests/bin/makefile_keychain_read.bats`, `scripts/tests/bin/k3dm_worker_setup.bats` | as named above |
 
-**Worker without network:** Claude puts both `package` files in the branch before the dispatch; the worker does not make them.
+**Already in the branch (`52cdb733`):** `workers/slack-relay/package.json`, `workers/slack-relay/package-lock.json` and the line in `.gitignore`. The worker does not touch them. So tests 8 and 9 are green before the change; their proof is the mutants (`^`, no exception).
 
 ## Contract readers
 
