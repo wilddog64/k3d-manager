@@ -36,4 +36,4 @@ the Prometheus alert was quiet.
 1. Add `DRDrillNeverReported`: `absent(k3dm_dr_drill_last_run_timestamp_seconds)` for 8d, mirroring
    `HubDataExportNeverRan`.
 2. Persist the hub Pushgateway (`--persistence.file` on a PVC), which also protects every other pushed series.
-3. Fold into `docs/plans/v1.55.0-scheduled-dr-drill.md`, which publishes daily and would rewrite the series.
+3. Fold into `docs/plans/v1.52.0-scheduled-dr-drill.md`, which publishes daily and would rewrite the series.
