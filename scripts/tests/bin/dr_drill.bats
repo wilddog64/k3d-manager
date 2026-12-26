@@ -793,6 +793,7 @@ STUB
 }
 
 @test "dr drill: security stand-in sees reads and no Keychain changes" {
+  [[ "$(uname -s)" == Darwin ]] || skip "the Keychain is macOS only; Linux reads through secret-tool"
   run_drill
   [ "$status" -eq 0 ]
   grep -q '^security .*find-generic-password' "$PHASE_LOG"
