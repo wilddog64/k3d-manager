@@ -117,3 +117,7 @@ interface:
 ## What NOT to do
 
 - No `cf`. No second pin in lib-foundation: only this repository uses `wrangler`. No change of `workers/slack-relay/index.js` or `wrangler.toml`. No real `npm ci`, `wrangler` or `security` in a test.
+
+## Follow-up, 2026-12-26: CI was red after the landing
+
+`scripts/tests/bin/test_ci_supply_chain.py::test_outside_actions_name_a_full_commit` wants a minimum number of outside actions, so that an empty search cannot pass. This fix removed `cloudflare/wrangler-action`, so 7 are left and the minimum was 8. CI run 51883557722 and later: one test red, all others green. The minimum is 7 now; the check of the full commits did not change. The landing ran only the tests of the touched files, so it did not see this; nobody looked at CI until 2026-12-26.
