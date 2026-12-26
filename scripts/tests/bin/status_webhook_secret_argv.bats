@@ -1,5 +1,5 @@
 #!/usr/bin/env bats
-# shellcheck disable=SC1091,SC2016,SC2317,SC2329
+# shellcheck disable=SC1091,SC2016,SC2034,SC2317,SC2329
 
 setup() {
   ROOT="$(cd "${BATS_TEST_FILENAME%/scripts/tests/bin/*}" && pwd)"
@@ -9,7 +9,7 @@ setup() {
   mkdir -p "${STUB_BIN}" "${TEST_ROOT}/home" "${TEST_ROOT}/tmp" "${TEST_ROOT}/home/Library/LaunchAgents"
   export HOME="${TEST_ROOT}/home" TMPDIR="${TEST_ROOT}/tmp" TEST_ROOT STUB_BIN ROOT
   export REAL_BASH REAL_XXD REAL_TR REAL_BASE64 REAL_PYTHON3 REAL_OPENSSL REAL_MAKE
-  export http_proxy=http://127.0.0.1:9 https_proxy=http://127.0.0.1:9 all_proxy=http://127.0.0.1:9 no_proxy= NO_PROXY=
+  export http_proxy=http://127.0.0.1:9 https_proxy=http://127.0.0.1:9 all_proxy=http://127.0.0.1:9 no_proxy='' NO_PROXY=''
   export HTTP_PROXY="${http_proxy}" HTTPS_PROXY="${https_proxy}" ALL_PROXY="${all_proxy}" ARGOCD_HOST=argocd.invalid
   export STUB_LOG="${TEST_ROOT}/argv.log" SECURITY_STORE="${TEST_ROOT}/keychain" SECURITY_INPUT="${TEST_ROOT}/security.stdin"
   export CURL_LOG="${TEST_ROOT}/curl.log" CURL_HEADERS="${TEST_ROOT}/headers" Npx_INPUT="${TEST_ROOT}/npx.stdin"
@@ -141,6 +141,30 @@ extract_fn() {
   sed -n "/^function ${name}()/,/^}/p" "${file}"
 }
 
+setup_rotation_readers() {
+  cat >"${STUB_BIN}/gh" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\0' gh "$@" >>"${STUB_LOG}"
+if [[ "${2:-}" == list ]]; then
+  [[ ! -f "${TEST_ROOT}/rotation-gh-set" ]] || echo 2030-01-01T00:00:00Z
+elif [[ "${2:-}" == set ]]; then
+  cat >/dev/null
+  : >"${TEST_ROOT}/rotation-gh-set"
+fi
+STUB
+  cat >"${STUB_BIN}/kubectl" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\0' kubectl "$@" >>"${STUB_LOG}"
+case " $* " in
+  *' create secret generic k3dm-webhook-token '*) cat >"${TEST_ROOT}/rotation-cluster"; cat "${TEST_ROOT}/rotation-cluster";;
+  *' get secret k3dm-webhook-token '*'-o jsonpath='*) "${REAL_BASE64}" <"${TEST_ROOT}/rotation-cluster" | "${REAL_TR}" -d '\n';;
+  *) cat >/dev/null;;
+esac
+STUB
+  chmod +x "${STUB_BIN}/gh" "${STUB_BIN}/kubectl"
+  rm -f "${TEST_ROOT}/rotation-gh-set" "${TEST_ROOT}/rotation-cluster"
+}
+
 @test "alertmanager check sends the login in a header file" {
   local fn value expected n
   fn="$(extract_fn _cluster_status_alertmanager_http_code "${ROOT}/bin/cluster-status")"
@@ -182,8 +206,10 @@ extract_fn() {
 @test "token rotation keeps the new token out of argv" {
   export SECURITY_STORE SECURITY_MODE=ok
   printf 'cf-api-token' >"${SECURITY_STORE}.k3dm-cloudflare-api-token.k3dm"
+  printf 'old-webhook-token' >"${SECURITY_STORE}.k3dm-webhook-token.k3dm"
+  setup_rotation_readers
   export PATH="${STUB_BIN}:${PATH}"
-  run "${ROOT}/bin/rotate-webhook-token"
+  run env K3DM_ALLOW_LOCAL_HUB=1 "${ROOT}/bin/rotate-webhook-token"
   [ "${status}" -eq 0 ] || return 1
   token="$(cat "${Npx_INPUT}.1")"
   [ -n "${token}" ] || return 1
@@ -195,7 +221,9 @@ extract_fn() {
 @test "token rotation stops when the Keychain write fails" {
   export SECURITY_MODE=refuse
   printf 'cf-api-token' >"${SECURITY_STORE}.k3dm-cloudflare-api-token.k3dm"
-  run "${ROOT}/bin/rotate-webhook-token"
+  printf 'old-webhook-token' >"${SECURITY_STORE}.k3dm-webhook-token.k3dm"
+  setup_rotation_readers
+  run env K3DM_ALLOW_LOCAL_HUB=1 "${ROOT}/bin/rotate-webhook-token"
   [ "${status}" -eq 1 ] || return 1
   [[ "${output}" == *'Failed to update Keychain — Cloudflare already has new token; re-run to resync'* ]] || return 1
   if tr '\0' '\n' <"${STUB_LOG}" | grep -F 'make' >/dev/null; then return 1; fi
@@ -236,7 +264,7 @@ extract_fn() {
 
 @test "make targets keep secrets out of argv" {
   local gmail='alerts@example.test' sms='1234567890@gateway.example' password='mail-secret-sentinel'
-  local target_status token
+  local token
   export USER=k3dm ALERTMANAGER_GMAIL_FROM="${gmail}" ALERTMANAGER_SMS_GATEWAY="${sms}"
   printf %s "${password}" >"${SECURITY_STORE}.k3dm-alertmanager-gmail-app-password.k3dm"
   export ALERTMANAGER_GMAIL_APP_PASSWORD="${password}"

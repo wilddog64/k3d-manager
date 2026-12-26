@@ -1,0 +1,23 @@
+# Bug: `bin/k3dm-webhook --help` starts a live server and marks old jobs as lost
+
+**Status:** OPEN
+**Priority:** P3
+**Introduced by:** pre-existing (`eeee5c46` has the start code)
+**Should have been caught by:** none
+**Introducing change reviewed:** unknown
+**Waiting on:** operator decision — since 2026-12-25
+**Prior art:** exact-slug search of `docs/bugs/` and `docs/issues/`: none; similarity search not available on the m4 (login keychain locked for this session)
+
+## Symptom
+
+Claude ran `bin/k3dm-webhook --help` on the m4 on 2026-12-25 at 16:15 PST to read the usage. The program reads no arguments. It started the server on `127.0.0.1:7443` and did not end.
+
+## Effect
+
+- `_clear_stale_jobs()` ran at the start: 29 old job records of the m4 got the status `lost`. No message was delivered (`delivered: false`, route `none`, in all of them).
+- Claude stopped the process; port 7443 is free again.
+- On the hub the port is in use, but `_clear_stale_jobs()` runs before the server takes the port (`bin/k3dm-webhook:3630`). By reading the code, not tried: a second start there would mark running jobs of the live webhook as lost.
+
+## Fix idea
+
+Read the arguments first: `--help` prints the usage and ends, an unknown argument ends with code 2. Take the port before `_clear_stale_jobs()`.

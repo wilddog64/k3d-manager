@@ -1,41 +1,104 @@
 #!/usr/bin/env bash
+set +x
 set -euo pipefail
 
-REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-
-_log() { echo "[rotate-webhook-token] $*"; }
-_err() { echo "[rotate-webhook-token] ERROR: $*" >&2; exit 1; }
-
-NEW_TOKEN="$(openssl rand -hex 32)"
-
-_log "Reading Cloudflare API token from Keychain..."
-CF_TOKEN="$(security find-generic-password -s k3dm-cloudflare-api-token -a k3dm -w 2>/dev/null)" \
-  || _err "k3dm-cloudflare-api-token not found in Keychain — run make setup-worker first"
-
-_log "Pushing new WEBHOOK_TOKEN to Cloudflare Worker..."
-printf '%s' "${NEW_TOKEN}" | \
-  CLOUDFLARE_API_TOKEN="${CF_TOKEN}" \
-  npx --yes wrangler secret put WEBHOOK_TOKEN \
-    --cwd "${REPO_ROOT}/workers/slack-relay" \
-  || _err "Failed to push WEBHOOK_TOKEN to Cloudflare — Keychain and webhook unchanged"
-
-_log "Updating Keychain entry k3dm-webhook-token..."
-. "${REPO_ROOT}/scripts/lib/keychain_write.sh"
-_keychain_write k3dm-webhook-token k3dm "${NEW_TOKEN}" \
-  || _err "Failed to update Keychain — Cloudflare already has new token; re-run to resync"
-
-_log "Restarting webhook daemon..."
-make -C "${REPO_ROOT}" restart-webhook \
-  || _err "Failed to restart webhook"
-
-_log "Verifying new token works end-to-end via public URL..."
-sleep 2
-HTTP_CODE="$(curl -s -o /dev/null -w "%{http_code}" \
-  -H @<(printf 'Authorization: Bearer %s\n' "${NEW_TOKEN}") \
-  "https://webhook.3ai-talk.org/api/v1/status" 2>/dev/null)"
-if [[ "${HTTP_CODE}" != "200" && "${HTTP_CODE}" != "404" ]]; then
-  _err "End-to-end token verification failed (HTTP ${HTTP_CODE}) — Cloudflare Worker and webhook may be out of sync; re-run rotate-webhook-token to resync"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ctx="${INFRA_CONTEXT:-k3d-k3d-cluster}"
+repo="${GH_REPO:-wilddog64/k3d-manager}"
+resync=false
+if [[ "${1:-}" == --resync && $# -eq 1 ]]; then resync=true; elif [[ $# -gt 0 ]]; then
+  echo '[rotate-webhook-token] ERROR: usage: bin/rotate-webhook-token [--resync]' >&2
+  exit 2
 fi
-_log "Token verified end-to-end (HTTP ${HTTP_CODE})."
 
-_log "Token rotation complete."
+_err() { printf '[rotate-webhook-token] ERROR: %s; nothing was changed\n' "$1" >&2; exit 1; }
+_stop() { printf '[rotate-webhook-token] ERROR: %s\n' "$1" >&2; exit 1; }
+_kc_read() {
+  local name="$1" repair="$2" value info
+  value="$(security find-generic-password -s "$name" -a k3dm -w 2>/dev/null)" || value=''
+  if [[ -n "$value" ]]; then printf '%s' "$value"; return 0; fi
+  info="$(security show-keychain-info 2>&1 || true)"
+  if [[ "$info" == *'User interaction is not allowed'* ]]; then
+    _err "$name unreadable — the login keychain is locked or not reachable from this session; run security unlock-keychain in a GUI terminal"
+  fi
+  _err "$name missing from Keychain — run $repair"
+}
+_gh_updated_at() {
+  gh secret list --repo "$repo" --json name,updatedAt --jq '.[] | select(.name == "K3DM_WEBHOOK_TOKEN") | .updatedAt'
+}
+_timestamp_epoch() {
+  local value="$1" result
+  result="$(date -u -j -f '%Y-%m-%dT%H:%M:%SZ' "$value" +%s 2>/dev/null)" && { printf '%s' "$result"; return; }
+  date -u -d "$value" +%s 2>/dev/null
+}
+_repair() { printf 'run bin/rotate-webhook-token --resync'; }
+
+started_epoch="$(date -u +%s)"
+"$REPO_ROOT/bin/k3dm-require-role" hub >/dev/null 2>&1 || _err 'hub role check failed — run make machine-setup ROLE=hub on the hub'
+for program in openssl security npx gh kubectl make curl base64 xxd tr; do
+  command -v "$program" >/dev/null 2>&1 || _err "$program is not available"
+done
+cf_token="$(_kc_read k3dm-cloudflare-api-token bin/k3dm-worker-setup)"
+if [[ "$resync" == true ]]; then
+  token="$(_kc_read k3dm-webhook-token bin/k3dm-webhook-setup)"
+else
+  # Read the old item as a preflight check before creating or changing anything.
+  _kc_read k3dm-webhook-token bin/k3dm-webhook-setup >/dev/null
+  token="$(openssl rand -hex 32)" || _err 'openssl could not generate a webhook token'
+fi
+old_updated_at="$(_gh_updated_at)" || _err "GitHub secret list failed for $repo"
+if ! kubectl --context "$ctx" -n cicd get secret k3dm-webhook-token >/dev/null 2>&1; then
+  _err "cluster Secret cicd/k3dm-webhook-token is not reachable in context $ctx"
+fi
+
+cluster_token=''
+worker_ok=false keychain_ok=false cluster_ok=false github_ok=false restart_ok=true
+if printf '%s' "$token" | CLOUDFLARE_API_TOKEN="$cf_token" npx --yes wrangler secret put WEBHOOK_TOKEN --cwd "$REPO_ROOT/workers/slack-relay" >/dev/null; then worker_ok=true; fi
+if [[ "$resync" != true ]]; then
+  [[ "$worker_ok" == true ]] || _stop "Failed to push WEBHOOK_TOKEN to Cloudflare — the other places keep the old token; $(_repair)"
+  # shellcheck source=scripts/lib/keychain_write.sh
+  source "$REPO_ROOT/scripts/lib/keychain_write.sh"
+  if _keychain_write k3dm-webhook-token k3dm "$token"; then keychain_ok=true; fi
+  [[ "$keychain_ok" == true ]] || _stop 'Failed to update Keychain — Cloudflare already has new token; re-run to resync'
+  if ! make -C "$REPO_ROOT" restart-webhook >/dev/null; then restart_ok=false; fi
+fi
+
+if printf '%s' "$token" | kubectl --context "$ctx" -n cicd create secret generic k3dm-webhook-token --from-file=token=/dev/stdin --dry-run=client -o yaml 2>/dev/null | kubectl --context "$ctx" apply -f - >/dev/null 2>&1; then
+  cluster_token="$(kubectl --context "$ctx" -n cicd get secret k3dm-webhook-token -o jsonpath='{.data.token}' 2>/dev/null | base64 -d 2>/dev/null || true)"
+  if [[ "$cluster_token" == "$token" ]]; then cluster_ok=true; fi
+fi
+if printf '%s' "$token" | gh secret set K3DM_WEBHOOK_TOKEN --repo "$repo" >/dev/null; then
+  new_updated_at="$(_gh_updated_at 2>/dev/null || true)"
+  if [[ -n "$new_updated_at" ]]; then
+    if [[ -n "$old_updated_at" ]]; then
+      [[ "$new_updated_at" > "$old_updated_at" ]] && github_ok=true
+    else
+      updated_epoch="$(_timestamp_epoch "$new_updated_at" || true)"
+      [[ -n "$updated_epoch" ]] && (( updated_epoch >= started_epoch - 60 )) && github_ok=true
+    fi
+  fi
+fi
+
+http_check() {
+  local value="$1" code _
+  for _ in 1 2 3 4 5; do
+    sleep 2
+    code="$(curl -s -o /dev/null --max-time 10 -w '%{http_code}' -H @<(printf 'Authorization: Bearer %s\n' "$value") 'https://webhook.3ai-talk.org/api/v1/status' 2>/dev/null || true)"
+    if [[ "$code" == 200 || "$code" == 404 ]]; then return 0; fi
+  done
+  return 1
+}
+public_ok=false alertmanager_ok=false
+if http_check "$token"; then public_ok=true; fi
+if [[ -n "$cluster_token" ]] && http_check "$cluster_token" && [[ "$cluster_ok" == true ]]; then alertmanager_ok=true; fi
+
+_report() {
+  if [[ "$2" == true ]]; then printf '%s: renewed\n' "$1"; else printf '%s: FAILED — %s\n' "$1" "$(_repair)"; fi
+}
+_report 'Cloudflare Worker' "$worker_ok"
+if [[ "$resync" == true ]]; then echo 'Keychain: source, not changed'; else _report 'Keychain' "$keychain_ok"; fi
+_report 'cluster Secret' "$alertmanager_ok"
+_report 'GitHub secret' "$github_ok"
+if [[ "$public_ok" != true ]]; then echo 'Webhook check: FAILED — run make restart-webhook, then bin/rotate-webhook-token --resync'; fi
+if [[ "$restart_ok" != true ]]; then echo 'Webhook restart: FAILED — run make restart-webhook, then bin/rotate-webhook-token --resync'; fi
+[[ "$worker_ok" == true && "$alertmanager_ok" == true && "$github_ok" == true && "$public_ok" == true && "$restart_ok" == true ]] || exit 1

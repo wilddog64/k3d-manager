@@ -1,11 +1,11 @@
 # `make rotate-webhook-token` says the Cloudflare token is missing when the Keychain is only locked
 
-**Status:** OPEN — captured 2026-12-23
+**Status:** LANDED — `6d09c053`, `docs/plans/v1.51.2-rotate-webhook-token-all-readers.md`, on the hub since 2026-12-25 16:23 (captured 2026-12-23)
 **Priority:** P3 (proposed; nothing is changed, but the message sends the operator to `make setup-worker`)
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-23
+**Waiting on:** live check — since 2026-12-25
 **Prior art:** `docs/bugs/2026-10-02-deploy-worker-keychain-error-misleading.md` — same cause in `make deploy-worker`, fixed there with `_kc_read`; this script was not in its scope
 
 ## What happened
