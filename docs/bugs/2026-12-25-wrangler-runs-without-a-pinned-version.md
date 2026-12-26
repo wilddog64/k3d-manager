@@ -1,6 +1,6 @@
 # Bug: `npx --yes wrangler` runs the newest version, with our Cloudflare token
 
-**Status:** OPEN — spec rev 2, 2026-12-25, after Neon's blind review (READY WITH FIXES, all five findings taken in, `docs/reviews/2026-12-25-wrangler-pin-spec-neon.md`); intents approved
+**Status:** LANDED — `f4fdc891` on `k3d-manager-v1.51.2`, 2026-12-25 (Luna; Claude: 53 tests in bash 5 and 3.2, 12 of 12 deliberate faults found); WR-E2 after the next hub deploy. Spec rev 2 after Neon's blind review (READY WITH FIXES, all five findings taken in, `docs/reviews/2026-12-25-wrangler-pin-spec-neon.md`); intents approved
 **Priority:** P2 (a security finding is never below P2)
 **Introduced by:** pre-existing
 **Should have been caught by:** review
