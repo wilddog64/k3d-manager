@@ -543,6 +543,20 @@ def test_e2_m2_not_newest_refusal_names_newest_branch(repo):
     assert "newest is k3d-manager-v999.0.0" in error.value.message
 
 
+def test_the_promote_mover_still_wants_the_highest_branch(repo):
+    git(repo["git"], repo["work"], "tag", "v1.51.1")
+    git(repo["git"], repo["work"], "push", "-q", str(repo["origin"]), "refs/tags/v1.51.1")
+    for name in ("k3d-manager-v1.51.2", "k3d-manager-v1.52.0"):
+        git(repo["git"], repo["origin"], "update-ref", "refs/heads/" + name, repo["new"])
+    instance = mover(repo)
+    instance._fetch(time.monotonic() + 20)
+    assert instance._branches()[0] == "k3d-manager-v1.52.0"
+    with pytest.raises(hub_approval.Refused) as error:
+        instance.move("p1-1234abcd", repo["new"], "k3d-manager-v1.51.2",
+                      lambda attempt: pytest.fail("authorization called"), time.monotonic() + 30)
+    assert error.value.code == "not_newest_branch"
+
+
 @pytest.mark.parametrize("names, expected", [
     (["k3d-manager-v1.43.9", "k3d-manager-v1.43.15"], "k3d-manager-v1.43.15"),
     (["k3d-manager-v1.43.15", "k3d-manager-vX", "k3d-manager-v1.45.0-evil", "k3d-manager-v1.045.0"], "k3d-manager-v1.43.15"),

@@ -288,6 +288,9 @@ Hermes checks the checkout's upstream ref every poll (about five minutes), fetch
 pulling, checking out, merging or changing the working tree. It fingerprints corpus paths and blob
 IDs, so an unchanged corpus performs no embedding work. Changed documents are indexed in batches of
 100; a larger backlog drains over later polls. `K3DM_INDEX_REF` can pin a different tracked ref.
+Without that pin, Hermes reads release branches and tags together: it follows the lowest branch
+above the highest release tag that has no matching tag, then advances automatically when that
+branch is tagged. If no release tags exist, it follows the highest branch.
 
 The automatic path is advisory: a failed credential, store or fetch is logged and the monitoring poll
 continues. A daily embeddings quota response pauses until the next 00:00 UTC rather than retrying.
