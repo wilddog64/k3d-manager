@@ -35,8 +35,10 @@ The M2 holds the only online decryption key. The M4 has the public recipient
 only.
 
 ```bash
-age-keygen -o ~/k3dm-hub-data.age     # prints "Public key: age1..."
+age-keygen -pq=false -o ~/k3dm-hub-data.age     # prints "Public key: age1..."
 ```
+
+Age before 1.3 does not know `-pq` and makes the classic key without it.
 
 - Keychain `security -w` hex-encodes a multi-line value, and the restore would
   then fail to decrypt. Store **only** the `AGE-SECRET-KEY-1...` line. Paste it

@@ -102,15 +102,33 @@ _dr_drill_teardown() {
       printf '[dr-drill] kubeconfig kept: %s; use: kubectl --kubeconfig %s --context k3d-dr-drill\n' \
         "$DR_DRILL_KUBECONFIG" "$DR_DRILL_KUBECONFIG" >&2
     else
-      k3d cluster delete dr-drill >/dev/null 2>&1 || true
-      rm -f -- "$DR_DRILL_KUBECONFIG"
+      local delete_output=""
+      delete_output="$(k3d cluster delete dr-drill 2>&1)" || true
+      if _dr_drill_cluster_listed; then
+        delete_output+="$(k3d cluster delete dr-drill 2>&1)" || true
+        if _dr_drill_cluster_listed; then
+          printf '[dr-drill] WARNING: test hub remains; delete manually with: k3d cluster delete dr-drill\n' >&2
+          [[ -n "$delete_output" ]] && printf '%s\n' "$delete_output" >&2
+          rc=1
+        else
+          rm -f -- "$DR_DRILL_KUBECONFIG"
+        fi
+      else
+        rm -f -- "$DR_DRILL_KUBECONFIG"
+      fi
     fi
   fi
   [[ -n "$DR_DRILL_STAGE" ]] && rm -rf -- "$DR_DRILL_STAGE"
   if (( _dr_drill_preflight_refused == 1 )); then return 2; fi
   return "$rc"
 }
-_dr_drill_exit_trap() { local rc=$?; trap - EXIT; _dr_drill_teardown "$rc" || true; exit "$rc"; }
+_dr_drill_exit_trap() {
+  local rc=$? teardown_rc=0
+  trap - EXIT
+  _dr_drill_teardown "$rc" || teardown_rc=$?
+  (( rc != 0 )) || rc="$teardown_rc"
+  exit "$rc"
+}
 trap _dr_drill_exit_trap EXIT
 
 _dr_drill_phase() { printf '[dr-drill] Phase %s/6 — %s\n' "$1" "$2"; }

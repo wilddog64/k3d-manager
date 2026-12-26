@@ -47,10 +47,18 @@ jq -e '(.run_timestamp|type == "string" and test("^[0-9]{8}T[0-9]{6}Z$")) and (.
 stamp="$(jq -r .run_timestamp "$result")"
 repo="${stage}/repo"
 git clone --depth 1 --branch results "$RESULTS_REPO" "$repo"
-[[ ! -e "$repo/results/${stamp}.json" ]] || { echo "[dr-drill-publish] result already exists: ${stamp}" >&2; exit 1; }
-mkdir -p "$repo/results"
-cp "$result" "$repo/results/${stamp}.json"
-(cd "$repo" && git add "results/${stamp}.json" && git commit -m "drill: ${stamp}" && git push origin results)
+if [[ -e "$repo/results/${stamp}.json" ]]; then
+  if cmp -s "$result" "$repo/results/${stamp}.json"; then
+    echo "already published: ${stamp}"
+  else
+    echo "[dr-drill-publish] result already exists with different bytes: ${stamp}" >&2
+    exit 1
+  fi
+else
+  mkdir -p "$repo/results"
+  cp "$result" "$repo/results/${stamp}.json"
+  (cd "$repo" && git add "results/${stamp}.json" && git commit -m "drill: ${stamp}" && git push origin results)
+fi
 
 metrics="${stage}/metrics.txt"
 stamp_epoch="$(python3 -c 'import datetime,sys; print(int(datetime.datetime.strptime(sys.argv[1], "%Y%m%dT%H%M%SZ").replace(tzinfo=datetime.timezone.utc).timestamp()))' "$stamp")"
@@ -58,7 +66,7 @@ stamp_epoch="$(python3 -c 'import datetime,sys; print(int(datetime.datetime.strp
   printf 'k3dm_dr_drill_last_run_timestamp_seconds %s\n' "$stamp_epoch"
   jq -r '"k3dm_dr_drill_success " + ((.success|if . then 1 else 0 end)|tostring), "k3dm_dr_drill_rto_seconds " + (.rto_seconds|tostring), "k3dm_dr_drill_rpo_seconds " + (.rpo_seconds|tostring), (.checks | to_entries[] | "k3dm_dr_drill_check_ok{check=\"" + .key + "\"} " + ((.value|if . then 1 else 0 end)|tostring))' "$result"
 } > "$metrics"
-if ! curl --fail --silent --show-error --data-binary "@${metrics}" "$PUSHGATEWAY_URL" >/dev/null; then
+if ! curl --fail --silent --show-error --connect-timeout 10 --max-time 30 --request PUT --data-binary "@${metrics}" "$PUSHGATEWAY_URL" >/dev/null; then
   echo '[dr-drill-publish] result committed, but Pushgateway metrics push failed' >&2
   exit 1
 fi

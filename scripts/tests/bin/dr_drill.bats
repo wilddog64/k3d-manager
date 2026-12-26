@@ -25,6 +25,7 @@ STUB
   cat > "$TEST_ROOT/hub-up" <<'STUB'
 #!/usr/bin/env bash
 printf 'hub-up %s\n' "${DR_DRILL_CONTEXT}|${DR_DRILL_CLUSTER}|${KUBECONFIG}|${DR_DRILL_MODE}|${VAULT_UNSEAL_CACHE_SERVICE:-}" >> "$PHASE_LOG"
+: > "$TEST_ROOT/drill-started"
 [[ "${DR_TEST_HUB_UP_FAIL:-0}" == 1 ]] && exit 1
 exit 0
 STUB
@@ -63,9 +64,13 @@ cat > "$STUB_BIN/k3d" <<'STUB'
 #!/usr/bin/env bash
 { printf 'k3d'; printf ' %q' "$@"; printf '\n'; } >> "$PHASE_LOG"
 if [[ "$1 $2" == 'cluster delete' ]]; then
-  [[ "${DR_TEST_DELETE_FAIL:-0}" == 1 ]] || : > "$TEST_ROOT/k3d-deleted"
+  if [[ "${DR_TEST_DELETE_FAIL:-0}" == first && ! -e "$TEST_ROOT/first-delete-done" ]]; then
+    : > "$TEST_ROOT/first-delete-done"
+  elif [[ "${DR_TEST_DELETE_FAIL:-0}" != 1 ]]; then
+    : > "$TEST_ROOT/k3d-deleted"
+  fi
 fi
-if [[ "$1 $2" == 'cluster list' && ! -e "$TEST_ROOT/k3d-deleted" && -n "${DR_TEST_CLUSTER_LIST:-}" ]]; then printf '%s\n' "$DR_TEST_CLUSTER_LIST"; fi
+if [[ "$1 $2" == 'cluster list' && ! -e "$TEST_ROOT/k3d-deleted" && ( -n "${DR_TEST_CLUSTER_LIST:-}" || ( -e "$TEST_ROOT/drill-started" && "${DR_TEST_DELETE_FAIL:-0}" != 0 ) ) ]]; then printf '%s\n' "${DR_TEST_CLUSTER_LIST:-dr-drill}"; fi
 STUB
   cat > "$STUB_BIN/docker" <<'STUB'
 #!/usr/bin/env bash
@@ -280,6 +285,32 @@ run_drill() { rm -f "$TEST_ROOT/k3d-deleted"; run "$PWD/bin/dr-drill" <"${DR_TES
   [ "$(jq -r '.credentials_unexpected | length' "$result")" -eq 0 ]
   [ "$(grep -Ec 'rollout restart (deployment/(keycloak|kube-prometheus-stack-grafana|argocd-server))' "$KLOG" || true)" -eq 0 ]
   [ "$(grep -Ec 'k3dm-vault-root-token' "$PHASE_LOG" || true)" -eq 0 ]
+}
+
+@test "dr drill retries a delete that leaves the cluster and exits successfully once gone" {
+  export DR_TEST_DELETE_FAIL=first
+  run_drill
+  [ "$status" -eq 0 ]
+  [ "$(grep -c '^k3d cluster delete dr-drill$' "$PHASE_LOG")" -eq 2 ]
+}
+
+@test "dr drill reports failure when the cluster survives both deletes" {
+  export DR_TEST_DELETE_FAIL=1
+  run_drill
+  [ "$status" -ne 0 ]
+  [[ "$output" == *'WARNING: test hub remains; delete manually with: k3d cluster delete dr-drill'* ]]
+}
+
+@test "dr drill how-to uses a classic age key on age 1.4" {
+  run bash -c 'grep -F "age-keygen -pq=false -o ~/k3dm-hub-data.age" docs/howto/hub-dr-drill.md && ! grep -E "age-keygen -o" docs/howto/hub-dr-drill.md'
+  [ "$status" -eq 0 ]
+}
+
+@test "dr drill does not include automatic scheduling or unattended mode" {
+  run grep -En 'DR_DRILL_UNATTENDED|drill\.lock|LaunchAgent' bin/dr-drill
+  [ "$status" -eq 1 ]
+  [ -d scripts/etc/launchd ]
+  [ -z "$(find scripts/etc -iname '*dr-drill*' -path '*launchd*')" ]
 }
 
 @test "dr drill: LDAP resync orders SecretStore readiness, ExternalSecret refresh and restart before V1" {

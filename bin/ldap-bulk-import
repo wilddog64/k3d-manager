@@ -38,7 +38,7 @@ Options:
   -s, --schema SCHEMA   Schema type: basic or ad (default: basic)
   -o, --output FILE     Output LDIF file path (default: /tmp/bulk-import.ldif)
   -i, --import          Import LDIF into LDAP after generation
-  -n, --namespace NS    Kubernetes namespace for LDAP (default: directory)
+  -n, --namespace NS    Kubernetes namespace for LDAP (default: $LDAP_NAMESPACE, else identity)
   -d, --dry-run         Generate LDIF only, don't import
   -h, --help            Show this help message
 
@@ -78,7 +78,7 @@ SCHEMA="basic"
 OUTPUT_FILE="/tmp/bulk-import.ldif"
 IMPORT_MODE=0
 DRY_RUN=0
-LDAP_NAMESPACE="directory"
+LDAP_NAMESPACE="${LDAP_NAMESPACE:-identity}"
 CSV_FILE=""
 
 # Parse arguments
