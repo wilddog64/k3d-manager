@@ -4,7 +4,7 @@ SCRIPT="${BATS_TEST_DIRNAME}/../../../bin/k3dm-worker-setup"
 MAKEFILE="${BATS_TEST_DIRNAME}/../../../Makefile"
 
 @test "k3dm-worker-setup deploys the worker" {
-  run grep -F -- 'npx --yes wrangler deploy' "${SCRIPT}"
+  run grep -F -- 'k3dm-wrangler" deploy' "${SCRIPT}"
   [ "${status}" -eq 0 ]
 }
 

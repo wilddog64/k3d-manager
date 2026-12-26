@@ -50,19 +50,29 @@ def test_clean_escapes_controls_and_caps():
     assert len(queue.clean("x" * 101)) == 100
 
 
+# agent-audit: allow assert-removed the lowest open branch in place of the highest, and tags in the lookup
 def test_release_head_uses_repo_root_and_numeric_version_sort(monkeypatch, tmp_path):
     captured = []
 
     def run(args, **kwargs):
         captured.append(args)
-        return subprocess.CompletedProcess(args, 0, _ls_remote("1.9.0", "1.48.0", "1.10.0"), "")
+        output = _ls_remote("1.9.0", "1.48.0", "1.10.0")
+        output += "\n" + ("d" * 40) + " refs/tags/v1.8.0"
+        return subprocess.CompletedProcess(args, 0, output, "")
 
     monkeypatch.setattr(queue, "_run", run)
     branch, sha = queue.release_head()
-    assert branch == "k3d-manager-v1.48.0"
-    assert sha == "a" * 39 + "2"
+    assert branch == "k3d-manager-v1.9.0"
+    assert sha == "a" * 39 + "1"
     assert captured[0][:3] == ["git", "-C", str(ROOT)]
-    assert captured[0][3:] == ["ls-remote", "--heads", "origin", "k3d-manager-v*"]
+    assert captured[0][3:] == ["ls-remote", "--heads", "--tags", "origin", "k3d-manager-v*", "v*"]
+
+
+def test_release_head_takes_the_open_branch(monkeypatch):
+    output = _ls_remote("1.51.2", "1.52.0") + "\n" + ("d" * 40) + " refs/tags/v1.51.1"
+    monkeypatch.setattr(queue, "_run", lambda args, **kwargs:
+                        subprocess.CompletedProcess(args, 0, output, ""))
+    assert queue.release_head()[0] == "k3d-manager-v1.51.2"
 
 
 def test_release_head_runs_independent_of_callers_repo(monkeypatch, tmp_path):
@@ -320,6 +330,7 @@ def _make_cli_sandbox(tmp_path):
     shutil.copyfile(ENTRY, repo / "bin/k3dm-waiting")
     (repo / "bin/k3dm-waiting").chmod(0o755)
     shutil.copyfile(ROOT / "scripts/lib/waiting_queue.py", repo / "scripts/lib/waiting_queue.py")
+    shutil.copyfile(ROOT / "scripts/lib/release_branches.py", repo / "scripts/lib/release_branches.py")
     shutil.copyfile(ROOT / "scripts/lib/chat_questions.py", repo / "scripts/lib/chat_questions.py")
     shutil.copyfile(ROOT / "scripts/lib/webhook/__init__.py", repo / "scripts/lib/webhook/__init__.py")
     shutil.copyfile(ROOT / "scripts/lib/webhook/redact.py", repo / "scripts/lib/webhook/redact.py")

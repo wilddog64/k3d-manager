@@ -1,11 +1,13 @@
 # Bug: `npx --yes wrangler` runs the newest version, with our Cloudflare token
 
-**Status:** OPEN — spec rev 2, 2026-12-25, after Neon's blind review (READY WITH FIXES, all five findings taken in, `docs/reviews/2026-12-25-wrangler-pin-spec-neon.md`); intents approved
+**Status:** LIVE-VERIFIED 2026-12-26 — `f4fdc891` on `k3d-manager-v1.51.2`, 2026-12-25 (Luna; Claude: 53 tests in bash 5 and 3.2, 12 of 12 deliberate faults found); WR-E2 passed after the hub deploy. Spec rev 2 after Neon's blind review (READY WITH FIXES, all five findings taken in, `docs/reviews/2026-12-25-wrangler-pin-spec-neon.md`); intents approved
+**Live evidence:** 2026-12-26 · run v1512-wr-e2 · env hub · scenario WR-E2 · commit e5c290d2 · proves fix
+**Evidence file:** [`docs/assets/2026-12-26-wrangler-live-wr-e2.txt`](../assets/2026-12-26-wrangler-live-wr-e2.txt)
+**Fix commit:** `f4fdc891` (branch `k3d-manager-v1.51.2`)
 **Priority:** P2 (a security finding is never below P2)
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-12-25
 **Approval:** operator, 2026-12-25: "yes" to "Do you approve this plan, with version 4.177.0 and the 7-day wait for updates?"
 **Prior art:** exact-slug search of `docs/bugs/`, `docs/issues/` and `docs/plans/` for `wrangler`: only `docs/bugs/2026-10-04-hermes-approvals-kv-tests-copy-bound-wrangler-toml.md`, other topic; similarity search not available on the m4 (login keychain locked for this session)
 **Intent approval words:** "approved" (operator, 2026-12-25, to "Do you approve all four intents (WR-E1, WR-E2, CN-E1, CN-E2), so that Luna can start both builds?")
@@ -117,3 +119,7 @@ interface:
 ## What NOT to do
 
 - No `cf`. No second pin in lib-foundation: only this repository uses `wrangler`. No change of `workers/slack-relay/index.js` or `wrangler.toml`. No real `npm ci`, `wrangler` or `security` in a test.
+
+## Follow-up, 2026-12-26: CI was red after the landing
+
+`scripts/tests/bin/test_ci_supply_chain.py::test_outside_actions_name_a_full_commit` wants a minimum number of outside actions, so that an empty search cannot pass. This fix removed `cloudflare/wrangler-action`, so 7 are left and the minimum was 8. CI run 51883557722 and later: one test red, all others green. The minimum is 7 now; the check of the full commits did not change. The landing ran only the tests of the touched files, so it did not see this; nobody looked at CI until 2026-12-26.

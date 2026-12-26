@@ -8,6 +8,7 @@ import tempfile
 from pathlib import Path
 
 from hermes import pr_checks
+from release_branches import LS_REMOTE_ARGS, current_release_branch
 
 
 REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
@@ -45,20 +46,11 @@ def release_head(branch=None):
             if len(fields) == 2 and fields[1] == f"refs/heads/{branch}" and SHA_RE.fullmatch(fields[0]):
                 return branch, fields[0]
         raise LookupError("release branch not found")
-    result = _run(["git", "-C", repo_root, "ls-remote", "--heads", "origin", "k3d-manager-v*"])
-    candidates = []
-    for row in result.stdout.splitlines():
-        fields = row.split()
-        if len(fields) != 2:
-            continue
-        sha, ref = fields
-        name = ref.removeprefix("refs/heads/")
-        if BRANCH_RE.fullmatch(name) and SHA_RE.fullmatch(sha):
-            numbers = tuple(int(part) for part in name.removeprefix("k3d-manager-v").split("."))
-            candidates.append((numbers, name, sha))
-    if not candidates:
+    result = _run(["git", "-C", repo_root, "ls-remote", *LS_REMOTE_ARGS])
+    selected = current_release_branch(result.stdout)
+    if selected is None:
         raise LookupError("release branch not found")
-    _, name, sha = max(candidates)
+    name, sha, _is_open = selected
     return name, sha
 
 

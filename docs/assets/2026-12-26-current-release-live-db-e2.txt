@@ -1,0 +1,7 @@
+artifact: deploy/hub e5c290d261aac7adbf4fe640aced1b97aceb87f8
+environment: hub on m5-air, Pushgateway localhost:19094, 2026-12-26 06:52 PST
+command: curl -sS http://127.0.0.1:19094/metrics | grep k3dm_bug_current_release_info
+rc: 0
+---
+k3dm_bug_current_release_info{instance="",job="k3dm-bug-releases",release="v1.51.2",repo="k3d-manager"} 1
+k3dm_bug_info{branch="k3d-manager-v1.51.2",bug="2026-12-25-wrangler-runs-without-a-pinned-version",filed="2026-12-25",fix_sha="423eb8c0",fixed_in="v1.51.2",instance="",job="k3dm-bug-open",live_evidence="-",live_verified="false",live_verified_at="false",priority="P2",release="v1.51.2",release_order="9998.9948.9997 v1.51.2",repo="
