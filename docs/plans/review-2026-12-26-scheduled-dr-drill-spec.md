@@ -1,6 +1,6 @@
 # Blind review brief: the recovery drill runs by itself (v1.52.0)
 
-**Status:** REVIEW BRIEF, 2026-12-26 (spec rev 3, second look; the design changed: a wrapper), reviewer: Neon medium (blind)
+**Status:** REVIEW BRIEF, 2026-12-26 (spec rev 4, last look), reviewer: Neon medium (blind)
 **Repo / branch:** k3d-manager `k3d-manager-v1.51.2`, read only
 **Intent approved:** standing approval, 2026-12-26
 **Intent approval words:** a review reads only; no live system; no choice about access, secrets, money or data; part of the plan moved with the operator's "yes"
@@ -14,13 +14,13 @@
 
 ## Questions
 
-1. Does the wrapper (D2 to D4) give a result for every end of the drill except exit 75? Is there an end where it writes a second or a false one, for example when the time limit hits after the report?
-2. `timeout -k 120 3600`: does the EXIT trap of `bin/dr-drill` still run on TERM, with children such as `k3d` and `git`, and is the leftover then handled by the next run?
-3. The lock (D5): owner, takeover, restart of the Mac, two at the same moment. Any case where two drills run, or none can ever run again?
-4. D7: is `success: true` with exit 1 handled well by the wrapper and by publish?
-5. Publish: same bytes, other bytes, failed send, refusal, `PUT`. Does `PUT` lose a series that a rule needs?
-6. Is each test of the table able to be red as the table says? Is a `must_not` without a test? Is a file missing in `## Files`?
-7. Contradictions between the header, the facts and the decisions?
+1. The kernel lock (D5): any case left where two drills run, where none can run again, or where a refused start cleans up something of the running drill?
+2. The result (D4): any end of a scheduled drill, except 75, without exactly one valid result?
+3. The traps (D7): is the exit code right for a passed drill, a failed drill, a stop by the time limit, and a teardown that fails?
+4. Are the tests able to be red as the table says, and are the three invariants named rightly?
+5. Is a file that must change missing in `## Files`?
+
+Report only what makes the build wrong or impossible as blocking.
 
 Also check that the file:line citations are right.
 
