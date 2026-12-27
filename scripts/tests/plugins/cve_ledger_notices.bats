@@ -29,7 +29,7 @@ _stub_api() {
     *'get configmap cve-ledger-'*) [ ! -f "$LEDGER" ] || "$REAL_JQ" 'if .data=={} then del(.data) else . end' "$LEDGER" ;;
     *'replace -f '* )
       rv="$("$REAL_JQ" -r '.metadata.resourceVersion' "$LEDGER")"
-      [ "$("$REAL_JQ" -r '.metadata.resourceVersion // ""' "$5")" = "$rv" ] || { echo 'Error from server (Conflict)' >&2; return 1; }
+      [ "$("$REAL_JQ" -r --arg rv "$rv" '.metadata.resourceVersion // $rv' "$5")" = "$rv" ] || { echo 'Error from server (Conflict)' >&2; return 1; }
       "$REAL_JQ" --arg rv "$((rv+1))" '.metadata.resourceVersion=$rv' "$5" >"$LEDGER.next" && mv "$LEDGER.next" "$LEDGER" ;;
     *'patch configmap '* )
       "$REAL_JQ" --arg n "$5" --argjson p "$9" '(.items[]|select(.metadata.name==$n)) |= (. * $p)' "$EVENTS" >"$EVENTS.next" && mv "$EVENTS.next" "$EVENTS" ;;
@@ -114,15 +114,56 @@ _return() {
 @test "reintroduction notices: no new post after 90 s, and a post that ends after 90 s is still recorded" {
   export CVE_REMEDIATION_NOTIFY=all K3DM_SLACK_WEBHOOK_URL=https://hooks.slack.test/x
   _return; export VERIFY_JOB_START=1; _notify_posts=0
-  date() { printf '92\n'; }
+  echo 92 >"$T/now"
+  date() { case "$*" in +%s) cat "$T/now" ;; *) command date "$@" ;; esac; }
   _notify_reintroductions
   [ ! -s "$POSTS" ]
   [ ! -s "$LEDGER.next" ]
-  date() { printf '89\n'; }
-  _notify_post() { printf '%s\n' "$2" >>"$POSTS"; date() { printf '92\n'; }; return 0; }
+  echo 89 >"$T/now"
+  _notify_post() { printf '%s\n' "$2" >>"$POSTS"; echo 92 >"$T/now"; return 0; }
   _notify_posts=0; _notify_reintroductions
   [ "$(wc -l <"$POSTS" | tr -d ' ')" -eq 1 ]
   [ "$("$REAL_JQ" -r '(.data["notices.json"]|fromjson)["CVE-2026-1234"].status' "$LEDGER")" = sent ]
+}
+
+@test "security notices: five posts in one run, none after 90 s, the rest goes in the next run" {
+  local i
+  for i in 1 2 3 4 5 6; do _event still_detected CVE-X "event-$i"; done
+  export VERIFY_JOB_START=1
+  date() { case "$*" in +%s) cat "$T/now" ;; *) command date "$@" ;; esac; }
+  echo 92 >"$T/now"
+  _notify_security_events
+  [ "$(_posts)" -eq 0 ]
+  echo 89 >"$T/now"
+  _notify_security_events
+  [ "$(_posts)" -eq 5 ]
+  [ "$("$REAL_JQ" '[.items[]|select(.data.security_notify_pending=="true")]|length' "$EVENTS")" -eq 1 ]
+  _notify_posts=0; _notify_security_events
+  [ "$(_posts)" -eq 6 ]
+}
+
+@test "reintroduction notices: a ledger whose label does not fit its name posts nothing, since nothing could be recorded" {
+  local label
+  for label in 'Bad/Service' shopping-cart-order ''; do
+    _return
+    "$REAL_JQ" --arg l "$label" '.metadata.labels["k3dm.k3d.io/cve-ledger-service"]=$l' "$LEDGER" >"$LEDGER.next" && mv "$LEDGER.next" "$LEDGER"
+    _notify_reintroductions
+    [ "$(_posts)" -eq 0 ]
+  done
+  _return; _ledger_edit reintroduced.json '{"bad id":.["CVE-2026-1234"]}'; _ledger_edit register.json '{"bad id":.["CVE-2026-1234"]}'
+  _notify_reintroductions
+  [ "$(_posts)" -eq 0 ]
+  _return; _notify_reintroductions
+  [ "$(_posts)" -eq 1 ]
+}
+
+@test "reintroduction notices: the fix in the message is the one of the register, and a broken count of attempts does no harm" {
+  _return
+  _ledger_edit register.json '.["CVE-2026-1234"].fixed_by="later-fix"'
+  _ledger_edit notices.json '{"CVE-2026-1234":{"status":"pending","attempts":1.5,"detected_at":"2026-12-01T00:00:00Z"}}'
+  _notify_reintroductions
+  [ "$("$REAL_JQ" -r '.text|split("\n")[1]' "$POSTS")" = "fixed by: later-fix" ]
+  [ "$(_notice status)|$(_notice attempts)" = "sent|2" ]
 }
 
 @test "reintroduction notices: another cluster's entry and an object without the ledger label post nothing" {

@@ -2470,6 +2470,7 @@ _ledger_snapshot() {
 _ledger_harness() {
   export TEST_LEDGER_STATE="$BATS_TEST_TMPDIR/ledger-state.json" LEDGER_CALLS="$BATS_TEST_TMPDIR/ledger-calls"
   export LEDGER_FUNCTIONS LEDGER_SNAPSHOT="$BATS_TEST_TMPDIR/snapshot.json" LEDGER_READ_RC=0
+  export LEDGER_OTHER_WRITER="$BATS_TEST_TMPDIR/other-writer.jq"
   LEDGER_FUNCTIONS="$(_ledger_function_fixture)"
   : >"$LEDGER_CALLS"
   LEDGER_STUBS='. "$LEDGER_FUNCTIONS"; APP_ARGOCD_NAME_PREFIX=ubuntu-hostinger
@@ -2477,7 +2478,17 @@ _ledger_harness() {
       case "$*" in
         *" get configmap cve-ledger-shopping-cart-basket "*) [ "$LEDGER_READ_RC" = 0 ] || return 1; cat "$TEST_LEDGER_STATE" ;;
         *" create -f "*) echo create >>"$LEDGER_CALLS" ;;
-        *" replace -f "*) echo replace >>"$LEDGER_CALLS"; cp "$5" "$TEST_LEDGER_STATE" ;;
+        *" replace -f "*)
+          echo replace >>"$LEDGER_CALLS"
+          if [ -f "$LEDGER_OTHER_WRITER" ]; then
+            jq -f "$LEDGER_OTHER_WRITER" "$TEST_LEDGER_STATE" >"$TEST_LEDGER_STATE.o" && mv "$TEST_LEDGER_STATE.o" "$TEST_LEDGER_STATE"
+            rm -f "$LEDGER_OTHER_WRITER"
+          fi
+          _rv="$(jq -r .metadata.resourceVersion "$TEST_LEDGER_STATE")"
+          if [ "$(jq -r --arg rv "$_rv" ".metadata.resourceVersion // \$rv" "$5")" != "$_rv" ]; then
+            echo "Error from server (Conflict): object modified" >&2; return 1
+          fi
+          jq --arg rv "$((_rv + 1))" ".metadata.resourceVersion=\$rv" "$5" >"$TEST_LEDGER_STATE.o" && mv "$TEST_LEDGER_STATE.o" "$TEST_LEDGER_STATE" ;;
         *) return 0 ;;
       esac
     }
@@ -2735,6 +2746,35 @@ JQ
   [ "$status" -eq 1 ]
   [ "$(cat "$TEST_LEDGER_STATE")" = "$before" ]
   [ "$(cat "$TEST_LEDGER_CONFLICT_FILE")" = 0 ]
+}
+
+@test "ledger observe: a second scanner's return is kept, and the last sight of a CVE never goes back in time" {
+  _ledger_harness; _ledger_register_with .
+  _ledger_snapshot b 2026-12-21T00:00:00Z CVE-A >"$LEDGER_SNAPSHOT"
+  cat >"$LEDGER_OTHER_WRITER" <<'JQ'
+.metadata.resourceVersion="8" | .data["reintroduced.json"]=({"CVE-A":{cluster:"ubuntu-hostinger",state:"reintroduced",detected_at:"2026-12-22T05:00:00Z",last_seen_at:"2026-12-22T05:00:00Z",report_at:"2026-12-22T04:00:00Z"},"CVE-Z":{cluster:"ubuntu-hostinger",state:"drift",detected_at:"2026-12-22T05:00:00Z"}}|tojson)
+JQ
+  _ledger_observe 1 2026-12-22T00:00:00Z
+  [ "$(_ledger_writes)" -eq 2 ]
+  [ "$(_ledger_row CVE-Z state)" = drift ]
+  [ "$(_ledger_row CVE-A detected_at)|$(_ledger_row CVE-A last_seen_at)|$(_ledger_row CVE-A report_at)" = "2026-12-22T05:00:00Z|2026-12-22T05:00:00Z|2026-12-22T04:00:00Z" ]
+  _ledger_snapshot b 2026-12-23T00:00:00Z CVE-A >"$LEDGER_SNAPSHOT"
+  _ledger_observe 1 2026-12-23T01:00:00Z
+  [ "$(_ledger_row CVE-A last_seen_at)|$(_ledger_row CVE-A report_at)" = "2026-12-23T01:00:00Z|2026-12-23T00:00:00Z" ]
+}
+
+@test "ledger observe: a return of another cluster is not rewritten, and one without its fix is dropped before the valid ones" {
+  _ledger_harness; _ledger_register_with .
+  _ledger_snapshot b 2026-12-21T00:00:00Z CVE-A >"$LEDGER_SNAPSHOT"
+  jq '.data["reintroduced.json"]="{\"CVE-A\":{\"cluster\":\"other-cluster\",\"state\":\"drift\",\"detected_at\":\"2026-01-01T00:00:00Z\"}}"' "$TEST_LEDGER_STATE" >"$TEST_LEDGER_STATE.n" && mv "$TEST_LEDGER_STATE.n" "$TEST_LEDGER_STATE"
+  _ledger_observe 1 2026-12-22T00:00:00Z
+  [ "$(_ledger_row CVE-A cluster)|$(_ledger_row CVE-A detected_at)" = "other-cluster|2026-01-01T00:00:00Z" ]
+  _ledger_register_with .
+  jq '(reduce range(1000;1499) as $i ({}; .["CVE-\($i)"]={cluster:"ubuntu-hostinger",state:"drift",detected_at:"2026-12-21T00:00:00Z",last_seen_at:"2026-12-21T00:00:00Z"})) as $drift
+    | .data["register.json"] |= (fromjson + ($drift | map_values({cluster:"ubuntu-hostinger",verified_at:"2026-12-20T00:00:00Z"})) | tojson)
+    | .data["reintroduced.json"]=($drift + {"CVE-ORPHAN":{cluster:"ubuntu-hostinger",state:"reintroduced",detected_at:"2026-12-21T12:00:00Z",last_seen_at:"2026-12-21T12:00:00Z"}} | tojson)' "$TEST_LEDGER_STATE" >"$TEST_LEDGER_STATE.n" && mv "$TEST_LEDGER_STATE.n" "$TEST_LEDGER_STATE"
+  _ledger_observe 1 2026-12-22T00:00:00Z
+  [ "$(_ledger_row CVE-A state)|$(_ledger_row CVE-1000 state)|$(_ledger_row CVE-ORPHAN state)" = "reintroduced|drift|none" ]
 }
 
 @test "app-cve-scan: a clean service is still observed and a ledger error never changes the exit status" {

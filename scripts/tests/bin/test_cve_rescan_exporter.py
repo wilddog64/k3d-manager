@@ -200,3 +200,18 @@ def test_reintroduced_rows_bounded_open_first_and_emitted(monkeypatch):
     request.send_response = lambda code: None; request.send_header = lambda *args: None; request.end_headers = lambda: None
     request.do_GET()
     assert "cve_ledger_refresh_ok 0" in request.wfile.getvalue().decode()
+
+
+def test_reintroduced_rows_survive_nulls_and_sort_unknown_times_last():
+    rows_fn = namespace_for("reintroduced_rows")["reintroduced_rows"]
+    returned = {"CVE-%03d" % i: {"state": "drift", "detected_at": "2026-01-01T00:00:00Z"} for i in range(500)}
+    returned["CVE-NO-TIME"] = {"state": "drift", "cluster": "x" * 5000}
+    register = {cve: {"verified_at": "2025-01-01T00:00:00Z"} for cve in returned}
+    good = {"metadata": {"labels": None}, "data": {"register.json": json.dumps(register), "reintroduced.json": json.dumps(returned)}}
+    rows = rows_fn([{"metadata": None, "data": None}, good])
+    assert len(rows) == 500 and rows[0]["service"] == "unknown"
+    assert "CVE-NO-TIME" not in [row["cve"] for row in rows]
+    del returned["CVE-000"]
+    good["data"]["reintroduced.json"] = json.dumps(returned)
+    rows = rows_fn([good])
+    assert rows[-1]["cve"] == "CVE-NO-TIME" and len(rows[-1]["cluster"]) == 80

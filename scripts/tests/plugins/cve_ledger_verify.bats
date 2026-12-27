@@ -1,8 +1,8 @@
 #!/usr/bin/env bats
 
 # The stub keeps events and the ledger as files and answers like the API server: an empty `data` is left out of a
-# read object, `create` refuses a second object, `replace` refuses a resourceVersion that is not the stored one, and a
-# merge patch changes the event.
+# read object, `create` refuses a second object, `replace` refuses a resourceVersion that is not the stored one but
+# overwrites without a word when there is none, and a merge patch changes the event.
 
 setup() {
   T="$BATS_TEST_TMPDIR"
@@ -49,7 +49,7 @@ _stub_api() {
       [ ! -f "$T/replace-fails" ] || { echo 'Error from server (Forbidden): no conflict here' >&2; return 1; }
       _other_writer replace
       rv="$("$REAL_JQ" -r '.metadata.resourceVersion' "$LEDGER")"
-      if [ "$("$REAL_JQ" -r '.metadata.resourceVersion // ""' "$5")" != "$rv" ]; then
+      if [ "$("$REAL_JQ" -r --arg rv "$rv" '.metadata.resourceVersion // $rv' "$5")" != "$rv" ]; then
         echo 'Error from server (Conflict): the object has been modified' >&2; return 1
       fi
       "$REAL_JQ" --arg rv "$((rv + 1))" '.metadata.resourceVersion=$rv' "$5" >"$LEDGER.next" && mv "$LEDGER.next" "$LEDGER" ;;
@@ -59,7 +59,8 @@ _stub_api() {
     *'delete configmap '*)
       "$REAL_JQ" --arg n "$5" '.items |= map(select(.metadata.name!=$n))' "$EVENTS" >"$EVENTS.next" && mv "$EVENTS.next" "$EVENTS" ;;
     *'get configmaps '*jsonpath*) "$REAL_JQ" -r '.items[]|"\(.data.state)|\(.data.security_verification_state // "")|\(.metadata.name)"' "$EVENTS" ;;
-    *'get configmaps '*) cat "$EVENTS" ;;
+    *'get configmaps '*'-l k3dm.k3d.io/cve-remediation-event=true'*) cat "$EVENTS" ;;
+    *'get configmaps '*) if [ -f "$LEDGER" ]; then "$REAL_JQ" --slurpfile l "$LEDGER" '.items += $l' "$EVENTS"; else cat "$EVENTS"; fi ;;
     *'get configmap '*) "$REAL_JQ" -e --arg n "$5" '.items[]|select(.metadata.name==$n)' "$EVENTS" ;;
     *) return 1 ;;
   esac
@@ -246,10 +247,10 @@ _add_filter() {
 }
 
 @test "ledger: hostile ids, digests, names and a broken stored key are dropped, blanked or refused" {
-  _event event-1 '.metadata.name=("x"*64) | .data.security_verified_digest="sha256:bad" | .data.security_scanned_at="2026-01-01 00:00" | .data["event.json"]=({id:"BAD ID",cluster:"BAD!"}|tojson) | .data["targets.json"]=([{id:"CVE-A"},{id:"bad\"id"},{id:("Z"*65)},{id:"CVE\u0001"},{id:"CVE-N\n"},{id:7}]|tojson)'
+  _event event-1 '.metadata.name=("x"*64) | .data.security_verified_digest="sha256:bad" | .data.security_scanned_at="2026-01-01 00:00" | .data["event.json"]=({id:"BAD ID"}|tojson) | .data["targets.json"]=([{id:"CVE-A"},{id:"bad\"id"},{id:("Z"*65)},{id:"CVE\u0001"},{id:"CVE-N\n"},{id:7}]|tojson)'
   _register_pending_ledgers
   [ "$(_register 'keys|join(",")')" = CVE-A ]
-  [ "$(_register '.["CVE-A"]|[.cluster,.fixed_by,.request_id,.verified_digest,.scanned_at,.verified_at]|join("|")')" = '|||||2026-01-02T00:00:00Z' ]
+  [ "$(_register '.["CVE-A"]|[.cluster,.fixed_by,.request_id,.verified_digest,.scanned_at,.verified_at]|join("|")')" = 'ubuntu-hostinger|||||2026-01-02T00:00:00Z' ]
   local broken
   for broken in '[]' '"text"' 'not json'; do
     printf '{"items":[]}\n' >"$EVENTS"; _event event-2
@@ -330,4 +331,35 @@ _add_filter() {
   scanner="$(sed -n '/^_ledger_write() {$/,/^}$/p' "$SCANNER" | sed 's/_hub_kubectl/_hub/g')"
   [ "$(printf '%s\n' "$verifier" | wc -l)" -gt 30 ]
   [ "$verifier" = "$scanner" ]
+}
+
+@test "ledger: an event or an entry of another cluster is neither compared nor changed" {
+  _new_ledger '{"CVE-A":{"cluster":"other-cluster","verified_at":"2025-01-01T00:00:00Z","fixed_by":"theirs"}}'
+  _event theirs '.data["event.json"]="{\"id\":\"r\",\"cluster\":\"other-cluster\"}"'
+  _register_pending_ledgers
+  [ "$(_event_key theirs security_ledger)" = skipped ]
+  [ "$(_register 'keys|join(",")')" = CVE-A ]
+  _event ours
+  _register_pending_ledgers
+  [ "$(_event_key ours security_ledger)" = written ]
+  [ "$(_register '[.["CVE-A"].fixed_by,.["CVE-A"].verified_at,.["CVE-B"].fixed_by]|join("|")')" = "theirs|2025-01-01T00:00:00Z|ours" ]
+}
+
+@test "ledger: a broken count of attempts does not stop the other events" {
+  _new_ledger; : >"$T/replace-fails"
+  _event event-1 '.data.security_ledger_attempts="1.5"'
+  _event event-2 '.data.security_ledger_attempts="many"'
+  _register_pending_ledgers
+  [ "$(_event_key event-1 security_ledger_attempts)|$(_event_key event-2 security_ledger_attempts)" = "2|1" ]
+}
+
+@test "ledger: the clean-up never deletes a ledger, even one that looks like an old event" {
+  local i
+  _new_ledger
+  "$REAL_JQ" '.data.service="shopping-cart-frontend"' "$LEDGER" >"$LEDGER.next" && mv "$LEDGER.next" "$LEDGER"
+  for i in 1 2 3; do _event "event-$i" '.data.state="failed" | .data.security_ledger="written"'; done
+  : >"$CALLS"
+  REMEDIATION_EVENT_KEEP_PER_SERVICE=1 _gc_events
+  [ "$(_calls 'delete configmap event-')" -eq 2 ]
+  [ "$(_calls 'delete configmap cve-ledger-')" -eq 0 ]
 }
