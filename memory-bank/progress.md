@@ -511,3 +511,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - **2026-12-26 17:29:** v1.51.2: battery watch LANDED `6fdb174b` and pushed (four of six packages). machine-search and webhook each wait for the operator's yes to one file outside the plan.
 - **2026-12-26 17:37:** Battery watch: live check good on the M4 (PB-E2, first half); the M5 follows after the next hub deploy.
 - **2026-12-26 18:53:** v1.51.2: webhook LANDED `a8d97fde` (five of six packages with fixes for bugs; the generated page docs/architecture/webhook-server.md with the operator's yes). Operator said yes to the Hermes texts (HT-E1, HT-E2, four points) and to one line in test_dispatch_logs.py for machine-search.
+- **2026-12-26 19:15:** v1.51.2: machine-search LANDED `4c242d44`, four bug docs LANDED. Luna builds the Hermes texts; secrets-stream is next.
