@@ -101,8 +101,9 @@ def _facts(sensor, item):
     if sensor == "kine":
         return {"slow_sql": data.get("slow_sql_count", 0) > 0, "db_large": data.get("state_db_bytes", 0) >= KINE_DB_LARGE}
     if sensor == "eso":
-        match = re.match(r"(\d+)/(\d+) not synced", evidence)
-        return {"cosign_missing": "cosign-public-key" in evidence.lower(), "few_unsynced": bool(match) and int(match.group(1)) <= 2}
+        parts = _parse_eso_evidence(evidence)
+        return {"cosign_missing": bool(parts) and all(names == ["cosign-public-key"] for _, _, names in parts),
+                "few_unsynced": bool(parts) and all(count == 1 for count, _, _ in parts)}
     if sensor == "reachability":
         return {"redirect_loop": _has_redirect_loop(item)}
     return {}
@@ -243,11 +244,10 @@ def _r7_precondition(records, history, _state):
     eso = _rec(records, "eso") or {}
     vault = _rec(records, "vault_seal")
     vault_status = vault.get("status") if vault else "healthy"
-    match = re.match(r"(\d+)/(\d+) not synced", eso.get("evidence", ""))
+    parts = _parse_eso_evidence(eso.get("evidence", ""))
     pods = (vault or {}).get("data", {}).get("pods", [])
     return (_status(records, "eso") == "degraded" and
-            bool(match) and int(match.group(1)) <= 2 and
-            "cosign-public-key" in eso.get("evidence", "").lower() and
+            bool(parts) and all(count == 1 and names == ["cosign-public-key"] for count, _, names in parts) and
             vault is not None and vault_status == "healthy" and
             bool(pods) and all(pod.get("sealed") is False for pod in pods) and
             _sustained(history, lambda cycle: "eso" in cycle, 2))
@@ -255,6 +255,23 @@ def _r7_precondition(records, history, _state):
 
 def _r7_command(_records):
     return (["make", "signing-restore"], {})
+
+
+def _parse_eso_evidence(evidence):
+    """Parse every semicolon separated ESO failure group, rejecting unknown shapes."""
+    parts = []
+    for raw in str(evidence or "").split(";"):
+        part = raw.strip()
+        if not part:
+            continue
+        match = re.fullmatch(r"(\d+)/(\d+) not synced: (.+)", part)
+        if not match:
+            return None
+        names = [name.strip() for name in match.group(3).split(",")]
+        if not names or any(not name for name in names):
+            return None
+        parts.append((int(match.group(1)), int(match.group(2)), names))
+    return parts or None
 
 
 def _r8_precondition(records, _history, _state):

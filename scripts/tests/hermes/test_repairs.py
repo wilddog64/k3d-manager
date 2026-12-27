@@ -4,6 +4,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
 
 from hermes import repairs
@@ -441,6 +443,22 @@ def test_r7_offered_when_only_cosign_fails():
     records = _r7_case("1/20 not synced: cosign-public-key")
     proposal = next(item for item in _propose_r7(records) if item["key"] == "r7")
     assert "unsealed" in proposal["evidence"]
+
+
+def test_r7_offered_when_every_group_reports_only_cosign():
+    records = _r7_case("1/8 not synced: cosign-public-key; 1/20 not synced: cosign-public-key")
+    assert any(item["key"] == "r7" for item in _propose_r7(records))
+
+
+@pytest.mark.parametrize("evidence", [
+    "1/20 not synced: cosign-public-key; 19/20 not synced: a, b",
+    "Ready=False; 1/20 not synced: cosign-public-key",
+    "2/20 not synced: cosign-public-key, ghcr-pull-secret",
+    "2/20 not synced: cosign-public-key",
+    "1/20 not synced: my-cosign-public-key-backup",
+])
+def test_r7_rejects_other_or_malformed_evidence_groups(evidence):
+    assert not any(item["key"] == "r7" for item in _propose_r7(_r7_case(evidence)))
 
 
 def test_r7_not_offered_when_vault_seal_has_no_pods():

@@ -414,6 +414,7 @@ def test_a_database_size_that_crosses_the_r5_threshold_changes_the_snapshot_but_
     assert digest(9 * GIB, 1) != digest(7 * GIB, 1) and digest(9 * GIB, 1) != digest(9 * GIB, 0)
     eso = lambda text: [{"sensor": "eso", "status": "degraded", "evidence": text, "data": {}}]  # noqa: E731
     same = repairs._records_digest(eso("1/20 not synced: cosign-public-key"), ("eso",))
-    assert same == repairs._records_digest(eso("2/20 not synced: cosign-public-key, tls"), ("eso",))
+    # agent-audit: allow assert-removed a second missing key now changes the offer, bug 2026-11-18 r7
+    assert same != repairs._records_digest(eso("2/20 not synced: cosign-public-key, tls"), ("eso",))
     assert same != repairs._records_digest(eso("1/20 not synced: other-key"), ("eso",))
     assert same != repairs._records_digest(eso("5/20 not synced: cosign-public-key"), ("eso",))
