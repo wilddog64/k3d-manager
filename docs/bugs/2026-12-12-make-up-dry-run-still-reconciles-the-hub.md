@@ -1,6 +1,6 @@
 # A dry run of make up still applies the hub's monitoring and platform settings
 
-**Status:** OPEN — captured, triaged 2026-12-13
+**Status:** LANDED — `9c28e8d1`, `docs/plans/v1.51.2-batch-8a-hub-deploy.md`, checked offline by Claude 2026-12-26; was: OPEN — captured, triaged 2026-12-13
 **Priority:** P2 (proposed; Neon classifies)
 **Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Dry-run mode still applies live hub configs after claiming no changes; workaround is avoiding dry-run."
 **Introduced by:** unknown
@@ -8,7 +8,6 @@
 **Introducing change reviewed:** unknown
 **Triage:** carry → v1.51.1 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next") (was v1.52.0; bug batches go in a patch release, operator, 2026-12-23)
 **Branch:** `k3d-manager-v1.51.1`
-**Waiting on:** dispatch — since 2026-12-13
 **Prior art:** `docs/bugs/v1.25.0-bugfix-dry-run-phase4-slack-cluster-commands.md` (exact-word search, not scored) — read, different root cause: it wired `DRY_RUN` into Slack and relied on the scripts' own guards; similarity search not run
 
 ## What happened

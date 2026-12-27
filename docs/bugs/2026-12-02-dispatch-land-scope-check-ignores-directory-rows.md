@@ -1,6 +1,6 @@
 # Land scope check treats a Files-table directory row as one path, so files under it are "out of scope"
 
-**Status:** OPEN — captured; triaged 2026-12-20 (carry → v1.52.0)
+**Status:** LANDED — `51fa76a0`, `docs/plans/v1.51.2-batch-4b-5-dispatcher.md`, checked offline by Claude 2026-12-26; was: OPEN — captured; triaged 2026-12-20 (carry → v1.52.0)
 **Priority:** P2 (Neon 2026-12-05; was: P3 (proposed; Neon classifies))
 **Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Repeatedly blocks valid task landings; workaround disables scope checking for the entire land."
 **Triage:** carry → v1.51.1 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next") (was v1.52.0; bug batches go in a patch release, operator, 2026-12-23)
@@ -8,7 +8,6 @@
 **Introduced by:** unknown
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-12-05
 **Prior art:** `make find-similar-docs` unavailable (vector store needs the dead m4 kube context); exact-slug and name scan: none; related, different root cause: `docs/bugs/2026-11-08-dispatch-land-allow-out-of-scope-lands-instruction-file-changes.md` (read, different root cause)
 
 ## What happened
