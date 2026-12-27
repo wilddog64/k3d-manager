@@ -6,7 +6,9 @@
 **Introduced by:** 41e6a481
 **Should have been caught by:** live check (it was; capture C7 only had the Wi-Fi case, since the lid of the M2 stays closed)
 **Introducing change reviewed:** yes (both)
-**Waiting on:** operator decision — since 2026-12-27
+**Waiting on:** implementation — since 2026-12-27
+**Intent approved:** operator, 2026-12-27
+**Intent approval words:** "yes" (SL-E1 and SL-E2, shown in full)
 **Prior art:** none (exact-slug glob; vector store unavailable: no embeddings credential in this session)
 **Detected by:** Claude and the operator, M4 and M2, 2026-12-27 11:58 to 12:03 PST
 
