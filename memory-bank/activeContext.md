@@ -16,7 +16,7 @@
 **Set aside until the 2026-12-27 groom**
 
 6. **Groom list:** the rows of 12-26 in `docs/ideas.md`; `docs/plans/clear-at-any-moment.md` (Claude says when `/clear` is a good moment); numbers longer than 3 days; memory of the M4; about 120 finished review runs to close after a look; MEMORY.md is over its budget (9274 of 9000 bytes). The analysis in Slack came in Chinese on 12-27: ask the operator which language they want. owner: Claude.
-7. **v1.52.0:** M2 test runner: E3 stop switch passed, open are E3 with Wi-Fi off and E4, at the M2 (checkout `~/.local/share/k3d-manager/checkouts/v1.52.0`); CVE rescan C, D: approved, C rev 4 (after Neon's review) goes to Luna (`cve-rescan-c-luna`), D after C; web console B; drill live checks SD-E2, SD-E3, else by hand by 2027-01-03. owner: Claude with the operator, by 2027-01-03.
+7. **v1.52.0:** M2 test runner: E3 stop switch passed, open are E3 with Wi-Fi off and E4, at the M2 (checkout `~/.local/share/k3d-manager/checkouts/v1.52.0`); CVE rescan C, D: approved, C in four parts with Luna: `cve-c1-luna`, `cve-c3-luna`, `cve-c4-luna`, then C2 (after C1), then D; web console B; drill live checks SD-E2, SD-E3, else by hand by 2027-01-03. owner: Claude with the operator, by 2027-01-03.
 8. **Tax engine:** waits for two answers of the operator, then review. owner: operator, by 2027-01-04.
 
 - **Operator, own items (state not checked today):** `zshdotfiles` #26, #27; OrbStack update on the m5 (`DRY_RUN=1 make orbstack-upgrade` first, not close to Sun 17:00); kgi-vm key and its block test. by 2026-12-31.
