@@ -515,3 +515,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - **2026-12-26 19:47:** v1.51.2: secrets-stream LANDED `d4e880d5` (six of seven packages): both Macs need v1.51.2 for `make machine-setup FROM=`. Only the Hermes texts are left, still at Luna.
 - **2026-12-26 20:10:** v1.51.2: Hermes texts LANDED `4a212971`: all seven packages are in. Next: CHANGELOG, agent pages, release PR, hub deploy by the operator, then GK-E2, RT-E2, PB-E2 (M5), HT-E2.
 - **2026-12-26 20:20:** v1.51.2: CHANGELOG, `docs/releases.md` and the README table written. Open before the PR: agent pages with the operator's approval, hub deploy, live checks.
+- **2026-12-26 20:20:** v1.51.2: both agent pages updated (stamp, landing tests without a cluster); they wait for the operator's approval by hash.
