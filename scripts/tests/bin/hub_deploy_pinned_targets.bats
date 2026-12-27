@@ -29,12 +29,16 @@ for arg in "$@"; do
   previous="$arg"
 done
 [[ "$fixture" == 1 ]] || { echo "git escaped fixture: $* (WORK=${WORK:-unset})" >&2; exit 97; }
-if [[ "${INJECT_FETCH_RACE:-0}" == 1 && " $* " == *" rev-parse --verify FETCH_HEAD^{commit} "* && ! -e "$BATS_TEST_TMPDIR/fetch-race-fired" ]]; then
-  "$REAL_GIT" "$@" || exit $?
+if [[ "${INJECT_FETCH_RACE:-0}" == 1 && ( " $* " == *" rev-parse --verify refs/k3dm/"* || " $* " == *" rev-parse --verify FETCH_HEAD^{commit} "* ) && ! -e "$BATS_TEST_TMPDIR/fetch-race-fired" ]]; then
   : > "$BATS_TEST_TMPDIR/fetch-race-fired"
-  "$REAL_GIT" -C "$WORK" push --quiet origin "$RACE_NEWER_SHA:refs/heads/deploy/hub" || exit 96
-  "$REAL_GIT" -C "$WORK" fetch --quiet --no-tags origin refs/heads/deploy/hub || exit 95
-  exit 0
+  "$REAL_GIT" -C "$WORK" fetch --quiet --no-tags origin refs/heads/other || exit 95
+fi
+if [[ "${BLOCK_ARCHIVE:-0}" == 1 && " $* " == *" archive "* ]]; then
+  "$REAL_GIT" -C "$WORK" for-each-ref --format='%(refname)' refs/k3dm/ > "$BATS_TEST_TMPDIR/refs-while-running"
+  ls "$TMPDIR" > "$BATS_TEST_TMPDIR/tmp-while-running"
+  : > "$BATS_TEST_TMPDIR/blocked"
+  sleep 30
+  exit 96
 fi
 exec "$REAL_GIT" "$@"
 STUB
@@ -86,6 +90,7 @@ _prepare_fetch_head_race() {
   "$REAL_GIT" -C "$WORK" add REVISION
   "$REAL_GIT" -C "$WORK" commit -qm newer
   RACE_NEWER_SHA="$("$REAL_GIT" -C "$WORK" rev-parse HEAD)"
+  "$REAL_GIT" -C "$WORK" push --quiet origin "$RACE_NEWER_SHA:refs/heads/other"
   "$REAL_GIT" -C "$WORK" checkout -q --detach "$PIN"
   export RACE_NEWER_SHA INJECT_FETCH_RACE=1 CHECK_NO_GIT=1
 }
@@ -95,12 +100,14 @@ _prepare_fetch_head_race() {
   [ "$status" -eq 0 ]
   [ "$(cat "$DISPATCH_LOG")" = base ]
   [ "$(cat "$HOME/.local/share/k3d-manager/repo-sync/deployed-platform-ops")" = "$PIN" ]
+  [ -z "$("$REAL_GIT" -C "$WORK" for-each-ref --format='%(refname)' refs/k3dm/)" ]
 }
 
 @test 'E5 appsets-reapply runs from pinned archive without .git' {
   run "$REAL_MAKE" -C "$WORK" appsets-reapply "APPSETS_SHA=$PIN"
   [ "$status" -eq 0 ]
   [ "$(cat "$DISPATCH_LOG")" = base ]
+  [ -z "$("$REAL_GIT" -C "$WORK" for-each-ref --format='%(refname)' refs/k3dm/)" ]
 }
 
 @test 'E5 mismatch records superseded before dispatcher runs' {
@@ -110,6 +117,7 @@ _prepare_fetch_head_race() {
   [ "$status" -eq 2 ]
   [ "$(cat "$marker")" = "superseded $PIN $wrong" ]
   [ ! -s "$DISPATCH_LOG" ]
+  [ -z "$("$REAL_GIT" -C "$WORK" for-each-ref --format='%(refname)' refs/k3dm/)" ]
 }
 
 @test 'E5 unset pins retain checkout behavior' {
@@ -118,7 +126,7 @@ _prepare_fetch_head_race() {
   [ "$(cat "$DISPATCH_LOG")" = base ]
 }
 
-@test 'E5 platform-ops archive stays at approved SHA when FETCH_HEAD moves after comparison' {
+@test 'HD-E2 platform-ops keeps the approved SHA when another fetch runs before the resolve' {
   _prepare_fetch_head_race
   run "$REAL_MAKE" -C "$WORK" platform-ops "PLATFORM_OPS_SHA=$PIN"
   [ "$status" -eq 0 ]
@@ -127,10 +135,45 @@ _prepare_fetch_head_race() {
   [ -e "$BATS_TEST_TMPDIR/fetch-race-fired" ]
 }
 
-@test 'E5 appsets archive stays at approved SHA when FETCH_HEAD moves after comparison' {
+@test 'HD-E2 appsets-reapply keeps the approved SHA when another fetch runs before the resolve' {
   _prepare_fetch_head_race
   run "$REAL_MAKE" -C "$WORK" appsets-reapply "APPSETS_SHA=$PIN"
   [ "$status" -eq 0 ]
   [ "$(cat "$DISPATCH_LOG")" = 'base no-git' ]
   [ -e "$BATS_TEST_TMPDIR/fetch-race-fired" ]
+}
+
+_interrupt_target() {
+  export TMPDIR="$BATS_TEST_TMPDIR/tmp" BLOCK_ARCHIVE=1
+  mkdir -p "$TMPDIR"
+  python3 - "$REAL_MAKE" "$WORK" "$@" <<'PY'
+import os, signal, subprocess, sys, time
+base = os.environ["BATS_TEST_TMPDIR"]
+process = subprocess.Popen([sys.argv[1], "-C", sys.argv[2], *sys.argv[3:]], start_new_session=True,
+                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+deadline = time.time() + 20
+while not os.path.exists(f"{base}/blocked"):
+    if process.poll() is not None or time.time() > deadline:
+        sys.exit("the target did not reach the archive step")
+    time.sleep(0.05)
+os.killpg(process.pid, signal.SIGTERM)
+code = process.wait(timeout=20)
+deadline = time.time() + 10
+while os.listdir(os.environ["TMPDIR"]) and time.time() < deadline:
+    time.sleep(0.05)
+sys.exit(0 if code != 0 else "the target ended with 0")
+PY
+  grep -q '^refs/k3dm/' "$BATS_TEST_TMPDIR/refs-while-running"
+  grep -q '^k3dm-' "$BATS_TEST_TMPDIR/tmp-while-running"
+  [ -z "$("$REAL_GIT" -C "$WORK" for-each-ref --format='%(refname)' refs/k3dm/)" ]
+  [ -z "$(ls "$TMPDIR")" ]
+  [ ! -s "$DISPATCH_LOG" ]
+}
+
+@test 'HD-E2 an interrupted platform-ops leaves no private ref and no folder' {
+  _interrupt_target platform-ops "PLATFORM_OPS_SHA=$PIN"
+}
+
+@test 'HD-E2 an interrupted appsets-reapply leaves no private ref and no folder' {
+  _interrupt_target appsets-reapply "APPSETS_SHA=$PIN"
 }

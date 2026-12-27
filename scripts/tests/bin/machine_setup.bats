@@ -376,6 +376,7 @@ SH
 #!/bin/sh
 printf 'python3 %s\n' "$*" >> "$CALL_LOG"
 if [ "$1" = - ]; then exec "$REAL_PYTHON3" "$@"; fi
+[ "$1" = -c ] && exec "$REAL_PYTHON3" "$@"
 [ "$1" = -m ] && [ "$2" = venv ] || exit 1
 mkdir -p "$3/bin"
 cat > "$3/bin/python" <<'VENV'
@@ -890,6 +891,54 @@ SH
   for name in absent azure-cli formula-package; do
     grep -Eq "^brew:${name}[[:space:]]+missing$" <<< "$output"
   done
+}
+
+@test "machine setup accepts only a working unmanaged agy for antigravity-cli" {
+  setup_machine_fixture
+  printf '%s\n' cask:antigravity-cli cask:other > "$FIXROOT/scripts/etc/machine/brew.console.list"
+  cat > "$STUBS/brew" <<'SH'
+#!/bin/sh
+case "$*" in list*) exit 1 ;; esac
+exit 0
+SH
+  cat > "$STUBS/agy" <<'SH'
+#!/bin/sh
+printf 'agy version 1.5.13\n'
+SH
+  chmod +x "$STUBS/brew" "$STUBS/agy"
+  for mode in --check --dry-run; do
+    run_machine --role console "$mode"
+    [ "$status" -eq 1 ]
+    grep -Eq '^brew:antigravity-cli[[:space:]]+ok \(not managed by Homebrew\)$' <<< "$output"
+    grep -Eq '^brew:other[[:space:]]+missing$' <<< "$output"
+  done
+  cat > "$STUBS/brew" <<'SH'
+#!/bin/sh
+printf 'brew %s\n' "$*" >> "$CALL_LOG"
+case "$*" in list*) exit 1 ;; esac
+exit 0
+SH
+  : > "$CALL_LOG"
+  run_machine --role console
+  grep -Eq '^brew:antigravity-cli[[:space:]]+ok \(not managed by Homebrew\)$' <<< "$output"
+  grep -qx 'brew install --cask other' "$CALL_LOG"
+  if grep -q 'brew install.*antigravity-cli' "$CALL_LOG"; then return 1; fi
+  mv "$STUBS/agy" "$STUBS/agy.real"
+  mkdir "$STUBS/agy"
+  run_machine --role console --check
+  [ "$status" -eq 1 ]
+  grep -Eq '^brew:antigravity-cli[[:space:]]+missing$' <<< "$output"
+  rmdir "$STUBS/agy"
+  printf '#!/bin/sh\necho no version\n' > "$STUBS/agy"
+  chmod +x "$STUBS/agy"
+  run_machine --role console --check
+  [ "$status" -eq 1 ]
+  grep -Eq '^brew:antigravity-cli[[:space:]]+missing$' <<< "$output"
+  printf '#!/bin/sh\nsleep 20\n' > "$STUBS/agy"
+  chmod +x "$STUBS/agy"
+  run_machine --role console --check
+  [ "$status" -eq 1 ]
+  grep -Eq '^brew:antigravity-cli[[:space:]]+missing$' <<< "$output"
 }
 
 @test "machine setup: missing Homebrew skips brew and continues reporting" {

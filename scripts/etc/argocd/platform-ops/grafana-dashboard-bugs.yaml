@@ -69,7 +69,7 @@ data:
             "multi": true,
             "includeAll": true,
             "allValue": ".*",
-            "current": {"selected": true, "text": ["v1.43.6"], "value": ["v1.43.6"]},
+            "current": {"selected": true, "text": ["All"], "value": ["$__all"]},
             "hide": 0
           },
           {

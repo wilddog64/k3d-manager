@@ -1,6 +1,6 @@
 # machine-setup: antigravity-cli cask refuses to install over an agy brew does not own
 
-**Status:** OPEN
+**Status:** LANDED — `4c242d44`, v1.51.2 batch 8b/10, checked offline by Claude 2026-12-26; was: OPEN
 **Priority:** P2 (triage 2026-11-25: was P3; Argon P2, Claude agreed)
 **Triage:** carry → v1.51.1 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next") (was v1.52.0; bug batches go in a patch release, operator, 2026-12-23)
 **Branch:** `k3d-manager-v1.51.1`
@@ -8,7 +8,6 @@
 **Should have been caught by:** live check
 **Introducing change reviewed:** no
 **Classified:** P2 by gemini-4-argon-medium, 2026-11-22 (`make machine-setup` fails when an existing working `/opt/homebrew/bin/agy` binary is not tracked by Homebrew, with a workaround of running `brew install --cask --force antigravity-cli`.)
-**Waiting on:** dispatch — since 2026-11-25
 **Prior art:** docs/bugs/2026-10-31-machine-setup-installs-wrong-gemini-and-no-agy.md (exact topic, read) — read, different root cause; find-similar-docs not run
 
 ## Symptom

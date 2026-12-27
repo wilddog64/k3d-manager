@@ -44,6 +44,7 @@ def cli_module():
     spec = importlib.util.spec_from_file_location("find_similar_docs", CLI)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    module.lookup = lambda *_a, **_k: ("unavailable", "stubbed")
     return module
 
 
@@ -120,6 +121,63 @@ def test_unavailable_and_empty_index_remain_advisory(cli_module, monkeypatch, ca
                         lambda query, k: (_ for _ in ()).throw(cli_module.RetrievalUnavailable("offline")))
     assert cli_module.main(["query"]) == 0
     assert "retrieval unavailable" in capsys.readouterr().err
+
+
+def test_both_ways_failing_still_names_the_exact_slug_glob(cli_module, monkeypatch, capsys):
+    monkeypatch.setattr(cli_module, "search",
+                        lambda query, k: (_ for _ in ()).throw(cli_module.RetrievalUnavailable("offline")))
+    monkeypatch.setattr(cli_module, "lookup", lambda query, k: ("unavailable", "hub offline"))
+    assert cli_module.main(["query"]) == 0
+    err = capsys.readouterr().err
+    assert "local: offline; hub: hub offline" in err
+    assert "exact-slug glob is still correct" in err
+
+
+def test_hub_fallback_preserves_json_fields_and_does_not_read_keychain(cli_module, monkeypatch, capsys):
+    monkeypatch.setattr(cli_module, "search", lambda query, k: (_ for _ in ()).throw(
+        cli_module.RetrievalUnavailable("store unavailable")))
+    calls = []
+    def hub(query, k):
+        calls.append((query, k))
+        return "ok", [{"score": 0.92, "path": "docs/bugs/a.md", "title": "A",
+                       "priority": "P2", "state": "open", "corpus_indexed_at": "2026-12-01T00:00:00Z"}]
+    monkeypatch.setattr(cli_module, "lookup", hub)
+    monkeypatch.setenv("K3DM_DOCS_BRANCH", "main")
+    assert cli_module.main(["--json", "example query", "--k", "3"]) == 0
+    result = json.loads(capsys.readouterr().out)[0]
+    assert result["score"] == 0.92 and result["title"] == "A"
+    assert result["url"].endswith("/docs/bugs/a.md")
+    assert result["priority"] == "P2" and result["state"] == "open"
+    assert result["corpus_indexed_at"] == "2026-12-01T00:00:00Z"
+    assert calls == [("example query", 3)]
+
+
+def test_hub_fallback_table_omits_missing_title_and_partial_priority(cli_module, monkeypatch, capsys):
+    monkeypatch.setattr(cli_module, "search", lambda query, k: (_ for _ in ()).throw(
+        cli_module.RetrievalUnavailable("store unavailable")))
+    monkeypatch.setattr(cli_module, "lookup", lambda query, k: ("ok", [
+        {"score": 0.81, "path": "docs/a.md", "url": "https://example.test/a", "priority": "P2"},
+        {"score": 0.70, "path": "docs/b.md", "title": "B", "state": "open"},
+    ]))
+    assert cli_module.main(["query"]) == 0
+    output = capsys.readouterr().out
+    assert "0.810  docs/a.md" in output and "https://example.test/a" in output
+    assert "         B" in output
+    assert "priority=" not in output
+
+
+def test_successful_store_skips_hub_and_double_failure_is_not_empty(cli_module, monkeypatch, capsys):
+    monkeypatch.setattr(cli_module, "search", lambda query, k: [])
+    monkeypatch.setattr(cli_module, "lookup", lambda *_a, **_k: (_ for _ in ()).throw(AssertionError("called")))
+    assert cli_module.main(["query"]) == 0
+    assert "no indexed documents" in capsys.readouterr().out
+    monkeypatch.setattr(cli_module, "search", lambda query, k: (_ for _ in ()).throw(
+        cli_module.RetrievalUnavailable("store offline")))
+    monkeypatch.setattr(cli_module, "lookup", lambda *_a, **_k: ("unavailable", "hub offline"))
+    assert cli_module.main(["query"]) == 0
+    output = capsys.readouterr()
+    assert "store offline" in output.err and "hub offline" in output.err
+    assert "no indexed documents" not in output.out
 
 
 class TfidfControl:
@@ -212,7 +270,13 @@ def test_cli_unavailable_is_distinguishable_from_zero_results(tmp_path):
         tool.chmod(0o755)
     unavailable_env = {**os.environ, "PATH": str(fake_path), "PYTHONPATH": str(LIB),
                        "K3DM_EMBEDDINGS_API_KEY": ""}
-    unavailable = subprocess.run([sys.executable, str(CLI), "--json", "a query"],
+    unavailable_code = (
+        "import runpy,sys; import hermes.prior_art as p; p.search=lambda *a,**k: "
+        "(_ for _ in ()).throw(p.RetrievalUnavailable('offline')); "
+        "import prior_art_client as c; c.lookup=lambda *a,**k: ('unavailable','stubbed'); "
+        f"sys.argv=['find-similar-docs.py','--json','a query']; runpy.run_path({str(CLI)!r}, run_name='__main__')"
+    )
+    unavailable = subprocess.run([sys.executable, "-c", unavailable_code],
                                  cwd=REPO_ROOT, env=unavailable_env,
                                  capture_output=True, text=True, check=False)
     assert unavailable.returncode == 0

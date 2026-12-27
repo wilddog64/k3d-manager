@@ -391,7 +391,10 @@ function _e2e_runner_denied_message() {
 # A dispatch-owned token identifying this M4 process, safe for a grep -qxF match
 # (hostname, epoch, pid — no shell metacharacters).
 function _e2e_lock_token() {
-  printf 'owner=%s pid=%s ts=%s' "$(hostname -s 2>/dev/null || echo m4)" "$$" "$(date -u +%s)"
+  local helper host
+  helper="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../bin" && pwd)/k3dm-host-name"
+  host="$("$helper" 2>/dev/null || hostname -s 2>/dev/null || echo m4)"
+  printf 'owner=%s pid=%s ts=%s' "$host" "$$" "$(date -u +%s)"
 }
 
 # Atomically claim the runner lock on the M2 (mkdir is atomic; a losing racer

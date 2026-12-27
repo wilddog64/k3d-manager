@@ -60,6 +60,18 @@ fixture() {
   if [ "$connected" = Yes ]; then printf '      "FullyCharged" = No\n' >> "$TEST_DIR/fixture"; fi
   printf '      "IsCharging" = %s\n' "$charging" >> "$TEST_DIR/fixture"
 }
+new_fixture() {
+  local connected="$1" capacity="$2"
+  # Real ioreg output captured on m4, macOS 27.3.1, 2026-12-26; values edited for sequences.
+  cat > "$TEST_DIR/fixture" <<EOF
++-o AppleSmartBattery  <class AppleSmartBattery, id 0x100000845, registered, matched, active>
+  | {
+  |   "ExternalConnected" = $connected
+  |   "CurrentCapacity" = $capacity
+  |   "BatteryData" = {"CurrentCapacity"=$capacity,"AppleRawMaxCapacity"=4528,"AppleRawCurrentCapacity"=3510,"DesignCapacity"=4629}
+  | }
+EOF
+}
 tick() { fixture "$1" "$2" "${3:-No}"; run "${K3DM_POWER_WATCH_BASH:-bash}" "$SCRIPT"; [ "$status" -eq 0 ]; }
 slack_count() { [ "$(grep -c '^---$' "$TEST_DIR/slack.log" || true)" -eq "$1" ]; }
 text_count() { [ "$(wc -l < "$TEST_DIR/imessage.log" | tr -d ' ')" -eq "$1" ]; }
@@ -124,6 +136,57 @@ reset_logs() { : > "$TEST_DIR/slack.log"; : > "$TEST_DIR/imessage.log"; : > "$TE
    set -- $pair; fixture "$1" "$2" "$3"; run "${K3DM_POWER_WATCH_BASH:-bash}" -c 'source "$1" && _pw_parse' _ "$SCRIPT" < "$TEST_DIR/fixture"
    [ "$status" -eq 0 ]; if [ "$1" = Yes ]; then [ "$output" = "yes $2" ]; else [ "$output" = "no $2" ]; fi
  done
+}
+@test 'power-watch: macOS 27.3 capture parses' {
+  new_fixture Yes 80
+  run "${K3DM_POWER_WATCH_BASH:-bash}" -c 'source "$1" && _pw_parse' _ "$SCRIPT" < "$TEST_DIR/fixture"
+  [ "$status" -eq 0 ]; [ "$output" = 'yes 80' ]
+}
+@test 'power-watch: macOS 27.3 Yes to No sends one notice and 15 percent sends one text' {
+  new_fixture Yes 80
+  run "${K3DM_POWER_WATCH_BASH:-bash}" "$SCRIPT"
+  [ "$status" -eq 0 ]; [ -z "$output" ]; state_has 'plugged=yes'
+  new_fixture No 15
+  run "${K3DM_POWER_WATCH_BASH:-bash}" "$SCRIPT"
+  [ "$status" -eq 0 ]; slack_count 2; text_count 1
+}
+@test 'power-watch: only own property lines count and malformed own values still count' {
+  cat > "$TEST_DIR/fixture" <<'EOF'
+  |   "ExternalConnected" = Yes
+  |   "CurrentCapacity" = 80
+  |   "BatteryData" = {"CurrentCapacity"=7}
+  |   "Description" = "CurrentCapacity ExternalConnected"
+EOF
+  run "${K3DM_POWER_WATCH_BASH:-bash}" -c 'source "$1" && _pw_parse' _ "$SCRIPT" < "$TEST_DIR/fixture"
+  [ "$status" -eq 0 ]; [ "$output" = 'yes 80' ]
+  cat >> "$TEST_DIR/fixture" <<'EOF'
+  |   "CurrentCapacity" = invalid
+EOF
+  run "${K3DM_POWER_WATCH_BASH:-bash}" -c 'source "$1" && _pw_parse' _ "$SCRIPT" < "$TEST_DIR/fixture"
+  [ "$status" -ne 0 ]
+}
+@test 'power-watch: duplicate, missing and out-of-range own properties reject in both forms' {
+  for form in old new; do
+    if [ "$form" = old ]; then
+      printf ' "ExternalConnected" = Yes\n "CurrentCapacity" = 80\n' > "$TEST_DIR/fixture"
+    else
+      printf ' | "ExternalConnected" = Yes\n | "CurrentCapacity" = 80\n' > "$TEST_DIR/fixture"
+    fi
+    for invalid in duplicate-plug duplicate-capacity missing-plug missing-capacity high invalid-plug; do
+      cp "$TEST_DIR/fixture" "$TEST_DIR/base"
+      case "$invalid" in
+        duplicate-plug) printf ' | "ExternalConnected" = No\n' >> "$TEST_DIR/fixture" ;;
+        duplicate-capacity) printf ' | "CurrentCapacity" = 80\n' >> "$TEST_DIR/fixture" ;;
+        missing-plug) sed '/ExternalConnected/d' "$TEST_DIR/base" > "$TEST_DIR/fixture" ;;
+        missing-capacity) sed '/CurrentCapacity/d' "$TEST_DIR/base" > "$TEST_DIR/fixture" ;;
+        high) sed 's/CurrentCapacity" = 80/CurrentCapacity" = 101/' "$TEST_DIR/base" > "$TEST_DIR/fixture" ;;
+        invalid-plug) sed 's/ExternalConnected" = Yes/ExternalConnected" = Maybe/' "$TEST_DIR/base" > "$TEST_DIR/fixture" ;;
+      esac
+      run "${K3DM_POWER_WATCH_BASH:-bash}" -c 'source "$1" && _pw_parse' _ "$SCRIPT" < "$TEST_DIR/fixture"
+      [ "$status" -ne 0 ]
+      cp "$TEST_DIR/base" "$TEST_DIR/fixture"
+    done
+  done
 }
 @test 'power-watch: charge-limit drain while plugged in is not an unplug' {
  for n in 80 79 60 50 49; do tick Yes "$n" No; done; slack_count 0; state_has 'plugged=yes'

@@ -27,6 +27,7 @@ def test_cleanup_spawn_has_explicit_preview_and_scrubbed_environment(monkeypatch
     monkeypatch.setenv("CLUSTER_PROVIDER", "k3s-gcp")
     monkeypatch.setattr(webhook, "JOB_DIR", tmp_path)
     monkeypatch.setattr(webhook, "_notify_job", lambda *_args: None)
+    monkeypatch.setattr(webhook, "_audit_slack_attempt", lambda *args, **kwargs: None)
     monkeypatch.setattr(webhook, "_redact_secrets", lambda value: value)
 
     def spawn(cmd, env=None, timeout=None):
@@ -281,6 +282,7 @@ def test_thread_command_exception_is_correlated_and_persisted(monkeypatch, tmp_p
 def test_thread_cleanup_confirm_passes_channel_to_worker(monkeypatch, tmp_path):
     monkeypatch.setattr(webhook, "JOB_DIR", tmp_path)
     monkeypatch.setattr(webhook, "_notify_job", lambda *_args: None)
+    monkeypatch.setattr(webhook, "_audit_slack_attempt", lambda *args, **kwargs: None)
     started = []
 
     class _Thread:
@@ -299,7 +301,11 @@ def test_thread_cleanup_confirm_passes_channel_to_worker(monkeypatch, tmp_path):
     )
 
     assert started[0][0] is webhook._run_stale_sandbox_cleanup
-    assert started[0][1] == ("parent", True, "C123")
+    # agent-audit: allow assert-removed the cleanup runs under a job id of its own, bug 2026-12-02 thread cleanup
+    child_id, confirm, channel = started[0][1]
+    assert child_id != "parent"
+    assert (confirm, channel) == (True, "C123")
+    assert (tmp_path / child_id / "status").read_text() == "queued"
 
 
 def test_thread_cleanup_apply_is_rejected_without_starting_worker(monkeypatch, tmp_path):
@@ -333,6 +339,7 @@ def test_thread_cleanup_labels_are_preview_and_confirm(monkeypatch, tmp_path):
     monkeypatch.setattr(webhook, "JOB_DIR", tmp_path)
     notifications = []
     monkeypatch.setattr(webhook, "_notify_job", lambda job, text: notifications.append(text))
+    monkeypatch.setattr(webhook, "_audit_slack_attempt", lambda *args, **kwargs: None)
     started = []
 
     class _Thread:
@@ -343,16 +350,22 @@ def test_thread_cleanup_labels_are_preview_and_confirm(monkeypatch, tmp_path):
             return None
 
     monkeypatch.setattr(webhook.threading, "Thread", _Thread)
-    (tmp_path / "parent").mkdir()
+    parent = tmp_path / "parent"
+    parent.mkdir()
+    (parent / "status").write_text("success")
+    (parent / "action").write_text("up")
+    (parent / "output").write_text("parent output")
     for command in ("cleanup-stale-sandbox", "cleanup-stale-sandbox preview", "cleanup-stale-sandbox confirm"):
         webhook._handle_thread_command("parent", command, role="admin", channel_id="C123")
 
     assert [args[1] for args in started] == [False, False, True]
-    assert notifications == [
-        "🧹 *cleanup-stale-sandbox* (preview) queued",
-        "🧹 *cleanup-stale-sandbox* (preview) queued",
-        "🧹 *cleanup-stale-sandbox* (confirm) queued",
-    ]
+    child_ids = [args[0] for args in started]
+    assert len(set(child_ids)) == 3
+    assert all((tmp_path / child_id / "status").read_text() == "queued" for child_id in child_ids)
+    assert all(f"queued — job `{child_id}`" in text for child_id, text in zip(child_ids, notifications))
+    assert (parent / "status").read_text() == "success"
+    assert (parent / "action").read_text() == "up"
+    assert (parent / "output").read_text() == "parent output"
 
 
 def test_cleanup_thread_header_uses_confirm_label(monkeypatch, tmp_path):

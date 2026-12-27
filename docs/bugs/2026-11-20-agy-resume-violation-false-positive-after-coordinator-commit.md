@@ -1,6 +1,6 @@
 # Bug: agy resume reports "agent committed" after the coordinator commits between rounds
 
-**Status:** OPEN — captured 2026-11-20, not triaged
+**Status:** LANDED — `51fa76a0`, `docs/plans/v1.51.2-batch-4b-5-dispatcher.md`, checked offline by Claude 2026-12-26; was: OPEN — captured 2026-11-20, not triaged
 **Priority:** P2 (proposed; process/tooling, workaround exists) (triage 2026-11-25: was P3; Argon P2, Claude agreed)
 **Triage:** carry → v1.51.1 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next") (was v1.52.0; bug batches go in a patch release, operator, 2026-12-23)
 **Branch:** `k3d-manager-v1.51.1`
@@ -8,7 +8,6 @@
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
 **Classified:** P2 by gemini-4-argon-medium, 2026-11-22 (Coordinator commits between rounds trigger a false `VIOLATION: agent committed` on agy resume and block `land`, requiring manual git log inspection and PR landing.)
-**Waiting on:** dispatch — since 2026-11-25
 **Prior art:** none above threshold — `make find-similar-docs` unavailable (vector store context missing), exact-slug glob and `grep -il "agent committed" docs/bugs docs/issues` found nothing
 
 ## Symptom

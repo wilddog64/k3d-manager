@@ -253,6 +253,72 @@ SH
   [[ "$output" != *$'k3dm-cloudflare-api-token\tk3dm\t746f6b656e'* ]]
 }
 
+@test "SS-E1: framed stream imports all records only after digest validation" {
+  : > "$FIXTURE"
+  records=$'svc-one\tacct-one\t74657374\nsvc-two\tacct-two\t6869\n'
+  digest="$(printf '%s' "$records" | "$REAL_OPENSSL" dgst -sha256)"; digest="${digest##* }"
+  printf '# k3dm-machine-secrets v2\n%s# sha256 %s\n' "$records" "$digest" |
+    "$SCRIPT" import --in - --force
+  [ "$(grep -c '^add-generic-password' "$SECURITY_LOG.stdin")" -eq 2 ]
+  grep -Fq 'add-generic-password -U -s svc-one -a acct-one -X 74657374' "$SECURITY_LOG.stdin"
+  grep -Fq 'add-generic-password -U -s svc-two -a acct-two -X 6869' "$SECURITY_LOG.stdin"
+}
+
+@test "SS-E1: incomplete, headerless, empty and changed streams write nothing" {
+  records=$'svc-one\tacct-one\t74657374\nsvc-two\tacct-two\t6869\n'
+  digest="$(printf '%s' "$records" | "$REAL_OPENSSL" dgst -sha256)"; digest="${digest##* }"
+  for payload in \
+    $'# k3dm-machine-secrets v2\nsvc-one\tacct-one\t7465' \
+    "# k3dm-machine-secrets v2
+${records%%svc-two*}" \
+    "# k3dm-machine-secrets v2
+${records%$'\n'}" \
+    "# k3dm-machine-secrets v2
+$records" \
+    "$records# sha256 $digest"; do
+    : > "$SECURITY_LOG.stdin"
+    run bash -c 'printf "%s" "$1" | "$2" import --in - --force' _ "$payload" "$SCRIPT"
+    [ "$status" -ne 0 ]
+    [[ "$output" == *'the transfer was not complete; nothing was changed. Run the command again. If it happens again: update k3d-manager on the old Mac'* ]]
+    [[ "$output" != *7465* && "$output" != *6869* && "$output" != *"${digest:0:12}"* ]]
+    [ ! -s "$SECURITY_LOG.stdin" ]
+  done
+  : > "$SECURITY_LOG.stdin"
+  run "$SCRIPT" import --in - --force </dev/null
+  [ "$status" -ne 0 ]
+  [[ "$output" == *'no records received'* ]]
+  [[ "$output" != *'the transfer was not complete'* ]]
+  [ ! -s "$SECURITY_LOG.stdin" ]
+  changed="${records/74657374/746f7374}"
+  : > "$SECURITY_LOG.stdin"
+  run bash -c 'printf "%s" "$1" | "$2" import --in - --force' _ "# k3dm-machine-secrets v2
+${changed}# sha256 ${digest}
+" "$SCRIPT"
+  [ "$status" -ne 0 ]
+  [[ "$output" != *746f* && "$output" != *6869* && "$output" != *"${digest:0:12}"* ]]
+  [ ! -s "$SECURITY_LOG.stdin" ]
+}
+
+@test "SS-E1: stream export frames records and digest; digest failure emits no records" {
+  printf 'k3dm-cloudflare-api-token\tk3dm\t74657374\n' > "$FIXTURE"
+  run "$SCRIPT" export --role hub --stream
+  [ "$status" -eq 0 ]
+  [[ "$output" == *$'# k3dm-machine-secrets v2\nk3dm-cloudflare-api-token\tk3dm\t74657374\n# sha256 '* ]]
+  body=$'k3dm-cloudflare-api-token\tk3dm\t74657374\n'
+  digest="$(printf '%s' "$body" | "$REAL_OPENSSL" dgst -sha256)"; digest="${digest##* }"
+  [[ "$output" == *"# sha256 $digest"* ]]
+  cat > "$TMP/bin/openssl" <<'SH'
+#!/usr/bin/env bash
+if [[ "$1" == dgst ]]; then exit 1; fi
+exec "$REAL_OPENSSL" "$@"
+SH
+  chmod +x "$TMP/bin/openssl"
+  run "$SCRIPT" export --role hub --stream
+  [ "$status" -ne 0 ]
+  [[ "$output" == *'could not encrypt'* ]]
+  [[ "$output" != *'74657374'* ]]
+}
+
 @test "N10: pull rejects invalid host or repo before ssh or terminal access" {
   run "$SCRIPT" pull --from 'bad;host' --role hub
   [ "$status" -eq 2 ]

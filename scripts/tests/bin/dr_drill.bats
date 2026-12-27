@@ -2,7 +2,7 @@
 bats_require_minimum_version 1.5.0
 
 setup() {
-  unset DR_DRILL_CLUSTER DR_DRILL_CONTEXT DR_DRILL_REPLACE DR_TEST_CLUSTER_LIST DR_TEST_HOST DR_TEST_LOCALHOST DR_TEST_DELETE_FAIL DR_TEST_STDIN DR_TEST_NOT_READY DR_TEST_CURL_RC DR_TEST_EXEC_FAIL DR_TEST_UNSEAL_FAIL DR_TEST_RESTORE_FAIL DR_TEST_VAULT_STATUS_FAIL DR_TEST_VAULT_LIST_FAIL DR_TEST_ES_NOT_READY DR_TEST_STORE_NOT_READY DR_TEST_STORE_ALWAYS_NOT_READY DR_TEST_ES_GET_FAIL
+  unset DR_TEST_LIST_FAIL DR_DRILL_CLUSTER DR_DRILL_CONTEXT DR_DRILL_REPLACE DR_TEST_CLUSTER_LIST DR_TEST_HOST DR_TEST_LOCALHOST DR_TEST_DELETE_FAIL DR_TEST_STDIN DR_TEST_NOT_READY DR_TEST_CURL_RC DR_TEST_EXEC_FAIL DR_TEST_UNSEAL_FAIL DR_TEST_RESTORE_FAIL DR_TEST_VAULT_STATUS_FAIL DR_TEST_VAULT_LIST_FAIL DR_TEST_ES_NOT_READY DR_TEST_STORE_NOT_READY DR_TEST_STORE_ALWAYS_NOT_READY DR_TEST_ES_GET_FAIL
   export TEST_ROOT="$BATS_TEST_TMPDIR/root" STUB_BIN="$BATS_TEST_TMPDIR/root/bin" HOME="$BATS_TEST_TMPDIR/home"
   [ "$HOME" = "$BATS_TEST_TMPDIR/home" ]
   export KLOG="$TEST_ROOT/kubectl.log" VLOG="$TEST_ROOT/vault.log" SHARD_LOG="$TEST_ROOT/phase.log" PHASE_LOG="$TEST_ROOT/phase.log" RESTORE_LOG="$TEST_ROOT/restore.log" ORDER_LOG="$TEST_ROOT/resync-order.log"
@@ -25,6 +25,7 @@ STUB
   cat > "$TEST_ROOT/hub-up" <<'STUB'
 #!/usr/bin/env bash
 printf 'hub-up %s\n' "${DR_DRILL_CONTEXT}|${DR_DRILL_CLUSTER}|${KUBECONFIG}|${DR_DRILL_MODE}|${VAULT_UNSEAL_CACHE_SERVICE:-}" >> "$PHASE_LOG"
+: > "$TEST_ROOT/drill-started"
 [[ "${DR_TEST_HUB_UP_FAIL:-0}" == 1 ]] && exit 1
 exit 0
 STUB
@@ -65,9 +66,14 @@ cat > "$STUB_BIN/k3d" <<'STUB'
 if [[ "$1 $2" == 'cluster delete' ]]; then
   printf 'delete attempt for %s\n' "${3:-unknown}"
   delete_count=$(( $(cat "$TEST_ROOT/delete-count" 2>/dev/null || echo 0) + 1 )); printf '%s' "$delete_count" > "$TEST_ROOT/delete-count"
-  if [[ "${DR_TEST_DELETE_FAIL:-0}" != 1 && ( -z "${DR_TEST_DELETE_FAIL_AFTER:-}" || "$delete_count" -le "$DR_TEST_DELETE_FAIL_AFTER" ) && ( "${DR_TEST_DELETE_LIES_FIRST:-0}" != 1 || "$delete_count" -ne 1 ) ]]; then : > "$TEST_ROOT/k3d-deleted"; fi
+  if [[ "${DR_TEST_DELETE_FAIL:-0}" == 1 || ( "${DR_TEST_DELETE_FAIL:-0}" == first && "$delete_count" -eq 1 ) || ( "${DR_TEST_DELETE_LIES_FIRST:-0}" == 1 && "$delete_count" -eq 1 ) || ( -n "${DR_TEST_DELETE_FAIL_AFTER:-}" && "$delete_count" -gt "${DR_TEST_DELETE_FAIL_AFTER:-0}" ) ]]; then :; else
+    : > "$TEST_ROOT/k3d-deleted"
+  fi
 fi
-if [[ "$1 $2" == 'cluster list' && ! -e "$TEST_ROOT/k3d-deleted" && -n "${DR_TEST_CLUSTER_LIST:-}" ]]; then printf '%s\n' "$DR_TEST_CLUSTER_LIST"; fi
+if [[ "$1 $2" == 'cluster list' && ( "${DR_TEST_LIST_FAIL:-0}" == 1 || ( "${DR_TEST_LIST_FAIL:-0}" == after && ( -e "$TEST_ROOT/drill-started" || -e "$TEST_ROOT/k3d-deleted" ) ) ) ]]; then
+  echo 'FATA[0000] runtime failed to list nodes: docker failed to get containers' >&2; exit 1
+fi
+if [[ "$1 $2" == 'cluster list' && ! -e "$TEST_ROOT/k3d-deleted" && ( -n "${DR_TEST_CLUSTER_LIST:-}" || ( -e "$TEST_ROOT/drill-started" && "${DR_TEST_DELETE_FAIL:-0}" != 0 ) ) ]]; then printf '%s\n' "${DR_TEST_CLUSTER_LIST:-dr-drill}"; fi
 if [[ "$1 $2" == 'cluster list' && "${DR_TEST_LIST_CLUSTER_AFTER_DELETE:-0}" == 1 && -e "$TEST_ROOT/delete-count" && ! -e "$TEST_ROOT/k3d-deleted" ]]; then printf 'dr-drill\n'; fi
 STUB
   cat > "$STUB_BIN/docker" <<'STUB'
@@ -283,6 +289,54 @@ run_drill() { rm -f "$TEST_ROOT/k3d-deleted" "$TEST_ROOT/delete-count"; run "$PW
   [ "$(jq -r '.credentials_unexpected | length' "$result")" -eq 0 ]
   [ "$(grep -Ec 'rollout restart (deployment/(keycloak|kube-prometheus-stack-grafana|argocd-server))' "$KLOG" || true)" -eq 0 ]
   [ "$(grep -Ec 'k3dm-vault-root-token' "$PHASE_LOG" || true)" -eq 0 ]
+}
+
+@test "dr drill retries a delete that leaves the cluster and exits successfully once gone" {
+  export DR_TEST_DELETE_FAIL=first
+  run_drill
+  [ "$status" -eq 0 ]
+  [ "$(grep -c '^k3d cluster delete dr-drill$' "$PHASE_LOG")" -eq 2 ]
+}
+
+@test "dr drill reports failure when the cluster survives both deletes" {
+  export DR_TEST_DELETE_FAIL=1
+  run_drill
+  [ "$status" -ne 0 ]
+  [[ "$output" == *'WARNING: test hub remains; delete manually with: k3d cluster delete dr-drill'* ]]
+}
+
+@test "dr drill: teardown warns and keeps the kubeconfig when k3d cannot list clusters" {
+  export DR_TEST_LIST_FAIL=after
+  mkdir -p "$HOME/.k3dm/dr-drill"; : > "$HOME/.k3dm/dr-drill/kubeconfig"
+  run_drill
+  echo "$output"
+  [ -e "$TEST_ROOT/drill-started" ]
+  [ "$status" -eq 1 ]
+  [[ "$output" == *'could not check that the test hub is gone'* ]] || return 1
+  [ -e "$HOME/.k3dm/dr-drill/kubeconfig" ]
+}
+
+@test "dr drill: preflight refuses when k3d cannot list clusters" {
+  export DR_TEST_LIST_FAIL=1
+  run_drill
+  echo "$output"
+  [ "$status" -eq 2 ]
+  [[ "$output" == *'k3d cannot list its clusters'* ]] || return 1
+  [ ! -e "$TEST_ROOT/drill-started" ]
+}
+
+@test "dr drill: a leftover cluster whose delete cannot be checked refuses before hub-up" {
+  export DR_DRILL_REPLACE=1 DR_TEST_CLUSTER_LIST=dr-drill DR_TEST_LIST_FAIL=after
+  run_drill
+  echo "$output"
+  [ "$status" -eq 2 ]
+  [[ "$output" == *'could not be deleted'* ]] || return 1
+  [ ! -e "$TEST_ROOT/drill-started" ]
+}
+
+@test "dr drill how-to uses a classic age key on age 1.4" {
+  run bash -c 'grep -F "age-keygen -pq=false -o ~/k3dm-hub-data.age" docs/howto/hub-dr-drill.md && ! grep -E "age-keygen -o" docs/howto/hub-dr-drill.md'
+  [ "$status" -eq 0 ]
 }
 
 @test "dr drill: LDAP resync orders SecretStore readiness, ExternalSecret refresh and restart before V1" {

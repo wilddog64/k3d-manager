@@ -1,9 +1,8 @@
 # `find-similar-docs` retrieval is unavailable on m4: the hub context it needs no longer exists there
 
-**Status:** OPEN — reopened 2026-12-13: the dispatcher's own lookup works from m4, but `make find-similar-docs`, the command the dedup rule names, still fails there
+**Status:** LANDED — `4c242d44`, v1.51.2 batch 8b/10, checked offline by Claude 2026-12-26; was: OPEN — reopened 2026-12-13: the dispatcher's own lookup works from m4, but `make find-similar-docs`, the command the dedup rule names, still fails there
 **Priority:** P2
 **Classified:** P2 by Neon (gemini-4-neon-medium), 2026-12-06
-**Waiting on:** dispatch — since 2026-12-13
 **Triage:** carry → v1.51.1 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next") (was v1.52.0; bug batches go in a patch release, operator, 2026-12-23)
 **Branch:** `k3d-manager-v1.51.1`
 **Introduced by:** unknown (the hub cluster moved to m5; m4's kubeconfig kept only `ubuntu-hostinger` and `ubuntu-k3s`)

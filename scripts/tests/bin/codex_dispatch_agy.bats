@@ -89,6 +89,33 @@ load codex_dispatch_helpers
   [ "$status" -eq 2 ]; [[ "$output" == *"VIOLATION: agent committed"* ]]
 }
 
+@test "codex dispatch: a coordinator commit between agy rounds is not a violation" {
+  export AGY_ARGV="$BATS_TEST_TMPDIR/agy.argv"
+  dispatch start --spec docs/plans/v9.9.9-demo.md --slug coordinator-round --agent agy >/dev/null
+  sleep 1
+  task="$K3DM_WORKTREE_ROOT/v9.9.9/coordinator-round"
+  printf 'coordinator edit\n' >"$task/coordinator.txt"
+  git -C "$task" add coordinator.txt
+  git -C "$task" -c user.name=Coordinator -c user.email=coordinator@example.com commit -qm coordinator
+  printf 'follow up\n' >"$BATS_TEST_TMPDIR/p.md"
+  dispatch resume --slug coordinator-round --prompt-file "$BATS_TEST_TMPDIR/p.md" --reason continue_prompt >/dev/null
+  sleep 1
+  [ ! -e "$K3DM_WORKTREE_ROOT/v9.9.9/coordinator-round.run/violation" ]
+  run dispatch status coordinator-round
+  [[ "$output" != *"VIOLATION: agent committed"* ]]
+}
+
+@test "codex dispatch: an agy commit in a later round remains a violation" {
+  export AGY_ARGV="$BATS_TEST_TMPDIR/agy.argv"
+  dispatch start --spec docs/plans/v9.9.9-demo.md --slug later-commit --agent agy >/dev/null
+  sleep 1
+  printf 'follow up\n' >"$BATS_TEST_TMPDIR/p.md"
+  export AGY_COMMIT=1
+  dispatch resume --slug later-commit --prompt-file "$BATS_TEST_TMPDIR/p.md" --reason continue_prompt >/dev/null
+  sleep 1
+  [ -e "$K3DM_WORKTREE_ROOT/v9.9.9/later-commit.run/violation" ]
+}
+
 @test "codex dispatch: agy resume requires and uses its stored conversation" {
   export AGY_ARGV="$BATS_TEST_TMPDIR/agy.argv"
   dispatch start --spec docs/plans/v9.9.9-demo.md --slug resume --agent agy >/dev/null

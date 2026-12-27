@@ -1,6 +1,6 @@
 # Hermes cannot send any text message from the hub, and says nothing about it
 
-**Status:** OPEN — captured; triaged 2026-12-20 (carry → v1.52.0)
+**Status:** LANDED — `4a212971` on `k3d-manager-v1.51.2`, 2026-12-26 (Luna, one fault repaired by Claude; HT-E1 passed: 754 Hermes tests, 15 of 15 deliberate faults found); HT-E2 after the hub deploy
 **Priority:** P2 (proposed; Neon classifies)
 **Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Urgent text paging is silently disabled on the hub, though Slack still delivers alerts."
 **Introduced by:** unknown
@@ -8,7 +8,7 @@
 **Introducing change reviewed:** unknown
 **Triage:** carry → v1.51.1 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next") (was v1.52.0; bug batches go in a patch release, operator, 2026-12-23)
 **Branch:** `k3d-manager-v1.51.1`
-**Waiting on:** dispatch — since 2026-12-20 (groom: carry → v1.52.0, debt release)
+**Waiting on:** hub deploy — since 2026-12-26
 **Prior art:** `docs/plans/v1.34.0-hermes-sms-pager.md` (grep) — the feature's plan; no bug doc found by slug or keyword; `make find-similar-docs` not run
 
 ## What happened
@@ -48,3 +48,14 @@ Reading for the spec:
 
 The spec is written after the fix in `2026-12-12-hermes-withdraws-repair-and-says-resolved-while-fault-remains.md` is specified, because both change
 `bin/k3dm-hermes`. These answers do not approve evidence intents or a dispatch.
+
+## Live test on the hub (2026-12-26, operator: "yes")
+
+A one-time launchd job on the M5 (macOS 27.3) ran the same Python path as Hermes (`/opt/homebrew/opt/python@3.14/bin/python3.14`), and that called
+`bin/k3dm-imessage-notify`. The job and its files are removed; Hermes was not changed.
+
+- 16:28:07 to 16:31:54: ten permission probes ended with `-1712` (timeout), about 25 s apart.
+- 16:32:09: the probe passed. 16:32:10: one text sent, exit 0, so the recipient was read from the Keychain without a prompt.
+- Exit 0 means that Messages took the text. The operator confirmed that it arrived on the phone.
+
+For the spec: until the permission exists, each send blocks for up to 30 s and fails. Hermes must treat that as a text that was not sent.

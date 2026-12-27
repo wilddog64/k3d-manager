@@ -36,6 +36,14 @@ if _run_command --soft -- "$REPO_ROOT/bin/k3dm-require-role" hub; then :; else c
 if [[ "$stage2" == 1 ]]; then
   _run_command --soft -- git -C "$REPO_ROOT" cat-file -e "$prev^{commit}" 9>&- || die 'K3DM_HUB_DEPLOY_PREV must be a commit sha'
 fi
+if [[ "$(_run_command --soft -- uname -s 9>&-)" == Darwin ]] && ! _run_command --soft -- security show-keychain-info "$HOME/Library/Keychains/login.keychain-db" >/dev/null 2>&1 9>&-; then
+  if [[ "$stage2" == 1 ]]; then
+    printf '%s\n' 'hub-deploy: the login Keychain is locked or not reachable from this session; deploy/hub is already promoted, nothing more was applied. Run: security unlock-keychain, then start again' >&2
+  else
+    printf '%s\n' 'hub-deploy: the login Keychain is locked or not reachable from this session; nothing was changed. Run: security unlock-keychain, then start again' >&2
+  fi
+  stop keychain 1
+fi
 STATE_DIR="$HOME/.local/share/k3d-manager/hub-deploy"
 umask 077
 if _run_command --soft -- mkdir -p "$STATE_DIR" && _run_command --soft -- chmod 0700 "$STATE_DIR"; then :; else stop state-dir 1; fi
@@ -209,12 +217,12 @@ else
   diff_status=$?; [[ "$diff_status" == 1 ]] || stop diff "$diff_status"; reapply=ran
 fi
 if [[ "$reapply" == ran ]]; then
-  if [[ -n "$approval_id" ]]; then superseded_file="$(mktemp "${TMPDIR:-/tmp}/k3dm-superseded.XXXXXX")"; if _run_command --soft -- make --no-print-directory -C "$REPO_ROOT" appsets-reapply "APPSETS_SHA=$new" "K3DM_SUPERSEDED_OUT=$superseded_file" 9>&-; then :; else code=$?; if [[ "$(head -n 1 "$superseded_file" 2>/dev/null | cut -d' ' -f1)" == superseded ]]; then printf 'hub-deploy: deploy/hub is now %s; approval %s moved it to %s and has been superseded; nothing more to deploy for it\n' "$(cut -d' ' -f2 "$superseded_file" | cut -c1-7)" "$approval_id" "${new:0:7}" >&2; stop superseded 1; fi; stop appsets-reapply "$code"; fi; rm -f -- "$superseded_file"; superseded_file=''
-  elif _run_command --soft -- make --no-print-directory -C "$REPO_ROOT" appsets-reapply 9>&-; then :; else code=$?; stop appsets-reapply "$code"; fi
+    superseded_file="$(mktemp "${TMPDIR:-/tmp}/k3dm-superseded.XXXXXX")"
+    if _run_command --soft -- make --no-print-directory -C "$REPO_ROOT" appsets-reapply "APPSETS_SHA=$new" "K3DM_SUPERSEDED_OUT=$superseded_file" 9>&-; then :; else code=$?; if [[ "$(head -n 1 "$superseded_file" 2>/dev/null | cut -d' ' -f1)" == superseded ]]; then got_short="$(cut -d' ' -f2 "$superseded_file" | cut -c1-7)"; if [[ -n "$approval_id" ]]; then printf 'hub-deploy: deploy/hub is now %s; approval %s moved it to %s and has been superseded; nothing more to deploy for it\n' "$got_short" "$approval_id" "${new:0:7}" >&2; else printf 'hub-deploy: deploy/hub is now %s, not %s; superseded\n' "$got_short" "${new:0:7}" >&2; fi; stop superseded 1; fi; stop appsets-reapply "$code"; fi; rm -f -- "$superseded_file"; superseded_file=''
 fi
 appsets="$new"; write_state || stop state-write 1
 for step in appsets-check platform-ops; do
-  if [[ "$step" == platform-ops && -n "$approval_id" ]]; then superseded_file="$(mktemp "${TMPDIR:-/tmp}/k3dm-superseded.XXXXXX")"; if _run_command --soft -- make --no-print-directory -C "$REPO_ROOT" "$step" "PLATFORM_OPS_SHA=$new" "K3DM_SUPERSEDED_OUT=$superseded_file" 9>&-; then :; else code=$?; if [[ "$(head -n 1 "$superseded_file" 2>/dev/null | cut -d' ' -f1)" == superseded ]]; then printf 'hub-deploy: deploy/hub is now %s; approval %s moved it to %s and has been superseded; nothing more to deploy for it\n' "$(cut -d' ' -f2 "$superseded_file" | cut -c1-7)" "$approval_id" "${new:0:7}" >&2; stop superseded 1; fi; stop "$step" "$code"; fi; rm -f -- "$superseded_file"; superseded_file=''
+  if [[ "$step" == platform-ops ]]; then superseded_file="$(mktemp "${TMPDIR:-/tmp}/k3dm-superseded.XXXXXX")"; if _run_command --soft -- make --no-print-directory -C "$REPO_ROOT" "$step" "PLATFORM_OPS_SHA=$new" "K3DM_SUPERSEDED_OUT=$superseded_file" 9>&-; then :; else code=$?; if [[ "$(head -n 1 "$superseded_file" 2>/dev/null | cut -d' ' -f1)" == superseded ]]; then got_short="$(cut -d' ' -f2 "$superseded_file" | cut -c1-7)"; if [[ -n "$approval_id" ]]; then printf 'hub-deploy: deploy/hub is now %s; approval %s moved it to %s and has been superseded; nothing more to deploy for it\n' "$got_short" "$approval_id" "${new:0:7}" >&2; else printf 'hub-deploy: deploy/hub is now %s, not %s; superseded\n' "$got_short" "${new:0:7}" >&2; fi; stop superseded 1; fi; stop "$step" "$code"; fi; rm -f -- "$superseded_file"; superseded_file=''
   elif _run_command --soft -- make --no-print-directory -C "$REPO_ROOT" "$step" 9>&-; then :; else code=$?; stop "$step" "$code"; fi
 done
 pin_file="$HOME/.local/share/k3d-manager/repo-sync/deployed-platform-ops"
@@ -242,6 +250,7 @@ done <<< "$paths"
 target_for() {
   case "$1" in
     hub-data-export) printf hub-data-export-schedule ;;
+    prometheus-auth-proxy) printf install-prometheus-auth-proxy ;;
     hub-snapshot) printf snapshot-schedule ;;
     password-bundle) printf password-bundle-install ;;
     repo-sync|prometheus-credential-rotator|test-metrics|cleanup|node-health-watch|sandbox-reaper|vault-port-forward|prometheus-port-forward|hub-pushgateway-port-forward|hub-loki-port-forward|alertmanager-port-forward|alertmanager-auth-proxy|cloud-bridge) printf 'install-%s' "$1" ;;

@@ -1235,10 +1235,16 @@ def _handle_thread_command(job_id, command, role="admin", channel_id="", user_id
             _notify_job(job_id, "Usage: `cleanup-stale-sandbox [preview|confirm]`")
             return
         _confirm = _cleanup_action == "confirm"
+        new_job_id = str(uuid.uuid4())[:8]
+        new_job_dir = JOB_DIR / new_job_id
+        new_job_dir.mkdir(parents=True, exist_ok=True)
+        commands.set_status(new_job_dir, "queued", action="cleanup-stale-sandbox", submitter_role=role)
+        _audit("allowed", "cleanup-stale-sandbox", "", "")
+        _copy_thread_context(job_id, new_job_id, channel_id)
         threading.Thread(target=_run_stale_sandbox_cleanup,
-                         args=(job_id, _confirm, channel_id), daemon=True).start()
+                         args=(new_job_id, _confirm, channel_id), daemon=True).start()
         _tag = "confirm" if _confirm else "preview"
-        _notify_job(job_id, f"🧹 *cleanup-stale-sandbox* ({_tag}) queued")
+        _notify_job(job_id, f"🧹 *cleanup-stale-sandbox* ({_tag}) queued — job `{new_job_id}`")
 
     elif cmd in ("cluster-up", "up"):
         _up_kind, _up_provider = console_only.classify_up(console_only.command_args(command))

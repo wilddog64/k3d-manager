@@ -1,6 +1,6 @@
 # hub-deploy reports "platform-ops ok" when a locked Keychain made it skip the secret sync
 
-**Status:** OPEN — captured, triaged 2026-12-13
+**Status:** LANDED — `9c28e8d1`, `docs/plans/v1.51.2-batch-8a-hub-deploy.md`, checked offline by Claude 2026-12-26; live check after the next hub deploy; was: OPEN — captured, triaged 2026-12-13
 **Priority:** P2 (Neon 2026-12-05; was: P2 (Claude proposed P3; Fable P2, higher stands until the operator decides) — the skip is visible only as buried WARN li)
 **Triage:** carry → v1.51.1 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next") (was v1.52.0; bug batches go in a patch release, operator, 2026-12-23)
 **Branch:** `k3d-manager-v1.51.1`
@@ -8,7 +8,7 @@
 **Introduced by:** unknown
 **Should have been caught by:** unknown
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-12-13
+**Waiting on:** live check — since 2026-12-26
 **Prior art:** exact-slug glob: none; keyword grep (`Keychain locked`): `docs/bugs/2026-10-30-machine-secrets-pull-fails-on-locked-local-keychain.md` and `docs/bugs/2026-10-24-platform-ops-notifications-slack-url-lost-on-hub-rebuild.md` read, different component (machine setup; Slack URL seeding); `make find-similar-docs` not run (embeddings credential unreadable, same lock)
 **Component:** `bin/k3dm-hub-deploy` (summary line `:400`), `scripts/plugins/argocd.sh:1824` (`_warn ... present in Keychain but unreadable`)
 **Filed:** 2026-11-29, Claude, operator question "can our promote process detect keychain lock and warn for it?"

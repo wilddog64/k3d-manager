@@ -134,6 +134,7 @@ prepare_hub_checkout() {
   git -C "$HUB_ROOT" config user.name test
   mkdir -p "$HUB_ROOT/bin" "$HUB_ROOT/scripts/lib/foundation/scripts/lib" "$HUB_ROOT/scripts/etc/machine"
   cp "$TEST_SYNC_BIN" "$HUB_ROOT/bin/k3dm-repo-sync"
+  cp "$PROJECT_ROOT/bin/k3dm-host-name" "$HUB_ROOT/bin/k3dm-host-name"
   cp "$PROJECT_ROOT/scripts/lib/system.sh" "$HUB_ROOT/scripts/lib/system.sh"
   cp "$PROJECT_ROOT/scripts/lib/foundation/scripts/lib/system.sh" "$HUB_ROOT/scripts/lib/foundation/scripts/lib/system.sh"
   cp "$PROJECT_ROOT/scripts/etc/machine/deploy-paths.tsv" "$HUB_ROOT/scripts/etc/machine/deploy-paths.tsv"
@@ -680,6 +681,23 @@ PY
   if grep -Eq '(^|[[:space:]])(push|hub-promote|hub-rollback)([[:space:]]|$)' "$GIT_LOG" "$MAKE_LOG"; then
     return 1
   fi
+}
+
+@test "hub metrics use LocalHostName when hostname is Mac" {
+  install_stubs
+  prepare_hub_checkout
+  printf '#!/bin/sh\necho Darwin\n' > "$SCRATCH/stubs/uname"
+  printf '#!/bin/sh\necho m5-air\n' > "$SCRATCH/stubs/scutil"
+  chmod +x "$SCRATCH/stubs/uname" "$SCRATCH/stubs/scutil"
+  printf 'hub\n' > "$XDG_CONFIG_HOME/k3d-manager/machine-role"
+  export K3DM_HUB_HOST=m5-air PUSHGATEWAY_URL=http://127.0.0.1:9
+  export K3DM_REPO_SYNC_HOSTNAME=
+  run "$HUB_ROOT/bin/k3dm-repo-sync"
+  [ "$status" -eq 0 ]
+  grep -Fq '/metrics/job/k3dm_repo_sync/instance/m5-air' "$CURL_LOG"
+  run "$HUB_ROOT/bin/k3dm-repo-sync" --hub-summary
+  [ "$status" -eq 0 ]
+  [[ "$output" == 'hub m5-air:'* ]]
 }
 
 @test "missing or empty machine role fails before state or repository access" {

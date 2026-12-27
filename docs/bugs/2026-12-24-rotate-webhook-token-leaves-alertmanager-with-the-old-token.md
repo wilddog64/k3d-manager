@@ -1,12 +1,14 @@
 # `make rotate-webhook-token` leaves Alertmanager with the old token: every alert analysis and CVE fix request gets 401
 
-**Status:** LANDED — `6d09c053`, `docs/plans/v1.51.2-rotate-webhook-token-all-readers.md`, on the hub since 2026-12-25 16:23 (captured 2026-12-24)
+**Status:** LIVE-VERIFIED — `6d09c053`, RT-E2 passed 2026-12-27, `docs/plans/v1.51.2-rotate-webhook-token-all-readers.md`, on the hub since 2026-12-25 16:23 (captured 2026-12-24)
 **Priority:** P2 (proposed; one command repairs it, but nothing reports the failure)
 **Triage:** next work after raptor is workable, not at the Sunday groom — operator, 2026-12-24 ("this is kind affect our daily monitoring system, I'd like to see it happen sooner than late. we can work on this after raptor reach workable state")
 **Introduced by:** pre-existing (`bin/rotate-webhook-token` is from v1.6.0; Alertmanager became a reader of the token later)
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown
-**Waiting on:** live check — since 2026-12-25
+**Fix commit:** `6d09c053`
+**Live evidence:** 2026-12-27 · run webhook-token-rt-e2 · env m5 · scenario token-change-then-slack-and-alert · commit 87b8cbe2 · proves fix
+**Live evidence detail:** [`docs/assets/2026-12-27-webhook-token-live-rt-e2.txt`](../assets/2026-12-27-webhook-token-live-rt-e2.txt)
 **Prior art:** `docs/bugs/2026-12-23-rotate-webhook-token-says-missing-when-keychain-is-locked.md` (exact read) — same script, another fault; `docs/plans/v1.18.0-webhook-token-secret-dr.md` — made the function that copies the token into the cluster
 
 ## What happened

@@ -1,6 +1,6 @@
 # Slack thread `cleanup-stale-sandbox` runs under the parent thread's job id
 
-**Status:** OPEN — captured; triaged 2026-12-20 (carry → v1.52.0)
+**Status:** LANDED — `a8d97fde`, v1.51.2 batch 6, checked offline by Claude 2026-12-26; was: OPEN — captured; triaged 2026-12-20 (carry → v1.52.0)
 **Priority:** P2 (Neon 2026-12-05; was: P3 (proposed; Neon classifies))
 **Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Overwrites parent job status and mixes ledger attribution; workaround is inspecting raw job logs."
 **Triage:** carry → v1.51.1 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next") (was v1.52.0; bug batches go in a patch release, operator, 2026-12-23)
@@ -8,7 +8,6 @@
 **Introduced by:** pre-existing
 **Should have been caught by:** unknown
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-12-05
 **Prior art:** none above threshold — slug glob found nothing; `make find-similar-docs` unavailable (vector store needs the local cluster), so similarity was not run
 
 ## What happened

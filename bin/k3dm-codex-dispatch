@@ -411,7 +411,7 @@ _dispatch_codex_usage() {
 _dispatch_worker() {
   local operation="$1" worktree="$2" run="$3" version="$4" slug="$5" network="$6" n="${7:-}" session_id="${8:-}" agent="${9:-codex}" model="${10:-}" model_source="${11:-inherited}"
   local -a state_vars
-  local run_number="${n:-1}"
+  local run_number="${n:-1}" round_base
   _dispatch_write_start_marker "$run" || { _dispatch_log "$run" "could not write worker start marker"; return 125; }
   state_vars=(
     "K3DM_REPO_ROOT=$worktree" "K3DM_JOB_DIR=$run/state/jobs" "K3DM_RUN_DIR=$run/state/run"
@@ -423,6 +423,7 @@ _dispatch_worker() {
   local -a codex_policy=(--ignore-rules -c 'approval_policy="never"')
   local -a clean_runner=("$_dispatch_clean_env" --)
   cd "$worktree" || { _dispatch_log "$run" "could not enter worker worktree"; return 125; }
+  round_base="$(git -C "$worktree" rev-parse HEAD)" || { _dispatch_log "$run" "could not read worker round base"; return 125; }
   set +e
   if [[ "$agent" == agy ]]; then
     if [[ "$operation" == resume ]]; then
@@ -451,7 +452,7 @@ _dispatch_worker() {
   if [[ "$agent" == agy ]]; then
     [[ "$operation" == start ]] || log="$run/agy-$n.log"
     _dispatch_write_exit_marker "$run" "$exit_code" || _dispatch_log "$run" "could not write agent exit marker"
-    if [[ "$(git -C "$worktree" rev-parse HEAD)" != "$(<"$run/base")" ]]; then
+    if [[ "$(git -C "$worktree" rev-parse HEAD)" != "$round_base" ]]; then
       : >"$run/violation"
       _dispatch_ledger_event_best_effort scope_violation "$version" "$slug" --arg reason 'agent committed' '.reason=$reason'
     fi
@@ -968,7 +969,7 @@ _dispatch_change_stats() {
 }
 
 _dispatch_scope_verdict() {
-  local worktree="$1" spec="$2" rel="$3" allow="$4" path pattern in_scope=1 matched base from
+  local worktree="$1" spec="$2" rel="$3" allow="$4" path pattern folder in_scope=1 matched base from
   [[ "$spec" != *:* ]] || spec="${spec#*:}"
   local -a patterns=()
   if [[ ! -f "$worktree.run/base" ]]; then
@@ -994,10 +995,15 @@ _dispatch_scope_verdict() {
     matched=1
     [[ "$path" == "$spec" || "$path" == memory-bank/* ]] && { echo "out-of-scope: $path"; in_scope=0; continue; }
     for pattern in "${patterns[@]}"; do
-      # shellcheck disable=SC2254
-      case "$path" in
-        $pattern) matched=0; break ;;
-      esac
+      if [[ "$pattern" == */ ]]; then
+        folder="${pattern%/}"
+        [[ -n "$folder" && "$folder" != . && "${path#"$folder"/}" != "$path" ]] && { matched=0; break; }
+      else
+        # shellcheck disable=SC2254
+        case "$path" in
+          $pattern) matched=0; break ;;
+        esac
+      fi
     done
     if (( matched )); then echo "out-of-scope: $path"; in_scope=0; fi
   done < <({
@@ -1062,6 +1068,17 @@ _dispatch_network_task_running() {
     fi
   done
   return 1
+}
+
+_dispatch_release_ref() {
+  local branch="$1" repo="${2:-$_dispatch_repo_root}"
+  if git -C "$repo" show-ref --verify --quiet "refs/remotes/origin/$branch"; then
+    printf 'origin/%s\n' "$branch"
+  elif git -C "$repo" show-ref --verify --quiet "refs/tags/archive/$branch"; then
+    printf 'archive/%s\n' "$branch"
+  else
+    return 1
+  fi
 }
 
 _dispatch_start() {
@@ -1130,6 +1147,9 @@ _dispatch_start() {
   fi
   [[ -z "$parent" || -n "$role" ]] || _dispatch_error "--parent requires --role"
   [[ -z "$role" || -n "$parent" ]] || _dispatch_error "--role requires --parent"
+  if [[ "${spec##*/}" == review-* && ( -z "$role" || "$role" == build ) ]]; then
+    _dispatch_error "a review brief needs --parent <slug> --role review"
+  fi
   if (( overlap_set )); then [[ -n "$overlap_reason" && ${#overlap_reason} -le 200 && "$overlap_reason" != *[^[:print:]]* ]] || _dispatch_error "invalid --allow-overlap reason (must be 1-200 printable characters)"; fi
   primary_identity_json="$(_dispatch_primary_identity_json "$primary_coordinator" "$primary_source")" \
     || _dispatch_error "invalid primary coordinator identity or provenance"
@@ -1254,12 +1274,24 @@ for item in open_build_tasks(rows):
                 except Exception:
                     continue
             if old is None: raise OSError('no readable recorded spec revision')
+        old_repo=(run/'repo').read_text().strip() if (run/'repo').is_file() else manager
+        old_target=(run/'target').read_text().strip() if (run/'target').is_file() else ''
+        old_ref=old_target or git(old_repo,'symbolic-ref','--short','HEAD').strip()
+        branch=f'k3d-manager-{item["version"]}' if old_repo==manager else old_ref
+        refs=[f'origin/{branch}', f'refs/tags/archive/{branch}']
+        base_file=run/'base'
+        if base_file.is_file(): refs.append(base_file.read_text().strip())
+        old_tracked=None
+        for candidate in refs:
+            try:
+                revision=git(old_repo,'rev-parse','--verify',candidate+'^{commit}').strip()
+                old_tracked=set(git(old_repo,'ls-tree','-r','--name-only',revision).splitlines())
+                break
+            except Exception:
+                continue
+        if old_tracked is None: raise OSError('no readable recorded task revision')
     except Exception:
         print(json.dumps({'unreadable':f"{item['version']}/{item['slug']}"})); raise SystemExit(0)
-    old_repo=(run/'repo').read_text().strip() if (run/'repo').is_file() else manager
-    old_target=(run/'target').read_text().strip() if (run/'target').is_file() else ''
-    old_ref=old_target or git(old_repo,'symbolic-ref','--short','HEAD').strip()
-    old_tracked=set(git(old_repo,'ls-tree','-r','--name-only',f'origin/{old_ref}').splitlines())
     item['paths']=sorted(spec_paths(old,old_tracked)); tasks.append(item)
 found=conflicts(new_paths,tasks)
 print(json.dumps({'conflicts':[{'path':p,'version':v,'slug':s} for p,v,s in found], 'with':sorted({f'{v}/{s}' for _,v,s in found}), 'reason':reason}))
@@ -1515,7 +1547,7 @@ _dispatch_stalled() {
 }
 
 _dispatch_status() {
-  local rel version task slug run state spec pid exit_code version_dir project_name version_of_release
+  local rel version task slug run state spec pid exit_code version_dir project_name version_of_release task_target task_ref task_branch
   local GIT_OPTIONAL_LOCKS=0
   export GIT_OPTIONAL_LOCKS
   rel="$(_dispatch_release_branch)"
@@ -1532,12 +1564,19 @@ _dispatch_status() {
     if compgen -G "$run/prompt-[0-9]*.md" >/dev/null; then
       echo "resumes: $(find "$run" -maxdepth 1 -name 'prompt-[0-9]*.md' | wc -l | tr -d ' ')"
     fi
-    local task_target task_repo
+    local task_repo
     task_target="$(cat "$run/target" 2>/dev/null || printf '%s' "$rel")"
     task_repo="$(cat "$run/repo-name" 2>/dev/null || echo k3d-manager)"
     echo "repo: $task_repo"
     if [[ -s "$run/project" && "$(<"$run/project")" != k3d-manager ]]; then echo "project: $(<"$run/project")"; fi
-    git -C "$task" status --porcelain || true; git -C "$task" log --oneline "origin/$task_target..HEAD" || true
+    git -C "$task" status --porcelain || true
+    task_branch="${task_target:-k3d-manager-$version}"
+    task_ref="$(_dispatch_release_ref "$task_branch" "$task" 2>/dev/null || true)"
+    if [[ -n "$task_ref" ]]; then
+      git -C "$task" log --oneline "$task_ref..HEAD" || true
+    elif [[ -s "$run/base" ]]; then
+      git -C "$task" log --oneline "$(<"$run/base")..HEAD" || true
+    fi
     if spec="$(_dispatch_task_spec "$task" "$run")"; then _dispatch_scope_verdict "$task" "$spec" "$task_target" 1 || true; else echo "scope: unknown (no recorded spec)"; fi
   done
   for version_dir in "$_dispatch_worktree_root"/v*; do
@@ -1753,9 +1792,9 @@ _dispatch_land() {
   else
     rc=0
     if (( lock_enabled )); then
-      (unset K3DM_TEST_LOCK_BIN; cd "$task" && env "${land_env[@]}" "$_dispatch_clean_env" -- "$lock_bin" -- bash -c 'exec >"$2" 2>&1; exec bash -c "$1"' land-test "$test_cmd" "$validation") || rc=$?
+      (unset K3DM_TEST_LOCK_BIN; cd "$task" && env "${land_env[@]}" "$_dispatch_clean_env" -- env KUBECONFIG=/dev/null "$lock_bin" -- bash -c 'exec >"$2" 2>&1; if [[ -f scripts/tests/tripwire.sh ]]; then exec bash scripts/tests/tripwire.sh bash -c "$1"; else exec bash -c "$1"; fi' land-test "$test_cmd" "$validation") || rc=$?
     else
-      (cd "$task" && env "${land_env[@]}" "$_dispatch_clean_env" -- bash -c "$test_cmd" >"$validation" 2>&1) || rc=$?
+      (cd "$task" && env "${land_env[@]}" "$_dispatch_clean_env" -- env KUBECONFIG=/dev/null bash -c 'if [[ -f scripts/tests/tripwire.sh ]]; then exec bash scripts/tests/tripwire.sh bash -c "$1"; else exec bash -c "$1"; fi' land-test "$test_cmd" >"$validation" 2>&1) || rc=$?
     fi
     if [[ -f "$validation" ]]; then ln -sfn "${validation##*/}" "$run/land-test.log"; fi
     if (( rc == 75 && lock_enabled )); then
@@ -1777,7 +1816,7 @@ _dispatch_land() {
     echo "land: fast gate not available in $_dispatch_event_repo; --test is the gate"
   else
     rc=0
-    (cd "$task" && env "${land_env[@]}" "K3DM_TEST_LOCK_BIN=$lock_bin" "K3DM_TEST_LOCK=$([[ $lock_enabled == 1 ]] && echo 1 || echo 0)" "$_dispatch_clean_env" -- scripts/ci/fast_gate.sh "origin/$target" 2>&1 | tee "$run/land-fast-gate.log") || rc=$?
+    (cd "$task" && env "${land_env[@]}" "K3DM_TEST_LOCK_BIN=$lock_bin" "K3DM_TEST_LOCK=$([[ $lock_enabled == 1 ]] && echo 1 || echo 0)" "$_dispatch_clean_env" -- env KUBECONFIG=/dev/null scripts/ci/fast_gate.sh "origin/$target" 2>&1 | tee "$run/land-fast-gate.log") || rc=$?
     if (( rc == 75 && lock_enabled )); then
       _dispatch_ledger_event_best_effort land_refused "$version" "$slug" --arg reason test-lock-timeout '.reason=$reason'
       _dispatch_schedule_metrics
@@ -2270,7 +2309,7 @@ _dispatch_close() {
 }
 
 _dispatch_prune() {
-  local yes=0 arg version_dir version slug path branch release run_dir reason pruned=0 kept=0
+  local yes=0 arg version_dir version slug path branch release run_dir reason pruned=0 kept=0 seen_text cherry
   local -a candidates=()
   while (($#)); do
     case "$1" in
@@ -2293,37 +2332,42 @@ _dispatch_prune() {
     done
   done
   # Deduplicate candidates that may have been found by both directory and branch scans.
-  local -A seen=()
-  for arg in "${candidates[@]}"; do
-    [[ -z "${seen[$arg]:-}" ]] || continue
-    seen[$arg]=1
-    version="${arg%%/*}"; slug="${arg#*/}"; path="$_dispatch_worktree_root/$version/$slug"
-    branch="task/$version/$slug"; release="origin/k3d-manager-$version"; run_dir="$_dispatch_worktree_root/$version/$slug.run"
-    reason=""
-    if ! git -C "$_dispatch_repo_root" show-ref --verify --quiet "refs/remotes/$release"; then
-      reason="no release branch"
-    elif git -C "$_dispatch_repo_root" show-ref --verify --quiet "refs/heads/$branch" &&
-         git -C "$_dispatch_repo_root" cherry "$release" "$branch" | grep '^+' >/dev/null; then
-      reason="unapplied commits"
-    elif [[ -d "$path" ]] && [[ -n "$(git -C "$path" status --porcelain 2>/dev/null)" ]]; then
-      reason="uncommitted changes"
-    elif [[ ! -e "$run_dir/exit" && -f "$run_dir/pid" ]] &&
-         kill -0 "$(<"$run_dir/pid")" 2>/dev/null; then
-      reason="worker running"
-    fi
-    if [[ -n "$reason" ]]; then
-      echo "keep: $version/$slug ($reason)"
-      ((kept += 1))
-    elif (( yes )); then
-      if [[ -d "$path" ]]; then git -C "$_dispatch_repo_root" worktree remove "$path" || { echo "keep: $version/$slug (uncommitted changes)"; ((kept += 1)); continue; }; fi
-      if git -C "$_dispatch_repo_root" show-ref --verify --quiet "refs/heads/$branch"; then git -C "$_dispatch_repo_root" branch -D "$branch" >/dev/null; fi
-      echo "pruned: $version/$slug"
-      ((pruned += 1))
-    else
-      echo "would prune: $version/$slug"
-      ((pruned += 1))
-    fi
-  done
+  local -a seen=()
+  if [[ -n "${candidates[*]-}" ]]; then
+    for arg in "${candidates[@]}"; do
+      seen_text="${seen[*]-}"
+      case " $seen_text " in *" $arg "*) continue ;; esac
+      seen+=("$arg")
+      version="${arg%%/*}"; slug="${arg#*/}"; path="$_dispatch_worktree_root/$version/$slug"
+      branch="task/$version/$slug"; release=""; run_dir="$_dispatch_worktree_root/$version/$slug.run"
+      reason=""; cherry=""
+      if ! release="$(_dispatch_release_ref "k3d-manager-$version")"; then
+        reason="no release branch"
+      elif git -C "$_dispatch_repo_root" show-ref --verify --quiet "refs/heads/$branch" &&
+           ! cherry="$(git -C "$_dispatch_repo_root" cherry "$release" "$branch" 2>/dev/null)"; then
+        reason="its commits could not be compared"
+      elif [[ $'\n'"$cherry" == *$'\n+'* ]]; then
+        reason="unapplied commits"
+      elif [[ -d "$path" ]] && [[ -n "$(git -C "$path" status --porcelain 2>/dev/null)" ]]; then
+        reason="uncommitted changes"
+      elif [[ ! -e "$run_dir/exit" && -f "$run_dir/pid" ]] &&
+           kill -0 "$(<"$run_dir/pid")" 2>/dev/null; then
+        reason="worker running"
+      fi
+      if [[ -n "$reason" ]]; then
+        echo "keep: $version/$slug ($reason)"
+        ((kept += 1))
+      elif (( yes )); then
+        if [[ -d "$path" ]]; then git -C "$_dispatch_repo_root" worktree remove "$path" || { echo "keep: $version/$slug (uncommitted changes)"; ((kept += 1)); continue; }; fi
+        if git -C "$_dispatch_repo_root" show-ref --verify --quiet "refs/heads/$branch"; then git -C "$_dispatch_repo_root" branch -D "$branch" >/dev/null; fi
+        echo "pruned: $version/$slug"
+        ((pruned += 1))
+      else
+        echo "would prune: $version/$slug"
+        ((pruned += 1))
+      fi
+    done
+  fi
   if (( yes )); then git -C "$_dispatch_repo_root" worktree prune; fi
   echo "pruned: $pruned kept: $kept"
 }

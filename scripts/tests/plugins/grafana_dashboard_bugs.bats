@@ -224,8 +224,7 @@ assert mode["current"] == {"selected": True, "text": "Auto (current)", "value": 
 assert manual["label"] == "Manual releases (ignored in Auto)"
 assert manual["multi"] is True and manual["includeAll"] is True and manual["allValue"] == ".*"
 assert manual["current"]["selected"] is True
-assert isinstance(manual["current"]["value"], list) and manual["current"]["value"]
-assert manual["current"]["text"] == manual["current"]["value"]
+assert manual["current"] == {"selected": True, "text": ["All"], "value": ["$__all"]}
 PY
   [ "${status}" -eq 0 ]
 }

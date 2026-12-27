@@ -1,6 +1,6 @@
 # prometheus-auth-proxy LaunchAgent has no standalone installer, so hub-deploy's "unwired" report cannot be acted on
 
-**Status:** OPEN — captured 2026-11-19
+**Status:** LANDED — `9c28e8d1`, `docs/plans/v1.51.2-batch-8a-hub-deploy.md`, checked offline by Claude 2026-12-26; was: OPEN — captured 2026-11-19
 **Priority:** P2 — the agent keeps running on its existing plist; a reinstall is only possible through `deploy_observability` (triage 2026-11-25: was P3; Argon P2, Claude agreed)
 **Triage:** carry → v1.51.1 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next") (was v1.52.0; bug batches go in a patch release, operator, 2026-12-23)
 **Branch:** `k3d-manager-v1.51.1`
@@ -8,7 +8,6 @@
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
 **Classified:** P2 by gemini-4-argon-medium, 2026-11-22 (Missing `make install-prometheus-auth-proxy` target prevents standalone reinstallation when reported unwired, with a workaround of running `deploy_observability`.)
-**Waiting on:** dispatch — since 2026-11-25
 **Prior art:** none above threshold (slug `ls` empty; find-similar-docs not run, vector store context missing on the M4)
 
 ## Symptom

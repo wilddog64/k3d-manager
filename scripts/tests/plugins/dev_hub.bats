@@ -9,6 +9,8 @@
 # No live credential, GitHub request, Keychain, or cluster state is read by this suite.
 
 setup_file() {
+  if [[ -z "${PROMTOOL:-}" && -x "$HOME/.local/bin/promtool" ]]; then PROMTOOL="$HOME/.local/bin/promtool"; fi
+  export PROMTOOL="${PROMTOOL:-$(command -v promtool || true)}"
   source "${BATS_TEST_DIRNAME}/../python_yaml.bash"
   K3DM_TEST_PYTHON3="$(k3dm_python_yaml 2>/dev/null || true)"
   if [[ -n "$K3DM_TEST_PYTHON3" ]]; then
@@ -1190,6 +1192,60 @@ cpu_limit_total = totals[("limits", "cpu")]
 assert cpu_limit_total <= 2700, f"container CPU limits total {cpu_limit_total}m > 2700m"
 print("budget totals: " + "; ".join(f"{kind}.{resource}={total}" for (kind, resource), total in totals.items()))
 PY
+}
+
+@test "HubVmMemoryLow selects only unlabeled hub nodes" {
+  local rules rules_file test_file
+  source "${BATS_TEST_DIRNAME}/../promtool.bash"
+  rules="${BATS_TEST_DIRNAME}/../../etc/argocd/platform-ops/prometheusrule.yaml"
+  rules_file="${BATS_TEST_TMPDIR}/hub-memory-alert.rules.yaml"
+  test_file="${BATS_TEST_TMPDIR}/hub-memory-alert.test.yaml"
+  python3 - "${rules}" "${rules_file}" <<'PY'
+import sys, yaml
+from pathlib import Path
+manifest = yaml.safe_load(Path(sys.argv[1]).read_text())
+Path(sys.argv[2]).write_text(yaml.safe_dump({"groups": manifest["spec"]["groups"]}))
+PY
+  cat >"${test_file}" <<EOF
+rule_files:
+  - ${rules_file}
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'node_memory_MemAvailable_bytes{job="node-exporter",instance="hub-a",cluster=""}'
+        values: '2684354560 2684354560 2684354560 2684354560 2684354560 2684354560 2684354560 2684354560 2684354560 2684354560 2684354560'
+      - series: 'node_memory_MemAvailable_bytes{job="node-exporter",instance="sandbox",cluster="ubuntu-k3s"}'
+        values: '107374182400 107374182400 107374182400 107374182400 107374182400 107374182400 107374182400 107374182400 107374182400 107374182400 107374182400'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: HubVmMemoryLow
+        exp_alerts:
+          - exp_labels: {severity: warning, cluster: hub, group: dev-hub}
+            exp_annotations:
+              summary: "Hub VM available memory is below 3 GiB"
+              description: "The hub VM has less than 3 GiB of available memory for 10 minutes."
+EOF
+  run k3dm_promtool test rules "${test_file}"
+  [ "${status}" -eq 0 ]
+  cat >"${test_file}" <<EOF
+rule_files:
+  - ${rules_file}
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'node_memory_MemAvailable_bytes{job="node-exporter",instance="hub-a",cluster=""}'
+        values: '4294967296 4294967296 4294967296 4294967296 4294967296 4294967296 4294967296 4294967296 4294967296 4294967296 4294967296'
+      - series: 'node_memory_MemAvailable_bytes{job="node-exporter",instance="sandbox",cluster="ubuntu-k3s"}'
+        values: '1073741824 1073741824 1073741824 1073741824 1073741824 1073741824 1073741824 1073741824 1073741824 1073741824 1073741824'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: HubVmMemoryLow
+        exp_alerts: []
+EOF
+  run k3dm_promtool test rules "${test_file}"
+  [ "${status}" -eq 0 ]
 }
 
 @test "dev hub status reports phase and quota with read-only host calls" {

@@ -6,6 +6,7 @@ setup() {
   ROOT="$WORK/repo"
   mkdir -p "$WORK/stub" "$WORK/home/Library/LaunchAgents" "$ROOT/bin" "$ROOT/scripts/lib" "$ROOT/scripts/etc"
   cp "${HUB_NEW_SOURCE:-$REPO/bin/hub-new}" "$ROOT/bin/hub-new"
+  cp "$REPO/bin/k3dm-host-name" "$ROOT/bin/k3dm-host-name"
   HUB_NEW_BIN="$ROOT/bin/hub-new"
   ln -s "$REPO/scripts/lib/foundation" "$ROOT/scripts/lib/foundation"
   ln -s "$REPO/scripts/lib/system.sh" "$ROOT/scripts/lib/system.sh"
@@ -31,7 +32,7 @@ record() { printf '%s %s K3DM_AGENT_LOAD=%s\n' "$1" "$2" "${K3DM_AGENT_LOAD:-uns
 plist() { : > "$AGENTS_DIR/com.k3d-manager.$1.plist"; }
 REC
 
-  for cmd in uname sysctl df hostname pmset docker gh kubectl launchctl id security make k3d; do
+  for cmd in uname sysctl df hostname scutil pmset docker gh kubectl launchctl id security make k3d; do
     cat > "$WORK/stub/$cmd" <<STUB
 #!/usr/bin/env bash
 source "$WORK/record"

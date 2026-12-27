@@ -130,3 +130,4 @@ a cache created after the store was already full), run `make embed-cache-seed` f
 store vector whose doc is unchanged into the cache, makes no Gemini calls, and never overwrites a
 cached vector. Then take the backup. Time Machine already covers `~/.cache` unless it is excluded;
 check that with `tmutil isexcluded`.
+If the local vector store is unavailable, `find-similar-docs` asks the hub webhook for ranked results.

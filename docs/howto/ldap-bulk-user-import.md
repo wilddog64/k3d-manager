@@ -20,15 +20,14 @@ The `ldap-bulk-import` script automates the process of creating multiple LDAP us
 
 ### Basic Usage
 
-LDAP runs in the `identity` namespace. The script default (`directory`) is stale, so pass `-n identity` whenever you
-use `--import`.
+LDAP runs in the `identity` namespace, which is the script default. Set `LDAP_NAMESPACE` or pass `-n` to choose another namespace; `-n` takes precedence. Use `--import` to import the generated LDIF.
 
 ```bash
 # Generate LDIF from CSV
 ./bin/ldap-bulk-import users.csv
 
 # Generate and import into LDAP
-./bin/ldap-bulk-import -n identity --import users.csv
+./bin/ldap-bulk-import --import users.csv
 
 # Preview without importing
 ./bin/ldap-bulk-import --dry-run users.csv
@@ -75,7 +74,7 @@ jane.smith,Jane,Smith,jane.smith@home.org,10101,10000,developers
 EOF
 
 # Generate and import
-./bin/ldap-bulk-import -n identity --import users.csv
+./bin/ldap-bulk-import --import users.csv
 ```
 
 **Output:**
@@ -141,7 +140,7 @@ An example CSV file is provided in `docs/examples/ldap-users-example.csv`:
 ./bin/ldap-bulk-import --dry-run docs/examples/ldap-users-example.csv
 
 # Import example users
-./bin/ldap-bulk-import -n identity --import docs/examples/ldap-users-example.csv
+./bin/ldap-bulk-import --import docs/examples/ldap-users-example.csv
 ```
 
 ## Command Options
@@ -157,7 +156,7 @@ Options:
   -s, --schema SCHEMA   Schema type: basic or ad (default: basic)
   -o, --output FILE     Output LDIF file (default: /tmp/bulk-import.ldif)
   -i, --import          Import LDIF into LDAP after generation
-  -n, --namespace NS    Kubernetes namespace (script default: directory, which is stale; pass `-n identity` explicitly)
+  -n, --namespace NS    Kubernetes namespace (default: `$LDAP_NAMESPACE`, else `identity`)
   -d, --dry-run         Generate LDIF only, don't import
   -h, --help            Show help message
 ```
