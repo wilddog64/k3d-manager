@@ -524,3 +524,5 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - **2026-12-27 05:20:** session handoff written; the one of 12-26 16:44 is in `memory-bank/archive/activeContext-2026-12-27.md`.
 - **2026-12-27 05:35:** v1.51.2 RELEASED: PR #178 merged by the operator (`a93f0576`), all 19 check-runs green, tag and GitHub release made, `enforce_admins` on again.
 - **2026-12-27 06:20:** v1.51.2 and `main` merged into v1.52.0 (`ab0d3253`): 5 conflicts, one old test against the unattended drill removed; 993 shell tests in bash 5 and 1016 Python tests green. Retrospective written.
+- **2026-12-27 06:43:** Opus 4.8 pushed its docs commit to v1.52.0 (`6196cea8`: trimmed ARTEX note, Cairn note, defences page); the branch is free.
+- **2026-12-27 06:50:** operator: start the leftovers of v1.51.0. M2 test runner E3, stop switch PASSED (`docs/assets/2026-12-27-m2-runner-e3-stop-switch.txt`): lost job repeated once on the M4, refused while off, accepted after on, nothing left. Open: E3 with Wi-Fi off, E4 (key line), both with the operator at the M2. CVE rescan C waits for QC1 to QC8, web console B for captures C3 and C13.
