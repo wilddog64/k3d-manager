@@ -922,7 +922,7 @@ SH
   run_machine --role console
   grep -Eq '^brew:antigravity-cli[[:space:]]+ok \(not managed by Homebrew\)$' <<< "$output"
   grep -qx 'brew install --cask other' "$CALL_LOG"
-  ! grep -q 'brew install.*antigravity-cli' "$CALL_LOG" || return 1
+  if grep -q 'brew install.*antigravity-cli' "$CALL_LOG"; then return 1; fi
   mv "$STUBS/agy" "$STUBS/agy.real"
   mkdir "$STUBS/agy"
   run_machine --role console --check

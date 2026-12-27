@@ -153,6 +153,7 @@ def test_metrics_calls_shipper_only_after_successful_non_dry_push(monkeypatch, t
     spec = importlib.util.spec_from_loader("dispatch_metrics_for_logs", loader)
     metrics = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(metrics)
+    monkeypatch.setattr(metrics, "_short_host_name", lambda: "test-host")
     monkeypatch.setenv("K3DM_WORKTREE_ROOT", str(tmp_path / "worktrees"))
     monkeypatch.setenv("K3DM_AGENT_LEDGER_DIR", str(tmp_path / "agents"))
     monkeypatch.setattr(metrics.urllib.request, "urlopen", lambda *_a, **_k: type("Response", (), {"__enter__": lambda s: s, "__exit__": lambda *_: None})())
