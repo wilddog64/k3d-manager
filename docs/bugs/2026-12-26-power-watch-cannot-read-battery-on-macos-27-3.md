@@ -1,6 +1,7 @@
 # Bug: the battery watch reads nothing on macOS 27.3, on all three Macs
 
 **Status:** LANDED — `6fdb174b`, checked offline by Claude 2026-12-26; was: OPEN — captured 2026-12-26, READY, rev 1 (Claude)
+**Waiting on:** live check — since 2026-12-26
 **Priority:** P2 (proposed: no notice for a pulled cable or a low battery on the hub; the Mac itself still shows its battery)
 **Introduced by:** macOS 27.3 (new text form of `ioreg -r`); the parser is from `46c43fce`
 **Should have been caught by:** live check
@@ -75,3 +76,7 @@ Each `must` is red on the code of today. A `must_not` that the code of today kee
 - No change to a file that is not in the table. No commit; Claude commits.
 - Do not run the real `ioreg`, `pmset`, Slack or iMessage programs in a test.
 - No inline comments in shell code, except the line in the tests that names the Mac and the date of a capture. Do not loosen a test that exists.
+
+## Live check PB-E2, first half (M4, macOS 27.3.1)
+
+2026-12-26, Claude, reading only: the last error line is from 17:28:24. The log had 574290 bytes then and the same size at 17:34:53. The state file was written at 17:34:24 with `percent=80`. The second half (M5) follows after the next hub deploy.
