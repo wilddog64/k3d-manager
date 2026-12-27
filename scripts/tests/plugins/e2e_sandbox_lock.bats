@@ -102,6 +102,35 @@ _install_dispatcher_phase_stubs() {
   done
 }
 
+@test "lock ownership uses the computer short name helper" {
+  mkdir -p "$BATS_TEST_TMPDIR/name-stubs"
+  printf '#!/bin/sh\necho Darwin\n' > "$BATS_TEST_TMPDIR/name-stubs/uname"
+  printf '#!/bin/sh\necho m5-air\n' > "$BATS_TEST_TMPDIR/name-stubs/scutil"
+  chmod +x "$BATS_TEST_TMPDIR/name-stubs/uname" "$BATS_TEST_TMPDIR/name-stubs/scutil"
+  printf '#!/bin/sh\necho Mac\n' > "$BATS_TEST_TMPDIR/name-stubs/hostname"
+  chmod +x "$BATS_TEST_TMPDIR/name-stubs/hostname"
+  _e2e_sandbox_preflight_cluster() { cp "$E2E_SANDBOX_LOCK/meta" "$BATS_TEST_TMPDIR/meta-seen"; }
+  PATH="$BATS_TEST_TMPDIR/name-stubs:/usr/bin:/bin" run e2e_verify_sandbox
+  [ "$status" -eq 0 ]
+  grep -q '^owner=m5-air pid=' "$BATS_TEST_TMPDIR/meta-seen"
+  [ ! -e "$E2E_SANDBOX_LOCK" ]
+}
+
+@test "Mac hostname aliases do not make another computer's lock stale" {
+  mkdir -p "$BATS_TEST_TMPDIR/name-stubs" "$E2E_SANDBOX_LOCK"
+  printf '#!/bin/sh\necho Darwin\n' > "$BATS_TEST_TMPDIR/name-stubs/uname"
+  printf '#!/bin/sh\necho m4-air\n' > "$BATS_TEST_TMPDIR/name-stubs/scutil"
+  printf '#!/bin/sh\necho Mac\n' > "$BATS_TEST_TMPDIR/name-stubs/hostname"
+  chmod +x "$BATS_TEST_TMPDIR/name-stubs"/*
+  printf 'owner=Mac pid=999999 ts=1 via=bridge token=foreign\n' > "$E2E_SANDBOX_LOCK/meta"
+  PATH="$BATS_TEST_TMPDIR/name-stubs:/usr/bin:/bin" run e2e_verify_sandbox
+  [ "$status" -ne 0 ]
+  [[ "$output" == *'holder unknown'* ]]
+  [[ "$output" != *'stale:'* ]]
+  [ -d "$E2E_SANDBOX_LOCK" ]
+  [ ! -s "$CALLS" ]
+}
+
 @test "owned lock is removed on normal completion and foreign token is preserved" {
   run e2e_verify_sandbox
   [ "$status" -eq 0 ]

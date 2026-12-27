@@ -1817,6 +1817,8 @@ SH
   source "$REPO/scripts/lib/system.sh"
   source "$WC_BIN"
   wc_library
+  _WC_PREFIX="$SCRATCH"
+  [ "$HOME" = "$SCRATCH" ]
   local sentinel_log="$SCRATCH/sentinel.log"
   export WC_TICKET_FILE="$SCRATCH/ticket"
   export WC_TICKET_CALLS="$SCRATCH/ticket-calls"
@@ -1834,6 +1836,13 @@ SH
       if [[ "${2-}" = /usr/bin/id && "${3-}" = -u ]]; then
         printf '%s\n' "${WC_STUB_UID:-0}"
         return 0
+      fi
+      if [[ "${2-}" = /bin/mv ]]; then
+        local source="${4-}" dest="${5-}"
+        case "$source" in "$SCRATCH"/*) ;; *) printf 'refused outside scratch: %s\n' "$source" >&2; return 1 ;; esac
+        case "$dest" in "$SCRATCH"/*) ;; *) printf 'refused outside scratch: %s\n' "$dest" >&2; return 1 ;; esac
+        /bin/mv "$source" "$dest"
+        return "$?"
       fi
       return 0
     fi
@@ -1863,4 +1872,35 @@ SH
   run _wc_revoke </dev/null
   [ "$status" = 0 ]
   grep -Fxq port_lookup "$sentinel_log"
+}
+
+@test "revoke moves only the scratch-prefixed plist" {
+  local WC_BIN="$REPO/bin/k3dm-web-console-sshd"
+  source "$REPO/scripts/lib/system.sh"
+  source "$WC_BIN"
+  wc_library
+  _WC_PREFIX="$SCRATCH"
+  [ "$_WC_PREFIX" = "$SCRATCH" ]
+  [ "$HOME" = "$SCRATCH" ]
+  mkdir -p "$_WC_PREFIX$_WC_LAUNCHD_DIR" "$_WC_PREFIX$_WC_CONF_DIR"
+  : > "$_WC_PREFIX$_WC_LAUNCHD_DIR/$_WC_LABEL.plist"
+  sudo() {
+    if [[ "$1" == -n && "$2" == /usr/bin/id ]]; then printf '0\n'; return 0; fi
+    if [[ "$1" == -n && "$2" == /bin/mv ]]; then
+      local source="$4" dest="$5"
+      case "$source" in "$SCRATCH"/*) ;; *) printf 'refused outside scratch: %s\n' "$source" >&2; return 1 ;; esac
+      case "$dest" in "$SCRATCH"/*) ;; *) printf 'refused outside scratch: %s\n' "$dest" >&2; return 1 ;; esac
+      /bin/mv "$source" "$dest"
+      return "$?"
+    fi
+    printf 'refused sudo command: %s\n' "$*" >&2
+    return 1
+  }
+  _wc_port_lookup() { echo '42722 test'; }
+  _wc_revoke_mark() { return 0; }
+  _wc_stop() { return 0; }
+  run _wc_revoke
+  [ "$status" -eq 0 ]
+  [ -f "$_WC_PREFIX$_WC_CONF_DIR/launchd.plist.revoked" ]
+  [ ! -e "$_WC_PREFIX$_WC_LAUNCHD_DIR/$_WC_LABEL.plist" ]
 }

@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+name=""
+if [[ "$(uname -s 2>/dev/null || true)" == Darwin ]]; then
+  name="$(scutil --get LocalHostName 2>/dev/null || true)"
+fi
+if [[ -z "$name" ]]; then
+  name="$(hostname 2>/dev/null || true)"
+fi
+name="${name%%.*}"
+if [[ -z "$name" || ! "$name" =~ ^[A-Za-z0-9_-]+$ ]]; then
+  printf '%s\n' 'k3dm-host-name: invalid or unavailable host name' >&2
+  exit 1
+fi
+printf '%s\n' "$name"

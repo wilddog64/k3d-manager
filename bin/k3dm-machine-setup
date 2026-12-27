@@ -265,13 +265,15 @@ install_smartcd() {
 }
 
 install_tools() {
-  local raw kind name
+  local raw kind name agy_path agy_version
   while IFS= read -r raw <&3 || [[ -n "$raw" ]]; do
     raw="${raw%%#*}"; raw="${raw//[$'\t\r']/}"
     [[ -n "${raw// /}" ]] || continue
     kind=formula; name="$raw"
     case "$raw" in cask:*) kind=cask; name="${raw#cask:}" ;; formula:*) name="${raw#formula:}" ;; esac
     if brew list "--${kind}" "$name" >/dev/null 2>&1 || { [[ "$raw" != *:* ]] && brew list --cask "$name" >/dev/null 2>&1; }; then report "brew:${name}" ok
+    elif [[ "$raw" == cask:antigravity-cli ]] && agy_path="$(command -v agy 2>/dev/null || true)" && [[ -n "$agy_path" && -f "$agy_path" && -x "$agy_path" ]] && agy_version="$(python3 -c 'import subprocess,sys; p=subprocess.run([sys.argv[1], "--version"], capture_output=True, text=True, timeout=10, check=True); print(p.stdout + p.stderr)' "$agy_path" 2>/dev/null)" && [[ "$agy_version" =~ [0-9]+\.[0-9]+ ]]; then
+      report "brew:${name}" 'ok (not managed by Homebrew)'
     elif [[ "$mode" == setup ]]; then
       if if [[ "$kind" == cask ]]; then log_install brew install --cask "$name"; else log_install brew install "$name"; fi; then report "brew:${name}" installed
       else record_failure "brew:${name}" 'missing (see machine-setup.log)'; fi

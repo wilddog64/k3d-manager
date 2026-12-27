@@ -68,6 +68,16 @@ _prepare_dispatch_fixture() {
   done
 }
 
+@test "remote lock token records the short host name" {
+  mkdir -p "$BATS_TEST_TMPDIR/name-stubs"
+  printf '#!/bin/sh\necho Darwin\n' > "$BATS_TEST_TMPDIR/name-stubs/uname"
+  printf '#!/bin/sh\necho m5-air\n' > "$BATS_TEST_TMPDIR/name-stubs/scutil"
+  chmod +x "$BATS_TEST_TMPDIR/name-stubs/uname" "$BATS_TEST_TMPDIR/name-stubs/scutil"
+  PATH="$BATS_TEST_TMPDIR/name-stubs:/usr/bin:/bin" run _e2e_lock_token
+  [ "$status" -eq 0 ]
+  [[ "$output" == owner=m5-air\ pid=* ]]
+}
+
 @test "e2e_remote.sh sources cleanly under set -euo pipefail" {
   run bash -c '
     set -euo pipefail

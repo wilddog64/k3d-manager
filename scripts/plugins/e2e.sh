@@ -21,6 +21,13 @@ export E2E_SERVICE_UNDER_TEST E2E_ROLLOUT_TIMEOUT E2E_VCLUSTER_READY_TIMEOUT
 export E2E_VCLUSTER_READY_INTERVAL E2E_VCLUSTER_READY_REFRESH_INTERVAL
 export E2E_RESULT_EVENT_NAMESPACE E2E_RESULT_EVENT_KEEP E2E_TIER E2E_PROJECT
 
+_e2e_host_name() {
+  local helper
+  helper="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../bin" && pwd)/k3dm-host-name"
+  if [[ -x "$helper" ]]; then "$helper" 2>/dev/null && return 0; fi
+  hostname -s
+}
+
 function _e2e_load_deps() {
   local plugin
   if ! declare -f vcluster_create >/dev/null 2>&1; then
@@ -514,7 +521,7 @@ function e2e_verify_sandbox() {
       now="$(date +%s)"
       age=$((now - $(sed -n 's/.*ts=\([0-9]*\).*/\1/p' "$lock_meta")))
       (( age < 0 )) && age=0
-      if [[ "$lock_owner" == "$(hostname -s)" ]]; then
+      if [[ "$lock_owner" == "$( _e2e_host_name )" ]]; then
         if kill -0 "$lock_pid" 2>/dev/null; then lock_state=alive; else lock_state='stale: pid not running'; fi
       else lock_state='holder unknown'; fi
       via="$(sed -n 's/.*via=\([^ ]*\).*/\1/p' "$lock_meta")"
@@ -525,7 +532,7 @@ function e2e_verify_sandbox() {
     _err "[e2e] to clear a stale lock: rm -rf '${E2E_SANDBOX_LOCK}' (remote: docs/howto/tailscale-break-glass.md)"
     return 1
   fi
-  printf 'owner=%s pid=%s ts=%s via=%s token=%s\n' "$(hostname -s)" "$$" "$(date +%s)" "$via" "$token" > "${E2E_SANDBOX_LOCK}/meta" || { rmdir "$E2E_SANDBOX_LOCK"; return 1; }
+  printf 'owner=%s pid=%s ts=%s via=%s token=%s\n' "$( _e2e_host_name )" "$$" "$(date +%s)" "$via" "$token" > "${E2E_SANDBOX_LOCK}/meta" || { rmdir "$E2E_SANDBOX_LOCK"; return 1; }
   _E2E_SANDBOX_LOCK_TOKEN="$token"
   trap '_e2e_sandbox_exit_trap' EXIT
   trap 'exit 130' INT

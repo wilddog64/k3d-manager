@@ -25,6 +25,7 @@ sys.path.insert(0, str(ROOT / "scripts" / "lib"))
 
 from hermes import prior_art  # noqa: E402
 from hermes.prior_art import RetrievalUnavailable, search  # noqa: E402
+from prior_art_client import lookup  # noqa: E402
 
 DEFAULT_REPO_URL = "https://github.com/wilddog64/k3d-manager"
 RELEASE_BRANCH = re.compile(r"\Ak3d-manager-v\d+\.\d+\.\d+\Z")
@@ -79,12 +80,46 @@ def main(argv=None):
               'make find-similar-docs Q="eso 403 on a vault path"', file=sys.stderr)
         return 0
 
+    hub_results = None
+    search_error = None
     try:
         results = search(query, k=args.k)
     except RetrievalUnavailable as exc:
-        print(f"find-similar-docs: retrieval unavailable — {exc}", file=sys.stderr)
-        print("find-similar-docs: falling back to the exact-slug glob is still correct.",
-              file=sys.stderr)
+        search_error = str(exc)
+        status, payload = lookup(query, k=args.k)
+        if status == "ok":
+            hub_results = payload
+        else:
+            print(f"find-similar-docs: retrieval unavailable — local: {search_error}; hub: {payload}",
+                  file=sys.stderr)
+            print("find-similar-docs: falling back to the exact-slug glob is still correct.",
+                  file=sys.stderr)
+            return 0
+
+    if hub_results is not None:
+        if args.as_json:
+            print(json.dumps([
+                {"score": item["score"], "path": item["path"],
+                 **({"title": item["title"]} if "title" in item else {}),
+                 "url": item.get("url") or result_url(item["path"]),
+                 **({"priority": item["priority"]} if "priority" in item else {}),
+                 **({"state": item["state"]} if "state" in item else {}),
+                 **({"corpus_indexed_at": item["corpus_indexed_at"]}
+                    if "corpus_indexed_at" in item else {})}
+                for item in hub_results], indent=2))
+            return 0
+        if not hub_results:
+            print("find-similar-docs: no indexed documents — run `make index-docs` first.")
+            return 0
+        print(f'Prior art for: "{query}"')
+        for item in hub_results:
+            print(f"  {item['score']:5.3f}  {item['path']}")
+            print(f"         {item.get('url') or result_url(item['path'])}")
+            if item.get("title"):
+                print(f"         {item['title']}")
+            if item.get("priority") is not None and item.get("state") is not None:
+                print(f"         priority={item['priority']} state={item['state']}")
+        print("\nA high score means read that file before filing, not that you must not file.")
         return 0
 
     metadata = {}
