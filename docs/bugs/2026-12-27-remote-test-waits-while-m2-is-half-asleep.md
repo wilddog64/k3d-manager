@@ -1,7 +1,7 @@
 # Bug: the M4 waits without a word when the M2 goes half asleep during a remote test job
 
 **Status:** OPEN — captured 2026-12-27 by Claude in the live check E3 of the M2 test runner
-**Priority:** P2 (Claude's proposal): the wait is far longer than approved; the way out is to wake the M2, or Ctrl-C and `LOCAL=1`
+**Priority:** P3 (Claude's proposal, first P2): it does not happen in real use. Operator, 2026-12-27: "I never use sleep until you told me to. my way to let screen sleep instead of laptop". The result was correct; the way out is to wake the M2, or Ctrl-C and `LOCAL=1`
 **Introduced by:** 41e6a481
 **Should have been caught by:** live check (it was; capture C7 only had the Wi-Fi case, since the lid of the M2 stays closed)
 **Introducing change reviewed:** yes (both)
