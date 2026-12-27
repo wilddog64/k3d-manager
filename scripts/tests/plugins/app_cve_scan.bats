@@ -403,20 +403,42 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
+_test_ledger_path() {
+  if [ -n "${TEST_LEDGER_DIR:-}" ]; then
+    _ledger_service=""
+    for _arg in "$@"; do
+      case "${_arg}" in cve-ledger-*) _ledger_service="${_arg#cve-ledger-}" ;; esac
+    done
+    if [ -z "${_ledger_service}" ]; then
+      for _arg in "$@"; do
+        if [ -f "${_arg}" ]; then
+          _ledger_name="$(jq -r '.metadata.name // ""' "${_arg}" 2>/dev/null || true)"
+          case "${_ledger_name}" in cve-ledger-*) _ledger_service="${_ledger_name#cve-ledger-}" ;; esac
+        fi
+      done
+    fi
+    [ -n "${_ledger_service}" ] || return 1
+    printf '%s/%s.json' "${TEST_LEDGER_DIR}" "${_ledger_service}"
+  else
+    printf '%s' "${TEST_LEDGER_STATE:-}"
+  fi
+}
+_ledger_state_path="$(_test_ledger_path "$@" 2>/dev/null || true)"
+
 case "$*" in
   -n\ platform-ops\ get\ configmap\ cve-ledger-*)
     [ "${TEST_LEDGER_READ_FAIL:-0}" = 0 ] || exit 1
-    if [ -n "${TEST_LEDGER_STATE:-}" ] && [ -s "${TEST_LEDGER_STATE}" ]; then cat "${TEST_LEDGER_STATE}"; exit 0; fi
+    if [ -n "${_ledger_state_path}" ] && [ -s "${_ledger_state_path}" ]; then cat "${_ledger_state_path}"; exit 0; fi
     exit 0
     ;;
   -n\ platform-ops\ create\ -f\ *k3dm-ledger.*)
-    [ -n "${TEST_LEDGER_STATE:-}" ] || exit 1
-    if [ -s "${TEST_LEDGER_STATE}" ]; then printf '%s\n' 'Error from server (AlreadyExists)' >&2; exit 1; fi
-    cp "$5" "${TEST_LEDGER_STATE}"
+    [ -n "${_ledger_state_path}" ] || exit 1
+    if [ -s "${_ledger_state_path}" ]; then printf '%s\n' 'Error from server (AlreadyExists)' >&2; exit 1; fi
+    cp "$5" "${_ledger_state_path}"
     exit 0
     ;;
   -n\ platform-ops\ replace\ -f\ *k3dm-ledger.*)
-    [ -n "${TEST_LEDGER_STATE:-}" ] || exit 1
+    [ -n "${_ledger_state_path}" ] || exit 1
     [ "${TEST_LEDGER_WRITE_FAIL:-0}" = 0 ] || { printf '%s\n' 'replacement denied' >&2; exit 1; }
     _ledger_conflicts=0
     [ -f "${TEST_LEDGER_CONFLICT_FILE:-}" ] && _ledger_conflicts="$(cat "${TEST_LEDGER_CONFLICT_FILE}")"
@@ -425,7 +447,7 @@ case "$*" in
       printf '%s\n' 'Error from server (Conflict): object modified' >&2
       exit 1
     fi
-    cp "$5" "${TEST_LEDGER_STATE}"
+    cp "$5" "${_ledger_state_path}"
     exit 0
     ;;
   "-n cicd get secret cluster-ubuntu-hostinger -o jsonpath={.data.server}")
@@ -2413,7 +2435,7 @@ SH
   event_targets="$(sed -n '/targets.json: |/{n;p;}' "$EVENT_CREATED_FILE")"
   [ "$(printf '%s' "$event_targets" | jq -r '.[].id')" = CVE-B ]
   [ "$(printf '%s' "$event_targets" | jq 'length')" -eq 1 ]
-  export TEST_REPORT_READ_FAIL_AT=4 TEST_REPORT_READ_COUNT_FILE="$BATS_TEST_TMPDIR/report-read-count"
+  export TEST_REPORT_READ_FAIL_AT=5 TEST_REPORT_READ_COUNT_FILE="$BATS_TEST_TMPDIR/report-read-count"
   rm -f "$TEST_REPORT_READ_COUNT_FILE"
   run /bin/sh "$TEST_SCAN_SCRIPT"
   [ "$status" -eq 0 ]
@@ -2473,11 +2495,12 @@ _ledger_harness() {
   export LEDGER_OTHER_WRITER="$BATS_TEST_TMPDIR/other-writer.jq"
   LEDGER_FUNCTIONS="$(_ledger_function_fixture)"
   : >"$LEDGER_CALLS"
+  rm -f "$LEDGER_OTHER_WRITER"
   LEDGER_STUBS='. "$LEDGER_FUNCTIONS"; APP_ARGOCD_NAME_PREFIX=ubuntu-hostinger
     _hub_kubectl() {
       case "$*" in
-        *" get configmap cve-ledger-shopping-cart-basket "*) [ "$LEDGER_READ_RC" = 0 ] || return 1; cat "$TEST_LEDGER_STATE" ;;
-        *" create -f "*) echo create >>"$LEDGER_CALLS" ;;
+        *" get configmap cve-ledger-shopping-cart-basket "*) [ "$LEDGER_READ_RC" = 0 ] || return 1; [ -s "$TEST_LEDGER_STATE" ] && cat "$TEST_LEDGER_STATE" || : ;;
+        *" create -f "*) echo create >>"$LEDGER_CALLS"; if [ "${LEDGER_ALLOW_CREATE:-0}" = 1 ]; then jq '.metadata.resourceVersion="7"' "$5" >"$TEST_LEDGER_STATE"; else return 1; fi ;;
         *" replace -f "*)
           echo replace >>"$LEDGER_CALLS"
           if [ -f "$LEDGER_OTHER_WRITER" ]; then
@@ -2503,11 +2526,189 @@ _ledger_observe() {
 }
 _ledger_writes() { grep -c . "$LEDGER_CALLS" || true; }
 _ledger_row() { jq -r --arg id "$1" --arg key "$2" '.data["reintroduced.json"]|fromjson|.[$id][$key]//"none"' "$TEST_LEDGER_STATE"; }
+_timeline_observe() {
+  run /bin/sh -c 'eval "$LEDGER_STUBS"; APP_ARGOCD_NAME_PREFIX=ubuntu-hostinger; _ledger_observe_timeline shopping-cart-basket "$LEDGER_SNAPSHOT" "$1" "$2"' _ "$1" "${2:-}"
+  [ "$status" -eq 0 ]
+}
+_timeline_value() { jq -r --arg id "$1" --arg key "$2" '.data["timeline.json"]|fromjson|.cves[$id][$key]//""' "$TEST_LEDGER_STATE"; }
 _ledger_register_with() {
   local register filter
   filter='{"CVE-A":({cluster:"ubuntu-hostinger",fixed_by:"fix-event",verified_digest:$d,verified_at:"2026-12-20T00:00:00Z"} | '"$1"')}'
   register="$(jq -cn --arg d "$(_ledger_digest a)" "$filter")"
   _ledger_cm_fixture "$register"
+}
+
+@test "timeline: first sight uses report time and the previous report, with on-or-before control" {
+  _ledger_harness; _ledger_cm_fixture '{}'
+  jq '.data["timeline.json"] = ({last_report_at:"2026-12-20T00:00:00Z",cves:{}}|tojson)' "$TEST_LEDGER_STATE" >"$TEST_LEDGER_STATE.next" && mv "$TEST_LEDGER_STATE.next" "$TEST_LEDGER_STATE"
+  _ledger_snapshot b 2026-12-21T04:00:00Z CVE-A >"$LEDGER_SNAPSHOT"
+  _timeline_observe 1
+  [ "$(jq -r '.data["timeline.json"]|fromjson|.last_report_at' "$TEST_LEDGER_STATE")" = 2026-12-21T04:00:00Z ]
+  [ "$(_timeline_value CVE-A fix_first_seen) $(_timeline_value CVE-A last_scan_without_fix) $(_timeline_value CVE-A last_seen_at)" = "2026-12-21T04:00:00Z 2026-12-20T00:00:00Z 2026-12-21T04:00:00Z" ]
+  _ledger_cm_fixture '{}'
+  _ledger_snapshot b 2026-12-21T04:00:00Z CVE-A >"$LEDGER_SNAPSHOT"
+  _timeline_observe 1
+  [ "$(_timeline_value CVE-A last_scan_without_fix)" = "" ]
+}
+
+@test "timeline: first-seen stays across a digest change and a repeated report is a no-op" {
+  _ledger_harness; _ledger_cm_fixture '{}'
+  _ledger_snapshot a 2026-12-21T00:00:00Z CVE-A >"$LEDGER_SNAPSHOT"; _timeline_observe 1
+  _ledger_snapshot b 2026-12-22T00:00:00Z CVE-A >"$LEDGER_SNAPSHOT"; _timeline_observe 1
+  [ "$(_timeline_value CVE-A fix_first_seen) $(_timeline_value CVE-A last_seen_at)" = "2026-12-21T00:00:00Z 2026-12-22T00:00:00Z" ]
+  : >"$LEDGER_CALLS"
+  _timeline_observe 1
+  [ "$(_ledger_writes)" -eq 0 ]
+  jq '.data["register.json"]=({"CVE-A":{cluster:"ubuntu-hostinger",verified_at:"2026-12-21T12:00:00Z"}}|tojson) | .data["reintroduced.json"]=({"CVE-A":{cluster:"ubuntu-hostinger",state:"reintroduced",detected_at:"2026-12-22T09:00:00Z"}}|tojson)' "$TEST_LEDGER_STATE" >"$TEST_LEDGER_STATE.next" && mv "$TEST_LEDGER_STATE.next" "$TEST_LEDGER_STATE"
+  _timeline_observe 1
+  [ "$(_ledger_writes)" -eq 0 ]
+  [ "$(_timeline_value CVE-A cycle)" = 1 ]
+}
+
+@test "timeline: one confirmed return starts one cycle; drift and continuous presence do not" {
+  _ledger_harness; _ledger_cm_fixture '{}'
+  _ledger_snapshot a 2026-12-21T00:00:00Z CVE-A >"$LEDGER_SNAPSHOT"; _timeline_observe 1
+  _ledger_snapshot a 2026-12-22T00:00:00Z CVE-A >"$LEDGER_SNAPSHOT"; _timeline_observe 1
+  jq '.data["register.json"]=( {"CVE-A":{cluster:"ubuntu-hostinger",verified_at:"2026-12-23T00:00:00Z"}}|tojson) | .data["reintroduced.json"]=( {"CVE-A":{cluster:"ubuntu-hostinger",state:"reintroduced",detected_at:"2026-12-25T09:00:00Z"}}|tojson)' "$TEST_LEDGER_STATE" >"$TEST_LEDGER_STATE.next" && mv "$TEST_LEDGER_STATE.next" "$TEST_LEDGER_STATE"
+  _ledger_snapshot b 2026-12-25T00:00:00Z CVE-A >"$LEDGER_SNAPSHOT"; _timeline_observe 1
+  [ "$(_timeline_value CVE-A cycle) $(_timeline_value CVE-A fix_first_seen) $(_timeline_value CVE-A last_scan_without_fix)" = "2 2026-12-25T00:00:00Z " ]
+  _ledger_snapshot b 2026-12-26T00:00:00Z CVE-A >"$LEDGER_SNAPSHOT"; _timeline_observe 1
+  _ledger_snapshot b 2026-12-27T00:00:00Z CVE-A >"$LEDGER_SNAPSHOT"; _timeline_observe 1
+  [ "$(_timeline_value CVE-A cycle) $(_timeline_value CVE-A fix_first_seen)" = "2 2026-12-25T00:00:00Z" ]
+  jq '.data["timeline.json"]=( {last_report_at:"2026-12-27T00:00:00Z",cves:{"CVE-A":{cluster:"ubuntu-hostinger",published:"",fix_first_seen:"2026-12-26T00:00:00Z",last_scan_without_fix:"2026-12-25T00:00:00Z",last_seen_at:"2026-12-26T00:00:00Z",cycle:1}}}|tojson) | .data["reintroduced.json"]=( {"CVE-A":{cluster:"ubuntu-hostinger",state:"drift",detected_at:"2026-12-26T12:00:00Z"}}|tojson)' "$TEST_LEDGER_STATE" >"$TEST_LEDGER_STATE.next" && mv "$TEST_LEDGER_STATE.next" "$TEST_LEDGER_STATE"
+  _ledger_snapshot b 2026-12-28T00:00:00Z CVE-A >"$LEDGER_SNAPSHOT"; _timeline_observe 1
+  [ "$(_timeline_value CVE-A cycle) $(_timeline_value CVE-A fix_first_seen)" = "1 2026-12-26T00:00:00Z" ]
+  jq '.data["register.json"]=({"CVE-A":{cluster:"ubuntu-hostinger",verified_at:"2026-12-27T00:00:00Z"}}|tojson) | .data["reintroduced.json"]=({"CVE-A":{cluster:"ubuntu-hostinger",state:"reintroduced",detected_at:"2026-12-26T12:00:00Z"}}|tojson)' "$TEST_LEDGER_STATE" >"$TEST_LEDGER_STATE.next" && mv "$TEST_LEDGER_STATE.next" "$TEST_LEDGER_STATE"
+  _ledger_snapshot b 2026-12-29T00:00:00Z CVE-A >"$LEDGER_SNAPSHOT"; _timeline_observe 1
+  [ "$(_timeline_value CVE-A cycle) $(_timeline_value CVE-A last_seen_at)" = "1 2026-12-29T00:00:00Z" ]
+}
+
+@test "timeline: failed, malformed, repeated and ambiguous reads change nothing; absent ledger is created" {
+  _ledger_harness; _ledger_cm_fixture '{}'
+  _ledger_snapshot a 2026-12-21T00:00:00Z CVE-A >"$LEDGER_SNAPSHOT"; _timeline_observe 1
+  before="$(jq -c '.data["timeline.json"]' "$TEST_LEDGER_STATE")"
+  jq '.report|=del(.vulnerabilities) | .report.updateTimestamp="2026-12-22T00:00:00Z"' "$LEDGER_SNAPSHOT" >"$LEDGER_SNAPSHOT.next" && mv "$LEDGER_SNAPSHOT.next" "$LEDGER_SNAPSHOT"; _timeline_observe 1
+  [ "$(jq -c '.data["timeline.json"]' "$TEST_LEDGER_STATE")" = "$before" ]
+  _ledger_snapshot a invalid CVE-A >"$LEDGER_SNAPSHOT"; _timeline_observe 1
+  _ledger_snapshot a 2026-12-22T00:00:00Z CVE-A >"$LEDGER_SNAPSHOT"; _timeline_observe 2
+  [ "$(jq -c '.data["timeline.json"]' "$TEST_LEDGER_STATE")" = "$before" ]
+  : >"$LEDGER_CALLS"
+  export LEDGER_ALLOW_CREATE=1
+  LEDGER_READ_RC=1; _timeline_observe 1 "$BATS_TEST_TMPDIR/timeline-out.json"
+  [ "$(jq -c '.data["timeline.json"]' "$TEST_LEDGER_STATE")" = "$before" ]
+  [ "$(_ledger_writes)" -eq 0 ]
+  [ ! -e "$BATS_TEST_TMPDIR/timeline-out.json" ]
+  LEDGER_READ_RC=0
+  rm -f "$TEST_LEDGER_STATE"
+  _timeline_observe 1
+  unset LEDGER_ALLOW_CREATE
+  jq -e '.data["timeline.json"]|fromjson|.cves|has("CVE-A")' "$TEST_LEDGER_STATE" >/dev/null
+}
+
+@test "timeline: hostile ids are dropped and published dates normalize then fill" {
+  _ledger_harness; _ledger_cm_fixture '{}'
+  jq -cn '{report:{updateTimestamp:"2026-12-21T00:00:00Z",vulnerabilities:[{severity:"HIGH",fixedVersion:"1",vulnerabilityID:"bad/id",publishedDate:"2026-01-01T00:00:00Z"},{severity:"HIGH",fixedVersion:"1",vulnerabilityID:"CVE-A",publishedDate:"2026-01-02T03:04:05.123+00:00"},{severity:"CRITICAL",fixedVersion:"2",vulnerabilityID:"CVE-A",publishedDate:"2026-01-02T03:04:06Z"}]}}' >"$LEDGER_SNAPSHOT"
+  _timeline_observe 1
+  [ "$(jq -r '.data["timeline.json"]|fromjson|.cves|keys|join(",")' "$TEST_LEDGER_STATE")" = CVE-A ]
+  [ "$(_timeline_value CVE-A published)" = 2026-01-02T03:04:05Z ]
+  jq '.report.updateTimestamp="2026-12-22T00:00:00Z" | .report.vulnerabilities[1].publishedDate="" | .report.vulnerabilities=[.report.vulnerabilities[1]]' "$LEDGER_SNAPSHOT" >"$LEDGER_SNAPSHOT.next" && mv "$LEDGER_SNAPSHOT.next" "$LEDGER_SNAPSHOT"
+  _timeline_observe 1
+  [ "$(_timeline_value CVE-A published)" = 2026-01-02T03:04:05Z ]
+  _ledger_snapshot b 2026-12-23T00:00:00Z CVE-B >"$LEDGER_SNAPSHOT"
+  jq '.report.vulnerabilities[0].publishedDate="01/02/2026"' "$LEDGER_SNAPSHOT" >"$LEDGER_SNAPSHOT.next" && mv "$LEDGER_SNAPSHOT.next" "$LEDGER_SNAPSHOT"
+  _timeline_observe 1
+  jq -e '.data["timeline.json"]|fromjson|.cves["CVE-B"].published == ""' "$TEST_LEDGER_STATE" >/dev/null
+  jq '.report.updateTimestamp="2026-12-24T00:00:00Z" | .report.vulnerabilities[0].publishedDate="2026-01-05T00:00:00Z"' "$LEDGER_SNAPSHOT" >"$LEDGER_SNAPSHOT.next" && mv "$LEDGER_SNAPSHOT.next" "$LEDGER_SNAPSHOT"
+  _timeline_observe 1
+  [ "$(_timeline_value CVE-B published) $(_timeline_value CVE-B fix_first_seen)" = "2026-01-05T00:00:00Z 2026-12-23T00:00:00Z" ]
+}
+
+@test "timeline: over 500 entries evicts oldest unlisted first and preserves listed ids" {
+  _ledger_harness; _ledger_cm_fixture '{}'
+  jq -n '{cves:({"CVE-LIST":{cluster:"ubuntu-hostinger",fix_first_seen:"2020-01-01T00:00:00Z",last_scan_without_fix:"",last_seen_at:"2020-01-01T00:00:00Z",published:"",cycle:1}} + (reduce range(0;499) as $i ({}; .["CVE-OLD-\($i)"]={cluster:"ubuntu-hostinger",fix_first_seen:"2021-01-01T00:00:00Z",last_scan_without_fix:"",last_seen_at:"2021-01-01T00:00:00Z",published:"",cycle:1})) | .["CVE-OLD-300"].last_seen_at="2020-06-01T00:00:00Z"),last_report_at:"2026-12-20T00:00:00Z"}' | jq -c '{last_report_at:.last_report_at,cves:.cves}' | jq -Rs '{apiVersion:"v1",kind:"ConfigMap",metadata:{name:"cve-ledger-shopping-cart-basket",namespace:"platform-ops",resourceVersion:"7"},data:{"register.json":"{}","reintroduced.json":"{}","timeline.json":.}}' >"$TEST_LEDGER_STATE"
+  cp "$TEST_LEDGER_STATE" "$TEST_LEDGER_STATE.full"
+  _ledger_snapshot b 2026-12-21T00:00:00Z CVE-LIST >"$LEDGER_SNAPSHOT"; _timeline_observe 1
+  jq -e '.data["timeline.json"]|fromjson|.cves|length==500 and has("CVE-OLD-300")' "$TEST_LEDGER_STATE" >/dev/null
+  mv "$TEST_LEDGER_STATE.full" "$TEST_LEDGER_STATE"
+  _ledger_snapshot b 2026-12-21T00:00:00Z CVE-LIST CVE-NEW >"$LEDGER_SNAPSHOT"; _timeline_observe 1
+  [ "$(jq -r '.data["timeline.json"]|fromjson|.cves|length' "$TEST_LEDGER_STATE")" -eq 500 ]
+  jq -e '.data["timeline.json"]|fromjson|.cves|has("CVE-LIST") and has("CVE-NEW") and has("CVE-OLD-0") and (has("CVE-OLD-300")|not)' "$TEST_LEDGER_STATE" >/dev/null
+}
+
+@test "timeline: absence starts a cycle with QC7 upper bound, except open drift" {
+  _ledger_harness; _ledger_cm_fixture '{}'
+  jq -n '{last_report_at:"2026-12-20T00:00:00Z",cves:{"CVE-A":{cluster:"ubuntu-hostinger",published:"",fix_first_seen:"2026-12-19T00:00:00Z",last_scan_without_fix:"",last_seen_at:"2026-12-19T00:00:00Z",cycle:1}}}' | jq -c '{apiVersion:"v1",kind:"ConfigMap",metadata:{name:"cve-ledger-shopping-cart-basket",namespace:"platform-ops",resourceVersion:"7"},data:{"register.json":"{}","reintroduced.json":"{}","timeline.json":(tojson)}}' >"$TEST_LEDGER_STATE"
+  _ledger_snapshot b 2026-12-21T00:00:00Z CVE-A >"$LEDGER_SNAPSHOT"; _timeline_observe 1
+  [ "$(_timeline_value CVE-A cycle) $(_timeline_value CVE-A last_scan_without_fix)" = "2 2026-12-20T00:00:00Z" ]
+  jq '.data["timeline.json"]=( {last_report_at:"2026-12-22T00:00:00Z",cves:{"CVE-A":{cluster:"ubuntu-hostinger",published:"",fix_first_seen:"2026-12-19T00:00:00Z",last_scan_without_fix:"",last_seen_at:"2026-12-19T00:00:00Z",cycle:1}}}|tojson) | .data["reintroduced.json"]=( {"CVE-A":{cluster:"ubuntu-hostinger",state:"drift",detected_at:"2026-12-21T00:00:00Z"}}|tojson) | .data["register.json"]=( {"CVE-A":{cluster:"ubuntu-hostinger",verified_at:"2026-12-20T00:00:00Z"}}|tojson)' "$TEST_LEDGER_STATE" >"$TEST_LEDGER_STATE.next" && mv "$TEST_LEDGER_STATE.next" "$TEST_LEDGER_STATE"
+  _ledger_snapshot b 2026-12-23T00:00:00Z CVE-A >"$LEDGER_SNAPSHOT"; _timeline_observe 1
+  [ "$(_timeline_value CVE-A cycle)" = 1 ]
+  jq '.data["register.json"]="{}" | .data["timeline.json"] |= (fromjson | .last_report_at="2026-12-24T00:00:00Z" | tojson)' "$TEST_LEDGER_STATE" >"$TEST_LEDGER_STATE.next" && mv "$TEST_LEDGER_STATE.next" "$TEST_LEDGER_STATE"
+  _ledger_snapshot b 2026-12-25T00:00:00Z CVE-A >"$LEDGER_SNAPSHOT"; _timeline_observe 1
+  [ "$(_timeline_value CVE-A cycle) $(_timeline_value CVE-A last_seen_at)" = "1 2026-12-25T00:00:00Z" ]
+}
+
+@test "timeline: a report without fixable CVEs still advances the report time" {
+  _ledger_harness; _ledger_cm_fixture '{}'
+  _ledger_snapshot b 2026-12-21T00:00:00Z CVE-A >"$LEDGER_SNAPSHOT"; _timeline_observe 1
+  _ledger_snapshot b 2026-12-22T00:00:00Z >"$LEDGER_SNAPSHOT"; _timeline_observe 1
+  [ "$(jq -r '.data["timeline.json"]|fromjson|.last_report_at' "$TEST_LEDGER_STATE")" = 2026-12-22T00:00:00Z ]
+  [ "$(jq -r '.data["timeline.json"]|fromjson|.cves["CVE-A"].last_seen_at' "$TEST_LEDGER_STATE")" = 2026-12-21T00:00:00Z ]
+}
+
+@test "timeline: repeated report hands over its snapshot entries only" {
+  _ledger_harness; _ledger_cm_fixture '{}'
+  _ledger_snapshot a 2026-12-21T00:00:00Z CVE-A CVE-B >"$LEDGER_SNAPSHOT"
+  _timeline_observe 1 "$BATS_TEST_TMPDIR/timeline-out.json"
+  [ "$(jq -r 'keys|join(",")' "$BATS_TEST_TMPDIR/timeline-out.json")" = "CVE-A,CVE-B" ]
+  : >"$LEDGER_CALLS"
+  _timeline_observe 1 "$BATS_TEST_TMPDIR/timeline-out.json"
+  [ "$(_ledger_writes)" -eq 0 ]
+  _ledger_snapshot b 2026-12-22T00:00:00Z CVE-B >"$LEDGER_SNAPSHOT"
+  _timeline_observe 1 "$BATS_TEST_TMPDIR/timeline-out.json"
+  [ "$(jq -r 'keys|join(",")' "$BATS_TEST_TMPDIR/timeline-out.json")" = CVE-B ]
+  jq '.data["timeline.json"] |= (fromjson | .cves["CVE-X"]=(.cves["CVE-B"] + {cluster:"other-cluster"}) | .cves["CVE-Y"]="bad" | tojson)' "$TEST_LEDGER_STATE" >"$TEST_LEDGER_STATE.next" && mv "$TEST_LEDGER_STATE.next" "$TEST_LEDGER_STATE"
+  _timeline_observe 1 "$BATS_TEST_TMPDIR/timeline-out.json"
+  [ "$(jq -r 'keys|join(",")' "$BATS_TEST_TMPDIR/timeline-out.json")" = CVE-B ]
+  rm -f "$BATS_TEST_TMPDIR/timeline-out.json"
+  _timeline_observe 2 "$BATS_TEST_TMPDIR/timeline-out.json"
+  [ ! -e "$BATS_TEST_TMPDIR/timeline-out.json" ]
+}
+
+@test "timeline: a write conflict re-decides against the other scanner's newer report" {
+  _ledger_harness; _ledger_cm_fixture '{}'
+  _ledger_snapshot a 2026-12-21T00:00:00Z CVE-A >"$LEDGER_SNAPSHOT"
+  cat >"$LEDGER_OTHER_WRITER" <<'JQ'
+.metadata.resourceVersion="8" | .data["timeline.json"] = ({last_report_at:"2026-12-22T00:00:00Z",cves:{"CVE-B":{cluster:"ubuntu-hostinger",published:"",fix_first_seen:"2026-12-22T00:00:00Z",last_scan_without_fix:"2026-12-21T00:00:00Z",last_seen_at:"2026-12-22T00:00:00Z",cycle:1}}}|tojson)
+JQ
+  _timeline_observe 1 "$BATS_TEST_TMPDIR/timeline-out.json"
+  [ "$(jq -r '.data["timeline.json"]|fromjson|.last_report_at' "$TEST_LEDGER_STATE")" = 2026-12-22T00:00:00Z ]
+  [ "$(jq -r '.data["timeline.json"]|fromjson|.cves|keys|join(",")' "$TEST_LEDGER_STATE")" = CVE-B ]
+  [ "$(jq -c . "$BATS_TEST_TMPDIR/timeline-out.json")" = '{}' ]
+  printf '%s\n' '.metadata.resourceVersion="20" | .data["register.json"]="{\"CVE-Z\":{}}"' >"$LEDGER_OTHER_WRITER"
+  _ledger_snapshot a 2026-12-23T00:00:00Z CVE-A >"$LEDGER_SNAPSHOT"; _timeline_observe 1
+  [ "$(jq -r '.data["register.json"]' "$TEST_LEDGER_STATE")" = '{"CVE-Z":{}}' ]
+  [ "$(_timeline_value CVE-A fix_first_seen)" = 2026-12-23T00:00:00Z ]
+}
+
+@test "timeline: a broken timeline is kept and logged; a broken entry, register or return key counts as none" {
+  _ledger_harness
+  _ledger_snapshot a 2026-12-21T00:00:00Z CVE-A >"$LEDGER_SNAPSHOT"
+  local broken
+  for broken in 'not json' '[]'; do
+    _ledger_cm_fixture '{}'
+    jq --arg broken "$broken" '.data["timeline.json"]=$broken' "$TEST_LEDGER_STATE" >"$TEST_LEDGER_STATE.next" && mv "$TEST_LEDGER_STATE.next" "$TEST_LEDGER_STATE"
+    _timeline_observe 1
+    [ "$(jq -r '.data["timeline.json"]' "$TEST_LEDGER_STATE")" = "$broken" ]
+    [[ "$output" == *'timeline write failed'* ]] || false
+  done
+  for broken in 'not json' '[]' '{"CVE-A":"bad"}'; do
+    _ledger_cm_fixture '{}'
+    jq --arg broken "$broken" '.data["register.json"]=$broken | .data["reintroduced.json"]=$broken | .data["timeline.json"]="{\"cves\":{\"CVE-A\":\"bad\",\"CVE-B\":\"bad\"}}"' "$TEST_LEDGER_STATE" >"$TEST_LEDGER_STATE.next" && mv "$TEST_LEDGER_STATE.next" "$TEST_LEDGER_STATE"
+    _timeline_observe 1
+    [ "$(_timeline_value CVE-A fix_first_seen) $(_timeline_value CVE-A cycle)" = "2026-12-21T00:00:00Z 1" ]
+    [ "$(jq -r '.data["reintroduced.json"]' "$TEST_LEDGER_STATE")" = "$broken" ]
+  done
 }
 
 @test "ledger observe: a registered CVE listed in a later report of a different digest is recorded reintroduced" {
@@ -2605,7 +2806,7 @@ _ledger_register_with() {
   jq -c '{items:[.,.]}' "$LEDGER_SNAPSHOT" >"$LEDGER_REPORT_LIST"
   run /bin/sh -c 'eval "$LEDGER_STUBS"; _ledger_observe_service shopping-cart-basket ghcr.io/wilddog64/shopping-cart-basket shopping-cart-apps basket-report'
   [ "$status" -eq 0 ]
-  [ "$(_ledger_writes)" -eq 1 ]
+  [ "$(_ledger_writes)" -eq 2 ]
   [ "$(_ledger_row CVE-A state)" = reintroduced ]
 }
 
@@ -2778,23 +2979,45 @@ JQ
 }
 
 @test "app-cve-scan: a clean service is still observed and a ledger error never changes the exit status" {
-  export APP_SERVICES="shopping-cart-basket shopping-cart-frontend" TEST_NO_CANDIDATE=1 TEST_LEDGER_STATE="$BATS_TEST_TMPDIR/ledger-state.json"
+  export APP_SERVICES="shopping-cart-basket shopping-cart-frontend" TEST_NO_CANDIDATE=1 TEST_LEDGER_DIR="$BATS_TEST_TMPDIR/ledgers"
+  mkdir -p "$TEST_LEDGER_DIR"
   _make_report_fixture '[{"severity":"HIGH","vulnerabilityID":"CVE-A","fixedVersion":"1"}]' sha-old sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
   TEST_REPORT_JSON="$(jq '.items[0].report.updateTimestamp="2026-12-21T00:00:00Z" | .items += [{metadata:{namespace:"shopping-cart-apps",name:"frontend-report"},report:{artifact:{repository:"ghcr.io/wilddog64/shopping-cart-frontend",tag:"sha-old",digest:"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"},updateTimestamp:"2026-12-21T00:00:00Z",vulnerabilities:[]}}]' <<<"$TEST_REPORT_JSON")"
   export TEST_REPORT_JSON
-  _ledger_cm_fixture '{"CVE-A":{"cluster":"ubuntu-hostinger","fixed_by":"fix-event","verified_digest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","verified_at":"2026-12-20T00:00:00Z"}}'
   run /bin/sh "$TEST_SCAN_SCRIPT"
   [ "$status" -eq 0 ]
   [[ "$output" == *'shopping-cart-frontend: deployed image'* ]] || false
-  jq -e '.data["reintroduced.json"]|fromjson|has("CVE-A")' "$TEST_LEDGER_STATE" >/dev/null
-  _ledger_cm_fixture '{"CVE-A":{"cluster":"ubuntu-hostinger","fixed_by":"fix-event","verified_digest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","verified_at":"2026-12-20T00:00:00Z"}}'
+  jq -e '.data["timeline.json"]|fromjson|.last_report_at == "2026-12-21T00:00:00Z" and (.cves|has("CVE-A"))' "$TEST_LEDGER_DIR/shopping-cart-basket.json" >/dev/null
+  jq -e '.data["timeline.json"]|fromjson|.last_report_at == "2026-12-21T00:00:00Z" and (.cves|length==0)' "$TEST_LEDGER_DIR/shopping-cart-frontend.json" >/dev/null
+  jq -e '.data|has("register.json")|not' "$TEST_LEDGER_DIR/shopping-cart-basket.json" >/dev/null
+  rm -f "$TEST_LEDGER_DIR"/*.json
   export TEST_LEDGER_WRITE_FAIL=1
   run /bin/sh "$TEST_SCAN_SCRIPT"
   [ "$status" -eq 0 ]
   [[ "$output" == *'shopping-cart-frontend: deployed image'* ]] || false
-  [[ "$output" == *'observation write failed'* ]] || false
+  [[ "$output" == *'timeline write failed'* ]] || false
   run grep -q 'get configmap cve-ledger-shopping-cart-frontend' "$KUBECTL_LOG"
   [ "$status" -eq 0 ]
+}
+
+@test "app-cve-scan: a return and the timeline are both recorded, and a ledger that cannot be written never blocks a promotion" {
+  export APP_SERVICES=shopping-cart-basket GH_TOKEN=test-token TEST_SHA_TAG=sha-new TEST_TRIVY_HEADER=V3 TEST_TRIVY_OUTPUT=''
+  export EVENT_CREATED_FILE="$BATS_TEST_TMPDIR/event-created.yaml" TEST_LEDGER_STATE="$BATS_TEST_TMPDIR/ledger-state.json" TEST_LEDGER_WRITE_FAIL=1
+  export TEST_LATEST_DIGEST="sha256:feedbeeffeedbeeffeedbeeffeedbeeffeedbeeffeedbeeffeedbeeffeedbeef"
+  _make_report_fixture '[{"severity":"HIGH","vulnerabilityID":"CVE-A","fixedVersion":"1"}]' sha-old sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  TEST_REPORT_JSON="$(jq '.items[0].report.updateTimestamp="2026-12-21T00:00:00Z"' <<<"$TEST_REPORT_JSON")"
+  export TEST_REPORT_JSON
+  _ledger_cm_fixture '{"CVE-A":{"cluster":"ubuntu-hostinger","fixed_by":"fix-event","verified_digest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","verified_at":"2026-12-20T00:00:00Z"}}'
+  run /bin/sh "$TEST_SCAN_SCRIPT"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *'timeline write failed'* ]] || false
+  [[ "$output" == *'observation write failed'* ]] || false
+  grep -q '"id":"CVE-A"' "$EVENT_CREATED_FILE"
+  _assert_pinned shopping-cart-basket "$TEST_LATEST_DIGEST"
+  export TEST_LEDGER_WRITE_FAIL=0
+  run /bin/sh "$TEST_SCAN_SCRIPT"
+  [ "$status" -eq 0 ]
+  jq -e '(.data["reintroduced.json"]|fromjson|has("CVE-A")) and (.data["timeline.json"]|fromjson|.cves|has("CVE-A"))' "$TEST_LEDGER_STATE" >/dev/null
 }
 
 @test "app-cve-scan: one report read per service feeds digest and ids" {
@@ -2813,6 +3036,6 @@ JQ
   : >"$KUBECTL_LOG"
   run /bin/sh "$TEST_SCAN_SCRIPT"
   [ "$status" -eq 0 ]
-  [ "$(grep -c 'get vulnerabilityreport.aquasecurity.github.io basket-report' "$KUBECTL_LOG")" -eq "$((baseline_gets + 1))" ]
-  [ "$(grep -c 'get vulnerabilityreports.aquasecurity.github.io -A -o json' "$KUBECTL_LOG")" -eq "$((baseline_lists + 1))" ]
+  [ "$(grep -c 'get vulnerabilityreport.aquasecurity.github.io basket-report' "$KUBECTL_LOG")" -eq "${baseline_gets}" ]
+  [ "$(grep -c 'get vulnerabilityreports.aquasecurity.github.io -A -o json' "$KUBECTL_LOG")" -eq "${baseline_lists}" ]
 }
