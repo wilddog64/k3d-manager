@@ -45,6 +45,13 @@ if args[0] == "version":
 if args[0] == "image":
     print(plan.get("id", "sha256:" + "a" * 64))
     sys.exit(0)
+if args[:2] == ["container", "inspect"]:
+    with open(home / "log") as f:
+        count = sum(1 for line in f if json.loads(line)[1][:2] == ["container", "inspect"])
+    delays = plan.get("inspect_delays", [])
+    delay = delays[min(count - 1, len(delays) - 1)] if delays else plan.get("inspect_sleep", 0)
+    time.sleep(delay)
+    sys.exit(plan.get("inspect_rc", 0))
 if args[0] == "ps":
     time.sleep(plan.get("ps_sleep", 0))
     log("ps ends")
@@ -264,6 +271,53 @@ def test_sealed(host):
     assert re.fullmatch(r"k3dm-rt-[0-9a-f]{16}", host.job_name())
     names, home = json.loads((host.tools / "environment").read_text())
     assert set(names) - {"__CF_USER_TEXT_ENCODING", "LC_CTYPE"} == {"HOME", "PATH"} and home == str(host.home)
+
+
+def test_docker_stops_answering_during_job(host):
+    host.plan(sleep=60, inspect_sleep=60)
+    result = host.run(timeout=1, health_interval=0.02, health_timeout=0.15)
+    assert result.short() == (70, "error", "70", "docker_failed")
+    notices = [line for line in result.lines if line == "remote-test: the M2 does not answer for this job, waiting"]
+    assert len(notices) == 1
+    assert len(host.calls("container")) == 3
+    assert host.containers() == []
+    host.assert_clean()
+
+
+def test_one_slow_inspect_then_good_answers_passes(host):
+    host.plan(sleep=0.6, inspect_delays=[0.25, 0, 0])
+    result = host.run(health_interval=0.02, health_timeout=0.15)
+    assert result.short() == (0, "passed", "0", "ok")
+    assert result.lines.count("remote-test: the M2 does not answer for this job, waiting") == 1
+    assert len(host.calls("container")) >= 2
+
+
+def test_misses_reset_after_good_inspect(host):
+    host.plan(sleep=1.5, inspect_delays=[0.25, 0.25, 0, 0.25, 0.25, 0])
+    result = host.run(health_interval=0.02, health_timeout=0.15)
+    assert result.short() == (0, "passed", "0", "ok")
+    assert result.lines.count("remote-test: the M2 does not answer for this job, waiting") == 2, host.calls("container")
+
+
+def test_inspect_error_is_an_answer(host):
+    host.plan(sleep=1.5, inspect_rc=1)
+    result = host.run(health_interval=0.02, health_timeout=2)
+    assert result.short() == (0, "passed", "0", "ok")
+    assert len(host.calls("container")) >= 4
+    assert "remote-test: the M2 does not answer for this job, waiting" not in result.lines
+
+
+def test_stop_switch_ends_while_inspect_is_missing(host):
+    host.plan(sleep=60, inspect_sleep=60)
+    process = host.start(health_interval=0.02, health_timeout=0.4)
+    process.stdin.close()
+    host.wait_for(lambda: host.calls("container"))
+    (host.state / "stop").touch()
+    began = time.monotonic()
+    result = finish(process, seconds=3)
+    assert time.monotonic() - began < 0.6
+    assert result.short() == (70, "error", "70", "stopped")
+    assert host.containers() == []
 
 
 def test_client_command_is_ignored(host, tmp_path):

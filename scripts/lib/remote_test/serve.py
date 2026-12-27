@@ -30,6 +30,8 @@ class Config:
     stdout_fd: int = 1
     stderr_fd: int = 2
     timeout: float = MAX_TIME
+    health_interval: float = 10
+    health_timeout: float = 5
     max_input: int = MAX_INPUT
     max_output: int = MAX_OUTPUT
     min_free: int = MIN_FREE
@@ -213,11 +215,28 @@ class _Job:
             self.causes.add("stopped")
 
     def _wait(self):
+        next_health_check = self.started + self.config.health_interval
+        misses = 0
         while self.process.poll() is None and not self.causes:
             if self.interrupted.is_set() or (self.base / "stop").exists():
                 self.causes.add("stopped")
             elif time.monotonic() - self.started >= self.config.timeout:
                 self.causes.add("timeout")
+            elif time.monotonic() >= next_health_check:
+                try:
+                    _tool(self.config, [self.config.docker, "container", "inspect", "--format",
+                                        "{{.State.Status}}", self.name], self.config.health_timeout)
+                except (OSError, subprocess.TimeoutExpired):
+                    misses += 1
+                    if misses == 1:
+                        _write_all(self.config.stderr_fd,
+                                   b"remote-test: the M2 does not answer for this job, waiting\n")
+                    if misses >= 3:
+                        self.causes.add("docker_failed")
+                    next_health_check = time.monotonic()
+                else:
+                    misses = 0
+                    next_health_check = time.monotonic() + self.config.health_interval
             else:
                 time.sleep(0.2)
 

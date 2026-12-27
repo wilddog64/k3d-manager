@@ -18,6 +18,8 @@ The last line says what happened, and the exit code is 0 only for `passed`:
 
     remote-test: where=<m2|m4|m2,m4> status=<passed|failed|timeout|truncated|error> commit=<id> patch=<sha256|none> reason=<word>
 
+While a job runs on the M2, the M4 checks that Docker answers. If an answer is slow, it prints `remote-test: the M2 does not answer for this job, waiting` and tries again. Three unanswered checks end the remote job; the M4 then runs the job once itself.
+
 `where=m2,m4` means that the M2 had accepted the job but lost it, and the M4 ran it once more.
 
 | Reason | Meaning |
