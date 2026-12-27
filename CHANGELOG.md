@@ -2,6 +2,36 @@
 
 ## [Unreleased]
 
+## [1.51.2] - 2026-12-26
+
+**Summary:** We closed all open P2 bug batches: a deploy, a landing, a drill or a move of secrets that goes wrong now stops before it does harm, and says so. Hermes sends its texts with iMessage, and only by day.
+
+### Security
+- **One command renews the webhook token everywhere.** `make rotate-webhook-token` renews all four places, the cluster included, and names the place that failed. Before, Alertmanager kept the old token and every alert analysis was refused.
+- **A broken connection writes no secret.** `make machine-setup FROM=<old Mac>` checks the whole transfer before the first item goes to the Keychain. Both Macs need v1.51.2.
+- **Tests of a landing cannot reach a cluster.** They run without a kubeconfig, and under the tripwire when the task has it.
+- **wrangler has one fixed version** from a lock file, in the deploy workflow and on the Macs. Before, `npx` took the newest one while it held the Cloudflare token.
+
+### Added
+- **An e-mail when the webhook refuses the alerts,** so that a dead alert path is noticed.
+- `make install-prometheus-auth-proxy` installs that LaunchAgent alone.
+
+### Changed
+- **Hermes texts.** They go out with iMessage from the hub, never between 11 PM and 7 AM; what is still open is texted at 7 AM. A repair offer gives one text and one reminder after 4 hours. A text that failed is tried again, and Slack says when texts do not work or the limit of the day is reached. The Gmail way and its Keychain items are gone. Slack posts are unchanged.
+- **Alert analysis asks gemini first,** with its key from the Keychain; agy is second.
+- After `/clear`, each agent session gets its own handoff.
+
+### Fixed
+- **Hub deploy:** it stops at a locked Keychain before anything changes; each step uses the promoted commit; a dry run of `make up` leaves the hub's monitoring and platform settings alone.
+- **Cluster jobs in Slack:** one short sentence with the job id, without raw output or a traceback. An upgrade does not start beside another cluster job. The cleanup of a stale sandbox is a job of its own.
+- **Bug questions in Slack:** "list the bugs of v1.51.1" gives the exact list. Hermes offers the repair of the signing key only when nothing but this key is missing.
+- **Dispatcher:** `prune` works after the release branches are gone; a folder in the file list covers its files; a commit of the coordinator is no longer blamed on the agent.
+- **Recovery drill:** a cluster that stays after the teardown is an error; a failed publish of the numbers can be repeated; the how-to makes a key that the restore accepts.
+- **Monitoring:** `HubVmMemoryLow` watches only the hub; the bug dashboard opens with data and follows the lowest open release.
+- **Macs:** one helper gives the short host name on every Mac; machine setup accepts an `agy` that Homebrew did not install; `find-similar-docs` asks the hub when there is no local way to the index; the battery watch reads macOS 27.3.
+- `bin/ldap-bulk-import` uses the namespace `identity` by default.
+- The nightly test of the web console no longer looks at the real service.
+
 ## [1.51.1] - 2026-12-24
 
 Bug-fix release: the first four P2 bug batches, security first. By operator decision it also carries small additions that were already on the branch.
