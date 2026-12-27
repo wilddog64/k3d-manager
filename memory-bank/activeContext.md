@@ -16,11 +16,11 @@
 **Set aside until the 2026-12-27 groom**
 
 6. **Groom list:** the rows of 12-26 in `docs/ideas.md`; `docs/plans/clear-at-any-moment.md` (Claude says when `/clear` is a good moment); numbers longer than 3 days; memory of the M4; about 120 finished review runs to close after a look; MEMORY.md is over its budget (9274 of 9000 bytes). The analysis in Slack came in Chinese on 12-27: ask the operator which language they want. owner: Claude.
-7. **v1.52.0:** M2 test runner: E3 (stop switch, Wi-Fi) and E4 passed 2026-12-27; CVE rescan C, D: approved, C in four parts: all landed, code review settled (`docs/reviews/2026-12-27-cve-rescan-c-code-neon.md`), D3 (dashboard) landed `f7082d95`, D1 is with Luna, D2 after D1; the repair for the half-asleep M2 landed `4624d677`, its live check waits for the update of the M2; M2 runner child C (bats and planted faults) at rev 1, next: captures CC1, CC2; web console B; drill live checks SD-E2, SD-E3, else by hand by 2027-01-03. owner: Claude with the operator, by 2027-01-03.
+7. **v1.52.0:** M2 test runner: E3 (stop switch, Wi-Fi) and E4 passed 2026-12-27; CVE rescan C, D: approved, C in four parts: all landed, code review settled (`docs/reviews/2026-12-27-cve-rescan-c-code-neon.md`), D3 (dashboard) landed `f7082d95`, D1 (scanner) landed `4813033e`, D2 is with Luna; the repair for the half-asleep M2 landed `4624d677`, its live check waits for the update of the M2; M2 runner child C (bats and planted faults) at rev 1, next: captures CC1, CC2; web console B; drill live checks SD-E2, SD-E3, else by hand by 2027-01-03. owner: Claude with the operator, by 2027-01-03.
 8. **Tax engine:** waits for two answers of the operator, then review. owner: operator, by 2027-01-04.
 
 - **Operator, own items (state not checked today):** `zshdotfiles` #26, #27; OrbStack update on the m5 (`DRY_RUN=1 make orbstack-upgrade` first, not close to Sun 17:00); kgi-vm key and its block test. by 2026-12-31.
-- **Dispatches:** `cve-d1-luna` runs (2026-12-27). Only finished review runs are open.
+- **Dispatches:** `cve-d2-luna` runs (2026-12-27). Only finished review runs are open.
 - **Running outside the repo:** the passkey probe page on the M4 (private note). Board waiter: `~/.local/share/agent-board/board-wait --for k3dm` in the background; start it again after `/clear`.
 - **Test alerts on the hub:** need the operator's yes each time, an explicit `--start`, and a life of 10 minutes: this route waits 5 minutes before the first message (`docs/assets/2026-12-27-alert-analysis-live-gk-e2.txt`).
 - **Tools:** `~/.cache/k3dm-session-tools`: `bt.sh <5|3> <out> <filter|-> files…`, `land.sh <slug> <msgfile> <test cmd>`, `w.sh <slug>` (wait for a run), `c3.msg` (commit footer), `trap.py`.
