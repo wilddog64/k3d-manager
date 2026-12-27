@@ -351,9 +351,6 @@ the two items listed below.
 | CI / required-check status and R4 re-run | `k3dm-hermes-gh-token` | GitHub fine-grained PAT with `actions:write` for approved R4 POSTs |
 | Slack summary delivery | `k3dm-slack-webhook` | Existing incoming-webhook relay |
 | Monthly security audit (optional) | `k3dm-hermes-audit-token` | Read-only fine-grained PAT; see [Monthly security audit](#monthly-security-audit). Absent → the audit reports its checks "unavailable" and the poll continues |
-| SMS pager sender (optional) | `k3dm-hermes-sms-from` | Gmail address; see [SMS pager](#sms-pager) |
-| SMS pager password (optional) | `k3dm-alertmanager-gmail-app-password` | Existing Google App Password item shared with Alertmanager (login-user account); not duplicated |
-| SMS pager recipient (optional) | `k3dm-hermes-sms-to` | Carrier SMS gateway address |
 | Slack app manifest access token | `k3dm-slack-config-token` | Rotated by Hermes; read by the Slack app settings sensor |
 | Slack app manifest refresh token | `k3dm-slack-config-refresh-token` | Rotated by Hermes; read by the Slack app settings sensor |
 
@@ -549,7 +546,7 @@ Keychain. A successful result prints the branch ref and its commit; it never pri
 | `K3DM_HERMES_JITTER` | (unset) | When set, sleep 0–30s before sensing |
 | `K3DM_HERMES_AUDIT_RUN_BATS` | (unset) | When `1`, the monthly audit runs the webhook security-regression bats subset (Group B); otherwise reported "skipped" |
 | `K3DM_HERMES_APPROVAL_DRAIN_URL` | `https://k3dm-slack-relay.k3dm.workers.dev/hermes/approvals` (template) | Relay drain URL. Approvals are active only when Keychain `k3dm-hermes-approval-drain-token` also exists. |
-| `K3DM_HERMES_SMS_DAILY_BUDGET` | `10` | Max SMS pages per UTC day |
+| `K3DM_HERMES_SMS_DAILY_BUDGET` | `10` | Max iMessage texts per UTC day |
 | `K3DM_HERMES_E2E_ENABLED` | (enabled) | Set to `0` to disable scheduled E2E dispatch |
 | `K3DM_HERMES_E2E_SCHEDULE` | `wed,sat@02:00` | Strict local-time E2E schedule |
 | `K3DM_HERMES_INVENTORY_ENABLED` | (enabled) | Set to `0` to disable the scheduled component inventory push |
@@ -631,7 +628,7 @@ Full dashboard map and `No data` triage: [`docs/guides/grafana-dashboards.md`](g
 
 ---
 
-## SMS pager
+## iMessage pager
 
 Hermes texts the operator's phone for a short allowlist of must-know events. It covers the gaps
 Slack and Alertmanager cannot: Alertmanager runs inside the cluster, and Hermes sensors that read
@@ -645,23 +642,13 @@ Slack and Alertmanager cannot: Alertmanager runs inside the cluster, and Hermes 
 | Security | once per UTC hour, any **new** open critical/high CodeQL or Dependabot alert (read with `k3dm-hermes-audit-token`) | no |
 
 Each page is sent once on the way down and once on recovery, mirrored to Slack, and capped at
-`K3DM_HERMES_SMS_DAILY_BUDGET` texts per UTC day (default 10). The first security check after
-install texts once for every critical/high alert already open. If the laptop sleeps or dies,
+`K3DM_HERMES_SMS_DAILY_BUDGET` texts per UTC day (default 10). Texts are sent with iMessage from
+the hub by `bin/k3dm-imessage-notify`; no Keychain credentials are used. Hermes stays silent from
+11 PM through 6:59 AM in the hub's local time and sends due messages from 7 AM. Failed sends are
+retried on a later poll. Three failed polls produce a Slack notice. Repair offers get one text and
+one reminder after four hours while the offer remains visible in Slack. If the hub sleeps or dies,
 nothing pages.
-
-Delivery is Gmail SMTP (`smtp.gmail.com:587`, STARTTLS) to the carrier SMS gateway, the same route
-Alertmanager uses. Credentials come from the login Keychain (account `k3dm`) only, never Vault,
-because Vault lives in the cluster Hermes must outlive. The app password is the existing
-`k3dm-alertmanager-gmail-app-password` item (the backup behind `make restore-google-app-password`),
-not a second copy. The pager is off until it and the two items below exist. Add each at the prompt
-(never in argv):
-
-```bash
-security add-generic-password -a k3dm -s k3dm-hermes-sms-from -w          # Gmail address
-security add-generic-password -a k3dm -s k3dm-hermes-sms-to -w            # 10digits@tmomail.net
-```
-
-No reload is needed: the next poll reads them.
+Alerts already open when this pager version is installed are not sent as new alerts.
 
 ---
 

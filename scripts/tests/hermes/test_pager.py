@@ -1,8 +1,12 @@
 import importlib.machinery
 import importlib.util
 import json
+import os
 import sys
+import time
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "scripts" / "lib"))
@@ -10,10 +14,6 @@ sys.path.insert(0, str(ROOT / "scripts" / "lib"))
 from hermes import pager
 from hermes.records import record
 from hermes.sensors import argocd
-
-SMS = {pager.SMS_FROM_SERVICE: "from@example.com", pager.SMS_PASSWORD_SERVICE: "app-pw",
-       pager.SMS_TO_SERVICE: "5550000000@sms.example"}
-
 
 def keychain(values):
     return lambda service: values.get(service, "")
@@ -32,49 +32,42 @@ def all_healthy():
             record("ci", "healthy", "ok")]
 
 
-class FakeSMTP:
-    def __init__(self, calls, fail=False):
-        self.calls = calls
-        self.fail = fail
-
-    def __call__(self, host, port, timeout):
-        self.calls.append(("connect", host, port))
-        return self
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *_args):
-        return False
-
-    def starttls(self):
-        self.calls.append(("starttls",))
-
-    def login(self, user, password):
-        if self.fail:
-            raise OSError("auth failed")
-        self.calls.append(("login", user))
-
-    def send_message(self, message):
-        self.calls.append(("send", message["To"], message.get_content()))
+# agent-audit: allow assert-removed the Gmail send path and its Keychain items are gone, see docs/plans/v1.51.2-batch-6b-hermes-texts.md (Files)
+def _local(hour, minute=0, day=15):
+    return datetime(2026, 9, day, hour, minute, tzinfo=ZoneInfo("America/Los_Angeles"))
 
 
-def test_send_sms_uses_starttls_and_truncates():
-    calls = []
-    assert pager.send_sms(keychain(SMS), "x" * 500, smtp_factory=FakeSMTP(calls))
-    assert calls[0] == ("connect", "smtp.gmail.com", 587)
-    assert calls[1] == ("starttls",)
-    assert calls[3][1] == "5550000000@sms.example"
-    assert len(calls[3][2].strip()) == pager.SMS_MAX_CHARS
-    assert all("app-pw" not in str(call) for call in calls)
+def _send_ok(sent):
+    def send(text):
+        sent.append(text)
+        return True
+    return send
 
 
-def test_send_sms_fails_closed_without_credentials_or_on_error():
-    calls = []
-    partial = {k: v for k, v in SMS.items() if k != pager.SMS_TO_SERVICE}
-    assert not pager.send_sms(keychain(partial), "hi", smtp_factory=FakeSMTP(calls))
-    assert calls == []
-    assert not pager.send_sms(keychain(SMS), "hi", smtp_factory=FakeSMTP(calls, fail=True))
+def test_send_text_uses_only_explicit_stub_stdin_and_hides_output(tmp_path, capfd):
+    stub = tmp_path / "send-stub"
+    capture = tmp_path / "received"
+    stub.write_text("#!/bin/sh\ncat > \"$CAPTURE_PATH\"\necho private-output >&2\n"
+                    "if grep -qx fail \"$CAPTURE_PATH\"; then exit 1; fi\n")
+    stub.chmod(0o700)
+    assert stub.is_file() and os.access(stub, os.X_OK)
+    old = os.environ.get("CAPTURE_PATH")
+    os.environ["CAPTURE_PATH"] = str(capture)
+    try:
+        assert pager.send_text("x" * 500, program=str(stub))
+    finally:
+        if old is None:
+            os.environ.pop("CAPTURE_PATH", None)
+        else:
+            os.environ["CAPTURE_PATH"] = old
+    assert capture.read_text() == "x" * 300
+    failed_stub = tmp_path / "failed-send-stub"
+    failed_stub.write_text("#!/bin/sh\necho private-output\nexit 1\n")
+    failed_stub.chmod(0o700)
+    assert failed_stub.is_file() and os.access(failed_stub, os.X_OK)
+    assert not pager.send_text("fail", program=str(failed_stub), timeout=2)
+    captured = capfd.readouterr()
+    assert captured.out == "" and captured.err == ""
 
 
 def test_webhook_down_pages_once_after_two_polls_then_recovers():
@@ -175,18 +168,226 @@ def test_security_fails_quiet_and_retries_without_token_or_on_error():
     assert "pager_security_hour" not in state
 
 
-def test_deliver_enforces_daily_budget_and_resets_next_day():
-    state = {}
+def test_deliver_counts_only_successful_texts_and_resets_utc_day():
+    state = {"texts": {"page-a": {"text": "a", "up": None, "open": True,
+                                    "texted": None, "reminded": False, "owed": False},
+                       "page-b": {"text": "b", "up": None, "open": True,
+                                    "texted": None, "reminded": False, "owed": False}}}
     sent = []
+    calls = []
 
     def send(text):
+        calls.append(text)
+        if text == "a":
+            return False
         sent.append(text)
         return True
 
-    assert pager.deliver(["a", "b", "c"], state, "2026-09-15", send, budget=2) == ["a", "b"]
-    assert pager.deliver(["d"], state, "2026-09-15", send, budget=2) == []
-    assert pager.deliver(["e"], state, "2026-09-16", send, budget=2) == ["e"]
-    assert sent == ["a", "b", "e"]
+    assert pager.deliver(state, _local(7), send, budget=1) == []
+    assert state["pager_budget"]["count"] == 0
+    assert state["texts"]["page-a"]["texted"] is None
+    state["texts"].pop("page-a")
+    assert pager.deliver(state, _local(8), _send_ok(sent), budget=1) == ["b"]
+    assert state["pager_budget"]["count"] == 1
+    assert pager.deliver(state, _local(7, day=16), _send_ok(sent), budget=1) == []
+    assert state["pager_budget"] == {"day": "2026-09-16", "count": 0}
+    assert calls == ["a"] and sent == ["b"]
+
+
+def test_daily_limit_posts_once_when_due_and_budget_positive_control_sends():
+    state = {"texts": {"page": {"text": "down", "up": None, "open": True,
+                                  "texted": None, "reminded": False, "owed": False}},
+             "pager_budget": {"day": "2026-09-15", "count": 1}}
+    notices = []
+    assert pager.deliver(state, _local(7), _send_ok([]), budget=1, notify=notices.append) == []
+    assert pager.deliver(state, _local(8), _send_ok([]), budget=1, notify=notices.append) == []
+    assert notices == ["Hermes reached its limit of 1 texts today. Slack still gets everything."]
+    state["pager_budget"]["count"] = 0
+    sent = []
+    assert pager.deliver(state, _local(9), _send_ok(sent), budget=1) == ["down"]
+
+
+def test_day_window_boundaries_and_recovery_episode_rules():
+    zone = ZoneInfo("America/Los_Angeles")
+    state = {"pager_open": [], "texts": {}}
+    down, up = "page is down", "page recovered"
+    pager._transition(state, "page", True, down, up)
+    sent = []
+    for hour, minute in ((23, 0), (6, 59)):
+        assert pager.deliver(state, _local(hour, minute), _send_ok(sent)) == []
+    assert sent == [] and state["texts"]["page"]["texted"] is None
+    before_night = {"pager_open": [], "texts": {}}
+    pager._transition(before_night, "page", True, down, up)
+    assert pager.deliver(before_night, _local(22, 59), _send_ok(sent)) == [down]
+    assert sent == [down]
+    assert pager.deliver(state, _local(7), _send_ok(sent)) == [down]
+    assert pager._transition(state, "page", False, down, up) == [up]
+    assert pager.deliver(state, _local(23), _send_ok(sent)) == []
+    assert pager.deliver(state, _local(7, day=16), _send_ok(sent)) == [up]
+    assert "page" not in state["texts"]
+
+    overnight = {"pager_open": [], "texts": {}}
+    pager._transition(overnight, "page", True, down, up)
+    assert pager._transition(overnight, "page", False, down, up) == [up]
+    assert pager.deliver(overnight, _local(6, 59, day=16), _send_ok(sent)) == []
+    assert pager.deliver(overnight, _local(7, day=16), _send_ok(sent)) == []
+    assert "page" not in overnight["texts"]
+
+    owed = {"pager_open": [], "texts": {}}
+    pager._transition(owed, "page", True, down, up)
+    assert pager.deliver(owed, _local(7, day=16), _send_ok(sent)) == [down]
+    pager._transition(owed, "page", False, down, up)
+    pager._transition(owed, "page", True, down, up)
+    assert owed["texts"]["page"]["owed"] is True
+    pager._transition(owed, "page", False, down, up)
+    assert pager.deliver(owed, _local(8, day=16), _send_ok(sent)) == [up]
+    assert "page" not in owed["texts"]
+
+    assert zone.key == "America/Los_Angeles"
+
+
+def test_recovery_stays_owed_through_several_episodes_at_night():
+    state, sent = {}, []
+    down, up = "page is down", "page recovered"
+    pager._transition(state, "page", True, down, up)
+    assert pager.deliver(state, _local(22), _send_ok(sent)) == [down]
+    for firing in (False, True, False, True, False):
+        pager._transition(state, "page", firing, down, up)
+        assert pager.deliver(state, _local(23, 30), _send_ok(sent)) == []
+    assert pager.deliver(state, _local(7, day=16), _send_ok(sent)) == [up]
+    assert "page" not in state["texts"]
+
+
+def test_send_text_takes_its_program_from_the_environment_and_kills_the_whole_group(tmp_path, monkeypatch):
+    stub, child = tmp_path / "send-stub", tmp_path / "child"
+    stub.write_text(f"#!/bin/sh\nsleep 60 &\necho $! > '{child}'\nwait\n")
+    stub.chmod(0o700)
+    monkeypatch.setenv("K3DM_IMESSAGE_NOTIFY_BIN", str(stub))
+    began = time.monotonic()
+    assert pager.send_text("x", timeout=1) is False
+    assert time.monotonic() - began < 10
+    pid = int(child.read_text())
+    for _ in range(50):
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            break
+        time.sleep(0.1)
+    else:
+        raise AssertionError("the child of the send program still runs")
+    monkeypatch.setenv("K3DM_IMESSAGE_NOTIFY_BIN", str(tmp_path / "missing"))
+    assert pager.send_text("x") is False
+
+
+def _due_of_each_kind():
+    def item(text, **more):
+        return {"text": text, "up": None, "open": True, "texted": None, "reminded": False, "owed": False, **more}
+    old = "2026-09-14T12:00:00+00:00"
+    return {"texts": {"repair:b": item("old offer", texted=old), "repair:a": item("new offer"),
+                      "security:dependabot #9": item("o/r"), "security:code-scanning #3": item("o/r"),
+                      "closed": item("x", open=False, up="closed recovered", texted=old), "page": item("page is down")}}
+
+
+def test_night_sends_nothing_and_the_morning_sends_each_kind_in_order():
+    state, sent = _due_of_each_kind(), []
+    before = json.dumps(state["texts"])
+    for hour, minute in ((23, 0), (0, 0), (3, 0), (6, 59)):
+        assert pager.deliver(state, _local(hour, minute), _send_ok(sent)) == []
+    assert json.dumps(state["texts"]) == before
+    assert pager.deliver(state, _local(7), _send_ok(sent)) == [
+        "page is down", "closed recovered",
+        "Hermes security: 2 new critical/high alert(s) in o/r: code-scanning #3, dependabot #9",
+        "Hermes offers a repair: new offer. Approve it in Slack.",
+        "Hermes still waits for your answer: old offer. Approve it in Slack."]
+    assert pager.deliver(state, _local(8), _send_ok(sent)) == []
+
+
+def test_a_failed_poll_sends_only_pages():
+    state = _due_of_each_kind()
+    others = {k: dict(v) for k, v in state["texts"].items() if ":" in k}
+    assert pager.deliver(state, _local(12), _send_ok([]), only_pages=True) == ["page is down", "closed recovered"]
+    assert {k: v for k, v in state["texts"].items() if ":" in k} == others
+
+
+def test_a_closed_security_alert_takes_its_record_away():
+    state, keys = {}, keychain({"audit": "tok"})
+    pager.security_events(github_get([CS_HIGH], [DEP_CRIT]), keys, state, "h1", "audit", "o/r")
+    assert sorted(state["texts"]) == ["security:code-scanning #3", "security:dependabot #9"]
+    pager.security_events(github_get([], [DEP_CRIT]), keys, state, "h2", "audit", "o/r")
+    assert sorted(state["texts"]) == ["security:dependabot #9"]
+
+
+def test_a_quiet_poll_keeps_the_failure_streak():
+    state, notices = _due_of_each_kind(), []
+    for hour in (9, 10):
+        pager.deliver(state, _local(hour), lambda _text: False, notify=notices.append)
+    pager.deliver(state, _local(23), _send_ok([]), notify=notices.append)
+    pager.deliver({**state, "texts": {}}, _local(12), _send_ok([]), notify=notices.append)
+    assert state["text_health"]["fail_streak"] == 2 and notices == []
+    pager.deliver(state, _local(13), lambda _text: False, notify=notices.append)
+    assert notices == ["Hermes cannot send texts from this Mac. Slack still gets everything."]
+
+
+def test_an_offer_that_slack_does_not_show_waits_and_an_ended_one_goes_away(monkeypatch):
+    hermes = load_hermes()
+    sent = []
+    monkeypatch.setattr(hermes, "post_summary", lambda relay, text: True)
+    monkeypatch.setattr(hermes.pager, "send_text", _send_ok(sent))
+    offer = {"action_id": "r1-a", "name": "restart webhook", "key": "r1", "confirmed": True}
+    state = {"pending_repairs": {"r1-a": offer}, "incident_active": False}
+    hermes._page(state, [], "relay", now=_local(8))
+    assert sent == []
+    state["incident_active"] = True
+    hermes._page(state, [], "relay", now=_local(9))
+    assert len(sent) == 1
+    offer["confirmed"] = False
+    hermes._page(state, [], "relay", now=_local(14))
+    offer["confirmed"] = True
+    assert len(sent) == 1 and state["texts"]["repair:r1-a"]["texted"]
+    hermes._page(state, [], "relay", now=_local(15))
+    assert sent[1:] == ["Hermes still waits for your answer: restart webhook. Approve it in Slack."]
+    state["pending_repairs"] = {}
+    hermes._page(state, [], "relay", now=_local(16))
+    assert state["texts"] == {} and len(sent) == 2
+
+
+def test_offer_first_text_reminder_once_and_nonce_change_does_not_duplicate():
+    sent = []
+    state = {"texts": {"repair:r1": {"text": "restart webhook", "up": None, "open": True,
+                                      "texted": None, "reminded": False, "owed": False}}}
+    assert pager.deliver(state, _local(7), _send_ok(sent)) == [
+        "Hermes offers a repair: restart webhook. Approve it in Slack."]
+    first = state["texts"]["repair:r1"]["texted"]
+    assert pager.deliver(state, _local(11), _send_ok(sent)) == [
+        "Hermes still waits for your answer: restart webhook. Approve it in Slack."]
+    assert pager.deliver(state, _local(22), _send_ok(sent)) == []
+    assert len(sent) == 2 and first == "2026-09-15T14:00:00+00:00"
+
+
+def test_security_new_alerts_batch_sorted_and_upgrade_seen_alerts_not_recorded():
+    state = {"pager_security_seen": ["code-scanning #3", "dependabot #9"]}
+    newer = {"number": 10, "security_advisory": {"severity": "critical"}}
+    alerts = pager.security_events(github_get([CS_HIGH], [DEP_CRIT, newer]),
+                                   keychain({"audit": "tok"}), state, "h1", "audit", "o/r")
+    assert len(alerts) == 1 and "dependabot #10" in alerts[0]
+    assert "security:code-scanning #3" not in state["texts"]
+    sent = []
+    assert pager.deliver(state, _local(7), _send_ok(sent)) == [
+        "Hermes security: 1 new critical/high alert(s) in o/r: dependabot #10"]
+    assert state["texts"]["security:dependabot #10"]["texted"] is not None
+
+
+def test_three_failed_poll_attempts_notify_once_then_recovery_notifies():
+    state = {"texts": {"page": {"text": "down", "up": None, "open": True,
+                                 "texted": None, "reminded": False, "owed": False}}}
+    notices = []
+    assert pager.deliver(state, _local(7), lambda _text: False, notify=notices.append) == []
+    assert pager.deliver(state, _local(8), lambda _text: False, notify=notices.append) == []
+    assert pager.deliver(state, _local(9), lambda _text: False, notify=notices.append) == []
+    assert notices == ["Hermes cannot send texts from this Mac. Slack still gets everything."]
+    assert state["texts"]["page"]["texted"] is None
+    assert pager.deliver(state, _local(10), _send_ok([]), notify=notices.append) == ["down"]
+    assert notices[-1] == "Hermes can send texts again."
 
 
 def test_argocd_rejected_credential_is_named_in_evidence():
@@ -211,12 +412,13 @@ def test_failed_poll_pages_job_failure_and_reraises(tmp_path, monkeypatch):
     state_path = tmp_path / "state.json"
     pages = []
     monkeypatch.setenv("K3DM_HERMES_STATE", str(state_path))
-    monkeypatch.delenv("K3DM_HERMES_JITTER", raising=False)
     monkeypatch.setattr(sys, "argv", ["k3dm-hermes"])
     monkeypatch.setattr(hermes, "_poll", lambda *_: (_ for _ in ()).throw(RuntimeError("boom")))
     monkeypatch.setattr(hermes, "_keychain_secret", lambda service: "")
-    monkeypatch.setattr(hermes, "_sms_keychain", lambda service: "")
+    monkeypatch.setattr(hermes.pager, "send_text", lambda _text: False)
     monkeypatch.setattr(hermes, "post_summary", lambda relay, text: pages.append(text))
+    only_pages, deliver = [], hermes.pager.deliver
+    monkeypatch.setattr(hermes.pager, "deliver", lambda *args, **more: only_pages.append(more["only_pages"]) or deliver(*args, **more))
     for _ in range(2):
         try:
             hermes.main()
@@ -226,32 +428,37 @@ def test_failed_poll_pages_job_failure_and_reraises(tmp_path, monkeypatch):
             raise AssertionError("main must re-raise")
     assert len(pages) == 1 and "poll job failing (RuntimeError)" in pages[0]
     assert json.loads(state_path.read_text())["pager_open"] == ["job"]
+    assert only_pages == [True, True]
 
 
-class FakeRun:
-    def __init__(self, stdout, returncode=0):
-        self.calls = []
-        self.stdout = stdout
-        self.returncode = returncode
-
-    def __call__(self, argv, **_kwargs):
-        self.calls.append(argv)
-        return type("Result", (), {"stdout": self.stdout, "returncode": self.returncode})()
-
-
-def test_sms_password_reads_shared_alertmanager_item_without_duplicate(monkeypatch):
+def test_page_adds_one_offer_record_and_preserves_slack_post(monkeypatch):
     hermes = load_hermes()
-    run = FakeRun("shared-pw\n")
-    looked_up = []
-    monkeypatch.setattr(hermes.subprocess, "run", run)
-    monkeypatch.setattr(hermes, "_keychain_secret", lambda service: looked_up.append(service) or "k3dm-item")
-    assert pager.SMS_PASSWORD_SERVICE == "k3dm-alertmanager-gmail-app-password"
-    assert hermes._sms_keychain(pager.SMS_PASSWORD_SERVICE) == "shared-pw"
-    assert run.calls == [["security", "find-generic-password", "-s",
-                          "k3dm-alertmanager-gmail-app-password", "-w"]]
-    assert hermes._sms_keychain(pager.SMS_FROM_SERVICE) == "k3dm-item"
-    assert hermes._sms_keychain(pager.SMS_TO_SERVICE) == "k3dm-item"
-    assert looked_up == [pager.SMS_FROM_SERVICE, pager.SMS_TO_SERVICE]
-    assert len(run.calls) == 1
-    monkeypatch.setattr(hermes.subprocess, "run", FakeRun("", returncode=44))
-    assert hermes._sms_keychain(pager.SMS_PASSWORD_SERVICE) == ""
+    slack = []
+    sent = []
+    monkeypatch.setattr(hermes, "post_summary", lambda relay, text: slack.append((relay, text)) or True)
+    monkeypatch.setattr(hermes.pager, "send_text", _send_ok(sent))
+    state = {"pending_repairs": {"r1": {"action_id": "r1", "name": "restart webhook",
+                                          "key": "r1", "confirmed": True}},
+             "incident_active": True}
+    text = "Hermes: page is down"
+    hermes._page(state, [text], "relay", now=_local(7))
+    assert slack == [("relay", text)]
+    assert sent == ["Hermes offers a repair: restart webhook. Approve it in Slack."]
+    assert state["texts"]["repair:r1"]["texted"] is not None
+    state["pending_repairs"]["r1"]["nonce"] = "changed-readings"
+    hermes._page(state, [], "relay", now=_local(8))
+    assert sent == ["Hermes offers a repair: restart webhook. Approve it in Slack."]
+
+
+def test_failed_poll_page_path_is_silent_at_night_but_keeps_slack(monkeypatch):
+    hermes = load_hermes()
+    slack = []
+    sent = []
+    monkeypatch.setattr(hermes, "post_summary", lambda relay, text: slack.append(text) or True)
+    monkeypatch.setattr(hermes.pager, "send_text", _send_ok(sent))
+    state = {}
+    assert hermes.pager.job_events(state, "RuntimeError") == []
+    text = hermes.pager.job_events(state, "RuntimeError")
+    hermes._page(state, text, "relay", only_pages=True, now=_local(23))
+    assert slack == text and sent == []
+    assert state["texts"]["job"]["texted"] is None
