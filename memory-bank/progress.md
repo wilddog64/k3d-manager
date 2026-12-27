@@ -522,3 +522,5 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - **2026-12-27 03:59:** v1.51.2: Neon reviewed the release (READY WITH FIXES, 4 findings): 3 repaired with 5 new tests, 1 is no fault. A second look at the repairs follows.
 - **2026-12-27 05:15:** v1.51.2: hub deploy by the operator (`87b8cbe2`), 30 of 30 apps healthy. RT-E2 and PB-E2 passed, GK-E2 first half passed (gemini answered a test alert), Neon second look READY. Open: agy as second program, HT-E2 (needs a real text by day). PR #178 waits for CI, then the operator merges.
 - **2026-12-27 05:20:** session handoff written; the one of 12-26 16:44 is in `memory-bank/archive/activeContext-2026-12-27.md`.
+- **2026-12-27 05:35:** v1.51.2 RELEASED: PR #178 merged by the operator (`a93f0576`), all 19 check-runs green, tag and GitHub release made, `enforce_admins` on again.
+- **2026-12-27 06:20:** v1.51.2 and `main` merged into v1.52.0 (`ab0d3253`): 5 conflicts, one old test against the unattended drill removed; 993 shell tests in bash 5 and 1016 Python tests green. Retrospective written.
