@@ -1,0 +1,11 @@
+artifact: deploy/hub 87b8cbe2042c8b0a7d5cb06ca82e832618c61f8a
+environment: hub on m5-air, macOS 27.3, 2026-12-27
+command: count the lines of the battery watch log and read the time of its state file, once a minute, /usr/bin/stat
+rc: 0
+---
+04:32:53 lines 13013 state 04:32:32
+04:33:55 lines 13013 state 04:33:32
+04:34:57 lines 13013 state 04:34:32
+04:35:59 lines 13013 state 04:35:32
+04:37:01 lines 13013 state 04:36:33
+The state is written each minute and the log gets no new error line; before the repair it got one each minute.

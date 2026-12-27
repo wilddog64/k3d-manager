@@ -1,12 +1,12 @@
 # The second AI program of the alert analysis has no key on the hub, so there is no backup
 
-**Status:** OPEN — captured 2026-12-25
+**Status:** LANDED — `2af68303`, `docs/plans/v1.51.2-alert-analysis-gemini-key.md`; gemini answered a test alert on the hub 2026-12-27 (captured 2026-12-25)
 **Priority:** P2 (proposed; `agy` works, but if it fails, the alert has no diagnosis)
 **Triage:** next work after our own CI is workable, not at the Sunday groom — operator, 2026-12-24
 **Introduced by:** pre-existing (the order `agy,gemini` is from v1.40.0)
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown
-**Waiting on:** spec — since 2026-12-25
+**Waiting on:** live check — since 2026-12-27
 **Prior art:** `docs/bugs/2026-12-01-webhook-ai-analysis-defaults-to-withdrawn-flash-model.md` (exact read) — same function, another fault
 
 ## What happened

@@ -1,7 +1,9 @@
 # Bug: the battery watch reads nothing on macOS 27.3, on all three Macs
 
-**Status:** LANDED — `6fdb174b`, checked offline by Claude 2026-12-26; was: OPEN — captured 2026-12-26, READY, rev 1 (Claude)
-**Waiting on:** live check — since 2026-12-26
+**Status:** LIVE-VERIFIED — `6fdb174b`, checked offline by Claude 2026-12-26, PB-E2 passed on the hub 2026-12-27; was: OPEN — captured 2026-12-26, READY, rev 1 (Claude)
+**Fix commit:** `6fdb174b`
+**Live evidence:** 2026-12-27 · run power-watch-pb-e2 · env m5 · scenario battery-watch-five-minutes · commit 87b8cbe2 · proves fix
+**Live evidence detail:** [`docs/assets/2026-12-27-power-watch-live-pb-e2.txt`](../assets/2026-12-27-power-watch-live-pb-e2.txt)
 **Priority:** P2 (proposed: no notice for a pulled cable or a low battery on the hub; the Mac itself still shows its battery)
 **Introduced by:** macOS 27.3 (new text form of `ioreg -r`); the parser is from `46c43fce`
 **Should have been caught by:** live check

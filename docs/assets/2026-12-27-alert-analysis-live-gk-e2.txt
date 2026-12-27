@@ -1,0 +1,11 @@
+artifact: deploy/hub 87b8cbe2042c8b0a7d5cb06ca82e832618c61f8a
+environment: hub on m5-air, 2026-12-27, times in UTC
+command: amtool alert add alertname=ArgoCDImageUpdaterFlapping namespace=cicd severity=info name=k3dm-release-test, start 13:06:53Z, end 13:16:53Z (approved by the operator)
+rc: 0
+---
+13:11:54Z Alertmanager delivers the alert (202)
+13:11Z    gemini writes a session file; no "AI candidate fallback" and no "AI analysis unavailable" in the webhook log
+13:12:02Z diagnosis stored, job status success, message in Slack
+Diagnosis (short): the ArgoCD application does not exist (NotFound), so Image Updater works on an app that was deleted or has a wrong name.
+Not tested: the order turned round, so that agy answers.
+Two earlier test alerts of 5 minutes were never sent: this route has no group_wait of its own and takes the 5 minutes of the root route. A test alert must live longer than that (10 minutes is enough) and needs an explicit --start.

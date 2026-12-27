@@ -518,3 +518,5 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - **2026-12-26 20:20:** v1.51.2: both agent pages updated (stamp, landing tests without a cluster); they wait for the operator's approval by hash.
 - **2026-12-27 03:42:** v1.51.2: PR #178 is open, CI green; Copilot took no request, the operator approved a blind Neon review in its place ("yes"). GitGuardian: one false alarm, marked by the operator.
 - **2026-12-27 03:59:** v1.51.2: Neon reviewed the release (READY WITH FIXES, 4 findings): 3 repaired with 5 new tests, 1 is no fault. A second look at the repairs follows.
+- **2026-12-27 05:15:** v1.51.2: hub deploy by the operator (`87b8cbe2`), 30 of 30 apps healthy. RT-E2 and PB-E2 passed, GK-E2 first half passed (gemini answered a test alert), Neon second look READY. Open: agy as second program, HT-E2 (needs a real text by day). PR #178 waits for CI, then the operator merges.
+- **2026-12-27 05:20:** session handoff written; the one of 12-26 16:44 is in `memory-bank/archive/activeContext-2026-12-27.md`.

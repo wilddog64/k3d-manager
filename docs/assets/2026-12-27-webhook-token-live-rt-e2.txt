@@ -1,0 +1,10 @@
+artifact: deploy/hub 87b8cbe2042c8b0a7d5cb06ca82e832618c61f8a
+environment: hub on m5-air, 2026-12-27, times in UTC
+command: make rotate-webhook-token RESYNC=1 && make rotate-webhook-token (operator), then one Slack command (operator) and one test alert (Claude, approved by the operator)
+rc: 0
+---
+12:34:03Z Keychain item and cluster Secret changed, webhook started again; 12:34:04Z GitHub secret changed
+12:34:06Z and 12:34:09Z two requests through the Worker accepted (role=admin)
+12:35:55Z POST /api/v1/cluster-status status=202 role=admin; Slack answered: HEALTHY, 21 ok / 0 warn / 0 fail
+13:11:54Z POST /api/v1/analyze status=202 role=admin ua="Alertmanager/0.27.0"; alert analysed, job status success
+no 401 in the webhook log after the change; Alertmanager: 492 sends, failed sends unchanged at 481
