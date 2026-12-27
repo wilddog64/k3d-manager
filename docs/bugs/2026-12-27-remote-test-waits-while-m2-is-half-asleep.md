@@ -43,7 +43,7 @@ No change to the client, the protocol, the key line, the container flags or the 
 | File | Change |
 |---|---|
 | `scripts/lib/remote_test/serve.py` | `_Job._wait` |
-| `scripts/tests/bin/test_remote_test_serve.py` | tests 1 to 5 |
+| `scripts/tests/bin/test_remote_test_host.py` | tests 1 to 5 |
 | `docs/howto/remote-test.md` | the new line and what it means |
 
 ## Contract readers
@@ -79,7 +79,7 @@ evidence:
     proves: [SL-M1, SL-N1, SL-N2]
     kind: offline
     intent: "On my M4, with a stand-in for Docker that stops answering, the runner first says that the M2 does not answer, then gives up after three tries and runs the tests on the M4; a Docker that is only slow once does not end the job."
-    command: python3 -m pytest scripts/tests/bin/test_remote_test_serve.py
+    command: python3 -m pytest scripts/tests/bin/test_remote_test_host.py
   - id: SL-E2
     proves: [SL-M1, SL-N1]
     kind: live
