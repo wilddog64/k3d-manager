@@ -249,6 +249,47 @@ def test_timeline_rows_never_show_zero_or_negative_for_missing_data():
     assert rows[0]["patch_live"] == "not yet" and rows[0]["delay_min"] == rows[0]["delay_max"] == rows[0]["exposure"] == "unknown"
 
 
+def test_timeline_rows_reject_naive_dates_and_fall_back_to_target_publication():
+    fn = namespace_for("utc_seconds", "fmt_duration", "timeline_rows")["timeline_rows"]
+    e = event(1)
+    e.update({"state": "applied", "requested_at": "2026-12-20T00:00:00Z", "applied_at": "2026-12-21T00:00:00Z",
+              "targets_json": json.dumps([{"id": "CVE-1", "published_date": "2026-01-02T00:00:00Z"}]),
+              "timeline_json": json.dumps({"CVE-1": {"fix_first_seen": "2026-12-20T00:00:00"}})})
+    rows, _ = fn([e])
+    assert rows[0]["published"] == "2026-01-02T00:00:00Z"
+    assert rows[0]["fix_first_seen"] == "unknown"
+
+
+def test_timeline_rows_bound_labels_timestamps_and_target_ids():
+    env = namespace_for("utc_seconds", "fmt_duration", "timeline_rows")
+    fn = env["timeline_rows"]
+    e = event("e" * 5000)
+    e.update({"service": "s" * 5000, "cluster": "c" * 5000, "state": "applied",
+              "requested_at": "2026-12-20T00:00:00Z", "applied_at": "2026-12-21T00:00:00Z",
+              "targets_json": json.dumps([{"id": "x" * 65}, {"id": "y" * 64}]),
+              "timeline_json": json.dumps({"y" * 64: {"fix_first_seen": "2026-12-20T00:00:00." + "1" * 1000 + "Z",
+                                                     "published": "2026-12-20T00:00:00." + "1" * 1000 + "Z"}})})
+    long_fraction = "2026-12-20T00:00:00." + "1" * 1000 + "Z"
+    assert env["utc_seconds"](long_fraction) is None
+    rows, _ = fn([e])
+    assert len(rows) == 1 and rows[0]["cve"] == "y" * 64
+    assert len(rows[0]["service"]) == len(rows[0]["cluster"]) == len(rows[0]["event"]) == 80
+    assert rows[0]["published"] == rows[0]["fix_first_seen"] == "unknown"
+
+
+def test_timeline_rows_order_same_time_events_descending_then_cves_ascending():
+    fn = namespace_for("utc_seconds", "fmt_duration", "timeline_rows")["timeline_rows"]
+    events = []
+    for event_id, ids in (("event-a", ["CVE-Z", "CVE-A"]), ("event-b", ["CVE-Y", "CVE-B"])):
+        e = event(event_id)
+        e.update({"event_id": event_id, "requested_at": "2026-12-20T00:00:00Z",
+                  "targets_json": json.dumps([{"id": cve} for cve in ids]), "timeline_json": "{}"})
+        events.append(e)
+    rows, _ = fn(events)
+    assert [(row["event"], row["cve"]) for row in rows] == [
+        ("event-b", "CVE-B"), ("event-b", "CVE-Y"), ("event-a", "CVE-A"), ("event-a", "CVE-Z")]
+
+
 def test_timeline_rows_bounded_and_emitted(monkeypatch):
     env = namespace_for("utc_seconds", "fmt_duration", "timeline_rows", "timeline_metric_lines")
     events = []
