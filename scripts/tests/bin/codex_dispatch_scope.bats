@@ -3,6 +3,25 @@
 bats_require_minimum_version 1.5.0
 load codex_dispatch_helpers
 
+make_spec() {
+  local name="$1" path
+  shift
+  cat >"$FIXTURE/docs/plans/$name.md" <<EOF
+# $name
+
+**Intent approved:** test, 2026-12-26
+
+## Files
+
+| File | Change |
+|---|---|
+EOF
+  for path in "$@"; do printf '| `%s` | edit |\n' "$path" >>"$FIXTURE/docs/plans/$name.md"; done
+  git -C "$FIXTURE" add "docs/plans/$name.md"
+  git -C "$FIXTURE" commit -qm "$name spec"
+  git -C "$FIXTURE" push -q origin k3d-manager-v9.9.9
+}
+
 instruction_change_refused() {
   local slug="$1" path="$2" task
   dispatch start --spec docs/plans/v9.9.9-demo.md --slug "$slug" >/dev/null; sleep 1
@@ -87,6 +106,118 @@ instruction_change_refused() {
 @test "codex dispatch: prune rejects unknown options" {
   run dispatch prune --force
   [ "$status" -eq 2 ]; [[ "$output" == *"unknown prune option"* ]]
+}
+
+@test "codex dispatch: prune accepts an empty candidates list" {
+  run dispatch prune --yes
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"pruned: 0 kept: 0"* ]]
+}
+
+@test "codex dispatch: prune uses the archive tag after release branch deletion" {
+  git -C "$FIXTURE" branch task/v9.9.9/archived
+  git -C "$FIXTURE" worktree add "$K3DM_WORKTREE_ROOT/v9.9.9/archived" task/v9.9.9/archived >/dev/null
+  git -C "$FIXTURE" branch task/v9.9.9/ahead
+  git -C "$FIXTURE" worktree add "$K3DM_WORKTREE_ROOT/v9.9.9/ahead" task/v9.9.9/ahead >/dev/null
+  printf 'ahead\n' >"$K3DM_WORKTREE_ROOT/v9.9.9/ahead/ahead.txt"
+  git -C "$K3DM_WORKTREE_ROOT/v9.9.9/ahead" add ahead.txt
+  git -C "$K3DM_WORKTREE_ROOT/v9.9.9/ahead" -c user.name=Task -c user.email=task@example.com commit -qm ahead
+  git -C "$FIXTURE" branch task/v9.9.9/dirty
+  git -C "$FIXTURE" worktree add "$K3DM_WORKTREE_ROOT/v9.9.9/dirty" task/v9.9.9/dirty >/dev/null
+  printf 'dirty\n' >>"$K3DM_WORKTREE_ROOT/v9.9.9/dirty/a.txt"
+  git -C "$FIXTURE" tag archive/k3d-manager-v9.9.9 k3d-manager-v9.9.9
+  git -C "$FIXTURE" push -q origin :k3d-manager-v9.9.9
+  git -C "$FIXTURE" update-ref -d refs/remotes/origin/k3d-manager-v9.9.9
+  run dispatch prune --yes
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"pruned: v9.9.9/archived"* ]]
+  [[ "$output" == *"keep: v9.9.9/ahead (unapplied commits)"* ]]
+  [[ "$output" == *"keep: v9.9.9/dirty (uncommitted changes)"* ]]
+  [ ! -e "$K3DM_WORKTREE_ROOT/v9.9.9/archived" ]
+  [ -d "$K3DM_WORKTREE_ROOT/v9.9.9/ahead" ]
+  [ -d "$K3DM_WORKTREE_ROOT/v9.9.9/dirty" ]
+}
+
+@test "codex dispatch: prune keeps a task without a release branch or archive" {
+  git -C "$FIXTURE" branch task/v9.9.9/no-ref
+  git -C "$FIXTURE" worktree add "$K3DM_WORKTREE_ROOT/v9.9.9/no-ref" task/v9.9.9/no-ref >/dev/null
+  git -C "$FIXTURE" push -q origin :k3d-manager-v9.9.9
+  git -C "$FIXTURE" update-ref -d refs/remotes/origin/k3d-manager-v9.9.9
+  run dispatch prune --yes
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"keep: v9.9.9/no-ref (no release branch)"* ]]
+  [ -d "$K3DM_WORKTREE_ROOT/v9.9.9/no-ref" ]
+}
+
+@test "codex dispatch: status uses the archive tag without printing git errors" {
+  dispatch start --spec docs/plans/v9.9.9-demo.md --slug archived-status >/dev/null
+  sleep 1
+  git -C "$FIXTURE" tag archive/k3d-manager-v9.9.9 k3d-manager-v9.9.9
+  git -C "$FIXTURE" push -q origin :k3d-manager-v9.9.9
+  git -C "$FIXTURE" update-ref -d refs/remotes/origin/k3d-manager-v9.9.9
+  git -C "$K3DM_WORKTREE_ROOT/v9.9.9/archived-status" commit -q --allow-empty -m archived-task-work
+  run dispatch status archived-status
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"unknown revision"* && "$output" != *"fatal:"* ]]
+  [[ "$output" == *"archived-task-work"* ]]
+  [[ "$output" == *"task: archived-status"* ]]
+}
+
+@test "codex dispatch: status reads the target branch in the repository of the task" {
+  local other="$BATS_TEST_TMPDIR/other" task="$K3DM_WORKTREE_ROOT/v9.9.9/elsewhere"
+  git init -q "$other"
+  git -C "$other" config user.name fixture; git -C "$other" config user.email fixture@example.invalid
+  git -C "$other" commit -q --allow-empty -m other-base
+  mkdir -p "$task.run"
+  git -C "$other" rev-parse HEAD >"$task.run/base"
+  git -C "$other" commit -q --allow-empty -m other-branch-tip
+  git -C "$other" update-ref refs/remotes/origin/v0.0.2 HEAD
+  git -C "$other" worktree add -q -b task/v9.9.9/elsewhere "$task"
+  git -C "$task" commit -q --allow-empty -m other-task-work
+  printf 'v0.0.2\n' >"$task.run/target"; printf 'other\n' >"$task.run/repo-name"; printf '0\n' >"$task.run/exit"
+  run dispatch status elsewhere
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"other-task-work"* ]]
+  [[ "$output" != *"other-branch-tip"* ]]
+}
+
+@test "codex dispatch: a folder row matches children by literal prefix" {
+  make_spec v9.9.9-folder 'listed/'
+  dispatch start --spec docs/plans/v9.9.9-folder.md --slug folder >/dev/null
+  sleep 1
+  mkdir -p "$K3DM_WORKTREE_ROOT/v9.9.9/folder/listed/sub"
+  printf 'in scope\n' >"$K3DM_WORKTREE_ROOT/v9.9.9/folder/listed/sub/file.txt"
+  git -C "$K3DM_WORKTREE_ROOT/v9.9.9/folder" add listed/sub/file.txt
+  git -C "$K3DM_WORKTREE_ROOT/v9.9.9/folder" commit -qm folder-file
+  run dispatch land --slug folder --no-test
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"landed: folder"* ]]
+}
+
+@test "codex dispatch: folder rows exclude neighbours and empty roots" {
+  make_spec v9.9.9-folder 'dir/'
+  dispatch start --spec docs/plans/v9.9.9-folder.md --slug neighbour >/dev/null
+  sleep 1
+  mkdir -p "$K3DM_WORKTREE_ROOT/v9.9.9/neighbour/dir2"
+  printf 'out of scope\n' >"$K3DM_WORKTREE_ROOT/v9.9.9/neighbour/dir2/file.txt"
+  git -C "$K3DM_WORKTREE_ROOT/v9.9.9/neighbour" add dir2/file.txt
+  git -C "$K3DM_WORKTREE_ROOT/v9.9.9/neighbour" commit -qm neighbour
+  run dispatch land --slug neighbour --no-test
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"out of scope"* ]]
+}
+
+@test "codex dispatch: folder rows are literal and slash-only rows match nothing" {
+  make_spec v9.9.9-literal 'wild*/' '/' './'
+  dispatch start --spec docs/plans/v9.9.9-literal.md --slug literal >/dev/null
+  sleep 1
+  mkdir -p "$K3DM_WORKTREE_ROOT/v9.9.9/literal/wildcard"
+  printf 'out of scope\n' >"$K3DM_WORKTREE_ROOT/v9.9.9/literal/wildcard/file.txt"
+  git -C "$K3DM_WORKTREE_ROOT/v9.9.9/literal" add wildcard/file.txt
+  git -C "$K3DM_WORKTREE_ROOT/v9.9.9/literal" commit -qm literal-folder
+  run dispatch land --slug literal --no-test
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"out of scope"* ]]
 }
 
 @test "codex dispatch: scope uses the recorded spec, not a root markdown file" {

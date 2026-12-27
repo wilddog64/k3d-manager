@@ -100,6 +100,31 @@ load codex_dispatch_helpers
   [ "$status" -eq 2 ]; [[ "$output" == *"not a release branch"* ]]
 }
 
+@test "codex dispatch: review briefs require a review or verify role" {
+  cat >"$FIXTURE/docs/plans/review-brief.md" <<'EOF'
+# Review brief
+
+**Intent approved:** test, 2026-12-26
+
+## Files
+
+| File |
+|---|
+| `a.txt` |
+EOF
+  git -C "$FIXTURE" add docs/plans/review-brief.md
+  git -C "$FIXTURE" commit -qm review-brief
+  git -C "$FIXTURE" push -q origin k3d-manager-v9.9.9
+  run dispatch start --spec docs/plans/review-brief.md --slug no-role
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"a review brief needs --parent <slug> --role review"* ]]
+  [ ! -e "$K3DM_WORKTREE_ROOT/v9.9.9/no-role" ]
+  run dispatch start --spec docs/plans/review-brief.md --slug build-role --parent parent --role build
+  [ "$status" -eq 2 ]
+  run dispatch start --spec docs/plans/review-brief.md --slug verify-role --parent parent --role verify
+  [ "$status" -eq 0 ]
+}
+
 @test "codex dispatch: start refuses changed spec and ahead HEAD" {
   printf 'changed\n' >>"$FIXTURE/docs/plans/v9.9.9-demo.md"
   run dispatch start --spec docs/plans/v9.9.9-demo.md
