@@ -1,0 +1,14 @@
+# M2 test runner, live check E3, sleep in place of the lid (outside screen, lid always closed): 2026-12-27, M4 and M2, operator and Claude
+# job: a test that sleeps 120 s; operator chose Apple menu > Sleep at 11:59:16
+start 11:58:35
+12:03:37 .                                                                        [100%]
+12:03:37 1 passed in 270.32s (0:04:30)
+12:03:37 remote-test: where=m2 status=passed commit=e4370fbb879abc275b732efd427028749673e97e patch=8e02c1b33ce7f5719dba7ade2bcbcbb3c0603377be41817d54492a5aa51257f2 reason=ok
+end 12:03:37
+# M2 power log:
+11:59:16 Entering DarkWake state due to 'Software Sleep' (a caffeinate -s process prevents real sleep)
+12:03:36 DarkWake to FullWake, HID Activity
+# in between: sshd on the M2 answered every keep-alive, docker ps did not return, the client waited without a message
+# afterwards:
+containers left: 0
+job files: lock 
