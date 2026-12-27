@@ -1,6 +1,6 @@
 # machine-secrets pull: a dropped ssh stream can write a truncated secret to the Keychain
 
-**Status:** OPEN — captured; triaged 2026-12-20 (carry → v1.52.0)
+**Status:** LANDED — `d4e880d5` on `k3d-manager-v1.51.2`, 2026-12-26 (Luna; SS-E1 passed in bash 5 and 3.2, 7 of 7 deliberate faults found)
 **Priority:** P2 (Neon 2026-12-05; was: P3 (proposed; needs an ssh drop mid-stream at a line position that leaves an even hex length))
 **Triage:** carry → v1.51.1 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next") (was v1.52.0; bug batches go in a patch release, operator, 2026-12-23)
 **Branch:** `k3d-manager-v1.51.1`
@@ -8,7 +8,6 @@
 **Introduced by:** pre-existing (`bin/k3dm-machine-secrets` `pull` / `import --in -`)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-12-05
 **Prior art:** `docs/bugs/2026-11-25-machine-secrets-wrong-passphrase-decrypts-1-in-256.md` (exact grep) — read, same component, different path (file mode; its fix leaves stream mode unchanged on purpose and cites this doc); `make find-similar-docs` not run
 **Found by:** Fable blind review of the machine-secrets fix spec (rev 1), 2026-12-01; Claude confirmed in code
 
