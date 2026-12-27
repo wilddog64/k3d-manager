@@ -312,7 +312,7 @@ _assert_no_panel_overlap() {
   [ "$status" -eq 0 ]
   dashboard_json="$output"
   printf '%s\n' "$dashboard_json" | jq -e '
-    .version == 19 and
+    .version == 20 and
     ([.panels[] | select(.id == 3)][0].title == "Deployed Remediations by Service (applied)") and
     ([.panels[] | select(.id == 3)][0].title | contains("Verified") | not) and
     ([.panels[] | select(.id == 16)][0].targets[0].expr |
@@ -691,4 +691,18 @@ bad={k: v for k, v in bad.items() if v != ["5m"]}
 assert not bad, bad
 PY
   [ "$status" -eq 0 ]
+}
+
+@test "CVE dashboard: reintroduced table hides closed rows and sits below the re-scan panel" {
+  local dashboard panel
+  dashboard="$(yq -r '.data["cve-autopatch.json"]' "${DASHBOARD}")"
+  panel="$(jq -c '.panels[] | select(.id == 17)' <<<"${dashboard}")"
+  [ -n "${panel}" ]
+  jq -e '
+    .title == "Reintroduced CVEs (back after a verified fix)" and
+    .targets[0].expr == "cve_reintroduced_info{state!=\"closed\"}" and
+    .gridPos.y == 66 and
+    .fieldConfig.defaults.noValue == "No CVE has come back after a verified fix" and
+    ([.transformations[] | select(.id == "organize") | .options.excludeByName.service] | any(. == true))
+  ' <<<"${panel}" >/dev/null || false
 }

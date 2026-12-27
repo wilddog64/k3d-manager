@@ -21,8 +21,8 @@ def namespace_for(*names):
     tree = ast.parse(source())
     selected = [node for node in tree.body if isinstance(node, (ast.FunctionDef, ast.ClassDef))
                 and node.name in names]
-    helpers = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in ("esc", "num", "timestamp", "event_payload", "cve_ids")]
-    env = {"ssl": ssl, "json": json, "datetime": __import__("datetime").datetime, "BaseHTTPRequestHandler": BaseHTTPRequestHandler}
+    helpers = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in ("esc", "num", "timestamp", "event_payload", "cve_ids", "reintroduced_rows", "reintroduced_metric_lines", "refresh_cve_ledgers")]
+    env = {"ssl": ssl, "json": json, "datetime": __import__("datetime").datetime, "BaseHTTPRequestHandler": BaseHTTPRequestHandler, "sys": __import__("sys")}
     exec(compile(ast.Module(body=helpers + selected, type_ignores=[]), "exporter", "exec"), env)
     return env
 
@@ -88,8 +88,8 @@ def test_failed_events_are_not_applicable_in_the_security_series():
 
 
 def test_rescan_fields_reach_the_metrics_page(monkeypatch):
-    env = namespace_for("refresh_remediation_events", "Handler", "security_fields", "remediation_metric_lines")
-    env.update({"BASE": "https://stub", "TOKEN": "fixture", "CA": "/fake/ca", "state": {}, "report_created_state": {}, "image_scan_coverage_state": {}, "remediation_state": [], "e2e_state": [], "hermes_state": {}, "live_image_advanced": lambda event: False})
+    env = namespace_for("refresh_remediation_events", "refresh_cve_ledgers", "reintroduced_rows", "Handler", "security_fields", "remediation_metric_lines", "reintroduced_metric_lines")
+    env.update({"BASE": "https://stub", "TOKEN": "fixture", "CA": "/fake/ca", "state": {}, "report_created_state": {}, "image_scan_coverage_state": {}, "remediation_state": [], "e2e_state": [], "hermes_state": {}, "reintroduced_state": [], "cve_ledger_refresh_ok": 1, "live_image_advanced": lambda event: False})
     item1 = {"metadata": {"name": "e1"}, "data": {"state": "applied", "service": "svc", "created_at": "2026-01-01T00:00:00Z", "event.json": json.dumps({"id": "e1", "service": "svc", "requested_at": "2026-01-01T00:00:00Z", "cve_ids": "HIGH|CVE-1|1"}), "security_verification_state": "still_detected", "security_remaining_target_ids": "CVE-1;CVE-2"}}
     item2 = {"metadata": {"name": "e2"}, "data": {"state": "failed", "service": "svc2", "created_at": "2026-01-02T00:00:00Z", "event.json": json.dumps({"id": "e2", "service": "svc2", "requested_at": "2026-01-02T00:00:00Z"})}}
     class Response:
@@ -98,7 +98,7 @@ def test_rescan_fields_reach_the_metrics_page(monkeypatch):
         def read(self, *args): return json.dumps({"items": [item1, item2]}).encode()
     called = []
     env["urlopen"] = lambda *args, **kwargs: (called.append(args), Response())[1]
-    env["Request"] = lambda url: type("Req", (), {"add_header": lambda *args: None})()
+    env["Request"] = lambda url: type("Req", (), {"full_url": url, "add_header": lambda *args: None})()
     monkeypatch.setattr(ssl, "create_default_context", lambda **kwargs: object())
     env["refresh_remediation_events"]()
     assert called and len(env["remediation_state"]) == 2
@@ -119,3 +119,84 @@ def test_rescan_fields_reach_the_metrics_page(monkeypatch):
     for metric in ("cve_remediation_state", "cve_remediation_requested_timestamp_seconds",
                    "cve_remediation_applied_timestamp_seconds", "cve_remediation_event_info"):
         assert len(samples(metric)) == 2, metric
+
+
+def test_reintroduced_rows_states_and_unknowns():
+    rows_fn = namespace_for("reintroduced_rows")["reintroduced_rows"]
+    ledger = {"metadata": {"labels": {"k3dm.k3d.io/cve-ledger-service": "svc"}}, "data": {
+        "register.json": json.dumps({
+            "CVE-OPEN": {"verified_at": "2026-01-01T00:00:00Z", "fixed_by": "fix-1", "verified_digest": "sha256:" + "a" * 64},
+            "CVE-CLOSED": {"verified_at": "2026-03-01T00:00:00Z", "fixed_by": "fix-2", "verified_digest": "sha256:" + "b" * 64},
+        }),
+        "reintroduced.json": json.dumps({
+            "CVE-OPEN": {"cluster": "c", "state": "reintroduced", "detected_at": "2026-02-01T00:00:00Z", "last_seen_at": "2026-02-02T00:00:00Z", "back_in_digest": "sha256:" + "c" * 64},
+            "CVE-CLOSED": {"cluster": "c", "state": "drift", "detected_at": "2026-02-01T00:00:00Z"},
+            "CVE-ORPHAN": {"state": "drift", "detected_at": "2026-02-01T00:00:00Z"},
+            "CVE-UNKNOWN": {},
+        }),
+    }}
+    rows = rows_fn([ledger, {"data": {"register.json": "not-json", "reintroduced.json": "{}"}}])
+    by_cve = {row["cve"]: row for row in rows}
+    assert by_cve["CVE-OPEN"]["state"] == "reintroduced"
+    assert by_cve["CVE-CLOSED"]["state"] == "closed"
+    assert by_cve["CVE-ORPHAN"]["state"] == "orphaned"
+    assert by_cve["CVE-UNKNOWN"]["state"] == "orphaned"
+    assert by_cve["CVE-UNKNOWN"]["fixed_by"] == "unknown"
+    assert by_cve["CVE-OPEN"]["verified_digest"] == "sha256:" + "a" * 12
+    assert by_cve["CVE-OPEN"]["back_in_digest"] == "sha256:" + "c" * 12
+    assert all(value != "" for row in rows for value in row.values())
+    assert len(rows) == 4
+
+
+def test_reintroduced_rows_bounded_open_first_and_emitted(monkeypatch):
+    env = namespace_for("refresh_remediation_events", "refresh_cve_ledgers", "reintroduced_rows", "Handler", "security_fields", "remediation_metric_lines", "reintroduced_metric_lines")
+    env.update({"BASE": "https://stub", "TOKEN": "fixture", "CA": "/fake/ca", "state": {}, "report_created_state": {}, "image_scan_coverage_state": {}, "remediation_state": [], "e2e_state": [], "hermes_state": {}, "reintroduced_state": [{"service": "svc", "cluster": "c", "cve": "CVE-OLD", "state": "drift", "fixed_by": "old", "fixed_at": "then", "verified_digest": "v", "back_in_digest": "b", "detected_at": "2000", "last_seen_at": "2000"}], "cve_ledger_refresh_ok": 1, "live_image_advanced": lambda event: False})
+    rows = {"CVE-%03d" % i: {"cluster": "c", "state": "drift", "detected_at": "2026-%02d-01T00:00:00Z" % ((i % 12) + 1), "last_seen_at": "2026-12-01T00:00:00Z"} for i in range(600)}
+    register = {cve: {"verified_at": ("2027-01-01T00:00:00Z" if int(cve[4:]) < 200 else "2025-01-01T00:00:00Z"), "fixed_by": "fix", "verified_digest": "sha256:" + "a" * 64} for cve in rows}
+    rows["CVE-OPEN"] = {"cluster": 'c\"\n', "state": "reintroduced", "detected_at": "2026-12-31T00:00:00Z", "last_seen_at": "2026-12-31T00:00:00Z", "back_in_digest": "sha256:" + "b" * 64}
+    register["CVE-OPEN"] = {"verified_at": "2025-01-01T00:00:00Z", "fixed_by": "fix\"\n", "verified_digest": "sha256:" + "a" * 64}
+    ledger = {"metadata": {"labels": {"k3dm.k3d.io/cve-ledger-service": "svc"}}, "data": {"register.json": json.dumps(register), "reintroduced.json": json.dumps(rows)}}
+    item = {"metadata": {"name": "event"}, "data": {"state": "applied", "service": "svc", "created_at": "2026-01-01T00:00:00Z", "event.json": json.dumps({"id": "e1", "service": "svc", "requested_at": "2026-01-01T00:00:00Z"})}}
+    class Response:
+        def __init__(self, body): self.body = body
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+        def read(self, *args): return json.dumps(self.body).encode()
+    responses = [Response({"items": [item]}), Response({"items": [ledger]})]
+    env["urlopen"] = lambda *args, **kwargs: responses.pop(0)
+    env["Request"] = lambda url: type("Req", (), {"full_url": url, "add_header": lambda *args: None})()
+    monkeypatch.setattr(ssl, "create_default_context", lambda **kwargs: object())
+    env["refresh_remediation_events"]()
+    assert len(env["reintroduced_state"]) == 500
+    assert env["reintroduced_state"][0]["cve"] == "CVE-OPEN"
+    assert env["reintroduced_state"][0]["state"] == "reintroduced"
+    assert all(row["state"] not in ("closed", "orphaned") for row in env["reintroduced_state"][:400])
+    assert any(row["state"] == "closed" for row in env["reintroduced_state"][400:])
+    handler = env["Handler"]
+    import io
+    request = object.__new__(handler)
+    request.path = "/metrics"; request.wfile = io.BytesIO()
+    request.send_response = lambda code: None; request.send_header = lambda *args: None; request.end_headers = lambda: None
+    request.do_GET()
+    page = request.wfile.getvalue().decode()
+    sample = next(line for line in page.splitlines() if line.startswith("cve_reintroduced_info{"))
+    assert 'service="svc"' in sample and 'cluster="c\\\"\\n"' in sample
+    assert 'fixed_by="fix\\\"\\n"' in sample
+    assert "cve_ledger_refresh_ok 1" in page
+    assert "# HELP cve_reintroduced_info" in page and "# TYPE cve_reintroduced_info gauge" in page
+
+    previous = env["reintroduced_state"]
+    updated_item = {"metadata": {"name": "event-2"}, "data": {"state": "applied", "service": "svc", "created_at": "2026-01-03T00:00:00Z", "event.json": json.dumps({"id": "e2", "service": "svc", "requested_at": "2026-01-03T00:00:00Z"})}}
+    def urlopen(request, **kwargs):
+        if "cve-ledger" in request.full_url:
+            raise OSError("ledger unavailable")
+        return Response({"items": [updated_item]})
+    env["urlopen"] = urlopen
+    env["refresh_remediation_events"]()
+    assert env["reintroduced_state"] == previous
+    assert [event["event_id"] for event in env["remediation_state"]] == ["e2"]
+    request = object.__new__(handler)
+    request.path = "/metrics"; request.wfile = io.BytesIO()
+    request.send_response = lambda code: None; request.send_header = lambda *args: None; request.end_headers = lambda: None
+    request.do_GET()
+    assert "cve_ledger_refresh_ok 0" in request.wfile.getvalue().decode()

@@ -86,11 +86,12 @@ flowchart LR
 
 **The exporter is the load-bearing piece.** `vulnerability-inventory-exporter` is a
 stdlib-Python pod in `platform-ops` that lists labeled ConfigMaps and re-emits them as
-bounded Prometheus gauges. Three independent refresh paths, three label selectors:
+bounded Prometheus gauges. Four independent refresh paths, four label selectors:
 
 | Selector | Feeds | Metrics |
 |---|---|---|
 | `k3dm.k3d.io/cve-remediation-event=true` | CVE Auto-Patch | `cve_remediation_state`, `cve_remediation_event_info`, `cve_remediation_requested/applied_timestamp_seconds`, `cve_remediation_security_state` |
+| `k3dm.k3d.io/cve-ledger=true` | CVE Auto-Patch | `cve_reintroduced_info`, `cve_ledger_refresh_ok` (0: the last read failed, the rows are old) |
 | `k3dm.k3d.io/e2e-result=true` | E2E Verification | `e2e_last_run_pass`, `e2e_last_run_duration_seconds`, `e2e_last_success_timestamp_seconds`, `e2e_run_info`, `e2e_failure_info`, `e2e_failure_group_info` |
 | `k3dm.k3.io/hermes-status=true` | Hermes Status | `hermes_sensor_status`, `hermes_incident_active`, `hermes_last_poll_timestamp_seconds`, `hermes_status_check_info` |
 
