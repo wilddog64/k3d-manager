@@ -25,8 +25,8 @@
 - **Hub deploy:** it stops at a locked Keychain before anything changes; each step uses the promoted commit; a dry run of `make up` leaves the hub's monitoring and platform settings alone.
 - **Cluster jobs in Slack:** one short sentence with the job id, without raw output or a traceback. An upgrade does not start beside another cluster job. The cleanup of a stale sandbox is a job of its own.
 - **Bug questions in Slack:** "list the bugs of v1.51.1" gives the exact list. Hermes offers the repair of the signing key only when nothing but this key is missing.
-- **Dispatcher:** `prune` works after the release branches are gone; a folder in the file list covers its files; a commit of the coordinator is no longer blamed on the agent.
-- **Recovery drill:** a cluster that stays after the teardown is an error; a failed publish of the numbers can be repeated; the how-to makes a key that the restore accepts.
+- **Dispatcher:** `prune` works after the release branches are gone; a folder in the file list covers its files; a commit of the coordinator is no longer blamed on the agent. `prune` keeps a task when Git cannot compare its commits.
+- **Recovery drill:** a cluster that stays after the teardown is an error, and so is a teardown that cannot be checked because Docker is away; a failed publish of the numbers can be repeated; the how-to makes a key that the restore accepts.
 - **Monitoring:** `HubVmMemoryLow` watches only the hub; the bug dashboard opens with data and follows the lowest open release.
 - **Macs:** one helper gives the short host name on every Mac; machine setup accepts an `agy` that Homebrew did not install; `find-similar-docs` asks the hub when there is no local way to the index; the battery watch reads macOS 27.3.
 - `bin/ldap-bulk-import` uses the namespace `identity` by default.

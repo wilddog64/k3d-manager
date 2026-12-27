@@ -2308,7 +2308,7 @@ _dispatch_close() {
 }
 
 _dispatch_prune() {
-  local yes=0 arg version_dir version slug path branch release run_dir reason pruned=0 kept=0 seen_text
+  local yes=0 arg version_dir version slug path branch release run_dir reason pruned=0 kept=0 seen_text cherry
   local -a candidates=()
   while (($#)); do
     case "$1" in
@@ -2339,11 +2339,13 @@ _dispatch_prune() {
       seen+=("$arg")
       version="${arg%%/*}"; slug="${arg#*/}"; path="$_dispatch_worktree_root/$version/$slug"
       branch="task/$version/$slug"; release=""; run_dir="$_dispatch_worktree_root/$version/$slug.run"
-      reason=""
+      reason=""; cherry=""
       if ! release="$(_dispatch_release_ref "k3d-manager-$version")"; then
         reason="no release branch"
       elif git -C "$_dispatch_repo_root" show-ref --verify --quiet "refs/heads/$branch" &&
-           git -C "$_dispatch_repo_root" cherry "$release" "$branch" | grep '^+' >/dev/null; then
+           ! cherry="$(git -C "$_dispatch_repo_root" cherry "$release" "$branch" 2>/dev/null)"; then
+        reason="its commits could not be compared"
+      elif [[ $'\n'"$cherry" == *$'\n+'* ]]; then
         reason="unapplied commits"
       elif [[ -d "$path" ]] && [[ -n "$(git -C "$path" status --porcelain 2>/dev/null)" ]]; then
         reason="uncommitted changes"

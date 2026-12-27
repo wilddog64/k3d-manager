@@ -156,7 +156,7 @@ def deliver(state, now, send, budget=10, only_pages=False, notify=None):
     local_hour = now.hour
     if local_hour < 7 or local_hour >= 23:
         return []
-    day = now_utc.date().isoformat()
+    day = now.date().isoformat()
     health = state.setdefault("text_health", {"fail_streak": 0, "fail_notified": False,
                                                 "limit_day": None})
     counter = state.setdefault("pager_budget", {"day": day, "count": 0})

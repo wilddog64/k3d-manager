@@ -207,6 +207,23 @@ def test_daily_limit_posts_once_when_due_and_budget_positive_control_sends():
     assert pager.deliver(state, _local(9), _send_ok(sent), budget=1) == ["down"]
 
 
+def test_daily_limit_follows_the_local_day_not_utc():
+    def page():
+        return {"page": {"text": "down", "up": None, "open": True,
+                         "texted": None, "reminded": False, "owed": False}}
+
+    state = {"texts": page()}
+    sent = []
+    assert pager.deliver(state, _local(15), _send_ok(sent), budget=1) == ["down"]
+    state["texts"] = page()
+    assert pager.deliver(state, _local(18), _send_ok(sent), budget=1) == []
+    assert pager.deliver(state, _local(22), _send_ok(sent), budget=1) == []
+    assert pager.deliver(state, _local(7, day=16), _send_ok(sent), budget=1) == ["down"]
+    state["texts"] = page()
+    assert pager.deliver(state, _local(16, day=16), _send_ok(sent), budget=1) == []
+    assert state["pager_budget"] == {"day": "2026-09-16", "count": 1}
+
+
 def test_day_window_boundaries_and_recovery_episode_rules():
     zone = ZoneInfo("America/Los_Angeles")
     state = {"pager_open": [], "texts": {}}

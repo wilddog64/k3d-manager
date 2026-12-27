@@ -546,7 +546,7 @@ Keychain. A successful result prints the branch ref and its commit; it never pri
 | `K3DM_HERMES_JITTER` | (unset) | When set, sleep 0–30s before sensing |
 | `K3DM_HERMES_AUDIT_RUN_BATS` | (unset) | When `1`, the monthly audit runs the webhook security-regression bats subset (Group B); otherwise reported "skipped" |
 | `K3DM_HERMES_APPROVAL_DRAIN_URL` | `https://k3dm-slack-relay.k3dm.workers.dev/hermes/approvals` (template) | Relay drain URL. Approvals are active only when Keychain `k3dm-hermes-approval-drain-token` also exists. |
-| `K3DM_HERMES_SMS_DAILY_BUDGET` | `10` | Max iMessage texts per UTC day |
+| `K3DM_HERMES_SMS_DAILY_BUDGET` | `10` | Max iMessage texts per day (local time of the hub) |
 | `K3DM_HERMES_E2E_ENABLED` | (enabled) | Set to `0` to disable scheduled E2E dispatch |
 | `K3DM_HERMES_E2E_SCHEDULE` | `wed,sat@02:00` | Strict local-time E2E schedule |
 | `K3DM_HERMES_INVENTORY_ENABLED` | (enabled) | Set to `0` to disable the scheduled component inventory push |
@@ -642,7 +642,7 @@ Slack and Alertmanager cannot: Alertmanager runs inside the cluster, and Hermes 
 | Security | once per UTC hour, any **new** open critical/high CodeQL or Dependabot alert (read with `k3dm-hermes-audit-token`) | no |
 
 Each page is sent once on the way down and once on recovery, mirrored to Slack, and capped at
-`K3DM_HERMES_SMS_DAILY_BUDGET` texts per UTC day (default 10). Texts are sent with iMessage from
+`K3DM_HERMES_SMS_DAILY_BUDGET` texts per day, local time (default 10). Texts are sent with iMessage from
 the hub by `bin/k3dm-imessage-notify`; no Keychain credentials are used. Hermes stays silent from
 11 PM through 6:59 AM in the hub's local time and sends due messages from 7 AM. Failed sends are
 retried on a later poll. Three failed polls produce a Slack notice. Repair offers get one text and

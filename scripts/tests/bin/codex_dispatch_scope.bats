@@ -138,6 +138,23 @@ instruction_change_refused() {
   [ -d "$K3DM_WORKTREE_ROOT/v9.9.9/dirty" ]
 }
 
+@test "codex dispatch: prune keeps a task when git cannot compare its commits" {
+  git -C "$FIXTURE" branch task/v9.9.9/ahead
+  git -C "$FIXTURE" worktree add "$K3DM_WORKTREE_ROOT/v9.9.9/ahead" task/v9.9.9/ahead >/dev/null
+  printf 'ahead\n' >"$K3DM_WORKTREE_ROOT/v9.9.9/ahead/ahead.txt"
+  git -C "$K3DM_WORKTREE_ROOT/v9.9.9/ahead" add ahead.txt
+  git -C "$K3DM_WORKTREE_ROOT/v9.9.9/ahead" -c user.name=Task -c user.email=task@example.com commit -qm ahead
+  git -C "$FIXTURE" tag archive/k3d-manager-v9.9.9 "$(git -C "$FIXTURE" rev-parse 'k3d-manager-v9.9.9^{tree}')"
+  git -C "$FIXTURE" push -q origin :k3d-manager-v9.9.9
+  git -C "$FIXTURE" update-ref -d refs/remotes/origin/k3d-manager-v9.9.9
+  run ! git -C "$FIXTURE" cherry archive/k3d-manager-v9.9.9 task/v9.9.9/ahead
+  run dispatch prune --yes
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"keep: v9.9.9/ahead (its commits could not be compared)"* ]] || { echo "$output"; return 1; }
+  [ -d "$K3DM_WORKTREE_ROOT/v9.9.9/ahead" ]
+  git -C "$FIXTURE" show-ref --verify --quiet refs/heads/task/v9.9.9/ahead
+}
+
 @test "codex dispatch: prune keeps a task without a release branch or archive" {
   git -C "$FIXTURE" branch task/v9.9.9/no-ref
   git -C "$FIXTURE" worktree add "$K3DM_WORKTREE_ROOT/v9.9.9/no-ref" task/v9.9.9/no-ref >/dev/null

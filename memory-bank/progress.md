@@ -517,3 +517,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - **2026-12-26 20:20:** v1.51.2: CHANGELOG, `docs/releases.md` and the README table written. Open before the PR: agent pages with the operator's approval, hub deploy, live checks.
 - **2026-12-26 20:20:** v1.51.2: both agent pages updated (stamp, landing tests without a cluster); they wait for the operator's approval by hash.
 - **2026-12-27 03:42:** v1.51.2: PR #178 is open, CI green; Copilot took no request, the operator approved a blind Neon review in its place ("yes"). GitGuardian: one false alarm, marked by the operator.
+- **2026-12-27 03:59:** v1.51.2: Neon reviewed the release (READY WITH FIXES, 4 findings): 3 repaired with 5 new tests, 1 is no fault. A second look at the repairs follows.
