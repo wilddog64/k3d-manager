@@ -1,11 +1,10 @@
 # Bug: the battery watch reads nothing on macOS 27.3, on all three Macs
 
-**Status:** OPEN — captured 2026-12-26, READY, rev 1 (Claude)
+**Status:** LANDED — `6fdb174b`, checked offline by Claude 2026-12-26; was: OPEN — captured 2026-12-26, READY, rev 1 (Claude)
 **Priority:** P2 (proposed: no notice for a pulled cable or a low battery on the hub; the Mac itself still shows its battery)
 **Introduced by:** macOS 27.3 (new text form of `ioreg -r`); the parser is from `46c43fce`
 **Should have been caught by:** live check
 **Introducing change reviewed:** yes (Neon)
-**Waiting on:** dispatch — since 2026-12-26
 **Prior art:** `docs/bugs/2026-12-10-hub-power-watch-points-at-script-missing-from-promoted-checkout.md` (by name) — same program, other cause
 **Intent approval words:** the four points hold: code and tests in one commit; no live system; no new choice about access, secrets, money or data loss; repairs a recorded bug
 **Intent approved:** standing approval, 2026-12-26
