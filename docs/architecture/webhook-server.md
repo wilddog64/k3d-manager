@@ -81,12 +81,12 @@ imports.
 <!-- generated:webhook-modules -->
 | Module | Lines | Responsibility | Intra-package imports |
 |--------|------:|----------------|-----------------------|
-| `webhook/agent.py` | 1329 | AI agent invocation and question policy for k3dm-webhook. | `bug_count`, `codex_egress`, `commands`, `config`, `log`, `policy`, `proc`, `redact`, `render`, `status`, `untrusted` |
+| `webhook/agent.py` | 1363 | AI agent invocation and question policy for k3dm-webhook. | `auth`, `bug_count`, `codex_egress`, `commands`, `config`, `log`, `policy`, `proc`, `redact`, `render`, `status`, `untrusted` |
 | `webhook/alert_intake.py` | 221 | Alert-to-bug-draft intake for the analyze job. | - |
 | `webhook/ask_docs.py` | 328 | Read-only Slack Q&A over a bounded, redacted documentation corpus. | `agent`, `bug_count`, `redact` |
 | `webhook/audit_vocab.py` | 67 | Fixed vocabularies for audit lines: free text never reaches the audit file. | - |
 | `webhook/auth.py` | 160 | Authentication helpers for k3dm-webhook. | `config`, `log`, `proc` |
-| `webhook/bug_count.py` | 241 | Deterministic routing and formatting for bug-count questions. | `ask_docs`, `proc` |
+| `webhook/bug_count.py` | 273 | Deterministic routing and formatting for bug-count questions. | `ask_docs`, `proc` |
 | `webhook/cloud_actions.py` | 59 | Shared cloud-session action definitions. | - |
 | `webhook/cloud_approval.py` | 216 | Pure state and Slack-card helpers for cloud request approval. | - |
 | `webhook/codex_egress.py` | 270 | Per-job CONNECT proxy for sandboxed Codex runs. | `log` |
@@ -95,7 +95,7 @@ imports.
 | `webhook/console_only.py` | 163 | Slack lifecycle policy: which clusters Slack may bring up or tear down, and what it says otherwise. | - |
 | `webhook/failure_notes.py` | 33 | Create small, redacted prior-art notes for failed local jobs. | `redact` |
 | `webhook/job_output.py` | 56 | Read bounded, redacted output from webhook job directories. | `redact` |
-| `webhook/lifecycle.py` | 656 | Long-running cluster orchestration for k3dm-webhook. | `commands`, `config`, `console_only`, `failure_notes`, `log`, `notify_routes`, `proc`, `redact` |
+| `webhook/lifecycle.py` | 663 | Long-running cluster orchestration for k3dm-webhook. | `commands`, `config`, `console_only`, `failure_notes`, `log`, `notify_routes`, `proc`, `redact` |
 | `webhook/log.py` | 35 | Small, redaction-safe logging facade for the webhook processes. | - |
 | `webhook/make_targets.py` | 127 | Allowlisted Makefile targets reachable from the Slack ``/k3dm`` command. | - |
 | `webhook/notify_routes.py` | 75 | Parse and load the operator's Slack notification route allowlist. | `auth`, `cloud_actions` |
@@ -216,7 +216,7 @@ outside these route tables.
 ## What still lives in the monolith
 
 <!-- generated:webhook-monolith-size -->
-`bin/k3dm-webhook` is 3644 lines.
+`bin/k3dm-webhook` is 3650 lines.
 <!-- /generated:webhook-monolith-size -->
 
 The extracted package owns the concerns described above; the entrypoint still contains these definitions:

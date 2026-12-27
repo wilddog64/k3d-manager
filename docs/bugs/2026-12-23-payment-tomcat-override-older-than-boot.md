@@ -1,11 +1,13 @@
 # Bug: payment image has a CRITICAL Tomcat CVE because our own version override is now the old version
 
-**Status:** LANDED — payment `main` `66ef09a1` (PR #108, merged by the operator 2026-12-23); PT-E1 passed (effective POM: Tomcat 11.0.30; the version check is red on the old `main`); PT-E2 passed (CI green on `ff3e8b6d`; Neon review of the PR: approve, `docs/reviews/2026-12-23-payment-pr108-neon.md`); the scan of the new image in the CI of `main` (run 51382896711) shows 0 CRITICAL and 0 in all Tomcat files; PT-E3 (Hostinger scan report) open. Spec rev 2, reviewed by Neon (`docs/reviews/2026-12-23-payment-tomcat-neon.md`)
+**Status:** LIVE-VERIFIED 2026-12-24 21:34 PST — payment `main` `66ef09a1` (PR #108, merged by the operator 2026-12-23); PT-E1 passed (effective POM: Tomcat 11.0.30; the version check is red on the old `main`); PT-E2 passed (CI green on `ff3e8b6d`; Neon review of the PR: approve, `docs/reviews/2026-12-23-payment-pr108-neon.md`); the scan of the new image in the CI of `main` (run 51382896711) shows 0 CRITICAL and 0 in all Tomcat files; PT-E3 passed (see Live). Spec rev 2, reviewed by Neon (`docs/reviews/2026-12-23-payment-tomcat-neon.md`)
 **Priority:** P2 (proposed; a security finding is never below P2)
 **Introduced by:** payment `61081202` (PR #86, 2026-10-09): it sets `tomcat.version` to 11.0.26 by hand
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** live check — since 2026-12-23
+**Fix commit:** 66ef09a184cf167d3407539078774db4180e5027
+**Live evidence:** 2026-12-24 · run cve-auto-1798175980 · env hostinger · scenario payment-image-rollout · commit 66ef09a184cf167d3407539078774db4180e5027 · proves fix
+**Live (PT-E3):** 2026-12-24 21:34 PST, Claude, read-only on the hub (m5): Hostinger runs `sha256:fd7fa3c71492…`, pod ready, 0 restarts; Trivy report of 05:28:41Z shows 0 CRITICAL and 1 HIGH (CVE-2026-59284, own bug doc); no `TrivyCriticalVulnerabilityDetected` alert names payment any more. The nightly scan of 12-24 01:00 had refused the image because the report it compared with was older; the scan of 21:19 promoted it.
 **Intent approval words:** "yes" (operator, 2026-12-23, to the approval card: PT-E1, PT-E2, PT-E3, Luna starts and Claude opens the PR)
 **Intent approved:** operator, 2026-12-23
 **Prior art:** docs/bugs/2026-10-02-payment-image-tomcat-critical-cves-bom-lags.md (exact identifier) — recurrence recorded there; that fix added the overrides, this one removes them; similarity search not run

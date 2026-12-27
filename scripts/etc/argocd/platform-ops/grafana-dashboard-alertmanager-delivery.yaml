@@ -195,7 +195,7 @@ data:
           "id": 4,
           "type": "stat",
           "title": "Actionable alerts by severity",
-          "description": "Routing: severity=critical goes to the SMS gateway (sms-critical), severity=warning goes to Gmail (platform-warning). Many warnings and no critical alerts means email but no texts, by design. Hermes's own SMS pager sends from the M4 through Gmail SMTP and does not appear here. Trivy findings and synthetic test alerts are counted in their own panels below.",
+          "description": "Routing: severity=critical goes to the SMS gateway (sms-critical), severity=warning goes to Gmail (platform-warning). Many warnings and no critical alerts means email but no texts, by design. Hermes sends its own texts with iMessage from the hub and does not appear here. Trivy findings and synthetic test alerts are counted in their own panels below.",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"

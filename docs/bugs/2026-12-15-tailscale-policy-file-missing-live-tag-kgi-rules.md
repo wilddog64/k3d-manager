@@ -35,3 +35,5 @@ silently cut m4/m2 SSH and the operator's Grafana access to kgi-vm.
 1. The operator copies the live policy from the admin console. The repo file gains the `tag:kgi` rules (placeholder
    login kept), and `test_tailscale_policy.py` pins them. Needs a spec (the test pins the grants exactly).
 2. Add a warning to the howto that the repo file is a partial policy and must be merged, not pasted. Docs only.
+
+**Update 2026-12-25:** the live policy gained one more grant and two tests: `tcp:7350` from `group:operator` and `tag:k3dm-mac` to `tag:k3dm-mac` (the page of our own CI), and a deny test for `tag:kgi`. The live policy also has `tag:ha` (Home Assistant, `tcp:443`, operator only). The file has none of them: do not paste it over the live policy before it is fixed.

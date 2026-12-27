@@ -54,6 +54,22 @@ assert_task_absent() {
   [ "$status" -ne 0 ]
 }
 
+make_open_task_with_revision() {
+  local slug="$1" revision="$2" run_dir spec=docs/plans/v9.9.9-a.md
+  run_dir="$K3DM_WORKTREE_ROOT/v9.9.8/$slug.run"
+  [ "$(git -C "$FIXTURE" rev-parse --show-toplevel)" = "$(cd "$FIXTURE" && pwd -P)" ]
+  case "$K3DM_WORKTREE_ROOT" in "$BATS_TEST_TMPDIR"/*) ;; *) return 1 ;; esac
+  mkdir -p "$run_dir"
+  printf '%s\n' "$spec" >"$run_dir/spec"
+  printf '%s\n' "$FIXTURE" >"$run_dir/repo"
+  printf '%s\n' k3d-manager-v9.9.8 >"$run_dir/target"
+  printf '%s\n' k3d-manager >"$run_dir/repo-name"
+  printf '%s\n' "$revision" >"$run_dir/base"
+  cp "$FIXTURE/$spec" "$run_dir/spec.md"
+  shasum -a 256 "$run_dir/spec.md" | awk '{print $1}' >"$run_dir/spec-sha256"
+  jq -nc --arg slug "$slug" '{ts:1,event:"start",version:"v9.9.8",slug:$slug,repo:"k3d-manager",run:1}' >>"$K3DM_WORKTREE_ROOT/ledger.jsonl"
+}
+
 record_event() {
   local event="$1" slug="$2" repo="${3:-k3d-manager}"
   jq -nc --arg event "$event" --arg slug "$slug" --arg repo "$repo" \
@@ -190,6 +206,32 @@ setup_project_repo() {
   run dispatch start --spec docs/plans/v9.9.9-b.md --slug missing-run-b
   [ "$status" -eq 0 ]
   assert_task_created missing-run-b
+}
+
+@test "deleted open release branch uses its archive tag and does not block another task" {
+  make_spec v9.9.9-a a.txt
+  make_spec v9.9.9-b docs/note.md
+  git -C "$FIXTURE" branch k3d-manager-v9.9.8 k3d-manager-v9.9.9
+  git -C "$FIXTURE" push -q origin k3d-manager-v9.9.8
+  git -C "$FIXTURE" tag archive/k3d-manager-v9.9.8 k3d-manager-v9.9.8
+  git -C "$FIXTURE" push -q origin :k3d-manager-v9.9.8
+  git -C "$FIXTURE" update-ref -d refs/remotes/origin/k3d-manager-v9.9.8
+  make_open_task_with_revision archived-task missing-base
+  run dispatch start --spec docs/plans/v9.9.9-b.md --slug new-task
+  [ "$status" -eq 0 ]
+  assert_task_created new-task
+}
+
+@test "open task without any readable branch tag or base names the blocking task" {
+  make_spec v9.9.9-a a.txt
+  make_spec v9.9.9-b docs/note.md
+  make_open_task_with_revision missing-ref-task missing-base
+  [ -f "$K3DM_WORKTREE_ROOT/v9.9.8/missing-ref-task.run/spec.md" ]
+  jq -e 'select(.slug=="missing-ref-task")' "$K3DM_WORKTREE_ROOT/ledger.jsonl" >/dev/null
+  run dispatch start --spec docs/plans/v9.9.9-b.md --slug new-task
+  [ "$status" -eq 2 ] || { echo "$output"; return 1; }
+  [[ "$output" == *"v9.9.8/missing-ref-task"* ]]
+  assert_task_absent new-task
 }
 
 @test "project overlap reads the start-time spec snapshot against its target base" {

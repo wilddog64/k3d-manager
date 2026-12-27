@@ -1,5 +1,45 @@
 #!/usr/bin/env bats
 
+MAKEFILE="${BATS_TEST_DIRNAME}/../../../Makefile"
+
+_up_fixture() {
+  UP_ROOT="$BATS_TEST_TMPDIR/up"
+  export UP_LOG="$BATS_TEST_TMPDIR/up.log"
+  mkdir -p "$UP_ROOT/bin"
+  : > "$UP_LOG"
+  cp "$MAKEFILE" "$UP_ROOT/Makefile"
+  printf '\nobservability platform-ops install-hub-pushgateway-port-forward:\n\t@echo $@ >> "$(UP_LOG)"\n' > "$UP_ROOT/stub.mk"
+  for name in cluster-up hub-up k3dm-require-role; do
+    printf '#!/bin/sh\necho %s >> "$UP_LOG"\n' "$name" > "$UP_ROOT/bin/$name"
+    chmod +x "$UP_ROOT/bin/$name"
+  done
+  [ "$(cd "$UP_ROOT" && pwd -P)" != "$(cd "$BATS_TEST_DIRNAME/../../.." && pwd -P)" ]
+}
+
+_fixture_up() {
+  env -u DRY_RUN -u K3DM_DEPLOY_DRY_RUN MAKEFILES= make -C "$UP_ROOT" -f Makefile -f stub.mk "MAKE=make -f Makefile -f stub.mk" up "$@"
+}
+
+@test "HD-E4 make up runs the follow-up steps, and a dry run skips all of them" {
+  _up_fixture
+  for provider in k3s-aws k3d; do
+    : > "$UP_LOG"
+    run _fixture_up "CLUSTER_PROVIDER=$provider"
+    [ "$status" -eq 0 ]
+    grep -qx observability "$UP_LOG"
+    grep -qx platform-ops "$UP_LOG"
+    [[ "$output" != *'skipped'* ]] || false
+    for flag in DRY_RUN=1 K3DM_DEPLOY_DRY_RUN=1; do
+      : > "$UP_LOG"
+      run _fixture_up "CLUSTER_PROVIDER=$provider" "$flag"
+      [ "$status" -eq 0 ]
+      grep -Eq '^(cluster-up|hub-up)$' "$UP_LOG"
+      [ "$(grep -Ec '^(observability|platform-ops|install-)' "$UP_LOG" || true)" -eq 0 ]
+      [[ "$output" == *'[make] DRY_RUN: observability and platform-ops skipped'* ]] || false
+    done
+  done
+}
+
 @test "make help advertises guarded stale cleanup" {
   run make help
   [ "$status" -eq 0 ]

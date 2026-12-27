@@ -34,6 +34,50 @@ def test_match_negatives(question):
     assert bug_count.match(question) is None
 
 
+@pytest.mark.parametrize("question, expected_release", [
+    ("can you list fixed bugs in current release", "last:1"),
+    ("list fixed bugs in v1.44.1", "v1.44.1"),
+    ("show P1 open bugs in latest release.", "last:1"),
+])
+def test_list_matcher_accepts_only_known_bug_list_words(question, expected_release):
+    assert bug_count.match(question) == bug_count.CountQuery(expected_release, "P1" if "P1" in question else None,
+                                                             "open" if "open" in question else "closed")
+
+
+@pytest.mark.parametrize("question", [
+    "show me how this bug was fixed in v1.44.1",
+    "which bug caused the outage in v1.51.0",
+    "list the plans of the current release",
+    "list k3s bugs in v1.44.1",
+    "show me bug 2026-11-17 in v1.44.1",
+    "list bugs in v1.44.1 and v1.45.0",
+    "list bugs in last 2 releases",
+    "list bugs in v1.44.1 v1.45.0",
+    "list bugs in v1.44.1 in the current release",
+    "list the current release",
+])
+def test_list_matcher_unknown_words_or_extra_releases_fall_through(question):
+    assert bug_count.match(question) is None
+
+
+@pytest.mark.parametrize("question", [
+    "can you list fixed bugs in current release",
+    "list fixed bugs in v1.44.1",
+])
+def test_list_questions_return_the_selected_release_tally(monkeypatch, question):
+    import json
+
+    payload = json.dumps({"releases": {"v1.44.1": {
+        "total": 2, "closed": 1, "open": 1, "unknown": 0, "by_priority": {},
+        "open_paths": [], "unknown_paths": [], "closed_paths": [],
+    }}})
+    responses = [(0, "origin/k3d-manager-v1.44.1", False), (0, payload, False)]
+    monkeypatch.setattr(bug_count.proc, "_spawn_capture_text", lambda *_args, **_kwargs: responses.pop(0))
+    answer = ask_docs.answer(question)
+    assert "v1.44.1: 1 closed bug docs" in answer
+    assert "1 fixed, 1 open" in answer
+
+
 @pytest.mark.parametrize("question", [
     "how many P1 open for v1.43.5",
     "How many p1 OPEN for V1.43.5?",

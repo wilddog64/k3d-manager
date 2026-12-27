@@ -43,6 +43,7 @@ from hermes import status_triage
 from hermes import app_health_triage
 from webhook.redact import scrub_credentials
 from hermes.prior_art import corpus_fingerprint
+from release_branches import LS_REMOTE_ARGS, current_release_branch
 
 QUOTA_RESET_TZ = ZoneInfo("America/Los_Angeles")
 
@@ -464,27 +465,34 @@ def _drain_approvals(state, relay, drain_url, state_path=None):
     return outcomes
 
 
-def _sms_keychain(service):
-    """Read an SMS item; the app password is the shared Alertmanager item (any account)."""
-    if service != pager.SMS_PASSWORD_SERVICE:
-        return _keychain_secret(service)
-    try:
-        result = subprocess.run(
-            ["security", "find-generic-password", "-s", pager.SMS_PASSWORD_SERVICE, "-w"],
-            capture_output=True, text=True, timeout=10, check=False,
-        )
-        return result.stdout.strip() if result.returncode == 0 else ""
-    except (OSError, subprocess.SubprocessError):
-        return ""
-
-
-def _page(state, texts, relay):
-    """Mirror page texts to Slack, then text them within the daily SMS budget."""
+def _page(state, texts, relay, only_pages=False, now=None):
+    """Mirror existing page notices to Slack, then deliver due iMessage text records."""
     for text in texts:
         post_summary(relay, text)
+    if not only_pages:
+        text_records = state.setdefault("texts", {})
+        offers = state.get("pending_repairs", {})
+        for action_id, offer in offers.items():
+            if (offer.get("confirmed", True) and
+                    (offer.get("key") in repairs.STANDALONE or state.get("incident_active"))):
+                key = f"repair:{action_id}"
+                item = text_records.setdefault(key, {"text": offer["name"], "up": None, "open": True,
+                                                      "texted": None, "reminded": False, "owed": False})
+                item["visible"] = True
+            else:
+                item = text_records.get(f"repair:{action_id}")
+                if item is not None:
+                    item["visible"] = False
+        for key in [key for key in text_records if key.startswith("repair:") and
+                    key not in {f"repair:{action_id}" for action_id in offers}]:
+            del text_records[key]
     budget = int(os.environ.get("K3DM_HERMES_SMS_DAILY_BUDGET", "10"))
-    return pager.deliver(texts, state, timestamp()[:10],
-                         lambda text: pager.send_sms(_sms_keychain, text), budget=budget)
+    if now is None:
+        now = datetime.now().astimezone()
+    elif isinstance(now, (int, float)):
+        now = datetime.fromtimestamp(now).astimezone()
+    return pager.deliver(state, now, pager.send_text, budget=budget, only_pages=only_pages,
+                         notify=lambda text: post_summary(relay, text))
 
 
 def _e2e_dir():
@@ -842,31 +850,29 @@ _RELEASE_BRANCH = re.compile(r"^k3d-manager-v([0-9]+)\.([0-9]+)\.([0-9]+)$")
 _METRIC_LABEL = re.compile(r"^[A-Za-z0-9._/-]{1,100}$")
 
 
-def _newest_release_branch(current, env, lookup_failed=None):
-    """Return the highest numeric release branch on origin, never downgrading."""
+def _current_release_branch(current, env, lookup_failed=None):
+    """Choose the current release branch, falling back safely on lookup errors."""
     match = _RELEASE_BRANCH.fullmatch(current)
     if not match:
         return current
     current_version = tuple(map(int, match.groups()))
     try:
-        result = subprocess.run(["git", "ls-remote", "--heads", "origin", "k3d-manager-v*"],
+        result = subprocess.run(["git", "ls-remote", *LS_REMOTE_ARGS],
                                 cwd=ROOT, capture_output=True, text=True, timeout=60,
                                 check=False, env=env)
         if result.returncode != 0:
             if lookup_failed is not None:
                 lookup_failed.append(True)
             return current
-        branches = []
-        for line in result.stdout.splitlines():
-            fields = line.split()
-            if len(fields) != 2 or not fields[1].startswith("refs/heads/"):
-                continue
-            branch = fields[1].removeprefix("refs/heads/")
-            candidate = _RELEASE_BRANCH.fullmatch(branch)
-            if candidate:
-                branches.append((tuple(map(int, candidate.groups())), branch))
-        newer = [item for item in branches if item[0] > current_version]
-        return max(newer)[1] if newer else current
+        selected = current_release_branch(result.stdout)
+        if selected is None:
+            return current
+        branch, _commit, is_open = selected
+        selected_match = _RELEASE_BRANCH.fullmatch(branch)
+        selected_version = tuple(map(int, selected_match.groups()))
+        if is_open or selected_version >= current_version:
+            return branch
+        return current
     except Exception:
         if lookup_failed is not None:
             lookup_failed.append(True)
@@ -943,7 +949,7 @@ def _refresh_index(state, now=None):
     try:
         upstream_ref, upstream_branch = _index_ref()
         ref, branch = upstream_ref, upstream_branch
-        newest_branch = branch
+        release_branch = branch
         lookup_failed = []
         state["index_ref"] = ref
         fetch_env = os.environ.copy()
@@ -951,8 +957,8 @@ def _refresh_index(state, now=None):
             fetch_env["GIT_SSH_COMMAND"] = (
                 "/usr/bin/ssh -o BatchMode=yes -o ConnectTimeout=8 -o UseKeychain=yes")
         if not os.environ.get("K3DM_INDEX_REF", "").strip():
-            newest_branch = _newest_release_branch(branch, fetch_env, lookup_failed)
-            branch = newest_branch
+            release_branch = _current_release_branch(branch, fetch_env, lookup_failed)
+            branch = release_branch
             ref = f"origin/{branch}"
             state["index_ref"] = ref
         fetch_args = (["git", "fetch", "--quiet", "origin", branch]
@@ -1371,7 +1377,7 @@ def _poll_cycle(state, state_path, now=None, status_runner=_status_run):
             _save_state(state_path, state)
     except Exception as exc:
         print(f"urgent bug reminder skipped: {type(exc).__name__}", file=sys.stderr)
-    # Unknown status belongs to the webhook detector, including SMS escalation.
+    # Unknown status belongs to the webhook detector, including iMessage escalation.
     app_health_default_off = os.environ.get("K3DM_HERMES_APP_HEALTH_ENABLED") != "1"
     texts = pager.health_events(
         [item for item in records
@@ -1382,6 +1388,7 @@ def _poll_cycle(state, state_path, now=None, status_runner=_status_run):
                                    AUDIT_SERVICE, REPOSITORY)
     texts += pager.job_events(state, None)
     pages = _page(state, texts, relay)
+    _save_state(state_path, state)
     status_record = next((item for item in records if item.get("sensor") == "status_checks"), None)
     if (status_record and status_record.get("status") != "unknown" and
             (status_record.get("status") == "degraded" or state.get("status_groups"))):
@@ -1548,7 +1555,7 @@ def _main(args, state_path):
     except Exception as exc:
         fresh = _load_state(state_path)
         _page(fresh, pager.job_events(fresh, type(exc).__name__),
-              _keychain_secret("k3dm-slack-webhook"))
+              _keychain_secret("k3dm-slack-webhook"), only_pages=True)
         _save_state(state_path, fresh)
         raise
 

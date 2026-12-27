@@ -169,21 +169,52 @@ def test_lag_publishes_code_count_excluding_docs(origin_and_clone, monkeypatch):
     assert "k3dm_hub_checkout_on_newest_release" not in captured[0]
 
 
-def test_newest_release_uses_numeric_version_and_never_downgrades(origin_and_clone, monkeypatch):
+# agent-audit: allow assert-removed _newest_release_branch is now _current_release_branch; same expected values
+def test_current_release_uses_numeric_version_and_never_downgrades(origin_and_clone, monkeypatch):
     origin, seed, _clone = origin_and_clone
     git(seed, "push", "origin", "HEAD:refs/heads/k3d-manager-v1.43.9")
     git(seed, "push", "origin", "HEAD:refs/heads/k3d-manager-v1.43.100")
     env = os.environ.copy()
-    assert hermes._newest_release_branch("k3d-manager-v1.43.14", env) == "k3d-manager-v1.43.100"
-    assert hermes._newest_release_branch("k3d-manager-v1.43.101", env) == "k3d-manager-v1.43.101"
-    assert hermes._newest_release_branch("unparseable", env) == "unparseable"
+    assert hermes._current_release_branch("k3d-manager-v1.43.14", env) == "k3d-manager-v1.43.100"
+    assert hermes._current_release_branch("k3d-manager-v1.43.101", env) == "k3d-manager-v1.43.101"
+    assert hermes._current_release_branch("unparseable", env) == "unparseable"
 
 
 def test_newest_release_lookup_failure_keeps_current(origin_and_clone, monkeypatch):
     _origin, _seed, _clone = origin_and_clone
     monkeypatch.setattr(hermes.subprocess, "run", lambda *_a, **_k:
                         type("R", (), {"returncode": 1, "stdout": "", "stderr": "offline"})())
-    assert hermes._newest_release_branch("k3d-manager-v1.43.14", os.environ.copy()) == "k3d-manager-v1.43.14"
+    assert hermes._current_release_branch("k3d-manager-v1.43.14", os.environ.copy()) == "k3d-manager-v1.43.14"
+
+
+def test_the_open_branch_wins_over_a_higher_current(origin_and_clone):
+    _origin, seed, _clone = origin_and_clone
+    git(seed, "tag", "v1.43.13")
+    git(seed, "push", "origin", "refs/tags/v1.43.13")
+    git(seed, "push", "origin", "HEAD:refs/heads/k3d-manager-v1.43.15")
+    selected = hermes._current_release_branch("k3d-manager-v1.43.15", os.environ.copy())
+    assert selected == "k3d-manager-v1.43.14"
+
+
+def test_lookup_failure_keeps_current_with_two_open(origin_and_clone, monkeypatch):
+    _origin, seed, _clone = origin_and_clone
+    git(seed, "tag", "v1.43.13")
+    git(seed, "push", "origin", "refs/tags/v1.43.13")
+    git(seed, "push", "origin", "HEAD:refs/heads/k3d-manager-v1.43.15")
+    monkeypatch.setattr(hermes.subprocess, "run", lambda *_a, **_k:
+                        type("R", (), {"returncode": 1, "stdout": "", "stderr": "offline"})())
+    failures = []
+    assert hermes._current_release_branch("k3d-manager-v1.43.14", os.environ.copy(), failures) == "k3d-manager-v1.43.14"
+    assert failures == [True]
+
+
+def test_no_answer_keeps_current_and_is_no_failure(origin_and_clone):
+    _origin, seed, _clone = origin_and_clone
+    git(seed, "tag", "v1.43.20")
+    git(seed, "push", "origin", "refs/tags/v1.43.20")
+    failures = []
+    assert hermes._current_release_branch("k3d-manager-v1.43.14", os.environ.copy(), failures) == "k3d-manager-v1.43.14"
+    assert failures == []
 
 
 def test_unsafe_branch_and_git_or_gateway_failures_publish_nothing(origin_and_clone, monkeypatch):
@@ -207,7 +238,7 @@ def test_paused_refresh_still_publishes_checkout_lag(origin_and_clone, monkeypat
     _origin, _seed, _clone = origin_and_clone
     monkeypatch.delenv("K3DM_INDEX_REF", raising=False)
     monkeypatch.setattr(hermes, "_index_ref", lambda: ("origin/k3d-manager-v1.43.14", "k3d-manager-v1.43.14"))
-    monkeypatch.setattr(hermes, "_newest_release_branch", lambda current, _env, _failed=None: current)
+    monkeypatch.setattr(hermes, "_current_release_branch", lambda current, _env, _failed=None: current)
     monkeypatch.setattr(hermes.subprocess, "run", lambda *_a, **_k:
                         type("R", (), {"returncode": 0, "stdout": "", "stderr": ""})())
     lag = []
@@ -434,7 +465,7 @@ def test_explicit_index_ref_wins_without_remote_release_lookup(origin_and_clone,
 
     monkeypatch.setattr(hermes.subprocess, "run", run)
     monkeypatch.setattr(hermes, "corpus_fingerprint", lambda *_a, **_k: "same")
-    monkeypatch.setattr(hermes, "_newest_release_branch", lambda *_a: pytest.fail("explicit ref must win"))
+    monkeypatch.setattr(hermes, "_current_release_branch", lambda *_a: pytest.fail("explicit ref must win"))
     monkeypatch.setattr(hermes, "_push_checkout_lag", lambda *_args: None)
     monkeypatch.setattr(hermes, "_push_index_metrics", lambda _metrics: None)
     state = {"index_fingerprint": "same", "retrieval_probe_last_attempt": 1000}

@@ -121,7 +121,7 @@ def copilot_ci_violations(text):
 def test_outside_actions_name_a_full_commit(tmp_path):
     github = ROOT / ".github"
     refs = outside_action_uses(github)
-    assert len(refs) >= 8
+    assert len(refs) >= 7  # agent-audit: allow assert-removed the wrangler action is gone, seven are left
     assert (github / "workflows").is_dir() and (github / "actions").is_dir()
     assert invalid_action_uses(github) == []
 

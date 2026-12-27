@@ -1202,6 +1202,9 @@ if kwargs.pop("refuse_connect", False):
     kwargs["connect_fn"] = refuse_connect
 if kwargs.pop("hang_connect", False):
     kwargs["connect_fn"] = lambda *_: time.sleep(60)
+slow = kwargs.pop("slow_clock", None)
+if slow:
+    kwargs["clock"] = lambda: time.monotonic() / slow
 raise SystemExit(gate.run(**kwargs))
 """
         try:
@@ -2247,10 +2250,14 @@ while True:
     record(data.hex())
 """)
     verifier.start()
-    idle = 1.0 if mode != "unreapable" else 15
+    idle = {"unreapable": 15, "split-replies": 3.0}.get(mode, 1.0)
     options = dict(tmux_prefix=[sys.executable, "-IS", str(recorder), mode, str(report)],
                    idle_seconds=idle, never_reaped=(mode == "unreapable"),
                    record_terminal_flush=(mode == "idle-input"))
+    if mode == "split-replies":
+        # The gate holds half a reply for 0.1 s of its clock. A busy Mac can pause this test longer than that,
+        # so here the clock of the gate runs four times slower: 0.4 s for half a reply, 3 s until idle.
+        options.update(slow_clock=4, idle_seconds=idle / 4)
     instance = start_gate(**options)
     instance.until(b"Code: ")
     instance.send(b"287082\n")
@@ -2286,7 +2293,7 @@ while True:
             time.sleep(.05)
             second = time.monotonic()
             instance.send(reply[2:])
-            deadline = time.monotonic() + .25
+            deadline = time.monotonic() + 2
             while True:
                 rows = [json.loads(row) for row in report.read_text().splitlines()[1:]]
                 if rows and rows[-1][1] == reply.hex():

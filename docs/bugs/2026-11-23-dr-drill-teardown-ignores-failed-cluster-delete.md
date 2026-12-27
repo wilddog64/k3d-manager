@@ -1,6 +1,6 @@
 # Bug: `dr-drill` teardown ignores a failed `k3d cluster delete`, so the next drill is refused
 
-**Status:** OPEN — captured 2026-11-23 by Claude from the m2-air drill runs
+**Status:** LANDED — `7d401bbd`, `docs/plans/v1.51.2-batch-7-9a-drill-and-monitoring.md`, checked offline by Claude 2026-12-26; was: OPEN — captured 2026-11-23 by Claude from the m2-air drill runs
 **Priority:** P2 (operator, 2026-11-23) (triage 2026-11-25: was P3; Argon P2, Claude agreed)
 **Classified:** P2 by gemini-4-argon-medium, 2026-11-25 — `dr-drill` teardown silently ignores partial cluster deletion and blocks the next drill, with manual `k3d cluster delete dr-drill` as a documented workaround
 **Triage:** carry → v1.51.1 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next") (was v1.52.0; bug batches go in a patch release, operator, 2026-12-23)
@@ -8,7 +8,6 @@
 **Introduced by:** 38fbf3ab (v1.43.1, clean-room DR drill)
 **Should have been caught by:** offline test (teardown with a failing `k3d cluster delete` stub)
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-11-25
 **Prior art:** `docs/bugs/2026-10-10-dr-drill-keep-deletes-kubeconfig.md` (exact-slug glob; vector store unavailable) — read, different root cause (KEEP path)
 **Detected by:** Claude, m2-air, 2026-11-23 ~05:25 PST
 

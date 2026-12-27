@@ -21,6 +21,9 @@ _NUMBERS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "sev
 _LAST_N_RE = re.compile(r"\b(?:last|past|previous|recent)\s+(\d+|" + "|".join(_NUMBERS) + r")\s+releases?\b",
                         re.IGNORECASE)
 _CURRENT_RE = re.compile(r"\b(?:this|current|latest)\s+release\b", re.IGNORECASE)
+_LIST_WORD_RE = re.compile(r"[a-z0-9]+(?:\.[a-z0-9]+)*")
+_LIST_TRIGGERS = {"list", "show", "which"}
+_LIST_WORDS = set("list show which bug bugs can could you please me us all a an the were was been are is tell give in for of on from this current latest release p0 p1 p2 p3 open outstanding fixed closed resolved verified".split())
 _VERSION_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
 _BRANCH_RE = re.compile(r"k3d-manager-(v\d+\.\d+\.\d+)$")
 _OMITTED_NOUN_WORDS = {
@@ -40,6 +43,10 @@ class CountQuery(NamedTuple):
 
 def match(question):
     question = question or ""
+    if not _COUNT_RE.search(question):
+        listed = _match_list_query(question)
+        if listed is not None:
+            return listed
     has_release_context = (_RELEASE_RE.search(question) or _LAST_N_RE.search(question)
                            or _CURRENT_RE.search(question))
     implicit = has_release_context and _is_omitted_noun_bug_count(question)
@@ -62,6 +69,31 @@ def match(question):
     if state_match:
         state = "open" if state_match.group(1).lower() in ("open", "outstanding") else "closed"
     return CountQuery(release, priority_match.group(1).upper() if priority_match else None, state)
+
+
+def _match_list_query(question):
+    tokens = _LIST_WORD_RE.findall(question.lower())
+    if not tokens or not _LIST_TRIGGERS.intersection(tokens):
+        return None
+    if not {"bug", "bugs"}.intersection(tokens):
+        return None
+    versions = [token for token in tokens if re.fullmatch(r"v?\d+\.\d+\.\d+", token)]
+    current_phrases = sum(1 for pair in zip(tokens, tokens[1:])
+                          if pair in (("this", "release"), ("current", "release"), ("latest", "release")))
+    if len(versions) + current_phrases != 1:
+        return None
+    if len(versions) > 1 or current_phrases > 1:
+        return None
+    priorities = [token.upper() for token in tokens if re.fullmatch(r"p[0-3]", token)]
+    states = [token for token in tokens if token in ("open", "outstanding", "fixed", "closed", "resolved", "verified")]
+    if len(priorities) > 1 or len(states) > 1 or any(
+            token not in _LIST_WORDS and not re.fullmatch(r"v?\d+\.\d+\.\d+", token) for token in tokens):
+        return None
+    state = None
+    if states:
+        state = "open" if states[0] in ("open", "outstanding") else "closed"
+    return CountQuery("last:1" if current_phrases else "v" + versions[0].removeprefix("v"),
+                      priorities[0] if priorities else None, state)
 
 
 def _is_omitted_noun_bug_count(question):

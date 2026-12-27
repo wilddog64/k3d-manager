@@ -545,10 +545,18 @@ function _observability_install_alertmanager_auth_proxy() {
 }
 
 function _observability_install_prometheus_auth_proxy() {
+  local _strict="${1:-0}"
   if ! _is_mac; then
+    [[ "${_strict}" != 1 ]] || { _warn "[observability] Prometheus auth proxy requires macOS"; return 1; }
     return 0
   fi
-  if ! command -v launchctl >/dev/null 2>&1 || ! command -v python3 >/dev/null 2>&1; then
+  if ! command -v python3 >/dev/null 2>&1; then
+    [[ "${_strict}" != 1 ]] || { _warn "[observability] python3 not available — cannot install Prometheus auth proxy"; return 1; }
+    _warn "[observability] launchctl or python3 not available — skipping Prometheus auth proxy"
+    return 0
+  fi
+  if [[ "${K3DM_AGENT_LOAD:-}" != 0 ]] && ! command -v launchctl >/dev/null 2>&1; then
+    [[ "${_strict}" != 1 ]] || { _warn "[observability] launchctl not available — cannot load Prometheus auth proxy"; return 1; }
     _warn "[observability] launchctl or python3 not available — skipping Prometheus auth proxy"
     return 0
   fi
@@ -556,25 +564,39 @@ function _observability_install_prometheus_auth_proxy() {
   local _auth_file _plist_template _plist
   _auth_file="$(_observability_prometheus_auth_file)"
   if [[ ! -f "${_auth_file}" ]]; then
+    [[ "${_strict}" != 1 ]] || { _warn "[observability] Prometheus auth file missing"; return 1; }
     _warn "[observability] Prometheus auth file missing — skipping auth proxy"
     return 0
   fi
   _plist_template="${SCRIPT_DIR}/etc/launchd/com.k3d-manager.prometheus-auth-proxy.plist.tmpl"
   _plist="${HOME}/Library/LaunchAgents/com.k3d-manager.prometheus-auth-proxy.plist"
   if [[ ! -f "${_plist_template}" ]]; then
+    [[ "${_strict}" != 1 ]] || { _warn "[observability] Prometheus auth proxy template missing"; return 1; }
     _warn "[observability] Prometheus auth proxy template missing — skipping"
     return 0
   fi
 
-  mkdir -p "$(dirname "${_plist}")"
-  sed \
+  if ! mkdir -p "$(dirname "${_plist}")"; then
+    _warn "[observability] Prometheus auth proxy LaunchAgents directory could not be created"
+    return 1
+  fi
+  if ! sed \
     -e "s|{{PYTHON3_PATH}}|$(_observability_python3_path)|g" \
     -e "s|{{PROMETHEUS_PROXY_BIN}}|${SCRIPT_DIR}/../bin/prometheus-auth-proxy|g" \
     -e "s|{{PROMETHEUS_AUTH_FILE}}|${_auth_file}|g" \
     -e "s|{{HOME}}|${HOME}|g" \
-    "${_plist_template}" > "${_plist}"
-  _observability_launchd_reload "com.k3d-manager.prometheus-auth-proxy" "${_plist}"
+    "${_plist_template}" > "${_plist}"; then
+    _warn "[observability] Prometheus auth proxy plist could not be written"
+    return 1
+  fi
+  if [[ "${K3DM_AGENT_LOAD:-}" != 0 ]]; then
+    _observability_launchd_reload "com.k3d-manager.prometheus-auth-proxy" "${_plist}"
+  fi
   _info "[observability] Prometheus auth proxy installed — localhost:19090 now requires login"
+}
+
+function observability_install_prometheus_auth_proxy() {
+  _observability_install_prometheus_auth_proxy 1
 }
 
 function _observability_refresh_prometheus_auth_proxy() {

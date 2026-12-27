@@ -5,7 +5,9 @@ MAKEFILE="${BATS_TEST_DIRNAME}/../../../Makefile"
 setup() {
   RECIPE="$(awk '/^hermes-drain-token:/,/^$/' "${MAKEFILE}")"
   RELAY_DIR="${BATS_TEST_TMPDIR}/relay"
-  mkdir -p "${RELAY_DIR}"
+  mkdir -p "${RELAY_DIR}" "${BATS_TEST_TMPDIR}/wrangler"
+  cp "${BATS_TEST_DIRNAME}/../../../workers/slack-relay/package.json" "${BATS_TEST_DIRNAME}/../../../workers/slack-relay/package-lock.json" "${BATS_TEST_TMPDIR}/wrangler/"
+  export K3DM_WRANGLER_DIR="${BATS_TEST_TMPDIR}/wrangler"
   cp "${BATS_TEST_DIRNAME}/../../../workers/slack-relay/wrangler.toml" "${RELAY_DIR}/wrangler.toml"
   sed -i.bak '/^\[\[kv_namespaces\]\]$/,/^id = /d' "${RELAY_DIR}/wrangler.toml"
   printf '%s\n' '# [[kv_namespaces]]' '# binding = "APPROVALS_KV"' '# id = "<namespace-id>"' >>"${RELAY_DIR}/wrangler.toml"
@@ -30,23 +32,28 @@ if [[ "${1:-}" == "find-generic-password" ]]; then
   esac
 fi
 EOF
-  cat >"${BATS_TEST_TMPDIR}/bin/npx" <<'EOF'
+  cat >"${BATS_TEST_TMPDIR}/bin/npm" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+[[ "${CLOUDFLARE_API_TOKEN+x}" != x ]]
+mkdir -p "${K3DM_WRANGLER_DIR}/node_modules/wrangler/bin"
+: >"${K3DM_WRANGLER_DIR}/node_modules/wrangler/bin/wrangler.js"
+EOF
+  cat >"${BATS_TEST_TMPDIR}/bin/node" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 printf 'argv:' >>"${BATS_TEST_TMPDIR}/npx.log"
 printf ' <%s>' "$@" >>"${BATS_TEST_TMPDIR}/npx.log"
 printf '\n' >>"${BATS_TEST_TMPDIR}/npx.log"
 cat >"${BATS_TEST_TMPDIR}/npx.stdin"
-if [[ "$*" == *"kv namespace create APPROVALS_KV"* ]]; then
-  printf 'id = "0123456789abcdef0123456789abcdef"\n'
-fi
+if [[ "$*" == *"kv namespace create APPROVALS_KV"* ]]; then printf 'id = "0123456789abcdef0123456789abcdef"\n'; fi
 EOF
   cat >"${BATS_TEST_TMPDIR}/bin/openssl" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 printf '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n'
 EOF
-  chmod +x "${BATS_TEST_TMPDIR}/bin/security" "${BATS_TEST_TMPDIR}/bin/npx" "${BATS_TEST_TMPDIR}/bin/openssl"
+  chmod +x "${BATS_TEST_TMPDIR}/bin/security" "${BATS_TEST_TMPDIR}/bin/npm" "${BATS_TEST_TMPDIR}/bin/node" "${BATS_TEST_TMPDIR}/bin/openssl"
   export PATH="${BATS_TEST_TMPDIR}/bin:${PATH}"
 }
 
@@ -139,7 +146,7 @@ EOF
 }
 
 @test "hermes-approvals-kv shows wrangler's output when namespace create fails" {
-  printf '#!/usr/bin/env bash\necho "A namespace with this title already exists"\nexit 1\n' >"${BATS_TEST_TMPDIR}/bin/npx"
+  printf '#!/usr/bin/env bash\necho "A namespace with this title already exists"\nexit 1\n' >"${BATS_TEST_TMPDIR}/bin/node"
 
   run make -f "${MAKEFILE}" RELAY_DIR="${RELAY_DIR}" hermes-approvals-kv </dev/null
 

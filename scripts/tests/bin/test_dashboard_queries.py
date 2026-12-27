@@ -104,8 +104,7 @@ def fixture_metrics(tmp_path):
     """Run the real offline producers on a tagged fixture repo, docs, and ledger."""
     producer = load_module("vectordb_metrics_dashboard_test", ROOT / "bin/k3dm-vectordb-metrics")
     dispatch = load_module("dispatch_metrics_dashboard_test", ROOT / "bin/k3dm-dispatch-metrics")
-    release = next(item for item in load_dashboard()["templating"]["list"]
-                   if item["name"] == "release")["current"]["value"][0]
+    release = "v1.43.6"
     repo = tmp_path / "repo"
     docs = repo / "docs"
     (docs / "bugs").mkdir(parents=True)
@@ -228,8 +227,11 @@ def substitute_variables(expr, dashboard, series):
     selected = [re.search(grafana_regex, value).group("value") for value in label_values
                 if re.search(grafana_regex, value)]
     chosen = release_var["current"]["value"]
-    if chosen == [".*"] or chosen == ".*":
-        chosen = [".*"]
+    assert selected, "release variable regex did not select producer release_order values"
+    if chosen == ["$__all"]:
+        all_value = release_var["allValue"]
+        assert all(re.fullmatch(all_value, value) for value in selected), "All leaves releases out"
+        chosen = [all_value]
     else:
         chosen = [value for value in chosen if value in selected]
     assert chosen, "release variable regex did not select producer release_order values"

@@ -1,21 +1,17 @@
-"""Hermes SMS pager: a short allowlist of must-know events texted to the operator's phone.
+"""Hermes iMessage pager: a short allowlist of must-know events texted to the operator's phone.
 
 Paging deliberately bypasses the two-signal correlator. Every page is de-duplicated
-(one text on the way down, one on recovery) and capped by a daily SMS budget kept in
-state. Delivery is Gmail SMTP to a carrier SMS gateway, with credentials read from the
-laptop login Keychain only -- never from Vault, which lives in the cluster Hermes must
-outlive.
+(one text on the way down, one on recovery) and capped by a daily budget kept in state.
+Delivery uses the hub's iMessage helper and never reads a messaging credential from Keychain.
 """
 
-import smtplib
-from email.message import EmailMessage
+import os
+import signal
+import subprocess
+from datetime import datetime, timezone
+from pathlib import Path
 
-SMS_FROM_SERVICE = "k3dm-hermes-sms-from"
-SMS_PASSWORD_SERVICE = "k3dm-alertmanager-gmail-app-password"
-SMS_TO_SERVICE = "k3dm-hermes-sms-to"
-SMS_MAX_CHARS = 140
-SMTP_HOST = "smtp.gmail.com"
-SMTP_PORT = 587
+SMS_MAX_CHARS = 300
 WEBHOOK_SENSORS = ("eso", "data_layer")
 WEBHOOK_DOWN_CYCLES = 2
 SENSOR_UNKNOWN_CYCLES = 6
@@ -23,24 +19,25 @@ JOB_FAILURE_CYCLES = 2
 SEVERE = ("critical", "high")
 
 
-def send_sms(keychain, text, smtp_factory=smtplib.SMTP):
-    """Text one message through Gmail SMTP; return success. Never raises."""
-    sender = keychain(SMS_FROM_SERVICE)
-    password = keychain(SMS_PASSWORD_SERVICE)
-    recipient = keychain(SMS_TO_SERVICE)
-    if not (sender and password and recipient):
-        return False
-    message = EmailMessage()
-    message["From"] = sender
-    message["To"] = recipient
-    message["Subject"] = "Hermes"
-    message.set_content(text[:SMS_MAX_CHARS])
+def send_text(text, program=None, timeout=35):
+    """Send one text over stdin; return success and never expose helper output."""
+    if program is None:
+        program = os.environ.get("K3DM_IMESSAGE_NOTIFY_BIN")
+    if not program:
+        program = str(Path(__file__).resolve().parents[3] / "bin" / "k3dm-imessage-notify")
     try:
-        with smtp_factory(SMTP_HOST, SMTP_PORT, timeout=20) as smtp:
-            smtp.starttls()
-            smtp.login(sender, password)
-            smtp.send_message(message)
-        return True
+        process = subprocess.Popen([program], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+                                   stderr=subprocess.DEVNULL, start_new_session=True)
+        try:
+            process.communicate(text[:SMS_MAX_CHARS].encode(), timeout=timeout)
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            process.communicate()
+            return False
+        return process.returncode == 0
     except Exception:
         return False
 
@@ -53,11 +50,23 @@ def _streak(state, key, active):
 
 def _transition(state, key, firing, down_text, up_text):
     open_pages = state.setdefault("pager_open", [])
+    texts = state.setdefault("texts", {})
     if firing and key not in open_pages:
         open_pages.append(key)
+        previous = texts.get(key)
+        texts[key] = {"text": down_text, "up": None, "open": True,
+                      "texted": None, "reminded": False,
+                      "owed": bool(previous and (previous.get("texted") or previous.get("owed")))}
         return [down_text]
     if not firing and key in open_pages:
         open_pages.remove(key)
+        item = texts.get(key)
+        if item is not None:
+            if not item.get("texted") and not item.get("owed"):
+                texts.pop(key, None)
+            else:
+                item["open"] = False
+                item["up"] = up_text
         return [up_text]
     return []
 
@@ -122,22 +131,103 @@ def security_events(github_get, keychain, state, this_hour, token_service, repo)
     seen = set(state.get("pager_security_seen", []))
     new = [item for item in current if item not in seen]
     state["pager_security_seen"] = sorted(current)
+    texts = state.setdefault("texts", {})
+    prefix = "security:"
+    open_keys = {prefix + item for item in current}
+    for key in [key for key in texts if key.startswith(prefix) and key not in open_keys]:
+        del texts[key]
+    for item in new:
+        key = prefix + item
+        texts[key] = {"text": repo, "up": None, "open": True, "texted": None,
+                      "reminded": False, "owed": False}
     if not new:
         return []
     return [f"Hermes security: {len(new)} new critical/high alert(s) in {repo}: "
             + ", ".join(new)]
 
 
-def deliver(texts, state, today, send, budget=10):
-    """Send texts within the per-UTC-day SMS budget; return the texts actually sent."""
-    counter = state.setdefault("pager_budget", {"day": today, "count": 0})
-    if counter.get("day") != today:
-        counter.update({"day": today, "count": 0})
+def deliver(state, now, send, budget=10, only_pages=False, notify=None):
+    """Send due records in order, with day window, retry, reminder and health accounting."""
+    if now is None:
+        now = datetime.now().astimezone()
+    if now.tzinfo is None or now.utcoffset() is None:
+        raise ValueError("now must be timezone-aware")
+    now_utc = now.astimezone(timezone.utc)
+    local_hour = now.hour
+    if local_hour < 7 or local_hour >= 23:
+        return []
+    day = now.date().isoformat()
+    health = state.setdefault("text_health", {"fail_streak": 0, "fail_notified": False,
+                                                "limit_day": None})
+    counter = state.setdefault("pager_budget", {"day": day, "count": 0})
+    if counter.get("day") != day:
+        counter.update({"day": day, "count": 0})
+    items = state.setdefault("texts", {})
+    due = []
+    security_by_repo = {}
+    for key, item in items.items():
+        if key.startswith("repair:") or key.startswith("security:"):
+            if only_pages:
+                continue
+        if key.startswith("security:") and not item.get("texted"):
+            security_by_repo.setdefault(item["text"], []).append(key)
+        elif key.startswith("repair:"):
+            if not item.get("visible", True):
+                continue
+            if not item.get("texted"):
+                due.append((3, key, f"Hermes offers a repair: {item['text']}. Approve it in Slack."))
+            elif not item.get("reminded") and (now_utc - datetime.fromisoformat(item["texted"]).astimezone(timezone.utc)).total_seconds() >= 4 * 3600:
+                due.append((4, key, f"Hermes still waits for your answer: {item['text']}. Approve it in Slack."))
+        elif item.get("open"):
+            if not item.get("texted"):
+                due.append((0, key, item["text"]))
+        elif item.get("up"):
+            due.append((1, key, item["up"]))
+    for repo, keys in security_by_repo.items():
+        ids = sorted(key.removeprefix("security:") for key in keys)
+        due.append((2, "security:" + repo, f"Hermes security: {len(ids)} new critical/high alert(s) in {repo}: "
+                    + ", ".join(ids)))
+    due.sort(key=lambda entry: (entry[0], entry[1]))
     sent = []
-    for text in texts:
+    failed = False
+    for _priority, key, text in due:
         if counter["count"] >= budget:
+            if health.get("limit_day") != day:
+                health["limit_day"] = day
+                if notify:
+                    notify(f"Hermes reached its limit of {budget} texts today. Slack still gets everything.")
+            break
+        if not send(text):
+            failed = True
             break
         counter["count"] += 1
-        if send(text):
-            sent.append(text)
+        sent.append(text)
+        if key.startswith("security:"):
+            for alert_key in security_by_repo[key.removeprefix("security:")]:
+                items[alert_key]["texted"] = now_utc.isoformat()
+            continue
+        item = items[key]
+        if key.startswith("repair:") and item.get("texted"):
+            item["reminded"] = True
+        elif key.startswith("repair:"):
+            item["texted"] = now_utc.isoformat()
+        elif item.get("open"):
+            item["texted"] = now_utc.isoformat()
+            item["owed"] = False
+        else:
+            item["up"] = None
+            item["owed"] = False
+            items.pop(key, None)
+    if failed:
+        health["fail_streak"] = health.get("fail_streak", 0) + 1
+        if health["fail_streak"] >= 3 and not health.get("fail_notified"):
+            health["fail_notified"] = True
+            if notify:
+                notify("Hermes cannot send texts from this Mac. Slack still gets everything.")
+    elif sent:
+        health["fail_streak"] = 0
+        if health.get("fail_notified"):
+            health["fail_notified"] = False
+            if notify:
+                notify("Hermes can send texts again.")
     return sent

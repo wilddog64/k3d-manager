@@ -930,7 +930,11 @@ v1.51.0 is **full at 5 of 5 plans**: web console part B, Slack promote path, age
 
 **Bug-fix release (operator, 2026-12-24, "yes"):** the rest of the P2 bug batches, 4b (`dispatch-prune`) and 5 to 10; plan [`v1.52.0-p2-bug-batches`](plans/v1.52.0-p2-bug-batches.md). v1.51.1 ships batches 1, 2, 4a and 3.
 
+**All of them before the release (operator, 2026-12-26):** "I don't want to keep pushing to next patch release. let's get those 26 bugs fixed then release v1.51.2". Nothing of batches 4b to 10 moves to v1.51.3.
+
 ### Candidate milestone — v1.52.0
+
+**Started 2026-12-24 (operator: "you cn start with plan 2 - M2 test runner"):** branch `k3d-manager-v1.52.0`, cut from `k3d-manager-v1.51.2` and kept beside it in its own folder; it takes `main` in after v1.51.2 merges. First work: the M2 test runner, child A.
 
 **Content since 2026-12-23 (operator):** the five plans, and the unfinished rest of three v1.51.0 plans (M2 test runner, CVE rescan C and D, web console part B). The bug batches moved to v1.51.1. The branch is cut again from `main` after v1.51.1 merges.
 
@@ -942,9 +946,9 @@ v1.51.0 is **full at 5 of 5 plans**: web console part B, Slack promote path, age
 
 **M2 test runner first (operator, 2026-12-20: "we should prioritize distribute tasks across aviable laptop: m2, m4, and m5", then "yes"):** the two children of [`v1.51.0-console-mac-test-runner`](plans/v1.51.0-console-mac-test-runner.md) go ahead of the bug batches. Next step: capture C7 (operator at the m2: lid closed, then Wi-Fi off, during a job), then dispatch child A. Real worker tasks on the m5 come after it, with their own spec (separate clone, CPU limit, no access to the hub's credentials; ideas row 2026-12-12 "Multi-machine dispatch").
 
-**Plans v1.52.0 (5 of 5):** [`v1.52.0-engineering-decision-digest`](plans/v1.52.0-engineering-decision-digest.md); [`v1.52.0-bug-count-query-translation`](plans/v1.52.0-bug-count-query-translation.md); [`v1.52.0-gemini-embedding-usage-quota-visibility`](plans/v1.52.0-gemini-embedding-usage-quota-visibility.md); [`v1.52.0-memory-bank-selective-vector-indexing`](plans/v1.52.0-memory-bank-selective-vector-indexing.md); [`v1.52.0-vectordb-index-provenance-dashboard`](plans/v1.52.0-vectordb-index-provenance-dashboard.md)
+**Plans v1.52.0 (5 of 5):** [`v1.52.0-engineering-decision-digest`](plans/v1.52.0-engineering-decision-digest.md); [`v1.52.0-bug-count-query-translation`](plans/v1.52.0-bug-count-query-translation.md); [`v1.52.0-gemini-embedding-usage-quota-visibility`](plans/v1.52.0-gemini-embedding-usage-quota-visibility.md); [`v1.52.0-memory-bank-selective-vector-indexing`](plans/v1.52.0-memory-bank-selective-vector-indexing.md); [`v1.52.0-scheduled-dr-drill`](plans/v1.52.0-scheduled-dr-drill.md)
 
-**Full at 5 of 5 plans** (operator, groom 2026-12-13): bug-count questions, index provenance dashboard, Engineering Decision Digest (since 2026-12-14, operator "yes"; engineering work tracking moved to v1.53.0), Gemini embedding usage, selective memory-bank indexing. Moved out at that groom: per-suite test metrics (to v1.54.0) and Codex model routing (to the ordered backlog). The counts inside the paragraphs below are from 2026-10-15.
+**Full at 5 of 5 plans** (operator, groom 2026-12-13): bug-count questions, index provenance dashboard (moved to v1.55.0 on 2026-12-26 for the automatic recovery drill), Engineering Decision Digest (since 2026-12-14, operator "yes"; engineering work tracking moved to v1.53.0), Gemini embedding usage, selective memory-bank indexing. Moved out at that groom: per-suite test metrics (to v1.54.0) and Codex model routing (to the ordered backlog). The counts inside the paragraphs below are from 2026-10-15.
 
 **Bug-count questions in plain English.** Slack count questions that miss the regex router are
 translated by the model into a small query object (releases, priority, state, Filed date range),
@@ -955,7 +959,12 @@ and count replies list the docs they counted instead of `Sources: none`. Split i
 v1.50.0 is at its five-plan cap (Claude, 2026-10-10); it also needs the v1.46.0 Filed date. Scope:
 [`v1.52.0-bug-count-query-translation.md`](plans/v1.52.0-bug-count-query-translation.md).
 
-**VectorDB indexing provenance and freshness dashboard** (operator, 2026-10-15): distinguish last attempt, last successful indexing, runtime duration, tracked/fetched Git SHA and last fully indexed SHA; do not infer successful indexing from `noop` or zero backlog. Scope: [`v1.52.0-vectordb-index-provenance-dashboard.md`](plans/v1.52.0-vectordb-index-provenance-dashboard.md). Complements v1.46.0 bounded read-only index diagnostics. v1.52.0 had **2 of 5 plans** before the Gemini usage proposal.
+**Weekly DR drill, unattended** (operator, 2026-10-11). A GUI LaunchAgent on the M2 runs the drill
+on Sunday 05:00 in an explicit unattended mode. That mode requires the `enforce` Keychain guard,
+refuses on a locked keychain, never widens an ACL, and writes a failed result on refusal so
+`DRDrillFailed` fires the same day. The M4 pulls and publishes daily, so the M2 never holds the data
+repo key. Scope: [`v1.52.0-scheduled-dr-drill.md`](plans/v1.52.0-scheduled-dr-drill.md).
+Moved here from v1.55.0 on 2026-12-26 (operator: "yes"), in exchange for the vector database dashboard: the request is from 2026-10-11, and the published drills are 25, 24, 10 and 18 days apart instead of 7. Two bugs come along: [`teardown`](bugs/2026-11-23-dr-drill-teardown-ignores-failed-cluster-delete.md) and [`publish cannot be repeated`](bugs/2026-12-08-dr-drill-publish-cannot-retry-metrics-push-after-commit.md).
 
 
 (Moved from v1.51.0, operator, 2026-12-14; Work Tracking needs it, so it comes first.) **Engineering Decision Digest** (operator, 2026-10-11). One digest answers: what did I request,
@@ -1038,7 +1047,7 @@ Split 2026-10-29 by Claude: v1.50.0 and v1.52.0 each held six active plans. Over
 
 ### Candidate milestone — v1.55.0
 
-**Plans v1.55.0 (5 of 5):** [`v1.55.0-hermes-not-running-recovery`](plans/v1.55.0-hermes-not-running-recovery.md); [`v1.55.0-hostinger-offsite-hub-watch`](plans/v1.55.0-hostinger-offsite-hub-watch.md); [`v1.55.0-scheduled-dr-drill`](plans/v1.55.0-scheduled-dr-drill.md); [`v1.55.0-hub-data-backup-integrity`](plans/v1.55.0-hub-data-backup-integrity.md); [`v1.55.0-dr-drill-dashboard`](plans/v1.55.0-dr-drill-dashboard.md)
+**Plans v1.55.0 (5 of 5):** [`v1.55.0-hermes-not-running-recovery`](plans/v1.55.0-hermes-not-running-recovery.md); [`v1.55.0-hostinger-offsite-hub-watch`](plans/v1.55.0-hostinger-offsite-hub-watch.md); [`v1.55.0-vectordb-index-provenance-dashboard`](plans/v1.55.0-vectordb-index-provenance-dashboard.md); [`v1.55.0-hub-data-backup-integrity`](plans/v1.55.0-hub-data-backup-integrity.md); [`v1.55.0-dr-drill-dashboard`](plans/v1.55.0-dr-drill-dashboard.md)
 
 **Hermes self-recovery via the webhook.** When `HermesNotRunning` fires, Alertmanager routes it to a
 new webhook route that diagnoses the Hermes LaunchAgent with a fixed routine (no model): not loaded,
@@ -1056,13 +1065,9 @@ heartbeat alerts only while the hub is reachable. Planned downtime takes a `make
 maintenance silence. Scope:
 [`v1.55.0-hostinger-offsite-hub-watch.md`](plans/v1.55.0-hostinger-offsite-hub-watch.md).
 
-**Weekly DR drill, unattended** (operator, 2026-10-11). A GUI LaunchAgent on the M2 runs the drill
-on Sunday 05:00 in an explicit unattended mode. That mode requires the `enforce` Keychain guard,
-refuses on a locked keychain, never widens an ACL, and writes a failed result on refusal so
-`DRDrillFailed` fires the same day. The M4 pulls and publishes daily, so the M2 never holds the data
-repo key. Scope: [`v1.55.0-scheduled-dr-drill.md`](plans/v1.55.0-scheduled-dr-drill.md). v1.55.0 is
-**full at 5 of 5 plans** (also `v1.55.0-dr-drill-dashboard.md`,
-`v1.55.0-hub-data-backup-integrity.md`); the next v1.55.0 item goes to v1.56.0.
+**VectorDB indexing provenance and freshness dashboard** (operator, 2026-10-15): distinguish last attempt, last successful indexing, runtime duration, tracked/fetched Git SHA and last fully indexed SHA; do not infer successful indexing from `noop` or zero backlog. Scope: [`v1.55.0-vectordb-index-provenance-dashboard.md`](plans/v1.55.0-vectordb-index-provenance-dashboard.md). Complements v1.46.0 bounded read-only index diagnostics. Moved here from v1.52.0 on 2026-12-26 (operator: "yes"), in exchange for the automatic recovery drill.
+
+v1.55.0 is **full at 5 of 5 plans** (also `v1.55.0-dr-drill-dashboard.md`, `v1.55.0-hub-data-backup-integrity.md`); the next v1.55.0 item goes to v1.56.0.
 
 ### Candidate milestone — v1.56.0
 

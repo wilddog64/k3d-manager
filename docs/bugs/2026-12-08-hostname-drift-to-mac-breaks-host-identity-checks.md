@@ -1,6 +1,6 @@
 # Hostname drifted to "Mac" on all three Macs; tools that key on `hostname` misbehave
 
-**Status:** OPEN — captured, triaged 2026-12-13
+**Status:** LANDED — `4c242d44`, v1.51.2 batch 8b/10, checked offline by Claude 2026-12-26; was: OPEN — captured, triaged 2026-12-13
 **Priority:** P2 (proposed; Neon classifies) — the hub silently stops pushing repo-sync metrics, and the e2e lock can call a live remote lock stale; workaround: operator sets `HostName` on each Mac
 **Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Hostname drift silently drops hub metrics and misclassifies live locks; workaround is setting HostName manually."
 **Introduced by:** pre-existing (tools assume `hostname` is stable; the drift is macOS taking the name from DHCP when `HostName` is unset)
@@ -8,7 +8,6 @@
 **Introducing change reviewed:** unknown
 **Triage:** carry → v1.51.1 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next") (was v1.52.0; bug batches go in a patch release, operator, 2026-12-23)
 **Branch:** `k3d-manager-v1.51.1`
-**Waiting on:** dispatch — since 2026-12-13
 **Prior art:** none by exact slug (`*hostname*` finds only 2026-12-05-ssh-readiness-hostname-test-flaky-on-second-boundary, read, different issue: a test timing flake); similarity pass not run (embeddings credential rc 36, Keychain locked)
 
 ## What happened

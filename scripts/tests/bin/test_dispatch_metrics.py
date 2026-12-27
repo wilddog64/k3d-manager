@@ -300,6 +300,24 @@ def test_agy_quota_reads_captured_json_and_exports_only_numeric_quota(tmp_path, 
     assert "agy quota read failed: " not in capsys.readouterr().err
 
 
+def test_agy_host_metric_uses_host_name_helper(monkeypatch):
+    class Result:
+        stdout = "m5-air\n"
+    monkeypatch.setattr(dispatch_metrics.subprocess, "run", lambda *_a, **_k: Result())
+    assert dispatch_metrics._short_host_name() == "m5-air"
+
+
+def test_agy_metrics_label_comes_from_the_helper(monkeypatch, tmp_path):
+    monkeypatch.setattr(dispatch_metrics, "_short_host_name", lambda: "helper-name")
+    monkeypatch.setattr(dispatch_metrics.socket, "gethostname", lambda: "Mac.local")
+    brain = tmp_path / "brain"
+    brain.mkdir()
+    output = []
+    dispatch_metrics._agy_metrics(output, tmp_path / "ledger.jsonl", 100, brain_root=brain)
+    assert any('k3dm_agy_source_present{host="helper-name"' in line for line in output)
+    assert not any('host="Mac"' in line for line in output)
+
+
 @pytest.mark.parametrize("body,reason", [
     ("echo private >&2; exit 1", "exit"), ("echo nope", "json"), ("echo '[]'", "json"),
     ("echo '{\"command\":\"bad\"}'", "json"),

@@ -20,8 +20,9 @@ if [[ "${1:-}" == "--uninstall" ]]; then
   exit 0
 fi
 
-_rotate=false
-[[ "${1:-}" == "--rotate" ]] && _rotate=true
+if [[ "${1:-}" == "--rotate" ]]; then
+  exec "${SCRIPT_DIR}/rotate-webhook-token"
+fi
 
 if [[ ! -x "${PYTHON3_PATH}" ]]; then
   echo "[k3dm-webhook-setup] ERROR: python@3.14 is not installed; run: brew install python@3.14" >&2
@@ -39,7 +40,7 @@ if [[ "${K3DM_AGENT_LOAD:-1}" == 0 ]]; then
 elif _existing_token="$(security find-generic-password -s "${KEYCHAIN_SERVICE}" -a "${KEYCHAIN_ACCOUNT}" -w 2>/dev/null || true)"; then
   :
 fi
-if [[ "${K3DM_AGENT_LOAD:-1}" != 0 && ( "${_rotate}" == "true" || -z "${_existing_token}" ) ]]; then
+if [[ "${K3DM_AGENT_LOAD:-1}" != 0 && -z "${_existing_token}" ]]; then
   # shellcheck source=scripts/lib/keychain_write.sh
   source "${SCRIPT_DIR}/../scripts/lib/keychain_write.sh"
   TOKEN="$("${PYTHON3_PATH}" -c 'import secrets; print(secrets.token_hex(32))')"
@@ -61,12 +62,6 @@ _REPO="$(gh repo view --json nameWithOwner -q '.nameWithOwner' 2>/dev/null)" || 
 if [[ -n "${_REPO}" && "${K3DM_AGENT_LOAD:-1}" != 0 ]]; then
   printf '%s' "${TOKEN}" | gh secret set K3DM_WEBHOOK_TOKEN --repo "${_REPO}"
   echo "[k3dm-webhook-setup] GitHub secret K3DM_WEBHOOK_TOKEN updated for ${_REPO}"
-fi
-
-if [[ "${_rotate}" == "true" ]]; then
-  echo "[k3dm-webhook-setup] Token rotated — daemon picks up new token on next request"
-  echo "[k3dm-webhook-setup] To update the Cloudflare Worker: gh workflow run deploy-worker.yml"
-  exit 0
 fi
 
 # Render and install launchd plist

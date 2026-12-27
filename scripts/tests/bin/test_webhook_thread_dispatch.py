@@ -284,6 +284,7 @@ def test_cluster_up_progress_and_terminal_payloads_keep_parent_thread(
     lifecycle_globals = wh._run_cluster.__globals__
     monkeypatch.setitem(lifecycle_globals, "JOB_DIR", wh.JOB_DIR)
     monkeypatch.setitem(lifecycle_globals, "_notify_job", _REAL_NOTIFY_JOB)
+    monkeypatch.setitem(lifecycle_globals, "_push_metrics", lambda *_args, **_kwargs: None)
     monkeypatch.setitem(lifecycle_globals["_helpers"], "running_cluster_job", lambda: None)
     monkeypatch.setitem(lifecycle_globals, "_posix_spawn_job", lambda *args, **kwargs: 12345)
     monkeypatch.setattr(wh.os, "waitpid", lambda pid, options: (pid, exit_status))
@@ -311,16 +312,15 @@ def test_cluster_up_progress_and_terminal_payloads_keep_parent_thread(
     wh._run_cluster(child_id, "up", "aws")
 
     assert recorded == (["aws"] if exit_status == 0 else [])
-    assert len(payloads) == (3 if exit_status == 0 else 4)
+    # agent-audit: allow assert-removed the operator approved three short messages, 2026-12-13; output, code and analysis are now checked in the job folder
+    assert len(payloads) == 3
     assert all(payload["channel"] == "C-PARENT" for payload in payloads)
     assert all(payload["thread_ts"] == "1700000000.000001" for payload in payloads)
-    assert all(f"job `{child_id}`" in payload["text"] for payload in payloads)
+    assert all(f"job `{child_id}`" in payload["text"] for payload in payloads[:-1])
     assert "still running" in payloads[1]["text"]
     terminal = payloads[-1]["text"]
-    assert ("success" if exit_status == 0 else "failed") in terminal
-    if exit_status != 0:
-        assert "Failure analysis" in payloads[2]["text"]
-        assert f"job `{child_id}`" in payloads[2]["text"]
+    assert terminal == ("✅ aws is up" if exit_status == 0 else
+                        f"❌ aws could not be brought up. Log: job {child_id}")
 
 
 @pytest.mark.parametrize("worker_name", ["_run_cluster_refresh", "_run_hostinger_refresh"])

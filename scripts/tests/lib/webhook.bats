@@ -628,7 +628,7 @@ PY
 }
 
 @test "webhook analysis uses ordered candidates and a safe sentinel" {
-    run python3 -c 'import sys; source = "".join(open(sys.argv[1]).read().split()); assert "os.environ.get(\"K3DM_AI_BIN_ORDER\",\"agy,gemini\")" in source, "ordered AI candidate environment lookup not found"' \
+    run python3 -c 'import sys; source = "".join(open(sys.argv[1]).read().split()); assert "os.environ.get(\"K3DM_AI_BIN_ORDER\",\"gemini,agy\")" in source, "ordered AI candidate environment lookup not found"' \
         "${BATS_TEST_DIRNAME}/../../../scripts/lib/webhook/agent.py"
     [ "$status" -eq 0 ]
 

@@ -47,4 +47,4 @@ What happened that day, as input for the spec:
 - **Wake a session (operator, 2026-12-23):** "is it poosble both you and opus 4.8 be aware of message arrive and need your attenstion? we probably also need this build into t-rex". Works today without t-rex: `board-wait --for <name>` ends when a
   message for that session is new or changed, prints only its checked file name, and the end of a background command wakes a Claude Code session. Limits: each session must start it again after each message, and it stops with the session.
   In t-rex: mark the pane that has an unread message, show the message to the operator, count the unread ones in the status row. t-rex sends the name only, never the text, and stops when two sessions wake each other again and again.
-- **Open for the operator:** the place of this plan in the order (now after A2d, scroll back and B2); if t-rex may type into a session's pane to wake it.
+- **Open for the operator:** the place of this plan in the order (after the v0.0.2 release; it takes over A2d from `t-rex-v0.0.2-panes.md`: the items view by `prefix i`, operator, 2026-12-25); if t-rex may type into a session's pane to wake it.

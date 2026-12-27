@@ -129,18 +129,6 @@ def _cluster_progress_excerpt(output_path, redact):
     return tail
 
 
-def _without_progress_overlap(excerpt, progress_excerpt):
-    """Drop lines repeated from the latest progress tail."""
-    if not progress_excerpt:
-        return excerpt
-    _excerpt_lines = excerpt.splitlines()
-    _progress_lines = progress_excerpt.splitlines()
-    for _start in range(len(_excerpt_lines) - len(_progress_lines) + 1):
-        if _excerpt_lines[_start:_start + len(_progress_lines)] == _progress_lines:
-            return "\n".join(_excerpt_lines[:_start] + _excerpt_lines[_start + len(_progress_lines):])
-    return excerpt
-
-
 _STALL_TICKS_THRESHOLD = 3
 
 
@@ -272,9 +260,21 @@ def _run_upgrade(job_id, chart_version, stage):
         if stage == "acg":
             if _inherited_preview_text():
                 raise RuntimeError(_inherited_preview_text())
+            running = _helpers["running_cluster_job"]()
+            if running:
+                _write_log(f"⚠️ Cluster job already running: `{running[0]}` ({running[1]}) — wait for it to finish")
+                _finish("refused")
+                return
+            (job_dir / "action").write_text("up")
             _write_log("Running make up...")
-            pid = _posix_spawn_job(["make", "up", "CLUSTER_PROVIDER=k3s-aws"], _out_file, cwd=REPO_ROOT,
-                                   env=console_only.scrub_env(dict(os.environ)))
+            try:
+                pid = _posix_spawn_job(["make", "up", "CLUSTER_PROVIDER=k3s-aws"], _out_file, cwd=REPO_ROOT,
+                                       env=console_only.scrub_env(dict(os.environ)))
+            except Exception:
+                (job_dir / "action").unlink(missing_ok=True)
+                raise
+            commands.record_pid(job_dir, pid)
+            commands.set_status(job_dir, "running", kind="child", pid=pid)
             _, _status = os.waitpid(pid, 0)
             _rc = os.WEXITSTATUS(_status) if os.WIFEXITED(_status) else -os.WTERMSIG(_status)
             try:
@@ -326,18 +326,16 @@ def _run_cluster(job_id, action, provider="aws", trust_vault_ca=False):
     _last_line_count = 0
     _stall_tick_count = 0
     _stall_analyzed = False
-    _last_progress_tail = None
-    _exit_status = "unknown"
+    _exit_status = 1
 
     def _write_log(msg):
         with open(_out_file, "a") as _f:
             _f.write(msg + "\n")
 
     def _post_progress():
-        nonlocal _progress_timer, _last_line_count, _stall_tick_count, _stall_analyzed, _last_progress_tail
+        nonlocal _progress_timer, _last_line_count, _stall_tick_count, _stall_analyzed
         elapsed = int((datetime.datetime.now(datetime.timezone.utc).timestamp() - _start) / 60)
         tail_text = _cluster_progress_excerpt(_out_file, _redact_secrets)
-        _last_progress_tail = tail_text
         _notify_job(job_id, f"⏳ *cluster-{action}* ({provider}) still running — {elapsed}m elapsed — job `{job_id}`\n```{tail_text}```")
         try:
             with open(_out_file) as _output_stream:
@@ -368,28 +366,25 @@ def _run_cluster(job_id, action, provider="aws", trust_vault_ca=False):
         _progress_timer.start()
 
     def _finish(status):
+        recorded_status = "success" if status == "nothing" else status
         if _progress_timer:
             _progress_timer.cancel()
         with _running_procs_lock:
             _running_procs.pop(job_id, None)
-        commands.set_status(job_dir, status)
-        emoji = "✅" if status == "success" else "❌"
+        commands.set_status(job_dir, recorded_status)
         elapsed_secs = int(datetime.datetime.now(datetime.timezone.utc).timestamp() - _start)
-        elapsed = elapsed_secs // 60
-        summary = f"{emoji} *cluster-{action}* ({provider}) — {status} in {elapsed}m — job `{job_id}`"
-        summary += f"\nCommand exit: {_exit_status}."
-        excerpt = _cluster_output_excerpt(_out_file, _redact_secrets)
-        if action == "down" and status == "success":
-            if "cloud teardown: verified" in excerpt.lower():
-                summary += " CloudFormation teardown was verified by the command output."
-            else:
-                summary += " External teardown was not independently verified."
-        excerpt = _without_progress_overlap(excerpt, _last_progress_tail)
-        if excerpt:
-            summary += f"\n```{excerpt}```"
+        if trust_vault_ca:
+            summary = "✅ trust-vault-ca is done" if status == "success" else f"❌ trust-vault-ca failed. Log: job {job_id}"
+        elif status == "success":
+            summary = f"✅ {provider} is {'up' if action == 'up' else 'down'}"
+        elif status == "nothing":
+            summary = f"ℹ️ {provider}: nothing to tear down, no {provider.upper()} sandbox is set up"
+        else:
+            verb = "brought up" if action == "up" else "torn down"
+            summary = f"❌ {provider} could not be {verb}. Log: job {job_id}"
         _notify_job(job_id, summary)
         if not trust_vault_ca:
-            _push_metrics(action, provider, status, elapsed_secs, job_id)
+            _push_metrics(action, provider, recorded_status, elapsed_secs, job_id)
 
     try:
         if action == "up" and trust_vault_ca:
@@ -448,6 +443,15 @@ def _run_cluster(job_id, action, provider="aws", trust_vault_ca=False):
             raise RuntimeError(f"cluster-{action} timed out after {timeout}s")
         if _rc != 0:
             raise RuntimeError(f"{' '.join(cmd)} exited {_rc}")
+        if action == "down" and provider == "gcp" and not trust_vault_ca:
+            try:
+                _output = _out_file.read_text(errors="replace").splitlines()
+            except OSError:
+                _output = []
+            if "cluster-down: nothing to tear down: k3s-gcp" in _output:
+                (job_dir / "exit_code").write_text("0")
+                _finish("nothing")
+                return
         _write_log(f"{action} complete")
         if action == "up" and not trust_vault_ca:
             _record_acg_state(provider)
@@ -456,17 +460,22 @@ def _run_cluster(job_id, action, provider="aws", trust_vault_ca=False):
                 args=(job_id, provider),
                 daemon=True
             ).start()
+        (job_dir / "exit_code").write_text("0")
         _finish("success")
     except Exception as exc:
-        if _exit_status == "unknown":
-            _exit_status = "unavailable"
         tb = traceback.format_exc()
         _write_log(f"ERROR: {exc}\n{tb}")
-        write_failure_note(job_dir, job_id, f"cluster-{action}", 1, redact=_redact_secrets)
+        if "timed out" in str(exc):
+            _exit_status = 124
+        elif str(_exit_status) == "0":
+            _exit_status = 1
+        (job_dir / "exit_code").write_text(str(_exit_status))
+        write_failure_note(job_dir, job_id, f"cluster-{action}", _exit_status,
+                           timed_out=_exit_status == 124, redact=_redact_secrets)
         try:
             _all_lines = _out_file.read_text(errors="replace").splitlines() if _out_file.exists() else []
-            analysis = _analyze_failure(_all_lines)
-            _notify_job(job_id, f"🔍 *Failure analysis* (job `{job_id}`)\n{analysis}")
+            analysis = _sanitize_cluster_output(_analyze_failure(_all_lines), _redact_secrets)
+            (job_dir / "analysis").write_text(analysis)
         except Exception as analysis_exc:
             _write_log(f"WARN: failure analysis skipped: {analysis_exc}")
         _finish("failed")
@@ -489,8 +498,7 @@ def _run_cluster_resume(job_id, provider="aws"):
     _cluster_provider = _provider_map.get(provider, "k3s-aws")
     _start = datetime.datetime.now(datetime.timezone.utc).timestamp()
     _progress_timer = None
-    _last_progress_tail = None
-    _exit_status = "unknown"
+    _exit_status = 1
 
     def _write_log(msg):
         with open(_out_file, "a") as _f:
@@ -499,10 +507,9 @@ def _run_cluster_resume(job_id, provider="aws"):
     _notify_job(job_id, f"🔄 *cluster-resume* ({provider}) started — job `{job_id}`")
 
     def _post_progress():
-        nonlocal _progress_timer, _last_progress_tail
+        nonlocal _progress_timer
         elapsed = int((datetime.datetime.now(datetime.timezone.utc).timestamp() - _start) / 60)
         tail_text = _cluster_progress_excerpt(_out_file, _redact_secrets)
-        _last_progress_tail = tail_text
         _notify_job(job_id, f"⏳ *cluster-resume* ({provider}) still running — {elapsed}m elapsed — job `{job_id}`\n```{tail_text}```")
         _progress_timer = threading.Timer(120, _post_progress)
         _progress_timer.daemon = True
@@ -514,14 +521,8 @@ def _run_cluster_resume(job_id, provider="aws"):
         with _running_procs_lock:
             _running_procs.pop(job_id, None)
         commands.set_status(job_dir, status)
-        emoji = "✅" if status == "success" else "❌"
         elapsed_secs = int(datetime.datetime.now(datetime.timezone.utc).timestamp() - _start)
-        elapsed = elapsed_secs // 60
-        summary = f"{emoji} *cluster-resume* ({provider}) — {status} in {elapsed}m — job `{job_id}`\nCommand exit: {_exit_status}."
-        excerpt = _cluster_output_excerpt(_out_file, _redact_secrets)
-        excerpt = _without_progress_overlap(excerpt, _last_progress_tail)
-        if excerpt:
-            summary += f"\n```{excerpt}```"
+        summary = f"✅ {provider} is up" if status == "success" else f"❌ {provider} could not be brought up. Log: job {job_id}"
         _notify_job(job_id, summary)
         _push_metrics("resume", provider, status, elapsed_secs, job_id)
 
@@ -546,6 +547,7 @@ def _run_cluster_resume(job_id, provider="aws"):
         if _rc != 0:
             raise RuntimeError(f"{' '.join(cmd)} exited {_rc}")
         _write_log("resume complete")
+        (job_dir / "exit_code").write_text("0")
         _record_acg_state(provider)
         threading.Thread(
             target=_run_post_provision_check,
@@ -554,14 +556,19 @@ def _run_cluster_resume(job_id, provider="aws"):
         ).start()
         _finish("success")
     except Exception as exc:
-        if _exit_status == "unknown":
-            _exit_status = "unavailable"
         tb = traceback.format_exc()
         _write_log(f"ERROR: {exc}\n{tb}")
+        if "timed out" in str(exc):
+            _exit_status = 124
+        elif str(_exit_status) == "0":
+            _exit_status = 1
+        (job_dir / "exit_code").write_text(str(_exit_status))
+        write_failure_note(job_dir, job_id, "cluster-resume", _exit_status,
+                           timed_out=_exit_status == 124, redact=_redact_secrets)
         try:
             _all_lines = _out_file.read_text(errors="replace").splitlines() if _out_file.exists() else []
-            analysis = _analyze_failure(_all_lines)
-            _notify_job(job_id, f"🔍 *Failure analysis* (job `{job_id}`)\n{analysis}")
+            analysis = _sanitize_cluster_output(_analyze_failure(_all_lines), _redact_secrets)
+            (job_dir / "analysis").write_text(analysis)
         except Exception as analysis_exc:
             _write_log(f"WARN: failure analysis skipped: {analysis_exc}")
         _finish("failed")

@@ -1,6 +1,6 @@
 # The land test command can reach a real cluster
 
-**Status:** OPEN — captured, triaged 2026-12-13
+**Status:** LANDED — `51fa76a0`, `docs/plans/v1.51.2-batch-4b-5-dispatcher.md`, checked offline by Claude 2026-12-26; was: OPEN — captured, triaged 2026-12-13
 **Priority:** P2 (proposed; security track)
 **Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Unisolated land tests can execute writes against a live cluster; manual tripwire wrapper works around it."
 **Introduced by:** pre-existing
@@ -8,7 +8,6 @@
 **Introducing change reviewed:** unknown
 **Triage:** carry → v1.51.1 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next") (was v1.52.0; bug batches go in a patch release, operator, 2026-12-23)
 **Branch:** `k3d-manager-v1.51.1`
-**Waiting on:** dispatch — since 2026-12-13
 **Prior art:** `docs/bugs/2026-11-12-test-hygiene-batch-tripwire-host-writes-and-fresh-clone.md` — read, different root cause (tests that wrote to the host; here the runner that has no guard)
 
 ## What happened

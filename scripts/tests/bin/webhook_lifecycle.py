@@ -280,6 +280,7 @@ class WebhookLifecycleTests(unittest.TestCase):
         self.assertLess(elapsed, 40)
         self.assertEqual((job_dir / "status").read_text(), "failed")
         self.assertIn("timed out after 1s", (job_dir / "output").read_text())
+        self.assertEqual((job_dir / "exit_code").read_text(), "124")
         with self.assertRaises(ProcessLookupError):
             os.kill(child["pid"], 0)
 
@@ -296,6 +297,87 @@ class WebhookLifecycleTests(unittest.TestCase):
         lifecycle._posix_spawn_job = spawn_quick_job
         lifecycle._run_cluster(job_id, "up")
         self.assertEqual((job_dir / "status").read_text(), "success")
+
+    def test_cluster_nothing_to_teardown_requires_the_whole_line_and_zero_exit(self):
+        job_id = "a1b2c3f1"
+        job_dir = lifecycle.JOB_DIR / job_id
+        job_dir.mkdir()
+
+        def spawn_noop(cmd, output_path, cwd=None, env=None):
+            Path(output_path).write_text("cluster-down: nothing to tear down: k3s-gcp\n")
+            return lifecycle.os.posix_spawn("/usr/bin/true", ["true"], dict(env or {}), setsid=True)
+
+        lifecycle._posix_spawn_job = spawn_noop
+        lifecycle._run_cluster(job_id, "down", provider="gcp")
+        self.assertEqual(self.notifications[-1][1], "ℹ️ gcp: nothing to tear down, no GCP sandbox is set up")
+        self.assertEqual((job_dir / "status").read_text(), "success")
+        self.assertEqual((job_dir / "exit_code").read_text(), "0")
+
+    def test_cluster_nothing_text_inside_another_line_is_not_enough(self):
+        job_id = "a1b2c3f6"
+        (lifecycle.JOB_DIR / job_id).mkdir()
+
+        def spawn_other_text(cmd, output_path, cwd=None, env=None):
+            Path(output_path).write_text("note: cluster-down: nothing to tear down: k3s-gcp was seen before\n")
+            return lifecycle.os.posix_spawn("/usr/bin/true", ["true"], dict(env or {}), setsid=True)
+
+        lifecycle._posix_spawn_job = spawn_other_text
+        lifecycle._run_cluster(job_id, "down", provider="gcp")
+        self.assertEqual(self.notifications[-1][1], "✅ gcp is down")
+
+    def test_cluster_nothing_line_does_not_override_a_failed_exit(self):
+        job_id = "a1b2c3f3"
+        job_dir = lifecycle.JOB_DIR / job_id
+        job_dir.mkdir()
+
+        def spawn_failed_noop(cmd, output_path, cwd=None, env=None):
+            Path(output_path).write_text("cluster-down: nothing to tear down: k3s-gcp\n")
+            return lifecycle.os.posix_spawn("/usr/bin/false", ["false"], dict(env or {}), setsid=True)
+
+        lifecycle._posix_spawn_job = spawn_failed_noop
+        lifecycle._run_cluster(job_id, "down", provider="gcp")
+        self.assertEqual(self.notifications[-1][1], f"❌ gcp could not be torn down. Log: job {job_id}")
+        self.assertEqual((job_dir / "exit_code").read_text(), "1")
+
+    def test_failure_after_a_clean_exit_never_records_exit_code_zero(self):
+        def spawn_ok(cmd, output_path, cwd=None, env=None):
+            Path(output_path).write_text("done\n")
+            return lifecycle.os.posix_spawn("/usr/bin/true", ["true"], dict(env or {}), setsid=True)
+
+        def broken_state(_provider):
+            raise RuntimeError("state store broken")
+
+        # agent-audit: allow assert-removed the operator approved three short messages, 2026-12-13; output, code and analysis are now checked in the job folder
+        saved = lifecycle._record_acg_state, lifecycle._analyze_failure
+        lifecycle._posix_spawn_job = spawn_ok
+        lifecycle._record_acg_state = broken_state
+        lifecycle._analyze_failure = lambda _lines: "see https://hooks.slack.com/services/T0/B0/private"
+        try:
+            for job_id, start in (("a1b2c3f4", lambda j: lifecycle._run_cluster(j, "up", provider="aws")),
+                                  ("a1b2c3f5", lambda j: lifecycle._run_cluster_resume(j, provider="aws"))):
+                (lifecycle.JOB_DIR / job_id).mkdir()
+                start(job_id)
+                self.assertEqual((lifecycle.JOB_DIR / job_id / "exit_code").read_text(), "1")
+                self.assertTrue((lifecycle.JOB_DIR / job_id / "failure.md").is_file())
+                analysis = (lifecycle.JOB_DIR / job_id / "analysis").read_text()
+                self.assertEqual(analysis, "see [SLACK_RESPONSE_URL_REDACTED]")
+                self.assertFalse(any("REDACTED" in text for _, text in self.notifications))
+                self.assertEqual(self.notifications[-1][1], f"❌ aws could not be brought up. Log: job {job_id}")
+        finally:
+            lifecycle._record_acg_state, lifecycle._analyze_failure = saved
+
+    def test_trust_vault_ca_has_its_approved_terminal_messages(self):
+        job_id = "a1b2c3f2"
+        job_dir = lifecycle.JOB_DIR / job_id
+        job_dir.mkdir()
+
+        def spawn_quick_job(cmd, output_path, cwd=None, env=None):
+            Path(output_path).write_text("done\n")
+            return lifecycle.os.posix_spawn("/usr/bin/true", ["true"], dict(env or {}), setsid=True)
+
+        lifecycle._posix_spawn_job = spawn_quick_job
+        lifecycle._run_cluster(job_id, "up", provider="aws", trust_vault_ca=True)
+        self.assertEqual(self.notifications[-1][1], "✅ trust-vault-ca is done")
 
     def test_short_cluster_down_posts_redacted_bounded_terminal_summary(self):
         job_id = "a1b2c3e3"
@@ -320,17 +402,16 @@ class WebhookLifecycleTests(unittest.TestCase):
         lifecycle._run_cluster(job_id, "down", provider="aws")
 
         terminal = self.notifications[-1][1]
-        self.assertIn("cluster-down* (aws)", terminal)
-        self.assertIn(f"job `{job_id}`", terminal)
-        self.assertIn("Command exit: 0", terminal)
-        self.assertIn("External teardown was not independently verified", terminal)
-        self.assertIn("Removed resources: 3", terminal)
-        self.assertIn("REDACTED", terminal)
+        self.assertEqual(terminal, "✅ aws is down")
+        self.assertEqual((job_dir / "exit_code").read_text(), "0")
+        self.assertIn("Removed resources: 3", (job_dir / "output").read_text())
+        self.assertNotIn("Command exit", terminal)
+        self.assertNotIn("Removed resources", terminal)
         self.assertNotIn("secret-value", terminal)
         self.assertNotIn("raw-env-secret", terminal)
         self.assertNotIn("secret-response", terminal)
-        self.assertIn("SLACK_RESPONSE_URL_REDACTED", terminal)
-        self.assertLessEqual(len(terminal), 2000)
+        self.assertNotIn("SLACK_RESPONSE_URL_REDACTED", terminal)
+        self.assertEqual(len(terminal), len("✅ aws is down"))
 
     def test_cluster_down_labels_verified_teardown_only_when_marker_is_present(self):
         job_id = "a1b2c3e8"
@@ -348,8 +429,7 @@ class WebhookLifecycleTests(unittest.TestCase):
         lifecycle._run_cluster(job_id, "down", provider="aws")
 
         terminal = self.notifications[-1][1]
-        self.assertIn("CloudFormation teardown was verified by the command output", terminal)
-        self.assertNotIn("External teardown was not independently verified", terminal)
+        self.assertEqual(terminal, "✅ aws is down")
 
     def test_cluster_up_posts_a_bounded_terminal_summary(self):
         job_id = "a1b2c3e9"
@@ -365,9 +445,8 @@ class WebhookLifecycleTests(unittest.TestCase):
         lifecycle._run_cluster(job_id, "up", provider="aws")
 
         terminal = self.notifications[-1][1]
-        self.assertIn("cluster-up* (aws)", terminal)
-        self.assertIn("Command exit: 0", terminal)
-        self.assertIn("Node ready", terminal)
+        self.assertEqual(terminal, "✅ aws is up")
+        self.assertIn("Node ready", (job_dir / "output").read_text())
         self.assertEqual(len(self.published_metrics), 1)
         self.assertEqual(self.published_metrics[0][0:3], ("up", "aws", "success"))
 
@@ -385,9 +464,11 @@ class WebhookLifecycleTests(unittest.TestCase):
         lifecycle._run_cluster(job_id, "down", provider="aws")
 
         terminal = self.notifications[-1][1]
-        self.assertIn("Command exit: 1", terminal)
-        self.assertIn("RuntimeError: make down KEEP_LOCAL=1 CLUSTER_PROVIDER=k3s-aws exited 1", terminal)
-        self.assertIn("cluster-down* (aws)", terminal)
+        self.assertEqual(terminal, f"❌ aws could not be torn down. Log: job {job_id}")
+        self.assertIn("RuntimeError: make down KEEP_LOCAL=1 CLUSTER_PROVIDER=k3s-aws exited 1", (job_dir / "output").read_text())
+        self.assertEqual((job_dir / "exit_code").read_text(), "1")
+        self.assertTrue((job_dir / "failure.md").is_file())
+        self.assertTrue((job_dir / "analysis").is_file())
 
     def test_cluster_summary_truncates_very_long_output(self):
         job_id = "a1b2c3e5"
@@ -403,7 +484,7 @@ class WebhookLifecycleTests(unittest.TestCase):
         lifecycle._run_cluster(job_id, "down", provider="aws")
 
         terminal = self.notifications[-1][1]
-        self.assertLessEqual(len(terminal), 2000)
+        self.assertEqual(terminal, "✅ aws is down")
 
     def test_cluster_progress_is_kept_without_repeating_its_tail_at_finish(self):
         job_id = "a1b2c3e6"
@@ -456,10 +537,9 @@ class WebhookLifecycleTests(unittest.TestCase):
         self.assertGreaterEqual(len(progress), 1, repr(self.notifications))
         self.assertIn("stack deletion still running", progress[0])
         self.assertNotIn("stack deletion still running", terminal)
-        self.assertIn("down complete", terminal)
-        self.assertIn("Command exit: 0", terminal)
+        self.assertEqual(terminal, "✅ aws is down")
 
-    def test_cluster_resume_posts_a_redacted_terminal_output_summary(self):
+    def test_cluster_resume_posts_only_the_approved_terminal_message(self):
         job_id = "a1b2c3e7"
         job_dir = lifecycle.JOB_DIR / job_id
         job_dir.mkdir()
@@ -483,11 +563,9 @@ class WebhookLifecycleTests(unittest.TestCase):
             lifecycle.os.killpg = original_killpg
 
         terminal = self.notifications[-1][1]
-        self.assertIn("cluster-resume* (aws)", terminal)
-        self.assertIn("Command exit: 0", terminal)
-        self.assertIn("Resumed checkpoint", terminal)
-        self.assertIn("REDACTED", terminal)
-        self.assertNotIn("hidden-value", terminal)
+        self.assertEqual(terminal, "✅ aws is up")
+        self.assertIn("Resumed checkpoint", (job_dir / "output").read_text())
+        self.assertEqual((job_dir / "exit_code").read_text(), "0")
 
     def test_cluster_timeout_escalates_to_sigkill(self):
         job_id = "a1b2c3e2"
@@ -788,11 +866,40 @@ class SlackClusterPolicyTests(unittest.TestCase):
             self.assertNotIn(name, sorted(spawned[0][1]))
         self.assertIn("PATH", sorted(spawned[0][1]))
         self.assertEqual((lifecycle.JOB_DIR / "a1b2c901" / "status").read_text(), "success")
+        self.assertEqual((lifecycle.JOB_DIR / "a1b2c901" / "action").read_text(), "up")
+        self.assertTrue((lifecycle.JOB_DIR / "a1b2c901" / "pid").exists())
 
     def test_run_upgrade_infra_spawns_nothing(self):
         spawned, _ = self._stubbed("a1b2c902", lambda: lifecycle._run_upgrade("a1b2c902", "1.2.3", "infra"))
         self.assertEqual(spawned, [])
         self.assertEqual((lifecycle.JOB_DIR / "a1b2c902" / "status").read_text(), "success")
+        self.assertFalse((lifecycle.JOB_DIR / "a1b2c902" / "action").exists())
+
+    def test_run_upgrade_acg_already_at_version_writes_no_action(self):
+        current_label = lifecycle._current_label
+        lifecycle._current_label = lambda _env: "1.2.3"
+        try:
+            spawned, _ = self._stubbed("a1b2c904", lambda: lifecycle._run_upgrade("a1b2c904", "1.2.3", "acg"))
+        finally:
+            lifecycle._current_label = current_label
+        job_dir = lifecycle.JOB_DIR / "a1b2c904"
+        self.assertEqual(spawned, [])
+        self.assertEqual((job_dir / "status").read_text(), "success")
+        self.assertFalse((job_dir / "action").exists())
+
+    def test_run_upgrade_acg_refuses_when_cluster_job_is_running(self):
+        running_cluster_job = lifecycle._helpers["running_cluster_job"]
+        lifecycle._helpers["running_cluster_job"] = lambda: ("other123", "down")
+        try:
+            spawned, _ = self._stubbed("a1b2c903", lambda: lifecycle._run_upgrade("a1b2c903", "1.2.3", "acg"))
+        finally:
+            lifecycle._helpers["running_cluster_job"] = running_cluster_job
+        job_dir = lifecycle.JOB_DIR / "a1b2c903"
+        self.assertEqual(spawned, [])
+        self.assertEqual((job_dir / "status").read_text(), "refused")
+        self.assertFalse((job_dir / "action").exists())
+        self.assertIn("Cluster job already running: `other123` (down) — wait for it to finish",
+                      (job_dir / "output").read_text())
 
     def test_run_cluster_resume_refuses_everything_but_one_acg_provider_first(self):
         for index, provider in enumerate(("hostinger", "k3s-hostinger", "hub", "", None, CANARY, "AWS")):

@@ -10,7 +10,7 @@ spec:
     - name: dev-hub.alerts
       rules:
         - alert: HubVmMemoryLow
-          expr: min(node_memory_MemAvailable_bytes{job="node-exporter"}) < 3 * 1024 * 1024 * 1024
+          expr: min(node_memory_MemAvailable_bytes{job="node-exporter",cluster=""}) < 3 * 1024 * 1024 * 1024
           for: 10m
           labels:
             severity: warning

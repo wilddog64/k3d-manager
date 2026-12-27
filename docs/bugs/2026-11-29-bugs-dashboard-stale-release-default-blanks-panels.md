@@ -1,6 +1,6 @@
 # Bug Tracking dashboard: a stale saved "Manual releases" value blanks 21 panels, even in Auto mode
 
-**Status:** OPEN — captured; triaged 2026-12-20 (carry → v1.52.0)
+**Status:** LANDED — `7d401bbd`, `docs/plans/v1.51.2-batch-7-9a-drill-and-monitoring.md`, checked offline by Claude 2026-12-26; live check after the next hub deploy; was: OPEN — captured; triaged 2026-12-20 (carry → v1.52.0)
 **Priority:** P2 (Neon 2026-12-05; was: P2 (proposed; Argon classifies) — degraded with a workaround: Plans and 20 other panels show No data until the viewer pi)
 **Triage:** carry → v1.51.1 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next") (was v1.52.0; bug batches go in a patch release, operator, 2026-12-23)
 **Branch:** `k3d-manager-v1.51.1`
@@ -8,7 +8,7 @@
 **Introduced by:** `61256041` (v1.43.6, 2026-10-25) saved `current` = `v1.43.6` for the `release` variable; exposed once v1.43.6 left the variable's options
 **Should have been caught by:** unknown
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-12-05
+**Waiting on:** live check — since 2026-12-26
 **Prior art:** exact-slug glob: none; keyword grep (`Select value`, `Manual releases`, `$release`): `docs/bugs/2026-10-25-bug-dashboard-current-release-row-ignores-manual-mode.md` and `docs/bugs/2026-10-23-dashboard-queries-untested-against-metric-labels.md` read, different root cause; `make find-similar-docs` not run (embeddings credential unavailable: login keychain locked to this session)
 **Component:** `scripts/etc/argocd/platform-ops/grafana-dashboard-bugs.yaml` (`k3dm-bugs.json`, `templating.list` entry `release`)
 **Filed:** 2026-11-29, Claude, from an operator report with screenshots

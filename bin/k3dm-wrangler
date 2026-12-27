@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+set +x
+set -euo pipefail
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+dir="${K3DM_WRANGLER_DIR:-${REPO_ROOT}/workers/slack-relay}"
+for program in node npm; do
+  command -v "${program}" >/dev/null 2>&1 || { printf '[k3dm-wrangler] ERROR: %s is not available\n' "${program}" >&2; exit 1; }
+done
+for file in "${dir}/package.json" "${dir}/package-lock.json"; do
+  [[ -f "${file}" ]] || { printf '[k3dm-wrangler] ERROR: %s is missing\n' "${file}" >&2; exit 1; }
+done
+if command -v shasum >/dev/null 2>&1; then
+  lock_hash="$(shasum -a 256 "${dir}/package-lock.json" | awk '{print $1}')"
+elif command -v sha256sum >/dev/null 2>&1; then
+  lock_hash="$(sha256sum "${dir}/package-lock.json" | awk '{print $1}')"
+else
+  printf '[k3dm-wrangler] ERROR: shasum or sha256sum is required\n' >&2
+  exit 1
+fi
+wanted="${lock_hash} $(uname -sm)"
+mark="${dir}/node_modules/.k3dm-wrangler-lock"
+if [[ ! -f "${mark}" || "$(cat "${mark}")" != "${wanted}" || ! -f "${dir}/node_modules/wrangler/bin/wrangler.js" ]]; then
+  rm -f "${mark}"
+  install_output=''
+  install_status=0
+  install_output="$(cd "${dir}" && env -u CLOUDFLARE_API_TOKEN -u CLOUDFLARE_API_KEY npm ci --ignore-scripts --no-audit --no-fund </dev/null 2>&1)" || install_status=$?
+  if [[ "${install_status}" -ne 0 || ! -f "${dir}/node_modules/wrangler/bin/wrangler.js" ]]; then
+    [[ -z "${install_output}" ]] || printf '%s\n' "${install_output}" >&2
+    printf '[k3dm-wrangler] ERROR: the pinned wrangler could not be installed; nothing was sent\n' >&2
+    exit 1
+  fi
+  printf '%s\n' "${wanted}" >"${mark}"
+fi
+if [[ "${1:-}" == --prepare && $# -eq 1 ]]; then
+  exit 0
+fi
+exec node "${dir}/node_modules/wrangler/bin/wrangler.js" "$@"

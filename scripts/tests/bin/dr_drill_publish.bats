@@ -76,6 +76,38 @@ STUB
   [ "$(grep -c '^curl ' "$LOG" || true)" -eq 0 ]
 }
 
+@test "dr drill publish: identical result skips commit and pushes metrics with PUT" {
+  cat > "$STUB_BIN/git" <<'STUB'
+#!/usr/bin/env bash
+printf 'git %s\n' "$*" >> "$LOG"
+if [[ "${1:-}" == clone ]]; then
+  dest="${@: -1}"
+  mkdir -p "$dest/results"
+  printf '%s\n' '{"run_timestamp":"20261009T120000Z","export":"20261009T110000Z","success":true,"rto_seconds":42,"rpo_seconds":3600,"checks":{"V0":true,"V1":true,"V2":true,"V3":true,"V4":true,"V5":true,"V6":true,"V7":true}}' > "$dest/results/20261009T120000Z.json"
+fi
+STUB
+  chmod +x "$STUB_BIN/git"
+  run bin/dr-drill-publish
+  [ "$status" -eq 0 ]
+  [ "$(grep -c '^git commit' "$LOG" || true)" -eq 0 ]
+  grep -q '^curl .*--request PUT' "$LOG"
+  grep -q 'k3dm_dr_drill_success 1' "$LOG"
+}
+
+@test "dr drill publish: same timestamp with different bytes refuses without sending metrics" {
+  cat > "$STUB_BIN/git" <<'STUB'
+#!/usr/bin/env bash
+printf 'git %s\n' "$*" >> "$LOG"
+if [[ "${1:-}" == clone ]]; then dest="${@: -1}"; mkdir -p "$dest/results"; printf other > "$dest/results/20261009T120000Z.json"; fi
+STUB
+  chmod +x "$STUB_BIN/git"
+  run bin/dr-drill-publish
+  [ "$status" -ne 0 ]
+  [[ "$output" == *'result already exists with different bytes'* ]]
+  [ "$(grep -c '^git push' "$LOG" || true)" -eq 0 ]
+  [ "$(grep -c '^curl ' "$LOG" || true)" -eq 0 ]
+}
+
 @test "dr drill publish: invalid schema refuses before git" {
   cat > "$STUB_BIN/ssh" <<'STUB'
 #!/usr/bin/env bash

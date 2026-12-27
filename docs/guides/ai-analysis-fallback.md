@@ -1,9 +1,11 @@
 # Webhook AI analysis fallback
 
-The webhook tries the configured AI candidates in order. The default order is `agy,gemini`.
+The webhook tries the configured AI candidates in order. The default order is `gemini,agy`.
 `agy` and `gemini-cli` have separate credentials: agy uses OAuth through
-`antigravity.google/oauth-callback`, while this host's gemini-cli uses an API key. A working
-credential for one does not prove that the other works.
+`antigravity.google/oauth-callback`, while the webhook reads the Gemini API key from Keychain item
+`k3dm-gemini-api-key` (account `k3dm`) for each Gemini analysis. It gives the key only to a child
+whose resolved program name is `gemini`; it does not put the key in the webhook environment. A
+working credential for one does not prove that the other works.
 
 ## Vault is checked first (ArgoCD alerts)
 
@@ -26,6 +28,14 @@ configuration or probes for a failure that comes from Vault.
 - `K3DM_ANALYSIS_MODEL_GEMINI` optionally selects gemini-cli's model.
 - `K3DM_AI_TOTAL_BUDGET_S` bounds the total candidate time.
 
+Gemini runs only when its Keychain key is available (`no-key`) and the repository policy file
+`scripts/etc/webhook/gemini-no-tools.toml` exists (`no-policy`). That policy denies every tool.
+If a candidate's output contains the Keychain key, the answer is discarded as `leaked-key` and
+the next candidate is tried. With another candidate after the current one, it receives 60% of the
+remaining time; the last candidate receives all remaining time. A candidate needs at least 10
+seconds to start. Startup (`[STARTUP]`) and `Warning:` lines are removed from answers; if no answer
+text remains, the result is `no-output`.
+
 The webhook does not invent a gemini-cli model ID. When `K3DM_ANALYSIS_MODEL_GEMINI` is unset,
 it omits `--model` and lets gemini-cli use its own default. It passes `--skip-trust` because a
 headless invocation from an untrusted working directory otherwise exits before reaching the API.
@@ -42,7 +52,10 @@ reason-bearing sentinel; raw CLI output, including OAuth URLs, is never returned
 | Slack sentinel | Meaning | Triage |
 | --- | --- | --- |
 | `AI analysis unavailable — agy: not-logged-in` | agy needs login | Authenticate agy from a real TTY |
-| `… bad-api-key` | gemini-cli's key is invalid | Repair the gemini-cli API key |
+| `… bad-api-key` | gemini-cli's key is invalid | Repair the Keychain API key |
+| `… no-key` | The Gemini Keychain item is missing or unavailable | Unlock the login Keychain. If the item is missing: make a key at `aistudio.google.com/apikey`, then on the hub `security add-generic-password -U -s k3dm-gemini-api-key -a k3dm -w` and type the key at the prompt, never in the command |
+| `… no-policy` | The Gemini no-tools policy is missing | Restore `scripts/etc/webhook/gemini-no-tools.toml` |
+| `… leaked-key` | A candidate returned the API key in its output | Investigate that candidate; its answer was discarded |
 | `… unknown-model` | The requested agy model is retired | Run `agy models` and update the configured model |
 
 Hermes' `K3DM_HERMES_LLM_PROVIDER` is inert because Hermes does not pass an LLM to its

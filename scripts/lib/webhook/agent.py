@@ -546,7 +546,7 @@ def _ai_candidates():
     pinned = os.environ.get("K3DM_GEMINI_BIN")
     names = [pinned] if pinned else [
         item.strip() for item in
-        os.environ.get("K3DM_AI_BIN_ORDER", "agy,gemini").split(",") if item.strip()
+        os.environ.get("K3DM_AI_BIN_ORDER", "gemini,agy").split(",") if item.strip()
     ]
     out = []
     for name in names:
@@ -582,10 +582,26 @@ def _agent_env(extra=()):
     return {key: value for key, value in os.environ.items() if key in keep and not _AGENT_ENV_SECRET.search(key)}
 
 
+def _gemini_key():
+    from webhook.auth import _keychain_secret
+    return _keychain_secret("k3dm-gemini-api-key")
+
+
+def _denies_every_tool(policy):
+    """True if the policy file can be read, denies every tool and allows none."""
+    import tomllib
+    try:
+        rules = tomllib.loads(policy.read_text(encoding="utf-8")).get("rule")
+        decisions = [(rule.get("toolName"), rule.get("decision")) for rule in rules]
+    except (OSError, ValueError, TypeError, AttributeError):
+        return False
+    return ("*", "deny") in decisions and all(decision == "deny" for _, decision in decisions)
+
+
 def _call_gemini(prompt):
     """Run the first available AI CLI candidate and return its answer text."""
     import tempfile, time
-    env = {**_agent_env(_AGY_ENV), "TERM": "xterm-256color"}
+    base_env = {**_agent_env(_AGY_ENV), "TERM": "xterm-256color"}
     guarded = (
         "You are analyzing pre-collected data in a HEADLESS session with no "
         "interactive approver. Do NOT run any commands or call any tools — a tool "
@@ -597,6 +613,8 @@ def _call_gemini(prompt):
     failures = []
     failure_details = []
     failure_labels = []
+    key = None
+    key_loaded = False
 
     def record_failure(name, reason, *, elapsed_s=None, exit_code=None, timed_out=False):
         failures.append(f"{name}: {reason}")
@@ -625,10 +643,22 @@ def _call_gemini(prompt):
         if argv is None:
             record_failure(name, "not-installed")
             continue
+        is_gemini = os.path.basename(argv[0]) == "gemini"
+        if is_gemini:
+            if not key_loaded:
+                key = _gemini_key()
+                key_loaded = True
+            if not key:
+                record_failure(name, "no-key")
+                continue
+            policy = Path(REPO_ROOT) / "scripts" / "etc" / "webhook" / "gemini-no-tools.toml"
+            if not _denies_every_tool(policy):
+                record_failure(name, "no-policy")
+                continue
+            argv = argv + ["--admin-policy", str(policy)]
         remaining = total_budget - (time.monotonic() - started)
-        fallback_reserve = 15 * (len(candidates) - index - 1)
-        attempt_budget = remaining - fallback_reserve
-        if attempt_budget < 14.5:
+        attempt_budget = remaining * 0.6 if any(later for _, later in candidates[index + 1:]) else remaining
+        if attempt_budget < 10:
             record_failure(name, "budget-exhausted")
             continue
         attempt_started = time.monotonic()
@@ -645,7 +675,8 @@ def _call_gemini(prompt):
                 (os.POSIX_SPAWN_DUP2, 1, 2),
             ]
             child_pid = os.posix_spawn(
-                argv[0], argv + ["--prompt", guarded], dict(env),
+                argv[0], argv + ["--prompt", guarded],
+                {**base_env, **({"GEMINI_API_KEY": key} if is_gemini else {})},
                 file_actions=file_actions, setsid=True,
             )
             deadline = time.monotonic() + attempt_budget
@@ -667,7 +698,7 @@ def _call_gemini(prompt):
                 except ChildProcessError:
                     exit_code = 0
                     break
-                time.sleep(0.5)
+                time.sleep(min(0.5, max(0.0, deadline - time.monotonic())))
             raw = Path(tmp_path).read_text(errors="replace").strip()
         except Exception as exc:
             record_failure(name, type(exc).__name__, elapsed_s=round(time.monotonic() - attempt_started, 3))
@@ -679,11 +710,14 @@ def _call_gemini(prompt):
         if timed_out:
             record_failure(name, "timeout", elapsed_s=elapsed, exit_code=exit_code, timed_out=True)
             continue
+        if key and key in raw:
+            record_failure(name, "leaked-key", elapsed_s=elapsed, exit_code=exit_code)
+            continue
         reason = _ai_classify_failure(exit_code, raw)
         if reason:
             record_failure(name, reason, elapsed_s=elapsed, exit_code=exit_code)
             continue
-        raw = re.sub(r'(?m)^Warning:.*\n?', '', raw).strip()
+        raw = re.sub(r'\A(?:(?:Warning:|\[STARTUP\] )[^\n]*(?:\n|\Z))+', '', raw).strip()
         if not raw:
             record_failure(name, "no-output", elapsed_s=elapsed, exit_code=exit_code)
             continue

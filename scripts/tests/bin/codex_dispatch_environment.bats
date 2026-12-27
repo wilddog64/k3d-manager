@@ -27,6 +27,7 @@ if command -v zsh >/dev/null 2>&1; then
   zsh -lc 'env | cut -d= -f1 | sort' >"$1.zsh-lc"
 fi
 env | cut -d= -f1 | sort >"$1"
+case "${KUBECONFIG-unset}" in unset) echo unset ;; /dev/null) echo null ;; *) echo other ;; esac >"$1.kubeconfig"
 NAMES
   chmod +x "$BATS_TEST_TMPDIR/record-names"
 }
@@ -49,7 +50,9 @@ wait_for_worker() {
 }
 
 names_are_clean() {
-  local name candidate file="$BATS_TEST_TMPDIR/names.$1"
+  local name candidate file="$BATS_TEST_TMPDIR/names.$1" kubeconfig=unset
+  local forbidden='FAKE_API_TOKEN|FAKE_ZSHENV_TOKEN|FAKE_ZPROFILE_TOKEN|FAKE_ZSHRC_TOKEN|CLAUDE_CODE_MESSAGING_TOKEN|SSH_AUTH_SOCK'
+  case "$1" in test|gate) kubeconfig=null ;; *) forbidden="$forbidden|KUBECONFIG" ;; esac
   local -a files=("$file")
   shift
   if command -v zsh >/dev/null 2>&1; then files+=("$file.zsh-c" "$file.zsh-lc"); fi
@@ -58,9 +61,11 @@ names_are_clean() {
     for name in HOME PATH "$@"; do
       grep -qx "$name" "$candidate" || { echo "missing: $name in $candidate"; return 1; }
     done
-    if grep -xE 'FAKE_API_TOKEN|FAKE_ZSHENV_TOKEN|FAKE_ZPROFILE_TOKEN|FAKE_ZSHRC_TOKEN|CLAUDE_CODE_MESSAGING_TOKEN|SSH_AUTH_SOCK|KUBECONFIG' "$candidate"; then return 1; fi
+    if grep -xE "$forbidden" "$candidate"; then return 1; fi
     rm "$candidate"
   done
+  [[ "$(<"$file.kubeconfig")" == "$kubeconfig" ]] || { echo "KUBECONFIG is $(<"$file.kubeconfig"), not $kubeconfig, in $file"; return 1; }
+  rm "$file.kubeconfig"
 }
 
 codex_start_and_resume() {

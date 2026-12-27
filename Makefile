@@ -213,7 +213,7 @@ install-test-metrics:
 	fi
 
 .PHONY: install-web-console-sshd uninstall-web-console-sshd revoke-web-console-sshd web-console-sshd-check install-web-console-totp uninstall-web-console-totp web-console-totp-enroll web-console-totp-rotate web-console-totp-status
-.PHONY: check-hidden-text check-agent-docs check-secret-argv fast-gate up hub-up hub-restore hub-recover argocd-admin-resync down refresh fleet-render fleet-validate fleet-plan fleet-up cleanup-stale-sandbox cleanup-stale-clusters cleanup-stale-registration cleanup-stale-resources status status-full status-json status-public preflight creds chrome-cdp chrome-cdp-stop acg-watch acg-watch-stop acg-watch-check acg-restart acg-recover argocd-registration sync-apps sync-branch sync-main ssm provision install-sudoers setup-worker deploy-worker gh-secret gh-secret-sync-relay cloudflared-backup cloudflared-config alertmanager-secret alertmanager-config restore-google-app-password argocd-hermes-token hermes-approvals-kv hermes-drain-token hermes-approvers hermes-approvals-setup signing-restore backup restore test test-bin test-host test-python-unit test-pytest test-alertmanager-behaviour check-doc-links check-release-milestones validate-manifests index-docs embed-cache-backup embed-cache-seed embed-cache-stats embed-cache-prune embed-cache-restore find-similar-docs check-repo-root check-agent-page agent-page-preview agent-page-publish test-python test-all test-metrics e2e e2e-sandbox e2e-sandbox-provision help observability platform-ops observability-acg observability-status monitoring-pause monitoring-resume vuln-scan trivy-scan-report app-cve-scan show-service-passwords shopping-cart-credential-drift update-webhook-slack update-webhook-slack-roles update-webhook-slack-secret webhook-log-level job-log harvest-job-failures restart-webhook restart-cloud-bridge install-vault-port-forward uninstall-vault-port-forward install-prometheus-port-forward uninstall-prometheus-port-forward install-hub-pushgateway-port-forward uninstall-hub-pushgateway-port-forward install-hub-loki-port-forward uninstall-hub-loki-port-forward dispatch-logs install-node-health-watch uninstall-node-health-watch install-sandbox-reaper uninstall-sandbox-reaper init-cloud-requests install-cloud-bridge uninstall-cloud-bridge clean-tmp e2e-remote e2e-runner-health e2e-replay e2e-republish e2e-runner-unlock refresh-registration vault-dr-shards-save vault-dr-shards-export vault-dr-shards-import hub-data-export dr-drill dr-drill-publish
+.PHONY: check-hidden-text check-agent-docs check-secret-argv fast-gate up hub-up hub-restore hub-recover argocd-admin-resync down refresh fleet-render fleet-validate fleet-plan fleet-up cleanup-stale-sandbox cleanup-stale-clusters cleanup-stale-registration cleanup-stale-resources status status-full status-json status-public preflight creds chrome-cdp chrome-cdp-stop acg-watch acg-watch-stop acg-watch-check acg-restart acg-recover argocd-registration sync-apps sync-branch sync-main ssm provision install-sudoers setup-worker deploy-worker gh-secret gh-secret-sync-relay cloudflared-backup cloudflared-config alertmanager-secret alertmanager-config restore-google-app-password argocd-hermes-token hermes-approvals-kv hermes-drain-token hermes-approvers hermes-approvals-setup signing-restore backup restore test test-bin test-host test-python-unit test-pytest test-alertmanager-behaviour check-doc-links check-release-milestones validate-manifests index-docs embed-cache-backup embed-cache-seed embed-cache-stats embed-cache-prune embed-cache-restore find-similar-docs check-repo-root check-agent-page agent-page-preview agent-page-publish test-python test-all test-metrics e2e e2e-sandbox e2e-sandbox-provision help observability platform-ops observability-acg observability-status monitoring-pause monitoring-resume vuln-scan trivy-scan-report app-cve-scan show-service-passwords shopping-cart-credential-drift update-webhook-slack update-webhook-slack-roles update-webhook-slack-secret webhook-log-level job-log harvest-job-failures restart-webhook restart-cloud-bridge install-vault-port-forward uninstall-vault-port-forward install-prometheus-port-forward uninstall-prometheus-port-forward install-hub-pushgateway-port-forward uninstall-hub-pushgateway-port-forward install-hub-loki-port-forward uninstall-hub-loki-port-forward dispatch-logs install-node-health-watch uninstall-node-health-watch install-sandbox-reaper uninstall-sandbox-reaper init-cloud-requests install-cloud-bridge uninstall-cloud-bridge clean-tmp e2e-remote e2e-runner-health e2e-replay e2e-republish e2e-runner-unlock refresh-registration vault-dr-shards-save vault-dr-shards-export vault-dr-shards-import hub-data-export dr-drill dr-drill-publish install-prometheus-auth-proxy
 .PHONY: test-operator-acceptance test-operator-acceptance-live
 
 ## Export Hub Vault PKI root CA and trust it in macOS System Keychain (local GUI session required)
@@ -230,11 +230,15 @@ up:
 	  k3s-hostinger) CLUSTER_PROVIDER=k3s-hostinger ./scripts/k3d-manager deploy_cluster --confirm ;; \
 	  *)       GHCR_PAT="$(GHCR_PAT)" K3DM_RESUME="$(K3DM_RESUME)" bin/cluster-up "$(URL)" ;; \
 	esac
+ifeq ($(or $(filter 1,$(DRY_RUN)),$(filter 1,$(K3DM_DEPLOY_DRY_RUN))),)
 	@$(MAKE) --no-print-directory observability
 	@$(MAKE) --no-print-directory platform-ops
 	@if [ "$(CLUSTER_PROVIDER)" = "k3d" ]; then \
 	  $(MAKE) --no-print-directory install-hub-pushgateway-port-forward; \
 	fi
+else
+	@echo '[make] DRY_RUN: observability and platform-ops skipped'
+endif
 
 ## Rebuild the local Hub only (no AWS, no sandbox)
 hub-up:
@@ -576,10 +580,13 @@ appsets-reapply:
 	_sha=""; if [ -n "$${APPSETS_SHA:-}" ]; then \
 	  source "$(CURDIR)/scripts/lib/foundation/scripts/lib/system.sh"; \
 	  printf '%s' "$${APPSETS_SHA}" | grep -Eq '^[0-9a-f]{40}([0-9a-f]{24})?$$' || { echo '[appsets-reapply] invalid APPSETS_SHA' >&2; exit 2; }; \
-	  _run_command --soft -- git -C "$(CURDIR)" fetch --no-tags origin refs/heads/deploy/hub; \
-	  _got="$$( _run_command --soft -- git -C "$(CURDIR)" rev-parse --verify 'FETCH_HEAD^{commit}' )"; \
+	  _ref="refs/k3dm/appsets-$$$$"; _tmp="$$(mktemp -d "$${TMPDIR:-/tmp}/k3dm-appsets.XXXXXX")"; \
+	  _cleanup() { _rc=$$?; trap - EXIT INT TERM HUP; _run_command --soft -- git -C "$(CURDIR)" update-ref -d "$$_ref" >/dev/null 2>&1 || true; _run_command --soft -- rm -rf -- "$$_tmp" || true; exit "$$_rc"; }; \
+	  trap _cleanup EXIT; trap 'exit 130' INT; trap 'exit 143' TERM; trap 'exit 129' HUP; \
+	  _run_command --soft -- git -C "$(CURDIR)" fetch --no-tags origin '+refs/heads/deploy/hub:'"$$_ref"; \
+	  _got="$$( _run_command --soft -- git -C "$(CURDIR)" rev-parse --verify "$$_ref^{commit}" )"; \
 	  if [ "$$_got" != "$${APPSETS_SHA}" ]; then [ -z "$${K3DM_SUPERSEDED_OUT:-}" ] || printf 'superseded %s %s\n' "$$_got" "$${APPSETS_SHA}" > "$${K3DM_SUPERSEDED_OUT}"; _got7=$$(printf '%s' "$$_got" | cut -c1-7); _want7=$$(printf '%s' "$${APPSETS_SHA}" | cut -c1-7); echo "[appsets-reapply] deploy/hub is $$_got7, not $$_want7; superseded" >&2; exit 1; fi; \
-	  _sha="$${APPSETS_SHA}"; _tmp="$$(mktemp -d "$${TMPDIR:-/tmp}/k3dm-appsets.XXXXXX")"; trap 'rm -rf -- "$$_tmp"' EXIT; \
+	  _sha="$${APPSETS_SHA}"; \
 	  _run_command --soft -- git -C "$(CURDIR)" archive "$$_sha" | _run_command --soft -- tar -x -C "$$_tmp"; \
 	  (cd "$$_tmp" && K3D_MANAGER_BRANCH=deploy/hub K3DM_APPSETS_STAGE="$${APPSETS_STAGE:-all}" ./scripts/k3d-manager deploy_argocd_applicationsets --confirm); \
 	else K3D_MANAGER_BRANCH=deploy/hub K3DM_APPSETS_STAGE="$${APPSETS_STAGE:-all}" ./scripts/k3d-manager deploy_argocd_applicationsets --confirm; fi
@@ -847,9 +854,9 @@ clean-tmp:
 	find /tmp -maxdepth 1 -name 'playwright-artifacts-*' -type d -exec rm -rf {} + 2>/dev/null || true
 	@echo "clean-tmp: done"
 
-## Rotate webhook bearer token now (updates Keychain + Cloudflare Worker secret + restarts webhook)
+## Rotate webhook bearer token across the Worker, Keychain, cluster Secret, and GitHub secret (RESYNC=1 repairs from Keychain)
 rotate-webhook-token:
-	bin/rotate-webhook-token
+	INFRA_CONTEXT="$(INFRA_CONTEXT)" GH_REPO="$(GH_REPO)" bin/rotate-webhook-token $(if $(filter 1,$(RESYNC)),--resync,)
 
 ## Install the 6-hour token rotation LaunchAgent (run once; safe to re-run)
 install-token-rotator:
@@ -950,6 +957,10 @@ install-hub-pushgateway-port-forward:
 	  > "$(HOME)/Library/LaunchAgents/com.k3d-manager.hub-pushgateway-port-forward.plist"
 	bin/launchd-reload com.k3d-manager.hub-pushgateway-port-forward "$(HOME)/Library/LaunchAgents/com.k3d-manager.hub-pushgateway-port-forward.plist"
 	@echo "Hub Pushgateway port-forward agent installed — port 19094 will stay open while the hub is reachable"
+
+install-prometheus-auth-proxy:
+	@bin/k3dm-require-role hub
+	@./scripts/k3d-manager observability_install_prometheus_auth_proxy
 
 uninstall-hub-pushgateway-port-forward:
 	launchctl bootout "gui/$$(id -u)/com.k3d-manager.hub-pushgateway-port-forward" 2>/dev/null || true
@@ -1101,14 +1112,15 @@ KEYCHAIN_READ = _kc_read() { _v=$$(security find-generic-password -s "$$1" -a k3
 
 ## Re-deploy Cloudflare Worker and sync secrets from Keychain (run after Worker code changes)
 deploy-worker:
-	@$(KEYCHAIN_READ); \
+	@"$(CURDIR)/bin/k3dm-wrangler" --prepare || exit 1; \
+	$(KEYCHAIN_READ); \
 	_cf=$$(_kc_read k3dm-cloudflare-api-token bin/k3dm-worker-setup) || exit 1; \
 	_tok=$$(_kc_read k3dm-webhook-token bin/k3dm-webhook-setup) || exit 1; \
 	_sig=$$(_kc_read k3dm-slack-signing-secret bin/k3dm-worker-setup) || exit 1; \
 	cd workers/slack-relay && \
-	printf '%s' "$$_tok" | CLOUDFLARE_API_TOKEN="$$_cf" npx --yes wrangler secret put WEBHOOK_TOKEN && \
-	printf '%s' "$$_sig" | CLOUDFLARE_API_TOKEN="$$_cf" npx --yes wrangler secret put SLACK_SIGNING_SECRET && \
-	CLOUDFLARE_API_TOKEN="$$_cf" npx --yes wrangler deploy && \
+	printf '%s' "$$_tok" | CLOUDFLARE_API_TOKEN="$$_cf" "$(CURDIR)/bin/k3dm-wrangler" secret put WEBHOOK_TOKEN && \
+	printf '%s' "$$_sig" | CLOUDFLARE_API_TOKEN="$$_cf" "$(CURDIR)/bin/k3dm-wrangler" secret put SLACK_SIGNING_SECRET && \
+	CLOUDFLARE_API_TOKEN="$$_cf" "$(CURDIR)/bin/k3dm-wrangler" deploy && \
 	_ts=$$(date +%s) && \
 	_body='command=%2Fcluster-status&text=&response_url=https%3A%2F%2Fexample.com' && \
 	_sig=$$(BODY="$$_body" SECRET="$$_sig" TS="$$_ts" python3 -c 'import hmac,hashlib,os; body=os.environ["BODY"]; secret=os.environ["SECRET"].encode(); ts=os.environ["TS"]; msg=f"v0:{ts}:{body}".encode(); print("v0="+hmac.new(secret, msg, hashlib.sha256).hexdigest())') && \
@@ -1491,12 +1503,13 @@ argocd-hermes-token:
 ## Create and bind the Hermes Slack-approval KV namespace (commit wrangler.toml afterward)
 hermes-approvals-kv:
 	@set -euo pipefail; \
-	$(KEYCHAIN_READ); \
-	_cf=$$(_kc_read k3dm-cloudflare-api-token bin/k3dm-worker-setup) || exit 1; \
 	if grep -Eq '^[[:space:]]*binding[[:space:]]*=[[:space:]]*"APPROVALS_KV"' "$(RELAY_DIR)/wrangler.toml"; then \
 	  echo "[hermes-approvals-kv] APPROVALS_KV already bound in wrangler.toml — nothing to do"; exit 0; \
 	fi; \
-	_rc=0; _out=$$(cd "$(RELAY_DIR)" && CLOUDFLARE_API_TOKEN="$$_cf" npx --yes wrangler kv namespace create APPROVALS_KV </dev/null 2>&1) || _rc=$$?; \
+	"$(CURDIR)/bin/k3dm-wrangler" --prepare || exit 1; \
+	$(KEYCHAIN_READ); \
+	_cf=$$(_kc_read k3dm-cloudflare-api-token bin/k3dm-worker-setup) || exit 1; \
+	_rc=0; _out=$$(cd "$(RELAY_DIR)" && CLOUDFLARE_API_TOKEN="$$_cf" "$(CURDIR)/bin/k3dm-wrangler" kv namespace create APPROVALS_KV </dev/null 2>&1) || _rc=$$?; \
 	[ "$$_rc" -eq 0 ] || { printf '%s\n' "$$_out" >&2; echo "[hermes-approvals-kv] ERROR: wrangler kv namespace create failed (exit $$_rc). If APPROVALS_KV already exists, put its id from 'wrangler kv namespace list' into $(RELAY_DIR)/wrangler.toml and rerun" >&2; exit 1; }; \
 	_id=$$(printf '%s\n' "$$_out" | grep -oE '[0-9a-f]{32}' | head -1 || true); \
 	[ -n "$$_id" ] || { printf '%s\n' "$$_out" >&2; echo "[hermes-approvals-kv] ERROR: wrangler did not return a namespace id" >&2; exit 1; }; \
@@ -1511,6 +1524,7 @@ hermes-drain-token:
 	  echo "[hermes-drain-token] This target handles a credential; it must not run unattended." >&2; \
 	  exit 1; \
 	}; \
+	"$(CURDIR)/bin/k3dm-wrangler" --prepare || exit 1; \
 	$(KEYCHAIN_READ); \
 	_cf=$$(_kc_read k3dm-cloudflare-api-token bin/k3dm-worker-setup) || exit 1; \
 	_tok=$$(security find-generic-password -s k3dm-hermes-approval-drain-token -a k3dm -w 2>/dev/null || true); \
@@ -1525,17 +1539,18 @@ hermes-drain-token:
 	[ "$${#_stored}" -ge 32 ] || { echo "[hermes-drain-token] ERROR: the stored item is too short" >&2; exit 1; }; \
 	if [ "$$_mode" = created ] && [ "$$_stored" != "$$_tok" ]; then echo "[hermes-drain-token] ERROR: Keychain value did not match generated token" >&2; exit 1; fi; \
 	cd "$(RELAY_DIR)"; \
-	printf '%s' "$$_stored" | CLOUDFLARE_API_TOKEN="$$_cf" npx --yes wrangler secret put APPROVAL_DRAIN_TOKEN; \
+	printf '%s' "$$_stored" | CLOUDFLARE_API_TOKEN="$$_cf" "$(CURDIR)/bin/k3dm-wrangler" secret put APPROVAL_DRAIN_TOKEN; \
 	echo "[hermes-drain-token] drain token stored in Keychain and pushed to the relay ($$_mode)"
 
 ## Set the Hermes Slack-approval approver allowlist
 hermes-approvers:
 	@set -euo pipefail; \
 	printf '%s\n' "$${APPROVERS:-}" | grep -Eq '^[UW][A-Z0-9]{2,}(,[UW][A-Z0-9]{2,})*$$' || { echo "ERROR: set APPROVERS=U0123ABCD with comma-separated Slack user IDs and no spaces" >&2; exit 1; }; \
+	"$(CURDIR)/bin/k3dm-wrangler" --prepare || exit 1; \
 	$(KEYCHAIN_READ); \
 	_cf=$$(_kc_read k3dm-cloudflare-api-token bin/k3dm-worker-setup) || exit 1; \
 	cd "$(RELAY_DIR)"; \
-	printf '%s' "$$APPROVERS" | CLOUDFLARE_API_TOKEN="$$_cf" npx --yes wrangler secret put APPROVER_ALLOWLIST
+	printf '%s' "$$APPROVERS" | CLOUDFLARE_API_TOKEN="$$_cf" "$(CURDIR)/bin/k3dm-wrangler" secret put APPROVER_ALLOWLIST
 
 ## Configure all Hermes Slack-approval credentials and report the remaining manual steps
 hermes-approvals-setup:
@@ -1555,11 +1570,11 @@ platform-ops:
 	@bin/k3dm-require-role hub
 	@set -eo pipefail; \
 	 source "$(CURDIR)/scripts/lib/foundation/scripts/lib/system.sh"; \
-	 _tmp=$$(mktemp -d "$${TMPDIR:-/tmp}/k3dm-platform-ops.XXXXXX"); \
-	 _cleanup() { _run_command --soft -- rm -rf -- "$$_tmp" || true; }; \
-	 trap _cleanup EXIT; \
-	 _run_command --soft -- git -C "$(CURDIR)" fetch --no-tags origin refs/heads/deploy/hub; \
-	 _got=$$(_run_command --soft -- git -C "$(CURDIR)" rev-parse --verify 'FETCH_HEAD^{commit}'); \
+	 _ref="refs/k3dm/platform-ops-$$$$"; _tmp=$$(mktemp -d "$${TMPDIR:-/tmp}/k3dm-platform-ops.XXXXXX"); \
+	 _cleanup() { _rc=$$?; trap - EXIT INT TERM HUP; _run_command --soft -- git -C "$(CURDIR)" update-ref -d "$$_ref" >/dev/null 2>&1 || true; _run_command --soft -- rm -rf -- "$$_tmp" || true; exit "$$_rc"; }; \
+	 trap _cleanup EXIT; trap 'exit 130' INT; trap 'exit 143' TERM; trap 'exit 129' HUP; \
+	 _run_command --soft -- git -C "$(CURDIR)" fetch --no-tags origin '+refs/heads/deploy/hub:'"$$_ref"; \
+	 _got=$$(_run_command --soft -- git -C "$(CURDIR)" rev-parse --verify "$$_ref^{commit}"); \
 	 _sha="$$_got"; if [ -n "$${PLATFORM_OPS_SHA:-}" ]; then \
 	   printf '%s' "$${PLATFORM_OPS_SHA}" | grep -Eq '^[0-9a-f]{40}([0-9a-f]{24})?$$' || { echo '[platform-ops] invalid PLATFORM_OPS_SHA' >&2; exit 2; }; \
 	   if [ "$$_got" != "$${PLATFORM_OPS_SHA}" ]; then [ -z "$${K3DM_SUPERSEDED_OUT:-}" ] || printf 'superseded %s %s\n' "$$_got" "$${PLATFORM_OPS_SHA}" > "$${K3DM_SUPERSEDED_OUT}"; _got7=$$(printf '%s' "$$_got" | cut -c1-7); _want7=$$(printf '%s' "$${PLATFORM_OPS_SHA}" | cut -c1-7); echo "[platform-ops] deploy/hub is $$_got7, not $$_want7; superseded" >&2; exit 1; fi; _sha="$${PLATFORM_OPS_SHA}"; fi; \

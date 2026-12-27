@@ -50,7 +50,7 @@ preflight() {
   if [[ ! "$mem" =~ ^[0-9]+$ ]] || (( mem < 34359738368 )); then fail 'requires at least 32 GiB RAM' 'run hub-new on a 32 GiB M5 Air'; fi
   free="$(df -Pk "$HOME" | awk 'NR==2 {print $4}')"
   if [[ ! "$free" =~ ^[0-9]+$ ]] || (( free < 104857600 )); then fail 'requires at least 100 GB free on HOME volume' 'free space on the M5, then rerun'; fi
-  host="$(hostname -s)"; old_short="${OLD_HOST%%.*}"
+  host="$("$(dirname "${BASH_SOURCE[0]}")/k3dm-host-name" 2>/dev/null || hostname -s)"; old_short="${OLD_HOST%%.*}"
   [[ "$host" == "$NEW_HOST" ]] || fail "hostname is $host, expected $NEW_HOST" "set the M5 hostname to $NEW_HOST"
   [[ "$host" != "$old_short" ]] || fail 'refusing to build on the old hub host' "run this command on $NEW_HOST"
   pmset -g | grep -E '(SleepDisabled|disablesleep)[[:space:]]+1' >/dev/null || fail 'sleep is not disabled' 'run: sudo pmset -a disablesleep 1, then rerun'

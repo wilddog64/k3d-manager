@@ -1,6 +1,6 @@
 # The nightly offline suite has not passed for 33 days: the same five bats tests fail every night
 
-**Status:** OPEN — captured; triaged 2026-12-20 (carry → v1.52.0)
+**Status:** LANDED — `4c242d44`, v1.51.2 batch 8b/10, checked offline by Claude 2026-12-26; was: OPEN — captured; triaged 2026-12-20 (carry → v1.52.0)
 **Priority:** P2 (proposed) — `OfflineSuiteStale` fires and stays firing, so a new regression in the nightly suite is hidden behind the old failures; workaround: read `k3dm_test_failure` by hand
 **Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Persistent nightly test failures mask new regressions behind stale alerts; workaround is reading failure metrics manually."
 **Triage:** carry → v1.51.1 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next") (was v1.52.0; bug batches go in a patch release, operator, 2026-12-23)
@@ -8,7 +8,6 @@
 **Introduced by:** unknown (five tests, likely different causes)
 **Should have been caught by:** unknown
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-12-20 (groom: carry → v1.52.0, debt release)
 **Prior art:** docs/bugs/2026-11-30-hub-promote-record-tag-blocked-by-hub-only-test-failures.md (exact test name, Y-N3) — fixed v1.47.0, now failing again: Recurrence appended there; docs/bugs/2026-11-22-test-all-failures-not-attributable-to-host.md (names test 5 as an example) — different problem (host attribution), still open; similarity search not run
 
 ## What happened

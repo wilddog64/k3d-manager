@@ -500,6 +500,56 @@ GIT
   [ "$status" -eq 0 ]; [[ "$output" == *"tests: passed"* ]]
 }
 
+@test "codex dispatch: land pins test and fast gate kubeconfig and wraps the test with tripwire" {
+  local test_kubeconfig="$BATS_TEST_TMPDIR/test-kubeconfig" fast_kubeconfig="$BATS_TEST_TMPDIR/fast-kubeconfig"
+  cp "$BATS_TEST_DIRNAME/../tripwire.sh" "$FIXTURE/scripts/tests/tripwire.sh"
+  cat >"$FIXTURE/scripts/ci/fast_gate.sh" <<EOF
+#!/usr/bin/env bash
+printf '%s' "\${KUBECONFIG-}" >'$fast_kubeconfig'
+exit 0
+EOF
+  chmod +x "$FIXTURE/scripts/ci/fast_gate.sh"
+  git -C "$FIXTURE" add scripts/tests/tripwire.sh scripts/ci/fast_gate.sh
+  git -C "$FIXTURE" commit -qm isolated-gates
+  git -C "$FIXTURE" push -q origin k3d-manager-v9.9.9
+  export KUBECONFIG="$BATS_TEST_TMPDIR/real-kubeconfig"
+  dispatch start --spec docs/plans/v9.9.9-demo.md --slug kubeconfig >/dev/null
+  sleep 1
+  printf 'committed change\n' >>"$K3DM_WORKTREE_ROOT/v9.9.9/kubeconfig/a.txt"
+  git -C "$K3DM_WORKTREE_ROOT/v9.9.9/kubeconfig" add a.txt
+  git -C "$K3DM_WORKTREE_ROOT/v9.9.9/kubeconfig" commit -qm edit
+  run dispatch land --slug kubeconfig --test "printf '%s' \"\$KUBECONFIG\" >'$test_kubeconfig'; printf 'TRIPWIRE-BODY\\n'"
+  [ "$status" -eq 0 ]
+  [ "$(cat "$test_kubeconfig")" = /dev/null ]
+  [ "$(cat "$fast_kubeconfig")" = /dev/null ]
+  grep -q 'TRIPWIRE-BODY' "$K3DM_WORKTREE_ROOT/v9.9.9/kubeconfig.run/land-test.log"
+}
+
+@test "codex dispatch: tripwire blocks kubectl apply in land test" {
+  local real_bin="$BATS_TEST_TMPDIR/real-bin" called="$BATS_TEST_TMPDIR/kubectl-called"
+  mkdir -p "$real_bin"
+  cat >"$real_bin/kubectl" <<EOF
+#!/usr/bin/env bash
+printf called >'$called'
+exit 0
+EOF
+  chmod +x "$real_bin/kubectl"
+  cp "$BATS_TEST_DIRNAME/../tripwire.sh" "$FIXTURE/scripts/tests/tripwire.sh"
+  git -C "$FIXTURE" add scripts/tests/tripwire.sh
+  git -C "$FIXTURE" commit -qm add-tripwire
+  git -C "$FIXTURE" push -q origin k3d-manager-v9.9.9
+  export PATH="$real_bin:$PATH"
+  dispatch start --spec docs/plans/v9.9.9-demo.md --slug blocked-kubectl >/dev/null
+  sleep 1
+  printf 'committed change\n' >>"$K3DM_WORKTREE_ROOT/v9.9.9/blocked-kubectl/a.txt"
+  git -C "$K3DM_WORKTREE_ROOT/v9.9.9/blocked-kubectl" add a.txt
+  git -C "$K3DM_WORKTREE_ROOT/v9.9.9/blocked-kubectl" commit -qm edit
+  run dispatch land --slug blocked-kubectl --test 'kubectl apply -f live.yaml'
+  [ "$status" -eq 2 ]
+  [ ! -e "$called" ]
+  [[ "$output" == *"tests failed"* ]]
+}
+
 @test "codex dispatch: landing lock is released after refusal" {
   export STUB_ARGV="$BATS_TEST_TMPDIR/a.argv" STUB_ENV="$BATS_TEST_TMPDIR/a.env"
   dispatch start --spec docs/plans/v9.9.9-demo.md --slug one >/dev/null; sleep 1
