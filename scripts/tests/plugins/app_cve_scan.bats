@@ -1556,6 +1556,53 @@ PY
   jq -e '.[0].id=="CVE-0" and length==200' < <(sed -n '/targets.json: |/{n;s/^    //;p;}' "$event_manifest")
 }
 
+@test "app-cve-scan: remediation event carries only distinct target timeline dates" {
+  awk '/^# === MAIN ===/ { exit } { print }' "$TEST_SCAN_SCRIPT" >"$BATS_TEST_TMPDIR/functions-event-timeline.sh"
+  . "$BATS_TEST_TMPDIR/functions-event-timeline.sh"
+  event_manifest="$BATS_TEST_TMPDIR/event-timeline.yaml"
+  timeline_file="$BATS_TEST_TMPDIR/timeline.json"
+  cat >"$timeline_file" <<'JSON'
+{"CVE-A":{"fix_first_seen":"2026-12-20T00:00:00Z","last_scan_without_fix":"2026-12-19T00:00:00Z","published":"2026-01-01T00:00:00Z","cycle":4},"CVE-NOT-TARGET":{"fix_first_seen":"bad"}}
+JSON
+  _hub_kubectl() { cp "$5" "$event_manifest"; }
+  _log() { :; }
+  targets='[{"id":"CVE-A","package":"one"},{"id":"CVE-A","package":"two"},{"id":"CVE-B","package":"three"}]'
+  _emit_remediation_event shopping-cart-basket ghcr.io/wilddog64/shopping-cart-basket repo@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa reason "$targets" "" "$timeline_file"
+  event_timeline="$(sed -n '/timeline.json: |/{n;s/^    //;p;}' "$event_manifest")"
+  [ "$(printf '%s' "$event_timeline" | jq -r 'keys|join(",")')" = CVE-A ]
+  [ "$(printf '%s' "$event_timeline" | jq -c '."CVE-A"')" = '{"fix_first_seen":"2026-12-20T00:00:00Z","last_scan_without_fix":"2026-12-19T00:00:00Z","published":"2026-01-01T00:00:00Z"}' ]
+}
+
+@test "app-cve-scan: optional timeline file argument keeps promotion events valid" {
+  awk '/^# === MAIN ===/ { exit } { print }' "$TEST_SCAN_SCRIPT" >"$BATS_TEST_TMPDIR/functions-event-optional.sh"
+  . "$BATS_TEST_TMPDIR/functions-event-optional.sh"
+  event_manifest="$BATS_TEST_TMPDIR/event-optional.yaml"
+  timeline_file="$BATS_TEST_TMPDIR/timeline-invalid.json"
+  _git_persist_promotion() { printf sha-fixture; }
+  _app_name() { printf ubuntu-hostinger-%s "$1"; }
+  _hub_kubectl() { cp "$5" "$event_manifest"; }
+  _notify() { :; }
+  _log() { :; }
+  targets='[{"id":"CVE-A","package":"one"}]'
+  for timeline_arg in omitted empty missing broken array set; do
+    case "$timeline_arg" in
+      omitted) _promote_image shopping-cart-basket repo tag digest old reason "$targets" "" ;;
+      empty) _promote_image shopping-cart-basket repo tag digest old reason "$targets" "" "" ;;
+      missing) _promote_image shopping-cart-basket repo tag digest old reason "$targets" "" "$BATS_TEST_TMPDIR/no-such-timeline.json" ;;
+      broken) printf '{broken\n' >"$timeline_file"; _promote_image shopping-cart-basket repo tag digest old reason "$targets" "" "$timeline_file" ;;
+      array) printf '[]\n' >"$timeline_file"; _promote_image shopping-cart-basket repo tag digest old reason "$targets" "" "$timeline_file" ;;
+      set) printf '%s\n' '{"CVE-A":{"fix_first_seen":"2026-12-20T00:00:00Z","last_scan_without_fix":"2026-12-19T00:00:00Z","published":"2026-01-01T00:00:00Z"}}' >"$timeline_file"; _promote_image shopping-cart-basket repo tag digest old reason "$targets" "" "$timeline_file" ;;
+    esac
+    event_timeline="$(sed -n '/timeline.json: |/{n;s/^    //;p;}' "$event_manifest")"
+    if [ "$timeline_arg" = set ]; then
+      [ "$(printf '%s' "$event_timeline" | jq -c '."CVE-A"')" = '{"fix_first_seen":"2026-12-20T00:00:00Z","last_scan_without_fix":"2026-12-19T00:00:00Z","published":"2026-01-01T00:00:00Z"}' ]
+    else
+      [ "$(printf '%s' "$event_timeline" | jq -c '.')" = '{}' ]
+    fi
+    jq -e 'type=="object"' <<<"$event_timeline" >/dev/null
+  done
+}
+
 @test "app-cve-scan rescan: full scan requests all severities on linux amd64" {
   awk '/^# === MAIN ===/ { exit } { print }' "$TEST_SCAN_SCRIPT" >"$BATS_TEST_TMPDIR/functions-full.sh"
   . "$BATS_TEST_TMPDIR/functions-full.sh"
@@ -3018,6 +3065,25 @@ JQ
   run /bin/sh "$TEST_SCAN_SCRIPT"
   [ "$status" -eq 0 ]
   jq -e '(.data["reintroduced.json"]|fromjson|has("CVE-A")) and (.data["timeline.json"]|fromjson|.cves|has("CVE-A"))' "$TEST_LEDGER_STATE" >/dev/null
+}
+
+@test "app-cve-scan: a full run puts the dates of exactly its targets into the event on both promotion paths" {
+  export APP_SERVICES=shopping-cart-basket GH_TOKEN=test-token TEST_SHA_TAG=sha-new TEST_TRIVY_HEADER=V3 TEST_TRIVY_OUTPUT=''
+  export EVENT_CREATED_FILE="$BATS_TEST_TMPDIR/event-created.yaml" TEST_LEDGER_STATE="$BATS_TEST_TMPDIR/ledger-state.json"
+  _make_report_fixture '[{"severity":"HIGH","vulnerabilityID":"CVE-A","fixedVersion":"1","resource":"pkg-a"},{"severity":"HIGH","vulnerabilityID":"CVE-A","fixedVersion":"1","resource":"pkg-b"},{"severity":"CRITICAL","vulnerabilityID":"CVE-B","fixedVersion":"2","resource":"pkg-c"}]' sha-old sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  TEST_REPORT_JSON="$(jq '.items[0].report.updateTimestamp="2026-12-21T00:00:00Z"' <<<"$TEST_REPORT_JSON")"
+  export TEST_REPORT_JSON
+  jq -n '{apiVersion:"v1",kind:"ConfigMap",metadata:{name:"cve-ledger-shopping-cart-basket",namespace:"platform-ops",resourceVersion:"1"},data:{"timeline.json":({last_report_at:"2026-12-20T00:00:00Z",cves:({"CVE-A":"2026-12-18","CVE-B":"2026-12-17"}|map_values({cluster:"ubuntu-hostinger",published:"2026-01-01T00:00:00Z",fix_first_seen:(.+"T00:00:00Z"),last_scan_without_fix:"2026-12-16T00:00:00Z",last_seen_at:"2026-12-20T00:00:00Z",cycle:1}))}|tojson)}}' >"$TEST_LEDGER_STATE"
+  run /bin/sh "$TEST_SCAN_SCRIPT"
+  [ "$status" -eq 0 ]
+  event_timeline="$(sed -n '/timeline.json: |/{n;s/^    //;p;}' "$EVENT_CREATED_FILE")"
+  [ "$(jq -r 'map_values(.fix_first_seen)|tojson' <<<"$event_timeline")" = '{"CVE-A":"2026-12-18T00:00:00Z","CVE-B":"2026-12-17T00:00:00Z"}' ]
+  [ "$(yq -r '.data."targets.json"' "$EVENT_CREATED_FILE" | jq 'length')" -eq 3 ]
+  rm -f "$EVENT_CREATED_FILE"
+  export TEST_TRIVY_OUTPUT=$'CVE-B|CRITICAL|9.6 \n'
+  run /bin/sh "$TEST_SCAN_SCRIPT"
+  [ "$status" -eq 0 ]
+  [ "$(yq -r '.data."timeline.json"' "$EVENT_CREATED_FILE" | jq -c '.')" = '{"CVE-A":{"fix_first_seen":"2026-12-18T00:00:00Z","last_scan_without_fix":"2026-12-16T00:00:00Z","published":"2026-01-01T00:00:00Z"}}' ]
 }
 
 @test "app-cve-scan: one report read per service feeds digest and ids" {
