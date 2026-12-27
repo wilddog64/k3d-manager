@@ -1,12 +1,12 @@
 # Bug: the M4 waits without a word when the M2 goes half asleep during a remote test job
 
-**Status:** OPEN — captured 2026-12-27 by Claude in the live check E3 of the M2 test runner
+**Status:** LANDED — `4624d677` on `k3d-manager-v1.52.0`, 2026-12-27 (Luna; Claude: 192 tests green, 6 of 6 planted faults found, one test made stricter); captured the same day by Claude in the live check E3 of the M2 test runner. Open: SL-E2 live, after the M2 has the update
 **Priority:** P3 (Claude's proposal, first P2): it does not happen in real use. Operator, 2026-12-27: "I never use sleep until you told me to. my way to let screen sleep instead of laptop". The result was correct; the way out is to wake the M2, or Ctrl-C and `LOCAL=1`
 **Triage:** v1.52.0, built before child C of the runner, live with it in one update of the M2 — operator, 2026-12-27: "it worth to notice the problem and schedula fix in cause it happened"
 **Introduced by:** 41e6a481
 **Should have been caught by:** live check (it was; capture C7 only had the Wi-Fi case, since the lid of the M2 stays closed)
 **Introducing change reviewed:** yes (both)
-**Waiting on:** fix running — since 2026-12-27
+**Waiting on:** live check — since 2026-12-27
 **Intent approved:** operator, 2026-12-27
 **Intent approval words:** "yes" (SL-E1 and SL-E2, shown in full)
 **Prior art:** none (exact-slug glob; vector store unavailable: no embeddings credential in this session)
