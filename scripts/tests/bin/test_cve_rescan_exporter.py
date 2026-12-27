@@ -21,7 +21,7 @@ def namespace_for(*names):
     tree = ast.parse(source())
     selected = [node for node in tree.body if isinstance(node, (ast.FunctionDef, ast.ClassDef))
                 and node.name in names]
-    helpers = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in ("esc", "num", "timestamp", "event_payload", "cve_ids", "reintroduced_rows", "reintroduced_metric_lines", "refresh_cve_ledgers")]
+    helpers = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in ("esc", "num", "timestamp", "event_payload", "cve_ids", "reintroduced_rows", "reintroduced_metric_lines", "refresh_cve_ledgers", "utc_seconds", "fmt_duration", "timeline_rows", "timeline_metric_lines")]
     env = {"ssl": ssl, "json": json, "datetime": __import__("datetime").datetime, "BaseHTTPRequestHandler": BaseHTTPRequestHandler, "sys": __import__("sys")}
     exec(compile(ast.Module(body=helpers + selected, type_ignores=[]), "exporter", "exec"), env)
     return env
@@ -215,3 +215,113 @@ def test_reintroduced_rows_survive_nulls_and_sort_unknown_times_last():
     good["data"]["reintroduced.json"] = json.dumps(returned)
     rows = rows_fn([good])
     assert rows[-1]["cve"] == "CVE-NO-TIME" and len(rows[-1]["cluster"]) == 80
+
+
+def test_timeline_rows_compute_the_range_and_exposure():
+    fn = namespace_for("utc_seconds", "fmt_duration", "timeline_rows")["timeline_rows"]
+    e = event(1)
+    e.update({"state": "applied", "requested_at": "2026-01-02T00:00:00Z", "applied_at": "2026-01-01T01:20:30Z",
+              "targets_json": json.dumps([{"id": "CVE-1", "published_date": "2026-01-01T01:00:00Z"}]),
+              "timeline_json": json.dumps({"CVE-1": {"fix_first_seen": "2026-01-01T01:00:05Z", "last_scan_without_fix": "2025-12-31T01:00:03Z", "published": "2026-01-01T01:00:00Z"}})})
+    rows, dropped = fn([e])
+    assert dropped == 0 and len(rows) == 1
+    assert rows[0]["delay_min"] == "0d 00h 20m"
+    assert rows[0]["delay_max"] == "1d 00h 21m"
+    assert rows[0]["exposure"] == "0d 00h 20m"
+    e["timeline_json"] = json.dumps({"CVE-1": {"fix_first_seen": "2025-12-31T00:00:00Z", "last_scan_without_fix": "2026-01-01T01:00:00Z"}})
+    rows, _ = fn([e])
+    assert rows[0]["delay_min"] == rows[0]["delay_max"] == "unknown"
+
+
+def test_timeline_rows_never_show_zero_or_negative_for_missing_data():
+    fn = namespace_for("utc_seconds", "fmt_duration", "timeline_rows")["timeline_rows"]
+    base = event(1)
+    base.update({"state": "applied", "requested_at": "2026-01-02T00:00:00Z", "applied_at": "2026-01-01T01:20:30Z",
+                 "targets_json": json.dumps([{"id": "CVE-1", "published_date": "2026-01-03T00:00:00Z"}])})
+    rows, _ = fn([base])
+    assert rows[0]["fix_first_seen"] == rows[0]["delay_min"] == rows[0]["delay_max"] == "unknown"
+    base["timeline_json"] = json.dumps({"CVE-1": {"fix_first_seen": "2026-01-01T01:00:00Z", "last_scan_without_fix": "", "published": "2026-01-03T00:00:00Z"}})
+    rows, _ = fn([base])
+    assert rows[0]["fix_first_seen"] == "on or before 2026-01-01T01:00:00Z"
+    assert rows[0]["delay_max"] == rows[0]["exposure"] == "unknown"
+    base["state"] = "failed"
+    rows, _ = fn([base])
+    assert rows[0]["patch_live"] == "not yet" and rows[0]["delay_min"] == rows[0]["delay_max"] == rows[0]["exposure"] == "unknown"
+
+
+def test_timeline_rows_bounded_and_emitted(monkeypatch):
+    env = namespace_for("utc_seconds", "fmt_duration", "timeline_rows", "timeline_metric_lines")
+    events = []
+    for i in range(300):
+        e = event(i)
+        e.update({"requested_at": "%04d-01-01T00:00:00Z" % (2026 + i),
+                  "targets_json": json.dumps([{"id": "CVE-%d-%d" % (i, n)} for n in range(5)]),
+                  "timeline_json": "{}"})
+        events.append(e)
+    rows, dropped = env["timeline_rows"](events)
+    assert len(rows) == 500 and dropped == 1000
+    assert rows[0]["event"] == "299"
+    lines = env["timeline_metric_lines"](events)
+    assert any(line.startswith("# HELP cve_remediation_timeline_rows_dropped") for line in lines)
+    assert "# TYPE cve_remediation_timeline_rows_dropped gauge" in lines
+    assert "cve_remediation_timeline_rows_dropped 1000" in lines
+
+
+    env = namespace_for("refresh_remediation_events", "Handler", "security_fields", "remediation_metric_lines",
+                       "reintroduced_metric_lines", "timeline_rows", "timeline_metric_lines")
+    env.update({"BASE": "https://stub", "TOKEN": "fixture", "CA": "/fake/ca", "state": {},
+                "report_created_state": {}, "image_scan_coverage_state": {}, "remediation_state": [],
+                "e2e_state": [], "hermes_state": {}, "reintroduced_state": [], "cve_ledger_refresh_ok": 1,
+                "live_image_advanced": lambda event: False, "refresh_cve_ledgers": lambda: None})
+    items = []
+    for i in range(200):
+        requested = "%04d-01-01T00:00:00Z" % (2026 + i)
+        targets = [{"id": "CVE-%03d-%d" % (i, n), "package": "pkg-%d" % n,
+                    "published_date": "2026-01-01T00:00:00Z"} for n in range(5)]
+        if i == 199:
+            targets.append({"id": targets[0]["id"], "package": "second-package"})
+        timeline = {target["id"]: {"fix_first_seen": "2026-01-01T00:00:00Z",
+                                    "last_scan_without_fix": "2025-12-31T00:00:00Z",
+                                    "published": "2026-01-01T00:00:00Z"} for target in targets}
+        payload = {"id": "e%03d" % i, "service": 'svc"\n', "cluster": "cluster-a", "requested_at": requested}
+        items.append({"metadata": {"name": "event-%03d" % i}, "data": {
+            "state": "applied", "service": 'svc"\n', "created_at": requested,
+            "applied_at": "2026-01-02T00:00:00Z", "event.json": json.dumps(payload),
+            "targets.json": json.dumps(targets), "timeline.json": json.dumps(timeline)}})
+
+    class Response:
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+        def read(self, *args): return json.dumps({"items": items}).encode()
+
+    env["urlopen"] = lambda *args, **kwargs: Response()
+    env["Request"] = lambda url: type("Req", (), {"full_url": url, "add_header": lambda *args: None})()
+    monkeypatch.setattr(ssl, "create_default_context", lambda **kwargs: object())
+    env["refresh_remediation_events"]()
+    assert len(env["remediation_state"]) == 200
+    assert env["remediation_state"][0]["targets_json"]
+    request = object.__new__(env["Handler"])
+    import io
+    request.path = "/metrics"; request.wfile = io.BytesIO()
+    request.send_response = lambda code: None; request.send_header = lambda *args: None; request.end_headers = lambda: None
+    request.do_GET()
+    page = request.wfile.getvalue().decode()
+    rows = [line for line in page.splitlines() if line.startswith("cve_remediation_timeline_info{")]
+    assert len(rows) == 500
+    assert "cve_remediation_timeline_rows_dropped 500" in page
+    assert '# HELP cve_remediation_timeline_rows_dropped' in page
+    assert '# TYPE cve_remediation_timeline_rows_dropped gauge' in page
+    assert 'service="svc\\"\\n"' in rows[0]
+    first_event_rows = [line for line in rows if 'event="e199"' in line]
+    assert sum('cve="CVE-199-0"' in line for line in first_event_rows) == 1
+    assert all('service=' in line for line in rows)
+
+def test_fmt_duration_and_utc_seconds():
+    env = namespace_for("utc_seconds", "fmt_duration")
+    fmt, utc = env["fmt_duration"], env["utc_seconds"]
+    assert fmt(0) == "0d 00h 00m"
+    assert fmt(59) == "0d 00h 00m" and fmt(59, round_up=True) == "0d 00h 01m"
+    assert fmt(93780) == "1d 02h 03m"
+    assert fmt(None) == fmt(-1) == "unknown"
+    assert utc("2026-01-01T00:00:00Z") == utc("2026-01-01T00:00:00+00:00")
+    assert utc("2026-01-01T00:00:00") is None and utc("garbage") is None
