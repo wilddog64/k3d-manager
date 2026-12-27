@@ -56,6 +56,6 @@ A one-time launchd job on the M5 (macOS 27.3) ran the same Python path as Hermes
 
 - 16:28:07 to 16:31:54: ten permission probes ended with `-1712` (timeout), about 25 s apart.
 - 16:32:09: the probe passed. 16:32:10: one text sent, exit 0, so the recipient was read from the Keychain without a prompt.
-- Exit 0 means that Messages took the text. Arrival on the phone: not confirmed yet.
+- Exit 0 means that Messages took the text. The operator confirmed that it arrived on the phone.
 
 For the spec: until the permission exists, each send blocks for up to 30 s and fails. Hermes must treat that as a text that was not sent.
