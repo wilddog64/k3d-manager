@@ -20,7 +20,7 @@
 8. **Tax engine:** waits for two answers of the operator, then review. owner: operator, by 2027-01-04.
 
 - **Operator, own items (state not checked today):** `zshdotfiles` #26, #27; OrbStack update on the m5 (`DRY_RUN=1 make orbstack-upgrade` first, not close to Sun 17:00); kgi-vm key and its block test. by 2026-12-31.
-- **Dispatches:** `cve-d2-luna` landed (`b59f6ea9`, 2026-12-27); part D (D1 to D3) is with Neon for a code review (`cve-d-code-neon`).
+- **Dispatches:** `cve-d2-luna` landed (`b59f6ea9`, 2026-12-27); Neon on part D: READY WITH FIXES, repairs D4 with Luna (`cve-d4-luna`); `m2-bats-luna` (C1) runs.
 - **Running outside the repo:** the passkey probe page on the M4 (private note). Board waiter: `~/.local/share/agent-board/board-wait --for k3dm` in the background; start it again after `/clear`.
 - **Test alerts on the hub:** need the operator's yes each time, an explicit `--start`, and a life of 10 minutes: this route waits 5 minutes before the first message (`docs/assets/2026-12-27-alert-analysis-live-gk-e2.txt`).
 - **Tools:** `~/.cache/k3dm-session-tools`: `bt.sh <5|3> <out> <filter|-> files…`, `land.sh <slug> <msgfile> <test cmd>`, `w.sh <slug>` (wait for a run), `c3.msg` (commit footer), `trap.py`.
