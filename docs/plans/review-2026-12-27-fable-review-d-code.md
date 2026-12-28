@@ -6,6 +6,10 @@
 **Intent approved:** operator, 2026-12-15
 **Reviewer role:** blind, read-only; change no file, start no program of the service, make no network request, read no Keychain item
 
+**Where the code is:** it is not on the branch yet. Read every file named here below
+`~/.local/share/k3d-manager/worktrees/v1.52.0/fable-review-d-service-luna/`, not in your own folder; only this brief and the plan are in both.
+If you cannot read that folder, say so and stop.
+
 The service sends private code to an API with a key that costs money, without a person beside it. Read
 `docs/plans/v1.52.0-fable-review-on-api-credit-d-service.md` (rev 3) first, then `scripts/lib/fable_review/service.py`,
 `bin/k3dm-fable-review` and `scripts/tests/bin/test_fable_review_service.py`. One agent wrote the code and the tests,
