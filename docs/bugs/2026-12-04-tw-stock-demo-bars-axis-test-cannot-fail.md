@@ -2,8 +2,8 @@
 
 **Status:** OPEN — captured, not triaged
 **Priority:** P3 (Neon 2026-12-05; was: P3 (proposed; Neon classifies))
-**Triage:** deferred to the P3 backlog, batched by file at a later groom — operator, 2026-12-05 ("approved"; Neon classification docs/reviews/2026-12-05-v149-bug-triage-neon-classification.md)
-**Branch:** unplaced (P3 backlog)
+**Triage:** backlog, checked in the code 2026-12-27: not decided — operator, 2026-12-27 ("keep the other 26 open") (was: deferred to the P3 backlog, batched by file at a later groom)
+**Branch:** none, backlog
 **Introduced by:** tw-stock-demo v0.0.13 (`9eaa6226`, merged as `62cbd112`, PR #15)
 **Should have been caught by:** review
 **Introducing change reviewed:** yes (Neon) — the blind review ran after merge; its finding 1 is this bug

@@ -1,11 +1,10 @@
 # dev-hub: DRY_RUN=1 captures `[dry-run]` preview lines as command output
 
-**Status:** OPEN
+**Status:** CLOSED — won't fix (operator, 2026-12-27): still in the code (scripts/plugins/dev_hub.sh:47-52), visible when it happens and harmless; a recurrence that hurts opens it again
 **Priority:** P3 (Claude proposal: only the dev-hub dry run, which fails safe; no real command runs)
 **Classified:** P2 by gemini-4-argon-medium, 2026-11-14 (`DRY_RUN=1 dev_hub_up` fails early when capturing the `[dry-run]` stdout preview as the current kubectl context, breaking dry-run previews for `dev-hub` while leaving normal execution intact and failing safe.)
-**Triage:** patch → v1.50.2 — operator, 2026-12-13 ("yes"); was v1.45.0, not fixed there
+**Triage:** close — operator, 2026-12-27 (was: patch → v1.50.2)
 **Branch:** `k3d-manager-v1.50.2`
-**Waiting on:** operator decision — since 2026-11-13
 **Introduced by:** b2067ad3 (dev-hub Part A); the preemption read in 3e0ee4ac adds a second instance
 **Should have been caught by:** offline test (the bats `_run_command` stub ignores `DRY_RUN`, so the dry-run test never exercises the real override)
 **Prior art:** exact-slug glob, no match; `make find-similar-docs` not run (vector store context missing); related: docs/bugs/2026-11-13-dev-hub-b-dry-run-and-untested-probe-paths.md (read first at triage)

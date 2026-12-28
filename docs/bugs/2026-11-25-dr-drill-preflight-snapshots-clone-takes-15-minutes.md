@@ -1,15 +1,14 @@
 # Bug: dr-drill preflight spends about 15 minutes cloning the snapshots branch only to read the latest export's name
 
-**Status:** OPEN — captured 2026-11-25, not triaged
+**Status:** CLOSED — won't fix (operator, 2026-12-27): still in the code (bin/dr-drill:194), visible when it happens and harmless; a recurrence that hurts opens it again
 **Priority:** P3 (operator, 2026-11-25: "go ahead to file P3") — slow, not broken: the drill completes; the clone adds about
 **Classified:** P2 by gemini-4-argon-medium, 2026-11-25 — `dr-drill` preflight is degraded by a 15-minute full snapshot clone just to check export age, though the drill still completes
-**Triage:** patch → v1.50.2 — operator, 2026-12-13 ("yes"); was v1.47.1, not fixed there
+**Triage:** close — operator, 2026-12-27 (was: patch → v1.50.2)
 **Branch:** `k3d-manager-v1.50.2`
 15 minutes to every run before any cluster work starts.
 **Introduced by:** v1.43.0 (`edfc9a5c`, preflight export-age check added with the drill)
 **Should have been caught by:** live check (the first drill runs would have shown the duration; nobody timed the phase)
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-11-25
 **Prior art:** docs/bugs/ exact-slug glob (no match); `make find-similar-docs` not run — vector store unavailable
 (context `k3d-k3d-cluster` does not exist)
 

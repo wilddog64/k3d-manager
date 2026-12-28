@@ -1,13 +1,12 @@
 # Hermes 'Root cause: Vault sealed' card still recommends approving r3/r4, and Withdrawn lists unshown repairs
 
-**Status:** OPEN — captured 2026-11-18 from Fable's blind diff review of PR #163 (v1.44.2), verified by Claude
+**Status:** CLOSED — won't fix (operator, 2026-12-27): still in the code (bin/k3dm-hermes:1172-1203), visible when it happens and harmless; a recurrence that hurts opens it again
 **Priority:** P3 — operator-facing card contradiction
-**Triage:** backlog — pull into a release that already touches `bin/k3dm-hermes` (operator, 2026-11-25); Argon blind classification, Claude verified
+**Triage:** close — operator, 2026-12-27 (was: backlog)
 **Introduced by:** fadf8438 (root-cause and Recommended lines, v1.44.2)
 **Should have been caught by:** spec
 **Introducing change reviewed:** yes (Fable spec review)
 **Classified:** P3 by gemini-4-argon-medium, 2026-11-22 (Cosmetic and UX contradiction on Hermes Slack cards where a sealed-Vault root-cause card still prints `Recommended: Approve` for r3/r4 and lists unshown withdrawn repairs.)
-**Waiting on:** operator decision
 **Prior art:** none above threshold. Exact slug: no match; keyword grep of docs/bugs: no match. `make find-similar-docs` not run (vector store unreachable from this machine: no k3d-k3d-cluster context).
 **Filed:** 2026-11-18
 

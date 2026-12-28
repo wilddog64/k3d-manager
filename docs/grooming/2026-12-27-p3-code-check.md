@@ -1,6 +1,6 @@
 # The 63 old P3 bugs, read in the code on 2026-12-27
 
-**Status:** PROPOSED, nothing is closed before the operator's decision
+**Status:** DECIDED — operator, 2026-12-27: "yes" (27 closed, 10 into v1.52.0, 26 stay open)
 **Who read:** Luna 21, Neon 42 (two runs of Luna that answered "not checked" do not count); Claude checked ten answers in the code: nine right, one wrong (`2026-11-13-dev-hub-b-dry-run-and-untested-probe-paths`: `_run_command` in `scripts/lib/system_overrides.sh` does honour `DRY_RUN`, so the host objects are only shown, not applied; the rest of that document was not checked, it stays open).
 
 ## Into v1.52.0 (10)

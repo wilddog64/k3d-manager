@@ -1,9 +1,10 @@
 # Bug: a dispatch worker's partial edit was left in the main checkout
 
 **Status:** OPEN
+**Branch:** none, backlog
 **Priority:** P3 (proposed: caught by land's dirty-checkout guard; no wrong code landed)
 **Classified:** P2 by gemini-4-argon-medium, 2026-11-29 — Worker leaks partial edits into the main checkout, degrading land and risking broken operator commands, though caught by the dirty-checkout guard and recoverable via restore.
-**Triage:** backlog — pull into a release that already touches `bin/k3dm-codex-dispatch` (operator, 2026-11-25); Argon blind classification, Claude verified
+**Triage:** backlog, checked in the code 2026-12-27: not decided — operator, 2026-12-27 ("keep the other 26 open") (was: backlog)
 **Introduced by:** unknown
 **Should have been caught by:** unknown
 **Introducing change reviewed:** unknown

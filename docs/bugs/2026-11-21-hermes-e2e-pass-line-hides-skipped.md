@@ -1,13 +1,12 @@
 # Hermes e2e Slack PASS line hides the skipped count
 
-**Status:** OPEN — captured 2026-11-21, not triaged.
+**Status:** CLOSED — won't fix (operator, 2026-12-27): still in the code (bin/k3dm-hermes:550-551), visible when it happens and harmless; a recurrence that hurts opens it again
 **Priority:** P3
-**Triage:** backlog — pull into a release that already touches `bin/k3dm-hermes` (operator, 2026-11-25); Argon blind classification, Claude verified
+**Triage:** close — operator, 2026-12-27 (was: backlog)
 **Introduced by:** v1.34.0 (hermes-scheduled-e2e)
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
 **Classified:** P3 by gemini-4-argon-medium, 2026-11-22 (Cosmetic Slack summary formatting omission where the Hermes e2e `PASS` line omits the count of skipped tests.)
-**Waiting on:** operator decision — since 2026-11-21
 **Prior art:** not run (find-similar-docs: vector store unavailable, context k3d-k3d-cluster missing); exact-slug glob found none.
 
 ## Symptom

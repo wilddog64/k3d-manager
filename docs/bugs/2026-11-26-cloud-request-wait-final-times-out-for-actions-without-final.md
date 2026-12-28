@@ -1,13 +1,12 @@
 # Bug: `k3dm-cloud-request --wait-final` waits out its timeout for actions that never get a final response
 
-**Status:** OPEN — captured, not triaged
+**Status:** CLOSED — won't fix (operator, 2026-12-27): still in the code (bin/k3dm-cloud-request:162-180), visible when it happens and harmless; a recurrence that hurts opens it again
 **Priority:** P3
 **Introduced by:** unknown (`--wait-final` in `bin/k3dm-cloud-request`)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-11-29
 **Branch:** `k3d-manager-v1.50.2`
-**Triage:** patch → v1.50.2 — operator, 2026-12-13 ("yes"); was v1.48.0, not fixed there
+**Triage:** close — operator, 2026-12-27 (was: patch → v1.50.2)
 **Classified:** P2 by gemini-4-argon-medium, 2026-11-29 — `--wait-final` stalls 300s and fails (rc 5) on non-watched actions even though the initial request succeeds; workaround is omitting `--wait-final` for those actions.
 **Prior art:** exact-slug glob: none; `make find-similar-docs` not run
 **Severity:** low — the caller waits 300 s and gets rc 5 (timeout) although the request succeeded

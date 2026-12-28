@@ -1,6 +1,6 @@
 # P3 bugs: proposal of 2026-12-27 to close
 
-**Status:** PROPOSED — nothing is closed before the operator has seen this list (groom 2026-12-27, decision 3)
+**Status:** replaced by [`2026-12-27-p3-code-check.md`](2026-12-27-p3-code-check.md), which has the decision
 **Rule:** open P3, passed over at two or more grooms, not about security, access, secrets or a safety check, not in another project. The document stays; a recurrence opens it again. At most 10 stay as riders, when a P2 repair touches the same file.
 
 ## To close (63)

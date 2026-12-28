@@ -1,11 +1,10 @@
 # Bug: plan dashboard lags a pushed Status change by up to about 20 minutes
 
-**Status:** OPEN — captured 2026-11-14 by Claude
+**Status:** CLOSED — won't fix (operator, 2026-12-27): still in the code (bin/k3dm-repo-sync:587-619`, `bin/k3dm-hermes:1057-1061,1409`, `bin/k3dm-vectordb-metrics:1205`, `scripts/etc/argocd/platform-ops/grafana-dashboard-bugs.yaml:26), visible when it happens and harmless; a recurrence that hurts opens it again
 **Priority:** P3
 **Classified:** P2 by gemini-4-argon-medium, 2026-11-14 (Dashboard status visibility is degraded by up to 20 minutes of stacked polling latency, with the workaround of checking the pushed doc status in git directly or waiting for the next sync and refresh cycle.)
-**Triage:** patch → v1.50.2 — operator, 2026-12-13 ("yes"); was v1.47.0, not fixed there
+**Triage:** close — operator, 2026-12-27 (was: patch → v1.50.2)
 **Branch:** `k3d-manager-v1.50.2`
-**Waiting on:** dispatch — since 2026-11-25
 **Introduced by:** unknown
 **Should have been caught by:** none
 **Prior art:** exact-slug glob: none; `make find-similar-docs` not run (vector store unreachable from the M4); idea row 2026-11-14 in `docs/ideas.md` (dashboard tracks the dispatch ledger) is the related, different gap

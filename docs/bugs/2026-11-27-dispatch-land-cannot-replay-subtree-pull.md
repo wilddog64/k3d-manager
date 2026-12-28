@@ -1,14 +1,13 @@
 # Bug: `k3dm-codex-dispatch land` cannot land a task branch that contains a subtree pull
 
-**Status:** OPEN — capture
+**Status:** CLOSED — won't fix (operator, 2026-12-27): still in the code (bin/k3dm-codex-dispatch:1753-1757), visible when it happens and harmless; a recurrence that hurts opens it again
 **Priority:** P3
 **Classified:** P2 by gemini-4-argon-medium, 2026-11-29 — Subtree-pull branches fail to land via the dispatch tool and lose landing metrics, though manual branch rebuilding and fast-forwarding work around the block.
 **Introduced by:** pre-existing
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-11-29
 **Branch:** `k3d-manager-v1.50.2`
-**Triage:** patch → v1.50.2 — operator, 2026-12-13 ("yes"); was v1.48.0, not fixed there
+**Triage:** close — operator, 2026-12-27 (was: patch → v1.50.2)
 **Prior art:** exact-slug glob: none; `make find-similar-docs` unavailable on m4 (no k3d-k3d-cluster context) — not run
 **Filed:** 2026-11-27, Claude, from the v1.46.0 W4 k3d-manager landing (`v1460-acgssh-k3dm-luna`)
 

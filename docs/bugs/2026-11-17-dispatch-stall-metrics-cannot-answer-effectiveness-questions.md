@@ -1,14 +1,13 @@
 # Bug: stall recovery metrics cannot answer whether detection and recovery work
 
-**Status:** OPEN
+**Status:** CLOSED — won't fix (operator, 2026-12-27): still in the code (bin/k3dm-dispatch-stall-watch:74`, `bin/k3dm-dispatch-metrics:1098-1201), visible when it happens and harmless; a recurrence that hurts opens it again
 **Priority:** P3 (proposed: a measurement gap; no wrong behaviour, but the phase 2 gate has no evidence behind it)
-**Triage:** patch → v1.50.2 — operator, 2026-12-13 ("yes"); was v1.47.0, not fixed there
+**Triage:** close — operator, 2026-12-27 (was: patch → v1.50.2)
 **Branch:** `k3d-manager-v1.50.2`
 **Introduced by:** `docs/bugs/2026-11-14-dispatch-stall-a-detector.md` (v1.44.1) for detection; stages B and C are not built yet
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
 **Classified:** P3 by gemini-4-argon-medium, 2026-11-22 (Observability and measurement gap in stall recovery metrics rather than broken runtime functionality.)
-**Waiting on:** operator decision — since 2026-11-17 (Q4 baseline decided; priority and placement at triage)
 **Prior art:** `docs/bugs/2026-11-14-dispatch-stall-*.md` (exact-slug pass; `find-similar-docs` not run, vector store needs the hub context) — read, none records these four measures. `docs/bugs/2026-11-14-dispatch-stall-metrics-emit-no-zero-series-without-events.md` — related dashboard series, different gap.
 **Filed:** 2026-11-17
 

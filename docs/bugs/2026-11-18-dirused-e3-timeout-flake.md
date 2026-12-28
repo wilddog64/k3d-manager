@@ -1,8 +1,9 @@
 # dirused: FleetRunnerTests E3 loses the partial result on a slow Windows runner
 
 **Status:** OPEN
+**Branch:** none, backlog
 **Priority:** P3
-**Triage:** backlog — pull into a release that already touches `FleetRunnerTests.cs` (operator, 2026-11-25); Argon blind classification, Claude verified
+**Triage:** backlog, checked in the code 2026-12-27: not decided — operator, 2026-12-27 ("keep the other 26 open") (was: backlog)
 **Introduced by:** pre-existing
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown

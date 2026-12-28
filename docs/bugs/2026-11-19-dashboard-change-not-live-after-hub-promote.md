@@ -1,13 +1,14 @@
 # Bug: a promoted dashboard change is not live until Argo CD is hard-refreshed by hand
 
 **Status:** OPEN — captured 2026-11-19 by Claude
+**Branch:** `k3d-manager-v1.52.0`
 **Priority:** P3 (lowered 2026-11-19 by operator: Argo CD syncs on its own in 3-7 min; see Hub evidence)
-**Triage:** backlog — pull into a release that already touches `bin/k3dm-hub-deploy` (operator, 2026-11-25); Argon blind classification, Claude verified
+**Triage:** carry → v1.52.0 — operator, 2026-12-27 ("yes" to "put the 10 into v1.52.0") (was: backlog)
 **Introduced by:** unknown
 **Should have been caught by:** unknown
 **Introducing change reviewed:** unknown
 **Classified:** P3 by gemini-4-argon-medium, 2026-11-22 (Minor 3–7 minute Argo CD auto-sync delay after `hub-deploy`, with an immediate manual hard-refresh annotation workaround if needed sooner.)
-**Waiting on:** operator decision — since 2026-11-19
+**Waiting on:** spec — since 2026-12-27
 **Prior art:** exact-slug glob: none; `make find-similar-docs` not run (vector store unreachable from this laptop: context
 `k3d-k3d-cluster` missing). Read `docs/bugs/2026-11-14-plan-dashboard-lags-push-by-up-to-20-minutes.md`: different
 root cause (metric data published on the Hermes cycle, not the dashboard definition); related symptom only.

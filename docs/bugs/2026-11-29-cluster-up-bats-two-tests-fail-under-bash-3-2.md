@@ -1,14 +1,13 @@
 # Two `acg-up` BATS tests fail under macOS bash 3.2 (pass under bash 5)
 
-**Status:** OPEN
+**Status:** CLOSED — won't fix (operator, 2026-12-27): still in the code (scripts/tests/bin/cluster_up.bats:523,1252), visible when it happens and harmless; a recurrence that hurts opens it again
 **Priority:** P3 (test-only; CI and the hub run bash 5, where both pass)
 **Classified:** P2 by gemini-4-argon-medium, 2026-11-29 — Two acg-up BATS tests fail under macOS bash 3.2 (indicating potential bash 3.2 incompatibility), with putting Homebrew bash 5 first in PATH as a workaround.
 **Introduced by:** unknown
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-11-29
 **Branch:** `k3d-manager-v1.50.2`
-**Triage:** patch → v1.50.2 — operator, 2026-12-13 ("yes"); was v1.48.0, not fixed there
+**Triage:** close — operator, 2026-12-27 (was: patch → v1.50.2)
 **Prior art:** `docs/bugs/2026-10-04-cluster-up-keycloak-reverse-tunnel-rerun-false-failure.md` (exact-slug glob; `find-similar-docs` unavailable: embeddings key unreadable, Keychain locked) — read, different root cause (closed functional fix, not a shell-version failure)
 
 ## What happened

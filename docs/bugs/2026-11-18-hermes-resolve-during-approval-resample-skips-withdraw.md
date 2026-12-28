@@ -1,13 +1,14 @@
 # A resolve seen during a Hermes approval re-sample skips the withdrawal and resolved notice
 
 **Status:** OPEN — captured 2026-11-18 from Argon's blind review of PR #163 (v1.44.2), verified by Claude
+**Branch:** `k3d-manager-v1.52.0`
 **Priority:** P3 — rare timing window
-**Triage:** backlog — pull into a release that already touches `bin/k3dm-hermes` (operator, 2026-11-25); Argon blind classification, Claude verified
+**Triage:** carry → v1.52.0 — operator, 2026-12-27 ("yes" to "put the 10 into v1.52.0") (was: backlog)
 **Introduced by:** pre-existing in shape; `withdraw_on_resolve` (v1.44.x R7) kept the default on re-samples by design
 **Should have been caught by:** spec
 **Introducing change reviewed:** no
 **Classified:** P3 by gemini-4-argon-medium, 2026-11-22 (Rare timing window where an incident resolving during an approval re-sample skips posting the withdrawal and resolved notice.)
-**Waiting on:** operator decision
+**Waiting on:** spec — since 2026-12-27
 **Prior art:** docs/bugs/2026-11-17-hermes-r7-signing-restore-offered-when-vault-sealed.md (keyword) — read; its test 13 deliberately keeps pending repairs on an approval re-sample. Different question (what happens to the resolved notice). `make find-similar-docs` not run (vector store unreachable).
 **Filed:** 2026-11-18
 

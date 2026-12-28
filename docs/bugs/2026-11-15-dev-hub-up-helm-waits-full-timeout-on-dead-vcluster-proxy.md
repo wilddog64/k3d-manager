@@ -1,11 +1,10 @@
 # Bug: dev-hub-up recovery waits out Helm's full 10 m timeout when the vCluster proxy dies
 
-**Status:** OPEN — captured 2026-11-15 by Claude
+**Status:** CLOSED — won't fix (operator, 2026-12-27): still in the code (scripts/plugins/dev_hub.sh:90-110), visible when it happens and harmless; a recurrence that hurts opens it again
 **Priority:** P3
 **Classified:** P2 by gemini-4-argon-medium, 2026-11-14 (Recovery from a dead vCluster proxy during Helm wait still succeeds via the existing refresh-and-retry path, but degrades recovery time to the full 10-minute Helm timeout.)
-**Triage:** patch → v1.50.2 — operator, 2026-12-13 ("yes"); was v1.47.0, not fixed there
+**Triage:** close — operator, 2026-12-27 (was: patch → v1.50.2)
 **Branch:** `k3d-manager-v1.50.2`
-**Waiting on:** dispatch — since 2026-11-25
 **Introduced by:** pre-existing
 **Should have been caught by:** live check
 **Prior art:** exact-slug glob: none; find-similar-docs not run (vector store unreachable); parent `docs/bugs/2026-11-14-dev-hub-up-helm-wait-dies-with-vcluster-proxy-after-syncer-restart.md` (E5 attempt 3, where this was seen)

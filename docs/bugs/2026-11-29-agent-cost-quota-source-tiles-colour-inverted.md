@@ -2,13 +2,13 @@
 
 **Status:** OPEN — captured, not triaged
 **Priority:** P3 (Neon 2026-12-05; was: P3 (proposed; Argon classifies) — the text is right; only the colour is inverted, which reads as an alarm on a healthy s)
-**Triage:** patch → v1.50.2 — operator, 2026-12-13 ("yes"); was v1.49.0, not fixed there
-**Branch:** `k3d-manager-v1.50.2`
+**Triage:** carry → v1.52.0 — operator, 2026-12-27 ("yes" to "put the 10 into v1.52.0") (was: patch → v1.50.2)
+**Branch:** `k3d-manager-v1.52.0`
 **Classified:** P3 by Fable (blind, doc only), 2026-11-29 — correct text and values, only the stat colour is inverted; cosmetic.
 **Introduced by:** `dc1b9172` (v1.47.0 plan 3, `docs/plans/v1.47.0-dispatch-agent-five-hour-window-usage.md`)
 **Should have been caught by:** spec
 **Introducing change reviewed:** no
-**Waiting on:** dispatch — since 2026-12-05
+**Waiting on:** spec — since 2026-12-27
 **Prior art:** exact-slug glob: none; `make find-similar-docs` not run (embeddings credential unavailable this session)
 **Component:** `scripts/etc/argocd/platform-ops/grafana-dashboard-agent-cost.yaml` panels 134 (Claude quota source), 135 (Codex), 136 (agy)
 **Filed:** 2026-11-29, Claude, during P3-E3 live check

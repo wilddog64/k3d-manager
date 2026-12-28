@@ -1,13 +1,12 @@
 # Bug: first web-console install prints "Unable to load host key" twice
 
-**Status:** OPEN — captured 2026-11-21 during the priv_open E4 live check
+**Status:** CLOSED — won't fix (operator, 2026-12-27): still in the code (bin/k3dm-web-console-sshd:30,514-533), visible when it happens and harmless; a recurrence that hurts opens it again
 **Priority:** P3 (cosmetic: the install succeeds, but the two lines look like a failure to the operator)
-**Triage:** backlog — pull into a release that already touches `bin/k3dm-web-console-sshd` (operator, 2026-11-25); Argon blind classification, Claude verified
+**Triage:** close — operator, 2026-12-27 (was: backlog)
 **Introduced by:** unknown (web-console part A, v1.45.0)
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown
 **Classified:** P3 by gemini-4-argon-medium, 2026-11-22 (Cosmetic stderr noise on first `install-web-console-sshd` run where `sshd -t`/`-T` prints two harmless "Unable to load host key" warnings before succeeding.)
-**Waiting on:** operator decision
 **Prior art:** exact-slug glob none; grep `Unable to load host key` in docs/bugs and docs/issues none; `make find-similar-docs` not run (vector store unavailable)
 
 ## Symptom
