@@ -15,7 +15,7 @@ class State:
 
     def _read(self):
         try:
-            fd = os.open(self.path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+            fd = os.open(self.path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | os.O_NONBLOCK)
         except FileNotFoundError:
             return None
         except OSError:
@@ -119,6 +119,17 @@ class State:
             pauses.pop("wall", None)
             self._write({"pauses": pauses})
         return None
+
+    def active(self, now):
+        """The pauses that still count, without a change of the file."""
+        row = self._read()
+        if row is None:
+            return []
+        try:
+            return [(kind, pause.get("reason", pause.get("program", ""))) for kind, pause in row["pauses"].items()
+                    if kind != "api-error" or now < datetime.fromisoformat(pause["until"])]
+        except (KeyError, TypeError, ValueError):
+            return [("state-unreadable", "")]
 
     def resume(self):
         try:

@@ -72,7 +72,7 @@ K3DM_MANAGER_BIN ?= ./scripts/k3d-manager
 
 .PHONY: appsets-reapply appsets-check codex-dispatch codex-status codex-land codex-land-pending codex-resume codex-abandon codex-prune codex-release-merged dispatch-metrics agy-wrapper-install agy-wrapper-uninstall bug-tally vault-dr-shards-save vault-dr-shards-export vault-dr-shards-import hub-data-export hub-data-export-setup hub-data-export-schedule hub-data-export-unschedule hub-data-prune dr-drill dr-drill-publish dr-drill-schedule dr-drill-unschedule dr-drill-publish-schedule dr-drill-publish-unschedule snapshot-schedule snapshot-unschedule orbstack-upgrade
 .PHONY: trust-vault-ca
-.PHONY: promote hub-promote hub-deploy hub-rollback hub-promote-status install-repo-sync uninstall-repo-sync install-dispatch-stall-watch uninstall-dispatch-stall-watch install-power-watch uninstall-power-watch install-dispatch-metrics uninstall-dispatch-metrics
+.PHONY: promote hub-promote hub-deploy hub-rollback hub-promote-status install-repo-sync uninstall-repo-sync install-dispatch-stall-watch uninstall-dispatch-stall-watch install-power-watch uninstall-power-watch install-fable-review uninstall-fable-review install-dispatch-metrics uninstall-dispatch-metrics
 .PHONY: e2e-sandbox-provision-preview
 .PHONY: vuln-scan-report
 .PHONY: process-size process-size-post install-process-size uninstall-process-size
@@ -172,6 +172,19 @@ uninstall-power-watch:
 	@if [ "$(K3DM_AGENT_LOAD)" != 0 ]; then launchctl bootout "gui/$$(id -u)/com.k3d-manager.power-watch" 2>/dev/null || true; fi
 	@rm -f "$(HOME)/Library/LaunchAgents/com.k3d-manager.power-watch.plist"
 	@echo "uninstall-power-watch: OK, com.k3d-manager.power-watch unloaded and plist removed"
+
+## Install the local API credit review queue LaunchAgent.
+install-fable-review:
+	@mkdir -p "$(HOME)/Library/LaunchAgents" "$(HOME)/.local/share/k3d-manager/logs"
+	@python3 -c 'import sys; sys.path.insert(0, "scripts/lib"); from fable_review.service import Places; Places("$(HOME)").make_folders()'
+	@sed -e "s|{{REPO_ROOT}}|$$(pwd)|g" -e "s|{{HOME}}|$(HOME)|g" scripts/etc/launchd/com.k3d-manager.fable-review.plist.tmpl > "$(HOME)/Library/LaunchAgents/com.k3d-manager.fable-review.plist" || { echo "install-fable-review: FAILED to write plist" >&2; exit 1; }
+	@if [ "$(K3DM_AGENT_LOAD)" = 0 ]; then echo "install-fable-review: plist written, agent not loaded (K3DM_AGENT_LOAD=0)"; else launchctl bootout "gui/$$(id -u)/com.k3d-manager.fable-review" 2>/dev/null || true; if launchctl bootstrap "gui/$$(id -u)" "$(HOME)/Library/LaunchAgents/com.k3d-manager.fable-review.plist"; then echo "install-fable-review: OK, com.k3d-manager.fable-review loaded"; else echo "install-fable-review: FAILED to load LaunchAgent" >&2; exit 1; fi; fi
+
+## Remove the local API credit review queue LaunchAgent.
+uninstall-fable-review:
+	@if [ "$(K3DM_AGENT_LOAD)" != 0 ]; then launchctl bootout "gui/$$(id -u)/com.k3d-manager.fable-review" 2>/dev/null || true; fi
+	@rm -f "$(HOME)/Library/LaunchAgents/com.k3d-manager.fable-review.plist"
+	@echo "uninstall-fable-review: OK, folders left in place"
 
 install-dispatch-metrics:
 	@mkdir -p "$(HOME)/Library/LaunchAgents" "$(HOME)/.local/share/k3d-manager/logs"

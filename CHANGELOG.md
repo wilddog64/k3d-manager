@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Add `bin/k3dm-fable-review`: reviews by Fable on the API credit, one at a time, with a limit for each review and each day (`docs/howto/fable-review.md`).
 - Schedule the unattended recovery drill on the M2 each Sunday at 05:00 and publish results from the M4 daily at 09:00.
 
 ## [1.51.2] - 2026-12-26

@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""Place and look at orders for a Fable review on the API credit. See docs/howto/fable-review.md."""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+from datetime import datetime
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "lib"))
+
+from fable_review import service  # noqa: E402
+from fable_review.errors import Refused  # noqa: E402
+from fable_review.key import contains_key  # noqa: E402
+from fable_review.orders import new_order, write_order  # noqa: E402
+from fable_review.record import Record, RecordUnreadable  # noqa: E402
+from fable_review.repos import load_repos  # noqa: E402
+from fable_review.state import State  # noqa: E402
+
+JOB = "com.k3d-manager.fable-review"
+SHOWN = 20
+
+
+def now() -> datetime:
+    return datetime.now().astimezone()
+
+
+def place_order(places: service.Places, args: argparse.Namespace) -> int:
+    if args.repo not in load_repos(places.repos):
+        raise Refused("this repository is not in the list")
+    brief = Path(args.brief).read_text(encoding="utf-8")
+    if contains_key(brief, None):
+        raise Refused("the brief holds a text like an API key")
+    order = new_order(args.repo, args.commit, args.base, args.leave_out, brief, args.max_usd)
+    places.make_folders()
+    write_order(order, places.waiting, places.orders)
+    print(f"{order.number}\n{places.results / (order.number + '.md')}")
+    try:
+        loaded = subprocess.run(["launchctl", "print", f"gui/{os.getuid()}/{JOB}"], stdin=subprocess.DEVNULL,
+                                capture_output=True, timeout=10).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        loaded = False
+    if not loaded:
+        print("The service is not installed, so the order waits (make install-fable-review).", file=sys.stderr)
+    return 0
+
+
+def order_lines(places: service.Places, wanted: str | None) -> list[str]:
+    found = []
+    for folder, word in ((places.orders, "waits"), (places.running, "runs"), (places.done, "complete"),
+                         (places.failed, "failed"), (places.refused, "refused")):
+        names = os.listdir(folder) if folder.is_dir() else []
+        for name in names:
+            stem = name[:-len(".json")] if name.endswith(".json") else name
+            if name.endswith((service.OUTCOME, ".child")) or service.TEMPORARY.match(name):
+                continue
+            if folder == places.orders and not service.NUMBER.match(stem):
+                continue
+            if wanted in (None, stem):
+                found.append((bool(service.NUMBER.match(stem[:25])), stem, word, folder))
+    lines = []
+    for _, stem, word, folder in sorted(found, key=lambda row: row[:2], reverse=True)[:SHOWN]:
+        try:
+            outcome = json.loads((folder / (stem + service.OUTCOME)).read_text(encoding="utf-8"))
+            word += f"  {outcome['code']}  {outcome['reason']}"
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+        lines.append(f"{stem}  {word}")
+    return lines
+
+
+def show_status(places: service.Places, wanted: str | None) -> int:
+    lines = order_lines(places, wanted)
+    print("\n".join(lines) or "no order" + (f" {wanted}" if wanted else ""))
+    if wanted:
+        for path in (places.results / (wanted + end) for end in (".md", ".incomplete.md")):
+            if path.is_file():
+                print(path)
+    try:
+        print(f"left for today: ${Record(places.record, now).left_today():.2f}")
+    except RecordUnreadable:
+        print("left for today: the record cannot be read, so nothing starts")
+    for kind, reason in State(places.state).active(now()):
+        print(f"pause: {kind}  {reason}".rstrip())
+    for entry in sorted(places.orders.iterdir()) if places.orders.is_dir() else ():
+        if entry.is_symlink() or not entry.is_file() or not entry.name.endswith(".json") or not service.NUMBER.match(entry.name[:-5]):
+            print(f"no order, but in the folder of the orders: {json.dumps(entry.name)}")
+    return 0 if lines or not wanted else 1
+
+
+def resume(places: service.Places) -> int:
+    state = State(places.state)
+    pauses = state.active(now())
+    state.resume()
+    print("\n".join(f"removed: {kind}" for kind, _ in pauses) or "there was no pause")
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(prog="k3dm-fable-review", description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    order = commands.add_parser("order", help="place one order")
+    order.add_argument("--repo", required=True, metavar="NAME")
+    order.add_argument("--commit", required=True, metavar="SHA")
+    order.add_argument("--base", metavar="SHA")
+    order.add_argument("--brief", required=True, metavar="FILE")
+    order.add_argument("--leave-out", action="append", default=[], metavar="PATH")
+    order.add_argument("--max-usd", type=float, metavar="N")
+    commands.add_parser("serve", help="work on the orders; launchd starts this")
+    commands.add_parser("status", help="show the orders and the pauses").add_argument("number", nargs="?")
+    commands.add_parser("resume", help="remove the pauses")
+    args = parser.parse_args()
+    places = service.Places(Path.home())
+    if args.command == "serve":
+        return service.serve(places)
+    try:
+        if args.command == "order":
+            return place_order(places, args)
+        return resume(places) if args.command == "resume" else show_status(places, args.number)
+    except (Refused, OSError, ValueError) as error:
+        print(f"k3dm-fable-review: {error}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1272,14 +1272,14 @@ checkout_with_repo_sync_lock() {
 }
 
 @test "P1 launchd table covers the templates and exclusions match setup" {
-  expected='alertmanager-auth-proxy alertmanager-port-forward cleanup cloud-bridge dispatch-metrics dispatch-stall-watch dr-drill dr-drill-publish heartbeat hermes hub-data-export hub-loki-port-forward hub-pushgateway-port-forward hub-snapshot node-health-watch password-bundle power-watch process-size prometheus-auth-proxy prometheus-credential-rotator prometheus-port-forward repo-sync sandbox-reaper test-metrics vault-failover vault-port-forward web-console-sshd web-console-totp webhook webhook-token-rotate'
+  expected='alertmanager-auth-proxy alertmanager-port-forward cleanup cloud-bridge dispatch-metrics dispatch-stall-watch dr-drill dr-drill-publish fable-review heartbeat hermes hub-data-export hub-loki-port-forward hub-pushgateway-port-forward hub-snapshot node-health-watch password-bundle power-watch process-size prometheus-auth-proxy prometheus-credential-rotator prometheus-port-forward repo-sync sandbox-reaper test-metrics vault-failover vault-port-forward web-console-sshd web-console-totp webhook webhook-token-rotate'
   actual="$(for path in "$REPO"/scripts/etc/launchd/com.k3d-manager.*.plist.tmpl; do
     name="${path##*/com.k3d-manager.}"
     printf '%s\n' "${name%.plist.tmpl}"
   done | sort | tr '\n' ' ' | sed 's/ $//')"
   [ "$actual" = "$expected" ]
   exclusions="$(sed -n 's/.*case "\$name" in \(.*\)$/\1/p' "$REPO/bin/k3dm-hub-deploy" | sed 's/).*//')"
-  for name in webhook-token-rotate dispatch-stall-watch dispatch-metrics power-watch process-size dr-drill dr-drill-publish; do
+  for name in webhook-token-rotate dispatch-stall-watch dispatch-metrics power-watch fable-review process-size dr-drill dr-drill-publish; do
     grep -q "^$name|" "$REPO/scripts/etc/machine/not-installed.list"
     [[ "|$exclusions|" == *"|$name|"* ]]
   done

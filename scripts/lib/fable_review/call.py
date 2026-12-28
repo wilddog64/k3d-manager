@@ -171,7 +171,8 @@ class _Reader:
 
 
 def run_child(program: str, cwd: str, home: str, prompt: bytes, limit: float, key: str,
-              seconds: float, stop: Callable[[], bool], *, version: str) -> Outcome:
+              seconds: float, stop: Callable[[], bool], *, version: str,
+              on_start: Optional[Callable[[int], None]] = None) -> Outcome:
     started = time.monotonic()
     parser = Stream(version)
     reader = _Reader(parser, key)
@@ -182,6 +183,12 @@ def run_child(program: str, cwd: str, home: str, prompt: bytes, limit: float, ke
     except OSError as error:
         return Outcome("api-error", "", "incomplete", None, None, time.monotonic() - started, (),
                        f"cannot start the program: {error.strerror}")
+    try:
+        if on_start is not None:
+            on_start(proc.pid)
+    except BaseException:
+        _end_group(proc)
+        raise
     errors: list[bytes] = []
     threads = [threading.Thread(target=_feed, args=(proc.stdin, prompt), daemon=True),
                threading.Thread(target=_collect, args=(proc.stderr, errors), daemon=True)]

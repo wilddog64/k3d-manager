@@ -75,8 +75,13 @@ class Proofs:
         return version if isinstance(version, str) and version else None
 
     def record(self, program: Program, flags: str) -> None:
-        entries = self._read()
-        entries[program.path] = {"sha256": program.sha256, "flags_hash": flags, "version": program.version}
+        self._write({**self._read(), program.path: {"sha256": program.sha256, "flags_hash": flags,
+                                                    "version": program.version}})
+
+    def forget(self, program: Program) -> None:
+        self._write({path: entry for path, entry in self._read().items() if path != program.path})
+
+    def _write(self, entries: dict) -> None:
         handle, temporary = tempfile.mkstemp(prefix=".proofs-", dir=str(self.path.parent))
         try:
             with os.fdopen(handle, "w", encoding="utf-8") as stream:

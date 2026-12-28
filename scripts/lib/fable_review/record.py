@@ -13,6 +13,8 @@ from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
+from .errors import Refused as OrderRefused
+
 DAY_LIMIT = Decimal("10.00")
 RUN_LIMIT = Decimal("3.00")
 MIN_RUN = Decimal("0.50")
@@ -22,7 +24,7 @@ CODE_SET = {"complete", "refused", "no-key", "keychain-locked", "key-refused", "
 _LOCK = threading.RLock()
 
 
-class Refused(ValueError):
+class Refused(OrderRefused, ValueError):
     pass
 
 
@@ -59,7 +61,7 @@ class Record:
 
     def _read(self):
         try:
-            fd = os.open(self.path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+            fd = os.open(self.path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | os.O_NONBLOCK)
         except FileNotFoundError:
             return []
         except OSError as exc:
@@ -128,7 +130,8 @@ class Record:
         self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         with _LOCK:
             try:
-                fd = os.open(self.path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
+                fd = os.open(self.path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0) |
+                             os.O_NONBLOCK, 0o600)
             except OSError as exc:
                 raise RecordUnreadable("record cannot be opened") from exc
             try:
@@ -211,6 +214,15 @@ class Record:
         ended = {x["run"] for x in rows if x["type"] == "end"}
         return [x["run"] for x in rows if x["type"] == "start" and x["run"] not in ended]
 
+    def code_of(self, order):
+        rows = self._read()
+        starts = {row["run"]: row for row in rows if row["type"] == "start" and
+                  row["kind"] == "review" and row["order"] == str(order)}
+        for row in reversed(rows):
+            if row["type"] == "end" and row["run"] in starts:
+                return row["code"]
+        return None
+
     def close_stopped(self, run):
         rows = self._read()
         start = next((x for x in rows if x["type"] == "start" and x["run"] == run), None)
@@ -220,12 +232,14 @@ class Record:
 
     def repair_tail(self):
         try:
-            fd = os.open(self.path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+            fd = os.open(self.path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | os.O_NONBLOCK)
         except FileNotFoundError:
             return
         except OSError as exc:
             raise RecordUnreadable("record cannot be opened") from exc
         try:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                raise RecordUnreadable("record is not a regular file")
             raw = b""
             while True:
                 b = os.read(fd, 65536)
