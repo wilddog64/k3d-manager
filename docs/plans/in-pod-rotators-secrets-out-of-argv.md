@@ -173,7 +173,7 @@ must:
 must_not:
   - restore or rollback runs after a completed rotation, or before the old values are read
   - any stub (curl, jq, kubectl, grep) sees a Vault token, SA JWT, password, bcrypt hash, Slack URL, SendGrid key or PagerDuty routing key in its argv or env
-  - a rotation changes its result, order, or exit status versus current code
+  - a rotation changes its result, order, or exit status versus current code (one wanted exception, agreed 2026-12-28: when bcrypt gives an empty hash, the argocd rotator now stops with exit 1 before it changes anything; before, it wrote the empty hash and ended with exit 0, which breaks the admin login and nobody sees it)
   - a secret lands in an environment variable or a file wider than 0600, or $work wider than 0700
   - the Slack block fails a completed rotation when a temp file cannot be written
   - the deprecated Jenkins cert-rotator is modified
@@ -196,5 +196,7 @@ Intent approved; Jenkins excluded; all outside-tool unknowns resolved (busybox s
 `( umask 077; … )`, `trap` per Neon's image notes; portable mode check specified).
 
 ## Known and left out
+
+`notify.sh` now needs `jq`, so it checks for `curl` and `jq` first and ends with exit 0 when one is missing. This is part of the fix (agreed with the verifier, 2026-12-28); test 9 covers it.
 
 `scripts/etc/ldap/ldap-password-rotator.yaml.tmpl` has the Slack address in arguments too (found by Neon). Its two rows stay in the allowlist under the same bug until a spec of its own.
