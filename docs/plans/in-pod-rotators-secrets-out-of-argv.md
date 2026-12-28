@@ -1,6 +1,6 @@
 # In-pod credential-rotators and notify.sh keep secrets out of process arguments
 
-**Status:** READY, rev 5, 2026-12-27 (security agent, Opus 4.8; three phases of the trap by Claude; Neon twice: NOT READY for rev 2, READY WITH FIXES for rev 4, its eight points are worked in)
+**Status:** LANDED — cf4867ef (auto: land 2026-12-28; verify pending); , rev 5, 2026-12-27 (security agent, Opus 4.8; three phases of the trap by Claude; Neon twice: NOT READY for rev 2, READY WITH FIXES for rev 4, its eight points are worked in)
 **Intent approval words:** "approved" (operator, 2026-12-27, to the intent card of the security agent)
 **Priority:** P2, security track, no release.
 **Fixes:** `docs/bugs/2026-12-21-in-pod-scripts-put-secrets-in-argv.md`
