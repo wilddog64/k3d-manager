@@ -52,7 +52,7 @@ RULES = {
     ),
     "vault-put": _after(r"\bvault\s+(?:kv\s+(?:put|patch)|write|login)\b") + rf"(?<![<\s])\s+{_SECRET_ARG}",
     "jq-arg": rf"--arg(?:json)?\s+(?:[\"']?{_NAME}[\"']?\s+{_WORD}\$|[\w\"'-]+\s+{_SECRET_ARG})",
-    "slack-url": rf"(?:curl\b(?:(?!curl\b).)*?\"\$\{{?slack_url\}}?\"|grep\b(?:(?!grep\b).)*?\"\$\{{?slack_url\}}?\")",
+    "slack-url": r"(?:curl\b(?:(?!curl\b).)*?\"\$\{?slack_url\}?\"|grep\b(?:(?!grep\b).)*?\"\$\{?slack_url\}?\")",
     "pagerduty-payload": r"\s-d[ =]+\"\$\{?_PD_PAYLOAD\}?\"",
     "ldap-password": (
         _after(r"\bldap(?:search|add|modify|passwd|whoami|delete)\b") + rf"\s-[ws]\s*{_SECRET_ARG}"
