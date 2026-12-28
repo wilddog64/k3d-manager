@@ -41,9 +41,9 @@ For recent questions that name a document kind (bugs, issues, plans/specs, or re
 
 ## Count questions
 
-A question that asks "how many", "count", "number of" or "tally" about bugs is not searched. It
-is answered from `scripts/bug-tally.py` at the indexed branch, so the numbers are exact and no
-model is called. It understands:
+A bug count is answered only when every word is understood; otherwise it becomes a document search
+with a note that the question could not be read as a count. Count answers come from
+`scripts/bug-tally.py` at the indexed branch, so the numbers are exact and no model is called. It understands:
 
 | In the question | Meaning |
 |---|---|
@@ -56,5 +56,7 @@ model is called. It understands:
 
 Examples: `/ask-docs how many P1 bugs from last two releases`,
 `/ask-docs how many open bugs in v1.43.0`. A bug's release is its `**Branch:**` line, else the
-release its doc was added in. Phrasings outside this table fall back to similarity search.
+release its doc was added in. Phrasings outside this table fall back to similarity search. A second
+release, an unknown word, a partial or suffixed version, or Chinese wording falls back to document
+search instead of returning a number.
 

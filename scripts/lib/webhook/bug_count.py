@@ -8,20 +8,12 @@ from typing import NamedTuple
 
 from webhook import proc
 
-_COUNT_RE = re.compile(r"\b(?:how many|count|number of|tally)\b", re.IGNORECASE)
 _COUNT_PREFIX_RE = re.compile(r"^\s*(?:how many|count|number of|tally)\b", re.IGNORECASE)
-_BUG_RE = re.compile(r"\bbugs?\b", re.IGNORECASE)
-_RELEASE_RE = re.compile(r"\bv?(\d+\.\d+\.\d+)\b", re.IGNORECASE)
 _VERSION_TOKEN_RE = re.compile(r"\bv?\d+\.\d+\.\d+\b", re.IGNORECASE)
 _WORD_TOKEN_RE = re.compile(r"\b(?:p\d+|\d+|[a-z]+)\b", re.IGNORECASE)
-_PRIORITY_RE = re.compile(r"\b(P[0-3])\b", re.IGNORECASE)
 _STATE_RE = re.compile(r"\b(open|outstanding|fixed|closed|resolved|verified)\b", re.IGNORECASE)
 _NUMBERS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8,
             "nine": 9, "ten": 10}
-_LAST_N_RE = re.compile(r"\b(?:last|past|previous|recent)\s+(\d+|" + "|".join(_NUMBERS) + r")\s+releases?\b",
-                        re.IGNORECASE)
-_CURRENT_RE = re.compile(r"\b(?:this|current|latest)\s+release\b", re.IGNORECASE)
-_LIST_WORD_RE = re.compile(r"[a-z0-9]+(?:\.[a-z0-9]+)*")
 _LIST_TRIGGERS = {"list", "show", "which"}
 _LIST_WORDS = set("list show which bug bugs can could you please me us all a an the were was been are is tell give in for of on from this current latest release p0 p1 p2 p3 open outstanding fixed closed resolved verified".split())
 _VERSION_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
@@ -32,6 +24,15 @@ _OMITTED_NOUN_WORDS = {
     "and", "with", "status", "priority", "one", "two", "three", "four", "five", "six", "seven",
     "eight", "nine", "ten",
 }
+_COUNT_FILLER_WORDS = set("a an the in for of on from at is are was were be been there we has have had do does did and with total all currently now still please me us you can could give show tell what".split())
+_COUNT_STATE_WORDS = {"open", "outstanding", "fixed", "closed", "resolved", "verified"}
+_ALLOWED_QUESTION_CHARS = re.compile(r"^[A-Za-z0-9\s.,?:;'\"()/_*`\-？，。：；]*[!！]?$")
+_VERSION_WORD_RE = re.compile(r"v?\d+\.\d+\.\d+", re.IGNORECASE)
+_CHINESE_COUNT_WORDS = ("多少", "幾個", "几个", "幾條", "几条", "總數", "总数", "數量", "数量", "統計", "统计")
+_COUNT_INTENT_LINE = (
+    "I could not read this as a bug count, so this is a document search. To count, ask for example: "
+    "how many P1 bugs in this release"
+)
 ALL_RELEASES_SHOWN = 10
 
 
@@ -42,37 +43,137 @@ class CountQuery(NamedTuple):
 
 
 def match(question):
-    question = question or ""
-    if not _COUNT_RE.search(question):
-        listed = _match_list_query(question)
+    words = _question_words(question)
+    if words is None:
+        return None
+    if not _has_count_phrase(words):
+        listed = _match_list_query_words(words)
         if listed is not None:
             return listed
-    has_release_context = (_RELEASE_RE.search(question) or _LAST_N_RE.search(question)
-                           or _CURRENT_RE.search(question))
-    implicit = has_release_context and _is_omitted_noun_bug_count(question)
-    if not _COUNT_RE.search(question) or not (_BUG_RE.search(question) or implicit):
+    has_bug = any(word in ("bug", "bugs") for word in words)
+    has_release_context = any(_VERSION_WORD_RE.fullmatch(word) for word in words) or any(
+        words[index] in {"last", "past", "previous", "recent", "this", "current", "latest"}
+        and index + 1 < len(words) and (words[index + 1] in _NUMBERS or words[index + 1].isdigit()
+                                        or words[index + 1] == "release")
+        for index in range(len(words))
+    )
+    implicit = has_release_context and _is_omitted_noun_bug_count(question) if _has_count_phrase(words) else False
+    if not _has_count_phrase(words) or not (has_bug or implicit):
         return None
-    release_match = _RELEASE_RE.search(question)
-    last_match = _LAST_N_RE.search(question)
-    if release_match:
-        release = f"v{release_match.group(1)}"
-    elif last_match:
-        word = last_match.group(1).lower()
-        release = f"last:{int(word) if word.isdigit() else _NUMBERS[word]}"
-    elif _CURRENT_RE.search(question):
-        release = "last:1"
-    else:
-        release = "*"
-    priority_match = _PRIORITY_RE.search(question)
-    state_match = _STATE_RE.search(question)
+    return _parse_count_words(words)
+
+
+def _question_words(question):
+    question = (question or "").lower().replace("\u2019", "'")
+    if not _ALLOWED_QUESTION_CHARS.fullmatch(question):
+        return None
+    question = question.replace("what's", "what is").replace("whats", "what is")
+    question = question.replace("there's", "there is")
+    parts = re.split(r"[\s,?:;\"()/_*`？！，。：；]+", question)
+    words = []
+    for part in parts:
+        word = part.strip(".!'")
+        if not word:
+            continue
+        if ("-" in word or "." in word) and not _VERSION_WORD_RE.fullmatch(word):
+            return None
+        words.append(word)
+    return words
+
+
+def _has_count_phrase(words):
+    joined = " ".join(words)
+    return bool(re.search(r"\b(?:how many|number of|count|tally)\b", joined))
+
+
+def _parse_count_words(words):
+    release_values = []
+    priority_values = []
+    states = []
+    has_priority = any(re.fullmatch(r"p[0-3]", word) for word in words)
+    has_state = any(word in _COUNT_STATE_WORDS for word in words)
+    index = 0
+    while index < len(words):
+        word = words[index]
+        if index == 0 and word in {"codex", "claude", "gemini"}:
+            index += 1
+            continue
+        if word in {"how", "number"} and index + 1 < len(words):
+            expected = "many" if word == "how" else "of"
+            if words[index + 1] == expected:
+                index += 2
+                continue
+        if word in {"count", "tally"}:
+            index += 1
+            continue
+        if word in {"bug", "bugs"}:
+            index += 1
+            if index < len(words) and words[index] in {"doc", "docs"}:
+                index += 1
+            continue
+        if _VERSION_WORD_RE.fullmatch(word):
+            version = "v" + word.removeprefix("v")
+            release_values.append(version)
+            index += 1
+            if index < len(words) and words[index] == "branch":
+                index += 1
+            continue
+        if word in {"release", "version"} and index + 1 < len(words) and _VERSION_WORD_RE.fullmatch(words[index + 1]):
+            index += 1
+            continue
+        if word in {"last", "past", "previous", "recent"} and index + 2 < len(words) and words[index + 2] in {"release", "releases"}:
+            number = words[index + 1]
+            if number.isdigit():
+                count = int(number)
+            else:
+                count = _NUMBERS.get(number, 0)
+            if count < 1:
+                return None
+            release_values.append(f"last:{count}")
+            index += 3
+            continue
+        if word in {"this", "current", "latest"} and index + 1 < len(words) and words[index + 1] == "release":
+            release_values.append("last:1")
+            index += 2
+            continue
+        if word == "all" and index + 1 < len(words) and words[index + 1] == "releases":
+            release_values.append("*")
+            index += 2
+            continue
+        if re.fullmatch(r"p[0-3]", word):
+            priority_values.append(word.upper())
+            index += 1
+            continue
+        if word in _COUNT_STATE_WORDS:
+            states.append(word)
+            index += 1
+            continue
+        if word == "priority" and has_priority:
+            index += 1
+            continue
+        if word == "status" and has_state:
+            index += 1
+            continue
+        if word in _COUNT_FILLER_WORDS:
+            index += 1
+            continue
+        return None
+    release_values = list(dict.fromkeys(release_values))
+    priority_values = list(dict.fromkeys(priority_values))
+    if len(release_values) > 1 or len(priority_values) > 1:
+        return None
+    release = release_values[0] if release_values else "*"
+    priority = priority_values[0] if priority_values else None
+    state_set = set(states)
+    has_open = bool(state_set & {"open", "outstanding"})
+    has_fixed = bool(state_set & {"fixed", "closed", "resolved", "verified"})
     state = None
-    if state_match:
-        state = "open" if state_match.group(1).lower() in ("open", "outstanding") else "closed"
-    return CountQuery(release, priority_match.group(1).upper() if priority_match else None, state)
+    if state_set and not (has_open and has_fixed):
+        state = "open" if has_open else "closed"
+    return CountQuery(release, priority, state)
 
 
-def _match_list_query(question):
-    tokens = _LIST_WORD_RE.findall(question.lower())
+def _match_list_query_words(tokens):
     if not tokens or not _LIST_TRIGGERS.intersection(tokens):
         return None
     if not {"bug", "bugs"}.intersection(tokens):

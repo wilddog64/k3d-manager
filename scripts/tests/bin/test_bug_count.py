@@ -15,7 +15,7 @@ from webhook import ask_docs, bug_count  # noqa: E402
 
 
 @pytest.mark.parametrize("question, expected", [
-    ("how many bugs are open and how many are fixed in the v1.42.0", ("v1.42.0", None, "open")),
+    ("how many bugs are open and how many are fixed in the v1.42.0", ("v1.42.0", None, None)),
     ("codex how many bugs were fixed in v1.42.0", ("v1.42.0", None, "closed")),
     ("count open bugs", ("*", None, "open")),
     ("how many P1 bugs we have in v1.42.0 branch", ("v1.42.0", "P1", None)),
@@ -23,10 +23,10 @@ from webhook import ask_docs, bug_count  # noqa: E402
     ("how many P1 bugs from last two releases", ("last:2", "P1", None)),
     ("count open bugs in the past 3 releases", ("last:3", None, "open")),
     ("how many bugs in this release", ("last:1", None, None)),
-    ("how many bugs in v1.40.0, not the last two releases", ("v1.40.0", None, None)),
+    ("how many bugs in v1.40.0, not the last two releases", None),
 ])
 def test_match_positives(question, expected):
-    assert bug_count.match(question) == bug_count.CountQuery(*expected)
+    assert bug_count.match(question) == (bug_count.CountQuery(*expected) if expected else None)
 
 
 @pytest.mark.parametrize("question", ["what is the most urgent open bug", "how many pods are running", "bug 2026-10-08 status"])
@@ -142,8 +142,43 @@ def test_explicit_bug_wording_keeps_priority_result():
 
 
 def test_explicit_bug_wording_allows_other_words():
-    assert bug_count.match("how many P1 open bugs affecting deployments for v1.43.5") == bug_count.CountQuery(
-        "v1.43.5", "P1", "open")
+    assert bug_count.match("how many P1 open bugs affecting deployments for v1.43.5") is None  # agent-audit: allow assert-removed the plan changes the result of three questions; each assert is replaced, none dropped
+
+
+@pytest.mark.parametrize("question", [
+    "how many high pri bugs in v1.51.0?", "how many bugs not fixed in v1.51.0",
+    "how many not-fixed P2 bugs in v1.51.0", "how many vault bugs in v1.51.0",
+    "how many P2 and P3 bugs in current release", "how many bugs in v1.50.0 and v1.51.0",
+    "how many P1 bugs fixed between 1.40.0 and 1.42.0", "how many bugs in v1.51",
+    "how many bugs in v1.51.0-rc1", "count bugs v1.51.0有多少",
+    "show bugs in v1.51.0 高優先", "how many codex bugs in v1.51.0",
+    "how many bugs per priority in v1.51.0", "how many bugs in this release and last 2 releases",
+    "how many bugs in last 0 releases", "list bugs in v1.51.0 !fixed",
+    "list bugs > P1 in v1.51.0", "how many -fixed bugs in v1.51.0",
+    "how many bugs in v1.51.0.1", "how many bugs in v1.51.0-release",
+    "how many bugs in 1.51.0.open", "how many bugs in v1.51.0 in this release",
+    "how many bugs in v1.51.0 and last 2 releases", "how many bugs in last 2 releases and past 3 releases",
+    "how many bugs in the release", "how many releases have bugs", "how many bugs by priority in v1.51.0",
+    "how many bugs in v1.51.0 priority?", "how many bugs in v1.51.0 status?", "how many bugs - fixed in v1.51.0",
+    "list bugs in v1.51.0-open", "why did the bug count mismatch in v1.51.0?",
+])
+def test_every_word_count_contract_rejects_unparsed_questions(question):
+    assert bug_count.match(question) is None
+
+
+@pytest.mark.parametrize("question, expected", [
+    ("what's the number of bugs in v1.51.0?", ("v1.51.0", None, None)),
+    ("can you count the bugs in v1.51.0?", ("v1.51.0", None, None)),
+    ("could you tell me how many P1 bugs in v1.51.0?", ("v1.51.0", "P1", None)),
+    ("how many bugs are still open in v1.51.0?", ("v1.51.0", None, "open")),
+    ("how many bugs in version v1.51.0?", ("v1.51.0", None, None)),
+    ("claude: how many bugs in *v1.51.0*", ("v1.51.0", None, None)),
+    ("how many bugs with priority P1 and status open in v1.51.0", ("v1.51.0", "P1", "open")),
+    ("how many bugs in all releases", ("*", None, None)),
+    ("how many P1 bugs we have in v1.42.0 branch", ("v1.42.0", "P1", None)),
+])
+def test_every_word_count_contract_accepts_understood_questions(question, expected):
+    assert bug_count.match(question) == bug_count.CountQuery(*expected)
 
 
 def test_reply_formats_counts_and_links(monkeypatch):
@@ -204,6 +239,24 @@ def test_run_cluster_ask_count_does_not_spawn(monkeypatch, tmp_path):
     monkeypatch.setattr(bug_count, "match", lambda _q: bug_count.CountQuery("v1.42.0", None, None))
     agent._run_cluster_ask("job", "codex", "how many bugs", "", max_turns=1)
     assert (tmp_path / "job/output").read_text().startswith("📊 Counted, not asked")
+
+
+def test_unreadable_bug_count_question_reaches_agent_with_count_control(monkeypatch, tmp_path):
+    from webhook import agent
+    monkeypatch.setattr(agent, "JOB_DIR", tmp_path)
+    (tmp_path / "job").mkdir()
+    calls = []
+    monkeypatch.setattr(agent, "_call_gemini", lambda prompt: calls.append(prompt) or "agent answer")
+    monkeypatch.setattr(agent, "_notify_job", lambda *_args: None)
+    agent._run_cluster_ask("job", "gemini", "how many vault bugs in v1.51.0", "", max_turns=1)
+    assert calls and "how many vault bugs in v1.51.0" in calls[0]
+    assert not (tmp_path / "job/output").read_text().startswith("📊 Counted")
+
+    (tmp_path / "control").mkdir()
+    monkeypatch.setattr(bug_count, "reply", lambda _query: "counted")
+    agent._run_cluster_ask("control", "gemini", "how many bugs in v1.51.0", "", max_turns=1)
+    assert not calls[0].startswith("counted")
+    assert (tmp_path / "control/output").read_text().startswith("📊 Counted")
 
 
 def test_reply_runs_the_real_tally_without_relying_on_the_executable_bit():
@@ -398,3 +451,10 @@ def test_upstream_resolution_failure_falls_back(monkeypatch, result):
     answer = bug_count.reply(bug_count.CountQuery("v1.43.13", None, None))
     assert "Counted at local HEAD (no upstream)." in answer
     assert "at HEAD;" in answer
+
+
+def test_curly_apostrophe_from_a_phone_reads_like_the_straight_one():
+    straight = bug_count.match("what's the number of P1 bugs in v1.51.0?")
+    assert straight == bug_count.CountQuery("v1.51.0", "P1", None)
+    assert bug_count.match("what\u2019s the number of P1 bugs in v1.51.0?") == straight
+    assert bug_count.match("what\u2019s the number of vault bugs in v1.51.0?") is None

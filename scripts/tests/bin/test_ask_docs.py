@@ -567,3 +567,59 @@ def test_count_truncation_marker_depends_on_release(monkeypatch):
     assert ask_docs.TRUNCATION_MARKER in all_releases
     assert len(named) <= ask_docs.MAX_REPLY_CHARS
     assert len(all_releases) <= ask_docs.MAX_REPLY_CHARS
+
+
+@pytest.mark.parametrize("shape", ["retrieve_error", "no_excerpts", "sources", "model_error", "empty_model", "unavailable", "summary", "long_summary"])
+def test_unreadable_count_intent_line_precedes_all_search_replies(shape):
+    question = "how many high pri bugs in v1.51.0?"
+    line = ask_docs.bug_count._COUNT_INTENT_LINE
+    path = _real_source()
+    prompts = []
+
+    def retrieve(_question, k=5):
+        if shape == "retrieve_error":
+            raise RetrievalUnavailable("offline")
+        if shape == "no_excerpts":
+            return []
+        return _result(path)
+
+    def model(prompt):
+        prompts.append(prompt)
+        if shape == "model_error":
+            raise RuntimeError("offline")
+        if shape == "empty_model":
+            return ""
+        if shape == "unavailable":
+            return "AI analysis unavailable — offline"
+        return "x" * 10000 if shape == "long_summary" else "grounded summary"
+
+    reply = ask_docs.answer(question, retrieve=retrieve, model=model, summarise=shape != "sources")
+    assert reply.startswith(line + "\n\n")
+    assert len(reply) <= ask_docs.MAX_REPLY_CHARS
+    assert line not in (prompts[0] if prompts else "")
+    assert "Sources:" in reply
+    assert reply.status == ("failed" if shape in {"model_error", "empty_model", "unavailable"} else "success")
+
+
+@pytest.mark.parametrize("question, expected", [
+    ("v1.51.0有多少個bug?", True),
+    ("how many P1 bugs in v1.51.0", False),
+    ("why did the bug count mismatch in v1.51.0?", False),
+    ("what is the retry count for this bug?", False),
+    ("how many P1 open pods for v1.43.5", False),
+    ("how many debug pods", False),
+])
+def test_unreadable_count_detector_only_marks_bug_count_intent(question, expected):
+    assert (ask_docs._unreadable_bug_count_line(question) is not None) is expected
+
+
+def test_unreadable_count_fallback_keeps_sources_status_and_metadata():
+    path = _real_source()
+    result = type("Result", (str,), {"metadata": {"status": "failed", "failure_class": "summary_model_unavailable"}})(
+        "AI analysis unavailable — offline")
+    reply = ask_docs.answer("how many high pri bugs in v1.51.0?",
+                            retrieve=lambda *_a, **_k: _result(path), model=lambda _p: result)
+    assert reply.startswith(ask_docs.bug_count._COUNT_INTENT_LINE + "\n\n")
+    assert reply.status == "failed"
+    assert reply.metadata["failure_class"] == "summary_model_unavailable"
+    assert ask_docs._doc_link(path) in reply
