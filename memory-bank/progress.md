@@ -576,3 +576,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2026-12-28 09:56 Mac's Vault writes, part a: landed `e141fdf7`. 22 tests, 24 of 24 faults found, on the old code 21 of 22 red, 1271 neighbouring tests green, verified independently by Opus 4.8. bash 3.2 cannot load `vault.sh` (as before).
 
 - 2026-12-28: v1.52.0: bug-count plan split; part A specified (every word understood), review next.
+- 2026-12-28: bug-count part A: Neon NOT READY on rev 1 (9 points), all in rev 2; Luna builds (`bug-count-a-luna`).

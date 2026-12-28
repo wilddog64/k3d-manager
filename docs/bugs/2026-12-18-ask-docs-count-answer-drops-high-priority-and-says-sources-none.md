@@ -7,7 +7,7 @@
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** review — since 2026-12-28
+**Waiting on:** fix running — since 2026-12-28
 **Branch:** `k3d-manager-v1.52.0`
 **Detected by:** operator (Slack, 2026-12-18 about 19:35 PST)
 **Prior art:** `docs/bugs/2026-10-27-ask-docs-priority-count-requires-bugs-word.md` — read, same matcher, other wording; `docs/bugs/2026-10-30-ask-docs-bug-count-does-not-link-fixed-docs.md` — read, quotes the same "Sources: none" line and left it. Identifier pass on `Sources: none`; similarity search not run (Keychain locked in this shell)
