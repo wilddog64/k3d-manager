@@ -1,9 +1,11 @@
 # Bug: payment image carries 3 CRITICAL Tomcat CVEs that the latest Spring Boot BOM does not fix
 
 **Filed:** 2026-10-02
-**Status:** OPEN — recurred 2026-12-23 with CVE-2026-118028, see Recurrence at the end; fix spec: `docs/bugs/2026-12-23-payment-tomcat-override-older-than-boot.md`
+**Status:** LIVE-VERIFIED 2026-12-24 21:34 PST — the recurrence of 2026-12-23 (CVE-2026-118028) is repaired by `docs/bugs/2026-12-23-payment-tomcat-override-older-than-boot.md` (payment PR #108); this document was left open by mistake, found by Neon's classification of 2026-12-27
+**Fix commit:** 66ef09a184cf167d3407539078774db4180e5027
+**Live evidence:** 2026-12-24 · run cve-auto-1798175980 · env hostinger · scenario payment-image-rollout · commit 66ef09a184cf167d3407539078774db4180e5027 · proves fix
 **Priority:** P2 (proposed; a security finding is never below P2)
-**Waiting on:** operator decision — since 2026-12-23
+**Classified:** P1 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-27 — differs from P2: "Live CRITICAL Tomcat CVE on deployed payment service; automatic remediation cannot fix the stale version pin."
 **Previous status:** FIXED payment `90e3052` on `fix/payment-cve-bom-overrides` (Codex; Claude-verified: pom.xml only, effective-pom re-run shows all 5 fixed versions, branch CI 37068823246 green, 139 unit + 139 integration tests = main); PR #81 MERGED `2d9ec91`; Rollout steps 1-3 done 2026-10-02, step 4 pending sync
 **Repo (work):** `wilddog64/shopping-cart-payment` (`~/src/gitrepo/personal/shopping-carts/shopping-cart-payment`)
 **Branch (work repo):** `fix/payment-cve-bom-overrides`, from `origin/main`

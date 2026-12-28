@@ -2,6 +2,7 @@
 
 **Status:** OPEN — the operator added the Actions policy in all five repos on 2026-12-23; the workflow starts again in `payment`, `order`, `basket`, `product-catalog`; `frontend` not proven (Dependabot did not react to `@dependabot recreate` on #154), and no PR has merged by itself yet
 **Priority:** P2 (proposed; Neon classifies) — safe updates, also security updates, wait for a person; workaround: merge a green Dependabot PR by hand
+**Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-27 — agrees: "Dependabot auto-merge fails across all five repos, delaying security updates; manual merging of green PRs is the workaround."
 **Introduced by:** GitHub policy change of 2026-12-02 (not our code)
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown

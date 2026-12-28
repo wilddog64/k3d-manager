@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured 2026-12-22
 **Priority:** P3 (proposed; test-only: the pre-push gate in the main checkout caught it)
+**Classified:** P3 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-27 — agrees: "Test-only landing gate gap; skipped tests pass silently in worktrees, though the main checkout pre-push gate catches failures."
 **Introduced by:** pre-existing
 **Should have been caught by:** none
 **Introducing change reviewed:** unknown

@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured 2026-12-21, not triaged
 **Priority:** P2 (proposed; security, so not parked below P2)
+**Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-27 — agrees: "Secrets in in-pod argv expose credentials to same-pod or node readers; pod PID isolation limits immediate exposure."
 **Branch:** none, security track
 **Triage:** security track, no release — operator, groom 2026-12-27 ("yes, and we can pass security to 4.8"): the security agent (Opus 4.8) writes the fix spec
 **Introduced by:** pre-existing

@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured, not triaged
 **Priority:** P3 (proposed; Neon classifies): hygiene; the Bugs dashboard shows wrong next steps, the operator can be asked for decisions already made
+**Classified:** P3 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-27 — agrees: "Doc metadata hygiene drift on the Bugs dashboard; nothing is broken and stale lines can be updated manually."
 **Introduced by:** pre-existing (the Waiting on line, operator 2026-11-06, has always been hand-written)
 **Should have been caught by:** offline test (no check holds the line to the Triage line)
 **Introducing change reviewed:** unknown

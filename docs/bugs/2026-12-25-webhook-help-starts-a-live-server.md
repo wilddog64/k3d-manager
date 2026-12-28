@@ -2,6 +2,7 @@
 
 **Status:** OPEN
 **Priority:** P3
+**Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-27 — differs from P3: "Running --help mutates live job state before port bind and pushes metrics to live Pushgateway; workaround is avoiding --help."
 **Introduced by:** pre-existing (`eeee5c46` has the start code)
 **Should have been caught by:** none
 **Introducing change reviewed:** unknown
