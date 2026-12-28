@@ -580,3 +580,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2026-12-28: Gemini usage: build page written (`v1.52.0-gemini-embedding-usage-quota-visibility-a.md`), Neon review next.
 - 2026-12-28: Gemini usage: Neon READY WITH FIXES (10 points), all in rev 2; Luna builds it after bug-count part A has landed (one heavy test run at a time, both touch CHANGELOG.md). The land needs a yes for `prior_art.py` (instruction file).
 - 2026-12-28: decision digest cut to one command (operator "yes"): `v1.52.0-engineering-decision-digest-a.md`; Luna builds after the Gemini usage plan.
+- 2026-12-28: bug-count part A landed `10e16828` (extra file `webhook-server.md` approved by the operator: "yes"). `/code-review low` as a trial: 20 s, one real find (curly apostrophe). Next: Gemini usage (Luna), then the digest.
