@@ -162,7 +162,16 @@ here = os.path.dirname(os.path.abspath(__file__))
 NEW, SLACK = "".join("%02x" % n for n in range(24)), "https://hooks.example/T/SLACK-secret-3"
 ODD = 'odd-SECRET "q" \\ & + % = ä\nsecond line'
 WORDS = ("JWT-secret", "VTOK-secret", "SLACK-secret", "BEARER-secret", "odd-SECRET", "DB-SECRET", "HASH(", "SG-secret", "PD-secret", NEW)
-shell = ["busybox", "sh"] if shutil.which("busybox") else ["/bin/sh"]
+
+def runs_stand_ins(shell):
+    """The shell of Ubuntu's busybox-static runs its own cat before the one in PATH; the job's image does not."""
+    box = tempfile.mkdtemp(dir=here)
+    with open(box + "/cat", "w") as f: f.write("#!/bin/sh\necho stand-in\n")
+    os.chmod(box + "/cat", 0o755)
+    p = subprocess.run([shutil.which(shell[0]), *shell[1:], "-c", "cat /dev/null"], env={"PATH": box}, capture_output=True, text=True)
+    return p.stdout == "stand-in\n"
+
+shell = ["busybox", "sh"] if shutil.which("busybox") and runs_stand_ins(["busybox", "sh"]) else ["/bin/sh"]
 if os.environ.get("ROTATOR_SHELL"): shell = os.environ["ROTATOR_SHELL"].split()
 real = os.pathsep.join(p for p in os.environ["PATH"].split(os.pathsep) if p != here + "/stubs")
 
