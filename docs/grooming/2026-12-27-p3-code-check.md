@@ -1,7 +1,7 @@
 # The 63 old P3 bugs, read in the code on 2026-12-27
 
 **Status:** PROPOSED, nothing is closed before the operator's decision
-**Who read:** Luna 21, Neon 42 (two runs of Luna that answered "not checked" do not count); Claude checked nine answers in the code, all right.
+**Who read:** Luna 21, Neon 42 (two runs of Luna that answered "not checked" do not count); Claude checked ten answers in the code: nine right, one wrong (`2026-11-13-dev-hub-b-dry-run-and-untested-probe-paths`: `_run_command` in `scripts/lib/system_overrides.sh` does honour `DRY_RUN`, so the host objects are only shown, not applied; the rest of that document was not checked, it stays open).
 
 ## Into v1.52.0 (10)
 
@@ -24,7 +24,7 @@ Four that the operator sees in daily use, and six silent ones that hide a real p
 
 | Bug | Where | What happens today |
 |---|---|---|
-| [`2026-11-13-dev-hub-b-dry-run-and-untested-probe-paths`](../bugs/2026-11-13-dev-hub-b-dry-run-and-untested-probe-paths.md) | scripts/plugins/dev_hub.sh:283-296, 355-367 | Dry run still applies host objects and can create the vCluster before returning a preview. |
+| [`2026-11-13-dev-hub-b-dry-run-and-untested-probe-paths`](../bugs/2026-11-13-dev-hub-b-dry-run-and-untested-probe-paths.md) | scripts/plugins/dev_hub.sh:283-296, 355-367 | Wrong answer of the reader about the dry run, see above; the untested probe paths are not decided. |
 | [`2026-11-16-dispatch-metrics-xhigh-tier-runs-unpriced`](../bugs/2026-11-16-dispatch-metrics-xhigh-tier-runs-unpriced.md) | bin/k3dm-dispatch-metrics:62,64,905`, `scripts/etc/agent/codex-model-prices.json:14 | -xhigh` is allowlisted but not stripped before price lookup, so xhigh runs drop out of USD cost into unpriced sessions. |
 | [`2026-11-17-dispatch-stall-db-fallback-misses-resumed-agy-run`](../bugs/2026-11-17-dispatch-stall-db-fallback-misses-resumed-agy-run.md) | bin/k3dm-codex-dispatch:1428-1441 | lsof` fallback still matches DB birthtime within 10s of the newest `agy*.log`, missing older DBs on resumed runs. |
 | [`2026-11-17-parallel-discovery-parity-test-copies-find`](../bugs/2026-11-17-parallel-discovery-parity-test-copies-find.md) | scripts/tests/bin/makefile_test_all.bats:1025-1030 | B1` still builds `k3dm_list` from a pasted copy of `search_dirs` and `find` instead of invoking `scripts/k3d-manager` discovery. |
