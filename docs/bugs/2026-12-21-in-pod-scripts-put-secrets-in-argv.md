@@ -1,6 +1,6 @@
 # Scripts that run inside pods pass tokens and passwords as process arguments
 
-**Status:** OPEN — fix spec `docs/plans/in-pod-rotators-secrets-out-of-argv.md` (security agent, 2026-12-27); the deprecated Jenkins `cert-rotator.sh` stays as it is: not fixed, deprecated (operator, 2026-12-27)
+**Status:** LANDED, 2026-12-28, `e3cf80c6`; fix spec `docs/plans/in-pod-rotators-secrets-out-of-argv.md` (security agent, 2026-12-27); the deprecated Jenkins `cert-rotator.sh` stays as it is: not fixed, deprecated (operator, 2026-12-27)
 **Priority:** P2 (proposed; security, so not parked below P2)
 **Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-27 — agrees: "Secrets in in-pod argv expose credentials to same-pod or node readers; pod PID isolation limits immediate exposure."
 **Branch:** none, security track
@@ -8,7 +8,7 @@
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** fix running — since 2026-12-27
+**Waiting on:** live check — since 2026-12-28 (RA-E2: one watched rotation; the jobs run on the 1st, never deploy this on the 31st)
 **Prior art:** `docs/bugs/2026-12-13-keycloak-admin-login-in-curl-argv.md` and `docs/bugs/2026-12-13-vault-seed-puts-secret-values-in-argv.md` — same class, Mac-side scripts; operator scope card 2026-12-21 ("Group 1 now (Recommended)") moved the in-pod group here
 
 ## What happens (from the code, found by Neon `review-batch2-argv-neon`, 2026-12-21; not seen live)

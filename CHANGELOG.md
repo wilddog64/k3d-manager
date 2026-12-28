@@ -5,6 +5,7 @@
 - Add `bin/k3dm-fable-review`: reviews by Fable on the API credit, one at a time, with a limit for each review and each day (`docs/howto/fable-review.md`).
 - Alerts and other texts that Hermes sends by itself come in English; `K3DM_HERMES_LANGUAGE` (`en`, `zh-TW`, `zh-CN`) changes that. `/ask` answers in the language of the question, as before.
 - Schedule the unattended recovery drill on the M2 each Sunday at 05:00 and publish results from the M4 daily at 09:00.
+- The monthly password jobs (Grafana, Keycloak, Argo CD) and their notices keep secrets out of process arguments; the Argo CD job stops when the new password hash is empty.
 
 ## [1.51.2] - 2026-12-26
 
