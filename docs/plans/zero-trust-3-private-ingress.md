@@ -15,8 +15,21 @@ A page that only the operator needs has no public address.
 | Grafana | Cloudflare tunnel | tailnet only |
 | Alertmanager | Cloudflare tunnel | tailnet only |
 | Prometheus | Cloudflare tunnel | tailnet only |
-| Keycloak | Cloudflare tunnel | the sign-in for the shop stays public; the admin area tailnet only |
-| shop, webhook | Cloudflare tunnel | unchanged |
+| shop frontend | Cloudflare tunnel | tailnet only (operator, 2026-12-28), after the four above |
+| Keycloak | Cloudflare tunnel | the admin area tailnet only; the sign-in follows last, see "The shop" |
+| webhook | Cloudflare tunnel | unchanged: Slack must reach it |
+
+## The shop (operator, 2026-12-28)
+
+Asked whether anyone else needs to open the shop: "only me but I think we can keep those test accounts even after we move to tailnet". So the frontend moves too, and the test accounts, the smoke user and their sign-in tests stay as they are.
+
+Keycloak moves last, because machines use its public address too, not only the browser:
+
+- The services of the shop on the Hostinger cluster take the issuer and the signing keys from it: `OAUTH2_ISSUER_URI`, `OAUTH2_JWK_SET_URI` in basket, order, payment (`k8s/base/configmap.yaml`) and product-catalog (`k8s/base/configmap.env`). Without it they refuse each sign-in.
+- The address is built into the image of the frontend (`VITE_KEYCLOAK_URL`, `.github/workflows/ci.yml:15`, and the content policy in `nginx.conf:23`): a new address means a new image.
+- The issuer in each token must be the same for browser and services, so all of them change in one step.
+
+To decide with facts: does the Hostinger node join the tailnet (with a rule that it reaches only Keycloak), or do the services get the keys inside their cluster. Also to check: does Stripe call the payment service from outside.
 
 ## Names
 
@@ -40,7 +53,9 @@ One page at a time: open the tailnet address, move readers and links, test, then
 - `scripts/plugins/argocd.sh:68`, `scripts/plugins/hub_recovery.sh:204`, `scripts/etc/argocd/vars.sh:20`
 - `scripts/etc/helm/observability/kube-prometheus-stack-values.yaml:105-106`, `scripts/etc/observability/istio.yaml:23,52`
 - `scripts/etc/argocd/platform-ops/app-cve-scan-cronjob.yaml:268`: a link in a message
-- to find: Keycloak redirect addresses, links in Slack messages and e-mails, the Worker, alert rules on public endpoints, bookmarks in documents
+- frontend and Keycloak (grep 2026-12-28): `scripts/lib/webhook/smoke.py:85,279,300,387,403,578-579`, `bin/cluster-up:1296,1637`, `bin/hub-cutover:247`, `Makefile:1364-1365`, `scripts/etc/argocd/vars.sh:55`, `scripts/etc/cloudflared/origins.tsv:2-4`, `scripts/plugins/keycloak.sh:68,491,870`, `scripts/plugins/e2e.sh:316`, `scripts/plugins/hub_recovery.sh:371`, `scripts/plugins/loadtest.sh:120`
+- shopping-cart-infra: `identity/keycloak/realm-shopping-cart.json:319,327` (redirect addresses), `identity/keycloak/kustomization.yaml:17`, `networking/istio/gateway.yaml:21`, `networking/istio/frontend-virtualservice.yaml:12`, `argocd/config/argocd-cm.yaml:18`
+- to find: other Keycloak redirect addresses, links in Slack messages and e-mails, the Worker, alert rules on public endpoints, bookmarks in documents
 
 ## Facts to prove first
 
