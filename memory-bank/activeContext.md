@@ -5,7 +5,7 @@
 
 **Finish first: can finish next session**
 
-0. **Newest state (2026-12-28 08:40):** standing review rule (operator): `docs/process/rules.md` "Review balance". The plan for the Mac's Vault writes is rev 5 after its second and last review (Astra 6.3); Luna builds it (`mac-vault-writes-luna`), Opus 4.8 verifies before the land.
+0. **Newest state (2026-12-28 08:40):** standing review rule (operator): `docs/process/rules.md` "Review balance". The plan for the Mac's Vault writes is rev 5 after its second and last review (Astra 6.3); Luna builds it (`mac-vault-writes-luna`), Opus 4.8 verifies before the land. Landed before it: rotators and `notify.sh` keep secrets out of arguments (`e3cf80c6`; live check RA-E2 open: monthly job, 2027-01-01, not deployed on the 31st); review service A to D (FR-E2 open: one real order before 2027-01-05); leftover container `d20b25ac` (the operator updates the M2, then SL-E2). Auto-reload is off and no credit is bought (operator, 2026-12-28; do not ask again). Zero-trust E: draft with the security agent. owner: Claude, by 2026-12-30.
 
 1. **v1.51.2 is released:** PR #178 merged by the operator 2026-12-27 05:35 (`a93f0576`), tag and GitHub release made, protection of `main` on again, retrospective `docs/retro/2026-12-27-v1.51.2-retrospective.md`. The release and `main` are merged into `k3d-manager-v1.52.0`. Dependabot PRs #176, #175, #170 are open.
    - Opus 4.8 adds one docs commit to v1.52.0 (trim of a security note and two new documents) after the operator has seen the text; it writes on the board before and after its push. No landing and no push on the branch in between.
