@@ -798,7 +798,9 @@ again in a moment.` reply without spawning a subprocess.
 export K3DM_ASK_MAX_TURNS=15
 ```
 
-**Chinese reply script** — set `K3DM_ASK_CHINESE_SCRIPT` in `.envrc` and run `make restart-webhook`. Values are `zh-TW` (default, Traditional Chinese as written in Taiwan) or `zh-CN` (Simplified Chinese). A question that explicitly asks for the other script takes precedence for that reply.
+**Chinese reply script** — set `K3DM_ASK_CHINESE_SCRIPT` in `.envrc` and run `make restart-webhook`. Values are `zh-TW` (default, Traditional Chinese as written in Taiwan) or `zh-CN` (Simplified Chinese). A question that explicitly asks for the other script takes precedence for that reply. The setting is for `/ask` only.
+
+**Language of Hermes** — alerts and other texts that Hermes sends by itself are in English. `K3DM_HERMES_LANGUAGE` in `.envrc` changes that: `en` (default), `zh-TW` or `zh-CN`; then run `make restart-webhook`. It does not change `/ask`.
 
 **Per-call override** — append `turns=N` to the Slack question (see [Usage](#usage) above).
 

@@ -186,6 +186,23 @@ def _reply_script_rule():
     )
 
 
+_HERMES_LANGUAGES = {
+    "en": "English",
+    "zh-TW": "Traditional Chinese as written in Taiwan (zh-TW, 繁體中文)",
+    "zh-CN": "Simplified Chinese (zh-CN, 简体中文)",
+}
+
+
+def _language_rule(prompt):
+    """One fixed language for a text that no person asked for; the prompt of /ask holds its own rule."""
+    if _reply_script_rule() in prompt:
+        return ""
+    return (
+        f"Answer in {_HERMES_LANGUAGES[config.HERMES_LANGUAGE]}, whatever the language of the text below. "
+        "Keep commands, names and answer words that are given in capital letters as they are. "
+    )
+
+
 def _ask_kubeconfig_path():
     return os.environ.get("K3DM_ASK_KUBECONFIG") or str(Path.home() / ".config" / "k3d-manager" / "ask-kubeconfig")
 
@@ -605,7 +622,7 @@ def _call_gemini(prompt):
     guarded = (
         "You are analyzing pre-collected data in a HEADLESS session with no "
         "interactive approver. Do NOT run any commands or call any tools — a tool "
-        "call is auto-denied and yields no answer. " + _reply_script_rule() + " Answer ONLY from the text below; "
+        "call is auto-denied and yields no answer. " + _language_rule(prompt) + "Answer ONLY from the text below; "
         "if it is insufficient, say so briefly.\n\n" + prompt
     )
     total_budget = float(os.environ.get("K3DM_AI_TOTAL_BUDGET_S", "180"))
