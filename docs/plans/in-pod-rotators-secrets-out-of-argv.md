@@ -1,6 +1,6 @@
 # In-pod credential-rotators and notify.sh keep secrets out of process arguments
 
-**Status:** READY, rev 4, 2026-12-27 (security agent, Opus 4.8; Neon's nine findings worked in; rev 4 is Claude's correction of the three phases of the trap); Neon's second review next
+**Status:** READY, rev 5, 2026-12-27 (security agent, Opus 4.8; three phases of the trap by Claude; Neon twice: NOT READY for rev 2, READY WITH FIXES for rev 4, its eight points are worked in)
 **Intent approval words:** "approved" (operator, 2026-12-27, to the intent card of the security agent)
 **Priority:** P2, security track, no release.
 **Fixes:** `docs/bugs/2026-12-21-in-pod-scripts-put-secrets-in-argv.md`
@@ -19,12 +19,12 @@ pod's process list and any command log. Secret kinds and corrected sites (code, 
 
 - SA JWT at each Vault login `-d "$(jq … --arg jwt "$jwt" …)"`: grafana L109, keycloak L75, argocd L112.
 - Vault token / Keycloak bearer in `-H "X-Vault-Token: $…"` / `-H "Authorization: Bearer $…"`: grafana L111/L114/L120;
-  keycloak L77/L96/L122 (Vault) and the bearer at user-lookup, forward reset-password L120, rollback reset-password/vault
+  keycloak L77/L96/L121 (Vault) and the bearer at user-lookup, forward reset-password L119, rollback reset-password/vault
   restore. (argocd already uses a header file for its Vault token — keep it.)
-- Passwords/hashes in `jq --arg`: keycloak `token_body` L83, `rollback_body` L91, `verify_body` L123, both reset-password
+- Passwords/hashes in `jq --arg`: keycloak `token_body` L83, `rollback_body` L91, `verify_body` L122, both reset-password
   bodies, forward+rollback vault bodies (admin+db); grafana restore/set (`$old`/`$new`, L114/L120); argocd restore/set
   (`$old_password`/`$new`, L126/L132) and bcrypt in `kubectl … patch -p "$(jq … --arg p "$old_bcrypt"/"$new_bcrypt" …)"` L124/L136.
-  (NB: keycloak verify L123-124 has no bearer header — only `jq --arg password "$new"`.)
+  (NB: keycloak verify L122-123 has no bearer header — only `jq --arg password "$new"`.)
 - **Slack webhook URL (a credential)** in argv: grafana L132/L138, keycloak L101/L107 and rollback L129/L135, argocd L143/L149.
 - `notify.sh`: SendGrid key `-H "Authorization: Bearer ${SENDGRID_API_KEY}"` L39; PagerDuty routing key inside `_PD_PAYLOAD`
   via `-d "${_PD_PAYLOAD}"` L59-65.
@@ -49,7 +49,7 @@ trap 'rm -rf "$work"' EXIT             # phase 1: clean-up only
 | 2 | where `trap restore EXIT` / `trap rollback EXIT` stands today, after the old values are read and the files of the rollback are written | `trap 'restore; rm -rf "$work"' EXIT` (keycloak: `rollback`) |
 | 3 | where `trap - EXIT` stands today, when the rotation is complete, before the Slack notice | `trap 'rm -rf "$work"' EXIT` |
 
-`restore` in phase 1 would write empty old values. **`restore` in phase 3 would put the old password back after every good rotation.** In keycloak `rollback()` is defined before phase 2 begins.
+`restore` in phase 1 would write empty old values. **`restore` in phase 3 would put the old password back after every good rotation.** In keycloak `rollback()` is defined before phase 2 begins. Keycloak clears the trap in two places today: after the good rotation (phase 3), and in `rollback()` before `exit 1`; there it is `rm -rf "$work"; trap - EXIT; exit 1`.
 
 - Every temp file afterward is a plain `> "$work/<fixed-name>"` — **distinct names for forward vs rollback** (e.g.
   `vault_hdr`, `bearer_hdr`, `rb_bearer_hdr`, `patch_fwd`, `patch_rb`, `slack_cfg`, `slack_pat`, body files). No further
@@ -84,6 +84,10 @@ distinct names mean no forward file is overwritten; one `rm -rf "$work"` frees e
   **no nested `if`** inside the Slack block (the test extractor stops at the first `fi`). The Slack block is best-effort and
   must never fail a completed rotation.
 
+  `head -c 64 "$slack_body"` gets `2>/dev/null || true`. When `slack_pat` cannot be written, the reply is `[response redacted]`: closed, not open.
+- **H. `notify.sh`:** the two keys come in as exported variables, so every program it starts has them in its environment. Copy them to variables that are not exported and `unset SENDGRID_API_KEY PAGERDUTY_ROUTING_KEY` before the first outside program. The interface for the callers stays.
+- **Note to C:** `$new` is 48 hex digits, so the first line break is always ours. The test puts line breaks and quotes into `$old_db`, not into `$new`.
+
 **Preserve exactly:** rotation sequence, rollback logic, URLs, non-secret arguments, output, exit behavior.
 
 ## Change G — the guard, keyed on the jq parameter name (Neon blocker 3)
@@ -91,11 +95,12 @@ distinct names mean no forward file is overwritten; one `rm -rf "$work"` frees e
 Files: `scripts/lib/secret_argv.py`, `scripts/check-secret-argv.py`, `scripts/etc/agent/secret-argv-allowlist`,
 `scripts/tests/bin/test_secret_argv.py`. Today `secret_argv.py:49` (`jq-arg`) matches `_SECRET_WORD` only in the **shell
 variable** name, so `--arg password "$old"` is NOT found. Do:
-- Widen `jq-arg` to match the **jq parameter name**: `--arg(?:json)?\s+["']?{_SECRET_WORD}["']?\s+\S*\$…` (so `--arg password`,
+- Widen `jq-arg` to match the **jq parameter name**: `--arg(?:json)?\s+["']?{_NAME}["']?\s+{_WORD}\$` (with `_NAME`, not `_SECRET_WORD`: the bare word finds nothing, tried by Neon; so `--arg password`,
   `--arg admin_password`, `--arg db_password` are caught regardless of the shell var). Allowlist the one benign match
   (`bin/k3dm-orbstack-upgrade:76,177` `--argjson externalsecrets`).
 - Add a rule for the Slack URL (`-X POST "$slack_url"` / `grep -Fq -- "$slack_url"`, a var sourced from the
-  `slack-incoming-webhook-url` secret, no secret-word in the name), and keep `curl-data`/`_PD_PAYLOAD`/bcrypt coverage.
+  `slack-incoming-webhook-url` secret, no secret-word in the name), and add patterns for `$old_bcrypt`/`$new_bcrypt` in `jq --arg` and for `_PD_PAYLOAD` in `-d`; today the guard finds neither.
+- The Slack rule also finds `scripts/etc/ldap/ldap-password-rotator.yaml.tmpl:200` and `:206`: two allowlist rows with this bug as the reason; that file is not changed here. `test_secret_argv.py`: the number of `FORMS` and the `safe` set (`bin/k3dm-orbstack-upgrade`, `jq-arg`) follow.
 - Remove the four files' allowlist rows for this bug. After the fix the guard flags nothing in the four files.
 **The authoritative site list is the spec's Defect section AND the widened guard together** (the guard alone was not
 authoritative in rev 2 — Neon blocker 3).
@@ -106,13 +111,15 @@ authoritative in rev 2 — Neon blocker 3).
 - `scripts/tests/plugins/keycloak_credential_rotator.bats` — `:22-29` grep for `--arg admin_password "$new"` etc. and `:44`
   for literal `trap rollback EXIT`; update to the stdin/`jq -Rsc` forms and `trap 'rollback; rm -rf "$work"' EXIT`.
 - `scripts/tests/plugins/platform_ops_rotators.bats` — `:72` greps literal `trap - EXIT` before the Slack notice on all three;
-  update to the phase 3 form `trap 'rm -rf "$work"' EXIT`; the test must fail when `restore` or `rollback` is in that line.
+  update to the phase 3 form `trap 'rm -rf "$work"' EXIT`; the test must fail when `restore` or `rollback` is in that line. Phase 1 has the same text, so the `awk` check sets `disarmed=0` when it sees the trap of phase 2 and 1 only for a clean-up trap **after** it; phase 2 must have been seen.
+  `:51-63` (test 4) runs only the Slack part of each script: give it `work` as a new temporary folder.
 - New suite: extract each `args[0]`, run under stub `curl`/`jq`/`kubectl`/`grep`/`cat`/`base64`/`date` that log argv and the
   **mode of any `@file`/`--config`/`--patch-file`/`-f` path at call time** (portable: `python3 -c 'import os,sys;print(oct(os.stat(sys.argv[1]).st_mode & 0o777))'`), returning canned results. Stub `cat` for the SA-token path (`/var/run/secrets/...`, absent in CI) or point it at a scratch file. Fall back to `/bin/sh` if `busybox` is absent.
   - `assert_not_in_args` every secret (Vault token, SA JWT, admin/db passwords, bcrypt hashes, Slack URL, SendGrid key, PD key).
   - Decoded-bytes assertions: with empty, newline, and quote passwords, the stdin/patch bytes equal the pre-fix `jq -nr`/`jq -nc` output; assert call order and exit codes; assert no secret in stub `env`.
   - Reach the uncovered paths: stub a **non-2xx** Slack response so `grep -Fqf` runs; force keycloak `rollback_failed=1` so the rollback Slack block runs; force a mid-rotation failure so `restore`/`rollback` run — in each, `assert_not_in_args` and assert `$work` is removed.
   - **Phases:** after a complete rotation the last value written to Vault, Keycloak and the Argo CD secret is the new one, also when the Slack notice fails or the script ends with an error after phase 3 began; a failure before phase 2 (login refused, old value empty) writes nothing at all; a failure in phase 2 writes the old value back. The fake Vault keeps its state, so that the test compares the end state and not only the calls.
+  - **Slack part with a folder that cannot be written** (`chmod 500`): exit 0, `WARN slack notice not delivered: HTTP 000`, no Slack address in the output, the new password stays in Vault.
   - Mode: assert `$work` is `700` and each file `600` at the moment the tool is called.
 - **Red on pre-fix:** every `assert_not_in_args`, the decoded-bytes checks, and the mode check fail on current code.
 
@@ -136,14 +143,14 @@ authoritative in rev 2 — Neon blocker 3).
 | `scripts/etc/argocd/platform-ops/argocd-credential-rotator.yaml` | `$work` dir + trap; login JWT on stdin; bcrypt via `$work` patch file (both sites); restore/set passwords on stdin; Slack URL; keep its existing header-file idiom |
 | `scripts/etc/argocd/platform-ops/notify.sh` | `$work` dir + trap; SendGrid key header file; PagerDuty payload via `--data-binary @-` |
 | `scripts/tests/plugins/rotator_argv.bats` | the new suite above |
-| `scripts/tests/plugins/keycloak_credential_rotator.bats` | update the argv/trap assertions to the new forms |
+| `scripts/tests/plugins/keycloak_credential_rotator.bats` | update the argv/trap assertions to the new forms; five or more `--data @-` stay |
 | `scripts/tests/plugins/platform_ops_rotators.bats` | update the `trap - EXIT` assertion to the phase 3 form, without `restore` or `rollback` |
 | `scripts/lib/secret_argv.py`, `scripts/check-secret-argv.py`, `scripts/etc/agent/secret-argv-allowlist`, `scripts/tests/bin/test_secret_argv.py` | widen `jq-arg` to the jq param name + Slack-URL rule; allowlist `--argjson externalsecrets`; remove the four files' rows; its own tests |
 
 ## Contract readers
 
 - The three rotator manifests are delivered by ArgoCD; no code reads their script text. `notify.sh` interface (env in, exit) unchanged.
-- The guard is read by the pre-commit/CI check; the widened `jq-arg` must not flag other repos' safe lines — run `test_secret_argv.py` and a full-repo scan (only `--argjson externalsecrets` should need the allowlist).
+- The guard is read by the pre-commit/CI check; the widened `jq-arg` must not flag other repos' safe lines — run `test_secret_argv.py` and a full-repo scan (only `--argjson externalsecrets` and the two lines of `ldap-password-rotator.yaml.tmpl` need the allowlist).
 - `$work` lives only in the pod's ephemeral fs, `700`, with `600` files, removed by the EXIT trap.
 
 ## What NOT to do
@@ -187,3 +194,7 @@ interface:
 
 Intent approved; Jenkins excluded; all outside-tool unknowns resolved (busybox supports `mktemp -d`, `grep -Fqf`,
 `( umask 077; … )`, `trap` per Neon's image notes; portable mode check specified).
+
+## Known and left out
+
+`scripts/etc/ldap/ldap-password-rotator.yaml.tmpl` has the Slack address in arguments too (found by Neon). Its two rows stay in the allowlist under the same bug until a spec of its own.

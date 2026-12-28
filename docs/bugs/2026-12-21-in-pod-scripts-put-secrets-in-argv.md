@@ -8,7 +8,7 @@
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** review — since 2026-12-27
+**Waiting on:** fix running — since 2026-12-27
 **Prior art:** `docs/bugs/2026-12-13-keycloak-admin-login-in-curl-argv.md` and `docs/bugs/2026-12-13-vault-seed-puts-secret-values-in-argv.md` — same class, Mac-side scripts; operator scope card 2026-12-21 ("Group 1 now (Recommended)") moved the in-pod group here
 
 ## What happens (from the code, found by Neon `review-batch2-argv-neon`, 2026-12-21; not seen live)
@@ -30,3 +30,7 @@ by Claude.
 1. Same helpers as batches 2a–2c (secret header from a 600 file through `-H @file`, bodies through stdin), applied to the
    pod scripts.
 2. Close as accepted risk for pods without shared PID namespace, recorded with the reason.
+
+## Also found, 2026-12-27
+
+The Slack webhook address is a credential and stands in arguments in all three rotators (part of the spec) and in `scripts/etc/ldap/ldap-password-rotator.yaml.tmpl:200`, `:206` (not part of it, open).
