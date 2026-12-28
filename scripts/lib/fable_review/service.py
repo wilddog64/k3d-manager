@@ -29,6 +29,7 @@ NUMBER = re.compile(r"\d{8}T\d{6}Z-[0-9a-f]{8}\Z")
 TEMPORARY = re.compile(r"\.tmp-[0-9a-f]{16}\Z")
 REFUSED_CODES = ("refused", "no-key", "keychain-locked")
 OUTCOME = ".outcome.json"
+USED = "this number was used before; place a new order"
 REMOVED = "removed: it held a key"
 
 
@@ -172,8 +173,9 @@ class _Service:
 
     def end_children(self) -> None:
         for note in sorted(self.places.running.glob("*.child")):
-            self._end_child_of(note)
-            note.unlink()
+            if NUMBER.match(note.stem) and stat.S_ISREG(note.lstat().st_mode):  # else an entry that is no order
+                self._end_child_of(note)
+                note.unlink()
 
     def recover(self) -> None:
         places = self.places
@@ -207,6 +209,9 @@ class _Service:
             if (folder / (number + OUTCOME)).is_file() and not os.path.lexists(folder / name):
                 os.rename(self.places.running / name, folder / name)  # only the last step was missing
                 return
+        if any(os.path.lexists(folder / (number + OUTCOME)) for folder in (self.places.done, self.places.failed, self.places.refused)):
+            self._finish(name, "refused", USED)
+            return
         code = self.record.code_of(number) if NUMBER.match(number) else None
         self._finish(name, code or "stopped", "the service was ended while this order ran")
 
@@ -286,7 +291,7 @@ class _Job:
         order = read_order(self.places.running / self.name, repos)
         for folder in (self.places.done, self.places.failed, self.places.refused):
             if os.path.lexists(folder / (order.number + OUTCOME)):
-                raise Refused("this number was used before; place a new order")
+                raise Refused(USED)
         self.order = order
         self.folder = self.places.copies / order.number
         self.note = self.places.running / (order.number + ".child")
@@ -314,8 +319,7 @@ class _Job:
                 self.record.end(run, "stopped", None, None, 0)
         finally:
             if self.order:
-                if os.path.lexists(self.note):
-                    self.note.unlink()
+                self.note.unlink(missing_ok=True)
                 _delete_copy(self.folder, self.order.number)
 
     def _limit(self) -> float:
@@ -361,8 +365,10 @@ class _Job:
                 raise OSError("the new process has no start time")
             self.places.write(self.note, json.dumps({"pid": pid, "identity": identity}))
 
-        return self.tools.run_child(program, cwd, home, prompt, limit, secret, seconds, self.service.stop,
-                                    version=version, on_start=note)
+        outcome = self.tools.run_child(program, cwd, home, prompt, limit, secret, seconds, self.service.stop,
+                                       version=version, on_start=note)
+        self.note.unlink(missing_ok=True)
+        return outcome
 
     # Each pause is written before the end line, so a crash between the two leaves one too many and never one too few.
 

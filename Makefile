@@ -175,7 +175,7 @@ uninstall-power-watch:
 
 ## Install the local API credit review queue LaunchAgent.
 install-fable-review:
-	@mkdir -p "$(HOME)/Library/LaunchAgents" "$(HOME)/.local/share/k3d-manager/logs"
+	@mkdir -p "$(HOME)/Library/LaunchAgents" && mkdir -p -m 700 "$(HOME)/.local/share/k3d-manager/logs"
 	@python3 -c 'import sys; sys.path.insert(0, "scripts/lib"); from fable_review.service import Places; Places("$(HOME)").make_folders()'
 	@sed -e "s|{{REPO_ROOT}}|$$(pwd)|g" -e "s|{{HOME}}|$(HOME)|g" scripts/etc/launchd/com.k3d-manager.fable-review.plist.tmpl > "$(HOME)/Library/LaunchAgents/com.k3d-manager.fable-review.plist" || { echo "install-fable-review: FAILED to write plist" >&2; exit 1; }
 	@if [ "$(K3DM_AGENT_LOAD)" = 0 ]; then echo "install-fable-review: plist written, agent not loaded (K3DM_AGENT_LOAD=0)"; else launchctl bootout "gui/$$(id -u)/com.k3d-manager.fable-review" 2>/dev/null || true; if launchctl bootstrap "gui/$$(id -u)" "$(HOME)/Library/LaunchAgents/com.k3d-manager.fable-review.plist"; then echo "install-fable-review: OK, com.k3d-manager.fable-review loaded"; else echo "install-fable-review: FAILED to load LaunchAgent" >&2; exit 1; fi; fi

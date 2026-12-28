@@ -448,6 +448,51 @@ def test_d7_a_number_runs_once(bench):
     assert "used before" in (bench.places.refused / f"{number}.outcome.json").read_text()
 
 
+@pytest.mark.parametrize("what", ["folder", "pipe", "link"])
+def test_d7_a_wrong_note_after_a_crash_stops_nothing(bench, what):
+    good = bench.order()
+    names = ["x.child", "20261227T120000Z-00000004.child"]
+    for name in names:
+        path = bench.places.running / name
+        if what == "folder":
+            path.mkdir()
+        elif what == "pipe":
+            os.mkfifo(path)
+        else:
+            path.symlink_to(bench.places.repos)
+    process = bench.driver()
+    try:
+        assert process.wait(20) == 0
+    finally:
+        process.kill()
+        process.stdout.close()
+    assert bench.code(good) == ("done", "complete") and bench.clean()
+    assert set(names) <= set(os.listdir(bench.places.failed)) and bench.places.repos.exists()
+
+
+def test_d7_a_second_file_of_a_done_order_is_no_success_after_a_crash(bench):
+    number = bench.order()
+    text = (bench.places.orders / f"{number}.json").read_text()
+    bench.serve()
+    (bench.places.running / f"{number}.json").write_text(text)
+    bench.serve()
+    assert sorted(os.listdir(bench.places.done)) == [f"{number}.json", f"{number}.outcome.json"]
+    assert "used before" in (bench.places.refused / f"{number}.outcome.json").read_text() and len(bench.calls("review")) == 1
+
+
+def test_d7_only_copies_are_deleted(bench, capsys):
+    bench.places.make_folders()
+    copies, other = bench.places.copies, bench.play / "other"
+    other.mkdir()
+    (other / "file").write_text("x")
+    (copies / "mine").mkdir()
+    (copies / "20261227T120000Z-00000005").symlink_to(other)
+    (copies / "20261227T120000Z-00000006" / "copy").mkdir(parents=True)
+    bench.serve()
+    assert sorted(os.listdir(copies)) == ["20261227T120000Z-00000005", "mine"] and (other / "file").exists()
+    assert capsys.readouterr().out.count("not-a-copy") == 2
+
+
 # D8
 def test_d8_an_entry_that_cannot_be_moved_makes_no_circle(bench, monkeypatch, capsys):
     bench.places.make_folders()
@@ -502,6 +547,22 @@ def test_d9_no_pause_for_what_belongs_to_one_order(bench, step, code):
     assert bench.code(first) == ("failed", code) and bench.code(second) == ("done", "complete")
     kept = bench.places.results / f"{first}.incomplete.md"
     assert kept.exists() is (step != "alive") and not (bench.places.results / f"{first}.md").exists()
+
+
+@pytest.mark.parametrize("what", ["a bad file", "a pipe"])
+def test_d9_a_state_that_cannot_be_read_is_a_pause(bench, what, capsys):
+    def spoil():
+        bench.places.state.write_text("{") if what == "a bad file" else os.mkfifo(bench.places.state)
+
+    bench.plan(review=["401", "ready"])
+    first, second = bench.order(), bench.order()
+    bench.serve(run_child=lambda *args, **more: (spoil() if args[4] != 0.25 else None, call.run_child(*args, **more))[1])
+    assert bench.code(first) == ("failed", "key-refused") and bench.ends("review")[0][0] == "key-refused"
+    assert bench.found(second)[2] == "the service has a pause: state-unreadable" and "state-unreadable" in capsys.readouterr().out
+    assert "pause: state-unreadable" in bench.cli("status").stdout and "removed: state-unreadable" in bench.cli("resume").stdout
+    third = bench.order()
+    bench.serve()
+    assert bench.code(third) == ("done", "complete")
 
 
 # D10
@@ -670,6 +731,15 @@ def test_d13_an_order_that_cannot_work_costs_nothing(bench, why):
     assert bench.code(control) == ("done", "complete")
 
 
+def test_d13_the_folder_for_temporary_files_comes_back(bench):
+    import tempfile
+    before = tempfile.tempdir
+    bench.order(base="0" * 40)
+    bench.order()
+    bench.serve()
+    assert tempfile.tempdir == before and len(bench.calls("review")) == 1
+
+
 # D14
 @pytest.mark.parametrize("what", ["a bad line", "a pipe", "a folder"])
 def test_d14_nothing_starts_without_a_record(bench, what):
@@ -752,12 +822,15 @@ def test_d16_a_look_changes_nothing(bench):
     bench.serve()
     waits = bench.order()
     (bench.places.orders / ".DS_Store").write_text("x")
+    link = "99991231T999999Z-00000000.json"
+    (bench.places.orders / link).symlink_to(bench.places.repos)
     before = tree(bench.home)
     lines = bench.cli("status").stdout.splitlines()
     assert lines[0].startswith(waits) and lines[0].endswith("waits")
     assert {line.split()[0]: line.split()[1:3] for line in lines[1:4]} == {
         done: ["complete", "complete"], failed: ["failed", "key-refused"], refused: ["refused", "refused"]}
     assert lines[4] == "left for today: $9.95" and lines[5] == "pause: api-error  key-refused" and ".DS_Store" in lines[6]
+    assert link in lines[7] and len(lines) == 8
     one = bench.cli("status", done).stdout.splitlines()
     assert one[0].startswith(done) and one[1].endswith(f"results/{done}.md")
     assert bench.cli("status", "20200101T000000Z-00000000").returncode == 1
@@ -804,5 +877,9 @@ def test_d18_the_job_starts_for_orders_and_makes_no_circle(bench):
     folders = [entry for entry in bench.places.root.iterdir() if entry.is_dir()]
     assert len(folders) == 8 and {entry.stat().st_mode & 0o777 for entry in folders} == {0o700}
     assert pathlib.Path(job["StandardOutPath"]).parent.is_dir()
+    logs = pathlib.Path(job["StandardOutPath"]).parent
+    assert [entry.stat().st_mode & 0o777 for entry in (logs, bench.places.root)] == [0o700] * 2
+    if shutil.which("plutil"):
+        subprocess.run(["plutil", "-lint", str(path)], check=True, capture_output=True)
     subprocess.run(["make", "uninstall-fable-review"], cwd=ROOT, env=env, check=True, capture_output=True)
     assert not path.exists() and bench.places.orders.is_dir()

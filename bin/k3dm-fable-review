@@ -48,6 +48,10 @@ def place_order(places: service.Places, args: argparse.Namespace) -> int:
     return 0
 
 
+def is_order(path: Path) -> bool:
+    return path.name.endswith(".json") and bool(service.NUMBER.match(path.name[:-5])) and path.is_file() and not path.is_symlink()
+
+
 def order_lines(places: service.Places, wanted: str | None) -> list[str]:
     found = []
     for folder, word in ((places.orders, "waits"), (places.running, "runs"), (places.done, "complete"),
@@ -57,7 +61,7 @@ def order_lines(places: service.Places, wanted: str | None) -> list[str]:
             stem = name[:-len(".json")] if name.endswith(".json") else name
             if name.endswith((service.OUTCOME, ".child")) or service.TEMPORARY.match(name):
                 continue
-            if folder == places.orders and not service.NUMBER.match(stem):
+            if folder == places.orders and not is_order(folder / name):
                 continue
             if wanted in (None, stem):
                 found.append((bool(service.NUMBER.match(stem[:25])), stem, word, folder))
@@ -86,7 +90,7 @@ def show_status(places: service.Places, wanted: str | None) -> int:
     for kind, reason in State(places.state).active(now()):
         print(f"pause: {kind}  {reason}".rstrip())
     for entry in sorted(places.orders.iterdir()) if places.orders.is_dir() else ():
-        if entry.is_symlink() or not entry.is_file() or not entry.name.endswith(".json") or not service.NUMBER.match(entry.name[:-5]):
+        if not is_order(entry):
             print(f"no order, but in the folder of the orders: {json.dumps(entry.name)}")
     return 0 if lines or not wanted else 1
 
