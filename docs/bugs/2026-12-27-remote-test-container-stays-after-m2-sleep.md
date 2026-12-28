@@ -1,10 +1,10 @@
 # After the M2 has slept, the container of a lost test job goes on running
 
-**Status:** OPEN — captured 2026-12-27 by Claude in the live check SL-E2; fix spec below, rev 1
+**Status:** LANDED — d20b25ac, 2026-12-27; live check SL-E2 waits for the operator's update of the M2
 **Intent approved:** standing approval, 2026-12-27
 **Intent approval words:** code and tests in a branch, one commit undoes it; no live system is touched before the operator updates the M2; no new choice about access, secrets, money or data; repairs a recorded bug. The live check keeps the operator's approval of SL-E2 ("yes", 2026-12-27)
 **Priority:** P3 (proposed)
-**Waiting on:** dispatch — since 2026-12-27
+**Waiting on:** live check — since 2026-12-27
 **Introduced by:** `4624d677` (the repair for a sleeping M2); before it the job did not end at all
 **Should have been caught by:** offline test (the stand-in for Docker never came back after it stopped answering)
 **Introducing change reviewed:** unknown
