@@ -521,6 +521,8 @@ def test_d8_an_entry_that_cannot_be_moved_makes_no_circle(bench, monkeypatch, ca
 # D9
 @pytest.mark.parametrize("step,code,way", [("broken", "api-error", "midnight"), ("401", "key-refused", "resume")])
 def test_d9_a_pause_after_an_error_of_the_api(bench, step, code, way):
+    if way == "resume":  # the program itself reads the real clock, so the pause must end after today
+        bench.now = datetime.now().astimezone() + timedelta(days=1)
     bench.plan(review=[step, "ready"])
     first, second = bench.order(), bench.order()
     bench.serve()
