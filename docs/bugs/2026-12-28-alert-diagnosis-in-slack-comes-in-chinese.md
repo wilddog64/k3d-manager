@@ -1,12 +1,15 @@
 # The diagnosis of an alert comes to Slack in Chinese
 
-**Status:** OPEN
+**Status:** LANDED — ce2edfb7; the live check comes with the next hub deploy
+**Fix commit:** ce2edfb7
+**Triage:** carry → v1.52.0
+**Branch:** k3d-manager-v1.52.0
 **Priority:** P3
 **Introduced by:** `8762c4a6` (v1.51.0, the rule for Traditional Chinese)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
 **Prior art:** docs/bugs/2026-12-16-ask-replies-in-simplified-chinese.md (found by name) — the fix of that bug caused this one
-**Waiting on:** triage — since 2026-12-28
+**Waiting on:** live check — since 2026-12-28
 
 ## What happened
 
@@ -20,10 +23,15 @@ Traditional Chinese. The content was right. The title was in English. Seen by th
 The rule was written for `/ask`, where a person asks a question. The alert prompt (`bin/k3dm-webhook:2625`) holds no question and
 names no language, so the only language that the model reads about is Chinese. The model decides, so it does not happen each time.
 
-## Proposed fix
+## Decision (operator, 2026-12-28)
 
-The alert prompt says "Answer in English." and `_call_gemini` adds the rule for Chinese only when the caller answers a person.
-Look at each caller of `_call_gemini`. Test: the alert prompt names English and holds no rule for Chinese; control: `/ask gemini` still holds the rule.
+"command /ssk is a range only we said we want chinese and that will happen. but Hermes is different one. it should not change the language unless we ask for it"; then "fix but keep it flexible in case we need that".
+
+## Fix
+
+`_language_rule` (`scripts/lib/webhook/agent.py`): a prompt that holds the rule of `/ask` stays as it is; every other prompt names one fixed
+language, `K3DM_HERMES_LANGUAGE` = `en` (default), `zh-TW` or `zh-CN`. The test that demanded the Chinese rule in the alert prompt is replaced.
+Red without the fix; red when `/ask` loses its rule; all 39 webhook test files pass.
 
 ## Workaround
 
