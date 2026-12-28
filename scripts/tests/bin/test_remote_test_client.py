@@ -130,6 +130,7 @@ class World:
         self.key = self.home / ".ssh/k3dm_remote_test"
         self.key.write_text("not a key\n")
         for name in ("bin/k3dm-remote-test", "scripts/lib/remote_test/client.py", "scripts/lib/remote_test/protocol.py",
+                     "scripts/lib/remote_test/faults.py",
                      "scripts/tests/tripwire.sh"):
             (self.repo / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / name, self.repo / name)
@@ -308,7 +309,8 @@ def test_land_refuses_bats_before_connecting(world):
 
 
 @pytest.mark.parametrize("message,reason,expected_text", [
-    ("entry: job\n", "entry_rejected", True), ("entry: patch\n", "entry_rejected", False),
+    ("entry: job\n", "entry_rejected", True), ("entry: members\n", "entry_rejected", True),
+    ("entry: patch\n", "entry_rejected", False), ("entry: faults\n", "entry_rejected", False),
 ])
 def test_old_image_rejection_is_not_retried_on_m4(world, message, reason, expected_text):
     world.plan([ACCEPTED, ["read", None], ["out", message], final("failed", 1, reason), ["exit", 1]])
@@ -323,6 +325,86 @@ def test_python_job_has_no_old_image_message(world):
                 final("failed", 1, "entry_rejected"), ["exit", 1]])
     result = world.run()
     assert result.returncode == 1 and "older than this client" not in result.stderr
+
+
+def test_local_fault_job_runs_control_and_caught_fault(world):
+    faults = world.base / "faults.json"
+    faults.write_text(json.dumps([{"name": "plant local", "edits": [{
+        "file": TEST, "old": "assert os.environ.get(\"LOCAL_FAIL\") is None",
+        "new": "assert False"}], "expect": ["test_sample"]}]))
+    result = world.run("--local", "--faults", faults, "--", TEST)
+    assert result.returncode == 0
+    assert "caught: plant local: {}::test_sample".format(TEST) in result.stdout.splitlines()
+    assert "faults: 1 of 1 caught" in result.stdout.splitlines()
+    assert world.connections() == []
+
+
+def plant(world, *names, new="assert False", expect=("test_sample",)):
+    path = world.base / "planted.json"
+    path.write_text(json.dumps([{"name": name, "expect": list(expect), "edits": [
+        {"file": TEST, "old": 'assert os.environ.get("LOCAL_FAIL") is None', "new": new}]} for name in names]))
+    return path
+
+
+def test_faults_go_to_the_m2_and_run_here_when_it_is_away(world):
+    path = plant(world, "K3DM-REMOTE-TEST status=passed", new="assert True")
+    world.plan([ACCEPTED, ["read", None], ["out", "NOT CAUGHT: x\n"], final("failed", 1, "exit_nonzero"), ["exit", 1]])
+    result = world.run("--faults", path, "--", TEST)
+    assert result.returncode == 1 and summary(result)[:2] == ("m2", "failed") and not world.local_runs()
+    with tarfile.open(world.bin / "package", "r:gz") as tar:
+        assert json.load(tar.extractfile("job.json"))["version"] == 3
+        assert tar.extractfile("faults.json").read() == path.read_bytes()
+    world.reset()
+    world.plan([["exit", 255]])
+    result = world.run("--faults", path, "--", TEST)
+    assert result.returncode == 1 and summary(result)[:2] == ("m4", "failed")
+    assert "NOT CAUGHT: K3DM-REMOTE-TEST status=passed" in result.stdout.splitlines()
+    assert len(world.local_runs()) == 2
+    assert world.run("--faults", path, "--", TEST, env={"K3DM_LAND": "1"}).returncode == 2
+
+
+def test_faults_need_a_pytest_outside_the_own_library(tmp_path, monkeypatch):
+    sys.path.insert(0, str(ROOT / "scripts/lib"))
+    from remote_test import client
+    own, shared = tmp_path / "own/python3", tmp_path / ".pyenv/shims/python3"
+    for path, text in ((own, '[ "$HOME" != /dev/null ]'), (shared, "exit 0")):
+        path.parent.mkdir(parents=True)
+        path.write_text("#!/bin/sh\n" + text + "\n")
+        path.chmod(0o755)
+    monkeypatch.setenv("PATH", str(own.parent) + ":/usr/bin:/bin")
+    monkeypatch.setenv("HOME", str(tmp_path))
+    assert client.find_python() == str(own)
+    assert client.find_python(other_home=True) == str(shared)
+
+
+def test_interrupt_in_the_middle_of_a_fault(world):
+    sleeping = world.base / "sleeping"
+    path = plant(world, "sleeps", new="open({!r}, 'w').write(str(os.getpid())); time.sleep(60)".format(str(sleeping)))
+    process = subprocess.Popen(world.command("--local", "--faults", path, "--", TEST), cwd=world.repo, env=world.env,
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    try:
+        for _ in range(1000):
+            if sleeping.exists() and sleeping.read_text():
+                break
+            time.sleep(0.02)
+        else:
+            pytest.fail("the fault did not start")
+        process.send_signal(signal.SIGINT)
+        output, _ = process.communicate(timeout=6)
+    finally:
+        process.kill()
+        process.wait()
+    assert process.returncode == 130 and "remote-test: where" not in output
+    assert gone(int(sleeping.read_text())) and not list(world.tmp.glob("k3dm-*"))
+
+
+def test_invalid_fault_file_fails_before_ssh(world):
+    faults = world.base / "bad-faults.json"
+    faults.write_text("[]")
+    result = world.run("--faults", faults, "--", TEST)
+    assert result.returncode == 2
+    assert "faults must be a list" in result.stderr
+    assert world.log() == []
     assert not world.local_runs()
 
 

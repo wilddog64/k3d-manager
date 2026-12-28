@@ -10,10 +10,17 @@ The M2 does not unpack or inspect submitted jobs; the container validates the bu
 
 ## On the M4: run test files
 
-    make remote-test FILES="scripts/tests/bin/test_a.py scripts/tests/bin/test_b.py" [REF=<commit>] [PATCH=<file>] [LOCAL=1]
-    make remote-test FILES="scripts/tests/bin/example.bats" [REF=<commit>] [PATCH=<file>] [LOCAL=1]
+    make remote-test FILES="scripts/tests/bin/test_a.py scripts/tests/bin/test_b.py" [FAULTS=<file.json>] [REF=<commit>] [PATCH=<file>] [LOCAL=1]
+    make remote-test FILES="scripts/tests/bin/example.bats" [FAULTS=<file.json>] [REF=<commit>] [PATCH=<file>] [LOCAL=1]
 
 The job is the commit (`HEAD` without `REF`) plus the patch. Changes that are not committed are not in it; put them in a patch: `git diff > change.diff`. Only Python test files or bats files below `scripts/tests` are accepted, at most 50. Bats files absent from `scripts/etc/remote-test/bats-remote.list` run on the M4; if the list cannot be read, all bats files run on the M4. A mixed eligible and unlisted bats request runs as a whole on the M4. `LOCAL=1` runs them on the M4.
+
+`FAULTS=<file.json>` asks whether the tests notice a fault. The tests run once without a fault (the control, which must be green), then once for each fault in the file, always in a fresh copy:
+
+    [{"name": "limit ignored", "expect": ["test_limit"],
+      "edits": [{"file": "scripts/lib/x.py", "old": "if n > 60:", "new": "if False:"}]}]
+
+`old` must occur exactly once in the file. `expect` names tests of which one must go red; `[]` accepts any. At most 60 faults, 10 edits each, 1 MiB. One line comes out for each fault as soon as it is known: `caught`, `WRONG TEST`, `NOT CAUGHT`, `NOT APPLIED`, `BAD PATH`, `TIMEOUT` (over 300 seconds) or `BROKEN RUN` (the test run itself broke, for example a syntax error). Only `caught` counts, and only `faults: <all> of <all> caught` passes. On the M2 the whole job has the usual limit of 900 seconds: split a long list.
 
 The last line says what happened, and the exit code is 0 only for `passed`:
 

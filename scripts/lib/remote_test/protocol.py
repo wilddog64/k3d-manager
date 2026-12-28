@@ -9,6 +9,8 @@ import tarfile
 import uuid
 from pathlib import Path
 
+from remote_test import faults as fault_module
+
 
 MAX_INPUT = 64 * 1024 * 1024
 FILE_RE = re.compile(r"scripts/tests/([a-z0-9_]+/)*test_[a-z0-9_]+\.py\Z")
@@ -89,7 +91,7 @@ def eligible(files, local_only=False, local_only_path=None, bats_remote_path=Non
     return [path for path in files if path in blocked]
 
 
-def build(repo, ref, patch, files):
+def build(repo, ref, patch, files, faults=None):
     """Return (compressed package bytes, package SHA-256, commit, patch SHA-256)."""
     eligible(files)
     result = subprocess.run(["git", "-C", str(repo), "rev-parse", "--verify", "--end-of-options", ref + "^{commit}"],
@@ -109,12 +111,22 @@ def build(repo, ref, patch, files):
         except OSError as exc:
             raise ValueError("cannot read patch") from exc
         patch_hash = hashlib.sha256(patch_bytes).hexdigest()
-    job = {"version": 1 if kind(files) == "python" else 2, "id": str(uuid.uuid4()), "commit": commit,
+    fault_bytes = None
+    if faults is not None:
+        try:
+            fault_bytes = Path(faults).read_bytes()
+        except OSError as exc:
+            raise ValueError("cannot read faults") from exc
+        fault_module.load(fault_bytes)
+    version = 3 if fault_bytes is not None else (1 if kind(files) == "python" else 2)
+    job = {"version": version, "id": str(uuid.uuid4()), "commit": commit,
            "patch_sha256": patch_hash, "files": list(files)}
+    if fault_bytes is not None:
+        job["faults_sha256"] = hashlib.sha256(fault_bytes).hexdigest()
     raw = io.BytesIO()
     with tarfile.open(fileobj=raw, mode="w") as tar:
         for name, data in (("job.json", json.dumps(job, separators=(",", ":")).encode()),
-                           ("src.tar", archive.stdout)) + ((("patch.diff", patch_bytes),) if patch_bytes is not None else ()):
+                           ("src.tar", archive.stdout)) + ((("patch.diff", patch_bytes),) if patch_bytes is not None else ()) + ((("faults.json", fault_bytes),) if fault_bytes is not None else ()):
             info = tarfile.TarInfo(name)
             info.size = len(data)
             tar.addfile(info, io.BytesIO(data))

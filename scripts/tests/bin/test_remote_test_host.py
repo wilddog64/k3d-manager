@@ -871,14 +871,37 @@ class RemoteTestKeys(unittest.TestCase):
         settings = self.home / ".config/k3d-manager/remote-test.env"
         settings.parent.mkdir(parents=True)
         settings.write_text("KEEP=1\n")
-        with mock.patch("remote_test.host.subprocess.run", return_value=subprocess.CompletedProcess([], 0, stdout="latest\n")):
+        builds = []
+        def capture_bad(*args, **kwargs):
+            build = Path(args[0][-1])
+            builds.append((build, sorted(path.name for path in build.iterdir())))
+            return subprocess.CompletedProcess([], 0, stdout="latest\n")
+        with mock.patch("remote_test.host.subprocess.run", side_effect=capture_bad):
             with self.assertRaises(ValueError):
-                remote_host.image_build(self.home, image_dir=self.home)
+                remote_host.image_build(self.home)
         self.assertEqual(settings.read_text(), "KEEP=1\n")
+        self.assertEqual(builds[0][1], ["Dockerfile", "entry.py", "faults.py"])
+        self.assertFalse(builds[0][0].exists())
+        def fail_build(*args, **kwargs):
+            build = Path(args[0][-1])
+            builds.append((build, sorted(path.name for path in build.iterdir())))
+            raise subprocess.CalledProcessError(1, args[0], stderr="build failed")
+        with mock.patch("remote_test.host.subprocess.run", side_effect=fail_build):
+            with self.assertRaises(subprocess.CalledProcessError):
+                remote_host.image_build(self.home)
+        self.assertEqual(builds[1][1], ["Dockerfile", "entry.py", "faults.py"])
+        self.assertFalse(builds[1][0].exists())
         image = "sha256:" + "c" * 64
         settings.write_text("KEEP=1\nREMOTE_TEST_IMAGE=old\n")
-        with mock.patch("remote_test.host.subprocess.run", return_value=subprocess.CompletedProcess([], 0, stdout=image + "\n")) as run:
-            remote_host.image_build(self.home, image_dir=self.home)
-        self.assertEqual(run.call_args.args[0], ["docker", "build", "-q", str(self.home)])
+        def capture_good(*args, **kwargs):
+            build = Path(args[0][-1])
+            builds.append((build, sorted(path.name for path in build.iterdir())))
+            return subprocess.CompletedProcess([], 0, stdout=image + "\n")
+        with mock.patch("remote_test.host.subprocess.run", side_effect=capture_good) as run:
+            remote_host.image_build(self.home)
+        # agent-audit: allow assert-removed the image is built from a temporary folder now, its three files are checked below
+        self.assertEqual(run.call_args.args[0][:3], ["docker", "build", "-q"])
+        self.assertEqual(builds[2][1], ["Dockerfile", "entry.py", "faults.py"])
+        self.assertFalse(builds[2][0].exists())
         self.assertEqual(settings.read_text(), "KEEP=1\nREMOTE_TEST_IMAGE=" + image + "\n")
         self.assertEqual(settings.stat().st_mode & 0o777, 0o600)

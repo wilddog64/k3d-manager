@@ -106,6 +106,41 @@ def test_patch_is_applied(box):
     assert code == 0 and "1 passed" in out
 
 
+def test_version_three_runs_a_control_and_planted_faults(box):
+    source = b"def test_one():\n    assert True\n"
+    fault_data = json.dumps([{"name": "make it red", "edits": [
+        {"file": TEST, "old": "assert True", "new": "assert False"}], "expect": ["test_one"]}]).encode()
+    job = {"version": 3, "files": [TEST], "faults_sha256": sha(fault_data)}
+    code, out = box.run(bundle(job, [(TEST, source)], extra=[("faults.json", fault_data)]))
+    assert code == 0
+    assert out.splitlines() == ["caught: make it red: {}::test_one".format(TEST), "faults: 1 of 1 caught"]
+
+
+def test_the_image_finds_faults_beside_the_entry_point(tmp_path):
+    # As in the Dockerfile: both files in one folder, started with -I, no repository around them.
+    for path in (ENTRY, ENTRY.parents[2] / "lib/remote_test/faults.py"):
+        (tmp_path / path.name).write_bytes(path.read_bytes())
+    result = subprocess.run([sys.executable, "-I", str(tmp_path / "entry.py")], input=b"", capture_output=True)
+    assert (result.returncode, result.stdout) == (64, b"entry: members\n"), result.stderr
+
+
+def test_version_three_with_a_bad_patch_or_source(box):
+    planted = json.dumps([{"name": "x", "edits": [{"file": TEST, "old": "a", "new": "b"}], "expect": []}]).encode()
+    job = {"version": 3, "files": [TEST], "faults_sha256": sha(planted)}
+    box.rejected(bundle({**job, "patch_sha256": sha(b"nonsense\n")}, extra=[("patch.diff", b"nonsense\n"), ("faults.json", planted)]), "patch")
+    bad = tarfile.TarInfo("../out")
+    box.rejected(bundle(job, [bad], extra=[("faults.json", planted)]), "source")
+
+
+def test_version_three_fault_hash_and_member_mismatches_are_fault_errors(box):
+    fault_data = json.dumps([{"name": "good", "edits": [
+        {"file": TEST, "old": "old", "new": "new"}], "expect": []}]).encode()
+    hashed = {"version": 3, "files": [TEST], "faults_sha256": sha(fault_data)}
+    box.rejected(bundle(hashed, extra=[("faults.json", fault_data + b" ")]), "faults")
+    box.rejected(bundle(hashed), "faults")
+    box.rejected(bundle({"version": 1}, extra=[("faults.json", fault_data)]), "faults")
+
+
 def test_link_in_the_source_is_kept(box):
     source = [(TEST, b"from pathlib import Path\n\ndef test_link():\n    assert Path('b').read_text() == 'a'\n"),
               ("a", b"a"), link("b", "a")]
@@ -128,7 +163,7 @@ def test_bad_members(box, data):
     {"files": ["scripts/lib/test_x.py"]}, {"files": ["scripts/tests/../../test_x.py"]},
     {"files": [TEST + "\n"]}, {"files": ["scripts/tests/demo/test_demo.py::test_home"]},
     {"commit": "a" * 39}, {"commit": "A" * 40}, {"commit": None},
-    {"version": 3}, {"version": True}, {"version": "1"}, {"version": 2, "files": [TEST]},
+    {"version": 4}, {"version": True}, {"version": "1"}, {"version": 2, "files": [TEST]},
     {"version": 1, "files": [BATS]}, {"id": "x"}, {"id": None}, {"patch_sha256": "a" * 63},
 ])
 def test_bad_job(box, job):

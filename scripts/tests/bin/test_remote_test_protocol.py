@@ -7,6 +7,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import tarfile
 from types import SimpleNamespace
 from pathlib import Path
@@ -15,6 +16,7 @@ import pytest
 
 
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "scripts/lib"))
 PROTOCOL = ROOT / "scripts/lib/remote_test/protocol.py"
 SERVE = ROOT / "scripts/lib/remote_test/serve.py"
 spec = importlib.util.spec_from_file_location("remote_test_protocol", PROTOCOL)
@@ -92,6 +94,16 @@ def test_package(tmp_path, monkeypatch):
     with tarfile.open(fileobj=io.BytesIO(gzip.decompress(bats_data)), mode="r:") as package:
         job = json.load(package.extractfile("job.json"))
         assert {**job, "id": None} == {**python_job, "id": None, "version": 2, "files": [bats]}
+    fault_path = tmp_path / "faults.json"
+    fault_path.write_text(json.dumps([{"name": "break it", "edits": [
+        {"file": "scripts/tests/bin/test_fixture.py", "old": "assert True", "new": "assert False"}], "expect": []}]))
+    fault_data, _, _, _ = protocol.build(repo, "HEAD", None, ["scripts/tests/bin/test_fixture.py"], fault_path)
+    with tarfile.open(fileobj=io.BytesIO(gzip.decompress(fault_data)), mode="r:") as package:
+        fault_job = json.load(package.extractfile("job.json"))
+        fault_bytes = package.extractfile("faults.json").read()
+        assert package.getnames() == ["job.json", "src.tar", "faults.json"]
+        assert fault_job["version"] == 3
+        assert fault_job["faults_sha256"] == hashlib.sha256(fault_bytes).hexdigest()
     entry_spec = importlib.util.spec_from_file_location("remote_test_entry_for_protocol",
                                                          ROOT / "scripts/etc/remote-test/entry.py")
     entry = importlib.util.module_from_spec(entry_spec)

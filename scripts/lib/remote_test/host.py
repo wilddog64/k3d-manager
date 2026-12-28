@@ -2,6 +2,7 @@
 import argparse
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -86,7 +87,15 @@ def switch_on(home=None):
 def image_build(home=None, docker="docker", image_dir=None):
     home = Path(home or Path.home())
     image_dir = Path(image_dir or Path(__file__).resolve().parents[2] / "etc/remote-test")
-    result = subprocess.run([docker, "build", "-q", str(image_dir)], capture_output=True, text=True, check=True)
+    source = Path(__file__).resolve().parent / "faults.py"
+    build_dir = Path(tempfile.mkdtemp(prefix="k3dm-remote-test-image-"))
+    try:
+        for name in ("Dockerfile", "entry.py"):
+            (build_dir / name).write_bytes((image_dir / name).read_bytes())
+        (build_dir / "faults.py").write_bytes(source.read_bytes())
+        result = subprocess.run([docker, "build", "-q", str(build_dir)], capture_output=True, text=True, check=True)
+    finally:
+        shutil.rmtree(str(build_dir), ignore_errors=True)
     image = result.stdout.strip()
     if not re.fullmatch(r"sha256:[0-9a-f]{64}", image):
         raise ValueError("docker returned an invalid image id")

@@ -11,6 +11,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3 python3
  && rm -rf /tmp/bats.tar.gz /tmp/bats-core-1.14.0 /tmp/yq \
  && python3 -m venv /opt/remote-test/venv && /opt/remote-test/venv/bin/pip install --no-cache-dir pytest==9.1.1 PyYAML==6.0.2
 COPY entry.py /opt/remote-test/entry.py
+COPY faults.py /opt/remote-test/faults.py
 RUN useradd --uid 10001 --no-create-home --home-dir /tmp/home --shell /usr/sbin/nologin runner \
  && chown -R root:root /opt/remote-test && chmod -R a+rX,go-w /opt/remote-test
 USER 10001:10001

@@ -1,6 +1,7 @@
 """The M4 side of the remote test runner: send a job to the M2, or run it here and say why."""
 import argparse
 import io
+import json
 import os
 import shutil
 import signal
@@ -12,7 +13,7 @@ import threading
 import time
 from pathlib import Path
 
-from remote_test import protocol
+from remote_test import faults, protocol
 
 REPO = Path(__file__).resolve().parents[3]
 COMMAND = "k3dm-remote-test-v1"
@@ -206,11 +207,13 @@ def _show(stream, data):
         pass  # Nobody reads our output any more; the job goes on.
 
 
-def find_python():
+def find_python(other_home=False):
+    """With other_home, pytest must also be found when HOME is not the person's own folder."""
+    env = {**os.environ, "HOME": os.devnull} if other_home else None
     for python in (shutil.which("python3"), os.path.expanduser("~/.pyenv/shims/python3"),
                    os.path.expanduser("~/.local/share/k3d-manager/pytest-venv/bin/python")):
         if python and os.access(python, os.X_OK):
-            if subprocess.run([python, "-m", "pytest", "--version"], check=False, stdin=subprocess.DEVNULL,
+            if subprocess.run([python, "-m", "pytest", "--version"], env=env, check=False, stdin=subprocess.DEVNULL,
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
                 return python
     raise ValueError("no python3 with pytest found; run: make install-pytest-venv")
@@ -219,12 +222,25 @@ def find_python():
 def run_here(signals, package, files):
     """Runs the job of the package in a folder of its own. True if the tests passed."""
     file_kind = protocol.kind(files)
-    python = None if file_kind == "bats" else find_python()
     bats = shutil.which("bats") if file_kind == "bats" else None
     if file_kind == "bats" and not bats:
         raise ValueError("no bats found")
     with tarfile.open(fileobj=io.BytesIO(package), mode="r:gz") as tar:
         parts = {member.name: tar.extractfile(member).read() for member in tar.getmembers()}
+    planted = json.loads(parts["job.json"])["version"] == 3
+    python = None if file_kind == "bats" else find_python(other_home=planted)
+    if planted:
+        guard = str(REPO / "scripts/tests/tripwire.sh")
+        watch = str(Path.home() / "Library/LaunchAgents")
+        def command(tree, home, tmp, names):
+            if file_kind == "bats":
+                return ["nice", "-n", "15", guard, bats, "--formatter", "tap"] + names
+            return ["nice", "-n", "15", guard, python, "-m", "pytest", "-p", "no:cacheprovider", "-q", "-rfE", "--tb=no"] + names
+        def unpack(data, target):
+            target.mkdir(parents=True, exist_ok=True)
+            subprocess.run(["tar", "-xf", "-", "-C", str(target)], input=data, check=True)
+        return faults.run(parts["src.tar"], parts.get("patch.diff"), parts["faults.json"], files, file_kind, unpack,
+                          command, signals.check, extra_env={"K3DM_TRIPWIRE_WATCH_DIR": watch})[1] == 0
     folder = tempfile.mkdtemp(prefix="k3dm-remote-test-")
     try:
         tree = os.path.join(folder, "src")
@@ -251,7 +267,7 @@ def run_here(signals, package, files):
         shutil.rmtree(folder, ignore_errors=True)
 
 
-def run_there(signals, settings, package, digest, file_kind):
+def run_there(signals, settings, package, digest, file_kind, has_faults=False):
     """Status, reason, run it here, and True if the M2 had accepted the job."""
     key = os.path.expanduser(settings["REMOTE_TEST_KEY"])
     host = settings["REMOTE_TEST_HOST"]
@@ -264,8 +280,9 @@ def run_there(signals, settings, package, digest, file_kind):
         signals, settings["REMOTE_TEST_ACCEPT_SECS"], settings["REMOTE_TEST_TIMEOUT"] + 60)
     sent = {"sha256": digest, "bytes": len(package)}
     result = protocol.decide(nonce, final, malformed, sent, code, timed_out)
-    if (file_kind == "bats" and result[:2] == ("failed", "entry_rejected") and
-            connection.output_tail.endswith(b"entry: job\n")):
+    if ((file_kind == "bats" or has_faults) and result[:2] == ("failed", "entry_rejected") and
+            (connection.output_tail.endswith(b"entry: job\n") or
+             connection.output_tail.endswith(b"entry: members\n"))):
         print("remote-test: the image on the M2 is older than this client; build it again there", file=sys.stderr)
     return result + (nonce is not None,)
 
@@ -273,14 +290,15 @@ def run_there(signals, settings, package, digest, file_kind):
 def run(arguments, signals):
     local_only = protocol.eligible(arguments.files)
     settings = protocol.settings(os.path.expanduser("~/.config/k3d-manager/remote-test.env"))
-    package, digest, commit, patch = protocol.build(REPO, arguments.ref, arguments.patch, arguments.files)
+    package, digest, commit, patch = protocol.build(REPO, arguments.ref, arguments.patch, arguments.files, arguments.faults)
     signals.check()
     where, status, reason, here = "m4", "error", "local", True
     if not arguments.local and local_only:
         reason = "local_only"
         print("remote-test: only on the M4: " + " ".join(local_only), file=sys.stderr)
     elif not arguments.local:
-        status, reason, here, accepted = run_there(signals, settings, package, digest, protocol.kind(arguments.files))
+        status, reason, here, accepted = run_there(signals, settings, package, digest,
+                                                   protocol.kind(arguments.files), bool(arguments.faults))
         where = "m2" if accepted else "m4"
         if here:
             print("remote-test: the M2 gave no result ({}), the tests run here".format(reason), file=sys.stderr)
@@ -297,6 +315,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="k3dm-remote-test", allow_abbrev=False)
     parser.add_argument("--ref", default="HEAD")
     parser.add_argument("--patch")
+    parser.add_argument("--faults")
     parser.add_argument("--local", action="store_true")
     parser.add_argument("files", nargs="*")
     arguments = parser.parse_args(argv)
