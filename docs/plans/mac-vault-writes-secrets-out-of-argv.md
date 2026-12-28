@@ -1,6 +1,6 @@
 # Mac-side Vault secret writes keep values out of process arguments (bug #2, part a)
 
-**Status:** rev 5, 2026-12-28, written by the security agent (Opus 4.8), review points worked in by Claude; reviewed twice (Neon on rev 3, Astra 6.3 on rev 4: 2 blockers, 6 major, 2 minor, all worked in); no third review by the rule of two rounds; next: the build
+**Status:** LANDED `e141fdf7`, 2026-12-28 (built by Luna, tests strengthened by Claude, verified by Opus 4.8: 22 tests, 24 of 24 faults found, 1271 neighbouring tests green); no live check needed; parts b to e of the bug are open
 **Repo / branch:** `k3d-manager`, `k3d-manager-v1.52.0`
 **Priority:** P2, security track, no release.
 **Fixes:** `docs/bugs/2026-12-23-more-mac-scripts-put-secrets-in-argv.md` — **part a of a split** (see "Decomposition" below).
