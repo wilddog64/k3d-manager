@@ -8,6 +8,8 @@
 
 Read `docs/plans/mac-vault-writes-secrets-out-of-argv.md` and the files of its table. Another agent wrote it. It changes how passwords are written to Vault during a deploy, so a mistake shows as a wrong or missing password.
 
+This is the second and last review round; the first reviewer found faults in rev 3 that rev 4 repairs. So look first at the repairs themselves: the file for the JSON, `--no-exit`, the tracing that each caller switches off and on again, the prefix of the names, the two deletions in `ldap.sh`.
+
 Answer these questions, each with file and line:
 
 1. **Same content:** does the new way store the same keys and values as today at each of the four places, for an empty value, a line break at the end, a quote, `=`, `%`, a backslash and a letter that is not ASCII? What does `vault kv put <path> -` do with a JSON object whose value is an empty string?
@@ -24,6 +26,7 @@ Report only what you can show. At most 12 findings, the most serious first, each
 - `docs/plans/mac-vault-writes-secrets-out-of-argv.md`
 - `scripts/plugins/vault.sh`
 - `scripts/lib/secret_backends/vault.sh`
+- `scripts/lib/secret_backend.sh`
 - `scripts/plugins/ldap.sh`
 - `scripts/lib/dirservices/activedirectory.sh`
 - `scripts/lib/secret_argv.py`
