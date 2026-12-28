@@ -155,9 +155,13 @@ class _Reader:
             return True
         try:
             event = json.loads(raw)
+            hit = contains_key(json.dumps(event, ensure_ascii=False), self.key)
         except (ValueError, RecursionError):
             stop = self.parser.broken()
         else:
+            if hit:  # written with \u escapes, so the raw line did not show it
+                self.reason = "key-found"
+                return True
             stop = self.parser.feed(event)
             if isinstance(event, dict):
                 self.events.append(event)
@@ -194,12 +198,7 @@ def run_child(program: str, cwd: str, home: str, prompt: bytes, limit: float, ke
                     reader.reason = "time-limit"
                 elif stop():
                     reader.reason = "stopped"
-                elif not open_stdout:
-                    returncode = proc.poll()
-                    if returncode is not None:
-                        break
-                    time.sleep(min(0.02, left))
-                elif selector.select(min(0.1, left)):
+                elif open_stdout and selector.select(min(0.1, left) if returncode is None else 0):
                     chunk = os.read(proc.stdout.fileno(), 65536)
                     if chunk:
                         reader.take(chunk)
@@ -207,11 +206,13 @@ def run_child(program: str, cwd: str, home: str, prompt: bytes, limit: float, ke
                         reader.finish()
                         selector.unregister(proc.stdout)
                         open_stdout = False
+                elif returncode is not None:  # ended, and nothing is left to read
+                    reader.finish()
+                    break
                 else:
                     returncode = proc.poll()
-                    if returncode is not None:
-                        reader.finish()
-                        break
+                    if returncode is None and not open_stdout:
+                        time.sleep(min(0.02, left))
     finally:
         _end_group(proc)
         for thread in threads:

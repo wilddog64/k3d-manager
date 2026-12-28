@@ -144,6 +144,15 @@ def test_c2_a_key_in_the_output_gives_nothing_back(child, way):
     assert child(review(), before="sys.stderr.write('harmless')").stderr == "harmless"
 
 
+def test_c2_a_key_with_escaped_letters_is_found_too(child):
+    escaped = "".join(f"\\u{ord(letter):04x}" for letter in KEY)
+    line = '{"type": "system", "x": "' + escaped + '"}\n'
+    assert KEY not in line and json.loads(line)["x"] == KEY
+    (child.folder / "extra").write_text(line)
+    outcome = child(review()[:2], after="sys.stdout.write(open('extra').read())")
+    assert (outcome.code, outcome.answer, outcome.events) == ("key-found", "", ())
+
+
 # C3
 def test_c3_each_file_name_is_one_json_string_on_one_line():
     names = ["normal.py", "line\nbreak.py", "@/etc/hosts", "資料.md", "sep\u2028arator", 'quote".py']
@@ -322,6 +331,25 @@ def test_c9_stop_ends_the_child_and_a_quick_child_ends_by_itself(child):
     outcome = child(review()[:2], after="time.sleep(60)", stop=lambda: asked.append(1) or len(asked) > 3)
     assert outcome.code == "stopped" and child.took < 4
     assert child(review()).code == "complete" and child.took < 4
+
+
+def test_c9_the_last_line_counts_when_the_child_ends_between_two_looks(child, monkeypatch):
+    """The quiet moment is over, and before the next look the child writes its result and ends."""
+    real, late = call.selectors.DefaultSelector.select, []
+
+    def select(self, timeout=None):
+        found = real(self, timeout)
+        if not found and not late:
+            (child.folder / "go").touch()
+            time.sleep(1)
+            late.append(1)
+        return found
+
+    monkeypatch.setattr(call.selectors.DefaultSelector, "select", select)
+    (child.folder / "last").write_text(json.dumps(review()[3]) + "\n")
+    outcome = child(review()[:3], after="while not os.path.exists('go'): time.sleep(.01)\n"
+                                        "sys.stdout.write(open('last').read())")
+    assert late and outcome.code == "complete"
 
 
 def test_c9_a_child_that_cannot_run_is_an_error(tmp_path, new_home, child):
