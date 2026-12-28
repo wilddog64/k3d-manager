@@ -17,6 +17,8 @@ Answer these questions, each with file and line:
 5. **Tests:** which `must_not` could stay green with the fault still in the code? Can the tests run on Linux in CI?
 6. **Files table:** does a change of the spec need a file that is not in the table?
 
+This is rev 4. An earlier version had nine findings: `restore` stopped by `set -e`, `exit 1` in the trap, the guard, two test files, the Slack part, the flags of jq, the tests, Linux. Check that they are solved, and look with fresh eyes at the three phases of the trap: walk through each script for a good run, for a failure at each step, and for a failure after the rotation is complete, and say for each what is in Vault at the end.
+
 Report only what you can show. At most 12 findings, the most serious first, each: `BLOCKER`, `MAJOR` or `MINOR`, file:line, what goes wrong, the smallest repair. Last line exactly one of: `VERDICT: READY`, `VERDICT: READY WITH FIXES`, `VERDICT: NOT READY`.
 
 ## Files
