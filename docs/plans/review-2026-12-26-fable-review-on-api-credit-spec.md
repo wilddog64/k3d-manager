@@ -10,7 +10,7 @@
 
 | File | Change |
 |---|---|
-| `docs/plans/fable-review-on-api-credit.md` (under review); `bin/k3dm-dispatch-stall-diagnose`; `scripts/tests/fixtures/claude-print/README.md`; `scripts/etc/machine/secrets.worker.list`; `scripts/etc/machine/not-installed.list`; `bin/k3dm-hub-deploy`; `scripts/tests/bin/hub_deploy.bats`; `scripts/etc/launchd/com.k3d-manager.hub-data-export.plist.tmpl`; `Makefile`; `docs/howto/makefile.md` | read only |
+| `docs/plans/v1.52.0-fable-review-on-api-credit.md` (under review); `bin/k3dm-dispatch-stall-diagnose`; `scripts/tests/fixtures/claude-print/README.md`; `scripts/etc/machine/secrets.worker.list`; `scripts/etc/machine/not-installed.list`; `bin/k3dm-hub-deploy`; `scripts/tests/bin/hub_deploy.bats`; `scripts/etc/launchd/com.k3d-manager.hub-data-export.plist.tmpl`; `Makefile`; `docs/howto/makefile.md` | read only |
 
 ## Questions
 

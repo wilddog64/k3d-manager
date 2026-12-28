@@ -10,7 +10,7 @@
    owner: Claude, by 2026-12-29.
 2. **Open live checks of v1.51.2:** GK-E2 second half (agy answers with the order turned round; needs a change of the webhook's settings on the hub = operator's yes) and HT-E2 (one real Hermes text by day). Docs: `docs/plans/v1.51.2-alert-analysis-gemini-key.md`, `docs/plans/v1.51.2-batch-6b-hermes-texts.md`. owner: Claude, by 2027-01-03.
 3. **Private projects and security:** private note. owner: Claude, by 2026-12-31.
-4. **Sunday 12-27:** contract work in the morning, groom in the afternoon, live check 17:00. owner: Claude with the operator.
+4. **Groom of 2026-12-27 is done** (`docs/grooming/2026-12-27.md`). Order: review service on the API credit (first plan of v1.52.0, credit ends 2027-01-05), rest of v1.52.0 with nine P2 bugs, zero-trust E, isolated worker copy, catalog role. Six security P2 bugs: Opus 4.8 writes the specs. Open: the operator looks at the list of 63 P3 bugs to close; Neon classifies 19 bugs. owner: Claude, by 2027-01-03.
 5. **Zero-trust specs E, C, D:** Claude writes E alone, Opus 4.8 reviews, nothing goes live without a yes. owner: Claude, E by 2026-12-28.
 
 **Set aside until the 2026-12-27 groom**
@@ -20,7 +20,7 @@
 8. **Tax engine:** waits for two answers of the operator, then review. owner: operator, by 2027-01-04.
 
 - **Operator, own items (state not checked today):** `zshdotfiles` #26, #27; OrbStack update on the m5 (`DRY_RUN=1 make orbstack-upgrade` first, not close to Sun 17:00); kgi-vm key and its block test. by 2026-12-31.
-- **Dispatches:** `cve-d2-luna` landed (`b59f6ea9`, 2026-12-27); Neon on part D: READY WITH FIXES, repairs D4 landed (`0d7849df`), part D waits for the operator's deploy; `m2-bats-luna` (C1) landed (`86376cc0`), live check RC-E2 after the operator updates the M2; `m2-faults-luna` (C2) landed (`dc4f8877`), live checks RC-E2 and RC-E4 after one update of the M2 by the operator.
+- **Dispatches:** `cve-d2-luna` landed (`b59f6ea9`, 2026-12-27); Neon on part D: READY WITH FIXES, repairs D4 landed (`0d7849df`), part D waits for the operator's deploy; `m2-bats-luna` (C1) landed (`86376cc0`), live check RC-E2 after the operator updates the M2; `m2-faults-luna` (C2) landed (`dc4f8877`), live checks RC-E2 and RC-E4 passed on the M2 2026-12-27; SL-E2 (sleep) waits for the operator.
 - **Running outside the repo:** the passkey probe page on the M4 (private note). Board waiter: `~/.local/share/agent-board/board-wait --for k3dm` in the background; start it again after `/clear`.
 - **Test alerts on the hub:** need the operator's yes each time, an explicit `--start`, and a life of 10 minutes: this route waits 5 minutes before the first message (`docs/assets/2026-12-27-alert-analysis-live-gk-e2.txt`).
 - **Tools:** `~/.cache/k3dm-session-tools`: `bt.sh <5|3> <out> <filter|-> files…`, `land.sh <slug> <msgfile> <test cmd>`, `w.sh <slug>` (wait for a run), `c3.msg` (commit footer), `trap.py`.

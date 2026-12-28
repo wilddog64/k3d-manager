@@ -1,11 +1,11 @@
-# v1.52.0 — Selective memory-bank indexing for project-context RAG
+# Selective memory-bank indexing for project-context RAG
 
 **Filed:** 2026-10-15
 **Requested-by:** operator 2026-10-15, “can you open an enhancement spec in the appropriated future release”
 **Approval:** explicit 2026-10-15 to author this spec; implementation not yet authorized
 **Implementation:** not-started
-**Status:** PROPOSED — specification only
-**Milestone:** v1.52.0 candidate, plan 4 of 5
+**Status:** PROPOSED — specification only; moved from v1.52.0 to the ordered backlog, position 1 (operator, groom 2026-12-27: "yes"), room for the review service
+**Milestone:** ordered backlog
 **Branch:** authored on current `k3d-manager-v1.43.2`; implementation on future `k3d-manager-v1.52.0` after predecessor releases
 **Related:** `v1.55.0-vectordb-index-provenance-dashboard.md`; `v1.52.0-gemini-embedding-usage-quota-visibility.md`
 

@@ -2,10 +2,12 @@
 
 **Status:** OPEN — captured 2026-12-21 (operator's Slack screenshots)
 **Priority:** P2 (proposed: Slack buttons can stop for hours; `make restart-webhook` is the workaround; it recovered)
+**Branch:** `k3d-manager-v1.52.0`
+**Triage:** carry → v1.52.0 — operator, groom 2026-12-27 ("yes" to "into v1.52.0, grouped by file")
 **Introduced by:** unknown
 **Should have been caught by:** unknown
 **Introducing change reviewed:** unknown
-**Waiting on:** investigation — since 2026-12-21
+**Waiting on:** spec — since 2026-12-27
 **Prior art:** `docs/bugs/2026-10-26-webhook-unresponsive-minimal-diagnosis-recovery.md` (closed, cause never found) — read; similarity search not run (Keychain locked)
 
 ## What happened

@@ -2,10 +2,12 @@
 
 **Status:** OPEN — captured 2026-12-20 (Claude), not triaged
 **Priority:** P2 (proposed: every roadmap push on m4 takes 11 minutes and fails when m4 is busy; workaround: push roadmap changes when m4 is quiet)
+**Branch:** `k3d-manager-v1.52.0`
+**Triage:** carry → v1.52.0 — operator, groom 2026-12-27 ("yes" to "into v1.52.0, grouped by file")
 **Introduced by:** 0c27b830 (2026-11-23, the roadmap line check in `web_console_sshd.bats`)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-20
+**Waiting on:** spec — since 2026-12-27
 **Prior art:** docs/bugs/2026-12-14-fast-gate-runs-unrelated-heavy-suites-on-docs-only-pushes.md (by name; the similarity search was unavailable, Keychain locked) — its fix works: only suites that name the full path run. Here one test does name it. Related: docs/bugs/2026-11-24-fast-gate-sshd-suite-exceeds-900s-under-load.md
 
 ## Symptom

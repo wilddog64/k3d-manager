@@ -1,8 +1,10 @@
 # AWS sandbox keys and cluster credentials are plain files that every program of the user can read
 
 **Status:** OPEN — 2026-12-24, captured from the `security-checks` host check on m4 (reported by the security-checks session)
-**Waiting on:** operator decision — since 2026-12-24
+**Waiting on:** spec — since 2026-12-27
 **Priority:** P2 (proposed; security, never below P2)
+**Branch:** none, security track
+**Triage:** security track, no release — operator, groom 2026-12-27 ("yes, and we can pass security to 4.8"): the security agent (Opus 4.8) writes the fix spec
 **Introduced by:** pre-existing
 **Should have been caught by:** none
 **Introducing change reviewed:** unknown

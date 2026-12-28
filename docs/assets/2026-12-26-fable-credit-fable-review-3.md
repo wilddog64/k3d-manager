@@ -1,4 +1,4 @@
-# Blind review, last look: `docs/plans/fable-review-on-api-credit.md` (rev 6, commit 66d53cf2)
+# Blind review, last look: `docs/plans/v1.52.0-fable-review-on-api-credit.md` (rev 6, commit 66d53cf2)
 
 Read only, in `/Users/cliang/.local/share/k3d-manager/checkouts/v1.52.0`. I did not run `claude`, read the Keychain or use the network, and I did not open the second-round review files in `docs/assets/`. "Plan:N" is a line of the rev 6 plan. "Fixtures" is `scripts/tests/fixtures/claude-print/`. I read the diff `a9de6eaf..66d53cf2`, the whole plan, and parsed the three new captures line by line.
 

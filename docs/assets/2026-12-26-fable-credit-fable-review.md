@@ -1,4 +1,4 @@
-# Blind review: `docs/plans/fable-review-on-api-credit.md` (rev 3, commit 220bd9ec)
+# Blind review: `docs/plans/v1.52.0-fable-review-on-api-credit.md` (rev 3, commit 220bd9ec)
 
 Read only. I did not run `claude`, read the Keychain or use the network. "Plan:N" is a line of the plan. I ran two read-only checks: `git diff` in the checkout, and `ls` of the installed `claude` link.
 

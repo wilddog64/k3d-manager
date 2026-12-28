@@ -2,11 +2,13 @@
 
 **Status:** OPEN
 **Priority:** P2
+**Branch:** `k3d-manager-v1.52.0`
+**Triage:** carry → v1.52.0 — operator, groom 2026-12-27 ("yes" to "into v1.52.0, grouped by file")
 **Severity:** Medium
 **Introduced by:** d0c247dc
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** spec — since 2026-12-24
+**Waiting on:** spec — since 2026-12-27
 **Prior art:** `docs/bugs/2026-10-12-orbstack-update-is-invisible-to-monitoring.md` — added this alert; the guarded command came later (v1.43.9), and the text was not changed. `make find-similar-docs` could not run (the Keychain is locked on the m4).
 
 ## Symptom

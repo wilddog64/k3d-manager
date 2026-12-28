@@ -1,4 +1,4 @@
-# Blind review, second look: `docs/plans/fable-review-on-api-credit.md` (rev 5, commit a9de6eaf)
+# Blind review, second look: `docs/plans/v1.52.0-fable-review-on-api-credit.md` (rev 5, commit a9de6eaf)
 
 Read only, in `/Users/cliang/.local/share/k3d-manager/checkouts/v1.52.0`. I did not run `claude`, read the Keychain or use the network. "Plan:N" is a line of the plan. "Fixtures" is `scripts/tests/fixtures/claude-print/`. I parsed the three 2.1.358 captures line by line; other checks were `grep`, `sed` and `git ls-tree`.
 

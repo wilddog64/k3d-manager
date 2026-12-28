@@ -2,10 +2,12 @@
 
 **Status:** OPEN — captured 2026-12-23, not triaged
 **Priority:** P2 (proposed; security, so not parked below P2)
+**Branch:** none, security track
+**Triage:** security track, no release — operator, groom 2026-12-27 ("yes, and we can pass security to 4.8"): the security agent (Opus 4.8) writes the fix spec
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-23
+**Waiting on:** spec — since 2026-12-27
 **Prior art:** `docs/bugs/2026-12-13-vault-seed-puts-secret-values-in-argv.md` — same class; batches 2a to 2c repair its sites, and these are in no batch
 
 ## What happens (from the code, 2026-12-23; not seen live)

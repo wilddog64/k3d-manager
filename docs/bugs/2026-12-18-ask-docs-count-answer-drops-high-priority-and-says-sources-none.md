@@ -3,12 +3,12 @@
 **Status:** OPEN — captured; triaged 2026-12-20 (carry → v1.52.0)
 **Priority:** P2 (Neon classified P2 on 2026-12-20, higher than the P3 proposed; the higher stands until the operator decides)
 **Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — differs from P3: "Silently returns wrong bug counts for common English and Chinese phrasings; exact priority wording works around it."
-**Triage:** carry → v1.51.1 — Neon classified P2 and the higher priority stands until the operator decides (groom 2026-12-20, debt release) (was v1.52.0; bug batches go in a patch release, operator, 2026-12-23)
+**Triage:** carry → v1.52.0 — operator, groom 2026-12-27 ("yes" to "into v1.52.0, grouped by file") (was: carry → v1.51.1)
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-18
-**Branch:** `k3d-manager-v1.51.1`
+**Waiting on:** spec — since 2026-12-27
+**Branch:** `k3d-manager-v1.52.0`
 **Detected by:** operator (Slack, 2026-12-18 about 19:35 PST)
 **Prior art:** `docs/bugs/2026-10-27-ask-docs-priority-count-requires-bugs-word.md` — read, same matcher, other wording; `docs/bugs/2026-10-30-ask-docs-bug-count-does-not-link-fixed-docs.md` — read, quotes the same "Sources: none" line and left it. Identifier pass on `Sources: none`; similarity search not run (Keychain locked in this shell)
 

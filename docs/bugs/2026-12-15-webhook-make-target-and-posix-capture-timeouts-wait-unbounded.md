@@ -3,12 +3,12 @@
 **Status:** OPEN — captured; triaged 2026-12-20 (carry → v1.52.0)
 **Priority:** P2 (Neon classified P2 on 2026-12-20, higher than the P3 proposed; the higher stands until the operator decides)
 **Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — differs from P3: "Unbounded wait after timeout can hang webhook job threads and leak child processes; workaround is restart."
-**Triage:** carry → v1.51.1 — Neon classified P2 and the higher priority stands until the operator decides (groom 2026-12-20, debt release) (was v1.52.0; bug batches go in a patch release, operator, 2026-12-23)
-**Branch:** `k3d-manager-v1.51.1`
+**Triage:** carry → v1.52.0 — operator, groom 2026-12-27 ("yes" to "into v1.52.0, grouped by file") (was: carry → v1.51.1)
+**Branch:** `k3d-manager-v1.52.0`
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-15
+**Waiting on:** spec — since 2026-12-27
 **Prior art:** `docs/bugs/2026-12-07-webhook-spawn-timeout-sigterm-then-unbounded-wait.md` (identifier pass) — same pattern in `proc.py`, fixed there; these two copies are left out of that fix on purpose. `docs/bugs/2026-10-03-sandbox-up-hangs-on-unresponsive-server-node.md` (identifier pass on `waitpid`) — read, different root cause (no deadline at all). Similarity pass not run.
 
 ## What happened
