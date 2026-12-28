@@ -193,6 +193,23 @@ a value pin, a single-file fix) goes to Neon only. Diff review after the verifie
 only for a high-risk land call. Carbon (`gemini-4-carbon-medium`) is an optional extra blind reviewer for medium/high risk (operator, 2026-12-01). On a spec Claude wrote, Claude rejects a reviewer finding only when the code
 shows it is wrong. Each dual review is logged as a trial pair in `docs/reviews/reviewer-trial-fable-vs-argon.md`.
 
+<a id="review-balance"></a>
+### Review balance
+
+Operator, 2026-12-28: "my goal is to have cross checking to help us in a better spot. there need a some balance for this; otherwise, we can't
+do anything"; then "yes" to the rule below. Where it differs from the reviewer lines above, this one holds.
+
+| Kind of work | Reviewers |
+|---|---|
+| Small change under the standing approval | none; the tests are enough |
+| Normal change | one (public repository: Neon; private repository: Astra 6.3) |
+| Security, money, logins, live systems | two from different companies: Astra 6.3 and Fable, each blind to the other |
+
+- At most two review rounds for each plan, then it is built; small open points are repaired during the build. Only a serious problem (a
+  confirmed blocker) stops it.
+- A reviewer without quota or budget does not stop the work: the other one goes first.
+- Private content never goes to Neon, and no reviewer ever gets a password, key or token.
+
 <a id="waiting-on-line"></a>
 ### Waiting on line
 
