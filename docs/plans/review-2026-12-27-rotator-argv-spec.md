@@ -18,3 +18,12 @@ Answer these questions, each with file and line:
 6. **Files table:** does a change of the spec need a file that is not in the table?
 
 Report only what you can show. At most 12 findings, the most serious first, each: `BLOCKER`, `MAJOR` or `MINOR`, file:line, what goes wrong, the smallest repair. Last line exactly one of: `VERDICT: READY`, `VERDICT: READY WITH FIXES`, `VERDICT: NOT READY`.
+
+## Files
+
+- `docs/plans/in-pod-rotators-secrets-out-of-argv.md`
+- `scripts/etc/argocd/platform-ops/grafana-credential-rotator.yaml`
+- `scripts/etc/argocd/platform-ops/keycloak-credential-rotator.yaml`
+- `scripts/etc/argocd/platform-ops/argocd-credential-rotator.yaml`
+- `scripts/etc/argocd/platform-ops/notify.sh`
+- `scripts/lib/secret_argv.py`
