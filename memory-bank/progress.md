@@ -577,3 +577,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 
 - 2026-12-28: v1.52.0: bug-count plan split; part A specified (every word understood), review next.
 - 2026-12-28: bug-count part A: Neon NOT READY on rev 1 (9 points), all in rev 2; Luna builds (`bug-count-a-luna`).
+- 2026-12-28: Gemini usage: build page written (`v1.52.0-gemini-embedding-usage-quota-visibility-a.md`), Neon review next.
