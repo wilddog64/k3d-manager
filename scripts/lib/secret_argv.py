@@ -51,6 +51,7 @@ RULES = {
         rf"|--from-literal[= ]+{_SECRET_ARG}"
     ),
     "vault-put": _after(r"\bvault\s+(?:kv\s+(?:put|patch)|write|login)\b") + rf"(?<![<\s])\s+{_SECRET_ARG}",
+    "vault-heredoc": r"<<-?\s*[\\\"']*\w+[\\\"']*\s*\|[^|]*?\bvault\s+(?:kv\s+(?:put|patch)|write)\b",
     "jq-arg": rf"--arg(?:json)?\s+(?:[\"']?{_NAME}[\"']?\s+{_WORD}\$|[\w\"'-]+\s+{_SECRET_ARG})",
     "slack-url": r"(?:curl\b(?:(?!curl\b).)*?\"\$\{?slack_url\}?\"|grep\b(?:(?!grep\b).)*?\"\$\{?slack_url\}?\")",
     "pagerduty-payload": r"\s-d[ =]+\"\$\{?_PD_PAYLOAD\}?\"",

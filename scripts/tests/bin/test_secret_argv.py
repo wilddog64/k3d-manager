@@ -42,6 +42,10 @@ FORMS = {
     "vault-put": [
         'vault kv put secret/x password="$password"', "vault write auth/x a=b token=$(TOKEN)", 'vault login "$root_token"',
     ],
+    "vault-heredoc": [
+        "cat <<'EOF' | vault kv put %s -", "cat <<'EOF' | vault kv patch %s -",
+        "cat <<'EOF_LDIF' | vault write %s config=-", "cat <<BODY | vault kv put %s -", 'cat <<-"X" | VAULT_TOKEN=y vault kv put %s -',
+    ],
     "jq-arg": [
         'jq -n --arg p "$password" x', 'jq --argjson t "$token" x', 'jq --arg p "$old_bcrypt" x', 'jq --arg p "$new_bcrypt" x',
         'jq -n --arg password "$value" x', 'jq --argjson token "$value" x', 'jq -nc --arg admin_password "$old_admin" x',
@@ -110,7 +114,7 @@ def check(root, *args):
 
 
 def test_each_rule_finds_its_form():
-    assert set(FORMS) == set(secret_argv.RULES) and len(FORMS) == 16  # agent-audit: allow assert-removed two new rules, 14 became 16
+    assert set(FORMS) == set(secret_argv.RULES) and len(FORMS) == 17  # agent-audit: allow assert-removed one new rule, 16 became 17
     for rule, lines in FORMS.items():
         for line in lines:
             assert rule in rules_of(line), (rule, line)
@@ -175,6 +179,15 @@ def test_joined_lines_are_one_command():
     assert [(f.line, f.rule) for f in found] == [(2, "curl-header")]
     found = secret_argv.scan_text("x.sh", "# example \\\ncurl -u $password u\n")
     assert [(f.line, f.rule) for f in found] == [(2, "curl-user")]
+
+
+def test_original_ldap_heredoc_builders_are_found():
+    builders = (
+        "printf -v script \"cat <<'EOF' | vault kv put %s -\\n%s\\nEOF\" \\",
+        "printf -v script \"cat <<'EOF_LDIF' | vault kv put %s %s=-\\n%s\\nEOF_LDIF\"",
+    )
+    for builder in builders:
+        assert "vault-heredoc" in rules_of(builder), builder
 
 
 def test_long_lines_are_fast():

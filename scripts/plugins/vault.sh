@@ -241,6 +241,29 @@ function _vault_exec_stream() {
    fi
 }
 
+# Write KV values through stdin without placing them in a child process argv or environment.
+function _vault_kv_put_stream() (
+   ns="$1" release="$2" path="$3"
+   shift 3
+   set +x
+   umask 077
+   work="$(mktemp -d)" || exit 1
+   [[ -n "$work" && -d "$work" ]] || exit 1
+   trap 'rm -rf -- "$work"' EXIT
+   args=() filter="" i=0
+   while (( $# )); do
+      [[ $# -ge 2 ]] || exit 1
+      printf '%s' "$2" >"$work/v$i" || exit 1
+      args+=(--arg "k$i" "$1" --rawfile "v$i" "$work/v$i")
+      filter+="${filter:+,}(\$k$i):\$v$i"
+      i=$((i + 1))
+      shift 2
+   done
+   (( i )) || exit 1
+   jq -nc "${args[@]}" "{$filter}" >"$work/payload.json" || exit $?
+   _vault_exec_stream --no-exit --stdin "$ns" "$release" -- vault kv put "$path" - <"$work/payload.json"
+)
+
 function _vault_exec() {
   local kflags=()
   while [[ "${1:-}" == "--no-exit" ]]  || \

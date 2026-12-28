@@ -61,7 +61,7 @@ function dirservice_create_credentials() {
       _err "[directory-service] provider '$provider' does not implement ${func}"
    fi
 
-   "$func" "$@"
+   _no_trace "$func" "$@"
 }
 
 # Generate JCasC securityRealm configuration
