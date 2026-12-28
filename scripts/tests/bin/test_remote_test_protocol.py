@@ -27,10 +27,11 @@ serve_spec.loader.exec_module(serve)
 
 def test_eligible(tmp_path):
     good = "scripts/tests/bin/test_good.py"
+    bats = "scripts/tests/bin/good.bats"
     assert protocol.eligible([good]) == []
     assert protocol.eligible([good], local_only=True) == [good]
     assert protocol.eligible([good], local_only_path=ROOT / "scripts/etc/remote-test/local-only.list") == []
-    for bad in ("scripts/tests/a/test_x.sh", "scripts/tests/a/test_x.bats", "scripts/tests/../test_x.py", "/scripts/tests/a/test_x.py",
+    for bad in ("scripts/tests/a/test_x.sh", "scripts/tests/../test_x.py", "/scripts/tests/a/test_x.py",
                 "scripts/tests/a/test_x.py\n", "scripts/tests/test_x.py::case"):
         with pytest.raises(ValueError):
             protocol.eligible([bad])
@@ -40,6 +41,18 @@ def test_eligible(tmp_path):
     local = tmp_path / "local-only.list"
     local.write_text("# comment\n" + good + "\n")
     assert protocol.eligible([good], local_only_path=local) == [good]
+    remote = tmp_path / "bats-remote.list"
+    remote.write_text(bats + "\n")
+    assert protocol.kind([good]) == "python" and protocol.kind([bats]) == "bats"
+    assert protocol.eligible([bats], bats_remote_path=remote) == []
+    other = "scripts/tests/bin/other.bats"
+    assert protocol.eligible([other], bats_remote_path=remote) == [other]
+    assert protocol.eligible([bats]) == [bats]
+    assert protocol.eligible([bats], bats_remote_path=tmp_path / "missing") == [bats]
+    for bad_files in ([good, bats], ["scripts/tests/../x.bats"], ["/scripts/tests/a.bats"],
+                      ["scripts/tests/x.bats\n"], ["scripts/tests/x.sh"], [good] * 51):
+        with pytest.raises(ValueError):
+            protocol.eligible(bad_files)
 
 
 def test_package(tmp_path, monkeypatch):
@@ -69,6 +82,16 @@ def test_package(tmp_path, monkeypatch):
         with tarfile.open(fileobj=package.extractfile("src.tar"), mode="r:") as src:
             assert "scripts/tests/bin/test_fixture.py" in src.getnames()
         assert package.extractfile("patch.diff").read() == patch.read_bytes()
+    bats = "scripts/tests/bin/test_fixture.bats"
+    python_data, _, commit, _ = protocol.build(repo, "HEAD", None, ["scripts/tests/bin/test_fixture.py"])
+    with tarfile.open(fileobj=io.BytesIO(gzip.decompress(python_data)), mode="r:") as package:
+        python_job = json.load(package.extractfile("job.json"))
+        assert list(python_job) == ["version", "id", "commit", "patch_sha256", "files"]
+        assert python_job["version"] == 1 and python_job["commit"] == commit
+    bats_data, _, _, _ = protocol.build(repo, "HEAD", None, [bats])
+    with tarfile.open(fileobj=io.BytesIO(gzip.decompress(bats_data)), mode="r:") as package:
+        job = json.load(package.extractfile("job.json"))
+        assert {**job, "id": None} == {**python_job, "id": None, "version": 2, "files": [bats]}
     entry_spec = importlib.util.spec_from_file_location("remote_test_entry_for_protocol",
                                                          ROOT / "scripts/etc/remote-test/entry.py")
     entry = importlib.util.module_from_spec(entry_spec)
@@ -160,6 +183,26 @@ def test_the_client_knows_each_refusal_of_the_server():
     text = SERVE.read_text()
     refusals = text[text.index("def _refusals("):text.index("def _lock(")]
     assert set(re.findall(r'return "([a-z0-9_]+)"', refusals)) | {"busy"} == protocol.REASONS["refused"]
+
+
+def test_bats_remote_list_matches_the_captured_set():
+    listed = (ROOT / "scripts/etc/remote-test/bats-remote.list").read_text().splitlines()
+    assert listed == sorted(set(listed))
+    assert all(protocol.BATS_RE.fullmatch(path) for path in listed)
+    assert (ROOT / "scripts/etc/remote-test/bats-remote.list").read_bytes() == \
+        (ROOT / "docs/assets/2026-12-27-bats-remote.list").read_bytes()
+
+
+def test_remote_image_has_only_the_named_tools_and_checked_pins():
+    dockerfile = (ROOT / "scripts/etc/remote-test/Dockerfile").read_text()
+    assert "USER 10001:10001" in dockerfile and "ENTRYPOINT" in dockerfile
+    assert "ubuntu:24.04@sha256:" in dockerfile
+    assert dockerfile.count("sha256sum -c -") == 2
+    for forbidden in ("kubectl", "helm", "docker", "openssh", "nodejs"):
+        assert forbidden not in dockerfile
+    for required in ("shellcheck", "ripgrep", "gettext-base", "openssl", "curl", "zsh", "procps", "file",
+                     "v1.14.0.tar.gz", "v4.55.1/yq_linux_arm64"):
+        assert required in dockerfile
 
 
 def test_decide():

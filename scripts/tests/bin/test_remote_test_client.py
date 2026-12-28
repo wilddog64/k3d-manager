@@ -17,6 +17,8 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
 TEST = "scripts/tests/bin/test_sample.py"
+BATS = "scripts/tests/bin/sample.bats"
+OTHER_BATS = "scripts/tests/bin/other.bats"
 NONCE = "a" * 32
 IMAGE = "sha256:" + "c" * 64
 ACCEPTED = ["err", "K3DM-REMOTE-TEST accepted nonce=" + NONCE + "\n"]
@@ -76,6 +78,13 @@ def test_sample():
     assert os.environ.get("LOCAL_FAIL") is None
 '''
 
+FAKE_BATS = '''#!/bin/sh
+printf '%s\\n' "$*" > "$BATS_RUN"
+[ -z "$BATS_OUTPUT" ] || printf '%s\\n' "$BATS_OUTPUT"
+[ -z "$BATS_SLEEP" ] || { echo $$ > "$BATS_SLEEP.new"; mv "$BATS_SLEEP.new" "$BATS_SLEEP"; sleep 60; }
+exit "${BATS_RC:-0}"
+'''
+
 # Shorter times than the settings allow; nothing else differs from bin/k3dm-remote-test.
 DRIVER = '''import sys
 sys.path.insert(0, sys.argv.pop(1))
@@ -126,9 +135,13 @@ class World:
             shutil.copy(ROOT / name, self.repo / name)
         (self.repo / "scripts/etc/remote-test").mkdir(parents=True)
         (self.repo / "scripts/etc/remote-test/local-only.list").write_text("scripts/tests/bin/test_only_here.py\n")
+        (self.repo / "scripts/etc/remote-test/bats-remote.list").write_text(BATS + "\n")
         for name in (TEST, "scripts/tests/bin/test_only_here.py"):
             (self.repo / name).parent.mkdir(parents=True, exist_ok=True)
             (self.repo / name).write_text(SAMPLE)
+        for name in (BATS, OTHER_BATS):
+            (self.repo / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.repo / name).write_text("@test 'sample' { true; }\n")
         # The committed tree brings its own guard; the invoking checkout has the real one.
         guard = self.repo / "scripts/tests/tripwire.sh"
         real = guard.read_text()
@@ -143,12 +156,14 @@ class World:
         python = self.bin / "python3"
         python.write_text('#!/bin/sh\n[ -z "$SLOW_PYTHON" ] || {{ touch "$SLOW_PYTHON"; sleep 1; exit 1; }}\n'
                           'exec "{}" "$@"\n'.format(sys.executable))
-        for tool in (ssh, python):
+        bats = self.bin / "bats"
+        bats.write_text(FAKE_BATS)
+        for tool in (ssh, python, bats):
             tool.chmod(0o755)
         self.env = {key: value for key, value in os.environ.items()
                     if key != "K3DM_LAND" and not key.startswith(("GIT_", "PYTEST_", "MAKE", "MFLAGS"))}
         self.env.update(HOME=str(self.home), TMPDIR=str(self.tmp), PATH="{}:{}".format(self.bin, os.environ["PATH"]),
-                        PYTHONUSERBASE=site.getuserbase(), LOCAL_RUNS=str(self.runs))
+                        PYTHONUSERBASE=site.getuserbase(), LOCAL_RUNS=str(self.runs), BATS_RUN=str(base / "bats-run"))
         # Long: on a busy machine the stand-in starts slowly. Only a test about silence makes it short.
         self.settings(REMOTE_TEST_ACCEPT_SECS=30)
         self.plan([])
@@ -219,6 +234,95 @@ def test_remote_pass(world):
         assert json.load(tar.extractfile("job.json"))["files"] == [TEST]
         archive = subprocess.run(["git", "-C", str(world.repo), "archive", world.commit], check=True, capture_output=True)
         assert tar.extractfile("src.tar").read() == archive.stdout
+    assert not world.local_runs()
+
+
+def test_bats_list_routes_only_proven_files_to_m2(world):
+    world.plan([ACCEPTED, ["read", None], ["out", "1..1\nok 1 sample\n"], final(), ["exit", 0]])
+    result = world.run("--", BATS)
+    assert result.returncode == 0 and summary(result) == ("m2", "passed", "ok")
+    with tarfile.open(world.bin / "package", "r:gz") as tar:
+        job = json.load(tar.extractfile("job.json"))
+        assert job["version"] == 2 and job["files"] == [BATS]
+    world.reset()
+    result = world.run("--", OTHER_BATS)
+    assert result.returncode == 0 and summary(result) == ("m4", "passed", "local_only")
+    assert "only on the M4" in result.stderr
+    assert (world.base / "bats-run").read_text().strip() == "--formatter tap " + OTHER_BATS
+    assert not world.connections() and len(world.local_runs()) == 0 and world.clean()
+    world.reset()
+    result = world.run("--", BATS, OTHER_BATS)
+    assert result.returncode == 0 and summary(result) == ("m4", "passed", "local_only")
+    assert not world.connections() and (world.base / "bats-run").read_text().splitlines()[-1] == \
+        "--formatter tap " + BATS + " " + OTHER_BATS
+
+
+def test_bats_without_local_executable_fails_without_a_folder(world):
+    path = os.pathsep.join(item for item in world.env["PATH"].split(os.pathsep)
+                           if not (Path(item) / "bats").exists())
+    result = world.run("--local", "--", OTHER_BATS, env={"PATH": path})
+    assert result.returncode == 2 and "no bats found" in result.stderr
+    assert not world.local_runs() and world.clean() and not world.log()
+
+
+def test_bats_needs_no_pytest(world):
+    # The driver starts with the real Python; every python3 that the client could find has no pytest.
+    empty = world.bin / "python3"
+    empty.write_text("#!/bin/sh\nexit 1\n")
+    result = world.run("--local", "--", OTHER_BATS)
+    assert result.returncode == 0 and summary(result) == ("m4", "passed", "local")
+
+
+def test_interrupt_ends_a_local_bats_run(world):
+    started = world.base / "bats-pid"
+    process = subprocess.Popen(world.command("--local", "--", OTHER_BATS), cwd=world.repo,
+                               env={**world.env, "BATS_SLEEP": str(started)},
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    try:
+        for _ in range(1000):
+            if started.exists():
+                break
+            time.sleep(0.02)
+        else:
+            pytest.fail("bats did not start")
+        process.send_signal(signal.SIGINT)
+        output, _ = process.communicate(timeout=20)
+    finally:
+        process.kill()
+        process.wait()
+    assert process.returncode == 130 and "remote-test: where" not in output and world.clean()
+    assert gone(int(started.read_text()))
+
+
+def test_bats_cannot_pass_by_printing_a_status_line(world):
+    forged = final()[1][1].strip()
+    result = world.run("--local", "--", OTHER_BATS, env={"BATS_RC": "1", "BATS_OUTPUT": forged})
+    assert result.returncode == 1 and summary(result) == ("m4", "failed", "local")
+
+
+def test_land_refuses_bats_before_connecting(world):
+    world.plan([ACCEPTED, ["read", None], final(), ["exit", 0]])
+    result = world.run("--", BATS, env={"K3DM_LAND": "1"})
+    assert result.returncode == 2 and "not during land" in result.stderr
+    assert not world.log() and not world.local_runs()
+
+
+@pytest.mark.parametrize("message,reason,expected_text", [
+    ("entry: job\n", "entry_rejected", True), ("entry: patch\n", "entry_rejected", False),
+])
+def test_old_image_rejection_is_not_retried_on_m4(world, message, reason, expected_text):
+    world.plan([ACCEPTED, ["read", None], ["out", message], final("failed", 1, reason), ["exit", 1]])
+    result = world.run("--", BATS)
+    assert result.returncode == 1 and summary(result) == ("m2", "failed", reason)
+    assert ("the image on the M2 is older than this client; build it again there" in result.stderr) == expected_text
+    assert not world.local_runs() and len(world.connections()) == 1
+
+
+def test_python_job_has_no_old_image_message(world):
+    world.plan([ACCEPTED, ["read", None], ["out", "entry: job\n"],
+                final("failed", 1, "entry_rejected"), ["exit", 1]])
+    result = world.run()
+    assert result.returncode == 1 and "older than this client" not in result.stderr
     assert not world.local_runs()
 
 

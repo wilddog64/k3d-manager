@@ -12,6 +12,7 @@ from pathlib import Path
 
 MAX_INPUT = 64 * 1024 * 1024
 FILE_RE = re.compile(r"scripts/tests/([a-z0-9_]+/)*test_[a-z0-9_]+\.py\Z")
+BATS_RE = re.compile(r"scripts/tests/([a-z0-9_]+/)*[a-z0-9_]+\.bats\Z")
 HOST_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\Z")
 PREFIX = "K3DM-REMOTE-TEST "
 # The reasons of each status, as serve.py writes them.
@@ -51,13 +52,33 @@ def settings(path):
     return values
 
 
-def eligible(files, local_only=False, local_only_path=None):
+def kind(files):
+    """Return the one supported test language for a nonempty file list."""
+    files = list(files)
+    if files and all(isinstance(path, str) and FILE_RE.fullmatch(path) for path in files):
+        return "python"
+    if files and all(isinstance(path, str) and BATS_RE.fullmatch(path) for path in files):
+        return "bats"
+    raise ValueError("files must all be eligible Python or bats test paths")
+
+
+def eligible(files, local_only=False, local_only_path=None, bats_remote_path=None):
     """Validate requested paths and return the subset that must run locally."""
     files = list(files)
-    if not files or len(files) > 50 or any(not isinstance(path, str) or not FILE_RE.fullmatch(path) for path in files):
+    if not files or len(files) > 50:
         raise ValueError("files must be 1 to 50 eligible test paths")
+    file_kind = kind(files)
     if local_only:
         return files
+    if file_kind == "bats":
+        if bats_remote_path is None:
+            bats_remote_path = Path(__file__).resolve().parents[2] / "etc/remote-test/bats-remote.list"
+        try:
+            entries = Path(bats_remote_path).read_text().splitlines()
+        except OSError:
+            return files
+        proven = {line.strip() for line in entries if line.strip() and not line.lstrip().startswith("#")}
+        return [path for path in files if path not in proven]
     if local_only_path is None:
         local_only_path = Path(__file__).resolve().parents[2] / "etc/remote-test/local-only.list"
     try:
@@ -88,7 +109,7 @@ def build(repo, ref, patch, files):
         except OSError as exc:
             raise ValueError("cannot read patch") from exc
         patch_hash = hashlib.sha256(patch_bytes).hexdigest()
-    job = {"version": 1, "id": str(uuid.uuid4()), "commit": commit,
+    job = {"version": 1 if kind(files) == "python" else 2, "id": str(uuid.uuid4()), "commit": commit,
            "patch_sha256": patch_hash, "files": list(files)}
     raw = io.BytesIO()
     with tarfile.open(fileobj=raw, mode="w") as tar:

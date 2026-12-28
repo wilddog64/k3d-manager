@@ -111,6 +111,7 @@ class Connection:
         self.lines = []
         self.end_seen = None
         self.other = 0
+        self.output_tail = b""
         self.process = subprocess.Popen(["ssh"] + ssh_options(key) + ["--", host, COMMAND], bufsize=0,
                                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                         start_new_session=True)
@@ -125,6 +126,7 @@ class Connection:
             data = self.process.stdout.read(MOST_LINE)
             if not data:
                 return
+            self.output_tail = (self.output_tail + data)[-64:]
             _show(sys.stdout, data)
 
     def _read_status(self):
@@ -216,7 +218,11 @@ def find_python():
 
 def run_here(signals, package, files):
     """Runs the job of the package in a folder of its own. True if the tests passed."""
-    python = find_python()
+    file_kind = protocol.kind(files)
+    python = None if file_kind == "bats" else find_python()
+    bats = shutil.which("bats") if file_kind == "bats" else None
+    if file_kind == "bats" and not bats:
+        raise ValueError("no bats found")
     with tarfile.open(fileobj=io.BytesIO(package), mode="r:gz") as tar:
         parts = {member.name: tar.extractfile(member).read() for member in tar.getmembers()}
     folder = tempfile.mkdtemp(prefix="k3dm-remote-test-")
@@ -233,8 +239,9 @@ def run_here(signals, package, files):
         signals.check()
         # The guard comes from this repo: the tree of the job is not trusted to bring its own.
         guard = str(REPO / "scripts/tests/tripwire.sh")
-        process = subprocess.Popen(["nice", "-n", "15", guard, python, "-m", "pytest", "-p", "no:cacheprovider",
-                                    "-q", "--"] + files, cwd=tree, stdin=subprocess.DEVNULL, start_new_session=True)
+        command = (["nice", "-n", "15", guard, bats, "--formatter", "tap"] + files if file_kind == "bats" else
+                   ["nice", "-n", "15", guard, python, "-m", "pytest", "-p", "no:cacheprovider", "-q", "--"] + files)
+        process = subprocess.Popen(command, cwd=tree, stdin=subprocess.DEVNULL, start_new_session=True)
         try:
             signals.wait(lambda: process.poll() is not None)
         finally:
@@ -244,7 +251,7 @@ def run_here(signals, package, files):
         shutil.rmtree(folder, ignore_errors=True)
 
 
-def run_there(signals, settings, package, digest):
+def run_there(signals, settings, package, digest, file_kind):
     """Status, reason, run it here, and True if the M2 had accepted the job."""
     key = os.path.expanduser(settings["REMOTE_TEST_KEY"])
     host = settings["REMOTE_TEST_HOST"]
@@ -256,7 +263,11 @@ def run_there(signals, settings, package, digest):
     nonce, final, malformed, code, timed_out = connection.run(
         signals, settings["REMOTE_TEST_ACCEPT_SECS"], settings["REMOTE_TEST_TIMEOUT"] + 60)
     sent = {"sha256": digest, "bytes": len(package)}
-    return protocol.decide(nonce, final, malformed, sent, code, timed_out) + (nonce is not None,)
+    result = protocol.decide(nonce, final, malformed, sent, code, timed_out)
+    if (file_kind == "bats" and result[:2] == ("failed", "entry_rejected") and
+            connection.output_tail.endswith(b"entry: job\n")):
+        print("remote-test: the image on the M2 is older than this client; build it again there", file=sys.stderr)
+    return result + (nonce is not None,)
 
 
 def run(arguments, signals):
@@ -269,7 +280,7 @@ def run(arguments, signals):
         reason = "local_only"
         print("remote-test: only on the M4: " + " ".join(local_only), file=sys.stderr)
     elif not arguments.local:
-        status, reason, here, accepted = run_there(signals, settings, package, digest)
+        status, reason, here, accepted = run_there(signals, settings, package, digest, protocol.kind(arguments.files))
         where = "m2" if accepted else "m4"
         if here:
             print("remote-test: the M2 gave no result ({}), the tests run here".format(reason), file=sys.stderr)

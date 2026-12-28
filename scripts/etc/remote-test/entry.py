@@ -13,6 +13,7 @@ import zlib
 from pathlib import Path
 
 FILE_PATTERN = re.compile(r"scripts/tests/([a-z0-9_]+/)*test_[a-z0-9_]+\.py")
+BATS_PATTERN = re.compile(r"scripts/tests/([a-z0-9_]+/)*[a-z0-9_]+\.bats")
 HASH_PATTERN = re.compile(r"[0-9a-f]{64}")
 COMMIT_PATTERN = re.compile(r"[0-9a-f]{40}")
 
@@ -54,11 +55,12 @@ def _validate_job(raw):
     files = job.get("files")
     if not isinstance(files, list) or not 1 <= len(files) <= 50:
         raise EntryError("job")
-    if any(not isinstance(path, str) or not FILE_PATTERN.fullmatch(path) for path in files):
+    if type(job.get("version")) is not int or job["version"] not in (1, 2):
+        raise EntryError("job")
+    pattern = FILE_PATTERN if job["version"] == 1 else BATS_PATTERN
+    if any(not isinstance(path, str) or not pattern.fullmatch(path) for path in files):
         raise EntryError("job")
     if not isinstance(job.get("commit"), str) or not COMMIT_PATTERN.fullmatch(job["commit"]):
-        raise EntryError("job")
-    if type(job.get("version")) is not int or job["version"] != 1:
         raise EntryError("job")
     try:
         uuid.UUID(job.get("id"))
@@ -102,6 +104,9 @@ def main(work=Path("/work"), home=Path("/tmp/home"), stream=None):
         env = dict(os.environ)
         env["HOME"] = str(home)
         env["PYTHONDONTWRITEBYTECODE"] = "1"
+        if job["version"] == 2:
+            command = ["bats", "--formatter", "tap"] + job["files"]
+            return subprocess.run(command, cwd=source_dir, env=env, stdin=subprocess.DEVNULL).returncode
         command = [sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "-q", "--"] + job["files"]
         return subprocess.run(command, cwd=source_dir, env=env).returncode
     except EntryError as exc:
@@ -109,5 +114,20 @@ def main(work=Path("/work"), home=Path("/tmp/home"), stream=None):
         return 64
 
 
+def as_first_process(work):
+    """Run `work` in a child and collect every process that ends, as process 1 of a container has to.
+
+    Without it an orphan that ended stays visible, and a test that waits until it is gone fails.
+    """
+    child = os.fork()
+    if child == 0:
+        return work()
+    while True:
+        pid, status = os.wait()
+        if pid == child:
+            code = os.waitstatus_to_exitcode(status)
+            return code if code >= 0 else 128 - code
+
+
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(as_first_process(main) if os.getpid() == 1 else main())

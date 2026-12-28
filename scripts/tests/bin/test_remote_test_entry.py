@@ -6,6 +6,7 @@ import io
 import json
 import site
 import subprocess
+import sys
 import tarfile
 from pathlib import Path
 
@@ -13,6 +14,7 @@ import pytest
 
 ENTRY = Path(__file__).resolve().parents[3] / "scripts/etc/remote-test/entry.py"
 TEST = "scripts/tests/demo/test_demo.py"
+BATS = "scripts/tests/demo/demo.bats"
 GOOD = b"import os\n\ndef test_home():\n    assert os.path.basename(os.environ['HOME']) == 'home'\n"
 JOB = {"version": 1, "id": "7f0c1c5e-3f0b-4a8e-9d0e-1c2b3a4d5e6f", "commit": "a" * 40, "patch_sha256": None, "files": [TEST]}
 
@@ -126,7 +128,8 @@ def test_bad_members(box, data):
     {"files": ["scripts/lib/test_x.py"]}, {"files": ["scripts/tests/../../test_x.py"]},
     {"files": [TEST + "\n"]}, {"files": ["scripts/tests/demo/test_demo.py::test_home"]},
     {"commit": "a" * 39}, {"commit": "A" * 40}, {"commit": None},
-    {"version": 2}, {"version": True}, {"version": "1"}, {"id": "x"}, {"id": None}, {"patch_sha256": "a" * 63},
+    {"version": 3}, {"version": True}, {"version": "1"}, {"version": 2, "files": [TEST]},
+    {"version": 1, "files": [BATS]}, {"id": "x"}, {"id": None}, {"patch_sha256": "a" * 63},
 ])
 def test_bad_job(box, job):
     box.rejected(bundle(job), "job")
@@ -169,3 +172,46 @@ def test_pytest_gets_only_the_files(box, monkeypatch):
     other = "scripts/tests/demo/test_other.py"
     assert box.run(bundle(source=[(TEST, GOOD), (other, b"def test_no():\n    assert False\n")]))[0] == 0
     assert [command[1:] for command in seen] == [["-m", "pytest", "-p", "no:cacheprovider", "-q", "--", TEST]]
+
+
+@pytest.mark.parametrize("rc", [0, 1])
+def test_bats_job_runs_exact_arguments_and_keeps_exit_code(box, monkeypatch, rc):
+    calls = []
+    monkeypatch.setattr(entry.subprocess, "run", lambda command, **options: calls.append((command, options)) or
+                        type("Result", (), {"returncode": rc})())
+    assert box.run(bundle({"version": 2, "files": [BATS]}))[0] == rc
+    assert calls[0][0] == ["bats", "--formatter", "tap", BATS]
+    assert calls[0][1]["stdin"] is entry.subprocess.DEVNULL
+    assert calls[0][1]["cwd"] == box.folder / "work/src"
+
+
+@pytest.mark.parametrize("work,expected", [
+    ("lambda: 0", 0), ("lambda: 1", 1), ("lambda: 64", 64), ("lambda: os.kill(os.getpid(), 9)", 137),
+])
+def test_first_process_collects_all_and_keeps_the_exit_code(work, expected):
+    # Another child ends first, with a code of its own; it must be collected and must not be the answer.
+    code = """
+import importlib.util, os, sys, time
+spec = importlib.util.spec_from_file_location("entry", sys.argv[1])
+entry = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(entry)
+other = os.fork()
+if other == 0:
+    os._exit(7)
+work = {}
+result = entry.as_first_process(lambda: (time.sleep(0.5), work())[1])
+if os.getpid() == int(os.environ["FIRST"]):
+    try:
+        os.waitpid(other, os.WNOHANG)
+        raise SystemExit("the other child was not collected")
+    except ChildProcessError:
+        pass
+raise SystemExit(result)
+""".format(work)
+    start = "import os, sys; os.environ['FIRST'] = str(os.getpid()); os.execv(sys.executable, [sys.executable] + sys.argv[1:])"
+    result = subprocess.run([sys.executable, "-c", start, "-c", code, str(ENTRY)], capture_output=True, text=True)
+    assert result.returncode == expected, result.stderr
+
+
+def test_process_one_is_the_collector():
+    assert "as_first_process(main) if os.getpid() == 1 else main()" in ENTRY.read_text()

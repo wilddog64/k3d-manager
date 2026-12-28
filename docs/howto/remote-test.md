@@ -6,13 +6,14 @@ On the M2, build the pinned test image with `make remote-test-image`, then insta
 
 `make remote-test-off` disables new work. `make remote-test-off STOP=1` also stops the current job. `make remote-test-on` removes both switches. Jobs are refused while the Mac is on battery, free memory is below 25%, the E2E runner lock exists, Docker is unavailable, the pinned image is missing or mismatched, or another job holds the lock. The job runs in a sealed container with no network or host mounts, as user 10001, with a read-only root and bounded CPU, memory, process, input, output, and time limits.
 
-The M2 does not unpack or inspect submitted jobs; the container validates the bundle and patch, then runs only the listed pytest files.
+The M2 does not unpack or inspect submitted jobs; the container validates the bundle and patch, then runs only the listed Python or bats files. Python files are eligible as before. A bats file runs on the M2 only when it appears in `scripts/etc/remote-test/bats-remote.list`; every other bats file runs on the M4. The list is copied from the captured set in `docs/assets/2026-12-27-bats-remote.list`. Add a file only after it passes in the container with no more skipped tests than on the M4.
 
 ## On the M4: run test files
 
     make remote-test FILES="scripts/tests/bin/test_a.py scripts/tests/bin/test_b.py" [REF=<commit>] [PATCH=<file>] [LOCAL=1]
+    make remote-test FILES="scripts/tests/bin/example.bats" [REF=<commit>] [PATCH=<file>] [LOCAL=1]
 
-The job is the commit (`HEAD` without `REF`) plus the patch. Changes that are not committed are not in it; put them in a patch: `git diff > change.diff`. Only Python test files below `scripts/tests` are accepted, at most 50. `LOCAL=1` runs them on the M4.
+The job is the commit (`HEAD` without `REF`) plus the patch. Changes that are not committed are not in it; put them in a patch: `git diff > change.diff`. Only Python test files or bats files below `scripts/tests` are accepted, at most 50. Bats files absent from `scripts/etc/remote-test/bats-remote.list` run on the M4; if the list cannot be read, all bats files run on the M4. A mixed eligible and unlisted bats request runs as a whole on the M4. `LOCAL=1` runs them on the M4.
 
 The last line says what happened, and the exit code is 0 only for `passed`:
 
