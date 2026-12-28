@@ -18,7 +18,8 @@
 | 19:35:56 | M4: "the M2 does not answer for this job, waiting" |
 | 19:36:31 | M4: "the M2 gave no result (m2_docker_failed), the tests run here"; passed at 19:36:33 |
 | 19:38:14 | the operator wakes the M2 |
-| 19:38:37 to 19:40:03 | container `k3dm-rt-d0a46e266e55d79e` still runs, with its test; the program of the job on the M2 is gone |
+| 19:38:37 to 19:41:57 | container `k3dm-rt-d0a46e266e55d79e` still runs, with its test; the program of the job on the M2 is gone |
+| 19:47:57 | the container is gone: its test ended after its 780 seconds |
 
 So the first half of the intent holds ("the M4 says so and runs the job itself"), the second does not ("nothing is left on the M2 after I wake it").
 
