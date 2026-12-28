@@ -75,6 +75,29 @@ class TestScriptShape:
 
 
 class TestPerBatchCommit:
+    def test_cache_hits_count_only_after_successful_upsert(self, monkeypatch, tmp_path):
+        docs = [_doc("cached")]
+        key = cache_key(ix.EMBED_MODEL, ix.EMBED_DIM, "RETRIEVAL_DOCUMENT", docs[0][2])
+        cache = EmbedCache()
+        cache.put_many([(key, _vectors(1)[0])])
+        monkeypatch.setattr(ix, "iter_corpus", lambda _root: docs)
+        monkeypatch.setattr(ix, "ensure_schema", lambda: None)
+        monkeypatch.setattr(ix, "fetch_hashes", lambda: {})
+        monkeypatch.setattr(ix, "run_sql", lambda _sql: "indexed=1")
+        monkeypatch.setattr(ix.subprocess, "run", lambda *_a, **_k: None)
+        assert ix.main([]) == 0
+        assert ix.embed_usage.today()["cache_hit"] == 1
+
+    def test_no_change_run_does_not_count_cache_hits(self, monkeypatch):
+        doc = _doc("unchanged")
+        monkeypatch.setattr(ix, "iter_corpus", lambda _root: [doc])
+        monkeypatch.setattr(ix, "ensure_schema", lambda: None)
+        monkeypatch.setattr(ix, "fetch_hashes", lambda: {doc[0]: doc[3]})
+        monkeypatch.setattr(ix, "run_sql", lambda _sql: "")
+        monkeypatch.setattr(ix.subprocess, "run", lambda *_a, **_k: None)
+        assert ix.main([]) == 0
+        assert ix.embed_usage.today() is None
+
     def test_one_write_per_batch(self, monkeypatch):
         monkeypatch.setattr(ix, "EMBED_BATCH", 2)
         docs = [_doc(n) for n in ("one", "two", "three", "four", "five")]

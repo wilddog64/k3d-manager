@@ -40,6 +40,7 @@ from hermes.slack import post_interactive, post_summary
 from hermes import pager
 from hermes import e2e_schedule, e2e_triage, e2e_bugs, inventory_push
 from hermes import status_triage
+from hermes import embed_usage
 from hermes import app_health_triage
 from webhook.redact import scrub_credentials
 from hermes.prior_art import corpus_fingerprint
@@ -846,6 +847,42 @@ def _push_index_metrics(metrics):
         print(f"vectordb index metrics push skipped (non-fatal): {exc}", file=sys.stderr)
 
 
+def _push_embedding_usage(now):
+    """Publish local embedding counts; this path must never affect indexing."""
+    try:
+        values = embed_usage.today(now)
+        if values is None:
+            return
+        lines = [
+            f'k3dm_embedding_requests_today{{result="{kind}"}} {values[kind]}'
+            for kind in ("sent", "ok", "minute_limit", "day_limit", "other_limit", "error", "no_answer")
+        ]
+        lines.extend([
+            f"k3dm_embedding_cache_hits_today {values['cache_hit']}",
+            f"k3dm_embedding_usage_updated_timestamp_seconds {values['updated']}",
+            f"k3dm_embedding_usage_read_timestamp_seconds {now}",
+            f"k3dm_embedding_day_end_timestamp_seconds {_next_embedding_day_end(now)}",
+        ])
+        limit = os.environ.get("K3DM_EMBEDDINGS_DAILY_LIMIT", "")
+        if re.fullmatch(r"[0-9]+", limit) and int(limit) > 0:
+            lines.append(f"k3dm_embedding_daily_limit {int(limit)}")
+        base = os.environ.get("K3DM_VECTORDB_PUSHGATEWAY_URL", "http://localhost:19094").rstrip("/")
+        request = urllib.request.Request(
+            f"{base}/metrics/job/k3dm-embedding-usage",
+            data=("\n".join(lines) + "\n").encode(), method="PUT",
+            headers={"Content-Type": "text/plain; charset=utf-8"},
+        )
+        urllib.request.urlopen(request, timeout=5).close()
+    except Exception as exc:
+        print(f"embedding usage metrics push skipped: {type(exc).__name__}", file=sys.stderr)
+
+
+def _next_embedding_day_end(now):
+    local = datetime.fromtimestamp(now, QUOTA_RESET_TZ)
+    midnight = datetime.combine(local.date() + timedelta(days=1), datetime.min.time(), tzinfo=QUOTA_RESET_TZ)
+    return midnight.timestamp()
+
+
 _RELEASE_BRANCH = re.compile(r"^k3d-manager-v([0-9]+)\.([0-9]+)\.([0-9]+)$")
 _METRIC_LABEL = re.compile(r"^[A-Za-z0-9._/-]{1,100}$")
 
@@ -1052,6 +1089,7 @@ def _refresh_index(state, now=None):
         if metrics["result"] in ("success", "noop"):
             _maybe_probe_retrieval(state, state.get("index_ref"), now)
         _push_index_metrics(metrics)
+        _push_embedding_usage(now)
 
 
 def _publish_health_metrics(ref=None):

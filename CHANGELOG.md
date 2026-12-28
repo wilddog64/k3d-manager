@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Show today's Gemini embedding requests, cache hits, outcomes and counter age on the VectorDB dashboard; counting is local, best effort, and can show daily-limit use when configured.
 - Bug-count questions in Slack return a number only when every word is understood; other count-like questions become document searches with a clear note.
 - Add `bin/k3dm-fable-review`: reviews by Fable on the API credit, one at a time, with a limit for each review and each day (`docs/howto/fable-review.md`).
 - Alerts and other texts that Hermes sends by itself come in English; `K3DM_HERMES_LANGUAGE` (`en`, `zh-TW`, `zh-CN`) changes that. `/ask` answers in the language of the question, as before.
