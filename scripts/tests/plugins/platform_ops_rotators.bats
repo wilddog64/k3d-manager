@@ -36,8 +36,9 @@ scan_legacy_base64() {
 
 @test "platform-ops rotator notices report failures, skips and success safely" {
   for manifest in "${platform_ops_dir}"/{grafana,argocd,keycloak}-credential-rotator.yaml; do
+    mkdir -p "$BATS_TEST_TMPDIR/work"
     # Exercise each notice block, including Keycloak's rollback warning.
-    awk '/if \[ -n "\$slack_url" \]; then/ { n++; file=dir "/notice" n; print "set -eu" > file; capture=1 } capture { sub(/^ +/, ""); print > file; if ($0 == "fi") { close(file); capture=0 } }' dir="$BATS_TEST_TMPDIR" "$manifest"
+    awk '/if \[ -n "\$slack_url" \]; then/ { n++; file=dir "/notice" n; print "set -eu" > file; print "work=\"" dir "/work\"" > file; capture=1 } capture { sub(/^ +/, ""); print > file; if ($0 == "fi") { close(file); capture=0 } }' dir="$BATS_TEST_TMPDIR" "$manifest"
     for block in "$BATS_TEST_TMPDIR"/notice*; do
       mkdir -p "$BATS_TEST_TMPDIR/stubs"
       cat > "$BATS_TEST_TMPDIR/stubs/curl" <<'STUB'
@@ -69,7 +70,17 @@ STUB
 
 @test "rotators disarm the restore trap before the Slack notice" {
   for manifest in "${platform_ops_dir}"/{grafana,argocd,keycloak}-credential-rotator.yaml; do
-    run awk '/trap - EXIT/ { disarmed=1 } /slack_url="\$\(kubectl get secret platform-ops-notifications/ && !inrollback { if (!disarmed) bad=1 } /rollback\(\) \{/ { inrollback=1 } inrollback && /^ *\}$/ { inrollback=0 } END { exit bad }' "$manifest"
-    [ "$status" -eq 0 ] || { echo "notice runs with the restore trap armed: $manifest"; false; }
+    phase2=0
+    case "$manifest" in
+      *keycloak*) phase2="$(grep -nF "trap 'rollback; rm -rf \"\$work\"' EXIT" "$manifest" | cut -d: -f1)" ;;
+      *) phase2="$(grep -nF "trap 'restore; rm -rf \"\$work\"' EXIT" "$manifest" | cut -d: -f1)" ;;
+    esac
+    phase3="$(grep -nF "trap 'rm -rf \"\$work\"' EXIT" "$manifest" | tail -1 | cut -d: -f1)"
+    slack="$(grep -nF 'slack_url="$(kubectl' "$manifest" | tail -1 | cut -d: -f1)"
+    [ -n "$phase2" ]
+    [ -n "$phase3" ]
+    [ -n "$slack" ]
+    [ "$phase2" -lt "$phase3" ]
+    [ "$phase3" -lt "$slack" ]
   done
 }

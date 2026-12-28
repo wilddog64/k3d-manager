@@ -8,7 +8,7 @@ from dataclasses import dataclass
 _SAFE_END = (
     r"(?i:_path|(?<!api)(?<!access)(?<!private)(?<!signing)(?<!encryption)(?<!secret)_key|_name|_names|_ns|_namespace|_policy|_file|_count|_dir|_hash|_mount|tokens)"
 )
-_SECRET_WORD = r"(?i:pass|pw|secret|token|jwt|cred|api_key|private_key|signing_key|encryption_key)"
+_SECRET_WORD = r"(?i:pass|pw|secret|token|jwt|cred|bcrypt|api_key|private_key|signing_key|encryption_key)"
 _NAME = (
     rf"(?!\w*{_SAFE_END}(?!\w))(?!(?i:old)?(?i:pwd)(?!\w))(?=[A-Za-z_])"
     rf"(?:\w*{_SECRET_WORD}\w*|\w*(?i:_sk|_pat)(?!\w))"
@@ -51,7 +51,9 @@ RULES = {
         rf"|--from-literal[= ]+{_SECRET_ARG}"
     ),
     "vault-put": _after(r"\bvault\s+(?:kv\s+(?:put|patch)|write|login)\b") + rf"(?<![<\s])\s+{_SECRET_ARG}",
-    "jq-arg": rf"--arg(?:json)?\s+[\w\"'-]+\s+{_SECRET_ARG}",
+    "jq-arg": rf"--arg(?:json)?\s+(?:[\"']?{_NAME}[\"']?\s+{_WORD}\$|[\w\"'-]+\s+{_SECRET_ARG})",
+    "slack-url": rf"(?:curl\b(?:(?!curl\b).)*?\"\$\{{?slack_url\}}?\"|grep\b(?:(?!grep\b).)*?\"\$\{{?slack_url\}}?\")",
+    "pagerduty-payload": r"\s-d[ =]+\"\$\{?_PD_PAYLOAD\}?\"",
     "ldap-password": (
         _after(r"\bldap(?:search|add|modify|passwd|whoami|delete)\b") + rf"\s-[ws]\s*{_SECRET_ARG}"
     ),

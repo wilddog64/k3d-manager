@@ -42,7 +42,13 @@ FORMS = {
     "vault-put": [
         'vault kv put secret/x password="$password"', "vault write auth/x a=b token=$(TOKEN)", 'vault login "$root_token"',
     ],
-    "jq-arg": ['jq -n --arg p "$password" x', 'jq --argjson t "$token" x'],
+    "jq-arg": [
+        'jq -n --arg p "$password" x', 'jq --argjson t "$token" x', 'jq --arg p "$old_bcrypt" x', 'jq --arg p "$new_bcrypt" x',
+        'jq -n --arg password "$value" x', 'jq --argjson token "$value" x', 'jq -nc --arg admin_password "$old_admin" x',
+        'jq -nc --arg db_password "$old_db" x',
+    ],
+    "slack-url": ['curl -X POST "$slack_url" u', 'curl -X POST "${slack_url}" u', 'grep -Fq -- "$slack_url" file', 'grep -Fq -- "${slack_url}" file'],
+    "pagerduty-payload": ['curl -d "$_PD_PAYLOAD" u', 'curl -d "${_PD_PAYLOAD}" u'],
     "ldap-password": ['ldapsearch -x -w "$password" -b x', 'ldappasswd -x -s "$NEW_PASS" x', "ldapwhoami -w$pw"],
     "env-arg": ['env PGPASSWORD="$password" tool', "env -u X A=b T=$token tool", 'env "T=$token" tool',
                 'env LABEL="two words" T="$token" tool', "env 'L=two words' \"M=two words\" T=$token tool"],
@@ -104,7 +110,7 @@ def check(root, *args):
 
 
 def test_each_rule_finds_its_form():
-    assert set(FORMS) == set(secret_argv.RULES) and len(FORMS) == 14
+    assert set(FORMS) == set(secret_argv.RULES) and len(FORMS) == 16  # agent-audit: allow assert-removed two new rules, 14 became 16
     for rule, lines in FORMS.items():
         for line in lines:
             assert rule in rules_of(line), (rule, line)
@@ -317,7 +323,8 @@ def test_repo_list_is_true():
             "docs/bugs/2026-12-23-more-mac-scripts-put-secrets-in-argv.md"}
     safe = {("Makefile", "keychain-write"), ("scripts/plugins/vault.sh", "vault-put"),
             ("bin/dr-drill", "jq-arg"), ("scripts/plugins/hub_data.sh", "jq-arg"),
-            ("scripts/lib/test.sh", "shell-arg")}
+            ("scripts/lib/test.sh", "shell-arg"),
+            ("bin/k3dm-orbstack-upgrade", "jq-arg")}
     for line in (ROOT / LIST).read_text().splitlines():
         _, path, rule, reason = line.split("\t")
         assert reason in bugs or (reason.startswith("safe: ") and (path, rule) in safe), line
