@@ -21,3 +21,9 @@ Claude ran `bin/k3dm-webhook --help` on the m4 on 2026-12-25 at 16:15 PST to rea
 ## Fix idea
 
 Read the arguments first: `--help` prints the usage and ends, an unknown argument ends with code 2. Take the port before `_clear_stale_jobs()`.
+
+## Same mistake in another program, 2026-12-27
+
+`bin/k3dm-vectordb-metrics --help` reads no arguments either (`main()`, line 1414). Claude ran it on the m4 at 19:16 PST to read the usage. It ran for real, and an open tunnel on port 19094 took its numbers to the live Pushgateway of the hub: the group `k3dm-bug-docs` has the time 19:17:22 of this run. Claude stopped it after less than two minutes. The numbers were those of the current release branch; the next normal update replaces them.
+
+The fix is the same: `--help` prints the usage and ends, an unknown argument ends with code 2, and nothing is sent. A test with a stand-in Pushgateway proves that `--help` sends nothing, and that a normal run does.
