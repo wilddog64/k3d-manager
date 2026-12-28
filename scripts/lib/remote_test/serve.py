@@ -5,7 +5,9 @@ import os
 import secrets
 import signal
 import socket
+import stat
 import subprocess
+import sys
 import threading
 import time
 from dataclasses import dataclass, field
@@ -32,6 +34,8 @@ class Config:
     timeout: float = MAX_TIME
     health_interval: float = 10
     health_timeout: float = 5
+    clean_interval: float = 10
+    clean_timeout: float = 1800
     max_input: int = MAX_INPUT
     max_output: int = MAX_OUTPUT
     min_free: int = MIN_FREE
@@ -171,6 +175,7 @@ class _Job:
         self.started = time.monotonic()
         self.process = None
         self.threads = []
+        self.left_over = False
 
     def _read_input(self):
         pipe = self.process.stdin
@@ -254,6 +259,7 @@ class _Job:
         # A container can appear after the first `rm`, and it outlives its client.
         if not _sweep(self.config):
             self.causes.add("docker_failed")
+            self.left_over = True
         deadline = time.monotonic() + 5
         for thread in self.threads:
             thread.join(max(0, deadline - time.monotonic()))
@@ -337,11 +343,52 @@ def _serve(config, known):
         swept = _sweep(config)
         if interrupted.is_set() or not swept:
             _final(config, "error", 70, "stopped" if interrupted.is_set() else "docker_failed", image=image)
+            if not swept:
+                _start_cleaner(config, lock)
             return 70
         nonce = known["nonce"] = secrets.token_hex(16)
         _status(config, "accepted nonce=" + nonce)
         job = _Job(config, base, image, nonce, interrupted)
         job.run()
-        return job.finish()
+        result = job.finish()
+        if job.left_over:
+            _start_cleaner(config, lock)
+        return result
     finally:
         os.close(lock)
+
+
+def _start_cleaner(config, lock):
+    """Hand the lock to a detached cleaner without inheriting the SSH descriptors."""
+    program = Path(__file__).resolve().parents[3] / "bin/k3dm-remote-test-host"
+    env = _environment(config)
+    if os.path.isabs(config.docker):
+        env["PATH"] = os.path.dirname(config.docker) + os.pathsep + env["PATH"]
+    try:
+        with open(os.devnull, "rb") as null_in, open(os.devnull, "wb") as null_out:
+            subprocess.Popen([sys.executable, "-I", str(program), "clean", str(lock)],
+                             pass_fds=(lock,), start_new_session=True,
+                             stdin=null_in, stdout=null_out, stderr=null_out, env=env)
+    except OSError:
+        pass
+
+
+def clean_up(config, fd):
+    """Sweep under the inherited lock until Docker answers or the awake-time budget expires."""
+    lock_path = config.home / ".k3dm/remote-test/lock"
+    try:
+        held = os.fstat(fd)
+        current = os.lstat(lock_path)
+        if not stat.S_ISREG(held.st_mode) or (held.st_dev, held.st_ino) != (current.st_dev, current.st_ino):
+            raise ValueError("invalid remote-test lock descriptor")
+    except OSError as exc:
+        raise ValueError("invalid remote-test lock descriptor") from exc
+    deadline = time.monotonic() + config.clean_timeout
+    while True:
+        if _sweep(config):
+            return
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return
+        # monotonic time stops while a Mac sleeps, so this budget counts awake time only.
+        time.sleep(min(config.clean_interval, remaining))

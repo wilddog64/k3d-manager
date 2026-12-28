@@ -1,5 +1,6 @@
 """The M2 job server (`remote_test.serve`) as a real child process, with a stand-in for docker."""
 import ast
+import fcntl
 import hashlib
 import json
 import os
@@ -53,12 +54,16 @@ if args[:2] == ["container", "inspect"]:
     time.sleep(delay)
     sys.exit(plan.get("inspect_rc", 0))
 if args[0] == "ps":
+    if plan.get("sleep_until") and not Path(plan["sleep_until"]).exists() and "ps" in plan.get("sleep_ops", []):
+        sys.exit(1)
     time.sleep(plan.get("ps_sleep", 0))
     log("ps ends")
     os.write(1, bytes(plan.get("ps_bytes", [])))
     print("\n".join(p.name for p in box.iterdir()))
     sys.exit(plan.get("ps", 0))
 if args[0] == "rm":
+    if plan.get("sleep_until") and not Path(plan["sleep_until"]).exists() and "rm" in plan.get("sleep_ops", []):
+        sys.exit(1)
     if plan.get("rm"):
         sys.exit(plan["rm"])
     missing = 0
@@ -241,6 +246,7 @@ def parse(line):
 def host(tmp_path):
     made = Host(tmp_path)
     yield made
+    made.plan()  # Docker answers again, so a cleaner that this test left ends at its next try.
     for process in made.started:
         if process.poll() is None:
             process.kill()
@@ -318,6 +324,9 @@ def test_stop_switch_ends_while_inspect_is_missing(host):
     assert time.monotonic() - began < 0.6
     assert result.short() == (70, "error", "70", "stopped")
     assert host.containers() == []
+    (host.state / "stop").unlink()
+    host.plan()
+    assert host.run().short() == (0, "passed", "0", "ok")
 
 
 def test_client_command_is_ignored(host, tmp_path):
@@ -409,13 +418,114 @@ def test_kill_9_frees_the_lock(host):
 
 
 @pytest.mark.parametrize("plan", [{"ps": 1}, {"rm": 1}])
-def test_sweep_failure_starts_nothing(host, plan):
+def test_initial_sweep_failure_starts_cleaner(host, plan):
     (host.tools / "containers/k3dm-rt-old").touch()
     host.plan(**plan)
     result = host.run()
     assert result.short() == (70, "error", "70", "docker_failed")
     assert result.accepted is None
     assert host.calls("run") == []
+    assert host.run().final["reason"] == "busy"
+    host.plan()
+    host.wait_for(lambda: host.run().short() == (0, "passed", "0", "ok"), seconds=25)
+
+
+def test_k1_cleaner_finishes_after_docker_returns_and_closes_connection(host):
+    awake = host.home / "docker-awake"
+    host.plan(sleep=60, inspect_sleep=0.08, sleep_until=str(awake), sleep_ops=["rm"])
+    process = host.start(health_interval=0.02, health_timeout=0.04)
+    process.stdin.close()
+    host.running()
+    result = finish(process, seconds=8)
+    assert result.short() == (70, "error", "70", "docker_failed")
+    assert result.final["reason"] == "docker_failed"
+    assert process.poll() == 70, "the SSH side must receive EOF while the cleaner remains"
+    assert host.containers()
+    assert all(args[:4] == ["ps", "-aq", "--filter", "label=" + LABEL] for args in host.calls("ps"))
+    assert host.run().final["reason"] == "busy"
+    awake.touch()
+    host.wait_for(lambda: not host.containers(), seconds=15)
+    host.plan()
+    assert host.run().short() == (0, "passed", "0", "ok")
+
+
+def test_k4_no_cleaner_after_normal_failed_or_stopped_job(host):
+    assert host.run().short() == (0, "passed", "0", "ok")
+    assert len(host.calls("ps")) == 2
+    host.plan(exit=1)
+    assert host.run().short() == (1, "failed", "1", "exit_nonzero")
+    assert len(host.calls("ps")) == 4
+    host.plan(sleep=60)
+    process = host.start()
+    process.stdin.close()
+    host.running()
+    (host.state / "stop").touch()
+    assert finish(process).final["reason"] == "stopped"
+    (host.state / "stop").unlink()
+    time.sleep(1)  # a cleaner would need this long to show itself
+    assert len(host.calls("ps")) == 6
+
+
+def test_k3_cleaner_limit_releases_lock(host):
+    lock = os.open(str(host.state / "lock"), os.O_CREAT | os.O_RDWR, 0o600)
+    other = os.open(str(host.state / "lock"), os.O_RDWR)
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        (host.tools / "containers/k3dm-rt-old").touch()
+        host.plan(ps=1)
+        begin = time.monotonic()
+        remote_serve.clean_up(remote_serve.Config(home=host.home, docker=str(host.tools / "docker"),
+                                                  clean_interval=0.02, clean_timeout=0.1), lock)
+        assert time.monotonic() - begin < 1
+        os.close(lock)
+        lock = -1
+        fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    finally:
+        if lock >= 0:
+            os.close(lock)
+        os.close(other)
+
+
+def test_k5_clean_rejects_non_lock_descriptor_without_docker(host):
+    (host.state / "lock").touch()
+    other = host.home / "not-lock"
+    fd = os.open(str(other), os.O_CREAT | os.O_RDWR, 0o600)
+    try:
+        with pytest.raises(ValueError, match="invalid remote-test lock descriptor"):
+            remote_serve.clean_up(remote_serve.Config(home=host.home, docker=str(host.tools / "docker")), fd)
+    finally:
+        os.close(fd)
+    assert host.calls() == []
+
+
+def test_k6_cleaner_start_failure_does_not_change_final_result(host, monkeypatch):
+    (host.tools / "containers/k3dm-rt-old").touch()
+    host.plan(ps=1)
+    writes = []
+    config = remote_serve.Config(home=host.home, docker=str(host.tools / "docker"),
+                                 pmset=str(host.tools / "pmset"), memory_pressure=str(host.tools / "memory_pressure"),
+                                 stderr_fd=os.open(os.devnull, os.O_WRONLY))
+    real_sweep = remote_serve._sweep
+    real_popen = remote_serve.subprocess.Popen
+    cleaner_failed = []
+    def popen(args, **kwargs):
+        if len(args) > 3 and args[3] == "clean":
+            cleaner_failed.append(True)
+            raise FileNotFoundError()
+        return real_popen(args, **kwargs)
+    monkeypatch.setattr(remote_serve, "_sweep", lambda _config: False)
+    monkeypatch.setattr(remote_serve, "_final", lambda _config, *args, **kwargs: writes.append(args))
+    monkeypatch.setattr(remote_serve.subprocess, "Popen", popen)
+    before = {number: signal.getsignal(number) for number in SIGNALS}
+    try:
+        assert remote_serve.serve(config) == 70
+    finally:
+        for number, handler in before.items():
+            signal.signal(number, handler)  # or pytest itself could not be stopped any more
+        os.close(config.stderr_fd)
+        monkeypatch.setattr(remote_serve, "_sweep", real_sweep)
+    assert [args[2] for args in writes] == ["docker_failed"]
+    assert cleaner_failed == [True]
 
 
 @pytest.mark.parametrize("code, expected", [

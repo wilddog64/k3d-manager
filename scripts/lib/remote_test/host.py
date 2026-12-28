@@ -7,7 +7,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from .serve import serve
+from .serve import Config, clean_up, serve
 
 
 MARKER = "k3dm-remote-test"
@@ -113,6 +113,17 @@ def image_build(home=None, docker="docker", image_dir=None):
 
 
 def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0] == "clean":
+        parser = argparse.ArgumentParser(add_help=False)
+        parser.add_argument("FD", type=int)
+        args = parser.parse_args(argv[1:])
+        try:
+            clean_up(Config(docker=shutil.which("docker") or "docker"), args.FD)
+            return 0
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            print("remote-test: " + str(exc), file=sys.stderr)
+            return 2
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("serve")

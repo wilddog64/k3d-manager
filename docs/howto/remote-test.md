@@ -28,6 +28,8 @@ The last line says what happened, and the exit code is 0 only for `passed`:
 
 While a job runs on the M2, the M4 checks that Docker answers. If an answer is slow, it prints `remote-test: the M2 does not answer for this job, waiting` and tries again. Three unanswered checks end the remote job; the M4 then runs the job once itself.
 
+If Docker is still asleep when the M2 finishes clean-up, a detached cleaner keeps the runner lock and removes the leftover container when Docker answers again. Its 30 minute limit counts only time while the M2 is awake; new jobs run on the M4 while the cleaner holds the lock.
+
 `where=m2,m4` means that the M2 had accepted the job but lost it, and the M4 ran it once more.
 
 | Reason | Meaning |
