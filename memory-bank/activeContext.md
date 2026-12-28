@@ -5,6 +5,8 @@
 
 **Finish first: can finish next session**
 
+0. **Newest state (2026-12-27 21:20):** review service A, B, C landed, spec D written and under review, then Luna builds D and the operator installs it (check first that auto-reload is off). Rotators wait for the security agent's yes, then land. `remote-test-leftover-luna` to verify and land. Details: last lines of `progress.md`. owner: Claude, by 2026-12-30.
+
 1. **v1.51.2 is released:** PR #178 merged by the operator 2026-12-27 05:35 (`a93f0576`), tag and GitHub release made, protection of `main` on again, retrospective `docs/retro/2026-12-27-v1.51.2-retrospective.md`. The release and `main` are merged into `k3d-manager-v1.52.0`. Dependabot PRs #176, #175, #170 are open.
    - Opus 4.8 adds one docs commit to v1.52.0 (trim of a security note and two new documents) after the operator has seen the text; it writes on the board before and after its push. No landing and no push on the branch in between.
    owner: Claude, by 2026-12-29.
