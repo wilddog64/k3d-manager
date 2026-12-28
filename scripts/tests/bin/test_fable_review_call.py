@@ -14,7 +14,7 @@ import pytest
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "scripts" / "lib"))
 
-from fable_review import call, wall  # noqa: E402
+from fable_review import call  # noqa: E402
 from fable_review.call import Outcome, argv, build_prompt, flags_hash, run_child  # noqa: E402
 from fable_review.errors import Refused  # noqa: E402
 from fable_review.stream import Stream  # noqa: E402
