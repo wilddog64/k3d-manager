@@ -21,10 +21,11 @@ def _stamp(value):
 def test_record_today_and_atomic_multi_process_additions(tmp_path, monkeypatch):
     target = tmp_path / "usage.sqlite"
     monkeypatch.setenv("K3DM_EMBED_USAGE", str(target))
+    noon = _stamp("2026-12-28T12:00:00")
     script = (
         "import sys; sys.path.insert(0, 'scripts/lib'); "
         "from hermes.embed_usage import record; "
-        "[record('sent') for _ in range(200)]"
+        f"[record('sent', now={noon!r}) for _ in range(200)]"
     )
     env = os.environ.copy()
     env["K3DM_EMBED_USAGE"] = str(target)
