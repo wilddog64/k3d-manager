@@ -86,7 +86,7 @@ imports.
 | `webhook/ask_docs.py` | 350 | Read-only Slack Q&A over a bounded, redacted documentation corpus. | `agent`, `bug_count`, `redact` |
 | `webhook/audit_vocab.py` | 67 | Fixed vocabularies for audit lines: free text never reaches the audit file. | - |
 | `webhook/auth.py` | 160 | Authentication helpers for k3dm-webhook. | `config`, `log`, `proc` |
-| `webhook/bug_count.py` | 614 | Deterministic routing and formatting for bug-count questions. | `ask_docs`, `log`, `proc` |
+| `webhook/bug_count.py` | 641 | Deterministic routing and formatting for bug-count questions. | `ask_docs`, `log`, `proc` |
 | `webhook/cloud_actions.py` | 59 | Shared cloud-session action definitions. | - |
 | `webhook/cloud_approval.py` | 216 | Pure state and Slack-card helpers for cloud request approval. | - |
 | `webhook/codex_egress.py` | 270 | Per-job CONNECT proxy for sandboxed Codex runs. | `log` |

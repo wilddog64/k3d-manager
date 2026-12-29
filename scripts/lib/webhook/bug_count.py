@@ -132,6 +132,9 @@ def _window(question):
     return None
 
 
+_WINDOW_RE = re.compile(r"(?i)(?<![A-Za-z0-9])(?:last|past|previous|recent)\s+(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:releases?|versions?)(?![A-Za-z0-9])"
+                        r"|(?:過去|过去|最近|前)\s*(?:\d+|[一二兩两三四五六七八九十])\s*[個个]?\s*版本?")
+_ALL_RELEASES_RE = re.compile(r"(?i)(?<![A-Za-z0-9])all\s+(?:the\s+)?(?:releases|versions)(?![A-Za-z0-9])|(?:所有|全部|每[個个])的?\s*版本?")
 # The keys have no time: "the last 3 weeks" must not become the last 3 releases, nor all of them.
 _TIME_RE = re.compile(
     r"(?i)(?<![A-Za-z0-9])(?:hours?|days?|weeks?|weekends?|months?|quarters?|years?|today|yesterday|tonight|since|ago|before|after"
@@ -234,10 +237,34 @@ def _fits_priority(question, priority):
     return priority is None and not _PRIORITY_RE.search(question)
 
 
+# Every word must be known; an unknown one ("next", "except", "login", 差點) can change the meaning, so there is no number.
+# This only refuses: a word that is missing here costs a number and never makes a wrong one.
+_KNOWN_WORDS = frozenset("""
+a about all already altogether an and any are at be been bug bugs can claude codex could count current currently did do does each every
+exactly exist far for gemini get give got had has have hello help here hey hi high how i in is it its know known latest let list listed look many
+marked me my newest now number of on our overall p please pri priority recorded release releases reported right s say see show so still tally
+tell thank thanks that the there these they this those total us version versions was we were what what's whats which with yet you your
+k3d manager k3dm
+""".split())
+_KNOWN_CHINESE_RE = re.compile("|".join(sorted((
+    "可以 有多少 多少 有幾 有几 幾個 几个 幾 几 個 个 的 在 裡面 里面 裡 里 中 內 内 有 了 是 總共 总共 一共 共有 共 總數 总数 數量 数量 數目 数目 總 总 目前 現在 现在 "
+    "這個 这个 這 这 此 本 版本 版 最新 當前 当前 所有 全部 每個 每个 還有 还有 還 还 剩下 剩 請問 请问 請 请 告訴我 告诉我 我們 我们 我 你 您 "
+    "幫我 帮我 幫忙 帮忙 查一下 查 看一下 看 算一下 算 統計 统计 嗎 吗 呢 啊 吧 已經 已经 已 被 關於 关于 緊急 紧急 急 嚴重 严重 高 優先級 优先级 優先 优先 "
+    "級別 级别 級 级 都 呀 喔 哦").split(), key=len, reverse=True)))
+
+
+def _knows_every_word(question):
+    text = _HARMLESS_RE.sub(" ", question)
+    for pattern in (_WINDOW_RE, _ALL_RELEASES_RE, _OPEN_RE, _CLOSED_RE, _KNOWN_CHINESE_RE, _HIGH_RE, _STILL_RE,
+                    re.compile(r"(?i)(?<![A-Za-z0-9.])v?\d+\.\d+\.\d+(?![A-Za-z0-9])|(?<![A-Za-z0-9])p[0-3](?![A-Za-z0-9])")):
+        text = pattern.sub(" ", text)
+    return all(word in _KNOWN_WORDS for word in re.findall(r"[^\W_]+(?:'[^\W_]+)?", text.lower().replace("’", "'")))
+
+
 def fits(question, query):
     """Compare the model's reading with the question; in doubt it does not fit."""
     question = " ".join((question or "").split())
-    return (_fits_releases(question, query.release) and _fits_priority(question, query.priority)
+    return (_knows_every_word(question) and _fits_releases(question, query.release) and _fits_priority(question, query.priority)
             and _fits_state(question, query.state))
 
 

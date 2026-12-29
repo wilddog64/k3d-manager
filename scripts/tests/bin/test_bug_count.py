@@ -247,6 +247,30 @@ def test_no_wrong_state_for_any_generated_sentence():
     assert count > 1000
 
 
+@pytest.mark.parametrize("question", [
+    "how many bugs in the next release?", "how many bugs in the first release?", "how many bugs in the first 3 releases?",
+    "下一個版本有多少個bug?", "第一個版本有多少個bug?", "最早的版本有多少個bug?", "how many bugs except in v1.50.0?", "how many bugs outside v1.50.0?",
+    "how many bugs older than v1.50.0?", "how many bugs up to v1.50.0?", "除了v1.50.0以外有多少個bug?", "v1.50.0以後有多少個bug?",
+    "前三個版本以外有多少個bug?", "v1.50.0有多少個差點修好的bug?", "v1.50.0有多少個幾乎修好的bug?", "how many login bugs in v1.50.0",
+    "v1.50.0有多少個跟登入有關的bug?", "how many bugs did Luna fix in v1.50.0", "how many bugs in v1.50.0 of t-rex", "how many duplicate bugs in v1.50.0",
+])
+def test_an_unknown_word_gives_no_number(question):
+    assert bug_count.resolve(question, model=None) is None, "the fixed patterns must not take it either"
+    for release in ("*", "v1.50.0", "last:1", "last:2", "last:3"):
+        for state in (None, "open", "closed"):
+            assert not bug_count.fits(question, bug_count.CountQuery(release, None, state)), (release, state)
+
+
+def test_the_generated_sentences_with_a_clear_state_get_their_number():
+    for sentence, state in (("how many bugs in v1.50.0 are %s", "closed"), ("how many bugs in v1.50.0 are not %s", "open"),
+                            ("how many bugs in v1.50.0 have been %s", "closed"), ("how many bugs in v1.50.0 haven't been %s", "open")):
+        for word in ("fixed", "resolved", "closed", "verified", "repaired", "solved"):
+            assert _accepted(sentence % word) == {state}, sentence % word
+    for sentence, state in (("v1.50.0有多少個已%s的bug?", "closed"), ("v1.50.0還有幾個bug沒%s", "open"), ("v1.50.0有多少個待%s的bug", "open")):
+        for word in ("修好", "解決", "关闭", "處理", "验证"):
+            assert _accepted(sentence % word) == {state}, sentence % word
+
+
 def test_a_word_that_only_looks_like_a_state_gives_no_state():
     for question in ("v1.50.0有多少個關鍵的bug?", "v1.50.0有多少個登入驗證的bug?", "v1.50.0有多少個處理器的bug", "v1.50.0有多少個修改過的bug",
                      "how many bugs do we not need to fix in v1.50.0", "how many bugs didn't we fix in v1.50.0",
@@ -345,7 +369,8 @@ def test_resolve_logs_one_visible_line_without_question_or_model_text(answer, ou
         if isinstance(answer, Exception):
             raise answer
         return answer
-    bug_count.resolve("v1.51.0有多少個bug? SECRETQUESTION", model=model)
+    # An unknown word gives no number, so the question that may get one holds known words only; the exact line shows that nothing else is logged.
+    bug_count.resolve("可以告訴我v1.51.0有多少個bug嗎" if outcome == "model" else "v1.51.0有多少個bug? SECRETQUESTION", model=model)
     assert bug_log() == [("INFO", f"bug-count question: {outcome}")]
 
 
