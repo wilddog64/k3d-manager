@@ -1,6 +1,6 @@
 # Two more webhook timeout paths wait without a bound after killing the child
 
-**Status:** OPEN — captured; triaged 2026-12-20 (carry → v1.52.0)
+**Status:** LANDED — `02683337` (2026-12-29), offline tested on macOS; not on the hub yet
 **Priority:** P2 (Neon classified P2 on 2026-12-20, higher than the P3 proposed; the higher stands until the operator decides)
 **Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — differs from P3: "Unbounded wait after timeout can hang webhook job threads and leak child processes; workaround is restart."
 **Triage:** carry → v1.52.0 — operator, groom 2026-12-27 ("yes" to "into v1.52.0, grouped by file") (was: carry → v1.51.1)
@@ -8,7 +8,7 @@
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-12-28
+**Waiting on:** hub deploy — since 2026-12-29
 **Prior art:** `docs/bugs/2026-12-07-webhook-spawn-timeout-sigterm-then-unbounded-wait.md` (identifier pass) — same pattern in `proc.py`, fixed there; these two copies are left out of that fix on purpose. `docs/bugs/2026-10-03-sandbox-up-hangs-on-unresponsive-server-node.md` (identifier pass on `waitpid`) — read, different root cause (no deadline at all). Similarity pass not run.
 
 ## What happened

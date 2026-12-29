@@ -1,6 +1,6 @@
 # Bug: `bin/k3dm-webhook --help` starts a live server and marks old jobs as lost
 
-**Status:** OPEN
+**Status:** LANDED — `02683337` (2026-12-29), offline tested on macOS; not on the hub yet
 **Priority:** P2 (operator, 2026-12-27; was P3)
 **Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-27 — differs from P3: "Running --help mutates live job state before port bind and pushes metrics to live Pushgateway; workaround is avoiding --help."
 **Introduced by:** pre-existing (`eeee5c46` has the start code)
@@ -8,7 +8,7 @@
 **Introducing change reviewed:** unknown
 **Triage:** carry → v1.52.0 — operator, 2026-12-27 ("yes for both")
 **Branch:** `k3d-manager-v1.52.0`
-**Waiting on:** dispatch — since 2026-12-28
+**Waiting on:** hub deploy — since 2026-12-29
 **Prior art:** exact-slug search of `docs/bugs/` and `docs/issues/`: none; similarity search not available on the m4 (login keychain locked for this session)
 
 ## Symptom

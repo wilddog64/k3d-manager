@@ -393,8 +393,7 @@ assert not _verify_slack_signature(b"\xff", "0", "v0=x")
 
 @test "Slack event larger than 4 KB is verified on the full body" {
     local padding body response
-    padding="$(printf '%5000s' '')"
-    padding="${padding// /x}"
+    padding="$(head -c 5000 /dev/zero | tr '\0' x)"
     body="{\"type\":\"event_callback\",\"event\":{\"type\":\"message\",\"bot_id\":\"B1\",\"text\":\"${padding}\",\"ts\":\"9\"}}"
     response="$(_slack_event "${body}")"
     [[ "${response}" == *'"ok":true'* ]]
@@ -402,8 +401,8 @@ assert not _verify_slack_signature(b"\xff", "0", "v0=x")
 
 @test "Slack event over the Slack cap returns 413" {
     local body
-    body="$(printf '%70000s' '')"
-    body="${body// /x}"
+    body="$(head -c 70000 /dev/zero | tr '\0' x)"
+    [ "${#body}" -eq 70000 ]
     run curl -s -o /dev/null -w "%{http_code}" -X POST \
         -H "Content-Type: application/json" \
         --data-raw "${body}" \
