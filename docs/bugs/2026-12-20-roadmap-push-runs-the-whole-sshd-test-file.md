@@ -24,6 +24,8 @@ processes). The next push passed in 659 s, of which that file took 650 s.
 `docs/roadmap.md` for one sentence. The push gate runs every test file that names a changed path
 (`scripts/ci/fast_gate.sh`, `patterns`), so a roadmap change selects the whole file.
 
+**Again 2026-12-29, m4, quiet machine:** a push with a changed roadmap took 645 s, of which `web_console_sshd.bats` took 642 s.
+
 ## Fix idea
 
 Move that one test to its own small bats file. The other 61 tests then run only when the sshd files change.
