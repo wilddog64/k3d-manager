@@ -610,3 +610,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2026-12-29 04:48 Ideas: the operator's answers on the notice board, read by every session directly (row of 2026-12-29, for the groom on 01-03).
 - 2026-12-29 04:58 raptor (private repo): Linux steps on the M2 is on its list of later work (operator: "sure"). The commit is local and goes out with the next raptor push, since a push starts a build on the M4. t-rex: raptor green for the branch of today.
 - 2026-12-29 05:08 CI green on `7c28b998` (run 52523464477): the test with the fixed day is repaired.
+- 2026-12-29 05:18 Zero-trust step 3 started (operator: "can we base on the precedent to start now?"): new order, Prometheus first, dates up to 2027-01-31. Spec `docs/plans/zero-trust-3a-prometheus.md` rev 1, not reviewed, intents open, nothing live changed. Finding: only our smoke test signs in at the public Prometheus.

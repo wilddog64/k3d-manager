@@ -11,10 +11,10 @@ A page that only the operator needs has no public address.
 
 | Page | Today | After |
 |---|---|---|
-| ArgoCD | Cloudflare tunnel | tailnet only (first) |
+| ArgoCD | Cloudflare tunnel | tailnet only |
 | Grafana | Cloudflare tunnel | tailnet only |
 | Alertmanager | Cloudflare tunnel | tailnet only |
-| Prometheus | Cloudflare tunnel | tailnet only |
+| Prometheus | Cloudflare tunnel | tailnet only (first: [3a](zero-trust-3a-prometheus.md)) |
 | shop frontend | Cloudflare tunnel | tailnet only (operator, 2026-12-28), after the four above |
 | Keycloak | Cloudflare tunnel | the admin area tailnet only; the sign-in follows last, see "The shop" |
 | webhook | Cloudflare tunnel | unchanged: Slack must reach it |
@@ -38,12 +38,20 @@ Each page gets a name of its own, not the name of the Mac and a port: `argocd.<t
 - The name stays when the hub moves to another machine. Links, bookmarks and sign-in redirects do not change again.
 - The rule is for one page (`svc:argocd`), not for a whole Mac.
 - Order that works: make the Service in the console, set the rule, offer it on the host, approve. A host that offers it before it exists does not show up.
-- raptor gets its name first and proves the way. ArgoCD follows only when that works, with the block for the KGI computer tested.
+- raptor gets its name first and proves the way. The first page of the hub follows only when that works, with the block for the KGI computer tested.
 - The M5 has a tag and version 1.104.7, and no serve setup today (read-only look, 2026-12-25). A Service needs a tagged host and 1.86.0 or later.
 
 ## Order
 
-One page at a time: open the tailnet address, move readers and links, test, then remove the public route. Each step can be undone by one commit and one deploy. ArgoCD goes first.
+One page at a time: open the tailnet address, move readers and links, test, then remove the public route. Each step can be undone by one commit and one deploy.
+
+**Changed 2026-12-29** (operator: "can we base on the precedent to start now?"): Prometheus, Alertmanager, Grafana, ArgoCD, shop frontend, Keycloak. Prometheus has the fewest readers and no sign-in through Keycloak, and the tool to repair the hub does not move while the way is new.
+
+| By | Step |
+|---|---|
+| 2027-01-10 | Prometheus moved |
+| 2027-01-25 | Alertmanager, Grafana and ArgoCD moved |
+| 2027-01-31 | Shop frontend moved; a date for Keycloak |
 
 ## Readers of the public names (grep, 2026-12-25; to be completed)
 
