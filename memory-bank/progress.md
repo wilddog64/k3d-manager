@@ -618,3 +618,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2026-12-29 08:50 Hub deployed by the operator (08:48): deploy/hub 87b8cbe2 -> dc42406a, webhook and cloud-bridge restarted, all services healthy. Open live checks: BQ-E2 and BB-E3 (two Slack questions), GU-E2 (VectorDB panels), English Hermes messages, CVE rescan C and D after the next real repair, rotators on 2027-01-01.
 - 2026-12-29 08:56 BQ-E2 and BB-E3 PASS in Slack (operator's screenshots; 8 high-priority bugs identical in a separate count, total 56 explained). New P3: the answer to a Chinese count question is in English.
 - 2026-12-29 09:02 Bug and repair plan: the build gate accepts an approval line without a source (operator: "yes", before the t-rex work). Prototype proven on real session logs; review asked of Opus 4.8.
+- 2026-12-29 Moving memory-bank to a private repository: chosen by the operator, security track; plan in the private notes, review by Opus 4.8.
