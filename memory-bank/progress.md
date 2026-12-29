@@ -627,3 +627,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2026-12-29 Keycloak password job: rollback alert repaired in v1.52.0 with two tests; the gap in platform-ops is a P2 for v1.52.1, with one decision open (docs/bugs/2026-12-29-platform-ops-does-not-apply-every-rotator.md).
 - 2026-12-29 v1.52.0: second look by Neon at the repairs: four findings in the bug counts, repaired; CI and a last look at that change run.
 - 2026-12-29 v1.52.0: fourth look by Neon; bug counts now give a number only when every word is known.
+- 2026-12-29 v1.52.0 merged by the operator (PR #179, `f6700fb7`); admin rule back on; tag, GitHub release and agent pages done; branch k3d-manager-v1.52.1 made; retrospective written. No remote task branches to clean. Next: hub deploy by the operator; v1.52.1 bug fixes.
