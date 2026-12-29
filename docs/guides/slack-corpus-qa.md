@@ -41,9 +41,12 @@ For recent questions that name a document kind (bugs, issues, plans/specs, or re
 
 ## Count questions
 
-A bug count is answered only when every word is understood; otherwise it becomes a document search
-with a note that the question could not be read as a count. Count answers come from
-`scripts/bug-tally.py` at the indexed branch, so the numbers are exact and no model is called. It understands:
+A bug count in English or Chinese is answered by the local bug tally when the wording is understood.
+Other bug count wording is translated to a small query by the model; the model never sees bug docs or
+counts, and the tally still supplies every number. A `Counted:` line appears for model translated
+questions so you can check how the question was read. Set `K3DM_BUG_QUERY_MODEL=0` in the webhook
+environment to turn translation off. Unreadable questions fall through to document search with a note.
+It understands:
 
 | In the question | Meaning |
 |---|---|
@@ -52,11 +55,11 @@ with a note that the question could not be read as a count. Count answers come f
 | `this release`, `current release` | the current release branch |
 | nothing | all releases, newest first, the ten with a match |
 | `P0`–`P3` | that priority only; docs with no Priority line are counted separately |
+| high priority, urgent | P0 and P1 |
 | `open`/`outstanding`, `fixed`/`closed`/`resolved`/`verified` | that state |
 
 Examples: `/ask-docs how many P1 bugs from last two releases`,
 `/ask-docs how many open bugs in v1.43.0`. A bug's release is its `**Branch:**` line, else the
-release its doc was added in. Phrasings outside this table fall back to similarity search. A second
-release, an unknown word, a partial or suffixed version, or Chinese wording falls back to document
-search instead of returning a number.
+release its doc was added in. A second release, an unknown topic or date, a partial or suffixed
+version, or wording the model cannot safely translate falls back to document search.
 

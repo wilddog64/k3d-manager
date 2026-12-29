@@ -19,6 +19,7 @@ ASK_DOCS_MIN_SCORE = float(os.environ.get("K3DM_ASK_DOCS_MIN_SCORE", "0.60"))
 RECENT_POOL = 50
 MAX_EXCERPT_CHARS = 600
 MAX_REPLY_CHARS = 3000
+COUNT_SOURCES = "Sources: the bug docs linked above"
 TRUNCATION_MARKER = "…(truncated; name a release to see the full list)"
 MAX_FAILURE_METADATA_CHARS = 1200
 _LINK_REF_CACHE = None
@@ -201,7 +202,7 @@ def _sources(results):
 
 
 def _reply(prose, paths, *, scrub_prose=True, status="success", metadata=None, source_meta=None,
-           truncation_marker=TRUNCATION_MARKER, intent_line=None):
+           truncation_marker=TRUNCATION_MARKER, intent_line=None, count_sources=False):
     def source_line(path):
         suffix = ""
         if str(path).startswith("docs/bugs/") and source_meta and path in source_meta:
@@ -216,7 +217,7 @@ def _reply(prose, paths, *, scrub_prose=True, status="success", metadata=None, s
         prose = re.sub(r"\*\*(\S(?:.*?\S)?)\*\*", r"*\1*", prose)
     if intent_line:
         prose = intent_line + "\n\n" + prose
-    available = MAX_REPLY_CHARS - len(source_lines) - 2
+    available = MAX_REPLY_CHARS - len(COUNT_SOURCES if count_sources else source_lines) - 2
     if available < 0:
         available = 0
     if len(prose) > available:
@@ -238,6 +239,8 @@ def _reply(prose, paths, *, scrub_prose=True, status="success", metadata=None, s
                     boundary = index
             body = body[:boundary].rstrip() if boundary >= 0 else ""
         prose = prefix + (f"{body}\n{truncation_marker}" if body else truncation_marker)
+    if count_sources:
+        source_lines = COUNT_SOURCES if re.search(r"<[^<>|\s]+\|docs/bugs/[^<>|]+>", prose) else "Sources: none"
     return AskDocsResult(
         prose + "\n\n" + source_lines,
         status=status,
@@ -250,12 +253,16 @@ def answer(question, *, retrieve=prior_art.search, model=agent._call_gemini, k=5
     question = agent._sanitize_question(question or "")
     if not question:
         return _reply("Question rejected — too long or contains disallowed patterns.", [])
-    query = bug_count.match(question)
-    if query is not None:
+    resolved = bug_count.resolve(question, model=model if summarise else None)
+    if resolved is not None:
+        query, source = resolved
         marker = TRUNCATION_MARKER
         if query.release != "*":
             marker = '…(truncated; add a priority, e.g. "P2 bugs in v1.43.5", to narrow it)'
-        return _reply(bug_count.reply(query), [], scrub_prose=False, truncation_marker=marker)
+        prose = bug_count.reply(query)
+        if source == "model":
+            prose = f"{bug_count.interpretation(query)}\n\n{prose}"
+        return _reply(prose, [], scrub_prose=False, truncation_marker=marker, count_sources=True)
     intent_line = _unreadable_bug_count_line(question)
     recent = _wants_recent(question)
     try:
@@ -340,10 +347,4 @@ def _unreadable_bug_count_line(question):
     question = question or ""
     if bug_count.match(question) is not None:
         return None
-    if not re.search(r"(?i)(?<![A-Za-z0-9])bugs?(?![A-Za-z0-9])", question):
-        return None
-    if any(term in question for term in bug_count._CHINESE_COUNT_WORDS):
-        return bug_count._COUNT_INTENT_LINE
-    if re.match(r"(?i)^\s*(?:how\s+many|number\s+of|count|tally)(?![A-Za-z0-9])", question):
-        return bug_count._COUNT_INTENT_LINE
-    return None
+    return bug_count._COUNT_INTENT_LINE if bug_count.asks_for_number(question) else None

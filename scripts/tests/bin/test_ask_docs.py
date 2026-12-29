@@ -174,8 +174,33 @@ def test_bug_count_reply_uses_original_source_list(monkeypatch):
     monkeypatch.setattr(ask_docs.bug_count, "reply", lambda _query: "v1.43.5: 81 bug docs")
     reply = ask_docs.answer("how many bugs in v1.43.5", retrieve=lambda _q, k=5: pytest.fail("retrieved"),
                             model=lambda _p: pytest.fail("model"))
-    assert "Sources: none" in reply  # agent-audit: allow assert-removed operator-requested rollback restores prior source output
-    assert "counted" not in reply  # agent-audit: allow assert-removed operator-requested rollback restores prior source output
+    assert reply.endswith("Sources: none")
+    assert "counted" not in reply  # agent-audit: allow assert-removed replaced the source expectation above
+
+
+def test_model_count_states_interpretation_and_sources_after_reply(monkeypatch):
+    query = ask_docs.bug_count.CountQuery("v1.51.0", "P0-P1", "open")
+    monkeypatch.setattr(ask_docs.bug_count, "resolve", lambda *_a, **_k: (query, "model"))
+    monkeypatch.setattr(ask_docs.bug_count, "reply", lambda _q: "v1.51.0: 2 P0 and P1 bug docs — Open: <https://example.test/docs/bugs/a.md|docs/bugs/a.md>")
+    reply = ask_docs.answer("how many urgent bugs", model=lambda _p: "MODEL TEXT 999")
+    assert reply.startswith("Counted: v1.51.0, P0 and P1, open.")
+    assert "MODEL TEXT" not in reply and "999" not in reply
+    assert reply.endswith("Sources: the bug docs linked above")
+
+
+def test_count_source_line_reflects_links_left_after_truncation():
+    prose = "x" * 5000 + "\nOpen: <https://example.test/docs/bugs/a.md|docs/bugs/a.md>"
+    reply = ask_docs._reply(prose, [], scrub_prose=False, count_sources=True)
+    assert reply.endswith("Sources: none")
+
+
+def test_count_source_line_needs_a_real_link_and_fits_the_limit():
+    reply = ask_docs._reply("v1: 0 <none>\n_Counted from docs/bugs/ at HEAD_", [], scrub_prose=False, count_sources=True)
+    assert reply.endswith("Sources: none")
+    link = "Open: <https://example.test/docs/bugs/a.md|docs/bugs/a.md>\n"
+    for extra in range(len(link)):
+        reply = ask_docs._reply("x" * extra + "\n" + link * 400, [], scrub_prose=False, count_sources=True)
+        assert len(reply) <= ask_docs.MAX_REPLY_CHARS and reply.endswith(ask_docs.COUNT_SOURCES)
 
 
 def test_retrieval_unavailable_does_not_call_model():

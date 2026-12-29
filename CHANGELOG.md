@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Bug counts now handle Chinese and free wording, identify the interpreted filters, and cite linked bug documents.
 - `--help` for the webhook and VectorDB metrics publisher is side-effect free; a second webhook start reports the occupied port without changing jobs.
 - Timed-out webhook commands now stop their full process group and remove their temporary output file.
 - Add a read-only decision digest for recent approvals, landings, and operator waits.
