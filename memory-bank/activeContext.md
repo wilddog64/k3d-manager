@@ -4,7 +4,7 @@
 - **Operator:** only they press Promote, merge, deploy to the hub, approve intents and live changes, enter passwords. Simple English: facts first, one question last. No hurry, but focus. No question to them is open.
 - **After `/clear`:** start the board waiter (`~/.local/share/agent-board/board-wait --for k3dm`, background, one only); look with CronList and make the two reminders again if they are gone (2027-01-02 09:47 trial of Astra as second reviewer; 2027-01-03 09:12 Fable review through Duet).
 
-**Done since the handoff (2026-12-29 04:43 PST):** item 4's approval is passed on to Opus 4.8 (board, 04:41; its turn: proof, approval line, build). Item 3: CI was red because of a test with a fixed day, repaired `e2fc8c5d`, CI green on `7c28b998`.
+**Done since the handoff (2026-12-29 04:43 PST):** item 4's approval is passed on to Opus 4.8 (board, 04:41; its turn: proof, approval line, build). Item 3: CI was red because of a test with a fixed day, repaired `e2fc8c5d`, CI green on `7c28b998`, and on `732283a8` with bug-count part B.
 
 **Finish first: can finish next session**
 
