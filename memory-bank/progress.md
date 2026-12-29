@@ -620,3 +620,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2026-12-29 09:02 Bug and repair plan: the build gate accepts an approval line without a source (operator: "yes", before the t-rex work). Prototype proven on real session logs; review asked of Opus 4.8.
 - 2026-12-29 Moving memory-bank to a private repository: chosen by the operator, security track; plan in the private notes, review by Opus 4.8.
 - 2026-12-29 v1.52.0 release prepared (operator: "yes"): seven P2 bugs moved to v1.52.1; changelog, release rows, links and both agent pages written.
+- 2026-12-29 PR #179 (v1.52.0) open; both agent pages approved by the operator ("yes"); GitHub took no Copilot request, so Neon reviews in two parts.
