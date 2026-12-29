@@ -43,6 +43,7 @@ from hermes.prior_art import (  # noqa: E402
     run_sql,
     vector_literal,
 )
+from hermes import embed_usage  # noqa: E402
 from hermes.embed_cache import EmbedCache, cache_key  # noqa: E402
 
 
@@ -215,6 +216,8 @@ def main(argv=None):
                 rows.append((doc[0], doc[1], doc[3], vector))
             if rows:
                 run_sql(_upsert_script(rows))
+                if cached:
+                    embed_usage.record("cache_hit", len(cached))
             written += len(rows)
             if not args.quiet:
                 print(f"index-docs: committed {written}/{len(changed)} ({from_cache} from cache)", file=sys.stderr)

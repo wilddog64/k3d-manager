@@ -36,7 +36,7 @@ data:
           "panels": []
         },
         {
-          "id": 31,
+          "id": 36,
           "type": "row",
           "title": "Data consistency \u2014 are indexed documents synchronized with the repository?",
           "collapsed": false,
@@ -49,7 +49,7 @@ data:
           "panels": []
         },
         {
-          "id": 32,
+          "id": 37,
           "type": "row",
           "title": "Retrieval quality \u2014 do agents retrieve the correct, current documents?",
           "collapsed": false,
@@ -832,6 +832,55 @@ data:
               "legendFormat": "duration (last published)"
             }
           ]
+        },
+        {
+          "id": 31,
+          "type": "stat",
+          "title": "Gemini requests today (this Mac)",
+          "description": "The day begins at midnight Pacific. Only requests from k3d-manager on the hub Mac are counted, not other Macs or programs using the same key. Sent includes retries.",
+          "gridPos": {"x": 0, "y": 48, "w": 6, "h": 4},
+          "fieldConfig": {"defaults": {"unit": "none", "decimals": 0}, "overrides": []},
+          "options": {"graphMode": "none"},
+          "targets": [{"expr": "k3dm_embedding_requests_today{result=\"sent\"} and on() (time() < k3dm_embedding_day_end_timestamp_seconds)", "instant": true, "range": false}]
+        },
+        {
+          "id": 32,
+          "type": "stat",
+          "title": "Answered from the local cache today",
+          "description": "The day begins at midnight Pacific. Only requests from k3d-manager on the hub Mac are counted, not other Macs or programs using the same key.",
+          "gridPos": {"x": 6, "y": 48, "w": 6, "h": 4},
+          "fieldConfig": {"defaults": {"unit": "none", "decimals": 0}, "overrides": []},
+          "options": {"graphMode": "none"},
+          "targets": [{"expr": "k3dm_embedding_cache_hits_today and on() (time() < k3dm_embedding_day_end_timestamp_seconds)", "instant": true, "range": false}]
+        },
+        {
+          "id": 33,
+          "type": "stat",
+          "title": "Day limit used",
+          "description": "The day begins at midnight Pacific. Only requests from k3d-manager on the hub Mac are counted, not other Macs or programs using the same key. Sent includes retries.",
+          "gridPos": {"x": 12, "y": 48, "w": 6, "h": 4},
+          "fieldConfig": {"defaults": {"unit": "percent", "decimals": 0}, "overrides": []},
+          "options": {"graphMode": "none", "mappings": [{"type": "value", "options": {"-1": {"text": "limit not set"}}}]},
+          "targets": [{"expr": "((100 * k3dm_embedding_requests_today{result=\"sent\"} / ignoring(result) k3dm_embedding_daily_limit) or ignoring(result) (k3dm_embedding_requests_today{result=\"sent\"} * 0 - 1)) and on() (time() < k3dm_embedding_day_end_timestamp_seconds)", "instant": true, "range": false}]
+        },
+        {
+          "id": 34,
+          "type": "stat",
+          "title": "Age of these numbers",
+          "description": "The day begins at midnight Pacific. Only requests from k3d-manager on the hub Mac are counted, not other Macs or programs using the same key.",
+          "gridPos": {"x": 18, "y": 48, "w": 6, "h": 4},
+          "fieldConfig": {"defaults": {"unit": "s", "decimals": 0, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 3600}, {"color": "red", "value": 21600}]}}, "overrides": []},
+          "options": {"graphMode": "none"},
+          "targets": [{"expr": "time() - k3dm_embedding_usage_read_timestamp_seconds", "instant": true, "range": false}]
+        },
+        {
+          "id": 35,
+          "type": "timeseries",
+          "title": "Gemini requests today by result",
+          "description": "The day begins at midnight Pacific. Only requests from k3d-manager on the hub Mac are counted, not other Macs or programs using the same key. Sent includes retries.",
+          "gridPos": {"x": 0, "y": 52, "w": 24, "h": 8},
+          "fieldConfig": {"defaults": {"unit": "none", "decimals": 0}, "overrides": []},
+          "targets": [{"expr": "k3dm_embedding_requests_today and on() (time() < k3dm_embedding_day_end_timestamp_seconds)", "legendFormat": "{{result}}"}]
         }
       ]
     }

@@ -2,13 +2,13 @@
 
 **Status:** OPEN — captured 2026-11-21 from an operator screenshot
 **Priority:** P3 (cosmetic: the values are right, the colour reads as an alarm)
-**Triage:** patch → v1.50.2 — operator, 2026-12-13 ("yes"); was v1.47.1, not fixed there
-**Branch:** `k3d-manager-v1.50.2`
+**Triage:** carry → v1.52.0 — operator, 2026-12-27 ("yes" to "put the 10 into v1.52.0") (was: patch → v1.50.2)
+**Branch:** `k3d-manager-v1.52.0`
 **Introduced by:** unknown
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
 **Classified:** P3 by gemini-4-argon-medium, 2026-11-22 (Cosmetic Grafana threshold misconfiguration where the Host Disk "Free" bytes panel renders every host above 80 bytes in red.)
-**Waiting on:** dispatch — since 2026-11-25
+**Waiting on:** spec — since 2026-12-27
 **Prior art:** exact-slug glob none; read 2026-10-30-host-disk-labels-the-new-hub-as-m4-and-cannot-reach-m2.md (different root cause); `make find-similar-docs` not run (vector store unavailable)
 
 ## Symptom

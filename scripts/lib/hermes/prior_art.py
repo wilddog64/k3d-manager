@@ -27,6 +27,7 @@ from datetime import date
 import urllib.error
 import urllib.request
 from pathlib import Path
+from . import embed_usage
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
@@ -664,11 +665,17 @@ def _embed_one(text, task_type, key, attempts):
     """
     delay = 2.0
     for attempt in range(1, attempts + 1):
+        request = _embed_request(text, task_type, key)
+        sent_at = time.time()
+        embed_usage.record("sent", now=sent_at)
         try:
-            with urllib.request.urlopen(_embed_request(text, task_type, key), timeout=120) as resp:
-                return json.loads(resp.read().decode("utf-8"))
+            with urllib.request.urlopen(request, timeout=120) as resp:
+                result = json.loads(resp.read().decode("utf-8"))
+                embed_usage.record("ok", now=sent_at)
+                return result
         except urllib.error.HTTPError as exc:
             asked, quota = _error_detail(exc)
+            embed_usage.record(embed_usage.classify(exc.code, quota), now=sent_at)
             last = f"HTTP {exc.code}"
             if quota:
                 last = f"{last} (quota {quota})"
@@ -681,10 +688,14 @@ def _embed_one(text, task_type, key, attempts):
             if exc.code not in (429, 500, 502, 503, 504) or attempt == attempts:
                 raise EmbeddingsUnavailable(f"embeddings API returned {last}") from None
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+            embed_usage.record("no_answer", now=sent_at)
             last = type(exc).__name__
             if attempt == attempts:
                 raise EmbeddingsUnavailable(f"embeddings API unreachable ({last})") from None
             wait = delay
+        except Exception:
+            embed_usage.record("no_answer", now=sent_at)
+            raise
         time.sleep(wait)
         delay = min(delay * 2, EMBED_MAX_BACKOFF)
     raise EmbeddingsUnavailable(f"embeddings API gave up after {attempts} attempts")

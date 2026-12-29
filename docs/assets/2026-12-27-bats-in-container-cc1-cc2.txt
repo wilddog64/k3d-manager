@@ -1,0 +1,67 @@
+Captures CC1 and CC2 for docs/plans/v1.51.0-console-mac-test-runner-child-c-bats-and-faults.md
+Host: m4-air, 2026-12-27 13:52 to 14:15 PST, Docker 29.8.2, tree 4ccde50f5589e8190dd23e428577313ed7846898
+Container: the flags of scripts/lib/remote_test/serve.py (no network, read-only, 2 cores, 2 GB, 512 processes, /work 768 MB), ubuntu 24.04 by digest,
+bash 5.2.21, bats 1.14.0 (sha256 bb537b70...9177, equal to the Homebrew formula), yq 4.55.1 linux arm64 (sha256 69d0349d...80e9, equal to the published one), jq 1.7, shellcheck 0.9.0, ripgrep 14.1.0,
+gettext-base, openssl, curl, zsh, procps, file. Two containers at the same time, two files at a time in each.
+
+CC1
+first pass, without the last six tools: 351 files, 294 green, 9 min
+second pass, with them: the 68 files that failed or skipped more than on the M4; 35 green
+files with skipped tests compared with the M4 under bash 5: only files with the same number of skipped tests are on the list
+third pass, the whole list with the final tools: 303 files, 303 green, 3228 tests, 14 skipped, the same counts as before, 6.5 min; most memory 376 MB, /work 73 MB
+bats -- <file>: refused, Bad command line option '--'
+app_cve_scan.bats: 15 s in the container, 108 s in the landing on the M4 (beside its run under bash 3.2)
+
+Not on the list (48): exit code, tests ok, not ok, skipped, seconds
+1	4	4	0	9	scripts/tests/bin/appset_values_ref_default.bats
+0	7	0	7	1	scripts/tests/bin/ask_bash_network.bats
+0	63	0	10	14	scripts/tests/bin/ask_bash_scope.bats
+0	30	0	5	2	scripts/tests/bin/ask_kubeconfig.bats
+1	4	2	0	1	scripts/tests/bin/cloudflared_secret_argv.bats
+0	4	0	1	0	scripts/tests/bin/cluster_status_app_cluster_registration.bats
+0	82	0	1	2	scripts/tests/bin/cluster_up.bats
+0	3	0	1	0	scripts/tests/bin/control_linux_vagrant.bats
+1	7	10	0	3	scripts/tests/bin/dispatch_stall_state.bats
+124	49	0	0	240	scripts/tests/bin/dr_drill.bats
+1	0	82	0	2	scripts/tests/bin/hub_cutover.bats
+0	81	0	2	23	scripts/tests/bin/hub_deploy.bats
+1	93	1	0	21	scripts/tests/bin/hub_promote.bats
+0	10	0	3	0	scripts/tests/bin/install_browser_relays.bats
+1	5	11	1	1	scripts/tests/bin/install_sudoers.bats
+1	0	10	0	0	scripts/tests/bin/k3dm_wrangler.bats
+1	96	11	0	50	scripts/tests/bin/machine_setup.bats
+1	29	20	0	10	scripts/tests/bin/machine_setup_acceptance.bats
+1	9	7	0	1	scripts/tests/bin/rotate_webhook_token.bats
+1	0	7	0	0	scripts/tests/bin/status_webhook_secret_argv.bats
+0	54	0	54	1	scripts/tests/bin/verified_stage.bats
+124	44	2	3	240	scripts/tests/bin/web_console_sshd.bats
+0	2	0	2	0	scripts/tests/host/machine_secrets_real_keychain.bats
+1	0	1	0	0	scripts/tests/lib/feature_flags_manifests.bats
+1	6	4	0	2	scripts/tests/lib/k3s_hostinger_tunnel_path.bats
+1	1	3	0	0	scripts/tests/lib/keychain_write.bats
+1	1	4	0	0	scripts/tests/lib/ssh_config_guard.bats
+0	16	0	2	1	scripts/tests/plugins/alertmanager_config_secret.bats
+1	0	1	0	0	scripts/tests/plugins/argocd_app_alert_regex.bats
+1	3	2	0	0	scripts/tests/plugins/argocd_cve_pin_appset.bats
+0	15	0	5	1	scripts/tests/plugins/argocd_loki.bats
+1	1	1	0	0	scripts/tests/plugins/component_inventory_alert_rules.bats
+1	76	3	0	17	scripts/tests/plugins/dev_hub.bats
+1	0	2	0	1	scripts/tests/plugins/dispatch_alert_rules.bats
+1	75	4	0	9	scripts/tests/plugins/e2e.bats
+1	26	2	0	1	scripts/tests/plugins/e2e_observability.bats
+0	3	0	1	0	scripts/tests/plugins/e2e_order_rate_limit.bats
+1	100	1	0	4	scripts/tests/plugins/e2e_remote.bats
+1	53	1	0	1	scripts/tests/plugins/grafana_dashboard_appsets.bats
+1	8	1	0	0	scripts/tests/plugins/grafana_dashboard_pr_checks.bats
+1	134	1	0	30	scripts/tests/plugins/hub_data.bats
+1	6	1	0	0	scripts/tests/plugins/hub_pushgateway.bats
+0	32	0	1	2	scripts/tests/plugins/keycloak.bats
+1	0	28	0	31	scripts/tests/plugins/password_bundle.bats
+1	0	4	0	1	scripts/tests/plugins/precommit_bug_priority.bats
+1	12	1	0	0	scripts/tests/plugins/slack_slash_commands.bats
+1	31	2	0	2	scripts/tests/plugins/tunnel.bats
+1	10	1	0	4	scripts/tests/plugins/vault_app_token_integration.bats
+
+CC2: 15 planted faults of CVE rescan C, each with a whole test file or a group of tests
+one at a time: 14 caught, 1 'not applied' (its code has changed since), 38 s, most memory 144 MB, /work 72 MB
+two at a time, two trees: the same answers, 21 s, most memory 219 MB, /work 145 MB

@@ -2,6 +2,7 @@
 
 **Status:** OPEN
 **Priority:** P3 (test only)
+**Classified:** P3 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-27 — agrees: "Test-only flakiness from fixed sleeps under load; production code is unaffected and tests pass when run alone."
 **Severity:** Low
 **Introduced by:** pre-existing
 **Should have been caught by:** review

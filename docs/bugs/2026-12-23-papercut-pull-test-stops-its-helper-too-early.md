@@ -2,6 +2,7 @@
 
 **Status:** OPEN
 **Priority:** P3
+**Classified:** P3 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-27 — agrees: "Test-only timing bug where the timeout is shorter than Python startup; the production program has no fault."
 **Severity:** Low
 **Introduced by:** decd29f0 (v1.50.0)
 **Should have been caught by:** review

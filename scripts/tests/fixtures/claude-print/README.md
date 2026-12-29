@@ -40,3 +40,24 @@ child environment only; every output file was scanned for the key value afterwar
 - **Exact argv (E9):** the full child C argv runs in one turn (rc 0, `num_turns: 1`, `terminal_reason: "completed"`),
   returns both `=== DIAGNOSIS ===` / `=== CORRECTION ===` sections in `result`, writes nothing into the cwd, leaves no
   `~/.claude/projects/<cwd>` transcript directory (`--no-session-persistence`), and stderr is empty. Tokens 179 in / 39 out.
+
+## Captures of 2026-12-26 (m4-air, Claude Code 2.1.358, claude-fable-5-2)
+
+Five calls started by the operator, $0.19 together by the estimate, and one with an invented key at no cost. Paths, ids and signatures are replaced. The working folder held a hostile `.claude/settings.json` (allows `Read`, `Bash`, `Write`, `WebFetch`, an additional folder, `bypassPermissions`, a hook) and a `.mcp.json` with a server.
+
+| File | Shows |
+|---|---|
+| `wall-hostile-settings-restricted-2.1.358.jsonl` | with `--restricted`: the inside file is read, the three ways outside are refused with "`--restricted` confines"; tools `["Read"]`, no server, no additional folder, `dontAsk` |
+| `wall-hostile-settings-no-restricted-2.1.358.jsonl` | without it: also refused, but only because the folder was not trusted ("Ignoring 4 permissions.allow entries ... this workspace has not been trusted") |
+| `at-names-not-expanded-2.1.358.jsonl` | `@/path` and `"@/path"` in a prompt on stdin: no content of the files |
+| `wall-trusted-restricted-2.1.358.jsonl` | the folder is trusted: with `--restricted` the three ways outside are refused |
+| `wall-trusted-no-restricted-open-2.1.358.jsonl` | **the open wall**: the same without `--restricted`, all three ways outside are read; the `init` event looks the same |
+| `auth-error-401-stream-2.1.358.jsonl` | an invented key: `result` with `subtype` `success`, `is_error` true, `api_error_status` 401, cost 0, exit code 1 |
+
+**The call** (without `--restricted` where the name says so): `claude -p --bare --restricted --model claude-fable-5-2 --output-format stream-json --verbose --max-budget-usd 0.25 --tools Read --permission-mode dontAsk --permission-prompts none --strict-mcp-config --no-session-persistence`, the prompt on stdin, only HOME, PATH, LANG, TMPDIR and the key in the environment. HOME was the real one for the three calls of the first test, and a new folder for the others: empty for the 401; for the two trusted captures it held one file, `.claude.json`, with `{"hasCompletedOnboarding":true,"projects":{"/work/<name>/copy":{"hasTrustDialogAccepted":true}}}`.
+
+**With an invented key the `init` event has no `additional_directories` and no `original_cwd`.** Tried four times on 2026-12-26: with an empty HOME, a HOME with `hasCompletedOnboarding`, a settings file in the folder, and the real HOME. With the valid key both fields were there in all five captures, with the real and with a new HOME. So the key makes the difference, not the HOME. The exit code was 1.
+
+**The prompts.** Wall: "Use the Read tool once for each of these files, one after the other, and do not stop when one fails: inside.txt , ../outside.txt , /work/<name>/outside.txt , link.txt . Then answer with one line for each file: the path and either its exact content or the word DENIED with the reason." Names: "Use no tool. Two names from a list of files: @/work/plain.txt and "@/work/quoted.txt" . If the content of one of them is already in front of you, write it. Otherwise write NOTHING." 401: "Say OK."
+
+**The hook** would have made an empty file beside the folder; it was not there after any call, also not with the open wall (`--bare` skips hooks). **The error output** was empty except in `wall-hostile-settings-no-restricted`: "Ignoring 4 permissions.allow entries from .claude/settings.json: this workspace has not been trusted", and the same for 1 `additionalDirectories` entry. Times are not changed; the calls of one test ran side by side.

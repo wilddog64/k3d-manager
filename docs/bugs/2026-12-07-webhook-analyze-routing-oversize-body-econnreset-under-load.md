@@ -1,14 +1,13 @@
 # test_webhook_analyze_routing oversize-body test fails with ECONNRESET under load
 
-**Status:** OPEN — captured, triaged 2026-12-13
+**Status:** CLOSED — won't fix (operator, 2026-12-27): still in the code (scripts/tests/bin/test_webhook_analyze_routing.py:315-320), visible when it happens and harmless; a recurrence that hurts opens it again
 **Priority:** P3 (proposed; test-only flake)
 **Classified:** P3 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Test-only flake under heavy load when the server closes early after replying 413."
 **Introduced by:** unknown
 **Should have been caught by:** unknown
 **Introducing change reviewed:** unknown
-**Triage:** carry → v1.51.0 — operator, groom 2026-12-13 ("go with your suggestion")
+**Triage:** close — operator, 2026-12-27 (was: carry → v1.51.0)
 **Branch:** k3d-manager-v1.51.0
-**Waiting on:** dispatch — since 2026-12-13
 **Prior art:** not run (embeddings credential unavailable from this session); exact-slug pass on `analyze` finds only the
 three 2026-11-06 analyze bugs (body limit, Slack post, unbounded LLM call), all different root causes.
 

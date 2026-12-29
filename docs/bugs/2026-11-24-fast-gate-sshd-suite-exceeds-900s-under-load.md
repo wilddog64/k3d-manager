@@ -1,12 +1,11 @@
 # Fast gate: `web_console_sshd.bats` takes ~580 s idle and exceeds the 900 s suite limit under host load
 
-**Status:** OPEN — captured 2026-11-24, not triaged
+**Status:** CLOSED — won't fix (operator, 2026-12-27): still in the code (scripts/ci/fast_gate.sh:33, scripts/tests/bin/web_console_sshd.bats:126), visible when it happens and harmless; a recurrence that hurts opens it again
 **Priority:** P3 (test/gate only; the installer behaves correctly; a land retry on a quieter host passes)
-**Triage:** backlog — pull into a release that already touches `scripts/ci/fast_gate.sh` (operator, 2026-11-25); Argon blind classification, Claude verified
+**Triage:** close — operator, 2026-12-27 (was: backlog)
 **Introduced by:** unknown (the suite grew with v1.45.0 and R3 `totp-b` `d6e1e7a6`; the limit is `scripts/ci/fast_gate.sh:29`)
 **Should have been caught by:** none
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-11-24
 **Classified:** P3 by gemini-4-argon-medium, 2026-11-24 (test-suite/fast-gate timeout under heavy host load, not installer behaviour; a retry on a quieter host passes); matches Claude.
 **Prior art:** slug ls found no match; `docs/bugs/2026-11-23-web-console-bats-lock-busy-test-races-10s-stale-window.md` (read, same suite family under load, different cause: a lock-age race, not run time); `make find-similar-docs` not run (vector store unavailable on m4)
 

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>com.k3d-manager.fable-review</string>
+  <key>ProgramArguments</key><array><string>{{REPO_ROOT}}/bin/k3dm-fable-review</string><string>serve</string></array>
+  <key>EnvironmentVariables</key><dict>
+    <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
+  <key>LimitLoadToSessionType</key><string>Aqua</string>
+  <key>QueueDirectories</key><array><string>{{HOME}}/.local/share/k3d-manager/fable-review/orders</string></array>
+  <key>RunAtLoad</key><true/><key>ExitTimeOut</key><integer>30</integer><key>Umask</key><integer>63</integer>
+  <key>StandardOutPath</key><string>{{HOME}}/.local/share/k3d-manager/logs/fable-review.log</string>
+  <key>StandardErrorPath</key><string>{{HOME}}/.local/share/k3d-manager/logs/fable-review.log</string>
+</dict></plist>

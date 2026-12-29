@@ -5,9 +5,9 @@
 **Introduced by:** `3a254484` (2026-09-27, "metrics push skipped (non-fatal)")
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-11-29
-**Branch:** `k3d-manager-v1.50.2`
-**Triage:** patch → v1.50.2 — operator, 2026-12-13 ("yes"); was v1.48.0, not fixed there
+**Waiting on:** spec — since 2026-12-27
+**Branch:** `k3d-manager-v1.52.0`
+**Triage:** carry → v1.52.0 — operator, 2026-12-27 ("yes" to "put the 10 into v1.52.0") (was: patch → v1.50.2)
 **Classified:** P2 by gemini-4-argon-medium, 2026-11-29 — Degrades failure signaling by exiting zero on exhausted push retries, though callers work around it via stdout grepping and staleness alerts.
 **Prior art:** exact-slug glob: none; `docs/bugs/2026-10-05-nightly-test-metrics-push-failure-is-silent.md` read — FIXED by a staleness alert, not by a failure signal from the exporter (related, different fix layer); `make find-similar-docs` not run
 **Severity:** low — the staleness alerts still fire after hours; but no caller can tell "published" from "push failed" except by grepping stdout

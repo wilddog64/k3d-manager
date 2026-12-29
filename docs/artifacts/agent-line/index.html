@@ -115,7 +115,7 @@ button:hover{border-color:var(--ink)}
   <p class="gap" id="gap"></p>
 </div></section>
 
-<section class="band foot"><div class="wrap">Built from the k3d-manager source and docs as of 2026-12-26 (v1.51.2). The agent run is real; the agent and dispatch runs are real; the security-layer and multi-vendor events are real (2026-11-30); the CVE, cloud-request and shopping-cart plays are typical runs drawn from the code paths, not one logged night. Secrets, hostnames and personal details are left out.</div></section>
+<section class="band foot"><div class="wrap">Built from the k3d-manager source and docs as of 2026-12-29 (v1.52.0). The agent run is real; the agent and dispatch runs are real; the security-layer and multi-vendor events are real (2026-11-30); the CVE, cloud-request and shopping-cart plays are typical runs drawn from the code paths, not one logged night. Secrets, hostnames and personal details are left out.</div></section>
 
 <script>
 {
@@ -129,7 +129,7 @@ agents:{h:"How a change travels through k3d-manager's agents",lede:"Every fix or
  {n:'Blind review',w:'a',t:"Reviewers who never saw Claude's opinion",d:['Medium or high risk specs get two independent reviews; low risk gets one.','The brief holds no verdicts, so reviewers are not anchored.','Claude checks every finding in the code before accepting it.'],f:'M2b: first review found 3 blockers, the re-review 2 more. Both rounds fixed before dispatch.'},
  {n:'Approve',w:'g',t:'The operator approves the intents',d:['Each evidence item carries one plain sentence of what it shows.',"Dispatch refuses to start without the operator's recorded approval.",'If a review changes the wording, approval is asked again.']},
  {n:'Dispatch',w:'b',t:'A worker implements it',d:['Luna works in an isolated worktree with no network, for code and docs alike.','It may only touch the files the spec lists, and cannot commit.','At most three dispatches run at once, one per file.']},
- {n:'Verify',w:'r',t:'Claude verifies from the Acceptance block only',d:['Reads the diff against the spec, then reruns tests outside the sandbox.','Shell code runs under bash 5 and macOS bash 3.2.','Each "must not" gets a mutant, a deliberately broken copy; a test must go red.'],f:'A survivor sends the work back to the worker as a correction round, then verify runs again.'},
+ {n:'Verify',w:'r',t:'Claude verifies from the Acceptance block only',d:['Reads the diff against the spec, then reruns tests outside the sandbox.','Shell code runs under bash 5 and macOS bash 3.2.','Each "must not" gets a mutant, a deliberately broken copy; a test must go red. These runs can go to a second Mac, in a sealed container.'],f:'A survivor sends the work back to the worker as a correction round, then verify runs again.'},
  {n:'Land',w:'r',t:'Land onto the release branch',d:['A gate refuses files outside the spec, unless the operator approves.','The exact test command runs once more on the merged result, without access to any cluster.','Status and the memory log are updated at once.']},
  {n:'PR review',w:'a',t:'Release PR, reviewed again',d:['A normal PR with every check run on its exact commit.','Copilot on release PRs; other repos get a blind agent review.','Every comment is fixed or answered, and its thread resolved.']},
  {n:'Merge',w:'g',t:'The operator merges',d:['Only a person merges to main.','Nothing is force-pushed; hooks are never skipped.']},

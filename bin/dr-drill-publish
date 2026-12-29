@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+export GIT_TERMINAL_PROMPT=0
+export GIT_SSH_COMMAND='ssh -o BatchMode=yes -o ConnectTimeout=15'
+
 RESULTS_REPO="${K3DM_HUB_DATA_REPO:-git@github-k3dm-hub-data:wilddog64/k3dm-hub-data.git}"
 DR_DRILL_HOST="${K3DM_DR_DRILL_HOST:-m2jump}"
 PUSHGATEWAY_URL="${K3DM_DR_DRILL_PUSHGATEWAY_URL:-http://localhost:19094/metrics/job/k3dm-dr-drill}"
@@ -37,13 +40,14 @@ _m2_ssh() {
   return "$status"
 }
 
-remote_file="$(_m2_ssh 'cd ~/.k3dm/dr-drill && find . -maxdepth 1 -type f -name "*.json" -print | sort -r | head -1')"
+remote_file="$(_m2_ssh 'cd ~/.k3dm/dr-drill 2>/dev/null || { echo "M2 has no result JSON"; exit 0; }; find . -maxdepth 1 -type f -name "*.json" -print | sort -r | head -1')"
+[[ "$remote_file" != 'M2 has no result JSON' ]] || { echo '[dr-drill-publish] M2 has no result JSON' >&2; exit 1; }
 [[ -n "$remote_file" ]] || { echo '[dr-drill-publish] M2 has no result JSON' >&2; exit 1; }
 remote_name="${remote_file##*/}"
 [[ "$remote_file" == "./${remote_name}" && "$remote_name" =~ ^[0-9]{8}T[0-9]{6}Z\.json$ ]] || { echo '[dr-drill-publish] refusing unexpected M2 result path' >&2; exit 1; }
 result="${stage}/result.json"
 _m2_ssh cat -- ".k3dm/dr-drill/${remote_name}" > "$result"
-jq -e '(.run_timestamp|type == "string" and test("^[0-9]{8}T[0-9]{6}Z$")) and (.success|type == "boolean") and (.rto_seconds|type == "number") and (.rpo_seconds|type == "number") and (.checks|type == "object")' "$result" >/dev/null || { echo '[dr-drill-publish] invalid result schema' >&2; exit 1; }
+jq -e '(.run_timestamp|type == "string" and test("^[0-9]{8}T[0-9]{6}Z$")) and (.success|type == "boolean") and (.rto_seconds|type == "number") and (.rpo_seconds|type == "number") and (.checks|type == "object") and (((.refused == null) and (.checks|length > 0)) or ((.refused|type == "string" and length > 0) and (.success == false)))' "$result" >/dev/null || { echo '[dr-drill-publish] invalid result schema' >&2; exit 1; }
 stamp="$(jq -r .run_timestamp "$result")"
 repo="${stage}/repo"
 git clone --depth 1 --branch results "$RESULTS_REPO" "$repo"

@@ -322,11 +322,11 @@ retains gauges after a publisher stops.
 
 ### The metrics publisher
 
-`bin/k3dm-vectordb-metrics` is the publisher named above. It takes no arguments and no flags: it
-runs `bin/k3dm-vectordb-status --json`, converts the payload to a Prometheus text block and POSTs it
-to `<pushgateway>/metrics/job/k3dm-vectordb`. `K3DM_VECTORDB_PUSHGATEWAY_URL` overrides the hub
-target (default `http://localhost:19094`); the generic `K3DM_PUSHGATEWAY_URL` remains reserved for
-app-cluster jobs.
+`bin/k3dm-vectordb-metrics` is the publisher named above. It accepts only `--help`; a normal run
+publishes to the Pushgateway. It runs `bin/k3dm-vectordb-status --json`, converts the payload to a
+Prometheus text block and POSTs it to `<pushgateway>/metrics/job/k3dm-vectordb`.
+`K3DM_VECTORDB_PUSHGATEWAY_URL` overrides the hub target (default `http://localhost:19094`); the
+generic `K3DM_PUSHGATEWAY_URL` remains reserved for app-cluster jobs.
 
 | Metric | Source field |
 |---|---|
@@ -417,6 +417,14 @@ reachability, index age, and corpus size. **Data consistency** shows missing, st
 documents, drift age, and backlog. **Retrieval quality** shows recall@5 and hard-negative
 intrusion@5 by directory, outdated returned rows, and time since the last probe. The existing
 **Ingestion** row shows indexing results and work per run.
+
+The row also shows **Gemini requests today (this Mac)**, local cache hits, the daily-limit
+percentage when `K3DM_EMBEDDINGS_DAILY_LIMIT` is set, the age of the last published numbers, and
+request results by outcome. The day starts at midnight Pacific. Counts include only requests made
+by k3d-manager on the hub Mac; `sent` includes retries. The local SQLite ledger is
+`~/.cache/k3dm/embedding-usage.sqlite`, or the path in `K3DM_EMBED_USAGE`. Set
+`K3DM_EMBEDDINGS_DAILY_LIMIT` to a positive whole number to show the percentage. The ledger stores
+counts and timestamps only, and a failed counter never stops indexing or search.
 
 The `k3dm-vectordb-retrieval` Pushgateway job publishes `k3dm_vectordb_retrieval_recall_at5` and
 `k3dm_vectordb_retrieval_intrusion_at5` by directory, the corresponding

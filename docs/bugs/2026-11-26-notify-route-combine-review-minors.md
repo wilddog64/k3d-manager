@@ -6,8 +6,8 @@
 **Should have been caught by:** review
 **Introducing change reviewed:** yes (Fable combine review, 2026-11-26)
 **Waiting on:** dispatch — since 2026-11-29
-**Branch:** `k3d-manager-v1.50.2`
-**Triage:** patch → v1.50.2 — operator, 2026-12-13 ("yes"); was v1.48.0, not fixed there
+**Branch:** none, backlog
+**Triage:** backlog, checked in the code 2026-12-27: silent, still there — operator, 2026-12-27 ("keep the other 26 open") (was: patch → v1.50.2)
 **Classified:** P2 by gemini-4-argon-medium, 2026-11-29 — Includes functional defects where thread `ask` replies in routed threads are lost or misplaced, doctor misreports 512-byte maps as invalid, and unsupported handlers ignore `notify_route`.
 **Prior art:** exact-slug glob: none; `make find-similar-docs` not run
 **Severity:** low — hygiene, test-control and docs gaps; no spill or leak found (MAJOR M1 and MINOR m1, m2 fixed in p2e)

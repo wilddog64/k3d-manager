@@ -1,14 +1,13 @@
 # wcb-capture api: team resolution always falls back (organization result is an object, not a list)
 
-**Status:** OPEN — captured 2026-11-28
+**Status:** CLOSED — won't fix (operator, 2026-12-27): still in the code (scripts/lib/wcb_capture/api.py:95-97), visible when it happens and harmless; a recurrence that hurts opens it again
 **Priority:** P3 (proposed; the per-value fallback prompts work, so sitting 1 is not blocked; Argon classifies)
 **Classified:** P2 by gemini-4-argon-medium, 2026-11-29 — Automatic team resolution in `wcb-capture api` fails due to expecting a list instead of an object, degrading functionality with a manual prompt workaround.
 **Introduced by:** `6b479708` (capture kit child c)
 **Should have been caught by:** live check (S-E4, the first sitting); the offline stubs encoded the assumed shapes
 **Introducing change reviewed:** yes (both)
-**Waiting on:** dispatch — since 2026-11-29
 **Branch:** `k3d-manager-v1.50.2`
-**Triage:** patch → v1.50.2 — operator, 2026-12-13 ("yes"); was v1.47.0, not fixed there
+**Triage:** close — operator, 2026-12-27 (was: patch → v1.50.2)
 **Prior art:** not run
 
 ## What happened (operator, m4-air, 2026-11-28 ~12:07)

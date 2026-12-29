@@ -744,6 +744,7 @@ def test_place_is_asked_once(world_factory, tmp_path, monkeypatch):
                                 ("scripts/lib/chat_questions.py", library / "chat_questions.py"),
                                 ("scripts/lib/hermes/pr_checks.py", library / "hermes/pr_checks.py"),
                                 ("scripts/lib/hermes/prior_art.py", library / "hermes/prior_art.py"),
+                                ("scripts/lib/hermes/embed_usage.py", library / "hermes/embed_usage.py"),
                                 ("scripts/lib/hermes/__init__.py", library / "hermes/__init__.py"),
                                 ("scripts/lib/webhook/redact.py", library / "webhook/redact.py")):
         shutil.copyfile(ROOT / source, destination)

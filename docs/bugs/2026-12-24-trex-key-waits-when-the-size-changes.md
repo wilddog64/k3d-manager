@@ -2,6 +2,7 @@
 
 **Status:** OPEN
 **Priority:** P3
+**Classified:** P3 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-27 — agrees: "Rare simultaneous resize-and-key edge case delays one key until next input; no key is lost."
 **Severity:** Low
 **Waiting on:** operator decision — since 2026-12-24
 **Introduced by:** pre-existing (crossterm 0.29.0)

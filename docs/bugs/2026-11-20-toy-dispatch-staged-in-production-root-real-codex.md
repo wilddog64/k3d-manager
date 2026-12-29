@@ -1,8 +1,9 @@
 # Bug: a toy dispatch for a live check started in the production root with the real Codex
 
 **Status:** OPEN — captured 2026-11-20; incident contained (worker stopped, run abandoned)
+**Branch:** none, backlog
 **Priority:** P3
-**Triage:** backlog — pull into a release that already touches `bin/k3dm-codex-dispatch` (operator, 2026-11-25); Argon blind classification, Claude verified
+**Triage:** backlog, checked in the code 2026-12-27: silent, still there — operator, 2026-12-27 ("keep the other 26 open") (was: backlog)
 **Introduced by:** pre-existing
 **Should have been caught by:** none
 **Introducing change reviewed:** no

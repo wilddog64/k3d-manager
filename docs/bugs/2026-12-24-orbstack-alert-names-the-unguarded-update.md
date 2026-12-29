@@ -2,11 +2,14 @@
 
 **Status:** OPEN
 **Priority:** P2
+**Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-27 — agrees: "Alert instructs running unguarded orbctl update, skipping backups and Vault recovery; workaround is running make orbstack-upgrade."
+**Branch:** `k3d-manager-v1.52.1`
+**Triage:** patch → v1.52.1 — operator, 2026-12-29 ("yes") (was: carry → v1.52.0, groom 2026-12-27)
 **Severity:** Medium
 **Introduced by:** d0c247dc
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** spec — since 2026-12-24
+**Waiting on:** spec — since 2026-12-27
 **Prior art:** `docs/bugs/2026-10-12-orbstack-update-is-invisible-to-monitoring.md` — added this alert; the guarded command came later (v1.43.9), and the text was not changed. `make find-similar-docs` could not run (the Keychain is locked on the m4).
 
 ## Symptom

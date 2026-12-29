@@ -1,11 +1,14 @@
 # More scripts on the Mac put secrets in process arguments: the Vault backend, ldap.sh and the k3s join token
 
-**Status:** OPEN — captured 2026-12-23, not triaged
+**Status:** OPEN — captured 2026-12-23, not triaged Part a (Vault writes of `ldap.sh`, the Vault backend and Active Directory) landed `e141fdf7`, 2026-12-28; parts b to e are open (`docs/plans/mac-vault-writes-secrets-out-of-argv.md`).
 **Priority:** P2 (proposed; security, so not parked below P2)
+**Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-27 — agrees: "Secrets in Mac argv and AWS SSM command history expose credentials locally and in account logs; security hardening needed."
+**Branch:** none, security track
+**Triage:** security track, no release — operator, groom 2026-12-27 ("yes, and we can pass security to 4.8"): the security agent (Opus 4.8) writes the fix spec
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-23
+**Waiting on:** spec — since 2026-12-27
 **Prior art:** `docs/bugs/2026-12-13-vault-seed-puts-secret-values-in-argv.md` — same class; batches 2a to 2c repair its sites, and these are in no batch
 
 ## What happens (from the code, 2026-12-23; not seen live)

@@ -4,6 +4,22 @@
 .DEFAULT_GOAL := help
 
 .PHONY: lint-python component-inventory component-inventory-push docs-regen docs-check
+.PHONY: remote-test remote-test-image remote-test-key-install remote-test-off remote-test-on
+
+remote-test: ## Run Python or bats test files on the M2, or here if it cannot (FILES="..." [FAULTS=] [REF=] [PATCH=] [LOCAL=1])
+	@set -f; [ "$$LOCAL" = 1 ] || LOCAL=; /usr/bin/python3 -I bin/k3dm-remote-test $${REF:+"--ref=$$REF"} $${PATCH:+"--patch=$$PATCH"} $${FAULTS:+"--faults=$$FAULTS"} $${LOCAL:+--local} -- $$FILES
+
+remote-test-image: ## Build the sealed remote test image on the M2
+	@/usr/bin/python3 -I bin/k3dm-remote-test-host image-build
+
+remote-test-key-install: ## Install the restricted remote test key (PUB=...)
+	@/usr/bin/python3 -I bin/k3dm-remote-test-host key-install "$$PUB" "$$REPO" "$$FROM"
+
+remote-test-off: ## Disable remote tests (STOP=1 also stops a running job)
+	@/usr/bin/python3 -I bin/k3dm-remote-test-host off "$$STOP"
+
+remote-test-on: ## Enable remote tests
+	@/usr/bin/python3 -I bin/k3dm-remote-test-host on
 .PHONY: vcluster-up vcluster-down
 
 vcluster-up: ## Create the disposable throwaway vCluster
@@ -54,9 +70,9 @@ RELAY_DIR        ?= workers/slack-relay
 K3DM_PYTHON3_PATH ?= /opt/homebrew/opt/python@3.14/bin/python3.14
 K3DM_MANAGER_BIN ?= ./scripts/k3d-manager
 
-.PHONY: appsets-reapply appsets-check codex-dispatch codex-status codex-land codex-land-pending codex-resume codex-abandon codex-prune codex-release-merged dispatch-metrics agy-wrapper-install agy-wrapper-uninstall bug-tally vault-dr-shards-save vault-dr-shards-export vault-dr-shards-import hub-data-export hub-data-export-setup hub-data-export-schedule hub-data-export-unschedule hub-data-prune dr-drill dr-drill-publish snapshot-schedule snapshot-unschedule orbstack-upgrade
+.PHONY: appsets-reapply appsets-check codex-dispatch codex-status codex-land codex-land-pending codex-resume codex-abandon codex-prune codex-release-merged dispatch-metrics agy-wrapper-install agy-wrapper-uninstall bug-tally decision-digest vault-dr-shards-save vault-dr-shards-export vault-dr-shards-import hub-data-export hub-data-export-setup hub-data-export-schedule hub-data-export-unschedule hub-data-prune dr-drill dr-drill-publish dr-drill-schedule dr-drill-unschedule dr-drill-publish-schedule dr-drill-publish-unschedule snapshot-schedule snapshot-unschedule orbstack-upgrade
 .PHONY: trust-vault-ca
-.PHONY: promote hub-promote hub-deploy hub-rollback hub-promote-status install-repo-sync uninstall-repo-sync install-dispatch-stall-watch uninstall-dispatch-stall-watch install-power-watch uninstall-power-watch install-dispatch-metrics uninstall-dispatch-metrics
+.PHONY: promote hub-promote hub-deploy hub-rollback hub-promote-status install-repo-sync uninstall-repo-sync install-dispatch-stall-watch uninstall-dispatch-stall-watch install-power-watch uninstall-power-watch install-fable-review uninstall-fable-review install-dispatch-metrics uninstall-dispatch-metrics
 .PHONY: e2e-sandbox-provision-preview
 .PHONY: vuln-scan-report
 .PHONY: process-size process-size-post install-process-size uninstall-process-size
@@ -156,6 +172,19 @@ uninstall-power-watch:
 	@if [ "$(K3DM_AGENT_LOAD)" != 0 ]; then launchctl bootout "gui/$$(id -u)/com.k3d-manager.power-watch" 2>/dev/null || true; fi
 	@rm -f "$(HOME)/Library/LaunchAgents/com.k3d-manager.power-watch.plist"
 	@echo "uninstall-power-watch: OK, com.k3d-manager.power-watch unloaded and plist removed"
+
+## Install the local API credit review queue LaunchAgent.
+install-fable-review:
+	@mkdir -p "$(HOME)/Library/LaunchAgents" && mkdir -p -m 700 "$(HOME)/.local/share/k3d-manager/logs"
+	@python3 -c 'import sys; sys.path.insert(0, "scripts/lib"); from fable_review.service import Places; Places("$(HOME)").make_folders()'
+	@sed -e "s|{{REPO_ROOT}}|$$(pwd)|g" -e "s|{{HOME}}|$(HOME)|g" scripts/etc/launchd/com.k3d-manager.fable-review.plist.tmpl > "$(HOME)/Library/LaunchAgents/com.k3d-manager.fable-review.plist" || { echo "install-fable-review: FAILED to write plist" >&2; exit 1; }
+	@if [ "$(K3DM_AGENT_LOAD)" = 0 ]; then echo "install-fable-review: plist written, agent not loaded (K3DM_AGENT_LOAD=0)"; else launchctl bootout "gui/$$(id -u)/com.k3d-manager.fable-review" 2>/dev/null || true; if launchctl bootstrap "gui/$$(id -u)" "$(HOME)/Library/LaunchAgents/com.k3d-manager.fable-review.plist"; then echo "install-fable-review: OK, com.k3d-manager.fable-review loaded"; else echo "install-fable-review: FAILED to load LaunchAgent" >&2; exit 1; fi; fi
+
+## Remove the local API credit review queue LaunchAgent.
+uninstall-fable-review:
+	@if [ "$(K3DM_AGENT_LOAD)" != 0 ]; then launchctl bootout "gui/$$(id -u)/com.k3d-manager.fable-review" 2>/dev/null || true; fi
+	@rm -f "$(HOME)/Library/LaunchAgents/com.k3d-manager.fable-review.plist"
+	@echo "uninstall-fable-review: OK, folders left in place"
 
 install-dispatch-metrics:
 	@mkdir -p "$(HOME)/Library/LaunchAgents" "$(HOME)/.local/share/k3d-manager/logs"
@@ -307,6 +336,18 @@ dr-drill:
 
 dr-drill-publish:
 	@bin/dr-drill-publish
+
+dr-drill-schedule:
+	@./scripts/k3d-manager hub_data_dr_drill_schedule
+
+dr-drill-unschedule:
+	@./scripts/k3d-manager hub_data_dr_drill_unschedule
+
+dr-drill-publish-schedule:
+	@./scripts/k3d-manager hub_data_dr_drill_publish_schedule
+
+dr-drill-publish-unschedule:
+	@./scripts/k3d-manager hub_data_dr_drill_publish_unschedule
 
 ## Tear down cluster (k3s-oci → destroy_cluster; others → bin/cluster-down)
 ## make down preserves the local Hub; set DELETE_HUB=1 to delete it
@@ -622,6 +663,10 @@ promote:
 ## Count bug docs per release by status and priority (RELEASE=vX.Y.Z, JSON=1)
 bug-tally:
 	@python3 scripts/bug-tally.py $(if $(RELEASE),--release $(RELEASE),) $(if $(JSON),--json,)
+
+## Show recent approvals, landings, and operator waits (DAYS=7 JSON=1)
+decision-digest:
+	@python3 scripts/decision-digest.py --days '$(if $(DAYS),$(DAYS),7)' $(if $(JSON),--json,)
 
 ## Start Codex in an isolated worktree (SPEC=path)
 codex-dispatch:
@@ -2558,6 +2603,11 @@ help:
 	@echo "    make find-similar-docs Q=\"...\" [K=5]  Find prior art by similarity (advisory)"
 	@echo "    make test-all      Run every offline suite (BATS dispatcher + bin BATS + Python; PARALLEL=1 [JOBS=N])"
 	@echo "    make test-bin      Run the BATS suites under scripts/tests/bin"
+	@echo "    make remote-test FILES=\"...\" [FAULTS=<file.json>] [REF=<commit>] [PATCH=<file>] [LOCAL=1]  Run Python or bats test files on the M2, or here (bats: only files in scripts/etc/remote-test/bats-remote.list go there); FAULTS plants faults and says which ones a test catches"
+	@echo "    make remote-test-image  Build the sealed remote test image on the M2"
+	@echo "    make remote-test-key-install PUB=<file> [REPO=<path>] [FROM=<address>]  Install its restricted key"
+	@echo "    make remote-test-off [STOP=1]  Disable the runner; optionally stop a running job"
+	@echo "    make remote-test-on  Enable the runner"
 	@echo "    make test-host     Run real-host BATS suites (macOS; real Keychain tool, restores your keychain search list)"
 	@echo "    make test-python   Run every Python suite (unittest + pytest)"
 	@echo "    make lint-python   Lint tracked and untracked (non-ignored) Python files with Ruff (pyflakes)"

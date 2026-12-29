@@ -48,27 +48,19 @@ function _secret_backend_vault_put() {
 
    # Build vault kv put command
    local -a kv_args=()
-   local arg
+   local arg index=0
    for arg in "$@"; do
+      index=$((index + 1))
       if [[ "$arg" == *"="* ]]; then
-         kv_args+=("$arg")
+         kv_args+=("${arg%%=*}" "${arg#*=}")
       else
-         _err "[secret_backend:vault] invalid argument format: $arg (expected key=value)"
+         _err "[secret_backend:vault] invalid argument format at position ${index} (expected key=value)"
+         return 1
       fi
    done
 
    local full_path="${mount}/${path}"
-
-   # Build command with proper quoting to handle special characters
-   # Use printf %q to properly quote each argument
-   local cmd="vault kv put"
-   cmd+=" $(printf '%q' "$full_path")"
-   for arg in "${kv_args[@]}"; do
-      cmd+=" $(printf '%q' "$arg")"
-   done
-
-   # Execute with trace disabled and suppress command echo on error
-   if ! _no_trace _vault_exec "$ns" "$cmd" "$release" 2>&1 | grep -v "vault kv put"; then
+   if ! _vault_kv_put_stream "$ns" "$release" "$full_path" "${kv_args[@]}"; then
       # Mask the path to avoid leaking secret names in errors
       local safe_path="${path%%/*}/***"
       _err "[secret_backend:vault] failed to write secret at ${safe_path} (check Vault logs for details)"

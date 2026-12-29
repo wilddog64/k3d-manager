@@ -28,7 +28,7 @@ function _dirservice_activedirectory_init() {
    fi
 
    # Store AD credentials in Vault for Jenkins to use
-   if ! _dirservice_activedirectory_create_credentials "vault" "${AD_VAULT_SECRET_PATH}" "$vault_ns" "$vault_release"; then
+   if ! _no_trace _dirservice_activedirectory_create_credentials "vault" "${AD_VAULT_SECRET_PATH}" "$vault_ns" "$vault_release"; then
       _err "[dirservice:activedirectory] failed to store credentials in Vault"
       return 1
    fi
@@ -66,11 +66,15 @@ function _dirservice_activedirectory_create_credentials() {
       export VAULT_SECRET_BACKEND_RELEASE="$vault_release"
       export VAULT_SECRET_BACKEND_MOUNT="${AD_VAULT_KV_MOUNT}"
 
-      if ! secret_backend_put "$secret_path" \
+      export -n AD_BIND_PASSWORD
+      local put_rc=0
+      secret_backend_put "$secret_path" \
          "${AD_USERNAME_KEY}=${AD_BIND_DN}" \
          "${AD_PASSWORD_KEY}=${AD_BIND_PASSWORD}" \
          "${AD_DOMAIN_KEY}=${AD_DOMAIN}" \
-         "${AD_SERVERS_KEY}=${AD_SERVERS}"; then
+         "${AD_SERVERS_KEY}=${AD_SERVERS}" || put_rc=$?
+      export AD_BIND_PASSWORD
+      if (( put_rc != 0 )); then
          _err "[dirservice:activedirectory] failed to store credentials"
          return 1
       fi

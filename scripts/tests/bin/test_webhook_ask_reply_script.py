@@ -65,14 +65,57 @@ def test_codex_prompt_requires_traditional_chinese(monkeypatch, tmp_path):
     assert TRADITIONAL in _capture_prompts(monkeypatch, tmp_path, "codex")[0]
 
 
-def test_analysis_prompt_requires_traditional_chinese(monkeypatch):
+def _real_call(monkeypatch):
     captured = []
     monkeypatch.setattr(agent, "_ai_candidates", lambda: [("stub", ["stub-ai"])])
     monkeypatch.setattr(agent.os, "posix_spawn",
                         lambda _path, argv, *_args, **_kwargs: captured.append(argv[-1]) or 12345)
     monkeypatch.setattr(agent.os, "waitpid", lambda _pid, _options: (12345, 0))
-    agent._call_gemini("analysis input")
-    assert TRADITIONAL in captured[0]
+    return captured
+
+
+# agent-audit: allow assert-removed the alert prompt must not hold the rule for Chinese (operator, 2026-12-28)
+@pytest.mark.parametrize("script", ["zh-TW", "zh-CN"])
+def test_a_text_that_no_person_asked_for_is_in_english(monkeypatch, script):
+    monkeypatch.setattr(agent.config, "ASK_CHINESE_SCRIPT", script)
+    monkeypatch.setattr(agent.config, "HERMES_LANGUAGE", "en")
+    captured = _real_call(monkeypatch)
+    agent._call_gemini("Alert: 警報 on app 測試")
+    assert captured[0].count("Answer in English, whatever the language of the text below.") == 1
+    assert "Chinese" not in captured[0] and captured[0].endswith("Alert: 警報 on app 測試")
+
+
+@pytest.mark.parametrize("setting,name", [(None, "English"), ("en", "English"), ("zh-TW", "Traditional Chinese"),
+                                          ("zh-CN", "Simplified Chinese"), ("tw", "English"), ("", "English")])
+def test_the_language_of_hermes_is_a_setting(monkeypatch, tmp_path, caplog, setting, name):
+    monkeypatch.delenv("K3DM_ASK_CHINESE_SCRIPT", raising=False)
+    monkeypatch.delenv("K3DM_HERMES_LANGUAGE", raising=False)
+    if setting is not None:
+        monkeypatch.setenv("K3DM_HERMES_LANGUAGE", setting)
+    with caplog.at_level(logging.WARNING):
+        importlib.reload(config)
+    try:
+        assert len(caplog.records) == (setting in ("tw", ""))
+        real = agent._call_gemini
+        prompt = _capture_prompts(monkeypatch, tmp_path, "gemini")[0]
+        captured = _real_call(monkeypatch)
+        real("Reply with TRANSIENT or REAL FAILURE")
+        real(prompt)
+        assert f"Answer in {name}" in captured[0] and "answer words that are given in capital letters" in captured[0]
+        assert captured[1].count(TRADITIONAL) == 1 and "Answer in " not in captured[1]
+    finally:
+        monkeypatch.delenv("K3DM_HERMES_LANGUAGE", raising=False)
+        importlib.reload(config)
+
+
+@pytest.mark.parametrize("script,rule", [("zh-TW", TRADITIONAL), ("zh-CN", SIMPLIFIED)])
+def test_ask_gemini_keeps_the_language_of_the_question(monkeypatch, tmp_path, script, rule):
+    monkeypatch.setattr(agent.config, "ASK_CHINESE_SCRIPT", script)
+    real = agent._call_gemini
+    prompt = _capture_prompts(monkeypatch, tmp_path, "gemini", "現在狀態如何？")[0]
+    captured = _real_call(monkeypatch)
+    real(prompt)
+    assert captured[0].count(rule) == 1 and "Answer in English" not in captured[0]
 
 
 def test_reply_script_rule_appears_once_per_prompt(monkeypatch, tmp_path):

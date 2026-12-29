@@ -1,8 +1,9 @@
 # Bug: the parallel-discovery parity test compares against its own copy of the dispatcher's `find`
 
 **Status:** OPEN
+**Branch:** none, backlog
 **Priority:** P3 — test-only; the test can stay green while the two discoveries drift apart.
-**Triage:** backlog — pull into a release that already touches `scripts/tests/bin/makefile_test_all.bats` (operator, 2026-11-25); Argon blind classification, Claude verified
+**Triage:** backlog, checked in the code 2026-12-27: silent, still there — operator, 2026-12-27 ("keep the other 26 open") (was: backlog)
 **Introduced by:** 46ec5b36 (v1.44.0, `docs/plans/v1.44.0-parallel-offline-tests.md`)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown

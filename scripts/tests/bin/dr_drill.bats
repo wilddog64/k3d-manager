@@ -64,9 +64,9 @@ cat > "$STUB_BIN/k3d" <<'STUB'
 #!/usr/bin/env bash
 { printf 'k3d'; printf ' %q' "$@"; printf '\n'; } >> "$PHASE_LOG"
 if [[ "$1 $2" == 'cluster delete' ]]; then
-  if [[ "${DR_TEST_DELETE_FAIL:-0}" == first && ! -e "$TEST_ROOT/first-delete-done" ]]; then
-    : > "$TEST_ROOT/first-delete-done"
-  elif [[ "${DR_TEST_DELETE_FAIL:-0}" != 1 ]]; then
+  printf 'delete attempt for %s\n' "${3:-unknown}"
+  delete_count=$(( $(cat "$TEST_ROOT/delete-count" 2>/dev/null || echo 0) + 1 )); printf '%s' "$delete_count" > "$TEST_ROOT/delete-count"
+  if [[ "${DR_TEST_DELETE_FAIL:-0}" == 1 || ( "${DR_TEST_DELETE_FAIL:-0}" == first && "$delete_count" -eq 1 ) || ( "${DR_TEST_DELETE_LIES_FIRST:-0}" == 1 && "$delete_count" -eq 1 ) || ( -n "${DR_TEST_DELETE_FAIL_AFTER:-}" && "$delete_count" -gt "${DR_TEST_DELETE_FAIL_AFTER:-0}" ) ]]; then :; else
     : > "$TEST_ROOT/k3d-deleted"
   fi
 fi
@@ -74,6 +74,7 @@ if [[ "$1 $2" == 'cluster list' && ( "${DR_TEST_LIST_FAIL:-0}" == 1 || ( "${DR_T
   echo 'FATA[0000] runtime failed to list nodes: docker failed to get containers' >&2; exit 1
 fi
 if [[ "$1 $2" == 'cluster list' && ! -e "$TEST_ROOT/k3d-deleted" && ( -n "${DR_TEST_CLUSTER_LIST:-}" || ( -e "$TEST_ROOT/drill-started" && "${DR_TEST_DELETE_FAIL:-0}" != 0 ) ) ]]; then printf '%s\n' "${DR_TEST_CLUSTER_LIST:-dr-drill}"; fi
+if [[ "$1 $2" == 'cluster list' && "${DR_TEST_LIST_CLUSTER_AFTER_DELETE:-0}" == 1 && -e "$TEST_ROOT/delete-count" && ! -e "$TEST_ROOT/k3d-deleted" ]]; then printf 'dr-drill\n'; fi
 STUB
   cat > "$STUB_BIN/docker" <<'STUB'
 #!/usr/bin/env bash
@@ -193,7 +194,7 @@ STUB
   export PATH="$STUB_BIN:$PATH" DR_SECURITY_REAL="$STUB_BIN/security" DR_DRILL_HUB_UP_CMD="$TEST_ROOT/hub-up" DR_DRILL_RESTORE_CMD="$TEST_ROOT/restore"
 }
 
-run_drill() { rm -f "$TEST_ROOT/k3d-deleted"; run "$PWD/bin/dr-drill" <"${DR_TEST_STDIN:-/dev/null}" || true; }
+run_drill() { rm -f "$TEST_ROOT/k3d-deleted" "$TEST_ROOT/delete-count"; run "$PWD/bin/dr-drill" <"${DR_TEST_STDIN:-/dev/null}" || true; }
 
 @test "dr drill: hostname drift passes when LocalHostName is m2-air" {
   export DR_DRILL_ALLOW_HOST=0 DR_TEST_HOST=Mac DR_TEST_LOCALHOST=m2-air
@@ -336,13 +337,6 @@ run_drill() { rm -f "$TEST_ROOT/k3d-deleted"; run "$PWD/bin/dr-drill" <"${DR_TES
 @test "dr drill how-to uses a classic age key on age 1.4" {
   run bash -c 'grep -F "age-keygen -pq=false -o ~/k3dm-hub-data.age" docs/howto/hub-dr-drill.md && ! grep -E "age-keygen -o" docs/howto/hub-dr-drill.md'
   [ "$status" -eq 0 ]
-}
-
-@test "dr drill does not include automatic scheduling or unattended mode" {
-  run grep -En 'DR_DRILL_UNATTENDED|drill\.lock|LaunchAgent' bin/dr-drill
-  [ "$status" -eq 1 ]
-  [ -d scripts/etc/launchd ]
-  [ -z "$(find scripts/etc -iname '*dr-drill*' -path '*launchd*')" ]
 }
 
 @test "dr drill: LDAP resync orders SecretStore readiness, ExternalSecret refresh and restart before V1" {
@@ -582,6 +576,87 @@ STUB
   [ "$(grep -c use-context "$KLOG" || true)" -eq 0 ]
 }
 
+@test "dr drill: unattended mode bypasses TTY and refuses unsafe settings" {
+  unset DR_DRILL_TEST_TTY
+  run "$PWD/bin/dr-drill" </dev/null
+  [ "$status" -eq 2 ]
+  [[ "$output" == *'ERROR: [dr-drill] interactive TTY required'* ]]
+
+  export DR_DRILL_UNATTENDED=1
+  for setting in policy keep cluster; do
+    unset DR_DRILL_CREDENTIAL_POLICY DR_DRILL_KEEP DR_DRILL_CLUSTER
+    case "$setting" in
+      policy) export DR_DRILL_CREDENTIAL_POLICY=audit ;;
+      keep) export DR_DRILL_KEEP=1 ;;
+      cluster) export DR_DRILL_CLUSTER=other-cluster ;;
+    esac
+    run "$PWD/bin/dr-drill" </dev/null
+    [ "$status" -eq 2 ]
+    [[ "$output" == *'ERROR:'* ]]
+    [ "$(grep -c '^hub-up ' "$PHASE_LOG" || true)" -eq 0 ]
+  done
+  unset DR_DRILL_CREDENTIAL_POLICY DR_DRILL_KEEP DR_DRILL_CLUSTER
+  run "$PWD/bin/dr-drill" </dev/null
+  [ "$status" -eq 0 ]
+  unset DR_DRILL_UNATTENDED
+}
+
+@test "dr drill: held lock refuses before touching the other drill" {
+  mkdir -p "$HOME/.k3dm/dr-drill"
+  printf 'other drill result\n' > "$HOME/.k3dm/dr-drill/other.json"
+  for mode in EX SH; do
+    rm -f "$TEST_ROOT/lock-ready"
+    python3 -c 'import fcntl, os, sys, time; f=os.open(os.environ["HOME"]+"/.k3dm/dr-drill/drill.lock", os.O_CREAT|os.O_RDWR, 0o600); fcntl.flock(f, getattr(fcntl, "LOCK_"+sys.argv[1])); open(os.environ["TEST_ROOT"]+"/lock-ready", "w").close(); time.sleep(30)' "$mode" &
+    lock_pid=$!
+    for _ in {1..100}; do [ -e "$TEST_ROOT/lock-ready" ] && break; sleep 0.01; done
+    [ -e "$TEST_ROOT/lock-ready" ]
+    run "$PWD/bin/dr-drill" </dev/null
+    [ "$status" -eq 75 ]
+    [[ "$output" == *'ERROR: [dr-drill] another drill is running'* ]]
+    [ "$(grep -c '^hub-up ' "$PHASE_LOG" || true)" -eq 0 ]
+    [ "$(cat "$HOME/.k3dm/dr-drill/other.json")" = 'other drill result' ]
+    [ "$(grep -c '^k3d cluster delete' "$PHASE_LOG" || true)" -eq 0 ]
+    kill "$lock_pid" 2>/dev/null || true
+    wait "$lock_pid" 2>/dev/null || true
+  done
+}
+
+@test "dr drill: broken lock helper is an ERROR refusal, never exit 75" {
+  cat > "$TEST_ROOT/broken-python3" <<'STUB'
+#!/usr/bin/env bash
+exit 42
+STUB
+  chmod +x "$TEST_ROOT/broken-python3"
+  cat > "$STUB_BIN/python3" <<STUB
+#!/usr/bin/env bash
+exec "$TEST_ROOT/broken-python3" "\$@"
+STUB
+  chmod +x "$STUB_BIN/python3"
+  run "$PWD/bin/dr-drill" </dev/null
+  [ "$status" -eq 2 ]
+  [[ "$output" == *'ERROR: [dr-drill] cannot take the drill lock'* ]]
+  [[ "$output" != *'another drill is running'* ]]
+  [ "$(grep -c '^hub-up ' "$PHASE_LOG" || true)" -eq 0 ]
+}
+
+@test "dr drill: surviving test hub warns and makes a passed drill fail" {
+  export DR_TEST_DELETE_LIES_FIRST=1 DR_TEST_LIST_CLUSTER_AFTER_DELETE=1
+  run_drill
+  [ "$status" -eq 0 ]
+  [ "$(grep -c '^k3d cluster delete dr-drill$' "$PHASE_LOG" || true)" -eq 2 ]
+
+  : > "$PHASE_LOG"
+  unset DR_TEST_DELETE_LIES_FIRST
+  export DR_TEST_DELETE_FAIL_AFTER=0 DR_TEST_LIST_CLUSTER_AFTER_DELETE=1
+  run_drill
+  [ "$status" -eq 1 ] || { printf 'status=%s output=%s\n' "$status" "$output"; return 1; }
+  [ "$(grep -c '^k3d cluster delete dr-drill$' "$PHASE_LOG" || true)" -eq 2 ]
+  [[ "$output" == *'WARNING:'*'k3d cluster delete dr-drill'* ]]
+  [[ "$output" == *'delete attempt for dr-drill'* ]]
+  result="$(find "$HOME/.k3dm/dr-drill" -type f -name '*.json' -print | head -1)"
+  [ "$(jq -r .success "$result")" = true ]
+}
+
 @test "dr drill: unseal waits until the restored vault-0 is Running" {
   export DR_TEST_VAULT_PENDING_POLLS=2 DR_DRILL_POLL_S=0
   run_drill; [ "$status" -eq 0 ]
@@ -732,4 +807,67 @@ STUB
   run_drill
   [ "$status" -eq 2 ]; [[ "$output" == *"target is not the drill cluster"* ]]
   [ "$(grep -c '^k3d cluster delete' "$PHASE_LOG" || true)" -eq 0 ]
+}
+
+@test "dr drill: killed owner releases lock while a child still runs" {
+  cat > "$TEST_ROOT/slow-hub" <<'STUB'
+#!/usr/bin/env bash
+sleep 30 &
+printf '%s\n' "$!" > "$TEST_ROOT/child.pid"
+: > "$TEST_ROOT/hub-started"
+wait
+STUB
+  chmod +x "$TEST_ROOT/slow-hub"
+  export DR_DRILL_HUB_UP_CMD="$TEST_ROOT/slow-hub"
+  "$PWD/bin/dr-drill" >"$TEST_ROOT/first.out" 2>&1 &
+  drill_pid=$!
+  for _ in {1..200}; do [ -e "$TEST_ROOT/hub-started" ] && break; sleep 0.01; done
+  [ -e "$TEST_ROOT/hub-started" ]
+  child_pid="$(cat "$TEST_ROOT/child.pid")"
+  kill -9 "$drill_pid"
+  wait "$drill_pid" 2>/dev/null || true
+  kill -0 "$child_pid"
+  cat > "$TEST_ROOT/fast-hub" <<'STUB'
+#!/usr/bin/env bash
+exit 0
+STUB
+  chmod +x "$TEST_ROOT/fast-hub"
+  export DR_DRILL_HUB_UP_CMD="$TEST_ROOT/fast-hub"
+  run "$PWD/bin/dr-drill"
+  [ "$status" -eq 0 ]
+  kill "$child_pid" 2>/dev/null || true
+}
+
+@test "dr drill: teardown deletes only the literal test hub name" {
+  export DR_TEST_CLUSTER_LIST=$'other-cluster\ndr-drill' DR_DRILL_REPLACE=1
+  run_drill
+  [ "$status" -eq 0 ]
+  [ "$(grep -c '^k3d cluster delete dr-drill$' "$PHASE_LOG" || true)" -eq 2 ]
+  [ "$(grep -c '^k3d cluster delete other-cluster$' "$PHASE_LOG" || true)" -eq 0 ]
+}
+
+@test "dr drill: security stand-in sees reads and no Keychain changes" {
+  [[ "$(uname -s)" == Darwin ]] || skip "the Keychain is macOS only; Linux reads through secret-tool"
+  run_drill
+  [ "$status" -eq 0 ]
+  grep -q '^security .*find-generic-password' "$PHASE_LOG"
+  [ "$(grep -Eic '^security .*unlock-keychain|^security .*set-generic-password-partition-list|^security .* -T( |$)' "$PHASE_LOG" || true)" -eq 0 ]
+}
+
+@test "dr drill: TERM removes the test hub and exits 143" {
+  cat > "$TEST_ROOT/slow-hub" <<'STUB'
+#!/usr/bin/env bash
+: > "$TEST_ROOT/hub-started"
+sleep 1
+STUB
+  chmod +x "$TEST_ROOT/slow-hub"
+  export DR_DRILL_HUB_UP_CMD="$TEST_ROOT/slow-hub"
+  "$PWD/bin/dr-drill" >"$TEST_ROOT/term.out" 2>&1 &
+  drill_pid=$!
+  for _ in {1..200}; do [ -e "$TEST_ROOT/hub-started" ] && break; sleep 0.01; done
+  [ -e "$TEST_ROOT/hub-started" ]
+  kill -TERM "$drill_pid"
+  wait "$drill_pid" || drill_status=$?
+  [ "${drill_status:-0}" -eq 143 ]
+  grep -q '^k3d cluster delete dr-drill$' "$PHASE_LOG"
 }

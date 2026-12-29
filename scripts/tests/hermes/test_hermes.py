@@ -821,6 +821,91 @@ def test_next_quota_reset_handles_dst_end():
     assert k3dm_hermes._next_quota_reset(now) == expected
 
 
+def test_embedding_usage_push_body_and_optional_limit(monkeypatch):
+    now = datetime(2026, 12, 28, 12, tzinfo=ZoneInfo("America/Los_Angeles")).timestamp()
+    values = {kind: index for index, kind in enumerate(k3dm_hermes.embed_usage.KINDS)}
+    values["updated"] = 123.5
+    monkeypatch.setattr(k3dm_hermes.embed_usage, "today", lambda at: values if at == now else None)
+    monkeypatch.setenv("K3DM_VECTORDB_PUSHGATEWAY_URL", "http://127.0.0.1:9")
+    monkeypatch.setenv("K3DM_EMBEDDINGS_DAILY_LIMIT", "1000")
+    captured = []
+
+    class Response:
+        def close(self):
+            pass
+
+    def opener(request, timeout):
+        assert request.full_url == "http://127.0.0.1:9/metrics/job/k3dm-embedding-usage"
+        assert request.method == "PUT" and timeout == 5
+        captured.append(request.data.decode())
+        return Response()
+
+    monkeypatch.setattr(k3dm_hermes.urllib.request, "urlopen", opener)
+    k3dm_hermes._push_embedding_usage(now)
+    expected = "\n".join([
+        'k3dm_embedding_requests_today{result="sent"} 0',
+        'k3dm_embedding_requests_today{result="ok"} 1',
+        'k3dm_embedding_requests_today{result="minute_limit"} 2',
+        'k3dm_embedding_requests_today{result="day_limit"} 3',
+        'k3dm_embedding_requests_today{result="other_limit"} 4',
+        'k3dm_embedding_requests_today{result="error"} 5',
+        'k3dm_embedding_requests_today{result="no_answer"} 6',
+        "k3dm_embedding_cache_hits_today 7",
+        "k3dm_embedding_usage_updated_timestamp_seconds 123.5",
+        f"k3dm_embedding_usage_read_timestamp_seconds {now}",
+        f"k3dm_embedding_day_end_timestamp_seconds {k3dm_hermes._next_embedding_day_end(now)}",
+        "k3dm_embedding_daily_limit 1000",
+        "",
+    ])
+    assert captured == [expected]
+
+
+def test_embedding_usage_none_and_bad_limit_do_not_publish(monkeypatch):
+    now = 1_798_480_000
+    monkeypatch.setattr(k3dm_hermes.embed_usage, "today", lambda _at: None)
+    monkeypatch.setattr(k3dm_hermes.urllib.request, "urlopen", lambda *_a, **_k: pytest.fail("no data must not push"))
+    k3dm_hermes._push_embedding_usage(now)
+    values = {kind: 0 for kind in k3dm_hermes.embed_usage.KINDS}
+    values["updated"] = 0
+    monkeypatch.setattr(k3dm_hermes.embed_usage, "today", lambda _at: values)
+    monkeypatch.setenv("K3DM_EMBEDDINGS_DAILY_LIMIT", "1e3")
+    captured = []
+
+    class Response:
+        def close(self):
+            pass
+
+    monkeypatch.setattr(k3dm_hermes.urllib.request, "urlopen", lambda request, **_k: captured.append(request.data.decode()) or Response())
+    k3dm_hermes._push_embedding_usage(now)
+    assert len(captured) == 1
+    assert "k3dm_embedding_daily_limit" not in captured[0]
+
+
+def test_refresh_index_does_not_mind_a_pushgateway_without_the_usage(monkeypatch, capsys):
+    commands, pushed, asked = [], [], []
+    ok = SimpleNamespace(returncode=0, stderr="",
+                         stdout="index-docs: 4 docs, 1 embedded, 0 pruned, 4 in store, 0 remaining\n")
+    _stub_refresh(monkeypatch, commands, ok, pushed)
+    k3dm_hermes.embed_usage.record("sent", now=1000)
+
+    def refused(request, **_kwargs):
+        asked.append(request.full_url)
+        raise OSError("marked-reason")
+
+    monkeypatch.setattr(k3dm_hermes.urllib.request, "urlopen", refused)
+    k3dm_hermes._refresh_index({}, now=1000)
+    assert pushed[-1]["result"] == "success"
+    assert sum(url.endswith("/metrics/job/k3dm-embedding-usage") for url in asked) == 1
+    assert "marked-reason" not in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("day, hours", [((2026, 12, 28), 24), ((2026, 3, 8), 23), ((2026, 11, 1), 25)])
+def test_the_embedding_day_ends_at_midnight_pacific(day, hours):
+    start = datetime(*day, tzinfo=ZoneInfo("America/Los_Angeles")).timestamp()
+    assert k3dm_hermes._next_embedding_day_end(start) == start + hours * 3600
+    assert k3dm_hermes._next_embedding_day_end(start + hours * 3600 - 1) == start + hours * 3600
+
+
 def test_refresh_index_failure_naming_a_paused_doc_is_not_a_pause(monkeypatch):
     commands, pushed = [], []
     failed = SimpleNamespace(returncode=1, stdout="",

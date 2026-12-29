@@ -1,11 +1,10 @@
 # Bug: offline test-all is red on the M4 from four separate root causes
 
-**Status:** OPEN — parent filed 2026-11-09; child specs C1–C4 written and intents approved; children dispatch on `k3d-manager-v1.43.16`
+**Status:** CLOSED — 2026-12-27 (operator, groom): nothing reproduces on the M4 any more; a recurrence opens it again
 **Priority:** P2
 **Classified:** P2 by gemini-4-argon-medium, 2026-11-12 (Offline `make test-all` is degraded on the M4 with 35 failing cases across four root causes (including an unstubbed test attempting to act on the live host's launchctl agent), though mitigated by the tripwire, CI, and…); Claude proposed P2. Agreed.
-**Triage:** carry → v1.51.1 — operator, groom 2026-12-20 (debt release: "cleanup all our debt than move on to next") (was v1.52.0; bug batches go in a patch release, operator, 2026-12-23)
+**Triage:** close (not reproduced on the M4 any more; doc kept, a recurrence reopens it) — operator, groom 2026-12-27 (was: carry → v1.51.1)
 **Re-triage:** 2026-11-27 — fix in v1.46.0, folded into the hub test-all timeout investigation (`2026-11-27-hub-make-test-all-exceeds-1800s-job-timeout.md`) (operator 2026-11-27)
-**Waiting on:** operator decision — since 2026-11-21 (recheck below: nothing reproduces on the M4)
 **Introduced by:** unknown (four root causes, each with its own origin; see the table)
 **Should have been caught by:** unknown
 **Prior art:** `docs/bugs/2026-10-28-offline-test-all-grep-guard-and-e2e-dispatch-regressions.md` (found by grep, not

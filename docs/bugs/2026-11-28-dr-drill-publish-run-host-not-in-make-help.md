@@ -1,13 +1,12 @@
 # Bug: `make help` does not list `dr-drill` / `dr-drill-publish` or say which Mac each runs on
 
-**Status:** OPEN — capture
+**Status:** CLOSED — won't fix (operator, 2026-12-27): still in the code (Makefile:2549-2660), visible when it happens and harmless; a recurrence that hurts opens it again
 **Priority:** P3
 **Classified:** P3 by gemini-4-argon-medium, 2026-11-29 — Missing `make help` entries and host guidance for `dr-drill` targets are cosmetic documentation and CLI usability hygiene issues; functional targets work as designed.
 **Introduced by:** `82c1d9c8` (v1.43.14, `bin/dr-drill-publish` with the `m2jump` default)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** dispatch — since 2026-11-29
-**Triage:** patch → v1.50.2 — operator, 2026-12-13 ("yes"); was v1.48.0, not fixed there
+**Triage:** close — operator, 2026-12-27 (was: patch → v1.50.2)
 **Prior art:** `docs/bugs/2026-11-04-dr-drill-publish-opaque-m2-ssh-auth-failure.md` (exact-slug glob; `make find-similar-docs` unavailable: vector store context `k3d-k3d-cluster` missing) — read, different root cause (stale key on the peer, not the wrong host)
 **Filed:** 2026-11-28
 **Detected by:** operator, running `make dr-drill-publish` on m2 right after `make dr-drill` passed there

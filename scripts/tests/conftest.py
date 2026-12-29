@@ -9,6 +9,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+from hermes import embed_usage  # noqa: E402
+
 import pytest
 
 
@@ -38,6 +41,12 @@ def _k3dm_isolated_audit_dir(tmp_path_factory, monkeypatch):
     if policy is None:
         return
     monkeypatch.setattr(policy, "AUDIT_DIR", tmp_path_factory.mktemp("audit"))
+
+
+@pytest.fixture(autouse=True)
+def _k3dm_isolated_embedding_usage(tmp_path, monkeypatch):
+    monkeypatch.setenv("K3DM_EMBED_USAGE", str(tmp_path / "embedding-usage.sqlite"))
+    embed_usage.reset()
 
 
 def pytest_configure(config):

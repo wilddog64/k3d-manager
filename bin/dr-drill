@@ -7,22 +7,46 @@ DR_DRILL_CLUSTER="${DR_DRILL_CLUSTER:-dr-drill}"
 _dr_drill_requested_context="${DR_DRILL_CONTEXT:-}"
 DR_DRILL_CONTEXT="k3d-${DR_DRILL_CLUSTER}"
 if [[ "$DR_DRILL_CLUSTER" == k3d-cluster ]]; then
-  echo '[dr-drill] refusing production cluster name k3d-cluster' >&2
+  echo 'ERROR: [dr-drill] refusing production cluster name k3d-cluster' >&2
   exit 2
 fi
 if [[ -n "$_dr_drill_requested_context" && "$_dr_drill_requested_context" != "$DR_DRILL_CONTEXT" ]]; then
-  echo '[dr-drill] refusing non-drill context' >&2
+  echo 'ERROR: [dr-drill] refusing non-drill context' >&2
   exit 2
 fi
 if [[ "${DR_DRILL_ALLOW_HOST:-0}" != 1 ]]; then
   _dr_drill_host="$(hostname 2>/dev/null || true)"
   _dr_drill_local="$(scutil --get LocalHostName 2>/dev/null || true)"
   if [[ "$_dr_drill_host" != m2-air.local && "$_dr_drill_local" != m2-air ]]; then
-    echo '[dr-drill] drill must run on m2-air.local' >&2
+    echo 'ERROR: [dr-drill] drill must run on m2-air.local' >&2
     printf '[dr-drill] this host: hostname=%s LocalHostName=%s\n' "${_dr_drill_host:-unset}" "${_dr_drill_local:-unset}" >&2
     echo '[dr-drill] on the M2, fix the name with: sudo scutil --set HostName m2-air.local && sudo scutil --set LocalHostName m2-air' >&2
     exit 2
   fi
+fi
+
+if [[ "${DR_DRILL_UNATTENDED:-0}" == 1 ]]; then
+  [[ "${DR_DRILL_CREDENTIAL_POLICY:-enforce}" == enforce ]] || { printf 'ERROR: [dr-drill] unattended runs require credential policy enforce\n' >&2; exit 2; }
+  [[ "${DR_DRILL_KEEP:-0}" != 1 ]] || { printf 'ERROR: [dr-drill] unattended runs cannot keep the test cluster\n' >&2; exit 2; }
+  [[ "$DR_DRILL_CLUSTER" == dr-drill ]] || { printf 'ERROR: [dr-drill] unattended runs require cluster name dr-drill\n' >&2; exit 2; }
+fi
+
+mkdir -p "${HOME}/.k3dm/dr-drill"
+exec 9>"${HOME}/.k3dm/dr-drill/drill.lock"
+if python3 -c 'import fcntl, sys
+try:
+    fcntl.flock(9, fcntl.LOCK_EX | fcntl.LOCK_NB)
+except BlockingIOError:
+    sys.exit(75)' 9>&9 2>/dev/null; then
+  :
+else
+  _dr_drill_lock_rc=$?
+  if (( _dr_drill_lock_rc == 75 )); then
+    printf 'ERROR: [dr-drill] another drill is running\n' >&2
+    exit 75
+  fi
+  printf 'ERROR: [dr-drill] cannot take the drill lock\n' >&2
+  exit 2
 fi
 
 export PLUGINS_DIR="${REPO_ROOT}/scripts/plugins"
@@ -93,6 +117,7 @@ unset -f kubectl
 
 _dr_drill_teardown() {
   local rc="${1:-$?}"
+  local delete_output=""
   (( _dr_drill_preflight_refused == 1 )) && rc=2
   if (( _dr_drill_started == 1 && _dr_drill_preflight_refused == 0 )); then
     local drill_ns="${VAULT_NS:-${VAULT_NS_DEFAULT:-secrets}}" drill_release="${VAULT_RELEASE:-${VAULT_RELEASE_DEFAULT:-vault}}"
@@ -102,7 +127,7 @@ _dr_drill_teardown() {
       printf '[dr-drill] kubeconfig kept: %s; use: kubectl --kubeconfig %s --context k3d-dr-drill\n' \
         "$DR_DRILL_KUBECONFIG" "$DR_DRILL_KUBECONFIG" >&2
     else
-      local delete_output="" listed=0
+      local listed=0
       delete_output="$(k3d cluster delete dr-drill 2>&1)" || true
       _dr_drill_cluster_listed || listed=$?
       if (( listed == 0 )); then
@@ -134,6 +159,8 @@ _dr_drill_exit_trap() {
   exit "$rc"
 }
 trap _dr_drill_exit_trap EXIT
+trap 'exit 143' TERM
+trap 'exit 130' INT
 
 _dr_drill_phase() { printf '[dr-drill] Phase %s/6 — %s\n' "$1" "$2"; }
 _dr_drill_set() { DR_CHECKS["$1"]="$2"; }
@@ -214,7 +241,7 @@ _dr_drill_offer_replace() {
 }
 
 _dr_drill_preflight() {
-  if [[ "${DR_DRILL_TEST_TTY:-0}" == 1 ]]; then :; elif [[ ! -t 0 || ! -t 1 ]]; then
+  if [[ "${DR_DRILL_UNATTENDED:-0}" == 1 || "${DR_DRILL_TEST_TTY:-0}" == 1 ]]; then :; elif [[ ! -t 0 || ! -t 1 ]]; then
     _dr_drill_refuse '[dr-drill] interactive TTY required'
   fi
   if [[ -e "${HOME}/.k3dm/e2e/runner.lock" ]]; then _dr_drill_refuse '[dr-drill] e2e runner holds the M2'; fi
@@ -306,7 +333,13 @@ _dr_drill_report() {
   [[ "$unexpected" == '[]' ]] || v9=false
   checks_json="$(jq --argjson v "$v9" '. + {V9:$v}' <<<"$checks_json")"
   now="$(date +%s)"; run_timestamp="$(date -u +%Y%m%dT%H%M%SZ)"; rto=$(( now - _dr_drill_phase2_started )); mkdir -p "${HOME}/.k3dm/dr-drill"; _dr_drill_result="${HOME}/.k3dm/dr-drill/${run_timestamp}.json"
-  jq -n --arg ts "$run_timestamp" --arg export_ts "$_dr_drill_export_ts" --argjson ok "$success" --argjson rto "$rto" --argjson rpo "$_dr_drill_export_age_seconds" --arg failed "$failed" --argjson checks "$checks_json" --argjson credentials "$credentials" --argjson unexpected "$unexpected" '{timestamp:$ts,run_timestamp:$ts,export:$export_ts,success:$ok,rto_seconds:$rto,rpo_seconds:$rpo,failed:($failed // null),checks:$checks,credentials_read:$credentials,credentials_unexpected:$unexpected}' > "$_dr_drill_result"
+  local report_tmp
+  report_tmp="$(mktemp "${HOME}/.k3dm/dr-drill/.${run_timestamp}.XXXXXX")"
+  if ! jq -n --arg ts "$run_timestamp" --arg export_ts "$_dr_drill_export_ts" --argjson ok "$success" --argjson rto "$rto" --argjson rpo "$_dr_drill_export_age_seconds" --arg failed "$failed" --argjson checks "$checks_json" --argjson credentials "$credentials" --argjson unexpected "$unexpected" '{timestamp:$ts,run_timestamp:$ts,export:$export_ts,success:$ok,rto_seconds:$rto,rpo_seconds:$rpo,failed:($failed // null),checks:$checks,credentials_read:$credentials,credentials_unexpected:$unexpected}' > "$report_tmp"; then
+    rm -f -- "$report_tmp"
+    return 1
+  fi
+  mv -f -- "$report_tmp" "$_dr_drill_result"
 }
 
 _dr_drill_all_false() { local name; for name in V0 V1 V2 V3 V4 V5 V6 V7; do _dr_drill_set "$name" false; done; }
@@ -320,15 +353,15 @@ _dr_drill_run() {
   export KUBECONFIG="$DR_DRILL_KUBECONFIG" VAULT_UNSEAL_CACHE_SERVICE=k3dm-vault-unseal-drill HUB_CLUSTER_NAME="$DR_DRILL_CLUSTER" DR_DRILL_MODE=1 DR_DRILL_CONTEXT DR_DRILL_CLUSTER
   export DR_DRILL_RESTORE_STAGE="${DR_DRILL_STAGE}/restore"
   if [[ -n "${DR_DRILL_HUB_UP_CMD:-}" ]]; then
-    if ! "$DR_DRILL_HUB_UP_CMD"; then if ! _dr_drill_fail phase2; then return 1; fi; fi
-  elif ! "${REPO_ROOT}/bin/hub-up"; then
+    if ! "$DR_DRILL_HUB_UP_CMD" 9>&-; then if ! _dr_drill_fail phase2; then return 1; fi; fi
+  elif ! "${REPO_ROOT}/bin/hub-up" 9>&-; then
     if ! _dr_drill_fail phase2; then return 1; fi
   fi
   _dr_drill_phase 3 restore
   _dr_drill_assert_target
   if [[ -n "${DR_DRILL_RESTORE_CMD:-}" ]]; then
-    if ! "$DR_DRILL_RESTORE_CMD"; then if ! _dr_drill_fail phase3; then return 1; fi; fi
-  elif ! "$REPO_ROOT/scripts/k3d-manager" hub_data_restore; then
+    if ! "$DR_DRILL_RESTORE_CMD" 9>&-; then if ! _dr_drill_fail phase3; then return 1; fi; fi
+  elif ! "$REPO_ROOT/scripts/k3d-manager" hub_data_restore 9>&-; then
     if ! _dr_drill_fail phase3; then return 1; fi
   fi
   _dr_drill_phase 4 verify

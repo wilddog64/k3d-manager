@@ -1,8 +1,9 @@
 # lib-foundation `_run_parallel`: claim loop never gives up, and key/output edge cases
 
 **Status:** OPEN — captured 2026-11-18 from the PR #89 blind reviews (Argon, Astra 6.2, Fable)
+**Branch:** none, backlog
 **Priority:** P3 — no current caller hits these (the one caller, `Makefile:1773`, passes `scripts/tests/...` paths to a fresh stage dir)
-**Triage:** backlog — pull into a release that already touches `scripts/lib/system.sh` (operator, 2026-11-25); Argon blind classification, Claude verified
+**Triage:** backlog, checked in the code 2026-12-27: silent, still there — operator, 2026-12-27 ("keep the other 26 open") (was: backlog)
 **Introduced by:** pre-existing (present at lib-foundation `f8025a2`, before v0.5.7)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown

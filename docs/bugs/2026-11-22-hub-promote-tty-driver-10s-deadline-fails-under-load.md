@@ -1,13 +1,12 @@
 # Bug: hub_promote.bats TTY driver's fixed 10 s deadline fails test 34 under load
 
-**Status:** OPEN — captured 2026-11-22
+**Status:** CLOSED — won't fix (operator, 2026-12-27): still in the code (scripts/tests/bin/hub_promote.bats:266), visible when it happens and harmless; a recurrence that hurts opens it again
 **Priority:** P3
 **Classified:** P3 by gemini-4-argon-medium, 2026-11-25 — Test-only 10s wall-clock timeout in the BATS TTY driver causes flaky test failures under heavy CPU load
-**Triage:** backlog — pull into a release that already touches `scripts/tests/bin/hub_promote.bats` (operator, 2026-11-25); Argon blind classification, Claude verified
+**Triage:** close — operator, 2026-12-27 (was: backlog)
 **Introduced by:** `aa1196ed` (v1.43.15, `_run_promoter_tty` with `deadline = time.time() + 10`)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision
 **Prior art:** `docs/bugs/2026-11-11-hub-promote-non-tty-tests-hang-when-stdin-is-a-terminal.md` and `docs/bugs/2026-11-11-hub-promote-tty-test-hangs-on-interactive-stdin.md` — read, different root cause (those were a hang from an inherited TTY, fixed; this is a wall-clock budget); `make find-similar-docs` returned nothing on the M4.
 **Detected by:** Claude, 2026-11-22, m4-air, during the remote-promote-2b land
 **Severity:** test-only. A land or CI run can go red with no code defect.

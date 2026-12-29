@@ -1,0 +1,21 @@
+# M2 test runner, live check E4, key line removed and put back: 2026-12-27, operator at the M2, Claude on the M4
+12:10:09
+lines before/after: 6 5
+runner lines left: 0
+containers left after Wi-Fi: 0
+# the runner's own key, asked directly:
+<user>@m2-air.local: Permission denied (publickey).
+# job without the key line:
+remote-test: the M2 gave no result (unreachable), the tests run here
+.                                                                        [100%]
+1 passed in 1.08s
+remote-test: where=m4 status=passed commit=e4370fbb879abc275b732efd427028749673e97e patch=1313ab0efe04e1410049d521c6feab9846579a67cc27b56dff403f249f271faa reason=unreachable
+12:10:14
+# the operator put the line back; then on the M2: make remote-test-off STOP=1, make remote-test-on
+12:11:12
+lines: 6, runner lines: 1, backup left: 0, mode: 600
+.                                                                        [100%]
+1 passed in 1.03s
+remote-test: where=m2 status=passed commit=e4370fbb879abc275b732efd427028749673e97e patch=1313ab0efe04e1410049d521c6feab9846579a67cc27b56dff403f249f271faa reason=ok
+containers left: 0
+12:11:35

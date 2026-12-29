@@ -1,0 +1,31 @@
+# Test files that do not pass in the sealed container (capture C4, 2026-12-24). They always run on the M4.
+# Reasons: no git history in the package, no promtool, no bats or ssh-keygen, or macOS itself.
+scripts/tests/bin/test_agent_activity_bar_names.py
+scripts/tests/bin/test_ask_docs.py
+scripts/tests/bin/test_bug_count.py
+scripts/tests/bin/test_chat_questions.py
+scripts/tests/bin/test_cni_ipam_dashboard.py
+scripts/tests/bin/test_coord_activity.py
+scripts/tests/bin/test_dashboard_queries.py
+scripts/tests/bin/test_dispatch_metrics.py
+scripts/tests/bin/test_docs_regen.py
+scripts/tests/bin/test_find_similar_docs.py
+scripts/tests/bin/test_hidden_text.py
+scripts/tests/bin/test_hub_approval.py
+scripts/tests/bin/test_operator_acceptance.py
+scripts/tests/bin/test_orbstack_metrics.py
+scripts/tests/bin/test_papercut_harvest.py
+scripts/tests/bin/test_papercut.py
+scripts/tests/bin/test_proc_spawn_fallback.py
+scripts/tests/bin/test_release_milestones_drift.py
+scripts/tests/bin/test_secret_argv.py
+scripts/tests/bin/test_spec_intent.py
+scripts/tests/bin/test_test_lock.py
+scripts/tests/bin/test_test_shard.py
+scripts/tests/bin/test_trex_projects.py
+scripts/tests/bin/test_vectordb_bug_metrics.py
+scripts/tests/bin/test_wcb_capture_root.py
+scripts/tests/bin/test_webhook_proc_timeout.py
+scripts/tests/hermes/test_repairs.py
+scripts/tests/observability/test_cve_fix_available_alert.py
+scripts/tests/observability/test_kine_compaction_stalled.py

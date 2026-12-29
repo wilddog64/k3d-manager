@@ -1,13 +1,14 @@
 # Hermes `vault_seal` reports unknown when any Vault pod lacks a valid seal label
 
 **Status:** OPEN — captured 2026-11-18 from Argon's blind review of PR #163 (v1.44.2), verified by Claude
+**Branch:** `k3d-manager-v1.52.0`
 **Priority:** P3 — matches the H1 spec; the hub runs one Vault pod
-**Triage:** backlog — pull into a release that already touches `scripts/lib/hermes/sensors.py` (operator, 2026-11-25); Argon blind classification, Claude verified
+**Triage:** carry → v1.52.0 — operator, 2026-12-27 ("yes" to "put the 10 into v1.52.0") (was: backlog)
 **Introduced by:** v1.44.2 Hermes vault_seal sensor (`scripts/lib/hermes/sensors.py:905`)
 **Should have been caught by:** spec
 **Introducing change reviewed:** no
 **Classified:** P3 by gemini-4-argon-medium, 2026-11-22 (Latent multi-pod sensor edge case where an unlabelled Vault pod causes `vault_seal` to return `unknown`, with no impact on the single-pod hub.)
-**Waiting on:** operator decision
+**Waiting on:** spec — since 2026-12-27
 **Prior art:** none above threshold. Exact slug: no match; keyword grep of docs/bugs: no match. `make find-similar-docs` not run (vector store unreachable from this machine: no k3d-k3d-cluster context).
 **Filed:** 2026-11-18
 

@@ -41,6 +41,13 @@ if _ask_chinese_script not in ("zh-TW", "zh-CN"):
     )
     _ask_chinese_script = "zh-TW"
 ASK_CHINESE_SCRIPT = _ask_chinese_script
+_hermes_language = os.environ.get("K3DM_HERMES_LANGUAGE", "en")
+if _hermes_language not in ("en", "zh-TW", "zh-CN"):
+    logging.getLogger("webhook.config").warning(
+        "invalid K3DM_HERMES_LANGUAGE=%r; using en", _hermes_language
+    )
+    _hermes_language = "en"
+HERMES_LANGUAGE = _hermes_language
 SLACK_WEBHOOK_URL = os.environ.get("K3DM_SLACK_WEBHOOK_URL", "")
 PUSHGATEWAY_URL = os.environ.get("K3DM_PUSHGATEWAY_URL", "http://localhost:9091")
 SLACK_BOT_TOKEN = os.environ.get("SLACK_BOT_TOKEN", "")

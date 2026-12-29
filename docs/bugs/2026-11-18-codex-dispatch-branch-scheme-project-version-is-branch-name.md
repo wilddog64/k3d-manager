@@ -2,8 +2,8 @@
 
 **Status:** OPEN — captured 2026-11-18 from Argon's blind review of PR #163 (v1.44.2), verified by Claude
 **Priority:** P3 — latent; no registered project uses `scheme=branch` today
-**Triage:** patch → v1.50.2 — operator, 2026-12-13 ("yes"); was v1.47.1, not fixed there
-**Branch:** `k3d-manager-v1.50.2`
+**Triage:** backlog, checked in the code 2026-12-27: silent, still there — operator, 2026-12-27 ("keep the other 26 open") (was: patch → v1.50.2)
+**Branch:** none, backlog
 **Introduced by:** 6972d10a (codex-dispatch multi-project M1, k3d-manager-v1.44.2)
 **Should have been caught by:** spec
 **Introducing change reviewed:** no

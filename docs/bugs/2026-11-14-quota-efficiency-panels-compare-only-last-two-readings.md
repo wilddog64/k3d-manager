@@ -1,11 +1,10 @@
 # Bug: the quota-efficiency panels compare only the last two Codex quota readings, so they are almost always empty
 
-**Status:** OPEN
+**Status:** CLOSED — won't fix (operator, 2026-12-27): still in the code (bin/k3dm-dispatch-metrics:2599-2607), visible when it happens and harmless; a recurrence that hurts opens it again
 **Priority:** P3
 **Classified:** P2 by gemini-4-argon-medium, 2026-11-14 (Four Agent Activity dashboard panels are degraded (almost always showing empty or zero because only the last two quota readings are compared), while the underlying observation data in `codex-quota-observations.jsonl` remains intact as a workaround and nothing else depends on the panels.)
-**Triage:** patch → v1.50.2 — operator, 2026-12-13 ("yes"); was v1.45.0, not fixed there
+**Triage:** close — operator, 2026-12-27 (was: patch → v1.50.2)
 **Branch:** `k3d-manager-v1.50.2`
-**Waiting on:** operator decision — since 2026-11-14
 **Severity:** low — four Agent Activity panels (Verified outputs, Observed quota delta, Outputs per percentage point, Quota efficiency coverage) show empty or 0 nearly all the time; nothing else depends on them
 **Approval:** operator, 2026-11-14 ("yes, please", to "capture the quota-efficiency one as a P3 bug")
 **Filed:** 2026-11-14

@@ -1,0 +1,9 @@
+# M2 test runner, live check E3, Wi-Fi off during a job: 2026-12-27, operator at the M2, Claude on the M4
+# job: a test that sleeps 120 s, container seen on the M2 at 12:04:13; the operator turned the Wi-Fi off before 12:04:48 and on again after 12:07
+start 12:04:10
+12:04:48 remote-test: the M2 gave no result (lost), the tests run here
+12:06:50 .                                                                        [100%]
+12:06:50 1 passed in 120.03s (0:02:00)
+12:06:50 remote-test: where=m2,m4 status=passed commit=e4370fbb879abc275b732efd427028749673e97e patch=8e02c1b33ce7f5719dba7ade2bcbcbb3c0603377be41817d54492a5aa51257f2 reason=lost
+end 12:06:50
+# containers with the runner's label on the M2 afterwards: 0; the next job was accepted (see the E4 file)

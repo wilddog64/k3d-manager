@@ -1,13 +1,14 @@
 # Bug: latest test-all failures cannot be traced to the Mac that ran them
 
 **Status:** OPEN — captured 2026-11-22
+**Branch:** `k3d-manager-v1.52.0`
 **Priority:** P3
-**Triage:** backlog — pull into a release that already touches `bin/k3dm-test-metrics` (operator, 2026-11-25); Argon blind classification, Claude verified
+**Triage:** carry → v1.52.0 — operator, 2026-12-27 ("yes" to "put the 10 into v1.52.0") (was: backlog)
 **Introduced by:** pre-existing
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
 **Classified:** P3 by gemini-4-argon-medium, 2026-11-22 (Observability hygiene gap where `k3dm-test-metrics` lacks a `host` label, preventing the dashboard from identifying which Mac pushed a test failure.)
-**Waiting on:** operator decision
+**Waiting on:** spec — since 2026-12-27
 **Prior art:** `docs/bugs/2026-10-07-test-metrics-stale-failure-series.md` (grep, not scored) — read, different root cause (stale series, not missing host); `make find-similar-docs` not run (vector store unreachable from the M4 on 2026-11-21).
 
 ## Symptom

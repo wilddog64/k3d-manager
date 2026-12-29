@@ -44,6 +44,9 @@ check writes its output under `${TMPDIR:-/tmp}/k3dm-smoke/<UTC-run>/`.
 | `make snapshot-schedule` / `make snapshot-unschedule` | hub snapshot schedule functions | Install or remove the Sunday 02:30 weekly snapshot LaunchAgent on the M4. |
 | `make dr-drill` | `bin/dr-drill` | Restore and verify the newest export on the M2. |
 | `make dr-drill-publish` | `bin/dr-drill-publish` | Publish the M2 result and metrics from the M4. |
+| `make dr-drill-schedule` / `make dr-drill-unschedule` | hub data drill schedule functions | Install or remove the Sunday 05:00 drill LaunchAgent on the M2. |
+| `make install-fable-review` / `make uninstall-fable-review` | Local Fable review LaunchAgent | Install or remove the local API credit review queue on this Mac. |
+| `make dr-drill-publish-schedule` / `make dr-drill-publish-unschedule` | hub data drill publish schedule functions | Install or remove the daily 09:00 publish LaunchAgent on the M4. |
 
 `make snapshot` captures the cold hub state and transfers it to
 `${K3DM_SNAPSHOT_HOST:-m2jump}:${K3DM_SNAPSHOT_DIR:-k3dm-snapshots}`, where a
@@ -249,6 +252,8 @@ the store rather than truncating it. See
 | `make fast-gate [BASE=<rev>]` | `scripts/ci/fast_gate.sh` | Changed-file lint and selected tests in under a minute; the pre-push hook and `codex-dispatch land` run it. See [fast gate](fast-gate.md) |
 | `make test-all` | `test` + `test-bin` + `test-python` + metrics publication | Everything that runs offline, with the result sent to the `k3dm Tests` dashboard; `PARALLEL=1` runs suites in parallel, `JOBS=N` caps the workers |
 | `make bug-tally` | Count bug documents by release, status and priority | Deterministic bug inventory; use `RELEASE=vX.Y.Z` or `JSON=1` |
+| `make remote-test FILES="..." [FAULTS=] [REF=] [PATCH=] [LOCAL=1]` | Run test files on the M2, or here if it cannot | One or a few heavy test files, or planted faults; see [Tests on the M2](remote-test.md), also for `remote-test-image`, `-key-install`, `-on` and `-off` |
+| `make decision-digest [DAYS=7] [JSON=1]` | Show recent approvals, landings, and operator waits | Read-only summary of the last days |
 | `make lint-python` | `ruff check -- <tracked and untracked non-ignored Python files>` | Run Ruff's pyflakes rules over `.py` files and Python-shebang scripts |
 | `make validate-manifests` | `kubeconform -strict -summary` | Validate Kubernetes manifests, custom resources included, against the Datree CRD catalog pinned to a commit. Defaults to platform-ops, Prometheus rules, Grafana dashboards and ApplicationSets; `FILES="a.yaml b.yaml"` overrides the set. Installs kubeconform if missing (Homebrew, else the pinned release into `~/.local/bin`, SHA-256 checked) and needs network for the schemas |
 

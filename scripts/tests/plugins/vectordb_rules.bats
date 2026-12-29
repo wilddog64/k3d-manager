@@ -112,7 +112,7 @@ for group in document["spec"]["groups"]:
   [ "${status}" -eq 0 ]
 }
 
-@test "dashboard has six ingestion panels using emitted metrics" {
+@test "dashboard has ingestion and embedding usage panels using emitted metrics" {
   run "$(k3dm_python_yaml)" -c '
 import json, re, sys
 text = open(sys.argv[1]).read()
@@ -122,7 +122,7 @@ panels = dashboard["panels"]
 row = next(panel for panel in panels if panel.get("title") == "Ingestion")
 assert row.get("collapsed") is False and row.get("panels") == [], "an expanded row must not nest its panels"
 below = [p for p in panels if p is not row and p["gridPos"]["y"] > row["gridPos"]["y"]]
-assert {p["id"] for p in below} == {11, 12, 16, 13, 15}
+assert {p["id"] for p in below} == {11, 12, 16, 13, 15, 31, 32, 33, 34, 35}
 assert all(p.get("gridPos") for p in panels)
 for stat in (p for p in below if p["type"] == "stat"):
     assert all(target.get("instant") is True for target in stat["targets"]), stat["title"]
@@ -130,6 +130,22 @@ queries = " ".join(target["expr"] for panel in below for target in panel["target
 metrics = open("bin/k3dm-hermes").read() + open("scripts/lib/hermes/retrieval_eval.py").read()
 for name in re.findall(r"k3dm_vectordb_[a-z_]+", queries):
     assert name in metrics or name == "k3dm_vectordb_drift_docs", name
+usage = [p for p in below if p["id"] >= 31]
+for panel in usage:
+    assert panel.get("gridPos"), panel
+    assert all("vector(0)" not in target["expr"] for target in panel["targets"]), panel
+    assert "noValue" not in panel.get("options", {}), panel
+    assert panel["fieldConfig"]["defaults"].get("decimals") == 0, panel
+    for name in re.findall(r"k3dm_embedding_[a-z_]+", " ".join(t["expr"] for t in panel["targets"])):
+        assert name in metrics, name
+for ident in (31, 32, 33, 34):
+    assert all(t.get("instant") is True and t.get("range") is False for t in next(p for p in usage if p["id"] == ident)["targets"])
+for ident in (31, 32, 33, 35):
+    query = " ".join(t["expr"] for t in next(p for p in usage if p["id"] == ident)["targets"])
+    assert "k3dm_embedding_day_end_timestamp_seconds" in query, query
+limit = next(p for p in usage if p["id"] == 33)
+assert "ignoring(result)" in limit["targets"][0]["expr"]
+assert limit["options"]["mappings"][0]["options"]["-1"]["text"] == "limit not set"
 ' "${DASHBOARD}"
   [ "${status}" -eq 0 ]
 }

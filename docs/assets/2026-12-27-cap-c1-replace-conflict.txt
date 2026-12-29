@@ -1,0 +1,31 @@
+host m4-air 2026-12-27 08:25:32 PST
+Client Version: v1.37.4
+Kustomize Version: v5.8.1
+Server Version: v1.32.0+k3s1
+start: v0 rv=251
+-- A replaces with the current resourceVersion
+configmap/ledger replaced
+rc=0  now: from-A rv=252
+-- B replaces with the old resourceVersion
+rc=1  now: from-A rv=252
+  "kind": "Status",
+  "apiVersion": "v1",
+  "metadata": {},
+  "status": "Failure",
+  "message": "error when replacing \"<scratch>/b2.json\": Operation cannot be fulfilled on configmaps \"ledger\": the object has been modified; please apply your changes to the latest version and try again",
+  "reason": "Conflict",
+  "details": {
+    "name": "ledger",
+    "kind": "configmaps"
+  },
+  "code": 409
+}
+Error from server (Conflict): error when replacing "<scratch>/b2.json": Operation cannot be fulfilled on configmaps "ledger": the object has been modified; please apply your changes to the latest version and try again
+PUT" url="https://0.0.0.0:55829/api/v1/namespaces/default/configmaps/ledger?fieldManager=kubectl-replace&fieldValidation=Strict" status="409 Conflict" milliseconds=3
+-- B reads again and replaces
+configmap/ledger replaced
+rc=0  now: from-A+B rv=254
+-- control: the old copy WITHOUT resourceVersion
+configmap/ledger replaced
+rc=0  now: from-B rv=256
+left: throwaway-vc 

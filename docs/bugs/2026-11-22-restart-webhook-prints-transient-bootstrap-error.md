@@ -1,13 +1,12 @@
 # restart-webhook prints a transient "Bootstrap failed: 5" that its own retry then recovers
 
-**Status:** OPEN — filed 2026-11-22
+**Status:** CLOSED — won't fix (operator, 2026-12-27): still in the code (Makefile:837-840), visible when it happens and harmless; a recurrence that hurts opens it again
 **Priority:** P3 (cosmetic: the restart succeeds, the message reads like a failure)
 **Classified:** P3 by gemini-4-argon-medium, 2026-11-29 — Cosmetic output noise during transient launchctl retry; the service restart succeeds automatically without operator intervention or functional degradation.
-**Triage:** backlog — pull into a release that already touches `Makefile` (operator, 2026-11-25); Argon blind classification, Claude verified
+**Triage:** close — operator, 2026-12-27 (was: backlog)
 **Introduced by:** pre-existing (`Makefile` `restart-webhook`, lines 672-690)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-11-22
 **Prior art:** docs/bugs/2026-10-28-restart-webhook-misleading-root-hint.md (exact-slug pass) — read, related: that fix filters only the "re-running as root" hint line; the error line itself is still printed on every failed attempt
 
 ## Symptom

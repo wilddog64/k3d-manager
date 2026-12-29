@@ -846,5 +846,183 @@ def test_doc_release_ignores_free_form_metadata(triage, release):
     assert pa.doc_release(text + "**Branch:** k3d-manager-v1.44.0\n") == ("v1.44.0", "branch_line")
 
 
+def test_embedding_request_counts_sent_and_success(monkeypatch):
+    class Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def read(self):
+            return json.dumps({"embedding": {"values": [0.5] * pa.EMBED_DIM}}).encode()
+
+    monkeypatch.setattr(pa.urllib.request, "urlopen", lambda *_a, **_k: Response())
+    vector = pa.embed_batch(["marked-private-text"], credential="marked-private-key")[0]
+    assert len(vector) == pa.EMBED_DIM
+    counts = pa.embed_usage.today()
+    assert counts["sent"] == 1 and counts["ok"] == 1
+    assert "marked-private-text" not in Path(__import__("os").environ["K3DM_EMBED_USAGE"]).read_bytes().decode("latin1")
+    assert "marked-private-key" not in Path(__import__("os").environ["K3DM_EMBED_USAGE"]).read_bytes().decode("latin1")
+
+
+def test_embedding_request_counts_minute_throttle_then_success(monkeypatch):
+    calls = []
+
+    class Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def read(self):
+            return json.dumps({"embedding": {"values": [0.5] * pa.EMBED_DIM}}).encode()
+
+    def opener(*_args, **_kwargs):
+        calls.append(1)
+        if len(calls) == 1:
+            body = b'{"error":{"details":[{"@type":"type.googleapis.com/google.rpc.QuotaFailure","violations":[{"quotaId":"EmbedContentRequestsPerMinutePerProjectPerModel-FreeTier"}]}]}}'
+            raise urllib.error.HTTPError("http://127.0.0.1:9/stub", 429, "throttled", {}, io.BytesIO(body))
+        return Response()
+
+    monkeypatch.setattr(pa.urllib.request, "urlopen", opener)
+    monkeypatch.setattr(pa.time, "sleep", lambda _seconds: None)
+    pa.embed_batch(["safe"], credential="safe", attempts=2)
+    counts = pa.embed_usage.today()
+    assert (counts["sent"], counts["minute_limit"], counts["ok"]) == (2, 1, 1)
+
+
+def test_embed_one_preserves_unexpected_answer_exception(monkeypatch):
+    error = __import__("http").client.IncompleteRead(b"partial", 9)
+    monkeypatch.setattr(pa.urllib.request, "urlopen", lambda *_a, **_k: (_ for _ in ()).throw(error))
+    with pytest.raises(__import__("http").client.IncompleteRead) as caught:
+        pa._embed_one("safe", "RETRIEVAL_DOCUMENT", "safe", 1)
+    assert caught.value is error
+    assert pa.embed_usage.today()["no_answer"] == 1
+
+
+def _gemini(monkeypatch, *answers):
+    """Each request gets the next answer: a body, a status with a quota name, or an exception."""
+    left = list(answers)
+
+    class Response:
+        def __init__(self, body):
+            self.body = body
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def read(self):
+            if isinstance(self.body, BaseException):
+                raise self.body
+            return self.body
+
+    def opener(*_args, **_kwargs):
+        answer = left.pop(0)
+        if isinstance(answer, tuple):
+            body = json.dumps({"error": {"message": "marked-body", "details": [{"violations": [{"quotaId": answer[1]}] if answer[1] else []}]}})
+            raise urllib.error.HTTPError("http://127.0.0.1:9/stub", answer[0], "x", {}, io.BytesIO(body.encode()))
+        return Response(answer)
+
+    monkeypatch.setattr(pa.urllib.request, "urlopen", opener)
+    monkeypatch.setattr(pa.time, "sleep", lambda _seconds: None)
+
+
+GOOD_ANSWER = json.dumps({"embedding": {"values": [0.5] * pa.EMBED_DIM}}).encode()
+PER_DAY = "EmbedContentRequestsPerDayPerProjectPerModel-FreeTier"
+
+
+def _counted():
+    return {kind: n for kind, n in pa.embed_usage.today().items() if n and kind != "updated"}
+
+
+@pytest.mark.parametrize("answers, expected", [
+    ([(429, PER_DAY), GOOD_ANSWER], {"sent": 2, "day_limit": 1, "ok": 1}),
+    ([(429, ""), GOOD_ANSWER], {"sent": 2, "other_limit": 1, "ok": 1}),
+    ([(500, PER_DAY), GOOD_ANSWER], {"sent": 2, "error": 1, "ok": 1}),
+    ([urllib.error.URLError("marked-host"), GOOD_ANSWER], {"sent": 2, "no_answer": 1, "ok": 1}),
+    ([b"no json", GOOD_ANSWER], {"sent": 2, "no_answer": 1, "ok": 1}),
+])
+def test_each_try_counts_once_with_its_result(monkeypatch, answers, expected):
+    _gemini(monkeypatch, *answers)
+    assert pa._embed_one("safe", "RETRIEVAL_DOCUMENT", "safe", 2) == json.loads(GOOD_ANSWER)
+    assert _counted() == expected
+
+
+@pytest.mark.parametrize("answer, kind", [(ConnectionResetError("x"), ConnectionResetError), (b"\xff\xfe\xfa", UnicodeDecodeError)])
+def test_a_broken_answer_counts_and_stays_the_same_exception(monkeypatch, answer, kind):
+    _gemini(monkeypatch, answer)
+    with pytest.raises(kind):
+        pa._embed_one("safe", "RETRIEVAL_DOCUMENT", "safe", 3)
+    assert _counted() == {"sent": 1, "no_answer": 1}
+
+
+def test_a_process_that_ends_has_sent_and_no_result(monkeypatch):
+    _gemini(monkeypatch, SystemExit(3))
+    with pytest.raises(SystemExit):
+        pa._embed_one("safe", "RETRIEVAL_DOCUMENT", "safe", 3)
+    assert _counted() == {"sent": 1}
+
+
+def test_both_counts_of_a_request_over_midnight_are_on_the_first_day(monkeypatch):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    before = datetime(2026, 12, 28, 23, 59, 59, tzinfo=ZoneInfo("America/Los_Angeles")).timestamp()
+    clock = [before]
+    _gemini(monkeypatch, GOOD_ANSWER)
+    real = pa.urllib.request.urlopen
+
+    def slow(*args, **kwargs):
+        clock[0] = before + 2
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(pa.urllib.request, "urlopen", slow)
+    monkeypatch.setattr(pa.time, "time", lambda: clock[0])
+    pa._embed_one("safe", "RETRIEVAL_DOCUMENT", "safe", 1)
+    first, second = pa.embed_usage.today(before), pa.embed_usage.today(before + 2)
+    assert (first["sent"], first["ok"], second["sent"], second["ok"]) == (1, 1, 0, 0)
+
+
+@pytest.mark.parametrize("fault", ["locked", "folder is a file", "no database"])
+def test_a_counter_that_cannot_write_changes_nothing(monkeypatch, tmp_path, capsys, fault):
+    import sqlite3
+    import time
+    target = tmp_path / "marked-folder" / "usage.sqlite"
+    monkeypatch.setenv("K3DM_EMBED_USAGE", str(target))
+    lock = None
+    if fault == "folder is a file":
+        target.parent.write_text("x")
+    else:
+        target.parent.mkdir()
+    if fault == "no database":
+        target.write_text("this is not a database, and it is long enough to be read as a wrong header" * 20)
+    if fault == "locked":
+        pa.embed_usage.record("sent")
+        lock = sqlite3.connect(target)
+        lock.execute("BEGIN EXCLUSIVE")
+    _gemini(monkeypatch, GOOD_ANSWER, GOOD_ANSWER, GOOD_ANSWER)
+    begun = time.monotonic()
+    vectors = pa.embed_batch(["one", "two", "three"], credential="safe")
+    assert time.monotonic() - begun < 2
+    if lock:
+        lock.close()
+    assert len(vectors) == 3 and all(len(vector) == pa.EMBED_DIM for vector in vectors)
+    err = capsys.readouterr().err
+    assert err.count("\n") == 1 and "marked-folder" not in err
+
+
+def test_nothing_of_a_request_is_kept(monkeypatch, capsys):
+    import os
+    _gemini(monkeypatch, (429, "marked-quota-PerDay"), GOOD_ANSWER)
+    pa.embed_batch(["marked-text"], credential="marked-key", attempts=2)
+    file = Path(os.environ["K3DM_EMBED_USAGE"])
+    assert _counted() == {"sent": 2, "day_limit": 1, "ok": 1}
+    assert b"marked" not in file.read_bytes() and "marked" not in capsys.readouterr().err
+
+
 def test_doc_release_carry_overrides_added_release():
     assert pa.doc_release("**Triage:** carry → v1.45.0\n", "v1.44.0") == ("v1.45.0", "triage_line")

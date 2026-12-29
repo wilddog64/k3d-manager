@@ -1780,3 +1780,120 @@ _shim_env() {
   [ "$status" -ne 0 ]
   [ "$(cat "$CALL_LOG")" = 'guard --repair github-k3dm-hub-data' ]
 }
+
+write_dr_drill_schedule_stubs() {
+  cat > "$STUB_BIN/hostname" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "${DR_TEST_HOSTNAME:-other.local}"
+STUB
+  cat > "$STUB_BIN/scutil" <<'STUB'
+#!/usr/bin/env bash
+[[ "$1" == --get && "$2" == LocalHostName ]] || exit 2
+[[ -n "${DR_TEST_LOCAL_HOSTNAME:-}" ]] || exit 1
+printf '%s\n' "$DR_TEST_LOCAL_HOSTNAME"
+STUB
+  cat > "$STUB_BIN/launchctl" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$TEST_ROOT/launchctl.log"
+[[ "${DR_TEST_BOOTSTRAP_FAIL:-0}" != 1 || "$1" != bootstrap ]]
+STUB
+  chmod +x "$STUB_BIN/hostname" "$STUB_BIN/scutil" "$STUB_BIN/launchctl"
+}
+
+@test "S1 drill schedule plists render with the required fields" {
+  export HOME="$TEST_ROOT/home"
+  mkdir -p "$HOME"
+  [[ "$HOME" == "$TEST_ROOT/home" ]]
+  source_plugin
+  _is_mac() { return 0; }
+  write_dr_drill_schedule_stubs
+  export K3DM_AGENT_LOAD=0 DR_TEST_HOSTNAME=m2-air.local
+  run hub_data_dr_drill_schedule; [ "$status" -eq 0 ]
+  export DR_TEST_HOSTNAME=other.local
+  run hub_data_dr_drill_publish_schedule; [ "$status" -eq 0 ]
+  python3 - "$HOME" "$PWD" <<'PY'
+import os, plistlib, sys
+home, repo = sys.argv[1:]
+checks = {
+    "com.k3d-manager.dr-drill": ("com.k3d-manager.dr-drill", ["/usr/bin/caffeinate", "-i", f"{repo}/bin/dr-drill-unattended"], 0, 5, True, "k3dm-dr-drill.log"),
+    "com.k3d-manager.dr-drill-publish": ("com.k3d-manager.dr-drill-publish", [f"{repo}/bin/dr-drill-publish"], None, 9, False, "k3dm-dr-drill-publish.log"),
+}
+for stem, (label, args, weekday, hour, has_weekday, logfile) in checks.items():
+    path = os.path.join(home, "Library", "LaunchAgents", stem + ".plist")
+    with open(path, "rb") as stream:
+        data = plistlib.load(stream)
+    assert "{{" not in open(path, encoding="utf-8").read()
+    assert data["Label"] == label and data["ProgramArguments"] == args
+    assert data["LimitLoadToSessionType"] == "Aqua" and data["RunAtLoad"] is False
+    interval = data["StartCalendarInterval"]
+    assert interval["Hour"] == hour and interval["Minute"] == 0
+    assert (interval.get("Weekday") == weekday) if has_weekday else "Weekday" not in interval
+    assert data["EnvironmentVariables"]["HOME"] == home
+    assert "/opt/homebrew/bin" in data["EnvironmentVariables"]["PATH"]
+    assert data["StandardOutPath"] == data["StandardErrorPath"] == os.path.join(home, "Library", "Logs", logfile)
+PY
+  if command -v plutil >/dev/null 2>&1; then
+    plutil -lint "$HOME/Library/LaunchAgents/com.k3d-manager.dr-drill.plist"
+    plutil -lint "$HOME/Library/LaunchAgents/com.k3d-manager.dr-drill-publish.plist"
+  fi
+}
+
+@test "S2 drill schedule refuses other Macs and accepts both M2 name forms" {
+  export HOME="$TEST_ROOT/home"
+  mkdir -p "$HOME"
+  [[ "$HOME" == "$TEST_ROOT/home" ]]
+  source_plugin
+  _is_mac() { return 0; }
+  write_dr_drill_schedule_stubs
+  export K3DM_AGENT_LOAD=0 DR_TEST_HOSTNAME=other.local DR_TEST_LOCAL_HOSTNAME=other
+  run hub_data_dr_drill_schedule; [ "$status" -eq 1 ]
+  [ ! -e "$HOME/Library/LaunchAgents/com.k3d-manager.dr-drill.plist" ]
+  export DR_TEST_HOSTNAME=m2-air.local DR_TEST_LOCAL_HOSTNAME=other
+  run hub_data_dr_drill_schedule; [ "$status" -eq 0 ]
+  rm -f "$HOME/Library/LaunchAgents/com.k3d-manager.dr-drill.plist"
+  export DR_TEST_HOSTNAME=other.local DR_TEST_LOCAL_HOSTNAME=m2-air
+  run hub_data_dr_drill_schedule; [ "$status" -eq 0 ]
+  [ -f "$HOME/Library/LaunchAgents/com.k3d-manager.dr-drill.plist" ]
+  [ -d "$HOME/Library/Logs" ] && [ -d "$HOME/.k3dm/dr-drill" ]
+  [ ! -s "$TEST_ROOT/launchctl.log" ]
+}
+
+@test "S3 publish schedule refuses the M2 and installs elsewhere" {
+  export HOME="$TEST_ROOT/home"
+  mkdir -p "$HOME"
+  [[ "$HOME" == "$TEST_ROOT/home" ]]
+  source_plugin
+  _is_mac() { return 0; }
+  write_dr_drill_schedule_stubs
+  export K3DM_AGENT_LOAD=0 DR_TEST_HOSTNAME=m2-air.local
+  run hub_data_dr_drill_publish_schedule; [ "$status" -eq 1 ]
+  [ ! -e "$HOME/Library/LaunchAgents/com.k3d-manager.dr-drill-publish.plist" ]
+  export DR_TEST_HOSTNAME=m4-studio.local
+  run hub_data_dr_drill_publish_schedule; [ "$status" -eq 0 ]
+  [ -f "$HOME/Library/LaunchAgents/com.k3d-manager.dr-drill-publish.plist" ]
+  [ -d "$HOME/Library/Logs" ] && [ -d "$HOME/.k3dm/dr-drill" ]
+}
+
+@test "S4 both scheduled programs exist and are executable" {
+  [ -x "$PWD/bin/dr-drill-unattended" ]
+  [ -x "$PWD/bin/dr-drill-publish" ]
+}
+
+@test "S5 unschedule boots out only its label and removes plist; bootstrap failure is reported" {
+  export HOME="$TEST_ROOT/home"
+  mkdir -p "$HOME/Library/LaunchAgents"
+  [[ "$HOME" == "$TEST_ROOT/home" ]]
+  source_plugin
+  _is_mac() { return 0; }
+  write_dr_drill_schedule_stubs
+  touch "$HOME/Library/LaunchAgents/com.k3d-manager.dr-drill.plist" "$HOME/Library/LaunchAgents/com.k3d-manager.dr-drill-publish.plist"
+  : > "$TEST_ROOT/launchctl.log"
+  run hub_data_dr_drill_unschedule; [ "$status" -eq 0 ]
+  [ ! -e "$HOME/Library/LaunchAgents/com.k3d-manager.dr-drill.plist" ]
+  [ -e "$HOME/Library/LaunchAgents/com.k3d-manager.dr-drill-publish.plist" ]
+  grep -Fxq "bootout gui/$(id -u)/com.k3d-manager.dr-drill" "$TEST_ROOT/launchctl.log"
+  [ "$(wc -l < "$TEST_ROOT/launchctl.log")" -eq 1 ]
+  export K3DM_AGENT_LOAD=1 DR_TEST_HOSTNAME=m2-air.local DR_TEST_BOOTSTRAP_FAIL=1
+  run hub_data_dr_drill_schedule; [ "$status" -eq 1 ]
+  [[ "$output" == *'bootstrap failed'* ]]
+}

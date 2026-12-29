@@ -1,0 +1,10 @@
+# M2 test runner, live check E3, stop switch: 2026-12-27 06:48 PST, M4 and M2, by Claude
+# make remote-test with a test that sleeps 40 s; after 12 s on the M2: make remote-test-off STOP=1
+remote-test: the M2 gave no result (lost), the tests run here
+.                                                                        [100%]
+1 passed in 40.08s
+remote-test: where=m2,m4 status=passed commit=6196cea87fa73f7d88b23ec01fc3a0042f50acb1 patch=8eef25ff70267a82fe91cf31faee5b3fac1e8babb6991b3f96c6d9e44e5cbb91 reason=lost
+exit 0 at 06:49:35
+# next job while switched off: where=m4 status=passed reason=refused_off
+# after make remote-test-on: where=m2 status=passed reason=ok
+# docker ps -a --filter label=k3dm.remote-test on the M2 afterwards: 0 containers

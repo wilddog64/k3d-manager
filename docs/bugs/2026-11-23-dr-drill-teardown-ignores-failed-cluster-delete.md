@@ -8,6 +8,7 @@
 **Introduced by:** 38fbf3ab (v1.43.1, clean-room DR drill)
 **Should have been caught by:** offline test (teardown with a failing `k3d cluster delete` stub)
 **Introducing change reviewed:** unknown
+**Waiting on:** live check — since 2026-12-26
 **Prior art:** `docs/bugs/2026-10-10-dr-drill-keep-deletes-kubeconfig.md` (exact-slug glob; vector store unavailable) — read, different root cause (KEEP path)
 **Detected by:** Claude, m2-air, 2026-11-23 ~05:25 PST
 

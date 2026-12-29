@@ -1,8 +1,9 @@
 # dispatch_stall_watch.bats E4 checks only that errors.txt is non-empty, not that the git captures failed
 
 **Status:** OPEN — captured 2026-11-17 from Argon's blind review of PR #162 (v1.44.1), verified by Claude
+**Branch:** none, backlog
 **Priority:** P3 — test strength only
-**Triage:** backlog — pull into a release that already touches `scripts/tests/bin/dispatch_stall_watch.bats` (operator, 2026-11-25); Argon blind classification, Claude verified
+**Triage:** backlog, checked in the code 2026-12-27: silent, still there — operator, 2026-12-27 ("keep the other 26 open") (was: backlog)
 **Introduced by:** c91b4409 (stall detector A2, k3d-manager-v1.44.1)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown

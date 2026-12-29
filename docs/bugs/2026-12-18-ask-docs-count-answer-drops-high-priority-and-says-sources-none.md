@@ -1,14 +1,16 @@
 # ask-docs bug count ignores "high pri" without saying so, and ends with "Sources: none" under a list of sources
 
-**Status:** OPEN — captured; triaged 2026-12-20 (carry → v1.52.0)
+**Status:** LIVE-VERIFIED 2026-12-29 — part A `10e16828`, part B `43831c0e`; both questions right in Slack
 **Priority:** P2 (Neon classified P2 on 2026-12-20, higher than the P3 proposed; the higher stands until the operator decides)
 **Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — differs from P3: "Silently returns wrong bug counts for common English and Chinese phrasings; exact priority wording works around it."
-**Triage:** carry → v1.51.1 — Neon classified P2 and the higher priority stands until the operator decides (groom 2026-12-20, debt release) (was v1.52.0; bug batches go in a patch release, operator, 2026-12-23)
+**Triage:** carry → v1.52.0 — operator, groom 2026-12-27 ("yes" to "into v1.52.0, grouped by file") (was: carry → v1.51.1)
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-18
-**Branch:** `k3d-manager-v1.51.1`
+**Fixed in:** part A landed `10e16828`, 2026-12-28: no number any more for a question that was not understood in full. Part B landed `43831c0e`, 2026-12-29: Chinese and free wording, and a true source line. Live checks BQ-E2 and BB-E3 passed 2026-12-29
+**Live evidence:** 2026-12-29 · run slack-ask-docs · env hub · scenario bug-count-high-pri-and-chinese · commit dc42406a · proves fix
+**Fix commit:** 43831c0efbcd5edc0c801e24e30c7853a19d2c18
+**Branch:** `k3d-manager-v1.52.0`
 **Detected by:** operator (Slack, 2026-12-18 about 19:35 PST)
 **Prior art:** `docs/bugs/2026-10-27-ask-docs-priority-count-requires-bugs-word.md` — read, same matcher, other wording; `docs/bugs/2026-10-30-ask-docs-bug-count-does-not-link-fixed-docs.md` — read, quotes the same "Sources: none" line and left it. Identifier pass on `Sources: none`; similarity search not run (Keychain locked in this shell)
 

@@ -19,6 +19,7 @@ ASK_DOCS_MIN_SCORE = float(os.environ.get("K3DM_ASK_DOCS_MIN_SCORE", "0.60"))
 RECENT_POOL = 50
 MAX_EXCERPT_CHARS = 600
 MAX_REPLY_CHARS = 3000
+COUNT_SOURCES = "Sources: the bug docs linked above"
 TRUNCATION_MARKER = "…(truncated; name a release to see the full list)"
 MAX_FAILURE_METADATA_CHARS = 1200
 _LINK_REF_CACHE = None
@@ -201,7 +202,7 @@ def _sources(results):
 
 
 def _reply(prose, paths, *, scrub_prose=True, status="success", metadata=None, source_meta=None,
-           truncation_marker=TRUNCATION_MARKER):
+           truncation_marker=TRUNCATION_MARKER, intent_line=None, count_sources=False):
     def source_line(path):
         suffix = ""
         if str(path).startswith("docs/bugs/") and source_meta and path in source_meta:
@@ -214,26 +215,32 @@ def _reply(prose, paths, *, scrub_prose=True, status="success", metadata=None, s
     if scrub_prose:
         prose = _scrub(prose)
         prose = re.sub(r"\*\*(\S(?:.*?\S)?)\*\*", r"*\1*", prose)
-    available = MAX_REPLY_CHARS - len(source_lines) - 2
+    if intent_line:
+        prose = intent_line + "\n\n" + prose
+    available = MAX_REPLY_CHARS - len(COUNT_SOURCES if count_sources else source_lines) - 2
     if available < 0:
         available = 0
     if len(prose) > available:
-        content_limit = max(0, available - len(truncation_marker) - 1)
-        newline = prose.rfind("\n", 0, content_limit + 1)
+        prefix = f"{intent_line}\n\n" if intent_line else ""
+        body = prose[len(prefix):] if prefix else prose
+        content_limit = max(0, available - len(prefix) - len(truncation_marker) - 1)
+        newline = body.rfind("\n", 0, content_limit + 1)
         if newline >= 0:
-            prose = prose[:newline].rstrip()
+            body = body[:newline].rstrip()
         else:
             in_link = False
             boundary = -1
-            for index, character in enumerate(prose[:content_limit + 1]):
+            for index, character in enumerate(body[:content_limit + 1]):
                 if character == "<":
                     in_link = True
                 elif character == ">":
                     in_link = False
                 elif character.isspace() and not in_link:
                     boundary = index
-            prose = prose[:boundary].rstrip() if boundary >= 0 else ""
-        prose = f"{prose}\n{truncation_marker}" if prose else truncation_marker
+            body = body[:boundary].rstrip() if boundary >= 0 else ""
+        prose = prefix + (f"{body}\n{truncation_marker}" if body else truncation_marker)
+    if count_sources:
+        source_lines = COUNT_SOURCES if re.search(r"<[^<>|\s]+\|docs/bugs/[^<>|]+>", prose) else "Sources: none"
     return AskDocsResult(
         prose + "\n\n" + source_lines,
         status=status,
@@ -246,12 +253,17 @@ def answer(question, *, retrieve=prior_art.search, model=agent._call_gemini, k=5
     question = agent._sanitize_question(question or "")
     if not question:
         return _reply("Question rejected — too long or contains disallowed patterns.", [])
-    query = bug_count.match(question)
-    if query is not None:
+    resolved = bug_count.resolve(question, model=model if summarise else None)
+    if resolved is not None:
+        query, source = resolved
         marker = TRUNCATION_MARKER
         if query.release != "*":
             marker = '…(truncated; add a priority, e.g. "P2 bugs in v1.43.5", to narrow it)'
-        return _reply(bug_count.reply(query), [], scrub_prose=False, truncation_marker=marker)
+        prose = bug_count.reply(query)
+        if source == "model":
+            prose = f"{bug_count.interpretation(query)}\n\n{prose}"
+        return _reply(prose, [], scrub_prose=False, truncation_marker=marker, count_sources=True)
+    intent_line = _unreadable_bug_count_line(question)
     recent = _wants_recent(question)
     try:
         results = _recent_docs(question, k) if recent else []
@@ -260,7 +272,7 @@ def answer(question, *, retrieve=prior_art.search, model=agent._call_gemini, k=5
             results = retrieve(question, k=RECENT_POOL if recent else k)
     except Exception as exc:
         LOGGER.warning("ask-docs retrieval unavailable: %s", type(exc).__name__)
-        return _reply("No matching documents — document search is unavailable right now.", [])
+        return _reply("No matching documents — document search is unavailable right now.", [], intent_line=intent_line)
     if recent and not date_selected:
         kept = [result for result in results
                 if result[0] >= ASK_DOCS_MIN_SCORE and _allowed_path(result[1])]
@@ -271,13 +283,13 @@ def answer(question, *, retrieve=prior_art.search, model=agent._call_gemini, k=5
         results = (dated + undated)[:k]
     paths, excerpts, source_meta = _sources(results)
     if not excerpts:
-        return _reply("No matching documents for that question.", [])
+        return _reply("No matching documents for that question.", [], intent_line=intent_line)
     if not summarise:
         lines = ["Top matching documents:"]
         lines.extend(f"{_doc_date(path) if score is None else f'{score:.2f}'}  {_doc_date(path) or '-'}  {_doc_link(path)} — {_scrub(title)}" for score, path, title in results
                      if (score is None or score >= ASK_DOCS_MIN_SCORE) and _allowed_path(path)
                      and path in paths)
-        return _reply("\n".join(lines), paths, scrub_prose=False, source_meta=source_meta)
+        return _reply("\n".join(lines), paths, scrub_prose=False, source_meta=source_meta, intent_line=intent_line)
     recent_note = (
         "The user asked for recent items; these are the newest matching documents, newest first. "
         "List each with its date and one-line summary. Do not say there are no newer items — only "
@@ -299,6 +311,7 @@ def answer(question, *, retrieve=prior_art.search, model=agent._call_gemini, k=5
             paths,
             status="failed",
             source_meta=source_meta,
+            intent_line=intent_line,
             metadata={
                 "status": "failed",
                 "failure_class": "summary_model_exception",
@@ -312,6 +325,7 @@ def answer(question, *, retrieve=prior_art.search, model=agent._call_gemini, k=5
             paths,
             status="failed",
             source_meta=source_meta,
+            intent_line=intent_line,
             metadata={
                 "status": "failed",
                 "failure_class": "summary_model_empty",
@@ -323,6 +337,14 @@ def answer(question, *, retrieve=prior_art.search, model=agent._call_gemini, k=5
             paths,
             status="failed",
             source_meta=source_meta,
+            intent_line=intent_line,
             metadata=metadata,
         )
-    return _reply(prose, paths, metadata=metadata, source_meta=source_meta)
+    return _reply(prose, paths, metadata=metadata, source_meta=source_meta, intent_line=intent_line)
+
+
+def _unreadable_bug_count_line(question):
+    question = question or ""
+    if bug_count.match(question) is not None:
+        return None
+    return bug_count._COUNT_INTENT_LINE if bug_count.asks_for_number(question) else None

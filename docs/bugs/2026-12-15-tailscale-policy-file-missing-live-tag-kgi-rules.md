@@ -3,12 +3,12 @@
 **Status:** OPEN — captured; triaged 2026-12-20 (carry → v1.52.0)
 **Priority:** P2 (Neon classified P2 on 2026-12-20, higher than the P3 proposed; the higher stands until the operator decides)
 **Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — differs from P3: "Following the break-glass howto would cut off kgi-vm access; workaround is merging live rules manually."
-**Triage:** carry → v1.51.1 — Neon classified P2 and the higher priority stands until the operator decides (groom 2026-12-20, debt release) (was v1.52.0; bug batches go in a patch release, operator, 2026-12-23)
-**Branch:** `k3d-manager-v1.51.1`
+**Triage:** patch → v1.52.1 — operator, 2026-12-29 ("yes") (was: carry → v1.52.0, groom 2026-12-27)
+**Branch:** `k3d-manager-v1.52.1`
 **Introduced by:** pre-existing (`tag:kgi` rules added in the admin console for tw-stock-demo v0.0.21 child A, 2026-12-09; `docs/howto/tailscale/policy.hujson` from v1.46.0 plan 7a, `77d4e814`, never updated)
 **Should have been caught by:** unknown
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-12-15
+**Waiting on:** spec — since 2026-12-27
 **Prior art:** docs/plans/tw-stock-demo-v0.0.21-child-h-readme-tagged-device-note.md (0.759) and docs/bugs/2026-12-10-tw-stock-demo-readme-grafana-grant-excludes-tagged-operator-devices.md (0.736) — read, different root cause (the tw-stock README grant wording, not this file)
 
 ## What happened

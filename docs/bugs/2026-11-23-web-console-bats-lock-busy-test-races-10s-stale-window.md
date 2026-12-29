@@ -1,13 +1,12 @@
 # web_console_totp.bats test 23: lock-busy check races the 10-second stale window
 
-**Status:** OPEN — captured 2026-11-23, not triaged
+**Status:** CLOSED — won't fix (operator, 2026-12-27): still in the code (scripts/tests/bin/web_console_totp.bats:632-637), visible when it happens and harmless; a recurrence that hurts opens it again
 **Priority:** P3 (test-only; intermittent; the installer behaves correctly)
 **Classified:** P3 by gemini-4-argon-medium, 2026-11-25 — test-only race condition where a holder-less lock directory in BATS expires under host load
-**Triage:** backlog — pull into a release that already touches `scripts/tests/bin/web_console_totp.bats` (operator, 2026-11-25); Argon blind classification, Claude verified
+**Triage:** close — operator, 2026-12-27 (was: backlog)
 **Introduced by:** v1.45.0 (`0c27b830`)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** operator decision — since 2026-11-23
 **Prior art:** not run (find-similar-docs vector store unavailable on m4: kube context missing); slug ls found no match
 
 ## Symptom

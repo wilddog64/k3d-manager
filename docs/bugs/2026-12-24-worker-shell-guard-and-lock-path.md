@@ -2,6 +2,7 @@
 
 **Status:** OPEN
 **Priority:** P3 (hardening; no credential is involved)
+**Classified:** P3 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-27 — agrees: "Minor shell-guard hardening, pyenv PATH hygiene, and test skip-message cleanup; no active breakage or credential exposure."
 **Severity:** Low
 **Introduced by:** ef5c82c2 (guard) and 391d518b (test lock)
 **Should have been caught by:** spec

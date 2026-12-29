@@ -48,29 +48,6 @@ function _enable_vault_secrets_engine() {
    _vault_exec "$ns" "vault secrets enable -path=${mount} ldap || true" "$release"
 }
 
-function _enable_vault_ldap_connection() {
-   local ns="${1:-$VAULT_NS_DEFAULT}"
-   local release="${2:-$VAULT_RELEASE_DEFAULT}"
-   local mount="${LDAP_VAULT_PATH:-ldap-ops}"
-   local -a args=(vault write "${mount}/config" "url=${LDAP_URL}" "binddn=${LDAP_BINDDN}")
-
-   if [[ -n "${LDAP_BINDPASS:-}" ]]; then
-      args+=("bindpass=${LDAP_BINDPASS}")
-   fi
-   if [[ -n "${LDAP_USERDN:-}" ]]; then
-      args+=("userdn=${LDAP_USERDN}")
-   fi
-   if [[ -n "${LDAP_GROUPDN:-}" ]]; then
-      args+=("groupdn=${LDAP_GROUPDN}")
-   fi
-
-   local cmd=""
-   printf -v cmd '%q ' "${args[@]}"
-   cmd=${cmd% }
-
-   _vault_exec "$ns" "$cmd" "$release"
-}
-
 function _create_ldap_admin_role() {
    local ns="${1:-$VAULT_NS_DEFAULT}"
    local release="${2:-$VAULT_RELEASE_DEFAULT}"
@@ -359,37 +336,6 @@ function _ldap_seed_admin_secret() {
    local root_key="${LDAP_ROOT_KEY:-LDAP_ROOT}"
    local org_key="${LDAP_ORG_NAME_KEY:-LDAP_ORG_NAME}"
 
-   local payload=""
-   payload=$(USERNAME_KEY="$username_key" USERNAME="$username" \
-      ADMIN_PASS_KEY="$password_key" ADMIN_PASS="$admin_password" \
-      CONFIG_PASS_KEY="$config_key" CONFIG_PASS="$config_password" \
-      BASE_DN_KEY="$base_dn_key" BASE_DN="$base_dn" \
-      BIND_DN_KEY="$bind_dn_key" BIND_DN="$bind_dn" \
-      DOMAIN_KEY="$domain_key" LDAP_DOMAIN_VALUE="$domain" \
-      ROOT_KEY="$root_key" ROOT_DN="$root_dn" \
-      ORG_KEY="$org_key" ORG_NAME="$LDAP_ORG_NAME" \
-      python3 <<'PY'
-import json, os
-data = {
-    os.environ['USERNAME_KEY']: os.environ['USERNAME'],
-    os.environ['ADMIN_PASS_KEY']: os.environ['ADMIN_PASS'],
-   os.environ['CONFIG_PASS_KEY']: os.environ['CONFIG_PASS'],
-   os.environ['BASE_DN_KEY']: os.environ['BASE_DN'],
-   os.environ['BIND_DN_KEY']: os.environ['BIND_DN'],
-   os.environ['DOMAIN_KEY']: os.environ['LDAP_DOMAIN_VALUE'],
-   os.environ['ROOT_KEY']: os.environ['ROOT_DN'],
-    os.environ['ORG_KEY']: os.environ['ORG_NAME'],
-}
-print(json.dumps(data))
-PY
-)
-
-   if [[ -z "$payload" ]]; then
-      _err "[ldap] failed to serialize Vault admin payload"
-   fi
-
-   export LDAP_VAULT_ADMIN_PASSWORD="$admin_password"
-   export LDAP_VAULT_CONFIG_PASSWORD="$config_password"
    export LDAP_VAULT_ADMIN_USERNAME="$username"
    export LDAP_VAULT_BASE_DN="$base_dn"
    export LDAP_VAULT_DOMAIN="$domain"
@@ -416,11 +362,11 @@ PY
       fi
    else
       # Fallback to direct vault command
-      local script
-      printf -v script "cat <<'EOF' | vault kv put %s -\n%s\nEOF" \
-         "$full_path" "$payload"
-
-      if _vault_exec --no-exit "$vault_ns" "$script" "$vault_release"; then
+      if _vault_kv_put_stream "$vault_ns" "$vault_release" "$full_path" \
+         "$username_key" "$username" "$password_key" "$admin_password" \
+         "$config_key" "$config_password" "$base_dn_key" "$base_dn" \
+         "$bind_dn_key" "$bind_dn" "$domain_key" "$domain" \
+         "$root_key" "$root_dn" "$org_key" "$LDAP_ORG_NAME"; then
          _info "[ldap] seeded Vault secret ${full_path}"
          return 0
       fi
@@ -539,11 +485,8 @@ function _ldap_seed_ldif_secret() {
          return 0
       fi
    else
-      local script
-      printf -v script "cat <<'EOF_LDIF' | vault kv put %s %s=-
-%s
-EOF_LDIF" "$full_path" "$content_key" "$ldif_content"
-      if _vault_exec --no-exit "$vault_ns" "$script" "$vault_release"; then
+      if _vault_kv_put_stream "$vault_ns" "$vault_release" "$full_path" \
+         "$content_key" "${ldif_content}"$'\n'; then
          _info "[ldap] seeded Vault LDIF ${full_path}"
          return 0
       fi
@@ -771,8 +714,9 @@ function _ldap_import_ldif() {
       else
          user_password=$(openssl rand -base64 18 | tr -d '/+=' | head -c 20)
          _info "[ldap] generated new password for $user"
-         printf -v put_cmd 'vault kv put secret/%s username=%q password=%q dn=%q'             "$vault_path" "$user" "$user_password" "$user_dn"
-         _no_trace _vault_exec "$vault_ns" "$put_cmd" >/dev/null 2>&1 ||             _warn "[ldap] failed to store password in Vault for $user"
+         _vault_kv_put_stream "$vault_ns" "$VAULT_RELEASE_DEFAULT" "secret/$vault_path" \
+            username "$user" password "$user_password" dn "$user_dn" >/dev/null 2>&1 || \
+            _warn "[ldap] failed to store password in Vault for $user"
       fi
       _info "[ldap] setting password for $user_dn"
       _no_trace _kubectl --no-exit -n "$ns" exec "$pod" --          ldappasswd -x -H "ldap://localhost:${ldap_port}"          -D "$admin_dn" -w "$admin_pass"          -s "$user_password" "$user_dn" >/dev/null 2>&1 ||          _warn "[ldap] failed to set password for $user_dn"
@@ -1082,7 +1026,7 @@ function _ldap_run_post_deploy() {
       _warn "[ldap] admin password sync failed; continuing with smoke test"
    fi
 
-   if ! _ldap_import_ldif "$namespace" "$release"; then
+   if ! _no_trace _ldap_import_ldif "$namespace" "$release"; then
       _warn "[ldap] LDIF import failed; continuing with smoke test"
    fi
 
@@ -1130,8 +1074,8 @@ function deploy_ldap() {
    _vault_login "$vault_ns" "$vault_release"
    _ldap_ensure_vault_ready "$vault_ns" "$vault_release"
 
-   _ldap_seed_admin_secret || return 1
-   _ldap_seed_ldif_secret || return 1
+   _no_trace _ldap_seed_admin_secret || return 1
+   _no_trace _ldap_seed_ldif_secret || return 1
 
    _vault_configure_secret_reader_role       "$vault_ns" "$vault_release"       "$LDAP_ESO_SERVICE_ACCOUNT" "$namespace"       "$LDAP_VAULT_KV_MOUNT" "$LDAP_VAULT_POLICY_PREFIX" "$LDAP_ESO_ROLE" ||       { _err "[ldap] failed to configure Vault role ${LDAP_ESO_ROLE} for namespace ${namespace}"; return 1; }
    _vault_ensure_eso_apps_policy "$vault_ns" "$vault_release" "$LDAP_VAULT_KV_MOUNT" ||       { _err "[ldap] failed to apply eso-apps Vault policy"; return 1; }

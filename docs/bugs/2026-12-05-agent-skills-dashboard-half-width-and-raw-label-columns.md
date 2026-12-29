@@ -1,14 +1,13 @@
 # k3dm Agent Skills dashboard: panels use half the screen, tables show job columns, legend shows raw labels
 
-**Status:** OPEN — triaged operator, groom 2026-12-06
+**Status:** CLOSED — won't fix (operator, 2026-12-27): still in the code (scripts/etc/argocd/platform-ops/grafana-dashboard-agent-skills.yaml:82-86, 326-330, 337-350), visible when it happens and harmless; a recurrence that hurts opens it again
 **Priority:** P3
 **Classified:** P3 by Neon (gemini-4-neon-medium), 2026-12-06
-**Triage:** carry → v1.50.0 (operator, groom 2026-12-06)
+**Triage:** close — operator, 2026-12-27 (was: carry → v1.50.0)
 **Branch:** `k3d-manager-v1.50.0`
 **Introduced by:** 0d659430 (v149-skill-metrics)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** yes (both) — the spec, not the dashboard JSON
-**Waiting on:** dispatch — since 2026-12-06
 **Prior art:** `docs/bugs/2026-10-01-grafana-overview-raw-series-labels.md` (0.715) — read, same defect class on another dashboard (closed); also `docs/issues/2026-08-25-e2e-grafana-table-raw-labels.md` (0.695). The class recurs on each new dashboard.
 
 ## What happened

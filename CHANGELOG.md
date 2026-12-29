@@ -2,6 +2,32 @@
 
 ## [Unreleased]
 
+## [1.52.0] - 2026-12-29
+
+**Summary:** Five plans and the rest of three older ones: bug counts in Slack that say what they counted, a second Mac that runs our tests, a CVE check that notices when a repaired hole comes back, a recovery drill that runs by itself, reviews by Fable with a money limit, and one page for recent decisions.
+
+### Security
+- **Password jobs keep secrets out of program arguments.** The monthly jobs for Grafana, Keycloak and Argo CD and their notices hand secrets over by file or standard input; the Argo CD job stops when the new password hash is empty. Writes to Vault from a Mac do the same, and keep them out of the environment and the shell trace too.
+- **A repaired CVE that comes back is noticed.** The daily scan remembers each confirmed fix per service and sends one Slack message for each result and each return.
+
+### Added
+- **Tests on the M2.** `make remote-test FILES="..."` runs Python and listed bats files in a sealed container on the second Mac, or here when the M2 cannot; `FAULTS=` also runs them against planted faults and says which ones the tests notice (`docs/howto/remote-test.md`).
+- **Patch timeline.** The CVE dashboard shows when a CVE was found, when a fix was first seen and when ours was live, and lists fixed CVEs that are back.
+- **Recovery drill without a person.** Schedules for the M2 (each Sunday at 05:00) and for publishing from the M4 (daily at 09:00): `make dr-drill-schedule`, `make dr-drill-publish-schedule`. One drill at a time, and a publish step that can be repeated.
+- **Reviews by Fable on the API credit.** `bin/k3dm-fable-review` runs them one at a time, with a limit for each review and each day (`docs/howto/fable-review.md`).
+- **Decision digest.** `make decision-digest` lists recent approvals, landings and what waits for the operator. Read-only.
+- **Gemini embedding use.** The VectorDB dashboard shows today's requests, cache hits, outcomes and the age of the counter. Counting is local and best effort; a daily limit is shown when one is set.
+
+### Changed
+- **Bug counts in Slack.** A question that our own rules read completely gets its number at once. Free wording and Chinese go through the model, which only names the filters: release, priority and state are compared with the words of the question, and in doubt there is no number. The answer says what was counted and links the documents. Other questions become a document search with a clear note.
+- **Alerts and other texts that Hermes sends by itself come in English;** `K3DM_HERMES_LANGUAGE` (`en`, `zh-TW`, `zh-CN`) changes that. `/ask` answers in the language of the question, as before.
+
+### Fixed
+- The Keycloak password job counts a failed write of the old value as a failed rollback, so the alert is sent.
+- A bug question in Slack that repeats an agent name many times is answered at once.
+- `--help` of the webhook and of the VectorDB publisher starts nothing; a second webhook start names the occupied port and leaves the jobs alone.
+- A webhook command that runs out of time ends with all its child processes, and its temporary output file is removed.
+
 ## [1.51.2] - 2026-12-26
 
 **Summary:** We closed all open P2 bug batches: a deploy, a landing, a drill or a move of secrets that goes wrong now stops before it does harm, and says so. Hermes sends its texts with iMessage, and only by day.

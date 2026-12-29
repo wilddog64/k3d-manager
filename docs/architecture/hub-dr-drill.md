@@ -21,7 +21,7 @@ flowchart LR
         Hub["k3d-cluster hub<br/>Vault · Keycloak · OpenLDAP"]
         Export["launchd 03:30<br/>hub_data_export_scheduled"]
         Login["list-only Vault login<br/>hub-data-inventory"]
-        Publish["make dr-drill-publish"]
+        Publish["launchd daily 09:00<br/>com.k3d-manager.dr-drill-publish"]
         Recipient["age public key<br/>scripts/etc/dr/age-recipient.txt"]
         PGW["Pushgateway :19094<br/>job k3dm-dr-drill"]
         Prom["Prometheus<br/>DRDrillFailed · DRDrillStale"]
@@ -35,7 +35,7 @@ flowchart LR
     end
 
     subgraph M2["M2 (drill host)"]
-        Drill["make dr-drill<br/>bin/dr-drill"]
+        Drill["launchd Sunday 05:00<br/>com.k3d-manager.dr-drill"]
         Identity["Keychain<br/>k3dm-hub-data-age (identity)"]
         ShardsM2["Keychain<br/>k3dm-vault-unseal-dr"]
         DrillHub["dr-drill k3d cluster<br/>default-deny egress"]
@@ -72,7 +72,8 @@ sequenceDiagram
 
     Op->>M4: make hub-data-export
     M4->>Repo: age-encrypted export to snapshots
-    Op->>M2: make dr-drill
+    Note over M2: Aqua LaunchAgent runs Sunday at 05:00; caffeinate keeps the Mac awake
+    M2->>M2: bin/dr-drill-unattended
     M2->>Repo: Phase 1 preflight: clone snapshots, find newest export
     M2->>M2: refuse if on the M4, <10 GB, or export >26 h old; ask before deleting a leftover dr-drill cluster
     M2->>DH: Phase 2 build hub (own kubeconfig, egress denied)
@@ -80,7 +81,8 @@ sequenceDiagram
     M2->>DH: Phase 4 V0 egress denied, then unseal (V1), verify V2–V7
     M2->>M2: Phase 5 write result JSON
     M2->>DH: Phase 6 delete cluster (kept with DR_DRILL_KEEP=1)
-    Op->>M4: make dr-drill-publish
+    Note over M4: Aqua LaunchAgent runs daily at 09:00
+    M4->>M4: bin/dr-drill-publish
     M4->>M2: copy newest result (ssh m2jump)
     M4->>Repo: commit to results
     M4->>M4: push metrics to Pushgateway

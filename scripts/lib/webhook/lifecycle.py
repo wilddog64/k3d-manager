@@ -11,6 +11,7 @@ import time
 import traceback
 
 from webhook.config import JOB_DIR, REPO_ROOT
+from webhook import proc
 from webhook.proc import _spawn_capture_text
 from webhook.log import get_logger
 from webhook.failure_notes import write_failure_note
@@ -34,6 +35,7 @@ _redact_secrets = lambda text: text
 _spawn_job = None
 _helpers = {}
 _LOG = get_logger("webhook.lifecycle")
+_MAKE_KILL_GRACE_SECONDS = 30
 
 
 def _make_target_argv(argv_tail):
@@ -170,15 +172,15 @@ def _run_make_target(job_id, argv_tail, timeout, actor, via="webhook", quiet=Fal
     def _wait(pid):
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
-            waited, status = os.waitpid(pid, os.WNOHANG)
+            try:
+                waited, status = os.waitpid(pid, os.WNOHANG)
+            except ChildProcessError:
+                _LOG.warning("job=%s child ended without a known result", job_id)
+                return 1, False
             if waited == pid:
                 return (os.WEXITSTATUS(status) if os.WIFEXITED(status) else -os.WTERMSIG(status)), False
             time.sleep(0.1)
-        try:
-            os.killpg(pid, signal.SIGTERM)
-        except (ProcessLookupError, OSError):
-            pass
-        os.waitpid(pid, 0)
+        proc.stop_group(pid, _MAKE_KILL_GRACE_SECONDS)
         return 124, True
 
     try:

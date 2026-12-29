@@ -1,8 +1,9 @@
 # stall-watch ledger events lack the `project` key for non-k3d-manager tasks
 
 **Status:** OPEN
+**Branch:** none, backlog
 **Priority:** P3
-**Triage:** backlog — pull into a release that already touches `bin/k3dm-dispatch-stall-watch` (operator, 2026-11-25); Argon blind classification, Claude verified
+**Triage:** backlog, checked in the code 2026-12-27: silent, still there — operator, 2026-12-27 ("keep the other 26 open") (was: backlog)
 **Introduced by:** 6972d10a (multi-project M1: `project` ledger key added via `_dispatch_ledger_event` only)
 **Should have been caught by:** spec
 **Introducing change reviewed:** no

@@ -2,6 +2,7 @@
 
 **Status:** OPEN — captured 2026-12-23; fix in the same commit, live check open
 **Priority:** P2 (the Claude cost total is too low while an Opus 4.8 session works)
+**Classified:** P3 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-27 — differs from P2: "Cost-reporting hygiene gap for a new model; tokens still display and no operational workflow is degraded."
 **Introduced by:** pre-existing
 **Should have been caught by:** live check
 **Introducing change reviewed:** unknown
