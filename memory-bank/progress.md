@@ -607,3 +607,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2026-12-29 04:37 Operator approved the checks of the weak-encryption repair; the message to Opus 4.8 goes out first thing after `/clear`. Bug-count part B is with Luna (`bug-count-b-luna`).
 - 2026-12-29 04:43 Resumed after `/clear`: approval of the weak-encryption checks passed on to Opus 4.8 (board, 04:41). CI was red since midnight because a test read a fixed day; repaired `e2fc8c5d` (`docs/bugs/2026-12-29-embed-usage-test-fails-the-day-after-its-fixed-date.md`), CI to be seen. `bug-count-b-luna` still runs.
 - 2026-12-29 04:48 t-rex: the operator moved the server renewal from v0.0.4 to v0.0.6, alone in it (roadmap of the private repo). v0.0.4 is saved layout and copy mode.
+- 2026-12-29 04:48 Ideas: the operator's answers on the notice board, read by every session directly (row of 2026-12-29, for the groom on 01-03).
