@@ -123,8 +123,6 @@ EOF
   done
   grep -q 'AFTER_REVOKE=1' "$doc"
   grep -q 'PURGE=1' "$doc"
-  run grep -q 'Remote Login stays off' "$REPO/docs/roadmap.md"
-  [ "$status" -eq 1 ]
 }
 
 wc_library() {

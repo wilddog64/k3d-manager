@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- The OrbStack update alert and provider guide name the guarded hub upgrade command.
+- A roadmap-only push runs the focused Remote Login sentence check instead of the full web console SSH test suite.
+
 ## [1.52.0] - 2026-12-29
 
 **Summary:** Five plans and the rest of three older ones: bug counts in Slack that say what they counted, a second Mac that runs our tests, a CVE check that notices when a repaired hole comes back, a recovery drill that runs by itself, reviews by Fable with a money limit, and one page for recent decisions.
