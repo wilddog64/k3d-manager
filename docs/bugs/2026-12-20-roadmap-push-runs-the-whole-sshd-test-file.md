@@ -3,8 +3,8 @@
 **Status:** OPEN — captured 2026-12-20 (Claude), not triaged
 **Priority:** P2 (proposed: every roadmap push on m4 takes 11 minutes and fails when m4 is busy; workaround: push roadmap changes when m4 is quiet)
 **Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-27 — agrees: "Degrades every roadmap push with an 11-minute gate that times out under load; workaround is pushing when quiet."
-**Branch:** `k3d-manager-v1.52.0`
-**Triage:** carry → v1.52.0 — operator, groom 2026-12-27 ("yes" to "into v1.52.0, grouped by file")
+**Branch:** `k3d-manager-v1.52.1`
+**Triage:** patch → v1.52.1 — operator, 2026-12-29 ("yes") (was: carry → v1.52.0, groom 2026-12-27)
 **Introduced by:** 0c27b830 (2026-11-23, the roadmap line check in `web_console_sshd.bats`)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown

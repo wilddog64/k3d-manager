@@ -3,8 +3,8 @@
 **Status:** OPEN — captured 2026-12-21 (operator's Slack screenshots)
 **Priority:** P2 (proposed: Slack buttons can stop for hours; `make restart-webhook` is the workaround; it recovered)
 **Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-27 — agrees: "Intermittent five-hour webhook outage with unknown cause; recovered and workaround exists via restart, but needs incident capture."
-**Branch:** `k3d-manager-v1.52.0`
-**Triage:** carry → v1.52.0 — operator, groom 2026-12-27 ("yes" to "into v1.52.0, grouped by file")
+**Branch:** `k3d-manager-v1.52.1`
+**Triage:** patch → v1.52.1 — operator, 2026-12-29 ("yes") (was: carry → v1.52.0, groom 2026-12-27)
 **Introduced by:** unknown
 **Should have been caught by:** unknown
 **Introducing change reviewed:** unknown

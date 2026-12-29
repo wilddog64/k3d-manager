@@ -6,8 +6,8 @@
 **Introduced by:** pre-existing
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
-**Triage:** carry → v1.52.0 — operator, groom 2026-12-27 ("yes" to "into v1.52.0, grouped by file") (was: carry → v1.51.1)
-**Branch:** `k3d-manager-v1.52.0`
+**Triage:** patch → v1.52.1 — operator, 2026-12-29 ("yes") (was: carry → v1.52.0, groom 2026-12-27)
+**Branch:** `k3d-manager-v1.52.1`
 **Waiting on:** spec — since 2026-12-27
 **Prior art:** not run (embeddings credential unavailable this session; exact-slug glob found no match)
 

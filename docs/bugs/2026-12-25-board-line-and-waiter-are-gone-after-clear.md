@@ -3,8 +3,8 @@
 **Status:** OPEN — captured 2026-12-25, not specified
 **Priority:** P2 (proposed; a message to another session was not received for three hours, the way around is by hand)
 **Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-27 — agrees: "Inter-agent messages go silently unreceived for hours after /clear or restart; workaround is restarting board-wait manually."
-**Branch:** `k3d-manager-v1.52.0`
-**Triage:** carry → v1.52.0 — operator, groom 2026-12-27 ("yes" to "into v1.52.0, grouped by file")
+**Branch:** `k3d-manager-v1.52.1`
+**Triage:** patch → v1.52.1 — operator, 2026-12-29 ("yes") (was: carry → v1.52.0, groom 2026-12-27)
 **Introduced by:** pre-existing (the line above the prompt is from 2026-12-23)
 **Should have been caught by:** live check
 **Introducing change reviewed:** no

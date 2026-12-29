@@ -3,8 +3,8 @@
 **Status:** OPEN
 **Priority:** P2
 **Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-27 — agrees: "Alert instructs running unguarded orbctl update, skipping backups and Vault recovery; workaround is running make orbstack-upgrade."
-**Branch:** `k3d-manager-v1.52.0`
-**Triage:** carry → v1.52.0 — operator, groom 2026-12-27 ("yes" to "into v1.52.0, grouped by file")
+**Branch:** `k3d-manager-v1.52.1`
+**Triage:** patch → v1.52.1 — operator, 2026-12-29 ("yes") (was: carry → v1.52.0, groom 2026-12-27)
 **Severity:** Medium
 **Introduced by:** d0c247dc
 **Should have been caught by:** review
