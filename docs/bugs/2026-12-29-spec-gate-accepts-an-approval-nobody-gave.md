@@ -5,11 +5,12 @@
 **Introduced by:** pre-existing (v1.43.15, the gate itself)
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
-**Waiting on:** review — since 2026-12-29
+**Waiting on:** build — since 2026-12-29 (start 2026-12-31)
 **Branch:** `k3d-manager-v1.52.1`
 **Approval:** operator, 2026-12-29: "yes" to "Shall I file this as a P2 bug and write the plan now, ahead of the t-rex work?"
 **Policy choice:** operator, 2026-12-29: "yes" to "Shall I plan it that way: B, with a short list that you approve first?" (B: documents and test data, and certain harmless program files, each listed by name)
-**Intent approved:** pending
+**Intent approved:** operator, 2026-12-29
+**Intent approval words:** "approved" to "Do you approve the first list and the checks AS-E1 and AS-E2 for the approval gate?"; the three groups of the list, both intents, and that all four specs of this day would have been a question, were shown right before
 **Prior art:** `docs/bugs/2026-12-05-spec-intent-gate-skipped-for-old-filed-date.md` — read, same gate, other hole (the date of the spec could switch it off; so this rule takes the day of the start). `docs/bugs/2026-11-10-hermes-approval-not-bound-to-evaluated-state.md` — read, same idea for Slack approvals. Similarity search not run
 **Idea from:** a reader of the dev.to article on the security lead (`docs/ideas.md`, 2026-12-29)
 
@@ -85,7 +86,7 @@ message that holds that call.
 4. **`Makefile`**: `make approval-code SPEC=<path>` prints the code for the card.
 5. **Rules:** `docs/process/rules.md` (Acceptance block; Standing approval: a fifth point, all files are on the list) and the shared line in `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`: a card shows the code; an approval without it is asked again.
 
-## First list (proposal; the security lead reads each file, then the operator approves the list)
+## First list (approved by the operator, 2026-12-29; the tests in the last column only after the security lead has read them)
 
 | Entry | Why it is harmless | Its test |
 |---|---|---|
