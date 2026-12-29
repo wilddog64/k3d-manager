@@ -1,6 +1,6 @@
 # The build gate accepts "Intent approved" without a source, so a wrong summary starts a build
 
-**Status:** OPEN — spec rev 3 (Claude), 2026-12-29; the security lead on rev 1: five findings, on rev 2: one more fix (the list for standing approval lets new files through), all taken
+**Status:** OPEN — spec rev 4 (Claude), 2026-12-29; the security lead on rev 1: five findings, on rev 2: one more fix (the list for standing approval lets new files through), on rev 3: a larger core and one file off the first list, "then I am READY"; all taken
 **Priority:** P2 (proposed; the operator can stop a build by hand, nothing lands without tests and review)
 **Introduced by:** pre-existing (v1.43.15, the gate itself)
 **Should have been caught by:** spec
@@ -77,7 +77,7 @@ message that holds that call.
      - An entry is `project:path`. Two kinds of entries take a folder: `docs/` with only `*.md`, and `scripts/tests/fixtures/` with only plain data (`.txt`, `.log`, `.json`, `.md`). All other entries are one exact file.
      - A program, a settings file or a template needs its own entry; so does each test program, beside the file it tests. A test that runs is never a "fixture" (`conftest.py`, bats helpers, stand-ins).
      - Compared is the path from the root of the repository, in its plain form: `..`, a leading `/`, a symbolic link in any part of it, or other upper and lower case is a gap.
-     - **Fixed core in the module, stronger than the list:** the list itself, `spec_intent.py`, `approval_source.py`, `bin/k3dm-codex-dispatch`, `Makefile`, `.githooks/`, `.github/`, `.claude/`, `scripts/check-*`, `bin/k3dm-check-agent-docs`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `docs/process/`, `docs/security/`, and the whole project security-checks, by the project id of the spec and not by a path. An entry that hits the core makes the list invalid: then no standing approval passes at all.
+     - **Fixed core in the module, stronger than the list:** the list itself, all of `bin/`, all of `scripts/plugins/`, `scripts/lib/spec_intent.py`, `scripts/lib/approval_source.py`, `scripts/lib/secret_argv.py`, `Makefile`, `.githooks/`, `.github/`, `.claude/`, `scripts/check-*`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `docs/process/`, `docs/security/`, and the whole project security-checks, by the project id of the spec and not by a path. An entry that hits the core makes the list invalid: then no standing approval passes at all.
      - A missing, empty or unreadable list: no standing approval passes.
    - Only the operator adds an entry, after the security lead has read the file: does it load, run or feed anything sensitive?
    - The start prints "standing approval" and the files, so that the operator sees it.
@@ -92,12 +92,12 @@ message that holds that call.
 | `docs/` (`*.md`) | text; rules and security documents are in the core | none |
 | `CHANGELOG.md` | text | none |
 | `scripts/tests/fixtures/` (plain data) | data, never run | none |
-| `scripts/etc/prometheus/rules/host-orbstack.yaml` | says only that an update waits | `scripts/tests/bin/test_orbstack_metrics.py` |
-| `scripts/etc/argocd/platform-ops/grafana-dashboard-host-disk.yaml` | a picture of numbers | the same |
-| `scripts/etc/argocd/platform-ops/grafana-dashboard-bugs.yaml` | a picture of numbers | by name, when the list is made |
-| `scripts/etc/argocd/platform-ops/grafana-dashboard-agent-dispatch.yaml` | a picture of numbers | by name, when the list is made |
+| `scripts/etc/argocd/platform-ops/grafana-dashboard-host-disk.yaml` | a picture of numbers, read by the security lead | `scripts/tests/bin/test_cni_ipam_dashboard.py`, `scripts/tests/bin/test_host_disk_rules.py`, `scripts/tests/bin/test_orbstack_metrics.py` |
+| `scripts/etc/argocd/platform-ops/grafana-dashboard-bugs.yaml` | a picture of numbers, read by the security lead | `scripts/tests/bin/test_dashboard_queries.py`, `scripts/tests/bin/test_vectordb_bug_metrics.py`, `scripts/tests/plugins/grafana_dashboard_appsets.bats`, `scripts/tests/plugins/grafana_dashboard_bugs.bats` |
+| `scripts/etc/argocd/platform-ops/grafana-dashboard-agent-dispatch.yaml` | a picture of numbers, read by the security lead | `scripts/tests/bin/test_dispatch_metrics.py`, `scripts/tests/plugins/agent_dispatch_dashboard.bats` |
 
-Not on it, on purpose: alert rules that report an outage (a changed limit can silence them), Hermes, the vCluster plugin (it deletes), hooks. Of the four specs of 2026-12-29 only the OrbStack part would pass; the other three would be a question to the operator.
+Not on it, on purpose: all alert rules (a changed limit can silence an alert; `host-orbstack.yaml` has such a one too), Hermes, all plugins, hooks. A test of a listed file goes on the list only after the security lead has read it as well.
+Of the four specs of 2026-12-29 none would pass: with this first list each repair of a program is a question to the operator. The list grows by the operator's word.
 
 ## Files
 
@@ -185,7 +185,7 @@ interface:
 
 - It guards against mistakes, not against a program that writes into the logs or types into the terminal under the operator's account.
 - A build that was started before 2026-12-31 is not checked again.
-- A file on the list can later get sensitive content, or load other code. The gate does not see that: the start prints the files, and the security lead reads a new `source`, `import` or `exec` in the review.
+- A file on the list can later get sensitive content, or load other code. The gate does not see that: the start prints the files, and the security lead reads a new or changed `source`, `import`, `exec`, outside address or data link in the review.
 - `standing approval` stays a statement of Claude. The bound above limits what it can start; it does not prove that the four points hold.
 - It does not judge whether the question was good. The start prints question and answer side by side, so that a mix-up is seen.
 - It does not cover merges, promotes and live changes; those stay with the operator's own hand.
