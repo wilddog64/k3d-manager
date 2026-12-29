@@ -1,7 +1,7 @@
-## Handoff — 2026-12-29 04:32 PST — webhook batch landed, t-rex renewal spec in review — START HERE
+## Handoff — 2026-12-29 04:37 PST — webhook batch landed, t-rex renewal spec in review — START HERE
 
 - **Read first, private:** `~/.local/share/k3d-manager/private-notes/2026-12-29-handoff-private.md`, then the one of 12-28 beside it: raptor, t-rex, ai-stock, the security work with Opus 4.8, dates. This repo is public: copy nothing from them.
-- **Operator:** only they press Promote, merge, deploy to the hub, approve intents and live changes, enter passwords. Simple English: facts first, one question last. No hurry, but focus. One question is open (the checks of the weak-encryption repair, see item 4 and `bin/k3dm-question list`).
+- **Operator:** only they press Promote, merge, deploy to the hub, approve intents and live changes, enter passwords. Simple English: facts first, one question last. No hurry, but focus. No question to them is open.
 - **After `/clear`:** start the board waiter (`~/.local/share/agent-board/board-wait --for k3dm`, background, one only); look with CronList and make the two reminders again if they are gone (2027-01-02 09:47 trial of Astra as second reviewer; 2027-01-03 09:12 Fable review through Duet).
 
 **Finish first: can finish next session**
@@ -9,7 +9,7 @@
 1. **Bug-count part B:** given to Luna as `bug-count-b-luna` right after the push of this handoff; look with `bin/k3dm-codex-dispatch open`, and start it if it is not there. Spec `docs/plans/v1.52.0-bug-count-query-translation-b-model-and-sources.md`, BB-E1 to BB-E3 approved 2026-12-28. Then verify (`verify-dispatch`), land, mark. Its file list now has the generated page `docs/architecture/webhook-server.md` (missing in the webhook batch, which cost a question). owner: Claude, by 2026-12-30.
 2. **t-rex v0.0.4 (private repo):** judge the review of the renewal spec, write rev 2, last review round, then its checks to the operator. State and order in the private note. owner: Claude, by 2027-01-02.
 3. **CI** of the last push of this branch: look at it (`gh run list --branch k3d-manager-v1.52.0`); it was started by the landing below. owner: Claude, by 2026-12-29.
-4. **Security with Opus 4.8:** repair of the weak-encryption check (it specs, Luna builds, Claude lands); zero-trust E: Fable review through the operator's Duet credit, then Claude writes the build spec. The repaired spec waits for the operator's yes; its answer then goes to Opus 4.8 on the board (private note). owner: Claude and Opus 4.8, by 2027-01-07.
+4. **Security with Opus 4.8:** repair of the weak-encryption check (it specs, Luna builds, Claude lands); zero-trust E: Fable review through the operator's Duet credit, then Claude writes the build spec. **Do this first after `/clear`:** the operator approved the four checks of the repair (2026-12-29); pass it on to Opus 4.8 on the board, text and condition in the private note. Not sent yet. owner: Claude and Opus 4.8, by 2027-01-07.
 5. **raptor v0.0.6 (private repo):** build green; not to promote before own login, own account and passkey are in; these wait for answers of Opus 4.8. owner: Claude, by 2027-01-04.
 6. **v1.52.0, what is left without the operator:** open P2 and P3 bug docs, to group by file; programs in `bin/` that ignore `--help` (23 counted on 12-28; webhook and vectordb-metrics are done now); CVE line in the notes of v1.51.0; web console C3; `docs/bugs/2026-12-21-webhook-down-five-hours-overnight.md` needs a capture on the hub first. No release PR yet. owner: Claude, by 2027-01-03.
 
