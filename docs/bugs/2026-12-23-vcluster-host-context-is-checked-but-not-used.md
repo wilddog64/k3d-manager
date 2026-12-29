@@ -54,7 +54,8 @@ Source at the tag `v0.32.1`: `pkg/cli/flags/flags.go:37`, a global flag. helm ha
 | `scripts/tests/plugins/dev_hub.bats` | only if an exact line needs the context |
 | `scripts/tests/plugins/e2e.bats` | only if an exact line needs the context |
 | `docs/guides/vcluster-e2e-harness.md` | one sentence: all calls go to this context |
-| `CHANGELOG.md` | one line under Unreleased |
+
+The changelog line is written by Claude at the landing, so that builds can run side by side.
 
 ## Contract readers
 

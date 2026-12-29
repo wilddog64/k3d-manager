@@ -49,7 +49,8 @@ Stop the waiter and start it again in the background: `~/.local/share/agent-boar
 | `.claude/hooks/board-session.sh` | new |
 | `.claude/settings.json` | one entry |
 | `scripts/tests/bin/test_board_session_hook.py` | new |
-| `CHANGELOG.md` | one line under Unreleased |
+
+The changelog line is written by Claude at the landing, so that builds can run side by side.
 
 ## Contract readers
 

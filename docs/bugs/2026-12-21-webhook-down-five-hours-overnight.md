@@ -62,7 +62,8 @@ and the repair R1 (restart the webhook) was offered for a program that worked. I
 | `scripts/tests/hermes/test_hermes.py` | tests 4, 5 |
 | `scripts/tests/lib/test_webhook_health_parts.py` | new, test 6 |
 | `docs/guides/hermes.md` | one sentence |
-| `CHANGELOG.md` | one line under Unreleased |
+
+The changelog line is written by Claude at the landing, so that builds can run side by side.
 
 ## Contract readers
 
