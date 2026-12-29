@@ -1,6 +1,6 @@
 # The hub webhook gave no health answer for five hours overnight, then recovered
 
-**Status:** OPEN — cause found, spec rev 1 (Claude), 2026-12-29
+**Status:** OPEN — cause found, spec rev 2 (Claude), 2026-12-29; Neon on rev 1: READY WITH FIXES, four blocking and four other points, all taken
 **Priority:** P2 (proposed: Slack buttons can stop for hours; `make restart-webhook` is the workaround; it recovered)
 **Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-27 — agrees: "Intermittent five-hour webhook outage with unknown cause; recovered and workaround exists via restart, but needs incident capture."
 **Branch:** `k3d-manager-v1.52.1`
@@ -8,7 +8,7 @@
 **Introduced by:** unknown
 **Should have been caught by:** unknown
 **Introducing change reviewed:** unknown
-**Waiting on:** review — since 2026-12-29
+**Waiting on:** build — since 2026-12-29
 **Intent approved:** standing approval, 2026-12-29
 **Intent approval words:** all four points hold: one commit undoes it; no live system is touched by the build; no new choice about access, secrets, money or data loss; it repairs this recorded bug
 **Prior art:** `docs/bugs/2026-10-26-webhook-unresponsive-minimal-diagnosis-recovery.md` (closed, cause never found) — read; similarity search not run (Keychain locked)
@@ -30,24 +30,27 @@ Nobody is known to have restarted it. The page comes from `scripts/lib/hermes/pa
 | `GET /` in the log of the webhook, 07:40 to 12:50 | 475 answers, each within 1 ms |
 | `/api/v1/health`, before 07:30 | 18 to 24 s |
 | `/api/v1/health`, 07:30 to 12:40 | 159 to 230 s, always status 200 |
-| Time limit of Hermes for that answer | 90 s (`bin/k3dm-hermes:178`) |
-| Sensors at `unknown` for the whole time | only `eso` and `data_layer`; both read that one answer |
+| Time limit of Hermes for that answer | 90 s (`bin/k3dm-hermes:176`) |
+| Sensors at `unknown` for the whole time | only `eso` and `data_layer`; each asks for that report |
 
-`pager.health_events` and `repairs._unknown_webhook` take "both sensors unknown" as "the webhook is down". A late answer looks the same. So the message was wrong,
+`pager.health_events` and `repairs._unknown_webhook` take "both sensors unknown" as "the webhook is down" (`repairs` also wants "source unavailable" in both texts). A late answer looks the same. So the message was wrong,
 and the repair R1 (restart the webhook) was offered for a program that worked. It is not rare: on 2026-12-22, 24, 27 and 28 single answers took more than 90 s too.
 
-**Not known:** which part of the health report was slow. The report asks its parts one after the other and logs only the total. Part 3 below makes the next time tell it.
+**Not known:** which part of the health report was slow. The parts run one after the other (only the endpoints among themselves in parallel), and the log has only the total. Part 3 below makes the next time tell it.
 
 ## Change
 
 1. **`bin/k3dm-hermes`**, `_run_cycle`: when `eso` and `data_layer` are both `unknown`, ask the webhook once: `GET http://<webhook_host>/`, no token, time limit 5 s. Any HTTP answer, also 401 or 404,
-   is an answer; a refused connection, a time-out or any other error is none. The result goes as `data["webhook_answers"]` (true or false) into both records. In every other case nothing is asked and nothing is added.
+   is an answer; a refused connection, a time-out or any other error is none. The result goes as `data["webhook_answers"]` (true or false) into both records, each time as a new dictionary, never by a change in place.
+   The question stands **before** `if not withdraw_on_resolve: return`, so that the sample at an approval (`_sample`) has the same data as the offer; else each approval of R1 is refused as "sensor records changed". In every other case nothing is asked and nothing is added.
 2. **`scripts/lib/hermes/repairs.py`**, `_unknown_webhook`, and **`scripts/lib/hermes/pager.py`**, `health_events`: down only when neither of the two records has `webhook_answers` equal to `True`. Missing counts as down, as today.
-   - New, own key `webhook-late` in the pager: both unknown and the webhook answers, for `SENSOR_UNKNOWN_CYCLES` polls: `Hermes: k3dm webhook is up, but its health report is late or empty for 30+ min`; at the end `Hermes: k3dm webhook health report is back`.
+   - New, own key `webhook-late` in the pager: both unknown and the webhook answers, for `SENSOR_UNKNOWN_CYCLES` polls: `Hermes: k3dm webhook is up, but its health report is late, empty or not readable for 30+ min`; at the end `Hermes: k3dm webhook health report is back`.
+   - The end message comes only when at least one of the two sensors is no longer `unknown`. While both are unknown and the webhook does not answer, the late page and its count stay as they are: no end message, no new page after one missed answer.
+   - An offer of R1 that is still open is withdrawn at the first poll in which the webhook answers (`repairs.propose`; `_reading_matches` skips unknown sensors and would keep it).
    - A change from down to late sends the recovery of "down": it is true then.
-3. **`scripts/lib/webhook/smoke.py`**, `_smoke_test_services`: measures its parts with `time.monotonic` (`endpoints`, `products`, `eso`, `hub_eso`, `data_layer`, `logins`). When the total is over 60 s, one log line with the total and the seconds of each part:
-   `health report slow total=161 endpoints=8 products=30 …`. Names and numbers only: no address, no detail text. The `quick` way logs nothing.
-4. **`docs/guides/hermes.md`**: the sentence "reads it as the webhook is down" gets the new condition.
+3. **`scripts/lib/webhook/smoke.py`**, `_smoke_test_services`: measures its parts with `time.monotonic` (`endpoints` with the check of the paused monitoring and of the Pushgateway, `products`, `eso`, `hub_eso`, `data_layer`, `logins`; together they are the total). When the total is over 60 s, one log line by `get_logger("webhook.smoke").warning` with the total and the seconds of each part:
+   `health report slow total=161 endpoints=8 products=30 …`. Names and numbers only: no address, no detail text. The `quick` way logs nothing. The second `import time` inside the function goes.
+4. **`docs/guides/hermes.md`**: the sentence "reads it as the webhook is down", the row of R1 (:72) and the table of the pager (:638, with the new message) get the new condition.
 
 ## Files
 
@@ -60,21 +63,22 @@ and the repair R1 (restart the webhook) was offered for a program that worked. I
 | `scripts/tests/hermes/test_pager.py` | tests 1, 2 |
 | `scripts/tests/hermes/test_repairs.py` | test 3 |
 | `scripts/tests/hermes/test_hermes.py` | tests 4, 5 |
-| `scripts/tests/lib/test_webhook_health_parts.py` | new, test 6 |
-| `docs/guides/hermes.md` | one sentence |
+| `scripts/tests/hermes/conftest.py` | `K3DM_HERMES_WEBHOOK_HOST` is `127.0.0.1:9` for all tests, so that none asks a live webhook |
+| `scripts/tests/bin/test_webhook_health_parts.py` | new, test 6 |
+| `docs/guides/hermes.md` | three places |
 
 The changelog line is written by Claude at the landing, so that builds can run side by side.
 
 ## Contract readers
 
-- `data` of the records `eso` and `data_layer`: writers `scripts/lib/hermes/sensors.py`, now also `bin/k3dm-hermes`. Readers of `data`: the correlator and the audit; the worker lists them by grep in the report and shows that one more key changes nothing there.
+- `data` of the records `eso` and `data_layer`: writers `scripts/lib/hermes/sensors.py`, now also `bin/k3dm-hermes`. Readers of `data`: the correlator, `repairs._records_digest` (the reason for the place of the question) and `_publish_status` with `vulnerability-inventory-exporter.yaml`, which ignores unknown keys. The worker checks the list by grep.
 - `pager_open`, `pager_streaks`: written and read only in `pager.py`; one more key.
 - `_unknown_webhook`: read by `_r1_precondition` and `_update_r1_debounce`.
 
 ## Tests
 
-1. Both unknown and `webhook_answers` true: 20 polls, never DOWN; the late message once, at poll 6; the end message once. 2. False, and missing: DOWN at poll 2, as today (control). From down to late: the recovery once, no second DOWN. 3. `_unknown_webhook` and `_r1_precondition`: true with false or missing, false with true.
-4. With a real local HTTP server in the test: answer 401, 404, 200 → true; closed port, and a server that accepts and stays silent → false, within 6 s (time limit as a parameter, short in the test). 5. Only one sensor unknown, or none: the server gets no question at `/`. 6. A part made slow by a fake clock: one line with total and all parts; 59 s: no line; `quick`: no line; an address or a detail text put into the results is not in the line.
+1. Both unknown and `webhook_answers` true: 20 polls, never DOWN; the late message once, at poll 6; the end message once. 2. False, and missing: DOWN at poll 2, as today (control). From down to late: the recovery once, no second DOWN. From late to down: DOWN at poll 2 of it and no "is back"; one missed answer in between: no message at all; a sensor that is known again: "is back" once. 3. `_unknown_webhook` and `_r1_precondition`: true with false or missing, false with true. `propose` with an open R1 and then an answer: the offer is gone at that poll; without an answer: `propose`, then `approve` with the real `_sample`: not refused.
+4. By `_run_cycle`, once with `withdraw_on_resolve=False`: both records have the key, and the dictionary given in is unchanged. With a real local HTTP server in the test: answer 401, 404, 200 → true; closed port, and a server that accepts and stays silent → false, within 6 s (time limit as a parameter, short in the test). 5. Only one sensor unknown, or none: the server gets no question at `/`. 6. A part made slow by a fake clock: one line with total and all parts; 59 s: no line; `quick`: no line; an address, a token and a detail text put into the results are not in the line, and the line has only `health report slow` and `name=number`.
 
 ## Acceptance
 
