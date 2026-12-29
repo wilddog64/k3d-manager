@@ -141,26 +141,36 @@ _TIME_RE = re.compile(
 _LAST_NUMBER_RE = re.compile(r"(?i)(?<![A-Za-z0-9])(?:last|past|previous|recent)\s+"
                              r"(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)(?![A-Za-z0-9])")
 _HIGH_RE = re.compile(r"(?i)(?<![A-Za-z0-9])(?:high|urgent|critical)(?![A-Za-z0-9])|高|急|嚴重|严重")
-_PRIORITY_RE = re.compile(r"(?i)(?<![A-Za-z0-9])(?:highest|severe|important|major|pri|priority|priorities|severity)(?![A-Za-z0-9])|優先|优先|重要")
+_PRIORITY_RE = re.compile(r"(?i)(?<![A-Za-z0-9])(?:highest|severe|important|major|pri|priority|priorities|severity)(?![A-Za-z0-9])|優先|优先|重要|關鍵|关键|致命")
 _NOT_HIGH_RE = re.compile(r"(?i)(?<![A-Za-z0-9])(?:low|lowest|medium|minor|(?:not|non|isn't|aren't)[\s-]+(?:\w+\s+)?(?:high|urgent|critical))(?![A-Za-z0-9])"
                           r"|低|[不非]\s*(?:太|很|是)?\s*(?:高|急|緊急|紧急|嚴重|严重)")
 _FIXED_WORDS = r"(?:fix(?:ed)?|resolved?|closed?|verified|repaired|solved?)"
-_FIXED_CHINESE = r"(?:修(?:好|復|复|完|理)?|解決|解决|關閉|关闭|關|关|處理|处理|完成|驗證|验证)"
+_FIXED_CHINESE = r"(?:修(?:好|復|复|完|理|正)?(?![改訂订])|解決|解决|關閉|关闭|處理|处理|完成|驗證|验证)"
 _OPEN_RE = re.compile(
-    r"(?i)(?:(?<![A-Za-z0-9])(?:not|never)|n't)\s*[\s-]\s*(?:\w+\s+){0,3}?" + _FIXED_WORDS + r"(?![A-Za-z0-9])"
-    r"|(?<![A-Za-z0-9])(?:unfixed|unresolved|unsolved|unclosed|unverified|open|outstanding|pending|need(?:s|ing)?\s+(?:to\s+be\s+|an?\s+)?" + _FIXED_WORDS + r")(?![A-Za-z0-9])"
-    r"|(?:[沒没未]\s*有?|待|需要?|必須|必须|要)\s*被?\s*" + _FIXED_CHINESE)
-_CLOSED_RE = re.compile(r"(?i)(?<![A-Za-z0-9])(?:fixed|resolved|closed|verified|repaired|solved)(?![A-Za-z0-9])|" + _FIXED_CHINESE)
+    r"(?i)(?:(?<![A-Za-z0-9])(?<!can )(?<!could )(?:not|never)|(?<![A-Za-z0-9])(?:is|are|was|were|has|have|had|did|does|do)n't)[\s-]+(?:(?:yet|been|be|fully|completely|properly|really|even|currently|get|gotten|got|a|marked|as)\s+){0,3}"
+    + _FIXED_WORDS + r"(?![A-Za-z0-9])"
+    r"|(?<![A-Za-z0-9])(?:unfixed|unresolved|unsolved|unclosed|unverified|open|outstanding|pending|need(?:s|ing)?\s+(?:to\s+(?:be\s+)?|an?\s+)?" + _FIXED_WORDS + r")(?![A-Za-z0-9])"
+    r"|(?:[沒没未]\s*有?|待|需要?|必須|必须|要)\s*被?\s*(?:" + _FIXED_CHINESE + r"|[關关](?![於于鍵键係系聯联注心]))")
+_CLOSED_RE = re.compile(
+    r"(?i)(?<![A-Za-z0-9])(?:(?:did\s+(?:we|you|they)\s+)(?:fix|resolve|close|verify|repair|solve)|fixed|resolved|closed|verified|repaired|solved)(?![A-Za-z0-9])"
+    r"|(?:已[經经]?\s*被?|被)\s*" + _FIXED_CHINESE + r"|修(?:好|復|复|完)"
+    r"|" + _FIXED_CHINESE + r"(?=\s*(?:了|過|过|完))|(?:修正|解決|解决|關閉|关闭)(?=\s*(?:的|多少|幾|几))")
 # Neither open nor closed for sure: "to be fixed", "partly fixed", "being fixed", "修復中". No number then.
 _UNSURE_RE = re.compile(
     r"(?i)(?<![A-Za-z0-9])(?:to|should|must|can|cannot|could|will|would|may|might|being|getting|be|partly|partially|almost|nearly|half|wrongly)"
     r"\s+(?:be\s+)?(?:\w+\s+)?" + _FIXED_WORDS + r"(?![A-Za-z0-9])"
-    r"|(?:正在|在|無法|无法|不能|不|能|可以|應該|应该|會|会|想|快|部分|等)\s*被?\s*" + _FIXED_CHINESE + r"|" + _FIXED_CHINESE + r"\s*(?:中|不)")
+    r"|(?:正在|在|可以|可能|能|應該|应该|應|应|會|会|想|快|部分|等|將|将|才)\s*被?\s*" + _FIXED_CHINESE + r"|" + _FIXED_CHINESE + r"\s*(?:中|到一半)")
+# What the expressions above did not explain: a negation, a need, or a word for "fix". No number then.
+_LEFT_OVER_RE = re.compile(
+    r"(?i)(?<![A-Za-z0-9])(?:not|no|non|never|none|neither|nor|without|hardly|barely|needs?|needed|needing|nobody|cannot|should|must|shall|will|would|may|might|" + _FIXED_WORDS + r"|fixes|fixing|unfixable)(?![A-Za-z0-9])"
+    r"|n't|[不沒没未無无非別别勿免甭]|" + _FIXED_CHINESE)
+_HARMLESS_RE = re.compile(r"有沒有|有没有|是不是|(?i:(?<![A-Za-z0-9])no\.\s*of(?![A-Za-z0-9]))")
 _NOT_OPEN_RE = re.compile(r"(?i)(?:(?<![A-Za-z0-9])(?:not|no\s+longer)|n't)\s+(?:\w+\s+)?(?:open|outstanding|pending|unfixed|unresolved)(?![A-Za-z0-9])")
 _STILL_RE = re.compile(r"(?i)(?<![A-Za-z0-9])(?:still|remain(?:s|ing)?|left)(?![A-Za-z0-9])|還有|还有|剩")
 
 
 def _fits_state(question, state):
+    question = _HARMLESS_RE.sub(" ", question)
     if _NOT_OPEN_RE.search(question):
         return False
     is_open = bool(_OPEN_RE.search(question))
@@ -168,6 +178,8 @@ def _fits_state(question, state):
     if _UNSURE_RE.search(rest):
         return False
     is_closed = bool(_CLOSED_RE.search(rest))
+    if _LEFT_OVER_RE.search(_CLOSED_RE.sub(" ", rest)):
+        return False
     if is_open and is_closed:
         return state is None
     if is_closed:

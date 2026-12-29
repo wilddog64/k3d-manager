@@ -166,6 +166,14 @@ def test_fits_refuses_every_reading_of_a_question_the_keys_cannot_say(question):
     ("how many bugs in v1.50.0 need to be fixed?", ("v1.50.0", None, "open")),
     ("how many bugs have been fixed in v1.50.0?", ("v1.50.0", None, "closed")),
     ("how many P1 bugs are not fixed in v1.50.0?", ("v1.50.0", "P1", "open")),
+    ("how many bugs did we fix in v1.50.0", ("v1.50.0", None, "closed")),
+    ("how many bugs did we not fix in v1.50.0", ("v1.50.0", None, "open")),
+    ("how many bugs do we still need to fix in v1.50.0", ("v1.50.0", None, "open")),
+    ("v1.50.0修了多少bug", ("v1.50.0", None, "closed")),
+    ("關於v1.50.0有多少個bug?", ("v1.50.0", None, None)),
+    ("关于v1.50.0有多少个bug?", ("v1.50.0", None, None)),
+    ("v1.50.0有沒有修好的bug?有多少個bug", ("v1.50.0", None, "closed")),
+    ("v1.50.0還沒關的bug有多少個", ("v1.50.0", None, "open")),
 ])
 def test_fits_only_the_one_right_reading(question, right):
     for release in {"*", "v1.40.0", "v1.50.0", "last:1", "last:2", "last:3", right[0]}:
@@ -196,7 +204,7 @@ def test_fits_no_reading_when_the_keys_miss_a_part(question):
 @pytest.mark.parametrize("question", [
     "\tcodex" * 4000 + " bug", "codex" + " " * 20000 + "bug", "codex:" * 4000 + " bug", "please " * 4000 + "bug",
     "how many bugs not" + " " * 20000 + "x", "how many bugs " + "not " * 5000, "how many bugs " + "need " * 5000,
-    "how many bugs " + "沒 " * 5000, "how many bugs " + "to be " * 5000, "how many bugs P1 " + "not a " * 5000, "bug有多少 " + "待被修" * 8000,
+    "how many bugs " + "沒 " * 5000, "how many bugs " + "to be " * 5000, "how many bugs P1 " + "not a " * 5000, "how many bugs not " + "been " * 5000, "how many bugs did we " * 3000, "bug有多少 " + "待被修" * 8000,
     "bug有多少 " + "修" + " " * 20000 + "x", "bug有多少 " + "不是 " * 8000, "how many bugs in the " + "last " * 5000, "how many bugs " + "1." * 5000,
 ])
 def test_a_hostile_question_is_answered_at_once(question):
@@ -205,6 +213,45 @@ def test_a_hostile_question_is_answered_at_once(question):
     for state in (None, "open", "closed"):
         bug_count.fits(question, bug_count.CountQuery("*", None, state))
     assert time.perf_counter() - start < 2
+
+
+def _accepted(question):
+    return {state for state in (None, "open", "closed") if bug_count.fits(question, bug_count.CountQuery("v1.50.0", None, state))}
+
+
+def test_no_wrong_state_for_any_generated_sentence():
+    english = ["fixed", "resolved", "closed", "verified", "repaired", "solved"]
+    chinese = ["修", "修好", "修復", "修复", "解決", "解决", "關閉", "关闭", "處理", "处理", "驗證", "验证", "完成"]
+    frames = ["how many bugs in v1.50.0 %s", "in v1.50.0, how many bugs %s?", "claude: count the bugs that %s in v1.50.0"]
+    chinese_frames = ["v1.50.0有多少個%s的bug?", "關於v1.50.0,%s的bug有幾個", "v1.50.0的bug有多少個%s"]
+    says = {  # What a sentence means; None: the keys cannot say it, so no number.
+        "open": ["are not %s", "aren't %s yet", "have not been %s", "haven't been %s", "were never %s", "need to be %s", "are not yet %s"],
+        "closed": ["are %s", "were %s", "have been %s", "are already %s", "got %s"],
+        None: ["do not need to be %s", "don't need to be %s", "should be %s", "should not be %s", "are to be %s", "can't be %s", "can not be %s", "couldn't be %s", "could not be %s", "shouldn't be %s", "wouldn't get %s", "cannot be %s",
+               "won't be %s", "will not be %s", "are partly %s", "are being %s", "must be %s", "must not be %s", "may not be %s", "might be %s", "would never be %s", "were not going to be %s", "are hardly %s", "are half %s", "cannot yet be %s", "no longer need to be %s", "nobody %s"],
+    }
+    chinese_says = {
+        "open": ["沒%s", "還沒%s", "还没%s", "未%s", "尚未%s", "待%s", "需要%s", "沒有%s", "沒被%s", "快要%s"],
+        "closed": ["已%s", "已經%s", "已经%s", "已被%s"],
+        None: ["不需要%s", "不用%s", "不要%s", "不必%s", "不能%s", "無法%s", "无法%s", "不會%s", "應該%s", "正在%s", "不想%s", "不該%s", "別%s", "可以%s", "將被%s", "不應該%s", "不可能%s", "還不能%s", "沒必要%s", "無需%s", "不值得%s", "不打算%s", "可能會%s"],
+    }
+    count, wrong = 0, []
+    for words, places, table in ((english, frames, says), (chinese, chinese_frames, chinese_says)):
+        for meaning, patterns in table.items():
+            for sentence in (place % (pattern % word) for place in places for pattern in patterns for word in words):
+                count += 1
+                got = _accepted(sentence)
+                if got - {meaning} or (meaning is None and got):
+                    wrong.append((sentence, got))
+    assert not wrong, wrong[:20]
+    assert count > 1000
+
+
+def test_a_word_that_only_looks_like_a_state_gives_no_state():
+    for question in ("v1.50.0有多少個關鍵的bug?", "v1.50.0有多少個登入驗證的bug?", "v1.50.0有多少個處理器的bug", "v1.50.0有多少個修改過的bug",
+                     "how many bugs do we not need to fix in v1.50.0", "how many bugs didn't we fix in v1.50.0",
+                     "how many P1 bugs in v1.50.0 are there without a fix", "how many bugs in v1.50.0 have fixes"):
+        assert "closed" not in _accepted(question) and "open" not in _accepted(question), question
 
 
 def test_a_long_answer_of_the_model_is_refused_at_once():
