@@ -623,3 +623,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2026-12-29 PR #179 (v1.52.0) open; both agent pages approved by the operator ("yes"); GitHub took no Copilot request, so Neon reviews in two parts.
 - 2026-12-29 Neon on v1.52.0: part 1 READY WITH FIXES, part 2 READY; five findings repaired (three in the bug counts), small ones listed in docs/issues.
 - 2026-12-29 v1.52.0: CI green, CodeQL found a slow pattern in the bug counts (repaired, with ten hostile questions as tests); GitGuardian's five findings are invented test values.
+- 2026-12-29 azure-cli removed from the M4 (operator: never worked with the ACG Azure sandbox; it carried an OpenSSL without updates). The saved logins were all from lab sandboxes and are cleared. For v1.52.1: take azure-cli out of brew.hub.list and brew.worker.list; look at the M2 and the hub.
