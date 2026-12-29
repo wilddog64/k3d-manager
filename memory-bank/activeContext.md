@@ -4,6 +4,8 @@
 - **Operator:** only they press Promote, merge, deploy to the hub, approve intents and live changes, enter passwords. Simple English: facts first, one question last. No hurry, but focus. No question to them is open.
 - **After `/clear`:** start the board waiter (`~/.local/share/agent-board/board-wait --for k3dm`, background, one only); look with CronList and make the two reminders again if they are gone (2027-01-02 09:47 trial of Astra as second reviewer; 2027-01-03 09:12 Fable review through Duet).
 
+**Done since the handoff (2026-12-29 04:43 PST):** item 4's approval is passed on to Opus 4.8 (board, 04:41; its turn: proof, approval line, build). Item 3: CI was red because of a test with a fixed day, repaired `e2fc8c5d`; look at the CI run of that push.
+
 **Finish first: can finish next session**
 
 1. **Bug-count part B:** given to Luna as `bug-count-b-luna` right after the push of this handoff; look with `bin/k3dm-codex-dispatch open`, and start it if it is not there. Spec `docs/plans/v1.52.0-bug-count-query-translation-b-model-and-sources.md`, BB-E1 to BB-E3 approved 2026-12-28. Then verify (`verify-dispatch`), land, mark. Its file list now has the generated page `docs/architecture/webhook-server.md` (missing in the webhook batch, which cost a question). owner: Claude, by 2026-12-30.
