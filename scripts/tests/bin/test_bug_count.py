@@ -154,6 +154,18 @@ def test_fits_refuses_every_reading_of_a_question_the_keys_cannot_say(question):
     ("how many urgent bugs haven't been fixed in this release?", ("last:1", "P0-P1", "open")),
     ("how many urgent bugs in v1.40.0?", ("v1.40.0", "P0-P1", None)),
     ("how many urgent bugs are open and how many are fixed in v1.40.0", ("v1.40.0", "P0-P1", None)),
+    ("v1.50.0有多少個待解決的bug?", ("v1.50.0", None, "open")),
+    ("v1.50.0有多少个待关闭的bug?", ("v1.50.0", None, "open")),
+    ("v1.50.0有多少個需要修的bug?", ("v1.50.0", None, "open")),
+    ("v1.50.0有多少個待處理的bug?", ("v1.50.0", None, "open")),
+    ("v1.50.0有多少個未驗證的bug?", ("v1.50.0", None, "open")),
+    ("v1.50.0有多少個已驗證的bug?", ("v1.50.0", None, "closed")),
+    ("v1.50.0有多少個已處理的bug?", ("v1.50.0", None, "closed")),
+    ("v1.50.0有多少個已經解決的bug?", ("v1.50.0", None, "closed")),
+    ("how many bugs in v1.50.0 are unverified?", ("v1.50.0", None, "open")),
+    ("how many bugs in v1.50.0 need to be fixed?", ("v1.50.0", None, "open")),
+    ("how many bugs have been fixed in v1.50.0?", ("v1.50.0", None, "closed")),
+    ("how many P1 bugs are not fixed in v1.50.0?", ("v1.50.0", "P1", "open")),
 ])
 def test_fits_only_the_one_right_reading(question, right):
     for release in {"*", "v1.40.0", "v1.50.0", "last:1", "last:2", "last:3", right[0]}:
@@ -168,6 +180,10 @@ def test_fits_only_the_one_right_reading(question, right):
     "how many bugs in December", "how many bugs since v1.50.0", "過去三週有多少個bug", "十二月以來有多少個bug?", "最近有多少個bug",
     "how many bugs in the last 3", "how many low priority bugs are open?", "how many bugs are not urgent",
     "how many non-critical bugs in v1.50.0", "不急的bug有多少個", "how many bugs by priority", "how many bugs are no longer open",
+    "how many bugs in v1.50.0 are to be fixed", "how many bugs in v1.50.0 should be fixed", "how many bugs in v1.50.0 are partly fixed",
+    "how many bugs in v1.50.0 are being fixed", "v1.50.0有多少個正在修的bug", "v1.50.0有多少個修復中的bug", "v1.50.0有多少個無法修復的bug",
+    "how many non-P1 bugs in v1.50.0", "how many bugs except P1 in v1.50.0", "how many bugs of P1 or higher in v1.50.0",
+    "v1.50.0有多少個不是P1的bug", "v1.50.0除了P1有多少個bug", "v1.50.0有多少個P1以上的bug",
 ])
 def test_fits_no_reading_when_the_keys_miss_a_part(question):
     for release in ("*", "v1.50.0", "last:1", "last:2", "last:3"):
@@ -180,7 +196,8 @@ def test_fits_no_reading_when_the_keys_miss_a_part(question):
 @pytest.mark.parametrize("question", [
     "\tcodex" * 4000 + " bug", "codex" + " " * 20000 + "bug", "codex:" * 4000 + " bug", "please " * 4000 + "bug",
     "how many bugs not" + " " * 20000 + "x", "how many bugs " + "not " * 5000, "how many bugs " + "need " * 5000,
-    "how many bugs " + "沒 " * 5000, "how many bugs in the " + "last " * 5000, "how many bugs " + "1." * 5000,
+    "how many bugs " + "沒 " * 5000, "how many bugs " + "to be " * 5000, "how many bugs P1 " + "not a " * 5000, "bug有多少 " + "待被修" * 8000,
+    "bug有多少 " + "修" + " " * 20000 + "x", "bug有多少 " + "不是 " * 8000, "how many bugs in the " + "last " * 5000, "how many bugs " + "1." * 5000,
 ])
 def test_a_hostile_question_is_answered_at_once(question):
     start = time.perf_counter()
@@ -188,6 +205,14 @@ def test_a_hostile_question_is_answered_at_once(question):
     for state in (None, "open", "closed"):
         bug_count.fits(question, bug_count.CountQuery("*", None, state))
     assert time.perf_counter() - start < 2
+
+
+def test_a_long_answer_of_the_model_is_refused_at_once():
+    good = '{"releases": "*", "priority": null, "state": null}'
+    assert bug_count.parse_query("```json\n" + good + "\n```") == bug_count.CountQuery("*", None, None)
+    start = time.perf_counter()
+    assert bug_count.parse_query("```json" + " " * 40000 + "x") is None
+    assert time.perf_counter() - start < 1
 
 
 def test_an_agent_name_before_the_question_is_still_read():
