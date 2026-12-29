@@ -1,6 +1,7 @@
 # A push that changes docs/roadmap.md runs all 62 web-console sshd tests (about 11 minutes)
 
-**Status:** OPEN — captured 2026-12-20 (Claude), not triaged
+**Status:** LANDED — `f8af10ac` on `k3d-manager-v1.52.1`, 2026-12-29 (Luna; verified by Claude with the real test selection in a separate clone)
+**Fix commit:** f8af10ac
 **Priority:** P2 (proposed: every roadmap push on m4 takes 11 minutes and fails when m4 is busy; workaround: push roadmap changes when m4 is quiet)
 **Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-27 — agrees: "Degrades every roadmap push with an 11-minute gate that times out under load; workaround is pushing when quiet."
 **Branch:** `k3d-manager-v1.52.1`
@@ -8,7 +9,6 @@
 **Introduced by:** 0c27b830 (2026-11-23, the roadmap line check in `web_console_sshd.bats`)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** build — since 2026-12-29
 **Spec:** `docs/plans/v1.52.1-orbstack-text-and-roadmap-test.md`
 **Prior art:** docs/bugs/2026-12-14-fast-gate-runs-unrelated-heavy-suites-on-docs-only-pushes.md (by name; the similarity search was unavailable, Keychain locked) — its fix works: only suites that name the full path run. Here one test does name it. Related: docs/bugs/2026-11-24-fast-gate-sshd-suite-exceeds-900s-under-load.md
 

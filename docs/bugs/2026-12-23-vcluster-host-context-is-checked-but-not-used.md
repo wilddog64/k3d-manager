@@ -1,6 +1,7 @@
 # `VCLUSTER_HOST_CONTEXT` is checked, but the vCluster commands use the active context
 
-**Status:** OPEN — spec rev 2 (Claude), 2026-12-29; Neon on rev 1: READY WITH FIXES, four blocking and five other points, all taken
+**Status:** LANDED — `95ab5f5e` on `k3d-manager-v1.52.1`, 2026-12-29 (Luna; verified by Claude: red on the code before, 12 of 12 planted errors caught)
+**Fix commit:** 95ab5f5e
 **Priority:** P2 (proposed; today's two callers also force the active context, but a wrong context deletes vClusters on another cluster)
 **Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-27 — agrees: "Wrong active context can delete vClusters on another cluster; current callers guard it, so workaround exists today."
 **Branch:** `k3d-manager-v1.52.1`
@@ -8,7 +9,6 @@
 **Introduced by:** `0c9b2707` (v1.7.1, 2026-06-19)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
-**Waiting on:** build — since 2026-12-29
 **Intent approved:** standing approval, 2026-12-29
 **Intent approval words:** all four points hold: one commit undoes it; no live system is touched by the build; no new choice about access, secrets, money or data loss; it repairs this recorded bug
 **Prior art:** none by slug in `docs/bugs/` and `docs/issues/`; `make find-similar-docs` was not available (login Keychain locked). `docs/bugs/2026-10-02-vcluster-reconcile-parses-list-table-as-names.md` has the same function, other fault.

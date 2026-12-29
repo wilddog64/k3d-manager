@@ -4,6 +4,7 @@
 
 - The OrbStack update alert and provider guide name the guarded hub upgrade command.
 - A roadmap-only push runs the focused Remote Login sentence check instead of the full web console SSH test suite.
+- Making, listing and deleting a vCluster always names the host cluster that was checked, never another one that happens to be active; without a known host cluster nothing is deleted.
 
 ## [1.52.0] - 2026-12-29
 
