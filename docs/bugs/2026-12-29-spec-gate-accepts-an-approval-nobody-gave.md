@@ -1,13 +1,14 @@
 # The build gate accepts "Intent approved" without a source, so a wrong summary starts a build
 
-**Status:** OPEN — spec rev 2 (Claude), 2026-12-29, after the review of the security lead (NEEDS FIXES, five findings, all taken)
+**Status:** OPEN — spec rev 3 (Claude), 2026-12-29; the security lead on rev 1: five findings, on rev 2: one more fix (the list for standing approval lets new files through), all taken
 **Priority:** P2 (proposed; the operator can stop a build by hand, nothing lands without tests and review)
 **Introduced by:** pre-existing (v1.43.15, the gate itself)
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
 **Waiting on:** review — since 2026-12-29
-**Branch:** `k3d-manager-v1.52.0`
+**Branch:** `k3d-manager-v1.52.1`
 **Approval:** operator, 2026-12-29: "yes" to "Shall I file this as a P2 bug and write the plan now, ahead of the t-rex work?"
+**Policy choice:** operator, 2026-12-29: "yes" to "Shall I plan it that way: B, with a short list that you approve first?" (B: documents and test data, and certain harmless program files, each listed by name)
 **Intent approved:** pending
 **Prior art:** `docs/bugs/2026-12-05-spec-intent-gate-skipped-for-old-filed-date.md` — read, same gate, other hole (the date of the spec could switch it off; so this rule takes the day of the start). `docs/bugs/2026-11-10-hermes-approval-not-bound-to-evaluated-state.md` — read, same idea for Slack approvals. Similarity search not run
 **Idea from:** a reader of the dev.to article on the security lead (`docs/ideas.md`, 2026-12-29)
@@ -72,18 +73,39 @@ message that holds that call.
    For `standing approval` (written by Claude itself, so it needs its own bound), all of these, else a gap that says "ask the operator":
    - the line `**Intent approval words:**` is there and names the four points of the rule;
    - the spec repairs a file in `docs/bugs/` or names its approved plan;
-   - no path of the Files table is on the list `NEVER_STANDING` in the module: the gates themselves (`spec_intent.py`, `approval_source.py`, `bin/k3dm-codex-dispatch`, `.githooks/`, `.github/`), the rules (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `docs/process/`), everything that handles logins, secrets or access (`scripts/plugins/vault.sh`, `keycloak.sh`, `ldap.sh`, `*rotator*`, `*credential*`, `*secret*`, `rbac*`, `*policy*`), and all program code of the project security-checks. A spec without a readable Files table is a gap.
+   - **every** path of the Files table is allowed by the list `scripts/etc/agents/standing-approval.list`; a path that is not on it is a gap that names the path. So a new file is refused until the operator puts it on the list. A spec without a readable Files table is a gap.
+     - An entry is `project:path`. Two kinds of entries take a folder: `docs/` with only `*.md`, and `scripts/tests/fixtures/` with only plain data (`.txt`, `.log`, `.json`, `.md`). All other entries are one exact file.
+     - A program, a settings file or a template needs its own entry; so does each test program, beside the file it tests. A test that runs is never a "fixture" (`conftest.py`, bats helpers, stand-ins).
+     - Compared is the path from the root of the repository, in its plain form: `..`, a leading `/`, a symbolic link in any part of it, or other upper and lower case is a gap.
+     - **Fixed core in the module, stronger than the list:** the list itself, `spec_intent.py`, `approval_source.py`, `bin/k3dm-codex-dispatch`, `Makefile`, `.githooks/`, `.github/`, `.claude/`, `scripts/check-*`, `bin/k3dm-check-agent-docs`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `docs/process/`, `docs/security/`, and the whole project security-checks, by the project id of the spec and not by a path. An entry that hits the core makes the list invalid: then no standing approval passes at all.
+     - A missing, empty or unreadable list: no standing approval passes.
+   - Only the operator adds an entry, after the security lead has read the file: does it load, run or feed anything sensitive?
    - The start prints "standing approval" and the files, so that the operator sees it.
 3. **`bin/k3dm-codex-dispatch`**, at `:1219`: passes `--name "$recorded_spec"`, and prints the found answer (day, session, answer) at the start.
 4. **`Makefile`**: `make approval-code SPEC=<path>` prints the code for the card.
-5. **Rules:** `docs/process/rules.md` (Acceptance block) and the shared line in `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`: a card shows the code; an approval without it is asked again.
+5. **Rules:** `docs/process/rules.md` (Acceptance block; Standing approval: a fifth point, all files are on the list) and the shared line in `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`: a card shows the code; an approval without it is asked again.
+
+## First list (proposal; the security lead reads each file, then the operator approves the list)
+
+| Entry | Why it is harmless | Its test |
+|---|---|---|
+| `docs/` (`*.md`) | text; rules and security documents are in the core | none |
+| `CHANGELOG.md` | text | none |
+| `scripts/tests/fixtures/` (plain data) | data, never run | none |
+| `scripts/etc/prometheus/rules/host-orbstack.yaml` | says only that an update waits | `scripts/tests/bin/test_orbstack_metrics.py` |
+| `scripts/etc/argocd/platform-ops/grafana-dashboard-host-disk.yaml` | a picture of numbers | the same |
+| `scripts/etc/argocd/platform-ops/grafana-dashboard-bugs.yaml` | a picture of numbers | by name, when the list is made |
+| `scripts/etc/argocd/platform-ops/grafana-dashboard-agent-dispatch.yaml` | a picture of numbers | by name, when the list is made |
+
+Not on it, on purpose: alert rules that report an outage (a changed limit can silence them), Hermes, the vCluster plugin (it deletes), hooks. Of the four specs of 2026-12-29 only the OrbStack part would pass; the other three would be a question to the operator.
 
 ## Files
 
 | File | Change |
 |---|---|
 | `scripts/lib/approval_source.py` | new |
-| `scripts/lib/spec_intent.py` | approver, source, `--name` |
+| `scripts/lib/spec_intent.py` | approver, source, `--name`, the list and the core |
+| `scripts/etc/agents/standing-approval.list` | new; the entries that the operator approved |
 | `bin/k3dm-codex-dispatch` | name in, answer out |
 | `Makefile` | `approval-code` |
 | `scripts/tests/bin/test_approval_source.py` | new, tests 1 to 9 and 14 to 17 |
@@ -122,7 +144,7 @@ Fixtures are short logs made after the real form, with invented text; the log fo
 8. the code changes when an intent, a kind, an id, the order, the spec's name, a `must`, a `must_not` or a path of the Files table changes; it does not change with white space or text outside these.
 9. broken lines, an empty folder, no folder → no exception, not found; the output holds nothing but the fields named above.
 10. **the real case:** a log with a yes to the question about the check run, and a spec with the line `operator, 2026-12-28` → refused, and the text names the missing answer as the reason. With the right code in the question the same log is accepted (control).
-11. `standing approval` needs no log, but its bound: accepted for a bug in a plain script; refused without the words, without a Files table, and for one path of each kind in `NEVER_STANDING`. `operator (per board)`, `security lead`, `test` → refused.
+11. `standing approval` needs no log, but its bound: accepted when all paths are on the list; refused without the words, without a Files table, for a path that is on no list, for one path of each kind of the core, for each file of security-checks also when its path is on the list for k3d-manager, for `docs/x/../../bin/y`, for a symbolic link, for a program in the fixtures folder. A list with an entry of the core, an empty one and a missing one → everything refused. One spec with an allowed and a not allowed path → refused, and the text names the second (control: without it, accepted). `operator (per board)`, `security lead`, `test` → refused.
 12. the day of the start decides, not a date in the spec.
 13. bats: `start` refuses a spec without a source and creates no worktree; with a source in a scratch HOME it starts and prints the answer.
 14. window, forged: a result of the same form from another tool, from a call that is not in the log, from a call in a side chain, and one whose question text differs from the call → not found, one case each; the same with the real call → found (control).
@@ -142,7 +164,8 @@ must_not:
   - a yes to another question, or a yes before the checks were changed, starts a build
   - a message of another agent, a background task, a script or the result of any tool but the question window counts as the operator's answer
   - one yes counts for two sets of checks
-  - a standing approval starts a build that touches a gate, a rule, a login, a secret, access rights or the code of security-checks
+  - a standing approval starts a build that touches a gate, a rule, a login, a secret, access rights or any file of security-checks
+  - a standing approval starts a build that touches a file which the operator has not put on the list
 evidence:
   - id: AS-E1
     kind: offline
@@ -162,6 +185,7 @@ interface:
 
 - It guards against mistakes, not against a program that writes into the logs or types into the terminal under the operator's account.
 - A build that was started before 2026-12-31 is not checked again.
+- A file on the list can later get sensitive content, or load other code. The gate does not see that: the start prints the files, and the security lead reads a new `source`, `import` or `exec` in the review.
 - `standing approval` stays a statement of Claude. The bound above limits what it can start; it does not prove that the four points hold.
 - It does not judge whether the question was good. The start prints question and answer side by side, so that a mix-up is seen.
 - It does not cover merges, promotes and live changes; those stay with the operator's own hand.
