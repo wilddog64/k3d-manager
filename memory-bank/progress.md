@@ -589,3 +589,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2026-12-28 18:01 raptor v0.0.6 first part pushed (`5174be0`, 1,166 tests), raptor builds it. t-rex saved layout: Luna builds part A (`trex-saved-layout-a`); the plan review of Astra was stopped by a filter of its company, three notes folded in.
 - 2026-12-28 18:01 Three times of this evening were guessed and up to 79 minutes ahead; corrected from the commit times.
 - 2026-12-28 18:26 t-rex saved layout part A landed and pushed (`ac5516d`, 17 planted faults caught); Luna's first version did nothing although its tests were green, a probe showed it. Session handoff; older sections in `memory-bank/archive/activeContext-2026-12-28.md`.
+- 2026-12-28 18:45 Session resumed: t-rex saved layout part B is with Luna (`trex-saved-layout-b`). Bug-count part B spec rev 1 written; the prompt tried with the real model on m4, 12 of 12 right; Neon reviews it next.
