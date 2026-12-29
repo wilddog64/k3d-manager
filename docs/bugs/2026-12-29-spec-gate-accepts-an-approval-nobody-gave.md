@@ -61,6 +61,10 @@ message that holds that call.
      end, and the answer. It prints nothing else from a log.
 2. **`scripts/lib/spec_intent.py`**: the approver is exactly `operator` or `standing approval`; anything else is a gap. For `operator`, from the day of the
    start `2026-12-31` on, `approval_source.find` must give an answer. The gap says: `no plain yes of the operator found for checks-… ; ask again and show this code`.
+   **The refusal says what changed** (idea of a reader of the dev.to article, 2026-12-29: a vague refusal does not show whether the change was caught or the gate was only careful).
+   `code` also saves the bound text under its code in `~/.local/share/k3d-manager/approval-text/`. When there is no yes for the present code but one for an older code of the same spec, the gap names the day of
+   that yes and each part that differs, for example `must_not 2 changed`, `file added: bin/x`. Without the saved text it says `an older version was approved on <day>; what changed is not known`.
+   The saved text serves the message only: it never makes an approval valid.
    `--name` is new. A log line that cannot be read is skipped; no readable log folder is a gap, not a pass. There is no switch or variable that turns it off.
    For `standing approval` (written by Claude itself, so it needs its own bound), all of these, else a gap that says "ask the operator":
    - the line `**Intent approval words:**` is there and names the four points of the rule;
@@ -79,7 +83,7 @@ message that holds that call.
 | `scripts/lib/spec_intent.py` | approver, source, `--name` |
 | `bin/k3dm-codex-dispatch` | name in, answer out |
 | `Makefile` | `approval-code` |
-| `scripts/tests/bin/test_approval_source.py` | new, tests 1 to 9 and 14 to 16 |
+| `scripts/tests/bin/test_approval_source.py` | new, tests 1 to 9 and 14 to 17 |
 | `scripts/tests/bin/test_spec_intent.py` | tests 10 to 12; old fixtures |
 | `scripts/tests/bin/codex_dispatch_cross_repo.bats` | fixture specs only: `standing approval` in place of `operator`/`test`, where `start` reads them |
 | `scripts/tests/bin/codex_dispatch_helpers.bash` | fixture specs only: `standing approval` in place of `operator`/`test`, where `start` reads them |
@@ -121,6 +125,7 @@ Fixtures are short logs made after the real form, with invented text; the log fo
 14. window, forged: a result of the same form from another tool, from a call that is not in the log, from a call in a side chain, and one whose question text differs from the call → not found, one case each; the same with the real call → found (control).
 15. two codes in one text, then `yes` → not found for both; two codes in one question → the same; two questions with one code each in one window → each decides for itself.
 16. `ok`, `okay`, `sure`, `好` → not found.
+17. a yes to an older code: refused, and the text names the day and exactly the changed part (one case each: intent, must, must_not, file added, file removed); without the saved text → refused, "not known"; a changed or forged saved text → still refused.
 
 ## Acceptance
 
@@ -128,6 +133,7 @@ Fixtures are short logs made after the real form, with invented text; the log fo
 must:
   - a build starts when the operator answered a plain yes to a question that shows the code of the spec's present checks
   - the start prints when and in which session that answer was given
+  - when the checks changed after a yes, the refusal names the day of the yes and what changed
 must_not:
   - a build starts on an approval line for which no such answer is found
   - a yes to another question, or a yes before the checks were changed, starts a build
@@ -137,7 +143,7 @@ must_not:
 evidence:
   - id: AS-E1
     kind: offline
-    proves: all must and must_not, by tests 1 to 16; each must_not is red on the code before
+    proves: all must and must_not, by tests 1 to 17; each must_not is red on the code before
     intent: A build starts only if you yourself said yes to exactly these checks. If I ask about one thing and you say yes, that yes cannot be used for another thing.
   - id: AS-E2
     kind: offline
