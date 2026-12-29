@@ -622,3 +622,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2026-12-29 v1.52.0 release prepared (operator: "yes"): seven P2 bugs moved to v1.52.1; changelog, release rows, links and both agent pages written.
 - 2026-12-29 PR #179 (v1.52.0) open; both agent pages approved by the operator ("yes"); GitHub took no Copilot request, so Neon reviews in two parts.
 - 2026-12-29 Neon on v1.52.0: part 1 READY WITH FIXES, part 2 READY; five findings repaired (three in the bug counts), small ones listed in docs/issues.
+- 2026-12-29 v1.52.0: CI green, CodeQL found a slow pattern in the bug counts (repaired, with ten hostile questions as tests); GitGuardian's five findings are invented test values.

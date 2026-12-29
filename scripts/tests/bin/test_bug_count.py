@@ -2,6 +2,7 @@ import sys
 import os
 import shutil
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -174,6 +175,24 @@ def test_fits_no_reading_when_the_keys_miss_a_part(question):
             for state in (None, "open", "closed"):
                 reading = (release, priority, state)
                 assert not bug_count.fits(question, bug_count.CountQuery(*reading)), reading
+
+
+@pytest.mark.parametrize("question", [
+    "\tcodex" * 4000 + " bug", "codex" + " " * 20000 + "bug", "codex:" * 4000 + " bug", "please " * 4000 + "bug",
+    "how many bugs not" + " " * 20000 + "x", "how many bugs " + "not " * 5000, "how many bugs " + "need " * 5000,
+    "how many bugs " + "沒 " * 5000, "how many bugs in the " + "last " * 5000, "how many bugs " + "1." * 5000,
+])
+def test_a_hostile_question_is_answered_at_once(question):
+    start = time.perf_counter()
+    bug_count.resolve(question, model=lambda _p: "null")
+    for state in (None, "open", "closed"):
+        bug_count.fits(question, bug_count.CountQuery("*", None, state))
+    assert time.perf_counter() - start < 2
+
+
+def test_an_agent_name_before_the_question_is_still_read():
+    for question in ("claude: how many bugs", "codex how many bugs", "gemini , please count the bugs", "claude:how many bugs"):
+        assert bug_count.asks_for_number(question), question
 
 
 def test_asks_for_number_covers_requested_prefixes_only():

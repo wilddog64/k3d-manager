@@ -108,12 +108,12 @@ def translate(question, *, model):
 
 
 def asks_for_number(question):
-    question = question or ""
+    question = " ".join((question or "").split())
     if not re.search(r"(?i)(?<![A-Za-z0-9])bugs?(?![A-Za-z0-9])", question):
         return False
     if any(term in question for term in _CHINESE_COUNT_WORDS):
         return True
-    return bool(re.match(r"(?i)^\s*(?:(?:claude|codex|gemini)\s*[:,]?\s*|please\s+|can\s+you\s+|could\s+you\s+|tell\s+me\s+|what\s+is\s+the\s+|what's\s+the\s+)*?(?:how\s+many|number\s+of|count|tally)(?![A-Za-z0-9])", question))
+    return bool(re.match(r"(?i)^\s*(?:(?:claude|codex|gemini)(?:\s*[:,]\s*|\s+)|please\s+|can\s+you\s+|could\s+you\s+|tell\s+me\s+|what\s+is\s+the\s+|what's\s+the\s+)*?(?:how\s+many|number\s+of|count|tally)(?![A-Za-z0-9])", question))
 
 
 def _window(question):
@@ -207,7 +207,7 @@ def _fits_priority(question, priority):
 
 def fits(question, query):
     """Compare the model's reading with the question; in doubt it does not fit."""
-    question = question or ""
+    question = " ".join((question or "").split())
     return (_fits_releases(question, query.release) and _fits_priority(question, query.priority)
             and _fits_state(question, query.state))
 
