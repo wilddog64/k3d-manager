@@ -5,6 +5,7 @@ setup() {
   source "${BATS_TEST_DIRNAME}/../test_helpers.bash"
   init_test_env
   export VCLUSTER_NAMESPACE="vclusters"
+  export VCLUSTER_HOST_CONTEXT="right-cluster"
   export _VCLUSTER_BIN="vcluster"
   export VCLUSTER_CALLS="${BATS_TEST_TMPDIR}/calls.log"
   : > "$VCLUSTER_CALLS"
@@ -43,7 +44,7 @@ _vcluster_test_run_command() {
   VCLUSTER_LIST_OUTPUT='[{"Name":"keep-me"},{"Name":"orphan-a"}]'
   _vcluster_reconcile_namespace keep-me
 
-  [ "$(grep -c '^vcluster delete orphan-a -n vclusters --wait$' "$VCLUSTER_CALLS")" -eq 1 ]
+  [ "$(grep -c '^vcluster delete orphan-a -n vclusters --wait --context right-cluster$' "$VCLUSTER_CALLS")" -eq 1 ]
   run grep -q 'keep-me' "$VCLUSTER_CALLS"
   [ "$status" -ne 0 ]
 }
@@ -67,6 +68,6 @@ _vcluster_test_run_command() {
   VCLUSTER_LIST_OUTPUT='[{"Name":"orphan-a"}]'
   VCLUSTER_DELETE_FAIL=1 _vcluster_reconcile_namespace keep-me
 
-  grep -Fxq 'vcluster delete orphan-a -n vclusters --wait' "$VCLUSTER_CALLS"
-  grep -Fxq 'helm -n vclusters uninstall orphan-a --wait' "$VCLUSTER_CALLS"
+  grep -Fxq 'vcluster delete orphan-a -n vclusters --wait --context right-cluster' "$VCLUSTER_CALLS"
+  grep -Fxq 'helm -n vclusters uninstall orphan-a --wait --kube-context right-cluster' "$VCLUSTER_CALLS"
 }
