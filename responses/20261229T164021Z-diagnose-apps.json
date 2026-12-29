@@ -1,0 +1,1 @@
+{"action": "diagnose-apps", "body": {"job_id": "16f03ec5", "status": "queued"}, "completed_at": "2026-12-29T16:40:49.304924Z", "http_status": 202, "id": "20261229T164021Z-diagnose-apps", "schema": 1, "status": "ok"}
