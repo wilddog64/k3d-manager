@@ -31,3 +31,10 @@ There is no off-host check that notices the hub has stopped reporting, and nothi
 - Power: a hub-side check of `pmset -g batt` that alerts on battery power and again below a threshold, while the hub
   can still send.
 - Cross-cluster: alert when Hostinger's `ClusterSecretStore vault-backend` is not ready for more than a few minutes.
+
+## Tests that the repair must pass (2026-12-29, idea from a reader of the LinkedIn post)
+
+1. The hub is taken down on purpose, in an agreed window: an alert arrives by a way that does not use the hub.
+2. The hub stays up and answers its health check, but its alerts are blocked: something outside notices the silence and says so.
+
+The second one is the harder one: a health check alone passes there. Both are live checks; the operator approves the time.
