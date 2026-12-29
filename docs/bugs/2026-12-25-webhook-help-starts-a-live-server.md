@@ -8,7 +8,7 @@
 **Introducing change reviewed:** unknown
 **Triage:** carry → v1.52.0 — operator, 2026-12-27 ("yes for both")
 **Branch:** `k3d-manager-v1.52.0`
-**Waiting on:** review — since 2026-12-28
+**Waiting on:** dispatch — since 2026-12-28
 **Prior art:** exact-slug search of `docs/bugs/` and `docs/issues/`: none; similarity search not available on the m4 (login keychain locked for this session)
 
 ## Symptom

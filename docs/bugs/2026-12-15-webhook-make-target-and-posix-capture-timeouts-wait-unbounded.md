@@ -8,7 +8,7 @@
 **Introduced by:** pre-existing
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** review — since 2026-12-28
+**Waiting on:** dispatch — since 2026-12-28
 **Prior art:** `docs/bugs/2026-12-07-webhook-spawn-timeout-sigterm-then-unbounded-wait.md` (identifier pass) — same pattern in `proc.py`, fixed there; these two copies are left out of that fix on purpose. `docs/bugs/2026-10-03-sandbox-up-hangs-on-unresponsive-server-node.md` (identifier pass on `waitpid`) — read, different root cause (no deadline at all). Similarity pass not run.
 
 ## What happened
