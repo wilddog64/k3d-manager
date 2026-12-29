@@ -590,3 +590,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2026-12-28 18:01 Three times of this evening were guessed and up to 79 minutes ahead; corrected from the commit times.
 - 2026-12-28 18:26 t-rex saved layout part A landed and pushed (`ac5516d`, 17 planted faults caught); Luna's first version did nothing although its tests were green, a probe showed it. Session handoff; older sections in `memory-bank/archive/activeContext-2026-12-28.md`.
 - 2026-12-28 18:45 Session resumed: t-rex saved layout part B is with Luna (`trex-saved-layout-b`). Bug-count part B spec rev 1 written; the prompt tried with the real model on m4, 12 of 12 right; Neon reviews it next.
+- 2026-12-28 18:47 Bug-count part B spec pushed (`a9744443`), Neon review started. Spec for the webhook batch (`--help` starts nothing, bounded waits) written, its Neon review comes after the push.
