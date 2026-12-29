@@ -628,3 +628,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2026-12-29 v1.52.0: second look by Neon at the repairs: four findings in the bug counts, repaired; CI and a last look at that change run.
 - 2026-12-29 v1.52.0: fourth look by Neon; bug counts now give a number only when every word is known.
 - 2026-12-29 v1.52.0 merged by the operator (PR #179, `f6700fb7`); admin rule back on; tag, GitHub release and agent pages done; branch k3d-manager-v1.52.1 made; retrospective written. No remote task branches to clean. Next: hub deploy by the operator; v1.52.1 bug fixes.
+- 2026-12-29 12:54 hub deploy of ac172612 by the operator (v1.52.0 and its retrospective): 30 of 30 applications synced and healthy, webhook restarted and answers, state file at ac172612. Left: bug counts in Slack by the operator (expected: 28 open P2).

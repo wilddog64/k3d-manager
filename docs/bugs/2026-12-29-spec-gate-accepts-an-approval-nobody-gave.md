@@ -64,6 +64,9 @@ message that holds that call.
    **The refusal says what changed** (idea of a reader of the dev.to article, 2026-12-29: a vague refusal does not show whether the change was caught or the gate was only careful).
    `code` also saves the bound text under its code in `~/.local/share/k3d-manager/approval-text/`. When there is no yes for the present code but one for an older code of the same spec, the gap names the day of
    that yes and each part that differs, for example `must_not 2 changed`, `file added: bin/x`. Without the saved text it says `an older version was approved on <day>; what changed is not known`.
+   **The evidence stands behind the summary** (the same reader, 2026-12-29: the summary makes them look, the raw diff is what they trust). Under the
+   summary the refusal prints the command that shows the plain diff of the saved text and the text of now, unshortened. Summary and diff come from the
+   same two texts by program, never from a model. A summary that names no part (`something changed`) is a fault.
    The saved text serves the message only: it never makes an approval valid.
    `--name` is new. A log line that cannot be read is skipped; no readable log folder is a gap, not a pass. There is no switch or variable that turns it off.
    For `standing approval` (written by Claude itself, so it needs its own bound), all of these, else a gap that says "ask the operator":
@@ -125,7 +128,7 @@ Fixtures are short logs made after the real form, with invented text; the log fo
 14. window, forged: a result of the same form from another tool, from a call that is not in the log, from a call in a side chain, and one whose question text differs from the call → not found, one case each; the same with the real call → found (control).
 15. two codes in one text, then `yes` → not found for both; two codes in one question → the same; two questions with one code each in one window → each decides for itself.
 16. `ok`, `okay`, `sure`, `好` → not found.
-17. a yes to an older code: refused, and the text names the day and exactly the changed part (one case each: intent, must, must_not, file added, file removed); without the saved text → refused, "not known"; a changed or forged saved text → still refused.
+17. a yes to an older code: refused, and the text names the day and exactly the changed part (one case each: intent, must, must_not, file added, file removed); without the saved text → refused, "not known"; a changed or forged saved text → still refused. The printed command shows both the old and the new line of each changed part, and no part is in the diff that the summary does not name.
 
 ## Acceptance
 
