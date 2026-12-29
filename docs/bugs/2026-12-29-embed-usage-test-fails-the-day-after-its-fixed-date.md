@@ -1,6 +1,6 @@
 # The embedding usage test fails from the day after its fixed date
 
-**Status:** LANDED — `e2fc8c5d` on `k3d-manager-v1.52.0`, 2026-12-29 (Claude); 8 of 8 tests in the file pass on macOS, CI not seen yet
+**Status:** LANDED — `e2fc8c5d` on `k3d-manager-v1.52.0`, 2026-12-29 (Claude); 8 of 8 tests in the file pass on macOS, CI green on `7c28b998`, all jobs (run 52523464477)
 **Fix commit:** e2fc8c5d
 **Priority:** P2 (test only, but every CI run of the release branch is red)
 **Introduced by:** `2b7e12bc`

@@ -609,3 +609,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2026-12-29 04:48 t-rex: the operator moved the server renewal from v0.0.4 to v0.0.6, alone in it (roadmap of the private repo). v0.0.4 is saved layout and copy mode.
 - 2026-12-29 04:48 Ideas: the operator's answers on the notice board, read by every session directly (row of 2026-12-29, for the groom on 01-03).
 - 2026-12-29 04:58 raptor (private repo): Linux steps on the M2 is on its list of later work (operator: "sure"). The commit is local and goes out with the next raptor push, since a push starts a build on the M4. t-rex: raptor green for the branch of today.
+- 2026-12-29 05:08 CI green on `7c28b998` (run 52523464477): the test with the fixed day is repaired.
