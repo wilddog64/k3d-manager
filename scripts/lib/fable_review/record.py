@@ -189,8 +189,11 @@ class Record:
         starts = {x["run"]: x for x in rows if x["type"] == "start"}
         ends = {x["run"]: x for x in rows if x["type"] == "end"}
         total = Decimal("0")
+        zone = self._now().tzinfo
         for run, start in starts.items():
-            if datetime.fromisoformat(start["time"]).date() == day:
+            began = datetime.fromisoformat(start["time"])
+            # The day of the run in its own zone or in the present one: a new time zone gives no second budget.
+            if day in (began.date(), began.astimezone(zone).date()):
                 total += _money(ends[run]["cost_usd"] if run in ends else start["limit_usd"])
         return total
 

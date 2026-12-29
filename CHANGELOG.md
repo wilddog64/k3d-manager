@@ -4,7 +4,7 @@
 
 ## [1.52.0] - 2026-12-29
 
-**Summary:** Five plans and the rest of three older ones: bug counts in Slack that never guess, a second Mac that runs our tests, a CVE check that notices when a repaired hole comes back, a recovery drill that runs by itself, reviews by Fable with a money limit, and one page for recent decisions.
+**Summary:** Five plans and the rest of three older ones: bug counts in Slack that say what they counted, a second Mac that runs our tests, a CVE check that notices when a repaired hole comes back, a recovery drill that runs by itself, reviews by Fable with a money limit, and one page for recent decisions.
 
 ### Security
 - **Password jobs keep secrets out of program arguments.** The monthly jobs for Grafana, Keycloak and Argo CD and their notices hand secrets over by file or standard input; the Argo CD job stops when the new password hash is empty. Writes to Vault from a Mac do the same, and keep them out of the environment and the shell trace too.
@@ -19,7 +19,7 @@
 - **Gemini embedding use.** The VectorDB dashboard shows today's requests, cache hits, outcomes and the age of the counter. Counting is local and best effort; a daily limit is shown when one is set.
 
 ### Changed
-- **Bug counts in Slack.** A question gets a number only when every word was understood; free wording and Chinese go through the model, which never makes the number itself. The answer says what was counted and links the documents. Other questions become a document search with a clear note.
+- **Bug counts in Slack.** A question that our own rules read completely gets its number at once. Free wording and Chinese go through the model, which only names the filters: release, priority and state are compared with the words of the question, and in doubt there is no number. The answer says what was counted and links the documents. Other questions become a document search with a clear note.
 - **Alerts and other texts that Hermes sends by itself come in English;** `K3DM_HERMES_LANGUAGE` (`en`, `zh-TW`, `zh-CN`) changes that. `/ask` answers in the language of the question, as before.
 
 ### Fixed

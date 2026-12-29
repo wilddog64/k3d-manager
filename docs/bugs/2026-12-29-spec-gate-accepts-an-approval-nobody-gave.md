@@ -104,7 +104,7 @@ Fixtures are short logs made after the real form, with invented text; the log fo
 7. an older yes, then the same code asked again and refused → not found.
 8. the code changes when an intent, a kind, an id, the order or the spec's name changes; it does not change with white space or a `must` line.
 9. broken lines, an empty folder, no folder → no exception, not found; the output holds nothing but the fields named above.
-10. **the real case:** a log with a yes to the question about the check run, and a spec with the line `operator, 2026-12-28` → refused.
+10. **the real case:** a log with a yes to the question about the check run, and a spec with the line `operator, 2026-12-28` → refused, and the text names the missing answer as the reason. With the right code in the question the same log is accepted (control).
 11. `standing approval` needs no log; `operator (per board)`, `security lead`, `test` → refused.
 12. the day of the start decides, not a date in the spec.
 13. bats: `start` refuses a spec without a source and creates no worktree; with a source in a scratch HOME it starts and prints the answer.

@@ -119,7 +119,7 @@ def asks_for_number(question):
 def _window(question):
     """Return N when the question names its last N releases, else None."""
     found = re.search(r"(?i)(?<![A-Za-z0-9])(?:last|past|previous|recent)\s+"
-                      r"(\d+|one|two|three|four|five|six|seven|eight|nine|ten)(?![A-Za-z0-9])", question)
+                      r"(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:releases?|versions?)(?![A-Za-z0-9])", question)
     if found:
         value = found.group(1).lower()
         return int(value) if value.isdigit() else _NUMBERS[value]
@@ -130,7 +130,45 @@ def _window(question):
     return None
 
 
+# The keys have no time: "the last 3 weeks" must not become the last 3 releases, nor all of them.
+_TIME_RE = re.compile(
+    r"(?i)(?<![A-Za-z0-9])(?:hours?|days?|weeks?|weekends?|months?|quarters?|years?|today|yesterday|tonight|since|ago|before|after"
+    r"|until|between|recently|lately|january|february|march|april|june|july|august|september|october|november|december"
+    r"|monday|tuesday|wednesday|thursday|friday|saturday|sunday)(?![A-Za-z0-9])|(?<![A-Za-z0-9])in\s+may(?![A-Za-z0-9])"
+    r"|\d{4}-\d{2}|[天週周月年日昨]|以來|以来|以前|之前|之後|之后|小時|小时|最近(?!.{0,6}版)")
+_LAST_NUMBER_RE = re.compile(r"(?i)(?<![A-Za-z0-9])(?:last|past|previous|recent)\s+"
+                             r"(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)(?![A-Za-z0-9])")
+_HIGH_RE = re.compile(r"(?i)(?<![A-Za-z0-9])(?:high|urgent|critical)(?![A-Za-z0-9])|高|急|嚴重|严重")
+_PRIORITY_RE = re.compile(r"(?i)(?<![A-Za-z0-9])(?:highest|severe|important|major|pri|priority|priorities|severity)(?![A-Za-z0-9])|優先|优先|重要")
+_NOT_HIGH_RE = re.compile(r"(?i)(?<![A-Za-z0-9])(?:low|lowest|medium|minor|(?:not|non|isn't|aren't)[\s-]+(?:\w+\s+)?(?:high|urgent|critical))(?![A-Za-z0-9])"
+                          r"|低|[不非]\s*(?:太|很|是)?\s*(?:高|急|緊急|紧急|嚴重|严重)")
+_FIXED_WORDS = r"(?:fix(?:ed)?|resolved?|closed?|verified|repaired|solved?)"
+_OPEN_RE = re.compile(
+    r"(?i)(?:(?<![A-Za-z0-9])(?:not|never)|n't)\s*[\s-]\s*(?:\w+\s+){0,3}?" + _FIXED_WORDS + r"(?![A-Za-z0-9])"
+    r"|(?<![A-Za-z0-9])(?:unfixed|unresolved|unsolved|unclosed|open|outstanding|pending|need(?:s|ing)?\s+(?:to\s+be\s+|an?\s+)?" + _FIXED_WORDS + r")(?![A-Za-z0-9])"
+    r"|(?:[沒没未]|尚未|還沒|还没)\s*有?\s*(?:被)?\s*(?:修(?:好|復|复|完)?|解決|解决|關閉|关闭|關|关|處理|处理|完成)|待修|待處理|待处理")
+_CLOSED_RE = re.compile(r"(?i)(?<![A-Za-z0-9])(?:fixed|resolved|closed|verified|repaired|solved)(?![A-Za-z0-9])|修|解決|解决|關閉|关闭|完成")
+_NOT_OPEN_RE = re.compile(r"(?i)(?:(?<![A-Za-z0-9])(?:not|no\s+longer)|n't)\s+(?:\w+\s+)?(?:open|outstanding|pending|unfixed|unresolved)(?![A-Za-z0-9])")
+_STILL_RE = re.compile(r"(?i)(?<![A-Za-z0-9])(?:still|remain(?:s|ing)?|left)(?![A-Za-z0-9])|還有|还有|剩")
+
+
+def _fits_state(question, state):
+    if _NOT_OPEN_RE.search(question):
+        return False
+    is_open = bool(_OPEN_RE.search(question))
+    is_closed = bool(_CLOSED_RE.search(_OPEN_RE.sub(" ", question)))
+    if is_open and is_closed:
+        return state is None
+    if is_closed:
+        return state == "closed"
+    if is_open or _STILL_RE.search(question):
+        return state == "open"
+    return state is None
+
+
 def _fits_releases(question, release):
+    if _TIME_RE.search(question):
+        return False
     versions = set()
     for word in re.findall(r"(?i)(?<![A-Za-z0-9.])v?\d[A-Za-z0-9.+-]*", question):
         word = word.lower().rstrip(".+-")
@@ -148,6 +186,8 @@ def _fits_releases(question, release):
     window = _window(question)
     if window is not None:
         return release == f"last:{window}"
+    if _LAST_NUMBER_RE.search(question):
+        return False
     rest = re.sub(r"(?i)(?<![A-Za-z0-9])all\s+(?:the\s+)?(?:releases|versions)(?![A-Za-z0-9])", " ", question)
     rest = re.sub(r"(?:所有|全部|每[個个])的?\s*版本?", " ", rest)
     names_release = bool(re.search(r"(?i)(?<![A-Za-z0-9])(?:release|version)s?(?![A-Za-z0-9])|版", rest))
@@ -158,15 +198,18 @@ def _fits_priority(question, priority):
     named = {word.upper() for word in re.findall(r"(?i)(?<![A-Za-z0-9])p[0-3](?![A-Za-z0-9])", question)}
     if named:
         return named == {priority}
-    if priority == "P0-P1":
-        return bool(re.search(r"(?i)(?<![A-Za-z0-9])(?:high|urgent|critical)(?![A-Za-z0-9])|高|急|嚴重|严重", question))
-    return priority is None
+    if _NOT_HIGH_RE.search(question):
+        return False
+    if _HIGH_RE.search(question):
+        return priority == "P0-P1"
+    return priority is None and not _PRIORITY_RE.search(question)
 
 
 def fits(question, query):
     """Compare the model's reading with the question; in doubt it does not fit."""
     question = question or ""
-    return _fits_releases(question, query.release) and _fits_priority(question, query.priority)
+    return (_fits_releases(question, query.release) and _fits_priority(question, query.priority)
+            and _fits_state(question, query.state))
 
 
 def resolve(question, *, model):

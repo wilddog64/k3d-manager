@@ -175,7 +175,8 @@ def _run_make_target(job_id, argv_tail, timeout, actor, via="webhook", quiet=Fal
             try:
                 waited, status = os.waitpid(pid, os.WNOHANG)
             except ChildProcessError:
-                return 0, False
+                _LOG.warning("job=%s child ended without a known result", job_id)
+                return 1, False
             if waited == pid:
                 return (os.WEXITSTATUS(status) if os.WIFEXITED(status) else -os.WTERMSIG(status)), False
             time.sleep(0.1)

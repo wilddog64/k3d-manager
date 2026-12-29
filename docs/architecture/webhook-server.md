@@ -86,7 +86,7 @@ imports.
 | `webhook/ask_docs.py` | 350 | Read-only Slack Q&A over a bounded, redacted documentation corpus. | `agent`, `bug_count`, `redact` |
 | `webhook/audit_vocab.py` | 67 | Fixed vocabularies for audit lines: free text never reaches the audit file. | - |
 | `webhook/auth.py` | 160 | Authentication helpers for k3dm-webhook. | `config`, `log`, `proc` |
-| `webhook/bug_count.py` | 542 | Deterministic routing and formatting for bug-count questions. | `ask_docs`, `log`, `proc` |
+| `webhook/bug_count.py` | 585 | Deterministic routing and formatting for bug-count questions. | `ask_docs`, `log`, `proc` |
 | `webhook/cloud_actions.py` | 59 | Shared cloud-session action definitions. | - |
 | `webhook/cloud_approval.py` | 216 | Pure state and Slack-card helpers for cloud request approval. | - |
 | `webhook/codex_egress.py` | 270 | Per-job CONNECT proxy for sandboxed Codex runs. | `log` |
@@ -95,7 +95,7 @@ imports.
 | `webhook/console_only.py` | 163 | Slack lifecycle policy: which clusters Slack may bring up or tear down, and what it says otherwise. | - |
 | `webhook/failure_notes.py` | 33 | Create small, redacted prior-art notes for failed local jobs. | `redact` |
 | `webhook/job_output.py` | 56 | Read bounded, redacted output from webhook job directories. | `redact` |
-| `webhook/lifecycle.py` | 664 | Long-running cluster orchestration for k3dm-webhook. | `commands`, `config`, `console_only`, `failure_notes`, `log`, `notify_routes`, `proc`, `redact` |
+| `webhook/lifecycle.py` | 665 | Long-running cluster orchestration for k3dm-webhook. | `commands`, `config`, `console_only`, `failure_notes`, `log`, `notify_routes`, `proc`, `redact` |
 | `webhook/log.py` | 35 | Small, redaction-safe logging facade for the webhook processes. | - |
 | `webhook/make_targets.py` | 127 | Allowlisted Makefile targets reachable from the Slack ``/k3dm`` command. | - |
 | `webhook/notify_routes.py` | 75 | Parse and load the operator's Slack notification route allowlist. | `auth`, `cloud_actions` |

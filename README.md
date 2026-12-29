@@ -360,11 +360,11 @@ Recent entries:
 
 | Date | Issue | Component |
 |---|---|---|
+| 2026-12-29 | [Release v1.52.0 review findings](docs/issues/2026-12-29-release-v1.52.0-neon-review.md) | Neon in two parts / 5 fixed, small points later |
 | 2026-12-20 | [Copilot PR #174 review findings](docs/issues/2026-12-20-copilot-pr174-review-findings.md) | v1.51.0 release diff / 2 fixed, 1 captured as a bug |
 | 2026-11-27 | [Argon PR #166 review findings](docs/issues/2026-11-27-argon-pr166-review-findings.md) | v1.46.0 release diff / 2 fixed, 1 P3, 1 not a defect |
 | 2026-11-25 | [Argon PR #165 review findings](docs/issues/2026-11-25-argon-pr165-review-findings.md) | v1.45.1 release diff / no change |
 | 2026-11-23 | [Argon PR #164 review findings](docs/issues/2026-11-23-argon-pr164-review-findings.md) | v1.45.0 release diff / no change |
-| 2026-11-23 | [CodeQL PR #164: totpctl enrollment secret](docs/issues/2026-11-23-codeql-pr164-totpctl-enroll-secret.md) | False positive / TOTP enroll |
 
 [All issues →](docs/issues/)
 
@@ -374,7 +374,7 @@ Recent entries:
 
 | Version | Date | Highlights |
 |---|---|---|
-| [v1.52.0](https://github.com/wilddog64/k3d-manager/releases/tag/v1.52.0) | 2026-12-29 | Feature release. **Bug counts in Slack:** a number only when every word was understood, also in Chinese. **Tests:** the M2 runs test files and planted faults in a sealed container. **CVE:** a repaired CVE that comes back is noticed; a timeline shows how long each patch took. **Recovery:** the drill runs by itself each Sunday. **Agents:** reviews by Fable with a limit for each day, one page with recent decisions, Gemini embedding use on the dashboard. **Security:** the monthly password jobs keep secrets out of program arguments. |
+| [v1.52.0](https://github.com/wilddog64/k3d-manager/releases/tag/v1.52.0) | 2026-12-29 | Feature release. **Bug counts in Slack:** free wording and Chinese; the reading is checked, and the answer says what was counted. **Tests:** the M2 runs test files and planted faults in a sealed container. **CVE:** a repaired CVE that comes back is noticed; a timeline shows how long each patch took. **Recovery:** the drill runs by itself each Sunday. **Agents:** reviews by Fable with a limit for each day, one page with recent decisions, Gemini embedding use on the dashboard. **Security:** the monthly password jobs keep secrets out of program arguments. |
 | [v1.51.2](https://github.com/wilddog64/k3d-manager/releases/tag/v1.51.2) | 2026-12-26 | Bug-fix release: all open P2 bug batches. **Security:** one command renews the webhook token in all four places; a broken connection writes no secret on a new Mac; landing tests cannot reach a cluster; wrangler has a fixed version. **Hermes:** texts with iMessage, only by day. **Hub:** a deploy stops at a locked Keychain and uses only the promoted commit; an e-mail when the webhook refuses the alerts. |
 | [v1.51.1](https://github.com/wilddog64/k3d-manager/releases/tag/v1.51.1) | 2026-12-24 | Security bug-fix release. **Security:** agent workers and test runs start without login data; no setup step puts passwords or tokens in program arguments, and a commit check refuses new ones; better log redaction. **Hub:** the Hostinger forward restarts when it hangs; tw-stock-demo is no longer installed. **Added:** a throwaway vCluster on its own host, Claude sessions on the cost dashboard, dispatch from private project repositories, one heavy test run at a time. |
 <details>

@@ -74,6 +74,17 @@ def test_b4_day_is_start_day(env):
     assert r.spent_today() == 1
 
 
+def test_b4_a_new_time_zone_gives_no_second_budget(env):
+    _, now, r = env
+    now[0] = datetime(2026, 12, 30, 2, 0, tzinfo=timezone.utc)
+    run = start(r, limit="2")
+    r.end(run, "complete", 2, None, 2)
+    now[0] = datetime(2026, 12, 29, 18, 5, tzinfo=timezone(timedelta(hours=-8)))
+    assert r.spent_today() == 2
+    now[0] = datetime(2026, 12, 31, 12, 0, tzinfo=timezone(timedelta(hours=-8)))
+    assert r.spent_today() == 0
+
+
 def test_b5_allowed_bounds_and_decimal_addition(env):
     _, _, r = env
     for i in range(10):

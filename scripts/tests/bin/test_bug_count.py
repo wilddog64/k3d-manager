@@ -129,6 +129,53 @@ def test_fits_refuses_every_reading_of_a_question_the_keys_cannot_say(question):
             assert not bug_count.fits(question, bug_count.CountQuery(release, priority, None)), (release, priority)
 
 
+@pytest.mark.parametrize("question, right", [
+    # Asked of the real model on 2026-12-29 (m4); the right readings.
+    ("how many critical bugs are still open in v1.50.0?", ("v1.50.0", "P0-P1", "open")),
+    ("can you tell me how many bugs we fixed in v1.49.0", ("v1.49.0", None, "closed")),
+    ("what is the number of unresolved P2 bugs in this release?", ("last:1", "P2", "open")),
+    ("how many high priority bugs in the last 4 releases", ("last:4", "P0-P1", None)),
+    ("please count the urgent bugs in 1.48.0", ("v1.48.0", "P0-P1", None)),
+    ("how many bugs are not fixed yet in v1.51.2", ("v1.51.2", None, "open")),
+    ("how many bugs do we have in total?", ("*", None, None)),
+    ("number of high pri bugs that were resolved in the current release", ("last:1", "P0-P1", "closed")),
+    ("how many P3 bugs still need a fix in the past two releases?", ("last:2", "P3", "open")),
+    ("v1.50.0有多少個bug還沒修好?", ("v1.50.0", None, "open")),
+    ("v1.49.0總共修了多少個P1的bug?", ("v1.49.0", "P1", "closed")),
+    ("這個版本有多少個嚴重的bug?", ("last:1", "P0-P1", None)),
+    ("過去兩個版本有多少個高優先的bug還沒修?", ("last:2", "P0-P1", "open")),
+    ("所有版本裡有幾個緊急的bug?", ("*", "P0-P1", None)),
+    ("最新版本還有幾個P1 bug沒解決?", ("last:1", "P1", "open")),
+    ("v1.47.0 release 裡面有多少個 high priority 的 bug?", ("v1.47.0", "P0-P1", None)),
+    ("這個版本還有多少個高優先的bug沒修?", ("last:1", "P0-P1", "open")),
+    ("目前總共有多少個已修好的P3 bug", ("*", "P3", "closed")),
+    ("how many urgent bugs are not fixed in this release?", ("last:1", "P0-P1", "open")),
+    ("how many urgent bugs haven't been fixed in this release?", ("last:1", "P0-P1", "open")),
+    ("how many urgent bugs in v1.40.0?", ("v1.40.0", "P0-P1", None)),
+    ("how many urgent bugs are open and how many are fixed in v1.40.0", ("v1.40.0", "P0-P1", None)),
+])
+def test_fits_only_the_one_right_reading(question, right):
+    for release in {"*", "v1.40.0", "v1.50.0", "last:1", "last:2", "last:3", right[0]}:
+        for priority in (None, "P0", "P1", "P2", "P3", "P0-P1"):
+            for state in (None, "open", "closed"):
+                reading = (release, priority, state)
+                assert bug_count.fits(question, bug_count.CountQuery(*reading)) == (reading == right), reading
+
+
+@pytest.mark.parametrize("question", [
+    "how many bugs in the last 3 weeks?", "how many bugs in the past two months", "how many bugs were found last week?",
+    "how many bugs in December", "how many bugs since v1.50.0", "過去三週有多少個bug", "十二月以來有多少個bug?", "最近有多少個bug",
+    "how many bugs in the last 3", "how many low priority bugs are open?", "how many bugs are not urgent",
+    "how many non-critical bugs in v1.50.0", "不急的bug有多少個", "how many bugs by priority", "how many bugs are no longer open",
+])
+def test_fits_no_reading_when_the_keys_miss_a_part(question):
+    for release in ("*", "v1.50.0", "last:1", "last:2", "last:3"):
+        for priority in (None, "P1", "P0-P1"):
+            for state in (None, "open", "closed"):
+                reading = (release, priority, state)
+                assert not bug_count.fits(question, bug_count.CountQuery(*reading)), reading
+
+
 def test_asks_for_number_covers_requested_prefixes_only():
     for question in ("please can you how many bugs", "claude: how many bugs", "what's the number of bugs",
                      "v1.51.0有多少個bug?"):

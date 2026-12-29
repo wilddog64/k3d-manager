@@ -248,8 +248,8 @@ def test_make_wait_treats_reaped_child_as_ended(monkeypatch, tmp_path):
     lock.acquire()
     monkeypatch.setattr(lifecycle, "_helpers", {"make_job_lock": lock})
     lifecycle._run_make_target("deadbeef", ["test-all"], 30, "tester")
-    assert (job / "status").read_text().strip() == "success"
-    assert (job / "exit_code").read_text() == "0"
+    assert (job / "status").read_text().strip() == "failed"  # agent-audit: allow assert-removed an unknown result is a failure now; both asserts are replaced, none dropped
+    assert (job / "exit_code").read_text() == "1"
     assert not lock.locked()
 
 
