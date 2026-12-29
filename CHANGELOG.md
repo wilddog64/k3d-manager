@@ -23,6 +23,8 @@
 - **Alerts and other texts that Hermes sends by itself come in English;** `K3DM_HERMES_LANGUAGE` (`en`, `zh-TW`, `zh-CN`) changes that. `/ask` answers in the language of the question, as before.
 
 ### Fixed
+- The Keycloak password job counts a failed write of the old value as a failed rollback, so the alert is sent.
+- A bug question in Slack that repeats an agent name many times is answered at once.
 - `--help` of the webhook and of the VectorDB publisher starts nothing; a second webhook start names the occupied port and leaves the jobs alone.
 - A webhook command that runs out of time ends with all its child processes, and its temporary output file is removed.
 

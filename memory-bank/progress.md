@@ -624,3 +624,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2026-12-29 Neon on v1.52.0: part 1 READY WITH FIXES, part 2 READY; five findings repaired (three in the bug counts), small ones listed in docs/issues.
 - 2026-12-29 v1.52.0: CI green, CodeQL found a slow pattern in the bug counts (repaired, with ten hostile questions as tests); GitGuardian's five findings are invented test values.
 - 2026-12-29 azure-cli removed from the M4 (operator: never worked with the ACG Azure sandbox; it carried an OpenSSL without updates). The saved logins were all from lab sandboxes and are cleared. For v1.52.1: take azure-cli out of brew.hub.list and brew.worker.list; look at the M2 and the hub.
+- 2026-12-29 Keycloak password job: rollback alert repaired in v1.52.0 with two tests; the gap in platform-ops is a P2 for v1.52.1, with one decision open (docs/bugs/2026-12-29-platform-ops-does-not-apply-every-rotator.md).

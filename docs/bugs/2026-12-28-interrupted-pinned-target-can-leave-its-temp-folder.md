@@ -28,3 +28,7 @@ Proof: a test that sends a second TERM while the cleanup runs (a stub `rm` that 
 ## Workaround
 
 Delete `k3dm-appsets.*` or the platform-ops folder in the temporary directory by hand.
+
+## Recurrence 2026-12-29
+
+CI, pull request 179, commit `95a89561`, shard 1: `HD-E2 an interrupted appsets-reapply leaves no private ref and no folder` failed in one of two runs of the same commit; the other run passed.
