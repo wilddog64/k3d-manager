@@ -9,10 +9,61 @@ entrypoint. No command behavior changes.
 
 import os
 import signal
+import sys
 import time
 from pathlib import Path
 
 _KILL_GRACE_SECONDS = 2
+
+
+def stop_group(pid, grace):
+    """Stop a spawned process group, keeping the leader unreaped until signals end.
+
+    Return the child's wait status, or ``None`` if it could not be reaped within
+    the bounded SIGKILL grace period.
+    """
+    try:
+        child = os.waitid(os.P_PID, pid, os.WEXITED | os.WNOHANG | os.WNOWAIT)
+    except ChildProcessError:
+        return 0
+    if child is not None and child.si_pid:
+        ended = True
+    else:
+        ended = False
+
+    if not ended:
+        try:
+            os.killpg(pid, signal.SIGTERM)
+        except (ProcessLookupError, OSError):
+            pass
+        deadline = time.monotonic() + grace
+        while time.monotonic() < deadline:
+            try:
+                child = os.waitid(os.P_PID, pid, os.WEXITED | os.WNOHANG | os.WNOWAIT)
+            except ChildProcessError:
+                return 0
+            if child is not None and child.si_pid:
+                ended = True
+                break
+            time.sleep(0.1)
+
+    # The leader is still waitable here, so its PID cannot have been recycled.
+    try:
+        os.killpg(pid, signal.SIGKILL)
+    except (ProcessLookupError, OSError):
+        pass
+
+    deadline = time.monotonic() + _KILL_GRACE_SECONDS
+    while time.monotonic() < deadline:
+        try:
+            waited, status = os.waitpid(pid, os.WNOHANG)
+        except ChildProcessError:
+            return 0
+        if waited == pid:
+            return status
+        time.sleep(0.1)
+    print(f"warning: timed-out child {pid} was not reaped", file=sys.stderr)
+    return None
 
 
 def _spawn_capture_text(cmd, cwd=None, env=None, timeout=15):
@@ -65,33 +116,7 @@ def _spawn_capture_text(cmd, cwd=None, env=None, timeout=15):
         else:
             timed_out = True
             status = None
-            try:
-                os.killpg(child_pid, signal.SIGTERM)
-            except (ProcessLookupError, OSError):
-                pass
-
-            def _reap_for_grace():
-                grace_deadline = time.monotonic() + _KILL_GRACE_SECONDS
-                while time.monotonic() < grace_deadline:
-                    try:
-                        waited_pid, child_status = os.waitpid(child_pid, os.WNOHANG)
-                        if waited_pid == child_pid:
-                            return child_status
-                    except ChildProcessError:
-                        return 0
-                    time.sleep(0.1)
-                return None
-
-            status = _reap_for_grace()
-            try:
-                os.killpg(child_pid, signal.SIGKILL)
-            except (ProcessLookupError, OSError):
-                pass
-            if status is None:
-                status = _reap_for_grace()
-            if status is None:
-                import sys as _sys
-                print(f"warning: timed-out child {child_pid} was not reaped", file=_sys.stderr)
+            status = stop_group(child_pid, _KILL_GRACE_SECONDS)
         try:
             output = Path(_out_path).read_text(errors="replace")
         except OSError:

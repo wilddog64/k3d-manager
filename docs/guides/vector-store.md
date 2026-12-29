@@ -322,11 +322,11 @@ retains gauges after a publisher stops.
 
 ### The metrics publisher
 
-`bin/k3dm-vectordb-metrics` is the publisher named above. It takes no arguments and no flags: it
-runs `bin/k3dm-vectordb-status --json`, converts the payload to a Prometheus text block and POSTs it
-to `<pushgateway>/metrics/job/k3dm-vectordb`. `K3DM_VECTORDB_PUSHGATEWAY_URL` overrides the hub
-target (default `http://localhost:19094`); the generic `K3DM_PUSHGATEWAY_URL` remains reserved for
-app-cluster jobs.
+`bin/k3dm-vectordb-metrics` is the publisher named above. It accepts only `--help`; a normal run
+publishes to the Pushgateway. It runs `bin/k3dm-vectordb-status --json`, converts the payload to a
+Prometheus text block and POSTs it to `<pushgateway>/metrics/job/k3dm-vectordb`.
+`K3DM_VECTORDB_PUSHGATEWAY_URL` overrides the hub target (default `http://localhost:19094`); the
+generic `K3DM_PUSHGATEWAY_URL` remains reserved for app-cluster jobs.
 
 | Metric | Source field |
 |---|---|

@@ -95,12 +95,12 @@ imports.
 | `webhook/console_only.py` | 163 | Slack lifecycle policy: which clusters Slack may bring up or tear down, and what it says otherwise. | - |
 | `webhook/failure_notes.py` | 33 | Create small, redacted prior-art notes for failed local jobs. | `redact` |
 | `webhook/job_output.py` | 56 | Read bounded, redacted output from webhook job directories. | `redact` |
-| `webhook/lifecycle.py` | 663 | Long-running cluster orchestration for k3dm-webhook. | `commands`, `config`, `console_only`, `failure_notes`, `log`, `notify_routes`, `proc`, `redact` |
+| `webhook/lifecycle.py` | 664 | Long-running cluster orchestration for k3dm-webhook. | `commands`, `config`, `console_only`, `failure_notes`, `log`, `notify_routes`, `proc`, `redact` |
 | `webhook/log.py` | 35 | Small, redaction-safe logging facade for the webhook processes. | - |
 | `webhook/make_targets.py` | 127 | Allowlisted Makefile targets reachable from the Slack ``/k3dm`` command. | - |
 | `webhook/notify_routes.py` | 75 | Parse and load the operator's Slack notification route allowlist. | `auth`, `cloud_actions` |
 | `webhook/policy.py` | 285 | Authorization, audit, and request-rate policy for k3dm-webhook. | `audit_vocab`, `config`, `log`, `make_targets` |
-| `webhook/proc.py` | 114 | Fork-safe subprocess primitive for k3dm-webhook. | - |
+| `webhook/proc.py` | 139 | Fork-safe subprocess primitive for k3dm-webhook. | - |
 | `webhook/promote_watch.py` | 83 | Private durable state for cloud promote requests. | - |
 | `webhook/redact.py` | 132 | Scrub credential-shaped values from untrusted command output. | - |
 | `webhook/render.py` | 161 | Slack response/rendering helpers for k3dm-webhook. | `config`, `log`, `redact` |
@@ -216,7 +216,7 @@ outside these route tables.
 ## What still lives in the monolith
 
 <!-- generated:webhook-monolith-size -->
-`bin/k3dm-webhook` is 3650 lines.
+`bin/k3dm-webhook` is 3673 lines.
 <!-- /generated:webhook-monolith-size -->
 
 The extracted package owns the concerns described above; the entrypoint still contains these definitions:

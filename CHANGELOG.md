@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- `--help` for the webhook and VectorDB metrics publisher is side-effect free; a second webhook start reports the occupied port without changing jobs.
+- Timed-out webhook commands now stop their full process group and remove their temporary output file.
 - Add a read-only decision digest for recent approvals, landings, and operator waits.
 - Show today's Gemini embedding requests, cache hits, outcomes and counter age on the VectorDB dashboard; counting is local, best effort, and can show daily-limit use when configured.
 - Bug-count questions in Slack return a number only when every word is understood; other count-like questions become document searches with a clear note.
