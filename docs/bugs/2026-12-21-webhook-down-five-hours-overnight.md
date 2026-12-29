@@ -1,6 +1,6 @@
 # The hub webhook gave no health answer for five hours overnight, then recovered
 
-**Status:** OPEN — captured 2026-12-21 (operator's Slack screenshots)
+**Status:** OPEN — cause found, spec rev 1 (Claude), 2026-12-29
 **Priority:** P2 (proposed: Slack buttons can stop for hours; `make restart-webhook` is the workaround; it recovered)
 **Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-27 — agrees: "Intermittent five-hour webhook outage with unknown cause; recovered and workaround exists via restart, but needs incident capture."
 **Branch:** `k3d-manager-v1.52.1`
@@ -8,7 +8,9 @@
 **Introduced by:** unknown
 **Should have been caught by:** unknown
 **Introducing change reviewed:** unknown
-**Waiting on:** spec — since 2026-12-27
+**Waiting on:** review — since 2026-12-29
+**Intent approved:** standing approval, 2026-12-29
+**Intent approval words:** all four points hold: one commit undoes it; no live system is touched by the build; no new choice about access, secrets, money or data loss; it repairs this recorded bug
 **Prior art:** `docs/bugs/2026-10-26-webhook-unresponsive-minimal-diagnosis-recovery.md` (closed, cause never found) — read; similarity search not run (Keychain locked)
 
 ## What happened
@@ -19,17 +21,80 @@
 
 Nobody is known to have restarted it. The page comes from `scripts/lib/hermes/pager.py`: all webhook sensors must be `unknown` two times.
 
-## Not known
+## Cause (found 2026-12-29, Claude, read-only, from the logs of the hub)
 
-The cause. Possible, none proven: the hub Mac slept or lost its network; the webhook process hung or ended; only Hermes could not reach it.
-If the hub slept, the daily CVE re-scan (about 01:00 PST) and the other night jobs may also be late or missing.
+**The webhook was not down.** Times in UTC, 2026-12-21; the message said DOWN from 07:47 to 12:54.
 
-**Update 2026-12-21:** the hub cluster was awake during the outage: the CVE re-scan wrote a result at 2026-12-21T09:07:29Z (01:07 PST, operator's
-screenshot of the dashboard). So a hub that slept all night is ruled out. Left: the webhook process, the way from Hermes to it, or short sleeps.
+| Measured | Result |
+|---|---|
+| `GET /` in the log of the webhook, 07:40 to 12:50 | 475 answers, each within 1 ms |
+| `/api/v1/health`, before 07:30 | 18 to 24 s |
+| `/api/v1/health`, 07:30 to 12:40 | 159 to 230 s, always status 200 |
+| Time limit of Hermes for that answer | 90 s (`bin/k3dm-hermes:178`) |
+| Sensors at `unknown` for the whole time | only `eso` and `data_layer`; both read that one answer |
 
-## Next
+`pager.health_events` and `repairs._unknown_webhook` take "both sensors unknown" as "the webhook is down". A late answer looks the same. So the message was wrong,
+and the repair R1 (restart the webhook) was offered for a program that worked. It is not rare: on 2026-12-22, 24, 27 and 28 single answers took more than 90 s too.
 
-Read on m5: launchd state and exit code, the last log lines around 23:40 and 04:50, and the sleep log for the same hours.
+**Not known:** which part of the health report was slow. The report asks its parts one after the other and logs only the total. Part 3 below makes the next time tell it.
 
-The page held no facts, and nothing was saved at 23:47: `scripts/lib/hermes/incident_capture.py` runs only for the public-site check
-(`bin/k3dm-hermes:334`-`:340`). A capture on "webhook DOWN" belongs to this bug's fix (part 1 of the ideas row 2026-12-21).
+## Change
+
+1. **`bin/k3dm-hermes`**, `_run_cycle`: when `eso` and `data_layer` are both `unknown`, ask the webhook once: `GET http://<webhook_host>/`, no token, time limit 5 s. Any HTTP answer, also 401 or 404,
+   is an answer; a refused connection, a time-out or any other error is none. The result goes as `data["webhook_answers"]` (true or false) into both records. In every other case nothing is asked and nothing is added.
+2. **`scripts/lib/hermes/repairs.py`**, `_unknown_webhook`, and **`scripts/lib/hermes/pager.py`**, `health_events`: down only when neither of the two records has `webhook_answers` equal to `True`. Missing counts as down, as today.
+   - New, own key `webhook-late` in the pager: both unknown and the webhook answers, for `SENSOR_UNKNOWN_CYCLES` polls: `Hermes: k3dm webhook is up, but its health report is late or empty for 30+ min`; at the end `Hermes: k3dm webhook health report is back`.
+   - A change from down to late sends the recovery of "down": it is true then.
+3. **`scripts/lib/webhook/smoke.py`**, `_smoke_test_services`: measures its parts with `time.monotonic` (`endpoints`, `products`, `eso`, `hub_eso`, `data_layer`, `logins`). When the total is over 60 s, one log line with the total and the seconds of each part:
+   `health report slow total=161 endpoints=8 products=30 …`. Names and numbers only: no address, no detail text. The `quick` way logs nothing.
+4. **`docs/guides/hermes.md`**: the sentence "reads it as the webhook is down" gets the new condition.
+
+## Files
+
+| File | Change |
+|---|---|
+| `bin/k3dm-hermes` | the question, the two records |
+| `scripts/lib/hermes/pager.py` | down or late |
+| `scripts/lib/hermes/repairs.py` | `_unknown_webhook` |
+| `scripts/lib/webhook/smoke.py` | times of the parts |
+| `scripts/tests/hermes/test_pager.py` | tests 1, 2 |
+| `scripts/tests/hermes/test_repairs.py` | test 3 |
+| `scripts/tests/hermes/test_hermes.py` | tests 4, 5 |
+| `scripts/tests/lib/test_webhook_health_parts.py` | new, test 6 |
+| `docs/guides/hermes.md` | one sentence |
+| `CHANGELOG.md` | one line under Unreleased |
+
+## Contract readers
+
+- `data` of the records `eso` and `data_layer`: writers `scripts/lib/hermes/sensors.py`, now also `bin/k3dm-hermes`. Readers of `data`: the correlator and the audit; the worker lists them by grep in the report and shows that one more key changes nothing there.
+- `pager_open`, `pager_streaks`: written and read only in `pager.py`; one more key.
+- `_unknown_webhook`: read by `_r1_precondition` and `_update_r1_debounce`.
+
+## Tests
+
+1. Both unknown and `webhook_answers` true: 20 polls, never DOWN; the late message once, at poll 6; the end message once. 2. False, and missing: DOWN at poll 2, as today (control). From down to late: the recovery once, no second DOWN. 3. `_unknown_webhook` and `_r1_precondition`: true with false or missing, false with true.
+4. With a real local HTTP server in the test: answer 401, 404, 200 → true; closed port, and a server that accepts and stays silent → false, within 6 s (time limit as a parameter, short in the test). 5. Only one sensor unknown, or none: the server gets no question at `/`. 6. A part made slow by a fake clock: one line with total and all parts; 59 s: no line; `quick`: no line; an address or a detail text put into the results is not in the line.
+
+## Acceptance
+
+```yaml
+must:
+  - a webhook that answers is never called down, however late its health report is
+  - a webhook that does not answer is still called down after 2 polls
+  - a slow health report leaves a line that names the slow part
+must_not:
+  - the restart of the webhook is offered while the webhook answers
+  - a late health report stays unsaid for longer than the other sensors at unknown
+  - an address, a token or a detail text stands in the new log line
+evidence:
+  - id: WD-E1
+    kind: offline
+    proves: all must and must_not, by tests 1 to 6
+    intent: Hermes says "down" only when the webhook really does not answer, and no longer tells you to restart a program that works.
+  - id: WD-E2
+    kind: live
+    proves: must 1 and 2 on the hub, read-only, after the deploy of v1.52.1; the third must when the next slow report comes
+    intent: After the update the hub shows no false message, and the next slow report tells us its cause.
+interface:
+  - record data key webhook_answers (bool, only on eso and data_layer, only when both are unknown)
+```

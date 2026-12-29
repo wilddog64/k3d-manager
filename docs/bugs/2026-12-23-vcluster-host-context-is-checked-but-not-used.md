@@ -1,6 +1,6 @@
 # `VCLUSTER_HOST_CONTEXT` is checked, but the vCluster commands use the active context
 
-**Status:** OPEN — captured 2026-12-23
+**Status:** OPEN — spec rev 1 (Claude), 2026-12-29
 **Priority:** P2 (proposed; today's two callers also force the active context, but a wrong context deletes vClusters on another cluster)
 **Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-27 — agrees: "Wrong active context can delete vClusters on another cluster; current callers guard it, so workaround exists today."
 **Branch:** `k3d-manager-v1.52.1`
@@ -8,7 +8,9 @@
 **Introduced by:** `0c9b2707` (v1.7.1, 2026-06-19)
 **Should have been caught by:** offline test
 **Introducing change reviewed:** unknown
-**Waiting on:** spec — since 2026-12-27
+**Waiting on:** review — since 2026-12-29
+**Intent approved:** standing approval, 2026-12-29
+**Intent approval words:** all four points hold: one commit undoes it; no live system is touched by the build; no new choice about access, secrets, money or data loss; it repairs this recorded bug
 **Prior art:** none by slug in `docs/bugs/` and `docs/issues/`; `make find-similar-docs` was not available (login Keychain locked). `docs/bugs/2026-10-02-vcluster-reconcile-parses-list-table-as-names.md` has the same function, other fault.
 
 ## What happens
@@ -24,7 +26,63 @@ check passes for one cluster and the work happens on the other. `_vcluster_recon
 `scripts/plugins/dev_hub.sh:46-52` stops if the active context differs. `bin/cluster-preflight:325` switches the active context first.
 A direct `vcluster_create` or `vcluster_destroy` with the variable set is not safe.
 
-## Fix (sketch)
+## Proof of the outside behaviour (2026-12-29, m4, m5 and m2, read-only)
 
-Pass the resolved host context to each call (`--context` for the vCluster CLI and kubectl, `--kube-context` for helm). Test with an active
-context that is not the host context: no call may reach it.
+vCluster 0.32.1, the pinned one in `~/.local/share/lib-foundation/vcluster/0.32.1/`: `create`, `list`, `delete` and `connect` each have `--context string  The kubernetes config context to use`.
+Source at the tag `v0.32.1`: `pkg/cli/flags/flags.go:37`, a global flag. helm has `--kube-context`, kubectl `--context`.
+
+## Change (`scripts/plugins/vcluster.sh`)
+
+1. `_vcluster_check_prerequisites` stores the context that it has just checked in `_VCLUSTER_HOST_CONTEXT` (empty at the start, beside `_VCLUSTER_BIN`).
+2. `_vcluster_host_context`: prints `VCLUSTER_HOST_CONTEXT`, else the stored one, else the active context; empty is an error. Only for the calls from outside that skip the check (`_vcluster_refresh_connection`, `_vcluster_export_kubeconfig` in `dev_hub.sh` and `e2e.sh`).
+3. Three small helpers, and no other direct call to the host cluster in this file:
+   - `_vcluster_cli`: the program with the given words, then `--context <host>` at the end;
+   - `_vcluster_host_kubectl`: `_kubectl … -- --context <host> …`;
+   - `_vcluster_host_helm`: `helm … --kube-context <host>` at the end.
+   They take the options of `_run_command` (`--no-exit`, `--quiet`) in front, as `_kubectl` does.
+4. They replace: `create` (:131), `list` (:147, :279, :386), `delete` (:152, :183), `helm uninstall` (:154, :185), the two `kubectl` calls in `_vcluster_wait_ready` (:304, :312), `connect` (:324, :350).
+5. Unchanged: `vcluster_up` before `vcluster_create` (own kubeconfig file), `_vcluster_deregister_from_hub` (goes to the hub on purpose), `vcluster_use`, `docker`.
+6. The dry run of `create` and `destroy` names the host context.
+
+## Files
+
+| File | Change |
+|---|---|
+| `scripts/plugins/vcluster.sh` | as above |
+| `scripts/tests/plugins/vcluster.bats` | new tests; two old exact lines get the context |
+| `scripts/tests/plugins/vcluster_reconcile_namespace.bats` | old exact lines get the context |
+| `scripts/tests/plugins/dev_hub.bats` | only if an exact line needs the context |
+| `scripts/tests/plugins/e2e.bats` | only if an exact line needs the context |
+| `docs/guides/vcluster-e2e-harness.md` | one sentence: all calls go to this context |
+| `CHANGELOG.md` | one line under Unreleased |
+
+## Contract readers
+
+`VCLUSTER_HOST_CONTEXT`: writers `bin/cluster-preflight:66,93,534`, `scripts/plugins/dev_hub.sh:35`, `vcluster_up`. Reader: only `vcluster.sh`. The writers do not change; their guards on the active context stay.
+
+## Tests
+
+Stand-ins for `kubectl`, `helm` and `vcluster` write each call to a log. The active context is `wrong-cluster`, `VCLUSTER_HOST_CONTEXT` is `right-cluster`.
+
+1. For `vcluster_create` (with an orphan in the list), `vcluster_destroy`, `vcluster_list`, `_vcluster_refresh_connection`, `_vcluster_export_kubeconfig`: **each** logged call to the three programs, but for `config current-context` and the calls of `_vcluster_deregister_from_hub`, names `right-cluster`; none has no context. At least one call each is there (control).
+2. The same with a `delete` that fails: `helm uninstall` names `right-cluster`.
+3. Without the variable: all calls name the active context as it was at the check, also when it changes afterwards.
+4. No variable and no active context: error, no call that changes something.
+5. A context with a space or `;`: arrives as one word.
+
+## Acceptance
+
+```yaml
+must:
+  - every call of the plugin to the host cluster names the context that was checked
+must_not:
+  - with a different active context, anything is made, read or deleted there
+  - a vCluster is deleted when no host context is known
+evidence:
+  - id: VH-E1
+    kind: offline
+    proves: all must and must_not, by tests 1 to 5; test 1 is red on the code before
+    intent: Making or deleting a test cluster always works on the cluster you named, never on another one that happens to be active.
+interface:
+  - none new
+```

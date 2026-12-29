@@ -8,7 +8,8 @@
 **Introduced by:** 0c27b830 (2026-11-23, the roadmap line check in `web_console_sshd.bats`)
 **Should have been caught by:** review
 **Introducing change reviewed:** unknown
-**Waiting on:** spec — since 2026-12-27
+**Waiting on:** build — since 2026-12-29
+**Spec:** `docs/plans/v1.52.1-orbstack-text-and-roadmap-test.md`
 **Prior art:** docs/bugs/2026-12-14-fast-gate-runs-unrelated-heavy-suites-on-docs-only-pushes.md (by name; the similarity search was unavailable, Keychain locked) — its fix works: only suites that name the full path run. Here one test does name it. Related: docs/bugs/2026-11-24-fast-gate-sshd-suite-exceeds-900s-under-load.md
 
 ## Symptom
