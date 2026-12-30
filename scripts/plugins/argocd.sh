@@ -2187,17 +2187,37 @@ function _argocd_platform_ops_rotator() {
       _info "[argocd] ${name} rotator: failed"
       return 1
    fi
+   local rotator_rc=0
    if ( "$func" "$namespace" ); then
       _info "[argocd] ${name} rotator: applied"
    else
+      rotator_rc=$?
+      if (( rotator_rc == 2 )); then
+         _info "[argocd] ${name} rotator: skipped (not installed)"
+         return 0
+      fi
       _info "[argocd] ${name} rotator: failed"
       return 1
    fi
 }
 
+function _argocd_apply_existing_keycloak_rotator() {
+   local namespace="$1" found
+   if ! found=$(_kubectl --no-exit -n "$namespace" get cronjob keycloak-credential-rotator \
+      --ignore-not-found -o name); then
+      _err "[argocd] Keycloak rotator: failed to check whether it is installed"
+      return 1
+   fi
+   if [[ -z "$found" ]]; then
+      _info "[argocd] Keycloak rotator: not installed here, left alone"
+      return 2
+   fi
+   _keycloak_apply_credential_rotator
+}
+
 function _argocd_platform_ops_rotators() {
    local rc=0 plugin
-   for plugin in observability ldap; do
+   for plugin in observability ldap keycloak; do
       if [[ -r "${PLUGINS_DIR}/${plugin}.sh" ]]; then
          # shellcheck disable=SC1090
          source "${PLUGINS_DIR}/${plugin}.sh" || rc=1
@@ -2213,6 +2233,7 @@ function _argocd_platform_ops_rotators() {
    else
       _argocd_platform_ops_rotator LDAP "${LDAP_NAMESPACE:-identity}" _ldap_deploy_password_rotator || rc=1
    fi
+   _argocd_platform_ops_rotator Keycloak "${KEYCLOAK_NAMESPACE:-identity}" _argocd_apply_existing_keycloak_rotator || rc=1
    return "$rc"
 }
 

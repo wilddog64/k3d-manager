@@ -137,7 +137,7 @@ HELP
       _keycloak_ensure_admin_secret
    fi
 
-   _keycloak_apply_credential_rotator
+   _keycloak_apply_credential_rotator || return 1
 
    if (( enable_ldap )); then
       envsubst < "$KEYCLOAK_CONFIG_DIR/externalsecret-ldap.yaml.tmpl" | _kubectl apply -f - >/dev/null
@@ -181,13 +181,13 @@ HELP
 function _keycloak_apply_credential_rotator() {
    local manifest="${SCRIPT_DIR}/etc/argocd/platform-ops/keycloak-credential-rotator.yaml"
    [[ -f "${manifest}" ]] || return 0
-   _kubectl apply -f "${manifest}" >/dev/null \
-     && _info "[keycloak] monthly credential rotator applied"
+   _kubectl apply -f "${manifest}" >/dev/null || return 1
+   _info "[keycloak] monthly credential rotator applied"
    if declare -f _vault_configure_secret_writer_role >/dev/null 2>&1; then
       _vault_configure_secret_writer_role "secrets" "vault" \
         "keycloak-credential-rotator" "identity" "secret" "keycloak/admin" \
         "keycloak-rotation" "keycloak-rotation" \
-        || _err "[keycloak] failed to configure Keycloak rotation Vault role"
+        || { _err "[keycloak] failed to configure Keycloak rotation Vault role"; return 1; }
    fi
 }
 

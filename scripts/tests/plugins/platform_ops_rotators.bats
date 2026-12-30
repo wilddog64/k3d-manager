@@ -3,7 +3,112 @@
 setup() {
   source "${BATS_TEST_DIRNAME}/../test_helpers.bash"
   init_test_env
+  PLUGINS_DIR="$BATS_TEST_TMPDIR/plugins"
+  mkdir -p "$PLUGINS_DIR"
+  for plugin in eso observability ldap keycloak; do
+    ln -s "${SCRIPT_DIR}/plugins/${plugin}.sh" "$PLUGINS_DIR/${plugin}.sh"
+  done
+  cat >"$PLUGINS_DIR/vault.sh" <<'STUB'
+_vault_configure_secret_writer_role() { return 0; }
+STUB
+  export PLUGINS_DIR
+  # shellcheck disable=SC1090
+  source "${SCRIPT_DIR}/plugins/argocd.sh"
+  # shellcheck disable=SC1090
+  source "${SCRIPT_DIR}/plugins/keycloak.sh"
   platform_ops_dir="${SCRIPT_DIR}/etc/argocd/platform-ops"
+}
+
+@test "platform-ops updates an installed Keycloak rotator and its Vault role" {
+  local calls="$BATS_TEST_TMPDIR/keycloak-calls"
+  _kubectl() {
+    printf '%s\n' "$*" >>"$calls"
+    case "$*" in
+      *"get cronjob keycloak-credential-rotator"*) printf 'cronjob.batch/keycloak-credential-rotator\n' ;;
+    esac
+    return 0
+  }
+  _vault_configure_secret_writer_role() { printf 'vault %s\n' "$*" >>"$calls"; }
+  _info() { printf '%s\n' "$*"; }
+  export -f _kubectl _vault_configure_secret_writer_role _info
+  run _argocd_platform_ops_rotator Keycloak identity _argocd_apply_existing_keycloak_rotator
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Keycloak rotator: applied"* ]]
+  grep -F "apply -f ${platform_ops_dir}/keycloak-credential-rotator.yaml" "$calls"
+  grep -F 'vault secrets vault keycloak-credential-rotator identity secret keycloak/admin keycloak-rotation keycloak-rotation' "$calls"
+}
+
+@test "platform-ops leaves an absent Keycloak rotator and Vault role alone" {
+  local calls="$BATS_TEST_TMPDIR/keycloak-calls"
+  _kubectl() {
+    printf '%s\n' "$*" >>"$calls"
+    case "$*" in
+      *"get cronjob keycloak-credential-rotator"*) return 0 ;;
+      *"get namespace"*) return 0 ;;
+    esac
+    return 0
+  }
+  _vault_configure_secret_writer_role() { printf 'vault %s\n' "$*" >>"$calls"; }
+  _info() { printf '%s\n' "$*"; }
+  export -f _kubectl _vault_configure_secret_writer_role _info
+  run _argocd_platform_ops_rotator Keycloak identity _argocd_apply_existing_keycloak_rotator
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Keycloak rotator: skipped (not installed)"* ]]
+  [[ "$output" == *"not installed here, left alone"* ]]
+  run grep -F 'apply -f' "$calls"
+  [ "$status" -ne 0 ]
+  run grep -F 'vault ' "$calls"
+  [ "$status" -ne 0 ]
+}
+
+@test "platform-ops reports a failed Keycloak rotator lookup as an error" {
+  _kubectl() {
+    case "$*" in
+      *"get namespace identity"*) return 0 ;;
+      *"get cronjob keycloak-credential-rotator"*) return 42 ;;
+    esac
+    return 0
+  }
+  _err() { printf '%s\n' "$*"; }
+  _info() { printf '%s\n' "$*"; }
+  export -f _kubectl _err _info
+  run _argocd_platform_ops_rotator Keycloak identity _argocd_apply_existing_keycloak_rotator
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"Keycloak rotator: failed"* ]]
+  [[ "$output" == *"failed to check whether it is installed"* ]]
+}
+
+# Runs the real loop with a recorder in place of the helper, and compares its calls with the manifests in a folder.
+unreached_rotators() {
+  local dir="$1" manifest name func calls
+  _argocd_platform_ops_rotator() { printf '%s\n' "$3" >>"$BATS_TEST_TMPDIR/reached"; }
+  : >"$BATS_TEST_TMPDIR/reached"
+  LDAP_ROTATOR_ENABLED=1 _argocd_platform_ops_rotators >/dev/null
+  calls="$(cat "$BATS_TEST_TMPDIR/reached")"
+  for manifest in "$dir"/*-credential-rotator.yaml; do
+    name="${manifest##*/}"; name="${name%-credential-rotator.yaml}"
+    case "$name" in
+      argocd) func=_argocd_apply_credential_rotator ;;
+      grafana) func=_observability_apply_grafana_rotator ;;
+      ldap) func=_ldap_deploy_password_rotator ;;
+      keycloak) func=_argocd_apply_existing_keycloak_rotator ;;
+      *) func="no function known for $name" ;;
+    esac
+    grep -Fxq -- "$func" <<<"$calls" || printf '%s\n' "$name"
+  done
+}
+
+@test "platform-ops reaches every rotator manifest in the folder" {
+  local scratch="$BATS_TEST_TMPDIR/platform-ops"
+  mkdir -p "$scratch"
+  cp "${platform_ops_dir}"/*-credential-rotator.yaml "$scratch/"
+  [ -f "$scratch/keycloak-credential-rotator.yaml" ]
+  run unreached_rotators "$scratch"
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+  cp "${platform_ops_dir}/argocd-credential-rotator.yaml" "$scratch/planted-credential-rotator.yaml"
+  run unreached_rotators "$scratch"
+  [ "$output" = planted ]
 }
 
 scan_legacy_base64() {
