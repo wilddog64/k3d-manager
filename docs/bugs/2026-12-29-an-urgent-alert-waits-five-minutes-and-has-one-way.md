@@ -1,6 +1,6 @@
 # An urgent alert waits five minutes and has only one way to the operator
 
-**Status:** OPEN — spec rev 1 (Claude), 2026-12-29, for blind review
+**Status:** OPEN — spec rev 2 (Claude), 2026-12-29, after the blind review of Neon (READY WITH FIXES, seven findings, all taken over)
 **Priority:** P2 (security track: an exposure is reported late; the text message works)
 **Introduced by:** pre-existing
 **Should have been caught by:** live check
@@ -29,31 +29,41 @@ A test alert with severity critical was sent on 2026-12-29, with the operator's 
 
 ## Fix
 
-1. Template: a route for `delivery = urgent` as the first one after the Trivy route, with `group_wait: 30s`, `group_interval: 5m`, `repeat_interval: 4h`, to the receiver `urgent`. It matches a label and not the name of an alert: the public file says nothing about private rules.
-2. Receiver `urgent`: the same e-mail block as `sms-critical` and one `slack_configs` block, both with `send_resolved: true`. The Slack block stands between two marker lines.
-3. The renderer reads Vault `secret/k3d-manager/alertmanager-slack`, field `url`. If it is there and begins with `https://hooks.slack.com/services/` and holds only letters, digits, `/`, `_` and `-` after it, the block stays. If it is missing or has another form, the block between the markers is left out, one warning names the entry and not its value, and the text message still works.
-4. The value never stands in arguments, in output or in a trace (`set -x`): as with the password of the mail today.
-5. `make alertmanager-slack-secret`, on the hub: asks for the address with hidden input, checks its form, writes the entry. An empty input changes nothing and ends with an error.
-6. The private rule gets the label `delivery: urgent`. That is a commit in the private repository, made by Claude and not by the worker.
-7. `docs/guides/` (the guide of the alerts) and `CHANGELOG.md`.
+1. Template: a route for `delivery = urgent` directly after the Trivy route, with `group_wait: 30s`, `group_interval: 5m`, `repeat_interval: 4h`, to the receiver `urgent`. It matches a label and not the name of an alert: the public file says nothing about private rules.
+2. Receiver `urgent` in the template: the same e-mail block as `sms-critical`, and the comment line `# slack for urgent alerts` at the place of the Slack block. So the template by itself is always valid and never holds a Slack block.
+3. New file `scripts/etc/prometheus/alertmanager-urgent-slack.yaml.tmpl`: one `slack_configs` block with `send_resolved: true`. The text names alert, state, summary and description.
+4. The renderer reads Vault `secret/k3d-manager/alertmanager-slack`, field `url`, **only for the hub** (`k3d-k3d-cluster`). The function also serves the ACG sandbox and Hostinger (`observability.sh:799`): these never read or get the address, their `urgent` goes by text message only.
+5. The whole value must match `https://hooks\.slack\.com/services/[A-Za-z0-9/_-]+`, tested on the whole text and not line by line. Then the block takes the place of the comment line. If the value is missing or has another form, the file stays without it, one warning names the entry and not the value, and all goes on.
+6. No trace of a value: the function gets the guard that `observability_apply_private_overlay` has (`set +x`, put back at each end). Today it has none, so with `set -x` the password of the mail and the Vault token are printed: repaired with it. The address goes to other programs by environment or standard input only, never as an argument.
+7. `make alertmanager-slack-secret` (and `.PHONY`), on the hub: reads the address with hidden input, also from a pipe, checks its form as in 5, writes the Vault entry. An empty or wrong input writes nothing and ends with an error. No copy in the Keychain: after a rebuild of Vault it is entered again, and until then the warning comes and the text message works.
+8. The private rule gets the label `delivery: urgent`: a commit in the private repository, made by Claude and not by the worker.
+9. `docs/guides/alert-delivery.md`, the description in `grafana-dashboard-alertmanager-delivery.yaml:198`, `CHANGELOG.md`.
 
 ## Contract readers
 
 | What | Reader or writer | Change |
 |---|---|---|
-| `alertmanager.yaml.tmpl` | `scripts/plugins/observability.sh:195` | renders the new block |
-| | `scripts/tests/plugins/alertmanager_config_secret.bats`, `scripts/tests/observability/test_alertmanager_notify_behaviour.py`, `scripts/tests/bin/test_alert_delivery_rule.py`, `scripts/tests/bin/test_orbstack_metrics.py:94`, `scripts/tests/plugins/dr_alert_rules.bats:19` | stay as they are; new tests beside them |
-| Vault `k3d-manager/alertmanager` | `Makefile` `alertmanager-secret` (writer), `observability.sh` | none |
+| `alertmanager.yaml.tmpl` | `scripts/plugins/observability.sh:195` | renders, adds the block |
+| | `scripts/tests/plugins/alertmanager_config_secret.bats:50-73,119-125,144` | the place numbers of the routes go up by one; nothing else changes in them |
+| | `scripts/tests/observability/test_alertmanager_notify_behaviour.py`, `test_kine_compaction_stalled.py`, `scripts/tests/bin/test_alert_delivery_rule.py`, `test_orbstack_metrics.py`, `scripts/tests/plugins/dr_alert_rules.bats`, `e2e_observability.bats` | stay green as they are, because the template is valid by itself |
+| Vault `k3d-manager/alertmanager` | `Makefile:1418` and `:1452` (writers), `observability.sh` | none |
 | Vault `k3d-manager/alertmanager-slack` | new target (writer), `observability.sh` | new |
+| | `scripts/tests/lib/observability.bats:57,158,247`: the stubs also match the new path | a case for the new path before them |
+
+## Files
+
+`scripts/etc/prometheus/alertmanager.yaml.tmpl`, `scripts/etc/prometheus/alertmanager-urgent-slack.yaml.tmpl` (new), `scripts/plugins/observability.sh`, `Makefile`, `scripts/etc/argocd/platform-ops/grafana-dashboard-alertmanager-delivery.yaml`, `docs/guides/alert-delivery.md`, `docs/api/functions.md`, `CHANGELOG.md`, `scripts/tests/plugins/alertmanager_config_secret.bats`, `scripts/tests/plugins/alertmanager_urgent_delivery.bats` (new), `scripts/tests/observability/test_alertmanager_urgent_delivery.py` (new), `scripts/tests/lib/observability.bats`
 
 ## Tests
 
-1. Behaviour, with the real Alertmanager v0.27.0 as in `test_alertmanager_notify_behaviour.py`: an alert with `delivery: urgent` reaches the mail sink and the Slack sink; its end too.
-2. The same with a Slack sink that answers 500 and one that does not answer: the mail comes. And with a mail sink that is down: Slack comes.
-3. `amtool config routes test`: `delivery=urgent` goes to `urgent`, also with `cluster=acg`; a critical alert without the label goes to `sms-critical` as before, with 5 minutes.
-4. Without the Vault entry, and with four bad values (empty, `http://`, another host, a quote and a line break inside): the rendered file passes `amtool check-config`, has no Slack block, and one warning came.
-5. The address is not in the output, in the trace and in the arguments of a stubbed `kubectl` and `curl`.
-6. `make alertmanager-slack-secret`: empty and wrong input write nothing.
+1. With the real Alertmanager v0.27.0, as in `test_alertmanager_notify_behaviour.py`: an alert with `delivery: urgent` reaches the mail sink and the Slack sink; its end too.
+2. The same with a Slack sink that answers 500, and one that does not answer: the mail comes. With a mail sink that is down: Slack comes.
+3. `amtool config routes test`: `delivery=urgent` goes to `urgent`, also with `cluster=acg`; a critical alert without the label goes to `sms-critical`, with `cluster=acg` to `platform-warning`, as before.
+4. The times, read from the YAML: `urgent` 30s, 5m, 4h; the main route still 5m, 2h, 24h; `sms-critical` has no time of its own.
+5. Each of these values by itself gives a file without a Slack block that passes `amtool check-config`, and one warning: no entry, empty, `http://`, another host, only the prefix, a quote inside, a good address followed by a line break and more text. A good value gives a file with the block that passes too.
+6. For the contexts of ACG and Hostinger the entry is not read and no block is there, although a good value is in Vault.
+7. The address, the mail password and the Vault token are not in the output, not in a trace (`set -x` before the call, and it is on again after it) and not in the arguments of any program that is called (stubs for `kubectl`, `curl`, `python3`, `jq`, `yq`, `sed`, `envsubst` write down their arguments). The same for `make alertmanager-slack-secret`.
+8. `make alertmanager-slack-secret` from a pipe: empty and each wrong value of 5 write nothing; a good one writes once.
 
 ## Acceptance
 
@@ -66,6 +76,7 @@ must_not:
   - a missing or wrong Slack address stops any other alert
   - other critical alerts change their way or their waiting time
   - the Slack address is seen in output, arguments, traces or git
+  - the Slack address reaches another cluster than the hub
 evidence:
   - id: UA-E1
     kind: offline
@@ -82,7 +93,7 @@ interface:
 
 ## Rules
 
-- Finish all numbers of Fix (not 6) and Tests before you end.
+- Finish all numbers of Fix (not 8) and Tests before you end.
 - No live call: no real Vault, Slack, mail or cluster. Never print a value that looks like an address of a webhook, also in fixtures: build it from parts.
 - Do not commit, push or merge. If another file is needed, stop and say which.
 - This Mac is used for other work too: tests one after the other with `nice -n 15`; no full `make test`.
