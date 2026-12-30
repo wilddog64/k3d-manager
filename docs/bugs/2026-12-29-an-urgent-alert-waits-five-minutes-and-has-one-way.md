@@ -1,6 +1,9 @@
 # An urgent alert waits five minutes and has only one way to the operator
 
-**Status:** LANDED — `2b082c49` on `k3d-manager-v1.52.1`, 2026-12-30 (Luna; Claude added the guards of the renderer and the tests with the real Alertmanager); UA-E1 passed, UA-E2 open, after the hub deploy
+**Status:** LIVE-VERIFIED — `2b082c49` on `k3d-manager-v1.52.1`, 2026-12-30 (Luna; Claude added the guards of the renderer and the tests with the real Alertmanager); UA-E1 and UA-E2 passed
+**Fix commit:** `2b082c49`
+**Live evidence:** 2026-12-30 · run urgent-alert-ua-e2 · env hub · scenario UA-E2 · commit 3878adf7 · proves fix
+**Evidence file:** [`docs/assets/2026-12-30-urgent-alert-live-ua-e2.txt`](../assets/2026-12-30-urgent-alert-live-ua-e2.txt)
 **Priority:** P2 (security track: an exposure is reported late; the text message works)
 **Introduced by:** pre-existing
 **Should have been caught by:** live check

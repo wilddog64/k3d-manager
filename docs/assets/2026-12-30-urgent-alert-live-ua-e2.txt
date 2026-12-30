@@ -1,0 +1,10 @@
+artifact: UA-E2, one TEST alert on the urgent way
+environment: hub, k3d-k3d-cluster, Alertmanager v0.27.0, 2026-12-30
+command: POST /api/v2/alerts, one alert UrgentDeliveryTest (delivery=urgent, severity=critical), ends after 4 minutes; approved by the operator before
+rc: 0
+---
+commit on the hub: 3878adf7d83bfa6ac265702b6ed658d7e9847dde (has 2b082c49)
+answer of the service: 200; receiver of the alert: urgent
+before: email 76, slack 0, failed 0
+40 seconds after: email 77, slack 1, failed 0
+operator, with two screenshots: the text message and the Slack message of the app hub-urgent (own direct message) arrived, in the same minute the alert was sent
