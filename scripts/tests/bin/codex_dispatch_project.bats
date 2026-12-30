@@ -1,6 +1,7 @@
 #!/usr/bin/env bats
 
 bats_require_minimum_version 1.5.0
+load codex_dispatch_helpers
 
 setup() {
   TEST_STATUS_PIDS=()
@@ -22,7 +23,7 @@ setup() {
   mkdir -p "$FIXTURE/docs/plans" "$FIXTURE/scripts/ci" "$FIXTURE/memory-bank"
   printf 'base\n' >"$FIXTURE/a.txt"
   printf '#!/bin/sh\nexit 0\n' >"$FIXTURE/scripts/ci/fast_gate.sh"
-  printf '# Spec\n\n**Intent approved:** test, 2026-11-17\n\n## Files\n\n| File |\n|---|\n| `a.txt` |\n' >"$FIXTURE/docs/plans/v1.44.2-demo.md"
+  printf '# Spec\n\n**Intent approved:** operator, 2026-11-17\n\n## Files\n\n| File |\n|---|\n| `a.txt` |\n' >"$FIXTURE/docs/plans/v1.44.2-demo.md"
   git -C "$FIXTURE" add .
   git -C "$FIXTURE" commit -m base >/dev/null
   git -C "$FIXTURE" push -u origin k3d-manager-v1.44.2 >/dev/null
@@ -50,7 +51,7 @@ teardown() {
   for pid in "${TEST_STATUS_PIDS[@]}"; do kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; done
 }
 
-dispatch() { (cd "$FIXTURE" && "$BATS_TEST_DIRNAME/../../../bin/k3dm-codex-dispatch" "$@"); }
+dispatch() { approve_start "$@" || return 1; (cd "$FIXTURE" && "$BATS_TEST_DIRNAME/../../../bin/k3dm-codex-dispatch" "$@"); }
 
 @test "project P1: registry parses; unknown and malformed projects are refused" {
   run dispatch start --project nope --spec docs/plans/v1.44.2-demo.md

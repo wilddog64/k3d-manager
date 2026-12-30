@@ -104,7 +104,7 @@ load codex_dispatch_helpers
   cat >"$FIXTURE/docs/plans/review-brief.md" <<'EOF'
 # Review brief
 
-**Intent approved:** test, 2026-12-26
+**Intent approved:** operator, 2026-12-26
 
 ## Files
 
@@ -186,4 +186,33 @@ EOF
   [ "$(jq -s '[.[]|select(.slug=="over-parent" and .event=="start")]|length' "$K3DM_WORKTREE_ROOT/ledger.jsonl")" -eq 0 ]
   dispatch start --spec docs/plans/v9.9.9-demo.md --slug long-parent --parent "$long" --role review >/dev/null
   [ "$(jq -r -s '[.[]|select(.slug=="long-parent" and .event=="start")][-1] | .parent' "$K3DM_WORKTREE_ROOT/ledger.jsonl")" = "$long" ]
+}
+
+@test "codex dispatch: a start without the operator's yes is refused and creates nothing" {
+  export STUB_ARGV="$BATS_TEST_TMPDIR/codex.argv" STUB_ENV="$BATS_TEST_TMPDIR/codex.env"
+  local root="$BATS_TEST_TMPDIR/rule-in-force"
+  mkdir -p "$root/scripts"
+  cp -R "$BATS_TEST_DIRNAME/../../../bin" "$root/bin"
+  cp -R "$BATS_TEST_DIRNAME/../../lib" "$BATS_TEST_DIRNAME/../../etc" "$root/scripts/"
+  python3 - "$root/scripts/lib/spec_intent.py" <<'PY'
+import pathlib, sys
+path = pathlib.Path(sys.argv[1]); text = path.read_text(); line = "SOURCE_RULE_DATE = dt.date(2026, 12, 31)"
+assert text.count(line) == 1
+path.write_text(text.replace(line, "SOURCE_RULE_DATE = dt.date(2026, 12, 1)"))
+PY
+  start_in_force() { (cd "$FIXTURE" && "$root/bin/k3dm-codex-dispatch" start --spec docs/plans/v9.9.9-demo.md --slug "$1"); }
+
+  rm -r "$HOME/.claude/projects"
+  run start_in_force no-yes
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"no plain yes of the operator found for checks-"* ]]
+  [ ! -e "$K3DM_WORKTREE_ROOT/v9.9.9/no-yes" ]
+  [ ! -e "$STUB_ARGV" ]
+
+  give_operator_yes "$FIXTURE/docs/plans/v9.9.9-demo.md" docs/plans/v9.9.9-demo.md
+  run start_in_force with-yes
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
+  [[ "$output" == *"approval source: "*" chat fixture-session Do you approve? checks-"*" | yes"* ]]
+  [ -d "$K3DM_WORKTREE_ROOT/v9.9.9/with-yes" ]
+  workers_ended
 }

@@ -255,16 +255,18 @@ Kept verbatim in `CLAUDE.md` (shared `intent-approval` block).
 Operator, 2026-12-22: "I think we can auto approvel small changes to remove my burdon?", then "yes" to "Do you approve this standing approval for
 small changes as a rule in the k3d-manager instructions?"
 
-A change is **small** only when all four points hold:
+A change is **small** only when all five points hold:
 
 1. It is code, tests or documents in a branch, and one commit can undo it.
 2. It touches no live system: not the hub, Hostinger, the KGI computer or the operator's Macs.
 3. It contains no new choice about access, secrets, money or data loss.
 4. It repairs a recorded bug, or it is a part of an approved plan.
+5. Every file in the spec's Files table is on `scripts/etc/agents/standing-approval.list`; paths in the fixed security and gate core are never eligible.
 
 For a small change Claude approves the intents, starts the worker, verifies and lands it without a card. The spec says
 `**Intent approved:** standing approval, YYYY-MM-DD`, and `**Intent approval words:**` names the four points in one line. It never says "operator".
 Everything else stays: spec, Acceptance, red on pre-fix, verification, review, WIP limit.
+Every dispatch card shows its `checks-…` code. A yes without the code in the question is asked again. After the yes, do not write the code again before the start: a new mention counts as a new question.
 
 Claude still asks before:
 

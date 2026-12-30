@@ -34,7 +34,7 @@ METRICS
   cat >"$FIXTURE/docs/plans/v9.9.9-demo.md" <<'EOF'
 # Test spec
 
-**Intent approved:** test, 2026-11-07
+**Intent approved:** operator, 2026-11-07
 
 ## Files
 
@@ -51,6 +51,7 @@ EOF
   chmod +x "$FIXTURE/scripts/ci/fast_gate.sh"
   git -C "$FIXTURE" add a.txt README.md docs scripts docs/plans/v9.9.9-demo.md memory-bank/.keep; git -C "$FIXTURE" commit -m base >/dev/null
   git -C "$FIXTURE" push -u origin k3d-manager-v9.9.9 >/dev/null
+  give_operator_yes "$FIXTURE/docs/plans/v9.9.9-demo.md" docs/plans/v9.9.9-demo.md
   cat >"$K3DM_CODEX_BIN" <<'STUB'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -110,12 +111,62 @@ AGY
   chmod +x "$K3DM_AGY_BIN"
 }
 
+# Write an invented session log into the scratch HOME: the code of the spec's checks, and a plain yes.
+give_operator_yes() {
+  local spec_file="$1" recorded_name="$2" root code
+  [[ -n "$BATS_TEST_TMPDIR" && "$HOME" == "$BATS_TEST_TMPDIR"/* ]] || { echo "give_operator_yes: HOME is not scratch" >&2; return 1; }
+  root="$BATS_TEST_DIRNAME/../../.."
+  code="$(python3 "$root/scripts/lib/spec_intent.py" code "$spec_file" --name "$recorded_name")" || return 1
+  mkdir -p "$HOME/.claude/projects/test"
+  python3 - "$HOME/.claude/projects/test/$code.jsonl" "$code" <<'PYLOG'
+import datetime, json, sys
+now = datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z")
+rows = [
+    {"type": "assistant", "uuid": "fixture", "timestamp": now, "message": {"role": "assistant", "content": [{"type": "text", "text": f"Do you approve? {sys.argv[2]}"}]}},
+    {"type": "user", "timestamp": now, "sessionId": "fixture-session", "origin": {"kind": "human"}, "promptSource": "typed", "entrypoint": "cli",
+     "message": {"role": "user", "content": "yes"}},
+]
+with open(sys.argv[1], "w", encoding="utf-8") as log:
+    log.writelines(json.dumps(row) + "\n" for row in rows)
+PYLOG
+}
+
+# Give the yes for the spec that this start names; for a project spec, as it stands on the pushed branch.
+approve_start() {
+  local spec="" branch="" file="$BATS_TEST_TMPDIR/approved-spec.md"
+  [[ "${1:-}" == start ]] || return 0
+  while (($#)); do
+    case "$1" in
+      --spec) spec="${2:-}" ;;
+      --branch) branch="${2:-}" ;;
+    esac
+    shift
+  done
+  if [[ "$spec" == dirused:* ]]; then
+    git -C "$DIRUSED" show "origin/$branch:${spec#*:}" >"$file" 2>/dev/null || return 0
+  elif [[ -n "$spec" && -f "$FIXTURE/$spec" ]]; then
+    cp "$FIXTURE/$spec" "$file"
+  else
+    return 0
+  fi
+  give_operator_yes "$file" "$spec"
+}
+
+# Remove the invented log again: one test asserts that a start leaves HOME empty.
+forget_operator_yes() {
+  [[ -n "$BATS_TEST_TMPDIR" && "$HOME" == "$BATS_TEST_TMPDIR"/* ]] || return 1
+  rm -rf "$HOME/.claude/projects/test" "$HOME/.local/share/k3d-manager/approval-text"
+  (cd "$HOME" && rmdir -p .claude/projects .local/share/k3d-manager) 2>/dev/null || true
+}
+
 # A start or a resume returns while the stub worker still runs. Wait until each worker has ended, so
 # that a test does not depend on the load of the machine. A stub that must keep running sets STUB_SLEEP
 # or STUB_WAIT_FILE.
 dispatch() {
   local rc=0
+  approve_start "$@" || return 1
   (cd "$FIXTURE" && "$BATS_TEST_DIRNAME/../../../bin/k3dm-codex-dispatch" "$@") || rc=$?
+  if [[ "$1" == start ]]; then forget_operator_yes; fi
   if [[ "$rc" -eq 0 && ( "$1" == start || "$1" == resume ) && -z "${STUB_SLEEP:-}${STUB_WAIT_FILE:-}" ]]; then workers_ended; fi
   return "$rc"
 }

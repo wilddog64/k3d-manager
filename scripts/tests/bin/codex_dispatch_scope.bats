@@ -9,7 +9,7 @@ make_spec() {
   cat >"$FIXTURE/docs/plans/$name.md" <<EOF
 # $name
 
-**Intent approved:** test, 2026-12-26
+**Intent approved:** operator, 2026-12-26
 
 ## Files
 

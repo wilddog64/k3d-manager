@@ -4,7 +4,7 @@
 bats_require_minimum_version 1.5.0
 load codex_dispatch_helpers
 
-dispatch() { (cd "$FIXTURE" && "${TEST_DISPATCH_SCRIPT:-$BATS_TEST_DIRNAME/../../../bin/k3dm-codex-dispatch}" "$@"); }
+dispatch() { approve_start "$@" || return 1; (cd "$FIXTURE" && "${TEST_DISPATCH_SCRIPT:-$BATS_TEST_DIRNAME/../../../bin/k3dm-codex-dispatch}" "$@"); }
 
 make_spec() {
   local name="$1" path

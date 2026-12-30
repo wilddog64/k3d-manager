@@ -1905,6 +1905,11 @@ check-spec-intent:
 	@test -n "$(SPEC)" || { echo "usage: make check-spec-intent SPEC=<path>" >&2; exit 2; }
 	@python3 scripts/lib/spec_intent.py "$(SPEC)"
 
+.PHONY: approval-code
+approval-code:
+	@test -n "$(SPEC)" || { echo "usage: make approval-code SPEC=<path> [NAME=<project:path>]" >&2; exit 2; }
+	@python3 scripts/lib/spec_intent.py code "$(SPEC)" $(if $(NAME),--name "$(NAME)")
+
 check-agent-docs:
 	@./bin/k3dm-check-agent-docs
 

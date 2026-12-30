@@ -1214,9 +1214,9 @@ _dispatch_start() {
     else version="$(_dispatch_project_field "$project" branch)"; fi
   fi
   (( project_spec )) || { [[ -f "$_dispatch_repo_root/$spec" ]] || _dispatch_error "spec does not exist: $spec"; spec_file="$_dispatch_repo_root/$spec"; }
-  local spec_intent_output spec_intent_rc
+  local spec_intent_output spec_intent_rc approval_output
   recorded_spec="$spec"; (( project_spec == 0 )) || recorded_spec="$project:$spec"
-  if spec_intent_output="$(python3 "$_dispatch_script_dir/../scripts/lib/spec_intent.py" "$spec_file" 2>&1)"; then
+  if spec_intent_output="$(python3 "$_dispatch_script_dir/../scripts/lib/spec_intent.py" "$spec_file" --name "$recorded_spec" 2>&1)"; then
     :
   else
     spec_intent_rc=$?
@@ -1226,6 +1226,12 @@ _dispatch_start() {
     fi
     spec_intent_output="${spec_intent_output//"$spec_file"/$recorded_spec}"
     _dispatch_error "spec-intent checker failed (rc ${spec_intent_rc}): ${spec_intent_output}"
+  fi
+  approval_output="$(python3 "$_dispatch_script_dir/../scripts/lib/spec_intent.py" find "$spec_file" --name "$recorded_spec" 2>/dev/null || true)"
+  if [[ -n "$approval_output" ]]; then
+    printf '[codex-dispatch] approval source: %s\n' "$approval_output"
+  elif grep -qi '^\*\*Intent approved:\*\* *standing approval,' "$spec_file"; then
+    printf '[codex-dispatch] standing approval; files: %s\n' "$(_dispatch_spec_files <"$spec_file" | paste -sd ', ' -)"
   fi
   if (( ! project_spec )); then
     git -C "$_dispatch_repo_root" ls-files --error-unmatch -- "$spec" >/dev/null 2>&1 || _dispatch_error "spec is not tracked: $spec"

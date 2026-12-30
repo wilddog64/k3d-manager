@@ -1,6 +1,7 @@
 #!/usr/bin/env bats
 
 bats_require_minimum_version 1.5.0
+load codex_dispatch_helpers
 
 setup() {
   unset K3DM_TEST_LOCK K3DM_TEST_LOCK_BIN K3DM_TEST_LOCK_DIR K3DM_TEST_LOCK_WAIT K3DM_TEST_LOCK_HELD K3DM_FAST_GATE_LOCKED
@@ -20,7 +21,7 @@ setup() {
   mkdir -p "$FIXTURE/docs/plans" "$FIXTURE/scripts/ci" "$FIXTURE/memory-bank"
   printf 'base\n' >"$FIXTURE/a.txt"
   printf '#!/bin/sh\nexit 0\n' >"$FIXTURE/scripts/ci/fast_gate.sh"
-  printf '# Spec\n\n**Intent approved:** test, 2026-11-17\n\n## Files\n\n| File |\n|---|\n| `a.txt` |\n' >"$FIXTURE/docs/plans/v1.44.2-demo.md"
+  printf '# Spec\n\n**Intent approved:** operator, 2026-11-17\n\n## Files\n\n| File |\n|---|\n| `a.txt` |\n' >"$FIXTURE/docs/plans/v1.44.2-demo.md"
   git -C "$FIXTURE" add .
   git -C "$FIXTURE" commit -m base >/dev/null
   git -C "$FIXTURE" push -u origin k3d-manager-v1.44.2 >/dev/null
@@ -43,14 +44,14 @@ EOF
   chmod +x "$K3DM_CODEX_BIN"
 }
 
-dispatch() { (cd "$FIXTURE" && "$BATS_TEST_DIRNAME/../../../bin/k3dm-codex-dispatch" "$@"); }
+dispatch() { approve_start "$@" || return 1; (cd "$FIXTURE" && "$BATS_TEST_DIRNAME/../../../bin/k3dm-codex-dispatch" "$@"); }
 
 project_spec() {
   mkdir -p "$DIRUSED/docs/plans"
   cat >"$DIRUSED/docs/plans/dirused-demo.md" <<'EOF'
 # Project task
 
-**Intent approved:** test, 2026-12-21
+**Intent approved:** operator, 2026-12-21
 
 ## Files
 
