@@ -55,6 +55,8 @@ capture-sshd|not installed by setup: scratch LaunchDaemon bootstrapped from /pri
 plan2-probe|not installed by setup: one-shot LaunchAgent written, bootstrapped and removed by bin/k3dm-plan2-probe p4 for plan 2 proof P4 (docs/plans/v1.47.0-slack-agent-dispatch-first-slice.md)
 plan2-probe-p4b|not installed by setup: one-shot LaunchAgent written, bootstrapped and removed by bin/k3dm-plan2-probe p4b for plan 2 proof P4b (docs/plans/v1.47.0-slack-agent-dispatch-0b-p4b-probe.md)
 install-power-watch|operator-run per laptop: make install-power-watch PROFILE=stationary (m4, m5) or PROFILE=mobile (m2) (docs/howto/laptop-power-watch.md)
+install-hub-heartbeat|operator-run on the hub: make install-hub-heartbeat (docs/howto/hub-offsite-watch.md)
+hub-watch|operator-run: make hub-watch applies the Hostinger heartbeat alert rule (docs/howto/hub-offsite-watch.md)
 power-watch|operator-run LaunchAgent on each laptop, loaded by make install-power-watch PROFILE=...
 fable-review|operator-run local API credit review LaunchAgent, loaded by make install-fable-review
 install-fable-review|operator-run on the review Mac: make install-fable-review (after checking billing settings)

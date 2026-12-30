@@ -99,6 +99,7 @@ case "$(basename "$0")" in
   make)
     case "$1" in
       install-cleanup) plist cleanup ;;
+      install-hub-heartbeat) plist hub-heartbeat ;;
       install-node-health-watch) plist node-health-watch ;;
       install-sandbox-reaper) plist sandbox-reaper ;;
       install-cloud-bridge) plist cloud-bridge ;;

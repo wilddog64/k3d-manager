@@ -72,7 +72,7 @@ K3DM_MANAGER_BIN ?= ./scripts/k3d-manager
 
 .PHONY: appsets-reapply appsets-check codex-dispatch codex-status codex-land codex-land-pending codex-resume codex-abandon codex-prune codex-release-merged dispatch-metrics agy-wrapper-install agy-wrapper-uninstall bug-tally decision-digest vault-dr-shards-save vault-dr-shards-export vault-dr-shards-import hub-data-export hub-data-export-setup hub-data-export-schedule hub-data-export-unschedule hub-data-prune dr-drill dr-drill-publish dr-drill-schedule dr-drill-unschedule dr-drill-publish-schedule dr-drill-publish-unschedule snapshot-schedule snapshot-unschedule orbstack-upgrade
 .PHONY: trust-vault-ca
-.PHONY: promote hub-promote hub-deploy hub-rollback hub-promote-status install-repo-sync uninstall-repo-sync install-dispatch-stall-watch uninstall-dispatch-stall-watch install-power-watch uninstall-power-watch install-fable-review uninstall-fable-review install-dispatch-metrics uninstall-dispatch-metrics
+.PHONY: promote hub-promote hub-deploy hub-rollback hub-promote-status install-repo-sync uninstall-repo-sync install-dispatch-stall-watch uninstall-dispatch-stall-watch install-power-watch uninstall-power-watch install-hub-heartbeat uninstall-hub-heartbeat hub-watch hub-watch-status hub-watch-remove install-fable-review uninstall-fable-review install-dispatch-metrics uninstall-dispatch-metrics
 .PHONY: e2e-sandbox-provision-preview
 .PHONY: vuln-scan-report
 .PHONY: process-size process-size-post install-process-size uninstall-process-size
@@ -172,6 +172,35 @@ uninstall-power-watch:
 	@if [ "$(K3DM_AGENT_LOAD)" != 0 ]; then launchctl bootout "gui/$$(id -u)/com.k3d-manager.power-watch" 2>/dev/null || true; fi
 	@rm -f "$(HOME)/Library/LaunchAgents/com.k3d-manager.power-watch.plist"
 	@echo "uninstall-power-watch: OK, com.k3d-manager.power-watch unloaded and plist removed"
+
+## Install the hub-only liveness LaunchAgent.
+install-hub-heartbeat:
+	@role_file="$${XDG_CONFIG_HOME:-$(HOME)/.config}/k3d-manager/machine-role"; \
+	 if [ ! -r "$$role_file" ] || [ "$$(cat "$$role_file")" != hub ]; then echo "install-hub-heartbeat: machine role must be hub" >&2; exit 1; fi
+	@mkdir -p "$(HOME)/Library/LaunchAgents" "$(HOME)/.local/share/k3d-manager/logs"
+	@sed -e "s|{{REPO_ROOT}}|$$(pwd)|g" -e "s|{{HOME}}|$(HOME)|g" scripts/etc/launchd/com.k3d-manager.hub-heartbeat.plist.tmpl > "$(HOME)/Library/LaunchAgents/com.k3d-manager.hub-heartbeat.plist"
+	@if [ "$(K3DM_AGENT_LOAD)" = 0 ]; then \
+	  echo "install-hub-heartbeat: plist written, agent not loaded (K3DM_AGENT_LOAD=0)"; \
+	else \
+	  launchctl bootout "gui/$$(id -u)/com.k3d-manager.hub-heartbeat" 2>/dev/null || true; \
+	  if launchctl bootstrap "gui/$$(id -u)" "$(HOME)/Library/LaunchAgents/com.k3d-manager.hub-heartbeat.plist"; then \
+	    echo "install-hub-heartbeat: OK, com.k3d-manager.hub-heartbeat loaded"; \
+	  else echo "install-hub-heartbeat: launchctl bootstrap failed" >&2; exit 1; fi; \
+	fi
+
+## Remove the hub-only liveness LaunchAgent.
+uninstall-hub-heartbeat:
+	@if [ "$${K3DM_AGENT_LOAD:-1}" != 0 ]; then launchctl bootout "gui/$$(id -u)/com.k3d-manager.hub-heartbeat" 2>/dev/null || true; fi
+	@rm -f "$(HOME)/Library/LaunchAgents/com.k3d-manager.hub-heartbeat.plist"
+	@echo "uninstall-hub-heartbeat: OK, plist removed"
+
+## Apply the Hostinger hub heartbeat PrometheusRule.
+hub-watch:
+	@bin/k3dm-hub-watch apply
+hub-watch-status:
+	@bin/k3dm-hub-watch status
+hub-watch-remove:
+	@bin/k3dm-hub-watch remove
 
 ## Install the local API credit review queue LaunchAgent.
 install-fable-review:

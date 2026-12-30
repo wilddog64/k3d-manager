@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=scripts/lib/system.sh
+source "${ROOT}/scripts/lib/system.sh"
+context=ubuntu-hostinger
+manifest="${ROOT}/scripts/etc/prometheus/hub-watch/rules.yaml"
+
+usage() {
+  printf '%s\n' 'usage: k3dm-hub-watch apply|status|remove' >&2
+  exit 2
+}
+
+[[ $# == 1 ]] || usage
+case "$1" in apply|status|remove) action="$1" ;; *) usage ;; esac
+
+if ! contexts="$(_run_command -- kubectl config get-contexts -o name 2>/dev/null)"; then
+  printf '%s\n' 'k3dm-hub-watch: cannot read kubectl contexts' >&2
+  exit 1
+fi
+if ! printf '%s\n' "$contexts" | awk -v wanted="$context" '$0 == wanted { found=1 } END { exit !found }'; then
+  printf '%s\n' 'k3dm-hub-watch: required context ubuntu-hostinger is unavailable' >&2
+  exit 1
+fi
+
+case "$action" in
+  apply) _run_command -- kubectl --context "$context" -n monitoring apply -f "$manifest" ;;
+  status) _run_command -- kubectl --context "$context" -n monitoring get -f "$manifest" ;;
+  remove) _run_command -- kubectl --context "$context" -n monitoring delete -f "$manifest" --ignore-not-found ;;
+esac
