@@ -5,7 +5,7 @@
 **Introduced by:** pre-existing (v1.43.15, the gate itself)
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
-**Waiting on:** build — since 2026-12-29 (start 2026-12-31)
+**Waiting on:** build — since 2026-12-30 (first build checked, back once for corrections)
 **Branch:** `k3d-manager-v1.52.1`
 **Approval:** operator, 2026-12-29: "yes" to "Shall I file this as a P2 bug and write the plan now, ahead of the t-rex work?"
 **Policy choice:** operator, 2026-12-29: "yes" to "Shall I plan it that way: B, with a short list that you approve first?" (B: documents and test data, and certain harmless program files, each listed by name)
@@ -111,16 +111,16 @@ Of the four specs of 2026-12-29 none would pass: with this first list each repai
 | `Makefile` | `approval-code` |
 | `scripts/tests/bin/test_approval_source.py` | new, tests 1 to 9 and 14 to 17 |
 | `scripts/tests/bin/test_spec_intent.py` | tests 10 to 12; old fixtures |
-| `scripts/tests/bin/codex_dispatch_cross_repo.bats` | fixture specs only: `standing approval` in place of `operator`/`test`, where `start` reads them |
-| `scripts/tests/bin/codex_dispatch_helpers.bash` | fixture specs only: `standing approval` in place of `operator`/`test`, where `start` reads them |
-| `scripts/tests/bin/codex_dispatch_land.bats` | fixture specs only: `standing approval` in place of `operator`/`test`, where `start` reads them |
-| `scripts/tests/bin/codex_dispatch_one_per_file.bats` | fixture specs only: `standing approval` in place of `operator`/`test`, where `start` reads them |
-| `scripts/tests/bin/codex_dispatch_prior_art.bats` | fixture specs only: `standing approval` in place of `operator`/`test`, where `start` reads them |
-| `scripts/tests/bin/codex_dispatch_project_spec.bats` | fixture specs only: `standing approval` in place of `operator`/`test`, where `start` reads them |
-| `scripts/tests/bin/codex_dispatch_project.bats` | fixture specs only: `standing approval` in place of `operator`/`test`, where `start` reads them |
-| `scripts/tests/bin/codex_dispatch_scope.bats` | fixture specs only: `standing approval` in place of `operator`/`test`, where `start` reads them |
-| `scripts/tests/bin/codex_dispatch_start.bats` | fixture specs only: `standing approval` in place of `operator`/`test`, where `start` reads them |
-| `scripts/tests/bin/codex_dispatch.bats` | fixture specs only: `standing approval` in place of `operator`/`test`, where `start` reads them |
+| `scripts/tests/bin/codex_dispatch_cross_repo.bats` | fixtures only: approver `operator`, and a session log with the answer in the scratch HOME, made by one helper |
+| `scripts/tests/bin/codex_dispatch_helpers.bash` | fixtures only: approver `operator`, and a session log with the answer in the scratch HOME, made by one helper |
+| `scripts/tests/bin/codex_dispatch_land.bats` | fixtures only: approver `operator`, and a session log with the answer in the scratch HOME, made by one helper |
+| `scripts/tests/bin/codex_dispatch_one_per_file.bats` | fixtures only: approver `operator`, and a session log with the answer in the scratch HOME, made by one helper |
+| `scripts/tests/bin/codex_dispatch_prior_art.bats` | fixtures only: approver `operator`, and a session log with the answer in the scratch HOME, made by one helper |
+| `scripts/tests/bin/codex_dispatch_project_spec.bats` | fixtures only: approver `operator`, and a session log with the answer in the scratch HOME, made by one helper |
+| `scripts/tests/bin/codex_dispatch_project.bats` | fixtures only: approver `operator`, and a session log with the answer in the scratch HOME, made by one helper |
+| `scripts/tests/bin/codex_dispatch_scope.bats` | fixtures only: approver `operator`, and a session log with the answer in the scratch HOME, made by one helper |
+| `scripts/tests/bin/codex_dispatch_start.bats` | fixtures only: approver `operator`, and a session log with the answer in the scratch HOME, made by one helper |
+| `scripts/tests/bin/codex_dispatch.bats` | fixtures only: approver `operator`, and a session log with the answer in the scratch HOME, made by one helper |
 | `docs/process/rules.md` | the rule |
 | `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` | the shared line, identical |
 | `CHANGELOG.md` | one line |
@@ -130,6 +130,11 @@ Of the four specs of 2026-12-29 none would pass: with this first list each repai
 - `**Intent approved:**`: also read by `scripts/lib/decision_digest.py`, `scripts/lib/trex_steps.py`, `scripts/check-plan-status.py` and `bin/k3dm-vectordb-metrics`. The line keeps its form; they do not change.
 - `spec_intent.check(path)`: callers `bin/k3dm-codex-dispatch:1219` and `make check-spec-intent`. Both get the new rule.
 - Session logs: writer is Claude Code; its form can change with an update. Then the gate refuses with a clear line, and the reader is repaired.
+
+## Correction after the first build (Claude, 2026-12-30)
+
+- The fixtures of the dispatch tests cannot use `standing approval`: their files are not on the list, rightly. They get a source instead: a helper writes a log with the code and a plain yes into the scratch HOME.
+- The real forms, counted in 25 logs of this day (structure only): a window answer is a row `type:user` **without** `origin` and `promptSource`; `sourceToolAssistantUUID` stands on the row, `tool_use_id` in `message.content[0]`, not in `toolUseResult`. A message sent while Claude worked is a row `type:attachment` **without** `origin`; `origin.kind`, `humanTurn` and `prompt` (a text or a list of blocks) stand inside `attachment`.
 
 ## Tests
 

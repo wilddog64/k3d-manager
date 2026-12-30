@@ -664,3 +664,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2026-12-30 operator: "approved" (DH-E1, DH-E2, DH-E3, dead hub). The build waits for the security lead's look at spec rev 3.
 - 2026-12-30 security lead: dead-hub spec ready (additions folded, build waits for approval-gate, same Makefile); ai-stock child B ready after additions (rev 2 written, its last read, a Fable review and the intents are open).
 - 2026-12-30 operator: "approved" (PB-E1, PB-E2, PB-E3, ai-stock backup part B). The build waits for the live store test ST-E2.
+- 2026-12-30 operator ran ST-E2 (store check): 13 of 13 PASS; a first token for all buckets was caught by the last check. ai-stock backup part B: open are the size of a dump and the Fable review. Luna finished approval-gate (goes back once, fixtures and gaps) and platform-ops-rotators (verified, waits for the yes to one extra test file).
