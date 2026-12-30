@@ -8,7 +8,7 @@
 **Introducing change reviewed:** unknown
 **Triage:** patch → v1.52.1 — operator, 2026-12-29 ("yes") (was: carry → v1.52.0, groom 2026-12-27)
 **Branch:** `k3d-manager-v1.52.1`
-**Waiting on:** review — since 2026-12-30 (full spec, rev 3, at the end; DH-E1 to DH-E3 approved; the security lead reads it before the build)
+**Waiting on:** dispatch — since 2026-12-30 (full spec, rev 3, at the end; DH-E1 to DH-E3 approved; security lead 2026-12-30: ready, two additions folded in; the build starts when `approval-gate` has landed, both change the `Makefile`)
 **Intent approved:** operator, 2026-12-30
 **Prior art:** not run (embeddings credential unavailable this session; exact-slug glob found no match)
 
@@ -134,7 +134,7 @@ Part 2, later: Hostinger cannot read its secrets (child a of the old draft, with
 
 ### Limits, to be said in the guide
 
-- "Alive" means not dead. It does not mean not broken into: who owns the hub can send both signs.
+- "Alive" means not dead. It does not mean not broken into: any program on the hub that can reach `127.0.0.1:9091` can send both signs.
 - Hostinger and the hub both down, or the mail account that both use is blocked: nobody is told.
 - Mail that is refused is seen at the next message that Alertmanager tries to send, not before.
 - A second failure within 2 hours after the first one can reach the phone late, because Alertmanager still holds the group (`group_interval`).
@@ -175,12 +175,13 @@ must_not:
   - '"alerts work" is sent when Watchdog is missing, silenced or older than 5 minutes, when an attempt was refused and none got through after it, or when Alertmanager gives an error or an unknown answer'
   - a machine whose role is not hub sends anything, also with K3DM_ALLOW_LOCAL_HUB=1
   - text, labels or names from Alertmanager are in what is sent
+  - a variable of the environment (any `K3DM_*`, `http_proxy`, `ALL_PROXY`) or an argument changes the two addresses of the program in `bin/`
   - the receiver or its forward can be reached from outside of the cluster and the hub
   - the program needs root, a password or a right in a cluster
 evidence:
   - id: DH-E1
     kind: offline
-    proves: must 1 to 4 with promtool and the routes of the template; must_not 1 to 5 with stand-in servers fed by the answers read on the hub, each red with a planted fault
+    proves: must 1 to 4 with promtool and the routes of the template; must_not 1 to 6 with stand-in servers fed by the answers read on the hub, each red with a planted fault
     intent: If the hub dies, or runs but its alerts are stuck, Hostinger tells you by e-mail and later by text message, and it never says all is well without a check.
   - id: DH-E2
     kind: live
