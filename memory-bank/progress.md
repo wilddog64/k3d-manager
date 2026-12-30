@@ -685,3 +685,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2026-12-30 Argo CD local address: the operator approved AC-E1 and AC-E2; Luna builds it (slug argocd-local-address).
 - 2026-12-30 Agent start by role: claude-k3dm and claude-seccheck installed (security lead: ok), pull requests zshdotfiles #28 and claude-settings #19 wait for the operator's merge; t-rex v0.0.9 plan and an ideas row (move to another laptop) written.
 - 2026-12-30 LinkedIn draft "approval on wrong facts" pushed to tech-articles (branch docs/approval-on-wrong-facts), raptor request made, review by the security lead asked; post only after the Argo CD repair is live.
+- 2026-12-30 Dispatch: a worker can read the whole registered repo; spec rev 1 written, review by the security lead.
