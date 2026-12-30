@@ -1,13 +1,12 @@
 # tw-stock-demo demo-host README: the Grafana grant names group:operator, but the operator's tagged Mac acts as tag:k3dm-mac and cannot reach Grafana
 
-**Status:** OPEN
+**Status:** LANDED — tw-stock-demo `deploy/demo-host/README.md`. Closed 2026-12-30: the README names the device rule; no tagged Mac has a grant today
 **Priority:** P3 (docs; workaround: browse from a user-owned device, or the Cloudflare link from child G)
 **Classified:** P3 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-20 — agrees: "Documentation gap on tagged-device Tailscale identity; untagged devices and Cloudflare link work."
 **Introduced by:** pre-existing (README tailnet-policy step since child A; tag:k3dm-mac from k3d-manager v1.46.0 break-glass policy)
 **Should have been caught by:** spec
 **Introducing change reviewed:** unknown
 **Triage:** tw-stock-demo, next release — operator, groom 2026-12-13 ("go with your suggestion")
-**Waiting on:** operator decision — since 2026-12-10
 **Prior art:** none above threshold (exact-slug glob; find-similar-docs not run: embeddings credential unavailable, Keychain rc 36)
 
 ## Finding (Claude, m4, 2026-12-10)

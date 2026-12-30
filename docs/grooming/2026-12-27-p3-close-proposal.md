@@ -63,7 +63,7 @@
 | [`2026-12-01-hub-deploy-diff-quiet-logged-as-git-failure`](../bugs/2026-12-01-hub-deploy-diff-quiet-logged-as-git-failure.md) | hub-deploy prints "git command failed (1)" whenever the release changed watched files |
 | [`2026-12-03-hub-promote-bats-fails-27-under-macos-bash-3-2`](../bugs/2026-12-03-hub-promote-bats-fails-27-under-macos-bash-3-2.md) | `hub_promote.bats` fails 27 of 78 tests under macOS `/bin/bash` 3.2; CI (bash 5) does not see it |
 | [`2026-12-03-waiting-queue-shows-ok-while-ci-running`](../bugs/2026-12-03-waiting-queue-shows-ok-while-ci-running.md) | `bin/k3dm-waiting` prints `ok` under ci while the release head's checks are still running |
-| [`2026-12-04-tw-stock-demo-bars-axis-test-cannot-fail`](../bugs/2026-12-04-tw-stock-demo-bars-axis-test-cannot-fail.md) | tw-stock-demo bars.js axis test passes when dataMax reads only the first row and column |
+| `2026-12-04-tw-stock-demo-bars-axis-test-cannot-fail` (moved to tw-stock-demo, 2026-12-30) | tw-stock-demo bars.js axis test passes when dataMax reads only the first row and column |
 | [`2026-12-05-agent-skills-dashboard-half-width-and-raw-label-columns`](../bugs/2026-12-05-agent-skills-dashboard-half-width-and-raw-label-columns.md) | k3dm Agent Skills dashboard: panels use half the screen, tables show job columns, legend shows raw labels |
 | [`2026-12-05-webhook-bats-slack-cap-test-cubic-under-bash32`](../bugs/2026-12-05-webhook-bats-slack-cap-test-cubic-under-bash32.md) | webhook.bats "Slack event over the Slack cap returns 413" never finishes under bash 3.2 |
 | [`2026-12-06-dev-hub-bats-fails-under-bash32`](../bugs/2026-12-06-dev-hub-bats-fails-under-bash32.md) | dev_hub.bats fails 25 of 76 cases under macOS /bin/bash 3.2 |

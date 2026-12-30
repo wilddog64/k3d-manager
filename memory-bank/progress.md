@@ -686,3 +686,4 @@ Oldest first; add new entries at the bottom (the session-start hook shows the la
 - 2026-12-30 Agent start by role: claude-k3dm and claude-seccheck installed (security lead: ok), pull requests zshdotfiles #28 and claude-settings #19 wait for the operator's merge; t-rex v0.0.9 plan and an ideas row (move to another laptop) written.
 - 2026-12-30 LinkedIn draft "approval on wrong facts" pushed to tech-articles (branch docs/approval-on-wrong-facts), raptor request made, review by the security lead asked; post only after the Argo CD repair is live.
 - 2026-12-30 Dispatch: a worker can read the whole registered repo; spec rev 1 written, review by the security lead.
+- 2026-12-30 Private projects keep their own documents (PP-E1, PP-E2 approved): 3 open bugs, 4 open page plans and 5 ideas moved to their own repos; 5 bugs closed because the code was already repaired; the check for new documents goes to Luna.

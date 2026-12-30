@@ -1,11 +1,10 @@
 # tw-stock-demo K-line: the 最低 label overlaps the X-axis date labels
 
-**Status:** OPEN — captured, not triaged
+**Status:** LANDED — tw-stock-demo v0.0.12 `9912a565`. Closed 2026-12-30: the label is beside the arrow
 **Priority:** P2 (proposed, raised from P3 after phone evidence; Neon classifies)
 **Introduced by:** tw-stock-demo v0.0.11 (`602195b` label below the arrow; `970197b` headroom did not cover it)
 **Should have been caught by:** live check
 **Introducing change reviewed:** yes (Neon)
-**Waiting on:** operator decision — since 2026-12-03
 **Prior art:** not run
 
 ## What happened

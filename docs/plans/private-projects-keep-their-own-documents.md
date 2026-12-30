@@ -4,8 +4,9 @@
 **Decided:** operator, 2026-12-30: "so can we have private/business repo manage its own spec instead of using k3d-manager?", then "yes" to "Shall I plan it this way: move the open items, leave the finished ones, and add the check?"
 **Release:** none: a rule and a check of our own documents, asked by the operator; lands on the open version branch when it is ready
 **Branch:** `k3d-manager-v1.52.1`
-**Waiting on:** operator decision — since 2026-12-30 (the card)
-**Intent approved:** not yet
+**Waiting on:** dispatch — since 2026-12-30
+**Intent approval words:** "yes" to "Do you approve these two checks, PP-E1 and PP-E2, so that I can move the documents and Luna can build the check?" (checks-998c0812ae)
+**Intent approved:** operator, 2026-12-30
 
 ## Rule
 

@@ -4,7 +4,7 @@
 
 **Placed again:** v0.0.3, after the tab pages and before the flow view, templates and auto save together (operator, 2026-12-24, "sounds good").
 
-**Status:** OPEN — stub, 2026-12-21 (Claude): wish and one answer of the operator recorded; no design, not reviewed, no Acceptance, not to be dispatched
+**Status:** LANDED — in t-rex v0.0.4, with its own plan there. Before: OPEN — stub, 2026-12-21 (Claude): wish and one answer of the operator recorded; no design, not reviewed, no Acceptance, not to be dispatched
 **Parent:** [`t-rex-v0.0.3-leave-tmux.md`](t-rex-v0.0.3-leave-tmux.md)
 **Depends on:** windows and zoom (v0.0.3), the folder of the current pane (A2b-4)
 **Repo:** `wilddog64/t-rex` (private)
