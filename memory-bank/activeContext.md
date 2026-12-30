@@ -9,7 +9,7 @@
 
 1. **Dead hub, part 1** (`docs/bugs/2026-12-10-hub-no-off-host-liveness-or-power-alert.md`, DH-E1 to DH-E3 approved): build by Luna, slug `hub-heartbeat`; look with `bin/k3dm-codex-dispatch status hub-heartbeat`. Then verify, land; the operator installs on the hub and does DH-E2 and DH-E3. Luna stopped early three times on the last long spec: send the rest in small portions. A file that the spec does not list needs the operator's yes. owner: Claude, by 2027-01-02.
 2. **CI** of the last push of `k3d-manager-v1.52.1`: look at it (all checks on the head). Not checked at the time of writing. owner: Claude, by 2026-12-31.
-   - Update 2026-12-30: raptor "merge without a version" (raptor `docs/plans/v0.0.7-merge-without-a-version.md`, `c9ce6d0`), MV-E1 to MV-E3 approved; Luna builds, slug `raptor-merge-without-version` (project raptor, v0.0.7). Then verify, the diff to Opus 4.8 BEFORE landing, land. owner: Claude, by 2027-01-03.
+   - Update 2026-12-30: raptor "merge without a version": built (Claude repaired the worker's result), 1210 tests pass, 19 of 19 planted mistakes caught; commit `12a1b1be` on the task branch, slug `raptor-merge-without-version`. Waits for the reading by Opus 4.8; then land, mark, push. MV-E3 live after the install of raptor v0.0.7. owner: Claude, by 2027-01-03.
 3. **v1.52.1, the rest before the release PR:** Tailscale policy file (steps for the operator to copy the live policy, then a spec); expired Argo CD certificate, spec; remove azure-cli from the two brew lists in `scripts/etc/machine/`; live checks WD-E2, BW-E2, OrbStack text, window list. owner: Claude, by 2027-01-05.
 4. **ai-stock backup part B, t-rex v0.0.7, raptor v0.0.7 and raptor-b:** see the private notes. owner: Claude, first dates 2027-01-02.
 
