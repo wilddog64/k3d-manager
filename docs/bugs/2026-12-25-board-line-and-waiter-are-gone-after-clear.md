@@ -1,6 +1,7 @@
 # Bug: after /clear or a restart, the board line and the board listener are gone without a word
 
-**Status:** OPEN — spec rev 1 (Claude), 2026-12-29
+**Status:** LANDED — `8b786f1d` on `k3d-manager-v1.52.1`, 2026-12-29 (Luna; Claude repaired three gaps; BW-E1: 22 tests, 7 of 7 planted errors caught; the two instruction files approved by the operator)
+**Fix commit:** 8b786f1d
 **Priority:** P2 (proposed; a message to another session was not received for three hours, the way around is by hand)
 **Classified:** P2 by Neon (gemini-4-neon-medium, blind, doc only), 2026-12-27 — agrees: "Inter-agent messages go silently unreceived for hours after /clear or restart; workaround is restarting board-wait manually."
 **Branch:** `k3d-manager-v1.52.1`
@@ -8,7 +9,7 @@
 **Introduced by:** pre-existing (the line above the prompt is from 2026-12-23)
 **Should have been caught by:** live check
 **Introducing change reviewed:** no
-**Waiting on:** build — since 2026-12-29
+**Waiting on:** live check — since 2026-12-29 (BW-E2, at the next `/clear` and restart)
 **Intent approved:** standing approval, 2026-12-29
 **Intent approval words:** all four points hold: one commit undoes it; no live system, a hook of this repository; no new choice about access, secrets, money or data loss; it repairs this recorded bug
 **Prior art:** `docs/bugs/2026-12-25-clear-hook-loads-the-same-handoff-for-every-agent.md` — same moment, other topic (which handoff is loaded); exact-slug search of `docs/bugs/` and `docs/issues/`; similarity search not available on the m4 (login keychain locked over ssh)
