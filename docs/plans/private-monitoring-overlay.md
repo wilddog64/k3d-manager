@@ -1,6 +1,6 @@
 # Private monitoring overlay: the public half
 
-**Status:** LANDED — `7bb17417` on `k3d-manager-v1.52.1`, 2026-12-29 (Luna; Claude finished the tests and split the loader; 12 of 12 planted errors caught); nothing live changed, the live step needs the operator's own yes
+**Status:** LANDED — `7bb17417` on `k3d-manager-v1.52.1`, 2026-12-29 (Luna; Claude finished the tests and split the loader; 12 of 12 planted errors caught); live on the hub since 2026-12-29 (deployed and loaded by the operator, `055df245`): marker present, all private targets measured, its alerts inactive. Not proven live: a real alert
 **Parent:** security track ([`docs/security/zero-trust.md`](../security/zero-trust.md)), no release slot; lands on `k3d-manager-v1.52.1`
 **Asked by:** operator, 2026-12-29; designed by the security agent and Claude
 **Intent approval words:** operator, 2026-12-29, directly in the session of the security agent: "approved"
